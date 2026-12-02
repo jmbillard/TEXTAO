@@ -158,15 +158,11 @@ export function criarChecklistDoCard({ producoes, trello, anexados = null, relog
       const agora = itensDoTexto(texto.meta, texto.doc);
       // #369 (#371): o card que ficou só com a versão ("HOJE", da leitura de antes do #367) recebe o nome inteiro da arte
       // com o endereço espalhado ("VEJA EM EXEMPLO.COM/BBB HOJE") já na leitura, como acerto do texto (não é alteração)
-      const { renomear: soAVersao, duvidas } = itemSoComAVersao(p.artes, agora, espalhadasDoTexto(texto.meta, texto.doc));
+      const soAVersao = itemSoComAVersao(p.artes, agora, espalhadasDoTexto(texto.meta, texto.doc));
       if (soAVersao.length) {
         await mudanca.aplicar(p.id, { deOnde: 'roteiro', quem: quem ?? texto.quem, tipo: 'acerto', quando: texto.em, renomear: soAVersao });
         p = producoes.uma(p.id) ?? p;
       }
-      // #377: o texto também tem uma arte "HOJE" só dela: o item "HOJE" pode ser qualquer uma das duas. A revisão e o
-      // card perguntam ("qual arte é esta?", a dúvida do #347); nada muda sozinho
-      const novas = duvidas.filter((d) => !producoes.duvidaDe(p.id, d.texto));
-      if (novas.length) producoes.mudancaDeArte(p.id, { deOnde: 'roteiro', quem: quem ?? texto.quem, quando: texto.em, duvidas: novas });
       if (!texto.visto) return void producoes.mudancaDeArte(p.id, { deOnde: 'roteiro', quando: texto.em }, { textoVisto: agora });
       if (JSON.stringify(texto.visto) === JSON.stringify(agora)) return;
       // #369: a versão que leva o endereço da vizinha ("HOJE" na arte "VEJA EM EXEMPLO.COM/BBB HOJE"): a leitura de antes
@@ -196,22 +192,21 @@ export function criarChecklistDoCard({ producoes, trello, anexados = null, relog
 
   /**
    * Os itens do card com só a versão da arte com o endereço espalhado (#369): o item "HOJE" (ou "HOJE (RDP)") da arte
-   * "VEJA EM EXEMPLO.COM/BBB HOJE", quando o card não tem o nome inteiro. #377: quando o texto também tem uma arte "HOJE"
-   * à parte, o item pode ser qualquer uma das duas: vira a dúvida (o "qual arte é esta?"), e não o renomeio.
-   * @returns { renomear: os renomeios para o nome inteiro (com o tipo do item), duvidas: [{ texto, antes, opcoes }] }
+   * "VEJA EM EXEMPLO.COM/BBB HOJE", quando o card não tem o nome inteiro. #395: quando o texto também tem uma arte "HOJE"
+   * à parte, o item pode ser qualquer uma das duas: na dúvida entre a versão e uma arte com o mesmo nome, o PROMeiro não
+   * muda nada (nem renomeia, nem pergunta).
+   * @returns os renomeios para o nome inteiro (com o tipo do item)
    */
   function itemSoComAVersao(artes, doTexto, espalhadas) {
     const k = (x) => chaveDeArte(semOTipo(x));
     const renomear = [];
-    const duvidas = [];
     for (const a of espalhadas) {
       const item = artes.find((x) => k(x) === k(a.noTexto));
       if (!item || artes.some((x) => k(x) === k(a.texto))) continue;
-      const inteiro = `${a.texto}${item.slice(semOTipo(item).length)}`;
-      if (doTexto.some((t) => k(t) === k(a.noTexto))) duvidas.push({ texto: inteiro, antes: '', opcoes: [item], daVersao: true });
-      else renomear.push({ antes: item, depois: inteiro });
+      if (doTexto.some((t) => k(t) === k(a.noTexto))) continue;
+      renomear.push({ antes: item, depois: `${a.texto}${item.slice(semOTipo(item).length)}` });
     }
-    return { renomear, duvidas };
+    return renomear;
   }
 
   let relendo = null;

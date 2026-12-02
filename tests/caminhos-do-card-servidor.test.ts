@@ -104,7 +104,9 @@ describe('o ajuste dos caminhos no card (#249)', () => {
   });
 
   it('o editor só lê e quem não tem a Produção é recusado; o pedido torto também', async () => {
-    const { db, ajustar, aberta } = await preparado();
+    const { db, ajustar, aberta, novela } = await preparado();
+    // #395: o designer do card ajusta mesmo sem a permissão: aqui, a Ana não é do card
+    db.prepare("UPDATE producoes SET designers = '[]' WHERE id = ?").run(novela);
     darPapel(db, 'ana@empresa.com', 'editor');
     expect((await ajustar('saida', 'Z:\\S')).status).toBe(403);
     darPapel(db, 'ana@empresa.com', 'convidado');

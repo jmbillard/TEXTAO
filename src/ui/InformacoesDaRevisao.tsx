@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAoMudar } from './aoVivo';
-import { apontarArteEmDuvida, armazenamento, dispensarArteEmDuvida, escreverNotaDaAlteracao, funcaoDeQuemUsa, incluirAlteracao, lerCardSemProducao, manterForaDoTexto, lerCaminhosDoRoteiro, lerProducaoAberta, lerProducoesDoRoteiro, mudarArteDaProducao, pode, renomearArteDaProducao, type ArteDoCard, type ArteEmDuvida, type ArteMudada, type CardSemProducao, type MarcaDaArteMudada, type ProducaoAberta as Lida, type RespostaDoCardAberto } from '../dados/armazenamento';
+import { apontarArteEmDuvida, armazenamento, escreverNotaDaAlteracao, funcaoDeQuemUsa, incluirAlteracao, lerCardSemProducao, manterForaDoTexto, lerCaminhosDoRoteiro, lerProducaoAberta, lerProducoesDoRoteiro, mudarArteDaProducao, pode, renomearArteDaProducao, type ArteDoCard, type ArteEmDuvida, type ArteMudada, type CardSemProducao, type MarcaDaArteMudada, type ProducaoAberta as Lida, type RespostaDoCardAberto } from '../dados/armazenamento';
 import { comOPrefixo, contaAsProntas, contaDasProntas, semOPrefixo, separarAsAlteracoes } from '../modelo/alteracoes';
 import { linhaDoTempoDaRevisao } from '../modelo/linhaDoTempo';
 import { podeMexerNaArte } from '../modelo/papeis';
@@ -211,7 +211,8 @@ export function ArtesDaRevisao({ producao, semProducao, recolhida, alternar, doT
   const desde = useDesdeDaMarca(todas.filter((a) => a.feita).map((a) => a.nome));
   const daArte = funcaoDeQuemUsa() === 'designer';
   // a mesma regra do card aberto: quem atribui arte (com a ligação de designer) marca; quem edita também inclui
-  const podeMudar = !!lida?.voce && comServidor && pode('producoes', card?.praca);
+  // #395: o designer do card mexe em tudo o que é do card, como no card aberto
+  const podeMudar = (!!lida?.voce && comServidor && pode('producoes', card?.praca)) || (comServidor && podeMexerNaArte({ podeAtribuir: false, voce: lida?.voce ?? null, designers: card?.designers }));
   const podeAlteracao = comServidor && (podeMudar || pode('editar'));
   // #339: renomear e marcar as artes da lista seguem a regra do card: quem atribui arte (o administrador também, sem a
   // ligação de designer) e o designer do card
@@ -274,17 +275,6 @@ export function ArtesDaRevisao({ producao, semProducao, recolhida, alternar, doT
       desfazendo ? 'devolveu o nome da arte' : 'apontou a arte',
       () => apontarArteEmDuvida(card.id, duvida, arte, desfazendo),
       (l) => l.map((x) => (x.nome === de ? { ...x, nome: para, itens: [para] } : x)),
-      (d) => (desfazendo ? [...d, duvida] : d.filter((x) => x.texto !== duvida.texto)),
-    );
-  };
-  /* #387: "é a outra" (a do card aberto): a pergunta sai sem renomear nada, com o desfazer */
-  const dispensar = (duvida: ArteEmDuvida, desfazendo = false) => {
-    if (desfazendo) setDesfazivel(null);
-    else setDesfazivel({ texto: <><b>{duvida.opcoes.join(', ')}</b> é a outra</>, desfazer: () => dispensar(duvida, true), vez: Date.now() });
-    void agir(
-      desfazendo ? 'trouxe a pergunta de volta' : 'disse que é a outra arte',
-      () => dispensarArteEmDuvida(card.id, duvida, desfazendo),
-      (l) => l,
       (d) => (desfazendo ? [...d, duvida] : d.filter((x) => x.texto !== duvida.texto)),
     );
   };
@@ -357,8 +347,9 @@ export function ArtesDaRevisao({ producao, semProducao, recolhida, alternar, doT
         {/* #391: as artes do texto que ficaram fora do card (sem arte do pedido, o resumo no lugar do "sem a lista") */}
         <ArtesForaDoCard fora={fora} noCard={todas} semArtes={!artes.length} />
         {/* #255: a arte apagada do texto pede confirmação antes de sair do card */}
-        <ForaDoTexto artes={lida?.foraDoTexto ?? []} emDuvida={lida?.artesEmDuvida ?? []} apontar={podeMudar ? (d, arte) => apontar(d, arte) : undefined} dispensar={podeMudar ? (d) => dispensar(d) : undefined} tirar={podeMudar ? tirar : undefined} manter={podeMudar ? manter : undefined} />
-        {/* #372: a mesma regra do card aberto: incluir é de quem atribui arte, com a ligação de designer */}
+        <ForaDoTexto artes={lida?.foraDoTexto ?? []} emDuvida={lida?.artesEmDuvida ?? []} apontar={podeMudar ? (d, arte) => apontar(d, arte) : undefined} tirar={podeMudar ? tirar : undefined} manter={podeMudar ? manter : undefined} />
+        {/* #372: a mesma regra do card aberto: incluir é de quem atribui arte, com a ligação de designer, e do designer do
+            card (#395) */}
         {podeMudar && daArte && <MaisArte incluir={incluirArte} />}
       </div>
       <div className="ar-parte" data-parte="alteracoes">

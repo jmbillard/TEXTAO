@@ -175,6 +175,7 @@ export function criarTabelaDasProducoes(db) {
   // em JSON: as do card de filme (lidas a cada 5 minutos) e a posta pelo Pedido avulso
   if (!tem('producoes', 'etiquetas_trello')) db.exec(`ALTER TABLE producoes ADD COLUMN etiquetas_trello TEXT NOT NULL DEFAULT '[]'`);
   atracaoDaSessaoNoLugarDoFilme(db);
+  semAsDuvidasDaVersao(db);
   // #282: os membros que o card ganhou no envio (os do card do filme, na sessão): viram os designers da Produção quando
   // ela existir (a releitura do Teable a cria), uma vez só
   db.exec('CREATE TABLE IF NOT EXISTS designers_do_envio (card_id TEXT PRIMARY KEY, nomes TEXT NOT NULL, em TEXT NOT NULL)');
@@ -238,6 +239,33 @@ function atracaoDaSessaoNoLugarDoFilme(db) {
   for (const l of linhas) if (semAno(l.atracao) === semAno(l.filme_titulo)) n += Number(voltar.run(l.id).changes ?? 0);
   db.prepare('INSERT INTO producoes_migracoes (nome, em) VALUES (?, ?)').run(nome, new Date().toISOString());
   if (n) console.log(`[producoes] ${n} cards de sessão voltaram à atração da sessão; o filme ficou como vínculo (#282)`);
+}
+
+/**
+ * #395, uma vez só: na dúvida entre a versão e uma arte com o mesmo nome ("HOJE"), o PROMeiro não muda nada; as dúvidas
+ * desse tipo já gravadas saem (a `daVersao` do #387, dispensada ou não, e a forma do #377: uma opção só e sem `antes`).
+ * As outras dúvidas do #347 ficam. Nada vai ao Trello.
+ */
+function semAsDuvidasDaVersao(db) {
+  db.exec('CREATE TABLE IF NOT EXISTS producoes_migracoes (nome TEXT PRIMARY KEY, em TEXT NOT NULL)');
+  const nome = 'duvidas-da-versao-395';
+  if (db.prepare('SELECT 1 FROM producoes_migracoes WHERE nome = ?').get(nome)) return;
+  const daVersao = (d) => !!d && (d.daVersao === true || (Array.isArray(d.opcoes) && d.opcoes.length === 1 && !d.antes));
+  const mudar = db.prepare('UPDATE producoes SET artes_em_duvida = ? WHERE id = ?');
+  let n = 0;
+  for (const l of db.prepare("SELECT id, artes_em_duvida FROM producoes WHERE artes_em_duvida <> '[]'").all()) {
+    let v;
+    try {
+      v = JSON.parse(l.artes_em_duvida);
+    } catch {
+      continue;
+    }
+    if (!Array.isArray(v) || !v.some(daVersao)) continue;
+    mudar.run(JSON.stringify(v.filter((d) => !daVersao(d))), l.id);
+    n++;
+  }
+  db.prepare('INSERT INTO producoes_migracoes (nome, em) VALUES (?, ?)').run(nome, new Date().toISOString());
+  if (n) console.log(`[producoes] as dúvidas da versão saíram de ${n} Produções (#395)`);
 }
 
 /** A claquete que nomeia a sessão antes do filme, como a exibição ("SESSÃO DD/MM - TÍTULO"): a sessão é a atração (#312). */
@@ -1162,7 +1190,7 @@ export function criarProducoes(db) {
         const doTexto = textoVisto ? new Set(textoVisto.map(k)) : null;
         const novas = new Set(duvidas.map((d) => k(d.texto)));
         const ficam = emDuvidaGuardadas(id).filter((d) => (!doTexto || doTexto.has(k(d.texto))) && !novas.has(k(d.texto)));
-        const vindas = duvidas.map((d) => ({ texto: String(d.texto), antes: String(d.antes ?? ''), opcoes: (d.opcoes ?? []).map(String), ...(d.daVersao ? { daVersao: true } : {}), quem: quem ? { email: quem.email ?? null, nome: quem.nome ?? null } : null, quando: hora }));
+        const vindas = duvidas.map((d) => ({ texto: String(d.texto), antes: String(d.antes ?? ''), opcoes: (d.opcoes ?? []).map(String), quem: quem ? { email: quem.email ?? null, nome: quem.nome ?? null } : null, quando: hora }));
         q.mudarArtesEmDuvida.run(JSON.stringify([...ficam, ...vindas]), id);
       }
       db.exec('COMMIT');
@@ -1313,9 +1341,8 @@ export function criarProducoes(db) {
   /**
    * As artes do texto que o card pergunta "qual arte é esta?" (#347): a arte mudada no texto que não casou sozinha com
    * nenhuma do card (duas ou mais parecidas, sem nome de antes registrado). Só as que ainda valem: o nome do texto que o
-   * card ainda não tem, e as opções que o card ainda tem. #387: a dispensada ("é a outra") não pergunta; `daVersao`, a
-   * do item só com a versão ("HOJE") que pode ser a outra arte "HOJE" do texto.
-   * @returns [{ texto, antes, opcoes, daVersao? }]
+   * card ainda não tem, e as opções que o card ainda tem.
+   * @returns [{ texto, antes, opcoes }]
    */
   function artesEmDuvida(id) {
     const l = q.doId.get(id);
@@ -1324,8 +1351,8 @@ export function criarProducoes(db) {
     const valem = artesQueValem(l).filter((a) => !ehAlteracao(a));
     const tem = new Set(valem.map(k));
     return emDuvidaGuardadas(id)
-      .filter((d) => !tem.has(k(d.texto)) && !d.dispensada)
-      .map((d) => ({ texto: d.texto, antes: d.antes ?? '', opcoes: d.opcoes.map((o) => valem.find((a) => k(a) === k(o))).filter((o) => typeof o === 'string'), ...(d.daVersao ? { daVersao: true } : {}) }))
+      .filter((d) => !tem.has(k(d.texto)))
+      .map((d) => ({ texto: d.texto, antes: d.antes ?? '', opcoes: d.opcoes.map((o) => valem.find((a) => k(a) === k(o))).filter((o) => typeof o === 'string') }))
       .filter((d) => d.opcoes.length);
   }
 
@@ -1336,21 +1363,7 @@ export function criarProducoes(db) {
     q.mudarArtesEmDuvida.run(JSON.stringify(volta ? [...ficam, volta] : ficam), id);
   }
 
-  /**
-   * "é a outra" (#387): a dúvida do item só com a versão ("HOJE") que é a outra arte "HOJE" do texto sai da tela sem
-   * renomear nada, e fica guardada como dispensada (a leitura seguinte não pergunta de novo); `voltar` (o desfazer) a
-   * traz de volta. @returns se a dúvida existia
-   */
-  function dispensarDuvida(id, texto, voltar = false) {
-    const k = chaveDeArte;
-    const todas = emDuvidaGuardadas(id);
-    const d = todas.find((x) => k(x.texto) === k(String(texto ?? '')) && x.daVersao && !!x.dispensada === voltar);
-    if (!d) return false;
-    q.mudarArtesEmDuvida.run(JSON.stringify(todas.map((x) => (x !== d ? x : voltar ? (({ dispensada, ...resto }) => resto)(x) : { ...x, dispensada: true }))), id);
-    return true;
-  }
-
-  /** A dúvida guardada de um nome do texto (#347), ou null (#387: a dispensada também, que não volta a perguntar). */
+  /** A dúvida guardada de um nome do texto (#347), ou null. */
   const duvidaDe = (id, texto) => emDuvidaGuardadas(id).find((d) => chaveDeArte(d.texto) === chaveDeArte(String(texto ?? ''))) ?? null;
 
   /** As marcas guardadas (#340), como estão na coluna. */
@@ -2228,7 +2241,6 @@ export function criarProducoes(db) {
     fogoComONome,
     artesEmDuvida,
     semDuvida,
-    dispensarDuvida,
     semRiscadosDaRevisao,
     duvidaDe,
     /** O evento da arte apontada no card (#347) que o desfazer marca. */

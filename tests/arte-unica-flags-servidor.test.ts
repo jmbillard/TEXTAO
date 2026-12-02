@@ -314,7 +314,7 @@ describe('as flags da arte única (#364)', () => {
     expect(((await aberta()) as AbertaComMarca).artesDoCard.find((x) => x.nome === 'TERCEIRA')?.fogo).toBe(3);
   });
 
-  it('7. o designer do card marca e desmarca sem a permissão de atribuir arte; apagar e incluir, não', async () => {
+  it('7. o designer do card marca e desmarca sem a permissão de atribuir arte; #395: apagar e incluir também', async () => {
     const { db, aberta, como, producao } = await preparado({ noTrello: 'PRIMEIRA', noTeable: 'PRIMEIRA', primeira: 'PRIMEIRA' });
     darPapel(db, DORA, 'redator', 'Dora Lima');
     darPapel(db, EDU, 'redator', 'Edu');
@@ -325,8 +325,8 @@ describe('as flags da arte única (#364)', () => {
     expect(((await aberta()) as AbertaComMarca).artesDoCard.find((x) => x.nome === 'PRIMEIRA')?.feita).toBe(true);
     expect((await naArte(DORA, { arte: 'PRIMEIRA', acao: 'desmarcar' })).status).toBe(200);
     expect(((await aberta()) as AbertaComMarca).artesDoCard.find((x) => x.nome === 'PRIMEIRA')?.feita).toBe(false);
-    expect((await naArte(DORA, { arte: 'PAREDAO', acao: 'apagar' })).status).toBe(403);
-    expect((await naArte(DORA, { arte: 'NOVA', acao: 'incluir' })).status).toBe(403);
+    expect((await naArte(DORA, { arte: 'PAREDAO', acao: 'apagar' })).status).toBe(200);
+    expect((await naArte(DORA, { arte: 'NOVA', acao: 'incluir' })).status).toBe(200);
     // quem não é do card, não
     expect((await naArte(EDU, { arte: 'PRIMEIRA', acao: 'marcar' })).status).toBe(403);
   });
@@ -603,17 +603,17 @@ describe('#377: o riscado para todos e o desfazer que limpa', () => {
   const versao = (t: string, id: string) => ({ type: 'text', text: t, marks: [{ type: 'arte', attrs: { id, subtipo: '', grupo: 'g1', sugerido: false } }] });
   const comEndereco = (extra: No[] = []): No => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'LOC: ' }, versao('VEJA EM EXEMPLO.COM/BBB AMANHÃ', 'a1'), { type: 'text', text: '/' }, versao('HOJE', 'a2')] } as No, P('LOC: E O '), P(['PAREDAO', 'a3']), ...extra] });
 
-  it('"qual arte é esta?": o texto com a versão "HOJE" e uma arte "HOJE" só dela pergunta, e não renomeia sozinho', async () => {
-    const { aberta, trello, apontar } = await preparado({ artes: ['VEJA EM EXEMPLO.COM/BBB AMANHÃ', 'HOJE', 'PAREDAO'], primeira: '', doc: comEndereco([P('LOC: E '), P(['HOJE', 'a4'])]) });
+  it('#395: o texto com a versão "HOJE" e uma arte "HOJE" só dela: o PROMeiro não muda nada (nem renomeia, nem pergunta)', async () => {
+    const { aberta, trello } = await preparado({ artes: ['VEJA EM EXEMPLO.COM/BBB AMANHÃ', 'HOJE', 'PAREDAO'], primeira: '', doc: comEndereco([P('LOC: E '), P(['HOJE', 'a4'])]) });
     const a = await aberta();
     expect(a.artesDoCard.map((x) => x.nome)).toEqual(['VEJA EM EXEMPLO.COM/BBB AMANHÃ', 'HOJE', 'PAREDAO']);
     expect(trello.itens.map((i) => i.name)).toEqual(['VEJA EM EXEMPLO.COM/BBB AMANHÃ', 'HOJE', 'PAREDAO']);
     expect(a.eventos.some((e) => e.tipo === 'arte-renomeada')).toBe(false);
-    expect(a.artesEmDuvida.map((d) => [d.texto, d.opcoes])).toEqual([['VEJA EM EXEMPLO.COM/BBB HOJE', ['HOJE']]]);
-    // a resposta: o item do card é a versão da arte com o endereço
-    const r = await apontar({ texto: 'VEJA EM EXEMPLO.COM/BBB HOJE', arte: 'HOJE' });
-    expect(r.aberta.artesDoCard.map((x) => x.nome)).toEqual(['VEJA EM EXEMPLO.COM/BBB AMANHÃ', 'VEJA EM EXEMPLO.COM/BBB HOJE', 'PAREDAO']);
-    expect(r.aberta.artesEmDuvida).toEqual([]);
+    expect(a.artesEmDuvida).toEqual([]);
+    // a releitura também não muda nada
+    const b = await aberta();
+    expect(b.artesEmDuvida).toEqual([]);
+    expect(b.artesDoCard.map((x) => x.nome)).toEqual(['VEJA EM EXEMPLO.COM/BBB AMANHÃ', 'HOJE', 'PAREDAO']);
   });
 
   it('o escrito guarda o id real da marca: inserir parágrafos antes dela não muda o id, e o reenvio acha a marca por ele', async () => {
@@ -638,7 +638,7 @@ describe('#377: o riscado para todos e o desfazer que limpa', () => {
   });
 });
 
-describe('#387: o riscado até o envio, "é a outra" e o id da marca no Enviar', () => {
+describe('#387: o riscado até o envio e o id da marca no Enviar', () => {
   const ver = async (como: (e: string) => (c: string, i?: RequestInit) => Promise<Response>, email: string, id: string) =>
     ((await (await como(email)(`/api/roteiros/${id}/artes-mudadas`, { method: 'POST', body: '{}' })).json()) as { artes: Riscado[] }).artes.map((m) => [m.arte, m.antes, m.deOnde]);
 
@@ -667,27 +667,6 @@ describe('#387: o riscado até o envio, "é a outra" e o id da marca no Enviar',
     const r = await chefe(`/api/roteiros/${ROT}/trello`, { method: 'POST', body: JSON.stringify({ deNovo: true }) });
     expect(r.status).toBe(200);
     expect(await ver(como, EDU, ROT)).toEqual([]);
-  });
-
-  const versao = (t: string, id: string) => ({ type: 'text', text: t, marks: [{ type: 'arte', attrs: { id, subtipo: '', grupo: 'g1', sugerido: false } }] });
-  const comEndereco = (extra: No[] = []): No => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'LOC: ' }, versao('VEJA EM EXEMPLO.COM/BBB AMANHÃ', 'a1'), { type: 'text', text: '/' }, versao('HOJE', 'a2')] } as No, P('LOC: E O '), P(['PAREDAO', 'a3']), ...extra] });
-
-  it('"é a outra" dispensa a pergunta sem renomear nada; a leitura seguinte não pergunta de novo; o desfazer a traz de volta', async () => {
-    const { aberta, trello, apontar } = await preparado({ artes: ['VEJA EM EXEMPLO.COM/BBB AMANHÃ', 'HOJE', 'PAREDAO'], primeira: '', doc: comEndereco([P('LOC: E '), P(['HOJE', 'a4'])]) });
-    const a = await aberta();
-    const duvida = a.artesEmDuvida[0] as Duvida & { daVersao?: boolean };
-    expect([duvida.texto, duvida.opcoes, duvida.daVersao]).toEqual(['VEJA EM EXEMPLO.COM/BBB HOJE', ['HOJE'], true]);
-    const r = await apontar({ texto: duvida.texto, arte: 'HOJE', outra: true });
-    expect(r.aberta.artesEmDuvida).toEqual([]);
-    expect(r.aberta.artesDoCard.map((x) => x.nome)).toEqual(['VEJA EM EXEMPLO.COM/BBB AMANHÃ', 'HOJE', 'PAREDAO']);
-    expect(trello.itens.map((i) => i.name)).toEqual(['VEJA EM EXEMPLO.COM/BBB AMANHÃ', 'HOJE', 'PAREDAO']);
-    expect(r.aberta.eventos.some((e) => e.tipo === 'arte-renomeada')).toBe(false);
-    // a releitura do card não faz a pergunta de novo
-    expect((await aberta()).artesEmDuvida).toEqual([]);
-    // o desfazer traz a pergunta de volta, e nada mudou de nome
-    const d = await apontar({ texto: duvida.texto, arte: 'HOJE', outra: true, desfazer: true });
-    expect(d.aberta.artesEmDuvida.map((x) => [x.texto, x.opcoes])).toEqual([['VEJA EM EXEMPLO.COM/BBB HOJE', ['HOJE']]]);
-    expect(d.aberta.artesDoCard.map((x) => x.nome)).toEqual(['VEJA EM EXEMPLO.COM/BBB AMANHÃ', 'HOJE', 'PAREDAO']);
   });
 
   it('depois do primeiro envio, toda marca de arte do escrito tem um id real, o mesmo da cópia da fila', async () => {

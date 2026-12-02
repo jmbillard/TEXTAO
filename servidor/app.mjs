@@ -1522,6 +1522,17 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const motivo = recusaDaPraca(eu, permissao, praca);
     return motivo ? `Essa Produção é do ${praca}: mexer nela é ${motivo}.` : null;
   };
+  /**
+   * #395: o designer do card (o nome do cadastro de designer de quem pede entre os designers da Produção) mexe em tudo o
+   * que é do card, mesmo sem a permissão de atribuir arte e fora das praças dele. Responde o designer, ou null.
+   */
+  const designerDoCard = (eu, producao) => {
+    const d = pessoas.designerDoEmail(eu.email);
+    const p = d && typeof producao === 'string' && producao.trim() ? producoes.uma(producao.trim().slice(0, 100)) : null;
+    return p && podeMexerNaArte({ podeAtribuir: false, voce: d.nome, designers: p.designers }) ? d : null;
+  };
+  /** #395: mexer no que é do card: quem atribui arte na praça da Produção, ou o designer do card. */
+  const podeNoCard = (eu, producao) => (pode(eu, 'producoes') && !recusaNaPraca(eu, 'producoes', producao)) || !!designerDoCard(eu, producao);
   /** O que o Convidado recebe em toda rota que não é pública: ele só vê a tela de espera. */
   const RECUSA_DO_CONVIDADO = { erro: 'Você ainda não tem acesso ao PROMeiro: o pedido chegou ao administrador.', convidado: true };
   /** As áreas da pessoa (#101) pelas permissões do papel dela (#203): a Redator com "escrever roteiros", a Editor com
@@ -6281,9 +6292,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       return json(res, 200, { ...r, cards: r.cards.map((c) => comAsVersoes(c, campanhasDe, artesDe)) });
     }
     // pegar, entregar e mexer no card aberto das Produções pedem a permissão (#203), além do designer ligado; a arte
-    // também é de quem edita chamadas, só para incluir a alteração (#234), e do designer do card, só para marcar (#364: a
-    // rota confere)
-    if (['/api/producoes/etapa', '/api/producoes/desfazer', '/api/producoes/atracao', '/api/producoes/designer', '/api/producoes/arte', '/api/producoes/fogo'].includes(caminho) && req.method === 'POST' && !pode(eu, 'producoes') && !(caminho === '/api/producoes/arte' && (pode(eu, 'editar') || pessoas.designerDoEmail(eu.email))))
+    // também é de quem edita chamadas, só para incluir a alteração (#234), e do designer do card (#395: tudo o que é do
+    // card, menos os designers; as rotas conferem o card)
+    if (['/api/producoes/etapa', '/api/producoes/desfazer', '/api/producoes/atracao', '/api/producoes/designer', '/api/producoes/arte', '/api/producoes/fogo'].includes(caminho) && req.method === 'POST' && !pode(eu, 'producoes') && !(caminho === '/api/producoes/arte' && pode(eu, 'editar')) && !(caminho !== '/api/producoes/designer' && pessoas.designerDoEmail(eu.email)))
       return json(res, 403, { erro: 'Quem não tem a permissão de atribuir arte não mexe nas Produções.' });
     if (caminho === '/api/producoes/etapa') {
       // pegar, voltar para a Entrada (#110) e entregar (#111), para quem está ligado a um designer: { producao, etapa
@@ -6291,8 +6302,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // Trello (o membro do card, mover de lista), nunca lê; nada vai ao Teable
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
       const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
-      // a praça (#203): mexer na Produção vale só nas praças da pessoa
-      const naPraca = recusaNaPraca(eu, 'producoes', corpo.producao);
+      // a praça (#203): mexer na Produção vale só nas praças da pessoa; #395: o designer do card, no card dele
+      const doCard = designerDoCard(eu, corpo.producao);
+      if (!pode(eu, 'producoes') && !doCard) return json(res, 403, { erro: 'Quem não tem a permissão de atribuir arte não mexe nas Produções.' });
+      const naPraca = doCard ? null : recusaNaPraca(eu, 'producoes', corpo.producao);
       if (naPraca) return json(res, 403, { erro: naPraca });
       const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
       const aTela = (id) => comAsVersoes(producoes.umaNaTela(id, (claquete) => atracaoPelaClaquete(claquete, programas, pracas)));
@@ -6306,8 +6319,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // como eventos novos. Só se ninguém mudou a etapa depois; escreve no Trello, nunca lê; nada vai ao Teable
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
       const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
-      // a praça (#203): mexer na Produção vale só nas praças da pessoa
-      const naPraca = recusaNaPraca(eu, 'producoes', corpo.producao);
+      // a praça (#203): mexer na Produção vale só nas praças da pessoa; #395: o designer do card, no card dele
+      const doCard = designerDoCard(eu, corpo.producao);
+      if (!pode(eu, 'producoes') && !doCard) return json(res, 403, { erro: 'Quem não tem a permissão de atribuir arte não mexe nas Produções.' });
+      const naPraca = doCard ? null : recusaNaPraca(eu, 'producoes', corpo.producao);
       if (naPraca) return json(res, 403, { erro: naPraca });
       const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
       const aTela = (id) => comAsVersoes(producoes.umaNaTela(id, (claquete) => atracaoPelaClaquete(claquete, programas, pracas)));
@@ -6391,7 +6406,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const corpo = (await lerCorpo(req, 16_384, 'Pedido')) ?? {};
       const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
       const aTela = (id) => comAsVersoes(producoes.umaNaTela(id, (claquete) => atracaoPelaClaquete(claquete, programas, pracas)));
-      const r = await cardDaProducao.caminhos(corpo, { email: eu.email, nome: pessoas.designerDoEmail(eu.email)?.nome || eu.nome || eu.email, pode: (praca) => pode(eu, 'producoes', praca), aTela });
+      // #395: o designer do card também
+      const doCard = !!designerDoCard(eu, corpo.producao);
+      const r = await cardDaProducao.caminhos(corpo, { email: eu.email, nome: pessoas.designerDoEmail(eu.email)?.nome || eu.nome || eu.email, pode: (praca) => doCard || pode(eu, 'producoes', praca), aTela });
       if (r.status !== 200) return json(res, r.status, r.corpo);
       return json(res, 200, { ...r.corpo, aberta: await abertaNaTela(r.corpo.producao?.id ?? corpo.producao, eu) });
     }
@@ -6403,8 +6420,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const corpo = (await lerCorpo(req, 128 * 1024, 'Pedido')) ?? {};
       const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
       const aTela = (id) => comAsVersoes(producoes.umaNaTela(id, (claquete) => atracaoPelaClaquete(claquete, programas, pracas)));
-      const quem = pode(eu, 'producoes') ? pessoas.designerDoEmail(eu.email)?.nome : (await areas.quemE(eu.email, cadastros).catch(() => null))?.editor?.nome;
-      const r = await cardDaProducao.descricao(corpo, { email: eu.email, nome: quem || eu.nome || eu.email, pode: (praca) => pode(eu, 'producoes', praca) || pode(eu, 'editar', praca), aTela });
+      // #395: o designer do card também
+      const doCard = designerDoCard(eu, corpo.producao);
+      const quem = pode(eu, 'producoes') || doCard ? pessoas.designerDoEmail(eu.email)?.nome : (await areas.quemE(eu.email, cadastros).catch(() => null))?.editor?.nome;
+      const r = await cardDaProducao.descricao(corpo, { email: eu.email, nome: quem || eu.nome || eu.email, pode: (praca) => !!doCard || pode(eu, 'producoes', praca) || pode(eu, 'editar', praca), aTela });
       if (r.status !== 200) return json(res, r.status, r.corpo);
       return json(res, 200, { ...r.corpo, aberta: await abertaNaTela(r.corpo.producao?.id ?? corpo.producao, eu) });
     }
@@ -6586,18 +6605,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
       // a atração, os designers e as artes são de quem mexe nas Produções (#233: o editor vê o card só para ler); quem
       // edita chamadas inclui alteração (#234), e só isso
-      // #364: o designer do card marca e desmarca as artes do card dele, mesmo sem a permissão de atribuir arte (apagar,
-      // incluir e o fogo continuam pedindo a ligação de designer e a permissão)
-      const designerDoCard = (() => {
-        if (doCardAberto[1] !== 'arte' || !['marcar', 'desmarcar'].includes(corpo.acao) || pode(eu, 'producoes')) return null;
-        const d = pessoas.designerDoEmail(eu.email);
-        const p = typeof corpo.producao === 'string' ? producoes.uma(corpo.producao.trim()) : null;
-        return d && p && podeMexerNaArte({ podeAtribuir: false, voce: d.nome, designers: p.designers }) ? d : null;
-      })();
-      const soAlteracao = !designerDoCard && !pode(eu, 'producoes') && pode(eu, 'editar') && doCardAberto[1] === 'arte';
-      if (!pode(eu, 'producoes') && !soAlteracao && !designerDoCard) return json(res, 403, { erro: 'Mexer no card da Produção é de quem atribui arte: o seu papel só vê.' });
+      // #364, #395: o designer do card mexe nas artes, no fogo e na atração do card dele, mesmo sem a permissão de
+      // atribuir arte; os designers do card continuam pedindo a permissão
+      const doCard = !pode(eu, 'producoes') && doCardAberto[1] !== 'designer' ? designerDoCard(eu, corpo.producao) : null;
+      const soAlteracao = !doCard && !pode(eu, 'producoes') && pode(eu, 'editar') && doCardAberto[1] === 'arte';
+      if (!pode(eu, 'producoes') && !soAlteracao && !doCard) return json(res, 403, { erro: 'Mexer no card da Produção é de quem atribui arte: o seu papel só vê.' });
       // a praça (#203): mexer na Produção vale só nas praças da pessoa (o designer do card, no card dele)
-      const naPraca = designerDoCard ? null : recusaNaPraca(eu, 'producoes', corpo.producao);
+      const naPraca = doCard ? null : recusaNaPraca(eu, 'producoes', corpo.producao);
       if (naPraca) return json(res, 403, { erro: naPraca });
       const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
       const aTela = (id) => comAsVersoes(producoes.umaNaTela(id, (claquete) => atracaoPelaClaquete(claquete, programas, pracas)));
@@ -6718,8 +6732,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const corpo = o === 'incluir' ? { producao: new URL(req.url, 'http://x').searchParams.get('producao') ?? '' } : ((await lerCorpo(req, 4096, 'Pedido')) ?? {});
       // os anexos do Pedido avulso (#211): quem pediu há pouco anexa na Produção do pedido, sem mexer nas outras
       const doPedidoRecente = o === 'incluir' && pode(eu, 'pedir-arte') && pedidoAvulso.recenteDe(String(corpo.producao ?? ''), eu.email);
-      if (!pode(eu, 'producoes') && !doPedidoRecente) return json(res, 403, { erro: 'Os anexos do card são de quem mexe na Produção: o seu papel só vê.' });
-      const naPraca = recusaNaPraca(eu, doPedidoRecente ? 'pedir-arte' : 'producoes', corpo.producao);
+      // #395: o designer do card também, no card dele
+      const doCard = !pode(eu, 'producoes') && !doPedidoRecente && !!designerDoCard(eu, corpo.producao);
+      if (!pode(eu, 'producoes') && !doPedidoRecente && !doCard) return json(res, 403, { erro: 'Os anexos do card são de quem mexe na Produção: o seu papel só vê.' });
+      const naPraca = doCard ? null : recusaNaPraca(eu, doPedidoRecente ? 'pedir-arte' : 'producoes', corpo.producao);
       if (naPraca) return json(res, 403, { erro: naPraca });
       const p = typeof corpo.producao === 'string' && corpo.producao ? producoes.uma(corpo.producao.trim().slice(0, 100)) : null;
       if (!p) return json(res, 404, { erro: 'Essa Produção não existe mais.' });
@@ -6774,9 +6790,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // praça). O PROMeiro grava primeiro; o card do Trello recebe a etiqueta do quadro (sem criar nenhuma), e o Trello
       // que falha só traz o aviso. As automáticas e o IGNORAR não se escolhem. Responde { feito, producao, aberta, aviso? }
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
-      if (!pode(eu, 'producoes')) return json(res, 403, { erro: 'As etiquetas da arte são de quem atribui arte.' });
       const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
-      const naPraca = recusaNaPraca(eu, 'producoes', corpo.producao);
+      // #395: o designer do card também, no card dele
+      const doCard = !pode(eu, 'producoes') && !!designerDoCard(eu, corpo.producao);
+      if (!pode(eu, 'producoes') && !doCard) return json(res, 403, { erro: 'As etiquetas da arte são de quem atribui arte ou do designer do card.' });
+      const naPraca = doCard ? null : recusaNaPraca(eu, 'producoes', corpo.producao);
       if (naPraca) return json(res, 403, { erro: naPraca });
       const p = typeof corpo.producao === 'string' ? producoes.uma(corpo.producao.trim().slice(0, 100)) : null;
       if (!p || p.arquivada) return json(res, 404, { erro: 'Essa Produção não está mais na tela.' });
@@ -6847,9 +6865,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // a arte que saiu do texto do roteiro e fica no card (#255, o "manter"): { producao, arte }. Quem tira usa o apagar
       // das artes; os dois são de quem mexe nas Produções. Só no PROMeiro. Responde { ok, aberta }
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
-      if (!pode(eu, 'producoes')) return json(res, 403, { erro: 'Mexer nas artes é de quem atribui arte.' });
       const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
       const producao = typeof corpo.producao === 'string' ? corpo.producao.trim().slice(0, 100) : '';
+      // #395: o designer do card também
+      if (!pode(eu, 'producoes') && !designerDoCard(eu, producao)) return json(res, 403, { erro: 'Mexer nas artes é de quem atribui arte ou do designer do card.' });
       if (!producao || !producoes.uma(producao)) return json(res, 404, { erro: 'Essa Produção não existe mais.' });
       producoes.semPerguntar(producao, typeof corpo.arte === 'string' ? corpo.arte : '');
       return json(res, 200, { ok: true, aberta: await abertaNaTela(producao, eu) });
@@ -6859,27 +6878,21 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // parecidas, sem nome de antes). { producao, texto (o nome no texto), arte (a do card que é ela), desfazer? }: a
       // arte do card ganha o nome do texto pela mudança de arte (a Produção, o checklist do Trello, a coluna do Teable e
       // a linha do tempo), com quem apontou; o desfazer devolve o nome de antes e a pergunta. Os dois são de quem mexe
-      // nas Produções. #387: { …, outra: true } é o "é a outra" (dispensa sem renomear), com o desfazer. Responde
-      // { ok, aviso?, aberta }
+      // nas Produções. Responde { ok, aviso?, aberta }
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
-      if (!pode(eu, 'producoes')) return json(res, 403, { erro: 'Mexer nas artes é de quem atribui arte.' });
       const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
       const producao = typeof corpo.producao === 'string' ? corpo.producao.trim().slice(0, 100) : '';
+      // #395: o designer do card também responde, no card dele
+      const doCard = !pode(eu, 'producoes') && !!designerDoCard(eu, producao);
+      if (!pode(eu, 'producoes') && !doCard) return json(res, 403, { erro: 'Mexer nas artes é de quem atribui arte ou do designer do card.' });
       if (!producao || !producoes.uma(producao)) return json(res, 404, { erro: 'Essa Produção não existe mais.' });
-      const naPraca = recusaNaPraca(eu, 'producoes', producao);
+      const naPraca = doCard ? null : recusaNaPraca(eu, 'producoes', producao);
       if (naPraca) return json(res, 403, { erro: naPraca });
       const [texto, arte] = [corpo.texto, corpo.arte].map((x) => (typeof x === 'string' ? x.trim().slice(0, 500) : ''));
       if (!texto || !arte) return json(res, 400, { erro: 'Falta a arte do texto e a do card.' });
       const quem = { email: eu.email, nome: eu.nome || eu.email };
       const k = chaveDeArte;
       const artes = producoes.uma(producao).artes;
-      // #387: "é a outra" (o item só com a versão, "HOJE", é a outra arte "HOJE" do texto): a pergunta sai sem renomear
-      // nada; o desfazer a traz de volta
-      if (corpo.outra === true) {
-        if (!producoes.dispensarDuvida(producao, texto, corpo.desfazer === true)) return json(res, 409, { erro: corpo.desfazer === true ? 'Essa pergunta já voltou.' : 'Essa pergunta já foi respondida.' });
-        avisarAsTelas();
-        return json(res, 200, { ok: true, aberta: await abertaNaTela(producao, eu) });
-      }
       let feito;
       if (corpo.desfazer === true) {
         // o desfazer: a arte volta ao nome de antes, e a pergunta volta
@@ -6940,9 +6953,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // a nota de uma alteração (#234), no balão de comentário da escrita: { producao, arte (o nome no checklist, com o
       // prefixo), texto }. Escreve quem atribui arte e quem edita chamadas. Só no PROMeiro. Responde { ok, aberta }
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
-      if (!pode(eu, 'producoes') && !pode(eu, 'editar')) return json(res, 403, { erro: 'A nota da alteração é de quem atribui arte ou edita as chamadas.' });
       const corpo = (await lerCorpo(req, 8192, 'Pedido')) ?? {};
       const producao = typeof corpo.producao === 'string' ? corpo.producao.trim().slice(0, 100) : '';
+      // #395: o designer do card também
+      const doCard = !pode(eu, 'producoes') && !!designerDoCard(eu, producao);
+      if (!pode(eu, 'producoes') && !pode(eu, 'editar') && !doCard) return json(res, 403, { erro: 'A nota da alteração é de quem atribui arte, de quem edita as chamadas ou do designer do card.' });
       const arte = typeof corpo.arte === 'string' ? corpo.arte.trim() : '';
       const texto = typeof corpo.texto === 'string' ? corpo.texto.trim() : '';
       if (!producao || !producoes.uma(producao)) return json(res, 404, { erro: 'Essa Produção não existe mais.' });
@@ -6953,7 +6968,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const quem = await areas.quemE(eu.email, cadastros).catch(() => null);
       const designer = pessoas.designerDoEmail(eu.email);
       const nome = designer?.nome || quem?.editor?.nome || eu.nome || eu.email;
-      const papel = pode(eu, 'producoes') ? 'arte' : 'edição';
+      const papel = pode(eu, 'producoes') || doCard ? 'arte' : 'edição';
       notasDasAlteracoes.escrever({ producao, arte, autor: { email: eu.email, nome }, papel, texto });
       return json(res, 200, { ok: true, aberta: await abertaNaTela(producao, eu) });
     }
