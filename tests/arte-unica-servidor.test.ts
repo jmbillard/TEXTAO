@@ -27,7 +27,7 @@ const SEGREDO = 'segredo-de-mentira';
 const PROMEIRO = 'https://promeiro.exemplo.com';
 const ROTA_DO_AVISO = '/api/trello/aviso';
 const COM_AVISO = { TRELLO_AVISO: '1', TRELLO_SEGREDO: SEGREDO, PROMEIRO_URL: `${PROMEIRO}/` };
-const ENV = { CADASTRO_ADMINS: CHEFE, ...TEABLE_FALSO, TEABLE_PG_URL: 'postgres://falso', TEABLE_PG_ESQUEMA: 'bseFalso', TRELLO_KEY: 'chave-falsa', TRELLO_TOKEN: 'token-falso-do-trello', TRELLO_LISTA_RJ: 'entradaRJ', TRELLO_SAIDA_RJ: 'saidaRJ', TRELLO_QUADRO: 'quadroFalso' };
+const ENV = { TRELLO_AVISO: '0', CADASTRO_ADMINS: CHEFE, ...TEABLE_FALSO, TEABLE_PG_URL: 'postgres://falso', TEABLE_PG_ESQUEMA: 'bseFalso', TRELLO_KEY: 'chave-falsa', TRELLO_TOKEN: 'token-falso-do-trello', TRELLO_LISTA_RJ: 'entradaRJ', TRELLO_SAIDA_RJ: 'saidaRJ', TRELLO_QUADRO: 'quadroFalso' };
 
 type No = { type: string; text?: string; content?: No[]; marks?: unknown[] };
 const P = (...partes: (string | [string, string])[]): No => ({
@@ -95,7 +95,9 @@ async function preparado({ noTrello = '', noTeable = '', artes, primeira, escrit
   const linha = { id: 'recBBB', fields: { card_ID: CARD, claquete: 'BBB FICTICIO 02/12 RJ', status: '[]', designers: null, arquivado: false, entregue: false, artes: daColuna.join(' | '), artes_quantidade: daColuna.length, data_entrada: ha(1), __last_modified_time: ha(1) } };
   // quem pede também é designer (o card aberto muda as artes de quem está ligado a um designer)
   const designers = [{ id: 'recChefe', fields: { designer: 'Chefe Designer', email: CHEFE, status: 'ativo', designer_ID: 'membroChefe' } }];
-  const teable = teableFalso(NOMES, { registros: { ARTE_producao: [linha], exibicoes: [], designers, atracoes: [] } });
+  // a linha chega ao Teable depois do envio, e o recarregar a carrega com o PROMeiro vazio (#375: só assim ele roda)
+  const producaoDaArte: (typeof linha)[] = [];
+  const teable = teableFalso(NOMES, { registros: { ARTE_producao: producaoDaArte, exibicoes: [], designers, atracoes: [] } });
   const t = trelloFalso(teable, artes ?? [noTrello, 'PAREDAO']);
   const db = abrirBanco(':memory:');
   const app = criarApp({ db, env: aviso ? { ...ENV, ...COM_AVISO } : ENV, esperaDoAviso: 0, buscarNoTeable: teable, abrirPg: teable.abrirPg, cadastros: (env: Record<string, string>) => criarCadastros(env, { buscar: teable }), trello: (env: unknown, deps: Record<string, unknown>) => criarTrello(env, { ...deps, buscar: t.buscar }) });
@@ -131,6 +133,7 @@ async function preparado({ noTrello = '', noTeable = '', artes, primeira, escrit
     naFila = 'envio338a';
   } else await salvar(docCom(primeira));
   db.prepare("INSERT OR REPLACE INTO envios (roteiro_id, estado, card_id, url, erro, avisos, em, por_email, por_nome) VALUES (?, 'enviado', ?, ?, NULL, '[]', ?, ?, 'Chefe')").run(naFila, CARD, `https://trello.com/c/${CARD}`, ha(0.9), CHEFE);
+  producaoDaArte.push(linha);
   expect((await chefe('/api/producoes/recarregar', { method: 'POST' })).status).toBe(200);
   const producao = String(db.prepare('SELECT id FROM producoes').get().id);
   const aberta = async () => (await (await chefe(`/api/producoes/aberta?producao=${producao}`)).json()) as Aberta;

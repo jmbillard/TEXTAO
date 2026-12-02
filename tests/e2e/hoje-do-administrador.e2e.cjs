@@ -103,7 +103,8 @@ async function montar() {
   for (const [email, nome, papel] of [[LIA, 'Lia Moraes', 'designer'], [VERA, 'Vera Antunes', 'produtor']]) assert.equal((await como(CHEFE)('/configuracao/pessoas', { method: 'POST', body: JSON.stringify({ acao: 'papel', email, nome, papel }) })).status, 200, `o papel de ${nome}`);
   // o Caio ganha o OK (Convidado liberado, sem função); a Bia continua esperando
   assert.equal((await como(CHEFE)('/configuracao/pessoas', { method: 'POST', body: JSON.stringify({ acao: 'ok', email: CAIO }) })).status, 200);
-  assert.equal((await como(CHEFE)('/producoes/recarregar', { method: 'POST' })).status, 200);
+  // a carga das Produções: a da subida, com o PROMeiro vazio (#375: o recarregar só roda assim)
+  await s.app.releituraPronta;
   return { s, como };
 }
 

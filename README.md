@@ -520,21 +520,23 @@ forjaria). Direto pela rede (pelo IP ou pelo nome da máquina), só o administra
 define em Configuração › Pessoas. A sessão dura 12 horas (renovadas ao usar) e reiniciar o container desloga. O
 `PERFIL_LOCAL` não vale mais em produção: pode sair do Portainer (ADR 0010).
 
-## O aviso do Trello: desligado
+## O aviso do Trello: ligado
 
-O aviso do Trello (#87, o webhook do quadro, e a recuperação das ações do quadro, #88) está **desligado por padrão** e
-não precisa de nada: nem do `TRELLO_SEGREDO`, nem da exceção no Cloudflare Access. Sem `TRELLO_AVISO=1`, nenhum
-webhook é registrado, nada do quadro é lido e a rota `/api/trello/aviso` responde 404. O código fica para quando for a
-hora; com o aviso ligado, a releitura do Teable não roda (uma fonte de eventos por vez). Para ligar:
+O aviso do Trello (#87, o webhook do quadro, e a recuperação das ações do quadro, #88) está **ligado por padrão**
+(#375): sem `TRELLO_AVISO`, o webhook é registrado, as ações do quadro são recuperadas e a rota `/api/trello/aviso`
+responde. É a única fonte dos eventos da Produção (#322): a releitura do Teable não roda. Para desligar, é preciso pedir
+explicitamente, com `TRELLO_AVISO=0` (ou `não`, `false`, `desligado`): aí nenhum webhook é registrado, nada do quadro
+é lido, a rota responde 404 e os eventos voltam a nascer da releitura do Teable. O aviso precisa de:
 
-1. **No Portainer:** `TRELLO_AVISO=1`, `TRELLO_SEGREDO` com o "Secret" da mesma API key do `TRELLO_KEY` (no admin de
+1. **No Portainer:** `TRELLO_SEGREDO` com o "Secret" da mesma API key do `TRELLO_KEY` (no admin de
    Power-Ups do Trello, a chave → Secret) e `PROMEIRO_URL` com o endereço público. O quadro é o da Configuração ›
    Conexões.
 2. **No Cloudflare Zero Trust (Access → Applications):** uma aplicação self-hosted no mesmo domínio, **só com o
    caminho `/api/trello/aviso`**, e uma política **Bypass** para Everyone. Deixe `ACCESS_TEAM_DOMAIN` e `ACCESS_AUD`
    preenchidas: com elas o PROMeiro confere a assinatura do login, e um cabeçalho de e-mail forjado por quem passou
    pelo Bypass não vale. O que estiver embaixo do caminho (`/api/trello/aviso/…`) responde 404.
-3. **Reinicie** o container. Na subida (e de hora em hora) o PROMeiro confere o webhook do quadro e recupera o que
+3. **Reinicie** o container. Sem o `TRELLO_SEGREDO` ou o `PROMEIRO_URL`, o log diz `[aviso do trello] desligado: falta
+   …` e nenhum webhook é registrado (a releitura do Teable também não roda: o aviso continua ligado). Na subida (e de hora em hora) o PROMeiro confere o webhook do quadro e recupera o que
    faltou (as ações do quadro desde o último evento, no máximo 30 dias e 10 páginas de 1000), sem duplicar. O log diz
    `[aviso do trello]`. Só o aviso assinado pelo Trello (`X-Trello-Webhook`) é aceito; o resto recebe 401.
 

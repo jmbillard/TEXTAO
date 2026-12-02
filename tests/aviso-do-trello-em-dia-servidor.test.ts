@@ -12,7 +12,7 @@ import { criarProducoes } from '../servidor/producoes.mjs';
 // @ts-expect-error módulo JS sem tipos
 import { TEABLE_FALSO, teableFalso } from './fixtures/teable-falso.mjs';
 
-/* #322: o aviso do Trello (o webhook do quadro, TRELLO_AVISO=1) é a única fonte das Produções, em dia com o que elas
+/* #322: o aviso do Trello (o webhook do quadro, ligado por padrão desde o #375) é a única fonte das Produções, em dia com o que elas
    viraram: o card apagado ou arquivado fica "fora do Trello" (#297); o membro vira o designer e leva a Produzindo (#282);
    a etiqueta FILMES leva ao bloco Filmes (#282) e o status vira o marcador; o card do filme anexado liga o pôster (#283);
    o checklist mudado é lido do card (#255); o due, a lista, o nome e os campos; o card novo nasce com as etiquetas, os

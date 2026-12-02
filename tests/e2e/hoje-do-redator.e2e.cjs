@@ -83,7 +83,8 @@ async function montar() {
   const cadastros = criarCadastros({ ...env, TEABLE_EDITORES: 'tblFalso_bseFalso_editores', TEABLE_KEY_EDITORES: 'tblFalso_bseFalso_KEY_editores' }, { buscar: teable });
   const s = await subir({ teable, pg: teable.abrirPg, trello, cadastros, env });
   const como = (email) => (caminho, init = {}) => fetch(`${s.api}${caminho}`, { ...init, headers: { ...h(email), ...init.headers } });
-  assert.equal((await como(CHEFE)('/producoes/recarregar', { method: 'POST' })).status, 200, 'a carga das Produções');
+  // a carga das Produções: a da subida, com o PROMeiro vazio (#375: o recarregar só roda assim)
+  await s.app.releituraPronta;
   const em = new Date().toISOString();
   for (const [email, nome, papel] of [[LUCIA, 'Lúcia Mendes', 'redator'], [TEO, 'Téo Barreto', 'editor']]) s.db.prepare("INSERT INTO usuarios (email, nome, visto_em, papel, papel_por, papel_em, pracas) VALUES (?, ?, '', ?, 'teste', ?, '[\"SP\"]') ON CONFLICT (email) DO UPDATE SET papel = excluded.papel, nome = excluded.nome, pracas = excluded.pracas").run(email, nome, papel, em);
   for (const email of [CHEFE, LUCIA, TEO]) await como(email)('/eu/tour', { method: 'POST' });

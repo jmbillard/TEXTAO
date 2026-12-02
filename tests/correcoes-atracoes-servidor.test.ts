@@ -67,8 +67,8 @@ async function comServidor({ db = abrirBanco(':memory:') } = {}) {
   const como = (email: string) => (caminho: string, init: RequestInit = {}) =>
     fetch(base + caminho, { ...init, headers: { ...(email ? { 'cf-access-authenticated-user-email': email } : {}), 'content-type': 'application/json' } });
   const chefe = como('chefe@empresa.com');
-  // as Produções vêm da produção da arte (a carga)
-  expect((await chefe('/api/producoes/recarregar', { method: 'POST' })).status).toBe(200);
+  // as Produções vêm da produção da arte (a carga da subida, com o PROMeiro vazio; #375)
+  await app.releituraPronta;
   return { db, teable, chefe, ana: como('ana@empresa.com'), ninguem: como('') };
 }
 

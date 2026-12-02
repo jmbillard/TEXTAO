@@ -48,7 +48,8 @@ faz o meio; a escolha entre um token por designer e um token de serviço fica pa
 
 ## A fundação (#86–#88): a Produção, os eventos e o aviso do Trello
 
-(O aviso do Trello e a recuperação estão desligados por enquanto: veja a última seção.)
+(Nota do #375: esta seção foi substituída pelo #322, veja "O aviso do Trello volta como a única fonte". O aviso do
+Trello e a recuperação estão **ligados por padrão**; a carga do Teable só serve para começar do zero.)
 
 A spec #85 tirou a primeira etapa (o espelho). A unidade é a **Produção**, com id próprio do PROMeiro (UUID), no SQLite
 com SQL comum ao Postgres; o card do Trello e o registro do Teable são referências opcionais. A carga inicial vem só da
@@ -66,6 +67,10 @@ A **linha do tempo** (#89) é a leitura desses eventos, para qualquer pessoa log
 que a equipe toda já vê no card do Trello), sem os ids do Trello; a agenda e as Duplicadas a leem só quando o card abre.
 
 ## Por enquanto, o PROMeiro só ESCREVE no Trello; lê do Teable
+
+> **Substituída pelo #322 (nota do #375).** O aviso do Trello é a única fonte dos eventos e vem ligado por padrão; o
+> Teable virou um **registro que o PROMeiro escreve** (o n8n ainda escreve o andamento). O texto abaixo fica como
+> registro da decisão de antes. As leituras do Teable que ainda existem estão na última seção.
 
 Decisão do usuário, valendo já: "tudo enviado para o Trello, mas nada pego do Trello; tem que pegar do Teable", no que
 for viável sem impactar a produção. O envio continua igual (card, checklist, campos, anexos, o card da semana). O que o
@@ -182,3 +187,22 @@ Decisão do usuário (01/12): as mudanças do Trello chegando em tempo real, com
 Filmes, o filme anexado, o checklist, o nome, os campos, o card novo inteiro, o espelho que não duplica) e, ligado, a
 releitura do Teable não roda. Desligado, tudo como antes. O que só a produção da arte do Teable trazia e o Trello não
 manda fica anotado no GLOSSARY (O aviso do Trello) e no relatório do #322.
+
+## Ligado por padrão, e as leituras do Teable que ainda existem (#375)
+
+Decisão do usuário (01/12, respostas às flags do #374): o aviso do Trello vem **ligado por padrão**. Sem
+`TRELLO_AVISO`, o webhook é registrado e a releitura do Teable não roda; para desligar, é preciso pedir explicitamente
+(`TRELLO_AVISO=0`). O **recarregar** das Produções (`POST /api/producoes/recarregar`) só roda com o PROMeiro vazio:
+com Produções guardadas, o servidor recusa (409) e a Configuração › Sistema explica. Começar do zero continua igual (a
+carga na subida, quando não há nenhuma Produção).
+
+O PROMeiro ainda lê do Teable nestes pontos. Nenhum muda agora; cada um sai depois, um por vez:
+
+1. **As novidades das Pessoas:** os designers que aparecem na produção da arte (e o "saiu", o designer ativo sem
+   produção há 60 dias).
+2. **A sugestão de redator** (`servidor/redator.mjs`).
+3. **As Duplicadas com o PROMeiro vazio** (`servidor/duplicadas.mjs`: com Produções guardadas, elas vêm do PROMeiro).
+4. **A complexidade na versão nova:** a da linha da produção da arte (`servidor/trello.mjs`).
+5. **O documento antigo do PDF:** a Produção sem o PDF guardado continua com o doc do Teable (#355,
+   `servidor/trello.mjs`).
+6. **A tabela da prioridade:** a lista que chega por e-mail (`servidor/prioridade.mjs`).

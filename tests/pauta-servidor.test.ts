@@ -313,9 +313,8 @@ describe('a claquete da pauta com a produção da arte (#96)', () => {
       await new Promise<void>((ok) => servidor.close(() => ok()));
     };
     const base = `http://localhost:${(servidor.address() as { port: number }).port}`;
-    // a carga das Produções (a da subida pode já ter rodado: rodar de novo atualiza, não duplica)
-    const carga = await fetch(`${base}/api/producoes/recarregar`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': 'chefe@empresa.com' } });
-    expect(carga.status).toBe(200);
+    // a carga das Produções: a da subida, com o PROMeiro vazio (#375: o recarregar só roda assim)
+    await app.releituraPronta;
     const antes = teable.estado.consultas.length;
     const r = await fetch(`${base}${caminho}`, { headers: { 'cf-access-authenticated-user-email': 'ana@empresa.com' } });
     const s = (await semana(r)) as unknown as { linhas: LinhaComArte[] };
@@ -455,8 +454,8 @@ describe('os filtros, o resumo do administrador e a cópia de reserva (#99)', ()
       await new Promise<void>((ok) => servidor.close(() => ok()));
     };
     const base = `http://localhost:${(servidor.address() as { port: number }).port}`;
-    const carga = await fetch(`${base}/api/producoes/recarregar`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': 'chefe@empresa.com' } });
-    expect(carga.status).toBe(200);
+    // a carga das Produções: a da subida, com o PROMeiro vazio (#375)
+    await app.releituraPronta;
     // a verificação das pessoas (a tabela designers, com o e-mail), a mesma das Produções
     await app.pessoasProntas;
     // as outras claquetes da semana com Produção; a Esporte Total 29/11 continua sem (fica de fora, #199)
