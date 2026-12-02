@@ -2063,8 +2063,6 @@ export interface ProducaoAberta extends LinhaDoTempo {
   trello: string | null;
   /** #160: as artes como a janela do After mostra (a de vários tipos é uma só), com o fogo (o do Roteiro ou, sem ele, o da Produção, #174) */
   artesDoCard?: ArteDoCard[];
-  /** #255: as artes que saíram do texto do roteiro e ainda estão no card (#414: a tela não pergunta mais nem marca) */
-  foraDoTexto?: string[];
   /** #347: as artes do texto mudadas que não casaram sozinhas com nenhuma do card: "qual arte é esta?" */
   artesEmDuvida?: ArteEmDuvida[];
   /** #297: o card não está mais no Trello (apagado ou arquivado lá): sem o link, com a marca */

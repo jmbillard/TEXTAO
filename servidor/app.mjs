@@ -7022,18 +7022,6 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     // a conversa do card aberto universal (#246)
     const daConversa = /^\/api\/producoes\/([^/]+)\/conversa(?:\/(visto)|\/([\w-]{6,80})\/(editar|apagar|voltar))?$/.exec(caminho);
     if (daConversa) return rotaDaConversa(req, res, eu, decodeURIComponent(daConversa[1]), daConversa[2] ?? daConversa[4], daConversa[3]);
-    if (caminho === '/api/producoes/fora-do-texto') {
-      // a arte que saiu do texto do roteiro e fica no card (#255, o "manter"): { producao, arte }. Quem tira usa o apagar
-      // das artes; os dois são de quem mexe nas Produções. Só no PROMeiro. Responde { ok, aberta }
-      if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
-      const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
-      const producao = typeof corpo.producao === 'string' ? corpo.producao.trim().slice(0, 100) : '';
-      // #395: o designer do card também
-      if (!pode(eu, 'producoes') && !designerDoCard(eu, producao)) return json(res, 403, { erro: 'Mexer nas artes é de quem atribui arte ou do designer do card.' });
-      if (!producao || !producoes.uma(producao)) return json(res, 404, { erro: 'Essa Produção não existe mais.' });
-      producoes.semPerguntar(producao, typeof corpo.arte === 'string' ? corpo.arte : '');
-      return json(res, 200, { ok: true, aberta: await abertaNaTela(producao, eu) });
-    }
     if (caminho === '/api/producoes/arte-em-duvida') {
       // "qual arte é esta?" (#347): a arte do texto mudada que não casou sozinha com nenhuma do card (duas ou mais
       // parecidas, sem nome de antes). { producao, texto (o nome no texto), arte (a do card que é ela), desfazer? }: a
@@ -8177,8 +8165,6 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       })(),
       // #372: com a etiqueta "fora do texto" na arte que não está no texto do roteiro
       artesDoCard: comOForaDoTexto(id, comAMarca(id, (j?.artes ?? []).map((a) => ({ nome: a.nome, itens: a.itens, feita: a.feita, fogo: fogo(a) })))),
-      // as artes que saíram do texto do roteiro e esperam a confirmação para sair do card (#255)
-      foraDoTexto: producoes.foraDoTexto(id),
       // #347: as artes do texto que não casaram sozinhas com nenhuma do card: "qual arte é esta?"
       artesEmDuvida: producoes.artesEmDuvida(id),
       // a versão do Roteiro, pela regra de versaoDoRoteiro (src/modelo/versoes.ts): V1 sem versão nova

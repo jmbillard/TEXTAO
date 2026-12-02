@@ -181,7 +181,7 @@ describe('a arte é um dado só (#338)', () => {
     await salvar(docCom('AO VIVO HOJE'));
     const a = await aberta();
     expect(a.artesDoCard.map((x) => x.nome)).toEqual(['AO VIVO HOJE', 'PAREDAO']);
-    expect(a.foraDoTexto).toEqual([]);
+    expect(a.foraDoTexto).toBeUndefined();
     expect(trello.itens.map((i) => i.name)).toEqual(['AO VIVO HOJE', 'PAREDAO']);
     // nada novo no Trello além do nome do item
     expect(trello.escritas).toEqual(['PUT /cards/c0ffee000000000000000338/checkItem/item1 AO VIVO HOJE']);
@@ -191,11 +191,17 @@ describe('a arte é um dado só (#338)', () => {
     expect(a.eventos.some((e) => e.quem === 'O texto do roteiro')).toBe(false);
   });
 
-  it('o texto que tira uma arte com outro nome no card pede a confirmação dela (não some em silêncio)', async () => {
-    const { aberta, salvar } = await preparado({ noTrello: 'AO VIVO HOJE XYZ (BBB)', noTeable: 'AO VIVO HOJE XYZ', primeira: 'AO VIVO HOJE XYZ' });
+  it('#418: o texto que tira uma arte deixa ela no card, sem a lista "fora do texto"; a contagem e o Trello não mudam', async () => {
+    const { aberta, salvar, trello, teable } = await preparado({ noTrello: 'AO VIVO HOJE XYZ (BBB)', noTeable: 'AO VIVO HOJE XYZ', primeira: 'AO VIVO HOJE XYZ' });
     await aberta();
     await salvar({ type: 'doc', content: [P('LOC: E O '), P(['PAREDAO', 'a2'])] });
-    expect((await aberta()).foraDoTexto).toEqual(['AO VIVO HOJE XYZ (BBB)']);
+    const a = await aberta();
+    expect(a.foraDoTexto).toBeUndefined();
+    // a arte fica no card, no checklist do Trello e na contagem do Teable, como estava
+    expect(a.artesDoCard.map((x) => x.nome)).toEqual(['AO VIVO HOJE XYZ (BBB)', 'PAREDAO']);
+    expect(trello.itens.map((i) => i.name)).toEqual(['AO VIVO HOJE XYZ (BBB)', 'PAREDAO']);
+    expect(trello.escritas).toEqual([]);
+    expect(teable.fields).toMatchObject({ artes_quantidade: 2 });
   });
 
   it('#347: o reenvio (V2 e letra) só mantém o vínculo e entra na Fila; o card e o Trello mudam quando a revisão envia', async () => {

@@ -277,7 +277,7 @@ export interface ArteMantida {
  * O texto do roteiro mudado depois do envio (#255, #338): as artes do texto de agora casadas com as da última leitura
  * (`casarArtes`), e cada uma achada no card (`artesDoCardPeloTexto`, mesmo com o nome do card diferente do texto). A
  * arte mudada no texto ("ON SECADA" vira "JON SECADA") é renomeada no card (e no checklist do Trello, o espelho), e a
- * marca continua; a arte nova no texto entra como arte nova; a apagada do texto pede confirmação antes de sair do card.
+ * marca continua; a arte nova no texto entra como arte nova; a apagada do texto fica no card, sem perguntar (#418).
  * Quando o card mudou a arte depois do texto (`quandoNoCard` mais novo que `quandoNoTexto`), vence o card: a mudança
  * do texto não muda o card e vem em `mantidas` (nada some em silêncio). Só o que o card ainda não tem igual: o que já
  * está assim não muda de novo. A arte do texto mudada que não casa sozinha (na dúvida entre duas ou mais do card,
@@ -306,7 +306,6 @@ export function mudancasDoTexto({
 }): {
   renomear: { antes: string; depois: string }[];
   incluir: string[];
-  sairam: string[];
   mantidas: ArteMantida[];
   duvidas: ArteEmDuvida[];
 } {
@@ -314,7 +313,7 @@ export function mudancasDoTexto({
   const nomes = [...artes];
   const tem = (nome: string) => nomes.some((a) => k(a) === k(nome));
   const { doCard, emDuvida } = casarPeloTexto(visto, artes, antigos);
-  const { pares, sairam, entraram } = casarArtes(visto, agora);
+  const { pares, entraram } = casarArtes(visto, agora);
   const renomear: { antes: string; depois: string }[] = [];
   const mantidas: ArteMantida[] = [];
   const duvidas: ArteEmDuvida[] = [];
@@ -335,8 +334,7 @@ export function mudancasDoTexto({
     nomes[nomes.indexOf(antes)] = para;
   }
   const incluir = entraram.map((j) => agora[j]).filter((a) => !tem(a));
-  const sairamDoCard = sairam.map((i) => doCard[i]).filter((a): a is string => a !== null && tem(a));
-  return { renomear, incluir, sairam: sairamDoCard, mantidas, duvidas };
+  return { renomear, incluir, mantidas, duvidas };
 }
 
 /** O nome sem a pontuação que sobra nas pontas, sem acento e sem caixa: o que o acerto do texto pode mudar (#367). */

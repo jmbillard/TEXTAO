@@ -4391,9 +4391,9 @@ async function oChecklistEOTexto({ p, db, api, chamadasAoTrello, itensDe, ID, pr
   await capturar(p, 'revisao-255-checklist-do-trello');
 
   // #414: a arte apagada do texto fica no card, como as outras: sem marca, sem riscado e sem perguntar "tirar do card /
-  // manter" (o servidor ainda sabe que ela saiu do texto; a tela não mostra)
+  // manter" (#418: nem o servidor guarda mais a lista "fora do texto")
   comTexto(['HOJE NA PRAÇA', 'f1'], ['SÁBADO, DEPOIS DO JORNAL', 'f2']);
-  assert.deepEqual((await lerAberta()).foraDoTexto, ['O CORAL'], 'o servidor sabe que saiu do texto');
+  assert.equal((await lerAberta()).foraDoTexto, undefined, 'sem a lista "fora do texto"');
   await recarregar();
   const coral = doPedido().filter({ hasText: 'O CORAL' });
   await coral.waitFor({ timeout: 10000 });

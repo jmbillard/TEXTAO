@@ -1495,7 +1495,8 @@ card. Inclui quem inclui no card. **Na tela, não leva marca** (#414): aparece c
 riscado, na lista da revisão e no card.
 **A arte que saiu do texto** (#255, #414): a arte do pedido cuja marca o redator tirou do texto continua no card, sem
 marca, sem riscado e sem pergunta ("tirar do card / manter" saiu da tela); o designer tira se quiser, como qualquer arte.
-O servidor ainda sabe quais são (`foraDoTexto` da Produção aberta), mas a tela não mostra.
+#418: o servidor também não guarda mais quais são (saíram a lista `foraDoTexto` da Produção aberta e o "manter"); a
+contagem das artes, o checklist e o envio ao Trello não mudam.
 _Evitar_: arte só no card, arte extra
 
 **Acerto do texto** (#337, #345, #367):
