@@ -68,18 +68,8 @@ export const versoesAMaoDaProducao = (id: string | undefined) => (id && apelidos
 /** As versões feitas à mão no apelido da claquete (#154), com ou sem roteiro; '' sem elas. */
 export const versoesAMaoDaClaquete = (claquete: string | undefined) => (claquete && apelidos.versoesDaClaquete.get(chaveDoApelido(claquete))) || '';
 
-/** O apelido e as versões à mão do alvo: o roteiro, a Produção ou a claquete. */
-export function doAlvo(alvo: AlvoDoApelido): { apelido: string; mao: string } {
-  if ('roteiro' in alvo) return { apelido: apelidoDoRoteiro(alvo.roteiro), mao: versoesAMaoDoRoteiro(alvo.roteiro) };
-  if ('producao' in alvo) return { apelido: apelidoDaProducao(alvo.producao), mao: versoesAMaoDaProducao(alvo.producao) };
-  return { apelido: apelidoDaClaquete(alvo.claquete), mao: versoesAMaoDaClaquete(alvo.claquete) };
-}
-
 /** Dá, troca ou tira ('' é "voltar ao original") o apelido da claquete do alvo; vale na hora para quem mudou. */
 export const mudarApelido = async (alvo: AlvoDoApelido, apelido: string) => registrar(await gravarApelido(alvo, { apelido }));
-/** Faz à mão (ou, com '', volta ao valor inicial) as versões do apelido da claquete do alvo (#152); vale na hora para
-    quem mudou. */
-export const mudarVersoes = async (alvo: AlvoDoApelido, versoes: string) => registrar(await gravarApelido(alvo, { versoes }));
 
 function assinar(f: () => void) {
   ouvintes.add(f);

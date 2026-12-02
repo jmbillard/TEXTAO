@@ -85,7 +85,7 @@ describe('a claquete proposta', () => {
     expect(p).toMatchObject({ programa: 'Brasa na Panela', dataExibicao: '2026-11-21' });
     expect(p.versoes.map((v) => v.codigo)).toEqual(['A', 'H']);
     expect(p.claquete).toBe('BRASA 21/11 (AH)');
-    expect(avisosDoEnvio({ ...p, hoje: HOJE })).toEqual([]);
+    expect(avisosDoEnvio({ claquete: p.claquete, programa: p.programa, dataExibicao: p.dataExibicao, hoje: HOJE })).toEqual([]);
   });
 
   it('sem a atração na lista, vale a que o servidor achou; sem versões, a claquete fica sem código', () => {
@@ -100,14 +100,18 @@ describe('a claquete proposta', () => {
     expect(propostaDaClaquete({ meta: { titulo: 'x', claquete: 'BRASA(FINAL)21/11', programa: 'Brasa na Panela', dataExibicao: '2026-11-21' }, doc: comArtes('NADA'), hoje: HOJE, programa: 'Dança Livre' }).claquete).toBe('DANCA LIVRE 21/11');
   });
 
-  it('os avisos de "não bate": a atração, a data e as versões; só a falta da claquete trava', () => {
-    const versoes = [{ codigo: 'A', rotulo: 'amanhã', conhecida: true }];
-    const avisos = avisosDoEnvio({ claquete: 'DANCA LIVRE 22/11 (H)', programa: 'Brasa na Panela', dataExibicao: '2026-11-21', versoes, hoje: HOJE });
-    expect(avisos.map((a) => a.id)).toEqual(['atracao', 'data', 'versoes']);
-    expect(avisos.map((a) => a.texto)).toEqual(['A claquete é de Dança Livre, não de Brasa na Panela', 'A claquete diz 22/11, e a exibição é 21/11', 'As artes dizem (A), e a claquete (H)']);
+  it('os avisos de "não bate": a atração e a data; só a falta da claquete trava', () => {
+    const avisos = avisosDoEnvio({ claquete: 'DANCA LIVRE 22/11 (H)', programa: 'Brasa na Panela', dataExibicao: '2026-11-21', hoje: HOJE });
+    expect(avisos.map((a) => a.id)).toEqual(['atracao', 'data']);
+    expect(avisos.map((a) => a.texto)).toEqual(['A claquete é de Dança Livre, não de Brasa na Panela', 'A claquete diz 22/11, e a exibição é 21/11']);
     expect(avisos.some((a) => a.trava)).toBe(false);
-    expect(avisosDoEnvio({ claquete: '  ', programa: '', dataExibicao: '', versoes: [] })).toEqual([{ id: 'sem-claquete', texto: 'Falta a claquete', trava: true }]);
-    expect(avisosDoEnvio({ claquete: 'CHAMADA SOLTA', programa: '', dataExibicao: '', versoes: [] }).map((a) => a.id)).toEqual(['sem-atracao', 'sem-data']);
+    expect(avisosDoEnvio({ claquete: '  ', programa: '', dataExibicao: '' })).toEqual([{ id: 'sem-claquete', texto: 'Falta a claquete', trava: true }]);
+    expect(avisosDoEnvio({ claquete: 'CHAMADA SOLTA', programa: '', dataExibicao: '' }).map((a) => a.id)).toEqual(['sem-atracao', 'sem-data']);
+  });
+
+  it('a versão das artes que difere da claquete não é aviso (#406, #418): é a transformação de uma versão na outra', () => {
+    const avisos = avisosDoEnvio({ claquete: 'BRASA 21/11 (H)', programa: 'Brasa na Panela', dataExibicao: '2026-11-21', hoje: HOJE });
+    expect(avisos).toEqual([]);
   });
 });
 

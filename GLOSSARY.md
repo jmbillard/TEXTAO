@@ -1519,7 +1519,8 @@ A versão seguinte da mesma chamada, feita a partir da arte que já existe: a ed
 ao ar (a N, por exemplo) e, depois da aprovação, transforma nas outras (a A, a H). **Uma Produção, várias versões**: a
 arte é uma só, e as versões são transformações dentro da mesma Produção, não Produções novas. O designer produz as artes
 de todas as versões que o roteiro indica (na lista de artes, com as marcas de versão, #367/#369); o editor monta e
-substitui. Quando o roteiro diz uma versão e a planilha outra, também é transformação, não divergência (#406).
+substitui. Quando o roteiro diz uma versão e a planilha outra, também é transformação, não divergência (#406); o
+**Enviar** também não avisa quando as artes dizem uma versão e a claquete outra (#418).
 _Evitar_: versão divergente, conflito de versões, Produção nova (para a outra versão)
 
 **Versão montada** (na Pauta, #407):
