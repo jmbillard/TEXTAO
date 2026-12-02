@@ -365,11 +365,11 @@ function SemanaDaArte({
   );
 }
 
-/** "sáb 12 e dom 13", o fim de semana do dia; o feriado, "qui 25". */
+/** "12 e 13/12", o fim de semana do dia; o feriado, "25/12". */
 function quandoDaSupervisao(dia: string) {
   const sab = chaveDaSupervisao(dia);
-  const curto = (d: string) => `${DIAS_CURTOS[new Date(`${d}T12:00:00Z`).getUTCDay()]} ${diaCurto(d)}`;
-  return ehFimDeSemana(dia) ? `${curto(sab)} e ${curto(diasDaSemana(segundaDaSemana(sab, sab))[6])}` : curto(dia);
+  const dom = diasDaSemana(segundaDaSemana(sab, sab))[6];
+  return ehFimDeSemana(dia) ? `${sab.slice(5, 7) === dom.slice(5, 7) ? Number(sab.slice(8, 10)) : diaCurto(sab)} e ${diaCurto(dom)}` : diaCurto(dia);
 }
 
 /** O balão da linha da supervisão (#384): quem supervisiona o fim de semana (ou o feriado), entre as pessoas marcadas;
@@ -378,7 +378,7 @@ function BalaoDaSupervisao({ dia, ancora, supervisao, pessoas, fechar, trocar, v
   const agora = supervisaoNoDia(dia, supervisao);
   const quando = quandoDaSupervisao(dia);
   const marcadas = supervisao.rodizio.ordem.map((email) => pessoas.find((p) => p.email === email)).filter((p): p is Pessoa => !!p);
-  const opcoes: (OpcaoDoBalao & { fazer: () => void })[] = marcadas.map((p) => ({ id: p.email, nome: p.nome, nota: agora?.email === p.email ? 'supervisiona' : '', desligada: false, fazer: () => trocar(p, `${p.nome} em ${quando}`) }));
+  const opcoes: (OpcaoDoBalao & { fazer: () => void })[] = marcadas.map((p) => ({ id: p.email, nome: p.nome, nota: '', desligada: false, fazer: () => trocar(p, `${p.nome} em ${quando}`) }));
   const troca = agora?.troca;
   if (troca) opcoes.push({ id: 'rodizio', nome: ehFimDeSemana(dia) ? 'Voltar ao rodízio' : 'Tirar o supervisor do feriado', nota: '', desligada: false, fazer: () => voltar(troca, ehFimDeSemana(dia) ? `${quando} volta ao rodízio` : `sem supervisor em ${quando}`) });
   return (

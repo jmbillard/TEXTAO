@@ -54,7 +54,9 @@
 // Os turnos alinhados (#368), claro e escuro, no computador e no celular, na Edição e na Arte: o nome e o horário na
 // mesma linha (a nota embaixo não empurra o campo), as setas e o × centrados, a primeira e a última linha dentro do raio.
 // A escala da arte (#224), claro e escuro: o Produtor do design muda o padrão (o turno e os dias, com desfazer) e marca
-// a folga e o plantão na semana; o servidor recusa o designer. No celular, só consulta.
+// a folga e o plantão na semana (#384: num turno de plantão e com o horário à mão); a supervisão do plantão (#384): a
+// marca, a ordem e o início do rodízio, a linha da semana, a troca de um fim de semana e o feriado, com o desfazer; o
+// servidor recusa o designer. No celular, só consulta.
 // O Andamento, o painel da meta (#242), claro e escuro, com o GitHub falso (tests/fixtures/github-falso.mjs, issues
 // fictícias): no Sistema, a seção curta e o "Abrir"; o painel no topo padrão, com as seis etapas e a atual, os
 // critérios de saída com os tickets que apoiam cada um, o que espera você, em andamento e próximos, os fechados na
@@ -2666,6 +2668,9 @@ async function escalaDaArte(navegador, url, tema) {
   const segunda = segundaDesta();
   for (const email of [ARTE_ANA, ARTE_LEO]) await api(LIA, '/api/escala-da-arte/padrao', { method: 'PUT', body: JSON.stringify({ email, turno: null, dias: [] }) });
   for (const s of [segunda, maisDias(segunda, 7)]) for (const x of (await (await api(LIA, `/api/escala-da-arte?semana=${s}`)).json()).excecoes) await api(LIA, `/api/escala-da-arte/excecoes/${x.id}`, { method: 'DELETE' });
+  // #384: e sem supervisão do plantão (ninguém marcado, nenhuma troca)
+  await api(LIA, '/api/escala-da-arte/supervisao', { method: 'PUT', body: JSON.stringify({ ordem: [], inicio: null }) });
+  for (const s of [segunda, maisDias(segunda, 7)]) for (const t of (await (await api(LIA, `/api/escala-da-arte?semana=${s}`)).json()).supervisao.trocas) await api(LIA, `/api/escala-da-arte/supervisao/trocas/${t.id}`, { method: 'DELETE' });
   const noDia = async (dia) => (await api(ARTE_LEO, `/api/escala-da-arte/dia?email=${ARTE_ANA}&dia=${dia}`)).json();
 
   const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { email: PRODUTORA_DO_DESIGN, hash: '#/configuracao/arte' });
@@ -2720,12 +2725,81 @@ async function escalaDaArte(navegador, url, tema) {
   await celula(terca).locator('[data-estado="ausente"], b', { hasText: 'folga' }).first().waitFor();
   assert.equal(await celula(terca).getAttribute('data-estado'), 'ausente');
   assert.deepEqual(await noDia(terca).then((r) => [r.trabalhou, r.motivo]), [false, 'folga']);
-  // o plantão no sábado, fora do padrão
+  // o plantão no sábado, fora do padrão, num dos turnos de plantão (#384: os da Configuração › Arte, não os da arte)
   const sabado = maisDias(segunda, 5);
   await celula(sabado).locator('button').click();
-  await p.locator('.cfg-escolher button', { hasText: 'Plantão na Manhã' }).click();
+  assert.equal(await balao(p).locator('button', { hasText: 'Plantão na Manhã' }).count(), 0, 'o plantão não vai nos turnos da arte');
+  await capturar(p, `384a-plantao-balao-${nome}`, false);
+  await p.locator('.cfg-escolher button', { hasText: 'Plantão 8h' }).click();
   await celula(sabado).locator('.cfg-arte-marca', { hasText: 'plantão' }).waitFor();
-  assert.deepEqual(await noDia(sabado).then((r) => [r.trabalhou, r.motivo, r.turno.id]), [true, 'plantao', 'manha']);
+  await celula(sabado).locator('small', { hasText: '8h–17h' }).waitFor();
+  assert.deepEqual(await noDia(sabado).then((r) => [r.trabalhou, r.motivo, r.turno.id, r.inicio]), [true, 'plantao', 'plantao-8h', `${sabado}T08:00`]);
+  // no domingo, o horário à mão (enquanto o padrão não fecha): o que não é horário não marca
+  const domingo = maisDias(segunda, 6);
+  await celula(domingo).locator('button').click();
+  const aMao = balao(p).getByLabel('O horário do plantão, à mão');
+  await aMao.fill('cedo');
+  assert.equal(await balao(p).locator('form:has([aria-label="O horário do plantão, à mão"])').getByRole('button', { name: 'Marcar' }).isDisabled(), true);
+  await aMao.fill('11 as 20');
+  await balao(p).locator('form:has([aria-label="O horário do plantão, à mão"])').getByRole('button', { name: 'Marcar' }).click();
+  await caixinha(p).filter({ hasText: 'plantão 11h às 20h' }).waitFor();
+  await celula(domingo).locator('b', { hasText: 'Plantão' }).waitFor();
+  await celula(domingo).locator('small', { hasText: '11h–20h' }).waitFor();
+  assert.deepEqual(await noDia(domingo).then((r) => [r.motivo, r.turno.nome, r.inicio, r.fim]), ['plantao', 'Plantão', `${domingo}T11:00`, `${domingo}T20:00`]);
+
+  // #384: a supervisão do plantão: a marca em duas pessoas (a ordem é a da marca), o início no sábado desta semana
+  const sup = secao.locator('.cfg-supervisao');
+  assert.equal(await secao.locator('.cfg-arte-linha[data-supervisao]').count(), 0, 'sem ninguém marcado, sem a linha da supervisão');
+  await sup.locator(`[data-email="${PRODUTORA_DO_DESIGN}"] .cfg-supervisao-marca`).click();
+  await sup.locator(`[data-email="${PRODUTORA_DO_DESIGN}"] .cfg-supervisao-marca[aria-pressed="true"]`).waitFor();
+  await sup.locator(`[data-email="${ARTE_ANA}"] .cfg-supervisao-marca`).click();
+  await sup.locator(`[data-email="${ARTE_ANA}"] .cfg-supervisao-marca[aria-pressed="true"]`).waitFor();
+  await sup.getByLabel('O início do rodízio da supervisão').fill(sabado);
+  await caixinha(p).filter({ hasText: 'rodízio a partir de' }).waitFor();
+  const supervisao = secao.locator('.cfg-arte-linha[data-supervisao]');
+  const naSupervisao = (dia) => supervisao.locator(`.cfg-arte-celula[data-dia="${dia}"]`);
+  await naSupervisao(sabado).locator('b', { hasText: 'Dora' }).waitFor();
+  await naSupervisao(domingo).locator('b', { hasText: 'Dora' }).waitFor();
+  // o rodízio: no fim de semana seguinte, a Ana
+  const rodizio = (await (await api(LIA, `/api/escala-da-arte?semana=${segunda}`)).json()).supervisao.rodizio;
+  assert.deepEqual(rodizio, { ordem: [PRODUTORA_DO_DESIGN, ARTE_ANA], inicio: sabado });
+  // a ordem muda pelas setas, com o desfazer
+  await sup.getByRole('button', { name: /^Subir .* no rodízio$/ }).last().click();
+  await naSupervisao(sabado).locator('b', { hasText: 'Ana' }).waitFor();
+  await caixinha(p).getByRole('button', { name: 'Desfazer' }).click();
+  await naSupervisao(sabado).locator('b', { hasText: 'Dora' }).waitFor();
+  await semRolagemDeLado(p, `supervisão ${nome}`);
+  await secao.scrollIntoViewIfNeeded();
+  await capturar(p, `384b-supervisao-semana-${nome}`, false);
+  // a troca à mão de um fim de semana: o balão da linha da supervisão, com o desfazer
+  await p.evaluate(() => window.scrollBy(0, 400));
+  await naSupervisao(domingo).locator('button').click();
+  await balao(p).waitFor();
+  await capturar(p, `384c-supervisao-balao-${nome}`, false);
+  await balao(p).locator('button', { hasText: 'Ana' }).click();
+  await naSupervisao(sabado).locator('b', { hasText: 'Ana' }).waitFor();
+  assert.equal(await naSupervisao(sabado).getAttribute('data-estado'), 'excecao');
+  await caixinha(p).getByRole('button', { name: 'Desfazer' }).click();
+  await naSupervisao(sabado).locator('b', { hasText: 'Dora' }).waitFor();
+  assert.equal(await naSupervisao(sabado).getAttribute('data-estado'), 'trabalha');
+  // o feriado (a quarta): o supervisor à mão, com o desfazer
+  const quarta = maisDias(segunda, 2);
+  await naSupervisao(quarta).locator('button').click();
+  await balao(p).getByText('feriado', { exact: false }).first().waitFor();
+  await balao(p).locator('button', { hasText: 'Ana' }).click();
+  await naSupervisao(quarta).locator('b', { hasText: 'Ana' }).waitFor();
+  await caixinha(p).getByRole('button', { name: 'Desfazer' }).click();
+  await naSupervisao(quarta).locator('.cfg-arte-nada').waitFor();
+  // o feriado de novo, e "Tirar o supervisor do feriado" pelo balão
+  await naSupervisao(quarta).locator('button').click();
+  await balao(p).locator('button', { hasText: 'Ana' }).click();
+  await naSupervisao(quarta).locator('b', { hasText: 'Ana' }).waitFor();
+  await naSupervisao(quarta).locator('button').click();
+  await balao(p).locator('button', { hasText: 'Tirar o supervisor do feriado' }).click();
+  await naSupervisao(quarta).locator('.cfg-arte-nada').waitFor();
+  // sem a escala da arte, o servidor recusa
+  assert.equal((await api(ARTE_ANA, '/api/escala-da-arte/supervisao', { method: 'PUT', body: JSON.stringify({ ordem: [ARTE_ANA], inicio: sabado }) })).status, 403);
+  assert.equal((await api(ARTE_ANA, '/api/escala-da-arte/supervisao/trocas', { method: 'POST', body: JSON.stringify({ dia: sabado, email: ARTE_ANA }) })).status, 403);
   await semRolagemDeLado(p, `escala da arte ${nome}`);
   await secao.scrollIntoViewIfNeeded();
   await capturar(p, `99c-escala-da-arte-semana-${nome}`, false);
@@ -2770,7 +2844,7 @@ async function escalaDaArte(navegador, url, tema) {
     assert.deepEqual(erros, [], `escala da arte no celular ${nome}: erros na página`);
     await ctx.close();
   }
-  console.log(`ok: escala da arte ${nome}: o padrão (turno pelo balão, dias, desfazer), a folga e o plantão na semana, tirar e desfazer, a semana seguinte e a volta, a lupa; o servidor recusa quem não tem a permissão; no celular, só consulta`);
+  console.log(`ok: escala da arte ${nome}: o padrão (turno pelo balão, dias, desfazer), a folga e o plantão na semana (#384: num turno de plantão e à mão), a supervisão do plantão (a marca, a ordem, o início, a troca e o feriado com o desfazer), tirar e desfazer, a semana seguinte e a volta, a lupa; o servidor recusa quem não tem a permissão; no celular, só consulta`);
 }
 
 /* ---------- o papel sem ponto (#383): a marca nos Papéis, e a escala da arte só com os dias ---------- */
