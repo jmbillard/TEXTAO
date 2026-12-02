@@ -41,7 +41,7 @@ import {
   lerTextoDoCard,
   type TextoDoCard,
 } from '../dados/armazenamento';
-import { TextoDoRoteiroNoCard, resumoDoTexto } from './TextoDoCard';
+import { PeDoTexto, TextoDoRoteiroNoCard } from './TextoDoCard';
 import { useArteAcesa } from './arteAcesa';
 import { useTelaDeCelular } from './faixa';
 import { NomeDaClaquete, versoesDoCard } from './Apelido';
@@ -1184,22 +1184,14 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   /* #403: a linha do tempo nova (a E do #400), recolhida de início; recolhida, só a última ação. #408: com o texto do
      roteiro, embaixo dele */
   const linhaDoTempo = <LinhaDoTempoDoCard id="tempo" itens={itensDoTempo} aberta={tempoAberto} alternar={() => alternar('tempo')} pessoa={(n) => pessoaDe(n, '')} />;
-  /** #408: o texto do roteiro, com o redator e o "abrir a revisão" no pé */
-  const caixaDoTexto = (titulo: boolean) =>
-    texto && (
-      <TextoDoRoteiroNoCard
-        producao={card.id}
-        texto={texto}
-        titulo={titulo}
-        revisao={hashDoRoteiro || undefined}
-        pe={
-          <>
-            <span className="cu-texto-quem">Redator</span>
-            {card.redator ? <span className="cu-pessoas">{pessoa(card.redator, 'Redator')}</span> : <Vazio pequeno como="span">sem redator</Vazio>}
-          </>
-        }
-      />
-    );
+  /** #408: o texto do roteiro, com o redator e o "abrir a revisão" no pé (#417: o mesmo pé na seção recolhida) */
+  const redatorDoTexto = (
+    <>
+      <span className="cu-texto-quem">Redator</span>
+      {card.redator ? <span className="cu-pessoas">{pessoa(card.redator, 'Redator')}</span> : <Vazio pequeno como="span">sem redator</Vazio>}
+    </>
+  );
+  const caixaDoTexto = (titulo: boolean) => texto && <TextoDoRoteiroNoCard producao={card.id} texto={texto} titulo={titulo} revisao={hashDoRoteiro || undefined} pe={redatorDoTexto} />;
 
   return (
     <div className={`pa cu${texto ? ' com-texto' : ''}`} ref={raiz} data-producao={card.id} data-funcao={funcao} onKeyDown={escDoMenu}>
@@ -1354,7 +1346,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
         {texto && (
           <div className="cu-texto">
             {celular ? (
-              <Secao id="texto" titulo="Texto do roteiro" resumo={resumoDoTexto(texto, lida?.roteiro?.artesNoTexto ?? artes.length)} aberta={abertas.has('texto')} alternar={() => alternar('texto')}>
+              /* #417: recolhida, a linha da seção é o pé do texto (o redator e o "abrir a revisão"), no lugar do resumo */
+              <Secao id="texto" titulo="Texto do roteiro" acao={!abertas.has('texto') && <PeDoTexto recolhida pe={redatorDoTexto} revisao={hashDoRoteiro || undefined} />} aberta={abertas.has('texto')} alternar={() => alternar('texto')}>
                 {caixaDoTexto(false)}
               </Secao>
             ) : (

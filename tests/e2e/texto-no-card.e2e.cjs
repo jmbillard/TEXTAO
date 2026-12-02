@@ -5,7 +5,8 @@
 // Teable falso: a Produção (fictícia) "SUPERCHEF 5/12 SP", com o roteiro ligado (duas versões guardadas, a arte
 // renomeada na lista da revisão) e a Descrição. Confere, no computador e no celular, no claro e no escuro, nas visões da
 // designer e do editor:
-// 1. o texto à esquerda (no celular, a seção "Texto do roteiro" no topo, que recolhe com o resumo), com as artes
+// 1. o texto à esquerda (no celular, a seção "Texto do roteiro" no topo, que recolhe mostrando o redator e o "abrir a
+//    revisão", #417, que leva à revisão), com as artes
 //    marcadas e o nome de antes riscado; a linha do tempo embaixo dele; a ficha embaixo das seções do card;
 // 2. a arte acesa: o mouse numa arte do card acende a marca no texto, e o contrário (o fundo tingido, sem faixa);
 //    clicar na marca leva até a arte, que pisca;
@@ -198,6 +199,29 @@ async function noComputador(nav, s, tema, visao, email) {
   await ctx.close();
 }
 
+/** #417: a seção do texto recolhida no celular: o título na tinta cheia, e a linha dela é o pé do
+    texto (o redator e o "abrir a revisão"), no lugar do resumo. */
+async function recolhida(secao, painel, nome) {
+  const pe = secao.locator('.cu-resumo-linha .cu-texto-pe.recolhida');
+  await pe.waitFor();
+  assert.match((await pe.innerText()).replace(/\s+/g, ' '), /Redator.*Bia.*abrir a revisão/i, `${nome}: recolhida, o redator e o "abrir a revisão" à vista`);
+  assert.ok(await pe.locator('.cu-texto-revisao').isVisible(), `${nome}: o "abrir a revisão" visível`);
+  assert.match(await pe.locator('.cu-texto-revisao').getAttribute('href'), /^#\//, `${nome}: o "abrir a revisão" com o endereço da revisão`);
+  assert.equal(await secao.locator('.cu-resumo').count(), 0, `${nome}: sem o resumo de antes`);
+  const [titulo, tinta] = await Promise.all([
+    secao.locator('.cu-rotulo h3').evaluate((e) => getComputedStyle(e).color),
+    painel.evaluate((raiz) => {
+      const t = document.createElement('span');
+      t.style.color = 'var(--tinta)';
+      raiz.append(t);
+      const c = getComputedStyle(t).color;
+      t.remove();
+      return c;
+    }),
+  ]);
+  assert.equal(titulo, tinta, `${nome}: o título na tinta cheia, não no cinza discreto`);
+}
+
 async function noCelular(nav, s, tema, visao, email) {
   const nome = `${visao}-celular-${tema}`;
   const { ctx, p, painel, erros } = await abrir(nav, s, { largura: 390, tema, email });
@@ -207,7 +231,7 @@ async function noCelular(nav, s, tema, visao, email) {
   const [doTexto, descricao] = await Promise.all([secao.boundingBox(), painel.locator('.cu-descricao-destaque').boundingBox()]);
   assert.ok(doTexto.y < descricao.y, `${nome}: o texto no topo do card`);
   if (await secao.evaluate((e) => e.classList.contains('fechada'))) {
-    assert.match(await secao.locator('.cu-resumo').innerText(), /^4 artes · v2 · Lia, /, `${nome}: o resumo do texto recolhido`);
+    await recolhida(secao, painel, nome);
     await capturar(p, `texto-recolhido-${nome}`);
     await secao.locator('.cu-rotulo button').tap();
   }
@@ -226,6 +250,10 @@ async function noCelular(nav, s, tema, visao, email) {
   await secao.locator('.cu-rotulo button').tap();
   await secao.locator('.cu-dobra.fechada').waitFor({ state: 'attached' });
   await p.waitForTimeout(300);
+  await recolhida(secao, painel, nome);
+  // #417: o "abrir a revisão" da recolhida leva direto à revisão, sem abrir a seção
+  await secao.locator('.cu-texto-pe.recolhida .cu-texto-revisao').tap();
+  await p.locator('.pagina.editor .corpo .texto u.arte').first().waitFor({ timeout: 15000 });
   assert.deepEqual(erros, []);
   await ctx.close();
 }

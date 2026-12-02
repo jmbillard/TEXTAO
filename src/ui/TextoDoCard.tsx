@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { EditorContent, useEditor } from '@tiptap/react';
 import { lerVersaoDoTextoDoCard, type TextoDoCard } from '../dados/armazenamento';
-import { primeiroNome } from '../dados/colaboracao';
 import { ArtesMudadas, redecorarArtesMudadas } from '../editor/artesMudadas';
 import { extensoesDoRoteiro, Reconhecimento } from '../editor/extensoes';
 import type { PedacoDaFolha } from '../modelo/diferencas';
@@ -18,7 +17,8 @@ import './textoDoCard.css';
    roteiro" e as versões num `.segmento` (agora e as guardadas antes dela); embaixo da versão, quem mudou, o quê e
    quando. A versão antiga mostra a `FolhaComDiferencas` do "ver" da linha do tempo da revisão, com "o que mudou desde
    então" (sem o "restaurar": ele é da revisão). No pé, o redator e o "abrir a revisão". A rolagem fica num filho
-   interno, dentro do raio. No celular, o card põe a caixa dentro da seção "Texto do roteiro", que recolhe. */
+   interno, dentro do raio. No celular, o card põe a caixa dentro da seção "Texto do roteiro", que recolhe; recolhida, a
+   linha dela é o mesmo pé (o `PeDoTexto`, #417). */
 
 /** Quantas versões guardadas o seletor mostra, além do "agora". */
 const VERSOES_NO_SELETOR = 3;
@@ -31,10 +31,23 @@ export function sobreAVersao(v: { n: number; criadoEm: string; por: { nome: stri
   return { n: `v${v.n}`, frase: fraseDaVersao(v), quando: quandoEscrito(v.criadoEm).curto };
 }
 
-/** O resumo da seção recolhida no celular: "4 artes · v3 · Bia, hoje 09:30". */
-export function resumoDoTexto(texto: TextoDoCard | null, artes: number): string {
-  const v = texto?.versoes?.[0];
-  return [artes ? `${artes} ${artes === 1 ? 'arte' : 'artes'}` : '', v ? `v${v.n}` : '', v ? [v.por?.nome ? primeiroNome(v.por.nome) : '', quandoEscrito(v.criadoEm).curto].filter(Boolean).join(', ') : ''].filter(Boolean).join(' · ');
+/**
+ * O pé do texto: o redator (à esquerda) e o "abrir a revisão". O mesmo pé embaixo do texto e, no celular, na linha da
+ * seção "Texto do roteiro" recolhida (#417): dá para ver quem escreveu e ir direto à revisão sem abrir a seção.
+ * @param recolhida na linha da seção recolhida (sem o fio de cima e sem o recuo da caixa)
+ */
+export function PeDoTexto({ pe, revisao, recolhida = false }: { pe?: ReactNode; revisao?: string; recolhida?: boolean }) {
+  if (!pe && !revisao) return null;
+  return (
+    <div className={`cu-texto-pe${recolhida ? ' recolhida' : ''}`}>
+      <span className="cu-texto-redator">{pe}</span>
+      {revisao && (
+        <a className="botao-texto cu-texto-revisao" href={revisao}>
+          abrir a revisão
+        </a>
+      )}
+    </div>
+  );
 }
 
 /**
@@ -76,16 +89,7 @@ export function TextoDoRoteiroNoCard({ producao, texto, titulo = true, pe, revis
         </p>
       )}
       <div className="cu-texto-rolar">{!texto.doc ? <p className="suave cu-texto-lendo">Lendo o texto…</p> : vista ? <VersaoNoCard producao={producao} n={vista.n} agora={textoCorrido(texto.meta, texto.doc)} /> : <TextoParaLer texto={texto} />}</div>
-      {(pe || revisao) && (
-        <div className="cu-texto-pe">
-          <span className="cu-texto-redator">{pe}</span>
-          {revisao && (
-            <a className="botao-texto cu-texto-revisao" href={revisao}>
-              abrir a revisão
-            </a>
-          )}
-        </div>
-      )}
+      <PeDoTexto pe={pe} revisao={revisao} />
     </section>
   );
 }
