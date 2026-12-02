@@ -100,7 +100,8 @@ describe('os históricos sem leitura', () => {
     const copia = db.prepare('INSERT OR REPLACE INTO teable_copia (chave, dados, em) VALUES (?, ?, ?)');
     for (const chave of ['pauta-pg', 'pauta-pg-linhas', 'vocabulario', 'fora-do-ar']) copia.run(chave, '{}', diasAtras(1));
     expect(limparHistoricos(db, AGORA).copias).toBe(1);
-    expect(db.prepare('SELECT chave FROM teable_copia ORDER BY chave').all().map((l) => l.chave)).toEqual(['fora-do-ar', 'pauta-pg-linhas', 'vocabulario']);
+    // (a última verificação das Pessoas, que o PROMeiro grava na subida desde o #423, também fica)
+    expect(db.prepare('SELECT chave FROM teable_copia ORDER BY chave').all().map((l) => l.chave)).toEqual(['fora-do-ar', 'pauta-pg-linhas', 'pessoas-do-quadro', 'vocabulario']);
   });
 
   it('os roteiros, as versões e os originais ficam, por mais velhos que sejam', async () => {

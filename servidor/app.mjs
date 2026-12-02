@@ -1040,7 +1040,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   }
 
   /* ---------- a seção Pessoas (#77): os designers da produção da arte × a tabela designers (nada do Trello) ---------- */
-  const pessoas = criarPessoas({ db, copia, buscar: buscarNoTeable });
+  // #423: os designers vivem no cadastro do PROMeiro; as novidades comparam com os designers das Produções do PROMeiro
+  const designersDasProducoes = db.prepare('SELECT designers, COALESCE(entrada_em, criada_em) AS quando FROM producoes WHERE apagada IS NULL AND COALESCE(entrada_em, criada_em) >= ?');
+  const daProducao = (desde) => designersDasProducoes.all(desde).flatMap((l) => (JSON.parse(l.designers || '[]') ?? []).map((nome) => ({ nome: String(nome), ultima: l.quando })));
+  const pessoas = criarPessoas({ db, copia, buscar: buscarNoTeable, armazem: armazemDosCadastros, daProducao });
   // ligar pessoa e cadastro pelo e-mail (#106): as sugestões "É" e o "Não é" guardado
   const ligacaoDePessoas = criarLigacaoDePessoas({ db });
   // as atrações parecidas da correção de grafia (#116): o "não são a mesma" guardado
@@ -1295,7 +1298,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   // o caminho do Padeiro (#137): a chave do Padeiro (só o hash), no SQLite
   const padeiros = criarPadeiros(db);
   // o projeto criado, aberto ou alterado no Padeiro (#144), no lugar do fluxo "PROMO - PROJETO" do n8n
-  const projetoDoPadeiro = criarProjetoDoPadeiro({ buscar: buscarNoTeable });
+  // #423: o designer inativo volta aos ativos no cadastro do PROMeiro
+  const projetoDoPadeiro = criarProjetoDoPadeiro({ buscar: buscarNoTeable, reativar: (registro) => pessoas.mudarDesigner(env, registro, { ativo: true }) });
   // as ausências com período (#128) e as demandas para distribuir, no SQLite, junto da escala
   const ausencias = criarAusencias(db);
   // os nomes novos da pauta (#132), pendentes nos Cadastros
@@ -1612,14 +1616,15 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   // na partida (depois de achar as tabelas) e uma vez por dia, sem depender de alguém abrir a Configuração
   // a carga inicial do cadastro do PROMeiro (#423): com o Teable conectado, uma vez, na primeira subida
   const cargaDosCadastros = primeiraDescoberta.then(() => cadastros.carregar?.()).catch((e) => console.warn(`[cadastros] a carga inicial do Teable não rodou: ${e instanceof Error ? e.message : e}`));
-  const primeiraVerificacao = cargaDosCadastros.then(() => verificarPessoas()).catch(() => null);
-  // a semeadura dos papéis (#203) espera a verificação das pessoas da partida (a tabela designers guardada)
-  const semeadura = primeiraVerificacao.then(() => semearOsPapeis());
   // a carga inicial das Produções (#86): na subida, só quando não há nenhuma (depois de achar as tabelas); de novo,
   // pela rota do administrador. Quem mantém em dia é a releitura da produção da arte (logo abaixo), de minuto em minuto
   const cargaInicial = primeiraDescoberta
     .then(() => (producoes.vazia() ? producoes.carregar(trello, pracas) : null))
     .catch((e) => console.warn(`[producoes] a carga inicial não rodou: ${e instanceof Error ? e.message : e}`));
+  // as novidades das Pessoas (#423) comparam com as Produções do PROMeiro: a verificação espera as duas cargas
+  const primeiraVerificacao = Promise.all([cargaDosCadastros, cargaInicial]).then(() => verificarPessoas()).catch(() => null);
+  // a semeadura dos papéis (#203) espera a verificação das pessoas da partida (a tabela designers guardada)
+  const semeadura = primeiraVerificacao.then(() => semearOsPapeis());
   const verificacaoDiaria = agendar(() => verificarPessoas(), UM_DIA);
   verificacaoDiaria?.unref?.();
 
@@ -4534,6 +4539,42 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     return base && esquema && tabela ? `${base}/base/${encodeURIComponent(esquema)}/${encodeURIComponent(tabela)}` : '';
   }
 
+  /**
+   * Os designers do cadastro do PROMeiro (#423), em /api/cadastros/designers: POST { nome, email?, membro? } cadastra
+   * (a permissão de cadastrar), PATCH /:id { nome?, ativo?, membro? } muda (cadastrar) e { email } liga ao login (quem
+   * cuida dos cadastros), DELETE /:id tira (a permissão de apagar). O Teable conectado recebe a cópia. Depois, as
+   * novidades das Pessoas são vistas de novo (quem entrou e agora está no cadastro sai delas).
+   */
+  async function rotaDosDesigners(req, res, eu, id) {
+    if (id && !/^rec\w{1,40}$/.test(id)) return json(res, 400, { erro: 'Identificador inválido.' });
+    const depois = async (feito, oque) => {
+      console.log(`[cadastros] ${eu.email} ${oque}`);
+      await verificarPessoas().catch(() => null);
+      return json(res, 200, feito);
+    };
+    if (req.method === 'POST' && !id) {
+      if (!pode(eu, 'cadastrar')) return json(res, 403, { erro: 'Quem não tem a permissão de cadastrar não cadastra.' });
+      const corpo = (await lerCorpo(req)) ?? {};
+      if ((corpo.email ?? '') !== '' && !pode(eu, 'cadastros')) return json(res, 403, { erro: 'Quem não cuida dos cadastros não liga o e-mail.' });
+      const feito = await pessoas.novoDesigner(env, { nome: corpo.nome, email: corpo.email ?? '', membro: corpo.membro ?? '' });
+      return depois(feito, `cadastrou designer: ${feito.nome}`);
+    }
+    if (req.method === 'PATCH' && id) {
+      const corpo = (await lerCorpo(req)) ?? {};
+      if ('email' in corpo && !pode(eu, 'cadastros')) return json(res, 403, { erro: 'Quem não cuida dos cadastros não muda o e-mail deles.' });
+      if (['nome', 'ativo', 'membro'].some((k) => k in corpo) && !pode(eu, 'cadastrar')) return json(res, 403, { erro: 'Quem não tem a permissão de cadastrar não muda o cadastro.' });
+      const pedido = Object.fromEntries(['nome', 'email', 'ativo', 'membro'].filter((k) => k in corpo).map((k) => [k, k === 'ativo' ? corpo[k] !== false : corpo[k]]));
+      const { antes, depois: novo } = await pessoas.mudarDesigner(env, id, pedido);
+      return depois({ ...novo, antes }, `mudou o designer ${novo.nome}: ${Object.keys(pedido).join(', ')}`);
+    }
+    if (req.method === 'DELETE' && id) {
+      if (!pode(eu, 'apagar')) return json(res, 403, { erro: 'Quem não tem a permissão de apagar não remove cadastros.' });
+      const antes = await pessoas.removerDesigner(env, id);
+      return depois({ ok: true, antes }, `removeu o designer ${antes.nome}`);
+    }
+    return json(res, 405, { erro: 'Método não permitido.' });
+  }
+
   /** Cadastros de atrações, redatores e editores: todos cadastram; só CADASTRO_ADMINS removem. */
   async function rotaDosCadastros(req, res, eu, caminho) {
     const partes = caminho.split('/').slice(3); // [tipo, id, 'keys', keyId]
@@ -4565,6 +4606,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
           minhasPastas: minhasPastas(eu),
           // onde abrir a tabela dos editores no Teable (#220: os nomes novos da pauta viram aviso, e as keys ficam lá)
           teableEditores: linkDaTabelaNoTeable(env.TEABLE_EDITORES),
+          // os designers do cadastro do PROMeiro (#423): o e-mail liga a pessoa ao cadastro (é ele que deixa pegar)
+          designers: pessoas.designers(),
           // as pastas dos projetos que o Padeiro registrou: as referências do autocompletar dos caminhos (#244)
           pastasDoPadeiro: await geracao.caminhosDaArte.pastasConhecidas(),
         });
@@ -4629,6 +4672,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         if (trocas) mudouOMontar();
         return json(res, 200, { ok: true, nome: editor.nome, trocas });
       }
+      if (tipo === 'designers' && (!sub || !id)) return await rotaDosDesigners(req, res, eu, id);
       if (!singular) return json(res, 404, { erro: 'Não encontrado.' });
       // cadastrar (atração, redator, editor, a key e o acervo da atração) pede a permissão (#203)
       if (['POST', 'PATCH'].includes(req.method) && !(req.method === 'PATCH' && tipo !== 'atracoes') && !pode(eu, 'cadastrar')) return json(res, 403, { erro: 'Quem não tem a permissão de cadastrar não cadastra.' });

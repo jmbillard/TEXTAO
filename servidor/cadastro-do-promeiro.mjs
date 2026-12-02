@@ -25,6 +25,7 @@ export function criarArmazemDosCadastros(db) {
     id TEXT NOT NULL,
     campos TEXT NOT NULL DEFAULT '{}',
     copiado INTEGER NOT NULL DEFAULT 0,
+    -- quando entrou ('' quando veio da carga do Teable sem a data: não conta como novo)
     criado_em TEXT NOT NULL,
     PRIMARY KEY (tabela, id)
   )`);
@@ -92,7 +93,7 @@ export function criarArmazemDosCadastros(db) {
           for (const l of linhas) {
             if (!l?.id) continue;
             const limpos = Object.fromEntries(Object.entries(l.fields ?? l.f ?? {}).filter(([, v]) => v !== null && v !== undefined));
-            q.criar.run(tabela, String(l.id), JSON.stringify(limpos), 1, l.createdTime && Date.parse(l.createdTime) ? new Date(l.createdTime).toISOString() : new Date().toISOString());
+            q.criar.run(tabela, String(l.id), JSON.stringify(limpos), 1, l.createdTime && Date.parse(l.createdTime) ? new Date(l.createdTime).toISOString() : '');
             entraram++;
           }
         q.marcar.run(tabela, String(teable), new Date().toISOString(), entraram);

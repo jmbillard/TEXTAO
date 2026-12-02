@@ -45,7 +45,7 @@ const linhaDaProducao = (id: string, designers: string[]) => ({ id, fields: { ca
 const NA_PRODUCAO = ['Ana Prado', 'Bia Sampaio', 'Caio Reis'];
 
 type CampoAMais = { name: string; type: string; ligaA?: string };
-async function comServidor({ env: extra = {} as Record<string, string>, naProducao = NA_PRODUCAO, designers = [] as Linha[], db = abrirBanco(':memory:'), producao: linhasDaProducao = null as Linha[] | null, campos = {} as Record<string, CampoAMais[]> } = {}) {
+async function comServidor({ env: extra = {} as Record<string, string>, naProducao = NA_PRODUCAO, designers = [] as Linha[], db = abrirBanco(':memory:'), producao: linhasDaProducao = null as Linha[] | null, campos = {} as Record<string, CampoAMais[]>, foraNaSubida = false } = {}) {
   const falso = trelloFalso();
   const linhas: Linha[] = designers.length
     ? designers
@@ -57,6 +57,8 @@ async function comServidor({ env: extra = {} as Record<string, string>, naProduc
       ];
   const producao = linhasDaProducao ?? naProducao.map((nome, i) => linhaDaProducao(`recP${i}`, [nome]));
   const teable = teableFalso({ designers: 'designers_d1', ARTE_producao: 'producao_p1' }, { base: 'bseFalso', registros: { designers: linhas, ARTE_producao: producao }, campos });
+  // #423: a tabela designers do Teable não responde (a carga inicial dos designers falha)
+  if (foraNaSubida) teable.estado.falhar = (_m: string, c: string) => c.includes('tblFalso_bseFalso_designers/record');
   const agendados: { f: () => unknown; ms: number }[] = [];
   const env = { CADASTRO_ADMINS: CHEFE, TRELLO_KEY: 'k', TRELLO_TOKEN: 't', TRELLO_QUADRO: 'qFalso', TEABLE_PG_URL: 'postgres://falso', TEABLE_PG_ESQUEMA: 'bseFalso', ...TEABLE_FALSO, ...extra };
   const app = criarApp({
@@ -109,7 +111,7 @@ describe('quem entrou e quem saiu, pela produção da arte', () => {
     expect(falso.pedidos).toEqual([]);
   });
 
-  it('cadastrar como designer e marcar inativo saíram do PROMeiro (#219): a tabela designers só se muda no Teable', async () => {
+  it('a novidade não cadastra nem marca inativo (#219): o cadastro dos designers fica nos Cadastros (#423)', async () => {
     const { chefe, linhas } = await comServidor();
     const antes = JSON.stringify(linhas);
     expect((await chefe('/api/configuracao/pessoas', { acao: 'cadastrar', chave: BIA_ENTROU })).status).toBe(400);
@@ -149,17 +151,32 @@ describe('quem entrou e quem saiu, pela produção da arte', () => {
     expect(JSON.stringify(linhas)).toBe(antes);
   });
 
-  it('com o Teable fora do ar, valem as novidades da última verificação', async () => {
+  it('#423: com o Teable fora do ar depois da carga, nada muda: as Pessoas leem do PROMeiro', async () => {
     const { chefe, teable } = await comServidor();
     teable.estado.fora = true;
+    const p = await ler(chefe('/api/configuracao/pessoas'));
+    expect(p.erro).toBeUndefined();
+    expect(p.foraDoAr).toBeUndefined();
+    expect(titulos(p)).toEqual(['entrou Bia Sampaio', 'saiu Otávio Lins']);
+  });
+
+  it('#423: com o Teable fora do ar na carga inicial dos designers, a tela diz, e a próxima verificação carrega', async () => {
+    const db = abrirBanco(':memory:');
+    const primeiro = await comServidor({ db });
+    // a carga foi feita: num banco novo, com o Teable fora na subida, ela falta
+    expect((await ler(primeiro.chefe('/api/configuracao/pessoas'))).erro).toBeUndefined();
+    await fechar?.();
+    fechar = null;
+    const { chefe, teable } = await comServidor({ foraNaSubida: true });
     const p = await ler(chefe('/api/configuracao/pessoas'));
     expect(p.erro).toMatch(/Teable/);
     // #79: diz qual está fora e desde quando
     expect(p.foraDoAr).toMatchObject({ servico: 'Teable' });
     expect(Date.parse(p.foraDoAr!.desde)).not.toBeNaN();
-    expect(titulos(p)).toEqual(['entrou Bia Sampaio', 'saiu Otávio Lins']);
-    teable.estado.fora = false;
-    expect((await ler(chefe('/api/configuracao/pessoas'))).foraDoAr).toBeUndefined();
+    teable.estado.falhar = null;
+    const depois = await ler(chefe('/api/configuracao/pessoas'));
+    expect(depois.foraDoAr).toBeUndefined();
+    expect(titulos(depois)).toContain('saiu Otávio Lins');
   });
 
   it('com o Trello fora do ar, nada muda: as Pessoas não dependem dele', async () => {
@@ -200,7 +217,8 @@ describe('cada pessoa uma vez, pela lista dos designers (#176)', () => {
     const { chefe, teable } = await comServidor({ producao, campos });
     const p = await ler(chefe('/api/configuracao/pessoas'));
     expect(p.novidades.filter((n) => n.tipo === 'entrou').map((n) => n.nome)).toEqual(['Bia Sampaio', 'Duda Lima', 'Gil Novo']);
-    expect(teable.estado.consultas.some((x: string) => x.includes('"designers_link", "designers", "data_entrada"'))).toBe(true);
+    // #423: os nomes vêm das Produções do PROMeiro, que a carga leu do link
+    expect(teable.estado.consultas.some((x: string) => x.includes('"designers_link"'))).toBe(true);
   });
 
   it('ignorar tira a pessoa da lista inteira (ela é uma só)', async () => {
@@ -298,10 +316,10 @@ describe('a verificação diária e o pontinho', () => {
     const { chefe, ana, agendados, teable } = await comServidor();
     const diaria = agendados.find((a) => a.ms === 24 * 60 * 60 * 1000);
     expect(diaria).toBeTruthy();
-    const membros = () => teable.estado.consultas.filter((x: string) => x.includes('"designers", "data_entrada"')).length;
-    const antes = membros();
+    // #423: a verificação lê só o PROMeiro (as Produções e o cadastro dos designers): nada do Teable
+    const antes = teable.estado.pedidos.length + teable.estado.consultas.length;
     await diaria!.f();
-    expect(membros()).toBe(antes + 1);
+    expect(teable.estado.pedidos.length + teable.estado.consultas.length).toBe(antes);
     expect(((await (await chefe('/api/eu')).json()) as { novidades: number }).novidades).toBe(2);
     // quem não é administrador não recebe o número
     expect(((await (await ana('/api/eu')).json()) as { novidades?: number }).novidades).toBeUndefined();
