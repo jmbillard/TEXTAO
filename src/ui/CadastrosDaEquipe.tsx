@@ -4,6 +4,7 @@ import {
   cadastrarDesigner,
   darKey,
   lerCadastros,
+  lerMembrosDoTrello,
   mudarDesigner,
   mudarEmailDoCadastro,
   removerCadastro,
@@ -12,9 +13,11 @@ import {
   type DesignerCadastro,
   type EditorCadastro,
   type KeyCadastro,
+  type MembroDoTrello,
   type RedatorCadastro,
 } from '../dados/armazenamento';
 import { casaComOTermo } from '../modelo/correcaoDeGrafia';
+import { EscolhaNoBalao } from './BalaoDeEscolha';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { CaixinhaDoDesfazer, useDesfazerAdiado, type Desfazivel } from './desfazer';
 import { Icone, type NomeIcone } from './icones';
@@ -27,10 +30,12 @@ import { Vagas } from './vagas';
    lista; cada linha tem o nome, o e-mail do login (que liga a pessoa ao cadastro: é ele que deixa o designer pegar um
    card) e, nos editores e redatores, as keys (as mesmas peças das atrações: ChipKey e NovaKey). O designer tem o
    ativo (o Interruptor). Remover some na hora com a caixinha do desfazer; o resto vale na hora, com o desfazer do que
-   havia antes. A lupa do topo busca na lista aberta. As atrações ficam na página Atrações. */
+   havia antes. A lupa do topo busca na lista aberta. As atrações ficam na página Atrações.
+   Com o Trello conectado (#432), a linha do designer escolhe o membro do quadro (a EscolhaNoBalao, como o designer dos
+   Padeiros): é ele que o Pegar põe no card. Sem o Trello, a coluna não aparece. */
 
 type Tipo = 'designers' | 'editores' | 'redatores';
-type Pessoa = { id: string; nome: string; email: string; keys?: KeyCadastro[]; ativo?: boolean };
+type Pessoa = { id: string; nome: string; email: string; keys?: KeyCadastro[]; ativo?: boolean; membro?: string };
 const TIPOS: { id: Tipo; nome: string; icone: NomeIcone; um: string }[] = [
   { id: 'designers', nome: 'Designers', icone: 'arte', um: 'designer' },
   { id: 'editores', nome: 'Editores', icone: 'edicao', um: 'editor' },
@@ -47,7 +52,7 @@ const iniciaisDe = (nome: string) =>
 
 /** As pessoas do cadastro, de um tipo, como a lista mostra. */
 function pessoasDo(dados: Cadastros, tipo: Tipo): Pessoa[] {
-  if (tipo === 'designers') return (dados.designers ?? []).map((d: DesignerCadastro) => ({ id: d.registro, nome: d.nome, email: d.email, ativo: d.ativo }));
+  if (tipo === 'designers') return (dados.designers ?? []).map((d: DesignerCadastro) => ({ id: d.registro, nome: d.nome, email: d.email, ativo: d.ativo, membro: d.idNoTrello }));
   return (dados[tipo] as (EditorCadastro | RedatorCadastro)[]).map((x) => ({ id: x.id, nome: x.nome, email: x.email, keys: x.keys }));
 }
 
@@ -65,6 +70,22 @@ export function AbaDosCadastros({ podeMudar, busca, avisar, contou }: { podeMuda
       (e: Error) => setFalha(e.message || 'Não consegui ler os cadastros.'),
     );
   useEffect(() => void reler(), []);
+  // os membros do quadro (#432): só com o Trello conectado a coluna aparece
+  const [membros, setMembros] = useState<MembroDoTrello[] | null>(null);
+  useEffect(() => {
+    lerMembrosDoTrello().then(
+      (r) => setMembros(r.ligado ? r.membros : null),
+      () => setMembros(null),
+    );
+  }, []);
+  const comTrello = tipo === 'designers' && !!membros;
+  /** As opções do membro: "sem membro", os do quadro e, se for o caso, o que ele tem e saiu do quadro. */
+  const opcoesDoMembro = (p: Pessoa) => [
+    { id: '', nome: 'sem membro' },
+    ...(membros ?? []).map((m) => ({ id: m.id, nome: m.nome, nota: m.usuario ? `@${m.usuario}` : undefined })),
+    ...(p.membro && !(membros ?? []).some((m) => m.id === p.membro) ? [{ id: p.membro, nome: 'fora do quadro' }] : []),
+  ];
+  const nomeDoMembro = (id: string) => (id ? (membros?.find((m) => m.id === id)?.nome ?? 'fora do quadro') : 'sem membro');
 
   const pode = podeMudar && !!dados;
   const podeApagar = !!dados?.podeApagar;
@@ -137,12 +158,17 @@ export function AbaDosCadastros({ podeMudar, busca, avisar, contou }: { podeMuda
           </button>
         </form>
       )}
-      <div className="cfg-tabela-pessoas cfg-tabela-cadastro" role="table" aria-label={doTipo.nome} aria-rowcount={lista.length + 1}>
+      <div className={`cfg-tabela-pessoas cfg-tabela-cadastro${comTrello ? ' com-trello' : ''}`} role="table" aria-label={doTipo.nome} aria-rowcount={lista.length + 1}>
         <div className="cfg-tp-cabeca" role="row">
           <span role="columnheader">{doTipo.um}</span>
           <span role="columnheader" className="c-email">
             E-mail do login
           </span>
+          {comTrello && (
+            <span role="columnheader" className="c-membro">
+              Membro do Trello
+            </span>
+          )}
           <span role="columnheader">{tipo === 'designers' ? 'Ativo' : 'Keys'}</span>
           <span role="columnheader" aria-label="Remover" />
         </div>
@@ -177,6 +203,29 @@ export function AbaDosCadastros({ podeMudar, busca, avisar, contou }: { podeMuda
                     p.email || <span className="cfg-cad-sem">sem e-mail</span>
                   )}
                 </span>
+                {comTrello && (
+                  <span role="cell" className="c-membro">
+                    <EscolhaNoBalao
+                      className="cfg-cad-membro"
+                      rotulo={`Membro do Trello de ${p.nome}`}
+                      titulo="Membro do Trello"
+                      vazio="sem membro"
+                      valor={p.membro ?? ''}
+                      opcoes={opcoesDoMembro(p)}
+                      disabled={!pode}
+                      escolher={(membro) =>
+                        membro !== (p.membro ?? '') &&
+                        void fazer(
+                          () => mudarDesigner(p.id, { membro }),
+                          <>
+                            <b>{p.nome}</b>: {nomeDoMembro(membro)} no Trello.
+                          </>,
+                          () => mudarDesigner(p.id, { membro: p.membro ?? '' }),
+                        )
+                      }
+                    />
+                  </span>
+                )}
                 <span role="cell" className="c-keys">
                   {tipo === 'designers' ? (
                     <Interruptor ligado={p.ativo !== false} travado={pode ? null : 'Só no computador'} rotulo={`${p.nome} ativo`} mudar={(ativo) => void fazer(() => mudarDesigner(p.id, { ativo }), <><b>{p.nome}</b> {ativo ? 'ativo' : 'inativo'}.</>, () => mudarDesigner(p.id, { ativo: !ativo }))}>

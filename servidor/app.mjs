@@ -631,6 +631,9 @@ const OLHAR_AS_MUDANCAS_MS = 250;
 /** A releitura da produção da arte (ADR 0006): de minuto em minuto, até 2000 linhas por vez, nunca antes de 30 dias,
     e cada vez desde 2 minutos antes da modificação mais nova da anterior (a marca fica guardada no SQLite). */
 const UM_MINUTO = 60 * 1000;
+/** De quanto em quanto tempo a cópia dos cadastros que falhou é tentada de novo (#432). Três tentativas sem sucesso
+    (TENTATIVAS_ATE_PRESA) e ela fica presa: a Configuração avisa. */
+const REENVIO_DOS_CADASTROS = 5 * UM_MINUTO;
 const LIMITE_DA_RELEITURA = 2000;
 const JANELA_DA_RELEITURA = 30 * UM_DIA;
 const MARGEM_DA_RELEITURA = 2 * 60 * 1000;
@@ -806,8 +809,6 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     g.pauta = criarPauta(env, g.vocabulario, abrir, cache, copia, cargaDaPauta);
     // a correção de grafia (#114): a pauta inteira, lida do Postgres do Teable; aplicar e desfazer pela API (#115)
     g.correcoes = criarCorrecoes(env, abrir, { buscar: buscarNoTeable });
-    // juntar atrações (#117): a escrita no Teable (só na base do PROMeiro), pelo caminho das Duplicadas para o acervo
-    g.juntarAtracoes = criarJuntarAtracoes(env, { buscar: buscarNoTeable, abrir, acervo: g.acervo, regras: regrasDaAtracao });
     // o índice do buscar do Padeiro (#143): os filmes e as mensagens do Teams, do Postgres do Teable (só leitura)
     g.indiceDoBuscar = criarIndiceDoBuscar(env, { abrirPg: abrir });
     // os caminhos da arte (#202): a pasta de saída e o projeto de cada Produção, do registro do projeto do Padeiro (só leitura)
@@ -815,6 +816,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     // editar o filme pela ficha (#216): o Teable (o cadastro dos filmes e o vínculo da exibição) e a cópia do PROMeiro
     g.edicaoDoFilme = criarEdicaoDoFilme(env, { abrirPg: abrir, trello: g.trello, anexos, producoes, historico: historicoDosFilmes });
     g.cadastros = fazer(fabricas.cadastros, env, { vocabulario: g.vocabulario, local: armazemDosCadastros, buscar: buscarNoTeable });
+    // juntar atrações (#117): as fichas e as keys no cadastro do PROMeiro, que copia para o Teable (#432); o acervo, os
+    // roteiros e os filmes no Teable (só na base do PROMeiro), pelo caminho das Duplicadas para o acervo
+    g.juntarAtracoes = criarJuntarAtracoes(env, { buscar: buscarNoTeable, abrir, acervo: g.acervo, regras: regrasDaAtracao, cadastro: g.cadastros.doPROMeiro ?? null });
     g.redatorProvavel = fazer(fabricas.redatorProvavel, env, { abrirPg: abrir });
     g.duplicadas = fazer(fabricas.duplicadas, env, { trello: g.trello, acervo: g.acervo, registro: registroDasDuplicadas, promeiro: promeiroDasDuplicadas, local: producoesLocais });
     return g;
@@ -966,10 +970,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
 
   /** As fichas sendo juntadas agora (dois pedidos ao mesmo tempo não juntam a mesma ficha duas vezes). */
   const juntando = new Set();
-  /** Depois de juntar ou desfazer: os cadastros e o reconhecimento das atrações leem o Teable de novo. */
+  /** Depois de juntar ou desfazer: os cadastros e o reconhecimento das atrações leem de novo (#432: juntar grava no
+      cadastro do PROMeiro, que copia para o Teable; nada volta de lá). */
   const depoisDeJuntar = async () => {
-    // juntar grava no Teable por fora do cadastro: as atrações voltam de lá para o PROMeiro (#423)
-    await cadastros.relerAtracoes?.().catch((e) => console.warn(`[correcoes] não reli as atrações do Teable: ${e instanceof Error ? e.message : e}`));
     await cadastros.ler(true).catch(() => {});
     await vocabulario.renovar?.(null).catch(() => {});
   };
@@ -1664,6 +1667,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const semeadura = primeiraVerificacao.then(() => semearOsPapeis());
   const verificacaoDiaria = agendar(() => verificarPessoas(), UM_DIA);
   verificacaoDiaria?.unref?.();
+  /** A fila de reenvio da cópia dos cadastros (#432): o que não chegou ao Teable vai sozinho quando ele volta. */
+  const reenviarOsCadastros = () =>
+    geracao.cadastros.reenviar?.().catch((e) => (console.warn(`[cadastros] o reenvio da cópia não rodou: ${e instanceof Error ? e.message : e}`), geracao.cadastros.estadoDaFila?.())) ?? Promise.resolve(null);
+  const reenvioDosCadastros = agendar(() => reenviarOsCadastros(), REENVIO_DOS_CADASTROS);
+  reenvioDosCadastros?.unref?.();
 
   /* ---------- a releitura da produção da arte (ADR 0006): os eventos da Produção nascem do Teable ---------- */
   // só com o aviso do Trello desligado (TRELLO_AVISO=0, pedido explícito; #375): de minuto em minuto, as linhas que o
@@ -4699,6 +4707,29 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     return json(res, 405, { erro: 'Método não permitido.' });
   }
 
+  /**
+   * Os membros do quadro do Trello (#432), para escolher o membro na linha do designer (é ele que o Pegar põe no card):
+   * GET /api/cadastros/membros-do-trello responde { ligado, membros: [{ id, nome, usuario }] }. Sem o Trello conectado
+   * (a chave, o token e o quadro), { ligado: false }, e a tela não mostra o campo.
+   */
+  async function rotaDosMembrosDoTrello(req, res, eu) {
+    if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
+    if (!pode(eu, 'cadastrar')) return json(res, 403, { erro: 'Quem não tem a permissão de cadastrar não escolhe o membro do Trello.' });
+    const quadro = listasDoQuadro(env).quadro;
+    if (!quadro || !trello.config?.chave || !trello.config?.token || !trello.ler) return json(res, 200, { ligado: false, membros: [] });
+    try {
+      const lidos = await trello.ler(`/boards/${encodeURIComponent(quadro)}/members`, { fields: 'fullName,username' });
+      const membros = (Array.isArray(lidos) ? lidos : [])
+        .map((m) => ({ id: String(m.id ?? ''), nome: String(m.fullName ?? '').trim() || String(m.username ?? ''), usuario: String(m.username ?? '') }))
+        .filter((m) => m.id)
+        .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+      return json(res, 200, { ligado: true, membros });
+    } catch (e) {
+      console.warn(`[cadastros] não li os membros do quadro: ${e instanceof Error ? e.message : e}`);
+      return json(res, 502, { erro: 'Não consegui ler os membros do quadro do Trello.' });
+    }
+  }
+
   /** Cadastros de atrações, redatores e editores: todos cadastram; só CADASTRO_ADMINS removem. */
   async function rotaDosCadastros(req, res, eu, caminho) {
     const partes = caminho.split('/').slice(3); // [tipo, id, 'keys', keyId]
@@ -4797,6 +4828,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         return json(res, 200, { ok: true, nome: editor.nome, trocas });
       }
       if (tipo === 'designers' && (!sub || !id)) return await rotaDosDesigners(req, res, eu, id);
+      if (tipo === 'membros-do-trello' && !id) return await rotaDosMembrosDoTrello(req, res, eu);
       if (!singular) return json(res, 404, { erro: 'Não encontrado.' });
       // cadastrar (atração, redator, editor, a key e o acervo da atração) pede a permissão (#203)
       if (['POST', 'PATCH'].includes(req.method) && !(req.method === 'PATCH' && tipo !== 'atracoes') && !pode(eu, 'cadastrar')) return json(res, 403, { erro: 'Quem não tem a permissão de cadastrar não cadastra.' });
@@ -4943,6 +4975,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       avisoDoTrello: estadoDoAviso(env),
       // o cartão do plantão (#389): o aviso do card que não saiu (falta confirmar, ou o Teams recusou)
       plantao: { aviso: cartaoDoPlantao.secao().aviso },
+      // a fila de reenvio da cópia dos cadastros (#432): o Sistema avisa quando ela fica presa
+      ...(cadastros.teable || cadastros.estadoDaFila?.().pendentes ? { copiaDosCadastros: cadastros.estadoDaFila() } : {}),
       pracas: travada(daPraca),
       card: travada(card),
       filmes: travada(filmes),
@@ -8808,6 +8842,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   /** A semeadura dos papéis da partida (#203; os testes esperam por ela). */
   app.papeisProntos = semeadura;
   app.verificarPessoas = verificarPessoas;
+  /** O reenvio da cópia dos cadastros (#432), sem esperar o relógio (os testes). */
+  app.reenviarOsCadastros = reenviarOsCadastros;
   /** A primeira conferência do webhook do quadro (#87), e conferir de novo; a fila dos avisos aceitos (os testes esperam). */
   app.avisoPronto = avisoPronto;
   /** O membro do token descoberto na subida (#399). */
@@ -8854,6 +8890,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     clearInterval(leituraDosChecklists);
     clearInterval(batimento);
     clearInterval(verificacaoDiaria);
+    clearInterval(reenvioDosCadastros);
     clearInterval(conferenciaDoAviso);
     clearInterval(conferenciaDoCartao);
     clearTimeout(esperaDoWebhook);

@@ -147,11 +147,11 @@ export function criarPessoas({ db, copia, buscar = fetch, armazem, daProducao = 
       const feito = await comCopia(env).mudar('designers', id, campos);
       return { antes, depois: comoDesigner(feito) };
     },
-    /** Tira o designer do cadastro (e da cópia no Teable). */
+    /** Tira o designer do cadastro do PROMeiro; na cópia do Teable, ele só fica inativo, como era a regra antes (#432). */
     async removerDesigner(env, id) {
       const antes = designers().find((d) => d.registro === id);
       if (!antes) throw erro('Este designer não está mais no cadastro.', 404);
-      await comCopia(env).apagar('designers', id);
+      await comCopia(env).apagar('designers', id, { naCopia: { status: 'inativo' } });
       return antes;
     },
     /** As novidades, separadas em pendentes e ignoradas. */

@@ -687,9 +687,16 @@ _Evitar_: integração, fonte (sozinha), dependência
 
 **Cadastro do PROMeiro**:
 Os designers, os editores, os redatores e as atrações (com as keys), no SQLite do PROMeiro (#423, ADR 0013). O e-mail
-do login liga a pessoa ao cadastro (o designer só pega um card com ele). Com o Teable conectado, a **carga inicial** é
-feita uma vez (cada tabela vazia recebe a de lá) e cada mudança vai para lá como cópia; o que muda no Teable por fora não
-volta. Na Configuração, a aba **Cadastros** de Pessoas e papéis (as atrações, na página Atrações).
+do login liga a pessoa ao cadastro (o designer só pega um card com ele), e o **membro do Trello** escolhido na linha do
+designer (só com o Trello conectado) é o que o Pegar põe no card (#432). Com o Teable conectado, a **carga inicial** é
+feita uma vez: a tabela vazia recebe a de lá; a já preenchida junta pelo nome (os campos daqui mandam, e o que só um
+lado tem passa para o outro). Cada mudança vai para lá como cópia; a que falha entra na **fila de reenvio** e vai
+sozinha quando o Teable volta, e a presa acende o Sistema (#432). O que muda no Teable por fora não volta. Remover um
+designer o tira do PROMeiro; lá, ele só fica inativo. Juntar atrações e o reconhecimento seguem o cadastro, com o
+Teable ou sem ele. As **pastas da atração** no Windows e no Mac (projeto_win, projeto_mac, output_win, output_mac)
+são calculadas pelo PROMeiro a partir das digitadas (`projeto` e `output`), com os **tokens do caminho**; no Teable,
+só vão para os campos de texto (as fórmulas de lá ficam como estão). Na Configuração, a aba **Cadastros** de Pessoas e
+papéis (as atrações, na página Atrações).
 _Evitar_: tabela designers (como fonte), cadastro do Teable
 
 **Demonstração**:
@@ -705,7 +712,8 @@ _Evitar_: admin (na tela, só em botões curtos), superusuário
 
 **Papel**:
 O que uma pessoa pode fazer no PROMeiro: um nome e as **permissões** marcadas. Cada pessoa tem um papel só. Os
-iniciais são Administrador, **Produtor da edição**, **Produtor do design**, Designer, Redator, Editor e **Convidado**;
+iniciais são Administrador, **Produtor da edição**, **Produtor do design**, Designer, Redator, Editor, **Convidado**,
+**Coordenador de promo** e **Diretor de promo** (os dois do **Aprovador**, #431);
 o administrador cria outros ("Designer 4"), renomeia e apaga (quem tinha volta a Convidado). Um papel pode ter um
 **papel de base**. Fica no PROMeiro, não no Teable.
 **Supervisão do plantão** (#384): quem supervisiona o plantão da arte de cada fim de semana (o sábado e o domingo).
@@ -788,8 +796,11 @@ _Evitar_: direito, acesso (sozinho); "Pauta e escala" (são dois temas)
 
 **Aprovador**:
 A pessoa com a permissão **"aprovar roteiro"**: aprova ou reprova o Roteiro escrito no PROMeiro, na **aprovação do
-roteiro**.
-_Evitar_: revisor (a revisão é da arte), diretor, coordenador (sozinho)
+roteiro**. A permissão nasce no Administrador e nos dois papéis de fábrica dos aprovadores (#431), o **Coordenador de
+promo** e o **Diretor de promo**: o Redator (de base) e mais o aprovar roteiro, escrever nos roteiros da equipe e os
+roteiros de todos. O administrador dá a permissão a outros papéis na Configuração.
+_Evitar_: revisor (a revisão é da arte), diretor, coordenador (sozinho; o nome do papel é "Coordenador de promo" ou
+"Diretor de promo")
 
 **Designer do card**:
 Quem está entre os designers de uma Produção (pelo nome do cadastro de designer ligado ao e-mail). Regra geral (#395):
