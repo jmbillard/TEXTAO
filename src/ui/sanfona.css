@@ -1,0 +1,55 @@
+/* A sanfona da semana (#378, SanfonaDaSemana.tsx): os 7 dias lado a lado, o escolhido largo. Os fechados no fundo da
+   pilha; hoje no fundo tingido com o fio fino; a espiada tracejada. Nada de "unha" e nenhum rabisco marcando dia.
+   No tablet e no celular, o seletor (uma célula por dia) fica preso no alto ao rolar. */
+
+:root {
+  --sanfona-pilha: color-mix(in srgb, var(--tinta) 3.5%, var(--mesa));
+  --sanfona-hoje: color-mix(in srgb, var(--ultra) 5%, var(--mesa));
+  --sanfona-hoje-fio: inset 0 0 0 1px color-mix(in srgb, var(--ultra) 28%, transparent);
+}
+
+.sanfona { display: grid; gap: 8px; align-items: start; min-width: 0; transition: grid-template-columns 0.42s var(--suave); }
+.sanfona-dia { position: relative; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+
+/* o cabeçalho do dia (só no computador): o único lugar da data e da Conta */
+.sanfona-cab { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-width: 0; min-height: 26px; padding: 0 4px; border-radius: 8px; }
+.sanfona-cab.clicavel { cursor: pointer; }
+.sanfona-cab.clicavel:hover .sanfona-rotulo { color: var(--tinta); }
+.sanfona-cab.clicavel:focus-visible, .sanfona-fechado:focus-visible, .sanfona-celula:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
+.sanfona-rotulo { min-width: 0; overflow-wrap: anywhere; font: 500 11px var(--sans); letter-spacing: 0.06em; color: var(--tinta3); }
+.sanfona-cab.largo .sanfona-rotulo { font: 600 16px var(--sans); letter-spacing: 0.01em; color: var(--tinta); }
+.sanfona-rotulo.hoje, .sanfona-cab.largo .sanfona-rotulo.hoje { color: var(--ultra-tinta); }
+
+/* o corpo: o aberto na pilha; o fechado clicável, com o que quem usa der */
+.sanfona-aberto { box-sizing: border-box; min-width: 0; padding: 6px; border-radius: 12px; background: var(--sanfona-pilha); container-type: inline-size; }
+.sanfona-fechado { box-sizing: border-box; display: block; width: 100%; min-width: 0; min-height: 120px; padding: 10px 8px; border-radius: 12px; background: var(--sanfona-pilha); cursor: pointer; container-type: inline-size; transition: background-color var(--medio) var(--suave); }
+.sanfona-fechado:hover { background: color-mix(in srgb, var(--tinta) 7%, var(--mesa)); }
+.sanfona-aberto.hoje, .sanfona-fechado.hoje { background: var(--sanfona-hoje); box-shadow: var(--sanfona-hoje-fio); }
+.sanfona-espiada { outline: 2px dashed color-mix(in srgb, var(--ultra) 45%, transparent); outline-offset: -2px; cursor: pointer; }
+.sanfona-espiada-nota { display: block; margin: 0 4px 6px; font: 500 13px/1.2 var(--sans); color: var(--ultra-tinta); }
+
+/* o seletor (tablet e celular): o dia da semana, o número e a Conta, empilhados; o escolhido no fundo tingido com o fio */
+.sanfona-celula { all: unset; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; min-width: 0; padding: 6px 2px 9px; border-radius: 10px; background: var(--sanfona-pilha); color: var(--tinta3); cursor: pointer; transition: background-color var(--medio) var(--suave); }
+.sanfona-celula:not([aria-selected='true']):hover { background: color-mix(in srgb, var(--tinta) 6%, var(--mesa)); }
+.sanfona-celula[aria-selected='true'] { background: color-mix(in srgb, var(--ultra) 8%, var(--mesa)); box-shadow: var(--sanfona-hoje-fio); color: var(--tinta2); cursor: default; }
+.sanfona-sem { font: 600 10.5px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; }
+.sanfona-num { font: 400 18px/1.15 var(--serifa); color: var(--tinta2); font-variant-numeric: tabular-nums; }
+.sanfona-celula[aria-selected='true'] .sanfona-num { color: var(--tinta); }
+.sanfona-celula.hoje .sanfona-sem, .sanfona-celula.hoje .sanfona-num { color: var(--ultra-tinta); }
+.sanfona-celula .prod-conta { margin-top: 2px; }
+.sanfona-zero { visibility: hidden; }
+
+/* o tablet: as células na linha 1 da grade, presas no alto, com a mesa em volta (o que rola passa por baixo) */
+.sanfona-tablet { row-gap: 10px; }
+.sanfona-tablet > .sanfona-celula { position: sticky; top: 0; z-index: 3; align-self: stretch; box-shadow: 0 0 0 4px var(--mesa); }
+.sanfona-tablet > .sanfona-celula[aria-selected='true'] { box-shadow: var(--sanfona-hoje-fio), 0 0 0 4px var(--mesa); }
+.sanfona-tablet > .sanfona-dia { gap: 0; }
+
+/* o celular: o seletor preso no alto, sete células iguais, e só o dia escolhido */
+.sanfona-celular { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+.sanfona-seletor { position: sticky; top: 0; z-index: 4; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin: 0 -4px; padding: 4px; border-radius: 0 0 14px 14px; background: var(--mesa); }
+.sanfona-so-o-dia { padding-top: 6px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sanfona { transition: none; }
+}

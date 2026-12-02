@@ -885,7 +885,8 @@ etapa é "voltou para a produção" ou "voltou para a entrada"; os campos são "
 20/11"; sem eventos, mostra só o estado atual (desde quando está na produção e, se saiu, a entrega), e sem nada, nada.
 Aparece, discreta e só de leitura, no card aberto da Agenda e na linha "Linha do tempo" do caso aberto das
 Duplicadas, também no celular, lida só quando o card (ou o caso) abre. Na lateral da revisão (#343, #371) aparece
-sempre, com e sem a Produção: os eventos do card, as versões do texto e o "chegou" do roteiro; aberta no computador e,
+sempre, com e sem a Produção: os eventos do card, as versões do texto (no modo privado, também para quem revisa, sem o
+restaurar, #377) e o "chegou" do roteiro; aberta no computador e,
 no celular, recolhida como a do card, com o último evento. Os eventos vêm do aviso do Trello (com quem
 fez, o membro do Trello), do Padeiro e do próprio PROMeiro. Qualquer pessoa logada lê (é o trabalho que a
 equipe toda já vê no card do Trello), sem os ids do Trello; as Produções inteiras continuam só para administradores.
@@ -1221,14 +1222,28 @@ delas, e os **avisos** de cada **posição** da **escala**, mais o **recado do d
 Produção ficam no Teable, fora da tela (o que fica **de fora**). Mora na tabela do Teable (EDICAO_producao), que diz quem edita cada claquete, em
 que dia e em que turno; o **Produtor** monta e publica a pauta no PROMeiro, que grava no Teable ao **publicar**, no
 lugar da planilha da edição (ADR 0006). A **correção de grafia** também escreve nela. É também a página do PROMeiro,
-aberta a qualquer pessoa logada, com a **Semana** (um editor por linha, um dia por coluna) e o **Dia** (um editor por
-coluna: você, o que sobrou sem editor e a equipe, na ordem de início do turno). No alto, o **Minha pauta** de quem é
-editor, com a **contagem do dia** (as claquetes com a arte entregue), ao lado do que sobrou e dos **ausentes**. No
-Teable, cada linha é uma claquete, uma **tarefa**, uma **info** ou um **aviso**; na tela, só a claquete que casa, a info
-e o aviso. O que sobrou sem editor aparece só para o **Produtor** e os editores. Na Semana, o **horário da semana** de cada editor (o
-turno que mais se repete nos dias dele) fica na coluna do editor, embaixo do nome; a célula só mostra o horário quando o
-daquele dia é diferente (troca de turno, plantão), levemente destacado (#227).
+aberta a qualquer pessoa logada, na **sanfona da semana** (#378): as visões Semana e Dia viraram uma só, os 7 dias lado
+a lado com o dia escolhido largo. O dia aberto mostra um cartão por **turno** (o nome do turno da escala do dia; sem
+ele, o período em que o turno começa), com um bloco por editor; o cartão "Sobrou · sem editor"; os **Ausentes** na
+última linha; e o painel **Designers do dia**. No alto, o **Minha pauta** de quem é editor, com a **contagem do dia** (as
+claquetes com a arte entregue) do dia escolhido. No Teable, cada linha é uma claquete, uma **tarefa**, uma **info** ou
+um **aviso**; na tela, só a claquete que casa, a info e o aviso. O que sobrou sem editor aparece só para o
+**Produtor** e os editores. O horário do editor só aparece no bloco dele quando é diferente do horário do turno (troca
+de turno, plantão, #227).
 _Evitar_: escala (a escala é quando e onde: o dia, o turno e a ilha; a pauta é o que fazer), grade da edição
+
+**Sanfona da semana**:
+A peça das telas por dia da semana (#378; a Pauta da edição agora, a Agenda no #379): os 7 dias lado a lado, o dia
+escolhido largo e os outros fechados, com o resumo deles. No computador (a partir de 1240 px), o cabeçalho de cada dia
+leva a data e a **Conta**, e o mouse parado sobre um dia fechado faz a **espiada** (o dia abre tracejado, sem fixar);
+no tablet (701 a 1239 px), o **seletor** (uma célula por dia) fica preso no alto, cada célula em cima da coluna do seu
+dia; no celular (até 700 px), o seletor e só o dia escolhido. A data e a contagem de cada dia aparecem num lugar só.
+_Evitar_: régua (era o nome no protótipo), abas dos dias, fita
+
+**Designers do dia**:
+O painel da Pauta da edição, ao lado do dia aberto (embaixo, quando o dia é estreito): cada designer das Produções das
+claquetes do dia, com a **Conta** e as claquetes dele em linha fina; a claquete na Entrada que já tem designer vai para
+ele, e a com dois designers aparece com cada um. A claquete sem designer fica em "sem designer", no fim.
 
 **Contagem do dia**:
 O "N de M" do editor na Pauta da edição: quantas das claquetes dele naquele dia já têm a arte entregue (ou
@@ -1301,7 +1316,9 @@ do Trello) ou do card reescreve a marca da arte no texto do roteiro (a cópia da
 vivo, sem quebrar a edição de quem está nela), com a versão no histórico, e a arte fica com a marca **"mudou"** (#364: a
 mesma do Hoje; "mudou no Trello" ou "no card", com quem, quando e o nome de antes, vai na dica) na revisão (#371: no texto
 dela, o nome de antes **riscado** logo antes do novo, a mesma peça do riscado das sugestões, venha a mudança da lista do
-card, da lista da revisão ou do Trello; a da lista da própria revisão só risca, sem a marca, e só para quem está nela), na lista das
+card, da lista da revisão ou do Trello; a da lista da própria revisão só risca, sem a marca, e o riscado fica guardado
+para todos, quem está na sala e quem abre depois, #377; o desfazer que volta ao nome que o texto tinha tira o riscado e
+a marca, sem marca nova, #377), na lista das
 artes, no card aberto e no Hoje de quem é do card, até alguém do card abrir o roteiro (os designers, o redator e o editor,
 ou quem atribui arte; quem só lê vê a marca, e ela fica). Quem abriu fica na linha do tempo, "viu no roteiro a arte que
 mudou no Trello". O eco da própria ação do PROMeiro não vira mudança (#340). A resposta ao "qual arte é esta?" é
@@ -1314,7 +1331,9 @@ ou da revisão) também chega ao escrito como sugestão (#367; #371: "Mudou a ar
 revisão", e o histórico do texto diz o mesmo: "mudou a arte na lista da revisão: …"); o redator que recusa decide, e o
 reenvio sai com o nome dele; aceita, a marca da arte cobre o nome sugerido inteiro (#369). A sugestão guarda o id da marca: o reenvio troca só
 aquela marca, e o segundo renomeio da arte com o endereço espalhado atualiza a sugestão aberta da marca da versão; o
-card que ficou só com a versão ("HOJE") recebe o nome inteiro já na leitura, como acerto (#371). A versão nova subida por
+card que ficou só com a versão ("HOJE") recebe o nome inteiro já na leitura, como acerto (#371); com uma arte "HOJE" só
+dela também no texto, o card e a revisão perguntam "qual arte é esta?", sem renomear sozinho (#377). O id da marca é o
+real, guardado no escrito (o trecho do tipo arte sem a marca ganha uma): inserir parágrafos antes não o muda (#377). A versão nova subida por
 arquivo (pela Fila, sem escrito) recebe os nomes corrigidos no Trello ou na lista do card que ainda não tinha, com a
 marca "mudou" para a revisão conferir (#367, #369).
 **A lista reescreve o roteiro** (#339): renomear a arte na lista (da revisão ou do card aberto; o clique no texto dela)
@@ -1457,8 +1476,8 @@ _Evitar_: escondido, ignorado, descartado
 
 **Aviso** (da pauta):
 Um recado do Produtor para o editor de uma **posição**, preso a ela; não é um item da pauta. No Teable, é a linha
-com a caixinha de anotação marcada. Na Semana, só o ⚑ com o número; o texto abre ao passar o mouse ou ao tocar. No Dia,
-um balão "aviso" no topo da coluna do editor. O recado para todos é o **recado do dia**. O que o Produtor
+com a caixinha de anotação marcada. Na Pauta, só o ⚑ com o número, ao lado da pílula do editor (e no Minha pauta); o
+texto abre ao passar o mouse ou ao tocar. O recado para todos é o **recado do dia**. O que o Produtor
 põe de recado na pauta é para um editor (o aviso), para todo mundo (o recado do dia) ou são as observações da reunião
 com a gestão da Promo (confirmado por um produtor da edição, em 27/11/2026).
 _Evitar_: nota, observação
@@ -1503,9 +1522,9 @@ O início e o fim do expediente do editor num dia da pauta, no horário de São 
 na **Configuração** (a seção "Turnos da edição", de quem tem a Escala da edição, #373), cada um com o seu horário padrão; são os da escala, do Montar a pauta
 e da Pauta, e cada **posição** pode ter o seu horário. O que passa da meia-noite (22–06) conta no dia em que começou. O bloco das 20h às 2h, sem nome na planilha, é a **noite** (confirmado por um
 produtor da edição, em 27/11/2026). O **turno de costume** é o que mais se repete na semana: é a ordem dos editores
-na Semana. No Dia, a **régua** vai das 6h às 6h do dia seguinte: antes das 6h, "hoje" ainda é o dia anterior. Na Semana
-com um dia por coluna, os cards se agrupam pelo **período** em que o turno começa: manhã (6h–12h), tarde (12h–18h),
-noite (18h–0h) e madrugada (0h–6h). Não é o **turno da arte**.
+da semana na leitura da pauta. A **régua** do dia vai das 6h às 6h do dia seguinte: antes das 6h, "hoje" ainda é o dia anterior. Na Pauta
+(#378), os editores se agrupam pelo nome do turno da escala do dia; sem ele, pelo **período** em que o turno começa:
+manhã (6h–12h), tarde (12h–18h), noite (18h–0h) e madrugada (0h–6h). Não é o **turno da arte**.
 _Evitar_: turno da arte (é outro)
 
 **Turno da arte**:

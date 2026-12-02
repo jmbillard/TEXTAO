@@ -553,3 +553,87 @@ describe('#372: o "+ arte" para a arte fora do texto (QR Code, a proposta da art
     ]);
   });
 });
+
+type Riscado = { arte: string; antes: string; deOnde: string };
+describe('#377: o riscado para todos e o desfazer que limpa', () => {
+  const ver = async (como: (e: string) => (c: string, i?: RequestInit) => Promise<Response>, email: string, ROT: string) =>
+    ((await (await como(email)(`/api/roteiros/${ROT}/artes-mudadas`, { method: 'POST', body: '{}' })).json()) as { artes: Riscado[] }).artes.map((m) => [m.arte, m.antes, m.deOnde]);
+
+  it('a renomeada na lista da revisão fica guardada: outra pessoa e quem abrir depois recebem o riscado, sem a marca "mudou"', async () => {
+    const { db, aberta, chefe, como, producao, ROT } = await preparado({ noTrello: 'PRIMEIRA', noTeable: 'PRIMEIRA', primeira: 'PRIMEIRA' });
+    darPapel(db, DORA, 'redator', 'Dora Lima');
+    await aberta();
+    const renomear = (corpo: Record<string, unknown>) => chefe('/api/producoes/renomear-arte', { method: 'POST', body: JSON.stringify({ producao, ...corpo }) });
+    expect((await renomear({ arte: 'PRIMEIRA', nome: 'SEGUNDA', daRevisao: true })).status).toBe(200);
+    // a outra pessoa na sala (o aviso das Produções faz a página pedir de novo) e quem abre depois, mais de uma vez
+    expect(await ver(como, DORA, ROT)).toEqual([['SEGUNDA', 'PRIMEIRA', 'revisao']]);
+    expect(await ver(como, CHEFE, ROT)).toEqual([['SEGUNDA', 'PRIMEIRA', 'revisao']]);
+    expect(await ver(como, DORA, ROT)).toEqual([['SEGUNDA', 'PRIMEIRA', 'revisao']]);
+    // sem a marca "mudou" no card, e ver o riscado não é "arte-vista"
+    const a = (await aberta()) as AbertaComMarca;
+    expect(a.artesDoCard.every((x) => !x.mudou)).toBe(true);
+    expect(a.eventos.some((e) => e.tipo === 'arte-vista')).toBe(false);
+    // renomear de novo guarda o nome de antes do primeiro
+    expect((await renomear({ arte: 'SEGUNDA', nome: 'TERCEIRA', daRevisao: true })).status).toBe(200);
+    expect(await ver(como, DORA, ROT)).toEqual([['TERCEIRA', 'PRIMEIRA', 'revisao']]);
+  });
+
+  it('o desfazer que volta ao nome que o texto já tinha tira o riscado e a marca "mudou", sem marca nova', async () => {
+    const { aberta, chefe, como, producao, ROT } = await preparado({ noTrello: 'PRIMEIRA', noTeable: 'PRIMEIRA', primeira: 'PRIMEIRA' });
+    await aberta();
+    const renomear = (corpo: Record<string, unknown>) => chefe('/api/producoes/renomear-arte', { method: 'POST', body: JSON.stringify({ producao, ...corpo }) });
+    // a lista da revisão
+    expect((await renomear({ arte: 'PRIMEIRA', nome: 'SEGUNDA', daRevisao: true })).status).toBe(200);
+    expect((await renomear({ arte: 'SEGUNDA', nome: 'PRIMEIRA', daRevisao: true, desfazer: true })).status).toBe(200);
+    expect(await ver(como, EDU, ROT)).toEqual([]);
+    // a lista do card (e a caixinha do desfazer, o mesmo pedido)
+    expect((await renomear({ arte: 'PRIMEIRA', nome: 'SEGUNDA' })).status).toBe(200);
+    expect(((await aberta()) as AbertaComMarca).artesDoCard.find((x) => x.nome === 'SEGUNDA')?.mudou).toMatchObject({ deOnde: 'lista' });
+    expect((await renomear({ arte: 'SEGUNDA', nome: 'PRIMEIRA', desfazer: true })).status).toBe(200);
+    expect(((await aberta()) as AbertaComMarca).artesDoCard.every((x) => !x.mudou)).toBe(true);
+    expect(await ver(como, EDU, ROT)).toEqual([]);
+    // a marca já vista (saiu ao abrir) e o desfazer depois: o texto volta ao nome que tinha visto, sem marca nova
+    expect((await renomear({ arte: 'PRIMEIRA', nome: 'SEGUNDA' })).status).toBe(200);
+    expect(await ver(como, CHEFE, ROT)).toEqual([['SEGUNDA', 'PRIMEIRA', 'lista']]);
+    expect((await renomear({ arte: 'SEGUNDA', nome: 'PRIMEIRA', desfazer: true })).status).toBe(200);
+    expect(((await aberta()) as AbertaComMarca).artesDoCard.every((x) => !x.mudou)).toBe(true);
+    expect(await ver(como, EDU, ROT)).toEqual([]);
+  });
+
+  const versao = (t: string, id: string) => ({ type: 'text', text: t, marks: [{ type: 'arte', attrs: { id, subtipo: '', grupo: 'g1', sugerido: false } }] });
+  const comEndereco = (extra: No[] = []): No => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'LOC: ' }, versao('VEJA EM EXEMPLO.COM/BBB AMANHÃ', 'a1'), { type: 'text', text: '/' }, versao('HOJE', 'a2')] } as No, P('LOC: E O '), P(['PAREDAO', 'a3']), ...extra] });
+
+  it('"qual arte é esta?": o texto com a versão "HOJE" e uma arte "HOJE" só dela pergunta, e não renomeia sozinho', async () => {
+    const { aberta, trello, apontar } = await preparado({ artes: ['VEJA EM EXEMPLO.COM/BBB AMANHÃ', 'HOJE', 'PAREDAO'], primeira: '', doc: comEndereco([P('LOC: E '), P(['HOJE', 'a4'])]) });
+    const a = await aberta();
+    expect(a.artesDoCard.map((x) => x.nome)).toEqual(['VEJA EM EXEMPLO.COM/BBB AMANHÃ', 'HOJE', 'PAREDAO']);
+    expect(trello.itens.map((i) => i.name)).toEqual(['VEJA EM EXEMPLO.COM/BBB AMANHÃ', 'HOJE', 'PAREDAO']);
+    expect(a.eventos.some((e) => e.tipo === 'arte-renomeada')).toBe(false);
+    expect(a.artesEmDuvida.map((d) => [d.texto, d.opcoes])).toEqual([['VEJA EM EXEMPLO.COM/BBB HOJE', ['HOJE']]]);
+    // a resposta: o item do card é a versão da arte com o endereço
+    const r = await apontar({ texto: 'VEJA EM EXEMPLO.COM/BBB HOJE', arte: 'HOJE' });
+    expect(r.aberta.artesDoCard.map((x) => x.nome)).toEqual(['VEJA EM EXEMPLO.COM/BBB AMANHÃ', 'VEJA EM EXEMPLO.COM/BBB HOJE', 'PAREDAO']);
+    expect(r.aberta.artesEmDuvida).toEqual([]);
+  });
+
+  it('o escrito guarda o id real da marca: inserir parágrafos antes dela não muda o id, e o reenvio acha a marca por ele', async () => {
+    // o trecho do tipo arte sem a marca (o texto gravado antes da folha cobrir o trecho)
+    const trecho = (t: string): No => ({ type: 'paragraph', attrs: { tipo: 'arte' }, content: [{ type: 'text', text: t }] } as No);
+    const doc: No = { type: 'doc', content: [P('LOC: HOJE TEM'), trecho('AO VIVO HOJE XYZ'), P('LOC: E O '), P(['PAREDAO', 'a2'])] };
+    const { aberta, chefe, producao, ROT, enviar } = await preparado({ noTrello: 'AO VIVO HOJE XYZ', noTeable: 'AO VIVO HOJE XYZ', primeira: '', escrito: true, doc });
+    await aberta();
+    expect((await chefe('/api/producoes/renomear-arte', { method: 'POST', body: JSON.stringify({ producao, arte: 'AO VIVO HOJE XYZ', nome: 'AO VIVO AGORA' }) })).status).toBe(200);
+    type ComId = { ancora: { trecho: string; arte?: string }; sugestao: { texto: string } };
+    const [s] = ((await (await chefe(`/api/roteiros/${ROT}/comentarios`)).json()) as { comentarios: (ComId & { sugestao?: unknown })[] }).comentarios.filter((c) => c.sugestao);
+    // um id real, e não o número do parágrafo; o escrito guarda a marca com ele
+    expect(s.ancora.arte).toBeTruthy();
+    expect(s.ancora.arte).not.toMatch(/^arte-do-trecho-/);
+    const escrito = (await (await chefe(`/api/roteiros/${ROT}`)).json()) as { doc: { content: No[] } };
+    const marca = (escrito.doc.content[1].content ?? [])[0].marks as { type: string; attrs: { id: string } }[];
+    expect(marca?.find((m) => m.type === 'arte')?.attrs.id).toBe(s.ancora.arte);
+    // o redator insere parágrafos antes (outro trecho com o mesmo nome, ainda sem a marca); o reenvio troca só a marca dela
+    const depois: No = { type: 'doc', content: [P('LOC: ABERTURA'), trecho('AO VIVO HOJE XYZ'), ...escrito.doc.content] };
+    await enviar(depois, 'envio377e', false);
+    expect(textoDasArtes((await (await chefe('/api/roteiros/envio377e')).json()).doc)).toEqual(['AO VIVO HOJE XYZ', 'AO VIVO AGORA', 'PAREDAO']);
+  });
+});
