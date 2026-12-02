@@ -29,6 +29,7 @@ import { Presentes } from './Filmes';
 import { useSalaAoVivo } from './salaAoVivo';
 import { EnviosDaEscrita, PainelDoEnviar } from './EnviarDaEscrita';
 import { FaixaDaAprovacao, useAprovacao } from './AprovacaoDoRoteiro';
+import { NOME_DA_APROVACAO } from '../modelo/aprovacao';
 import type { EnvioDoEscrito, EnvioFeito } from '../dados/armazenamento';
 import type { ClaqueteConferida } from '../modelo/enviar';
 import { letraEVersaoDoRoteiro, marcaDaLetraEVersao } from '../modelo/letraEVersao';
@@ -618,7 +619,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
         <article data-visao={visao} className={`folha-escrita${naFolha ? ' modo-folha' : ''}${vazia ? ' vazia' : ''}${escreve ? '' : ' so-leitura'}${liberado ? '' : ' chegando'}`} aria-label={envio ? 'O último envio do roteiro' : 'Roteiro sendo escrito'} aria-busy={!liberado}>
           <header className="folha-escrita-cabeca">
             <p className="folha-escrita-sobre">
-              Roteiro <span aria-hidden="true">·</span> {estadoDoEscrito !== 'enviado' && estadoDaAprovacao ? (estadoDaAprovacao === 'em-aprovacao' ? 'em aprovação' : estadoDaAprovacao === 'para-corrigir' ? 'para corrigir' : 'aprovado') : estadoDoEscrito === 'enviado' ? <>enviado <span aria-hidden="true">·</span> <span className="folha-escrita-claquete">{meta.claquete}{marcaDaLetraEVersao(letraEVersaoDoRoteiro(meta)) ? ` ${marcaDaLetraEVersao(letraEVersaoDoRoteiro(meta))}` : ''}</span></> : 'sendo escrito'}
+              Roteiro <span aria-hidden="true">·</span> {estadoDoEscrito !== 'enviado' && estadoDaAprovacao ? NOME_DA_APROVACAO[estadoDaAprovacao].toLowerCase() : estadoDoEscrito === 'enviado' ? <>enviado <span aria-hidden="true">·</span> <span className="folha-escrita-claquete">{meta.claquete}{marcaDaLetraEVersao(letraEVersaoDoRoteiro(meta)) ? ` ${marcaDaLetraEVersao(letraEVersaoDoRoteiro(meta))}` : ''}</span></> : 'sendo escrito'}
             </p>
             <textarea
               ref={titulo}

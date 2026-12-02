@@ -27,7 +27,7 @@ export interface PassoDaAprovacao {
 }
 
 /** O estado depois de cada passo. */
-const DEPOIS: Record<TipoDoPasso, EstadoDaAprovacao> = { mandou: 'em-aprovacao', mudou: 'em-aprovacao', reprovou: 'para-corrigir', aprovou: 'aprovado' };
+export const ESTADO_DEPOIS_DO_PASSO: Record<TipoDoPasso, EstadoDaAprovacao> = { mandou: 'em-aprovacao', mudou: 'em-aprovacao', reprovou: 'para-corrigir', aprovou: 'aprovado' };
 
 /** O nome de cada estado, como o ciclo do roteiro escreve. */
 export const NOME_DA_APROVACAO: Record<EstadoDaAprovacao, string> = { 'em-aprovacao': 'Em aprovação', 'para-corrigir': 'Para corrigir', aprovado: 'Aprovado' };
@@ -75,7 +75,7 @@ export function resumoDaAprovacao(passos: readonly PassoDaAprovacao[]): Aprovaca
   const ultimoMando = mandos.at(-1);
   const reprovou = [...passos].reverse().find((p) => p.passo === 'reprovou');
   return {
-    estado: DEPOIS[ultimo.passo],
+    estado: ESTADO_DEPOIS_DO_PASSO[ultimo.passo],
     desde: ultimo.em,
     mandou: quem(ultimoMando),
     ida: mandos.length > 1 ? 'volta' : 'primeira',

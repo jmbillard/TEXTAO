@@ -2,7 +2,7 @@
    reprovou, mudou), no SQLite, e o estado que sai deles pela regra de src/modelo/aprovacao.ts. O app.mjs decide quem
    pode (quem escreve manda; quem tem "aprovar roteiro" aprova e reprova) e avisa as telas; aqui só se guarda e se lê.
    Os avisos ficam dentro do PROMeiro: o Hoje e a bolinha laranja. Nada sai para o Trello nem para o Teable. */
-import { resumoDaAprovacao, textoParaAprovar, transicao } from '../src/modelo/aprovacao.ts';
+import { ESTADO_DEPOIS_DO_PASSO as ESTADO_DO_PASSO, resumoDaAprovacao, textoParaAprovar, transicao } from '../src/modelo/aprovacao.ts';
 
 /** A tabela dos passos (criada no criarApp, antes dos gatilhos das mudanças, que avisam as telas a cada passo). */
 export function criarTabelaDaAprovacao(db) {
@@ -22,7 +22,6 @@ export function criarTabelaDaAprovacao(db) {
   `);
 }
 
-const ESTADO_DO_PASSO = { mandou: 'em-aprovacao', mudou: 'em-aprovacao', reprovou: 'para-corrigir', aprovou: 'aprovado' };
 const PASSO_DA_ACAO = { mandar: 'mandou', aprovar: 'aprovou', reprovar: 'reprovou' };
 
 export function criarAprovacao(db) {
