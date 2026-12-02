@@ -225,11 +225,17 @@ você" do topo da aba Pessoas, de onde vêm as pessoas.
 _Evitar_: pendências, alertas
 
 **Ver como**:
-O seletor ao lado do logo ("PROMeiro / administrador ▾"), **só do Administrador** (#276): troca o **Hoje** para a visão
-de outro papel (Designer, Editor, Redator, os Produtores, os papéis criados depois e o **Convidado** com o OK), sem
-trocar o perfil. A lista tem só o ícone e o nome de cada papel (#326). Só a visão muda: valem as permissões que ele tem e o papel visto também tem, nunca uma a mais; o
-pedido leva o papel e o servidor responde e age como o papel visto. Fora do Hoje, tudo volta ao de sempre; "Administrador"
-volta à visão dele. Nenhum outro papel vê o seletor.
+O seletor ao lado do logo ("PROMeiro / administrador ▾"), **só do Administrador** (#276): troca o **app inteiro** (#404:
+o Hoje, os caminhos do topo, a Fila, as Produções, a Pauta, os Roteiros, a revisão, o card aberto, as Campanhas, os
+Filmes e a Configuração) para a visão de outro papel (Designer, Editor, Redator, os Produtores, os papéis criados depois
+e o **Convidado** com o OK), sem trocar o perfil. A lista tem só o ícone e o nome de cada papel (#326). Só a visão muda:
+valem as permissões que ele tem e o papel visto também tem, nunca uma a mais, e as praças dele; cada pedido (e o tempo
+real) leva o papel e o servidor confere, responde e age como o papel visto. As ações são de verdade e ficam com o nome
+dele. Com um papel escolhido, o seletor mostra o nome do papel e fica marcado (o fundo tingido); a escolha fica lembrada
+no navegador ao recarregar, até ele voltar para "Administrador". As **preferências** que ele muda vendo como um papel
+(a exibição dos roteiros, as seções do card, o agrupar da linha do tempo...) valem só na tela, sem gravar no servidor nem
+no navegador; ao voltar (ou recarregar), valem as de antes (#410). Nenhum outro papel vê o seletor, e o servidor recusa
+o papel visto de quem não é Administrador.
 _Evitar_: personificar, impersonar, logar como
 
 **No ar hoje**:

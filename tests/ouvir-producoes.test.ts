@@ -8,7 +8,7 @@ import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { JUNTAR_MS } from '../src/ui/aoVivo';
 
-vi.mock('../src/dados/armazenamento', () => ({ armazenamento: { tipo: 'servidor' }, parametrosDoPerfil: () => ({}), apagarProducao: vi.fn(), devolverProducao: vi.fn() }));
+vi.mock('../src/dados/armazenamento', () => ({ armazenamento: { tipo: 'servidor' }, parametrosDoTempoReal: () => ({}), apagarProducao: vi.fn(), devolverProducao: vi.fn() }));
 
 class WebSocketFalso {
   static OPEN = 1;

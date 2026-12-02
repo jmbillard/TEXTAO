@@ -1,5 +1,5 @@
-/* O "ver como" do Administrador (#276, a spec #268, história 28): o seletor ao lado do logo troca o Hoje para a visão
-   de outro papel, sem trocar o perfil. Só a visão muda: com o "ver como", as permissões que valem são as que o
+/* O "ver como" do Administrador (#276, a spec #268, história 28; o app inteiro desde o #404): o seletor ao lado do logo
+   troca todas as telas para a visão de outro papel, sem trocar o perfil. Só a visão muda: com o "ver como", as permissões que valem são as que o
    Administrador tem e o papel visto também tem (nunca uma a mais), no servidor (que confere a cada pedido) e no
    navegador; sem ele, as de sempre. As regras sem rede, as mesmas nos dois. Só sintaxe que o Node apaga. */
 import { ADMIN, CONVIDADO, PAPEIS_INICIAIS, TODAS, permissoesDoConvidado, permissoesDoPapel, type Papel, type Permissao } from './papeis.ts';
@@ -13,6 +13,8 @@ export interface PapelParaVer {
 
 /** O cabeçalho do pedido que leva o papel visto. */
 export const CABECALHO_DO_VER_COMO = 'x-ver-como';
+/** O parâmetro da URL do tempo real que leva o papel visto (#404): o WebSocket do navegador não envia cabeçalhos. */
+export const PARAMETRO_DO_VER_COMO = 'ver-como';
 
 /** A ordem do seletor: os papéis do dia a dia, as coordenações, os criados depois e o Convidado no fim. */
 const ORDEM = ['designer', 'editor', 'redator', 'produtor', 'produtor-edicao'];
@@ -38,7 +40,7 @@ export const permissoesVistas = (minhas: readonly string[], dele: readonly strin
  * (pelo papel, não pela permissão) vê como outro papel; o papel tem de existir.
  */
 export function papelVisto(quem: { papel?: { id: string } | null } | null | undefined, pedido: string, papeis: readonly PapelParaVer[]): { papel: PapelParaVer } | { status: number; erro: string } {
-  if (quem?.papel?.id !== ADMIN) return { status: 403, erro: 'Só o Administrador vê o Hoje como outro papel.' };
+  if (quem?.papel?.id !== ADMIN) return { status: 403, erro: 'Só o Administrador vê o PROMeiro como outro papel.' };
   const id = pedido.trim().toLowerCase();
   const papel = papeis.find((p) => p.id === id);
   return papel ? { papel } : { status: 400, erro: 'Esse papel não existe mais.' };

@@ -16,7 +16,7 @@ import { MeusRoteiros } from './ui/MeusRoteiros';
 import { CaminhosDoTopo, SeletorDeArea } from './ui/SeletorDeArea';
 import { LupaDoTopo, ProvedorDaBuscaDaTela } from './ui/BuscaDaTela';
 import { ehAreaDosRoteiros, type Area, type AreaDosRoteiros } from './modelo/areas';
-import { armazenamento, marcarTourVisto, atracaoNoServidor, relatarSemAtracao, atualizarVocabulario, temCadastros, consultarAcervo, consultarPauta, palpitesDoRedator, consultarProducao, enviarOEscrito, type EnvioFeito, resumoDaProducao, guardarOriginal, mandarParaTrello, pode, souAdministrador, minhasPaginasDaConfiguracao, papeisParaVerComo, definirVistaDoHoje, noMontar, temTrello, temFilmes, permissoesDeQuemUsa, type TextoOriginal } from './dados/armazenamento';
+import { armazenamento, marcarTourVisto, atracaoNoServidor, relatarSemAtracao, atualizarVocabulario, temCadastros, consultarAcervo, consultarPauta, palpitesDoRedator, consultarProducao, enviarOEscrito, type EnvioFeito, resumoDaProducao, guardarOriginal, mandarParaTrello, pode, souAdministrador, minhasPaginasDaConfiguracao, papeisParaVerComo, escolherVerComo, vendoComo, minhasAreasDeTrabalho, noMontar, temTrello, temFilmes, permissoesDeQuemUsa, type TextoOriginal } from './dados/armazenamento';
 import { iniciarSessao, salvarPerfilLocal, type Identidade } from './dados/identidade';
 import { TelaDeEspera } from './ui/TelaDeEspera';
 import { interpretar, lerArquivo, type Importacao } from './importar';
@@ -201,13 +201,12 @@ async function noCaminhoDaFila(roteiro: Roteiro, { arquivo, paragrafos, naFila, 
 
 export function App() {
   const [tela, setTela] = useState<Tela>(telaDoHash);
-  // o "ver como" do Administrador (#276): o papel escolhido no seletor ao lado do logo. Vale só no Hoje (fora dele, a
-  // visão e as permissões de sempre), e antes de qualquer `pode()` deste desenho: os caminhos do topo, o Hoje e o card
-  // aberto por ele seguem o papel visto, e os pedidos levam o papel (o servidor confere)
-  const [verComo, setVerComo] = useState<string | null>(null);
+  // o "ver como" do Administrador (#276; o app inteiro desde o #404): o papel escolhido no seletor ao lado do logo, que
+  // armazenamento guarda (e lembra neste navegador). Todas as telas, os caminhos do topo e o card aberto seguem o papel
+  // visto, e os pedidos levam o papel (o servidor confere); trocar de papel monta as telas de novo
+  const [, redesenharOVerComo] = useState(0);
   const papeisDoSeletor = papeisParaVerComo();
-  const vistoNoSeletor = (verComo && papeisDoSeletor.find((p) => p.id === verComo)) || null;
-  definirVistaDoHoje(tela.t === 'hoje' ? vistoNoSeletor : null);
+  const vistoNoSeletor = vendoComo();
   const [aviso, setAviso] = useState<{ texto: string; n: number } | null>(null);
   const [soltando, setSoltando] = useState(false);
   const arrasto = useRef(0);
@@ -227,6 +226,8 @@ export function App() {
   const [noCelular] = useState(ehCelular);
   // as áreas de trabalho da pessoa (#101): Designer para todo mundo; Redator e Editor pelo e-mail nos cadastros
   const [areas, setAreas] = useState<Area[]>(['designer']);
+  // no "ver como" (#404), as áreas do papel visto
+  const areasAgora = vistoNoSeletor ? minhasAreasDeTrabalho() : areas;
   // o Convidado sem o OK (#203): só a tela de espera, até o acesso chegar
   const [espera, setEspera] = useState(false);
   // direto pela rede local, sem login (#213): a tela de entrar (só o Administrador passa)
@@ -387,7 +388,7 @@ export function App() {
   // de outra tela esquece
   const folhaDoHoje = useRef(false);
   if (tela.t !== 'roteiros' || !tela.id || tela.envio) folhaDoHoje.current = tela.t === 'hoje';
-  const listaDaFolha = listaDosRoteiros.current ?? (areas.includes('redator') ? 'redator' : 'roteiros');
+  const listaDaFolha = listaDosRoteiros.current ?? (areasAgora.includes('redator') ? 'redator' : 'roteiros');
   // a área em que a pessoa está (o seletor e a barra das telas de fora das áreas); os Roteiros (#189) são da área de onde
   // vieram
   // #343: o roteiro aberto para ler (#/editor/r/…, #/redator/r/…, o "Ver o roteiro" do card) não troca a área de quem
@@ -700,9 +701,9 @@ export function App() {
       papeis={papeisDoSeletor}
       atual={vistoNoSeletor}
       trocar={(p) => {
-        setVerComo(p?.id ?? null);
-        if (tela.t !== 'hoje') ir({ t: 'hoje' });
-        else window.scrollTo(0, 0);
+        escolherVerComo(p?.id ?? null);
+        redesenharOVerComo((n) => n + 1);
+        window.scrollTo(0, 0);
       }}
     />
   );
@@ -772,8 +773,8 @@ export function App() {
   return (
     <ProvedorDaBuscaDaTela>
       {/* #266: um dado inesperado derruba só a tela, não o app inteiro: a barra do topo e o aviso ficam no lugar */}
-      <ProtecaoDaTela chave={hashDaTela(tela)} topo={topoDaTela()}>
-      {tela.t === 'hoje' && <Hoje key={vistoNoSeletor?.id ?? 'eu'} topo={topoDoHoje()} volta={volta} irParaAFila={() => irParaArea('designer')} roteiros={roteirosDoHoje} montar={montarNoDia} irAoQuePrecisa={irAoQuePrecisa} />}
+      <ProtecaoDaTela key={vistoNoSeletor?.id ?? 'eu'} chave={hashDaTela(tela)} topo={topoDaTela()}>
+      {tela.t === 'hoje' && <Hoje topo={topoDoHoje()} volta={volta} irParaAFila={() => irParaArea('designer')} roteiros={roteirosDoHoje} montar={montarNoDia} irAoQuePrecisa={irAoQuePrecisa} />}
       {(tela.t === 'biblioteca' || tela.t === 'comparar') && <Biblioteca hoje={irParaOHoje} key={`${sessao}-${buscaNaFila?.n ?? 0}`} buscaInicial={buscaNaFila?.termo} aoFundo={tela.t === 'comparar'} novos={novos} falhas={falhas} chegou={chegou} lendo={lendo} tirarFalha={(nome) => setFalhas((f) => f.filter((x) => x.nome !== nome))} abrir={(id) => ir({ t: 'editor', id })} comparar={(id) => ir({ t: 'comparar', id })} abrirArquivo={abrirArquivo} receberArquivos={receberArquivos} criar={(claquete) => void colarComClaquete(claquete)} cadastros={(inicio) => (inicio ? ir({ t: 'configuracao', pagina: 'atracoes', atracaoNova: inicio }) : manutencaoDosCadastros() && ir({ t: 'cadastros', aba: abaDaManutencao() }))} filmes={() => ir({ t: 'filmes' })} configuracao={() => ir({ t: 'configuracao' })} correcoes={() => ir({ t: 'configuracao', pagina: 'grafia' })} pauta={() => ir({ t: 'pauta', ...entradaDaPauta() })} producoes={() => ir({ t: 'producoes' })} campanhas={() => ir({ t: 'campanhas' })} roteiros={() => ir({ t: 'roteiros' })} avisar={avisar} identidade={identidade} definirPerfil={definirPerfil} seletorDeArea={seletorDeArea} />}
       {tela.t === 'area' && (
         <MeusRoteiros
@@ -796,7 +797,7 @@ export function App() {
           area="redator"
           abrir={(roteiro) => ir({ t: 'area', area: 'redator', roteiro })}
           admin={pode('roteiros-de-todos')}
-          escrita={{ abrir: abrirEscrito, aba: areas.includes('redator') || pode('escrever') ? 'meus' : 'todos' }}
+          escrita={{ abrir: abrirEscrito, aba: areasAgora.includes('redator') || pode('escrever') ? 'meus' : 'todos' }}
           descarte={descarteDaLista}
           topo={topoDaDesigner('roteiros')}
         />

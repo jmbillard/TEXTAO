@@ -1,7 +1,7 @@
 import * as Y from 'yjs';
 import { WebsocketProvider } from 'y-websocket';
 import * as dec from 'lib0/decoding';
-import { parametrosDoPerfil } from './armazenamento';
+import { parametrosDoTempoReal } from './armazenamento';
 
 /* Edição simultânea. Cada roteiro tem um documento compartilhado (Yjs) com duas partes:
    "doc" (o texto, ligado ao editor) e "meta" (os campos do cabeçalho).
@@ -26,7 +26,7 @@ const MSG_GRAVADO = 4;
 export function abrirSala(id: string): Sala {
   const doc = new Y.Doc();
   const base = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/colab`;
-  const provedor = new WebsocketProvider(base, id, doc, { connect: false, params: parametrosDoPerfil() });
+  const provedor = new WebsocketProvider(base, id, doc, { connect: false, params: parametrosDoTempoReal() });
   let gravado = new Map<number, number>();
   const ouvintes = new Set<() => void>();
   provedor.messageHandlers[MSG_GRAVADO] = (_e, d) => {

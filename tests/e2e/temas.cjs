@@ -727,8 +727,8 @@ async function topoNoCelular(b, s, estilo, modo) {
       });
       assert.equal(r.visiveis, 1, `${onde}: o seletor de área só com a setinha`);
       // #276/#326: o seletor é o "ver como" do Administrador; o papel visto vai no aria-label e no title
-      assert.equal(r.rotulo, 'Ver o Hoje como: Administrador. Trocar', `${onde}: o papel visto no aria-label do seletor`);
-      assert.equal(r.dica, 'Ver o Hoje como: Administrador', `${onde}: o papel visto no title do seletor`);
+      assert.equal(r.rotulo, 'Ver o PROMeiro como: Administrador. Trocar', `${onde}: o papel visto no aria-label do seletor`);
+      assert.equal(r.dica, 'Ver o PROMeiro como: Administrador', `${onde}: o papel visto no title do seletor`);
       assert.ok(r.caixa[0] >= 44 && r.caixa[1] >= 44, `${onde}: o seletor com 44 px de toque (${r.caixa})`);
       assert.ok(Math.abs(r.folga[0] - r.folga[1]) <= 1 && Math.abs(r.folga[2] - r.folga[3]) <= 1, `${onde}: a setinha no meio da caixa (${r.folga})`);
       const eixo = r.eixos[0][1];

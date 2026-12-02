@@ -7,11 +7,12 @@
 // Confere, no navegador:
 // 1. a Chefe cai no Hoje com o Precisa de você antes de todos os blocos: quem espera o OK (a Bia) e quem tem o OK sem
 //    função (o Caio), cada um com o "Ver →" que leva às Pessoas e papéis; e os blocos das duas coordenações;
-// 2. o seletor ao lado do logo é só dela: abre a lista "Ver o Hoje como" (Administrador e cada papel, com o que o Hoje
+// 2. o seletor ao lado do logo é só dela: abre a lista "Ver o PROMeiro como" (Administrador e cada papel, com o que o Hoje
 //    dele mostra); ver como Designer, Editor, Redator e Convidado troca o Hoje (os blocos daquele papel, o topo do
 //    papel no celular), sem trocar o endereço nem o perfil; os pedidos levam o papel no cabeçalho e o servidor responde
 //    como o papel visto (vendo como Convidado, a Configuração recusa); "Administrador" volta à visão de sempre;
-// 3. fora do Hoje, nada do "ver como": as Produções abertas pelo topo vêm sem o cabeçalho e com tudo o que ela pode;
+// 3. fora do Hoje, o "ver como" continua (#404): as Produções abertas pelo topo vêm com o cabeçalho, o seletor continua
+//    marcado com o papel e, ao recarregar, a escolha fica lembrada;
 // 4. a Lia (designer) e a Vera (Produtora do design, que antes via as três áreas) não veem o seletor;
 // 5. o Caio (Convidado liberado) vê o No ar hoje, só para ler (sem botão de etapa), e a Bia (sem OK), a tela de espera;
 // 6. a busca na lupa do topo filtra o Precisa de você;
@@ -253,7 +254,7 @@ async function rodar() {
       await capturar(p, 'seletor-aberto-computador-claro', false);
       await p.keyboard.press('Escape');
       await p.locator('.areas-menu').waitFor({ state: 'detached' });
-      ok('o seletor ao lado do logo: "Ver o Hoje como", a Administradora e cada papel, só com o ícone e o nome');
+      ok('o seletor ao lado do logo: "Ver o PROMeiro como", a Administradora e cada papel, só com o ícone e o nome');
 
       // Designer
       await verComo(p, 'Designer');
@@ -299,21 +300,27 @@ async function rodar() {
       assert.equal((await p.locator('.seletor-area-nome').innerText()).trim(), 'administrador');
       ok('"Administrador" volta à visão de sempre, com o Precisa de você');
 
-      /* ---------- 3. fora do Hoje, nada do "ver como" ---------- */
+      /* ---------- 3. fora do Hoje, o "ver como" continua (#404) ---------- */
       await verComo(p, 'Designer');
+      assert.equal(await p.locator('.seletor-area.vendo-como').count(), 1, 'o seletor marcado com o papel visto');
       cabecalhos.length = 0;
       await p.locator('.barra-topo .topo-producoes').click();
       await p.locator('.prod-pagina').waitFor();
       await p.waitForTimeout(600);
       const naTela = cabecalhos.filter(([c]) => c.startsWith('/api/producoes'));
-      assert.ok(naTela.length > 0 && naTela.every(([, v]) => v === null), 'as Produções sem o cabeçalho do "ver como"');
-      const papeis = await p.evaluate(() => fetch('/api/configuracao/papeis').then((r) => r.status));
-      assert.equal(papeis, 200, 'fora do Hoje, tudo o que ela pode');
-      // o seletor continua mostrando o papel escolhido; de volta ao Hoje, a visão dele
+      assert.ok(naTela.length > 0 && naTela.every(([, v]) => v === 'designer'), 'as Produções com o cabeçalho do "ver como"');
       assert.equal((await p.locator('.seletor-area-nome').innerText()).trim(), 'designer');
+      assert.equal(await p.locator('.seletor-area.vendo-como').count(), 1, 'fora do Hoje, o seletor continua marcado');
+      // ao recarregar, a escolha fica lembrada
+      await p.reload();
+      await p.locator('.prod-pagina').waitFor({ timeout: 15000 });
+      assert.equal((await p.locator('.seletor-area-nome').innerText()).trim(), 'designer');
+      assert.equal(await p.locator('.seletor-area.vendo-como').count(), 1);
       await p.locator('.barra-topo .topo-hoje').click();
       await p.locator('.hoje-bloco[data-bloco="chegou"]').waitFor();
-      ok('fora do Hoje, os pedidos sem o "ver como" e com tudo o que ela pode; de volta ao Hoje, a visão escolhida');
+      ok('fora do Hoje, os pedidos levam o "ver como" e o seletor continua marcado; ao recarregar, a escolha fica lembrada');
+      await verComo(p, 'Administrador');
+      assert.equal(await p.locator('.seletor-area.vendo-como').count(), 0, '"Administrador" desmarca o seletor');
       assert.deepEqual(erros, []);
       await ctx.close();
     }

@@ -51,6 +51,7 @@
     "e2e:hoje-escala": "node tests/e2e/hoje-escala.e2e.cjs",
     "e2e:hoje-do-produtor-da-edicao": "node tests/e2e/hoje-do-produtor-da-edicao.e2e.cjs",
     "e2e:hoje-do-administrador": "node tests/e2e/hoje-do-administrador.e2e.cjs",
+    "e2e:ver-como": "node tests/e2e/ver-como.e2e.cjs",
     "e2e:producoes-da-edicao": "node tests/e2e/producoes-da-edicao.e2e.cjs",
     "e2e:cards-de-filme": "node tests/e2e/cards-de-filme.e2e.cjs",
     "e2e:campanhas": "node tests/e2e/campanhas.e2e.cjs",

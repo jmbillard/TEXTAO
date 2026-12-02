@@ -11,6 +11,9 @@
   transition: background var(--rapido) var(--suave), color var(--rapido) var(--suave);
 }
 .seletor-area:hover, .seletor-area[aria-expanded='true'] { background: var(--neutro); color: var(--tinta); }
+/* #404: vendo como outro papel, o seletor fica marcado (o fundo tingido, nada de faixa) em todas as telas */
+.seletor-area.vendo-como, .seletor-area.vendo-como:hover, .seletor-area.vendo-como[aria-expanded='true'] { background: var(--ultra-suave); color: var(--ultra-tinta); }
+.seletor-area.vendo-como svg { color: inherit; }
 .seletor-area svg { color: var(--tinta3); margin-top: 1px; }
 .seletor-area-icone { display: none; }
 .seletor-area .seletor-area-icone svg { color: inherit; margin: 0; }

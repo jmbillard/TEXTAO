@@ -150,7 +150,7 @@ import { conferirHorarios, horariosArrumados, horariosDaConfiguracao } from '../
 import { criarAndamento } from './andamento.mjs';
 import { administradoresSalvos } from '../src/modelo/pessoas.ts';
 import { ADMIN, CONVIDADO, PERMISSOES, PRODUTOR_DA_EDICAO, pode, podeMexerNaArte, podeTirarAMarca, recusaDaClaquete, recusaDaPraca, semPlantaoDe, semPontoDe } from '../src/modelo/papeis.ts';
-import { CABECALHO_DO_VER_COMO, papeisParaVer, papelVisto, permissoesVistas } from '../src/modelo/verComo.ts';
+import { CABECALHO_DO_VER_COMO, PARAMETRO_DO_VER_COMO, papeisParaVer, papelVisto, permissoesVistas } from '../src/modelo/verComo.ts';
 import { criarPapeis } from './papeis.mjs';
 import { areasDaPessoa, areaDeEntrada } from '../src/modelo/areas.ts';
 import { nomeComparavel } from '../src/modelo/ligarPeloNome.ts';
@@ -1440,6 +1440,27 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const senhaDe = db.prepare('SELECT senha FROM usuarios WHERE email = ?');
   const gravarSenha = db.prepare("INSERT INTO usuarios (email, nome, visto_em, senha) VALUES (?, '', '', ?) ON CONFLICT (email) DO UPDATE SET senha = excluded.senha");
   const ehAdministrador = (email) => papeis.daPessoa(email).papel.id === ADMIN;
+  /** O Administrador agindo como ele mesmo: no "ver como" (#404), o que é só dele (apagar o comentário dos outros) não vale. */
+  const administraDeVerdade = (eu) => !eu.verComo && ehAdministrador(eu.email);
+  /**
+   * O "ver como" do Administrador (#276, #404, src/modelo/verComo.ts), em todas as rotas e no tempo real: com o papel
+   * pedido (o cabeçalho, ou `ver-como` na URL do WebSocket, que não leva cabeçalho), quem pede fica com as permissões
+   * que tem e o papel visto também tem, nunca uma a mais; o e-mail e as praças continuam os dele (as ações ficam com o
+   * nome dele). Só o Administrador (pelo papel) pede. Devolve a recusa ({ status, erro }) ou null.
+   */
+  function comOVerComo(eu, pedido) {
+    if (!eu || typeof pedido !== 'string' || !pedido) return null;
+    const visto = papelVisto(eu, pedido, papeisParaVer(papeis.papeis()));
+    if ('erro' in visto) return visto;
+    eu.permissoes = permissoesVistas(eu.permissoes ?? [], visto.papel.permissoes);
+    eu.verComo = visto.papel.id;
+    return null;
+  }
+  /** O "ver como" da URL do WebSocket (#404): a recusa vira a linha de status da resposta ao upgrade, ou null. */
+  const verComoDoTempoReal = (eu, req) => {
+    const r = comOVerComo(eu, new URL(req.url, 'http://x').searchParams.get(PARAMETRO_DO_VER_COMO));
+    return r ? (r.status === 400 ? '400 Bad Request' : '403 Forbidden') : null;
+  };
   /** Quem pede, com o papel. A sessão local de quem deixou de ser Administrador é fechada: volta à tela de entrar. */
   async function quemPede(req) {
     const eu = await identificar(req, env, { teste, sessoes });
@@ -2814,6 +2835,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (caminho === '/api/eventos') {
         const eu = await quemPede(req);
         if (!eu) return recusar('401 Unauthorized');
+        const recusaDoVerComo = verComoDoTempoReal(eu, req);
+        if (recusaDoVerComo) return recusar(recusaDoVerComo);
         // o Convidado (#203) não recebe nada: a tela de espera lê o /api/eu de tempo em tempo
         if (!pode(eu, 'ver')) return recusar('403 Forbidden');
         const so = new URL(req.url, 'http://x').searchParams.get('so') === 'comentarios';
@@ -2823,6 +2846,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (!m) return recusar('404 Not Found');
       const eu = await quemPede(req);
       if (!eu) return recusar('401 Unauthorized');
+      const recusaDoVerComo = verComoDoTempoReal(eu, req);
+      if (recusaDoVerComo) return recusar(recusaDoVerComo);
       if (!pode(eu, 'ver')) return recusar('403 Forbidden');
       // a sala de um dia de montar a pauta (#131): só a coordenação, sempre editando
       const doDia = SALA_DO_DIA.exec(m[1]);
@@ -5542,12 +5567,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     // o "ver como" do Administrador (#276, src/modelo/verComo.ts): com o cabeçalho, o pedido vale com as permissões que
     // ele tem e o papel visto também tem, nunca uma a mais; a resposta e a ação são as do papel visto. Só o Administrador
     // (pelo papel) pede; o /api/eu sempre responde com as de verdade (o navegador nunca perde as dele ao sair)
-    const pedidoDoVerComo = req.headers[CABECALHO_DO_VER_COMO];
-    if (eu && typeof pedidoDoVerComo === 'string' && pedidoDoVerComo && caminho !== '/api/eu') {
-      const visto = papelVisto(eu, pedidoDoVerComo, papeisParaVer(papeis.papeis()));
-      if ('erro' in visto) return json(res, visto.status, { erro: visto.erro });
-      eu.permissoes = permissoesVistas(eu.permissoes ?? [], visto.papel.permissoes);
-      eu.verComo = visto.papel.id;
+    if (caminho !== '/api/eu') {
+      const recusa = comOVerComo(eu, req.headers[CABECALHO_DO_VER_COMO]);
+      if (recusa) return json(res, recusa.status, { erro: recusa.erro });
     }
     if (caminho === '/api/eu') {
       if (eu) {
@@ -7370,7 +7392,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         if (!texto) return json(res, 400, { erro: 'Escreva o comentário.' });
         if (texto !== c.texto) conversaDoCard.editar(cid, texto, agora);
       } else {
-        if (!podeMexerNoComentario({ acao: 'apagar', autor, admin: ehAdministrador(eu.email) })) return json(res, 403, { erro: 'Só quem escreveu e o administrador apagam o comentário.' });
+        if (!podeMexerNoComentario({ acao: 'apagar', autor, admin: administraDeVerdade(eu) })) return json(res, 403, { erro: 'Só quem escreveu e o administrador apagam o comentário.' });
         if (acao === 'apagar') conversaDoCard.apagar(cid, eu, agora);
         else conversaDoCard.voltar(cid);
       }
@@ -7384,7 +7406,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         ultimaVisita: conversaDoCard.ultimaVisita(eu.email, producao),
         pessoas: await citaveis(),
         escreve: pode(eu, 'comentar'),
-        admin: ehAdministrador(eu.email),
+        admin: administraDeVerdade(eu),
         eu: eu.email,
       });
     if (!pode(eu, 'comentar')) return json(res, 403, { erro: 'Quem não tem a permissão de comentar só lê a conversa.' });

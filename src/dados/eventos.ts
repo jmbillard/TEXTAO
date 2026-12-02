@@ -1,4 +1,4 @@
-import { armazenamento, parametrosDoPerfil } from './armazenamento';
+import { armazenamento, parametrosDoTempoReal } from './armazenamento';
 
 /* Fila ao vivo: o servidor avisa quando um roteiro chega, muda ou sai, e quem mais está com a fila aberta. */
 
@@ -84,7 +84,7 @@ export function ouvirFila(aoReceber: (e: EventoFila) => void, { so }: { so?: 'co
   }
 
   const abrir = () => {
-    const params = new URLSearchParams({ ...parametrosDoPerfil(), ...(so ? { so } : {}) }).toString();
+    const params = new URLSearchParams({ ...parametrosDoTempoReal(), ...(so ? { so } : {}) }).toString();
     ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/eventos${params ? `?${params}` : ''}`);
     ws.onopen = () => {
       espera = 1000;

@@ -12,8 +12,8 @@ import type { ConflitoDeKey, PastaDaArea } from '../modelo/atracoesDaConfiguraca
 import { chaveDaClaquete, naPauta, redatoresDoCadastro, registrarVocabulario, type VocabularioExterno } from '../modelo/vocabularios';
 import { registrarPracas } from '../modelo/pracas';
 import { TODAS, ehPermissao, pode as podeNoPapel, recusaDaClaquete, recusaDaPraca, type Permissao } from '../modelo/papeis';
-import { CABECALHO_DO_VER_COMO, permissoesVistas, type PapelParaVer } from '../modelo/verComo';
-import { areaDeEntrada, chaveDaExibicao, ehArea, exibicaoDaArea, type Area, type AreaDosRoteiros, type Exibicao } from '../modelo/areas';
+import { CABECALHO_DO_VER_COMO, PARAMETRO_DO_VER_COMO, permissoesVistas, type PapelParaVer } from '../modelo/verComo';
+import { areaDeEntrada, areasDaPessoa, chaveDaExibicao, ehArea, exibicaoDaArea, type Area, type AreaDosRoteiros, type Exibicao } from '../modelo/areas';
 import type { CicloDoRoteiro } from '../modelo/cicloDoRoteiro';
 import type { AvisoDoHoje } from '../modelo/avisosDoHoje';
 import type { ArtesDoRoteiro } from '../modelo/artesDoRoteiro';
@@ -222,6 +222,9 @@ let perfilLocal: Pessoa | null = null;
 
 /** O WebSocket do navegador não envia cabeçalhos; no modo de demonstração o perfil vai na URL. */
 export const parametrosDoPerfil = (): Record<string, string> => (perfilLocal?.email ? { email: perfilLocal.email, nome: perfilLocal.nome } : {});
+/** Os parâmetros da URL do tempo real (o WebSocket não leva cabeçalhos): o perfil local e o papel visto no "ver como"
+    (#404), que o servidor confere como no pedido. */
+export const parametrosDoTempoReal = (): Record<string, string> => ({ ...parametrosDoPerfil(), ...(vista ? { [PARAMETRO_DO_VER_COMO]: vista.id } : {}) });
 
 export async function pedir<T>(caminho: string, init: RequestInit = {}): Promise<T> {
   const r = await fetch(caminho, { ...init, credentials: 'same-origin', headers: { 'content-type': 'application/json', ...cabecalhos, ...init.headers } });
@@ -356,23 +359,47 @@ export const meuEmail = () => meuEmailDoServidor;
 export const souEu = (email: string | null | undefined) => !!email && !!meuEmailDoServidor && email.trim().toLowerCase() === meuEmailDoServidor;
 /** Os papéis do "ver como" (#276), como o /api/eu disse: só o Administrador recebe; para os outros, nenhum. */
 let papeisDoVerComo: PapelParaVer[] = [];
-/** O papel que o Administrador está vendo no Hoje (#276), ou null: com ele, valem as permissões que ele tem e o papel
-    visto também tem, e cada pedido leva o papel no cabeçalho (o servidor confere e responde como o papel visto). */
+/** O papel que o Administrador está vendo (#276; o app inteiro desde o #404), ou null: com ele, valem as permissões que
+    ele tem e o papel visto também tem, e cada pedido leva o papel no cabeçalho (o servidor confere e responde como o
+    papel visto). As praças e o nome continuam os dele. */
 let vista: PapelParaVer | null = null;
 /** As permissões que valem agora: as de verdade, ou, no "ver como", só as que o papel visto também tem. */
 const permissoesQueValem = (): string[] => (vista ? permissoesVistas(minhasPermissoes, vista.permissoes) : minhasPermissoes);
 /** Os papéis que o seletor do "ver como" mostra (#276): vazio para quem não é Administrador (sem o seletor). */
 export const papeisParaVerComo = (): readonly PapelParaVer[] => (armazenamento.tipo === 'servidor' && meuPapel?.id === 'admin' ? papeisDoVerComo : []);
-/** O papel que o Hoje está mostrando no "ver como", ou null (a visão de sempre). */
+/** O papel que o app está mostrando no "ver como", ou null (a visão de sempre). */
 export const vendoComo = () => vista;
-/**
- * Liga ou desliga o "ver como" (#276): o App chama a cada desenho, com o papel escolhido enquanto a tela é o Hoje e null
- * fora dele. Só um papel da lista do Administrador vale; os pedidos passam a levar o cabeçalho (o servidor confere).
- */
-export function definirVistaDoHoje(papel: PapelParaVer | null) {
-  vista = papel && papeisParaVerComo().some((p) => p.id === papel.id) ? papel : null;
+/** Onde o navegador lembra o papel escolhido no "ver como" (#404): vale ao recarregar, até voltar para "Administrador". */
+const CHAVE_DO_VER_COMO = 'promeiro.verComo';
+const verComoLembrado = (): string | null => {
+  try {
+    return localStorage.getItem(CHAVE_DO_VER_COMO);
+  } catch {
+    return null;
+  }
+};
+/** Põe o papel visto (só um da lista do Administrador vale; o resto é a visão de sempre) e o cabeçalho dos pedidos. */
+function aplicarVerComo(id: string | null) {
+  vista = (id && papeisParaVerComo().find((p) => p.id === id)) || null;
   const { [CABECALHO_DO_VER_COMO]: _antes, ...sem } = cabecalhos;
   cabecalhos = vista ? { ...sem, [CABECALHO_DO_VER_COMO]: vista.id } : sem;
+  // as preferências mudadas no papel de antes valiam só na tela (#410): trocar de papel (ou voltar) traz as gravadas
+  mudadasNoVerComo = {};
+  avisarDasPreferencias();
+}
+/**
+ * O Administrador escolhe no seletor o papel que vê (#276, #404), ou null ("Administrador", a visão de sempre): o app
+ * inteiro passa a seguir o papel, os pedidos levam o papel (o servidor confere) e a escolha fica lembrada neste
+ * navegador. Quem não é Administrador não escolhe nada.
+ */
+export function escolherVerComo(id: string | null) {
+  aplicarVerComo(id);
+  try {
+    if (vista) localStorage.setItem(CHAVE_DO_VER_COMO, vista.id);
+    else localStorage.removeItem(CHAVE_DO_VER_COMO);
+  } catch {
+    /* sem armazenamento local, vale só nesta visita */
+  }
 }
 /** A pessoa pode? Com a praça, as permissões que mudam as coisas valem só nas praças dela (#203). Sem servidor (os
     roteiros só neste navegador), tudo é dela. No "ver como" (#276), só o que o papel visto também pode. */
@@ -385,15 +412,15 @@ export const motivoDaClaquete = (pracas: readonly string[] | undefined) => (arma
 /** As praças de quem está usando (#203; null: todas, e sem servidor também). */
 export const minhasPracasNoPapel = () => (armazenamento.tipo === 'servidor' ? minhasPracas : null);
 /** O papel de quem está usando (null sem servidor). */
-export const papelDeQuemUsa = () => (armazenamento.tipo === 'servidor' ? meuPapel : null);
+export const papelDeQuemUsa = () => (armazenamento.tipo !== 'servidor' ? null : vista ? { id: vista.id, nome: vista.nome } : meuPapel);
 /** O Convidado sem o OK (#203): só a tela de espera. */
 export const naEspera = () => armazenamento.tipo === 'servidor' && !minhasPermissoes.includes('ver');
 /** Quem está usando vê a Configuração (e o Andamento): o menu do perfil mostra as duas. */
 /** As permissões de quem usa (#269: os blocos do Hoje e os caminhos do celular); sem o servidor, todas. */
 export const permissoesDeQuemUsa = (): readonly Permissao[] => (armazenamento.tipo === 'servidor' ? (permissoesQueValem().filter(ehPermissao) as Permissao[]) : TODAS);
-export const souAdministrador = () => armazenamento.tipo === 'servidor' && minhasPermissoes.includes('configuracao');
+export const souAdministrador = () => armazenamento.tipo === 'servidor' && permissoesQueValem().includes('configuracao');
 /** As páginas da Configuração que quem está usando vê (#218): nenhuma, e a Configuração não aparece no menu. */
-export const minhasPaginasDaConfiguracao = () => (armazenamento.tipo === 'servidor' ? paginasQueVe(minhasPermissoes) : []);
+export const minhasPaginasDaConfiguracao = () => (armazenamento.tipo === 'servidor' ? paginasQueVe(permissoesQueValem()) : []);
 /** Quem está usando monta a pauta (#123; o Produtor, #203): vê e usa o "Montar a pauta". */
 export const souCoordenacao = () => armazenamento.tipo === 'servidor' && permissoesQueValem().includes('pauta');
 /** O que quem está usando pode no Montar a pauta (#373): entrar (com a pauta ou a Escala da edição), a pauta, a escala
@@ -1058,93 +1085,89 @@ export async function quemNosRoteiros(): Promise<PresencaNosRoteiros> {
 /* ---------- áreas de trabalho (#101) ---------- */
 
 let minhasAreas: Area[] = ['designer'];
-/** As áreas de trabalho da pessoa (#101), para o menu do perfil (#105). Sem servidor, só a Designer. */
-export const minhasAreasDeTrabalho = (): readonly Area[] => minhasAreas;
+/** As áreas de trabalho da pessoa (#101), para o menu do perfil (#105). Sem servidor, só a Designer. No "ver como"
+    (#404), as do papel visto, pela mesma regra do servidor. */
+export const minhasAreasDeTrabalho = (): readonly Area[] => (vista ? areasDaPessoa({ admin: pode('roteiros-de-todos'), redator: pode('escrever'), editor: pode('editar') }) : minhasAreas);
 let areaLembrada: Area = 'designer';
 /** As preferências da pessoa como o servidor devolveu (e o que ela gravou desde então): a exibição de cada área (#103). */
 let minhasPreferencias: Record<string, unknown> = {};
+/** No "ver como" (#410), as preferências mudadas só na tela, por cima das gravadas: nada vai ao servidor nem ao
+    navegador, e somem ao trocar de papel, ao voltar para "Administrador" ou ao recarregar. */
+let mudadasNoVerComo: Record<string, unknown> = {};
+/** As preferências que valem na tela: as gravadas e, no "ver como", as mudadas só nele. */
+const preferencias = (): Record<string, unknown> => (vista ? { ...minhasPreferencias, ...mudadasNoVerComo } : minhasPreferencias);
 
 /** A pessoa entrou numa área: o servidor guarda, e o PROMeiro abre nela da próxima vez, em qualquer aparelho. A área
     que ela não tem não é guardada (o endereço abre, mas não conta como a dela). */
 export async function lembrarArea(area: Area) {
   if (armazenamento.tipo !== 'servidor' || area === areaLembrada || !minhasAreas.includes(area)) return;
   areaLembrada = area;
-  await pedir('/api/eu/preferencias', { method: 'PUT', body: JSON.stringify({ area }) });
+  await mudarPreferencia('area', area);
 }
 
 /** A exibição de "meus roteiros" que a pessoa escolheu na área (#103); sem escolha, por dia. */
-export const exibicaoLembrada = (area: AreaDosRoteiros): Exibicao => exibicaoDaArea(minhasPreferencias, area);
+export const exibicaoLembrada = (area: AreaDosRoteiros): Exibicao => exibicaoDaArea(preferencias(), area);
 
 /** A pessoa escolheu a exibição da área: o servidor guarda, por pessoa e por área, e ela vale em qualquer aparelho.
     Como a área, a exibição da área que a pessoa não tem não é guardada (a lista troca, mas só nesta visita). Devolve se
     ficou guardada. */
 export async function lembrarExibicao(area: AreaDosRoteiros, exibicao: Exibicao): Promise<boolean> {
   if (armazenamento.tipo !== 'servidor' || !minhasAreas.includes(area)) return false;
-  const chave = chaveDaExibicao(area);
-  const antes = minhasPreferencias[chave];
-  minhasPreferencias = { ...minhasPreferencias, [chave]: exibicao };
-  try {
-    await pedir('/api/eu/preferencias', { method: 'PUT', body: JSON.stringify({ [chave]: exibicao }) });
-    return true;
-  } catch (e) {
-    // não guardou: a próxima visita volta à de antes (se nenhuma escolha mais nova passou na frente)
-    if (minhasPreferencias[chave] === exibicao) minhasPreferencias = { ...minhasPreferencias, [chave]: antes };
-    throw e;
-  }
+  return mudarPreferencia(chaveDaExibicao(area), exibicao);
 }
 
 /** As praças dos blocos que a pessoa recolheu na tela de produções (#113); sem escolha, nenhuma. */
-export const blocosRecolhidos = (): string[] => recolhidosDe(minhasPreferencias);
+export const blocosRecolhidos = (): string[] => recolhidosDe(preferencias());
 
 /** A pessoa recolheu ou abriu um bloco da tela de produções: como a escolha da pauta, vale na hora e o servidor guarda,
     por pessoa, para qualquer aparelho. Devolve se ficou guardada. */
 export const lembrarRecolhidos = (pracas: readonly string[]): Promise<boolean> => guardarPreferencia(CHAVE_DOS_RECOLHIDOS, [...pracas]);
 
 /** A ordem em que a pessoa arrumou as praças da tela de produções, arrastando (#159); sem escolha, a da Configuração. */
-export const ordemDasPracas = (): string[] => ordemDe(minhasPreferencias);
+export const ordemDasPracas = (): string[] => ordemDe(preferencias());
 
 /** A pessoa arrumou as praças: como os recolhidos, vale na hora e o servidor guarda, por pessoa, para qualquer aparelho. */
 export const lembrarOrdemDasPracas = (pracas: readonly string[]): Promise<boolean> => guardarPreferencia(CHAVE_DA_ORDEM, [...pracas]);
 
 /** As divisórias por dia das Produções que a pessoa recolheu ou abriu (#284); sem escolha, como cada uma começa. */
-export const diasLembrados = (): Record<string, boolean> => diasDe(minhasPreferencias);
+export const diasLembrados = (): Record<string, boolean> => diasDe(preferencias());
 
 /** A pessoa recolheu ou abriu uma divisória: como os recolhidos, vale na hora e o servidor guarda, por pessoa. */
 export const lembrarOsDias = (dias: Readonly<Record<string, boolean>>): Promise<boolean> => guardarPreferencia(CHAVE_DOS_DIAS, { ...dias });
 
 /** A campanha que filtra a tela de produções (#179); sem escolha, nenhuma. */
-export const campanhaDoFiltro = (): CampanhaDoCard | null => filtroDe(minhasPreferencias);
+export const campanhaDoFiltro = (): CampanhaDoCard | null => filtroDe(preferencias());
 
 /** A pessoa filtrou por uma campanha (ou tirou o filtro, null): como os recolhidos, vale na hora e o servidor guarda, por
     pessoa, para qualquer aparelho. Devolve se ficou guardada. */
 export const lembrarFiltroDaCampanha = (c: CampanhaDoCard | null): Promise<boolean> => guardarPreferencia(CHAVE_DO_FILTRO, c && { id: c.id, nome: c.nome });
 
 /** Os filtros "sem designer" e "meus cards" da tela de produções (#217); sem escolha, nenhum. */
-export const filtrosDasProducoes = (): FiltrosDasProducoes => filtrosDe(minhasPreferencias);
+export const filtrosDasProducoes = (): FiltrosDasProducoes => filtrosDe(preferencias());
 
 /** A pessoa ligou ou desligou um dos filtros: como a campanha, vale na hora e o servidor guarda, por pessoa. */
 export const lembrarFiltrosDasProducoes = (f: FiltrosDasProducoes): Promise<boolean> => guardarPreferencia(CHAVE_DOS_FILTROS, { semDesigner: f.semDesigner, meus: f.meus });
 
 /** A visão da tela de produções (#223, #239): a visualização (Lista ou Kanban) e o agrupamento; sem escolha, o Kanban por praça. */
-export const visaoDasProducoes = (): EscolhaDaVisao => visaoDe(minhasPreferencias);
+export const visaoDasProducoes = (): EscolhaDaVisao => visaoDe(preferencias());
 
 /** A pessoa trocou a visualização ou o agrupamento: vale na hora e o servidor guarda, por pessoa, para qualquer aparelho. */
 export const lembrarVisaoDasProducoes = (e: EscolhaDaVisao): Promise<boolean> => guardarPreferencia(CHAVE_DA_VISAO, { visualizacao: e.visualizacao, agrupamento: e.agrupamento });
 
 /** A escala e o agrupamento do Gantt da campanha (#256); sem escolha, o dia por praça. */
-export const escolhaDoGantt = (): EscolhaDoGantt => ganttDe(minhasPreferencias);
+export const escolhaDoGantt = (): EscolhaDoGantt => ganttDe(preferencias());
 
 /** A pessoa trocou a escala ou o agrupamento do Gantt: vale na hora e o servidor guarda, por pessoa. */
 export const lembrarEscolhaDoGantt = (e: EscolhaDoGantt): Promise<boolean> => guardarPreferencia(CHAVE_DO_GANTT, { escala: e.escala, agrupamento: e.agrupamento });
 
 /** O agrupamento da linha do tempo (#403), na revisão e no card aberto; sem escolha, por etapa. */
-export const agrupamentoDoTempo = (): AgrupamentoDoTempo => agrupamentoDoTempoDe(minhasPreferencias);
+export const agrupamentoDoTempo = (): AgrupamentoDoTempo => agrupamentoDoTempoDe(preferencias());
 
 /** A pessoa trocou o agrupamento da linha do tempo: como o do Gantt, vale na hora e o servidor guarda, por pessoa. */
 export const lembrarAgrupamentoDoTempo = (a: AgrupamentoDoTempo): Promise<boolean> => guardarPreferencia(CHAVE_DO_AGRUPAMENTO_DO_TEMPO, a);
 
 /** A folha do editor do roteiro (#257): a única ou as páginas A4; sem escolha, a única. */
-export const escolhaDaFolha = (): FolhaDoRoteiro => folhaDe(minhasPreferencias);
+export const escolhaDaFolha = (): FolhaDoRoteiro => folhaDe(preferencias());
 
 /** A pessoa trocou a folha do editor: vale na hora e o servidor guarda, por pessoa. */
 export const lembrarFolha = (f: FolhaDoRoteiro): Promise<boolean> => guardarPreferencia(CHAVE_DA_FOLHA, f);
@@ -1156,16 +1179,16 @@ export const lerCampanhas = async (q = ''): Promise<(CampanhaDoCard & { producoe
 
 /** A função de quem olha no card aberto universal (#233): pelo papel (as permissões) e, quando ele não decide, pela
     área de trabalho em que a pessoa está. Sem servidor, pela área. */
-export const funcaoDeQuemUsa = (): FuncaoNoCard => funcaoNoCard({ permissoes: armazenamento.tipo === 'servidor' ? minhasPermissoes : [], area: areaLembrada });
+export const funcaoDeQuemUsa = (): FuncaoNoCard => funcaoNoCard({ permissoes: armazenamento.tipo === 'servidor' ? permissoesQueValem() : [], area: areaDeEntrada(areaLembrada, minhasAreasDeTrabalho()) });
 
 /** As seções do card aberto universal (#233) abertas para a função: as de início, com as que a pessoa abriu ou fechou. */
-export const secoesDoCardAbertas = (funcao: FuncaoNoCard): Set<SecaoDoCard> => secoesAbertas(minhasPreferencias, funcao);
+export const secoesDoCardAbertas = (funcao: FuncaoNoCard): Set<SecaoDoCard> => secoesAbertas(preferencias(), funcao);
 
 /** A pessoa abriu ou fechou uma seção do card: vale na hora e o servidor guarda, por pessoa, para qualquer aparelho. */
-export const lembrarSecaoDoCard = (funcao: FuncaoNoCard, secao: SecaoDoCard, aberta: boolean): Promise<boolean> => guardarPreferencia(CHAVE_DAS_SECOES, comASecao(minhasPreferencias[CHAVE_DAS_SECOES], funcao, secao, aberta));
+export const lembrarSecaoDoCard = (funcao: FuncaoNoCard, secao: SecaoDoCard, aberta: boolean): Promise<boolean> => guardarPreferencia(CHAVE_DAS_SECOES, comASecao(preferencias()[CHAVE_DAS_SECOES], funcao, secao, aberta));
 
 /** A forma de ver a agenda de filmes da aba Filmes (#169): por data de exibição (sem escolha) ou por sessão. */
-export const formaDaAgendaDeFilmes = (): FormaDaAgenda => formaDaAgenda(minhasPreferencias);
+export const formaDaAgendaDeFilmes = (): FormaDaAgenda => formaDaAgenda(preferencias());
 
 /** A pessoa trocou a forma de ver a agenda de filmes: vale na hora e o servidor guarda, por pessoa, para qualquer
     aparelho. Devolve se ficou guardada. */
@@ -1186,18 +1209,41 @@ export const desfazerPosterDoFilme = (id: string, mudanca: string) => pedir<{ mu
 export const trocarFilmeDaExibicao = (exibicao: string, filme: string) =>
   pedir<{ exibicao: string; filme: FilmeDoCadastro; antes: string; aviso?: string }>(`/api/filmes/exibicoes/${encodeURIComponent(exibicao)}`, { method: 'PATCH', body: JSON.stringify({ filme }) });
 
-/** Guarda uma preferência da pessoa: vale na hora (também fora do servidor, até recarregar) e o servidor grava. Devolve
-    se ficou guardada; a que não ficou volta à de antes na próxima visita (se nenhuma escolha mais nova passou na frente). */
-async function guardarPreferencia(chave: string, valor: unknown): Promise<boolean> {
+/**
+ * O ponto único onde uma preferência da pessoa muda: vale na hora (também fora do servidor, até recarregar) e o servidor
+ * grava. No "ver como" (#410), vale só na tela: nada vai ao servidor, e as gravadas voltam ao trocar de papel. Devolve
+ * se ficou como a pessoa pediu (sem servidor, false); se o servidor recusar, lança, e a que não ficou volta à de antes
+ * na próxima visita (se nenhuma escolha mais nova passou na frente).
+ */
+async function mudarPreferencia(chave: string, valor: unknown): Promise<boolean> {
+  if (vista) {
+    mudadasNoVerComo = { ...mudadasNoVerComo, [chave]: valor };
+    return true;
+  }
   const antes = minhasPreferencias[chave];
   minhasPreferencias = { ...minhasPreferencias, [chave]: valor };
   if (armazenamento.tipo !== 'servidor') return false;
   try {
     await pedir('/api/eu/preferencias', { method: 'PUT', body: JSON.stringify({ [chave]: valor }) });
     return true;
-  } catch {
+  } catch (e) {
     if (minhasPreferencias[chave] === valor) minhasPreferencias = { ...minhasPreferencias, [chave]: antes };
-    return false;
+    throw e;
+  }
+}
+
+/** Guarda uma preferência da pessoa pelo ponto único; devolve se ficou guardada (a recusa do servidor vira false). */
+const guardarPreferencia = (chave: string, valor: unknown): Promise<boolean> => mudarPreferencia(chave, valor).catch(() => false);
+
+/** A cópia de uma preferência no navegador (o tema e a textura, para a tela não piscar antes do servidor responder), ou
+    null para apagar. No "ver como" (#410), nada fica no navegador: a cópia continua a das gravadas. */
+export function copiarPreferenciaNoNavegador(chave: string, valor: string | null) {
+  if (vista) return;
+  try {
+    if (valor === null) localStorage.removeItem(chave);
+    else localStorage.setItem(chave, valor);
+  } catch {
+    /* sem armazenamento: só a preferência do servidor */
   }
 }
 
@@ -1213,7 +1259,7 @@ export function assinarPreferencias(f: () => void): () => void {
 }
 
 /** "Mostrar o código das versões" (#152): a opção da pessoa, para o PROMeiro todo; sem escolha, ligada. */
-export const codigoDasVersoesLigado = (): boolean => mostraOCodigoDasVersoes(minhasPreferencias);
+export const codigoDasVersoesLigado = (): boolean => mostraOCodigoDasVersoes(preferencias());
 
 /** A pessoa ligou ou desligou o código das versões no menu do perfil: vale na hora, em todas as telas, e o servidor
     guarda, por pessoa, para qualquer aparelho. Devolve se ficou guardada. */
@@ -1233,7 +1279,7 @@ async function guardarEAvisar(chave: string, valor: unknown): Promise<boolean> {
 }
 
 /** A textura do papel (#262): com ou sem, a escolha da pessoa no perfil; sem escolha, com. */
-export const texturaDoPapel = (): TexturaDoPapel => texturaDe(minhasPreferencias);
+export const texturaDoPapel = (): TexturaDoPapel => texturaDe(preferencias());
 
 /** A pessoa escolheu a textura do papel no perfil: vale na hora, em todas as folhas, e o servidor guarda, por pessoa,
     para qualquer aparelho. Devolve se ficou guardada. */
@@ -1243,7 +1289,7 @@ export async function lembrarTexturaDoPapel(textura: TexturaDoPapel): Promise<bo
 }
 
 /** O tema visual (#265): a escolha da pessoa no perfil; sem escolha, o Clássico. */
-export const estiloVisual = (): EstiloVisual => estiloDe(minhasPreferencias);
+export const estiloVisual = (): EstiloVisual => estiloDe(preferencias());
 
 /** A pessoa escolheu o tema no perfil: vale na hora, em todas as telas, e o servidor guarda, por pessoa, para qualquer
     aparelho. Devolve se ficou guardado. */
@@ -1253,7 +1299,7 @@ export async function lembrarEstiloVisual(estilo: EstiloVisual): Promise<boolean
 }
 
 /** A coluna das páginas da Configuração recolhida (#218), lembrada por pessoa. */
-export const colunaDaConfiguracaoRecolhida = (): boolean => colunaRecolhida(minhasPreferencias);
+export const colunaDaConfiguracaoRecolhida = (): boolean => colunaRecolhida(preferencias());
 
 /** A pessoa recolheu ou abriu a coluna da Configuração: vale na hora, e o servidor guarda, por pessoa, para qualquer
     aparelho. Devolve se ficou guardada. */
@@ -1263,7 +1309,7 @@ export async function lembrarColunaDaConfiguracao(recolhida: boolean): Promise<b
 }
 
 /** A lista das artes ao lado do texto recolhida (a da folha de escrita e a da revisão, a mesma escolha). */
-export const artesRecolhidas = (): boolean => listaDeArtesRecolhida(minhasPreferencias);
+export const artesRecolhidas = (): boolean => listaDeArtesRecolhida(preferencias());
 
 /** A pessoa recolheu ou abriu a lista das artes: vale na hora, nas duas telas, e o servidor guarda, por pessoa, para
     qualquer aparelho. Devolve se ficou guardada. */
@@ -1399,6 +1445,8 @@ export async function conectar(perfil: Pessoa | null): Promise<Conexao> {
       minhasPermissoes = (d.permissoes ?? []).filter((p): p is string => typeof p === 'string');
       meuPapel = d.papel ?? null;
       papeisDoVerComo = Array.isArray(d.papeisParaVer) ? d.papeisParaVer.filter((p) => typeof p?.id === 'string' && typeof p.nome === 'string' && Array.isArray(p.permissoes)) : [];
+      // o "ver como" lembrado neste navegador (#404): ao recarregar, o Administrador continua vendo como o papel escolhido
+      aplicarVerComo(verComoLembrado());
       meuEmailDoServidor = d.email.trim().toLowerCase();
       minhasPracas = Array.isArray(d.minhasPracas) ? d.minhasPracas.filter((p): p is string => typeof p === 'string') : null;
       novidades = Number(d.novidades ?? 0) || 0;
