@@ -3,7 +3,7 @@ import { BotaoDeIncluir } from './pecas';
 import { nomeNoFim, pastaDoProjeto, type CaminhosDaArte as Caminhos, type NosDoisSistemas } from '../modelo/caminhosDaArte';
 import { REGRA_DAS_BASES, baseDaEdicao, pastaDaEdicao } from '../modelo/basesDaEdicao';
 import { categoriaDaAtracao } from '../modelo/vocabularios';
-import { caminhosDoCard, caminhosVazios, partesQueCabem, pedacoConhecido, referenciasSobABase, subpastaDoTexto, type AjusteDosCaminhos, type ParteDoCaminho, type PastasDaAtracao, type QualCaminho, type SubpastaDaSaida, type SubpastaDoCard } from '../modelo/caminhosDoCard';
+import { caminhosDoCard, caminhosVazios, partesQueCabem, pastasQueValem, pedacoConhecido, referenciasSobABase, subpastaDoTexto, type AjusteDosCaminhos, type ParteDoCaminho, type PastasDaAtracao, type QualCaminho, type SubpastaDaSaida, type SubpastaDoCard } from '../modelo/caminhosDoCard';
 import type { ContextoDosTokens } from '../modelo/tokensDoCaminho';
 import { CampoDeCaminho } from './CampoDeCaminho';
 import { Icone, type NomeIcone } from './icones';
@@ -176,7 +176,7 @@ export function CaminhosDaArte({ caminhos, titulo }: { caminhos: Caminhos; titul
   );
 }
 
-/** De onde vêm as pastas do card: da atração ou, no card do filme e no da sessão ligado a ele (#312), do filme. */
+/** De onde vêm as pastas do card: da atração ou, no card do filme e no da sessão de acervo "do filme" ligado a ele (#312, #390), do filme. */
 type OrigemDasPastas = 'atração' | 'filme';
 
 /** O editar de um caminho do card (#249): o valor de agora (com os tokens) e o gravar; as referências e o contexto
@@ -527,9 +527,9 @@ export function CaminhosDoCard({ praca, atracao, categoria, claquete, pastas, ra
   // #260: a categoria vem do cadastro pelo servidor (a leitura do card); o vocabulário da tela só quando ela não veio
   const tipo = categoria || categoriaDaAtracao(atracao);
   const contexto: ContextoDosTokens = { atracao, tipo, praca, claquete };
-  // #312: as pastas do filme ligado ao card valem com ou sem atração (a do card é a da sessão)
-  const doFilme = !!pastas?.doFilme;
-  const daAtracao = atracao || doFilme ? pastas : null;
+  // #390: as pastas são as que o servidor mandou (as do filme só quando o acervo da atração diz, ADR 0011)
+  const daAtracao = pastasQueValem({ atracao, pastas });
+  const doFilme = !!daAtracao?.doFilme;
   // #304: de onde vêm a saída, o projeto e as subpastas (o "voltar ao do filme" no card do filme); as bases são da regra
   const de: OrigemDasPastas = doFilme ? 'filme' : 'atração';
   const semPasta = (pasta: 'saida' | 'projeto') => ((atracao || doFilme) && !daAtracao?.[pasta] && !ajustado(pasta) ? { de, pasta: pasta === 'saida' ? 'pasta de saída' : 'pasta de projeto' } : undefined);
