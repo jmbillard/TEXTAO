@@ -52,6 +52,8 @@ export function criarMudancas(db) {
     anotar('roteiro_mudado', 'UPDATE', 'roteiros', 'roteiro', 'NEW.id', diferente(cols));
     anotar('roteiro_saiu', 'DELETE', 'roteiros', 'roteiro', 'OLD.id');
   }
+  // a aprovação do roteiro (#425): cada passo muda o estado que a página, a lista e o Hoje mostram
+  if (existe(db, 'aprovacoes_do_roteiro')) anotar('aprovacao_do_roteiro', 'INSERT', 'aprovacoes_do_roteiro', 'roteiro', 'NEW.roteiro_id');
   if (existe(db, 'envios')) {
     anotar('envio_novo', 'INSERT', 'envios', 'roteiro', 'NEW.roteiro_id');
     anotar('envio_mudado', 'UPDATE', 'envios', 'roteiro', 'NEW.roteiro_id');

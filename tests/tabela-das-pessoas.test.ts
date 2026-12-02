@@ -122,7 +122,7 @@ describe('os temas das permissões (a tabela dos papéis)', () => {
 
   it('separar os temas não muda nada nos papéis: cada um mantém exatamente as mesmas permissões (#370)', () => {
     const de = (id: string) => permissoesDoPapel(id, PAPEIS_INICIAIS);
-    expect(TODAS).toEqual(['ver', 'revisar', 'filmes', 'escrever', 'escrever-da-equipe', 'editar', 'comentar', 'producoes', 'prazo', 'pedir-arte', 'campanhas', 'cadastrar', 'ilhas', 'pauta', 'escala-edicao', 'escala-arte', 'cadastros', 'apagar', 'acervo', 'manutencao', 'ver-arquivo', 'excluir-arquivo', 'roteiros-de-todos', 'configuracao']);
+    expect(TODAS).toEqual(['ver', 'revisar', 'filmes', 'escrever', 'escrever-da-equipe', 'editar', 'comentar', 'aprovar-roteiro', 'producoes', 'prazo', 'pedir-arte', 'campanhas', 'cadastrar', 'ilhas', 'pauta', 'escala-edicao', 'escala-arte', 'cadastros', 'apagar', 'acervo', 'manutencao', 'ver-arquivo', 'excluir-arquivo', 'roteiros-de-todos', 'configuracao']);
     expect(Object.fromEntries(PAPEIS_INICIAIS.map((p) => [p.id, de(p.id)]))).toEqual({
       admin: TODAS,
       'produtor-edicao': ['ver', 'revisar', 'filmes', 'escrever-da-equipe', 'editar', 'comentar', 'prazo', 'pedir-arte', 'campanhas', 'cadastrar', 'ilhas', 'pauta', 'escala-edicao', 'ver-arquivo', 'roteiros-de-todos'],
@@ -131,6 +131,8 @@ describe('os temas das permissões (a tabela dos papéis)', () => {
       redator: ['ver', 'revisar', 'filmes', 'escrever', 'comentar', 'campanhas', 'cadastrar', 'ver-arquivo'],
       editor: ['ver', 'revisar', 'filmes', 'editar', 'comentar', 'pedir-arte', 'cadastrar', 'ver-arquivo'],
       convidado: [],
+      'coordenador-de-promo': ['ver', 'revisar', 'filmes', 'escrever', 'escrever-da-equipe', 'comentar', 'aprovar-roteiro', 'campanhas', 'cadastrar', 'ver-arquivo', 'roteiros-de-todos'],
+      'diretor-de-promo': ['ver', 'revisar', 'filmes', 'escrever', 'escrever-da-equipe', 'comentar', 'aprovar-roteiro', 'campanhas', 'cadastrar', 'ver-arquivo', 'roteiros-de-todos'],
     });
   });
 });

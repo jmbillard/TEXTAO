@@ -48,8 +48,10 @@ para a fila.
 _Evitar_: script, documento, rascunho
 
 **Sendo escrito**:
-O Roteiro escrito no PROMeiro antes do primeiro **Enviar**: ainda não está na fila nem na pauta. Pode ser visto pela
-equipe ou só por quem escreve, à escolha do redator. Cada Enviar seguinte do mesmo Roteiro é uma **versão do roteiro**
+O Roteiro escrito no PROMeiro antes de ir para a **aprovação do roteiro** (o **Mandar para aprovar**, #425) e, depois
+dela, até o primeiro **Enviar**: ainda não está na fila nem na pauta. O roteiro mandado continua sendo escrito para o
+Enviar, mas o ciclo o mostra no passo da aprovação (em aprovação, para corrigir, aprovado). Pode ser visto pela
+equipe ou só por quem escreve, à escolha do redator; quem aprova lê o mandado, mesmo fechado. Cada Enviar seguinte do mesmo Roteiro é uma **versão do roteiro**
 nova (ou uma **letra** nova, se a chamada já foi liberada para exibição). O autor **descarta** o próprio Roteiro sendo
 escrito (na lixeira do item em "Roteiros" e no menu do roteiro, na folha), com o desfazer; depois do Enviar, quem o
 apaga é o administrador (quem apaga o Roteiro de outra pessoa), que apaga qualquer um. O Roteiro **em branco** (sem
@@ -78,8 +80,15 @@ _Evitar_: tema (que é o claro e o escuro), skin, pele
 
 **Enviar** (o roteiro):
 O momento em que o Roteiro escrito no PROMeiro ganha a **claquete** conferida e entra na fila, para a arte revisar, e na
-pauta, para a edição. Guarda como o texto estava em cada envio.
+pauta, para a edição. Guarda como o texto estava em cada envio. Desde o #425, o botão da folha antes da aprovação é o
+**Mandar para aprovar**, no mesmo lugar (e na barra do polegar, no celular); o Enviar volta só depois de **aprovado**
+(e no escrito enviado antes da aprovação existir). No #426, a aprovação faz o que o Enviar fazia (a Produção nasce).
 _Evitar_: publicar, mandar para o Trello
+
+**Mandar para aprovar** (o botão):
+O botão da folha de escrita, no lugar do Enviar, que leva o roteiro sendo escrito (ou o para corrigir) à **aprovação do
+roteiro**. Qualquer redator do roteiro manda (quem escreve nele). Espera o texto salvo; o roteiro em branco não vai.
+_Evitar_: enviar para aprovação, submeter
 
 **Aprovação do roteiro**:
 O passo em que o Roteiro escrito no PROMeiro é aprovado ou reprovado pelo **aprovador**. Os estados: **sendo escrito**
@@ -88,7 +97,19 @@ de novo) → **aprovado**. Ao reprovar, o aprovador pode deixar **comentários**
 nada. A aprovação faz a **Produção** nascer, ligada ao roteiro: na Entrada da arte e na Pauta, **para escalar**; com o
 Trello conectado, o card nasce lá também. O texto mudado depois de aprovado vira uma versão nova, que pede aprovação
 de novo, e a Produção continua onde está. O roteiro que chega de fora não passa por ela (ADR 0013).
+Na página (#425), a **faixa da aprovação** no topo da folha mostra o estado (a `BolinhaDeEstado`), quem mandou e
+quando, se é a **primeira ida** ou a **volta** (corrigido, ou o texto mudado depois de aprovado) e o motivo da
+reprovação; para o aprovador, o **Aprovar** e o **Reprovar**. Mudar o texto de um aprovado (não o título, nem as marcas
+e os comentários) o volta sozinho para "em aprovação", por quem mudou. Os avisos ficam no PROMeiro: o **Para aprovar** e
+o **Voltou para você** do Hoje e a bolinha laranja no caminho dos Roteiros e no item da lista. A regra é
+`src/modelo/aprovacao.ts`; os passos ficam no SQLite (`servidor/aprovacao-do-roteiro.mjs`).
 _Evitar_: revisão (é da arte), validação, liberar
+
+**Para aprovar** (no Hoje):
+O bloco do Hoje de quem tem "aprovar roteiro" (#425): os roteiros em aprovação, do que espera há mais tempo para o mais
+novo, com quem mandou, há quanto tempo e se é a primeira ida ("primeira ida"), a volta corrigida ("voltou corrigido") ou
+o texto mudado depois de aprovado. O toque abre a folha, com a faixa da aprovação.
+_Evitar_: fila de aprovação, pendências
 
 **Locação**:
 O lugar ou cenário onde a cena se passa, marcado no Roteiro; agrupa os trechos que vêm depois dele.
@@ -337,7 +358,9 @@ roteiro uma vez. **Escrevendo**: os Roteiros dele **sendo escritos**, o mexido p
 (abre a folha de escrita) e, no pé, o **Novo roteiro** (a mesma peça da lista de "Roteiros"); a folha aberta pelo Hoje
 volta ao Hoje. **Voltou para você**: os já enviados com um **comentário** ainda não visto no Roteiro escrito (o mais novo:
 quem, quando e o que disse; sai quando ele vê os comentários) ou com **alterações** pedidas por outra pessoa na Produção
-do roteiro, dos últimos 14 dias e ainda por fazer (saem quando a alteração é feita). **O resto do ciclo**: os outros a
+do roteiro, dos últimos 14 dias e ainda por fazer (saem quando a alteração é feita), e os reprovados na **aprovação do
+roteiro** (#425), com a marca **Para corrigir** (o estado), quem pediu, quando e o motivo (sai quando é mandado de
+novo). São do redator os roteiros dele, os em que é convidado a escrever e os que ele já mandou para aprovação. **O resto do ciclo**: os outros a
 caminho do ar (Em revisão, Produzindo, Entregue), pela ordem do ciclo; começa **recolhido** a cada vez que o Hoje abre
 (a cabeça abre e fecha; com a busca, mostra o que achou); o Exibido sai. O clique abre o roteiro (o escrito, na folha).
 A regra é `roteirosDoRedator` (`src/modelo/hoje.ts`).
@@ -625,7 +648,7 @@ O Trello ou o Teable que não responde. A seção que depende dele mostra o que 
 leitura** (o PROMeiro guarda no SQLite cada leitura do quadro, com as listas, os campos, as opções e as etiquetas, e
 cada descoberta das tabelas), diz numa linha desde quando ele não responde e fica **travada**: sem ler, nada é
 conferido, e sem conferir, nada é salvo (a API recusa). Com o Trello fora, travam Praças, Card, Filmes e trocar o
-quadro; com o Teable fora, trocar a base, e as novidades das Pessoas ficam as da última leitura. O resto continua (os administradores, o histórico). Quando ele volta, a próxima leitura destrava.
+quadro; com o Teable fora, trocar a base (as novidades das Pessoas leem do PROMeiro desde o #423; só a carga inicial dos designers espera ele voltar). O resto continua (os administradores, o histórico). Quando ele volta, a próxima leitura destrava.
 _Evitar_: offline, indisponível
 
 **Ligado pelo nome**:
@@ -662,6 +685,13 @@ o Trello ganha quando os dois discordam; sem ele, o PROMeiro é a única fonte. 
 conectado recebe uma cópia. As **Conexões** dizem qual quadro e qual base.
 _Evitar_: integração, fonte (sozinha), dependência
 
+**Cadastro do PROMeiro**:
+Os designers, os editores, os redatores e as atrações (com as keys), no SQLite do PROMeiro (#423, ADR 0013). O e-mail
+do login liga a pessoa ao cadastro (o designer só pega um card com ele). Com o Teable conectado, a **carga inicial** é
+feita uma vez (cada tabela vazia recebe a de lá) e cada mudança vai para lá como cópia; o que muda no Teable por fora não
+volta. Na Configuração, a aba **Cadastros** de Pessoas e papéis (as atrações, na página Atrações).
+_Evitar_: tabela designers (como fonte), cadastro do Teable
+
 **Demonstração**:
 A instância do PROMeiro sem nenhum conector, com dados fictícios, um **recomeçar** na Configuração e a marca
 "demonstração" na tela. Nunca usa conectores falsos (ADR 0013). Não é o **roteiro de exemplo** do tour.
@@ -675,7 +705,8 @@ _Evitar_: admin (na tela, só em botões curtos), superusuário
 
 **Papel**:
 O que uma pessoa pode fazer no PROMeiro: um nome e as **permissões** marcadas. Cada pessoa tem um papel só. Os
-iniciais são Administrador, **Produtor da edição**, **Produtor do design**, Designer, Redator, Editor e **Convidado**;
+iniciais são Administrador, **Produtor da edição**, **Produtor do design**, Designer, Redator, Editor, **Convidado**,
+**Coordenador de promo** e **Diretor de promo** (os dois do **Aprovador**, #431);
 o administrador cria outros ("Designer 4"), renomeia e apaga (quem tinha volta a Convidado). Um papel pode ter um
 **papel de base**. Fica no PROMeiro, não no Teable.
 **Supervisão do plantão** (#384): quem supervisiona o plantão da arte de cada fim de semana (o sábado e o domingo).
@@ -758,8 +789,11 @@ _Evitar_: direito, acesso (sozinho); "Pauta e escala" (são dois temas)
 
 **Aprovador**:
 A pessoa com a permissão **"aprovar roteiro"**: aprova ou reprova o Roteiro escrito no PROMeiro, na **aprovação do
-roteiro**.
-_Evitar_: revisor (a revisão é da arte), diretor, coordenador (sozinho)
+roteiro**. A permissão nasce no Administrador e nos dois papéis de fábrica dos aprovadores (#431), o **Coordenador de
+promo** e o **Diretor de promo**: o Redator (de base) e mais o aprovar roteiro, escrever nos roteiros da equipe e os
+roteiros de todos. O administrador dá a permissão a outros papéis na Configuração.
+_Evitar_: revisor (a revisão é da arte), diretor, coordenador (sozinho; o nome do papel é "Coordenador de promo" ou
+"Diretor de promo")
 
 **Designer do card**:
 Quem está entre os designers de uma Produção (pelo nome do cadastro de designer ligado ao e-mail). Regra geral (#395):
@@ -1873,7 +1907,8 @@ _Evitar_: perfil, papel, permissão, De todo mundo (o grupo que virou os caminho
 **Ciclo do roteiro**:
 O estado de um roteiro do ponto de vista de quem escreve ou edita, num ciclo único: Escrevendo (o roteiro **sendo
 escrito**) → **Em aprovação** → **Para corrigir** (reprovado; corrigido, volta a Em aprovação) → **Aprovado** (os três
-passos da **aprovação do roteiro**, só para os escritos no PROMeiro; o que chega de fora não passa por eles) →
+passos da **aprovação do roteiro**, só para os escritos no PROMeiro; o que chega de fora não passa por eles, e o
+aprovado de primeira pula o Para corrigir; no Redator, nos Roteiros, são estados de verdade desde o #425) →
 **Em revisão** (chegou à fila) → **Produzindo** (foi enviado;
 a Produção, se já existe, está em Entrada ou Produzindo) → **Entregue** (a Produção está Entregue ou arquivada) →
 **Exibido** (a data da claquete já passou; sem data, o roteiro fica no último estado conhecido). Cada passo tem a sua

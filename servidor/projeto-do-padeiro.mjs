@@ -110,11 +110,12 @@ export function linhaDoProjeto(envio, agora = new Date()) {
 }
 
 /**
- * @param buscar o fetch do Teable (o de verdade ou um falso)
+ * @param buscar o fetch do Teable (o de verdade ou um falso); reativar (registro) => põe o designer de volta nos ativos
+ *   (o cadastro do PROMeiro, #423); sem ele, direto na tabela designers do Teable
  * @returns receber(corpo, { env, cadastros, trello, designer, reativar }) → { itens }; e ligarAAtracao(env, trello,
  *   cardId, { nova, tira }), o link `atracao` da linha do card (também do card aberto, #173)
  */
-export function criarProjetoDoPadeiro({ buscar = fetch } = {}) {
+export function criarProjetoDoPadeiro({ buscar = fetch, reativar = null } = {}) {
   async function teable(env, metodo, caminho, corpo) {
     const url = String(env.TEABLE_URL ?? '').trim().replace(/\/+$/, '');
     const token = String(env.TEABLE_TOKEN || env.TEABLE_TOKEN_ESCRITA || '').trim();
@@ -167,6 +168,16 @@ export function criarProjetoDoPadeiro({ buscar = fetch } = {}) {
 
   /** O designer inativo volta para os ativos. @returns true se voltou */
   async function reativarODesigner(env, registro) {
+    // #423: o designer vive no cadastro do PROMeiro (o Teable conectado recebe a cópia)
+    if (reativar) {
+      try {
+        await reativar(registro);
+        return true;
+      } catch (e) {
+        console.warn(`[padeiro] não consegui pôr o designer de volta nos ativos: ${motivo(e)}`);
+        return false;
+      }
+    }
     const tabela = idDaTabela(env, 'designers');
     if (!tabela || !registro) return false;
     try {

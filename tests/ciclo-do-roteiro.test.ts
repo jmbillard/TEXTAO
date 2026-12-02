@@ -14,8 +14,8 @@ describe('o ciclo do roteiro', () => {
   it('o roteiro que chegou à fila e não foi enviado está Em revisão, com quando chegou', () => {
     const c = cicloDoRoteiro(fatos(), HOJE);
     expect(c.estado).toBe('revisao');
-    expect(c.passos.map((p) => p.nome)).toEqual(['Escrevendo', 'Em aprovação', 'Aprovado', 'Em revisão', 'Produzindo', 'Entregue', 'Exibido']);
-    expect(situacoes(fatos())).toEqual({ escrevendo: 'fora', aprovacao: 'em-breve', aprovado: 'em-breve', revisao: 'agora', produzindo: 'depois', entregue: 'depois', exibido: 'depois' });
+    expect(c.passos.map((p) => p.nome)).toEqual(['Escrevendo', 'Em aprovação', 'Para corrigir', 'Aprovado', 'Em revisão', 'Produzindo', 'Entregue', 'Exibido']);
+    expect(situacoes(fatos())).toEqual({ escrevendo: 'fora', aprovacao: 'fora', corrigir: 'fora', aprovado: 'fora', revisao: 'agora', produzindo: 'depois', entregue: 'depois', exibido: 'depois' });
     expect(frasesDoCiclo(c.passos)).toEqual(['chegou 26/11, 9h40']);
   });
 
@@ -79,7 +79,7 @@ describe('o ciclo do roteiro', () => {
     const f = fatos({ chegouEm: null, dataExibicao: '', escrito: 'sendo-escrito', escritoEm: em(25, 8, 5) });
     const c = cicloDoRoteiro(f, HOJE);
     expect(c.estado).toBe('escrevendo');
-    expect(situacoes(f)).toEqual({ escrevendo: 'agora', aprovacao: 'em-breve', aprovado: 'em-breve', revisao: 'depois', produzindo: 'depois', entregue: 'depois', exibido: 'depois' });
+    expect(situacoes(f)).toEqual({ escrevendo: 'agora', aprovacao: 'depois', corrigir: 'depois', aprovado: 'depois', revisao: 'depois', produzindo: 'depois', entregue: 'depois', exibido: 'depois' });
     expect(frasesDoCiclo(c.passos)).toEqual(['começou 25/11, 8h05']);
   });
 
@@ -91,5 +91,35 @@ describe('o ciclo do roteiro', () => {
     const f = fatos({ escrito: 'enviado', escritoEm: em(25, 8, 5) });
     expect(cicloDoRoteiro(f, HOJE).estado).toBe('revisao');
     expect(situacoes(f)).toMatchObject({ escrevendo: 'feito', revisao: 'agora' });
+  });
+});
+
+describe('o ciclo com a aprovação do roteiro (#425)', () => {
+  const escrito = (aprovacao: FatosDoCiclo['aprovacao'], f: Partial<FatosDoCiclo> = {}) => fatos({ chegouEm: null, escrito: 'sendo-escrito', escritoEm: em(25, 8, 5), aprovacao, ...f });
+  const ap = (estado: 'em-aprovacao' | 'para-corrigir' | 'aprovado', o: { mandouEm?: string; reprovouEm?: string | null; aprovouEm?: string | null } = {}) => ({ estado, desde: em(26, 10), mandouEm: o.mandouEm ?? em(26, 10), reprovouEm: o.reprovouEm ?? null, aprovouEm: o.aprovouEm ?? null });
+
+  it('mandado, está Em aprovação, com quando foi mandado', () => {
+    const c = cicloDoRoteiro(escrito(ap('em-aprovacao')), HOJE);
+    expect(c.estado).toBe('aprovacao');
+    expect(situacoes(escrito(ap('em-aprovacao')))).toMatchObject({ escrevendo: 'feito', aprovacao: 'agora', corrigir: 'depois', aprovado: 'depois' });
+    expect(frasesDoCiclo(c.passos)).toContain('mandou para aprovar 26/11, 10h00');
+  });
+
+  it('reprovado, está Para corrigir; aprovado de primeira pula o Para corrigir', () => {
+    expect(cicloDoRoteiro(escrito(ap('para-corrigir', { reprovouEm: em(26, 11) })), HOJE).estado).toBe('corrigir');
+    const f = escrito(ap('aprovado', { aprovouEm: em(26, 12) }));
+    expect(cicloDoRoteiro(f, HOJE).estado).toBe('aprovado');
+    expect(situacoes(f)).toMatchObject({ aprovacao: 'feito', corrigir: 'pulou', aprovado: 'agora', revisao: 'depois' });
+    expect(situacoes(escrito(ap('aprovado', { reprovouEm: em(26, 11), aprovouEm: em(26, 12) })))).toMatchObject({ corrigir: 'feito' });
+  });
+
+  it('depois do Enviar, o aprovado segue o ciclo da fila; o texto mudado volta para Em aprovação', () => {
+    const enviado = { escrito: 'enviado' as const, chegouEm: em(26, 13), enviadoEm: em(26, 14) };
+    expect(cicloDoRoteiro(escrito(ap('aprovado', { aprovouEm: em(26, 12) }), enviado), HOJE).estado).toBe('produzindo');
+    expect(cicloDoRoteiro(escrito(ap('em-aprovacao'), enviado), HOJE).estado).toBe('aprovacao');
+  });
+
+  it('o escrito enviado antes da aprovação existir teve a aprovação fora do PROMeiro', () => {
+    expect(situacoes(fatos({ escrito: 'enviado', enviadoEm: em(26, 14) }))).toMatchObject({ escrevendo: 'feito', aprovacao: 'fora', corrigir: 'fora', aprovado: 'fora' });
   });
 });

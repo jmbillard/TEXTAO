@@ -12,6 +12,7 @@ export const PERMISSOES = [
   { id: 'escrever-da-equipe', nome: 'Escrever nos roteiros da equipe', oque: 'escrever no Roteiro visível de outra pessoa' },
   { id: 'editar', nome: 'Editar chamadas', oque: 'a área Editor: os roteiros que a pessoa edita e o que sobrou na Pauta' },
   { id: 'comentar', nome: 'Comentar', oque: 'comentar nos Roteiros escritos no PROMeiro' },
+  { id: 'aprovar-roteiro', nome: 'Aprovar roteiro', oque: 'aprovar e reprovar o Roteiro escrito no PROMeiro que foi mandado para aprovação (#425)' },
   { id: 'producoes', nome: 'Atribuir arte e mudar a prioridade', oque: 'pegar, entregar e mexer no card aberto das Produções (com o designer ligado)' },
   { id: 'prazo', nome: 'Definir o prazo', oque: 'definir, mudar e tirar o prazo das Produções (quem criou a Produção também define o dela)' },
   { id: 'pedir-arte', nome: 'Pedir arte', oque: 'o pedido avulso na Entrada das Produções: juntar a uma Produção ou criar o card novo, sem roteiro' },
@@ -38,7 +39,7 @@ export type Permissao = (typeof PERMISSOES)[number]['id'];
     que ilha) cada um trabalha. Agrupar não muda o efeito de nenhuma permissão. A Escala da edição (#373) é a parte da
     escala que se monta no Montar a pauta: as posições, as ausências e o Repetir. */
 export const TEMAS_DAS_PERMISSOES: readonly { nome: string; permissoes: readonly Permissao[] }[] = [
-  { nome: 'Roteiros', permissoes: ['ver', 'revisar', 'escrever', 'escrever-da-equipe', 'comentar', 'roteiros-de-todos'] },
+  { nome: 'Roteiros', permissoes: ['ver', 'revisar', 'escrever', 'escrever-da-equipe', 'comentar', 'aprovar-roteiro', 'roteiros-de-todos'] },
   { nome: 'Filmes e produção', permissoes: ['filmes', 'editar', 'producoes', 'prazo', 'pedir-arte', 'campanhas'] },
   { nome: 'Pauta', permissoes: ['pauta'] },
   { nome: 'Escala', permissoes: ['ilhas', 'escala-edicao', 'escala-arte'] },
@@ -62,6 +63,11 @@ export const ADMIN = 'admin';
 export const PRODUTOR_DA_EDICAO = 'produtor-edicao';
 /** O Produtor do design (#215): o Designer, e mais o cuidado da casa. O Produtor de antes do #215 virou ele. */
 export const PRODUTOR_DO_DESIGN = 'produtor';
+/** Os dois papéis de fábrica que aprovam roteiro (#431): o Redator, e mais o aprovar roteiro, escrever nos roteiros da
+    equipe e os roteiros de todos. Não são fixos (o administrador apaga), e no banco que já existe nascem uma vez só. */
+export const COORDENADOR_DE_PROMO = 'coordenador-de-promo';
+export const DIRETOR_DE_PROMO = 'diretor-de-promo';
+export const PAPEIS_DE_PROMO: readonly string[] = [COORDENADOR_DE_PROMO, DIRETOR_DE_PROMO];
 
 export interface Papel {
   id: string;
@@ -99,6 +105,8 @@ export const ehDesignerIV = (nome: string) => /^DESIGNER ?(IV|4)$/.test(nomeComp
 /** A base de quem trabalha: ver, revisar e enviar (roteiros e filmes), comentar e cadastrar (o que todo mundo logado
     fazia antes do #203), e ver o Arquivo de roteiros (#206). */
 const BASE: Permissao[] = ['ver', 'revisar', 'filmes', 'comentar', 'cadastrar', 'ver-arquivo'];
+/** O que os papéis de promo (#431) somam ao Redator, na ordem da lista. */
+const APROVADOR: Permissao[] = ['escrever-da-equipe', 'aprovar-roteiro', 'roteiros-de-todos'];
 
 /**
  * Os papéis iniciais. O administrador pode tudo (também o prazo, #222); o designer, o redator e o editor têm a base e o que o cadastro de cada
@@ -106,7 +114,9 @@ const BASE: Permissao[] = ['ver', 'revisar', 'filmes', 'comentar', 'cadastrar', 
  * ilhas (cadastrar, juntar e remover, #218), as campanhas (#218), escrever nos roteiros da equipe e os roteiros de todos; os dois definem o prazo das Produções (#222); o do design é o Designer e mais a escala da arte (#224), os filmes,
  * os cadastros, o acervo, a manutenção, apagar, excluir do arquivo e os roteiros de todos. Pedir arte (#211) nasce no
  * Designer e no Editor (e por isso nos dois Produtores, que herdam deles). "Cadastrar" e "revisar e
- * enviar filmes" já vêm da base: ficam na lista do usuário, mas o papel não os guarda (vêm herdados).
+ * enviar filmes" já vêm da base: ficam na lista do usuário, mas o papel não os guarda (vêm herdados). O Coordenador e o
+ * Diretor de promo (#431) são o Redator e mais o aprovar roteiro, escrever nos roteiros da equipe e os roteiros de todos
+ * (o comentar vem do Redator), no fim da lista.
  */
 export const PAPEIS_INICIAIS: readonly Papel[] = [
   { id: 'admin', nome: 'Administrador', permissoes: [...TODAS] },
@@ -116,6 +126,8 @@ export const PAPEIS_INICIAIS: readonly Papel[] = [
   { id: 'redator', nome: 'Redator', permissoes: [...BASE, 'escrever', 'campanhas'] },
   { id: 'editor', nome: 'Editor', permissoes: [...BASE, 'editar', 'pedir-arte'] },
   { id: 'convidado', nome: 'Convidado', permissoes: [] },
+  { id: COORDENADOR_DE_PROMO, nome: 'Coordenador de promo', herda: 'redator', permissoes: [...APROVADOR] },
+  { id: DIRETOR_DE_PROMO, nome: 'Diretor de promo', herda: 'redator', permissoes: [...APROVADOR] },
 ];
 
 /* ---------- a herança (#215): um papel tem tudo o que o de base tem, e mais as permissões a mais ---------- */

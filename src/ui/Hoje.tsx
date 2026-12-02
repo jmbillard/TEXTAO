@@ -5,6 +5,7 @@ import { ouvirComentarios } from '../dados/comentarios';
 import { pedirConversa } from '../dados/conversaDoCard';
 import { alternarBlocoRecolhido, blocoRecolhido, blocosDoHoje, chaveDosBlocosRecolhidos, comOCardNoHoje, lerBlocosRecolhidos, type BlocosRecolhidos, type DestinoDoPrecisa, type ItemQuePrecisa, comPrazoHoje, foraHoje, quandoChegou, quandoDoRoteiro, type AtrasadaNaEdicao, type AtrasadaNoPanorama, type AusenciaMarcada, type OndeMora, type PautaDeAmanha, type CardsDoHoje, type DiaDaPessoa, type IdDoBloco, type PessoaDaEquipe, type RoteiroNoHoje } from '../modelo/hoje';
 import { CICLO, type EstadoDoCiclo } from '../modelo/cicloDoRoteiro';
+import { fraseDaIda, type ParaAprovar } from '../modelo/aprovacao';
 import { oQueFez, quandoDoAviso, type AvisoDoHoje } from '../modelo/avisosDoHoje';
 import { caminhosDoCard, pastasQueValem } from '../modelo/caminhosDoCard';
 import { nomeDoTipo } from '../modelo/ausencias';
@@ -132,19 +133,20 @@ export function BlocoDoHoje({ id, titulo, sub, n, rotulo, recolhe: deFora, child
 }
 
 /** A bolinha de cada estado do ciclo do roteiro: o Escrevendo é a do roteiro sendo escrito; Em revisão, a da Entrada. */
-const BOLINHA_DO_CICLO: Record<EstadoDoCiclo, string> = { escrevendo: 'escrevendo', aprovacao: 'entrada', aprovado: 'entrada', revisao: 'entrada', produzindo: 'produzindo', entregue: 'entregue', exibido: 'arquivada' };
+const BOLINHA_DO_CICLO: Record<EstadoDoCiclo, string> = { escrevendo: 'escrevendo', aprovacao: 'aprovacao', corrigir: 'falta', aprovado: 'ok', revisao: 'entrada', produzindo: 'produzindo', entregue: 'entregue', exibido: 'arquivada' };
 const nomeDoEstado = (e: EstadoDoCiclo) => CICLO.find((c) => c.id === e)?.nome ?? '';
 
 /** O roteiro na busca da lupa: a claquete, o título, a atração ou quem comentou e pediu, e o que disse. */
 const casaORoteiro = (r: RoteiroNoHoje, termo: string) => {
   const t = nomeComparavel(termo);
-  return !t || [r.claquete, r.titulo, r.atracao, apelidoDoRoteiro(r.id) ?? '', r.comentario?.quem.nome ?? '', r.comentario?.texto ?? '', r.alteracao?.quem.nome ?? '', r.alteracao?.texto ?? ''].some((x) => nomeComparavel(x).includes(t));
+  return !t || [r.claquete, r.titulo, r.atracao, apelidoDoRoteiro(r.id) ?? '', r.comentario?.quem.nome ?? '', r.comentario?.texto ?? '', r.alteracao?.quem.nome ?? '', r.alteracao?.texto ?? '', r.reprovacao?.quem.nome ?? '', r.reprovacao?.texto ?? ''].some((x) => nomeComparavel(x).includes(t));
 };
 
 /** O que voltou para o redator, como o aviso escreve: "Fulano comentou · 8h47" e o que disse; "pediu uma alteração". */
-function VoltaNoItem({ v, como, hoje }: { v: NonNullable<RoteiroNoHoje['comentario']>; como: 'comentario' | 'alteracao'; hoje: string }) {
+function VoltaNoItem({ v, como, hoje }: { v: NonNullable<RoteiroNoHoje['comentario']>; como: 'comentario' | 'alteracao' | 'reprovacao'; hoje: string }) {
   const quando = quandoDoAviso(v.quando, hoje);
-  const fez = como === 'alteracao' ? oQueFez({ tipo: 'alteracao', n: v.n }) : v.n === 1 ? 'comentou' : `fez ${v.n} comentários`;
+  // #425: a reprovação diz quem pediu a correção e o motivo, quando há
+  const fez = como === 'reprovacao' ? 'pediu para corrigir' : como === 'alteracao' ? oQueFez({ tipo: 'alteracao', n: v.n }) : v.n === 1 ? 'comentou' : `fez ${v.n} comentários`;
   return (
     <span className="hoje-volta" data-volta={como}>
       <span className="hoje-aviso-quem">
@@ -162,7 +164,7 @@ function VoltaNoItem({ v, como, hoje }: { v: NonNullable<RoteiroNoHoje['comentar
  * botão à direita), para o roteiro, que não é uma Produção. No Voltou para você, o comentário e a alteração embaixo.
  * O clique abre o roteiro (o escrito, na folha de escrita).
  */
-function ItemDoRoteiro({ r, hoje, mudou, abrir, botao }: { r: RoteiroNoHoje; hoje: string; mudou: boolean; abrir: () => void; botao?: ReactNode }) {
+function ItemDoRoteiro({ r, hoje, mudou, abrir, botao, pedido }: { r: RoteiroNoHoje; hoje: string; mudou: boolean; abrir: () => void; botao?: ReactNode; /** o que o item pede embaixo (#425: quem mandou para aprovar) */ pedido?: ReactNode }) {
   useApelidos();
   const apelido = apelidoDoRoteiro(r.id);
   const nome = apelido || r.claquete;
@@ -201,15 +203,38 @@ function ItemDoRoteiro({ r, hoje, mudou, abrir, botao }: { r: RoteiroNoHoje; hoj
         <b className={`estado-nome e-${r.estado}`}>{nomeDoEstado(r.estado)}</b>
         {quando && <span className="hoje-chegou">{quando}</span>}
       </span>
-      {(r.comentario || r.alteracao) && (
+      {(r.comentario || r.alteracao || r.reprovacao || pedido) && (
         <span className="hoje-voltas">
+          {r.reprovacao && <VoltaNoItem v={r.reprovacao} como="reprovacao" hoje={hoje} />}
           {r.comentario && <VoltaNoItem v={r.comentario} como="comentario" hoje={hoje} />}
           {r.alteracao && <VoltaNoItem v={r.alteracao} como="alteracao" hoje={hoje} />}
+          {pedido}
         </span>
       )}
       {botao && <span className="prod-acoes">{botao}</span>}
     </div>
   );
+}
+
+/** O roteiro do Para aprovar (#425) como o item do roteiro: em aprovação, com quem mandou, há quanto tempo e se é a
+    primeira ida ou a volta, na letra dos Avisos. */
+function paraAprovarNoItem(p: ParaAprovar) {
+  const a = p.aprovacao;
+  const r: RoteiroNoHoje = { id: p.id, escrito: p.id, claquete: p.claquete, titulo: p.titulo, atracao: p.atracao, praca: p.praca, estado: 'aprovacao', quando: a.desde, producao: null };
+  const pedido = (
+    <span className="hoje-volta" data-volta="aprovar">
+      <span className="hoje-aviso-quem">
+        {a.mandou && (
+          <>
+            <b>{a.mandou.nome}</b> {a.mudou ? 'mudou o texto' : 'mandou'}
+          </>
+        )}
+        <span className="hoje-aviso-quando"> · {haQuantoTempo(a.desde)}</span>
+        <span className="hoje-aviso-quando"> · {fraseDaIda(a)}</span>
+      </span>
+    </span>
+  );
+  return { r, pedido, mandou: a.mandou?.nome ?? '' };
 }
 
 /** O card na busca da lupa: a claquete, a atração ou uma pessoa, sem caixa nem acento. */
@@ -614,7 +639,9 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
   // o do Administrador (#276): o Precisa de você; o do Convidado liberado: o No ar hoje
   const temOPrecisa = doTrabalho.includes('precisa');
   const temONoAr = doTrabalho.includes('noar');
-  const temBlocos = temOsDoDesigner || temOsDoEditor || temOsDoRedator || temOsDaEdicao || temAsAusencias || temOPrecisa || temONoAr;
+  // o do aprovador (#425): o Para aprovar
+  const temOAprovar = doTrabalho.includes('aprovar');
+  const temBlocos = temOsDoDesigner || temOsDoEditor || temOsDoRedator || temOsDaEdicao || temAsAusencias || temOPrecisa || temONoAr || temOAprovar;
   const [recusaDoRoteiro, setRecusaDoRoteiro] = useState('');
   const [hoje, setHoje] = useState(hojeEmSaoPaulo);
   const [lido, setLido] = useState<LeituraDoHoje | null>(null);
@@ -854,6 +881,8 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
   const escrevendo = (roteiros?.escrevendo ?? []).filter((r) => casaORoteiro(r, busca));
   const voltouParaVoce = (roteiros?.voltou ?? []).filter((r) => casaORoteiro(r, busca));
   const restoDoCiclo = (roteiros?.ciclo ?? []).filter((r) => casaORoteiro(r, busca));
+  // o Para aprovar (#425): os roteiros em aprovação, do que espera há mais tempo ao mais novo
+  const paraAprovar = (lido?.paraAprovar ?? []).map(paraAprovarNoItem).filter(({ r, mandou }) => casaORoteiro(r, busca) || (!!mandou && nomeComparavel(mandou).includes(nomeComparavel(busca))));
   /** Abrir o roteiro: o escrito na folha de escrita, o que chegou de fora para ler; a Produção dele conta como vista. */
   const abrirORoteiro = (r: RoteiroNoHoje) => {
     if (r.producao) {
@@ -981,6 +1010,16 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
   );
 
   const bloco = (id: IdDoBloco): ReactNode => {
+    if (id === 'aprovar')
+      return (
+        <BlocoDoHoje key={id} id={id} titulo="Para aprovar" n={paraAprovar.length} rotulo={`${paraAprovar.length} ${paraAprovar.length === 1 ? 'roteiro para aprovar' : 'roteiros para aprovar'}`}>
+          <ul className="hoje-lista">
+            <Vagas itens={paraAprovar} chave={(x) => x.r.id} como="li" vazio={!lido ? null : buscando ? <NadaNaBusca termo={busca} /> : <Vazio pequeno>nenhum roteiro esperando aprovação</Vazio>}>
+              {({ r, pedido }) => <ItemDoRoteiro r={r} hoje={hoje} mudou={false} abrir={() => caminhosDosRoteiros?.abrirEscrito(r.id)} pedido={pedido} />}
+            </Vagas>
+          </ul>
+        </BlocoDoHoje>
+      );
     if (id === 'escrevendo')
       return (
         <BlocoDoHoje key={id} id={id} titulo="Escrevendo" n={escrevendo.length} rotulo={`${escrevendo.length} ${escrevendo.length === 1 ? 'roteiro sendo escrito' : 'roteiros sendo escritos'}`}>
@@ -1325,6 +1364,12 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
                   {temOPrecisa && lido.precisa && (
                     <ItemQueAbre ver={lido.precisa.length > 0} classe="hoje-resumo-precisa">
                       <NumeroQueConta valor={lido.precisa.length} um="precisa de você" varios="precisam de você" />
+                    </ItemQueAbre>
+                  )}
+                  {/* o do aprovador (#425): quantos esperam a aprovação, quando há */}
+                  {temOAprovar && lido.paraAprovar && (
+                    <ItemQueAbre ver={lido.paraAprovar.length > 0} classe="hoje-resumo-aprovar">
+                      <NumeroQueConta valor={lido.paraAprovar.length} um="para aprovar" varios="para aprovar" />
                     </ItemQueAbre>
                   )}
                   {/* o do Redator (#273): quantos ele está escrevendo e, quando há, quantos voltaram para ele */}

@@ -21,7 +21,7 @@ import type { CardDaProducao } from './producoesPorPraca.ts';
     a Minha pauta e os Próximos dias. Os do Redator (#273): Escrevendo, Voltou para você e O resto do ciclo. Os do
     Produtor do design (#274): o Panorama, A equipe hoje e o Sem designer. Os do Produtor da edição (#275): Hoje na
     edição, Amanhã e as Ausências. O do Administrador (#276): o Precisa de você; o do Convidado liberado: o No ar hoje. */
-export type IdDoBloco = 'precisa' | 'noar' | 'meus' | 'chegou' | 'panorama' | 'equipe' | 'semdesigner' | 'recado' | 'pauta' | 'edicao' | 'amanha' | 'ausencias' | 'proximos' | 'escrevendo' | 'voltou' | 'ciclo' | 'avisos' | 'escala' | 'fila';
+export type IdDoBloco = 'precisa' | 'noar' | 'meus' | 'chegou' | 'panorama' | 'equipe' | 'semdesigner' | 'recado' | 'pauta' | 'edicao' | 'amanha' | 'ausencias' | 'proximos' | 'escrevendo' | 'voltou' | 'ciclo' | 'aprovar' | 'avisos' | 'escala' | 'fila';
 
 /** A mesa do Hoje: as duas colunas dos blocos de trabalho e a coluna da direita (no celular, os Avisos vêm primeiro,
     depois as colunas e a Fila no fim). */
@@ -38,7 +38,8 @@ export interface BlocosDoHoje {
  * atribui arte e cuida da escala da arte (`escala-arte`); os do Produtor da edição (#275: Hoje na edição, Amanhã e as
  * Ausências, antes dos Próximos dias), de quem monta a pauta (`pauta`), e as Ausências também de quem tem a Escala da
  * edição (`escala-edicao`, #380); quem tem mais de um junta todos, na ordem
- * Designer, Editor, Redator. O Precisa de você (#276) é de quem cuida da Configuração (`configuracao`: as pessoas
+ * Designer, Editor, Redator. O Para aprovar (#425) é de quem aprova roteiros (`aprovar-roteiro`), logo depois do
+ * Precisa de você. O Precisa de você (#276) é de quem cuida da Configuração (`configuracao`: as pessoas
  * esperando o OK, as duplicadas e o sistema) e vem antes de todos; o No ar hoje (#276), de quem vê o PROMeiro e não
  * tem bloco de trabalho nenhum (o Convidado com o OK), só para ler. A Fila é de quem revisa a arte
  * (`revisar` com `producoes`, a mesma regra do convite do tour, #266); os Avisos, de todos; a Minha escala (#320), de
@@ -60,7 +61,7 @@ export function blocosDoHoje(permissoes: readonly Permissao[]): BlocosDoHoje {
   const soVe = tem('ver') && !arte && !edita && !cuidaDasAusencias && !escreve;
   return {
     colunas: [
-      [...(tem('configuracao') ? (['precisa'] as const) : []), ...(soVe ? (['noar'] as const) : []), ...(arte ? (['meus'] as const) : []), ...(edita ? (['recado', 'pauta'] as const) : []), ...(escreve ? (['escrevendo', 'voltou'] as const) : [])],
+      [...(tem('configuracao') ? (['precisa'] as const) : []), ...(tem('aprovar-roteiro') ? (['aprovar'] as const) : []), ...(soVe ? (['noar'] as const) : []), ...(arte ? (['meus'] as const) : []), ...(edita ? (['recado', 'pauta'] as const) : []), ...(escreve ? (['escrevendo', 'voltou'] as const) : [])],
       [...(coordena ? (['panorama', 'equipe', 'semdesigner'] as const) : arte ? (['chegou'] as const) : []), ...(montaAPauta ? (['edicao', 'amanha'] as const) : []), ...(cuidaDasAusencias ? (['ausencias'] as const) : []), ...(edita ? (['proximos'] as const) : []), ...(escreve ? (['ciclo'] as const) : [])],
     ],
     // a Minha escala (#320): de quem é de uma equipe com escala (a arte ou a edição), depois dos Avisos
@@ -69,7 +70,7 @@ export function blocosDoHoje(permissoes: readonly Permissao[]): BlocosDoHoje {
 }
 
 /** Todos os blocos do Hoje, para conferir o que veio guardado. */
-const TODOS_OS_BLOCOS: readonly IdDoBloco[] = ['precisa', 'noar', 'meus', 'chegou', 'panorama', 'equipe', 'semdesigner', 'recado', 'pauta', 'edicao', 'amanha', 'ausencias', 'proximos', 'escrevendo', 'voltou', 'ciclo', 'avisos', 'escala', 'fila'];
+const TODOS_OS_BLOCOS: readonly IdDoBloco[] = ['precisa', 'noar', 'meus', 'chegou', 'panorama', 'equipe', 'semdesigner', 'recado', 'pauta', 'edicao', 'amanha', 'ausencias', 'proximos', 'escrevendo', 'voltou', 'ciclo', 'aprovar', 'avisos', 'escala', 'fila'];
 
 /** Os blocos que a pessoa recolheu ou abriu (#333): só os que ela mexeu; o resto segue o começo de cada um. */
 export type BlocosRecolhidos = Partial<Record<IdDoBloco, boolean>>;
@@ -328,6 +329,8 @@ export interface RoteiroNoHoje {
   comentario?: VoltaDoRoteiro;
   /** as alterações pedidas por outra pessoa na Produção do roteiro, ainda por fazer */
   alteracao?: VoltaDoRoteiro;
+  /** a reprovação (#425): o roteiro está para corrigir; quem reprovou, o motivo ('' sem motivo) e quando */
+  reprovacao?: VoltaDoRoteiro;
 }
 
 /** Os blocos do Redator: o que ele está escrevendo, o que voltou para ele e o resto do ciclo. */
@@ -338,15 +341,17 @@ export interface RoteirosDoRedator {
 }
 
 /** Os estados do resto do ciclo, na ordem (o Exibido já foi ao ar e sai do Hoje). */
-const ORDEM_DO_CICLO: readonly EstadoDoCiclo[] = ['aprovacao', 'aprovado', 'revisao', 'produzindo', 'entregue'];
+const ORDEM_DO_CICLO: readonly EstadoDoCiclo[] = ['aprovacao', 'corrigir', 'aprovado', 'revisao', 'produzindo', 'entregue'];
 const maisNovoPrimeiro = (a: string | null | undefined, b: string | null | undefined) => (b ?? '').localeCompare(a ?? '');
 /** O instante mais novo do que voltou (o comentário ou a alteração). */
-const quandoVoltou = (r: RoteiroNoHoje) => [r.comentario?.quando ?? '', r.alteracao?.quando ?? ''].sort().at(-1) ?? '';
+const quandoVoltou = (r: RoteiroNoHoje) => [r.comentario?.quando ?? '', r.alteracao?.quando ?? '', r.reprovacao?.quando ?? ''].sort().at(-1) ?? '';
+/** Voltou para o redator: o comentário não visto, a alteração por fazer ou a reprovação (#425: "para corrigir"). */
+const voltouAlgo = (r: RoteiroNoHoje) => !!(r.comentario || r.alteracao || r.reprovacao || r.estado === 'corrigir');
 
 /**
  * Os blocos do Redator (#273, a spec #268, histórias 13 a 16). **Escrevendo**: os Roteiros dele sendo escritos, o
  * mexido por último primeiro. **Voltou para você**: os enviados com um comentário ainda não visto ou uma alteração
- * pedida por outra pessoa ainda por fazer, o que voltou por último primeiro. **O resto do ciclo**: os outros a caminho
+ * pedida por outra pessoa ainda por fazer, e os reprovados (#425, a marca "para corrigir"), o que voltou por último primeiro. **O resto do ciclo**: os outros a caminho
  * do ar (Em revisão, Produzindo, Entregue), pela ordem do ciclo e, no mesmo estado, o mais novo primeiro; o Exibido sai.
  * Cada roteiro uma vez.
  */
@@ -355,9 +360,9 @@ export function roteirosDoRedator(roteiros: readonly RoteiroNoHoje[]): RoteirosD
   const unicos = roteiros.filter((r) => !vistos.has(r.id) && !!vistos.add(r.id));
   const escrevendo = unicos.filter((r) => r.estado === 'escrevendo').sort((a, b) => maisNovoPrimeiro(a.quando, b.quando));
   const enviados = unicos.filter((r) => r.estado !== 'escrevendo' && r.estado !== 'exibido');
-  const voltou = enviados.filter((r) => r.comentario || r.alteracao).sort((a, b) => maisNovoPrimeiro(quandoVoltou(a), quandoVoltou(b)));
+  const voltou = enviados.filter(voltouAlgo).sort((a, b) => maisNovoPrimeiro(quandoVoltou(a), quandoVoltou(b)));
   const ciclo = enviados
-    .filter((r) => !r.comentario && !r.alteracao)
+    .filter((r) => !voltouAlgo(r))
     .sort((a, b) => ORDEM_DO_CICLO.indexOf(a.estado) - ORDEM_DO_CICLO.indexOf(b.estado) || maisNovoPrimeiro(a.quando, b.quando));
   return { escrevendo, voltou, ciclo };
 }

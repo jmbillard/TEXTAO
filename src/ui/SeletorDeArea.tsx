@@ -4,6 +4,7 @@ import { caminhosDoPapel, type IdDoCaminho } from '../modelo/hoje';
 import { TODAS, type Permissao } from '../modelo/papeis';
 import type { PapelParaVer } from '../modelo/verComo';
 import { lerAvisos, ouvirComentarios } from '../dados/comentarios';
+import { ouvirMudancas } from '../dados/eventos';
 import { EVENTO_DOS_AVISOS, pedirConversa } from '../dados/conversaDoCard';
 import { haFilmeParaRevisar } from '../filmes/andamento';
 import { nomesDoTopo, type NomesDoTopo } from '../modelo/nomesDoTopo';
@@ -114,6 +115,16 @@ function useFilmesParaRevisar(ligado: boolean) {
   return ligado && revisar;
 }
 
+/** Os avisos do topo: o comentário novo (#192), a menção na conversa do card (#246) e a aprovação (#425: quantos
+    esperam a pessoa aprovar e quantos voltaram para ela corrigir). */
+interface AvisosDoTopo {
+  roteiros: boolean;
+  card: { id: string; claquete: string } | null;
+  aprovar: number;
+  corrigir: number;
+}
+const SEM_AVISOS: AvisosDoTopo = { roteiros: false, card: null, aprovar: 0, corrigir: 0 };
+
 /** De quanto em quanto tempo o topo pergunta pelos avisos de comentário, além do aviso ao vivo. */
 const AVISOS_MS = 60_000;
 
@@ -121,7 +132,7 @@ const AVISOS_MS = 60_000;
     card (#246): citaram a pessoa num card (o mais recente vem primeiro). Pergunta ao abrir, a cada aviso ao vivo dos
     comentários e de tempos em tempos, enquanto o topo mostra o caminho dos Roteiros ou das Produções. */
 function useAvisosDoTopo(ligado: boolean) {
-  const [avisos, setAvisos] = useState<{ roteiros: boolean; card: { id: string; claquete: string } | null }>({ roteiros: false, card: null });
+  const [avisos, setAvisos] = useState<AvisosDoTopo>(SEM_AVISOS);
   useEffect(() => {
     if (!ligado) return;
     let vivo = true;
@@ -130,23 +141,26 @@ function useAvisosDoTopo(ligado: boolean) {
         (a) => {
           if (!vivo) return;
           const [id, card] = Object.entries(a.cards)[0] ?? [];
-          setAvisos({ roteiros: Object.keys(a.roteiros).length > 0, card: id && card ? { id, claquete: card.claquete } : null });
+          setAvisos({ roteiros: Object.keys(a.roteiros).length > 0, card: id && card ? { id, claquete: card.claquete } : null, aprovar: a.aprovacao?.aprovar ?? 0, corrigir: a.aprovacao?.corrigir ?? 0 });
         },
         () => {},
       );
     perguntar();
     const parar = ouvirComentarios(perguntar);
+    // a aprovação (#425): o roteiro mandado, aprovado ou reprovado acende e apaga a bolinha na hora
+    const pararMudancas = ouvirMudancas({ roteiros: true }, perguntar);
     const t = setInterval(perguntar, AVISOS_MS);
     // a conversa vista aqui mesmo (#246): o aviso ao vivo não volta para quem viu
     window.addEventListener(EVENTO_DOS_AVISOS, perguntar);
     return () => {
       vivo = false;
       parar();
+      pararMudancas();
       clearInterval(t);
       window.removeEventListener(EVENTO_DOS_AVISOS, perguntar);
     };
   }, [ligado]);
-  return ligado ? avisos : { roteiros: false, card: null };
+  return ligado ? avisos : SEM_AVISOS;
 }
 
 /** Os caminhos do topo, pela ordem fixa (#168); o Hoje (#269) primeiro. */
@@ -306,6 +320,8 @@ export function CaminhosDoTopo({ hoje, agenda, producoes, producoesEm = '#/desig
   const revisar = useFilmesParaRevisar(!!filmes);
   const avisos = useAvisosDoTopo(!!roteiros || !!producoes);
   const comentado = !!roteiros && avisos.roteiros;
+  // a mesma bolinha nos Roteiros (#425): há roteiro para a pessoa aprovar ou para ela corrigir
+  const daAprovacao = roteiros ? (avisos.aprovar > 0 ? 'aprovar' : avisos.corrigir > 0 ? 'corrigir' : null) : null;
   // a menção na conversa de um card (#246): a bolinha nas Produções, e o clique leva ao card com a conversa aberta
   const chamado = producoes ? avisos.card : null;
   const [aberto, setAberto] = useState(() => abertoAntes ?? atual);
@@ -341,7 +357,7 @@ export function CaminhosDoTopo({ hoje, agenda, producoes, producoesEm = '#/desig
   ];
   if (!caminhos.length) return null;
   // a mesma bolinha: o filme para revisar (#156), o comentário novo para a pessoa (#192) e a menção na conversa (#246)
-  const temAviso = (c: Caminho) => (c.id === 'filmes' && revisar) || (c.id === 'roteiros' && comentado) || (c.id === 'producoes' && !!chamado);
+  const temAviso = (c: Caminho) => (c.id === 'filmes' && revisar) || (c.id === 'roteiros' && (comentado || !!daAprovacao)) || (c.id === 'producoes' && !!chamado);
   // no celular, o caminho fica à vista quando é do papel, quando é o da tela ou quando tem aviso (o aviso não se esconde)
   const noCelular = (c: Caminho) => c.id === atual || doPapel.includes(c.id) || temAviso(c);
   return (
@@ -353,7 +369,11 @@ export function CaminhosDoTopo({ hoje, agenda, producoes, producoesEm = '#/desig
             ? ['Filmes, com filme para revisar', 'Filmes: há filme esperando revisão']
             : c.id === 'producoes'
               ? [`Produções, chamaram você na conversa de ${chamado?.claquete || 'um card'}`, `Chamaram você na conversa de ${chamado?.claquete || 'um card'}`]
-              : ['Roteiros, com comentário novo para você', 'Roteiros: há comentário novo para você'];
+              : daAprovacao && !comentado
+                ? daAprovacao === 'aprovar'
+                  ? ['Roteiros, com roteiro para você aprovar', 'Roteiros: há roteiro esperando a sua aprovação']
+                  : ['Roteiros, com roteiro para você corrigir', 'Roteiros: um roteiro seu voltou para corrigir']
+                : ['Roteiros, com comentário novo para você', 'Roteiros: há comentário novo para você'];
         const agora = c.id === atual;
         const classe = `topo-${c.id}`;
         return (

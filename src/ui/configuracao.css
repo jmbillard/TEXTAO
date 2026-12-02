@@ -842,3 +842,26 @@ input.cfg-marca:focus-visible { outline: 2px solid var(--ultra); outline-offset:
 .cfg-matriz-conta { vertical-align: top; }
 .cfg-papel-mistura { display: flex; justify-content: center; align-items: baseline; gap: 6px; margin: 0 0 4px; font: 500 11.5px/15px var(--sans); color: var(--tinta2); overflow-wrap: anywhere; }
 .cfg-papel-mistura .bolinha-aviso { flex: none; position: relative; top: -1px; }
+
+/* ---------- a aba Cadastros das Pessoas (#423): designers, editores e redatores no cadastro do PROMeiro ---------- */
+.cfg-cadastros-aba { padding: 0; border: 0; background: none; display: flex; flex-direction: column; gap: 12px; }
+.cfg-cad-tipos { margin: 0; }
+.cfg-tabela-cadastro { --colunas: minmax(170px, 1.2fr) minmax(170px, 1.2fr) minmax(150px, 1.4fr) 36px; }
+.cfg-tabela-cadastro .c-nome { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.cfg-tabela-cadastro .c-nome b { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.cfg-tabela-cadastro .cfg-pessoa-av { width: 28px; height: 28px; font-size: 10.5px; line-height: 28px; flex: none; }
+.cfg-tabela-cadastro .c-email { min-width: 0; overflow-wrap: anywhere; color: var(--tinta2); }
+.cfg-tabela-cadastro .c-keys { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.cfg-tabela-cadastro .keys-cad { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.cfg-tabela-cadastro .c-remover { display: flex; justify-content: flex-end; }
+.cfg-tabela-cadastro .cfg-tp-linha:hover .lixo-cad, .cfg-tabela-cadastro .lixo-cad:focus-visible { opacity: 1; }
+.cfg-tabela-cadastro .cfg-tp-linha.inativa .c-nome b, .cfg-tabela-cadastro .cfg-tp-linha.inativa .c-email { color: var(--tinta3); }
+.cfg-cad-email-botao { max-width: 100%; text-align: left; overflow-wrap: anywhere; color: inherit; padding: 2px 0; }
+.cfg-cad-sem { color: var(--tinta3); font-style: italic; }
+.cfg-cad-email input { width: 100%; min-width: 0; font: 400 13px var(--sans); padding: 4px 8px; border: 1px solid var(--regua-forte); border-radius: 8px; background: var(--papel); color: var(--tinta); }
+.cfg-cad-novo { padding-left: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
+.cfg-cad-novo input { flex: 1 1 200px; min-width: 0; }
+@media (max-width: 700px) {
+  .cfg-tabela-cadastro { --colunas: minmax(0, 1fr) auto 32px; }
+  .cfg-tabela-cadastro .c-email { display: none; }
+}

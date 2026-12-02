@@ -8,7 +8,7 @@ describe('os papéis que o Administrador vê', () => {
   it('todos menos ele, os do dia a dia primeiro, as coordenações, os novos e o Convidado (com o OK) no fim', () => {
     const novo: Papel = { id: 'designer-4', nome: 'Designer 4', permissoes: ['ver', 'producoes'] };
     const lista = papeisParaVer([...PAPEIS_INICIAIS, novo]);
-    expect(lista.map((p) => p.id)).toEqual(['designer', 'editor', 'redator', 'produtor', 'produtor-edicao', 'designer-4', 'convidado']);
+    expect(lista.map((p) => p.id)).toEqual(['designer', 'editor', 'redator', 'produtor', 'produtor-edicao', 'coordenador-de-promo', 'diretor-de-promo', 'designer-4', 'convidado']);
     expect(lista.find((p) => p.id === 'convidado')?.permissoes).toEqual(['ver']);
     // com a herança: o Produtor da edição pode tudo o que o Editor pode, e mais
     expect(lista.find((p) => p.id === 'produtor-edicao')?.permissoes).toEqual(permissoesDoPapel('produtor-edicao', PAPEIS_INICIAIS));

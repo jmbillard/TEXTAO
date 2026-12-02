@@ -32,6 +32,7 @@ import { comExemplo, ehDoTour } from '../tour/exemplo';
 import type { AvisosDaImportacao, Escolhas, LinhaDaImportacao, LinhaDoAcervo, PlacarDaImportacao, RegraLembrada } from '../../servidor/importacao-do-acervo.mjs';
 import { novoId, type ArteDoAcervo, type Meta, type NaProducao, type NoJSON, type Pessoa, type ProducaoCompleta, type Roteiro, type SugestaoRedator } from '../modelo/tipos';
 import type { EstadoDoEscrito } from '../modelo/escrito';
+import type { AcaoDaAprovacao, AprovacaoDoRoteiro, EstadoDaAprovacao, ParaAprovar } from '../modelo/aprovacao';
 
 /* Camada de persistência. Duas implementações com a mesma interface:
    - servidor (SQLite, com dono, público/privado e histórico), quando a API responde;
@@ -73,6 +74,8 @@ export interface Resumo {
   escritoDe?: string;
   /** Os avisos de comentário que a pessoa ainda não viu neste roteiro (#192): a bolinha na lista. */
   avisos?: { n: number; mencao: boolean };
+  /** A aprovação do escrito (#425): o estado; ausente sendo escrito e nunca mandado. */
+  aprovacao?: EstadoDaAprovacao;
 }
 export interface EnvioTrello {
   /** "duplicado": a claquete já tinha entrado hoje na produção da arte (pelo upload antigo). "herdado" (#347): o
@@ -665,8 +668,20 @@ export interface CampoCaminho {
   tipo: string;
   opcoes: string[] | null;
 }
+/** Um designer do cadastro do PROMeiro (#423): o e-mail do login deixa pegar um card; o membro, o id no Trello. */
+export interface DesignerCadastro {
+  registro: string;
+  nome: string;
+  ativo: boolean;
+  email: string;
+  idNoTrello: string;
+}
 export interface Cadastros {
   ligado: boolean;
+  /** o Teable conectado, que recebe a cópia do cadastro do PROMeiro (#423) */
+  teable?: boolean;
+  /** os designers do cadastro do PROMeiro (#423) */
+  designers?: DesignerCadastro[];
   atracoes: AtracaoCadastro[];
   redatores: RedatorCadastro[];
   editores: EditorCadastro[];
@@ -732,6 +747,15 @@ export const ignorarNomeNovo = (nome: string, desfazer = false) =>
   desfazer
     ? pedir<{ ok: true }>(`/api/cadastros/nomes-novos/ignorar?${new URLSearchParams({ nome })}`, { method: 'DELETE' })
     : pedir<{ ok: true }>('/api/cadastros/nomes-novos/ignorar', { method: 'POST', body: JSON.stringify({ nome }) });
+/** O e-mail do login no cadastro de redator ou de editor (#106; '' tira); devolve o de antes, para o desfazer. */
+export const mudarEmailDoCadastro = (tipo: 'redatores' | 'editores', id: string, email: string) =>
+  pedir<{ id: string; nome: string; email: string; antes: string }>(`/api/cadastros/${tipo}/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ email }) });
+/* ---------- os designers do cadastro do PROMeiro (#423) ---------- */
+export const cadastrarDesigner = (dados: { nome: string; email?: string }) => pedir<DesignerCadastro>('/api/cadastros/designers', { method: 'POST', body: JSON.stringify(dados) });
+/** Muda o nome, o e-mail ou o ativo; devolve o novo e o de antes (o desfazer). */
+export const mudarDesigner = (registro: string, mudanca: { nome?: string; email?: string; ativo?: boolean }) =>
+  pedir<DesignerCadastro & { antes: DesignerCadastro }>(`/api/cadastros/designers/${encodeURIComponent(registro)}`, { method: 'PATCH', body: JSON.stringify(mudanca) });
+export const removerDesigner = (registro: string) => pedir<{ ok: true; antes: DesignerCadastro }>(`/api/cadastros/designers/${encodeURIComponent(registro)}`, { method: 'DELETE' });
 export const removerCadastro = (tipo: TipoCadastro, id: string, keyId?: string) =>
   pedir<{ ok: true }>(`/api/cadastros/${tipo}/${encodeURIComponent(id)}${keyId ? `/keys/${encodeURIComponent(keyId)}` : ''}`, { method: 'DELETE' });
 
@@ -1402,6 +1426,11 @@ export interface UltimoEnvio {
   comenta: boolean;
   escreve: boolean;
 }
+/** A aprovação do roteiro (#425): mandar (quem escreve), aprovar e reprovar (quem aprova, com o motivo opcional). */
+export const agirNaAprovacao = (id: string, acao: AcaoDaAprovacao, motivo = '') =>
+  pedir<{ aprovacao: AprovacaoDoRoteiro; podeAprovar: boolean }>(`/api/roteiros-escritos/${encodeURIComponent(id)}/aprovacao`, { method: 'POST', body: JSON.stringify({ acao, ...(motivo ? { motivo } : {}) }) });
+/** A aprovação de agora (a releitura ao vivo da faixa). */
+export const lerAprovacao = (id: string) => pedir<{ aprovacao: AprovacaoDoRoteiro | null; podeAprovar: boolean }>(`/api/roteiros-escritos/${encodeURIComponent(id)}/aprovacao`);
 export const lerUltimoEnvio = (id: string) => pedir<UltimoEnvio>(`/api/roteiros-escritos/${encodeURIComponent(id)}/ultimo-envio`);
 /** O que o Enviar devolve: a cópia do envio que entrou na fila, o envio e o escrito como ficou. */
 export interface EnvioFeito {
@@ -1859,6 +1888,8 @@ export interface NovidadeDoQuadro {
   email: string;
   /** em quantas linhas da produção apareceu (só em quem entrou, #176) */
   vezes?: number;
+  /** o registro do designer no cadastro do PROMeiro (só em quem saiu, #423: o "Marcar inativo") */
+  registro?: string;
   /** o e-mail para tornar administrador: o do Trello ou o de quem já entrou no PROMeiro com o mesmo nome */
   emailSugerido: string;
   /** é administrador (pela chave-mestra ou pelo salvo) */
@@ -1905,6 +1936,8 @@ export interface PapelDoPromeiro {
   pessoas: number;
 }
 export interface PessoasDaConfiguracao {
+  /** quantos designers, editores e redatores há no cadastro do PROMeiro (#423: a aba Cadastros) */
+  cadastros?: number;
   eu: string;
   papeis: PapelDoPromeiro[];
   /** as praças da Configuração, para escolher as de cada pessoa */
@@ -2212,6 +2245,8 @@ export interface LeituraDoHoje {
   pauta?: PautaDoEditorNoHoje;
   /** os blocos do Redator (#273), para quem escreve roteiros: Escrevendo, Voltou para você e O resto do ciclo */
   roteiros?: RoteirosDoRedator & { redator: string | null };
+  /** o Para aprovar (#425), para quem aprova roteiros: os em aprovação, do mais antigo ao mais novo */
+  paraAprovar?: ParaAprovar[];
   meus: CardDaProducao[];
   chegou: CardDaProducao[];
   extras: Record<string, ExtrasDoCardNoHoje>;
