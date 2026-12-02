@@ -2316,26 +2316,27 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * O trecho do tipo arte do escrito sem a marca (o texto gravado antes da folha cobri-lo) ganha a marca de verdade,
    * com um id novo (#377): na sala aberta (quem está na folha recebe na hora), no estado guardado e no JSON. O id do
    * número do parágrafo (`docParaAFila`) mudaria quando o redator insere parágrafos antes. Nunca lança.
+   * @param novoId o id da marca nova, pelo texto do trecho (#387: o Enviar passa os ids que deu à cópia)
    */
-  function marcarOsTrechosDoEscrito(id) {
+  function marcarOsTrechosDoEscrito(id, novoId = () => randomUUID()) {
     try {
       const linha = q.um.get(id);
       if (!linha?.escrito) return;
       const sala = salas.get(id);
       let doc = null;
       if (sala && salaPreenchida(sala.doc)) {
-        if (marcarOsTrechosNaSala(sala.doc, randomUUID)) doc = docDaSala(sala.doc);
+        if (marcarOsTrechosNaSala(sala.doc, novoId)) doc = docDaSala(sala.doc);
       } else if (!sala && linha.tem_ydoc) {
         const y = new Y.Doc();
         Y.applyUpdate(y, q.ydoc.get(id).ydoc);
-        if (salaPreenchida(y) && marcarOsTrechosNaSala(y, randomUUID)) {
+        if (salaPreenchida(y) && marcarOsTrechosNaSala(y, novoId)) {
           q.salvarYdoc.run(Y.encodeStateAsUpdate(y), id);
           doc = docDaSala(y);
         }
         y.destroy();
       }
       if (!doc) {
-        const r = escritoComAsMarcas(JSON.parse(linha.doc), randomUUID);
+        const r = escritoComAsMarcas(JSON.parse(linha.doc), novoId);
         if (r.mudou) doc = r.doc;
       }
       // o JSON acompanha (a marca não muda o texto: não é versão nova)
@@ -2975,6 +2976,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       });
       const estado = r.duplicado ? 'duplicado' : 'enviado';
       q.marcarEnvio.run(id, estado, r.card?.id ?? null, r.card?.url ?? null, null, JSON.stringify(r.avisos ?? []), new Date().toISOString(), eu.email, eu.nome);
+      // #387: o riscado da lista da revisão dura até o envio (a versão seguinte chega limpa)
+      if (producoes.idsDoRoteiro(id).filter((pid) => producoes.semRiscadosDaRevisao(pid)).length) avisarAsTelas();
       // #354: a Produção do card novo nasce agora, pelo card que o envio criou (o aviso dele só confirma)
       if (estado === 'enviado' && r.card?.id && r.card.nome && r.card.lista) producaoDoEnvio(r.card, r.praca);
       // #322: o aviso do card novo chega antes de o envio terminar: a Produção dele ganha o Roteiro agora
@@ -3034,6 +3037,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (!producoes.idsDoRoteiro(id).length) producoes.ligarORoteiroDoCard(e.card_id);
       const quem = { email: eu.email, nome: eu.nome || eu.email };
       for (const pid of producoes.idsDoRoteiro(id)) await checklistDoCard.sincronizar(pid, { quem, soTexto: true });
+      // #387: o riscado da lista da revisão dura até o envio (a versão seguinte chega limpa)
+      if (producoes.idsDoRoteiro(id).filter((pid) => producoes.semRiscadosDaRevisao(pid)).length) avisarAsTelas();
       // #340: como o fluxo antigo (o atualizarCard), o card ganha o PDF da versão nova e o comentário de quem enviou
       const avisos = await versaoNovaNoCard(e.card_id, id, atual, corpo, quem);
       console.log(`[roteiros] ${eu.email} enviou o reenvio ${id} ao card que já existia`);
@@ -3166,9 +3171,17 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // Trello, e a revisão que envia não a desfaz)
       // #369: pela marca que a sugestão guarda (o id); a marca que sumiu do texto, pelo trecho
       const doTrello = comentarios.sugestoesDaArte(id, LOTE_DA_ARTE).map((x) => ({ antes: x.ancora.trecho.trim(), depois: x.texto.trim(), ...(x.ancora.arte !== undefined ? { id: x.ancora.arte } : {}) })).filter((x) => chaveDeArte(x.depois));
-      let docDoEnvio = r.doc;
+      // #387: o trecho do tipo arte sem a marca ganha o id real já no Enviar, o mesmo na cópia e no escrito (estável desde
+      // o primeiro envio)
+      const idsNovos = new Map();
+      const comAsMarcas = escritoComAsMarcas(r.doc, (texto) => {
+        const novoId = randomUUID();
+        idsNovos.set(texto, [...(idsNovos.get(texto) ?? []), novoId]);
+        return novoId;
+      }).doc;
+      let docDoEnvio = comAsMarcas;
       if (doTrello.length) {
-        const pelaMarca = reescreverArtes(docParaAFila(r.doc), doTrello);
+        const pelaMarca = reescreverArtes(docParaAFila(comAsMarcas), doTrello);
         const semAMarca = doTrello.filter((x) => x.id !== undefined && !pelaMarca.reescritas.includes(x)).map(({ antes, depois }) => ({ antes, depois }));
         docDoEnvio = semAMarca.length ? reescreverArtes(pelaMarca.doc, semAMarca).doc : pelaMarca.doc;
       }
@@ -3208,6 +3221,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       }
       // a sala do escrito fica sabendo da claquete (quem está nela vê na hora; a guardada recebe para a próxima abertura)
       metaNoYdoc(id, metaDoEscrito);
+      // #387: o escrito guarda o id real de cada marca de arte que ainda não tinha (o mesmo da cópia, pelo texto do trecho)
+      marcarOsTrechosDoEscrito(id, (texto) => idsNovos.get(texto)?.shift() ?? randomUUID());
       if (anteriorLinha) {
         fecharSala(anteriorLinha.id, 'apagado');
         avisarFila('apagado', anteriorLinha.id, eu);
@@ -6603,7 +6618,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // parecidas, sem nome de antes). { producao, texto (o nome no texto), arte (a do card que é ela), desfazer? }: a
       // arte do card ganha o nome do texto pela mudança de arte (a Produção, o checklist do Trello, a coluna do Teable e
       // a linha do tempo), com quem apontou; o desfazer devolve o nome de antes e a pergunta. Os dois são de quem mexe
-      // nas Produções. Responde { ok, aviso?, aberta }
+      // nas Produções. #387: { …, outra: true } é o "é a outra" (dispensa sem renomear), com o desfazer. Responde
+      // { ok, aviso?, aberta }
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
       if (!pode(eu, 'producoes')) return json(res, 403, { erro: 'Mexer nas artes é de quem atribui arte.' });
       const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
@@ -6616,6 +6632,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const quem = { email: eu.email, nome: eu.nome || eu.email };
       const k = chaveDeArte;
       const artes = producoes.uma(producao).artes;
+      // #387: "é a outra" (o item só com a versão, "HOJE", é a outra arte "HOJE" do texto): a pergunta sai sem renomear
+      // nada; o desfazer a traz de volta
+      if (corpo.outra === true) {
+        if (!producoes.dispensarDuvida(producao, texto, corpo.desfazer === true)) return json(res, 409, { erro: corpo.desfazer === true ? 'Essa pergunta já voltou.' : 'Essa pergunta já foi respondida.' });
+        avisarAsTelas();
+        return json(res, 200, { ok: true, aberta: await abertaNaTela(producao, eu) });
+      }
       let feito;
       if (corpo.desfazer === true) {
         // o desfazer: a arte volta ao nome de antes, e a pergunta volta

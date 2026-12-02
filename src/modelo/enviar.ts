@@ -52,20 +52,23 @@ export function docParaAFila(doc: NoJSON): NoJSON {
     const recado = ETIQUETA_DO_RECADO[String(no.attrs?.tipo)];
     if (recado) return comORecado(no, recado, n);
     if (no.attrs?.tipo !== 'arte') return no;
-    return trechoComAMarca(no, ARTE_DO_TRECHO(n));
+    return trechoComAMarca(no, () => ARTE_DO_TRECHO(n));
   };
   return arrumar(doc);
 }
 
-/** O trecho do tipo arte coberto por uma só marca: a que ele já tem (a primeira), ou `attrs`. */
-function trechoComAMarca(no: NoJSON, attrs: Record<string, unknown>): NoJSON {
+/** O trecho do tipo arte coberto por uma só marca: a que ele já tem (a primeira), ou a de `nova` (só chamada sem ela). */
+function trechoComAMarca(no: NoJSON, nova: () => Record<string, unknown>): NoJSON {
   const ja = (no.content ?? []).flatMap((x) => x.marks ?? []).find((m) => m.type === 'arte');
-  const dela = ja?.attrs ?? attrs;
+  const dela = ja?.attrs ?? nova();
   return {
     ...no,
     content: (no.content ?? []).map((x) => (x.type !== 'text' ? x : { ...x, marks: [...(x.marks ?? []).filter((m) => m.type !== 'arte'), { type: 'arte', attrs: dela }] })),
   };
 }
+
+/** O texto do trecho (os nós de texto juntos). */
+export const textoDoTrecho = (no: NoJSON): string => (no.content ?? []).map((x) => (x.type === 'text' ? (x.text ?? '') : '')).join('');
 
 /** O trecho do tipo arte (com texto) que não está coberto por uma só marca `Arte`. */
 export const trechoSemAMarca = (no: NoJSON): boolean => {
@@ -80,15 +83,15 @@ export const trechoSemAMarca = (no: NoJSON): boolean => {
  * O escrito com a marca de verdade em cada trecho do tipo arte (#377): o trecho gravado antes da folha cobri-lo
  * (`editor/escrita`) ganha uma marca com um id novo, que o escrito guarda. O id do número do parágrafo
  * (`docParaAFila`) muda quando o redator insere parágrafos antes; este não, e a sugestão da mudança de arte acha a
- * marca por ele no reenvio.
+ * marca por ele no reenvio. `novoId` recebe o texto do trecho (#387: o Enviar dá o mesmo id à cópia e ao escrito).
  * @returns { doc, mudou }
  */
-export function escritoComAsMarcas(doc: NoJSON, novoId: () => string): { doc: NoJSON; mudou: boolean } {
+export function escritoComAsMarcas(doc: NoJSON, novoId: (texto: string) => string): { doc: NoJSON; mudou: boolean } {
   let mudou = false;
   const arrumar = (no: NoJSON): NoJSON => {
     if (trechoSemAMarca(no)) {
       mudou = true;
-      return trechoComAMarca(no, { id: novoId(), subtipo: '', grupo: null, obs: '', sugerido: false });
+      return trechoComAMarca(no, () => ({ id: novoId(textoDoTrecho(no)), subtipo: '', grupo: null, obs: '', sugerido: false }));
     }
     return no.content ? { ...no, content: no.content.map(arrumar) } : no;
   };

@@ -1333,8 +1333,10 @@ vivo, sem quebrar a edição de quem está nela), com a versão no histórico, e
 mesma do Hoje; "mudou no Trello" ou "no card", com quem, quando e o nome de antes, vai na dica) na revisão (#371: no texto
 dela, o nome de antes **riscado** logo antes do novo, a mesma peça do riscado das sugestões, venha a mudança da lista do
 card, da lista da revisão ou do Trello; a da lista da própria revisão só risca, sem a marca, e o riscado fica guardado
-para todos, quem está na sala e quem abre depois, #377; o desfazer que volta ao nome que o texto tinha tira o riscado e
-a marca, sem marca nova, #377), na lista das
+para todos, quem está na sala e quem abre depois, #377, até a revisão enviar o roteiro: no envio, os riscados da lista
+da revisão saem, e a versão seguinte chega limpa, #387; o desfazer que volta ao nome que o texto tinha tira o riscado e
+a marca, sem marca nova, #377; já o renomeio feito à mão de volta ao nome antigo, depois que alguém viu a marca "mudou",
+conta como mudança nova, com a marca, confirmado pelo usuário, #387), na lista das
 artes, no card aberto e no Hoje de quem é do card, até alguém do card abrir o roteiro (os designers, o redator e o editor,
 ou quem atribui arte; quem só lê vê a marca, e ela fica). Quem abriu fica na linha do tempo, "viu no roteiro a arte que
 mudou no Trello". O eco da própria ação do PROMeiro não vira mudança (#340). A resposta ao "qual arte é esta?" é
@@ -1348,8 +1350,13 @@ revisão", e o histórico do texto diz o mesmo: "mudou a arte na lista da revis�
 reenvio sai com o nome dele; aceita, a marca da arte cobre o nome sugerido inteiro (#369). A sugestão guarda o id da marca: o reenvio troca só
 aquela marca, e o segundo renomeio da arte com o endereço espalhado atualiza a sugestão aberta da marca da versão; o
 card que ficou só com a versão ("HOJE") recebe o nome inteiro já na leitura, como acerto (#371); com uma arte "HOJE" só
-dela também no texto, o card e a revisão perguntam "qual arte é esta?", sem renomear sozinho (#377). O id da marca é o
-real, guardado no escrito (o trecho do tipo arte sem a marca ganha uma): inserir parágrafos antes não o muda (#377). A versão nova subida por
+dela também no texto, o card e a revisão perguntam "qual arte é esta?", sem renomear sozinho (#377); a resposta **"é a
+outra"** (o item "HOJE" do card é a outra arte "HOJE" do texto) dispensa a pergunta sem renomear nada, com o desfazer
+que a traz de volta, e a leitura seguinte não pergunta de novo (#387). Na revisão, só quem pode mexer nas artes do card
+responde a pergunta; os outros só a veem (confirmado pelo usuário, #387). O id da marca é o
+real, guardado no escrito (o trecho do tipo arte sem a marca ganha uma): inserir parágrafos antes não o muda (#377); o
+Enviar grava no escrito o id real de cada marca de arte que ainda não tinha, o mesmo na cópia da fila, e o id fica
+estável desde o primeiro envio (#387). A versão nova subida por
 arquivo (pela Fila, sem escrito) recebe os nomes corrigidos no Trello ou na lista do card que ainda não tinha, com a
 marca "mudou" para a revisão conferir (#367, #369).
 **A lista reescreve o roteiro** (#339): renomear a arte na lista (da revisão ou do card aberto; o clique no texto dela)
