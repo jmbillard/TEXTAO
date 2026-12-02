@@ -535,10 +535,11 @@ async function versoesEApelido(navegador, url, api) {
   // as versões à mão voltam ao inicial (pela rota): o código da planilha vale de novo
   assert.ok((await fetch(`${api}/apelidos`, { method: 'PUT', headers: h, body: JSON.stringify({ roteiro: id, versoes: '' }) })).ok, 'as versões voltam ao inicial');
   await p.reload();
-  await p.waitForFunction(() => document.querySelector('.topo .trilha')?.textContent?.trim().endsWith('(A)'), null, { timeout: 5000 });
+  await p.waitForFunction(() => document.querySelector('.topo .trilha')?.innerText?.trim().endsWith('(A)'), null, { timeout: 5000 });
 
   // marcar "NESTE SÁBADO" com o dedo: o roteiro muda as versões dele, e a da planilha continua valendo, sem aviso (#406)
   if (letra === 'N') {
+    await p.waitForFunction(() => document.querySelectorAll('.texto p').length > 1, null, { timeout: 5000 });
     await selecionarNoTexto(p, 1, LOC_ABERTURA.indexOf('NESTE'), LOC_ABERTURA.indexOf(','));
     await p.locator(BALAO).getByRole('button', { name: 'Arte', exact: true }).tap();
     await p.waitForTimeout(600);
