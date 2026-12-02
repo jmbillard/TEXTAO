@@ -4017,7 +4017,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   /** A escala da arte do período (`escalaDaArte.escala`) com quem não bate ponto (#383): essas pessoas têm só os dias.
       #394: com quem não faz plantão e a supervisão do plantão (supervisionar num dia de folga conta como trabalhado; o
       sábado antes do domingo do começo vai junto, a chave do fim de semana é o sábado). */
-  const escalaDaArteComPonto = (de, ate, semPonto = semPontoDaArte()) => ({ ...escalaDaArte.escala(de, ate), semPonto, semPlantao: semPlantaoDaArte(), turnosDePlantao: turnosDaConfiguracao(configuracao.valores(), 'plantao'), supervisao: escalaDaArte.supervisao(diaVizinho(de, -1), ate) });
+  const escalaDaArteComPonto = (de, ate, semPonto = semPontoDaArte(), semPlantao = semPlantaoDaArte()) => ({ ...escalaDaArte.escala(de, ate), semPonto, semPlantao, turnosDePlantao: turnosDaConfiguracao(configuracao.valores(), 'plantao'), supervisao: escalaDaArte.supervisao(diaVizinho(de, -1), ate) });
 
   /** O plantão da arte que começa no dia (#389: o fim de semana pelo sábado, ou o feriado), com o retrato (o supervisor
       e quem trabalha em cada dia, com o horário) e se está confirmado; null quando nenhum começa ali. */
@@ -7563,13 +7563,15 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       for (const nome of [pessoas.designerDoEmail(p.email)?.nome, nomeDaPessoa(p.email), p.nome]) if (nome && !emailDe.has(nomeComparavel(nome))) emailDe.set(nomeComparavel(nome), p.email);
     const turnos = turnosDaConfiguracao(configuracao.valores(), 'arte');
     const semPonto = semPontoDaArte();
+    // #394: lidos uma vez para todas as Produções do pedido
+    const semPlantao = semPlantaoDaArte();
     const umDia = (iso) => diaEmSaoPaulo(Date.parse(iso));
     return ({ producao, eventos }, { pegouEm, entregueEm }) => {
       const daArte = designersDaPeca(producao, eventos).filter((n) => emailDe.has(nomeComparavel(n)));
       const designers = [...new Set(daArte.map((n) => emailDe.get(nomeComparavel(n))))];
       if (!pegouEm || !designers.length) return null;
       const ate = entregueEm ?? agora.toISOString();
-      const valor = diariasDaPeca({ pegouEm, entregueEm, agora: agora.toISOString(), designers, escala: escalaDaArteComPonto(diaVizinho(umDia(pegouEm), -1), umDia(ate), semPonto), turnos });
+      const valor = diariasDaPeca({ pegouEm, entregueEm, agora: agora.toISOString(), designers, escala: escalaDaArteComPonto(diaVizinho(umDia(pegouEm), -1), umDia(ate), semPonto, semPlantao), turnos });
       if (valor === null) return null;
       return valor === SEM_ESCALA ? { valor, semEscala: [...new Set(daArte)] } : { valor };
     };
