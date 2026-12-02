@@ -2116,12 +2116,17 @@ async function capturarOCard(p, nome) {
  * #366: a Lia sem a escala da arte (o padrão sem turno): a diária da Festa é "sem escala", com o nome dela no title, só
  * para a arte; o editor não vê as diárias. Nas duas visões, no computador e no celular, no claro e no escuro, com as
  * capturas. A escala volta no fim. Os designers da peça são os de agora e os que já entraram e saíram (#225): na
- * sequência toda, o card aberto (#160) atribui o Caio à Festa e tira de novo, e ele, também sem escala, entra no title.
+ * sequência toda, o card aberto (#160) atribui o Caio à Festa e tira de novo; #394: como ele ficou menos de 1 hora (pegou
+ * e saiu), não entra no title.
  */
 async function semEscalaNoCard(navegador, url, api, db, festaId) {
-  // (#225: o Caio conta se já entrou na Festa, mesmo tendo saído; sozinho, este passo só tem a Lia)
-  const caioEntrou = !!db.prepare("SELECT 1 FROM eventos WHERE producao_id = ? AND tipo = 'designer-entrou' AND depois = 'Caio Prates'").get(festaId);
-  const titulo = `Sem escala: ${caioEntrou ? 'Lia Moraes e Caio Prates' : 'Lia Moraes'}`;
+  // (#225: o Caio conta se já entrou na Festa, mesmo tendo saído; #394: mas não quando ficou menos de 1 hora, pegou e
+  // saiu, como o card aberto faz na sequência toda)
+  const idas = db.prepare("SELECT tipo, quando FROM eventos WHERE producao_id = ? AND ((tipo = 'designer-entrou' AND depois = 'Caio Prates') OR (tipo = 'designer-saiu' AND antes = 'Caio Prates')) ORDER BY quando").all(festaId);
+  let caioFicou = 0;
+  for (let i = 0; i < idas.length; i++) if (idas[i].tipo === 'designer-entrou') caioFicou += Date.parse(idas[i + 1]?.tipo === 'designer-saiu' ? idas[i + 1].quando : new Date().toISOString()) - Date.parse(idas[i].quando);
+  const caioConta = idas.length > 0 && caioFicou >= 3_600_000;
+  const titulo = `Sem escala: ${caioConta ? 'Lia Moraes e Caio Prates' : 'Lia Moraes'}`;
   const padrao = (corpo) => fetch(`${api}/escala-da-arte/padrao`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': CHEFE, 'content-type': 'application/json' }, body: JSON.stringify({ email: LIA, ...corpo }) });
   assert.equal((await padrao({ turno: null, dias: [] })).status, 200, 'a Lia sem escala');
   for (const funcao of ['designer', 'editor'])
@@ -2158,8 +2163,8 @@ async function semEscalaNoCard(navegador, url, api, db, festaId) {
 
 /**
  * #383: o papel da Lia (o Produtor do design) sem ponto: a escala dela só com os dias (todos), e a Festa, que ela pegou
- * há dois dias, conta 1 diária inteira por dia trabalhado: anteontem, ontem e hoje, "3 diárias até agora", sem fração de
- * hora. O editor não vê as diárias. Nas duas visões, no computador e no celular, no claro e no escuro, com as capturas.
+ * há dois dias, conta 1 diária inteira por dia trabalhado, sem fração de hora; #394: a ponta (anteontem, ou hoje) só
+ * conta com meio dia ou mais: ontem e uma das pontas, "2 diárias até agora" (às 12h em ponto, as duas). O editor não vê as diárias. Nas duas visões, no computador e no celular, no claro e no escuro, com as capturas.
  * A marca e a escala voltam no fim.
  */
 async function semPontoNoCard(navegador, url, api) {
@@ -2170,6 +2175,10 @@ async function semPontoNoCard(navegador, url, api) {
   assert.equal((await desligou.json()).papel.batePonto, false, 'o Produtor do design sem ponto');
   const padrao = await comoChefe('/escala-da-arte/padrao', { email: LIA, turno: 'manha', dias: [0, 1, 2, 3, 4, 5, 6] }, 'PUT');
   assert.equal((await padrao.json()).padrao.turno, null, 'sem ponto, o padrão guarda só os dias');
+  // #394: o pegou foi há 48 horas: a ponta de anteontem tem 24h menos a hora de agora; a de hoje, a hora de agora
+  const [hh, mm] = new Date().toLocaleTimeString('en-GB', { timeZone: 'America/Sao_Paulo', hour12: false }).split(':').map(Number);
+  const agoraEmHoras = hh + mm / 60;
+  const esperadas = 1 + (24 - agoraEmHoras >= 12 ? 1 : 0) + (agoraEmHoras >= 12 ? 1 : 0);
   for (const funcao of ['designer', 'editor'])
     for (const [tela, opcoes] of [['computador', { viewport: { width: 1440, height: 900 } }], ['celular', devices['iPhone 13']]])
       for (const tema of ['light', 'dark']) {
@@ -2190,7 +2199,7 @@ async function semPontoNoCard(navegador, url, api) {
         if (funcao === 'designer') {
           const diaria = painel.locator('.cu-linha .cu-diarias');
           await diaria.waitFor();
-          assert.equal(await diaria.textContent(), '3 diárias até agora', `${nome}: um dia inteiro por dia trabalhado`);
+          assert.equal(await diaria.textContent(), `${esperadas} diárias até agora`, `${nome}: um dia inteiro por dia trabalhado; a ponta, com meio dia ou mais`);
         } else assert.equal(await painel.locator('.cu-diarias').count(), 0, `${nome}: o editor não vê as diárias`);
         await semRolagemDeLado(p, `${nome}: o card sem ponto`);
         await capturarOCard(p, `383-sem-ponto-${nome}`);
@@ -2199,7 +2208,7 @@ async function semPontoNoCard(navegador, url, api) {
       }
   assert.equal((await ponto(true)).status, 200, 'o ponto do Produtor do design de volta');
   assert.equal((await comoChefe('/escala-da-arte/padrao', { email: LIA, turno: 'manha', dias: [0, 1, 2, 3, 4, 5, 6] }, 'PUT')).status, 200, 'a escala da Lia de volta');
-  console.log('ok (#383): o papel sem ponto conta 1 diária inteira por dia trabalhado no card ("3 diárias até agora"); o editor não vê');
+  console.log(`ok (#383, #394): o papel sem ponto conta 1 diária inteira por dia trabalhado no card, a ponta com meio dia ou mais ("${esperadas} diárias até agora"); o editor não vê`);
 }
 
 /**
