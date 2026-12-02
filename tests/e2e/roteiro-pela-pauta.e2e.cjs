@@ -142,6 +142,8 @@ const fundoEscuro = (p) =>
     const [r, g, b] = getComputedStyle(document.body).backgroundColor.match(/\d+/g).map(Number);
     return r + g + b < 200;
   });
+/** O dia aberto da Pauta (#378: a sanfona da semana; no computador e no tablet, a coluna larga; no celular, o único dia). */
+const DIA_ABERTO = '.pauta-sanfona :is(.sanfona-dia.aberto, .sanfona-so-o-dia)';
 const cardDe = (p, texto) => p.locator('.pauta-item', { has: p.locator('.pauta-texto', { hasText: texto }) }).first();
 /** Seleciona o trecho no texto, como a pessoa faria com o mouse. */
 async function selecionar(p, trecho) {
@@ -163,7 +165,7 @@ async function selecionar(p, trecho) {
 }
 /** Abre a ficha da claquete no Dia da Pauta. */
 async function abrirFicha(p, claquete) {
-  await p.locator('.pauta-colunas').waitFor({ timeout: 15000 });
+  await p.locator(DIA_ABERTO).waitFor({ timeout: 15000 });
   await cardDe(p, claquete).locator('.pauta-claquete-botao').click();
   // #233: o card aberto universal, com a Produção da claquete
   const ficha = p.getByRole('dialog');
@@ -265,7 +267,7 @@ async function aEdicaoPelaPauta(navegador, url, api, tema) {
 
   // o "Pauta" volta ao mesmo dia
   await p.locator('.escrita-voltar').click();
-  await p.locator('.pauta-colunas').waitFor();
+  await p.locator(DIA_ABERTO).waitFor();
   assert.equal(new URL(p.url()).hash, `#/pauta/dia/${hoje}`);
   assert.deepEqual(eva.erros, []);
   await fechar(eva);
@@ -317,7 +319,7 @@ async function oAnexadoPelaPauta(navegador, url, tema) {
   const { p } = eva;
   assert.equal(await fundoEscuro(p), tema === 'dark', `o tema ${nome}`);
   // a ficha aberta com a página rolada: é para lá que o voltar leva
-  await p.locator('.pauta-colunas').waitFor({ timeout: 15000 });
+  await p.locator(DIA_ABERTO).waitFor({ timeout: 15000 });
   await p.evaluate(() => window.scrollTo(0, 120));
   const rolagem = await p.evaluate(() => window.scrollY);
   const ficha = await abrirFicha(p, FESTA);
@@ -410,7 +412,7 @@ async function oAnexadoPelaPauta(navegador, url, tema) {
 
   // o voltar: a Pauta no mesmo dia e na mesma visão, na mesma rolagem, com a ficha aberta
   await p.locator('.topo .aberto-voltar').click();
-  await p.locator('.pauta-colunas').waitFor();
+  await p.locator(DIA_ABERTO).waitFor();
   assert.equal(new URL(p.url()).hash, `#/pauta/dia/${hoje}`, 'o mesmo dia, no Dia');
   await p.getByRole('dialog', { name: FESTA }).waitFor();
   const rolouDeVolta = await p.evaluate(() => window.scrollY);
