@@ -172,6 +172,8 @@ async function rolarComODedo(p, dy, { y, speed = 1200 } = {}) {
   await cdp.detach();
 }
 
+/** O aviso de versão divergente, que saiu de todas as telas (#406): a diferença entre o roteiro e a planilha é transformação. */
+const AVISO_DAS_VERSOES = /o roteiro diz|a planilha diz|as versões à mão dizem|a planilha não diz a versão/;
 /** O balão do celular ("Arte" ou "Arte N · Desmarcar") e a distância dele até a última linha do trecho. */
 const BALAO = '.balao-celular';
 const distanciaDoTrecho = (p, seletor) =>
@@ -457,11 +459,11 @@ async function noCelular(navegador, url, nome, { id, enviar, pedidos }) {
 /**
  * As versões lidas do roteiro e o apelido da claquete (#120, #240): um roteiro com "HOJE, 22H30" e "AMANHÃ" nas artes (e
  * o "SÁBADO, DEPOIS DO JORNAL" do roteiro fictício, só o dia, a conferir) e a claquete "(A)", para o sábado que vem. O
- * "(A)" do nome não vale (#334): as versões vêm da planilha da edição (a linha da pauta com "(A)", no vocabulário) e o
- * aviso diz "o roteiro diz (AHN), a planilha diz (A)" embaixo do nome; o topo, o código sem o "?" no fim (#240).
- * Antes da planilha, o "(A)" do nome não aparece no aviso: só o roteiro. O apelido se dá clicando no título do topo, como no card aberto (a original, ao passar o mouse), e o campo
- * vazio volta ao original. Marcar "NESTE SÁBADO" com o dedo troca a leitura pela versão escrita, na hora. A claquete
- * da ficha (a que vai ao Trello) continua a original.
+ * "(A)" do nome não vale (#334): as versões vêm da planilha da edição (a linha da pauta com "(A)", no vocabulário); o
+ * roteiro dizer outra coisa é transformação, e nenhum aviso aparece (#406); o topo, o código sem o "?" no fim (#240).
+ * Antes da planilha, valem as do roteiro. O apelido se dá clicando no título do topo, como no card aberto (a original,
+ * ao passar o mouse), e o campo vazio volta ao original. Marcar "NESTE SÁBADO" com o dedo não traz aviso: a planilha
+ * continua valendo. A claquete da ficha (a que vai ao Trello) continua a original.
  */
 async function versoesEApelido(navegador, url, api) {
   const id = `${ID}v`;
@@ -484,7 +486,7 @@ async function versoesEApelido(navegador, url, api) {
   const antes = await abrirEditor(navegador, url, id, aparelho('Galaxy S24'));
   const topoAntes = await antes.p.locator('.topo .trilha').innerText();
   assert.ok(topoAntes.replace(/\s+/g, ' ').trim().endsWith(`(${letra}AH)`), `sem a planilha, o topo com as versões do roteiro, não as do nome: ${topoAntes}`);
-  assert.equal(await antes.p.locator('.claquete .conflito-versoes').count(), 0, 'sem a planilha, nenhum aviso: o nome não discute com o roteiro');
+  assert.ok(!AVISO_DAS_VERSOES.test(await antes.p.locator('body').innerText()), 'sem a planilha, nenhum aviso: o nome não discute com o roteiro');
   await antes.ctx.close();
 
   // a planilha da edição escreve a claquete com "(A)": é ela que vale
@@ -492,15 +494,15 @@ async function versoesEApelido(navegador, url, api) {
   const { ctx, p, erros } = await abrirEditor(navegador, url, id, aparelho('Galaxy S24'));
   await p.locator('.ficha-resumo').tap();
   await p.waitForTimeout(400);
-  // a linha do apelido saiu da claquete (#240): o aviso das versões fica embaixo do nome; o apelido, no título
+  // a linha do apelido saiu da claquete (#240): o apelido fica no título
   assert.equal(await p.locator('.claquete .apelido-claquete').count(), 0, 'sem a linha do apelido na claquete');
-  // as versões que a claquete sabe (#152, #334): as da planilha valem, e o aviso compara com o roteiro, calculado das
-  // artes marcadas, com o dia sozinho a conferir
-  assert.match(await p.locator('.claquete .conflito-versoes').innerText(), new RegExp(`^o roteiro diz \\(${letra}AH\\), a planilha diz \\(A\\)`), 'o aviso compara os dois códigos');
+  // as versões que a claquete sabe (#152, #334): as da planilha valem; o roteiro dizer outra coisa é transformação, não
+  // divergência, e nenhum aviso aparece (#406)
+  assert.ok(!AVISO_DAS_VERSOES.test(await p.locator('body').innerText()), 'o roteiro diz outra versão, e nenhum aviso aparece');
   const topo = () => p.locator('.topo .trilha').innerText().then((t) => t.replace(/\s+/g, ' ').trim());
   assert.ok((await topo()).endsWith('(A)'), 'o topo com o código da planilha no fim do nome, sem o "?"');
   assert.equal(await p.locator('.codigo-versoes').count(), 0, 'nenhuma etiqueta separada');
-  await semRolagemDeLado(p, 'Galaxy S24, com o aviso das versões');
+  await semRolagemDeLado(p, 'Galaxy S24, com as versões da planilha');
 
   // as versões à mão guardadas pela rota, como antes: o topo mostra o código delas, na ordem de exibição (#280: escrito
   // "AHN", sai "NAH"); a claquete da ficha continua a original
@@ -533,13 +535,16 @@ async function versoesEApelido(navegador, url, api) {
   // as versões à mão voltam ao inicial (pela rota): o código da planilha vale de novo
   assert.ok((await fetch(`${api}/apelidos`, { method: 'PUT', headers: h, body: JSON.stringify({ roteiro: id, versoes: '' }) })).ok, 'as versões voltam ao inicial');
   await p.reload();
-  await p.waitForFunction(() => /a planilha diz \(A\)/.test(document.querySelector('.claquete .conflito-versoes')?.textContent ?? ''), null, { timeout: 5000 });
+  await p.waitForFunction(() => document.querySelector('.topo .trilha')?.innerText?.trim().endsWith('(A)'), null, { timeout: 5000 });
 
-  // marcar "NESTE SÁBADO" com o dedo: a versão escrita entra na hora no aviso, na ordem de exibição
+  // marcar "NESTE SÁBADO" com o dedo: o roteiro muda as versões dele, e a da planilha continua valendo, sem aviso (#406)
   if (letra === 'N') {
+    await p.waitForFunction(() => document.querySelectorAll('.texto p').length > 1, null, { timeout: 5000 });
     await selecionarNoTexto(p, 1, LOC_ABERTURA.indexOf('NESTE'), LOC_ABERTURA.indexOf(','));
     await p.locator(BALAO).getByRole('button', { name: 'Arte', exact: true }).tap();
-    await p.waitForFunction(() => /o roteiro diz \(NAH\)/.test(document.querySelector('.claquete .conflito-versoes')?.textContent ?? ''), null, { timeout: 5000 });
+    await p.waitForTimeout(600);
+    assert.ok((await topo()).endsWith('(A)'), 'a versão da planilha continua no topo');
+    assert.ok(!AVISO_DAS_VERSOES.test(await p.locator('body').innerText()), 'a arte nova não traz o aviso');
   }
   assert.deepEqual(erros, [], 'Galaxy S24, versões e apelido: erros na página');
   await ctx.close();

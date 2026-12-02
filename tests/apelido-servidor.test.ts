@@ -166,7 +166,7 @@ describe('as versões à mão no apelido (#152)', () => {
     expect((await darVersoes(beto, 'rot-mao-1', '(ah)')).status).toBe(200);
     const [a] = await (await ana('/api/apelidos')).json();
     expect(a).toMatchObject({ roteiros: ['rot-mao-1'], apelido: '', versoes: 'AH', por: 'Beto' });
-    expect(a.versoesDaChamada).toMatchObject({ de: 'mao', conflito: null });
+    expect(a.versoesDaChamada).toEqual({ lista: expect.any(Array), de: 'mao' });
   });
 
   it('o nome e as versões se editam cada um sem mexer no outro; os dois vazios tiram o apelido', async () => {
@@ -235,7 +235,7 @@ describe('as versões lidas do roteiro', () => {
 });
 
 describe('as versões da chamada nos cards (#121), prontas da API', () => {
-  type Versoes = { lista: { codigo: string; rotulo: string }[]; de: string | null; conflito: { daClaquete: string; doRoteiro: string } | null };
+  type Versoes = { lista: { codigo: string; rotulo: string }[]; de: string | null };
   const rotulos = (v: Versoes) => v.lista.map((x) => x.rotulo);
   /** O roteiro com a data de exibição (o dia das etiquetas sem data na claquete) e as artes marcadas. */
   const comData = (quem: (c: string, i?: RequestInit) => Promise<Response>, id: string, claquete: string, artes: string[] = []) =>
@@ -255,13 +255,13 @@ describe('as versões da chamada nos cards (#121), prontas da API', () => {
     const { ana } = await subir();
     await comData(ana, 'rot-card-1', 'Show Fictício 27/11 (H)', ['AMANHÃ, 22H30']);
     const v = await daAgenda(ana, 'rot-card-1');
-    expect([rotulos(v), v.de, v.conflito]).toEqual([['amanhã'], 'roteiro', null]);
+    expect([rotulos(v), v.de]).toEqual([['amanhã'], 'roteiro']);
   });
 
   it('na agenda: sem versão nas artes, o "(AH)" do nome não dá versão (#334); o apelido com código, sim (é à mão)', async () => {
     const { ana } = await subir();
     await comData(ana, 'rot-card-2', 'Show Fictício 27/11 (AH)', ['AO VIVO']);
-    expect(await daAgenda(ana, 'rot-card-2')).toEqual({ lista: [], de: null, conflito: null });
+    expect(await daAgenda(ana, 'rot-card-2')).toEqual({ lista: [], de: null });
     await darApelido(ana, 'rot-card-2', 'Show Fictício 27/11 (N)');
     const v = await daAgenda(ana, 'rot-card-2');
     expect([rotulos(v), v.de]).toEqual([['nesta sex'], 'apelido']);
@@ -270,21 +270,21 @@ describe('as versões da chamada nos cards (#121), prontas da API', () => {
     expect((await daAgenda(ana, 'rot-card-2')).de).toBeNull();
   });
 
-  it('na agenda: o apelido com as versões do roteiro desfaz o aviso; sem versão em lugar nenhum, a lista vazia', async () => {
+  it('na agenda: o apelido com código vale sobre o roteiro; sem versão em lugar nenhum, a lista vazia', async () => {
     const { ana } = await subir();
     await comData(ana, 'rot-card-3', 'Show Fictício 27/11 (H)', ['AMANHÃ']);
     await darApelido(ana, 'rot-card-3', 'Show Fictício 27/11 (A)');
-    expect((await daAgenda(ana, 'rot-card-3')).conflito).toBeNull();
+    expect((await daAgenda(ana, 'rot-card-3')).de).toBe('apelido');
     // outra claquete: o apelido é da claquete (#154)
     await comData(ana, 'rot-card-4', 'Festa Fictícia 27/11', ['AO VIVO']);
-    expect(await daAgenda(ana, 'rot-card-4')).toEqual({ lista: [], de: null, conflito: null });
+    expect(await daAgenda(ana, 'rot-card-4')).toEqual({ lista: [], de: null });
   });
 
   it('na agenda: o nome sem código fica com as versões do roteiro (#152)', async () => {
     const { ana } = await subir();
     await comData(ana, 'rot-card-7', 'Show Fictício 27/11', ['AMANHÃ, 22H30']);
     const v = await daAgenda(ana, 'rot-card-7');
-    expect([rotulos(v), v.de, v.conflito]).toEqual([['amanhã'], 'roteiro', null]);
+    expect([rotulos(v), v.de]).toEqual([['amanhã'], 'roteiro']);
   });
 
   it('as versões à mão (#152) valem na agenda e na tela de produções, sobre o nome e o roteiro', async () => {
@@ -294,12 +294,10 @@ describe('as versões da chamada nos cards (#121), prontas da API', () => {
     producao(db, 'prod-a-mao', 'Show Fictício 27/11 (H) RJ', 'rot-card-8');
     expect((await darVersoes(ana, 'rot-card-8', 'pn')).status).toBe(200);
     const v = await daAgenda(ana, 'rot-card-8');
+    // o roteiro diz (A): não é divergência, e nada de aviso (#406)
+    expect(v).toEqual({ lista: expect.any(Array), de: 'mao' });
     expect([v.lista.map((x) => x.codigo).join(''), v.de]).toEqual(['PN', 'mao']);
-    expect(v.conflito).toMatchObject({ doRoteiro: '(A)' });
     expect((await daTela(ana, 'prod-a-mao')).de).toBe('mao');
-    // as do roteiro, à mão: o aviso some
-    await darVersoes(ana, 'rot-card-8', 'A');
-    expect((await daAgenda(ana, 'rot-card-8')).conflito).toBeNull();
   });
 
   it('na tela de produções: o código da claquete dela não vale (#334); valem as artes do roteiro', async () => {
@@ -310,9 +308,9 @@ describe('as versões da chamada nos cards (#121), prontas da API', () => {
     producao(db, 'prod-sem-roteiro', 'Festa Fictícia 27/11 (AH) RJ', null);
     producao(db, 'prod-sem-versao', 'Festa Fictícia 27/11', null);
     const comRoteiro = await daTela(ana, 'prod-com-roteiro');
-    expect([rotulos(comRoteiro), comRoteiro.de, comRoteiro.conflito]).toEqual([['amanhã'], 'roteiro', null]);
-    expect(await daTela(ana, 'prod-sem-roteiro')).toEqual({ lista: [], de: null, conflito: null });
-    expect(await daTela(ana, 'prod-sem-versao')).toEqual({ lista: [], de: null, conflito: null });
+    expect([rotulos(comRoteiro), comRoteiro.de]).toEqual([['amanhã'], 'roteiro']);
+    expect(await daTela(ana, 'prod-sem-roteiro')).toEqual({ lista: [], de: null });
+    expect(await daTela(ana, 'prod-sem-versao')).toEqual({ lista: [], de: null });
   });
 
   it('na tela de produções: o apelido do roteiro vale para a Produção dele', async () => {
@@ -360,14 +358,14 @@ describe('o apelido pela claquete, com ou sem roteiro (#154)', () => {
     expect((await pelaClaquete(ana, '  ', { apelido: 'X' })).status).toBe(400);
   });
 
-  it('quando o roteiro chega, ele usa o apelido que já existe, e o aviso de conflito com o roteiro aparece como antes', async () => {
+  it('quando o roteiro chega, ele usa o apelido que já existe; o roteiro dizendo outra versão não gera aviso (#406)', async () => {
     const { ana } = await subir();
     await pelaClaquete(ana, 'Show Fictício 27/11', { versoes: 'H' });
     await guardar(ana, 'rot-chegou', 'SHOW FICTÍCIO 27/11', ['AMANHÃ, 22H']);
     expect(await (await ana('/api/apelidos')).json()).toMatchObject([{ versoes: 'H', roteiros: ['rot-chegou'] }]);
     const [r] = await (await ana('/api/roteiros')).json();
     expect([codigo(r.versoesDaChamada), r.versoesDaChamada.de]).toEqual(['H', 'mao']);
-    expect(r.versoesDaChamada.conflito).toMatchObject({ daClaquete: '(H)', doRoteiro: '(A)' });
+    expect(r.versoesDaChamada).not.toHaveProperty('conflito');
     // a claquete guardada não muda
     expect(r.meta.claquete).toBe('SHOW FICTÍCIO 27/11');
   });

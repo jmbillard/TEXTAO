@@ -1235,6 +1235,43 @@ async function asVersoesAMaoSemRoteiro(navegador, url) {
   console.log('ok: a ficha da Pauta sem "dar as versões" (#156); o apelido pelo lápis; as versões à mão no fim do nome, com a origem "à mão" (#154)');
 }
 
+/** O aviso de versão divergente, que saiu de todas as telas (#406). */
+const AVISO_DAS_VERSOES = /o roteiro diz|a planilha diz|as versões à mão dizem|a planilha não diz a versão/;
+
+/**
+ * A transformação (#406): o roteiro do Show da Tarde diz (D), e a planilha escreve a claquete de SP em (H). A arte que
+ * chegou numa versão é aproveitada e transformada na outra: não é divergência. O card e o card aberto mostram a (H) da
+ * pauta, e nenhum aviso compara com o roteiro. O roteiro continua com a dele.
+ */
+async function aTransformacaoSemAviso(navegador, url, db) {
+  const lidas = JSON.stringify([{ codigo: 'D', rotulo: `dia ${Number(hoje.slice(8))}`, conhecida: true }]);
+  const antes = db.prepare("SELECT versoes_lidas FROM roteiros WHERE id = 'rot-e2e-show'").get().versoes_lidas;
+  db.prepare("UPDATE roteiros SET versoes_lidas = ? WHERE id = 'rot-e2e-show'").run(lidas);
+  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 } });
+  try {
+    await p.locator('.pauta-sanfona').waitFor();
+    const sp = `Show da Tarde ${diaMes(hoje)} SP`;
+    const item = cardDe(celula(p, 'Ana Ribeiro', hoje), sp);
+    assert.deepEqual(await nomesComVersoes(item), [`${sp} (H)`], 'o card: a versão da pauta, a (H)');
+    assert.ok(!AVISO_DAS_VERSOES.test(await p.locator('.pauta-sanfona').innerText()), 'a Pauta sem o aviso de versão');
+    await item.locator('.pauta-claquete-botao').click();
+    const ficha = p.locator('.cu');
+    await ficha.locator('#prod-aberta-titulo .sufixo-versoes').waitFor();
+    assert.equal((await ficha.locator('#prod-aberta-titulo .sufixo-versoes').textContent()).trim(), '(H)', 'o card aberto: a versão da pauta');
+    await abrirASecao(p, 'edicao');
+    assert.ok(!AVISO_DAS_VERSOES.test(await ficha.innerText()), 'o card aberto sem o aviso de versão');
+    await capturar(p, 'transformacao-sem-aviso', false);
+    await p.keyboard.press('Escape');
+    await fechou(p);
+    assert.equal(db.prepare("SELECT versoes_lidas FROM roteiros WHERE id = 'rot-e2e-show'").get().versoes_lidas, lidas, 'o roteiro continua com a dele');
+    assert.deepEqual(erros, []);
+  } finally {
+    await ctx.close();
+    db.prepare("UPDATE roteiros SET versoes_lidas = ? WHERE id = 'rot-e2e-show'").run(antes);
+  }
+  console.log('ok: a transformação (#406): o roteiro em (D) e a planilha em (H); a Pauta e o card aberto mostram a (H), sem aviso');
+}
+
 /**
  * O movimento (#162): a troca de semana e de dia desliza para o lado da navegação; a ficha cresce do card e volta para
  * ele; com o movimento reduzido, só esmaece. Com VIDEO=pasta, grava o vídeo das transições (a Carla, no computador).
@@ -1972,6 +2009,7 @@ async function principal() {
     await oResumoEACopia(navegador, s.url, teable);
     await oCodigoDasVersoes(navegador, s.url);
     await asVersoesAMaoSemRoteiro(navegador, s.url);
+    await aTransformacaoSemAviso(navegador, s.url, s.db);
     await oMovimento(navegador, s.url);
     await osContadores(navegador, s.url);
     await oGestoDeLado(navegador, s.url);

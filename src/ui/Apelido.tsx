@@ -3,10 +3,10 @@ import { apelidoDaProducao, apelidoDoRoteiro, doAlvo, mudarApelido, mudarVersoes
 import type { CardDaProducao } from '../modelo/producoesPorPraca';
 import { semPracaNoFim } from '../modelo/pracas';
 import { naPauta } from '../modelo/vocabularios';
-import { codigoAMao, nomeNaTela, sufixoDasVersoes, versoesDaChamada, type ConflitoDasVersoes, type FonteDasVersoes, type VersoesDaChamada } from '../modelo/versoesDoRoteiro';
+import { codigoAMao, nomeNaTela, sufixoDasVersoes, versoesDaChamada, type VersoesDaChamada } from '../modelo/versoesDoRoteiro';
 import type { AlvoDoApelido, Resumo } from '../dados/armazenamento';
 import { codigoDasVersoes, type Versao } from '../modelo/pauta';
-import { DE_ONDE, dicaDasVersoes, SufixoDasVersoes, useCodigoDasVersoes } from './CodigoDasVersoes';
+import { DE_ONDE, dicaDasVersoes, SufixoDasVersoes } from './CodigoDasVersoes';
 import { marcaDepoisDoNome } from '../modelo/letraEVersao';
 import './apelido.css';
 
@@ -15,10 +15,6 @@ import './apelido.css';
    dentro dele: o Trello e o Teable continuam com a claquete original, que fica guardada (e o campo Claquete da ficha
    continua sendo ela). As versões que valem (#334): as feitas à mão no apelido (ou o código digitado no apelido), senão
    as da planilha da edição, senão as das artes do roteiro. O nome da claquete não dá versão. */
-
-/** O texto do aviso discreto do conflito, com os dois códigos: o roteiro diz uma coisa, o que vale diz outra. */
-const textoDoConflito = (c: ConflitoDasVersoes, de: FonteDasVersoes | null) =>
-  `o roteiro diz ${c.doRoteiro}, ${c.daClaquete ? `${de === 'planilha' ? 'a planilha diz' : 'as versões à mão dizem'} ${c.daClaquete}` : 'a planilha não diz a versão'}`;
 
 /** A claquete como a planilha da edição a escreve (#334): a que o servidor achou na pauta pela chave e, sem ela, a da
     pauta que o navegador conhece (o vocabulário). '' sem a linha na planilha. */
@@ -71,23 +67,15 @@ export function SufixoDaClaquete({ versoes }: { versoes?: VersoesDaChamada }) {
   return <SufixoDasVersoes versoes={versoes?.lista ?? []} de={versoes?.de ? DE_ONDE[versoes.de] : undefined} />;
 }
 
-/** O aviso discreto, no card da agenda e no da tela de produções (#121), quando o roteiro diz outra versão; só com o
-    código das versões ligado (#152). Não é etiqueta: o código fica no fim do nome. */
-export function ConflitoDoCard({ versoes }: { versoes?: VersoesDaChamada }) {
-  const ligado = useCodigoDasVersoes();
-  if (!ligado || !versoes?.conflito) return null;
-  return <span className="conflito-versoes conflito-do-card">{textoDoConflito(versoes.conflito, versoes.de)}</span>;
-}
-
 /** "dar as versões" à mão (#152, #154) fica escondido até a coordenação esclarecer o assunto (#156): as fichas só mostram
-    as versões que a claquete sabe (e o aviso do conflito), sem editar nem usar as do roteiro; as já dadas à mão ainda
+    as versões que a claquete sabe, sem editar; as já dadas à mão ainda
     voltam ao inicial. O código continua no fim do nome, pela opção do perfil. */
 const DAR_AS_VERSOES = false;
 
 /**
  * O apelido editável da claquete e as versões que a claquete sabe: o código e de onde veio, editável à mão (as vazias
- * voltam ao valor inicial) e, num conflito com o roteiro, a opção de usar as dele (as duas escondidas por enquanto,
- * DAR_AS_VERSOES). Sem `podeMudar` (fora do servidor, o roteiro de exemplo), só mostra.
+ * voltam ao valor inicial; escondido por enquanto, DAR_AS_VERSOES). O roteiro que diz outra versão não gera aviso
+ * (#406): é a arte transformada de uma versão na outra, e vale a da planilha. Sem `podeMudar` (fora do servidor, o roteiro de exemplo), só mostra.
  * @param alvo o roteiro, a Produção ou a claquete (a da pauta, sem roteiro): dá a chave da claquete (#154)
  * @param claquete a claquete original, como a tela a conhece
  * @param versoes as versões lidas do roteiro (vazia sem roteiro)
@@ -108,7 +96,6 @@ export function ApelidoDaClaquete({ alvo, claquete, versoes, podeMudar, dia = ''
   const [editandoVersoes, setEditandoVersoes] = useState<string | null>(null);
   const [erro, setErro] = useState('');
   const valem = versoesDaChamada({ lidas: versoes, claquete, planilha: planilhaDaClaquete(claquete, planilha), apelido, mao: aMao, dia });
-  const conflito = valem.conflito;
   const guardar = async (mudar: () => Promise<void>, fechar: () => void, oQue: string) => {
     setErro('');
     try {
@@ -228,16 +215,6 @@ export function ApelidoDaClaquete({ alvo, claquete, versoes, podeMudar, dia = ''
                   </button>
                 )}
               </>
-            )}
-            {conflito && (
-              <span className="conflito-versoes">
-                {textoDoConflito(conflito, valem.de)}
-                {podeMudar && DAR_AS_VERSOES && (
-                  <button type="button" className="apelido-botao" onClick={() => guardarVersoes(conflito.doRoteiro)}>
-                    usar {conflito.doRoteiro} do roteiro
-                  </button>
-                )}
-              </span>
             )}
           </span>
         )

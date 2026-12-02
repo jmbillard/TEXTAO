@@ -13,7 +13,7 @@ const DIA = '2026-12-03';
 const HOJE = '2026-12-01';
 const lidas = (artes: string[], claquete: string) => versoesDoRoteiro(artes, claquete, HOJE);
 const codigo = (v: { lista: { codigo: string }[] }) => v.lista.map((x) => x.codigo).join('');
-const nada = { lista: [], de: null, conflito: null };
+const nada = { lista: [], de: null };
 
 describe('o nome da claquete não dá versão da chamada', () => {
   it('CCXP, o ano e o "VT2" no nome não viram versão nem código cru', () => {
@@ -28,7 +28,7 @@ describe('o nome da claquete não dá versão da chamada', () => {
 
   it('o "(AH)" no nome não discute com o roteiro: valem as artes, sem aviso', () => {
     const v = versoesDaChamada({ lidas: lidas(['HOJE'], 'CCXP 3/12 (AH)'), claquete: 'CCXP 3/12 (AH)', apelido: '', dia: DIA });
-    expect([codigo(v), v.de, v.conflito]).toEqual(['H', 'roteiro', null]);
+    expect([codigo(v), v.de]).toEqual(['H', 'roteiro']);
   });
 
   it('o "D" e o "B V2" no nome são a letra da chamada e a versão do roteiro, nunca a versão D (dia)', () => {
@@ -60,7 +60,7 @@ describe('o nome ainda dá a data', () => {
 describe('as versões da planilha da edição', () => {
   it('a claquete da linha da pauta dá as versões, com as etiquetas pela data dela', () => {
     const v = versoesDaChamada({ lidas: [], claquete: 'CCXP 3/12', planilha: 'CCXP 3/12 (AH)', apelido: '', dia: DIA });
-    expect([codigo(v), v.de, v.conflito]).toEqual(['AH', 'planilha', null]);
+    expect([codigo(v), v.de]).toEqual(['AH', 'planilha']);
     expect(v.lista.map((x) => x.rotulo)).toEqual(['amanhã', 'hoje']);
   });
 
@@ -73,13 +73,12 @@ describe('as versões da planilha da edição', () => {
 
   it('a planilha vale sobre o roteiro e sobre o código do nome', () => {
     const v = versoesDaChamada({ lidas: lidas(['AMANHÃ'], 'CCXP 3/12 (H)'), claquete: 'CCXP 3/12 (H)', planilha: 'CCXP 3/12 (A)', apelido: '', dia: DIA });
-    expect([codigo(v), v.de, v.conflito]).toEqual(['A', 'planilha', null]);
+    expect([codigo(v), v.de]).toEqual(['A', 'planilha']);
   });
 
-  it('planilha e roteiro discordando: o aviso discreto compara os dois', () => {
+  it('planilha e roteiro discordando: vale a planilha, sem aviso (é transformação, #406)', () => {
     const v = versoesDaChamada({ lidas: lidas(['HOJE', 'AMANHÃ'], 'CCXP 3/12'), claquete: 'CCXP 3/12', planilha: 'CCXP 3/12 (A)', apelido: '', dia: DIA });
-    expect([codigo(v), v.de]).toEqual(['A', 'planilha']);
-    expect(v.conflito).toMatchObject({ daClaquete: '(A)', doRoteiro: '(AH)' });
+    expect(v).toEqual({ lista: [expect.objectContaining({ codigo: 'A' })], de: 'planilha' });
   });
 
   it('a planilha sem código não decide: vale o roteiro', () => {
@@ -89,10 +88,9 @@ describe('as versões da planilha da edição', () => {
 });
 
 describe('à mão continua por cima', () => {
-  it('as versões à mão valem sobre a planilha e o roteiro, e o aviso compara com o roteiro', () => {
+  it('as versões à mão valem sobre a planilha e o roteiro', () => {
     const v = versoesDaChamada({ lidas: lidas(['AMANHÃ'], 'CCXP 3/12'), claquete: 'CCXP 3/12', planilha: 'CCXP 3/12 (H)', apelido: '', mao: 'N', dia: DIA });
     expect([codigo(v), v.de]).toEqual(['N', 'mao']);
-    expect(v.conflito).toMatchObject({ daClaquete: '(N)', doRoteiro: '(A)' });
   });
 
   it('o código digitado no apelido conta como à mão: vale sobre a planilha', () => {

@@ -49,7 +49,7 @@ import { ehDoTour, enviarExemplo } from '../tour/exemplo';
 import { ajustarSelecao } from '../editor/selecao';
 import { gestoNaLista, SEGURAR_MS } from './gestoNaLista';
 import { enviadoNoTour, enviarNoTour } from '../tour/TourDaRevisao';
-import { ConflitoDoCard, MarcaDaLetraEVersao, planilhaDaClaquete, SufixoDaClaquete } from './Apelido';
+import { MarcaDaLetraEVersao, planilhaDaClaquete, SufixoDaClaquete } from './Apelido';
 import { useColunaQueCabe } from './colunaQueCabe';
 import { letraEVersaoDoRoteiro, marcaDaLetraEVersao } from '../modelo/letraEVersao';
 import { apelidoDoRoteiro, useApelidos, versoesAMaoDoRoteiro } from '../dados/apelidos';
@@ -1580,8 +1580,6 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
           : undefined
       }
       recolhivel={celular ? { aberta: fichaAberta, mudar: setFichaAberta } : undefined}
-      // o aviso das versões embaixo do nome (a prioridade é só o grifo do título, #247)
-      embaixoDoNome={<ConflitoDoCard versoes={versoesNoTopo} />}
       pracaTravada={pracaNaRevisao(inicial).motivo}
     />
   );

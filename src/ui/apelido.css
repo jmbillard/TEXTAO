@@ -8,14 +8,7 @@
 .apelido-botao { border: 0; background: none; padding: 2px 0; font: 500 12px var(--sans); color: inherit; opacity: 0.75; text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 3px; cursor: pointer; min-height: 24px; }
 .apelido-botao:hover { opacity: 1; }
 .apelido-linha input { flex: 1 1 160px; min-width: 0; border: 0; border-bottom: 1px dashed currentColor; background: none; color: inherit; font: 600 13.5px/1.3 var(--mono); padding: 2px 0; outline: 0; }
-.conflito-versoes { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 6px; font-style: italic; opacity: 0.75; }
-.claquete .conflito-versoes { color: #f5d400; opacity: 1; }
 .apelido-erro { color: var(--perigo); }
-/* o aviso do conflito no card da agenda, no da tela de produções e na ficha da revisão (#121): discreto, numa linha
-   própria; o código das versões fica no fim do nome (#152) */
-.conflito-do-card { display: flex; margin-top: 3px; font-size: 11px; color: var(--tinta3); }
-.secao-trello.encolhida .card-semana:not(.aberto) .conflito-do-card { display: none; }
-.ficha .conflito-do-card { display: inline-flex; margin: 0 0 0 6px; font-size: 11.5px; color: inherit; }
 /* as versões que a claquete sabe (#152), na ficha: o código e de onde veio, editável à mão */
 .apelido-versoes { font: 600 13px/1.3 var(--mono); cursor: help; }
 .apelido-de { font-size: 11.5px; opacity: 0.7; }

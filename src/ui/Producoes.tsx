@@ -48,7 +48,7 @@ import { TopoDosAchados } from './ListaDeAchados';
 import { bateNaBusca, telaNaBusca } from '../modelo/buscaDasProducoes';
 import { useDeslize, useReordenar, useRolagemDosBlocos } from './movimentoDasProducoes';
 import { plural } from './util';
-import { ConflitoDoCard, NomeDaClaquete, versoesDoCard } from './Apelido';
+import { NomeDaClaquete, versoesDoCard } from './Apelido';
 import './producoes.css';
 import { CASCATA_MS } from './cena';
 
@@ -458,8 +458,6 @@ export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', for
           {claquete}
         </GrifoDaPrioridade>
       </span>
-      {/* as versões da chamada (#121, #152) vão no fim do nome; aqui, só o aviso quando o roteiro diz outra coisa */}
-      <ConflitoDoCard versoes={versoes} />
       {/* o Pedido avulso que acabou de chegar à Entrada (#211): o "novo", a mesma etiqueta dos novos da conversa */}
       {c.pedidoNovo && c.etapa === 'entrada' && <EtiquetaDeNovo className="prod-pedido-novo" texto="novo" titulo="Pedido avulso que acabou de chegar" />}
       {/* a marca "mudou" (#271): a mesma etiqueta, no mesmo lugar; some quando o card é aberto. Só onde a tela a usa (o
