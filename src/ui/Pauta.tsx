@@ -221,7 +221,9 @@ function CorpoDaPauta({ segunda: alvo, pedido, semanas, hoje, irPara, abrir, aoM
                 const n = claquetesDoDia(dados.linhas, d, comSobra).length;
                 return { n, rotulo: `${n} ${n === 1 ? 'claquete' : 'claquetes'}` };
               }}
-              corpoAberto={(d) => <DiaAbertoDaPauta linhas={dados.linhas} dia={d} voce={dados.voce.editor} comSobra={comSobra} escala={dados.escala} fora={dados.fora} abrir={abrir} agora={agora} />}
+              vazio="nada ainda"
+              alturaNaTela
+              corpoAberto={(d, { passou }) => <DiaAbertoDaPauta linhas={dados.linhas} dia={d} passou={passou} voce={dados.voce.editor} comSobra={comSobra} escala={dados.escala} fora={dados.fora} abrir={abrir} agora={agora} />}
               corpoFechado={(d) => <DiaFechadoDaPauta linhas={dados.linhas} dia={d} voce={dados.voce.editor} comSobra={comSobra} />}
             />
           </div>
