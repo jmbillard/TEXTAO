@@ -63,6 +63,17 @@ describe('sem nenhuma variável do Teable', () => {
     expect((await lista()).editores).toEqual([]);
   });
 
+  it('o reconhecimento (o vocabulário) lê as atrações, os redatores e os editores do cadastro do PROMeiro', async () => {
+    const { post, pedir } = await subir();
+    expect((await post('/api/cadastros/atracoes', { nome: 'Show Inventado', keys: ['SHOW INVENTADO'], categoria: 'SHOWS' })).status).toBe(200);
+    expect((await post('/api/cadastros/redatores', { nome: 'Rita Lopes', keys: ['RITA'] })).status).toBe(200);
+    expect((await post('/api/cadastros/editores', { nome: 'Edu Teixeira' })).status).toBe(200);
+    const v = await (await pedir('/api/vocabulario')).json();
+    expect(v.programas).toEqual([{ nome: 'Show Inventado', chaves: ['SHOW INVENTADO'], categoria: 'SHOWS' }]);
+    expect(v.redatores).toEqual([{ nome: 'Rita Lopes', keys: ['RITA'], ativo: true }]);
+    expect(v.editores).toEqual(['Edu Teixeira']);
+  });
+
   it('o cadastro fica no SQLite: continua lá depois de reiniciar', async () => {
     const db = abrirBanco(':memory:');
     const primeiro = await subir({ db });

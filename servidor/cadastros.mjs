@@ -1,7 +1,9 @@
 /* Cadastros que o PROMeiro usa para reconhecer os roteiros: atrações (com as keys das claquetes),
-   redatores e editores (com as keys da pauta). Lê e grava no Teable pela API; redator e editor novos
-   também viram opção no campo personalizado do Trello. Remover tira do Teable e deixa a opção no
-   Trello, para os cards antigos continuarem com o nome.
+   redatores e editores (com as keys da pauta). Desde o #423 (ADR 0013), com o armazém (`local`), vivem no
+   cadastro do PROMeiro (servidor/cadastro-do-promeiro.mjs) e o Teable conectado recebe a cópia; sem ele (os testes
+   que montam o módulo à mão), lê e grava no Teable pela API, como antes. Redator e editor novos também viram opção
+   no campo personalizado do Trello. Remover tira do cadastro e deixa a opção no Trello, para os cards antigos
+   continuarem com o nome.
 
    Tabelas (IDs tbl… da API):
      TEABLE_CADASTRO      atrações (atracao, categoria, campos dos caminhos)
@@ -469,7 +471,7 @@ export function criarCadastros(env, { buscar = fetch, vocabulario = null, local 
       exigir(!email || EMAIL.test(email), 'Escreva um e-mail.');
       const lista = (await ler())[tipo === 'redator' ? 'redatores' : 'editores'];
       const item = lista.find((x) => x.id === id);
-      exigir(item, 'Este cadastro não está mais no Teable.');
+      exigir(item, 'Este cadastro não existe mais.');
       const dono = email && lista.find((x) => x.id !== id && x.email === email);
       if (dono) throw erro(`${email} já é de ${dono.nome}.`, 409);
       await mudarRegistro(tabela, id, { email: email || null });

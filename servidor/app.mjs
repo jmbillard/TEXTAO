@@ -25,7 +25,7 @@ import { criarDescoberta, envDosModulos, mesmasTabelas, tabelaNoPg } from './tab
 import { criarCache } from './cache.mjs';
 import { artesAgrupadas, chaveDaAtracao, criarTrello, nivelDeComplexidade, SEM_CAMINHO } from './trello.mjs';
 import { criarCadastros, normalizarKey } from './cadastros.mjs';
-import { criarArmazemDosCadastros } from './cadastro-do-promeiro.mjs';
+import { criarArmazemDosCadastros, vocabularioDoCadastro } from './cadastro-do-promeiro.mjs';
 import { pastasQuePodeMudar } from '../src/modelo/atracoesDaConfiguracao.ts';
 import { criarAcervo } from './acervo.mjs';
 import { escolhasDoPedido, regrasDasDecisoes } from './importacao-do-acervo.mjs';
@@ -794,7 +794,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const g = { env, pracas: pracasDaConfiguracao(env), emCurso: 0, drenou: null };
     g.trello = fazer(fabricas.trello, env, { abrirPg: abrir, anexos, local: producoesLocais });
     g.acervo = fazer(fabricas.acervo, env, { abrirPg: abrir, trello: g.trello, buscar: buscarNoTeable });
-    g.vocabulario = criarVocabulario(env, fetch, cache, copia, null, abrir);
+    // #423: sem o Teable, o reconhecimento lê o cadastro do PROMeiro
+    g.vocabulario = criarVocabulario(env, fetch, cache, copia, null, abrir, () => vocabularioDoCadastro(armazemDosCadastros, env));
     g.pauta = criarPauta(env, g.vocabulario, abrir, cache, copia);
     // a correção de grafia (#114): a pauta inteira, lida do Postgres do Teable; aplicar e desfazer pela API (#115)
     g.correcoes = criarCorrecoes(env, abrir, { buscar: buscarNoTeable });

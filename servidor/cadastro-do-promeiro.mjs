@@ -277,3 +277,38 @@ export function criarCadastroComCopia({ armazem, copia, doTeable }) {
     },
   };
 }
+
+const textoDe = (v) => (Array.isArray(v) ? v.map(textoDe).filter(Boolean).join(', ') : v == null ? '' : String(typeof v === 'object' ? (v.title ?? v.name ?? '') : v)).trim();
+const idsDoLink = (v) => (Array.isArray(v) ? v : v ? [v] : []).map((x) => (typeof x === 'object' ? x?.id : null)).filter(Boolean);
+
+/**
+ * O vocabulário de reconhecimento (as atrações com as keys, os redatores e os editores) tirado do cadastro do PROMeiro,
+ * no formato do servidor/vocabulario.mjs: é o que vale sem o Teable (#423).
+ * @param env os nomes dos campos (TEABLE_CAMPO_NOME, TEABLE_CAMPO_CATEGORIA, TEABLE_CAMPO_ATRACAO), como no cadastro
+ */
+export function vocabularioDoCadastro(armazem, env = {}) {
+  const campoNome = env.TEABLE_CAMPO_NOME || 'atracao';
+  const campoCategoria = env.TEABLE_CAMPO_CATEGORIA || 'categoria';
+  const campoLink = env.TEABLE_CAMPO_ATRACAO || 'atracoes';
+  const keysPor = (tabela, campo) => {
+    const m = new Map();
+    for (const k of armazem.registros(tabela)) for (const id of idsDoLink(k.f[campo])) (m.get(id) ?? m.set(id, []).get(id)).push(textoDe(k.f.key));
+    return m;
+  };
+  const porNome = (a, b) => a.nome.localeCompare(b.nome, 'pt-BR');
+  const kA = keysPor('keysAtracoes', campoLink);
+  const kR = keysPor('keysRedatores', 'redator');
+  const programas = armazem
+    .registros('atracoes')
+    .map((l) => ({ nome: textoDe(l.f[campoNome]), chaves: (kA.get(l.id) ?? []).filter(Boolean), categoria: textoDe(l.f[campoCategoria]) }))
+    .filter((p) => p.nome)
+    .map(({ categoria, ...p }) => (categoria ? { ...p, categoria } : p))
+    .sort(porNome);
+  const redatores = armazem
+    .registros('redatores')
+    .map((l) => ({ nome: textoDe(l.f.redator), keys: (kR.get(l.id) ?? []).filter(Boolean), ativo: true }))
+    .filter((r) => r.nome)
+    .sort(porNome);
+  const editores = [...new Set(armazem.registros('editores').map((l) => textoDe(l.f.editor)).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  return { programas, redatores, editores };
+}
