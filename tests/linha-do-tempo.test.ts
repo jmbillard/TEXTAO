@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { frasesDaLinhaDoTempo, linhaDoTempoDoCard, type EventoDaLinha, type ProducaoDaLinha } from '../src/modelo/linhaDoTempo';
+import { frasesDaLinhaDoTempo, linhaDoTempoDaRevisao, linhaDoTempoDoCard, type EventoDaLinha, type ProducaoDaLinha } from '../src/modelo/linhaDoTempo';
 
 /* A Linha do tempo (#89): os eventos da Produção em frases curtas do dia a dia, em ordem. As horas são as do relógio
    local (como a agenda mostra), por isso os instantes saem de datas locais. */
@@ -293,5 +293,16 @@ describe('o eco (#390, #397, #399): o mesmo evento no mesmo minuto, pelo PROMeir
     expect(itens.map((i) => i.texto)).toEqual([expect.stringMatching(/^Lia /)]);
     const doPadeiro = linhaDoTempoDoCard([voltou(5, { origem: 'Padeiro' }), voltou(6, { origem: 'Trello', quem: 'automação do Trello' })]);
     expect(doPadeiro).toHaveLength(1);
+  });
+});
+
+describe('o designer sem evento (#408)', () => {
+  it('na revisão, o designer de agora que nenhum evento pôs entra na entrada da Produção; quem tem evento não repete', () => {
+    const eventos = [ev('designer-entrou', em(26, 11), { depois: 'Chefe', quem: 'Chefe' }), ev('designer-saiu', em(26, 12), { antes: 'Chefe', quem: 'Chefe' })];
+    const itens = linhaDoTempoDaRevisao({ eventos, chegou: '', designers: ['Tiago', 'Chefe'], entradaEm: em(26, 9) });
+    expect(itens.map((i) => i.texto)).toEqual(['Chefe saiu', 'Chefe pegou', 'Tiago entrou']);
+    // sem a entrada, no primeiro evento; sem nada, nenhum
+    expect(linhaDoTempoDaRevisao({ eventos, chegou: '', designers: ['Tiago'] }).at(-1)).toMatchObject({ texto: 'Tiago entrou', quando: em(26, 11) });
+    expect(linhaDoTempoDaRevisao({ eventos: [], chegou: '', designers: ['Tiago'] })).toEqual([]);
   });
 });

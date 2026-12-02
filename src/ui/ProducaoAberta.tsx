@@ -54,7 +54,7 @@ import { campanhasParaLigar, type CampanhaDoCard } from '../modelo/campanhas';
 import { MenuLigar, SeletorDeAtracao, SeletorFlutuante, atracaoSugerida } from './pecasDosCadastros';
 import { useCadastroDeAtracao } from './cadastroDeAtracao';
 import { ArteDaProducao, ListaDasArtes, SO_NO_CARD } from './ArteDaProducao';
-import { linhaDoTempoDoCard } from '../modelo/linhaDoTempo';
+import { linhaDoTempoDaProducaoAberta } from '../modelo/linhaDoTempo';
 import { LinhaDoTempoDoCard } from './LinhaDoTempoDoCard';
 import { ROTULO_DA_COLUNA, type CardDaProducao, type ColunaDoBloco } from '../modelo/producoesPorPraca';
 import { Exibe, PrazoDoCard, useDefinirPrazo } from './PrazoDaProducao';
@@ -693,7 +693,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   // a alteração é também de quem edita (#234): o servidor confere
   const podeAlteracao = armazenamento.tipo === 'servidor' && (podeNoCard || pode('editar'));
   const livres = (lida?.designersAtivos ?? []).filter((d) => !card.designers.some((x) => nomeComparavel(x) === nomeComparavel(d)));
-  const itensDoTempo = lida ? linhaDoTempoDoCard(lida.eventos, card.etapa) : [];
+  // #408: com o designer que nenhum evento pôs (o da carga do Teable)
+  const itensDoTempo = lida ? linhaDoTempoDaProducaoAberta(lida, card) : [];
   const podeCampanhas = !!lida?.podeLigarCampanhas && armazenamento.tipo === 'servidor';
   const campanhasDoCard = card.campanhas ?? [];
   const paraLigar = campanhasParaLigar(lida?.todasAsCampanhas ?? [], campanhasDoCard);
