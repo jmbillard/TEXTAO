@@ -447,7 +447,8 @@ export function ConviteDeArrastar({ frases, extra, className = '', escolher }: {
  * ajuda e os botões: o "Escolher…" (`rotuloDoEscolher`) abre o seletor de arquivos, como o clique em qualquer ponto da
  * faixa, e `extra` vem depois dele (o "Colar do Word" da Fila). O soltar fica com a tela (o da janela, com o "Pode
  * soltar"); `soltarAqui` põe a marca `data-soltar-aqui`, que tira o soltar dos roteiros do caminho. Com `progresso`
- * (0 a 100), a faixa está ocupada: sem os botões, sem o clique, o ícone subindo e a barra embaixo da ajuda.
+ * (0 a 100; a barra mostra pelo menos um tico, 4%), a faixa está ocupada: sem os botões, sem o clique, o ícone
+ * subindo e a barra embaixo da ajuda.
  * Na Fila, a frase fica parada (#264: o título que se escreve sozinho é só da fila vazia e da tela de espera).
  */
 export function ConviteCompacto({

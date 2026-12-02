@@ -302,7 +302,7 @@ function ListaDePrevias({
             </>
           )
         }
-        progresso={subindo ? (subindo.total ? Math.round((subindo.feito / subindo.total) * 100) : 4) : undefined}
+        progresso={subindo ? (subindo.total ? Math.round((subindo.feito / subindo.total) * 100) : 0) : undefined}
       />
       {soltando && (
         <div className="soltar da-previa" aria-hidden="true">
