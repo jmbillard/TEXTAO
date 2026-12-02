@@ -712,7 +712,8 @@ _Evitar_: admin (na tela, só em botões curtos), superusuário
 
 **Papel**:
 O que uma pessoa pode fazer no PROMeiro: um nome e as **permissões** marcadas. Cada pessoa tem um papel só. Os
-iniciais são Administrador, **Produtor da edição**, **Produtor do design**, Designer, Redator, Editor e **Convidado**;
+iniciais são Administrador, **Produtor da edição**, **Produtor do design**, Designer, Redator, Editor, **Convidado**,
+**Coordenador de promo** e **Diretor de promo** (os dois do **Aprovador**, #431);
 o administrador cria outros ("Designer 4"), renomeia e apaga (quem tinha volta a Convidado). Um papel pode ter um
 **papel de base**. Fica no PROMeiro, não no Teable.
 **Supervisão do plantão** (#384): quem supervisiona o plantão da arte de cada fim de semana (o sábado e o domingo).
@@ -795,8 +796,11 @@ _Evitar_: direito, acesso (sozinho); "Pauta e escala" (são dois temas)
 
 **Aprovador**:
 A pessoa com a permissão **"aprovar roteiro"**: aprova ou reprova o Roteiro escrito no PROMeiro, na **aprovação do
-roteiro**.
-_Evitar_: revisor (a revisão é da arte), diretor, coordenador (sozinho)
+roteiro**. A permissão nasce no Administrador e nos dois papéis de fábrica dos aprovadores (#431), o **Coordenador de
+promo** e o **Diretor de promo**: o Redator (de base) e mais o aprovar roteiro, escrever nos roteiros da equipe e os
+roteiros de todos. O administrador dá a permissão a outros papéis na Configuração.
+_Evitar_: revisor (a revisão é da arte), diretor, coordenador (sozinho; o nome do papel é "Coordenador de promo" ou
+"Diretor de promo")
 
 **Designer do card**:
 Quem está entre os designers de uma Produção (pelo nome do cadastro de designer ligado ao e-mail). Regra geral (#395):

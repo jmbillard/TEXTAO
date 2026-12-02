@@ -174,6 +174,28 @@ describe('a aprovação do roteiro (#425)', () => {
     expect((await (await davi('/api/avisos')).json()).aprovacao).toEqual({ aprovar: 0, corrigir: 0 });
   });
 
+  it('o Coordenador e o Diretor de promo (#431) recebem o Para aprovar e aprovam', async () => {
+    const coord = como('clara.nunes@empresa.com');
+    const diretor = como('dario.reis@empresa.com');
+    for (const [q, email, papel] of [[coord, 'clara.nunes@empresa.com', 'coordenador-de-promo'], [diretor, 'dario.reis@empresa.com', 'diretor-de-promo']] as const) {
+      await q('/api/eu');
+      expect((await chefe('/api/configuracao/pessoas', { method: 'POST', body: JSON.stringify({ acao: 'papel', email, papel }) })).status).toBe(200);
+    }
+    await comecar('aprov-promo-1');
+    await comecar('aprov-promo-2');
+    await agir(marina, 'aprov-promo-1', 'mandar');
+    await agir(marina, 'aprov-promo-2', 'mandar');
+    for (const q of [coord, diretor]) {
+      const hoje = await (await q('/api/inicio')).json();
+      expect(hoje.paraAprovar.map((r: { id: string }) => r.id)).toEqual(expect.arrayContaining(['aprov-promo-1', 'aprov-promo-2']));
+    }
+    expect((await agir(coord, 'aprov-promo-1', 'aprovar')).status).toBe(200);
+    expect((await estado(marina, 'aprov-promo-1')).estado).toBe('aprovado');
+    expect((await agir(diretor, 'aprov-promo-2', 'reprovar', 'Trocar o fim.')).status).toBe(200);
+    expect((await agir(diretor, 'aprov-promo-2', 'aprovar')).status).toBe(409);
+    expect((await estado(marina, 'aprov-promo-2')).estado).toBe('para-corrigir');
+  });
+
   it('nos Roteiros, o ciclo mostra os passos da aprovação, sem o "em breve"', async () => {
     const lidos = await (await marina('/api/meus-roteiros?area=redator')).json();
     const porId = (id: string) => lidos.roteiros.find((r: { id: string }) => r.id === id);

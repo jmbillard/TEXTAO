@@ -1351,9 +1351,9 @@ async function papeis(navegador, url, tema) {
   const coluna = (id) => p.locator(`${PAPEIS} .cfg-matriz thead [data-papel="${id}"]`);
   const cel = (perm, papel) => p.locator(`${PAPEIS} tr[data-permissao="${perm}"] td[data-papel="${papel}"] .interruptor`);
   // os papéis nas colunas, com quantas pessoas e a base; as permissões nas linhas, agrupadas por tema
-  assert.deepEqual(await textos(p.locator(`${PAPEIS} .cfg-matriz-papel .cfg-papel-titulo .nome`)), ['Administrador', 'Produtor da edição', 'Produtor do design', 'Designer', 'Redator', 'Editor', 'Convidado']);
+  assert.deepEqual(await textos(p.locator(`${PAPEIS} .cfg-matriz-papel .cfg-papel-titulo .nome`)), ['Administrador', 'Produtor da edição', 'Produtor do design', 'Designer', 'Redator', 'Editor', 'Convidado', 'Coordenador de promo', 'Diretor de promo']);
   assert.deepEqual(await textos(p.locator(`${PAPEIS} .cfg-matriz-tema th`)), ['Roteiros', 'Filmes e produção', 'Pauta', 'Escala', 'Cadastros', 'Arquivo e manutenção', 'Configuração', 'Ponto e plantão']);
-  assert.deepEqual(await textos(p.locator(`${PAPEIS} .cfg-matriz-base .cfg-papel-base-botao, ${PAPEIS} .cfg-matriz-base .cfg-papel-base-fixa`)), ['pode tudo', 'tudo do Editor', 'tudo do Designer', 'sem base', 'sem base', 'sem base', 'só vê, com o OK']);
+  assert.deepEqual(await textos(p.locator(`${PAPEIS} .cfg-matriz-base .cfg-papel-base-botao, ${PAPEIS} .cfg-matriz-base .cfg-papel-base-fixa`)), ['pode tudo', 'tudo do Editor', 'tudo do Designer', 'sem base', 'sem base', 'sem base', 'só vê, com o OK', 'tudo do Redator', 'tudo do Redator']);
   // o Administrador: a Configuração travada e ligada; nada de check verde (o interruptor acende no laranja)
   assert.deepEqual([await cel('configuracao', 'admin').getAttribute('aria-disabled'), await cel('configuracao', 'admin').getAttribute('aria-checked')], ['true', 'true']);
   assert.equal(await p.locator(`${PAPEIS} .cfg-matriz tbody td svg`).count(), 0);
@@ -1370,6 +1370,24 @@ async function papeis(navegador, url, tema) {
   await p.locator(`${PAPEIS} tr[data-permissao="ilhas"] td[data-papel="produtor-edicao"] .interruptor[aria-checked="true"]`).waitFor();
   await semRolagemDeLado(p, `papéis ${nome}`);
   await capturar(p, `61-papeis-tabela-${nome}`);
+  // #431: o Coordenador e o Diretor de promo, no fim, com o Redator de base e o aprovar roteiro ligado (o próprio)
+  for (const id of ['coordenador-de-promo', 'diretor-de-promo']) {
+    assert.deepEqual([await cel('aprovar-roteiro', id).getAttribute('aria-checked'), await cel('aprovar-roteiro', id).getAttribute('aria-disabled')], ['true', null]);
+    assert.equal(await cel('escrever', id).getAttribute('title'), 'vem do Redator: muda lá, ou troque a base');
+  }
+  if (CAPTURAS) {
+    // a tabela rolada até o fim, para ver as duas colunas novas (a rolagem é da própria tabela)
+    const rolarAteOFim = () =>
+      p.locator(`${PAPEIS} .cfg-matriz`).evaluate((t) => {
+        let el = t;
+        while (el && el.scrollWidth <= el.clientWidth + 1) el = el.parentElement;
+        if (el) el.scrollLeft = el.scrollWidth;
+        return el ? el.scrollLeft : 0;
+      });
+    await p.waitForTimeout(300);
+    assert.ok((await rolarAteOFim()) > 0, `papéis ${nome}: a tabela rola até as colunas novas`);
+    await capturar(p, `61b-papeis-de-promo-${nome}`);
+  }
   // o balão da base: o Editor não pode herdar do Produtor da edição (seria uma volta)
   await coluna('editor').locator('.cfg-papel-base-botao').click();
   await balao(p).waitFor();
