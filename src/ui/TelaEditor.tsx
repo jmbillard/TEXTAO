@@ -61,6 +61,7 @@ import { ehAlteracao } from '../modelo/alteracoes';
 import { AVISO_DA_PONTUACAO, pontuacaoSobrando } from '../modelo/marcaDaArte';
 import { AvisoNaArte } from './ArteDaProducao';
 import { ArtesDaRevisao, CaminhosDaRevisao, InformacoesDaRevisao, PessoasDaRevisao, useProducaoDoRoteiro } from './InformacoesDaRevisao';
+import { abrirEscolhaDoRedator } from './redatorDaRevisao';
 import { BlocosDaDecupagem } from './DecupagemDoRoteiro';
 import { artesRecolhidas, escolhaDaFolha, funcaoDeQuemUsa, lembrarArtesRecolhidas, lembrarFolha } from '../dados/armazenamento';
 import type { FolhaDoRoteiro } from '../modelo/folhaDoRoteiro';
@@ -1632,11 +1633,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   if (semRedatorNaLista) lugarDoRedator.current = lista.findIndex((p) => p.id === 'sem-redator');
   const redatorSaindo = useSaida(semRedatorNaLista, 1000);
   const listaNaTela = redatorSaindo ? [...lista.slice(0, lugarDoRedator.current), { id: 'sem-redator' as const, texto: 'Sem redator', dispensavel: false }, ...lista.slice(lugarDoRedator.current)] : lista;
-  const escolherRedator = () => {
-    const campo = document.querySelector<HTMLButtonElement>('.info-da-revisao .escolha-nome-valor[aria-label^="Redator"]');
-    if (celular) campo?.scrollIntoView({ block: 'center', behavior: semMovimento() ? 'auto' : 'smooth' });
-    campo?.click();
-  };
+  const escolherRedator = () => abrirEscolhaDoRedator(celular);
   const acoesDoRedator = () => {
     const sugerido = estadoRedator?.estado === 'sugerido' && !leitura;
     // aceito: o nome aparece no lugar do palpite enquanto a linha recolhe

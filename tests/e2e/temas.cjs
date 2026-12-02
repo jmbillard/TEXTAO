@@ -145,11 +145,13 @@ async function lembrar(s, email, estilo) {
 const COMPUTADOR = { viewport: { width: 1440, height: 900 } };
 const CELULAR = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
 
-async function abrir(b, s, email, hash, { modo, celular = false } = {}) {
+// `quando`: o relógio do navegador parado nessa hora (os enfeites de fim de ano dependem da data, #411)
+async function abrir(b, s, email, hash, { modo, celular = false, quando } = {}) {
   const ctx = await b.newContext({ ...(celular ? CELULAR : COMPUTADOR), locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', colorScheme: modo === 'escuro' ? 'dark' : 'light', extraHTTPHeaders: { 'cf-access-authenticated-user-email': email }, ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}) });
   await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(email), url: s.url }]);
   await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: { programas: [], redatores: [], editores: [], pauta: [] } }));
   const p = await ctx.newPage();
+  if (quando) await p.clock.setFixedTime(new Date(quando));
   const erros = [];
   p.on('pageerror', (e) => erros.push(String(e)));
   await p.goto(s.url + hash);

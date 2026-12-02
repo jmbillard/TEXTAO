@@ -9,6 +9,7 @@ import type { LinhaDaPauta } from '../modelo/pauta';
 import type { EscalaNaPauta } from '../modelo/escalaNaPauta';
 import { ClaqueteAberta, versoesDaClaqueteNaPauta, type ClaqueteNaTela } from './pecasDaPauta';
 import { ARRASTA_PARA, BOTOES_DO_CARD, COLUNAS_DO_BLOCO, PRACAS_ABERTAS_NO_CELULAR, ROTULO_DA_COLUNA, alternarACompacta, abertasComOsMeus, abertasNoComeco, quantasCabem, abrirAPraca, blocoDoCard, blocoVazio, comOCard, semOsApagados, siglaDoBloco, diasDaColuna, diaRecolhido, lembrarODia, SECAO_EM_APROVACAO, naFrente, naOrdem, naOrdemDaPilha, ordemComAsAbertas, nomeDoFiltro, soDaCampanha, type CardDaProducao, type BlocoDaPraca, type ColunaDoBloco, type TelaDeProducoes } from '../modelo/producoesPorPraca';
+import { criarMudancasNaHora } from '../modelo/mudancasNaHora';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { contaDasPrioridades, contasDosFiltros, filtrosQueEscondemTudo, fraseDoFiltroQueEsconde, soAsPrioridadesDaTela, soComOsFiltros, type FiltrosDasProducoes } from '../modelo/filmesEVts';
 import { blocosDosGrupos, cargaDosCards, comQuem, gruposPorAtracao, gruposPorDesigner, gruposPorPraca, todosOsCards, type Agrupamento, type EscolhaDaVisao, type Visualizacao } from '../modelo/visoesDasProducoes';
@@ -906,8 +907,9 @@ function DivisoriaDoDia({ dia, n, hoje, recolhida, alternar }: { dia: string | n
 
 /** O Produzir, o Entregar e a volta para a Entrada de um card (#110, #111, #112), com o desfazer: a peça única das
     Produções e do Hoje (#269). A tela muda na hora (`aplicar`); com a resposta, fica o card que o servidor diz;
-    recusado, volta atrás, diz o motivo e lê de novo (`reler`). Feita, a caixinha de desfazer abre com ela. */
-export function useEtapaDoCard({ designer, aplicar, reler }: { designer: string | null; aplicar: (c: CardDaProducao) => void; reler: () => void }) {
+    recusado, volta atrás, diz o motivo e lê de novo (`reler`). Feita, a caixinha de desfazer abre com ela. O `aplicar`
+    sabe se o card está a caminho do servidor (`aCaminho`), para a releitura não o desfazer (#411, `mudancasNaHora`). */
+export function useEtapaDoCard({ designer, aplicar, reler }: { designer: string | null; aplicar: (c: CardDaProducao, aCaminho: boolean) => void; reler: () => void }) {
   // a recusa da última mudança (o motivo), e os cards com a mudança a caminho do servidor
   const [recusa, setRecusa] = useState('');
   const [indo, setIndo] = useState<ReadonlySet<string>>(new Set());
@@ -938,16 +940,16 @@ export function useEtapaDoCard({ designer, aplicar, reler }: { designer: string 
       setRecusa('');
       setDesfazivel(null);
       comIndo(c.id, true);
-      aplicarAgora.current(naHora);
+      aplicarAgora.current(naHora, true);
       mudarEtapaDaProducao(c.id, etapa)
         .then(
           (r) => {
             const depois = r.producao ?? naHora;
-            aplicarAgora.current(depois);
+            aplicarAgora.current(depois, false);
             setDesfazivel({ antes: c, depois, texto: fraseDaMudanca(c, etapa), vez: Date.now() });
           },
           (e) => {
-            aplicarAgora.current(c);
+            aplicarAgora.current(c, false);
             setRecusa(`Não mudou ${c.claquete || 'a Produção'}: ${e instanceof Error ? e.message : 'o servidor não respondeu.'}`);
             // o motivo pode ser a tela velha (alguém mudou antes): lê de novo
             relerAgora.current();
@@ -967,16 +969,16 @@ export function useEtapaDoCard({ designer, aplicar, reler }: { designer: string 
       setRecusa('');
       setDesfazivel(null);
       comIndo(c.id, true);
-      aplicarAgora.current(naHora);
+      aplicarAgora.current(naHora, true);
       mudarDesignerDaProducao(c.producao ?? c.id, designer, true)
         .then(
           (r) => {
             const depois = r.producao ?? naHora;
-            aplicarAgora.current(depois);
+            aplicarAgora.current(depois, false);
             setDesfazivel({ antes: c, depois, texto: `Você entrou em ${c.claquete || 'a Produção'}.`, vez: Date.now(), juntar: designer });
           },
           (e) => {
-            aplicarAgora.current(c);
+            aplicarAgora.current(c, false);
             setRecusa(`Não entrou em ${c.claquete || 'a Produção'}: ${e instanceof Error ? e.message : 'o servidor não respondeu.'}`);
             relerAgora.current();
           },
@@ -991,12 +993,12 @@ export function useEtapaDoCard({ designer, aplicar, reler }: { designer: string 
     setDesfazivel(null);
     setRecusa('');
     comIndo(d.antes.id, true);
-    aplicarAgora.current(d.antes);
+    aplicarAgora.current(d.antes, true);
     (d.juntar ? mudarDesignerDaProducao(d.antes.producao ?? d.antes.id, d.juntar, false) : desfazerEtapaDaProducao(d.antes.id))
       .then(
-        (r) => aplicarAgora.current(r.producao ?? d.antes),
+        (r) => aplicarAgora.current(r.producao ?? d.antes, false),
         (e) => {
-          aplicarAgora.current(d.depois);
+          aplicarAgora.current(d.depois, false);
           setRecusa(`Não desfez ${d.antes.claquete || 'a Produção'}: ${e instanceof Error ? e.message : 'o servidor não respondeu.'}`);
           relerAgora.current();
         },
@@ -1198,19 +1200,26 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   }, [lido, chegando]);
   const noCelular = useNoCelular();
   const reler = useRef<() => void>(() => {});
+  // #411: as mudanças feitas na hora (o Produzir, o Entregar, as setas, o desfazer) vão por cima da releitura que não
+  // as traz ainda; sem isso, o card piscava de volta à coluna velha e perdia o foco
+  const mudancasNaHora = useRef(criarMudancasNaHora<CardDaProducao>());
   useEffect(() => {
     let vivo = true;
-    const ler = (primeira: boolean) =>
-      (edicao ? lerAsDaEdicao().then((d) => (vivo && setPauta(d.pauta), d.tela)) : lerProducoesPorPraca()).then(
+    const ler = (primeira: boolean) => {
+      const vez = mudancasNaHora.current.comecarLeitura();
+      return (edicao ? lerAsDaEdicao().then((d) => (vivo && setPauta(d.pauta), d.tela)) : lerProducoesPorPraca()).then(
         (d) => {
           if (!vivo) return;
-          setLido(d);
+          const porCima = mudancasNaHora.current.porCima(vez);
+          if (!porCima) return;
+          setLido(porCima.reduce((t, c) => comOCard(t, c), d));
           setErro('');
           setHoje(hojeEmSaoPaulo());
         },
         // na releitura, o erro não apaga os blocos que já estão à vista
         (e) => vivo && primeira && setErro(e instanceof Error ? e.message : 'Não deu para ler as produções.'),
       );
+    };
     void ler(true);
     reler.current = () => void ler(false);
     // como a agenda: a cada minuto com a aba à vista, e de novo quando a aba volta à vista ou ganha o foco
@@ -1236,7 +1245,14 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   const mexe = edicao ? armazenamento.tipo === 'servidor' && pode('editar') : !!designer;
   const voce = edicao ? editor && { nome: editor, papel: 'editor' as const } : designer && { nome: designer, papel: 'designer' as const };
   /** Pegar, voltar ou entregar (a peça única, `useEtapaDoCard`); nas Produções da edição (#236), o estado da edição. */
-  const etapa = useEtapaDoCard({ designer, aplicar: (c) => setLido((t) => t && comOCard(t, c)), reler: () => reler.current() });
+  const etapa = useEtapaDoCard({
+    designer,
+    aplicar: (c, aCaminho) => {
+      mudancasNaHora.current.mudou(c, aCaminho);
+      setLido((t) => t && comOCard(t, c));
+    },
+    reler: () => reler.current(),
+  });
   const { recusa, setRecusa, comIndo, setDesfazivel } = etapa;
   const mudar = (c: CardDaProducao, para: ColunaDoBloco) => (edicao ? mudarAEdicao(c, para) : etapa.mudar(c, para));
   /** O estado da edição da claquete (#236), pelo card da tela: o mesmo do "Entregar" e do estado do cabeçalho do card aberto
@@ -1249,14 +1265,18 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
     setRecusa('');
     setDesfazivel(null);
     comIndo(c.id, true);
+    // #411: a mesma conta das mudanças na hora (a releitura não traz o card de volta)
+    mudancasNaHora.current.mudou(naHora, true);
     setLido((t) => t && comOCard(t, naHora));
     mudarEdicaoDaClaquete(c.producao, linha.dia, linha.texto, EDICAO_DA_COLUNA[etapa])
       .then(
         () => {
+          mudancasNaHora.current.mudou(naHora, false);
           if (!desfazendo) setDesfazivel({ antes: c, depois: naHora, texto: fraseDaMudanca(c, etapa), vez: Date.now() });
           reler.current();
         },
         (e) => {
+          mudancasNaHora.current.mudou(c, false);
           setLido((t) => t && comOCard(t, c));
           setRecusa(`${desfazendo ? 'Não desfez' : 'Não mudou'} ${c.claquete || 'a claquete'}: ${e instanceof Error ? e.message : 'o servidor não respondeu.'}`);
           reler.current();

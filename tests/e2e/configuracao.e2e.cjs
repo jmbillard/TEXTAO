@@ -689,8 +689,10 @@ async function secaoFilmes(navegador, url, app, tema) {
   // tudo ligado: a linha de estado e a praça dos cards (a opção do Portainer é a da G5); sem exceção e sem barra
   assert.equal(await resumo(p, FILMES), '4 sessões · tudo ligado');
   assert.deepEqual(await pracaDosFilmes(p), ['G5']);
-  // as praças da tela (a MG, criada no passo da praça nova, junto)
-  assert.deepEqual(await textos(filmes.locator('.cfg-filmes-praca [role="radio"]')), ['G5', 'RJ', 'SP', 'INTER', 'MG']);
+  // as praças da tela: as de fábrica e, quando o passo da praça nova rodou antes, a MG junto (#411: o cenário roda
+  // também sozinho, com SO=secaoFilmes, e não conta com a MG)
+  const comMG = (await p.evaluate(() => fetch('/api/eu').then((r) => r.json()))).pracas.some((x) => x.sigla === 'MG');
+  assert.deepEqual(await textos(filmes.locator('.cfg-filmes-praca [role="radio"]')), ['G5', 'RJ', 'SP', 'INTER', ...(comMG ? ['MG'] : [])]);
   assert.equal(await filmes.locator('.cfg-exc:not(.saindo .cfg-exc)').count(), 0);
   assert.equal(await barra(p), '');
   await filmes.locator('.cfg-ajuda button').click();

@@ -6,6 +6,7 @@
 // (a) no Retrô 8-bit, nada com canto arredondado: nenhum elemento à vista, nem o ::before e o ::after dele, com
 //     `border-radius` acima de 0 ou recorte redondo, e nenhum retângulo de SVG à vista com `rx` (as colunas, os cards,
 //     o painel e os botões são contados, para a conferência não passar vazia); no Clássico, a coluna continua redonda;
+//     com os enfeites de Natal (o relógio parado em dezembro), as bolas do logo também (#411);
 // (b) o risco da tela e da aba escolhidas: à mão no Clássico, nenhum no Gradientes e a linha reta (sem inclinar) no
 //     Careta, no Retrô e no Cyberpunk, no menu do topo e na aba da Configuração.
 //
@@ -23,6 +24,8 @@ try {
 
 const ESTILOS = ['classico', 'gradientes', 'careta', 'retro', 'cyber'];
 /** A forma esperada do risco (a mesma regra de `riscoDoEstilo`, escrita de novo aqui de propósito). */
+/** Um dia de Natal (os enfeites de fim de ano à vista), no relógio de Brasília. */
+const NATAL = '2026-12-10T15:00:00-03:00';
 const RISCO = { classico: 'mao', gradientes: 'nenhum', careta: 'reto', retro: 'reto', cyber: 'reto' };
 
 /** Tudo o que tem canto arredondado à vista: o elemento, o ::before e o ::after, e o retângulo de SVG com rx. */
@@ -95,6 +98,17 @@ async function umEstilo(b, s, estilo, modo) {
       assert.ok(r > 0, `${nome}: no Clássico, a coluna das Produções continua redonda`);
     }
     assert.deepEqual(erros, [], `${nome}: as Produções sem erro na página`);
+    await ctx.close();
+  }
+  // #411: os enfeites de fim de ano (as bolas do logo, a tampa é um retângulo de SVG com rx) só aparecem em dezembro;
+  // com o relógio parado no Natal, a conferência do Retrô vale o ano todo, e não só quando o teste roda em dezembro
+  if (estilo === 'retro') {
+    const { ctx, p, erros } = await abrir(b, s, BRUNO, '#/pauta', { modo, quando: NATAL });
+    await p.locator('.pauta-cabeca').first().waitFor({ timeout: 15000 });
+    await p.locator('.bolas-do-logo rect').first().waitFor({ timeout: 15000 });
+    await quieta(p);
+    assert.deepEqual(await arredondados(p), [], `${nome}: com os enfeites de Natal, nada arredondado`);
+    assert.deepEqual(erros, [], `${nome}: a Pauta no Natal sem erro na página`);
     await ctx.close();
   }
   // a Pauta, com o topo na Pauta
