@@ -639,8 +639,6 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const regrasDaAtracao = criarRegrasDaAtracao(db);
   // as subpastas da saída de cada atração (#249): o padrão que o card mostra embaixo da saída da arte
   const subpastasDaSaida = criarSubpastasDaSaida(db);
-  /** As pastas de quem vai ao card (#312): as do filme ligado à Produção (o card do filme e o da sessão com o filme,
-      #283), gravadas na tabela dos filmes, com `doFilme` (o projeto é a pasta, como na ficha); senão, as da atração. */
   /** Os caminhos que o PROMeiro conhece fora do cadastro das atrações (#294), para o autocompletar: os digitados à mão
       nos cards e as pastas dos filmes. Só o que está gravado; sem a tabela, nada. */
   const caminhosDosCardsEDosFilmes = () => {
@@ -652,9 +650,15 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       return [];
     }
   };
+  /** As pastas de quem vai ao card (#312): as do filme ligado à Produção, gravadas na tabela dos filmes, com `doFilme`
+      (o projeto é a pasta, como na ficha); senão, as da atração. #390 (ADR 0011): a regra é uma só, aqui (o navegador
+      segue o que vem): as do filme valem no card do próprio filme (o da prévia) e no card cuja atração tem o acervo
+      "do filme" (ou que não tem atração no cadastro). Com o acervo próprio (a Sessão da Tarde) ou sem acervo, ficam as
+      da atração; o filme continua ligado (o pôster). */
   const pastasDaProducao = async (id, daAtracao) => {
-    const filme = producoes.uma(id)?.filmeId;
-    if (filme) {
+    const producao = producoes.uma(id);
+    const filme = producao?.filmeId;
+    if (filme && (producao.daPrevia || !daAtracao || daAtracao.acervo === 'filme')) {
       const p = (await pastasDosFilmes.das([filme]))[filme];
       return { saida: p?.saida ?? '', projeto: p?.projeto ?? '', doFilme: true };
     }
