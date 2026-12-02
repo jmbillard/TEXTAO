@@ -802,8 +802,8 @@
 :root[data-estilo='retro'] *,
 :root[data-estilo='retro'] *::before,
 :root[data-estilo='retro'] *::after { border-radius: 0 !important; }
-/* o raio que mora no SVG (a borda tracejada da área de soltar) também */
-:root[data-estilo='retro'] .soltar-formiga rect { rx: 0; }
+/* o raio que mora no SVG (a borda tracejada da área de soltar e a tampa das bolas dos enfeites, #411) também */
+:root[data-estilo='retro'] :is(.soltar-formiga, .enfeites) rect { rx: 0; }
 /* os ícones no traço reto, sem suavizar */
 :root[data-estilo='retro'] svg { stroke-linecap: square; stroke-linejoin: miter; }
 /* a letra pixel nos títulos, no logo e nas siglas; nos rótulos, a pixel pequena */
@@ -880,7 +880,7 @@
 :root[data-estilo='cyber'] *,
 :root[data-estilo='cyber'] *::before,
 :root[data-estilo='cyber'] *::after { border-radius: 0 !important; }
-:root[data-estilo='cyber'] .soltar-formiga rect { rx: 0; }
+:root[data-estilo='cyber'] :is(.soltar-formiga, .enfeites) rect { rx: 0; }
 :root[data-estilo='cyber'] :where(.prod-bloco, .prod-card, .card-aberto, .botao, .cfg-filtro, .perfil-botao, .segmento, .cadeado-do-texto, .numero-circulado, .etiqueta-do-card, .prod-marcador, .prod-sem-card, .cu-selo, .ficha, .cda-caminho, .prod-mudar) {
   --c: 7px; clip-path: polygon(var(--c) 0, 100% 0, 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, 0 100%, 0 var(--c));
 }
