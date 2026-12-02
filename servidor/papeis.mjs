@@ -39,6 +39,7 @@ const MIGRACAO_DO_PEDIDO = 'pedir-arte-211';
 const MIGRACAO_DA_ESCALA_DA_EDICAO = 'escala-edicao-373';
 /** A migração do #394: o Produtor do design e o Designer IV (se existe) deixam de bater ponto. */
 const MIGRACAO_DO_PONTO = 'sem-ponto-394';
+const MIGRACAO_DO_APROVAR = 'aprovar-roteiro-425';
 
 /**
  * @param db o SQLite do PROMeiro (a tabela papeis é criada aqui; a usuarios, de antes, ganha as colunas do papel)
@@ -235,6 +236,19 @@ export function criarPapeis(db, { env = () => ({}), relogio = () => new Date() }
         }
       }
       q.migrar.run(MIGRACAO_DA_ESCALA_DA_EDICAO, agora());
+    }
+    /* Aprovar roteiro (#425), uma vez só: a permissão nova nasce só no administrador (que pode tudo); a quem mais a
+       direção escolher, o administrador dá na Configuração. Ninguém perde acesso: antes, ninguém aprovava roteiro. No
+       banco novo, o administrador inicial já vem com ela: só marca. */
+    if (!q.migrou.get(MIGRACAO_DO_APROVAR)) {
+      if (!novo) {
+        const p = crus().find((x) => x.id === ADMIN);
+        if (p && !p.permissoes.includes('aprovar-roteiro')) {
+          q.mudarPermissoes.run(JSON.stringify(permissoesLimpas(ADMIN, [...p.permissoes, 'aprovar-roteiro'])), ADMIN);
+          console.log(`[papéis] ${p.nome} ganhou o aprovar roteiro (#425)`);
+        }
+      }
+      q.migrar.run(MIGRACAO_DO_APROVAR, agora());
     }
     /* O ponto (#394), uma vez só: o Produtor do design e o Designer IV (o papel que o administrador criou com esse nome,
        se existe) deixam de bater ponto. Vale também no banco novo (o Produtor do design inicial). Depois, o

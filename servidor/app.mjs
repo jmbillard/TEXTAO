@@ -49,6 +49,8 @@ import { ROTA_PUBLICA, criarAnexos, idDoCaminho, posterPublico } from './anexos.
 import { RecusaDoFilme, criarEdicaoDoFilme, criarHistoricoDosFilmes } from './edicao-do-filme.mjs';
 import { LIMITE_DO_LOTE, POSTERES_POR_LOTE, ROTA_DOS_POSTERES, conferirPosteres, receberPosteres } from './posteres-da-previa.mjs';
 import { criarMudancas } from './mudancas.mjs';
+import { criarAprovacao } from './aprovacao-do-roteiro.mjs';
+import { ehAcaoDaAprovacao, motivoLimpo, paraAprovar, podeNaAprovacao } from '../src/modelo/aprovacao.ts';
 import { RECUPERACAO, ROTA_DO_AVISO, acoesDesde, assinaturaConfere, avisoLigado, estadoDoAviso, enderecoDoAviso, faltasDoAviso, garantirWebhook, lerCorpoDoAviso, listasDoQuadro, quadroDoAviso, segredoDoAviso } from './aviso-do-trello.mjs';
 import { eventosDoAviso, leituraDoAviso } from '../src/modelo/avisoDoTrello.ts';
 import { membroDoTokenDaConfiguracao } from '../src/modelo/autoriaDoTrello.ts';
@@ -723,6 +725,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const campanhas = criarCampanhas(db, { producoes });
   // os comentários do Roteiro escrito no PROMeiro (#192): os fios e os avisos, no SQLite
   const comentarios = criarComentarios(db);
+  // a aprovação do roteiro escrito no PROMeiro (#425): os passos de cada um, no SQLite
+  const aprovacao = criarAprovacao(db);
   // os anexos guardados pelo PROMeiro (#90): o PDF do roteiro do envio e os pôsteres dos filmes, no SQLite (no backup)
   const anexos = criarAnexos(db, { buscar: buscarNoTeable });
   // o histórico das mudanças dos filmes pela ficha (#216): quem mudou o quê e quando, e o pôster de antes
@@ -2196,6 +2200,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   /** Quem tem "escrever nos roteiros da equipe" (#203; antes, a coordenação e o administrador) escreve no Roteiro escrito
       no PROMeiro que vê (#189). Quem não tem papel (a pessoa citada num comentário) não. */
   const coordenaOuAdministra = (eu) => pode(eu, 'escrever-da-equipe');
+  /** Quem aprova roteiros (#425) lê o escrito que já foi mandado para aprovação, também o fechado. */
+  const aprovaEste = (eu, id, estados = null) => pode(eu, 'aprovar-roteiro') && !!(estados ? estados[id] : aprovacao.deUm(id));
 
   /** O que esta pessoa pode fazer com o roteiro: o dono tudo; quem recebeu, ler ou editar; os demais, ler se for de todos.
       O Roteiro escrito no PROMeiro (#189) segue a regra dele (regraDoEscrito), sempre, também com o servidor aberto. */
@@ -2205,7 +2211,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const meu = linha.dono_email === eu.email;
     const parte = meu ? null : q.temAcesso.get(id, eu.email);
     if (linha.escrito) {
-      const r = regraDoEscrito({ autor: meu, convite: parte ? (parte.pode_editar ? 'escrever' : 'ler') : null, visivel: !!linha.publico, coordenaOuAdministra: coordenaOuAdministra(eu) });
+      const r = regraDoEscrito({ autor: meu, convite: parte ? (parte.pode_editar ? 'escrever' : 'ler') : null, visivel: !!linha.publico, coordenaOuAdministra: coordenaOuAdministra(eu), aprovaEsteRoteiro: aprovaEste(eu, id) });
       return { linha, meu, editar: r.escrever, ler: r.ler };
     }
     // revisar o roteiro da fila pede a permissão (#203); quem não tem lê o que leria
@@ -2221,7 +2227,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     // o escrito não entra na fila, nem depois do Enviar: quem está nela é a cópia do último envio (#194)
     if (!escritos) return todas.filter((l) => !l.escrito);
     const forte = coordenaOuAdministra(eu);
-    return todas.filter((l) => l.escrito && regraDoEscrito(conviteDaLinha(l, eu, forte)).ler);
+    const estados = aprovacao.estados();
+    return todas.filter((l) => l.escrito && regraDoEscrito({ ...conviteDaLinha(l, eu, forte), aprovaEsteRoteiro: aprovaEste(eu, l.id, estados) }).ler);
   };
   /** O que a regra do escrito lê de uma linha da lista (o convite de ler ou de escrever, pela linha). */
   const conviteDaLinha = (l, eu, forte) => ({
@@ -2238,6 +2245,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const forte = escritos ? coordenaOuAdministra(eu) : false;
     // os avisos de comentário ainda não vistos (#192): a bolinha na lista de "Roteiros"
     const avisos = escritos ? comentarios.naoVistos(eu.email) : {};
+    // a aprovação dos escritos (#425): o estado na lista (a bolinha do "para aprovar" e do "para corrigir")
+    const estadosDaAprovacao = escritos ? aprovacao.estados() : {};
     // #266: o Novo roteiro em branco (sem título e sem texto) não entra nas listas até a pessoa escrever; quem o
     // começou o tem aberto na folha, e ele some sozinho quando ela sai
     const emBrancoAinda = (l) => l.escrito === 'sendo-escrito' && !tituloLimpo(JSON.parse(l.meta)?.titulo) && emBranco(JSON.parse(l.meta), JSON.parse(q.um.get(l.id)?.doc ?? 'null'));
@@ -2258,7 +2267,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         dono: { nome: l.dono_nome, email: l.dono_email }, publico: !!l.publico, meu: l.dono_email === eu.email,
         compartilhado: !!l.compartilhado,
         podeEditar: l.escrito ? regraDoEscrito(conviteDaLinha(l, eu, forte)).escrever : (aberto || l.dono_email === eu.email || !!l.pode_editar) && pode(eu, 'revisar'),
-        ...(l.escrito ? { escrito: l.escrito, criadoEm: l.criado_em, convidado: l.dono_email !== eu.email && !!l.convidado, ...(avisos[l.id] ? { avisos: avisos[l.id] } : {}) } : {}),
+        ...(l.escrito ? { escrito: l.escrito, criadoEm: l.criado_em, convidado: l.dono_email !== eu.email && !!l.convidado, ...(avisos[l.id] ? { avisos: avisos[l.id] } : {}), ...(estadosDaAprovacao[l.id] ? { aprovacao: estadosDaAprovacao[l.id] } : {}) } : {}),
         // o roteiro da fila que saiu do Enviar (#194): o escrito de onde veio ("escrito no PROMeiro")
         ...(l.escrito_de ? { escritoDe: l.escrito_de } : {}),
         revisadoPor: l.revisado_email ? { nome: l.revisado_nome, email: l.revisado_email } : null,
@@ -2356,6 +2365,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       q.versoesLidas.run(JSON.stringify(versoesLidas(r.meta, r.doc)), id);
       cadastrosDesfaziveis.roteiroMudou(id, JSON.parse(linha.meta)?.programa ?? '', r.meta?.programa ?? '');
       versionar(id, sala.autor ?? { email: linha.dono_email, nome: linha.dono_nome }, meta, doc, '', agora);
+      // #425: o texto do aprovado que mudou volta para aprovação
+      if (doc !== linha.doc) textoDoAprovadoMudou(id, r.doc, sala.autor ?? { email: linha.dono_email, nome: linha.dono_nome });
     }
     const e = cod.createEncoder();
     cod.writeVarUint(e, MSG_GRAVADO);
@@ -2944,6 +2955,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     meu: l.dono_email === eu.email,
     // o Roteiro escrito no PROMeiro (#189): o estado; a regra de quem escreve é a dele, não a do servidor aberto
     ...(l.escrito ? { escrito: l.escrito } : aberto ? { aberto: true } : {}),
+    // a aprovação do escrito (#425): o estado e quem pode aprovar (a faixa da página)
+    ...(l.escrito ? { aprovacao: aprovacao.deUm(l.id), podeAprovar: pode(eu, 'aprovar-roteiro') } : {}),
     // o roteiro da fila que saiu do Enviar (#194): o escrito de onde veio
     ...(l.escrito_de ? { escritoDe: l.escrito_de } : {}),
     // o arquivo que subiu, para baixar de novo
@@ -3223,6 +3236,75 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     }
     if (avisos.length) console.warn(`[trello] ${id}: ${avisos.join(' · ')}`);
     return avisos;
+  }
+
+  /* ---------- a aprovação do roteiro escrito no PROMeiro (#425) ---------- */
+
+  /** O texto do escrito aprovado mudou (a sala ou o PUT): volta para aprovação, por quem mudou. */
+  function textoDoAprovadoMudou(id, doc, quem) {
+    try {
+      if (aprovacao.textoGravado(id, doc, quem)) console.log(`[aprovação] o texto de ${id} mudou depois de aprovado (${quem.email}): voltou para aprovação`);
+    } catch (e) {
+      console.warn(`[aprovação] ${id}: ${e instanceof Error ? e.message : e}`);
+    }
+  }
+
+  /**
+   * A aprovação do roteiro: GET …/roteiros-escritos/<id>/aprovacao → { aprovacao, passos, podeAprovar }; POST
+   * { acao: 'mandar' | 'aprovar' | 'reprovar', motivo? }. Manda quem escreve o roteiro (qualquer redator dele); aprova e
+   * reprova quem tem "aprovar roteiro". Reprovar aceita um motivo, e nada é obrigatório: os comentários presos ao texto
+   * são os de sempre (#192). Neste ticket, aprovar só muda o estado (o nascimento da Produção é o #426).
+   */
+  async function rotaDaAprovacao(req, res, eu, id) {
+    if (!ID_VALIDO.test(id)) return json(res, 400, { erro: 'Identificador inválido.' });
+    const { linha, editar, ler } = acesso(id, eu);
+    if (!linha || !ler) return json(res, 404, { erro: 'Roteiro não encontrado.' });
+    if (!linha.escrito) return json(res, 409, { erro: 'Este roteiro chegou de fora: ele não passa pela aprovação.' });
+    const aprova = pode(eu, 'aprovar-roteiro');
+    if (req.method === 'GET') return json(res, 200, { aprovacao: aprovacao.deUm(id), passos: aprovacao.passos(id), podeAprovar: aprova });
+    if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
+    const corpo = (await lerCorpo(req)) ?? {};
+    const acao = corpo.acao;
+    if (!ehAcaoDaAprovacao(acao)) return json(res, 400, { erro: 'Diga o que fazer: mandar, aprovar ou reprovar.' });
+    if (!podeNaAprovacao(acao, { escreve: editar, aprova })) return json(res, 403, { erro: acao === 'mandar' ? 'Só quem escreve o roteiro o manda para aprovação.' : 'Só quem tem a permissão de aprovar roteiro aprova e reprova.' });
+    const doc = JSON.parse(linha.doc);
+    if (acao === 'mandar' && emBranco(JSON.parse(linha.meta), doc)) return json(res, 409, { erro: 'O roteiro está em branco: escreva antes de mandar para aprovação.' });
+    const feito = aprovacao.agir(id, acao, eu, { doc, motivo: motivoLimpo(corpo.motivo) });
+    if ('erro' in feito) return json(res, 409, { erro: feito.erro, aprovacao: aprovacao.deUm(id) });
+    console.log(`[aprovação] ${eu.email} ${acao === 'mandar' ? 'mandou para aprovação' : acao === 'aprovar' ? 'aprovou' : 'reprovou'} o roteiro ${id}`);
+    return json(res, 200, { aprovacao: feito.aprovacao, podeAprovar: aprova });
+  }
+
+  /** Os roteiros em aprovação que esta pessoa aprova (o "Para aprovar" do Hoje), do que espera há mais tempo ao mais novo. */
+  function paraAprovarNoHoje(eu) {
+    if (!pode(eu, 'aprovar-roteiro')) return [];
+    const estados = aprovacao.estados();
+    const ids = Object.entries(estados).filter(([, e]) => e === 'em-aprovacao').map(([id]) => id);
+    const lista = ids.flatMap((id) => {
+      const { linha, ler } = acesso(id, eu);
+      if (!linha?.escrito || !ler) return [];
+      const meta = JSON.parse(linha.meta);
+      return [{ id, titulo: String(meta?.titulo ?? ''), claquete: String(meta?.claquete ?? ''), atracao: String(meta?.programa ?? ''), praca: String(meta?.praca ?? ''), aprovacao: aprovacao.deUm(id) }];
+    });
+    return paraAprovar(lista);
+  }
+
+  /** Os avisos da aprovação (#425), para a bolinha laranja do caminho dos Roteiros: quantos esperam esta pessoa aprovar
+      e quantos voltaram para ela corrigir (os que ela escreve e dos quais é redatora: a autora, a convidada que escreve
+      e quem já mandou). */
+  function avisosDaAprovacao(eu) {
+    const estados = aprovacao.estados();
+    const mandou = aprovacao.mandadosPor(eu.email);
+    let aprovar = 0;
+    let corrigir = 0;
+    for (const [id, estado] of Object.entries(estados)) {
+      if (estado === 'em-aprovacao' && pode(eu, 'aprovar-roteiro') && acesso(id, eu).ler) aprovar++;
+      if (estado === 'para-corrigir') {
+        const a = acesso(id, eu);
+        if (a.editar && (a.meu || mandou.has(id) || q.temAcesso.get(id, eu.email)?.pode_editar)) corrigir++;
+      }
+    }
+    return { aprovar, corrigir };
   }
 
   /* ---------- o Enviar do Roteiro escrito no PROMeiro (#194) ---------- */
@@ -3849,10 +3931,14 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const enviado = r.trello?.estado === 'enviado' || r.trello?.estado === 'duplicado' || r.trello?.estado === ENVIO_HERDADO ? r.trello : null;
       const producao = producoes.doRoteiro({ roteiro: r.id, card: enviado?.card });
       // o Roteiro sendo escrito (#189) ainda não chegou à fila: o ciclo está no Escrevendo, desde que ele começou
-      const escrito = r.escrito ? { escrito: r.escrito, escritoEm: r.criadoEm ?? null } : {};
+      // #425: a aprovação do escrito (o próprio, ou o de onde a cópia do envio saiu)
+      const doEscrito = r.escrito ? r.id : (r.escritoDe ?? null);
+      const ap = doEscrito ? aprovacao.deUm(doEscrito) : null;
+      const escrito = r.escrito ? { escrito: r.escrito, escritoEm: r.criadoEm ?? null } : ap ? { escrito: 'enviado' } : {};
       const chegouEm = r.escrito === 'sendo-escrito' ? null : (q.chegou.get(r.id)?.criado_em ?? null);
-      const fatos = { chegouEm, enviadoEm: enviado?.em ?? null, producao, dataExibicao: r.meta?.dataExibicao, ...escrito };
-      return { ...r, ciclo: cicloDoRoteiro(fatos, hoje), daArte: producao?.designers ?? [], artes: artesDe(r, producao), producao: producao?.id ?? null };
+      const fatosDaAprovacao = ap ? { aprovacao: { estado: ap.estado, desde: ap.desde, mandouEm: ap.mandou?.em ?? null, reprovouEm: ap.reprovou?.em ?? null, aprovouEm: ap.aprovou?.em ?? null } } : {};
+      const fatos = { chegouEm, enviadoEm: enviado?.em ?? null, producao, dataExibicao: r.meta?.dataExibicao, ...escrito, ...fatosDaAprovacao };
+      return { ...r, ciclo: cicloDoRoteiro(fatos, hoje), daArte: producao?.designers ?? [], artes: artesDe(r, producao), producao: producao?.id ?? null, ...(ap ? { aprovacaoDoEscrito: ap } : {}) };
     };
     // no Redator, os Roteiros sendo escritos no PROMeiro (#189) entram no Escrevendo: os que a pessoa lê, para o
     // administrador; os dela (do autor), para os outros, também sem cadastro de redator (a coordenação, #189)
@@ -3861,7 +3947,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const todos = deTodos([...resumosPara(eu), ...escritos], area, de || 'todos', (await areas.nomesDosCadastros(cadastros))[area]);
       return { area, nome, de: de || 'todos', pessoas: todos.pessoas, roteiros: todos.roteiros.map(comOCiclo) };
     }
-    const meusEscritos = escritos.filter((r) => r.meu);
+    // #425: também os de que a pessoa é redatora sem ser a autora: a convidada que escreve e quem já mandou para aprovação
+    const mandou = area === 'redator' ? aprovacao.mandadosPor(eu.email) : new Set();
+    const meusEscritos = escritos.filter((r) => r.meu || (r.convidado && r.podeEditar) || mandou.has(r.id));
     const daFila = nome ? dosMeusRoteiros(resumosPara(eu), area, nome) : [];
     // o último envio de um Roteiro que a pessoa escreveu (#194) é dela no Redator, também sem o cadastro de redator
     if (area === 'redator') for (const r of resumosPara(eu)) if (r.escritoDe && r.meu && !daFila.some((x) => x.id === r.id)) daFila.push(r);
@@ -3891,6 +3979,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const comentario = escrito ? naoVistos[escrito] : undefined;
       const alteracao = r.producao ? alteracoes[r.producao] : undefined;
       const agora = r.ciclo.passos.find((p) => p.situacao === 'agora');
+      // #425: o reprovado volta para o redator, com a marca "para corrigir": quem reprovou, o motivo e quando
+      const rep = r.ciclo.estado === 'corrigir' ? r.aprovacaoDoEscrito?.reprovou : null;
       return {
         id: r.id,
         escrito,
@@ -3903,6 +3993,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         producao: r.producao ?? null,
         ...(comentario ? { comentario } : {}),
         ...(alteracao ? { alteracao } : {}),
+        ...(rep ? { reprovacao: { quem: { nome: rep.nome, email: rep.email }, texto: rep.motivo, quando: rep.em, n: 1 } } : {}),
       };
     });
     return { redator: nome, ...roteirosDoRedator(naTela) };
@@ -5932,6 +6023,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       for (const [chave, valor] of entradas) preferencias.gravar(eu.email, chave, valor);
       return json(res, 200, { ok: true, preferencias: preferencias.ler(eu.email) });
     }
+    const daAprovacao = /^\/api\/roteiros-escritos\/([^/]+)\/aprovacao$/.exec(caminho);
+    if (daAprovacao) return rotaDaAprovacao(req, res, eu, daAprovacao[1]);
     const doEnviar = /^\/api\/roteiros-escritos\/([^/]+)\/(enviar|envios|ultimo-envio)$/.exec(caminho);
     if (doEnviar?.[2] === 'ultimo-envio') return rotaDoUltimoEnvio(req, res, eu, doEnviar[1]);
     if (doEnviar) return rotaDoEnviar(req, res, eu, doEnviar[1], doEnviar[2]);
@@ -6458,7 +6551,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const abertos = cardsAbertos.abertos(eu.email, [...naTela.map((c) => c.id), ...dosRoteiros]);
       const mudancas = Object.entries(abertos).flatMap(([id, em]) => producoes.mudancasDepoisDe(id, em));
       const mudou = cardsQueMudaram(mudancas, { abertos, eu: { email: eu.email, nomes: [designer ?? '', editor ?? '', eu.nome ?? ''] } });
-      return json(res, 200, { voce: { designer, editor }, meus, chegou, extras, raizes, mudou, ...(daPauta ? { pauta: daPauta } : {}), ...(roteiros ? { roteiros } : {}), ...(coordena ?? {}), ...(daEdicao ?? {}), ...escalaNoHoje, ...precisa });
+      // o Para aprovar (#425): os roteiros em aprovação, para quem aprova
+      const aprovar = pode(eu, 'aprovar-roteiro') ? { paraAprovar: paraAprovarNoHoje(eu) } : {};
+      return json(res, 200, { voce: { designer, editor }, meus, chegou, extras, raizes, mudou, ...aprovar, ...(daPauta ? { pauta: daPauta } : {}), ...(roteiros ? { roteiros } : {}), ...(coordena ?? {}), ...(daEdicao ?? {}), ...escalaNoHoje, ...precisa });
     }
     if (caminho === '/api/producoes/busca') {
       // a busca da tela de produções (#161): para qualquer pessoa logada, ?q=<termo>&pagina=<n, de 0>, no histórico
@@ -7279,7 +7374,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
           .filter(([, , p]) => p)
           .map(([id, n, p]) => [id, { n, claquete: p.claquete ?? '' }]),
       );
-      return json(res, 200, { roteiros: porRoteiro, cards });
+      return json(res, 200, { roteiros: porRoteiro, cards, aprovacao: avisosDaAprovacao(eu) });
     }
     /** As Produções do Roteiro (#248): as ligadas a ele e, sem nenhuma, a do card do envio (a ligação de sempre, como a
         Agenda: a Produção que veio da carga do Teable conhece só o card). */
@@ -7458,6 +7553,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         else q.inserir.run(id, eu.email, eu.nome, publico, meta, doc, nArtes, revisao, r.origem ?? null, agora, agora);
         // as versões da chamada que as artes do roteiro dizem (#120), pela mesma regra do editor
         q.versoesLidas.run(JSON.stringify(versoesLidas(r.meta, r.doc)), id);
+        // #425: o texto do escrito aprovado que mudou (sem a sala) volta para aprovação
+        if (atual?.escrito && !pelaSala && atual.doc !== doc) textoDoAprovadoMudou(id, r.doc, eu);
         if ((meu || !atual) && Array.isArray(r.compartilhadoCom)) {
           const antes = JSON.stringify(q.compartilhadoCom.all(id));
           q.limparCompartilhamento.run(id);

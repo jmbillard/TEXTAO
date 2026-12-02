@@ -16,6 +16,7 @@ vi.mock('../src/dados/armazenamento', () => ({ listarPrevias: () => Promise.reso
 // os avisos de comentário (#192): os roteiros com aviso não visto da pessoa
 // e os da conversa do card (#246): os cards em que chamaram a pessoa
 const avisos = vi.hoisted(() => ({ roteiros: {} as Record<string, { n: number; mencao: boolean }>, cards: {} as Record<string, { n: number; claquete: string }> }));
+vi.mock('../src/dados/eventos', () => ({ ouvirMudancas: () => () => {} }));
 vi.mock('../src/dados/comentarios', () => ({ lerAvisos: () => Promise.resolve({ roteiros: avisos.roteiros, cards: avisos.cards }), ouvirComentarios: () => () => {} }));
 const pedidos = vi.hoisted(() => ({ conversa: [] as string[] }));
 vi.mock('../src/dados/conversaDoCard', () => ({ EVENTO_DOS_AVISOS: 'teste:avisos', pedirConversa: (id: string) => pedidos.conversa.push(id) }));

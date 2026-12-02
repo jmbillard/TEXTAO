@@ -45,7 +45,7 @@
 .trilha-passo { display: inline-flex; align-items: center; gap: 3px; margin-left: 3px; }
 .trilha-passo:first-child { margin-left: 0; }
 .trilha-ciclo i { width: 9px; height: 9px; border-radius: 50%; background: var(--regua-forte); flex: none; }
-.trilha-ciclo i.em-breve, .trilha-ciclo i.fora { background: none; box-shadow: inset 0 0 0 1.2px var(--regua-forte); opacity: 0.7; width: 7px; height: 7px; }
+.trilha-ciclo i.fora, .trilha-ciclo i.pulou { background: none; box-shadow: inset 0 0 0 1.2px var(--regua-forte); opacity: 0.7; width: 7px; height: 7px; }
 .trilha-ciclo i.feito { background: var(--tinta3); }
 .trilha-ciclo i.agora { background: var(--ultra); box-shadow: 0 0 0 3px var(--ultra-suave); }
 .trilha-ciclo u { width: 6px; height: 1.5px; background: var(--regua-forte); text-decoration: none; flex: none; }
@@ -55,6 +55,10 @@
 .estado-nome.e-produzindo { color: var(--ultra); }
 .estado-nome.e-entregue { color: var(--ok); }
 .estado-nome.e-exibido { color: var(--tinta2); }
+/* a aprovação do roteiro (#425): em aprovação na cor da aprovação, para corrigir na da falta, aprovado na do ok */
+.estado-nome.e-aprovacao { color: var(--producao); }
+.estado-nome.e-corrigir { color: var(--falta); }
+.estado-nome.e-aprovado { color: var(--ok); }
 .passos-ciclo, .com-quem { font-size: 12px; line-height: 1.4; color: var(--tinta3); }
 .com-quem { color: var(--tinta2); }
 .passo-ciclo { white-space: nowrap; }
@@ -81,17 +85,13 @@
 /* a lixeira do item (#231), a mesma das fichas da fila: aparece no hover e no foco; no celular, apagar não aparece */
 @media (min-width: 601px) { .ficha.ficha-minha:has(> .ficha-lixo) { grid-template-columns: minmax(0, 2fr) minmax(0, 1.6fr) auto auto; } }
 
-/* quadro: uma coluna por estado; os passos de antes do PROMeiro numa coluna tracejada, "em breve". Na tela que não cabe
-   as cinco colunas, o quadro rola para o lado dentro dele (a página não) */
+/* quadro: uma coluna por estado (no Redator, com o Escrevendo e os três da aprovação, #425). Na tela que não cabe as
+   colunas, o quadro rola para o lado dentro dele (a página não) */
 .quadro-rolar { overflow-x: auto; margin: 0 -24px; padding: 0 24px 8px; }
-.quadro-meus { display: grid; grid-template-columns: 120px repeat(4, minmax(190px, 1fr)); gap: 10px; min-width: 900px; align-items: start; }
+.quadro-meus { display: grid; grid-template-columns: repeat(4, minmax(190px, 1fr)); gap: 10px; min-width: 800px; align-items: start; }
 .coluna-meus { background: var(--neutro); border-radius: 12px; padding: 10px 8px 8px; display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 120px; }
 .coluna-meus h4 { margin: 0 4px 2px; font: 600 11px var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tinta2); display: flex; justify-content: space-between; }
 .coluna-meus h4 span { color: var(--tinta3); letter-spacing: 0; font-weight: 500; }
-.coluna-meus.antes { background: none; border: 1.5px dashed var(--regua-forte); opacity: 0.75; }
-.coluna-meus.antes p { margin: 0 4px; font-size: 12px; line-height: 1.4; color: var(--tinta3); }
-.coluna-meus.antes ol { margin: 0; padding: 0 4px; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: var(--tinta3); }
-.coluna-meus.antes ol li::before { content: '○ '; }
 .cartoes-meus { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .cartao-meu { background: var(--papel); border: 1px solid var(--regua); border-radius: 10px; padding: 9px 10px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .cartao-meu b { font: 600 13px/1.3 var(--mono); overflow-wrap: anywhere; }
@@ -101,7 +101,7 @@
 /* por estado: a faixa do ciclo (quantos em cada estado; um toque mostra só aquele) e a lista agrupada */
 /* a faixa e a frase de ajuda (#238): um bloco só, a frase embaixo com espaço; nada por cima de nada, em nenhuma largura */
 .faixa-do-ciclo { display: flex; flex-direction: column; gap: 10px; }
-.faixa-ciclo { display: grid; grid-template-columns: 1.3fr repeat(4, 1fr); gap: 4px; margin: 0; }
+.faixa-ciclo { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 0; }
 .seg-ciclo {
   border: 0; background: var(--papel); border-radius: 10px; padding: 10px 12px 9px; text-align: left; color: inherit;
   box-shadow: inset 0 0 0 1px var(--regua); display: flex; flex-direction: column; gap: 2px; min-width: 0; transition: box-shadow 0.12s var(--suave);
@@ -110,9 +110,6 @@ button.seg-ciclo:hover { box-shadow: inset 0 0 0 1px var(--regua-forte); }
 .seg-ciclo b { font: 400 26px/1 var(--serifa); }
 /* os rótulos inteiros (#238): quebram a linha entre as palavras, sem corte */
 .seg-ciclo span { font-size: 12px; line-height: 1.3; color: var(--tinta2); overflow-wrap: break-word; }
-.seg-ciclo.antes { background: none; box-shadow: inset 0 0 0 1.5px var(--regua); }
-.seg-ciclo.antes b { color: var(--regua-forte); }
-.seg-ciclo.antes span { color: var(--tinta3); }
 .seg-ciclo[aria-pressed='true'] { box-shadow: inset 0 0 0 1.5px var(--ultra); background: color-mix(in srgb, var(--ultra) 5%, var(--papel)); }
 .seg-ciclo[aria-pressed='true'] b { color: var(--ultra); }
 .faixa-nota { margin: 0; font-size: 12px; color: var(--tinta3); }
@@ -276,11 +273,8 @@ button.seg-ciclo:hover { box-shadow: inset 0 0 0 1px var(--regua-forte); }
   .quadro-rolar { overflow: visible; margin: 0; padding: 0; }
   .quadro-meus { display: flex; flex-direction: column; min-width: 0; }
   .coluna-meus { min-height: 0; }
-  .coluna-meus.antes ol { flex-direction: row; flex-wrap: wrap; gap: 4px 12px; }
   /* a faixa: os de antes numa linha só, por cima dos estados; os estados em três por linha, com os nomes inteiros (#238) */
-  .faixa-ciclo { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .seg-ciclo.antes { grid-column: 1 / -1; flex-direction: row; align-items: baseline; gap: 8px; padding: 7px 12px; }
-  .seg-ciclo.antes b { font-size: 18px; }
+  .faixa-ciclo { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .seg-ciclo { padding: 8px 8px 7px; }
   .seg-ciclo b { font-size: 22px; }
   .seg-ciclo span { font-size: 11px; }
@@ -413,9 +407,9 @@ button.seg-ciclo:hover { box-shadow: inset 0 0 0 1px var(--regua-forte); }
 .meus-vazio { margin: 26px 0; }
 /* o Escrevendo (#189) é o agora de quem escreve: o nome em laranja */
 .estado-nome.e-escrevendo { color: var(--ultra-tinta); }
-/* o quadro e a faixa do Redator têm o Escrevendo antes da aprovação (em breve) */
-.quadro-meus.com-escrevendo { grid-template-columns: minmax(190px, 1fr) 120px repeat(4, minmax(190px, 1fr)); min-width: 1110px; }
-.faixa-ciclo.com-escrevendo { grid-template-columns: 1.3fr repeat(5, 1fr); }
+/* o quadro e a faixa do Redator têm o Escrevendo e os três passos da aprovação (#425) */
+.quadro-meus.com-escrevendo { grid-template-columns: repeat(8, minmax(170px, 1fr)); min-width: 1430px; }
+.faixa-ciclo.com-escrevendo { grid-template-columns: repeat(8, minmax(0, 1fr)); }
 @media (max-width: 600px) {
   .roteiros-acoes { margin-left: 0; }
   /* as quatro abas numa linha só: a linha rola de lado se faltar largura (a página, não), com espaço para o rabisco */
@@ -423,5 +417,5 @@ button.seg-ciclo:hover { box-shadow: inset 0 0 0 1px var(--regua-forte); }
   .abas-cad.abas-roteiros::-webkit-scrollbar { display: none; }
   .abas-cad.abas-roteiros button { padding: 8px 7px; font-size: 14px; white-space: nowrap; flex: none; }
   .quadro-meus.com-escrevendo { min-width: 0; }
-  .faixa-ciclo.com-escrevendo { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .faixa-ciclo.com-escrevendo { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }

@@ -1,6 +1,8 @@
 /* Modelo de dados do roteiro. O corpo é um documento ProseMirror (JSON);
    tudo o que sai para outros departamentos é derivado dele em `exportar.ts`. */
 
+import type { AprovacaoDoRoteiro } from './aprovacao.ts';
+
 export const SCHEMA_VERSION = '1.0';
 
 export type Layout = 'coluna_unica' | 'ilustracao_audio' | 'instrucoes_texto';
@@ -209,6 +211,10 @@ export interface Roteiro {
   escritoDe?: string;
   /** Quem só lê o Roteiro escrito no PROMeiro que nunca teve sala (#194): lê o texto guardado, sem a sala. */
   semSala?: boolean;
+  /** A aprovação do Roteiro escrito no PROMeiro (#425); null sendo escrito e nunca mandado. */
+  aprovacao?: AprovacaoDoRoteiro | null;
+  /** Quem abriu tem a permissão de aprovar roteiro (#425): a faixa da página oferece o Aprovar e o Reprovar. */
+  podeAprovar?: boolean;
 }
 
 export const novoId = (): string =>

@@ -2,25 +2,32 @@
    PROMeiro já sabe (nada do Trello): a chegada à fila, o envio, a Produção e a data da claquete. Puro e compartilhado:
    o servidor diz o estado ("meus roteiros") e o navegador escreve as datas no relógio local, como a agenda mostra.
 
-   Escrevendo → Em aprovação (antes) → Aprovado (antes) → Em revisão → Produzindo → Entregue → Exibido
+   Escrevendo → Em aprovação → Para corrigir → Aprovado → Em revisão → Produzindo → Entregue → Exibido
 
    O Escrevendo vale desde o editor de escrita (#189): o Roteiro escrito no PROMeiro está nele enquanto é **sendo
-   escrito**; no roteiro que chegou de fora, o passo aconteceu fora do PROMeiro ("fora"). Os dois passos de aprovação
-   existem no ciclo, mas são sempre "em breve". Só sintaxe que o Node apaga. */
+   escrito**; no roteiro que chegou de fora, o passo aconteceu fora do PROMeiro ("fora"). Os três passos da aprovação
+   (#425, `modelo/aprovacao.ts`) são só dos escritos no PROMeiro: o que chega de fora foi aprovado antes de entrar
+   ("fora"). O Para corrigir só acontece com a reprovação: o roteiro aprovado de primeira o pula ("pulou"). Só
+   sintaxe que o Node apaga. */
 import type { Etapa } from './producao.ts';
+import type { EstadoDaAprovacao } from './aprovacao.ts';
 
-export type EstadoDoCiclo = 'escrevendo' | 'aprovacao' | 'aprovado' | 'revisao' | 'produzindo' | 'entregue' | 'exibido';
+export type EstadoDoCiclo = 'escrevendo' | 'aprovacao' | 'corrigir' | 'aprovado' | 'revisao' | 'produzindo' | 'entregue' | 'exibido';
 
-/** O ciclo, na ordem; `antes` são os passos de antes do PROMeiro (em breve). */
-export const CICLO: readonly { id: EstadoDoCiclo; nome: string; antes: boolean }[] = [
-  { id: 'escrevendo', nome: 'Escrevendo', antes: false },
-  { id: 'aprovacao', nome: 'Em aprovação', antes: true },
-  { id: 'aprovado', nome: 'Aprovado', antes: true },
-  { id: 'revisao', nome: 'Em revisão', antes: false },
-  { id: 'produzindo', nome: 'Produzindo', antes: false },
-  { id: 'entregue', nome: 'Entregue', antes: false },
-  { id: 'exibido', nome: 'Exibido', antes: false },
+/** O ciclo, na ordem; `aprovacao` são os passos da aprovação do roteiro (#425), só dos escritos no PROMeiro. */
+export const CICLO: readonly { id: EstadoDoCiclo; nome: string; aprovacao: boolean }[] = [
+  { id: 'escrevendo', nome: 'Escrevendo', aprovacao: false },
+  { id: 'aprovacao', nome: 'Em aprovação', aprovacao: true },
+  { id: 'corrigir', nome: 'Para corrigir', aprovacao: true },
+  { id: 'aprovado', nome: 'Aprovado', aprovacao: true },
+  { id: 'revisao', nome: 'Em revisão', aprovacao: false },
+  { id: 'produzindo', nome: 'Produzindo', aprovacao: false },
+  { id: 'entregue', nome: 'Entregue', aprovacao: false },
+  { id: 'exibido', nome: 'Exibido', aprovacao: false },
 ];
+
+/** O estado do ciclo de cada estado da aprovação. */
+const DA_APROVACAO: Record<EstadoDaAprovacao, EstadoDoCiclo> = { 'em-aprovacao': 'aprovacao', 'para-corrigir': 'corrigir', aprovado: 'aprovado' };
 
 /** O que o ciclo lê do roteiro. */
 export interface FatosDoCiclo {
@@ -37,14 +44,18 @@ export interface FatosDoCiclo {
   escrito?: 'sendo-escrito' | 'enviado' | null;
   /** quando o Roteiro escrito no PROMeiro começou (ISO) */
   escritoEm?: string | null;
+  /** a aprovação do roteiro escrito (#425): o estado, desde quando, e quando foi mandado, reprovado e aprovado por
+      último; null sem nenhum passo (o sendo escrito que nunca foi mandado, e o enviado de antes da aprovação) */
+  aprovacao?: { estado: EstadoDaAprovacao; desde: string; mandouEm: string | null; reprovouEm: string | null; aprovouEm: string | null } | null;
 }
 
 export interface PassoDoCiclo {
   id: EstadoDoCiclo;
   nome: string;
-  /** em-breve: de antes do PROMeiro; fora: aconteceu fora do PROMeiro (o Escrevendo do roteiro que chegou de fora);
-      feito: já passou; agora: o estado; depois: ainda não */
-  situacao: 'em-breve' | 'fora' | 'feito' | 'agora' | 'depois';
+  /** fora: aconteceu fora do PROMeiro (o Escrevendo e a aprovação do roteiro que chegou de fora, e a aprovação do
+      escrito enviado antes do #425); pulou: o Para corrigir de quem foi aprovado sem reprovação; feito: já passou;
+      agora: o estado; depois: ainda não */
+  situacao: 'fora' | 'pulou' | 'feito' | 'agora' | 'depois';
   /** quando aconteceu (ISO; no Exibido, a data AAAA-MM-DD); null no passo que não aconteceu ou sem data conhecida */
   quando: string | null;
 }
@@ -57,7 +68,9 @@ export interface CicloDoRoteiro {
 const ehData = (s: unknown): s is string => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
 
 /**
- * O estado e os passos. Escrevendo: o Roteiro escrito no PROMeiro ainda não foi enviado. Em revisão: chegou à fila. Produzindo: foi enviado (com a Produção em Entrada ou Produzindo,
+ * O estado e os passos. Escrevendo: o Roteiro escrito no PROMeiro ainda não foi mandado para aprovação. Em aprovação,
+ * Para corrigir e Aprovado (#425): os passos da aprovação; o em aprovação e o para corrigir valem também depois do
+ * Enviar (o texto mudou depois de aprovado), e o aprovado até o Enviar. Em revisão: chegou à fila. Produzindo: foi enviado (com a Produção em Entrada ou Produzindo,
  * ou ainda sem ela). Entregue: a Produção está Entregue ou arquivada. Exibido: a data da claquete é de antes de hoje.
  * @param hoje o dia de hoje (AAAA-MM-DD), no fuso da casa
  */
@@ -66,9 +79,14 @@ export function cicloDoRoteiro(f: FatosDoCiclo, hoje: string): CicloDoRoteiro {
   const entregue = etapa === 'entregue' || etapa === 'arquivada';
   const exibido = ehData(f.dataExibicao) && f.dataExibicao < hoje;
   const sendoEscrito = f.escrito === 'sendo-escrito';
-  const estado: EstadoDoCiclo = sendoEscrito ? 'escrevendo' : exibido ? 'exibido' : entregue ? 'entregue' : f.enviadoEm || etapa ? 'produzindo' : 'revisao';
+  const ap = f.escrito ? (f.aprovacao ?? null) : null;
+  const naAprovacao = ap && (ap.estado !== 'aprovado' || sendoEscrito) ? DA_APROVACAO[ap.estado] : null;
+  const estado: EstadoDoCiclo = sendoEscrito && !ap ? 'escrevendo' : naAprovacao && (sendoEscrito || !exibido) ? naAprovacao : exibido ? 'exibido' : entregue ? 'entregue' : f.enviadoEm || etapa ? 'produzindo' : 'revisao';
   const quando: Partial<Record<EstadoDoCiclo, string | null>> = {
     escrevendo: f.escritoEm ?? null,
+    aprovacao: ap?.mandouEm ?? null,
+    corrigir: ap?.reprovouEm ?? null,
+    aprovado: ap?.aprovouEm ?? null,
     revisao: f.chegouEm,
     produzindo: f.enviadoEm ?? f.producao?.entradaEm ?? null,
     entregue: entregue ? (f.producao?.entregaEm ?? null) : null,
@@ -76,7 +94,11 @@ export function cicloDoRoteiro(f: FatosDoCiclo, hoje: string): CicloDoRoteiro {
   };
   const k = CICLO.findIndex((c) => c.id === estado);
   const passos = CICLO.map((c, i): PassoDoCiclo => {
-    const situacao = c.antes ? 'em-breve' : c.id === 'escrevendo' && !f.escrito ? 'fora' : i < k ? 'feito' : i === k ? 'agora' : 'depois';
+    // a aprovação do que chegou de fora (ou do escrito enviado antes dela) aconteceu fora do PROMeiro
+    const fora = (c.id === 'escrevendo' && !f.escrito) || (c.aprovacao && !ap && !sendoEscrito);
+    // o Para corrigir que não aconteceu: aprovado de primeira (ou voltou para aprovação sem reprovação)
+    const pulou = c.id === 'corrigir' && i < k && !ap?.reprovouEm;
+    const situacao = fora ? 'fora' : pulou ? 'pulou' : i < k ? 'feito' : i === k ? 'agora' : 'depois';
     return { id: c.id, nome: c.nome, situacao, quando: situacao === 'feito' || situacao === 'agora' ? (quando[c.id] ?? null) : null };
   });
   return { estado, passos };
@@ -88,7 +110,7 @@ const instante = (s: string) => {
 };
 const diaEHora = (d: Date) => `${d.getDate()}/${d.getMonth() + 1}, ${d.getHours()}h${String(d.getMinutes()).padStart(2, '0')}`;
 /** O que cada passo diz antes da data. */
-const VERBO: Partial<Record<EstadoDoCiclo, string>> = { escrevendo: 'começou', revisao: 'chegou', produzindo: 'no Trello', entregue: 'entregue', exibido: 'foi ao ar' };
+const VERBO: Partial<Record<EstadoDoCiclo, string>> = { escrevendo: 'começou', aprovacao: 'mandou para aprovar', corrigir: 'para corrigir', aprovado: 'aprovado', revisao: 'chegou', produzindo: 'no Trello', entregue: 'entregue', exibido: 'foi ao ar' };
 
 /**
  * Os passos que aconteceram, em frases curtas com a data, no relógio local: "chegou 26/11, 9h40", "no Trello 26/11,

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { apelidoDoRoteiro, useApelidos } from '../dados/apelidos';
 import { NomeDaClaquete, versoesDoResumo } from './Apelido';
-import { comecarRoteiro, exibicaoLembrada, guardarOriginal, lembrarExibicao, lerMeusRoteiros, lerRoteirosEscritos, type MeuRoteiro, type MeusRoteiros as Lidos, type Resumo, type RoteirosEscritos } from '../dados/armazenamento';
+import { comecarRoteiro, exibicaoLembrada, permissoesDeQuemUsa, guardarOriginal, lembrarExibicao, lerMeusRoteiros, lerRoteirosEscritos, type MeuRoteiro, type MeusRoteiros as Lidos, type Resumo, type RoteirosEscritos } from '../dados/armazenamento';
 import { EXIBICOES, type AreaDosRoteiros, type Exibicao } from '../modelo/areas';
 import { CICLO, frasesDoCiclo, type CicloDoRoteiro, type EstadoDoCiclo as Estado } from '../modelo/cicloDoRoteiro';
 import { agruparPorDia, LER_ANDAMENTO_MS, type GrupoDia } from './fila';
@@ -131,7 +131,9 @@ function TrilhaDoCiclo({ ciclo }: { ciclo: CicloDoRoteiro }) {
     título (#189). */
 function nomeNaFicha(r: Resumo) {
   const nome = apelidoDoRoteiro(r.id) || r.meta.claquete;
-  const aviso = r.avisos && <BolinhaDeAviso className="aviso-na-ficha" rotulo={r.avisos.mencao ? 'citaram você num comentário' : 'comentário novo no seu roteiro'} />;
+  // a mesma bolinha (#425): o roteiro que espera a pessoa aprovar, ou que voltou para ela corrigir
+  const daAprovacao = r.aprovacao === 'em-aprovacao' && aprovaRoteiro() ? 'para você aprovar' : r.aprovacao === 'para-corrigir' && r.podeEditar ? 'voltou para corrigir' : '';
+  const aviso = r.avisos ? <BolinhaDeAviso className="aviso-na-ficha" rotulo={r.avisos.mencao ? 'citaram você num comentário' : 'comentário novo no seu roteiro'} /> : daAprovacao ? <BolinhaDeAviso className="aviso-na-ficha" rotulo={daAprovacao} /> : null;
   if (nome)
     return (
       <>
@@ -149,6 +151,9 @@ function nomeNaFicha(r: Resumo) {
   );
 }
 
+/** Quem usa aprova roteiros (#425): a bolinha do "para você aprovar". */
+const aprovaRoteiro = () => permissoesDeQuemUsa().includes('aprovar-roteiro');
+
 const nomeDoEstado = (id: Estado) => CICLO.find((c) => c.id === id)?.nome ?? '';
 
 /** A trilha curta do ciclo e o nome do estado. */
@@ -161,10 +166,9 @@ function EstadoDoCiclo({ ciclo }: { ciclo: CicloDoRoteiro }) {
   );
 }
 
-/** Os estados do PROMeiro, um por coluna do quadro e um por grupo da exibição por estado; os da aprovação ficam "em
-    breve", logo depois do Escrevendo (#189). */
-const ESTADOS = CICLO.filter((c) => !c.antes);
-const ANTES = CICLO.filter((c) => c.antes);
+/** Os estados do PROMeiro, um por coluna do quadro e um por grupo da exibição por estado; os da aprovação (#425: Em
+    aprovação, Para corrigir e Aprovado) logo depois do Escrevendo (#189). */
+const ESTADOS = CICLO;
 /** O estado do roteiro no ciclo; o roteiro ainda sem ciclo está na revisão (chegou à fila). */
 const estadoDe = (r: MeuRoteiro): Estado => r.ciclo?.estado ?? 'revisao';
 
@@ -415,9 +419,9 @@ export function MeusRoteiros({ area, topo, aberto, roteiro, abrir, admin = false
   const roteiros = vistos;
   const total = lidos.length;
 
-  // quadro: uma coluna por estado do ciclo; os passos da aprovação numa coluna apagada, "em breve". O Escrevendo (#189)
-  // só no Redator: no Editor, o roteiro chega depois dele
-  const estadosDaArea = ESTADOS.filter((c) => c.id !== 'escrevendo' || area === 'redator');
+  // quadro: uma coluna por estado do ciclo. O Escrevendo (#189) e os da aprovação (#425) só no Redator: no Editor, o
+  // roteiro chega depois deles
+  const estadosDaArea = ESTADOS.filter((c) => (c.id !== 'escrevendo' && !c.aprovacao) || area === 'redator');
   const cartao = (r: MeuRoteiro) => (
     <li key={r.id} className="cartao-meu" data-estado={estadoDe(r)} {...abreCom(r)}>
       <b>{nomeNaFicha(r)}</b>
@@ -436,18 +440,6 @@ export function MeusRoteiros({ area, topo, aberto, roteiro, abrir, admin = false
         {estadosDaArea.map((c) => {
           const deles = doEstado(roteiros, c.id);
           return [
-            // a aprovação, em breve, entre o Escrevendo e a revisão (no Editor, que não tem o Escrevendo, na frente)
-            c.id === 'revisao' && (
-              <section key="antes" className="coluna-meus antes" aria-label="Aprovação, em breve">
-                <h4>Aprovação</h4>
-                <ol>
-                  {ANTES.map((a) => (
-                    <li key={a.id}>{a.nome}</li>
-                  ))}
-                </ol>
-                <p>em breve no PROMeiro</p>
-              </section>
-            ),
             <section key={c.id} className="coluna-meus" data-estado={c.id} aria-label={`${c.nome}, ${plural(deles.length, 'roteiro', 'roteiros')}`}>
               <h4>
                 {c.nome}
@@ -479,10 +471,6 @@ export function MeusRoteiros({ area, topo, aberto, roteiro, abrir, admin = false
       {/* a faixa e a frase de ajuda num bloco só (#238): a frase embaixo, com espaço, sem nada por cima */}
       <div className="faixa-do-ciclo">
       <div className={`faixa-ciclo${area === 'redator' ? ' com-escrevendo' : ''}`}>
-        <span className="seg-ciclo antes" aria-hidden="true">
-          <b>—</b>
-          <span>{ANTES.map((c) => c.nome).join(' · ')} (em breve)</span>
-        </span>
         {estadosDaArea.map((c) => (
           <button key={c.id} type="button" className="seg-ciclo" data-estado={c.id} aria-pressed={soEstado === c.id} onClick={() => setSoEstado((e) => (e === c.id ? null : c.id))}>
             <b>{doEstado(roteiros, c.id).length}</b>
