@@ -9,7 +9,7 @@ import { chaveDeArte } from '../modelo/diferencas';
 import { ROTULO_DA_COLUNA } from '../modelo/producoesPorPraca';
 import { CaixinhaDoDesfazer } from './desfazer';
 import { BolinhaDeEstado, Vazio } from './pecas';
-import { ArtesNoTexto, ForaDoTexto, ItemDoTempo, ListaDeAlteracoes, ListaDoTempo, PessoaNoCard, type ItemDoTempoComAcoes, type PessoaDoCard } from './pecasDoCard';
+import { ArtesNoTexto, ForaDoTexto, ItemDoTempo, ListaDeAlteracoes, ListaDoTempo, MaisArte, PessoaNoCard, type ItemDoTempoComAcoes, type PessoaDoCard } from './pecasDoCard';
 import { Secao } from './ProducaoAberta';
 import { ArteDaProducao, ListaDasArtes, SO_NO_CARD } from './ArteDaProducao';
 import { CaminhosDaArte, CaminhosDoCard } from './CaminhosDaArte';
@@ -235,6 +235,11 @@ export function ArtesDaRevisao({ producao, semProducao, recolhida, alternar, noT
     const nome = comOPrefixo(texto);
     void agir('incluiu a alteração', () => incluirAlteracao(card.id, texto), (l) => [...l, { nome, itens: [nome], feita: false, fogo: 1 }]);
   };
+  // #372: o "+ arte" do card (a arte fora do texto: um QR Code, a proposta da arte), pelo mesmo caminho no servidor
+  const incluirArte = (nome: string) => {
+    const n = nome.trim();
+    if (n) void agir('incluiu a arte', () => mudarArteDaProducao(card.id, n, 'incluir'), (l) => [...l, { nome: n, itens: [n], feita: false, fogo: 1, soNoCard: true }]);
+  };
   const marcar = (a: ArteDoCard, desfazendo = false) => {
     if (desfazendo) setDesfazivel(null);
     else setDesfazivel({ texto: <>{a.feita ? 'Voltou a fazer' : 'Pronta'}: <b>{semOPrefixo(a.nome)}</b></>, desfazer: () => marcar({ ...a, feita: !a.feita }, true), vez: Date.now() });
@@ -326,6 +331,8 @@ export function ArtesDaRevisao({ producao, semProducao, recolhida, alternar, noT
         )}
         {/* #255: a arte apagada do texto pede confirmação antes de sair do card */}
         <ForaDoTexto artes={lida?.foraDoTexto ?? []} tirar={podeMudar ? tirar : undefined} manter={podeMudar ? manter : undefined} />
+        {/* #372: a mesma regra do card aberto: incluir é de quem atribui arte, com a ligação de designer */}
+        {podeMudar && daArte && <MaisArte incluir={incluirArte} />}
       </div>
       <div className="ar-parte" data-parte="alteracoes">
         {parte('Alterações', alteracoes)}
