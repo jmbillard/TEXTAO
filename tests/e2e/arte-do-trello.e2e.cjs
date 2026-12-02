@@ -25,6 +25,7 @@ const { createHmac } = require('node:crypto');
 const { mkdirSync, readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
+const { aprovadoNoBanco } = require('./aprovado.cjs');
 const { checksVerdes } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
@@ -191,6 +192,8 @@ async function principal() {
   assert.equal((await chefe('/roteiros-escritos', { method: 'POST', body: JSON.stringify({ id: ESC, titulo: 'Show da Tarde' }) })).status, 201, 'o escrito');
   const escrito = await (await chefe(`/roteiros/${ESC}`)).json();
   assert.equal((await chefe(`/roteiros/${ESC}`, { method: 'PUT', body: JSON.stringify({ roteiro: { ...escrito, doc: DOC }, nArtes: 2 }) })).status, 200);
+  // #426: só o aprovado vai para a fila pelo Enviar
+  aprovadoNoBanco(s.db, ESC);
   assert.equal((await chefe(`/roteiros-escritos/${ESC}/enviar`, { method: 'POST', body: JSON.stringify({ roteiro: { meta, doc: DOC }, copia: ROT }) })).status, 201, 'o Enviar do escrito');
   s.db.prepare("INSERT OR REPLACE INTO envios (roteiro_id, estado, card_id, url, erro, avisos, em, por_email, por_nome) VALUES (?, 'enviado', ?, ?, NULL, '[]', ?, ?, 'Chefe')").run(ROT, CARD, `https://trello.com/c/${CARD}`, em, CHEFE);
   // o envio foi arrumado no banco depois da carga da subida: começar do zero (#375: o recarregar só roda com o
@@ -424,6 +427,8 @@ async function principal() {
     // #369: o reenvio do escrito, depois de aceitar as sugestões, sai com os nomes inteiros
     {
         const escritoAgora = await (await chefe(`/roteiros/${ESC}`)).json();
+        // #426: só o aprovado vai para a fila pelo Enviar
+        aprovadoNoBanco(s.db, ESC);
         assert.equal((await chefe(`/roteiros-escritos/${ESC}/enviar`, { method: 'POST', body: JSON.stringify({ roteiro: { meta, doc: escritoAgora.doc }, copia: 'rotshow369v2', liberada: false }) })).status, 201, 'o reenvio');
         const reenviado = await (await chefe('/roteiros/rotshow369v2')).json();
         const nomes = [];

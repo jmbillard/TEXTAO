@@ -3,6 +3,7 @@ import { createServer } from 'node:http';
 import { afterEach, describe, expect, it } from 'vitest';
 // @ts-expect-error módulo JS sem tipos
 import { abrirBanco, criarApp } from '../servidor/app.mjs';
+import { aprovadoNoBanco } from './fixtures/aprovado';
 // @ts-expect-error módulo JS sem tipos
 import { TEABLE_FALSO, teableFalso } from './fixtures/teable-falso.mjs';
 // @ts-expect-error módulo JS sem tipos
@@ -76,6 +77,8 @@ async function preparado() {
   };
   const enviar = async (id: string, copia: string, corpo: Record<string, unknown> = {}) => {
     const r = await (await rita(`/api/roteiros/${id}`)).json();
+    // #426: só o aprovado vai para a fila pelo Enviar
+    aprovadoNoBanco(db, id);
     const feito = await rita(`/api/roteiros-escritos/${id}/enviar`, { method: 'POST', body: JSON.stringify({ roteiro: { meta: { ...r.meta, claquete: 'Novela Sinfonia 20/12 SP', programa: 'Sinfonia' }, doc: r.doc }, copia, ...corpo }) });
     expect(feito.status).toBe(201);
     return feito.json();

@@ -25,6 +25,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync, readFileSync, renameSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
+const { aprovadoNoBanco } = require('./aprovado.cjs');
 const { checksVerdes, rolagemNosCantos } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
@@ -523,6 +524,8 @@ async function principal() {
   };
   await salvar(ENVIADO);
   const escrito = await (await chefe(`/roteiros/${ID}`)).json();
+  // #426: só o aprovado vai para a fila pelo Enviar
+  aprovadoNoBanco(s.db, ID);
   const enviou = await chefe(`/roteiros-escritos/${ID}/enviar`, { method: 'POST', body: JSON.stringify({ roteiro: { meta: { ...escrito.meta, claquete: SINFONIA, programa: 'Sinfonia' }, doc: escrito.doc }, copia: 'envio-sinfonia-e2e', motivo: 'primeira' }) });
   assert.equal(enviou.status, 201, 'o Enviar');
   await salvar(VIVO);

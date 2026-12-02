@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { agirNaAprovacao, lerAprovacao } from '../dados/armazenamento';
 import { ouvirMudancas } from '../dados/eventos';
 import { fraseDaIda, NOME_DA_APROVACAO, type AcaoDaAprovacao, type AprovacaoDoRoteiro } from '../modelo/aprovacao';
+import type { ClaqueteConferida } from '../modelo/enviar';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
 import { BolinhaDeEstado } from './pecas';
 import { haQuantoTempo, plural } from './util';
@@ -19,7 +20,7 @@ const BOLINHA = { 'em-aprovacao': 'aprovacao', 'para-corrigir': 'falta', aprovad
 
 /** O estado da aprovação na página: o que o servidor disse, relido quando o roteiro muda, e o agir (mandar, aprovar,
     reprovar), que devolve o erro em texto. */
-export function useAprovacao(id: string, inicial: { aprovacao: AprovacaoDoRoteiro | null; podeAprovar: boolean }, ligado: boolean) {
+export function useAprovacao(id: string, inicial: { aprovacao: AprovacaoDoRoteiro | null; podeAprovar: boolean }, ligado: boolean, avisar?: (texto: string) => void, conferida?: () => ClaqueteConferida | null) {
   const [aprovacao, setAprovacao] = useState(inicial.aprovacao);
   const [podeAprovar, setPodeAprovar] = useState(inicial.podeAprovar);
   const [agindo, setAgindo] = useState<AcaoDaAprovacao | null>(null);
@@ -48,8 +49,11 @@ export function useAprovacao(id: string, inicial: { aprovacao: AprovacaoDoRoteir
       setAgindo(acao);
       setErro('');
       try {
-        const r = await agirNaAprovacao(id, acao, motivo);
+        // #426: no aprovar, a claquete que o Enviar proporia (com as atrações e a pauta deste navegador)
+        const r = await agirNaAprovacao(id, acao, motivo, acao === 'aprovar' ? (conferida?.() ?? null) : null);
         if (vivo.current) setAprovacao(r.aprovacao);
+        // #426: aprovado, a Produção nasceu e o roteiro foi para a fila; o Trello que recusou vira o aviso
+        if (acao === 'aprovar' && avisar) avisar(r.aviso ?? (r.producao ? (r.producao.nova ? 'Aprovado: a Produção entrou na Entrada da arte e no "para escalar" da Pauta.' : 'Aprovado: a versão nova foi para a fila, e o card continua onde está.') : 'Aprovado.'));
         return true;
       } catch (e) {
         if (vivo.current) setErro(e instanceof Error ? e.message : 'O servidor não respondeu.');
@@ -58,7 +62,7 @@ export function useAprovacao(id: string, inicial: { aprovacao: AprovacaoDoRoteir
         if (vivo.current) setAgindo(null);
       }
     },
-    [id],
+    [id, avisar, conferida],
   );
   return { aprovacao, podeAprovar, agir, agindo, erro, limparErro: () => setErro('') };
 }

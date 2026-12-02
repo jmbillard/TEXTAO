@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { afterEach, describe, expect, it } from 'vitest';
 // @ts-expect-error módulo JS sem tipos
 import { abrirBanco, criarApp } from '../servidor/app.mjs';
+import { aprovadoNoBanco } from './fixtures/aprovado';
 // @ts-expect-error módulo JS sem tipos
 import { TEABLE_FALSO, teableFalso } from './fixtures/teable-falso.mjs';
 // @ts-expect-error módulo JS sem tipos
@@ -121,6 +122,8 @@ async function preparado({ noTrello = '', noTeable = '', artes, primeira, escrit
   };
   // o Roteiro escrito no PROMeiro (#194): a fila e o card recebem a cópia de cada envio
   const enviar = async (doc: ReturnType<typeof docCom>, copia: string, liberada?: boolean) => {
+    // #426: só o aprovado vai para a fila pelo Enviar
+    aprovadoNoBanco(db, ROT);
     const r = await chefe(`/api/roteiros-escritos/${ROT}/enviar`, { method: 'POST', body: JSON.stringify({ roteiro: { meta, doc }, copia, ...(liberada === undefined ? {} : { liberada }) }) });
     expect(r.status).toBe(201);
   };

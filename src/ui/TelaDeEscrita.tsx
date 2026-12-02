@@ -31,7 +31,9 @@ import { EnviosDaEscrita, PainelDoEnviar } from './EnviarDaEscrita';
 import { FaixaDaAprovacao, useAprovacao } from './AprovacaoDoRoteiro';
 import { NOME_DA_APROVACAO } from '../modelo/aprovacao';
 import type { EnvioDoEscrito, EnvioFeito } from '../dados/armazenamento';
-import type { ClaqueteConferida } from '../modelo/enviar';
+import { propostaDaClaquete, type ClaqueteConferida } from '../modelo/enviar';
+import { editorDaPauta, programasConhecidos } from '../modelo/vocabularios';
+import { texto as emTexto } from '../modelo/texto';
 import { letraEVersaoDoRoteiro, marcaDaLetraEVersao } from '../modelo/letraEVersao';
 import './escrita.css';
 
@@ -299,16 +301,31 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
     [editor, inicial, meu],
   );
 
-  // a aprovação (#425): a faixa no topo e o Mandar para aprovar no lugar do Enviar. O Enviar (a fila) volta depois de
-  // aprovado (o nascimento da Produção na aprovação é o #426); o escrito enviado antes da aprovação existir segue com ele
+  // a aprovação (#425): a faixa no topo e o Mandar para aprovar no lugar do Enviar. #426: aprovado, o roteiro vai sozinho
+  // para a fila e a Produção nasce; o Enviar fica só para o escrito enviado antes da aprovação existir
   const comServidor = armazenamento.tipo === 'servidor' && !envio;
-  const aprovacao = useAprovacao(inicial.id, { aprovacao: inicial.aprovacao ?? null, podeAprovar: !!inicial.podeAprovar }, comServidor);
+  // #426: o aprovar leva a claquete que o Enviar proporia, com as atrações e a pauta deste navegador (a arte confere na fila)
+  const conferidaDoAprovar = useCallback((): ClaqueteConferida => {
+    const r = roteiroAtual();
+    const p = propostaDaClaquete({ meta: r.meta, doc: r.doc });
+    const tipoPrograma = programasConhecidos().find((x) => x.nome === p.programa)?.tipo;
+    const editor = emTexto(r.meta.editor) || emTexto(editorDaPauta(p.claquete));
+    return { claquete: p.claquete, programa: p.programa, dataExibicao: p.dataExibicao, ...(tipoPrograma ? { tipoPrograma } : {}), ...(editor ? { editor } : {}) };
+  }, [roteiroAtual]);
+  const aprovacao = useAprovacao(inicial.id, { aprovacao: inicial.aprovacao ?? null, podeAprovar: !!inicial.podeAprovar }, comServidor, avisar, conferidaDoAprovar);
   const estadoDaAprovacao = aprovacao.aprovacao?.estado ?? null;
   const deAntesDaAprovacao = estadoDoEscrito === 'enviado' && !aprovacao.aprovacao;
   const podeMandar = escreve && comServidor && (estadoDaAprovacao === 'para-corrigir' || (estadoDaAprovacao === null && !deAntesDaAprovacao));
   const mandar = () => void aprovacao.agir('mandar').then((ok) => ok && avisar(`${tituloParaMostrar(estado.current.meta)} foi para aprovação.`));
   // o Enviar (#194): o botão e o Ctrl+Enter abrem o painel com o roteiro como está agora
-  const podeEnviar = escreve && !!enviar && armazenamento.tipo === 'servidor' && (estadoDaAprovacao === 'aprovado' || deAntesDaAprovacao);
+  const podeEnviar = escreve && !!enviar && armazenamento.tipo === 'servidor' && deAntesDaAprovacao;
+  // #426: a aprovação enviou (a primeira vez ou a versão nova): o escrito fica enviado, e o andamento da arte é relido
+  const aprovadoEm = estadoDaAprovacao === 'aprovado' ? aprovacao.aprovacao?.desde : undefined;
+  useEffect(() => {
+    if (!aprovadoEm) return;
+    setEstadoDoEscrito('enviado');
+    setVezDosEnvios((n) => n + 1);
+  }, [aprovadoEm]);
   const abrirEnviar = useCallback(
     (origem?: HTMLElement | null) => {
       if (!podeEnviar || !liberado) return;
@@ -619,7 +636,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
         <article data-visao={visao} className={`folha-escrita${naFolha ? ' modo-folha' : ''}${vazia ? ' vazia' : ''}${escreve ? '' : ' so-leitura'}${liberado ? '' : ' chegando'}`} aria-label={envio ? 'O último envio do roteiro' : 'Roteiro sendo escrito'} aria-busy={!liberado}>
           <header className="folha-escrita-cabeca">
             <p className="folha-escrita-sobre">
-              Roteiro <span aria-hidden="true">·</span> {estadoDoEscrito !== 'enviado' && estadoDaAprovacao ? NOME_DA_APROVACAO[estadoDaAprovacao].toLowerCase() : estadoDoEscrito === 'enviado' ? <>enviado <span aria-hidden="true">·</span> <span className="folha-escrita-claquete">{meta.claquete}{marcaDaLetraEVersao(letraEVersaoDoRoteiro(meta)) ? ` ${marcaDaLetraEVersao(letraEVersaoDoRoteiro(meta))}` : ''}</span></> : 'sendo escrito'}
+              Roteiro <span aria-hidden="true">·</span> {estadoDaAprovacao && (estadoDoEscrito !== 'enviado' || estadoDaAprovacao !== 'aprovado') ? NOME_DA_APROVACAO[estadoDaAprovacao].toLowerCase() : estadoDoEscrito === 'enviado' ? <>enviado <span aria-hidden="true">·</span> <span className="folha-escrita-claquete">{meta.claquete}{marcaDaLetraEVersao(letraEVersaoDoRoteiro(meta)) ? ` ${marcaDaLetraEVersao(letraEVersaoDoRoteiro(meta))}` : ''}</span></> : 'sendo escrito'}
             </p>
             <textarea
               ref={titulo}

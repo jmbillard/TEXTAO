@@ -322,6 +322,13 @@ function acaoDoEvento(e: EventoDaLinha, itens: string): QuemEAcao | null {
       if (e.campo === 'desfeito') return por('desfez o pedido avulso');
       return null;
     }
+    case 'aprovacao':
+      // a aprovação do roteiro escrito no PROMeiro (#426): a que fez a Produção nascer, o texto mudado depois (volta para
+      // aprovação, e o card fica onde está) e a versão nova aprovada
+      if (e.campo === 'aprovou') return por('aprovou o roteiro');
+      if (e.campo === 'mudou') return por('mudou o texto aprovado: voltou para aprovação');
+      if (e.campo === 'reaprovou') return por(`aprovou a versão nova${e.depois ? ` (${e.depois})` : ''}`);
+      return null;
     case 'editada':
       // o estado da edição da claquete, mudado no card aberto (#233), com o dia da posição na Pauta
       return por(`${ACAO_DA_EDICAO[String(e.depois)] ?? 'mudou a edição'}${e.campo ? ` (a da Pauta de ${diaCurto(e.campo)})` : ''}`);

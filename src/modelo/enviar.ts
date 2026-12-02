@@ -157,6 +157,20 @@ export function propostaDaClaquete({ meta, doc, hoje = new Date(), programa, dat
   return { claquete: codigo && base ? claqueteComAsVersoes(base, codigo) : base, programa: atracao, dataExibicao: data, versoes };
 }
 
+/** A claquete de quando nada a propõe (sem atração, sem data e sem título): a fila pede a de verdade na revisão. */
+export const CLAQUETE_SEM_NADA = 'SEM CLAQUETE';
+
+/**
+ * A claquete conferida sem o painel (#426): o aprovado vai sozinho para a fila, com a claquete que o Enviar proporia
+ * (`propostaDaClaquete`: a da meta no reenvio, ou a atração e a data), e a arte confere na revisão, como num roteiro de
+ * fora. O editor é o da meta, quando ela já tem.
+ */
+export function conferidaSemPainel({ meta, doc, hoje = new Date() }: { meta: Partial<Meta>; doc: NoJSON; hoje?: Date }): ClaqueteConferida {
+  const p = propostaDaClaquete({ meta, doc, hoje });
+  const editor = typeof meta.editor === 'string' ? meta.editor.trim() : '';
+  return { claquete: p.claquete.trim() || CLAQUETE_SEM_NADA, programa: p.programa, dataExibicao: p.dataExibicao, ...(meta.tipoPrograma ? { tipoPrograma: meta.tipoPrograma } : {}), ...(editor ? { editor } : {}), ...(meta.praca ? { praca: meta.praca } : {}) };
+}
+
 /** Um aviso do painel do Enviar: os de "não bate" da fila e o que falta. Só o que `trava` impede o Enviar. */
 export interface AvisoDoEnvio {
   id: 'sem-claquete' | 'sem-atracao' | 'atracao' | 'sem-data' | 'data';
