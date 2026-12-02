@@ -187,6 +187,11 @@ A marca que começa ou termina em ponto, vírgula, dois-pontos, traço ou espaç
 avisa na arte e na marca, para quem revisa acertar; nada se limpa sozinho.
 **Arte feita é riscada** (#343), um padrão só em todo o PROMeiro: a pronta e a que já existe (✓) aparecem riscadas à
 mão na lista da revisão, no card aberto, no Hoje e na marca do texto do roteiro, que acompanha na hora quem marca.
+**Entregue vale como pronto** (#382): o card entregue conta todas as artes como prontas, marcadas ou não, porque a
+equipe muitas vezes arrasta o card para Entregue sem marcar nada. A regra é só da leitura do PROMeiro: entregar não
+marca nada, nem aqui nem no checklist do card no Trello, e o card que sai de Entregue conta de novo o que foi de fato
+marcado. A contagem "N de M prontas" (e o "1/3 artes" curto) aparece só enquanto o card não foi entregue, um contador
+só para o app todo (`contaAsProntas`): no card, na revisão, no Hoje, nas Produções e na Pauta ("Arte OK").
 _Evitar_: GC, letreiro (no código), item
 
 **Artes a produzir**:
@@ -327,8 +332,8 @@ botões das etapas ficam no infinitivo (#302); a linha do tempo continua narrand
 _Evitar_: Peguei, Pegar
 
 **Entregar** (o botão):
-O botão que leva o card para Entregue: na arte, o card vai para a saída da praça (com arte faltando, o aviso com o
-"Entregar assim mesmo"); na edição, marca a claquete como editada (depois, "Desmarcar editada"). No card resumido e no
+O botão que leva o card para Entregue: na arte, o card vai para a saída da praça, sem aviso de arte faltando (#382:
+Entregue vale como pronto); na edição, marca a claquete como editada (depois, "Desmarcar editada"). No card resumido e no
 Hoje é a seta "Entregar →"; no card aberto, o botão escrito.
 _Evitar_: Entreguei, Editei
 
@@ -630,6 +635,11 @@ O que uma pessoa pode fazer no PROMeiro: um nome e as **permissões** marcadas. 
 iniciais são Administrador, **Produtor da edição**, **Produtor do design**, Designer, Redator, Editor e **Convidado**;
 o administrador cria outros ("Designer 4"), renomeia e apaga (quem tinha volta a Convidado). Um papel pode ter um
 **papel de base**. Fica no PROMeiro, não no Teable.
+**Bate ponto** (#383): a marca do papel que diz se quem o tem bate ponto (tem turno com horário). Algumas funções da
+arte não batem ponto (o Designer IV, o Produtor do design, o estagiário): na **escala da arte**, só os dias, e nas
+**diárias**, cada dia trabalhado conta 1 inteiro. A marca fica no papel, e não na pessoa, porque é como a empresa faz
+(e leva o cargo ao Microsoft 365 depois). Os papéis nascem batendo ponto e os de antes seguem batendo; o administrador
+liga e desliga por papel, no editor de Papéis. É do próprio papel: não vem do **papel de base**.
 **O Redator não se mistura** (#326): ninguém é Redator (escrever roteiros) e Editor (editar chamadas), nem Redator e
 Designer (atribuir arte). Nenhum papel junta essas permissões, nem pela base; o Editor e o Designer juntos, sim. Os
 Produtores herdam só os da sua equipe, e o Administrador continua com tudo. Em Configuração › Pessoas e papéis, o
@@ -637,7 +647,7 @@ interruptor e a base que misturariam ficam travados com o motivo, e o servidor r
 fica como está, com quem o tem (nada muda sozinho): a cabeça dele diz "junta Redator e Editor", ele não se dá a mais
 ninguém, e as pessoas dele aparecem no **Precisa de você** (o das Pessoas e o do Hoje) até o administrador escolher um
 papel só ou desligar uma das permissões.
-_Evitar_: perfil, cargo, grupo
+_Evitar_: perfil, cargo (no PROMeiro, o cargo da empresa é o papel), grupo
 
 **Papel de base**:
 O papel de que outro **herda** (#215): "tudo o que o Editor pode, e mais…". O papel que herda tem tudo o que a base
@@ -802,7 +812,7 @@ _Evitar_: MÉDIA, prioridade alta (na tela), urgência
 **Etapa** (da Produção):
 Onde a Produção está no fluxo: **Entrada** → **Produzindo** → **Entregue**, mais **Arquivada**. A **regra da etapa**:
 arquivada vence tudo; entregue (ou o status FINALIZADO) é Entregue; com designer ou status de trabalho, Produzindo;
-senão, Entrada. O status detalhado (aguardando material, em aprovação, pedido de alteração…) não é etapa: é o
+senão, Entrada. A Entregue conta todas as artes como prontas, só na leitura (veja **Arte**, #382). O status detalhado (aguardando material, em aprovação, pedido de alteração…) não é etapa: é o
 **marcador** dentro de Produzindo.
 Pelo **aviso do Trello**, a fonte (ADR 0006, #322), a lista para onde o card foi diz a etapa: as entradas (das praças,
 a reserva, a do VT, a dos filmes) são Entrada; as saídas das praças e a dos entregues, Entregue; qualquer outra lista do
@@ -941,7 +951,9 @@ contam; o plantão conta. A Noite conta no dia em que começou. Sai com duas cas
 peça na escala. Quando nenhum designer da peça tem a escala da arte (o padrão com turno ou uma exceção) em nenhum dia do
 período, é **sem escala**, e não 0 (#366): o 0 é só para quando havia escala (a folga, as férias, o dia fora do padrão,
 ou o período fora do turno). O card mostra "sem escala" como texto de apoio, com os nomes de quem está sem escala no
-title; a API das Produções, que só dá número, dá null. Não fica guardada: mudou a escala, mudam as diárias. A regra é
+title; a API das Produções, que só dá número, dá null. Quem não **bate ponto** (#383, ver **Papel**) não tem horário:
+cada dia que ele trabalha (o do padrão e o do plantão) e que toca o período da peça conta 1 inteiro, sem fração de
+hora; a folga e as férias não contam, e com outros designers vale, em cada dia, a maior fração. Não fica guardada: mudou a escala, mudam as diárias. A regra é
 `diariasDaPeca` (`src/modelo/diarias.ts`).
 _Evitar_: dias corridos, tempo em produção (que é em minutos, do relógio)
 
@@ -949,7 +961,7 @@ _Evitar_: dias corridos, tempo em produção (que é em minutos, do relógio)
 A tela das Produções abertas por etapa, para qualquer designer (ADR 0006, interrogatório de 27/11): um **bloco da
 praça** por praça, cada um com as colunas Entrada · Produzindo · Entregue dentro. No computador, os blocos ficam lado
 a lado na largura toda (#119); no celular, um embaixo do outro. Mudar a etapa (arrastando ou com um botão)
-move o card no Trello; ao marcar Entregue, avisa se falta arte, mas deixa entregar. Se o PROMeiro e o Trello discordam,
+move o card no Trello; ao marcar Entregue, entrega sem aviso de arte faltando (#382: Entregue vale como pronto). Se o PROMeiro e o Trello discordam,
 vale o último que aconteceu, e os dois viram evento na linha do tempo. Cada bloco se recolhe numa coluna estreita, só
 com a sigla e a contagem de cada coluna, e o PROMeiro lembra os recolhidos por pessoa (#113). No máximo 3 praças
 ficam abertas: abrir a quarta fecha a aberta há mais tempo; a fechada mostra o nome na vertical (#159). A pessoa arruma
@@ -1543,7 +1555,10 @@ por cima dele, as **exceções** por data: a **folga** (não trabalha num dia do
 dia vale por cima das férias, e as férias por cima do padrão. Uma função só responde "trabalhou no dia D? em que turno,
 de que hora a que hora?" (`turnoDaArteNoDia`), e é ela que as diárias usam; a Noite começa no dia D e termina 0h30 do
 dia seguinte, e conta no dia em que começou. Fica na Configuração › Arte, guardada no PROMeiro; todos veem, e
-muda quem tem a permissão "escala da arte" (o Produtor do design e o administrador). Não é a **escala da edição**.
+muda quem tem a permissão "escala da arte" (o Produtor do design e o administrador). Quem tem um papel que não **bate
+ponto** (#383, ver **Papel**) tem o padrão só com os dias, sem turno e sem horário; a folga, as férias e o plantão (sem
+turno) continuam, e a troca de turno não existe para ela. Na escala e na Minha escala, o dia dela aparece sem horário
+("trabalha"). Não é a **escala da edição**.
 _Evitar_: escala da edição, pauta (a pauta é o que fazer), plantão (no sentido da edição)
 
 **Versões da chamada** (o código de dia, na pauta):

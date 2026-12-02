@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { artesNaClaquete, diaQueVaiAoAr, resumoDaProducao, type ProducaoNaPauta } from '../src/modelo/pauta';
+import { partesDaProducaoNaPauta } from '../src/modelo/pautaNaSanfona';
 
 /* As artes prontas na claquete da Pauta (o mock-up aprovado: "Entregue · 2 artes prontas"): as marcadas no checklist
    da Produção, a mesma conta da janela do After e do card aberto (#146). */
@@ -15,6 +16,16 @@ describe('as artes prontas da claquete', () => {
     expect(artesNaClaquete(3, 3)).toBe('3/3 artes');
     expect(artesNaClaquete(1, 1)).toBe('1/1 arte');
     expect(artesNaClaquete(null, 0)).toBe('');
+  });
+  it('#382: no card entregue, só as artes, sem a conta (Entregue vale como pronto)', () => {
+    expect(artesNaClaquete(3, 0, 'entregue')).toBe('3 artes');
+    expect(artesNaClaquete(3, 3, 'entregue')).toBe('3 artes');
+    expect(artesNaClaquete(1, 1, 'entregue')).toBe('1 arte');
+    expect(artesNaClaquete(3, 1, 'produzindo')).toBe('1/3 artes');
+  });
+  it('#382: na Pauta, a claquete "Arte OK" (que o servidor conta toda pronta) mostra só as artes', () => {
+    const entregue: ProducaoNaPauta = { ...p(3, 3), etapa: 'entregue', designers: ['Lia Moraes'], praca: 'SP' };
+    expect(partesDaProducaoNaPauta([entregue])).toEqual({ etapa: 'entregue', partes: ['3 artes', 'Lia Moraes', 'SP'] });
   });
   it('o resumo soma as prontas das praças, sem passar das artes de cada uma', () => {
     expect(resumoDaProducao([p(2, 1), p(1, 1)])).toMatchObject({ artes: 3, prontas: 2 });

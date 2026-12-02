@@ -143,7 +143,7 @@ import { demandasQueEntram } from '../src/modelo/colarDaPlanilha.ts';
 import { conferirHorarios, horariosArrumados, horariosDaConfiguracao } from '../src/modelo/horariosDoCartao.ts';
 import { criarAndamento } from './andamento.mjs';
 import { administradoresSalvos } from '../src/modelo/pessoas.ts';
-import { ADMIN, CONVIDADO, PERMISSOES, PRODUTOR_DA_EDICAO, pode, podeMexerNaArte, podeTirarAMarca, recusaDaClaquete, recusaDaPraca } from '../src/modelo/papeis.ts';
+import { ADMIN, CONVIDADO, PERMISSOES, PRODUTOR_DA_EDICAO, pode, podeMexerNaArte, podeTirarAMarca, recusaDaClaquete, recusaDaPraca, semPontoDe } from '../src/modelo/papeis.ts';
 import { CABECALHO_DO_VER_COMO, papeisParaVer, papelVisto, permissoesVistas } from '../src/modelo/verComo.ts';
 import { criarPapeis } from './papeis.mjs';
 import { areasDaPessoa, areaDeEntrada } from '../src/modelo/areas.ts';
@@ -3754,7 +3754,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const hoje = diaEmSaoPaulo(Date.now());
     const todos = comAsVersoesDeTodos(producoes.naTela(new Date(`${hoje}T00:00:00-03:00`).toISOString(), atracaoDaClaquete));
     const daArte = pessoasDaArte().map((p) => ({ email: p.email, nome: pessoas.designerDoEmail(p.email)?.nome ?? p.nome }));
-    const equipe = equipeDoDia(daArte, todos, { dia: hoje, escala: escalaDaArte.escala(hoje, hoje), turnos: turnosDaConfiguracao(configuracao.valores(), 'arte'), eu: eu.email });
+    const equipe = equipeDoDia(daArte, todos, { dia: hoje, escala: escalaDaArteComPonto(hoje, hoje), turnos: turnosDaConfiguracao(configuracao.valores(), 'arte'), eu: eu.email });
     const designers = pessoas
       .designersAtivos()
       .map((d) => d.nome)
@@ -3902,7 +3902,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const dias = diasDaMinhaEscala(diaEmSaoPaulo(Date.now()));
     const minhas = [];
     if (pode(eu, 'producoes') && pessoasDaArte().some((p) => p.email === eu.email)) {
-      const daArte = escalaDaArte.escala(dias[0], dias.at(-1));
+      const daArte = escalaDaArteComPonto(dias[0], dias.at(-1));
       const turnos = turnosDaConfiguracao(configuracao.valores(), 'arte');
       const m = minhaEscala(dias.map((dia) => diaDaArte(turnoDaArteNoDia(eu.email, dia, daArte, turnos), dia)));
       if (m) minhas.push({ equipe: 'arte', ...m });
@@ -3929,7 +3929,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const semana = segundaDaSemana(busca.get('semana') ?? '');
     const dias = diasDaSemana(semana);
     if (equipe === 'arte') {
-      const daArte = escalaDaArte.escala(dias[0], dias[6]);
+      const daArte = escalaDaArteComPonto(dias[0], dias[6]);
       const turnos = turnosDaConfiguracao(configuracao.valores(), 'arte');
       const pessoasDaEscala = pessoasDaArte().map((p) => ({ email: p.email, nome: pessoas.designerDoEmail(p.email)?.nome ?? p.nome }));
       const linhas = ordemDaEquipe(pessoasDaEscala, (p) => p.email === eu.email).map((p) => ({ nome: p.nome, voce: p.email === eu.email, dias: dias.map((dia) => diaDaArte(turnoDaArteNoDia(p.email, dia, daArte, turnos), dia)) }));
@@ -3967,6 +3967,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     });
   }
 
+  /** Quem não bate ponto (#383): os e-mails das pessoas cujo papel tem a marca desligada. */
+  const semPontoDaArte = () => semPontoDe(papeis.pessoas(), papeis.papeis());
+  /** A escala da arte do período (`escalaDaArte.escala`) com quem não bate ponto (#383): essas pessoas têm só os dias. */
+  const escalaDaArteComPonto = (de, ate, semPonto = semPontoDaArte()) => ({ ...escalaDaArte.escala(de, ate), semPonto });
+
   /** As pessoas da arte (#224): o papel Designer ou um que herda dele, com o nome (o da ligação, ou o do cadastro), pelo
       nome. A escala da arte e A equipe hoje do Hoje (#274) leem daqui. */
   function pessoasDaArte() {
@@ -3995,13 +4000,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
       const semana = segundaDaSemana(busca.get('semana') ?? '');
       const dias = diasDaSemana(semana);
-      return json(res, 200, { semana, pessoas: daArte(), turnos, ...escalaDaArte.escala(dias[0], dias[6]), podeMudar });
+      return json(res, 200, { semana, pessoas: daArte(), turnos, ...escalaDaArteComPonto(dias[0], dias[6]), podeMudar });
     }
     if (caminho === '/api/escala-da-arte/dia') {
       if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
       const dia = busca.get('dia') ?? '';
       if (diaOuHoje(dia, '') !== dia) return json(res, 400, { erro: 'Falta o dia (AAAA-MM-DD).' });
-      return json(res, 200, turnoDaArteNoDia(busca.get('email') ?? '', dia, escalaDaArte.escala(dia, dia), turnos));
+      return json(res, 200, turnoDaArteNoDia(busca.get('email') ?? '', dia, escalaDaArteComPonto(dia, dia), turnos));
     }
     if (!podeMudar) return json(res, 403, { erro: 'Quem não tem a permissão da escala da arte não muda a escala.' });
     const daPessoaDaArte = (email) => daArte().find((p) => p.email === String(email ?? '').trim().toLowerCase());
@@ -4013,10 +4018,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
       const pessoa = daPessoaDaArte(corpo.email);
       if (!pessoa) return json(res, 404, { erro: 'Essa pessoa não é da arte (o papel Designer ou o Produtor do design).' });
-      const r = padraoDoPedido(corpo, turnos);
+      const r = padraoDoPedido(corpo, turnos, { semPonto: semPontoDaArte().includes(pessoa.email) });
       if ('erro' in r) return json(res, 400, { erro: r.erro });
       const { antes, depois } = escalaDaArte.mudarPadrao(pessoa.email, r.padrao, eu.email);
-      const texto = (p) => (p?.turno ? `${nomeDoTurno(p.turno)}, ${diasEscritos(p.dias)}` : 'sem padrão');
+      // #383: quem não bate ponto tem só os dias
+      const texto = (p) => (p?.turno ? `${nomeDoTurno(p.turno)}, ${diasEscritos(p.dias)}` : p?.dias?.length && semPontoDaArte().includes(pessoa.email) ? diasEscritos(p.dias) : 'sem padrão');
       if (texto(antes) !== texto(depois)) configuracao.anotar([{ oque: `Escala da arte · ${pessoa.nome}`, antes: texto(antes), depois: texto(depois) }], { por: eu.email });
       return json(res, 200, { padrao: depois, antes });
     }
@@ -4028,7 +4034,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
       const pessoa = daPessoaDaArte(corpo.email);
       if (!pessoa) return json(res, 404, { erro: 'Essa pessoa não é da arte (o papel Designer ou o Produtor do design).' });
-      const r = excecaoDoPedido(corpo, turnos);
+      const r = excecaoDoPedido(corpo, turnos, { semPonto: semPontoDaArte().includes(pessoa.email) });
       if ('erro' in r) return json(res, 400, { erro: r.erro });
       const feito = escalaDaArte.marcar(pessoa.email, r.excecao, eu.email);
       configuracao.anotar([{ oque: `Escala da arte · ${pessoa.nome}`, antes: '—', depois: escrita(feito.excecao) }], { por: eu.email });
@@ -4842,7 +4848,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   /**
    * Os papéis (#203), na Configuração, só para administradores. GET: os papéis, cada um com as permissões e quantas
    * pessoas têm. POST { acao }: "criar" { nome, permissoes? }, "renomear" { papel, nome }, "permissao" { papel,
-   * permissao, liga }, "base" { papel, base } (o papel de base, #215: null tira) e "apagar" { papel } (os fixos e a
+   * permissao, liga }, "base" { papel, base } (o papel de base, #215: null tira), "ponto" { papel, liga } (a marca "bate
+   * ponto", #383) e "apagar" { papel } (os fixos e a
    * base de outro não saem; quem tinha volta a esperar como Convidado). Cada um
    * vale na hora para todo mundo e entra no histórico. Responde { papeis, papel? }.
    */
@@ -4857,6 +4864,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (acao === 'criar') {
         papel = papeis.criar({ nome: corpo.nome, permissoes: corpo.permissoes, herda: corpo.base ?? null }, eu.email);
         anotarNosPapeis(eu, papel.nome, '—', 'criado');
+      } else if (acao === 'ponto') {
+        // #383: a marca "bate ponto" do papel
+        const r = papeis.mudarPonto(id, corpo.liga === true);
+        papel = r.papel;
+        if (r.antes !== papel.batePonto) anotarNosPapeis(eu, `${papel.nome} · bate ponto`, r.antes ? 'bate ponto' : 'sem ponto', papel.batePonto ? 'bate ponto' : 'sem ponto');
       } else if (acao === 'renomear') {
         const r = papeis.renomear(id, corpo.nome);
         papel = r.papel;
@@ -6017,8 +6029,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       return json(res, 403, { erro: 'Quem não tem a permissão de atribuir arte não mexe nas Produções.' });
     if (caminho === '/api/producoes/etapa') {
       // pegar, voltar para a Entrada (#110) e entregar (#111), para quem está ligado a um designer: { producao, etapa
-      // (produzindo, entrada ou entregue), assimMesmo }. Entregar com arte faltando, sem assimMesmo, devolve as que
-      // faltam e nada muda. Escreve no Trello (o membro do card, mover de lista), nunca lê; nada vai ao Teable
+      // (produzindo, entrada ou entregue) }. Entregar não confere as artes (#382: Entregue vale como pronto). Escreve no
+      // Trello (o membro do card, mover de lista), nunca lê; nada vai ao Teable
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
       const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
       // a praça (#203): mexer na Produção vale só nas praças da pessoa
@@ -6026,7 +6038,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (naPraca) return json(res, 403, { erro: naPraca });
       const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
       const aTela = (id) => comAsVersoes(producoes.umaNaTela(id, (claquete) => atracaoPelaClaquete(claquete, programas, pracas)));
-      const r = await etapaDaProducao.mudar({ producao: corpo.producao, etapa: corpo.etapa, assimMesmo: corpo.assimMesmo === true }, { trello, pracas, email: eu.email, designer: pessoas.designerDoEmail(eu.email), aTela });
+      const r = await etapaDaProducao.mudar({ producao: corpo.producao, etapa: corpo.etapa }, { trello, pracas, email: eu.email, designer: pessoas.designerDoEmail(eu.email), aTela });
       // as automáticas da arte (#237): a Entregue tira o "Em aprovação"
       if (r.status === 200 && r.corpo.feito) await sincronizarAutomaticas(String(corpo.producao));
       return json(res, r.status, r.corpo);
@@ -7296,13 +7308,14 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     for (const p of papeis.pessoas().filter((x) => ehDaArte(x.papel, todos)))
       for (const nome of [pessoas.designerDoEmail(p.email)?.nome, nomeDaPessoa(p.email), p.nome]) if (nome && !emailDe.has(nomeComparavel(nome))) emailDe.set(nomeComparavel(nome), p.email);
     const turnos = turnosDaConfiguracao(configuracao.valores(), 'arte');
+    const semPonto = semPontoDaArte();
     const umDia = (iso) => diaEmSaoPaulo(Date.parse(iso));
     return ({ producao, eventos }, { pegouEm, entregueEm }) => {
       const daArte = designersDaPeca(producao, eventos).filter((n) => emailDe.has(nomeComparavel(n)));
       const designers = [...new Set(daArte.map((n) => emailDe.get(nomeComparavel(n))))];
       if (!pegouEm || !designers.length) return null;
       const ate = entregueEm ?? agora.toISOString();
-      const valor = diariasDaPeca({ pegouEm, entregueEm, agora: agora.toISOString(), designers, escala: escalaDaArte.escala(diaVizinho(umDia(pegouEm), -1), umDia(ate)), turnos });
+      const valor = diariasDaPeca({ pegouEm, entregueEm, agora: agora.toISOString(), designers, escala: escalaDaArteComPonto(diaVizinho(umDia(pegouEm), -1), umDia(ate), semPonto), turnos });
       if (valor === null) return null;
       return valor === SEM_ESCALA ? { valor, semEscala: [...new Set(daArte)] } : { valor };
     };

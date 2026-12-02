@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { MinimapaComJanela } from './Minimapa';
 import type { CardDaCampanha } from '../dados/armazenamento';
+import { contaAsProntas } from '../modelo/alteracoes';
 import { barraDaPeca, cargaPorDia, diaDaSemana, diaMais, diasDaLinhaDoTempo, ehAtrasada, gruposDoGantt, type AgrupamentoDoGantt, type BarraDaPeca, type EscalaDoGantt, type EscolhaDoGantt, type GrupoDoGantt, type PapelNoGantt } from '../modelo/ganttDaCampanha';
 import { ROTULO_DA_COLUNA } from '../modelo/producoesPorPraca';
 import { diaComASemana } from '../modelo/prazo';
@@ -341,7 +342,9 @@ function LinhaDaPeca({ p, b, i, n, agora, sub, comAvatar, abrir }: { p: CardDaCa
       {dirOuEsq && p.artes.aProduzir ? (
         <span className={`gantt-rotulo${longe + 4 <= n - 1 ? ' dir' : ' esq'}`} style={{ ...dirOuEsq, '--i': atraso } as CSSProperties} aria-hidden="true">
           <Icone nome="arte" tam={12} traco={2} />
-          {p.artes.entregues}/{p.artes.aProduzir}
+          {/* #382: a contagem só em produção; na entregue, só as artes */}
+          {contaAsProntas(p.etapa) && `${p.artes.entregues}/`}
+          {p.artes.aProduzir}
         </span>
       ) : null}
     </div>

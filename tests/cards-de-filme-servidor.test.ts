@@ -192,7 +192,7 @@ describe('os cards de filme nas Produções (#239)', () => {
     expect(trello.pedidos.some((p) => p.metodo === 'POST' && p.caminho === `/cards/${cards[1].id}/idMembers` && p.consulta.value === 'membroCaio')).toBe(true);
     await app.lerOsCardsDeFilme();
     expect((await doCard(MAGO.slice(0, 30)))[0]).toMatchObject({ etapa: 'produzindo', designers: ['Caio Prates'] });
-    const entregar = await caio('/api/producoes/etapa', { method: 'POST', body: JSON.stringify({ producao: mago.id, etapa: 'entregue', assimMesmo: true }) });
+    const entregar = await caio('/api/producoes/etapa', { method: 'POST', body: JSON.stringify({ producao: mago.id, etapa: 'entregue' }) });
     expect(entregar.status).toBe(200);
     expect(cards[1].idList).toBe('saidaSP');
     // fora da lista dos filmes, o card é lido pelo id e continua Entregue
