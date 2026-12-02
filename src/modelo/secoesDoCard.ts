@@ -4,9 +4,10 @@
    Regra pura, sem rede; só sintaxe que o Node apaga (o servidor confere a preferência com ela). */
 
 export type FuncaoNoCard = 'designer' | 'editor';
-export type SecaoDoCard = 'artes' | 'alteracoes' | 'anexos' | 'caminhos' | 'roteiro' | 'edicao' | 'descricao' | 'tempo';
+/** #408: 'texto', o texto do roteiro no celular (a seção que recolhe no topo do card; começa recolhida) */
+export type SecaoDoCard = 'artes' | 'alteracoes' | 'anexos' | 'caminhos' | 'roteiro' | 'edicao' | 'descricao' | 'tempo' | 'texto';
 
-export const SECOES_DO_CARD: readonly SecaoDoCard[] = ['artes', 'alteracoes', 'anexos', 'caminhos', 'roteiro', 'edicao', 'descricao', 'tempo'];
+export const SECOES_DO_CARD: readonly SecaoDoCard[] = ['artes', 'alteracoes', 'anexos', 'caminhos', 'roteiro', 'edicao', 'descricao', 'tempo', 'texto'];
 const FUNCOES: readonly FuncaoNoCard[] = ['designer', 'editor'];
 
 /** A preferência da pessoa: { designer: { artes: false, … }, editor: { … } }. */

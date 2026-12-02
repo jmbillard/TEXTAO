@@ -40,7 +40,12 @@ import {
   type RespostaDoCardAberto,
   mudarCaminhoDoCard,
   mudarDescricaoDoCard,
+  lerTextoDoCard,
+  type TextoDoCard,
 } from '../dados/armazenamento';
+import { TextoDoRoteiroNoCard, resumoDoTexto } from './TextoDoCard';
+import { useArteAcesa } from './arteAcesa';
+import { useTelaDeCelular } from './faixa';
 import { NomeDaClaquete, versoesDoCard } from './Apelido';
 import { CardAberto, FecharOCardAberto } from './CardAberto';
 import { CaixinhaDoDesfazer, PRAZO_DO_DESFAZER } from './desfazer';
@@ -75,7 +80,6 @@ import { ajusteCom, caminhosVazios, type QualCaminho, type SubpastaDaSaida } fro
 import { ondeVaiOTituloDoTexto } from '../modelo/exportar';
 import { AnexosDoCard } from './AnexosDoCard';
 import { DescricaoDoCard } from './DescricaoDoCard';
-import { primeiraLinha } from '../editor/descricao';
 import { LADO, PRINCIPAL, type FuncaoNoCard, type SecaoDoCard } from '../modelo/secoesDoCard';
 import { lerVersoes } from '../modelo/pauta';
 import { sufixoDasVersoes, type VersoesDaChamada } from '../modelo/versoesDoRoteiro';
@@ -218,6 +222,9 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   const [lida, setLida] = useState<Lida | null>(inicial);
   const [cardLocal, setCardLocal] = useState<CardDaProducao | null>(null);
   const card = cardLocal ?? daTela ?? lida?.card ?? null;
+  // #408: a arte acesa entre a lista do card e o texto do roteiro
+  const raiz = useRef<HTMLDivElement>(null);
+  useArteAcesa(raiz, !!card);
   const [erro, setErro] = useState('');
   const [recusa, setRecusa] = useState('');
   const [menu, setMenu] = useState<Menu>(null);
@@ -262,6 +269,10 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   }, [desfazivel]); // eslint-disable-line react-hooks/exhaustive-deps
   // o estado da edição mudado aqui, antes de a leitura voltar ("dia|claquete" → estado)
   const [marcadas, setMarcadas] = useState<ReadonlyMap<string, EstadoDaEdicao>>(new Map());
+  // #408 (a C do #409): o texto do roteiro ligado, à esquerda do card (no celular, a seção no topo); null sem ele
+  // (undefined: lendo; com o Roteiro ligado, o card já abre no arranjo do texto, na largura certa)
+  const [textoLido, setTexto] = useState<TextoDoCard | null | undefined>(undefined);
+  const celular = useTelaDeCelular();
   const funcao: FuncaoNoCard = funcaoDeQuemUsa();
   const [abertas, setAbertas] = useState(() => secoesDoCardAbertas(funcao));
   const cardAgora = useRef(card);
@@ -290,6 +301,15 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
     marcarCardAberto(producao);
     return () => marcarCardAberto(producao);
   }, [producao]);
+  const lerOTexto = () =>
+    lerTextoDoCard(producao).then(
+      (t) => setTexto(t.roteiro && t.doc ? t : null),
+      () => setTexto((x) => x ?? null),
+    );
+  useEffect(() => {
+    void lerOTexto();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [producao, lida?.roteiro?.em, lida?.roteiro?.versao]);
   useEffect(() => {
     let vivo = true;
     lerProducaoAberta(producao).then(
@@ -310,6 +330,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   const pedidosEmCurso = useRef(0);
   useAoMudar(armazenamento.tipo === 'servidor' ? { producoes: producao } : null, () => {
     const vez = ultimoPedido.current;
+    void lerOTexto();
     lerProducaoAberta(producao).then(
       (l) => vez === ultimoPedido.current && !pedidosEmCurso.current && setLida(l),
       () => {},
@@ -695,6 +716,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   const livres = (lida?.designersAtivos ?? []).filter((d) => !card.designers.some((x) => nomeComparavel(x) === nomeComparavel(d)));
   // #408: com o designer que nenhum evento pôs (o da carga do Teable)
   const itensDoTempo = lida ? linhaDoTempoDaProducaoAberta(lida, card) : [];
+  // o texto do roteiro (#408): o lido, ou, enquanto lê, o lugar dele quando a Produção tem o Roteiro ligado
+  const texto: TextoDoCard | null = textoLido ?? (textoLido === undefined && lida?.roteiro ? { roteiro: '' } : null);
   const podeCampanhas = !!lida?.podeLigarCampanhas && armazenamento.tipo === 'servidor';
   const campanhasDoCard = card.campanhas ?? [];
   const paraLigar = campanhasParaLigar(lida?.todasAsCampanhas ?? [], campanhasDoCard);
@@ -746,7 +769,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   const tituloDasArtes = ondeVaiOTituloDoTexto(card.etapa, lida?.roteiro?.artesDoTexto);
 
   /* ---------- as seções ---------- */
-  const secoes: Record<Exclude<SecaoDoCard, 'tempo'>, () => ReactNode> = {
+  const secoes: Record<Exclude<SecaoDoCard, 'tempo' | 'texto'>, () => ReactNode> = {
     artes: () => (
       <Secao
         id="artes"
@@ -878,6 +901,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
     // #349: o Roteiro numa linha só ("Camilla · 27/11") e o "Ver", que abre o roteiro (o PDF que chegou à fila abre como
     // o original); o roteiro não aparece também nos Anexos
     roteiro: () => {
+      // #408: com o texto do roteiro no card, o "Roteiro · Ver" sai (o redator e o "abrir a revisão" ficam no pé do texto)
+      if (texto) return null;
       const verORoteiro = hashDoRoteiro ? (
         <a className="botao cu-ver-roteiro" href={hashDoRoteiro} title="Ver o roteiro" aria-label="Ver o roteiro">
           Ver
@@ -927,10 +952,20 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
             </BotaoDeIncluir>
           </div>
         ) : null;
+      // #408 (o #409): a Descrição em destaque, no bloco próprio (o fundo levemente tingido, o rótulo, o "editar" e o
+      // texto maior); sem faixa na borda, e sem recolher
       return (
-        <Secao id="descricao" titulo="Descrição" resumo={primeiraLinha(texto) || 'sem descrição'} aberta={abertas.has('descricao')} alternar={() => alternar('descricao')}>
+        <section className="cu-descricao-destaque" data-secao="descricao" aria-labelledby="cu-rotulo-descricao">
+          <div className="cu-descricao-cabeca">
+            <h3 id="cu-rotulo-descricao">Descrição</h3>
+            {podeAlteracao && (
+              <button type="button" className="botao-texto cu-descricao-editar" onClick={(e) => e.currentTarget.closest('.cu-descricao-destaque')?.querySelector<HTMLElement>('.cu-descricao-texto')?.focus()}>
+                editar
+              </button>
+            )}
+          </div>
           <DescricaoDoCard valor={texto} salvar={podeAlteracao ? salvarDescricao : undefined} focar={escrevendoDescricao} />
-        </Secao>
+        </section>
       );
     },
   };
@@ -1152,9 +1187,28 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   );
 
   const tempoAberto = abertas.has('tempo');
+  /* #403: a linha do tempo nova (a E do #400), recolhida de início; recolhida, só a última ação. #408: com o texto do
+     roteiro, embaixo dele */
+  const linhaDoTempo = <LinhaDoTempoDoCard id="tempo" itens={itensDoTempo} aberta={tempoAberto} alternar={() => alternar('tempo')} pessoa={(n) => pessoaDe(n, '')} />;
+  /** #408: o texto do roteiro, com o redator e o "abrir a revisão" no pé */
+  const caixaDoTexto = (titulo: boolean) =>
+    texto && (
+      <TextoDoRoteiroNoCard
+        producao={card.id}
+        texto={texto}
+        titulo={titulo}
+        revisao={hashDoRoteiro || undefined}
+        pe={
+          <>
+            <span className="cu-texto-quem">Redator</span>
+            {card.redator ? <span className="cu-pessoas">{pessoa(card.redator, 'Redator')}</span> : <Vazio pequeno como="span">sem redator</Vazio>}
+          </>
+        }
+      />
+    );
 
   return (
-    <div className="pa cu" data-producao={card.id} data-funcao={funcao} onKeyDown={escDoMenu}>
+    <div className={`pa cu${texto ? ' com-texto' : ''}`} ref={raiz} data-producao={card.id} data-funcao={funcao} onKeyDown={escDoMenu}>
       <header className="cu-cabeca">
         <span className="cu-sobre" data-etapa={status.etapa}>
           {status.pode ? (
@@ -1300,20 +1354,33 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
         </p>
       )}
 
-      <div className="cu-colunas">
-        <div className="cu-principal">{PRINCIPAL[funcao].map((s) => <SecaoNaOrdem key={s}>{secoes[s as Exclude<SecaoDoCard, 'tempo'>]()}</SecaoNaOrdem>)}</div>
+      <div className={`cu-colunas${texto ? ' com-texto' : ''}`}>
+        {/* #408 (a C do #409): o texto do roteiro à esquerda, com a linha do tempo embaixo; no celular, a seção que recolhe no
+            topo do card (a linha do tempo fica no fim) */}
+        {texto && (
+          <div className="cu-texto">
+            {celular ? (
+              <Secao id="texto" titulo="Texto do roteiro" resumo={resumoDoTexto(texto, lida?.roteiro?.artesNoTexto ?? artes.length)} aberta={abertas.has('texto')} alternar={() => alternar('texto')}>
+                {caixaDoTexto(false)}
+              </Secao>
+            ) : (
+              <>
+                {caixaDoTexto(true)}
+                <div className="cu-tempo pa-tempo">{linhaDoTempo}</div>
+              </>
+            )}
+          </div>
+        )}
+        <div className="cu-principal">{PRINCIPAL[funcao].map((s) => <SecaoNaOrdem key={s}>{secoes[s as Exclude<SecaoDoCard, 'tempo' | 'texto'>]()}</SecaoNaOrdem>)}</div>
         <div className="cu-lado">
           <div className="cu-secao cu-secao-ficha">{fichaDaProducao}</div>
           {LADO[funcao].map((s) => (
-            <SecaoNaOrdem key={s}>{secoes[s as Exclude<SecaoDoCard, 'tempo'>]()}</SecaoNaOrdem>
+            <SecaoNaOrdem key={s}>{secoes[s as Exclude<SecaoDoCard, 'tempo' | 'texto'>]()}</SecaoNaOrdem>
           ))}
         </div>
       </div>
 
-      <div className="cu-tempo pa-tempo">
-        {/* #403: a linha do tempo nova (a E do #400), recolhida de início; recolhida, só a última ação */}
-        <LinhaDoTempoDoCard id="tempo" itens={itensDoTempo} aberta={tempoAberto} alternar={() => alternar('tempo')} pessoa={(n) => pessoaDe(n, '')} />
-      </div>
+      {(!texto || celular) && <div className="cu-tempo pa-tempo">{linhaDoTempo}</div>}
 
       {/* #260: o pé só com o que tem (o editor fora da Pauta não tem nada: sem a linha solta) */}
       {temPe && confirmaApagar ? (

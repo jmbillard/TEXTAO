@@ -1,0 +1,40 @@
+/* O texto do roteiro no card aberto (#408, a C do #409; TextoDoCard.tsx): a caixa com o topo (o título e as versões),
+   a linha de quem mudou, o texto (a rolagem num filho interno, dentro do raio) e o pé (o redator e o "abrir a revisão").
+   Sem faixa na borda: a arte acesa ganha o fundo tingido de --ultra. */
+
+.cu-texto-caixa { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-radius: 14px; background: var(--cartao, var(--papel)); box-shadow: 0 0 0 1px var(--regua); overflow: hidden; }
+.cu-texto-cabeca { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 14px 16px 8px; }
+.cu-texto-cabeca h3 { flex: 1 1 auto; margin: 0; font: 600 11px/1.4 var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tinta3); }
+.cu-texto-versoes button { padding: 5px 10px; font: 500 12.5px/1 var(--sans); font-variant-numeric: tabular-nums; }
+.cu-texto-sobre { margin: 0; padding: 0 16px 8px; font: 400 12.5px/1.4 var(--sans); color: var(--tinta3); overflow-wrap: anywhere; }
+.cu-texto-sobre b { font-weight: 600; color: var(--tinta2); }
+/* a área que rola fica dentro do raio: a rolagem num filho, com o recuo embaixo */
+.cu-texto-rolar { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 4px 22px 14px; scrollbar-width: thin; }
+.cu-texto-rolar .texto { min-height: 0; cursor: default; caret-color: transparent; }
+.cu-texto-rolar .texto p { font-size: 14.5px; padding: 5px 0; }
+.cu-texto-rolar .texto .p-loc { font-size: 15.5px; padding: 7px 0; }
+.cu-texto-rolar .texto u.arte { cursor: pointer; border-radius: 3px; transition: background-color var(--rapido) var(--suave); }
+.cu-texto-rolar .comparar-folha-texto { position: relative; padding-top: 30px; }
+.cu-texto-rolar .comparar-texto { font-size: 14.5px; }
+.cu-texto-lendo { margin: 8px 0; }
+.cu-texto-pe { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; padding: 8px 16px 12px; border-top: 1px solid var(--regua); font: 400 12.5px/1.3 var(--sans); color: var(--tinta3); }
+.cu-texto-redator { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.cu-texto-redator .cu-texto-quem { font: 600 11px/1.4 var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tinta3); }
+.cu-texto-revisao { font-size: 13px; }
+
+/* a arte acesa: no texto e na lista do card (o fundo levemente tingido; nunca faixa na borda) */
+.texto u.arte.acesa { background: color-mix(in srgb, var(--ultra) 18%, transparent); text-decoration-thickness: 3px; }
+.pa-arte { transition: background-color var(--rapido) var(--suave); }
+.pa-arte.acesa { background: color-mix(in srgb, var(--ultra) 9%, transparent); border-radius: 8px; }
+@keyframes cu-arte-pisca { 0%, 100% { background-color: transparent; } 30% { background-color: color-mix(in srgb, var(--ultra) 22%, transparent); } }
+.pa-arte.pisca { animation: cu-arte-pisca 0.9s var(--suave); border-radius: 8px; }
+@media (prefers-reduced-motion: reduce) { .pa-arte.pisca { animation-duration: 0.01s; } }
+
+/* no celular, a caixa vai dentro da seção "Texto do roteiro" do card: sem cartão, sem rolagem própria */
+@media (max-width: 600px) {
+  .cu-texto-caixa { box-shadow: none; background: none; border-radius: 0; overflow: visible; }
+  .cu-texto-cabeca { padding: 0 0 8px; }
+  .cu-texto-sobre, .cu-texto-pe { padding-left: 0; padding-right: 0; }
+  .cu-texto-rolar { overflow: visible; padding: 0 0 6px; }
+  .cu-texto-revisao { min-height: 44px; display: inline-flex; align-items: center; }
+}

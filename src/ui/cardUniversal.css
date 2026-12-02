@@ -306,6 +306,12 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cdc-acao:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
 .cdc-acao:disabled { opacity: 0.45; cursor: default; }
 .cda-saida .cdc-cabeca .copiar-caminho-icone { color: var(--ultra); }
+/* #408: no campo da saída (tingido de --ultra), os ícones têm o hover da família do campo, legível nos dois temas */
+.cda-saida .cdc-cabeca .cdc-acao { color: var(--ultra-tinta); }
+.cda-saida .cdc-cabeca .cdc-acao:not(:disabled):hover { background: color-mix(in srgb, var(--ultra) 16%, transparent); color: var(--ultra-tinta); }
+/* #408: o "+" da subpasta nova, logo depois do rótulo "Saída da arte" */
+.cdc-cabeca > .cda-rotulo:has(.cdc-mais) { display: inline-flex; align-items: center; gap: 6px; }
+.cdc-mais { width: 24px; height: 24px; margin: -5px 0; }
 .copiar-caminho-icone.copiado { color: var(--ultra); background: color-mix(in srgb, var(--ultra-suave) 60%, transparent); }
 .copiar-caminho-icone.falhou { color: var(--falta); }
 .copiar-caminho-icone.copiado svg { animation: copiou 0.36s var(--suave); }
@@ -474,4 +480,55 @@ button.cu-titulo:hover { background: var(--neutro); }
 @media (max-width: 720px) {
   .cu-apagar { height: 44px; min-width: 44px; }
   .cu-apagar-confirma .pa-espaco { flex-basis: 100%; height: 0; }
+}
+
+/* ---------- #408 (a C do #409): o topo preso, a Descrição em destaque e o texto do roteiro à esquerda ---------- */
+/* o topo do card (o estado, as etiquetas, o título, a conversa e o fechar) fica preso no alto quando o card rola: o
+   espelho do pé fixo (#266), com o fundo do papel por baixo, da borda da área que rola até a outra */
+.card-aberto .cu > .cu-cabeca { --topo: 6px; position: sticky; top: calc(-1 * var(--topo)); z-index: 4; margin: calc(-1 * var(--topo)) calc(-1 * var(--rolar-lado, 0px)) 0; padding: var(--topo) var(--rolar-lado, 0px) 10px; background: var(--papel); }
+@media (min-width: 601px) { .card-aberto .cu > .cu-cabeca:has(> .cu-conversa) { padding-top: calc(var(--topo) + 6px); } }
+@media (max-width: 600px) { .card-aberto .cu > .cu-cabeca { --topo: 16px; } }
+
+/* a Descrição em destaque: o bloco próprio, com o fundo levemente tingido de --ultra (7% no claro, 12% no escuro), o
+   rótulo, o "editar" e o texto maior; sem faixa na borda */
+.cu-descricao-destaque { --tinge: 7%; min-width: 0; margin: 4px 0 14px; padding: 14px 18px 16px; border-radius: 12px; background: color-mix(in srgb, var(--ultra) var(--tinge), var(--papel)); }
+:root[data-theme='dark'] .cu-descricao-destaque { --tinge: 12%; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .cu-descricao-destaque { --tinge: 12%; } }
+.cu-descricao-cabeca { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+.cu-descricao-cabeca h3 { margin: 0; font: 600 11px/1.4 var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tinta2); }
+.cu-descricao-editar { font-size: 13px; }
+.cu-descricao-destaque .cu-descricao-texto { font: 450 16.5px/1.55 var(--sans); }
+.cu-descricao-destaque .cu-descricao-texto b, .cu-descricao-destaque .cu-descricao-texto strong { font-weight: 650; }
+/* quem escreve escreve ali mesmo: sem a caixa à vista, que aparece só com o foco */
+.cu-descricao-destaque .cu-descricao.editavel .cu-descricao-texto { min-height: 0; margin: -4px -8px; padding: 4px 8px; width: calc(100% + 16px); border-color: transparent; }
+.cu-descricao-destaque .cu-descricao.editavel .cu-descricao-texto:hover { background: color-mix(in srgb, var(--papel) 55%, transparent); }
+.cu-descricao-destaque .cu-descricao.editavel .cu-descricao-texto:focus { background: var(--papel); border-color: var(--regua-forte); }
+.cu-principal > .cu-descricao-destaque + .cu-secao { border-top: 0; padding-top: 4px; }
+
+/* o card com o texto do roteiro fica mais largo (1180 px), com o texto no lugar da coluna da direita */
+.card-aberto:has(.cu.com-texto) { --card-aberto-largura: 1180px; }
+.cu-colunas .cu-texto > * { order: 0; }
+@media (min-width: 601px) {
+  .cu-colunas.com-texto { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 32px; align-items: start; }
+  .cu-colunas.com-texto > div { display: flex; flex-direction: column; min-width: 0; }
+  .cu-colunas.com-texto > .cu-texto { grid-column: 1; grid-row: 1 / span 2; gap: 10px; }
+  .cu-colunas.com-texto > .cu-principal { grid-column: 2; grid-row: 1; }
+  /* a ficha (a atração, as campanhas, os designers e os anexos) desce para a coluna do card, embaixo das seções */
+  .cu-colunas.com-texto > .cu-lado { grid-column: 2; grid-row: 2; margin-top: 4px; padding: 4px 0 0; border-left: 0; border-top: 1px solid var(--regua); }
+  .cu-colunas.com-texto .cu-secao { grid-template-columns: minmax(0, 1fr); }
+  .cu-colunas.com-texto .cu-rotulo { flex-direction: row; align-items: center; justify-content: space-between; padding-top: 0; }
+  .cu-colunas.com-texto .cu-lado > .cu-secao-ficha { border-top: 0; padding-top: 10px; }
+  .cu-colunas.com-texto .cu-ficha { grid-template-columns: 110px minmax(0, 1fr); column-gap: 12px; }
+  .cu-colunas.com-texto .cu-mais-descricao { grid-template-columns: minmax(0, 1fr); }
+  .cu-colunas.com-texto .cu-mais-descricao > span { display: none; }
+  /* o texto cabe na janela: a rolagem é dele (dentro do raio), e a linha do tempo vem embaixo */
+  .cu-colunas.com-texto .cu-texto-caixa { max-height: max(320px, calc(100vh - 360px)); }
+  .cu-colunas.com-texto .cu-texto > .cu-tempo { margin-top: 0; }
+  .cu-colunas.com-texto .cu-texto > .cu-tempo > .cu-secao { border-top: 0; }
+}
+/* #408: com o rótulo à esquerda (o card sem o texto do roteiro), o rótulo fica na mesma linha de base do conteúdo ao
+   lado (o "Artes" com o cabeçalho "Arte" da lista, o "Alterações" com o "+ alteração"): a grade alinha pela linha de base */
+@media (min-width: 700px) {
+  .cu-colunas:not(.com-texto) .cu-principal > .cu-secao:not(.fixa) { align-items: baseline; }
+  .cu-colunas:not(.com-texto) .cu-principal > .cu-secao:not(.fixa) > .cu-rotulo { padding-top: 0; }
 }

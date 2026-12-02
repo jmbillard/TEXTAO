@@ -11,6 +11,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "e2e:tour": "node tests/e2e/tour.e2e.cjs",
+    "e2e:texto-no-card": "node tests/e2e/texto-no-card.e2e.cjs",
     "e2e:ao-vivo": "node tests/e2e/ao-vivo.e2e.cjs",
     "e2e:agenda": "node tests/e2e/agenda-celular.e2e.cjs",
     "e2e:editor": "node tests/e2e/editor-celular.e2e.cjs",

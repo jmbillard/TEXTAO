@@ -327,7 +327,7 @@ function CaminhoNumaLinha({ partes, sep, inteiro }: { partes: ParteDoCaminho[]; 
     em destaque, o pedaço que falta tracejado) e o copiar, só com o caminho inteiro. Com `editar` (#249), o "editar"
     abre o campo de caminho no lugar; com `ajustado`, a marca discreta e o "voltar ao da atração" (o "voltar ao do
     filme", com `de` 'filme', #304). */
-function CaminhoEmPartes({ tipo, rotulo, partes, texto, sistema, ordem, novo, semPasta, editar, ajustado = false, voltar, de, vazio = false }: { tipo: 'base' | 'saida' | 'projeto'; rotulo: string; partes: ParteDoCaminho[]; texto: string; sistema: Sistema; ordem: number; novo: boolean; /** #294: sem regra (sem atração nem filme) e nada digitado: o campo vazio (aberto, com `editar`) */ vazio?: boolean; /** a atração ligada não tem esta pasta no cadastro: o aviso no lugar do caminho (#241) */ semPasta?: { de: OrigemDasPastas; pasta: string }; editar?: EditarOCaminho; ajustado?: boolean; voltar?: () => void; de?: OrigemDasPastas }) {
+function CaminhoEmPartes({ tipo, rotulo, partes, texto, sistema, ordem, novo, semPasta, editar, ajustado = false, voltar, de, vazio = false, mais }: { /** #408: o "+" logo depois do rótulo (a subpasta nova, na saída da arte) */ mais?: { nome: string; abrir: () => void }; tipo: 'base' | 'saida' | 'projeto'; rotulo: string; partes: ParteDoCaminho[]; texto: string; sistema: Sistema; ordem: number; novo: boolean; /** #294: sem regra (sem atração nem filme) e nada digitado: o campo vazio (aberto, com `editar`) */ vazio?: boolean; /** a atração ligada não tem esta pasta no cadastro: o aviso no lugar do caminho (#241) */ semPasta?: { de: OrigemDasPastas; pasta: string }; editar?: EditarOCaminho; ajustado?: boolean; voltar?: () => void; de?: OrigemDasPastas }) {
   const sep = sistema === 'mac' ? '/' : '\\';
   const [editando, setEditando] = useState(false);
   return (
@@ -335,7 +335,10 @@ function CaminhoEmPartes({ tipo, rotulo, partes, texto, sistema, ordem, novo, se
       {/* #254: só o rótulo e os ícones (o lápis e o copiar) na mesma linha, os ícones fixos na quina. Nada de etiqueta:
           o "voltar ao da atração" fica no modo de edição, só no caminho ajustado à mão */}
       <div className="cda-cabeca-do-caminho cdc-cabeca">
-        <span className="cda-rotulo">{rotulo}</span>
+        <span className="cda-rotulo">
+          {rotulo}
+          {mais && <AcaoDeIcone icone="mais" nome={mais.nome} onClick={mais.abrir} className="cdc-mais" tam={14} />}
+        </span>
         {/* #260: o copiar sempre no mesmo lugar, em todos os caminhos; travado enquanto falta um pedaço (o tracejado) */}
         {vazio ? (
           <span className="cdc-acoes">
@@ -470,8 +473,10 @@ function comChave(subpastas: readonly SubpastaDaSaida[], mostradas: readonly Sub
     vista, e o "+ subpasta" embaixo, que abre o campo `/nome` + Enter (#349: nada de campo vazio pronto). Com `gravar`,
     renomear, tirar (o desfazer é de quem grava) e incluir. O card (o ajuste) e a ficha da atração (o padrão) usam o
     mesmo. O `titulo` aparece só com alguma subpasta ou com o campo aberto. */
-export function SubpastasEditaveis({ subpastas, mostradas, gravar, voltar, referencias, contexto, de = 'atração', titulo }: { subpastas: readonly SubpastaDaSaida[]; mostradas: readonly SubpastaDoCard[]; gravar?: (l: SubpastaDaSaida[]) => void; /** as subpastas ajustadas à mão no card voltam às da atração (#254: junto do campo, que é a edição da lista) */ voltar?: () => void; referencias: readonly string[]; contexto: ContextoDosTokens; /** #304: as do filme, no card do filme */ de?: OrigemDasPastas; /** o título da lista (o do card), só com subpasta ou com o campo aberto */ titulo?: ReactNode }) {
-  const [incluindo, setIncluindo] = useState(false);
+export function SubpastasEditaveis({ subpastas, mostradas, gravar, voltar, referencias, contexto, de = 'atração', titulo, incluir }: { /** #408: o campo da nova abre por fora (o "+" no rótulo da saída da arte), sem o "+ subpasta" embaixo */ incluir?: { aberto: boolean; fechar: () => void }; subpastas: readonly SubpastaDaSaida[]; mostradas: readonly SubpastaDoCard[]; gravar?: (l: SubpastaDaSaida[]) => void; /** as subpastas ajustadas à mão no card voltam às da atração (#254: junto do campo, que é a edição da lista) */ voltar?: () => void; referencias: readonly string[]; contexto: ContextoDosTokens; /** #304: as do filme, no card do filme */ de?: OrigemDasPastas; /** o título da lista (o do card), só com subpasta ou com o campo aberto */ titulo?: ReactNode }) {
+  const [incluindoAqui, setIncluindo] = useState(false);
+  const incluindo = incluir ? incluir.aberto : incluindoAqui;
+  const fecharONovo = incluir ? incluir.fechar : () => setIncluindo(false);
   return (
     <>
       {titulo && (subpastas.length > 0 || incluindo) && titulo}
@@ -493,11 +498,13 @@ export function SubpastasEditaveis({ subpastas, mostradas, gravar, voltar, refer
       </ul>
       {gravar &&
         (incluindo ? (
-          <CampoDaSubpasta incluir={(s) => gravar([...subpastas, s])} fechar={() => setIncluindo(false)} referencias={referencias} contexto={contexto} />
+          <CampoDaSubpasta incluir={(s) => gravar([...subpastas, s])} fechar={fecharONovo} referencias={referencias} contexto={contexto} />
         ) : (
-          <BotaoDeIncluir className="cdc-mais-subpasta" onClick={() => setIncluindo(true)}>
-            + subpasta
-          </BotaoDeIncluir>
+          !incluir && (
+            <BotaoDeIncluir className="cdc-mais-subpasta" onClick={() => setIncluindo(true)}>
+              + subpasta
+            </BotaoDeIncluir>
+          )
         ))}
       {gravar && voltar && (
         <button type="button" className="botao-texto cdc-voltar" onClick={voltar}>
@@ -541,13 +548,15 @@ export function CaminhosDoCard({ praca, atracao, categoria, claquete, pastas, ra
   // #294: sem atração e sem filme, os caminhos sem nada digitado ficam vazios (nada de lacuna nem de caminho pela metade)
   const vazios = caminhosVazios({ atracao, pastas, ajuste });
   const vazio = (q: Exclude<QualCaminho, 'subpastas'>) => vazios.includes(q);
+  // #408: a subpasta nova abre pelo "+" logo depois do rótulo da saída da arte (no lugar do "+ subpasta" embaixo)
+  const [novaSubpasta, setNovaSubpasta] = useState(false);
   return (
     <div className="caminhos-do-card" aria-label="Caminhos">
       <CaminhoEmPartes tipo="base" rotulo={`Bases · ${pastaDaEdicao(praca)}`} partes={c.bases.partes} texto={c.bases.texto} sistema={c.bases.sistema} ordem={0} novo={novo} vazio={vazio('bases')} editar={editar('bases', REGRA_DAS_BASES)} ajustado={ajustado('bases')} voltar={voltar('bases')} />
-      <CaminhoEmPartes tipo="saida" rotulo="Saída da arte" partes={c.saida.partes} texto={c.saida.texto} sistema={c.saida.sistema} ordem={1} novo={novo} vazio={vazio('saida')} semPasta={semPasta('saida')} editar={editar('saida', daAtracao?.saida ?? '')} ajustado={ajustado('saida')} voltar={voltar('saida')} de={de} />
-      {(c.subpastas.length > 0 || mudar || ajustado('subpastas')) && (
+      <CaminhoEmPartes tipo="saida" rotulo="Saída da arte" partes={c.saida.partes} texto={c.saida.texto} sistema={c.saida.sistema} ordem={1} novo={novo} vazio={vazio('saida')} semPasta={semPasta('saida')} editar={editar('saida', daAtracao?.saida ?? '')} ajustado={ajustado('saida')} voltar={voltar('saida')} de={de} mais={mudar ? { nome: 'Incluir uma subpasta da saída (só neste card)', abrir: () => setNovaSubpasta(true) } : undefined} />
+      {(c.subpastas.length > 0 || novaSubpasta || ajustado('subpastas')) && (
         <div className="cdc-subpastas-bloco">
-          <SubpastasEditaveis titulo={<span className="cda-rotulo cdc-subpastas-titulo">Subpastas da saída</span>} subpastas={subpastas} mostradas={c.subpastas} gravar={mudar ? (l) => mudar('subpastas', l) : undefined} voltar={voltar('subpastas')} referencias={referenciasSobABase(c.saida.texto, referencias)} contexto={contexto} de={de} />
+          <SubpastasEditaveis titulo={<span className="cda-rotulo cdc-subpastas-titulo">Subpastas da saída</span>} subpastas={subpastas} mostradas={c.subpastas} gravar={mudar ? (l) => mudar('subpastas', l) : undefined} voltar={voltar('subpastas')} referencias={referenciasSobABase(c.saida.texto, referencias)} contexto={contexto} de={de} incluir={{ aberto: novaSubpasta, fechar: () => setNovaSubpasta(false) }} />
         </div>
       )}
       {projeto && <CaminhoEmPartes tipo="projeto" rotulo="Projeto" partes={c.projeto.partes} texto={c.projeto.texto} sistema={c.projeto.sistema} ordem={2 + c.subpastas.length} novo={novo} vazio={vazio('projeto')} semPasta={semPasta('projeto')} editar={editar('projeto', daAtracao?.projeto ?? '')} ajustado={ajustado('projeto')} voltar={voltar('projeto')} de={de} />}

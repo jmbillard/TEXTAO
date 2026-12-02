@@ -1940,7 +1940,7 @@ async function aDescricao({ p, painel, funcao, nome, db, festaId, chamadasAoTrel
   const trelloAntes = chamadasAoTrello.length;
   const campo = painel.locator('.cu-descricao-texto[contenteditable="true"]');
   if (funcao === 'designer') {
-    assert.equal(await painel.locator('.cu-secao[data-secao="descricao"]').count(), 0, `${nome}: vazia, sem a seção`);
+    assert.equal(await painel.locator('[data-secao="descricao"]').count(), 0, `${nome}: vazia, sem o bloco`);
     const mais = painel.getByRole('button', { name: '+ descrição' });
     await mais.scrollIntoViewIfNeeded();
     await capturar('descricao-vazia');
@@ -1963,21 +1963,19 @@ async function aDescricao({ p, painel, funcao, nome, db, festaId, chamadasAoTrel
     await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
     await esperarGuardada('');
     await campo.locator('ul').waitFor({ state: 'detached' });
-    // de novo, e fica: fechada, a seção mostra a primeira linha
-    await campo.click();
+    // de novo, e fica: #408, o bloco em destaque, que não recolhe; o "editar" leva ao campo
+    await p.locator('.cu-descricao-destaque .cu-descricao-editar').click();
+    await p.waitForFunction(() => document.activeElement?.classList.contains('cu-descricao-texto'));
     await p.keyboard.type('Atenção ao **logo novo** ');
     await p.keyboard.press('Enter');
     await p.keyboard.type('- usar a versão clara');
     await esperarGuardada('Atenção ao **logo novo**\n\n- usar a versão clara');
-    await painel.locator('.cu-secao[data-secao="descricao"] .cu-rotulo button').click();
-    await painel.locator('.cu-secao[data-secao="descricao"].fechada').waitFor();
-    assert.equal((await painel.locator('.cu-secao[data-secao="descricao"] .cu-resumo').textContent()).trim(), 'Atenção ao logo novo', `${nome}: fechada, a primeira linha`);
+    assert.equal(await painel.locator('.cu-descricao-destaque .cu-rotulo button, .cu-descricao-destaque [aria-expanded]').count(), 0, `${nome}: a Descrição em destaque não recolhe`);
     assert.ok((await painel.locator('.cu-tempo').textContent()).includes('editou a descrição'), `${nome}: a linha do tempo`);
   } else {
-    // o editor também escreve: a seção, no topo, já abre com o texto, e ele acrescenta
-    const secao = painel.locator('.cu-secao[data-secao="descricao"]');
+    // o editor também escreve: o bloco em destaque, no topo, com o texto, e ele acrescenta
+    const secao = painel.locator('.cu-descricao-destaque');
     await secao.waitFor();
-    await secao.locator('.cu-dobra:not(.fechada)').waitFor();
     await secao.evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).map((a) => a.finished)));
     await campo.locator('li').last().click();
     await p.waitForFunction(() => document.activeElement?.classList.contains('cu-descricao-texto'));
@@ -1993,57 +1991,48 @@ async function aDescricao({ p, painel, funcao, nome, db, festaId, chamadasAoTrel
   assert.deepEqual(semAsLeituras(chamadasAoTrello.slice(trelloAntes)), [], `${nome}: a descrição não vai ao Trello`);
 }
 
-/** #253: a Descrição é a primeira seção da coluna larga (no celular, a primeira de todas), logo abaixo do título; a
-    caixa fica alinhada com o conteúdo das outras seções da coluna e sem passar da borda (nada vaza), e sem texto
-    explicativo à vista. Com a Descrição escrita (a designer escreve no computador claro, antes). */
-async function aDescricaoNaColuna({ p, painel, nome, tela, tocar, capturar }) {
-  const secao = painel.locator('.cu-secao[data-secao="descricao"]');
+/** #253: a Descrição é a primeira da coluna do card (no celular, logo depois do texto do roteiro), logo abaixo do título.
+    #408 (o #409): no bloco próprio, em destaque (o fundo levemente tingido, o rótulo, o "editar" e o texto maior), sem
+    faixa na borda, sem passar da coluna (nada vaza) e sem texto explicativo à vista. Com a Descrição escrita (a designer
+    escreve no computador claro, antes). */
+async function aDescricaoNaColuna({ p, painel, nome, tela, capturar }) {
+  const secao = painel.locator('.cu-descricao-destaque');
   if (!(await secao.count())) return;
-  if (await secao.evaluate((e) => e.classList.contains('fechada'))) await tocar(secao.locator('.cu-rotulo button'));
-  await secao.locator('.cu-dobra:not(.fechada)').waitFor();
-  await secao.evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).map((a) => a.finished)));
-  // #260: o card inteiro parado (a captura de antes muda a altura da janela, e o card se reposiciona): medidas do
-  // mesmo instante, depois do movimento
   await p.locator('.card-aberto').evaluate((e) => Promise.race([Promise.allSettled(e.getAnimations({ subtree: true }).filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished)), new Promise((ok) => setTimeout(ok, 3000))]));
-  // a primeira da coluna larga
-  const ordem = await painel.locator('.cu-principal .cu-secao[data-secao]').evaluateAll((l) => l.map((e) => e.dataset.secao));
-  assert.equal(ordem[0], 'descricao', `${nome}: a Descrição no topo da coluna larga (${ordem.join(', ')})`);
-  // o corpo da seção é onde o conteúdo começa (ao lado do rótulo na coluna larga): o mesmo da seção seguinte. As
-  // medidas todas de uma vez, no mesmo quadro (#260: medidas em chamadas separadas pegavam o card em momentos diferentes)
-  const { caixa, corpo, seguinte, coluna } = await painel.evaluate((raiz, segunda) => {
-    const r = (s) => {
-      const e = raiz.querySelector(s);
-      const b = e?.getBoundingClientRect();
-      // no celular e no tablet, a coluna larga é só a ordem (display: contents): sem caixa
-      return b && b.width ? { x: b.x, width: b.width } : null;
-    };
-    return { caixa: r('.cu-secao[data-secao="descricao"] .cu-descricao-texto'), corpo: r('.cu-secao[data-secao="descricao"] > .cu-corpo'), seguinte: r(`.cu-principal .cu-secao[data-secao="${segunda}"] > .cu-corpo`), coluna: r('.cu-principal') ?? r('.cu-colunas') };
-  }, ordem[1]);
-  assert.ok(seguinte, `${nome}: a seção seguinte (${ordem[1]}) à vista`);
-  assert.ok(Math.abs(caixa.x - corpo.x) <= 1 && Math.abs(caixa.x - seguinte.x) <= 1, `${nome}: a caixa da Descrição alinhada com o conteúdo da coluna (${caixa.x}, ${corpo.x}, ${seguinte.x})`);
-  assert.ok(caixa.x + caixa.width <= Math.min(corpo.x + corpo.width, coluna.x + coluna.width) + 0.5, `${nome}: a caixa da Descrição não passa da coluna`);
+  // a primeira da coluna do card
+  assert.ok(await painel.locator('.cu-principal').evaluate((c) => c.firstElementChild?.classList.contains('cu-descricao-destaque') || getComputedStyle(c).display === 'contents'), `${nome}: a Descrição no topo da coluna do card`);
+  const medidas = await secao.evaluate((e) => {
+    const c = getComputedStyle(e);
+    const papel = getComputedStyle(e.closest('.card-aberto')).backgroundColor;
+    const texto = e.querySelector('.cu-descricao-texto');
+    const coluna = (e.closest('.cu-principal')?.getBoundingClientRect().width ? e.closest('.cu-principal') : e.closest('.cu-colunas')).getBoundingClientRect();
+    const b = e.getBoundingClientRect();
+    return { fundo: c.backgroundColor, papel, borda: parseFloat(c.borderLeftWidth), sombra: c.boxShadow, fonte: getComputedStyle(texto).fontSize, dentro: b.left >= coluna.left - 0.5 && b.right <= coluna.right + 0.5, rotulo: e.querySelector('h3')?.textContent };
+  });
+  assert.notEqual(medidas.fundo, medidas.papel, `${nome}: o fundo levemente tingido (${JSON.stringify(medidas)})`);
+  assert.ok(medidas.borda <= 1 && !/inset/.test(medidas.sombra), `${nome}: sem faixa na borda`);
+  assert.equal(medidas.fonte, '16.5px', `${nome}: o texto maior`);
+  assert.ok(medidas.dentro, `${nome}: o bloco não passa da coluna`);
+  assert.equal(medidas.rotulo, 'Descrição');
   assert.equal((await secao.locator('.cu-descricao').innerText()).includes('Salva sozinha'), false, `${nome}: sem texto explicativo`);
   assert.ok((await secao.locator('.cu-descricao ul li').count()) >= 1, `${nome}: a lista, com o marcador`);
   assert.equal(await secao.locator('.cu-descricao ul').evaluate((e) => getComputedStyle(e).listStyleType), 'disc', `${nome}: o marcador da lista`);
   if (tela !== 'tablet') {
     await secao.scrollIntoViewIfNeeded();
-    // o ponteiro fora do card, para a captura não pegar o hover do rótulo
+    // o ponteiro fora do card, para a captura não pegar o hover
     if (tela === 'computador') await p.mouse.move(2, 2);
     if (capturar) await capturar('descricao');
   }
 }
 
-/** #349: o roteiro aparece uma vez só no card: não entra nos Anexos (nem na conta); a seção Roteiro é uma linha só
-    ("Rita · 27/11") com o "Ver", que abre a tela do roteiro (o PDF que chegou à fila, como o original); o voltar traz o
-    card de volta. */
+/** #349: o roteiro aparece uma vez só no card: não entra nos Anexos (nem na conta). #408 (a C do #409): o texto do roteiro
+    fica no card (à esquerda; no celular, a seção que recolhe), e o "Roteiro · Ver" sai: o "abrir a revisão" no pé do texto
+    abre a tela do roteiro, e o voltar traz o card de volta. */
 async function oRoteiroUmaVez({ p, painel, secao, nome, capturar }) {
   assert.equal(await secao.locator('.cu-anexo.roteiro, .cu-anexo-miniatura.roteiro').count(), 0, `${nome}: o roteiro não está nos anexos`);
   assert.doesNotMatch((await secao.locator('.cu-rotulo').innerText()).trim(), /roteiro/i, `${nome}: nada de "roteiro" ao lado de Anexos`);
-  const doRoteiro = painel.locator('.cu-secao[data-secao="roteiro"]');
-  const ver = doRoteiro.locator('.cu-ver-roteiro');
-  assert.equal((await ver.innerText()).trim(), 'Ver', `${nome}: o botão "Ver"`);
-  assert.equal(await ver.getAttribute('aria-label'), 'Ver o roteiro');
-  // "roteiro" uma vez só nas colunas do card (o rótulo da seção), fora os nomes dos arquivos anexados
+  assert.equal(await painel.locator('.cu-secao[data-secao="roteiro"]').count(), 0, `${nome}: sem o "Roteiro · Ver" da ficha`);
+  // "roteiro" uma vez só nas colunas do card (o título do texto), fora os nomes dos arquivos anexados
   const vezes = await painel.locator('.cu-colunas').evaluate((c) => {
     const copia = c.cloneNode(true);
     copia.querySelectorAll('.cu-anexo').forEach((a) => a.remove());
@@ -2053,22 +2042,21 @@ async function oRoteiroUmaVez({ p, painel, secao, nome, capturar }) {
     return (t.match(/roteiro/gi) ?? []).length;
   });
   assert.equal(vezes, 1, `${nome}: "roteiro" uma vez só no card (${vezes})`);
-  // a seção numa linha só, aberta ou fechada: a pessoa e o dia ao lado do "Ver"
-  for (const vez of [0, 1]) {
-    const fechada = await doRoteiro.evaluate((e) => e.classList.contains('fechada'));
-    const linha = fechada ? doRoteiro.locator('.cu-resumo-linha') : doRoteiro.locator('.cu-roteiro');
-    const texto = fechada ? doRoteiro.locator('.cu-resumo') : linha;
-    const [l, v] = await Promise.all([linha.boundingBox(), ver.boundingBox()]);
-    assert.ok(l.height <= 46 && Math.abs(l.y + l.height / 2 - (v.y + v.height / 2)) <= 6, `${nome}: o Roteiro numa linha só, com o "Ver" ao lado (${JSON.stringify([l, v])})`);
-    assert.match((await texto.innerText()).replace(/\s+/g, ' ').trim(), /(^|\s)Rita · \d\d\/\d\d$/, `${nome}: "Rita · dia" (a bolinha das iniciais antes)`);
-    if (!vez) {
-      await doRoteiro.locator('.cu-rotulo button').click();
-      await p.waitForTimeout(400);
+  // no celular, a seção do texto começa recolhida, com o resumo; aberta, o texto e o pé
+  const doTexto = painel.locator('.cu-secao[data-secao="texto"]');
+  if (await doTexto.count()) {
+    if (await doTexto.evaluate((e) => e.classList.contains('fechada'))) {
+      assert.match((await doTexto.locator('.cu-resumo').innerText()).trim(), /^\d+ artes? · v\d+/, `${nome}: o resumo do texto recolhido`);
+      await doTexto.locator('.cu-rotulo button').click();
     }
+    await doTexto.locator('.cu-dobra:not(.fechada)').waitFor();
   }
-  await capturar('roteiro-numa-linha');
+  const abrir = painel.locator('.cu-texto-pe .cu-texto-revisao');
+  assert.equal((await abrir.innerText()).trim(), 'abrir a revisão', `${nome}: o "abrir a revisão"`);
+  assert.match((await painel.locator('.cu-texto-pe .cu-texto-redator').innerText()).replace(/\s+/g, ' ').trim(), /Redator.*Rita/i, `${nome}: o redator no pé do texto`);
+  await capturar('roteiro-no-texto');
   const tituloAntes = (await painel.locator('.cu-titulo-linha').first().innerText()).trim();
-  await ver.click();
+  await abrir.click();
   await p.locator('article.folha .texto').waitFor({ timeout: 15000 });
   const voltar = p.locator('.topo .aberto-voltar');
   await voltar.waitFor();
@@ -2076,7 +2064,7 @@ async function oRoteiroUmaVez({ p, painel, secao, nome, capturar }) {
   await capturar('roteiro-aberto-pelo-ver');
   // o voltar traz as Produções com o card aberto de novo
   await voltar.click();
-  await painel.locator('.cu-secao[data-secao="roteiro"] .cu-ver-roteiro').waitFor({ timeout: 15000 });
+  await painel.locator('.cu-texto-pe .cu-texto-revisao').waitFor({ state: 'attached', timeout: 15000 });
   await capturar('de-volta-ao-card');
   // o card reaberto é o mesmo de antes: o título com o código das versões ("(A)")
   assert.equal((await painel.locator('.cu-titulo-linha').first().innerText()).trim(), tituloAntes, `${nome}: o título do card reaberto igual ao de antes`);
@@ -2260,11 +2248,15 @@ async function oCardUniversal(navegador, url, db, api, trelloFalso, chamadasAoTr
         const primeiras = await painel.locator('.cu-principal > .cu-secao').evaluateAll((l) => l.map((e) => e.dataset.secao));
         // a Descrição (#253), quando tem texto, vem antes de todas; vazia, é só o "+ descrição" no mesmo lugar
         // #260: os Caminhos na larga também para a designer; a Edição e editor só com a claquete na Pauta
-        assert.deepEqual(primeiras.filter((x) => x !== 'descricao' && x !== 'edicao'), funcao === 'designer' ? ['artes', 'alteracoes', 'caminhos'] : ['caminhos', 'roteiro'], `${nome}: a coluna larga`);
-        assert.ok(!primeiras.includes('descricao') || primeiras[0] === 'descricao', `${nome}: a Descrição no topo`);
-        if (tela === 'computador') {
-          const [larga, estreita] = await Promise.all(['.cu-principal', '.cu-lado'].map((c) => painel.locator(c).boundingBox()));
-          assert.ok(estreita.x > larga.x + larga.width - 1 && estreita.width < larga.width, `${nome}: duas colunas (${JSON.stringify([larga, estreita])})`);
+        // #408 (a C do #409): com o texto do roteiro, o "Roteiro · Ver" sai (o redator e o "abrir a revisão" ficam no pé do texto)
+        await painel.locator('.cu-texto-caixa .texto').waitFor({ state: 'attached' });
+        const comTexto = await card.evaluate((e) => e.classList.contains('com-texto'));
+        assert.ok(comTexto, `${nome}: a Festa tem o texto do roteiro no card`);
+        assert.deepEqual(primeiras.filter((x) => x !== 'descricao' && x !== 'edicao'), funcao === 'designer' ? ['artes', 'alteracoes', 'caminhos'] : ['caminhos'], `${nome}: a coluna do card`);
+        if (tela !== 'celular') {
+          // o texto à esquerda, no lugar da coluna da direita; a ficha desce para a coluna do card, embaixo das seções
+          const [texto, larga, ficha] = await Promise.all(['.cu-texto', '.cu-principal', '.cu-lado'].map((c) => painel.locator(c).boundingBox()));
+          assert.ok(texto.x + texto.width <= larga.x + 1 && Math.abs(ficha.x - larga.x) <= 1 && ficha.y >= larga.y + larga.height - 1, `${nome}: o texto à esquerda e a ficha embaixo das seções (${JSON.stringify([texto, larga, ficha])})`);
         } else {
           const lado = await painel.locator('.cu-lado .cu-ficha').boundingBox();
           const larga = await painel.locator('.cu-principal > .cu-secao').last().boundingBox();
@@ -2407,8 +2399,9 @@ async function oCardUniversal(navegador, url, db, api, trelloFalso, chamadasAoTr
         assert.doesNotMatch(await painel.locator('.cda-base .cdc-texto').getAttribute('aria-label'), /\(A\)/, `${nome}: as bases sem o código das versões`);
         // o fogo é de quem é da arte
         assert.equal(await painel.locator('.cu-secao[data-secao="artes"] .cx').count() > 0, funcao === 'designer', `${nome}: o fogo só para a arte`);
-        // o Roteiro: o "Ver o roteiro" à vista, aberta ou fechada a seção; o redator com a bolinha na cor dele
-        await painel.locator('.cu-secao[data-secao="roteiro"] .cu-ver-roteiro').waitFor();
+        // #408: o "abrir a revisão" no pé do texto (no celular, dentro da seção do texto, recolhida de início); sem o Roteiro
+        await painel.locator('.cu-texto-pe .cu-texto-revisao').waitFor({ state: 'attached' });
+        assert.equal(await painel.locator('.cu-secao[data-secao="roteiro"]').count(), 0, `${nome}: sem o "Roteiro · Ver"`);
         // o Trello: o ícone só para quem é da arte (e para a coordenação)
         assert.equal(await painel.locator('.cu-trello').count(), funcao === 'designer' ? 1 : 0, `${nome}: o ícone do Trello`);
         if (funcao === 'designer') assert.equal(await painel.locator('.cu-trello').getAttribute('aria-label'), 'Abrir no Trello');
@@ -2421,10 +2414,9 @@ async function oCardUniversal(navegador, url, db, api, trelloFalso, chamadasAoTr
         assert.equal(await painel.locator('.cu-ficha .pa-valor').isDisabled(), funcao === 'editor', `${nome}: o seletor da atração`);
         assert.equal(await painel.getByRole('button', { name: 'Ligar a uma campanha' }).count(), funcao === 'designer' ? 1 : 0, `${nome}: o "+ campanha"`);
         if (tela === 'computador' && tema === 'light') {
-          // o redator: a bolinha e o balão da pessoa (o lugar da foto e o nome completo); o editor não tira ninguém
-          if (await painel.locator('.cu-secao[data-secao="roteiro"]').evaluate((e) => e.classList.contains('fechada'))) await painel.getByRole('button', { name: 'Roteiro' }).click();
-          await painel.locator('.cu-secao[data-secao="roteiro"]:not(.fechada) .cu-dobra:not(.fechada)').waitFor();
-          const rita = painel.locator('.cu-secao[data-secao="roteiro"] .cu-pessoa', { hasText: 'Rita' });
+          // o redator (#408: no pé do texto): a bolinha e o balão da pessoa (o lugar da foto e o nome completo); o editor
+          // não tira ninguém
+          const rita = painel.locator('.cu-texto-pe .cu-pessoa', { hasText: 'Rita' });
           await rita.click();
           const balao = p.locator('.cu-balao-pessoa');
           await balao.waitFor();
@@ -2494,7 +2486,7 @@ async function oCardUniversal(navegador, url, db, api, trelloFalso, chamadasAoTr
             await p.reload();
             await abrirAFesta();
             await painel.locator('.cu-secao[data-secao="artes"].fechada').waitFor();
-            await painel.locator('.cu-secao[data-secao="roteiro"] .cu-ver-roteiro').waitFor();
+            await painel.locator('.cu-texto-pe .cu-texto-revisao').waitFor();
             await painel.getByRole('button', { name: 'Artes' }).click();
             await painel.locator('.cu-secao[data-secao="artes"]:not(.fechada)').waitFor();
             // a linha do tempo aberta, na largura toda
@@ -2505,7 +2497,7 @@ async function oCardUniversal(navegador, url, db, api, trelloFalso, chamadasAoTr
         }
         await osAnexos({ p, painel, funcao, tela, tema, nome, trelloFalso, capturar: (o) => capturarOCard(p, `${n++}-${o}-${nome}`) });
         if (tela === 'computador' && tema === 'light') await aDescricao({ p, painel, funcao, nome, db, festaId, chamadasAoTrello, capturar: (o) => capturarOCard(p, `${n++}-${o}-${nome}`) });
-        await aDescricaoNaColuna({ p, painel, nome, tela, tocar, capturar: tela === 'tablet' ? null : (o) => capturarOCard(p, `${n++}-${o}-${nome}`) });
+        await aDescricaoNaColuna({ p, painel, nome, tela, capturar: tela === 'tablet' ? null : (o) => capturarOCard(p, `${n++}-${o}-${nome}`) });
         if (celular) {
           await semRolagemDeLado(p, `${nome}: o card`);
           await p.locator('.card-aberto').evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished)));
@@ -2897,11 +2889,12 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
     const flip = await p.evaluate(() => window.__flip);
     const abriu = flip.length;
     const escala = Number(/scale\(([\d.]+)/.exec(flip.at(-1)?.[0] ?? '')?.[1]);
-    assert.ok(Math.abs(escala - doCard.width / Math.min(1060, COMPUTADOR - 48)) < 0.02 && flip.at(-1)[1] === 'none', `o painel nasce do card (${JSON.stringify(flip)}; o card tem ${doCard.width}px)`);
+    assert.ok(Math.abs(escala - doCard.width / Math.min(1180, COMPUTADOR - 48)) < 0.02 && flip.at(-1)[1] === 'none', `o painel nasce do card (${JSON.stringify(flip)}; o card tem ${doCard.width}px)`);
     await painel.locator('.pa-arte').first().waitFor();
     await painel.evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished)));
     const caixa = await painel.boundingBox();
-    assert.ok(Math.abs(caixa.width - Math.min(1060, COMPUTADOR - 48)) <= 1 && Math.abs(caixa.x + caixa.width / 2 - COMPUTADOR / 2) <= 1, `${nome}: o card universal (#233), de 1060 px, no centro (${JSON.stringify(caixa)})`);
+    // #408 (a C do #409): o card com o texto do roteiro (a Festa tem o Roteiro ligado) abre com 1180 px, já na largura certa
+    assert.ok(Math.abs(caixa.width - Math.min(1180, COMPUTADOR - 48)) <= 1 && Math.abs(caixa.x + caixa.width / 2 - COMPUTADOR / 2) <= 1, `${nome}: o card universal (#233) com o texto, de 1180 px, no centro (${JSON.stringify(caixa)})`);
     // #233: a V1 não aparece; o clique no título edita o apelido (o Esc desiste sem fechar o card); "dar as versões" escondido
     assert.equal(await painel.locator('.pa-versao').count(), 0, 'a V1 não aparece');
     assert.ok(!(await painel.locator('h2').textContent()).includes('V1'), 'a versão não vai para o título');
@@ -4762,11 +4755,19 @@ async function osCaminhosEditaveis(navegador, url, db) {
     const nova = secao.getByRole('combobox', { name: 'A subpasta nova' });
     const subs = secao.locator('[data-caminho="subpasta"]');
     const caminhoDe = async (l) => (await l.locator('.cdc-subpasta-nome').getAttribute('title')).replace(/\s/g, '');
-    // #349: nenhum campo de subpasta vazio pronto (nem o título da lista vazia): o "+ subpasta" (o BotaoDeIncluir) abre
-    // o campo, já com o foco; o Esc fecha só o campo, sem fechar o card
+    // #349: nenhum campo de subpasta vazio pronto (nem o título da lista vazia); #408: o "+" logo depois do rótulo "Saída
+    // da arte", dentro do campo, abre o campo, já com o foco; o Esc fecha só o campo, sem fechar o card
     assert.equal(await nova.count(), 0, 'nenhum campo de subpasta vazio');
     assert.equal(await secao.locator('.cdc-subpastas-titulo').count(), 0, 'sem o título da lista vazia');
-    const maisSubpasta = secao.getByRole('button', { name: '+ subpasta' });
+    const maisSubpasta = secao.locator('.cda-saida .cda-rotulo').getByRole('button', { name: 'Incluir uma subpasta da saída (só neste card)' });
+    assert.equal(await secao.getByRole('button', { name: '+ subpasta' }).count(), 0, '#408: sem o "+ subpasta" embaixo');
+    // #408: o lápis e o copiar no campo da saída têm o hover da família do campo (o --ultra), nunca o preto
+    const lapis = secao.locator('.cda-saida .cdc-editar');
+    await lapis.hover();
+    await p.waitForTimeout(250);
+    const noHover = await lapis.evaluate((b) => ({ cor: getComputedStyle(b).color, fundo: getComputedStyle(b).backgroundColor, rotulo: getComputedStyle(b.closest('.cda-saida').querySelector('.cda-rotulo')).color }));
+    assert.equal(noHover.cor, noHover.rotulo, `o lápis no hover na cor do rótulo da saída (${JSON.stringify(noHover)})`);
+    await p.mouse.move(0, 0);
     await maisSubpasta.click();
     await nova.waitFor();
     assert.ok(await nova.evaluate((e) => e === document.activeElement), 'o campo abre com o foco');
@@ -4808,7 +4809,7 @@ async function osCaminhosEditaveis(navegador, url, db) {
     await p.waitForTimeout(400);
     const tirou = await movimentoDaVaga(p, {
       item: '[data-caminho="subpasta"][data-rotulo="REDES"]',
-      vizinho: '.cdc-mais-subpasta',
+      vizinho: '.cda-projeto',
       acao: () => secao.locator('[data-rotulo="REDES"] .cdc-tirar').click(),
       filmar: GRAVACOES ? join(GRAVACOES, 'card-subpasta-tirar') : '',
     });
@@ -4816,7 +4817,7 @@ async function osCaminhosEditaveis(navegador, url, db) {
     await secao.locator('[data-rotulo="REDES"]').waitFor({ state: 'detached' });
     const voltou = await movimentoDaVaga(p, {
       item: '[data-caminho="subpasta"][data-rotulo="REDES"]',
-      vizinho: '.cdc-mais-subpasta',
+      vizinho: '.cda-projeto',
       acao: () => p.locator('.desfazer', { hasText: 'As subpastas da saída mudaram' }).getByRole('button', { name: 'Desfazer' }).click(),
       filmar: GRAVACOES ? join(GRAVACOES, 'card-subpasta-desfazer') : '',
     });
@@ -4936,7 +4937,7 @@ async function osCaminhosEditaveis(navegador, url, db) {
         if (visao === 'editor') {
           assert.equal(await secao.locator('.cdc-editar').count(), 0, 'o editor não edita');
           assert.equal(await secao.locator('.cdc-tirar').count(), 0, 'nem tira subpasta');
-          assert.equal(await secao.getByRole('combobox', { name: 'A subpasta nova' }).count() + (await secao.getByRole('button', { name: '+ subpasta' }).count()), 0, 'nem inclui');
+          assert.equal(await secao.getByRole('combobox', { name: 'A subpasta nova' }).count() + (await secao.getByRole('button', { name: /^Incluir uma subpasta|^\+ subpasta$/ }).count()), 0, 'nem inclui');
           assert.equal(await secao.getByRole('button', { name: /voltar a/ }).count(), 0, 'nem volta ao da atração');
           assert.equal(await secao.locator('.cda-projeto').count(), 0, 'o editor não vê o projeto');
         }
@@ -6143,8 +6144,9 @@ async function aLinhaDoTempo(navegador, url, db) {
         await abrirOTempo(painel);
         await p.waitForTimeout(400);
         if (!ANTES) {
-          // a conta e o agrupar por etapa no rótulo; a faixa: a Lia (14: também a praça e a complexidade, #403), a Dora (1) e a automação por último (2)
-          assert.equal(await secao.locator('.cu-rotulo .lt-conta').innerText(), '19', `${nome}: a conta`);
+          // o agrupar por etapa no rótulo (#408: sem o número solto do total, que ficava acima do seletor; cada grupo tem a
+          // conta dele); a faixa: a Lia (14: também a praça e a complexidade, #403), a Dora (1) e a automação por último (2)
+          assert.equal(await secao.locator('.cu-rotulo .lt-conta').count(), 0, `${nome}: sem o número solto no rótulo`);
           assert.equal(await secao.locator('.lt-agrupar [aria-checked="true"]').getAttribute('data-agrupar'), 'etapa', `${nome}: por etapa, o padrão`);
           const faixa = await secao.locator('.lt-faixa .lt-pessoa').evaluateAll((bs) => bs.map((b) => [b.getAttribute('title'), b.classList.contains('automacao')]));
           assert.deepEqual(faixa, [['Lia Moraes: 14', false], ['Dora Lima: 1', false], ['automação do Trello: 2', true]], `${nome}: a faixa de quem mexeu (${JSON.stringify(faixa)})`);

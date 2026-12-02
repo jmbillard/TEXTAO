@@ -181,7 +181,7 @@ function GrupoDoTempo({ g, atual, aberto, alternar, pessoa, ultimo }: { g: Grupo
 
 /**
  * A linha do tempo inteira, na `Secao` do card que recolhe: aberta, a conta e o agrupamento no rótulo, a faixa de quem
- * mexeu e os grupos; recolhida, só a última ação.
+ * mexeu e os grupos; recolhida, só a última ação. #408: o rótulo sem o total (cada grupo tem a conta dele).
  * @param pessoa a pessoa pelo nome (o e-mail dá a cor da bolinha, como no card)
  */
 export function LinhaDoTempoDoCard({ id, itens, aberta, alternar, pessoa }: { id: string; itens: readonly ItemDoTempoComAcoes[]; aberta: boolean; alternar: () => void; pessoa: (nome: string) => PessoaDoCard }) {
@@ -201,7 +201,7 @@ export function LinhaDoTempoDoCard({ id, itens, aberta, alternar, pessoa }: { id
   const extra =
     aberta && itens.length ? (
       <span className="lt-extra">
-        <span className="lt-conta">{itens.length}</span>
+        {/* #408: sem o número solto do total (cada grupo já tem a conta dele) */}
         <SeletorComIcones className="lt-agrupar" rotulo="Agrupar a linha do tempo" dado="agrupar" opcoes={OPCOES} escolhida={por} escolher={escolher} />
       </span>
     ) : undefined;

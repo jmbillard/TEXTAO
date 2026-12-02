@@ -2232,6 +2232,18 @@ export function marcarCardAberto(producao: string): void {
 export const lerAvisosDoHoje = () => (armazenamento.tipo === 'servidor' ? pedir<{ avisos: AvisoDoHoje[] }>('/api/inicio/avisos').then((r) => r.avisos ?? []) : Promise.resolve([] as AvisoDoHoje[]));
 /** O × do aviso (lembrado por pessoa); com `voltar`, o desfazer. */
 export const tirarAvisoDoHoje = (id: string, voltar = false) => pedir<{ ok: boolean }>('/api/inicio/avisos', { method: 'POST', body: JSON.stringify(voltar ? { id, voltar: true } : { id }) });
+/** O texto do roteiro no card aberto (#408, a C do #409): o documento de agora, as versões guardadas (a mais nova
+    primeiro; vazia para quem não as vê) e as artes mudadas do card (o riscado), sem tirar a marca de ninguém. */
+export interface TextoDoCard {
+  roteiro: string | null;
+  meta?: Meta;
+  doc?: NoJSON;
+  versoes?: Versao[];
+  mudadas?: ArteMudada[];
+}
+export const lerTextoDoCard = (producao: string) => (armazenamento.tipo === 'servidor' ? pedir<TextoDoCard>(`/api/producoes/texto?producao=${encodeURIComponent(producao)}`) : Promise.resolve<TextoDoCard>({ roteiro: null }));
+/** Uma versão guardada do texto do card (#408): a meta e o documento daquela versão. */
+export const lerVersaoDoTextoDoCard = (producao: string, n: number) => pedir<ConteudoVersao>(`/api/producoes/texto?producao=${encodeURIComponent(producao)}&versao=${n}`);
 export const lerProducaoAberta = (producao: string) => pedir<ProducaoAberta>(`/api/producoes/aberta?producao=${encodeURIComponent(producao)}`);
 /* ---------- o Pedido avulso na Entrada (#211) ---------- */
 /** O que o rascunho do pedido lê: as atrações (com as keys, para a claquete sugerida) e as praças em que a pessoa pede. */

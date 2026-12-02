@@ -1,0 +1,132 @@
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { EditorContent, useEditor } from '@tiptap/react';
+import { lerVersaoDoTextoDoCard, type TextoDoCard } from '../dados/armazenamento';
+import { primeiroNome } from '../dados/colaboracao';
+import { ArtesMudadas, redecorarArtesMudadas } from '../editor/artesMudadas';
+import { extensoesDoRoteiro, Reconhecimento } from '../editor/extensoes';
+import type { PedacoDaFolha } from '../modelo/diferencas';
+import { quandoEscrito } from '../modelo/prazo';
+import { fraseDaVersao } from '../modelo/versoesDoTexto';
+import { exportar } from '../modelo/exportar';
+import type { Meta, NoJSON } from '../modelo/tipos';
+import { FolhaComDiferencas } from './Comparar';
+import { pedacosDaVersao } from './VersaoDoTexto';
+import './textoDoCard.css';
+
+/* O texto do roteiro no card aberto (#408, a C do #409): o texto da revisão, só para ler, com as artes marcadas e o
+   nome de antes riscado (o `ArtesMudadas` da revisão, #371), no lugar da coluna da direita do card. No topo, "Texto do
+   roteiro" e as versões num `.segmento` (agora e as guardadas antes dela); embaixo da versão, quem mudou, o quê e
+   quando. A versão antiga mostra a `FolhaComDiferencas` do "ver" da linha do tempo da revisão, com "o que mudou desde
+   então" (sem o "restaurar": ele é da revisão). No pé, o redator e o "abrir a revisão". A rolagem fica num filho
+   interno, dentro do raio. No celular, o card põe a caixa dentro da seção "Texto do roteiro", que recolhe. */
+
+/** Quantas versões guardadas o seletor mostra, além do "agora". */
+const VERSOES_NO_SELETOR = 3;
+
+const docVazio: NoJSON = { type: 'doc', content: [{ type: 'paragraph' }] } as NoJSON;
+const textoCorrido = (meta: Meta | undefined, doc: NoJSON | undefined) => (meta && doc ? exportar({ id: '', meta, doc, revisao: 1, criadoEm: '', atualizadoEm: '' }).texto.completo : '');
+
+/** A frase de uma versão no card: "v3 · Bia mudou … · hoje 09:30". */
+export function sobreAVersao(v: { n: number; criadoEm: string; por: { nome: string } | null; motivo: string }) {
+  return { n: `v${v.n}`, frase: fraseDaVersao(v), quando: quandoEscrito(v.criadoEm).curto };
+}
+
+/** O resumo da seção recolhida no celular: "4 artes · v3 · Bia, hoje 09:30". */
+export function resumoDoTexto(texto: TextoDoCard | null, artes: number): string {
+  const v = texto?.versoes?.[0];
+  return [artes ? `${artes} ${artes === 1 ? 'arte' : 'artes'}` : '', v ? `v${v.n}` : '', v ? [v.por?.nome ? primeiroNome(v.por.nome) : '', quandoEscrito(v.criadoEm).curto].filter(Boolean).join(', ') : ''].filter(Boolean).join(' · ');
+}
+
+/**
+ * A caixa do texto do roteiro no card.
+ * @param titulo sem ele (o celular, dentro da seção que já diz), só as versões no topo
+ * @param pe o que vai no pé, à esquerda (o redator)
+ * @param revisao o endereço da revisão (o "abrir a revisão")
+ */
+export function TextoDoRoteiroNoCard({ producao, texto, titulo = true, pe, revisao }: { producao: string; texto: TextoDoCard; titulo?: boolean; pe?: ReactNode; revisao?: string }) {
+  const versoes = texto.versoes ?? [];
+  // as guardadas antes da mais nova (a mais nova é o "agora")
+  const antigas = versoes.slice(1, 1 + VERSOES_NO_SELETOR);
+  const [escolhida, setEscolhida] = useState<number | null>(null);
+  const vista = escolhida === null ? null : (versoes.find((v) => v.n === escolhida) ?? null);
+  const sobre = vista ?? versoes[0] ?? null;
+  const s = sobre && sobreAVersao(sobre);
+  return (
+    <section className="cu-texto-caixa" aria-label="Texto do roteiro" data-versao={vista ? vista.n : 'agora'}>
+      {(titulo || antigas.length > 0) && (
+        <div className="cu-texto-cabeca">
+          {titulo && <h3>Texto do roteiro</h3>}
+          {antigas.length > 0 && (
+            <div className="segmento cu-texto-versoes" role="radiogroup" aria-label="Versão do texto">
+              <button type="button" role="radio" aria-checked={!vista} title="O texto de agora" onClick={() => setEscolhida(null)}>
+                agora
+              </button>
+              {antigas.map((v) => (
+                <button key={v.n} type="button" role="radio" aria-checked={vista?.n === v.n} title={`A versão ${v.n}, com o que mudou desde então`} onClick={() => setEscolhida(v.n)}>
+                  v{v.n}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+      {s && (
+        <p className="cu-texto-sobre">
+          <b>{s.n}</b> · {s.frase} · {s.quando}
+        </p>
+      )}
+      <div className="cu-texto-rolar">{!texto.doc ? <p className="suave cu-texto-lendo">Lendo o texto…</p> : vista ? <VersaoNoCard producao={producao} n={vista.n} agora={textoCorrido(texto.meta, texto.doc)} /> : <TextoParaLer texto={texto} />}</div>
+      {(pe || revisao) && (
+        <div className="cu-texto-pe">
+          <span className="cu-texto-redator">{pe}</span>
+          {revisao && (
+            <a className="botao-texto cu-texto-revisao" href={revisao}>
+              abrir a revisão
+            </a>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** O texto de agora, como a revisão mostra (o mesmo schema e as mesmas marcas), só para ler. */
+function TextoParaLer({ texto }: { texto: TextoDoCard }) {
+  const mudadas = useMemo(() => texto.mudadas ?? [], [texto.mudadas]);
+  // o plugin lê as de agora na hora de decorar
+  const agora = useRef(mudadas);
+  agora.current = mudadas;
+  const editor = useEditor({
+    extensions: [...extensoesDoRoteiro(), Reconhecimento, ArtesMudadas.configure({ mudadas: () => agora.current })],
+    content: texto.doc ?? docVazio,
+    editable: false,
+    editorProps: { attributes: { class: 'texto', lang: 'pt-BR', 'aria-label': 'O texto do roteiro', 'aria-readonly': 'true' } },
+  });
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+    editor.commands.setContent(texto.doc ?? docVazio, false);
+  }, [editor, texto.doc]);
+  useEffect(() => {
+    if (editor && !editor.isDestroyed) redecorarArtesMudadas(editor.view);
+  }, [editor, mudadas]);
+  return <EditorContent editor={editor} className="cu-texto-folha" />;
+}
+
+/** Uma versão guardada: o texto dela com o que mudou desde então (a `FolhaComDiferencas` do "ver" da revisão). */
+function VersaoNoCard({ producao, n, agora }: { producao: string; n: number; agora: string }) {
+  const [pedacos, setPedacos] = useState<PedacoDaFolha[] | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    setPedacos(null);
+    lerVersaoDoTextoDoCard(producao, n).then(
+      (v) => vivo && setPedacos(pedacosDaVersao(agora, v)),
+      () => vivo && setPedacos([]),
+    );
+    return () => {
+      vivo = false;
+    };
+  }, [producao, n, agora]);
+  if (pedacos === null) return <p className="suave cu-texto-lendo">Abrindo a versão…</p>;
+  const mudou = pedacos.some((p) => p.marcado);
+  return <FolhaComDiferencas pedacos={pedacos} rotulo={`O texto da versão ${n}`} anotacao={mudou ? 'o que mudou desde então' : 'igual ao texto de agora'} />;
+}
