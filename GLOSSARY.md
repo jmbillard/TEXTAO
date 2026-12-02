@@ -635,6 +635,11 @@ O que uma pessoa pode fazer no PROMeiro: um nome e as **permissões** marcadas. 
 iniciais são Administrador, **Produtor da edição**, **Produtor do design**, Designer, Redator, Editor e **Convidado**;
 o administrador cria outros ("Designer 4"), renomeia e apaga (quem tinha volta a Convidado). Um papel pode ter um
 **papel de base**. Fica no PROMeiro, não no Teable.
+**Bate ponto** (#383): a marca do papel que diz se quem o tem bate ponto (tem turno com horário). Algumas funções da
+arte não batem ponto (o Designer IV, o Produtor do design, o estagiário): na **escala da arte**, só os dias, e nas
+**diárias**, cada dia trabalhado conta 1 inteiro. A marca fica no papel, e não na pessoa, porque é como a empresa faz
+(e leva o cargo ao Microsoft 365 depois). Os papéis nascem batendo ponto e os de antes seguem batendo; o administrador
+liga e desliga por papel, no editor de Papéis. É do próprio papel: não vem do **papel de base**.
 **O Redator não se mistura** (#326): ninguém é Redator (escrever roteiros) e Editor (editar chamadas), nem Redator e
 Designer (atribuir arte). Nenhum papel junta essas permissões, nem pela base; o Editor e o Designer juntos, sim. Os
 Produtores herdam só os da sua equipe, e o Administrador continua com tudo. Em Configuração › Pessoas e papéis, o
@@ -642,7 +647,7 @@ interruptor e a base que misturariam ficam travados com o motivo, e o servidor r
 fica como está, com quem o tem (nada muda sozinho): a cabeça dele diz "junta Redator e Editor", ele não se dá a mais
 ninguém, e as pessoas dele aparecem no **Precisa de você** (o das Pessoas e o do Hoje) até o administrador escolher um
 papel só ou desligar uma das permissões.
-_Evitar_: perfil, cargo, grupo
+_Evitar_: perfil, cargo (no PROMeiro, o cargo da empresa é o papel), grupo
 
 **Papel de base**:
 O papel de que outro **herda** (#215): "tudo o que o Editor pode, e mais…". O papel que herda tem tudo o que a base
@@ -946,7 +951,9 @@ contam; o plantão conta. A Noite conta no dia em que começou. Sai com duas cas
 peça na escala. Quando nenhum designer da peça tem a escala da arte (o padrão com turno ou uma exceção) em nenhum dia do
 período, é **sem escala**, e não 0 (#366): o 0 é só para quando havia escala (a folga, as férias, o dia fora do padrão,
 ou o período fora do turno). O card mostra "sem escala" como texto de apoio, com os nomes de quem está sem escala no
-title; a API das Produções, que só dá número, dá null. Não fica guardada: mudou a escala, mudam as diárias. A regra é
+title; a API das Produções, que só dá número, dá null. Quem não **bate ponto** (#383, ver **Papel**) não tem horário:
+cada dia que ele trabalha (o do padrão e o do plantão) e que toca o período da peça conta 1 inteiro, sem fração de
+hora; a folga e as férias não contam, e com outros designers vale, em cada dia, a maior fração. Não fica guardada: mudou a escala, mudam as diárias. A regra é
 `diariasDaPeca` (`src/modelo/diarias.ts`).
 _Evitar_: dias corridos, tempo em produção (que é em minutos, do relógio)
 
@@ -1543,7 +1550,10 @@ por cima dele, as **exceções** por data: a **folga** (não trabalha num dia do
 dia vale por cima das férias, e as férias por cima do padrão. Uma função só responde "trabalhou no dia D? em que turno,
 de que hora a que hora?" (`turnoDaArteNoDia`), e é ela que as diárias usam; a Noite começa no dia D e termina 0h30 do
 dia seguinte, e conta no dia em que começou. Fica na Configuração › Arte, guardada no PROMeiro; todos veem, e
-muda quem tem a permissão "escala da arte" (o Produtor do design e o administrador). Não é a **escala da edição**.
+muda quem tem a permissão "escala da arte" (o Produtor do design e o administrador). Quem tem um papel que não **bate
+ponto** (#383, ver **Papel**) tem o padrão só com os dias, sem turno e sem horário; a folga, as férias e o plantão (sem
+turno) continuam, e a troca de turno não existe para ela. Na escala e na Minha escala, o dia dela aparece sem horário
+("trabalha"). Não é a **escala da edição**.
 _Evitar_: escala da edição, pauta (a pauta é o que fazer), plantão (no sentido da edição)
 
 **Versões da chamada** (o código de dia, na pauta):

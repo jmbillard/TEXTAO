@@ -173,6 +173,14 @@ describe('o dia pela escala da arte', () => {
   it('sem padrão: sem escala', () => {
     expect(diaDaArte(turnoDaArteNoDia('outra@exemplo.com', TER, escala, TURNOS_DA_ARTE_DE_FABRICA), TER)).toEqual({ dia: TER, estado: 'sem', motivo: '' });
   });
+
+  it('#383: quem não bate ponto trabalha o dia sem turno e sem horário; o plantão marcado', () => {
+    const semPonto: EscalaDaArte = { ...escala, padroes: [{ email: ANA, turno: null, dias: [1, 2, 3, 4, 5] }], semPonto: [ANA] };
+    const sem = (d: string) => diaDaArte(turnoDaArteNoDia(ANA, d, semPonto, TURNOS_DA_ARTE_DE_FABRICA), d);
+    expect(sem('2026-12-01')).toEqual({ dia: '2026-12-01', estado: 'trabalha', turno: '', inicio: null, fim: null, ilha: '', marca: '', plantao: false });
+    expect(sem('2026-12-02')).toEqual({ dia: '2026-12-02', estado: 'folga', motivo: '' });
+    expect(sem('2026-12-05')).toMatchObject({ estado: 'trabalha', turno: '', inicio: null, marca: 'plantão', plantao: true });
+  });
 });
 
 describe('o dia pela escala da edição', () => {

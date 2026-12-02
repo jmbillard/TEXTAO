@@ -5,7 +5,9 @@
    só as horas dentro do turno (4h30 de um turno de 9h: 0,5). A folga, as férias e o dia fora do padrão não contam; o
    plantão conta. A Noite (16h às 0h30) conta no dia em que começou. #366: quando nenhum designer da peça tem a escala
    da arte em nenhum dia do período (sem padrão com turno e sem exceção: o "sem escala" da Minha escala), a conta não é
-   0, é "sem escala"; o 0 fica para quando havia escala. Regra sem rede (só sintaxe que o Node apaga). */
+   0, é "sem escala"; o 0 fica para quando havia escala. #383: quem não bate ponto não tem horário: cada dia que ele
+   trabalha (o do padrão e o do plantão) e que toca o período da peça conta 1 inteiro; a regra da maior fração entre os
+   designers continua. Regra sem rede (só sintaxe que o Node apaga). */
 import { turnoDaArteNoDia, type EscalaDaArte } from './escalaDaArte.ts';
 import type { TurnoDaEscala } from './escala.ts';
 
@@ -47,6 +49,11 @@ export function diariasDaPeca({ pegouEm, entregueEm, agora, designers, escala, t
       const r = turnoDaArteNoDia(email, dia, escala, turnos);
       if (r.motivo !== 'sem-padrao') comEscala = true;
       if (!r.trabalhou) continue;
+      // #383: quem não bate ponto trabalha o dia sem turno: o dia que toca o período da peça conta inteiro
+      if (!r.turno) {
+        if (fracao(instante(`${dia}T00:00`), instante(`${somarDias(dia, 1)}T00:00`), inicio, fim) > 0) maior = 1;
+        continue;
+      }
       // o turno sem horário legível (saiu da Configuração) vale o dia inteiro
       const [de, ate] = r.inicio && r.fim ? [instante(r.inicio), instante(r.fim)] : [instante(`${dia}T00:00`), instante(`${somarDias(dia, 1)}T00:00`)];
       maior = Math.max(maior, fracao(de, ate, inicio, fim));

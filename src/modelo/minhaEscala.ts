@@ -69,7 +69,9 @@ export function diaDaArte(n: NoDiaDaArte, dia: string): DiaNaEscala {
   if (n.trabalhou) {
     const inicio = n.inicio ? n.inicio.slice(11, 16) : null;
     const fim = n.fim ? n.fim.slice(11, 16) : null;
-    return { dia, estado: 'trabalha', turno: n.turno.nome, inicio, fim, ilha: '', marca: n.motivo === 'padrao' ? '' : nomeDaExcecao(n.motivo), plantao: ehDiaDePlantao({ dia, turno: n.turno.nome, inicio, fim, marcado: n.motivo === 'plantao' }) };
+    // #383: quem não bate ponto trabalha o dia sem turno nem horário (o turno vazio: a tela escreve "trabalha")
+    const turno = n.turno?.nome ?? '';
+    return { dia, estado: 'trabalha', turno, inicio, fim, ilha: '', marca: n.motivo === 'padrao' ? '' : nomeDaExcecao(n.motivo), plantao: ehDiaDePlantao({ dia, turno, inicio, fim, marcado: n.motivo === 'plantao' }) };
   }
   if (n.motivo === 'ferias') return { dia, estado: 'ausente', motivo: n.excecao && n.excecao.ate > dia ? `férias até ${diaMes(n.excecao.ate)}` : 'férias' };
   if (n.motivo === 'sem-padrao') return { dia, estado: 'sem', motivo: '' };
