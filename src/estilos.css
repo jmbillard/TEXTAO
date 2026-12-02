@@ -516,6 +516,10 @@ kbd {
 .corpo { padding: 6px 64px 8px; }
 .corpo.em-colunas { padding: 0 56px 8px; }
 .texto { outline: 0; min-height: 160px; white-space: pre-wrap; word-wrap: break-word; caret-color: var(--ultra); }
+/* a palavra longa (o caminho de arquivo, a linha sem espaço) quebra até no meio, e conta assim na largura mínima: com o
+   `break-word` (o do ProseMirror, que o tiptap injeta depois desta folha), o Safari conta a palavra inteira e o que está
+   em volta alarga (o card aberto no celular, #417). O `.ProseMirror` no seletor vence a folha injetada. */
+.texto, .texto.ProseMirror { overflow-wrap: anywhere; }
 .texto p { margin: 0; padding: 7px 0; font-size: 15.5px; line-height: 1.7; }
 
 .texto .p-loc { font-size: 17px; font-weight: 500; line-height: 1.75; letter-spacing: 0.02em; padding: 10px 0; }
@@ -3185,8 +3189,9 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 
   /* ---- o texto: só leitura (e, no #44, marcação); letra um pouco maior, sem as dicas de teclado ---- */
   .pagina.editor .corpo { padding: 16px 18px 4px; }
-  .pagina.editor .texto p { font-size: 16.5px; line-height: 1.65; padding: 6px 0; }
-  .pagina.editor .texto u.arte { text-underline-offset: 0.22em; }
+  /* a mesma letra no texto do roteiro do card aberto (#417): o card no celular lê o texto como a revisão */
+  :is(.pagina.editor, .cu-texto-rolar) .texto p { font-size: 16.5px; line-height: 1.65; padding: 6px 0; }
+  :is(.pagina.editor, .cu-texto-rolar) .texto u.arte { text-underline-offset: 0.22em; }
   .pagina.editor .folha-fim { padding: 0 18px 14px; }
   /* dos atalhos, só a chave das sonoras (quando há sonoras) */
   .pagina.editor .dicas > span { display: none; }
