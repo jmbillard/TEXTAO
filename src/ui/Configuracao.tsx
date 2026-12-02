@@ -56,7 +56,7 @@ interface Props {
 export function Configuracao({ pagina, irPara, historico, portainer, andamento, grafia, avisar, topo, atracaoNova }: Props) {
   const celular = useTelaDeCelular();
   const admin = souAdministrador();
-  const permissoes = useMemo(() => (['configuracao', 'cadastrar', 'pauta', 'ilhas', 'escala-arte'] as const).filter((p) => pode(p)), []);
+  const permissoes = useMemo(() => (['configuracao', 'cadastrar', 'pauta', 'ilhas', 'escala-edicao', 'escala-arte'] as const).filter((p) => pode(p)), []);
   const paginas = paginasQueVe(permissoes);
   // o Andamento (#242), o Histórico e o Portainer (#330) moram no Sistema: a coluna marca o Sistema
   const noAndamento = pagina === 'andamento' && admin;
@@ -64,7 +64,7 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
   // a Correção de grafia (#267) mora ao lado da Edição: a coluna marca a Edição (ou a primeira que a pessoa vê)
   const naGrafia = pagina === 'grafia' && pode('manutencao');
   const aberta = (noAndamento || doSistema ? 'sistema' : naGrafia ? paginaQueAbre('edicao', permissoes) : paginaQueAbre(pagina, permissoes)) ?? 'edicao';
-  const e = useEstadoDaConfiguracao({ avisar, admin, pauta: permissoes.includes('pauta'), celular });
+  const e = useEstadoDaConfiguracao({ avisar, admin, permissoes, celular });
   const ilhas = useIlhas(paginas.some((p) => p.id === 'edicao'), avisar);
   const atracoes = useAtracoes(paginas.some((p) => p.id === 'atracoes'));
   // os nomes que a pauta não reconhece (#220): o aviso da Edição, que some quando a pessoa ignora
@@ -133,9 +133,9 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
               </button>
             </p>
           ) : aberta === 'edicao' ? (
-            <PaginaDaEdicao e={e} ilhas={ilhas} resumo={resumos.edicao} celular={celular} turnos={permissoes.includes('pauta')} nomesNovos={nomesNovos ?? undefined} avisar={avisar} grafia={pode('manutencao') ? grafia : undefined} />
+            <PaginaDaEdicao e={e} ilhas={ilhas} resumo={resumos.edicao} celular={celular} nomesNovos={nomesNovos ?? undefined} avisar={avisar} grafia={pode('manutencao') ? grafia : undefined} />
           ) : aberta === 'arte' ? (
-            <PaginaDaArte e={e} resumo={resumos.arte} celular={celular} turnos={permissoes.includes('pauta')} avisar={avisar} />
+            <PaginaDaArte e={e} resumo={resumos.arte} celular={celular} avisar={avisar} />
           ) : aberta === 'pessoas' ? (
             <PaginaDasPessoas e={e} resumo={resumos.pessoas} celular={celular} avisar={avisar} />
           ) : aberta === 'filmes' ? (

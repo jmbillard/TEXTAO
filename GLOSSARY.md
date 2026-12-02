@@ -553,7 +553,9 @@ _Evitar_: região, emissora; bloco a mais (os Filmes e os VTs são praças)
 
 **Configuração**:
 A tela, no menu do perfil, em páginas por assunto (#218): as Atrações (#220) são de todos que cadastram, a Edição e
-a Arte (eram a Pauta e escala, #368) de quem monta a pauta ou cuida das ilhas ou da escala da arte, e o resto só de administradores. É onde se muda o que antes só mudava no Portainer: onde as coisas
+a Arte (eram a Pauta e escala, #368) de quem monta a pauta ou cuida das ilhas, da Escala da edição ou da escala da
+arte, e o resto só de administradores; nelas, cada seção muda pela sua permissão (os turnos da edição pela Escala da
+edição, os da arte pela escala da arte, o cartão do Teams pela pauta, #373). É onde se muda o que antes só mudava no Portainer: onde as coisas
 estão no Trello e no Teable, e as praças. O que é salvo nela vale por cima do Portainer e vale na hora; salvar passa
 sempre pela **conferência** (a lista existe e não está arquivada, a opção existe, o campo é do tipo certo) e, com
 erro, nada é salvo. Segredos e infraestrutura ficam no Portainer. No celular, só consulta. Toda gravação (de qualquer
@@ -652,8 +654,12 @@ atribuir arte, montar e publicar a pauta, cadastrar, apagar, a Configuração…
 quê, a pessoa diz onde ("todas", ou uma lista). Ver nunca se limita.
 Na tabela dos papéis, as permissões vêm em **temas**: Roteiros, Filmes e produção, **Pauta**, **Escala**, Cadastros,
 Arquivo e manutenção e Configuração (`TEMAS_DAS_PERMISSOES`). A Pauta é o que cada um faz (montar e publicar a pauta);
-a Escala, quando e onde cada um trabalha (as ilhas da escala da edição e a escala da arte), #370. Montar e publicar a
-pauta leva junto a escala da edição do dia (as posições e as ausências), que se monta no mesmo Montar a pauta.
+a Escala, quando e onde cada um trabalha (as ilhas, a **Escala da edição** e a escala da arte), #370. Montar e publicar
+a pauta é só o que cada editor edita (as claquetes, as infos, os avisos, o recado do dia, distribuir e publicar); a
+permissão **Escala da edição** (#373) é a escala do dia, que se monta no mesmo Montar a pauta: as posições (o editor, o
+turno, a ilha e o horário), as ausências, o Repetir e os turnos da edição. Quem tem uma só entra no Montar e mexe na
+sua parte (a outra fica para ler); o Colar da planilha, que traz as duas, pede as duas. O servidor recusa o resto. Na
+troca, todo papel que montava a pauta ganhou as duas.
 _Evitar_: direito, acesso (sozinho); "Pauta e escala" (são dois temas)
 
 **Convidado**:
@@ -1379,7 +1385,8 @@ _Evitar_: modal, popup
 **Escala da edição**:
 **Quando e onde fazer**: o dia, o turno e a ilha de cada editor, e quem está ausente: as **posições** do dia e as
 **ausências**. "Pauta é o que fazer. Escala é quando fazer." (o usuário): a escala diz quando e onde cada um está; a
-pauta, o que cada um edita.
+pauta, o que cada um edita. Muda quem tem a permissão "Escala da edição" (#373), no Montar a pauta (as posições, o
+Repetir e as ausências) e na Configuração › Edição (os turnos da edição).
 _Evitar_: pauta (a pauta é o que fazer), plantão
 
 **Posição** (na escala):
@@ -1410,7 +1417,7 @@ _Evitar_: falta, afastamento, fora, "Fora no dia"
 
 **Produtor**:
 Desde o #215, são dois papéis, os dois protegidos (não se apagam):
-- o **Produtor da edição**: o Editor, e mais montar e publicar a pauta, as ilhas (cadastrar, juntar e remover, #218),
+- o **Produtor da edição**: o Editor, e mais montar e publicar a pauta, a Escala da edição (#373), as ilhas (cadastrar, juntar e remover, #218),
   as campanhas (#218), escrever nos roteiros da equipe e os roteiros de todos. É quem monta e publica a pauta (antes, a **coordenação**; a marca "produtor" nos Editores dos
   Cadastros dá este papel);
 - o **Produtor do design**: o Designer, e mais revisar filmes, cuidar dos cadastros, o acervo, a manutenção, apagar,
@@ -1486,7 +1493,7 @@ _Evitar_: duplicar, clonar
 
 **Turno** (da edição):
 O início e o fim do expediente do editor num dia da pauta, no horário de São Paulo. Os turnos da edição são uma lista
-na **Configuração** (a seção "Turnos da edição"), cada um com o seu horário padrão; são os da escala, do Montar a pauta
+na **Configuração** (a seção "Turnos da edição", de quem tem a Escala da edição, #373), cada um com o seu horário padrão; são os da escala, do Montar a pauta
 e da Pauta, e cada **posição** pode ter o seu horário. O que passa da meia-noite (22–06) conta no dia em que começou. O bloco das 20h às 2h, sem nome na planilha, é a **noite** (confirmado por um
 produtor da edição, em 27/11/2026). O **turno de costume** é o que mais se repete na semana: é a ordem dos editores
 na Semana. No Dia, a **régua** vai das 6h às 6h do dia seguinte: antes das 6h, "hoje" ainda é o dia anterior. Na Semana
@@ -1497,7 +1504,8 @@ _Evitar_: turno da arte (é outro)
 **Turno da arte**:
 O expediente da equipe de arte, que é outro: a Manhã, das 7h às 16h, e a Noite, das 16h às 0h30, que vira o dia
 (confirmado pelo usuário em 27/11/2026). É uma segunda lista na **Configuração** (a seção "Turnos da arte"), com as
-mesmas regras e a mesma edição dos turnos da edição, guardada à parte. É o turno da **escala da arte**.
+mesmas regras e a mesma edição dos turnos da edição, guardada à parte, que muda quem tem a permissão "escala da arte"
+(#373; antes, a pauta). É o turno da **escala da arte**.
 _Evitar_: turno da edição, período
 
 **Escala da arte**:

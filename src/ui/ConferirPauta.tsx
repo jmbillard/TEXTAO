@@ -240,7 +240,8 @@ export function DiaPublicado({ dados, posicoes, recado, voltar, desfazer, irPara
 }
 
 /** Na tela de montar: a publicação que vale, o Desfazer da última e o histórico das publicações. */
-export function FaixaDaPublicacao({ dados, desfazer }: { dados: DiaDaEscala; desfazer: () => void }) {
+/** `desfazer` só para quem publica (#373: a pauta); sem ele, a faixa só conta. */
+export function FaixaDaPublicacao({ dados, desfazer }: { dados: DiaDaEscala; desfazer?: () => void }) {
   const pub = dados.publicacao;
   if (!dados.historico.length) return null;
   const linha = (h: PublicacaoDoDia) => `${quando(h.em)}${h.por ? ` por ${h.por}` : ''} · ${quantas(h.pendencias, 'pendência ficou', 'pendências ficaram')}`;
@@ -259,7 +260,7 @@ export function FaixaDaPublicacao({ dados, desfazer }: { dados: DiaDaEscala; des
         )}
       </span>
       <NoTeable dados={dados} />
-      {pub && (
+      {pub && desfazer && (
         <button type="button" className="botao-texto" onClick={desfazer}>
           Desfazer a publicação
         </button>

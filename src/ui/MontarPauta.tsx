@@ -1,7 +1,7 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useAoMudar } from './aoVivo';
 import { SufixoDasVersoes } from './CodigoDasVersoes';
-import { desfazerADistribuicao, desfazerAPublicacao, devolverADemanda, distribuirNoDia, escalarNoDia, escolherAClaquete, gravarRascunhoDoDia, jaDistribuida, lerAsClaquetesDoMontar, lerRascunhoDoDia, levarParaAPosicao, marcarAusencia, marcarPendencia, moverADemanda, publicarODia, repetirAEscala, motivoDaClaquete, type ClaquetesDoMontar } from '../dados/armazenamento';
+import { noMontar, desfazerADistribuicao, desfazerAPublicacao, devolverADemanda, distribuirNoDia, escalarNoDia, escolherAClaquete, gravarRascunhoDoDia, jaDistribuida, lerAsClaquetesDoMontar, lerRascunhoDoDia, levarParaAPosicao, marcarAusencia, marcarPendencia, moverADemanda, publicarODia, repetirAEscala, motivoDaClaquete, type ClaquetesDoMontar } from '../dados/armazenamento';
 import { iniciais } from '../dados/colaboracao';
 import { horarioEntendido, horarioNoPadrao, lerDemanda, lerHorario, situacaoNoDia, type DiaDaEscala, type PosicaoDaEscala, type SituacaoNoDia, type TurnoDaEscala } from '../modelo/escala';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
@@ -73,7 +73,12 @@ import { useColunaQueCabe } from './colunaQueCabe';
    desde ela com o que a outra gravou; o dia que volta (da gravação, de uma ação da coluna ou relido porque a sala
    avisou a versão nova) é juntado com o que está na tela (src/modelo/juntarODia.ts): o que a pessoa ainda está
    digitando fica, o que a outra fez aparece. A versão do dia só cresce: um dia lido antes de outro mais novo não volta
-   a tela para trás. */
+   a tela para trás.
+
+   A pauta e a Escala da edição (#373): quem tem uma só entra e mexe só na sua parte; a outra fica para ler. Sem a
+   pauta, as claquetes ficam como as de outra praça (só para ler, com o motivo), sem a coluna das Produções, sem o
+   recado, os avisos e a publicação; sem a Escala da edição, as posições (o editor, a ilha e o horário), o "+ posição",
+   o Repetir, o "Sem escala" e as ausências ficam só para ler. O Colar da planilha traz as duas: pede as duas. */
 
 interface Props {
   /** o dia (AAAA-MM-DD); '' é amanhã */
@@ -112,6 +117,8 @@ type BaseDoDia = { dia: string; posicoes: PosicaoDaEscala[]; recado: string; ver
 
 export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
   const [hoje] = useState(() => diaEmSaoPaulo());
+  // o que a pessoa pode aqui (#373): a pauta, a escala ou as duas
+  const [pode] = useState(noMontar);
   const [dados, setDados] = useState<DiaDaEscala | null>(null);
   const [posicoes, setPosicoes] = useState<PosicaoDaEscala[]>([]);
   // o recado do dia (#125); os dois refs são o que há de mais novo, para a gravação levar os dois juntos
@@ -436,7 +443,7 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
   const [aoVivo, setAoVivo] = useState(0);
   useAoMudar({ producoes: true, roteiros: true }, () => setAoVivo((n) => n + 1));
   useEffect(() => {
-    if (!diaDosDados) return;
+    if (!diaDosDados || !pode.pauta) return;
     let vivo = true;
     const t = setTimeout(
       () =>
@@ -451,7 +458,7 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
       vivo = false;
       clearTimeout(t);
     };
-  }, [diaDosDados, versaoDoDia, aoVivo]);
+  }, [diaDosDados, versaoDoDia, aoVivo, pode.pauta]);
   const escolhaDoDia = escolha?.dia === diaDosDados ? escolha : null;
   const claquetesDoDia = escolhaDoDia?.lido ? escolhaDoDia.lido.claquetes.filter((c) => !escolhidas.has(c.chave)) : null;
   /**
@@ -573,7 +580,8 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
   const foraComparavel = new Set((foraNoDia ?? []).map(nomeComparavel));
   // o Produtor só mexe nas claquetes da praça dele (#212): as de outras praças ficam só para ler, com o motivo
   const pracasDasClaquetes = dados?.pracasDasClaquetes;
-  const trava = useCallback((texto: string) => motivoDaClaquete(pracasDasClaquetes?.[texto.trim()]), [pracasDasClaquetes]);
+  // sem a pauta (#373), todas as claquetes ficam só para ler, como as de outra praça
+  const trava = useCallback((texto: string) => (pode.pauta ? motivoDaClaquete(pracasDasClaquetes?.[texto.trim()]) : 'só para quem monta a pauta'), [pracasDasClaquetes, pode.pauta]);
   const porQueNaoDistribuir = !posicoes.some((p) => p.editor.trim() && !foraComparavel.has(nomeComparavel(p.editor)))
     ? 'Ninguém escalado no dia para receber: escale alguém numa posição primeiro.'
     : listaDoDia.length && listaDoDia.every((d) => trava(d.texto))
@@ -749,12 +757,12 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
           <div className="montar-acoes">
             {/* a volta para a Pauta, onde o Montar mora (#286), como no protótipo */}
             {topo && <BotaoDeVoltar rotulo="Pauta da edição" voltar={voltar} className="montar-voltar" />}
-            {atual && (
+            {atual && pode.colar && (
               <button type="button" className="botao" onClick={() => (setColado(''), setColando(true))}>
                 ⎘ Colar da planilha
               </button>
             )}
-            {atual && posicoes.length > 0 && (
+            {atual && pode.pauta && posicoes.length > 0 && (
               <button type="button" className="botao primario" onClick={() => void conferir()}>
                 Conferir e publicar →
               </button>
@@ -765,7 +773,7 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
         </div>
         {atual && <AbasDaSemana dados={atual} hoje={hoje} irPara={irPara} />}
         {atual && !!termo && (nAchadas ? <p className="montar-achadas">{nAchadas === 1 ? '1 claquete' : `${nAchadas} claquetes`} com “{busca.trim()}”</p> : <NadaNaBusca termo={busca} onde="neste dia" className="montar-achadas" />)}
-        {atual && <FaixaDaPublicacao dados={atual} desfazer={() => void desfazer()} />}
+        {atual && <FaixaDaPublicacao dados={atual} desfazer={pode.pauta ? () => void desfazer() : undefined} />}
         {/* a semana lado a lado com a planilha (#133): as diferenças com a foto do mesmo dia */}
         {atual && <LadoALado dados={atual} posicoes={posicoes} foraNoDia={foraNoDia ?? []} />}
         {falha ? (
@@ -779,7 +787,7 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
           <p className="pauta-lendo">Lendo o rascunho…</p>
         ) : (
           <>
-          <RecadoDoDia texto={recado} mudar={mudarRecado} />
+          {(pode.pauta || !!recado.trim()) && <RecadoDoDia texto={recado} mudar={mudarRecado} soLer={!pode.pauta} />}
           {colado && (
             <p className="colar-feito" role="status">
               {colado}
@@ -798,12 +806,14 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
               </p>
             )}
             {/* as claquetes das Produções (#199): só elas entram no dia, sem linha livre */}
+            {pode.pauta && <>
             <ClaquetesDasProducoes claquetes={claquetesDoDia} erro={escolhaDoDia?.lido ? '' : (escolhaDoDia?.erro ?? '')} escolher={(c) => void escolherClaquete(c, null)} destinos={destinosDaDemanda(null, true)} porEm={porEm} arraste={{ iniciar, arrastado, sobre }} />
             <ParaDistribuir dia={atual.dia} itens={listaDoDia} tirar={tirarDaLista} destinos={destinosDaDemanda(null, false)} mover={(id, v) => moverPeloMenu('lista', id, v)} arraste={{ iniciar, arrastado, sobre }} distribuir={distribuir} porQueNao={porQueNaoDistribuir} />
             {/* "N de fora" (#199): o que o Teable tem no dia e a Pauta não mostra, para conferir */}
             <DeForaDoDia deFora={escolhaDoDia?.lido ? escolhaDoDia.lido.deFora : undefined} erro={escolhaDoDia?.lido?.erroDeFora ?? ''} />
-            <SemEscala pessoas={pessoasSemEscala} destinos={destinosDaPessoa} escalar={escalarPeloMenu} arraste={{ iniciar, arrastado, sobre }} />
-            <AusenciasDoDia key={leituraDoFora} releitura={releitura} dia={atual.dia} turnos={turnos} editores={editores} antes={gravarAgora} mudou={() => void carregar()} foraNoDia={avisarFora} />
+            </>}
+            <SemEscala pessoas={pessoasSemEscala} destinos={destinosDaPessoa} escalar={pode.escala ? escalarPeloMenu : undefined} arraste={{ iniciar, arrastado, sobre }} />
+            <AusenciasDoDia key={leituraDoFora} releitura={releitura} dia={atual.dia} turnos={turnos} editores={editores} antes={gravarAgora} mudou={() => void carregar()} foraNoDia={avisarFora} soLer={!pode.escala} />
           </aside>
           <div className="montar-grade" ref={grade}>
             <DeslizeDaGrade key={atual.dia} grade={grade} posicoes={posicoes} />
@@ -812,7 +822,8 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
                 {repetido}
               </p>
             )}
-            {!posicoes.length && (atual.repetir ? <DiaVazio dados={atual} repetir={repetir} doZero={doZero} colar={() => (setColado(''), setColando(true))} /> : <p className="montar-vazio">Nada montado para {diaEscrito(atual.dia).split(',')[0]} ainda. Comece por uma posição num turno.</p>)}
+            {!posicoes.length && !pode.escala && <p className="montar-vazio">Nada montado para {diaEscrito(atual.dia).split(',')[0]} ainda: as posições são de quem tem a Escala da edição.</p>}
+            {!posicoes.length && pode.escala && (atual.repetir ? <DiaVazio dados={atual} repetir={repetir} doZero={doZero} colar={pode.colar ? () => (setColado(''), setColando(true)) : undefined} /> : <p className="montar-vazio">Nada montado para {diaEscrito(atual.dia).split(',')[0]} ainda. Comece por uma posição num turno.</p>)}
             {turnos.map((t) => {
               const doTurno = posicoes.filter((p) => p.turno === t.id);
               return (
@@ -823,9 +834,11 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
                       {t.horario} · {doTurno.length} {doTurno.length === 1 ? 'posição' : 'posições'}
                     </span>
                     <span className="espaco" />
-                    <BotaoDeIncluir onClick={() => novaPosicao(t)}>
-                      + posição
-                    </BotaoDeIncluir>
+                    {pode.escala && (
+                      <BotaoDeIncluir onClick={() => novaPosicao(t)}>
+                        + posição
+                      </BotaoDeIncluir>
+                    )}
                   </div>
                   {doTurno.length > 0 && (
                     <div className="montar-celulas">
@@ -844,6 +857,7 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
                           focar={setFoco}
                           motivos={motivos}
                           chegou={recemChegada}
+                          pode={pode}
                           arraste={{ iniciar, sobre, arrastado, destinos: destinosDaDemanda(p.id, true), mover: (id, v) => moverPeloMenu('demanda', id, v) }}
                         />
                       ))}
@@ -869,11 +883,15 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
               }
             />
             <p className="montar-teclas">
-              <span><Alca /> arraste uma claquete das Produções para um editor</span>
+              {pode.pauta && <span><Alca /> arraste uma claquete das Produções para um editor</span>}
               <span><kbd>Tab</kbd> próximo campo</span>
-              <span><kbd>Enter</kbd> outra info</span>
-              <span><kbd>↑</kbd> <kbd>↓</kbd> entre as infos</span>
-              <span><kbd>⌫</kbd> na info vazia apaga</span>
+              {pode.pauta && (
+                <>
+                  <span><kbd>Enter</kbd> outra info</span>
+                  <span><kbd>↑</kbd> <kbd>↓</kbd> entre as infos</span>
+                  <span><kbd>⌫</kbd> na info vazia apaga</span>
+                </>
+              )}
             </p>
           </div>
           </div>
@@ -899,7 +917,7 @@ function DeslizeDaGrade({ grade, posicoes }: { grade: React.RefObject<HTMLDivEle
   return null;
 }
 
-function RecadoDoDia({ texto, mudar }: { texto: string; mudar: (t: string) => void }) {
+function RecadoDoDia({ texto, mudar, soLer }: { texto: string; mudar: (t: string) => void; soLer: boolean }) {
   return (
     <CartaoDeAviso como="label" className="montar-recado" rotulo="Recado do dia">
       <textarea
@@ -909,6 +927,7 @@ function RecadoDoDia({ texto, mudar }: { texto: string; mudar: (t: string) => vo
         rows={Math.min(4, Math.max(1, texto.split('\n').length))}
         maxLength={500}
         placeholder="um recado para todos neste dia (aparece na Pauta, como aviso)"
+        readOnly={soLer}
         onChange={(e) => mudar(e.target.value)}
       />
     </CartaoDeAviso>
@@ -966,12 +985,14 @@ interface PropsDaCelula {
   motivos: ReadonlyMap<string, string>;
   /** a claquete que acabou de chegar (#199): o sopro do laranja */
   chegou: string | null;
+  /** a pauta (as claquetes e os avisos) e a escala (o editor, a ilha, o horário e tirar a posição), #373 */
+  pode: { pauta: boolean; escala: boolean };
   /** o arrastar (#126): quem arrasta, onde está, e o "Mover para…" (⇄) das demandas (#163: em qualquer largura) */
   arraste: Arraste & { destinos: readonly Destino[]; mover: (id: string, destino: string) => void };
 }
 
 /** Uma posição: o editor, o horário e as demandas, cada campo com o que o PROMeiro entendeu embaixo. */
-function CelulaDaPosicao({ p, dia, posicoes, turnos, editores, ilhas, costume, mudar, tirar, focar, motivos, chegou, arraste }: PropsDaCelula) {
+function CelulaDaPosicao({ p, dia, posicoes, turnos, editores, ilhas, costume, mudar, tirar, focar, motivos, chegou, pode, arraste }: PropsDaCelula) {
   const trava = useContext(TravaDaClaquete);
   // a claquete de cada demanda (a info é da claquete de cima, #199), para travar as infos da de outra praça (#212)
   const travadas = new Map<string, string | null>();
@@ -1060,12 +1081,12 @@ function CelulaDaPosicao({ p, dia, posicoes, turnos, editores, ilhas, costume, m
     <div className={`montar-celula${arraste.sobre.split(':')[1] === p.id && /^(posicao|demanda):/.test(arraste.sobre) ? ' sobre' : ''}`} data-posicao-id={p.id} data-solta={`posicao:${p.id}`}>
       <div className="montar-celula-topo">
         {/* a vaga que o Repetir deixou (#129) perde o motivo quando ganha editor */}
-        <CampoDoEditor p={p} posicoes={posicoes} turnos={turnos} editores={editores} mudar={(editor) => mudar(({ vaga, ...x }) => (editor.trim() ? { ...x, editor } : { ...x, editor, ...(vaga ? { vaga } : {}) }))} depois={() => focar({ posicao: p.id, campo: 'ilha' })} />
+        <CampoDoEditor p={p} posicoes={posicoes} turnos={turnos} editores={editores} soLer={!pode.escala} mudar={(editor) => mudar(({ vaga, ...x }) => (editor.trim() ? { ...x, editor } : { ...x, editor, ...(vaga ? { vaga } : {}) }))} depois={() => focar({ posicao: p.id, campo: 'ilha' })} />
         {/* fora do Tab: do editor, o Tab vai direto ao horário */}
         {/* a posição com claquete de outra praça (#212) não sai: tirar levaria a claquete junto */}
-        <button type="button" tabIndex={-1} className="botao-icone pequeno montar-tirar" title={travaDaPosicao ? `Tem claquete de outra praça. ${motivoEscrito(travaDaPosicao)}.` : 'Tirar esta posição'} aria-label="Tirar esta posição" disabled={!!travaDaPosicao} onClick={tirar}>
+        {pode.escala && <button type="button" tabIndex={-1} className="botao-icone pequeno montar-tirar" title={travaDaPosicao ? `Tem claquete de outra praça. ${motivoEscrito(travaDaPosicao)}.` : 'Tirar esta posição'} aria-label="Tirar esta posição" disabled={!!travaDaPosicao} onClick={tirar}>
           <Icone nome="fechar" tam={13} />
-        </button>
+        </button>}
       </div>
       <div className="montar-sob">
         {situacao?.tipo === 'escalado' && <span className="montar-alerta">{textoDaSituacao(situacao, turnos)}</span>}
@@ -1085,6 +1106,7 @@ function CelulaDaPosicao({ p, dia, posicoes, turnos, editores, ilhas, costume, m
         mudar={(ilha) => mudar((x) => ({ ...x, ilha }))}
         depois={() => focar({ posicao: p.id, campo: 'horario' })}
         antes={() => focar({ posicao: p.id, campo: 'editor' })}
+        soLer={!pode.escala}
       />
       <input
         className="montar-in hora"
@@ -1095,8 +1117,9 @@ function CelulaDaPosicao({ p, dia, posicoes, turnos, editores, ilhas, costume, m
         spellCheck={false}
         autoComplete="off"
         aria-label="Horário"
+        readOnly={!pode.escala}
         onChange={(e) => mudar((x) => ({ ...x, horario: e.target.value }))}
-        onBlur={(e) => horarioNoPadrao(e.target.value) !== e.target.value && mudar((x) => ({ ...x, horario: horarioNoPadrao(x.horario) }))}
+        onBlur={(e) => pode.escala && horarioNoPadrao(e.target.value) !== e.target.value && mudar((x) => ({ ...x, horario: horarioNoPadrao(x.horario) }))}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === 'ArrowDown') {
             e.preventDefault();
@@ -1136,7 +1159,7 @@ function CelulaDaPosicao({ p, dia, posicoes, turnos, editores, ilhas, costume, m
         )}
         {!p.demandas.length && (
           <li className="montar-solte" data-vazio>
-            {arraste.arrastado?.tipo === 'producao' || arraste.arrastado?.tipo === 'lista' || arraste.arrastado?.tipo === 'demanda' ? 'solte aqui' : 'escolha uma claquete das Produções'}
+            {arraste.arrastado?.tipo === 'producao' || arraste.arrastado?.tipo === 'lista' || arraste.arrastado?.tipo === 'demanda' ? 'solte aqui' : pode.pauta ? 'escolha uma claquete das Produções' : 'sem claquete'}
           </li>
         )}
       </ul>
@@ -1157,16 +1180,19 @@ function CelulaDaPosicao({ p, dia, posicoes, turnos, editores, ilhas, costume, m
                 autoComplete="off"
                 aria-label="Aviso"
                 maxLength={200}
+                readOnly={!pode.pauta}
                 onChange={(e) => textoDoAviso(a.id, e.target.value)}
-                onKeyDown={(e) => teclaNoAviso(e, i)}
+                onKeyDown={pode.pauta ? (e) => teclaNoAviso(e, i) : undefined}
               />
             </li>
           ))}
         </ul>
       )}
-      <BotaoDeIncluir className="montar-mais-aviso" onClick={() => novoAviso()}>
-        + aviso
-      </BotaoDeIncluir>
+      {pode.pauta && (
+        <BotaoDeIncluir className="montar-mais-aviso" onClick={() => novoAviso()}>
+          + aviso
+        </BotaoDeIncluir>
+      )}
     </div>
   );
 }
@@ -1278,7 +1304,7 @@ function opcoesDoEditor(escrito: string, p: PosicaoDaEscala, posicoes: readonly 
  * está na lista ganha, no fim dela, o "usar como nome novo" (#132): fica como foi escrito, publica assim e aparece nos
  * Cadastros como pendente, para um administrador cadastrar ou ligar a quem já existe.
  */
-function CampoDoEditor({ p, posicoes, turnos, editores, mudar, depois }: { p: PosicaoDaEscala; posicoes: PosicaoDaEscala[]; turnos: readonly TurnoDaEscala[]; editores: readonly string[]; mudar: (editor: string) => void; depois: () => void }) {
+function CampoDoEditor({ p, posicoes, turnos, editores, mudar, depois, soLer = false }: { p: PosicaoDaEscala; posicoes: PosicaoDaEscala[]; turnos: readonly TurnoDaEscala[]; editores: readonly string[]; mudar: (editor: string) => void; depois: () => void; soLer?: boolean }) {
   const [aberta, setAberta] = useState(false);
   // filtrar: a pessoa digitou desde que entrou no campo (antes disso, a lista mostra todos)
   const [filtrar, setFiltrar] = useState(false);
@@ -1311,10 +1337,12 @@ function CampoDoEditor({ p, posicoes, turnos, editores, mudar, depois }: { p: Po
         aria-expanded={aberta && total > 0}
         aria-controls={lista}
         aria-autocomplete="list"
-        onFocus={() => (setAberta(true), setFiltrar(false), setAtivo(0))}
-        onBlur={() => (setAberta(false), p.editor !== p.editor.trim().replace(/\s+/g, ' ') && mudar(p.editor.trim().replace(/\s+/g, ' ')))}
+        readOnly={soLer}
+        onFocus={() => !soLer && (setAberta(true), setFiltrar(false), setAtivo(0))}
+        onBlur={() => !soLer && (setAberta(false), p.editor !== p.editor.trim().replace(/\s+/g, ' ') && mudar(p.editor.trim().replace(/\s+/g, ' ')))}
         onChange={(e) => (mudar(e.target.value), setAberta(true), setFiltrar(true), setAtivo(0))}
         onKeyDown={(e) => {
+          if (soLer) return;
           if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
             e.preventDefault();
             if (!aberta) return setAberta(true);

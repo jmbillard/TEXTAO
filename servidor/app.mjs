@@ -108,7 +108,8 @@ import { areaDaChaveDeExibicao, ehArea, ehAreaDosRoteiros, ehExibicao } from '..
 import { cicloDoRoteiro } from '../src/modelo/cicloDoRoteiro.ts';
 import { CHAVE_DA_AGENDA_DE_FILMES, recusaDaFormaDaAgenda } from '../src/modelo/agendaDeFilmes.ts';
 import { CHAVE_DA_LISTA_DE_ARTES, recusaDaListaDeArtes } from '../src/modelo/listaDeArtes.ts';
-import { CHAVE_DA_COLUNA, recusaDaColuna, soDaPauta } from '../src/modelo/paginasDaConfiguracao.ts';
+import { CHAVE_DA_COLUNA, podeSalvarSecoes, recusaDaColuna, veSecoesDaPauta } from '../src/modelo/paginasDaConfiguracao.ts';
+import { oQuePodeNoMontar, recusaDaAcaoNoMontar, recusaDoDiaNoMontar } from '../src/modelo/permissoesDoMontar.ts';
 import { cardDeFilmeEntra, cardDeFilmePelaPraca, exibicaoDoCard, producaoDoCardDeFilme } from '../src/modelo/cardsDeFilme.ts';
 import { DIAS_DOS_PROXIMOS, alteracoesParaORedator, ausenciasQueChegaram, blocosDoHoje, noArHoje, precisaDeVoce, cardsDoHoje, cardsQueMudaram, edicaoDoDia, equipeDoDia, panoramaDoDia, pautaDeAmanha, pautaDoEditor, roteirosDoRedator } from '../src/modelo/hoje.ts';
 import { producaoDaLinha as producaoDaClaqueteDaPauta } from '../src/modelo/producoesDaEdicao.ts';
@@ -2702,7 +2703,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // a sala de um dia de montar a pauta (#131): só a coordenação, sempre editando
       const doDia = SALA_DO_DIA.exec(m[1]);
       if (doDia) {
-        if (!pode(eu, 'pauta') || diaOuHoje(doDia[1], '') !== doDia[1]) return recusar('404 Not Found');
+        if (!oQuePodeNoMontar(eu.permissoes).entra || diaOuHoje(doDia[1], '') !== doDia[1]) return recusar('404 Not Found');
         return wss.handleUpgrade(req, socket, head, (ws) => conectar(ws, m[1], eu, true));
       }
       const a = acesso(m[1], eu);
@@ -3369,7 +3370,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    */
   async function rotaDaFotoDoDia(req, res, eu) {
     if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
-    if (!pode(eu, 'pauta')) return json(res, 403, { erro: 'Só quem monta a pauta (o Produtor) vê e muda o rascunho.' });
+    // a foto da planilha (#133) só se lê: quem monta a pauta ou a Escala da edição (#373)
+    if (!oQuePodeNoMontar(eu.permissoes).entra) return json(res, 403, { erro: 'Só quem monta a pauta ou a Escala da edição (o Produtor) vê e muda o rascunho.' });
     const pedido = new URL(req.url, 'http://x').searchParams.get('dia') ?? '';
     const dia = pedido ? diaOuHoje(pedido, '') : diaVizinho(diaEmSaoPaulo(), 1);
     if (!dia) return json(res, 400, { erro: 'Dia inválido.' });
@@ -3439,7 +3441,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   async function rotaDeMontarAPauta(req, res, eu, acao = '') {
     const metodos = acao ? ['POST'] : ['GET', 'PUT'];
     if (!metodos.includes(req.method)) return json(res, 405, { erro: 'Método não permitido.' });
-    if (!pode(eu, 'pauta')) return json(res, 403, { erro: 'Só quem monta a pauta (o Produtor) vê e muda o rascunho.' });
+    // a pauta e a Escala da edição (#373): as duas entram; cada ação é de uma delas (o PUT confere o que mudou)
+    if (!oQuePodeNoMontar(eu.permissoes).entra) return json(res, 403, { erro: 'Só quem monta a pauta ou a Escala da edição (o Produtor) vê e muda o rascunho.' });
+    const recusaDaAcao = recusaDaAcaoNoMontar(eu.permissoes, acao);
+    if (recusaDaAcao) return json(res, 403, { erro: recusaDaAcao });
     const pedido = new URL(req.url, 'http://x').searchParams.get('dia') ?? '';
     const dia = pedido ? diaOuHoje(pedido, '') : diaVizinho(diaEmSaoPaulo(), 1);
     if (!dia) return json(res, 400, { erro: 'Dia inválido.' });
@@ -3482,6 +3487,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
           posicoes = posicoesDoPedido(juntado.posicoes, dia, validos);
           recadoGravado = juntado.recado;
         }
+        // cada um só muda a sua parte (#373): sem a Escala da edição, as posições ficam; sem a pauta, as claquetes, os
+        // avisos e o recado
+        const recusaDoDia = recusaDoDiaNoMontar(eu.permissoes, { posicoes: antes, recado: gravado.recado ?? '' }, { posicoes, recado: recadoGravado ?? gravado.recado ?? '' });
+        if (recusaDoDia) throw Object.assign(new Error(recusaDoDia), { status: 403 });
         // o Produtor só mexe nas claquetes da praça dele (#212): pôr, tirar, mover e as infos, comparando com o gravado
         conferirAsClaquetes(eu, dia, antes, posicoes);
         escala.gravarDia(dia, posicoes, eu.email, recadoGravado);
@@ -4094,7 +4103,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   async function rotaDasAusencias(req, res, eu, acao) {
     const leitura = ['ausencias', 'ausencias/onde', 'ausencias/historico'].includes(acao) && req.method === 'GET';
     if (!leitura && req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
-    if (!pode(eu, 'pauta')) return json(res, 403, { erro: 'Só quem monta a pauta (o Produtor da edição) marca as ausências da escala da edição.' });
+    if (!oQuePodeNoMontar(eu.permissoes).entra) return json(res, 403, { erro: 'Só quem monta a pauta ou a Escala da edição (o Produtor da edição) vê as ausências da escala da edição.' });
+    // ler, as duas; marcar, apagar e tirar do dia, a Escala da edição; tirar a claquete da lista, a pauta (#373)
+    const recusaDaAcao = leitura ? null : recusaDaAcaoNoMontar(eu.permissoes, acao);
+    if (recusaDaAcao) return json(res, 403, { erro: recusaDaAcao });
     const busca = new URL(req.url, 'http://x').searchParams;
     const dia = diaOuHoje(busca.get('dia') ?? '', '') || diaVizinho(diaEmSaoPaulo(), 1);
     try {
@@ -4570,11 +4582,12 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const leituras = ['', '/quadros', '/bases', '/historico', '/portainer', '/banco'];
     if (![...leituras, '/conferir', '/salvar', '/trocar', '/voltar', '/virada'].includes(acao)) return json(res, 404, { erro: 'Não encontrado.' });
     if (req.method !== (leituras.includes(acao) ? 'GET' : 'POST')) return json(res, 405, { erro: 'Método não permitido.' });
-    // quem monta a pauta (#218) vê e salva só a Pauta e escala: os turnos e os horários do cartão do Teams
-    const soAPauta = !pode(eu, 'configuracao') && pode(eu, 'pauta');
+    // quem não é administrador (#218) vê só os turnos e o cartão do Teams, e salva cada um pela sua permissão (#373): os
+    // turnos da edição pela Escala da edição, os da arte pela escala da arte, o cartão do Teams pela pauta
+    const soAPauta = !pode(eu, 'configuracao') && veSecoesDaPauta(eu.permissoes ?? []);
     if (soAPauta && !acao) return json(res, 200, { ...secoesDaPauta(), parcial: true });
     const corpoDaPauta = soAPauta && ['/conferir', '/salvar'].includes(acao) ? await lerCorpo(req).catch(() => null) : null;
-    if (!pode(eu, 'configuracao') && !(corpoDaPauta && soDaPauta(corpoDaPauta))) return json(res, 403, { erro: soAPauta ? 'Quem monta a pauta muda só os turnos e o cartão do Teams.' : 'Só administradores veem e mudam a Configuração.' });
+    if (!pode(eu, 'configuracao') && !(corpoDaPauta && podeSalvarSecoes(corpoDaPauta, eu.permissoes ?? []))) return json(res, 403, { erro: soAPauta ? 'Você muda só o que é seu: os turnos da edição (Escala da edição), os da arte (escala da arte) e o cartão do Teams (pauta).' : 'Só administradores veem e mudam a Configuração.' });
     try {
       if (!acao) {
         // abrir a Configuração descobre as tabelas de novo (com o Teable fora, vale a última descoberta)

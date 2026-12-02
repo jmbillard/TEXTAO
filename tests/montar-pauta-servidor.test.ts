@@ -164,7 +164,7 @@ describe('montar a pauta: o papel de coordenação e o rascunho do dia (#123)', 
     for (const quem of [elis]) {
       const r = await ler(quem);
       expect(r.status).toBe(403);
-      expect((await r.json()).erro).toBe('Só quem monta a pauta (o Produtor) vê e muda o rascunho.');
+      expect((await r.json()).erro).toBe('Só quem monta a pauta ou a Escala da edição (o Produtor) vê e muda o rascunho.');
       expect((await gravar(quem, RASCUNHO)).status).toBe(403);
     }
     expect((await (await ler(bia)).json()).posicoes).toHaveLength(1);

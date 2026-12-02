@@ -22,13 +22,13 @@ export interface PaginaDaConfiguracao {
 /** As páginas, na ordem da coluna. Pessoas e papéis, Filmes, Trello e praças e Sistema são do administrador; Atrações,
     de quem cadastra (#220). A Pauta e escala virou duas (#368): Edição (os turnos da edição, as ilhas, as etiquetas, o
     cartão do Teams) e Arte (os turnos da arte e a escala da arte, com o plantão). As duas, como a antiga, de quem monta
-    a pauta e de quem cuida das ilhas ou da escala da arte (#224): as permissões de cada seção ficam como estavam. */
+    a pauta e de quem cuida das ilhas ou da escala da arte (#224), e mais de quem tem a Escala da edição (#373). */
 export const PAGINAS_DA_CONFIGURACAO: readonly PaginaDaConfiguracao[] = [
   { id: 'pessoas', nome: 'Pessoas e papéis', icone: 'pessoas', quem: 'só o admin', permissoes: ['configuracao'] },
   // as Atrações (#220): comuns a redação, design e edição; cada área muda só as pastas dela
   { id: 'atracoes', nome: 'Atrações', icone: 'atracao', quem: 'quem tem cadastrar', permissoes: ['cadastrar'] },
-  { id: 'edicao', nome: 'Edição', icone: 'edicao', quem: 'quem tem pauta ou escala', permissoes: ['pauta', 'ilhas', 'escala-arte'] },
-  { id: 'arte', nome: 'Arte', icone: 'arte', quem: 'quem tem pauta ou escala', permissoes: ['pauta', 'ilhas', 'escala-arte'] },
+  { id: 'edicao', nome: 'Edição', icone: 'edicao', quem: 'quem tem pauta ou escala', permissoes: ['pauta', 'ilhas', 'escala-edicao', 'escala-arte'] },
+  { id: 'arte', nome: 'Arte', icone: 'arte', quem: 'quem tem pauta ou escala', permissoes: ['pauta', 'ilhas', 'escala-edicao', 'escala-arte'] },
   { id: 'filmes', nome: 'Filmes', icone: 'filme', quem: 'só o admin', permissoes: ['configuracao'] },
   { id: 'trello', nome: 'Trello e praças', icone: 'quadro', quem: 'só o admin', permissoes: ['configuracao'] },
   { id: 'sistema', nome: 'Sistema', icone: 'ajustes', quem: 'só o admin', permissoes: ['configuracao'], noPe: true },
@@ -69,11 +69,20 @@ export const colunaRecolhida = (preferencias: Record<string, unknown> | undefine
 /** O motivo de recusar o valor da preferência, ou null quando ele vale (só true ou false). */
 export const recusaDaColuna = (valor: unknown): string | null => (typeof valor === 'boolean' ? null : 'A coluna da Configuração fica recolhida (true) ou aberta (false).');
 
-/** O pedido de salvar que só leva o que é da Pauta e escala (os turnos e os horários do cartão do Teams): quem tem a
-    pauta, sem a Configuração inteira, salva só isso. */
+/** As seções da Edição e da Arte que quem não é administrador lê e salva, cada uma pela sua permissão (#373): os
+    turnos da edição são da Escala da edição, os da arte, da escala da arte, e o cartão do Teams, da pauta. */
 export const SECOES_DA_PAUTA = ['turnos', 'turnosDaArte', 'teams'] as const;
-export const soDaPauta = (corpo: unknown): boolean => {
+export const permissaoDaSecao: Readonly<Record<(typeof SECOES_DA_PAUTA)[number], Permissao>> = { turnos: 'escala-edicao', turnosDaArte: 'escala-arte', teams: 'pauta' };
+
+/** Quem lê essas seções sem a Configuração inteira: quem tem a permissão de uma delas. */
+export const veSecoesDaPauta = (permissoes: readonly string[]): boolean => Object.values(permissaoDaSecao).some((p) => permissoes.includes(p));
+
+/** A seção que a pessoa muda: a dela, e nunca no celular (só consulta). */
+export const podeMudarASecao = (secao: (typeof SECOES_DA_PAUTA)[number], permissoes: readonly string[]): boolean => permissoes.includes(permissaoDaSecao[secao]);
+
+/** O pedido de salvar que só leva essas seções, cada uma da permissão da pessoa: quem não é administrador salva só isso. */
+export const podeSalvarSecoes = (corpo: unknown, permissoes: readonly string[]): boolean => {
   if (!corpo || typeof corpo !== 'object' || Array.isArray(corpo)) return false;
   const chaves = Object.keys(corpo).filter((k) => (corpo as Record<string, unknown>)[k] !== undefined);
-  return chaves.length > 0 && chaves.every((k) => (SECOES_DA_PAUTA as readonly string[]).includes(k));
+  return chaves.length > 0 && chaves.every((k) => (SECOES_DA_PAUTA as readonly string[]).includes(k) && podeMudarASecao(k as (typeof SECOES_DA_PAUTA)[number], permissoes));
 };

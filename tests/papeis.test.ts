@@ -14,7 +14,7 @@ const naOrdem = (lista: string[]) => TODAS.filter((p) => lista.includes(p));
 
 describe('a lista de permissões (o levantamento de toda checagem de papel)', () => {
   it('é fixa, na ordem da tela, sem repetir, cada uma com nome e o que é', () => {
-    expect(TODAS).toEqual(['ver', 'revisar', 'filmes', 'escrever', 'escrever-da-equipe', 'editar', 'comentar', 'producoes', 'prazo', 'pedir-arte', 'campanhas', 'cadastrar', 'ilhas', 'pauta', 'escala-arte', 'cadastros', 'apagar', 'acervo', 'manutencao', 'ver-arquivo', 'excluir-arquivo', 'roteiros-de-todos', 'configuracao']);
+    expect(TODAS).toEqual(['ver', 'revisar', 'filmes', 'escrever', 'escrever-da-equipe', 'editar', 'comentar', 'producoes', 'prazo', 'pedir-arte', 'campanhas', 'cadastrar', 'ilhas', 'pauta', 'escala-edicao', 'escala-arte', 'cadastros', 'apagar', 'acervo', 'manutencao', 'ver-arquivo', 'excluir-arquivo', 'roteiros-de-todos', 'configuracao']);
     expect(new Set(TODAS).size).toBe(TODAS.length);
     for (const p of PERMISSOES) expect(p.nome && p.oque).toBeTruthy();
   });
@@ -32,7 +32,7 @@ describe('a lista de permissões (o levantamento de toda checagem de papel)', ()
     expect(de('admin')).toEqual(TODAS);
     // os dois Produtores (#215): o Editor e o Designer, e mais o que cada um soma
     expect(PAPEIS_INICIAIS.find((p) => p.id === 'produtor-edicao')!.herda).toBe('editor');
-    expect(de('produtor-edicao')).toEqual(['ver', 'revisar', 'filmes', 'escrever-da-equipe', 'editar', 'comentar', 'prazo', 'pedir-arte', 'campanhas', 'cadastrar', 'ilhas', 'pauta', 'ver-arquivo', 'roteiros-de-todos']);
+    expect(de('produtor-edicao')).toEqual(['ver', 'revisar', 'filmes', 'escrever-da-equipe', 'editar', 'comentar', 'prazo', 'pedir-arte', 'campanhas', 'cadastrar', 'ilhas', 'pauta', 'escala-edicao', 'ver-arquivo', 'roteiros-de-todos']);
     expect(PAPEIS_INICIAIS.find((p) => p.id === 'produtor')!.herda).toBe('designer');
     expect(de('produtor')).toEqual(['ver', 'revisar', 'filmes', 'comentar', 'producoes', 'prazo', 'pedir-arte', 'campanhas', 'cadastrar', 'escala-arte', 'cadastros', 'apagar', 'acervo', 'manutencao', 'ver-arquivo', 'excluir-arquivo', 'roteiros-de-todos']);
     expect(de('designer')).toEqual(naOrdem(['ver', 'revisar', 'filmes', 'comentar', 'cadastrar', 'ver-arquivo', 'producoes', 'pedir-arte', 'campanhas']));
@@ -327,8 +327,8 @@ describe('o ajuste dos papéis (#218): as ilhas inteiras na permissão das ilhas
     const db = bancoDoDia215();
     const p = criarPapeis(db, { env });
     expect(p.umPapel('produtor-edicao').permissoes).toContain('campanhas');
-    // (e o prazo, da migração do #222, que roda depois)
-    expect(p.umPapel('produtor-edicao').proprias).toEqual(['escrever-da-equipe', 'prazo', 'campanhas', 'ilhas', 'pauta', 'roteiros-de-todos']);
+    // (e o prazo, da migração do #222, e a Escala da edição, do #373, que rodam depois)
+    expect(p.umPapel('produtor-edicao').proprias).toEqual(['escrever-da-equipe', 'prazo', 'campanhas', 'ilhas', 'pauta', 'escala-edicao', 'roteiros-de-todos']);
     // o Produtor do design apagava, e por isso removia ilhas: continua removendo, agora pelas ilhas
     expect(p.umPapel('produtor').permissoes).toEqual(expect.arrayContaining(['apagar', 'ilhas']));
     // quem não apagava não ganha nada
@@ -482,12 +482,62 @@ describe('pedir arte (#211): a permissão nova do pedido avulso', () => {
     const p = criarPapeis(db, { env });
     for (const id of ['admin', 'designer', 'editor', 'arte-sp', 'produtor', 'produtor-edicao']) expect(p.umPapel(id).permissoes, id).toContain('pedir-arte');
     expect(p.umPapel('redator').permissoes).not.toContain('pedir-arte');
-    // os Produtores, pela base: nada repetido nas a mais
-    expect(p.umPapel('produtor-edicao').proprias).toEqual(['escrever-da-equipe', 'prazo', 'campanhas', 'ilhas', 'pauta', 'roteiros-de-todos']);
+    // os Produtores, pela base: nada repetido nas a mais (a Escala da edição vem do #373, que roda depois)
+    expect(p.umPapel('produtor-edicao').proprias).toEqual(['escrever-da-equipe', 'prazo', 'campanhas', 'ilhas', 'pauta', 'escala-edicao', 'roteiros-de-todos']);
     expect(p.umPapel('designer').proprias).toEqual(expect.arrayContaining(['producoes', 'prazo', 'campanhas']));
     // uma vez só: o administrador desliga, e a partida seguinte não liga de novo
     p.mudarPermissao('editor', 'pedir-arte', false);
     expect(criarPapeis(db, { env }).umPapel('editor').permissoes).not.toContain('pedir-arte');
+  });
+});
+
+describe('a Escala da edição (#373): separada da pauta', () => {
+  /** O banco depois do #211 e antes do #373: a pauta levava junto a escala da edição. Papéis criados à mão: um com a
+      pauta numa praça, um que herda do Produtor da edição e um que não monta a pauta. */
+  const bancoDoDia211 = () => {
+    const db = abrirBanco(':memory:');
+    db.exec('CREATE TABLE papeis (id TEXT PRIMARY KEY, nome TEXT NOT NULL, ordem INTEGER NOT NULL, permissoes TEXT NOT NULL, criado_por TEXT, criado_em TEXT NOT NULL, semeado_em TEXT, herda TEXT)');
+    db.exec('CREATE TABLE papeis_migracoes (nome TEXT PRIMARY KEY, em TEXT NOT NULL)');
+    for (const m of ['ilhas-e-campanhas-218', 'prazo-222', 'escala-arte-224', 'pedir-arte-211']) db.prepare("INSERT INTO papeis_migracoes (nome, em) VALUES (?, '2026-11-30')").run(m);
+    const antes: [string, string, string[], string | null][] = [
+      ['admin', 'Administrador', TODAS.filter((x) => x !== 'escala-edicao'), null],
+      ['produtor-edicao', 'Produtor da edição', ['escrever-da-equipe', 'prazo', 'campanhas', 'ilhas', 'pauta', 'roteiros-de-todos'], 'editor'],
+      ['produtor', 'Produtor do design', ['prazo', 'escala-arte', 'cadastros', 'apagar', 'acervo', 'manutencao', 'excluir-arquivo', 'roteiros-de-todos'], 'designer'],
+      ['designer', 'Designer', ['ver', 'revisar', 'filmes', 'comentar', 'cadastrar', 'ver-arquivo', 'producoes', 'pedir-arte', 'campanhas'], null],
+      ['redator', 'Redator', ['ver', 'revisar', 'filmes', 'comentar', 'cadastrar', 'ver-arquivo', 'escrever', 'campanhas'], null],
+      ['editor', 'Editor', ['ver', 'revisar', 'filmes', 'comentar', 'cadastrar', 'ver-arquivo', 'editar', 'pedir-arte'], null],
+      ['pauta-sp', 'Pauta SP', ['ver', 'pauta'], null],
+      ['sub-produtor', 'Subprodutor', ['manutencao'], 'produtor-edicao'],
+      ['convidado', 'Convidado', [], null],
+    ];
+    antes.forEach(([id, nome, lista, herda], i) => db.prepare('INSERT INTO papeis (id, nome, ordem, permissoes, criado_em, semeado_em, herda) VALUES (?, ?, ?, ?, ?, ?, ?)').run(id, nome, i, JSON.stringify(lista), '2026-11-20', '2026-11-20', herda));
+    return { db, antes };
+  };
+  const env = () => ({ CADASTRO_ADMINS: 'mestra@x.com' });
+
+  it('nasce no Produtor da edição e no administrador; fica no tema Escala', () => {
+    const p = criarPapeis(abrirBanco(':memory:'), { env });
+    for (const id of ['admin', 'produtor-edicao']) expect(p.umPapel(id).permissoes, id).toContain('escala-edicao');
+    for (const id of ['produtor', 'designer', 'redator', 'editor', 'convidado']) expect(p.umPapel(id).permissoes, id).not.toContain('escala-edicao');
+    expect(PERMISSOES.find((x) => x.id === 'escala-edicao')!.nome).toBe('Escala da edição');
+  });
+
+  it('a migração: quem tinha a pauta ganha a Escala da edição, e cada papel fica com exatamente o acesso de antes', () => {
+    const { db, antes } = bancoDoDia211();
+    const deAntes = antes.map(([id, nome, permissoes, herda]) => ({ id, nome, permissoes: permissoes as never[], herda }));
+    const p = criarPapeis(db, { env });
+    for (const [id] of antes) {
+      const eram = permissoesDoPapel(id, deAntes);
+      // a pauta de antes levava junto a escala da edição: agora são duas, e quem tinha uma tem as duas
+      const esperado = eram.includes('pauta') ? naOrdem([...eram, 'escala-edicao']) : eram;
+      expect(p.umPapel(id).permissoes, id).toEqual(id === 'convidado' ? [] : esperado);
+    }
+    // quem herda ganha pela base, sem repetir nas a mais
+    expect(p.umPapel('sub-produtor').proprias).toEqual(['manutencao']);
+    expect(p.umPapel('pauta-sp').proprias).toEqual(['ver', 'pauta', 'escala-edicao']);
+    // uma vez só: o administrador desliga, e a partida seguinte não liga de novo
+    p.mudarPermissao('pauta-sp', 'escala-edicao', false);
+    expect(criarPapeis(db, { env }).umPapel('pauta-sp').permissoes).toEqual(['ver', 'pauta']);
   });
 });
 
