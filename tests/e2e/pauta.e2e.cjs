@@ -80,7 +80,8 @@ function linha(claquete, editor, dia, [ini, fim], anotacao = null) {
 }
 const PAUTA = [];
 // a troca de turno da Ana (#227): num dia da semana que não é hoje, das 8h às 17h; nos outros, o de costume (6h às 15h)
-const TROCA = hoje === segunda ? mais(segunda, 1) : segunda;
+// (nem hoje nem anteontem: anteontem a Ana tem as claquetes da editada no horário de costume, e na quarta seria a segunda)
+const TROCA = [segunda, mais(segunda, 1), mais(segunda, 2)].find((d) => d !== hoje && d !== mais(hoje, -2));
 for (let i = 0; i < 7; i++) {
   const d = mais(segunda, i);
   PAUTA.push(linha(`Festa da Vila(Prologo)${diaMes(mais(d, 2))} (AH)`, 'Carla Duarte', d, ['22:00', '06:00']));
@@ -406,9 +407,9 @@ async function noComputador(navegador, url, tema) {
   assert.deepEqual(await textos(lado.locator('.pauta-designer[data-designer="Dora Lima"] .pauta-finas li')), [`Show da Tarde ${diaMes(hoje)}`]);
   await capturar(p, `01-semana-${nome}`);
 
-  // a claquete com a produção da arte (#96): a etapa, as artes, o designer, a praça e o marca-texto da prioridade ALTA
+  // a claquete com a produção da arte (#96): a etapa, as artes (no card entregue, sem as prontas, #382), o designer, a praça e o marca-texto da prioridade ALTA
   const show = itemDo(`Show da Tarde ${diaMes(hoje)}`).first();
-  assert.equal((await show.locator('.pauta-producao').textContent()).replace(/\s+/g, ' ').trim(), 'Arte OK · 2/2 artes · Dora Lima · G5');
+  assert.equal((await show.locator('.pauta-producao').textContent()).replace(/\s+/g, ' ').trim(), 'Arte OK · 2 artes · Dora Lima · G5');
   assert.equal(await show.locator('.marca-texto').count(), 1);
   // na Entrada, só "Entrada" (sem designer, sem artes nem praça)
   const novela = cardDe(celula(p, 'Ana Ribeiro', hoje), 'Novela Sol');
