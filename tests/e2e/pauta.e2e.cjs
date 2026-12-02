@@ -1773,7 +1773,7 @@ async function oCardNaPauta(navegador, url, db) {
         await card.locator('.cu-colunas').waitFor();
         await card.locator('.cu-secao[data-secao="artes"] .pa-arte').first().waitFor({ state: 'attached' });
         assert.equal(await card.getAttribute('data-funcao'), funcao, `${nome}: a função pelo papel`);
-        assert.deepEqual(await card.locator('.cu-principal > .cu-secao').evaluateAll((l) => l.map((e) => e.dataset.secao)), funcao === 'designer' ? ['artes', 'alteracoes', 'caminhos'] : ['edicao', 'caminhos', 'roteiro'], `${nome}: a coluna larga (#260: os Caminhos na larga também para a arte)`);
+        assert.deepEqual(await card.locator('.cu-principal > .cu-secao').evaluateAll((l) => l.map((e) => e.dataset.secao)), funcao === 'designer' ? ['artes', 'alteracoes', 'caminhos'] : ['edicao', 'caminhos'], `${nome}: a coluna larga (#260: os Caminhos na larga também para a arte; #408: sem o Roteiro, que vai para o pé do texto)`);
         // o tempo e o selo do roteiro, à vista no cabeçalho
         assert.equal(await card.locator('.cu-linha .cu-tempo-da-chamada').textContent(), "30''");
         assert.equal(await card.locator('.cu-linha .cu-selo').textContent(), 'A14');
@@ -1788,8 +1788,10 @@ async function oCardNaPauta(navegador, url, db) {
         assert.equal(await card.getByRole('button', { name: 'Atribuir um designer' }).count(), funcao === 'designer' ? 1 : 0, `${nome}: o "+" dos designers`);
         assert.equal(await card.locator('.cu-ficha .pa-valor').isDisabled(), funcao === 'editor', `${nome}: a atração só para ler`);
         assert.equal(await card.locator('.cu-entregar-edicao').count(), funcao === 'editor' ? 1 : 0, `${nome}: o "Entregar" só para a edição`);
-        // o "Ver o roteiro", à vista com a seção aberta ou fechada
-        await card.locator('.cu-secao[data-secao="roteiro"] .cu-ver-roteiro').waitFor();
+        // a porta da revisão: #408, com o texto do roteiro no card, o "Roteiro · Ver" sai e fica o "abrir a revisão" no pé
+        // do texto (o PeDoTexto; #417: no celular, também na linha da seção recolhida, então basta um)
+        await card.locator('.cu-texto-pe .cu-texto-revisao').first().waitFor({ state: 'attached' });
+        assert.equal(await card.locator('.cu-secao[data-secao="roteiro"]').count(), 0, `${nome}: sem o "Roteiro · Ver"`);
         // #349: as etiquetas da edição só para quem edita: o card do designer não as mostra
         if (funcao === 'designer') assert.equal(await card.locator('.cu-etiquetas-edicao, .cu-etiquetas-de').count(), 0, `${nome}: sem as etiquetas da edição no card do designer`);
         // #349: "Na pauta de", com o ícone que leva à Pauta da edição no dia da claquete

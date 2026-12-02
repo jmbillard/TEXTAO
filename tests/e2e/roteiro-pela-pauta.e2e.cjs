@@ -12,7 +12,7 @@
 //   roteiro escrito (a autora vê pela API). O "Pauta" da barra volta à Pauta do mesmo dia.
 // - A chefe pela Pauta: o mesmo envio, com "O texto de agora", que leva à folha de escrita.
 // - No celular: a ficha e o envio, sem rolar para o lado. Claro e escuro, sem "unha" e sem ✓ verde.
-// - O roteiro anexado pela redação (#228), a Festa: o "Ver o roteiro" da ficha abre o roteiro só para ler, com a folha
+// - O roteiro anexado pela redação (#228), a Festa: a porta do roteiro da ficha (#408: o "abrir a revisão" no pé do texto) abre o roteiro só para ler, com a folha
 //   no centro (no computador, no tablet e no celular), o botão do original (Marcações | Original, o mesmo da revisão) e a
 //   lateral à esquerda: a lista das artes que recolhe, os caminhos da arte (o copiar e a troca Windows / Mac) e os
 //   blocos de decupagem (cada timecode com o copiar; o clique leva à linha). O voltar diz "Pauta" e volta ao mesmo dia,
@@ -173,6 +173,12 @@ async function abrirFicha(p, claquete) {
   await p.waitForTimeout(450);
   return ficha;
 }
+/**
+ * A porta do roteiro no card aberto: #408, com o texto do roteiro no card, o "Roteiro · Ver" sai e a porta é o "abrir a
+ * revisão" no pé do texto (o PeDoTexto), com o mesmo endereço; #417: no celular, o mesmo pé também na linha da seção
+ * recolhida (a que está à vista).
+ */
+const portaDoRoteiro = (ficha) => ficha.locator('.cu-texto-pe .cu-texto-revisao').filter({ visible: true }).first();
 const noEnvio = (p) => p.waitForSelector('.folha-escrita:not(.chegando) .texto-escrita', { timeout: 15000 });
 
 async function aEdicaoPelaPauta(navegador, url, api, tema) {
@@ -182,16 +188,17 @@ async function aEdicaoPelaPauta(navegador, url, api, tema) {
   assert.equal(await fundoEscuro(p), tema === 'dark', `o tema ${nome}`);
   // a Cozinha não tem roteiro escrito: a ficha não tem o link
   const cozinha = await abrirFicha(p, COZINHA);
-  assert.equal(await cozinha.locator('.cu-ver-roteiro').count(), 0, 'sem roteiro, sem o link');
+  assert.equal(await cozinha.locator('.cu-ver-roteiro, .cu-texto-revisao').count(), 0, 'sem roteiro, sem o link');
   await p.keyboard.press('Escape');
   await p.locator('.card-aberto-camada').waitFor({ state: 'detached' });
 
   // a Sinfonia tem: o "Roteiro", antes da produção da arte
   const ficha = await abrirFicha(p, SINFONIA);
-  // #233: o "Ver o roteiro" da seção Roteiro, à vista mesmo com ela fechada: o escrito no PROMeiro abre o último envio
-  const roteiro = ficha.locator('.cu-secao[data-secao="roteiro"]');
-  await roteiro.waitFor();
-  const link = roteiro.getByRole('link', { name: 'Ver o roteiro' });
+  // #233, #408: a porta do roteiro (o "abrir a revisão" no pé do texto; sem a seção Roteiro): o escrito no PROMeiro abre
+  // o último envio
+  const link = portaDoRoteiro(ficha);
+  await link.waitFor();
+  assert.equal(await ficha.locator('.cu-secao[data-secao="roteiro"]').count(), 0, 'sem o "Roteiro · Ver"');
   assert.equal(await link.getAttribute('href'), `#/roteiros/${ID}/envio`);
   await semUnha(p, `a ficha no ${nome}`);
   await semCheckVerde(p, `a ficha no ${nome}`);
@@ -278,7 +285,7 @@ async function aAutoraPelaPauta(navegador, url) {
   const chefe = await entrar(navegador, url, `#/pauta/dia/${hoje}`, CHEFE, { colorScheme: 'light' });
   const { p } = chefe;
   const ficha = await abrirFicha(p, SINFONIA);
-  await ficha.getByRole('link', { name: 'Ver o roteiro' }).click();
+  await portaDoRoteiro(ficha).click();
   await noEnvio(p);
   assert.doesNotMatch(await p.locator('.texto-escrita').innerText(), /AINDA NÃO ENVIADO/, 'a autora também lê o envio');
   // quem escreve tem o caminho para o texto de agora
@@ -297,10 +304,10 @@ async function noCelular(navegador, url, tema) {
   const eva = await entrar(navegador, url, `#/pauta/dia/${hoje}`, EVA, { ...iphone, colorScheme: tema });
   const { p } = eva;
   const ficha = await abrirFicha(p, SINFONIA);
-  await ficha.locator('.cu-secao[data-secao="roteiro"]').scrollIntoViewIfNeeded();
+  await portaDoRoteiro(ficha).scrollIntoViewIfNeeded();
   await semRolagemDeLado(p, `a ficha no celular ${nome}`);
   await capturar(p, `05-ficha-celular-${nome}`);
-  await ficha.getByRole('link', { name: 'Ver o roteiro' }).click();
+  await portaDoRoteiro(ficha).click();
   await noEnvio(p);
   assert.equal(await p.locator('.texto-escrita').getAttribute('data-visao'), 'colunas');
   await semRolagemDeLado(p, `o envio no celular ${nome}`);
@@ -323,7 +330,7 @@ async function oAnexadoPelaPauta(navegador, url, tema) {
   await p.evaluate(() => window.scrollTo(0, 120));
   const rolagem = await p.evaluate(() => window.scrollY);
   const ficha = await abrirFicha(p, FESTA);
-  const link = ficha.getByRole('link', { name: 'Ver o roteiro' });
+  const link = portaDoRoteiro(ficha);
   assert.equal(await link.getAttribute('href'), `#/editor/r/${ANEXADO}`);
   await link.click();
 
@@ -445,7 +452,7 @@ async function oAnexadoNoCelular(navegador, url, tema) {
   const eva = await entrar(navegador, url, `#/pauta/dia/${hoje}`, EVA, { ...iphone, colorScheme: tema });
   const { p } = eva;
   const ficha = await abrirFicha(p, FESTA);
-  await ficha.getByRole('link', { name: 'Ver o roteiro' }).click();
+  await portaDoRoteiro(ficha).click();
   await p.locator('article.folha .texto').waitFor({ timeout: 15000 });
   const depois = p.locator('.depois-do-texto');
   await depois.locator('.caminhos-da-revisao').waitFor();
@@ -465,7 +472,7 @@ async function oAnexadoNoCelular(navegador, url, tema) {
 }
 
 /**
- * #343: o roteiro escrito aberto pelo card das Produções ("Ver o roteiro", o último envio): o voltar diz "Produções" e
+ * #343: o roteiro escrito aberto pelo card das Produções (a porta do roteiro, o último envio): o voltar diz "Produções" e
  * leva às Produções, com o mesmo card aberto (o rótulo e o destino sempre iguais).
  */
 async function peloCardDasProducoes(navegador, url) {
@@ -475,7 +482,7 @@ async function peloCardDasProducoes(navegador, url) {
   await card.waitFor({ timeout: 20000 });
   await card.click({ position: { x: 60, y: 14 } });
   const aberto = p.getByRole('dialog');
-  const ver = aberto.getByRole('link', { name: 'Ver o roteiro' }).first();
+  const ver = portaDoRoteiro(aberto);
   await ver.waitFor({ timeout: 20000 });
   await ver.click();
   await p.locator('article.folha .texto, .folha-escrita').first().waitFor({ timeout: 20000 });
@@ -485,7 +492,7 @@ async function peloCardDasProducoes(navegador, url) {
   assert.equal((await voltar.innerText()).trim(), 'Produções', 'pelo card das Produções: o voltar diz "Produções"');
   await voltar.click();
   await p.waitForFunction(() => location.hash === '#/designer/producoes', null, { timeout: 10000 }).catch(async () => assert.fail(`o voltar levou a ${await p.evaluate(() => location.hash)}, não às Produções`));
-  await aberto.getByRole('link', { name: 'Ver o roteiro' }).first().waitFor({ timeout: 15000 });
+  await portaDoRoteiro(aberto).waitFor({ timeout: 15000 });
   assert.deepEqual(chefe.erros, []);
   await fechar(chefe);
   console.log('ok: o envio aberto pelo card das Produções volta às Produções, com o card aberto');

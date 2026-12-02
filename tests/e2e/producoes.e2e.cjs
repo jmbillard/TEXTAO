@@ -2544,7 +2544,7 @@ async function oCardUniversal(navegador, url, db, api, trelloFalso, chamadasAoTr
   await ctx.close();
   await semEscalaNoCard(navegador, url, api, db, festaId);
   await semPontoNoCard(navegador, url, api);
-  console.log('ok: o card aberto universal nas Produções (#233): a ordem pelo papel, as duas colunas, os três caminhos pela atração, o redator e o balão, o "Ver o roteiro", as seções guardadas, e o editor só lendo, sem projeto, sem fogo e sem Trello');
+  console.log('ok: o card aberto universal nas Produções (#233): a ordem pelo papel, as duas colunas, os três caminhos pela atração, o redator e o balão, o "abrir a revisão" no pé do texto, as seções guardadas, e o editor só lendo, sem projeto, sem fogo e sem Trello');
 }
 
 /**
