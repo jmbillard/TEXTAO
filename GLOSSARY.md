@@ -965,8 +965,10 @@ tempo, nas Produções da API, no "marcada por" da janela do After, no "quem" da
 mudanças da API (com a marca da automação). Aprovado pelo usuário: o que o dono do token faz à mão também aparece
 como automação, e quando há uma pessoa real ela aparece sem a marca. As ações
 repetidas da própria pessoa aparecem todas (voltar, desfazer e voltar de novo são três linhas), e o que só o Trello
-mandou, também. No card aberto e na revisão (#403), cada evento traz **quem fez** à parte da ação (null quando o
-evento não diz: "entrou na Entrada", "em produção", "prioridade alta") e a **etapa em que aconteceu**, tirada das
+mandou, também. No card aberto e na revisão (#403), cada evento traz **quem fez** à parte da ação, sempre que o
+PROMeiro sabe (também na prioridade, na praça, na complexidade, na etapa e no prazo do card; aprovado pelo usuário em
+02/12). O evento gravado só com o nome, sem o id de quem fez, mostra o nome com as iniciais na cor neutra; o traço fica
+só para o que não tem autor (o "chegou", a etiqueta automática). Cada evento traz também a **etapa em que aconteceu**, tirada das
 mudanças de etapa: a mudança abre a etapa nova; antes da primeira mudança, a etapa de onde ela saiu; sem nenhuma, a de
 agora; o arquivar não abre etapa. Na revisão, o "chegou" e as versões do texto de antes do card ficam em **Na
 revisão**, e os de depois, na etapa do card naquela hora. A linha do tempo agrupa por etapa ou por data (a escolha de

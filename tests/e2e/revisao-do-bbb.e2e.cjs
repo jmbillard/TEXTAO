@@ -156,6 +156,10 @@ async function conferirOTempo(p, onde, celular, nome) {
       return l.top >= lado.top - 1 && l.top + 40 <= Math.min(lado.bottom, innerHeight);
     });
     assert.ok(dentro, `${onde}: a linha do tempo à vista na lateral`);
+    // #403: quem fez sempre que se sabe; os eventos gravados só com o nome levam as iniciais na cor neutra
+    const neutras = await info.locator('.lt-grupos .lt-quem > .cu-bolinha.neutra').count();
+    assert.ok(neutras >= 1, `${onde}: os só com o nome, na bolinha neutra (${neutras})`);
+    assert.equal(await info.locator('.lt-grupos .lt-item[data-card$="|Caio Reis marcou QRCODES DO REALITY"] .lt-nome').count(), 1, `${onde}: o nome de quem marcou`);
     await capturar(p, `20-tempo-${nome}`, { clip: await info.boundingBox() });
     return;
   }

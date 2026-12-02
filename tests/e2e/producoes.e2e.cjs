@@ -6157,11 +6157,11 @@ async function aLinhaDoTempo(navegador, url, db) {
         await abrirOTempo(painel);
         await p.waitForTimeout(400);
         if (!ANTES) {
-          // a conta e o agrupar por etapa no rótulo; a faixa: a Lia (12: a praça e a complexidade não dizem quem), a Dora (1) e a automação por último (2)
+          // a conta e o agrupar por etapa no rótulo; a faixa: a Lia (14: também a praça e a complexidade, #403), a Dora (1) e a automação por último (2)
           assert.equal(await secao.locator('.cu-rotulo .lt-conta').innerText(), '19', `${nome}: a conta`);
           assert.equal(await secao.locator('.lt-agrupar [aria-checked="true"]').getAttribute('data-agrupar'), 'etapa', `${nome}: por etapa, o padrão`);
           const faixa = await secao.locator('.lt-faixa .lt-pessoa').evaluateAll((bs) => bs.map((b) => [b.getAttribute('title'), b.classList.contains('automacao')]));
-          assert.deepEqual(faixa, [['Lia Moraes: 12', false], ['Dora Lima: 1', false], ['automação do Trello: 2', true]], `${nome}: a faixa de quem mexeu (${JSON.stringify(faixa)})`);
+          assert.deepEqual(faixa, [['Lia Moraes: 14', false], ['Dora Lima: 1', false], ['automação do Trello: 2', true]], `${nome}: a faixa de quem mexeu (${JSON.stringify(faixa)})`);
           // por etapa: Produzindo (aberta) e Entrada (fechada, com as bolinhas e a conta)
           const grupos = await secao.locator('.lt-grupo').evaluateAll((gs) => gs.map((g) => [g.dataset.grupo, g.querySelector('.lt-cab').getAttribute('aria-expanded'), g.querySelector('.lt-cab .lt-conta').textContent, !!g.querySelector('.lt-cab .bolinha-estado')]));
           assert.deepEqual(grupos, [['produzindo', 'true', '10', true], ['entrada', 'false', '9', true]], `${nome}: os grupos por etapa (${JSON.stringify(grupos)})`);

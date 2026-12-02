@@ -25,6 +25,37 @@ describe('quem fez, à parte da ação', () => {
     ]);
   });
 
+  it('sempre que se sabe quem fez, a pessoa aparece: a prioridade, a praça, a complexidade, a etapa e o prazo do card', () => {
+    const itens = linhaDoTempoDoCard([
+      ev('criada', '2026-11-26T12:00:00Z', { depois: 'entrada', quem: 'Bia Nunes' }),
+      ev('campo', '2026-11-26T12:10:00Z', { campo: 'prioridade', depois: 'ALTA', quem: 'Eva Manhã' }),
+      ev('campo', '2026-11-26T12:20:00Z', { campo: 'praca', depois: 'SP', quem: 'Lia Moraes' }),
+      ev('campo', '2026-11-26T12:30:00Z', { campo: 'complexidade', depois: 'ALTA', quem: 'Lia Moraes' }),
+      ev('etapa', '2026-11-26T12:40:00Z', { antes: 'entrada', depois: 'produzindo', quem: 'Dora Lima' }),
+      ev('campo', '2026-11-26T12:50:00Z', { campo: 'entrega', depois: '2026-12-04T21:00:00Z', quem: 'Dora Lima' }),
+      ev('arquivada', '2026-11-26T13:00:00Z', { antes: 'produzindo', depois: 'arquivada', quem: 'Dora Lima' }),
+    ]);
+    expect(itens.map((i) => [i.quem, i.acao.replace(/ \d.*$/, '')]).reverse()).toEqual([
+      ['Bia Nunes', 'entrou na Entrada'],
+      ['Eva Manhã', 'prioridade alta'],
+      ['Lia Moraes', 'praça SP'],
+      ['Lia Moraes', 'complexidade alta'],
+      ['Dora Lima', 'em produção'],
+      ['Dora Lima', 'prazo do card'],
+      ['Dora Lima', 'arquivada'],
+    ]);
+  });
+
+  it('a etiqueta automática não tem autor: fica sem quem (o traço)', () => {
+    const [i] = linhaDoTempoDoCard([ev('etiqueta', '2026-11-26T12:00:00Z', { campo: 'SP', depois: 'automatica', quem: 'Lia Moraes' })]);
+    expect(i).toMatchObject({ quem: null, acao: 'a etiqueta SP entrou (automática)' });
+  });
+
+  it('o evento só com o nome (sem o id de quem fez) leva o nome e a marca, para a bolinha neutra', () => {
+    const [i] = linhaDoTempoDoCard([ev('arte-marcada', '2026-11-26T12:00:00Z', { depois: 'HOJE', quem: 'Caio Reis', quemSemId: true })]);
+    expect(i).toMatchObject({ quem: 'Caio Reis', acao: 'marcou HOJE', quemSemId: true });
+  });
+
   it('a automação do Trello é o quem da ação dela', () => {
     const [i] = linhaDoTempoDoCard([ev('etiqueta', '2026-11-26T12:00:00Z', { campo: 'EM APROVAÇÃO', depois: 'posta', quem: 'automação do Trello', automacao: true })]);
     expect(i).toMatchObject({ quem: 'automação do Trello', acao: 'pôs a etiqueta EM APROVAÇÃO', automacao: true });
@@ -113,6 +144,14 @@ describe('quem mexeu: a faixa com a contagem', () => {
       { quem: 'Bia Nunes', n: 1, automacao: false },
       { quem: AUTO, n: 3, automacao: true },
     ]);
+  });
+});
+
+describe('quem mexeu, só pelo nome', () => {
+  it('a pessoa que só aparece sem o id leva a marca (a bolinha neutra também na faixa); com um evento com o id, não', () => {
+    const so = [item('2026-12-02T13:20:00Z', 'Caio Reis', 'marcou HOJE', 'produzindo', { quemSemId: true })];
+    expect(quemMexeu(so)).toEqual([{ quem: 'Caio Reis', n: 1, automacao: false, quemSemId: true }]);
+    expect(quemMexeu([...so, item('2026-12-02T13:00:00Z', 'Caio Reis', 'pegou', 'produzindo')])).toEqual([{ quem: 'Caio Reis', n: 2, automacao: false }]);
   });
 });
 

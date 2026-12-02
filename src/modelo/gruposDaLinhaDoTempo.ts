@@ -26,6 +26,8 @@ export interface QuemMexeu {
   quem: string;
   n: number;
   automacao: boolean;
+  /** #403: a pessoa só aparece pelo nome, sem o id (a bolinha neutra) */
+  quemSemId?: boolean;
 }
 
 /** Quem mexeu, na ordem de quem mexeu por último, com o número de ações; a automação do Trello por último. O evento que
@@ -38,7 +40,9 @@ export function quemMexeu(itens: readonly ItemDaLinhaDoTempo[]): QuemMexeu[] {
     q.n += 1;
     todos.set(i.quem, q);
   }
-  const lista = [...todos.values()];
+  const semId = new Set(itens.filter((i) => i.quem && i.quemSemId).map((i) => i.quem));
+  for (const i of itens) if (i.quem && !i.quemSemId) semId.delete(i.quem);
+  const lista = [...todos.values()].map((q) => (semId.has(q.quem) ? { ...q, quemSemId: true } : q));
   return [...lista.filter((q) => !q.automacao), ...lista.filter((q) => q.automacao)];
 }
 

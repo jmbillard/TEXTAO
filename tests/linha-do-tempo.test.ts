@@ -224,7 +224,8 @@ describe('o eco (#390, #397, #399): o mesmo evento no mesmo minuto, pelo PROMeir
   });
 
   it('na lista da linha do tempo do card', () => {
-    expect(linhaDoTempoDoCard(repetidos).map((i) => i.texto)).toEqual(['em produção', 'Rafael pegou']);
+    // #403: a mudança de etapa também diz quem fez, quando se sabe
+    expect(linhaDoTempoDoCard(repetidos).map((i) => i.texto)).toEqual(['Rafael em produção', 'Rafael pegou']);
   });
 
   it('em outro minuto, ou de outra pessoa, continua repetido', () => {

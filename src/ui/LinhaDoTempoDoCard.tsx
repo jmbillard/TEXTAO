@@ -50,7 +50,7 @@ function NomeDoTempo({ i }: { i: ItemDaLinhaDoTempo }) {
 }
 
 /** A bolinha de quem fez: a da pessoa (na cor dela), a pequena vazada com o raio (a automação) ou o traço (sem quem). */
-function BolinhaDoTempo({ i, pessoa }: { i: Pick<ItemDaLinhaDoTempo, 'quem' | 'automacao'>; pessoa: (nome: string) => PessoaDoCard }) {
+function BolinhaDoTempo({ i, pessoa }: { i: Pick<ItemDaLinhaDoTempo, 'quem' | 'automacao' | 'quemSemId'>; pessoa: (nome: string) => PessoaDoCard }) {
   if (i.automacao)
     return (
       <span className="lt-mini" aria-hidden="true">
@@ -63,7 +63,8 @@ function BolinhaDoTempo({ i, pessoa }: { i: Pick<ItemDaLinhaDoTempo, 'quem' | 'a
         –
       </span>
     );
-  return <Bolinha p={pessoa(i.quem)} />;
+  // #403: só com o nome (sem o id de quem fez), as iniciais na cor neutra
+  return <Bolinha p={pessoa(i.quem)} neutra={!!i.quemSemId} />;
 }
 
 /** Um evento: à esquerda a bolinha, o nome e o quando; à direita a ação (a mudança de etapa com a `BolinhaDeEstado`) e,
@@ -144,7 +145,7 @@ function GrupoDoTempo({ g, atual, aberto, alternar, pessoa, ultimo }: { g: Grupo
         {!aberto && (
           <span className="lt-pilha" aria-hidden="true">
             {pessoas.slice(0, 4).map((q) => (
-              <Bolinha key={q} p={pessoa(q)} />
+              <Bolinha key={q} p={pessoa(q)} neutra={g.itens.every((i) => i.quem !== q || i.quemSemId)} />
             ))}
           </span>
         )}

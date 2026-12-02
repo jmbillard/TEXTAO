@@ -29,6 +29,8 @@ export interface EventoDaLinha {
   deOnde?: string;
   /** a mudança de arte (#341): 'alteracao' ou 'acerto', quando quem mudou disse */
   tipoDaMudanca?: string;
+  /** #403: o evento gravado só com o nome de quem fez, sem o id (a bolinha fica neutra) */
+  quemSemId?: boolean;
   /** a ação de uma automação do Trello (#399: feita por um app, como o Butler, ou pelo membro do token), sem ninguém
       do PROMeiro por trás; o quem é "automação do Trello" */
   automacao?: boolean;
@@ -190,6 +192,8 @@ export interface ItemDaLinhaDoTempo {
   etapa?: EtapaDaLinha;
   /** o evento é a mudança para a etapa (a tela põe a `BolinhaDeEstado` dela na ação) */
   abreEtapa?: boolean;
+  /** quem fez veio só pelo nome, sem o id (a bolinha com as iniciais na cor neutra) */
+  quemSemId?: boolean;
 }
 
 /** As etapas da linha do tempo (#403): as do fluxo e, na revisão, a de antes do card. O arquivar não abre etapa. */
@@ -262,19 +266,21 @@ function acaoDoEvento(e: EventoDaLinha, itens: string): QuemEAcao | null {
   }
   const quem = String(e.quem ?? '').trim();
   const por = (verbo: string): QuemEAcao => ({ quem: quem || null, acao: verbo });
+  // #403: sempre que se sabe quem fez, a pessoa aparece (a etapa, a prioridade, a praça, a complexidade, o prazo do card)
+  const comQuem = (acao: string | null): QuemEAcao | null => (acao ? { quem: quem || null, acao } : null);
   switch (e.tipo) {
     case 'criada':
-      return semQuem('entrou na Entrada');
+      return comQuem('entrou na Entrada');
     case 'designer-entrou':
       return quem && nomeIgual(quem, e.depois) ? por('pegou') : quem ? por(`atribuiu ${e.depois ?? 'alguém'}`) : semQuem(`${e.depois ?? 'alguém'} entrou`);
     case 'designer-saiu':
       return quem && nomeIgual(quem, e.antes) ? por('saiu') : quem ? por(`tirou ${e.antes ?? 'alguém'}`) : semQuem(`${e.antes ?? 'alguém'} saiu`);
     case 'etapa':
-      return e.depois === 'entregue' ? por('entregou') : semQuem(daEtapa(e.antes, e.depois));
+      return e.depois === 'entregue' ? por('entregou') : comQuem(daEtapa(e.antes, e.depois));
     case 'arquivada':
-      return semQuem('arquivada');
+      return comQuem('arquivada');
     case 'desarquivada':
-      return semQuem('desarquivada');
+      return comQuem('desarquivada');
     case 'fora-do-trello':
       // #297, #322: o card apagado direto no Trello (a Produção fica, com a marca); #324: o movido para outro quadro
       return por(e.depois === 'movido' ? 'moveu o card para outro quadro' : 'apagou o card no Trello');
@@ -332,9 +338,9 @@ function acaoDoEvento(e: EventoDaLinha, itens: string): QuemEAcao | null {
       if (e.campo === 'descricao') return por(e.depois ? 'editou a descrição' : 'apagou a descrição');
       if (e.campo === 'entrega') {
         const prazo = instante(e.depois);
-        return semQuem(prazo ? `prazo do card ${diaDe(prazo)} ${horaDe(prazo)}` : 'sem prazo no card');
+        return comQuem(prazo ? `prazo do card ${diaDe(prazo)} ${horaDe(prazo)}` : 'sem prazo no card');
       }
-      return semQuem(doCampo(e.campo, e.depois));
+      return comQuem(doCampo(e.campo, e.depois));
   }
   return null;
 }
@@ -386,7 +392,7 @@ export function linhaDoTempoDoCard(eventos: readonly EventoDaLinha[], etapaAtual
       etapa = etapaQueAbre(g[0]) ?? etapa;
       // as alterações (#234) sem o prefixo do checklist: "incluiu a alteração X"
       const qa = acaoDoEvento(g[0], itensDaLinhaDoTempo(g.map((e) => e.depois ?? e.antes ?? '')));
-      return qa ? [{ quando: g[0].quando, texto: fraseDe(qa), quem: qa.quem, acao: qa.acao, doPROMeiro: g[0].origem === 'PROMeiro', ...(g[0].automacao ? { automacao: true } : {}), etapa, ...(etapaQueAbre(g[0]) ? { abreEtapa: true } : {}) }] : [];
+      return qa ? [{ quando: g[0].quando, texto: fraseDe(qa), quem: qa.quem, acao: qa.acao, doPROMeiro: g[0].origem === 'PROMeiro', ...(g[0].automacao ? { automacao: true } : {}), etapa, ...(etapaQueAbre(g[0]) ? { abreEtapa: true } : {}), ...(qa.quem && g[0].quemSemId ? { quemSemId: true } : {}) }] : [];
     })
     .reverse();
 }
