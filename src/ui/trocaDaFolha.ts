@@ -98,39 +98,35 @@ export function trocarAFolha(folha: HTMLElement | null, sentido: Sentido, trocar
     animacoes.push(el.animate(quadrosDoBloco(sentido, dy).map((q) => ({ offset: q.offset, easing: curva(q), transform: `translateY(${q.y}px)` })), opcoes));
   }
 
-  if (sentido === 'separar') {
-    const fundo = folha.querySelector<HTMLElement>(':scope > .folhas-a4-fundo');
-    const folhas = folhasDe(fundo);
-    const caixas = folhas.map((f) => f.getBoundingClientRect());
-    const passo = caixas.length > 1 ? caixas[1].top - caixas[0].top : (caixas[0]?.height ?? 0);
-    const d = deslocamentoDasFolhas(caixas.map((c) => ({ topo: c.top, altura: passo })), dys.map((x) => ({ topo: x.topo, dy: x.dy })));
-    const cs = folhas[0] && getComputedStyle(folhas[0]);
-    const quebras = [...folha.querySelectorAll<HTMLElement>('.quebra-de-folha')].map((q) => q.getBoundingClientRect().bottom);
+  /** Anima as `folhas` (as páginas), medidas nas `caixas` (o lugar de cada uma na tela, no tempo de `topos` dos
+      blocos), com o corte onde o texto de cada uma emendava no da de cima (o fim do vão da quebra, `quebras`).
+      `quadros`: os quadros de cada folha pelo deslocamento dela. */
+  const animarAsFolhas = (folhas: HTMLElement[], caixas: DOMRect[], quebras: number[], topos: (x: (typeof dys)[number]) => number, quadros: (d: number) => QuadroDaFolha[]) => {
+    if (!folhas.length) return;
+    const passo = caixas.length > 1 ? caixas[1].top - caixas[0].top : caixas[0].height;
+    const d = deslocamentoDasFolhas(caixas.map((c) => ({ topo: c.top, altura: passo })), dys.map((x) => ({ topo: topos(x), dy: x.dy })));
+    const cs = getComputedStyle(folhas[0]);
     folhas.forEach((f, k) => {
-      const quadros = quadrosDaFolha('separar', d[k], 0);
-      animacoes.push(f.animate(keyframesDaFolha(quadros, cs.borderTopColor, cs.boxShadow), opcoes));
-      // o corte: onde o texto desta página emendava no da de cima (o fim do vão da quebra)
+      const q = quadros(d[k]);
+      animacoes.push(f.animate(keyframesDaFolha(q, cs.borderTopColor, cs.boxShadow), opcoes));
       const y = quebras.find((b) => b > caixas[k].top + 1 && b <= caixas[k].top + passo);
-      if (k > 0 && y !== undefined) extras.push(corte(f, y - caixas[k].top, quadros, animacoes));
+      if (k > 0 && y !== undefined) extras.push(corte(f, y - caixas[k].top, q, animacoes));
     });
+  };
+
+  if (sentido === 'separar') {
+    // as páginas novas nascem encostadas (no lugar dos pedaços da coluna) e se afastam
+    const folhas = folhasDe(folha.querySelector(':scope > .folhas-a4-fundo'));
+    const quebras = [...folha.querySelectorAll<HTMLElement>('.quebra-de-folha')].map((q) => q.getBoundingClientRect().bottom);
+    animarAsFolhas(folhas, folhas.map((f) => f.getBoundingClientRect()), quebras, (x) => x.topo, (d) => quadrosDaFolha('separar', d, 0));
   } else if (copia && folhasAntes.length) {
     // as páginas de antes, no lugar delas na tela, se aproximam até se juntar e a emenda some
-    const caixaDepois = folha.getBoundingClientRect();
-    const base = caixaAntes.top - caixaDepois.top;
-    const passo = folhasAntes.length > 1 ? folhasAntes[1].top - folhasAntes[0].top : folhasAntes[0].height;
-    const d = deslocamentoDasFolhas(folhasAntes.map((c) => ({ topo: c.top, altura: passo })), dys.map((x) => ({ topo: x.de, dy: x.dy })));
+    const base = caixaAntes.top - folha.getBoundingClientRect().top;
     copia.classList.add('folhas-a4-copia');
     folha.prepend(copia);
     folha.classList.add('trocando-folha');
     extras.push(copia);
-    const folhas = folhasDe(copia);
-    const cs = folhas[0] && getComputedStyle(folhas[0]);
-    folhas.forEach((f, k) => {
-      const quadros = quadrosDaFolha('juntar', base, base - d[k]);
-      animacoes.push(f.animate(keyframesDaFolha(quadros, cs.borderTopColor, cs.boxShadow), opcoes));
-      const y = quebrasAntes.find((b) => b > folhasAntes[k].top + 1 && b <= folhasAntes[k].top + passo);
-      if (k > 0 && y !== undefined) corte(f, y - folhasAntes[k].top, quadros, animacoes);
-    });
+    animarAsFolhas(folhasDe(copia), folhasAntes, quebrasAntes, (x) => x.de, (d) => quadrosDaFolha('juntar', base, base - d));
   }
 
   const limpar = () => {
