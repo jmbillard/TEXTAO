@@ -21,4 +21,10 @@ describe('o estado da barra do topo pela rolagem', () => {
     expect(estadoDoTopo({ y: 900, estado: 'escondido' }, 897, ALTURA)).toBe('escondido');
     expect(estadoDoTopo({ y: 900, estado: 'voltou' }, 903, ALTURA)).toBe('voltou');
   });
+  it('#411: no fim da página, a rolagem que desce sozinha (a página encolheu) não traz a barra de volta', () => {
+    // escondida, a página ficou 8 px mais curta: o navegador puxa a rolagem do fim (305) para o novo fim (297)
+    expect(estadoDoTopo({ y: 305, estado: 'escondido' }, 297, ALTURA, true)).toBe('escondido');
+    // a pessoa rolando para cima a partir do fim: volta
+    expect(estadoDoTopo({ y: 305, estado: 'escondido' }, 260, ALTURA, false)).toBe('voltou');
+  });
 });
