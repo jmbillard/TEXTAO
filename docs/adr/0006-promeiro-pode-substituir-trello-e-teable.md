@@ -182,6 +182,9 @@ Esta seção responde, de vez, a pergunta aberta da segunda seção: como o Pade
 
 ## O aviso do Trello volta como a única fonte (#322)
 
+> **Substituída em parte pela ADR 0013 (#422).** O PROMeiro é a fonte, e o Trello é um conector opcional: com
+> ele conectado, o aviso do Trello continua sendo a fonte e o Trello ganha; sem ele, o PROMeiro é a única fonte.
+
 Decisão do usuário (01/12): as mudanças do Trello chegando em tempo real, como no n8n, só pelo **webhook**. O aviso
 (`TRELLO_AVISO=1`) foi posto em dia com as Produções de hoje (fora do Trello, membros e designer, etiquetas e o bloco
 Filmes, o filme anexado, o checklist, o nome, os campos, o card novo inteiro, o espelho que não duplica) e, ligado, a
@@ -189,6 +192,8 @@ releitura do Teable não roda. Desligado, tudo como antes. O que só a produçã
 manda fica anotado no GLOSSARY (O aviso do Trello) e no relatório do #322.
 
 ## Ligado por padrão, e as leituras do Teable que ainda existem (#375)
+
+> **Substituída em parte pela ADR 0013 (#422):** "única fonte" vale só com o Trello conectado.
 
 Decisão do usuário (01/12, respostas às flags do #374): o aviso do Trello vem **ligado por padrão**. Sem
 `TRELLO_AVISO`, o webhook é registrado e a releitura do Teable não roda; para desligar, é preciso pedir explicitamente
