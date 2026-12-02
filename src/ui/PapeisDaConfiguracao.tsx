@@ -18,12 +18,19 @@ import { Vagas } from './vagas';
    A cabeça é de três linhas da tabela (#303), para ficarem no mesmo nível em todas as colunas: o nome (que quebra,
    alinhado pelo pé), quantas pessoas e a base (ou a nota, que quebra dentro da coluna), com o apagar. A tabela rola
    para o lado num filho de dentro da caixa (o rolo), recuado do raio de baixo, com a coluna das permissões parada. No celular, só consulta, e um papel por vez: as abas com o rabisco escolhem qual. A lupa do topo filtra as
-   permissões. Embaixo das permissões, a marca "Bate ponto" (#383), no mesmo interruptor: é do próprio papel (não vem
-   da base) e muda a escala da arte de quem o tem (sem ponto, só os dias). */
+   permissões. Embaixo das permissões, as marcas "Bate ponto" (#383) e "Faz plantão" (#394), no mesmo interruptor: são
+   do próprio papel (não vêm da base) e mudam a escala da arte de quem o tem (sem ponto, só os dias; sem plantão, a
+   escala não oferece o plantão). */
 
-/** A marca "Bate ponto" (#383), na linha de baixo da tabela. Não é permissão: diz como a escala conta o dia. */
-const PONTO = { tema: 'Ponto', nome: 'Bate ponto', oque: 'o turno e o horário na escala da arte; sem ponto, só os dias, e cada dia trabalhado conta uma diária inteira' };
-const pontoNaBusca = (busca: string) => casaComABusca(busca, PONTO.tema, PONTO.nome, PONTO.oque);
+/** As marcas do papel na escala da arte, nas linhas de baixo da tabela: "Bate ponto" (#383) e, ao lado, "Faz plantão"
+    (#394). Não são permissões: dizem como a escala conta o dia e se oferece o plantão. Nascem ligadas. */
+const TEMA_DAS_MARCAS = 'Ponto e plantão';
+const MARCAS_DO_PAPEL = [
+  { id: 'bate-ponto', acao: 'ponto', campo: 'batePonto', nome: 'Bate ponto', oque: 'o turno e o horário na escala da arte; sem ponto, só os dias, e cada dia trabalhado conta uma diária inteira' },
+  { id: 'faz-plantao', acao: 'plantao', campo: 'fazPlantao', nome: 'Faz plantão', oque: 'a escala da arte oferece o plantão; sem ela, não oferece, e o servidor recusa' },
+] as const;
+type MarcaDoPapel = (typeof MARCAS_DO_PAPEL)[number];
+const marcasNaBusca = (busca: string) => (casaComABusca(busca, TEMA_DAS_MARCAS) ? [...MARCAS_DO_PAPEL] : MARCAS_DO_PAPEL.filter((m) => casaComABusca(busca, m.nome, m.oque)));
 
 const nomeDoPapel = (papeis: readonly PapelDoPromeiro[], id: string) => papeis.find((p) => p.id === id)?.nome ?? id;
 const DA_PERMISSAO = new Map(PERMISSOES.map((p) => [p.id as Permissao, p]));
@@ -95,13 +102,14 @@ export function TabelaDosPapeis({ papeis, podeMudar, celular, busca, mudou, avis
     });
   const mudarPermissao = (p: PapelDoPromeiro, perm: Permissao, liga: boolean) => void fazer({ acao: 'permissao', papel: p.id, permissao: perm, liga });
   const travaDoAparelho = !podeMudar ? 'No celular, só consulta.' : ocupado ? 'Salvando…' : null;
-  const mudarPonto = (p: PapelDoPromeiro, liga: boolean) => void fazer({ acao: 'ponto', papel: p.id, liga });
-  const ponto = (p: PapelDoPromeiro, comNome = false) => (
-    <Interruptor className="cfg-cel" ligado={p.batePonto} travado={travaDoAparelho} mudar={(liga) => mudarPonto(p, liga)} rotulo={comNome ? undefined : `${p.nome}: ${PONTO.nome}`}>
-      {comNome && PONTO.nome}
+  const mudarMarca = (p: PapelDoPromeiro, m: MarcaDoPapel, liga: boolean) => void fazer({ acao: m.acao, papel: p.id, liga });
+  const marca = (p: PapelDoPromeiro, m: MarcaDoPapel, comNome = false) => (
+    <Interruptor className="cfg-cel" ligado={p[m.campo] !== false} travado={travaDoAparelho} mudar={(liga) => mudarMarca(p, m, liga)} rotulo={comNome ? undefined : `${p.nome}: ${m.nome}`}>
+      {comNome && m.nome}
     </Interruptor>
   );
-  const comPonto = pontoNaBusca(busca);
+  const marcas = marcasNaBusca(busca);
+  const comPonto = marcas.length > 0;
   const daBase = escolhendoBase ? visiveis.find((p) => p.id === escolhendoBase.id) : null;
 
   const nomeDaColuna = (p: PapelDoPromeiro) =>
@@ -221,9 +229,13 @@ export function TabelaDosPapeis({ papeis, podeMudar, celular, busca, mudou, avis
               ))}
               {comPonto && (
                 <>
-                  <h4 className="cfg-grupo">{PONTO.tema}</h4>
-                  <ul className="cfg-permissoes" aria-label={`${PONTO.tema}: ${papelDoCelular.nome}`}>
-                    <li data-permissao="bate-ponto">{ponto(papelDoCelular, true)}</li>
+                  <h4 className="cfg-grupo">{TEMA_DAS_MARCAS}</h4>
+                  <ul className="cfg-permissoes" aria-label={`${TEMA_DAS_MARCAS}: ${papelDoCelular.nome}`}>
+                    {marcas.map((m) => (
+                      <li key={m.id} data-permissao={m.id}>
+                        {marca(papelDoCelular, m, true)}
+                      </li>
+                    ))}
                   </ul>
                 </>
               )}
@@ -302,20 +314,22 @@ export function TabelaDosPapeis({ papeis, podeMudar, celular, busca, mudou, avis
                     <>
                       <tr className="cfg-matriz-tema">
                         <th scope="colgroup" colSpan={visiveis.length + 1}>
-                          {PONTO.tema}
+                          {TEMA_DAS_MARCAS}
                         </th>
                       </tr>
-                      <tr data-permissao="bate-ponto">
-                        <th scope="row" className="cfg-matriz-perm">
-                          <b>{PONTO.nome}</b>
-                          <small>{PONTO.oque}</small>
-                        </th>
-                        {visiveis.map((p) => (
-                          <td key={p.id} data-papel={p.id} className={p.id === novo ? 'novo' : undefined}>
-                            {ponto(p)}
-                          </td>
-                        ))}
-                      </tr>
+                      {marcas.map((m) => (
+                        <tr key={m.id} data-permissao={m.id}>
+                          <th scope="row" className="cfg-matriz-perm">
+                            <b>{m.nome}</b>
+                            <small>{m.oque}</small>
+                          </th>
+                          {visiveis.map((p) => (
+                            <td key={p.id} data-papel={p.id} className={p.id === novo ? 'novo' : undefined}>
+                              {marca(p, m)}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
                     </>
                   )}
                 </tbody>

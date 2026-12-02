@@ -3,7 +3,7 @@
    em que turno e de que hora a que hora; a Noite (16h às 0h30) vira o dia. E-mails inventados. */
 import { describe, expect, it } from 'vitest';
 import { TURNOS_DA_ARTE_DE_FABRICA } from '../src/modelo/turnos';
-import { diasEscritos, ehDaArte, excecaoDoPedido, padraoDoPedido, semanaDaArte, turnoDaArteNoDia, type EscalaDaArte, type ExcecaoDaArte } from '../src/modelo/escalaDaArte';
+import { ausenciaDoSupervisor, diasEscritos, ehDaArte, naoFazPlantao, excecaoDoPedido, padraoDoPedido, semanaDaArte, turnoDaArteNoDia, type EscalaDaArte, type ExcecaoDaArte } from '../src/modelo/escalaDaArte';
 
 const turnos = TURNOS_DA_ARTE_DE_FABRICA;
 const ANA = 'ana.lima@empresa.com';
@@ -243,5 +243,79 @@ describe('o horário de cada pessoa no plantão (#384)', () => {
 
   it('quem não bate ponto continua com o plantão sem horário (#383)', () => {
     expect(excecaoDoPedido({ tipo: 'plantao', de: '2026-12-05', horario: '10h às 19h' }, turnos, { semPonto: true, turnosDePlantao: dePlantao })).toEqual({ excecao: { tipo: 'plantao', de: '2026-12-05', ate: '2026-12-05', turno: null, observacao: '' } });
+  });
+});
+
+/* #394: quem não faz plantão (a marca no papel), o horário do plantão de quem não bate ponto (o total do dia), a
+   supervisão num dia de folga (conta como trabalhado) e o aviso da supervisão (o supervisor de folga ou de férias). */
+describe('o plantão e a supervisão na escala (#394)', () => {
+  const RUI = 'rui.rocha@empresa.com';
+  const LIA = 'lia.souza@empresa.com';
+  const dePlantao = [
+    { id: 'sabado-8h', nome: 'Sábado 8h', horario: '8h às 17h' },
+    { id: 'sabado-12h', nome: 'Sábado 12h', horario: '12h às 21h' },
+  ];
+  const base = (excecoes: ExcecaoDaArte[], extra: Partial<EscalaDaArte> = {}): EscalaDaArte => ({
+    padroes: [{ email: ANA, turno: 'noite', dias: [1, 2, 3, 4, 5] }, { email: RUI, turno: 'manha', dias: [1, 2, 3, 4, 5] }, { email: LIA, turno: null, dias: [1, 2, 3, 4, 5] }],
+    excecoes,
+    semPonto: [LIA],
+    turnosDePlantao: dePlantao,
+    ...extra,
+  });
+
+  it('quem não faz plantão: o pedido do plantão é recusado; a folga continua', () => {
+    expect(excecaoDoPedido({ tipo: 'plantao', de: '2026-12-05', turno: 'sabado-8h' }, turnos, { semPlantao: true, turnosDePlantao: dePlantao })).toEqual({ erro: 'Quem não faz plantão não fica de plantão (a marca fica nos Papéis).' });
+    expect(excecaoDoPedido({ tipo: 'folga', de: '2026-12-01' }, turnos, { semPlantao: true })).toMatchObject({ excecao: { tipo: 'folga' } });
+    expect(naoFazPlantao('Eva@x.com', { semPlantao: ['eva@x.com'] })).toBe(true);
+    expect(naoFazPlantao(ANA, { semPlantao: ['eva@x.com'] })).toBe(false);
+  });
+
+  it('o plantão de quem não bate ponto tem o horário total do dia: do primeiro início ao último fim de quem está de plantão', () => {
+    const plantoes = [
+      exc({ tipo: 'plantao', de: '2026-12-05', turno: 'sabado-8h', horario: '8h às 17h' }),
+      exc({ tipo: 'plantao', de: '2026-12-05', email: RUI, id: 'r', turno: 'sabado-12h', horario: '12h às 21h' }),
+      exc({ tipo: 'plantao', de: '2026-12-05', email: LIA, id: 'l' }),
+    ];
+    expect(turnoDaArteNoDia(LIA, '2026-12-05', base(plantoes), turnos)).toMatchObject({ trabalhou: true, motivo: 'plantao', turno: null, inicio: '2026-12-05T08:00', fim: '2026-12-05T21:00' });
+    // sozinha no plantão: sem horário
+    expect(turnoDaArteNoDia(LIA, '2026-12-05', base([plantoes[2]]), turnos)).toMatchObject({ turno: null, inicio: null, fim: null });
+    // no dia de semana do padrão, continua sem horário
+    expect(turnoDaArteNoDia(LIA, '2026-12-02', base(plantoes), turnos)).toMatchObject({ motivo: 'padrao', inicio: null });
+  });
+
+  it('supervisionar num dia de folga conta como dia trabalhado (sem horário); nas férias, não', () => {
+    const supervisao = { rodizio: { ordem: [LIA], inicio: '2026-12-05' }, trocas: [] };
+    // o sábado e o domingo, fora do padrão: supervisiona, trabalha
+    expect(turnoDaArteNoDia(LIA, '2026-12-05', base([], { supervisao }), turnos)).toEqual({ trabalhou: true, motivo: 'supervisao', turno: null, inicio: null, fim: null, minutos: 0, excecao: null });
+    expect(turnoDaArteNoDia(LIA, '2026-12-06', base([], { supervisao }), turnos)).toMatchObject({ trabalhou: true, motivo: 'supervisao' });
+    // quem bate ponto também
+    const daAna = { rodizio: { ordem: [ANA], inicio: '2026-12-05' }, trocas: [] };
+    expect(turnoDaArteNoDia(ANA, '2026-12-05', base([], { supervisao: daAna }), turnos)).toMatchObject({ trabalhou: true, motivo: 'supervisao', turno: null });
+    // a folga marcada no feriado em que supervisiona (a troca do feriado)
+    const feriado = { rodizio: { ordem: [], inicio: null }, trocas: [{ id: 't', dia: '2026-12-08', email: LIA }] };
+    expect(turnoDaArteNoDia(LIA, '2026-12-08', base([exc({ tipo: 'folga', de: '2026-12-08', email: LIA })], { supervisao: feriado }), turnos)).toMatchObject({ trabalhou: true, motivo: 'supervisao' });
+    // nas férias, não
+    const ferias = exc({ tipo: 'ferias', de: '2026-12-04', ate: '2026-12-10', email: LIA });
+    expect(turnoDaArteNoDia(LIA, '2026-12-05', base([ferias], { supervisao }), turnos)).toMatchObject({ trabalhou: false, motivo: 'ferias' });
+    // quem não supervisiona continua de folga
+    expect(turnoDaArteNoDia(RUI, '2026-12-05', base([], { supervisao }), turnos)).toMatchObject({ trabalhou: false, motivo: 'fora-do-padrao' });
+  });
+
+  it('o aviso da supervisão: o supervisor da vez de folga ou de férias no dia (o rodízio não pula sozinho)', () => {
+    const supervisao = { rodizio: { ordem: [LIA, ANA], inicio: '2026-12-05' }, trocas: [] };
+    expect(ausenciaDoSupervisor('2026-12-05', base([], { supervisao }), turnos)).toBeNull();
+    const ferias = exc({ tipo: 'ferias', de: '2026-12-04', ate: '2026-12-10', email: LIA });
+    expect(ausenciaDoSupervisor('2026-12-05', base([ferias], { supervisao }), turnos)).toEqual({ email: LIA, motivo: 'ferias' });
+    expect(ausenciaDoSupervisor('2026-12-06', base([ferias], { supervisao }), turnos)).toEqual({ email: LIA, motivo: 'ferias' });
+    // o fim de semana seguinte é da Ana: sem aviso
+    expect(ausenciaDoSupervisor('2026-12-12', base([ferias], { supervisao }), turnos)).toBeNull();
+    const folga = exc({ tipo: 'folga', de: '2026-12-06', email: LIA });
+    expect(ausenciaDoSupervisor('2026-12-05', base([folga], { supervisao }), turnos)).toBeNull();
+    expect(ausenciaDoSupervisor('2026-12-06', base([folga], { supervisao }), turnos)).toEqual({ email: LIA, motivo: 'folga' });
+    // trocado à mão: o aviso some
+    const trocado = { ...supervisao, trocas: [{ id: 't', dia: '2026-12-05', email: ANA }] };
+    expect(ausenciaDoSupervisor('2026-12-06', base([folga], { supervisao: trocado }), turnos)).toBeNull();
+    // sem supervisão, nada
+    expect(ausenciaDoSupervisor('2026-12-05', base([ferias]), turnos)).toBeNull();
   });
 });

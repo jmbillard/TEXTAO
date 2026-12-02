@@ -118,8 +118,10 @@ export function retratoDoPlantao({ plantao, pessoas, escala, turnos, supervisao 
       dia,
       pessoas: pessoas
         .flatMap((p) => {
-          const d = diaDaArte(turnoDaArteNoDia(p.email, dia, escala, turnos), dia);
-          return d.estado === 'trabalha' && d.plantao ? [{ email: p.email, nome: p.nome, horario: horarioDoPlantao(d.inicio, d.fim), inicio: d.inicio ?? '99:99' }] : [];
+          const n = turnoDaArteNoDia(p.email, dia, escala, turnos);
+          // #394: quem supervisiona num dia de folga trabalha nele, mas vai no cabeçalho, não entre quem está no plantão
+          const d = diaDaArte(n, dia);
+          return d.estado === 'trabalha' && d.plantao && !(n.trabalhou && n.motivo === 'supervisao') ? [{ email: p.email, nome: p.nome, horario: horarioDoPlantao(d.inicio, d.fim), inicio: d.inicio ?? '99:99' }] : [];
         })
         .sort((a, b) => a.inicio.localeCompare(b.inicio) || a.nome.localeCompare(b.nome, 'pt-BR'))
         .map(({ inicio: _i, ...p }) => p),

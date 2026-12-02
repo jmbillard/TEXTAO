@@ -7,7 +7,9 @@
    da arte em nenhum dia do período (sem padrão com turno e sem exceção: o "sem escala" da Minha escala), a conta não é
    0, é "sem escala"; o 0 fica para quando havia escala. #383: quem não bate ponto não tem horário: cada dia que ele
    trabalha (o do padrão e o do plantão) e que toca o período da peça conta 1 inteiro; a regra da maior fração entre os
-   designers continua. Regra sem rede (só sintaxe que o Node apaga). */
+   designers continua. #394: a ponta (o primeiro ou o último dia, que a peça não ocupa inteiro) sem horário só conta se a
+   peça ficou nela ao menos meio dia (12 horas); quando nenhum dia conta assim (das 23h50 à 0h10), conta 1, o dia em
+   que ela mais ficou. Regra sem rede (só sintaxe que o Node apaga). */
 import { turnoDaArteNoDia, type EscalaDaArte } from './escalaDaArte.ts';
 import type { TurnoDaEscala } from './escala.ts';
 
@@ -18,6 +20,8 @@ export type Diarias = number | typeof SEM_ESCALA;
 /** São Paulo não tem horário de verão desde 2019: o deslocamento é sempre -03:00. */
 const SP = '-03:00';
 const DIA = 86_400_000;
+/** #394: meio dia, em milissegundos: a ponta sem horário que a peça ocupa por menos que isso não conta. */
+const MEIO_DIA = 12 * 3_600_000;
 const instante = (local: string) => Date.parse(`${local}:00${SP}`);
 const diaEmSP = (t: number) => new Date(t - 3 * 3_600_000).toISOString().slice(0, 10);
 const somarDias = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * DIA).toISOString().slice(0, 10);
@@ -39,7 +43,12 @@ export function diariasDaPeca({ pegouEm, entregueEm, agora, designers, escala, t
   const fim = Date.parse(entregueEm ?? agora);
   if (Number.isNaN(inicio) || Number.isNaN(fim) || !designers.length) return null;
   if (fim <= inicio) return 0;
-  let soma = 0;
+  // o valor de cada dia (a maior fração entre os designers)
+  const valores = new Map<string, number>();
+  // #394: o dia sem horário (de quem não bate ponto, ou da supervisão) que a peça não ocupa inteiro (a ponta) só conta
+  // com meio dia ou mais; quando nenhum conta, conta o dia em que a peça mais ficou
+  let contouSemHorario = false;
+  let melhorSemHorario: { dia: string; ms: number } | null = null;
   // #366: algum designer tem a escala (o padrão com turno ou uma exceção) em algum dia do período
   let comEscala = false;
   // desde a véspera do pegou: a Noite da véspera ainda corre de madrugada
@@ -49,17 +58,26 @@ export function diariasDaPeca({ pegouEm, entregueEm, agora, designers, escala, t
       const r = turnoDaArteNoDia(email, dia, escala, turnos);
       if (r.motivo !== 'sem-padrao') comEscala = true;
       if (!r.trabalhou) continue;
-      // #383: quem não bate ponto trabalha o dia sem turno: o dia que toca o período da peça conta inteiro
+      // #383: quem não bate ponto trabalha o dia sem turno: o dia que a peça ocupa inteiro conta 1; a ponta (#394), com
+      // meio dia ou mais
       if (!r.turno) {
-        if (fracao(instante(`${dia}T00:00`), instante(`${somarDias(dia, 1)}T00:00`), inicio, fim) > 0) maior = 1;
+        const [de, ate] = [instante(`${dia}T00:00`), instante(`${somarDias(dia, 1)}T00:00`)];
+        const ms = Math.max(0, Math.min(ate, fim) - Math.max(de, inicio));
+        if (ms <= 0) continue;
+        if (ms >= MEIO_DIA || ms >= ate - de) {
+          maior = 1;
+          contouSemHorario = true;
+        } else if (!melhorSemHorario || ms > melhorSemHorario.ms) melhorSemHorario = { dia, ms };
         continue;
       }
       // o turno sem horário legível (saiu da Configuração) vale o dia inteiro
       const [de, ate] = r.inicio && r.fim ? [instante(r.inicio), instante(r.fim)] : [instante(`${dia}T00:00`), instante(`${somarDias(dia, 1)}T00:00`)];
       maior = Math.max(maior, fracao(de, ate, inicio, fim));
     }
-    soma += maior;
+    valores.set(dia, maior);
   }
+  if (!contouSemHorario && melhorSemHorario) valores.set(melhorSemHorario.dia, 1);
+  const soma = [...valores.values()].reduce((a, b) => a + b, 0);
   return comEscala ? Math.round(soma * 100) / 100 : SEM_ESCALA;
 }
 

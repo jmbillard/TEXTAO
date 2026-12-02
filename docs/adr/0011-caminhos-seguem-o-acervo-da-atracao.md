@@ -13,7 +13,8 @@ também dos caminhos do card:
 - o **card do próprio filme** (o da prévia) continua com os caminhos do filme, qualquer que seja a atração;
 - o card ligado a um filme cuja atração não está no cadastro continua com os do filme (é o único caminho que ele tem).
 
-A decisão é uma só, no servidor (`pastasDaProducao`), para o card aberto e para o Hoje. O navegador segue o que vem:
+A decisão é uma só, no servidor (`pastasSaoDoFilme`, que `pastasDaProducao` usa), para o card aberto, para o Hoje e
+para o "pronto para abrir" do Padeiro (#397). O navegador segue o que vem:
 as pastas com `doFilme` são as do filme (e a tela diz "do filme"); sem ele, são as da atração.
 
 **Consequências:** mudar o acervo de uma atração na Configuração muda os caminhos dos cards dela ligados a filmes. Uma

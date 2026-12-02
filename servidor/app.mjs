@@ -147,7 +147,7 @@ import { demandasQueEntram } from '../src/modelo/colarDaPlanilha.ts';
 import { conferirHorarios, horariosArrumados, horariosDaConfiguracao } from '../src/modelo/horariosDoCartao.ts';
 import { criarAndamento } from './andamento.mjs';
 import { administradoresSalvos } from '../src/modelo/pessoas.ts';
-import { ADMIN, CONVIDADO, PERMISSOES, PRODUTOR_DA_EDICAO, pode, podeMexerNaArte, podeTirarAMarca, recusaDaClaquete, recusaDaPraca, semPontoDe } from '../src/modelo/papeis.ts';
+import { ADMIN, CONVIDADO, PERMISSOES, PRODUTOR_DA_EDICAO, pode, podeMexerNaArte, podeTirarAMarca, recusaDaClaquete, recusaDaPraca, semPlantaoDe, semPontoDe } from '../src/modelo/papeis.ts';
 import { CABECALHO_DO_VER_COMO, papeisParaVer, papelVisto, permissoesVistas } from '../src/modelo/verComo.ts';
 import { criarPapeis } from './papeis.mjs';
 import { areasDaPessoa, areaDeEntrada } from '../src/modelo/areas.ts';
@@ -665,12 +665,16 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const pastasDaProducao = async (id, daAtracao) => {
     const producao = producoes.uma(id);
     const filme = producao?.filmeId;
-    if (filme && (producao.daPrevia || !daAtracao || daAtracao.acervo === 'filme')) {
+    if (pastasSaoDoFilme(producao, daAtracao)) {
       const p = (await pastasDosFilmes.das([filme]))[filme];
       return { saida: p?.saida ?? '', projeto: p?.projeto ?? '', doFilme: true };
     }
     return daAtracao ? pastasDoCard(daAtracao) : null;
   };
+  /** A regra do acervo (#390, ADR 0011), uma só para o card, o Hoje e o "pronto para abrir" do Padeiro (#397): as
+      pastas do filme valem quando a Produção está ligada a um filme do cadastro e é o card do próprio filme (o da
+      prévia), ou a atração tem o acervo "do filme", ou não tem atração no cadastro. */
+  const pastasSaoDoFilme = (producao, daAtracao) => !!producao?.filmeId && (!!producao.daPrevia || !daAtracao || daAtracao.acervo === 'filme');
   /** As linhas dos filmes recentes (a ficha da agenda e a lista do Padeiro) com as pastas gravadas na tabela dos filmes
       (#312): as mesmas do card. A gravada pela regra vai só no Windows (o Mac sai dela, como no card). */
   const comAsPastasGravadas = async (linhas) => {
@@ -4022,8 +4026,12 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
 
   /** Quem não bate ponto (#383): os e-mails das pessoas cujo papel tem a marca desligada. */
   const semPontoDaArte = () => semPontoDe(papeis.pessoas(), papeis.papeis());
-  /** A escala da arte do período (`escalaDaArte.escala`) com quem não bate ponto (#383): essas pessoas têm só os dias. */
-  const escalaDaArteComPonto = (de, ate, semPonto = semPontoDaArte()) => ({ ...escalaDaArte.escala(de, ate), semPonto, turnosDePlantao: turnosDaConfiguracao(configuracao.valores(), 'plantao') });
+  /** Quem não faz plantão (#394): os e-mails das pessoas cujo papel tem a marca "Faz plantão" desligada. */
+  const semPlantaoDaArte = () => semPlantaoDe(papeis.pessoas(), papeis.papeis());
+  /** A escala da arte do período (`escalaDaArte.escala`) com quem não bate ponto (#383): essas pessoas têm só os dias.
+      #394: com quem não faz plantão e a supervisão do plantão (supervisionar num dia de folga conta como trabalhado; o
+      sábado antes do domingo do começo vai junto, a chave do fim de semana é o sábado). */
+  const escalaDaArteComPonto = (de, ate, semPonto = semPontoDaArte(), semPlantao = semPlantaoDaArte()) => ({ ...escalaDaArte.escala(de, ate), semPonto, semPlantao, turnosDePlantao: turnosDaConfiguracao(configuracao.valores(), 'plantao'), supervisao: escalaDaArte.supervisao(diaVizinho(de, -1), ate) });
 
   /** O plantão da arte que começa no dia (#389: o fim de semana pelo sábado, ou o feriado), com o retrato (o supervisor
       e quem trabalha em cada dia, com o horário) e se está confirmado; null quando nenhum começa ali. */
@@ -4187,7 +4195,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const conferir = (corpo) => {
       const pessoa = daPessoaDaArte(corpo.email);
       if (!pessoa) return [404, { erro: NAO_E_DA_ARTE }];
-      const r = excecaoDoPedido(corpo, turnos, { semPonto: semPontoDaArte().includes(pessoa.email), turnosDePlantao: dePlantao });
+      const r = excecaoDoPedido(corpo, turnos, { semPonto: semPontoDaArte().includes(pessoa.email), semPlantao: semPlantaoDaArte().includes(pessoa.email), turnosDePlantao: dePlantao });
       return 'erro' in r ? [400, { erro: r.erro }] : { pessoa, excecao: r.excecao };
     };
     return {
@@ -5094,7 +5102,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * Os papéis (#203), na Configuração, só para administradores. GET: os papéis, cada um com as permissões e quantas
    * pessoas têm. POST { acao }: "criar" { nome, permissoes? }, "renomear" { papel, nome }, "permissao" { papel,
    * permissao, liga }, "base" { papel, base } (o papel de base, #215: null tira), "ponto" { papel, liga } (a marca "bate
-   * ponto", #383) e "apagar" { papel } (os fixos e a
+   * ponto", #383), "plantao" { papel, liga } (a marca "faz plantão", #394) e "apagar" { papel } (os fixos e a
    * base de outro não saem; quem tinha volta a esperar como Convidado). Cada um
    * vale na hora para todo mundo e entra no histórico. Responde { papeis, papel? }.
    */
@@ -5114,6 +5122,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         const r = papeis.mudarPonto(id, corpo.liga === true);
         papel = r.papel;
         if (r.antes !== papel.batePonto) anotarNosPapeis(eu, `${papel.nome} · bate ponto`, r.antes ? 'bate ponto' : 'sem ponto', papel.batePonto ? 'bate ponto' : 'sem ponto');
+      } else if (acao === 'plantao') {
+        // #394: a marca "faz plantão" do papel
+        const r = papeis.mudarPlantao(id, corpo.liga === true);
+        papel = r.papel;
+        if (r.antes !== papel.fazPlantao) anotarNosPapeis(eu, `${papel.nome} · faz plantão`, r.antes ? 'faz plantão' : 'sem plantão', papel.fazPlantao ? 'faz plantão' : 'sem plantão');
       } else if (acao === 'renomear') {
         const r = papeis.renomear(id, corpo.nome);
         papel = r.papel;
@@ -7568,13 +7581,15 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       for (const nome of [pessoas.designerDoEmail(p.email)?.nome, nomeDaPessoa(p.email), p.nome]) if (nome && !emailDe.has(nomeComparavel(nome))) emailDe.set(nomeComparavel(nome), p.email);
     const turnos = turnosDaConfiguracao(configuracao.valores(), 'arte');
     const semPonto = semPontoDaArte();
+    // #394: lidos uma vez para todas as Produções do pedido
+    const semPlantao = semPlantaoDaArte();
     const umDia = (iso) => diaEmSaoPaulo(Date.parse(iso));
     return ({ producao, eventos }, { pegouEm, entregueEm }) => {
       const daArte = designersDaPeca(producao, eventos).filter((n) => emailDe.has(nomeComparavel(n)));
       const designers = [...new Set(daArte.map((n) => emailDe.get(nomeComparavel(n))))];
       if (!pegouEm || !designers.length) return null;
       const ate = entregueEm ?? agora.toISOString();
-      const valor = diariasDaPeca({ pegouEm, entregueEm, agora: agora.toISOString(), designers, escala: escalaDaArteComPonto(diaVizinho(umDia(pegouEm), -1), umDia(ate), semPonto), turnos });
+      const valor = diariasDaPeca({ pegouEm, entregueEm, agora: agora.toISOString(), designers, escala: escalaDaArteComPonto(diaVizinho(umDia(pegouEm), -1), umDia(ate), semPonto, semPlantao), turnos });
       if (valor === null) return null;
       return valor === SEM_ESCALA ? { valor, semEscala: [...new Set(daArte)] } : { valor };
     };
@@ -7788,19 +7803,23 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   /** Um caminho de verdade: o que o cadastro escreve quando não sabe o caminho (SEM_CAMINHO) não é pasta. */
   const temCaminho = (v) => !!String(v ?? '').trim() && !SEM_CAMINHO.test(String(v).trim());
   /**
-   * O "pronto para abrir" da janela do After (#146): só a pasta do projeto conta (a do output não).
-   * - O filme usa os caminhos do filme (`projetos`, de projetosDosFilmes: a fórmula projeto_win do cadastro de filmes,
-   *   a mesma do card do filme), e não o cadastro de atrações: com a pasta, pronto; sem ela (ou sem o filme), "sem pasta".
-   * - A atração da Produção (a do card da tela de produções) está no `cadastro` e tem a pasta do projeto (o campo de
-   *   TEABLE_CAMPOS_CAMINHO que é o do projeto: projeto_win). Senão, "sem atração" ou "sem pasta".
+   * O "pronto para abrir" da janela do After (#146): só a pasta do projeto conta (a do output não). A pasta é a que o
+   * card mostra, pela regra do acervo (pastasSaoDoFilme, #397, ADR 0011):
+   * - com as pastas do filme (o card do próprio filme, a atração de acervo "do filme" ou fora do cadastro), o projeto do
+   *   filme (`projetos`, de projetosDosFilmes: o gravado na tabela dos filmes, o mesmo do card): com a pasta, pronto;
+   *   sem ela, "sem pasta";
+   * - senão, a atração da Produção (a do card da tela de produções; a Sessão da Tarde, de acervo próprio, mesmo ligada
+   *   a um filme) no `cadastro`, com a pasta do projeto (o campo de TEABLE_CAMPOS_CAMINHO que é o do projeto:
+   *   projeto_win). Sem ela, "sem pasta"; fora do cadastro, "sem atração" (o filme só com o título, "sem pasta").
    * O Mac não tem um campo à parte na atração: o Padeiro converte o caminho do Windows (o mesmo do card).
+   * @param daPrevia o card do próprio filme (o da prévia)
    */
-  function prontoParaAbrir({ atracao, filme, ehFilme }, { cadastro, projetos }) {
+  function prontoParaAbrir({ atracao, filme, ehFilme, daPrevia = false }, { cadastro, projetos }) {
     const comPasta = (pasta) => (temCaminho(pasta) ? { pronto: true, estado: 'pronto para abrir' } : { pronto: false, estado: 'sem pasta' });
-    if (ehFilme) return comPasta(filme ? projetos[filme] : '');
     const a = atracao ? cadastro.find((x) => nomeComparavel(x.nome) === nomeComparavel(atracao)) : null;
-    if (!a) return { pronto: false, estado: 'sem atração' };
-    return comPasta(Object.entries(a.caminhos ?? {}).find(([campo]) => /^projeto/i.test(campo.trim()))?.[1]);
+    if (pastasSaoDoFilme({ filmeId: filme, daPrevia }, a)) return comPasta(projetos[filme]);
+    if (a) return comPasta(Object.entries(a.caminhos ?? {}).find(([campo]) => /^projeto/i.test(campo.trim()))?.[1]);
+    return ehFilme ? { pronto: false, estado: 'sem pasta' } : { pronto: false, estado: 'sem atração' };
   }
 
   /** O fogo de cada arte (1 a 3), o mesmo na janela do After (#146) e no card aberto (#160): com Roteiro ligado, o da
@@ -8016,8 +8035,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       claquete: p.claquete,
       versao: codigoDasVersoes(card?.versoesDaChamada?.lista ?? []),
       ...prontoParaAbrir(
-        { atracao: card?.atracao ?? '', filme: p.filmeId, ehFilme },
-        { cadastro: ehFilme ? [] : await atracoesDoCadastro(), projetos: p.filmeId ? await projetosDosFilmes([p.filmeId]) : {} },
+        { atracao: card?.atracao ?? '', filme: p.filmeId, ehFilme, daPrevia: !!card?.daPrevia },
+        { cadastro: await atracoesDoCadastro(), projetos: p.filmeId ? await projetosDosFilmes([p.filmeId]) : {} },
       ),
       designers: p.designers,
       comVoce: !!nome && p.designers.some((d) => nomeComparavel(d) === nomeComparavel(nome)),
@@ -8126,7 +8145,14 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // #153: se a pessoa da chave está na Produção, como na rota da Produção (a aba "Minhas" sem ler uma a uma)
       const nome = nomeComparavel(designerDoPadeiro(p).nome);
       const comVoce = (c) => !!nome && c.designers.some((d) => nomeComparavel(d) === nome);
-      return json(res, 200, { trello: lista.map((c) => ({ ...c, comVoce: comVoce(c), ...prontoParaAbrir({ atracao: c.atr, filme: c.filme, ehFilme: c.fil }, { cadastro, projetos }) })) });
+      // #397: a Produção ligada a um filme confere a pasta pela atração do card (a Sessão da Tarde, e não o título do
+      // filme que o `atr` mostra) e se é o card do próprio filme, como o card aberto
+      const doCard = (c) => {
+        if (!c.fil) return { atracao: c.atr, daPrevia: false };
+        const naTela = producoes.umaNaTela(c.producao, (claquete) => atracaoPelaClaquete(claquete, programas, pracas));
+        return { atracao: naTela?.atracao ?? '', daPrevia: !!naTela?.daPrevia };
+      };
+      return json(res, 200, { trello: lista.map((c) => ({ ...c, comVoce: comVoce(c), ...prontoParaAbrir({ ...doCard(c), filme: c.filme, ehFilme: c.fil }, { cadastro, projetos }) })) });
     }
     const daJanela = /^\/api\/padeiro\/producoes\/([^/]{1,100})$/.exec(caminho);
     if (daJanela && req.method === 'GET') {

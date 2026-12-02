@@ -3,7 +3,7 @@ import { confirmarPlantaoDaArte, desconfirmarPlantaoDaArte, lerEscalaDaArte, mar
 import { chaveDaSupervisao, ehFimDeSemana, plantaoQueComecaEm, supervisaoNoDia, type RodizioDaSupervisao, type TrocaDaSupervisao } from '../modelo/supervisaoDoPlantao';
 import { horarioEntendido, lerHorario } from '../modelo/escala';
 import { horaCurta } from '../modelo/prazo';
-import { DIAS_CURTOS, DIA_SEM_HORARIO, ORDEM_DOS_DIAS, diasEscritos, naoBatePonto, nomeDaExcecao, semanaDaArte, type CelulaDaArte, type ExcecaoDaArte } from '../modelo/escalaDaArte';
+import { DIAS_CURTOS, DIA_SEM_HORARIO, ORDEM_DOS_DIAS, ausenciaDoSupervisor, diasEscritos, naoBatePonto, naoFazPlantao, nomeDaExcecao, nomeDoMotivo, semanaDaArte, type CelulaDaArte, type ExcecaoDaArte } from '../modelo/escalaDaArte';
 import { diaEmSaoPaulo, diasDaSemana, segundaDaSemana } from '../modelo/pauta';
 import { BalaoDeEscolha, type OpcaoDoBalao } from './BalaoDeEscolha';
 import { CaixinhaDoDesfazer, type Desfazivel } from './desfazer';
@@ -24,7 +24,7 @@ import './configuracao.css';
    plantão (Configuração › Arte) ou escrito à mão. */
 
 const AJUDA =
-  'Quais dias e em que turno da arte cada designer trabalha. O padrão é fixo: o turno e os dias da semana. Por cima dele entram as exceções por data: a folga, as férias (um período), a troca de turno e o plantão (trabalhar num dia fora do padrão, num dos turnos de plantão ou num horário escrito à mão). A supervisão do plantão é um rodízio por fim de semana entre as pessoas marcadas, na ordem escolhida; a troca de um fim de semana e o supervisor de um feriado vão à mão, na linha da supervisão, sem deslocar o rodízio. Quem tem um papel que não bate ponto (a marca fica nos Papéis) tem só os dias, sem turno e sem horário, e cada dia trabalhado conta uma diária inteira. As pessoas da arte são as do papel Designer e as do Produtor do design. Muda quem tem a permissão "escala da arte". As diárias contam por aqui.';
+  'Quais dias e em que turno da arte cada designer trabalha. O padrão é fixo: o turno e os dias da semana. Por cima dele entram as exceções por data: a folga, as férias (um período), a troca de turno e o plantão (trabalhar num dia fora do padrão, num dos turnos de plantão ou num horário escrito à mão). A supervisão do plantão é um rodízio por fim de semana entre as pessoas marcadas, na ordem escolhida; a troca de um fim de semana e o supervisor de um feriado vão à mão, na linha da supervisão, sem deslocar o rodízio. Quem tem um papel que não bate ponto (a marca fica nos Papéis) tem só os dias, sem turno e sem horário, e cada dia trabalhado conta uma diária inteira. Quem tem um papel que não faz plantão (a marca também fica nos Papéis) não fica de plantão. O rodízio da supervisão não pula sozinho: o supervisor de folga ou de férias vem avisado na linha da supervisão, para a troca à mão; supervisionar num dia de folga conta como dia trabalhado. As pessoas da arte são as do papel Designer e as do Produtor do design. Muda quem tem a permissão "escala da arte". As diárias contam por aqui.';
 
 type Pessoa = SemanaDaEscalaDaArte['pessoas'][number];
 /** O que a célula marca: o tipo, o dia (e o fim, nas férias), o turno e, no plantão à mão (#384), o horário. */
@@ -38,7 +38,8 @@ const horasDoDia = (c: Extract<CelulaDaArte, { trabalhou: true }>) => (c.inicio 
 function textoDaCelula(c: CelulaDaArte, horario: (id: string) => string) {
   // #383: quem não bate ponto trabalha o dia sem turno nem horário
   // #384: o plantão num turno de plantão ou à mão: as horas do próprio dia
-  if (c.trabalhou) return { titulo: c.turno?.nome ?? DIA_SEM_HORARIO, sub: c.turno ? horario(c.turno.id) || horasDoDia(c) : '', marca: c.motivo === 'padrao' ? '' : nomeDaExcecao(c.motivo) };
+  // #394: o plantão de quem não bate ponto, com o horário total do plantão do dia; a supervisão num dia de folga
+  if (c.trabalhou) return { titulo: c.turno?.nome ?? DIA_SEM_HORARIO, sub: (c.turno && horario(c.turno.id)) || horasDoDia(c), marca: nomeDoMotivo(c.motivo) };
   if (c.motivo === 'folga' || c.motivo === 'ferias') return { titulo: nomeDaExcecao(c.motivo), sub: c.motivo === 'ferias' && c.excecao ? `até ${diaCurto(c.excecao.ate)}` : '', marca: '' };
   return { titulo: '', sub: '', marca: '' };
 }
@@ -333,7 +334,10 @@ function SemanaDaArte({
         const titulo = s ? nomeDe(s.email) : '';
         // o feriado (dia de semana) só abre para quem muda; o fim de semana, sempre que há alguém marcado
         const abre = podeMudar && d.supervisao.rodizio.ordem.length > 0;
-        return { dia, estado: s ? (s.motivo === 'troca' ? 'excecao' : 'trabalha') : 'livre', titulo, sub: '', marca: '', rotulo: `Supervisão do plantão, ${diaCurto(dia)}: ${titulo || 'ninguém'}`, abrir: abre ? (ancora) => setDaSupervisao({ dia, ancora }) : undefined };
+        // #394: o rodízio não pula sozinho: o supervisor de folga ou de férias no dia vem avisado, para a troca à mão
+        const falta = ausenciaDoSupervisor(dia, d, d.turnos);
+        const sub = falta ? (falta.motivo === 'ferias' ? 'de férias' : 'de folga') : '';
+        return { dia, estado: falta ? 'ausente' : s ? (s.motivo === 'troca' ? 'excecao' : 'trabalha') : 'livre', titulo, sub, marca: '', rotulo: `Supervisão do plantão, ${diaCurto(dia)}: ${titulo || 'ninguém'}${sub ? `, ${sub}: troque à mão` : ''}`, abrir: abre ? (ancora) => setDaSupervisao({ dia, ancora }) : undefined };
       }),
     };
     return [...linhas, supervisao];
@@ -350,6 +354,7 @@ function SemanaDaArte({
           turnos={dados.turnos}
           dePlantao={dados.turnosDePlantao ?? []}
           semPonto={naoBatePonto(balao.email, dados)}
+          semPlantao={naoFazPlantao(balao.email, dados)}
           fechar={() => setBalao(null)}
           marcar={(x, rotulo) => (setBalao(null), marcar(semana.linhas.find((l) => l.pessoa.email === balao.email)!.pessoa, x, rotulo))}
           tirar={(x) => (setBalao(null), tirar(semana.linhas.find((l) => l.pessoa.email === balao.email)!.pessoa, x))}
@@ -479,6 +484,7 @@ function BalaoDaCelula({
   turnos,
   dePlantao,
   semPonto,
+  semPlantao,
   fechar,
   marcar,
   tirar,
@@ -492,6 +498,8 @@ function BalaoDaCelula({
   dePlantao: readonly SemanaDaEscalaDaArte['turnos'][number][];
   /** #383: a pessoa não bate ponto: sem a troca de turno, e o plantão vai sem turno */
   semPonto: boolean;
+  /** #394: o papel da pessoa não faz plantão: a escala não oferece o plantão */
+  semPlantao: boolean;
   fechar: () => void;
   marcar: (x: MarcarNaCelula, rotulo: string) => void;
   tirar: (x: ExcecaoDaArte) => void;
@@ -499,15 +507,18 @@ function BalaoDaCelula({
   const [ate, setAte] = useState(dia);
   const [aMao, setAMao] = useState('');
   const trabalhaPeloPadrao = celula.trabalhou && celula.motivo === 'padrao';
+  // #394: a supervisão num dia de folga não é o dia trabalhado da escala: o balão é o do dia de folga
+  const trabalha = celula.trabalhou && celula.motivo !== 'supervisao';
   const turnoDoDia = celula.trabalhou ? (celula.turno?.id ?? null) : null;
   const opcoes: (OpcaoDoBalao & { fazer: () => void })[] = [];
   const quando = diaCurto(dia);
-  if (celula.trabalhou) opcoes.push({ id: 'folga', nome: 'Folga', nota: 'não trabalha no dia', desligada: false, fazer: () => marcar({ tipo: 'folga', de: dia }, `folga ${quando}`) });
-  if (semPonto && !celula.trabalhou) opcoes.push({ id: 'plantao', nome: 'Plantão', nota: 'trabalha no dia, sem horário', desligada: false, fazer: () => marcar({ tipo: 'plantao', de: dia }, `plantão ${quando}`) });
+  if (trabalha) opcoes.push({ id: 'folga', nome: 'Folga', nota: 'não trabalha no dia', desligada: false, fazer: () => marcar({ tipo: 'folga', de: dia }, `folga ${quando}`) });
+  if (semPonto && !semPlantao && !trabalha) opcoes.push({ id: 'plantao', nome: 'Plantão', nota: 'trabalha no dia, sem horário', desligada: false, fazer: () => marcar({ tipo: 'plantao', de: dia }, `plantão ${quando}`) });
   // #384: o plantão (o dia fora do padrão, ou o plantão que já está marcado) vai num dos turnos de plantão; a troca de
   // turno, nos turnos da arte
-  const noPlantao = !semPonto && (!celula.trabalhou || celula.motivo === 'plantao');
-  for (const t of semPonto || noPlantao ? [] : turnos) {
+  const diaDePlantao = !trabalha || (celula.trabalhou && celula.motivo === 'plantao');
+  const noPlantao = !semPonto && !semPlantao && diaDePlantao;
+  for (const t of semPonto || diaDePlantao ? [] : turnos) {
     if (t.id === turnoDoDia) continue;
     opcoes.push({ id: `troca-${t.id}`, nome: `Troca para a ${t.nome}`, nota: t.horario, desligada: false, fazer: () => marcar({ tipo: 'troca', de: dia, turno: t.id }, `troca para a ${t.nome} ${quando}`) });
   }
