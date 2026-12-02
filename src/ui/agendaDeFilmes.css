@@ -2,11 +2,7 @@
    padrão da Agenda (as colunas, o card de borda fina e o hover só da borda). Nada de faixa na borda esquerda:
    o estado vai na bolinha, na etiqueta ou no fundo tingido. */
 
-/* ---------- a área de soltar (o convite da fila, .fila-vazia) ---------- */
-.convite-previa { position: relative; padding: 40px 20px 34px; gap: 8px; background: var(--papel); transition: border-color var(--medio) var(--suave), background-color var(--medio) var(--suave), transform 0.28s var(--suave), box-shadow 0.28s var(--suave); }
-.convite-previa h2 { font-size: 30px; min-height: 1.15em; }
-.convite-previa .fila-vazia-icone { transition: transform 0.35s var(--suave), background-color var(--medio) var(--suave); }
-.convite-previa:hover .fila-vazia-icone { transform: translateY(-2px); }
+/* ---------- a área de soltar: a faixa da Fila (o ConviteCompacto, #415), com a camada de soltar da prévia ---------- */
 /* a borda que marcha, por cima da tracejada do cartão de soltar (o mesmo da fila) */
 .soltar-formiga { position: absolute; inset: -2px; width: calc(100% + 4px); height: calc(100% + 4px); pointer-events: none; overflow: visible; }
 .soltar-formiga rect { width: calc(100% - 2px); height: calc(100% - 2px); fill: none; stroke: var(--ultra); stroke-width: 2; stroke-dasharray: 8 7; animation: marchar 0.7s linear infinite; }
@@ -14,11 +10,6 @@
 .soltar.da-previa .soltar-cartao { position: relative; border-color: transparent; gap: 8px; }
 .soltar.da-previa .fila-vazia-icone { background: var(--ultra); color: var(--papel); animation: chamar-icone 1.1s var(--suave) infinite; }
 @keyframes chamar-icone { 0%, 100% { transform: translateY(0) rotate(0); } 40% { transform: translateY(-5px) rotate(-5deg); } 70% { transform: translateY(1px) rotate(3deg); } }
-.convite-previa.subindo { cursor: progress; }
-.convite-previa.subindo .fila-vazia-icone svg { animation: subir-icone 1.2s var(--suave) infinite; }
-@keyframes subir-icone { 0% { transform: translateY(6px); opacity: 0; } 40% { transform: none; opacity: 1; } 100% { transform: translateY(-6px); opacity: 0; } }
-.convite-previa-progresso { width: min(320px, 80%); height: 4px; border-radius: 4px; background: var(--neutro); overflow: hidden; }
-.convite-previa-progresso i { display: block; height: 100%; border-radius: inherit; background: var(--ultra); transition: width 0.3s var(--suave); }
 /* a camada de soltar da janela, a mesma da fila, para a prévia */
 .soltar.da-previa .soltar-cartao { animation: pousar-cartao 0.32s var(--suave); }
 @keyframes pousar-cartao { from { opacity: 0; transform: translateY(8px) scale(0.97); } }
@@ -183,15 +174,12 @@
 .ficha-filme-balao .cfg-escolher-titulo span { font-variant-numeric: tabular-nums; }
 
 @media (prefers-reduced-motion: reduce) {
-  .poster-esperando, .soltar.da-previa .soltar-cartao, .soltar.da-previa .fila-vazia-icone, .soltar-formiga rect, .convite-previa.subindo .fila-vazia-icone svg { animation: none !important; }
-  .convite-previa .fila-vazia-icone { transition: none; }
+  .poster-esperando, .soltar.da-previa .soltar-cartao, .soltar.da-previa .fila-vazia-icone, .soltar-formiga rect { animation: none !important; }
   .poster-filme-capa img, .ficha-filme-capa img, .poster-filme-capa { transition: none; }
 }
 
 /* ---------- no celular ---------- */
 @media (max-width: 600px) {
-  .convite-previa { padding: 28px 16px 24px; }
-  .convite-previa h2 { font-size: 24px; }
   .agenda-filmes { margin-top: 22px; padding-top: 20px; }
   .agenda-filmes-topo h2 { font-size: 26px; }
   .filmes-dias { grid-auto-columns: 152px; margin: 0 -16px; padding: 0 16px 12px; scroll-padding: 0 16px; }

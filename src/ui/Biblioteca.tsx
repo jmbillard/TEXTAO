@@ -42,7 +42,7 @@ import { BuscaDaTela, LupaDoTopo, useBuscaDaTela } from './BuscaDaTela';
 import { AREAS } from '../modelo/areas';
 import { CaminhosDoTopo } from './SeletorDeArea';
 import { CenaDaFilaZerada, TituloEmDia, useFilaZerada } from './FilaZerada';
-import { AteDoPeriodo, BolinhaDeEstado, CONVITES_FILA_VAZIA, PilulaDeFiltro, ConviteCompacto, ConviteDeArrastar, Duvida, EscolhaDeNome, MarcaDoTopo, NadaNaBusca, NadaNoFiltro, NumeroCirculado, TextoDaClaquete, tracoDe, useSaida, Vazio } from './pecas';
+import { AteDoPeriodo, BolinhaDeEstado, BotaoColarDoWord, CONVITES_FILA_VAZIA, PilulaDeFiltro, ConviteCompacto, ConviteDeArrastar, Duvida, EscolhaDeNome, MarcaDoTopo, NadaNaBusca, NadaNoFiltro, NumeroCirculado, TextoDaClaquete, tracoDe, useSaida, Vazio } from './pecas';
 import { fraseDoFiltroQueEsconde } from '../modelo/filmesEVts';
 import { redatoresConhecidos, semAcento } from '../modelo/vocabularios';
 import { dataCurtaComDia, ehCelular, plural, textoDaExibicao } from './util';
@@ -1478,7 +1478,7 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
                     {lendo && <span><i className="ponto lendo" />lendo 1</span>}
                   </p>
                 </div>
-                {pode('revisar') && <ConviteCompacto titulo="Chegou roteiro novo?" escolher={receberArquivos} colar={() => setColando(true)} colando={colando} />}
+                {pode('revisar') && <ConviteCompacto titulo="Chegou roteiro novo?" rotulo="Mandar roteiros" escolher={receberArquivos} extra={<BotaoColarDoWord colar={() => setColando(true)} colando={colando} />} />}
                 {lupa}
               </div>
               {colando && colar}

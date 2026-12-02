@@ -3,7 +3,6 @@ import { useAoMudar } from './aoVivo';
 import { apelidoDaClaquete, apelidoDaProducao, useApelidos } from '../dados/apelidos';
 import type { AlvoDoApelido } from '../dados/armazenamento';
 import { podeMexerNaArte } from '../modelo/papeis';
-import { chaveDeArte } from '../modelo/diferencas';
 import { CaminhosDoCard } from './CaminhosDaArte';
 import {
   funcaoDeQuemUsa,
@@ -11,7 +10,6 @@ import {
   lembrarSecaoDoCard,
   lerProducaoAberta,
   marcarCardAberto,
-  manterForaDoTexto,
   apontarArteEmDuvida,
   renomearArteDaProducao,
   mudarArteDaProducao,
@@ -69,7 +67,7 @@ import { Vagas } from './vagas';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { BolinhaDeEstado, BotaoDeIncluir, BotaoDoTrello, BotaoQueSeExpande, Interruptor, RelativoAMao, tracoDe, Vazio } from './pecas';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
-import { ArtesForaDoCard, ComPosterDoFilme, ForaDoTexto, ListaDeAlteracoes, MaisArte, PessoaNoCard, TituloDoCard, type PessoaDoCard } from './pecasDoCard';
+import { ArtesEmDuvida, ArtesForaDoCard, ComPosterDoFilme, ListaDeAlteracoes, MaisArte, PessoaNoCard, TituloDoCard, type PessoaDoCard } from './pecasDoCard';
 import { GrifoDaPrioridade } from './GrifoDaPrioridade';
 import { EtiquetasDoCard, type EtiquetaComTom } from './Etiquetas';
 import { automaticasDaArte, automaticasDaEdicao, etiquetaComparavel } from '../modelo/etiquetas';
@@ -140,7 +138,7 @@ interface Props {
   fechar: () => void;
   /** da Pauta: as linhas da claquete (sem elas, as que a leitura achou) e o que mais a edição sabe (a ilha dividida, a
       estimativa dos dias que passaram, os avisos) */
-  daPauta?: { linhas: LinhaDoCardNaPauta[]; extra?: ReactNode; voce?: string | null; posicao?: { dia: string; claquete: string }; mudou?: () => void };
+  daPauta?: { linhas: LinhaDoCardNaPauta[]; extra?: ReactNode; voce?: string | null; posicao?: { dia: string; claquete: string; versoes?: readonly string[] }; mudou?: () => void };
   /** da Pauta, com uma Produção por praça: a troca de praça na linha do cabeçalho */
   pracas?: { atual: string; opcoes: { id: string; praca: string }[]; trocar: (id: string) => void };
   /** o apelido da claquete da Pauta (com ou sem roteiro); sem ele, o da Produção */
@@ -809,14 +807,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
         ) : null}
         {/* #391: as artes do texto que ficaram fora do card (sem arte do pedido, o resumo no lugar do "sem a lista") */}
         {lida && <ArtesForaDoCard fora={lida.roteiro?.artesDoTexto} noCard={todasAsArtes} semArtes={!artes.length && !apagada} />}
-        {/* #255: a arte apagada do texto pede confirmação antes de sair do card */}
-        <ForaDoTexto
-          artes={lida?.foraDoTexto ?? []}
-          emDuvida={lida?.artesEmDuvida ?? []}
-          apontar={podeNoCard ? (d, arte) => apontar(d, arte) : undefined}
-          tirar={podeNoCard ? (nome) => { const a = artes.find((x) => chaveDeArte(x.nome) === chaveDeArte(nome)); if (a) apagar(a); } : undefined}
-          manter={podeNoCard ? (nome) => void agir('manteve a arte', () => manterForaDoTexto(card.id, nome), (l) => ({ ...l, foraDoTexto: (l.foraDoTexto ?? []).filter((x) => x !== nome) })) : undefined}
-        />
+        {/* #347: "qual arte é esta?"; #414: a arte que saiu do texto fica no card, sem marca e sem pergunta */}
+        <ArtesEmDuvida emDuvida={lida?.artesEmDuvida ?? []} apontar={podeNoCard ? (d, arte) => apontar(d, arte) : undefined} />
         {podeNoCard && daArte && <MaisArte incluir={incluir} />}
       </Secao>
     ),
@@ -996,7 +988,9 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
         edicao: { linha: l, antes },
         vez: Date.now(),
       });
-    mudarEdicaoDaClaquete(card.id, l.dia, l.claquete, estado).then(
+    // as versões da claquete aberta na Pauta (#407): o "Entregar" monta todas, o "Desmarcar editada" desmarca todas
+    const versoes = daPauta?.posicao && l.dia === daPauta.posicao.dia && l.claquete === daPauta.posicao.claquete ? (daPauta.posicao.versoes ?? []) : [];
+    mudarEdicaoDaClaquete(card.id, l.dia, l.claquete, estado, versoes).then(
       (r) => {
         if (r.aberta) setLida(r.aberta);
         daPauta?.mudou?.();

@@ -325,6 +325,10 @@ function acaoDoEvento(e: EventoDaLinha, itens: string): QuemEAcao | null {
     case 'editada':
       // o estado da edição da claquete, mudado no card aberto (#233), com o dia da posição na Pauta
       return por(`${ACAO_DA_EDICAO[String(e.depois)] ?? 'mudou a edição'}${e.campo ? ` (a da Pauta de ${diaCurto(e.campo)})` : ''}`);
+    case 'versao-montada':
+      // a versão da claquete montada na Pauta (#407), uma por letra; o desfazer conta o que voltou
+      if (e.desfez) return por(e.depois ? `devolveu a versão ${e.campo ?? ''} como montada` : `desfez a versão ${e.campo ?? ''} montada`);
+      return por(e.depois ? `montou a versão ${e.campo ?? ''}` : `desmarcou a versão ${e.campo ?? ''} montada`);
     case 'fogo':
       return por(`mudou o fogo de ${e.campo ?? 'uma arte'} para ${NIVEL_DO_FOGO[String(e.depois)] ?? e.depois}`);
     case 'campo':

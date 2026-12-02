@@ -4,13 +4,12 @@
 // Sobe o servidor e o Vite como os outros e2e (banco temporário, nada sai para a rede), com o Teable e o Trello falsos.
 // Nomes, e-mails, cards e claquetes fictícios.
 // - A Dora (designer do card) inclui "QR CODE EXEMPLO.COM" pelo "+ arte" da lista da revisão (a mesma peça do card): a
-//   arte entra nas artes do pedido, no checklist do card do Trello falso e na coluna das artes do Teable falso, com a
-//   etiqueta "fora do texto" na lista da revisão e no card aberto (a designer e o editor, no computador e no celular, no
-//   claro e no escuro). Não é alteração (a lista das Alterações fica vazia).
-// - Marcada no texto, a etiqueta sai.
-// - Na revisão sem Produção, a arte incluída fica guardada no roteiro, com a etiqueta, e vai junto no envio que cria o
-//   card (o pedido do Enviar leva a arte).
-// Nada de unha, nada de ✓ verde, nada vaza, e a etiqueta não é o vermelho de erro.
+//   arte entra nas artes do pedido, no checklist do card do Trello falso e na coluna das artes do Teable falso; #414: na
+//   lista da revisão e no card aberto (a designer e o editor, no computador e no celular, no claro e no escuro) ela
+//   aparece como as outras, sem etiqueta. Não é alteração (a lista das Alterações fica vazia).
+// - Na revisão sem Produção, a arte incluída fica guardada no roteiro, também sem etiqueta, e vai junto no envio que
+//   cria o card (o pedido do Enviar leva a arte).
+// Nada de unha, nada de ✓ verde e nada vaza.
 //
 // Precisa do Playwright com o Chromium, instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:fora-do-texto
 // Com CAPTURAS=pasta, grava as capturas (densidade 2).
@@ -95,28 +94,12 @@ async function coerente(p, onde) {
     }).map((e) => e.className),
   );
   assert.deepEqual(unhas, [], `${onde}: nada de unha`);
-  // a etiqueta não passa da linha da arte
-  const vaza = await p.evaluate(() =>
-    [...document.querySelectorAll('.prod-fora-do-texto')].filter((e) => {
-      const li = e.closest('li');
-      if (!li || !e.getClientRects().length) return false;
-      const r = li.getBoundingClientRect();
-      const b = e.getBoundingClientRect();
-      return b.right > r.right + 1 || b.left < r.left - 1;
-    }).length,
-  );
-  assert.equal(vaza, 0, `${onde}: a etiqueta não vaza`);
 }
-/** A etiqueta "fora do texto": a mesma peça da "mudou" (as classes), no fundo tingido, nem a tinta cheia nem o vermelho. */
-async function etiquetaDoCatalogo(e, onde) {
-  assert.equal(await e.innerText(), 'fora do texto', `${onde}: o texto da etiqueta`);
-  const c = await e.evaluate((x) => ({ classes: [...x.classList], fonte: getComputedStyle(x).fontSize, fundo: getComputedStyle(x).backgroundColor, cor: getComputedStyle(x).color }));
-  assert.ok(c.classes.includes('cu-conversa-novos') && c.classes.includes('prod-fora-do-texto'), `${onde}: a família da EtiquetaMudou (${c.classes.join(' ')})`);
-  assert.equal(c.fonte, '11px', `${onde}: o tamanho das etiquetas da arte`);
-  for (const cor of [c.fundo, c.cor]) {
-    const [r, g, b] = (cor.match(/[\d.]+/g) ?? []).map(Number);
-    assert.ok(!(r > 150 && g < 90 && b < 90), `${onde}: não é o vermelho de erro (${cor})`);
-  }
+/** #414: a arte fora do texto aparece como as outras: sem a etiqueta "fora do texto", sem outra etiqueta e sem riscado. */
+async function semMarca(li, onde) {
+  assert.doesNotMatch(await li.innerText(), /fora do texto|saiu do texto/, `${onde}: sem o "fora do texto"`);
+  assert.equal(await li.locator('.cu-conversa-novos, .pa-arte-mudou, .prod-fora-do-texto').count(), 0, `${onde}: sem etiqueta`);
+  assert.equal(await li.locator('.riscado-mao').count(), 0, `${onde}: sem riscado`);
 }
 
 async function principal() {
@@ -203,11 +186,8 @@ async function principal() {
       await p.keyboard.press('Escape');
       const nova = pedido.locator(`li.pa-arte[data-arte="${QR}"]`);
       await nova.waitFor({ timeout: 8000 });
-      const etiqueta = nova.locator('.prod-fora-do-texto');
-      await etiqueta.waitFor({ timeout: 8000 });
-      await etiquetaDoCatalogo(etiqueta, 'a lista da revisão');
-      // as do texto não levam a etiqueta; não é alteração
-      assert.equal(await pedido.locator('li.pa-arte[data-arte="PAREDAO"] .prod-fora-do-texto').count(), 0, 'a do texto, sem etiqueta');
+      await semMarca(nova, 'a lista da revisão');
+      // não é alteração
       assert.equal(await p.locator('.artes-da-revisao [data-parte="alteracoes"] li.pa-arte >> visible=true').count(), 0, 'não é alteração');
       await nova.scrollIntoViewIfNeeded();
       await p.mouse.move(5, 5);
@@ -226,7 +206,7 @@ async function principal() {
     const a = await aberta();
     assert.deepEqual(a.artesDoCard.map((x) => [x.nome, !!x.soNoCard]), [['AO VIVO HOJE', false], ['PAREDAO', false], [QR, true]], 'o card');
     assert.ok(a.eventos.some((e) => e.tipo === 'arte-incluida' && e.depois === QR), 'a linha do tempo');
-    console.log('ok: incluída pela revisão, vai ao card, ao checklist do Trello falso e ao Teable falso, com "fora do texto"');
+    console.log('ok: incluída pela revisão, vai ao card, ao checklist do Trello falso e ao Teable falso, sem marca');
 
     // o card aberto: a designer e o editor, no computador e no celular, no claro e no escuro
     for (const [onde, opcoes] of [['computador', {}], ['celular', devices['iPhone 13']]])
@@ -250,17 +230,17 @@ async function principal() {
             await recolhida.locator('.cu-rotulo button').click();
             await p.waitForTimeout(500);
           }
-          const etiqueta = card.locator(`.cu-secao[data-secao="artes"] li.pa-arte[data-arte="${QR}"] .prod-fora-do-texto`);
-          await etiqueta.waitFor({ timeout: 10000 });
-          await etiquetaDoCatalogo(etiqueta, `${quem} ${nome}`);
-          await etiqueta.scrollIntoViewIfNeeded();
+          const arte = card.locator(`.cu-secao[data-secao="artes"] li.pa-arte[data-arte="${QR}"]`);
+          await arte.waitFor({ timeout: 10000 });
+          await semMarca(arte, `${quem} ${nome}`);
+          await arte.scrollIntoViewIfNeeded();
           await coerente(p, `${quem} ${nome}, o card`);
           await capturar(p, `card-${quem}-${nome}`);
           assert.deepEqual(erros, []);
           await ctx.close();
         }
       }
-    console.log('ok: a etiqueta "fora do texto" no card, para a designer e o editor');
+    console.log('ok: no card, a arte fora do texto como as outras, para a designer e o editor');
 
 
     // #391: as três artes do texto no acervo da atração: a revisão e o card dizem o que ficou fora do card, com os nomes
@@ -352,7 +332,7 @@ async function principal() {
     }
     console.log('ok (#391): a revisão e o card dizem "nenhuma a produzir · 3 já existem", com os nomes do acervo');
 
-    // marcada no texto, a etiqueta sai
+    // marcada no texto, deixa de ser só do card
     {
       const r = await (await chefe(`/roteiros/${ROT}`)).json();
       const doc = { ...r.doc, content: [...r.doc.content, P('LOC: E O ', [QR, 'a3'])] };
@@ -363,10 +343,10 @@ async function principal() {
         if (!depois.artesDoCard.find((x) => x.nome === QR)?.soNoCard) break;
         await new Promise((ok) => setTimeout(ok, 200));
       }
-      assert.deepEqual(depois.artesDoCard.map((x) => [x.nome, !!x.soNoCard]), [['AO VIVO HOJE', false], ['PAREDAO', false], [QR, false]], 'marcada no texto, sem a etiqueta');
+      assert.deepEqual(depois.artesDoCard.map((x) => [x.nome, !!x.soNoCard]), [['AO VIVO HOJE', false], ['PAREDAO', false], [QR, false]], 'marcada no texto, deixa de ser só do card');
       assert.deepEqual(itens.map((x) => x.name), ['AO VIVO HOJE', 'PAREDAO', QR], 'e não entra de novo no checklist');
     }
-    console.log('ok: marcada no texto, a etiqueta sai');
+    console.log('ok: marcada no texto, deixa de ser só do card');
 
     // a revisão sem Produção: a arte fica guardada e vai junto no envio que cria o card
     {
@@ -382,7 +362,7 @@ async function principal() {
       const li = p.locator(`ol.artes li.fora-do-texto[data-fora="${PROPOSTA}"] >> visible=true`).first();
       await li.waitFor({ timeout: 5000 });
       assert.equal(await li.locator('.num').innerText(), '3', 'numerada depois das do texto');
-      await etiquetaDoCatalogo(li.locator('.prod-fora-do-texto'), 'a lista da revisão sem Produção');
+      await semMarca(li, 'a lista da revisão sem Produção');
       // guardada no roteiro
       let guardada = [];
       for (let i = 0; i < 40 && !guardada.includes(PROPOSTA); i++) {

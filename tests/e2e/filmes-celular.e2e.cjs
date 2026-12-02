@@ -917,6 +917,38 @@ async function enviarNoAndroid(p, trello) {
  * prévia prepara no navegador, pela mesma subida da mão (a mesma impressão: o servidor acha a mesma prévia), e as
  * páginas vão para a leitura como sempre.
  */
+/**
+ * O computador (#415): o PDF solto em cima da faixa de soltar dos Filmes (o `ConviteCompacto`, a peça da Fila) sobe a
+ * prévia. Enquanto sobe, a faixa fica ocupada (sem os botões, com o nome do arquivo e a barra) e, no fim, a prévia abre.
+ */
+async function soltarNaFaixa(pc, url, pdf) {
+  let soltar;
+  const segurando = new Promise((ok) => (soltar = ok));
+  const rota = /\/api\/filmes\/previas\/[^/]+\/paginas\/\d+$/;
+  await pc.route(rota, async (r) => {
+    if (r.request().method() === 'PUT') await segurando;
+    return r.continue();
+  });
+  await pc.goto(`${url}#/filmes`);
+  const faixa = pc.locator('.filmes-inicio > .convite-compacto');
+  await faixa.waitFor({ timeout: 30000 });
+  await faixa.evaluate((z, b64) => {
+    const dt = new DataTransfer();
+    dt.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], 'PREVIA_FILMES_FICTICIA_SOLTA.pdf', { type: 'application/pdf' }));
+    for (const tipo of ['dragenter', 'dragover', 'drop']) z.dispatchEvent(new DragEvent(tipo, { dataTransfer: dt, bubbles: true, cancelable: true }));
+  }, Buffer.from(pdf).toString('base64'));
+  await pc.locator('.filmes-inicio > .convite-compacto.ocupado').waitFor({ timeout: 10000 });
+  assert.equal(await faixa.locator('.titulo-serifa').textContent(), 'Preparando a prévia');
+  assert.match(await faixa.locator('.suave').textContent(), /^PREVIA_FILMES_FICTICIA_SOLTA\.pdf · /);
+  assert.equal(await faixa.locator('button').count(), 0, 'ocupada, sem os botões');
+  await faixa.locator('.convite-compacto-progresso').waitFor();
+  assert.equal(await pc.locator('.soltar.da-previa').count(), 0, 'a camada de soltar some ao soltar');
+  if (CAPTURAS) await pc.screenshot({ path: join(CAPTURAS, 'computador-faixa-ocupada.png') });
+  soltar();
+  await pc.waitForFunction(() => /^#\/filmes\/.+/.test(location.hash), null, { timeout: 30000 });
+  await pc.unroute(rota);
+}
+
 async function porEmail(pc, url, leitura, pdf) {
   const mandar = () => {
     const form = new FormData();
@@ -1013,12 +1045,14 @@ async function principal() {
 
     // o computador não muda: a entrada larga, com a área de soltar no padrão da fila (#169)
     await pc.goto(`${s.url}#/filmes`);
-    await pc.getByRole('button', { name: 'escolher o arquivo' }).waitFor({ timeout: 30000 });
+    await pc.getByRole('button', { name: 'Escolher arquivo' }).waitFor({ timeout: 30000 });
     assert.equal(await pc.locator('.previa-celular, .subir-previa').count(), 0, 'o computador não mostra a entrada do celular');
     await pc.waitForTimeout(800);
     if (CAPTURAS) await pc.screenshot({ path: join(CAPTURAS, 'computador-entrada.png') });
     // a prévia que chega por e-mail (#157), por último: a leitura falsa já soltou as outras
     await porEmail(pc, s.url, leitura, await pdfDaPrevia([['KONG: ILHA DA CAVEIRA'], ['RIVAIS']], 'EMAIL'));
+    // #415: o PDF solto em cima da faixa (a mesma da Fila) sobe pela faixa ocupada e abre a prévia
+    await soltarNaFaixa(pc, s.url, await pdfDaPrevia([['O FAROL']], 'SOLTA'));
 
     assert.deepEqual(iphone.erros, [], 'iPhone: erros na página');
     assert.deepEqual(android.erros, [], 'Android: erros na página');

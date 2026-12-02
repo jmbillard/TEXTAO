@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import type { ArteDoCard, MarcaDaArteMudada } from '../dados/armazenamento';
 import { Riscado } from './Riscado';
-import { EtiquetaForaDoTexto, EtiquetaMudou } from './ConversaDoCard';
+import { EtiquetaMudou } from './ConversaDoCard';
 import { textoDaMarca } from '../modelo/arteNoTexto';
 import { Fogo, FogoComTroca } from './fogo';
 import { Icone } from './icones';
@@ -56,7 +56,6 @@ export function ArteDaProducao({ arte: a, n, desde, fogo = true, rotulo, extra, 
         )}
       </b>
       {daMarca && <EtiquetaMudou titulo={daMarca.dica} className="pa-arte-mudou" />}
-      {a.soNoCard && !chip && <EtiquetaForaDoTexto className="pa-arte-mudou" />}
       {aviso && !chip && <AvisoNaArte texto={aviso} />}
     </>
   );

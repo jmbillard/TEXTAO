@@ -144,6 +144,22 @@ describe('a linha do tempo do card aberto (#160)', () => {
     ]);
     expect(itens.map((i) => i.texto)).toEqual(['Bruno Valença voltou a edição para a Pauta (a da Pauta de sex 27/11)', 'Bruno Valença marcou como editada (a da Pauta de sex 27/11)', 'Bruno Valença começou a editar (a da Pauta de sex 27/11)']);
   });
+  it('a versão montada na Pauta (#407): um item por letra, e o desfazer', () => {
+    const itens = linhaDoTempoDoCard([
+      ev('versao-montada', '2026-11-27T19:00:00Z', { campo: 'N', depois: 'montada', quem: 'Bruno Valença', origem: 'PROMeiro' }),
+      ev('versao-montada', '2026-11-27T19:10:00Z', { campo: 'H', depois: 'montada', quem: 'Bruno Valença', origem: 'PROMeiro' }),
+      ev('versao-montada', '2026-11-27T19:11:00Z', { campo: 'H', antes: 'montada', quem: 'Bruno Valença', origem: 'PROMeiro', desfez: true }),
+      ev('versao-montada', '2026-11-27T19:20:00Z', { campo: 'N', antes: 'montada', quem: 'Bruno Valença', origem: 'PROMeiro' }),
+      ev('versao-montada', '2026-11-27T19:21:00Z', { campo: 'N', depois: 'montada', quem: 'Bruno Valença', origem: 'PROMeiro', desfez: true }),
+    ]);
+    expect(itens.map((i) => i.texto).reverse()).toEqual([
+      'Bruno Valença montou a versão N',
+      'Bruno Valença montou a versão H',
+      'Bruno Valença desfez a versão H montada',
+      'Bruno Valença desmarcou a versão N montada',
+      'Bruno Valença devolveu a versão N como montada',
+    ]);
+  });
 });
 
 describe('a mudança de arte na linha do tempo (#338): quem, de onde e o antes e o depois', () => {

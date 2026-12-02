@@ -131,6 +131,7 @@ import { caminhosDigitados, lerAjusteDosCaminhos, pastasDaAtracao, raizesDasPast
 import { CHAVE_DA_VISAO, recusaDaVisao } from '../src/modelo/visoesDasProducoes.ts';
 import { CHAVE_DO_GANTT, recusaDoGantt } from '../src/modelo/ganttDaCampanha.ts';
 import { CHAVE_DO_AGRUPAMENTO_DO_TEMPO, recusaDoAgrupamentoDoTempo } from '../src/modelo/gruposDaLinhaDoTempo.ts';
+import { CHAVE_DO_TEMPO_DA_REVISAO, recusaDoTempoDaRevisao } from '../src/modelo/tempoDaRevisao.ts';
 import { CHAVE_DA_FOLHA, recusaDaFolha } from '../src/modelo/folhaDoRoteiro.ts';
 import { CHAVE_DA_TEXTURA, recusaDaTextura } from '../src/modelo/texturaDoPapel.ts';
 import { CHAVE_DO_ESTILO, recusaDoEstilo } from '../src/modelo/estiloVisual.ts';
@@ -1058,6 +1059,20 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const editadas = criarEditadas(db);
   // as versões montadas (#407): por Produção e versão, no PROMeiro
   const versoesMontadas = criarVersoesMontadas(db);
+  /** O último evento da versão que ainda não foi desfeito (#407): o desfazer da letra aponta para ele. */
+  const ultimaDaVersao = db.prepare("SELECT id FROM eventos WHERE producao_id = ? AND tipo = 'versao-montada' AND campo = ? AND desfaz IS NULL ORDER BY quando DESC, anotado_em DESC LIMIT 1");
+  /**
+   * Muda as versões da Produção (#407): cada letra que mudou de fato vira um evento na linha do tempo ("montou a versão
+   * H"); `desfazendo` marca o evento como o desfazer do último daquela letra. Devolve as letras que mudaram.
+   */
+  const mudarAsVersoes = ({ producao, letras, montada, quem, desfazendo = false }) => {
+    const mudaram = letras.filter((versao) => versoesMontadas.mudar({ producao, versao, montada, email: quem.email }) !== montada);
+    for (const versao of mudaram) {
+      const desfaz = desfazendo ? (ultimaDaVersao.get(producao, versao)?.id ?? null) : null;
+      producoes.doPROMeiro(producao, [{ tipo: 'versao-montada', campo: versao, antes: montada ? null : 'montada', depois: montada ? 'montada' : null }], quem, { desfaz });
+    }
+    return mudaram;
+  };
   // as notas das alterações do card aberto (#234)
   const notasDasAlteracoes = criarNotasDasAlteracoes(db);
   // a conversa do card aberto universal (#246): os comentários da Produção, só no PROMeiro
@@ -5812,6 +5827,12 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
           if (recusa) return json(res, 400, { erro: recusa });
           continue;
         }
+        if (chave === CHAVE_DO_TEMPO_DA_REVISAO) {
+          // a linha do tempo da lateral da revisão aberta (#414), de todo mundo: { 'revisao.tempo.aberta': true | false }
+          const recusa = recusaDoTempoDaRevisao(valor);
+          if (recusa) return json(res, 400, { erro: recusa });
+          continue;
+        }
         if (chave === CHAVE_DA_FOLHA) {
           // a folha do editor do roteiro (#257), de todo mundo: { 'roteiro.folha': unica | a4 }
           const recusa = recusaDaFolha(valor);
@@ -7106,7 +7127,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (caminho === '/api/pauta/editada') {
       // o estado da edição da claquete (#233): quem edita chamadas muda, no card aberto, o da claquete daquela posição da
       // Pauta: { producao, dia, claquete, estado: 'entrada' | 'editando' | 'editada' } (ou, o "Entregar", editada: true |
-      // false). Fica no PROMeiro (nada vai ao Trello nem ao Teable) e entra na linha do tempo da Produção. Responde
+      // false), com `versoes` (as letras da claquete, #407: o "Entregar" monta todas e sair da editada desmarca
+      // todas). Fica no PROMeiro (nada vai ao Trello nem ao Teable) e entra na linha do tempo da Produção. Responde
       // { ok, antes, aberta } (o estado de antes, para o desfazer, e a Produção aberta, com a linha do tempo)
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
       if (!pode(eu, 'editar')) return json(res, 403, { erro: 'Marcar a claquete como editada é de quem edita as chamadas.' });
@@ -7117,10 +7139,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const estado = ESTADOS_DA_EDICAO.includes(corpo.estado) ? corpo.estado : typeof corpo.editada === 'boolean' ? (corpo.editada ? 'editada' : 'entrada') : '';
       if (!dia || !claquete || !estado) return json(res, 400, { erro: 'Falta o dia, a claquete ou o estado da edição.' });
       if (producao && !producoes.uma(producao)) return json(res, 404, { erro: 'Essa Produção não existe mais.' });
+      // as versões da claquete (#407): o "Entregar" monta todas; sair da editada ("Desmarcar editada") desmarca todas
+      const versoes = Array.isArray(corpo.versoes) ? ORDEM_DAS_VERSOES.filter((l) => corpo.versoes.includes(l)) : [];
       const antes = editadas.mudar({ dia, claquete, producao: producao || null, email: eu.email, estado });
       const nome = (await areas.quemE(eu.email, cadastros).catch(() => null))?.editor?.nome || eu.nome || eu.email;
       if (producao && antes !== estado) producoes.doPROMeiro(producao, [{ tipo: 'editada', campo: dia, antes, depois: estado }], { email: eu.email, nome });
-      return json(res, 200, { ok: true, antes, aberta: producao ? await abertaNaTela(producao, eu) : null });
+      if (producao && versoes.length && (estado === 'editada' || antes === 'editada')) mudarAsVersoes({ producao, letras: versoes, montada: estado === 'editada', quem: { email: eu.email, nome } });
+      return json(res, 200, { ok: true, antes, ...(producao && versoes.length ? { montadas: versoesMontadas.daProducao(producao) } : {}), aberta: producao ? await abertaNaTela(producao, eu) : null });
     }
     if (caminho === '/api/pauta/versao') {
       // a versão montada (#407, ADR 0012): o editor da claquete (ou quem monta a pauta, na praça) marca, com um toque na
@@ -7143,14 +7168,18 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (!producoes.uma(producao)) return json(res, 404, { erro: 'Essa Produção não existe mais.' });
       const naPraca = pode(eu, 'editar') ? null : recusaNaPraca(eu, 'pauta', producao);
       if (naPraca) return json(res, 403, { erro: naPraca });
-      const antes = versoesMontadas.mudar({ producao, versao, montada: corpo.montada, email: eu.email });
+      const nome = (await areas.quemE(eu.email, cadastros).catch(() => null))?.editor?.nome || eu.nome || eu.email;
+      const quem = { email: eu.email, nome };
+      // o desfazer da letra (o `edicao` de antes vem junto) aponta para o evento que ele desfaz
+      const desfazendo = ESTADOS_DA_EDICAO.includes(corpo.edicao);
+      const antes = versoesMontadas.daProducao(producao).includes(versao);
+      mudarAsVersoes({ producao, letras: [versao], montada: corpo.montada, quem, desfazendo });
       const montadas = versoesMontadas.daProducao(producao);
       const edicaoAntes = editadas.estado(dia, claquete);
-      const edicao = ESTADOS_DA_EDICAO.includes(corpo.edicao) ? corpo.edicao : estadoPelasVersoes(edicaoAntes, versoes.map((letra) => ({ letra, montada: montadas.includes(letra) }))).estado;
+      const edicao = desfazendo ? corpo.edicao : estadoPelasVersoes(edicaoAntes, versoes.map((letra) => ({ letra, montada: montadas.includes(letra) }))).estado;
       if (edicao !== edicaoAntes) {
         editadas.mudar({ dia, claquete, producao, email: eu.email, estado: edicao });
-        const nome = (await areas.quemE(eu.email, cadastros).catch(() => null))?.editor?.nome || eu.nome || eu.email;
-        producoes.doPROMeiro(producao, [{ tipo: 'editada', campo: dia, antes: edicaoAntes, depois: edicao }], { email: eu.email, nome });
+        producoes.doPROMeiro(producao, [{ tipo: 'editada', campo: dia, antes: edicaoAntes, depois: edicao }], quem);
       }
       return json(res, 200, { ok: true, antes, edicaoAntes, edicao, montadas });
     }

@@ -25,7 +25,7 @@ import { EntradaDoCelular } from "./FilmesCelular";
 import { SequenciaDeFilmes } from "./SequenciaDeFilmes";
 import { Icone } from "./icones";
 import { LinkQuebrado } from "./LinkQuebrado";
-import { BolinhaDeEstado, Duvida, Marca, RABISCOS, Riscado } from "./pecas";
+import { BolinhaDeEstado, ConviteCompacto, Duvida, Marca, RABISCOS, Riscado } from "./pecas";
 import { AgendaDeFilmes } from "./AgendaDeFilmes";
 import { Vagas } from "./vagas";
 
@@ -207,7 +207,6 @@ function ListaDePrevias({
     total: number;
   } | null>(null);
   const [soltando, setSoltando] = useState(false);
-  const entrada = useRef<HTMLInputElement>(null);
   useEffect(() => {
     listarPrevias().then(
       setPrevias,
@@ -281,39 +280,30 @@ function ListaDePrevias({
   return (
     <main className="filmes-inicio">
       <h1>Filmes</h1>
-      <section
-        className={`fila-vazia convite-previa ${subindo ? "subindo" : "clicavel"}`}
-        data-soltar-aqui=""
-        aria-label="Subir a prévia de filmes"
-        onClick={(e) => !subindo && !(e.target as HTMLElement).closest("button") && entrada.current?.click()}
-      >
-        <span className="fila-vazia-icone"><Icone nome="importar" tam={26} /></span>
-        {subindo ? (
-          <>
-            <h2 className="titulo-serifa">Preparando a prévia</h2>
-            <p className="suave">
+      {/* #415: a faixa de soltar, a mesma da Fila (o `ConviteCompacto`), com o título, a ajuda e o botão daqui */}
+      <ConviteCompacto
+        rotulo="Subir a prévia de filmes"
+        soltarAqui
+        um
+        aceitar=".pdf,application/pdf"
+        escolher={(arquivos) => void subir(arquivos[0])}
+        rotuloDoEscolher="Escolher arquivo"
+        titulo={subindo ? "Preparando a prévia" : "Solte aqui a prévia"}
+        ajuda={
+          subindo ? (
+            <>
               {subindo.nome} ·{" "}
               {subindo.total ? `página ${Math.min(subindo.feito + 1, subindo.total)} de ${subindo.total}` : "abrindo o PDF…"}
-            </p>
-            <span className="convite-previa-progresso" aria-hidden="true">
-              <i style={{ width: `${subindo.total ? Math.round((subindo.feito / subindo.total) * 100) : 4}%` }} />
-            </span>
-          </>
-        ) : (
-          <>
-            <h2 className="titulo-serifa">Solte aqui a prévia</h2>
-            <p className="suave">
+            </>
+          ) : (
+            <>
               <Riscado className="formatos-riscados">o PDF da prévia</Riscado>
               <span className="formatos-resto">, a do mês ou a correção.</span>
-            </p>
-            <div className="convite-acoes">
-              <button type="button" className="botao-texto escolher" onClick={() => entrada.current?.click()}>
-                escolher o arquivo
-              </button>
-            </div>
-          </>
-        )}
-      </section>
+            </>
+          )
+        }
+        progresso={subindo ? (subindo.total ? Math.round((subindo.feito / subindo.total) * 100) : 0) : undefined}
+      />
       {soltando && (
         <div className="soltar da-previa" aria-hidden="true">
           <div className="soltar-cartao">
@@ -326,13 +316,6 @@ function ListaDePrevias({
           </div>
         </div>
       )}
-      <input
-        ref={entrada}
-        type="file"
-        accept=".pdf,application/pdf"
-        hidden
-        onChange={(e) => void subir(e.target.files?.[0])}
-      />
       {/* a prévia que chega (subida ou por e-mail) abre a vaga, e a que some fecha (#261) */}
       <Vagas itens={previas ?? []} chave={(p) => p.id}>
         {(p) => (

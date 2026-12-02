@@ -4373,17 +4373,17 @@ async function oChecklistEOTexto({ p, db, api, chamadasAoTrello, itensDe, ID, pr
   assert.match(await blocoDasArtes.locator('.ar-conta').getAttribute('title'), /^\d+ no texto · /);
   await capturar(p, 'revisao-255-checklist-do-trello');
 
-  // a arte apagada do texto pede confirmação antes de sair do card
+  // #414: a arte apagada do texto fica no card, como as outras: sem marca, sem riscado e sem perguntar "tirar do card /
+  // manter" (o servidor ainda sabe que ela saiu do texto; a tela não mostra)
   comTexto(['HOJE NA PRAÇA', 'f1'], ['SÁBADO, DEPOIS DO JORNAL', 'f2']);
-  assert.deepEqual((await lerAberta()).foraDoTexto, ['O CORAL'], 'a que saiu do texto espera a confirmação');
+  assert.deepEqual((await lerAberta()).foraDoTexto, ['O CORAL'], 'o servidor sabe que saiu do texto');
   await recarregar();
-  const pergunta = blocoDasArtes.locator('.cu-fora-item', { hasText: 'O CORAL' });
-  await pergunta.waitFor({ timeout: 10000 });
-  assert.deepEqual(await sobreposicoes(p, [{ onde: 'a pergunta', filhos: '.cu-fora-do-texto' }]), [], 'a pergunta não se sobrepõe');
-  await capturar(p, 'revisao-255-saiu-do-texto');
-  await pergunta.getByRole('button', { name: 'manter' }).click();
-  await pergunta.waitFor({ state: 'detached', timeout: 5000 });
-  assert.equal(await doPedido().filter({ hasText: 'O CORAL' }).count(), 1, '"manter" deixa a arte no card');
+  const coral = doPedido().filter({ hasText: 'O CORAL' });
+  await coral.waitFor({ timeout: 10000 });
+  assert.equal(await blocoDasArtes.locator('.cu-fora-item').count(), 0, 'sem o aviso "saiu do texto"');
+  assert.doesNotMatch(await blocoDasArtes.innerText(), /saiu do texto|tirar do card|fora do texto/, 'nem a pergunta, nem a etiqueta');
+  assert.equal(await coral.locator('.riscado-mao').count(), 0, 'sem riscado');
+  await capturar(p, 'revisao-414-saiu-do-texto-sem-marca');
 
   // #382: Entregue vale como pronto só na leitura: entregar não marca nada no checklist do Trello; a revisão mostra a
   // lista toda riscada, sem a contagem
