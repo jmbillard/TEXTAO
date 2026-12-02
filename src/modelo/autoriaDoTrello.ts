@@ -51,17 +51,31 @@ export function ehDaAutomacao(e: EventoComAutor, membroDoToken: string | null | 
   return !!String(e.app ?? '').trim() || (!!id && !!membroDoToken && id === membroDoToken);
 }
 
+/** A pessoa cadastrada com o membro do Trello (#408: a tabela designers, o designer_ID): o nome e o id do membro. */
+export interface PessoaDoTrello {
+  nome: string;
+  idNoTrello: string;
+}
+
+/** O nome do cadastro do membro do Trello, pelo id do membro (#408); '' sem o id ou sem ninguém com ele. O Trello manda o
+    nome que a pessoa pôs lá (ou o nome de usuário cru), que não é o do cadastro. */
+export function nomeDoMembro(id: string | null | undefined, pessoas: readonly PessoaDoTrello[]): string {
+  const i = String(id ?? '').trim();
+  return (i && pessoas.find((p) => String(p.idNoTrello ?? '').trim() === i)?.nome.trim()) || '';
+}
+
 /**
  * Quem mostrar em cada evento, na mesma ordem: o de quem fez; na ação do Trello de uma automação (feita por um app, ou
  * pelo membro do token), o de quem gravou a mesma ação (o tipo, o campo e o valor) pelo PROMeiro ou pelo Padeiro até um
  * minuto antes ou depois, ou, sem ninguém, "automação do Trello", marcada como automação. nome null quando não se sabe
- * quem fez.
+ * quem fez. #408: a ação do Trello de uma pessoa leva o nome do cadastro dela, casada pelo id do membro (`pessoas`).
  * @param membroDoToken o id do membro do Trello dono do token; sem ele, só o app conta
+ * @param pessoas os designers do cadastro com o id do membro do Trello (o designer_ID)
  */
-export function autoriaDosEventos(eventos: readonly EventoComAutor[], membroDoToken: string | null | undefined): Autoria[] {
+export function autoriaDosEventos(eventos: readonly EventoComAutor[], membroDoToken: string | null | undefined, pessoas: readonly PessoaDoTrello[] = []): Autoria[] {
   const locais = eventos.filter((e) => daqui(e) && String(e.quem?.nome ?? '').trim());
   return eventos.map((e) => {
-    const nome = String(e.quem?.nome ?? '').trim() || null;
+    const nome = (doTrello(e) && nomeDoMembro(e.quem?.id, pessoas)) || String(e.quem?.nome ?? '').trim() || null;
     if (!ehDaAutomacao(e, membroDoToken)) return { nome, automacao: false };
     const t = Date.parse(e.quando);
     const deVerdade = Number.isNaN(t)

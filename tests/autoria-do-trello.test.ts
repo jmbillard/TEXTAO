@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AUTOMACAO_DO_TRELLO, autoriaDosEventos, membroDoTokenDaConfiguracao, type EventoComAutor } from '../src/modelo/autoriaDoTrello';
+import { AUTOMACAO_DO_TRELLO, autoriaDosEventos, membroDoTokenDaConfiguracao, nomeDoMembro, type EventoComAutor } from '../src/modelo/autoriaDoTrello';
 
 const autoresDosEventos = (eventos: readonly EventoComAutor[], membro: string | null) => autoriaDosEventos(eventos, membro).map((a) => a.nome);
 
@@ -73,5 +73,18 @@ describe('membroDoTokenDaConfiguracao', () => {
   it('o id da variável, limpo; sem ela, vazio', () => {
     expect(membroDoTokenDaConfiguracao({ TRELLO_MEMBRO_DO_TOKEN: `  ${DONO} ` })).toBe(DONO);
     expect(membroDoTokenDaConfiguracao({})).toBe('');
+  });
+});
+
+describe('o nome do cadastro pelo id do membro (#408)', () => {
+  const pessoas = [{ nome: 'Caio Ficticio', idNoTrello: 'membroCaio' }];
+  const ev = (quem: { id: string; nome: string }, origem: string | null = null) => ({ tipo: 'etapa', antes: 'produzindo', depois: 'entregue', quando: '2026-12-01T12:00:00.000Z', origem, quem });
+  it('a ação do Trello leva o nome do cadastro (o nome de usuário cru e o nome completo de lá ficam de fora); sem o id no cadastro, o do Trello', () => {
+    expect(autoriaDosEventos([ev({ id: 'membroCaio', nome: 'caio.ficticio_empresa' }), ev({ id: 'membroCaio', nome: 'Caio Vieira Outro' }), ev({ id: 'membroOutro', nome: 'Outra Pessoa' })], null, pessoas).map((a) => a.nome)).toEqual(['Caio Ficticio', 'Caio Ficticio', 'Outra Pessoa']);
+    expect(nomeDoMembro('', pessoas)).toBe('');
+  });
+  it('o que foi feito no PROMeiro fica com o nome gravado; o membro do token continua "automação do Trello"', () => {
+    expect(autoriaDosEventos([ev({ id: 'membroCaio', nome: 'Caio do PROMeiro' }, 'PROMeiro')], null, pessoas)[0].nome).toBe('Caio do PROMeiro');
+    expect(autoriaDosEventos([ev({ id: 'membroCaio', nome: 'caio' })], 'membroCaio', pessoas)[0]).toEqual({ nome: AUTOMACAO_DO_TRELLO, automacao: true });
   });
 });
