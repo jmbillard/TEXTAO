@@ -1136,6 +1136,12 @@ export const diasLembrados = (): Record<string, boolean> => diasDe(preferencias(
 /** A pessoa recolheu ou abriu uma divisória: como os recolhidos, vale na hora e o servidor guarda, por pessoa. */
 export const lembrarOsDias = (dias: Readonly<Record<string, boolean>>): Promise<boolean> => guardarPreferencia(CHAVE_DOS_DIAS, { ...dias });
 
+/** Os dias da Agenda que a pessoa abriu ou fechou (#413); sem escolha, cada um como começa. */
+export const diasDaAgendaLembrados = (): Record<string, boolean> => diasDaAgendaDe(preferencias());
+
+/** A pessoa abriu ou fechou um dia da Agenda: como as divisórias, vale na hora e o servidor guarda, por pessoa. */
+export const lembrarOsDiasDaAgenda = (dias: Readonly<Record<string, boolean>>): Promise<boolean> => guardarPreferencia(CHAVE_DOS_DIAS_DA_AGENDA, { ...dias });
+
 /** A campanha que filtra a tela de produções (#179); sem escolha, nenhuma. */
 export const campanhaDoFiltro = (): CampanhaDoCard | null => filtroDe(preferencias());
 
@@ -1497,6 +1503,7 @@ import type { DeOndeRepetir } from '../modelo/repetir';
 import type { HorarioDoCartao } from '../modelo/horariosDoCartao';
 import type { Ilha } from '../modelo/ilhas';
 import type { AplicacaoDaCorrecao, Desfeitas, GrupoDaPauta, JuncaoDeAtracoes, PaginaDaCorrecao, PaginaDasAtracoes, PaginaDoRegistro } from '../modelo/correcaoDeGrafia';
+import { CHAVE_DOS_DIAS_DA_AGENDA, diasDaAgendaDe } from '../modelo/agendaNaSanfona';
 import { CHAVE_DA_ORDEM, CHAVE_DO_FILTRO, CHAVE_DOS_DIAS, CHAVE_DOS_RECOLHIDOS, diasDe, filtroDe, ordemDe, recolhidosDe, type CardDaProducao, type TelaDeProducoes } from '../modelo/producoesPorPraca';
 import type { CampanhaDoCard, CampanhaNaLista, ContagensDaCampanha } from '../modelo/campanhas';
 import { CHAVE_DOS_FILTROS, filtrosDe, type FiltrosDasProducoes } from '../modelo/filmesEVts';
@@ -2302,9 +2309,10 @@ export const mudarCaminhoDoCard = (producao: string, qual: QualCaminho, valor: s
 /** A Descrição do card (#253), em markdown ('' tira): só no PROMeiro, nada vai ao Trello. Devolve o texto de antes. */
 export const mudarDescricaoDoCard = (producao: string, descricao: string) => noCardAberto('descricao', { producao, descricao }) as Promise<RespostaDoCardAberto & { antes: string }>;
 /** O estado da edição da claquete daquela posição da Pauta (#233): na pauta (entrada), editando ou editada. Só no
-    PROMeiro, com o evento na linha do tempo da Produção. Devolve o de antes e a Produção aberta de novo. */
-export const mudarEdicaoDaClaquete = (producao: string, dia: string, claquete: string, estado: 'entrada' | 'editando' | 'editada') =>
-  pedir<{ ok: true; antes: string; aberta: ProducaoAberta | null }>('/api/pauta/editada', { method: 'POST', body: JSON.stringify({ producao, dia, claquete, estado }) });
+    PROMeiro, com o evento na linha do tempo da Produção. Devolve o de antes e a Produção aberta de novo. Com as
+    `versoes` da claquete (#407), o "Entregar" monta todas e sair da editada desmarca todas. */
+export const mudarEdicaoDaClaquete = (producao: string, dia: string, claquete: string, estado: 'entrada' | 'editando' | 'editada', versoes: readonly string[] = []) =>
+  pedir<{ ok: true; antes: string; montadas?: string[]; aberta: ProducaoAberta | null }>('/api/pauta/editada', { method: 'POST', body: JSON.stringify({ producao, dia, claquete, estado, ...(versoes.length ? { versoes } : {}) }) });
 /** De quem é a prioridade que muda (#247): o Roteiro (a Fila, a revisão) ou as Produções da claquete (uma por praça
     na Pauta). */
 export type AlvoDaPrioridade = { roteiro: string } | { producoes: string[] };
@@ -2468,6 +2476,11 @@ export async function salvarConfiguracao(m: MudancasDaConfiguracao): Promise<{ s
   if (corpo?.conferencia) return { conferencia: corpo.conferencia };
   throw new Error(corpo?.erro ?? `O servidor não respondeu (${r.status}).`);
 }
+
+/** A versão da claquete marcada (ou desmarcada) como montada (#407), por Produção e versão; a editada da posição
+    acompanha. `edicao` (o desfazer) devolve o estado de antes da posição. Só no servidor. */
+export const marcarVersaoMontada = (p: { producao: string; versao: string; montada: boolean; dia: string; claquete: string; versoes: readonly string[]; edicao?: string }) =>
+  pedir<{ ok: true; antes: boolean; edicaoAntes: 'entrada' | 'editando' | 'editada'; edicao: 'entrada' | 'editando' | 'editada'; montadas: string[] }>('/api/pauta/versao', { method: 'POST', body: JSON.stringify(p) });
 
 /* ---------- as ilhas (#124), no SQLite do PROMeiro ---------- */
 

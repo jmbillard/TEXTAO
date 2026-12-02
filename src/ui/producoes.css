@@ -257,7 +257,7 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 .prod-cards > .vaga-y:has(> .vaga-dentro > .prod-dia) { grid-column: 1 / -1; }
 .prod-cards > .vaga-y:not(:first-child) > .vaga-dentro > .prod-dia { padding-top: 4px; }
 .prod-dia-nome { display: flex; align-items: center; gap: 8px; margin: 2px 2px 0 4px; font: 600 11px var(--sans); color: var(--tinta3); }
-.prod-dia-nome::after { content: ''; flex: 1; height: 1px; background: var(--regua-forte); }
+.prod-dia-nome::after { content: ''; flex: 1; height: 1px; background: currentColor; } /* #408: o fio na cor do texto da data */
 .prod-dia-botao { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; height: 24px; margin: 0; padding: 0 6px 0 2px; border: 0; border-radius: 7px; background: none; color: inherit; font: inherit; cursor: pointer; transition: background-color var(--rapido) var(--suave), color var(--rapido) var(--suave); }
 .prod-dia-botao > span { overflow: hidden; overflow: clip visible; text-overflow: ellipsis; white-space: nowrap; } /* #348: corta só de lado */
 .prod-dia-botao:hover { background: color-mix(in srgb, var(--tinta) 6%, transparent); color: var(--tinta); }
@@ -847,8 +847,6 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 .prod-bolinhas .prod-bolinha-resto, :root[data-theme='dark'] .prod-bolinhas .prod-bolinha-resto { background: var(--neutro); color: var(--tinta2); font-size: 10.5px; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .prod-bolinhas .prod-bolinha-resto { background: var(--neutro); color: var(--tinta2); } }
 .prod-card.seu { --fundo-do-card: color-mix(in srgb, var(--ultra-suave) 45%, var(--papel)); }
-.prod-nomes { min-width: 0; font: 500 13px/1.25 var(--sans); color: var(--tinta2); overflow-wrap: anywhere; }
-.prod-nomes .prod-nome-seu { font-weight: 600; }
 /* o "+": o círculo vazio, tracejado; um clique e você entra como designer */
 .prod-pegar {
   position: relative; display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; padding: 0; border-radius: 50%;
@@ -860,12 +858,11 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 .prod-pegar svg { display: block; }
 .prod-coluna[data-coluna='produzindo'] .prod-bolinhas .cu-bolinha, .prod-coluna[data-coluna='produzindo'] .prod-pegar { width: 30px; height: 30px; }
 
-/* a seção "Em aprovação" no topo da Produzindo: o rótulo de grupo da Pauta (o .rotulo) e a Conta, na linha toda da
-   grade, sem fio nem faixa; na Produzindo tingida, o rótulo na --tinta (o contraste) */
+/* a seção "Em aprovação" no topo da Produzindo: a divisória que recolhe (a dos dias, #408), com o nome no rótulo de grupo
+   da Pauta (caixa-alta, discreto); na Produzindo tingida, na --tinta (o contraste) */
 .prod-cards > .vaga-y:has(> .vaga-dentro > .prod-secao) { grid-column: 1 / -1; }
-.prod-secao { display: flex; align-items: center; gap: 6px; min-height: 24px; margin: 2px 2px 0 6px; }
-.prod-secao .rotulo { min-width: 0; overflow-wrap: anywhere; }
-.prod-coluna:is([data-coluna='produzindo'], [data-coluna='entregue']):not(.fina) .prod-secao .rotulo { color: var(--tinta); }
+.prod-secao .prod-dia-nome { letter-spacing: 0.13em; text-transform: uppercase; }
+.prod-secao .prod-dia-nome .prod-conta { letter-spacing: 0; text-transform: none; }
 
 /* na visão da edição, o designer pequeno, só de referência (o editor é a bolinha) */
 .prod-designers.discreto { gap: 3px; font: 500 11.5px/1.3 var(--sans); color: var(--tinta2); }

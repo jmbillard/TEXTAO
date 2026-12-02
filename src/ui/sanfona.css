@@ -66,6 +66,26 @@
 }
 .sanfona-fechado .sanfona-rolo { max-height: calc(100dvh - var(--sanfona-acima) - var(--sanfona-pe) - 20px); }
 
+/* #413, a forma empilhada (a Agenda): o seletor preso no alto, em todas as larguras, e os dias um embaixo do outro, cada
+   um na largura toda, no fundo da pilha (hoje no fundo tingido com o fio). Nada muda de largura: abrir ou fechar só
+   empurra o que está embaixo. Fechado, o dia é a linha da divisória com o nome e a Conta. */
+.sanfona-empilhada { display: flex; flex-direction: column; align-items: stretch; gap: 8px; transition: none; }
+.sanfona-empilhada > .sanfona-seletor { margin-bottom: 2px; }
+.sanfona-empilhada .sanfona-celula[aria-selected='true'] { cursor: pointer; }
+.sanfona-dia.empilhado { gap: 0; padding: 4px 8px; border-radius: 12px; background: var(--sanfona-pilha); }
+.sanfona-dia.empilhado.hoje { background: var(--sanfona-hoje); box-shadow: var(--sanfona-hoje-fio); }
+.sanfona-divisoria .prod-dia-nome { margin: 2px 0; font-size: 12.5px; letter-spacing: 0.02em; color: var(--tinta2); }
+.sanfona-divisoria .prod-dia-nome.mao.hoje { font-size: 13px; }
+.sanfona-divisoria .prod-dia-botao:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
+.sanfona-dobra > div { margin-inline: 0; padding-inline: 0; }
+.sanfona-dia.empilhado.aberto .sanfona-dobra > div { padding-bottom: 6px; }
+/* no tablet e no computador, a célula do seletor deitada: o dia da semana, o número e a Conta numa linha */
+@media (min-width: 701px) {
+  .sanfona-empilhada .sanfona-celula { flex-direction: row; gap: 6px; padding: 6px 4px; }
+  .sanfona-empilhada .sanfona-celula .prod-conta { margin-top: 0; }
+  .sanfona-empilhada .sanfona-num { font-size: 16px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .sanfona { transition: none; }
 }

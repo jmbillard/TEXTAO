@@ -1273,6 +1273,108 @@ async function aTransformacaoSemAviso(navegador, url, db) {
 }
 
 /**
+ * As transformações (#407): a Festa da Vila de hoje, da Carla, em (AH) na planilha, com as artes "HOJE" (a do Teable,
+ * marcada: pronta) e "VEJA AMANHÃ" (incluída no card, a fazer; a releitura do Teable não a apaga). A claquete mostra as letras A e H, cada uma com a bolinha da arte daquela versão; a Carla
+ * (a editora da claquete) marca a A com um toque ("editando · falta H"), desfaz pela caixinha, marca as duas e a
+ * claquete fica editada (a editada da posição acompanha no PROMeiro). A Lia (designer) só lê as letras. Computador e
+ * celular, claro e escuro; nada vaza, sem unha e sem check verde.
+ */
+async function asVersoesDaClaquete(navegador, url, db) {
+  const festa = `Festa da Vila(Prologo)${diaMes(mais(hoje, 2))}`;
+  const prod = db.prepare('SELECT id, artes_novas, artes_marcadas FROM producoes WHERE claquete = ?').get(festa);
+  assert.ok(prod, 'a Produção da Festa da Vila');
+  db.prepare('UPDATE producoes SET artes_novas = ?, artes_marcadas = ? WHERE id = ?').run(JSON.stringify(['VEJA AMANHÃ']), JSON.stringify(['HOJE']), prod.id);
+  db.prepare("INSERT INTO usuarios (email, nome, visto_em, papel, papel_por, papel_em) VALUES (?, 'Carla Duarte', '', 'editor', 'teste', ?) ON CONFLICT (email) DO UPDATE SET papel = 'editor'").run(CARLA, new Date().toISOString());
+  const limpar = () => {
+    db.prepare('DELETE FROM versoes_montadas WHERE producao = ?').run(prod.id);
+    db.prepare('DELETE FROM editadas WHERE claquete LIKE ?').run('FESTA DA VILA%');
+  };
+  limpar();
+  const letras = (item) => item.locator('.versao-da-claquete');
+  // o bloco da editora na captura (o resumo junta os blocos)
+  const capturarOBloco = async (p, nome) => {
+    if (!CAPTURAS) return;
+    mkdirSync(CAPTURAS, { recursive: true });
+    await p.waitForTimeout(300);
+    await celula(p, 'Carla Duarte', hoje).screenshot({ path: join(CAPTURAS, `${nome}-bloco.png`) });
+  };
+  const estadoDasLetras = (item) => letras(item).evaluateAll((ls) => ls.map((l) => `${l.textContent.trim()}:${l.dataset.montada === 'true' ? 'montada' : 'falta'}:${l.dataset.arte}`));
+  try {
+    const tela = async (nome, opcoes, tema) => {
+      const rotulo = `${nome}-${tema === 'dark' ? 'escuro' : 'claro'}`;
+      const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/pauta', null, CARLA);
+      await p.locator('.pauta-sanfona').waitFor();
+      const item = cardDe(celula(p, 'Carla Duarte', hoje), 'Festa da Vila');
+      await item.locator('.versoes-da-claquete').waitFor();
+      assert.deepEqual(await estadoDasLetras(item), ['A:falta:falta', 'H:falta:pronta'], `${rotulo}: as letras A e H, com a arte de cada versão`);
+      assert.equal(await letras(item).first().getAttribute('title'), 'A (amanhã): falta montar; a arte ainda não está pronta');
+      assert.equal(await item.locator('.versoes-falta').count(), 0, `${rotulo}: nada montado, sem o "editando"`);
+      await capturar(p, `versoes-1-nada-montado-${rotulo}`, false);
+      await capturarOBloco(p, `versoes-1-nada-montado-${rotulo}`);
+      // um toque na A: montada, editando, falta H
+      await letras(item).first().click();
+      await p.waitForFunction(() => document.querySelector('.desfazer')?.textContent.includes('Montada a versão A'));
+      assert.deepEqual(await estadoDasLetras(item), ['A:montada:falta', 'H:falta:pronta'], `${rotulo}: a A montada`);
+      assert.equal((await item.locator('.versoes-falta').textContent()).trim(), 'editando · falta H');
+      assert.deepEqual(db.prepare('SELECT versao FROM versoes_montadas WHERE producao = ?').all(prod.id).map((r) => r.versao), ['A']);
+      await capturar(p, `versoes-2-editando-${rotulo}`, false);
+      await capturarOBloco(p, `versoes-2-editando-${rotulo}`);
+      // o desfazer
+      await p.locator('.desfazer .desfazer-botao').click();
+      await p.waitForFunction(() => document.querySelector('.versao-da-claquete')?.dataset.montada === 'false');
+      await p.waitForTimeout(300);
+      assert.deepEqual(db.prepare('SELECT versao FROM versoes_montadas WHERE producao = ?').all(prod.id).length, 0, `${rotulo}: o desfazer tira a marca`);
+      assert.deepEqual(db.prepare("SELECT estado FROM editadas WHERE claquete LIKE 'FESTA DA VILA%'").all().length, 0, `${rotulo}: e a editada da posição volta`);
+      // as duas: a claquete fica editada
+      await letras(item).nth(0).click();
+      await p.waitForFunction(() => document.querySelector('.desfazer')?.textContent.includes('Montada a versão A'));
+      await letras(item).nth(1).click();
+      await p.waitForFunction(() => document.querySelector('.desfazer')?.textContent.includes('Montada a versão H'));
+      await item.locator('.pauta-reaparicao[data-reaparicao="editada-a-mao"]').waitFor();
+      assert.equal(await item.locator('.versoes-falta').count(), 0, `${rotulo}: todas montadas, sem o "falta"`);
+      await p.waitForTimeout(400);
+      assert.deepEqual(db.prepare("SELECT estado FROM editadas WHERE claquete LIKE 'FESTA DA VILA%'").all().map((r) => r.estado), ['editada'], `${rotulo}: a editada da posição`);
+      assert.deepEqual(await unhas(item), [], `${rotulo}: sem unha`);
+      assert.deepEqual(await checksVerdes(p), [], `${rotulo}: sem check verde`);
+      assert.deepEqual([...(await letraAMao(p)), ...(await textosInclinados(p))], [], `${rotulo}: sem letra à mão nem texto torto`);
+      // nada vaza: as letras dentro do card
+      const vaza = await item.evaluate((c) => {
+        const r = c.getBoundingClientRect();
+        return [...c.querySelectorAll('.versao-da-claquete, .versoes-falta')].some((e) => e.getBoundingClientRect().right > r.right + 0.5);
+      });
+      assert.equal(vaza, false, `${rotulo}: as letras não vazam do card`);
+      await semRolagemDeLado(p, rotulo);
+      await capturar(p, `versoes-3-editada-${rotulo}`, false);
+      await capturarOBloco(p, `versoes-3-editada-${rotulo}`);
+      assert.deepEqual(erros, []);
+      await ctx.close();
+      limpar();
+    };
+    for (const tema of ['light', 'dark']) await tela('computador', { viewport: { width: 1440, height: 1000 } }, tema);
+    const { deviceScaleFactor, ...iphone } = devices['iPhone 13'];
+    for (const tema of ['light', 'dark']) await tela('celular', iphone, tema);
+
+    // a Lia (designer) vê as letras só para ler
+    db.prepare('INSERT INTO versoes_montadas (producao, versao, por_email, em) VALUES (?, ?, ?, ?)').run(prod.id, 'A', CARLA, new Date().toISOString());
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 } });
+    await p.locator('.pauta-sanfona').waitFor();
+    const item = cardDe(celula(p, 'Carla Duarte', hoje), 'Festa da Vila');
+    await item.locator('.versoes-da-claquete').waitFor();
+    assert.equal(await item.locator('button.versao-da-claquete').count(), 0, 'a Lia não marca');
+    assert.deepEqual(await estadoDasLetras(item), ['A:montada:falta', 'H:falta:pronta'], 'a Lia vê a A montada');
+    assert.equal((await item.locator('.versoes-falta').textContent()).trim(), 'editando · falta H');
+    await capturar(p, 'versoes-4-so-para-ler-computador-claro', false);
+    await capturarOBloco(p, 'versoes-4-so-para-ler-computador-claro');
+    assert.deepEqual(erros, []);
+    await ctx.close();
+  } finally {
+    limpar();
+    db.prepare('UPDATE producoes SET artes_novas = ?, artes_marcadas = ? WHERE id = ?').run(prod.artes_novas, prod.artes_marcadas, prod.id);
+  }
+  console.log('ok: as versões da claquete na Pauta (#407): as letras com a edição e a arte, o toque, o desfazer e a editada com todas montadas');
+}
+
+/**
  * O movimento (#162): a troca de semana e de dia desliza para o lado da navegação; a ficha cresce do card e volta para
  * ele; com o movimento reduzido, só esmaece. Com VIDEO=pasta, grava o vídeo das transições (a Carla, no computador).
  */
@@ -1754,16 +1856,22 @@ async function oCardNaPauta(navegador, url, db) {
           await p.waitForTimeout(400);
           await p.keyboard.press('Escape');
           await fechou(p);
-          // a Pauta: "editada" (a marca), no lugar do "provavelmente editada" (a estimativa)
+          // a Pauta: "editada" (a marca), no lugar do "provavelmente editada" (a estimativa); a Festa tem as versões A e
+          // H, e o "Entregar" do card monta as duas (#407)
           await festa.locator('.pauta-reaparicao[data-reaparicao="editada-a-mao"]', { hasText: /^editada$/ }).waitFor();
           await p.reload();
           await festa.locator('.pauta-reaparicao[data-reaparicao="editada-a-mao"]').waitFor();
+          assert.deepEqual(await festa.locator('.versao-da-claquete').evaluateAll((ls) => ls.map((l) => `${l.textContent.trim()}:${l.dataset.montada}`)), ['A:true', 'H:true'], `${nome}: o Entregar monta as duas versões`);
           await capturar(p, `${n++}-pauta-editada-${nome}`, false);
           // desmarca, para os outros passos
           await festa.locator('.pauta-claquete-botao').click();
           await card.getByRole('button', { name: 'Desmarcar editada' }).click();
           await card.getByRole('button', { name: 'Entregar', exact: true }).waitFor();
           await p.waitForTimeout(400);
+          // o "Desmarcar editada" desmarca as duas versões (#407)
+          await p.keyboard.press('Escape');
+          await fechou(p);
+          await p.waitForFunction(() => [...document.querySelectorAll('.versao-da-claquete')].every((l) => l.dataset.montada === 'false'));
         }
         assert.deepEqual(erros, [], `${nome}: erros na página`);
         await ctx.close();
@@ -1972,6 +2080,8 @@ async function principal() {
       }
       return;
     }
+    // SO=versoes roda só as versões da claquete (#407)
+    if (process.env.SO === 'versoes') return void (await asVersoesDaClaquete(navegador, s.url, s.db));
     // SO=campanha roda só a etiqueta da campanha (#181)
     if (process.env.SO === 'campanha') return void (await aCampanha(navegador, s.url, s.api));
     // SO=passaram roda só a claquete provavelmente editada (#207)
@@ -2010,6 +2120,7 @@ async function principal() {
     await oCodigoDasVersoes(navegador, s.url);
     await asVersoesAMaoSemRoteiro(navegador, s.url);
     await aTransformacaoSemAviso(navegador, s.url, s.db);
+    await asVersoesDaClaquete(navegador, s.url, s.db);
     await oMovimento(navegador, s.url);
     await osContadores(navegador, s.url);
     await oGestoDeLado(navegador, s.url);

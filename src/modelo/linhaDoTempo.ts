@@ -325,6 +325,10 @@ function acaoDoEvento(e: EventoDaLinha, itens: string): QuemEAcao | null {
     case 'editada':
       // o estado da edição da claquete, mudado no card aberto (#233), com o dia da posição na Pauta
       return por(`${ACAO_DA_EDICAO[String(e.depois)] ?? 'mudou a edição'}${e.campo ? ` (a da Pauta de ${diaCurto(e.campo)})` : ''}`);
+    case 'versao-montada':
+      // a versão da claquete montada na Pauta (#407), uma por letra; o desfazer conta o que voltou
+      if (e.desfez) return por(e.depois ? `devolveu a versão ${e.campo ?? ''} como montada` : `desfez a versão ${e.campo ?? ''} montada`);
+      return por(e.depois ? `montou a versão ${e.campo ?? ''}` : `desmarcou a versão ${e.campo ?? ''} montada`);
     case 'fogo':
       return por(`mudou o fogo de ${e.campo ?? 'uma arte'} para ${NIVEL_DO_FOGO[String(e.depois)] ?? e.depois}`);
     case 'campo':
@@ -355,8 +359,8 @@ const nomeIgual = (a: string, b: string | null) => a.trim().toLowerCase() === St
  * @param chegou quando o roteiro chegou (ISO); vazio, sem o "chegou"
  * @param doTexto as versões guardadas do texto, já em itens (com o "ver" e o "restaurar")
  */
-export function linhaDoTempoDaRevisao<T extends ItemDaLinhaDoTempo = ItemDaLinhaDoTempo>({ eventos, chegou, doTexto = [], etapaAtual }: { eventos: readonly EventoDaLinha[] | null; chegou: string; doTexto?: readonly T[]; /** a etapa de agora da Produção (sem mudança de etapa, a dos eventos) */ etapaAtual?: string | null }): (T | ItemDaLinhaDoTempo)[] {
-  const doCard = eventos ? linhaDoTempoDoCard(eventos, etapaAtual) : [];
+export function linhaDoTempoDaRevisao<T extends ItemDaLinhaDoTempo = ItemDaLinhaDoTempo>({ eventos, chegou, doTexto = [], etapaAtual, designers = [], entradaEm = null }: { eventos: readonly EventoDaLinha[] | null; chegou: string; doTexto?: readonly T[]; /** a etapa de agora da Produção (sem mudança de etapa, a dos eventos) */ etapaAtual?: string | null; /** #408: os designers de agora e a entrada da Produção (o designer sem evento, `designersSemEvento`) */ designers?: readonly string[]; entradaEm?: string | null }): (T | ItemDaLinhaDoTempo)[] {
+  const doCard = eventos ? linhaDoTempoDoCard([...designersSemEvento(eventos, designers, entradaEm), ...eventos], etapaAtual) : [];
   const deCard = new Set<ItemDaLinhaDoTempo>(doCard);
   const juntos = juntarNoTempo<T | ItemDaLinhaDoTempo>(doCard, doTexto, chegou ? [{ quando: chegou, texto: 'chegou', quem: null, acao: 'chegou', doPROMeiro: true }] : []);
   // #403: o que é da revisão (o "chegou" e as versões do texto) fica na etapa do card naquela hora; antes dele, "Na revisão"
@@ -395,4 +399,23 @@ export function linhaDoTempoDoCard(eventos: readonly EventoDaLinha[], etapaAtual
       return qa ? [{ quando: g[0].quando, texto: fraseDe(qa), quem: qa.quem, acao: qa.acao, doPROMeiro: g[0].origem === 'PROMeiro', ...(g[0].automacao ? { automacao: true } : {}), etapa, ...(etapaQueAbre(g[0]) ? { abreEtapa: true } : {}), ...(qa.quem && g[0].quemSemId ? { quemSemId: true } : {}) }] : [];
     })
     .reverse();
+}
+
+/**
+ * A linha do tempo do card aberto (#408): a do card (`linhaDoTempoDoCard`) e, para o designer de agora que nenhum
+ * evento pôs no card, o "Fulano entrou" (sem quem fez) quando a Produção entrou. É a que nasceu da carga do Teable já
+ * com o designer: a releitura só grava o que muda depois, e o designer do card não aparecia em nenhum momento.
+ */
+export function linhaDoTempoDaProducaoAberta(aberta: { eventos: readonly EventoDaLinha[]; producao?: { entradaEm?: string | null } | null }, card?: { etapa?: string | null; designers?: readonly string[] } | null): ItemDaLinhaDoTempo[] {
+  return linhaDoTempoDoCard([...designersSemEvento(aberta.eventos, card?.designers ?? [], aberta.producao?.entradaEm ?? null), ...aberta.eventos], card?.etapa);
+}
+
+/** Os "designer-entrou" que faltam: o designer de agora sem nenhum evento que o pôs, na entrada da Produção (sem ela, no
+    primeiro evento; sem nada, nenhum). */
+export function designersSemEvento(eventos: readonly EventoDaLinha[], designers: readonly string[], entradaEm: string | null): EventoDaLinha[] {
+  const datas = eventos.map((e) => e.quando).filter((q) => instante(q));
+  const quando = (instante(entradaEm) && entradaEm) || datas.sort()[0];
+  if (!quando) return [];
+  const postos = eventos.filter((e) => e.tipo === 'designer-entrou');
+  return designers.filter((d) => d.trim() && !postos.some((e) => nomeIgual(d, e.depois))).map((d) => ({ tipo: 'designer-entrou', antes: null, depois: d.trim(), quem: null, quando }));
 }

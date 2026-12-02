@@ -370,6 +370,9 @@ export const diasDoEntregue = (cards: readonly CardDaProducao[], hoje: string) =
 /** A chave das preferências da pessoa com as divisórias que ela recolheu ou abriu (#284): { "SP/entregue/2026-11-27":
     true } (true, recolhida); sem a chave, cada uma como começa (`diaRecolhido`). */
 export const CHAVE_DOS_DIAS = 'producoes.dias';
+/** #408: a seção "Em aprovação" da Produzindo recolhe como as divisórias do dia, lembrada na mesma lista, com esta chave
+    no lugar do dia ("SP/produzindo/em-aprovacao"). */
+export const SECAO_EM_APROVACAO = 'em-aprovacao';
 /** A chave de uma divisória: o bloco (a praça ou o grupo), a coluna e o dia ("sem-data" no sem data). */
 export const chaveDoDia = (bloco: string, k: ColunaDoBloco, dia: string | null) => `${bloco}/${k}/${dia ?? 'sem-data'}`;
 const DIAS_NO_MAXIMO = 300;

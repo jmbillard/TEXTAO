@@ -52,7 +52,7 @@ import { campanhasParaLigar, type CampanhaDoCard } from '../modelo/campanhas';
 import { MenuLigar, SeletorDeAtracao, SeletorFlutuante, atracaoSugerida } from './pecasDosCadastros';
 import { useCadastroDeAtracao } from './cadastroDeAtracao';
 import { ArteDaProducao, ListaDasArtes, SO_NO_CARD } from './ArteDaProducao';
-import { linhaDoTempoDoCard } from '../modelo/linhaDoTempo';
+import { linhaDoTempoDaProducaoAberta } from '../modelo/linhaDoTempo';
 import { LinhaDoTempoDoCard } from './LinhaDoTempoDoCard';
 import { ROTULO_DA_COLUNA, type CardDaProducao, type ColunaDoBloco } from '../modelo/producoesPorPraca';
 import { Exibe, PrazoDoCard, useDefinirPrazo } from './PrazoDaProducao';
@@ -134,7 +134,7 @@ interface Props {
   fechar: () => void;
   /** da Pauta: as linhas da claquete (sem elas, as que a leitura achou) e o que mais a edição sabe (a ilha dividida, a
       estimativa dos dias que passaram, os avisos) */
-  daPauta?: { linhas: LinhaDoCardNaPauta[]; extra?: ReactNode; voce?: string | null; posicao?: { dia: string; claquete: string }; mudou?: () => void };
+  daPauta?: { linhas: LinhaDoCardNaPauta[]; extra?: ReactNode; voce?: string | null; posicao?: { dia: string; claquete: string; versoes?: readonly string[] }; mudou?: () => void };
   /** da Pauta, com uma Produção por praça: a troca de praça na linha do cabeçalho */
   pracas?: { atual: string; opcoes: { id: string; praca: string }[]; trocar: (id: string) => void };
   /** o apelido da claquete da Pauta (com ou sem roteiro); sem ele, o da Produção */
@@ -691,7 +691,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   // a alteração é também de quem edita (#234): o servidor confere
   const podeAlteracao = armazenamento.tipo === 'servidor' && (podeNoCard || pode('editar'));
   const livres = (lida?.designersAtivos ?? []).filter((d) => !card.designers.some((x) => nomeComparavel(x) === nomeComparavel(d)));
-  const itensDoTempo = lida ? linhaDoTempoDoCard(lida.eventos, card.etapa) : [];
+  // #408: com o designer que nenhum evento pôs (o da carga do Teable)
+  const itensDoTempo = lida ? linhaDoTempoDaProducaoAberta(lida, card) : [];
   const podeCampanhas = !!lida?.podeLigarCampanhas && armazenamento.tipo === 'servidor';
   const campanhasDoCard = card.campanhas ?? [];
   const paraLigar = campanhasParaLigar(lida?.todasAsCampanhas ?? [], campanhasDoCard);
@@ -952,7 +953,9 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
         edicao: { linha: l, antes },
         vez: Date.now(),
       });
-    mudarEdicaoDaClaquete(card.id, l.dia, l.claquete, estado).then(
+    // as versões da claquete aberta na Pauta (#407): o "Entregar" monta todas, o "Desmarcar editada" desmarca todas
+    const versoes = daPauta?.posicao && l.dia === daPauta.posicao.dia && l.claquete === daPauta.posicao.claquete ? (daPauta.posicao.versoes ?? []) : [];
+    mudarEdicaoDaClaquete(card.id, l.dia, l.claquete, estado, versoes).then(
       (r) => {
         if (r.aberta) setLida(r.aberta);
         daPauta?.mudou?.();

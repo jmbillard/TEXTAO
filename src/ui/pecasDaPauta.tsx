@@ -2,7 +2,12 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { lerProducaoAberta, type ProducaoAberta as ProducaoAbertaLida } from '../dados/armazenamento';
 import { ProducaoAberta } from './ProducaoAberta';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
-import { DIAS_PARA_VOLTAR, ROTULO_DA_ETAPA_NA_PAUTA, colunasDoDia, diaEmSaoPaulo, lerVersoes, nomeSemAsVersoes, resumoDaProducao, type LeituraDaPauta, type LinhaDaPauta, type ReaparicaoNaPauta } from '../modelo/pauta';
+import { DIAS_PARA_VOLTAR, ROTULO_DA_ETAPA_NA_PAUTA, colunasDoDia, diaEmSaoPaulo, ehDaPessoa, letraDoPadrao, lerVersoes, nomeSemAsVersoes, resumoDaProducao, type LeituraDaPauta, type LinhaDaPauta, type ReaparicaoNaPauta } from '../modelo/pauta';
+import { estadoPelasVersoes, letrasDaClaquete, producaoDaLinha, versoesNaPauta } from '../modelo/transformacoes';
+import { estadoDaLinha } from '../modelo/producoesDaEdicao';
+import { VersoesDaClaquete } from './VersoesDaClaquete';
+import { montadasNaTela, useMudadasDasVersoes } from './versoesMontadas';
+import { pode } from '../dados/armazenamento';
 import { partesDaProducaoNaPauta } from '../modelo/pautaNaSanfona';
 import { CardAberto, FecharOCardAberto } from './CardAberto';
 import { MenuDeContexto, type ItemDoMenu } from './MenuDeContexto';
@@ -21,7 +26,6 @@ import { MarcaDaLetraEVersao } from './Apelido';
 import { DE_ONDE, SufixoDasVersoes } from './CodigoDasVersoes';
 import { versoesDaChamada, type FonteDasVersoes } from '../modelo/versoesDoRoteiro';
 import { naEscala, type EscalaNaPauta } from '../modelo/escalaNaPauta';
-import { reconhecerPraca } from '../modelo/pracas';
 import { iniciais } from '../dados/colaboracao';
 
 /* As peças da Pauta da edição que a Semana (#94) e o Dia (#97) usam igual: as datas escritas, as versões da chamada
@@ -71,6 +75,39 @@ export const versoesDaClaqueteNaPauta = (l: LinhaDaPauta) => {
   const mao = versoesAMaoDaClaquete(l.texto) || (producoes.map((p) => versoesAMaoDaProducao(p.id)).find(Boolean) ?? '');
   return versoesDaChamada({ lidas: lidasDaLinha(l), claquete: l.texto, planilha: l.texto, apelido, mao, dia: l.dia });
 };
+
+/**
+ * As transformações da claquete na Pauta (#407, ADR 0012): a Produção da posição (a da praça, como o card aberto), as
+ * versões a montar (as que valem e as lidas do roteiro, sem repetir), cada uma com a edição (montada, por Produção, com
+ * as mudadas na tela por cima) e a arte daquela versão, e o estado da edição pelas versões (só editada com todas
+ * montadas). null fora da claquete, sem Produção ou sem versão a montar.
+ */
+export function transformacoesDaLinha(l: LinhaDaPauta) {
+  if (l.tipo !== 'claquete') return null;
+  const producoes = l.producoes ?? [];
+  const p = producoes.find((x) => x.id === producaoDaLinha(l.texto, producoes));
+  if (!p) return null;
+  const valem = versoesDaClaqueteNaPauta(l).lista;
+  const lidas = lidasDaLinha(l);
+  const letras = letrasDaClaquete(valem, lidas);
+  if (!letras.length) return null;
+  const versoes = versoesNaPauta(letras, montadasNaTela(p.id, p.montadas), p.artesPorVersao ?? {});
+  const rotulos: Record<string, string> = {};
+  for (const v of [...lidas, ...valem]) if (v.conhecida) rotulos[letraDoPadrao(v.codigo).toUpperCase()] = `${v.rotulo}${v.aConferir ? '?' : ''}`;
+  return { producao: p, versoes, rotulos, ...estadoPelasVersoes(estadoDaLinha(l), versoes) };
+}
+
+/** A linha com a editada pelas versões (#407): só editada com todas montadas, editando enquanto falta alguma. Sem
+    versões a montar, a linha como está. É o que a estimativa dos dias que passaram (#207) lê. */
+export function comAEditadaPelasVersoes(l: LinhaDaPauta): LinhaDaPauta {
+  const t = transformacoesDaLinha(l);
+  if (!t) return l;
+  const { editada: _e, editando: _ed, ...resto } = l;
+  return t.estado === 'editada' ? { ...resto, editada: true } : t.estado === 'editando' ? { ...resto, editando: true } : resto;
+}
+
+/** O editor ligado à pessoa que olha a Pauta (#407): o editor da claquete marca as versões dela. */
+export const EditorNaPauta = createContext<string | null>(null);
 
 /** A linha da pauta como a tela mostra: com o apelido e a origem das versões que a claquete sabe (#120, #152). */
 type LinhaNaTela = LinhaDaPauta & { original?: string; de?: FonteDasVersoes | null };
@@ -226,6 +263,11 @@ export function ItemDaPauta({ linha, abrir, compacta = false, comProducao = true
   const lapis = nomeDoLapis(linha);
   const resumo = claquete ? resumoDaProducao(l.producoes) : null;
   const etapa = claquete ? (resumo?.etapa ?? 'sem-card') : 'tarefa';
+  // as versões da claquete (#407): o editor dela (e quem monta a pauta, na praça) marca com um toque na letra
+  useMudadasDasVersoes();
+  const voce = useContext(EditorNaPauta);
+  const transformacoes = claquete ? transformacoesDaLinha(linha) : null;
+  const podeMarcar = !!transformacoes && armazenamento.tipo === 'servidor' && ((ehDaPessoa(linha.editor, voce) && pode('editar')) || pode('pauta', transformacoes.producao.praca));
   return (
     <div
       ref={card}
@@ -258,6 +300,19 @@ export function ItemDaPauta({ linha, abrir, compacta = false, comProducao = true
           </span>
           {comProducao && <span className="pauta-producao sem-card">tarefa</span>}
         </span>
+      )}
+      {transformacoes && (
+        <VersoesDaClaquete
+          versoes={transformacoes.versoes}
+          rotulos={transformacoes.rotulos}
+          estado={transformacoes.estado}
+          faltam={transformacoes.faltam}
+          producao={transformacoes.producao.id}
+          dia={linha.dia}
+          claquete={linha.texto}
+          nome={l.semVersao}
+          podeMarcar={podeMarcar}
+        />
       )}
       {/* a etiqueta da campanha (#181), a mesma de Produções: a primeira e "+N"; fora do botão da claquete, porque abre a
           campanha. Sai do cruzamento com a Produção: a claquete não guarda nada */}
@@ -352,9 +407,8 @@ export function ClaqueteAberta({ aberta, linhas: todas, hoje, voce, escala, fech
   const linhas = todas.filter((l) => l.tipo === 'claquete' && (l.id === daPauta.id || (!!daPauta.chave && l.chave === daPauta.chave)));
   const producoes = [...new Map([daPauta, ...linhas].flatMap((l) => l.producoes ?? []).map((p) => [p.id, p])).values()].sort((a, b) => a.praca.localeCompare(b.praca));
   // a Produção da praça da claquete: a escrita no fim dela ("… 28/11 SP (H)") ou a que a regra das praças reconhece
-  const semCodigo = daPauta.texto.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().toUpperCase();
-  const daPraca = producoes.find((p) => p.praca && semCodigo.endsWith(` ${p.praca.toUpperCase()}`))?.praca ?? reconhecerPraca(daPauta.texto);
-  const [escolhida, setEscolhida] = useState(() => (producoes.find((p) => daPraca && p.praca === daPraca) ?? producoes[0])?.id ?? '');
+  // (a mesma das versões montadas, #407)
+  const [escolhida, setEscolhida] = useState(() => producaoDaLinha(daPauta.texto, producoes) ?? '');
   // lida antes (até um instante), para o painel crescer do card já com a altura dela, como nas Produções
   const [inicial, setInicial] = useState<{ id: string; lida: ProducaoAbertaLida | null } | null>(null);
   useEffect(() => {
@@ -423,7 +477,7 @@ export function ClaqueteAberta({ aberta, linhas: todas, hoje, voce, escala, fech
       alvoDoApelido={{ claquete: daPauta.texto }}
       versoes={versoesDaClaqueteNaPauta(daPauta)}
       editarApelido={aberta.peloLapis}
-      daPauta={{ linhas: (linhas.length ? linhas : [daPauta]).map((l) => ({ dia: l.dia, editor: l.editor ?? '', claquete: l.texto, turno: l.turno ?? null, ...(l.editada ? { edicao: 'editada' as const } : l.editando ? { edicao: 'editando' as const } : {}), ...(l.etiquetas ? { etiquetas: l.etiquetas } : {}) })), extra, voce: voce ?? null, posicao: { dia: daPauta.dia, claquete: daPauta.texto }, mudou: reler }}
+      daPauta={{ linhas: (linhas.length ? linhas : [daPauta]).map((l) => ({ dia: l.dia, editor: l.editor ?? '', claquete: l.texto, turno: l.turno ?? null, ...(l.editada ? { edicao: 'editada' as const } : l.editando ? { edicao: 'editando' as const } : {}), ...(l.etiquetas ? { etiquetas: l.etiquetas } : {}) })), extra, voce: voce ?? null, posicao: { dia: daPauta.dia, claquete: daPauta.texto, versoes: transformacoesDaLinha(daPauta)?.versoes.map((v) => v.letra) ?? [] }, mudou: reler }}
       pracas={producoes.length > 1 ? { atual: escolhida, opcoes: producoes.map((p) => ({ id: p.id, praca: p.praca })), trocar: setEscolhida } : undefined}
     />
   );

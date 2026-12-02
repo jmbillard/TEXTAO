@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { frasesDaLinhaDoTempo, linhaDoTempoDoCard, type EventoDaLinha, type ProducaoDaLinha } from '../src/modelo/linhaDoTempo';
+import { frasesDaLinhaDoTempo, linhaDoTempoDaRevisao, linhaDoTempoDoCard, type EventoDaLinha, type ProducaoDaLinha } from '../src/modelo/linhaDoTempo';
 
 /* A Linha do tempo (#89): os eventos da Produção em frases curtas do dia a dia, em ordem. As horas são as do relógio
    local (como a agenda mostra), por isso os instantes saem de datas locais. */
@@ -143,6 +143,22 @@ describe('a linha do tempo do card aberto (#160)', () => {
       ev('editada', '2026-11-27T20:05:00Z', { campo: '2026-11-27', antes: 'editada', depois: 'entrada', quem: 'Bruno Valença', origem: 'PROMeiro' }),
     ]);
     expect(itens.map((i) => i.texto)).toEqual(['Bruno Valença voltou a edição para a Pauta (a da Pauta de sex 27/11)', 'Bruno Valença marcou como editada (a da Pauta de sex 27/11)', 'Bruno Valença começou a editar (a da Pauta de sex 27/11)']);
+  });
+  it('a versão montada na Pauta (#407): um item por letra, e o desfazer', () => {
+    const itens = linhaDoTempoDoCard([
+      ev('versao-montada', '2026-11-27T19:00:00Z', { campo: 'N', depois: 'montada', quem: 'Bruno Valença', origem: 'PROMeiro' }),
+      ev('versao-montada', '2026-11-27T19:10:00Z', { campo: 'H', depois: 'montada', quem: 'Bruno Valença', origem: 'PROMeiro' }),
+      ev('versao-montada', '2026-11-27T19:11:00Z', { campo: 'H', antes: 'montada', quem: 'Bruno Valença', origem: 'PROMeiro', desfez: true }),
+      ev('versao-montada', '2026-11-27T19:20:00Z', { campo: 'N', antes: 'montada', quem: 'Bruno Valença', origem: 'PROMeiro' }),
+      ev('versao-montada', '2026-11-27T19:21:00Z', { campo: 'N', depois: 'montada', quem: 'Bruno Valença', origem: 'PROMeiro', desfez: true }),
+    ]);
+    expect(itens.map((i) => i.texto).reverse()).toEqual([
+      'Bruno Valença montou a versão N',
+      'Bruno Valença montou a versão H',
+      'Bruno Valença desfez a versão H montada',
+      'Bruno Valença desmarcou a versão N montada',
+      'Bruno Valença devolveu a versão N como montada',
+    ]);
   });
 });
 
@@ -293,5 +309,16 @@ describe('o eco (#390, #397, #399): o mesmo evento no mesmo minuto, pelo PROMeir
     expect(itens.map((i) => i.texto)).toEqual([expect.stringMatching(/^Lia /)]);
     const doPadeiro = linhaDoTempoDoCard([voltou(5, { origem: 'Padeiro' }), voltou(6, { origem: 'Trello', quem: 'automação do Trello' })]);
     expect(doPadeiro).toHaveLength(1);
+  });
+});
+
+describe('o designer sem evento (#408)', () => {
+  it('na revisão, o designer de agora que nenhum evento pôs entra na entrada da Produção; quem tem evento não repete', () => {
+    const eventos = [ev('designer-entrou', em(26, 11), { depois: 'Chefe', quem: 'Chefe' }), ev('designer-saiu', em(26, 12), { antes: 'Chefe', quem: 'Chefe' })];
+    const itens = linhaDoTempoDaRevisao({ eventos, chegou: '', designers: ['Tiago', 'Chefe'], entradaEm: em(26, 9) });
+    expect(itens.map((i) => i.texto)).toEqual(['Chefe saiu', 'Chefe pegou', 'Tiago entrou']);
+    // sem a entrada, no primeiro evento; sem nada, nenhum
+    expect(linhaDoTempoDaRevisao({ eventos, chegou: '', designers: ['Tiago'] }).at(-1)).toMatchObject({ texto: 'Tiago entrou', quando: em(26, 11) });
+    expect(linhaDoTempoDaRevisao({ eventos: [], chegou: '', designers: ['Tiago'] })).toEqual([]);
   });
 });
