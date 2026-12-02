@@ -349,7 +349,8 @@ A lista de roteiros por dia de exibição para revisar e mandar ao Trello. Só r
 **Agenda**:
 A seção de baixo da tela da Fila: os cards da semana, dia a dia, pelo **critério da agenda** (antes "No Trello").
 Sempre na forma reduzida (#285): o card só com a claquete e a bolinha da etapa; o resto fica no card aberto. Não há
-mais a escolha entre a forma grande e a reduzida.
+mais a escolha entre a forma grande e a reduzida. Desde o #379, a semana é a **sanfona da semana**, a mesma peça da
+Pauta, e o card leva o designer (as iniciais; o primeiro nome quando cabe). Os "Designers do dia" ficam só na Pauta.
 "No Trello" continua só onde diz o estado de verdade do card no Trello (o card aberto da Agenda, o lado do card que
 já existe na comparação, o link do card na revisão).
 _Evitar_: No Trello (como nome da tela ou da seção)
@@ -1226,7 +1227,7 @@ de turno, plantão, #227).
 _Evitar_: escala (a escala é quando e onde: o dia, o turno e a ilha; a pauta é o que fazer), grade da edição
 
 **Sanfona da semana**:
-A peça das telas por dia da semana (#378; a Pauta da edição agora, a Agenda no #379): os 7 dias lado a lado, o dia
+A peça das telas por dia da semana (#378; a Pauta da edição e, desde o #379, a Agenda da Fila): os 7 dias lado a lado, o dia
 escolhido largo e os outros fechados, com o resumo deles. No computador (a partir de 1240 px), o cabeçalho de cada dia
 leva a data e a **Conta**, e o mouse parado sobre um dia fechado faz a **espiada** (o dia abre tracejado, sem fixar);
 no tablet (701 a 1239 px), o **seletor** (uma célula por dia) fica preso no alto, cada célula em cima da coluna do seu

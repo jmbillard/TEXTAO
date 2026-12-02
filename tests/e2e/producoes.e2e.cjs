@@ -7203,10 +7203,10 @@ async function asFotosDo283(navegador, url, db, api, chamadasAoTrello, app) {
           const { ctx, p } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/designer', { email });
           await ctx.route('**/api/andamento', (r) => r.fulfill({ json: ANDAMENTO_283 }));
           await p.reload();
-          await p.waitForSelector('.secao-trello .semana .coluna');
+          await p.waitForSelector('.secao-trello .sanfona');
           await p.waitForTimeout(900);
           await p.evaluate(() => scrollTo(0, document.querySelector('.secao-trello').getBoundingClientRect().top + scrollY - 8));
-          const abrirCard = p.locator('.secao-trello .semana [data-card="f283rot"] .card-semana-abrir');
+          const abrirCard = p.locator('.secao-trello .sanfona [data-card="f283rot"] .card-semana-abrir');
           await abrirCard.scrollIntoViewIfNeeded();
           await abrirCard.click();
           const resumo = p.locator('.card-aberto .cr');

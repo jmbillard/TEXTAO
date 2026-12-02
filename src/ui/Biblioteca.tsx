@@ -17,9 +17,13 @@ import { ConflitoDoCard, MarcaDaLetraEVersao, SufixoDaClaquete, versoesDoResumo 
 import { useCodigoDasVersoes } from './CodigoDasVersoes';
 import { nomeNaTela } from '../modelo/versoesDoRoteiro';
 import { apelidoDoRoteiro, relerApelidos, useApelidos } from '../dados/apelidos';
-import { agruparPorDia, artesParaMostrar, LER_ANDAMENTO_MS, claqueteParaMostrar, CRITERIOS, eixoDaSemana, filaVisivel, inicioDaSemana, montarFaixa, montarSemana, mudancasDaSemana, noTrello, nomeDaEtiqueta, pedeRevisao, peDoCard, pendentes, periodoNaContagem, proximoParaRevisar as proximoDaFila, posicaoNaContagem, resumoDosDias, soAsPrioridades, type CardDaSemana, type CriterioDaAgenda, type EtapaDoCard, type FaixaDeDias, type GrupoDia, type PeDoCard } from './fila';
-import { useFaixa, useTelaDeCelular } from './faixa';
-import { AbasDoCriterio, ItemQueAbre, Periodo, PeriodoQueConta, ResumoQueConta, TopoDoDia, useContagemDoPeriodo, useFiltroDasPrioridades, VoltarParaHoje } from './topoDaAgenda';
+import { agruparPorDia, artesParaMostrar, LER_ANDAMENTO_MS, claqueteParaMostrar, CRITERIOS, eixoDaSemana, filaVisivel, inicioDaSemana, isoLocal, montarSemana, mudancasDaSemana, noTrello, nomeDaEtiqueta, pedeRevisao, peDoCard, pendentes, periodoNaContagem, proximoParaRevisar as proximoDaFila, soAsPrioridades, type CardDaSemana, type CriterioDaAgenda, type EtapaDoCard, type GrupoDia, type PeDoCard } from './fila';
+import { useTelaDeCelular } from './faixa';
+import { SanfonaDaSemana } from './SanfonaDaSemana';
+import { diaEscolhidoNaSanfona } from '../modelo/sanfona';
+import { contaDoDiaDaAgenda, PESO_DO_DIA_ABERTO_NA_AGENDA } from '../modelo/agendaNaSanfona';
+import { DesignerNoMinicard, DiaAbertoDaAgenda, DiaFechadoDaAgenda, type CardDaAgenda } from './AgendaNaSanfona';
+import { AbasDoCriterio, ItemQueAbre, Periodo, ResumoQueConta, useContagemDoPeriodo, useFiltroDasPrioridades, VoltarParaHoje } from './topoDaAgenda';
 import { useTrocaDeCriterio, useTrocaDeSemana } from './trocaDeSemana';
 import { Ponteiros, useMeuPonteiro, type PonteiroDeAlguem, type PosicaoPonteiro } from './ponteiros';
 import { avisarCursorMudou, CURSORES, Cursor, cursorNoMouse, escolherCursor, meuCursor, usarCursorNoMouse, usarVerPonteiros, verPonteiros } from './cursores';
@@ -688,7 +692,8 @@ function OutraData({ pe }: { pe: PeDoCard }) {
     não é o início ("B", "V2", "B V2"), e o card resumido deixa corrigir a resposta da liberação para exibição. O
     apelido se dá pelo menu do clique direito e pelo clique no título do card resumido: os dois abrem o título no
     campo. O minicard não tem o lápis (#336): editar fica no card resumido. */
-function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corrigirLiberacao, meuEmail = '', noDiaDaExibicao = false }: { c: CardDaSemana; pe: PeDoCard | null; aberto: boolean; /** o card está no dia da exibição (o critério de exibição): o "até 20/9" do período vai junto (#346) */ noDiaDaExibicao?: boolean; /** o e-mail de quem olha: o "rev. você" do card resumido (#241) */ meuEmail?: string; abrirCard: () => void; fecharCard: () => void; abrir: () => void; tirar?: () => void; corrigirLiberacao?: (liberada: boolean) => void }) {
+function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corrigirLiberacao, meuEmail = '', noDiaDaExibicao = false, inerte = false }: { c: CardDaSemana; pe: PeDoCard | null; aberto: boolean; /** o card está no dia da exibição (o critério de exibição): o "até 20/9" do período vai junto (#346) */ noDiaDaExibicao?: boolean; /** o e-mail de quem olha: o "rev. você" do card resumido (#241) */ meuEmail?: string; abrirCard: () => void; fecharCard: () => void; abrir: () => void; tirar?: () => void; corrigirLiberacao?: (liberada: boolean) => void; /** #379: o minicard do dia fechado da sanfona, só de ver (o clique é do dia, que abre): o mesmo card, sem o botão, o
+      card resumido, o menu, a etiqueta da campanha e o tirar, e sem o `data-card` (o card de verdade é o do dia aberto) */ inerte?: boolean }) {
   const { r, etapa, andamento } = c;
   // o nome de hoje na produção da arte (o card no Trello); sem ele, o guardado no padrão da casa
   const claquete = nomeNaTela(claqueteParaMostrar(r.meta, andamento, r.id)) || r.meta.titulo || 'Sem claquete';
@@ -724,6 +729,27 @@ function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corr
       <MarcaDaLetraEVersao marca={marcaDaLetraEVersao(letraEVersao)} nome={claquete} />
     </>
   );
+  const rosto = (
+    <>
+      <span className="card-semana-claquete" title={apelidoDoRoteiro(r.id) ? `Claquete: ${r.meta.claquete}` : undefined}>
+        {etapa === 'caiu' ? <Riscado className="apagado">{nomeDaClaquete}</Riscado> : nomeDaClaquete}
+      </span>
+      {/* o fim do período da claquete, junto do dia (#346): a claquete corta em reticências na agenda */}
+      {noDiaDaExibicao && <AteDoPeriodo claquete={r.meta.claquete} iso={r.meta.dataExibicao} className="card-semana-ate" />}
+      <ConflitoDoCard versoes={versoes} />
+      {/* #379: o designer no minicard, antes da bolinha (sem designer, nada) */}
+      <DesignerNoMinicard designers={andamento?.designers} />
+    </>
+  );
+  if (inerte)
+    return (
+      <div className={`card-semana inerte ${etapa === 'caiu' ? 'caiu' : ''} ${doTour ? 'exemplo' : ''} ${c.aEntregar ? 'a-entregar' : ''}`} data-mini={r.id}>
+        <span className="card-semana-abrir">
+          {rosto}
+          {etapa && etapa !== 'caiu' && <BolinhaDeEstado key={etapa} estado={etapa} className="card-semana-sinal" />}
+        </span>
+      </div>
+    );
   return (
     <div
       ref={eu}
@@ -741,12 +767,7 @@ function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corr
       }
     >
       <button type="button" className="card-semana-abrir" onClick={abrirCard} aria-haspopup="dialog">
-        <span className="card-semana-claquete" title={apelidoDoRoteiro(r.id) ? `Claquete: ${r.meta.claquete}` : undefined}>
-          {etapa === 'caiu' ? <Riscado className="apagado">{nomeDaClaquete}</Riscado> : nomeDaClaquete}
-        </span>
-        {/* o fim do período da claquete, junto do dia (#346): a claquete corta em reticências na agenda */}
-        {noDiaDaExibicao && <AteDoPeriodo claquete={r.meta.claquete} iso={r.meta.dataExibicao} className="card-semana-ate" />}
-        <ConflitoDoCard versoes={versoes} />
+        {rosto}
         <span className="card-semana-linha">
           <span className="card-quem">
             {r.meta.praca && <><span>{r.meta.praca}</span><span className="sep" aria-hidden="true">·</span></>}
@@ -818,7 +839,9 @@ const CHAVE_CRITERIO = 'promeiro:criterio';
 
 /** Os roteiros já enviados: uma seção só, abaixo da revisão, com a semana de agenda a partir de ontem, sempre na forma
     reduzida (#285: o card só com a claquete; o resto, no card aberto).
-    No celular (até 600px), a semana vira a faixa de dias arrastada com o dedo, dois dias à vista, abrindo em hoje. */
+    #379: a semana é a sanfona da semana (`SanfonaDaSemana`, a mesma peça da Pauta, #378), nas três faixas de largura:
+    no computador, as 7 colunas com o cabeçalho e a espiada; no tablet, o seletor em cima das colunas; no celular, o
+    seletor e só o dia escolhido. O dia aberto e o fechado são os da Agenda (AgendaNaSanfona.tsx). */
 function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '' }: { /** o e-mail de quem olha (o "rev. você", #241) */ eu?: string; lista: Resumo[]; andamento: Record<string, Andamento>; abrir: (id: string) => void; tirar: (r: Resumo) => void; corrigir?: (r: Resumo) => ((liberada: boolean) => void) | undefined; /** a busca da lupa (#171): a agenda fica, e diz quando nada bate */ busca?: string }) {
   // o critério da agenda (exibição, entrada ou entrega): a escolha fica no navegador
   const [criterio, setCriterio] = useState<CriterioDaAgenda>(() => {
@@ -842,84 +865,54 @@ function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '
   const [verAnteriores, setVerAnteriores] = useState(false);
   // um card aberto por vez, no centro (CardAberto, #171): o Esc, o X e o véu fecham, e o foco volta ao card
   const [aberto, setAberto] = useState<string | null>(null);
-  // no celular, a faixa de dias; no computador, a semana das setas
+  // o dia aberto na sanfona: o que a pessoa escolheu; fora da semana à vista, hoje (ou o primeiro dia da semana)
+  const [pedido, setPedido] = useState<string | null>(null);
+  // no celular, o topo em linhas (o título e as setas; as abas; o resumo, a pílula e o "voltar para hoje")
   const celular = useTelaDeCelular();
-  // no computador, a semana na tela chega à que as setas pediram depois que a anterior sai (useTrocaDeSemana)
+  // a semana na tela chega à que as setas pediram depois que a anterior sai (useTrocaDeSemana), em todas as larguras
   const grade = useRef<HTMLDivElement>(null);
-  const troca = useTrocaDeSemana(grade, deslocamento, '.coluna-corpo > *, .coluna-topo .dia-num svg, .coluna-topo .dia-rel', '.coluna-corpo > *', !celular);
+  const troca = useTrocaDeSemana(grade, deslocamento, DA_SEMANA_NA_SANFONA, DA_SEMANA_NA_SANFONA, true);
   const agora = new Date();
+  const hoje = isoLocal(agora);
   const s = montarSemana(lista, andamento, agora, troca.mostrada, criterio);
-  // os números dos dias e o período contam juntos, pelas datas, até a semana na tela (também quando o critério muda o
-  // começo da semana: por entrada, ela termina hoje)
+  // o período conta, pelas datas, até a semana na tela (também quando o critério muda o começo da semana: por entrada,
+  // ela termina hoje)
   const eixo = eixoDaSemana(agora);
   const inicio = inicioDaSemana(troca.mostrada, criterio);
   const contagem = useContagemDoPeriodo(eixo, inicio);
-  const contando = contagem.p < 1;
-  const inicioNaContagem = posicaoNaContagem(eixo, contagem.de, contagem.para, contagem.p);
-  const f = celular ? montarFaixa(lista, andamento, agora, criterio) : null;
-  const trilho = useRef<HTMLDivElement>(null);
-  // a faixa abre onde o critério da hora em que ela aparece manda (por entrada, em ontem e hoje); trocar de critério não
-  // a leva para outro lugar (os cards é que voam)
-  const abertura = useRef<{ iso: string; k: number } | null>(null);
-  if (!f) abertura.current = null;
-  else if (abertura.current?.iso !== f.dias[0].iso) abertura.current = { iso: f.dias[0].iso, k: f.abre };
-  const faixa = useFaixa(trilho, f?.dias.length ?? 0, abertura.current?.k ?? 0, f?.dias[0].iso ?? '');
-  // o resumo dos dias à vista: no celular, os dois dias da faixa; no computador, a semana
-  const resumo = f ? resumoDosDias(f.dias.slice(faixa.vista[0], faixa.vista[0] + 2)) : s;
-  // o filtro das prioridades (#285, o mesmo das Produções): a pílula "prioridades N" mostra só os cards de prioridade,
-  // de estalo (sem vaga nem deslize: a troca do filtro troca a `key` das listas); não fica guardado. #317: sem
-  // prioridade nos dias à vista (o número da pílula em zero), continua ligado e a agenda mostra o aviso com o desligar
+  // o filtro das prioridades (#285, o mesmo das Produções): a pílula "prioridades N" (N conta a semana, em todas as
+  // larguras) mostra só os cards de prioridade, de estalo (sem vaga nem deslize: a troca do filtro troca a `key` das
+  // listas); não fica guardado. #317: sem prioridade na semana (o número em zero), continua ligado e a agenda mostra o
+  // aviso com o desligar
   const filtro = useFiltroDasPrioridades();
   const doFiltro = filtro.ligado ? 'prioridades' : 'todos';
-  const agenda = filtro.ligado ? soAsPrioridades(f ?? s) : (f ?? s);
-  // no computador estreito (a semana rola de lado), hoje fica à vista: com ontem antes dele; por entrada, no fim
-  const rolarAteHoje = () => {
-    const el = grade.current;
-    if (celular || !el) return;
-    if (el.scrollWidth <= el.clientWidth + 1) return;
-    const cols = [...el.children] as HTMLElement[];
-    const i = s.dias.findIndex((d) => d.marca === 'hoje');
-    if (troca.mostrada !== 0 || i < 0 || cols.length < 2) {
-      el.scrollLeft = 0;
-      return;
-    }
-    el.scrollLeft = criterio === 'entrada' ? el.scrollWidth : Math.max(0, (i - 1) * (cols[1].offsetLeft - cols[0].offsetLeft));
-  };
-  const rolar = useRef(rolarAteHoje);
-  rolar.current = rolarAteHoje;
-  useLayoutEffect(() => rolar.current(), [celular, criterio, troca.mostrada]);
-  useEffect(() => {
-    if (celular) return;
-    let largura = grade.current?.clientWidth;
-    const ver = new ResizeObserver(() => {
-      const nova = grade.current?.clientWidth;
-      if (nova !== largura) rolar.current();
-      largura = nova;
-    });
-    if (grade.current) ver.observe(grade.current);
-    return () => ver.disconnect();
-  }, [celular]);
+  const agenda = filtro.ligado ? soAsPrioridades(s) : s;
+  const dias = agenda.dias.map((d) => d.iso);
+  // o card de exemplo do tour (o último passo aponta para ele) abre o dia dele, enquanto ninguém escolheu outro
+  const doTour = agenda.dias.find((d) => d.cards.some((c) => ehDoTour(c.r.id)))?.iso;
+  const diaAberto = diaEscolhidoNaSanfona(dias, pedido ?? doTour, hoje);
+  const cardsDoDia = (iso: string) => agenda.dias.find((d) => d.iso === iso)?.cards ?? [];
   // ao vivo: o que sai fecha a vaga, o que entra abre a sua, e o que troca de coluna (o sem data que ganhou data)
-  // desliza até o lugar novo. Outra semana (as setas, a virada do dia) ou a semana encolhendo não abrem vagas: no
-  // computador, a troca de semana tem o movimento dela (useTrocaDeSemana).
+  // desliza até o lugar novo. Outra semana (as setas, a virada do dia) não abre vagas: a troca de semana tem o
+  // movimento dela (useTrocaDeSemana).
   const secao = useRef<HTMLElement>(null);
   const camadaDoVoo = useRef<HTMLDivElement>(null);
   // a troca de critério: os cards voam da coluna antiga para a nova (useTrocaDeCriterio); nela, nenhuma vaga abre ou
   // fecha e o deslize ao vivo não entra
-  const trocandoCriterio = useTrocaDeCriterio(secao, camadaDoVoo, criterio, f ? 0 : inicio);
+  const trocandoCriterio = useTrocaDeCriterio(secao, camadaDoVoo, criterio, inicio);
   const vista = useRef<{ agenda: typeof agenda; criterio: CriterioDaAgenda; filtro: boolean } | null>(null);
   const antes = vista.current;
   const mesmaVista = !!antes && antes.agenda.dias.length === agenda.dias.length && antes.agenda.dias[0].iso === agenda.dias[0].iso && antes.criterio === criterio && antes.filtro === filtro.ligado;
   const todos = (a: typeof agenda) => [...a.dias.flatMap((d) => d.cards), ...a.semData, ...a.anteriores.flatMap((d) => d.cards)].map((c) => c.r.id);
   const deslizam = new Set(trocandoCriterio ? [...todos(agenda), ...(antes ? todos(antes.agenda) : [])] : mesmaVista ? mudancasDaSemana(antes.agenda, agenda).moveram.map((m) => m.id) : []);
   const disposicao = [...agenda.dias.map((d) => d.cards), agenda.semData].map((cs) => cs.map((c) => c.r.id).join(',')).join('|');
-  useDeslize(secao, '.semana [data-card], .sem-data [data-card]', disposicao, mesmaVista);
-  // dois dedos no trackpad passam a semana, como as setas (#230); no celular, a faixa de dias é do dedo
-  useGestoDaSemana(secao, (n) => setDeslocamento((d) => d + n), { ligado: !celular && !aberto, sinal: '.coluna-corpo > *' });
+  useDeslize(secao, '.sanfona [data-card], .sem-data [data-card]', disposicao, mesmaVista);
+  // dois dedos no trackpad (e o dedo, no celular) passam a semana, como as setas (#230)
+  useGestoDaSemana(secao, (n) => setDeslocamento((d) => d + n), { ligado: !aberto, sinal: DA_SEMANA_NA_SANFONA });
   useLayoutEffect(() => {
     vista.current = { agenda, criterio, filtro: filtro.ligado };
   });
-  const card = (c: CardDaSemana) => (
+  const card: CardDaAgenda = (c, o) => (
     <CardNoTrello
       c={c}
       pe={peDoCard(c, criterio, agora)}
@@ -931,12 +924,13 @@ function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '
       tirar={() => tirar(c.r)}
       corrigirLiberacao={corrigir?.(c.r)}
       meuEmail={eu}
+      inerte={o?.inerte}
     />
   );
   const abas = <AbasDoCriterio criterio={criterio} mudar={mudarCriterio} />;
   // a pílula das prioridades (#285), a mesma de "sem designer" e "meus cards" das Produções
   const pilulaDasPrioridades = (
-    <PilulaDeFiltro ligado={filtro.ligado} n={resumo.comPrioridade} alternar={filtro.alternar}>
+    <PilulaDeFiltro ligado={filtro.ligado} n={s.comPrioridade} alternar={filtro.alternar}>
       prioridades
     </PilulaDeFiltro>
   );
@@ -944,7 +938,7 @@ function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '
     <section key={chave} className={`semana-avulsa ${chave === 'sem-data' ? 'sem-data' : ''}`} aria-label={titulo}>
       <h3>{titulo}</h3>
       <ul data-grade="">
-        <Vagas key={doFiltro} como="li" itens={cards} chave={(c) => c.r.id} deslizam={deslizam}>{card}</Vagas>
+        <Vagas key={doFiltro} como="li" itens={cards} chave={(c) => c.r.id} deslizam={deslizam}>{(c) => card(c)}</Vagas>
       </ul>
     </section>
   );
@@ -959,39 +953,41 @@ function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '
       Agenda
     </h2>
   );
-  // no celular: o título e o seletor de dois dias na primeira linha; o resumo dos dias à vista e o "voltar para hoje"
-  // (com o lugar guardado) na segunda. Tudo isso só muda quando a rolagem termina, e então conta até os valores novos.
-  const topoDoCelular = (f: FaixaDeDias) => {
-    const [k] = faixa.vista;
-    return (
-      <div className="secao-trello-topo">
-        {titulo}
-        <span className="semana-nav">
-          <button type="button" className="botao-icone" aria-label="Dia anterior" title="Dia anterior" disabled={k <= 0} onClick={() => faixa.andar(-1)}>
-              <Icone nome="voltar" tam={16} traco={2.2} />
-          </button>
-          <PeriodoQueConta isos={f.dias.map((d) => d.iso)} k={k} />
-          <button type="button" className="botao-icone" aria-label="Próximo dia" title="Próximo dia" disabled={k >= f.dias.length - 2} onClick={() => faixa.andar(1)}>
-            <Icone nome="direita" tam={16} traco={2.2} />
-          </button>
-        </span>
-        <span className="linha-criterio">{abas}</span>
-        <span className="secao-trello-conta">
-          <ResumoQueConta {...resumo} criterio={criterio} />
-          {pilulaDasPrioridades}
-          <VoltarParaHoje ver={k !== f.abre && k !== f.hoje} sentido={faixa.sentido} voltar={() => faixa.ir(f.abre)} />
-        </span>
-      </div>
-    );
-  };
-  // no computador: a mesma contagem do celular, para a semana inteira; o "voltar para hoje" abre a vaga entre os links
+  const resumo = <ResumoQueConta total={s.total} entregues={s.entregues} aEntregar={s.aEntregar} criterio={criterio} />;
+  // as setas e o período andam juntos: na agenda estreita, a linha quebra entre os links, nunca entre eles
+  const setas = (
+    <span className="semana-setas nav-do-tempo">
+      <button type="button" className="botao-icone" aria-label="Semana anterior" title="Semana anterior" onClick={() => setDeslocamento((n) => n - 1)}>
+        <Icone nome="voltar" tam={16} traco={2.2} />
+      </button>
+      <Periodo {...periodoNaContagem(eixo, contagem.de, contagem.para, contagem.p)} largura="suave" />
+      <button type="button" className="botao-icone" aria-label="Próxima semana" title="Próxima semana" onClick={() => setDeslocamento((n) => n + 1)}>
+        <Icone nome="direita" tam={16} traco={2.2} />
+      </button>
+    </span>
+  );
+  // no celular: o título e as setas na primeira linha; as abas; o resumo, a pílula e o "voltar para hoje" (com o lugar
+  // guardado); os "dias anteriores" no pé
+  const topoDoCelular = (
+    <div className="secao-trello-topo">
+      {titulo}
+      <span className="semana-nav">{setas}</span>
+      <span className="linha-criterio">{abas}</span>
+      <span className="secao-trello-conta">
+        {resumo}
+        {pilulaDasPrioridades}
+        <VoltarParaHoje ver={troca.mostrada !== 0} sentido={troca.sentido} voltar={() => setDeslocamento(0)} />
+      </span>
+    </div>
+  );
+  // no computador: o "voltar para hoje" abre a vaga entre os links
   const topoDoComputador = (
     <div className="secao-trello-topo">
       {titulo}
       <span className="linha-criterio">
         {abas}
         <span className="secao-trello-conta">
-          <ResumoQueConta total={s.total} entregues={s.entregues} aEntregar={s.aEntregar} criterio={criterio} />
+          {resumo}
           {pilulaDasPrioridades}
         </span>
       </span>
@@ -1002,49 +998,39 @@ function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '
         <ItemQueAbre key={doFiltro} ver={!!verDiasAnteriores} classe="ct-anteriores">
           {verDiasAnteriores}
         </ItemQueAbre>
-        {/* as setas e o período andam juntos: na agenda estreita, a linha quebra entre os links, nunca entre eles */}
-        <span className="semana-setas nav-do-tempo">
-          <button type="button" className="botao-icone" aria-label="Semana anterior" title="Semana anterior" onClick={() => setDeslocamento((n) => n - 1)}>
-            <Icone nome="voltar" tam={16} traco={2.2} />
-          </button>
-          <Periodo {...periodoNaContagem(eixo, contagem.de, contagem.para, contagem.p)} largura="suave" />
-          <button type="button" className="botao-icone" aria-label="Próxima semana" title="Próxima semana" onClick={() => setDeslocamento((n) => n + 1)}>
-            <Icone nome="direita" tam={16} traco={2.2} />
-          </button>
-        </span>
+        {setas}
       </span>
     </div>
   );
   return (
-    // a Agenda da fila fica sempre na forma reduzida (#285): o card só com a claquete e a bolinha da etapa; o resto, no
-    // card aberto
-    <section ref={secao} className={`secao-trello encolhida por-${criterio}`} aria-label="Agenda">
-      {f ? topoDoCelular(f) : topoDoComputador}
+    // a Agenda da fila fica sempre na forma reduzida (#285): o card só com a claquete, o designer e a bolinha da etapa;
+    // o resto, no card aberto
+    <section ref={secao} className={`secao-trello encolhida na-sanfona por-${criterio}`} aria-label="Agenda">
+      {celular ? topoDoCelular : topoDoComputador}
       {/* a busca da lupa vale para a agenda (#171): sem nenhum card com o termo, a agenda fica e diz, à mão */}
       {!!busca.trim() && !lista.length && <NadaNaBusca termo={busca} onde="na agenda" className="nada-na-agenda" />}
-      {/* #317: o filtro das prioridades sem nenhuma à vista: o aviso, no mesmo lugar, com o desligar */}
-      {filtro.ligado && resumo.comPrioridade === 0 && <NadaNoFiltro className="nada-na-agenda" frase={fraseDoFiltroQueEsconde({ semDesigner: false, meus: false, prioridades: true })} varios={false} desligar={filtro.desligar} />}
-      {/* no celular, cada dia é uma coluna da faixa; no computador, as sete colunas ficam no lugar quando a semana troca:
-          os números contam e as marcas do dia (o hoje circulado) se escrevem quando a contagem termina */}
-      <div className="semana" ref={f ? trilho : grade}>
-        {agenda.dias.map((d, i) => {
-          const hoje = d.marca === 'hoje' && (!!f || !contando);
-          return (
-            <section key={f ? d.iso : i} className={`coluna ${hoje ? 'hoje' : ''} ${d.fimDeSemana ? 'fim-de-semana' : ''}`} aria-label={`${d.diaDaSemana} ${d.numero}${d.marca ? `, ${d.marca}` : ''}`}>
-              {f ? <TopoDoDia d={d} /> : <TopoDoDia d={d} numero={Number(eixo.dia(inicioNaContagem + i).slice(8))} marcas={!contando} escrever />}
-              <ul className="coluna-corpo">
-                <Vagas key={`${d.iso}:${doFiltro}`} como="li" itens={d.cards} chave={(c) => c.r.id} deslizam={deslizam}>{card}</Vagas>
-                {!d.cards.length && <Vazio como="li" className="nada entra-suave">nada ainda</Vazio>}
-              </ul>
-            </section>
-          );
-        })}
+      {/* #317: o filtro das prioridades sem nenhuma na semana: o aviso, no mesmo lugar, com o desligar */}
+      {filtro.ligado && s.comPrioridade === 0 && <NadaNoFiltro className="nada-na-agenda" frase={fraseDoFiltroQueEsconde({ semDesigner: false, meus: false, prioridades: true })} varios={false} desligar={filtro.desligar} />}
+      <div className="agenda-sanfona" ref={grade}>
+        <SanfonaDaSemana
+          dias={dias}
+          aberto={diaAberto}
+          hoje={hoje}
+          peso={PESO_DO_DIA_ABERTO_NA_AGENDA}
+          rotulo="Dias da agenda"
+          escolher={setPedido}
+          conta={(d) => contaDoDiaDaAgenda(cardsDoDia(d).length)}
+          vazio="nada ainda"
+          alturaNaTela
+          corpoAberto={(d) => <DiaAbertoDaAgenda dia={d} hoje={hoje} cards={cardsDoDia(d)} card={card} deslizam={deslizam} chave={`${d}:${doFiltro}`} />}
+          corpoFechado={(d) => <DiaFechadoDaAgenda cards={cardsDoDia(d)} card={card} />}
+        />
       </div>
       {/* a faixa do sem data também fecha a vaga quando o último card dela sai (ou ganha data, ou o critério muda) */}
       <Vagas key={`sem-data:${doFiltro}`} itens={agenda.semData.length ? ['sem-data'] : []} chave={(k) => k}>{() => avulsa('sem data', agenda.semData, 'sem-data')}</Vagas>
       {/* no celular, os "dias anteriores" ficam no pé da agenda; o pé fecha a vaga quando fica vazio, mostrando o que tinha
           enquanto fecha (o filtro das prioridades, de estalo) */}
-      <Vagas key={`pe:${doFiltro}`} itens={f && verDiasAnteriores ? [{ k: 'pe', anteriores: verDiasAnteriores }] : []} chave={(x) => x.k}>
+      <Vagas key={`pe:${doFiltro}`} itens={celular && verDiasAnteriores ? [{ k: 'pe', anteriores: verDiasAnteriores }] : []} chave={(x) => x.k}>
         {(x) => (
           <div className="pe-agenda">
             <ItemQueAbre key={doFiltro} ver={!!x.anteriores} classe="ct-anteriores">
@@ -1053,13 +1039,16 @@ function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '
           </div>
         )}
       </Vagas>
-      {/* no computador, os dias anteriores abrem e fecham a vaga, como o "sem data" */}
-      {f ? verAnteriores && agenda.anteriores.map((d) => avulsa(d.titulo, d.cards, d.iso)) : <Vagas key={`anteriores:${doFiltro}`} itens={verAnteriores ? agenda.anteriores : []} chave={(d) => d.iso}>{(d) => avulsa(d.titulo, d.cards, d.iso)}</Vagas>}
+      {/* os dias anteriores abrem e fecham a vaga, como o "sem data" */}
+      <Vagas key={`anteriores:${doFiltro}`} itens={verAnteriores ? agenda.anteriores : []} chave={(d) => d.iso}>{(d) => avulsa(d.titulo, d.cards, d.iso)}</Vagas>
       {/* os fantasmas dos cards que saem da agenda à vista na troca de critério */}
       <div className="camada-voo" ref={camadaDoVoo} aria-hidden="true" />
     </section>
   );
 }
+
+/** O que sai e o que entra na troca de semana da sanfona (e acompanha o gesto): os cards e o vazio dos dias. */
+const DA_SEMANA_NA_SANFONA = '.agenda-dia-aberto > li, .agenda-fechado, .sanfona-fechado .sanfona-vazio';
 
 /** As frases do convite ao lado do título: as de hoje, menos a que repetiria o título "Fila em dia". */
 
