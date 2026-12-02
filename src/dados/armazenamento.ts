@@ -18,7 +18,7 @@ import type { AvisoDoHoje } from '../modelo/avisosDoHoje';
 import type { ArtesDoRoteiro } from '../modelo/artesDoRoteiro';
 import type { RascunhoGuardado } from '../modelo/pedidoAvulso';
 import { redatorNoTexto, sugestoesDoRedator, type RedatorDoHistorico } from '../modelo/redator';
-import { artesDoEnvio, artesUnicas, exportar, quantasAProduzir } from '../modelo/exportar';
+import { artesParaOCard, artesUnicas, exportar, quantasAProduzir } from '../modelo/exportar';
 import { manterAsDuas, substituirVersao } from '../modelo/versoes';
 import type { EventoDaLinha, ProducaoDaLinha } from '../modelo/linhaDoTempo';
 import type { Versao as VersaoDaChamada } from '../modelo/pauta';
@@ -991,7 +991,7 @@ export async function mandarParaTrello(roteiro: Roteiro, deNovo = false) {
   // continua lá). Cada arte leva a sua complexidade; o servidor calcula a maior das que vão ser produzidas para o card
   return pedir<{ estado: EnvioTrello['estado']; url?: string; avisos?: string[]; erro?: string }>(`/api/roteiros/${encodeURIComponent(roteiro.id)}/trello`, {
     method: 'POST',
-    body: JSON.stringify({ artes: artesDoEnvio(saida, roteiro.meta), texto: saida.texto.completo, deNovo }),
+    body: JSON.stringify({ artes: artesParaOCard(saida, roteiro.meta), texto: saida.texto.completo, deNovo }),
   });
 }
 
@@ -2042,6 +2042,8 @@ export interface ArteDoCard {
   fogo: 1 | 2 | 3;
   /** #340: a arte mudou no Trello (ou no card) e reescreveu o roteiro, e ninguém abriu o roteiro ainda */
   mudou?: MarcaDaArteMudada;
+  /** #372: a arte do pedido que não está no texto do roteiro ligado (a incluída pelo "+ arte"): a etiqueta "fora do texto" */
+  soNoCard?: boolean;
 }
 /** A marca da arte que mudou no Trello ou no card (#340): de onde, quem (o nome; null quando a fonte não diz), quando e
     o nome de antes. */

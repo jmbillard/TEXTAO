@@ -13,7 +13,7 @@ import { plural, semMovimento } from './util';
 import { Vagas } from './vagas';
 import './comentarios.css';
 import './conversaDoCard.css';
-import { CLASSE_DO_MUDOU, TEXTO_DO_MUDOU } from '../modelo/arteNoTexto';
+import { CLASSE_DO_MUDOU, CLASSE_FORA_DO_TEXTO, TEXTO_DO_MUDOU, TEXTO_FORA_DO_TEXTO } from '../modelo/arteNoTexto';
 
 /* A conversa do card aberto universal (#246; a alternativa C do protótipo): o balão do cabeçalho (o ícone, o número e
    a etiqueta "N novos") abre o painel de conversa ao lado do card (360 px no computador; no tablet, a metade direita; no
@@ -366,4 +366,13 @@ export function EtiquetaDeNovo({ texto, titulo, className = '' }: { texto: strin
  */
 export function EtiquetaMudou({ titulo, className = '' }: { titulo?: string; className?: string }) {
   return <EtiquetaDeNovo texto={TEXTO_DO_MUDOU} titulo={titulo} className={`${className ? `${className} ` : ''}${CLASSE_DO_MUDOU}`} />;
+}
+
+/**
+ * A etiqueta "fora do texto" (#372): a mesma peça da `EtiquetaMudou` (o balãozinho), no tom tingido das etiquetas (não
+ * é novidade nem erro): a arte do pedido que não está no texto do roteiro (o QR Code, a proposta da arte, incluídos
+ * pelo "+ arte"). Some quando a arte é marcada no texto.
+ */
+export function EtiquetaForaDoTexto({ className = '' }: { className?: string }) {
+  return <EtiquetaDeNovo texto={TEXTO_FORA_DO_TEXTO} titulo="A arte não está no texto do roteiro" className={`${className ? `${className} ` : ''}${CLASSE_FORA_DO_TEXTO}`} />;
 }

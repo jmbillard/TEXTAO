@@ -1314,6 +1314,16 @@ a marca "mudou no card"; no card aberto, deixa. A arte que não está no texto d
 na caixinha: "só no card: não está no roteiro" (#364).
 _Evitar_: sincronização, atualização das artes
 
+**Arte fora do texto** (#372):
+A arte que a equipe de arte produz sem estar no texto do roteiro (um QR Code para um site, uma
+proposta da arte), incluída pelo **"+ arte"** da lista da revisão (a mesma peça e o mesmo caminho do "+ arte" do card).
+É arte do pedido: vai ao checklist do Trello e à coluna das artes do Teable, e não é alteração. Leva a etiqueta **"fora do
+texto"** na lista da revisão e no card (também a incluída pelo card): é a arte do card que nenhuma arte do texto acha
+pela regra que acha a arte do card (o nome, o que ela já teve, a claramente mais parecida). Não some na releitura nem
+no reenvio e não pergunta "saiu do texto" (só sai do texto o que esteve nele); marcada no texto, a etiqueta sai. Na
+revisão sem Produção, fica guardada no roteiro e vai junto no envio que cria o card. Inclui quem inclui no card.
+_Evitar_: arte só no card, arte extra
+
 **Acerto do texto** (#337, #345, #367):
 A mudança no texto de uma arte que já estava certa: muda em todo lugar, sem marca, sem aviso e sem contar como
 alteração; fica só uma linha discreta no histórico e na linha do tempo ("acertou o texto da arte"). O contrário da

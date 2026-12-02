@@ -85,6 +85,12 @@ describe('versão nova de um roteiro', () => {
     expect(r.meta.revisar).toEqual(pendencias(exportar(r)));
   });
 
+  it('#372: substituir: as artes fora do texto incluídas na revisão da anterior continuam na nova, sem repetir', () => {
+    const anterior = roteiro('a', [['HOJE', '']], { artesForaDoTexto: ['QR CODE', 'PROPOSTA DA ARTE'] });
+    const { roteiro: r } = substituirVersao(roteiro('n', [['HOJE', '']], { substitui: 'a', artesForaDoTexto: ['qr code'] }), anterior);
+    expect(r.meta.artesForaDoTexto).toEqual(['qr code', 'PROPOSTA DA ARTE']);
+  });
+
   it('substituir: o editor que a nova já tem não é trocado', () => {
     const { roteiro: r } = substituirVersao(roteiro('n', [['HOJE', '']], { editor: 'Beltrano', substitui: 'a' }), roteiro('a', [['HOJE', '']], { editor: 'Fulano' }));
     expect(r.meta.editor).toBe('Beltrano');
