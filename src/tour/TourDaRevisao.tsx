@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CONVITE, FIM, aceita, comecar, PASSOS, passoAtual, pular, segura, seguir, terminar, type Acao, type IdDoPasso, type Tour } from './passos';
 import { ARTE_COMPLEXA, ARTE_QUE_JA_EXISTE, ID_DO_EXEMPLO } from './exemplo';
 import { NOME_DA_COMPLEXIDADE } from '../modelo/exportar';
+import { CAMPO_DO_REDATOR, LISTA_DE_REDATORES, REDATOR_ESCOLHIDO } from '../ui/redatorDaRevisao';
 
 /* O desenho do tour da revisão: o balão de papel com a anotação à mão, o laço à mão por fora do alvo, o véu leve no
    resto da tela e a seta, só quando cabe. Quem decide em que passo o tour está é a sequência (passos.ts); aqui fica só
@@ -59,9 +60,7 @@ interface Desenho {
 const conviteDeSoltar = () => document.querySelector('.convite-compacto, .fila-vazia');
 const fichaDoExemplo = () => document.querySelector(`.ficha[data-ancora="ficha:${ID_DO_EXEMPLO}"]`);
 // no editor do exemplo
-// o redator, nas informações da revisão (#240: o editor vem da Pauta)
-const CAMPO_DO_REDATOR = '.info-da-revisao .escolha-nome-valor[aria-label^="Redator"]';
-const LISTA_DE_REDATORES = '.info-da-revisao .escolha-nome-menu[aria-label="Escolher redator"]';
+// o redator, nas pessoas da claquete (#240, #343; os seletores seguem a peça, #411)
 const cartaoDasArtes = () => document.querySelector('ol.artes')?.closest('.cartao') ?? null;
 const linhaDaArte = (texto: string) => [...document.querySelectorAll('ol.artes li')].find((li) => li.querySelector('.txt')?.textContent === texto) ?? null;
 const fogoDaArteComplexa = () => linhaDaArte(ARTE_COMPLEXA)?.querySelector('.cx') ?? null;
@@ -98,7 +97,7 @@ const DESENHOS: Partial<Record<IdDoPasso, Desenho>> = {
     deixa: (el) => !!el.closest(`.pendencias-editor li .botao-texto, ${CAMPO_DO_REDATOR}, ${LISTA_DE_REDATORES}`),
     meio: () => !!document.querySelector(LISTA_DE_REDATORES),
     // escolhido, o redator vira a bolinha (#240)
-    feito: () => (document.querySelector('.info-da-revisao .ir-redator .cu-pessoa') ? 'escolher-redator' : null),
+    feito: () => (document.querySelector(REDATOR_ESCOLHIDO) ? 'escolher-redator' : null),
     esperaDepois: 500,
   },
   bolinha: {
