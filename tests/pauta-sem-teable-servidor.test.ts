@@ -141,3 +141,61 @@ describe('a carga inicial da pauta do Teable (#424)', () => {
     expect(textos(depois.linhas)).toEqual([`Rui Teixeira: Novela Sol ${diaMes(ONTEM)}`]);
   });
 });
+
+/* "Para escalar" (#424): as Produções sem dia, só para quem monta a pauta; levar para o dia e o editor põe a claquete no
+   rascunho e, com o dia publicado, na publicação também (sem publicar o resto do rascunho). */
+describe('"para escalar" na Pauta (#424)', () => {
+  type ParaEscalar = { claquetes: { claquete: string; producoes: string[] }[] };
+  const montar = async (chefe: (c: string, i?: RequestInit) => Promise<Response>) => {
+    await chefe(`/api/montar-pauta?dia=${AMANHA}`, { method: 'PUT', body: JSON.stringify({ posicoes: RASCUNHO }) });
+    await chefe(`/api/montar-pauta/publicar?dia=${AMANHA}`, { method: 'POST' });
+  };
+
+  it('lista as Produções sem dia; a que já está no dia não; só quem monta a pauta vê', async () => {
+    const { db, chefe, lia } = await subir();
+    porProducoes(db, [NOVELA, SHOW], { perto: hoje });
+    await montar(chefe);
+    const r = await chefe('/api/pauta/para-escalar');
+    expect(r.status).toBe(200);
+    expect(((await r.json()) as ParaEscalar).claquetes.map((c) => c.claquete)).toEqual([SHOW]);
+    expect((await lia('/api/pauta/para-escalar')).status).toBe(403);
+  });
+
+  it('levar para o dia e o editor põe a Produção na pauta publicada; ela sai do "para escalar"', async () => {
+    const { db, chefe, lia } = await subir();
+    porProducoes(db, [NOVELA, SHOW], { perto: hoje });
+    await montar(chefe);
+    // o rascunho mexido depois de publicar não vai junto
+    await chefe(`/api/montar-pauta?dia=${AMANHA}`, { method: 'PUT', body: JSON.stringify({ posicoes: [RASCUNHO[0], { ...RASCUNHO[1], editor: 'Gil Moura' }] }) });
+    const r = await chefe('/api/pauta/escalar', { method: 'POST', body: JSON.stringify({ claquete: SHOW, dia: AMANHA, editor: 'rui teixeira' }) });
+    expect(r.status).toBe(200);
+    expect(await r.json()).toMatchObject({ ok: true, publicado: true, editor: 'Rui Teixeira', demanda: { texto: SHOW } });
+    const dia = (await (await lia(`/api/pauta/dia?dia=${AMANHA}`)).json()) as Leitura;
+    expect(textos(dia.linhas)).toEqual([`Rui Teixeira: ${NOVELA} (AH)`, `Rui Teixeira: ${SHOW}`]);
+    expect(dia.editores).not.toContain('Gil Moura');
+    expect(((await (await chefe('/api/pauta/para-escalar')).json()) as ParaEscalar).claquetes).toEqual([]);
+    // o rascunho também tem a claquete, e o dia continua "alterado" (a troca do editor não foi publicada)
+    const montado = (await (await chefe(`/api/montar-pauta?dia=${AMANHA}`)).json()) as { estado: string; posicoes: { demandas: { texto: string }[] }[] };
+    expect(montado.posicoes[0].demandas.map((d) => d.texto)).toEqual([`${NOVELA} (AH)`, SHOW]);
+    expect(montado.estado).toBe('alterado');
+  });
+
+  it('o editor sem posição no dia é recusado; quem não monta a pauta não leva; a claquete sem Produção não entra', async () => {
+    const { db, chefe, lia } = await subir();
+    porProducoes(db, [NOVELA, SHOW], { perto: hoje });
+    await montar(chefe);
+    expect((await chefe('/api/pauta/escalar', { method: 'POST', body: JSON.stringify({ claquete: SHOW, dia: AMANHA, editor: 'Ninguém Escalado' }) })).status).toBe(409);
+    expect((await lia('/api/pauta/escalar', { method: 'POST', body: JSON.stringify({ claquete: SHOW, dia: AMANHA, editor: 'Rui Teixeira' }) })).status).toBe(403);
+    expect((await chefe('/api/pauta/escalar', { method: 'POST', body: JSON.stringify({ claquete: 'Sem Produção 9/12', dia: AMANHA, editor: 'Rui Teixeira' }) })).status).toBe(422);
+    expect((await chefe('/api/pauta/escalar', { method: 'POST', body: JSON.stringify({ claquete: SHOW, dia: 'ontem', editor: 'Rui Teixeira' }) })).status).toBe(400);
+  });
+
+  it('no dia sem publicação, a claquete fica no rascunho (publicado: false)', async () => {
+    const { db, chefe } = await subir();
+    porProducoes(db, [SHOW], { perto: hoje });
+    await chefe(`/api/montar-pauta?dia=${AMANHA}`, { method: 'PUT', body: JSON.stringify({ posicoes: RASCUNHO }) });
+    const r = await chefe('/api/pauta/escalar', { method: 'POST', body: JSON.stringify({ claquete: SHOW, dia: AMANHA, editor: 'Elis Furtado' }) });
+    expect(await r.json()).toMatchObject({ ok: true, publicado: false });
+    expect(((await (await chefe('/api/pauta/para-escalar')).json()) as ParaEscalar).claquetes).toEqual([]);
+  });
+});

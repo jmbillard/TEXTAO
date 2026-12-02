@@ -774,6 +774,23 @@ export function claquetesParaEscolher(producoes: readonly ProducaoNaPauta[], dia
   return lista.sort((a, b) => distancia(a) - distancia(b) || (b.entradaEm ?? '').localeCompare(a.entradaEm ?? '') || a.claquete.localeCompare(b.claquete, 'pt-BR'));
 }
 
+/** Quantos dias depois de entrar a Produção sem dia fica em "para escalar" (#424). */
+export const PARA_ESCALAR_DIAS = 14;
+
+/**
+ * "Para escalar" (#424, ADR 0013): as Produções sem dia na pauta, de onde quem monta a pauta as leva para o dia e o
+ * editor. As que entraram nos últimos PARA_ESCALAR_DIAS dias (sem a data de entrada, não entram), sem as arquivadas, uma
+ * por claquete (as praças juntas, como no Montar a pauta), na ordem do `claquetesParaEscolher` (a data da claquete mais
+ * perto de hoje primeiro). Sai a claquete em que alguma das Produções já tem dia (`comDia`: as que as linhas da pauta,
+ * o rascunho e o "Para distribuir" casam).
+ * @param comCard os ids das Produções com card no Trello
+ */
+export function paraEscalar(producoes: readonly ProducaoNaPauta[], hoje: string, semPraca: (chave: string) => string, { comCard = new Set<string>(), comDia = new Set<string>() }: { comCard?: ReadonlySet<string>; comDia?: ReadonlySet<string> } = {}): ClaqueteParaEscolher[] {
+  const desde = Date.parse(`${hoje}T12:00:00Z`) - PARA_ESCALAR_DIAS * DIA_MS;
+  const recentes = producoes.filter((p) => p.entradaEm && Date.parse(p.entradaEm) >= desde);
+  return claquetesParaEscolher(recentes, hoje, semPraca, { comCard, noDia: comDia });
+}
+
 const ORDEM_DA_ETAPA: Etapa[] = ['entrada', 'produzindo', 'entregue'];
 
 /** O resumo das Produções de uma claquete, para a célula: a etapa mais atrasada (Arquivada só quando todas estão),
