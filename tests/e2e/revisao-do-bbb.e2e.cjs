@@ -357,6 +357,16 @@ async function naRevisao(navegador, s, { tema, celular }) {
   assert.equal(await praca.count(), 1, `${onde}: o seletor da praça`);
   assert.equal(await claquete.locator('.pracas-c button[role="radio"]').count(), 0, `${onde}: sem as pílulas`);
   assert.match(await praca.innerText(), /G5/, `${onde}: mostra a praça escolhida`);
+  // #401: a pílula maior, mais fácil de ver e de tocar, sem cortar o nome
+  {
+    const m = await praca.locator('.escolha-no-balao').evaluate((b) => {
+      const v = b.querySelector('.escolha-no-balao-valor');
+      return { altura: b.getBoundingClientRect().height, fonte: parseFloat(getComputedStyle(b).fontSize), cortado: !!v && v.scrollWidth > v.clientWidth + 1 };
+    });
+    assert.ok(m.altura >= (celular ? 40 : 32), `${onde}: a praça com ${m.altura} px de altura`);
+    assert.ok(m.fonte >= 14, `${onde}: a praça com a letra de ${m.fonte} px`);
+    assert.equal(m.cortado, false, `${onde}: o nome da praça inteiro`);
+  }
   const cadastrar = claquete.locator('.atracao-c .botao-de-incluir');
   assert.equal(await cadastrar.count(), 1, `${onde}: o cadastrar é o BotaoDeIncluir`);
   assert.match(await cadastrar.innerText(), /^\+\s*cadastrar$/, `${onde}: "+ cadastrar"`);

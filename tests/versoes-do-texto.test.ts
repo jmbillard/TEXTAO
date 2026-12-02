@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fraseDaVersao, juntarNoTempo } from '../src/modelo/versoesDoTexto';
+import { fraseDaVersao, juntarNoTempo, semAsIguais } from '../src/modelo/versoesDoTexto';
 
 /* #345: as versões guardadas do texto viram eventos da linha do tempo da lateral da revisão. */
 
@@ -24,5 +24,19 @@ describe('juntar as versões aos eventos do card', () => {
     const card = [{ quando: '2026-12-01T12:00:00Z', texto: 'em produção' }, { quando: '2026-12-01T09:00:00Z', texto: 'chegou' }];
     const versoes = [{ quando: '2026-12-01T11:00:00Z', texto: 'Lia editou o texto' }, { quando: '2026-12-01T08:00:00Z', texto: 'Lia criou o texto' }];
     expect(juntarNoTempo(card, versoes).map((x) => x.texto)).toEqual(['em produção', 'Lia editou o texto', 'chegou', 'Lia criou o texto']);
+  });
+});
+
+describe('as versões iguais à anterior (#401)', () => {
+  it('a "editou o texto" com o texto igual ao da anterior sai; os marcos ficam', () => {
+    const l = [
+      { n: 1, motivo: 'criação', texto: 'UM' },
+      { n: 2, motivo: 'edição', texto: 'UM' },
+      { n: 3, motivo: 'edição', texto: 'DOIS' },
+      { n: 4, motivo: 'exportou', texto: 'DOIS' },
+      { n: 5, motivo: 'edição', texto: 'DOIS' },
+      { n: 6, motivo: 'edição', texto: 'UM' },
+    ];
+    expect(semAsIguais(l).map((v) => v.n)).toEqual([1, 3, 4, 6]);
   });
 });

@@ -211,7 +211,7 @@ describe('a linha do tempo da revisão (#371)', () => {
   });
 });
 
-describe('o eco (#390, #397): o mesmo evento da mesma pessoa no mesmo minuto, pelo PROMeiro e pelo aviso do Trello, aparece uma vez só', () => {
+describe('o eco (#390, #397, #399): o mesmo evento no mesmo minuto, pelo PROMeiro (ou o Padeiro) e pelo aviso do Trello, aparece uma vez só', () => {
   // o "pegou" que chega duas vezes (o PROMeiro e o aviso do Trello, segundos depois)
   const repetidos = [
     ev('designer-entrou', new Date(2026, 11, 3, 10, 2, 5).toISOString(), { depois: 'Rafael', quem: 'Rafael', origem: 'PROMeiro' }),
@@ -265,7 +265,32 @@ describe('o eco (#390, #397): o mesmo evento da mesma pessoa no mesmo minuto, pe
     expect(itens[0]).toMatchObject({ quando: no(5), doPROMeiro: true });
   });
 
+  it('a linha da automação do Trello leva a marca (#399), para a tela mostrar diferente', () => {
+    const itens = linhaDoTempoDoCard([ev('etiqueta', no(5), { campo: 'EM APROVAÇÃO', depois: 'posta', quem: 'automação do Trello', automacao: true }), voltou(30)]);
+    expect(itens.map((i) => [i.texto, !!i.automacao])).toEqual([
+      [expect.stringMatching(/^Lia /), false],
+      ['automação do Trello pôs a etiqueta EM APROVAÇÃO', true],
+    ]);
+  });
+
   it('o Padeiro não é o aviso do Trello: o mesmo evento pelo Padeiro e pelo PROMeiro aparece duas vezes', () => {
     expect(linhaDoTempoDoCard([voltou(5), voltou(6, { origem: 'Padeiro' })])).toHaveLength(2);
+  });
+
+  it('o eco do Padeiro (#399): o que a janela do After fez e o aviso do Trello devolveu aparece uma vez, com a linha do Padeiro', () => {
+    const itens = linhaDoTempoDoCard([voltou(5, { origem: 'Padeiro' }), voltou(7, { origem: undefined })]);
+    expect(itens).toHaveLength(1);
+    expect(itens[0]).toMatchObject({ quando: no(5), texto: expect.stringMatching(/^Lia /) });
+    expect(frasesDaLinhaDoTempo(producao(), [
+      ev('designer-entrou', no(5), { depois: 'Rafael', quem: 'Rafael', origem: 'Padeiro' }),
+      ev('designer-entrou', no(8), { depois: 'Rafael', quem: 'Rafael', origem: 'Trello' }),
+    ])).toEqual(['Rafael pegou 3/12 10h02']);
+  });
+
+  it('o eco com outro autor (#399): o Trello devolve com o dono do token, e junta como no servidor (ecoDoPROMeiro)', () => {
+    const itens = linhaDoTempoDoCard([voltou(5), voltou(6, { origem: undefined, quem: 'Dono do Token' })]);
+    expect(itens.map((i) => i.texto)).toEqual([expect.stringMatching(/^Lia /)]);
+    const doPadeiro = linhaDoTempoDoCard([voltou(5, { origem: 'Padeiro' }), voltou(6, { origem: 'Trello', quem: 'automação do Trello' })]);
+    expect(doPadeiro).toHaveLength(1);
   });
 });

@@ -178,3 +178,25 @@ export function turnoMaisProximo(inicio: string, turnos: readonly TurnoDaEscala[
   }
   return melhor?.turno ?? null;
 }
+
+/**
+ * O turno do editor pelo horário (#399), a mesma regra na Pauta sem escala e no colar da planilha: primeiro o turno da
+ * lista que contém a hora em que ele começa (do início, incluído, ao fim, excluído; a volta da meia-noite conta: 4h
+ * está na Madrugada das 22h às 6h). Com mais de um que contém, o que começou por último (21h está na Tarde, das 14h, e
+ * na Noite, das 20h: vale a Noite); no empate, o primeiro da lista. Nenhum contém: o de início mais próximo
+ * (turnoMaisProximo, #397). Só os turnos com nome e com o horário entendido; nenhum, null.
+ * @param inicio a hora em que o editor começa, "HH:MM"
+ */
+export function turnoDoHorario(inicio: string, turnos: readonly TurnoDaEscala[]): TurnoDaEscala | null {
+  const e = emMinutos(inicio);
+  let melhor: { turno: TurnoDaEscala; desde: number } | null = null;
+  for (const turno of turnos) {
+    const h = lerHorario(turno.horario);
+    if (!turno.nome || !horarioEntendido(h)) continue;
+    // há quanto tempo o turno começou, na volta do relógio
+    const desde = (e - emMinutos(h.inicio) + DIA_EM_MINUTOS) % DIA_EM_MINUTOS;
+    const duracao = h.minutos || DIA_EM_MINUTOS;
+    if (desde < duracao && (!melhor || desde < melhor.desde)) melhor = { turno, desde };
+  }
+  return melhor?.turno ?? turnoMaisProximo(inicio, turnos);
+}

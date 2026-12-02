@@ -94,15 +94,21 @@ describe('sem escala, pelos Turnos da edição (#392)', () => {
     expect(r.map((x) => [x.nome, x.horario])).toEqual([['Fechamento', '21:00–04:00']]);
   });
 
-  it('nenhum turno começa no horário: o de início mais próximo (#397); 21h na Noite (20h), 7h na Manhã (6h)', () => {
+  it('vale o turno que contém o horário (#399): sem escala, o editor das 4h cai na Madrugada (22h às 6h)', () => {
     const r = turnosDoDia(colunasDoDia([linha('A 1/12', 'Rita Fontes', t('21:00', '04:00')), linha('B 1/12', 'Gil Moura', t('07:00', '16:00')), linha('C 1/12', 'Ivo Lins', t('04:00', '12:00'))]), { dia: DIA, escala: [], turnos, voce: null });
     expect(r.map((x) => [x.nome, x.editores.map((c) => c.editor)])).toEqual([
-      ['Manhã', ['Gil Moura', 'Ivo Lins']],
+      ['Manhã', ['Gil Moura']],
       ['Noite', ['Rita Fontes']],
+      ['Madrugada', ['Ivo Lins']],
     ]);
   });
 
-  it('com os turnos da Configuração, o mais próximo entre eles', () => {
+  it('com mais de um turno que contém o horário, o que começou por último: 21h na Noite (20h), e não na Tarde (14h)', () => {
+    const r = turnosDoDia(colunasDoDia([linha('A 1/12', 'Rita Fontes', t('21:00', '04:00'))]), { dia: DIA, escala: [], turnos, voce: null });
+    expect(r.map((x) => x.nome)).toEqual(['Noite']);
+  });
+
+  it('com os turnos da Configuração, o que contém o horário', () => {
     const meus = [{ id: 'cedo', nome: 'Cedo', horario: '5h às 14h' }, { id: 'fechamento', nome: 'Fechamento', horario: '18h às 3h' }];
     const r = turnosDoDia(colunasDoDia([linha('A 1/12', 'Rita Fontes', t('21:00', '04:00')), linha('B 1/12', 'Gil Moura', t('09:00', '18:00'))]), { dia: DIA, escala: [], turnos: meus, voce: null });
     expect(r.map((x) => [x.nome, x.editores.map((c) => c.editor)])).toEqual([
@@ -111,12 +117,20 @@ describe('sem escala, pelos Turnos da edição (#392)', () => {
     ]);
   });
 
-  it('pelos de fábrica: 15h na Tarde (14h) e 19h na Noite (20h); com o mesmo nome, o mesmo cartão', () => {
+  it('o horário fora de todos os turnos: o de início mais próximo (#397)', () => {
+    const meus = [{ id: 'cedo', nome: 'Cedo', horario: '5h às 10h' }, { id: 'fechamento', nome: 'Fechamento', horario: '18h às 3h' }];
+    const r = turnosDoDia(colunasDoDia([linha('A 1/12', 'Rita Fontes', t('15:00', '23:00')), linha('B 1/12', 'Gil Moura', t('11:00', '20:00'))]), { dia: DIA, escala: [], turnos: meus, voce: null });
+    expect(r.map((x) => [x.nome, x.editores.map((c) => c.editor)])).toEqual([
+      ['Cedo', ['Gil Moura']],
+      ['Fechamento', ['Rita Fontes']],
+    ]);
+  });
+
+  it('pelos de fábrica: 15h na Tarde (14h às 23h) e 19h também, que a Tarde contém; com o mesmo nome, o mesmo cartão', () => {
     const r = turnosDoDia(colunasDoDia([...linhas, linha('Jogo Final 4/12', 'Davi Rocha', t('15:00', '23:00')), linha('Outra 1/12', 'Eva Nunes', t('19:00', '01:00'))]), { dia: DIA, escala: [], turnos, voce: null });
     expect(r.map((x) => [x.nome, x.editores.map((c) => c.editor)])).toEqual([
       ['Manhã', ['Ana Ribeiro']],
-      ['Tarde', ['Bruno Teixeira', 'Davi Rocha']],
-      ['Noite', ['Eva Nunes']],
+      ['Tarde', ['Bruno Teixeira', 'Davi Rocha', 'Eva Nunes']],
       ['Madrugada', ['Carla Duarte']],
     ]);
   });

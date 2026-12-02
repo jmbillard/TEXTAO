@@ -949,9 +949,21 @@ Duplicadas, também no celular, lida só quando o card (ou o caso) abre. Na late
 sempre, com e sem a Produção: os eventos do card, as versões do texto (no modo privado, também para quem revisa, sem o
 restaurar, #377) e o "chegou" do roteiro; aberta no computador e,
 no celular, recolhida como a do card, com o último evento. Os eventos vêm do aviso do Trello (com quem
-fez, o membro do Trello), do Padeiro e do próprio PROMeiro. Só o **eco** se junta (#390, #397, confirmado pelo usuário
-em 03/12): o mesmo evento (o tipo, o campo, o antes e o depois) da mesma pessoa no mesmo minuto, chegando pelo PROMeiro
-e de novo pelo aviso do Trello, aparece uma vez, com a linha do PROMeiro; cada eco junta com um evento só. As ações
+fez, o membro do Trello), do Padeiro e do próprio PROMeiro. Só o **eco** se junta (#390, #397, #399, confirmado pelo
+usuário em 03/12): o mesmo evento (o tipo, o campo, o antes e o depois) no mesmo minuto, feito pelo PROMeiro ou pelo
+Padeiro e chegando de novo pelo aviso do Trello, aparece uma vez, com a linha de quem fez aqui; o autor que vem do
+Trello não conta (o Trello devolve com o dono do token ou com a automação), como no servidor; cada eco junta com um
+evento só, e o PROMeiro e o Padeiro não são eco um do outro. A **autoria do Trello** (#399): a ação do Trello feita pelo
+membro dono do token ou por uma automação (o Butler) nunca mostra o nome do dono; mostra quem fez de verdade, quando o
+PROMeiro sabe (a mesma ação, o tipo, o campo e o valor, gravada pelo PROMeiro ou pelo Padeiro até um minuto antes ou
+depois; o due do card é o prazo), ou, senão, "automação do Trello", e o evento leva a marca de **automação** (para a
+tela mostrar diferente). São dois sinais, e qualquer um basta: o **app** que fez a ação (o Trello diz, no appCreator,
+quando foi o Butler ou outro app; o aviso e a recuperação guardam no evento) e o **membro dono do token**. O membro do
+token vem da configuração (TRELLO_MEMBRO_DO_TOKEN) ou, sem ela, do próprio token, na subida. A regra é da leitura: os
+eventos já gravados aparecem do mesmo jeito (os antigos, sem o app guardado, só pelo membro do token); vale na linha do
+tempo, nas Produções da API, no "marcada por" da janela do After, no "quem" das artes renomeadas no card e na lista de
+mudanças da API (com a marca da automação). Aprovado pelo usuário: o que o dono do token faz à mão também aparece
+como automação, e quando há uma pessoa real ela aparece sem a marca. As ações
 repetidas da própria pessoa aparecem todas (voltar, desfazer e voltar de novo são três linhas), e o que só o Trello
 mandou, também. Qualquer pessoa logada lê (é o trabalho que a
 equipe toda já vê no card do Trello), sem os ids do Trello; as Produções inteiras continuam só para administradores.
@@ -1221,7 +1233,8 @@ _Evitar_: filtro, ordenação
 
 **Acervo**:
 As artes que uma atração (ou um filme) já tem prontas, na tabela ARTES_acervo. A arte do roteiro que bate com o
-acervo vem riscada.
+acervo vem riscada. De onde ela veio (#401) é a claquete do vínculo da linha e quando: a entrega da produção dessa
+claquete (data_entrega de ARTE_producao) ou, sem ela, a criação da linha no acervo.
 _Evitar_: banco de artes, biblioteca
 
 **Acervo da atração**:
@@ -1654,12 +1667,12 @@ na **Configuração** (a seção "Turnos da edição", de quem tem a Escala da e
 e da Pauta, e cada **posição** pode ter o seu horário. O que passa da meia-noite (22–06) conta no dia em que começou. O bloco das 20h às 2h, sem nome na planilha, é a **noite** (confirmado por um
 produtor da edição, em 27/11/2026). O **turno de costume** é o que mais se repete na semana: é a ordem dos editores
 da semana na leitura da pauta. A **régua** do dia vai das 6h às 6h do dia seguinte: antes das 6h, "hoje" ainda é o dia anterior. Na Pauta
-(#378), os editores se agrupam pelo nome do turno da escala do dia. Sem escala (#392), o início do editor se casa com
-a lista dos Turnos da edição: vale o primeiro turno cujo horário padrão começa na mesma hora (quem começa às 22h cai na
-Madrugada, 22h às 6h, como na planilha). Quando nenhum começa nessa hora, vale o turno de início **mais próximo** no
-relógio (#397, confirmado pelo usuário em 03/12): 21h vai para a Noite (20h), 7h para a Manhã (6h), e 4h para a Manhã
-(6h, a 2h), e não para a Madrugada (22h, a 6h). No empate, o que já começou (21h fica a 1h da Noite e da Madrugada, e
-vai para a Noite). O **colar da planilha** usa a mesma regra para o bloco sem rótulo de turno, no lugar das faixas
+(#378), os editores se agrupam pelo nome do turno da escala do dia. Sem escala (#392, #399, pedido pelo usuário), o
+início do editor se casa com a lista dos Turnos da edição: vale primeiro o turno que **contém** a hora de início (do
+início do horário padrão, incluído, ao fim, excluído; a volta da meia-noite conta): quem começa às 4h cai na Madrugada
+(22h às 6h), e quem começa às 22h também. Com mais de um turno que contém a hora, vale o que começou por último (21h
+está na Tarde, das 14h, e na Noite, das 20h: vai para a Noite); no empate, o primeiro da lista. Só quando a hora não cai
+em nenhum turno vale o turno de início **mais próximo** no relógio (#397); no empate, o que já começou. O **colar da planilha** usa a mesma regra para o bloco sem rótulo de turno, no lugar das faixas
 fixas. Só sem nenhum turno com horário na lista vale o **período** fixo em que o turno começa: manhã (6h–12h), tarde
 (12h–18h), noite (18h–0h) e madrugada (0h–6h). Turnos com o mesmo nome são o mesmo cartão (confirmado pelo usuário em
 03/12). Não é o **turno da arte**.

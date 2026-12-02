@@ -161,6 +161,9 @@ async function naRevisao(navegador, s, { tema, celular }) {
   await p.locator('.vista-folha [data-vista="original"], .vista-folha button', { hasText: /Original/ }).first().click().catch(async () => p.locator('.vista-folha button').last().click());
   const baixar = p.locator('.folha.no-original .canto-da-folha .baixar-original');
   await baixar.waitFor({ timeout: 15000 });
+  // #401: a dica é o `title` de sempre, sem o balão escuro
+  assert.match((await baixar.getAttribute('title')) ?? '', /^Baixar o original · /, `${onde}: a dica do baixar no title`);
+  assert.equal(await baixar.locator('.dica').count(), 0, `${onde}: sem o balão escuro da dica`);
   await p.locator('.folha.no-original .docx-wrapper, .folha.no-original .visor-original').first().waitFor({ timeout: 20000 });
   // #393: o minimapa sai deslizando para a lateral (fica montado, escondido e inerte)
   await p.locator('.minimapa-roteiro').first().waitFor({ state: 'hidden', timeout: 3000 }).catch(() => {});

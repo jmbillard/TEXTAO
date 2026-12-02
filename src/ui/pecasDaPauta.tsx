@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { lerProducaoAberta, type ProducaoAberta as ProducaoAbertaLida } from '../dados/armazenamento';
 import { ProducaoAberta } from './ProducaoAberta';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
@@ -11,6 +11,7 @@ import { LER_ANDAMENTO_MS } from './fila';
 import { Icone } from './icones';
 import { dataPorExtenso } from './util';
 import { BalaoDeInfo } from './BalaoDeInfo';
+import { BalaoAoPassar } from './BalaoAoPassar';
 import { AteDoPeriodo, BolinhaDeEstado, tracoDe } from './pecas';
 import { dataDaClaquete } from '../modelo/vocabularios';
 import { NumeroQueConta, useEsmaeceAoMudar } from './topoDaAgenda';
@@ -292,71 +293,31 @@ export function IlhaDividida({ escala }: { escala: EscalaNaPauta | null | undefi
   );
 }
 
-/** O ⚑ com o número de avisos daquele editor naquele dia; o texto abre ao passar o mouse ou ao tocar. */
+/** O ⚑ com o número de avisos daquele editor naquele dia; o texto abre ao passar o mouse ou ao tocar (o `BalaoAoPassar`). */
 export function Avisos({ avisos, rotulo }: { avisos: LinhaDaPauta[]; rotulo: string }) {
-  const [aberto, setAberto] = useState(false);
-  const [fixo, setFixo] = useState(false);
-  const caixa = useRef<HTMLSpanElement>(null);
-  const botao = useRef<HTMLButtonElement>(null);
-  // o balão fica por cima da grade (que rola para o lado e cortaria o balão): preso à tela, embaixo do ⚑
-  const [onde, setOnde] = useState<{ top: number; left: number } | null>(null);
-  useLayoutEffect(() => {
-    const r = botao.current?.getBoundingClientRect();
-    setOnde(
-      aberto && r
-        ? {
-            top: r.bottom + 6,
-            left: Math.max(8, Math.min(r.left - 10, innerWidth - 268)),
-          }
-        : null,
-    );
-  }, [aberto]);
-  useEffect(() => {
-    if (!aberto) return;
-    const fechar = () => (setAberto(false), setFixo(false));
-    const fora = (e: PointerEvent) => {
-      if (!caixa.current?.contains(e.target as Node)) fechar();
-    };
-    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && fechar();
-    document.addEventListener('pointerdown', fora);
-    document.addEventListener('keydown', tecla);
-    // rolou a página ou a grade: o balão sairia do lugar
-    document.addEventListener('scroll', fechar, true);
-    return () => {
-      document.removeEventListener('pointerdown', fora);
-      document.removeEventListener('keydown', tecla);
-      document.removeEventListener('scroll', fechar, true);
-    };
-  }, [aberto]);
   const n = avisos.length;
   return (
-    <span className="pauta-avisos" ref={caixa} onMouseEnter={() => setAberto(true)} onMouseLeave={() => fixo || setAberto(false)}>
-      <button
-        ref={botao}
-        type="button"
-        className="pauta-aviso-botao"
-        aria-expanded={aberto}
-        aria-label={`${n} ${n === 1 ? 'aviso' : 'avisos'} para ${rotulo}`}
-        onClick={() => {
-          // o toque fixa o balão (no celular não há o passar do mouse); o segundo toque fecha
-          const abrir = !(aberto && fixo);
-          setAberto(abrir);
-          setFixo(abrir);
-        }}
-      >
-        <span aria-hidden="true">⚑</span> {n}
-      </button>
-      {aberto && onde && (
-        <span className="pauta-aviso-balao" role="tooltip" style={onde}>
+    <BalaoAoPassar
+      className="pauta-avisos"
+      classeDoBotao="pauta-aviso-botao"
+      classeDoBalao="pauta-aviso-balao"
+      rotulo={`${n} ${n === 1 ? 'aviso' : 'avisos'} para ${rotulo}`}
+      botao={
+        <>
+          <span aria-hidden="true">⚑</span> {n}
+        </>
+      }
+      balao={
+        <>
           <span className="pauta-aviso-titulo">{n === 1 ? 'aviso' : 'avisos'}</span>
           {avisos.map((a) => (
             <span key={a.id} className="pauta-aviso-texto">
               {a.texto}
             </span>
           ))}
-        </span>
-      )}
-    </span>
+        </>
+      }
+    />
   );
 }
 

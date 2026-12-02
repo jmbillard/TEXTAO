@@ -1,5 +1,5 @@
 import { analisarSonoras, ehLocucao, lerContexto, lerTimecodeSolto, RE_LINHA_LOC, textoDaLocucao, type ContextoSonora } from './sonora';
-import { nomesDosTipos, normalizarSubtipo, siglaDoTipo, tiposDaArte, SCHEMA_VERSION, type Meta, type NoJSON, type Pessoa, type Roteiro, type SubtipoArte, type TipoEtiqueta } from './tipos';
+import { nomesDosTipos, normalizarSubtipo, siglaDoTipo, tiposDaArte, SCHEMA_VERSION, type ArteDoAcervo, type Meta, type NoJSON, type Pessoa, type Roteiro, type SubtipoArte, type TipoEtiqueta } from './tipos';
 import { chaveDeArte } from './diferencas';
 import { contaAsProntas } from './alteracoes';
 import { enderecosNoTexto } from './marcaDaArte';
@@ -510,10 +510,28 @@ export interface ArtesForaDoCard {
   noTexto: number;
   /** as do checklist: a mesma conta de `quantasAProduzir` */
   aProduzir: number;
-  /** as que já existem, na ordem do texto: do acervo da atração (vieram riscadas sozinhas) ou marcadas ✓ na revisão */
-  jaExistem: { texto: string; deOnde: 'acervo' | 'marcada' }[];
+  /** as que já existem, na ordem do texto: do acervo da atração (vieram riscadas sozinhas) ou marcadas ✓ na revisão; a do
+      acervo, com a `origem` (#401) */
+  jaExistem: { texto: string; deOnde: 'acervo' | 'marcada'; origem?: OrigemDaArte }[];
   /** as marcadas ✕ (não produzir), na ordem do texto */
   naoProduzir: string[];
+}
+
+/** #401: de onde veio a arte do acervo, para o balão: a claquete em que foi pedida e, quando se sabe, quando a produção
+    dela foi entregue e desde quando ela está no acervo (ISO). */
+export interface OrigemDaArte {
+  claquete: string;
+  entregue?: string;
+  noAcervo?: string;
+}
+
+const diaMesEAno = (iso: string) => new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'America/Sao_Paulo' });
+
+/** O que o balão da arte do acervo diz (#401), uma linha por texto: a claquete de origem e quando ("entregue em
+    02/01/2026"; sem a entrega, "no acervo desde 04/03/2026"; sem data nenhuma, só a claquete). */
+export function textosDaOrigem(o: OrigemDaArte): string[] {
+  const quando = o.entregue ? `entregue em ${diaMesEAno(o.entregue)}` : o.noAcervo ? `no acervo desde ${diaMesEAno(o.noAcervo)}` : '';
+  return [o.claquete.trim() || 'sem a claquete de origem', quando].filter(Boolean);
 }
 
 /**
@@ -524,13 +542,19 @@ export interface ArtesForaDoCard {
 export function artesForaDoCard(saida: Saida, meta: Meta = saida.roteiro): ArtesForaDoCard {
   const fora = new Set(meta.naoProduzir ?? []);
   const produzir = new Set(meta.produzir ?? []);
-  const doAcervo = new Set((meta.jaExistem ?? []).map((a) => a.chave).filter((k) => !produzir.has(k)));
+  const doAcervo = new Map((meta.jaExistem ?? []).filter((a) => !produzir.has(a.chave)).map((a) => [a.chave, a] as const));
+  const origem = (a: ArteDoAcervo): OrigemDaArte => ({ claquete: a.claquete ?? '', ...(a.entregue ? { entregue: a.entregue } : {}), ...(a.noAcervo ? { noAcervo: a.noAcervo } : {}) });
   const unicas = artesUnicas(saida.artes);
   const envio = artesDoEnvio(saida, meta);
   return {
     noTexto: unicas.length,
     aProduzir: envio.filter((a) => !a.existe).length,
-    jaExistem: envio.filter((a) => a.existe).map((a) => ({ texto: a.texto, deOnde: doAcervo.has(chaveDeArte(a.texto)) ? 'acervo' : 'marcada' })),
+    jaExistem: envio
+      .filter((a) => a.existe)
+      .map((a) => {
+        const doA = doAcervo.get(chaveDeArte(a.texto));
+        return doA ? { texto: a.texto, deOnde: 'acervo' as const, origem: origem(doA) } : { texto: a.texto, deOnde: 'marcada' as const };
+      }),
     naoProduzir: unicas.filter((a) => fora.has(chaveDeArte(a.texto))).map((a) => a.texto),
   };
 }

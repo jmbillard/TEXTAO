@@ -51,11 +51,12 @@ import { LIMITE_DO_LOTE, POSTERES_POR_LOTE, ROTA_DOS_POSTERES, conferirPosteres,
 import { criarMudancas } from './mudancas.mjs';
 import { RECUPERACAO, ROTA_DO_AVISO, acoesDesde, assinaturaConfere, avisoLigado, estadoDoAviso, enderecoDoAviso, faltasDoAviso, garantirWebhook, lerCorpoDoAviso, listasDoQuadro, quadroDoAviso, segredoDoAviso } from './aviso-do-trello.mjs';
 import { eventosDoAviso, leituraDoAviso } from '../src/modelo/avisoDoTrello.ts';
+import { membroDoTokenDaConfiguracao } from '../src/modelo/autoriaDoTrello.ts';
 import { ehSessaoDaTarde } from './exibicao.mjs';
 // a chave da claquete é a do navegador (a mesma da "versão nova" na fila): o módulo é lido pelo Node sem os tipos
 import { chaveDaClaquete } from '../src/modelo/vocabularios.ts';
 import { MARCA_TODAS, pracasDaConfiguracao, pracasDoTrello, pracasParaONavegador, pracasRegistradas, semPracaNoComeco, semPracaNoFim } from '../src/modelo/pracas.ts';
-import { acertarNArtesUmaVez, artesComOEstado, contarArtes, espalhadasDoTexto, foraDoCardDoTexto, fogoNoNivel, itensDoTexto, versoesLidas } from './artes.mjs';
+import { acertarNArtesUmaVez, artesComOEstado, contarArtes, espalhadasDoTexto, foraDoCardDoTexto, fogoNoNivel, itensDoTexto, semAsIguais, textoDaVersao, versoesLidas } from './artes.mjs';
 import { completarAsPracasSemOpcao, conferirSecaoPracas, criarOpcoesDasNovas, lerOQuadro, lerQuadro, lerSecaoPracas, mudancasDaSecao, pracasSalvas, secaoDoPedido } from './configuracao-pracas.mjs';
 import { criarPessoas } from './configuracao-pessoas.mjs';
 import { TIPOS_COM_EMAIL, criarLigacaoDePessoas } from './ligacao-de-pessoas.mjs';
@@ -694,8 +695,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   };
   // o registro da aba Duplicadas (#66) é do SQLite: o mesmo em todas as gerações da configuração
   const registroDasDuplicadas = criarRegistroDasDuplicadas(db);
+  // #399: o membro do Trello dono do token (o id), da configuração ou do próprio token (descobrirOMembroDoToken)
+  let membroDoToken = { token: '', id: membroDoTokenDaConfiguracao(configuracao.valores()) || null };
   // as Produções (#86): o trabalho da arte com id próprio do PROMeiro, no SQLite
-  const producoes = criarProducoes(db);
+  const producoes = criarProducoes(db, { membroDoToken: () => membroDoToken.id });
   // #355: a pergunta de V2, o "já entrou hoje" e as Duplicadas leem primeiro as Produções (o Teable de reserva)
   const producoesLocais = criarProducoesLocais(db);
   // pegar e voltar para a Entrada pela tela de produções (#110): o Trello só escrito, a Produção na hora
@@ -868,6 +871,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const velha = geracao;
     geracao = montar(valores);
     ({ env, pracas, trello, acervo, vocabulario, pauta, cadastros, redatorProvavel, duplicadas } = geracao);
+    // o token ou o membro configurado trocou: o membro do token é outro (#399)
+    if (String(velha.env.TRELLO_TOKEN ?? '') !== String(env.TRELLO_TOKEN ?? '') || membroDoTokenDaConfiguracao(velha.env) !== membroDoTokenDaConfiguracao(env)) void descobrirOMembroDoToken();
     // o quadro trocou: o webhook vai para o novo (o do quadro antigo sai)
     if (String(velha.env.TRELLO_QUADRO ?? '').trim() !== String(env.TRELLO_QUADRO ?? '').trim()) void garantirOAviso();
     const filmesVelho = filmes.reconfigurar?.(env, { trello }) ?? null;
@@ -1756,11 +1761,39 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     })().finally(() => (garantindo = null));
     return garantindo;
   }
+  /**
+   * O membro do Trello dono do token (#399): quase tudo o que acontece no quadro é automação e chega no nome dele, e a
+   * linha do tempo mostra "automação do Trello" (src/modelo/autoriaDoTrello.ts). Vale o TRELLO_MEMBRO_DO_TOKEN da
+   * configuração; sem ele, o próprio token diz (members/me), na subida (depois do webhook) e quando o token troca. Sem o Trello, ou com ele
+   * fora, fica sem: os nomes aparecem como vieram (salvo a automação). Nunca lança.
+   */
+  let descobrindoOMembro = null;
+  function descobrirOMembroDoToken() {
+    descobrindoOMembro = (async () => {
+      const token = String(env.TRELLO_TOKEN ?? '');
+      const configurado = membroDoTokenDaConfiguracao(env);
+      if (configurado) return void (membroDoToken = { token, id: configurado });
+      if (membroDoToken.token === token && membroDoToken.id) return;
+      membroDoToken = { token, id: null };
+      // sem o aviso do Trello (ou sem o quadro), nenhuma ação do quadro chega: nada a perguntar
+      if (!avisoLigado(env) || !listasDoQuadro(env).quadro || !trello.config?.chave || !trello.config?.token || !trello.ler) return;
+      try {
+        const eu = await trello.ler('/members/me', { fields: 'id' });
+        const id = typeof eu?.id === 'string' ? eu.id.trim().slice(0, 100) : '';
+        if (id && String(env.TRELLO_TOKEN ?? '') === token) membroDoToken = { token, id };
+      } catch (e) {
+        console.warn(`[aviso do trello] não consegui saber o membro do token: ${e instanceof Error ? e.message : e}`);
+      }
+    })();
+    return descobrindoOMembro;
+  }
   let esperaDoWebhook = null;
   const avisoPronto = new Promise((ok) => {
     esperaDoWebhook = setTimeout(() => void garantirOAviso().then(ok), esperaDoAviso);
     esperaDoWebhook.unref?.();
   });
+  // depois do webhook, como a recuperação: na subida, o próprio token diz quem é o dono (#399)
+  const membroDoTokenPronto = avisoPronto.then(() => descobrirOMembroDoToken());
   // os avisos aceitos (e o que a recuperação leu) são processados um de cada vez, na ordem em que chegaram
   let filaDosAvisos = Promise.resolve();
   const naFilaDosAvisos = (f) => (filaDosAvisos = filaDosAvisos.then(f));
@@ -2063,7 +2096,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     // o roteiro como foi importado: é dele que sai o PDF do card (a revisão não entra no anexo)
     primeiraVersao: db.prepare('SELECT meta, doc FROM versoes WHERE roteiro_id = ? ORDER BY n ASC LIMIT 1'),
     novaVersao: db.prepare('INSERT INTO versoes (roteiro_id, n, criado_em, por_email, por_nome, motivo, meta, doc) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'),
-    versoes: db.prepare('SELECT n, criado_em, por_email, por_nome, motivo FROM versoes WHERE roteiro_id = ? ORDER BY n DESC LIMIT 200'),
+    // as últimas 200, com o texto, em ordem crescente (#401: a lista compara cada uma com a anterior)
+    versoesComTexto: db.prepare('SELECT * FROM (SELECT n, criado_em, por_email, por_nome, motivo, meta, doc FROM versoes WHERE roteiro_id = ? ORDER BY n DESC LIMIT 201) ORDER BY n ASC'),
     versao: db.prepare('SELECT * FROM versoes WHERE roteiro_id = ? AND n = ?'),
     // o Enviar (#194): a cópia do último envio na fila, as fotos dos envios e o escrito que passa a enviado
     copiaDoEscrito: db.prepare('SELECT id, meta, doc FROM roteiros WHERE escrito_de = ? ORDER BY criado_em DESC LIMIT 1'),
@@ -2879,11 +2913,22 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     ...(l.dono_email === eu.email ? { compartilhadoCom: q.compartilhadoCom.all(l.id).map((c) => ({ email: c.email, editar: !!c.pode_editar })) } : {}),
   });
 
+  /** O texto corrido de uma versão guardada (o JSON da meta e do doc), o mesmo que o "ver" compara; null se não lê. */
+  function textoGuardado(meta, doc) {
+    try {
+      return textoDaVersao(JSON.parse(meta), JSON.parse(doc));
+    } catch {
+      return null;
+    }
+  }
+
   /** Guarda uma versão quando faz sentido: a primeira, a cada 5 min de edição, ou num marco (exportou, restaurou). */
   function versionar(id, eu, meta, doc, motivo, agora) {
     const ultima = q.ultimaVersao.get(id);
     if (ultima && ultima.meta === meta && ultima.doc === doc) return;
     if (ultima && !motivo && Date.parse(agora) - Date.parse(ultima.criado_em) < INTERVALO_VERSAO_MS) return;
+    // #401: a edição que não muda o texto (a meta que o app preenche sozinho, a marca de uma arte) não vira versão
+    if (ultima && !motivo && textoGuardado(ultima.meta, ultima.doc) === textoGuardado(meta, doc)) return;
     q.novaVersao.run(id, (ultima?.n ?? 0) + 1, agora, eu.email, eu.nome, motivo || (ultima ? 'edição' : 'criação'), meta, doc);
   }
 
@@ -7115,8 +7160,12 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // (pode editar o roteiro), que vê as versões na linha do tempo (o restaurar continua do dono)
       if (!atual || !(atual.escrito ? podeLer : meu || aberto || podeEditar)) return json(res, 404, { erro: 'Roteiro não encontrado.' });
       if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
-      if (!nVersao)
-        return json(res, 200, q.versoes.all(id).map((v) => ({ n: v.n, criadoEm: v.criado_em, por: { nome: v.por_nome, email: v.por_email }, motivo: v.motivo })));
+      if (!nVersao) {
+        // #401: a "editou o texto" já gravada com o texto igual ao da anterior sai da lista (continua guardada)
+        const lidas = q.versoesComTexto.all(id).map((v) => ({ ...v, texto: textoGuardado(v.meta, v.doc) ?? `#${v.n}` }));
+        // a 201ª (a mais antiga) só serve de comparação para a seguinte
+        return json(res, 200, semAsIguais(lidas).filter((v) => lidas.length <= 200 || v !== lidas[0]).reverse().map((v) => ({ n: v.n, criadoEm: v.criado_em, por: { nome: v.por_nome, email: v.por_email }, motivo: v.motivo })));
+      }
       const v = q.versao.get(id, Number(nVersao));
       if (!v) return json(res, 404, { erro: 'Versão não encontrada.' });
       return json(res, 200, { n: v.n, criadoEm: v.criado_em, meta: JSON.parse(v.meta), doc: JSON.parse(v.doc) });
@@ -8396,6 +8445,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   app.verificarPessoas = verificarPessoas;
   /** A primeira conferência do webhook do quadro (#87), e conferir de novo; a fila dos avisos aceitos (os testes esperam). */
   app.avisoPronto = avisoPronto;
+  /** O membro do token descoberto na subida (#399). */
+  app.membroDoTokenPronto = membroDoTokenPronto;
   app.garantirOAviso = garantirOAviso;
   app.avisosEmDia = () => filaDosAvisos;
   /** A primeira recuperação do que faltou (#88), e recuperar de novo. */

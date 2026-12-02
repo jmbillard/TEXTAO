@@ -1,0 +1,10 @@
+/* O balão que abre ao passar o mouse ou ao tocar (#401, o dos avisos ⚑ da Pauta): por cima de tudo, embaixo do botão. */
+.balao-ao-passar-caixa { position: relative; display: inline-flex; min-width: 0; max-width: 100%; }
+.balao-ao-passar {
+  position: fixed; z-index: 30; width: max-content; max-width: min(280px, calc(100vw - 32px));
+  display: flex; flex-direction: column; gap: 5px; padding: 10px 13px 12px; border-radius: 12px;
+  background: var(--papel); box-shadow: var(--sombra-menu); color: var(--tinta); font: 400 13.5px/1.4 var(--sans);
+  overflow-wrap: anywhere; animation: balao-ao-passar 0.18s var(--suave);
+}
+@keyframes balao-ao-passar { from { opacity: 0; transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .balao-ao-passar { animation: none; } }

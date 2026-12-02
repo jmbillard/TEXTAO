@@ -20,6 +20,8 @@ const { artesDoEnvio, artesForaDoCard, exportar, quantasAProduzir, subirComplexi
 const { metaVazia } = await import('../src/modelo/tipos.ts');
 const { artesDoRoteiro } = await import('../src/modelo/artesDoRoteiro.ts');
 const { versoesDoRoteiro } = await import('../src/modelo/versoesDoRoteiro.ts');
+// #401: o texto de cada versão guardada e as "editou o texto" iguais à anterior (depois do gancho: o módulo importa o exportar)
+export const { semAsIguais, textoDaVersao } = await import('../src/modelo/versoesDoTexto.ts');
 const { diaEmSaoPaulo } = await import('../src/modelo/pauta.ts');
 
 /** O clique no fogo da arte (BAIXA → MÉDIA → ALTA → BAIXA), pela regra do editor (#147: a janela do After também). */

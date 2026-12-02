@@ -14,7 +14,7 @@ import { TIPOS_DE_ILHA, emOrdem, reconhecerIlha, rotuloDaIlha, salaDaIlha, salaD
 import { continua } from './frasePartida.ts';
 import { tipoDaLinha } from './pauta.ts';
 import { nomeComparavel, umaLetraDeDiferenca } from './ligarPeloNome.ts';
-import { turnoMaisProximo } from './turnos.ts';
+import { turnoDoHorario } from './turnos.ts';
 
 /** O que a regra precisa saber do dia: os turnos, os editores (com os apelidos) e as ilhas cadastradas. */
 export interface ContextoDoColado {
@@ -106,10 +106,10 @@ function turnoDoRotulo(linha: readonly string[], turnos: readonly TurnoDaEscala[
   return turnos.find((t) => nomeComparavel(t.nome) === alvo || nomeComparavel(t.id) === alvo)?.id ?? null;
 }
 
-/** O turno pelo início do horário, entre os do dia: o que começa nessa hora ou o de início mais próximo, a mesma regra
-    da Pauta sem escala (turnoMaisProximo, #397), no lugar das faixas fixas. */
-function turnoDoHorario(inicio: string, turnos: readonly TurnoDaEscala[]): IdDoTurno | null {
-  return turnoMaisProximo(inicio, turnos)?.id ?? null;
+/** O turno pelo início do horário, entre os do dia: o que contém essa hora ou, nenhum, o de início mais próximo, a
+    mesma regra da Pauta sem escala (turnoDoHorario, #397, #399), no lugar das faixas fixas. */
+function idDoTurnoDoHorario(inicio: string, turnos: readonly TurnoDaEscala[]): IdDoTurno | null {
+  return turnoDoHorario(inicio, turnos)?.id ?? null;
 }
 
 /** A data da aba: a primeira dd/mm/aaaa das primeiras linhas. */
@@ -328,7 +328,7 @@ function lerBloco(id: string, b: { rotulo: IdDoTurno | null; ilha: string; nome:
     notas.push(`sem rótulo de turno, das ${Number(inicio.slice(0, 2))}h: lido como ${noite.nome}`);
   }
   if (!turno) {
-    turno = (inicio && turnoDoHorario(inicio, ctx.turnos)) || ctx.turnos[0]?.id || 'manha';
+    turno = (inicio && idDoTurnoDoHorario(inicio, ctx.turnos)) || ctx.turnos[0]?.id || 'manha';
     notas.push(`sem rótulo de turno: lido como ${ctx.turnos.find((t) => t.id === turno)?.nome ?? turno}${inicio ? ' pelo horário' : ''}`);
   }
   return { id, turno, editor, ilha: { escrito: b.ilha, id: ilha.id }, horario, ausencia, demandas, avisos: avisos.map((a) => a.texto), notas };

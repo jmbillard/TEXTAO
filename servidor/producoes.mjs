@@ -31,6 +31,7 @@
 import { randomUUID } from 'node:crypto';
 import { ETAPAS, producaoDaLinha } from '../src/modelo/producao.ts';
 import { etapaPeloCard } from '../src/modelo/avisoDoTrello.ts';
+import { autoriaDosEventos } from '../src/modelo/autoriaDoTrello.ts';
 import { ignorarCard } from '../src/modelo/ignorarCard.ts';
 import { normalizarPraca, pracasRegistradas, reconhecerPraca } from '../src/modelo/pracas.ts';
 import { nomeComparavel } from '../src/modelo/ligarPeloNome.ts';
@@ -123,6 +124,8 @@ export function criarTabelaDasProducoes(db) {
   // as ações da janela do After (#147): o identificador da ação do Padeiro que gravou o evento (o mesmo nos eventos de
   // uma ação, com o quem_id da chave), para o desfazer achar a última; vazio nos outros
   if (!tem('eventos', 'acao_do_padeiro')) db.exec('ALTER TABLE eventos ADD COLUMN acao_do_padeiro TEXT');
+  // #399: o app do Trello que fez a ação (o appCreator: o Butler ou outro app), o sinal da automação; vazio nos outros
+  if (!tem('eventos', 'app_do_trello')) db.exec('ALTER TABLE eventos ADD COLUMN app_do_trello TEXT');
   // o card aberto da tela de produções (#160): o que o PROMeiro muda e que vale sobre a produção da arte (a releitura do
   // Teable não apaga): a atração escolhida (null: a de sempre, do Roteiro, do filme ou da claquete; '': desligada), o
   // prazo (#222: o instante ISO, com dia e hora; null: sem prazo, e a exibição nunca é prazo) e as artes apagadas e incluídas (os itens do checklist, em JSON)
@@ -416,7 +419,7 @@ export const DA_TELA = `SELECT p.id, p.claquete, p.praca, p.etapa, p.complexidad
   FROM producoes p LEFT JOIN roteiros r ON r.id = p.roteiro_id`;
 
 /** O evento como a API mostra. */
-const doEvento = (e) => ({ tipo: e.tipo, ...(e.campo ? { campo: e.campo } : {}), antes: e.antes ?? null, depois: e.depois ?? null, quem: e.quem_id ? { id: e.quem_id, nome: e.quem_nome ?? '' } : null, quando: e.quando, acao: e.trello_acao ?? null, ...(e.origem ? { origem: e.origem } : {}), ...(e.de_onde ? { deOnde: e.de_onde } : {}), ...(e.tipo_da_mudanca ? { tipoDaMudanca: e.tipo_da_mudanca } : {}), ...(e.desfaz ? { desfez: true } : {}) });
+const doEvento = (e) => ({ tipo: e.tipo, ...(e.campo ? { campo: e.campo } : {}), antes: e.antes ?? null, depois: e.depois ?? null, quem: e.quem_id ? { id: e.quem_id, nome: e.quem_nome ?? '' } : null, quando: e.quando, acao: e.trello_acao ?? null, ...(e.origem ? { origem: e.origem } : {}), ...(e.de_onde ? { deOnde: e.de_onde } : {}), ...(e.tipo_da_mudanca ? { tipoDaMudanca: e.tipo_da_mudanca } : {}), ...(e.desfaz ? { desfez: true } : {}), ...(e.app_do_trello ? { app: e.app_do_trello } : {}) });
 
 /** As artes do checklist da Produção (#111, #113): os itens da coluna de artes, cada um uma vez e na ordem, e se já
     estão nas artes marcadas, comparados sem caixa, acento e pontuação. */
@@ -540,7 +543,12 @@ const daLinha = (l) => ({
  * @returns vazia (nenhuma Produção guardada?), carregar (a carga inicial, uma por vez), contagem (por etapa, para
  *   conferir) e buscar (pelo card ou pelo registro do Teable)
  */
-export function criarProducoes(db) {
+/**
+ * @param db o SQLite
+ * @param membroDoToken () => o id do membro do Trello dono do token (#399: a ação dele e a da automação aparecem como
+ *   "automação do Trello", ou com quem fez de verdade); null enquanto não se sabe
+ */
+export function criarProducoes(db, { membroDoToken = () => null } = {}) {
   criarTabelaDasProducoes(db);
   const q = {
     total: db.prepare('SELECT COUNT(*) AS n FROM producoes'),
@@ -634,7 +642,7 @@ export function criarProducoes(db) {
       "SELECT e.id, e.producao_id, e.depois, e.quem_id, e.quem_nome, e.quando FROM eventos e JOIN producoes p ON p.id = e.producao_id WHERE e.tipo = 'arte-incluida' AND e.quando >= ? AND e.desfaz IS NULL AND p.arquivada = 0 AND p.apagada IS NULL ORDER BY e.quando, e.anotado_em",
     ),
     // as mudanças do card depois de um instante (#271, a marca "mudou" do Hoje), pelo instante em que o PROMeiro soube
-    mudancasDepoisDe: db.prepare('SELECT producao_id, tipo, quem_id, quem_nome, anotado_em FROM eventos WHERE producao_id = ? AND anotado_em > ? ORDER BY anotado_em'),
+    mudancasDepoisDe: db.prepare('SELECT * FROM eventos WHERE producao_id = ? AND anotado_em > ? ORDER BY anotado_em'),
     temAcao: db.prepare('SELECT 1 FROM eventos WHERE trello_acao = ?'),
     // o card pode ter mais de uma Produção (linhas repetidas na produção da arte): vale a mais recente
     daUltimaDoCard: db.prepare('SELECT id FROM producoes WHERE card_id = ? ORDER BY COALESCE(entrada_em, criada_em) DESC, criada_em DESC LIMIT 1'),
@@ -662,6 +670,7 @@ export function criarProducoes(db) {
       `INSERT INTO eventos (id, producao_id, tipo, campo, antes, depois, quem_id, quem_nome, quando, origem, anotado_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ),
     // a mudança de arte (#338): com de onde veio e o tipo
+    marcarOApp: db.prepare('UPDATE eventos SET app_do_trello = ? WHERE id = ?'),
     anotarAMudanca: db.prepare(
       `INSERT INTO eventos (id, producao_id, tipo, campo, antes, depois, quem_id, quem_nome, quando, origem, de_onde, tipo_da_mudanca, desfaz, anotado_em) VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ),
@@ -672,7 +681,8 @@ export function criarProducoes(db) {
     mudarArtesMudadas: db.prepare('UPDATE producoes SET artes_mudadas = ? WHERE id = ?'),
     mudarSoOTextoVisto: db.prepare('UPDATE producoes SET texto_visto = ? WHERE id = ?'),
     // os nomes que as artes do card já tiveram e a hora da última mudança de cada uma (#338)
-    nomesDasArtes: db.prepare("SELECT tipo, antes, depois, quando, de_onde, quem_nome FROM eventos WHERE producao_id = ? AND tipo IN ('arte-renomeada', 'arte-incluida') AND desfaz IS NULL ORDER BY quando, anotado_em"),
+    // #399: com o quem_id, a origem e o app, para a autoria do Trello
+    nomesDasArtes: db.prepare("SELECT tipo, campo, antes, depois, quando, de_onde, quem_id, quem_nome, origem, app_do_trello FROM eventos WHERE producao_id = ? AND tipo IN ('arte-renomeada', 'arte-incluida') AND desfaz IS NULL ORDER BY quando, anotado_em"),
     // o Teable acompanhou (#338): a coluna das artes passa a ser a lista de agora, sem as renomeadas e as incluídas
     artesAcompanhadas: db.prepare("UPDATE producoes SET artes = ?, artes_quantidade = ?, artes_renomeadas = '{}', artes_novas = ?, atualizada_em = ? WHERE id = ?"),
     // as Produções do Roteiro (#338: a edição do texto chega na hora) e o reenvio que passa o Roteiro para a cópia nova
@@ -697,7 +707,7 @@ export function criarProducoes(db) {
       `INSERT INTO producoes (id, claquete, praca, etapa, card_id, entrada_em, arquivada, criada_em, atualizada_em) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)`,
     ),
     anotar: db.prepare(
-      `INSERT INTO eventos (id, producao_id, tipo, campo, antes, depois, quem_id, quem_nome, quando, trello_acao, anotado_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO eventos (id, producao_id, tipo, campo, antes, depois, quem_id, quem_nome, quando, trello_acao, anotado_em, app_do_trello) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (trello_acao) DO NOTHING`,
     ),
     mudarEtapa: db.prepare(
@@ -731,7 +741,7 @@ export function criarProducoes(db) {
     metaDoRoteiro: db.prepare('SELECT meta FROM roteiros WHERE id = ?'),
     // #255: as artes que a entrega pela janela do After marcou (o desfazer devolve)
     marcasDaAcao: db.prepare("SELECT depois FROM eventos WHERE producao_id = ? AND quem_id = ? AND acao_do_padeiro = ? AND tipo = 'arte-marcada' ORDER BY anotado_em"),
-    marcadasDe: db.prepare("SELECT depois, quem_nome, quando FROM eventos WHERE producao_id = ? AND tipo = 'arte-marcada' ORDER BY quando, anotado_em"),
+    marcadasDe: db.prepare("SELECT * FROM eventos WHERE producao_id = ? AND tipo = 'arte-marcada' ORDER BY quando, anotado_em"),
     /* ---------- os cards de filme (#239) ---------- */
     // #365: a Produção comum cujo card ganhou a etiqueta dos Filmes vira card de filme
     virarCardDeFilme: db.prepare('UPDATE producoes SET card_de_filme = 1, atualizada_em = ? WHERE id = ? AND card_de_filme = 0 AND teable_registro IS NULL'),
@@ -999,7 +1009,7 @@ export function criarProducoes(db) {
     if (etapa === agora.etapa) return 0;
     const daEtapa = { ...ev, tipo: 'etapa', campo: null, antes: agora.etapa, depois: etapa, acao: `${ev.acao}:etapa` };
     if (atrasado(id, daEtapa)) return 0;
-    const n = Number(q.anotar.run(randomUUID(), id, 'etapa', null, agora.etapa, etapa, ev.quem?.id ?? null, ev.quem?.nome ?? null, ev.quando, daEtapa.acao, em).changes ?? 0);
+    const n = Number(q.anotar.run(randomUUID(), id, 'etapa', null, agora.etapa, etapa, ev.quem?.id ?? null, ev.quem?.nome ?? null, ev.quando, daEtapa.acao, em, ev.app ?? null).changes ?? 0);
     if (n) mudarAProducao(id, daEtapa, em, []);
     return n;
   }
@@ -1095,7 +1105,7 @@ export function criarProducoes(db) {
           r.repetidos++;
           continue;
         }
-        q.anotar.run(randomUUID(), id, ev.tipo, ev.campo ?? null, ev.antes ?? null, ev.depois ?? null, ev.quem?.id ?? null, ev.quem?.nome ?? null, ev.quando, ev.acao, em);
+        q.anotar.run(randomUUID(), id, ev.tipo, ev.campo ?? null, ev.antes ?? null, ev.depois ?? null, ev.quem?.id ?? null, ev.quem?.nome ?? null, ev.quando, ev.acao, em, ev.app ?? null);
         r.anotados++;
         // o card apagado no Trello (#297): a marca, de qualquer jeito (não há volta pelo Trello)
         if (ev.tipo === 'fora-do-trello') q.mudarForaDoTrello.run(JSON.stringify({ como: ev.depois || 'apagado', em }), id);
@@ -1132,7 +1142,10 @@ export function criarProducoes(db) {
         const quando = quandoDe(ev);
         const vale = ev.tipo === 'arte-renomeada' || !atrasado(id, { ...ev, quando });
         const quem = quemDe(ev);
-        q.anotarAMudanca.run(randomUUID(), id, ev.tipo, ev.antes ?? null, ev.depois ?? null, quem.id, quem.nome, quando, ORIGEM_TRELLO, DE_ONDE.trello, null, null, em);
+        const idDoEvento = randomUUID();
+        q.anotarAMudanca.run(idDoEvento, id, ev.tipo, ev.antes ?? null, ev.depois ?? null, quem.id, quem.nome, quando, ORIGEM_TRELLO, DE_ONDE.trello, null, null, em);
+        // #399: o app do Trello que fez (o Butler), o sinal da automação
+        if (quem.app) q.marcarOApp.run(String(quem.app), idDoEvento);
         if (vale) {
           mudarAProducao(id, { ...ev, quando }, em, []);
           mudaram++;
@@ -1237,7 +1250,10 @@ export function criarProducoes(db) {
     const l = q.doId.get(id);
     if (!l) return [];
     const k = chaveDeArte;
-    const eventos = q.nomesDasArtes.all(id).filter((e) => e.tipo === 'arte-renomeada' && e.antes && e.depois);
+    // #399: quem mudou pela autoria do Trello (o dono do token e o app são a automação, ou quem fez de verdade)
+    const todos = q.nomesDasArtes.all(id);
+    const autoria = comAutoria(todos.map(doEvento));
+    const eventos = todos.map((e, i) => ({ ...e, quem_nome: autoria[i].quem?.nome ?? e.quem_nome })).filter((e) => e.tipo === 'arte-renomeada' && e.antes && e.depois);
     const valem = artesQueValem(l);
     const out = [];
     eventos.forEach((e, i) => {
@@ -1569,7 +1585,8 @@ export function criarProducoes(db) {
       // meta ilegível: as artes ficam sem o fogo
     }
     const ultima = new Map();
-    for (const e of q.marcadasDe.all(p.id)) ultima.set(chaveDeArte(String(e.depois ?? '')), { por: e.quem_nome ?? '', em: e.quando });
+    // #399: quem marcou pela autoria do Trello (a marca do membro do token é a da automação, ou a de quem fez de verdade)
+    for (const e of comAutoria(q.marcadasDe.all(p.id).map(doEvento))) ultima.set(chaveDeArte(String(e.depois ?? '')), { por: e.quem?.nome ?? '', em: e.quando });
     const artes = artesFeitas(p).map((a) => {
       const vezes = a.feita ? [a.nome, ...a.itens].map((x) => ultima.get(chaveDeArte(x))).filter(Boolean) : [];
       return { ...a, marcada: vezes.sort((x, y) => (x.em < y.em ? 1 : -1))[0] ?? null };
@@ -1861,6 +1878,17 @@ export function criarProducoes(db) {
     return n;
   }
 
+  /** Os eventos (como doEvento devolve) pela autoria do Trello (#399): a ação de uma automação (feita por um app, ou
+      pelo membro do token) leva o nome de quem fez de verdade ou "automação do Trello", com a marca `automacao`. */
+  function comAutoria(eventos) {
+    const autoria = autoriaDosEventos(eventos, membroDoToken());
+    return eventos.map((e, i) => {
+      const { nome, automacao } = autoria[i];
+      const comNome = e.quem && nome !== e.quem.nome ? { ...e, quem: { ...e.quem, nome: nome ?? '' } } : e;
+      return automacao ? { ...comNome, automacao: true } : comNome;
+    });
+  }
+
   /**
    * A Linha do tempo (#89) de uma Produção, pelo id dela ou pelo card (o card com mais de uma: a mais recente, como o
    * aviso). Só o que a leitura precisa, para qualquer pessoa logada: o estado de agora e os eventos em ordem, com o
@@ -1874,10 +1902,7 @@ export function criarProducoes(db) {
     const p = daLinha(l);
     return {
       producao: { id: p.id, claquete: p.claquete, etapa: p.etapa, entradaEm: p.entradaEm, entregaEm: p.entregaEm, artes: p.artes, artesQuantidade: p.artesQuantidade, arquivada: p.arquivada },
-      eventos: q.eventosDe.all(l.id).map((linha) => {
-        const { quem, acao, ...e } = doEvento(linha);
-        return { ...e, quem: quem?.nome || null };
-      }),
+      eventos: comAutoria(q.eventosDe.all(l.id).map(doEvento)).map(({ quem, acao, app, ...e }) => ({ ...e, quem: quem?.nome || null })),
     };
   }
 
@@ -2309,7 +2334,11 @@ export function criarProducoes(db) {
     /** As mudanças do card depois de `desde` (#271), pelo instante em que o PROMeiro soube (o evento do Trello que chega
         atrasado conta quando chegou): [{ producao, tipo, quem: { email, nome } | null, quando }]. */
     mudancasDepoisDe: (id, desde) =>
-      q.mudancasDepoisDe.all(id, desde).map((e) => ({ producao: e.producao_id, tipo: e.tipo, quem: e.quem_id || e.quem_nome ? { nome: e.quem_nome ?? '', email: String(e.quem_id ?? '').includes('@') ? e.quem_id : '' } : null, quando: e.anotado_em })),
+      // #399: quem mudou pela autoria do Trello, com a marca da automação
+      ((linhas) => {
+        const autoria = comAutoria(linhas.map(doEvento));
+        return linhas.map((e, i) => ({ producao: e.producao_id, tipo: e.tipo, quem: e.quem_id || e.quem_nome ? { nome: autoria[i].quem?.nome ?? e.quem_nome ?? '', email: String(e.quem_id ?? '').includes('@') ? e.quem_id : '' } : null, quando: e.anotado_em, ...(autoria[i].automacao ? { automacao: true } : {}) }));
+      })(q.mudancasDepoisDe.all(id, desde)),
     /** A Produção pelo id (como a API mostra), ou null. */
     /** As artes incluídas desde `desde` (#270), com quem incluiu (o e-mail, quando veio do PROMeiro): [{ id, producao,
         nome, quem: { nome, email }, quando }]. */
@@ -2446,6 +2475,6 @@ export function criarProducoes(db) {
     carregar,
     contagem,
     /** As Produções de um card ou de um registro do Teable, com os eventos de cada uma (do mais velho ao mais novo). */
-    buscar: ({ card, registro }) => (card ? q.doCard.all(card) : registro ? q.doRegistro.all(registro) : []).map((l) => ({ ...daLinha(l), eventos: q.eventosDe.all(l.id).map(doEvento) })),
+    buscar: ({ card, registro }) => (card ? q.doCard.all(card) : registro ? q.doRegistro.all(registro) : []).map((l) => ({ ...daLinha(l), eventos: comAutoria(q.eventosDe.all(l.id).map(doEvento)) })),
   };
 }
