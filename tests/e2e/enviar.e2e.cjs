@@ -128,6 +128,12 @@ async function aMarinaEnvia(navegador, url) {
   await semUnha(p, 'o painel do Enviar');
   await semCheckVerde(p, 'o painel do Enviar');
   await capturar(p, '01-enviar-claquete-proposta');
+  // #418: a claquete com outra versão que as artes (H, e as artes dizem A) não é aviso: é a transformação (#406)
+  await p.fill('.enviar-claquete', `BRASA ${DIA} (H)`);
+  await p.waitForTimeout(300);
+  assert.equal(await p.locator('.enviar-avisos li').count(), 0, 'a versão diferente não é aviso');
+  await capturar(p, '01b-enviar-outra-versao-sem-aviso');
+  await p.fill('.enviar-claquete', `BRASA ${DIA} (A)`);
   // a data corrigida à mão: a claquete não bate com ela, e o aviso aparece
   await p.fill('.enviar-claquete', `BRASA ${OUTRO_DIA} (A)`);
   await p.waitForSelector('.enviar-avisos li');
