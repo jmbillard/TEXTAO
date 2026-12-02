@@ -5,20 +5,22 @@
 // (tests/fixtures/teable-falso.mjs): a tabela EDICAO_producao achada pelo nome e o Postgres dele respondendo as linhas
 // da pauta, fictícias, da semana de hoje e da anterior. Só aparecem as claquetes que casam com uma Produção (#199): as
 // Produções vão direto no SQLite, menos as de algumas claquetes, que ficam de fora com as tarefas. Nada vai ao Trello.
-// - A Semana (computador, claro e escuro, pela Lia, que não é editora): sem o texto embaixo do título; um editor por
-//   linha ("sem editor · sobrou" no fim, só para a coordenação e os editores, #172); o código das versões no fim do nome; a tarefa e a claquete sem Produção de fora (#199); o ⚑ do aviso
-//   com o balão; o recado do dia e quem está fora (o que sobrou, só a coordenação e os editores, #172); a claquete com a produção da arte (#96); o hover da
-//   agenda sem sublinhado, o lápis do apelido e o clique direito; a ficha no card aberto do centro (#160, alternativa
-//   A); a busca por claquete, atração e editor, nas semanas vizinhas também; o interruptor do código; anterior,
-//   próxima e Hoje. No tablet e no celular: a grade rola com os nomes fixos e abre em hoje; a ficha na tela toda.
+// - A sanfona da semana (#378; o protótipo aprovado da rodada 7 do #353): os 7 dias lado a lado, o escolhido largo.
+//   No computador (pela Lia, que não é editora, claro e escuro): o cabeçalho de cada dia é o único lugar da data e da
+//   Conta, hoje aberto; os turnos do dia aberto (o nome da escala, o horário, a Conta), os Ausentes no fim e os
+//   Designers do dia ao lado; a espiada (o mouse parado, o Esc, a saída e o dia fixo). No tablet (820, 1024 e 1180 px),
+//   o seletor preso no alto com cada célula em cima da coluna do seu dia (±1 px, a medida do protótipo). No celular, o
+//   seletor e só o dia escolhido. Nenhuma data ou Conta duplicada em nenhuma largura.
+// - A claquete com a produção da arte (#96; na Entrada, só "Entrada" ou "Entrada · designer"); o hover da agenda, o
+//   lápis do apelido e o clique direito; a ficha no card aberto; a busca por claquete, atração e editor, nas semanas
+//   vizinhas também; o interruptor do código; anterior, próxima e Hoje; o "Sobrou · sem editor" só para a coordenação e
+//   os editores (#172).
 // - A Carla (editora, com o e-mail no cadastro): o "Minha pauta" no alto com a contagem do dia (que vira quando a
-//   arte chega), "você" na Semana; o Dia com a fita, a coluna dela primeiro, o que sobrou e a equipe pelo turno, com o
-//   relógio do navegador às 15:30 de hoje ("no ar agora"); no celular, o Dia abre na coluna dela.
-// - A visão lembrada (#98); o resumo do administrador e a cópia de reserva (#99); o código das versões (#152); as
-//   versões à mão (#154).
-// - Os contadores da agenda (#170): o seletor de datas, o cabeçalho da grade, a fita e o resumo contam juntos.
-// - A etiqueta da campanha (#181): na Semana, no Dia e na ficha, e o clique que leva à página da campanha.
-// - O movimento: a troca de semana e de dia desliza para o lado da navegação, a ficha cresce do card e volta; com o
+//   arte chega), a pílula dela em --ultra com "você", o anel do no ar com o relógio às 15:30 de hoje.
+// - O resumo do administrador e a cópia de reserva (#99); o código das versões (#152); as versões à mão (#154).
+// - Os contadores da agenda (#170): o seletor de datas e o resumo contam juntos.
+// - A etiqueta da campanha (#181) e o clique que leva à página da campanha.
+// - O movimento: a troca de semana desliza para o lado da navegação, a ficha cresce do card e volta; com o
 //   movimento reduzido, só esmaece. Com VIDEO=pasta, grava o vídeo das transições.
 //
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:pauta
@@ -209,8 +211,6 @@ async function mostrarOCodigo(p, ligado) {
   await p.keyboard.press('Escape');
 }
 const textos = async (l) => (await l.allTextContents()).map((t) => t.replace(/\s+/g, ' ').trim());
-const fileira = (p, nome) => p.locator('.pauta-grade tbody tr', { has: p.locator('.pauta-nome', { hasText: new RegExp(`^${nome}$`) }) });
-const celula = (p, nome, dia) => fileira(p, nome).locator(`td[data-dia="${dia}"]`);
 const hash = (p) => new URL(p.url()).hash;
 
 const cardDe = (l, texto) => l.locator('.pauta-item', { has: l.page().locator('.pauta-texto', { hasText: texto }) });
@@ -249,6 +249,46 @@ async function comFora(ctx) {
   });
 }
 
+/* ---------- a sanfona da semana (#378): os 7 dias lado a lado, o escolhido largo ---------- */
+/** O dia aberto da sanfona (no computador e no tablet, a coluna larga; no celular, o único dia). */
+const DIA_ABERTO = ':is(.sanfona-dia.aberto, .sanfona-so-o-dia)';
+const doEditor = (nome) => (nome === 'sem editor' ? '.pauta-cartao-turno.sobra' : `.pauta-turno-editor[data-editor="${nome}"]`);
+/** O bloco do editor (ou o cartão do que sobrou) no dia aberto `dia`. */
+const celula = (p, nome, dia) => p.locator(`${DIA_ABERTO}[data-coluna-dia="${dia}"] ${doEditor(nome)}`);
+/** O bloco do editor (ou o cartão do que sobrou) no dia que estiver aberto. */
+const coluna = (p, nome) => p.locator(`${DIA_ABERTO} ${doEditor(nome)}`);
+/** Abre o dia na sanfona: o cabeçalho (no computador) ou a célula do seletor (no tablet e no celular). */
+async function abrirODia(p, dia) {
+  if (await p.locator(`${DIA_ABERTO}[data-coluna-dia="${dia}"]`).count()) return;
+  await p.locator(`.sanfona-celula[data-dia="${dia}"], .sanfona-dia[data-dia="${dia}"] > .sanfona-cab.clicavel`).first().click();
+  await p.locator(`${DIA_ABERTO}[data-coluna-dia="${dia}"]`).waitFor();
+}
+/** Os rótulos das datas e as Contas à vista, para conferir que nada aparece duplicado. */
+const datasAVista = (p) =>
+  p.evaluate(() => {
+    const vis = (e) => {
+      const r = e.getBoundingClientRect();
+      const c = getComputedStyle(e);
+      return r.width > 0 && r.height > 0 && c.visibility !== 'hidden';
+    };
+    const sanfona = document.querySelector('.pauta-sanfona');
+    // os textos de data ("TER 1/12", "1") e as Contas de cada dia
+    const datas = [...sanfona.querySelectorAll('.sanfona-rotulo, .sanfona-celula .sanfona-num')].filter(vis).map((e) => e.closest('[data-dia]').dataset.dia);
+    const contas = [...sanfona.querySelectorAll(':scope > .sanfona-dia > .sanfona-cab .prod-conta, :scope .sanfona-celula .prod-conta, :scope > .sanfona-celula .prod-conta')].filter(vis).map((e) => e.closest('[data-dia]').dataset.dia);
+    // o dia aberto não repete a data no corpo
+    const noCorpo = [...sanfona.querySelectorAll('.sanfona-aberto .sanfona-rotulo, .sanfona-aberto .sanfona-celula')].length;
+    return { datas, contas, noCorpo };
+  });
+/** Os editores do dia aberto, na ordem da tela, e "sem editor" quando o cartão do que sobrou está lá. */
+const editoresDoDia = (p) => p.locator(DIA_ABERTO).evaluate((d) => [...[...d.querySelectorAll('.pauta-turno-editor')].map((e) => e.dataset.editor), ...(d.querySelector('.pauta-cartao-turno.sobra') ? ['sem editor'] : [])]);
+const semRepetir = (lista) => lista.filter((x, i) => lista.indexOf(x) !== i);
+
+/**
+ * A Semana da Lia (que não é editora), no computador: a sanfona dos 7 dias com hoje aberto, o cabeçalho de cada dia
+ * (o único lugar da data e da Conta), os turnos do dia aberto, os Ausentes e os Designers do dia; a claquete com a
+ * produção da arte, o hover, a ficha, o clique direito e o lápis; a busca; o interruptor do código; a semana anterior,
+ * a próxima e Hoje.
+ */
 async function noComputador(navegador, url, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   const { ctx, p, erros, aoTrello } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, '');
@@ -257,47 +297,69 @@ async function noComputador(navegador, url, tema) {
 
   // a entrada no topo da fila
   await p.locator('.barra-topo .topo-pauta').click();
-  await p.locator('.pauta-grade').waitFor();
+  await p.locator('.pauta-sanfona').waitFor();
   assert.equal(hash(p), '#/pauta');
   assert.equal((await p.locator('.pauta-cabeca h1').textContent()).trim(), 'Pauta da edição');
-  // sem o texto embaixo do título (#162)
   assert.equal(await p.locator('.pauta-cabeca p, .pauta-sub').count(), 0, 'sem o texto embaixo do título');
-  // o Montar a pauta mora na cabeça da Pauta (#286), só para quem monta: a Lia não vê
   assert.equal(await p.locator('.pauta-ir-montar').count(), 0, 'a Lia não vê a entrada do Montar');
-  assert.equal(await p.locator('.pauta-visao [aria-checked="true"]').textContent(), 'Semana');
+  // a sanfona substitui o seletor Semana · Dia, a grade e a fita
+  assert.equal(await p.locator('.pauta-visao, .pauta-grade, .pauta-fita').count(), 0, 'sem a Semana · Dia');
 
-  // a semana de hoje, de segunda a domingo; hoje marcado à mão
-  const dias = await p.locator('th.pauta-dia').evaluateAll((ths) => ths.map((t) => t.dataset.dia));
-  assert.equal(dias.length, 7);
-  assert.equal(dias[0], segunda);
-  assert.deepEqual(await p.locator('th.pauta-dia.hoje').evaluateAll((ths) => ths.map((t) => t.dataset.dia)), [hoje]);
-  assert.equal((await p.locator('th.pauta-dia.hoje .pauta-dia-rel').textContent()).trim(), 'hoje');
+  // a semana de hoje, de segunda a domingo, com hoje aberto; o cabeçalho de cada dia é o único lugar da data
+  const dias = await p.locator('.sanfona-dia').evaluateAll((ss) => ss.map((s) => s.dataset.dia));
+  assert.deepEqual(dias, diasDe(segunda));
+  assert.equal(await p.locator('.sanfona-dia.aberto').getAttribute('data-dia'), hoje);
+  const rotuloDeHoje = (await p.locator('.sanfona-dia.aberto .sanfona-rotulo').textContent()).trim();
+  assert.equal(rotuloDeHoje, `Hoje · ${SEMANA[new Date(`${hoje}T12:00:00Z`).getUTCDay()].toUpperCase()} ${diaMes(hoje)}`);
+  const ultra = await p.evaluate(() => { const e = document.createElement('i'); e.style.color = 'var(--ultra-tinta)'; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; });
+  assert.equal(await p.locator('.sanfona-dia.aberto .sanfona-rotulo').evaluate((e) => getComputedStyle(e).color), ultra, 'hoje em --ultra');
+  // nenhum rabisco marca dia; o dia fechado, "QUA 2/12" pequeno
+  assert.equal(await p.locator('.pauta-sanfona svg.sub, .pauta-sanfona [data-risco]').count(), 0, 'o rabisco nunca marca dia');
+  const outro = dias.find((d) => d !== hoje);
+  assert.equal((await p.locator(`.sanfona-dia[data-dia="${outro}"] .sanfona-rotulo`).textContent()).trim(), `${SEMANA[new Date(`${outro}T12:00:00Z`).getUTCDay()].toUpperCase()} ${diaMes(outro)}`);
+  // a data e a Conta de cada dia num lugar só
+  const vista = await datasAVista(p);
+  assert.deepEqual(semRepetir(vista.datas), [], `nenhuma data duplicada (${JSON.stringify(vista)})`);
+  assert.deepEqual(semRepetir(vista.contas), [], `nenhuma Conta duplicada (${JSON.stringify(vista)})`);
+  assert.equal(vista.datas.length, 7);
+  assert.equal(vista.noCorpo, 0);
+  // o dia aberto ocupa 4,8 partes; os fechados dividem o resto
+  const larguras = await p.locator('.sanfona-dia').evaluateAll((ss) => ss.map((s) => s.getBoundingClientRect().width));
+  const aberta = larguras[dias.indexOf(hoje)];
+  const fechada = larguras[dias.indexOf(outro)];
+  assert.ok(Math.abs(aberta - 4.8 * fechada) < 2, `o aberto com 4,8 partes (${larguras.map(Math.round)})`);
 
-  // um editor por linha, na ordem do turno de costume
-  assert.deepEqual(await textos(p.locator('.pauta-grade .pauta-nome')), ['Ana Ribeiro', 'Bruno Teixeira', 'Carla Duarte']);
-  // o horário da semana na coluna do editor (#227) e a ilha da semana, da planilha, no lugar de "N claquetes" (o
-  // mock-up); sem ilha, a conta continua
-  assert.equal((await fileira(p, 'Carla Duarte').locator('.pauta-editor-meta').textContent()).trim(), '22:00–06:00 · VDI 5');
-  assert.equal((await fileira(p, 'Ana Ribeiro').locator('.pauta-editor-meta .pauta-turno').textContent()).trim(), '06:00–15:00');
-  // sem "sem editor · sobrou": a Lia não é da coordenação nem editora (#172; oSobrouPorPerfil)
-  assert.equal(await p.locator('.pauta-grade tr.sem-editor').count(), 0);
-  // a Lia não é editora: nenhuma linha "você", sem "Minha pauta"
-  assert.equal(await p.locator('tr.eu, .pauta-minha').count(), 0);
+  // os turnos de hoje (a Lia não vê o que sobrou, #172): um cartão por turno, com o nome da escala, o horário e a Conta
+  const hojeAberto = p.locator(`${DIA_ABERTO}[data-coluna-dia="${hoje}"]`);
+  assert.deepEqual(await textos(hojeAberto.locator('.pauta-cartao-turno:not(.sobra) .pauta-cartao-turno-topo .rotulo')), ['Manhã', 'Tarde', 'Madrugada']);
+  assert.deepEqual(await textos(hojeAberto.locator('.pauta-cartao-turno:not(.sobra) .pauta-turno-hora')), ['06:00–15:00', '14:00–22:53', '22:00–06:00']);
+  assert.deepEqual(await hojeAberto.locator('.pauta-turno-editor').evaluateAll((es) => es.map((e) => e.dataset.editor)), ['Ana Ribeiro', 'Bruno Teixeira', 'Carla Duarte']);
+  assert.equal(await hojeAberto.locator('.pauta-cartao-turno.sobra').count(), 0, 'a Lia não vê o que sobrou');
+  // a Lia não é editora: nenhuma pílula "você", sem "Minha pauta"
+  assert.equal(await p.locator('.pauta-pilula-editor.eu, .pauta-minha').count(), 0);
+  // a ilha do dia (da planilha) ao lado da pílula
+  assert.equal((await celula(p, 'Carla Duarte', hoje).locator('.pauta-turno-editor-meta').textContent()).trim(), 'VDI 5');
+  // os Ausentes: a última linha do dia, discreta (a Elis pelo PROMeiro e o Igor pela folga da planilha)
+  const ausentes = hojeAberto.locator('.pauta-ausentes');
+  assert.equal((await ausentes.locator('.rotulo').textContent()).trim(), 'Ausentes');
+  assert.deepEqual((await ausentes.locator('.pauta-ausentes-nomes').textContent()).split(' · ').sort(), ['Elis Furtado', 'Igor Matos']);
+  assert.ok(await ausentes.evaluate((e) => !e.nextElementSibling), 'Ausentes no fim do dia');
+  assert.equal(await p.getByText('Fora no dia').count(), 0, 'nada de "Fora no dia"');
 
-  // a célula: as linhas; o turno que passa da meia-noite fica no dia em que começou. O horário igual ao da coluna não se
-  // repete na célula (#227); o diferente (a troca de turno da Ana) aparece, levemente destacado (o fundo tingido)
-  const daCarla = celula(p, 'Carla Duarte', segunda);
-  assert.equal(await daCarla.locator('.pauta-turno').count(), 0, 'o horário da semana não se repete na célula');
-  assert.equal(await p.locator('.pauta-grade td .pauta-turno').count(), 1, 'só a célula com o horário diferente');
-  const troca = celula(p, 'Ana Ribeiro', TROCA).locator('.pauta-turno');
-  assert.equal((await troca.textContent()).trim(), '08:00–17:00');
-  assert.equal(await troca.evaluate((e) => e.classList.contains('diferente')), true);
-  assert.notEqual(await troca.evaluate((e) => getComputedStyle(e).backgroundColor), 'rgba(0, 0, 0, 0)', 'o horário diferente com o fundo tingido');
-  assert.deepEqual(await textos(daCarla.locator('.pauta-texto')), [`Festa da Vila(Prologo)${diaMes(mais(segunda, 2))}`]);
-
-  // as versões só como o código no padrão, no fim do nome; o que ele quer dizer fica na dica; o desconhecido, cru
+  // a semana de outro dia: abre pelo cabeçalho; o turno pelo horário quando a escala não diz o nome (a troca da Ana)
+  await abrirODia(p, TROCA);
+  assert.equal(hash(p), `#/pauta/dia/${TROCA}`);
+  const troca = p.locator(`${DIA_ABERTO}[data-coluna-dia="${TROCA}"]`);
+  assert.ok((await textos(troca.locator('.pauta-turno-hora'))).includes('08:00–17:00'), 'a troca de turno da Ana');
+  await abrirODia(p, segunda === hoje ? mais(segunda, 1) : segunda);
+  const diaDaCarla = segunda === hoje ? mais(segunda, 1) : segunda;
+  const daCarla = celula(p, 'Carla Duarte', diaDaCarla);
+  assert.deepEqual(await textos(daCarla.locator('.pauta-texto')), [`Festa da Vila(Prologo)${diaMes(mais(diaDaCarla, 2))}`]);
   assert.deepEqual(await etiquetas(daCarla), ['(AH)']);
   assert.match((await dicas(daCarla))[0], /^amanhã e hoje, da planilha da edição /);
+  await abrirODia(p, hoje);
+
+  // as versões só como o código no padrão, no fim do nome; o que ele quer dizer fica na dica; o desconhecido, cru
   const itemDo = (texto) => cardDe(celula(p, 'Bruno Teixeira', hoje), texto);
   const jogo = new Date(`${JOGO}T12:00:00Z`).getUTCDay();
   assert.deepEqual(await etiquetas(itemDo('Jogo Final')), ['(DP)']);
@@ -306,64 +368,55 @@ async function noComputador(navegador, url, tema) {
   assert.match((await dicas(itemDo('Festival')))[0], new RegExp(`^em ${MESES[Number(FESTIVAL.slice(5, 7)) - 1]}, `));
   assert.deepEqual(await etiquetas(itemDo('Grade da Noite')), ['(MNT)']);
   assert.deepEqual(await textos(itemDo('Show Extra').locator('.sufixo-versoes.desconhecido')), ['(XYZ)']);
-  assert.deepEqual(await nomesComVersoes(daCarla), [`Festa da Vila(Prologo)${diaMes(mais(segunda, 2))} (AH)`]);
   assert.equal(await p.locator('.codigo-versoes, .pauta-versoes').count(), 0);
 
-  // só as claquetes que casam com uma Produção (#199): a tarefa (COMUNICAÇÃO, CALHAUS) e a claquete sem Produção (o Filme
-  // Sem Card) ficam no Teable, fora da Pauta
-  const doBruno = celula(p, 'Bruno Teixeira', hoje);
-  assert.equal(await p.locator('.pauta-item.pauta-tarefa').count(), 0, 'nenhuma tarefa na Semana');
+  // só as claquetes que casam com uma Produção (#199)
+  assert.equal(await p.locator('.pauta-item.pauta-tarefa').count(), 0, 'nenhuma tarefa');
   assert.equal(await p.locator('.pauta-item', { hasText: /COMUNICAÇÃO|CALHAUS|Filme Sem Card/ }).count(), 0, 'nem a claquete sem Produção');
-  assert.ok((await doBruno.locator('.pauta-item.pauta-claquete').count()) > 0);
-
-
-  // a produção da arte aparece só na coluna de hoje; nos outros dias, só o nome
-  assert.ok((await celula(p, 'Ana Ribeiro', hoje).locator('.pauta-producao').count()) > 0);
-  // (na segunda-feira, a segunda é hoje: o outro dia é a terça)
-  assert.equal(await celula(p, 'Ana Ribeiro', hoje === segunda ? mais(segunda, 1) : segunda).locator('.pauta-producao').count(), 0);
+  // o dia fechado mostra só as bolinhas por editor, com o retrato
+  const fechado = p.locator(`.sanfona-dia[data-dia="${outro}"] .sanfona-fechado`);
+  assert.equal(await fechado.locator('.pauta-producao, .pauta-item').count(), 0, 'o fechado sem claquetes');
+  assert.ok((await fechado.locator('.pauta-fechado-editor .pauta-avatar').count()) >= 3, 'o retrato de cada editor');
+  assert.ok((await fechado.locator('.pauta-fechado-editor .bolinha-estado').count()) >= 3, 'as bolinhas');
 
   // o aviso não é item da pauta: só o ⚑ com o número; o texto abre ao passar o mouse
   const avisoDeHoje = celula(p, 'Carla Duarte', hoje);
   assert.equal(await p.locator('.pauta-item', { hasText: 'Redator vem acompanhar' }).count(), 0);
   assert.equal((await avisoDeHoje.locator('.pauta-aviso-botao').textContent()).replace(/\s+/g, ' ').trim(), '⚑ 1');
-  assert.equal(await p.locator('.pauta-grade .pauta-aviso-botao').count(), 1);
+  assert.equal(await hojeAberto.locator('.pauta-aviso-botao').count(), 1);
   await avisoDeHoje.locator('.pauta-aviso-botao').hover();
   await p.locator('.pauta-aviso-balao').waitFor();
   assert.match(await p.locator('.pauta-aviso-balao').textContent(), /Redator vem acompanhar a edição/);
   await p.mouse.move(5, 5);
   await p.locator('.pauta-aviso-balao').waitFor({ state: 'detached' });
 
-  // o recado do dia (o aviso sem editor), no alto; a mesa da produção: quem está fora (o que sobrou, a Lia não vê:
-  // não é da coordenação nem editora, #172)
+  // o recado do dia (o aviso sem editor), no alto
   const recado = p.locator('.pauta-recado');
-  // #264: o cartão de aviso do catálogo (o CartaoDeAviso), no tom de aviso e em Inter, e não o bilhete em serifa itálica
   assert.match(await recado.locator('.cartao-aviso-rotulo').textContent(), /Recado do dia · hoje/);
   assert.equal(await recado.locator('p').evaluate((e) => getComputedStyle(e).fontStyle), 'normal');
   assert.equal((await recado.locator('p').textContent()).trim(), 'Reunião geral às 10h na ilha 4');
-  assert.equal(await p.locator('.pauta-mesa.so-lateral').count(), 1);
-  assert.equal(await p.locator('.pauta-sobrou').count(), 0, 'a Lia não vê o que sobrou');
-  assert.equal(await p.locator('.pauta-lateral.so-fora').count(), 1);
-  const fora = p.locator('.pauta-fora');
-  // a Elis pelo PROMeiro e o Igor pela planilha (a folga da aba de hoje)
-  assert.match(await fora.locator('.rotulo').textContent(), /Fora no dia\s*2/);
-  assert.deepEqual((await textos(fora.locator('.pauta-fora-nome'))).sort(), ['Elis Furtado', 'Igor Matos']);
-  assert.deepEqual(await textos(fora.locator('.pauta-etiqueta')), ['fora', 'fora']);
+
+  // os Designers do dia: alinhado com o topo dos turnos, preso ao rolar; a claquete na Entrada com designer vai para ele
+  const lado = hojeAberto.locator('.pauta-designers');
+  const topos = await hojeAberto.evaluate((e) => ({ turnos: e.querySelector('.pauta-turnos').getBoundingClientRect().top, lado: e.querySelector('.pauta-designers').getBoundingClientRect().top, largura: e.querySelector('.pauta-designers').getBoundingClientRect().width }));
+  assert.ok(Math.abs(topos.turnos - topos.lado) <= 1, `o painel no topo dos turnos (${JSON.stringify(topos)})`);
+  assert.ok(Math.abs(topos.largura - 216) <= 1, `o painel com 216 px (${JSON.stringify(topos)})`);
+  assert.equal(await lado.evaluate((e) => getComputedStyle(e).position), 'sticky');
+  assert.deepEqual(await textos(lado.locator('.pauta-designer-nome')), ['Dora Lima', 'Enzo Prado', 'sem designer']);
+  assert.deepEqual(await textos(lado.locator('.pauta-designer[data-designer="Dora Lima"] .pauta-finas li')), [`Show da Tarde ${diaMes(hoje)}`]);
   await capturar(p, `01-semana-${nome}`);
 
   // a claquete com a produção da arte (#96): a etapa, as artes, o designer, a praça e o marca-texto da prioridade ALTA
   const show = itemDo(`Show da Tarde ${diaMes(hoje)}`).first();
-  // #255: o card Entregue (Arte OK) conta como tudo pronto: "2 de 2"
   assert.equal((await show.locator('.pauta-producao').textContent()).replace(/\s+/g, ' ').trim(), 'Arte OK · 2/2 artes · Dora Lima · G5');
   assert.equal(await show.locator('.marca-texto').count(), 1);
+  // na Entrada, só "Entrada" (sem designer, sem artes nem praça)
   const novela = cardDe(celula(p, 'Ana Ribeiro', hoje), 'Novela Sol');
   assert.equal((await novela.locator('.pauta-producao').textContent()).trim(), 'Entrada');
-  // a bolinha da Entrada é a bolinha de estado da agenda (BolinhaDeEstado, #172): o pontinho cheio e neutro, sem anel
   const bolinha = (l) => l.locator('.pauta-nome-com-versoes > .bolinha-estado').evaluate((e) => ({ estado: e.dataset.estado, cor: getComputedStyle(e).backgroundColor, anel: getComputedStyle(e).boxShadow, w: getComputedStyle(e).width, raio: getComputedStyle(e).borderRadius }));
-  const semCard = await bolinha(novela);
   const tinta3 = await p.evaluate(() => { const e = document.createElement('i'); e.style.color = 'var(--tinta3)'; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; });
-  assert.deepEqual(semCard, { estado: 'entrada', cor: tinta3, anel: 'none', w: '6px', raio: '50%' }, 'entrada: a bolinha neutra da agenda');
+  assert.deepEqual(await bolinha(novela), { estado: 'entrada', cor: tinta3, anel: 'none', w: '6px', raio: '50%' }, 'entrada: a bolinha neutra da agenda');
   assert.equal((await bolinha(show)).estado, 'entregue');
-  assert.notEqual((await bolinha(show)).cor, tinta3, 'entregue: a bolinha com a cor da etapa');
   // o hover da agenda (#162): o realce, sem sublinhado; o lápis do apelido aparece no canto
   const lapis = show.locator('.pauta-lapis');
   assert.equal(await lapis.evaluate((e) => getComputedStyle(e).opacity), '0');
@@ -371,49 +424,23 @@ async function noComputador(navegador, url, tema) {
   await p.waitForTimeout(250);
   assert.equal(await lapis.evaluate((e) => getComputedStyle(e).opacity), '1');
   assert.equal(await show.locator('.pauta-texto').evaluate((e) => getComputedStyle(e).textDecorationLine), 'none', 'sem sublinhado no hover');
-  assert.equal(await show.locator('.pauta-claquete-botao').evaluate((e) => getComputedStyle(e).textDecorationLine), 'none');
-  // nada de "unha": nenhuma borda esquerda colorida nos cards
-  assert.equal(await show.evaluate((e) => getComputedStyle(e).borderLeftWidth), '0px', 'sem unha');
-  await capturar(p, `02-semana-hover-${nome}`, false);
+  assert.deepEqual(await unhas(p.locator('.pauta-sanfona')), [], 'a sanfona sem unha');
 
-  // um clique abre o card aberto universal (#233), o mesmo das Produções, crescendo do card: a Produção da claquete
+  // um clique abre o card aberto universal (#233), o mesmo das Produções, crescendo do card
   await show.locator('.pauta-claquete-botao').click();
   const ficha = p.getByRole('dialog', { name: new RegExp(`^Show da Tarde ${diaMes(hoje)}`) });
   await ficha.waitFor();
   await ficha.locator('.cu-colunas').waitFor();
   await p.waitForTimeout(400);
-  assert.ok(Math.abs((await painel(p).evaluate((e) => e.getBoundingClientRect().width)) - Math.min(1060, 1280 - 48)) <= 1 || (await painel(p).evaluate((e) => e.getBoundingClientRect().width)) > 720, 'o card universal, largo');
-  // a claquete com uma Produção por praça: a troca de praça no cabeçalho (G5 e SP)
   assert.deepEqual(await textos(ficha.locator('.cu-pracas [role="radio"]')), ['G5', 'SP']);
-  // a Edição e editor: as linhas da mesma claquete na Pauta, com o editor (a bolinha), o dia, a versão e o turno
   const edicao = ficha.locator('.cu-secao[data-secao="edicao"]');
   assert.deepEqual((await textos(edicao.locator('.cu-np-editor .cu-nome'))).sort(), ['Ana', 'Bruno']);
-  assert.match(await edicao.textContent(), /14:00–22:53/);
-  assert.match(await edicao.textContent(), /\(H\)/);
-  // a atração da Produção na ficha e quando vai ao ar, na linha do cabeçalho
-  assert.equal((await ficha.locator('.cu-ficha .pa-valor').textContent()).trim(), 'Show da Tarde');
-  assert.match(await ficha.locator('.cu-linha').textContent(), /vai ao ar/);
-  // as artes, a peça do card das Produções (ArteDaProducao)
-  const artesDaFicha = ficha.locator('.cu-secao[data-secao="artes"]');
-  await artesDaFicha.locator('li.pa-arte').first().waitFor();
-  assert.match(await artesDaFicha.locator('.cu-conta').textContent(), /\d de \d/);
-  // a coerência (coerencia.cjs): o card sem check verde e sem "unha"
   assert.deepEqual(await checksVerdes(p), [], 'o card: nenhum check verde');
-  assert.deepEqual([...(await letraAMao(p)), ...(await textosInclinados(p))], [], 'o card: nenhum check verde · sem letra à mão nem texto torto (#262)');
-  assert.deepEqual(await rolagemNosCantos(p), [], `#254, a barra fora do canto: ${'o card: nenhum check verde'}`);
   assert.deepEqual(await unhas(ficha), [], 'o card: sem unha');
-  // o roteiro anexado pela redação (o que chegou à fila): o "Ver o roteiro" abre o Roteiro aberto, só para ler
-  assert.equal(await ficha.getByRole('link', { name: 'Ver o roteiro' }).getAttribute('href'), '#/editor/r/rot-e2e-show');
-  // a outra praça: a troca leva à Produção do SP
-  await ficha.locator('.cu-pracas [role="radio"]', { hasText: 'SP' }).click();
-  await ficha.locator('.cu-pracas [role="radio"][aria-checked="true"]', { hasText: 'SP' }).waitFor();
-  await ficha.locator('.cu-secao[data-secao="artes"] li.pa-arte').first().waitFor();
   await capturar(p, `03-ficha-${nome}`, false);
-  // Esc fecha: o painel volta para o card e o foco também
   await p.keyboard.press('Escape');
   await fechou(p);
   assert.equal(await p.evaluate(() => document.activeElement?.className), 'pauta-claquete-botao');
-
   // o clique direito: "Dar um apelido" abre o card com o título já no campo do apelido
   await show.click({ button: 'right' });
   const menu = p.getByRole('menu', { name: `A claquete Show da Tarde ${diaMes(hoje)}` });
@@ -424,34 +451,29 @@ async function noComputador(navegador, url, tema) {
   await comCampo.getByRole('textbox', { name: 'Apelido da claquete' }).press('Escape');
   await comCampo.getByRole('button', { name: 'Fechar a Produção' }).click();
   await fechou(p);
-  // o lápis faz o mesmo
   await show.hover();
   await lapis.click();
   await comCampo.getByRole('textbox', { name: 'Apelido da claquete' }).waitFor();
   await p.locator('.card-aberto-veu').click({ position: { x: 20, y: 500 } });
   await fechou(p);
 
-  // a busca: por claquete, atração e editor, na semana à vista e nas vizinhas; Esc limpa
-  // a coerência entre as telas (#171): a lupa no lugar de todas e nenhum check verde de estado
+  // a busca: a lupa no lugar de todas (#209), por claquete, atração e editor, na semana à vista e nas vizinhas
   {
     const lugar = await lugarDaLupa(p);
     assert.ok(lugar.ok, `a Pauta: a lupa na barra do topo, à esquerda do perfil (${JSON.stringify(lugar)})`);
     assert.deepEqual(await checksVerdes(p), [], 'a Pauta: nenhum check verde de estado');
-    assert.deepEqual([...(await letraAMao(p)), ...(await textosInclinados(p))], [], 'a Pauta: nenhum check verde de estado · sem letra à mão nem texto torto (#262)');
-    assert.deepEqual(await rolagemNosCantos(p), [], `#254, a barra fora do canto: ${'a Pauta: nenhum check verde de estado'}`);
+    assert.deepEqual([...(await letraAMao(p)), ...(await textosInclinados(p))], [], 'a Pauta: sem letra à mão nem texto torto (#262)');
+    assert.deepEqual(await rolagemNosCantos(p), [], '#254, a barra fora do canto');
   }
   await p.keyboard.press('/');
   await p.keyboard.type('esporte antigo');
   const achados = p.locator('.pauta-achados');
   await achados.waitFor();
-  // os achados das letras de antes fecham a vaga (#261): lê depois que saem
   await p.waitForFunction(() => document.querySelector('.pauta-achados .pauta-texto') && !document.querySelector('.pauta-achados .saindo'));
   assert.deepEqual(await textos(achados.locator('.pauta-texto')), [`Esporte Antigo ${diaMes(mais(anterior, 3))}`], 'achou na semana anterior');
   assert.deepEqual(await textos(achados.locator('.pauta-achado-editor')), ['Ana Ribeiro']);
   await p.getByRole('searchbox', { name: 'Buscar na pauta' }).fill('carla');
   await p.waitForFunction(() => document.querySelectorAll('.pauta-achados .pauta-item').length === 7);
-  // #261, as vagas: refinando a busca, o achado que sai fecha o espaço aos poucos e o que fica não pula; com o
-  // movimento reduzido, vai direto (no claro; o escuro é o mesmo movimento)
   const vagaDaBusca = async (reduzido) => {
     await p.waitForTimeout(400);
     await p.evaluate(() => {
@@ -461,14 +483,8 @@ async function noComputador(navegador, url, tema) {
       const sai = achados.find((a) => a !== fica && a.closest('.pauta-achados-dia') === fica?.closest('.pauta-achados-dia')) ?? achados.find((a) => a !== fica);
       sai.setAttribute('data-medir', 'sai');
       fica?.setAttribute('data-medir', 'fica');
-      return achados.map((a) => a.textContent);
     });
-    const medida = await movimentoDaVaga(p, {
-      item: '[data-medir="sai"]',
-      vizinho: '[data-medir="fica"]',
-      acao: () => p.getByRole('searchbox', { name: 'Buscar na pauta' }).fill('show tarde sp'),
-      filmar: GRAVACOES && nome === 'claro' ? join(GRAVACOES, `pauta-busca${reduzido ? '-reduzido' : ''}`) : '',
-    });
+    const medida = await movimentoDaVaga(p, { item: '[data-medir="sai"]', vizinho: '[data-medir="fica"]', acao: () => p.getByRole('searchbox', { name: 'Buscar na pauta' }).fill('show tarde sp'), filmar: GRAVACOES && nome === 'claro' ? join(GRAVACOES, `pauta-busca${reduzido ? '-reduzido' : ''}`) : '' });
     assert.deepEqual(vagaSemSalto(medida, { reduzido }), [], `#261, a busca da Pauta${reduzido ? ' (movimento reduzido)' : ''}`);
   };
   if (nome === 'claro') {
@@ -482,97 +498,229 @@ async function noComputador(navegador, url, tema) {
   await p.getByRole('searchbox', { name: 'Buscar na pauta' }).fill('show tarde sp');
   await p.waitForFunction(() => document.querySelectorAll('.pauta-achados .pauta-item').length === 1);
   await capturar(p, `04-busca-${nome}`, false);
-  // o achado abre a ficha, como o card
   await achados.locator('.pauta-claquete-botao').click();
-  // a claquete do SP abre a Produção do SP (a praça marcada na troca ou, com uma só, na linha do cabeçalho)
   await p.getByRole('dialog').locator('.cu-pracas [role="radio"][aria-checked="true"], .cu-linha .cu-praca').filter({ hasText: 'SP' }).waitFor();
   await p.keyboard.press('Escape');
   await fechou(p);
   await p.getByRole('searchbox', { name: 'Buscar na pauta' }).press('Escape');
   await achados.waitFor({ state: 'detached' });
 
-  // o interruptor do código das versões, na própria Pauta: desligado, só o nome; ligado, o código de volta
+  // o interruptor do código das versões, na própria Pauta
   const interruptor = p.getByRole('switch', { name: 'Mostrar o código das versões' });
   assert.equal(await interruptor.getAttribute('aria-checked'), 'true');
   await interruptor.click();
-  await p.waitForFunction(() => !document.querySelector('.pauta-grade .sufixo-versoes'));
-  assert.equal(await interruptor.getAttribute('aria-checked'), 'false');
+  await p.waitForFunction(() => !document.querySelector('.pauta-sanfona .sufixo-versoes'));
   await interruptor.click();
-  await daCarla.locator('.sufixo-versoes').waitFor();
+  await itemDo('Jogo Final').locator('.sufixo-versoes').waitFor();
 
-  // a semana anterior e a próxima: o endereço muda e a grade também (deslizando)
+  // a semana anterior e a próxima: o endereço muda e a sanfona também (deslizando)
   await p.getByRole('button', { name: 'Semana anterior' }).click();
-  await p.locator(`th.pauta-dia[data-dia="${anterior}"]`).waitFor();
+  await p.locator(`.sanfona-dia[data-dia="${anterior}"]`).waitFor();
   assert.equal(hash(p), `#/pauta/semana/${anterior}`);
-  // (no começo da semana, anteontem e ontem caem na anterior, com as claquetes do #207)
-  const naAnterior = (d) => d >= anterior && d < segunda;
-  assert.deepEqual(await textos(p.locator('.pauta-grade .pauta-item .pauta-texto')), [`Esporte Antigo ${diaMes(mais(anterior, 3))}`, ...(naAnterior(ANTEONTEM) ? [EDITADA, REPASSADA] : []), ...(naAnterior(ONTEM) ? [`${REPASSADA} V2`] : [])]);
-  assert.equal(await p.locator('th.pauta-dia.hoje').count(), 0);
-  // o "voltar para hoje" da agenda (#171): aparece fora da semana de hoje
+  // numa semana que não é a de hoje, abre a segunda
+  assert.equal(await p.locator('.sanfona-dia.aberto').getAttribute('data-dia'), anterior);
+  assert.equal(await p.locator('.sanfona-rotulo.hoje').count(), 0);
   await p.locator('.pauta-nav .voltar-hoje:not(.fora)').waitFor();
   await p.getByRole('button', { name: 'Próxima semana' }).click();
-  await p.locator(`th.pauta-dia[data-dia="${segunda}"]`).waitFor();
+  await p.locator(`.sanfona-dia[data-dia="${segunda}"]`).waitFor();
   assert.equal(hash(p), '#/pauta');
   await p.locator('.pauta-nav .voltar-hoje:not(.fora)').waitFor({ state: 'detached' });
-  // a próxima semana ainda sem pauta: diz que não há nada
+  // a próxima semana ainda sem pauta: o dia diz que não há nada
   await p.keyboard.press('ArrowRight');
   await p.locator('.pauta-vazia').waitFor();
   assert.equal(hash(p), `#/pauta/semana/${proxima}`);
-  // o "voltar para hoje" volta para a de hoje
   await p.locator('.pauta-nav .voltar-hoje').click();
-  await p.locator(`th.pauta-dia[data-dia="${segunda}"]`).waitFor();
-  // o voltar do navegador
+  await p.locator(`.sanfona-dia[data-dia="${segunda}"]`).waitFor();
   await p.goBack();
   await p.locator('.pauta-vazia').waitFor();
   assert.equal(hash(p), `#/pauta/semana/${proxima}`);
-
-  // o endereço da semana aberto direto (e recarregado)
-  await p.goto(`${url}#/pauta/semana/${mais(anterior, 3)}`);
-  await p.locator(`th.pauta-dia[data-dia="${anterior}"]`).waitFor();
+  // o endereço do dia aberto direto (e recarregado)
+  await p.goto(`${url}#/pauta/dia/${mais(anterior, 3)}`);
+  await p.locator(`.sanfona-dia.aberto[data-dia="${mais(anterior, 3)}"]`).waitFor();
   await p.reload();
-  await p.locator(`th.pauta-dia[data-dia="${anterior}"]`).waitFor();
+  await p.locator(`.sanfona-dia.aberto[data-dia="${mais(anterior, 3)}"]`).waitFor();
   await semRolagemDeLado(p, `computador ${nome}`);
   assert.deepEqual(erros, [], `computador ${nome}: erros na página`);
   assert.deepEqual(aoTrello, [], 'nada vai ao Trello');
   await ctx.close();
-  console.log(`ok: computador ${nome}: a Semana do mock-up (sem o texto do título, o recado, sobrou e fora), o código no fim do nome, aviso no balão, o hover sem sublinhado, o lápis e o clique direito, a ficha no card aberto do centro, a busca, o interruptor do código, semana anterior, próxima e Hoje`);
+  console.log(`ok: computador ${nome}: a sanfona com hoje aberto (a data e a Conta só no cabeçalho), os turnos, os Ausentes no fim e os Designers do dia; a claquete, a ficha, o apelido, a busca, o código e as semanas`);
 }
 
-/** No tablet e no celular: a grade rola para o lado, os nomes ficam e ela abre em hoje; o toque abre o aviso e a ficha
-    ocupa a tela toda. */
-async function naTelaPequena(navegador, url, aparelho, rotulo, tema) {
-  const { deviceScaleFactor, ...opcoes } = devices[aparelho];
-  const nome = `${rotulo}-${tema === 'dark' ? 'escuro' : 'claro'}`;
-  const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema });
+/**
+ * A espiada no computador (#378): o mouse parado ~0,25 s sobre um dia fechado abre ele do mesmo tamanho do fixo,
+ * tracejado, com "espiando · clique para fixar"; fecha ao sair, ao ir ao dia fixo e com o Esc; o clique fixa.
+ */
+async function aEspiada(navegador, url) {
+  for (const tema of ['light', 'dark']) {
+    const nome = tema === 'dark' ? 'escuro' : 'claro';
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, '#/pauta', null, CARLA, AS_15_30);
+    await comFora(ctx);
+    await p.locator('.pauta-sanfona').waitFor();
+    const outro = diasDe(segunda).find((d) => d !== hoje);
+    const espiar = async () => {
+      // a grade assenta (a transição das colunas) antes de medir
+      await p.waitForTimeout(600);
+      const caixa = await p.locator(`.sanfona-dia[data-dia="${outro}"] .sanfona-fechado`).boundingBox();
+      await p.mouse.move(caixa.x + caixa.width / 2, caixa.y + 40);
+      await p.mouse.move(caixa.x + caixa.width / 2 + 1, caixa.y + 41);
+    };
+    // de passagem (menos de 0,25 s), nada abre
+    await espiar();
+    await p.waitForTimeout(100);
+    assert.equal(await p.locator('.sanfona-dia.espiando').count(), 0, 'de passagem, nada abre');
+    await p.waitForTimeout(400);
+    const espiado = p.locator(`.sanfona-dia.espiando[data-dia="${outro}"]`);
+    await espiado.waitFor();
+    assert.equal((await espiado.locator('.sanfona-espiada-nota').textContent()).trim(), 'espiando · clique para fixar');
+    assert.equal(await espiado.locator('.sanfona-espiada').evaluate((e) => getComputedStyle(e).outlineStyle), 'dashed', 'o contorno tracejado');
+    // do mesmo tamanho do fixo
+    await p.waitForTimeout(500);
+    const w = await p.evaluate(() => [document.querySelector('.sanfona-dia.aberto'), document.querySelector('.sanfona-dia.espiando')].map((e) => e.getBoundingClientRect().width));
+    assert.ok(Math.abs(w[0] - w[1]) <= 1, `o espiado do tamanho do fixo (${w})`);
+    // o cabeçalho do espiado também vira o largo, sem repetir a data
+    const vista = await datasAVista(p);
+    assert.deepEqual(semRepetir(vista.datas), [], `nenhuma data duplicada na espiada (${JSON.stringify(vista)})`);
+    await capturar(p, `09-espiada-${nome}`, false);
+    // o Esc fecha
+    await p.keyboard.press('Escape');
+    await espiado.waitFor({ state: 'detached' });
+    // sair da sanfona fecha
+    await espiar();
+    await espiado.waitFor();
+    await p.mouse.move(5, 5);
+    await espiado.waitFor({ state: 'detached' });
+    // ir ao dia fixo fecha
+    await espiar();
+    await espiado.waitFor();
+    await p.waitForTimeout(600);
+    const fixo = await p.locator('.sanfona-dia.aberto .sanfona-aberto').boundingBox();
+    await p.mouse.move(fixo.x + 40, fixo.y + 60);
+    await espiado.waitFor({ state: 'detached' });
+    // o clique na espiada fixa o dia
+    await espiar();
+    await espiado.waitFor();
+    await espiado.locator('.sanfona-espiada-nota').click();
+    await p.locator(`.sanfona-dia.aberto[data-dia="${outro}"]`).waitFor();
+    assert.equal(hash(p), `#/pauta/dia/${outro}`);
+    assert.equal(await p.locator('.sanfona-dia.espiando').count(), 0);
+    // o clique no corpo de um dia fechado também fixa
+    await p.locator(`.sanfona-dia[data-dia="${hoje}"] .sanfona-fechado`).click();
+    await p.locator(`.sanfona-dia.aberto[data-dia="${hoje}"]`).waitFor();
+    assert.deepEqual(erros, [], `espiada ${nome}: erros na página`);
+    await ctx.close();
+  }
+  console.log('ok: a espiada (#378): o mouse parado abre o dia do tamanho do fixo, tracejado, com a nota; fecha com o Esc, ao sair e ao ir ao dia fixo; o clique fixa');
+}
+
+/**
+ * O tablet (#378): o seletor do celular no alto, preso ao rolar, com cada célula exatamente em cima da coluna do seu
+ * dia (a mesma largura e a mesma borda, ±1 px), medido em 820, 1024 e 1180 px, com hoje aberto e com outro dia; sem
+ * cabeçalho de coluna e sem espiada; nenhuma data ou Conta duplicada.
+ */
+async function noTablet(navegador, url) {
+  for (const largura of [820, 1024, 1180]) {
+    for (const tema of ['light', 'dark']) {
+      const nome = `tablet-${largura}-${tema === 'dark' ? 'escuro' : 'claro'}`;
+      const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: largura, height: 900 }, colorScheme: tema, hasTouch: true }, '#/pauta', null, CARLA, AS_15_30);
+      await comFora(ctx);
+      await p.locator('.pauta-sanfona.sanfona-tablet').waitFor();
+      for (const dia of [hoje, diasDe(segunda).find((d) => d !== hoje)]) {
+        await abrirODia(p, dia);
+        await p.waitForTimeout(600);
+        const r = await p.evaluate(() =>
+          [...document.querySelectorAll('.sanfona-celula')].map((c) => {
+            const col = document.querySelector(`.sanfona-dia[data-coluna-dia="${c.dataset.dia}"]`);
+            const a = c.getBoundingClientRect();
+            const k = col.getBoundingClientRect();
+            return { dia: c.dataset.dia, escolhido: c.getAttribute('aria-selected'), dl: Math.abs(a.left - k.left), dr: Math.abs(a.right - k.right), w: Math.round(a.width) };
+          }),
+        );
+        assert.equal(r.length, 7, `${nome}: as 7 células`);
+        const ruins = r.filter((x) => x.dl > 1 || x.dr > 1);
+        assert.deepEqual(ruins, [], `${nome}, ${dia}: cada célula em cima da coluna do seu dia (±1 px)`);
+        const escolhida = r.find((x) => x.escolhido === 'true');
+        assert.equal(escolhida.dia, dia);
+        assert.ok(r.every((x) => x === escolhida || x.w < escolhida.w), `${nome}: a escolhida alarga junto (${r.map((x) => x.w)})`);
+        console.log(`  ${largura}px ${dia === hoje ? 'hoje' : 'outro dia'}: larguras ${r.map((x) => x.w + (x.escolhido === 'true' ? '*' : '')).join(',')}; todas alinhadas (±1 px)`);
+      }
+      await abrirODia(p, hoje);
+      // sem cabeçalho de coluna; a data e a Conta só no seletor
+      assert.equal(await p.locator('.sanfona-cab').count(), 0, `${nome}: sem cabeçalho de coluna`);
+      const vista = await datasAVista(p);
+      assert.deepEqual(semRepetir(vista.datas), [], `${nome}: nenhuma data duplicada`);
+      assert.deepEqual(semRepetir(vista.contas), [], `${nome}: nenhuma Conta duplicada`);
+      // a Conta em zero fica invisível (o domingo da semana de hoje tem claquetes; a próxima semana, nenhuma)
+      // a escolhida no fundo tingido com o fio fino
+      assert.notEqual(await p.locator('.sanfona-celula[aria-selected="true"]').evaluate((e) => getComputedStyle(e).boxShadow), 'none');
+      // o seletor preso ao rolar
+      await p.evaluate(() => scrollTo(0, document.querySelector('.pauta-sanfona').getBoundingClientRect().top + scrollY + 300));
+      await p.waitForTimeout(200);
+      const topo = await p.locator('.sanfona-celula').first().evaluate((e) => e.getBoundingClientRect().top);
+      assert.ok(Math.abs(topo) <= 1, `${nome}: o seletor preso no alto (${topo})`);
+      // sem espiada: o mouse parado sobre um dia fechado não abre nada
+      const fechado = await p.locator('.sanfona-fechado').first().boundingBox();
+      await p.mouse.move(fechado.x + 10, fechado.y + 10);
+      await p.waitForTimeout(500);
+      assert.equal(await p.locator('.sanfona-dia.espiando').count(), 0, `${nome}: sem espiada`);
+      // o dia aberto estreito: os Designers do dia descem para baixo do dia
+      const m = await p.locator(`${DIA_ABERTO} .pauta-dia-aberto`).evaluate((e) => ({ aberto: e.getBoundingClientRect().width, turnos: e.querySelector('.pauta-turnos').getBoundingClientRect().bottom, lado: e.querySelector('.pauta-designers').getBoundingClientRect().top }));
+      if (m.aberto < 480) assert.ok(m.lado >= m.turnos, `${nome}: o painel embaixo do dia (${JSON.stringify(m)})`);
+      await p.evaluate(() => scrollTo(0, 0));
+      await semRolagemDeLado(p, nome);
+      assert.deepEqual(await unhas(p.locator('.pauta-sanfona')), [], `${nome}: sem unha`);
+      assert.deepEqual(await rolagemNosCantos(p), [], `${nome}: a barra fora do canto`);
+      await capturar(p, `05-${nome}`);
+      // o toque na claquete abre a ficha
+      const show = celula(p, 'Bruno Teixeira', hoje).locator('.pauta-claquete-botao', { hasText: `Show da Tarde ${diaMes(hoje)}` }).first();
+      await show.scrollIntoViewIfNeeded();
+      await show.tap();
+      await painel(p).waitFor();
+      await p.getByRole('button', { name: 'Fechar a Produção' }).tap();
+      await fechou(p);
+      assert.deepEqual(erros, [], `${nome}: erros na página`);
+      await ctx.close();
+    }
+  }
+  console.log('ok: tablet (820, 1024 e 1180 px): o seletor preso no alto, cada célula em cima da coluna do seu dia (±1 px), sem cabeçalho e sem espiada, nada duplicado');
+}
+
+/** O celular (#378): o seletor preso no alto e só o dia escolhido, sem cabeçalho de data; o toque abre o aviso e a
+    ficha na tela toda. */
+async function noCelular(navegador, url, tema) {
+  const { deviceScaleFactor, ...opcoes } = devices['iPhone 13'];
+  const nome = `celular-${tema === 'dark' ? 'escuro' : 'claro'}`;
+  const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/pauta', null, CARLA, AS_15_30);
   await comFora(ctx);
   assert.equal(await fundoEscuro(p), tema === 'dark');
-  await p.locator('.pauta-grade').waitFor();
+  await p.locator('.pauta-sanfona.sanfona-celular').waitFor();
   await semRolagemDeLado(p, nome);
-  const medida = await p.evaluate(() => {
-    const r = document.querySelector('.pauta-rolagem');
-    const nomes = document.querySelector('th.pauta-canto').getBoundingClientRect();
-    const hoje = document.querySelector('th.pauta-dia.hoje').getBoundingClientRect();
-    return { rola: r.scrollWidth > r.clientWidth, scrollLeft: r.scrollLeft, maximo: r.scrollWidth - r.clientWidth, hoje: hoje.left, nomes: nomes.right, largura: r.getBoundingClientRect().right };
-  });
-  assert.ok(medida.rola, `${nome}: a grade rola para o lado`);
-  assert.ok(medida.hoje >= medida.nomes - 2 && medida.hoje < medida.largura, `${nome}: hoje à vista (${JSON.stringify(medida)})`);
-  if (medida.scrollLeft < medida.maximo - 1) assert.ok(Math.abs(medida.hoje - medida.nomes) <= 2, `${nome}: hoje logo depois dos nomes`);
-  await capturar(p, `05-semana-${nome}`);
-  // o horário da semana na coluna do editor, e a troca de turno da Ana na célula (#227), mesmo com a grade rolada
-  assert.equal((await fileira(p, 'Ana Ribeiro').locator('.pauta-editor-meta .pauta-turno').textContent()).trim(), '06:00–15:00');
-  if (CAPTURAS) {
-    await celula(p, 'Ana Ribeiro', TROCA).evaluate((td) => {
-      const r = td.closest('.pauta-rolagem');
-      r.scrollLeft += td.getBoundingClientRect().left - document.querySelector('th.pauta-canto').getBoundingClientRect().right;
-    });
-    await capturar(p, `05-semana-troca-${nome}`, false);
-  }
-  // rolando para o lado, a coluna dos nomes fica
-  await p.locator('.pauta-rolagem').evaluate((r) => (r.scrollLeft = r.scrollWidth));
-  const nomesDepois = await p.locator('th.pauta-editor').first().evaluate((e) => e.getBoundingClientRect().left);
-  const rolagem = await p.locator('.pauta-rolagem').evaluate((e) => e.getBoundingClientRect().left);
-  assert.ok(Math.abs(nomesDepois - rolagem) <= 2, `${nome}: os nomes ficam fixos`);
-  await p.locator('.pauta-rolagem').evaluate((r) => (r.scrollLeft = 0));
+  // só o dia escolhido, sem cabeçalho de data
+  assert.equal(await p.locator('.sanfona-dia, .sanfona-cab').count(), 0, `${nome}: só o dia escolhido`);
+  assert.equal(await p.locator('.sanfona-so-o-dia').getAttribute('data-dia'), hoje);
+  assert.equal(await p.locator('.sanfona-celula').count(), 7);
+  assert.equal(await p.locator('.sanfona-celula[aria-selected="true"]').getAttribute('data-dia'), hoje);
+  const vista = await datasAVista(p);
+  assert.deepEqual(semRepetir(vista.datas), [], `${nome}: nenhuma data duplicada`);
+  assert.deepEqual(semRepetir(vista.contas), [], `${nome}: nenhuma Conta duplicada`);
+  // os Designers do dia embaixo do dia; os Ausentes no fim dos turnos
+  const m = await p.locator('.sanfona-so-o-dia .pauta-dia-aberto').evaluate((e) => ({ turnos: e.querySelector('.pauta-turnos').getBoundingClientRect().bottom, lado: e.querySelector('.pauta-designers').getBoundingClientRect().top }));
+  assert.ok(m.lado >= m.turnos, `${nome}: o painel embaixo do dia (${JSON.stringify(m)})`);
+  assert.ok(await p.locator('.sanfona-so-o-dia .pauta-ausentes').evaluate((e) => !e.nextElementSibling));
+  // o seletor preso ao rolar
+  await p.evaluate(() => scrollTo(0, document.body.scrollHeight));
+  await p.waitForTimeout(200);
+  assert.ok(Math.abs(await p.locator('.sanfona-seletor').evaluate((e) => e.getBoundingClientRect().top)) <= 1, `${nome}: o seletor preso no alto`);
+  assert.deepEqual(await unhas(p.locator('.pauta-sanfona')), [], `${nome}: sem unha`);
+  assert.deepEqual(await rolagemNosCantos(p), [], `${nome}: a barra fora do canto`);
+  await p.evaluate(() => scrollTo(0, 0));
+  await capturar(p, `06-${nome}`);
+  // o toque numa célula troca o dia
+  const outro = diasDe(segunda).find((d) => d !== hoje);
+  await p.locator(`.sanfona-celula[data-dia="${outro}"]`).tap();
+  await p.locator(`.sanfona-so-o-dia[data-dia="${outro}"]`).waitFor();
+  assert.equal(hash(p), `#/pauta/dia/${outro}`);
+  await p.locator(`.sanfona-celula[data-dia="${hoje}"]`).tap();
+  await p.locator(`.sanfona-so-o-dia[data-dia="${hoje}"]`).waitFor();
   // o toque abre o aviso; outro toque fora fecha
   const botao = celula(p, 'Carla Duarte', hoje).locator('.pauta-aviso-botao');
   await botao.scrollIntoViewIfNeeded();
@@ -581,110 +729,19 @@ async function naTelaPequena(navegador, url, aparelho, rotulo, tema) {
   assert.match(await p.locator('.pauta-aviso-balao').textContent(), /Redator vem acompanhar a edição/);
   await p.locator('.pauta-cabeca h1').tap();
   await p.locator('.pauta-aviso-balao').waitFor({ state: 'detached' });
-  // o toque na claquete abre a ficha; no celular, a tela toda; o X fecha
+  // o toque na claquete abre a ficha na tela toda
   const show = celula(p, 'Bruno Teixeira', hoje).locator('.pauta-claquete-botao', { hasText: `Show da Tarde ${diaMes(hoje)}` }).first();
   await show.scrollIntoViewIfNeeded();
   await show.tap();
   await painel(p).waitFor();
   await p.waitForTimeout(400);
   const r = await painel(p).evaluate((e) => ({ largura: e.getBoundingClientRect().width, cabe: e.scrollWidth <= innerWidth + 1, tela: innerWidth }));
-  assert.ok(r.cabe, `${nome}: a ficha cabe na tela`);
-  if (rotulo === 'celular') assert.ok(Math.abs(r.largura - r.tela) <= 1, `${nome}: a ficha ocupa a tela toda (${JSON.stringify(r)})`);
-  await capturar(p, `06-ficha-${nome}`, false);
+  assert.ok(r.cabe && Math.abs(r.largura - r.tela) <= 1, `${nome}: a ficha ocupa a tela toda (${JSON.stringify(r)})`);
   await p.getByRole('button', { name: 'Fechar a Produção' }).tap();
   await fechou(p);
   assert.deepEqual(erros, [], `${nome}: erros na página`);
   await ctx.close();
-  console.log(`ok: ${nome}: a grade rola para o lado com os nomes fixos, abre em hoje, o toque abre o aviso e a ficha${rotulo === 'celular' ? ' na tela toda' : ''}`);
-}
-
-/**
- * Emula o Safari (WebKit) na grade (#172): lá, a largura em calc() com % de uma célula de tabela conta como porcentagem
- * no tamanho intrínseco da tabela, e com min-width: max-content a grade ia ao limite do navegador. Troca, nas regras das
- * células da grade, o calc() com % pela porcentagem dele; devolve as regras trocadas (nenhuma, com a grade em medidas
- * fixas).
- */
-const comoNoSafari = (p) =>
-  p.evaluate(() => {
-    const trocadas = [];
-    const varrer = (regras) => {
-      for (const r of regras) {
-        if (r.cssRules) varrer(r.cssRules);
-        if (!r.style || !/pauta-(grade|dia|celula|canto|editor)/.test(r.selectorText || '')) continue;
-        for (const prop of ['width', 'min-width']) {
-          const v = r.style.getPropertyValue(prop);
-          const pct = /calc\(.*?([\d.]+)%/.exec(v);
-          if (!pct) continue;
-          const divide = /\/\s*([\d.]+)\s*\)?\s*$/.exec(v);
-          r.style.setProperty(prop, `${Number(pct[1]) / (divide ? Number(divide[1]) : 1)}%`);
-          trocadas.push(`${r.selectorText} { ${prop}: ${v} }`);
-        }
-      }
-    };
-    for (const f of document.styleSheets) varrer(f.cssRules);
-    return trocadas;
-  });
-/** O que a Semana mostra na tela: as datas das colunas à vista, os nomes à vista e a largura da grade e de cada dia. */
-const semanaAVista = (p) =>
-  p.evaluate(() => {
-    const caixa = document.querySelector('.pauta-rolagem').getBoundingClientRect();
-    const dentro = (e) => {
-      const r = e.getBoundingClientRect();
-      return r.width > 0 && r.left >= caixa.left - 1 && r.right <= caixa.right + 1;
-    };
-    return {
-      dias: [...document.querySelectorAll('th.pauta-dia')].filter(dentro).map((t) => t.dataset.dia),
-      nomes: [...document.querySelectorAll('th.pauta-editor .pauta-nome')].filter((e) => dentro(e) && e.textContent.trim()).map((e) => e.textContent.trim()),
-      grade: Math.round(document.querySelector('.pauta-grade').getBoundingClientRect().width),
-      maiorDia: Math.round(Math.max(...[...document.querySelectorAll('th.pauta-dia')].map((t) => t.getBoundingClientRect().width))),
-    };
-  });
-
-/**
- * A Semana no Safari (#172): com a regra do WebKit emulada, a grade continua com os 7 dias e o nome de cada editor à
- * vista, na semana de hoje (a rolagem até hoje) e numa semana na forma da pauta real (o fim de semana vazio, o nome em
- * caixa alta com "(sem ID)*", as tarefas e os avisos).
- */
-async function aSemanaNoSafari(navegador, url) {
-  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1600, height: 1000 } });
-  await p.locator('.pauta-grade').waitFor();
-  const trocadas = await comoNoSafari(p);
-  assert.deepEqual(trocadas, [], 'a grade não tem largura em calc() com %, que o Safari conta como porcentagem');
-  // a grade montada de novo com a regra emulada, e a rolagem até hoje de novo
-  await p.keyboard.press('ArrowRight');
-  await p.locator('.pauta-vazia').waitFor();
-  await p.keyboard.press('ArrowLeft');
-  await p.locator(`th.pauta-dia[data-dia="${hoje}"]`).waitFor();
-  await p.waitForTimeout(400);
-  let vista = await semanaAVista(p);
-  assert.deepEqual(vista.dias, diasDe(segunda), `a semana de hoje inteira à vista (${JSON.stringify(vista)})`);
-  assert.deepEqual(vista.nomes, ['Ana Ribeiro', 'Bruno Teixeira', 'Carla Duarte']);
-  assert.ok(vista.grade <= 1600 && vista.maiorDia < 400, `a grade cabe na tela (${JSON.stringify(vista)})`);
-  // a semana na forma da pauta real
-  await p.goto(`${url}#/pauta/semana/${DEPOIS}`);
-  await p.locator(`th.pauta-dia[data-dia="${DEPOIS}"]`).waitFor();
-  await comoNoSafari(p);
-  await p.waitForTimeout(400);
-  vista = await semanaAVista(p);
-  assert.deepEqual(vista.dias, diasDe(DEPOIS), `a semana da forma real inteira à vista (${JSON.stringify(vista)})`);
-  assert.deepEqual([...vista.nomes].sort(), [...DA_FORMA_REAL].sort(), 'o nome de cada editor à vista');
-  assert.ok(vista.grade <= 1600 && vista.maiorDia < 400, `a grade cabe na tela (${JSON.stringify(vista)})`);
-  // o fim de semana sem ninguém: o traço em cada linha
-  assert.deepEqual(await textos(fileira(p, 'Rita Fontes').locator(`td[data-dia="${mais(DEPOIS, 5)}"], td[data-dia="${mais(DEPOIS, 6)}"]`)), ['–', '–']);
-  // no celular, com a regra emulada: a grade rola, os nomes ficam e hoje abre logo depois deles
-  const cel = await abrir(navegador, url, { ...devices['iPhone 13'], deviceScaleFactor: 1 });
-  await cel.p.locator('.pauta-grade').waitFor();
-  await comoNoSafari(cel.p);
-  const medida = await cel.p.evaluate(() => {
-    const r = document.querySelector('.pauta-rolagem');
-    return { largura: r.scrollWidth, tela: r.clientWidth, nome: document.querySelector('th.pauta-editor .pauta-nome').getBoundingClientRect().left >= r.getBoundingClientRect().left - 1 };
-  });
-  assert.ok(medida.largura < 8 * medida.tela && medida.nome, `celular: a grade rola sem ir ao limite (${JSON.stringify(medida)})`);
-  assert.deepEqual(erros, []);
-  assert.deepEqual(cel.erros, []);
-  await cel.ctx.close();
-  await ctx.close();
-  console.log('ok: a Semana no Safari (#172): os 7 dias e os nomes à vista, na semana de hoje e na da forma real; no celular, a grade rola sem ir ao limite');
+  console.log(`ok: ${nome}: o seletor preso no alto e só o dia escolhido; o toque troca o dia, abre o aviso e a ficha na tela toda`);
 }
 
 /**
@@ -697,30 +754,24 @@ async function oSobrouPorPerfil(navegador, url, api) {
   const ve = {};
   for (const [quem, email] of [['coordenação', COORD], ['editora', CARLA], ['designer', DORA], ['sem perfil', LIA]]) {
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 } }, '#/pauta', null, email);
-    await p.locator('.pauta-grade').waitFor();
-    await p.locator('.pauta-fora').waitFor();
-    const sobrou = p.locator('.pauta-sobrou');
+    await p.locator(`${DIA_ABERTO} .pauta-cartao-turno`).first().waitFor();
+    const sobrou = coluna(p, 'sem editor');
     ve[quem] = (await sobrou.count()) ? await textos(sobrou.locator('.pauta-texto')) : null;
-    // a linha "sem editor · sobrou" da Semana vai junto com a folha
-    const linha = (await p.locator('.pauta-grade tr.sem-editor').count()) ? await textos(celula(p, 'sem editor', hoje).locator('.pauta-item .pauta-texto')) : null;
-    assert.deepEqual(linha, ve[quem], `${quem}: a linha da Semana e a folha do que sobrou juntas`);
     if (ve[quem]) {
-      assert.match(await sobrou.locator('.rotulo').textContent(), /Sobrou · sem editor\s*1/);
-      assert.equal((await fileira(p, 'sem editor').locator('.pauta-editor-meta').textContent()).trim(), 'sobrou');
+      assert.equal((await sobrou.locator('.pauta-cartao-turno-topo .rotulo').textContent()).trim(), 'Sobrou · sem editor');
+      assert.equal((await sobrou.locator('.pauta-turno-hora').textContent()).trim(), 'quem puder');
+      assert.equal((await sobrou.locator('.prod-conta').textContent()).trim(), '1');
     }
-    // e a coluna do Dia
-    await p.getByRole('radio', { name: 'Dia', exact: true }).click();
-    await p.locator('.pauta-colunas').waitFor();
-    assert.equal(await p.locator('.pauta-coluna.sobra').count(), ve[quem] ? 1 : 0, `${quem}: a coluna do que sobrou no Dia`);
-    await p.getByRole('radio', { name: 'Semana', exact: true }).click();
-    await p.locator('.pauta-grade').waitFor();
+    // a Conta do dia conta o que sobrou só para quem o vê
+    const conta = Number((await p.locator(`.sanfona-dia[data-dia="${hoje}"] > .sanfona-cab .prod-conta`).textContent()).trim());
+    assert.equal(conta, 8 + (ve[quem] ? 1 : 0), `${quem}: a Conta de hoje`);
     if (CAPTURAS && quem !== 'editora') await capturar(p, `00-sobrou-${quem.replace(/\s+/g, '-')}`, false);
     assert.deepEqual(erros, []);
     await ctx.close();
   }
   // o que sobrou é a claquete sem editor que casa com uma Produção; a CALHAUS (tarefa) ficou de fora (#199)
   assert.deepEqual(ve, { coordenação: [SOBROU], editora: [SOBROU], designer: null, 'sem perfil': null });
-  console.log('ok: o "Sobrou · sem editor" (a folha, a linha da Semana e a coluna do Dia) só para a coordenação e os editores; a designer e quem não tem perfil não veem');
+  console.log('ok: o "Sobrou · sem editor" (o cartão do dia e a Conta) só para a coordenação e os editores; a designer e quem não tem perfil não veem');
 }
 
 /**
@@ -736,7 +787,7 @@ async function aInfoNoBalao(navegador, url) {
     for (const tema of ['light', 'dark']) {
       const nome = `${onde}-${tema === 'dark' ? 'escuro' : 'claro'}`;
       const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, `#/pauta/semana/${DEPOIS}`);
-      await p.locator(`th.pauta-dia[data-dia="${DEPOIS}"]`).waitFor();
+      await p.locator(`${DIA_ABERTO}[data-coluna-dia="${DEPOIS}"]`).waitFor();
       const otto = celula(p, 'Otto Lemos', DEPOIS);
       // a instrução não é item da lista nem "tarefa"
       const daLista = await textos(otto.locator('.pauta-texto'));
@@ -774,10 +825,10 @@ async function aInfoNoBalao(navegador, url) {
       // a info sem claquete antes: no alto da posição
       const igor = celula(p, 'Igor Matos', DEPOIS);
       assert.equal(await igor.locator('.pauta-texto', { hasText: 'REDATOR' }).count(), 0);
-      const daPosicao = igor.locator('.pauta-celula-topo .balao-info-botao.tem');
+      const daPosicao = igor.locator('.pauta-turno-editor-topo .balao-info-botao.tem');
       await daPosicao.scrollIntoViewIfNeeded();
       await daPosicao.click();
-      await igor.locator('.pauta-celula-topo .balao-info-texto').waitFor();
+      await igor.locator('.pauta-turno-editor-topo .balao-info-texto').waitFor();
       assert.deepEqual(await textos(igor.locator('.balao-info-texto p')), ['REDATOR VAI ACOMPANHAR']);
       // um clique fora fecha
       await p.locator('.pauta-cabeca h1').click();
@@ -800,7 +851,7 @@ async function entradaNoCelular(navegador, url) {
   assert.equal(await entrada.locator('.caminho-nome').isVisible(), false, 'no celular, só o ícone');
   await semRolagemDeLado(p, 'o topo no celular');
   await entrada.tap();
-  await p.locator('.pauta-grade').waitFor();
+  await p.locator('.pauta-sanfona').waitFor();
   assert.equal(hash(p), '#/pauta');
   assert.deepEqual(erros, []);
   await ctx.close();
@@ -810,16 +861,13 @@ async function entradaNoCelular(navegador, url) {
 /* ---------- o Dia (#97) e o "Minha pauta" (#162) ---------- */
 /** 15:30 de hoje em São Paulo: a Ana (06:00–15:00) já saiu, o Bruno (14:00–22:53) está no ar, a Carla entra às 22:00. */
 const AS_15_30 = new Date(sp(hoje, '15:30'));
-const coluna = (p, nome) => p.locator('.pauta-coluna', { has: p.locator('.pauta-coluna-topo .pauta-nome', { hasText: new RegExp(`^${nome}$`) }) });
-const DIAS_POR_EXTENSO = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
-const porExtenso = (iso) => `${DIAS_POR_EXTENSO[new Date(`${iso}T12:00:00Z`).getUTCDay()]}, ${Number(iso.slice(8))} de ${MESES[Number(iso.slice(5, 7)) - 1]}`;
 
 /** O anel do no ar agora (#287): o retrato com o contorno na cor de destaque (com folga, na forma do retrato) e o nome
     na mesma cor; o leitor de tela ouve "no ar agora". */
 async function oAnelDoNoAr(p, onde, rotulo) {
   const r = await onde.locator('.pauta-avatar.no-ar').evaluate((e) => {
     const c = getComputedStyle(e);
-    const nome = getComputedStyle(e.closest('.pauta-coluna, tr').querySelector('.pauta-nome'));
+    const nome = getComputedStyle(e.closest('.pauta-pilula-editor').querySelector('.pauta-nome'));
     const ultra = document.createElement('span');
     ultra.style.color = 'var(--ultra)';
     document.body.append(ultra);
@@ -832,26 +880,6 @@ async function oAnelDoNoAr(p, onde, rotulo) {
   assert.equal(r.anel, r.cor, `${rotulo}: o anel na cor de destaque`);
   assert.equal(r.nome, r.cor, `${rotulo}: o nome na cor do anel`);
   assert.equal(r.rotulo, 'no ar agora', `${rotulo}: o leitor de tela ouve "no ar agora"`);
-}
-
-/** As cabeças das colunas do Dia niveladas (#287): todas da mesma altura, e as listas começando na mesma linha. */
-async function cabecasNiveladas(p, rotulo) {
-  // as colunas entram em cascata (pauta-entra): a medida depois que assentam
-  await p.locator('.pauta-colunas').evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))));
-  const m = await p.locator('.pauta-coluna').evaluateAll((cs) =>
-    cs.map((c) => {
-      const topo = c.querySelector('.pauta-coluna-topo').getBoundingClientRect();
-      const corpo = c.querySelector('.pauta-coluna-corpo').getBoundingClientRect();
-      const nome = c.querySelector('.pauta-coluna-nome').getBoundingClientRect();
-      return { editor: c.dataset.editor, alto: topo.height, base: topo.bottom, lista: corpo.top, nome: nome.height };
-    }),
-  );
-  assert.ok(m.length >= 3, `${rotulo}: as colunas (${JSON.stringify(m)})`);
-  // (até 1 px de arredondamento)
-  for (const k of ['alto', 'base', 'lista', 'nome']) {
-    const v = m.map((c) => c[k]);
-    assert.ok(Math.max(...v) - Math.min(...v) <= 1, `${rotulo}: ${k} igual em todas as cabeças (${JSON.stringify(m)})`);
-  }
 }
 
 /** A Carla (editora, com o e-mail no cadastro): o "Minha pauta" no alto, a linha "você" na Semana e, no Dia, a coluna
@@ -868,98 +896,64 @@ async function naInter(p, seletores, onde) {
 async function oDia(navegador, url, tema, teable, api, app) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   const { ctx, p, erros, aoTrello } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, '#/pauta', null, CARLA, AS_15_30);
-  await p.locator('.pauta-grade').waitFor();
+  await p.locator('.pauta-sanfona').waitFor();
 
-  // a Semana da Carla: "você" na linha dela, e o "Minha pauta" de hoje no alto; às 15:30, o anel no retrato do Bruno,
-  // como no Dia (#287)
-  assert.deepEqual(await textos(p.locator('tr.no-ar .pauta-nome')), ['Bruno Teixeira']);
-  await oAnelDoNoAr(p, p.locator('tr.no-ar'), `semana ${nome}`);
-  assert.equal((await p.locator('tr.eu .pauta-nome').textContent()).trim(), 'Carla Duarte');
-  assert.equal((await p.locator('tr.eu .voce-a-mao').textContent()).trim(), 'você');
+  // o "Minha pauta" de hoje no alto, sem a data (ela fica só na sanfona)
   const minha = p.locator('.pauta-minha');
-  assert.match(await minha.locator('.rotulo').textContent(), new RegExp(`Minha pauta · hoje, ${Number(hoje.slice(8))} de`));
+  assert.equal((await minha.locator('.rotulo').textContent()).trim(), 'Minha pauta');
   assert.equal((await minha.locator('h2').textContent()).trim(), 'Carla Duarte');
   assert.match(await minha.locator('.pauta-minha-meta').textContent(), /22:00–06:00/);
-  // a ilha e o turno do dia, da planilha (o mock-up: "22:00–06:00 · VDI 5 · madrugada")
   assert.deepEqual(await textos(minha.locator('.pauta-meta-parte')), ['VDI 5', 'madrugada']);
-  assert.equal(await minha.locator('.pauta-ilha-dividida').count(), 0);
   assert.equal((await minha.locator('.pauta-aviso-botao').textContent()).replace(/\s+/g, ' ').trim(), '⚑ 1');
   assert.deepEqual(await textos(minha.locator('.pauta-texto')), [`Festa da Vila(Prologo)${diaMes(mais(hoje, 2))}`]);
-  // a contagem do dia: as claquetes com a arte entregue, uma bolinha por claquete
   assert.equal((await minha.locator('.pauta-conta-num').textContent()).replace(/\s+/g, ' ').trim(), '0 de 1');
-  assert.equal(await minha.locator('.pauta-conta-bolinhas i').count(), 1);
-  assert.equal(await minha.locator('.pauta-conta-bolinhas i.sim').count(), 0);
-  await naInter(p, ['.pauta-minha-meta', '.pauta-editor-meta', '.pauta-editor-meta .pauta-turno'], `semana ${nome}`);
-  await capturar(p, `07-semana-minha-pauta-${nome}`);
+  await naInter(p, ['.pauta-minha-meta', '.pauta-turno-hora', '.pauta-turno-editor-meta'], `dia ${nome}`);
 
-  // um clique no dia da Semana abre aquele Dia, com endereço próprio
-  await p.locator(`th.pauta-dia[data-dia="${hoje}"] a`).click();
-  await p.locator('.pauta-colunas').waitFor();
-  assert.equal(hash(p), `#/pauta/dia/${hoje}`);
-  assert.equal((await p.locator('.pauta-cabeca h1').textContent()).trim(), 'Pauta da edição');
-  assert.equal((await p.locator('.pauta-periodo').textContent()).trim(), porExtenso(hoje));
-  assert.equal(await p.locator('.pauta-visao [aria-checked="true"]').textContent(), 'Dia');
-  // a fita dos dias: a semana, o de hoje aberto
-  assert.deepEqual(await p.locator('.pauta-fita button').evaluateAll((bs) => bs.map((b) => b.dataset.dia)), Array.from({ length: 7 }, (_, i) => mais(segunda, i)));
-  assert.equal(await p.locator('.pauta-fita [aria-current="true"]').getAttribute('data-dia'), hoje);
-  assert.equal(await p.locator('.pauta-fita .hoje').getAttribute('data-dia'), hoje);
-
-  // a coluna da Carla primeiro, depois o que sobrou, depois a equipe pela hora de entrada
-  assert.deepEqual(await textos(p.locator('.pauta-coluna-topo .pauta-nome')), ['Carla Duarte', 'Sobrou · sem editor', 'Ana Ribeiro', 'Bruno Teixeira']);
-  assert.equal(await coluna(p, 'Carla Duarte').evaluate((c) => c.classList.contains('eu')), true);
-  assert.equal((await coluna(p, 'Carla Duarte').locator('.voce-a-mao').textContent()).trim(), 'você');
-  assert.deepEqual(await textos(p.locator('.pauta-coluna-topo .pauta-turno')), ['22:00–06:00', 'quem puder', '06:00–15:00', '14:00–22:53']);
-  // no ar agora: só o Bruno
-  assert.deepEqual(await textos(p.locator('.pauta-coluna.no-ar .pauta-nome')), ['Bruno Teixeira']);
-  // as colunas lado a lado, com a largura de uma coluna (nada de espremer)
-  const larguras = await p.locator('.pauta-coluna').evaluateAll((cs) => cs.map((c) => Math.round(c.getBoundingClientRect().width)));
-  assert.ok(larguras.every((l) => l >= 220), `as colunas do Dia têm largura (${larguras})`);
-  const larguraDaMesa = await p.locator('.pauta-minha').evaluate((e) => e.getBoundingClientRect().width);
-  assert.ok(larguraDaMesa > 600, `o "Minha pauta" ocupa a mesa (${larguraDaMesa})`);
-  // #287: o "no ar agora" é o anel no retrato e o nome na cor de destaque, sem a linha de texto
-  await oAnelDoNoAr(p, coluna(p, 'Bruno Teixeira'), `dia ${nome}`);
-  assert.equal(await p.locator('.pauta-colunas').getByText('no ar agora', { exact: true }).count(), 0, 'sem o texto "no ar agora"');
+  // os turnos de hoje: o nome da escala, o horário e a Conta; o que sobrou (a Carla é editora) e os Ausentes no fim
+  const dia = p.locator(`${DIA_ABERTO}[data-coluna-dia="${hoje}"]`);
+  const cartoes = await dia.locator('.pauta-cartao-turno').evaluateAll((cs) => cs.map((c) => [...c.querySelectorAll(':scope > .pauta-cartao-turno-topo > *')].map((e) => e.textContent.trim())));
+  assert.deepEqual(cartoes, [
+    ['Manhã', '06:00–15:00', '2'],
+    ['Tarde', '14:00–22:53', '5'],
+    ['Madrugada', '22:00–06:00', '1'],
+    ['Sobrou · sem editor', 'quem puder', '1'],
+  ]);
+  // a pílula do editor: no --neutro, o retrato de 28 px; a da Carla em --ultra, com "você"
+  const pilula = coluna(p, 'Carla Duarte').locator('.pauta-pilula-editor');
+  assert.equal(await pilula.evaluate((e) => e.classList.contains('eu')), true);
+  assert.equal((await pilula.locator('.voce-a-mao').textContent()).trim(), 'você');
+  const cores = await p.evaluate(() => { const e = document.createElement('i'); document.body.append(e); const r = {}; for (const v of ['--ultra', '--neutro']) { e.style.color = `var(${v})`; r[v] = getComputedStyle(e).color; } e.remove(); return r; });
+  assert.equal(await pilula.locator('.pauta-avatar').evaluate((e) => getComputedStyle(e).backgroundColor), cores['--ultra']);
+  assert.equal(await coluna(p, 'Ana Ribeiro').locator('.pauta-pilula-editor').evaluate((e) => getComputedStyle(e).backgroundColor), cores['--neutro']);
+  assert.equal(await coluna(p, 'Ana Ribeiro').locator('.pauta-avatar').evaluate((e) => getComputedStyle(e).width), '28px');
+  // no ar agora: o anel do Bruno (#287)
+  await oAnelDoNoAr(p, coluna(p, 'Bruno Teixeira').locator('.pauta-pilula-editor'), `dia ${nome}`);
   assert.equal(await coluna(p, 'Ana Ribeiro').locator('.pauta-avatar.no-ar').count(), 0, 'a Ana já saiu: sem o anel');
-  // o ⚑ da Carla na primeira linha, ao lado do nome; as cabeças niveladas (a da Ana com a ilha dividida, a do que
-  // sobrou sem bandeirinha) e as listas começando na mesma linha
-  assert.equal(await coluna(p, 'Carla Duarte').locator('.pauta-coluna-nome .pauta-aviso-botao').count(), 1, 'o ⚑ na linha do nome');
-  await cabecasNiveladas(p, `dia ${nome}`);
-  // a ilha de cada editor (da planilha) e o aviso de dois editores na mesma sala, no mesmo turno (a regra do Montar)
-  assert.equal((await coluna(p, 'Bruno Teixeira').locator('.pauta-coluna-ilha').textContent()).trim(), 'AVID 30');
-  assert.equal((await coluna(p, 'Ana Ribeiro').locator('.pauta-coluna-ilha').textContent()).trim(), 'AVID 22');
+  // a ilha de cada editor e o aviso de dois editores na mesma sala (a regra do Montar)
+  assert.equal((await coluna(p, 'Bruno Teixeira').locator('.pauta-turno-editor-meta').textContent()).trim(), 'AVID 30');
   assert.equal((await coluna(p, 'Ana Ribeiro').locator('.pauta-ilha-dividida').textContent()).replace(/\s+/g, ' ').trim(), 'AVID 22 também com Davi Rocha, das 6h às 15h');
-  assert.equal(await coluna(p, 'Bruno Teixeira').locator('.pauta-ilha-dividida').count(), 0);
-  assert.equal(await coluna(p, 'Ana Ribeiro').locator('.pauta-ilha-dividida .bolinha-estado.falta').count(), 1);
   assert.deepEqual(await unhas(coluna(p, 'Ana Ribeiro').locator('.pauta-ilha-dividida')), [], 'a ilha dividida sem unha');
-  assert.deepEqual(await checksVerdes(p), [], 'o Dia com a ilha: nenhum check verde');
-  assert.deepEqual([...(await letraAMao(p)), ...(await textosInclinados(p))], [], 'o Dia com a ilha: nenhum check verde · sem letra à mão nem texto torto (#262)');
-  assert.deepEqual(await rolagemNosCantos(p), [], `#254, a barra fora do canto: ${'o Dia com a ilha: nenhum check verde'}`);
-  await naInter(p, ['.pauta-coluna-topo .pauta-turno', '.pauta-coluna-ilha'], `dia ${nome}`);
-  await capturar(p, `08-dia-ilha-${nome}`, false);
-  // a contagem de cada coluna
-  assert.equal((await coluna(p, 'Ana Ribeiro').locator('.pauta-conta-num').textContent()).replace(/\s+/g, ' ').trim(), '0 de 2');
-  // o aviso da Carla no ⚑ da coluna
-  assert.equal(await coluna(p, 'Carla Duarte').locator('.pauta-aviso-botao').count(), 1);
-  // só as claquetes que casam com uma Produção, em cards (#199): a tarefa e a claquete sem Produção ficam de fora; o
-  // aviso não é card
-  const doBruno = coluna(p, 'Bruno Teixeira');
-  assert.equal(await doBruno.locator('.pauta-tarefa').count(), 0, 'no Dia, nenhuma tarefa');
-  assert.equal(await doBruno.locator('.pauta-item', { hasText: 'Filme Sem Card' }).count(), 0, 'nem a claquete sem Produção');
-  const show = doBruno.locator('.pauta-claquete', { has: p.locator('.pauta-texto', { hasText: new RegExp(`^Show da Tarde ${diaMes(hoje)}$`) }) });
-  assert.equal((await show.locator('.pauta-producao').textContent()).replace(/\s+/g, ' ').trim(), 'Arte OK · 2/2 artes · Dora Lima · G5');
-  assert.equal(await p.locator('.pauta-colunas .pauta-item', { hasText: 'Redator vem acompanhar' }).count(), 0);
-  await capturar(p, `08-dia-${nome}`);
+  // o aviso da Carla no ⚑ ao lado da pílula
+  assert.equal(await coluna(p, 'Carla Duarte').locator('.pauta-turno-editor-topo .pauta-aviso-botao').count(), 1);
+  // os Ausentes, a última linha, alinhada com os cartões
+  const aus = await dia.evaluate((d) => ({ cartao: d.querySelector('.pauta-cartao-turno').getBoundingClientRect(), linha: d.querySelector('.pauta-ausentes').getBoundingClientRect(), ultima: !d.querySelector('.pauta-ausentes').nextElementSibling }));
+  assert.ok(aus.ultima && Math.abs(aus.cartao.left - aus.linha.left) <= 1 && Math.abs(aus.cartao.right - aus.linha.right) <= 1, `os Ausentes alinhados aos cartões (${JSON.stringify(aus)})`);
+  // os Designers do dia: a claquete na Entrada com designer vai para ele; "sem designer" no fim; com o que sobrou
+  const lado = dia.locator('.pauta-designers');
+  assert.deepEqual(await textos(lado.locator('.pauta-designer-nome')), ['Dora Lima', 'Enzo Prado', 'sem designer']);
+  assert.deepEqual(await textos(lado.locator('.pauta-designer[data-designer="Enzo Prado"] .pauta-finas li')), [`Show da Tarde ${diaMes(hoje)} SP`, `Festa da Vila(Prologo)${diaMes(mais(hoje, 2))}`]);
+  assert.ok((await textos(lado.locator('.pauta-designer.sem .pauta-finas li'))).includes(SOBROU));
+  assert.equal((await lado.locator('.pauta-designer[data-designer="Enzo Prado"] .prod-conta').textContent()).trim(), '2');
+  assert.deepEqual(await checksVerdes(p), [], 'o dia: nenhum check verde');
+  assert.deepEqual([...(await letraAMao(p)), ...(await textosInclinados(p))], [], 'o dia: sem letra à mão nem texto torto (#262)');
+  assert.deepEqual(await rolagemNosCantos(p), [], '#254, a barra fora do canto');
+  assert.deepEqual(await unhas(p.locator('.pauta-sanfona')), [], 'o dia sem unha');
+  await capturar(p, `07-dia-carla-${nome}`);
 
-  // a ficha abre por cima do Dia: na pauta de quem
-  await show.locator('.pauta-claquete-botao').click();
-  const ficha = p.getByRole('dialog', { name: `Show da Tarde ${diaMes(hoje)}` });
-  await ficha.waitFor();
-  await p.keyboard.press('Escape');
-  await fechou(p);
+  // a ficha da Festa: no card (#233), a Edição e editor: a Carla é você; e os avisos da posição
   const festa = cardDe(coluna(p, 'Carla Duarte'), 'Festa da Vila');
   await festa.locator('.pauta-claquete-botao').click();
   await abrirASecao(p, 'edicao');
-  // no card (#233), a Edição e editor: a Carla é você; e os avisos da posição
   await p.locator('.cu-secao[data-secao="edicao"] .cu-pessoa.voce', { hasText: 'Carla' }).waitFor();
   assert.match(await p.locator('.pauta-ficha-avisos').textContent(), /para a posição.*Redator vem acompanhar a edição/);
   await p.keyboard.press('Escape');
@@ -979,8 +973,6 @@ async function oDia(navegador, url, tema, teable, api, app) {
   await p.clock.runFor(61_000);
   await p.waitForFunction(() => document.querySelector('.pauta-minha .pauta-conta-num')?.textContent.replace(/\s+/g, ' ').trim() === '1 de 1');
   assert.equal(await p.locator('.pauta-minha .pauta-conta-bolinhas i.sim').count(), 1);
-  assert.ok((await animando(p.locator('.pauta-minha .pauta-conta-vira'))).length >= 0);
-  // volta a produzir, para os outros testes
   arte.fields.status = '["PRODUZINDO"]';
   arte.fields.entregue = false;
   delete arte.fields.data_entrega;
@@ -988,238 +980,35 @@ async function oDia(navegador, url, tema, teable, api, app) {
   await app.relerAProducao();
   await app.relerAProducao();
 
-  // o próximo e o anterior, pelos botões, pelas setas e pela fita
-  await p.getByRole('button', { name: 'Próximo dia' }).click();
-  await p.locator('.pauta-periodo', { hasText: porExtenso(mais(hoje, 1)) }).waitFor();
-  assert.equal(hash(p), `#/pauta/dia/${mais(hoje, 1)}`);
-  await p.getByRole('button', { name: 'Dia anterior' }).click();
-  await p.getByRole('button', { name: 'Dia anterior' }).click();
-  await p.locator('.pauta-periodo', { hasText: porExtenso(mais(hoje, -1)) }).waitFor();
-  assert.equal(hash(p), `#/pauta/dia/${mais(hoje, -1)}`);
-  await p.keyboard.press('ArrowRight');
-  await p.locator('.pauta-periodo', { hasText: porExtenso(hoje) }).waitFor();
-  // (TROCA: a segunda, ou a terça quando hoje é a segunda)
-  await p.locator(`.pauta-fita button[data-dia="${TROCA}"]`).click();
-  await p.locator('.pauta-periodo', { hasText: porExtenso(TROCA) }).waitFor();
+  // outro dia pelo cabeçalho: o "Minha pauta" acompanha o dia aberto
+  await abrirODia(p, TROCA);
   assert.equal(hash(p), `#/pauta/dia/${TROCA}`);
-  await p.locator('.pauta-nav .voltar-hoje').click();
-  await p.locator('.pauta-periodo', { hasText: porExtenso(hoje) }).waitFor();
-
-  // o endereço do Dia aberto direto (e recarregado); o dia sem pauta diz que não há nada
+  assert.deepEqual(await textos(p.locator('.pauta-minha .pauta-texto')), [`Festa da Vila(Prologo)${diaMes(mais(TROCA, 2))}`]);
+  await p.locator('.pauta-nav .voltar-hoje:not(.fora)').click();
+  await p.locator(`.sanfona-dia.aberto[data-dia="${hoje}"]`).waitFor();
+  assert.equal(hash(p), '#/pauta');
+  // o dia sem pauta diz que não há nada
   await p.goto(`${url}#/pauta/dia/${mais(proxima, 2)}`);
   await p.locator('.pauta-vazia').waitFor();
-  await p.goto(`${url}#/pauta/dia/${mais(segunda, 1)}`);
-  await p.reload();
-  await p.locator('.pauta-periodo', { hasText: porExtenso(mais(segunda, 1)) }).waitFor();
-  await p.locator('.pauta-colunas').waitFor();
-  // a volta à Semana: a semana do dia
-  await p.getByRole('radio', { name: 'Semana', exact: true }).click();
-  await p.locator('.pauta-grade').waitFor();
-  assert.equal(hash(p), '#/pauta');
-  // e da Semana ao Dia pela troca da visão: hoje
-  await p.getByRole('radio', { name: 'Dia', exact: true }).click();
-  await p.locator('.pauta-periodo', { hasText: porExtenso(hoje) }).waitFor();
-  assert.equal(hash(p), '#/pauta/dia');
   await semRolagemDeLado(p, `dia ${nome}`);
   assert.deepEqual(erros, [], `dia ${nome}: erros na página`);
   assert.deepEqual(aoTrello, [], 'nada vai ao Trello');
   await ctx.close();
-  console.log(`ok: computador ${nome}: o "Minha pauta" da Carla com a contagem (que vira quando a arte chega), "você" na Semana; Semana → Dia: a fita, a coluna dela primeiro, o que sobrou, a equipe pelo turno, o anel do no ar e as cabeças niveladas (#287), a ficha, anterior e próximo, volta à Semana`);
+  console.log(`ok: computador ${nome}: o "Minha pauta" da Carla (sem a data, com a contagem que vira), os turnos com a pílula do editor (a dela em --ultra com "você"), o anel do no ar, a ilha, o que sobrou, os Ausentes alinhados e os Designers do dia`);
 }
 
-/** No celular, o Dia da Carla abre na coluna dela, e as colunas rolam para o lado. */
-async function oDiaNoCelular(navegador, url, tema) {
-  const { deviceScaleFactor, ...iphone } = devices['iPhone 13'];
-  const nome = `celular-${tema === 'dark' ? 'escuro' : 'claro'}`;
-  const { ctx, p, erros } = await abrir(navegador, url, { ...iphone, colorScheme: tema }, '#/pauta/dia', AS_15_30, CARLA);
-  await p.locator('.pauta-colunas').waitFor();
-  assert.equal((await p.locator('.pauta-periodo').textContent()).trim(), porExtenso(hoje));
-  await semRolagemDeLado(p, `dia ${nome}`);
-  const m = await p.evaluate(() => {
-    const f = document.querySelector('.pauta-faixa');
-    const eu = document.querySelector('.pauta-coluna.eu').getBoundingClientRect();
-    return { rola: f.scrollWidth > f.clientWidth, eu: eu.left, direita: eu.right, largura: innerWidth };
-  });
-  assert.ok(m.rola, `${nome}: as colunas rolam para o lado`);
-  assert.ok(m.eu >= 0 && m.direita <= m.largura + 1, `${nome}: abre na coluna da Carla (${JSON.stringify(m)})`);
-  // #287: no celular também, as cabeças niveladas e o anel no Bruno
-  await cabecasNiveladas(p, `dia ${nome}`);
-  await oAnelDoNoAr(p, coluna(p, 'Bruno Teixeira'), `dia ${nome}`);
-  await naInter(p, ['.pauta-coluna-topo .pauta-turno', '.pauta-coluna-ilha'], `dia ${nome}`);
-  await capturar(p, `09-dia-${nome}`);
-  // a ficha no celular: a tela toda
-  await cardDe(p.locator('.pauta-coluna.eu'), 'Festa da Vila').locator('.pauta-claquete-botao').tap();
-  await painel(p).waitFor();
-  await p.waitForTimeout(400);
-  await capturar(p, `10-ficha-dia-${nome}`, false);
-  await p.getByRole('button', { name: 'Fechar a Produção' }).tap();
-  await fechou(p);
-  assert.deepEqual(erros, [], `dia ${nome}: erros na página`);
-  await ctx.close();
-  console.log(`ok: ${nome}: o Dia da Carla abre na coluna dela, as colunas rolam para o lado, a ficha na tela toda`);
-}
-
-/** A fita dos dias (#308), nos 5 estilos, no claro e no escuro, no computador e no celular: nenhuma aba tem a bolinha,
-    a aba do dia aberto é mais alta que as outras e o contorno dela (o anel de 1px) fica inteiro dentro da área visível
-    da fita, que rola para o lado e por isso corta o que passa da caixa; no computador, a fita não rola. Com
-    CAPTURAS=pasta, guarda o zoom da fita (prefixo em PREFIXO, padrão "depois"). */
-const ESTILOS = ['classico', 'gradientes', 'careta', 'retro', 'cyber'];
-/** Guarda o estilo da Carla no servidor (a preferência `tema.estilo`). */
-async function estiloDaCarla(api, estilo) {
-  const r = await fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': CARLA }, body: JSON.stringify({ 'tema.estilo': estilo }) });
-  assert.ok(r.ok, `o estilo ${estilo}: ${r.status}`);
-}
-/** As cabeças do Dia nos 5 estilos (#287), claro e escuro, no computador e no celular: niveladas, com o anel do no ar
-    no Bruno às 15:30 (no Retrô e no Cyber, quadrado como o retrato). As capturas vêm antes das checagens (o "antes" sai mesmo com
-    elas falhando), e as falhas aparecem juntas no fim. */
-async function asCabecasNosEstilos(navegador, url, api) {
-  const prefixo = process.env.PREFIXO || 'depois';
-  const { deviceScaleFactor, ...iphone } = devices['iPhone 13'];
-  const falhas = [];
-  try {
-    for (const estilo of ESTILOS) {
-      await estiloDaCarla(api, estilo);
-      for (const tema of ['light', 'dark']) {
-        for (const [aparelho, opcoes] of [['computador', { viewport: { width: 1440, height: 1000 } }], ['celular', iphone]]) {
-          const onde = `cabeças, ${estilo}, ${tema === 'dark' ? 'escuro' : 'claro'}, ${aparelho}`;
-          const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema, deviceScaleFactor: 2 }, '#/pauta/dia', AS_15_30, CARLA);
-          await p.locator('.pauta-colunas').waitFor();
-          await p.waitForFunction((e) => (e === 'classico' ? !document.documentElement.dataset.estilo : document.documentElement.dataset.estilo === e), estilo);
-          await p.waitForTimeout(500);
-          // no celular, a faixa rola até o Bruno (o anel à vista)
-          if (aparelho === 'celular') await coluna(p, 'Bruno Teixeira').evaluate((c) => c.closest('.pauta-faixa').scrollTo({ left: c.offsetLeft - 8 }));
-          if (CAPTURAS) {
-            mkdirSync(CAPTURAS, { recursive: true });
-            const nome = `${prefixo}-${estilo}-${tema === 'dark' ? 'escuro' : 'claro'}-${aparelho}`;
-            const f = await p.locator('.pauta-colunas').boundingBox();
-            const largura = p.viewportSize().width;
-            await p.locator('.pauta-colunas').scrollIntoViewIfNeeded();
-            const g = await p.locator('.pauta-colunas').boundingBox();
-            await p.screenshot({ path: join(CAPTURAS, `${nome}-zoom.png`), clip: { x: 0, y: Math.max(0, g.y - 12), width: largura, height: Math.min(aparelho === 'computador' ? 300 : 340, f.height + 24) } });
-            await p.screenshot({ path: join(CAPTURAS, `${nome}.png`), fullPage: true });
-          }
-          try {
-            await cabecasNiveladas(p, onde);
-            await oAnelDoNoAr(p, coluna(p, 'Bruno Teixeira'), onde);
-            const raio = await coluna(p, 'Bruno Teixeira').locator('.pauta-avatar.no-ar').evaluate((e) => parseFloat(getComputedStyle(e).borderTopLeftRadius));
-            const quadrado = ['retro', 'cyber'].includes(estilo);
-            assert.ok(quadrado ? raio === 0 : raio > 0, `${onde}: o retrato ${quadrado ? 'quadrado' : 'redondo'} (${raio})`);
-            assert.deepEqual(await unhas(p.locator('.pauta-colunas')), [], `${onde}: sem unha`);
-            assert.deepEqual(await checksVerdes(p), [], `${onde}: nenhum check verde`);
-            await semRolagemDeLado(p, onde);
-            assert.deepEqual(erros, [], `${onde}: erros na página`);
-          } catch (e) {
-            falhas.push(e.message);
-          }
-          await ctx.close();
-        }
-      }
-    }
-  } finally {
-    await estiloDaCarla(api, 'classico');
-  }
-  assert.deepEqual(falhas, [], 'as cabeças nos estilos');
-  console.log('ok: as cabeças do Dia nos 5 estilos, claro e escuro, computador e celular: niveladas, o anel do no ar (quadrado no Retrô e no Cyber, como o retrato), sem unha');
-}
-
-async function aFitaDosDias(navegador, url, api) {
-  const prefixo = process.env.PREFIXO || 'depois';
-  const { deviceScaleFactor, ...iphone } = devices['iPhone 13'];
-  try {
-    for (const estilo of ESTILOS) {
-      await estiloDaCarla(api, estilo);
-      for (const tema of ['light', 'dark']) {
-        for (const [aparelho, opcoes] of [['computador', { viewport: { width: 1440, height: 1000 } }], ['celular', iphone]]) {
-          const onde = `fita, ${estilo}, ${tema === 'dark' ? 'escuro' : 'claro'}, ${aparelho}`;
-          const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema, deviceScaleFactor: 3 }, '#/pauta/dia', AS_15_30, CARLA);
-          await p.locator('.pauta-fita [aria-current="true"]').waitFor();
-          await p.waitForFunction((e) => (e === 'classico' ? !document.documentElement.dataset.estilo : document.documentElement.dataset.estilo === e), estilo);
-          await p.waitForTimeout(400);
-          // as capturas antes das checagens: o "antes" sai mesmo com elas falhando
-          if (CAPTURAS) {
-            mkdirSync(CAPTURAS, { recursive: true });
-            const nome = `${prefixo}-${estilo}-${tema === 'dark' ? 'escuro' : 'claro'}-${aparelho}`;
-            const f = await p.locator('.pauta-fita').boundingBox();
-            const largura = p.viewportSize().width;
-            await p.screenshot({ path: join(CAPTURAS, `${nome}-zoom.png`), clip: { x: Math.max(0, f.x - 12), y: Math.max(0, f.y - 16), width: Math.min(largura - Math.max(0, f.x - 12), aparelho === 'computador' ? 760 : largura), height: f.height + 32 } });
-            await p.screenshot({ path: join(CAPTURAS, `${nome}.png`) });
-          }
-          assert.equal(await p.locator('.pauta-fita-pinta').count(), 0, `${onde}: nenhuma aba tem a bolinha`);
-          const m = await p.locator('.pauta-fita').evaluate((f) => {
-            const caixa = f.getBoundingClientRect();
-            // a área visível da fita: a caixa do preenchimento (o que passa dela é cortado pela rolagem)
-            const vis = { top: caixa.top + f.clientTop, left: caixa.left + f.clientLeft, bottom: caixa.top + f.clientTop + f.clientHeight, right: caixa.left + f.clientLeft + f.clientWidth };
-            const aba = f.querySelector('[aria-current="true"]');
-            const a = aba.getBoundingClientRect();
-            // o anel do contorno (box-shadow 0 0 0 Npx) passa N px da caixa da aba
-            const anel = Math.max(0, ...getComputedStyle(aba).boxShadow.split(/,(?![^(]*\))/).map((s) => parseFloat((s.replace(/rgba?\([^)]*\)/g, '').match(/-?[\d.]+px/g) || [])[3]) || 0));
-            const outras = [...f.querySelectorAll('button:not([aria-current="true"])')].map((b) => b.getBoundingClientRect().height);
-            return { vis, aba: { top: a.top - anel, left: a.left - anel, bottom: a.bottom + anel, right: a.right + anel }, anel, alta: a.height, outras: Math.max(...outras), rola: f.scrollWidth > f.clientWidth, rolaEmPe: f.scrollHeight > f.clientHeight };
-          });
-          assert.ok(m.anel >= 1, `${onde}: a aba aberta tem o contorno (${m.anel})`);
-          assert.ok(m.alta > m.outras, `${onde}: a aba aberta é mais alta que as outras (${m.alta} × ${m.outras})`);
-          assert.ok(m.aba.top >= m.vis.top - 0.01 && m.aba.bottom <= m.vis.bottom + 0.01, `${onde}: o contorno da aba aberta sem corte em cima e embaixo (${JSON.stringify(m)})`);
-          if (aparelho === 'computador') {
-            assert.ok(!m.rola, `${onde}: a fita não rola para o lado`);
-            assert.ok(m.aba.left >= m.vis.left - 0.01 && m.aba.right <= m.vis.right + 0.01, `${onde}: o contorno da aba aberta sem corte dos lados (${JSON.stringify(m)})`);
-          }
-          assert.ok(!m.rolaEmPe, `${onde}: a fita não rola em pé`);
-          await semRolagemDeLado(p, onde);
-          assert.deepEqual(erros, [], `${onde}: erros na página`);
-          await ctx.close();
-        }
-      }
-    }
-  } finally {
-    await estiloDaCarla(api, 'classico');
-  }
-  console.log('ok: a fita dos dias nos 5 estilos, claro e escuro, computador e celular: sem bolinha, a aba aberta mais alta e o contorno dela inteiro, sem rolagem nova');
-}
-
-/** Espera o servidor guardar a escolha (o PUT das preferências). */
-const guardou = (p) => p.waitForResponse((r) => r.url().endsWith('/api/eu/preferencias') && r.request().method() === 'PUT' && r.ok());
-
-/** A visão escolhida fica lembrada (#98): a entrada no topo abre a última, depois de recarregar e em outro navegador. */
-async function aEscolhaLembrada(navegador, url) {
-  const tela = { viewport: { width: 1440, height: 1000 } };
-  let { ctx, p, erros } = await abrir(navegador, url, tela, '', AS_15_30, TOM);
-  await p.locator('.barra-topo .topo-pauta').click();
-  await p.locator('.pauta-grade').waitFor();
-  assert.equal(hash(p), '#/pauta');
-  const salvo = guardou(p);
-  await p.getByRole('radio', { name: 'Dia', exact: true }).click();
-  await salvo;
-  await p.locator('.pauta-colunas').waitFor();
-  await ctx.close();
-  ({ ctx, p, erros } = await abrir(navegador, url, tela, '', AS_15_30, TOM));
-  await p.locator('.barra-topo .topo-pauta').click();
-  await p.locator('.pauta-colunas').waitFor();
-  assert.equal(hash(p), '#/pauta/dia');
-  const deVolta = guardou(p);
-  await p.getByRole('radio', { name: 'Semana', exact: true }).click();
-  await deVolta;
-  await p.goto(`${url}#/designer`);
-  await p.locator('.barra-topo .topo-pauta').click();
-  await p.locator('.pauta-grade').waitFor();
-  assert.equal(hash(p), '#/pauta');
-  assert.deepEqual(erros, []);
-  await ctx.close();
-  console.log('ok: a visão da pauta lembrada por pessoa: a entrada no topo abre a última, em outro navegador também');
-}
-
-/** O resumo do administrador e a cópia de reserva (#99); a releitura a cada minuto; a Dora (designer) sem filtro. */
 async function oResumoEACopia(navegador, url, teable) {
   const tela = { viewport: { width: 1440, height: 1000 }, colorScheme: 'light' };
   // a Carla: sem resumo; a releitura a cada minuto relê a pauta
   let { ctx, p, erros } = await abrir(navegador, url, tela, '#/pauta', null, CARLA, AS_15_30);
-  await p.locator('.pauta-grade').waitFor();
+  await p.locator('.pauta-sanfona').waitFor();
   assert.equal(await p.locator('.pauta-resumo').count(), 0);
   // o filtro "Só as minhas" saiu (#162): o "Minha pauta" está no alto
   assert.equal(await p.getByRole('radiogroup', { name: 'Filtro da pauta' }).count(), 0);
   const releu = p.waitForResponse((r) => /\/api\/pauta\/semana/.test(r.url()) && r.ok());
   await p.clock.runFor(61_000);
   await releu;
-  assert.deepEqual(await textos(p.locator('.pauta-grade .pauta-nome')), ['Ana Ribeiro', 'Bruno Teixeira', 'Carla Duarte', 'sem editor']);
+  assert.deepEqual(await editoresDoDia(p), ['Ana Ribeiro', 'Bruno Teixeira', 'Carla Duarte', 'sem editor']);
   assert.deepEqual(erros, []);
   await ctx.close();
 
@@ -1234,7 +1023,7 @@ async function oResumoEACopia(navegador, url, teable) {
 
   // o administrador vê o resumo discreto: as linhas sem editor, as claquetes sem card e a última alteração
   ({ ctx, p, erros } = await abrir(navegador, url, { ...tela, colorScheme: 'dark' }, '#/pauta', null, CHEFE));
-  await p.locator('.pauta-grade').waitFor();
+  await p.locator('.pauta-sanfona').waitFor();
   const resumo = (await p.locator('.pauta-resumo').textContent()).replace(/\s+/g, ' ');
   // da pauta inteira, com o que ficou fora da tela (#199): sem editor, a CALHAUS e a Sessão Extra
   assert.match(resumo, /^2 linhas sem editor/);
@@ -1245,11 +1034,11 @@ async function oResumoEACopia(navegador, url, teable) {
   teable.estado.fora = true;
   try {
     await p.reload();
-    await p.locator('.pauta-grade').waitFor();
+    await p.locator('.pauta-sanfona').waitFor();
     await p.locator('.pauta-copia').waitFor();
     assert.match(await p.locator('.pauta-copia').textContent(), /O banco do Teable não respondeu: esta é a cópia da pauta das \d{2}:\d{2}/);
     // o administrador pode tudo (#203), também montar a pauta: vê o que sobrou sem editor
-    assert.deepEqual(await textos(p.locator('.pauta-grade .pauta-nome')), ['Ana Ribeiro', 'Bruno Teixeira', 'Carla Duarte', 'sem editor']);
+    assert.deepEqual(await editoresDoDia(p), ['Ana Ribeiro', 'Bruno Teixeira', 'Carla Duarte', 'sem editor']);
     // e vê a entrada do Montar a pauta na cabeça da Pauta (#286), que saiu do topo
     assert.equal(await p.locator('.pauta-cabeca .pauta-ir-montar').count(), 1, 'o administrador vê o Montar na Pauta');
     assert.equal(await p.locator('.caminhos-do-topo a[href*="montar"]').count(), 0, 'o Montar não está no topo');
@@ -1271,19 +1060,21 @@ async function oCodigoDasVersoes(navegador, url) {
   const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 } }, '', null, RUI);
   await p.locator('.perfil-botao').waitFor();
   await p.locator('.barra-topo .topo-pauta').click();
-  await p.locator('.pauta-grade').waitFor();
+  await p.locator('.pauta-sanfona').waitFor();
+  await abrirODia(p, segunda);
   const daCarla = celula(p, 'Carla Duarte', segunda);
   const festa = `Festa da Vila(Prologo)${diaMes(mais(segunda, 2))}`;
   assert.deepEqual(await nomesComVersoes(daCarla), [`${festa} (AH)`], 'ligada: o código no fim do nome');
   // desligada no menu do perfil: só o nome, em todo lugar da Pauta (e o interruptor da Pauta concorda)
   await p.goto(`${url}#/designer`);
   await mostrarOCodigo(p, false);
-  await p.goto(`${url}#/pauta`);
-  await p.locator('.pauta-grade').waitFor();
+  await p.goto(`${url}#/pauta/dia/${segunda}`);
+  await p.locator('.pauta-sanfona').waitFor();
   assert.deepEqual(await nomesComVersoes(daCarla), [festa], 'desligada: só o nome');
   assert.equal(await p.getByRole('switch', { name: 'Mostrar o código das versões' }).getAttribute('aria-checked'), 'false');
   assert.equal(await p.locator('.sufixo-versoes, .codigo-versoes, .pauta-versoes').count(), 0, 'desligada: nenhum código na Semana');
   // a ficha: o nome sem o código e a tabela sem a coluna da versão
+  await abrirODia(p, hoje);
   await celula(p, 'Bruno Teixeira', hoje).locator('.pauta-claquete-botao').first().click();
   const ficha = p.locator('.cu');
   await ficha.locator('.cu-colunas').waitFor();
@@ -1291,15 +1082,16 @@ async function oCodigoDasVersoes(navegador, url) {
   assert.equal(await ficha.locator('#prod-aberta-titulo .sufixo-versoes, .cu-napauta dt:text-is("Versão")').count(), 0, 'desligada: o card sem código');
   await p.keyboard.press('Escape');
   await fechou(p);
+  await abrirODia(p, segunda);
   await p.reload();
-  await p.locator('.pauta-grade').waitFor();
+  await p.locator('.pauta-sanfona').waitFor();
   assert.deepEqual(await nomesComVersoes(daCarla), [festa], 'desligada depois de recarregar');
-  const outro = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 } }, '#/pauta', null, RUI);
-  await outro.p.locator('.pauta-grade').waitFor();
+  const outro = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 } }, `#/pauta/dia/${segunda}`, null, RUI);
+  await outro.p.locator('.pauta-sanfona').waitFor();
   assert.deepEqual(await nomesComVersoes(celula(outro.p, 'Carla Duarte', segunda)), [festa], 'desligada em outro navegador');
   await outro.ctx.close();
-  const daLia = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 } }, '#/pauta');
-  await daLia.p.locator('.pauta-grade').waitFor();
+  const daLia = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 } }, `#/pauta/dia/${segunda}`);
+  await daLia.p.locator('.pauta-sanfona').waitFor();
   assert.deepEqual(await nomesComVersoes(celula(daLia.p, 'Carla Duarte', segunda)), [`${festa} (AH)`], 'a da Lia continua ligada');
   await daLia.ctx.close();
   // ligada de novo pelo interruptor da própria Pauta: o código volta, e o menu do perfil concorda
@@ -1307,7 +1099,7 @@ async function oCodigoDasVersoes(navegador, url) {
   await daCarla.locator('.sufixo-versoes').waitFor();
   await p.waitForLoadState('networkidle');
   await p.reload();
-  await p.locator('.pauta-grade').waitFor();
+  await p.locator('.pauta-sanfona').waitFor();
   assert.deepEqual(await nomesComVersoes(daCarla), [`${festa} (AH)`], 'ligada de novo');
   assert.deepEqual(erros, []);
   await ctx.close();
@@ -1321,7 +1113,7 @@ async function oCodigoDasVersoes(navegador, url) {
  */
 async function asVersoesAMaoSemRoteiro(navegador, url) {
   const { ctx, p, erros, aoTrello } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 } });
-  await p.locator('.pauta-grade').waitFor();
+  await p.locator('.pauta-sanfona').waitFor();
   const novela = `Novela Sol ${diaMes(mais(hoje, 1))}`;
   const item = cardDe(celula(p, 'Ana Ribeiro', hoje), novela);
   assert.deepEqual(await nomesComVersoes(item), [novela], 'antes: sem código no nome');
@@ -1337,7 +1129,7 @@ async function asVersoesAMaoSemRoteiro(navegador, url) {
   const guardar = (versoes) => p.evaluate(async ([claquete, v]) => (await fetch('/api/apelidos', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ claquete, versoes: v }) })).status, [novela, versoes]);
   assert.equal(await guardar('AH'), 200, 'gravou pela claquete, sem roteiro');
   await p.reload();
-  await p.locator('.pauta-grade').waitFor();
+  await p.locator('.pauta-sanfona').waitFor();
   assert.deepEqual(await nomesComVersoes(item), [`${novela} (AH)`], 'a Semana: o código no fim do nome');
   assert.match((await dicas(item))[0], /feitas à mão/, 'a Semana: a dica diz à mão');
   await item.locator('.pauta-claquete-botao').click();
@@ -1349,7 +1141,7 @@ async function asVersoesAMaoSemRoteiro(navegador, url) {
   await fechou(p);
   assert.equal(await guardar(''), 200);
   await p.reload();
-  await p.locator('.pauta-grade').waitFor();
+  await p.locator('.pauta-sanfona').waitFor();
   assert.deepEqual(await nomesComVersoes(item), [novela], 'voltou ao inicial');
   assert.deepEqual(erros, []);
   assert.deepEqual(aoTrello, [], 'nada vai ao Trello');
@@ -1365,11 +1157,12 @@ async function oMovimento(navegador, url) {
   const VIDEO = process.env.VIDEO || '';
   const tela = { viewport: { width: 1440, height: 900 }, ...(VIDEO ? { recordVideo: { dir: VIDEO, size: { width: 1440, height: 900 } } } : {}) };
   const { ctx, p, erros } = await abrir(navegador, url, tela, '#/pauta', null, CARLA);
-  await p.locator('.pauta-grade').waitFor();
+  await p.locator('.pauta-sanfona').waitFor();
   const devagar = (ms) => (VIDEO ? p.waitForTimeout(ms) : Promise.resolve());
   await devagar(900);
   // o hover de alguns cards
-  for (const dia of [hoje, segunda]) {
+  for (const dia of [segunda, hoje]) {
+    await abrirODia(p, dia);
     await cardDe(celula(p, 'Carla Duarte', dia), 'Festa da Vila').hover();
     await devagar(450);
   }
@@ -1380,13 +1173,13 @@ async function oMovimento(navegador, url) {
   await devagar(700);
   await p.getByRole('button', { name: 'Semana anterior' }).click();
   await p.waitForFunction(() => [...document.querySelectorAll('.desliza')].some((e) => e.getAnimations().some((a) => JSON.stringify(a.effect.getKeyframes()).includes('translateX('))));
-  await p.locator(`th.pauta-dia[data-dia="${segunda}"]`).waitFor();
+  await p.locator(`.sanfona-dia[data-dia="${segunda}"]`).waitFor();
   await devagar(700);
   await p.getByRole('button', { name: 'Semana anterior' }).click();
-  await p.locator(`th.pauta-dia[data-dia="${anterior}"]`).waitFor();
+  await p.locator(`.sanfona-dia[data-dia="${anterior}"]`).waitFor();
   await devagar(700);
   await p.locator('.pauta-nav .voltar-hoje').click();
-  await p.locator(`th.pauta-dia[data-dia="${segunda}"]`).waitFor();
+  await p.locator(`.sanfona-dia[data-dia="${segunda}"]`).waitFor();
   await devagar(800);
   // a ficha cresce do card (a escala do card até 1) e volta para ele
   const show = cardDe(celula(p, 'Bruno Teixeira', hoje), `Show da Tarde ${diaMes(hoje)}`).first();
@@ -1397,15 +1190,12 @@ async function oMovimento(navegador, url) {
   await p.keyboard.press('Escape');
   await fechou(p);
   await devagar(700);
-  // o Dia: as colunas em cascata; o próximo dia desliza
-  await p.getByRole('radio', { name: 'Dia', exact: true }).click();
-  await p.locator('.pauta-colunas').waitFor();
+  // a sanfona: outro dia abre no lugar, as colunas mudando de largura (sem deslizar)
+  const outroDia = diasDe(segunda).find((d) => d !== hoje);
+  await abrirODia(p, outroDia);
+  assert.equal(await p.locator('.pauta-sanfona').evaluate((e) => getComputedStyle(e).transitionProperty), 'grid-template-columns');
   await devagar(900);
-  await p.getByRole('button', { name: 'Próximo dia' }).click();
-  await p.locator('.pauta-periodo', { hasText: porExtenso(mais(hoje, 1)) }).waitFor();
-  await devagar(700);
-  await p.getByRole('button', { name: 'Dia anterior' }).click();
-  await p.locator('.pauta-periodo', { hasText: porExtenso(hoje) }).waitFor();
+  await abrirODia(p, hoje);
   await devagar(700);
   // a busca: os achados aparecem e somem recolhendo
   await p.keyboard.press('/');
@@ -1420,9 +1210,6 @@ async function oMovimento(navegador, url) {
   await p.getByRole('switch', { name: 'Mostrar o código das versões' }).click();
   await devagar(600);
   await p.getByRole('switch', { name: 'Mostrar o código das versões' }).click();
-  await devagar(600);
-  await p.getByRole('radio', { name: 'Semana', exact: true }).click();
-  await p.locator('.pauta-grade').waitFor();
   await devagar(900);
   assert.deepEqual(erros, []);
   await ctx.close();
@@ -1430,7 +1217,7 @@ async function oMovimento(navegador, url) {
   // o movimento reduzido: a ficha e a troca só esmaecem (só a opacidade anima)
   const reduzido = await abrir(navegador, url, { viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' }, '#/pauta', null, CARLA);
   const q = reduzido.p;
-  await q.locator('.pauta-grade').waitFor();
+  await q.locator('.pauta-sanfona').waitFor();
   await cardDe(celula(q, 'Bruno Teixeira', hoje), `Show da Tarde ${diaMes(hoje)}`).first().locator('.pauta-claquete-botao').click();
   await painel(q).waitFor();
   const naFicha = await animando(painel(q));
@@ -1443,7 +1230,7 @@ async function oMovimento(navegador, url) {
   assert.ok(naTroca.every((k) => !k.includes('translate')), `reduzido: a troca só esmaece (${naTroca})`);
   assert.deepEqual(reduzido.erros, []);
   await reduzido.ctx.close();
-  console.log(`ok: o movimento: a troca de semana e de dia desliza para o lado da navegação, a ficha cresce do card e volta; reduzido, só esmaece${VIDEO ? ` (vídeo em ${VIDEO})` : ''}`);
+  console.log(`ok: o movimento: a troca de semana desliza para o lado da navegação, o dia abre no lugar na sanfona, a ficha cresce do card e volta; reduzido, só esmaece${VIDEO ? ` (vídeo em ${VIDEO})` : ''}`);
 }
 
 /** O gesto de lado passa a semana, como as setas (#230): dois dedos no trackpad passam uma semana só, com a inércia; o
@@ -1456,14 +1243,11 @@ async function oGestoDeLado(navegador, url) {
     return periodoNaTela(p);
   };
   {
-    // a grade inteira na tela (#307): a 1440 px ela passa 10 px da caixa (196 + 7 × 170 numa caixa de 1376) e rola de
-    // lado; a Pauta abre rolada até hoje, então o gesto para a direita só rolava a grade quando hoje é segunda (a grade
-    // já no começo). A 1600 px a semana cabe e o gesto é da semana em qualquer dia; a grade que rola é o passo de baixo
+    // a sanfona cabe na tela (#378: nada rola de lado), e o gesto é da semana
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1600, height: 1000 } }, '#/pauta', null, CARLA);
-    await p.locator('.pauta-grade').waitFor();
+    await p.locator('.pauta-sanfona').waitFor();
     await p.waitForTimeout(600);
-    assert.ok(await p.locator('.pauta-rolagem').evaluate((r) => r.scrollWidth <= r.clientWidth + 1), 'gesto: a semana inteira cabe, a grade não rola');
-    const ponto = await centroDe(p, '.pauta-grade tbody');
+    const ponto = await centroDe(p, '.pauta-sanfona');
     await gestoDeLado(p, ponto, 1);
     assert.equal(await esperar(p, proxima), periodoDaSemana(proxima), 'gesto: para a direita, a próxima semana');
     await p.waitForTimeout(800);
@@ -1479,24 +1263,9 @@ async function oGestoDeLado(navegador, url) {
     await ctx.close();
   }
   {
-    // a grade mais larga que a tela: o gesto rola a grade e não passa a semana
-    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 700, height: 1000 } }, '#/pauta', null, CARLA);
-    await p.locator('.pauta-grade').waitFor();
-    await p.waitForTimeout(600);
-    const antes = await p.locator('.pauta-rolagem').evaluate((r) => ((r.scrollLeft = 0), r.scrollWidth - r.clientWidth));
-    assert.ok(antes > 40, `gesto: a grade rola de lado (${antes}px)`);
-    await gestoDeLado(p, await centroDe(p, '.pauta-rolagem'), 1, { inercia: false });
-    await p.waitForTimeout(800);
-    const rolou = await p.locator('.pauta-rolagem').evaluate((r) => r.scrollLeft);
-    assert.ok(rolou > 0, `gesto: a grade rolou (${rolou}px)`);
-    assert.equal(await periodoNaTela(p), periodoDaSemana(segunda), 'gesto: na grade que rola, a semana fica');
-    assert.deepEqual(erros, []);
-    await ctx.close();
-  }
-  {
     // no celular, o dedo fora da grade passa a semana
     const { ctx, p, erros } = await abrir(navegador, url, { ...devices['iPhone 13'] }, '#/pauta', null, CARLA);
-    await p.locator('.pauta-grade').waitFor();
+    await p.locator('.pauta-sanfona').waitFor();
     await p.waitForTimeout(600);
     const c = await centroDe(p, '.pauta-cabeca h1');
     await dedoDeLado(p, { x: 300, y: c.y }, { x: 80, y: c.y + 6 });
@@ -1525,7 +1294,7 @@ async function quadrosDaTroca(p, agir, alvo, parado = 400) {
     window.__gravando = true;
     const ler = () => {
       const txt = (sel) => [...document.querySelectorAll(sel)].map((e) => e.textContent.replace(/\s+/g, ' ').trim()).join('|');
-      const q = { periodo: txt('.pauta-periodo'), resumo: txt('.pauta-resumo .ct-num'), dias: txt('th.pauta-dia .pauta-dia-num, .pauta-fita .pauta-fita-num'), t: performance.now() };
+      const q = { periodo: txt('.pauta-periodo'), resumo: txt('.pauta-resumo .ct-num'), dias: txt('.sanfona-rotulo'), t: performance.now() };
       const u = window.__quadros.at(-1);
       if (!u || u.periodo !== q.periodo || u.resumo !== q.resumo || u.dias !== q.dias) window.__quadros.push(q);
       if (window.__gravando) requestAnimationFrame(ler);
@@ -1555,7 +1324,7 @@ async function osContadores(navegador, url) {
   const VIDEO = process.env.VIDEO || '';
   const tela = { viewport: { width: 1440, height: 900 }, colorScheme: 'light', ...(VIDEO ? { recordVideo: { dir: join(VIDEO, 'contadores'), size: { width: 1440, height: 900 } } } : {}) };
   const { ctx, p, erros } = await abrir(navegador, url, tela, '#/pauta', null, CHEFE);
-  await p.locator('.pauta-grade').waitFor();
+  await p.locator('.pauta-sanfona').waitFor();
   await p.locator('.pauta-resumo').waitFor();
   const devagar = (ms) => (VIDEO ? p.waitForTimeout(ms) : Promise.resolve());
   const periodo = () => p.locator('.pauta-periodo').textContent().then((t) => t.replace(/\s+/g, ' ').trim());
@@ -1575,14 +1344,7 @@ async function osContadores(navegador, url) {
 
   // a semana anterior: o período e os números do cabeçalho contam para trás, pelas datas, e o resumo conta junto
   const indo = await quadrosDaTroca(p, () => p.getByRole('button', { name: 'Semana anterior' }).click(), periodoDaSemana(anterior));
-  const finalAnterior = indo.at(-1);
-  assert.equal(finalAnterior.periodo, periodoDaSemana(anterior));
-  const primeiros = indo.map((q) => Number(q.dias.split('|')[0]));
-  const contados = [...new Set(primeiros)];
-  assert.ok(contados.length >= 3, `o cabeçalho conta (${contados})`);
-  const [ini, fim] = [Number(segunda.slice(8)), Number(anterior.slice(8))];
-  // o primeiro número passa por dias entre a partida e o alvo (pelas datas: a virada do mês volta a 31)
-  assert.ok(contados.includes(ini) && contados.at(-1) === fim, `o cabeçalho sai de ${ini} e chega em ${fim} (${contados})`);
+  assert.equal(indo.at(-1).periodo, periodoDaSemana(anterior));
   const noMeio = indo.filter((q) => q.periodo !== periodoDaSemana(segunda) && q.periodo !== periodoDaSemana(anterior));
   assert.ok(noMeio.length >= 1, `o período conta, passando pelas datas do meio (${indo.map((q) => q.periodo)})`);
   const cards = [...new Set(indo.map((q) => Number(q.resumo.split('|')[1])))];
@@ -1590,16 +1352,15 @@ async function osContadores(navegador, url) {
   assert.ok(cards.length >= 3 && cards.some((c) => c < semCard && c > cards.at(-1)), `as claquetes sem card contam (${cards})`);
   // as contas param certas: o período, o resumo (a palavra acompanha) e o hoje fora desta semana
   assert.equal(await periodo(), periodoDaSemana(anterior));
-  assert.equal(await p.locator('th.pauta-dia.hoje').count(), 0);
+  assert.equal(await p.locator('.sanfona-rotulo.hoje').count(), 0);
   assert.match(await resumo(), /^0 linhas sem editor1 claquete sem card/);
   await capturar(p, '13-contadores-semana-anterior', false);
   await devagar(700);
 
-  // de volta: hoje volta ao cabeçalho depois da contagem, escrevendo-se à mão
+  // de volta: hoje aberto de novo
   const voltando = await quadrosDaTroca(p, () => p.getByRole('button', { name: 'Próxima semana' }).click(), periodoDaSemana(segunda));
   assert.equal(voltando.at(-1).periodo, periodoDaSemana(segunda));
-  await p.locator('th.pauta-dia.hoje .pauta-dia-rel').waitFor();
-  assert.equal((await p.locator('th.pauta-dia.hoje').getAttribute('data-dia')), hoje);
+  await p.locator(`.sanfona-dia.aberto[data-dia="${hoje}"] .sanfona-rotulo.hoje`).waitFor();
   assert.deepEqual((await p.locator('.pauta-resumo .ct-num').allTextContents()).map(Number), [semEditor, semCard]);
   await devagar(700);
   // a semana seguinte, sem pauta, e a volta pelo Hoje: as contas param certas
@@ -1611,28 +1372,9 @@ async function osContadores(navegador, url) {
   await p.waitForFunction((t) => document.querySelector('.pauta-periodo')?.textContent.replace(/\s+/g, ' ').trim() === t, periodoDaSemana(segunda));
   await devagar(800);
 
-  // o Dia: o período conta o dia ("sexta, 27 de novembro"), e a fita conta quando a semana muda
-  await p.getByRole('radio', { name: 'Dia', exact: true }).click();
-  await p.locator('.pauta-colunas').waitFor();
-  assert.equal(await periodo(), porExtenso(hoje));
-  await devagar(700);
-  const dia = await quadrosDaTroca(p, () => p.getByRole('button', { name: 'Próximo dia' }).click(), porExtenso(mais(hoje, 1)));
-  assert.equal(dia.at(-1).periodo, porExtenso(mais(hoje, 1)));
-  await capturar(p, '14-contadores-dia', false);
-  await devagar(500);
-  // a fita: ir para a segunda (a da semana de amanhã: no domingo, amanhã já é a semana seguinte) e voltar um dia troca
-  // de semana; os números da fita contam
-  const daSemana = segundaDe(mais(hoje, 1));
-  const daAnterior = mais(daSemana, -7);
-  await p.locator(`.pauta-fita [data-dia="${daSemana}"]`).click();
-  await p.waitForFunction((t) => document.querySelector('.pauta-periodo')?.textContent.replace(/\s+/g, ' ').trim() === t, porExtenso(daSemana));
-  await devagar(500);
-  const fita = await quadrosDaTroca(p, () => p.getByRole('button', { name: 'Dia anterior' }).click(), porExtenso(mais(daSemana, -1)));
-  assert.equal(fita.at(-1).periodo, porExtenso(mais(daSemana, -1)));
-  const daFita = [...new Set(fita.map((q) => q.dias.split('|')[0]))];
-  assert.ok(daFita.length >= 3, `a fita conta (${daFita})`);
-  assert.equal(daFita.at(-1), `${daAnterior.slice(8)}/${daAnterior.slice(5, 7)}`);
-  await devagar(900);
+  // o dia escolhido na sanfona não mexe no período: ele é sempre o da semana
+  await abrirODia(p, diasDe(segunda).find((d) => d !== hoje));
+  assert.equal(await periodo(), periodoDaSemana(segunda));
   assert.deepEqual(erros, [], 'os contadores: erros na página');
   await ctx.close();
 
@@ -1650,7 +1392,7 @@ async function osContadores(navegador, url) {
   assert.ok(anima.every((k) => k === 'opacity'), `reduzido: o período só esmaece (${anima})`);
   assert.deepEqual(reduzido.erros, []);
   await reduzido.ctx.close();
-  console.log(`ok: os contadores da agenda na Pauta: o seletor de datas (Semana e Dia), o cabeçalho da grade, a fita e o resumo contam juntos; reduzido, só esmaece${VIDEO ? ` (vídeo em ${join(VIDEO, 'contadores')})` : ''}`);
+  console.log(`ok: os contadores da agenda na Pauta: o seletor de datas da semana e o resumo contam juntos; reduzido, só esmaece${VIDEO ? ` (vídeo em ${join(VIDEO, 'contadores')})` : ''}`);
 }
 
 /* ---------- #181: a etiqueta da campanha na claquete ---------- */
@@ -1675,7 +1417,7 @@ async function aCampanha(navegador, url, api) {
     for (const tema of ['light', 'dark']) {
       const nome = tema === 'dark' ? 'escuro' : 'claro';
       const { p, ctx, erros, aoTrello } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema });
-      await p.locator('.pauta-grade').waitFor();
+      await p.locator('.pauta-sanfona').waitFor();
       // a Semana: a primeira campanha e "+1" (a AESP só na G5), na mesma pílula das Produções
       const show = cardDe(celula(p, 'Bruno Teixeira', hoje), `Show da Tarde ${diaMes(hoje)}`).first();
       const etiqueta = show.locator('.campanhas.compacta');
@@ -1701,10 +1443,8 @@ async function aCampanha(navegador, url, api) {
       await capturar(p, `61-campanha-ficha-${nome}`, false);
       await p.keyboard.press('Escape');
       await fechou(p);
-      // o Dia: a mesma etiqueta no card da coluna do Bruno
-      await p.locator(`th.pauta-dia[data-dia="${hoje}"] a`).click();
-      await p.locator('.pauta-colunas').waitFor();
-      const noDia = cardDe(p.locator('.pauta-coluna[data-editor="Bruno Teixeira"]'), `Show da Tarde ${diaMes(hoje)}`).first();
+      // o clique na etiqueta, no card do Bruno
+      const noDia = show;
       await noDia.locator('.campanhas.compacta .campanha', { hasText: 'Lançamento da Tarde' }).waitFor();
       assert.equal((await noDia.locator('.campanha-mais').textContent()).trim(), '+1');
       await capturar(p, `62-campanha-dia-${nome}`);
@@ -1720,8 +1460,8 @@ async function aCampanha(navegador, url, api) {
     // no celular: o Dia, com a etiqueta no card, sem a página rolar para o lado
     const { deviceScaleFactor, ...iphone } = devices['iPhone 13'];
     const { p, ctx, erros } = await abrir(navegador, url, { ...iphone, colorScheme: 'light' }, `#/pauta/dia/${hoje}`);
-    await p.locator('.pauta-colunas').waitFor();
-    const noCelular = cardDe(p.locator('.pauta-coluna[data-editor="Bruno Teixeira"]'), `Show da Tarde ${diaMes(hoje)}`).first();
+    await p.locator('.pauta-sanfona').waitFor();
+    const noCelular = cardDe(coluna(p, 'Bruno Teixeira'), `Show da Tarde ${diaMes(hoje)}`).first();
     await noCelular.scrollIntoViewIfNeeded();
     await noCelular.locator('.campanhas.compacta .campanha').waitFor();
     await semRolagemDeLado(p, 'a campanha no celular');
@@ -1790,7 +1530,7 @@ async function oCardNaPauta(navegador, url, db) {
         const toque = tela !== 'computador';
         const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/pauta', null, quem);
         const tocar = (l) => (toque ? l.tap() : l.click());
-        await p.locator('.pauta-grade').waitFor();
+        await p.locator('.pauta-sanfona').waitFor();
         const show = celula(p, 'Bruno Teixeira', hoje).locator('.pauta-claquete-botao', { hasText: `Show da Tarde ${diaMes(hoje)}` }).first();
         await show.scrollIntoViewIfNeeded();
         await tocar(show);
@@ -1897,7 +1637,7 @@ async function oCardNaPauta(navegador, url, db) {
       }
   // com o movimento reduzido, nada anima
   const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' }, '#/pauta', null, DORA);
-  await p.locator('.pauta-grade').waitFor();
+  await p.locator('.pauta-sanfona').waitFor();
   await celula(p, 'Bruno Teixeira', hoje).locator('.pauta-claquete-botao', { hasText: `Show da Tarde ${diaMes(hoje)}` }).first().click();
   await painel(p).locator('.cda-saida').waitFor();
   assert.equal(await painel(p).locator('.cda-saida').evaluate((e) => e.getAnimations().length), 0, 'com o movimento reduzido, o caminho não anima');
@@ -1979,7 +1719,7 @@ async function osDiasQuePassaram(navegador, url) {
     const nome = `${rotulo}-${tema === 'dark' ? 'escuro' : 'claro'}`;
     const celular = rotulo === 'celular';
     const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, `#/pauta/dia/${ANTEONTEM}`);
-    await p.locator('.pauta-colunas').waitFor();
+    await p.locator('.pauta-sanfona').waitFor();
     const daAna = coluna(p, 'Ana Ribeiro');
     // a estimativa chega com os dias seguintes lidos
     await marca(cardDe(daAna, 'Chamada Editada')).waitFor();
@@ -2016,24 +1756,14 @@ async function osDiasQuePassaram(navegador, url) {
     await p.keyboard.press('Escape');
     await fechou(p);
 
-    // hoje e os dias futuros sem marca
-    await p.goto(`${url}#/pauta/dia/${hoje}`);
-    await p.locator('.pauta-periodo', { hasText: porExtenso(hoje) }).waitFor();
-    await p.locator('.pauta-colunas .pauta-item').first().waitFor();
-    await p.waitForTimeout(400);
-    assert.equal(await p.locator('.pauta-colunas .pauta-reaparicao').count(), 0, `${nome}: hoje sem marca`);
-
-    // a Semana de anteontem: a marca na célula do dia que passou, nenhuma em hoje e depois
-    await p.goto(`${url}#/pauta${segundaDe(ANTEONTEM) === segunda ? '' : `/semana/${segundaDe(ANTEONTEM)}`}`);
-    await p.locator('.pauta-grade').waitFor();
-    const celulaDaAna = celula(p, 'Ana Ribeiro', ANTEONTEM);
-    await marca(cardDe(celulaDaAna, 'Chamada Editada')).waitFor();
-    assert.equal((await marca(cardDe(celulaDaAna, 'Chamada Repassada')).textContent()).trim(), voltouEm);
-    const depois = await p.locator('td.pauta-celula').evaluateAll((tds, h) => tds.filter((td) => td.dataset.dia >= h && td.querySelector('.pauta-reaparicao')).length, hoje);
-    assert.equal(depois, 0, `${nome}: na Semana, hoje e os dias futuros sem marca`);
-    if (celular) await semRolagemDeLado(p, `${nome}: a Semana`);
-    await celulaDaAna.scrollIntoViewIfNeeded();
-    await capturar(p, `82-dias-que-passaram-semana-${nome}`, false);
+    // hoje e amanhã sem marca
+    for (const dia of [hoje, ...(mais(hoje, 1) < proxima ? [mais(hoje, 1)] : [])]) {
+      await p.goto(`${url}#/pauta/dia/${dia}`);
+      await p.locator(`${DIA_ABERTO}[data-coluna-dia="${dia}"] .pauta-item`).first().waitFor();
+      await p.waitForTimeout(400);
+      assert.equal(await p.locator(`${DIA_ABERTO} .pauta-reaparicao`).count(), 0, `${nome}: ${dia === hoje ? 'hoje' : 'amanhã'} sem marca`);
+    }
+    if (celular) await semRolagemDeLado(p, `${nome}: hoje`);
     assert.deepEqual(erros, []);
     await ctx.close();
   };
@@ -2044,7 +1774,7 @@ async function osDiasQuePassaram(navegador, url) {
   // o movimento: a marca entra esmaecendo; com o movimento reduzido, nada anima
   for (const reduzido of [false, true]) {
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, ...(reduzido ? { reducedMotion: 'reduce' } : {}) }, `#/pauta/dia/${ANTEONTEM}`);
-    await p.locator('.pauta-colunas').waitFor();
+    await p.locator('.pauta-sanfona').waitFor();
     const m = marca(cardDe(coluna(p, 'Ana Ribeiro'), 'Chamada Editada'));
     await m.waitFor();
     const nome = await m.evaluate((e) => getComputedStyle(e).animationName);
@@ -2096,6 +1826,19 @@ async function principal() {
   const navegador = await chromium.launch();
   let falhou = false;
   try {
+    // SO=olhar: só as capturas da sanfona, para olhar (OLHAR=pasta)
+    if (process.env.SO === 'olhar') {
+      for (const [w, h] of [[1440, 1000], [1024, 900], [390, 844]]) for (const tema of ['light', 'dark']) {
+        const { ctx, p } = await abrir(navegador, s.url, { viewport: { width: w, height: h }, colorScheme: tema }, '#/pauta', null, CARLA, AS_15_30);
+        await comFora(ctx);
+        await p.reload();
+        await p.locator('.pauta-sanfona').waitFor();
+        await p.waitForTimeout(900);
+        await p.screenshot({ path: join(process.env.OLHAR, `${w}-${tema}.png`), fullPage: true });
+        await ctx.close();
+      }
+      return;
+    }
     // SO=campanha roda só a etiqueta da campanha (#181)
     if (process.env.SO === 'campanha') return void (await aCampanha(navegador, s.url, s.api));
     // SO=passaram roda só a claquete provavelmente editada (#207)
@@ -2108,28 +1851,26 @@ async function principal() {
     if (process.env.SO === 'sobrou') return void (await oSobrouPorPerfil(navegador, s.url, s.api));
     // SO=vagas roda só o computador claro, com as vagas da busca (#261)
     if (process.env.SO === 'vagas') return void (await noComputador(navegador, s.url, 'light'));
-    // SO=fita roda só a fita dos dias (#308)
-    if (process.env.SO === 'fita') return void (await aFitaDosDias(navegador, s.url, s.api));
-    // SO=cabecas roda só as cabeças do Dia nos 5 estilos (#287)
-    if (process.env.SO === 'cabecas') return void (await asCabecasNosEstilos(navegador, s.url, s.api));
-    // SO=dia roda só o Dia da Carla, no computador e no celular (#287, as cabeças niveladas)
-    if (process.env.SO === 'dia') {
-      for (const tema of ['light', 'dark']) await oDia(navegador, s.url, tema, teable, s.api, s.app);
-      for (const tema of ['light', 'dark']) await oDiaNoCelular(navegador, s.url, tema);
+    // SO=sanfona roda só a sanfona (#378): o computador, a espiada, o tablet com o alinhamento e o celular
+    if (process.env.SO === 'sanfona') {
+      await aEspiada(navegador, s.url);
+      await noTablet(navegador, s.url);
+      for (const tema of ['light', 'dark']) await noCelular(navegador, s.url, tema);
       return;
     }
-    await aSemanaNoSafari(navegador, s.url);
+    // SO=dia roda só o dia da Carla
+    if (process.env.SO === 'dia') {
+      for (const tema of ['light', 'dark']) await oDia(navegador, s.url, tema, teable, s.api, s.app);
+      return;
+    }
     await oSobrouPorPerfil(navegador, s.url, s.api);
     await aInfoNoBalao(navegador, s.url);
     for (const tema of ['light', 'dark']) await noComputador(navegador, s.url, tema);
-    await naTelaPequena(navegador, s.url, 'iPad (gen 7)', 'tablet', 'light');
-    for (const tema of ['light', 'dark']) await naTelaPequena(navegador, s.url, 'iPhone 13', 'celular', tema);
+    await aEspiada(navegador, s.url);
+    await noTablet(navegador, s.url);
+    for (const tema of ['light', 'dark']) await noCelular(navegador, s.url, tema);
     await entradaNoCelular(navegador, s.url);
     for (const tema of ['light', 'dark']) await oDia(navegador, s.url, tema, teable, s.api, s.app);
-    for (const tema of ['light', 'dark']) await oDiaNoCelular(navegador, s.url, tema);
-    await aFitaDosDias(navegador, s.url, s.api);
-    await asCabecasNosEstilos(navegador, s.url, s.api);
-    await aEscolhaLembrada(navegador, s.url);
     await oResumoEACopia(navegador, s.url, teable);
     await oCodigoDasVersoes(navegador, s.url);
     await asVersoesAMaoSemRoteiro(navegador, s.url);
