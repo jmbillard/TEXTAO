@@ -2460,6 +2460,11 @@ export async function salvarConfiguracao(m: MudancasDaConfiguracao): Promise<{ s
   throw new Error(corpo?.erro ?? `O servidor não respondeu (${r.status}).`);
 }
 
+/** A versão da claquete marcada (ou desmarcada) como montada (#407), por Produção e versão; a editada da posição
+    acompanha. `edicao` (o desfazer) devolve o estado de antes da posição. Só no servidor. */
+export const marcarVersaoMontada = (p: { producao: string; versao: string; montada: boolean; dia: string; claquete: string; versoes: readonly string[]; edicao?: string }) =>
+  pedir<{ ok: true; antes: boolean; edicaoAntes: 'entrada' | 'editando' | 'editada'; edicao: 'entrada' | 'editando' | 'editada'; montadas: string[] }>('/api/pauta/versao', { method: 'POST', body: JSON.stringify(p) });
+
 /* ---------- as ilhas (#124), no SQLite do PROMeiro ---------- */
 
 /** O cadastro das ilhas, com o que quem está logado pode fazer nele. */

@@ -1504,8 +1504,30 @@ _Evitar_: correção (a **Correção de grafia** é outra coisa)
 A claquete daquela posição da Pauta (o dia e a claquete) que quem editou marcou no card aberto universal, pelo "Entregar"
 (com a caixinha do desfazer; depois, "Desmarcar editada"). Fica no PROMeiro e entra na linha do tempo da Produção; na
 Pauta, a claquete diz "editada", sem o "provavelmente": a marca vale mais que a estimativa. Marca quem edita chamadas;
-o servidor confere.
+o servidor confere. Na claquete com **versões montadas** a marcar (#407), a editada depende delas: só fica editada
+quando todas as versões estão montadas.
 _Evitar_: provavelmente editada (é a estimativa), feita, concluída
+
+**Transformação** (#406, #407, ADR 0012):
+A versão seguinte da mesma chamada, feita a partir da arte que já existe: a edição começa pela primeira versão que vai
+ao ar (a N, por exemplo) e, depois da aprovação, transforma nas outras (a A, a H). **Uma Produção, várias versões**: a
+arte é uma só, e as versões são transformações dentro da mesma Produção, não Produções novas. O designer produz as artes
+de todas as versões que o roteiro indica (na lista de artes, com as marcas de versão, #367/#369); o editor monta e
+substitui. Quando o roteiro diz uma versão e a planilha outra, também é transformação, não divergência (#406).
+_Evitar_: versão divergente, conflito de versões, Produção nova (para a outra versão)
+
+**Versão montada** (na Pauta, #407):
+Cada letra das **versões da chamada** da claquete (as da planilha, ou as feitas à mão, e as lidas do roteiro, juntas e
+sem repetir, na ordem de exibição; o MNT e o código desconhecido não contam) que o editor já montou. Na Pauta, a
+claquete mostra uma letra por versão: a montada no fundo levemente tingido, a que falta só com o contorno, e antes da
+letra a bolinha da **arte daquela versão** (pronta ou a fazer). A arte da versão é a que diz a versão, pela mesma
+leitura das versões do roteiro ("…HOJE" é a H, "…AMANHÃ" é a A); sem nenhuma arte que diga a versão, a letra vai sem
+a bolinha; o card entregue ou arquivado conta todas como prontas. O editor da claquete (e quem monta a pauta, na praça)
+marca e desmarca com um toque na letra, com a caixinha do desfazer. Fica no PROMeiro, por Produção e versão (a versão
+montada num dia continua montada quando a claquete volta na pauta de outro dia); nada vai ao Trello nem ao Teable. A
+claquete só fica **editada** com todas montadas; enquanto falta alguma, "editando · falta H", e a editada da posição
+acompanha, com o evento na linha do tempo.
+_Evitar_: versão editada, versão pronta (a pronta é a arte)
 
 **Card aberto**:
 O painel de 720 px no centro, sobre um véu leve, que cresce do card clicado e volta para ele ao fechar; no celular,
