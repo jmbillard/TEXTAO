@@ -23,8 +23,8 @@ export interface PaginaDaConfiguracao {
     de quem cadastra (#220). A Pauta e escala virou duas (#368): Edição (os turnos da edição, as ilhas, as etiquetas, o
     cartão do Teams) e Arte (os turnos da arte e a escala da arte, com o plantão). As duas, como a antiga, de quem monta
     a pauta e de quem cuida das ilhas ou da escala da arte (#224), e mais de quem tem a Escala da edição (#373). O Teams
-    (#388), os endereços dos cartões que vão ao canal: de quem monta a pauta (o cartão da pauta) ou cuida da escala da
-    arte (o do plantão); o dos filmes é do administrador. */
+    (#388), os endereços dos cartões que vão ao canal: de quem monta a pauta (o cartão da pauta), cuida da escala da
+    arte (o do plantão) ou tem os filmes (o dos filmes, #396; a permissão vem na base de todo mundo). */
 export const PAGINAS_DA_CONFIGURACAO: readonly PaginaDaConfiguracao[] = [
   { id: 'pessoas', nome: 'Pessoas e papéis', icone: 'pessoas', quem: 'só o admin', permissoes: ['configuracao'] },
   // as Atrações (#220): comuns a redação, design e edição; cada área muda só as pastas dela
@@ -33,7 +33,7 @@ export const PAGINAS_DA_CONFIGURACAO: readonly PaginaDaConfiguracao[] = [
   { id: 'arte', nome: 'Arte', icone: 'arte', quem: 'quem tem pauta ou escala', permissoes: ['pauta', 'ilhas', 'escala-edicao', 'escala-arte'] },
   { id: 'filmes', nome: 'Filmes', icone: 'filme', quem: 'só o admin', permissoes: ['configuracao'] },
   { id: 'trello', nome: 'Trello e praças', icone: 'quadro', quem: 'só o admin', permissoes: ['configuracao'] },
-  { id: 'teams', nome: 'Teams', icone: 'fala', quem: 'quem tem a pauta ou a escala da arte', permissoes: ['configuracao', 'pauta', 'escala-arte'] },
+  { id: 'teams', nome: 'Teams', icone: 'fala', quem: 'quem tem a pauta, os filmes ou a escala da arte', permissoes: ['configuracao', 'pauta', 'escala-arte', 'filmes'] },
   { id: 'sistema', nome: 'Sistema', icone: 'ajustes', quem: 'só o admin', permissoes: ['configuracao'], noPe: true },
 ];
 

@@ -10,7 +10,7 @@ import './cartaoDoTeamsDaConfiguracao.css';
 /* A página Teams da Configuração (#388, ADR 0007): o endereço do fluxo do Teams de cada cartão (a pauta, os filmes e o
    plantão). O endereço é quase um segredo: a tela nunca o recebe de volta (só se há um salvo, quem salvou e quando),
    e o campo de colar é mascarado, como o da senha da rede local. Cada cartão muda quem tem a permissão dele (o da
-   pauta, quem monta a pauta; o do plantão, a escala da arte; o dos filmes, o administrador); vale na hora, sem a barra
+   pauta, quem monta a pauta; o do plantão, a escala da arte; o dos filmes, quem tem os filmes, #396); vale na hora, sem a barra
    de salvar. "Enviar um teste" posta um cartão de prova no canal e diz se chegou. No celular, só consulta. O do plantão
    (#389) tem também a hora (na véspera, 14h de fábrica), o último envio e o aviso do card que não saiu. */
 
@@ -213,7 +213,7 @@ export function PaginaDoTeams({ t, resumo, celular, avisar }: { t: EstadoDoTeams
   const vistos = (t.cartoes ?? []).filter((c) => casaComABusca(busca, c.nome, O_QUE_LEVA[c.cartao], 'teams'));
   return (
     <>
-      <CabecaDaPagina titulo="Teams" quem="quem tem a pauta ou a escala da arte" resumo={resumo} celular={celular} />
+      <CabecaDaPagina titulo="Teams" quem="quem tem a pauta, os filmes ou a escala da arte" resumo={resumo} celular={celular} />
       <BuscaDaTela valor={busca} mudar={setBusca} ativa dica="Buscar cartão" rotulo="Buscar no Teams" />
       {t.falha ? (
         <p className="cfg-falha" role="alert">

@@ -302,7 +302,7 @@ A prévia mensal de filmes em PDF chega por e-mail ao mesmo gatilho do n8n que r
 n8n manda o anexo ao PROMeiro, que **só guarda o arquivo**, como prévia **por preparar**: ela aparece na aba **Filmes**
 como "prévia nova · chegou por e-mail", e a bolinha do Filmes no topo acende. A primeira pessoa que abrir a prévia
 dispara o preparo no navegador, o mesmo da subida à mão (as páginas úteis, os pôsteres e a leitura pela IA). O aviso no
-Teams é do n8n, depois da resposta do PROMeiro.
+Teams sai do PROMeiro (#396, veja "O aviso no Teams: pelo PROMeiro", abaixo); antes, era do n8n.
 
 **A rota:** `POST /api/publico/filmes/previa`, fora do login, com o cabeçalho
 `Authorization: Bearer <FILMES_PREVIA_TOKEN>` e o corpo `multipart/form-data` (até 30 MB):
@@ -359,6 +359,26 @@ A resposta (`200`):
 
 **Para desligar:** desligue o nó HTTP do ramo do PDF no n8n, ou esvazie o `FILMES_PREVIA_TOKEN` (a rota volta a
 responder 404). As prévias que já chegaram ficam na aba Filmes, como as subidas à mão.
+
+### O aviso no Teams: pelo PROMeiro (#396)
+
+O aviso da prévia nova no Teams (o "cartão da prévia", que o ramo do PDF do n8n montava, #158) passa a sair do
+PROMeiro, com o **mesmo template** (o 🎬, "Prévia de filmes" ou "Prévia de filmes · correção", quando o e-mail chegou,
+"Chegou a prévia de <mês> · está na aba Filmes do PROMeiro" e o botão **"Abrir a aba Filmes"**) e o **mesmo gatilho**:
+a prévia que chega pela rota acima e é **nova** (`existente: false`; a repetida não avisa). Ele sai pelo endereço do
+**cartão dos filmes** da Configuração › Teams, que **quem tem a permissão "filmes"** muda (como uma pasta de projeto);
+sem endereço, nada sai. A resposta ao n8n é a mesma e não espera o Teams; cada envio (ou o Teams que recusa, uma
+tentativa só, como no n8n) vai ao Histórico da Configuração, em nome do Sistema, sem o endereço.
+
+**O seu lado (o PROMeiro não mexe no n8n):**
+
+1. Na **Configuração › Teams**, cole no **Cartão dos filmes** o endereço do fluxo do Power Automate que o nó "Avisar a
+   prévia no Teams" usa e use "Enviar um teste".
+2. **O aviso do n8n pode ser desligado:** no fluxo da programação de filmes, desative os nós **"É prévia nova?"**,
+   **"Cartão da prévia"** e **"Avisar a prévia no Teams"** (ou só o último). **Não desligue** o "PROMeiro: guardar a
+   prévia": é ele que traz o PDF ao PROMeiro. Enquanto o aviso do n8n estiver ligado e o endereço estiver colado aqui,
+   a prévia nova avisa duas vezes.
+3. **Para voltar atrás:** tire o endereço do cartão dos filmes na Configuração › Teams e religue os nós no n8n.
 
 ## A API das Produções
 
@@ -485,6 +505,12 @@ horário escrito; a supervisão só com quem é da arte, e a troca dela só com 
 `erro` (`400`; `404` para quem não é da arte). A exceção de um dia troca a que a pessoa já tinha no mesmo dia, como na
 tela. **Cada escrita vai ao Histórico da Configuração** com quem mudou **"API"** e a hora.
 
+**Quem está mudando (#396):** toda escrita aceita no corpo o campo opcional **`por`**, o e-mail de quem está mudando
+(também no `DELETE`, que pode levar o corpo `{ "por": "…" }`). Com ele, o Histórico mostra **"Nome (pela API)"** (e a
+confirmação do plantão, "por Nome (pela API)"); sem ele, continua **"API"**. O e-mail tem de ser de **uma pessoa do
+PROMeiro** (Configuração › Pessoas); se não for, `400` e nada muda. A escrita com o `por` continua sendo da API (ela
+confirma o plantão, como abaixo).
+
 ### Ler: `GET /api/publico/escala-da-arte?de=AAAA-MM-DD&ate=AAAA-MM-DD`
 
 O período segue a regra da API das Produções: dias de São Paulo, os dois inclusive; sem nenhum dos dois, a **semana
@@ -553,7 +579,7 @@ atual** (de segunda a domingo); até **31 dias**; o período errado, `400`.
 ```sh
 curl -s 'https://<PROMEIRO_URL>/api/publico/escala-da-arte/excecoes' \
   -H 'Authorization: Bearer <token de escrita>' -H 'content-type: application/json' \
-  -d '{ "email": "ana@exemplo.com", "tipo": "folga", "de": "2026-12-09", "observacao": "consulta" }'
+  -d '{ "email": "ana@exemplo.com", "tipo": "folga", "de": "2026-12-09", "observacao": "consulta", "por": "pri@exemplo.com" }'
 ```
 
 **O seu lado:**
@@ -575,8 +601,8 @@ Os cartões que o PROMeiro manda ao Teams saem pelo endereço do fluxo do Power 
 pauta**, o **cartão dos filmes** e o **cartão do plantão**. Os três ficam na **Configuração › Teams**, guardados no
 banco do PROMeiro (entram no backup), e não mais no Portainer.
 
-- **Quem muda:** o da pauta, quem monta a pauta; o do plantão, quem cuida da escala da arte; o dos filmes, o
-  administrador. O administrador muda os três. Vale na hora e entra no Histórico da Configuração (sem o endereço).
+- **Quem muda:** o da pauta, quem monta a pauta; o do plantão, quem cuida da escala da arte; o dos filmes, quem tem a
+  permissão "filmes" (#396; ela vem na base de todo mundo, como a pasta de projeto). O administrador muda os três. Vale na hora e entra no Histórico da Configuração (sem o endereço).
 - **O endereço é quase um segredo** (quem o tem posta no canal): depois de salvo, a tela mostra só que há um, quem
   salvou e quando. Ele nunca volta pela API, nunca vai a um log e sai de toda mensagem de erro.
 - **"Enviar um teste"** posta um cartão de prova no canal ("TESTE DO PROMEIRO · CARTÃO DA PAUTA", com a hora) e diz
@@ -598,6 +624,12 @@ o supervisor e, a cada dia, "De 8h às 17h – Nome" de quem está no plantão.
 - **Só o plantão confirmado sai:** a escrita pela API da escala confirma (veja acima), e quem cuida da escala confirma
   pela tela ("Confirmar plantão", no balão da linha "Supervisão do plantão" da escala da arte). Sem confirmação na hora,
   o card não sai: o Sistema acende com o aviso e o Histórico registra. Confirmado ainda dentro da meia hora, ele sai.
+- **A confirmação atrasada (#396):** confirmado depois da meia hora, o card sai **na hora em que confirmam**, desde que
+  antes de o plantão começar (até o fim da véspera, no relógio de São Paulo). Confirmado já no primeiro dia, não sai.
+- **O plantão emendado (#396):** dias de plantão seguidos (um feriado colado no fim de semana, ou dois feriados
+  seguidos) vão **num card só**, mandado na véspera do primeiro dia ("PLANTÃO - 24 A 27/12"), com todos os dias. Ele
+  sai quando **todas as partes** estão confirmadas; se a supervisão muda de uma parte para outra, o card diz a de cada
+  uma ("Supervisão: Ana (25/12) · Bia (26 e 27/12)").
 - **"Plantão atualizado":** se o plantão muda depois de o card sair (e antes de acabar), sai o card com o que mudou,
   quando a escala fica dois minutos sem mudar.
 - Cada envio (ou falha, ou a falta de confirmação) vai ao Histórico da Configuração, em nome do **Sistema**. O Teams

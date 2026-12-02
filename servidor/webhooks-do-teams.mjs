@@ -3,8 +3,8 @@
    canal): fica só no SQLite, nunca volta inteiro à tela (a API diz só se há um salvo, quem salvou e quando) e nunca
    vai a um log, ao histórico ou a uma mensagem de erro.
    - Quem muda: quem tem a permissão daquele cartão: o da pauta, quem monta a pauta (a permissão do Cartão do Teams na
-     Edição); o do plantão, quem cuida da escala da arte; o dos filmes, só o administrador (a página Filmes da
-     Configuração é só dele, e a permissão "filmes" vem na base de todo mundo). O administrador muda todos.
+     Edição); o do plantão, quem cuida da escala da arte; o dos filmes, quem tem a permissão "filmes" (#396: "é como
+     uma pasta de projeto"; ela vem na base de todo mundo). O administrador muda todos.
    - O teste: "enviar um teste" posta um cartão de prova no canal, pelo endereço salvo, e diz se deu certo.
    - A migração: o endereço do cartão da pauta vinha do Portainer (TEAMS_PAUTA_URL). Na primeira subida com esta
      versão, o valor de lá, se houver, vai para o cartão da pauta, uma vez só; depois disso vale a tela, e a variável
@@ -15,7 +15,7 @@ import { relogioDeSaoPaulo } from '../src/modelo/horariosDoCartao.ts';
 /** Os cartões, na ordem da tela: o id, o nome e a permissão de quem muda o endereço. */
 export const CARTOES_DO_TEAMS = [
   { id: 'pauta', nome: 'Cartão da pauta', permissao: 'pauta' },
-  { id: 'filmes', nome: 'Cartão dos filmes', permissao: 'configuracao' },
+  { id: 'filmes', nome: 'Cartão dos filmes', permissao: 'filmes' },
   { id: 'plantao', nome: 'Cartão do plantão', permissao: 'escala-arte' },
 ];
 /** A variável antiga do Portainer, que migra uma vez para o cartão da pauta. */

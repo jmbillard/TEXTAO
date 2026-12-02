@@ -648,6 +648,12 @@ quem supervisiona cada fim de semana; a Minha escala, os plantões em que a pess
 `supervisaoNoDia` (`src/modelo/supervisaoDoPlantao.ts`).
 _Evitar_: escala do plantão, plantonista (o plantão é o dia trabalhado; a supervisão é outra coisa)
 
+**Plantão emendado** (#396): dias de plantão seguidos, de partes diferentes (um feriado colado no fim de semana, ou
+dois feriados seguidos), que vão ao Teams num **card do plantão só**, na véspera do primeiro dia. Cada parte continua
+com a sua chave, a sua supervisão e a sua confirmação; o card sai com todas confirmadas. A regra é `plantaoEmendado`
+(`servidor/cartao-do-plantao.mjs`).
+_Evitar_: plantão longo, feriadão (o feriadão é do calendário; o emendado é o card)
+
 **Turnos de plantão** (#384): os horários do plantão da arte, uma lista da Configuração › Arte como os turnos (a
 `ListaDosTurnos`), de quem tem a escala da arte. No plantão, cada pessoa tem um **horário próprio no dia** (no mesmo
 sábado, uma das 8h às 17h e outra das 12h às 21h): escolhe um da lista ou, enquanto o padrão não fecha, escreve o

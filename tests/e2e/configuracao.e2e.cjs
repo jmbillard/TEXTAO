@@ -929,11 +929,12 @@ async function filmesNoCelular(navegador, url, tema) {
 }
 
 async function semSerAdministrador(navegador, url) {
-  // quem não é administrador (aqui, uma designer) só tem as Atrações (#220: de todos que cadastram); o resto da
-  // Configuração e a API dela continuam fechados
+  // quem não é administrador (aqui, uma designer) só tem as Atrações (#220: de todos que cadastram) e o Teams (#396: o
+  // endereço do cartão dos filmes é de quem tem a permissão "filmes", que vem na base); o resto da Configuração e a API
+  // dela continuam fechados
   const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 } }, { email: OUTRA, hash: '#/configuracao/sistema' });
   await p.locator('.cfg-cabeca h1', { hasText: 'Atrações' }).waitFor();
-  assert.deepEqual(await textos(p.locator('.cfg-coluna .cfg-pag-nome')), ['Atrações']);
+  assert.deepEqual(await textos(p.locator('.cfg-coluna .cfg-pag-nome')), ['Atrações', 'Teams']);
   assert.equal(await p.locator('.cfg-secao[data-secao="conexoes"]').count(), 0);
   await p.locator('.perfil-botao').click();
   await p.locator('.perfil-painel').waitFor();
@@ -941,7 +942,7 @@ async function semSerAdministrador(navegador, url) {
   assert.equal((await ctx.request.get(new URL('/api/configuracao', url).href)).status(), 403);
   assert.deepEqual(erros, []);
   await ctx.close();
-  console.log('ok: sem ser administrador, só as Atrações; sem as outras páginas e sem a API');
+  console.log('ok: sem ser administrador, só as Atrações e o Teams (#396); sem as outras páginas e sem a API');
 }
 
 /** #282: a praça nova sem opção no Trello (só o bloco das Produções): a criação mostra isso, a regra pode ser "tem a
@@ -2580,7 +2581,8 @@ async function atracoes(navegador, url, tema) {
   {
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1280, height: 900 }, colorScheme: tema }, { email: EDITORA, hash: '#/configuracao/atracoes' });
     await p.locator('.cfg-tabela-atracoes').waitFor();
-    assert.deepEqual(await textos(p.locator('.cfg-coluna .cfg-pag-nome')), ['Atrações']);
+    // e o Teams (#396): a editora tem os filmes, da base
+    assert.deepEqual(await textos(p.locator('.cfg-coluna .cfg-pag-nome')), ['Atrações', 'Teams']);
     await linha(p, 'Dona da Casa').click();
     await ficha(p).waitFor();
     assert.equal(await ficha(p).locator('[data-pasta="projeto"] input').count(), 0, 'o Projeto é do design');
@@ -3143,6 +3145,8 @@ function teamsFalso() {
   return { estado, buscar };
 }
 const PRODUTORA_DA_PAUTA_TEAMS = 'paula.pauta@exemplo.com';
+const DESIGNER_DOS_FILMES_TEAMS = 'fabio.filmes@exemplo.com';
+const ENDERECO_DOS_FILMES = 'https://teams.falso.exemplo/fluxo/filmes?sig=ASSINATURAXFILMES';
 const ENDERECO_DA_PAUTA = 'https://teams.falso.exemplo/fluxo/pauta?sig=ASSINATURAXPAUTA';
 const ENDERECO_DO_PLANTAO = 'https://teams.falso.exemplo/fluxo/plantao?sig=ASSINATURAXPLANTAO';
 
@@ -3240,6 +3244,34 @@ async function teamsNaConfiguracao(navegador, url, teams, tema) {
     assert.deepEqual(erros, [], `teams da pauta ${nome}: erros na página`);
     await ctx.close();
   }
+  // #396: o designer (a permissão "filmes" vem na base): vê o Teams e muda só o cartão dos filmes, como uma pasta de
+  // projeto; cola, o teste chega ao Teams falso, e tira
+  await api(LIA, '/api/configuracao/pessoas', { method: 'POST', body: JSON.stringify({ acao: 'adicionar', email: DESIGNER_DOS_FILMES_TEAMS, nome: 'Fábio Filmes', papel: 'designer' }) });
+  await api(DESIGNER_DOS_FILMES_TEAMS, '/api/eu/tour', { method: 'POST' });
+  {
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { email: DESIGNER_DOS_FILMES_TEAMS, hash: '#/configuracao/teams' });
+    vigiar(p);
+    await p.locator('.cfg-secao[data-secao="teams-webhooks"]').waitFor();
+    for (const outro of ['pauta', 'plantao']) assert.equal(await linha(p, outro).locator('button').count(), 0, `designer, ${outro}: só olha`);
+    await linha(p, 'filmes').locator('.botao', { hasText: 'Colar o endereço' }).click();
+    await linha(p, 'filmes').locator('input').fill(ENDERECO_DOS_FILMES);
+    await linha(p, 'filmes').locator('.botao.primario').click();
+    await p.locator('.cfg-teams-w[data-cartao="filmes"][data-salvo="sim"]').waitFor();
+    await linha(p, 'filmes').locator('.cfg-teams-w-quem', { hasText: 'salvo por' }).waitFor();
+    const antes = teams.estado.pedidos.length;
+    await linha(p, 'filmes').locator('.botao', { hasText: 'Enviar um teste' }).click();
+    await linha(p, 'filmes').locator('.cfg-teams-w-teste', { hasText: 'O Teams recebeu o cartão de prova' }).waitFor();
+    assert.equal(teams.estado.pedidos.length, antes + 1);
+    assert.equal(teams.estado.pedidos.at(-1).url, ENDERECO_DOS_FILMES);
+    assert.match(JSON.parse(teams.estado.pedidos.at(-1).corpo.card).body[0].text, /TESTE DO PROMEIRO · CARTÃO DOS FILMES/);
+    await capturar(p, `396-teams-filmes-designer-${nome}`);
+    await linha(p, 'filmes').locator('.botao-texto', { hasText: 'Tirar' }).click();
+    await p.locator('.cfg-teams-w[data-cartao="filmes"][data-salvo="nao"]').waitFor();
+    assert.ok(!(await p.content()).includes('teams.falso.exemplo'), 'o endereço dos filmes não fica na página');
+    await semRolagemDeLado(p, `teams do designer ${nome}`);
+    assert.deepEqual(erros, [], `teams do designer ${nome}: erros na página`);
+    await ctx.close();
+  }
   // no celular: só consulta, sem rolar para o lado
   {
     const { deviceScaleFactor, ...iphone } = devices['iPhone 13'];
@@ -3255,7 +3287,7 @@ async function teamsNaConfiguracao(navegador, url, teams, tema) {
     await ctx.close();
   }
   for (const r of respostas) assert.ok(!r.includes('teams.falso.exemplo') && !r.includes('ASSINATURAX'), `nenhum endereço na resposta: ${r.slice(0, 200)}`);
-  console.log(`ok: teams ${nome}: os três cartões, colar mascarado (o http:// recusado), salvo mascarado com quem salvou, o teste no Teams falso (chegou e recusado), tirar, quem monta a pauta muda só o da pauta, nenhum endereço na tela nem nas respostas; no celular, só consulta`);
+  console.log(`ok: teams ${nome}: os três cartões, colar mascarado (o http:// recusado), salvo mascarado com quem salvou, o teste no Teams falso (chegou e recusado), tirar, quem monta a pauta muda só o da pauta, o designer (filmes, #396) muda só o dos filmes, nenhum endereço na tela nem nas respostas; no celular, só consulta`);
 }
 
 /** SO=noComputador,secaoFilmes roda só esses cenários (para ir mais rápido enquanto se mexe numa página). */

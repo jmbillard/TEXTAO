@@ -23,7 +23,8 @@ describe('as páginas da Configuração', () => {
     // quem cuida só das ilhas vê as duas, como via a antiga (a escala da arte, todos veem)
     expect(ids(['ver', 'ilhas'])).toEqual(['edicao', 'arte']);
     // as Atrações (#220) são de quem tem "cadastrar": comuns a redação, design e edição
-    for (const papel of ['designer', 'redator', 'editor']) expect(ids(de(papel)), papel).toEqual(['atracoes']);
+    // e o Teams (#396): o endereço do cartão dos filmes é de quem tem a permissão "filmes", que vem na base
+    for (const papel of ['designer', 'redator', 'editor']) expect(ids(de(papel)), papel).toEqual(['atracoes', 'teams']);
     // o Produtor do design cuida da escala da arte (#224), que fica na Arte (#368)
     // e o endereço do cartão do plantão (#388), no Teams
     expect(ids(de('produtor'))).toEqual(['atracoes', 'edicao', 'arte', 'teams']);
@@ -31,8 +32,8 @@ describe('as páginas da Configuração', () => {
     // quem tem só a Escala da edição (#373) vê as duas também; quem via antes continua vendo
     expect(ids(['ver', 'escala-edicao'])).toEqual(['edicao', 'arte']);
     expect(ids(['ver', 'pauta'])).toEqual(['edicao', 'arte', 'teams']);
-    // a permissão "filmes" vem na base de todo mundo: não abre o Teams (o cartão dos filmes é do administrador)
-    expect(ids(['ver', 'filmes'])).toEqual([]);
+    // #396: a permissão "filmes" abre o Teams (o cartão dos filmes é de quem a tem, "como uma pasta de projeto")
+    expect(ids(['ver', 'filmes'])).toEqual(['teams']);
     expect(ids(de('convidado'))).toEqual([]);
   });
 

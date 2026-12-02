@@ -206,3 +206,12 @@ O PROMeiro ainda lê do Teable nestes pontos. Nenhum muda agora; cada um sai dep
 5. **O documento antigo do PDF:** a Produção sem o PDF guardado continua com o doc do Teable (#355,
    `servidor/trello.mjs`).
 6. **A tabela da prioridade:** a lista que chega por e-mail (`servidor/prioridade.mjs`).
+
+## O aviso da prévia de filmes sai do PROMeiro (#396)
+
+Decisão do usuário (03/12, respostas às flags do #388): o cartão da prévia de filmes no Teams passa do n8n para o
+PROMeiro, com o mesmo template e o mesmo gatilho de hoje (a prévia em PDF que chega por e-mail e é nova). Ele sai pelo
+endereço do cartão dos filmes da Configuração › Teams, que quem tem a permissão "filmes" muda ("é como uma pasta de
+projeto"). Com isso, **o aviso do ramo da prévia no n8n pode ser desligado** (os nós "É prévia nova?", "Cartão da
+prévia" e "Avisar a prévia no Teams"; o passo a passo está no README). O nó que manda o PDF ao PROMeiro continua: a
+leitura do e-mail da programação ainda é do n8n. O desligamento fica com o usuário.

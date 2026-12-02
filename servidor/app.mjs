@@ -134,8 +134,9 @@ import { listaDoPortainer } from './configuracao-portainer.mjs';
 import { criarCartaoDoTeams } from './cartao-do-teams.mjs';
 import { QUEM_ENVIA, chaveDoPlantao, criarCartaoDoPlantao, plantaoQueComecaEm, quandoDoPlantao, retratoDoPlantao } from './cartao-do-plantao.mjs';
 import { CARTOES_DO_TEAMS, criarWebhooksDoTeams } from './webhooks-do-teams.mjs';
+import { criarCartaoDosFilmes } from './cartao-dos-filmes.mjs';
 import { LIMITE_DA_FOTO, ROTA_DA_FOTO, criarFotosDaEdicao, fotoDoPedido, tokenBearerConfere } from './foto-da-edicao.mjs';
-import { ORIGEM_DA_API, caminhoDaApiDaEscala, escalaDaApi, metodosDe, oQueOTokenPode } from './api-da-escala-da-arte.mjs';
+import { caminhoDaApiDaEscala, ehDaApi, escalaDaApi, metodosDe, oQueOTokenPode, porDoPedido, quemMudou } from './api-da-escala-da-arte.mjs';
 import { ROTA_DAS_PRODUCOES, criarLimiteDePedidos, designersDaPeca, emSaoPaulo, temposDaLinhaDoTempo, margemDaConsulta, periodoDoPedido, producoesDoPeriodo } from './api-das-producoes.mjs';
 import { SEM_ESCALA, diariasDaPeca } from '../src/modelo/diarias.ts';
 import { LIMITE_DA_PREVIA, ROTA_DA_PREVIA, linkDaAbaFilmes, previaDoPedido } from './previa-por-email.mjs';
@@ -1282,6 +1283,15 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const b = String(configuracao.valores().PROMEIRO_URL ?? '').trim().replace(/\/+$/, '');
       return b ? `${b}/#/` : '';
     },
+    enviar: buscarNoTeams,
+    relogio,
+  });
+  // o cartão da prévia de filmes (#396): a prévia nova que chega por e-mail avisa no Teams pelo endereço do cartão dos
+  // filmes (no lugar do n8n), com o template do n8n
+  const cartaoDosFilmes = criarCartaoDosFilmes({
+    endereco: () => webhooksDoTeams.endereco('filmes'),
+    link: () => linkDaAbaFilmes(env),
+    anotar: (linhas, o) => configuracao.anotar(linhas, o),
     enviar: buscarNoTeams,
     relogio,
   });
@@ -4056,7 +4066,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const dias = diasDaSemana(semana);
       // #384: a supervisão do plantão da semana (o rodízio e as trocas à mão)
       // #389: os plantões confirmados da semana (quem confirmou, pelo nome; a API, "API")
-      const confirmacoes = escalaDaArte.confirmacoes(dias[0], dias[6]).map((c) => ({ ...c, quem: c.por && c.por.includes('@') ? nomeDaPessoa(c.por) : c.por }));
+      // #396: a API com o `por`, "Nome (pela API)"
+      const confirmacoes = escalaDaArte.confirmacoes(dias[0], dias[6]).map((c) => ({ ...c, quem: c.por ? quemMudou(c.por, nomeDaPessoa) : c.por }));
       return json(res, 200, { semana, pessoas: daArte(), turnos, ...escalaDaArteComPonto(dias[0], dias[6]), supervisao: { ...escalaDaArte.supervisao(dias[0], dias[6]), confirmacoes }, podeMudar });
     }
     if (caminho === '/api/escala-da-arte/dia') {
@@ -4159,7 +4170,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     /** #389: a escrita pela API (o plantão marcado, mudado ou tirado, e a troca da supervisão) confirma o plantão dos
         dias que ela toca. A tela confirma só pelo "Confirmar plantão". */
     const confirmaPelaApi = (...dias) => {
-      if (por !== ORIGEM_DA_API) return;
+      if (!ehDaApi(por)) return;
       for (const d of new Set(dias)) {
         const p = plantaoDoDia(d);
         if (p) confirmar(p);
@@ -4752,7 +4763,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         id: e.id,
         em: e.em,
         por: e.por,
-        quem: e.por ? nomeDaPessoa(e.por) : 'sistema',
+        // #396: a escrita pela API da escala com o `por` diz "Nome (pela API)"
+        quem: e.por ? quemMudou(e.por, nomeDaPessoa) : 'sistema',
         linhas: e.linhas,
         voltouDe: e.voltouDe,
         voltar: (await aVoltaDe(e, eu, leitura)).voltar,
@@ -7537,6 +7549,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const previa = await previaDoPedido(await lerBinario(req, LIMITE_DA_PREVIA), req.headers['content-type']);
     const r = filmes.receberPorEmail(previa);
     console.log(`[filmes] prévia por e-mail ${r.existente ? 'repetida' : 'nova'}: ${previa.nome} (${Math.round(previa.pdf.length / 1024)} KB)`);
+    // #396: a prévia nova avisa no Teams (em fila: a resposta ao n8n não espera o Teams)
+    void cartaoDosFilmes.chegou({ ...r, nome: r.nome || previa.nome, chegouEm: previa.chegouEm });
     return json(res, 200, { ...r, link: linkDaAbaFilmes(env) });
   }
 
@@ -7656,18 +7670,20 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         supervisao: escalaDaArte.supervisao(diaVizinho(periodo.de, -1), periodo.ate),
       }));
     }
-    const escrita = escritaDaEscalaDaArte(ORIGEM_DA_API);
     const { oque, id } = daEscala;
-    const corpo = async () => {
-      const c = await lerCorpo(req, 8192, 'Pedido');
-      return c && typeof c === 'object' && !Array.isArray(c) ? c : {};
-    };
+    // o corpo (também o do DELETE, que pode vir vazio), lido uma vez
+    const cru = await lerCorpo(req, 8192, 'Pedido');
+    const corpo = cru && typeof cru === 'object' && !Array.isArray(cru) ? cru : {};
+    // #396: o `por` opcional, o e-mail de quem está mudando (uma pessoa do PROMeiro); sem ele, a origem "API"
+    const quem = porDoPedido(corpo, papeis.pessoas().map((p) => p.email));
+    if ('erro' in quem) return json(res, 400, { erro: quem.erro });
+    const escrita = escritaDaEscalaDaArte(quem.por);
     let feito;
-    if (oque === 'excecoes' && !id) feito = escrita.marcarExcecao(await corpo());
-    else if (oque === 'excecoes' && req.method === 'PUT') feito = escrita.mudarExcecao(id, await corpo());
+    if (oque === 'excecoes' && !id) feito = escrita.marcarExcecao(corpo);
+    else if (oque === 'excecoes' && req.method === 'PUT') feito = escrita.mudarExcecao(id, corpo);
     else if (oque === 'excecoes') feito = escrita.apagarExcecao(id);
-    else if (oque === 'supervisao') feito = escrita.mudarRodizio(await corpo());
-    else if (!id) feito = escrita.marcarTroca(await corpo());
+    else if (oque === 'supervisao') feito = escrita.mudarRodizio(corpo);
+    else if (!id) feito = escrita.marcarTroca(corpo);
     else feito = escrita.apagarTroca(id);
     const [status, resposta] = feito;
     if (status < 300) console.log(`[escala da arte] a API: ${req.method} ${oque}${id ? ` ${id}` : ''}`);
@@ -8368,6 +8384,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   app.conferirOCartao = () => cartaoDoTeams.conferir();
   app.cartaoEmDia = () => cartaoDoTeams.emDia();
   app.conferirOPlantao = () => cartaoDoPlantao.conferir();
+  app.cartaoDosFilmesEmDia = () => cartaoDosFilmes.emDia();
   // #297: o card apagado sai do Trello já, sem esperar o prazo do desfazer (os testes)
   app.apagarNoTrelloAgora = (id) => apagarDoCard.executar(id);
   app.fechar = async () => {

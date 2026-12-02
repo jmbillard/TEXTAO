@@ -56,7 +56,7 @@ function textos(e: Elemento): string[] {
   return [...(e.type === 'TextBlock' && e.text ? [e.text] : []), ...filhos.flatMap(textos)];
 }
 /** O cartão (o Adaptive Card) de um pedido ao Teams. */
-const cartao = (p: { corpo: { card: string } }) => JSON.parse(p.corpo.card) as Elemento & { type: string; version: string };
+const cartao = (p: { corpo: { card: string } }) => JSON.parse(p.corpo.card) as Elemento & { type: string; version: string; actions?: unknown[] };
 /** Um instante na hora de São Paulo. */
 const sp = (dia: string, hora: string) => new Date(`${dia}T${hora}:00-03:00`);
 
@@ -167,8 +167,10 @@ describe('montar a pauta: o cartão do Teams (#135)', () => {
       'Elis Furtado',
       'VDI 5 · 14h às 22h53',
       '• Mundo Animal 30/11 (AH)',
-      '[Abrir a pauta no PROMeiro](https://promeiro.exemplo.com/#/pauta/dia/2026-11-27)',
     ]);
+    // #396: o link da Pauta do PROMeiro num botão do card (Action.OpenUrl), não no texto em markdown
+    expect(c.actions).toEqual([{ type: 'Action.OpenUrl', title: 'Abrir a pauta', url: 'https://promeiro.exemplo.com/#/pauta/dia/2026-11-27' }]);
+    expect(JSON.stringify(c)).not.toContain('](');
     // como o n8n: a pauta abre ao tocar no cabeçalho
     expect(JSON.stringify(c.body)).toContain('Action.ToggleVisibility');
   });
