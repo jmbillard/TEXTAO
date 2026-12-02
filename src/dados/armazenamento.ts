@@ -1715,6 +1715,8 @@ export interface SecoesDaConfiguracao {
   teams: CartaoDoTeamsDaConfiguracao;
   /** a chave da virada (#134): publicar grava a pauta no Teable; `tabela`: a tabela da pauta foi achada na base */
   virada?: ViradaDaPauta;
+  /** o aviso do Trello (#386): ligado ou não, e o que falta para o webhook (vazio: nada falta) */
+  avisoDoTrello?: AvisoDoTrelloNoSistema;
   /** o banco e o backup (#205): o tamanho do arquivo e o backup (null: o servidor não faz backup, como nos testes) */
   banco?: BancoDaConfiguracao;
 }
@@ -2488,3 +2490,9 @@ export interface ContagemDasProducoes {
 export const lerContagemDasProducoes = () => pedir<ContagemDasProducoes>('/api/producoes');
 /** A carga do Teable (começar do zero). Com Produções guardadas, o servidor recusa (409) e diz por quê. */
 export const recarregarAsProducoes = () => pedir<{ linhas: number; novas: number }>('/api/producoes/recarregar', { method: 'POST' });
+
+/** O aviso do Trello no Sistema (#386): ligado sem o webhook, `faltam` diz o que falta (o segredo, o endereço…). */
+export interface AvisoDoTrelloNoSistema {
+  ligado: boolean;
+  faltam: string[];
+}

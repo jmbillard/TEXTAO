@@ -14,6 +14,7 @@ import type { EstadoDoCiclo } from './cicloDoRoteiro.ts';
 import { tipoDaLinha, type Turno } from './pauta.ts';
 import type { Ausencia } from './ausencias.ts';
 import type { Permissao } from './papeis.ts';
+import { veOMotivoDaAusencia } from './permissoesDoMontar.ts';
 import type { CardDaProducao } from './producoesPorPraca.ts';
 
 /** Os blocos do Hoje. Os Avisos (#270) moram na coluna da direita, antes da Fila. Os do Editor (#272): o Recado do dia,
@@ -35,7 +36,8 @@ export interface BlocosDoHoje {
  * os do Redator (#273: Escrevendo e Voltou para você numa coluna, O resto do ciclo na outra), de quem escreve roteiros
  * (`escrever`); os do Produtor do design (#274: o Panorama, A equipe hoje e o Sem designer, no lugar do Chegou), de quem
  * atribui arte e cuida da escala da arte (`escala-arte`); os do Produtor da edição (#275: Hoje na edição, Amanhã e as
- * Ausências, antes dos Próximos dias), de quem monta a pauta (`pauta`); quem tem mais de um junta todos, na ordem
+ * Ausências, antes dos Próximos dias), de quem monta a pauta (`pauta`), e as Ausências também de quem tem a Escala da
+ * edição (`escala-edicao`, #380); quem tem mais de um junta todos, na ordem
  * Designer, Editor, Redator. O Precisa de você (#276) é de quem cuida da Configuração (`configuracao`: as pessoas
  * esperando o OK, as duplicadas e o sistema) e vem antes de todos; o No ar hoje (#276), de quem vê o PROMeiro e não
  * tem bloco de trabalho nenhum (o Convidado com o OK), só para ler. A Fila é de quem revisa a arte
@@ -51,13 +53,15 @@ export function blocosDoHoje(permissoes: readonly Permissao[]): BlocosDoHoje {
   const edita = tem('editar');
   // a coordenação da edição (#275): quem monta a pauta vê a edição de hoje, a pauta de amanhã e as ausências
   const montaAPauta = tem('pauta');
+  // as Ausências (#380): também de quem tem a Escala da edição, que cuida delas (a mesma regra do motivo da ausência)
+  const cuidaDasAusencias = veOMotivoDaAusencia(permissoes);
   const escreve = tem('escrever');
   // o No ar hoje (#276): quem vê e não tem bloco de trabalho nenhum (o Convidado com o OK) lê o que vai ao ar hoje
-  const soVe = tem('ver') && !arte && !edita && !montaAPauta && !escreve;
+  const soVe = tem('ver') && !arte && !edita && !cuidaDasAusencias && !escreve;
   return {
     colunas: [
       [...(tem('configuracao') ? (['precisa'] as const) : []), ...(soVe ? (['noar'] as const) : []), ...(arte ? (['meus'] as const) : []), ...(edita ? (['recado', 'pauta'] as const) : []), ...(escreve ? (['escrevendo', 'voltou'] as const) : [])],
-      [...(coordena ? (['panorama', 'equipe', 'semdesigner'] as const) : arte ? (['chegou'] as const) : []), ...(montaAPauta ? (['edicao', 'amanha', 'ausencias'] as const) : []), ...(edita ? (['proximos'] as const) : []), ...(escreve ? (['ciclo'] as const) : [])],
+      [...(coordena ? (['panorama', 'equipe', 'semdesigner'] as const) : arte ? (['chegou'] as const) : []), ...(montaAPauta ? (['edicao', 'amanha'] as const) : []), ...(cuidaDasAusencias ? (['ausencias'] as const) : []), ...(edita ? (['proximos'] as const) : []), ...(escreve ? (['ciclo'] as const) : [])],
     ],
     // a Minha escala (#320): de quem é de uma equipe com escala (a arte ou a edição), depois dos Avisos
     lateral: ['avisos', ...(arte || edita ? (['escala'] as const) : []), ...(arte && tem('revisar') ? (['fila'] as const) : [])],

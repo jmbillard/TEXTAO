@@ -184,11 +184,11 @@ export function NomesQueAPautaNaoReconhece({ nomes, teable, ignorar }: { nomes: 
 export function PaginaDaEdicao({ e, ilhas, resumo, celular, nomesNovos, avisar = () => {}, grafia }: { e: EstadoDaConfiguracao; ilhas: EstadoDasIlhas; resumo: ResumoDaPagina; celular: boolean; nomesNovos?: { nomes: NomeNovoDaPauta[]; teable: string; ignorar?: (nome: string) => void }; avisar?: (texto: string) => void; grafia?: () => void }) {
   const [busca, setBusca] = useBuscaDaTela();
   const p = e.daPauta;
-  // os turnos da edição, da Escala da edição; o cartão do Teams, da pauta (#373)
-  const turnos = e.minhasSecoes.turnos || e.minhasSecoes.teams;
-  const veEdicao = e.minhasSecoes.turnos && veOsTurnos(busca, e.rascunhoTurnos, 'turnos da edição');
+  // os turnos da edição, da Escala da edição (os outros os leem, #380); o cartão do Teams, da pauta (#373)
+  const turnos = e.veSecao.turnos || e.veSecao.teams;
+  const veEdicao = e.veSecao.turnos && veOsTurnos(busca, e.rascunhoTurnos, 'turnos da edição');
   const veIlhas = !ilhas.dados || ilhas.dados.ilhas.some((i) => casaComABusca(busca, rotuloDaIlha(i), i.nome, i.tipo)) || casaComABusca(busca, 'ilhas');
-  const veTeams = e.minhasSecoes.teams && !!e.rascunhoTeams && (casaComABusca(busca, 'cartão do teams') || e.rascunhoTeams.some((h) => casaComABusca(busca, h.hora)));
+  const veTeams = e.veSecao.teams && !!e.rascunhoTeams && (casaComABusca(busca, 'cartão do teams') || e.rascunhoTeams.some((h) => casaComABusca(busca, h.hora)));
   const veGrafia = !!grafia && casaComABusca(busca, 'correção de grafia claquete versão atrações parecidas');
   return (
     <>
@@ -251,8 +251,8 @@ export function PaginaDaArte({ e, resumo, celular, avisar = () => {} }: { e: Est
   const [busca, setBusca] = useBuscaDaTela();
   const [achouNaArte, setAchouNaArte] = useState(true);
   const p = e.daPauta;
-  // os turnos da arte são da escala da arte (#373)
-  const turnos = e.minhasSecoes.turnosDaArte;
+  // os turnos da arte são da escala da arte (#373); quem tem a pauta ou a Escala da edição os lê (#380)
+  const turnos = e.veSecao.turnosDaArte;
   const veArte = turnos && veOsTurnos(busca, e.rascunhoDaArte, 'turnos da arte');
   return (
     <>

@@ -50,6 +50,22 @@
 .sanfona-seletor { position: sticky; top: 0; z-index: 4; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin: 0 -4px; padding: 4px; border-radius: 0 0 14px 14px; background: var(--mesa); }
 .sanfona-so-o-dia { padding-top: 6px; }
 
+/* o dia vazio: o texto do vazio (só em hoje e nos dias que vêm) */
+.sanfona-vazio { padding: 2px 4px; }
+
+/* alturaNaTela: cada coluna com a altura limitada à tela, rolando sozinha (como as colunas das Produções); o que rola é
+   um filho de dentro (o .sanfona-rolo), recuado do raio pelo preenchimento da caixa; o cabeçalho (computador) ou o
+   seletor (tablet, preso no alto) ficam à vista. --sanfona-acima: o que fica em cima da coluna (o cabeçalho e a
+   folga, ou o seletor preso e a folga) */
+.sanfona.altura-na-tela { --sanfona-acima: 46px; --sanfona-pe: 12px; }
+.sanfona-tablet.altura-na-tela { --sanfona-acima: 96px; }
+.sanfona.altura-na-tela :is(.sanfona-aberto, .sanfona-fechado) { overflow: clip; }
+.sanfona-rolo {
+  max-height: calc(100dvh - var(--sanfona-acima) - var(--sanfona-pe) - 20px); overflow-y: auto; overflow-x: hidden;
+  overscroll-behavior-y: contain; scrollbar-width: thin; scrollbar-color: var(--regua-forte) transparent; min-width: 0;
+}
+.sanfona-fechado .sanfona-rolo { max-height: calc(100dvh - var(--sanfona-acima) - var(--sanfona-pe) - 20px); }
+
 @media (prefers-reduced-motion: reduce) {
   .sanfona { transition: none; }
 }

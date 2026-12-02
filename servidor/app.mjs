@@ -49,7 +49,7 @@ import { ROTA_PUBLICA, criarAnexos, idDoCaminho, posterPublico } from './anexos.
 import { RecusaDoFilme, criarEdicaoDoFilme, criarHistoricoDosFilmes } from './edicao-do-filme.mjs';
 import { LIMITE_DO_LOTE, POSTERES_POR_LOTE, ROTA_DOS_POSTERES, conferirPosteres, receberPosteres } from './posteres-da-previa.mjs';
 import { criarMudancas } from './mudancas.mjs';
-import { RECUPERACAO, ROTA_DO_AVISO, acoesDesde, assinaturaConfere, avisoLigado, enderecoDoAviso, faltasDoAviso, garantirWebhook, lerCorpoDoAviso, listasDoQuadro, quadroDoAviso, segredoDoAviso } from './aviso-do-trello.mjs';
+import { RECUPERACAO, ROTA_DO_AVISO, acoesDesde, assinaturaConfere, avisoLigado, estadoDoAviso, enderecoDoAviso, faltasDoAviso, garantirWebhook, lerCorpoDoAviso, listasDoQuadro, quadroDoAviso, segredoDoAviso } from './aviso-do-trello.mjs';
 import { eventosDoAviso, leituraDoAviso } from '../src/modelo/avisoDoTrello.ts';
 import { ehSessaoDaTarde } from './exibicao.mjs';
 // a chave da claquete é a do navegador (a mesma da "versão nova" na fila): o módulo é lido pelo Node sem os tipos
@@ -109,7 +109,7 @@ import { cicloDoRoteiro } from '../src/modelo/cicloDoRoteiro.ts';
 import { CHAVE_DA_AGENDA_DE_FILMES, recusaDaFormaDaAgenda } from '../src/modelo/agendaDeFilmes.ts';
 import { CHAVE_DA_LISTA_DE_ARTES, recusaDaListaDeArtes } from '../src/modelo/listaDeArtes.ts';
 import { CHAVE_DA_COLUNA, podeSalvarSecoes, recusaDaColuna, veSecoesDaPauta } from '../src/modelo/paginasDaConfiguracao.ts';
-import { oQuePodeNoMontar, recusaDaAcaoNoMontar, recusaDoDiaNoMontar } from '../src/modelo/permissoesDoMontar.ts';
+import { oQuePodeNoMontar, recusaDaAcaoNoMontar, recusaDoDiaNoMontar, veOMotivoDaAusencia } from '../src/modelo/permissoesDoMontar.ts';
 import { cardDeFilmeEntra, cardDeFilmePelaPraca, exibicaoDoCard, producaoDoCardDeFilme } from '../src/modelo/cardsDeFilme.ts';
 import { DIAS_DOS_PROXIMOS, alteracoesParaORedator, ausenciasQueChegaram, blocosDoHoje, noArHoje, precisaDeVoce, cardsDoHoje, cardsQueMudaram, edicaoDoDia, equipeDoDia, panoramaDoDia, pautaDeAmanha, pautaDoEditor, roteirosDoRedator } from '../src/modelo/hoje.ts';
 import { producaoDaLinha as producaoDaClaqueteDaPauta } from '../src/modelo/producoesDaEdicao.ts';
@@ -1686,7 +1686,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const faltam = faltasDoAviso(env);
       if (faltam.length) {
         // o log diz o que falta uma vez (e de novo se mudar), não a cada hora
-        if (faltam.join() !== faltasAvisadas) console.log(`[aviso do trello] desligado: falta ${faltam.join(', ')}`);
+        if (faltam.join() !== faltasAvisadas) console.log(`[aviso do trello] ligado, sem o webhook: falta ${faltam.join(', ')}`);
         faltasAvisadas = faltam.join();
         return null;
       }
@@ -3857,9 +3857,14 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       console.error('[inicio] a pauta de amanhã no Teable:', e instanceof Error ? e.message : e);
     }
     const amanhaNaPauta = pautaDeAmanha({ dia: amanha, estado: lido.estado, posicoes: lido.posicoes, paraDistribuir, ausencias: ausencias.noPeriodo(amanha, amanha), semProducao: [...deFora, ...doRascunho.filter((_, i) => !casam[i])] });
+    return { edicao: { ...edicao, ...(erro ? { erro } : {}) }, amanha: amanhaNaPauta, ausencias: ausenciasQueChegaramNoHoje(eu, hoje) };
+  }
+
+  /** As ausências que chegaram (#275), com o nome de quem marcou: o bloco Ausências do Hoje, de quem monta a pauta ou
+      tem a Escala da edição (#380). */
+  function ausenciasQueChegaramNoHoje(eu, hoje = diaEmSaoPaulo(Date.now())) {
     const quem = (email) => (email ? (pessoas.designerDoEmail(email)?.nome ?? nomeDoEmail(email)) : '');
-    const chegaram = ausenciasQueChegaram(ausencias.historico(null), { hoje, eu: eu.email }).map(({ apagadaEm: _a, ...a }) => ({ ...a, por: quem(a.por) }));
-    return { edicao: { ...edicao, ...(erro ? { erro } : {}) }, amanha: amanhaNaPauta, ausencias: chegaram };
+    return ausenciasQueChegaram(ausencias.historico(null), { hoje, eu: eu.email }).map(({ apagadaEm: _a, ...a }) => ({ ...a, por: quem(a.por) }));
   }
 
   /**
@@ -3928,7 +3933,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       return json(res, 200, { equipe, semana, dias, linhas });
     }
     const editor = (await areas.quemE(eu.email, cadastros).catch(() => null))?.editor?.nome ?? null;
-    const daSemana = await escalaDaEdicaoNosDias(dias, pode(eu, 'pauta'));
+    // o motivo, de quem monta a pauta ou tem a Escala da edição (#380)
+    const daSemana = await escalaDaEdicaoNosDias(dias, veOMotivoDaAusencia(eu.permissoes));
     const meus = editor ? await escalaDaEdicaoNosDias(dias, true) : null;
     const ehEu = (nome) => !!editor && nomeComparavel(nome) === nomeComparavel(editor);
     const nomes = editor && !daSemana.nomes.some(ehEu) ? [editor, ...daSemana.nomes] : daSemana.nomes;
@@ -4425,6 +4431,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       virada: secaoDaVirada(),
       // o banco e o backup (#205): o tamanho do arquivo e os backups, com o aviso sem o destino fora da máquina
       banco: secaoDoBanco(),
+      // o aviso do Trello (#386): ligado sem o webhook, o Sistema diz o que falta (nada volta a ler do Teable)
+      avisoDoTrello: estadoDoAviso(env),
       pracas: travada(daPraca),
       card: travada(card),
       filmes: travada(filmes),
@@ -5917,7 +5925,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const blocos = blocosDoHoje(eu.permissoes ?? []).colunas.flat();
       const precisa = blocos.includes('precisa') ? { precisa: await precisaNoHoje(eu) } : {};
       const noAr = blocos.includes('noar') ? { noAr: comAsVersoesDeTodos(noArHoje(producoes.naTela(new Date(Date.now() - 86_400_000).toISOString(), atracaoDaClaquete), diaEmSaoPaulo(Date.now()))) } : {};
-      if (!designer && !editor && !escreve && !montaAPauta) return json(res, 200, { voce: { designer: null, editor: null }, meus: [], chegou: [], extras: {}, raizes, mudou: [], ...escalaNoHoje, ...precisa, ...noAr });
+      // as Ausências (#380): também de quem tem só a Escala da edição, sem Hoje na edição nem Amanhã
+      const veAusencias = blocos.includes('ausencias');
+      if (!designer && !editor && !escreve && !montaAPauta && !veAusencias) return json(res, 200, { voce: { designer: null, editor: null }, meus: [], chegou: [], extras: {}, raizes, mudou: [], ...escalaNoHoje, ...precisa, ...noAr });
       /** O que o caminho da saída da arte pede (o copiar dos itens do Designer e do Editor): as pastas, a categoria e o ajuste. */
       const caminhosDe = async (c) => {
         const daAtracao = c.atracao ? cadastro.find((a) => nomeComparavel(a.nome) === nomeComparavel(c.atracao)) : null;
@@ -5944,8 +5954,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         ...chegou.map((c) => [c.id, coordena ? 'semdesigner' : 'chegou']),
         ...meus.map((c) => [c.id, 'meus']),
       ]);
-      const daEdicao = montaAPauta ? await coordenacaoDaEdicao(eu, ondeMora, atracaoDaClaquete) : null;
-      const naTela = [...meus, ...chegou, ...(coordena ? coordena.panorama.atrasadas.filter((a) => !a.curta).map((a) => a.card) : []), ...(daPauta ? [...daPauta.hoje.map((i) => i.card), ...daPauta.proximos.map((i) => i.card)] : []), ...(daEdicao ? daEdicao.edicao.atrasadas.filter((a) => !a.curta).map((a) => a.card) : [])];
+      const daEdicao = montaAPauta ? await coordenacaoDaEdicao(eu, ondeMora, atracaoDaClaquete) : veAusencias ? { ausencias: ausenciasQueChegaramNoHoje(eu) } : null;
+      const naTela = [...meus, ...chegou, ...(coordena ? coordena.panorama.atrasadas.filter((a) => !a.curta).map((a) => a.card) : []), ...(daPauta ? [...daPauta.hoje.map((i) => i.card), ...daPauta.proximos.map((i) => i.card)] : []), ...(daEdicao?.edicao ? daEdicao.edicao.atrasadas.filter((a) => !a.curta).map((a) => a.card) : [])];
       // os do Redator (#273): o que ele escreve, o que voltou para ele e o resto do ciclo (a marca "mudou" pela Produção)
       const roteiros = escreve ? await roteirosDoRedatorNoHoje(eu, [designer ?? '', editor ?? '', eu.nome ?? '']) : null;
       const dosRoteiros = roteiros ? [...roteiros.voltou, ...roteiros.ciclo].map((r) => r.producao).filter(Boolean) : [];
@@ -6385,10 +6395,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const editores = !filtro ? naTela.editores : ehDia ? colunasDoDia(vistas).map((c) => c.editor) : ordemDosEditores(vistas);
       // o resumo do administrador olha a pauta inteira, com o que ficou de fora
       const resumo = pode(eu, 'manutencao') ? { resumo: resumoDaPauta(cruzadas, s.alteradoEm) } : {};
-      // quem está fora (#128): todos veem "fora"; o motivo e a observação, só a coordenação e os administradores
-      // e quem a planilha diz que está fora (DM, folga, férias), sem o motivo, junto das ausências do PROMeiro
+      // quem está fora (#128): todos veem "fora"; o motivo e a observação, só quem monta a pauta ou tem a Escala da
+      // edição (#380) e os administradores; e quem a planilha diz que está fora (DM, folga, férias), sem o motivo, junto
+      // das ausências do PROMeiro
       const daEscala = await escalaDaPauta(dias, publicadas);
-      const fora = foraPelaPlanilha(foraNaPauta(ausencias.noPeriodo(dias[0], dias.at(-1)), dias, pode(eu, 'pauta')), daEscala.foraDaPlanilha);
+      const fora = foraPelaPlanilha(foraNaPauta(ausencias.noPeriodo(dias[0], dias.at(-1)), dias, veOMotivoDaAusencia(eu.permissoes)), daEscala.foraDaPlanilha);
       // a ilha, o turno e quem divide a ilha de cada editor em cada dia (o mock-up), da planilha ou da escala publicada
       return json(res, 200, { ...naTela, editores, linhas: vistas, filtro, voce, fora, escala: daEscala.escala, ...resumo });
     }

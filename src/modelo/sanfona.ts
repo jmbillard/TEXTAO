@@ -37,3 +37,6 @@ export function rotuloDoDiaNaSanfona(dia: string, hoje: string, aberto: boolean)
   const rel = dia === hoje ? 'Hoje' : dia === vizinho(hoje, 1) ? 'Amanhã' : dia === vizinho(hoje, -1) ? 'Ontem' : '';
   return rel ? `${rel} · ${curto}` : curto;
 }
+
+/** O texto do dia vazio: no dia que passou, nenhum (o vazio fica em branco); em hoje e nos dias que vêm, o `texto`. */
+export const textoDoDiaVazio = (dia: string, hoje: string, texto: string): string => (dia < hoje ? '' : texto);
