@@ -610,9 +610,10 @@ async function aVolta(navegador, s, email = LIA) {
     await p.goto(`${s.url}${hash}`);
     await p.reload();
     await abrirOCard();
-    // o card aberto (o universal das Produções, o resumido do Hoje): o "Ver o roteiro" dele
+    // o card aberto (o universal das Produções, o resumido do Hoje): a porta da revisão dele. #408: com o texto do
+    // roteiro no card, o "Roteiro · Ver" sai, e a porta é o "abrir a revisão" no pé do texto (o PeDoTexto)
     const card = p.getByRole('dialog');
-    const ver = card.getByRole('link', { name: 'Ver o roteiro' }).first();
+    const ver = card.getByRole('link', { name: 'abrir a revisão' }).first();
     await ver.waitFor({ timeout: 20000 });
     await ver.click();
     await p.locator('article.folha .texto').waitFor({ timeout: 20000 });
@@ -623,7 +624,7 @@ async function aVolta(navegador, s, email = LIA) {
     if (caminho) assert.equal(await p.locator(`.pagina.editor > .barra-topo .caminhos-do-topo .topo-${caminho}[aria-current]`).count(), 1, `${origem}: o topo marca ${rotulo}`);
     await voltar.click();
     await p.waitForFunction((h) => location.hash === h, hash, { timeout: 10000 }).catch(async () => assert.fail(`${origem}: voltou para ${await p.evaluate(() => location.hash)}, não para ${hash}`));
-    await card.getByRole('link', { name: 'Ver o roteiro' }).first().waitFor({ timeout: 15000 });
+    await card.getByRole('link', { name: 'abrir a revisão' }).first().waitFor({ timeout: 15000 });
     assert.match(await card.innerText(), new RegExp(CLAQUETE.replace(/[/]/g, '.')), `${origem}: o mesmo card aberto de novo`);
     await capturar(p, `08-volta-${origem}`);
   };
@@ -650,7 +651,7 @@ async function aVolta(navegador, s, email = LIA) {
   await voltar.click();
   await p.waitForFunction(() => location.hash === '#/designer', null, { timeout: 10000 });
   // 11. a revisão não troca a área de quem abre: o Administrador, dos Roteiros, abre o roteiro pelo endereço do Editor
-  // (o do "Ver o roteiro" do card); o topo continua o dele (com a Fila e as Campanhas), e o "Produções" do topo leva
+  // (o do "abrir a revisão" do card); o topo continua o dele (com a Fila e as Campanhas), e o "Produções" do topo leva
   // às Produções dele, não às da edição
   if (email === CHEFE) {
     const caminhos = () => p.locator('.barra-topo .caminhos-do-topo').first().locator('a').evaluateAll((l) => l.map((a) => a.getAttribute('aria-label') || a.textContent.trim()));
