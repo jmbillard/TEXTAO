@@ -546,10 +546,12 @@ const daLinha = (l) => ({
  */
 /**
  * @param db o SQLite
+ * @param pessoasDoTrello () => os designers do cadastro com o id do membro do Trello ([{ nome, idNoTrello }], #408: quem
+ *   fez a ação do Trello aparece com o nome do cadastro)
  * @param membroDoToken () => o id do membro do Trello dono do token (#399: a ação dele e a da automação aparecem como
  *   "automação do Trello", ou com quem fez de verdade); null enquanto não se sabe
  */
-export function criarProducoes(db, { membroDoToken = () => null } = {}) {
+export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello = () => [] } = {}) {
   criarTabelaDasProducoes(db);
   const q = {
     total: db.prepare('SELECT COUNT(*) AS n FROM producoes'),
@@ -1882,7 +1884,7 @@ export function criarProducoes(db, { membroDoToken = () => null } = {}) {
   /** Os eventos (como doEvento devolve) pela autoria do Trello (#399): a ação de uma automação (feita por um app, ou
       pelo membro do token) leva o nome de quem fez de verdade ou "automação do Trello", com a marca `automacao`. */
   function comAutoria(eventos) {
-    const autoria = autoriaDosEventos(eventos, membroDoToken());
+    const autoria = autoriaDosEventos(eventos, membroDoToken(), pessoasDoTrello());
     return eventos.map((e, i) => {
       const { nome, automacao } = autoria[i];
       const comNome = e.quem && nome !== e.quem.nome ? { ...e, quem: { ...e.quem, nome: nome ?? '' } } : e;

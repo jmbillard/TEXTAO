@@ -702,7 +702,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   // #399: o membro do Trello dono do token (o id), da configuração ou do próprio token (descobrirOMembroDoToken)
   let membroDoToken = { token: '', id: membroDoTokenDaConfiguracao(configuracao.valores()) || null };
   // as Produções (#86): o trabalho da arte com id próprio do PROMeiro, no SQLite
-  const producoes = criarProducoes(db, { membroDoToken: () => membroDoToken.id });
+  // #408: quem fez a ação do Trello, pelo id do membro, com o nome do cadastro (a tabela designers da última verificação)
+  const producoes = criarProducoes(db, { membroDoToken: () => membroDoToken.id, pessoasDoTrello: () => pessoas.guardada()?.designers ?? [] });
   // #355: a pergunta de V2, o "já entrou hoje" e as Duplicadas leem primeiro as Produções (o Teable de reserva)
   const producoesLocais = criarProducoesLocais(db);
   // pegar e voltar para a Entrada pela tela de produções (#110): o Trello só escrito, a Produção na hora
@@ -6436,6 +6437,34 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       await checklistDoCard.sincronizar(id);
       const aberta = await abertaNaTela(id, eu);
       return aberta ? json(res, 200, aberta) : json(res, 404, { erro: 'Essa Produção não existe mais.' });
+    }
+    if (caminho === '/api/producoes/texto') {
+      // #408 (a C do #409): o texto do roteiro no card aberto, só para ler: o documento de agora (o da sala, quando ela
+      // está aberta e preenchida), as versões guardadas (a mesma regra da linha do tempo da revisão) e as artes mudadas
+      // do card, sem tirar a marca de ninguém (o riscado do texto). Com `versao`, o texto daquela versão. Para quem lê o
+      // roteiro; a Produção sem roteiro ligado responde { roteiro: null }
+      if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
+      const busca = new URL(req.url, 'http://x').searchParams;
+      const id = (busca.get('producao') ?? '').trim().slice(0, 100);
+      if (!id) return json(res, 400, { erro: 'Falta a Produção.' });
+      const p = producoes.uma(id);
+      if (!p) return json(res, 404, { erro: 'Essa Produção não existe mais.' });
+      const roteiro = p.roteiroId ? String(p.roteiroId) : '';
+      const a = roteiro ? acesso(roteiro, eu) : null;
+      if (!a?.linha) return json(res, 200, { roteiro: null });
+      if (!a.ler) return json(res, 403, { erro: 'Você não tem acesso a este roteiro.' });
+      const veVersoes = a.linha.escrito ? a.ler : a.meu || aberto || a.editar;
+      const n = busca.get('versao');
+      if (n) {
+        const v = veVersoes && /^\d{1,6}$/.test(n) ? q.versao.get(roteiro, Number(n)) : null;
+        return v ? json(res, 200, { n: v.n, criadoEm: v.criado_em, meta: JSON.parse(v.meta), doc: JSON.parse(v.doc) }) : json(res, 404, { erro: 'Versão não encontrada.' });
+      }
+      const sala = salas.get(roteiro);
+      const naSala = sala && salaPreenchida(sala.doc) ? { meta: { ...JSON.parse(a.linha.meta), ...sala.doc.getMap('meta').toJSON() }, doc: docDaSala(sala.doc) } : null;
+      const lidas = veVersoes ? q.versoesComTexto.all(roteiro).map((v) => ({ ...v, texto: textoGuardado(v.meta, v.doc) ?? `#${v.n}` })) : [];
+      const versoes = semAsIguais(lidas).filter((v) => lidas.length <= 200 || v !== lidas[0]).reverse().map((v) => ({ n: v.n, criadoEm: v.criado_em, por: { nome: v.por_nome, email: v.por_email }, motivo: v.motivo }));
+      const mudadas = producoes.artesMudadas(id).map((m) => ({ arte: m.arte, antes: m.antes, deOnde: m.deOnde, quem: m.quem ?? null, quando: m.quando }));
+      return json(res, 200, { roteiro, meta: naSala?.meta ?? JSON.parse(a.linha.meta), doc: naSala?.doc ?? JSON.parse(a.linha.doc), versoes, mudadas });
     }
     if (caminho === '/api/producoes/campanha') {
       // as campanhas pelo card aberto (#178), para o administrador, a coordenação, o designer e o redator: ligar { producao,

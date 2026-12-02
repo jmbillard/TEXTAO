@@ -8,7 +8,7 @@ import { pracasRegistradas } from '../modelo/pracas';
 import type { LinhaDaPauta } from '../modelo/pauta';
 import type { EscalaNaPauta } from '../modelo/escalaNaPauta';
 import { ClaqueteAberta, versoesDaClaqueteNaPauta, type ClaqueteNaTela } from './pecasDaPauta';
-import { ARRASTA_PARA, BOTOES_DO_CARD, COLUNAS_DO_BLOCO, PRACAS_ABERTAS_NO_MAXIMO, ROTULO_DA_COLUNA, abertasComOsMeus, abertasNoComeco, quantasCabem, abrirAPraca, blocoDoCard, blocoVazio, comOCard, semOsApagados, siglaDoBloco, diasDaColuna, diaRecolhido, lembrarODia, naFrente, naOrdem, naOrdemDaPilha, ordemComAsAbertas, nomeDoFiltro, soDaCampanha, type CardDaProducao, type BlocoDaPraca, type ColunaDoBloco, type TelaDeProducoes } from '../modelo/producoesPorPraca';
+import { ARRASTA_PARA, BOTOES_DO_CARD, COLUNAS_DO_BLOCO, PRACAS_ABERTAS_NO_MAXIMO, ROTULO_DA_COLUNA, abertasComOsMeus, abertasNoComeco, quantasCabem, abrirAPraca, blocoDoCard, blocoVazio, comOCard, semOsApagados, siglaDoBloco, diasDaColuna, diaRecolhido, lembrarODia, SECAO_EM_APROVACAO, naFrente, naOrdem, naOrdemDaPilha, ordemComAsAbertas, nomeDoFiltro, soDaCampanha, type CardDaProducao, type BlocoDaPraca, type ColunaDoBloco, type TelaDeProducoes } from '../modelo/producoesPorPraca';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { contaDasPrioridades, contasDosFiltros, filtrosQueEscondemTudo, fraseDoFiltroQueEsconde, soAsPrioridadesDaTela, soComOsFiltros, type FiltrosDasProducoes } from '../modelo/filmesEVts';
 import { blocosDosGrupos, cargaDosCards, comQuem, gruposPorAtracao, gruposPorDesigner, gruposPorPraca, todosOsCards, type Agrupamento, type EscolhaDaVisao, type Visualizacao } from '../modelo/visoesDasProducoes';
@@ -36,7 +36,6 @@ import { rolarQuandoCouber, useFichaParaAVolta, type Volta } from './volta';
 import { GrifoDaPrioridade } from './GrifoDaPrioridade';
 import { Bolinha, PosterDoFilme } from './pecasDoCard';
 import { Riscado } from './Riscado';
-import { primeiroNome } from '../dados/colaboracao';
 import { artesAVista, bolinhasDosDesigners, destinoPelaSeta, maisDoCard, secaoDaColuna } from '../modelo/cardDasProducoes';
 import { EM_APROVACAO } from '../modelo/etiquetas';
 import { EVENTO_DA_CONVERSA, conversaPedida } from '../dados/conversaDoCard';
@@ -340,10 +339,10 @@ function NomesDoCard({ nomes, voce }: { nomes: string[]; voce: string | null }) 
 }
 
 /** As bolinhas dos designers e o "+" do card (#402): a bolinha das iniciais do card aberto (a `Bolinha`, na cor de cada
-    pessoa), sobrepostas, que se afastam no hover e no foco; com 4 ou mais, 2 e o "+N" (os nomes na dica). Até `nomesAte`
-    designers, o primeiro nome ao lado (o seu na cor de destaque). O "+" é o círculo tracejado: pega (na Entrada) ou
+    pessoa), sobrepostas, que se afastam no hover e no foco; com 4 ou mais, 2 e o "+N" (os nomes na dica). #408: só as
+    bolinhas, sem os nomes escritos (o nome fica no title de cada uma). O "+" é o círculo tracejado: pega (na Entrada) ou
     entra junto (em Produzindo), com a caixinha do desfazer. */
-function GenteDoCard({ c, designers, voce, acoes, nomesAte, papel = 'Designer' }: { c: CardDaProducao; designers: readonly string[]; voce: string | null; acoes: Acoes | null; nomesAte: number; /** de quem é a bolinha: o designer ou, na visão da edição, o editor */ papel?: string }) {
+function GenteDoCard({ c, designers, voce, acoes, papel = 'Designer' }: { c: CardDaProducao; designers: readonly string[]; voce: string | null; acoes: Acoes | null; /** de quem é a bolinha: o designer ou, na visão da edição, o editor */ papel?: string }) {
   const pessoas = useContext(PessoasNasProducoes);
   const mais = acoes?.mais ?? null;
   if (!designers.length && !mais) return null;
@@ -363,16 +362,6 @@ function GenteDoCard({ c, designers, voce, acoes, nomesAte, papel = 'Designer' }
               +{resto.length}
             </span>
           )}
-        </span>
-      )}
-      {designers.length > 0 && designers.length <= nomesAte && (
-        <span className="prod-nomes">
-          {designers.map((n, i) => (
-            <Fragment key={n}>
-              {i > 0 && (i === designers.length - 1 ? ' e ' : ', ')}
-              {ehVoce(n) ? <span className="prod-nome-seu">{primeiroNome(n)}</span> : primeiroNome(n)}
-            </Fragment>
-          ))}
         </span>
       )}
       {mais && acoes && (
@@ -529,7 +518,7 @@ export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', for
       {uma ? (
         <>
           {/* o Entregue numa linha (#402): as bolinhas, a claquete e, embaixo, a atração */}
-          <GenteDoCard c={c} designers={daBolinha} voce={voceNaBolinha} acoes={null} nomesAte={0} papel={papelDaBolinha} />
+          <GenteDoCard c={c} designers={daBolinha} voce={voceNaBolinha} acoes={null} papel={papelDaBolinha} />
           <span className="prod-uma-texto">{identidade}</span>
           {acoesDoCard}
         </>
@@ -597,7 +586,7 @@ export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', for
           {/* #402: no card da C3, o pé é das bolinhas dos designers e do "+" (e do "sem card") */}
           {cartao && (daBolinha.length > 0 || (naEdicao && designers.length > 0) || acoes?.mais || c.semCard) && (
             <span className="prod-pe">
-              <GenteDoCard c={c} designers={daBolinha} voce={voceNaBolinha} acoes={naEdicao ? null : acoes} nomesAte={c.etapa === 'entrada' ? 1 : 2} papel={papelDaBolinha} />
+              <GenteDoCard c={c} designers={daBolinha} voce={voceNaBolinha} acoes={naEdicao ? null : acoes} papel={papelDaBolinha} />
               {/* na visão da edição, o designer pequeno, só de referência */}
               {naEdicao && designers.length > 0 && (
                 <span className="prod-designers discreto" title={designers.length > 1 ? 'Designers' : 'Designer'} aria-label={`${designers.length > 1 ? 'Designers' : 'Designer'}: ${designers.join(', ')}`}>
@@ -767,7 +756,9 @@ function BlocoAberto({ b, entregueDias, hoje, acoes, solta, bloco, pedir }: Prop
   const itensDa = (k: ColunaDoBloco): ItemDaColuna[] => {
     // #402: no topo da Produzindo, a seção "Em aprovação" (só com card nela); os outros seguem com as divisórias por dia
     const { emAprovacao, outros } = secaoDaColuna(k, b.colunas[k]);
-    const secao: ItemDaColuna[] = emAprovacao.length ? [{ tipo: 'secao', n: emAprovacao.length }, ...emAprovacao.map((c) => ({ tipo: 'card' as const, c }))] : [];
+    // #408: a seção recolhe como os dias (a contagem à vista, recolhida)
+    const secaoRecolhida = emAprovacao.length > 0 && bloco.diaRecolhido(k, SECAO_EM_APROVACAO);
+    const secao: ItemDaColuna[] = emAprovacao.length ? [{ tipo: 'secao', n: emAprovacao.length, recolhida: secaoRecolhida }, ...(secaoRecolhida ? [] : emAprovacao.map((c) => ({ tipo: 'card' as const, c })))] : [];
     return [
       ...secao,
       ...diasDaColuna(outros, k, hoje).flatMap((d) => {
@@ -781,7 +772,7 @@ function BlocoAberto({ b, entregueDias, hoje, acoes, solta, bloco, pedir }: Prop
       <Vagas como="li" itens={itensDa(k)} chave={(x) => (x.tipo === 'secao' ? 'secao:em-aprovacao' : x.tipo === 'dia' ? `dia:${x.dia ?? 'sem-data'}` : x.c.id)} deslizam={bloco.deslizam} vazio={<Vazio className="prod-nada">nada aqui</Vazio>}>
         {(x) =>
           x.tipo === 'secao' ? (
-            <SecaoEmAprovacao n={x.n} />
+            <SecaoEmAprovacao n={x.n} recolhida={x.recolhida} alternar={() => bloco.alternarDia(k, SECAO_EM_APROVACAO)} />
           ) : x.tipo === 'dia' ? (
             <DivisoriaDoDia dia={x.dia} n={x.n} hoje={hoje} recolhida={x.recolhida} alternar={() => bloco.alternarDia(k, x.dia)} />
           ) : (
@@ -858,17 +849,13 @@ function BlocoAberto({ b, entregueDias, hoje, acoes, solta, bloco, pedir }: Prop
 }
 
 /** Um item da lista da coluna (#284): a divisória do dia, o card ou (#402) o rótulo da seção "Em aprovação". */
-type ItemDaColuna = { tipo: 'dia'; dia: string | null; n: number; recolhida: boolean } | { tipo: 'card'; c: CardDaProducao } | { tipo: 'secao'; n: number };
+type ItemDaColuna = { tipo: 'dia'; dia: string | null; n: number; recolhida: boolean } | { tipo: 'card'; c: CardDaProducao } | { tipo: 'secao'; n: number; recolhida: boolean };
 
-/** O rótulo da seção "Em aprovação" no topo da Produzindo (#402): o rótulo de grupo da Pauta (o `.rotulo` em caixa-alta,
-    discreto) e a `Conta`. Só separa: o status muda pelo card (soltar um card ali não muda nada). */
-function SecaoEmAprovacao({ n }: { n: number }) {
-  return (
-    <div className="prod-secao" data-secao="em-aprovacao">
-      <span className="rotulo">{EM_APROVACAO}</span>
-      <Conta n={n} rotulo={plural(n, 'card', 'cards')} />
-    </div>
-  );
+/** O rótulo da seção "Em aprovação" no topo da Produzindo (#402): o rótulo de grupo da Pauta (em caixa-alta, discreto).
+    Só separa: o status muda pelo card (soltar um card ali não muda nada). #408: recolhe como as divisórias do dia (a
+    mesma peça, a `DivisoriaRecolhivel`), com a contagem à vista quando recolhida, e fica lembrada por pessoa. */
+function SecaoEmAprovacao({ n, recolhida, alternar }: { n: number; recolhida: boolean; alternar: () => void }) {
+  return <DivisoriaRecolhivel nome={EM_APROVACAO} n={n} conta={plural(n, 'card', 'cards')} recolhida={recolhida} alternar={alternar} className="prod-secao" atributos={{ 'data-secao': 'em-aprovacao' }} />;
 }
 
 /** A divisória do dia (#159; #284: em todas as colunas e recolhível): o dia curto ("hoje", "ontem" e "amanhã" à mão,
@@ -1409,7 +1396,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   const cardsVisiveis = (b: BlocoDaPraca, k: ColunaDoBloco) => {
     // #402: a seção "Em aprovação" da Produzindo (sempre aberta) e, embaixo, os dias
     const { emAprovacao, outros } = secaoDaColuna(k, b.colunas[k]);
-    return [...emAprovacao, ...diasDaColuna(outros, k, hoje).flatMap((d) => (recolhidoNoDia(b.praca, k, d.dia) ? [] : d.cards))];
+    return [...(recolhidoNoDia(b.praca, k, SECAO_EM_APROVACAO) ? [] : emAprovacao), ...diasDaColuna(outros, k, hoje).flatMap((d) => (recolhidoNoDia(b.praca, k, d.dia) ? [] : d.cards))];
   };
   // a rolagem da área (#167): o "últimos dias" some, o cabeçalho da coluna baixa e a fenda aparece sobre o que rolou
   useRolagemDosBlocos(area);
