@@ -555,7 +555,8 @@ _Evitar_: região, emissora; bloco a mais (os Filmes e os VTs são praças)
 A tela, no menu do perfil, em páginas por assunto (#218): as Atrações (#220) são de todos que cadastram, a Edição e
 a Arte (eram a Pauta e escala, #368) de quem monta a pauta ou cuida das ilhas, da Escala da edição ou da escala da
 arte, e o resto só de administradores; nelas, cada seção muda pela sua permissão (os turnos da edição pela Escala da
-edição, os da arte pela escala da arte, o cartão do Teams pela pauta, #373). É onde se muda o que antes só mudava no Portainer: onde as coisas
+edição, os da arte pela escala da arte, o cartão do Teams pela pauta, #373); as duas seções de turnos aparecem para
+quem tem a pauta, a Escala da edição ou a escala da arte, e a que não é sua fica só para ler (#380). É onde se muda o que antes só mudava no Portainer: onde as coisas
 estão no Trello e no Teable, e as praças. O que é salvo nela vale por cima do Portainer e vale na hora; salvar passa
 sempre pela **conferência** (a lista existe e não está arquivada, a opção existe, o campo é do tipo certo) e, com
 erro, nada é salvo. Segredos e infraestrutura ficam no Portainer. No celular, só consulta. Toda gravação (de qualquer
@@ -659,7 +660,8 @@ a pauta é só o que cada editor edita (as claquetes, as infos, os avisos, o rec
 permissão **Escala da edição** (#373) é a escala do dia, que se monta no mesmo Montar a pauta: as posições (o editor, o
 turno, a ilha e o horário), as ausências, o Repetir e os turnos da edição. Quem tem uma só entra no Montar e mexe na
 sua parte (a outra fica para ler); o Colar da planilha, que traz as duas, pede as duas. O servidor recusa o resto. Na
-troca, todo papel que montava a pauta ganhou as duas.
+troca, todo papel que montava a pauta ganhou as duas. Confirmado pelo usuário (#380): tirar uma pessoa do dia publicado
+exige só a Escala da edição; os avisos e o recado do dia ficam com a pauta; o Colar da planilha pede as duas.
 _Evitar_: direito, acesso (sozinho); "Pauta e escala" (são dois temas)
 
 **Convidado**:
@@ -1408,8 +1410,8 @@ _Evitar_: sala, estação; "ilha de sempre" para a ilha em branco
 
 **Ausência**:
 O período em que uma pessoa não trabalha: férias, folga, **dispensa médica** (o "DM" no horário da planilha) ou
-licença. Na tela da Pauta, quem tem ausência no dia aparece em **Ausentes**; todos veem só isso, o motivo, só o
-Produtor. O "fora" fica para o que é **de fora** (da Pauta) e o card **fora do Trello**.
+licença. Na tela da Pauta, quem tem ausência no dia aparece em **Ausentes**; todos veem só isso, o motivo (na Pauta e
+na Minha escala) e o bloco Ausências do Hoje, só quem monta a pauta ou tem a Escala da edição (#380). O "fora" fica para o que é **de fora** (da Pauta) e o card **fora do Trello**.
 O período das férias não fica na planilha da pauta, e sim noutra
 planilha; a da pauta tem, além dos dias, as abas "escala do mês" e "controle de férias". (Confirmado por um produtor
 da edição, em 27/11/2026.)
