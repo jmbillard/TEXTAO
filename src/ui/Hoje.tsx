@@ -607,12 +607,13 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
   const coordena = doTrabalho.includes('panorama');
   const temOsDoEditor = doTrabalho.some((b) => b === 'pauta' || b === 'proximos');
   const temOsDoRedator = doTrabalho.some((b) => b === 'escrevendo' || b === 'voltou' || b === 'ciclo');
-  // os do Produtor da edição (#275): Hoje na edição, Amanhã e as Ausências
+  // os do Produtor da edição (#275): Hoje na edição, Amanhã e as Ausências (estas também da Escala da edição, #380)
   const temOsDaEdicao = doTrabalho.includes('edicao');
+  const temAsAusencias = doTrabalho.includes('ausencias');
   // o do Administrador (#276): o Precisa de você; o do Convidado liberado: o No ar hoje
   const temOPrecisa = doTrabalho.includes('precisa');
   const temONoAr = doTrabalho.includes('noar');
-  const temBlocos = temOsDoDesigner || temOsDoEditor || temOsDoRedator || temOsDaEdicao || temOPrecisa || temONoAr;
+  const temBlocos = temOsDoDesigner || temOsDoEditor || temOsDoRedator || temOsDaEdicao || temAsAusencias || temOPrecisa || temONoAr;
   const [recusaDoRoteiro, setRecusaDoRoteiro] = useState('');
   const [hoje, setHoje] = useState(hojeEmSaoPaulo);
   const [lido, setLido] = useState<LeituraDoHoje | null>(null);

@@ -43,6 +43,13 @@ describe('os blocos do Hoje, pelas permissões', () => {
     expect(blocosDoHoje(['ver', 'pauta']).colunas).toEqual([[], ['edicao', 'amanha', 'ausencias']]);
   });
 
+  it('quem tem só a Escala da edição (#380) vê as Ausências, sem Hoje na edição nem Amanhã (e sem o No ar hoje)', () => {
+    expect(blocosDoHoje(['ver', 'escala-edicao']).colunas).toEqual([[], ['ausencias']]);
+    expect(blocosDoHoje(['ver', 'editar', 'escala-edicao']).colunas).toEqual([['recado', 'pauta'], ['ausencias', 'proximos']]);
+    // com as duas, as Ausências uma vez só
+    expect(blocosDoHoje(['ver', 'pauta', 'escala-edicao']).colunas).toEqual([[], ['edicao', 'amanha', 'ausencias']]);
+  });
+
   it('quem atribui arte e edita (o Administrador) junta os blocos dos dois papéis, com o Precisa de você (#276) antes de todos', () => {
     expect(blocosDoHoje(doPapel('admin'))).toEqual({ colunas: [['precisa', 'meus', 'recado', 'pauta', 'escrevendo', 'voltou'], ['panorama', 'equipe', 'semdesigner', 'edicao', 'amanha', 'ausencias', 'proximos', 'ciclo']], lateral: ['avisos', 'escala', 'fila'] });
   });
