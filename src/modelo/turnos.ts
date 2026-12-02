@@ -7,8 +7,8 @@ import { horarioEntendido, horarioNoPadrao, lerHorario, TURNOS_DE_FABRICA, type 
 
 type Ambiente = Record<string, string | undefined>;
 
-/** Qual das duas listas de turnos da Configuração (#175). */
-export type QualTurno = 'edicao' | 'arte';
+/** Qual das listas de turnos da Configuração: a da edição, a da arte (#175) e a dos turnos de plantão da arte (#384). */
+export type QualTurno = 'edicao' | 'arte' | 'plantao';
 
 /** Os dois de fábrica da arte (#175): a manhã e a noite, que vira o dia. */
 export const TURNOS_DA_ARTE_DE_FABRICA: readonly TurnoDaEscala[] = [
@@ -16,10 +16,19 @@ export const TURNOS_DA_ARTE_DE_FABRICA: readonly TurnoDaEscala[] = [
   { id: 'noite', nome: 'Noite', horario: '16h às 0h30' },
 ];
 
+/** Os turnos de plantão da arte de fábrica (#384): os horários em teste hoje, na transição para a 5x2 (ainda não há
+    padrão; quando houver, a lista muda na Configuração, sem mudar código). */
+export const TURNOS_DE_PLANTAO_DE_FABRICA: readonly TurnoDaEscala[] = [
+  { id: 'plantao-8h', nome: 'Plantão 8h', horario: '8h às 17h' },
+  { id: 'plantao-10h', nome: 'Plantão 10h', horario: '10h às 19h' },
+  { id: 'plantao-12h', nome: 'Plantão 12h', horario: '12h às 21h' },
+];
+
 /** O que muda de uma lista para a outra: a variável da Configuração, o nome da seção e os de fábrica. */
 export const DOS_TURNOS: Record<QualTurno, { variavel: string; titulo: string; fabrica: readonly TurnoDaEscala[] }> = {
   edicao: { variavel: 'TURNOS', titulo: 'Turnos da edição', fabrica: TURNOS_DE_FABRICA },
   arte: { variavel: 'TURNOS_DA_ARTE', titulo: 'Turnos da arte', fabrica: TURNOS_DA_ARTE_DE_FABRICA },
+  plantao: { variavel: 'TURNOS_DE_PLANTAO_DA_ARTE', titulo: 'Turnos de plantão', fabrica: TURNOS_DE_PLANTAO_DE_FABRICA },
 };
 
 const semAcento = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '');

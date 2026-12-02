@@ -71,15 +71,16 @@ export const recusaDaColuna = (valor: unknown): string | null => (typeof valor =
 
 /** As seções da Edição e da Arte que quem não é administrador lê e salva, cada uma pela sua permissão (#373): os
     turnos da edição são da Escala da edição, os da arte, da escala da arte, e o cartão do Teams, da pauta. */
-export const SECOES_DA_PAUTA = ['turnos', 'turnosDaArte', 'teams'] as const;
-export const permissaoDaSecao: Readonly<Record<(typeof SECOES_DA_PAUTA)[number], Permissao>> = { turnos: 'escala-edicao', turnosDaArte: 'escala-arte', teams: 'pauta' };
+export const SECOES_DA_PAUTA = ['turnos', 'turnosDaArte', 'turnosDePlantao', 'teams'] as const;
+/** Os turnos de plantão da arte (#384) são da escala da arte, como os turnos da arte. */
+export const permissaoDaSecao: Readonly<Record<(typeof SECOES_DA_PAUTA)[number], Permissao>> = { turnos: 'escala-edicao', turnosDaArte: 'escala-arte', turnosDePlantao: 'escala-arte', teams: 'pauta' };
 
 /** Quem lê essas seções sem a Configuração inteira: quem tem a permissão de uma delas. */
 export const veSecoesDaPauta = (permissoes: readonly string[]): boolean => Object.values(permissaoDaSecao).some((p) => permissoes.includes(p));
 
 /** Quem vê cada seção (#380): as duas de turnos, quem tem a pauta, a Escala da edição ou a escala da arte (cada um muda
     só a da sua permissão; a outra fica só para ler); o cartão do Teams, só quem tem a pauta. */
-const QUEM_VE_A_SECAO: Readonly<Record<(typeof SECOES_DA_PAUTA)[number], readonly Permissao[]>> = { turnos: ['pauta', 'escala-edicao', 'escala-arte'], turnosDaArte: ['pauta', 'escala-edicao', 'escala-arte'], teams: ['pauta'] };
+const QUEM_VE_A_SECAO: Readonly<Record<(typeof SECOES_DA_PAUTA)[number], readonly Permissao[]>> = { turnos: ['pauta', 'escala-edicao', 'escala-arte'], turnosDaArte: ['pauta', 'escala-edicao', 'escala-arte'], turnosDePlantao: ['pauta', 'escala-edicao', 'escala-arte'], teams: ['pauta'] };
 export const veASecao = (secao: (typeof SECOES_DA_PAUTA)[number], permissoes: readonly string[]): boolean => QUEM_VE_A_SECAO[secao].some((p) => permissoes.includes(p));
 
 /** A seção que a pessoa muda: a dela, e nunca no celular (só consulta). */

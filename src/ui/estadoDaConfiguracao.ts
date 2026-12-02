@@ -22,8 +22,8 @@ export type Conferencia = { estado: 'conferindo' } | { estado: 'pronta'; r: Conf
 export function useEstadoDaConfiguracao({ avisar, admin, permissoes, celular }: { avisar: (t: string) => void; admin: boolean; permissoes: readonly string[]; celular: boolean }) {
   const pauta = veSecoesDaPauta(permissoes);
   /** As seções de turnos e do Teams que a pessoa vê (#380) e as que muda (#373); o administrador, todas. */
-  const veSecao = useMemo(() => ({ turnos: admin || veASecao('turnos', permissoes), turnosDaArte: admin || veASecao('turnosDaArte', permissoes), teams: admin || veASecao('teams', permissoes) }), [admin, permissoes]);
-  const minhasSecoes = useMemo(() => ({ turnos: admin || podeMudarASecao('turnos', permissoes), turnosDaArte: admin || podeMudarASecao('turnosDaArte', permissoes), teams: admin || podeMudarASecao('teams', permissoes) }), [admin, permissoes]);
+  const veSecao = useMemo(() => ({ turnos: admin || veASecao('turnos', permissoes), turnosDaArte: admin || veASecao('turnosDaArte', permissoes), turnosDePlantao: admin || veASecao('turnosDePlantao', permissoes), teams: admin || veASecao('teams', permissoes) }), [admin, permissoes]);
+  const minhasSecoes = useMemo(() => ({ turnos: admin || podeMudarASecao('turnos', permissoes), turnosDaArte: admin || podeMudarASecao('turnosDaArte', permissoes), turnosDePlantao: admin || podeMudarASecao('turnosDePlantao', permissoes), teams: admin || podeMudarASecao('teams', permissoes) }), [admin, permissoes]);
   const [secoes, setSecoes] = useState<SecoesDaConfiguracao | null>(null);
   const [daPauta, setDaPauta] = useState<SecoesDaPauta | null>(null);
   const secao = secoes?.pracas ?? null;
@@ -46,6 +46,8 @@ export function useEstadoDaConfiguracao({ avisar, admin, permissoes, celular }: 
   const [rascunhoTurnos, setRascunhoTurnos] = useState<TurnoDaEscala[] | null>(null);
   // os turnos da arte (#175): o rascunho, como o dos turnos da edição
   const [rascunhoDaArte, setRascunhoDaArte] = useState<TurnoDaEscala[] | null>(null);
+  // os turnos de plantão da arte (#384): o rascunho, como o dos turnos da arte
+  const [rascunhoDePlantao, setRascunhoDePlantao] = useState<TurnoDaEscala[] | null>(null);
   // os horários do cartão da pauta no Teams (#135): o rascunho, como o dos turnos
   const [rascunhoTeams, setRascunhoTeams] = useState<HorarioDoCartao[] | null>(null);
 
@@ -54,9 +56,10 @@ export function useEstadoDaConfiguracao({ avisar, admin, permissoes, celular }: 
   const fecharEscolhaFilmes = useCallback(() => setEscolhaFilmes(null), []);
   /** As seções como o servidor mandou: os rascunhos voltam à proposta. Só a Pauta e escala, para quem tem só a pauta. */
   const receber = useCallback((s: SecoesDaConfiguracao | SecoesDaPauta) => {
-    setDaPauta({ turnos: s.turnos, turnosDaArte: s.turnosDaArte, teams: s.teams });
+    setDaPauta({ turnos: s.turnos, turnosDaArte: s.turnosDaArte, turnosDePlantao: s.turnosDePlantao, teams: s.teams });
     setRascunhoTurnos(s.turnos.salvo);
     setRascunhoDaArte(s.turnosDaArte.salvo);
+    setRascunhoDePlantao(s.turnosDePlantao.salvo);
     setRascunhoTeams(s.teams.horarios);
     if (!('pracas' in s)) return;
     setSecoes(s);
@@ -107,6 +110,7 @@ export function useEstadoDaConfiguracao({ avisar, admin, permissoes, celular }: 
   // os turnos não dependem do Trello: mudam mesmo sem o quadro (só não no celular)
   const mudouTurnos = useMemo(() => mudancasNosTurnos(rascunhoTurnos, daPauta?.turnos.salvo), [rascunhoTurnos, daPauta]);
   const mudouDaArte = useMemo(() => mudancasNosTurnos(rascunhoDaArte, daPauta?.turnosDaArte.salvo), [rascunhoDaArte, daPauta]);
+  const mudouDePlantao = useMemo(() => mudancasNosTurnos(rascunhoDePlantao, daPauta?.turnosDePlantao.salvo), [rascunhoDePlantao, daPauta]);
   // os horários do cartão também não dependem do Trello
   const mudouTeams = useMemo(() => {
     if (!rascunhoTeams || !daPauta) return 0;
@@ -115,9 +119,9 @@ export function useEstadoDaConfiguracao({ avisar, admin, permissoes, celular }: 
     return Math.max(1, oQueMudaNosHorarios(arrumados, daPauta.teams.horarios).length);
   }, [rascunhoTeams, daPauta]);
   // no celular, só consulta; cada seção, pela sua permissão (#373)
-  const podeMudarSecao = { turnos: !celular && minhasSecoes.turnos, turnosDaArte: !celular && minhasSecoes.turnosDaArte, teams: !celular && minhasSecoes.teams };
-  const podeMudarTurnos = podeMudarSecao.turnos || podeMudarSecao.turnosDaArte || podeMudarSecao.teams;
-  const semTrello = mudouTurnos + mudouDaArte + mudouTeams;
+  const podeMudarSecao = { turnos: !celular && minhasSecoes.turnos, turnosDaArte: !celular && minhasSecoes.turnosDaArte, turnosDePlantao: !celular && minhasSecoes.turnosDePlantao, teams: !celular && minhasSecoes.teams };
+  const podeMudarTurnos = podeMudarSecao.turnos || podeMudarSecao.turnosDaArte || podeMudarSecao.turnosDePlantao || podeMudarSecao.teams;
+  const semTrello = mudouTurnos + mudouDaArte + mudouDePlantao + mudouTeams;
   const nMudancas = mudouPracas + mudouCard + mudouFilmes + semTrello;
   // no celular, só consulta: nada muda; com o Trello fora do ar (#79), Praças, Card e Filmes ficam travados
   const podeMudar = !celular && !!quadro && !secao?.foraDoAr;
@@ -183,6 +187,7 @@ export function useEstadoDaConfiguracao({ avisar, admin, permissoes, celular }: 
     ...(mudouFilmes && rascunhoFilmes ? { filmes: rascunhoFilmes } : {}),
     ...(mudouTurnos && rascunhoTurnos ? { turnos: rascunhoTurnos } : {}),
     ...(mudouDaArte && rascunhoDaArte ? { turnosDaArte: rascunhoDaArte } : {}),
+    ...(mudouDePlantao && rascunhoDePlantao ? { turnosDePlantao: rascunhoDePlantao } : {}),
     ...(mudouTeams && rascunhoTeams ? { teams: rascunhoTeams } : {}),
   });
 
@@ -222,6 +227,7 @@ export function useEstadoDaConfiguracao({ avisar, admin, permissoes, celular }: 
     setRascunhoFilmes(secoes?.filmes.proposta ?? null);
     setRascunhoTurnos(daPauta?.turnos.salvo ?? null);
     setRascunhoDaArte(daPauta?.turnosDaArte.salvo ?? null);
+    setRascunhoDePlantao(daPauta?.turnosDePlantao.salvo ?? null);
     setRascunhoTeams(daPauta?.teams.horarios ?? null);
     setEditando(null);
     setNova(null);
@@ -283,6 +289,8 @@ export function useEstadoDaConfiguracao({ avisar, admin, permissoes, celular }: 
     setRascunhoTurnos,
     rascunhoDaArte,
     setRascunhoDaArte,
+    rascunhoDePlantao,
+    setRascunhoDePlantao,
     rascunhoTeams,
     setRascunhoTeams,
     podeMudar,

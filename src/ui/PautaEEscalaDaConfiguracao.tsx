@@ -24,7 +24,12 @@ const AJUDA_DOS_TURNOS: Record<QualTurno, string> = {
   edicao:
     'Os turnos da edição: os da escala, do Montar a pauta e da Pauta, na ordem da grade, cada um com o horário padrão de uma posição nova (a posição pode ter o seu). Sem nada salvo, valem os de fábrica. Tirar um turno não apaga nada: os dias já montados continuam com as posições dele.',
   arte: 'Os turnos da arte, que são outros: cada um com o seu horário. Sem nada salvo, valem os de fábrica (Manhã, das 7h às 16h, e Noite, das 16h às 0h30). São os da escala da arte, logo abaixo.',
+  plantao:
+    'Os horários do plantão da arte: no plantão, cada pessoa tem o seu no dia, escolhido daqui (ou escrito à mão, enquanto o padrão não fecha). Ainda estão em teste: quando o padrão fechar, basta ajustar a lista. Tirar um não muda os plantões já marcados.',
 };
+
+/** O id e o nome da seção de cada lista de turnos. */
+const ID_DA_SECAO: Record<QualTurno, { id: string; secao: string }> = { edicao: { id: 'cfg-turnos', secao: 'turnos' }, arte: { id: 'cfg-turnos-arte', secao: 'turnos-arte' }, plantao: { id: 'cfg-turnos-plantao', secao: 'turnos-plantao' } };
 
 /** Quantas mudanças o rascunho de uma lista de turnos tem diante da salva (0: nenhuma). */
 export function mudancasNosTurnos(rascunho: TurnoDaEscala[] | null, salvo: TurnoDaEscala[] | undefined) {
@@ -34,11 +39,11 @@ export function mudancasNosTurnos(rascunho: TurnoDaEscala[] | null, salvo: Turno
   return Math.max(1, oQueMudaNosTurnos(arrumados, salvo).length);
 }
 
-/** Uma das duas seções de turnos (#124, #175): o mesmo topo e a mesma lista, com o nome e a ajuda de cada uma. */
+/** Uma das seções de turnos (#124, #175, #384): o mesmo topo e a mesma lista, com o nome e a ajuda de cada uma. */
 export function SecaoDosTurnos({ qual, secao, rascunho, podeMudar, mudar }: { qual: QualTurno; secao: { salvo: TurnoDaEscala[]; deFabrica: boolean }; rascunho: TurnoDaEscala[]; podeMudar: boolean; mudar: (t: TurnoDaEscala[]) => void }) {
-  const id = qual === 'edicao' ? 'cfg-turnos' : 'cfg-turnos-arte';
+  const { id, secao: nome } = ID_DA_SECAO[qual];
   return (
-    <section className="cfg-secao" aria-labelledby={id} data-secao={qual === 'edicao' ? 'turnos' : 'turnos-arte'}>
+    <section className="cfg-secao" aria-labelledby={id} data-secao={nome}>
       <TopoDaSecao
         id={id}
         titulo={DOS_TURNOS[qual].titulo}
@@ -254,6 +259,8 @@ export function PaginaDaArte({ e, resumo, celular, avisar = () => {} }: { e: Est
   // os turnos da arte são da escala da arte (#373); quem tem a pauta ou a Escala da edição os lê (#380)
   const turnos = e.veSecao.turnosDaArte;
   const veArte = turnos && veOsTurnos(busca, e.rascunhoDaArte, 'turnos da arte');
+  // os turnos de plantão (#384): da escala da arte, como os turnos da arte
+  const vePlantao = e.veSecao.turnosDePlantao && veOsTurnos(busca, e.rascunhoDePlantao, 'turnos de plantão');
   return (
     <>
       <CabecaDaPagina titulo="Arte" quem="quem tem pauta ou escala" resumo={resumo} celular={celular} />
@@ -263,8 +270,9 @@ export function PaginaDaArte({ e, resumo, celular, avisar = () => {} }: { e: Est
       ) : (
         <div className="cfg-grade">
           {veArte && p && e.rascunhoDaArte && <SecaoDosTurnos qual="arte" secao={p.turnosDaArte} rascunho={e.rascunhoDaArte} podeMudar={e.podeMudarSecao.turnosDaArte} mudar={e.setRascunhoDaArte} />}
+          {vePlantao && p && e.rascunhoDePlantao && <SecaoDosTurnos qual="plantao" secao={p.turnosDePlantao} rascunho={e.rascunhoDePlantao} podeMudar={e.podeMudarSecao.turnosDePlantao} mudar={e.setRascunhoDePlantao} />}
           <SecaoDaEscalaDaArte busca={busca} celular={celular} avisar={avisar} aoAchar={setAchouNaArte} />
-          {busca && !achouNaArte && !veArte && <NadaNaBusca termo={busca} onde="na Arte" />}
+          {busca && !achouNaArte && !veArte && !vePlantao && <NadaNaBusca termo={busca} onde="na Arte" />}
         </div>
       )}
     </>
