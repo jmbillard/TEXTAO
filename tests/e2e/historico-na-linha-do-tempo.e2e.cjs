@@ -98,11 +98,12 @@ async function naRevisao(navegador, s, { tema, celular }) {
     await p.locator('.info-da-revisao .cu-secao.fechada .cu-rotulo button').click();
     await p.locator('.info-da-revisao .cu-secao:not(.fechada)').waitFor({ timeout: 3000 });
   }
-  const tempo = p.locator('.info-da-revisao .cu-tempo-lista');
-  await tempo.locator('.cu-tempo-item', { hasText: 'Lia Moraes exportou o texto' }).waitFor({ timeout: 15000 });
-  const criou = tempo.locator('.cu-tempo-item', { hasText: 'Lia Moraes criou o texto' });
+  // #403: a linha do tempo nova (os grupos; as versões antes do card ficam em "Na revisão"); a frase inteira no data-card
+  const tempo = p.locator('.info-da-revisao .lt-grupos');
+  await tempo.locator('.cu-tempo-item[data-card$="|Lia Moraes exportou o texto"]').waitFor({ timeout: 15000 });
+  const criou = tempo.locator('.cu-tempo-item[data-card$="|Lia Moraes criou o texto"]');
   await criou.waitFor();
-  const exportou = tempo.locator('.cu-tempo-item', { hasText: 'Lia Moraes exportou o texto' });
+  const exportou = tempo.locator('.cu-tempo-item[data-card$="|Lia Moraes exportou o texto"]');
   assert.equal(await exportou.locator('.versao-ver').count(), 1, `${onde}: a mais recente tem o ver`);
   assert.equal(await exportou.locator('.versao-restaurar').count(), 0, `${onde}: a mais recente é o texto de agora: sem o restaurar`);
   assert.equal(await criou.locator('.versao-ver').count(), 1, `${onde}: a de antes tem o ver`);
@@ -151,7 +152,7 @@ async function naRevisao(navegador, s, { tema, celular }) {
     await caixinha.locator('.desfazer-botao').click();
     await p.waitForFunction(() => /A FALA NOVA DEPOIS DA EXPORTAÇÃO/.test(document.querySelector('.corpo .texto')?.textContent ?? ''), null, { timeout: 8000 });
     // a restauração e o desfazer são marcos: entram na linha do tempo
-    await tempo.locator('.cu-tempo-item', { hasText: 'restaurou a versão 1' }).waitFor({ timeout: 15000 });
+    await tempo.locator('.cu-tempo-item[data-card*="restaurou a versão 1"]').first().waitFor({ timeout: 15000 });
   }
 
   // 3. o baixar original: o topo sem ele; na vista do original, no canto; o minimapa escondido nela

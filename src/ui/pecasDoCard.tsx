@@ -5,8 +5,6 @@ import type { Comentario } from '../modelo/comentarios';
 import { corDe, iniciais, primeiroNome } from '../dados/colaboracao';
 import { semOPrefixo } from '../modelo/alteracoes';
 import { chaveDeArte } from '../modelo/diferencas';
-import type { ItemDaLinhaDoTempo } from '../modelo/linhaDoTempo';
-import { quandoEscrito } from '../modelo/prazo';
 import { ArteDaProducao, ListaDasArtes } from './ArteDaProducao';
 import { BalaoDeEscolha, EscolhaNoBalao } from './BalaoDeEscolha';
 import { BalaoDaNota } from './ComentariosDaFolha';
@@ -28,12 +26,12 @@ export interface PessoaDoCard {
   papel: string;
 }
 
-/** A bolinha das iniciais na cor fixa da pessoa (a que ela escolheu ou a sorteada pelo e-mail; sem ele, pelo nome).
-    Com `dica` (#402, as bolinhas dos designers no card das Produções), a bolinha fala por si: o nome na dica e no leitor
-    de tela. */
-export function Bolinha({ p, grande = false, dica }: { p: PessoaDoCard; grande?: boolean; dica?: string }) {
+/** A bolinha das iniciais na cor fixa da pessoa (a que ela escolheu ou a sorteada pelo e-mail; sem ele, pelo nome). Com
+    `neutra` (#403: a pessoa que o PROMeiro só conhece pelo nome), as iniciais na cor neutra. Com `dica` (#402, as
+    bolinhas das pessoas no card das Produções), a bolinha fala por si: o nome na dica e no leitor de tela. */
+export function Bolinha({ p, grande = false, neutra = false, dica }: { p: PessoaDoCard; grande?: boolean; neutra?: boolean; dica?: string }) {
   return (
-    <span className={`cu-bolinha${grande ? ' grande' : ''}`} style={{ '--cor': corDe(p.email || p.nome) } as React.CSSProperties} {...(dica ? { title: dica, role: 'img', 'aria-label': dica } : { 'aria-hidden': true })}>
+    <span className={`cu-bolinha${grande ? ' grande' : ''}${neutra ? ' neutra' : ''}`} style={neutra ? undefined : ({ '--cor': corDe(p.email || p.nome) } as React.CSSProperties)} {...(dica ? { title: dica, role: 'img', 'aria-label': dica } : { 'aria-hidden': true })}>
       {iniciais(p.nome).toUpperCase()}
     </span>
   );
@@ -500,41 +498,5 @@ export function ForaDoTexto({
         }
       </Vagas>
     </ul>
-  );
-}
-
-/** Um evento da linha do tempo (#295): a bolinha, quem fez e o quê (quebra dentro da linha) e o quando relativo na
-    ponta, com a data completa no `title`. A mesma peça na lista aberta e no resumo da recolhida (só spans: vai dentro
-    do botão do resumo). */
-export function ItemDoTempo({ i, ultimo = false, chave }: { i: ItemDoTempoComAcoes; ultimo?: boolean; /** a chave do item na lista (o e2e acha o que entrou por ela) */ chave?: string }) {
-  const q = quandoEscrito(i.quando);
-  return (
-    <span className={`cu-tempo-item${i.doPROMeiro ? ' promeiro' : ''}${ultimo ? ' ultimo' : ''}${i.acoes ? ' com-acoes' : ''}`} data-card={chave}>
-      <span className="cu-tempo-texto">{i.texto}</span>
-      <time dateTime={i.quando} title={q.completo}>
-        {q.curto}
-      </time>
-      {i.acoes && <span className="cu-tempo-acoes">{i.acoes}</span>}
-    </span>
-  );
-}
-
-/** O evento da linha do tempo com as ações dele embaixo da frase (#345: o "ver" e o "restaurar" da versão do texto). */
-export interface ItemDoTempoComAcoes extends ItemDaLinhaDoTempo {
-  acoes?: ReactNode;
-}
-
-/**
- * A linha do tempo do card (#295), a lista: vertical, a mais recente primeiro (o que acontece entra no topo abrindo a
- * vaga). A mesma no card aberto e na lateral do roteiro (#343): no card, inteira, rolando junto com ele (#349); na
- * lateral (`ir-tempo`), uns 8 à vista e o resto rolando dentro dela.
- */
-export function ListaDoTempo({ itens, className = '' }: { itens: readonly ItemDoTempoComAcoes[]; className?: string }) {
-  return (
-    <ol className={`cu-tempo-lista${className ? ` ${className}` : ''}`} aria-label="Linha do tempo">
-      <Vagas como="li" itens={[...itens]} chave={(i) => `${i.quando}|${i.texto}`}>
-        {(i) => <ItemDoTempo i={i} ultimo={i === itens[0]} chave={`${i.quando}|${i.texto}`} />}
-      </Vagas>
-    </ol>
   );
 }

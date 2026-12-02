@@ -10,8 +10,8 @@ import { ROTULO_DA_COLUNA } from '../modelo/producoesPorPraca';
 import { CaixinhaDoDesfazer } from './desfazer';
 import { BolinhaDeEstado, Vazio } from './pecas';
 import { tituloDoTexto, type ArtesForaDoCard as ArtesForaDoCardDoTexto } from '../modelo/exportar';
-import { ArtesForaDoCard, ForaDoTexto, ItemDoTempo, ListaDeAlteracoes, ListaDoTempo, MaisArte, PessoaNoCard, type ItemDoTempoComAcoes, type PessoaDoCard } from './pecasDoCard';
-import { Secao } from './ProducaoAberta';
+import { ArtesForaDoCard, ForaDoTexto, ListaDeAlteracoes, MaisArte, PessoaNoCard, type PessoaDoCard } from './pecasDoCard';
+import { LinhaDoTempoDoCard, type ItemDoTempoComAcoes } from './LinhaDoTempoDoCard';
 import { ArteDaProducao, ListaDasArtes, SO_NO_CARD } from './ArteDaProducao';
 import { CaminhosDaArte, CaminhosDoCard } from './CaminhosDaArte';
 import type { CaminhosDaArte as CaminhosRegistrados } from '../modelo/caminhosDaArte';
@@ -123,17 +123,15 @@ const pessoaDe = (lida: Lida | null, nome: string, papel: string): PessoaDoCard 
 
 /**
  * O andamento da Produção na lateral (#240, #343): o estado no topo ("Produzindo · no Trello") e, embaixo, a linha do
- * tempo do card, a mesma peça do card aberto (`ListaDoTempo`): vertical, a mais recente primeiro, com o quando relativo
- * (hoje, ontem…), uns 8 à vista e o resto rolando. Antes do card, o estado "Na revisão". #371: aparece sempre, com e sem
- * a Produção (o "chegou" do roteiro fica nela); no computador, sempre aberta; no celular (`recolhe`), a seção que recolhe
- * do card aberto (`Secao`), fechada, com o último evento.
+ * tempo do card, a mesma peça do card aberto (`LinhaDoTempoDoCard`, #403), com as versões do texto e o "chegou" (#345,
+ * #371) e a etapa "Na revisão" para o que veio antes do card. Antes do card, o estado "Na revisão". #403: recolhe em
+ * todo aparelho; no computador, abre aberta, e no celular (`recolhe`), recolhida.
  */
-export function InformacoesDaRevisao({ producao, chegou, doTexto = [], recolhe = false }: { producao: ProducaoDoRoteiro; /** quando o roteiro chegou */ chegou: string; /** #345: as versões guardadas do texto, com o "ver" e o "restaurar", na mesma linha do tempo */ doTexto?: readonly ItemDoTempoComAcoes[]; /** #371: no celular, recolhida como a do card */ recolhe?: boolean }) {
+export function InformacoesDaRevisao({ producao, chegou, doTexto = [], recolhe = false }: { producao: ProducaoDoRoteiro; /** quando o roteiro chegou */ chegou: string; /** #345: as versões guardadas do texto, com o "ver" e o "restaurar", na mesma linha do tempo */ doTexto?: readonly ItemDoTempoComAcoes[]; /** #371: no celular, começa recolhida */ recolhe?: boolean }) {
   const { lida } = producao;
-  const [aberta, setAberta] = useState(false);
+  const [aberta, setAberta] = useState(!recolhe);
   const etapa = lida?.card?.etapa ?? null;
-  const itens: ItemDoTempoComAcoes[] = linhaDoTempoDaRevisao({ eventos: lida?.producao ? lida.eventos : null, chegou, doTexto });
-  const lista = itens.length > 0 ? <ListaDoTempo itens={itens} className="ir-tempo" /> : <Vazio pequeno className="ir-tempo">nada ainda</Vazio>;
+  const itens: ItemDoTempoComAcoes[] = linhaDoTempoDaRevisao({ eventos: lida?.producao ? lida.eventos : null, chegou, doTexto, etapaAtual: etapa });
 
   return (
     <section className="cartao info-da-revisao" aria-label="A Produção">
@@ -142,17 +140,9 @@ export function InformacoesDaRevisao({ producao, chegou, doTexto = [], recolhe =
         <b>{etapa ? ROTULO_DA_COLUNA[etapa] : 'Na revisão'}</b>
         <span className="ir-onde">{etapa ? 'no Trello' : 'ainda sem card'}</span>
       </div>
-      {/* sem evento ainda, o vazio do card aberto */}
-      {recolhe ? (
-        // o resumo é um botão: o último evento sem o "ver" e o "restaurar" (que ficam na lista aberta)
-        <div className="cu-tempo ir-tempo-recolhe">
-          <Secao id="tempo-da-revisao" titulo="Linha do tempo" resumo={itens[0] ? <ItemDoTempo i={{ ...itens[0], acoes: undefined }} ultimo /> : 'nada ainda'} aberta={aberta} alternar={() => setAberta((a) => !a)}>
-            {lista}
-          </Secao>
-        </div>
-      ) : (
-        lista
-      )}
+      <div className="cu-tempo ir-tempo-recolhe">
+        <LinhaDoTempoDoCard id="tempo-da-revisao" itens={itens} aberta={aberta} alternar={() => setAberta((a) => !a)} pessoa={(n) => pessoaDe(lida, n, '')} />
+      </div>
     </section>
   );
 }

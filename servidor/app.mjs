@@ -126,6 +126,7 @@ import { CHAVE_DAS_SECOES, recusaDasSecoesDoCard } from '../src/modelo/secoesDoC
 import { caminhosDigitados, lerAjusteDosCaminhos, pastasDaAtracao, raizesDasPastas } from '../src/modelo/caminhosDoCard.ts';
 import { CHAVE_DA_VISAO, recusaDaVisao } from '../src/modelo/visoesDasProducoes.ts';
 import { CHAVE_DO_GANTT, recusaDoGantt } from '../src/modelo/ganttDaCampanha.ts';
+import { CHAVE_DO_AGRUPAMENTO_DO_TEMPO, recusaDoAgrupamentoDoTempo } from '../src/modelo/gruposDaLinhaDoTempo.ts';
 import { CHAVE_DA_FOLHA, recusaDaFolha } from '../src/modelo/folhaDoRoteiro.ts';
 import { CHAVE_DA_TEXTURA, recusaDaTextura } from '../src/modelo/texturaDoPapel.ts';
 import { CHAVE_DO_ESTILO, recusaDoEstilo } from '../src/modelo/estiloVisual.ts';
@@ -5764,6 +5765,12 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
           // a escala e o agrupamento do Gantt da campanha (#256), de todo mundo:
           // { 'campanha.gantt': { escala: dia | semana, agrupamento: praca | atracao | pessoa } }
           const recusa = recusaDoGantt(valor);
+          if (recusa) return json(res, 400, { erro: recusa });
+          continue;
+        }
+        if (chave === CHAVE_DO_AGRUPAMENTO_DO_TEMPO) {
+          // o agrupamento da linha do tempo (#403), de todo mundo: { 'card.tempo.agrupar': etapa | data }
+          const recusa = recusaDoAgrupamentoDoTempo(valor);
           if (recusa) return json(res, 400, { erro: recusa });
           continue;
         }

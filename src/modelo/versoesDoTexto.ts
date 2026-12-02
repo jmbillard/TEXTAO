@@ -25,10 +25,16 @@ const DO_MOTIVO: Record<string, string> = {
 
 /** A frase da versão na linha do tempo: "Lia editou o texto"; sem o nome, "Editou o texto". */
 export function fraseDaVersao(v: VersaoGuardada): string {
+  const { quem, acao } = quemEAcaoDaVersao(v);
+  return quem ? `${quem} ${acao}` : acao;
+}
+
+/** Quem guardou a versão e a ação, à parte (#403: a bolinha e o nome à esquerda na linha do tempo). */
+export function quemEAcaoDaVersao(v: VersaoGuardada): { quem: string | null; acao: string } {
   const motivo = v.motivo.trim();
   const acao = DO_MOTIVO[motivo] ?? (/^enviado:\s*/.test(motivo) ? `enviou o texto (${motivo.replace(/^enviado:\s*/, '')})` : motivo || 'guardou o texto');
   const nome = v.por?.nome?.trim();
-  return nome ? `${nome} ${acao}` : acao[0].toUpperCase() + acao.slice(1);
+  return nome ? { quem: nome, acao } : { quem: null, acao: acao[0].toUpperCase() + acao.slice(1) };
 }
 
 /** Junta os eventos de duas listas na ordem da linha do tempo: o mais recente primeiro (o empate fica na ordem dada). */

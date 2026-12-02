@@ -29,6 +29,8 @@ export interface EventoDaLinha {
   deOnde?: string;
   /** a mudança de arte (#341): 'alteracao' ou 'acerto', quando quem mudou disse */
   tipoDaMudanca?: string;
+  /** #403: o evento gravado só com o nome de quem fez, sem o id (a bolinha fica neutra) */
+  quemSemId?: boolean;
   /** a ação de uma automação do Trello (#399: feita por um app, como o Butler, ou pelo membro do token), sem ninguém
       do PROMeiro por trás; o quem é "automação do Trello" */
   automacao?: boolean;
@@ -176,12 +178,30 @@ export function frasesDaLinhaDoTempo(p: ProducaoDaLinha, eventos: readonly Event
 /** Uma linha da linha do tempo do card aberto (#160): o instante, a frase e se foi feita no PROMeiro. */
 export interface ItemDaLinhaDoTempo {
   quando: string;
+  /** a frase inteira, com quem fez na frente (a busca e a chave da lista) */
   texto: string;
+  /** quem fez (#403: a bolinha e o nome à esquerda), null quando o evento não diz */
+  quem: string | null;
+  /** a ação, sem o nome de quem fez (à direita) */
+  acao: string;
   /** feita no PROMeiro (a tela de produções): foi ao Trello */
   doPROMeiro: boolean;
   /** a ação de uma automação do Trello (#399), para a tela mostrar diferente */
   automacao?: boolean;
+  /** a etapa em que o evento aconteceu (#403: o agrupar por etapa), tirada das mudanças de etapa */
+  etapa?: EtapaDaLinha;
+  /** o evento é a mudança para a etapa (a tela põe a `BolinhaDeEstado` dela na ação) */
+  abreEtapa?: boolean;
+  /** quem fez veio só pelo nome, sem o id (a bolinha com as iniciais na cor neutra) */
+  quemSemId?: boolean;
 }
+
+/** As etapas da linha do tempo (#403): as do fluxo e, na revisão, a de antes do card. O arquivar não abre etapa. */
+export const ETAPAS_DA_LINHA = ['entregue', 'produzindo', 'entrada', 'revisao'] as const;
+export type EtapaDaLinha = (typeof ETAPAS_DA_LINHA)[number];
+const doFluxo = (v: string | null | undefined): Exclude<EtapaDaLinha, 'revisao'> | null => (v === 'entrada' || v === 'produzindo' || v === 'entregue' ? v : null);
+/** A etapa que o evento abre: a mudança de etapa (ou o desarquivar) para uma do fluxo; null para o resto. */
+const etapaQueAbre = (e: EventoDaLinha) => (e.tipo === 'etapa' || e.tipo === 'arquivada' || e.tipo === 'desarquivada' ? doFluxo(e.depois) : null);
 
 /** O estado da edição da claquete (#233), como a linha do tempo conta. */
 const ACAO_DA_EDICAO: Record<string, string> = { editada: 'marcou como editada', editando: 'começou a editar', entrada: 'voltou a edição para a Pauta' };
@@ -220,11 +240,19 @@ function deOndeDoEvento(e: EventoDaLinha): { quem: string; onde: string } | null
   return { quem: e.deOnde === 'trello' && quem === 'Trello' ? '' : quem, onde };
 }
 
-/** A frase de um evento, com quem fez na frente quando se sabe; null para o que não se mostra. */
-function fraseDoEvento(e: EventoDaLinha, itens: string): string | null {
+/** Quem fez (quando se sabe) e a ação, sem o nome (#403): a frase é os dois juntos. */
+export interface QuemEAcao {
+  quem: string | null;
+  acao: string;
+}
+/** A ação sem quem fez (o que não diz quem fez, ou não se mostra: null). */
+const semQuem = (acao: string | null): QuemEAcao | null => (acao ? { quem: null, acao } : null);
+
+/** A ação de um evento, com quem fez à parte quando se sabe (#403); null para o que não se mostra. */
+function acaoDoEvento(e: EventoDaLinha, itens: string): QuemEAcao | null {
   const mudanca = e.tipo.startsWith('arte-') ? deOndeDoEvento(e) : null;
   if (mudanca) {
-    const por = (verbo: string) => (mudanca.quem ? `${mudanca.quem} ${verbo}` : verbo);
+    const por = (verbo: string): QuemEAcao => ({ quem: mudanca.quem || null, acao: verbo });
     // #347: o desfazer da arte apontada no card ("qual arte é esta?") devolve o nome de antes
     if (e.tipo === 'arte-renomeada' && e.desfez) return por(`devolveu o nome da arte ${mudanca.onde}: ${e.antes ?? ''} → ${e.depois ?? ''}`);
     // #340: a resposta ao "qual arte é esta?" do card
@@ -237,25 +265,27 @@ function fraseDoEvento(e: EventoDaLinha, itens: string): string | null {
     if (e.tipo === 'arte-mantida') return por(`mudou a arte ${mudanca.onde} para ${e.antes ?? ''}; o card ficou com ${e.depois ?? ''}, mudado depois`);
   }
   const quem = String(e.quem ?? '').trim();
-  const por = (verbo: string) => (quem ? `${quem} ${verbo}` : verbo);
+  const por = (verbo: string): QuemEAcao => ({ quem: quem || null, acao: verbo });
+  // #403: sempre que se sabe quem fez, a pessoa aparece (a etapa, a prioridade, a praça, a complexidade, o prazo do card)
+  const comQuem = (acao: string | null): QuemEAcao | null => (acao ? { quem: quem || null, acao } : null);
   switch (e.tipo) {
     case 'criada':
-      return 'entrou na Entrada';
+      return comQuem('entrou na Entrada');
     case 'designer-entrou':
-      return quem && nomeIgual(quem, e.depois) ? `${quem} pegou` : quem ? `${quem} atribuiu ${e.depois ?? 'alguém'}` : `${e.depois ?? 'alguém'} entrou`;
+      return quem && nomeIgual(quem, e.depois) ? por('pegou') : quem ? por(`atribuiu ${e.depois ?? 'alguém'}`) : semQuem(`${e.depois ?? 'alguém'} entrou`);
     case 'designer-saiu':
-      return quem && nomeIgual(quem, e.antes) ? `${quem} saiu` : quem ? `${quem} tirou ${e.antes ?? 'alguém'}` : `${e.antes ?? 'alguém'} saiu`;
+      return quem && nomeIgual(quem, e.antes) ? por('saiu') : quem ? por(`tirou ${e.antes ?? 'alguém'}`) : semQuem(`${e.antes ?? 'alguém'} saiu`);
     case 'etapa':
-      return e.depois === 'entregue' ? por('entregou') : daEtapa(e.antes, e.depois);
+      return e.depois === 'entregue' ? por('entregou') : comQuem(daEtapa(e.antes, e.depois));
     case 'arquivada':
-      return 'arquivada';
+      return comQuem('arquivada');
     case 'desarquivada':
-      return 'desarquivada';
+      return comQuem('desarquivada');
     case 'fora-do-trello':
       // #297, #322: o card apagado direto no Trello (a Produção fica, com a marca); #324: o movido para outro quadro
       return por(e.depois === 'movido' ? 'moveu o card para outro quadro' : 'apagou o card no Trello');
     case 'abriu-o-projeto':
-      return `${e.depois || quem || 'alguém'} abriu o projeto`;
+      return e.depois || quem ? { quem: e.depois || quem, acao: 'abriu o projeto' } : semQuem('alguém abriu o projeto');
     case 'arte-marcada':
       return por(`marcou ${itens}`);
     case 'arte-desmarcada':
@@ -273,7 +303,7 @@ function fraseDoEvento(e: EventoDaLinha, itens: string): string | null {
       return por(`tirou da campanha ${e.antes ?? ''}`.trim());
     case 'etiqueta':
       // as etiquetas da arte (#237): a automática é do sistema; as outras, de quem pôs ou tirou
-      if (e.depois === 'automatica' || e.antes === 'automatica') return `a etiqueta ${e.campo ?? ''} ${e.depois ? 'entrou' : 'saiu'} (automática)`;
+      if (e.depois === 'automatica' || e.antes === 'automatica') return semQuem(`a etiqueta ${e.campo ?? ''} ${e.depois ? 'entrou' : 'saiu'} (automática)`);
       return por(`${e.depois ? 'pôs' : 'tirou'} a etiqueta ${e.campo ?? ''}`.trim());
     case 'anexo-incluido':
       // os anexos do card (#235): o nome do arquivo
@@ -308,12 +338,14 @@ function fraseDoEvento(e: EventoDaLinha, itens: string): string | null {
       if (e.campo === 'descricao') return por(e.depois ? 'editou a descrição' : 'apagou a descrição');
       if (e.campo === 'entrega') {
         const prazo = instante(e.depois);
-        return prazo ? `prazo do card ${diaDe(prazo)} ${horaDe(prazo)}` : 'sem prazo no card';
+        return comQuem(prazo ? `prazo do card ${diaDe(prazo)} ${horaDe(prazo)}` : 'sem prazo no card');
       }
-      return doCampo(e.campo, e.depois);
+      return comQuem(doCampo(e.campo, e.depois));
   }
   return null;
 }
+/** A frase inteira: quem fez na frente da ação. */
+export const fraseDe = ({ quem, acao }: QuemEAcao) => (quem ? `${quem} ${acao}` : acao);
 const nomeIgual = (a: string, b: string | null) => a.trim().toLowerCase() === String(b ?? '').trim().toLowerCase();
 
 /**
@@ -323,8 +355,18 @@ const nomeIgual = (a: string, b: string | null) => a.trim().toLowerCase() === St
  * @param chegou quando o roteiro chegou (ISO); vazio, sem o "chegou"
  * @param doTexto as versões guardadas do texto, já em itens (com o "ver" e o "restaurar")
  */
-export function linhaDoTempoDaRevisao<T extends ItemDaLinhaDoTempo = ItemDaLinhaDoTempo>({ eventos, chegou, doTexto = [] }: { eventos: readonly EventoDaLinha[] | null; chegou: string; doTexto?: readonly T[] }): (T | ItemDaLinhaDoTempo)[] {
-  return juntarNoTempo<T | ItemDaLinhaDoTempo>(eventos ? linhaDoTempoDoCard(eventos) : [], doTexto, chegou ? [{ quando: chegou, texto: 'chegou', doPROMeiro: true }] : []);
+export function linhaDoTempoDaRevisao<T extends ItemDaLinhaDoTempo = ItemDaLinhaDoTempo>({ eventos, chegou, doTexto = [], etapaAtual }: { eventos: readonly EventoDaLinha[] | null; chegou: string; doTexto?: readonly T[]; /** a etapa de agora da Produção (sem mudança de etapa, a dos eventos) */ etapaAtual?: string | null }): (T | ItemDaLinhaDoTempo)[] {
+  const doCard = eventos ? linhaDoTempoDoCard(eventos, etapaAtual) : [];
+  const deCard = new Set<ItemDaLinhaDoTempo>(doCard);
+  const juntos = juntarNoTempo<T | ItemDaLinhaDoTempo>(doCard, doTexto, chegou ? [{ quando: chegou, texto: 'chegou', quem: null, acao: 'chegou', doPROMeiro: true }] : []);
+  // #403: o que é da revisão (o "chegou" e as versões do texto) fica na etapa do card naquela hora; antes dele, "Na revisão"
+  let etapa: EtapaDaLinha = 'revisao';
+  const comEtapa = new Map<T | ItemDaLinhaDoTempo, EtapaDaLinha>();
+  for (const i of [...juntos].reverse()) {
+    if (deCard.has(i)) etapa = i.etapa ?? etapa;
+    comEtapa.set(i, deCard.has(i) ? (i.etapa ?? etapa) : etapa);
+  }
+  return juntos.map((i) => (deCard.has(i) ? i : { ...i, etapa: comEtapa.get(i) }));
 }
 
 /**
@@ -333,7 +375,7 @@ export function linhaDoTempoDaRevisao<T extends ItemDaLinhaDoTempo = ItemDaLinha
  * mesma pessoa, o mesmo instante) viram uma linha só; o eco do PROMeiro ou do Padeiro no aviso do Trello, uma só
  * (#390, #397, #399).
  */
-export function linhaDoTempoDoCard(eventos: readonly EventoDaLinha[]): ItemDaLinhaDoTempo[] {
+export function linhaDoTempoDoCard(eventos: readonly EventoDaLinha[], etapaAtual?: string | null): ItemDaLinhaDoTempo[] {
   const ordem = emOrdemSemRepetidos(eventos);
   const grupos: EventoDaLinha[][] = [];
   const arte = (e: EventoDaLinha) => e.tipo.startsWith('arte-');
@@ -342,11 +384,15 @@ export function linhaDoTempoDoCard(eventos: readonly EventoDaLinha[]): ItemDaLin
     if (u && arte(e) && u.tipo === e.tipo && u.quem === e.quem && u.quando === e.quando) grupos[grupos.length - 1].push(e);
     else grupos.push([e]);
   }
+  // #403: a etapa de cada evento. Antes da primeira mudança de etapa, a de onde ela saiu; sem nenhuma, a de agora
+  const primeira = ordem.find(etapaQueAbre);
+  let etapa: EtapaDaLinha = (primeira ? doFluxo(primeira.antes) : doFluxo(etapaAtual)) ?? 'entrada';
   return grupos
     .flatMap((g) => {
+      etapa = etapaQueAbre(g[0]) ?? etapa;
       // as alterações (#234) sem o prefixo do checklist: "incluiu a alteração X"
-      const texto = fraseDoEvento(g[0], itensDaLinhaDoTempo(g.map((e) => e.depois ?? e.antes ?? '')));
-      return texto ? [{ quando: g[0].quando, texto, doPROMeiro: g[0].origem === 'PROMeiro', ...(g[0].automacao ? { automacao: true } : {}) }] : [];
+      const qa = acaoDoEvento(g[0], itensDaLinhaDoTempo(g.map((e) => e.depois ?? e.antes ?? '')));
+      return qa ? [{ quando: g[0].quando, texto: fraseDe(qa), quem: qa.quem, acao: qa.acao, doPROMeiro: g[0].origem === 'PROMeiro', ...(g[0].automacao ? { automacao: true } : {}), etapa, ...(etapaQueAbre(g[0]) ? { abreEtapa: true } : {}), ...(qa.quem && g[0].quemSemId ? { quemSemId: true } : {}) }] : [];
     })
     .reverse();
 }

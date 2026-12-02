@@ -1137,6 +1137,12 @@ export const escolhaDoGantt = (): EscolhaDoGantt => ganttDe(minhasPreferencias);
 /** A pessoa trocou a escala ou o agrupamento do Gantt: vale na hora e o servidor guarda, por pessoa. */
 export const lembrarEscolhaDoGantt = (e: EscolhaDoGantt): Promise<boolean> => guardarPreferencia(CHAVE_DO_GANTT, { escala: e.escala, agrupamento: e.agrupamento });
 
+/** O agrupamento da linha do tempo (#403), na revisão e no card aberto; sem escolha, por etapa. */
+export const agrupamentoDoTempo = (): AgrupamentoDoTempo => agrupamentoDoTempoDe(minhasPreferencias);
+
+/** A pessoa trocou o agrupamento da linha do tempo: como o do Gantt, vale na hora e o servidor guarda, por pessoa. */
+export const lembrarAgrupamentoDoTempo = (a: AgrupamentoDoTempo): Promise<boolean> => guardarPreferencia(CHAVE_DO_AGRUPAMENTO_DO_TEMPO, a);
+
 /** A folha do editor do roteiro (#257): a única ou as páginas A4; sem escolha, a única. */
 export const escolhaDaFolha = (): FolhaDoRoteiro => folhaDe(minhasPreferencias);
 
@@ -1437,6 +1443,7 @@ import type { CampanhaDoCard, CampanhaNaLista, ContagensDaCampanha } from '../mo
 import { CHAVE_DOS_FILTROS, filtrosDe, type FiltrosDasProducoes } from '../modelo/filmesEVts';
 import { CHAVE_DA_VISAO, visaoDe, type EscolhaDaVisao } from '../modelo/visoesDasProducoes';
 import { CHAVE_DO_GANTT, ganttDe, type EscolhaDoGantt } from '../modelo/ganttDaCampanha';
+import { CHAVE_DO_AGRUPAMENTO_DO_TEMPO, agrupamentoDoTempoDe, type AgrupamentoDoTempo } from '../modelo/gruposDaLinhaDoTempo';
 import { CHAVE_DA_FOLHA, folhaDe, type FolhaDoRoteiro } from '../modelo/folhaDoRoteiro';
 import { CHAVE_DA_TEXTURA, texturaDe, type TexturaDoPapel } from '../modelo/texturaDoPapel';
 import { CHAVE_DO_ESTILO, estiloDe, type EstiloVisual } from '../modelo/estiloVisual';

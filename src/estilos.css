@@ -3744,7 +3744,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .claquete .nome-e-depois { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
 .claquete .nome-e-depois > input { flex: 1; min-width: 0; }
 .claquete .conflito-versoes { display: block; margin-top: 4px; font: 500 12px var(--sans); color: var(--claquete-falta); }
-/* as informações (#343): o estado no topo e a linha do tempo do card embaixo (a `ListaDoTempo`, a mesma do card aberto) */
+/* as informações (#343): o estado no topo e a linha do tempo do card embaixo (a `LinhaDoTempoDoCard`, #403, a mesma do card aberto) */
 .info-da-revisao { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px 10px; }
 .ir-status { display: flex; align-items: center; gap: 8px; font: 600 12px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta); }
 .ir-status .ir-onde { font-weight: 500; letter-spacing: 0.04em; color: var(--tinta3); }

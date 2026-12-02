@@ -55,6 +55,7 @@ import { MenuLigar, SeletorDeAtracao, SeletorFlutuante, atracaoSugerida } from '
 import { useCadastroDeAtracao } from './cadastroDeAtracao';
 import { ArteDaProducao, ListaDasArtes, SO_NO_CARD } from './ArteDaProducao';
 import { linhaDoTempoDoCard } from '../modelo/linhaDoTempo';
+import { LinhaDoTempoDoCard } from './LinhaDoTempoDoCard';
 import { ROTULO_DA_COLUNA, type CardDaProducao, type ColunaDoBloco } from '../modelo/producoesPorPraca';
 import { Exibe, PrazoDoCard, useDefinirPrazo } from './PrazoDaProducao';
 import { useDesdeDaMarca } from './riscos';
@@ -63,7 +64,7 @@ import { Vagas } from './vagas';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { BolinhaDeEstado, BotaoDeIncluir, BotaoDoTrello, BotaoQueSeExpande, Interruptor, RelativoAMao, tracoDe, Vazio } from './pecas';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
-import { ArtesForaDoCard, ComPosterDoFilme, ForaDoTexto, ItemDoTempo, ListaDeAlteracoes, ListaDoTempo, MaisArte, PessoaNoCard, TituloDoCard, type PessoaDoCard } from './pecasDoCard';
+import { ArtesForaDoCard, ComPosterDoFilme, ForaDoTexto, ListaDeAlteracoes, MaisArte, PessoaNoCard, TituloDoCard, type PessoaDoCard } from './pecasDoCard';
 import { GrifoDaPrioridade } from './GrifoDaPrioridade';
 import { EtiquetasDoCard, type EtiquetaComTom } from './Etiquetas';
 import { automaticasDaArte, automaticasDaEdicao, etiquetaComparavel } from '../modelo/etiquetas';
@@ -692,7 +693,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   // a alteração é também de quem edita (#234): o servidor confere
   const podeAlteracao = armazenamento.tipo === 'servidor' && (podeNoCard || pode('editar'));
   const livres = (lida?.designersAtivos ?? []).filter((d) => !card.designers.some((x) => nomeComparavel(x) === nomeComparavel(d)));
-  const itensDoTempo = lida ? linhaDoTempoDoCard(lida.eventos) : [];
+  const itensDoTempo = lida ? linhaDoTempoDoCard(lida.eventos, card.etapa) : [];
   const podeCampanhas = !!lida?.podeLigarCampanhas && armazenamento.tipo === 'servidor';
   const campanhasDoCard = card.campanhas ?? [];
   const paraLigar = campanhasParaLigar(lida?.todasAsCampanhas ?? [], campanhasDoCard);
@@ -1150,8 +1151,6 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   );
 
   const tempoAberto = abertas.has('tempo');
-  // recolhida, só o último evento, inteiro (#295)
-  const resumoDoTempo = itensDoTempo[0] ? <ItemDoTempo i={itensDoTempo[0]} ultimo /> : '';
 
   return (
     <div className="pa cu" data-producao={card.id} data-funcao={funcao} onKeyDown={escDoMenu}>
@@ -1311,13 +1310,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
       </div>
 
       <div className="cu-tempo pa-tempo">
-        <Secao id="tempo" titulo="Linha do tempo" resumo={resumoDoTempo || 'nada ainda'} aberta={tempoAberto} alternar={() => alternar('tempo')}>
-          {itensDoTempo.length ? (
-            <ListaDoTempo itens={itensDoTempo} className="pa-tempo-lista" />
-          ) : (
-            <Vazio pequeno>nada ainda</Vazio>
-          )}
-        </Secao>
+        {/* #403: a linha do tempo nova (a E do #400), recolhida de início; recolhida, só a última ação */}
+        <LinhaDoTempoDoCard id="tempo" itens={itensDoTempo} aberta={tempoAberto} alternar={() => alternar('tempo')} pessoa={(n) => pessoaDe(n, '')} />
       </div>
 
       {/* #260: o pé só com o que tem (o editor fora da Pauta não tem nada: sem a linha solta) */}

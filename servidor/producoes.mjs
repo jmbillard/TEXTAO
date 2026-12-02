@@ -1902,7 +1902,14 @@ export function criarProducoes(db, { membroDoToken = () => null } = {}) {
     const p = daLinha(l);
     return {
       producao: { id: p.id, claquete: p.claquete, etapa: p.etapa, entradaEm: p.entradaEm, entregaEm: p.entregaEm, artes: p.artes, artesQuantidade: p.artesQuantidade, arquivada: p.arquivada },
-      eventos: comAutoria(q.eventosDe.all(l.id).map(doEvento)).map(({ quem, acao, app, ...e }) => ({ ...e, quem: quem?.nome || null })),
+      // #403: quem fez sempre que se sabe; o evento gravado só com o nome (sem o id) leva o nome e a marca `quemSemId`
+      eventos: (() => {
+        const linhas = q.eventosDe.all(l.id);
+        return comAutoria(linhas.map(doEvento)).map(({ quem, acao, app, ...e }, i) => {
+          const soONome = !quem && !linhas[i].quem_id ? String(linhas[i].quem_nome ?? '').trim() : '';
+          return { ...e, quem: quem?.nome || soONome || null, ...(soONome ? { quemSemId: true } : {}) };
+        });
+      })(),
     };
   }
 
