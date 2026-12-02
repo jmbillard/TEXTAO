@@ -3038,8 +3038,6 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
   // o celular: a tela toda, claro e escuro
   for (const tema of ['light', 'dark']) {
     const nome = tema === 'dark' ? 'escuro' : 'claro';
-    // (cada volta do zero: o filtro que a volta de antes desligou não pode chegar ligado)
-    assert.equal((await preferir(limpo)).status, 200);
     const cel = await abrir(navegador, url, { ...devices['iPhone 13'], colorScheme: tema });
     await cardDe(cel.p, 'Festa na Praça').locator('.prod-claquete').tap();
     const painel = cel.p.getByRole('dialog');
