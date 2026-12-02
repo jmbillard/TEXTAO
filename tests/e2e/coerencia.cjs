@@ -287,8 +287,11 @@ function vagaSemSalto({ tamanhos, vizinho, tempos = [], animando = [] }, { reduz
   }
   // poucos quadros: com o navegador ocupado (o card inteiro redesenhado), a medida pode pegar só o fim da animação.
   // Aí vale a prova de que a vaga animou (a animação dela estava rodando num quadro medido) em vez dos valores do meio;
-  // o salto de verdade não tem animação nenhuma
-  const quadroLongo = tempos.slice(1).some((t, i) => t - tempos[i] > 250);
+  // o salto de verdade não tem animação nenhuma. #411: com a máquina carregada, quadros de 100 a 650 ms entre duas
+  // medidas (o normal é 16 ms); a vaga abre em 280 ms na curva --suave, que passa de 90% antes de 40% do tempo: um quadro
+  // de 100 ms (seis perdidos) já esconde quase toda a abertura
+  const QUADRO_LONGO_MS = 100;
+  const quadroLongo = tempos.slice(1).some((t, i) => t - tempos[i] > QUADRO_LONGO_MS);
   const animou = animando.some(Boolean);
   if (meio < 1 && !animou) ruins.push(`a vaga pulou de ${min} para ${max} sem passar pelo meio (${tamanhos.join(' ')})`);
   const vs = vizinho.filter((v) => v !== null);
@@ -296,7 +299,7 @@ function vagaSemSalto({ tamanhos, vizinho, tempos = [], animando = [] }, { reduz
     const caminho = Math.max(...vs) - Math.min(...vs);
     const passos = vs.slice(1).map((v, i) => Math.abs(v - vs[i]));
     const maior = Math.max(...passos);
-    if (caminho > 4 && maior > caminho * 0.9) ruins.push(`o vizinho pulou ${maior}px de ${caminho}px num quadro (${vs.join(' ')})`);
+    if (caminho > 4 && maior > caminho * 0.9) ruins.push(`o vizinho pulou ${maior}px de ${caminho}px num quadro (${vs.join(' ')}; os quadros em ms: ${tempos.slice(1).map((t, i) => t - tempos[i]).join(' ')}; animou: ${animou})`);
   }
   return ruins;
 }
