@@ -243,7 +243,8 @@ async function rodar() {
       assert.equal(equipe.length, 3);
       assert.match(equipe[0], /^DF Duda Farias de folga 1 em andamento 1 atrasada$/);
       assert.match(equipe[1], /^NP Nina Prado Manhã, 7h–16h 1 em andamento$/);
-      assert.match(equipe[2], /^VA Vera Antunes você Manhã, 7h–16h 2 em andamento 1 atrasada$/);
+      // #394: a Vera é Produtora do design, que não bate ponto: trabalha o dia, sem turno
+      assert.match(equipe[2], /^VA Vera Antunes você trabalha 2 em andamento 1 atrasada$/);
       ok('A equipe hoje pela escala: a Duda de folga com o card atrasado primeiro, o turno, a carga e o "você"');
 
       /* ---------- 4. o Atribuir, com o desfazer ---------- */
@@ -254,7 +255,7 @@ async function rodar() {
       const balao = p.getByRole('dialog', { name: 'Atribuir um designer' });
       await balao.waitFor();
       const opcoes = await balao.locator('li button').evaluateAll((bs) => bs.map((b) => b.innerText.replace(/\s+/g, ' ').trim()));
-      assert.deepEqual(opcoes, ['Duda Farias de folga · 1 card', 'Nina Prado 7h–16h · 1 card', 'Vera Antunes você · 7h–16h · 2 cards']);
+      assert.deepEqual(opcoes, ['Duda Farias de folga · 1 card', 'Nina Prado 7h–16h · 1 card', 'Vera Antunes você · trabalha · 2 cards']); // #394: a produtora não bate ponto
       await capturar(p, 'hoje-produtora-do-design-atribuir-computador-claro', false);
       const seletor = await p.locator('.hoje-bloco[data-bloco="semdesigner"] .prod-card').evaluateAll((cs) => cs.find((c) => c.querySelector('.prod-claquete').textContent.includes('Viagem')).dataset.producao);
       const medida = await movimentoDaVaga(p, { item: `.hoje-bloco[data-bloco="semdesigner"] .prod-card[data-producao="${seletor}"]`, vizinho: '.hoje-bloco[data-bloco="semdesigner"] .vaga-y:first-child', acao: () => balao.locator('li button', { hasText: 'Nina Prado' }).click() });

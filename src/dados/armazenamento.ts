@@ -2313,7 +2313,8 @@ export const lerDiaDaPauta = (dia = '', filtro: FiltroDaPauta | null = null) => 
 export async function lerPautaDaEdicao(semanas: readonly string[]) {
   const lidas = await Promise.all(semanas.map((s) => lerSemanaDaPauta(s)));
   const linhas = [...new Map(lidas.flatMap((l) => l.linhas).map((l) => [l.id, l])).values()];
-  return { linhas, voce: lidas[0]?.voce ?? { editor: null, designer: null }, escala: lidas.flatMap((l) => l.escala ?? []) };
+  // #402: as pessoas com o e-mail (a cor da bolinha do editor no card)
+  return { linhas, voce: lidas[0]?.voce ?? { editor: null, designer: null }, escala: lidas.flatMap((l) => l.escala ?? []), pessoas: lidas[0]?.pessoas ?? [] };
 }
 /** O rascunho do dia que a coordenação monta (#123; sem o dia, amanhã), com as abas da semana e a lista dos editores. */
 export const lerRascunhoDoDia = (dia = '') => pedir<DiaDaEscala>(`/api/montar-pauta${dia ? `?dia=${dia}` : ''}`);

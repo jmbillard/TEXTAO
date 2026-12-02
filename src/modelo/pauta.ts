@@ -117,6 +117,8 @@ export interface LeituraDaPauta {
   escala?: EscalaNaPauta[];
   /** os turnos da edição da Configuração (#392): sem escala, o editor vai para o turno que começa quando ele começa */
   turnos?: TurnoDaEscala[];
+  /** #402: as pessoas com o e-mail do cadastro (a cor da bolinha, a mesma do card aberto) */
+  pessoas?: { nome: string; email: string; papel: string }[];
 }
 
 const FUSO = 'America/Sao_Paulo';

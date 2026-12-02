@@ -167,10 +167,14 @@ async function aEditora(navegador, url, api) {
   await cardDe(p, 'Cozinha de Vó').waitFor();
 
   // o card aberto universal, no ponto de vista do editor: a Cozinha, editada, com o "Desmarcar editada"
+  // #402: a bolinha da editora no card da lista tem a cor do card aberto (a do e-mail do cadastro, não a do nome)
+  const corNaLista = await cardDe(p, 'Cozinha de Vó').locator('.prod-bolinhas .cu-bolinha').evaluate((b) => getComputedStyle(b).backgroundColor);
   await cardDe(p, 'Cozinha de Vó').click();
   const card = p.getByRole('dialog');
   await card.locator('.cu-colunas').waitFor();
   await card.getByRole('button', { name: 'Desmarcar editada' }).waitFor();
+  const corNoCard = await card.locator('.cu-bolinha', { hasText: 'CD' }).first().evaluate((b) => getComputedStyle(b).backgroundColor);
+  assert.equal(corNaLista, corNoCard, 'a bolinha da editora na lista com a cor do card aberto');
   assert.equal(await card.locator('.cu-trello').count(), 0, 'o editor não vê o Trello');
   await coerente(p, 'o card aberto da editora');
   await capturar(p, '05-editora-card-aberto');

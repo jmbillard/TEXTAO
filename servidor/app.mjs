@@ -6773,7 +6773,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // a ilha, o turno e quem divide a ilha de cada editor em cada dia (o mock-up), da planilha ou da escala publicada;
       // os turnos da edição (#392), para a Pauta pôr no turno quem não está na escala
       const turnos = turnosDaConfiguracao(configuracao.valores());
-      return json(res, 200, { ...naTela, editores, linhas: vistas, filtro, voce, fora, escala: daEscala.escala, turnos, ...resumo });
+      // #402: as pessoas com o e-mail do cadastro (a cor da bolinha do editor no card das Produções da edição, a mesma do
+      // card aberto)
+      const pessoasDaPauta = await pessoasDosCards();
+      return json(res, 200, { ...naTela, editores, linhas: vistas, filtro, voce, fora, escala: daEscala.escala, turnos, pessoas: pessoasDaPauta, ...resumo });
     }
     const doAnexoDoCard = /^\/api\/producoes\/anexo(?:\/(tirar|voltar|trello))?$/.exec(caminho);
     if (doAnexoDoCard) {

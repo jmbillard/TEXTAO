@@ -142,6 +142,8 @@ interface PautaDaEdicao {
   linhas: LinhaDaPauta[];
   editor: string | null;
   escala: EscalaNaPauta[];
+  /** #402: as pessoas com o e-mail (a cor da bolinha do editor, a mesma do card aberto) */
+  pessoas: readonly { nome: string; email: string }[];
 }
 
 /** Nas Produções da edição, os agrupamentos que fazem sentido (#236, #239): por praça e por atração (sem designer). */
@@ -158,7 +160,7 @@ async function lerAsDaEdicao(): Promise<{ tela: TelaDeProducoes; pauta: PautaDaE
     const l = porId.get(c.id);
     return l ? { ...c, versoesDaChamada: versoesDaClaqueteNaPauta(l) } : c;
   };
-  return { tela: { ...tela, blocos: tela.blocos.map((b) => ({ ...b, colunas: { entrada: b.colunas.entrada.map(comVersoes), produzindo: b.colunas.produzindo.map(comVersoes), entregue: b.colunas.entregue.map(comVersoes) } })) }, pauta: { linhas: lida.linhas, editor: lida.voce.editor, escala: lida.escala } };
+  return { tela: { ...tela, blocos: tela.blocos.map((b) => ({ ...b, colunas: { entrada: b.colunas.entrada.map(comVersoes), produzindo: b.colunas.produzindo.map(comVersoes), entregue: b.colunas.entregue.map(comVersoes) } })) }, pauta: { linhas: lida.linhas, editor: lida.voce.editor, escala: lida.escala, pessoas: lida.pessoas } };
 }
 
 // o dia e o prazo como a tela escreve: no modelo do prazo (#222), o mesmo no card, na busca e no card aberto
@@ -1553,7 +1555,8 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
 
   return (
     <VoceNasProducoes.Provider value={voce || null}>
-      <PessoasNasProducoes.Provider value={lido?.pessoas ?? SEM_PESSOAS}>
+      {/* a cor das bolinhas: os designers da tela; na edição (#402), as pessoas da pauta (os editores com o e-mail) */}
+      <PessoasNasProducoes.Provider value={(edicao ? pauta?.pessoas : lido?.pessoas) ?? SEM_PESSOAS}>
       <EdicaoNasProducoes.Provider value={edicao}>
       <PrazoNaTela.Provider value={prazo.definir}>
     <div className="pagina producoes">

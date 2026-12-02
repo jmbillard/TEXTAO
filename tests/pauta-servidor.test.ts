@@ -464,6 +464,16 @@ describe('os filtros, o resumo do administrador e a cópia de reserva (#99)', ()
     return { teable, carla: como('carla@empresa.com'), dani: como('dani@empresa.com'), ana: como('ana@empresa.com'), chefe: como('chefe@empresa.com') };
   }
 
+  it('#402: a Semana traz as pessoas com o e-mail do cadastro (a cor da bolinha no card das Produções da edição, a mesma do card aberto)', async () => {
+    const { carla } = await completo();
+    const s = (await lida(await carla('/api/pauta/semana?inicio=2026-11-23'))) as Lida & { pessoas?: { nome: string; email: string; papel: string }[] };
+    expect(s.pessoas).toEqual(expect.arrayContaining([
+      { nome: 'Carla Noite', email: 'carla@empresa.com', papel: 'Editor' },
+      { nome: 'Beto Tarde', email: '', papel: 'Editor' },
+      { nome: 'Designer Um', email: 'dani@empresa.com', papel: 'Designer' },
+    ]));
+  });
+
   it('"Só as minhas": só as linhas do editor ligado ao e-mail da pessoa, na Semana e no Dia', async () => {
     const { carla } = await completo();
     const todas = await lida(await carla('/api/pauta/semana?inicio=2026-11-23'));
