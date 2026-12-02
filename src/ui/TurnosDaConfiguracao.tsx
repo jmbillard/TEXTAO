@@ -6,7 +6,7 @@ import { useDeslize, Vagas } from './vagas';
 import { BotaoDeIncluir } from './pecas';
 import './turnosDaConfiguracao.css';
 
-/* A lista das seções Turnos da edição (#124) e Turnos da arte (#175) da Configuração, como a das praças: cada turno com o nome e o horário padrão de uma
+/* A lista das seções Turnos da edição (#124), Turnos da arte (#175) e Turnos de plantão (#384) da Configuração, como a das praças: cada turno com o nome e o horário padrão de uma
    posição nova (escrito de qualquer jeito, gravado no padrão), a ordem da grade (↑ ↓), tirar e "+ Novo turno". O
    que muda fica no rascunho da tela até "Conferir e salvar". O id do turno (que as posições guardam) não aparece: o
    nome muda sem mexer nas posições. No celular, só consulta. As duas listas são a mesma: só muda o nome da lista e
@@ -20,7 +20,7 @@ interface Props {
   mudar: (turnos: TurnoDaEscala[]) => void;
 }
 
-const DICA_DO_TIRAR: Record<QualTurno, string> = { edicao: 'Tirar (os dias já montados continuam com as posições)', arte: 'Tirar' };
+const DICA_DO_TIRAR: Record<QualTurno, string> = { edicao: 'Tirar (os dias já montados continuam com as posições)', arte: 'Tirar', plantao: 'Tirar (os plantões já marcados continuam com o horário)' };
 
 export function ListaDosTurnos({ qual = 'edicao', turnos, podeMudar, mudar }: Props) {
   const trocar = (i: number, m: Partial<TurnoDaEscala>) => mudar(turnos.map((t, k) => (k === i ? { ...t, ...m } : t)));

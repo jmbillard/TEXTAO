@@ -21,6 +21,13 @@ já têm o valor salvo e podem sair.
 Com o Trello ou o Teable fora do ar, a tela mostra o salvo com os nomes da última leitura (guardada no SQLite) e trava
 a edição da parte que depende dele: sem ler, nada é conferido, e sem conferir, nada é salvo.
 
+**Os endereços do Teams (#388).** O endereço do fluxo do Power Automate de cada cartão do Teams (a pauta, os filmes e o
+plantão) é quase um segredo: quem o tem posta no canal. Mesmo assim, ele fica no PROMeiro, e não no Portainer, porque
+quem o troca é a equipe (quem monta a pauta, quem cuida da escala da arte), sem deploy, e cada cartão tem o seu. Em
+troca, ele é tratado como segredo dentro do app: fica numa tabela à parte (fora da configuração viva e do histórico),
+a tela só sabe que há um salvo, quem salvou e quando, e ele nunca aparece numa resposta da API, num log ou numa
+mensagem de erro. A antiga `TEAMS_PAUTA_URL` migrou uma vez para o cartão da pauta e pode sair do Portainer.
+
 **Consequências:** variável nova que diz onde algo está no Trello ou no Teable vai para a tela, não para o Portainer;
 o que fica no Portainer é segredo ou infraestrutura. O n8n continua com os ids escritos nos fluxos dele (a tela só
 avisa o que ajustar). Mais de uma instância do PROMeiro compartilhando a configuração não é coberto.

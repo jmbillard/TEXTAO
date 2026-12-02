@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'reac
 import { SUAVE } from './cena';
 import { semMovimento } from './util';
 import { useTopoQueVolta } from './topoQueVolta';
-import { ignorarNomeNovo, pode, souAdministrador } from '../dados/armazenamento';
+import { ignorarNomeNovo, pode, souAdministrador, type WebhookDoTeams } from '../dados/armazenamento';
 import { ilhasRepetidas, rotuloDaIlha } from '../modelo/ilhas';
 import { paginaQueAbre, paginasQueVe, type IdDaPagina } from '../modelo/paginasDaConfiguracao';
 import { useTelaDeCelular } from './faixa';
@@ -14,6 +14,7 @@ import { DialogoDeConferir, plural } from './pecasDaConfiguracao';
 import { PaginaDaArte, PaginaDaEdicao } from './PautaEEscalaDaConfiguracao';
 import { PaginaDosFilmes } from './FilmesDaConfiguracao';
 import { PaginaDoTrello } from './TrelloEPracasDaConfiguracao';
+import { PaginaDoTeams, resumoDoTeams, useWebhooksDoTeams } from './TeamsDaConfiguracao';
 import { PaginaDoSistema, errosDoSistema } from './SistemaDaConfiguracao';
 import { PaginaDasPessoas } from './PessoasDaConfiguracao';
 import { PaginaDoAndamento } from './Andamento';
@@ -27,7 +28,7 @@ import './configuracao.css';
 /* A Configuração (#72), por assunto (#218): uma página por assunto, numa coluna à esquerda que recolhe até ficar só
    com os ícones e as bolinhas de atenção (lembrada por pessoa). Cada página só aparece para quem tem a permissão
    dela e abre com uma linha do que precisa de atenção: Pessoas e papéis, Atrações (#220), Edição e Arte (#368: eram
-   a Pauta e escala), Filmes, Trello e praças e,
+   a Pauta e escala), Filmes, Trello e praças, Teams (#388) e,
    no pé, o Sistema, que só chama atenção quando algo está errado. O que muda fica num rascunho até "Conferir e
    salvar", na barra de baixo, que vale para todas as páginas (estadoDaConfiguracao.ts). No celular, só consulta, e a
    coluna vira uma fila de pílulas no topo. A lupa do topo busca na página aberta. */
@@ -64,9 +65,14 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
   // a Correção de grafia (#267) mora ao lado da Edição: a coluna marca a Edição (ou a primeira que a pessoa vê)
   const naGrafia = pagina === 'grafia' && pode('manutencao');
   const aberta = (noAndamento || doSistema ? 'sistema' : naGrafia ? paginaQueAbre('edicao', permissoes) : paginaQueAbre(pagina, permissoes)) ?? 'edicao';
-  const e = useEstadoDaConfiguracao({ avisar, admin, permissoes, celular });
+  const estado = useEstadoDaConfiguracao({ avisar, admin, permissoes, celular });
   const ilhas = useIlhas(paginas.some((p) => p.id === 'edicao'), avisar);
   const atracoes = useAtracoes(paginas.some((p) => p.id === 'atracoes'));
+  // os endereços do Teams (#388): lidos à parte, por quem vê a página
+  const teams = useWebhooksDoTeams(paginas.some((p) => p.id === 'teams'));
+  // o endereço do cartão da pauta salvo agora na página Teams vale na Edição na hora (a linha de estado e a coluna),
+  // sem reler a Configuração (que descartaria os rascunhos das outras páginas)
+  const e = useMemo(() => comOEnderecoDaPauta(estado, teams.cartoes), [estado, teams.cartoes]);
   // os nomes que a pauta não reconhece (#220): o aviso da Edição, que some quando a pessoa ignora
   const [ignorados, setIgnorados] = useState<string[]>([]);
   const nomesNovos = atracoes.dados && {
@@ -87,6 +93,7 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
   const resumos = {
     ...base,
     atracoes: resumoDasAtracoes(atracoes),
+    teams: resumoDoTeams(teams),
     edicao: nNomes ? { ...base.edicao, n: base.edicao.n + nNomes, cor: base.edicao.cor === 'falta' ? 'falta' : 'tem', destaque: [base.edicao.destaque, plural(nNomes, 'nome que a pauta não reconhece', 'nomes que a pauta não reconhece')].filter(Boolean).join(' · ') } : base.edicao,
   } satisfies Record<IdDaPagina, ResumoDaPagina>;
 
@@ -123,6 +130,8 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
             <PaginaDoPortainer celular={celular} avisar={avisar} />
           ) : naGrafia ? (
             <PaginaDaCorrecaoDeGrafia celular={celular} />
+          ) : aberta === 'teams' ? (
+            <PaginaDoTeams t={teams} resumo={resumos.teams} celular={celular} avisar={avisar} />
           ) : aberta === 'atracoes' ? (
             <PaginaDasAtracoes a={atracoes} resumo={resumos.atracoes} celular={celular} avisar={avisar} inicio={atracaoNova} />
           ) : e.falha ? (
@@ -164,8 +173,17 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
   );
 }
 
+/** O estado da Configuração com o "falta o endereço" do cartão da pauta pelo que a página Teams sabe agora (#388). */
+function comOEnderecoDaPauta(e: EstadoDaConfiguracao, cartoes: WebhookDoTeams[] | null): EstadoDaConfiguracao {
+  const pauta = cartoes?.find((c) => c.cartao === 'pauta');
+  if (!pauta || !e.daPauta) return e;
+  const falta = pauta.salvo ? [] : ['pauta'];
+  if (falta.join() === e.daPauta.teams.falta.join()) return e;
+  return { ...e, daPauta: { ...e.daPauta, teams: { ...e.daPauta.teams, falta } } };
+}
+
 /** A linha de resumo de cada página e a bolinha da coluna: o que precisa de atenção primeiro, e o resto. */
-function resumosDasPaginas(e: EstadoDaConfiguracao, ilhas: Parameters<typeof ilhasRepetidas>[0] | null): Record<Exclude<IdDaPagina, 'atracoes'>, ResumoDaPagina> {
+function resumosDasPaginas(e: EstadoDaConfiguracao, ilhas: Parameters<typeof ilhasRepetidas>[0] | null): Record<Exclude<IdDaPagina, 'atracoes' | 'teams'>, ResumoDaPagina> {
   const lendo: ResumoDaPagina = { n: 0, cor: 'ok', destaque: '', partes: ['lendo…'] };
   // Pessoas e papéis: quem espera o OK e as novidades da produção da arte
   const p = e.pessoas;

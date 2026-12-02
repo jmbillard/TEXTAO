@@ -5,7 +5,8 @@ import { Icone } from './icones';
 import { BotaoDeIncluir } from './pecas';
 import './cartaoDoTeamsDaConfiguracao.css';
 
-/* A seção "Cartão do Teams" da Configuração (#135): a linha de estado (o segredo que falta no Portainer, ou o último
+/* A seção "Cartão do Teams" da Configuração (#135): a linha de estado (o endereço que falta na Configuração › Teams,
+   #388, ou o último
    envio) e a lista dos horários, como a dos turnos: cada horário com a hora (no relógio de São Paulo), os dias da
    semana e a pauta que leva (a de hoje ou a de amanhã); tirar e "+ Novo horário". O que muda fica no rascunho da tela
    até "Conferir e salvar". No celular, só consulta. */
@@ -25,12 +26,12 @@ function quando(iso: string) {
   return `${dia} às ${hora}`;
 }
 
-/** A linha de estado: o que falta no Portainer (nada é mandado), ou o último envio. */
+/** A linha de estado: o endereço que falta na Configuração › Teams (nada é mandado), ou o último envio. */
 export function EstadoDoCartao({ teams }: { teams: CartaoDoTeamsDaConfiguracao }) {
   if (teams.falta.length)
     return (
       <p className="cfg-teams-estado falta" role="status">
-        <Icone nome="atencao" tam={14} /> Falta {teams.falta.join(' e ')} no Portainer: nenhum cartão vai ao Teams.
+        <Icone nome="atencao" tam={14} /> Falta o endereço do cartão da pauta na Configuração › Teams: nenhum cartão vai ao Teams.
       </p>
     );
   const u = teams.ultimo;

@@ -89,6 +89,7 @@ import { juntarODia } from '../src/modelo/juntarODia.ts';
 import { criarIlhas } from './ilhas.mjs';
 import { criarEscalaDaArte } from './escala-da-arte.mjs';
 import { diasEscritos, ehDaArte, excecaoDoPedido, nomeDaExcecao, padraoDoPedido, turnoDaArteNoDia } from '../src/modelo/escalaDaArte.ts';
+import { diasQueSupervisiona, rodizioDoPedido, trocaDoPedido } from '../src/modelo/supervisaoDoPlantao.ts';
 import { ilhasOcupadas } from '../src/modelo/ilhas.ts';
 import { conferirTurnos, turnosArrumados, turnosDaConfiguracao, turnosDoDia } from '../src/modelo/turnos.ts';
 import { CABECALHO_DA_CHAVE, criarPadeiros } from './padeiros.mjs';
@@ -131,6 +132,7 @@ import { SEM_PAPEL as SEM_PAPEL_NAS_CAMPANHAS, criarCampanhas } from './campanha
 import { criarForaDoAr, lerOQuadroComCopia, recusaForaDoAr } from './configuracao-fora-do-ar.mjs';
 import { listaDoPortainer } from './configuracao-portainer.mjs';
 import { criarCartaoDoTeams } from './cartao-do-teams.mjs';
+import { CARTOES_DO_TEAMS, criarWebhooksDoTeams } from './webhooks-do-teams.mjs';
 import { LIMITE_DA_FOTO, ROTA_DA_FOTO, criarFotosDaEdicao, fotoDoPedido, tokenBearerConfere } from './foto-da-edicao.mjs';
 import { ROTA_DAS_PRODUCOES, criarLimiteDePedidos, designersDaPeca, emSaoPaulo, temposDaLinhaDoTempo, margemDaConsulta, periodoDoPedido, producoesDoPeriodo } from './api-das-producoes.mjs';
 import { SEM_ESCALA, diariasDaPeca } from '../src/modelo/diarias.ts';
@@ -1262,7 +1264,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const escalaDaColuna = { ...escala, gravarDia: (dia, posicoes, ...resto) => (pracaDoPedido?.(dia, escala.lerDia(dia).posicoes, posicoes), escala.gravarDia(dia, posicoes, ...resto)) };
   const distribuicao = criarDistribuicao(db, escalaDaColuna);
   // o cartão da pauta no Teams (#135): nos horários da Configuração e ao republicar; o último envio fica no SQLite
-  const cartaoDoTeams = criarCartaoDoTeams({ db, escala, ilhas, valores: () => configuracao.valores(), enviar: buscarNoTeams, relogio });
+  // os endereços do Teams (#388): um por cartão, guardados no PROMeiro (a TEAMS_PAUTA_URL do Portainer migra uma vez)
+  const webhooksDoTeams = criarWebhooksDoTeams({ db, portainer, enviar: buscarNoTeams, relogio });
+  const cartaoDoTeams = criarCartaoDoTeams({ db, escala, ilhas, valores: () => configuracao.valores(), endereco: () => webhooksDoTeams.endereco('pauta'), enviar: buscarNoTeams, relogio });
   // a semana lado a lado com a planilha (#133): a foto crua das abas, que o n8n manda, no SQLite (só quando a aba muda)
   const fotosDaEdicao = criarFotosDaEdicao(db, { agora: relogio });
   // a API das Produções (#185): os pedidos com o token certo, por minuto
@@ -3921,7 +3925,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const daArte = escalaDaArteComPonto(dias[0], dias.at(-1));
       const turnos = turnosDaConfiguracao(configuracao.valores(), 'arte');
       const m = minhaEscala(dias.map((dia) => diaDaArte(turnoDaArteNoDia(eu.email, dia, daArte, turnos), dia)));
-      if (m) minhas.push({ equipe: 'arte', ...m });
+      // #384: os dias em que a pessoa supervisiona o plantão (o sábado antes do primeiro dia, junto, pelo domingo)
+      const supervisiona = m ? diasQueSupervisiona(eu.email, m.dias.map((d) => d.dia), escalaDaArte.supervisao(diaVizinho(dias[0], -1), dias.at(-1))) : [];
+      if (m) minhas.push({ equipe: 'arte', ...m, ...(supervisiona.length ? { supervisiona } : {}) });
     }
     if (editor) {
       const m = minhaEscala((await escalaDaEdicaoNosDias(dias, true)).diasDe(editor));
@@ -3986,7 +3992,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   /** Quem não bate ponto (#383): os e-mails das pessoas cujo papel tem a marca desligada. */
   const semPontoDaArte = () => semPontoDe(papeis.pessoas(), papeis.papeis());
   /** A escala da arte do período (`escalaDaArte.escala`) com quem não bate ponto (#383): essas pessoas têm só os dias. */
-  const escalaDaArteComPonto = (de, ate, semPonto = semPontoDaArte()) => ({ ...escalaDaArte.escala(de, ate), semPonto });
+  const escalaDaArteComPonto = (de, ate, semPonto = semPontoDaArte()) => ({ ...escalaDaArte.escala(de, ate), semPonto, turnosDePlantao: turnosDaConfiguracao(configuracao.valores(), 'plantao') });
 
   /** As pessoas da arte (#224): o papel Designer ou um que herda dele, com o nome (o da ligação, ou o do cadastro), pelo
       nome. A escala da arte e A equipe hoje do Hoje (#274) leem daqui. */
@@ -4016,7 +4022,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
       const semana = segundaDaSemana(busca.get('semana') ?? '');
       const dias = diasDaSemana(semana);
-      return json(res, 200, { semana, pessoas: daArte(), turnos, ...escalaDaArteComPonto(dias[0], dias[6]), podeMudar });
+      // #384: a supervisão do plantão da semana (o rodízio e as trocas à mão)
+      return json(res, 200, { semana, pessoas: daArte(), turnos, ...escalaDaArteComPonto(dias[0], dias[6]), supervisao: escalaDaArte.supervisao(dias[0], dias[6]), podeMudar });
     }
     if (caminho === '/api/escala-da-arte/dia') {
       if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
@@ -4026,9 +4033,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     }
     if (!podeMudar) return json(res, 403, { erro: 'Quem não tem a permissão da escala da arte não muda a escala.' });
     const daPessoaDaArte = (email) => daArte().find((p) => p.email === String(email ?? '').trim().toLowerCase());
+    const dePlantao = turnosDaConfiguracao(configuracao.valores(), 'plantao');
     const diaCurto = (d) => `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}`;
     const nomeDoTurno = (id) => turnos.find((t) => t.id === id)?.nome ?? id ?? '';
-    const escrita = (x) => `${nomeDaExcecao(x.tipo)}${x.turno ? ` (${nomeDoTurno(x.turno)})` : ''} ${x.de === x.ate ? diaCurto(x.de) : `${diaCurto(x.de)} a ${diaCurto(x.ate)}`}`;
+    const nomeDoTurnoDaExcecao = (x) => (x.tipo === 'plantao' ? (dePlantao.find((t) => t.id === x.turno)?.nome ?? (x.horario || nomeDoTurno(x.turno))) : nomeDoTurno(x.turno));
+    const escrita = (x) => `${nomeDaExcecao(x.tipo)}${x.turno || x.horario ? ` (${nomeDoTurnoDaExcecao(x)})` : ''} ${x.de === x.ate ? diaCurto(x.de) : `${diaCurto(x.de)} a ${diaCurto(x.ate)}`}`;
     if (caminho === '/api/escala-da-arte/padrao') {
       if (req.method !== 'PUT') return json(res, 405, { erro: 'Método não permitido.' });
       const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
@@ -4042,6 +4051,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (texto(antes) !== texto(depois)) configuracao.anotar([{ oque: `Escala da arte · ${pessoa.nome}`, antes: texto(antes), depois: texto(depois) }], { por: eu.email });
       return json(res, 200, { padrao: depois, antes });
     }
+    if (caminho === '/api/escala-da-arte/supervisao' || caminho.startsWith('/api/escala-da-arte/supervisao/')) return rotaDaSupervisao(req, res, eu, caminho, { daPessoaDaArte, diaCurto });
     const daExcecao = /^\/api\/escala-da-arte\/excecoes(?:\/([\w-]{1,40})(\/voltar)?)?$/.exec(caminho);
     if (!daExcecao) return json(res, 404, { erro: 'Não encontrado.' });
     const [, id, voltar] = daExcecao;
@@ -4050,7 +4060,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
       const pessoa = daPessoaDaArte(corpo.email);
       if (!pessoa) return json(res, 404, { erro: 'Essa pessoa não é da arte (o papel Designer ou o Produtor do design).' });
-      const r = excecaoDoPedido(corpo, turnos, { semPonto: semPontoDaArte().includes(pessoa.email) });
+      const r = excecaoDoPedido(corpo, turnos, { semPonto: semPontoDaArte().includes(pessoa.email), turnosDePlantao: dePlantao });
       if ('erro' in r) return json(res, 400, { erro: r.erro });
       const feito = escalaDaArte.marcar(pessoa.email, r.excecao, eu.email);
       configuracao.anotar([{ oque: `Escala da arte · ${pessoa.nome}`, antes: '—', depois: escrita(feito.excecao) }], { por: eu.email });
@@ -4068,6 +4078,53 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (req.method !== 'DELETE') return json(res, 405, { erro: 'Método não permitido.' });
     escalaDaArte.apagar(id, eu.email);
     configuracao.anotar([{ oque: `Escala da arte · ${nome}`, antes: escrita(x), depois: '—' }], { por: eu.email });
+    return json(res, 200, { ok: true });
+  }
+
+  /**
+   * A supervisão do plantão da arte (#384), com a permissão "escala da arte" (quem chama já conferiu): PUT
+   * /supervisao { ordem, inicio } grava o rodízio (as pessoas marcadas, na ordem, e o início); POST /supervisao/trocas
+   * { dia, email } troca o supervisor de um fim de semana (o dia vira o sábado) ou põe o de um feriado (a do mesmo dia
+   * é trocada); DELETE /supervisao/trocas/:id tira e POST /supervisao/trocas/:id/voltar devolve (o desfazer). As regras
+   * ficam em src/modelo/supervisaoDoPlantao.ts. Vai ao histórico da Configuração.
+   */
+  async function rotaDaSupervisao(req, res, eu, caminho, { daPessoaDaArte, diaCurto }) {
+    const nome = (email) => daPessoaDaArte(email)?.nome ?? email;
+    const oque = 'Escala da arte · Supervisão do plantão';
+    if (caminho === '/api/escala-da-arte/supervisao') {
+      if (req.method !== 'PUT') return json(res, 405, { erro: 'Método não permitido.' });
+      const corpo = (await lerCorpo(req, 8192, 'Pedido')) ?? {};
+      const r = rodizioDoPedido(corpo, pessoasDaArte().map((p) => p.email));
+      if ('erro' in r) return json(res, 400, { erro: r.erro });
+      const { antes, depois } = escalaDaArte.mudarRodizio(r.rodizio, eu.email);
+      const texto = (x) => (x.ordem.length ? `${x.ordem.map(nome).join(', ')}${x.inicio ? `, a partir de ${diaCurto(x.inicio)}` : ''}` : 'ninguém');
+      if (texto(antes) !== texto(depois)) configuracao.anotar([{ oque, antes: texto(antes), depois: texto(depois) }], { por: eu.email });
+      return json(res, 200, { rodizio: depois, antes });
+    }
+    const daTroca = /^\/api\/escala-da-arte\/supervisao\/trocas(?:\/([\w-]{1,40})(\/voltar)?)?$/.exec(caminho);
+    if (!daTroca) return json(res, 404, { erro: 'Não encontrado.' });
+    const [, id, voltar] = daTroca;
+    const escrita = (t) => `${nome(t.email)} em ${diaCurto(t.dia)}`;
+    if (!id) {
+      if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
+      const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
+      const r = trocaDoPedido(corpo, escalaDaArte.rodizio().ordem);
+      if ('erro' in r) return json(res, 400, { erro: r.erro });
+      const feito = escalaDaArte.marcarTroca(r.troca, eu.email);
+      configuracao.anotar([{ oque, antes: '—', depois: escrita(feito.troca) }], { por: eu.email });
+      return json(res, 201, feito);
+    }
+    const t = escalaDaArte.umaTroca(id);
+    if (!t) return json(res, 404, { erro: 'Essa troca não existe.' });
+    if (voltar) {
+      if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
+      escalaDaArte.voltarTroca(id);
+      configuracao.anotar([{ oque, antes: '—', depois: escrita(t) }], { por: eu.email });
+      return json(res, 200, { troca: escalaDaArte.umaTroca(id) });
+    }
+    if (req.method !== 'DELETE') return json(res, 405, { erro: 'Método não permitido.' });
+    escalaDaArte.apagarTroca(id, eu.email);
+    configuracao.anotar([{ oque, antes: escrita(t), depois: '—' }], { por: eu.email });
     return json(res, 200, { ok: true });
   }
 
@@ -4419,6 +4476,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       turnos: { salvo: turnosDaConfiguracao(configuracao.valores()), deFabrica: !salvos.has('TURNOS') },
       // os turnos da arte (#175): as mesmas regras, guardados à parte
       turnosDaArte: { salvo: turnosDaConfiguracao(configuracao.valores(), 'arte'), deFabrica: !salvos.has('TURNOS_DA_ARTE') },
+      // os turnos de plantão da arte (#384): os horários do plantão, ainda em teste; as mesmas regras
+      turnosDePlantao: { salvo: turnosDaConfiguracao(configuracao.valores(), 'plantao'), deFabrica: !salvos.has('TURNOS_DE_PLANTAO_DA_ARTE') },
       // o cartão da pauta no Teams (#135): os horários, o segredo que falta no Portainer e o último envio
       teams: { horarios: horariosDaConfiguracao(configuracao.valores()), deFabrica: !salvos.has('TEAMS_HORARIOS'), ...cartaoDoTeams.secao() },
     };
@@ -4644,6 +4703,46 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     return json(res, 200, secaoDoEspelho());
   }
 
+  /**
+   * Os endereços do Teams (#388), um por cartão: GET os cartões (só se há endereço salvo, quem salvou e quando, nunca o
+   * endereço), PUT { cartao, endereco } grava ('' tira) e POST …/teste { cartao } posta o cartão de prova. Quem muda é
+   * quem tem a permissão daquele cartão (a pauta, os filmes, a escala da arte); o administrador, todos. Valem na hora,
+   * sem a barra de salvar, e entram no Histórico da Configuração sem o endereço.
+   */
+  async function rotaDoTeams(req, res, eu, caminho) {
+    const admin = pode(eu, 'configuracao');
+    const podeMudar = (c) => admin || pode(eu, c.permissao);
+    if (!CARTOES_DO_TEAMS.some(podeMudar)) return json(res, 403, { erro: 'Os endereços do Teams são de quem tem a pauta, os filmes ou a escala da arte.' });
+    const teste = caminho.endsWith('/teste');
+    if (!(teste ? ['POST'] : ['GET', 'PUT']).includes(req.method)) return json(res, 405, { erro: 'Método não permitido.' });
+    // quem salvou, pelo nome (o migrado diz que veio do Portainer)
+    const cartoes = () => webhooksDoTeams.secao(podeMudar).map((c) => ({ ...c, quem: c.por ? (c.por.includes('@') ? nomeDaPessoa(c.por) : c.por) : null }));
+    if (req.method === 'GET') return json(res, 200, { cartoes: cartoes() });
+    const corpo = (await lerCorpo(req, 64 * 1024, 'O endereço').catch(() => null)) ?? {};
+    const cartao = CARTOES_DO_TEAMS.find((c) => c.id === corpo.cartao);
+    if (!cartao) return json(res, 404, { erro: 'Esse cartão do Teams não existe.' });
+    if (!podeMudar(cartao)) return json(res, 403, { erro: `O endereço do ${cartao.nome.toLowerCase()} é de quem tem a permissão dele.` });
+    if (teste) {
+      const r = await webhooksDoTeams.testar(cartao.id);
+      console.log(`[teams] ${eu.email} mandou o teste do ${cartao.nome.toLowerCase()}: ${r.ok ? 'chegou' : `não foi (${r.erro})`}`);
+      return json(res, 200, r);
+    }
+    if (typeof corpo.endereco !== 'string') return json(res, 400, { erro: 'Falta o endereço.' });
+    const tinha = !!webhooksDoTeams.endereco(cartao.id);
+    let mudou;
+    try {
+      mudou = webhooksDoTeams.salvar(cartao.id, corpo.endereco, { por: eu.email });
+    } catch (e) {
+      return json(res, e.status ?? 500, { erro: e.message });
+    }
+    if (mudou) {
+      const tem = !!webhooksDoTeams.endereco(cartao.id);
+      configuracao.anotar([{ oque: `Teams: ${cartao.nome}`, antes: tinha ? 'um endereço' : '—', depois: tem ? (tinha ? 'outro endereço' : 'um endereço') : '—' }], { por: eu.email });
+      console.log(`[teams] ${eu.email} ${tem ? 'salvou' : 'tirou'} o endereço do ${cartao.nome.toLowerCase()}`);
+    }
+    return json(res, 200, { cartoes: cartoes() });
+  }
+
   async function rotaDaConfiguracao(req, res, eu, caminho) {
     const acao = caminho.slice('/api/configuracao'.length);
     const leituras = ['', '/quadros', '/bases', '/historico', '/portainer', '/banco'];
@@ -4672,7 +4771,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (acao === '/trocar') return await trocarAConexao(res, eu, corpo);
       if (acao === '/voltar') return await voltarNoHistorico(res, eu, corpo);
       if (acao === '/virada') return mudarAVirada(res, eu, corpo);
-      if (corpo?.pracas === undefined && corpo?.card === undefined && corpo?.filmes === undefined && corpo?.turnos === undefined && corpo?.turnosDaArte === undefined && corpo?.teams === undefined) return json(res, 400, { erro: 'Nada veio para conferir.' });
+      if (corpo?.pracas === undefined && corpo?.card === undefined && corpo?.filmes === undefined && corpo?.turnos === undefined && corpo?.turnosDaArte === undefined && corpo?.turnosDePlantao === undefined && corpo?.teams === undefined) return json(res, 400, { erro: 'Nada veio para conferir.' });
       // os turnos (#124): sem o Trello; vindo só eles, o quadro nem é lido
       if (corpo.turnos !== undefined && !Array.isArray(corpo.turnos)) return json(res, 400, { erro: 'Os turnos vieram incompletos.' });
       const turnosNovos = corpo.turnos === undefined ? null : turnosArrumados(corpo.turnos.slice(0, 20));
@@ -4681,15 +4780,19 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (corpo.turnosDaArte !== undefined && !Array.isArray(corpo.turnosDaArte)) return json(res, 400, { erro: 'Os turnos da arte vieram incompletos.' });
       const daArteNovos = corpo.turnosDaArte === undefined ? null : turnosArrumados(corpo.turnosDaArte.slice(0, 20));
       const dosDaArte = daArteNovos && conferirTurnos(daArteNovos, turnosDaConfiguracao(configuracao.valores(), 'arte'), 'arte');
-      const comOsTurnos = { ...(turnosNovos ? { TURNOS: JSON.stringify(turnosNovos) } : {}), ...(daArteNovos ? { TURNOS_DA_ARTE: JSON.stringify(daArteNovos) } : {}) };
-      const nomesDosTurnos = [turnosNovos && 'os turnos da edição', daArteNovos && 'os turnos da arte'];
+      // os turnos de plantão da arte (#384): as mesmas regras, também sem o Trello
+      if (corpo.turnosDePlantao !== undefined && !Array.isArray(corpo.turnosDePlantao)) return json(res, 400, { erro: 'Os turnos de plantão vieram incompletos.' });
+      const dePlantaoNovos = corpo.turnosDePlantao === undefined ? null : turnosArrumados(corpo.turnosDePlantao.slice(0, 20));
+      const dosDePlantao = dePlantaoNovos && conferirTurnos(dePlantaoNovos, turnosDaConfiguracao(configuracao.valores(), 'plantao'), 'plantao');
+      const comOsTurnos = { ...(turnosNovos ? { TURNOS: JSON.stringify(turnosNovos) } : {}), ...(daArteNovos ? { TURNOS_DA_ARTE: JSON.stringify(daArteNovos) } : {}), ...(dePlantaoNovos ? { TURNOS_DE_PLANTAO_DA_ARTE: JSON.stringify(dePlantaoNovos) } : {}) };
+      const nomesDosTurnos = [turnosNovos && 'os turnos da edição', daArteNovos && 'os turnos da arte', dePlantaoNovos && 'os turnos de plantão'];
       // os horários do cartão do Teams (#135): também sem o Trello
       if (corpo.teams !== undefined && !Array.isArray(corpo.teams)) return json(res, 400, { erro: 'Os horários do cartão vieram incompletos.' });
       const horariosNovos = corpo.teams === undefined ? null : horariosArrumados(corpo.teams.slice(0, 40));
       const dosHorarios = horariosNovos && conferirHorarios(horariosNovos, horariosDaConfiguracao(configuracao.valores()));
       const semTrello = corpo.pracas === undefined && corpo.card === undefined && corpo.filmes === undefined;
       if (semTrello) {
-        const partes = [dosTurnos, dosDaArte, dosHorarios].filter(Boolean);
+        const partes = [dosTurnos, dosDaArte, dosDePlantao, dosHorarios].filter(Boolean);
         const conferencia = partes.length === 1 ? partes[0] : { ok: partes.every((c) => c.ok), itens: partes.flatMap((c) => c.itens), muda: partes.flatMap((c) => c.muda) };
         if (acao === '/conferir') return json(res, 200, conferencia);
         if (!conferencia.ok) return json(res, 422, { erro: 'A conferência não passou: nada foi salvo.', conferencia });
@@ -4711,7 +4814,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // a praça dos filmes é uma das praças que vão valer: as do pedido, quando as praças mudam junto
       const sessoes = filmesNovos && (await sessoesDoCadastro(cadastros)).sessoes;
       const dosFilmes = filmesNovos && conferirSecaoDosFilmes(env, lido.quadro, filmesNovos, { pracas: pracas ? pracas.pracas : geracao.pracas, sessoes });
-      const partes = [daPraca, doCard?.conferencia, dosFilmes, dosTurnos, dosDaArte, dosHorarios].filter(Boolean);
+      const partes = [daPraca, doCard?.conferencia, dosFilmes, dosTurnos, dosDaArte, dosDePlantao, dosHorarios].filter(Boolean);
       const conferencia = {
         ok: partes.every((c) => c.ok),
         itens: partes.flatMap((c) => c.itens),
@@ -5857,6 +5960,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (!pode(eu, 'configuracao')) return json(res, 403, { erro: 'Só administradores veem e mudam os papéis.' });
       return rotaDosPapeis(req, res, eu);
     }
+    if (caminho === '/api/configuracao/teams' || caminho === '/api/configuracao/teams/teste') return rotaDoTeams(req, res, eu, caminho);
     if (caminho === '/api/configuracao' || caminho.startsWith('/api/configuracao/')) return rotaDaConfiguracao(req, res, eu, caminho);
     if (caminho === '/api/andamento-do-projeto') {
       // o Andamento do projeto (#92), só para administradores (a mesma regra do app); ?deNovo=1 vai ao GitHub
