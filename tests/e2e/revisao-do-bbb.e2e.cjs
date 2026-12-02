@@ -115,13 +115,13 @@ async function roteiroNovo(s, id) {
   s.db.prepare('UPDATE producoes SET roteiro_id = ? WHERE claquete = ?').run(id, CLAQUETE);
 }
 
-async function abrir(navegador, s, { tema, celular, id }) {
+async function abrir(navegador, s, { tema, celular, id, email = LIA }) {
   const ctx = await navegador.newContext({
     ...(celular ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : { viewport: { width: 1440, height: 900 }, deviceScaleFactor: CAPTURAS ? 2 : 1 }),
     colorScheme: tema === 'escuro' ? 'dark' : 'light',
-    extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA },
+    extraHTTPHeaders: { 'cf-access-authenticated-user-email': email },
   });
-  await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(LIA), url: s.url }]);
+  await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(email), url: s.url }]);
   await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: VOCAB }));
   const p = await ctx.newPage();
   const erros = [];
@@ -172,6 +172,24 @@ async function conferirOTempo(p, onde, celular, nome) {
   await p.waitForTimeout(500);
   assert.ok((await secao.locator('.cu-tempo-lista .cu-tempo-item').count()) >= 10, `${onde}: aberta, a lista toda`);
   await capturar(p, `21-tempo-aberto-${nome}`, { clip: await info.boundingBox() });
+}
+
+/** #403: com CAPTURAS, a linha do tempo da revisão na visão do editor (a mesma peça; o card pede as duas visões). */
+async function oTempoDoEditor(navegador, s, { tema, celular }) {
+  const EDU = 'edu.lopes@exemplo.com';
+  const agoraIso = new Date().toISOString();
+  s.db.prepare("INSERT INTO usuarios (email, nome, visto_em, papel, papel_por, papel_em) VALUES (?, 'Edu Lopes', ?, 'editor', 'teste', ?) ON CONFLICT (email) DO UPDATE SET papel = 'editor', nome = 'Edu Lopes', visto_em = excluded.visto_em").run(EDU, agoraIso, agoraIso);
+  await fetch(`${s.api}/eu/tour`, { method: 'POST', headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': EDU } });
+  const nome = `${celular ? 'celular' : 'computador'}-${tema}`;
+  const { ctx, p } = await abrir(navegador, s, { tema, celular, id: `${ID}-${nome}`, email: EDU });
+  const info = p.locator('.info-da-revisao');
+  await info.locator('.cu-secao[data-secao="tempo-da-revisao"]').waitFor({ timeout: 15000 });
+  if (celular) await info.locator('.cu-rotulo button').first().click();
+  await info.locator('.lt-grupos .lt-item').first().waitFor({ timeout: 15000 });
+  await p.waitForTimeout(500);
+  await info.scrollIntoViewIfNeeded();
+  await capturar(p, `21-tempo-editor-${nome}`, { clip: await info.boundingBox() });
+  await ctx.close();
 }
 
 /** #371: sem a Produção (o roteiro antes do card), a linha do tempo também: o "chegou" e as versões do texto. */
@@ -599,7 +617,10 @@ async function principal() {
   const navegador = await chromium.launch();
   let falhou = false;
   try {
-    if (!process.env.SO_VOLTA) for (const celular of (process.env.SO_CELULAR ? [true] : [false, true])) for (const tema of ['claro', 'escuro']) await naRevisao(navegador, s, { tema, celular });
+    if (!process.env.SO_VOLTA) for (const celular of (process.env.SO_CELULAR ? [true] : [false, true])) for (const tema of ['claro', 'escuro']) {
+      await naRevisao(navegador, s, { tema, celular });
+      if (CAPTURAS) await oTempoDoEditor(navegador, s, { tema, celular });
+    }
     if (!process.env.SO_VOLTA && !SO_CAPTURAS) for (const celular of [false, true]) for (const tema of ['claro', 'escuro']) await semProducao(navegador, s, { tema, celular });
     if (!process.env.SO_CELULAR && !process.env.SO_VOLTA) await nosEstilos(navegador, s);
     if (!process.env.SO_CELULAR && !SO_CAPTURAS) for (const email of [LIA, CHEFE]) await aVolta(navegador, s, email);

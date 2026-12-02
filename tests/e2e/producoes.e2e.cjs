@@ -3038,7 +3038,8 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
     const unhas = await painel.evaluate((raiz) => [...raiz.querySelectorAll('*')].filter((e) => parseFloat(getComputedStyle(e).borderLeftWidth) > 1 || /inset \d{2,}px 0/.test(getComputedStyle(e).boxShadow)).map((e) => e.className));
     assert.deepEqual(unhas, [], 'nada de unha');
     const verdes = await painel.evaluate((raiz) =>
-      [...raiz.querySelectorAll('*')].filter((e) => {
+      // a BolinhaDeEstado do entregue (#403: na linha do tempo, a etapa Entregue e o "entregou") é o estado, não um check
+      [...raiz.querySelectorAll('*:not(.bolinha-estado)')].filter((e) => {
         const [r, g, b] = (getComputedStyle(e).backgroundColor.match(/\d+(\.\d+)?/g) ?? [0, 0, 0]).map(Number);
         const [cr, cg, cb] = (getComputedStyle(e).color.match(/\d+(\.\d+)?/g) ?? [0, 0, 0]).map(Number);
         return (g > r + 40 && g > b + 40) || (e.closest('.b') && cg > cr + 40 && cg > cb + 40);
@@ -4231,7 +4232,7 @@ async function aRevisaoInformativa(navegador, url, db, api, chamadasAoTrello, it
       const info = p.locator('.info-da-revisao');
       assert.match(await info.locator('.ir-status').innerText(), /no Trello/i, `${onde}: o status da Produção`);
       // (#371: no celular, a linha do tempo é a seção do card aberto, fechada, com o último evento)
-      assert.equal(await info.locator(celular ? '.ir-status + .ir-tempo-recolhe' : '.ir-status + .ir-tempo').count(), 1, `${onde}: o andamento embaixo do estado, na linha do tempo (sem evento, o "nada ainda" do card)`);
+      assert.equal(await info.locator('.ir-status + .ir-tempo-recolhe').count(), 1, `${onde}: o andamento embaixo do estado, na linha do tempo (sem evento, o "nada ainda" do card)`);
       // o redator, o editor e o designer com as bolinhas, na claquete; o balão do redator tem a troca (o palpite e a lista)
       const pessoas = p.locator('.claquete .ir-pessoas');
       assert.equal(await pessoas.locator('.cu-pessoa').count(), 3, `${onde}: o redator, o editor e o designer com as bolinhas`);
@@ -6062,7 +6063,7 @@ async function asFotosDo289(navegador, url, db) {
  * etapa (a mais nova aberta), com a bolinha na cor da pessoa, o nome e o quando à esquerda e a ação à direita; as duas
  * ações seguidas da automação dobradas em "fez 2 mudanças", que abre no clique; o toque numa pessoa filtra só ela ("só
  * Dora · todos"); o agrupar por data (Hoje, Ontem…), lembrado por pessoa (fica depois de recarregar). A designer e o
- * editor, no computador e no celular, no claro e no escuro, sem unha, sem check verde e sem vazar. Com FOTOS_295=pasta,
+ * editor, no computador, no tablet e no celular, no claro e no escuro, sem unha, sem check verde e sem vazar. Com FOTOS_295=pasta,
  * as capturas (com ANTES=1, só as capturas, do código de antes).
  */
 async function aLinhaDoTempo(navegador, url, db) {
@@ -6107,6 +6108,7 @@ async function aLinhaDoTempo(navegador, url, db) {
   });
   const TELAS = [
     ['computador', { viewport: { width: 1440, height: 900 } }],
+    ['tablet', { viewport: { width: 820, height: 1180 } }],
     ['celular', devices['iPhone 13']],
   ];
   const unhasEm = (el) => el.evaluate((raiz) => [...raiz.querySelectorAll('*')].filter((e) => { const c = getComputedStyle(e); return parseFloat(c.borderLeftWidth) > 1 || /inset \d{2,}px 0/.test(c.boxShadow) || parseFloat(c.borderInlineStartWidth) > 1; }).map((e) => e.className));
@@ -6224,7 +6226,7 @@ async function aLinhaDoTempo(navegador, url, db) {
         }
         await ctx.close();
       }
-  if (PASTA) for (const estado of ['recolhida', 'aberta']) for (const tela of ['computador', 'celular']) for (const tema of ['claro', 'escuro']) await ladoALado(navegador, PASTA, `${tela}-${tema}-${estado}`, [`designer-${tela}-${tema}-${estado}`, `editor-${tela}-${tema}-${estado}`]);
+  if (PASTA) for (const estado of ['recolhida', 'aberta']) for (const tela of ['computador', 'tablet', 'celular']) for (const tema of ['claro', 'escuro']) await ladoALado(navegador, PASTA, `${tela}-${tema}-${estado}`, [`designer-${tela}-${tema}-${estado}`, `editor-${tela}-${tema}-${estado}`]);
   if (!ANTES) console.log('ok: a linha do tempo do card aberto (#295, #403): recolhida de início com só a última ação; aberta, a conta, a faixa de quem mexeu, os grupos por etapa e por data (lembrado), o filtro por pessoa e a dobra da automação; designer e editor, computador e celular, claro e escuro');
 }
 
