@@ -72,6 +72,7 @@ import { pracaNaRevisao } from '../modelo/pracaDaRevisao';
 import { useSugestoesDaRevisao, type RastroDaRevisao } from './sugestoesDaRevisao';
 import { novoRastro } from '../editor/sugestoes';
 import { MinimapaDoRoteiro } from './MinimapaDoRoteiro';
+import { trocarAFolha } from './trocaDaFolha';
 import { ArtesMudadas, redecorarArtesMudadas } from '../editor/artesMudadas';
 import { useArtesMudadas } from './useArtesMudadas';
 
@@ -453,8 +454,10 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   if (noOriginal) originalAberto.current = true;
   // a folha do texto (#257): a única ou as páginas A4, por pessoa
   const [folhaDoTexto, setFolhaDoTexto] = useState<FolhaDoRoteiro>(escolhaDaFolha);
+  // #393: a coluna se corta e se separa nas páginas (e as páginas se juntam na coluna), com o bloco à vista no lugar
   const escolherAFolha = (f: FolhaDoRoteiro) => {
-    setFolhaDoTexto(f);
+    if (f === folhaDoTexto) return;
+    trocarAFolha(folhaRef.current, f === 'a4' ? 'separar' : 'juntar', () => flushSync(() => setFolhaDoTexto(f)));
     void lembrarFolha(f);
   };
   const folhaRef = useRef<HTMLElement>(null);
@@ -2113,8 +2116,9 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
               </div>
             </div>
             <svg ref={camadaDoTexto} className="camada-riscos camada-do-texto" aria-hidden="true" />
-            {/* o minimapa (#257), à esquerda da folha (#279): só no computador e com o texto à vista */}
-            {!celular && editor && !noOriginal && <MinimapaDoRoteiro corpo={corpoDoTexto} pendentes={pendentesDoMapa} versao={docVersao} />}
+            {/* o minimapa (#257), à esquerda da folha (#279): só no computador e com o texto à vista (#393: no Original, sai
+                deslizando para a lateral e volta do mesmo jeito) */}
+            {!celular && editor && <MinimapaDoRoteiro corpo={corpoDoTexto} pendentes={pendentesDoMapa} versao={docVersao} visivel={!noOriginal} />}
             {/* no original, só as páginas do Word (ou do PDF), na largura da coluna, sem a folha de trás (#306) */}
             {temOriginal && originalAberto.current && (
               <div {...vagaDaVista('original')}>

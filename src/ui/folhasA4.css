@@ -11,3 +11,8 @@
 /* o seletor da folha (Coluna | Página), no canto da folha, do tamanho do Marcações | Original */
 .folha-do-texto button { height: 26px; padding: 0 10px; font-size: 12.5px; }
 @media (max-width: 600px) { .pagina.editor .folha-do-texto button { height: 38px; } }
+/* A troca Coluna ⇄ Página (#393): o tracejado do corte onde a página termina (como o de tesoura), na largura do papel,
+   sem encostar nas bordas; na volta, a coluna fica sem o papel dela enquanto as páginas de antes (a cópia) se juntam */
+.corte-da-folha { position: absolute; left: 14px; right: 14px; height: 0; border-top: 1.5px dashed var(--tinta3); opacity: 0; pointer-events: none; }
+.pagina.editor .folha.trocando-folha, .folha.trocando-folha { background: none; border-color: transparent; box-shadow: none; isolation: isolate; }
+@media (prefers-reduced-motion: reduce) { .corte-da-folha, .folhas-a4-copia { display: none; } }

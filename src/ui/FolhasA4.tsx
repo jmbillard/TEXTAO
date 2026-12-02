@@ -4,6 +4,7 @@ import { blocosDoTexto, CHAVE_DAS_FOLHAS, pluginDasFolhas, porAsQuebras, quebras
 import { medidasDoA4, paginasAte, quebrasDasFolhas, type FolhaDoRoteiro, type MedidasDasPaginas } from '../modelo/folhaDoRoteiro';
 import { SeletorComIcones } from './IconeDoSeletor';
 import { Icone } from './icones';
+import { trocandoAFolha } from './trocaDaFolha';
 import './folhasA4.css';
 
 /* As páginas A4 no editor do roteiro (#257): com `ligado`, mede a altura dos blocos do texto e põe os vãos das quebras
@@ -33,10 +34,16 @@ export function useFolhasA4({ editor, folha, ligado, versao }: { editor: Editor 
     };
   }, [editor]);
 
-  const medir = useCallback(() => {
+  /** `agora`: as páginas valem já (a troca Coluna ⇄ Página, #393, mede o lugar final de tudo logo depois dela). */
+  const medir = useCallback((agora = false) => {
     const a = folha.current;
     if (!editor || editor.isDestroyed || !a || !CHAVE_DAS_FOLHAS.getState(editor.view.state)) return;
     const view = editor.view;
+    // #393: no meio da troca Coluna ⇄ Página o texto está deslocado: mede de novo quando ela acabar
+    if (!agora && trocandoAFolha()) {
+      window.setTimeout(() => medir(), PAUSA_MS);
+      return;
+    }
     const antes = quebrasAgora(view);
     if (!ligadoAgora.current) {
       if (antes.length) {
@@ -65,24 +72,26 @@ export function useFolhasA4({ editor, folha, ligado, versao }: { editor: Editor 
       porAsQuebras(view, novas);
     }
     // as páginas cobrem tudo o que está na folha (o cabeçalho, o texto com os vãos, o fim e a decupagem)
-    requestAnimationFrame(() => {
+    const contar = () => {
       if (!ligadoAgora.current) return;
       // (só os elementos de HTML: a camada dos riscos é um <svg>, sem offsetTop)
       const fundo = [...a.children].filter((c): c is HTMLElement => c instanceof HTMLElement && !c.classList.contains('folhas-a4-fundo') && !c.classList.contains('minimapa-trilho'));
       const fim = Math.max(0, ...fundo.map((c) => c.offsetTop + c.offsetHeight));
       const n = paginasAte(fim, m);
       setPaginas((x) => (x && x.n === n && x.altura === m.altura && x.margem === m.margem ? x : { ...m, n }));
-    });
+    };
+    if (agora) contar();
+    else requestAnimationFrame(contar);
   }, [editor, folha]);
 
-  // ligar e desligar: na hora
+  // ligar e desligar: na hora, com as páginas no mesmo quadro (a troca anima do lugar final, #393)
   useLayoutEffect(() => {
-    medir();
+    medir(true);
   }, [ligado, medir]);
   // o texto mudou: depois da pausa
   useEffect(() => {
     if (!ligado) return;
-    const t = setTimeout(medir, PAUSA_MS);
+    const t = setTimeout(() => medir(), PAUSA_MS);
     return () => clearTimeout(t);
   }, [versao, ligado, medir]);
   // a largura mudou, o texto de outra pessoa chegou (a altura), as fontes chegaram: depois da pausa
@@ -95,7 +104,7 @@ export function useFolhasA4({ editor, folha, ligado, versao }: { editor: Editor 
     let altura = texto?.offsetHeight ?? 0;
     const depois = () => {
       clearTimeout(espera);
-      espera = window.setTimeout(medir, PAUSA_MS);
+      espera = window.setTimeout(() => medir(), PAUSA_MS);
     };
     const ro =
       typeof ResizeObserver === 'undefined'
