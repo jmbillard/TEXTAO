@@ -327,7 +327,8 @@ async function principal() {
   const env = { CADASTRO_ADMINS: CHEFE, ...TEABLE_FALSO, ...PG };
   const cadastros = criarCadastros(env, { buscar: teable });
   const s = await subir({ teable, pg: teable.abrirPg, trello, cadastros, env });
-  assert.equal((await como(s, CHEFE)('/producoes/recarregar', { method: 'POST' })).status, 200, 'a carga das Produções');
+  // a carga das Produções: a da subida, com o PROMeiro vazio (#375: o recarregar só roda assim)
+  await s.app.releituraPronta;
   for (const email of [CHEFE, LIA, EDU]) await como(s, email)('/eu/tour', { method: 'POST' });
   s.db.prepare("INSERT INTO usuarios (email, nome, visto_em, papel, papel_por, papel_em) VALUES (?, 'Edu Lopes', '', 'editor', 'teste', ?) ON CONFLICT (email) DO UPDATE SET papel = 'editor'").run(EDU, new Date().toISOString());
   const navegador = await chromium.launch();

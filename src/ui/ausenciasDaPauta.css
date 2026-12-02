@@ -27,7 +27,7 @@
   letter-spacing: 0;
 }
 .aus-ninguem { font-size: 13px; color: var(--tinta3); }
-.aus-fora, .aus-ja ul {
+.aus-ausentes, .aus-ja ul {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -35,7 +35,7 @@
   padding: 0;
   list-style: none;
 }
-.aus-fora { flex-direction: column; }
+.aus-ausentes { flex-direction: column; }
 .aus-pessoa {
   display: flex;
   align-items: flex-start;

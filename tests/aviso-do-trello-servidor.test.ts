@@ -12,8 +12,8 @@ import { TEABLE_FALSO, teableFalso } from './fixtures/teable-falso.mjs';
 /* O Trello avisa o PROMeiro direto (#87): a rota do aviso é pública (fora do Cloudflare Access), e só o aviso assinado
    com o segredo da aplicação do Trello é aceito. Card novo vira Produção, mudar de lista muda a etapa, arquivar
    arquiva; o mesmo aviso duas vezes não duplica. O PROMeiro registra o webhook no quadro (e re-registra se o Trello
-   desligou). Desligado por padrão (ADR 0006: por enquanto o PROMeiro só escreve no Trello e lê do Teable): estes
-   testes ligam com TRELLO_AVISO=1, e os do fim conferem que, sem ele, nada é lido do Trello e a rota não existe.
+   desligou). Ligado por padrão (#375, ADR 0006): os do fim conferem que, sem a variável, ele está ligado e que, com o
+   valor que desliga (TRELLO_AVISO=0), nada é lido do Trello e a rota não existe.
    Trello e Teable de mentira: ids, nomes e segredos inventados. */
 
 const CHEFE = 'chefe@empresa.com';
@@ -262,16 +262,16 @@ describe('a rota do aviso do Trello', () => {
     expect((await avisar('não é um aviso')).status).toBe(200);
   });
 
-  it('a carga do Teable depois do card novo fica na mesma Produção (não duplica pelo card)', async () => {
+  it('depois do card novo, o recarregar do Teable é recusado (#375: só com o PROMeiro vazio) e a Produção fica a do aviso', async () => {
     const linhas: { id: string; fields: Record<string, unknown> }[] = [];
     const { avisar, doCard, chefe } = await comServidor({ producaoDaArte: linhas });
     await avisar(criado('cardQuatro'));
     const [antes] = await doCard('cardQuatro');
     linhas.push({ id: 'recQuatro', fields: { card_ID: 'cardQuatro', claquete: 'Show da Noite 20/11 SP', designers: '["Designer Um"]', data_entrada: '2026-11-26T12:41:00.000Z' } });
-    expect((await chefe('/api/producoes/recarregar', { method: 'POST' })).status).toBe(200);
+    expect((await chefe('/api/producoes/recarregar', { method: 'POST' })).status).toBe(409);
     const depois = await doCard('cardQuatro');
     expect(depois).toHaveLength(1);
-    expect(depois[0]).toMatchObject({ id: antes.id, teableRegistro: 'recQuatro', etapa: 'produzindo' });
+    expect(depois[0]).toMatchObject({ id: antes.id });
     expect(depois[0].eventos.map((e) => e.tipo)).toEqual(['criada']);
   });
 });
@@ -534,8 +534,9 @@ describe('a rota da linha do tempo', () => {
 
   it('a Produção da carga, sem eventos, vem com o estado de agora e a lista vazia', async () => {
     const producaoDaArte = [{ id: 'recSemEventos', fields: { card_ID: 'cardDaCarga', claquete: 'Festa na Praça 19/11', designers: '["Designer Dois"]', data_entrada: '2026-11-20T12:00:00.000Z', data_entrega: '2026-11-21T18:20:00.000Z', entregue: true, artes: 'HOJE\nAMANHÃ', artes_quantidade: 2 } }];
-    const { base, chefe } = await comServidor({ producaoDaArte });
-    expect((await chefe('/api/producoes/recarregar', { method: 'POST' })).status).toBe(200);
+    const { app, base } = await comServidor({ producaoDaArte });
+    // a carga da subida (o PROMeiro vazio)
+    await app.releituraPronta;
     const l = (await (await ana(base)('/api/linha-do-tempo?card=cardDaCarga')).json()) as Linha;
     expect(l).toMatchObject({ producao: { claquete: 'Festa na Praça 19/11', etapa: 'entregue', entradaEm: '2026-11-20T12:00:00.000Z', entregaEm: '2026-11-21T18:20:00.000Z', artes: ['HOJE', 'AMANHÃ'], artesQuantidade: 2 }, eventos: [] });
   });
@@ -548,11 +549,18 @@ describe('a rota da linha do tempo', () => {
   });
 });
 
-describe('desligado por padrão (ADR 0006: o PROMeiro só escreve no Trello; lê do Teable)', () => {
+describe('ligado por padrão (#375); desliga só com o valor que desliga', () => {
   const { TRELLO_AVISO: _ligado, ...semAviso } = ENV;
 
-  it('sem TRELLO_AVISO, a rota não existe (404, também no HEAD), nenhum webhook é registrado e nada do quadro é lido', async () => {
-    const { app, base, falso, avisar } = await comServidor({ env: semAviso, acoes: [{ id: 'acao1', type: 'createCard', date: '2026-11-26T12:00:00.000Z' }] });
+  it('sem TRELLO_AVISO, o aviso está ligado: a rota responde e o webhook é registrado', async () => {
+    const { app, base, falso } = await comServidor({ env: semAviso });
+    expect((await fetch(base + ROTA, { method: 'HEAD' })).status).toBe(200);
+    expect(await app.garantirOAviso()).not.toBeNull();
+    expect(falso.webhooks.some((w) => w.callbackURL === CALLBACK)).toBe(true);
+  });
+
+  it.each(['0', 'não', 'nao', 'false', 'desligado', ' Desligado '])('com TRELLO_AVISO=%s, desligado: a rota não existe (404, também no HEAD), nenhum webhook é registrado e nada do quadro é lido', async (valor) => {
+    const { app, base, falso, avisar } = await comServidor({ env: { ...semAviso, TRELLO_AVISO: valor }, acoes: [{ id: 'acao1', type: 'createCard', date: '2026-11-26T12:00:00.000Z' }] });
     expect((await fetch(base + ROTA, { method: 'HEAD' })).status).toBe(404);
     expect((await avisar({ action: { id: 'acao2', type: 'createCard' } })).status).toBe(404);
     expect(await app.garantirOAviso()).toBeNull();
@@ -560,11 +568,5 @@ describe('desligado por padrão (ADR 0006: o PROMeiro só escreve no Trello; lê
     // nenhum pedido ao Trello: nem os webhooks do token, nem as ações e os campos do quadro, nem os membros
     expect(falso.pedidos).toEqual([]);
     expect(falso.webhooks).toEqual([]);
-  });
-
-  it('com TRELLO_AVISO=0 (ou qualquer coisa que não seja 1, sim, true, ligado), também desligado', async () => {
-    const { base, falso } = await comServidor({ env: { ...semAviso, TRELLO_AVISO: '0' } });
-    expect((await fetch(base + ROTA, { method: 'HEAD' })).status).toBe(404);
-    expect(falso.pedidos).toEqual([]);
   });
 });

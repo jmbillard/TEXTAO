@@ -51,7 +51,7 @@ import { useColunaQueCabe } from './colunaQueCabe';
    grade. Os dois são gravados com o rascunho e, publicados, aparecem na Pauta como os avisos de hoje.
    A coluna lateral (#126, a alternativa B do protótipo): ao lado da grade (em cima, no tablet em pé; embaixo, no
    celular), as caixas "Das Produções" (as claquetes que dá para escolher, #199), "Para distribuir", "N de fora" (o que o
-   Teable tem no dia e a Pauta não mostra), "Sem escala" (quem não está em nenhuma posição nem fora) e "Fora" (as
+   Teable tem no dia e a Pauta não mostra), "Sem escala" (quem não está em nenhuma posição nem ausente) e "Ausentes" (as
    ausências do dia). A claquete das Produções arrasta para um editor ou para "Para distribuir", tem o "+" e o "Pôr em…". Arrasta-se a claquete da lista para uma posição, a demanda de uma
    posição para outra (ou de volta para a lista) e a pessoa para uma posição ou para um turno (uma posição nova); no
    celular e pelo teclado, o "Mover para…" e o "Escalar na…". Cada uma dessas ações vai ao servidor, que grava o dia;
@@ -135,11 +135,11 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
   const [busca, setBusca] = useBuscaDaTela();
   const [publicando, setPublicando] = useState(false);
   const [erroAoPublicar, setErroAoPublicar] = useState('');
-  // a coluna lateral (#126): quem está fora (da caixa "Fora"), com o dia dessa leitura, e o erro da última ação dela
+  // a coluna lateral (#126): quem está fora (da caixa "Ausentes"), com o dia dessa leitura, e o erro da última ação dela
   const [fora, setFora] = useState<{ dia: string; nomes: string[] } | null>(null);
   const avisarFora = useCallback((dia: string, nomes: string[]) => setFora({ dia, nomes }), []);
   const [erroDaColuna, setErroDaColuna] = useState('');
-  // colar da planilha (#130): o diálogo aberto, o que foi aplicado e a releitura da caixa "Fora" depois de marcar
+  // colar da planilha (#130): o diálogo aberto, o que foi aplicado e a releitura da caixa "Ausentes" depois de marcar
   const [colando, setColando] = useState(false);
   const [colado, setColado] = useState('');
   const [leituraDoFora, setLeituraDoFora] = useState(0);
@@ -161,7 +161,7 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
   const emCurso = useRef<Promise<void> | null>(null);
   const base = useRef<BaseDoDia | null>(null);
   const pagina = useRef<HTMLElement>(null);
-  // a caixa "Fora" lê de novo quando a sala avisa que o dia mudou (#131)
+  // a caixa "Ausentes" lê de novo quando a sala avisa que o dia mudou (#131)
   const [releitura, setReleitura] = useState(0);
 
   /**
@@ -573,7 +573,7 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
     else if (listaDoDia.some((x) => x.id === id)) void levar(id, de.posicao, de.antesDe);
     else void mover(id, de.posicao, de.antesDe);
   };
-  // só com o "Fora" deste dia lido: antes disso, quem está fora apareceria como sem escala (e daria para escalar)
+  // só com o "Ausentes" deste dia lido: antes disso, quem está fora apareceria como sem escala (e daria para escalar)
   const foraNoDia = dados && fora?.dia === dados.dia ? fora.nomes : null;
   const pessoasSemEscala = foraNoDia && semEscala(editores, posicoes, foraNoDia);
   // o Distribuir (#151) só serve com alguém escalado (e não fora) para receber
@@ -798,7 +798,7 @@ export function MontarPauta({ dia, irPara, voltar, pessoa, topo }: Props) {
           )}
           {colando && <ColarDaPlanilha dados={atual} posicoes={posicoes} jaFora={foraNoDia ?? []} novoId={novoId} fechar={() => setColando(false)} aplicar={aplicarOColado} />}
           <div ref={corpo} className={`montar-corpo${arrastado ? ` arrastando-${arrastado.tipo}` : ''}`}>
-          {/* a coluna lateral (#126): para distribuir, sem escala e fora (as ausências, #128) */}
+          {/* a coluna lateral (#126): para distribuir, sem escala e ausentes (as ausências, #128) */}
           <aside ref={coluna} className="montar-coluna" aria-label="Coluna lateral">
             {erroDaColuna && (
               <p className="aus-erro" role="alert">

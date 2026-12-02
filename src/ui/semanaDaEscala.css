@@ -1,6 +1,6 @@
 /* A semana da escala (#224, #320): o calendário curto pessoa × dia, com as setas, o período que conta e o "voltar para
    hoje". A escala da arte da Configuração e a escala da equipe do Hoje usam a mesma peça (SemanaDaEscala.tsx). A
-   exceção (a troca, o plantão) e quem está fora vão no fundo levemente tingido e na etiqueta; nunca numa faixa na borda.
+   exceção (a troca, o plantão) e quem está ausente vão no fundo levemente tingido e na etiqueta; nunca numa faixa na borda.
    A grade rola de lado por dentro do raio (o recuo do raio na rolagem). */
 .cfg-arte-semana { display: grid; gap: 8px; min-width: 0; }
 .cfg-arte-nav { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
@@ -33,8 +33,8 @@
 .cfg-arte-nada { color: var(--tinta3); opacity: 0.6; }
 /* a exceção vai no fundo levemente tingido e na etiqueta; nunca numa faixa na borda */
 .cfg-arte-celula.excecao { background: color-mix(in srgb, var(--ultra-suave) 55%, transparent); }
-.cfg-arte-celula.fora { background: color-mix(in srgb, var(--falta) 9%, transparent); }
-.cfg-arte-celula.fora b { color: var(--falta); font-weight: 600; }
+.cfg-arte-celula.ausente { background: color-mix(in srgb, var(--falta) 9%, transparent); }
+.cfg-arte-celula.ausente b { color: var(--falta); font-weight: 600; }
 .cfg-arte-marca { align-self: flex-start; padding: 1px 6px; border-radius: 99px; background: var(--ultra-suave); color: var(--ultra-tinta); font: 600 10px var(--sans); letter-spacing: 0.06em; text-transform: uppercase; }
 .cfg-arte-bolinha { margin-top: 3px; }
 /* você, em destaque (#320): a linha no fundo levemente tingido e o nome na cor de destaque */

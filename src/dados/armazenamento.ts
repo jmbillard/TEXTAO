@@ -2469,3 +2469,19 @@ export const ligarEspelhoDosFilmes = (nomes: Partial<Record<CampoDoEspelho, stri
 export const conferirPosteresDoPacote = (recs: string[]) => pedir<{ jaTem: string[]; invalidos: string[] }>('/api/filmes/posteres/conferir', { method: 'POST', body: JSON.stringify({ recs }) });
 export const gravarPosteresDoPacote = (posteres: { rec: string; mime: string; dados: string }[]) =>
   pedir<{ gravados: string[]; recusados: { rec: string; motivo: string }[] }>('/api/filmes/posteres', { method: 'POST', body: JSON.stringify({ posteres }) });
+
+/* ---------- a carga das Produções (#86, #375) ---------- */
+
+/** A contagem das Produções, para a carga na Configuração › Sistema: o recarregar só roda com o PROMeiro vazio. */
+export interface ContagemDasProducoes {
+  /** a produção da arte do Teable está configurada? */
+  ligado: boolean;
+  carregando: boolean;
+  total: number;
+  /** o servidor aceita o recarregar agora (o PROMeiro vazio e a produção da arte configurada)? */
+  podeRecarregar: boolean;
+  ultimaCarga: { linhas: number; novas: number; atualizadas?: number } | null;
+}
+export const lerContagemDasProducoes = () => pedir<ContagemDasProducoes>('/api/producoes');
+/** A carga do Teable (começar do zero). Com Produções guardadas, o servidor recusa (409) e diz por quê. */
+export const recarregarAsProducoes = () => pedir<{ linhas: number; novas: number }>('/api/producoes/recarregar', { method: 'POST' });

@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { lerBasesDoTeable, lerQuadrosDoTrello, trocarConexao, type ConexoesDaConfiguracao, type SecoesDaConfiguracao } from '../dados/armazenamento';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { TABELAS_DO_TEABLE } from '../modelo/tabelasDoTeable';
 import { ChaveDaVirada } from './ViradaDaConfiguracao';
+import { CargaDasProducoes, resumoDaCarga } from './CargaDasProducoes';
+import type { ContagemDasProducoes } from '../dados/armazenamento';
 import { SenhaDaRede } from './SenhaDaRede';
 import { EstadoDoBanco, TamanhosDoBancoNaTela, resumoDoBanco } from './BancoDaConfiguracao';
 import { Icone } from './icones';
@@ -261,6 +263,23 @@ function AndamentoCurto({ abrir }: { abrir: () => void }) {
   );
 }
 
+/** A carga das Produções (#375): começar do zero pelo Teable, só com o PROMeiro vazio. */
+function ProducoesCurto({ podeMudar }: { podeMudar: boolean }) {
+  const [estado, setEstado] = useState<{ c: ContagemDasProducoes | null; falha: string }>({ c: null, falha: '' });
+  const mudou = useCallback((c: ContagemDasProducoes | null, falha: string) => setEstado((e) => ({ c: c ?? e.c, falha })), []);
+  return (
+    <SecaoCurta
+      id="producoes"
+      titulo="Carga das Produções"
+      ajuda="A carga lê a produção da arte inteira do Teable e faz uma Produção por linha. Serve só para começar do zero: com Produções guardadas, quem as mantém em dia é o aviso do Trello, e a carga não roda."
+      cor={estado.c && !estado.c.ligado ? 'falta' : 'ok'}
+      resumo={resumoDaCarga(estado.c, estado.falha)}
+    >
+      <CargaDasProducoes mudou={mudou} podeMudar={podeMudar} />
+    </SecaoCurta>
+  );
+}
+
 /** "Pode apagar do Portainer" (#79) em três números; "Abrir" leva à página inteira. */
 function PortainerEmNumeros({ abrir }: { abrir: () => void }) {
   const [lista, setLista] = useState<ListaDoPortainer | null>(null);
@@ -358,6 +377,7 @@ export function PaginaDoSistema({ e, resumo, celular, historico, portainer, anda
         portainer: ve('pode apagar do portainer variáveis'),
         senha: ve('senha da rede local'),
         andamento: ve('andamento meta etapas critérios de saída github'),
+        producoes: ve('carga das produções teable recarregar começar do zero'),
       }
     : null;
   return (
@@ -396,6 +416,7 @@ export function PaginaDoSistema({ e, resumo, celular, historico, portainer, anda
             </section>
           )}
           {vistas.andamento && <AndamentoCurto abrir={andamento} />}
+          {vistas.producoes && <ProducoesCurto podeMudar={!celular} />}
           {vistas.portainer && <PortainerEmNumeros abrir={portainer} />}
           {vistas.senha && (
             <SecaoCurta id="senha" titulo="Senha da rede local" ajuda="A sua senha para entrar pelo IP ou pelo nome da máquina, sem o Cloudflare Access. O servidor guarda só o hash." cor="ok" resumo="só para o acesso pela rede">

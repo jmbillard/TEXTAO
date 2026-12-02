@@ -197,7 +197,8 @@ async function principal() {
   const s = await subir({ teable, pg: teable.abrirPg, trello, cadastros: (env) => criarCadastros(env, { buscar: teable }), env: { CADASTRO_ADMINS: CHEFE, ...TEABLE_FALSO, ...PG, TRELLO_LISTA_SP: 'entradaSP', TRELLO_SAIDA_SP: 'saidaSP' } });
   await s.app.pessoasProntas;
   const h = { 'cf-access-authenticated-user-email': CHEFE, 'content-type': 'application/json' };
-  await fetch(`${s.api}/producoes/recarregar`, { method: 'POST', headers: h });
+  // a carga das Produções: a da subida, com o PROMeiro vazio (#375: o recarregar só roda assim)
+  await s.app.releituraPronta;
   await fetch(`${s.api}/eu/tour`, { method: 'POST', headers: h });
   const navegador = await chromium.launch();
   const computador = { viewport: { width: 1440, height: 900 }, colorScheme: 'light' };

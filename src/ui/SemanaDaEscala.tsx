@@ -13,12 +13,12 @@ import './semanaDaEscala.css';
    semana que anda como a da Pauta (as setas, o gesto de lado, o período que conta e o "voltar para hoje"). Uma peça só
    para a escala da arte da Configuração (com o balão da célula, para quem muda) e para a escala da equipe por cima do
    Hoje (só consulta, com você em destaque). Cada célula: a etiqueta da exceção (a troca, o plantão), o turno ou o motivo
-   de não estar, as horas, e a bolinha da falta em quem está fora; o fundo levemente tingido na exceção e em quem está
-   fora, nunca uma faixa na borda. */
+   de não estar, as horas, e a bolinha da falta em quem está ausente; o fundo levemente tingido na exceção e em quem está
+   ausente, nunca uma faixa na borda. */
 
-/** O estado da célula: trabalha no de sempre, numa exceção (a troca, o plantão), fora (folga marcada, férias,
+/** O estado da célula: trabalha no de sempre, numa exceção (a troca, o plantão), ausente (folga marcada, férias,
     ausência) ou livre (o dia fora do padrão, ou sem escala). */
-export type EstadoDaCelula = 'trabalha' | 'excecao' | 'fora' | 'livre';
+export type EstadoDaCelula = 'trabalha' | 'excecao' | 'ausente' | 'livre';
 
 /** Uma célula da semana, já escrita: o título (o turno, ou o motivo), as horas embaixo, a etiqueta e o rótulo para o
     leitor de tela. Com `abrir`, a célula é um botão (o balão da célula, de quem muda). */
@@ -113,7 +113,7 @@ export function SemanaDaEscala({ segunda, hoje, irPara, linhasDe, rotulo, titulo
                     {cel.marca && <span className="cfg-arte-marca">{cel.marca}</span>}
                     {cel.titulo ? <b>{cel.titulo}</b> : <span className="cfg-arte-nada">—</span>}
                     {cel.sub && <small>{cel.sub}</small>}
-                    {cel.estado === 'fora' && <BolinhaDeEstado estado="falta" className="cfg-arte-bolinha" />}
+                    {cel.estado === 'ausente' && <BolinhaDeEstado estado="falta" className="cfg-arte-bolinha" />}
                   </span>
                 );
                 return (

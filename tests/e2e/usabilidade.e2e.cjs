@@ -92,7 +92,11 @@ async function montar() {
   for (const e of [LIA, BRUNO, RITA]) await fetch(`${s.api}/eu/tour`, { method: 'POST', headers: h(e) });
   const papel = (email, nome, p) => fetch(`${s.api}/configuracao/pessoas`, { method: 'POST', headers: h(CHEFE), body: JSON.stringify({ acao: 'papel', email, nome, papel: p }) }).then((r) => r.status);
   assert.deepEqual([await papel(LIA, 'Lia Moraes', 'designer'), await papel(BRUNO, 'Bruno Teixeira', 'editor'), await papel(RITA, 'Rita Sousa', 'redator'), await papel(BIA, 'Bia Campos', 'produtor-edicao')], [200, 200, 200, 200]);
-  assert.equal((await fetch(`${s.api}/producoes/recarregar`, { method: 'POST', headers: h(CHEFE) })).status, 200);
+  // a carga das Produções depois das pessoas e dos papéis, como antes: começar do zero (#375: o recarregar só roda
+  // com o PROMeiro vazio; a carga da subida veio antes deles)
+  await s.app.releituraPronta;
+  s.db.prepare('DELETE FROM producoes').run();
+  assert.equal((await fetch(`${s.api}/producoes/recarregar`, { method: 'POST', headers: h(CHEFE) })).status, 200, 'a carga das Produções');
   // a Lia deixou o SP recolhido: é lá que está o card dela
   assert.equal((await fetch(`${s.api}/eu/preferencias`, { method: 'PUT', headers: h(LIA), body: JSON.stringify({ 'producoes.recolhidos': ['SP'] }) })).status, 200);
   return s;

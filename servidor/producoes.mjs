@@ -12,11 +12,10 @@
  * atualiza, não duplica, e a Produção guarda o seu id. Roda na subida, quando não há nenhuma Produção, e quando um
  * administrador pede "recarregar". As Produções carregadas entram com o estado de agora, sem eventos passados.
  *
- * A releitura (ADR 0006: por enquanto o PROMeiro só ESCREVE no Trello; lê do Teable) mantém em dia: de minuto em
- * minuto, o servidor relê as linhas da produção da arte que o Teable mudou desde a última vez (__last_modified_time) e
+ * A releitura (só com o aviso do Trello desligado, TRELLO_AVISO=0; #375) mantém em dia: de minuto em minuto, o servidor relê as linhas da produção da arte que o Teable mudou desde a última vez (__last_modified_time) e
  * passa cada uma por `reler`: a linha nova vira Produção ("criada"), e o que mudou na que já existe vira evento
  * (src/modelo/eventosDoTeable.ts) e muda a Produção. A chave do evento (registro + tipo + campo + valor + quando) não
- * repete. O aviso do Trello (#87, #88) fica desligado por padrão (TRELLO_AVISO).
+ * repete. O aviso do Trello (#87, #88) fica ligado por padrão (#375): ligado, ele é a fonte, e a releitura não roda.
  *
  * Os eventos (#87) são a memória da Produção: o que o aviso do Trello disse que aconteceu (criada, mudou de etapa,
  * arquivada, desarquivada), com quem e quando (a data da ação no Trello) e o id da ação do Trello, único: o mesmo
