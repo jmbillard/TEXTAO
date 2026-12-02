@@ -1,0 +1,23 @@
+/* As versões da claquete na Pauta (#407): uma letra por versão. Montada: o fundo levemente tingido do --ok (a editada);
+   falta: só o contorno fino. A bolinha antes da letra é a arte daquela versão. Sem faixa na borda e sem ✓. */
+.versoes-da-claquete { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; padding: 0 12px 9px 24px; }
+.pauta-item.compacta .versoes-da-claquete { padding: 1px 4px 5px 15px; }
+.versao-da-claquete {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 26px; height: 20px; padding: 0 7px;
+  border: 1px solid var(--regua-forte); border-radius: 10px; background: transparent;
+  font: 600 11px/1 var(--mono, ui-monospace, monospace); letter-spacing: 0.02em; color: var(--tinta2);
+  transition: background-color 0.2s var(--suave), border-color 0.2s var(--suave), color 0.2s var(--suave), transform 0.12s var(--suave);
+}
+.versao-da-claquete .bolinha-estado { width: 5px; height: 5px; }
+.versao-da-claquete[data-montada='true'] { border-color: color-mix(in srgb, var(--ok) 30%, transparent); background: color-mix(in srgb, var(--ok) 15%, transparent); color: var(--tinta); }
+button.versao-da-claquete { cursor: pointer; }
+button.versao-da-claquete:hover { border-color: var(--tinta3); }
+button.versao-da-claquete[data-montada='true']:hover { border-color: color-mix(in srgb, var(--ok) 55%, transparent); }
+button.versao-da-claquete:active { transform: scale(0.94); }
+button.versao-da-claquete:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
+.versoes-falta { min-width: 0; overflow-wrap: anywhere; font: italic 400 11px/1.35 var(--sans); color: var(--tinta3); }
+@media (max-width: 700px) {
+  /* o dedo: a letra maior */
+  .versao-da-claquete { min-width: 32px; height: 26px; border-radius: 13px; font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .versao-da-claquete { transition: none; } button.versao-da-claquete:active { transform: none; } }

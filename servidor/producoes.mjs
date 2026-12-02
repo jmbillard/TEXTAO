@@ -51,6 +51,7 @@ import { fogoNoNivel } from './artes.mjs';
 import { ehAlta, lerAjuste, prioridadeQueVale } from '../src/modelo/prioridade.ts';
 import { lerAjusteDosCaminhos } from '../src/modelo/caminhosDoCard.ts';
 import { ehAlteracao } from '../src/modelo/alteracoes.ts';
+import { artesPorVersao } from '../src/modelo/transformacoes.ts';
 
 export function criarTabelaDasProducoes(db) {
   db.exec(`CREATE TABLE IF NOT EXISTS producoes (
@@ -1940,15 +1941,20 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
    * @param atracaoDaClaquete (claquete) => nome, ou ''
    */
   function naPauta(desde, atracaoDaClaquete = () => '') {
+    const hoje = hojeEmSaoPaulo();
     return q.daPauta.all(desde).map((l) => {
       const atracao = atracaoDaLinha(l, atracaoDaClaquete);
+      const feitas = artesFeitas({ artes: artesQueValem(l), artesMarcadas: lista(l.artes_marcadas), etapa: l.etapa });
+      // as artes de cada versão (#407): a arte que diz a versão ("…HOJE" é a H), pronta ou não
+      const porVersao = artesPorVersao(feitas, l.claquete, hoje, l.etapa);
       return {
         id: l.id,
         claquete: l.claquete,
         praca: l.praca ?? '',
         etapa: l.etapa,
         artes: artesAProduzir(l),
-        prontas: artesFeitas({ artes: artesQueValem(l), artesMarcadas: lista(l.artes_marcadas), etapa: l.etapa }).filter((a) => a.feita).length,
+        prontas: feitas.filter((a) => a.feita).length,
+        ...(Object.keys(porVersao).length ? { artesPorVersao: porVersao } : {}),
         designers: JSON.parse(l.designers ?? '[]'),
         alta: altaDaLinha(l),
         entradaEm: l.entrada_em ?? null,

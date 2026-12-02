@@ -1,14 +1,14 @@
-/* A Agenda da fila na sanfona da semana (#379, AgendaNaSanfona.tsx): a sanfona é a da Pauta (sanfona.css); aqui, só
-   o dia da Agenda. O protótipo aprovado da rodada 7 do #353 (alternativa A). Nada de "unha". */
+/* A Agenda da fila na sanfona da semana (#379, AgendaNaSanfona.tsx; #413, na forma empilhada): a sanfona é a da Pauta
+   (sanfona.css); aqui, só o dia da Agenda. Nada de "unha". */
 
 .agenda-sanfona { margin-top: 4px; }
 
-/* o dia aberto: os minicards numa grade de colunas de no mínimo 230 px; no celular, um por linha */
+/* o dia aberto: os minicards numa grade de colunas de no mínimo 230 px, na largura toda do dia (#413); no celular, uma
+   ou duas */
 .agenda-dia-aberto { position: relative; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); gap: 6px; --vaga-gap: 6px; align-items: start; }
 .agenda-dia-aberto > li { min-width: 0; }
 .agenda-dia-aberto .vaga-y.solta { position: absolute; }
 .agenda-dia-aberto > .sanfona-vazio { grid-column: 1 / -1; }
-.sanfona-celular .agenda-dia-aberto { grid-template-columns: minmax(0, 1fr); }
 
 /* o minicard (o card compacto, #285) é sempre de uma linha: a claquete com reticências (e o grifo da prioridade), o "até"
    do período, o designer e a bolinha da etapa; nada quebra, em nenhuma largura (o celular também) */
@@ -32,7 +32,7 @@
 }
 
 /* o designer no minicard: o retrato da Pauta em 18 px; o primeiro nome só no card de 280 px ou mais; no minicard
-   estreito (até 180 px, o do dia fechado), só a claquete e a bolinha */
+   estreito (até 180 px), só a claquete e a bolinha */
 .minicard-designer { flex: none; display: inline-flex; align-items: center; gap: 5px; font: 500 11.5px/1 var(--sans); color: var(--tinta3); white-space: nowrap; }
 .minicard-designer .pauta-avatar { width: 18px; height: 18px; font-size: 8px; }
 .minicard-designer-nome { display: none; font-weight: 500; }
@@ -41,16 +41,4 @@
 }
 @container card (max-width: 180px) {
   .minicard-designer { display: none; }
-}
-
-/* o dia fechado: as bolinhas da etapa; com a coluna de 128 px ou mais, até 3 minicards e o "+N" no lugar delas */
-.agenda-fechado { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.agenda-fechado-bolinhas { display: flex; flex-wrap: wrap; gap: 5px; padding: 2px; }
-.agenda-fechado-bolinhas .bolinha-estado { width: 8px; height: 8px; }
-.agenda-fechado-minis { display: none; flex-direction: column; gap: 5px; min-width: 0; }
-.agenda-fechado-minis .card-semana { pointer-events: none; }
-.agenda-fechado-mais { padding: 0 4px; font: 500 12px var(--sans); color: var(--tinta3); }
-@container (min-width: 128px) {
-  .agenda-fechado-minis { display: flex; }
-  .agenda-fechado-bolinhas { display: none; }
 }

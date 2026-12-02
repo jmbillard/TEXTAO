@@ -127,10 +127,14 @@ function aVista(el: HTMLElement): boolean {
   return r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight;
 }
 
+/** O card conta na troca: está na tela, fora do que sai e do voo, e fora de um dia fechado (#413: a dobra fechada é
+    `inert`; o card que vai para um dia fechado sai como fantasma, como o que sai da semana à vista). */
+const naTela = (c: HTMLElement) => !c.closest('.saindo, .camada-voo, [inert]') && !!c.offsetParent;
+
 function fotografarCards(raiz: HTMLElement): Map<string, Foto> {
   const fotos = new Map<string, Foto>();
   for (const el of raiz.querySelectorAll<HTMLElement>('[data-card]')) {
-    if (el.closest('.saindo, .camada-voo') || !el.offsetParent) continue;
+    if (!naTela(el)) continue;
     const r = el.getBoundingClientRect();
     fotos.set(el.dataset.card ?? '', { el, x: r.left + scrollX, y: r.top + scrollY, largura: r.width, aVista: aVista(el) });
   }
@@ -161,7 +165,7 @@ export function useTrocaDeCriterio(raiz: RefObject<HTMLElement | null>, camada: 
     const lado = Math.sign(inicio - antes.inicio) || 1;
     const vao = (a: Animation) => animacoes.current.push(a);
     const agora = new Map<string, HTMLElement>();
-    for (const c of el.querySelectorAll<HTMLElement>('[data-card]')) if (!c.closest('.saindo, .camada-voo') && c.offsetParent) agora.set(c.dataset.card ?? '', c);
+    for (const c of el.querySelectorAll<HTMLElement>('[data-card]')) if (naTela(c)) agora.set(c.dataset.card ?? '', c);
 
     for (const [id, c] of agora) {
       const f = foto.get(id);
