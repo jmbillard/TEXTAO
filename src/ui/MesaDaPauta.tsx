@@ -1,21 +1,12 @@
 import { colunasDoDia, contaDoEditor, ehDaPessoa, recadoDoDia, type LeituraDaPauta, type LinhaDaPauta } from '../modelo/pauta';
-import { ForaNaPautaTela } from './ForaNaPauta';
 import { BalaoDeInfo } from './BalaoDeInfo';
-import { Avisos, DIAS_DA_SEMANA, IlhaDividida, ItemDaPauta, MESES, partes, relativoA, turnoEscrito, type AbrirClaquete } from './pecasDaPauta';
+import { Avisos, IlhaDividida, ItemDaPauta, partes, relativoA, turnoEscrito, type AbrirClaquete } from './pecasDaPauta';
 import { naEscala, type EscalaNaPauta } from '../modelo/escalaNaPauta';
 import { CartaoDeAviso, Vazio } from './pecas';
 import { Vagas } from './vagas';
 
-/* A mesa do dia da Pauta da edição (#162, o mock-up aprovado): o recado do dia e, no alto, o "Minha pauta" de quem é
-   editor (o turno, os avisos ⚑ e a contagem do dia), com o que sobrou sem editor e quem está fora ao lado. Quem não é
-   editor vê só o que sobrou e quem está fora; o que sobrou, só a coordenação e os editores (#172). As folhas andam junto com a troca de dia ou de semana (`desliza`). */
-
-/** "hoje, 27 de novembro", "28 de novembro". */
-function diaDaFolha(hoje: string, dia: string) {
-  const p = partes(dia);
-  const rel = relativoA(hoje, dia);
-  return `${rel ? `${rel}, ` : `${DIAS_DA_SEMANA[p.semana]}, `}${p.dia} de ${MESES[p.mes]}`;
-}
+/* A mesa do dia da Pauta da edição (#162, o mock-up aprovado; na sanfona, #378): o recado do dia e o "Minha pauta" de
+   quem é editor (o turno, os avisos ⚑ e a contagem do dia). As folhas andam junto com a troca de semana (`desliza`). */
 
 /** O recado do dia (#125), da coordenação: o aviso sem editor. */
 export function RecadoDoDia({ linhas, dia, hoje }: { linhas: readonly LinhaDaPauta[]; dia: string; hoje: string }) {
@@ -73,57 +64,39 @@ export function ListaDaPauta({ itens, abrir, vazio, compacta = false, comProduca
 }
 
 /**
- * A mesa do dia.
- * @param linhas as linhas da pauta do dia (as de outros dias ficam de fora)
+ * O "Minha pauta" de quem é editor, no alto do dia escolhido na sanfona (#378): o turno, a ilha, os avisos ⚑ e a
+ * contagem do dia. O que sobrou sem editor e os ausentes moram no próprio dia, na sanfona; quem não é editor não vê nada
+ * aqui.
+ * @param linhas as linhas da pauta (as de outros dias ficam de fora)
  * @param voce o editor ligado ao e-mail da pessoa (null: ela não é editora)
  */
-export function MesaDaPauta({ linhas, dia, hoje, voce, fora, escala, abrir, comSobra = true }: { linhas: readonly LinhaDaPauta[]; dia: string; hoje: string; voce: string | null | undefined; fora: LeituraDaPauta['fora']; escala?: readonly EscalaNaPauta[]; abrir: AbrirClaquete; comSobra?: boolean }) {
-  const doDia = linhas.filter((l) => l.dia === dia);
-  const colunas = colunasDoDia(doDia);
-  const sobrou = colunas.find((c) => !c.editor)?.itens ?? [];
-  const lateral = (
-    <div className={`pauta-lateral${comSobra ? '' : ' so-fora'}`}>
-      {/* o que sobrou, só para a coordenação e os editores (#172, veOQueSobrou) */}
-      {comSobra && (
-        <section className="pauta-folha pauta-sobrou desliza" aria-label="Sobrou, sem editor">
-          <div className="pauta-folha-topo">
-            <span className="rotulo">
-              Sobrou · sem editor <span className="pauta-qtd">{sobrou.length}</span>
-            </span>
-          </div>
-          <ListaDaPauta key={dia} itens={sobrou} abrir={abrir} vazio="nada sobrando" />
-        </section>
-      )}
-      <ForaNaPautaTela fora={fora} dia={dia} />
-    </div>
-  );
-  if (!voce) return <div className="pauta-mesa so-lateral">{lateral}</div>;
+export function MesaDaPauta({ linhas, dia, voce, fora, escala, abrir }: { linhas: readonly LinhaDaPauta[]; dia: string; voce: string | null | undefined; fora: LeituraDaPauta['fora']; escala?: readonly EscalaNaPauta[]; abrir: AbrirClaquete }) {
+  if (!voce) return null;
+  const colunas = colunasDoDia(linhas.filter((l) => l.dia === dia));
   const minha = colunas.find((c) => ehDaPessoa(c.editor, voce));
   const estaFora = (fora ?? []).some((f) => f.dia === dia && ehDaPessoa(f.editor, voce));
   // a ilha e o turno do dia (da planilha), como no mock-up: "06:00–15:00 · AVID 30 · manhã"
   const naIlha = minha ? naEscala(escala, dia, minha.editor) : null;
   return (
-    <div className="pauta-mesa">
-      <section className="pauta-folha pauta-minha desliza" aria-label="Minha pauta">
-        <div className="pauta-minha-topo">
-          <div className="pauta-minha-quem">
-            <span className="rotulo">Minha pauta · {diaDaFolha(hoje, dia)}</span>
-            <h2>{minha?.editor ?? voce}</h2>
-            <div className="pauta-minha-meta">
-              {estaFora ? <span>fora</span> : !minha ? <span>sem pauta neste dia</span> : <span>{turnoEscrito(minha.turno) || 'sem horário'}</span>}
-              {!estaFora && naIlha?.ilha && <span className="pauta-meta-parte">{naIlha.ilha}</span>}
-              {!estaFora && naIlha?.turno && <span className="pauta-meta-parte">{naIlha.turno.toLowerCase()}</span>}
-              {minha && minha.avisos.length > 0 && <Avisos avisos={minha.avisos} rotulo={`você, ${diaDaFolha(hoje, dia)}`} />}
-              {/* a info que não é de claquete fica na posição (#172) */}
-              {minha && minha.infos.length > 0 && <BalaoDeInfo textos={minha.infos} rotulo={`você, ${diaDaFolha(hoje, dia)}`} />}
-            </div>
-            {!estaFora && <IlhaDividida escala={naIlha} />}
+    <section className="pauta-folha pauta-minha desliza" aria-label="Minha pauta">
+      <div className="pauta-minha-topo">
+        <div className="pauta-minha-quem">
+          {/* a data do dia fica só na sanfona (#378: nenhuma data duplicada) */}
+          <span className="rotulo">Minha pauta</span>
+          <h2>{minha?.editor ?? voce}</h2>
+          <div className="pauta-minha-meta">
+            {estaFora ? <span>ausente</span> : !minha ? <span>sem pauta neste dia</span> : <span>{turnoEscrito(minha.turno) || 'sem horário'}</span>}
+            {!estaFora && naIlha?.ilha && <span className="pauta-meta-parte">{naIlha.ilha}</span>}
+            {!estaFora && naIlha?.turno && <span className="pauta-meta-parte">{naIlha.turno.toLowerCase()}</span>}
+            {minha && minha.avisos.length > 0 && <Avisos avisos={minha.avisos} rotulo="você" />}
+            {/* a info que não é de claquete fica na posição (#172) */}
+            {minha && minha.infos.length > 0 && <BalaoDeInfo textos={minha.infos} rotulo="você" />}
           </div>
-          {minha && <ContaDoDia itens={minha.itens} sua />}
+          {!estaFora && <IlhaDividida escala={naIlha} />}
         </div>
-        {estaFora ? <Vazio className="pauta-nada">você está fora neste dia</Vazio> : minha ? <ListaDaPauta key={dia} itens={minha.itens} abrir={abrir} vazio="nada na sua fila" /> : <Vazio className="pauta-nada">você não está na pauta deste dia</Vazio>}
-      </section>
-      {lateral}
-    </div>
+        {minha && <ContaDoDia itens={minha.itens} sua />}
+      </div>
+      {estaFora ? <Vazio className="pauta-nada">você está ausente neste dia</Vazio> : minha ? <ListaDaPauta key={dia} itens={minha.itens} abrir={abrir} vazio="nada na sua fila" /> : <Vazio className="pauta-nada">você não está na pauta deste dia</Vazio>}
+    </section>
   );
 }
