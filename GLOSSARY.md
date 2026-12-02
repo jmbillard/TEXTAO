@@ -81,6 +81,15 @@ O momento em que o Roteiro escrito no PROMeiro ganha a **claquete** conferida e 
 pauta, para a edição. Guarda como o texto estava em cada envio.
 _Evitar_: publicar, mandar para o Trello
 
+**Aprovação do roteiro**:
+O passo em que o Roteiro escrito no PROMeiro é aprovado ou reprovado pelo **aprovador**. Os estados: **sendo escrito**
+→ **em aprovação** (qualquer redator do roteiro manda) → **para corrigir** (reprovado; os redatores corrigem e mandam
+de novo) → **aprovado**. Ao reprovar, o aprovador pode deixar **comentários** presos aos trechos, um motivo geral ou
+nada. A aprovação faz a **Produção** nascer, ligada ao roteiro: na Entrada da arte e na Pauta, **para escalar**; com o
+Trello conectado, o card nasce lá também. O texto mudado depois de aprovado vira uma versão nova, que pede aprovação
+de novo, e a Produção continua onde está. O roteiro que chega de fora não passa por ela (ADR 0013).
+_Evitar_: revisão (é da arte), validação, liberar
+
 **Locação**:
 O lugar ou cenário onde a cena se passa, marcado no Roteiro; agrupa os trechos que vêm depois dele.
 _Evitar_: lugar, cena
@@ -647,6 +656,17 @@ da última leitura. O redator ou editor guardado com a opção do quadro antigo 
 para um card.
 _Evitar_: integrações, credenciais
 
+**Conector**:
+O Trello e o Teable, cada um uma ligação opcional do PROMeiro (ADR 0013). O PROMeiro é a fonte: com o Trello conectado,
+o Trello ganha quando os dois discordam; sem ele, o PROMeiro é a única fonte. As pessoas vivem no PROMeiro, e o Teable
+conectado recebe uma cópia. As **Conexões** dizem qual quadro e qual base.
+_Evitar_: integração, fonte (sozinha), dependência
+
+**Demonstração**:
+A instância do PROMeiro sem nenhum conector, com dados fictícios, um **recomeçar** na Configuração e a marca
+"demonstração" na tela. Nunca usa conectores falsos (ADR 0013). Não é o **roteiro de exemplo** do tour.
+_Evitar_: demo, ambiente de teste, sandbox, conector falso
+
 **Administrador**:
 O papel do topo da Configuração: pode tudo, também mudar os papéis e as pessoas. Não se apaga, não perde a
 Configuração e sempre sobra um. Quem está no CADASTRO_ADMINS do Portainer é sempre administrador (a **chave-mestra**,
@@ -735,6 +755,11 @@ sua parte (a outra fica para ler); o Colar da planilha, que traz as duas, pede a
 troca, todo papel que montava a pauta ganhou as duas. Confirmado pelo usuário (#380): tirar uma pessoa do dia publicado
 exige só a Escala da edição; os avisos e o recado do dia ficam com a pauta; o Colar da planilha pede as duas.
 _Evitar_: direito, acesso (sozinho); "Pauta e escala" (são dois temas)
+
+**Aprovador**:
+A pessoa com a permissão **"aprovar roteiro"**: aprova ou reprova o Roteiro escrito no PROMeiro, na **aprovação do
+roteiro**.
+_Evitar_: revisor (a revisão é da arte), diretor, coordenador (sozinho)
 
 **Designer do card**:
 Quem está entre os designers de uma Produção (pelo nome do cadastro de designer ligado ao e-mail). Regra geral (#395):
@@ -1684,6 +1709,11 @@ e publicar passa a gravar o dia no Teable (o fluxo do n8n que lê a planilha é 
 PROMeiro; o Teable é o espelho. Antes da virada, a pauta do Teable vale e o publicado entra junto.
 _Evitar_: migração, corte
 
+**Para escalar** (na Pauta):
+A seção da Pauta da edição em que a Produção aprovada fica sem dia, até quem monta a pauta levá-la para o dia e o
+editor (veja **Aprovação do roteiro**).
+_Evitar_: sem dia, para distribuir, pendente
+
 **Sala do dia** (de montar a pauta):
 A edição simultânea do rascunho de um dia: duas pessoas com o papel de Produtor montam o mesmo dia ao mesmo tempo, cada uma vê
 a outra e o campo em que ela está, e as mudanças aparecem para as duas. Ninguém trava nada: o que cada uma muda é
@@ -1841,8 +1871,10 @@ edição. A Configuração (e as Duplicadas e os Padeiros) ficam no menu do perf
 _Evitar_: perfil, papel, permissão, De todo mundo (o grupo que virou os caminhos do topo)
 
 **Ciclo do roteiro**:
-O estado de um roteiro do ponto de vista de quem escreve ou edita, num ciclo único: Escrevendo → Em aprovação →
-Aprovado (os de antes do PROMeiro, sempre "em breve") → **Em revisão** (chegou à fila) → **Produzindo** (foi enviado;
+O estado de um roteiro do ponto de vista de quem escreve ou edita, num ciclo único: Escrevendo (o roteiro **sendo
+escrito**) → **Em aprovação** → **Para corrigir** (reprovado; corrigido, volta a Em aprovação) → **Aprovado** (os três
+passos da **aprovação do roteiro**, só para os escritos no PROMeiro; o que chega de fora não passa por eles) →
+**Em revisão** (chegou à fila) → **Produzindo** (foi enviado;
 a Produção, se já existe, está em Entrada ou Produzindo) → **Entregue** (a Produção está Entregue ou arquivada) →
 **Exibido** (a data da claquete já passou; sem data, o roteiro fica no último estado conhecido). Cada passo tem a sua
 data ("chegou 26/11, 9h40 · no Trello 26/11, 11h02 · entregue 27/11, 16h20 · foi ao ar 3/12"). Sai do que o PROMeiro
