@@ -106,7 +106,8 @@ const texto = (text, extra = {}) => ({ type: 'TextBlock', text, wrap: true, ...e
 
 /**
  * O Adaptive Card do plantão, no estilo do cartão da pauta: o cabeçalho (o título "Plantão" com o quando, e o
- * supervisor), o que mudou (só no "Plantão atualizado"), cada dia com "De 8h às 17h – Nome" e o link para a Minha escala.
+ * supervisor), o que mudou (só no "Plantão atualizado"), cada dia com "De 8h às 17h – Nome" e o botão "Abrir a Minha
+ * escala" (Action.OpenUrl).
  * @param retrato o do plantão; o.plantao { chave, dias }; o.mudancas as linhas do que mudou; o.link ('' sem)
  */
 export function cartaoDoPlantao(retrato, { plantao, mudancas = null, link = '' }) {
@@ -144,8 +145,9 @@ export function cartaoDoPlantao(retrato, { plantao, mudancas = null, link = '' }
           d.pessoas.length ? texto(d.pessoas.map(linhaDaPessoa).join('\n'), { size: 'Small', spacing: 'Small' }) : texto('ninguém no plantão', { size: 'Small', spacing: 'Small', isSubtle: true }),
         ],
       })),
-      ...(link ? [texto(`[Abrir a Minha escala no PROMeiro](${link})`, { id: 'footer', spacing: 'Large', size: 'Small', isSubtle: true })] : []),
     ],
+    // o link para a Minha escala num botão do card (sem o endereço do PROMeiro, sem o botão)
+    ...(link ? { actions: [{ type: 'Action.OpenUrl', title: 'Abrir a Minha escala', url: link }] } : {}),
   };
 }
 

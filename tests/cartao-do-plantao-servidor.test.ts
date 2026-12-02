@@ -22,7 +22,7 @@ const sp = (dia: string, hora: string) => new Date(`${dia}T${hora}:00-03:00`);
 
 /** O Teams falso: guarda os cards que chegaram e responde 202 (ou o status pedido). */
 function teamsFalso() {
-  const cards: { url: string; card: { body: unknown[] } }[] = [];
+  const cards: { url: string; card: { body: unknown[]; actions?: unknown[] } }[] = [];
   let resposta = 202;
   const buscar = async (url: string, init: RequestInit = {}) => {
     cards.push({ url, card: JSON.parse(JSON.parse(String(init.body)).card) });
@@ -112,7 +112,8 @@ describe('o cartão do plantão da arte no Teams (#389)', () => {
     await as('2026-12-04', '14:05');
     expect(teams.cards).toHaveLength(1);
     expect(teams.cards[0].url).toBe(DO_PLANTAO);
-    expect(textos(teams.cards[0].card)).toEqual(['🗓️', 'PLANTÃO - 5 E 6/12', `Supervisão: ${semana.pessoas.find((p: { email: string }) => p.email === ANA).nome}`, 'SÁBADO 5/12', expect.stringMatching(/^De 8h às 17h – /), 'DOMINGO 6/12', expect.stringMatching(/^De 12h às 21h – /), '[Abrir a Minha escala no PROMeiro](https://promeiro.exemplo.com/#/)']);
+    expect(textos(teams.cards[0].card)).toEqual(['🗓️', 'PLANTÃO - 5 E 6/12', `Supervisão: ${semana.pessoas.find((p: { email: string }) => p.email === ANA).nome}`, 'SÁBADO 5/12', expect.stringMatching(/^De 8h às 17h – /), 'DOMINGO 6/12', expect.stringMatching(/^De 12h às 21h – /)]);
+    expect(teams.cards[0].card).toMatchObject({ actions: [{ type: 'Action.OpenUrl', title: 'Abrir a Minha escala', url: 'https://promeiro.exemplo.com/#/' }] });
     // uma vez só: a hora seguinte da janela não manda de novo
     await as('2026-12-04', '14:20');
     expect(teams.cards).toHaveLength(1);
