@@ -211,7 +211,7 @@ describe('a linha do tempo da revisão (#371)', () => {
   });
 });
 
-describe('o mesmo evento repetido (#390): da mesma pessoa e no mesmo minuto, aparece uma vez só', () => {
+describe('o eco (#390, #397): o mesmo evento da mesma pessoa no mesmo minuto, pelo PROMeiro e pelo aviso do Trello, aparece uma vez só', () => {
   // o "pegou" que chega duas vezes (o PROMeiro e o aviso do Trello, segundos depois)
   const repetidos = [
     ev('designer-entrou', new Date(2026, 11, 3, 10, 2, 5).toISOString(), { depois: 'Rafael', quem: 'Rafael', origem: 'PROMeiro' }),
@@ -234,5 +234,38 @@ describe('o mesmo evento repetido (#390): da mesma pessoa e no mesmo minuto, apa
       ev('designer-entrou', new Date(2026, 11, 3, 10, 3).toISOString(), { depois: 'Rafael', quem: 'Ana' }),
     ];
     expect(linhaDoTempoDoCard(outros).map((i) => i.texto)).toEqual(['Ana atribuiu Rafael', 'Rafael pegou', 'Rafael pegou']);
+  });
+
+  const no = (s: number) => new Date(2026, 11, 3, 10, 2, s).toISOString();
+  const voltou = (s: number, e: Partial<EventoDaLinha> = {}) => ev('campo', no(s), { campo: 'caminhos', antes: '{"saida":"/x"}', depois: null, quem: 'Lia', origem: 'PROMeiro', ...e });
+
+  it('as ações repetidas da própria pessoa aparecem todas: voltar, desfazer e voltar de novo', () => {
+    const eventos = [voltou(5), voltou(10, { antes: null, depois: '{"saida":"/x"}', desfez: true }), voltou(15)];
+    expect(linhaDoTempoDoCard(eventos)).toHaveLength(3);
+    expect(frasesDaLinhaDoTempo(producao(), [
+      ev('designer-entrou', no(5), { depois: 'Rafael', quem: 'Rafael', origem: 'PROMeiro' }),
+      ev('designer-saiu', no(6), { antes: 'Rafael', quem: 'Rafael', origem: 'PROMeiro' }),
+      ev('designer-entrou', no(7), { depois: 'Rafael', quem: 'Rafael', origem: 'PROMeiro' }),
+    ])).toEqual(['Rafael pegou 3/12 10h02', 'Rafael saiu 10h02', 'Rafael pegou 10h02']);
+  });
+
+  it('o mesmo evento repetido só pelo aviso do Trello também aparece todo', () => {
+    const doTrello = [voltou(5, { origem: undefined }), voltou(9, { origem: undefined }), voltou(12, { origem: 'Trello' })];
+    expect(linhaDoTempoDoCard(doTrello)).toHaveLength(3);
+  });
+
+  it('cada eco junta com um evento só: duas ações e um eco são duas linhas', () => {
+    expect(linhaDoTempoDoCard([voltou(5), voltou(6, { origem: undefined }), voltou(20)])).toHaveLength(2);
+    expect(linhaDoTempoDoCard([voltou(5), voltou(6, { origem: undefined }), voltou(20), voltou(21, { origem: 'Trello' })])).toHaveLength(2);
+  });
+
+  it('o eco que o Trello data de um instante antes junta, e fica a linha do PROMeiro', () => {
+    const itens = linhaDoTempoDoCard([voltou(4, { origem: undefined }), voltou(5)]);
+    expect(itens).toHaveLength(1);
+    expect(itens[0]).toMatchObject({ quando: no(5), doPROMeiro: true });
+  });
+
+  it('o Padeiro não é o aviso do Trello: o mesmo evento pelo Padeiro e pelo PROMeiro aparece duas vezes', () => {
+    expect(linhaDoTempoDoCard([voltou(5), voltou(6, { origem: 'Padeiro' })])).toHaveLength(2);
   });
 });

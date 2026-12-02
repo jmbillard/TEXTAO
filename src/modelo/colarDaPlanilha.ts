@@ -14,6 +14,7 @@ import { TIPOS_DE_ILHA, emOrdem, reconhecerIlha, rotuloDaIlha, salaDaIlha, salaD
 import { continua } from './frasePartida.ts';
 import { tipoDaLinha } from './pauta.ts';
 import { nomeComparavel, umaLetraDeDiferenca } from './ligarPeloNome.ts';
+import { turnoMaisProximo } from './turnos.ts';
 
 /** O que a regra precisa saber do dia: os turnos, os editores (com os apelidos) e as ilhas cadastradas. */
 export interface ContextoDoColado {
@@ -105,11 +106,10 @@ function turnoDoRotulo(linha: readonly string[], turnos: readonly TurnoDaEscala[
   return turnos.find((t) => nomeComparavel(t.nome) === alvo || nomeComparavel(t.id) === alvo)?.id ?? null;
 }
 
-/** O turno pelo início do horário, entre os do dia: madrugada (22h–5h), manhã (até 12h), tarde (até 20h), noite. */
+/** O turno pelo início do horário, entre os do dia: o que começa nessa hora ou o de início mais próximo, a mesma regra
+    da Pauta sem escala (turnoMaisProximo, #397), no lugar das faixas fixas. */
 function turnoDoHorario(inicio: string, turnos: readonly TurnoDaEscala[]): IdDoTurno | null {
-  const h = Number(inicio.slice(0, 2));
-  const id = h >= 22 || h < 5 ? 'madrugada' : h < 12 ? 'manha' : h < 20 ? 'tarde' : 'noite';
-  return turnos.some((t) => t.id === id) ? id : null;
+  return turnoMaisProximo(inicio, turnos)?.id ?? null;
 }
 
 /** A data da aba: a primeira dd/mm/aaaa das primeiras linhas. */
