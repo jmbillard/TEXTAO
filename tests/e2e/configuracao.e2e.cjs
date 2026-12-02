@@ -26,8 +26,8 @@
 // e o PROMeiro ligando tudo de novo pelo nome no quadro novo (a INTER, que lá não tem listas, vira exceção); e o aviso
 // no topo quando uma tabela não tem uma coluna que o código usa.
 // As Pessoas (#77, #203, #219), claro e escuro: o pontinho no menu do perfil quando há novidade; as abas da página; o
-// "Precisa de você" (quem espera o OK, quem tem o OK sem função e as novidades da produção, com "Abrir no Teable": cadastrar
-// como designer e marcar inativo saíram, nada grava na tabela designers); a tabela densa (o nome em preto ou em cinza,
+// "Precisa de você" (quem espera o OK, quem tem o OK sem função e as novidades das Produções do PROMeiro, com
+// "Cadastrar como designer" e "Marcar inativo" no cadastro do PROMeiro, #423); a tabela densa (o nome em preto ou em cinza,
 // a ordem, os filtros por papel e por praça, a lupa); o papel e as praças de cada um, com desfazer; a ação em grupo; o
 // "+ Adicionar pelo e-mail" no card aberto. Os Papéis (#219) em tabela por tema, com a herança à vista. No celular,
 // só consulta, e um papel por vez.
@@ -1127,8 +1127,19 @@ const comoAdmin = (url, corpo) => fetch(new URL('/api/configuracao/pessoas', url
 /** A tabela designers do começo, nada ignorado, a produção olhada de novo e as pessoas do começo (#203): o Otávio
     administrador, a Rita esperando o OK (adicionada sem OK), o Caio com o OK, sem função, e (#219) a Nina editora e o
     Téo designer, nenhum dos três entrou ainda. */
+/** O banco do servidor do e2e (as Produções e o cadastro do PROMeiro, #423). */
+let bancoDoE2e = null;
 async function recomecarPessoas(app, url) {
   DESIGNERS.splice(0, DESIGNERS.length, ...designersDoComeco());
+  // #423: os designers vivem no cadastro do PROMeiro, e as novidades vêm das Produções do PROMeiro: os dois de novo
+  const agora = new Date().toISOString();
+  const recente = new Date(Date.now() - 3 * 86_400_000).toISOString();
+  bancoDoE2e.prepare("DELETE FROM cadastro_registros WHERE tabela = 'designers'").run();
+  for (const d of designersDoComeco()) bancoDoE2e.prepare("INSERT INTO cadastro_registros (tabela, id, campos, copiado, criado_em) VALUES ('designers', ?, ?, 1, '')").run(d.id, JSON.stringify(d.fields));
+  bancoDoE2e.prepare("DELETE FROM producoes WHERE id LIKE 'e2ePessoas%'").run();
+  NA_PRODUCAO.forEach((nome, i) =>
+    bancoDoE2e.prepare("INSERT INTO producoes (id, claquete, praca, etapa, designers, entrada_em, criada_em, atualizada_em) VALUES (?, ?, 'RJ', 'entregue', ?, ?, ?, ?)").run(`e2ePessoas${i}`, `PESSOAS INVENTADA ${i} 20/11`, JSON.stringify(nome.split(/\s*[,;]\s*|\s+e\s+/)), recente, agora, agora),
+  );
   for (const chave of [BIA_ENTROU, DUDA_ENTROU, 'saiu:recOtavio']) await comoAdmin(url, { acao: 'desfazer', chave });
   await comoAdmin(url, { acao: 'papel', email: OTAVIO, papel: 'admin' });
   await comoAdmin(url, { acao: 'pracas', email: OTAVIO, pracas: null });
@@ -1169,19 +1180,18 @@ async function pessoas(navegador, url, app, tema) {
   // as abas da página (#219): a AbaComRabisco com o ícone; a fechada mostra só o ícone, com o nome no title
   const abas = p.locator('.cfg-abas-da-pagina [role="tab"]');
   await abas.first().waitFor();
-  assert.deepEqual(await abas.evaluateAll((as) => as.map((a) => [a.getAttribute('aria-selected'), a.querySelector('.rot') ? 'nome' : a.getAttribute('title')])), [['true', 'nome'], ['false', 'Papéis']]);
+  assert.deepEqual(await abas.evaluateAll((as) => as.map((a) => [a.getAttribute('aria-selected'), a.querySelector('.rot') ? 'nome' : a.getAttribute('title')])), [['true', 'nome'], ['false', 'Papéis'], ['false', 'Cadastros']]);
 
   // no topo, só o "Precisa de você": quem espera o OK (com a bolinha), quem tem o OK sem função e as novidades
   await p.locator(PRECISA).waitFor();
   assert.deepEqual(await textos(linhaDaPessoa(p, RITA).locator('button')), ['Dar o OK', 'Escolher o papel', 'ignorar']);
   assert.deepEqual(await textos(linhaDaPessoa(p, CAIO).locator('button')), ['Escolher o papel', 'ignorar']);
   assert.equal(await linhaDaPessoa(p, RITA).locator('.bolinha-aviso').count(), 1);
-  // #219: cadastrar como designer e marcar inativo saíram; no lugar, "Abrir no Teable", na tabela designers
+  // #423: o cadastro dos designers é do PROMeiro: "Cadastrar como designer" e "Marcar inativo" voltam, sem o Teable
   const novidade = (chave) => p.locator(`${PRECISA} [data-chave="${chave}"]`);
-  assert.deepEqual(await textos(novidade(DUDA_ENTROU).locator('a, button')), ['Abrir no Teable', 'Tornar admin', 'ignorar']);
-  assert.deepEqual(await textos(novidade('saiu:recOtavio').locator('a, button')), ['Abrir no Teable', 'Tirar de admin', 'ignorar']);
-  assert.match(await novidade(DUDA_ENTROU).locator('a.cfg-no-teable').getAttribute('href'), /\/base\/bseFalso\/[^/]+$/);
-  assert.equal(await p.getByText(/Cadastrar como designer|Marcar inativo/).count(), 0);
+  assert.deepEqual(await textos(novidade(DUDA_ENTROU).locator('a, button')), ['Cadastrar como designer', 'Tornar admin', 'ignorar']);
+  assert.deepEqual(await textos(novidade('saiu:recOtavio').locator('a, button')), ['Marcar inativo', 'Tirar de admin', 'ignorar']);
+  assert.equal(await p.locator('a.cfg-no-teable').count(), 0);
   // nada de unha: nenhuma faixa na borda esquerda do bloco
   assert.deepEqual(await p.locator(PRECISA).evaluate((el) => { const c = getComputedStyle(el); return [c.borderLeftWidth === c.borderRightWidth, c.boxShadow.includes('inset')]; }), [true, false]);
   await semRolagemDeLado(p, `pessoas ${nome}, precisa de você`);
@@ -1325,10 +1335,11 @@ async function pessoas(navegador, url, app, tema) {
   await p.locator(`${PESSOAS} .cfg-ignoradas summary`).click();
   await p.locator(`${PESSOAS} .cfg-ignoradas [data-chave="${DUDA_ENTROU}"]`).waitFor();
   await semRolagemDeLado(p, `pessoas ${nome}, o fim`);
+  // ignorar não grava nada no cadastro dos designers (nem na cópia do Teable)
   assert.deepEqual(DESIGNERS, designersDoComeco(), 'nada gravado na tabela designers do Teable');
   assert.deepEqual(erros, [], `pessoas ${nome}: erros na página`);
   await ctx.close();
-  console.log(`ok: pessoas ${nome}: as abas, o "Precisa de você" (o OK com a caixinha, o papel pelo balão, "Abrir no Teable", ignorar), a tabela (preto e cinza, a ordem, os filtros, a lupa), o papel e as praças, a ação em grupo com desfazer, adicionar no card aberto`);
+  console.log(`ok: pessoas ${nome}: as abas, o "Precisa de você" (o OK com a caixinha, o papel pelo balão, "Cadastrar como designer", ignorar), a tabela (preto e cinza, a ordem, os filtros, a lupa), o papel e as praças, a ação em grupo com desfazer, adicionar no card aberto`);
 }
 
 async function papeis(navegador, url, tema) {
@@ -3462,6 +3473,7 @@ async function principal() {
   // o Teams falso (#388)
   const teams = teamsFalso();
   const s = await subir({ teams: teams.buscar, trello: { env: ENV_TRELLO, buscar, viva: true, consultar }, env: { CADASTRO_ADMINS: LIA, TEABLE_PG_ESQUEMA: 'bseFalso', ESCALA_DA_ARTE_API_TOKEN: 'token-ficticio-da-escala', ...TEABLE_FALSO, ...GITHUB_FALSO }, cadastros, teable, backup, github });
+  bancoDoE2e = s.db;
   // o convite do tour da revisão não aparece na fila (as duas já viram)
   for (const email of [LIA, OUTRA]) await fetch(`${s.api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': email } });
   const navegador = await chromium.launch();

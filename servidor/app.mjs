@@ -5223,6 +5223,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       verificadoEm: verificacao?.em ?? '',
       // #219: onde abrir a tabela designers no Teable (o TEABLE_LINK, o endereço no navegador, ou o TEABLE_URL)
       teable: linkDosDesigners(),
+      // #423: quantos designers, editores e redatores há no cadastro do PROMeiro (o número da aba Cadastros)
+      cadastros: ['designers', 'editores', 'redatores'].reduce((n, t) => n + armazemDosCadastros.quantos(t), 0),
       ...(verificacao?.erro ? { erro: verificacao.erro } : {}),
       ...(foraDoAr ? { foraDoAr } : {}),
     };

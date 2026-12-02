@@ -665,8 +665,20 @@ export interface CampoCaminho {
   tipo: string;
   opcoes: string[] | null;
 }
+/** Um designer do cadastro do PROMeiro (#423): o e-mail do login deixa pegar um card; o membro, o id no Trello. */
+export interface DesignerCadastro {
+  registro: string;
+  nome: string;
+  ativo: boolean;
+  email: string;
+  idNoTrello: string;
+}
 export interface Cadastros {
   ligado: boolean;
+  /** o Teable conectado, que recebe a cópia do cadastro do PROMeiro (#423) */
+  teable?: boolean;
+  /** os designers do cadastro do PROMeiro (#423) */
+  designers?: DesignerCadastro[];
   atracoes: AtracaoCadastro[];
   redatores: RedatorCadastro[];
   editores: EditorCadastro[];
@@ -732,6 +744,15 @@ export const ignorarNomeNovo = (nome: string, desfazer = false) =>
   desfazer
     ? pedir<{ ok: true }>(`/api/cadastros/nomes-novos/ignorar?${new URLSearchParams({ nome })}`, { method: 'DELETE' })
     : pedir<{ ok: true }>('/api/cadastros/nomes-novos/ignorar', { method: 'POST', body: JSON.stringify({ nome }) });
+/** O e-mail do login no cadastro de redator ou de editor (#106; '' tira); devolve o de antes, para o desfazer. */
+export const mudarEmailDoCadastro = (tipo: 'redatores' | 'editores', id: string, email: string) =>
+  pedir<{ id: string; nome: string; email: string; antes: string }>(`/api/cadastros/${tipo}/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ email }) });
+/* ---------- os designers do cadastro do PROMeiro (#423) ---------- */
+export const cadastrarDesigner = (dados: { nome: string; email?: string }) => pedir<DesignerCadastro>('/api/cadastros/designers', { method: 'POST', body: JSON.stringify(dados) });
+/** Muda o nome, o e-mail ou o ativo; devolve o novo e o de antes (o desfazer). */
+export const mudarDesigner = (registro: string, mudanca: { nome?: string; email?: string; ativo?: boolean }) =>
+  pedir<DesignerCadastro & { antes: DesignerCadastro }>(`/api/cadastros/designers/${encodeURIComponent(registro)}`, { method: 'PATCH', body: JSON.stringify(mudanca) });
+export const removerDesigner = (registro: string) => pedir<{ ok: true; antes: DesignerCadastro }>(`/api/cadastros/designers/${encodeURIComponent(registro)}`, { method: 'DELETE' });
 export const removerCadastro = (tipo: TipoCadastro, id: string, keyId?: string) =>
   pedir<{ ok: true }>(`/api/cadastros/${tipo}/${encodeURIComponent(id)}${keyId ? `/keys/${encodeURIComponent(keyId)}` : ''}`, { method: 'DELETE' });
 
@@ -1859,6 +1880,8 @@ export interface NovidadeDoQuadro {
   email: string;
   /** em quantas linhas da produção apareceu (só em quem entrou, #176) */
   vezes?: number;
+  /** o registro do designer no cadastro do PROMeiro (só em quem saiu, #423: o "Marcar inativo") */
+  registro?: string;
   /** o e-mail para tornar administrador: o do Trello ou o de quem já entrou no PROMeiro com o mesmo nome */
   emailSugerido: string;
   /** é administrador (pela chave-mestra ou pelo salvo) */
@@ -1905,6 +1928,8 @@ export interface PapelDoPromeiro {
   pessoas: number;
 }
 export interface PessoasDaConfiguracao {
+  /** quantos designers, editores e redatores há no cadastro do PROMeiro (#423: a aba Cadastros) */
+  cadastros?: number;
   eu: string;
   papeis: PapelDoPromeiro[];
   /** as praças da Configuração, para escolher as de cada pessoa */
