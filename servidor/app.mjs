@@ -7529,20 +7529,23 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * minuto, 429.
    */
   async function rotaDaApiDaEscala(req, res, url, daEscala) {
+    // a recusa descarta o corpo que veio, sem derrubar a conexão
+    const recusar = (status, erro) => {
+      req.resume();
+      return json(res, status, { erro });
+    };
     const tokens = { leitura: env.PRODUCOES_API_TOKEN, escrita: env.ESCALA_DA_ARTE_API_TOKEN };
     const temEscrita = !!String(tokens.escrita ?? '').trim();
-    if (!temEscrita && !String(tokens.leitura ?? '').trim()) return (req.resume(), json(res, 404, { erro: 'Não encontrado.' }));
     const escreve = req.method !== 'GET';
-    if (escreve && !temEscrita) return (req.resume(), json(res, 404, { erro: 'Não encontrado.' }));
+    if (!temEscrita && (escreve || !String(tokens.leitura ?? '').trim())) return recusar(404, 'Não encontrado.');
     const podeOToken = oQueOTokenPode(req.headers.authorization, tokens);
-    if (!podeOToken) return (req.resume(), json(res, 401, { erro: 'Token da API da escala da arte errado.' }));
-    if (!metodosDe(daEscala).includes(req.method)) return (req.resume(), json(res, 405, { erro: 'Método não permitido.' }));
-    if (escreve && podeOToken !== 'escrever') return (req.resume(), json(res, 401, { erro: 'Esse token só lê: a escrita da escala da arte pede o token de escrita.' }));
+    if (!podeOToken) return recusar(401, 'Token da API da escala da arte errado.');
+    if (!metodosDe(daEscala).includes(req.method)) return recusar(405, 'Método não permitido.');
+    if (escreve && podeOToken !== 'escrever') return recusar(401, 'Esse token só lê: a escrita da escala da arte pede o token de escrita.');
     const limite = limiteDaApiDaEscala.conta();
     if (!limite.vale) {
-      req.resume();
       res.setHeader('retry-after', String(limite.espera));
-      return json(res, 429, { erro: `Pedidos demais neste minuto: tente de novo em ${limite.espera} s.` });
+      return recusar(429, `Pedidos demais neste minuto: tente de novo em ${limite.espera} s.`);
     }
     if (!escreve) {
       const agora = relogio();
