@@ -70,7 +70,11 @@ export function criarArmazemDosCadastros(db) {
     erro TEXT NOT NULL DEFAULT '',
     em TEXT NOT NULL
   )`);
+  // #432: a varredura dos cadastros que nunca chegaram ao Teable (os de antes da fila), feita uma vez por tabela
+  db.exec('CREATE TABLE IF NOT EXISTS cadastro_varreduras (tabela TEXT PRIMARY KEY, em TEXT NOT NULL, quantos INTEGER NOT NULL)');
   const q = {
+    varredura: db.prepare('SELECT 1 FROM cadastro_varreduras WHERE tabela = ?'),
+    marcarVarredura: db.prepare('INSERT OR REPLACE INTO cadastro_varreduras (tabela, em, quantos) VALUES (?, ?, ?)'),
     todos: db.prepare('SELECT id, campos, no_teable, criado_em FROM cadastro_registros WHERE tabela = ? ORDER BY criado_em, id'),
     um: db.prepare('SELECT id, campos, no_teable, criado_em FROM cadastro_registros WHERE tabela = ? AND id = ?'),
     quantos: db.prepare('SELECT COUNT(*) AS n FROM cadastro_registros WHERE tabela = ?'),
@@ -202,6 +206,9 @@ export function criarArmazemDosCadastros(db) {
       q.enfileirar.run(tabela, id, op, noTeable, JSON.stringify(campos ?? {}), tentativas, erro, new Date().toISOString());
     },
     tirarDaFila: (seq) => q.tirar.run(seq),
+    /** A varredura desta tabela já foi feita? */
+    varrida: (tabela) => !!q.varredura.get(tabela),
+    marcarVarredura: (tabela, quantos) => q.marcarVarredura.run(tabela, new Date().toISOString(), quantos),
     /** Tira da fila tudo de um registro (o que nunca chegou lá e foi apagado aqui). */
     tirarDaFilaDe: (tabela, id) => q.tirarDe.run(tabela, id),
     falhouNaFila: (seq, erro) => q.falhou.run(String(erro ?? '').slice(0, 300), seq),
@@ -395,6 +402,25 @@ export function criarCadastroComCopia({ armazem, copia, doTeable, calcular = nul
         feitas[tabela] = r.entraram;
         console.log(`[cadastros] carga inicial de ${tabela} a partir do Teable: ${r.entraram} registro(s)${r.juntadas.length ? `, ${r.juntadas.length} juntado(s) pelo nome` : ''}${r.soAqui.length ? `, ${r.soAqui.length} só do PROMeiro (vão para lá)` : ''}`);
       }
+      return feitas;
+    },
+    /**
+     * A varredura (#432), uma vez por tabela, com o Teable conectado e a carga inicial feita: o cadastro que nasceu antes
+     * da fila de reenvio e nunca chegou ao Teable (sem o id de lá e sem nada na fila) entra na fila; a varredura fica
+     * marcada. Devolve { [tabela]: quantos entraram na fila }.
+     */
+    async varrer() {
+      const feitas = {};
+      for (const tabela of minhas()) {
+        if (armazem.varrida(tabela) || !armazem.carga(tabela)) continue;
+        const naFila = new Set(armazem.fila([tabela]).map((e) => e.id));
+        const nunca = armazem.registros(tabela).filter((r) => !r.noTeable && !naFila.has(r.id));
+        for (const r of nunca) armazem.enfileirar({ tabela, id: r.id, op: 'criar' });
+        armazem.marcarVarredura(tabela, nunca.length);
+        feitas[tabela] = nunca.length;
+        if (nunca.length) console.log(`[cadastros] varredura de ${tabela}: ${nunca.length} cadastro(s) que nunca chegaram ao Teable foram para a fila`);
+      }
+      if (Object.values(feitas).some(Boolean)) await reenviar();
       return feitas;
     },
     /** Falta a carga inicial de alguma tabela que o Teable tem? */
