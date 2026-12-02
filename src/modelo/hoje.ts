@@ -14,6 +14,7 @@ import type { EstadoDoCiclo } from './cicloDoRoteiro.ts';
 import { tipoDaLinha, type Turno } from './pauta.ts';
 import type { Ausencia } from './ausencias.ts';
 import type { Permissao } from './papeis.ts';
+import { veOMotivoDaAusencia } from './permissoesDoMontar.ts';
 import type { CardDaProducao } from './producoesPorPraca.ts';
 
 /** Os blocos do Hoje. Os Avisos (#270) moram na coluna da direita, antes da Fila. Os do Editor (#272): o Recado do dia,
@@ -52,8 +53,8 @@ export function blocosDoHoje(permissoes: readonly Permissao[]): BlocosDoHoje {
   const edita = tem('editar');
   // a coordenação da edição (#275): quem monta a pauta vê a edição de hoje, a pauta de amanhã e as ausências
   const montaAPauta = tem('pauta');
-  // as Ausências (#380): também de quem tem a Escala da edição, que cuida delas
-  const cuidaDasAusencias = montaAPauta || tem('escala-edicao');
+  // as Ausências (#380): também de quem tem a Escala da edição, que cuida delas (a mesma regra do motivo da ausência)
+  const cuidaDasAusencias = veOMotivoDaAusencia(permissoes);
   const escreve = tem('escrever');
   // o No ar hoje (#276): quem vê e não tem bloco de trabalho nenhum (o Convidado com o OK) lê o que vai ao ar hoje
   const soVe = tem('ver') && !arte && !edita && !cuidaDasAusencias && !escreve;
