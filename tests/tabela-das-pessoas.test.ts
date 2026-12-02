@@ -131,6 +131,8 @@ describe('os temas das permissões (a tabela dos papéis)', () => {
       redator: ['ver', 'revisar', 'filmes', 'escrever', 'comentar', 'campanhas', 'cadastrar', 'ver-arquivo'],
       editor: ['ver', 'revisar', 'filmes', 'editar', 'comentar', 'pedir-arte', 'cadastrar', 'ver-arquivo'],
       convidado: [],
+      'coordenador-de-promo': ['ver', 'revisar', 'filmes', 'escrever', 'escrever-da-equipe', 'comentar', 'aprovar-roteiro', 'campanhas', 'cadastrar', 'ver-arquivo', 'roteiros-de-todos'],
+      'diretor-de-promo': ['ver', 'revisar', 'filmes', 'escrever', 'escrever-da-equipe', 'comentar', 'aprovar-roteiro', 'campanhas', 'cadastrar', 'ver-arquivo', 'roteiros-de-todos'],
     });
   });
 });
