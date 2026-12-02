@@ -92,6 +92,10 @@
 .banco-grade .capa-sem-poster svg { left: 7px; top: 7px; }
 .banco-grade .capa-sem-poster-titulo { font-size: 14px; }
 .ficha-filme-sem-exibicao { margin: 0; }
+/* o "ver todas" (#420): o MaisQueAbre embaixo das exibições; as outras abrem no lugar, na mesma lista */
+.ficha-filme-todas { margin-top: 4px; }
+.ficha-filme-todas .prod-mais { padding-inline: 4px; }
+.ficha-filme-todas .artes-dobra > div > .ficha-filme-exibicoes { margin-top: 4px; }
 @media (max-width: 600px) {
   .banco-pasta .hoje-bloco-cabeca { padding: 10px 4px 8px; }
   .banco-grade { padding: 12px 0 18px; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 8px; }
@@ -226,6 +230,13 @@
   .ficha-filme-soltar.cu-soltar { min-height: 64px; padding: 6px; font-size: 11.5px; }
   .ficha-filme-dados h3 { grid-area: rotulo; }
   .ficha-filme-exibicoes { grid-area: lista; }
+  .ficha-filme-todas .ficha-filme-exibicoes { grid-area: auto; }
+  .ficha-filme-dados > .ficha-filme-todas, .ficha-filme-dados > .ficha-filme-sem-exibicao { grid-column: 1 / -1; }
+  .ficha-filme-todas .prod-mais { min-height: 44px; }
+  /* a capa reserva na capa pequena do celular: o título cabe sem quebrar no meio da palavra nem passar pelo ícone */
+  .ficha-filme-capa .capa-sem-poster.grande { padding: 10px 9px; }
+  .ficha-filme-capa .capa-sem-poster.grande svg { left: 9px; top: 9px; }
+  .ficha-filme-capa .capa-sem-poster.grande .capa-sem-poster-titulo { font-size: 16px; }
 }
 
 /* no celular, a agenda vem depois da entrada das prévias (FilmesCelular), com as mesmas margens */

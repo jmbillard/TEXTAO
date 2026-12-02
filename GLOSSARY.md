@@ -544,7 +544,8 @@ filme (a pasta da letra, `…\_{letra}_\…`, do Projeto ou do Output; ADR 0011)
 o filme fica onde o arquivo está. A pasta `#` aparece como **0–9**, e o filme sem caminho (ou com um caminho sem a pasta
 da letra) fica em **Sem pasta**, no fim. Dentro da pasta, a ordem é pelo título sem o artigo, como a letra da pasta.
 Cada pasta recolhe. A lupa busca no banco inteiro (o título, o ano e a sessão), e o clique abre a mesma ficha da agenda,
-com as exibições de perto de hoje (as que a agenda lê).
+com as exibições de perto de hoje (as que a agenda lê) e o **ver todas**, que lê o histórico inteiro das exibições do
+filme só quando a pessoa pede e abre as outras no lugar (na ficha aberta pela agenda também).
 _Evitar_: acervo (o acervo é o das artes entregues), tabela dos filmes (a do PROMeiro guarda só as pastas gravadas)
 
 ## Produção e acervo

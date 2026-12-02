@@ -1212,6 +1212,8 @@ export const lerAgendaDeFilmes = () => pedir<AgendaDeFilmes>('/api/filmes/agenda
 /** O banco de filmes (#420): o cadastro inteiro, no mesmo formato da agenda (o filme sem exibição perto de hoje vem sem
     exibições), para a grade por pasta. */
 export const lerBancoDeFilmes = () => pedir<AgendaDeFilmes>('/api/filmes/banco');
+/** O "ver todas" da ficha do filme (#420): o histórico inteiro das exibições, lido só quando a pessoa pede. */
+export const lerTodasAsExibicoes = (filme: string) => pedir<{ exibicoes: ExibicaoDoFilme[] }>(`/api/filmes/todas-as-exibicoes/${encodeURIComponent(filme)}`).then((r) => r.exibicoes);
 
 /* Editar o filme pela ficha (#216): o filme do cadastro com o histórico, o cadastro inteiro (a busca do filme da
    exibição), a mudança do título, do ano e do título original, a troca do pôster (e o desfazer) e o filme da exibição. */
@@ -1522,7 +1524,7 @@ import { CHAVE_DO_AGRUPAMENTO_DO_TEMPO, agrupamentoDoTempoDe, type AgrupamentoDo
 import { CHAVE_DA_FOLHA, folhaDe, type FolhaDoRoteiro } from '../modelo/folhaDoRoteiro';
 import { CHAVE_DA_TEXTURA, texturaDe, type TexturaDoPapel } from '../modelo/texturaDoPapel';
 import { CHAVE_DO_ESTILO, estiloDe, type EstiloVisual } from '../modelo/estiloVisual';
-import { CHAVE_DA_AGENDA_DE_FILMES, formaDaAgenda, type AgendaDeFilmes, type FormaDaAgenda } from '../modelo/agendaDeFilmes';
+import { CHAVE_DA_AGENDA_DE_FILMES, formaDaAgenda, type AgendaDeFilmes, type ExibicaoDoFilme, type FormaDaAgenda } from '../modelo/agendaDeFilmes';
 import type { CampoDoFilme, FilmeDoCadastro, FilmeNaBusca, MudancaDoFilme } from '../modelo/edicaoDoFilme';
 export type { SecaoDaDuplicada };
 /** Um caso na lista: as linhas da produção da arte (cada uma de um card) com a mesma claquete, praça e versão. */

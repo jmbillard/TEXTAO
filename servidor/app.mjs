@@ -96,7 +96,7 @@ import { diasQueSupervisiona, rodizioDoPedido, trocaDoPedido } from '../src/mode
 import { ilhasOcupadas } from '../src/modelo/ilhas.ts';
 import { conferirTurnos, turnosArrumados, turnosDaConfiguracao, turnosDoDia } from '../src/modelo/turnos.ts';
 import { CABECALHO_DA_CHAVE, criarPadeiros } from './padeiros.mjs';
-import { DIAS_ANTES, DIAS_ANTES_DA_AGENDA, DIAS_DEPOIS, agendaDeFilmes, bancoDeFilmes, diaEmBrasilia, filmesRecentes, horaDeBrasilia, somarDias } from './filmes-recentes.mjs';
+import { DIAS_ANTES, DIAS_ANTES_DA_AGENDA, DIAS_DEPOIS, agendaDeFilmes, bancoDeFilmes, exibicoesDoFilme, diaEmBrasilia, filmesRecentes, horaDeBrasilia, somarDias } from './filmes-recentes.mjs';
 import { DIAS_DO_TRELLO, criarIndiceDoBuscar, dasAtracoes, doTrello, montarIndice } from './indice-do-buscar.mjs';
 import { criarProjetoDoPadeiro } from './projeto-do-padeiro.mjs';
 import { criarCaminhosDaArte } from './caminhos-da-arte.mjs';
@@ -6205,6 +6205,25 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         return p ? { id: p.id, etapa: p.etapa, designers: p.designers } : null;
       };
       return json(res, 200, { hoje, filmes: (doBanco ? bancoDeFilmes : agendaDeFilmes)({ ...(await comAsPastasGravadas(linhas)), hoje, poster, producao }) });
+    }
+    if (caminho.startsWith('/api/filmes/todas-as-exibicoes/') && req.method === 'GET') {
+      // o "ver todas" da ficha do filme (#420): o histórico inteiro das exibições de um filme, lido só quando a pessoa
+      // pede, com a Produção de cada card. Nada do Trello. Com o Postgres do Teable fora (ou sem a tabela), 503
+      const filme = decodeURIComponent(caminho.slice('/api/filmes/todas-as-exibicoes/'.length));
+      if (!/^rec[A-Za-z0-9]{3,40}$/.test(filme)) return json(res, 400, { erro: 'Filme inválido.' });
+      let linhas;
+      try {
+        linhas = await trello.linhasDasExibicoesDoFilme?.(filme);
+      } catch (e) {
+        console.warn(`[filmes] não li as exibições do filme: ${e instanceof Error ? e.message : e}`);
+        return json(res, 503, { erro: 'O PROMeiro não conseguiu ler as exibições agora.' });
+      }
+      if (!linhas) return json(res, 503, { erro: 'O PROMeiro está sem a tabela exibicoes do Teable.' });
+      const producao = (card) => {
+        const p = producoes.doAviso({ card });
+        return p ? { id: p.id, etapa: p.etapa, designers: p.designers } : null;
+      };
+      return json(res, 200, { exibicoes: exibicoesDoFilme({ exibicoes: linhas, filme, producao }) });
     }
     if (caminho === '/api/filmes' && req.method === 'GET') {
       // os filmes dos próximos dias, com o andamento do card (a mesma produção da arte das claquetes)
