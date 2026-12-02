@@ -645,7 +645,11 @@ o administrador cria outros ("Designer 4"), renomeia e apaga (quem tinha volta a
 IV e o Produtor do design; a marca não mexe nos papéis): uma pessoa por fim de semana, na ordem que quem cuida da escala
 definiu, a partir de uma data de início (o primeiro fim de semana a partir dela). Por cima do rodízio, as **exceções à
 mão**: a troca do supervisor de um fim de semana e o supervisor de um **feriado** (um dia fora do fim de semana). O
-rodízio continua depois da exceção, sem se deslocar. Muda quem tem a permissão `escala-arte`. A escala da arte mostra
+rodízio continua depois da exceção, sem se deslocar. **O rodízio não pula sozinho** (#394): quando o supervisor da vez
+está de folga ou de férias no dia, a linha da supervisão avisa ("de folga", "de férias", com a bolinha da falta) para
+alguém trocar à mão. **Supervisionar num dia de folga** (o dia fora do padrão, a folga marcada ou sem padrão; nas férias,
+não) **conta como dia trabalhado** (#394): sem turno nem horário, com a marca "supervisão", e entra nas **diárias**; no
+cartão do plantão, o supervisor vai no cabeçalho, não entre quem trabalha. Muda quem tem a permissão `escala-arte`. A escala da arte mostra
 quem supervisiona cada fim de semana; a Minha escala, os plantões em que a pessoa supervisiona. A regra é
 `supervisaoNoDia` (`src/modelo/supervisaoDoPlantao.ts`).
 _Evitar_: escala do plantão, plantonista (o plantão é o dia trabalhado; a supervisão é outra coisa)
@@ -662,7 +666,18 @@ plantões já marcados. Não são os **turnos da arte** (os do padrão e da troc
 arte não batem ponto (o Designer IV, o Produtor do design, o estagiário): na **escala da arte**, só os dias, e nas
 **diárias**, cada dia trabalhado conta 1 inteiro. A marca fica no papel, e não na pessoa, porque é como a empresa faz
 (e leva o cargo ao Microsoft 365 depois). Os papéis nascem batendo ponto e os de antes seguem batendo; o administrador
-liga e desliga por papel, no editor de Papéis. É do próprio papel: não vem do **papel de base**.
+liga e desliga por papel, no editor de Papéis. É do próprio papel: não vem do **papel de base**. Uma migração única
+(#394) desligou a marca no Produtor do design e no Designer IV (o papel chamado "Designer IV" ou "Designer 4", se
+existe); depois dela, o administrador liga e desliga à vontade.
+No **plantão**, quem não bate ponto tem o **horário total do plantão do dia** (#394): do primeiro início ao último fim
+entre quem bate ponto e está de plantão no dia (o plantão marcado; no fim de semana, quem trabalha). Aparece na escala da
+arte, na Minha escala e no **cartão do plantão**; sozinho no plantão, fica sem horário.
+
+**Faz plantão** (#394): a marca do papel, ao lado de **Bate ponto** (no tema "Ponto e plantão" dos Papéis), que diz se
+quem o tem fica de plantão. Nasce ligada em todos os papéis; o administrador a desliga (no Estagiário, por exemplo).
+Desligada, a escala da arte não oferece o plantão a quem tem o papel e o servidor recusa o plantão (pela tela e pela
+**API da escala da arte**); a folga, as férias e o que já estava marcado continuam. É do próprio papel, como o ponto.
+_Evitar_: escala de plantão, plantonista
 **O Redator não se mistura** (#326): ninguém é Redator (escrever roteiros) e Editor (editar chamadas), nem Redator e
 Designer (atribuir arte). Nenhum papel junta essas permissões, nem pela base; o Editor e o Designer juntos, sim. Os
 Produtores herdam só os da sua equipe, e o Administrador continua com tudo. Em Configuração › Pessoas e papéis, o
@@ -928,7 +943,11 @@ Duplicadas, também no celular, lida só quando o card (ou o caso) abre. Na late
 sempre, com e sem a Produção: os eventos do card, as versões do texto (no modo privado, também para quem revisa, sem o
 restaurar, #377) e o "chegou" do roteiro; aberta no computador e,
 no celular, recolhida como a do card, com o último evento. Os eventos vêm do aviso do Trello (com quem
-fez, o membro do Trello), do Padeiro e do próprio PROMeiro. Qualquer pessoa logada lê (é o trabalho que a
+fez, o membro do Trello), do Padeiro e do próprio PROMeiro. Só o **eco** se junta (#390, #397, confirmado pelo usuário
+em 03/12): o mesmo evento (o tipo, o campo, o antes e o depois) da mesma pessoa no mesmo minuto, chegando pelo PROMeiro
+e de novo pelo aviso do Trello, aparece uma vez, com a linha do PROMeiro; cada eco junta com um evento só. As ações
+repetidas da própria pessoa aparecem todas (voltar, desfazer e voltar de novo são três linhas), e o que só o Trello
+mandou, também. Qualquer pessoa logada lê (é o trabalho que a
 equipe toda já vê no card do Trello), sem os ids do Trello; as Produções inteiras continuam só para administradores.
 _Evitar_: histórico (na tela), log, atividade. Não confundir com a linha do tempo das edições, no editor do roteiro
 (as versões dele).
@@ -997,7 +1016,12 @@ período, é **sem escala**, e não 0 (#366): o 0 é só para quando havia escal
 ou o período fora do turno). O card mostra "sem escala" como texto de apoio, com os nomes de quem está sem escala no
 title; a API das Produções, que só dá número, dá null. Quem não **bate ponto** (#383, ver **Papel**) não tem horário:
 cada dia que ele trabalha (o do padrão e o do plantão) e que toca o período da peça conta 1 inteiro, sem fração de
-hora; a folga e as férias não contam, e com outros designers vale, em cada dia, a maior fração. Não fica guardada: mudou a escala, mudam as diárias. A regra é
+hora; a folga e as férias não contam, e com outros designers vale, em cada dia, a maior fração. **A ponta** (#394): o
+dia sem horário que a peça não ocupa inteiro (o primeiro ou o último) só conta se a peça ficou nele ao menos meio dia
+(12 horas); quando nenhum dia conta assim, conta 1, o dia em que ela mais ficou (das 23h50 à 0h10 dá 1 diária, não 2).
+A mesma regra vale para o dia da **supervisão do plantão** num dia de folga, que conta como trabalhado. **Quem pegou e
+saiu** (#394): o designer que já saiu da peça e ficou nela menos de 1 hora, somando as idas, não entra nas diárias nem
+no "sem escala"; quem ainda está na peça entra sempre. Não fica guardada: mudou a escala, mudam as diárias. A regra é
 `diariasDaPeca` (`src/modelo/diarias.ts`).
 _Evitar_: dias corridos, tempo em produção (que é em minutos, do relógio)
 
@@ -1113,7 +1137,9 @@ mostram esses caminhos (o projeto é a pasta do filme, sem o `.aep` da claquete)
 filme nunca é a atração, só o vínculo. O card da sessão só os mostra quando o **acervo da atração** é "do filme" (Tela
 Quente, Supercine, Sessão de Sábado); a **Sessão da Tarde** (acervo próprio) ligada ao filme pela grade fica com as
 pastas dela, e o filme continua ligado só pelo pôster (#390, ADR 0011). A ficha, a lista do Padeiro (filmes-recentes) e o "pronto para abrir" leem os
-mesmos, pelo canal de sempre.
+mesmos, pelo canal de sempre. O "pronto para abrir" do Padeiro segue a mesma regra do acervo (#397): na Sessão da
+Tarde ligada ao filme, confere a pasta do projeto da atração, e não a do filme; na de acervo "do filme" e no card do
+próprio filme, a do filme.
 O que o PROMeiro grava vale: o Teable é **espelho** (#315). Com os dois campos de texto da tabela filmes do Teable
 ligados pelo nome na Configuração › Filmes (o **espelho no Teable**: o campo existe e é de texto; os de projeto e
 output de lá são fórmulas e não mudam), toda gravação dos caminhos (a primeira carga, o filme novo, o título ou o ano
@@ -1619,8 +1645,13 @@ produtor da edição, em 27/11/2026). O **turno de costume** é o que mais se re
 da semana na leitura da pauta. A **régua** do dia vai das 6h às 6h do dia seguinte: antes das 6h, "hoje" ainda é o dia anterior. Na Pauta
 (#378), os editores se agrupam pelo nome do turno da escala do dia. Sem escala (#392), o início do editor se casa com
 a lista dos Turnos da edição: vale o primeiro turno cujo horário padrão começa na mesma hora (quem começa às 22h cai na
-Madrugada, 22h às 6h, como na planilha). Só quando nenhum turno da lista casa vale o **período** fixo em que o turno
-começa: manhã (6h–12h), tarde (12h–18h), noite (18h–0h) e madrugada (0h–6h). O mesmo nome é o mesmo cartão. Não é o **turno da arte**.
+Madrugada, 22h às 6h, como na planilha). Quando nenhum começa nessa hora, vale o turno de início **mais próximo** no
+relógio (#397, confirmado pelo usuário em 03/12): 21h vai para a Noite (20h), 7h para a Manhã (6h), e 4h para a Manhã
+(6h, a 2h), e não para a Madrugada (22h, a 6h). No empate, o que já começou (21h fica a 1h da Noite e da Madrugada, e
+vai para a Noite). O **colar da planilha** usa a mesma regra para o bloco sem rótulo de turno, no lugar das faixas
+fixas. Só sem nenhum turno com horário na lista vale o **período** fixo em que o turno começa: manhã (6h–12h), tarde
+(12h–18h), noite (18h–0h) e madrugada (0h–6h). Turnos com o mesmo nome são o mesmo cartão (confirmado pelo usuário em
+03/12). Não é o **turno da arte**.
 _Evitar_: turno da arte (é outro)
 
 **Turno da arte**:

@@ -135,10 +135,32 @@ export function producaoDaApi({ producao: p, meta = {}, artes: todas, atracao, e
   };
 }
 
-/** Os designers da peça (#225): os de agora e os que já entraram e saíram (pela linha do tempo), sem repetir. */
+/** #394: quem ficou menos que isto na peça (pegou e saiu) não conta nas diárias nem no "sem escala". */
+export const TEMPO_MINIMO_NA_PECA_MS = 60 * 60_000;
+
+/** Os designers da peça (#225): os de agora e os que já entraram e saíram (pela linha do tempo), sem repetir. #394: quem
+    já saiu e ficou menos de 1 hora na peça, somando as idas (pegou e saiu), fica de fora; quem saiu sem a entrada na
+    linha do tempo de uma das idas (não se sabe quanto ficou) entra. */
 export function designersDaPeca(p, eventos) {
+  const chave = (n) => String(n ?? '').trim().toLowerCase();
+  const agora = new Set((p.designers ?? []).map(chave));
   const nomes = [...(p.designers ?? []), ...eventos.filter((e) => e.tipo === 'designer-entrou' && e.depois).map((e) => e.depois)];
-  return [...new Set(nomes.map((n) => String(n).trim()).filter(Boolean))];
+  const doDesigner = eventos.filter((e) => (e.tipo === 'designer-entrou' || e.tipo === 'designer-saiu') && valido(e.quando)).sort((a, b) => Date.parse(a.quando) - Date.parse(b.quando));
+  const ficouPouco = (nome) => {
+    if (agora.has(chave(nome))) return false;
+    let total = 0;
+    let desde = null;
+    for (const e of doDesigner) {
+      if (e.tipo === 'designer-entrou' && chave(e.depois) === chave(nome)) desde ??= Date.parse(e.quando);
+      else if (e.tipo === 'designer-saiu' && chave(e.antes) === chave(nome)) {
+        if (desde === null) return false;
+        total += Date.parse(e.quando) - desde;
+        desde = null;
+      }
+    }
+    return desde === null && total < TEMPO_MINIMO_NA_PECA_MS;
+  };
+  return [...new Set(nomes.map((n) => String(n).trim()).filter(Boolean))].filter((n) => !ficouPouco(n));
 }
 
 /** As Produções do período (as de `producaoDaApi` mais os tempos crus), das que entraram antes às de depois.

@@ -145,7 +145,8 @@ describe('os blocos do Produtor do design no Hoje (#274)', () => {
     // a Dora, de folga com o card atrasado, vem primeiro
     expect(h.equipe.map((p) => [p.nome, p.voce, p.hoje.trabalha, p.hoje.motivo ?? p.hoje.turno, p.carga.andamento, p.carga.atrasadas])).toEqual([
       ['Dora Lima', false, false, 'folga', 1, 1],
-      ['Ana Souza', true, true, 'Manhã', 1, 1],
+      // #394: a Ana é Produtora do design, que não bate ponto: trabalha o dia, sem turno
+      ['Ana Souza', true, true, 'trabalha', 1, 1],
     ]);
     expect(h.designers).toEqual(['Ana Souza', 'Dora Lima']);
     // o Sem designer é o que chegou (a Entrada sem designer)

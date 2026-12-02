@@ -7,7 +7,8 @@
      o que a base tem, e mais as dele), com os iniciais na primeira partida (src/modelo/papeis.ts). A linha do
      administrador guarda quando foi a semeadura.
    A marca "bate ponto" (#383) fica no papel (papeis.bate_ponto, 1 ou 0; os de antes e os novos nascem com 1): quem
-   tem um papel sem ponto tem, na escala da arte, só os dias, sem turno e sem horário.
+   tem um papel sem ponto tem, na escala da arte, só os dias, sem turno e sem horário. A marca "faz plantão" (#394,
+   papeis.faz_plantao, 1 ou 0; nasce com 1): sem ela, a escala não oferece o plantão a quem tem o papel.
    A praça fica na pessoa (usuarios.pracas, em JSON; vazio é "todas"): o papel diz o que ela pode, a praça diz onde, e
    só nas permissões que mudam as coisas (PERMISSOES_COM_PRACA).
    O Convidado tem dois estados: com o OK, vê tudo e não mexe em nada; sem ele, só a tela de espera.
@@ -16,7 +17,7 @@
    duas ou mais ganha só o OK, com a dica das tabelas, para o administrador escolher o papel. Depois dela, o Teable nunca
    mais é lido para pessoas ou papéis. O SQL é portável (vale também no Postgres): sem INSERT OR REPLACE, sem
    json_extract. */
-import { ADMIN, CONVIDADO, basesDe, funcoesMisturadas, recusaDaMistura, textoDaMistura, PAPEIS_INICIAIS, PRODUTOR_DA_EDICAO, PRODUTOR_DO_DESIGN, ehFixo, ehPermissao, herdeirosDe, idDoPapel, nomeDoPapel, papelDaSemeadura, permissoesDoConvidado, permissoesDoPapel, permissoesHerdadas, permissoesLimpas, pracasLimpas, recusaDaHeranca, recusaDaTroca, travada } from '../src/modelo/papeis.ts';
+import { ADMIN, CONVIDADO, basesDe, ehDesignerIV, funcoesMisturadas, recusaDaMistura, textoDaMistura, PAPEIS_INICIAIS, PRODUTOR_DA_EDICAO, PRODUTOR_DO_DESIGN, ehFixo, ehPermissao, herdeirosDe, idDoPapel, nomeDoPapel, papelDaSemeadura, permissoesDoConvidado, permissoesDoPapel, permissoesHerdadas, permissoesLimpas, pracasLimpas, recusaDaHeranca, recusaDaTroca, travada } from '../src/modelo/papeis.ts';
 import { chaveMestra } from '../src/modelo/pessoas.ts';
 
 const EMAIL = /^[^\s@,;"]+@[^\s@,;"]+$/;
@@ -36,6 +37,8 @@ const MIGRACAO_DA_ESCALA_DA_ARTE = 'escala-arte-224';
 const MIGRACAO_DO_PEDIDO = 'pedir-arte-211';
 /** A migração do #373: a Escala da edição sai da pauta, e quem montava a pauta ganha as duas. */
 const MIGRACAO_DA_ESCALA_DA_EDICAO = 'escala-edicao-373';
+/** A migração do #394: o Produtor do design e o Designer IV (se existe) deixam de bater ponto. */
+const MIGRACAO_DO_PONTO = 'sem-ponto-394';
 
 /**
  * @param db o SQLite do PROMeiro (a tabela papeis é criada aqui; a usuarios, de antes, ganha as colunas do papel)
@@ -58,6 +61,8 @@ export function criarPapeis(db, { env = () => ({}), relogio = () => new Date() }
   if (!db.prepare('PRAGMA table_info(papeis)').all().some((c) => c.name === 'herda')) db.exec('ALTER TABLE papeis ADD COLUMN herda TEXT');
   // #383: a marca "bate ponto"; os papéis que já existem seguem batendo
   if (!db.prepare('PRAGMA table_info(papeis)').all().some((c) => c.name === 'bate_ponto')) db.exec('ALTER TABLE papeis ADD COLUMN bate_ponto INTEGER NOT NULL DEFAULT 1');
+  // #394: a marca "faz plantão"; todos nascem fazendo
+  if (!db.prepare('PRAGMA table_info(papeis)').all().some((c) => c.name === 'faz_plantao')) db.exec('ALTER TABLE papeis ADD COLUMN faz_plantao INTEGER NOT NULL DEFAULT 1');
   // as migrações dos papéis que rodam uma vez só (#218), pelo nome
   db.exec('CREATE TABLE IF NOT EXISTS papeis_migracoes (nome TEXT PRIMARY KEY, em TEXT NOT NULL)');
   // o banco sem papel nenhum ainda: os iniciais já nascem com os ajustes
@@ -67,9 +72,10 @@ export function criarPapeis(db, { env = () => ({}), relogio = () => new Date() }
 
   const COLUNAS = 'email, nome, visto_em, papel, papel_por, papel_em, ok_por, ok_em, ignorada_em, dica, pracas';
   const q = {
-    papeis: db.prepare('SELECT id, nome, ordem, permissoes, semeado_em, herda, bate_ponto FROM papeis ORDER BY ordem, nome'),
-    papel: db.prepare('SELECT id, nome, ordem, permissoes, semeado_em, herda, bate_ponto FROM papeis WHERE id = ?'),
+    papeis: db.prepare('SELECT id, nome, ordem, permissoes, semeado_em, herda, bate_ponto, faz_plantao FROM papeis ORDER BY ordem, nome'),
+    papel: db.prepare('SELECT id, nome, ordem, permissoes, semeado_em, herda, bate_ponto, faz_plantao FROM papeis WHERE id = ?'),
     mudarPonto: db.prepare('UPDATE papeis SET bate_ponto = ? WHERE id = ?'),
+    mudarPlantao: db.prepare('UPDATE papeis SET faz_plantao = ? WHERE id = ?'),
     criarPapel: db.prepare('INSERT INTO papeis (id, nome, ordem, permissoes, criado_por, criado_em, herda) VALUES (?, ?, ?, ?, ?, ?, ?)'),
     mudarBase: db.prepare('UPDATE papeis SET herda = ?, permissoes = ? WHERE id = ?'),
     renomear: db.prepare('UPDATE papeis SET nome = ? WHERE id = ?'),
@@ -230,6 +236,17 @@ export function criarPapeis(db, { env = () => ({}), relogio = () => new Date() }
       }
       q.migrar.run(MIGRACAO_DA_ESCALA_DA_EDICAO, agora());
     }
+    /* O ponto (#394), uma vez só: o Produtor do design e o Designer IV (o papel que o administrador criou com esse nome,
+       se existe) deixam de bater ponto. Vale também no banco novo (o Produtor do design inicial). Depois, o
+       administrador liga e desliga à vontade: a migração não volta. */
+    if (!q.migrou.get(MIGRACAO_DO_PONTO)) {
+      for (const l of q.papeis.all()) {
+        if ((l.id !== PRODUTOR_DO_DESIGN && !ehDesignerIV(l.nome)) || l.bate_ponto === 0) continue;
+        q.mudarPonto.run(0, l.id);
+        console.log(`[papéis] ${l.nome} deixou de bater ponto (#394)`);
+      }
+      q.migrar.run(MIGRACAO_DO_PONTO, agora());
+    }
   });
 
   const mestra = () => chaveMestra(env());
@@ -244,6 +261,7 @@ export function criarPapeis(db, { env = () => ({}), relogio = () => new Date() }
     herda: linha.herda && todos.some((p) => p.id === linha.herda) ? linha.herda : null,
     herdadas: permissoesHerdadas(linha.id, todos),
     batePonto: linha.bate_ponto !== 0,
+    fazPlantao: linha.faz_plantao !== 0,
   });
   /** O papel de uma linha de pessoa: a chave-mestra é sempre administradora; o papel que sumiu, ou nenhum, é Convidado. */
   const papelDaLinha = (email, linha) => (mestra().includes(email) ? ADMIN : linha?.papel && q.papel.get(linha.papel) ? linha.papel : CONVIDADO);
@@ -407,6 +425,13 @@ export function criarPapeis(db, { env = () => ({}), relogio = () => new Date() }
       if (!linha) throw erro('Esse papel não existe mais.', 404);
       q.mudarPonto.run(liga ? 1 : 0, id);
       return { papel: umPapel(id), antes: linha.bate_ponto !== 0 };
+    },
+    /** #394: liga ou desliga a marca "faz plantão" do papel. Devolve o papel e a marca de antes. */
+    mudarPlantao(id, liga) {
+      const linha = q.papel.get(id);
+      if (!linha) throw erro('Esse papel não existe mais.', 404);
+      q.mudarPlantao.run(liga ? 1 : 0, id);
+      return { papel: umPapel(id), antes: linha.faz_plantao !== 0 };
     },
     renomear(id, nome) {
       const atual = q.papel.get(id);

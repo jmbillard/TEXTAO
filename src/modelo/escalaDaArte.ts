@@ -6,6 +6,7 @@
    servidor e no navegador (só sintaxe que o Node apaga). */
 import { horarioEntendido, horarioNoPadrao, lerHorario, type TurnoDaEscala } from './escala.ts';
 import { basesDe } from './papeis.ts';
+import { ehFimDeSemana, supervisaoNoDia, type SupervisaoDoPlantao } from './supervisaoDoPlantao.ts';
 
 export type TipoDeExcecaoDaArte = 'folga' | 'ferias' | 'troca' | 'plantao';
 /** Os tipos, na ordem da tela, com o nome escrito. */
@@ -49,13 +50,17 @@ export interface EscalaDaArte {
   semPonto?: readonly string[];
   /** os turnos de plantão da Configuração › Arte (#384): os horários do plantão, que ainda estão em teste */
   turnosDePlantao?: readonly TurnoDaEscala[];
+  /** #394: os e-mails de quem tem um papel que não faz plantão: a escala não lhes oferece o plantão */
+  semPlantao?: readonly string[];
+  /** #394: a supervisão do plantão (o rodízio e as trocas): supervisionar num dia de folga conta como dia trabalhado */
+  supervisao?: SupervisaoDoPlantao;
 }
 
 /** A resposta: trabalhou (com o turno, o começo e o fim no relógio de São Paulo, "AAAA-MM-DDTHH:MM", e os minutos), ou
     não, com o motivo. O turno que saiu da Configuração vem com o id e sem horário (inicio e fim null). Quem não bate
     ponto (#383) trabalha o dia sem turno: turno, inicio e fim null. */
 export type NoDiaDaArte =
-  | { trabalhou: true; motivo: 'padrao' | 'troca' | 'plantao'; turno: { id: string; nome: string } | null; inicio: string | null; fim: string | null; minutos: number; excecao: ExcecaoDaArte | null }
+  | { trabalhou: true; motivo: 'padrao' | 'troca' | 'plantao' | 'supervisao'; turno: { id: string; nome: string } | null; inicio: string | null; fim: string | null; minutos: number; excecao: ExcecaoDaArte | null }
   | { trabalhou: false; motivo: 'folga' | 'ferias' | 'fora-do-padrao' | 'sem-padrao'; excecao: ExcecaoDaArte | null };
 
 const minusculo = (email: string) => String(email ?? '').trim().toLowerCase();
@@ -94,15 +99,61 @@ const semTurno = { turno: null, inicio: null, fim: null, minutos: 0 } as const;
 
 /** A pessoa não bate ponto (#383): está no `semPonto` da escala. */
 export const naoBatePonto = (email: string, escala: Pick<EscalaDaArte, 'semPonto'>) => (escala.semPonto ?? []).some((x) => minusculo(x) === minusculo(email));
+/** A pessoa não faz plantão (#394): está no `semPlantao` da escala (a marca fica no papel). */
+export const naoFazPlantao = (email: string, escala: Pick<EscalaDaArte, 'semPlantao'>) => (escala.semPlantao ?? []).some((x) => minusculo(x) === minusculo(email));
+
+/** O nome do motivo de trabalhar no dia, como a tela escreve: a exceção ("troca de turno", "plantão") ou a supervisão
+    do plantão num dia de folga (#394). */
+export const nomeDoMotivo = (motivo: 'padrao' | TipoDeExcecaoDaArte | 'supervisao') => (motivo === 'supervisao' ? 'supervisão' : motivo === 'padrao' ? '' : nomeDaExcecao(motivo));
+
+/** O horário total do plantão do dia (#394), para quem não bate ponto: do primeiro início ao último fim de quem bate
+    ponto e está de plantão no dia (o plantão marcado; no fim de semana, quem trabalha). null: ninguém com horário. */
+function horarioTotalDoPlantao(dia: string, escala: EscalaDaArte, turnos: readonly TurnoDaEscala[]) {
+  const emails = new Set([...escala.padroes.map((p) => minusculo(p.email)), ...escala.excecoes.map((x) => minusculo(x.email))]);
+  let inicio = '';
+  let fim = '';
+  for (const e of emails) {
+    if (naoBatePonto(e, escala)) continue;
+    const r = turnoDaArteNoDia(e, dia, escala, turnos);
+    if (!r.trabalhou || !r.inicio || !r.fim || (r.motivo !== 'plantao' && !ehFimDeSemana(dia))) continue;
+    if (!inicio || r.inicio < inicio) inicio = r.inicio;
+    if (!fim || r.fim > fim) fim = r.fim;
+  }
+  return inicio && fim ? { inicio, fim } : null;
+}
+
+/** O supervisor do plantão no dia está de folga ou de férias (#394)? O rodízio não pula sozinho: a linha da
+    supervisão avisa, para alguém trocar à mão. null: sem supervisor, ou ele está no dia. */
+export function ausenciaDoSupervisor(dia: string, escala: EscalaDaArte, turnos: readonly TurnoDaEscala[]): { email: string; motivo: 'folga' | 'ferias' } | null {
+  const s = escala.supervisao ? supervisaoNoDia(dia, escala.supervisao) : null;
+  if (!s) return null;
+  const r = turnoDaArteNoDia(s.email, dia, { ...escala, supervisao: undefined }, turnos);
+  return !r.trabalhou && (r.motivo === 'folga' || r.motivo === 'ferias') ? { email: s.email, motivo: r.motivo } : null;
+}
 
 /**
  * Trabalhou no dia? Em que turno, de que hora a que hora? A exceção de um dia (folga, troca ou plantão; a última marcada,
  * quando há mais de uma) vale por cima das férias, e as férias por cima do padrão. Sem exceção, vale o padrão: no dia
  * da semana dele, o turno dele. Quem não bate ponto (#383) tem o padrão só com os dias: trabalha o dia sem turno nem
- * horário (o turno guardado de antes não vale), e o plantão também.
+ * horário (o turno guardado de antes não vale), e o plantão também, com o horário total do plantão do dia (#394). Quem
+ * supervisiona o plantão num dia de folga trabalha nele (#394, o motivo "supervisao", sem turno nem horário).
  * @param dia AAAA-MM-DD, o dia em que o turno começa
  */
 export function turnoDaArteNoDia(email: string, dia: string, escala: EscalaDaArte, turnos: readonly TurnoDaEscala[]): NoDiaDaArte {
+  const r = noDiaPelaEscala(email, dia, escala, turnos);
+  // #394: supervisionar o plantão num dia de folga (ou fora do padrão, ou sem padrão) conta como dia trabalhado; nas
+  // férias, não (a linha da supervisão avisa)
+  if (!r.trabalhou && r.motivo !== 'ferias' && escala.supervisao && supervisaoNoDia(dia, escala.supervisao)?.email === minusculo(email))
+    return { trabalhou: true, motivo: 'supervisao', ...semTurno, excecao: r.excecao };
+  // #394: o plantão de quem não bate ponto tem o horário total do plantão do dia
+  if (r.trabalhou && r.motivo === 'plantao' && !r.turno && naoBatePonto(email, escala)) {
+    const total = horarioTotalDoPlantao(dia, escala, turnos);
+    if (total) return { ...r, ...total };
+  }
+  return r;
+}
+
+function noDiaPelaEscala(email: string, dia: string, escala: EscalaDaArte, turnos: readonly TurnoDaEscala[]): NoDiaDaArte {
   const e = minusculo(email);
   const dela = escala.excecoes.filter((x) => minusculo(x.email) === e && x.de <= dia && dia <= x.ate);
   const doDia = dela.filter((x) => x.tipo !== 'ferias').at(-1);
@@ -144,10 +195,11 @@ export function padraoDoPedido(corpo: unknown, turnos: readonly TurnoDaEscala[],
 /** A exceção do pedido, conferida: o tipo, o período (fora as férias, um dia só), o turno (na troca e no plantão) e a
     observação. Quem não bate ponto (#383) não tem turno: o plantão vai sem ele, e a troca de turno não existe. O
     plantão (#384) leva o horário da pessoa no dia: um dos turnos de plantão (guarda o horário dele junto), o horário
-    escrito à mão (no padrão), ou, como antes, um turno da arte. */
-export function excecaoDoPedido(corpo: unknown, turnos: readonly TurnoDaEscala[], { semPonto = false, turnosDePlantao = [] }: { semPonto?: boolean; turnosDePlantao?: readonly TurnoDaEscala[] } = {}): { excecao: Omit<ExcecaoDaArte, 'id' | 'email'> } | { erro: string } {
+    escrito à mão (no padrão), ou, como antes, um turno da arte. Quem não faz plantão (#394) não fica de plantão. */
+export function excecaoDoPedido(corpo: unknown, turnos: readonly TurnoDaEscala[], { semPonto = false, semPlantao = false, turnosDePlantao = [] }: { semPonto?: boolean; semPlantao?: boolean; turnosDePlantao?: readonly TurnoDaEscala[] } = {}): { excecao: Omit<ExcecaoDaArte, 'id' | 'email'> } | { erro: string } {
   const { tipo, de, ate, observacao } = (corpo ?? {}) as Record<string, unknown>;
   if (!ehTipoDeExcecaoDaArte(tipo)) return { erro: 'Tipo de exceção desconhecido (folga, férias, troca ou plantão).' };
+  if (semPlantao && tipo === 'plantao') return { erro: 'Quem não faz plantão não fica de plantão (a marca fica nos Papéis).' };
   if (semPonto && tipo === 'troca') return { erro: 'Quem não bate ponto não troca de turno: marque a folga ou o plantão.' };
   const comTurno = temTurno(tipo) && !semPonto;
   const turno = comTurno ? (corpo as Record<string, unknown>).turno : null;

@@ -11,7 +11,7 @@ import { abrirBanco, criarApp } from '../servidor/app.mjs';
 // @ts-expect-error módulo JS sem tipos
 import { criarCadastros } from '../servidor/cadastros.mjs';
 // @ts-expect-error módulo JS sem tipos
-import { PEDIDOS_POR_MINUTO, criarLimiteDePedidos, periodoDoPedido, temposDaLinhaDoTempo } from '../servidor/api-das-producoes.mjs';
+import { PEDIDOS_POR_MINUTO, criarLimiteDePedidos, designersDaPeca, periodoDoPedido, temposDaLinhaDoTempo } from '../servidor/api-das-producoes.mjs';
 // @ts-expect-error módulo JS sem tipos
 import { FICAM_NO_PORTAINER } from '../servidor/configuracao-portainer.mjs';
 import { chaveDeArte } from '../src/modelo/diferencas';
@@ -273,5 +273,28 @@ describe('as regras da API das Produções', () => {
     expect([limite.conta().vale, limite.conta().vale, limite.conta()]).toEqual([true, true, { vale: false, espera: 30 }]);
     t = new Date('2026-11-27T17:01:00.000Z');
     expect(limite.conta().vale).toBe(true);
+  });
+});
+
+/* #394: o designer que ficou menos de 1 hora na peça (pegou e saiu) não entra nas diárias nem no "sem escala". */
+describe('os designers que contam nas diárias (#394)', () => {
+  const ev = (tipo: string, nome: string, quando: string) => ({ tipo, antes: tipo === 'designer-saiu' ? nome : null, depois: tipo === 'designer-entrou' ? nome : null, quando });
+  it('quem pegou e saiu em menos de 1 hora fica de fora; quem ficou 1 hora ou mais, ou ainda está, entra', () => {
+    const eventos = [
+      ev('designer-entrou', 'Ana Lima', '2026-12-01T10:00:00Z'),
+      ev('designer-saiu', 'Ana Lima', '2026-12-01T10:20:00Z'),
+      ev('designer-entrou', 'Rui Rocha', '2026-12-01T10:20:00Z'),
+      ev('designer-saiu', 'Rui Rocha', '2026-12-01T11:20:00Z'),
+      ev('designer-entrou', 'Lia Souza', '2026-12-01T11:20:00Z'),
+      ev('designer-entrou', 'Eva Melo', '2026-12-01T11:30:00Z'),
+      ev('designer-saiu', 'Eva Melo', '2026-12-01T11:40:00Z'),
+      ev('designer-entrou', 'Eva Melo', '2026-12-01T12:00:00Z'),
+      ev('designer-saiu', 'Eva Melo', '2026-12-01T12:55:00Z'),
+    ];
+    expect(designersDaPeca({ designers: ['Lia Souza'] }, eventos)).toEqual(['Lia Souza', 'Rui Rocha', 'Eva Melo']);
+    // quem está na peça agora entra mesmo com pouco tempo
+    expect(designersDaPeca({ designers: ['Ana Lima'] }, eventos.slice(0, 2))).toEqual(['Ana Lima']);
+    // quem saiu sem a entrada na linha do tempo (não se sabe quanto ficou) entra
+    expect(designersDaPeca({ designers: [] }, [ev('designer-saiu', 'Ana Lima', '2026-12-01T10:20:00Z'), ev('designer-entrou', 'Ana Lima', '2026-12-01T10:30:00Z'), ev('designer-saiu', 'Ana Lima', '2026-12-01T10:40:00Z')])).toEqual(['Ana Lima']);
   });
 });

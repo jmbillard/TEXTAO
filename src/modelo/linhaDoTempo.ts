@@ -75,18 +75,33 @@ interface Pedaco {
   quando: Date | null;
 }
 
-/** Os eventos em ordem de quando aconteceram, sem os repetidos (#390): o mesmo evento (o tipo, o campo, o antes e o
-    depois) da mesma pessoa no mesmo minuto conta uma vez só (o "pegou" que chega pelo PROMeiro e de novo pelo aviso
-    do Trello, segundos depois). */
+/** De qual lado o evento chegou, para o eco (#397): feito no PROMeiro, ou lido do aviso do Trello (sem origem, ou a
+    do Trello); o do Padeiro não entra no eco. */
+function ladoDoEco(e: EventoDaLinha): 'PROMeiro' | 'aviso' | null {
+  if (e.origem === 'PROMeiro') return 'PROMeiro';
+  if (!e.origem || e.origem === 'Trello') return 'aviso';
+  return null;
+}
+
+/** Os eventos em ordem de quando aconteceram, sem o eco (#390, #397): o mesmo evento (o tipo, o campo, o antes e o
+    depois) da mesma pessoa no mesmo minuto, chegando pelo PROMeiro e de novo pelo aviso do Trello (o "pegou" que volta
+    segundos depois, ou que o Trello data de um instante antes), conta uma vez só, e fica o do PROMeiro. Cada eco junta
+    com um evento só; as ações repetidas da própria pessoa (voltar, desfazer e voltar de novo) aparecem todas. */
 function emOrdemSemRepetidos(eventos: readonly EventoDaLinha[]): EventoDaLinha[] {
   const ordem = [...eventos].filter((e) => instante(e.quando)).sort((a, b) => Date.parse(a.quando) - Date.parse(b.quando));
-  const vistos = new Set<string>();
-  return ordem.filter((e) => {
+  const semPar = new Map<string, { PROMeiro: EventoDaLinha[]; aviso: EventoDaLinha[] }>();
+  const eco = new Set<EventoDaLinha>();
+  for (const e of ordem) {
+    const lado = ladoDoEco(e);
+    if (!lado) continue;
     const chave = JSON.stringify([e.tipo, e.campo ?? null, e.antes, e.depois, String(e.quem ?? '').trim().toLowerCase(), Math.floor(Date.parse(e.quando) / 60_000)]);
-    if (vistos.has(chave)) return false;
-    vistos.add(chave);
-    return true;
-  });
+    const pares = semPar.get(chave) ?? { PROMeiro: [], aviso: [] };
+    semPar.set(chave, pares);
+    const par = pares[lado === 'PROMeiro' ? 'aviso' : 'PROMeiro'].shift();
+    if (par) eco.add(lado === 'aviso' ? e : par);
+    else pares[lado].push(e);
+  }
+  return ordem.filter((e) => !eco.has(e));
 }
 
 /**
@@ -308,7 +323,7 @@ export function linhaDoTempoDaRevisao<T extends ItemDaLinhaDoTempo = ItemDaLinha
 /**
  * A linha do tempo do card aberto da tela de produções (#160): um evento por linha, do mais novo para o mais velho,
  * com quem fez na frente ("Ana Souza ligou a atração X"). Os itens de uma arte mudados de uma vez (o mesmo tipo, a
- * mesma pessoa, o mesmo instante) viram uma linha só; o mesmo evento repetido no mesmo minuto, uma só (#390).
+ * mesma pessoa, o mesmo instante) viram uma linha só; o eco do PROMeiro no aviso do Trello, uma só (#390, #397).
  */
 export function linhaDoTempoDoCard(eventos: readonly EventoDaLinha[]): ItemDaLinhaDoTempo[] {
   const ordem = emOrdemSemRepetidos(eventos);

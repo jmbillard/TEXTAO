@@ -7,7 +7,7 @@
 import { horarioEntendido, lerHorario } from './escala.ts';
 import { ehPlantao as ehFimDeSemana } from './prazo.ts';
 import { diaEmSaoPaulo, segundaDaSemana } from './pauta.ts';
-import { nomeDaExcecao, type NoDiaDaArte } from './escalaDaArte.ts';
+import { nomeDoMotivo, type NoDiaDaArte } from './escalaDaArte.ts';
 import type { EscalaNaPauta } from './escalaNaPauta.ts';
 import type { Permissao } from './papeis.ts';
 
@@ -71,7 +71,7 @@ export function diaDaArte(n: NoDiaDaArte, dia: string): DiaNaEscala {
     const fim = n.fim ? n.fim.slice(11, 16) : null;
     // #383: quem não bate ponto trabalha o dia sem turno nem horário (o turno vazio: a tela escreve "trabalha")
     const turno = n.turno?.nome ?? '';
-    return { dia, estado: 'trabalha', turno, inicio, fim, ilha: '', marca: n.motivo === 'padrao' ? '' : nomeDaExcecao(n.motivo), plantao: ehDiaDePlantao({ dia, turno, inicio, fim, marcado: n.motivo === 'plantao' }) };
+    return { dia, estado: 'trabalha', turno, inicio, fim, ilha: '', marca: nomeDoMotivo(n.motivo), plantao: ehDiaDePlantao({ dia, turno, inicio, fim, marcado: n.motivo === 'plantao' }) };
   }
   if (n.motivo === 'ferias') return { dia, estado: 'ausente', motivo: n.excecao && n.excecao.ate > dia ? `férias até ${diaMes(n.excecao.ate)}` : 'férias' };
   if (n.motivo === 'sem-padrao') return { dia, estado: 'sem', motivo: '' };

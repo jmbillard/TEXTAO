@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { PAPEIS_INICIAIS, PERMISSOES, TODAS, basesDe, funcoesMisturadas, recusaDaMistura, idDoPapel, permissoesDoPapel, permissoesHerdadas, recusaDaHeranca, nomeDoPapel, papelDaSemeadura, permissoesLimpas, pode, pracasLimpas, recusaDaClaquete, recusaDaPraca, recusaDaTroca, travada, batePonto, semPontoDe } from '../src/modelo/papeis';
+import { PAPEIS_INICIAIS, PERMISSOES, TODAS, basesDe, funcoesMisturadas, recusaDaMistura, idDoPapel, permissoesDoPapel, permissoesHerdadas, recusaDaHeranca, nomeDoPapel, papelDaSemeadura, permissoesLimpas, pode, pracasLimpas, recusaDaClaquete, recusaDaPraca, recusaDaTroca, travada, batePonto, semPontoDe, fazPlantao, semPlantaoDe } from '../src/modelo/papeis';
 // @ts-expect-error módulo JS sem tipos
 import { abrirBanco } from '../servidor/app.mjs';
 // @ts-expect-error módulo JS sem tipos
@@ -634,9 +634,10 @@ describe('o papel sem ponto (#383): a marca "Bate ponto" no papel', () => {
     const db = abrirBanco(':memory:');
     // o banco de antes do #383: a tabela sem a coluna
     db.exec('CREATE TABLE papeis (id TEXT PRIMARY KEY, nome TEXT NOT NULL, ordem INTEGER NOT NULL, permissoes TEXT NOT NULL, criado_por TEXT, criado_em TEXT NOT NULL, semeado_em TEXT, herda TEXT)');
-    db.prepare("INSERT INTO papeis (id, nome, ordem, permissoes, criado_em) VALUES ('designer-iv', 'Designer IV', 9, '[\"ver\"]', '2026-11-20')").run();
+    db.prepare("INSERT INTO papeis (id, nome, ordem, permissoes, criado_em) VALUES ('designer-iv', 'Designer III', 9, '[\"ver\"]', '2026-11-20')").run();
     const p = criarPapeis(db, { env });
-    for (const x of p.papeis()) expect(x.batePonto, x.id).toBe(true);
+    // #394: a migração única tira o ponto do Produtor do design
+    for (const x of p.papeis()) expect(x.batePonto, x.id).toBe(x.id !== 'produtor');
     const est = p.criar({ nome: 'Estagiário', permissoes: ['ver'] }, 'mestra@x.com');
     expect(est.batePonto).toBe(true);
     expect(p.mudarPonto('designer-iv', false)).toMatchObject({ papel: { id: 'designer-iv', batePonto: false }, antes: true });
@@ -646,5 +647,57 @@ describe('o papel sem ponto (#383): a marca "Bate ponto" no papel', () => {
     expect(p.umPapel('estagiario').batePonto).toBe(true);
     expect(p.mudarPonto('designer-iv', true).papel.batePonto).toBe(true);
     expect(() => p.mudarPonto('sumiu', false)).toThrow(/não existe/);
+  });
+});
+
+/* #394: a migração única tira o ponto do Produtor do design e do Designer IV (se existe); a marca "Faz plantão" nasce
+   ligada e o administrador a desliga (o Estagiário). */
+describe('o ponto e o plantão no papel (#394)', () => {
+  const env = () => ({ CADASTRO_ADMINS: 'mestra@x.com' });
+  const bancoDeAntes = () => {
+    const db = abrirBanco(':memory:');
+    db.exec('CREATE TABLE papeis (id TEXT PRIMARY KEY, nome TEXT NOT NULL, ordem INTEGER NOT NULL, permissoes TEXT NOT NULL, criado_por TEXT, criado_em TEXT NOT NULL, semeado_em TEXT, herda TEXT, bate_ponto INTEGER NOT NULL DEFAULT 1)');
+    for (const [id, nome] of [['produtor', 'Produtor do design'], ['produtor-edicao', 'Produtor da edição'], ['designer', 'Designer'], ['designer-4', 'Designer IV'], ['estagiario', 'Estagiário']])
+      db.prepare("INSERT INTO papeis (id, nome, ordem, permissoes, criado_em) VALUES (?, ?, 9, '[\"ver\"]', '2026-11-20')").run(id, nome);
+    return db;
+  };
+
+  it('a migração única desliga o "Bate ponto" no Produtor do design e no Designer IV, e só uma vez', () => {
+    const db = bancoDeAntes();
+    const p = criarPapeis(db, { env });
+    const ponto = () => Object.fromEntries(p.papeis().map((x: { id: string; batePonto: boolean }) => [x.id, x.batePonto]));
+    expect(ponto()).toMatchObject({ produtor: false, 'designer-4': false, designer: true, estagiario: true, 'produtor-edicao': true });
+    // o administrador liga de novo: a migração não volta a desligar
+    p.mudarPonto('produtor', true);
+    expect(criarPapeis(db, { env }).umPapel('produtor').batePonto).toBe(true);
+  });
+
+  it('sem o Designer IV, a migração só mexe no Produtor do design; o "Designer 4" também é ele', () => {
+    const db = abrirBanco(':memory:');
+    const p = criarPapeis(db, { env });
+    expect(p.umPapel('produtor').batePonto).toBe(false);
+    expect(p.papeis().filter((x: { batePonto: boolean }) => !x.batePonto).map((x: { id: string }) => x.id)).toEqual(['produtor']);
+    const db2 = bancoDeAntes();
+    db2.prepare("UPDATE papeis SET nome = 'designer 4' WHERE id = 'designer-4'").run();
+    expect(criarPapeis(db2, { env }).umPapel('designer-4').batePonto).toBe(false);
+  });
+
+  it('"Faz plantão" nasce ligada em todos; o administrador desliga e liga', () => {
+    const db = bancoDeAntes();
+    const p = criarPapeis(db, { env });
+    for (const x of p.papeis()) expect(x.fazPlantao, x.id).toBe(true);
+    expect(p.criar({ nome: 'Designer V', permissoes: ['ver'] }, 'mestra@x.com').fazPlantao).toBe(true);
+    expect(p.mudarPlantao('estagiario', false)).toMatchObject({ papel: { id: 'estagiario', fazPlantao: false }, antes: true });
+    expect(criarPapeis(db, { env }).umPapel('estagiario').fazPlantao).toBe(false);
+    expect(p.mudarPlantao('estagiario', true).papel.fazPlantao).toBe(true);
+    expect(() => p.mudarPlantao('sumiu', false)).toThrow(/não existe/);
+  });
+
+  it('quem não faz plantão: os e-mails das pessoas com um papel sem plantão, sem caixa', () => {
+    const papeis = [{ id: 'designer', fazPlantao: true }, { id: 'estagiario', fazPlantao: false }, { id: 'produtor' }];
+    const pessoas = [{ email: 'Eva@x.com', papel: 'estagiario' }, { email: 'rui@x.com', papel: 'designer' }, { email: 'lia@x.com', papel: 'produtor' }];
+    expect(semPlantaoDe(pessoas, papeis)).toEqual(['eva@x.com']);
+    expect(fazPlantao({ fazPlantao: false })).toBe(false);
+    expect(fazPlantao({})).toBe(true);
   });
 });

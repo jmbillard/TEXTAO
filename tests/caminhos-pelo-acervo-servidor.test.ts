@@ -41,7 +41,7 @@ afterEach(async () => {
   parar = null;
 });
 
-async function preparado() {
+async function preparado({ projetoDaTarde = PROJETO_DA_TARDE, projetoDoFilme = PROJETO_DO_FILME } = {}) {
   const db = abrirBanco(':memory:') as { prepare: (sql: string) => { run: (...a: unknown[]) => unknown; get: (...a: unknown[]) => unknown; all: (...a: unknown[]) => unknown[] } };
   const teable = teableFalso(NOMES, {
     registros: {
@@ -53,11 +53,11 @@ async function preparado() {
       designers: [registro('recDesignerAna', { designer: 'Ana Souza', email: 'ana@empresa.com', designer_ID: 'membroAna', status: 'ativo' })],
       atracoes: [
         // a Sessão da Tarde: acervo próprio, com as pastas dela no cadastro
-        registro('recAtrTarde', { atracao: 'Sessão da Tarde', categoria: 'Filme', pattern: ['SESSAO DA TARDE'], acervo: 'próprio', projeto_win: PROJETO_DA_TARDE, output_win: SAIDA_DA_TARDE }),
+        registro('recAtrTarde', { atracao: 'Sessão da Tarde', categoria: 'Filme', pattern: ['SESSAO DA TARDE'], acervo: 'próprio', projeto_win: projetoDaTarde, output_win: SAIDA_DA_TARDE }),
         // a Sessão de Sábado: acervo do filme, sem pastas próprias
         registro('recAtrSabado', { atracao: 'Sessão de Sábado', categoria: 'Filme', pattern: ['SESSAO DE SABADO'], acervo: 'do filme' }),
       ],
-      filmes: [registro('recShrek01', { titulo: 'SHREK', ano_de_producao: 2001, nome_da_pasta: 'SHREK (2001)', projeto_win: PROJETO_DO_FILME, output_win: SAIDA_DO_FILME })],
+      filmes: [registro('recShrek01', { titulo: 'SHREK', ano_de_producao: 2001, nome_da_pasta: 'SHREK (2001)', projeto_win: projetoDoFilme, output_win: SAIDA_DO_FILME })],
     },
   });
   const buscar = async (endereco: string, init: RequestInit = {}) => {
@@ -85,7 +85,20 @@ async function preparado() {
   const base = `http://localhost:${(servidor.address() as { port: number }).port}`;
   const ana = (caminho: string, init: RequestInit = {}) => fetch(base + caminho, { ...init, headers: { 'cf-access-authenticated-user-email': 'ana@empresa.com', 'content-type': 'application/json', ...init.headers } });
   const abrir = async (id: string) => (await (await ana(`/api/producoes/aberta?producao=${id}`)).json()) as Aberta;
-  return { ana, abrir, tarde: idDe(TARDE), sabado: idDe(SABADO) };
+  /** O Padeiro da Ana (#397): cadastrado e ligado pelo chefe; lê a lista e a Produção com a chave. */
+  const doPadeiro = async () => {
+    const pedir = (caminho: string, init: RequestInit = {}) => fetch(base + caminho, { ...init, headers: { 'content-type': 'application/json', ...init.headers } });
+    const { chave } = (await (await pedir('/api/padeiro/cadastro', { method: 'POST', body: JSON.stringify({ usuario: 'ana', computador: 'MAC-FALSO', sistema: 'macOS 15.1', sigla: 'ANA' }) })).json()) as { chave: string };
+    const chefe = { 'cf-access-authenticated-user-email': 'chefe@empresa.com' };
+    const { padeiros } = (await (await pedir('/api/cadastros/padeiros', { headers: chefe })).json()) as { padeiros: { id: string; usuario: string }[] };
+    const id = padeiros.find((x) => x.usuario === 'ana')!.id;
+    expect((await pedir(`/api/cadastros/padeiros/${id}/ligar`, { method: 'POST', headers: chefe, body: JSON.stringify({ designer: 'recDesignerAna' }) })).status).toBe(200);
+    const comChave = { 'x-chave-do-padeiro': chave };
+    const lista = (await (await pedir('/api/padeiro/producoes', { headers: comChave })).json()) as { trello: { producao: string; estado: string }[] };
+    const daJanela = async (producao: string) => ((await (await pedir(`/api/padeiro/producoes/${producao}`, { headers: comChave })).json()) as { producao: { estado: string } }).producao.estado;
+    return { naLista: (producao: string) => lista.trello.find((c) => c.producao === producao)?.estado, daJanela };
+  };
+  return { ana, abrir, tarde: idDe(TARDE), sabado: idDe(SABADO), doPadeiro };
 }
 
 describe('os caminhos seguem o acervo da atração (#390)', () => {
@@ -115,5 +128,39 @@ describe('os caminhos seguem o acervo da atração (#390)', () => {
     expect(hoje.extras[tarde]?.pastas).toMatchObject({ saida: SAIDA_DA_TARDE });
     expect(hoje.extras[tarde]?.pastas).not.toHaveProperty('doFilme');
     expect(hoje.extras[sabado]?.pastas).toEqual({ saida: SAIDA_DO_FILME, projeto: PROJETO_DO_FILME, doFilme: true });
+  });
+});
+
+describe('o "pronto para abrir" do Padeiro segue a mesma regra do acervo (#397, ADR 0011)', () => {
+  it('na Sessão da Tarde (acervo próprio), confere o projeto da atração, e não o do filme ligado', async () => {
+    const { tarde, doPadeiro } = await preparado({ projetoDaTarde: '' });
+    const { naLista, daJanela } = await doPadeiro();
+    expect(naLista(tarde)).toBe('sem pasta');
+    expect(await daJanela(tarde)).toBe('sem pasta');
+  });
+
+  it('a Sessão da Tarde com a pasta dela fica pronta, mesmo com o filme sem a pasta do projeto', async () => {
+    const { tarde, doPadeiro } = await preparado({ projetoDoFilme: '' });
+    const { naLista, daJanela } = await doPadeiro();
+    expect(naLista(tarde)).toBe('pronto para abrir');
+    expect(await daJanela(tarde)).toBe('pronto para abrir');
+  });
+
+  it('a Sessão de Sábado (acervo do filme) e o card do próprio filme conferem o projeto do filme', async () => {
+    const { sabado, doPadeiro } = await preparado({ projetoDoFilme: '' });
+    const { naLista, daJanela } = await doPadeiro();
+    expect(naLista(sabado)).toBe('sem pasta');
+    expect(await daJanela(sabado)).toBe('sem pasta');
+    expect(naLista('p-filme')).toBe('sem pasta');
+    expect(await daJanela('p-filme')).toBe('sem pasta');
+  });
+
+  it('com as pastas todas, as três ficam prontas', async () => {
+    const { tarde, sabado, doPadeiro } = await preparado();
+    const { naLista, daJanela } = await doPadeiro();
+    for (const id of [tarde, sabado, 'p-filme']) {
+      expect(naLista(id)).toBe('pronto para abrir');
+      expect(await daJanela(id)).toBe('pronto para abrir');
+    }
   });
 });
