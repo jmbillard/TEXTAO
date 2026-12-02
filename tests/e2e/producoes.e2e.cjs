@@ -2252,6 +2252,9 @@ async function oCardUniversal(navegador, url, db, api, trelloFalso, chamadasAoTr
         const painel = p.getByRole('dialog');
         const card = painel.locator('.cu');
         await card.locator('.cu-colunas').waitFor();
+        // as medidas do cabeçalho (o Status, o balão da conversa) só depois de o card terminar de crescer: no meio da
+        // abertura (a escala de 0,98), o Status ficava uns pixels acima da área que rola
+        await p.locator('.card-aberto').evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))));
         // (para o editor, as Artes ficam fechadas ao lado: estão na página, recolhidas)
         await painel.locator('.cu-secao[data-secao="artes"] .pa-arte').first().waitFor({ state: 'attached' });
         assert.equal(await card.getAttribute('data-funcao'), funcao, `${nome}: a função de quem olha`);
