@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { Riscado } from './Riscado';
 import { useAoMudar } from './aoVivo';
 import type { Falha } from '../App';
-import { apagarAoSair, armazenamento, escolherMinhaCor, lembrarCodigoDasVersoes, mandarParaTrello, minhasAreasDeTrabalho, minhasPaginasDaConfiguracao, novidadesNoQuadro, papelDeQuemUsa, pode, roteiroDa, souAdministrador, temCadastros, temFilmes, temTrello, type Andamento, type Resumo, type TipoCadastro, versaoNova } from '../dados/armazenamento';
+import { apagarAoSair, armazenamento, diasDaAgendaLembrados, lembrarOsDiasDaAgenda, escolherMinhaCor, lembrarCodigoDasVersoes, mandarParaTrello, minhasAreasDeTrabalho, minhasPaginasDaConfiguracao, novidadesNoQuadro, papelDeQuemUsa, pode, roteiroDa, souAdministrador, temCadastros, temFilmes, temTrello, type Andamento, type Resumo, type TipoCadastro, versaoNova } from '../dados/armazenamento';
 import { manutencaoDosCadastros } from './Cadastros';
 import { corDe, iniciais, nomesCurtos as nomes, PALETA, primeiroNome as primeiro, registrarCores } from '../dados/colaboracao';
 import { ouvirFila, type Fila } from '../dados/eventos';
@@ -21,8 +21,8 @@ import { agruparPorDia, artesParaMostrar, LER_ANDAMENTO_MS, claqueteParaMostrar,
 import { useTelaDeCelular } from './faixa';
 import { SanfonaDaSemana } from './SanfonaDaSemana';
 import { diaEscolhidoNaSanfona } from '../modelo/sanfona';
-import { contaDoDiaDaAgenda, PESO_DO_DIA_ABERTO_NA_AGENDA } from '../modelo/agendaNaSanfona';
-import { DesignerNoMinicard, DiaAbertoDaAgenda, DiaFechadoDaAgenda, type CardDaAgenda } from './AgendaNaSanfona';
+import { contaDoDiaDaAgenda, diaAbertoNaAgenda, lembrarODiaDaAgenda } from '../modelo/agendaNaSanfona';
+import { DesignerNoMinicard, DiaAbertoDaAgenda, type CardDaAgenda } from './AgendaNaSanfona';
 import { AbasDoCriterio, ItemQueAbre, Periodo, ResumoQueConta, useContagemDoPeriodo, useFiltroDasPrioridades, VoltarParaHoje } from './topoDaAgenda';
 import { useTrocaDeCriterio, useTrocaDeSemana } from './trocaDeSemana';
 import { Ponteiros, useMeuPonteiro, type PonteiroDeAlguem, type PosicaoPonteiro } from './ponteiros';
@@ -693,8 +693,7 @@ function OutraData({ pe }: { pe: PeDoCard }) {
     não é o início ("B", "V2", "B V2"), e o card resumido deixa corrigir a resposta da liberação para exibição. O
     apelido se dá pelo menu do clique direito e pelo clique no título do card resumido: os dois abrem o título no
     campo. O minicard não tem o lápis (#336): editar fica no card resumido. */
-function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corrigirLiberacao, meuEmail = '', noDiaDaExibicao = false, inerte = false }: { c: CardDaSemana; pe: PeDoCard | null; aberto: boolean; /** o card está no dia da exibição (o critério de exibição): o "até 20/9" do período vai junto (#346) */ noDiaDaExibicao?: boolean; /** o e-mail de quem olha: o "rev. você" do card resumido (#241) */ meuEmail?: string; abrirCard: () => void; fecharCard: () => void; abrir: () => void; tirar?: () => void; corrigirLiberacao?: (liberada: boolean) => void; /** #379: o minicard do dia fechado da sanfona, só de ver (o clique é do dia, que abre): o mesmo card, sem o botão, o
-      card resumido, o menu, a etiqueta da campanha e o tirar, e sem o `data-card` (o card de verdade é o do dia aberto) */ inerte?: boolean }) {
+function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corrigirLiberacao, meuEmail = '', noDiaDaExibicao = false }: { c: CardDaSemana; pe: PeDoCard | null; aberto: boolean; /** o card está no dia da exibição (o critério de exibição): o "até 20/9" do período vai junto (#346) */ noDiaDaExibicao?: boolean; /** o e-mail de quem olha: o "rev. você" do card resumido (#241) */ meuEmail?: string; abrirCard: () => void; fecharCard: () => void; abrir: () => void; tirar?: () => void; corrigirLiberacao?: (liberada: boolean) => void }) {
   const { r, etapa, andamento } = c;
   // o nome de hoje na produção da arte (o card no Trello); sem ele, o guardado no padrão da casa
   const claquete = nomeNaTela(claqueteParaMostrar(r.meta, andamento, r.id)) || r.meta.titulo || 'Sem claquete';
@@ -742,15 +741,6 @@ function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corr
       <DesignerNoMinicard designers={andamento?.designers} />
     </>
   );
-  if (inerte)
-    return (
-      <div className={`card-semana inerte ${etapa === 'caiu' ? 'caiu' : ''} ${doTour ? 'exemplo' : ''} ${c.aEntregar ? 'a-entregar' : ''}`} data-mini={r.id}>
-        <span className="card-semana-abrir">
-          {rosto}
-          {etapa && etapa !== 'caiu' && <BolinhaDeEstado key={etapa} estado={etapa} className="card-semana-sinal" />}
-        </span>
-      </div>
-    );
   return (
     <div
       ref={eu}
@@ -840,9 +830,9 @@ const CHAVE_CRITERIO = 'promeiro:criterio';
 
 /** Os roteiros já enviados: uma seção só, abaixo da revisão, com a semana de agenda a partir de ontem, sempre na forma
     reduzida (#285: o card só com a claquete; o resto, no card aberto).
-    #379: a semana é a sanfona da semana (`SanfonaDaSemana`, a mesma peça da Pauta, #378), nas três faixas de largura:
-    no computador, as 7 colunas com o cabeçalho e a espiada; no tablet, o seletor em cima das colunas; no celular, o
-    seletor e só o dia escolhido. O dia aberto e o fechado são os da Agenda (AgendaNaSanfona.tsx). */
+    #379: a semana é a sanfona da semana (`SanfonaDaSemana`, a mesma peça da Pauta, #378); #413: na forma empilhada,
+    em todas as larguras: o seletor preso no alto e os dias um embaixo do outro, cada um com a grade na largura toda,
+    abrindo e fechando no lugar (nada muda de largura). O dia aberto é o da Agenda (AgendaNaSanfona.tsx). */
 function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '' }: { /** o e-mail de quem olha (o "rev. você", #241) */ eu?: string; lista: Resumo[]; andamento: Record<string, Andamento>; abrir: (id: string) => void; tirar: (r: Resumo) => void; corrigir?: (r: Resumo) => ((liberada: boolean) => void) | undefined; /** a busca da lupa (#171): a agenda fica, e diz quando nada bate */ busca?: string }) {
   // o critério da agenda (exibição, entrada ou entrega): a escolha fica no navegador
   const [criterio, setCriterio] = useState<CriterioDaAgenda>(() => {
@@ -866,8 +856,10 @@ function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '
   const [verAnteriores, setVerAnteriores] = useState(false);
   // um card aberto por vez, no centro (CardAberto, #171): o Esc, o X e o véu fecham, e o foco volta ao card
   const [aberto, setAberto] = useState<string | null>(null);
-  // o dia aberto na sanfona: o que a pessoa escolheu; fora da semana à vista, hoje (ou o primeiro dia da semana)
+  // o dia escolhido no seletor da sanfona: o que a pessoa escolheu; fora da semana à vista, hoje (ou o primeiro dia)
   const [pedido, setPedido] = useState<string | null>(null);
+  // #413: os dias que a pessoa abriu ou fechou, lembrados por pessoa
+  const [diasMudados, setDiasMudados] = useState<Readonly<Record<string, boolean>>>(diasDaAgendaLembrados);
   // no celular, o topo em linhas (o título e as setas; as abas; o resumo, a pílula e o "voltar para hoje")
   const celular = useTelaDeCelular();
   // a semana na tela chega à que as setas pediram depois que a anterior sai (useTrocaDeSemana), em todas as larguras
@@ -891,7 +883,16 @@ function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '
   const dias = agenda.dias.map((d) => d.iso);
   // o card de exemplo do tour (o último passo aponta para ele) abre o dia dele, enquanto ninguém escolheu outro
   const doTour = agenda.dias.find((d) => d.cards.some((c) => ehDoTour(c.r.id)))?.iso;
-  const diaAberto = diaEscolhidoNaSanfona(dias, pedido ?? doTour, hoje);
+  const diaEscolhido = diaEscolhidoNaSanfona(dias, pedido ?? doTour, hoje);
+  // #413: cada dia abre e fecha no lugar: os que passaram começam fechados, hoje e os que vêm abertos, e o que a pessoa
+  // muda fica lembrado por pessoa (`agenda.dias`). O dia do card do tour começa aberto; com a busca, todos abrem
+  const buscando = !!busca.trim();
+  const diaAberto = (d: string) => buscando || diaAbertoNaAgenda(d, hoje, diasMudados) || (d === doTour && !(d in diasMudados));
+  const mudarODia = (d: string, abrir: boolean) => {
+    const novos = lembrarODiaDaAgenda(diasMudados, d, abrir, hoje);
+    setDiasMudados(novos);
+    void lembrarOsDiasDaAgenda(novos);
+  };
   const cardsDoDia = (iso: string) => agenda.dias.find((d) => d.iso === iso)?.cards ?? [];
   // ao vivo: o que sai fecha a vaga, o que entra abre a sua, e o que troca de coluna (o sem data que ganhou data)
   // desliza até o lugar novo. Outra semana (as setas, a virada do dia) não abre vagas: a troca de semana tem o
@@ -913,7 +914,7 @@ function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '
   useLayoutEffect(() => {
     vista.current = { agenda, criterio, filtro: filtro.ligado };
   });
-  const card: CardDaAgenda = (c, o) => (
+  const card: CardDaAgenda = (c) => (
     <CardNoTrello
       c={c}
       pe={peDoCard(c, criterio, agora)}
@@ -925,7 +926,6 @@ function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '
       tirar={() => tirar(c.r)}
       corrigirLiberacao={corrigir?.(c.r)}
       meuEmail={eu}
-      inerte={o?.inerte}
     />
   );
   const abas = <AbasDoCriterio criterio={criterio} mudar={mudarCriterio} />;
@@ -1015,16 +1015,13 @@ function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '
       <div className="agenda-sanfona" ref={grade}>
         <SanfonaDaSemana
           dias={dias}
-          aberto={diaAberto}
+          aberto={diaEscolhido}
           hoje={hoje}
-          peso={PESO_DO_DIA_ABERTO_NA_AGENDA}
           rotulo="Dias da agenda"
           escolher={setPedido}
           conta={(d) => contaDoDiaDaAgenda(cardsDoDia(d).length)}
-          vazio="nada ainda"
-          alturaNaTela
+          empilhada={{ estaAberto: diaAberto, mudar: mudarODia }}
           corpoAberto={(d) => <DiaAbertoDaAgenda dia={d} hoje={hoje} cards={cardsDoDia(d)} card={card} deslizam={deslizam} chave={`${d}:${doFiltro}`} />}
-          corpoFechado={(d) => <DiaFechadoDaAgenda cards={cardsDoDia(d)} card={card} />}
         />
       </div>
       {/* a faixa do sem data também fecha a vaga quando o último card dela sai (ou ganha data, ou o critério muda) */}
@@ -1049,7 +1046,7 @@ function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '
 }
 
 /** O que sai e o que entra na troca de semana da sanfona (e acompanha o gesto): os cards e o vazio dos dias. */
-const DA_SEMANA_NA_SANFONA = '.agenda-dia-aberto > li, .agenda-fechado, .sanfona-fechado .sanfona-vazio';
+const DA_SEMANA_NA_SANFONA = '.agenda-dia-aberto > li';
 
 /** As frases do convite ao lado do título: as de hoje, menos a que repetiria o título "Fila em dia". */
 

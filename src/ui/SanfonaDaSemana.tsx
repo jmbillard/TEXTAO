@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { colunasDaSanfona, faixaDaSanfona, rotuloDoDiaNaSanfona, textoDoDiaVazio, type FaixaDaSanfona } from '../modelo/sanfona';
-import { Conta, Vazio } from './pecas';
+import { Dobra } from './ArtesQueRecolhem';
+import { Conta, DivisoriaRecolhivel, Vazio } from './pecas';
 import './producoes.css';
 import './sanfona.css';
 
@@ -15,7 +16,11 @@ import './sanfona.css';
    - tablet (701 a 1239 px): a sanfona deitada, com o seletor do celular no alto, preso ao rolar: cada célula na mesma
      coluna da grade do seu dia (a mesma largura e a mesma borda); sem cabeçalho e sem espiada;
    - celular (até 700 px): o seletor preso no alto e só o dia escolhido embaixo.
-   Hoje tem o fundo tingido e o fio fino. */
+   Hoje tem o fundo tingido e o fio fino.
+   #413, a forma `empilhada` (a Agenda): em todas as larguras, o seletor preso no alto e os 7 dias um embaixo do outro,
+   cada um na largura toda; nada muda de largura. Cada dia abre e fecha no lugar (a `DivisoriaRecolhivel` com o nome e,
+   fechado, a `Conta`; o corpo na `Dobra`), e abrir ou fechar só empurra o que está embaixo. Escolher um dia no seletor
+   (o clique, ou as setas do teclado) rola até ele e o abre. Quem usa diz quais dias estão abertos e guarda a escolha. */
 
 /** A largura da janela, que acompanha o redimensionamento. */
 const assinar = (f: () => void) => (window.addEventListener('resize', f), () => window.removeEventListener('resize', f));
@@ -36,15 +41,19 @@ export interface PropsDaSanfona {
   conta: (dia: string) => { n: number; rotulo: string };
   /** o corpo do dia aberto (e do espiado); `passou`: o dia é antes de hoje (o vazio fica sem texto) */
   corpoAberto: (dia: string, o: { passou: boolean }) => ReactNode;
-  /** o corpo do dia fechado com algo a contar (no computador e no tablet); o vazio é da sanfona (`vazio`) */
-  corpoFechado: (dia: string) => ReactNode;
+  /** o corpo do dia fechado com algo a contar (no computador e no tablet, na forma lado a lado); o vazio é da sanfona
+      (`vazio`) */
+  corpoFechado?: (dia: string) => ReactNode;
   /** o texto do dia fechado vazio ("nada ainda"), só em hoje e nos dias que vêm: o dia que passou fica sem texto */
   vazio?: string;
   /** cada coluna com a altura limitada à tela, rolando sozinha por dentro (no computador e no tablet; no celular, a
       página rola), com o cabeçalho ou o seletor à vista: a rolagem num filho de dentro, recuada do raio */
   alturaNaTela?: boolean;
-  /** quantas partes o dia aberto ocupa (os fechados ocupam uma cada) */
-  peso: number;
+  /** quantas partes o dia aberto ocupa (os fechados ocupam uma cada); só na forma lado a lado */
+  peso?: number;
+  /** #413: a forma empilhada (a Agenda): os dias um embaixo do outro, cada um abrindo e fechando no lugar. Quem usa diz
+      se o dia está aberto e guarda a mudança; o dia escolhido (`aberto`) é o marcado no seletor. Sem ela, lado a lado */
+  empilhada?: { estaAberto: (dia: string) => boolean; mudar: (dia: string, aberto: boolean) => void };
   /** o nome da sanfona, para o leitor de tela ("Dias da pauta") */
   rotulo: string;
   className?: string;
@@ -56,7 +65,7 @@ function ContaDoDia({ n, rotulo }: { n: number; rotulo: string }) {
 }
 
 /** Uma célula do seletor (o tablet e o celular): o dia da semana, o número e a `Conta`. */
-function CelulaDoSeletor({ dia, i, p, estilo }: { dia: string; i: number; p: PropsDaSanfona; estilo?: CSSProperties }) {
+function CelulaDoSeletor({ dia, i, p, estilo, ir }: { dia: string; i: number; p: PropsDaSanfona; estilo?: CSSProperties; /** na forma empilhada: levar até o dia (também o já escolhido) */ ir?: (dia: string) => void }) {
   const escolhido = dia === p.aberto;
   const c = p.conta(dia);
   const [sem, num] = rotuloDoDiaNaSanfona(dia, p.hoje, false).split(' ');
@@ -70,7 +79,7 @@ function CelulaDoSeletor({ dia, i, p, estilo }: { dia: string; i: number; p: Pro
       aria-selected={escolhido}
       aria-label={`${rotuloDoDiaNaSanfona(dia, p.hoje, true)}, ${c.rotulo}`}
       style={{ gridColumn: i + 1, ...estilo }}
-      onClick={() => !escolhido && p.escolher(dia)}
+      onClick={() => (ir ? ir(dia) : !escolhido && p.escolher(dia))}
     >
       <span className="sanfona-sem">{sem}</span>
       <span className="sanfona-num">{num.split('/')[0]}</span>
@@ -105,7 +114,7 @@ const corpoAberto = (p: PropsDaSanfona, dia: string) => <Rolo p={p}>{p.corpoAber
 function DiaFechado({ dia, p, abrir }: { dia: string; p: PropsDaSanfona; abrir: () => void }) {
   return (
     <div className={`sanfona-fechado${dia === p.hoje ? ' hoje' : ''}`} role="button" tabIndex={0} aria-label={`Abrir ${rotuloDoDiaNaSanfona(dia, p.hoje, true)}, ${p.conta(dia).rotulo}`} onClick={abrir} onKeyDown={(e) => teclaQueAbre(e, abrir)}>
-      <Rolo p={p}>{p.conta(dia).n ? p.corpoFechado(dia) : <VazioDoDia dia={dia} p={p} />}</Rolo>
+      <Rolo p={p}>{p.conta(dia).n && p.corpoFechado ? p.corpoFechado(dia) : <VazioDoDia dia={dia} p={p} />}</Rolo>
     </div>
   );
 }
@@ -148,7 +157,7 @@ function NoComputador(p: PropsDaSanfona) {
       ref={raiz}
       role="group"
       aria-label={p.rotulo}
-      style={{ gridTemplateColumns: colunasDaSanfona(p.dias, p.aberto, { peso: p.peso, espiado }) }}
+      style={{ gridTemplateColumns: colunasDaSanfona(p.dias, p.aberto, { peso: p.peso ?? 3, espiado }) }}
       onMouseLeave={() => (parar(), setEspiado(null))}
     >
       {p.dias.map((dia) => {
@@ -193,7 +202,7 @@ function NoComputador(p: PropsDaSanfona) {
 /** O tablet: as células do seletor na linha 1 da grade, em cima das colunas dos dias, na linha 2. */
 function NoTablet(p: PropsDaSanfona) {
   return (
-    <div className={`sanfona sanfona-tablet${p.alturaNaTela ? ' altura-na-tela' : ''} ${p.className ?? ''}`} role="tablist" aria-label={p.rotulo} style={{ gridTemplateColumns: colunasDaSanfona(p.dias, p.aberto, { peso: p.peso }) }}>
+    <div className={`sanfona sanfona-tablet${p.alturaNaTela ? ' altura-na-tela' : ''} ${p.className ?? ''}`} role="tablist" aria-label={p.rotulo} style={{ gridTemplateColumns: colunasDaSanfona(p.dias, p.aberto, { peso: p.peso ?? 3 }) }}>
       {p.dias.map((dia, i) => (
         <CelulaDoSeletor key={`s-${dia}`} dia={dia} i={i} p={p} estilo={{ gridRow: 1 }} />
       ))}
@@ -225,9 +234,60 @@ function NoCelular(p: PropsDaSanfona) {
   );
 }
 
-/** A sanfona da semana, na faixa da largura da janela. */
+/** A forma empilhada (#413): o seletor preso no alto e os dias um embaixo do outro, cada um abrindo e fechando no lugar. */
+function Empilhada({ e, ...p }: PropsDaSanfona & { e: NonNullable<PropsDaSanfona['empilhada']> }) {
+  const raiz = useRef<HTMLDivElement>(null);
+  const seletor = useRef<HTMLDivElement>(null);
+  // escolher um dia: abre, marca no seletor e rola até ele (abaixo do seletor preso), sem mexer na forma de nada
+  const ir = (dia: string) => {
+    if (!e.estaAberto(dia)) e.mudar(dia, true);
+    if (dia !== p.aberto) p.escolher(dia);
+    requestAnimationFrame(() => {
+      const alvo = raiz.current?.querySelector<HTMLElement>(`[data-coluna-dia="${dia}"]`);
+      if (!alvo) return;
+      alvo.style.scrollMarginTop = `${(seletor.current?.offsetHeight ?? 0) + 8}px`;
+      const reduzido = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      alvo.scrollIntoView({ block: 'start', behavior: reduzido ? 'auto' : 'smooth' });
+    });
+  };
+  // as setas do teclado no seletor levam ao dia do lado (e o foco vai junto)
+  const tecla = (ev: KeyboardEvent) => {
+    const passo = ev.key === 'ArrowRight' ? 1 : ev.key === 'ArrowLeft' ? -1 : 0;
+    if (!passo) return;
+    const i = p.dias.indexOf((ev.target as HTMLElement).closest<HTMLElement>('[data-seletor-dia]')?.dataset.seletorDia ?? p.aberto);
+    const dia = p.dias[i + passo];
+    if (!dia) return;
+    ev.preventDefault();
+    ir(dia);
+    seletor.current?.querySelector<HTMLElement>(`[data-seletor-dia="${dia}"]`)?.focus();
+  };
+  return (
+    <div className={`sanfona sanfona-empilhada ${p.className ?? ''}`} ref={raiz}>
+      <div className="sanfona-seletor" role="tablist" aria-label={p.rotulo} ref={seletor} onKeyDown={tecla}>
+        {p.dias.map((dia, i) => (
+          <CelulaDoSeletor key={dia} dia={dia} i={i} p={p} ir={ir} />
+        ))}
+      </div>
+      {p.dias.map((dia) => {
+        const aberto = e.estaAberto(dia);
+        const c = p.conta(dia);
+        return (
+          <section key={dia} className={`sanfona-dia empilhado${aberto ? ' aberto' : ''}${dia === p.hoje ? ' hoje' : ''}`} data-dia={dia} data-coluna-dia={dia} aria-label={rotuloDoDiaNaSanfona(dia, p.hoje, true)}>
+            <DivisoriaRecolhivel nome={rotuloDoDiaNaSanfona(dia, p.hoje, true)} mao={dia === p.hoje ? 'mao hoje' : ''} n={c.n} conta={c.rotulo} recolhida={!aberto} alternar={() => e.mudar(dia, !aberto)} className="sanfona-divisoria" />
+            <Dobra dobrada={!aberto} className="sanfona-dobra">
+              {p.corpoAberto(dia, { passou: dia < p.hoje })}
+            </Dobra>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+/** A sanfona da semana, na faixa da largura da janela (ou, com `empilhada`, a forma empilhada em todas as larguras). */
 export function SanfonaDaSemana(p: PropsDaSanfona) {
   const faixa = useFaixaDaSanfona();
+  if (p.empilhada) return <Empilhada {...p} e={p.empilhada} />;
   if (faixa === 'computador') return <NoComputador {...p} />;
   return faixa === 'tablet' ? <NoTablet {...p} /> : <NoCelular {...p} />;
 }
