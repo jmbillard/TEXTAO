@@ -7,7 +7,7 @@
 // computador e no celular, no claro e no escuro:
 // 1. o aviso "pontuação sobrando" na arte da lista e na marca do texto (o sublinhado ondulado), e some quando a marca é
 //    acertada;
-// 2. o endereço inteiro numa arte só no "N no texto" (8, não 9), e o card já enviado não muda sozinho (as 9 do card);
+// 2. o endereço inteiro numa arte só no "N no texto" (8, não 9; #391: no title do contador), e o card já enviado não muda sozinho (as 9 do card);
 // 3. a coluna da lateral sem barra de rolagem quando cabe, e nenhuma barra por cima de canto arredondado;
 // 4. as Artes e os caminhos recolhidos na largura da coluna, com a cabeça dos blocos do Hoje (a `CabecaQueRecolhe`);
 // 5. as pessoas (redator, editor e designers) dentro da claquete e o andamento como a linha do tempo vertical do card,
@@ -310,7 +310,9 @@ async function naRevisao(navegador, s, { tema, celular }) {
   assert.equal(await p.locator('.texto u.arte[data-id="b4"]').evaluate((u) => getComputedStyle(u).textDecorationStyle), 'solid', `${onde}: a marca acertada, como sempre`);
 
   // 2. o endereço inteiro: 8 no texto; o card já enviado segue com as 9 dele
-  assert.match(await artes.locator('.cabeca-extra').innerText(), /8 no texto/, `${onde}: o endereço numa arte só no texto`);
+  // #391: o "N no texto · M a produzir" só no title do contador
+  assert.doesNotMatch(await artes.locator('.cabeca-extra').innerText(), /no texto/, `${onde}: o "N no texto" não fica à vista`);
+  assert.match(await artes.locator('.cabeca-extra .ar-conta').getAttribute('title'), /^8 no texto · 8 a produzir$/, `${onde}: o endereço numa arte só no texto`);
   assert.equal(await artes.locator('[data-parte="pedido"] li.pa-arte').count(), 9, `${onde}: o card não muda sozinho`);
 
   // 5. as pessoas na claquete e o andamento como a linha do tempo do card, com o estado no topo
