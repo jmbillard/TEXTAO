@@ -1,25 +1,26 @@
-/* A seção Pessoas da Configuração (#77): os designers que aparecem na produção da arte do Teable comparados com a
-   tabela designers (quem entrou, quem saiu), ignorar e desfazer. Cadastrar como designer e marcar inativo saíram (#219):
-   a tabela designers só se muda no Teable, e o PROMeiro só a lê. As regras sem rede ficam em src/modelo/pessoas.ts;
-   aqui, a leitura. A última verificação fica guardada no SQLite (o
-   pontinho do menu do perfil sai dela, sem ler o Teable a cada pedido), e o que foi ignorado também, até alguém
-   desfazer. Nada do Trello (ADR 0006: por enquanto o PROMeiro só ESCREVE no Trello; lê do Teable): antes eram os
-   membros do quadro. */
+/* A seção Pessoas da Configuração (#77) e o cadastro dos designers. Desde o #423 (ADR 0013), os designers vivem no
+   cadastro do PROMeiro (servidor/cadastro-do-promeiro.mjs, a tabela `designers`): cadastrar, mudar o e-mail, marcar
+   inativo e remover são daqui, e o Teable conectado recebe a cópia (a carga inicial, da tabela designers de lá, é feita
+   uma vez). As novidades (quem entrou, quem saiu) comparam os designers das Produções do PROMeiro com esse cadastro.
+   As regras sem rede ficam em src/modelo/pessoas.ts. A última verificação fica guardada no SQLite (o pontinho do menu
+   do perfil sai dela), e o que foi ignorado também, até alguém desfazer. Nada do Trello. */
 import { nomeComparavel } from '../src/modelo/ligarPeloNome.ts';
 import { DIAS_DAS_PESSOAS, novidadesDaProducao } from '../src/modelo/pessoas.ts';
 import { opcaoDe } from './cadastros.mjs';
+import { criarCadastroComCopia, criarCopiaNoTeable } from './cadastro-do-promeiro.mjs';
 
 // (a chave guardada é a de antes, quando a fonte era o quadro: a última verificação continua valendo na subida)
 const GUARDADA = 'pessoas-do-quadro';
-const POR_PAGINA = 1000;
 const limpo = (v) => String(v ?? '').trim().replace(/^["'`]+|["'`]+$/g, '');
 
 /**
  * @param db o SQLite do PROMeiro (a tabela `pessoas_ignoradas` é criada aqui)
  * @param copia { ler(chave), guardar(chave, dados) }: a última verificação
  * @param buscar fetch (o Teable de verdade ou um falso)
+ * @param armazem o cadastro do PROMeiro (criarArmazemDosCadastros): a tabela designers
+ * @param daProducao (desde: ISO) => [{ nome, ultima }]: os designers das Produções do PROMeiro desde a data
  */
-export function criarPessoas({ db, copia, buscar = fetch }) {
+export function criarPessoas({ db, copia, buscar = fetch, armazem, daProducao = () => [] }) {
   db.exec('CREATE TABLE IF NOT EXISTS pessoas_ignoradas (chave TEXT PRIMARY KEY, nome TEXT NOT NULL, por TEXT, em TEXT NOT NULL)');
   // o e-mail digitado ao tornar administrador quem entrou (pela chave da novidade): acha a pessoa de novo pelo nome.
   // Fica na pessoa (#203: quem é quem numa tabela só, a usuarios), na coluna `novidade`; a tabela de antes passa para lá
@@ -43,51 +44,55 @@ export function criarPessoas({ db, copia, buscar = fetch }) {
   };
 
   const doTeable = (env) => ({ url: limpo(env.TEABLE_URL).replace(/\/+$/, ''), token: limpo(env.TEABLE_TOKEN || env.TEABLE_TOKEN_ESCRITA), tabela: env.tabelas?.designers?.id ?? '' });
-  async function teable(env, metodo, caminho, corpo) {
-    const { url, token } = doTeable(env);
-    const r = await buscar(`${url}/api${caminho}`, {
-      method: metodo,
-      headers: { authorization: `Bearer ${token}`, ...(corpo ? { 'content-type': 'application/json' } : {}) },
-      body: corpo ? JSON.stringify(corpo) : undefined,
-      signal: AbortSignal.timeout(15_000),
-    });
-    if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? 'o token do Teable não tem permissão na tabela designers' : `o Teable respondeu ${r.status} na tabela designers`);
-    return r.json().catch(() => ({}));
-  }
-
-  /** A tabela designers: [{ registro, nome, ativo, email, idNoTrello }]. Só "inativo" no status tira de ativo. */
-  async function lerDesigners(env) {
-    const { tabela } = doTeable(env);
-    const todos = [];
-    for (let pular = 0; pular < 20 * POR_PAGINA; pular += POR_PAGINA) {
-      const r = await teable(env, 'GET', `/table/${encodeURIComponent(tabela)}/record?fieldKeyType=name&take=${POR_PAGINA}&skip=${pular}`);
-      const pagina = Array.isArray(r.records) ? r.records : [];
-      todos.push(
-        ...pagina.map((x) => {
-          const f = x.fields ?? {};
-          const criadoEm = Date.parse(String(x.createdTime ?? '')) ? new Date(String(x.createdTime)).toISOString() : null;
-          return { registro: String(x.id ?? ''), nome: String(f.designer ?? '').trim(), ativo: nomeComparavel(opcaoDe(f.status)) !== 'INATIVO', email: String(f.email ?? '').trim().toLowerCase(), idNoTrello: String(f.designer_ID ?? '').trim(), criadoEm };
-        }),
-      );
-      if (pagina.length < POR_PAGINA) break;
-    }
-    return todos;
-  }
-
-  /** Os designers que aparecem na produção da arte dos últimos dias: [{ nome, ultima }] (servidor/trello.mjs). */
-  async function lerDaProducao(trello) {
-    const lidos = await trello.designersDaProducao(DIAS_DAS_PESSOAS);
-    if (!lidos) throw new Error('a produção da arte do Teable não está configurada');
-    return lidos;
-  }
-
-  /** O que falta para verificar ('' quando dá). */
-  function falta(trello, env) {
+  /** O cadastro dos designers com a cópia no Teable (a tabela designers de lá, quando há). */
+  const comCopia = (env) => {
     const { url, token, tabela } = doTeable(env);
-    if (!url || !token) return 'O Teable não está configurado (TEABLE_URL e TEABLE_TOKEN).';
-    if (!tabela) return 'Não achei a tabela designers na base do Teable.';
-    if (!(trello?.designersDaProducao && trello.temProducao)) return 'A produção da arte do Teable não está configurada (TEABLE_PG_URL e a ARTE_producao na base).';
-    return '';
+    return criarCadastroComCopia({ armazem, copia: criarCopiaNoTeable({ url, token, buscar }), doTeable: { designers: url && token ? tabela : '' } });
+  };
+
+  /** Um registro da tabela designers (a do PROMeiro, com os campos como os do Teable) como a tela e as regras leem. */
+  const comoDesigner = (x) => {
+    const f = x.f ?? x.fields ?? {};
+    const criadoEm = Date.parse(String(x.criadoEm ?? x.createdTime ?? '')) ? new Date(String(x.criadoEm ?? x.createdTime)).toISOString() : null;
+    return { registro: String(x.id ?? ''), nome: String(f.designer ?? '').trim(), ativo: nomeComparavel(opcaoDe(f.status)) !== 'INATIVO', email: String(f.email ?? '').trim().toLowerCase(), idNoTrello: String(f.designer_ID ?? '').trim(), criadoEm };
+  };
+  /** Os designers do cadastro do PROMeiro: [{ registro, nome, ativo, email, idNoTrello, criadoEm }]. */
+  const designers = () => armazem.registros('designers').map(comoDesigner).filter((d) => d.nome);
+
+  /** A carga inicial da tabela designers do Teable (#423), uma vez: devolve o erro ('' quando deu ou não precisava). */
+  async function carregar(env) {
+    const c = comCopia(env);
+    if (!c.faltaCarga(['designers'])) return '';
+    try {
+      await c.carregar(['designers']);
+      return '';
+    } catch (e) {
+      return e instanceof Error ? e.message : String(e);
+    }
+  }
+
+  const erro = (msg, status = 400) => Object.assign(new Error(msg), { status });
+  const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+  const nomeLimpo = (s) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  /** Confere o nome e o e-mail (os dois sem repetir em outro designer); devolve os campos limpos. */
+  function conferir({ nome, email }, id = null) {
+    const lista = designers().filter((d) => d.registro !== id);
+    const campos = {};
+    if (nome !== undefined) {
+      const n = nomeLimpo(nome);
+      if (!n) throw erro('Escreva o nome do designer.');
+      const outro = lista.find((d) => nomeComparavel(d.nome) === nomeComparavel(n));
+      if (outro) throw erro(`${outro.nome} já está cadastrado.`, 409);
+      campos.designer = n;
+    }
+    if (email !== undefined) {
+      const e = String(email ?? '').trim().toLowerCase();
+      if (e && !EMAIL.test(e)) throw erro('Escreva um e-mail.');
+      const dono = e && lista.find((d) => d.email === e);
+      if (dono) throw erro(`${e} já é de ${dono.nome}.`, 409);
+      campos.email = e || null;
+    }
+    return campos;
   }
 
   const ignoradas = () => new Map(q.ignoradas.all().map((l) => [l.chave, l]));
@@ -100,26 +105,55 @@ export function criarPessoas({ db, copia, buscar = fetch }) {
      * fora, guarda o erro e mantém as novidades da última verificação que deu certo; `falhou` diz que foi o Teable.
      * @returns { em, novidades, designers, falhou, erro?, motivo? }
      */
-    async verificar(trello, env) {
+    async verificar(_trello, env) {
       const antes = copia.ler(GUARDADA)?.dados ?? null;
-      const semPoder = falta(trello, env);
-      if (semPoder) return { em: '', novidades: [], designers: [], erro: semPoder };
+      // a carga inicial da tabela designers do Teable (#423), uma vez; com o Teable fora, tenta de novo na próxima
+      const motivo = await carregar(env);
       const agora = Date.now();
-      const [naProducao, designers] = await Promise.allSettled([lerDaProducao(trello), lerDesigners(env)]);
-      if (naProducao.status === 'fulfilled' && designers.status === 'fulfilled') {
-        const desde = agora - DIAS_DAS_PESSOAS * 86_400_000;
-        const feita = { em: new Date(agora).toISOString(), novidades: novidadesDaProducao(naProducao.value, designers.value, { desde }), designers: designers.value };
-        copia.guardar(GUARDADA, feita);
-        return { ...feita, falhou: [] };
-      }
-      // #79: o Teable não respondeu, para a tela dizer desde quando e travar o que grava
-      const e = naProducao.status === 'rejected' ? naProducao.reason : designers.reason;
-      const motivo = e instanceof Error ? e.message : String(e);
-      console.warn(`[pessoas] não consegui ver os designers: ${motivo}`);
-      return { ...(antes ?? { em: '', novidades: [], designers: [] }), erro: `Não consegui ver a produção da arte e a tabela designers do Teable: ${motivo}.`, falhou: ['teable'], motivo };
+      const desde = agora - DIAS_DAS_PESSOAS * 86_400_000;
+      const lista = designers();
+      const feita = { em: new Date(agora).toISOString(), novidades: novidadesDaProducao(daProducao(new Date(desde).toISOString()), lista, { desde }), designers: lista };
+      copia.guardar(GUARDADA, { em: feita.em, novidades: feita.novidades });
+      if (!motivo) return { ...feita, falhou: [] };
+      // #79: o Teable não respondeu na carga inicial, para a tela dizer desde quando
+      console.warn(`[pessoas] não consegui carregar os designers do Teable: ${motivo}`);
+      return { ...(antes ?? {}), ...feita, erro: `Não consegui carregar a tabela designers do Teable: ${motivo}.`, falhou: ['teable'], motivo };
     },
     /** A última verificação guardada (sem ler o Teable). */
-    guardada: () => copia.ler(GUARDADA)?.dados ?? null,
+    guardada: () => {
+      const guardada = copia.ler(GUARDADA)?.dados ?? null;
+      const lista = designers();
+      return guardada || lista.length ? { em: guardada?.em ?? '', novidades: guardada?.novidades ?? [], designers: lista } : null;
+    },
+    /** Os designers do cadastro do PROMeiro (os inativos também). */
+    designers,
+    /**
+     * Designer novo no cadastro do PROMeiro (#423): o nome (sem repetir), o e-mail do login (que liga a pessoa ao
+     * cadastro: é ele que deixa pegar um card) e o id do membro no Trello, quando há. O Teable conectado recebe a cópia.
+     */
+    async novoDesigner(env, { nome, email = '', membro = '' }) {
+      const campos = conferir({ nome, email });
+      const rec = await comCopia(env).criar('designers', { ...campos, status: 'ativo', ...(String(membro ?? '').trim() ? { designer_ID: String(membro).trim().slice(0, 64) } : {}) });
+      return comoDesigner(rec);
+    },
+    /** Muda o nome, o e-mail, o membro do Trello ou o ativo (ativo: false é o "inativo" de antes). Devolve o de antes. */
+    async mudarDesigner(env, id, { nome, email, membro, ativo } = {}) {
+      const antes = designers().find((d) => d.registro === id);
+      if (!antes) throw erro('Este designer não está mais no cadastro.', 404);
+      const campos = conferir({ nome, email }, id);
+      if (membro !== undefined) campos.designer_ID = String(membro ?? '').trim().slice(0, 64) || null;
+      if (ativo !== undefined) campos.status = ativo ? 'ativo' : 'inativo';
+      if (!Object.keys(campos).length) return { antes, depois: antes };
+      const feito = await comCopia(env).mudar('designers', id, campos);
+      return { antes, depois: comoDesigner(feito) };
+    },
+    /** Tira o designer do cadastro (e da cópia no Teable). */
+    async removerDesigner(env, id) {
+      const antes = designers().find((d) => d.registro === id);
+      if (!antes) throw erro('Este designer não está mais no cadastro.', 404);
+      await comCopia(env).apagar('designers', id);
+      return antes;
+    },
     /** As novidades, separadas em pendentes e ignoradas. */
     separar(novidades) {
       const ign = ignoradas();
@@ -137,14 +171,14 @@ export function criarPessoas({ db, copia, buscar = fetch }) {
      */
     designerDoEmail(email) {
       const e = String(email ?? '').trim().toLowerCase();
-      const ativos = (copia.ler(GUARDADA)?.dados?.designers ?? []).filter((d) => d.ativo !== false && d.nome);
+      const ativos = designers().filter((d) => d.ativo !== false && d.nome);
       const chave = e ? q.chaveDoEmail.get(e)?.membro : '';
       const d = (e && ativos.find((x) => x.email === e)) || (chave && ativos.find((x) => `entrou:${nomeComparavel(x.nome)}` === chave));
       return d ? { nome: d.nome, membro: d.idNoTrello || '' } : null;
     },
     /** Os designers ativos (a última verificação guardada), para atribuir no card aberto (#160): [{ nome, membro, email }]
         (o e-mail, para o balão da pessoa no card aberto universal, #233). */
-    designersAtivos: () => (copia.ler(GUARDADA)?.dados?.designers ?? []).filter((d) => d.ativo !== false && d.nome).map((d) => ({ nome: d.nome, membro: d.idNoTrello || '', email: d.email || '' })),
+    designersAtivos: () => designers().filter((d) => d.ativo !== false && d.nome).map((d) => ({ nome: d.nome, membro: d.idNoTrello || '', email: d.email || '' })),
     /** Lembra o e-mail digitado para quem entrou, pela chave da novidade. */
     lembrarEmail(chave, email) {
       if (!chave) return;

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { type AcaoNasPessoas, type NovidadeDoQuadro, type PessoaComPapel, type PessoasDaConfiguracao } from '../dados/armazenamento';
+import { cadastrarDesigner, lerPessoas, mudarDesigner, type AcaoNasPessoas, type NovidadeDoQuadro, type PessoaComPapel, type PessoasDaConfiguracao } from '../dados/armazenamento';
 import { funcoesMisturadas, textoDaMistura } from '../modelo/papeis';
 import { contagensDasPessoas, estadoDaMarcacao, marcavel, mudancasDoGrupo, pessoasDaTabela, proximaOrdem, textoDasPracas, type ColunaDaOrdem, type FiltroDasPessoas, type OrdemDaTabela } from '../modelo/tabelaDasPessoas';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
@@ -8,6 +8,7 @@ import { CardAberto, FecharOCardAberto, useFecharCardAberto } from './CardAberto
 import { CaixinhaDoDesfazer, useDesfazerAdiado, type Desfazivel } from './desfazer';
 import { Icone } from './icones';
 import { TabelaDosPapeis } from './PapeisDaConfiguracao';
+import { AbaDosCadastros } from './CadastrosDaEquipe';
 import { AbaComRabisco, BolinhaDeAviso, BotaoDeIncluir, Interruptor, NadaNaBusca, PilulaDeFiltro, useSaida, Vazio } from './pecas';
 import { CabecaDaPagina, LinhaForaDoAr, plural } from './pecasDaConfiguracao';
 import { Vagas, useDeslize } from './vagas';
@@ -20,8 +21,9 @@ import './configuracao.css';
 
    As Pessoas (#77, #203, #219): no topo, só o "Precisa de você": quem espera o seu OK, quem tem o OK sem função, quem
    tem um papel que mistura o Redator com o Editor ou o Designer (#326: o conflito de antes, que ninguém muda sozinho; o
-   balão do papel não oferece o papel misturado) e as novidades da produção da arte (quem apareceu nela e não é designer, o designer sem produção há 60 dias). Cadastrar
-   como designer e marcar inativo saíram (#219: a tabela designers só se muda no Teable): no lugar, "Abrir no Teable".
+   balão do papel não oferece o papel misturado) e as novidades da produção da arte (quem apareceu nela e não é designer, o designer sem produção há 60 dias), com o
+   "Cadastrar como designer" e o "Marcar inativo" no cadastro do PROMeiro (#423; o Teable conectado recebe a cópia).
+   A terceira aba, Cadastros (#423), tem os designers, os editores e os redatores (CadastrosDaEquipe.tsx).
    Embaixo, a tabela densa de todas as pessoas com papel: os filtros por papel e por praça, a ordem pelas colunas (o
    que muda de lugar desliza), o nome em preto para quem já entrou e em cinza para quem ainda não, o papel e as praças
    de cada uma (o balão), e a marcação para mudar o papel ou as praças de várias de uma vez (a barra da seleção, com a
@@ -45,21 +47,28 @@ type Mudar = (a: AcaoNasPessoas, feito: string) => Promise<boolean>;
 /** A página Pessoas e papéis (#218, #219): as abas, a lupa e a aba aberta. */
 export function PaginaDasPessoas({ e, resumo, celular, avisar }: { e: EstadoDaConfiguracao; resumo: ResumoDaPagina; celular: boolean; avisar: (t: string) => void }) {
   const { pessoas } = e;
-  const [aba, setAba] = useState<'pessoas' | 'papeis'>('pessoas');
+  const [aba, setAba] = useState<'pessoas' | 'papeis' | 'cadastros'>('pessoas');
   const [busca, setBusca] = useBuscaDaTela();
   const nPessoas = (pessoas?.pessoas ?? []).filter((p) => p.grupo !== 'ignorada').length;
   const nPapeis = pessoas?.papeis?.length ?? 0;
+  // o número da aba Cadastros: o que o servidor contou, e o que a aba conta depois de cada mudança
+  const [contados, setContados] = useState<number | null>(null);
+  const nCadastros = contados ?? pessoas?.cadastros ?? 0;
   return (
     <>
       <CabecaDaPagina titulo="Pessoas e papéis" quem="só o admin" resumo={resumo} celular={celular} />
       <div className="abas-cad cfg-abas-da-pagina" role="tablist" aria-label="Pessoas e papéis">
         <AbaComRabisco nome="Pessoas" icone={<Icone nome="pessoas" tam={16} />} aba={{ ativa: aba === 'pessoas', total: nPessoas, abrir: () => setAba('pessoas') }} />
         <AbaComRabisco nome="Papéis" icone={<Icone nome="cadeado" tam={16} />} aba={{ ativa: aba === 'papeis', total: nPapeis, abrir: () => setAba('papeis') }} />
+        {/* #423: os designers, os editores e os redatores no cadastro do PROMeiro */}
+        <AbaComRabisco nome="Cadastros" icone={<Icone nome="lista" tam={16} />} aba={{ ativa: aba === 'cadastros', total: nCadastros, abrir: () => setAba('cadastros') }} />
       </div>
-      {pessoas && <BuscaDaTela valor={busca} mudar={setBusca} ativa dica={aba === 'pessoas' ? 'Buscar pessoa, e-mail ou papel' : 'Buscar permissão'} rotulo={aba === 'pessoas' ? 'Buscar pessoas' : 'Buscar nos papéis'} />}
+      {pessoas && <BuscaDaTela valor={busca} mudar={setBusca} ativa dica={aba === 'pessoas' ? 'Buscar pessoa, e-mail ou papel' : aba === 'cadastros' ? 'Buscar nome, e-mail ou key' : 'Buscar permissão'} rotulo={aba === 'pessoas' ? 'Buscar pessoas' : aba === 'cadastros' ? 'Buscar nos cadastros' : 'Buscar nos papéis'} />}
       {e.falhaDasPessoas && <p className="cfg-falha">{e.falhaDasPessoas}</p>}
-      {aba === 'pessoas' ? (
-        pessoas && <AbaDasPessoas pessoas={pessoas} podeMudar={!celular} mudar={e.mudarAsPessoas} busca={busca} />
+      {aba === 'cadastros' ? (
+        <AbaDosCadastros podeMudar={!celular} busca={busca} avisar={avisar} contou={setContados} />
+      ) : aba === 'pessoas' ? (
+        pessoas && <AbaDasPessoas pessoas={pessoas} podeMudar={!celular} mudar={e.mudarAsPessoas} busca={busca} recarregar={() => void lerPessoas().then(e.setPessoas, () => {})} avisar={avisar} />
       ) : (
         pessoas?.papeis && <TabelaDosPapeis papeis={pessoas.papeis} podeMudar={!celular} celular={celular} busca={busca} mudou={(papeis) => e.setPessoas((p) => (p ? { ...p, papeis } : p))} avisar={avisar} />
       )}
@@ -86,7 +95,7 @@ const COLUNAS: { id: ColunaDaOrdem | null; nome: string; classe: string }[] = [
  * A aba Pessoas: o "Precisa de você" e a tabela densa.
  * @param mudar a ação nas Pessoas (vale na hora), com a frase do aviso; devolve se deu certo
  */
-function AbaDasPessoas({ pessoas, podeMudar, mudar, busca }: { pessoas: PessoasDaConfiguracao; podeMudar: boolean; mudar: Mudar; busca: string }) {
+function AbaDasPessoas({ pessoas, podeMudar, mudar, busca, recarregar, avisar }: { pessoas: PessoasDaConfiguracao; podeMudar: boolean; mudar: Mudar; busca: string; recarregar: () => void; avisar: (t: string) => void }) {
   const [escolha, setEscolha] = useState<Escolha>(null);
   const [caixinha, setCaixinha] = useState<Desfazivel | null>(null);
   const [filtro, setFiltro] = useState<Omit<FiltroDasPessoas, 'busca'>>({ papel: null, praca: null });
@@ -258,19 +267,29 @@ function AbaDasPessoas({ pessoas, podeMudar, mudar, busca }: { pessoas: PessoasD
               </small>
             )}
           </strong>
-          <span>{x.tipo === 'entrou' ? ['não é designer no Teable', x.administrador && 'já é administrador'].filter(Boolean).join(' · ') : ['designer ativo no Teable', x.email, x.administrador && 'administrador'].filter(Boolean).join(' · ')}</span>
+          <span>{x.tipo === 'entrou' ? ['não está nos designers', x.administrador && 'já é administrador'].filter(Boolean).join(' · ') : ['designer ativo', x.email, x.administrador && 'administrador'].filter(Boolean).join(' · ')}</span>
         </span>
         {podeMudar && (
           <span className="cfg-exc-acoes">
-            {pessoas.teable ? (
-              <a className="botao cfg-no-teable" href={pessoas.teable} target="_blank" rel="noreferrer" title={x.tipo === 'entrou' ? 'Cadastrar como designer: na tabela designers do Teable' : 'Marcar inativo: na tabela designers do Teable'}>
-                Abrir no Teable <Icone nome="seta" tam={12} />
-              </a>
-            ) : (
-              <span className="cfg-no-teable-sem" title="Sem o endereço do Teable (TEABLE_LINK)">
-                na tabela designers do Teable
-              </span>
-            )}
+            {/* #423: o cadastro dos designers é do PROMeiro (o Teable conectado recebe a cópia) */}
+            <button
+              type="button"
+              className="botao"
+              disabled={ocupado}
+              onClick={() =>
+                comDesfazer(x.chave, <><b>{x.nome}</b> {x.tipo === 'entrou' ? 'agora é designer' : 'ficou inativo'}.</>, async () => {
+                  try {
+                    if (x.tipo === 'entrou') await cadastrarDesigner({ nome: x.nome, ...(x.emailSugerido ? { email: x.emailSugerido } : {}) });
+                    else if (x.registro) await mudarDesigner(x.registro, { ativo: false });
+                  } catch (erro) {
+                    avisar((erro as Error).message || 'Não consegui gravar.');
+                  }
+                  recarregar();
+                })
+              }
+            >
+              {x.tipo === 'entrou' ? 'Cadastrar como designer' : 'Marcar inativo'}
+            </button>
             {x.tipo === 'entrou' && !x.administrador && (
               <button
                 type="button"

@@ -41,9 +41,19 @@ const texto = (v) => (Array.isArray(v) ? v.map(texto).filter(Boolean).join(', ')
 
 /** `cache` (opcional) divide o resultado entre instâncias; `copia` (opcional) guarda a última leitura boa
     no banco do app, para quando o Teable estiver fora do ar, inclusive logo depois de um reinício. */
-export function criarVocabulario(env, buscar = fetch, cache = null, copia = null, consultar = null, abrir = abrirPg) {
+export function criarVocabulario(env, buscar = fetch, cache = null, copia = null, consultar = null, abrir = abrirPg, doCadastro = null) {
   const base = (env.TEABLE_URL || '').replace(/\/+$/, '');
-  const ligado = !!((base && env.TEABLE_TOKEN && (env.TEABLE_ATRACOES || env.TEABLE_REDATORES || env.TEABLE_EDITORES || env.TEABLE_PAUTA)) || (env.TEABLE_PG_URL && tabelaNoPg(env, 'atracoes')));
+  const noTeable = !!((base && env.TEABLE_TOKEN && (env.TEABLE_ATRACOES || env.TEABLE_REDATORES || env.TEABLE_EDITORES || env.TEABLE_PAUTA)) || (env.TEABLE_PG_URL && tabelaNoPg(env, 'atracoes')));
+  /* #423: sem o Teable, as atrações, os redatores e os editores vêm do cadastro do PROMeiro (`doCadastro`, () =>
+     { programas, redatores, editores }), lidos a cada pedido, sem cópia nem validade; a lista que o cadastro ainda não
+     tem fica a da cópia local de antes. Com o Teable, como antes. */
+  const soDoCadastro = !noTeable && typeof doCadastro === 'function';
+  const ligado = noTeable;
+  /** O guardado com o que o cadastro do PROMeiro tem (a lista vazia do cadastro deixa a da cópia de antes). */
+  const comOCadastro = (v) => {
+    const c = doCadastro();
+    return { ...v, ...Object.fromEntries(Object.entries(c).filter(([, lista]) => lista.length)) };
+  };
   const vazio = { programas: [], redatores: [], editores: [], pauta: [] };
   const daCopia = copia?.ler('vocabulario') ?? null;
   let guardado = daCopia ? { ...vazio, ...daCopia.dados } : vazio;
@@ -259,14 +269,15 @@ export function criarVocabulario(env, buscar = fetch, cache = null, copia = null
       await cache?.guardar('vocabulario', null, 1);
       // quem cadastrou espera a leitura nova (a atração dele vale na hora); as telas, não (ler)
       if (ligado) await reler();
-      return guardado;
+      return soDoCadastro ? comOCadastro(guardado) : guardado;
     },
     /** A lista guardada agora, sem ler o Teable (#334: a claquete da planilha, nas contas que não esperam). */
-    naHora: () => guardado,
+    naHora: () => (soDoCadastro ? comOCadastro(guardado) : guardado),
     /** A lista guardada, na hora: depois da validade, a releitura vai em segundo plano e nenhum pedido espera o Teable
         (a tela de produções, a busca, o Hoje). Só a primeira leitura, sem nada guardado (nem a cópia local), espera. A
         atração cadastrada pelo PROMeiro vale na hora (renovar); a cadastrada direto no Teable, na releitura seguinte. */
     async ler() {
+      if (soDoCadastro) return comOCadastro(guardado);
       if (!ligado) return guardado;
       if (Date.now() - lidoEm < VALIDADE_MS) return guardado;
       const lendo = reler();

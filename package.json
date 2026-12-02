@@ -27,6 +27,7 @@
     "e2e:filmes-agenda": "node tests/e2e/filmes.e2e.cjs",
     "e2e:banco-de-filmes": "node tests/e2e/banco-de-filmes.e2e.cjs",
     "e2e:configuracao": "node tests/e2e/configuracao.e2e.cjs",
+    "e2e:cadastros-sem-teable": "node tests/e2e/cadastros-sem-teable.e2e.cjs",
     "e2e:areas": "node tests/e2e/areas.e2e.cjs",
     "e2e:roteiros": "node tests/e2e/roteiros-escritos.e2e.cjs",
     "e2e:artes-recolher": "node tests/e2e/artes-recolher.e2e.cjs",

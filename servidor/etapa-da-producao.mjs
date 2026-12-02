@@ -1,7 +1,7 @@
 /*
  * Mudar a etapa pela tela de produções (#110): "Produzir" (Entrada → Produzindo), "Voltar para a Entrada" e, no #111,
  * "Entregar" (→ Entregue). Quem clica
- * precisa estar ligado a um designer (o e-mail no cadastro de designers, servidor/configuracao-pessoas.mjs); qualquer
+ * precisa estar ligado a um designer (o e-mail no cadastro de designers do PROMeiro, #423: servidor/configuracao-pessoas.mjs, sem depender do Teable); qualquer
  * designer move qualquer card.
  *
  * O Trello primeiro, só com escrita (nada é lido dele, ADR 0006): pegar põe quem clicou como membro do card (o card

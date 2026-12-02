@@ -648,7 +648,7 @@ O Trello ou o Teable que não responde. A seção que depende dele mostra o que 
 leitura** (o PROMeiro guarda no SQLite cada leitura do quadro, com as listas, os campos, as opções e as etiquetas, e
 cada descoberta das tabelas), diz numa linha desde quando ele não responde e fica **travada**: sem ler, nada é
 conferido, e sem conferir, nada é salvo (a API recusa). Com o Trello fora, travam Praças, Card, Filmes e trocar o
-quadro; com o Teable fora, trocar a base, e as novidades das Pessoas ficam as da última leitura. O resto continua (os administradores, o histórico). Quando ele volta, a próxima leitura destrava.
+quadro; com o Teable fora, trocar a base (as novidades das Pessoas leem do PROMeiro desde o #423; só a carga inicial dos designers espera ele voltar). O resto continua (os administradores, o histórico). Quando ele volta, a próxima leitura destrava.
 _Evitar_: offline, indisponível
 
 **Ligado pelo nome**:
@@ -684,6 +684,13 @@ O Trello e o Teable, cada um uma ligação opcional do PROMeiro (ADR 0013). O PR
 o Trello ganha quando os dois discordam; sem ele, o PROMeiro é a única fonte. As pessoas vivem no PROMeiro, e o Teable
 conectado recebe uma cópia. As **Conexões** dizem qual quadro e qual base.
 _Evitar_: integração, fonte (sozinha), dependência
+
+**Cadastro do PROMeiro**:
+Os designers, os editores, os redatores e as atrações (com as keys), no SQLite do PROMeiro (#423, ADR 0013). O e-mail
+do login liga a pessoa ao cadastro (o designer só pega um card com ele). Com o Teable conectado, a **carga inicial** é
+feita uma vez (cada tabela vazia recebe a de lá) e cada mudança vai para lá como cópia; o que muda no Teable por fora não
+volta. Na Configuração, a aba **Cadastros** de Pessoas e papéis (as atrações, na página Atrações).
+_Evitar_: tabela designers (como fonte), cadastro do Teable
 
 **Demonstração**:
 A instância do PROMeiro sem nenhum conector, com dados fictícios, um **recomeçar** na Configuração e a marca

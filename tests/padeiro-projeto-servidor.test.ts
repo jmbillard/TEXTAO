@@ -241,10 +241,11 @@ describe('o projeto do Padeiro: o que o fluxo do n8n gravava', () => {
   });
 
   it('o designer sem o membro do Trello: designerNaoEncontrado; inativo, volta para os ativos', async () => {
-    const { app, enviar, ligada, registros, trello } = await preparado();
+    const { app, enviar, ligada, registros, trello, chefe } = await preparado();
     const chave = await ligada('recDesignerBia', 'bia.lima');
-    // depois de ligada, a Bia ficou inativa na tabela designers (a verificação das Pessoas viu)
-    registros.designers.find((d) => d.id === 'recDesignerBia')!.fields.status = 'inativo';
+    // depois de ligada, a Bia ficou inativa no cadastro do PROMeiro (#423; a cópia vai para a tabela designers)
+    expect((await chefe('/api/cadastros/designers/recDesignerBia', { method: 'PATCH', body: JSON.stringify({ ativo: false }) })).status).toBe(200);
+    expect(registros.designers.find((d) => d.id === 'recDesignerBia')?.fields.status).toBe('inativo');
     await app.verificarPessoas();
     const r = await enviar(chave, envio({ card: { id: card(2), claquete: 'Show da Noite 20/12 SP' } }));
     expect(r.corpo.itens).toEqual([

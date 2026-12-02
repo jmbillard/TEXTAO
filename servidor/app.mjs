@@ -25,6 +25,7 @@ import { criarDescoberta, envDosModulos, mesmasTabelas, tabelaNoPg } from './tab
 import { criarCache } from './cache.mjs';
 import { artesAgrupadas, chaveDaAtracao, criarTrello, nivelDeComplexidade, SEM_CAMINHO } from './trello.mjs';
 import { criarCadastros, normalizarKey } from './cadastros.mjs';
+import { criarArmazemDosCadastros, vocabularioDoCadastro } from './cadastro-do-promeiro.mjs';
 import { pastasQuePodeMudar } from '../src/modelo/atracoesDaConfiguracao.ts';
 import { criarAcervo } from './acervo.mjs';
 import { escolhasDoPedido, regrasDasDecisoes } from './importacao-do-acervo.mjs';
@@ -604,7 +605,8 @@ export function copiarMetaParaYdoc(doc, meta) {
 const FABRICAS = {
   trello: (env, { abrirPg, anexos, local }) => criarTrello(env, { abrirPg, anexos, local }),
   acervo: (env, { abrirPg, trello, buscar }) => criarAcervo(env, { abrirPg, buscar, artesDoCard: (card) => trello.artesDoCard?.(card) ?? [] }),
-  cadastros: (env, { vocabulario }) => criarCadastros(env, { vocabulario }),
+  // o cadastro do PROMeiro (#423): designers, editores, redatores e atrações no SQLite; o Teable conectado recebe a cópia
+  cadastros: (env, { vocabulario, local, buscar }) => criarCadastros(env, { vocabulario, local, buscar }),
   redatorProvavel: (env, { abrirPg }) => criarRedatorProvavel(env, { abrirPg }),
   duplicadas: (env, { trello, acervo, registro, promeiro, local }) => criarDuplicadas({ trello, acervo, registro, promeiro, local, soOlhar: soOlharNasDuplicadas(env) }),
   // a aba Filmes nasce uma vez (a fila de leitura da prévia não para); na mudança, só o envio e a conferência mudam
@@ -648,6 +650,8 @@ const DIAS_DA_CONTAGEM = 90;
  */
 export function criarApp({ db, env: portainer = process.env, estaticos = null, cache = criarCache(portainer), configuracao = criarConfiguracao(db, portainer), abrirPg: abrir = abrirPg, buscarNoTeable = fetch, buscarNoGitHub = fetch, agendar = (f, ms) => setInterval(f, ms), esperaDoAviso = 5000, recuperacao: limitesDaRecuperacao = {}, buscarNoTeams = fetch, relogio = () => new Date(), backup = null, teste = process.env.NODE_ENV === 'test', esperaDoApagar = ESPERA_DO_TRELLO_MS, ...modulos }) {
   const fabricas = { ...FABRICAS };
+  // o cadastro do PROMeiro (#423): o mesmo armazém em todas as gerações da configuração
+  const armazemDosCadastros = criarArmazemDosCadastros(db);
   for (const [nome, m] of Object.entries(modulos)) if (m !== undefined && m !== null) fabricas[nome] = m;
   // cópia local do Teable: o que foi lido por último continua valendo com ele fora do ar, mesmo depois de reiniciar
   const importacoes = criarImportacoes(db);
@@ -794,7 +798,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const g = { env, pracas: pracasDaConfiguracao(env), emCurso: 0, drenou: null };
     g.trello = fazer(fabricas.trello, env, { abrirPg: abrir, anexos, local: producoesLocais });
     g.acervo = fazer(fabricas.acervo, env, { abrirPg: abrir, trello: g.trello, buscar: buscarNoTeable });
-    g.vocabulario = criarVocabulario(env, fetch, cache, copia, null, abrir);
+    // #423: sem o Teable, o reconhecimento lê o cadastro do PROMeiro
+    g.vocabulario = criarVocabulario(env, fetch, cache, copia, null, abrir, () => vocabularioDoCadastro(armazemDosCadastros, env));
     g.pauta = criarPauta(env, g.vocabulario, abrir, cache, copia);
     // a correção de grafia (#114): a pauta inteira, lida do Postgres do Teable; aplicar e desfazer pela API (#115)
     g.correcoes = criarCorrecoes(env, abrir, { buscar: buscarNoTeable });
@@ -806,7 +811,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     g.caminhosDaArte = criarCaminhosDaArte(env, { abrirPg: abrir });
     // editar o filme pela ficha (#216): o Teable (o cadastro dos filmes e o vínculo da exibição) e a cópia do PROMeiro
     g.edicaoDoFilme = criarEdicaoDoFilme(env, { abrirPg: abrir, trello: g.trello, anexos, producoes, historico: historicoDosFilmes });
-    g.cadastros = fazer(fabricas.cadastros, env, { vocabulario: g.vocabulario });
+    g.cadastros = fazer(fabricas.cadastros, env, { vocabulario: g.vocabulario, local: armazemDosCadastros, buscar: buscarNoTeable });
     g.redatorProvavel = fazer(fabricas.redatorProvavel, env, { abrirPg: abrir });
     g.duplicadas = fazer(fabricas.duplicadas, env, { trello: g.trello, acervo: g.acervo, registro: registroDasDuplicadas, promeiro: promeiroDasDuplicadas, local: producoesLocais });
     return g;
@@ -960,6 +965,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const juntando = new Set();
   /** Depois de juntar ou desfazer: os cadastros e o reconhecimento das atrações leem o Teable de novo. */
   const depoisDeJuntar = async () => {
+    // juntar grava no Teable por fora do cadastro: as atrações voltam de lá para o PROMeiro (#423)
+    await cadastros.relerAtracoes?.().catch((e) => console.warn(`[correcoes] não reli as atrações do Teable: ${e instanceof Error ? e.message : e}`));
     await cadastros.ler(true).catch(() => {});
     await vocabulario.renovar?.(null).catch(() => {});
   };
@@ -1038,7 +1045,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   }
 
   /* ---------- a seção Pessoas (#77): os designers da produção da arte × a tabela designers (nada do Trello) ---------- */
-  const pessoas = criarPessoas({ db, copia, buscar: buscarNoTeable });
+  // #423: os designers vivem no cadastro do PROMeiro; as novidades comparam com os designers das Produções do PROMeiro
+  const designersDasProducoes = db.prepare('SELECT designers, COALESCE(entrada_em, criada_em) AS quando FROM producoes WHERE apagada IS NULL AND COALESCE(entrada_em, criada_em) >= ?');
+  const daProducao = (desde) => designersDasProducoes.all(desde).flatMap((l) => (JSON.parse(l.designers || '[]') ?? []).map((nome) => ({ nome: String(nome), ultima: l.quando })));
+  const pessoas = criarPessoas({ db, copia, buscar: buscarNoTeable, armazem: armazemDosCadastros, daProducao });
   // ligar pessoa e cadastro pelo e-mail (#106): as sugestões "É" e o "Não é" guardado
   const ligacaoDePessoas = criarLigacaoDePessoas({ db });
   // as atrações parecidas da correção de grafia (#116): o "não são a mesma" guardado
@@ -1293,7 +1303,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   // o caminho do Padeiro (#137): a chave do Padeiro (só o hash), no SQLite
   const padeiros = criarPadeiros(db);
   // o projeto criado, aberto ou alterado no Padeiro (#144), no lugar do fluxo "PROMO - PROJETO" do n8n
-  const projetoDoPadeiro = criarProjetoDoPadeiro({ buscar: buscarNoTeable });
+  // #423: o designer inativo volta aos ativos no cadastro do PROMeiro
+  const projetoDoPadeiro = criarProjetoDoPadeiro({ buscar: buscarNoTeable, reativar: (registro) => pessoas.mudarDesigner(env, registro, { ativo: true }) });
   // as ausências com período (#128) e as demandas para distribuir, no SQLite, junto da escala
   const ausencias = criarAusencias(db);
   // os nomes novos da pauta (#132), pendentes nos Cadastros
@@ -1608,14 +1619,17 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     return r;
   };
   // na partida (depois de achar as tabelas) e uma vez por dia, sem depender de alguém abrir a Configuração
-  const primeiraVerificacao = primeiraDescoberta.then(() => verificarPessoas()).catch(() => null);
-  // a semeadura dos papéis (#203) espera a verificação das pessoas da partida (a tabela designers guardada)
-  const semeadura = primeiraVerificacao.then(() => semearOsPapeis());
+  // a carga inicial do cadastro do PROMeiro (#423): com o Teable conectado, uma vez, na primeira subida
+  const cargaDosCadastros = primeiraDescoberta.then(() => cadastros.carregar?.()).catch((e) => console.warn(`[cadastros] a carga inicial do Teable não rodou: ${e instanceof Error ? e.message : e}`));
   // a carga inicial das Produções (#86): na subida, só quando não há nenhuma (depois de achar as tabelas); de novo,
   // pela rota do administrador. Quem mantém em dia é a releitura da produção da arte (logo abaixo), de minuto em minuto
   const cargaInicial = primeiraDescoberta
     .then(() => (producoes.vazia() ? producoes.carregar(trello, pracas) : null))
     .catch((e) => console.warn(`[producoes] a carga inicial não rodou: ${e instanceof Error ? e.message : e}`));
+  // as novidades das Pessoas (#423) comparam com as Produções do PROMeiro: a verificação espera as duas cargas
+  const primeiraVerificacao = Promise.all([cargaDosCadastros, cargaInicial]).then(() => verificarPessoas()).catch(() => null);
+  // a semeadura dos papéis (#203) espera a verificação das pessoas da partida (a tabela designers guardada)
+  const semeadura = primeiraVerificacao.then(() => semearOsPapeis());
   const verificacaoDiaria = agendar(() => verificarPessoas(), UM_DIA);
   verificacaoDiaria?.unref?.();
 
@@ -4617,6 +4631,42 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     return base && esquema && tabela ? `${base}/base/${encodeURIComponent(esquema)}/${encodeURIComponent(tabela)}` : '';
   }
 
+  /**
+   * Os designers do cadastro do PROMeiro (#423), em /api/cadastros/designers: POST { nome, email?, membro? } cadastra
+   * (a permissão de cadastrar), PATCH /:id { nome?, ativo?, membro? } muda (cadastrar) e { email } liga ao login (quem
+   * cuida dos cadastros), DELETE /:id tira (a permissão de apagar). O Teable conectado recebe a cópia. Depois, as
+   * novidades das Pessoas são vistas de novo (quem entrou e agora está no cadastro sai delas).
+   */
+  async function rotaDosDesigners(req, res, eu, id) {
+    if (id && !/^rec\w{1,40}$/.test(id)) return json(res, 400, { erro: 'Identificador inválido.' });
+    const depois = async (feito, oque) => {
+      console.log(`[cadastros] ${eu.email} ${oque}`);
+      await verificarPessoas().catch(() => null);
+      return json(res, 200, feito);
+    };
+    if (req.method === 'POST' && !id) {
+      if (!pode(eu, 'cadastrar')) return json(res, 403, { erro: 'Quem não tem a permissão de cadastrar não cadastra.' });
+      const corpo = (await lerCorpo(req)) ?? {};
+      if ((corpo.email ?? '') !== '' && !pode(eu, 'cadastros')) return json(res, 403, { erro: 'Quem não cuida dos cadastros não liga o e-mail.' });
+      const feito = await pessoas.novoDesigner(env, { nome: corpo.nome, email: corpo.email ?? '', membro: corpo.membro ?? '' });
+      return depois(feito, `cadastrou designer: ${feito.nome}`);
+    }
+    if (req.method === 'PATCH' && id) {
+      const corpo = (await lerCorpo(req)) ?? {};
+      if ('email' in corpo && !pode(eu, 'cadastros')) return json(res, 403, { erro: 'Quem não cuida dos cadastros não muda o e-mail deles.' });
+      if (['nome', 'ativo', 'membro'].some((k) => k in corpo) && !pode(eu, 'cadastrar')) return json(res, 403, { erro: 'Quem não tem a permissão de cadastrar não muda o cadastro.' });
+      const pedido = Object.fromEntries(['nome', 'email', 'ativo', 'membro'].filter((k) => k in corpo).map((k) => [k, k === 'ativo' ? corpo[k] !== false : corpo[k]]));
+      const { antes, depois: novo } = await pessoas.mudarDesigner(env, id, pedido);
+      return depois({ ...novo, antes }, `mudou o designer ${novo.nome}: ${Object.keys(pedido).join(', ')}`);
+    }
+    if (req.method === 'DELETE' && id) {
+      if (!pode(eu, 'apagar')) return json(res, 403, { erro: 'Quem não tem a permissão de apagar não remove cadastros.' });
+      const antes = await pessoas.removerDesigner(env, id);
+      return depois({ ok: true, antes }, `removeu o designer ${antes.nome}`);
+    }
+    return json(res, 405, { erro: 'Método não permitido.' });
+  }
+
   /** Cadastros de atrações, redatores e editores: todos cadastram; só CADASTRO_ADMINS removem. */
   async function rotaDosCadastros(req, res, eu, caminho) {
     const partes = caminho.split('/').slice(3); // [tipo, id, 'keys', keyId]
@@ -4648,6 +4698,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
           minhasPastas: minhasPastas(eu),
           // onde abrir a tabela dos editores no Teable (#220: os nomes novos da pauta viram aviso, e as keys ficam lá)
           teableEditores: linkDaTabelaNoTeable(env.TEABLE_EDITORES),
+          // os designers do cadastro do PROMeiro (#423): o e-mail liga a pessoa ao cadastro (é ele que deixa pegar)
+          designers: pessoas.designers(),
           // as pastas dos projetos que o Padeiro registrou: as referências do autocompletar dos caminhos (#244)
           pastasDoPadeiro: await geracao.caminhosDaArte.pastasConhecidas(),
         });
@@ -4712,6 +4764,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         if (trocas) mudouOMontar();
         return json(res, 200, { ok: true, nome: editor.nome, trocas });
       }
+      if (tipo === 'designers' && (!sub || !id)) return await rotaDosDesigners(req, res, eu, id);
       if (!singular) return json(res, 404, { erro: 'Não encontrado.' });
       // cadastrar (atração, redator, editor, a key e o acervo da atração) pede a permissão (#203)
       if (['POST', 'PATCH'].includes(req.method) && !(req.method === 'PATCH' && tipo !== 'atracoes') && !pode(eu, 'cadastrar')) return json(res, 403, { erro: 'Quem não tem a permissão de cadastrar não cadastra.' });
@@ -5262,6 +5315,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       verificadoEm: verificacao?.em ?? '',
       // #219: onde abrir a tabela designers no Teable (o TEABLE_LINK, o endereço no navegador, ou o TEABLE_URL)
       teable: linkDosDesigners(),
+      // #423: quantos designers, editores e redatores há no cadastro do PROMeiro (o número da aba Cadastros)
+      cadastros: ['designers', 'editores', 'redatores'].reduce((n, t) => n + armazemDosCadastros.quantos(t), 0),
       ...(verificacao?.erro ? { erro: verificacao.erro } : {}),
       ...(foraDoAr ? { foraDoAr } : {}),
     };
