@@ -306,9 +306,7 @@ export function AgendaDeFilmes({ avisar }: { avisar: (t: string) => void }) {
           falhaDoBanco && !banco ? (
             <p className="agenda-filmes-falha">Não deu para ler o banco de filmes: {falhaDoBanco}</p>
           ) : !banco ? (
-            <div className="agenda-filmes-esperando" aria-busy="true">
-              {Array.from({ length: 6 }, (_, i) => <span key={i} className="poster-esperando" style={{ '--i': i } as React.CSSProperties} />)}
-            </div>
+            <PosteresEsperando />
           ) : !pastas.length ? (
             <Vazio className="nada agenda-filmes-nada">nenhum filme no cadastro</Vazio>
           ) : (
@@ -338,9 +336,7 @@ export function AgendaDeFilmes({ avisar }: { avisar: (t: string) => void }) {
         ) : falha ? (
           <p className="agenda-filmes-falha">Não deu para ler a agenda de filmes: {falha}</p>
         ) : !agenda ? (
-          <div className="agenda-filmes-esperando" aria-busy="true">
-            {Array.from({ length: 6 }, (_, i) => <span key={i} className="poster-esperando" style={{ '--i': i } as React.CSSProperties} />)}
-          </div>
+          <PosteresEsperando />
         ) : porData ? (
           // as sete colunas ficam no lugar quando a semana troca: os números contam e as marcas do dia (o hoje
           // circulado) se escrevem quando a contagem termina, como na Agenda
@@ -390,6 +386,15 @@ export function AgendaDeFilmes({ avisar }: { avisar: (t: string) => void }) {
         </CardAberto>
       )}
     </section>
+  );
+}
+
+/** As capas vazias pulsando, enquanto a agenda ou o banco chegam. */
+function PosteresEsperando() {
+  return (
+    <div className="agenda-filmes-esperando" aria-busy="true">
+      {Array.from({ length: 6 }, (_, i) => <span key={i} className="poster-esperando" style={{ '--i': i } as React.CSSProperties} />)}
+    </div>
   );
 }
 
