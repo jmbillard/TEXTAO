@@ -17,7 +17,8 @@ que sobra é a versão do roteiro. "26_12_2", lido em dezembro, é 26/12, versã
 "data a confirmar" e pede "Confirme a data", com as leituras possíveis como botões ("26/12?", "12/2?", #346; um toque
 confirma) e o seletor de data. O nome continua como está ("5 6" fora da janela aparece como "5/6"). O **período**
 "26_12 a 10_1" (também com "-", "até" ou "_a_") fica inteiro na claquete ("26/12 A 10/1") e vira o ano; o do mesmo mês,
-"8 A 20/9", também é período. O período vale se qualquer parte dele cruza a janela, e não só pelo começo (#346: com hoje
+"8 A 20/9", também é período, e o dos dias ligados por "e" também (#405): "FDS(ESPORTE)5 E 6/12" (também "5e6/12" ou
+"5 e 6/12") é o período de 5/12 a 6/12, e "5, 6 E 7/12" vai do primeiro ao último dia. O período vale se qualquer parte dele cruza a janela, e não só pelo começo (#346: com hoje
 em 1/12, "20_11 a 20_12" vale). Ele aparece como período na Fila, na revisão e no card, e com "até 20/9" junto do dia na
 agenda e na pauta; para ordenar e cruzar com a pauta e as Produções, vale o começo.
 _Evitar_: título, nome do roteiro
