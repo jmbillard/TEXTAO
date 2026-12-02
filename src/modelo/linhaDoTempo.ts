@@ -29,6 +29,9 @@ export interface EventoDaLinha {
   deOnde?: string;
   /** a mudança de arte (#341): 'alteracao' ou 'acerto', quando quem mudou disse */
   tipoDaMudanca?: string;
+  /** a ação de uma automação do Trello (#399: feita por um app, como o Butler, ou pelo membro do token), sem ninguém
+      do PROMeiro por trás; o quem é "automação do Trello" */
+  automacao?: boolean;
 }
 
 /** O que a linha do tempo lê da Produção: o estado de agora (para a Produção sem eventos) e o total de artes. */
@@ -75,29 +78,31 @@ interface Pedaco {
   quando: Date | null;
 }
 
-/** De qual lado o evento chegou, para o eco (#397): feito no PROMeiro, ou lido do aviso do Trello (sem origem, ou a
-    do Trello); o do Padeiro não entra no eco. */
-function ladoDoEco(e: EventoDaLinha): 'PROMeiro' | 'aviso' | null {
-  if (e.origem === 'PROMeiro') return 'PROMeiro';
+/** De qual lado o evento chegou, para o eco (#397, #399): feito no PROMeiro ou no Padeiro (os dois escrevem no
+    Trello), ou lido do aviso do Trello (sem origem, ou a do Trello). */
+function ladoDoEco(e: EventoDaLinha): 'daqui' | 'aviso' | null {
+  if (e.origem === 'PROMeiro' || e.origem === 'Padeiro') return 'daqui';
   if (!e.origem || e.origem === 'Trello') return 'aviso';
   return null;
 }
 
-/** Os eventos em ordem de quando aconteceram, sem o eco (#390, #397): o mesmo evento (o tipo, o campo, o antes e o
-    depois) da mesma pessoa no mesmo minuto, chegando pelo PROMeiro e de novo pelo aviso do Trello (o "pegou" que volta
-    segundos depois, ou que o Trello data de um instante antes), conta uma vez só, e fica o do PROMeiro. Cada eco junta
-    com um evento só; as ações repetidas da própria pessoa (voltar, desfazer e voltar de novo) aparecem todas. */
+/** Os eventos em ordem de quando aconteceram, sem o eco (#390, #397, #399): o mesmo evento (o tipo, o campo, o antes e
+    o depois) no mesmo minuto, feito pelo PROMeiro ou pelo Padeiro e chegando de novo pelo aviso do Trello (o "pegou"
+    que volta segundos depois, ou que o Trello data de um instante antes), conta uma vez só, e fica o daqui. O autor do
+    aviso não conta, como no servidor (ecoDoPROMeiro, #325): o Trello devolve com o dono do token ou com a automação.
+    Cada eco junta com um evento só; as ações repetidas da própria pessoa (voltar, desfazer e voltar de novo) aparecem
+    todas, e o PROMeiro e o Padeiro não são eco um do outro. */
 function emOrdemSemRepetidos(eventos: readonly EventoDaLinha[]): EventoDaLinha[] {
   const ordem = [...eventos].filter((e) => instante(e.quando)).sort((a, b) => Date.parse(a.quando) - Date.parse(b.quando));
-  const semPar = new Map<string, { PROMeiro: EventoDaLinha[]; aviso: EventoDaLinha[] }>();
+  const semPar = new Map<string, { daqui: EventoDaLinha[]; aviso: EventoDaLinha[] }>();
   const eco = new Set<EventoDaLinha>();
   for (const e of ordem) {
     const lado = ladoDoEco(e);
     if (!lado) continue;
-    const chave = JSON.stringify([e.tipo, e.campo ?? null, e.antes, e.depois, String(e.quem ?? '').trim().toLowerCase(), Math.floor(Date.parse(e.quando) / 60_000)]);
-    const pares = semPar.get(chave) ?? { PROMeiro: [], aviso: [] };
+    const chave = JSON.stringify([e.tipo, e.campo ?? null, e.antes, e.depois, Math.floor(Date.parse(e.quando) / 60_000)]);
+    const pares = semPar.get(chave) ?? { daqui: [], aviso: [] };
     semPar.set(chave, pares);
-    const par = pares[lado === 'PROMeiro' ? 'aviso' : 'PROMeiro'].shift();
+    const par = pares[lado === 'daqui' ? 'aviso' : 'daqui'].shift();
     if (par) eco.add(lado === 'aviso' ? e : par);
     else pares[lado].push(e);
   }
@@ -174,6 +179,8 @@ export interface ItemDaLinhaDoTempo {
   texto: string;
   /** feita no PROMeiro (a tela de produções): foi ao Trello */
   doPROMeiro: boolean;
+  /** a ação de uma automação do Trello (#399), para a tela mostrar diferente */
+  automacao?: boolean;
 }
 
 /** O estado da edição da claquete (#233), como a linha do tempo conta. */
@@ -323,7 +330,8 @@ export function linhaDoTempoDaRevisao<T extends ItemDaLinhaDoTempo = ItemDaLinha
 /**
  * A linha do tempo do card aberto da tela de produções (#160): um evento por linha, do mais novo para o mais velho,
  * com quem fez na frente ("Ana Souza ligou a atração X"). Os itens de uma arte mudados de uma vez (o mesmo tipo, a
- * mesma pessoa, o mesmo instante) viram uma linha só; o eco do PROMeiro no aviso do Trello, uma só (#390, #397).
+ * mesma pessoa, o mesmo instante) viram uma linha só; o eco do PROMeiro ou do Padeiro no aviso do Trello, uma só
+ * (#390, #397, #399).
  */
 export function linhaDoTempoDoCard(eventos: readonly EventoDaLinha[]): ItemDaLinhaDoTempo[] {
   const ordem = emOrdemSemRepetidos(eventos);
@@ -338,7 +346,7 @@ export function linhaDoTempoDoCard(eventos: readonly EventoDaLinha[]): ItemDaLin
     .flatMap((g) => {
       // as alterações (#234) sem o prefixo do checklist: "incluiu a alteração X"
       const texto = fraseDoEvento(g[0], itensDaLinhaDoTempo(g.map((e) => e.depois ?? e.antes ?? '')));
-      return texto ? [{ quando: g[0].quando, texto, doPROMeiro: g[0].origem === 'PROMeiro' }] : [];
+      return texto ? [{ quando: g[0].quando, texto, doPROMeiro: g[0].origem === 'PROMeiro', ...(g[0].automacao ? { automacao: true } : {}) }] : [];
     })
     .reverse();
 }

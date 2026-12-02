@@ -51,6 +51,7 @@ import { LIMITE_DO_LOTE, POSTERES_POR_LOTE, ROTA_DOS_POSTERES, conferirPosteres,
 import { criarMudancas } from './mudancas.mjs';
 import { RECUPERACAO, ROTA_DO_AVISO, acoesDesde, assinaturaConfere, avisoLigado, estadoDoAviso, enderecoDoAviso, faltasDoAviso, garantirWebhook, lerCorpoDoAviso, listasDoQuadro, quadroDoAviso, segredoDoAviso } from './aviso-do-trello.mjs';
 import { eventosDoAviso, leituraDoAviso } from '../src/modelo/avisoDoTrello.ts';
+import { membroDoTokenDaConfiguracao } from '../src/modelo/autoriaDoTrello.ts';
 import { ehSessaoDaTarde } from './exibicao.mjs';
 // a chave da claquete é a do navegador (a mesma da "versão nova" na fila): o módulo é lido pelo Node sem os tipos
 import { chaveDaClaquete } from '../src/modelo/vocabularios.ts';
@@ -694,8 +695,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   };
   // o registro da aba Duplicadas (#66) é do SQLite: o mesmo em todas as gerações da configuração
   const registroDasDuplicadas = criarRegistroDasDuplicadas(db);
+  // #399: o membro do Trello dono do token (o id), da configuração ou do próprio token (descobrirOMembroDoToken)
+  let membroDoToken = { token: '', id: membroDoTokenDaConfiguracao(configuracao.valores()) || null };
   // as Produções (#86): o trabalho da arte com id próprio do PROMeiro, no SQLite
-  const producoes = criarProducoes(db);
+  const producoes = criarProducoes(db, { membroDoToken: () => membroDoToken.id });
   // #355: a pergunta de V2, o "já entrou hoje" e as Duplicadas leem primeiro as Produções (o Teable de reserva)
   const producoesLocais = criarProducoesLocais(db);
   // pegar e voltar para a Entrada pela tela de produções (#110): o Trello só escrito, a Produção na hora
@@ -868,6 +871,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const velha = geracao;
     geracao = montar(valores);
     ({ env, pracas, trello, acervo, vocabulario, pauta, cadastros, redatorProvavel, duplicadas } = geracao);
+    // o token ou o membro configurado trocou: o membro do token é outro (#399)
+    if (String(velha.env.TRELLO_TOKEN ?? '') !== String(env.TRELLO_TOKEN ?? '') || membroDoTokenDaConfiguracao(velha.env) !== membroDoTokenDaConfiguracao(env)) void descobrirOMembroDoToken();
     // o quadro trocou: o webhook vai para o novo (o do quadro antigo sai)
     if (String(velha.env.TRELLO_QUADRO ?? '').trim() !== String(env.TRELLO_QUADRO ?? '').trim()) void garantirOAviso();
     const filmesVelho = filmes.reconfigurar?.(env, { trello }) ?? null;
@@ -1756,11 +1761,39 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     })().finally(() => (garantindo = null));
     return garantindo;
   }
+  /**
+   * O membro do Trello dono do token (#399): quase tudo o que acontece no quadro é automação e chega no nome dele, e a
+   * linha do tempo mostra "automação do Trello" (src/modelo/autoriaDoTrello.ts). Vale o TRELLO_MEMBRO_DO_TOKEN da
+   * configuração; sem ele, o próprio token diz (members/me), na subida (depois do webhook) e quando o token troca. Sem o Trello, ou com ele
+   * fora, fica sem: os nomes aparecem como vieram (salvo a automação). Nunca lança.
+   */
+  let descobrindoOMembro = null;
+  function descobrirOMembroDoToken() {
+    descobrindoOMembro = (async () => {
+      const token = String(env.TRELLO_TOKEN ?? '');
+      const configurado = membroDoTokenDaConfiguracao(env);
+      if (configurado) return void (membroDoToken = { token, id: configurado });
+      if (membroDoToken.token === token && membroDoToken.id) return;
+      membroDoToken = { token, id: null };
+      // sem o aviso do Trello (ou sem o quadro), nenhuma ação do quadro chega: nada a perguntar
+      if (!avisoLigado(env) || !listasDoQuadro(env).quadro || !trello.config?.chave || !trello.config?.token || !trello.ler) return;
+      try {
+        const eu = await trello.ler('/members/me', { fields: 'id' });
+        const id = typeof eu?.id === 'string' ? eu.id.trim().slice(0, 100) : '';
+        if (id && String(env.TRELLO_TOKEN ?? '') === token) membroDoToken = { token, id };
+      } catch (e) {
+        console.warn(`[aviso do trello] não consegui saber o membro do token: ${e instanceof Error ? e.message : e}`);
+      }
+    })();
+    return descobrindoOMembro;
+  }
   let esperaDoWebhook = null;
   const avisoPronto = new Promise((ok) => {
     esperaDoWebhook = setTimeout(() => void garantirOAviso().then(ok), esperaDoAviso);
     esperaDoWebhook.unref?.();
   });
+  // depois do webhook, como a recuperação: na subida, o próprio token diz quem é o dono (#399)
+  const membroDoTokenPronto = avisoPronto.then(() => descobrirOMembroDoToken());
   // os avisos aceitos (e o que a recuperação leu) são processados um de cada vez, na ordem em que chegaram
   let filaDosAvisos = Promise.resolve();
   const naFilaDosAvisos = (f) => (filaDosAvisos = filaDosAvisos.then(f));
@@ -8410,6 +8443,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   app.verificarPessoas = verificarPessoas;
   /** A primeira conferência do webhook do quadro (#87), e conferir de novo; a fila dos avisos aceitos (os testes esperam). */
   app.avisoPronto = avisoPronto;
+  /** O membro do token descoberto na subida (#399). */
+  app.membroDoTokenPronto = membroDoTokenPronto;
   app.garantirOAviso = garantirOAviso;
   app.avisosEmDia = () => filaDosAvisos;
   /** A primeira recuperação do que faltou (#88), e recuperar de novo. */

@@ -35,7 +35,10 @@ function daAcao(acoes) {
     const m = a.memberCreator && typeof a.memberCreator === 'object' ? a.memberCreator : null;
     const idDoMembro = String(m?.id ?? a.idMemberCreator ?? '').slice(0, 100);
     const nome = String(m?.fullName || m?.username || '').trim().slice(0, 200);
-    datas.set(item, { quando, quem: idDoMembro && nome ? { id: idDoMembro, nome } : TRELLO });
+    // #399: a ação de uma automação do Trello (o Butler, outro app) vem com o app que a fez (o appCreator): ele vai junto
+    const app = a.appCreator && typeof a.appCreator === 'object' ? String(a.appCreator.id ?? '').slice(0, 100) : '';
+    const quem = idDoMembro && nome ? { id: idDoMembro, nome } : TRELLO;
+    datas.set(item, { quando, quem: app ? { ...quem, app } : quem });
   }
   return datas;
 }

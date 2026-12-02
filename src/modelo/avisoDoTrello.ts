@@ -49,6 +49,8 @@ export interface EventoDoAviso {
   depois: Etapa | string | null;
   /** o membro do Trello que fez (null quando o Trello não diz) */
   quem: { id: string; nome: string } | null;
+  /** o app do Trello que fez a ação (o appCreator: o Butler ou outro app, #399), quando o Trello diz */
+  app?: string;
   /** a data da ação no Trello (ISO) */
   quando: string;
   /** o id da ação do Trello: o mesmo aviso duas vezes não vira dois eventos */
@@ -193,9 +195,13 @@ export function eventosDoAviso(acao: unknown, l: ListasDoQuadro): EventoDoAviso[
   const { a, dados, id, tipo, cardId, data } = d;
   const membro = objeto(a.memberCreator);
   const quemId = texto(membro?.id, 100) || texto(a.idMemberCreator, 100);
+  // #399: a ação de uma automação do Trello (o Butler, outro app) vem com o app que a fez (o appCreator), no nome do
+  // membro dono da regra: o app fica no evento, para a autoria (src/modelo/autoriaDoTrello.ts)
+  const app = idDe(a.appCreator);
   const base = {
     cardId,
     quem: quemId ? { id: quemId, nome: texto(membro?.fullName) || texto(membro?.username) } : null,
+    ...(app ? { app } : {}),
     quando: data.toISOString(),
     acao: id,
   };
