@@ -223,7 +223,7 @@ function CorpoDaPauta({ segunda: alvo, pedido, semanas, hoje, irPara, abrir, aoM
               }}
               vazio="nada ainda"
               alturaNaTela
-              corpoAberto={(d, { passou }) => <DiaAbertoDaPauta linhas={dados.linhas} dia={d} passou={passou} voce={dados.voce.editor} comSobra={comSobra} escala={dados.escala} fora={dados.fora} abrir={abrir} agora={agora} />}
+              corpoAberto={(d, { passou }) => <DiaAbertoDaPauta linhas={dados.linhas} dia={d} passou={passou} voce={dados.voce.editor} comSobra={comSobra} escala={dados.escala} turnos={dados.turnos} fora={dados.fora} abrir={abrir} agora={agora} />}
               corpoFechado={(d) => <DiaFechadoDaPauta linhas={dados.linhas} dia={d} voce={dados.voce.editor} comSobra={comSobra} />}
             />
           </div>

@@ -7,7 +7,7 @@ import { juntarDoServidor, juntarMudada } from '../src/ui/useArtesMudadas';
 
 /* #371: a arte renomeada, no texto da revisão: o nome de antes riscado e o novo ao lado, igual para qualquer origem (a
    lista do card, a lista da revisão e o Trello). O riscado é a mesma peça do controle de alterações das sugestões
-   (`troca-riscada`); a marca "mudou" fica para o que veio de fora (o card e o Trello). */
+   (`troca-riscada`). #391: a marca "mudou" no meio do texto virou só o title do riscado (a lista e o Hoje seguem com ela). */
 
 let editor: Editor | null = null;
 afterEach(() => {
@@ -38,14 +38,21 @@ describe('o riscado da arte renomeada no texto da revisão (#371)', () => {
     expect(editor!.state.doc.textContent).toBe('LOC: É O PAREDAO AO VIVO HOJE.');
   });
 
-  it('a marca "mudou" só no que veio de fora (o card e o Trello); a lista da própria revisão, só o riscado', () => {
+  it('#391: nenhuma marca "mudou" no meio do texto; de onde, quem, quando e o nome de antes vão no title do riscado', () => {
     const mudar = montar([mudada('trello')]);
-    expect(editor!.view.dom.querySelectorAll('.arte-mudou-no-texto')).toHaveLength(1);
+    const dom = () => editor!.view.dom;
+    expect(dom().querySelectorAll('.arte-mudou-no-texto, .prod-mudou')).toHaveLength(0);
+    expect(dom().textContent).not.toMatch(/mudou/);
+    const riscado = dom().querySelector('del.troca-riscada.arte-antes-no-texto');
+    expect(riscado?.getAttribute('title')).toBe('Dora Lima mudou no Trello em 1/12 14h02 · antes: PAREDAO');
+    expect(riscado?.getAttribute('data-de-onde')).toBe('trello');
+    mudar([mudada('lista')]);
+    expect(dom().querySelector('del.troca-riscada')?.getAttribute('title')).toMatch(/^Dora Lima mudou no card em /);
     mudar([mudada('revisao')]);
-    expect(editor!.view.dom.querySelectorAll('.arte-mudou-no-texto')).toHaveLength(0);
-    expect(editor!.view.dom.querySelectorAll('del.troca-riscada')).toHaveLength(1);
+    expect(dom().querySelectorAll('del.troca-riscada')).toHaveLength(1);
+    expect(dom().querySelector('del.troca-riscada')?.getAttribute('data-de-onde')).toBe('revisao');
     mudar([]);
-    expect(editor!.view.dom.querySelectorAll('del.troca-riscada')).toHaveLength(0);
+    expect(dom().querySelectorAll('del.troca-riscada')).toHaveLength(0);
   });
 });
 

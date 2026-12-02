@@ -55,7 +55,7 @@ import { ehSessaoDaTarde } from './exibicao.mjs';
 // a chave da claquete é a do navegador (a mesma da "versão nova" na fila): o módulo é lido pelo Node sem os tipos
 import { chaveDaClaquete } from '../src/modelo/vocabularios.ts';
 import { MARCA_TODAS, pracasDaConfiguracao, pracasDoTrello, pracasParaONavegador, pracasRegistradas, semPracaNoComeco, semPracaNoFim } from '../src/modelo/pracas.ts';
-import { acertarNArtesUmaVez, artesComOEstado, contarArtes, espalhadasDoTexto, fogoNoNivel, itensDoTexto, versoesLidas } from './artes.mjs';
+import { acertarNArtesUmaVez, artesComOEstado, contarArtes, espalhadasDoTexto, foraDoCardDoTexto, fogoNoNivel, itensDoTexto, versoesLidas } from './artes.mjs';
 import { completarAsPracasSemOpcao, conferirSecaoPracas, criarOpcoesDasNovas, lerOQuadro, lerQuadro, lerSecaoPracas, mudancasDaSecao, pracasSalvas, secaoDoPedido } from './configuracao-pracas.mjs';
 import { criarPessoas } from './configuracao-pessoas.mjs';
 import { TIPOS_COM_EMAIL, criarLigacaoDePessoas } from './ligacao-de-pessoas.mjs';
@@ -6677,8 +6677,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // das ausências do PROMeiro
       const daEscala = await escalaDaPauta(dias, publicadas);
       const fora = foraPelaPlanilha(foraNaPauta(ausencias.noPeriodo(dias[0], dias.at(-1)), dias, veOMotivoDaAusencia(eu.permissoes)), daEscala.foraDaPlanilha);
-      // a ilha, o turno e quem divide a ilha de cada editor em cada dia (o mock-up), da planilha ou da escala publicada
-      return json(res, 200, { ...naTela, editores, linhas: vistas, filtro, voce, fora, escala: daEscala.escala, ...resumo });
+      // a ilha, o turno e quem divide a ilha de cada editor em cada dia (o mock-up), da planilha ou da escala publicada;
+      // os turnos da edição (#392), para a Pauta pôr no turno quem não está na escala
+      const turnos = turnosDaConfiguracao(configuracao.valores());
+      return json(res, 200, { ...naTela, editores, linhas: vistas, filtro, voce, fora, escala: daEscala.escala, turnos, ...resumo });
     }
     const doAnexoDoCard = /^\/api\/producoes\/anexo(?:\/(tirar|voltar|trello))?$/.exec(caminho);
     if (doAnexoDoCard) {
@@ -7933,6 +7935,17 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
             em: roteiro.criadoEm,
             // #255: as artes do texto (a conta do checklist), o "N no texto" do card
             ...(Number.isInteger(roteiro.nArtes) ? { artesNoTexto: roteiro.nArtes } : {}),
+            // #391: as artes do texto que ficaram fora do checklist (as que já existem e as ✕), com o "N no texto"
+            ...(() => {
+              const doc = roteiro.doc?.();
+              if (doc?.type !== 'doc') return {};
+              try {
+                return { artesDoTexto: foraDoCardDoTexto(roteiro.meta, doc) };
+              } catch (e) {
+                console.warn(`[card] não li as artes do texto: ${e instanceof Error ? e.message : e}`);
+                return {};
+              }
+            })(),
             // #233: o selo e o tempo, para quem fecha a chamada (só os que o roteiro diz)
             ...(typeof roteiro.meta.selo === 'string' && roteiro.meta.selo.trim() ? { selo: roteiro.meta.selo.trim() } : {}),
             ...(Number(roteiro.meta.duracaoAlvoSeg) > 0 ? { duracaoAlvoSeg: Number(roteiro.meta.duracaoAlvoSeg), duracaoModo: roteiro.meta.duracaoModo === 'max' ? 'max' : 'fechar' } : {}),

@@ -100,6 +100,17 @@ describe('a escala na Pauta, pela planilha', () => {
     expect(s.linhas.map((l: { id: string }) => l.id).sort()).toEqual(['recA', 'recB', 'recC']);
     expect(teable.estado.pedidos.filter((p: string) => !p.startsWith('GET'))).toEqual([]);
   });
+
+  it('traz os turnos da edição da Configuração (#392), para pôr no turno quem não está na escala', async () => {
+    const { ana } = await comServidor({ comFoto: false });
+    const s = await (await ana(`/api/pauta/semana?inicio=${SEXTA}`)).json();
+    expect(s.turnos.map((t: { nome: string; horario: string }) => [t.nome, t.horario])).toEqual([
+      ['Madrugada', '22h às 6h'],
+      ['Manhã', '6h às 15h'],
+      ['Tarde', '14h às 23h'],
+      ['Noite', '20h às 2h'],
+    ]);
+  });
 });
 
 describe('a claquete com o que a ficha mostra (o mock-up)', () => {

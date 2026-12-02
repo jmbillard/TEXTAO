@@ -659,7 +659,7 @@ export function criarProducoes(db) {
     mudarDescricao: db.prepare('UPDATE producoes SET descricao = ?, atualizada_em = ? WHERE id = ?'),
     // o desfazer do apagar (#160): o último "arte-apagada" do item, que o evento da volta marca como desfeito
     ultimaApagada: db.prepare("SELECT id FROM eventos WHERE producao_id = ? AND tipo = 'arte-apagada' AND antes = ? ORDER BY quando DESC, anotado_em DESC LIMIT 1"),
-    roteiroDaProducao: db.prepare('SELECT r.meta, r.criado_em, r.n_artes FROM producoes p JOIN roteiros r ON r.id = p.roteiro_id WHERE p.id = ?'),
+    roteiroDaProducao: db.prepare('SELECT r.meta, r.doc, r.criado_em, r.n_artes FROM producoes p JOIN roteiros r ON r.id = p.roteiro_id WHERE p.id = ?'),
     mudarDesigners: db.prepare('UPDATE producoes SET designers = ?, atualizada_em = ? WHERE id = ?'),
     mudarArtesMarcadas: db.prepare('UPDATE producoes SET artes_marcadas = ?, atualizada_em = ? WHERE id = ?'),
     mudarPraca: db.prepare('UPDATE producoes SET praca = ?, atualizada_em = ? WHERE id = ?'),
@@ -2264,14 +2264,22 @@ export function criarProducoes(db) {
     mudancasDaArte,
     /** O id do último "arte-apagada" do item na Produção (#160), ou null. */
     ultimaApagada: (id, item) => q.ultimaApagada.get(id, item)?.id ?? null,
-    /** O Roteiro ligado à Produção (#160): a meta (o objeto) e quando foi criado; null sem ele. */
+    /** O Roteiro ligado à Produção (#160): a meta (o objeto) e quando foi criado; null sem ele. #391: `doc()` lê o texto
+        (só quando pedido; null ilegível). */
     roteiroDe: (id) => {
       const r = q.roteiroDaProducao.get(id);
       if (!r) return null;
+      const doc = () => {
+        try {
+          return JSON.parse(r.doc ?? 'null');
+        } catch {
+          return null;
+        }
+      };
       try {
-        return { meta: JSON.parse(r.meta) ?? {}, criadoEm: r.criado_em, nArtes: r.n_artes ?? null };
+        return { meta: JSON.parse(r.meta) ?? {}, doc, criadoEm: r.criado_em, nArtes: r.n_artes ?? null };
       } catch {
-        return { meta: {}, criadoEm: r.criado_em, nArtes: r.n_artes ?? null };
+        return { meta: {}, doc, criadoEm: r.criado_em, nArtes: r.n_artes ?? null };
       }
     },
     /** O evento ({ tipo, campo, antes, depois, quando }) é mais velho que o último já anotado da família dele (#139)? */

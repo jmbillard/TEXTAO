@@ -280,6 +280,31 @@ describe('o card aberto da tela de produções (#160)', () => {
     ]);
   });
 
+  it('#391: o card entregue sem nada marcado perde a "Alteração" no PROMeiro, na lista e no card do Trello', async () => {
+    ETIQUETAS_DO_QUADRO.push({ id: 'lbAlteracao', name: 'ALTERAÇÃO', color: 'orange' });
+    try {
+      const { db, pedir, novela, aberta, trello, doPROMeiro, daClaquete } = await preparado();
+      darPapel(db, 'ana@empresa.com', 'designer');
+      type ComEtiquetas = { card: { etiquetas: { nome: string; automatica: boolean }[] } };
+      expect((await pedir('arte', { producao: novela, arte: 'troca o dia', acao: 'incluir', alteracao: true })).status).toBe(200);
+      expect(((await aberta(novela)) as unknown as ComEtiquetas).card.etiquetas).toEqual([{ nome: 'Alteração', automatica: true }]);
+      expect((await pedir('etapa', { producao: novela, etapa: 'entregue' })).status).toBe(200);
+      expect(((await aberta(novela)) as unknown as ComEtiquetas).card.etiquetas).toEqual([]);
+      expect(trello.pedidos.filter((x) => /idLabels/.test(x.caminho)).map((x) => [x.metodo, x.consulta.value ?? x.caminho.split('/').pop()])).toEqual([
+        ['POST', 'lbAlteracao'],
+        ['DELETE', 'lbAlteracao'],
+      ]);
+      expect((await doPROMeiro(novela)).filter((e) => e[0] === 'etiqueta').map((e) => e.slice(0, 4))).toEqual([
+        ['etiqueta', 'Alteração', null, 'automatica'],
+        ['etiqueta', 'Alteração', 'automatica', null],
+      ]);
+      // a lista das Produções também: o card entregue não leva a automática
+      expect(((await daClaquete('Novela Sinfonia')) as unknown as { etiquetas?: { nome: string }[] }).etiquetas ?? []).toEqual([]);
+    } finally {
+      ETIQUETAS_DO_QUADRO.splice(ETIQUETAS_DO_QUADRO.findIndex((e) => e.id === 'lbAlteracao'), 1);
+    }
+  });
+
   it('as etiquetas da edição (#237): a lista na Configuração (quem monta a pauta) e a posta na claquete (quem edita)', async () => {
     const { db, novela, ana, aberta } = await preparado();
     darPapel(db, 'ana@empresa.com', 'editor');

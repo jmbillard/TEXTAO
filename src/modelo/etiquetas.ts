@@ -3,7 +3,7 @@
    posição da Pauta, de uma lista que a Configuração › Edição edita. Algumas são automáticas: aparecem e somem
    pela regra daqui, não se tiram à mão e não entram na escolha. Regra pura, sem rede; só sintaxe que o Node apaga. */
 
-import { ehAlteracao } from './alteracoes.ts';
+import { contaAsProntas, ehAlteracao } from './alteracoes.ts';
 
 export interface EtiquetaNoCard {
   nome: string;
@@ -42,17 +42,20 @@ const porExtenso = (s: string) => POR_EXTENSO[etiquetaComparavel(s)] ?? (s === s
 
 /**
  * As automáticas da arte: "Alteração" enquanto alguma alteração (#234) não está pronta; "Em aprovação" com todas as
- * artes e alterações marcadas, antes da Entregue.
+ * artes e alterações marcadas, antes da Entregue. #391: seguem o contador (#382, `contaAsProntas`): no card Entregue,
+ * tudo conta como pronto e nenhuma aparece (na tela e no card do Trello).
  */
 export function automaticasDaArte({ artes, etapa }: { artes: readonly { nome: string; feita: boolean }[]; etapa: string }): string[] {
+  if (!contaAsProntas(etapa)) return [];
   if (artes.some((a) => ehAlteracao(a.nome) && !a.feita)) return [ALTERACAO];
   if (artes.length && artes.every((a) => a.feita) && etapa !== 'entregue' && etapa !== 'arquivada') return [EM_APROVACAO];
   return [];
 }
 
 /** As automáticas da edição: "Aguardando arte" enquanto alguma arte da Produção não está marcada; "Alteração" enquanto
-    alguma alteração não está pronta. */
-export function automaticasDaEdicao({ artes }: { artes: readonly { nome: string; feita: boolean }[] }): string[] {
+    alguma alteração não está pronta. #391: com a Produção da arte entregue (`etapa`, #382), nenhuma. */
+export function automaticasDaEdicao({ artes, etapa }: { artes: readonly { nome: string; feita: boolean }[]; etapa?: string | null }): string[] {
+  if (!contaAsProntas(etapa)) return [];
   return [artes.some((a) => !a.feita) && AGUARDANDO_ARTE, artes.some((a) => ehAlteracao(a.nome) && !a.feita) && ALTERACAO].filter((x): x is string => !!x);
 }
 

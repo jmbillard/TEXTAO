@@ -1270,12 +1270,18 @@ que dia e em que turno; o **Produtor** monta e publica a pauta no PROMeiro, que 
 lugar da planilha da edição (ADR 0006). A **correção de grafia** também escreve nela. É também a página do PROMeiro,
 aberta a qualquer pessoa logada, na **sanfona da semana** (#378): as visões Semana e Dia viraram uma só, os 7 dias lado
 a lado com o dia escolhido largo. O dia aberto mostra um cartão por **turno** (o nome do turno da escala do dia; sem
-ele, o período em que o turno começa), com um bloco por editor; o cartão "Sobrou · sem editor"; os **Ausentes** na
+ele, o dos **Turnos da edição** que começa na hora do editor ou, sem nenhum, o período em que o turno começa; veja
+**Turno**), com um bloco por editor; o cartão "Sobrou · sem editor"; os **Ausentes** na
 última linha; e o painel **Designers do dia**. No alto, o **Minha pauta** de quem é editor, com a **contagem do dia** (as
 claquetes com a arte entregue) do dia escolhido. No Teable, cada linha é uma claquete, uma **tarefa**, uma **info** ou
 um **aviso**; na tela, só a claquete que casa, a info e o aviso. O que sobrou sem editor aparece só para o
 **Produtor** e os editores. O horário do editor só aparece no bloco dele quando é diferente do horário do turno (troca
 de turno, plantão, #227).
+Confirmado pelo usuário (#392): a **ilha** aparece ao lado do editor, no bloco dele, e não na linha da claquete; a
+claquete com dois designers aparece com cada um no painel **Designers do dia**; o editor ausente que tem claquetes no
+dia continua no turno dele e também aparece em **Ausentes**; o "hoje" da Pauta vira às 6h (a **régua** do dia); a
+contagem de cada dia da sanfona (a **Conta** no cabeçalho, no seletor e no dia fechado) conta as claquetes; e hoje
+aparece em `--ultra-tinta`.
 _Evitar_: escala (a escala é quando e onde: o dia, o turno e a ilha; a pauta é o que fazer), grade da edição
 
 **Sanfona da semana**:
@@ -1320,7 +1326,8 @@ _Evitar_: label, tag, marcador (o marcador é o status lido do Trello)
 A etiqueta que aparece e some pela regra (src/modelo/etiquetas.ts), com o reloginho: **Alteração** (arte e edição)
 enquanto alguma alteração não está pronta; **Em aprovação** (arte) com todas as artes e alterações marcadas, antes da
 Entregue; **Aguardando arte** (edição) enquanto alguma arte da Produção não está marcada. Não se põe nem se tira à mão;
-na arte, vai ao card do Trello quando existe no quadro, e a linha do tempo registra quando entrou e saiu.
+na arte, vai ao card do Trello quando existe no quadro, e a linha do tempo registra quando entrou e saiu. #391: seguem o
+contador (#382): no card Entregue tudo conta como pronto e nenhuma aparece, na tela e no Trello.
 
 **Pedido avulso** (#211):
 O pedido de arte feito direto nas Produções, sem roteiro, por quem é da arte, da edição ou Produtor (ex.: os chromas
@@ -1598,8 +1605,10 @@ na **Configuração** (a seção "Turnos da edição", de quem tem a Escala da e
 e da Pauta, e cada **posição** pode ter o seu horário. O que passa da meia-noite (22–06) conta no dia em que começou. O bloco das 20h às 2h, sem nome na planilha, é a **noite** (confirmado por um
 produtor da edição, em 27/11/2026). O **turno de costume** é o que mais se repete na semana: é a ordem dos editores
 da semana na leitura da pauta. A **régua** do dia vai das 6h às 6h do dia seguinte: antes das 6h, "hoje" ainda é o dia anterior. Na Pauta
-(#378), os editores se agrupam pelo nome do turno da escala do dia; sem ele, pelo **período** em que o turno começa:
-manhã (6h–12h), tarde (12h–18h), noite (18h–0h) e madrugada (0h–6h). Não é o **turno da arte**.
+(#378), os editores se agrupam pelo nome do turno da escala do dia. Sem escala (#392), o início do editor se casa com
+a lista dos Turnos da edição: vale o primeiro turno cujo horário padrão começa na mesma hora (quem começa às 22h cai na
+Madrugada, 22h às 6h, como na planilha). Só quando nenhum turno da lista casa vale o **período** fixo em que o turno
+começa: manhã (6h–12h), tarde (12h–18h), noite (18h–0h) e madrugada (0h–6h). O mesmo nome é o mesmo cartão. Não é o **turno da arte**.
 _Evitar_: turno da arte (é outro)
 
 **Turno da arte**:
