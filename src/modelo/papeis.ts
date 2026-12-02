@@ -18,7 +18,8 @@ export const PERMISSOES = [
   { id: 'campanhas', nome: 'Campanhas', oque: 'criar, renomear, ligar e tirar Produções das campanhas' },
   { id: 'cadastrar', nome: 'Cadastrar', oque: 'atrações, redatores, editores e keys' },
   { id: 'ilhas', nome: 'Ilhas', oque: 'cadastrar, mudar, juntar e remover as ilhas da escala da edição' },
-  { id: 'pauta', nome: 'Montar e publicar a pauta', oque: 'o que cada editor edita: o rascunho, publicar e o que ficou de fora; junto, a escala da edição do dia (as posições e as ausências, com o motivo)' },
+  { id: 'pauta', nome: 'Montar e publicar a pauta', oque: 'o que cada editor edita (as claquetes, as infos e os avisos), o recado do dia, o rascunho, publicar e o que ficou de fora; não as posições da escala da edição' },
+  { id: 'escala-edicao', nome: 'Escala da edição', oque: 'as posições do dia no Montar (o editor, o turno, a ilha e o horário), as ausências (com o motivo), o Repetir e os turnos da edição' },
   { id: 'escala-arte', nome: 'Escala da arte', oque: 'o padrão de cada designer (o turno e os dias) e as exceções: folga, férias, troca e plantão' },
   { id: 'cadastros', nome: 'Cuidar dos cadastros', oque: 'o e-mail dos cadastros, ligar pessoas e cadastros, os nomes novos da pauta e os Padeiros' },
   { id: 'apagar', nome: 'Apagar', oque: 'remover cadastros e keys, apagar o Roteiro de outra pessoa, apagar e recriar duplicadas' },
@@ -34,12 +35,13 @@ export type Permissao = (typeof PERMISSOES)[number]['id'];
 
 /** Os temas da tabela dos papéis (#219): as permissões agrupadas pelo assunto, na ordem da tela. Cada permissão está
     em um tema só. A Pauta e a Escala são dois (#370): a pauta é o que cada um faz; a escala, quando (e, na edição, em
-    que ilha) cada um trabalha. Agrupar não muda o efeito de nenhuma permissão. */
+    que ilha) cada um trabalha. Agrupar não muda o efeito de nenhuma permissão. A Escala da edição (#373) é a parte da
+    escala que se monta no Montar a pauta: as posições, as ausências e o Repetir. */
 export const TEMAS_DAS_PERMISSOES: readonly { nome: string; permissoes: readonly Permissao[] }[] = [
   { nome: 'Roteiros', permissoes: ['ver', 'revisar', 'escrever', 'escrever-da-equipe', 'comentar', 'roteiros-de-todos'] },
   { nome: 'Filmes e produção', permissoes: ['filmes', 'editar', 'producoes', 'prazo', 'pedir-arte', 'campanhas'] },
   { nome: 'Pauta', permissoes: ['pauta'] },
-  { nome: 'Escala', permissoes: ['ilhas', 'escala-arte'] },
+  { nome: 'Escala', permissoes: ['ilhas', 'escala-edicao', 'escala-arte'] },
   { nome: 'Cadastros', permissoes: ['cadastrar', 'cadastros', 'acervo', 'apagar'] },
   { nome: 'Arquivo e manutenção', permissoes: ['ver-arquivo', 'excluir-arquivo', 'manutencao'] },
   { nome: 'Configuração', permissoes: ['configuracao'] },
@@ -76,7 +78,7 @@ const BASE: Permissao[] = ['ver', 'revisar', 'filmes', 'comentar', 'cadastrar', 
 
 /**
  * Os papéis iniciais. O administrador pode tudo (também o prazo, #222); o designer, o redator e o editor têm a base e o que o cadastro de cada
- * um dava; o Convidado, nada. Os dois Produtores (#215) são incrementais: o da edição é o Editor e mais a pauta, as
+ * um dava; o Convidado, nada. Os dois Produtores (#215) são incrementais: o da edição é o Editor e mais a pauta, a escala da edição (#373), as
  * ilhas (cadastrar, juntar e remover, #218), as campanhas (#218), escrever nos roteiros da equipe e os roteiros de todos; os dois definem o prazo das Produções (#222); o do design é o Designer e mais a escala da arte (#224), os filmes,
  * os cadastros, o acervo, a manutenção, apagar, excluir do arquivo e os roteiros de todos. Pedir arte (#211) nasce no
  * Designer e no Editor (e por isso nos dois Produtores, que herdam deles). "Cadastrar" e "revisar e
@@ -84,7 +86,7 @@ const BASE: Permissao[] = ['ver', 'revisar', 'filmes', 'comentar', 'cadastrar', 
  */
 export const PAPEIS_INICIAIS: readonly Papel[] = [
   { id: 'admin', nome: 'Administrador', permissoes: [...TODAS] },
-  { id: PRODUTOR_DA_EDICAO, nome: 'Produtor da edição', herda: 'editor', permissoes: ['escrever-da-equipe', 'prazo', 'campanhas', 'ilhas', 'pauta', 'roteiros-de-todos'] },
+  { id: PRODUTOR_DA_EDICAO, nome: 'Produtor da edição', herda: 'editor', permissoes: ['escrever-da-equipe', 'prazo', 'campanhas', 'ilhas', 'pauta', 'escala-edicao', 'roteiros-de-todos'] },
   { id: PRODUTOR_DO_DESIGN, nome: 'Produtor do design', herda: 'designer', permissoes: ['prazo', 'escala-arte', 'cadastros', 'apagar', 'acervo', 'manutencao', 'excluir-arquivo', 'roteiros-de-todos'] },
   { id: 'designer', nome: 'Designer', permissoes: [...BASE, 'producoes', 'pedir-arte', 'campanhas'] },
   { id: 'redator', nome: 'Redator', permissoes: [...BASE, 'escrever', 'campanhas'] },

@@ -32,6 +32,8 @@ const MIGRACAO_DO_PRAZO = 'prazo-222';
 const MIGRACAO_DA_ESCALA_DA_ARTE = 'escala-arte-224';
 /** A migração do #211: a permissão nova de pedir arte (o pedido avulso) em quem atribui arte, em quem edita e no administrador. */
 const MIGRACAO_DO_PEDIDO = 'pedir-arte-211';
+/** A migração do #373: a Escala da edição sai da pauta, e quem montava a pauta ganha as duas. */
+const MIGRACAO_DA_ESCALA_DA_EDICAO = 'escala-edicao-373';
 
 /**
  * @param db o SQLite do PROMeiro (a tabela papeis é criada aqui; a usuarios, de antes, ganha as colunas do papel)
@@ -203,6 +205,25 @@ export function criarPapeis(db, { env = () => ({}), relogio = () => new Date() }
         }
       }
       q.migrar.run(MIGRACAO_DO_PEDIDO, agora());
+    }
+    /* A Escala da edição (#373), uma vez só: as posições do dia, as ausências, o Repetir e os turnos da edição saem da
+       pauta e viram a permissão "Escala da edição". Ninguém perde acesso: todo papel que monta a pauta (a dele ou pela
+       base) ganha a nova também. No banco novo, os iniciais já vêm certos: só marca. */
+    if (!q.migrou.get(MIGRACAO_DA_ESCALA_DA_EDICAO)) {
+      if (!novo) {
+        // as bases antes de quem herda delas: o papel que herda de um que ganhou já tem, sem repetir
+        const ordem = crus().sort((a, b) => basesDe(a.id, crus()).length - basesDe(b.id, crus()).length);
+        for (const { id } of ordem) {
+          if (id === CONVIDADO) continue;
+          const todos = crus();
+          const p = todos.find((x) => x.id === id);
+          const tem = new Set(permissoesDoPapel(id, todos));
+          if (!p || !tem.has('pauta') || tem.has('escala-edicao')) continue;
+          q.mudarPermissoes.run(JSON.stringify(permissoesLimpas(id, [...p.permissoes, 'escala-edicao'])), id);
+          console.log(`[papéis] ${p.nome} ganhou a Escala da edição (#373: as posições, as ausências e o Repetir saíram da pauta)`);
+        }
+      }
+      q.migrar.run(MIGRACAO_DA_ESCALA_DA_EDICAO, agora());
     }
   });
 
