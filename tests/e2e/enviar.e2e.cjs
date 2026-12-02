@@ -30,6 +30,7 @@ try {
   process.exit(2);
 }
 
+const LIA = 'lia.moraes@exemplo.com';
 const MARINA = 'marina.teles@exemplo.com';
 const DAVI = 'davi.rocha@exemplo.com';
 const CAPTURAS = process.env.CAPTURAS || '';
@@ -91,7 +92,22 @@ const capturar = async (p, nome) => {
   await p.screenshot({ path: join(CAPTURAS, `${nome}.png`) });
 };
 const salvou = (p) => p.waitForSelector('.escrita-salvo[data-salvamento="salvo"]', { timeout: 8000 });
+/** A aprovação do roteiro (#425): o Enviar volta depois de aprovado. A Marina manda e a Lia (administradora) aprova. */
+let API = '';
+async function aprovar(p, id) {
+  const pedir = (email, acao) => fetch(`${API}/roteiros-escritos/${id}/aprovacao`, { method: 'POST', headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': email }, body: JSON.stringify({ acao }) });
+  assert.equal((await pedir(MARINA, 'mandar')).status, 200, 'mandou para aprovação');
+  assert.equal((await pedir(LIA, 'aprovar')).status, 200, 'aprovou');
+  await p.waitForSelector('.escrita-barra .escrita-enviar:not(.escrita-mandar)', { timeout: 10000 });
+}
 const fichasNaFila = (p) => p.locator('.ficha[data-ancora^="ficha:"]');
+
+/** A volta para aprovação depois de mudar o texto: a Lia aprova de novo. */
+async function aprovacaoDeNovo(p) {
+  const id = decodeURIComponent(/#\/roteiros\/([\w-]+)$/.exec(p.url())[1]);
+  assert.equal((await fetch(`${API}/roteiros-escritos/${id}/aprovacao`, { method: 'POST', headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': LIA }, body: JSON.stringify({ acao: 'aprovar' }) })).status, 200);
+  await p.waitForSelector('.escrita-barra .escrita-enviar:not(.escrita-mandar)', { timeout: 10000 });
+}
 
 async function aMarinaEnvia(navegador, url) {
   const video = CAPTURAS ? { recordVideo: { dir: join(CAPTURAS, 'video'), size: { width: 1280, height: 800 } } } : {};
@@ -114,6 +130,7 @@ async function aMarinaEnvia(navegador, url) {
   await p.fill('.folha-escrita-titulo', `Brasa na Panela ${DIA}, a final`);
   await salvou(p);
   await p.waitForSelector('.artes-da-escrita .arte-da-escrita >> nth=1');
+  await aprovar(p, id);
 
   // o Ctrl+Enter abre o painel do Enviar, que cresce do botão
   await p.click('.texto-escrita');
@@ -178,6 +195,9 @@ async function aMarinaReenvia({ p, ctx }) {
   await p.keyboard.press('Enter');
   await p.keyboard.type('E O PUDIM DA CIDA FECHA A NOITE.', { delay: 8 });
   await salvou(p);
+  // o texto mudou depois de aprovado: volta para aprovação (#425), e o Enviar volta com a nova aprovação
+  await p.waitForSelector('.escrita-aprovacao[data-aprovacao="em-aprovacao"]', { timeout: 10000 });
+  await aprovacaoDeNovo(p);
   await p.click('.escrita-enviar');
   await p.waitForSelector('.card-aberto .enviar');
   assert.match(await p.locator('.enviar-sobre').innerText(), /Reenviar · o último foi A V1/i);
@@ -226,8 +246,9 @@ async function noCelular(navegador, url, id) {
 
 (async () => {
   const { criarCadastros } = await import(join(RAIZ, 'servidor', 'cadastros.mjs'));
-  const cadastros = criarCadastros(ENV_CADASTROS, { buscar: buscarNoTeable });
-  const s = await subir({ cadastros });
+  const cadastros = criarCadastros({ ...ENV_CADASTROS, CADASTRO_ADMINS: LIA }, { buscar: buscarNoTeable });
+  const s = await subir({ cadastros, env: { CADASTRO_ADMINS: LIA } });
+  API = s.api;
   const navegador = await chromium.launch();
   try {
     for (const email of [MARINA, DAVI]) await fetch(`${s.api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': email } });

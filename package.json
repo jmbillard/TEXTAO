@@ -38,6 +38,7 @@
     "e2e:revisao-do-bbb": "node tests/e2e/revisao-do-bbb.e2e.cjs",
     "e2e:comentarios": "node tests/e2e/comentarios.e2e.cjs",
     "e2e:sugestoes": "node tests/e2e/sugestoes.e2e.cjs",
+    "e2e:aprovacao": "node tests/e2e/aprovacao.e2e.cjs",
     "e2e:pauta": "node tests/e2e/pauta.e2e.cjs",
     "e2e:textura": "node tests/e2e/textura-do-papel.e2e.cjs",
     "e2e:temas": "node tests/e2e/temas.cjs",

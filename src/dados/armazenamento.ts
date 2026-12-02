@@ -32,6 +32,7 @@ import { comExemplo, ehDoTour } from '../tour/exemplo';
 import type { AvisosDaImportacao, Escolhas, LinhaDaImportacao, LinhaDoAcervo, PlacarDaImportacao, RegraLembrada } from '../../servidor/importacao-do-acervo.mjs';
 import { novoId, type ArteDoAcervo, type Meta, type NaProducao, type NoJSON, type Pessoa, type ProducaoCompleta, type Roteiro, type SugestaoRedator } from '../modelo/tipos';
 import type { EstadoDoEscrito } from '../modelo/escrito';
+import type { AcaoDaAprovacao, AprovacaoDoRoteiro, EstadoDaAprovacao, ParaAprovar } from '../modelo/aprovacao';
 
 /* Camada de persistência. Duas implementações com a mesma interface:
    - servidor (SQLite, com dono, público/privado e histórico), quando a API responde;
@@ -73,6 +74,8 @@ export interface Resumo {
   escritoDe?: string;
   /** Os avisos de comentário que a pessoa ainda não viu neste roteiro (#192): a bolinha na lista. */
   avisos?: { n: number; mencao: boolean };
+  /** A aprovação do escrito (#425): o estado; ausente sendo escrito e nunca mandado. */
+  aprovacao?: EstadoDaAprovacao;
 }
 export interface EnvioTrello {
   /** "duplicado": a claquete já tinha entrado hoje na produção da arte (pelo upload antigo). "herdado" (#347): o
@@ -1402,6 +1405,11 @@ export interface UltimoEnvio {
   comenta: boolean;
   escreve: boolean;
 }
+/** A aprovação do roteiro (#425): mandar (quem escreve), aprovar e reprovar (quem aprova, com o motivo opcional). */
+export const agirNaAprovacao = (id: string, acao: AcaoDaAprovacao, motivo = '') =>
+  pedir<{ aprovacao: AprovacaoDoRoteiro; podeAprovar: boolean }>(`/api/roteiros-escritos/${encodeURIComponent(id)}/aprovacao`, { method: 'POST', body: JSON.stringify({ acao, ...(motivo ? { motivo } : {}) }) });
+/** A aprovação de agora (a releitura ao vivo da faixa). */
+export const lerAprovacao = (id: string) => pedir<{ aprovacao: AprovacaoDoRoteiro | null; podeAprovar: boolean }>(`/api/roteiros-escritos/${encodeURIComponent(id)}/aprovacao`);
 export const lerUltimoEnvio = (id: string) => pedir<UltimoEnvio>(`/api/roteiros-escritos/${encodeURIComponent(id)}/ultimo-envio`);
 /** O que o Enviar devolve: a cópia do envio que entrou na fila, o envio e o escrito como ficou. */
 export interface EnvioFeito {
@@ -2212,6 +2220,8 @@ export interface LeituraDoHoje {
   pauta?: PautaDoEditorNoHoje;
   /** os blocos do Redator (#273), para quem escreve roteiros: Escrevendo, Voltou para você e O resto do ciclo */
   roteiros?: RoteirosDoRedator & { redator: string | null };
+  /** o Para aprovar (#425), para quem aprova roteiros: os em aprovação, do mais antigo ao mais novo */
+  paraAprovar?: ParaAprovar[];
   meus: CardDaProducao[];
   chegou: CardDaProducao[];
   extras: Record<string, ExtrasDoCardNoHoje>;

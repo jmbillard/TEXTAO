@@ -578,6 +578,8 @@ export interface EnviarDaBarra {
   pode: boolean;
   /** já foi enviado uma vez: o botão diz "Enviar a versão nova" */
   enviado: boolean;
+  /** o que o botão diz no lugar do Enviar (#425: "Mandar para aprovar") */
+  rotulo?: string;
 }
 
 /**
@@ -687,7 +689,7 @@ export function BarraDoPolegar({ editor, escreve, pronto, programa, comentar, en
               Arte
             </button>
             {enviar && (
-              <button type="button" className="botao primario polegar-enviar" aria-label={enviar.enviado ? 'Enviar a versão nova' : 'Enviar para a fila'} title={enviar.enviado ? 'Enviar a versão nova' : 'Enviar para a fila'} disabled={!enviar.pode} onClick={(e) => enviar.abrir(e.currentTarget)}>
+              <button type="button" className="botao primario polegar-enviar" aria-label={enviar.rotulo ?? (enviar.enviado ? 'Enviar a versão nova' : 'Enviar para a fila')} title={enviar.rotulo ?? (enviar.enviado ? 'Enviar a versão nova' : 'Enviar para a fila')} disabled={!enviar.pode} onClick={(e) => enviar.abrir(e.currentTarget)}>
                 <Icone nome="subir" tam={17} traco={2} />
               </button>
             )}

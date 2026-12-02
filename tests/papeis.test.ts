@@ -14,7 +14,7 @@ const naOrdem = (lista: string[]) => TODAS.filter((p) => lista.includes(p));
 
 describe('a lista de permissões (o levantamento de toda checagem de papel)', () => {
   it('é fixa, na ordem da tela, sem repetir, cada uma com nome e o que é', () => {
-    expect(TODAS).toEqual(['ver', 'revisar', 'filmes', 'escrever', 'escrever-da-equipe', 'editar', 'comentar', 'producoes', 'prazo', 'pedir-arte', 'campanhas', 'cadastrar', 'ilhas', 'pauta', 'escala-edicao', 'escala-arte', 'cadastros', 'apagar', 'acervo', 'manutencao', 'ver-arquivo', 'excluir-arquivo', 'roteiros-de-todos', 'configuracao']);
+    expect(TODAS).toEqual(['ver', 'revisar', 'filmes', 'escrever', 'escrever-da-equipe', 'editar', 'comentar', 'aprovar-roteiro', 'producoes', 'prazo', 'pedir-arte', 'campanhas', 'cadastrar', 'ilhas', 'pauta', 'escala-edicao', 'escala-arte', 'cadastros', 'apagar', 'acervo', 'manutencao', 'ver-arquivo', 'excluir-arquivo', 'roteiros-de-todos', 'configuracao']);
     expect(new Set(TODAS).size).toBe(TODAS.length);
     for (const p of PERMISSOES) expect(p.nome && p.oque).toBeTruthy();
   });

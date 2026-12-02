@@ -28,6 +28,7 @@ import { atalho, ATALHO_DE_COMENTAR, baixar, dataPorExtenso, nomeDoArquivo, plur
 import { Presentes } from './Filmes';
 import { useSalaAoVivo } from './salaAoVivo';
 import { EnviosDaEscrita, PainelDoEnviar } from './EnviarDaEscrita';
+import { FaixaDaAprovacao, useAprovacao } from './AprovacaoDoRoteiro';
 import type { EnvioDoEscrito, EnvioFeito } from '../dados/armazenamento';
 import type { ClaqueteConferida } from '../modelo/enviar';
 import { letraEVersaoDoRoteiro, marcaDaLetraEVersao } from '../modelo/letraEVersao';
@@ -297,8 +298,16 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
     [editor, inicial, meu],
   );
 
+  // a aprovação (#425): a faixa no topo e o Mandar para aprovar no lugar do Enviar. O Enviar (a fila) volta depois de
+  // aprovado (o nascimento da Produção na aprovação é o #426); o escrito enviado antes da aprovação existir segue com ele
+  const comServidor = armazenamento.tipo === 'servidor' && !envio;
+  const aprovacao = useAprovacao(inicial.id, { aprovacao: inicial.aprovacao ?? null, podeAprovar: !!inicial.podeAprovar }, comServidor);
+  const estadoDaAprovacao = aprovacao.aprovacao?.estado ?? null;
+  const deAntesDaAprovacao = estadoDoEscrito === 'enviado' && !aprovacao.aprovacao;
+  const podeMandar = escreve && comServidor && (estadoDaAprovacao === 'para-corrigir' || (estadoDaAprovacao === null && !deAntesDaAprovacao));
+  const mandar = () => void aprovacao.agir('mandar').then((ok) => ok && avisar(`${tituloParaMostrar(estado.current.meta)} foi para aprovação.`));
   // o Enviar (#194): o botão e o Ctrl+Enter abrem o painel com o roteiro como está agora
-  const podeEnviar = escreve && !!enviar && armazenamento.tipo === 'servidor';
+  const podeEnviar = escreve && !!enviar && armazenamento.tipo === 'servidor' && (estadoDaAprovacao === 'aprovado' || deAntesDaAprovacao);
   const abrirEnviar = useCallback(
     (origem?: HTMLElement | null) => {
       if (!podeEnviar || !liberado) return;
@@ -571,6 +580,13 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
             )}
           </div>
         )}
+        {/* #425: o Mandar para aprovar, no lugar do Enviar (que volta depois de aprovado); espera o texto salvo */}
+        {podeMandar && (
+          <button type="button" className="botao primario escrita-enviar escrita-mandar" disabled={!liberado || marca !== 'salvo' || !!aprovacao.agindo} title="Manda o roteiro para quem aprova" onClick={mandar}>
+            <Icone nome="subir" tam={14} traco={2} />
+            <span className="escrita-enviar-nome">{aprovacao.agindo === 'mandar' ? 'Mandando…' : 'Mandar para aprovar'}</span>
+          </button>
+        )}
         {/* #194: o Enviar (e o Ctrl+Enter), na ponta */}
         {podeEnviar && (
           <button type="button" ref={botaoEnviar} className="botao primario escrita-enviar" disabled={!liberado} aria-keyshortcuts="Control+Enter" title={`${estadoDoEscrito === 'enviado' ? 'Enviar a versão nova' : 'Enviar para a fila'} (${atalho('Mod-Enter')})`} onClick={() => abrirEnviar()}>
@@ -579,6 +595,8 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
           </button>
         )}
       </div>
+      {/* #425: a faixa da aprovação: o estado e, para quem aprova, o Aprovar e o Reprovar */}
+      {comServidor && <FaixaDaAprovacao aprovacao={aprovacao.aprovacao} podeAprovar={aprovacao.podeAprovar} agir={aprovacao.agir} agindo={aprovacao.agindo} erro={aprovacao.erro} comentariosAbertos={abertos} />}
       {envio && (
         <p className="escrita-so-lendo escrita-do-envio" role="status">
           <Icone nome="olho" tam={15} traco={2} />
@@ -600,7 +618,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
         <article data-visao={visao} className={`folha-escrita${naFolha ? ' modo-folha' : ''}${vazia ? ' vazia' : ''}${escreve ? '' : ' so-leitura'}${liberado ? '' : ' chegando'}`} aria-label={envio ? 'O último envio do roteiro' : 'Roteiro sendo escrito'} aria-busy={!liberado}>
           <header className="folha-escrita-cabeca">
             <p className="folha-escrita-sobre">
-              Roteiro <span aria-hidden="true">·</span> {estadoDoEscrito === 'enviado' ? <>enviado <span aria-hidden="true">·</span> <span className="folha-escrita-claquete">{meta.claquete}{marcaDaLetraEVersao(letraEVersaoDoRoteiro(meta)) ? ` ${marcaDaLetraEVersao(letraEVersaoDoRoteiro(meta))}` : ''}</span></> : 'sendo escrito'}
+              Roteiro <span aria-hidden="true">·</span> {estadoDoEscrito !== 'enviado' && estadoDaAprovacao ? (estadoDaAprovacao === 'em-aprovacao' ? 'em aprovação' : estadoDaAprovacao === 'para-corrigir' ? 'para corrigir' : 'aprovado') : estadoDoEscrito === 'enviado' ? <>enviado <span aria-hidden="true">·</span> <span className="folha-escrita-claquete">{meta.claquete}{marcaDaLetraEVersao(letraEVersaoDoRoteiro(meta)) ? ` ${marcaDaLetraEVersao(letraEVersaoDoRoteiro(meta))}` : ''}</span></> : 'sendo escrito'}
             </p>
             <textarea
               ref={titulo}
@@ -677,7 +695,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
           pronto={liberado}
           programa={() => estado.current.meta.programa}
           comentar={comentarOTexto}
-          enviar={podeEnviar ? { abrir: abrirEnviar, pode: liberado, enviado: estadoDoEscrito === 'enviado' } : undefined}
+          enviar={podeEnviar ? { abrir: abrirEnviar, pode: liberado, enviado: estadoDoEscrito === 'enviado' } : podeMandar ? { abrir: mandar, pode: liberado && marca === 'salvo' && !aprovacao.agindo, enviado: false, rotulo: 'Mandar para aprovar' } : undefined}
         />
       )}
       {enviando && enviar && (

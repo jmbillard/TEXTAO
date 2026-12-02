@@ -12,6 +12,7 @@ export const PERMISSOES = [
   { id: 'escrever-da-equipe', nome: 'Escrever nos roteiros da equipe', oque: 'escrever no Roteiro visível de outra pessoa' },
   { id: 'editar', nome: 'Editar chamadas', oque: 'a área Editor: os roteiros que a pessoa edita e o que sobrou na Pauta' },
   { id: 'comentar', nome: 'Comentar', oque: 'comentar nos Roteiros escritos no PROMeiro' },
+  { id: 'aprovar-roteiro', nome: 'Aprovar roteiro', oque: 'aprovar e reprovar o Roteiro escrito no PROMeiro que foi mandado para aprovação (#425)' },
   { id: 'producoes', nome: 'Atribuir arte e mudar a prioridade', oque: 'pegar, entregar e mexer no card aberto das Produções (com o designer ligado)' },
   { id: 'prazo', nome: 'Definir o prazo', oque: 'definir, mudar e tirar o prazo das Produções (quem criou a Produção também define o dela)' },
   { id: 'pedir-arte', nome: 'Pedir arte', oque: 'o pedido avulso na Entrada das Produções: juntar a uma Produção ou criar o card novo, sem roteiro' },
@@ -38,7 +39,7 @@ export type Permissao = (typeof PERMISSOES)[number]['id'];
     que ilha) cada um trabalha. Agrupar não muda o efeito de nenhuma permissão. A Escala da edição (#373) é a parte da
     escala que se monta no Montar a pauta: as posições, as ausências e o Repetir. */
 export const TEMAS_DAS_PERMISSOES: readonly { nome: string; permissoes: readonly Permissao[] }[] = [
-  { nome: 'Roteiros', permissoes: ['ver', 'revisar', 'escrever', 'escrever-da-equipe', 'comentar', 'roteiros-de-todos'] },
+  { nome: 'Roteiros', permissoes: ['ver', 'revisar', 'escrever', 'escrever-da-equipe', 'comentar', 'aprovar-roteiro', 'roteiros-de-todos'] },
   { nome: 'Filmes e produção', permissoes: ['filmes', 'editar', 'producoes', 'prazo', 'pedir-arte', 'campanhas'] },
   { nome: 'Pauta', permissoes: ['pauta'] },
   { nome: 'Escala', permissoes: ['ilhas', 'escala-edicao', 'escala-arte'] },

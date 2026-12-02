@@ -19,17 +19,20 @@ export interface QuemDiante {
   visivel: boolean;
   /** é da coordenação ou administradora: escreve no roteiro que vê */
   coordenaOuAdministra: boolean;
+  /** aprova roteiros (#425) e o roteiro já foi mandado para aprovação: lê (e comenta), mesmo fechado */
+  aprovaEsteRoteiro?: boolean;
 }
 
 /**
  * Quem lê e quem escreve o Roteiro escrito no PROMeiro. Vale sempre, também com o servidor aberto (ACESSO): o autor
  * tudo; o convidado lê e, com "pode escrever", escreve; com o roteiro visível, a equipe toda lê, e a coordenação e o
  * administrador também escrevem. Fechado, é só do autor e de quem ele convidou. Designer, editor e produtor só leem
- * (o comentário chega no #192).
+ * (o comentário chega no #192). Quem aprova roteiros (#425) lê o roteiro mandado para aprovação, também o fechado:
+ * sem isso, não aprovaria nem deixaria os comentários da reprovação.
  */
 export function regraDoEscrito(q: QuemDiante): { ler: boolean; escrever: boolean } {
   const escrever = q.autor || q.convite === 'escrever' || (q.visivel && q.coordenaOuAdministra);
-  return { ler: escrever || q.convite !== null || q.visivel, escrever };
+  return { ler: escrever || q.convite !== null || q.visivel || !!q.aprovaEsteRoteiro, escrever };
 }
 
 /** Quem pode começar um Roteiro novo: quem é redator (pelo cadastro), a coordenação e o administrador. */

@@ -21,7 +21,7 @@
 // passa a "Entregue". No celular (escuro), o ciclo cabe na ficha.
 //
 // As três exibições (#103): o Caio escolhe no topo de "meus roteiros" por dia, quadro (uma coluna por estado do ciclo,
-// os passos de antes numa coluna "em breve") ou por estado (a faixa com quantos em cada estado, um toque mostra só um,
+// com os três da aprovação do roteiro, #425) ou por estado (a faixa com quantos em cada estado, um toque mostra só um,
 // e a lista agrupada). A escolha fica guardada por pessoa e por área (o Redator em quadro, o Editor por estado) e volta
 // depois de recarregar e em outro navegador (o Caio no Redator em quadro, o Davi no Editor por estado). No tablet, o quadro rola dentro dele; no celular (escuro), as colunas
 // empilham, por estado cabe na tela e a escolha volta depois de recarregar.
@@ -305,14 +305,14 @@ async function tresExibicoes(navegador, url) {
   // a troca de exibição anda na transição da página (#231), sem pulo seco
   assert.ok(await p.evaluate(() => document.getAnimations().some((a) => String(a.effect?.pseudoElement ?? '').startsWith('::view-transition'))), 'a troca de exibição anima');
   await p.locator('.meus-roteiros.exibe-quadro').waitFor();
-  assert.deepEqual((await p.locator('.coluna-meus h4').allInnerTexts()).map((t) => t.split('\n')[0].trim().toLowerCase()), ['escrevendo', 'aprovação', 'em revisão', 'produzindo', 'entregue', 'exibido']);
+  assert.deepEqual((await p.locator('.coluna-meus h4').allInnerTexts()).map((t) => t.split('\n')[0].trim().toLowerCase()), ['escrevendo', 'em aprovação', 'para corrigir', 'aprovado', 'em revisão', 'produzindo', 'entregue', 'exibido']);
   assert.deepEqual(await cartoesDa(p, 'Em revisão'), ['NOVELA7_CAP SP']);
   assert.deepEqual(await cartoesDa(p, 'Entregue'), ['CHEF_FUTURO SP']);
   assert.deepEqual(await cartoesDa(p, 'Produzindo'), []);
   assert.match(await coluna(p, 'Entregue').locator('.cartao-meu').innerText(), /2 artes · edição: Bruno Regis/);
   assert.match(await coluna(p, 'Entregue').locator('.com-quem').innerText(), /com Tânia Arruda/);
   assert.deepEqual(await cartoesDa(p, 'Escrevendo'), []);
-  assert.match(await coluna(p, 'Aprovação').innerText(), /Em aprovação[\s\S]*Aprovado[\s\S]*em breve/);
+  assert.deepEqual(await cartoesDa(p, 'Em aprovação'), []);
   await semLembrado(p);
   assert.equal((await exibicoesGuardadas(url)).redator, 'quadro', 'o servidor guardou o quadro do Redator');
   await semRolagemDeLado(p, 'quadro no computador');
@@ -322,10 +322,10 @@ async function tresExibicoes(navegador, url) {
   // por estado: a faixa com quantos em cada estado e a lista agrupada; um toque num estado mostra só ele
   await exibir(p, 'estado');
   const faixa = async () => Object.fromEntries(await p.locator('button.seg-ciclo').evaluateAll((bs) => bs.map((b) => [b.dataset.estado, b.querySelector('b').textContent])));
-  assert.deepEqual(await faixa(), { escrevendo: '0', revisao: '1', produzindo: '0', entregue: '1', exibido: '0' });
+  assert.deepEqual(await faixa(), { escrevendo: '0', aprovacao: '0', corrigir: '0', aprovado: '0', revisao: '1', produzindo: '0', entregue: '1', exibido: '0' });
   assert.deepEqual(await p.locator('.grupo-estado').evaluateAll((g) => g.map((x) => x.dataset.estado)), ['revisao', 'entregue']);
   assert.deepEqual((await p.locator('.grupo-estado[data-estado="entregue"] .linha-meu b').allInnerTexts()).map((t) => t.trim()), ['CHEF_FUTURO SP']);
-  assert.match(await p.locator('.grupo-estado[data-estado="revisao"] .linha-meu-dia').innerText(), /^\w{3}, \d+\/\d+$/);
+  assert.match(await p.locator('.grupo-estado[data-estado="revisao"] .linha-meu-dia').innerText(), /^\p{L}{3}, \d+\/\d+$/u);
   await p.locator('button.seg-ciclo[data-estado="entregue"]').click();
   assert.deepEqual(await p.locator('.grupo-estado').evaluateAll((g) => g.map((x) => x.dataset.estado)), ['entregue']);
   await capturar(p, '11-exibir-por-estado-claro');
@@ -699,8 +699,8 @@ async function faixaDosEstados(navegador, url) {
         await p.locator('.meus-roteiros .linha-meu').first().waitFor();
         await p.waitForTimeout(150);
         assert.deepEqual(await naFaixa(p), [], `${sufixo}: a faixa dos estados sem sobreposição e sem corte`);
-        // "Em aprovação · Aprovado (em breve)" inteiro
-        assert.match(await p.locator('.seg-ciclo.antes span').innerText(), /^Em aprovação · Aprovado \(em breve\)$/, `${sufixo}: o rótulo inteiro`);
+        // #425: os três da aprovação são estados de verdade no Redator (sem o "em breve"); no Editor, o roteiro chega depois deles
+        assert.equal(await p.locator('.seg-ciclo[data-estado="corrigir"]').count(), area === 'redator' ? 1 : 0, `${sufixo}: o Para corrigir só no Redator`);
         // os caminhos: as telas de todo mundo por último, sem a bolinha (#335); no Redator, "Hoje, Roteiros, Pauta"; no
         // Editor (#236), as Produções da edição antes: "Hoje, Produções, Roteiros, Pauta"
         const caminhos = await p.evaluate(() => [...document.querySelectorAll('.caminhos-do-topo > *')].map((e) => (e.tagName === 'A' ? e.classList[0] : '•')));

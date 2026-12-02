@@ -285,6 +285,12 @@ async function aMarinaEscreve(navegador, s, como, { aparelho, tema, sufixo, vide
   await p.tap('.escrita-ver [data-ver="texto"]');
   await p.waitForSelector('.texto-escrita[data-visao="texto"]');
 
+  // #425: antes de aprovado, o botão da barra é o Mandar para aprovar; a Marina manda e a Lia aprova, e o Enviar volta
+  await p.waitForSelector('.polegar-enviar[aria-label="Mandar para aprovar"]');
+  assert.equal((await como(MARINA)(`/roteiros-escritos/${id}/aprovacao`, { method: 'POST', body: JSON.stringify({ acao: 'mandar' }) })).status, 200);
+  assert.equal((await como(LIA)(`/roteiros-escritos/${id}/aprovacao`, { method: 'POST', body: JSON.stringify({ acao: 'aprovar' }) })).status, 200);
+  await p.waitForSelector('.escrita-aprovacao[data-aprovacao="aprovado"]', { timeout: 10000 });
+  await p.waitForSelector('.polegar-enviar[aria-label="Enviar para a fila"]');
   // o Enviar, ao lado na barra, abre o painel do #194 em tela cheia
   assert.equal(await p.locator('.escrita-barra .escrita-enviar').evaluate((e) => getComputedStyle(e).display), 'none', 'o Enviar de cima desceu para a barra');
   await p.waitForSelector('.polegar-enviar:not([disabled])');

@@ -43,11 +43,13 @@ export const refazerAncoras = (id: string, ancoras: Record<string, Ancora>) => p
 export interface Avisos {
   roteiros: Record<string, { n: number; mencao: boolean }>;
   cards: Record<string, { n: number; claquete: string }>;
+  /** a aprovação (#425): quantos esperam a pessoa aprovar e quantos voltaram para ela corrigir */
+  aprovacao: { aprovar: number; corrigir: number };
 }
 export async function lerAvisos(): Promise<Avisos> {
-  if (!comServidor()) return { roteiros: {}, cards: {} };
+  if (!comServidor()) return { roteiros: {}, cards: {}, aprovacao: { aprovar: 0, corrigir: 0 } };
   const r = await pedir<Partial<Avisos>>('/api/avisos');
-  return { roteiros: r.roteiros ?? {}, cards: r.cards ?? {} };
+  return { roteiros: r.roteiros ?? {}, cards: r.cards ?? {}, aprovacao: r.aprovacao ?? { aprovar: 0, corrigir: 0 } };
 }
 
 /** O que chega ao vivo: os comentários de um roteiro mudaram, ou alguém viu os avisos dele. */
