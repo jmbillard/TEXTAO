@@ -345,7 +345,8 @@ async function versoesNosCards(p, onde, ligado = true) {
   }
   assert.equal(await nomeDe('Festa na Praça'), `Festa na Praça ${dm(3)} SP (A)`, `${onde}: a Festa com a versão do roteiro no fim do nome`);
   assert.equal(await cardDe(p, 'Festa na Praça').locator('.sufixo-versoes').getAttribute('title'), 'amanhã, das artes do roteiro', `${onde}: a dica da Festa diz de onde veio`);
-  assert.equal(await cardDe(p, 'Festa na Praça').locator('.conflito-versoes').count(), 0, `${onde}: a Festa sem aviso`);
+  // #406: o roteiro dizer outra versão é transformação, não divergência: nenhum card avisa
+  assert.ok(!/o roteiro diz|a planilha diz/.test(await p.locator('.prod-card').allInnerTexts().then((t) => t.join('\n'))), `${onde}: nenhum aviso de versão nos cards`);
   assert.equal(await nomeDe('Novela Sinfonia'), `Novela Sinfonia ${dm(2)} (AH)`, `${onde}: a Novela com o código da planilha, uma vez só`);
   assert.equal(await cardDe(p, 'Novela Sinfonia').locator('.sufixo-versoes').getAttribute('title'), 'amanhã e hoje, da planilha da edição', `${onde}: a dica diz o que quer dizer e de onde veio`);
   assert.equal(await cardDe(p, 'Show da Noite').locator('.sufixo-versoes').count(), 0, `${onde}: sem versão, sem sufixo`);

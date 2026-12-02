@@ -1730,9 +1730,10 @@ Padeiro manda o código como dado.
 As **versões lidas** do roteiro saem das artes marcadas na revisão que dizem quando o programa vai ao ar ("NESTA
 QUARTA" é N, "AMANHÃ, 22H30" é A, "DIA 28" é D, "EM JANEIRO" é M), na ordem de exibição, com o dia da semana conferido
 pela data da claquete. Só o dia ("SÁBADO, 22H") é N se a data da claquete cai nos próximos 7 dias e P se cai depois,
-com um "?" para conferir; o horário sozinho não é versão. Quando discordam das versões que valem (as da planilha ou as
-feitas à mão), um aviso discreto compara os dois códigos ("o roteiro diz (AH), a planilha diz (A)") e oferece usar as
-do roteiro, que viram as versões à mão do **apelido**; a que veio só do dia leva o "?" depois do código ("(AN)?").
+com um "?" para conferir; o horário sozinho não é versão. Quando o roteiro diz uma versão e a planilha outra (o
+roteiro em (D), a planilha em (H)), não é divergência, é uma **transformação**: a arte que chegou numa versão é
+aproveitada e transformada na outra, no dia a dia da edição (um produtor da edição, #406). Nenhuma tela avisa; vale a
+da planilha (ou a feita à mão), a mais nova, e o roteiro continua guardando a dele.
 Trocar o código (de (A) para (H)), virar a **letra da chamada** (B, C) e subir a **versão do roteiro** (V2, V3) são três
 coisas diferentes: as letras do código "servem para diferenciar as versões das chamadas" (um produtor da edição, em
 27/11/2026); a letra da chamada e a versão do roteiro contam os ajustes, depois e antes de liberar para exibição. Na

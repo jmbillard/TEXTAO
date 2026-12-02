@@ -57,7 +57,7 @@ interface Props {
   abrirRoteiro: () => void;
   /** a correção da resposta da liberação (#166), quando o roteiro substituiu outro */
   liberacao?: ReactNode;
-  /** o que só o card do tour tem ("só de exemplo") e o aviso do conflito das versões */
+  /** o que só o card do tour tem ("só de exemplo") */
   extra?: ReactNode;
 }
 

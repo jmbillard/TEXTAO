@@ -13,7 +13,7 @@ import { useDeslize, Vagas } from './vagas';
 import { useGestoDaSemana } from './gestoDaSemana';
 import { BalaoLigar } from './BalaoLigar';
 import type { AtracaoNova } from './pecasDosCadastros';
-import { ConflitoDoCard, MarcaDaLetraEVersao, SufixoDaClaquete, versoesDoResumo } from './Apelido';
+import { MarcaDaLetraEVersao, SufixoDaClaquete, versoesDoResumo } from './Apelido';
 import { useCodigoDasVersoes } from './CodigoDasVersoes';
 import { nomeNaTela } from '../modelo/versoesDoRoteiro';
 import { apelidoDoRoteiro, relerApelidos, useApelidos } from '../dados/apelidos';
@@ -537,7 +537,6 @@ function Ficha({ r, nova, ordem, prioridade, abrir, acoes, agora, eu, versao, pr
           {r.meta.programa || 'atração não reconhecida'}
           {r.meta.praca && <span className="ficha-praca">{r.meta.praca}</span>}
           {r.meta.dataExibicao ? ` · ${textoDaExibicao(r.meta.claquete, r.meta.dataExibicao)}` : r.meta.dataAConfirmar ? ' · data a confirmar' : ' · sem data'}
-          <ConflitoDoCard versoes={versoes} />
           {/* o roteiro que saiu do Enviar da folha de escrita (#194) */}
           {r.escritoDe && <span className="ficha-escrito" title="Escrito no PROMeiro: o último envio do roteiro">escrito no PROMeiro</span>}
         </span>
@@ -736,7 +735,6 @@ function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corr
       </span>
       {/* o fim do período da claquete, junto do dia (#346): a claquete corta em reticências na agenda */}
       {noDiaDaExibicao && <AteDoPeriodo claquete={r.meta.claquete} iso={r.meta.dataExibicao} className="card-semana-ate" />}
-      <ConflitoDoCard versoes={versoes} />
       {/* #379: o designer no minicard, antes da bolinha (sem designer, nada) */}
       <DesignerNoMinicard designers={andamento?.designers} />
     </>
@@ -814,12 +812,7 @@ function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corr
           eu={meuEmail}
           abrirRoteiro={abrir}
           liberacao={r.meta.substituiu && corrigirLiberacao && <CorrigirLiberacao liberada={r.meta.substituiu.liberada} mudar={corrigirLiberacao} />}
-          extra={
-            <>
-              <ConflitoDoCard versoes={versoes} />
-              {doTour && <span className="nota-exemplo">só de exemplo</span>}
-            </>
-          }
+          extra={doTour && <span className="nota-exemplo">só de exemplo</span>}
         />
       )}
       {tirar && (

@@ -213,8 +213,6 @@ export interface VersoesDaChamada {
   lista: Versao[];
   /** null com a lista vazia */
   de: FonteDasVersoes | null;
-  /** o roteiro diz outra coisa: o aviso discreto, que compara com o roteiro */
-  conflito: ConflitoDasVersoes | null;
 }
 
 /**
@@ -222,8 +220,8 @@ export interface VersoesDaChamada {
  * código digitado no fim do nome do apelido); senão, as da planilha da edição (o código da claquete na linha da pauta,
  * pela leitura da pauta, `lerVersoes`); senão, as lidas das artes do roteiro. O código no nome da claquete não conta
  * (#334): do nome saem só a data, a letra da chamada e a versão do roteiro ("D", "B V2"), nunca as versões M D P N A H,
- * nem o ano, nem o que o PROMeiro não conhece ("CCXP"). O aviso compara o que vale com o roteiro: as versões à mão
- * iguais às dele desfazem o conflito.
+ * nem o ano, nem o que o PROMeiro não conhece ("CCXP"). O roteiro que diz outra versão não gera aviso (#406): a arte
+ * que chegou numa versão (a (D)) é aproveitada e transformada na outra (a (H)), e vale a da planilha, a mais nova.
  * @param lidas as versões lidas do roteiro (vazia sem roteiro)
  * @param claquete a claquete original, sem a praça no fim: só a data dela (as etiquetas de N, P, D e M)
  * @param planilha a claquete como a planilha da edição a escreve (a linha da pauta com a mesma chave); '' sem ela
@@ -244,8 +242,7 @@ export function versoesDaChamada({ lidas, claquete, apelido, planilha = '', mao 
         : lidas.length
           ? [[...lidas], 'roteiro']
           : [[], null];
-  const conflito = de && de !== 'roteiro' ? conflitoDasVersoes(`${nome} ${codigoDasVersoes(lista)}`, lidas) : null;
-  return { lista, de, conflito };
+  return { lista, de };
 }
 
 /**

@@ -10,10 +10,14 @@ const lidas = (artes: string[], claquete: string) => versoesDoRoteiro(artes, cla
 const codigo = (v: { lista: { codigo: string }[] }) => v.lista.map((x) => x.codigo).join('');
 
 describe('versoesDaChamada: o valor inicial', () => {
-  it('pela planilha: o código da linha da pauta, mesmo com o roteiro dizendo outra coisa (o aviso compara com o roteiro); o do nome não conta (#334)', () => {
+  it('pela planilha: o código da linha da pauta, mesmo com o roteiro dizendo outra coisa; o do nome não conta (#334)', () => {
     const v = versoesDaChamada({ lidas: lidas(['AMANHÃ'], 'Show Fictício 27/11 (D)'), claquete: 'Show Fictício 27/11 (D)', planilha: 'Show Fictício 27/11 (H)', apelido: '', dia: DIA });
     expect([codigo(v), v.de]).toEqual(['H', 'planilha']);
-    expect(v.conflito).toMatchObject({ daClaquete: '(H)', doRoteiro: '(A)' });
+  });
+
+  it('o roteiro em (D) e a planilha em (H): é transformação, não divergência; vale a da pauta, sem aviso (#406)', () => {
+    const v = versoesDaChamada({ lidas: lidas(['DIA 27'], 'Show Fictício 27/11 (D)'), claquete: 'Show Fictício 27/11 (D)', planilha: 'Show Fictício 27/11 (H)', apelido: '', dia: DIA });
+    expect(v).toEqual({ lista: [expect.objectContaining({ codigo: 'H' })], de: 'planilha' });
   });
 
   it('o código digitado no apelido vem antes do da planilha', () => {
@@ -23,11 +27,11 @@ describe('versoesDaChamada: o valor inicial', () => {
 
   it('pelo roteiro: o nome sem código fica com as versões lidas das artes, sem aviso', () => {
     const v = versoesDaChamada({ lidas: lidas(['HOJE', 'AMANHÃ'], 'Show Fictício 27/11'), claquete: 'Show Fictício 27/11', apelido: '', dia: DIA });
-    expect([codigo(v), v.de, v.conflito]).toEqual(['AH', 'roteiro', null]);
+    expect([codigo(v), v.de]).toEqual(['AH', 'roteiro']);
   });
 
   it('sem código no nome e sem versão no roteiro: nenhuma versão', () => {
-    expect(versoesDaChamada({ lidas: [], claquete: 'Show Fictício 27/11', apelido: '', dia: DIA })).toEqual({ lista: [], de: null, conflito: null });
+    expect(versoesDaChamada({ lidas: [], claquete: 'Show Fictício 27/11', apelido: '', dia: DIA })).toEqual({ lista: [], de: null });
   });
 });
 
@@ -36,19 +40,13 @@ describe('versoesDaChamada: o que foi feito à mão vence', () => {
     const v = versoesDaChamada({ lidas: lidas(['AMANHÃ'], 'Show Fictício 27/11 (H)'), claquete: 'Show Fictício 27/11 (H)', apelido: 'Outro 27/11 (D)', mao: 'PN', dia: DIA });
     expect([codigo(v), v.de]).toEqual(['PN', 'mao']);
     expect(v.lista.map((x) => x.rotulo)).toEqual(['próxima sex', 'nesta sex']);
-    // o aviso continua a comparar com o roteiro
-    expect(v.conflito).toMatchObject({ daClaquete: '(PN)', doRoteiro: '(A)' });
   });
 
   it('a claquete sem código e sem versão no roteiro recebe as versões à mão', () => {
     const v = versoesDaChamada({ lidas: [], claquete: 'Show Fictício 27/11', apelido: '', mao: 'MNT', dia: DIA });
-    expect([codigo(v), v.de, v.conflito]).toEqual(['MNT', 'mao', null]);
+    expect([codigo(v), v.de]).toEqual(['MNT', 'mao']);
   });
 
-  it('à mão igual ao roteiro: sem aviso', () => {
-    const v = versoesDaChamada({ lidas: lidas(['HOJE', 'AMANHÃ'], 'Show 27/11 (H)'), claquete: 'Show 27/11 (H)', apelido: '', mao: 'HA', dia: DIA });
-    expect(v.conflito).toBeNull();
-  });
 });
 
 describe('codigoAMao: o código digitado no apelido', () => {

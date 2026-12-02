@@ -621,12 +621,11 @@ function QualAtracaoDaKey({ claquete, escolher }: { claquete: string; escolher: 
  * A claquete preta da revisão: o nome (a prioridade é só o grifo do título do topo, #247), a exibição, o locutor, o selo, o tempo,
  * as pessoas (#343: o redator, o editor e os designers, com as bolinhas, como no card aberto) e a atração com a praça. O
  * apelido se dá clicando no título do topo.
- * @param embaixoDoNome o que vem embaixo do nome (o aviso das versões)
  * @param pracaTravada o porquê de a praça não mudar (o roteiro da redação, `pracaNaRevisao`); sem ele, escolhe
  * @param pessoas as pessoas do roteiro (a `PessoasDaRevisao`), embaixo do locutor, do selo e do tempo
  * @param travada só lê: os campos saem do foco e do clique (inert); as pessoas continuam abrindo o balão delas
  */
-export function Claquete({ dados, mudar, comAtracao = false, cadastrarAtracao, balaoLigar, estimadaSeg, recolhivel, embaixoDoNome, pracaTravada, pessoas, travada = false }: { dados: DadosClaquete; mudar?: (m: Partial<Meta>) => void; comAtracao?: boolean; cadastrarAtracao?: () => void; balaoLigar?: (fechar: () => void) => React.ReactNode; estimadaSeg?: number | null; recolhivel?: FichaRecolhivel; embaixoDoNome?: React.ReactNode; pracaTravada?: string; pessoas?: React.ReactNode; travada?: boolean }) {
+export function Claquete({ dados, mudar, comAtracao = false, cadastrarAtracao, balaoLigar, estimadaSeg, recolhivel, pracaTravada, pessoas, travada = false }: { dados: DadosClaquete; mudar?: (m: Partial<Meta>) => void; comAtracao?: boolean; cadastrarAtracao?: () => void; balaoLigar?: (fechar: () => void) => React.ReactNode; estimadaSeg?: number | null; recolhivel?: FichaRecolhivel; pracaTravada?: string; pessoas?: React.ReactNode; travada?: boolean }) {
   const [ligando, setLigando] = useState(false);
   const data = useRef<HTMLInputElement>(null);
   const campo = (rotulo: string, chave: 'claquete', vazio: string) =>
@@ -656,7 +655,6 @@ export function Claquete({ dados, mudar, comAtracao = false, cadastrarAtracao, b
           <span className="nome-e-depois">
             {campo('Claquete', 'claquete', 'NOME DA CHAMADA')}
           </span>
-          {embaixoDoNome}
         </label>
       )}
       {mostra(dados.dataExibicao) && (
