@@ -229,6 +229,9 @@ async function abrirOTempo(painel, tocar = false) {
   if ((await botao.getAttribute('aria-expanded')) !== 'true') await (tocar ? botao.tap() : botao.click());
   await painel.locator('.pa-tempo .cu-dobra:not(.fechada)').waitFor();
 }
+/** #403: as frases da linha do tempo do card aberto, com quem fez na frente (o data-card de cada evento é o
+    "quando|frase"; na tela, o nome e a ação ficam em colunas), também as dos grupos recolhidos. */
+const frasesDoTempo = (painel) => painel.locator('.pa-tempo .lt-lista .lt-item').evaluateAll((is) => is.filter((i) => !i.closest('.saindo')).map((i) => i.dataset.card.split('|').slice(1).join('|')));
 const cardDe = (p, claquete) => p.locator('.prod-card', { has: p.locator('.prod-claquete', { hasText: claquete }) });
 
 /* ---------- #159: o topo parado ---------- */
@@ -1219,7 +1222,7 @@ async function recolherEAbrir(navegador, url, chamadasAoTrello, db) {
   assert.equal(await painel.locator('.cu-linha .cu-praca').textContent(), 'G5');
   assert.equal(await painel.getByRole('button', { name: 'Linha do tempo' }).getAttribute('aria-expanded'), 'false', 'a linha do tempo começa fechada');
   await painel.getByRole('button', { name: 'Linha do tempo' }).click();
-  const frases = await textos(painel.locator('.pa-tempo-lista li .cu-tempo-texto'));
+  const frases = await frasesDoTempo(painel);
   assert.ok(frases.includes('Lia Moraes pegou') && frases.includes('Lia Moraes entregou'), `a linha do tempo diz o que a Lia fez (${frases.join(' · ')})`);
   // o card guarda a seção aberta, por pessoa (#233): fechada de novo, para os passos seguintes
   await painel.getByRole('button', { name: 'Linha do tempo' }).click();
@@ -2962,8 +2965,8 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
       await painel.getByRole('button', { name: 'Linha do tempo' }).click();
       const tempo = painel.locator('.pa-tempo .cu-dobra');
       assert.match(await tempo.evaluate((e) => getComputedStyle(e).transitionProperty), /grid-template-rows/, 'a linha do tempo abre deslizando');
-      await painel.locator('.pa-tempo-lista li').first().waitFor();
-      const frases = await textos(painel.locator('.pa-tempo-lista li .cu-tempo-texto'));
+      await painel.locator('.pa-tempo .lt-lista li').first().waitFor();
+      const frases = await frasesDoTempo(painel);
       for (const f of ['Lia Moraes ligou a atração Domingo Show', 'Lia Moraes atribuiu Caio Prates', 'Lia Moraes tirou Caio Prates']) assert.ok(frases.includes(f), `a linha do tempo diz "${f}" (${frases.join(' · ')})`);
       assert.ok(frases.some((f) => f.startsWith('Lia Moraes definiu o prazo: ')) && frases.some((f) => /^Lia Moraes mudou o fogo de HOJE para média$/.test(f)), `o prazo e o fogo na linha do tempo (${frases.join(' · ')})`);
       await p.waitForTimeout(350);
@@ -3063,7 +3066,7 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
     const fechar = await painel.getByRole('button', { name: 'Fechar a Produção' }).boundingBox();
     assert.ok(fechar.width >= DEDO && fechar.height >= DEDO, 'o X no tamanho do dedo');
     await abrirOTempo(painel, true);
-    await painel.locator('.pa-tempo-lista li').first().waitFor();
+    await painel.locator('.pa-tempo .lt-lista li').first().waitFor();
     await cel.p.waitForTimeout(400);
     if (CAPTURAS) await painel.screenshot({ path: join(CAPTURAS, `24-card-aberto-celular-${nome}.png`) });
     await painel.getByRole('button', { name: 'Fechar a Produção' }).tap();
@@ -3282,7 +3285,7 @@ async function asCampanhas(navegador, url, chamadasAoTrello, db) {
       await festa.locator('.prod-atracao').click();
       await painel.locator('.pa-arte').first().waitFor();
       await abrirOTempo(painel);
-      const frases = await textos(painel.locator('.pa-tempo-lista li .cu-tempo-texto'));
+      const frases = await frasesDoTempo(painel);
       for (const f of ['Lia Moraes ligou à campanha Lançamento Domingo', 'Lia Moraes tirou da campanha AESP Verão', 'Lia Moraes ligou à campanha AESP Verão']) assert.ok(frases.includes(f), `a linha do tempo diz "${f}" (${frases.join(' · ')})`);
       await painel.getByRole('button', { name: 'Fechar a Produção' }).click();
       await painel.waitFor({ state: 'detached' });
@@ -4897,11 +4900,11 @@ async function osCaminhosEditaveis(navegador, url, db) {
     assert.equal(await caminhoDe(subs.nth(0)), `${saidaDaAtracao}\\SERVIÇO`.replace(/\s/g, ''));
     // a linha do tempo conta
     await abrirOTempo(painel);
-    assert.match(await painel.locator('.pa-tempo').textContent(), /Lia Moraes ajustou as subpastas da saída deste card/);
-    assert.match(await painel.locator('.pa-tempo').textContent(), /Lia Moraes voltou a saída da arte ao da atração/);
+    assert.match((await frasesDoTempo(painel)).join('\n'), /Lia Moraes ajustou as subpastas da saída deste card/);
+    assert.match((await frasesDoTempo(painel)).join('\n'), /Lia Moraes voltou a saída da arte ao da atração/);
     // #397: a ação repetida da própria pessoa aparece toda: o desfazer do primeiro ajuste, o voltar e o voltar de novo
     // (depois do desfazer, com o mesmo antes) são três "voltou"; com a regra de antes, o segundo voltar sumia
-    const voltas = (await painel.locator('.pa-tempo').textContent()).match(/Lia Moraes voltou a saída da arte ao da atração/g) ?? [];
+    const voltas = (await frasesDoTempo(painel)).join('\n').match(/Lia Moraes voltou a saída da arte ao da atração/g) ?? [];
     assert.equal(voltas.length, 3, '#397: os três "voltou ao da atração" na linha do tempo');
     await painel.getByRole('button', { name: 'Linha do tempo' }).click();
     // só neste card: a atração não ganhou subpastas, e o ajuste está na Produção
@@ -6053,11 +6056,14 @@ async function asFotosDo289(navegador, url, db) {
 }
 
 /**
- * #295: a linha do tempo do card aberto, com 15 eventos na Festa: vertical, uma ação por linha na largura toda, a mais
- * recente primeiro, o quando relativo ("hoje 12:18", "ontem", o dia da semana, a data) com a data completa no `title`;
- * aberta, uns 8 eventos à vista e o resto rolando dentro da lista; recolhida, o último evento inteiro, sem "…". A
- * designer e o editor, no computador e no celular, no claro e no escuro, sem unha, sem check verde e sem vazar. Com
- * FOTOS_295=pasta, as capturas (com ANTES=1, só as capturas, do código de antes).
+ * #295, #403: a linha do tempo do card aberto, a E do #400, com 19 eventos na Festa. Recolhida de início (abrir não fica
+ * guardado), só a última ação, sem a faixa de quem mexeu. Aberta: a conta e o agrupamento (o `SeletorComIcones`) no
+ * rótulo; a faixa de quem mexeu, com o número de ações de cada pessoa e a automação do Trello por último; os grupos por
+ * etapa (a mais nova aberta), com a bolinha na cor da pessoa, o nome e o quando à esquerda e a ação à direita; as duas
+ * ações seguidas da automação dobradas em "fez 2 mudanças", que abre no clique; o toque numa pessoa filtra só ela ("só
+ * Dora · todos"); o agrupar por data (Hoje, Ontem…), lembrado por pessoa (fica depois de recarregar). A designer e o
+ * editor, no computador e no celular, no claro e no escuro, sem unha, sem check verde e sem vazar. Com FOTOS_295=pasta,
+ * as capturas (com ANTES=1, só as capturas, do código de antes).
  */
 async function aLinhaDoTempo(navegador, url, db) {
   const PASTA = process.env.FOTOS_295 || '';
@@ -6066,106 +6072,160 @@ async function aLinhaDoTempo(navegador, url, db) {
   db.prepare("UPDATE usuarios SET papel = 'designer', pracas = NULL WHERE email = ?").run(LIA);
   const agoraIso = new Date().toISOString();
   db.prepare("INSERT INTO usuarios (email, nome, visto_em, papel, papel_por, papel_em) VALUES (?, 'Edu Lopes', ?, 'editor', 'teste', ?) ON CONFLICT (email) DO UPDATE SET papel = 'editor', nome = 'Edu Lopes', visto_em = excluded.visto_em").run(EDU, agoraIso, agoraIso);
-  // os 15 eventos da Festa (fictícios), de agora a duas semanas atrás; o mais novo é o do pedido avulso, o mais longo
+  // os 19 eventos da Festa (fictícios), de agora a duas semanas atrás; o mais novo é o do pedido avulso, o mais longo. A
+  // Dora pega na Entrada, o card vai para a produção, e a automação do Trello (um app) faz duas mudanças seguidas
   const festaId = db.prepare("SELECT id FROM producoes WHERE claquete LIKE 'Festa na Praça%'").get().id;
   db.prepare('DELETE FROM eventos WHERE producao_id = ?').run(festaId);
   const MIN = 60_000;
+  const DORA = ['dora@e2e.test', 'Dora Lima'];
+  const AUTO = ['membro-do-token', 'Dono do Token', 'Butler'];
   const EVENTOS = [
-    [14 * DIA, 'criada', null, null, null],
+    [14 * DIA, 'criada', null, null, null, []],
     [13 * DIA, 'designer-entrou', null, null, 'Lia Moraes'],
+    [12 * DIA + 60 * MIN, 'designer-entrou', null, null, 'Dora Lima', DORA],
     [12 * DIA, 'campo', 'praca', null, 'SP'],
     [9 * DIA, 'arte-marcada', null, null, 'HOJE'],
     [8 * DIA, 'campo', 'complexidade', null, 'ALTA'],
     [5 * DIA, 'anexo-incluido', null, null, 'referencia-do-cenario.png'],
     [4 * DIA, 'arte-desmarcada', null, 'HOJE', null],
     [3 * DIA, 'campo', 'descricao', '', 'texto'],
+    [2 * DIA + 60 * MIN, 'etapa', null, 'entrada', 'produzindo', []],
     [2 * DIA, 'designer-entrou', null, null, 'Caio Prates'],
     [DIA + 3 * 60 * MIN, 'designer-saiu', null, 'Caio Prates', null],
     [DIA, 'arte-incluida', null, null, 'AMANHÃ'],
     [3 * 60 * MIN, 'campo', 'descricao', 'texto', 'texto novo'],
     [60 * MIN, 'arte-marcada', null, null, 'HOJE'],
+    [31 * MIN, 'etiqueta', 'EM APROVAÇÃO', null, 'posta', AUTO],
+    [30 * MIN, 'etiqueta', 'URGENTE', null, 'posta', AUTO],
     [20 * MIN, 'fogo', 'HOJE', '1', '3'],
     [MIN, 'pedido', 'criado', null, 'arte'],
   ];
-  const inserir = db.prepare('INSERT INTO eventos (id, producao_id, tipo, campo, antes, depois, quem_id, quem_nome, quando, anotado_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
-  EVENTOS.forEach(([ha, tipo, campo, antes, depois], i) => {
+  const inserir = db.prepare('INSERT INTO eventos (id, producao_id, tipo, campo, antes, depois, quem_id, quem_nome, quando, anotado_em, app_do_trello) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+  EVENTOS.forEach(([ha, tipo, campo, antes, depois, quem = [LIA, 'Lia Moraes']], i) => {
     const quando = new Date(agora - ha).toISOString();
-    inserir.run(`ev-e2e-295-${i}`, festaId, tipo, campo, antes, depois, tipo === 'criada' ? null : LIA, tipo === 'criada' ? null : 'Lia Moraes', quando, quando);
+    inserir.run(`ev-e2e-295-${i}`, festaId, tipo, campo, antes, depois, quem[0] ?? null, quem[1] ?? null, quando, quando, quem[2] ?? null);
   });
   const TELAS = [
     ['computador', { viewport: { width: 1440, height: 900 } }],
     ['celular', devices['iPhone 13']],
   ];
+  const unhasEm = (el) => el.evaluate((raiz) => [...raiz.querySelectorAll('*')].filter((e) => { const c = getComputedStyle(e); return parseFloat(c.borderLeftWidth) > 1 || /inset \d{2,}px 0/.test(c.boxShadow) || parseFloat(c.borderInlineStartWidth) > 1; }).map((e) => e.className));
+  const abrirAFesta = async (p) => {
+    await p.locator('.prod-bloco').first().waitFor();
+    const sp = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
+    if (await sp.count()) await sp.click();
+    const festa = cardDe(p, 'Festa na Praça').locator('.prod-claquete');
+    await festa.scrollIntoViewIfNeeded();
+    await festa.click();
+    const painel = p.getByRole('dialog');
+    await painel.locator('.cu-colunas').waitFor();
+    await p.locator('.card-aberto').evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => null))));
+    await p.waitForLoadState('networkidle');
+    return painel;
+  };
   for (const [funcao, email] of [['designer', LIA], ['editor', EDU]])
     for (const [tela, opcoes] of TELAS)
       for (const tema of ['light', 'dark']) {
         const nome = `${funcao}-${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
+        const primeira = funcao === 'designer' && tela === 'computador' && tema === 'light';
         const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema, ...(PASTA ? { deviceScaleFactor: 2 } : {}) }, '#/designer/producoes', { email });
-        await p.locator('.prod-bloco').first().waitFor();
-        const sp = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
-        if (await sp.count()) await sp.click();
-        const festa = cardDe(p, 'Festa na Praça').locator('.prod-claquete');
-        await festa.scrollIntoViewIfNeeded();
-        await festa.click();
-        const painel = p.getByRole('dialog');
-        await painel.locator('.cu-colunas').waitFor();
-        await p.locator('.card-aberto').evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => null))));
-        await p.waitForLoadState('networkidle');
+        let painel = await abrirAFesta(p);
         const botao = painel.getByRole('button', { name: 'Linha do tempo' });
         const secao = painel.locator('.cu-secao[data-secao="tempo"]');
-        // recolhida: o último evento, inteiro
+        // recolhida: só a última ação, inteira, sem a faixa de quem mexeu (nem a conta e o agrupar)
         if ((await botao.getAttribute('aria-expanded')) === 'true') await botao.click();
         await painel.locator('.pa-tempo .cu-dobra.fechada').waitFor({ state: 'attached' });
         await p.waitForTimeout(350);
         if (!ANTES) {
           const resumo = secao.locator('.cu-resumo');
-          const [texto, cortado] = await resumo.evaluate((e) => [e.innerText.replace(/\s+/g, ' ').trim(), e.scrollWidth > e.clientWidth + 1 || [...e.querySelectorAll('*')].some((f) => f.scrollWidth > f.clientWidth + 1 && getComputedStyle(f).overflow === 'hidden')]);
-          assert.match(texto, /^Lia Moraes criou o card pelo pedido avulso \(arte nova\) (hoje|ontem) \d\d:\d\d$/, `${nome}: recolhida, só o último evento (${texto})`);
-          assert.equal(cortado, false, `${nome}: o último evento inteiro, sem "…"`);
-          assert.ok(!(await resumo.evaluate((e) => getComputedStyle(e).textOverflow === 'ellipsis' && getComputedStyle(e).whiteSpace === 'nowrap')), `${nome}: o resumo quebra, não corta`);
+          assert.equal(await resumo.locator('.lt-item').count(), 1, `${nome}: recolhida, uma ação só`);
+          assert.equal(await resumo.locator('.cu-tempo-texto').innerText(), 'criou o card pelo pedido avulso (arte nova)', `${nome}: recolhida, a última ação`);
+          assert.match(await resumo.locator('.lt-nome').innerText(), tela === 'celular' ? /^Lia$/ : /^Lia Moraes$/, `${nome}: quem fez, à esquerda`);
+          assert.match(await resumo.locator('time').innerText(), /^(hoje|ontem) \d\d:\d\d$/, `${nome}: o quando embaixo do nome`);
+          assert.equal(await resumo.locator('.cu-bolinha').innerText(), 'LM', `${nome}: a bolinha das iniciais`);
+          assert.ok(!(await secao.locator('.lt-faixa').isVisible()), `${nome}: recolhida, sem a faixa de quem mexeu`);
+          assert.equal(await secao.locator('.lt-agrupar').count(), 0, `${nome}: recolhida, sem o agrupar`);
+          const cortado = await resumo.evaluate((e) => e.scrollWidth > e.clientWidth + 1 || [...e.querySelectorAll('*')].some((f) => f.scrollWidth > f.clientWidth + 1 && getComputedStyle(f).overflow === 'hidden'));
+          assert.equal(cortado, false, `${nome}: a última ação inteira, sem "…"`);
         }
         await secao.scrollIntoViewIfNeeded();
         if (PASTA) await capturarOCardEm(p, join(PASTA, `${nome}-recolhida.png`));
         // #349: recolhida de início, sempre (abrir não fica guardado)
-        assert.equal(await painel.getByRole('button', { name: 'Linha do tempo' }).getAttribute('aria-expanded'), 'false', `${nome}: a linha do tempo vem recolhida`);
-        // aberta: vertical, a mais nova primeiro; #349: a lista inteira, rolando junto com o card (sem área própria)
+        assert.equal(await botao.getAttribute('aria-expanded'), 'false', `${nome}: a linha do tempo vem recolhida`);
         await abrirOTempo(painel);
-        await p.waitForTimeout(350);
+        await p.waitForTimeout(400);
         if (!ANTES) {
-          const lista = painel.locator('.pa-tempo-lista');
-          const itens = await lista.locator(':scope > li').evaluateAll((ls) => ls.map((li) => { const r = li.getBoundingClientRect(); const t = li.querySelector('time'); return { x: r.left, largura: r.width, topo: r.top, fundo: r.bottom, quando: t.getAttribute('datetime'), curto: t.textContent.trim(), title: t.getAttribute('title') }; }));
-          assert.equal(itens.length, 15, `${nome}: os 15 eventos`);
-          const caixa = await lista.evaluate((e) => { const r = e.getBoundingClientRect(); return { x: r.left, largura: e.clientWidth, topo: r.top, fundo: r.bottom, rola: e.scrollHeight > e.clientHeight + 1, overflow: getComputedStyle(e).overflowY }; });
-          for (const [i, it] of itens.entries()) {
-            assert.ok(Math.abs(it.x - caixa.x) <= 1 && it.largura >= caixa.largura - 1, `${nome}: o item ${i} na largura toda (${JSON.stringify(it)}, ${JSON.stringify(caixa)})`);
-            if (i) assert.ok(it.topo >= itens[i - 1].fundo - 1, `${nome}: um embaixo do outro (${i})`);
-            if (i) assert.ok(Date.parse(it.quando) <= Date.parse(itens[i - 1].quando), `${nome}: a mais recente primeiro (${i})`);
-            assert.match(it.curto, /^(hoje|ontem|dom|seg|ter|qua|qui|sex|sáb|\d\d\/\d\d) \d\d:\d\d$/, `${nome}: o quando relativo (${it.curto})`);
-            assert.match(it.title, /^[a-zçá-]+, \d\d\/\d\d\/\d{4} às \d\d:\d\d$/, `${nome}: a data completa no title (${it.title})`);
-          }
-          assert.match(itens[0].curto, /^(hoje|ontem) /, `${nome}: o mais novo é de hoje`);
-          assert.match(itens.at(-1).curto, /^\d\d\/\d\d /, `${nome}: o de duas semanas atrás, pela data`);
-          assert.ok(!caixa.rola && !/auto|scroll/.test(caixa.overflow), `${nome}: a lista não rola sozinha (#349)`);
-          const aVista = itens.filter((it) => it.fundo <= caixa.fundo + 1).length;
-          assert.equal(aVista, itens.length, `${nome}: a lista inteira, sem corte (${aVista})`);
-          // nenhuma linha quebra palavra a palavra: o texto de cada item tem largura de sobra
-          const estreitos = await lista.locator('.cu-tempo-texto').evaluateAll((ts) => ts.filter((t) => t.getBoundingClientRect().width < 160).length);
-          assert.equal(estreitos, 0, `${nome}: o texto na largura, não numa coluna estreita`);
+          // a conta e o agrupar por etapa no rótulo; a faixa: a Lia (12: a praça e a complexidade não dizem quem), a Dora (1) e a automação por último (2)
+          assert.equal(await secao.locator('.cu-rotulo .lt-conta').innerText(), '19', `${nome}: a conta`);
+          assert.equal(await secao.locator('.lt-agrupar [aria-checked="true"]').getAttribute('data-agrupar'), 'etapa', `${nome}: por etapa, o padrão`);
+          const faixa = await secao.locator('.lt-faixa .lt-pessoa').evaluateAll((bs) => bs.map((b) => [b.getAttribute('title'), b.classList.contains('automacao')]));
+          assert.deepEqual(faixa, [['Lia Moraes: 12', false], ['Dora Lima: 1', false], ['automação do Trello: 2', true]], `${nome}: a faixa de quem mexeu (${JSON.stringify(faixa)})`);
+          // por etapa: Produzindo (aberta) e Entrada (fechada, com as bolinhas e a conta)
+          const grupos = await secao.locator('.lt-grupo').evaluateAll((gs) => gs.map((g) => [g.dataset.grupo, g.querySelector('.lt-cab').getAttribute('aria-expanded'), g.querySelector('.lt-cab .lt-conta').textContent, !!g.querySelector('.lt-cab .bolinha-estado')]));
+          assert.deepEqual(grupos, [['produzindo', 'true', '10', true], ['entrada', 'false', '9', true]], `${nome}: os grupos por etapa (${JSON.stringify(grupos)})`);
+          // as duas da automação dobradas: "fez 2 mudanças", discreta (a bolinha de 16 px, sem iniciais)
+          const produzindo = secao.locator('.lt-grupo[data-grupo="produzindo"]');
+          const dobra = produzindo.getByRole('button', { name: 'fez 2 mudanças' });
+          await dobra.waitFor();
+          const mini = await produzindo.locator('.lt-item.automacao .lt-mini').first().boundingBox();
+          assert.ok(Math.abs(mini.width - 16) <= 0.5, `${nome}: a bolinha da automação, 16 px (${mini.width})`);
+          // cada evento: a bolinha, o nome e o quando à esquerda; a ação à direita
+          const lados = await produzindo.locator('.lt-item').evaluateAll((is) => is.map((i) => { const q = i.querySelector('.lt-quem').getBoundingClientRect(); const a = i.querySelector('.lt-acao').getBoundingClientRect(); return [q.right <= a.left + 1, Math.abs(q.top - a.top) < 8]; }));
+          assert.ok(lados.length === 9 && lados.every(([d, t]) => d && t), `${nome}: quem à esquerda, a ação à direita (${JSON.stringify(lados)})`);
+          // a bolinha na cor da pessoa (a cu-bolinha do card)
+          const cores = await produzindo.locator('.lt-quem > .cu-bolinha:not(.lt-sem)').evaluateAll((bs) => [...new Set(bs.map((b) => getComputedStyle(b).backgroundColor))]);
+          assert.equal(cores.length, 1, `${nome}: a Lia, numa cor só (${cores})`);
+          assert.notEqual(cores[0], 'rgba(0, 0, 0, 0)', `${nome}: a bolinha pintada`);
+          await dobra.click();
+          await produzindo.locator('.lt-item.automacao', { hasText: 'pôs a etiqueta URGENTE' }).waitFor();
+          assert.equal(await produzindo.locator('.lt-item.automacao').evaluateAll((is) => is.filter((i) => !i.closest('.saindo')).length), 2, `${nome}: aberta, as duas da automação`);
+          await p.waitForTimeout(400);
+          // nada vaza, sem unha, sem check verde
           assert.deepEqual(await rolagemNosCantos(p), [], `${nome}: nenhuma barra de rolagem sobre canto arredondado`);
           assert.deepEqual(await checksVerdes(p), [], `${nome}: nenhum check verde`);
-          const unhas = await painel.evaluate((raiz) => [...raiz.querySelectorAll('*')].filter((e) => { const c = getComputedStyle(e); return parseFloat(c.borderLeftWidth) > 1 || /inset \d{2,}px 0/.test(c.boxShadow) || parseFloat(c.borderInlineStartWidth) > 1; }).map((e) => e.className));
-          assert.deepEqual(unhas, [], `${nome}: nenhuma unha`);
-          const vazam = await lista.evaluate((l) => { const r = l.getBoundingClientRect(); return [...l.querySelectorAll('li *')].filter((e) => e.getBoundingClientRect().right > r.right + 1).length; });
-          assert.equal(vazam, 0, `${nome}: nada vaza da lista`);
+          assert.deepEqual(await unhasEm(painel), [], `${nome}: nenhuma unha`);
+          const vazam = await secao.evaluate((s) => { const r = s.getBoundingClientRect(); return [...s.querySelectorAll('.lt *')].filter((e) => { const b = e.getBoundingClientRect(); return b.width && (b.right > r.right + 1 || b.left < r.left - 1); }).map((e) => e.className); });
+          assert.deepEqual(vazam, [], `${nome}: nada vaza da linha do tempo`);
           await semRolagemDeLado(p, nome);
+          await painel.locator('.pa-tempo').scrollIntoViewIfNeeded();
+          if (PASTA) await capturarOCardEm(p, join(PASTA, `${nome}-aberta.png`));
+          // o filtro: só a Dora; os grupos sem ela somem; "todos" volta
+          await secao.getByRole('button', { name: 'Só Dora Lima: 1' }).click();
+          await secao.locator('.lt-filtro', { hasText: 'só Dora' }).waitFor();
+          assert.deepEqual(await secao.locator('.lt-grupo').evaluateAll((gs) => gs.map((g) => g.dataset.grupo)), ['entrada'], `${nome}: filtrada, só a Entrada`);
+          await secao.locator('.lt-grupo[data-grupo="entrada"] .lt-cab').click();
+          await secao.locator('.lt-grupo[data-grupo="entrada"] .lt-item[data-card$="|Dora Lima pegou"]').waitFor();
+          await p.waitForTimeout(450);
+          assert.equal(await secao.locator('.lt-grupo[data-grupo="entrada"] .lt-lista > li').evaluateAll((ls) => ls.filter((l) => !l.classList.contains('saindo')).length), 1, `${nome}: filtrada, só a ação da Dora`);
+          if (PASTA && tela === 'computador') await capturarOCardEm(p, join(PASTA, `${nome}-filtrada.png`));
+          await secao.getByRole('button', { name: 'todos' }).click();
+          await secao.locator('.lt-filtro').waitFor({ state: 'detached' });
+          // por data: Hoje primeiro, aberto; a escolha fica guardada (na primeira, confere depois de recarregar)
+          await secao.locator('.lt-agrupar [data-agrupar="data"]').click();
+          await secao.locator('.lt-grupo[data-grupo] .lt-cab b', { hasText: /^Hoje$/ }).waitFor();
+          assert.equal(await secao.locator('.lt-grupo').first().locator('.lt-cab').getAttribute('aria-expanded'), 'true', `${nome}: por data, hoje aberto`);
+          assert.equal(await secao.locator('.lt-grupo .lt-cab .bolinha-estado').count(), 0, `${nome}: por data, sem a bolinha da etapa`);
+          if (PASTA && tela === 'computador') await capturarOCardEm(p, join(PASTA, `${nome}-por-data.png`));
+          if (primeira) {
+            await p.waitForLoadState('networkidle');
+            await p.reload();
+            painel = await abrirAFesta(p);
+            await abrirOTempo(painel);
+            assert.equal(await painel.locator('.lt-agrupar [aria-checked="true"]').getAttribute('data-agrupar'), 'data', `${nome}: o agrupar por data ficou guardado`);
+          }
+          // de volta ao padrão (a preferência é por pessoa: as próximas começam por etapa)
+          await painel.locator('.lt-agrupar [data-agrupar="etapa"]').click();
+          await p.waitForLoadState('networkidle');
+          await p.waitForTimeout(300);
           assert.deepEqual(erros, [], `${nome}: sem erros`);
+        } else {
+          await painel.locator('.pa-tempo').scrollIntoViewIfNeeded();
+          if (PASTA) await capturarOCardEm(p, join(PASTA, `${nome}-aberta.png`));
         }
-        await painel.locator('.pa-tempo').scrollIntoViewIfNeeded();
-        if (PASTA) await capturarOCardEm(p, join(PASTA, `${nome}-aberta.png`));
         await ctx.close();
       }
   if (PASTA) for (const estado of ['recolhida', 'aberta']) for (const tela of ['computador', 'celular']) for (const tema of ['claro', 'escuro']) await ladoALado(navegador, PASTA, `${tela}-${tema}-${estado}`, [`designer-${tela}-${tema}-${estado}`, `editor-${tela}-${tema}-${estado}`]);
-  if (!ANTES) console.log('ok: a linha do tempo do card aberto (#295, #349): recolhida de início, vertical, a mais recente primeiro, o quando relativo, a lista inteira rolando com o card, recolhida com o último inteiro; designer e editor, computador e celular, claro e escuro');
+  if (!ANTES) console.log('ok: a linha do tempo do card aberto (#295, #403): recolhida de início com só a última ação; aberta, a conta, a faixa de quem mexeu, os grupos por etapa e por data (lembrado), o filtro por pessoa e a dobra da automação; designer e editor, computador e celular, claro e escuro');
 }
 
 async function aConversa(navegador, url, db, api, chamadasAoTrello) {

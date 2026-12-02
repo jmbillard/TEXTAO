@@ -2,8 +2,8 @@ import { duracaoLegivel } from '../modelo/trecho';
 import { useCadastroDeAtracao } from './cadastroDeAtracao';
 import { CaixinhaDoDesfazer } from './desfazer';
 import { VersaoAberta } from './VersaoDoTexto';
-import { fraseDaVersao } from '../modelo/versoesDoTexto';
-import type { ItemDoTempoComAcoes } from './pecasDoCard';
+import { fraseDaVersao, quemEAcaoDaVersao } from '../modelo/versoesDoTexto';
+import type { ItemDoTempoComAcoes } from './LinhaDoTempoDoCard';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import { useVagas, Vagas } from './vagas';
@@ -1594,6 +1594,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   const doTexto: ItemDoTempoComAcoes[] = versoes.map((v, i) => ({
     quando: v.criadoEm,
     texto: fraseDaVersao(v),
+    ...quemEAcaoDaVersao(v),
     doPROMeiro: true,
     acoes: (
       <>

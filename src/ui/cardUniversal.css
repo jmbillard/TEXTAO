@@ -135,10 +135,10 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cu-secao[data-secao='roteiro']:not(.fechada) .cu-resumo-linha { float: right; margin-left: 12px; }
 
 /* a dobra: a altura desliza (como a do CartaoQueRecolhe); fechada, some para o leitor de tela e para o Tab (inert) */
-.cu-dobra { display: grid; grid-template-rows: 1fr; opacity: 1; transition: grid-template-rows 0.36s var(--suave), opacity var(--medio) var(--suave), visibility 0s; }
-.cu-dobra > div { min-height: 0; overflow: hidden; }
-.cu-dobra:not(.fechada) > div { overflow: visible; }
-.cu-dobra.fechada { grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition: grid-template-rows 0.36s var(--suave), opacity var(--rapido) var(--suave), visibility 0s 0.36s; }
+.cu-dobra, .lt-dobra { display: grid; grid-template-rows: 1fr; opacity: 1; transition: grid-template-rows 0.36s var(--suave), opacity var(--medio) var(--suave), visibility 0s; }
+.cu-dobra > div, .lt-dobra > div { min-height: 0; overflow: hidden; }
+.cu-dobra:not(.fechada) > div, .lt-dobra:not(.fechada) > div { overflow: visible; }
+.cu-dobra.fechada, .lt-dobra.fechada { grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition: grid-template-rows 0.36s var(--suave), opacity var(--rapido) var(--suave), visibility 0s 0.36s; }
 
 /* ---------- a ficha ---------- */
 .cu-secao-ficha { padding-top: 12px; }
@@ -240,26 +240,14 @@ button.cu-titulo:hover { background: var(--neutro); }
 /* ---------- a linha do tempo, na largura toda ---------- */
 .cu-tempo { margin-top: 6px; }
 .cu-tempo > .cu-secao { border-top: 1px solid var(--regua); }
-/* #295: vertical, uma ação por linha na largura toda, a mais recente primeiro: a bolinha (a mais nova em --ultra), quem
-   fez e o quê (quebra dentro da linha) e o quando relativo na ponta. #349: vem sempre recolhida e, aberta, a lista
-   inteira rola junto com o card (nenhuma área de rolagem própria, que cortava a barra). Recolhida, o resumo é o último
-   evento inteiro, a mesma peça (ItemDoTempo), quebrando em vez de cortar com "…" */
-.cu-tempo-lista { --tempo-linha: 27px; list-style: none; display: flex; flex-direction: column; margin: 2px 0 0; padding: 0; font-size: 13px; line-height: 19px; color: var(--tinta2); }
-/* na lateral da revisão (#343), a mesma lista mostra uns 8 e o resto rola dentro dela (o #349 tirou a rolagem própria
-   só do card aberto, onde ela cortava a barra) */
-.cu-tempo-lista.ir-tempo { max-height: calc(8.5 * var(--tempo-linha)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
-.cu-tempo-item { display: grid; grid-template-columns: 5px minmax(0, 1fr) auto; align-items: baseline; column-gap: 10px; min-height: var(--tempo-linha, 27px); padding: 4px 0; box-sizing: border-box; }
-.cu-tempo-item::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--regua-forte); transform: translateY(-2px); }
-.cu-tempo-item.ultimo::before { background: var(--ultra); }
-.cu-tempo-texto { min-width: 0; overflow-wrap: anywhere; }
+/* #403: a linha do tempo (a `LinhaDoTempoDoCard`) mora em linhaDoTempo.css; aqui, a lista e as ações dos eventos */
+.cu-tempo-lista { list-style: none; display: flex; flex-direction: column; margin: 2px 0 0; padding: 0; color: var(--tinta2); }
 /* #345: as ações do evento (o "ver" e o "restaurar" da versão do texto), embaixo da frase, pequenas */
-.cu-tempo-acoes { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 1px; }
+.cu-tempo-acoes { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 1px; }
 .cu-tempo-acoes .botao-texto { font-size: 12px; line-height: 18px; padding: 0; min-height: 0; }
 @media (max-width: 600px) { .cu-tempo-acoes { gap: 0 8px; } .cu-tempo-acoes .botao-texto { min-height: 44px; padding-inline: 6px; } .cu-tempo-acoes .botao-texto:first-child { margin-left: -6px; } }
-.cu-tempo-item time { font-size: 12px; color: var(--tinta3); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
 /* #371: a da revisão no celular é a mesma seção, com o mesmo resumo */
 .cu-secao[data-secao='tempo'] .cu-resumo, .cu-secao[data-secao='tempo-da-revisao'] .cu-resumo { white-space: normal; overflow: visible; text-overflow: clip; padding: 0; }
-.cu-resumo .cu-tempo-item { font-size: 13px; line-height: 19px; }
 
 /* ---------- o pé: a etapa e o Trello (o ícone; o texto no hover e no foco) ---------- */
 .cu-pe { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; padding-top: 16px; border-top: 1px solid var(--regua); }
@@ -468,7 +456,7 @@ button.cu-titulo:hover { background: var(--neutro); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cu-dobra, .cu-dobra.fechada, .cu-rotulo h3 svg, .cu-status, .cu-pessoa, button.cu-titulo { transition: none !important; }
+  .cu-dobra, .cu-dobra.fechada, .lt-dobra, .lt-dobra.fechada, .cu-rotulo h3 svg, .cu-status, .cu-pessoa, button.cu-titulo { transition: none !important; }
   .cu-valor.trocou > span, .cdc-caminho.novo, .cdc-caminho.novo .cdc-parte, .cu-anexo.subindo .cu-anexo-miniatura svg { animation: none !important; }
 }
 

@@ -148,9 +148,10 @@ const capturar = async (p, nome, opcoes = {}) => {
 async function conferirOTempo(p, onde, celular, nome) {
   const info = p.locator('.info-da-revisao');
   if (!celular) {
-    assert.equal(await info.locator('.ir-status + .cu-tempo-lista').count(), 1, `${onde}: o estado no topo e a linha do tempo embaixo, aberta`);
+    // #403: no computador, abre aberta (e recolhe também)
+    assert.equal(await info.locator('.ir-status + .ir-tempo-recolhe .cu-secao:not(.fechada)').count(), 1, `${onde}: o estado no topo e a linha do tempo embaixo, aberta`);
     const dentro = await p.evaluate(() => {
-      const l = document.querySelector('.info-da-revisao .cu-tempo-lista').getBoundingClientRect();
+      const l = document.querySelector('.info-da-revisao .lt-grupos').getBoundingClientRect();
       const lado = document.querySelector('aside.lado').getBoundingClientRect();
       return l.top >= lado.top - 1 && l.top + 40 <= Math.min(lado.bottom, innerHeight);
     });
@@ -198,7 +199,7 @@ async function semProducao(navegador, s, { tema, celular }) {
   assert.ok((await info.locator('.cu-tempo-lista .cu-tempo-item', { hasText: 'chegou' }).count()) === 1, `${onde}: o "chegou" (${frases.join(' | ')})`);
   if (celular) {
     assert.equal(await info.locator('.cu-secao.fechada .cu-resumo .cu-tempo-item.ultimo').count(), 1, `${onde}: fechada, o último evento`);
-  } else assert.equal(await info.locator('.ir-status + .cu-tempo-lista').count(), 1, `${onde}: aberta`);
+  } else assert.equal(await info.locator('.ir-status + .ir-tempo-recolhe .cu-secao:not(.fechada)').count(), 1, `${onde}: aberta`);
   await info.scrollIntoViewIfNeeded();
   await capturar(p, `22-tempo-sem-producao-${nome}`, { clip: await info.boundingBox() });
   await ctx.close();
@@ -323,10 +324,10 @@ async function naRevisao(navegador, s, { tema, celular }) {
   assert.equal(await info.locator('.ir-andamento').count(), 0, `${onde}: sem a linha corrida`);
   // #371: no computador, sempre aberta; no celular, a seção que recolhe do card (fechada, com o último evento)
   await conferirOTempo(p, onde, celular, nome);
-  const tempo = info.locator('.cu-tempo-lista');
+  const tempo = info.locator('.lt-grupos');
   assert.ok((await tempo.locator('.cu-tempo-item').count()) >= 10, `${onde}: os eventos do card`);
   assert.match(await tempo.locator('.cu-tempo-item').first().innerText(), /hoje/, `${onde}: o mais novo primeiro, com o "hoje"`);
-  assert.match(await tempo.innerText(), /ontem/, `${onde}: e o "ontem"`);
+  assert.match(await tempo.textContent(), /ontem/, `${onde}: e o "ontem"`);
   const rolaOTempo = await tempo.evaluate((l) => l.scrollHeight > l.clientHeight + 1);
   assert.ok(rolaOTempo, `${onde}: uns 8 à vista e o resto rolando`);
 

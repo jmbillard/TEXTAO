@@ -1,0 +1,99 @@
+/* A linha do tempo (#403, a E do #400), a mesma no card aberto e na revisão. À esquerda a bolinha da pessoa (a
+   `cu-bolinha`, na cor dela), o nome e o quando; à direita a ação, que quebra dentro da coluna. O fio que liga as
+   bolinhas do grupo é uma linha de 1 px no centro da bolinha (não é faixa de borda). A automação do Trello fica
+   discreta: a bolinha pequena vazada com o raio e o texto menor, em --tinta3. */
+
+.lt { display: flex; flex-direction: column; gap: 4px; margin-top: 2px; }
+.lt-extra { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.lt-conta { font: 500 11.5px var(--sans); color: var(--tinta3); letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; }
+.lt-agrupar { font-size: 12px; }
+
+/* ---------- a faixa de quem mexeu ---------- */
+.lt-faixa { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0 0 4px; }
+.lt-pessoa { position: relative; display: inline-grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+.lt-pessoa .cu-bolinha { width: 28px; height: 28px; font-size: 10.5px; transition: box-shadow var(--rapido) var(--suave); }
+.lt-pessoa:hover .cu-bolinha, .lt-pessoa:hover .lt-mini { box-shadow: 0 0 0 2px var(--regua-forte); }
+.lt-pessoa[aria-pressed='true'] .cu-bolinha, .lt-pessoa[aria-pressed='true'] .lt-mini { outline: 2px solid var(--ultra); outline-offset: 2px; }
+.lt-pessoa.automacao .lt-mini { width: 20px; height: 20px; }
+.lt-n { position: absolute; right: -2px; bottom: -1px; z-index: 2; min-width: 15px; height: 15px; padding: 0 3px; box-sizing: border-box; border-radius: 8px; background: var(--papel, var(--cartao)); box-shadow: 0 0 0 1px var(--regua); font: 600 9.5px/15px var(--sans); color: var(--tinta2); text-align: center; font-variant-numeric: tabular-nums; }
+.lt-filtro { margin-left: 4px; font: 500 12.5px var(--sans); color: var(--tinta3); }
+.lt-filtro .botao-texto { padding: 0; min-height: 0; font: inherit; color: var(--tinta2); text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---------- os grupos ---------- */
+.lt-grupos { display: flex; flex-direction: column; gap: 2px; }
+.lt-cab { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 4px 4px 4px 0; border: 0; border-radius: 8px; background: none; font: inherit; color: var(--tinta); cursor: pointer; text-align: left; transition: background-color var(--rapido) var(--suave); }
+.lt-cab:hover { background: color-mix(in srgb, var(--neutro) 55%, transparent); }
+.lt-cab b { font: 600 12px/1.2 var(--sans); letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
+.lt-cab .bolinha-estado.tam-ficha { width: 9px; height: 9px; flex: none; }
+.lt-sobre { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 12px/1.2 var(--sans); color: var(--tinta3); }
+.lt-fio { flex: 1; min-width: 12px; height: 1px; background: var(--regua); }
+.lt-cab > svg { flex: none; color: var(--tinta3); transition: transform var(--medio) var(--suave); }
+.lt-cab[aria-expanded='false'] > svg { transform: rotate(-90deg); }
+.lt-pilha { display: inline-flex; align-items: center; flex: none; }
+.lt-pilha .cu-bolinha { width: 20px; height: 20px; font-size: 8px; box-shadow: 0 0 0 1.5px var(--papel, var(--cartao)); }
+.lt-pilha .cu-bolinha + .cu-bolinha { margin-left: -5px; }
+
+/* ---------- o evento: quem e quando à esquerda, a ação à direita ---------- */
+.lt-lista { --lt-quem: 172px; margin: 0 0 4px; }
+.cu-tempo-item.lt-item { display: grid; grid-template-columns: var(--lt-quem, 172px) minmax(0, 1fr); column-gap: 14px; align-items: stretch; min-height: 0; padding: 0; }
+.cu-tempo-item.lt-item::before { content: none; }
+.lt-quem { position: relative; display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: 9px; align-items: start; align-content: start; padding: 6px 0 10px; min-width: 0; }
+.lt-quem > .cu-bolinha { position: relative; z-index: 1; }
+/* o fio que liga as bolinhas do grupo */
+.lt-lista > li:not(:last-child) .lt-quem::before { content: ''; position: absolute; left: 11.5px; top: 30px; bottom: -6px; width: 1px; background: var(--regua); }
+.lt-nome-e-quando { display: flex; flex-direction: column; min-width: 0; }
+.lt-nome { display: block; min-width: 0; font: 600 12.5px/1.3 var(--sans); color: var(--tinta); overflow-wrap: anywhere; }
+.lt-nome-curto { display: none; }
+.lt-quem time { display: block; font: 500 11.5px/1.35 var(--sans); color: var(--tinta3); text-align: left; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lt-item.ultimo .lt-quem time { color: var(--ultra-tinta, var(--ultra)); }
+.lt-acao { display: flex; flex-direction: column; min-width: 0; padding: 7px 0 10px; font: 400 13.5px/1.4 var(--sans); color: var(--tinta); }
+.lt-acao .cu-tempo-texto { min-width: 0; overflow-wrap: anywhere; }
+.lt-acao .cu-tempo-texto .bolinha-estado { margin-right: 6px; transform: translateY(-1px); }
+.lt-acao .cu-tempo-acoes { margin-top: 2px; }
+/* o evento sem quem: o traço da bolinha */
+.cu-bolinha.lt-sem { background: var(--papel, var(--cartao)); box-shadow: inset 0 0 0 1px var(--regua); color: var(--tinta3); }
+:root[data-theme='dark'] .cu-bolinha.lt-sem { background: var(--papel, var(--cartao)); color: var(--tinta3); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .cu-bolinha.lt-sem { background: var(--papel, var(--cartao)); color: var(--tinta3); } }
+
+/* a automação do Trello: a bolinha menor (16 px), vazada, com o raio; o texto menor e cinza */
+.lt-mini { position: relative; z-index: 1; display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--papel, var(--cartao)); box-shadow: inset 0 0 0 1px var(--regua-forte); color: var(--tinta3); transition: box-shadow var(--rapido) var(--suave); }
+.lt-quem > .lt-mini { justify-self: center; margin-top: 3px; }
+.lt-item.automacao .lt-quem { padding-bottom: 6px; }
+.lt-item.automacao .lt-nome { font-weight: 500; font-size: 12px; color: var(--tinta3); }
+.lt-item.automacao .lt-acao { padding-top: 5px; padding-bottom: 6px; font-size: 12.5px; color: var(--tinta3); }
+.lt-mais { margin: 0; padding: 0; border: 0; border-bottom: 1px dashed var(--regua-forte); background: none; font: inherit; color: var(--tinta3); cursor: pointer; align-self: flex-start; }
+.lt-mais:hover { color: var(--tinta); border-bottom-color: var(--tinta2); }
+
+/* recolhida: só a última ação, no mesmo formato */
+.cu-resumo .lt-item .lt-quem, .cu-resumo .lt-item .lt-acao { padding-bottom: 4px; }
+.cu-resumo .lt-item { text-align: left; }
+
+/* a lateral da revisão é estreita: a coluna de quem encolhe e mostra o primeiro nome */
+.info-da-revisao .lt-lista, .info-da-revisao .cu-resumo .lt-item { --lt-quem: 118px; }
+.info-da-revisao .lt-item { column-gap: 10px; }
+.info-da-revisao .lt-acao { font-size: 13px; }
+.info-da-revisao .lt-nome-inteiro:has(+ .lt-nome-curto) { display: none; }
+.info-da-revisao .lt-nome-curto { display: inline; }
+/* a revisão: a Secao do card sem a coluna do rótulo (a lateral é estreita), e os grupos rolam por dentro (longe dos cantos) */
+.info-da-revisao .cu-tempo .cu-secao { grid-template-columns: minmax(0, 1fr); column-gap: 0; padding: 6px 0 0; }
+.info-da-revisao .cu-tempo .cu-rotulo { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+.info-da-revisao .lt-grupos { max-height: 420px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+
+@media (max-width: 600px) {
+  .lt-lista, .cu-resumo .lt-item { --lt-quem: 104px; }
+  .info-da-revisao .lt-lista, .info-da-revisao .cu-resumo .lt-item { --lt-quem: 104px; }
+  .lt-item { column-gap: 10px; }
+  .lt-acao { font-size: 14px; }
+  .lt-nome-inteiro:has(+ .lt-nome-curto) { display: none; }
+  .lt-nome-curto { display: inline; }
+  .lt-cab { min-height: 44px; }
+  .lt-pessoa { width: 44px; height: 44px; }
+  .lt-pessoa .cu-bolinha { width: 32px; height: 32px; font-size: 11.5px; }
+  .lt-pessoa.automacao .lt-mini { width: 22px; height: 22px; }
+  .lt-faixa { gap: 2px; }
+  .lt-mais { min-height: 32px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lt-cab, .lt-cab > svg, .lt-pessoa .cu-bolinha, .lt-mini { transition: none !important; }
+}

@@ -963,7 +963,12 @@ token vem da configuração (TRELLO_MEMBRO_DO_TOKEN) ou, sem ela, do próprio to
 eventos já gravados aparecem do mesmo jeito (os antigos, sem o app guardado, só pelo membro do token); vale na linha do
 tempo, nas Produções da API e no "marcada por" da janela do After. As ações
 repetidas da própria pessoa aparecem todas (voltar, desfazer e voltar de novo são três linhas), e o que só o Trello
-mandou, também. Qualquer pessoa logada lê (é o trabalho que a
+mandou, também. No card aberto e na revisão (#403), cada evento traz **quem fez** à parte da ação (null quando o
+evento não diz: "entrou na Entrada", "em produção", "prioridade alta") e a **etapa em que aconteceu**, tirada das
+mudanças de etapa: a mudança abre a etapa nova; antes da primeira mudança, a etapa de onde ela saiu; sem nenhuma, a de
+agora; o arquivar não abre etapa. Na revisão, o "chegou" e as versões do texto de antes do card ficam em **Na
+revisão**, e os de depois, na etapa do card naquela hora. A linha do tempo agrupa por etapa ou por data (a escolha de
+cada pessoa) e filtra por quem fez. Qualquer pessoa logada lê (é o trabalho que a
 equipe toda já vê no card do Trello), sem os ids do Trello; as Produções inteiras continuam só para administradores.
 _Evitar_: histórico (na tela), log, atividade. Não confundir com a linha do tempo das edições, no editor do roteiro
 (as versões dele).

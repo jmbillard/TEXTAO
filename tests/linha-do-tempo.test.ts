@@ -205,7 +205,7 @@ describe('a linha do tempo da revisão (#371)', () => {
     const chegou = em(26, 9, 0);
     expect(linhaDoTempoDaRevisao({ eventos: null, chegou }).map((i) => i.texto)).toEqual(['chegou']);
     expect(linhaDoTempoDaRevisao({ eventos: [], chegou }).map((i) => i.texto)).toEqual(['chegou']);
-    const comCard = linhaDoTempoDaRevisao({ eventos: [ev('designer-entrou', em(26, 10, 2), { depois: 'Rafael', quem: 'Rafael' })], chegou, doTexto: [{ quando: em(26, 9, 30), texto: 'Lia criou o texto', doPROMeiro: true }] });
+    const comCard = linhaDoTempoDaRevisao({ eventos: [ev('designer-entrou', em(26, 10, 2), { depois: 'Rafael', quem: 'Rafael' })], chegou, doTexto: [{ quando: em(26, 9, 30), texto: 'Lia criou o texto', quem: 'Lia', acao: 'criou o texto', doPROMeiro: true }] });
     expect(comCard.map((i) => i.texto)).toEqual(['Rafael pegou', 'Lia criou o texto', 'chegou']);
     expect(linhaDoTempoDaRevisao({ eventos: [], chegou: '' })).toEqual([]);
   });

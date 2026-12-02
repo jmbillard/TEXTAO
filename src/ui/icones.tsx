@@ -116,6 +116,9 @@ const D = {
   // a Textura do papel do perfil (#329): a folha com as fibras (Com) e a mesma folha lisa (Sem)
   papel: `${FOLHA} M8.5 11l1 .6 M12.5 12.5l1.2-.4 M9 16l.8.8 M14 17l1.1.2 M15.5 10.5h.01 M11.5 19h.01 M8.5 19h.01`,
   lisa: FOLHA,
+  // #403: a automação do Trello na linha do tempo (o raio) e o agrupar por etapa (o tronco com os galhos)
+  raio: 'M13.5 3L5.5 13.5h6L10.5 21l8-10.5h-6L13.5 3z',
+  etapas: 'M7 4v16 M7 6h4 M7 12h7 M7 18h10',
   mao: 'M10.3 10.5V5a1.5 1.5 0 0 1 3 0V9.5 M13.3 9V7.5a1.5 1.5 0 0 1 3 0v3 M16.3 9.5a1.5 1.5 0 0 1 3 0v4.5a6.5 6.5 0 0 1-6.5 6.5h-.6a6 6 0 0 1-4.7-2.3L4.9 14.5a1.5 1.5 0 0 1 2.3-1.9L10.3 15',
 } as const;
 

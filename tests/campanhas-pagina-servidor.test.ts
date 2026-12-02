@@ -334,4 +334,12 @@ describe('o Gantt e o pôster da campanha (#256)', () => {
     expect(bom.status).toBe(200);
     expect(((await bom.json()) as { preferencias: Record<string, unknown> }).preferencias['campanha.gantt']).toEqual({ escala: 'semana', agrupamento: 'pessoa' });
   });
+
+  it('o agrupamento da linha do tempo (#403) fica lembrado por pessoa: etapa ou data', async () => {
+    const { ana } = await preparado();
+    expect((await ana('/api/eu/preferencias', { method: 'PUT', body: JSON.stringify({ 'card.tempo.agrupar': 'mes' }) })).status).toBe(400);
+    const bom = await ana('/api/eu/preferencias', { method: 'PUT', body: JSON.stringify({ 'card.tempo.agrupar': 'data' }) });
+    expect(bom.status).toBe(200);
+    expect(((await bom.json()) as { preferencias: Record<string, unknown> }).preferencias['card.tempo.agrupar']).toBe('data');
+  });
 });
