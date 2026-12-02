@@ -1874,6 +1874,17 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
   }
 
   /**
+   * #418: o nome de quem fez uma ação do Trello fora da linha do tempo (a marca "mudou" da arte, o histórico do
+   * roteiro), pela mesma regra da autoria (`autoriaDosEventos`): o nome do cadastro casado pelo id do membro (#408), e o
+   * membro do token ou um app, "automação do Trello" (#399).
+   * @param quem { id, nome, app? } o membro da ação, como o Trello manda
+   */
+  function nomeDoAutorNoTrello(quem) {
+    if (!quem) return null;
+    return autoriaDosEventos([{ tipo: 'trello', depois: null, quando: '', quem: { id: String(quem.id ?? ''), nome: String(quem.nome ?? '') }, app: quem.app ?? null }], membroDoToken(), pessoasDoTrello())[0].nome;
+  }
+
+  /**
    * A Linha do tempo (#89) de uma Produção, pelo id dela ou pelo card (o card com mais de uma: a mais recente, como o
    * aviso). Só o que a leitura precisa, para qualquer pessoa logada: o estado de agora e os eventos em ordem, com o
    * nome de quem fez; sem os ids do Trello (o do membro e o da ação).
@@ -2262,6 +2273,7 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     checklistVisto,
     mudancaDeArte,
     marcarArtesMudadas,
+    nomeDoAutorNoTrello,
     artesMudadas,
     artesVistas,
     /** O texto do roteiro reescrito pelo PROMeiro (#340): as artes dele passam a ser as vistas, sem virar mudança. */

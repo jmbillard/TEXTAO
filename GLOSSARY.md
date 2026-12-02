@@ -964,7 +964,10 @@ evento só, e o PROMeiro e o Padeiro não são eco um do outro. A **autoria do T
 membro dono do token ou por uma automação (o Butler) nunca mostra o nome do dono; mostra quem fez de verdade, quando o
 PROMeiro sabe (a mesma ação, o tipo, o campo e o valor, gravada pelo PROMeiro ou pelo Padeiro até um minuto antes ou
 depois; o due do card é o prazo), ou, senão, "automação do Trello", e o evento leva a marca de **automação** (para a
-tela mostrar diferente). São dois sinais, e qualquer um basta: o **app** que fez a ação (o Trello diz, no appCreator,
+tela mostrar diferente). A ação do Trello de uma pessoa mostra o **nome do cadastro** dela (#408), casada pelo id do
+membro do Trello (o designer_ID da tabela designers), não o nome que o Trello manda; sem o id no cadastro, o do Trello.
+A mesma regra, uma só, vale na marca "mudou" da arte (no card, na revisão e no Hoje) e no histórico do roteiro
+reescrito pelo Trello (#418). São dois sinais, e qualquer um basta: o **app** que fez a ação (o Trello diz, no appCreator,
 quando foi o Butler ou outro app; o aviso e a recuperação guardam no evento) e o **membro dono do token**. O membro do
 token vem da configuração (TRELLO_MEMBRO_DO_TOKEN) ou, sem ela, do próprio token, na subida. A regra é da leitura: os
 eventos já gravados aparecem do mesmo jeito (os antigos, sem o app guardado, só pelo membro do token); vale na linha do
