@@ -614,7 +614,8 @@ async function apagarNoComputador(navegador, url) {
 async function principal() {
   const { criarAcervo } = await import(join(RAIZ, 'servidor', 'acervo.mjs'));
   const acervo = criarAcervo({ ...ENV_TRELLO, ...ACERVO_GRAVA }, { consultar, buscar: buscarNoTeable });
-  const s = await subir({ trello: { env: ENV_TRELLO, buscar, consultar }, acervo, env: { CADASTRO_ADMINS: LIA } });
+  // o aviso do Trello desligado de propósito (#375: ligado por padrão): os passos conferem que nada é lido do Trello
+  const s = await subir({ trello: { env: ENV_TRELLO, buscar, consultar }, acervo, env: { TRELLO_AVISO: '0', CADASTRO_ADMINS: LIA } });
   const navegador = await chromium.launch();
   try {
     for (const tema of ['light', 'dark']) await noComputador(navegador, s.url, tema);

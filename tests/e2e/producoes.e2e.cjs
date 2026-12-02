@@ -6341,7 +6341,9 @@ async function principal() {
   // passos arrumam as Produções direto no SQLite, e uma releitura que caísse no meio de um passo trazia de volta o que
   // estava no Teable falso, mais vezes quanto mais lenta a máquina (#183). A releitura tem os testes dela no Vitest; a
   // "releitura a cada minuto" conferida aqui é a da tela, pelo relógio do navegador
-  const s = await subir({ agendar: () => ({ unref() {} }), teable, pg: teable.abrirPg, trello, cadastros: (env, o) => criarCadastros(env, { ...o, buscar: teable }), env: { CADASTRO_ADMINS: CHEFE, ...TEABLE_FALSO, ...PG, ...listas, TRELLO_QUADRO: 'quadroE2e', ...CADASTRO_DAS_ATRACOES } });
+  // o aviso do Trello desligado de propósito (#375: ligado por padrão): os passos conferem que o servidor não pede nada
+  // ao Trello, e as Produções vêm do Teable falso
+  const s = await subir({ agendar: () => ({ unref() {} }), teable, pg: teable.abrirPg, trello, cadastros: (env, o) => criarCadastros(env, { ...o, buscar: teable }), env: { TRELLO_AVISO: '0', CADASTRO_ADMINS: CHEFE, ...TEABLE_FALSO, ...PG, ...listas, TRELLO_QUADRO: 'quadroE2e', ...CADASTRO_DAS_ATRACOES } });
   await s.app.pessoasProntas;
   // o Roteiro (fictício) enviado para o card da Festa diz a atração
   const em = new Date().toISOString();
@@ -6354,6 +6356,10 @@ async function principal() {
   // a arte: a versão guardada é a que o servidor tira dele, e abrir o roteiro (que grava de novo) não a muda (#252)
   s.db.prepare('UPDATE roteiros SET versoes_lidas = ? WHERE id = ?').run(JSON.stringify([{ codigo: 'A', rotulo: 'amanhã', conhecida: true }]), 'roteiro-festa-e2e');
   s.db.prepare("INSERT INTO envios (roteiro_id, estado, card_id, em) VALUES (?, 'ok', ?, ?)").run('roteiro-festa-e2e', card(2), em);
+  // o envio foi arrumado no banco depois da carga da subida: começar do zero (#375: o recarregar só roda com o
+  // PROMeiro vazio), para a carga ligar a Produção ao Roteiro pelo envio
+  await s.app.releituraPronta;
+  s.db.prepare('DELETE FROM producoes').run();
   const carga = await fetch(`${s.api}/producoes/recarregar`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': CHEFE } });
   assert.equal(carga.status, 200, 'a carga das Produções');
   await fetch(`${s.api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': LIA } });

@@ -15,7 +15,7 @@ import type { Andamento } from '../src/dados/armazenamento';
    também com o Teable fora, e o acervo dispara pela Produção. Ids, nomes e claquetes inventados. */
 
 const CHEFE = 'chefe@empresa.com';
-const ENV = { CADASTRO_ADMINS: CHEFE, ...TEABLE_FALSO, TEABLE_PG_URL: 'postgres://falso', TEABLE_PG_ESQUEMA: 'bseFalso' };
+const ENV = { TRELLO_AVISO: '0', CADASTRO_ADMINS: CHEFE, ...TEABLE_FALSO, TEABLE_PG_URL: 'postgres://falso', TEABLE_PG_ESQUEMA: 'bseFalso' };
 const NOMES = { ARTE_producao: 'arte_producao_pg' };
 const card = (n: number) => `c0ffee${String(n).padStart(18, '0')}`;
 const registro = (id: string, fields: Record<string, unknown>) => ({ id, fields });

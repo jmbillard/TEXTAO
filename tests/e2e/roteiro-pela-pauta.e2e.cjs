@@ -502,7 +502,8 @@ async function principal() {
   const s = await subir({ teable, pg: teable.abrirPg, trello, cadastros, env });
   const como = (email) => (caminho, init = {}) => fetch(`${s.api}${caminho}`, { ...init, headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': email, ...init.headers } });
   const chefe = como(CHEFE);
-  assert.equal((await chefe('/producoes/recarregar', { method: 'POST' })).status, 200, 'a carga das Produções');
+  // a carga das Produções: a da subida, com o PROMeiro vazio (#375: o recarregar só roda assim)
+  await s.app.releituraPronta;
   for (const email of [CHEFE, EVA]) await como(email)('/eu/tour', { method: 'POST' });
 
   // a chefe escreve, envia e continua escrevendo; a Produção da Sinfonia fica ligada à cópia do envio

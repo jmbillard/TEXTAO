@@ -201,6 +201,11 @@ h3.cfg-modal-rotulo { margin: 22px 0 6px; }
 .cfg-filmes-praca .cfg-editor-onde button:disabled { cursor: default; }
 .cfg-filmes-praca .cfg-editor-onde button:disabled:not([aria-checked='true']) { opacity: 0.6; }
 .cfg-nota { margin: 0; font: 400 13px var(--sans); color: var(--tinta3); }
+/* a carga das Produções (#375): o porquê de não carregar fica no texto, sem destaque na borda */
+.cfg-carga { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; min-width: 0; }
+.cfg-carga > p { margin: 0; overflow-wrap: anywhere; }
+.cfg-carga-porque { font: 400 13.5px/1.45 var(--sans); color: var(--tinta2); }
+.cfg-carga .cfg-falha { margin: 0; }
 .cfg-num { display: inline-flex; align-items: center; gap: 6px; color: var(--tinta2); font: 400 13px var(--sans); }
 .cfg-num input { height: 30px; width: 84px; border-radius: 8px; border: 1px solid var(--regua-forte); background: var(--papel); color: var(--tinta); font: 600 12.5px var(--mono); padding: 0 9px; }
 .cfg-num input:focus { outline: 0; border-color: var(--ultra); }
