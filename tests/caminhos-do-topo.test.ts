@@ -112,9 +112,21 @@ describe('os caminhos do topo', () => {
     await montar({ ...todos, atual: 'producoes' });
     act(() => raiz.unmount());
     raiz = createRoot(caixa);
-    await act(async () => raiz.render(createElement(CaminhosDoTopo, { ...todos, atual: 'pauta' })));
-    expect(abertos()).toEqual(['topo-producoes']);
-    await quadros(() => abertos()[0] === 'topo-pauta');
+    // #411: os quadros na mão. A troca espera dois quadros (o requestAnimationFrame do jsdom, de 16 em 16 ms); com a
+    // máquina carregada, o act levava mais que isso e os dois já tinham passado antes da primeira conferência
+    const quadrosNaFila: FrameRequestCallback[] = [];
+    const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((f) => quadrosNaFila.push(f));
+    const umQuadro = () => act(() => quadrosNaFila.splice(0).forEach((f) => f(performance.now())));
+    try {
+      await act(async () => raiz.render(createElement(CaminhosDoTopo, { ...todos, atual: 'pauta' })));
+      // o primeiro quadro pinta o caminho de antes aberto; o segundo troca
+      expect(abertos()).toEqual(['topo-producoes']);
+      umQuadro();
+      expect(abertos()).toEqual(['topo-producoes']);
+      umQuadro();
+    } finally {
+      raf.mockRestore();
+    }
     expect(abertos()).toEqual(['topo-pauta']);
     // #232: o ícone do aberto é o escolhido do seletor (o pulinho, a mesma peça da coluna da Configuração e das abas)
     expect([...caixa.querySelectorAll('nav a .icone-do-seletor[data-escolhido]')].map((e) => e.closest('a')!.classList[0])).toEqual(['topo-pauta']);

@@ -131,7 +131,10 @@ describe('corrigir as datas da fila (#47)', () => {
     expect(saida.join('\n')).toMatch(/recarregar/);
   });
 
-  it('roda pelo node, no banco da pasta DADOS', () => {
+  // #411: o comando de verdade, num processo novo, que carrega o servidor inteiro (app.mjs): 0,8 s com a máquina parada e
+  // até 4,7 s medidos com ela carregada (a rodada cheia do vitest com os e2e ao lado), colado nos 5 s de fábrica do
+  // vitest; falhava por tempo uma vez ou outra na rodada cheia. O prazo é o de um processo, não o de uma função
+  it('roda pelo node, no banco da pasta DADOS', { timeout: 30_000 }, () => {
     const r = spawnSync(process.execPath, ['--experimental-strip-types', 'servidor/corrigir-datas.mjs'], {
       env: { ...process.env, DADOS: pasta, REDIS_URL: '', NODE_NO_WARNINGS: '1' },
       encoding: 'utf8',
