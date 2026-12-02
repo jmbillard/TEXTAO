@@ -6,8 +6,9 @@
 // - o dia de hoje é montado e publicado pela API do Montar a pauta; a Pauta abre com ele (a sanfona, os turnos, o Rui
 //   com a Novela Sol), sem aviso de falha;
 // - "para escalar" (só para quem monta a pauta): as Produções sem dia (o Show da Tarde e a Festa da Vila), a mesma
-//   lista "Das Produções" do Montar, sem o "+"; a lupa do topo filtra; arrastar o Show para o bloco da Elis o põe na
-//   pauta publicada (e ele sai da lista); o "Pôr em…" (⇄) leva a Festa para o Rui;
+//   lista "Das Produções" do Montar, sem o "+"; a lupa do topo filtra; arrastar o Show para o bloco da Elis o põe só no
+//   rascunho (a publicação não muda): ele sai da lista e aparece no bloco "no rascunho", com a caixinha "No rascunho ·
+//   publique no Montar a pauta", cujo Desfazer o devolve; o "Pôr em…" (⇄) leva a Festa para o Rui;
 // - a Lia, que não monta a pauta, não vê o "para escalar";
 // - nada vaza, sem unha, sem check verde, a lupa no lugar de todas, a barra fora do canto; no celular, sem rolagem de lado.
 //
@@ -95,7 +96,7 @@ const unhas = (p) =>
 /** Os textos das claquetes do bloco de um editor no dia aberto. */
 const doEditor = (p, nome) => textos(p.locator(`.pauta-dia-aberto .pauta-turno-editor[data-editor="${nome}"] .pauta-texto`));
 
-async function noComputador(navegador, url) {
+async function noComputador(navegador, url, api) {
   const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: 'dark' });
   const lista = p.locator('.pauta-para-escalar');
   await lista.waitFor();
@@ -143,16 +144,43 @@ async function noComputador(navegador, url) {
   await p.mouse.up();
   await p.waitForFunction((show) => [...document.querySelectorAll('.pauta-turno-editor[data-editor="Elis Furtado"] .pauta-texto')].some((e) => e.textContent.includes(show)), SHOW);
   assert.deepEqual(await doEditor(p, 'Elis Furtado'), [SHOW], 'o Show com a Elis');
+  // só no rascunho (decisão do usuário): a marca "no rascunho" no bloco, no fundo tingido, sem unha
+  const levado = p.locator('.pauta-turno-editor[data-editor="Elis Furtado"] .pauta-item.no-rascunho');
+  assert.equal(await levado.count(), 1, 'o Show marcado no rascunho');
+  assert.match(await levado.locator('.pauta-no-rascunho').innerText(), /^no rascunho$/);
   await p.waitForFunction(() => document.querySelectorAll('.pauta-para-escalar .coluna-claquete').length === 1);
   assert.deepEqual(await textos(lista.locator('.coluna-claquete .mono')), [FESTA], 'o Show saiu do "para escalar"');
-  assert.equal(await p.locator('.pauta-para-escalar-aviso').count(), 0, 'publicado: sem aviso');
+  // a caixinha do desfazer: "No rascunho · publique no Montar a pauta", com o link para o Montar do dia
+  const caixinha = p.locator('.desfazer');
+  await caixinha.waitFor();
+  assert.match((await caixinha.locator('.desfazer-texto').innerText()).trim(), /^No rascunho · publique no Montar a pauta$/);
+  assert.equal(await caixinha.locator('.desfazer-texto a').getAttribute('href'), `#/pauta/montar/${hoje}`);
+  assert.deepEqual(await unhas(p), [], 'sem unha no rascunho');
+  assert.deepEqual(await checksVerdes(p), [], 'sem check verde no rascunho');
   await capturar(p, 'pauta-sem-teable-depois-escuro');
+  // a publicação não mudou: uma publicação só, e o dia fica "alterado"; quem não monta a pauta não vê o Show
+  const comoChefe = { headers: { 'cf-access-authenticated-user-email': CHEFE } };
+  const montado = await (await fetch(`${api}/montar-pauta?dia=${hoje}`, comoChefe)).json();
+  assert.equal(montado.historico.length, 1, 'nenhuma publicação nova');
+  assert.equal(montado.estado, 'alterado');
+  const daLia = await (await fetch(`${api}/pauta/dia?dia=${hoje}`, { headers: { 'cf-access-authenticated-user-email': LIA } })).json();
+  assert.ok(!daLia.linhas.some((l) => l.texto === SHOW), 'a Lia não vê o rascunho');
 
-  // o "Pôr em…" (⇄): a Festa vai para o Rui; a lista some quando fica vazia
+  // o Desfazer devolve o Show ao "para escalar", e ele sai do bloco da Elis
+  await caixinha.getByRole('button', { name: 'Desfazer' }).click();
+  await p.waitForFunction(() => document.querySelectorAll('.pauta-para-escalar .coluna-claquete').length === 2);
+  await p.waitForFunction(() => !document.querySelector('.pauta-turno-editor[data-editor="Elis Furtado"] .pauta-item'));
+  assert.deepEqual((await textos(lista.locator('.coluna-claquete .mono'))).sort(), [FESTA, SHOW].sort(), 'o Show voltou ao "para escalar"');
+  assert.equal((await (await fetch(`${api}/montar-pauta?dia=${hoje}`, comoChefe)).json()).estado, 'publicado', 'o rascunho voltou ao publicado');
+  await p.waitForTimeout(400);
+  await capturar(p, 'pauta-sem-teable-desfeito-escuro', false);
+
+  // o "Pôr em…" (⇄): a Festa vai para o Rui, também no rascunho
+  await p.waitForTimeout(900);
   await escolherNoBalao(lista.locator('.coluna-claquete', { hasText: FESTA }).locator('.mover-menu'), { label: 'Rui Teixeira' });
   await p.waitForFunction((festa) => [...document.querySelectorAll('.pauta-turno-editor[data-editor="Rui Teixeira"] .pauta-texto')].some((e) => e.textContent.includes(festa)), FESTA);
   assert.deepEqual(await doEditor(p, 'Rui Teixeira'), [NOVELA, FESTA], 'a Festa com o Rui');
-  await p.waitForFunction(() => !document.querySelector('.pauta-para-escalar'));
+  assert.equal(await p.locator('.pauta-turno-editor[data-editor="Rui Teixeira"] .pauta-item.no-rascunho').count(), 1, 'só a Festa no rascunho');
   assert.deepEqual(erros, [], 'sem erro na página');
   await ctx.close();
 }
@@ -187,7 +215,7 @@ async function principal() {
   try {
     await quemNaoMonta(navegador, s.url);
     await noCelular(navegador, s.url);
-    await noComputador(navegador, s.url);
+    await noComputador(navegador, s.url, s.api);
     console.log('a Pauta sem o Teable: tudo certo');
   } catch (e) {
     falhou = true;

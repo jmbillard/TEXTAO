@@ -50,7 +50,7 @@ async function subir({ env = ENV, db = abrirBanco(':memory:'), teable = null as 
   return { app, db, chefe: como(CHEFE), lia: como(LIA) };
 }
 
-type Linha = { id: string; dia: string; editor: string; tipo: string; texto: string; editada?: boolean; editando?: boolean; producoes?: { id: string }[] };
+type Linha = { id: string; dia: string; editor: string; tipo: string; texto: string; editada?: boolean; editando?: boolean; noRascunho?: boolean; producoes?: { id: string }[] };
 type Leitura = { linhas: Linha[]; editores: string[]; origem: string; dias?: string[] };
 const textos = (ls: Linha[]) => ls.map((l) => `${l.editor || '—'}: ${l.texto}`);
 
@@ -142,10 +142,12 @@ describe('a carga inicial da pauta do Teable (#424)', () => {
   });
 });
 
-/* "Para escalar" (#424): as Produções sem dia, só para quem monta a pauta; levar para o dia e o editor põe a claquete no
-   rascunho e, com o dia publicado, na publicação também (sem publicar o resto do rascunho). */
+/* "Para escalar" (#424): as Produções sem dia, só para quem monta a pauta. Levar para o dia e o editor põe a claquete só
+   no rascunho (decisão do usuário: a publicação, o histórico e o Teams não mudam); na Pauta, quem monta a pauta a vê no
+   bloco do editor com a marca "no rascunho", e quem não monta não vê. O desfazer a devolve ao "para escalar". */
 describe('"para escalar" na Pauta (#424)', () => {
   type ParaEscalar = { claquetes: { claquete: string; producoes: string[] }[] };
+  type Montado = { estado: string; historico: unknown[]; posicoes: { demandas: { id: string; texto: string }[] }[] };
   const montar = async (chefe: (c: string, i?: RequestInit) => Promise<Response>) => {
     await chefe(`/api/montar-pauta?dia=${AMANHA}`, { method: 'PUT', body: JSON.stringify({ posicoes: RASCUNHO }) });
     await chefe(`/api/montar-pauta/publicar?dia=${AMANHA}`, { method: 'POST' });
@@ -161,23 +163,41 @@ describe('"para escalar" na Pauta (#424)', () => {
     expect((await lia('/api/pauta/para-escalar')).status).toBe(403);
   });
 
-  it('levar para o dia e o editor põe a Produção na pauta publicada; ela sai do "para escalar"', async () => {
+  it('levar para o dia publicado grava só no rascunho: a publicação e o histórico ficam; a Pauta mostra "no rascunho" só a quem monta', async () => {
     const { db, chefe, lia } = await subir();
     porProducoes(db, [NOVELA, SHOW], { perto: hoje });
     await montar(chefe);
-    // o rascunho mexido depois de publicar não vai junto
-    await chefe(`/api/montar-pauta?dia=${AMANHA}`, { method: 'PUT', body: JSON.stringify({ posicoes: [RASCUNHO[0], { ...RASCUNHO[1], editor: 'Gil Moura' }] }) });
     const r = await chefe('/api/pauta/escalar', { method: 'POST', body: JSON.stringify({ claquete: SHOW, dia: AMANHA, editor: 'rui teixeira' }) });
     expect(r.status).toBe(200);
-    expect(await r.json()).toMatchObject({ ok: true, publicado: true, editor: 'Rui Teixeira', demanda: { texto: SHOW } });
-    const dia = (await (await lia(`/api/pauta/dia?dia=${AMANHA}`)).json()) as Leitura;
-    expect(textos(dia.linhas)).toEqual([`Rui Teixeira: ${NOVELA} (AH)`, `Rui Teixeira: ${SHOW}`]);
-    expect(dia.editores).not.toContain('Gil Moura');
-    expect(((await (await chefe('/api/pauta/para-escalar')).json()) as ParaEscalar).claquetes).toEqual([]);
-    // o rascunho também tem a claquete, e o dia continua "alterado" (a troca do editor não foi publicada)
-    const montado = (await (await chefe(`/api/montar-pauta?dia=${AMANHA}`)).json()) as { estado: string; posicoes: { demandas: { texto: string }[] }[] };
+    const levada = (await r.json()) as { demanda: { id: string; texto: string } };
+    expect(levada).toMatchObject({ ok: true, editor: 'Rui Teixeira', demanda: { texto: SHOW } });
+    expect(levada).not.toHaveProperty('publicado');
+    // o rascunho tem a claquete; a publicação não mudou (o dia fica "alterado", com uma publicação só)
+    const montado = (await (await chefe(`/api/montar-pauta?dia=${AMANHA}`)).json()) as Montado;
     expect(montado.posicoes[0].demandas.map((d) => d.texto)).toEqual([`${NOVELA} (AH)`, SHOW]);
     expect(montado.estado).toBe('alterado');
+    expect(montado.historico).toHaveLength(1);
+    // quem monta a pauta vê a claquete no bloco do Rui, marcada "no rascunho"; a Lia vê só o publicado
+    const doChefe = (await (await chefe(`/api/pauta/dia?dia=${AMANHA}`)).json()) as Leitura & { linhas: (Linha & { noRascunho?: boolean })[] };
+    expect(doChefe.linhas.map((l) => [l.editor, l.texto, !!l.noRascunho])).toEqual([
+      ['Rui Teixeira', `${NOVELA} (AH)`, false],
+      ['Rui Teixeira', SHOW, true],
+    ]);
+    expect(textos(((await (await lia(`/api/pauta/dia?dia=${AMANHA}`)).json()) as Leitura).linhas)).toEqual([`Rui Teixeira: ${NOVELA} (AH)`]);
+    // a semana também
+    const semana = (await (await chefe(`/api/pauta/semana?inicio=${AMANHA}`)).json()) as Leitura & { linhas: (Linha & { noRascunho?: boolean })[] };
+    expect(semana.linhas.filter((l) => l.noRascunho).map((l) => l.texto)).toEqual([SHOW]);
+    // ela saiu do "para escalar"
+    expect(((await (await chefe('/api/pauta/para-escalar')).json()) as ParaEscalar).claquetes).toEqual([]);
+
+    // o desfazer devolve a claquete ao "para escalar": sai do rascunho, e o dia volta a "publicado"
+    const desfeito = await chefe('/api/pauta/escalar/desfazer', { method: 'POST', body: JSON.stringify({ dia: AMANHA, demanda: levada.demanda.id }) });
+    expect(desfeito.status).toBe(200);
+    expect(((await (await chefe(`/api/montar-pauta?dia=${AMANHA}`)).json()) as Montado).estado).toBe('publicado');
+    expect(((await (await chefe('/api/pauta/para-escalar')).json()) as ParaEscalar).claquetes.map((c) => c.claquete)).toEqual([SHOW]);
+    // de novo não acha; quem não monta a pauta não desfaz
+    expect((await chefe('/api/pauta/escalar/desfazer', { method: 'POST', body: JSON.stringify({ dia: AMANHA, demanda: levada.demanda.id }) })).status).toBe(404);
+    expect((await lia('/api/pauta/escalar/desfazer', { method: 'POST', body: JSON.stringify({ dia: AMANHA, demanda: levada.demanda.id }) })).status).toBe(403);
   });
 
   it('o editor sem posição no dia é recusado; quem não monta a pauta não leva; a claquete sem Produção não entra', async () => {
@@ -190,12 +210,12 @@ describe('"para escalar" na Pauta (#424)', () => {
     expect((await chefe('/api/pauta/escalar', { method: 'POST', body: JSON.stringify({ claquete: SHOW, dia: 'ontem', editor: 'Rui Teixeira' }) })).status).toBe(400);
   });
 
-  it('no dia sem publicação, a claquete fica no rascunho (publicado: false)', async () => {
+  it('no dia sem publicação, a claquete fica no rascunho', async () => {
     const { db, chefe } = await subir();
     porProducoes(db, [SHOW], { perto: hoje });
     await chefe(`/api/montar-pauta?dia=${AMANHA}`, { method: 'PUT', body: JSON.stringify({ posicoes: RASCUNHO }) });
     const r = await chefe('/api/pauta/escalar', { method: 'POST', body: JSON.stringify({ claquete: SHOW, dia: AMANHA, editor: 'Elis Furtado' }) });
-    expect(await r.json()).toMatchObject({ ok: true, publicado: false });
+    expect(await r.json()).toMatchObject({ ok: true, editor: 'Elis Furtado' });
     expect(((await (await chefe('/api/pauta/para-escalar')).json()) as ParaEscalar).claquetes).toEqual([]);
   });
 });

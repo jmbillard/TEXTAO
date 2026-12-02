@@ -17,7 +17,8 @@ export interface TurnoNaSanfona {
 }
 
 const escrito = (t: Turno) => `${t.inicio}${t.fim ? `–${t.fim}` : ''}`;
-const claquetes = (c: ColunaDoDia) => c.itens.filter((l) => l.tipo === 'claquete').length;
+// a claquete só no rascunho (#424) não conta: a Conta é a do publicado
+const claquetes = (c: ColunaDoDia) => c.itens.filter((l) => l.tipo === 'claquete' && !l.noRascunho).length;
 
 const comparavel = (nome: string) => nome.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
 
@@ -74,7 +75,7 @@ export function comOsEscalados(colunas: readonly ColunaDoDia[], escala: readonly
 }
 
 /** As claquetes do dia (a Conta da sanfona): de todos os editores e, com `comSobra`, do que sobrou sem editor. */
-export const claquetesDoDia = (linhas: readonly LinhaDaPauta[], dia: string, comSobra: boolean) => linhas.filter((l) => l.dia === dia && l.tipo === 'claquete' && (comSobra || l.editor));
+export const claquetesDoDia = (linhas: readonly LinhaDaPauta[], dia: string, comSobra: boolean) => linhas.filter((l) => l.dia === dia && l.tipo === 'claquete' && !l.noRascunho && (comSobra || l.editor));
 
 /** Um designer no painel "Designers do dia" ('' é "sem designer") e as claquetes dele. */
 export interface DesignerDoDia {

@@ -1761,8 +1761,10 @@ A seção da Pauta da edição em que a Produção fica sem dia, até quem monta
 **Aprovação do roteiro**). Só quem monta a pauta a vê (#424): as Produções que entraram nos últimos 14 dias, sem as
 arquivadas, que nenhuma linha da pauta casa (o rascunho, o "Para distribuir", os dias publicados e a pauta lida), uma
 por claquete, com a mesma lista "Das Produções" do Montar a pauta. Arrastar (ou o "Pôr em…") para o bloco de um editor
-do dia aberto põe a claquete no fim da posição dele no rascunho e, com o dia publicado, na publicação também, sem
-publicar o resto do rascunho. Sem o Teable, os escalados do dia aberto sem nada aparecem vazios ("fila vazia") para
+do dia aberto põe a claquete no fim da posição dele, só no rascunho (decisão do usuário): a publicação, o histórico e
+o Teams não mudam. Quem monta a pauta a vê no bloco do editor, marcada "no rascunho" (fora da Conta), com a caixinha
+do desfazer "No rascunho · publique no Montar a pauta", que a devolve ao Para escalar; quem não monta vê só o
+publicado. Sem o Teable, os escalados do dia aberto sem nada aparecem vazios ("fila vazia") para
 receber.
 _Evitar_: sem dia, para distribuir, pendente
 

@@ -1374,6 +1374,7 @@ kbd {
 @keyframes desfazer-sai { to { opacity: 0; transform: translateY(6px); } }
 .desfazer b { font: 600 13px var(--mono); }
 .desfazer-texto { min-width: 0; overflow-wrap: anywhere; }
+.desfazer-texto a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .desfazer .desfazer-botao { flex: none; color: var(--papel); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .desfazer .desfazer-botao:disabled { opacity: 0.7; text-decoration: none; }
 .desfazer-fechar {
