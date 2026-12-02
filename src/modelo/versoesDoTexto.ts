@@ -10,16 +10,22 @@ export interface VersaoGuardada {
   criadoEm: string;
   por: { nome: string } | null;
   motivo: string;
+  /** #417: a cópia que o Enviar de um roteiro escrito no PROMeiro pôs na Fila (o servidor diz): a "criação" dela é o
+      texto escrito aqui, não um arquivo subido */
+  doEscrito?: boolean;
 }
 
 /** O que cada motivo guardado diz, depois do nome de quem fez. */
+/* #417 (decisão do usuário): a primeira versão do roteiro que chegou de um arquivo ou de um colado (o subido na Fila,
+   "criação"; o começado de fora na escrita, "começou do arquivo" e "começou do colado") é de quem subiu: quem escreveu é
+   o redator. Os motivos gravados não mudam; só a frase. */
 const DO_MOTIVO: Record<string, string> = {
-  criação: 'criou o texto',
+  criação: 'subiu o roteiro',
   edição: 'editou o texto',
   exportou: 'exportou o texto',
   começou: 'começou o texto',
-  'começou do arquivo': 'começou o texto pelo arquivo',
-  'começou do colado': 'começou o texto pelo colado',
+  'começou do arquivo': 'subiu o roteiro',
+  'começou do colado': 'subiu o roteiro',
   enviado: 'enviou o texto',
 };
 
@@ -32,7 +38,7 @@ export function fraseDaVersao(v: VersaoGuardada): string {
 /** Quem guardou a versão e a ação, à parte (#403: a bolinha e o nome à esquerda na linha do tempo). */
 export function quemEAcaoDaVersao(v: VersaoGuardada): { quem: string | null; acao: string } {
   const motivo = v.motivo.trim();
-  const acao = DO_MOTIVO[motivo] ?? (/^enviado:\s*/.test(motivo) ? `enviou o texto (${motivo.replace(/^enviado:\s*/, '')})` : motivo || 'guardou o texto');
+  const acao = motivo === 'criação' && v.doEscrito ? 'criou o texto' : DO_MOTIVO[motivo] ?? (/^enviado:\s*/.test(motivo) ? `enviou o texto (${motivo.replace(/^enviado:\s*/, '')})` : motivo || 'guardou o texto');
   const nome = v.por?.nome?.trim();
   return nome ? { quem: nome, acao } : { quem: null, acao: acao[0].toUpperCase() + acao.slice(1) };
 }

@@ -2113,6 +2113,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     filmeFoiAoAcervo: db.prepare('INSERT OR IGNORE INTO filmes_no_acervo (card, em) VALUES (?, ?)'),
     ignorar: db.prepare('INSERT OR REPLACE INTO keys_ignoradas (key, por, em) VALUES (?, ?, ?)'),
     designorar: db.prepare('DELETE FROM keys_ignoradas WHERE key = ?'),
+    escritoDe: db.prepare('SELECT escrito_de FROM roteiros WHERE id = ?'),
     um: db.prepare('SELECT id, dono_email, dono_nome, publico, meta, doc, n_artes, revisao, origem, escrito, escrito_de, criado_em, atualizado_em, revisado_email, ydoc IS NOT NULL AS tem_ydoc FROM roteiros WHERE id = ?'),
     // o Roteiro que começa a ser escrito no PROMeiro (#189): visível para a equipe e sendo escrito
     inserirEscrito: db.prepare(
@@ -2968,7 +2969,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       igual à anterior; a 201ª, a mais antiga, só serve de comparação para a seguinte). */
   function versoesDaLista(id) {
     const lidas = q.versoesComTexto.all(id).map((v) => ({ ...v, texto: textoGuardado(v.meta, v.doc) ?? `#${v.n}` }));
-    return semAsIguais(lidas).filter((v) => lidas.length <= 200 || v !== lidas[0]).reverse().map((v) => ({ n: v.n, criadoEm: v.criado_em, por: { nome: v.por_nome, email: v.por_email }, motivo: v.motivo }));
+    // #417: a cópia do Enviar de um escrito: a "criação" dela é o texto escrito no PROMeiro (a frase diz "criou o texto")
+    const doEscrito = !!q.escritoDe.get(id)?.escrito_de;
+    return semAsIguais(lidas).filter((v) => lidas.length <= 200 || v !== lidas[0]).reverse().map((v) => ({ n: v.n, criadoEm: v.criado_em, por: { nome: v.por_nome, email: v.por_email }, motivo: v.motivo, ...(doEscrito ? { doEscrito: true } : {}) }));
   }
   /** O texto corrido de uma versão guardada (o JSON da meta e do doc), o mesmo que o "ver" compara; null se não lê. */
   function textoGuardado(meta, doc) {

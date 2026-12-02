@@ -12,6 +12,7 @@ import { TEABLE_FALSO, teableFalso } from './fixtures/teable-falso.mjs';
 import { criarTrello } from '../servidor/trello.mjs';
 // @ts-expect-error módulo JS sem tipos
 import { criarCadastros } from '../servidor/cadastros.mjs';
+import { fraseDaVersao } from '../src/modelo/versoesDoTexto';
 
 const DIA = 86_400_000;
 const ha = (n: number) => new Date(Date.now() - n * DIA).toISOString();
@@ -84,6 +85,8 @@ describe('o texto do roteiro no card aberto (#408)', () => {
     expect(t.roteiro).toBe('rotFict');
     expect(JSON.stringify(t.doc)).toContain('SEGUNDA');
     expect(t.versoes.map((v: { n: number; motivo: string }) => [v.n, v.motivo])).toEqual([[2, 'exportou'], [1, 'criação']]);
+    // #417: o roteiro subido (não escrito no PROMeiro): a primeira versão é de quem subiu
+    expect(fraseDaVersao(t.versoes[1])).toMatch(/ subiu o roteiro$/);
     expect(t.mudadas).toEqual([expect.objectContaining({ arte: 'UM', antes: 'UNO', deOnde: 'lista' })]);
     // ler o texto no card não tira a marca "mudou" (só abrir a revisão tira)
     expect(JSON.parse(db.prepare('SELECT artes_mudadas FROM producoes WHERE id = ?').get(p).artes_mudadas)).toHaveLength(1);

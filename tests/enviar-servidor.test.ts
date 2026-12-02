@@ -11,6 +11,7 @@ import { criarCadastros } from '../servidor/cadastros.mjs';
 // @ts-expect-error módulo JS sem tipos
 import { abrirBanco, criarApp } from '../servidor/app.mjs';
 import { artesDoEnvio, exportar } from '../src/modelo/exportar';
+import { fraseDaVersao } from '../src/modelo/versoesDoTexto';
 import type { NoJSON, Roteiro } from '../src/modelo/tipos';
 
 const ENV = {
@@ -110,6 +111,12 @@ describe('o Enviar do Roteiro escrito no PROMeiro (#194)', () => {
     const versoes = await (await marina('/api/roteiros/escrito-envio-1/versoes')).json();
     expect(versoes[0]).toMatchObject({ n: 2, motivo: 'enviado: primeira versão', por: { nome: 'Marina Teles' } });
     expect((await (await marina('/api/roteiros/escrito-envio-1/versoes/2')).json()).meta.claquete).toBe('BRASA 21/11 (A)');
+    // #417: a "criação" da cópia é o texto escrito no PROMeiro: a lista marca, e a frase diz "criou o texto" (não "subiu")
+    const daCopia = await (await davi('/api/roteiros/envio-brasa-1/versoes')).json();
+    expect(daCopia.at(-1)).toMatchObject({ n: 1, motivo: 'criação', doEscrito: true });
+    expect(fraseDaVersao(daCopia.at(-1))).toBe('Marina Teles criou o texto');
+    // e o escrito mesmo não leva a marca
+    expect(versoes.every((v: { doEscrito?: boolean }) => v.doEscrito === undefined)).toBe(true);
 
     // a aba Enviados da lista de Roteiros
     const lista = await (await marina('/api/roteiros-escritos')).json();

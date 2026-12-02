@@ -8,11 +8,21 @@ const v = (motivo: string, nome: string | null = 'Lia') => ({ n: 1, criadoEm: '2
 describe('a frase da versão na linha do tempo', () => {
   it('quem e o quê, como o resto da linha do tempo', () => {
     expect(fraseDaVersao(v('edição', 'Jean'))).toBe('Jean editou o texto');
-    expect(fraseDaVersao(v('criação'))).toBe('Lia criou o texto');
+    expect(fraseDaVersao(v('criação'))).toBe('Lia subiu o roteiro');
     expect(fraseDaVersao(v('exportou'))).toBe('Lia exportou o texto');
     expect(fraseDaVersao(v('restaurou a versão 3'))).toBe('Lia restaurou a versão 3');
     expect(fraseDaVersao(v('mudou a arte no Trello: A → B', 'Trello'))).toBe('Trello mudou a arte no Trello: A → B');
     expect(fraseDaVersao(v('enviado'))).toBe('Lia enviou o texto');
+  });
+  it('#417: a primeira versão que veio de um arquivo ou de um colado é de quem subiu; a escrita no PROMeiro, de quem escreveu', () => {
+    // subido na Fila (o arquivo ou o colado lido na Entrada)
+    expect(fraseDaVersao(v('criação', 'Cris'))).toBe('Cris subiu o roteiro');
+    // começado de fora na escrita (o Novo roteiro aberto de um arquivo ou de um colado)
+    expect(fraseDaVersao(v('começou do arquivo', 'Cris'))).toBe('Cris subiu o roteiro');
+    expect(fraseDaVersao(v('começou do colado', 'Cris'))).toBe('Cris subiu o roteiro');
+    // escrito do zero no PROMeiro (o Novo roteiro), e a cópia que o Enviar dele pôs na Fila
+    expect(fraseDaVersao(v('começou', 'Bia'))).toBe('Bia começou o texto');
+    expect(fraseDaVersao({ ...v('criação', 'Bia'), doEscrito: true })).toBe('Bia criou o texto');
   });
   it('sem o nome, a frase começa em maiúscula', () => {
     expect(fraseDaVersao(v('edição', null))).toBe('Editou o texto');

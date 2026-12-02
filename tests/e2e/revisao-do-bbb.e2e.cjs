@@ -269,7 +269,7 @@ async function semProducao(navegador, s, { tema, celular }) {
   await p.waitForSelector('.texto u.arte[data-id="b9"]', { timeout: 45000 });
   await p.waitForFunction(() => /Na revisão/i.test(document.querySelector('.ir-status')?.textContent ?? ''), null, { timeout: 15000 });
   const info = p.locator('.info-da-revisao');
-  await info.locator('.cu-tempo-item', { hasText: 'criou o texto' }).first().waitFor({ state: 'attached', timeout: 15000 });
+  await info.locator('.cu-tempo-item', { hasText: 'subiu o roteiro' }).first().waitFor({ state: 'attached', timeout: 15000 });
   const frases = await info.locator('.cu-tempo-lista .cu-tempo-texto').allInnerTexts().catch(() => []);
   assert.ok((await info.locator('.cu-tempo-lista .cu-tempo-item', { hasText: 'chegou' }).count()) === 1, `${onde}: o "chegou" (${frases.join(' | ')})`);
   // #414: recolhida, como com a Produção

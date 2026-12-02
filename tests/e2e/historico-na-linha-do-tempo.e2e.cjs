@@ -102,7 +102,8 @@ async function naRevisao(navegador, s, { tema, celular }) {
   // #403: a linha do tempo nova (os grupos; as versões antes do card ficam em "Na revisão"); a frase inteira no data-card
   const tempo = p.locator('.info-da-revisao .lt-grupos');
   await tempo.locator('.cu-tempo-item[data-card$="|Lia Moraes exportou o texto"]').waitFor({ timeout: 15000 });
-  const criou = tempo.locator('.cu-tempo-item[data-card$="|Lia Moraes criou o texto"]');
+  // #417: o roteiro subido: a primeira versão é de quem subiu
+  const criou = tempo.locator('.cu-tempo-item[data-card$="|Lia Moraes subiu o roteiro"]');
   await criou.waitFor();
   const exportou = tempo.locator('.cu-tempo-item[data-card$="|Lia Moraes exportou o texto"]');
   assert.equal(await exportou.locator('.versao-ver').count(), 1, `${onde}: a mais recente tem o ver`);
