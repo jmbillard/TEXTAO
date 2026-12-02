@@ -29,7 +29,7 @@ import {
   atualizarMarca, dividirArte, extensoesDoRoteiro, limparMarcas, listarMarcas, marcaEm, marcarArte,
   marcarArte as marcarArteNoTexto, partesDaArte, prepararColagem, Reconhecimento, SoMarcas, Teclado, type MarcaNoDoc,
 } from '../editor/extensoes';
-import { alternarJaExiste, alvosDoTeclado, artesDoEnvio, artesUnicas, chavesQueExistem, complexidadeDaArte, complexidadeDoRoteiro, exportar, listaDeArtes, marcarComplexidade, NOME_DA_COMPLEXIDADE, pendencias, pendenciasDetalhadas, quantasAProduzir, remarcar, subirComplexidade, TEXTO_CONFIRMAR_DATA, type Complexidade, type Saida } from '../modelo/exportar';
+import { alternarJaExiste, alvosDoTeclado, artesDoEnvio, artesForaDoTextoDaRevisao, incluirForaDoTexto, tirarForaDoTexto, artesUnicas, chavesQueExistem, complexidadeDaArte, complexidadeDoRoteiro, exportar, listaDeArtes, marcarComplexidade, NOME_DA_COMPLEXIDADE, pendencias, pendenciasDetalhadas, quantasAProduzir, remarcar, subirComplexidade, TEXTO_CONFIRMAR_DATA, type Complexidade, type Saida } from '../modelo/exportar';
 import { agruparPorDia, claqueteParaMostrar, pedeRevisao, pendentes, proximoParaRevisar } from './fila';
 import { chaveDeArte } from '../modelo/diferencas';
 import {
@@ -65,7 +65,8 @@ import { BlocosDaDecupagem } from './DecupagemDoRoteiro';
 import { artesRecolhidas, escolhaDaFolha, funcaoDeQuemUsa, lembrarArtesRecolhidas, lembrarFolha } from '../dados/armazenamento';
 import type { FolhaDoRoteiro } from '../modelo/folhaDoRoteiro';
 import { FundoDasFolhas, SeletorDaFolha, useFolhasA4 } from './FolhasA4';
-import { TituloDoCard } from './pecasDoCard';
+import { MaisArte, TituloDoCard } from './pecasDoCard';
+import { EtiquetaForaDoTexto } from './ConversaDoCard';
 import { GrifoDaPrioridade } from './GrifoDaPrioridade';
 import { pracaNaRevisao } from '../modelo/pracaDaRevisao';
 import { useSugestoesDaRevisao, type RastroDaRevisao } from './sugestoesDaRevisao';
@@ -1007,8 +1008,15 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
     avisar(como === 'existe' ? `"${a.texto}" já existe: sai do checklist e, no envio, entra no acervo.` : como === 'fora' ? `"${a.texto}" não vai ser produzida.` : `"${a.texto}" volta para o checklist.`);
   };
   // a complexidade da arte: o clique no fogo sobe um nível; o card leva a maior das artes a produzir
-  const subirFogo = (a: (typeof artes)[number]) => mudarMeta(subirComplexidade(meta, chaveDeArte(a.texto)));
-  const complexidadeDoCard = useMemo(() => complexidadeDoRoteiro(meta, saida.artes.map((a) => chaveDeArte(a.texto))), [meta, saida]);
+  const subirFogo = (a: { texto: string }) => mudarMeta(subirComplexidade(meta, chaveDeArte(a.texto)));
+  // #372: as artes fora do texto (o "+ arte" da revisão antes do card: um QR Code, a proposta da arte), guardadas no
+  // roteiro até o envio criar o card
+  const foraDaRevisao = useMemo(() => artesForaDoTextoDaRevisao(saida, meta), [saida, meta]);
+  const incluirArteFora = (nome: string) => {
+    if (artes.some((a) => chaveDeArte(a.texto) === chaveDeArte(nome))) return avisar(`"${nome}" já está no texto.`);
+    mudarMeta(incluirForaDoTexto(meta, nome));
+  };
+  const complexidadeDoCard = useMemo(() => complexidadeDoRoteiro(meta, [...saida.artes.map((a) => chaveDeArte(a.texto)), ...foraDaRevisao.map(chaveDeArte)]), [meta, saida, foraDaRevisao]);
 
   // várias de uma vez: Shift+clique seleciona um trecho da lista, Ctrl/⌘+clique soma uma; a barra marca todas juntas
   const [selecionadas, setSelecionadas] = useState<string[]>([]);
@@ -1789,6 +1797,41 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
           }}
           </Vagas>
         )}
+        {/* #372: as artes fora do texto, depois das do texto, com a etiqueta; o × as tira (não vão ao card) */}
+        {!TIPOS_NA_LISTA && (
+          <Vagas itens={foraDaRevisao} chave={(n) => `fora:${chaveDeArte(n)}`}>
+            {(nome) => {
+              const cx = complexidadeDaArte(meta, chaveDeArte(nome));
+              const ordem = artes.length + foraDaRevisao.indexOf(nome) + 1;
+              return (
+                <li className="fora-do-texto" data-fora={nome}>
+                  <span className="arte-linha">
+                    {/* a bolinha só numera (a arte fora do texto não tem o "já existe" das do texto) */}
+                    <span className="b">
+                      <span className="num">{ordem}</span>
+                    </span>
+                    <span className="txt">
+                      <b>{nome}</b>
+                      <EtiquetaForaDoTexto className="pa-arte-mudou" />
+                    </span>
+                  </span>
+                  {!leitura && (
+                    <>
+                      <button className="cx" aria-label={`Complexidade ${NOME_DA_COMPLEXIDADE[cx]}`} title={`Complexidade: ${NOME_DA_COMPLEXIDADE[cx]} · clique sobe um nível (1, 2, 3)`} onClick={() => subirFogo({ texto: nome })}>
+                        <FogoComTroca n={cx} />
+                      </button>
+                      <span className="acoes-arte">
+                        <button className="tirar-arte" aria-label={`Tirar "${nome}"`} title="Tirar a arte (não vai ao card)" onClick={() => mudarMeta(tirarForaDoTexto(meta, nome))}>
+                          <Icone nome="fechar" tam={13} traco={2.2} />
+                        </button>
+                      </span>
+                    </>
+                  )}
+                </li>
+              );
+            }}
+          </Vagas>
+        )}
         {TIPOS_NA_LISTA && artes.map((a) => {
           const subtipo = normalizarSubtipo(a.attrs.subtipo);
           const esta = aberta === a.id;
@@ -1810,6 +1853,8 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
           );
         })}
       </ol>
+      {/* #372: o "+ arte" do card, para a arte fora do texto; quem mexe na lista da revisão inclui */}
+      {!leitura && !TIPOS_NA_LISTA && <MaisArte incluir={incluirArteFora} />}
     </>
   );
   const menuMais = (
@@ -1880,7 +1925,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
       recolhida={artesRecolhidasAgora}
       alternar={() => void lembrarArtesRecolhidas(!artesRecolhidas())}
       semProducao={
-        <ArtesQueRecolhem className={celular ? 'artes-celular' : ''} rotulo="Artes" bloco inert={travado} n={nAProduzir} extra={extraDasArtes} antes={celular ? undefined : pendenciasNoComputador || undefined}>
+        <ArtesQueRecolhem className={celular ? 'artes-celular' : ''} rotulo="Artes" bloco inert={travado} n={nAProduzir + foraDaRevisao.length} extra={extraDasArtes} antes={celular ? undefined : pendenciasNoComputador || undefined}>
           {listaDasArtes}
         </ArtesQueRecolhem>
       }

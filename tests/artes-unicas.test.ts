@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { artesDoEnvio, artesUnicas, exportar, pendencias, quantasAProduzir } from '../src/modelo/exportar';
+import { artesDoEnvio, artesForaDoTextoDaRevisao, artesParaOCard, artesUnicas, exportar, incluirForaDoTexto, pendencias, quantasAProduzir, tirarForaDoTexto } from '../src/modelo/exportar';
 import { metaVazia, type Meta, type NoJSON, type Roteiro } from '../src/modelo/tipos';
 // @ts-expect-error módulo JS sem tipos
 import { artesDaProducao, itensDoChecklist } from '../servidor/trello.mjs';
@@ -110,5 +110,36 @@ describe('as artes a produzir (o "N artes" da fila, da agenda e do editor)', () 
     expect(checklist).toEqual(['HOJE (RDP)', 'HOJE (CRT)', 'IZA', 'ELIANA (AO VIVO)']);
     expect(artesDaProducao(checklist.join(' | '))).toBe(quantasAProduzir(s, r.meta));
     expect(quantasAProduzir(s, r.meta)).toBe(3);
+  });
+});
+
+describe('#372: a arte fora do texto na revisão sem Produção (o "+ arte" antes do card)', () => {
+  const QR = 'QR CODE EXEMPLO.COM';
+  it('incluída, fica guardada na revisão e vai junto quando o card for criado, sem tipo e como arte a produzir', () => {
+    const r = roteiro(['HOJE', 'PAREDAO'], incluirForaDoTexto({}, QR));
+    const s = exportar(r);
+    expect(artesForaDoTextoDaRevisao(s, r.meta)).toEqual([QR]);
+    expect(artesParaOCard(s, r.meta).map((a) => [a.texto, a.existe])).toEqual([
+      ['HOJE', false],
+      ['PAREDAO', false],
+      [QR, false],
+    ]);
+    // o "N no texto" continua sendo só o texto
+    expect(quantasAProduzir(s, r.meta)).toBe(2);
+    expect(artesDoEnvio(s, r.meta)).toHaveLength(2);
+    expect(itensDoChecklist(artesParaOCard(s, r.meta))).toEqual(['HOJE', 'PAREDAO', QR]);
+  });
+
+  it('a mesma não entra duas vezes; a que o texto já tem não entra; tirar a devolve', () => {
+    expect(incluirForaDoTexto(incluirForaDoTexto({}, QR), 'qr code exemplo.com')).toEqual({ artesForaDoTexto: [QR] });
+    const r = roteiro(['HOJE'], incluirForaDoTexto({}, QR));
+    expect(tirarForaDoTexto(r.meta, QR)).toEqual({ artesForaDoTexto: [] });
+  });
+
+  it('marcada no texto depois, deixa de ser fora do texto e vai ao card uma vez só', () => {
+    const r = roteiro(['HOJE', QR], incluirForaDoTexto({}, QR));
+    const s = exportar(r);
+    expect(artesForaDoTextoDaRevisao(s, r.meta)).toEqual([]);
+    expect(artesParaOCard(s, r.meta).map((a) => a.texto)).toEqual(['HOJE', QR]);
   });
 });

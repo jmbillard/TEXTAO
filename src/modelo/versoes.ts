@@ -39,7 +39,7 @@ export function herdarTipos(novo: NoJSON, anterior: NoJSON): { doc: NoJSON; herd
   return { doc: copiar(novo), herdadas };
 }
 
-type Marcas = Pick<Meta, 'jaExiste' | 'naoProduzir' | 'produzir' | 'complexidade'>;
+type Marcas = Pick<Meta, 'jaExiste' | 'naoProduzir' | 'produzir' | 'complexidade' | 'artesForaDoTexto'>;
 
 /** As marcas da revisão (já existe, não produzir, produzir e a complexidade), pela chave da arte: as da anterior passam
  *  para as artes que continuam na nova, menos onde a nova já tem a sua. */
@@ -59,6 +59,12 @@ function herdarMarcas(nova: Roteiro, anterior: Roteiro): Marcas {
     naoProduzir: juntar(n.naoProduzir, a.naoProduzir),
     produzir: juntar(n.produzir, a.produzir),
     complexidade: Object.keys(complexidade).length ? complexidade : undefined,
+    // #372: as artes fora do texto incluídas na revisão da anterior (antes do card) continuam na nova
+    artesForaDoTexto: (() => {
+      const todas = [...(n.artesForaDoTexto ?? []), ...(a.artesForaDoTexto ?? [])];
+      const unicas = todas.filter((x, i) => todas.findIndex((y) => chaveDeArte(y) === chaveDeArte(x)) === i);
+      return unicas.length ? unicas : undefined;
+    })(),
   };
 }
 

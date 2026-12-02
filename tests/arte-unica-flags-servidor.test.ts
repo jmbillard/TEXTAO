@@ -499,3 +499,57 @@ describe('a origem certa e os ajustes do #369 (#371)', () => {
     expect(ROT).toBeTruthy();
   });
 });
+
+type ArteComFora = { nome: string; itens?: string[]; soNoCard?: boolean };
+describe('#372: o "+ arte" para a arte fora do texto (QR Code, a proposta da arte)', () => {
+  const QR = 'QR CODE EXEMPLO.COM';
+  const fora = async (aberta: () => Promise<Aberta>) => ((await aberta()).artesDoCard as ArteComFora[]).map((a) => [a.nome, !!a.soNoCard]);
+
+  it('incluída: vai ao card, ao checklist do Trello e ao Teable, com "fora do texto", e não conta como alteração', async () => {
+    const { aberta, naArte, trello, teable } = await preparado({ noTrello: 'PRIMEIRA', noTeable: 'PRIMEIRA', primeira: 'PRIMEIRA' });
+    expect(await fora(aberta)).toEqual([
+      ['PRIMEIRA', false],
+      ['PAREDAO', false],
+    ]);
+    await naArte({ arte: QR, acao: 'incluir' });
+    expect(await fora(aberta)).toEqual([
+      ['PRIMEIRA', false],
+      ['PAREDAO', false],
+      [QR, true],
+    ]);
+    expect(trello.itens.map((i) => i.name)).toEqual(['PRIMEIRA', 'PAREDAO', QR]);
+    expect(teable.fields).toMatchObject({ artes: `PRIMEIRA | PAREDAO | ${QR}`, artes_quantidade: 3 });
+    // não é alteração: sem o prefixo, na lista do pedido, e sem a etiqueta automática "Alteração"
+    const a = await aberta();
+    expect(a.eventos.filter((e) => e.tipo === 'arte-incluida').map((e) => e.depois)).toEqual([QR]);
+    expect(a.eventos.some((e) => e.tipo === 'etiqueta')).toBe(false);
+  });
+
+  it('sobrevive à releitura e ao reenvio (V2), sem a pergunta "saiu do texto"; marcada no texto, a etiqueta sai', async () => {
+    const { aberta, naArte, revisar, roteiroDaProducao, enviar, enviarDaRevisao } = await preparado({ noTrello: 'PRIMEIRA', noTeable: 'PRIMEIRA', primeira: 'PRIMEIRA', escrito: true });
+    await aberta();
+    await naArte({ arte: QR, acao: 'incluir' });
+    // a releitura: a revisão muda uma arte do texto
+    await revisar(roteiroDaProducao(), docCom('PRIMEIRA VEZ'));
+    let a = await aberta();
+    expect(a.artesDoCard.map((x) => x.nome)).toEqual(['PRIMEIRA VEZ', 'PAREDAO', QR]);
+    expect(a.foraDoTexto).toEqual([]);
+    // o reenvio (V2), enviado pela revisão ao card que já existe
+    await enviar(docCom('PRIMEIRA VEZ'), 'envio372b', false);
+    await enviarDaRevisao('envio372b');
+    a = await aberta();
+    expect(await fora(aberta)).toEqual([
+      ['PRIMEIRA VEZ', false],
+      ['PAREDAO', false],
+      [QR, true],
+    ]);
+    expect(a.foraDoTexto).toEqual([]);
+    // marcada no texto, a etiqueta sai (e a arte não entra de novo)
+    await revisar(roteiroDaProducao(), { type: 'doc', content: [...docCom('PRIMEIRA VEZ').content!, P([QR, 'a3'])] });
+    expect(await fora(aberta)).toEqual([
+      ['PRIMEIRA VEZ', false],
+      ['PAREDAO', false],
+      [QR, false],
+    ]);
+  });
+});

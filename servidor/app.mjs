@@ -17,6 +17,7 @@ import { abrirPg, criarPauta } from './pauta.mjs';
 import { criarCorrecoes, GRUPOS as GRUPOS_DAS_CORRECOES, TIPO_DA_PAUTA, propostasParaAplicar } from './correcoes.mjs';
 import { criarRegistroDeCorrecoes, idsParaDesfazer } from './registro-de-correcoes.mjs';
 import { casaComOTermo, termoDaBusca } from '../src/modelo/correcaoDeGrafia.ts';
+import { artesForaDoTexto } from '../src/modelo/checklistDoCard.ts';
 import { criarAtracoesParecidas, idsDoGrupo } from './atracoes-parecidas.mjs';
 import { criarJuntarAtracoes, TIPO_DAS_ATRACOES } from './juntar-atracoes.mjs';
 import { casaComAProducao, claquetesParaEscolher, codigoDasVersoes, colunasDoDia, cruzarComAProducao, linhaDaPauta, diaEmSaoPaulo, diaOuHoje, diasDaSemana, diaVizinho, ehChaveDaPauta, ehDaPessoa, recadoDoDia, ehFiltroDaPauta, filtrarAPauta, ordemDosEditores, recusaDaPreferenciaDaPauta, resumoDaPauta, segundaDaSemana, soAsQueCasam, tipoDaLinha } from '../src/modelo/pauta.ts';
@@ -54,7 +55,7 @@ import { ehSessaoDaTarde } from './exibicao.mjs';
 // a chave da claquete é a do navegador (a mesma da "versão nova" na fila): o módulo é lido pelo Node sem os tipos
 import { chaveDaClaquete } from '../src/modelo/vocabularios.ts';
 import { MARCA_TODAS, pracasDaConfiguracao, pracasDoTrello, pracasParaONavegador, pracasRegistradas, semPracaNoComeco, semPracaNoFim } from '../src/modelo/pracas.ts';
-import { acertarNArtesUmaVez, artesComOEstado, contarArtes, espalhadasDoTexto, fogoNoNivel, versoesLidas } from './artes.mjs';
+import { acertarNArtesUmaVez, artesComOEstado, contarArtes, espalhadasDoTexto, fogoNoNivel, itensDoTexto, versoesLidas } from './artes.mjs';
 import { completarAsPracasSemOpcao, conferirSecaoPracas, criarOpcoesDasNovas, lerOQuadro, lerQuadro, lerSecaoPracas, mudancasDaSecao, pracasSalvas, secaoDoPedido } from './configuracao-pracas.mjs';
 import { criarPessoas } from './configuracao-pessoas.mjs';
 import { TIPOS_COM_EMAIL, criarLigacaoDePessoas } from './ligacao-de-pessoas.mjs';
@@ -2381,6 +2382,26 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const m = marcas.find((x) => chaveDeArte(x.arte) === chaveDeArte(a.nome) || (a.itens ?? []).some((i) => chaveDeArte(i) === chaveDeArte(x.arte)));
       return m ? { ...a, mudou: { deOnde: m.deOnde, quem: m.quem ?? null, quando: m.quando, antes: m.antes } } : a;
     });
+  }
+  /**
+   * #372: a arte do pedido que não está no texto do roteiro ligado (a incluída pelo "+ arte" da revisão ou do card: um
+   * QR Code, a proposta da arte) leva `soNoCard`, a etiqueta "fora do texto". A regra é a do card que acha a arte do
+   * texto (`artesForaDoTexto`: o nome, o que ela já teve, a mais parecida); a arte de vários tipos, pelos itens dela.
+   * Sem roteiro (o card criado à mão no Trello), a lista é a fonte: nenhuma etiqueta. As alterações não entram.
+   */
+  function comOForaDoTexto(id, artes) {
+    const texto = producoes.textoDe(id, { comHerdado: true });
+    if (!texto) return artes;
+    let fora;
+    try {
+      const doPedido = artes.filter((a) => !ehAlteracao(a.nome)).flatMap((a) => (a.itens?.length ? a.itens : [a.nome]));
+      fora = new Set(artesForaDoTexto(itensDoTexto(texto.meta, texto.doc), doPedido, producoes.nomesDasArtes(id).antigos ?? {}));
+    } catch (e) {
+      console.warn(`[producoes] não li as artes do texto de ${id}: ${e instanceof Error ? e.message : e}`);
+      return artes;
+    }
+    if (!fora.size) return artes;
+    return artes.map((a) => (!ehAlteracao(a.nome) && (a.itens?.length ? a.itens : [a.nome]).every((i) => fora.has(i)) ? { ...a, soNoCard: true } : a));
   }
   /** Copia os metadados para o documento compartilhado do roteiro (na memória, se a sala estiver aberta, ou no banco). */
   /**
@@ -7494,7 +7515,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         const daPauta = producoes.naPauta('').find((p) => p.id === id);
         return daPauta?.escrito || daPauta?.roteiro ? { ler: { ...(daPauta.escrito ? { escrito: daPauta.escrito } : {}), ...(daPauta.roteiro ? { roteiro: daPauta.roteiro } : {}) } } : {};
       })(),
-      artesDoCard: comAMarca(id, (j?.artes ?? []).map((a) => ({ nome: a.nome, itens: a.itens, feita: a.feita, fogo: fogo(a) }))),
+      // #372: com a etiqueta "fora do texto" na arte que não está no texto do roteiro
+      artesDoCard: comOForaDoTexto(id, comAMarca(id, (j?.artes ?? []).map((a) => ({ nome: a.nome, itens: a.itens, feita: a.feita, fogo: fogo(a) })))),
       // as artes que saíram do texto do roteiro e esperam a confirmação para sair do card (#255)
       foraDoTexto: producoes.foraDoTexto(id),
       // #347: as artes do texto que não casaram sozinhas com nenhuma do card: "qual arte é esta?"
