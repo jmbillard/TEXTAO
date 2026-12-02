@@ -24,7 +24,9 @@ const resposta = (status, dados) => ({ ok: status < 400, status, json: async () 
  *   opcoes.registros { [tabela]: [{ id, fields, lastModifiedTime? }] } as linhas (o array é o mesmo: o teste vê o que foi
  *   gravado); opcoes.esquemas { [tabela]: esquema } o esquema do dbTableName, quando não é o da base (uma tabela que
  *   não é da base do PROMeiro); opcoes.campos { [tabela]: [{ name, type, ligaA? }] } os campos a mais da tabela (o link
- *   dos designers na produção da arte, #176: `ligaA` é a tabela a que o link liga, pelo nome do PROMeiro)
+ *   dos designers na produção da arte, #176: `ligaA` é a tabela a que o link liga, pelo nome do PROMeiro; `isComputed`, o
+ *   campo calculado); opcoes.formulas { [tabela]: { [coluna]: expressão com os campos pelo nome } } as colunas que são
+ *   fórmulas (#432: a cópia não grava nelas)
  * @returns fetch, com `.estado` (`fora = true` derruba o Teable; `pedidos` guarda o que foi pedido; `falhar`, quando
  *   dado, responde 500 ao pedido em que devolve true), `.consultar` e
  *   `.abrirPg` (o Postgres do Teable: o SELECT de uma tabela da base devolve as linhas dela, com o "__id", sem olhar o
@@ -123,8 +125,15 @@ export function teableFalso(nomes, opcoes = {}) {
           const t = TABELAS_DO_TEABLE.find((x) => x.nome === nome);
           const faltam = base.faltando?.[nome] ?? [];
           const colunas = [...new Set([...(t?.api ?? []), ...(t?.pg ?? [])])].filter((c) => !faltam.includes(c));
-          const aMais = (opcoes.campos?.[nome] ?? []).map((c, i) => ({ id: `fldMais${i}`, name: c.name, dbFieldName: c.dbFieldName ?? c.name, type: c.type, ...(c.ligaA ? { options: { foreignTableId: idDe(b, c.ligaA) } } : {}) }));
-          return resposta(200, [...colunas.map((c, i) => ({ id: `fld${i}`, name: c, dbFieldName: c, type: c === 'poster' ? 'attachment' : 'singleLineText' })), ...aMais]);
+          const aMais = (opcoes.campos?.[nome] ?? []).map((c, i) => ({ id: `fldMais${i}`, name: c.name, dbFieldName: c.dbFieldName ?? c.name, type: c.type, ...(c.isComputed ? { isComputed: true } : {}), ...(c.ligaA ? { options: { foreignTableId: idDe(b, c.ligaA) } } : {}) }));
+          // as fórmulas (#432): a coluna vira calculada, com a expressão citando os campos pelo id ({projeto} → {fld5})
+          const formulas = opcoes.formulas?.[nome] ?? {};
+          const idDaColuna = (n) => `fld${colunas.indexOf(n)}`;
+          const comoCampo = (c, i) =>
+            c in formulas
+              ? { id: `fld${i}`, name: c, dbFieldName: c, type: 'formula', isComputed: true, options: { expression: formulas[c].replace(/\{(\w+)\}/g, (_, n) => `{${idDaColuna(n)}}`) } }
+              : { id: `fld${i}`, name: c, dbFieldName: c, type: c === 'poster' ? 'attachment' : 'singleLineText' };
+          return resposta(200, [...colunas.map(comoCampo), ...aMais]);
         }
       return resposta(404, {});
     }
