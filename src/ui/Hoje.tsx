@@ -14,6 +14,7 @@ import { diaComASemana, diaEscrito, hojeEmSaoPaulo } from '../modelo/prazo';
 import { ROTULO_DA_ETAPA_NA_PAUTA } from '../modelo/pauta';
 import { categoriaDaAtracao } from '../modelo/vocabularios';
 import type { CardDaProducao } from '../modelo/producoesPorPraca';
+import { criarMudancasNaHora } from '../modelo/mudancasNaHora';
 import { BotoesDaEtapa, CardDaTela, VoceNasProducoes, lidaParaAbrir, useEtapaDoCard } from './Producoes';
 import { PrazoNaTela, useDefinirPrazo } from './PrazoDaProducao';
 import { ProducaoAberta } from './ProducaoAberta';
@@ -641,13 +642,19 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
   const roteiros = lido?.roteiros ?? null;
   const reler = useRef<() => void>(() => {});
   useRelerQuandoMudar(useCallback(() => reler.current(), []));
+  // #411: as mudanças feitas na hora vão por cima da releitura que ainda não as traz (a mesma peça das Produções)
+  const mudancasNaHora = useRef(criarMudancasNaHora<CardDaProducao>());
+  const porNaTela = useRef<(c: CardDaProducao) => void>(() => {});
   useEffect(() => {
     if (!temBlocos) return;
     let vivo = true;
-    const ler = (primeira: boolean) =>
-      lerHoje().then(
+    const ler = (primeira: boolean) => {
+      const vez = mudancasNaHora.current.comecarLeitura();
+      return lerHoje().then(
         (d) => {
           if (!vivo) return;
+          const porCima = mudancasNaHora.current.porCima(vez);
+          if (!porCima) return;
           setLido(d);
           setCards({ meus: d.meus, chegou: d.chegou });
           setExtras(d.extras);
@@ -655,10 +662,12 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
           setMudou(new Set(d.mudou ?? []));
           setErro('');
           setHoje(hojeEmSaoPaulo());
+          porCima.forEach((c) => porNaTela.current(c));
         },
         // na releitura, o erro não apaga os blocos que já estão à vista
         (e) => vivo && primeira && setErro(e instanceof Error ? e.message : 'Não deu para ler o Hoje.'),
       );
+    };
     void ler(true);
     reler.current = () => void ler(false);
     // como as Produções: a cada minuto com a aba à vista, e de novo quando a aba volta à vista
@@ -677,14 +686,18 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
   const releituraDaCoordenacao = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => clearTimeout(releituraDaCoordenacao.current ?? undefined), []);
   /** O card que mudou (a etapa, o card aberto, o prazo) vai para o bloco certo, na hora. */
+  porNaTela.current = (c: CardDaProducao) => {
+    if (designer) setCards((h) => comOCardNoHoje(h, c, designer));
+    setPauta((p) => comOCardNaPauta(p, c));
+    // no Panorama, o card inteiro muda no lugar (o prazo, a etapa) até a releitura
+    setLido((l) => (l?.panorama ? { ...l, panorama: { ...l.panorama, atrasadas: l.panorama.atrasadas.map((a) => (a.card.id === c.id ? { ...a, card: c } : a)) } } : l));
+    // em Hoje na edição (#275), também
+    setLido((l) => (l?.edicao ? { ...l, edicao: { ...l.edicao, atrasadas: l.edicao.atrasadas.map((a) => (a.card.id === c.id ? { ...a, card: c } : a)) } } : l));
+  };
   const aplicar = useCallback(
-    (c: CardDaProducao) => {
-      if (designer) setCards((h) => comOCardNoHoje(h, c, designer));
-      setPauta((p) => comOCardNaPauta(p, c));
-      // no Panorama, o card inteiro muda no lugar (o prazo, a etapa) até a releitura
-      setLido((l) => (l?.panorama ? { ...l, panorama: { ...l.panorama, atrasadas: l.panorama.atrasadas.map((a) => (a.card.id === c.id ? { ...a, card: c } : a)) } } : l));
-      // em Hoje na edição (#275), também
-      setLido((l) => (l?.edicao ? { ...l, edicao: { ...l.edicao, atrasadas: l.edicao.atrasadas.map((a) => (a.card.id === c.id ? { ...a, card: c } : a)) } } : l));
+    (c: CardDaProducao, aCaminho = false) => {
+      mudancasNaHora.current.mudou(c, aCaminho);
+      porNaTela.current(c);
       if (coordena) {
         clearTimeout(releituraDaCoordenacao.current ?? undefined);
         releituraDaCoordenacao.current = setTimeout(() => reler.current(), 800);
