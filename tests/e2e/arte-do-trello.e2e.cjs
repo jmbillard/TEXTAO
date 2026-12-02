@@ -274,7 +274,8 @@ async function principal() {
     // #364: a Carla (que não é do card) abre a revisão: vê a marca, mas ela fica no card
     {
       const { ctx, p } = await entrar(navegador, s.url, CARLA, `#/r/${ROT}`, { colorScheme: 'light' });
-      await p.locator('.texto .arte-mudou-no-texto').first().waitFor({ timeout: 15000 });
+      // #391: no texto, a troca é o riscado (com de onde e quem no title), sem a marca "mudou" no meio da frase
+      await p.locator('.texto del.arte-antes-no-texto[data-de-onde="trello"]').first().waitFor({ timeout: 15000 });
       await p.waitForTimeout(800);
       await ctx.close();
       assert.ok((await aberta()).artesDoCard.some((a) => a.mudou), 'quem não é do card vê a marca, e ela fica');
@@ -283,13 +284,12 @@ async function principal() {
     // a Dora abre a revisão: a etiqueta depois da arte no texto e na lista das artes; a marca sai do card
     {
       const { ctx, p, erros } = await entrar(navegador, s.url, DORA, `#/r/${ROT}`, { colorScheme: 'light' });
-      const noTexto = p.locator('.texto .arte-mudou-no-texto').first();
-      await noTexto.waitFor({ timeout: 15000 });
-      assert.equal(await noTexto.innerText(), 'mudou', 'a etiqueta depois da arte no texto');
-      await mesmaDoHoje(noTexto, 'o texto da revisão');
-      assert.match(await noTexto.getAttribute('title'), /^Juliana Ficticia mudou no Trello em .* · antes: AO VIVO HOJE$/);
-      // #371: o nome de antes riscado logo antes do novo (a mesma peça do riscado das sugestões), fora do texto
+      // #371: o nome de antes riscado logo antes do novo (a mesma peça do riscado das sugestões), fora do texto; #391: a
+      // marca "mudou" no meio do texto virou o title do riscado
       const riscado = p.locator('.texto del.troca-riscada.arte-antes-no-texto').first();
+      await riscado.waitFor({ timeout: 15000 });
+      assert.match(await riscado.getAttribute('title'), /^Juliana Ficticia mudou no Trello em .* · antes: AO VIVO HOJE$/);
+      assert.equal(await p.locator('.texto .arte-mudou-no-texto, .texto .prod-mudou').count(), 0, '#391: sem a marca "mudou" no meio do texto');
       assert.equal(await riscado.innerText(), 'AO VIVO HOJE', 'o nome de antes riscado');
       assert.equal(await riscado.evaluate((d) => d.nextElementSibling?.matches('u.arte') && d.nextElementSibling.textContent), 'AO VIVO HOJE NA TV', 'o novo ao lado');
       assert.match(await riscado.evaluate((d) => getComputedStyle(d).textDecorationLine), /line-through/);
@@ -314,7 +314,8 @@ async function principal() {
       assert.equal((await aberta()).artesDoCard.find((a) => a.nome === 'PAREDAO AO VIVO')?.mudou, undefined, 'a lista da revisão não marca');
       // #371: no texto da revisão, o riscado também (só ele: quem renomeou está aqui)
       await p.waitForFunction(() => [...document.querySelectorAll('.texto del.troca-riscada')].some((d) => d.textContent === 'PAREDAO' && d.nextElementSibling?.textContent === 'PAREDAO AO VIVO'), null, { timeout: 8000 });
-      assert.equal(await p.locator('.texto .arte-mudou-no-texto').count(), 1, 'a marca "mudou" só na que veio do Trello');
+      assert.equal(await p.locator('.texto del.arte-antes-no-texto[data-de-onde="trello"]').count(), 1, 'o riscado do Trello continua');
+      assert.match(await p.locator('.texto del.arte-antes-no-texto[data-de-onde="revisao"]').first().getAttribute('title'), /mudou na lista da revisão/);
       await capturar(p, 'revisao-riscado-da-lista-computador-claro');
       assert.deepEqual(erros, []);
       await ctx.close();
@@ -325,7 +326,7 @@ async function principal() {
       const { ctx, p } = await entrar(navegador, s.url, CARLA, `#/r/${ROT}`, { colorScheme: 'light' });
       await p.locator('.texto').first().waitFor({ timeout: 15000 });
       await p.waitForTimeout(1500);
-      assert.equal(await p.locator('.texto .arte-mudou-no-texto').count(), 0, 'a marca saiu depois que a Dora abriu');
+      assert.equal(await p.locator('.texto del.arte-antes-no-texto[data-de-onde="trello"]').count(), 0, 'a marca saiu depois que a Dora abriu');
       await ctx.close();
     }
     const depois = await aberta();

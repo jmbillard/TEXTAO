@@ -619,40 +619,15 @@ describe('a fila visível', () => {
   });
 });
 
-describe('No Trello no celular: a faixa de dias', () => {
+/** Os dias seguidos a partir de `de` (AAAA-MM-DD), como o eixo do período os lê. */
+const diasSeguidos = (de: string, n: number) => Array.from({ length: n }, (_, i) => new Date(Date.parse(`${de}T12:00:00Z`) + i * 86_400_000).toISOString().slice(0, 10));
+
+describe('No Trello: o período e o resumo dos dias à vista', () => {
   const agora = new Date(2026, 10, 25, 15, 0); // qua, 25/11
   const enviado = (id: string, data: string): Resumo => ({
     ...resumo(id, data),
     meta: { ...metaVazia(), dataExibicao: data, claquete: id.toUpperCase() },
     trello: { estado: 'enviado', url: 'https://trello.com/c/x', em: '2026-11-20T12:00:00Z' },
-  });
-
-  it('vai das duas semanas de agenda antes da de agora até as duas depois: 35 dias, e abre em hoje', async () => {
-    const { montarFaixa } = await import('../src/ui/fila');
-    const f = montarFaixa([], {}, agora);
-    expect(f.dias).toHaveLength(35);
-    expect([f.dias[0].iso, f.dias[34].iso]).toEqual(['2026-11-10', '2026-12-14']);
-    expect(f.dias[f.hoje].iso).toBe('2026-11-25');
-    expect(f.dias.slice(f.hoje - 1, f.hoje + 2).map((d) => d.marca)).toEqual(['ontem', 'hoje', 'amanhã']);
-  });
-
-  it('cada card cai no seu dia; o que está fora das pontas não entra na faixa, e o sem data fica à parte', async () => {
-    const { montarFaixa } = await import('../src/ui/fila');
-    const lista = [enviado('primeiro', '2026-11-10'), enviado('ultimo', '2026-12-14'), enviado('antes', '2026-11-09'), enviado('depois', '2026-12-15'), enviado('vt', '')];
-    const f = montarFaixa(lista, {}, agora);
-    expect(f.dias.flatMap((d) => d.cards.map((c) => [d.iso, c.r.id]))).toEqual([['2026-11-10', 'primeiro'], ['2026-12-14', 'ultimo']]);
-    expect(f.semData.map((c) => c.r.id)).toEqual(['vt']);
-  });
-
-  it('os dias à vista saem da posição da rolagem: o dia na ponta esquerda e o seguinte, parando nas pontas', async () => {
-    const { diasAVista } = await import('../src/ui/fila');
-    // cada dia ocupa 183 px (meia largura mais o vão)
-    expect(diasAVista(15 * 183, 183, 35)).toEqual([15, 16]);
-    expect(diasAVista(15 * 183 + 80, 183, 35)).toEqual([15, 16]); // menos de meio dia: fica
-    expect(diasAVista(15 * 183 + 100, 183, 35)).toEqual([16, 17]); // mais de meio dia: o seguinte
-    expect(diasAVista(-40, 183, 35)).toEqual([0, 1]); // o puxão além da ponta (iOS)
-    expect(diasAVista(40 * 183, 183, 35)).toEqual([33, 34]);
-    expect(diasAVista(500, 0, 35)).toEqual([0, 1]); // ainda sem medida
   });
 
   it('o período escrito curto: o mês uma vez só, ou nos dois lados na virada do mês e do ano', async () => {
@@ -690,8 +665,8 @@ describe('No Trello no celular: a faixa de dias', () => {
   });
 
   it('o período contando na virada do mês: os dias passam pelas datas e os meses somem até o fim, sem nunca mostrar um mês errado', async () => {
-    const { montarFaixa, periodoNaContagem } = await import('../src/ui/fila');
-    const isos = montarFaixa([], {}, agora).dias.map((d) => d.iso);
+    const { periodoNaContagem } = await import('../src/ui/fila');
+    const isos = diasSeguidos('2026-11-10', 35);
     const hoje = isos.indexOf('2026-11-25');
     const virada = isos.indexOf('2026-11-30');
     const instantes = [0, 0.1, 0.2, 0.3, 0.5, 0.7, 0.9, 0.99];
@@ -710,8 +685,8 @@ describe('No Trello no celular: a faixa de dias', () => {
   });
 
   it('o período na virada do mês: os dias esperam parados até os meses terminarem de apagar, e só então contam', async () => {
-    const { montarFaixa, periodoNaContagem, duracaoDoPeriodo, MESES_APAGAM_MS } = await import('../src/ui/fila');
-    const isos = montarFaixa([], {}, agora).dias.map((d) => d.iso);
+    const { periodoNaContagem, duracaoDoPeriodo, MESES_APAGAM_MS } = await import('../src/ui/fila');
+    const isos = diasSeguidos('2026-11-10', 35);
     const hoje = isos.indexOf('2026-11-25');
     const virada = isos.indexOf('2026-11-30');
     for (const [de, para, partida] of [[hoje, virada, '25-26'], [virada, hoje, '30-1']] as const) {
@@ -732,21 +707,22 @@ describe('No Trello no celular: a faixa de dias', () => {
   });
 
   it('o período contando sem virada: os meses ficam à vista o tempo todo', async () => {
-    const { montarFaixa, periodoNaContagem } = await import('../src/ui/fila');
-    const isos = montarFaixa([], {}, agora).dias.map((d) => d.iso);
+    const { periodoNaContagem } = await import('../src/ui/fila');
+    const isos = diasSeguidos('2026-11-10', 35);
     const hoje = isos.indexOf('2026-11-25');
     for (const p of [0, 0.3, 0.6, 1]) expect(periodoNaContagem(isos, hoje, hoje + 3, p)).toMatchObject({ mes1: '', mes2: '/11', mesesApagados: false });
     expect(periodoNaContagem(isos, hoje, hoje + 3, 0.1)).toMatchObject({ dia1: 26, dia2: 27 }); // 25 + 3 × 0,34 ≈ 26
   });
 
   it('o resumo conta só os dois dias à vista: os cards, os entregues e os que estão na lista de prioridade', async () => {
-    const { montarFaixa, resumoDosDias } = await import('../src/ui/fila');
+    const { montarSemana, resumoDosDias } = await import('../src/ui/fila');
     const pronto: Andamento = { status: ['FINALIZADO'], designers: [], entregue: true, entrega: null };
     const prio: Andamento = { status: ['PRODUZINDO'], designers: [], entregue: false, entrega: null, prioridade: true };
     const lista = [enviado('a', '2026-11-25'), enviado('b', '2026-11-25'), enviado('c', '2026-11-26'), enviado('d', '2026-11-27'), enviado('vt', '')];
-    const f = montarFaixa(lista, { a: pronto, c: prio, d: prio }, agora);
-    expect(resumoDosDias(f.dias.slice(f.hoje, f.hoje + 2))).toEqual({ total: 3, entregues: 1, aEntregar: 0, comPrioridade: 1 });
-    expect(resumoDosDias(f.dias.slice(0, 2))).toEqual({ total: 0, entregues: 0, aEntregar: 0, comPrioridade: 0 });
+    const s = montarSemana(lista, { a: pronto, c: prio, d: prio }, agora);
+    const hoje = s.dias.findIndex((d) => d.iso === '2026-11-25');
+    expect(resumoDosDias(s.dias.slice(hoje, hoje + 2))).toEqual({ total: 3, entregues: 1, aEntregar: 0, comPrioridade: 1 });
+    expect(resumoDosDias(s.dias.slice(hoje + 3, hoje + 5))).toEqual({ total: 0, entregues: 0, aEntregar: 0, comPrioridade: 0 });
   });
 });
 
@@ -902,17 +878,6 @@ describe('No Trello: o critério da agenda (exibição, entrada ou entrega)', ()
     expect(montarSemana(lista, andamento, agora, 0, 'entrada').anteriores.map((d) => [d.iso, ids(d.cards)])).toEqual([['2026-11-18', ['a']]]);
   });
 
-  it('no celular, a faixa tem os mesmos 35 dias; por entrada, abre em ontem e hoje, e os cards caem no dia em que entraram', async () => {
-    const { montarFaixa } = await import('../src/ui/fila');
-    const lista = [enviado('a', '2026-11-29'), enviado('b', '2026-12-01')];
-    const andamento = { a: anda({ entrada: '2026-11-24T21:59:00Z' }), b: anda({ entrada: '2026-11-25T12:30:00Z' }) };
-    const f = montarFaixa(lista, andamento, agora, 'entrada');
-    expect([f.dias[0].iso, f.dias[34].iso, f.dias[f.hoje].iso]).toEqual(['2026-11-10', '2026-12-14', '2026-11-25']);
-    expect(f.dias.slice(f.abre, f.abre + 2).map((d) => d.iso)).toEqual(['2026-11-24', '2026-11-25']);
-    expect(f.dias.flatMap((d) => d.cards.map((c) => [d.iso, c.r.id]))).toEqual([['2026-11-24', 'a'], ['2026-11-25', 'b']]);
-    // nos outros critérios, abre em hoje e amanhã, como sempre
-    expect([montarFaixa(lista, andamento, agora).abre, montarFaixa(lista, andamento, agora, 'entrega').abre]).toEqual([f.hoje, f.hoje]);
-  });
 });
 
 describe('No Trello: a outra data no pé do card', () => {
@@ -1018,15 +983,6 @@ describe('No Trello: o filtro das prioridades', () => {
     const s = soAsPrioridades(montarSemana(lista, andamento, agora));
     expect(ids(s.semData)).toEqual(['vt1']);
     expect(s.anteriores.map((d) => [d.titulo, ids(d.cards)])).toEqual([['sexta, 20 de novembro', ['velho1']]]);
-  });
-
-  it('na faixa do celular, vale o mesmo, e a faixa continua com os mesmos dias e no mesmo lugar', async () => {
-    const { montarFaixa, soAsPrioridades } = await import('../src/ui/fila');
-    const f = montarFaixa(lista, andamento, agora);
-    const so = soAsPrioridades(f);
-    expect(so.dias.map((d) => d.iso)).toEqual(f.dias.map((d) => d.iso));
-    expect([so.hoje, so.abre]).toEqual([f.hoje, f.abre]);
-    expect(so.dias.flatMap((d) => ids(d.cards))).toEqual(['velho1', 'a', 'd']);
   });
 
   it('em qualquer critério, a prioridade é a do card, onde quer que ele caia', async () => {

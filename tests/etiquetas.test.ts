@@ -29,6 +29,20 @@ describe('as automáticas da edição', () => {
   });
 });
 
+describe('#391: as automáticas seguem a etapa (#382: Entregue vale como pronto)', () => {
+  it('o card entregue sem nada marcado não tem "Alteração" nem "Em aprovação"', () => {
+    expect(automaticasDaArte({ artes: [arte('HOJE'), arte('ALTERAÇÃO: DIA 13')], etapa: 'entregue' })).toEqual([]);
+    expect(automaticasDaArte({ artes: [arte('HOJE', true), arte('ALTERAÇÃO: DIA 13', true)], etapa: 'entregue' })).toEqual([]);
+  });
+  it('na edição, a arte entregue não fica "Aguardando arte" nem "Alteração"', () => {
+    expect(automaticasDaEdicao({ artes: [arte('HOJE'), arte('ALTERAÇÃO: X')], etapa: 'entregue' })).toEqual([]);
+    expect(automaticasDaEdicao({ artes: [arte('HOJE'), arte('ALTERAÇÃO: X')], etapa: 'produzindo' })).toEqual(['Aguardando arte', 'Alteração']);
+  });
+  it('o card que sai de Entregue volta a contar o que foi marcado', () => {
+    expect(automaticasDaArte({ artes: [arte('HOJE', true), arte('ALTERAÇÃO: DIA 13')], etapa: 'produzindo' })).toEqual(['Alteração']);
+  });
+});
+
 describe('as etiquetas da arte no card', () => {
   it('as do Trello (o status), mais as postas, menos as tiradas, e as automáticas no fim, sem repetir', () => {
     expect(etiquetasDaArte({ status: ['AGUARDANDO MATERIAL', 'PRODUZINDO'], postas: ['Caiu'], tiradas: [], automaticas: ['Alteração'] })).toEqual([

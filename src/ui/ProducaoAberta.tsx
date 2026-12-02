@@ -64,7 +64,7 @@ import { Vagas } from './vagas';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { BolinhaDeEstado, BotaoDeIncluir, BotaoDoTrello, BotaoQueSeExpande, Interruptor, RelativoAMao, tracoDe, Vazio } from './pecas';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
-import { ArtesNoTexto, ComPosterDoFilme, ForaDoTexto, ItemDoTempo, ListaDeAlteracoes, ListaDoTempo, MaisArte, PessoaNoCard, TituloDoCard, type PessoaDoCard } from './pecasDoCard';
+import { ArtesForaDoCard, ComPosterDoFilme, ForaDoTexto, ItemDoTempo, ListaDeAlteracoes, ListaDoTempo, MaisArte, PessoaNoCard, TituloDoCard, type PessoaDoCard } from './pecasDoCard';
 import { GrifoDaPrioridade } from './GrifoDaPrioridade';
 import { EtiquetasDoCard, type EtiquetaComTom } from './Etiquetas';
 import { automaticasDaArte, automaticasDaEdicao, etiquetaComparavel } from '../modelo/etiquetas';
@@ -72,6 +72,7 @@ import { comOPrefixo, contaAsProntas, semOPrefixo, separarAsAlteracoes } from '.
 import { nomeDaColada, recusaDoAnexo } from '../modelo/anexosDoCard';
 import { REGRA_DAS_BASES } from '../modelo/basesDaEdicao';
 import { ajusteCom, caminhosVazios, type QualCaminho, type SubpastaDaSaida } from '../modelo/caminhosDoCard';
+import { tituloDoTexto } from '../modelo/exportar';
 import { AnexosDoCard } from './AnexosDoCard';
 import { DescricaoDoCard } from './DescricaoDoCard';
 import { primeiraLinha } from '../editor/descricao';
@@ -753,11 +754,10 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
         id="artes"
         titulo="Artes"
         extra={
-          (artes.length && contaAsProntas(card.etapa)) || lida?.roteiro?.artesNoTexto != null ? (
-            <span className="cu-contas">
-              {/* #255: quantas o texto do roteiro tem, para comparar com o card */}
-              <ArtesNoTexto n={lida?.roteiro?.artesNoTexto} />
-              {artes.length ? contador(feitas, artes.length) : null}
+          artes.length && contaAsProntas(card.etapa) ? (
+            // #391: o "N no texto · M a produzir" (#255) só no title do contador
+            <span className="cu-contas" title={lida?.roteiro?.artesDoTexto ? tituloDoTexto(lida.roteiro.artesDoTexto) : undefined}>
+              {contador(feitas, artes.length)}
             </span>
           ) : undefined
         } resumo={<ResumoDasArtes artes={artes} />} aberta={abertas.has('artes')} alternar={() => alternar('artes')}>
@@ -783,9 +783,9 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
               }}
             </Vagas>
           </ListaDasArtes>
-        ) : (
-          <Vazio pequeno>sem a lista de artes</Vazio>
-        )}
+        ) : null}
+        {/* #391: as artes do texto que ficaram fora do card (sem arte do pedido, o resumo no lugar do "sem a lista") */}
+        {lida && <ArtesForaDoCard fora={lida.roteiro?.artesDoTexto} noCard={todasAsArtes} semArtes={!artes.length && !apagada} />}
         {/* #255: a arte apagada do texto pede confirmação antes de sair do card */}
         <ForaDoTexto
           artes={lida?.foraDoTexto ?? []}
@@ -1016,7 +1016,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   const listaDaEdicao = lida?.etiquetasDaEdicao ?? [];
   const chaveDaPosicao = posicao ? `${posicao.dia}|${posicao.claquete}` : '';
   const postasNaEdicao = posicao ? (etiquetasMudadas.get(chaveDaPosicao) ?? posicao.etiquetas ?? []) : [];
-  const automaticasNaEdicao = posicao ? automaticasDaEdicao({ artes: todasAsArtes }) : [];
+  const automaticasNaEdicao = posicao ? automaticasDaEdicao({ artes: todasAsArtes, etapa: card.etapa }) : [];
   const etiquetasDaEdicao: EtiquetaComTom[] = posicao
     ? [
         ...listaDaEdicao.filter((e) => !e.automatica && postasNaEdicao.includes(e.id)).map((e) => ({ nome: e.nome, automatica: false, tom: e.cor })),
@@ -1242,7 +1242,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
               fechar={fecharMenu}
             />
           )}
-          {card.marcador && <span className="cu-marcador">{card.marcador}</span>}
+          {/* #391: o marcador (o status lido do Trello) saiu daqui: repetia o Status, que já está nas etiquetas */}
         </span>
         <BotaoDaConversa conversa={conversa} />
         <FecharOCardAberto rotulo="Fechar a Produção" />

@@ -16,7 +16,7 @@ registerHooks?.({
   },
 });
 
-const { artesDoEnvio, exportar, quantasAProduzir, subirComplexidade } = await import('../src/modelo/exportar.ts');
+const { artesDoEnvio, artesForaDoCard, exportar, quantasAProduzir, subirComplexidade } = await import('../src/modelo/exportar.ts');
 const { metaVazia } = await import('../src/modelo/tipos.ts');
 const { artesDoRoteiro } = await import('../src/modelo/artesDoRoteiro.ts');
 const { versoesDoRoteiro } = await import('../src/modelo/versoesDoRoteiro.ts');
@@ -60,6 +60,13 @@ export function artesComOEstado(meta, doc, producao) {
 export function contarArtes(meta, doc) {
   const roteiro = { id: '', meta: { ...metaVazia(), ...meta }, doc, revisao: 1, criadoEm: '', atualizadoEm: '' };
   return quantasAProduzir(exportar(roteiro), roteiro.meta);
+}
+
+/** #391: as artes do texto que ficaram fora do checklist (as que já existem e as ✕) e as contas, para o card aberto
+    dizer o que ficou fora do card (src/modelo/exportar.ts, artesForaDoCard). */
+export function foraDoCardDoTexto(meta, doc) {
+  const roteiro = { id: '', meta: { ...metaVazia(), ...meta }, doc, revisao: 1, criadoEm: '', atualizadoEm: '' };
+  return artesForaDoCard(exportar(roteiro), roteiro.meta);
 }
 
 /**

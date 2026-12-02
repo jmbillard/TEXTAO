@@ -7,6 +7,7 @@
 import type { CaminhosDaArte } from './caminhosDaArte';
 import type { ForaNaPauta } from './ausencias.ts';
 import type { EscalaNaPauta } from './escalaNaPauta.ts';
+import type { TurnoDaEscala } from './escala.ts';
 import { campanhasDasProducoes, type CampanhaDoCard } from './campanhas.ts';
 import { PARADAS, continua } from './frasePartida.ts';
 import { nomeComparavel } from './ligarPeloNome.ts';
@@ -114,6 +115,8 @@ export interface LeituraDaPauta {
   fora?: ForaNaPauta[];
   /** a ilha, o turno e quem divide a ilha de cada editor em cada dia (escalaNaPauta), da planilha ou da escala publicada */
   escala?: EscalaNaPauta[];
+  /** os turnos da edição da Configuração (#392): sem escala, o editor vai para o turno que começa quando ele começa */
+  turnos?: TurnoDaEscala[];
 }
 
 const FUSO = 'America/Sao_Paulo';

@@ -1093,19 +1093,6 @@ export async function lembrarExibicao(area: AreaDosRoteiros, exibicao: Exibicao)
   }
 }
 
-/** A escolha da Pauta da edição (#98): a visão em que ela abre e o arranjo de cada visão; sem escolha, a Semana editor ×
-    dia e o Dia empilhado. */
-export const escolhaLembradaDaPauta = (): EscolhaDaPauta => escolhaDaPauta(minhasPreferencias);
-
-/** A pessoa escolheu a visão ou o arranjo da pauta: vale na hora (também fora do servidor, até recarregar) e o servidor
-    guarda, por pessoa, para qualquer aparelho. Devolve se ficou guardada; o que não ficou volta ao de antes na próxima
-    visita (se nenhuma escolha mais nova passou na frente). */
-export async function lembrarNaPauta<K extends keyof EscolhaDaPauta>(parte: K, valor: EscolhaDaPauta[K]): Promise<boolean> {
-  const chave = CHAVE_DA_ESCOLHA[parte];
-  if (minhasPreferencias[chave] === valor) return true;
-  return guardarPreferencia(chave, valor);
-}
-
 /** As praças dos blocos que a pessoa recolheu na tela de produções (#113); sem escolha, nenhuma. */
 export const blocosRecolhidos = (): string[] => recolhidosDe(minhasPreferencias);
 
@@ -1434,7 +1421,7 @@ export async function conectar(perfil: Pessoa | null): Promise<Conexao> {
 
 import type { SecaoDaDuplicada } from '../modelo/duplicadas';
 import type { Etapa, PainelDaMeta } from '../modelo/andamento';
-import { CHAVE_DA_ESCOLHA, escolhaDaPauta, type ClaqueteParaEscolher, type DeForaDaPauta, type DiaDaPauta, type EscolhaDaPauta, type FiltroDaPauta, type LeituraDaPauta, type LinhaDaPauta, type SemanaDaPauta, type Turno } from '../modelo/pauta';
+import { type ClaqueteParaEscolher, type DeForaDaPauta, type DiaDaPauta, type FiltroDaPauta, type LeituraDaPauta, type LinhaDaPauta, type SemanaDaPauta, type Turno } from '../modelo/pauta';
 import type { AusenciaMarcada, EdicaoDoDia, ItemQuePrecisa, PanoramaDoDia, PautaDeAmanha, PessoaDaEquipe, ProximoDoEditor, RoteirosDoRedator } from '../modelo/hoje';
 import type { EquipeDaEscala, EscalaDaEquipe, MinhaEscala } from '../modelo/minhaEscala';
 import type { DiaDaEscala, PosicaoDaEscala, TurnoDaEscala } from '../modelo/escala';
@@ -1993,7 +1980,7 @@ export interface ProducaoAberta extends LinhaDoTempo {
   /** #297: o card não está mais no Trello (apagado ou arquivado lá): sem o link, com a marca */
   foraDoTrello?: boolean;
   /** #160: a versão do Roteiro ligado (V1 sem versão nova) e quando ele chegou; null sem Roteiro */
-  roteiro?: { versao: number; em: string; /** #255: as artes do texto (a conta do checklist), o "N no texto" */ artesNoTexto?: number; selo?: string; duracaoAlvoSeg?: number; duracaoModo?: 'fechar' | 'max'; duracaoEstimadaSeg?: number } | null;
+  roteiro?: { versao: number; em: string; /** #255: as artes do texto (a conta do checklist), o "N no texto" */ artesNoTexto?: number; /** #391: as artes do texto que ficaram fora do checklist (as que já existem e as ✕), com as contas */ artesDoTexto?: import('../modelo/exportar').ArtesForaDoCard; selo?: string; duracaoAlvoSeg?: number; duracaoModo?: 'fechar' | 'max'; duracaoEstimadaSeg?: number } | null;
   /** #160: para escolher no card aberto: os designers ativos e as atrações do cadastro */
   designersAtivos?: string[];
   atracoes?: string[];

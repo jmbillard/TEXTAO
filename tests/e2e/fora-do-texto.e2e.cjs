@@ -46,12 +46,24 @@ const ROT = 'rotshow372';
 const ROT_SEM = 'rotnoite372';
 const QR = 'QR CODE EXEMPLO.COM';
 const PROPOSTA = 'PROPOSTA DA ARTE';
+// #391: o caso do "0 artes": as três artes do texto no acervo da atração (vieram riscadas e ficaram fora do checklist)
+const CARD_ACERVO = 'c0ffee000000000000000391';
+const ACERVO = `Sessao Ficticia ${diaMes(mais(hoje, 2))} SP`;
+const ROT_ACERVO = 'rotsessao391';
+const DO_ACERVO = ['HOJE', 'DEPOIS DO JORNAL', 'SESSAO FICTICIA'];
 
 // a Carla edita o Show hoje (a visão do editor mostra as Produções da pauta dela)
-const PAUTA = [{ id: 'recPtShow', fields: { claquete: SHOW, key: SHOW.toUpperCase(), editor: 'Carla Duarte', data: sp(hoje, '00:00'), expediente_inicio: sp(hoje, '06:00'), expediente_fim: sp(hoje, '15:00'), anotacao: null, alterado_em: sp(hoje, '05:00') } }];
-const ARTE = [{ id: 'recArShow', fields: { card_ID: CARD, claquete: SHOW, status: '["PRODUZINDO"]', entregue: false, arquivado: false, designers: '["Dora Lima"]', artes: 'AO VIVO HOJE | PAREDAO', artes_quantidade: 2, praca: 'SP', filme: null, data_entrada: sp(mais(hoje, -1), '10:00') } }];
+const PAUTA = [
+  { id: 'recPtShow', fields: { claquete: SHOW, key: SHOW.toUpperCase(), editor: 'Carla Duarte', data: sp(hoje, '00:00'), expediente_inicio: sp(hoje, '06:00'), expediente_fim: sp(hoje, '15:00'), anotacao: null, alterado_em: sp(hoje, '05:00') } },
+  { id: 'recPtAcervo', fields: { claquete: ACERVO, key: ACERVO.toUpperCase(), editor: 'Carla Duarte', data: sp(hoje, '00:00'), expediente_inicio: sp(hoje, '06:00'), expediente_fim: sp(hoje, '15:00'), anotacao: null, alterado_em: sp(hoje, '05:00') } },
+];
+const ARTE = [
+  { id: 'recArShow', fields: { card_ID: CARD, claquete: SHOW, status: '["PRODUZINDO"]', entregue: false, arquivado: false, designers: '["Dora Lima"]', artes: 'AO VIVO HOJE | PAREDAO', artes_quantidade: 2, praca: 'SP', filme: null, data_entrada: sp(mais(hoje, -1), '10:00') } },
+  { id: 'recArAcervo', fields: { card_ID: CARD_ACERVO, claquete: ACERVO, status: '["PRODUZINDO"]', entregue: false, arquivado: false, designers: '["Dora Lima"]', artes: '', artes_quantidade: 0, praca: 'SP', filme: null, data_entrada: sp(mais(hoje, -1), '11:00') } },
+];
 const P = (...partes) => ({ type: 'paragraph', content: partes.map((x) => (typeof x === 'string' ? { type: 'text', text: x } : { type: 'text', text: x[0], marks: [{ type: 'arte', attrs: { id: x[1], subtipo: '', sugerido: false } }] })) });
 const DOC = { type: 'doc', content: [P('LOC: HOJE TEM O SHOW, '), P(['AO VIVO HOJE', 'a1']), P('LOC: E NO FIM, O '), P(['PAREDAO', 'a2']), P('LOC: APONTE O CELULAR PARA O QR CODE.')] };
+const DOC_ACERVO = { type: 'doc', content: [P('LOC: É '), P([DO_ACERVO[0], 'b1']), P('LOC: '), P([DO_ACERVO[1], 'b2']), P('LOC: NA '), P([DO_ACERVO[2], 'b3'])] };
 
 async function entrar(navegador, url, email, hash, opcoes = {}) {
   const ctx = await navegador.newContext({ viewport: { width: 1440, height: 900 }, extraHTTPHeaders: { 'cf-access-authenticated-user-email': email }, ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}), ...opcoes });
@@ -127,9 +139,11 @@ async function principal() {
     const url = new URL(u);
     const metodo = init.method ?? 'GET';
     const c = url.pathname.replace(/^\/1/, '');
-    const lista = [{ id: 'lista1', name: 'ARTES PRODUZIDAS', checkItems: itens }];
+    // #391: o card do acervo nasceu sem item (as três já existem)
+    const doAcervo = c.includes(CARD_ACERVO);
+    const lista = [{ id: 'lista1', name: 'ARTES PRODUZIDAS', checkItems: doAcervo ? [] : itens }];
     if (metodo === 'GET' && /^\/cards\/[^/]+\/checklists$/.test(c)) return Response.json(lista);
-    if (metodo === 'GET' && /^\/cards\/[0-9a-f]{24}$/.test(c)) return Response.json({ id: CARD, closed: false, idBoard: 'quadroE2e', checklists: lista, attachments: [] });
+    if (metodo === 'GET' && /^\/cards\/[0-9a-f]{24}$/.test(c)) return Response.json({ id: doAcervo ? CARD_ACERVO : CARD, closed: false, idBoard: 'quadroE2e', checklists: lista, attachments: [] });
     const novo = /^\/checklists\/([^/]+)\/checkItems$/.exec(c);
     if (novo && metodo === 'POST') {
       const i = { id: `item${itens.length + 1}`, name: url.searchParams.get('name') ?? '', state: 'incomplete' };
@@ -155,7 +169,11 @@ async function principal() {
   const meta = { claquete: SHOW, titulo: 'Show da Tarde', programa: '', dataExibicao: mais(hoje, 2), praca: 'SP', redator: 'Bia Nunes', editor: 'Carla Duarte', status: 'rascunho' };
   for (const [id, m] of [[ROT, meta], [ROT_SEM, { ...meta, claquete: SEM_CARD, titulo: 'Show da Noite', dataExibicao: mais(hoje, 3) }]])
     assert.equal((await chefe(`/roteiros/${id}`, { method: 'PUT', body: JSON.stringify({ roteiro: { id, meta: m, doc: DOC, revisao: 1, criadoEm: em, atualizadoEm: em, publico: true }, nArtes: 2 }) })).status, 200, `o roteiro ${id}`);
-  s.db.prepare("INSERT OR REPLACE INTO envios (roteiro_id, estado, card_id, url, erro, avisos, em, por_email, por_nome) VALUES (?, 'enviado', ?, ?, NULL, '[]', ?, ?, 'Chefe')").run(ROT, CARD, `https://trello.com/c/${CARD}`, em, CHEFE);
+  // #391: o roteiro da Sessão, com as três artes no acervo da atração (vieram riscadas), já no Trello
+  const metaAcervo = { ...meta, claquete: ACERVO, titulo: 'Sessao Ficticia', jaExistem: DO_ACERVO.map((arte) => ({ arte, chave: arte, tipo: '', claquete: 'Sessao Ficticia 1/12 SP' })) };
+  assert.equal((await chefe(`/roteiros/${ROT_ACERVO}`, { method: 'PUT', body: JSON.stringify({ roteiro: { id: ROT_ACERVO, meta: metaAcervo, doc: DOC_ACERVO, revisao: 1, criadoEm: em, atualizadoEm: em, publico: true }, nArtes: 0 }) })).status, 200, 'o roteiro da Sessão');
+  for (const [r, c] of [[ROT, CARD], [ROT_ACERVO, CARD_ACERVO]])
+    s.db.prepare("INSERT OR REPLACE INTO envios (roteiro_id, estado, card_id, url, erro, avisos, em, por_email, por_nome) VALUES (?, 'enviado', ?, ?, NULL, '[]', ?, ?, 'Chefe')").run(r, c, `https://trello.com/c/${c}`, em, CHEFE);
   // o envio foi arrumado no banco depois da carga da subida: começar do zero (#375: o recarregar só roda com o
   // PROMeiro vazio), para a carga ligar a Produção ao Roteiro pelo envio
   await s.app.releituraPronta;
@@ -240,6 +258,68 @@ async function principal() {
         }
       }
     console.log('ok: a etiqueta "fora do texto" no card, para a designer e o editor');
+
+
+    // #391: as três artes do texto no acervo da atração: a revisão e o card dizem o que ficou fora do card, com os nomes
+    {
+      const resumo = 'nenhuma a produzir · 3 já existem';
+      const confereOForaDoCard = async (onde, raiz) => {
+        const pedido = raiz.locator('[data-parte="pedido"], .cu-secao[data-secao="artes"]').first();
+        await pedido.locator('.vazio-a-mao', { hasText: resumo }).waitFor({ timeout: 15000 });
+        assert.doesNotMatch(await pedido.innerText(), /sem a lista de artes|\d+ no texto/, `${onde}: nem "sem a lista de artes" nem "N no texto" à vista`);
+        const grupo = pedido.locator('.cu-fora-do-card .cu-fora-grupo[data-grupo="acervo"]');
+        assert.equal((await grupo.locator('.cu-fora-rotulo').innerText()).trim(), 'já existem (do acervo)', `${onde}: de onde vêm`);
+        assert.deepEqual((await grupo.locator('li').allInnerTexts()).map((t) => t.trim()), DO_ACERVO, `${onde}: os nomes`);
+        assert.equal(await grupo.locator('li .riscado-mao').count(), 3, `${onde}: riscadas, como a arte que já existe`);
+      };
+      const lida = await (await chefe(`/producoes/aberta?producao=${s.db.prepare('SELECT id FROM producoes WHERE card_id = ?').get(CARD_ACERVO).id}`)).json();
+      assert.deepEqual(lida.roteiro.artesDoTexto, { noTexto: 3, aProduzir: 0, jaExistem: DO_ACERVO.map((texto) => ({ texto, deOnde: 'acervo' })), naoProduzir: [] }, 'o servidor diz o que ficou fora do card');
+      {
+        const { ctx, p, erros } = await entrar(navegador, s.url, DORA, `#/r/${ROT_ACERVO}`, { colorScheme: 'light' });
+        const lateral = p.locator('.artes-da-revisao >> visible=true').first();
+        await lateral.waitFor({ timeout: 30000 });
+        await confereOForaDoCard('a revisão', lateral);
+        await lateral.scrollIntoViewIfNeeded();
+        await p.mouse.move(5, 5);
+        for (const tema of ['light', 'dark']) {
+          await p.emulateMedia({ colorScheme: tema });
+          await coerente(p, `a revisão do acervo ${tema}`);
+          await capturar(p, `391-revisao-designer-computador-${tema === 'dark' ? 'escuro' : 'claro'}`);
+        }
+        assert.deepEqual(erros, []);
+        await ctx.close();
+      }
+      for (const [onde, opcoes] of [['computador', {}], ['celular', devices['iPhone 13']]])
+        for (const tema of ['light', 'dark']) {
+          const nome = `${onde}-${tema === 'dark' ? 'escuro' : 'claro'}`;
+          for (const [quem, email, hash] of [['designer', DORA, '#/designer/producoes'], ['editor', CARLA, '#/editor/producoes']]) {
+            const { ctx, p, erros } = await entrar(navegador, s.url, email, hash, { ...opcoes, colorScheme: tema });
+            await p.locator('.prod-bloco').first().waitFor({ timeout: 15000 });
+            await p.waitForTimeout(700);
+            const recolhido = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
+            if (await recolhido.count()) {
+              await recolhido.click();
+              await p.waitForTimeout(700);
+            }
+            await p.locator('.vaga-y:not(.saindo) .prod-card', { has: p.locator('.prod-claquete-texto', { hasText: 'Sessao Ficticia' }) }).first().click();
+            const card = p.getByRole('dialog');
+            await card.locator('.cu-colunas').waitFor();
+            await p.waitForTimeout(500);
+            const recolhida = card.locator('.cu-secao.fechada[data-secao="artes"]');
+            if (await recolhida.count()) {
+              await recolhida.locator('.cu-rotulo button').click();
+              await p.waitForTimeout(500);
+            }
+            await confereOForaDoCard(`${quem} ${nome}`, card);
+            await card.locator('.cu-fora-do-card').scrollIntoViewIfNeeded();
+            await coerente(p, `${quem} ${nome}, o card do acervo`);
+            await capturar(p, `391-card-${quem}-${nome}`);
+            assert.deepEqual(erros, []);
+            await ctx.close();
+          }
+        }
+    }
+    console.log('ok (#391): a revisão e o card dizem "nenhuma a produzir · 3 já existem", com os nomes do acervo');
 
     // marcada no texto, a etiqueta sai
     {

@@ -29,7 +29,7 @@ import {
   atualizarMarca, dividirArte, extensoesDoRoteiro, limparMarcas, listarMarcas, marcaEm, marcarArte,
   marcarArte as marcarArteNoTexto, partesDaArte, prepararColagem, Reconhecimento, SoMarcas, Teclado, type MarcaNoDoc,
 } from '../editor/extensoes';
-import { alternarJaExiste, alvosDoTeclado, artesDoEnvio, artesForaDoTextoDaRevisao, incluirForaDoTexto, tirarForaDoTexto, artesUnicas, chavesQueExistem, complexidadeDaArte, complexidadeDoRoteiro, exportar, listaDeArtes, marcarComplexidade, NOME_DA_COMPLEXIDADE, pendencias, pendenciasDetalhadas, quantasAProduzir, remarcar, subirComplexidade, TEXTO_CONFIRMAR_DATA, type Complexidade, type Saida } from '../modelo/exportar';
+import { alternarJaExiste, alvosDoTeclado, artesDoEnvio, artesForaDoCard, artesForaDoTextoDaRevisao, incluirForaDoTexto, tirarForaDoTexto, artesUnicas, chavesQueExistem, complexidadeDaArte, complexidadeDoRoteiro, exportar, listaDeArtes, marcarComplexidade, NOME_DA_COMPLEXIDADE, pendencias, pendenciasDetalhadas, quantasAProduzir, remarcar, subirComplexidade, TEXTO_CONFIRMAR_DATA, type Complexidade, type Saida } from '../modelo/exportar';
 import { agruparPorDia, claqueteParaMostrar, pedeRevisao, pendentes, proximoParaRevisar } from './fila';
 import { chaveDeArte } from '../modelo/diferencas';
 import {
@@ -974,6 +974,8 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   const nFora = artes.filter((a) => marcadasFora.has(chaveDeArte(a.texto))).length;
   // a mesma conta que a fila, a agenda e o checklist do Trello (quantasAProduzir)
   const nAProduzir = useMemo(() => quantasAProduzir(saida, meta), [saida, meta]);
+  // #391: as artes do texto que ficaram fora do card (as que já existem e as ✕), para a lateral com a Produção
+  const foraDoCard = useMemo(() => artesForaDoCard(saida, meta), [saida, meta]);
   // as versões da chamada que as artes marcadas dizem (#120), na hora: a mesma regra que o servidor guarda
   const versoesLidas = useMemo(() => versoesDoRoteiro(artesDoEnvio(saida, meta).map((a) => a.texto), meta.claquete, diaEmSaoPaulo()), [saida, meta]);
   // o apelido da claquete aparece no topo no lugar dela (claqueteParaMostrar): redesenha quando ele muda
@@ -1931,7 +1933,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
       producao={producaoDoRoteiro}
       mudadas={artesMudadas}
       renomeou={(antes, depois) => anotarArteMudada({ arte: depois, antes, deOnde: 'revisao', quem: pessoaRef.current?.nome ?? null, quando: new Date().toISOString() })}
-      noTexto={nAProduzir}
+      doTexto={foraDoCard}
       avisos={avisosDasArtes}
       recolhida={artesRecolhidasAgora}
       alternar={() => void lembrarArtesRecolhidas(!artesRecolhidas())}

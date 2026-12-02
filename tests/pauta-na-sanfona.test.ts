@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { colunasDoDia, type LinhaDaPauta, type ProducaoNaPauta, type Turno } from '../src/modelo/pauta';
 import type { EscalaNaPauta } from '../src/modelo/escalaNaPauta';
+import { TURNOS_DE_FABRICA } from '../src/modelo/escala';
 import { claquetesDoDia, designersDoDia, partesDaProducaoNaPauta, turnosDoDia } from '../src/modelo/pautaNaSanfona';
 
 /* O dia aberto da Pauta na sanfona (#378): os turnos (um cartão por turno, um bloco por editor), o painel "Designers
@@ -66,6 +67,48 @@ describe('os turnos do dia', () => {
     expect(turnos.map((x) => [x.nome, x.horario])).toEqual([
       ['Manhã', '06:00–15:00'],
       ['', 'sem horário'],
+    ]);
+  });
+});
+
+describe('sem escala, pelos Turnos da edição (#392)', () => {
+  const turnos = TURNOS_DE_FABRICA;
+  const linhas = [
+    linha('Novela Sol 2/12', 'Ana Ribeiro', t('06:00', '15:00')),
+    linha('Show da Tarde 1/12', 'Bruno Teixeira', t('14:00', '22:53')),
+    linha('Festa da Vila 3/12', 'Carla Duarte', t('22:00', '06:00')),
+  ];
+
+  it('o editor das 22h cai na Madrugada (22h às 6h), como na planilha', () => {
+    const r = turnosDoDia(colunasDoDia(linhas), { dia: DIA, escala: [], turnos, voce: null });
+    expect(r.map((x) => [x.nome, x.editores.map((c) => c.editor)])).toEqual([
+      ['Manhã', ['Ana Ribeiro']],
+      ['Tarde', ['Bruno Teixeira']],
+      ['Madrugada', ['Carla Duarte']],
+    ]);
+  });
+
+  it('casa pelo início do horário padrão do turno, com o nome que a Configuração deu', () => {
+    const meus = [{ id: 'fechamento', nome: 'Fechamento', horario: '21h às 4h' }];
+    const r = turnosDoDia(colunasDoDia([linha('A 1/12', 'Rita Fontes', t('21:00', '04:00'))]), { dia: DIA, escala: [], turnos: meus, voce: null });
+    expect(r.map((x) => [x.nome, x.horario])).toEqual([['Fechamento', '21:00–04:00']]);
+  });
+
+  it('o período fixo só quando nenhum turno da lista casa; com o mesmo nome, o mesmo cartão', () => {
+    const r = turnosDoDia(colunasDoDia([...linhas, linha('Jogo Final 4/12', 'Davi Rocha', t('15:00', '23:00')), linha('Outra 1/12', 'Eva Nunes', t('19:00', '01:00'))]), { dia: DIA, escala: [], turnos, voce: null });
+    expect(r.map((x) => [x.nome, x.editores.map((c) => c.editor)])).toEqual([
+      ['Manhã', ['Ana Ribeiro']],
+      ['Tarde', ['Bruno Teixeira', 'Davi Rocha']],
+      ['Noite', ['Eva Nunes']],
+      ['Madrugada', ['Carla Duarte']],
+    ]);
+  });
+
+  it('o nome do turno na escala vence; o mesmo nome pelos turnos junta no mesmo cartão', () => {
+    const r = turnosDoDia(colunasDoDia(linhas), { dia: DIA, escala: [escala('Ana Ribeiro', 'Madrugada')], turnos, voce: null });
+    expect(r.map((x) => [x.nome, x.editores.map((c) => c.editor)])).toEqual([
+      ['Madrugada', ['Ana Ribeiro', 'Carla Duarte']],
+      ['Tarde', ['Bruno Teixeira']],
     ]);
   });
 });

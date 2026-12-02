@@ -319,7 +319,9 @@ async function noCard(navegador, s, { tema, celular }) {
           const riscado = rev.locator('.texto del.troca-riscada.arte-antes-no-texto:has(+ u.arte[data-id="b1"])');
           await riscado.waitFor({ timeout: 30000 });
           assert.equal(await riscado.innerText(), 'A PARTIR DO DIA 2 DE DEZEMBRO', `${onde}: o nome de antes riscado na revisão`);
-          assert.equal(await rev.locator('.texto u.arte[data-id="b1"] + .arte-mudou-no-texto').count(), 1, `${onde}: com a marca "mudou"`);
+          // #391: a marca "mudou" no meio do texto virou o title do riscado
+          assert.equal(await rev.locator('.texto .arte-mudou-no-texto').count(), 0, `${onde}: sem a marca "mudou" no meio do texto`);
+          assert.match(await riscado.getAttribute('title'), /mudou no card em .* · antes: /, `${onde}: de onde e o nome de antes no title do riscado`);
           await rev.waitForTimeout(600);
           await capturar(rev, `09-revisao-riscado-do-card-${nome}`);
           await rev.close();
