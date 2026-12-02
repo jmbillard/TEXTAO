@@ -2946,6 +2946,15 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     ...(l.dono_email === eu.email ? { compartilhadoCom: q.compartilhadoCom.all(l.id).map((c) => ({ email: c.email, editar: !!c.pode_editar })) } : {}),
   });
 
+  /** Quem vê as versões guardadas do roteiro (o acesso de `acesso`): no modo privado o histórico é do dono, mostra o
+      caminho todo do texto; #377: e de quem revisa; o escrito, de quem o lê. A revisão e o texto do card (#408). */
+  const veAsVersoes = (a) => (a.linha?.escrito ? a.ler : a.meu || aberto || a.editar);
+  /** As versões guardadas do roteiro como a linha do tempo as lista, a mais nova primeiro (#401: sem a "editou o texto"
+      igual à anterior; a 201ª, a mais antiga, só serve de comparação para a seguinte). */
+  function versoesDaLista(id) {
+    const lidas = q.versoesComTexto.all(id).map((v) => ({ ...v, texto: textoGuardado(v.meta, v.doc) ?? `#${v.n}` }));
+    return semAsIguais(lidas).filter((v) => lidas.length <= 200 || v !== lidas[0]).reverse().map((v) => ({ n: v.n, criadoEm: v.criado_em, por: { nome: v.por_nome, email: v.por_email }, motivo: v.motivo }));
+  }
   /** O texto corrido de uma versão guardada (o JSON da meta e do doc), o mesmo que o "ver" compara; null se não lê. */
   function textoGuardado(meta, doc) {
     try {
@@ -6460,7 +6469,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const a = roteiro ? acesso(roteiro, eu) : null;
       if (!a?.linha) return json(res, 200, { roteiro: null });
       if (!a.ler) return json(res, 403, { erro: 'Você não tem acesso a este roteiro.' });
-      const veVersoes = a.linha.escrito ? a.ler : a.meu || aberto || a.editar;
+      const veVersoes = veAsVersoes(a);
       const n = busca.get('versao');
       if (n) {
         const v = veVersoes && /^\d{1,6}$/.test(n) ? q.versao.get(roteiro, Number(n)) : null;
@@ -6468,8 +6477,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       }
       const sala = salas.get(roteiro);
       const naSala = sala && salaPreenchida(sala.doc) ? { meta: { ...JSON.parse(a.linha.meta), ...sala.doc.getMap('meta').toJSON() }, doc: docDaSala(sala.doc) } : null;
-      const lidas = veVersoes ? q.versoesComTexto.all(roteiro).map((v) => ({ ...v, texto: textoGuardado(v.meta, v.doc) ?? `#${v.n}` })) : [];
-      const versoes = semAsIguais(lidas).filter((v) => lidas.length <= 200 || v !== lidas[0]).reverse().map((v) => ({ n: v.n, criadoEm: v.criado_em, por: { nome: v.por_nome, email: v.por_email }, motivo: v.motivo }));
+      const versoes = veVersoes ? versoesDaLista(roteiro) : [];
       const mudadas = producoes.artesMudadas(id).map((m) => ({ arte: m.arte, antes: m.antes, deOnde: m.deOnde, quem: m.quem ?? null, quando: m.quando }));
       return json(res, 200, { roteiro, meta: naSala?.meta ?? JSON.parse(a.linha.meta), doc: naSala?.doc ?? JSON.parse(a.linha.doc), versoes, mudadas });
     }
@@ -7266,13 +7274,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (pedeVersoes) {
       // no modo privado o histórico é do dono: mostra o caminho todo do texto, não só o resultado; #377: e de quem revisa
       // (pode editar o roteiro), que vê as versões na linha do tempo (o restaurar continua do dono)
-      if (!atual || !(atual.escrito ? podeLer : meu || aberto || podeEditar)) return json(res, 404, { erro: 'Roteiro não encontrado.' });
+      if (!atual || !veAsVersoes({ linha: atual, meu, editar: podeEditar, ler: podeLer })) return json(res, 404, { erro: 'Roteiro não encontrado.' });
       if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
       if (!nVersao) {
         // #401: a "editou o texto" já gravada com o texto igual ao da anterior sai da lista (continua guardada)
-        const lidas = q.versoesComTexto.all(id).map((v) => ({ ...v, texto: textoGuardado(v.meta, v.doc) ?? `#${v.n}` }));
-        // a 201ª (a mais antiga) só serve de comparação para a seguinte
-        return json(res, 200, semAsIguais(lidas).filter((v) => lidas.length <= 200 || v !== lidas[0]).reverse().map((v) => ({ n: v.n, criadoEm: v.criado_em, por: { nome: v.por_nome, email: v.por_email }, motivo: v.motivo })));
+        return json(res, 200, versoesDaLista(id));
       }
       const v = q.versao.get(id, Number(nVersao));
       if (!v) return json(res, 404, { erro: 'Versão não encontrada.' });
