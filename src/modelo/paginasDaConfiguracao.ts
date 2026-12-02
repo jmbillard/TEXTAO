@@ -4,7 +4,7 @@
    servidor (que confere a preferência) e no navegador. */
 import type { Permissao } from './papeis';
 
-export type IdDaPagina = 'pessoas' | 'atracoes' | 'edicao' | 'arte' | 'filmes' | 'trello' | 'sistema';
+export type IdDaPagina = 'pessoas' | 'atracoes' | 'edicao' | 'arte' | 'filmes' | 'trello' | 'teams' | 'sistema';
 
 export interface PaginaDaConfiguracao {
   id: IdDaPagina;
@@ -22,7 +22,9 @@ export interface PaginaDaConfiguracao {
 /** As páginas, na ordem da coluna. Pessoas e papéis, Filmes, Trello e praças e Sistema são do administrador; Atrações,
     de quem cadastra (#220). A Pauta e escala virou duas (#368): Edição (os turnos da edição, as ilhas, as etiquetas, o
     cartão do Teams) e Arte (os turnos da arte e a escala da arte, com o plantão). As duas, como a antiga, de quem monta
-    a pauta e de quem cuida das ilhas ou da escala da arte (#224), e mais de quem tem a Escala da edição (#373). */
+    a pauta e de quem cuida das ilhas ou da escala da arte (#224), e mais de quem tem a Escala da edição (#373). O Teams
+    (#388), os endereços dos cartões que vão ao canal: de quem monta a pauta (o cartão da pauta) ou cuida da escala da
+    arte (o do plantão); o dos filmes é do administrador. */
 export const PAGINAS_DA_CONFIGURACAO: readonly PaginaDaConfiguracao[] = [
   { id: 'pessoas', nome: 'Pessoas e papéis', icone: 'pessoas', quem: 'só o admin', permissoes: ['configuracao'] },
   // as Atrações (#220): comuns a redação, design e edição; cada área muda só as pastas dela
@@ -31,6 +33,7 @@ export const PAGINAS_DA_CONFIGURACAO: readonly PaginaDaConfiguracao[] = [
   { id: 'arte', nome: 'Arte', icone: 'arte', quem: 'quem tem pauta ou escala', permissoes: ['pauta', 'ilhas', 'escala-edicao', 'escala-arte'] },
   { id: 'filmes', nome: 'Filmes', icone: 'filme', quem: 'só o admin', permissoes: ['configuracao'] },
   { id: 'trello', nome: 'Trello e praças', icone: 'quadro', quem: 'só o admin', permissoes: ['configuracao'] },
+  { id: 'teams', nome: 'Teams', icone: 'fala', quem: 'quem tem a pauta ou a escala da arte', permissoes: ['configuracao', 'pauta', 'escala-arte'] },
   { id: 'sistema', nome: 'Sistema', icone: 'ajustes', quem: 'só o admin', permissoes: ['configuracao'], noPe: true },
 ];
 

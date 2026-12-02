@@ -29,7 +29,8 @@ export const SALVAVEIS = new Set([
   // os turnos da arte (#175), no mesmo formato; sem ela, os de fábrica (manhã e noite). Nenhuma tela usa ainda
   'TURNOS_DA_ARTE',
   // os horários do cartão da pauta no Teams (#135), em JSON (hora, dias da semana, a pauta de hoje ou de amanhã); sem
-  // ela, os do n8n. O endereço do Power Automate é segredo: fica no Portainer (TEAMS_PAUTA_URL)
+  // ela, os do n8n. Os endereços do Power Automate, um por cartão, ficam à parte (servidor/webhooks-do-teams.mjs, #388):
+  // não entram aqui, para nunca irem ao histórico
   'TEAMS_HORARIOS',
   // a chave da virada (#134): '1' liga a gravação da pauta publicada no Teable; sem valor (o padrão), desligada. Só o
   // administrador liga, na Configuração (servidor/pauta-no-teable.mjs)

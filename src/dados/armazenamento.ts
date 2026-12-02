@@ -1750,7 +1750,7 @@ export const mudarAVirada = (ligada: boolean) => pedir<{ virada: ViradaDaPauta }
 export interface CartaoDoTeamsDaConfiguracao {
   horarios: HorarioDoCartao[];
   deFabrica: boolean;
-  /** os segredos que faltam no Portainer (sem eles, nada é mandado) */
+  /** os cartões sem endereço na Configuração › Teams (#388: ['pauta'] quando falta o da pauta; sem ele, nada é mandado) */
   falta: string[];
   ultimo: { dia: string; tipo: 'pauta' | 'alterada'; em: string; ok: boolean; erro?: string } | null;
 }
@@ -1888,6 +1888,23 @@ export const apagarSenhaDaRede = () => pedir<SenhaDaRede>('/api/configuracao/sen
 export const lerPessoas = () => pedir<PessoasDaConfiguracao>('/api/configuracao/pessoas').then(comNovidades);
 /** Uma ação na seção Pessoas (vale na hora); devolve a seção de novo. */
 export const mudarPessoas = (a: AcaoNasPessoas) => pedir<PessoasDaConfiguracao>('/api/configuracao/pessoas', { method: 'POST', body: JSON.stringify(a) }).then(comNovidades);
+/** Um cartão do Teams na Configuração › Teams (#388): se há endereço salvo, quem salvou e quando. O endereço nunca volta. */
+export interface WebhookDoTeams {
+  cartao: 'pauta' | 'filmes' | 'plantao';
+  nome: string;
+  salvo: boolean;
+  por: string | null;
+  /** quem salvou, pelo nome (o migrado: "Portainer (TEAMS_PAUTA_URL)") */
+  quem: string | null;
+  em: string | null;
+  /** a pessoa tem a permissão deste cartão (o administrador, todos) */
+  podeMudar: boolean;
+}
+export const lerWebhooksDoTeams = () => pedir<{ cartoes: WebhookDoTeams[] }>('/api/configuracao/teams').then((r) => r.cartoes);
+/** Grava o endereço do cartão ('' tira); vale na hora e devolve os cartões de novo. */
+export const salvarWebhookDoTeams = (cartao: string, endereco: string) => pedir<{ cartoes: WebhookDoTeams[] }>('/api/configuracao/teams', { method: 'PUT', body: JSON.stringify({ cartao, endereco }) }).then((r) => r.cartoes);
+/** Posta o cartão de prova no canal pelo endereço salvo: { ok } ou { ok: false, erro }. */
+export const testarWebhookDoTeams = (cartao: string) => pedir<{ ok: boolean; erro?: string }>('/api/configuracao/teams/teste', { method: 'POST', body: JSON.stringify({ cartao }) });
 /** Uma linha do histórico da Configuração (#78): quem, quando, o antigo → o novo legível, e se dá para voltar. */
 export interface EntradaDoHistorico {
   id: number;

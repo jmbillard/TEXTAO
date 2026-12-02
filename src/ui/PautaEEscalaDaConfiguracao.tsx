@@ -56,7 +56,7 @@ export function SecaoDosTurnos({ qual, secao, rascunho, podeMudar, mudar }: { qu
 }
 
 const AJUDA_DO_TEAMS =
-  'O PROMeiro manda ao Teams o cartão da pauta publicada nestes horários (no relógio de São Paulo): a pauta por turno, os avisos, o recado do dia e o link para a Pauta. Republicar um dia que já foi manda "pauta alterada", com o que mudou. O endereço do Power Automate é segredo e fica no Portainer (TEAMS_PAUTA_URL); sem ele, nada é mandado. Sem nada salvo, valem os horários do n8n.';
+  'O PROMeiro manda ao Teams o cartão da pauta publicada nestes horários (no relógio de São Paulo): a pauta por turno, os avisos, o recado do dia e o link para a Pauta. Republicar um dia que já foi manda "pauta alterada", com o que mudou. O endereço do fluxo fica na Configuração › Teams (#388); sem ele, nada é mandado. Sem nada salvo, valem os horários do n8n.';
 
 
 /* ---------- as ilhas (#124), agrupadas pelo tipo ---------- */

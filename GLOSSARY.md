@@ -1507,6 +1507,11 @@ dia por turno (editor, ilha, horário, claquetes e avisos), o recado do dia e o 
 já foi ao Teams manda a **pauta alterada**, com o que mudou desde o último cartão daquele dia.
 _Evitar_: mensagem, notificação, card (card é o do Trello)
 
+**Endereço do Teams** (de um cartão):
+O endereço do fluxo do Power Automate pelo qual um cartão vai ao canal no Teams. Um por cartão (o da pauta, o dos
+filmes e o do plantão), guardado na Configuração › Teams; depois de salvo, a tela só mostra que existe (#388).
+_Evitar_: webhook (na tela), URL, link
+
 **Repetir** (a escala):
 Copiar para outros dias a escala de um dia (a ilha, o editor e o horário); nunca as claquetes, que mudam todo dia, nem
 as tarefas fixas, que saíram da Pauta (ADR 0008).

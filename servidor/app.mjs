@@ -131,6 +131,7 @@ import { SEM_PAPEL as SEM_PAPEL_NAS_CAMPANHAS, criarCampanhas } from './campanha
 import { criarForaDoAr, lerOQuadroComCopia, recusaForaDoAr } from './configuracao-fora-do-ar.mjs';
 import { listaDoPortainer } from './configuracao-portainer.mjs';
 import { criarCartaoDoTeams } from './cartao-do-teams.mjs';
+import { CARTOES_DO_TEAMS, criarWebhooksDoTeams } from './webhooks-do-teams.mjs';
 import { LIMITE_DA_FOTO, ROTA_DA_FOTO, criarFotosDaEdicao, fotoDoPedido, tokenBearerConfere } from './foto-da-edicao.mjs';
 import { ROTA_DAS_PRODUCOES, criarLimiteDePedidos, designersDaPeca, emSaoPaulo, temposDaLinhaDoTempo, margemDaConsulta, periodoDoPedido, producoesDoPeriodo } from './api-das-producoes.mjs';
 import { SEM_ESCALA, diariasDaPeca } from '../src/modelo/diarias.ts';
@@ -1258,7 +1259,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const escalaDaColuna = { ...escala, gravarDia: (dia, posicoes, ...resto) => (pracaDoPedido?.(dia, escala.lerDia(dia).posicoes, posicoes), escala.gravarDia(dia, posicoes, ...resto)) };
   const distribuicao = criarDistribuicao(db, escalaDaColuna);
   // o cartão da pauta no Teams (#135): nos horários da Configuração e ao republicar; o último envio fica no SQLite
-  const cartaoDoTeams = criarCartaoDoTeams({ db, escala, ilhas, valores: () => configuracao.valores(), enviar: buscarNoTeams, relogio });
+  // os endereços do Teams (#388): um por cartão, guardados no PROMeiro (a TEAMS_PAUTA_URL do Portainer migra uma vez)
+  const webhooksDoTeams = criarWebhooksDoTeams({ db, portainer, enviar: buscarNoTeams, relogio });
+  const cartaoDoTeams = criarCartaoDoTeams({ db, escala, ilhas, valores: () => configuracao.valores(), endereco: () => webhooksDoTeams.endereco('pauta'), enviar: buscarNoTeams, relogio });
   // a semana lado a lado com a planilha (#133): a foto crua das abas, que o n8n manda, no SQLite (só quando a aba muda)
   const fotosDaEdicao = criarFotosDaEdicao(db, { agora: relogio });
   // a API das Produções (#185): os pedidos com o token certo, por minuto
@@ -4619,6 +4622,46 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     return json(res, 200, secaoDoEspelho());
   }
 
+  /**
+   * Os endereços do Teams (#388), um por cartão: GET os cartões (só se há endereço salvo, quem salvou e quando, nunca o
+   * endereço), PUT { cartao, endereco } grava ('' tira) e POST …/teste { cartao } posta o cartão de prova. Quem muda é
+   * quem tem a permissão daquele cartão (a pauta, os filmes, a escala da arte); o administrador, todos. Valem na hora,
+   * sem a barra de salvar, e entram no Histórico da Configuração sem o endereço.
+   */
+  async function rotaDoTeams(req, res, eu, caminho) {
+    const admin = pode(eu, 'configuracao');
+    const podeMudar = (c) => admin || pode(eu, c.permissao);
+    if (!CARTOES_DO_TEAMS.some(podeMudar)) return json(res, 403, { erro: 'Os endereços do Teams são de quem tem a pauta, os filmes ou a escala da arte.' });
+    const teste = caminho.endsWith('/teste');
+    if (req.method !== (teste ? 'POST' : 'GET') && !(req.method === 'PUT' && !teste)) return json(res, 405, { erro: 'Método não permitido.' });
+    // quem salvou, pelo nome (o migrado diz que veio do Portainer)
+    const cartoes = () => webhooksDoTeams.secao(podeMudar).map((c) => ({ ...c, quem: c.por ? (c.por.includes('@') ? nomeDaPessoa(c.por) : c.por) : null }));
+    if (req.method === 'GET') return json(res, 200, { cartoes: cartoes() });
+    const corpo = (await lerCorpo(req, 64 * 1024, 'O endereço').catch(() => null)) ?? {};
+    const cartao = CARTOES_DO_TEAMS.find((c) => c.id === corpo.cartao);
+    if (!cartao) return json(res, 404, { erro: 'Esse cartão do Teams não existe.' });
+    if (!podeMudar(cartao)) return json(res, 403, { erro: `O endereço do ${cartao.nome.toLowerCase()} é de quem tem a permissão dele.` });
+    if (teste) {
+      const r = await webhooksDoTeams.testar(cartao.id);
+      console.log(`[teams] ${eu.email} mandou o teste do ${cartao.nome.toLowerCase()}: ${r.ok ? 'chegou' : `não foi (${r.erro})`}`);
+      return json(res, 200, r);
+    }
+    if (typeof corpo.endereco !== 'string') return json(res, 400, { erro: 'Falta o endereço.' });
+    const tinha = !!webhooksDoTeams.endereco(cartao.id);
+    let mudou;
+    try {
+      mudou = webhooksDoTeams.salvar(cartao.id, corpo.endereco, { por: eu.email });
+    } catch (e) {
+      return json(res, e.status ?? 500, { erro: e.message });
+    }
+    if (mudou) {
+      const tem = !!webhooksDoTeams.endereco(cartao.id);
+      configuracao.anotar([{ oque: `Teams: ${cartao.nome}`, antes: tinha ? 'um endereço' : '—', depois: tem ? (tinha ? 'outro endereço' : 'um endereço') : '—' }], { por: eu.email });
+      console.log(`[teams] ${eu.email} ${tem ? 'salvou' : 'tirou'} o endereço do ${cartao.nome.toLowerCase()}`);
+    }
+    return json(res, 200, { cartoes: cartoes() });
+  }
+
   async function rotaDaConfiguracao(req, res, eu, caminho) {
     const acao = caminho.slice('/api/configuracao'.length);
     const leituras = ['', '/quadros', '/bases', '/historico', '/portainer', '/banco'];
@@ -5826,6 +5869,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (!pode(eu, 'configuracao')) return json(res, 403, { erro: 'Só administradores veem e mudam os papéis.' });
       return rotaDosPapeis(req, res, eu);
     }
+    if (caminho === '/api/configuracao/teams' || caminho === '/api/configuracao/teams/teste') return rotaDoTeams(req, res, eu, caminho);
     if (caminho === '/api/configuracao' || caminho.startsWith('/api/configuracao/')) return rotaDaConfiguracao(req, res, eu, caminho);
     if (caminho === '/api/andamento-do-projeto') {
       // o Andamento do projeto (#92), só para administradores (a mesma regra do app); ?deNovo=1 vai ao GitHub

@@ -9,7 +9,7 @@ import { SALVAVEIS } from './configuracao.mjs';
 import { VARIAVEIS_DO_CARD } from './configuracao-card.mjs';
 import { VARIAVEIS_DOS_FILMES } from './configuracao-filmes.mjs';
 
-const SEGREDOS = ['TEABLE_TOKEN', 'TEABLE_PG_URL', 'TRELLO_KEY', 'TRELLO_TOKEN', 'TRELLO_SEGREDO', 'STIRLING_CHAVE', 'TUNNEL_TOKEN', 'GITHUB_TOKEN', 'POSTER_PUBLICO_TOKEN', 'TEAMS_PAUTA_URL', 'EDICAO_FOTO_TOKEN', 'FILMES_PREVIA_TOKEN', 'PRODUCOES_API_TOKEN'];
+const SEGREDOS = ['TEABLE_TOKEN', 'TEABLE_PG_URL', 'TRELLO_KEY', 'TRELLO_TOKEN', 'TRELLO_SEGREDO', 'STIRLING_CHAVE', 'TUNNEL_TOKEN', 'GITHUB_TOKEN', 'POSTER_PUBLICO_TOKEN', 'EDICAO_FOTO_TOKEN', 'FILMES_PREVIA_TOKEN', 'PRODUCOES_API_TOKEN'];
 const INFRAESTRUTURA = [
   'ACCESS_TEAM_DOMAIN', 'ACCESS_AUD', 'ACESSO', 'PROMEIRO_URL', 'PORTA', 'BACKUPS', 'BACKUP_FORA', 'REDE_TEABLE', 'REDE_N8N',
   'REDIS_URL', 'COMPOSE_PROFILES', 'TEABLE_URL', 'TEABLE_LINK', 'STIRLING_URL', 'N8N_FILMES_LER', 'FILMES_PASTA',
@@ -24,6 +24,10 @@ const INFRAESTRUTURA = [
 const CHAVE_MESTRA = ['CADASTRO_ADMINS'];
 const POR_QUE_FICA = Object.fromEntries([...SEGREDOS.map((n) => [n, 'segredo']), ...INFRAESTRUTURA.map((n) => [n, 'infraestrutura']), ...CHAVE_MESTRA.map((n) => [n, 'chave-mestra'])]);
 
+/** As que o código lê uma vez só, na primeira subida, para levar o valor à tela (#388): o compose continua passando
+    cada uma, para a migração de quem ainda a tem no Portainer; depois, ela pode sair. */
+export const MIGRAM_UMA_VEZ = new Set(['TEAMS_PAUTA_URL']);
+
 /** As variáveis que ficam no Portainer: segredos, infraestrutura e a chave-mestra. */
 export const FICAM_NO_PORTAINER = new Set(Object.keys(POR_QUE_FICA));
 
@@ -33,6 +37,7 @@ function naoLidaMais(nome, portainer) {
   if (/^SFTP_(HOST|USUARIO|SENHA|PASTA|PORTA)$/.test(nome)) return 'o PROMeiro não lê mais: a cópia do original no OneDrive saiu (o original fica no banco)';
   if (nome === 'PERFIL_LOCAL') return 'o PROMeiro não lê mais em produção: o perfil local só vale nos testes (#213)';
   if (nome === 'GITHUB_BRANCH') return 'o PROMeiro não lê mais: o painel da meta (#242) lê só as issues, não os commits';
+  if (nome === 'TEAMS_PAUTA_URL') return 'o PROMeiro não lê mais: o endereço do cartão da pauta foi, na primeira subida, para a Configuração › Teams (#388)';
   if (nome === 'TEABLE_PAUTA_VISAO') return 'o PROMeiro não lê mais: a pauta é lida dos últimos 45 dias';
   if (nome === 'TEABLE_TOKEN_ESCRITA') return limpo(portainer.TEABLE_TOKEN) ? 'o PROMeiro não lê mais: o TEABLE_TOKEN lê e grava' : null;
   return null;

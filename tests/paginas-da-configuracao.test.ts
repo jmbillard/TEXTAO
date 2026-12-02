@@ -10,25 +10,29 @@ const ids = (permissoes: readonly string[]) => paginasQueVe(permissoes).map((p) 
 
 describe('as páginas da Configuração', () => {
   it('na ordem da coluna, com o Sistema no pé', () => {
-    expect(PAGINAS_DA_CONFIGURACAO.map((p) => p.nome)).toEqual(['Pessoas e papéis', 'Atrações', 'Edição', 'Arte', 'Filmes', 'Trello e praças', 'Sistema']);
+    expect(PAGINAS_DA_CONFIGURACAO.map((p) => p.nome)).toEqual(['Pessoas e papéis', 'Atrações', 'Edição', 'Arte', 'Filmes', 'Trello e praças', 'Teams', 'Sistema']);
     expect(PAGINAS_DA_CONFIGURACAO.filter((p) => p.noPe).map((p) => p.id)).toEqual(['sistema']);
   });
 
   it('cada página só aparece para quem tem a permissão dela', () => {
-    expect(ids(de('admin'))).toEqual(['pessoas', 'atracoes', 'edicao', 'arte', 'filmes', 'trello', 'sistema']);
+    expect(ids(de('admin'))).toEqual(['pessoas', 'atracoes', 'edicao', 'arte', 'filmes', 'trello', 'teams', 'sistema']);
     // o Produtor da edição monta a pauta e cuida das ilhas: as Atrações (todos cadastram), a Edição e a Arte (#368: as
     // duas, como a antiga Pauta e escala; os turnos da arte são de quem monta a pauta)
-    expect(ids(de('produtor-edicao'))).toEqual(['atracoes', 'edicao', 'arte']);
+    // o Teams (#388): o endereço do cartão da pauta é de quem monta a pauta
+    expect(ids(de('produtor-edicao'))).toEqual(['atracoes', 'edicao', 'arte', 'teams']);
     // quem cuida só das ilhas vê as duas, como via a antiga (a escala da arte, todos veem)
     expect(ids(['ver', 'ilhas'])).toEqual(['edicao', 'arte']);
     // as Atrações (#220) são de quem tem "cadastrar": comuns a redação, design e edição
     for (const papel of ['designer', 'redator', 'editor']) expect(ids(de(papel)), papel).toEqual(['atracoes']);
     // o Produtor do design cuida da escala da arte (#224), que fica na Arte (#368)
-    expect(ids(de('produtor'))).toEqual(['atracoes', 'edicao', 'arte']);
-    expect(ids(['ver', 'escala-arte'])).toEqual(['edicao', 'arte']);
+    // e o endereço do cartão do plantão (#388), no Teams
+    expect(ids(de('produtor'))).toEqual(['atracoes', 'edicao', 'arte', 'teams']);
+    expect(ids(['ver', 'escala-arte'])).toEqual(['edicao', 'arte', 'teams']);
     // quem tem só a Escala da edição (#373) vê as duas também; quem via antes continua vendo
     expect(ids(['ver', 'escala-edicao'])).toEqual(['edicao', 'arte']);
-    expect(ids(['ver', 'pauta'])).toEqual(['edicao', 'arte']);
+    expect(ids(['ver', 'pauta'])).toEqual(['edicao', 'arte', 'teams']);
+    // a permissão "filmes" vem na base de todo mundo: não abre o Teams (o cartão dos filmes é do administrador)
+    expect(ids(['ver', 'filmes'])).toEqual([]);
     expect(ids(de('convidado'))).toEqual([]);
   });
 

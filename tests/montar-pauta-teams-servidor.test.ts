@@ -1,9 +1,9 @@
 // @vitest-environment node
 /* Montar a pauta: o cartão do Teams (#135), pela API e com o Teams falso (nada vai ao Teams de verdade). O PROMeiro
-   manda o cartão da pauta publicada nos horários da Configuração, pelo endereço do Power Automate guardado como
-   segredo no Portainer (TEAMS_PAUTA_URL), com o relógio de São Paulo; o último envio fica no SQLite, e reiniciar não
-   manda o mesmo horário de novo. Republicar um dia que já foi ao Teams manda "pauta alterada", com o que mudou. Sem o
-   segredo, nada é mandado e a Configuração diz que falta. Nomes, e-mails, ilhas e claquetes fictícios; 27/11/2026 é
+   manda o cartão da pauta publicada nos horários da Configuração, pelo endereço do Power Automate salvo na
+   Configuração › Teams (#388; aqui, migrado da TEAMS_PAUTA_URL do Portainer na primeira subida), com o relógio de
+   São Paulo; o último envio fica no SQLite, e reiniciar não manda o mesmo horário de novo. Republicar um dia que já foi ao Teams manda "pauta alterada", com o que mudou. Sem o
+   endereço, nada é mandado e a Configuração diz que falta. Nomes, e-mails, ilhas e claquetes fictícios; 27/11/2026 é
    uma sexta. */
 import { createServer, type Server } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -117,7 +117,7 @@ describe('montar a pauta: o cartão do Teams (#135)', () => {
     posicao('p3', 'tarde', 'Elis Furtado', ilhas['VDI 5'], '14h às 22h53', ['Mundo Animal 30/11 (AH)']),
   ];
 
-  it('sem nada salvo, os horários são os do n8n de hoje, e a Configuração diz que o segredo está lá', async () => {
+  it('sem nada salvo, os horários são os do n8n de hoje, e a Configuração diz que o endereço está lá', async () => {
     expect(await cartaoDoTeams()).toEqual({
       horarios: [
         { hora: '07:29', dias: [1, 2, 3, 4, 5], pauta: 'hoje' },
@@ -292,7 +292,7 @@ describe('montar a pauta: o cartão do Teams (#135)', () => {
   });
 });
 
-describe('o cartão do Teams sem o segredo (#135)', () => {
+describe('o cartão do Teams sem o endereço (#135)', () => {
   const teams = teamsFalso();
   let servidor: Server;
   let base = '';
@@ -315,7 +315,7 @@ describe('o cartão do Teams sem o segredo (#135)', () => {
     servidor.close();
   });
 
-  it('nada é mandado, nem no horário nem ao republicar, e a Configuração diz o que falta no Portainer', async () => {
+  it('nada é mandado, nem no horário nem ao republicar, e a Configuração diz que falta o endereço do cartão da pauta', async () => {
     const dia = [posicao('p1', 'manha', 'Gil Moura', '', '6h às 15h', ['COMUNICAÇÃO'])];
     await bia(`/api/montar-pauta?dia=${SEXTA}`, { method: 'PUT', body: JSON.stringify({ posicoes: dia }) });
     expect((await bia(`/api/montar-pauta/publicar?dia=${SEXTA}`, { method: 'POST' })).status).toBe(200);
@@ -325,6 +325,6 @@ describe('o cartão do Teams sem o segredo (#135)', () => {
     expect((await bia(`/api/montar-pauta/publicar?dia=${SEXTA}`, { method: 'POST' })).status).toBe(200);
     await app.cartaoEmDia();
     expect(teams.pedidos).toEqual([]);
-    expect((await (await chefe('/api/configuracao')).json()).teams).toMatchObject({ falta: ['TEAMS_PAUTA_URL'], ultimo: null });
+    expect((await (await chefe('/api/configuracao')).json()).teams).toMatchObject({ falta: ['pauta'], ultimo: null });
   });
 });
