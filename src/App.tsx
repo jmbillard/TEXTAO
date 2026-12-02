@@ -204,7 +204,7 @@ export function App() {
   // o "ver como" do Administrador (#276; o app inteiro desde o #404): o papel escolhido no seletor ao lado do logo, que
   // armazenamento guarda (e lembra neste navegador). Todas as telas, os caminhos do topo e o card aberto seguem o papel
   // visto, e os pedidos levam o papel (o servidor confere); trocar de papel monta as telas de novo
-  const [, setVerComo] = useState(0);
+  const [, redesenharOVerComo] = useState(0);
   const papeisDoSeletor = papeisParaVerComo();
   const vistoNoSeletor = vendoComo();
   const [aviso, setAviso] = useState<{ texto: string; n: number } | null>(null);
@@ -702,7 +702,7 @@ export function App() {
       atual={vistoNoSeletor}
       trocar={(p) => {
         escolherVerComo(p?.id ?? null);
-        setVerComo((n) => n + 1);
+        redesenharOVerComo((n) => n + 1);
         window.scrollTo(0, 0);
       }}
     />
