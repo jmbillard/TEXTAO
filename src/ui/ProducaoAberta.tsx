@@ -278,6 +278,9 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   // #339: renomear e marcar as artes da lista é de quem atribui arte (o administrador também, sem a ligação de
   // designer) e do designer do card
   const podeMexer = armazenamento.tipo === 'servidor' && podeMexerNaArte({ podeAtribuir: pode('producoes', card?.praca), voce, designers: card?.designers });
+  // #395: o designer do card mexe em tudo o que é do card, mesmo sem a permissão de atribuir arte e fora das praças
+  // dele (o servidor confere); os designers do card, o prazo, a prioridade e apagar o card continuam com quem atribui
+  const podeNoCard = podeMudar || (armazenamento.tipo === 'servidor' && podeMexerNaArte({ podeAtribuir: false, voce, designers: card?.designers }));
   const daArte = funcao === 'designer';
   // lida de novo quando a mudança da tela (ou a releitura) traz outra etapa ou outros designers: há eventos novos
   const versao = `${producao}|${card?.etapa ?? ''}|${card?.designers.join('|') ?? ''}`;
@@ -687,7 +690,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   const versoes = versoesDaPauta ?? versoesDoCard(card);
   const feitas = artes.filter((a) => a.feita).length;
   // a alteração é também de quem edita (#234): o servidor confere
-  const podeAlteracao = armazenamento.tipo === 'servidor' && (podeMudar || pode('editar'));
+  const podeAlteracao = armazenamento.tipo === 'servidor' && (podeNoCard || pode('editar'));
   const livres = (lida?.designersAtivos ?? []).filter((d) => !card.designers.some((x) => nomeComparavel(x) === nomeComparavel(d)));
   const itensDoTempo = lida ? linhaDoTempoDoCard(lida.eventos) : [];
   const podeCampanhas = !!lida?.podeLigarCampanhas && armazenamento.tipo === 'servidor';
@@ -759,7 +762,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
         {!lida ? (
           <p className="pa-lendo">Lendo as artes…</p>
         ) : artes.length || apagada ? (
-          <ListaDasArtes n={artes.length} fogo={daArte} apagar={podeMudar && daArte}>
+          <ListaDasArtes n={artes.length} fogo={daArte} apagar={podeNoCard && daArte}>
             <Vagas itens={artes} chave={(a) => a.nome}>
               {(a) => {
                 const n = artes.findIndex((x) => x.nome === a.nome) + 1;
@@ -771,8 +774,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
                     fogo={daArte}
                     marcar={podeMexer ? () => marcar(a) : undefined}
                     renomear={podeMexer ? (novo) => renomear(a.nome, novo) : undefined}
-                    subirFogo={podeMudar && daArte && card.etapa !== 'entregue' ? () => subirFogo(a) : undefined}
-                    apagar={podeMudar && daArte ? () => apagar(a) : undefined}
+                    subirFogo={podeNoCard && daArte && card.etapa !== 'entregue' ? () => subirFogo(a) : undefined}
+                    apagar={podeNoCard && daArte ? () => apagar(a) : undefined}
                   />
                 );
               }}
@@ -785,11 +788,11 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
         <ForaDoTexto
           artes={lida?.foraDoTexto ?? []}
           emDuvida={lida?.artesEmDuvida ?? []}
-          apontar={podeMudar ? (d, arte) => apontar(d, arte) : undefined}
-          tirar={podeMudar ? (nome) => { const a = artes.find((x) => chaveDeArte(x.nome) === chaveDeArte(nome)); if (a) apagar(a); } : undefined}
-          manter={podeMudar ? (nome) => void agir('manteve a arte', () => manterForaDoTexto(card.id, nome), (l) => ({ ...l, foraDoTexto: (l.foraDoTexto ?? []).filter((x) => x !== nome) })) : undefined}
+          apontar={podeNoCard ? (d, arte) => apontar(d, arte) : undefined}
+          tirar={podeNoCard ? (nome) => { const a = artes.find((x) => chaveDeArte(x.nome) === chaveDeArte(nome)); if (a) apagar(a); } : undefined}
+          manter={podeNoCard ? (nome) => void agir('manteve a arte', () => manterForaDoTexto(card.id, nome), (l) => ({ ...l, foraDoTexto: (l.foraDoTexto ?? []).filter((x) => x !== nome) })) : undefined}
         />
-        {podeMudar && daArte && <MaisArte incluir={incluir} />}
+        {podeNoCard && daArte && <MaisArte incluir={incluir} />}
       </Secao>
     ),
     // as Alterações (#234): a lista própria, com o contador, a nota no balão de comentário da escrita e o "+ alteração"
@@ -810,8 +813,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
           fogo={daArte}
           notas={lida?.notas ?? {}}
           marcar={podeMexer ? (a) => marcarAAlteracao(a) : undefined}
-          subirFogo={podeMudar && daArte && card.etapa !== 'entregue' ? subirFogo : undefined}
-          apagar={podeMudar && daArte ? apagar : undefined}
+          subirFogo={podeNoCard && daArte && card.etapa !== 'entregue' ? subirFogo : undefined}
+          apagar={podeNoCard && daArte ? apagar : undefined}
           incluir={podeAlteracao ? incluirAAlteracao : undefined}
           escreverNota={podeAlteracao ? escreverANota : undefined}
           avisar={setRecusa}
@@ -832,7 +835,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
           aberta={abertas.has('anexos')}
           alternar={() => alternar('anexos')}
         >
-          <AnexosDoCard lista={LADO[funcao].includes('anexos')} anexos={lista} subindo={subindo} anexar={podeMudar ? (a) => void anexar(a) : undefined} tirar={podeMudar ? tirarAnexo : undefined} tentarDeNovo={podeMudar ? tentarOTrello : undefined} />
+          <AnexosDoCard lista={LADO[funcao].includes('anexos')} anexos={lista} subindo={subindo} anexar={podeNoCard ? (a) => void anexar(a) : undefined} tirar={podeNoCard ? tirarAnexo : undefined} tentarDeNovo={podeNoCard ? tentarOTrello : undefined} />
         </Secao>
       );
     },
@@ -848,11 +851,11 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
           novo={caminhosNovos}
           projeto={daArte}
           ajuste={lida?.ajusteDosCaminhos ?? null}
-          mudar={podeMudar ? mudarCaminho : undefined}
+          mudar={podeNoCard ? mudarCaminho : undefined}
           referencias={[lida?.pastas?.saida, lida?.pastas?.projeto, lida?.raizes?.saida, lida?.raizes?.projeto, REGRA_DAS_BASES, ...(lida?.caminhosConhecidos ?? [])].filter((x): x is string => !!x)}
         />
         {/* #300: sem a frase de explicação, só os botões; quem só lê não tem o convite */}
-        {semAtracao && podeMudar && (
+        {semAtracao && podeNoCard && (
           <div className="cu-convite">
             {/* #266: a atração sugerida pela claquete, para ligar ali mesmo com um clique */}
             {sugerida && (
@@ -995,7 +998,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   };
   /** O estado do cabeçalho: para a arte, a etapa da Produção; para a edição, o da claquete na posição da Pauta. */
   const status = daArte || !posicao
-    ? { etapa: card.etapa, pode: podeMudar, titulo: 'Etapa da produção', mudar: mudarAEtapa }
+    ? { etapa: card.etapa, pode: podeNoCard, titulo: 'Etapa da produção', mudar: mudarAEtapa }
     : { etapa: ETAPA_DA_EDICAO[edicaoAgora], pode: podeEditada, titulo: 'A edição', mudar: (e: ColunaDoBloco) => mudarAEdicao(posicao, EDICAO_DA_ETAPA[e]) };
   /* as etiquetas (#237): as da arte (as do Trello, as postas no PROMeiro e as automáticas, com o tom do quadro) e as da
      edição (as postas na claquete da posição e as automáticas, pela lista da Configuração). Pôr e tirar tem o desfazer */
@@ -1079,9 +1082,9 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
       <dt id="pa-rotulo-atracao">Atração</dt>
       <dd>
         <span className="cu-pessoa-lugar">
-          <button type="button" className={`cu-valor pa-valor${semAtracao ? ' vazio' : ''}${trocou === 'atracao' ? ' trocou' : ''}`} aria-labelledby="pa-rotulo-atracao" aria-expanded={menu === 'atracao'} disabled={!podeMudar || !lida} onClick={abrirMenu('atracao')}>
-            <span>{card.atracao || (podeMudar ? 'ligar uma atração' : 'sem atração')}</span>
-            {podeMudar && <Icone nome="baixo" tam={12} traco={2} />}
+          <button type="button" className={`cu-valor pa-valor${semAtracao ? ' vazio' : ''}${trocou === 'atracao' ? ' trocou' : ''}`} aria-labelledby="pa-rotulo-atracao" aria-expanded={menu === 'atracao'} disabled={!podeNoCard || !lida} onClick={abrirMenu('atracao')}>
+            <span>{card.atracao || (podeNoCard ? 'ligar uma atração' : 'sem atração')}</span>
+            {podeNoCard && <Icone nome="baixo" tam={12} traco={2} />}
           </button>
         </span>
         {menuDaAtracao(menu === 'atracao')}
@@ -1187,7 +1190,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
           {/* as etiquetas da arte (#237), junto do estado; quem atribui arte põe e tira pelo balão. #349: na tela, "Status";
               o botão é a mesma peça do da conversa (o mesmo peso e tamanho) */}
           <EtiquetasDoCard lista={etiquetasDaArte} className="cu-etiquetas" />
-          {podeMudar && (
+          {podeNoCard && (
             <button type="button" className="cu-etiqueta-mais cu-botao-icone" aria-label="Status" title="Status" aria-expanded={menu === 'etiquetas-arte'} onClick={abrirMenu('etiquetas-arte')}>
               <Icone nome="etiqueta" tam={17} traco={1.9} />
             </button>

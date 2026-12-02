@@ -211,7 +211,8 @@ export function ArtesDaRevisao({ producao, semProducao, recolhida, alternar, doT
   const desde = useDesdeDaMarca(todas.filter((a) => a.feita).map((a) => a.nome));
   const daArte = funcaoDeQuemUsa() === 'designer';
   // a mesma regra do card aberto: quem atribui arte (com a ligação de designer) marca; quem edita também inclui
-  const podeMudar = !!lida?.voce && comServidor && pode('producoes', card?.praca);
+  // #395: o designer do card mexe em tudo o que é do card, como no card aberto
+  const podeMudar = (!!lida?.voce && comServidor && pode('producoes', card?.praca)) || (comServidor && podeMexerNaArte({ podeAtribuir: false, voce: lida?.voce ?? null, designers: card?.designers }));
   const podeAlteracao = comServidor && (podeMudar || pode('editar'));
   // #339: renomear e marcar as artes da lista seguem a regra do card: quem atribui arte (o administrador também, sem a
   // ligação de designer) e o designer do card
@@ -347,7 +348,8 @@ export function ArtesDaRevisao({ producao, semProducao, recolhida, alternar, doT
         <ArtesForaDoCard fora={fora} noCard={todas} semArtes={!artes.length} />
         {/* #255: a arte apagada do texto pede confirmação antes de sair do card */}
         <ForaDoTexto artes={lida?.foraDoTexto ?? []} emDuvida={lida?.artesEmDuvida ?? []} apontar={podeMudar ? (d, arte) => apontar(d, arte) : undefined} tirar={podeMudar ? tirar : undefined} manter={podeMudar ? manter : undefined} />
-        {/* #372: a mesma regra do card aberto: incluir é de quem atribui arte, com a ligação de designer */}
+        {/* #372: a mesma regra do card aberto: incluir é de quem atribui arte, com a ligação de designer, e do designer do
+            card (#395) */}
         {podeMudar && daArte && <MaisArte incluir={incluirArte} />}
       </div>
       <div className="ar-parte" data-parte="alteracoes">

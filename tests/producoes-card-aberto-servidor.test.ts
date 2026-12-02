@@ -162,10 +162,11 @@ describe('o card aberto da tela de produções (#160)', () => {
   it('o editor (#233) vê o card só para ler: sem a permissão de atribuir arte, a atração, os designers e as artes são recusados', async () => {
     const { db, pedir, novela, doPROMeiro } = await preparado();
     darPapel(db, 'ana@empresa.com', 'editor');
+    // #395: o designer do card mexe em tudo o que é do card: aqui, a Ana não é do card
+    db.prepare("UPDATE producoes SET designers = '[]' WHERE id = ?").run(novela);
     for (const [o, corpo] of [
       ['atracao', { producao: novela, atracao: 'Novela das Nove' }],
       ['designer', { producao: novela, designer: 'Caio Prates', entra: true }],
-      // #364: marcar é também do designer do card (a Ana é), mesmo sem a permissão; apagar, não
       ['arte', { producao: novela, arte: 'HOJE', acao: 'apagar' }],
       ['fogo', { producao: novela, arte: 'HOJE' }],
     ] as const) {
@@ -224,10 +225,11 @@ describe('o card aberto da tela de produções (#160)', () => {
   it('o editor (#234) inclui alteração e escreve a nota; as artes do pedido continuam fora do alcance dele', async () => {
     const { db, pedir, novela, aberta, ana } = await preparado();
     darPapel(db, 'ana@empresa.com', 'editor');
+    // #395: o designer do card mexe em tudo o que é do card: aqui, a Ana não é do card
+    db.prepare("UPDATE producoes SET designers = '[]' WHERE id = ?").run(novela);
     const r0 = await pedir('arte', { producao: novela, arte: 'dia 13', acao: 'incluir', alteracao: true });
     expect(r0.status, await r0.clone().text()).toBe(200);
     expect((await pedir('arte', { producao: novela, arte: 'vinheta', acao: 'incluir' })).status).toBe(403);
-    // #364: marcar é também do designer do card (a Ana é), mesmo sem a permissão; apagar, não
     expect((await pedir('arte', { producao: novela, arte: 'HOJE', acao: 'apagar' })).status).toBe(403);
     expect((await pedir('arte', { producao: novela, arte: 'ALTERAÇÃO: DIA 13', acao: 'apagar' })).status).toBe(403);
     const nota = (texto: string, arte = 'ALTERAÇÃO: DIA 13') => ana('/api/producoes/nota', { method: 'POST', body: JSON.stringify({ producao: novela, arte, texto }) });
@@ -260,6 +262,8 @@ describe('o card aberto da tela de produções (#160)', () => {
       ['etiqueta', 'AGUARDANDO MATERIAL', null, 'posta'],
       ['etiqueta', 'AGUARDANDO MATERIAL', 'posta', null],
     ]);
+    // #395: o designer do card mexe nas etiquetas mesmo sem a permissão: aqui, a Ana não é do card
+    db.prepare("UPDATE producoes SET designers = '[]' WHERE id = ?").run(novela);
     darPapel(db, 'ana@empresa.com', 'editor');
     expect((await pedir('CAIU', true)).status).toBe(403);
   });
@@ -697,4 +701,90 @@ describe('o fogo das artes com ou sem Roteiro (#174)', () => {
     expect(fogosDa(db, novela)).toEqual({});
   });
 
+});
+
+describe('#395: o designer do card mexe em tudo o que é do card, mesmo sem a permissão de atribuir arte', () => {
+  // a Ana é a designer do card da Novela; com o papel de redator, não tem a permissão de atribuir arte. O Caio é
+  // designer, mas não é do card: com o mesmo papel, é recusado em tudo
+  const semPermissao = async () => {
+    const r = await preparado();
+    darPapel(r.db, 'ana@empresa.com', 'redator');
+    darPapel(r.db, 'caio@empresa.com', 'redator');
+    const caio = (caminho: string, init: RequestInit = {}) => r.ana(caminho, { ...init, headers: { ...init.headers, 'cf-access-authenticated-user-email': 'caio@empresa.com' } });
+    return { ...r, caio };
+  };
+  const status = async (r: Response) => [r.status, r.status === 200 ? '' : await r.text()];
+
+  it('as artes e as alterações: incluir, apagar, devolver, o fogo, a nota e o "qual arte é esta?"', async () => {
+    const { pedir, novela, aberta, ana, caio, db } = await semPermissao();
+    // quem não é do card, não
+    for (const [o, corpo] of [
+      ['arte', { producao: novela, arte: 'VINHETA', acao: 'incluir' }],
+      ['arte', { producao: novela, arte: 'DOMINGO', acao: 'apagar' }],
+      ['fogo', { producao: novela, arte: 'AMANHÃ', nivel: 3 }],
+      ['arte', { producao: novela, arte: 'dia 13', acao: 'incluir', alteracao: true }],
+    ] as const)
+      expect((await pedir(o, corpo, caio)).status, `${o} ${JSON.stringify(corpo)}`).toBe(403);
+    // a designer do card, sim
+    expect(await status(await pedir('arte', { producao: novela, arte: 'VINHETA', acao: 'incluir' }))).toEqual([200, '']);
+    expect(await status(await pedir('arte', { producao: novela, arte: 'DOMINGO', acao: 'apagar' }))).toEqual([200, '']);
+    expect(await status(await pedir('arte', { producao: novela, arte: 'DOMINGO', acao: 'voltar' }))).toEqual([200, '']);
+    expect(await status(await pedir('fogo', { producao: novela, arte: 'AMANHÃ', nivel: 3 }))).toEqual([200, '']);
+    expect(await status(await pedir('arte', { producao: novela, arte: 'dia 13', acao: 'incluir', alteracao: true }))).toEqual([200, '']);
+    expect(await status(await pedir('arte', { producao: novela, arte: 'ALTERAÇÃO: DIA 13', acao: 'apagar' }))).toEqual([200, '']);
+    expect(await status(await pedir('arte', { producao: novela, arte: 'ALTERAÇÃO: DIA 13', acao: 'voltar' }))).toEqual([200, '']);
+    const nota = (quem: typeof ana) => quem('/api/producoes/nota', { method: 'POST', body: JSON.stringify({ producao: novela, arte: 'ALTERAÇÃO: DIA 13', texto: 'Só a data.' }) });
+    expect((await nota(caio)).status).toBe(403);
+    expect(await status(await nota(ana))).toEqual([200, '']);
+    const a = await aberta(novela);
+    expect(a.artesDoCard.map((x) => x.nome)).toEqual(['HOJE', 'AMANHÃ', 'DOMINGO', 'VINHETA', 'ALTERAÇÃO: DIA 13']);
+    expect(a.artesDoCard.find((x) => x.nome === 'AMANHÃ')?.fogo).toBe(3);
+    // "qual arte é esta?" (#347): a dúvida de uma arte do texto entre duas do card
+    db.prepare('UPDATE producoes SET artes_em_duvida = ? WHERE id = ?').run(JSON.stringify([{ texto: 'AMANHÃ CEDO', antes: 'AMANHÃ ANTES', opcoes: ['AMANHÃ', 'DOMINGO'], quem: null, quando: new Date().toISOString() }]), novela);
+    const apontar = (quem: typeof ana) => quem('/api/producoes/arte-em-duvida', { method: 'POST', body: JSON.stringify({ producao: novela, texto: 'AMANHÃ CEDO', arte: 'AMANHÃ' }) });
+    expect((await apontar(caio)).status).toBe(403);
+    expect(await status(await apontar(ana))).toEqual([200, '']);
+    expect((await aberta(novela)).artesDoCard.map((x) => x.nome)).toContain('AMANHÃ CEDO');
+  });
+
+  it('a arte que saiu do texto: manter', async () => {
+    const { novela, ana, caio, db } = await semPermissao();
+    db.prepare('UPDATE producoes SET fora_do_texto = ? WHERE id = ?').run(JSON.stringify(['DOMINGO']), novela);
+    const manter = (quem: typeof ana) => quem('/api/producoes/fora-do-texto', { method: 'POST', body: JSON.stringify({ producao: novela, arte: 'DOMINGO' }) });
+    expect((await manter(caio)).status).toBe(403);
+    expect(await status(await manter(ana))).toEqual([200, '']);
+  });
+
+  it('a atração, a etapa (entregar e o desfazer), as etiquetas, os caminhos, a descrição e os anexos', async () => {
+    const { pedir, novela, ana, caio, aberta } = await semPermissao();
+    const em = (o: string, corpo: Record<string, unknown>, quem = ana) => quem(`/api/producoes/${o}`, { method: 'POST', body: JSON.stringify({ producao: novela, ...corpo }) });
+    const anexar = (quem: typeof ana) => quem(`/api/producoes/anexo?producao=${encodeURIComponent(novela)}`, { method: 'POST', body: new Uint8Array(Buffer.from('%PDF-1.4 de mentira')), headers: { 'content-type': 'application/octet-stream', 'x-arquivo': encodeURIComponent('briefing.pdf') } });
+    const acoes: [string, () => Promise<Response>, () => Promise<Response>][] = [
+      ['atração', () => pedir('atracao', { producao: novela, atracao: 'Novela das Nove' }, caio), () => pedir('atracao', { producao: novela, atracao: 'Novela das Nove' })],
+      ['etiqueta', () => em('etiqueta', { etiqueta: 'AGUARDANDO MATERIAL', poe: true }, caio), () => em('etiqueta', { etiqueta: 'AGUARDANDO MATERIAL', poe: true })],
+      ['caminhos', () => em('caminhos', { qual: 'saida', valor: '\\\\arte-srv\\PROMO\\OUTPUT\\NOVELA' }, caio), () => em('caminhos', { qual: 'saida', valor: '\\\\arte-srv\\PROMO\\OUTPUT\\NOVELA' })],
+      ['descrição', () => em('descricao', { descricao: 'Usar o logo novo.' }, caio), () => em('descricao', { descricao: 'Usar o logo novo.' })],
+      ['anexo', () => anexar(caio), () => anexar(ana)],
+      ['entregar', () => em('etapa', { etapa: 'entregue' }, caio), () => em('etapa', { etapa: 'entregue' })],
+      ['desfazer a entrega', () => em('desfazer', {}, caio), () => em('desfazer', {})],
+    ];
+    for (const [nome, deFora, doCard] of acoes) {
+      expect((await deFora()).status, `${nome}: quem não é do card`).toBe(403);
+      expect(await status(await doCard()), `${nome}: a designer do card`).toEqual([200, '']);
+    }
+    // o anexo: tirar e voltar
+    const anexo = ((await aberta(novela)) as unknown as { anexos: { id: string }[] }).anexos[0].id;
+    expect((await em('anexo/tirar', { anexo }, caio)).status).toBe(403);
+    expect(await status(await em('anexo/tirar', { anexo }))).toEqual([200, '']);
+    expect(await status(await em('anexo/voltar', { anexo }))).toEqual([200, '']);
+  });
+
+  it('o que não é só do card continua pedindo a permissão: os designers, o prazo, a prioridade e apagar o card', async () => {
+    const { pedir, novela, ana } = await semPermissao();
+    expect((await pedir('designer', { producao: novela, designer: 'Caio Prates', entra: true })).status).toBe(403);
+    expect((await pedir('designer', { producao: novela, designer: 'Ana Souza', entra: false })).status).toBe(403);
+    expect((await pedir('prazo', { producao: novela, prazo: new Date(Date.now() + DIA).toISOString() })).status).toBe(403);
+    expect((await ana('/api/prioridade', { method: 'POST', body: JSON.stringify({ producoes: [novela], com: true }) })).status).toBe(403);
+    expect((await pedir('apagar', { producao: novela })).status).toBe(403);
+  });
 });

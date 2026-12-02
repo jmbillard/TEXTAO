@@ -2,6 +2,7 @@ import { artesNaClaquete } from '../modelo/pauta';
 import { createContext, Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as PointerDoReact, type ReactNode } from 'react';
 import { apelidoDaProducao, useApelidos } from '../dados/apelidos';
 import { blocosRecolhidos, campanhaDoFiltro, filtrosDasProducoes, lembrarFiltroDaCampanha, lembrarFiltrosDasProducoes, lembrarVisaoDasProducoes, visaoDasProducoes, lerCampanhas, lerProducaoAberta, type ProducaoAberta as ProducaoLida, desfazerEtapaDaProducao, lembrarOrdemDasPracas, lembrarRecolhidos, diasLembrados, lembrarOsDias, lerProducoesPorPraca, mudarEtapaDaProducao, ordemDasPracas, armazenamento, lerPautaDaEdicao, minhasPracasNoPapel, mudarEdicaoDaClaquete, pode, desfazerOPedido, lerORascunhoDoPedido, guardarORascunhoDoPedido, type RascunhoDoPedidoLido } from '../dados/armazenamento';
+import { podeMexerNaArte } from '../modelo/papeis';
 import { EDICAO_DA_COLUNA, contaDasMinhas, semanasDaEdicao, soAsMinhas, telaDaEdicao } from '../modelo/producoesDaEdicao';
 import { pracasRegistradas } from '../modelo/pracas';
 import type { LinhaDaPauta } from '../modelo/pauta';
@@ -1071,6 +1072,8 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   /** As ações do card; `bloco`, o bloco do Kanban em que ele está (o arrasto só solta nele). */
   const acoes = (c: CardDaProducao, bloco = ''): Acoes | null => {
     if (!mexe) return null;
+    // #395: pegar, voltar e entregar são de quem atribui arte na praça e do designer do card (o servidor confere)
+    if (!edicao && !pode('producoes', c.praca) && !podeMexerNaArte({ podeAtribuir: false, voce: designer, designers: c.designers })) return null;
     const a = etapa.acoes(c, { arrastar: (sim) => setArrasto(sim ? { card: c, bloco, sobre: null } : null) });
     // no celular, só os botões (#112)
     return { ...a, fazer: (para) => mudar(c, para), arrastar: noCelular ? null : a.arrastar };

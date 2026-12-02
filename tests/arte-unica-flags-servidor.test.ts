@@ -314,7 +314,7 @@ describe('as flags da arte única (#364)', () => {
     expect(((await aberta()) as AbertaComMarca).artesDoCard.find((x) => x.nome === 'TERCEIRA')?.fogo).toBe(3);
   });
 
-  it('7. o designer do card marca e desmarca sem a permissão de atribuir arte; apagar e incluir, não', async () => {
+  it('7. o designer do card marca e desmarca sem a permissão de atribuir arte; #395: apagar e incluir também', async () => {
     const { db, aberta, como, producao } = await preparado({ noTrello: 'PRIMEIRA', noTeable: 'PRIMEIRA', primeira: 'PRIMEIRA' });
     darPapel(db, DORA, 'redator', 'Dora Lima');
     darPapel(db, EDU, 'redator', 'Edu');
@@ -325,8 +325,8 @@ describe('as flags da arte única (#364)', () => {
     expect(((await aberta()) as AbertaComMarca).artesDoCard.find((x) => x.nome === 'PRIMEIRA')?.feita).toBe(true);
     expect((await naArte(DORA, { arte: 'PRIMEIRA', acao: 'desmarcar' })).status).toBe(200);
     expect(((await aberta()) as AbertaComMarca).artesDoCard.find((x) => x.nome === 'PRIMEIRA')?.feita).toBe(false);
-    expect((await naArte(DORA, { arte: 'PAREDAO', acao: 'apagar' })).status).toBe(403);
-    expect((await naArte(DORA, { arte: 'NOVA', acao: 'incluir' })).status).toBe(403);
+    expect((await naArte(DORA, { arte: 'PAREDAO', acao: 'apagar' })).status).toBe(200);
+    expect((await naArte(DORA, { arte: 'NOVA', acao: 'incluir' })).status).toBe(200);
     // quem não é do card, não
     expect((await naArte(EDU, { arte: 'PRIMEIRA', acao: 'marcar' })).status).toBe(403);
   });

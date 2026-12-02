@@ -166,8 +166,10 @@ describe('os anexos do card aberto (#235)', () => {
   });
 
   it('o servidor confere a permissão: quem só vê (o editor, o convidado) não anexa nem tira', async () => {
-    const { db, anexar, acao, escritas } = await preparado();
+    const { db, anexar, acao, escritas, novela } = await preparado();
     const { anexo } = (await (await anexar('logo.png', PNG)).json()) as { anexo: Anexo };
+    // #395: o designer do card anexa mesmo sem a permissão: aqui, a Ana não é do card
+    db.prepare("UPDATE producoes SET designers = '[]' WHERE id = ?").run(novela);
     const antes = escritas().length;
     for (const papel of ['editor', 'convidado']) {
       darPapel(db, 'ana@empresa.com', papel);

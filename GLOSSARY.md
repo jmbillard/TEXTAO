@@ -697,6 +697,16 @@ troca, todo papel que montava a pauta ganhou as duas. Confirmado pelo usuário (
 exige só a Escala da edição; os avisos e o recado do dia ficam com a pauta; o Colar da planilha pede as duas.
 _Evitar_: direito, acesso (sozinho); "Pauta e escala" (são dois temas)
 
+**Designer do card**:
+Quem está entre os designers de uma Produção (pelo nome do cadastro de designer ligado ao e-mail). Regra geral (#395):
+**o designer do card mexe em tudo o que é do card**, mesmo sem a permissão de atribuir arte e fora das praças dele: as
+artes e as alterações (marcar, renomear, incluir, apagar e devolver, o fogo, a nota), o "qual arte é esta?", a arte que
+saiu do texto (tirar ou manter), a atração ligada, a etapa (pegar, voltar, entregar e o desfazer), o Status (as
+etiquetas da arte), os anexos, os caminhos e a descrição, no card aberto e na lateral da revisão. O que não é só do
+card continua com quem tem a permissão: os designers do card, o prazo, a prioridade, as campanhas e apagar o card. O
+servidor confere em cada rota.
+_Evitar_: dono do card, responsável
+
 **Convidado**:
 O papel de quem não tem outro, como quem entra pela primeira vez. Sem o **OK**, vê só a tela de espera (com o nome dele,
 o aviso de que o pedido chegou ao administrador e a musiquinha de espera), que troca sozinha quando o acesso chega; com
@@ -1402,8 +1412,8 @@ marca "mudou" para a revisão conferir (#367, #369).
 muda a marca no texto da cópia da fila, também na sala ao vivo (quem está na revisão vê na hora, sem perder o que
 digita), e vai ao card, ao Trello e ao Teable pela mesma operação, com o desfazer. No card sem roteiro (criado à mão no
 Trello), a lista é a fonte, e o checklist espelha. Renomeiam e marcam quem atribui arte na praça (o administrador
-também, sem a ligação de designer) e o designer do card (#364: ele marca e desmarca mesmo sem a permissão de atribuir
-arte; apagar, incluir e o fogo continuam pedindo a permissão e a ligação). Renomear na lista da própria revisão não deixa
+também, sem a ligação de designer) e o designer do card (#364; #395: o **designer do card** também apaga, inclui e
+sobe o fogo, mesmo sem a permissão de atribuir arte). Renomear na lista da própria revisão não deixa
 a marca "mudou no card"; no card aberto, deixa. A arte que não está no texto do roteiro (só no card, ou na dúvida) avisa
 na caixinha: "só no card: não está no roteiro" (#364).
 _Evitar_: sincronização, atualização das artes
