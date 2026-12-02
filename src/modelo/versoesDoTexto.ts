@@ -1,6 +1,8 @@
 /* As versões guardadas do texto do roteiro na linha do tempo da lateral (#345): cada versão (uma a cada 5 minutos de
    edição, e a cada exportação, restauração ou mudança de arte que veio de fora) vira um evento da linha do tempo, com
    quem e o quê ("Lia editou o texto"). Puro. */
+import { exportar } from './exportar';
+import type { Meta, NoJSON } from './tipos';
 
 /** A versão como o servidor lista (a rota das versões do roteiro). */
 export interface VersaoGuardada {
@@ -40,4 +42,18 @@ export function juntarNoTempo<T extends { quando: string }>(...listas: readonly 
     .map((x, i) => ({ x, i }))
     .sort((a, b) => t(b.x) - t(a.x) || a.i - b.i)
     .map((o) => o.x);
+}
+
+/** O texto corrido de uma versão guardada, o mesmo que o "ver" compara (#401). */
+export function textoDaVersao(meta: Meta, doc: NoJSON): string {
+  return exportar({ id: '', meta, doc, revisao: 1, criadoEm: '', atualizadoEm: '' }).texto.completo;
+}
+
+/**
+ * #401: a versão automática da edição ("editou o texto") com o texto igual ao da versão anterior não conta: a meta que
+ * o app preenche sozinho e a marca de uma arte não mudam o texto. Os marcos (criou, exportou, enviou, restaurou, mudou a
+ * arte) ficam sempre. As versões na ordem em que foram gravadas (n crescente); a resposta, na mesma ordem.
+ */
+export function semAsIguais<T extends { motivo: string; texto: string }>(versoes: readonly T[]): T[] {
+  return versoes.filter((v, i) => !(i > 0 && v.motivo.trim() === 'edição' && v.texto === versoes[i - 1].texto));
 }

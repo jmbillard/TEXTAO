@@ -54,6 +54,7 @@ import { eventosDoAviso, leituraDoAviso } from '../src/modelo/avisoDoTrello.ts';
 import { ehSessaoDaTarde } from './exibicao.mjs';
 // a chave da claquete é a do navegador (a mesma da "versão nova" na fila): o módulo é lido pelo Node sem os tipos
 import { chaveDaClaquete } from '../src/modelo/vocabularios.ts';
+import { semAsIguais, textoDaVersao } from '../src/modelo/versoesDoTexto.ts';
 import { MARCA_TODAS, pracasDaConfiguracao, pracasDoTrello, pracasParaONavegador, pracasRegistradas, semPracaNoComeco, semPracaNoFim } from '../src/modelo/pracas.ts';
 import { acertarNArtesUmaVez, artesComOEstado, contarArtes, espalhadasDoTexto, foraDoCardDoTexto, fogoNoNivel, itensDoTexto, versoesLidas } from './artes.mjs';
 import { completarAsPracasSemOpcao, conferirSecaoPracas, criarOpcoesDasNovas, lerOQuadro, lerQuadro, lerSecaoPracas, mudancasDaSecao, pracasSalvas, secaoDoPedido } from './configuracao-pracas.mjs';
@@ -2063,7 +2064,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     // o roteiro como foi importado: é dele que sai o PDF do card (a revisão não entra no anexo)
     primeiraVersao: db.prepare('SELECT meta, doc FROM versoes WHERE roteiro_id = ? ORDER BY n ASC LIMIT 1'),
     novaVersao: db.prepare('INSERT INTO versoes (roteiro_id, n, criado_em, por_email, por_nome, motivo, meta, doc) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'),
-    versoes: db.prepare('SELECT n, criado_em, por_email, por_nome, motivo FROM versoes WHERE roteiro_id = ? ORDER BY n DESC LIMIT 200'),
+    // as últimas 200, com o texto, em ordem crescente (#401: a lista compara cada uma com a anterior)
+    versoesComTexto: db.prepare('SELECT * FROM (SELECT n, criado_em, por_email, por_nome, motivo, meta, doc FROM versoes WHERE roteiro_id = ? ORDER BY n DESC LIMIT 201) ORDER BY n ASC'),
     versao: db.prepare('SELECT * FROM versoes WHERE roteiro_id = ? AND n = ?'),
     // o Enviar (#194): a cópia do último envio na fila, as fotos dos envios e o escrito que passa a enviado
     copiaDoEscrito: db.prepare('SELECT id, meta, doc FROM roteiros WHERE escrito_de = ? ORDER BY criado_em DESC LIMIT 1'),
@@ -2879,11 +2881,22 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     ...(l.dono_email === eu.email ? { compartilhadoCom: q.compartilhadoCom.all(l.id).map((c) => ({ email: c.email, editar: !!c.pode_editar })) } : {}),
   });
 
+  /** O texto corrido de uma versão guardada (o JSON da meta e do doc), o mesmo que o "ver" compara; null se não lê. */
+  function textoGuardado(meta, doc) {
+    try {
+      return textoDaVersao(JSON.parse(meta), JSON.parse(doc));
+    } catch {
+      return null;
+    }
+  }
+
   /** Guarda uma versão quando faz sentido: a primeira, a cada 5 min de edição, ou num marco (exportou, restaurou). */
   function versionar(id, eu, meta, doc, motivo, agora) {
     const ultima = q.ultimaVersao.get(id);
     if (ultima && ultima.meta === meta && ultima.doc === doc) return;
     if (ultima && !motivo && Date.parse(agora) - Date.parse(ultima.criado_em) < INTERVALO_VERSAO_MS) return;
+    // #401: a edição que não muda o texto (a meta que o app preenche sozinho, a marca de uma arte) não vira versão
+    if (ultima && !motivo && textoGuardado(ultima.meta, ultima.doc) === textoGuardado(meta, doc)) return;
     q.novaVersao.run(id, (ultima?.n ?? 0) + 1, agora, eu.email, eu.nome, motivo || (ultima ? 'edição' : 'criação'), meta, doc);
   }
 
@@ -7113,8 +7126,12 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // (pode editar o roteiro), que vê as versões na linha do tempo (o restaurar continua do dono)
       if (!atual || !(atual.escrito ? podeLer : meu || aberto || podeEditar)) return json(res, 404, { erro: 'Roteiro não encontrado.' });
       if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
-      if (!nVersao)
-        return json(res, 200, q.versoes.all(id).map((v) => ({ n: v.n, criadoEm: v.criado_em, por: { nome: v.por_nome, email: v.por_email }, motivo: v.motivo })));
+      if (!nVersao) {
+        // #401: a "editou o texto" já gravada com o texto igual ao da anterior sai da lista (continua guardada)
+        const lidas = q.versoesComTexto.all(id).map((v) => ({ ...v, texto: textoGuardado(v.meta, v.doc) ?? `#${v.n}` }));
+        // a 201ª (a mais antiga) só serve de comparação para a seguinte
+        return json(res, 200, semAsIguais(lidas).filter((v) => lidas.length <= 200 || v !== lidas[0]).reverse().map((v) => ({ n: v.n, criadoEm: v.criado_em, por: { nome: v.por_nome, email: v.por_email }, motivo: v.motivo })));
+      }
       const v = q.versao.get(id, Number(nVersao));
       if (!v) return json(res, 404, { erro: 'Versão não encontrada.' });
       return json(res, 200, { n: v.n, criadoEm: v.criado_em, meta: JSON.parse(v.meta), doc: JSON.parse(v.doc) });
