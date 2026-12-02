@@ -115,15 +115,7 @@ async function aEditora(navegador, url, api) {
   const designersDaEdicao = await p.locator('.prod-blocos .prod-card').evaluateAll((cs) => cs.map((c) => ({ bolinhas: [...c.querySelectorAll('.prod-bolinhas .cu-bolinha')].map((b) => b.getAttribute('aria-label')), designers: c.querySelector('.prod-designers.discreto')?.getAttribute('aria-label') ?? null })));
   assert.ok(designersDaEdicao.some((d) => d.designers) && designersDaEdicao.every((d) => !d.designers || !d.bolinhas.some((b) => d.designers.includes(b))), `o designer pequeno, de referência, fora das bolinhas (${JSON.stringify(designersDaEdicao)})`);
   assert.equal(await cardDe(p, NOVELA).locator('.prod-nome-seu').count(), 0, 'o card do Bruno sem a cor');
-  const cores = await cardDe(p, SHOW).evaluate((c) => {
-    const ultra = document.createElement('span');
-    ultra.style.color = 'var(--ultra-tinta)';
-    c.append(ultra);
-    const r = { seu: getComputedStyle(c.querySelector('.prod-nome-seu')).color, ultra: getComputedStyle(ultra).color };
-    ultra.remove();
-    return r;
-  });
-  assert.equal(cores.seu, cores.ultra, 'o nome dela na cor de destaque');
+  // #408: sem o nome escrito no card, o "seu" fica na dica da bolinha ("(você)"), conferida acima
   await capturar(p, '01-editora-computador-claro');
 
   // Produzir: Produzindo, com a caixinha do desfazer, e a Pauta diz "editando"
