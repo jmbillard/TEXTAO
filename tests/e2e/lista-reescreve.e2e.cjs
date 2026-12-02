@@ -9,7 +9,8 @@
 //    foco; o Espaço na bolinha marca; o leitor de tela ouve o que cada botão faz (o aria-label e o aria-pressed);
 // 3. no card aberto, a designer do card renomeia e o texto do roteiro muda; o editor vê a lista só para ler;
 // 4. o administrador sem a ligação de designer renomeia no card sem roteiro (a lista é a fonte), e a linha do tempo diz
-//    "mudou a arte na lista".
+//    "mudou a arte na lista";
+// 5. (#387) o riscado da lista da revisão sai quando a revisão envia, para quem está nela, e a versão seguinte chega limpa.
 // Com CAPTURAS=<pasta>, guarda as capturas. Com SO_CAPTURAS=1, não confere nada (as capturas de antes, noutra versão).
 //
 // Nomes, e-mails, domínios e ids fictícios. Precisa do Playwright com o Chromium, instalado globalmente:
@@ -59,6 +60,17 @@ const DOC = {
   ],
 };
 const como = (s, email) => (caminho, init = {}) => fetch(`${s.api}${caminho}`, { ...init, headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': email, ...init.headers } });
+
+/** #387: o card (fictício) do envio da revisão, e o texto da versão seguinte, com o nome que a revisão deu. */
+const CARD_FICTICIO = 'c0ffee000000000000000387';
+const DOC_RENOMEADO = { ...DOC, content: DOC.content.map((p, i) => (i === 3 ? P('DIA 13 DE DEZEMBRO, NO DOMINGO, VAI TER UM SORTEIO. (', { a: 'SORTEIO NO DOMINGO 13/12', id: 'b4' }, ')') : p)) };
+
+/** O roteiro na fila com um texto, sem mexer na Produção. */
+async function roteiroComODoc(s, id, doc) {
+  const meta = { claquete: CLAQUETE, titulo: 'Você no Reality', programa: '', tipoPrograma: 'outro', dataExibicao: hoje, capitulo: null, edicao: '', praca: 'G5', redator: 'Bia Nunes', editor: 'Eva Manhã', locutor: '', selo: '', duracaoAlvoSeg: null, duracaoModo: 'fechar', layout: 'padrao', status: 'rascunho' };
+  const r = await como(s, LIA)(`/roteiros/${id}`, { method: 'PUT', body: JSON.stringify({ roteiro: { id, meta, doc, revisao: 1, criadoEm: sp(hoje, '08:00'), atualizadoEm: new Date().toISOString() }, nArtes: 4 }) });
+  assert.ok(r.ok, `o roteiro: ${r.status}`);
+}
 
 /** O roteiro na fila, ligado à Produção (um por rodada: a anterior o renomeou), e as artes do card como no começo. */
 async function roteiroNovo(s, id) {
@@ -213,9 +225,39 @@ async function naRevisao(navegador, s, { tema, celular }) {
     await p.keyboard.press('Space');
     await artes.locator('li.pa-arte.marcada[data-arte="QRCODES DO REALITY"]').waitFor({ state: 'detached', timeout: 5000 });
   }
+  // #387: o riscado da lista da revisão dura até o envio. A revisão renomeia de novo (o riscado volta), envia (o
+  // reenvio que ficou com o card, o "herdado") e o riscado sai, para quem está nela também; a versão seguinte chega limpa
+  const producaoDaRevisao = s.db.prepare('SELECT id FROM producoes WHERE claquete = ?').get(CLAQUETE).id;
+  const pelaRevisao = (corpo) => como(s, LIA)('/producoes/renomear-arte', { method: 'POST', body: JSON.stringify({ producao: producaoDaRevisao, daRevisao: true, ...corpo }) });
+  assert.equal((await pelaRevisao({ arte: 'SORTEIO 13 DE DEZEMBRO', nome: 'SORTEIO NO DOMINGO 13/12' })).status, 200, `${onde}: o renomeio antes do envio`);
+  await riscado.waitFor({ timeout: 15000 });
+  await p.locator('.texto u.arte[data-id="b4"]').scrollIntoViewIfNeeded();
+  await capturar(p, `12-revisao-riscado-antes-do-envio-${nome}`);
+  s.db.prepare("INSERT OR REPLACE INTO envios (roteiro_id, estado, card_id, url, erro, avisos, em, por_email, por_nome) VALUES (?, 'herdado', ?, ?, NULL, '[]', ?, ?, 'Lia Moraes')").run(id, CARD_FICTICIO, `https://trello.com/c/${CARD_FICTICIO}`, new Date().toISOString(), LIA);
+  const enviou = await como(s, LIA)(`/roteiros/${id}/trello`, { method: 'POST', body: '{}' });
+  assert.equal(enviou.status, 200, `${onde}: o envio da revisão`);
+  await riscado.waitFor({ state: 'detached', timeout: 15000 });
+  await capturar(p, `13-revisao-depois-do-envio-${nome}`);
+  // a versão seguinte (a V2 que fica com o card) chega sem o riscado
+  const v2 = `${id}-v2`;
+  await roteiroComODoc(s, v2, DOC_RENOMEADO);
+  const herdou = await como(s, LIA)(`/roteiros/${v2}/trello`, { method: 'POST', body: JSON.stringify({ herdarDe: id }) });
+  assert.equal(herdou.status, 200, `${onde}: a V2 herda o card`);
+  const versao2 = await ctx.newPage();
+  await versao2.goto(`${s.url}#/r/${v2}`);
+  await versao2.waitForSelector('.texto u.arte[data-id="b4"]', { timeout: 45000 });
+  await versao2.locator('.artes-da-revisao li.pa-arte').first().waitFor({ timeout: 30000 });
+  await versao2.waitForTimeout(1500);
+  assert.equal(await versao2.locator('.texto del.troca-riscada.arte-antes-no-texto').count(), 0, `${onde}: a V2 sem o riscado`);
+  await versao2.locator('.texto u.arte[data-id="b4"]').scrollIntoViewIfNeeded();
+  await capturar(versao2, `14-versao-seguinte-sem-riscado-${nome}`);
+  await versao2.close();
+  // de volta, para a próxima rodada (o nome do card)
+  assert.equal((await pelaRevisao({ arte: 'SORTEIO NO DOMINGO 13/12', nome: 'SORTEIO 13 DE DEZEMBRO', desfazer: true })).status, 200, `${onde}: o nome de volta`);
+
   assert.deepEqual(erros, [], `${onde}: sem erros na página`);
   await ctx.close();
-  console.log(`ok (${onde}): o texto edita, o roteiro muda na hora, o desfazer, a bolinha marca${celular ? '' : ', e o teclado'}`);
+  console.log(`ok (${onde}): o texto edita, o roteiro muda na hora, o desfazer, a bolinha marca${celular ? '' : ', e o teclado'}, e o riscado sai no envio`);
 }
 
 /** Abre o card de uma claquete nas Produções. */

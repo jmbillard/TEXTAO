@@ -1753,7 +1753,7 @@ export const mudarAVirada = (ligada: boolean) => pedir<{ virada: ViradaDaPauta }
 export interface CartaoDoTeamsDaConfiguracao {
   horarios: HorarioDoCartao[];
   deFabrica: boolean;
-  /** os segredos que faltam no Portainer (sem eles, nada é mandado) */
+  /** os cartões sem endereço na Configuração › Teams (#388: ['pauta'] quando falta o da pauta; sem ele, nada é mandado) */
   falta: string[];
   ultimo: { dia: string; tipo: 'pauta' | 'alterada'; em: string; ok: boolean; erro?: string } | null;
 }
@@ -1895,6 +1895,23 @@ export const apagarSenhaDaRede = () => pedir<SenhaDaRede>('/api/configuracao/sen
 export const lerPessoas = () => pedir<PessoasDaConfiguracao>('/api/configuracao/pessoas').then(comNovidades);
 /** Uma ação na seção Pessoas (vale na hora); devolve a seção de novo. */
 export const mudarPessoas = (a: AcaoNasPessoas) => pedir<PessoasDaConfiguracao>('/api/configuracao/pessoas', { method: 'POST', body: JSON.stringify(a) }).then(comNovidades);
+/** Um cartão do Teams na Configuração › Teams (#388): se há endereço salvo, quem salvou e quando. O endereço nunca volta. */
+export interface WebhookDoTeams {
+  cartao: 'pauta' | 'filmes' | 'plantao';
+  nome: string;
+  salvo: boolean;
+  por: string | null;
+  /** quem salvou, pelo nome (o migrado: "Portainer (TEAMS_PAUTA_URL)") */
+  quem: string | null;
+  em: string | null;
+  /** a pessoa tem a permissão deste cartão (o administrador, todos) */
+  podeMudar: boolean;
+}
+export const lerWebhooksDoTeams = () => pedir<{ cartoes: WebhookDoTeams[] }>('/api/configuracao/teams').then((r) => r.cartoes);
+/** Grava o endereço do cartão ('' tira); vale na hora e devolve os cartões de novo. */
+export const salvarWebhookDoTeams = (cartao: string, endereco: string) => pedir<{ cartoes: WebhookDoTeams[] }>('/api/configuracao/teams', { method: 'PUT', body: JSON.stringify({ cartao, endereco }) }).then((r) => r.cartoes);
+/** Posta o cartão de prova no canal pelo endereço salvo: { ok } ou { ok: false, erro }. */
+export const testarWebhookDoTeams = (cartao: string) => pedir<{ ok: boolean; erro?: string }>('/api/configuracao/teams/teste', { method: 'POST', body: JSON.stringify({ cartao }) });
 /** Uma linha do histórico da Configuração (#78): quem, quando, o antigo → o novo legível, e se dá para voltar. */
 export interface EntradaDoHistorico {
   id: number;
@@ -2249,10 +2266,16 @@ export interface ArteEmDuvida {
   texto: string;
   antes: string;
   opcoes: string[];
+  /** #387: o item só com a versão ("HOJE") que pode ser a outra arte "HOJE" do texto: a pergunta oferece "é a outra" */
+  daVersao?: boolean;
 }
 /** Responde "qual arte é esta?" (#347): a arte do card ganha o nome do texto; `desfazer` devolve o nome e a pergunta. */
 export const apontarArteEmDuvida = (producao: string, duvida: ArteEmDuvida, arte: string, desfazer = false) =>
   noCardAberto('arte-em-duvida', { producao, texto: duvida.texto, arte, ...(desfazer ? { desfazer: true, antes: duvida.antes, opcoes: duvida.opcoes } : {}) });
+/** "é a outra" (#387): o item só com a versão é a outra arte "HOJE" do texto; a pergunta sai sem renomear nada.
+    `desfazer` a traz de volta. */
+export const dispensarArteEmDuvida = (producao: string, duvida: ArteEmDuvida, desfazer = false) =>
+  noCardAberto('arte-em-duvida', { producao, texto: duvida.texto, arte: duvida.opcoes[0] ?? duvida.texto, outra: true, ...(desfazer ? { desfazer: true } : {}) });
 /** A arte renomeada na lista (#339), da revisão ou do card: reescreve a marca no texto do roteiro e vai ao card, ao
     Trello e ao Teable; `desfazer` devolve o nome de antes (marcado como desfeito na linha do tempo); `daRevisao` (#364),
     a lista da própria revisão, que não deixa a marca "mudou no card". */

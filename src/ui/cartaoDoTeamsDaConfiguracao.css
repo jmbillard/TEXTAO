@@ -25,3 +25,20 @@
 .cfg-banco-linha + .cfg-banco-linha { border-top: 1px solid var(--regua); }
 .cfg-banco-linha code { font: 500 12.5px var(--mono); color: var(--tinta); overflow: hidden; text-overflow: ellipsis; }
 .cfg-banco-linha strong { text-align: right; font-weight: 600; color: var(--tinta); }
+/* a página Teams (#388): um cartão por linha, na mesma lista dos horários; a bolinha diz se há endereço */
+.cfg-teams-w { display: grid; gap: 6px; padding: 10px 12px; min-width: 0; }
+.cfg-teams-w + .cfg-teams-w { border-top: 1px solid var(--regua); }
+.cfg-teams-w-linha { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 10px; align-items: center; min-width: 0; }
+.cfg-teams-w-t { display: grid; gap: 1px; min-width: 0; overflow-wrap: anywhere; }
+.cfg-teams-w-t strong { font: 600 14px var(--sans); color: var(--tinta); }
+.cfg-teams-w-t span { font: 400 12.5px var(--sans); color: var(--tinta3); }
+.cfg-teams-w-endereco { font: 500 13px var(--mono); color: var(--tinta2); letter-spacing: 0.04em; white-space: nowrap; }
+.cfg-teams-w[data-salvo='nao'] .cfg-teams-w-endereco { font-family: var(--sans); letter-spacing: 0; color: var(--tinta3); }
+.cfg-teams-w-acoes { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
+.cfg-teams-w-quem { margin: 0 0 0 18px; font: 400 12.5px var(--sans); color: var(--tinta3); overflow-wrap: anywhere; }
+.cfg-teams-w-form { margin-left: 18px; }
+.cfg-teams-w .cfg-falha, .cfg-teams-w-teste { margin: 0 0 0 18px; overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .cfg-teams-w-linha { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .cfg-teams-w-acoes { grid-column: 2 / -1; justify-content: flex-start; }
+}
