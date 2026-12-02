@@ -136,7 +136,9 @@ export function criarChecklistDoCard({ producoes, trello, anexados = null, relog
       const renomeadas = visto ? mudancas.filter((m) => m.tipo === 'arte-renomeada') : [];
       if (renomeadas.length) {
         const deQuem = (m) => (datas.get(m.item)?.quem && datas.get(m.item).quem !== TRELLO ? datas.get(m.item).quem : null);
-        const pares = renomeadas.map((m) => ({ antes: m.antes, depois: m.depois, quem: deQuem(m)?.nome ?? null, quando: datas.get(m.item)?.quando || em }));
+        // #418: o nome do cadastro pelo id do membro (ou "automação do Trello"), na marca "mudou" e no histórico do roteiro
+        const nomeDe = (m) => (deQuem(m) ? (producoes.nomeDoAutorNoTrello?.(deQuem(m)) ?? deQuem(m).nome) : null);
+        const pares = renomeadas.map((m) => ({ antes: m.antes, depois: m.depois, quem: nomeDe(m), quando: datas.get(m.item)?.quando || em }));
         // #364: os irmãos do item (a arte de vários tipos, "HOJE (RDP)" e "HOJE (CRT)") acompanham no card e no Trello
         const irmaos = await mudanca.irmaosDoTrello(id, pares, { quem: deQuem(renomeadas[0]) ?? TRELLO, quando: pares[0].quando });
         mudanca.noTexto(id, [...pares, ...irmaos.map((r) => ({ antes: r.antes, depois: r.depois, quem: pares[0].quem, quando: pares[0].quando }))], { deOnde: 'trello' });

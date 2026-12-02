@@ -1,9 +1,11 @@
 import { forwardRef, useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { useAoMudar } from './aoVivo';
-import { armazenamento, desfazerPosterDoFilme, formaDaAgendaDeFilmes, lembrarFormaDaAgendaDeFilmes, lerAgendaDeFilmes, lerCadastroDosFilmes, lerFichaDoFilme, mudarOFilmeDoCadastro, pode, posterDoFilme, trocarFilmeDaExibicao, trocarPosterDoFilme } from '../dados/armazenamento';
+import { armazenamento, desfazerPosterDoFilme, formaDaAgendaDeFilmes, lembrarFormaDaAgendaDeFilmes, lerAgendaDeFilmes, lerBancoDeFilmes, lerCadastroDosFilmes, lerFichaDoFilme, mudarOFilmeDoCadastro, pode, posterDoFilme, trocarFilmeDaExibicao, trocarPosterDoFilme } from '../dados/armazenamento';
 import { filmesParecidos, fraseDaMudanca, tituloComAno, type CampoDoFilme, type FilmeDoCadastro, type FilmeNaBusca, type MudancaDoFilme } from '../modelo/edicaoDoFilme';
-import { FORMAS_DA_AGENDA, buscarNaAgenda, caminhoNoSistema, porSessao, quandoPassa, semanaDosFilmes, type AgendaDeFilmes as Agenda, type ExibicaoDoFilme, type FilmeDaAgenda, type FilmeNaAgenda, type FormaDaAgenda, type QuandoPassa } from '../modelo/agendaDeFilmes';
+import { FORMAS_DA_AGENDA, buscarNaAgenda, caminhoNoSistema, porSessao, quandoPassa, semanaDosFilmes, type AgendaDeFilmes as Agenda, type ExibicaoDoFilme, type FilmeDaAgenda, type FormaDaAgenda, type QuandoPassa } from '../modelo/agendaDeFilmes';
 import { ROTULO_DA_ETAPA } from '../modelo/pauta';
+import { PASTA_DOS_NUMEROS, SEM_PASTA, buscarNoBanco, exibicaoEmDestaque, pastasDoBanco } from '../modelo/bancoDeFilmes';
+import { CabecaQueRecolhe, Dobra } from './ArtesQueRecolhem';
 import { eixoDaSemana, inicioDaSemana, isoLocal, periodoNaContagem, posicaoNaContagem, type DiaDaSemana } from './fila';
 import { emCampo } from './BuscaNaLupa';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
@@ -38,14 +40,22 @@ import './agendaDeFilmes.css';
    O visual (#304): o pôster parado (o tema do papel e do muro saiu: nada de colagem, cascata, balanço ou sobe e desce),
    sem moldura, com o raio do tema; embaixo, o título (até duas linhas, o nome inteiro no `title`) e a linha, numa área
    de altura fixa: todos os cards da fila do mesmo tamanho. O "inédito" é a etiqueta do app, a sessão é o título na
-   serifa e, por sessão, a data vai na linha embaixo do título ("hoje · 22:30"). No card aberto, o pôster normal. */
+   serifa e, por sessão, a data vai na linha embaixo do título ("hoje · 22:30"). No card aberto, o pôster normal.
+   O banco de filmes (#420) é a terceira forma ("por data · por sessão · banco"): o cadastro inteiro numa grade compacta,
+   uma seção por pasta do caminho gravado (modelo/bancoDeFilmes.ts) que recolhe (a CabecaQueRecolhe e a Dobra); a lupa
+   busca no banco e o clique abre a mesma ficha, sem a exibição em destaque. */
 
-const NOME_DA_FORMA: Record<FormaDaAgenda, string> = { data: 'por data', sessao: 'por sessão' };
+const NOME_DA_FORMA: Record<FormaDaAgenda, string> = { data: 'por data', sessao: 'por sessão', banco: 'banco' };
 const DIAS_CURTOS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 /** As palavras do resumo da agenda de filmes. */
 const PALAVRAS: PalavrasDoResumo = [
   ['exibição', 'exibições'],
   ['inédita', 'inéditas'],
+];
+/** As palavras do resumo do banco de filmes (#420): "170 filmes" (o segundo item não aparece). */
+const PALAVRAS_DO_BANCO: PalavrasDoResumo = [
+  ['filme', 'filmes'],
+  ['', ''],
 ];
 /** Quanto a agenda leva voltando, depois que a busca fecha. */
 const VOLTA_MS = 320;
@@ -53,7 +63,7 @@ const VOLTA_MS = 320;
 const SAI_DA_SEMANA = '.coluna-corpo > *, .coluna-topo .dia-num svg, .coluna-topo .dia-rel';
 const ENTRA_NA_SEMANA = '.coluna-corpo > *';
 /** Como a etiqueta diz o dia diante de hoje, na busca. */
-const NOME_DO_QUANDO: Record<QuandoPassa, string> = { passou: 'passou', hoje: 'hoje', 'vai-passar': 'vai passar' };
+const NOME_DO_QUANDO: Record<QuandoPassa | 'sem', string> = { passou: 'passou', hoje: 'hoje', 'vai-passar': 'vai passar', sem: 'sem exibição' };
 
 /** "hoje", "amanhã", "ontem" ou '' (a marca à mão da agenda), como na Pauta. */
 const marcaDoDia = (hoje: string, dia: string) => relativoA(hoje, dia) as DiaDaSemana['marca'];
@@ -62,12 +72,15 @@ function diaDaSemana(hoje: string, iso: string): DiaDaSemana {
   const d = new Date(`${iso}T12:00:00`);
   return { iso, diaDaSemana: DIAS_CURTOS[d.getDay()], numero: d.getDate(), marca: marcaDoDia(hoje, iso), fimDeSemana: d.getDay() === 0 || d.getDay() === 6, cards: [] };
 }
-/** O filme aberto no card do centro: a exibição clicada e o pôster de onde o card cresce. */
+/** O filme aberto no card do centro: a exibição clicada (null quando veio do banco de filmes, #420) e o pôster de
+    onde o card cresce. */
 interface FilmeAberto {
   filme: FilmeDaAgenda;
-  exibicao: ExibicaoDoFilme;
+  exibicao: ExibicaoDoFilme | null;
   origem: HTMLElement | null;
 }
+/** O id da pasta do banco no DOM. */
+const idDaPasta = (chave: string) => (chave === SEM_PASTA ? 'sem' : chave === PASTA_DOS_NUMEROS ? 'numeros' : chave);
 
 export function AgendaDeFilmes({ avisar }: { avisar: (t: string) => void }) {
   const [agenda, setAgenda] = useState<Agenda | null>(null);
@@ -77,36 +90,65 @@ export function AgendaDeFilmes({ avisar }: { avisar: (t: string) => void }) {
   useEffect(() => {
     lerAgendaDeFilmes().then(setAgenda, (e: Error) => setFalha(e.message));
   }, []);
-  // ao vivo (#352): a Produção de um card de filme mudou (o aviso do Trello, outra pessoa, o Padeiro): a agenda relê, e
-  // o card aberto fica com o filme relido (a mesma exibição). Sem conseguir ler, fica o que está à vista
-  useAoMudar(armazenamento.tipo === 'servidor' ? { producoes: true } : null, () =>
+  // o banco de filmes (#420): o cadastro inteiro, lido quando a pessoa escolhe o banco (uma vez; o ao vivo relê)
+  const [banco, setBanco] = useState<Agenda | null>(null);
+  const [falhaDoBanco, setFalhaDoBanco] = useState('');
+  const noBanco = forma === 'banco';
+  const leuOBanco = useRef(false);
+  useEffect(() => {
+    if (!noBanco || leuOBanco.current) return;
+    leuOBanco.current = true;
+    lerBancoDeFilmes().then(setBanco, (e: Error) => ((leuOBanco.current = false), setFalhaDoBanco(e.message)));
+  }, [noBanco]);
+  const [recolhidas, setRecolhidas] = useState<ReadonlySet<string>>(() => new Set());
+  const alternarPasta = (chave: string) =>
+    setRecolhidas((r) => {
+      const n = new Set(r);
+      if (!n.delete(chave)) n.add(chave);
+      return n;
+    });
+  // ao vivo (#352): a Produção de um card de filme mudou (o aviso do Trello, outra pessoa, o Padeiro): a agenda (e o
+  // banco, se já foi lido) relê, e o card aberto fica com o filme relido (a mesma exibição). Sem conseguir ler, fica o
+  // que está à vista
+  const comORelido = (lida: Agenda) =>
+    setAberto((x) => {
+      const filme = x && lida.filmes.find((f) => f.id === x.filme.id);
+      if (!x || !filme) return x;
+      if (!x.exibicao) return { ...x, filme };
+      const exibicao = filme.exibicoes.find((e) => e.id === x.exibicao?.id);
+      return exibicao ? { ...x, filme, exibicao } : x;
+    });
+  useAoMudar(armazenamento.tipo === 'servidor' ? { producoes: true } : null, () => {
     void lerAgendaDeFilmes().then((lida) => {
       setAgenda(lida);
-      setAberto((x) => {
-        const filme = x && lida.filmes.find((f) => f.id === x.filme.id);
-        const exibicao = filme?.exibicoes.find((e) => e.id === x?.exibicao.id);
-        return x && filme && exibicao ? { ...x, filme, exibicao } : x;
-      });
-    }, () => {}),
-  );
+      if (!noBanco) comORelido(lida);
+    }, () => {});
+    if (leuOBanco.current)
+      void lerBancoDeFilmes().then((lido) => {
+        setBanco(lido);
+        if (noBanco) comORelido(lido);
+      }, () => {});
+  });
   const mudar = (f: FormaDaAgenda) => {
     if (f === forma) return;
     setForma(f);
     void lembrarFormaDaAgendaDeFilmes(f);
   };
-  const abrir = useCallback((x: FilmeNaAgenda, origem: HTMLElement | null) => setAberto({ ...x, origem }), []);
+  const abrir = useCallback((x: { filme: FilmeDaAgenda; exibicao: ExibicaoDoFilme | null }, origem: HTMLElement | null) => setAberto({ ...x, origem }), []);
   const fechar = useCallback(() => setAberto(null), []);
   // editar o filme pela ficha (#216): o que mudou vale na agenda e no card aberto, sem reler
   const mudouOFilme = useCallback((id: string, campos: Partial<FilmeDaAgenda>) => {
     const junto = (f: FilmeDaAgenda) => (f.id === id ? { ...f, ...campos } : f);
     setAgenda((a) => a && { ...a, filmes: a.filmes.map(junto) });
+    setBanco((a) => a && { ...a, filmes: a.filmes.map(junto) });
     setAberto((x) => x && { ...x, filme: junto(x.filme) });
   }, []);
   // a exibição passou a outro filme: a agenda é relida e o card mostra o filme novo, com a mesma exibição
   const trocouAExibicao = useCallback(async (exibicao: string) => {
-    const lida = await lerAgendaDeFilmes();
+    const [lida, lido] = await Promise.all([lerAgendaDeFilmes(), leuOBanco.current ? lerBancoDeFilmes() : null]);
     setAgenda(lida);
-    const filme = lida.filmes.find((f) => f.exibicoes.some((e) => e.id === exibicao));
+    if (lido) setBanco(lido);
+    const filme = (lido ?? lida).filmes.find((f) => f.exibicoes.some((e) => e.id === exibicao));
     const e = filme?.exibicoes.find((x) => x.id === exibicao);
     setAberto((x) => (x && filme && e ? { ...x, filme, exibicao: e } : x));
   }, []);
@@ -159,20 +201,30 @@ export function AgendaDeFilmes({ avisar }: { avisar: (t: string) => void }) {
   const sessoes = agenda ? porSessao(filmes, hoje) : [];
   const daquiEmDiante = sessoes.flatMap((s) => s.itens);
   const resumo = forma === 'data' ? { total: semana.exibicoes, entregues: semana.ineditas } : { total: daquiEmDiante.length, entregues: daquiEmDiante.filter((x) => x.exibicao.inedito).length };
-  const temFilme = filmes.some((f) => f.exibicoes.length);
-  const achados = buscarNaAgenda(filmes, busca);
+  const temFilme = noBanco ? !!banco?.filmes.length : filmes.some((f) => f.exibicoes.length);
+  const achados = noBanco ? [] : buscarNaAgenda(filmes, busca);
+  const achadosNoBanco = noBanco && banco ? buscarNoBanco(banco.filmes, busca) : [];
   const porData = forma === 'data';
+  const pastas = noBanco && banco ? pastasDoBanco(banco.filmes) : [];
 
   return (
     <section className="agenda-filmes" aria-label="Agenda" ref={secao}>
       <div className="secao-trello-topo agenda-filmes-topo">
         <h2>
           <Icone nome="filme" tam={22} traco={1.7} />
-          Agenda
+          {noBanco ? 'Banco de filmes' : 'Agenda'}
         </h2>
         <span className="linha-criterio">
           <AbasDaForma forma={forma} mudar={mudar} />
-          {agenda && (
+          {noBanco ? (
+            banco && (
+              <span className="secao-trello-conta agenda-filmes-conta">
+                <span className="agenda-filmes-resumo">
+                  <ResumoQueConta total={banco.filmes.length} entregues={0} palavras={PALAVRAS_DO_BANCO} />
+                </span>
+              </span>
+            )
+          ) : agenda && (
             <span className="secao-trello-conta agenda-filmes-conta">
               {/* o resumo e o "daqui em diante" numa linha de texto só (#314): o espaço entre eles não some no flex do
                   celular, e a linha quebra dentro da tela */}
@@ -184,7 +236,7 @@ export function AgendaDeFilmes({ avisar }: { avisar: (t: string) => void }) {
           )}
         </span>
         <span className="semana-nav">
-          {agenda && temFilme && <BuscaDaTela valor={busca} mudar={setBusca} ativa={!aberto} dica="Buscar filme, ano ou sessão" rotulo="Buscar na agenda de filmes" />}
+          {(noBanco ? banco : agenda) && temFilme && <BuscaDaTela valor={busca} mudar={setBusca} ativa={!aberto} dica="Buscar filme, ano ou sessão" rotulo={noBanco ? 'Buscar no banco de filmes' : 'Buscar na agenda de filmes'} />}
           <VoltarParaHoje ver={porData && !buscaAtiva && troca.mostrada !== 0} sentido={troca.sentido} voltar={() => setDeslocamento(0)} abreVaga />
           {/* as setas e o período só na semana (por data); por sessão, fecham a vaga */}
           <ItemQueAbre ver={porData && !buscaAtiva} classe="ct-setas nav-do-tempo">
@@ -200,7 +252,33 @@ export function AgendaDeFilmes({ avisar }: { avisar: (t: string) => void }) {
           </ItemQueAbre>
         </span>
       </div>
-      {presenca.montado && (
+      {presenca.montado && noBanco && (
+        <ListaDeAchados
+          classe="filmes-busca"
+          itens={achadosNoBanco}
+          chave={(f) => f.id}
+          dados={(f) => {
+            const e = exibicaoEmDestaque(f, hoje, busca);
+            return { 'data-quando': e ? quandoPassa(e.dia, hoje) : 'sem' };
+          }}
+          saindo={presenca.saindo}
+          titulo={
+            achadosNoBanco.length ? (
+              <>
+                {plural(achadosNoBanco.length, 'filme', 'filmes')} com <q>{busca.trim()}</q>
+              </>
+            ) : (
+              <>
+                Nada com <q>{busca.trim()}</q>
+              </>
+            )
+          }
+          dica="no banco inteiro · Esc limpa"
+          nada={achadosNoBanco.length ? null : 'nenhum filme com isso no banco'}
+          linha={(f) => <AchadoDoFilme x={{ filme: f, exibicao: exibicaoEmDestaque(f, hoje, busca) }} hoje={hoje} abrir={abrir} />}
+        />
+      )}
+      {presenca.montado && !noBanco && (
         <ListaDeAchados
           classe="filmes-busca"
           itens={achados}
@@ -224,12 +302,41 @@ export function AgendaDeFilmes({ avisar }: { avisar: (t: string) => void }) {
         />
       )}
       <div className={`agenda-filmes-corpo${voltando ? ' voltando' : ''}`} hidden={presenca.montado}>
-        {falha ? (
+        {noBanco ? (
+          falhaDoBanco && !banco ? (
+            <p className="agenda-filmes-falha">Não deu para ler o banco de filmes: {falhaDoBanco}</p>
+          ) : !banco ? (
+            <PosteresEsperando />
+          ) : !pastas.length ? (
+            <Vazio className="nada agenda-filmes-nada">nenhum filme no cadastro</Vazio>
+          ) : (
+            // o banco de filmes (#420): uma seção por pasta do caminho gravado, que recolhe (a cabeça dos blocos do
+            // Hoje e a Dobra), com a grade compacta dos pôsteres
+            <div className="banco-filmes" key="banco">
+              {pastas.map((p) => {
+                const id = idDaPasta(p.chave);
+                const recolhida = recolhidas.has(p.chave);
+                return (
+                  <section key={p.chave} className="banco-pasta" data-pasta={id} aria-labelledby={`banco-pasta-${id}`}>
+                    <CabecaQueRecolhe id={`banco-pasta-${id}`} corpo={`banco-pasta-corpo-${id}`} titulo={p.nome} n={p.filmes.length} rotuloDaConta={plural(p.filmes.length, 'filme', 'filmes')} recolhido={recolhida} alternar={() => alternarPasta(p.chave)} />
+                    <Dobra dobrada={recolhida} id={`banco-pasta-corpo-${id}`}>
+                      <ul className="banco-grade">
+                        {p.filmes.map((f) => (
+                          <li key={f.id}>
+                            <PosterNaAgenda filme={f} exibicao={null} linha={f.ano !== null ? String(f.ano) : ''} hoje={hoje} abrir={(origem) => abrir({ filme: f, exibicao: null }, origem)} />
+                          </li>
+                        ))}
+                      </ul>
+                    </Dobra>
+                  </section>
+                );
+              })}
+            </div>
+          )
+        ) : falha ? (
           <p className="agenda-filmes-falha">Não deu para ler a agenda de filmes: {falha}</p>
         ) : !agenda ? (
-          <div className="agenda-filmes-esperando" aria-busy="true">
-            {Array.from({ length: 6 }, (_, i) => <span key={i} className="poster-esperando" style={{ '--i': i } as React.CSSProperties} />)}
-          </div>
+          <PosteresEsperando />
         ) : porData ? (
           // as sete colunas ficam no lugar quando a semana troca: os números contam e as marcas do dia (o hoje
           // circulado) se escrevem quando a contagem termina, como na Agenda
@@ -244,7 +351,7 @@ export function AgendaDeFilmes({ avisar }: { avisar: (t: string) => void }) {
                     {/* a exibição que chega ou sai na releitura abre ou fecha a vaga (#261); a troca de semana é a troca (a key
                         do dia: as vagas não contam) */}
                     <Vagas key={d.dia} como="li" itens={d.itens} chave={(x) => x.exibicao.id} vazio={<Vazio className="nada entra-suave">nenhum filme</Vazio>}>
-                      {(x) => <PosterNaAgenda x={x} hoje={hoje} linha={[x.exibicao.sessao, x.exibicao.hora].filter(Boolean).join(' · ')} abrir={abrir} />}
+                      {(x) => <PosterNaAgenda filme={x.filme} exibicao={x.exibicao} hoje={hoje} linha={[x.exibicao.sessao, x.exibicao.hora].filter(Boolean).join(' · ')} abrir={(origem) => abrir(x, origem)} />}
                     </Vagas>
                   </ul>
                 </section>
@@ -264,7 +371,7 @@ export function AgendaDeFilmes({ avisar }: { avisar: (t: string) => void }) {
                 <ul>
                   {s.itens.map((x) => (
                     <li key={x.exibicao.id} className="poster-filme-lugar">
-                      <PosterNaAgenda x={x} hoje={hoje} comData abrir={abrir} />
+                      <PosterNaAgenda filme={x.filme} exibicao={x.exibicao} hoje={hoje} comData abrir={(origem) => abrir(x, origem)} />
                     </li>
                   ))}
                 </ul>
@@ -282,12 +389,22 @@ export function AgendaDeFilmes({ avisar }: { avisar: (t: string) => void }) {
   );
 }
 
+/** As capas vazias pulsando, enquanto a agenda ou o banco chegam. */
+function PosteresEsperando() {
+  return (
+    <div className="agenda-filmes-esperando" aria-busy="true">
+      {Array.from({ length: 6 }, (_, i) => <span key={i} className="poster-esperando" style={{ '--i': i } as React.CSSProperties} />)}
+    </div>
+  );
+}
+
 /** Uma linha da busca: a capa pequena, o título e o ano, a sessão, o dia (com a hora) e, na bolinha, se já passou, se
-    passa hoje ou se ainda vai passar. O clique abre o card do filme, que cresce da capa. */
-function AchadoDoFilme({ x, hoje, abrir }: { x: FilmeNaAgenda; hoje: string; abrir: (x: FilmeNaAgenda, origem: HTMLElement | null) => void }) {
+    passa hoje ou se ainda vai passar. O clique abre o card do filme, que cresce da capa. No banco (#420), a linha é do
+    filme, com a exibição em destaque; sem nenhuma, "sem exibição". */
+function AchadoDoFilme({ x, hoje, abrir }: { x: { filme: FilmeDaAgenda; exibicao: ExibicaoDoFilme | null }; hoje: string; abrir: (x: { filme: FilmeDaAgenda; exibicao: ExibicaoDoFilme | null }, origem: HTMLElement | null) => void }) {
   const { filme, exibicao } = x;
-  const quando = quandoPassa(exibicao.dia, hoje);
-  const marca = marcaDoDia(hoje, exibicao.dia);
+  const quando = exibicao ? quandoPassa(exibicao.dia, hoje) : 'sem';
+  const marca = exibicao ? marcaDoDia(hoje, exibicao.dia) : '';
   return (
     <button type="button" className="prod-achado-abrir filme-achado" aria-haspopup="dialog" onClick={(e) => abrir(x, e.currentTarget.querySelector<HTMLElement>('.filme-achado-capa') ?? e.currentTarget)}>
       <span className="filme-achado-capa">
@@ -298,14 +415,16 @@ function AchadoDoFilme({ x, hoje, abrir }: { x: FilmeNaAgenda; hoje: string; abr
           {filme.titulo}
           {filme.ano !== null && <span className="filme-achado-ano">{filme.ano}</span>}
         </span>
-        <span className="filme-achado-sessao">
-          {exibicao.sessao || 'Sem sessão'}
-          {exibicao.inedito && <span className="etiqueta-inedito">inédito</span>}
-        </span>
+        {exibicao && (
+          <span className="filme-achado-sessao">
+            {exibicao.sessao || 'Sem sessão'}
+            {exibicao.inedito && <span className="etiqueta-inedito">inédito</span>}
+          </span>
+        )}
       </span>
       <span className="filme-achado-dia">
         {marca && <span className="poster-filme-rel">{marca}</span>}
-        {[dataCurtaComDia(exibicao.dia), exibicao.hora].filter(Boolean).join(' · ')}
+        {exibicao && [dataCurtaComDia(exibicao.dia), exibicao.hora].filter(Boolean).join(' · ')}
       </span>
       <span className="prod-achado-etapa">
         <i aria-hidden="true" />
@@ -366,11 +485,11 @@ export function dataDaExibicao(e: ExibicaoDoFilme, marca: DiaDaSemana['marca']):
 
 /** O pôster na agenda: a capa do filme (o pôster, ou a capa reserva), parada (#304), e a etiqueta "inédito" do app.
     É o botão que abre o card (o card cresce dele). */
-const CapaNaAgenda = forwardRef<HTMLButtonElement, { filme: FilmeDaAgenda; exibicao: ExibicaoDoFilme; rotulo: string; abrir: (origem: HTMLElement) => void }>(function CapaNaAgenda({ filme, exibicao, rotulo, abrir }, ref) {
+const CapaNaAgenda = forwardRef<HTMLButtonElement, { filme: FilmeDaAgenda; exibicao: ExibicaoDoFilme | null; rotulo: string; abrir: (origem: HTMLElement) => void }>(function CapaNaAgenda({ filme, exibicao, rotulo, abrir }, ref) {
   return (
     <button ref={ref} type="button" className="poster-filme-capa" aria-label={rotulo} title={rotulo} onClick={(e) => abrir(e.currentTarget)}>
       <CapaDoFilme filme={filme} />
-      {exibicao.inedito && <span className="etiqueta-inedito">inédito</span>}
+      {exibicao?.inedito && <span className="etiqueta-inedito">inédito</span>}
     </button>
   );
 });
@@ -378,16 +497,17 @@ const CapaNaAgenda = forwardRef<HTMLButtonElement, { filme: FilmeDaAgenda; exibi
 /** Um pôster na agenda: a capa, o título embaixo e a linha: por data, a sessão e a hora; por sessão (`comData`), o
     dia e a hora. O botão é a capa (o card aberto cresce dela); o clique no resto também abre. O que já passou fica
     esmaecido; o que passa hoje, em destaque (`quando`). #304: o título em até duas linhas, com o nome inteiro no
-    `title`, e a linha sempre ocupando o lugar dela (vazia, um espaço): todos os cards da mesma altura. */
-function PosterNaAgenda({ x, linha, comData = false, hoje, abrir }: { x: FilmeNaAgenda; linha?: string; comData?: boolean; hoje: string; abrir: (x: FilmeNaAgenda, origem: HTMLElement | null) => void }) {
+    `title`, e a linha sempre ocupando o lugar dela (vazia, um espaço): todos os cards da mesma altura. No banco de
+    filmes (#420), o pôster é do filme, sem exibição (`exibicao` null): a linha é o ano, sem o "passou" nem o "inédito". */
+function PosterNaAgenda({ filme, exibicao, linha, comData = false, hoje, abrir }: { filme: FilmeDaAgenda; exibicao: ExibicaoDoFilme | null; linha?: string; comData?: boolean; hoje: string; abrir: (origem: HTMLElement | null) => void }) {
   const capa = useRef<HTMLButtonElement>(null);
-  const { filme, exibicao } = x;
-  const rotulo = `${filme.titulo}${filme.ano !== null ? ` (${filme.ano})` : ''}, ${dataPorExtenso(exibicao.dia)}${exibicao.sessao ? `, ${exibicao.sessao}` : ''}`;
-  const quando = quandoPassa(exibicao.dia, hoje);
-  const texto = comData ? dataDaExibicao(exibicao, marcaDoDia(hoje, exibicao.dia)) : linha;
+  const comAno = `${filme.titulo}${filme.ano !== null ? ` (${filme.ano})` : ''}`;
+  const rotulo = exibicao ? `${comAno}, ${dataPorExtenso(exibicao.dia)}${exibicao.sessao ? `, ${exibicao.sessao}` : ''}` : comAno;
+  const quando = exibicao ? quandoPassa(exibicao.dia, hoje) : undefined;
+  const texto = comData && exibicao ? dataDaExibicao(exibicao, marcaDoDia(hoje, exibicao.dia)) : linha;
   return (
-    <div className={`poster-filme ${quando}`} data-quando={quando} onClick={(e: MouseEvent) => !(e.target as HTMLElement).closest('button') && capa.current?.click()}>
-      <CapaNaAgenda ref={capa} filme={filme} exibicao={exibicao} rotulo={rotulo} abrir={(origem) => abrir(x, origem)} />
+    <div className={`poster-filme${quando ? ` ${quando}` : ''}`} data-quando={quando} onClick={(e: MouseEvent) => !(e.target as HTMLElement).closest('button') && capa.current?.click()}>
+      <CapaNaAgenda ref={capa} filme={filme} exibicao={exibicao} rotulo={rotulo} abrir={abrir} />
       <span className="poster-filme-titulo" title={filme.titulo}>
         {filme.titulo}
       </span>
@@ -493,7 +613,7 @@ export function CampoDoCadastro({ rotulo, valor, guardar, numero = false, placeh
     Quem tem a permissão de filmes (#216) muda o título ali mesmo (o TituloDoCard, como no card universal) e, com o
     Editar, o ano, o título original (quando o cadastro tem), o pôster (escolher, colar ou soltar) e o filme de cada
     exibição (a busca no cadastro); cada mudança vale na hora, com a CaixinhaDoDesfazer, e fica no histórico. */
-function FichaDoFilme({ filme, exibicao, hoje, avisar, mudou, trocouAExibicao }: { filme: FilmeDaAgenda; exibicao: ExibicaoDoFilme; hoje: string; avisar: (t: string) => void; mudou: (id: string, campos: Partial<FilmeDaAgenda>) => void; trocouAExibicao: (exibicao: string) => Promise<void> }) {
+function FichaDoFilme({ filme, exibicao, hoje, avisar, mudou, trocouAExibicao }: { filme: FilmeDaAgenda; exibicao: ExibicaoDoFilme | null; hoje: string; avisar: (t: string) => void; mudou: (id: string, campos: Partial<FilmeDaAgenda>) => void; trocouAExibicao: (exibicao: string) => Promise<void> }) {
   const podeEditar = armazenamento.tipo === 'servidor' && pode('filmes');
   const [editando, setEditando] = useState(false);
   const [cadastro, setCadastro] = useState<{ filme: FilmeDoCadastro; historico: MudancaDoFilme[] } | null>(null);
@@ -601,7 +721,7 @@ function FichaDoFilme({ filme, exibicao, hoje, avisar, mudou, trocouAExibicao }:
   return (
     <div className={`ficha-filme${editando ? ' editando' : ''}`}>
       <div className="pauta-ficha-topo">
-        <span className="rotulo">Filme{exibicao.sessao ? ` · ${exibicao.sessao}` : ''}</span>
+        <span className="rotulo">Filme{exibicao?.sessao ? ` · ${exibicao.sessao}` : ''}</span>
         <span className="ficha-filme-acoes">
           {podeEditar && (
             <BotaoQueSeExpande
@@ -650,11 +770,13 @@ function FichaDoFilme({ filme, exibicao, hoje, avisar, mudou, trocouAExibicao }:
             </div>
           )}
           <h3>Exibições</h3>
-          <ul className="ficha-filme-exibicoes">
+          {/* do banco de filmes (#420), o filme pode não ter exibição perto de hoje */}
+          {!filme.exibicoes.length && <Vazio pequeno className="ficha-filme-sem-exibicao">nenhuma exibição perto de hoje</Vazio>}
+          <ul className="ficha-filme-exibicoes" hidden={!filme.exibicoes.length}>
             {filme.exibicoes.map((e) => {
               const rel = marcaDoDia(hoje, e.dia);
               return (
-                <li key={e.id} className={`${e.id === exibicao.id ? 'esta' : ''} ${e.dia < hoje ? 'passou' : ''}`}>
+                <li key={e.id} className={`${e.id === exibicao?.id ? 'esta' : ''} ${e.dia < hoje ? 'passou' : ''}`}>
                   <span className="ficha-filme-quando">
                     <b>{dataCurtaComDia(e.dia)}</b>
                     {e.hora && <span> · {e.hora}</span>}

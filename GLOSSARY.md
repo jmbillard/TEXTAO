@@ -537,6 +537,16 @@ mora o cadastro dos filmes; o pôster vai também para a cópia do PROMeiro; cad
 **histórico do filme**, com quem mudou e quando.
 _Evitar_: grade (a grade é a programação da emissora; a agenda é o recorte dela que a arte acompanha)
 
+**Banco de filmes**:
+O cadastro dos filmes inteiro, na tela: a terceira forma de ver da agenda de filmes ("por data · por sessão · banco",
+#420), também lembrada por pessoa. Os filmes ficam numa grade compacta, agrupados pela **pasta do caminho gravado** do
+filme (a pasta da letra, `…\_{letra}_\…`, do Projeto ou do Output; ADR 0011), não por uma letra recalculada do título:
+o filme fica onde o arquivo está. A pasta `#` aparece como **0–9**, e o filme sem caminho (ou com um caminho sem a pasta
+da letra) fica em **Sem pasta**, no fim. Dentro da pasta, a ordem é pelo título sem o artigo, como a letra da pasta.
+Cada pasta recolhe. A lupa busca no banco inteiro (o título, o ano e a sessão), e o clique abre a mesma ficha da agenda,
+com as exibições de perto de hoje (as que a agenda lê).
+_Evitar_: acervo (o acervo é o das artes entregues), tabela dos filmes (a do PROMeiro guarda só as pastas gravadas)
+
 ## Produção e acervo
 
 **Card**:
@@ -964,7 +974,10 @@ evento só, e o PROMeiro e o Padeiro não são eco um do outro. A **autoria do T
 membro dono do token ou por uma automação (o Butler) nunca mostra o nome do dono; mostra quem fez de verdade, quando o
 PROMeiro sabe (a mesma ação, o tipo, o campo e o valor, gravada pelo PROMeiro ou pelo Padeiro até um minuto antes ou
 depois; o due do card é o prazo), ou, senão, "automação do Trello", e o evento leva a marca de **automação** (para a
-tela mostrar diferente). São dois sinais, e qualquer um basta: o **app** que fez a ação (o Trello diz, no appCreator,
+tela mostrar diferente). A ação do Trello de uma pessoa mostra o **nome do cadastro** dela (#408), casada pelo id do
+membro do Trello (o designer_ID da tabela designers), não o nome que o Trello manda; sem o id no cadastro, o do Trello.
+A mesma regra, uma só, vale na marca "mudou" da arte (no card, na revisão e no Hoje) e no histórico do roteiro
+reescrito pelo Trello (#418). São dois sinais, e qualquer um basta: o **app** que fez a ação (o Trello diz, no appCreator,
 quando foi o Butler ou outro app; o aviso e a recuperação guardam no evento) e o **membro dono do token**. O membro do
 token vem da configuração (TRELLO_MEMBRO_DO_TOKEN) ou, sem ela, do próprio token, na subida. A regra é da leitura: os
 eventos já gravados aparecem do mesmo jeito (os antigos, sem o app guardado, só pelo membro do token); vale na linha do
@@ -1492,10 +1505,11 @@ proposta da arte), incluída pelo **"+ arte"** da lista da revisão (a mesma pe�
 nenhuma arte do texto acha pela regra que acha a arte do card (o nome, o que ela já teve, a claramente mais parecida).
 Não some na releitura nem no reenvio. Na revisão sem Produção, fica guardada no roteiro e vai junto no envio que cria o
 card. Inclui quem inclui no card. **Na tela, não leva marca** (#414): aparece como as outras, sem etiqueta e sem
-riscado, na lista da revisão e no card.
+riscado, na lista da revisão e no card; #418: o servidor também não a marca mais (saiu o `soNoCard` das artes do card).
 **A arte que saiu do texto** (#255, #414): a arte do pedido cuja marca o redator tirou do texto continua no card, sem
 marca, sem riscado e sem pergunta ("tirar do card / manter" saiu da tela); o designer tira se quiser, como qualquer arte.
-O servidor ainda sabe quais são (`foraDoTexto` da Produção aberta), mas a tela não mostra.
+#418: o servidor também não guarda mais quais são (saíram a lista `foraDoTexto` da Produção aberta e o "manter"); a
+contagem das artes, o checklist e o envio ao Trello não mudam.
 _Evitar_: arte só no card, arte extra
 
 **Acerto do texto** (#337, #345, #367):
@@ -1519,7 +1533,8 @@ A versão seguinte da mesma chamada, feita a partir da arte que já existe: a ed
 ao ar (a N, por exemplo) e, depois da aprovação, transforma nas outras (a A, a H). **Uma Produção, várias versões**: a
 arte é uma só, e as versões são transformações dentro da mesma Produção, não Produções novas. O designer produz as artes
 de todas as versões que o roteiro indica (na lista de artes, com as marcas de versão, #367/#369); o editor monta e
-substitui. Quando o roteiro diz uma versão e a planilha outra, também é transformação, não divergência (#406).
+substitui. Quando o roteiro diz uma versão e a planilha outra, também é transformação, não divergência (#406); o
+**Enviar** também não avisa quando as artes dizem uma versão e a claquete outra (#418).
 _Evitar_: versão divergente, conflito de versões, Produção nova (para a outra versão)
 
 **Versão montada** (na Pauta, #407):
@@ -1534,7 +1549,9 @@ desmarca com um toque na letra, com a caixinha do desfazer; cada letra vira um i
 ("montou a versão H", e o desfazer dela). Fica no PROMeiro, por Produção e versão (a versão montada num dia continua
 montada quando a claquete volta na pauta de outro dia); nada vai ao Trello nem ao Teable. A claquete só fica
 **editada** com todas montadas; enquanto falta alguma, "editando · falta H", e a editada da posição acompanha. O
-"Entregar" do card aberto na Pauta monta todas as versões, e o "Desmarcar editada" desmarca todas.
+"Entregar" do card aberto na Pauta monta todas as versões, e o "Desmarcar editada" desmarca todas. O desfazer de um e
+de outro (#418) devolve cada letra como estava antes: só as que ele mudou voltam, e a linha do tempo conta o desfazer de
+cada uma ("desfez a versão H montada").
 _Evitar_: versão editada, versão pronta (a pronta é a arte)
 
 **Card aberto**:

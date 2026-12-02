@@ -1209,6 +1209,9 @@ export const lembrarFormaDaAgendaDeFilmes = (forma: FormaDaAgenda): Promise<bool
 
 /** A agenda de filmes (#169): os filmes com exibição perto de hoje, com todas as exibições, o pôster e a Produção. */
 export const lerAgendaDeFilmes = () => pedir<AgendaDeFilmes>('/api/filmes/agenda');
+/** O banco de filmes (#420): o cadastro inteiro, no mesmo formato da agenda (o filme sem exibição perto de hoje vem sem
+    exibições), para a grade por pasta. */
+export const lerBancoDeFilmes = () => pedir<AgendaDeFilmes>('/api/filmes/banco');
 
 /* Editar o filme pela ficha (#216): o filme do cadastro com o histórico, o cadastro inteiro (a busca do filme da
    exibição), a mudança do título, do ano e do título original, a troca do pôster (e o desfazer) e o filme da exibição. */
@@ -2063,8 +2066,6 @@ export interface ProducaoAberta extends LinhaDoTempo {
   trello: string | null;
   /** #160: as artes como a janela do After mostra (a de vários tipos é uma só), com o fogo (o do Roteiro ou, sem ele, o da Produção, #174) */
   artesDoCard?: ArteDoCard[];
-  /** #255: as artes que saíram do texto do roteiro e ainda estão no card (#414: a tela não pergunta mais nem marca) */
-  foraDoTexto?: string[];
   /** #347: as artes do texto mudadas que não casaram sozinhas com nenhuma do card: "qual arte é esta?" */
   artesEmDuvida?: ArteEmDuvida[];
   /** #297: o card não está mais no Trello (apagado ou arquivado lá): sem o link, com a marca */
@@ -2148,8 +2149,6 @@ export interface ArteDoCard {
   fogo: 1 | 2 | 3;
   /** #340: a arte mudou no Trello (ou no card) e reescreveu o roteiro, e ninguém abriu o roteiro ainda */
   mudou?: MarcaDaArteMudada;
-  /** #372: a arte do pedido que não está no texto do roteiro ligado (a incluída pelo "+ arte"); #414: sem marca na tela */
-  soNoCard?: boolean;
 }
 /** A marca da arte que mudou no Trello ou no card (#340): de onde, quem (o nome; null quando a fonte não diz), quando e
     o nome de antes. */
@@ -2328,9 +2327,10 @@ export const mudarCaminhoDoCard = (producao: string, qual: QualCaminho, valor: s
 export const mudarDescricaoDoCard = (producao: string, descricao: string) => noCardAberto('descricao', { producao, descricao }) as Promise<RespostaDoCardAberto & { antes: string }>;
 /** O estado da edição da claquete daquela posição da Pauta (#233): na pauta (entrada), editando ou editada. Só no
     PROMeiro, com o evento na linha do tempo da Produção. Devolve o de antes e a Produção aberta de novo. Com as
-    `versoes` da claquete (#407), o "Entregar" monta todas e sair da editada desmarca todas. */
-export const mudarEdicaoDaClaquete = (producao: string, dia: string, claquete: string, estado: 'entrada' | 'editando' | 'editada', versoes: readonly string[] = []) =>
-  pedir<{ ok: true; antes: string; montadas?: string[]; aberta: ProducaoAberta | null }>('/api/pauta/editada', { method: 'POST', body: JSON.stringify({ producao, dia, claquete, estado, ...(versoes.length ? { versoes } : {}) }) });
+    `versoes` da claquete (#407), o "Entregar" monta todas e sair da editada desmarca todas, e `mudaram` diz as letras
+    que mudaram de fato; o desfazer (#418, `desfazer`) manda só essas, e cada uma volta como estava. */
+export const mudarEdicaoDaClaquete = (producao: string, dia: string, claquete: string, estado: 'entrada' | 'editando' | 'editada', versoes: readonly string[] = [], desfazer = false) =>
+  pedir<{ ok: true; antes: string; mudaram?: string[]; montadas?: string[]; aberta: ProducaoAberta | null }>('/api/pauta/editada', { method: 'POST', body: JSON.stringify({ producao, dia, claquete, estado, ...(versoes.length ? { versoes } : {}), ...(desfazer ? { desfazer: true } : {}) }) });
 /** De quem é a prioridade que muda (#247): o Roteiro (a Fila, a revisão) ou as Produções da claquete (uma por praça
     na Pauta). */
 export type AlvoDaPrioridade = { roteiro: string } | { producoes: string[] };

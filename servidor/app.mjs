@@ -17,7 +17,6 @@ import { abrirPg, criarPauta } from './pauta.mjs';
 import { criarCorrecoes, GRUPOS as GRUPOS_DAS_CORRECOES, TIPO_DA_PAUTA, propostasParaAplicar } from './correcoes.mjs';
 import { criarRegistroDeCorrecoes, idsParaDesfazer } from './registro-de-correcoes.mjs';
 import { casaComOTermo, termoDaBusca } from '../src/modelo/correcaoDeGrafia.ts';
-import { artesForaDoTexto } from '../src/modelo/checklistDoCard.ts';
 import { criarAtracoesParecidas, idsDoGrupo } from './atracoes-parecidas.mjs';
 import { criarJuntarAtracoes, TIPO_DAS_ATRACOES } from './juntar-atracoes.mjs';
 import { casaComAProducao, claquetesParaEscolher, codigoDasVersoes, colunasDoDia, cruzarComAProducao, linhaDaPauta, diaEmSaoPaulo, diaOuHoje, diasDaSemana, diaVizinho, ehChaveDaPauta, ehDaPessoa, recadoDoDia, ehFiltroDaPauta, filtrarAPauta, ordemDosEditores, recusaDaPreferenciaDaPauta, resumoDaPauta, segundaDaSemana, soAsQueCasam, tipoDaLinha } from '../src/modelo/pauta.ts';
@@ -97,7 +96,7 @@ import { diasQueSupervisiona, rodizioDoPedido, trocaDoPedido } from '../src/mode
 import { ilhasOcupadas } from '../src/modelo/ilhas.ts';
 import { conferirTurnos, turnosArrumados, turnosDaConfiguracao, turnosDoDia } from '../src/modelo/turnos.ts';
 import { CABECALHO_DA_CHAVE, criarPadeiros } from './padeiros.mjs';
-import { DIAS_ANTES, DIAS_ANTES_DA_AGENDA, DIAS_DEPOIS, agendaDeFilmes, diaEmBrasilia, filmesRecentes, horaDeBrasilia, somarDias } from './filmes-recentes.mjs';
+import { DIAS_ANTES, DIAS_ANTES_DA_AGENDA, DIAS_DEPOIS, agendaDeFilmes, bancoDeFilmes, diaEmBrasilia, filmesRecentes, horaDeBrasilia, somarDias } from './filmes-recentes.mjs';
 import { DIAS_DO_TRELLO, criarIndiceDoBuscar, dasAtracoes, doTrello, montarIndice } from './indice-do-buscar.mjs';
 import { criarProjetoDoPadeiro } from './projeto-do-padeiro.mjs';
 import { criarCaminhosDaArte } from './caminhos-da-arte.mjs';
@@ -2550,26 +2549,6 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const m = marcas.find((x) => chaveDeArte(x.arte) === chaveDeArte(a.nome) || (a.itens ?? []).some((i) => chaveDeArte(i) === chaveDeArte(x.arte)));
       return m ? { ...a, mudou: { deOnde: m.deOnde, quem: m.quem ?? null, quando: m.quando, antes: m.antes } } : a;
     });
-  }
-  /**
-   * #372: a arte do pedido que não está no texto do roteiro ligado (a incluída pelo "+ arte" da revisão ou do card: um
-   * QR Code, a proposta da arte) leva `soNoCard`, a etiqueta "fora do texto". A regra é a do card que acha a arte do
-   * texto (`artesForaDoTexto`: o nome, o que ela já teve, a mais parecida); a arte de vários tipos, pelos itens dela.
-   * Sem roteiro (o card criado à mão no Trello), a lista é a fonte: nenhuma etiqueta. As alterações não entram.
-   */
-  function comOForaDoTexto(id, artes) {
-    const texto = producoes.textoDe(id, { comHerdado: true });
-    if (!texto) return artes;
-    let fora;
-    try {
-      const doPedido = artes.filter((a) => !ehAlteracao(a.nome)).flatMap((a) => (a.itens?.length ? a.itens : [a.nome]));
-      fora = new Set(artesForaDoTexto(itensDoTexto(texto.meta, texto.doc), doPedido, producoes.nomesDasArtes(id).antigos ?? {}));
-    } catch (e) {
-      console.warn(`[producoes] não li as artes do texto de ${id}: ${e instanceof Error ? e.message : e}`);
-      return artes;
-    }
-    if (!fora.size) return artes;
-    return artes.map((a) => (!ehAlteracao(a.nome) && (a.itens?.length ? a.itens : [a.nome]).every((i) => fora.has(i)) ? { ...a, soNoCard: true } : a));
   }
   /** Copia os metadados para o documento compartilhado do roteiro (na memória, se a sala estiver aberta, ou no banco). */
   /**
@@ -6206,14 +6185,15 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       }
     }
     if (caminho === '/api/filmes/espelho-no-teable') return rotaDoEspelhoDosFilmes(req, res, eu);
-    if (caminho === '/api/filmes/agenda' && req.method === 'GET') {
+    if ((caminho === '/api/filmes/agenda' || caminho === '/api/filmes/banco') && req.method === 'GET') {
       // a agenda de filmes da aba Filmes (#169): a leitura dos filmes recentes do Padeiro (#142), com todas as exibições
       // de cada filme, o pôster pelo caminho com login e a Produção do card da exibição. Nada do Trello. Com o Postgres
-      // do Teable fora (ou sem as tabelas), 503
+      // do Teable fora (ou sem as tabelas), 503. O banco de filmes (#420) é a mesma leitura com o cadastro inteiro
+      const doBanco = caminho === '/api/filmes/banco';
       const hoje = diaEmBrasilia(new Date());
       let linhas;
       try {
-        linhas = await trello.linhasDosFilmesRecentes?.(somarDias(hoje, -DIAS_ANTES_DA_AGENDA), somarDias(hoje, DIAS_DEPOIS));
+        linhas = await trello.linhasDosFilmesRecentes?.(somarDias(hoje, -DIAS_ANTES_DA_AGENDA), somarDias(hoje, DIAS_DEPOIS), { todosOsFilmes: doBanco });
       } catch (e) {
         console.warn(`[filmes] não li a agenda de filmes: ${e instanceof Error ? e.message : e}`);
         return json(res, 503, { erro: 'O PROMeiro não conseguiu ler os filmes agora.' });
@@ -6224,7 +6204,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         const p = producoes.doAviso({ card });
         return p ? { id: p.id, etapa: p.etapa, designers: p.designers } : null;
       };
-      return json(res, 200, { hoje, filmes: agendaDeFilmes({ ...(await comAsPastasGravadas(linhas)), hoje, poster, producao }) });
+      return json(res, 200, { hoje, filmes: (doBanco ? bancoDeFilmes : agendaDeFilmes)({ ...(await comAsPastasGravadas(linhas)), hoje, poster, producao }) });
     }
     if (caminho === '/api/filmes' && req.method === 'GET') {
       // os filmes dos próximos dias, com o andamento do card (a mesma produção da arte das claquetes)
@@ -7022,18 +7002,6 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     // a conversa do card aberto universal (#246)
     const daConversa = /^\/api\/producoes\/([^/]+)\/conversa(?:\/(visto)|\/([\w-]{6,80})\/(editar|apagar|voltar))?$/.exec(caminho);
     if (daConversa) return rotaDaConversa(req, res, eu, decodeURIComponent(daConversa[1]), daConversa[2] ?? daConversa[4], daConversa[3]);
-    if (caminho === '/api/producoes/fora-do-texto') {
-      // a arte que saiu do texto do roteiro e fica no card (#255, o "manter"): { producao, arte }. Quem tira usa o apagar
-      // das artes; os dois são de quem mexe nas Produções. Só no PROMeiro. Responde { ok, aberta }
-      if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
-      const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
-      const producao = typeof corpo.producao === 'string' ? corpo.producao.trim().slice(0, 100) : '';
-      // #395: o designer do card também
-      if (!pode(eu, 'producoes') && !designerDoCard(eu, producao)) return json(res, 403, { erro: 'Mexer nas artes é de quem atribui arte ou do designer do card.' });
-      if (!producao || !producoes.uma(producao)) return json(res, 404, { erro: 'Essa Produção não existe mais.' });
-      producoes.semPerguntar(producao, typeof corpo.arte === 'string' ? corpo.arte : '');
-      return json(res, 200, { ok: true, aberta: await abertaNaTela(producao, eu) });
-    }
     if (caminho === '/api/producoes/arte-em-duvida') {
       // "qual arte é esta?" (#347): a arte do texto mudada que não casou sozinha com nenhuma do card (duas ou mais
       // parecidas, sem nome de antes). { producao, texto (o nome no texto), arte (a do card que é ela), desfazer? }: a
@@ -7138,7 +7106,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // Pauta: { producao, dia, claquete, estado: 'entrada' | 'editando' | 'editada' } (ou, o "Entregar", editada: true |
       // false), com `versoes` (as letras da claquete, #407: o "Entregar" monta todas e sair da editada desmarca
       // todas). Fica no PROMeiro (nada vai ao Trello nem ao Teable) e entra na linha do tempo da Produção. Responde
-      // { ok, antes, aberta } (o estado de antes, para o desfazer, e a Produção aberta, com a linha do tempo)
+      // { ok, antes, mudaram, montadas, aberta } (o estado de antes e as letras que mudaram de fato, para o desfazer, e
+      // a Produção aberta, com a linha do tempo). #418: o desfazer manda `desfazer: true` com o estado de antes e, em
+      // `versoes`, só as letras que mudaram: cada letra volta como estava, e o evento dela aponta para o que desfaz
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
       if (!pode(eu, 'editar')) return json(res, 403, { erro: 'Marcar a claquete como editada é de quem edita as chamadas.' });
       const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
@@ -7153,8 +7123,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const antes = editadas.mudar({ dia, claquete, producao: producao || null, email: eu.email, estado });
       const nome = (await areas.quemE(eu.email, cadastros).catch(() => null))?.editor?.nome || eu.nome || eu.email;
       if (producao && antes !== estado) producoes.doPROMeiro(producao, [{ tipo: 'editada', campo: dia, antes, depois: estado }], { email: eu.email, nome });
-      if (producao && versoes.length && (estado === 'editada' || antes === 'editada')) mudarAsVersoes({ producao, letras: versoes, montada: estado === 'editada', quem: { email: eu.email, nome } });
-      return json(res, 200, { ok: true, antes, ...(producao && versoes.length ? { montadas: versoesMontadas.daProducao(producao) } : {}), aberta: producao ? await abertaNaTela(producao, eu) : null });
+      const mudaram = producao && versoes.length && (estado === 'editada' || antes === 'editada') ? mudarAsVersoes({ producao, letras: versoes, montada: estado === 'editada', quem: { email: eu.email, nome }, desfazendo: corpo.desfazer === true }) : [];
+      return json(res, 200, { ok: true, antes, ...(producao && versoes.length ? { mudaram, montadas: versoesMontadas.daProducao(producao) } : {}), aberta: producao ? await abertaNaTela(producao, eu) : null });
     }
     if (caminho === '/api/pauta/versao') {
       // a versão montada (#407, ADR 0012): o editor da claquete (ou quem monta a pauta, na praça) marca, com um toque na
@@ -8175,10 +8145,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         const daPauta = producoes.naPauta('').find((p) => p.id === id);
         return daPauta?.escrito || daPauta?.roteiro ? { ler: { ...(daPauta.escrito ? { escrito: daPauta.escrito } : {}), ...(daPauta.roteiro ? { roteiro: daPauta.roteiro } : {}) } } : {};
       })(),
-      // #372: com a etiqueta "fora do texto" na arte que não está no texto do roteiro
-      artesDoCard: comOForaDoTexto(id, comAMarca(id, (j?.artes ?? []).map((a) => ({ nome: a.nome, itens: a.itens, feita: a.feita, fogo: fogo(a) })))),
-      // as artes que saíram do texto do roteiro e esperam a confirmação para sair do card (#255)
-      foraDoTexto: producoes.foraDoTexto(id),
+      // #418: sem a marca "fora do texto" (o soNoCard): a arte que não está no texto é como as outras
+      artesDoCard: comAMarca(id, (j?.artes ?? []).map((a) => ({ nome: a.nome, itens: a.itens, feita: a.feita, fogo: fogo(a) }))),
       // #347: as artes do texto que não casaram sozinhas com nenhuma do card: "qual arte é esta?"
       artesEmDuvida: producoes.artesEmDuvida(id),
       // a versão do Roteiro, pela regra de versaoDoRoteiro (src/modelo/versoes.ts): V1 sem versão nova

@@ -135,7 +135,8 @@ async function principal() {
     ARTE_producao: ARTE,
     editores: [{ id: 'recEdCarla', fields: { editor: 'Carla Duarte', email: CARLA } }],
     KEY_editores: [],
-    designers: [{ id: 'recDesDora', fields: { designer: 'Dora Lima', email: DORA, designer_ID: 'membroDora', status: 'ativo' } }],
+    // #418: a Juliana está no cadastro com o id do membro do Trello; o Trello manda outro nome ("Juliana Ficticia")
+    designers: [{ id: 'recDesDora', fields: { designer: 'Dora Lima', email: DORA, designer_ID: 'membroDora', status: 'ativo' } }, { id: 'recDesJu', fields: { designer: 'Juliana Moraes', email: 'juliana.moraes@exemplo.com', designer_ID: 'membroJu', status: 'ativo' } }],
   };
   const teable = teableFalso({ EDICAO_producao: 'pauta_e2e', ARTE_producao: 'arte_e2e', editores: 'editores_e2e', KEY_editores: 'key_editores_e2e', designers: 'designers_e2e' }, { registros });
   const PG = { TEABLE_PG_URL: 'postgres://falso', TEABLE_PG_ESQUEMA: 'bseFalso' };
@@ -219,7 +220,7 @@ async function principal() {
   const roteiro = await (await chefe(`/roteiros/${ROT}`)).json();
   assert.equal(roteiro.doc.content[1].content[0].text, 'AO VIVO HOJE NA TV', 'o texto do roteiro ganhou o nome do Trello');
   const daArte = (await aberta()).artesDoCard.find((a) => a.nome === 'AO VIVO HOJE NA TV');
-  assert.equal(daArte?.mudou?.quem, 'Juliana Ficticia', 'a marca, com quem mudou');
+  assert.equal(daArte?.mudou?.quem, 'Juliana Moraes', 'a marca, com quem mudou (#418: o nome do cadastro, pelo id do membro)');
   console.log('ok: o item renomeado no Trello reescreveu o roteiro e deixou a marca');
 
   const navegador = await chromium.launch();
@@ -244,7 +245,7 @@ async function principal() {
           await marca.first().waitFor();
           assert.equal(await marca.first().innerText(), 'mudou', `${quem} ${nome}: a marca no card`);
           await mesmaDoHoje(marca.first(), `${quem} ${nome}`);
-          assert.match(await marca.first().getAttribute('title'), /^Juliana Ficticia mudou no Trello em .* · antes: AO VIVO HOJE$/, 'quem, quando e o nome de antes na dica');
+          assert.match(await marca.first().getAttribute('title'), /^Juliana Moraes mudou no Trello em .* · antes: AO VIVO HOJE$/, 'quem, quando e o nome de antes na dica');
           await card.locator('.pa-arte.mudou').first().scrollIntoViewIfNeeded();
           await coerente(p, `${quem} ${nome}, o card`);
           await capturar(p, `card-${quem}-${nome}`);
@@ -264,6 +265,20 @@ async function principal() {
       const doCard = p.locator('.hoje-bloco .prod-card .prod-identidade .prod-mudou');
       if (await doCard.count()) assert.equal(await doCard.first().getAttribute('class'), 'cu-conversa-novos prod-pedido-novo prod-mudou');
       await mesmaDoHoje(chip, 'o Hoje');
+      // #418: a dica da marca no Hoje diz o nome do cadastro
+      assert.match(await chip.getAttribute('title'), /^Juliana Moraes mudou no Trello em /, 'o Hoje: o nome do cadastro');
+      if (CAPTURAS) {
+        // a dica (o title) não sai na captura: um balão só para ela, tirado logo depois
+        await chip.evaluate((e) => {
+          const r = e.getBoundingClientRect();
+          const d = Object.assign(document.createElement('div'), { id: 'dica-e2e', textContent: e.title });
+          Object.assign(d.style, { position: 'fixed', left: `${r.left}px`, top: `${r.bottom + 6}px`, padding: '4px 8px', font: '12px system-ui', background: '#fffbe6', color: '#222', border: '1px solid #999', borderRadius: '4px', zIndex: 99999, maxWidth: '420px' });
+          document.body.append(d);
+        });
+        await chip.scrollIntoViewIfNeeded();
+        await capturar(p, 'hoje-418-dica-com-o-nome-do-cadastro');
+        await p.evaluate(() => document.getElementById('dica-e2e')?.remove());
+      }
       await coerente(p, 'o Hoje da Dora');
       await capturar(p, 'hoje-designer-computador-claro');
       assert.deepEqual(erros, []);
@@ -288,7 +303,7 @@ async function principal() {
       // marca "mudou" no meio do texto virou o title do riscado
       const riscado = p.locator('.texto del.troca-riscada.arte-antes-no-texto').first();
       await riscado.waitFor({ timeout: 15000 });
-      assert.match(await riscado.getAttribute('title'), /^Juliana Ficticia mudou no Trello em .* · antes: AO VIVO HOJE$/);
+      assert.match(await riscado.getAttribute('title'), /^Juliana Moraes mudou no Trello em .* · antes: AO VIVO HOJE$/);
       assert.equal(await p.locator('.texto .arte-mudou-no-texto, .texto .prod-mudou').count(), 0, '#391: sem a marca "mudou" no meio do texto');
       assert.equal(await riscado.innerText(), 'AO VIVO HOJE', 'o nome de antes riscado');
       assert.equal(await riscado.evaluate((d) => d.nextElementSibling?.matches('u.arte') && d.nextElementSibling.textContent), 'AO VIVO HOJE NA TV', 'o novo ao lado');
@@ -356,7 +371,7 @@ async function principal() {
     // lista da revisão (a Dora, PAREDAO → PAREDAO AO VIVO) também chegou; #371: "Mudou a arte na lista da revisão"
     {
       const { ctx, p, erros } = await entrar(navegador, s.url, CHEFE, `#/roteiros/${ESC}`, { colorScheme: 'light' });
-      const balao = p.locator('.balao-sugestao[aria-label="Sugestão de Juliana Ficticia"]');
+      const balao = p.locator('.balao-sugestao[aria-label="Sugestão de Juliana Moraes"]');
       const daLista = p.locator('.balao-sugestao[aria-label="Sugestão de Dora Lima"]');
       await balao.waitFor({ timeout: 20000 });
       await daLista.waitFor({ timeout: 20000 });

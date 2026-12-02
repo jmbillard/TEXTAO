@@ -1715,9 +1715,10 @@ export function criarTrello(env, deps = {}) {
    * As linhas dos filmes recentes do Padeiro (#142, servidor/filmes-recentes.mjs): as exibições de `de` a `ate` (dias de
    * Brasília, AAAA-MM-DD) e os filmes delas, do Postgres do Teable. A regra (a cancelada, um por filme, a ordem) fica
    * em filmesRecentes; a agenda de filmes da aba Filmes (#169, agendaDeFilmes) lê as mesmas, com o card_ID para achar a
-   * Produção. null sem as tabelas exibicoes e filmes. Lança com o Postgres fora.
+   * Produção. Com `todosOsFilmes` (o banco de filmes, #420), os filmes são o cadastro inteiro. null sem as tabelas
+   * exibicoes e filmes. Lança com o Postgres fora.
    */
-  async function linhasDosFilmesRecentes(de, ate) {
+  async function linhasDosFilmesRecentes(de, ate, { todosOsFilmes = false } = {}) {
     if (!t.exibicoes || !t.filmes || !consultar) return null;
     const exibicoes = (await sql(
       `SELECT "__id", "filme", "data_de_exibicao", "sessao", "exibicao", "inedito", "link", "card_ID", "labels" FROM ${t.exibicoes}
@@ -1725,9 +1726,13 @@ export function criarTrello(env, deps = {}) {
       [de, ate],
     )).filter((e) => !ignorarExibicao(e));
     const ids = [...new Set(exibicoes.map((e) => primeiroLigado(e.filme)?.id).filter(Boolean).map(String))];
-    const filmes = ids.length
-      ? await sql(`SELECT "__id", "titulo", "ano_de_producao", "nome_da_pasta", "projeto_win", "projeto_mac", "output_win", "output_mac", "poster" FROM ${t.filmes} WHERE "__id" = ANY($1::text[])`, [ids])
-      : [];
+    const colunas = '"__id", "titulo", "ano_de_producao", "nome_da_pasta", "projeto_win", "projeto_mac", "output_win", "output_mac", "poster"';
+    // o banco de filmes (#420): o cadastro inteiro, não só os filmes das exibições
+    const filmes = todosOsFilmes
+      ? await sql(`SELECT ${colunas} FROM ${t.filmes}`)
+      : ids.length
+        ? await sql(`SELECT ${colunas} FROM ${t.filmes} WHERE "__id" = ANY($1::text[])`, [ids])
+        : [];
     return { exibicoes, filmes };
   }
 

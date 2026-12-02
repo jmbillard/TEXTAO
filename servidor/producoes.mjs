@@ -151,6 +151,7 @@ export function criarTabelaDasProducoes(db) {
   // #255: as artes do texto do roteiro na última leitura (os itens, em JSON; null: nunca lido) e as que saíram do texto
   // e esperam a confirmação para sair do card (os itens, em JSON)
   if (!tem('producoes', 'texto_visto')) db.exec('ALTER TABLE producoes ADD COLUMN texto_visto TEXT');
+  // #418: o "fora do texto" se aposentou; a coluna fica, sem uso, para o banco de antes abrir igual
   if (!tem('producoes', 'fora_do_texto')) db.exec(`ALTER TABLE producoes ADD COLUMN fora_do_texto TEXT NOT NULL DEFAULT '[]'`);
   // a mudança de arte (#338): de onde ela veio ('roteiro', 'lista' ou 'trello') e o tipo, quando quem mudou diz
   // ('alteracao' ou 'acerto', o #341); vazios nos outros eventos
@@ -665,9 +666,8 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     // #255: as artes renomeadas (o checklist do card ou o texto do roteiro) e o checklist do card como estava na última leitura
     mudarRenomeadas: db.prepare('UPDATE producoes SET artes_renomeadas = ?, artes_novas = ?, artes_marcadas = ?, atualizada_em = ? WHERE id = ?'),
     mudarChecklistVisto: db.prepare('UPDATE producoes SET checklist_visto = ? WHERE id = ?'),
-    textoDaProducao: db.prepare('SELECT p.texto_visto, p.fora_do_texto, r.meta, r.doc, r.atualizado_em, r.revisado_email, r.revisado_nome, r.dono_email, r.dono_nome, (SELECT e.estado FROM envios e WHERE e.roteiro_id = r.id) AS envio_estado FROM producoes p JOIN roteiros r ON r.id = p.roteiro_id WHERE p.id = ?'),
-    mudarTextoVisto: db.prepare('UPDATE producoes SET texto_visto = ?, fora_do_texto = ? WHERE id = ?'),
-    foraDoTexto: db.prepare('SELECT fora_do_texto FROM producoes WHERE id = ?'),
+    textoDaProducao: db.prepare('SELECT p.texto_visto, r.meta, r.doc, r.atualizado_em, r.revisado_email, r.revisado_nome, r.dono_email, r.dono_nome, (SELECT e.estado FROM envios e WHERE e.roteiro_id = r.id) AS envio_estado FROM producoes p JOIN roteiros r ON r.id = p.roteiro_id WHERE p.id = ?'),
+    mudarTextoVisto: db.prepare('UPDATE producoes SET texto_visto = ? WHERE id = ?'),
     paraOChecklist: db.prepare("SELECT id FROM producoes WHERE ((card_id IS NOT NULL AND card_id <> '') OR roteiro_id IS NOT NULL) AND arquivada = 0 AND apagada IS NULL AND card_de_filme = 0 AND (etapa IN ('entrada', 'produzindo') OR (etapa = 'entregue' AND entrega_em >= ?)) ORDER BY atualizada_em DESC"),
     anotarComOrigem: db.prepare(
       `INSERT INTO eventos (id, producao_id, tipo, campo, antes, depois, quem_id, quem_nome, quando, origem, anotado_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -1167,15 +1167,15 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
    * A mudança de arte (#337, #338): a operação única que muda as artes da Produção, de onde quer que venha (o roteiro, a
    * lista ou o Trello), numa transação: a arte renomeada e a incluída viram eventos com quem mudou, de onde, o tipo
    * (alteração ou acerto, quando quem mudou diz: o #341) e o antes e o depois, e mudam a Produção; a mudança do texto que
-   * o card venceu (o card mudou depois) fica só na linha do tempo ("arte-mantida"); as que saíram do texto esperam a
-   * confirmação (`fora_do_texto`); e, vindo do roteiro, as artes do texto de agora ficam como o visto. O Trello e o
+   * o card venceu (o card mudou depois) fica só na linha do tempo ("arte-mantida"); a que saiu do texto fica no card,
+   * sem perguntar (#418); e, vindo do roteiro, as artes do texto de agora ficam como o visto. O Trello e o
    * Teable vêm depois, fora da transação (servidor/mudanca-de-arte.mjs).
    * @param pedido { deOnde: 'roteiro' | 'lista' | 'trello', quem: { email, nome } | null, tipo: 'alteracao' | 'acerto' |
-   *   null, quando (ISO), renomear: [{ antes, depois }], incluir: [nome], mantidas: [{ texto, card }], sairam: [nome] }
+   *   null, quando (ISO), renomear: [{ antes, depois }], incluir: [nome], mantidas: [{ texto, card }] }
    * @param o.textoVisto os itens das artes do texto de agora (só do roteiro)
    * @returns { renomear, incluir } o que mudou a Produção
    */
-  function mudancaDeArte(id, { deOnde, quem = null, tipo = null, quando, renomear = [], incluir = [], mantidas = [], sairam = [], duvidas = [], desfaz = null, apontou = false }, { textoVisto } = {}) {
+  function mudancaDeArte(id, { deOnde, quem = null, tipo = null, quando, renomear = [], incluir = [], mantidas = [], duvidas = [], desfaz = null, apontou = false }, { textoVisto } = {}) {
     const em = new Date().toISOString();
     const de = DE_ONDE[deOnde];
     if (!de) throw new Error(`a mudança de arte vem do roteiro, da lista ou do Trello, não de ${deOnde}`);
@@ -1195,11 +1195,7 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
         mudarAProducao(id, { ...ev, quando: hora }, em, []);
       }
       for (const m of mantidas) anotar('arte-mantida', m.texto, m.card);
-      if (textoVisto || sairam.length) {
-        const l = q.doId.get(id);
-        const fora = [...new Set([...lista(l?.fora_do_texto), ...sairam])];
-        q.mudarTextoVisto.run(textoVisto ? JSON.stringify(textoVisto) : (l?.texto_visto ?? null), JSON.stringify(fora), id);
-      }
+      if (textoVisto) q.mudarTextoVisto.run(JSON.stringify(textoVisto), id);
       // #347: a dúvida do texto de agora; a que o texto já deixou (o nome mudou de novo) não pergunta mais
       if (textoVisto || duvidas.length) {
         const k = chaveDeArte;
@@ -1459,21 +1455,6 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
       throw e;
     }
     return marcas;
-  }
-
-  /** As artes que saíram do texto e ainda estão no card (#255): esperam a confirmação para sair. */
-  function foraDoTexto(id) {
-    const l = q.doId.get(id);
-    if (!l) return [];
-    const valem = new Set(artesQueValem(l).map(chaveDeArte));
-    return lista(l.fora_do_texto).filter((a) => valem.has(chaveDeArte(a)));
-  }
-
-  /** A arte que saiu do texto fica no card (#255: "manter"), ou já saiu: não pede mais a confirmação. */
-  function semPerguntar(id, arte) {
-    const l = q.doId.get(id);
-    if (!l) return;
-    q.mudarTextoVisto.run(l.texto_visto ?? null, JSON.stringify(lista(l.fora_do_texto).filter((a) => chaveDeArte(a) !== chaveDeArte(String(arte ?? '')))), id);
   }
 
   /** O checklist do card como estava na última leitura (#255), ou null. */
@@ -1893,6 +1874,17 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
   }
 
   /**
+   * #418: o nome de quem fez uma ação do Trello fora da linha do tempo (a marca "mudou" da arte, o histórico do
+   * roteiro), pela mesma regra da autoria (`autoriaDosEventos`): o nome do cadastro casado pelo id do membro (#408), e o
+   * membro do token ou um app, "automação do Trello" (#399).
+   * @param quem { id, nome, app? } o membro da ação, como o Trello manda
+   */
+  function nomeDoAutorNoTrello(quem) {
+    if (!quem) return null;
+    return autoriaDosEventos([{ tipo: 'trello', depois: null, quando: '', quem: { id: String(quem.id ?? ''), nome: String(quem.nome ?? '') }, app: quem.app ?? null }], membroDoToken(), pessoasDoTrello())[0].nome;
+  }
+
+  /**
    * A Linha do tempo (#89) de uma Produção, pelo id dela ou pelo card (o card com mais de uma: a mais recente, como o
    * aviso). Só o que a leitura precisa, para qualquer pessoa logada: o estado de agora e os eventos em ordem, com o
    * nome de quem fez; sem os ids do Trello (o do membro e o da ação).
@@ -2281,6 +2273,7 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     checklistVisto,
     mudancaDeArte,
     marcarArtesMudadas,
+    nomeDoAutorNoTrello,
     artesMudadas,
     artesVistas,
     /** O texto do roteiro reescrito pelo PROMeiro (#340): as artes dele passam a ser as vistas, sem virar mudança. */
@@ -2304,8 +2297,6 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     /** Guarda o checklist do card como o PROMeiro o deixou (#255: o espelho do texto do roteiro). */
     guardarChecklistVisto: (id, visto) => void q.mudarChecklistVisto.run(JSON.stringify(visto), id),
     textoDe,
-    foraDoTexto,
-    semPerguntar,
     /** As artes que a ação do Padeiro marcou (#255: o desfazer da entrega as devolve). */
     marcasDaAcao: (id, quem, acao) => (quem && acao ? q.marcasDaAcao.all(id, quem, acao).map((l) => l.depois) : []),
     /** A arte já foi marcada ou desmarcada por alguém (#255: a primeira leitura do checklist não desfaz isso)? */

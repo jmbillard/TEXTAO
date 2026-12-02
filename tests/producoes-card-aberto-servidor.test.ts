@@ -747,12 +747,10 @@ describe('#395: o designer do card mexe em tudo o que é do card, mesmo sem a pe
     expect((await aberta(novela)).artesDoCard.map((x) => x.nome)).toContain('AMANHÃ CEDO');
   });
 
-  it('a arte que saiu do texto: manter', async () => {
-    const { novela, ana, caio, db } = await semPermissao();
-    db.prepare('UPDATE producoes SET fora_do_texto = ? WHERE id = ?').run(JSON.stringify(['DOMINGO']), novela);
-    const manter = (quem: typeof ana) => quem('/api/producoes/fora-do-texto', { method: 'POST', body: JSON.stringify({ producao: novela, arte: 'DOMINGO' }) });
-    expect((await manter(caio)).status).toBe(403);
-    expect(await status(await manter(ana))).toEqual([200, '']);
+  it('#418: o "manter" da arte que saiu do texto não existe mais', async () => {
+    const { novela, ana } = await semPermissao();
+    const manter = await ana('/api/producoes/fora-do-texto', { method: 'POST', body: JSON.stringify({ producao: novela, arte: 'DOMINGO' }) });
+    expect(manter.status).toBe(404);
   });
 
   it('a atração, a etapa (entregar e o desfazer), as etiquetas, os caminhos, a descrição e os anexos', async () => {

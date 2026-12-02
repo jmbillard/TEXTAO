@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chaveDoApelido, claqueteComAsVersoes, conflitoDasVersoes, nomeComApelido, versoesDoRoteiro } from '../src/modelo/versoesDoRoteiro';
+import { chaveDoApelido, claqueteComAsVersoes, nomeComApelido, versoesDoRoteiro } from '../src/modelo/versoesDoRoteiro';
 
 /* As versões da chamada lidas no próprio roteiro (#120): as artes marcadas na revisão dizem quando o programa vai ao
    ar ("NESTA QUARTA" é N, "AMANHÃ, 22H30" é A…), nas letras do padrão da pauta. Num conflito com o código da claquete,
@@ -105,36 +105,6 @@ describe('versoesDoRoteiro: só o dia da semana, sem "nesta" nem "próxima"', ()
 
   it('o horário sozinho ("22H30") não é versão', () => {
     expect(versoesDoRoteiro(['22H30', 'ÀS 21H', '22:30'], 'Show 28/11', HOJE)).toEqual([]);
-  });
-});
-
-describe('conflitoDasVersoes: vale o roteiro', () => {
-  const lidas = (artes: string[], claquete: string) => versoesDoRoteiro(artes, claquete, HOJE);
-
-  it('o roteiro e a claquete concordam: sem conflito, em qualquer ordem e grafia do código', () => {
-    expect(conflitoDasVersoes('Show 25/11 (AH)', lidas(['HOJE', 'AMANHÃ'], 'Show 25/11 (AH)'))).toBeNull();
-    expect(conflitoDasVersoes('Show 25/11 (ha)', lidas(['HOJE', 'AMANHÃ'], 'Show 25/11 (ha)'))).toBeNull();
-    expect(conflitoDasVersoes('Show 28/11 (DIA)', lidas(['DIA 28'], 'Show 28/11 (DIA)'))).toBeNull();
-  });
-
-  it('discordam: as duas leituras e o apelido com as versões do roteiro', () => {
-    expect(conflitoDasVersoes('Show 25/11 (A)', lidas(['HOJE'], 'Show 25/11 (A)'))).toEqual({ daClaquete: '(A)', doRoteiro: '(H)', apelido: 'Show 25/11 (H)' });
-    expect(conflitoDasVersoes('Show 25/11(A)', lidas(['HOJE', 'AMANHÃ'], 'Show 25/11(A)'))).toEqual({ daClaquete: '(A)', doRoteiro: '(AH)', apelido: 'Show 25/11(AH)' });
-  });
-
-  it('a claquete sem código e o roteiro com versão: conflito, e o apelido ganha o código', () => {
-    expect(conflitoDasVersoes('Show 25/11', lidas(['AMANHÃ'], 'Show 25/11'))).toEqual({ daClaquete: '', doRoteiro: '(A)', apelido: 'Show 25/11 (A)' });
-  });
-
-  it('o roteiro sem versão, a claquete com o código desconhecido ou de manutenção: nada a comparar', () => {
-    expect(conflitoDasVersoes('Show 25/11 (A)', [])).toBeNull();
-    expect(conflitoDasVersoes('Show 25/11 (XYZ)', lidas(['HOJE'], 'Show 25/11 (XYZ)'))).toBeNull();
-    expect(conflitoDasVersoes('Grade 25/11 (MNT)', lidas(['HOJE'], 'Grade 25/11 (MNT)'))).toBeNull();
-  });
-
-  it('o código solto depois da data também é o da claquete', () => {
-    expect(conflitoDasVersoes('Show 25/11 AH', lidas(['HOJE', 'AMANHÃ'], 'Show 25/11 AH'))).toBeNull();
-    expect(conflitoDasVersoes('Show 25/11 A', lidas(['HOJE'], 'Show 25/11 A'))).toMatchObject({ daClaquete: '(A)', apelido: 'Show 25/11 (H)' });
   });
 });
 

@@ -9,8 +9,8 @@
  * - `tipo`: 'alteracao' ou 'acerto' (o #341 pergunta na hora); null por enquanto;
  * - `quando`: a hora da mudança, que decide quando o card e o texto discordam (vence quem mudou por último, a regra de
  *   src/modelo/checklistDoCard.ts, mudancasDoTexto);
- * - o antes e o depois de cada arte (`renomear`, `incluir`), o que o card venceu (`mantidas`) e o que saiu do texto
- *   (`sairam`, que espera a confirmação).
+ * - o antes e o depois de cada arte (`renomear`, `incluir`) e o que o card venceu (`mantidas`). A arte que saiu do texto
+ *   fica no card, sem perguntar (#418).
  *
  * O PROMeiro é o dono: primeiro a Produção e a linha do tempo, numa transação (servidor/producoes.mjs, mudancaDeArte);
  * depois o espelho no Trello (só o nome do item no checklist, e o item novo, como já era: nada novo no fluxo) quando a
@@ -44,7 +44,7 @@ import { itensDoTexto } from './artes.mjs';
 export function criarMudancaDeArte({ producoes, trello, artesNoTeable = null, reescreverNoRoteiro = null }) {
   /**
    * A mudança de arte, em todo lugar. Nunca lança pelo Trello ou pelo Teable (o PROMeiro já gravou).
-   * @param pedido o de producoes.mudancaDeArte: { deOnde, quem, tipo, quando, renomear, incluir, mantidas, sairam }
+   * @param pedido o de producoes.mudancaDeArte: { deOnde, quem, tipo, quando, renomear, incluir, mantidas }
    * @param opcoes.textoVisto as artes do texto de agora (do roteiro)
    * @param opcoes.reescrever false: a mudança da lista que não reescreve o texto (o "qual arte é esta?", que já é o nome
    *   do texto, e o desfazer dele)

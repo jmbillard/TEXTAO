@@ -68,11 +68,16 @@ export const nomeDePasta = (texto: string) =>
 
 const ARTIGOS = ['O', 'A', 'OS', 'AS', 'UM', 'UMA', 'UNS', 'UMAS', 'THE', 'AN'];
 
-/** A letra do Padeiro (letterOf): a primeira letra do nome sem o artigo, ou # para números. */
-export function letraDoNome(nome: string): string {
+/** O nome de pasta sem o artigo da frente (o que a letra do Padeiro olha): "O ÚLTIMO TREM" → "ULTIMO TREM". */
+export function nomeSemArtigo(nome: string): string {
   const palavras = nomeDePasta(nome).split(' ');
   if (palavras.length > 1 && ARTIGOS.includes(palavras[0])) palavras.shift();
-  const c = (palavras[0] ?? '').charAt(0);
+  return palavras.join(' ');
+}
+
+/** A letra do Padeiro (letterOf): a primeira letra do nome sem o artigo, ou # para números. */
+export function letraDoNome(nome: string): string {
+  const c = nomeSemArtigo(nome).charAt(0);
   return /[A-Z]/.test(c) ? c : '#';
 }
 

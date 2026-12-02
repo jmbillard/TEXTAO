@@ -207,3 +207,20 @@ export function agendaDeFilmes({ exibicoes = [], filmes = [], hoje, poster = () 
   itens.sort((a, b) => Number(a.passou) - Number(b.passou) || (a.passou ? comparar(b.chave, a.chave) : comparar(a.chave, b.chave)) || comparar(a.filme.titulo, b.filme.titulo));
   return itens.map((x) => x.filme);
 }
+
+/**
+ * O banco de filmes da aba Filmes (#420): o cadastro inteiro, cada filme com a ficha da agenda (o título, o ano, as
+ * pastas, o pôster) e as exibições da janela da agenda (as mesmas de agendaDeFilmes; o filme sem exibição perto de hoje
+ * vem com []). Em ordem de título; a pasta do banco sai do caminho gravado, no navegador (src/modelo/bancoDeFilmes.ts).
+ */
+export function bancoDeFilmes({ exibicoes = [], filmes = [], hoje, poster = () => null, producao = () => null, diasAntes = DIAS_ANTES_DA_AGENDA }) {
+  const daAgenda = new Map(agendaDeFilmes({ exibicoes, filmes, hoje, poster, producao, diasAntes }).map((f) => [f.id, f]));
+  const comparar = (a, b) => String(a ?? '').localeCompare(String(b ?? ''), 'pt-BR');
+  return filmes
+    .filter((f) => f?.__id)
+    .map((f) => {
+      const id = String(f.__id);
+      return daAgenda.get(id) ?? { id, ...fichaDoFilme(f), poster: poster(id, temPosterNoTeable(f.poster)) ?? null, exibicoes: [] };
+    })
+    .sort((a, b) => comparar(a.titulo, b.titulo) || comparar(a.id, b.id));
+}

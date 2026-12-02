@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { artesPorVersao, estadoPelasVersoes, letrasDaClaquete, producaoDaLinha, versoesNaPauta } from '../src/modelo/transformacoes';
+import { artesPorVersao, estadoPelasVersoes, letrasDaClaquete, producaoDaLinha, versoesDoPedidoDaEdicao, versoesNaPauta } from '../src/modelo/transformacoes';
 import type { Versao } from '../src/modelo/pauta';
 
 /* As transformações (#407): uma Produção, várias versões. A claquete da Pauta mostra as letras das versões (do roteiro
@@ -129,5 +129,18 @@ describe('producaoDaLinha: a Produção da claquete da Pauta', () => {
   it('sem praça escrita, a primeira pela praça; sem Produção, null', () => {
     expect(producaoDaLinha('Show da Tarde 27/11', [sp, rj])).toBe('p-rj');
     expect(producaoDaLinha('Show da Tarde 27/11', [])).toBeNull();
+  });
+});
+
+describe('as versões que o pedido da edição leva (#418)', () => {
+  it('o Entregar e o "Desmarcar editada" levam todas as da claquete', () => {
+    expect(versoesDoPedidoDaEdicao(['A', 'H'])).toEqual(['A', 'H']);
+  });
+  it('o desfazer leva só as que o servidor disse que mudaram, cada uma volta como estava', () => {
+    expect(versoesDoPedidoDaEdicao(['A', 'H'], { mudaram: ['H'] })).toEqual(['H']);
+    expect(versoesDoPedidoDaEdicao(['A', 'H'], { mudaram: [] })).toEqual([]);
+  });
+  it('sem a resposta (o mudaram), o desfazer não mexe em nenhuma: nunca desmarca todas', () => {
+    expect(versoesDoPedidoDaEdicao(['A', 'H'], { mudaram: undefined })).toEqual([]);
   });
 });

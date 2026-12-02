@@ -135,6 +135,42 @@ describe('as versões da claquete na Pauta (#407)', () => {
     expect(await (await carla('/api/pauta/editada', { method: 'POST', body: JSON.stringify({ producao: festa, dia: DIA, claquete: CLAQUETE, estado: 'editada' }) })).json()).not.toHaveProperty('montadas');
   });
 
+  it('#418: o desfazer do "Entregar" devolve cada letra como estava; o do "Desmarcar editada" também', async () => {
+    const { db, festa, carla } = await comServidor();
+    darPapel(db, 'carla@empresa.com', 'editor');
+    const edicao = (estado: string, extra: Record<string, unknown> = {}) => carla('/api/pauta/editada', { method: 'POST', body: JSON.stringify({ producao: festa, dia: DIA, claquete: CLAQUETE, estado, versoes: ['A', 'H'], ...extra }) });
+    await carla('/api/pauta/versao', { method: 'POST', body: JSON.stringify({ producao: festa, versao: 'A', montada: true, dia: DIA, claquete: CLAQUETE, versoes: ['A', 'H'] }) });
+    // o Entregar monta só a que faltava, e diz qual
+    const entregue = (await (await edicao('editada')).json()) as { antes: string; mudaram: string[]; montadas: string[] };
+    expect(entregue).toMatchObject({ antes: 'editando', mudaram: ['H'], montadas: ['A', 'H'] });
+    // o desfazer volta à edição de antes e desmarca só a H: a A já estava montada antes do Entregar
+    expect(await (await edicao(entregue.antes, { versoes: entregue.mudaram, desfazer: true })).json()).toMatchObject({ antes: 'editada', mudaram: ['H'], montadas: ['A'] });
+    let lida = await daFesta(carla);
+    expect(lida.producao.montadas).toEqual(['A']);
+    expect(lida.linha).toMatchObject({ editando: true });
+    // a linha do tempo: a H montada pelo Entregar e o desfazer dela, que aponta para ele; a A fica como estava
+    const eventos = () => db.prepare("SELECT id, campo, antes, depois, desfaz FROM eventos WHERE producao_id = ? AND tipo = 'versao-montada' ORDER BY quando, rowid").all(festa) as { id: string; campo: string; antes: string | null; depois: string | null; desfaz: string | null }[];
+    let evs = eventos();
+    expect(evs.map((e) => [e.campo, e.antes, e.depois])).toEqual([
+      ['A', null, 'montada'],
+      ['H', null, 'montada'],
+      ['H', 'montada', null],
+    ]);
+    expect(evs[2].desfaz).toBe(evs[1].id);
+    // o "Desmarcar editada" (depois de entregar de novo) desmarca as duas; o desfazer devolve as duas
+    await edicao('editada');
+    const desmarcada = (await (await edicao('entrada')).json()) as { antes: string; mudaram: string[] };
+    expect(desmarcada).toMatchObject({ antes: 'editada', mudaram: ['A', 'H'] });
+    expect(await (await edicao(desmarcada.antes, { versoes: desmarcada.mudaram, desfazer: true })).json()).toMatchObject({ montadas: ['A', 'H'] });
+    lida = await daFesta(carla);
+    expect(lida.linha).toMatchObject({ editada: true });
+    evs = eventos();
+    expect(evs.slice(-2).map((e) => [e.campo, e.depois, !!e.desfaz])).toEqual([
+      ['A', 'montada', true],
+      ['H', 'montada', true],
+    ]);
+  });
+
   it('a versão montada é da Produção: a claquete que volta em outro dia continua com ela', async () => {
     const { db, festa, carla } = await comServidor();
     darPapel(db, 'carla@empresa.com', 'editor');
