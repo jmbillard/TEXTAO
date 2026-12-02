@@ -121,7 +121,11 @@ async function preparado(env: Record<string, string> = ENV) {
     const r = await fetch(`${base}/api/filmes/banco`, { headers });
     return { status: r.status, corpo: (await r.json()) as { hoje?: string; filmes?: Filme[]; erro?: string } };
   };
-  return { db, teable, pedidosAoTrello, ler, lerOBanco, producao, preferir, eu };
+  const todas = async (filme: string, headers: Record<string, string> = { 'cf-access-authenticated-user-email': ANA }) => {
+    const r = await fetch(`${base}/api/filmes/todas-as-exibicoes/${encodeURIComponent(filme)}`, { headers });
+    return { status: r.status, corpo: (await r.json()) as { exibicoes?: Exibicao[]; erro?: string } };
+  };
+  return { db, teable, pedidosAoTrello, ler, lerOBanco, todas, producao, preferir, eu };
 }
 
 type Exibicao = { id: string; dia: string; hora: string | null; sessao: string; inedito: boolean; trello: string | null; producao: { id: string; etapa: string; designers: string[] } | null };
@@ -258,5 +262,32 @@ describe('o banco de filmes (#420)', () => {
     const r = await lerOBanco();
     expect(r.status).toBe(503);
     expect(r.corpo.erro).toMatch(/exibicoes/);
+  });
+});
+
+describe('o "ver todas" da ficha do filme (#420)', () => {
+  it('o histórico inteiro de um filme, também fora da janela da agenda, sem as canceladas, por dia', async () => {
+    const { todas, pedidosAoTrello, producao } = await preparado();
+    producao('prod-farol', 'cardFalsoA', 'produzindo', ['Tânia Arruda']);
+    // o Fora da Janela: as duas exibições que a agenda não lê
+    const fora = await todas('recFilmeC');
+    expect(fora.status).toBe(200);
+    expect(fora.corpo.exibicoes!.map((e) => [e.id, e.dia])).toEqual([
+      ['recExC1', dia(-15)],
+      ['recExC2', dia(46)],
+    ]);
+    // o Farol: sem a cancelada, com a Produção do card
+    const farol = (await todas('recFilmeA')).corpo.exibicoes!;
+    expect(farol.map((e) => e.id)).toEqual(['recExA2', 'recExA1']);
+    expect(farol[0].producao).toEqual({ id: 'prod-farol', etapa: 'produzindo', designers: ['Tânia Arruda'] });
+    expect(pedidosAoTrello).toEqual([]);
+  });
+
+  it('sem login, 401; um id que não é de filme, 400; com o Postgres do Teable fora, 503', async () => {
+    const { todas, teable } = await preparado();
+    expect((await todas('recFilmeA', {})).status).toBe(401);
+    expect((await todas('../x')).status).toBe(400);
+    teable.estado.fora = true;
+    expect((await todas('recFilmeA')).status).toBe(503);
   });
 });

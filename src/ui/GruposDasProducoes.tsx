@@ -7,7 +7,7 @@ import {
 import type { CardDaProducao } from "../modelo/producoesPorPraca";
 import { nomeComparavel } from "../modelo/ligarPeloNome";
 import { iniciais } from "../dados/colaboracao";
-import { Dobra } from "./ArtesQueRecolhem";
+import { Dobra, MaisQueAbre } from "./ArtesQueRecolhem";
 import { Icone } from "./icones";
 import { BolinhaDeEstado, Conta, Vazio, VoceAMao } from "./pecas";
 import { Vagas } from "./vagas";
@@ -205,19 +205,20 @@ function Grupo({
         </div>
       ))}
       {g.entregues.length > 0 && (
-        <div className="prod-grupo-entregues">
-          <button
-            type="button"
-            className="prod-mais"
-            aria-expanded={entreguesAberto}
-            onClick={alternarEntregues}
-          >
-            <Icone nome="baixo" tam={14} traco={2.2} />+{" "}
-            {plural(g.entregues.length, "entregue", "entregues")}
-            {!buscando && " nos últimos dias"}
-          </button>
-          <Dobra dobrada={!entreguesAberto}>{lista(g.entregues)}</Dobra>
-        </div>
+        <MaisQueAbre
+          className="prod-grupo-entregues"
+          aberto={entreguesAberto}
+          alternar={alternarEntregues}
+          rotulo={
+            <>
+              +{" "}
+              {plural(g.entregues.length, "entregue", "entregues")}
+              {!buscando && " nos últimos dias"}
+            </>
+          }
+        >
+          {lista(g.entregues)}
+        </MaisQueAbre>
       )}
     </div>
   );

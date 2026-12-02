@@ -137,6 +137,24 @@ export function CabecaQueRecolhe({ id, corpo, titulo, sub, n, rotuloDaConta, ext
  * do celular) e esmaece, e dobrado fica fora do foco. O mesmo abrir e fechar do `CartaoQueRecolhe`, para o que recolhe
  * sem ser o cartão: os grupos das Produções e o "+ N entregues" (#223). Com o movimento reduzido, muda na hora.
  */
+/**
+ * O "mais" que abre no lugar (#223, #420): o botão discreto com a seta (o `aria-expanded`) e o rótulo ("+ 3 entregues",
+ * "ver todas as exibições") em cima da `Dobra` com o que estava recolhido. A mesma peça nos entregues dos grupos das
+ * Produções e no histórico das exibições da ficha do filme. Quem usa diz se está aberto e o que o clique faz (o "ver
+ * todas" lê antes de abrir).
+ */
+export function MaisQueAbre({ rotulo, aberto, alternar, className = '', ocupado = false, children }: { rotulo: ReactNode; aberto: boolean; alternar: () => void; className?: string; ocupado?: boolean; children: ReactNode }) {
+  return (
+    <div className={className}>
+      <button type="button" className="prod-mais" aria-expanded={aberto} aria-busy={ocupado || undefined} onClick={alternar}>
+        <Icone nome="baixo" tam={14} traco={2.2} />
+        {rotulo}
+      </button>
+      <Dobra dobrada={!aberto}>{children}</Dobra>
+    </div>
+  );
+}
+
 export function Dobra({ dobrada, id, className = '', children }: { dobrada: boolean; id?: string; className?: string; children: ReactNode }) {
   return (
     <div className={`artes-dobra${className ? ` ${className}` : ''}`} id={id} data-dobrada={dobrada || undefined} inert={dobrada || undefined}>

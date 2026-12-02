@@ -1,11 +1,11 @@
 import { forwardRef, useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { useAoMudar } from './aoVivo';
-import { armazenamento, desfazerPosterDoFilme, formaDaAgendaDeFilmes, lembrarFormaDaAgendaDeFilmes, lerAgendaDeFilmes, lerBancoDeFilmes, lerCadastroDosFilmes, lerFichaDoFilme, mudarOFilmeDoCadastro, pode, posterDoFilme, trocarFilmeDaExibicao, trocarPosterDoFilme } from '../dados/armazenamento';
+import { armazenamento, desfazerPosterDoFilme, formaDaAgendaDeFilmes, lembrarFormaDaAgendaDeFilmes, lerAgendaDeFilmes, lerBancoDeFilmes, lerTodasAsExibicoes, lerCadastroDosFilmes, lerFichaDoFilme, mudarOFilmeDoCadastro, pode, posterDoFilme, trocarFilmeDaExibicao, trocarPosterDoFilme } from '../dados/armazenamento';
 import { filmesParecidos, fraseDaMudanca, tituloComAno, type CampoDoFilme, type FilmeDoCadastro, type FilmeNaBusca, type MudancaDoFilme } from '../modelo/edicaoDoFilme';
 import { FORMAS_DA_AGENDA, buscarNaAgenda, caminhoNoSistema, porSessao, quandoPassa, semanaDosFilmes, type AgendaDeFilmes as Agenda, type ExibicaoDoFilme, type FilmeDaAgenda, type FormaDaAgenda, type QuandoPassa } from '../modelo/agendaDeFilmes';
 import { ROTULO_DA_ETAPA } from '../modelo/pauta';
 import { PASTA_DOS_NUMEROS, SEM_PASTA, buscarNoBanco, exibicaoEmDestaque, pastasDoBanco } from '../modelo/bancoDeFilmes';
-import { CabecaQueRecolhe, Dobra } from './ArtesQueRecolhem';
+import { CabecaQueRecolhe, Dobra, MaisQueAbre } from './ArtesQueRecolhem';
 import { eixoDaSemana, inicioDaSemana, isoLocal, periodoNaContagem, posicaoNaContagem, type DiaDaSemana } from './fila';
 import { emCampo } from './BuscaNaLupa';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
@@ -716,6 +716,50 @@ function FichaDoFilme({ filme, exibicao, hoje, avisar, mudou, trocouAExibicao }:
     }
   };
 
+  // #420: o "ver todas": o histórico inteiro das exibições, lido só quando a pessoa pede; as que não estão à vista (as
+  // de fora da janela da agenda) abrem embaixo, no "mais" que abre no lugar
+  const [todas, setTodas] = useState<{ filme: string; exibicoes: ExibicaoDoFilme[] } | null>(null);
+  const [lendoTodas, setLendoTodas] = useState(false);
+  const [todasAbertas, setTodasAbertas] = useState(false);
+  useEffect(() => setTodasAbertas(false), [filme.id]);
+  const historicoDoFilme = todas?.filme === filme.id ? todas.exibicoes : null;
+  const outras = historicoDoFilme ? historicoDoFilme.filter((e) => !filme.exibicoes.some((x) => x.id === e.id)) : [];
+  const verTodas = () => {
+    if (historicoDoFilme) return setTodasAbertas((x) => !x);
+    if (lendoTodas) return;
+    setLendoTodas(true);
+    lerTodasAsExibicoes(filme.id).then(
+      (exibicoes) => (setTodas({ filme: filme.id, exibicoes }), setTodasAbertas(true)),
+      (e: Error) => avisar(`Não li as exibições do filme: ${e.message}`),
+    ).finally(() => setLendoTodas(false));
+  };
+  const linhaDaExibicao = (e: ExibicaoDoFilme) => {
+    const rel = marcaDoDia(hoje, e.dia);
+    return (
+      <li key={e.id} className={`${e.id === exibicao?.id ? 'esta' : ''} ${e.dia < hoje ? 'passou' : ''}`}>
+        <span className="ficha-filme-quando">
+          {/* no histórico (#420), a exibição de outro ano leva o ano */}
+          <b>
+            {dataCurtaComDia(e.dia)}
+            {e.dia.slice(0, 4) !== hoje.slice(0, 4) && `/${e.dia.slice(0, 4)}`}
+          </b>
+          {e.hora && <span> · {e.hora}</span>}
+          {rel && <span className="ficha-filme-rel">{rel}</span>}
+        </span>
+        <span className="ficha-filme-sessao">
+          {e.sessao || 'Sem sessão'}
+          {e.inedito && <span className="etiqueta-inedito">inédito</span>}
+        </span>
+        <ProducaoDaExibicao e={e} />
+        {podeEditar && editando && (
+          <button type="button" className="botao-texto ficha-filme-trocar" aria-haspopup="dialog" onClick={(x) => abrirTroca(e, x.currentTarget)}>
+            Trocar o filme desta exibição
+          </button>
+        )}
+      </li>
+    );
+  };
+
   const original = cadastro?.filme.id === filme.id ? cadastro.filme.tituloOriginal : null;
   const historico = cadastro?.filme.id === filme.id ? cadastro.historico : [];
   return (
@@ -773,29 +817,21 @@ function FichaDoFilme({ filme, exibicao, hoje, avisar, mudou, trocouAExibicao }:
           {/* do banco de filmes (#420), o filme pode não ter exibição perto de hoje */}
           {!filme.exibicoes.length && <Vazio pequeno className="ficha-filme-sem-exibicao">nenhuma exibição perto de hoje</Vazio>}
           <ul className="ficha-filme-exibicoes" hidden={!filme.exibicoes.length}>
-            {filme.exibicoes.map((e) => {
-              const rel = marcaDoDia(hoje, e.dia);
-              return (
-                <li key={e.id} className={`${e.id === exibicao?.id ? 'esta' : ''} ${e.dia < hoje ? 'passou' : ''}`}>
-                  <span className="ficha-filme-quando">
-                    <b>{dataCurtaComDia(e.dia)}</b>
-                    {e.hora && <span> · {e.hora}</span>}
-                    {rel && <span className="ficha-filme-rel">{rel}</span>}
-                  </span>
-                  <span className="ficha-filme-sessao">
-                    {e.sessao || 'Sem sessão'}
-                    {e.inedito && <span className="etiqueta-inedito">inédito</span>}
-                  </span>
-                  <ProducaoDaExibicao e={e} />
-                  {podeEditar && editando && (
-                    <button type="button" className="botao-texto ficha-filme-trocar" aria-haspopup="dialog" onClick={(x) => abrirTroca(e, x.currentTarget)}>
-                      Trocar o filme desta exibição
-                    </button>
-                  )}
-                </li>
-              );
-            })}
+            {filme.exibicoes.map(linhaDaExibicao)}
           </ul>
+          {armazenamento.tipo === 'servidor' && (
+            <MaisQueAbre
+              className="ficha-filme-todas"
+              aberto={todasAbertas && outras.length > 0}
+              ocupado={lendoTodas}
+              alternar={verTodas}
+              rotulo={lendoTodas ? 'lendo as exibições…' : !historicoDoFilme ? 'ver todas as exibições' : outras.length ? `+ ${plural(outras.length, 'exibição', 'exibições')}` : 'nenhuma outra exibição'}
+            >
+              <ul className="ficha-filme-exibicoes" aria-label="As outras exibições do filme">
+                {outras.map(linhaDaExibicao)}
+              </ul>
+            </MaisQueAbre>
+          )}
         </div>
       </div>
       <h3>Pastas</h3>

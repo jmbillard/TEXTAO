@@ -72,6 +72,10 @@ const EXIBICOES = [
   exibicao('recBEx03', 'Corrida no Gelo', 1, 'Tela Quente', { inedito: true, hora: '22:30' }),
   exibicao('recBEx04', 'Viagem ao Farol', -3, 'Corujão', { hora: '02:10' }),
   exibicao('recBEx05', 'Noite Antiga', 2, 'Supercine'),
+  // fora da janela da agenda: o histórico que só o "ver todas" lê (#420)
+  exibicao('recBEx06', 'O Último Trem', -40, 'Sessão de Sábado'),
+  exibicao('recBEx07', 'O Último Trem', -400, 'Temperatura Máxima', { hora: '15:10' }),
+  exibicao('recBEx08', 'Cometa', -100, 'Corujão', { hora: '02:30' }),
 ];
 const REGISTROS = { filmes: FILMES.map(({ __id, ...fields }) => ({ id: __id, fields })), exibicoes: EXIBICOES.map(({ __id, ...fields }) => ({ id: __id, fields })) };
 
@@ -255,10 +259,44 @@ async function noComputador(navegador, s) {
   await semUnha(p, 'computador, a ficha');
   assert.deepEqual(await checksVerdes(p), [], 'a ficha: nenhum check verde');
   await capturar(p, 'banco-03-computador-ficha');
+  // o "ver todas" (#420): o histórico inteiro, lido só quando a pessoa pede, abre no lugar (o MaisQueAbre)
+  const verTodas = painel.locator('.ficha-filme-todas .prod-mais');
+  assert.equal(await verTodas.textContent(), 'ver todas as exibições');
+  assert.equal(await verTodas.getAttribute('aria-expanded'), 'false');
+  const pedidos = [];
+  p.on('request', (r) => r.url().includes('/api/filmes/todas-as-exibicoes/') && pedidos.push(r.url()));
+  await verTodas.click();
+  await painel.locator('.ficha-filme-todas .prod-mais', { hasText: '+ 2 exibições' }).waitFor();
+  assert.equal(pedidos.length, 1, 'o histórico é lido só no clique');
+  assert.equal(await verTodas.getAttribute('aria-expanded'), 'true');
+  await p.waitForTimeout(600);
+  const outras = painel.locator('.ficha-filme-todas .ficha-filme-exibicoes li');
+  assert.equal(await outras.count(), 2);
+  assert.match(await outras.nth(0).textContent(), /\/20\d\d.*15:10.*Temperatura Máxima.*Sem card/);
+  assert.match(await outras.nth(1).textContent(), /Sessão de Sábado/);
+  assert.ok(await outras.nth(1).isVisible(), 'as outras abrem no lugar');
+  await semUnha(p, 'computador, o ver todas');
+  assert.deepEqual(await checksVerdes(p), [], 'o ver todas: nenhum check verde');
+  await outras.nth(1).scrollIntoViewIfNeeded();
+  await capturar(p, 'banco-10-computador-ver-todas');
+  // recolhe e abre de novo sem ler outra vez
+  await verTodas.click();
+  await painel.locator('.ficha-filme-todas .artes-dobra[data-dobrada]').waitFor({ state: 'attached' });
+  await verTodas.click();
+  await painel.locator('.ficha-filme-todas .artes-dobra:not([data-dobrada])').waitFor({ state: 'attached' });
+  assert.equal(pedidos.length, 1, 'abrir de novo não relê');
   await fecharFicha(p);
-  // o filme sem exibição perto de hoje
+  // o filme sem exibição perto de hoje: o "ver todas" acha a de meses atrás
   painel = await abrirFicha(p, 'Cometa');
   await painel.locator('.ficha-filme-sem-exibicao', { hasText: 'nenhuma exibição perto de hoje' }).waitFor();
+  await painel.locator('.ficha-filme-todas .prod-mais').click();
+  await painel.locator('.ficha-filme-todas .prod-mais', { hasText: '+ 1 exibição' }).waitFor();
+  assert.match(await painel.locator('.ficha-filme-todas .ficha-filme-exibicoes li').textContent(), /02:30.*Corujão/);
+  await fecharFicha(p);
+  // o filme sem outra exibição
+  painel = await abrirFicha(p, 'Corrida no Gelo');
+  await painel.locator('.ficha-filme-todas .prod-mais').click();
+  await painel.locator('.ficha-filme-todas .prod-mais', { hasText: 'nenhuma outra exibição' }).waitFor();
   await fecharFicha(p);
 
   // a lupa do topo busca no banco inteiro: o título, o ano e a sessão; o clique abre a ficha; o Esc limpa
@@ -356,8 +394,18 @@ async function noCelular(navegador, s) {
   await capturar(p, 'banco-08-celular-ficha-sem-poster');
   await fecharFicha(p);
   // a ficha com pôster, no celular
-  await abrirFicha(p, 'O Último Trem', true);
+  const doTrem = await abrirFicha(p, 'O Último Trem', true);
   await capturar(p, 'banco-09-celular-ficha');
+  // o "ver todas" no celular (#420): o toque de 44 px, as outras no lugar, sem rolar para o lado
+  const verTodas = doTrem.locator('.ficha-filme-todas .prod-mais');
+  assert.ok((await verTodas.boundingBox()).height >= 44, 'celular: o ver todas com 44 px');
+  await verTodas.tap();
+  await doTrem.locator('.ficha-filme-todas .prod-mais', { hasText: '+ 2 exibições' }).waitFor();
+  await p.waitForTimeout(600);
+  await semRolagemDeLado(p, 'celular, o ver todas');
+  await semUnha(p, 'celular, o ver todas');
+  await doTrem.locator('.ficha-filme-todas .ficha-filme-exibicoes li').nth(1).scrollIntoViewIfNeeded();
+  await capturar(p, 'banco-11-celular-ver-todas');
   await fecharFicha(p);
   assert.deepEqual(erros, [], 'sem erros na página (celular)');
   await ctx.close();

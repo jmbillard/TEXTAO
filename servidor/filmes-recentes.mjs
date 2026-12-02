@@ -164,6 +164,36 @@ export function cardDaExibicao(e) {
   return /trello\.com\/c\/([A-Za-z0-9]{6,32})/.exec(String(e.link ?? ''))?.[1] ?? '';
 }
 
+/** Uma exibição como a ficha do filme mostra: o dia e a hora de Brasília, a sessão, o inédito, o card e a Produção. */
+function exibicaoNaFicha(e, dia, producao) {
+  const card = cardDaExibicao(e);
+  const link = String(e.link ?? '').trim();
+  return {
+    id: String(e.__id),
+    dia,
+    hora: horaEmBrasilia(e.data_de_exibicao),
+    sessao: vinculos(e.sessao)[0]?.title || '',
+    inedito: sim(e.inedito),
+    trello: link || (card ? `https://trello.com/c/${card}` : null),
+    producao: card ? (producao(card) ?? null) : null,
+  };
+}
+
+/**
+ * Todas as exibições de um filme (#420, o "ver todas" da ficha): o histórico inteiro, sem a janela da agenda e sem as
+ * canceladas, por dia e hora, no formato da agenda.
+ * @param producao (card) => a Produção do card ({ id, etapa, designers }), ou null
+ */
+export function exibicoesDoFilme({ exibicoes = [], filme, producao = () => null }) {
+  const comparar = (a, b) => String(a ?? '').localeCompare(String(b ?? ''), 'pt-BR');
+  return exibicoes
+    .filter((e) => e.__id && vinculos(e.filme)[0]?.id === filme && !ignorarExibicao(e) && !cancelada(e.labels))
+    .map((e) => ({ e, dia: diaEmBrasilia(e.data_de_exibicao) }))
+    .filter((x) => x.dia)
+    .map((x) => exibicaoNaFicha(x.e, x.dia, producao))
+    .sort((a, b) => comparar(a.dia, b.dia) || comparar(a.hora, b.hora) || comparar(a.sessao, b.sessao));
+}
+
 /**
  * A agenda de filmes da aba Filmes (#169): as mesmas linhas dos filmes recentes, numa janela que volta mais (as duas
  * últimas semanas, #182: DIAS_ANTES_DA_AGENDA), com todas as
@@ -182,18 +212,8 @@ export function agendaDeFilmes({ exibicoes = [], filmes = [], hoje, poster = () 
   for (const e of exibicoes) {
     const daJanela = exibicaoNaJanela(e, de, ate, porId);
     if (!daJanela) continue;
-    const card = cardDaExibicao(e);
-    const link = String(e.link ?? '').trim();
     const lista = porFilme.get(daJanela.filmeId) ?? [];
-    lista.push({
-      id: String(e.__id),
-      dia: daJanela.dia,
-      hora: horaEmBrasilia(e.data_de_exibicao),
-      sessao: vinculos(e.sessao)[0]?.title || '',
-      inedito: sim(e.inedito),
-      trello: link || (card ? `https://trello.com/c/${card}` : null),
-      producao: card ? (producao(card) ?? null) : null,
-    });
+    lista.push(exibicaoNaFicha(e, daJanela.dia, producao));
     porFilme.set(daJanela.filmeId, lista);
   }
   const comparar = (a, b) => String(a ?? '').localeCompare(String(b ?? ''), 'pt-BR');
