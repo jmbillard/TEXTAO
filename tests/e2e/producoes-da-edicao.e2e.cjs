@@ -179,7 +179,7 @@ async function aEditora(navegador, url, api) {
   assert.ok(Math.abs(ic.x + ic.width / 2 - (bt.x + bt.width / 2)) <= 1 && Math.abs(ic.y + ic.height / 2 - (bt.y + bt.height / 2)) <= 1, 'o ícone no centro do botão');
   await irAPauta.click();
   await p.locator('.card-aberto-camada').waitFor({ state: 'detached' });
-  await p.locator(`.pauta-fita button[aria-current="true"][data-dia="${ontem}"]`).waitFor({ timeout: 15000 });
+  await p.locator(`:is(.sanfona-dia.aberto, .sanfona-so-o-dia)[data-dia="${ontem}"]`).waitFor({ timeout: 15000 });
   assert.equal(await p.evaluate(() => location.hash), `#/pauta/dia/${ontem}`, 'a Pauta no dia da claquete');
   await capturar(p, '05b-editora-pauta-no-dia');
   await p.goto(`${url}#/editor/producoes`);
