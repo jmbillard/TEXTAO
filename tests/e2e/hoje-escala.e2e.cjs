@@ -16,6 +16,7 @@
 // 3. o Téo vê a escala da edição: o turno com a ilha, a folga, o plantão do turno especial; na equipe, o Bruno "ausente";
 // 4. a Lia vê as duas escalas no bloco e as duas equipes em abas (a não escolhida só com o ícone);
 // 5. quem não tem escala (a Duda) não vê o bloco;
+// 5b. (#384) nos próximos plantões da Nina, os dias em que ela supervisiona o plantão (a etiqueta "supervisão");
 // 6. as checagens do coerencia.cjs (nada de check verde, risco reto, letra à mão, unha, barra sobre canto arredondado,
 //    nada sai do bloco) e nada vaza, com o painel aberto e fechado, no computador e no celular, no claro e no escuro e
 //    nos 5 estilos.
@@ -109,6 +110,10 @@ async function montar() {
   assert.equal((await excecao({ email: NINA, tipo: 'folga', de: mais(hoje, 1) })).status, 201);
   assert.equal((await excecao({ email: NINA, tipo: 'plantao', de: sabado, turno: 'manha' })).status, 201);
   assert.equal((await excecao({ email: VERA, tipo: 'ferias', de: mais(hoje, 3), ate: mais(hoje, 4) })).status, 201);
+  // #384: a supervisão do plantão: a Vera e a Nina marcadas, o rodízio começando depois das 3 semanas, e a Nina trocada
+  // à mão no fim de semana do sábado (supervisiona o sábado, de plantão, e o domingo, de folga)
+  assert.equal((await como(CHEFE)('/escala-da-arte/supervisao', { method: 'PUT', body: JSON.stringify({ ordem: [VERA, NINA], inicio: mais(hoje, 60) }) })).status, 200);
+  assert.equal((await como(CHEFE)('/escala-da-arte/supervisao/trocas', { method: 'POST', body: JSON.stringify({ dia: sabado, email: NINA }) })).status, 201);
   // a escala da edição: os dias publicados pela coordenação, gravados no Teable (a virada)
   const em = new Date().toISOString();
   s.db.prepare("INSERT INTO ilhas (id, tipo, numero, nome, por, em) VALUES ('ilha-avid-3', 'AVID', '3', '', ?, ?)").run(CHEFE, em);
@@ -243,7 +248,12 @@ async function rodar() {
       const doSabado = dias.find((d) => d[0] === sabado);
       if (doSabado) assert.match(doSabado[2], /Manhã 7h–16h plantão$/i);
       // o plantão nos mesmos 21 dias, mesmo no mês seguinte
-      assert.deepEqual(await plantoes(p, 'arte'), [sabado]);
+      // #384: e os dias em que ela supervisiona o plantão (o domingo, só a supervisão), com a etiqueta
+      assert.deepEqual(await plantoes(p, 'arte'), [sabado, mais(sabado, 1)]);
+      const supervisiona = await p.locator('.hoje-escala[data-equipe="arte"] .hoje-escala-plantao[data-supervisiona]').evaluateAll((ls) => ls.map((l) => [l.dataset.dia, l.innerText.replace(/\s+/g, ' ').trim()]));
+      assert.equal(supervisiona.length, 2, 'a supervisão no sábado e no domingo');
+      assert.match(supervisiona[0][1], /Manhã · 7h–16h supervisão$/i);
+      assert.match(supervisiona[1][1], /supervisão$/i);
       // a última semana, recolhida: abre (inteira, de segunda a domingo, #328) e recolhe de novo
       const ultima = p.locator('.hoje-escala[data-equipe="arte"] .hoje-escala-grupo').last();
       await ultima.locator('.prod-dia-botao').click();

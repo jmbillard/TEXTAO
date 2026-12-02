@@ -220,7 +220,7 @@ describe('montar a pauta: ilhas e turnos (#124)', () => {
       const r = await bia('/api/configuracao');
       expect(r.status).toBe(200);
       const parcial = await r.json();
-      expect(Object.keys(parcial).sort()).toEqual(['parcial', 'teams', 'turnos', 'turnosDaArte']);
+      expect(Object.keys(parcial).sort()).toEqual(['parcial', 'teams', 'turnos', 'turnosDaArte', 'turnosDePlantao']);
       expect(parcial.turnos.salvo).toEqual((await ler()).turnos);
       // as outras leituras e o que é do Trello continuam do administrador
       for (const caminho of ['/api/configuracao/historico', '/api/configuracao/banco', '/api/configuracao/portainer']) expect((await bia(caminho)).status, caminho).toBe(403);

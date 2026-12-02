@@ -4,7 +4,7 @@ import { DIAS_CURTOS } from '../modelo/escalaDaArte';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { segundaDaSemana } from '../modelo/pauta';
 import { ehPlantao as ehFimDeSemana, horaCurta } from '../modelo/prazo';
-import { semanasDaMinhaEscala, type DiaNaEscala, type EquipeDaEscala, type EscalaDaEquipe, type MinhaEscala } from '../modelo/minhaEscala';
+import { proximosPlantoes, semanasDaMinhaEscala, type DiaNaEscala, type EquipeDaEscala, type EscalaDaEquipe, type MinhaEscala } from '../modelo/minhaEscala';
 import { BlocoDoHoje } from './Hoje';
 import { CardAberto, FecharOCardAberto } from './CardAberto';
 import { BuscaNaLupa } from './BuscaNaLupa';
@@ -20,7 +20,7 @@ import './producoes.css';
 
 /* A Minha escala no Hoje (#320): o bloco da coluna da direita com os dias da pessoa (#323: os 21 a partir de hoje;
    #328: até o domingo da última semana; agrupados por semana de segunda a domingo, com a divisória recolhível das Produções; o turno com as horas, a folga, a
-   ausência; hoje em destaque) e os próximos plantões nesses dias, pela escala da arte e pela da edição
+   ausência; hoje em destaque) e os próximos plantões nesses dias (com os que a pessoa supervisiona, #384), pela escala da arte e pela da edição
    (src/modelo/minhaEscala.ts). Um toque abre a escala da equipe por cima do Hoje, no painel do card aberto
    (`CardAberto`): a semana pessoa × dia (a `SemanaDaEscala`, a mesma da escala da arte da Configuração), as setas, você
    em destaque, a busca da lupa do topo filtrando as pessoas (o mesmo texto, numa `BuscaNaLupa` no painel, que fica por
@@ -112,11 +112,13 @@ export function BlocoDaMinhaEscala({ escala, abrir }: { escala: MinhaEscalaNoHoj
           <SemanasDaMinhaEscala m={m} de={NOME_DA_EQUIPE[m.equipe].de} abrir={(origem) => abrir(origem, m.equipe)} />
           <h3 className="hoje-escala-rotulo">Próximos plantões</h3>
           <ul className="hoje-escala-plantoes">
-            <Vagas itens={m.plantoes} chave={(d) => d.dia} como="li" vazio={<Vazio pequeno>nenhum plantão nas 3 semanas</Vazio>}>
-              {(d) => (
-                <span className="hoje-escala-plantao" data-dia={d.dia}>
-                  <b>{diaComOMes(d.dia)}</b>
-                  <span>{[escritoDoDia(d).titulo, d.estado === 'trabalha' && d.turno ? horas(d) : ''].filter(Boolean).join(' · ')}</span>
+            <Vagas itens={proximosPlantoes(m, m.supervisiona)} chave={(p) => p.dia} como="li" vazio={<Vazio pequeno>nenhum plantão nas 3 semanas</Vazio>}>
+              {({ dia, d, supervisiona }) => (
+                <span className="hoje-escala-plantao" data-dia={dia} data-supervisiona={supervisiona || undefined}>
+                  <b>{diaComOMes(dia)}</b>
+                  {d && <span>{[escritoDoDia(d).titulo, d.estado === 'trabalha' && d.turno ? horas(d) : ''].filter(Boolean).join(' · ')}</span>}
+                  {/* #384: o plantão em que a pessoa supervisiona */}
+                  {supervisiona && <span className="cfg-arte-marca">supervisão</span>}
                 </span>
               )}
             </Vagas>

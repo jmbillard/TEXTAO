@@ -66,7 +66,10 @@ describe('gravar o dia (o PUT): cada um só muda a sua parte', () => {
 
 describe('a Configuração › Edição e Arte (#373): cada seção, pela sua permissão', () => {
   it('os turnos da edição são da Escala da edição; os da arte, da escala da arte; o cartão do Teams, da pauta', () => {
-    expect(permissaoDaSecao).toEqual({ turnos: 'escala-edicao', turnosDaArte: 'escala-arte', teams: 'pauta' });
+    expect(permissaoDaSecao).toEqual({ turnos: 'escala-edicao', turnosDaArte: 'escala-arte', turnosDePlantao: 'escala-arte', teams: 'pauta' });
+    // #384: os turnos de plantão são da escala da arte, como os turnos da arte
+    expect(podeSalvarSecoes({ turnosDePlantao: [] }, ['ver', 'escala-arte'])).toBe(true);
+    expect(podeSalvarSecoes({ turnosDePlantao: [] }, SO_PAUTA)).toBe(false);
     expect(podeSalvarSecoes({ turnos: [] }, SO_ESCALA)).toBe(true);
     expect(podeSalvarSecoes({ turnos: [] }, SO_PAUTA)).toBe(false);
     expect(podeSalvarSecoes({ turnosDaArte: [] }, SO_PAUTA)).toBe(false);

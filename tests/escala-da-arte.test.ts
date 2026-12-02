@@ -118,7 +118,7 @@ describe('o padrão e a exceção do pedido (#224)', () => {
     expect(excecaoDoPedido({ tipo: 'ferias', de: '2026-12-07', ate: '2026-12-01' }, turnos)).toEqual({ erro: 'O "até" é o último dia de férias, a partir do "de".' });
     expect(excecaoDoPedido({ tipo: 'ferias', de: '2026-01-01', ate: '2027-06-01' }, turnos)).toEqual({ erro: 'Férias longas demais (até 366 dias).' });
     expect(excecaoDoPedido({ tipo: 'troca', de: '2026-12-02' }, turnos)).toEqual({ erro: 'A troca e o plantão dizem o turno.' });
-    expect(excecaoDoPedido({ tipo: 'plantao', de: '2026-12-05', turno: 'tarde' }, turnos)).toEqual({ erro: 'Esse turno não é um dos turnos da arte.' });
+    expect(excecaoDoPedido({ tipo: 'plantao', de: '2026-12-05', turno: 'tarde' }, turnos)).toEqual({ erro: 'Esse turno não é um dos turnos de plantão.' });
     expect(excecaoDoPedido({ tipo: 'folga', de: '2026-12-01', observacao: 'x'.repeat(201) }, turnos)).toEqual({ erro: 'Observação longa demais (até 200 letras).' });
   });
 });
@@ -196,5 +196,52 @@ describe('quem não bate ponto (#383): só os dias, sem turno e sem horário', (
   it('a semana: o dia sem horário', () => {
     const s = semanaDaArte([{ email: ANA, nome: 'Ana Lima' }], '2026-11-30', semPonto([exc({ tipo: 'folga', de: '2026-12-01' })]), turnos);
     expect(s.linhas[0].celulas.map((c) => (c.trabalhou ? (c.turno?.nome ?? 'dia') : c.motivo))).toEqual(['dia', 'folga', 'dia', 'dia', 'dia', 'fora-do-padrao', 'fora-do-padrao']);
+  });
+});
+
+describe('o horário de cada pessoa no plantão (#384)', () => {
+  // os turnos de plantão da Configuração › Arte (em teste: ainda não há padrão)
+  const dePlantao = [
+    { id: 'sabado-8h', nome: 'Sábado 8h', horario: '8h às 17h' },
+    { id: 'sabado-12h', nome: 'Sábado 12h', horario: '12h às 21h' },
+  ];
+  const comPlantao = (excecoes: ExcecaoDaArte[]): EscalaDaArte => ({ ...escala(excecoes), turnosDePlantao: dePlantao });
+
+  it('o plantão num turno de plantão: o nome e o horário da lista (o salvo vale)', () => {
+    const plantao = exc({ tipo: 'plantao', de: '2026-12-05', turno: 'sabado-12h', horario: '12h às 21h' });
+    expect(turnoDaArteNoDia(ANA, '2026-12-05', comPlantao([plantao]), turnos)).toEqual({ trabalhou: true, motivo: 'plantao', turno: { id: 'sabado-12h', nome: 'Sábado 12h' }, inicio: '2026-12-05T12:00', fim: '2026-12-05T21:00', minutos: 540, excecao: plantao });
+    const mudou = { ...comPlantao([plantao]), turnosDePlantao: [{ id: 'sabado-12h', nome: 'Sábado 12h', horario: '13h às 22h' }] };
+    expect(turnoDaArteNoDia(ANA, '2026-12-05', mudou, turnos)).toMatchObject({ inicio: '2026-12-05T13:00', fim: '2026-12-05T22:00' });
+  });
+
+  it('o horário à mão (enquanto o padrão não fecha): o plantão com as horas escritas', () => {
+    const plantao = exc({ tipo: 'plantao', de: '2026-12-06', horario: '10h às 19h' });
+    expect(turnoDaArteNoDia(ANA, '2026-12-06', comPlantao([plantao]), turnos)).toEqual({ trabalhou: true, motivo: 'plantao', turno: { id: '', nome: 'Plantão' }, inicio: '2026-12-06T10:00', fim: '2026-12-06T19:00', minutos: 540, excecao: plantao });
+  });
+
+  it('o turno de plantão que saiu da lista fica com o horário de quando foi marcado', () => {
+    const plantao = exc({ tipo: 'plantao', de: '2026-12-05', turno: 'domingo-10h', horario: '10h às 19h' });
+    expect(turnoDaArteNoDia(ANA, '2026-12-05', comPlantao([plantao]), turnos)).toMatchObject({ turno: { id: '', nome: 'Plantão' }, inicio: '2026-12-05T10:00', fim: '2026-12-05T19:00' });
+  });
+
+  it('o plantão de antes, num turno da arte, continua valendo', () => {
+    const plantao = exc({ tipo: 'plantao', de: '2026-12-05', turno: 'noite' });
+    expect(turnoDaArteNoDia(ANA, '2026-12-05', comPlantao([plantao]), turnos)).toMatchObject({ turno: { id: 'noite', nome: 'Noite' }, inicio: '2026-12-05T16:00' });
+  });
+
+  it('o pedido: um turno de plantão (com o horário dele) ou o horário à mão, no padrão', () => {
+    const o = { turnosDePlantao: dePlantao };
+    expect(excecaoDoPedido({ tipo: 'plantao', de: '2026-12-05', turno: 'sabado-8h' }, turnos, o)).toEqual({ excecao: { tipo: 'plantao', de: '2026-12-05', ate: '2026-12-05', turno: 'sabado-8h', horario: '8h às 17h', observacao: '' } });
+    expect(excecaoDoPedido({ tipo: 'plantao', de: '2026-12-06', horario: '10 as 19' }, turnos, o)).toEqual({ excecao: { tipo: 'plantao', de: '2026-12-06', ate: '2026-12-06', turno: null, horario: '10h às 19h', observacao: '' } });
+    expect(excecaoDoPedido({ tipo: 'plantao', de: '2026-12-06', horario: 'cedo' }, turnos, o)).toEqual({ erro: 'O horário do plantão não é um horário ("cedo").' });
+    expect(excecaoDoPedido({ tipo: 'plantao', de: '2026-12-06' }, turnos, o)).toEqual({ erro: 'A troca e o plantão dizem o turno.' });
+    // o turno da arte continua aceito no plantão (o de antes)
+    expect(excecaoDoPedido({ tipo: 'plantao', de: '2026-12-05', turno: 'manha' }, turnos, o)).toMatchObject({ excecao: { turno: 'manha', horario: null } });
+    // a troca de turno não leva horário à mão
+    expect(excecaoDoPedido({ tipo: 'troca', de: '2026-12-02', horario: '10h às 19h' }, turnos, o)).toEqual({ erro: 'A troca e o plantão dizem o turno.' });
+  });
+
+  it('quem não bate ponto continua com o plantão sem horário (#383)', () => {
+    expect(excecaoDoPedido({ tipo: 'plantao', de: '2026-12-05', horario: '10h às 19h' }, turnos, { semPonto: true, turnosDePlantao: dePlantao })).toEqual({ excecao: { tipo: 'plantao', de: '2026-12-05', ate: '2026-12-05', turno: null, observacao: '' } });
   });
 });

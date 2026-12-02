@@ -13,6 +13,7 @@ import {
   marcarCardAberto,
   manterForaDoTexto,
   apontarArteEmDuvida,
+  dispensarArteEmDuvida,
   renomearArteDaProducao,
   mudarArteDaProducao,
   incluirAlteracao,
@@ -202,6 +203,8 @@ interface Desfazivel {
   descricao?: string;
   /** #347: a arte apontada no "qual arte é esta?": o desfazer devolve o nome de antes e a pergunta */
   apontada?: { duvida: ArteEmDuvida; arte: string };
+  /** #387: "é a outra" no "qual arte é esta?": o desfazer traz a pergunta de volta */
+  dispensada?: ArteEmDuvida;
   /** #339: a arte renomeada na lista: o desfazer devolve o nome de antes (no texto do roteiro também) */
   renomeada?: { antes: string; depois: string };
 }
@@ -413,6 +416,13 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
         ? { ...l, artesEmDuvida: [...(l.artesEmDuvida ?? []), duvida], artesDoCard: (l.artesDoCard ?? []).map((x) => (x.nome === duvida.texto ? { ...x, nome: arte, itens: [arte] } : x)) }
         : { ...l, artesEmDuvida: (l.artesEmDuvida ?? []).filter((d) => d.texto !== duvida.texto), artesDoCard: (l.artesDoCard ?? []).map((x) => (x.nome === arte ? { ...x, nome: duvida.texto, itens: [duvida.texto] } : x)) };
     void agir(desfazendo ? 'devolveu o nome da arte' : 'apontou a arte', () => apontarArteEmDuvida(card.id, duvida, arte, desfazendo), naHora).then((ok) => !ok && !desfazendo && setDesfazivel(null));
+  };
+  /* #387: "é a outra": o item só com a versão é a outra arte "HOJE" do texto; a pergunta sai, nada muda de nome */
+  const dispensar = (duvida: ArteEmDuvida, desfazendo = false) => {
+    if (desfazendo) setDesfazivel(null);
+    else setDesfazivel({ texto: <><b>{duvida.opcoes.join(', ')}</b> é a outra</>, dispensada: duvida, vez: Date.now() });
+    const naHora = (l: Lida): Lida => ({ ...l, artesEmDuvida: desfazendo ? [...(l.artesEmDuvida ?? []), duvida] : (l.artesEmDuvida ?? []).filter((d) => d.texto !== duvida.texto) });
+    void agir(desfazendo ? 'trouxe a pergunta de volta' : 'disse que é a outra arte', () => dispensarArteEmDuvida(card.id, duvida, desfazendo), naHora).then((ok) => !ok && !desfazendo && setDesfazivel(null));
   };
   /* #339: a arte renomeada na lista reescreve a marca no texto do roteiro, com o desfazer */
   const renomear = (antes: string, depois: string, desfazendo = false) => {
@@ -781,6 +791,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
           artes={lida?.foraDoTexto ?? []}
           emDuvida={lida?.artesEmDuvida ?? []}
           apontar={podeMudar ? (d, arte) => apontar(d, arte) : undefined}
+          dispensar={podeMudar ? (d) => dispensar(d) : undefined}
           tirar={podeMudar ? (nome) => { const a = artes.find((x) => chaveDeArte(x.nome) === chaveDeArte(nome)); if (a) apagar(a); } : undefined}
           manter={podeMudar ? (nome) => void agir('manteve a arte', () => manterForaDoTexto(card.id, nome), (l) => ({ ...l, foraDoTexto: (l.foraDoTexto ?? []).filter((x) => x !== nome) })) : undefined}
         />
@@ -1363,7 +1374,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
           })
         }
       />
-      <CaixinhaDoDesfazer caixinha={cadastro.caixinha ?? prazo.desfazivel ?? (desfazivel && { id: desfazivel.vez, texto: desfazivel.texto, desfazer: () => (desfazivel.comentario ? (setDesfazivel(null), conversa.voltar(desfazivel.comentario)) : desfazivel.apontada ? apontar(desfazivel.apontada.duvida, desfazivel.apontada.arte, true) : desfazivel.renomeada ? renomear(desfazivel.renomeada.depois, desfazivel.renomeada.antes, true) : desfazivel.arte ? desfazerApagar(desfazivel.arte) : desfazivel.anexo ? voltarAnexo(desfazivel.anexo) : desfazivel.etiquetaArte ? mudarAEtiquetaDaArte(desfazivel.etiquetaArte.nome, !desfazivel.etiquetaArte.poe, true) : desfazivel.etiquetaEdicao ? mudarAEtiquetaDaEdicao(desfazivel.etiquetaEdicao.linha, desfazivel.etiquetaEdicao.id, !desfazivel.etiquetaEdicao.poe, true) : desfazivel.alteracao ? marcarAAlteracao(desfazivel.alteracao, true) : desfazivel.edicao ? mudarAEdicao(desfazivel.edicao.linha, desfazivel.edicao.antes, true) : desfazivel.etapa ? desfazerAEtapa() : desfazivel.caminho ? mudarCaminho(desfazivel.caminho.qual, desfazivel.caminho.antes, true) : desfazivel.descricao !== undefined ? salvarDescricao(desfazivel.descricao, true) : desfazivel.novaCampanha ? desfazerANova(desfazivel.novaCampanha) : desfazivel.campanha && campanha(desfazivel.campanha, true)), fechar: () => ((descricaoDeAntes.current = null), setDesfazivel(null)) })} />
+      <CaixinhaDoDesfazer caixinha={cadastro.caixinha ?? prazo.desfazivel ?? (desfazivel && { id: desfazivel.vez, texto: desfazivel.texto, desfazer: () => (desfazivel.comentario ? (setDesfazivel(null), conversa.voltar(desfazivel.comentario)) : desfazivel.apontada ? apontar(desfazivel.apontada.duvida, desfazivel.apontada.arte, true) : desfazivel.dispensada ? dispensar(desfazivel.dispensada, true) : desfazivel.renomeada ? renomear(desfazivel.renomeada.depois, desfazivel.renomeada.antes, true) : desfazivel.arte ? desfazerApagar(desfazivel.arte) : desfazivel.anexo ? voltarAnexo(desfazivel.anexo) : desfazivel.etiquetaArte ? mudarAEtiquetaDaArte(desfazivel.etiquetaArte.nome, !desfazivel.etiquetaArte.poe, true) : desfazivel.etiquetaEdicao ? mudarAEtiquetaDaEdicao(desfazivel.etiquetaEdicao.linha, desfazivel.etiquetaEdicao.id, !desfazivel.etiquetaEdicao.poe, true) : desfazivel.alteracao ? marcarAAlteracao(desfazivel.alteracao, true) : desfazivel.edicao ? mudarAEdicao(desfazivel.edicao.linha, desfazivel.edicao.antes, true) : desfazivel.etapa ? desfazerAEtapa() : desfazivel.caminho ? mudarCaminho(desfazivel.caminho.qual, desfazivel.caminho.antes, true) : desfazivel.descricao !== undefined ? salvarDescricao(desfazivel.descricao, true) : desfazivel.novaCampanha ? desfazerANova(desfazivel.novaCampanha) : desfazivel.campanha && campanha(desfazivel.campanha, true)), fechar: () => ((descricaoDeAntes.current = null), setDesfazivel(null)) })} />
     </div>
   );
 }

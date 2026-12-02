@@ -1,6 +1,6 @@
 /* O cartão da pauta no Teams (#135, ADR 0006): o PROMeiro manda ao Teams o cartão da pauta publicada, nos horários da
-   Configuração (src/modelo/horariosDoCartao.ts), pelo endereço do Power Automate que o n8n usava, guardado como segredo
-   no Portainer (TEAMS_PAUTA_URL). Sem ele, nada é mandado. O corpo é o mesmo do n8n ({ card: o Adaptive Card em
+   Configuração (src/modelo/horariosDoCartao.ts), pelo endereço do Power Automate que o n8n usava, guardado no PROMeiro
+   e mudado na Configuração › Teams (#388: era a TEAMS_PAUTA_URL do Portainer). Sem ele, nada é mandado. O corpo é o mesmo do n8n ({ card: o Adaptive Card em
    texto }), para o fluxo do Power Automate continuar igual.
    - O cartão: o dia ("PAUTA - SEXTA 27/11"), quando foi publicada, o recado do dia e, ao tocar no cabeçalho, a pauta por
      turno (na ordem da Configuração): cada posição com o editor, a ilha e o horário, as claquetes e os avisos (⚑); no
@@ -18,9 +18,7 @@ import { nomeComparavel } from '../src/modelo/ligarPeloNome.ts';
 import { rotuloDaIlha, salaPeloId } from '../src/modelo/ilhas.ts';
 import { turnosDaConfiguracao, turnosDoDia } from '../src/modelo/turnos.ts';
 import { horariosDaConfiguracao, horariosVencidos, relogioDeSaoPaulo } from '../src/modelo/horariosDoCartao.ts';
-
-/** O segredo: o endereço do Power Automate (fica no Portainer, ADR 0007). */
-export const SEGREDO_DO_TEAMS = 'TEAMS_PAUTA_URL';
+import { motivoDoErro } from './webhooks-do-teams.mjs';
 const JANELA_EM_MINUTOS = 30;
 const TENTATIVAS = 3;
 const SEMANA = ['DOMINGO', 'SEGUNDA', 'TERÇA', 'QUARTA', 'QUINTA', 'SEXTA', 'SÁBADO'];
@@ -177,12 +175,13 @@ export function cartaoDaPauta({ dia, posicoes, recado = '', turnos = [], ilhas =
 /**
  * @param db o SQLite do PROMeiro (a tabela teams_envios é criada aqui)
  * @param escala a montagem da pauta (servidor/escala.mjs): os dias publicados; ilhas o cadastro das ilhas
- * @param valores () => a configuração de agora (o segredo, os horários, os turnos e o PROMEIRO_URL)
+ * @param valores () => a configuração de agora (os horários, os turnos e o PROMEIRO_URL)
+ * @param endereco () => o endereço do cartão da pauta, salvo na Configuração › Teams (#388); '' sem
  * @param enviar (url, init) o fetch do Teams (os testes trocam pelo falso); relogio () => o instante de agora
  * @returns conferir() manda o que chegou na hora (nunca lança); republicado(dia) manda a "pauta alterada" (nunca
  *   lança); emDia() espera os envios em curso; secao() o que a Configuração mostra
  */
-export function criarCartaoDoTeams({ db, escala, ilhas, valores, enviar = fetch, relogio = () => new Date() }) {
+export function criarCartaoDoTeams({ db, escala, ilhas, valores, endereco: doCartao = () => '', enviar = fetch, relogio = () => new Date() }) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS teams_envios (
       id TEXT PRIMARY KEY,
@@ -209,7 +208,7 @@ export function criarCartaoDoTeams({ db, escala, ilhas, valores, enviar = fetch,
   /** Um envio por vez: dois horários (ou um horário e uma republicação) nunca correm juntos. */
   const emFila = (f) => (fila = fila.then(f).catch((e) => console.warn(`[teams] ${e instanceof Error ? e.message : e}`)));
 
-  const endereco = () => limpo(valores()[SEGREDO_DO_TEAMS]);
+  const endereco = () => limpo(doCartao());
   /** A pauta publicada que vale no dia ({ posicoes, recado, em }) ou null. */
   function publicada(dia) {
     const d = escala.publicadas(dia, dia)[0];
@@ -232,11 +231,13 @@ export function criarCartaoDoTeams({ db, escala, ilhas, valores, enviar = fetch,
   /** Manda e anota o fim do envio (a linha já está como 'enviando'). */
   async function mandar(id, cartao, oQue) {
     let erro = null;
+    const para = endereco();
     try {
-      const r = await enviar(endereco(), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ card: JSON.stringify(cartao) }) });
+      const r = await enviar(para, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ card: JSON.stringify(cartao) }) });
       if (!r.ok) erro = `o Teams respondeu ${r.status}`;
     } catch (e) {
-      erro = e instanceof Error ? e.message : String(e);
+      // o erro nunca leva o endereço (#388): ele vai ao SQLite, ao log e à Configuração
+      erro = motivoDoErro(e, para);
     }
     q.fim.run(erro ? 'falhou' : 'enviado', erro, id);
     if (erro) console.warn(`[teams] não mandei ${oQue}: ${erro}`);
@@ -283,11 +284,11 @@ export function criarCartaoDoTeams({ db, escala, ilhas, valores, enviar = fetch,
     conferir,
     republicado,
     emDia: () => fila,
-    /** A seção da Configuração: o que falta no Portainer e o último envio. */
+    /** A seção da Configuração: o cartão sem endereço (falta: ['pauta']) e o último envio. */
     secao() {
       const u = q.ultimo.get();
       return {
-        falta: endereco() ? [] : [SEGREDO_DO_TEAMS],
+        falta: endereco() ? [] : ['pauta'],
         ultimo: u ? { dia: u.dia, tipo: u.tipo, em: u.em, ok: u.estado === 'enviado', ...(u.erro ? { erro: u.erro } : {}) } : null,
       };
     },

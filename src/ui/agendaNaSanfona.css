@@ -1,0 +1,56 @@
+/* A Agenda da fila na sanfona da semana (#379, AgendaNaSanfona.tsx): a sanfona é a da Pauta (sanfona.css); aqui, só
+   o dia da Agenda. O protótipo aprovado da rodada 7 do #353 (alternativa A). Nada de "unha". */
+
+.agenda-sanfona { margin-top: 4px; }
+
+/* o dia aberto: os minicards numa grade de colunas de no mínimo 230 px; no celular, um por linha */
+.agenda-dia-aberto { position: relative; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); gap: 6px; --vaga-gap: 6px; align-items: start; }
+.agenda-dia-aberto > li { min-width: 0; }
+.agenda-dia-aberto .vaga-y.solta { position: absolute; }
+.agenda-dia-aberto > .sanfona-vazio { grid-column: 1 / -1; }
+.sanfona-celular .agenda-dia-aberto { grid-template-columns: minmax(0, 1fr); }
+
+/* o minicard (o card compacto, #285) é sempre de uma linha: a claquete com reticências (e o grifo da prioridade), o "até"
+   do período, o designer e a bolinha da etapa; nada quebra, em nenhuma largura (o celular também) */
+.secao-trello.na-sanfona .card-semana { container: card / inline-size; }
+.secao-trello.encolhida.na-sanfona .card-semana .card-semana-abrir { display: flex; align-items: center; gap: 6px; min-height: 0; padding: 6px 12px 6px 10px; }
+.secao-trello.encolhida.na-sanfona .card-semana .card-semana-claquete { flex: 1 1 auto; min-width: 0; padding-right: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.secao-trello.encolhida.na-sanfona .card-semana .card-semana-claquete .seg { display: inline; white-space: nowrap; }
+/* o <wbr> entre os pedaços da claquete quebra a linha mesmo com o nowrap: no minicard, ele não vale */
+.secao-trello.encolhida.na-sanfona .card-semana .card-semana-claquete wbr { display: none; }
+.secao-trello.encolhida.na-sanfona .card-semana .card-semana-ate { flex: none; white-space: nowrap; }
+.secao-trello.encolhida.na-sanfona .card-semana .card-semana-sinal { position: static; flex: none; margin: 0; }
+.secao-trello.encolhida.na-sanfona .card-semana .card-semana-abrir:has(.card-semana-ate) { flex-direction: row; align-items: center; }
+/* o x de tirar da fila (no hover, no lugar da bolinha): onde ele fica sempre à vista (o toque, sem hover), o card
+   guarda o lugar dele, e nada fica por baixo */
+.secao-trello.encolhida.na-sanfona .card-semana .card-lixo { top: 50%; right: 3px; margin-top: -10px; }
+@media (hover: none) {
+  .secao-trello.encolhida.na-sanfona .card-semana:has(> .card-lixo) .card-semana-abrir { padding-right: 30px; }
+}
+@media (max-width: 600px) {
+  .secao-trello.encolhida.na-sanfona .card-semana .card-semana-abrir { min-height: 44px; }
+}
+
+/* o designer no minicard: o retrato da Pauta em 18 px; o primeiro nome só no card de 280 px ou mais; no minicard
+   estreito (até 180 px, o do dia fechado), só a claquete e a bolinha */
+.minicard-designer { flex: none; display: inline-flex; align-items: center; gap: 5px; font: 500 11.5px/1 var(--sans); color: var(--tinta3); white-space: nowrap; }
+.minicard-designer .pauta-avatar { width: 18px; height: 18px; font-size: 8px; }
+.minicard-designer-nome { display: none; font-weight: 500; }
+@container card (min-width: 280px) {
+  .minicard-designer-nome { display: inline; }
+}
+@container card (max-width: 180px) {
+  .minicard-designer { display: none; }
+}
+
+/* o dia fechado: as bolinhas da etapa; com a coluna de 128 px ou mais, até 3 minicards e o "+N" no lugar delas */
+.agenda-fechado { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.agenda-fechado-bolinhas { display: flex; flex-wrap: wrap; gap: 5px; padding: 2px; }
+.agenda-fechado-bolinhas .bolinha-estado { width: 8px; height: 8px; }
+.agenda-fechado-minis { display: none; flex-direction: column; gap: 5px; min-width: 0; }
+.agenda-fechado-minis .card-semana { pointer-events: none; }
+.agenda-fechado-mais { padding: 0 4px; font: 500 12px var(--sans); color: var(--tinta3); }
+@container (min-width: 128px) {
+  .agenda-fechado-minis { display: flex; }
+  .agenda-fechado-bolinhas { display: none; }
+}

@@ -144,11 +144,11 @@ async function naAgenda(navegador, amb, estilo, modo, celular, conferir) {
     const p = await ctx.newPage();
     p.on('pageerror', (e) => erros.push(String(e)));
     await p.goto(`${amb.url}#/designer`);
-    await p.waitForSelector('.secao-trello .semana .coluna');
+    await p.waitForSelector('.secao-trello .sanfona');
     await p.waitForTimeout(1000);
     await levarAteAAgenda(p);
     const tocar = (l) => (celular ? l.tap() : l.click());
-    const abrir = p.locator('.secao-trello .semana [data-card="agdhoje2"] .card-semana-abrir');
+    const abrir = p.locator('.secao-trello .sanfona [data-card="agdhoje2"] .card-semana-abrir');
     await abrir.scrollIntoViewIfNeeded();
     await tocar(abrir);
     await p.locator('.card-aberto .cr').waitFor({ timeout: 8000 });

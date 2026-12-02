@@ -3,7 +3,7 @@
    da arte e a da edição. O dia é o de São Paulo. Nomes inventados. */
 import { describe, expect, it } from 'vitest';
 import { blocosDoHoje } from '../src/modelo/hoje';
-import { diaDaArte, diaDaEdicao, diasDaMinhaEscala, semanasDaMinhaEscala, ehDiaDePlantao, ehTurnoDePlantao, equipesDaEscala, minhaEscala, ordemDaEquipe, type DiaNaEscala } from '../src/modelo/minhaEscala';
+import { diaDaArte, diaDaEdicao, diasDaMinhaEscala, proximosPlantoes, semanasDaMinhaEscala, ehDiaDePlantao, ehTurnoDePlantao, equipesDaEscala, minhaEscala, ordemDaEquipe, type DiaNaEscala } from '../src/modelo/minhaEscala';
 import { PAPEIS_INICIAIS, permissoesDoPapel } from '../src/modelo/papeis';
 import { turnoDaArteNoDia, type EscalaDaArte } from '../src/modelo/escalaDaArte';
 import { TURNOS_DA_ARTE_DE_FABRICA } from '../src/modelo/turnos';
@@ -223,5 +223,24 @@ describe('as equipes e o bloco', () => {
   it('na escala da equipe, você vem primeiro; os outros, na ordem de quem chama', () => {
     const pessoas = [{ nome: 'Ana' }, { nome: 'Téo Barreto' }, { nome: 'Bia' }];
     expect(ordemDaEquipe(pessoas, (p) => p.nome === 'Téo Barreto').map((p) => p.nome)).toEqual(['Téo Barreto', 'Ana', 'Bia']);
+  });
+});
+
+describe('os próximos plantões com a supervisão do plantão (#384)', () => {
+  const sab = { dia: '2026-12-05', estado: 'trabalha' as const, turno: 'Plantão 8h', inicio: '08:00', fim: '17:00', ilha: '', marca: 'plantão', plantao: true };
+  const dom = { dia: '2026-12-06', estado: 'folga' as const, motivo: '' };
+  const seg = { dia: '2026-12-07', estado: 'folga' as const, motivo: '' };
+  const m = { dias: [sab, dom, seg], plantoes: [sab] };
+
+  it('o plantão trabalhado e o dia em que supervisiona, juntos e na ordem', () => {
+    expect(proximosPlantoes(m, ['2026-12-06', '2026-12-05'])).toEqual([
+      { dia: '2026-12-05', d: sab, supervisiona: true },
+      { dia: '2026-12-06', d: null, supervisiona: true },
+    ]);
+  });
+
+  it('sem supervisão, só os plantões; o dia fora da minha escala não entra', () => {
+    expect(proximosPlantoes(m)).toEqual([{ dia: '2026-12-05', d: sab, supervisiona: false }]);
+    expect(proximosPlantoes(m, ['2027-01-02'])).toEqual([{ dia: '2026-12-05', d: sab, supervisiona: false }]);
   });
 });
