@@ -1896,7 +1896,9 @@ async function portainer(navegador, url, app, teable, tema) {
   assert.ok(!ainda.some((v) => pode.includes(v)));
   assert.match(await p.locator(`${PORT} [data-grupo="nao-ainda"] li`, { hasText: 'TRELLO_LISTA_FILMES' }).textContent(), /^sem valor salvo em Filmes/);
   const ficam = await doGrupo(p, 'fica');
-  for (const v of ['TRELLO_KEY', 'TRELLO_TOKEN', 'TEABLE_TOKEN', 'CADASTRO_ADMINS']) assert.ok(ficam.includes(v), `fica ${v}`);
+  // #385: o token de escrita da API da escala da arte é um segredo
+  for (const v of ['TRELLO_KEY', 'TRELLO_TOKEN', 'TEABLE_TOKEN', 'CADASTRO_ADMINS', 'ESCALA_DA_ARTE_API_TOKEN']) assert.ok(ficam.includes(v), `fica ${v}`);
+  assert.equal(await p.locator(`${PORT} [data-grupo="fica"] code`, { hasText: 'ESCALA_DA_ARTE_API_TOKEN' }).getAttribute('title'), 'segredo');
   assert.deepEqual(await textos(p.locator(`${PORT} .cfg-port-linha`)), [
     'O valor já está salvo na tela, ou o PROMeiro não lê mais.',
     'Sem valor salvo na tela: a do Portainer continua valendo.',
@@ -3268,7 +3270,7 @@ async function principal() {
   const github = Object.assign(githubFalso(dadosDoGitHub), { dados: dadosDoGitHub });
   // o Teams falso (#388)
   const teams = teamsFalso();
-  const s = await subir({ teams: teams.buscar, trello: { env: ENV_TRELLO, buscar, viva: true, consultar }, env: { CADASTRO_ADMINS: LIA, TEABLE_PG_ESQUEMA: 'bseFalso', ...TEABLE_FALSO, ...GITHUB_FALSO }, cadastros, teable, backup, github });
+  const s = await subir({ teams: teams.buscar, trello: { env: ENV_TRELLO, buscar, viva: true, consultar }, env: { CADASTRO_ADMINS: LIA, TEABLE_PG_ESQUEMA: 'bseFalso', ESCALA_DA_ARTE_API_TOKEN: 'token-ficticio-da-escala', ...TEABLE_FALSO, ...GITHUB_FALSO }, cadastros, teable, backup, github });
   // o convite do tour da revisão não aparece na fila (as duas já viram)
   for (const email of [LIA, OUTRA]) await fetch(`${s.api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': email } });
   const navegador = await chromium.launch();

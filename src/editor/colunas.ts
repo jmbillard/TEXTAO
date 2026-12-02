@@ -3,6 +3,8 @@ import { Plugin, PluginKey, type EditorState } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import { gradeDasColunas } from '../modelo/trecho';
 import { tipoDoNo } from './escrita';
+import { acharAncora, manterAncora } from './ancora';
+import { DURACAO_DA_TROCA } from '../modelo/trocaDaFolha';
 
 /* As colunas da folha de escrita (#193, spec #186): o mesmo documento, visto como roteiro de TV, vídeo | áudio. Não há
    documento à parte: cada trecho ganha, por decoração, o lugar dele na grade (a regra pura `gradeDasColunas`, a mesma
@@ -10,7 +12,9 @@ import { tipoDoNo } from './escrita';
    texto, também na sala ao vivo (a decoração é de cada um; o documento é o da sala).
 
    A troca de visão e o trecho que muda de coluna enquanto se digita (o palpite que vira sonora, o Tab no tipo) andam
-   até o lugar novo numa animação FLIP; com o movimento reduzido, vão direto. */
+   até o lugar novo numa animação FLIP; com o movimento reduzido, vão direto. #393: no mesmo vocabulário da troca Coluna ⇄
+   Página da revisão: no tempo dela (cerca de 380 ms, com a cascata curta), na curva do app, e com a rolagem ancorada no
+   trecho que estava à vista (ele não sai do lugar da tela; as linhas se rearrumam em volta). */
 
 export type Visao = 'texto' | 'colunas';
 
@@ -77,10 +81,11 @@ function animar(antes: Map<HTMLElement, DOMRect>) {
     const dx = a.left - d.left;
     const dy = a.top - d.top;
     if (Math.abs(dx) + Math.abs(dy) < 1) continue;
+    // a cascata curta: a troca inteira (o atraso do último e o andar dele) cabe no tempo da troca da folha
     el.animate([{ transform: `translate(${dx}px, ${dy}px)`, opacity: 0.85 }, { transform: 'none', opacity: 1 }], {
-      duration: 520,
+      duration: DURACAO_DA_TROCA - 80,
       easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
-      delay: Math.min(220, i++ * 18),
+      delay: Math.min(80, i++ * 6),
       fill: 'backwards',
     });
   }
@@ -94,8 +99,12 @@ export function mudarVisao(editor: Editor, visao: Visao, junto?: () => void) {
   const { view } = editor;
   if ((chave.getState(view.state)?.ativo ?? false) === (visao === 'colunas')) return junto?.();
   const antes = medir(view);
+  const ancora = acharAncora([...view.dom.children].filter((el): el is HTMLElement => el instanceof HTMLElement));
   view.dispatch(view.state.tr.setMeta(chave, visao === 'colunas').setMeta('addToHistory', false));
   junto?.();
+  // o trecho à vista fica no lugar da tela (a rolagem anda o tanto que ele andou); o FLIP parte de onde cada um estava
+  // na tela, e o trecho à vista, que não andou, fica parado
+  manterAncora(ancora);
   animar(antes);
 }
 
