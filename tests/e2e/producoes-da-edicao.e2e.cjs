@@ -105,10 +105,11 @@ async function aEditora(navegador, url, api) {
   await coerente(p, 'a editora');
   // #299: o card dela (o Show, a claquete dela na pauta) sem o "você", com o nome na cor de destaque; o do Bruno, sem
   assert.equal(await p.locator('.prod-card .voce-a-mao').count(), 0, 'o card não leva o "você"');
-  // #402 (a C3 na visão da edição): a bolinha do card é a do editor da claquete (a dela, "você" na dica, e o primeiro nome
-  // na cor de destaque); o editor não se repete embaixo do redator; o designer, se houver, pequeno e só de referência; sem o "+"
+  // #402 (a C3 na visão da edição): a bolinha do card é a do editor da claquete (a dela, "você" na dica); o editor não se repete embaixo do redator; o designer, se houver, pequeno e só de referência; sem o "+"
   assert.deepEqual(await cardDe(p, SHOW).locator('.prod-bolinhas .cu-bolinha').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label'))), ['Carla Duarte (você)']);
-  assert.equal((await cardDe(p, SHOW).locator('.prod-nomes .prod-nome-seu').textContent()).trim(), 'Carla');
+  // #408: só a bolinha, sem o nome escrito ao lado (o nome fica no title)
+  assert.equal(await p.locator('.prod-blocos .prod-nomes').count(), 0, 'o card sem os nomes escritos');
+  assert.equal(await cardDe(p, SHOW).locator('.prod-bolinhas .cu-bolinha').first().getAttribute('title'), 'Carla Duarte (você)');
   assert.equal(await p.locator('.prod-blocos .prod-editor').count(), 0, 'o editor é a bolinha, sem a linha do editor');
   assert.equal(await p.locator('.prod-blocos .prod-pegar').count(), 0, 'na visão da edição, sem o "+"');
   const designersDaEdicao = await p.locator('.prod-blocos .prod-card').evaluateAll((cs) => cs.map((c) => ({ bolinhas: [...c.querySelectorAll('.prod-bolinhas .cu-bolinha')].map((b) => b.getAttribute('aria-label')), designers: c.querySelector('.prod-designers.discreto')?.getAttribute('aria-label') ?? null })));

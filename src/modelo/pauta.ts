@@ -84,6 +84,10 @@ export interface ProducaoNaPauta {
   roteiro?: string;
   /** os caminhos da arte (#202): a pasta de saída e o projeto, do registro do projeto do Padeiro pelo card; ausente sem projeto */
   caminhos?: CaminhosDaArte;
+  /** as artes de cada versão (#407): quantas dizem a versão e quantas estão prontas; ausente sem nenhuma */
+  artesPorVersao?: Partial<Record<string, { artes: number; prontas: number }>>;
+  /** as versões montadas da Produção (#407), as letras; ausente sem nenhuma */
+  montadas?: string[];
 }
 
 /** A Semana da pauta: a rota GET /api/pauta/semana. */
@@ -329,7 +333,7 @@ const INTEIROS = new Set(['DIA', 'MES', 'MNT']);
     ordem escrita. */
 export const ORDEM_DAS_VERSOES = ['M', 'D', 'P', 'N', 'A', 'H'] as const;
 /** A letra do padrão de um código (DIA é D, MES e MÊS são M); o resto como está, sem acento e em maiúsculas. */
-const letraDoPadrao = (codigo: string): string => {
+export const letraDoPadrao = (codigo: string): string => {
   const c = semAcento(codigo);
   return c === 'DIA' ? 'D' : c === 'MES' ? 'M' : c;
 };

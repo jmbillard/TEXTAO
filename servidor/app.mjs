@@ -63,6 +63,9 @@ import { TIPOS_COM_EMAIL, criarLigacaoDePessoas } from './ligacao-de-pessoas.mjs
 import { criarNomesNovos, nomeNovoDoPedido } from './nomes-novos.mjs';
 import { criarPreferencias } from './preferencias.mjs';
 import { ESTADOS_DA_EDICAO, chaveDaEditada, criarEditadas } from './editadas.mjs';
+import { criarVersoesMontadas } from './versoesMontadas.mjs';
+import { estadoPelasVersoes } from '../src/modelo/transformacoes.ts';
+import { ORDEM_DAS_VERSOES } from '../src/modelo/pauta.ts';
 import { NOTA_MAXIMA, criarNotasDasAlteracoes } from './notas-das-alteracoes.mjs';
 import { criarConversaDoCard } from './conversa-do-card.mjs';
 import { criarAvisosDoHoje } from './avisos-do-hoje.mjs';
@@ -700,7 +703,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   // #399: o membro do Trello dono do token (o id), da configuração ou do próprio token (descobrirOMembroDoToken)
   let membroDoToken = { token: '', id: membroDoTokenDaConfiguracao(configuracao.valores()) || null };
   // as Produções (#86): o trabalho da arte com id próprio do PROMeiro, no SQLite
-  const producoes = criarProducoes(db, { membroDoToken: () => membroDoToken.id });
+  // #408: quem fez a ação do Trello, pelo id do membro, com o nome do cadastro (a tabela designers da última verificação)
+  const producoes = criarProducoes(db, { membroDoToken: () => membroDoToken.id, pessoasDoTrello: () => pessoas.guardada()?.designers ?? [] });
   // #355: a pergunta de V2, o "já entrou hoje" e as Duplicadas leem primeiro as Produções (o Teable de reserva)
   const producoesLocais = criarProducoesLocais(db);
   // pegar e voltar para a Entrada pela tela de produções (#110): o Trello só escrito, a Produção na hora
@@ -1052,6 +1056,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const preferencias = criarPreferencias(db);
   // a claquete editada, marcada por quem editou no card aberto (#233)
   const editadas = criarEditadas(db);
+  // as versões montadas (#407): por Produção e versão, no PROMeiro
+  const versoesMontadas = criarVersoesMontadas(db);
   // as notas das alterações do card aberto (#234)
   const notasDasAlteracoes = criarNotasDasAlteracoes(db);
   // a conversa do card aberto universal (#246): os comentários da Produção, só no PROMeiro
@@ -6439,6 +6445,34 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const aberta = await abertaNaTela(id, eu);
       return aberta ? json(res, 200, aberta) : json(res, 404, { erro: 'Essa Produção não existe mais.' });
     }
+    if (caminho === '/api/producoes/texto') {
+      // #408 (a C do #409): o texto do roteiro no card aberto, só para ler: o documento de agora (o da sala, quando ela
+      // está aberta e preenchida), as versões guardadas (a mesma regra da linha do tempo da revisão) e as artes mudadas
+      // do card, sem tirar a marca de ninguém (o riscado do texto). Com `versao`, o texto daquela versão. Para quem lê o
+      // roteiro; a Produção sem roteiro ligado responde { roteiro: null }
+      if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
+      const busca = new URL(req.url, 'http://x').searchParams;
+      const id = (busca.get('producao') ?? '').trim().slice(0, 100);
+      if (!id) return json(res, 400, { erro: 'Falta a Produção.' });
+      const p = producoes.uma(id);
+      if (!p) return json(res, 404, { erro: 'Essa Produção não existe mais.' });
+      const roteiro = p.roteiroId ? String(p.roteiroId) : '';
+      const a = roteiro ? acesso(roteiro, eu) : null;
+      if (!a?.linha) return json(res, 200, { roteiro: null });
+      if (!a.ler) return json(res, 403, { erro: 'Você não tem acesso a este roteiro.' });
+      const veVersoes = a.linha.escrito ? a.ler : a.meu || aberto || a.editar;
+      const n = busca.get('versao');
+      if (n) {
+        const v = veVersoes && /^\d{1,6}$/.test(n) ? q.versao.get(roteiro, Number(n)) : null;
+        return v ? json(res, 200, { n: v.n, criadoEm: v.criado_em, meta: JSON.parse(v.meta), doc: JSON.parse(v.doc) }) : json(res, 404, { erro: 'Versão não encontrada.' });
+      }
+      const sala = salas.get(roteiro);
+      const naSala = sala && salaPreenchida(sala.doc) ? { meta: { ...JSON.parse(a.linha.meta), ...sala.doc.getMap('meta').toJSON() }, doc: docDaSala(sala.doc) } : null;
+      const lidas = veVersoes ? q.versoesComTexto.all(roteiro).map((v) => ({ ...v, texto: textoGuardado(v.meta, v.doc) ?? `#${v.n}` })) : [];
+      const versoes = semAsIguais(lidas).filter((v) => lidas.length <= 200 || v !== lidas[0]).reverse().map((v) => ({ n: v.n, criadoEm: v.criado_em, por: { nome: v.por_nome, email: v.por_email }, motivo: v.motivo }));
+      const mudadas = producoes.artesMudadas(id).map((m) => ({ arte: m.arte, antes: m.antes, deOnde: m.deOnde, quem: m.quem ?? null, quando: m.quando }));
+      return json(res, 200, { roteiro, meta: naSala?.meta ?? JSON.parse(a.linha.meta), doc: naSala?.doc ?? JSON.parse(a.linha.doc), versoes, mudadas });
+    }
     if (caminho === '/api/producoes/campanha') {
       // as campanhas pelo card aberto (#178), para o administrador, a coordenação, o designer e o redator: ligar { producao,
       // campanha (o id), liga: true }, tirar { producao, campanha, liga: false } ou criar e ligar { producao, nova (o
@@ -6767,10 +6801,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const daPauta = producoes.naPauta(desde, (claquete) => atracaoPelaClaquete(claquete, programas, pracas));
       const cardDe = producoes.cardsDe(daPauta.map((p) => p.id));
       const caminhosDe = await geracao.caminhosDaArte.dosCards(Object.values(cardDe));
+      // as versões montadas de cada Produção (#407): a Pauta mostra cada letra com a edição e a arte
+      const montadasDe = versoesMontadas.todas();
       const comAsLidas = daPauta.map((p) => {
         const { lidas } = apelidos.roteiroDaProducao(p.id);
         const caminhos = caminhosDe[cardDe[p.id]];
-        return { ...p, ...(lidas.length ? { versoesLidas: lidas } : {}), campanhas: campanhasDe(p.id), ...(caminhos ? { caminhos } : {}) };
+        const montadas = montadasDe.get(p.id);
+        return { ...p, ...(lidas.length ? { versoesLidas: lidas } : {}), campanhas: campanhasDe(p.id), ...(caminhos ? { caminhos } : {}), ...(montadas?.length ? { montadas } : {}) };
       });
       const cruzadas = cruzarComAProducao(s.linhas, comAsLidas, semPraca);
       // só as claquetes que casam com uma Produção (#199, ADR 0008): a tarefa e a claquete sem Produção ficam no
@@ -7076,6 +7113,38 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const nome = (await areas.quemE(eu.email, cadastros).catch(() => null))?.editor?.nome || eu.nome || eu.email;
       if (producao && antes !== estado) producoes.doPROMeiro(producao, [{ tipo: 'editada', campo: dia, antes, depois: estado }], { email: eu.email, nome });
       return json(res, 200, { ok: true, antes, aberta: producao ? await abertaNaTela(producao, eu) : null });
+    }
+    if (caminho === '/api/pauta/versao') {
+      // a versão montada (#407, ADR 0012): o editor da claquete (ou quem monta a pauta, na praça) marca, com um toque na
+      // letra da Pauta, a versão da chamada como montada: { producao, versao, montada, dia, claquete, versoes (as letras
+      // da claquete), edicao? (o desfazer devolve o estado de antes da posição) }. Fica no PROMeiro, por Produção e
+      // versão; a editada da posição (#233) acompanha: só editada com todas as versões montadas, editando enquanto falta
+      // alguma, com o evento na linha do tempo. Nada vai ao Trello nem ao Teable. Responde { ok, antes, edicaoAntes,
+      // edicao, montadas }
+      if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
+      if (!pode(eu, 'editar') && !pode(eu, 'pauta')) return json(res, 403, { erro: 'Marcar a versão como montada é do editor da claquete ou de quem monta a pauta.' });
+      const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
+      const letras = ORDEM_DAS_VERSOES;
+      const dia = typeof corpo.dia === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(corpo.dia) ? corpo.dia : '';
+      const claquete = typeof corpo.claquete === 'string' ? corpo.claquete.trim().slice(0, 300) : '';
+      const producao = typeof corpo.producao === 'string' ? corpo.producao.trim().slice(0, 100) : '';
+      const versao = letras.includes(corpo.versao) ? corpo.versao : '';
+      const versoes = Array.isArray(corpo.versoes) && corpo.versoes.every((l) => letras.includes(l)) ? letras.filter((l) => corpo.versoes.includes(l)) : null;
+      if (!dia || !claquete || !producao || !versao || !versoes || typeof corpo.montada !== 'boolean') return json(res, 400, { erro: 'Falta a Produção, o dia, a claquete, a versão ou as versões da claquete.' });
+      if (!versoes.includes(versao)) return json(res, 400, { erro: `A claquete não tem a versão ${versao}.` });
+      if (!producoes.uma(producao)) return json(res, 404, { erro: 'Essa Produção não existe mais.' });
+      const naPraca = pode(eu, 'editar') ? null : recusaNaPraca(eu, 'pauta', producao);
+      if (naPraca) return json(res, 403, { erro: naPraca });
+      const antes = versoesMontadas.mudar({ producao, versao, montada: corpo.montada, email: eu.email });
+      const montadas = versoesMontadas.daProducao(producao);
+      const edicaoAntes = editadas.estado(dia, claquete);
+      const edicao = ESTADOS_DA_EDICAO.includes(corpo.edicao) ? corpo.edicao : estadoPelasVersoes(edicaoAntes, versoes.map((letra) => ({ letra, montada: montadas.includes(letra) }))).estado;
+      if (edicao !== edicaoAntes) {
+        editadas.mudar({ dia, claquete, producao, email: eu.email, estado: edicao });
+        const nome = (await areas.quemE(eu.email, cadastros).catch(() => null))?.editor?.nome || eu.nome || eu.email;
+        producoes.doPROMeiro(producao, [{ tipo: 'editada', campo: dia, antes: edicaoAntes, depois: edicao }], { email: eu.email, nome });
+      }
+      return json(res, 200, { ok: true, antes, edicaoAntes, edicao, montadas });
     }
     if (caminho === '/api/montar-pauta') return rotaDeMontarAPauta(req, res, eu);
     if (caminho === '/api/montar-pauta/foto') return rotaDaFotoDoDia(req, res, eu);

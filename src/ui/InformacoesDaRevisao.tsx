@@ -131,7 +131,7 @@ export function InformacoesDaRevisao({ producao, chegou, doTexto = [], recolhe =
   const { lida } = producao;
   const [aberta, setAberta] = useState(!recolhe);
   const etapa = lida?.card?.etapa ?? null;
-  const itens: ItemDoTempoComAcoes[] = linhaDoTempoDaRevisao({ eventos: lida?.producao ? lida.eventos : null, chegou, doTexto, etapaAtual: etapa });
+  const itens: ItemDoTempoComAcoes[] = linhaDoTempoDaRevisao({ eventos: lida?.producao ? lida.eventos : null, chegou, doTexto, etapaAtual: etapa, designers: lida?.card?.designers, entradaEm: lida?.producao?.entradaEm });
 
   return (
     <section className="cartao info-da-revisao" aria-label="A Produção">

@@ -51,6 +51,7 @@ import { fogoNoNivel } from './artes.mjs';
 import { ehAlta, lerAjuste, prioridadeQueVale } from '../src/modelo/prioridade.ts';
 import { lerAjusteDosCaminhos } from '../src/modelo/caminhosDoCard.ts';
 import { ehAlteracao } from '../src/modelo/alteracoes.ts';
+import { artesPorVersao } from '../src/modelo/transformacoes.ts';
 
 export function criarTabelaDasProducoes(db) {
   db.exec(`CREATE TABLE IF NOT EXISTS producoes (
@@ -545,10 +546,12 @@ const daLinha = (l) => ({
  */
 /**
  * @param db o SQLite
+ * @param pessoasDoTrello () => os designers do cadastro com o id do membro do Trello ([{ nome, idNoTrello }], #408: quem
+ *   fez a ação do Trello aparece com o nome do cadastro)
  * @param membroDoToken () => o id do membro do Trello dono do token (#399: a ação dele e a da automação aparecem como
  *   "automação do Trello", ou com quem fez de verdade); null enquanto não se sabe
  */
-export function criarProducoes(db, { membroDoToken = () => null } = {}) {
+export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello = () => [] } = {}) {
   criarTabelaDasProducoes(db);
   const q = {
     total: db.prepare('SELECT COUNT(*) AS n FROM producoes'),
@@ -1881,7 +1884,7 @@ export function criarProducoes(db, { membroDoToken = () => null } = {}) {
   /** Os eventos (como doEvento devolve) pela autoria do Trello (#399): a ação de uma automação (feita por um app, ou
       pelo membro do token) leva o nome de quem fez de verdade ou "automação do Trello", com a marca `automacao`. */
   function comAutoria(eventos) {
-    const autoria = autoriaDosEventos(eventos, membroDoToken());
+    const autoria = autoriaDosEventos(eventos, membroDoToken(), pessoasDoTrello());
     return eventos.map((e, i) => {
       const { nome, automacao } = autoria[i];
       const comNome = e.quem && nome !== e.quem.nome ? { ...e, quem: { ...e.quem, nome: nome ?? '' } } : e;
@@ -1938,15 +1941,20 @@ export function criarProducoes(db, { membroDoToken = () => null } = {}) {
    * @param atracaoDaClaquete (claquete) => nome, ou ''
    */
   function naPauta(desde, atracaoDaClaquete = () => '') {
+    const hoje = hojeEmSaoPaulo();
     return q.daPauta.all(desde).map((l) => {
       const atracao = atracaoDaLinha(l, atracaoDaClaquete);
+      const feitas = artesFeitas({ artes: artesQueValem(l), artesMarcadas: lista(l.artes_marcadas), etapa: l.etapa });
+      // as artes de cada versão (#407): a arte que diz a versão ("…HOJE" é a H), pronta ou não
+      const porVersao = artesPorVersao(feitas, l.claquete, hoje, l.etapa);
       return {
         id: l.id,
         claquete: l.claquete,
         praca: l.praca ?? '',
         etapa: l.etapa,
         artes: artesAProduzir(l),
-        prontas: artesFeitas({ artes: artesQueValem(l), artesMarcadas: lista(l.artes_marcadas), etapa: l.etapa }).filter((a) => a.feita).length,
+        prontas: feitas.filter((a) => a.feita).length,
+        ...(Object.keys(porVersao).length ? { artesPorVersao: porVersao } : {}),
         designers: JSON.parse(l.designers ?? '[]'),
         alta: altaDaLinha(l),
         entradaEm: l.entrada_em ?? null,

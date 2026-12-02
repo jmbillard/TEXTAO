@@ -7002,7 +7002,10 @@ async function aPilhaEAsDivisorias(navegador, url, db, api) {
     assert.deepEqual(await dias('SP', 'entrada'), ['ontem', prazo(-2)], 'a Entrada pelo dia em que o card entrou');
     // #402: o Ponto Final (as artes todas prontas) está "Em aprovação": vai para a seção no topo, sem a divisória do dia
     assert.deepEqual(await dias('SP', 'produzindo'), [], 'a Produzindo só com o card em aprovação: sem divisória');
-    assert.deepEqual(await textos(coluna(p, 'SP', 'produzindo').locator('.prod-secao')), ['Em aprovação1'], 'o card em aprovação na seção');
+    assert.deepEqual(await textos(coluna(p, 'SP', 'produzindo').locator('.prod-secao')), ['Em aprovação'], 'o card em aprovação na seção (aberta: a conta só na recolhida, como os dias)');
+    // #408: o fio depois da data na mesma cor do texto da data
+    const fios = await p.locator('.prod-dia-nome').evaluateAll((ns) => ns.map((n) => [getComputedStyle(n).color, getComputedStyle(n, '::after').backgroundColor]));
+    assert.ok(fios.length && fios.every(([cor, fio]) => cor === fio), `o fio na cor da data (${JSON.stringify(fios)})`);
     assert.deepEqual(await dias('G5', 'produzindo'), [prazo(2)], 'a Produzindo sem prazo, pela exibição');
     assert.deepEqual(await dias('G5', 'entregue'), ['ontem', `${prazo(-5)} (recolhida, 1)`], 'o Entregue com 7 dias, os mais antigos recolhidos');
     assert.equal(await cardDe(p, 'Jogo Antigo').count(), 0, 'o card do dia recolhido fora da tela');
@@ -8089,8 +8092,18 @@ async function aC3(navegador, url, db, api, chamadasAoTrello) {
   const lia = (c) => c.designers.includes('Lia Moraes');
   /** A Produzindo do G5: o rótulo "Em aprovação" com a Conta primeiro, o card em aprovação embaixo, depois os dias. */
   const aSecao = async (p, onde) => {
-    const itens = await coluna(p, 'G5', 'produzindo').locator('.prod-cards > .vaga-y > .vaga-dentro > *').evaluateAll((es) => es.map((e) => (e.classList.contains('prod-secao') ? `seção ${e.querySelector('.rotulo').textContent} ${e.querySelector('.prod-conta').textContent}` : e.classList.contains('prod-dia') ? 'dia' : e.querySelector('.prod-claquete').textContent.slice(0, 10))));
-    assert.deepEqual(itens.slice(0, 3), ['seção Em aprovação 1', 'Show Final', 'dia'], `${onde}: a seção "Em aprovação" no topo da Produzindo (${itens})`);
+    const itens = () => coluna(p, 'G5', 'produzindo').locator('.prod-cards > .vaga-y:not(.saindo) > .vaga-dentro > *').evaluateAll((es) => es.map((e) => (e.classList.contains('prod-secao') ? `seção ${e.querySelector('.prod-dia-botao > span').textContent}${e.querySelector('.prod-conta') ? ` ${e.querySelector('.prod-conta').textContent}` : ''}` : e.classList.contains('prod-dia') ? 'dia' : e.querySelector('.prod-claquete').textContent.slice(0, 10))));
+    assert.deepEqual((await itens()).slice(0, 3), ['seção Em aprovação', 'Show Final', 'dia'], `${onde}: a seção "Em aprovação" no topo da Produzindo (${await itens()})`);
+    // #408: a seção recolhe como os dias (a mesma peça), com a contagem à vista quando recolhida, e abre de novo
+    const botao = coluna(p, 'G5', 'produzindo').locator('.prod-secao .prod-dia-botao');
+    await botao.click();
+    await p.waitForFunction(() => !document.querySelector('.prod-bloco[data-praca="G5"] [data-coluna="produzindo"] .vaga-y.saindo'));
+    assert.deepEqual((await itens()).slice(0, 2), ['seção Em aprovação 1', 'dia'], `${onde}: recolhida, a conta e nenhum card da seção (${await itens()})`);
+    assert.equal(await botao.getAttribute('aria-expanded'), 'false');
+    await botao.click();
+    await coluna(p, 'G5', 'produzindo').locator('.prod-card', { hasText: 'Show Final' }).waitFor();
+    assert.deepEqual((await itens()).slice(0, 2), ['seção Em aprovação', 'Show Final'], `${onde}: aberta de novo`);
+    await quieta(p);
     assert.equal(await coluna(p, 'SP', 'produzindo').locator('.prod-secao').count(), 0, `${onde}: sem card em aprovação, sem a seção`);
   };
   const doServidor = async (claquete) => {
@@ -8219,7 +8232,7 @@ async function aC3(navegador, url, db, api, chamadasAoTrello) {
     await p.waitForFunction((s) => !document.querySelector(s), INDO);
     const viagemNoServidor = await doServidor('Viagem Sonora');
     assert.ok(viagemNoServidor.etapa === 'produzindo' && !(viagemNoServidor.etiquetas ?? []).some((e) => /aprova/i.test(e.nome)), `soltar na seção não põe o card em aprovação (${JSON.stringify(viagemNoServidor.etiquetas)})`);
-    assert.equal(await coluna(p, 'G5', 'produzindo').locator('.prod-secao .prod-conta').textContent(), '1', 'a seção continua com o card que já estava');
+    assert.equal(await coluna(p, 'G5', 'produzindo').locator('.prod-card', { hasText: 'Show Final' }).count(), 1, 'a seção continua com o card que já estava');
     await p.locator('.desfazer', { hasText: 'Viagem Sonora' }).getByRole('button', { name: 'Desfazer' }).click();
     await coluna(p, 'G5', 'entrada').locator('.prod-card', { hasText: 'Viagem Sonora' }).waitFor();
     await p.waitForFunction((s) => !document.querySelector(s), INDO);

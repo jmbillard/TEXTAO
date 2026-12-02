@@ -15,10 +15,11 @@ import { Interruptor, Marca, NadaNaBusca, useSaida } from './pecas';
 import { useDeslize, Vagas } from './vagas';
 import { periodoPorExtenso, posicaoNaContagem } from './fila';
 import { Periodo, useContagemDoPeriodo, useEsmaeceAoMudar, useSentidoDaTroca, VoltarParaHoje } from './topoDaAgenda';
-import { ClaqueteAberta, ReaparicoesDaPauta, SobreALeitura, diaEscrito, hashDaPauta, relativoA, useAgoraDoMinuto, useReleitura, type AbrirClaquete, type ClaqueteNaTela, type EnderecoDaPauta } from './pecasDaPauta';
+import { ClaqueteAberta, EditorNaPauta, ReaparicoesDaPauta, SobreALeitura, comAEditadaPelasVersoes, diaEscrito, hashDaPauta, relativoA, useAgoraDoMinuto, useReleitura, type AbrirClaquete, type ClaqueteNaTela, type EnderecoDaPauta } from './pecasDaPauta';
 import { useGestoDaSemana } from './gestoDaSemana';
 import { diaDoNumero, EIXO_DA_SEMANA, numeroDoDia, periodoDaPautaNaContagem, SemanaQueConta, useTrocaDaPauta } from './trocaDaPauta';
 import { rolarQuandoCouber, useFichaParaAVolta, type Volta } from './volta';
+import { VERSAO_MUDOU, useMudadasDasVersoes } from './versoesMontadas';
 import './pauta.css';
 
 /* A Pauta da edição (#94), no desenho do mock-up que o usuário aprovou (#162) e na sanfona da semana (#378, o protótipo
@@ -308,17 +309,26 @@ export function Pauta({ semana, dia, irPara, voltar, topo, volta, montar }: Prop
   }, [atual, volta]);
   const escalas = useMemo(() => [-1, 0, 1].flatMap((n) => semanas[semanaVizinha(segunda, n)]?.escala ?? []), [semanas, segunda]);
   // a claquete provavelmente editada, nos dias que passaram (#207): sobre todas as semanas já lidas
+  // #407: a editada da claquete com versões é a das versões (só com todas montadas); a letra tocada muda na hora, e a
+  // Pauta relê (a editada da posição e o card aberto acompanham)
+  const mudadasDasVersoes = useMudadasDasVersoes();
+  useEffect(() => {
+    window.addEventListener(VERSAO_MUDOU, reler);
+    return () => window.removeEventListener(VERSAO_MUDOU, reler);
+  }, [reler]);
   const reaparicoes = useMemo(() => {
+    void mudadasDasVersoes;
     const todas = Object.values(semanas);
     return reaparicoesNaPauta(
-      todas.flatMap((s) => s.linhas),
+      todas.flatMap((s) => s.linhas).map(comAEditadaPelasVersoes),
       { hoje, diasLidos: new Set(todas.flatMap((s) => s.dias)) },
     );
-  }, [semanas, hoje]);
+  }, [semanas, hoje, mudadasDasVersoes]);
   const ehHoje = segunda === desta && aberto === hoje;
   const sentido = useSentidoDaTroca(aberto);
   return (
     <ReaparicoesDaPauta.Provider value={reaparicoes}>
+      <EditorNaPauta.Provider value={atual?.voce.editor ?? null}>
       <div className="pagina pauta">
         {/* a linha do logo da fila, parada entre as telas (#159); sem ela, a volta para a fila */}
         {topo ?? (
@@ -373,6 +383,7 @@ export function Pauta({ semana, dia, irPara, voltar, topo, volta, montar }: Prop
         </main>
         {aberta && <ClaqueteAberta aberta={aberta} linhas={lidas.length ? lidas : [aberta.linha]} hoje={hoje} voce={atual?.voce.editor} escala={escalas} fechar={fecharFicha} reler={reler} />}
       </div>
+      </EditorNaPauta.Provider>
     </ReaparicoesDaPauta.Provider>
   );
 }
