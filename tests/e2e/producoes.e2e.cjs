@@ -4599,6 +4599,13 @@ async function aPrioridadeAMao(navegador, url, db, naPrioridade) {
   // ---- a Fila: o card da agenda (o Roteiro), com o apelido no mesmo menu
   {
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 } }, '#/designer');
+    // #379: a Agenda da fila é a sanfona da semana; o dia fechado só tem os minicards de ver. O dia da Festa abre antes,
+    // pelo cabeçalho (o dia dela pelo minicard; sem ele à vista, o da claquete)
+    await p.locator('.secao-trello .sanfona').waitFor({ timeout: 30000 });
+    await p.waitForTimeout(600);
+    const diaDaFesta = (await p.locator(`.secao-trello [data-card="${ID}"], .secao-trello [data-mini="${ID}"]`).first().evaluate((e) => e.closest('[data-dia]')?.dataset.dia ?? null).catch(() => null)) ?? new Date(agora + 3 * DIA).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+    const cabDaFesta = p.locator(`.secao-trello .sanfona-celula[data-dia="${diaDaFesta}"], .secao-trello .sanfona-dia[data-dia="${diaDaFesta}"]:not(.aberto) > .sanfona-cab`).first();
+    if (await cabDaFesta.count()) await cabDaFesta.click();
     const doCard = p.locator(`.card-semana[data-card="${ID}"] .card-semana-claquete .grifo-prioridade`);
     await doCard.waitFor({ timeout: 30000 });
     assert.equal(await doCard.getAttribute('data-prioridade'), 'sem', 'Fila: a Festa começa sem prioridade (fora da lista do e-mail)');
