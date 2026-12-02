@@ -4,7 +4,7 @@ import { colunasDoDia, type ClaqueteParaEscolher, type LinhaDaPauta } from '../m
 import { comOsEscalados } from '../modelo/pautaNaSanfona';
 import type { EscalaNaPauta } from '../modelo/escalaNaPauta';
 import { semAcento } from '../modelo/vocabularios';
-import { soltaNoEditor, useArrastar, type ItemArrastado, type LugarDeSoltar } from './arrastar';
+import { lerLugar, soltaNoEditor, useArrastar, type ItemArrastado, type LugarDeSoltar } from './arrastar';
 import { BuscaNoMontar, ClaquetesDasProducoes, type Destino } from './ColunaDaPauta';
 import { diaEscrito, useReleitura } from './pecasDaPauta';
 import './montarPauta.css';
@@ -91,9 +91,10 @@ export function ParaEscalarNaPauta({ dia, linhas, escala, escalados, busca, rele
       if (c && lugar.dia) void levar(c, lugar.dia, lugar.id);
     },
   );
+  // o "Pôr em…" escolhe o mesmo lugar do arrastar (soltaNoEditor)
   const porEm = (c: ClaqueteParaEscolher, valor: string) => {
-    const [, d = '', nome = ''] = valor.split(':');
-    if (d && nome) void levar(c, d, decodeURIComponent(nome));
+    const lugar = lerLugar(valor);
+    if (lugar?.tipo === 'editor' && lugar.dia) void levar(c, lugar.dia, lugar.id);
   };
   const vistas = claquetes?.filter((c) => !levadas.current.has(c.chave)) ?? null;
   const arraste = useMemo(() => ({ sobre, indo: arrastado?.tipo === 'producao', escalados }), [sobre, arrastado, escalados]);
