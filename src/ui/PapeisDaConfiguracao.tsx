@@ -94,6 +94,7 @@ export function TabelaDosPapeis({ papeis, podeMudar, celular, busca, mudou, avis
       await fazer({ acao: 'apagar', papel: p.id });
     });
   const mudarPermissao = (p: PapelDoPromeiro, perm: Permissao, liga: boolean) => void fazer({ acao: 'permissao', papel: p.id, permissao: perm, liga });
+  const travaDoAparelho = !podeMudar ? 'No celular, só consulta.' : ocupado ? 'Salvando…' : null;
   const mudarPonto = (p: PapelDoPromeiro, liga: boolean) => void fazer({ acao: 'ponto', papel: p.id, liga });
   const ponto = (p: PapelDoPromeiro, comNome = false) => (
     <Interruptor className="cfg-cel" ligado={p.batePonto} travado={travaDoAparelho} mudar={(liga) => mudarPonto(p, liga)} rotulo={comNome ? undefined : `${p.nome}: ${PONTO.nome}`}>
@@ -101,7 +102,6 @@ export function TabelaDosPapeis({ papeis, podeMudar, celular, busca, mudou, avis
     </Interruptor>
   );
   const comPonto = pontoNaBusca(busca);
-  const travaDoAparelho = !podeMudar ? 'No celular, só consulta.' : ocupado ? 'Salvando…' : null;
   const daBase = escolhendoBase ? visiveis.find((p) => p.id === escolhendoBase.id) : null;
 
   const nomeDaColuna = (p: PapelDoPromeiro) =>
