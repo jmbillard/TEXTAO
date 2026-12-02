@@ -190,6 +190,9 @@ async function principal() {
     await semUnha(marina.p, 'o Voltou para você');
     await semCheckVerde(marina.p, 'o Voltou para você');
     await capturar(marina.p, '06-hoje-voltou-para-corrigir-computador-claro');
+    await marina.p.emulateMedia({ colorScheme: 'dark' });
+    await capturar(marina.p, '06-hoje-voltou-para-corrigir-computador-escuro');
+    await marina.p.emulateMedia({ colorScheme: 'light' });
     console.log('ok: o reprovado volta para o redator, no Voltou para você, "Para corrigir"');
 
     // 5. a Marina corrige e manda de novo (a volta)
@@ -268,6 +271,23 @@ async function principal() {
     await esperarFaixa(celM.p, 'aprovado');
     await semRolagemDeLado(celM.p, 'a faixa aprovada no celular');
     await capturar(celM.p, '11-aprovado-celular-escuro');
+    // o Voltou para você no celular, no escuro: um terceiro roteiro reprovado
+    const id3 = 'aprovacao-e2e-3';
+    assert.equal((await como(MARINA)('/roteiros-escritos', { method: 'POST', body: JSON.stringify({ id: id3, titulo: 'Programa Fictício · sexta' }) })).status, 201);
+    await celM.p.goto(`${s.url}#/roteiros/${id3}`);
+    await liberada(celM.p);
+    await celM.p.locator('.texto-escrita').click();
+    await celM.p.keyboard.type('SEXTA, O PROGRAMA VOLTA.', { delay: 8 });
+    await salvou(celM.p);
+    assert.equal((await como(MARINA)(`/roteiros-escritos/${id3}/aprovacao`, { method: 'POST', body: JSON.stringify({ acao: 'mandar' }) })).status, 200);
+    assert.equal((await como(LIA)(`/roteiros-escritos/${id3}/aprovacao`, { method: 'POST', body: JSON.stringify({ acao: 'reprovar', motivo: 'Trocar o dia da reprise.' }) })).status, 200);
+    await esperarFaixa(celM.p, 'para-corrigir');
+    await semRolagemDeLado(celM.p, 'a faixa para corrigir no celular');
+    await capturar(celM.p, '12-para-corrigir-celular-escuro');
+    await celM.p.goto(`${s.url}#/`);
+    await celM.p.locator(`.hoje-bloco[data-bloco="voltou"] .hoje-roteiro[data-roteiro="${id3}"]`).waitFor({ timeout: 10000 });
+    await semRolagemDeLado(celM.p, 'o Voltou para você no celular');
+    await capturar(celM.p, '13-hoje-voltou-celular-escuro');
     await celM.ctx.close();
     console.log('ok: no celular, o Para aprovar e a faixa cabem sem rolar de lado');
   } finally {
