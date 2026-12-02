@@ -1,7 +1,7 @@
 // Ponta a ponta da aba Filmes no computador e no celular (#169), rodado à parte do vitest: `npm run e2e:filmes-agenda`.
 //
 // Sobe o servidor e o Vite como o e2e do tour (banco temporário, dados fictícios), com o Postgres do Teable falso: nada
-// sai para a rede. Confere a área de soltar a prévia no padrão da fila (o convite que se escreve sozinho, o risco à mão,
+// sai para a rede. Confere a área de soltar a prévia, a faixa da Fila (#415: o ConviteCompacto, o risco à mão, o seletor,
 // a camada "Pode soltar" ao arrastar um arquivo pela janela, sem a camada dos roteiros), a agenda de filmes com os
 // pôsteres (parados, #304; o hover da agenda, a semana por data com as setas e o "voltar para hoje", #182, a busca na lupa,
 // por sessão, a escolha lembrada depois de recarregar), o filme sem
@@ -260,13 +260,28 @@ async function noComputador(navegador, s, video) {
   p.on('pageerror', (e) => erros.push(String(e)));
   await p.goto(`${s.url}#/filmes`);
 
-  // a área de soltar no padrão da fila: o ícone, o título que se escreve, o risco à mão e o "escolher o arquivo"
-  const zona = p.locator('.convite-previa');
+  // #415: a área de soltar é a faixa da Fila (o ConviteCompacto): o ícone, o título, o risco à mão na ajuda e o
+  // "Escolher arquivo" à direita, compacta e na largura toda do conteúdo
+  const zona = p.locator('.filmes-inicio > .convite-compacto');
   await zona.waitFor({ timeout: 30000 });
   assert.equal(await zona.getAttribute('data-soltar-aqui'), '', 'a área de soltar é dela: o soltar da janela (roteiros) fica de fora');
+  assert.equal(await zona.getAttribute('aria-label'), 'Subir a prévia de filmes');
   await zona.locator('.formatos-riscados svg path').waitFor();
-  await p.getByRole('button', { name: 'escolher o arquivo' }).waitFor();
+  assert.equal(await zona.locator('.titulo-serifa').textContent(), 'Solte aqui a prévia');
   assert.equal(await zona.evaluate((z) => getComputedStyle(z).borderTopStyle), 'dashed', 'a borda tracejada da fila');
+  const medidas = await zona.evaluate((z) => {
+    const pai = z.parentElement;
+    const st = getComputedStyle(pai);
+    return { altura: z.getBoundingClientRect().height, largura: z.getBoundingClientRect().width, doConteudo: pai.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight) };
+  });
+  assert.ok(medidas.altura < 110, `a faixa compacta, como a da Fila (${medidas.altura}px)`);
+  assert.ok(Math.abs(medidas.largura - medidas.doConteudo) < 1, `na largura toda do conteúdo (${medidas.largura} de ${medidas.doConteudo})`);
+  // o botão e o clique em qualquer ponto da faixa abrem o seletor de um PDF só
+  const [seletor] = await Promise.all([p.waitForEvent('filechooser'), zona.getByRole('button', { name: 'Escolher arquivo' }).click()]);
+  assert.equal(seletor.isMultiple(), false, 'uma prévia por vez');
+  assert.equal(await seletor.element().getAttribute('accept'), '.pdf,application/pdf');
+  const [peloFundo] = await Promise.all([p.waitForEvent('filechooser'), zona.locator('.convite-compacto-texto .titulo-serifa').click()]);
+  assert.equal(peloFundo.isMultiple(), false);
 
   // #304: os pôsteres chegam parados (sem a colagem do lambe nem a cascata que sobe): nada se move na entrada
   await p.locator('.poster-filme').first().waitFor({ timeout: 15000 });

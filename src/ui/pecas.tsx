@@ -441,25 +441,75 @@ export function ConviteDeArrastar({ frases, extra, className = '', escolher }: {
   );
 }
 
-/** O mesmo convite, deitado numa linha ao lado do título da fila: ícone, frase, formatos e os dois botões dentro. A
-    frase fica parada (#264: o título que se escreve sozinho é só da fila vazia e da tela de espera). */
-export function ConviteCompacto({ titulo, escolher, colar, colando }: { titulo: string; escolher: (arquivos: File[]) => void; colar: () => void; colando: boolean }) {
-  const seletor = useSeletorDeArquivos(escolher);
+/**
+ * A faixa de soltar arquivo (#415: a peça única da Fila e dos Filmes): o ícone cheio, o título parado, a linha de ajuda
+ * (com o sublinhado à mão dos formatos) e os botões à direita, na largura de quem a põe. Cada tela passa o título, a
+ * ajuda e os botões: o "Escolher…" (`rotuloDoEscolher`) abre o seletor de arquivos, como o clique em qualquer ponto da
+ * faixa, e `extra` vem depois dele (o "Colar do Word" da Fila). O soltar fica com a tela (o da janela, com o "Pode
+ * soltar"); `soltarAqui` põe a marca `data-soltar-aqui`, que tira o soltar dos roteiros do caminho. Com `progresso`
+ * (0 a 100), a faixa está ocupada: sem os botões, sem o clique, o ícone subindo e a barra embaixo da ajuda.
+ * Na Fila, a frase fica parada (#264: o título que se escreve sozinho é só da fila vazia e da tela de espera).
+ */
+export function ConviteCompacto({
+  titulo,
+  ajuda = <Formatos />,
+  rotulo,
+  escolher,
+  rotuloDoEscolher = 'Escolher arquivos',
+  um = false,
+  aceitar,
+  extra,
+  progresso,
+  soltarAqui = false,
+}: {
+  titulo: React.ReactNode;
+  ajuda?: React.ReactNode;
+  rotulo: string;
+  escolher: (arquivos: File[]) => void;
+  rotuloDoEscolher?: string;
+  um?: boolean;
+  aceitar?: string;
+  extra?: React.ReactNode;
+  progresso?: number;
+  soltarAqui?: boolean;
+}) {
+  const seletor = useSeletorDeArquivos(escolher, um, aceitar);
+  const ocupado = progresso !== undefined;
   return (
-    <section className="convite-compacto" aria-label="Mandar roteiros" onClick={seletor.clicarNaArea}>
+    <section
+      className={`convite-compacto${ocupado ? ' ocupado' : ''}`}
+      aria-label={rotulo}
+      aria-busy={ocupado || undefined}
+      {...(soltarAqui ? { 'data-soltar-aqui': '' } : {})}
+      onClick={ocupado ? undefined : seletor.clicarNaArea}
+    >
       <span className="fila-vazia-icone"><Icone nome="importar" tam={21} /></span>
       <span className="convite-compacto-texto">
         <span className="titulo-serifa">{titulo}</span>
-        <span className="suave"><Formatos /></span>
+        <span className="suave">{ajuda}</span>
+        {ocupado && (
+          <span className="convite-compacto-progresso" aria-hidden="true">
+            <i style={{ width: `${Math.max(4, Math.min(100, progresso))}%` }} />
+          </span>
+        )}
       </span>
-      <span className="convite-compacto-acoes">
-        <button type="button" className="botao primario" onClick={seletor.abrir}>Escolher arquivos</button>
-        <button type="button" className="botao" aria-expanded={colando} aria-keyshortcuts={ehMac ? 'Meta+V' : 'Control+V'} onClick={colar}>
-          Colar do Word <kbd>{atalho('Mod-V')}</kbd>
-        </button>
-      </span>
+      {!ocupado && (
+        <span className="convite-compacto-acoes">
+          <button type="button" className="botao primario" onClick={seletor.abrir}>{rotuloDoEscolher}</button>
+          {extra}
+        </span>
+      )}
       {seletor.elemento}
     </section>
+  );
+}
+
+/** O "Colar do Word" da faixa da Fila, com o atalho (que vale fora do botão também). */
+export function BotaoColarDoWord({ colar, colando }: { colar: () => void; colando: boolean }) {
+  return (
+    <button type="button" className="botao" aria-expanded={colando} aria-keyshortcuts={ehMac ? 'Meta+V' : 'Control+V'} onClick={colar}>
+      Colar do Word <kbd>{atalho('Mod-V')}</kbd>
+    </button>
   );
 }
 
