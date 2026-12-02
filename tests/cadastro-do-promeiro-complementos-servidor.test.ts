@@ -22,6 +22,11 @@ afterEach(async () => {
   await fechar?.();
   fechar = null;
 });
+/** Desce o servidor de agora (para subir outro com o mesmo banco). */
+async function descer() {
+  await fechar?.();
+  fechar = null;
+}
 
 async function subir({ env = {} as Record<string, unknown>, db = abrirBanco(':memory:'), teable = null as null | ((...a: unknown[]) => unknown), trello = null as null | ((u: string, i?: RequestInit) => Promise<Response>) } = {}) {
   const app = criarApp({
@@ -65,40 +70,42 @@ describe('remover um designer', () => {
 });
 
 describe('as pastas das atrações calculadas pelo PROMeiro', () => {
-  it('sem o Teable, a atração nova tem as pastas no Windows e no Mac, e mudar a pasta recalcula', async () => {
-    const { chefe, lista } = await subir();
+  // os servidores das pastas vêm da configuração (inventados aqui)
+  const SERVIDORES = { PASTAS_SERVIDOR_VFX: 'srv-vfx-ficticio', PASTAS_SERVIDOR_PROMO_BER: 'srv-promo-ficticio' };
+
+  it('sem o Teable, a atração nova tem as pastas no Windows e no Mac e o ano, e mudar a pasta recalcula', async () => {
+    const { chefe, lista } = await subir({ env: SERVIDORES });
     const antes = await lista();
     // sem o Teable, a ficha pede as pastas digitadas do Projeto e do Output
     expect(antes.camposCaminho.map((c: { nome: string }) => c.nome)).toEqual(['projeto', 'output']);
     expect(antes.camposDasPastas).toEqual({ projeto: ['projeto'], output: ['output'] });
-    const r = await chefe('/api/cadastros/atracoes', { nome: 'Show Inventado', keys: ['SHOW INVENTADO'], categoria: 'SHOWS', campos: { projeto: '\\\\servidor-falso\\VFX\\SHOWS\\SHOW INVENTADO', output: '//servidor-falso/OUTPUT/SHOWS/SHOW INVENTADO' } });
+    const r = await chefe('/api/cadastros/atracoes', { nome: 'Show Inventado', keys: ['SHOW INVENTADO'], categoria: 'SHOWS', campos: { projeto: '//digitado/VFX/SHOWS/SHOW INVENTADO/2026', output: '/Volumes/EDIT_IN_PLACE/SHOWS/SHOW INVENTADO' } });
     expect(r.status).toBe(200);
     const { id } = await r.json();
     const show = (await lista()).atracoes.find((a: { id: string }) => a.id === id);
-    expect(show.caminhos).toEqual({ projeto_win: '\\\\servidor-falso\\VFX\\SHOWS\\SHOW INVENTADO', output_win: '\\\\servidor-falso\\OUTPUT\\SHOWS\\SHOW INVENTADO' });
-    expect(show.campos).toEqual({ projeto: '\\\\servidor-falso\\VFX\\SHOWS\\SHOW INVENTADO', output: '//servidor-falso/OUTPUT/SHOWS/SHOW INVENTADO' });
-    expect((await chefe(`/api/cadastros/atracoes/${id}`, { campos: { projeto: '/Volumes/VFX/SHOWS/SHOW INVENTADO 2' } }, 'PATCH')).status).toBe(200);
+    expect(show.caminhos).toEqual({ projeto_win: '\\\\srv-vfx-ficticio\\VFX\\SHOWS\\SHOW INVENTADO\\2026', output_win: '\\\\srv-vfx-ficticio\\EDIT_IN_PLACE\\SHOWS\\SHOW INVENTADO' });
+    expect(show.campos).toEqual({ projeto: '//digitado/VFX/SHOWS/SHOW INVENTADO/2026', output: '/Volumes/EDIT_IN_PLACE/SHOWS/SHOW INVENTADO' });
+    expect((await chefe(`/api/cadastros/atracoes/${id}`, { campos: { projeto: '/Volumes/PROMO_BER/SHOWS/SHOW INVENTADO' } }, 'PATCH')).status).toBe(200);
     const mudado = (await lista()).atracoes.find((a: { id: string }) => a.id === id);
-    // o servidor do volume VFX vem da pasta de rede que a própria atração já tinha
-    expect(mudado.caminhos.projeto_win).toBe('\\\\servidor-falso\\VFX\\SHOWS\\SHOW INVENTADO 2');
+    expect(mudado.caminhos.projeto_win).toBe('\\\\srv-promo-ficticio\\promo_ber\\SHOWS\\SHOW INVENTADO');
   });
 
   it('com o Teable conectado, a cópia leva as pastas calculadas aos campos de texto de lá (as fórmulas ficam de fora)', async () => {
     const linhas = vazias();
     const teable = teableFalso(NOMES, {
       registros: linhas,
-      // como lá: projeto_win e output_win são fórmulas das pastas digitadas; projeto_mac, um campo de texto
+      // como lá: projeto_win e output_win são fórmulas das pastas digitadas; projeto_mac e ano_projeto, campos de texto
       formulas: { atracoes: { projeto_win: '{projeto}', output_win: '{output}' } },
-      campos: { atracoes: [{ name: 'projeto_mac', type: 'singleLineText' }, { name: 'output_mac', type: 'formula', isComputed: true }] },
+      campos: { atracoes: [{ name: 'projeto_mac', type: 'singleLineText' }, { name: 'ano_projeto', type: 'singleLineText' }, { name: 'output_mac', type: 'formula', isComputed: true }] },
     });
-    const { chefe, lista } = await subir({ teable, env: ENV });
-    expect((await chefe('/api/cadastros/atracoes', { nome: 'Show Inventado', keys: ['SHOW INVENTADO'], campos: { projeto: '\\\\servidor-falso\\VFX\\SHOW INVENTADO' } })).status).toBe(200);
+    const { chefe, lista } = await subir({ teable, env: { ...ENV, ...SERVIDORES } });
+    expect((await chefe('/api/cadastros/atracoes', { nome: 'Show Inventado', keys: ['SHOW INVENTADO'], campos: { projeto: '\\\\digitado\\VFX\\SHOW INVENTADO\\2026' } })).status).toBe(200);
     const la = linhas.atracoes[0].fields;
-    expect(la).toMatchObject({ atracao: 'Show Inventado', projeto: '\\\\servidor-falso\\VFX\\SHOW INVENTADO', projeto_mac: '/Volumes/VFX/SHOW INVENTADO' });
+    expect(la).toMatchObject({ atracao: 'Show Inventado', projeto: '\\\\digitado\\VFX\\SHOW INVENTADO\\2026', projeto_mac: '/Volumes/VFX/SHOW INVENTADO/2026', ano_projeto: '2026' });
     expect(la).not.toHaveProperty('projeto_win');
     expect(la).not.toHaveProperty('output_mac');
-    // no PROMeiro, o valor calculado (o mesmo que a fórmula de lá dá para estes dados)
-    expect((await lista()).atracoes[0].caminhos.projeto_win).toBe('\\\\servidor-falso\\VFX\\SHOW INVENTADO');
+    // no PROMeiro, o valor calculado pela regra das fórmulas
+    expect((await lista()).atracoes[0].caminhos.projeto_win).toBe('\\\\srv-vfx-ficticio\\VFX\\SHOW INVENTADO\\2026');
   });
 });
 
@@ -144,6 +151,34 @@ describe('a fila de reenvio da cópia', () => {
     await app.reenviarOsCadastros();
     expect(await sistema()).toMatchObject({ pendentes: 0, presa: false });
     expect(linhas.editores.map((l) => l.fields.editor)).toEqual(['Edu Teixeira']);
+  });
+});
+
+describe('a varredura dos cadastros que nunca chegaram ao Teable', () => {
+  it('na subida com o Teable conectado, os de antes da fila entram nela, uma vez só', async () => {
+    const db = abrirBanco(':memory:');
+    const linhas = vazias();
+    const teable = teableFalso(NOMES, { registros: linhas, campos: CAMPOS });
+    const primeiro = await subir({ db, teable, env: ENV });
+    await primeiro.lista();
+    await descer();
+    // o banco como era antes da fila (#423): a carga feita, nenhuma varredura, e um editor e um designer que ficaram
+    // só no PROMeiro, sem o id do Teable e sem nada na fila
+    db.exec('DELETE FROM cadastro_varreduras');
+    const antigo = (tabela: string, id: string, campos: Record<string, unknown>) =>
+      db.prepare("INSERT INTO cadastro_registros (tabela, id, campos, copiado, criado_em, no_teable) VALUES (?, ?, ?, 0, ?, '')").run(tabela, id, JSON.stringify(campos), new Date().toISOString());
+    antigo('editores', 'recAntigoEdu', { editor: 'Edu Antigo' });
+    antigo('designers', 'recAntigaLia', { designer: 'Lia Antiga', status: 'ativo' });
+    const segundo = await subir({ db, teable, env: ENV });
+    await segundo.lista();
+    expect(linhas.editores.map((l) => l.fields.editor)).toEqual(['Edu Antigo']);
+    expect(linhas.designers.map((l) => l.fields.designer)).toEqual(['Lia Antiga']);
+    await descer();
+    // a varredura ficou marcada: o que aparecer sem o id do Teable depois disso não é varrido de novo
+    antigo('editores', 'recOutroAntigo', { editor: 'Outro Antigo' });
+    const terceiro = await subir({ db, teable, env: ENV });
+    await terceiro.lista();
+    expect(linhas.editores.map((l) => l.fields.editor)).toEqual(['Edu Antigo']);
   });
 });
 
