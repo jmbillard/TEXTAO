@@ -1709,6 +1709,8 @@ export interface SecoesDaConfiguracao {
   avisoDoTrello?: AvisoDoTrelloNoSistema;
   /** o banco e o backup (#205): o tamanho do arquivo e o backup (null: o servidor não faz backup, como nos testes) */
   banco?: BancoDaConfiguracao;
+  /** o cartão do plantão (#389): o aviso do card que não saiu (falta confirmar, ou o Teams recusou); null, nada */
+  plantao?: { aviso: string | null };
 }
 /** O que quem tem só a pauta recebe da Configuração (#218): a Pauta e escala, sem o que é do Trello. */
 export type SecoesDaPauta = Pick<SecoesDaConfiguracao, 'turnos' | 'turnosDaArte' | 'turnosDePlantao' | 'teams'> & { parcial?: true };
@@ -1893,10 +1895,16 @@ export interface WebhookDoTeams {
   em: string | null;
   /** a pessoa tem a permissão deste cartão (o administrador, todos) */
   podeMudar: boolean;
+  /** #389, só o do plantão: a hora do card na véspera ("HH:MM"), o último envio e o aviso do card que não saiu */
+  hora?: string;
+  ultimo?: { plantao: string; quando: string; tipo: 'plantao' | 'atualizado'; estado: 'enviando' | 'enviado' | 'falhou' | 'sem-confirmacao'; em: string; erro?: string } | null;
+  aviso?: string | null;
 }
 export const lerWebhooksDoTeams = () => pedir<{ cartoes: WebhookDoTeams[] }>('/api/configuracao/teams').then((r) => r.cartoes);
 /** Grava o endereço do cartão ('' tira); vale na hora e devolve os cartões de novo. */
 export const salvarWebhookDoTeams = (cartao: string, endereco: string) => pedir<{ cartoes: WebhookDoTeams[] }>('/api/configuracao/teams', { method: 'PUT', body: JSON.stringify({ cartao, endereco }) }).then((r) => r.cartoes);
+/** Muda a hora do cartão do plantão (#389, na véspera); vale na hora e devolve os cartões de novo. */
+export const salvarHoraDoPlantao = (hora: string) => pedir<{ cartoes: WebhookDoTeams[] }>('/api/configuracao/teams', { method: 'PUT', body: JSON.stringify({ cartao: 'plantao', hora }) }).then((r) => r.cartoes);
 /** Posta o cartão de prova no canal pelo endereço salvo: { ok } ou { ok: false, erro }. */
 export const testarWebhookDoTeams = (cartao: string) => pedir<{ ok: boolean; erro?: string }>('/api/configuracao/teams/teste', { method: 'POST', body: JSON.stringify({ cartao }) });
 /** Uma linha do histórico da Configuração (#78): quem, quando, o antigo → o novo legível, e se dá para voltar. */
@@ -2393,7 +2401,7 @@ export async function salvarConfiguracao(m: MudancasDaConfiguracao): Promise<{ s
   if (r.ok && corpo?.pracas && corpo.card && corpo.filmes && corpo.conexoes && corpo.turnos && corpo.turnosDaArte && corpo.turnosDePlantao && corpo.teams) {
     // as regras novas valem na hora também neste navegador
     registrarPracas(corpo.pracas.salvo.pracas);
-    return { secoes: { pracas: corpo.pracas, card: corpo.card, filmes: corpo.filmes, conexoes: corpo.conexoes, turnos: corpo.turnos, turnosDaArte: corpo.turnosDaArte, turnosDePlantao: corpo.turnosDePlantao, teams: corpo.teams, virada: corpo.virada, banco: corpo.banco } };
+    return { secoes: { pracas: corpo.pracas, card: corpo.card, filmes: corpo.filmes, conexoes: corpo.conexoes, turnos: corpo.turnos, turnosDaArte: corpo.turnosDaArte, turnosDePlantao: corpo.turnosDePlantao, teams: corpo.teams, virada: corpo.virada, banco: corpo.banco, plantao: corpo.plantao } };
   }
   if (corpo?.conferencia) return { conferencia: corpo.conferencia };
   throw new Error(corpo?.erro ?? `O servidor não respondeu (${r.status}).`);
@@ -2424,9 +2432,17 @@ export interface SemanaDaEscalaDaArte extends EscalaDaArte {
   semana: string;
   pessoas: { email: string; nome: string }[];
   turnos: TurnoDaEscala[];
-  /** a supervisão do plantão (#384): o rodízio e as trocas à mão da semana */
-  supervisao: SupervisaoDoPlantao;
+  /** a supervisão do plantão (#384): o rodízio e as trocas à mão da semana; #389: os plantões confirmados */
+  supervisao: SupervisaoDoPlantao & { confirmacoes?: ConfirmacaoDoPlantao[] };
   podeMudar: boolean;
+}
+/** Um plantão confirmado (#389): a chave (o sábado do fim de semana, ou o feriado), quem confirmou (o e-mail, ou "API"),
+    o nome de quem e quando. Sem confirmação, o plantão é rascunho e o cartão do Teams não sai. */
+export interface ConfirmacaoDoPlantao {
+  chave: string;
+  por: string | null;
+  quem: string | null;
+  em: string;
 }
 export const lerEscalaDaArte = (semana: string) => pedir<SemanaDaEscalaDaArte>(`/api/escala-da-arte?semana=${encodeURIComponent(semana)}`);
 export const mudarPadraoDaArte = (email: string, turno: string | null, dias: number[]) => pedir<{ padrao: PadraoDaArte; antes: PadraoDaArte | null }>('/api/escala-da-arte/padrao', { method: 'PUT', body: JSON.stringify({ email, turno, dias }) });
@@ -2437,6 +2453,9 @@ export const voltarExcecaoDaArte = (id: string) => pedir<{ excecao: ExcecaoDaArt
 export const mudarRodizioDaSupervisao = (r: RodizioDaSupervisao) => pedir<{ rodizio: RodizioDaSupervisao; antes: RodizioDaSupervisao }>('/api/escala-da-arte/supervisao', { method: 'PUT', body: JSON.stringify(r) });
 export const marcarTrocaDaSupervisao = (dia: string, email: string) => pedir<{ troca: TrocaDaSupervisao; substituidas: string[] }>('/api/escala-da-arte/supervisao/trocas', { method: 'POST', body: JSON.stringify({ dia, email }) });
 export const tirarTrocaDaSupervisao = (id: string) => pedir<{ ok: true }>(`/api/escala-da-arte/supervisao/trocas/${encodeURIComponent(id)}`, { method: 'DELETE' });
+/** O "Confirmar plantão" (#389): o plantão do dia (o fim de semana ou o feriado) fica confirmado; o desfazer tira. */
+export const confirmarPlantaoDaArte = (dia: string) => pedir<{ confirmacao: ConfirmacaoDoPlantao }>('/api/escala-da-arte/supervisao/confirmacoes', { method: 'POST', body: JSON.stringify({ dia }) });
+export const desconfirmarPlantaoDaArte = (chave: string) => pedir<{ ok: true }>(`/api/escala-da-arte/supervisao/confirmacoes/${encodeURIComponent(chave)}`, { method: 'DELETE' });
 export const voltarTrocaDaSupervisao = (id: string) => pedir<{ troca: TrocaDaSupervisao }>(`/api/escala-da-arte/supervisao/trocas/${encodeURIComponent(id)}/voltar`, { method: 'POST' });
 
 /* ---------- a página da campanha e a lista das campanhas (#180) ---------- */

@@ -8,7 +8,10 @@
    - arte_supervisao: a supervisão do plantão (#384), uma linha só: as pessoas marcadas que supervisionam, na ordem do
      rodízio (em JSON), e o dia de início;
    - arte_supervisao_trocas: as exceções à mão da supervisão (o sábado do fim de semana, ou o feriado, e quem
-     supervisiona), com o apagar que marca quem e quando, como as exceções.
+     supervisiona), com o apagar que marca quem e quando, como as exceções;
+   - arte_plantao_confirmacoes: os plantões confirmados (#389), pela chave do plantão (o sábado do fim de semana, ou o
+     feriado), com quem confirmou (o e-mail, ou "API") e quando. Até ser confirmado, o plantão é rascunho, e o cartão
+     do plantão não vai ao Teams. O desfazer da tela tira a confirmação.
    As regras (o pedido, quem trabalhou no dia) ficam em src/modelo/escalaDaArte.ts. O SQL é portável. */
 import { randomUUID } from 'node:crypto';
 
@@ -66,6 +69,11 @@ export function criarEscalaDaArte(db, { relogio = () => new Date() } = {}) {
       apagada_em TEXT
     );
     CREATE INDEX IF NOT EXISTS arte_supervisao_trocas_dia ON arte_supervisao_trocas (dia);
+    CREATE TABLE IF NOT EXISTS arte_plantao_confirmacoes (
+      chave TEXT PRIMARY KEY,
+      por TEXT,
+      em TEXT NOT NULL
+    );
   `);
   // #384: o horário da pessoa no plantão
   if (!db.prepare('PRAGMA table_info(arte_excecoes)').all().some((c) => c.name === 'horario')) db.exec('ALTER TABLE arte_excecoes ADD COLUMN horario TEXT');
@@ -91,6 +99,10 @@ export function criarEscalaDaArte(db, { relogio = () => new Date() } = {}) {
     umaTroca: db.prepare('SELECT id, dia, email, apagada_em FROM arte_supervisao_trocas WHERE id = ?'),
     apagarTroca: db.prepare('UPDATE arte_supervisao_trocas SET apagada_por = ?, apagada_em = ? WHERE id = ?'),
     voltarTroca: db.prepare('UPDATE arte_supervisao_trocas SET apagada_por = NULL, apagada_em = NULL WHERE id = ?'),
+    confirmacao: db.prepare('SELECT chave, por, em FROM arte_plantao_confirmacoes WHERE chave = ?'),
+    confirmacoes: db.prepare('SELECT chave, por, em FROM arte_plantao_confirmacoes WHERE chave >= ? AND chave <= ? ORDER BY chave'),
+    confirmar: db.prepare('INSERT INTO arte_plantao_confirmacoes (chave, por, em) VALUES (?, ?, ?) ON CONFLICT (chave) DO NOTHING'),
+    desconfirmar: db.prepare('DELETE FROM arte_plantao_confirmacoes WHERE chave = ?'),
   };
   const agora = () => relogio().toISOString();
   const comoPadrao = (l) => ({ email: l.email, turno: l.turno ?? null, dias: lerDias(l.dias) });
@@ -195,5 +207,16 @@ export function criarEscalaDaArte(db, { relogio = () => new Date() } = {}) {
     },
     apagarTroca: (id, por) => q.apagarTroca.run(por, agora(), String(id)),
     voltarTroca: (id) => q.voltarTroca.run(String(id)),
+
+    /* ---------- o plantão confirmado (#389) ---------- */
+
+    /** A confirmação do plantão pela chave ({ chave, por, em }), ou null (rascunho). */
+    confirmacao: (chave) => q.confirmacao.get(String(chave)) ?? null,
+    /** As confirmações com a chave no período (AAAA-MM-DD, as duas pontas). */
+    confirmacoes: (de, ate) => q.confirmacoes.all(de, ate),
+    /** Confirma o plantão (o que já estava confirmado fica com quem confirmou primeiro). Diz se confirmou agora. */
+    confirmar: (chave, por) => q.confirmar.run(String(chave), por, agora()).changes > 0,
+    /** Tira a confirmação (o desfazer da tela). Diz se havia. */
+    desconfirmar: (chave) => q.desconfirmar.run(String(chave)).changes > 0,
   };
 }

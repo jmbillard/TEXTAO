@@ -100,7 +100,8 @@ describe('os endereços do Teams na Configuração (#388)', () => {
     expect(r.corpo.cartoes).toEqual([
       { cartao: 'pauta', nome: 'Cartão da pauta', salvo: true, por: 'Portainer (TEAMS_PAUTA_URL)', quem: 'Portainer (TEAMS_PAUTA_URL)', em: expect.any(String), podeMudar: true },
       { cartao: 'filmes', nome: 'Cartão dos filmes', salvo: false, por: null, quem: null, em: null, podeMudar: true },
-      { cartao: 'plantao', nome: 'Cartão do plantão', salvo: false, por: null, quem: null, em: null, podeMudar: true },
+      // #389: o do plantão traz a hora (14h de fábrica), o último envio e o aviso
+      { cartao: 'plantao', nome: 'Cartão do plantão', salvo: false, por: null, quem: null, em: null, podeMudar: true, hora: '14:00', ultimo: null, aviso: null },
     ]);
     // o cartão da pauta manda pelo endereço migrado
     await chefe(`/api/montar-pauta?dia=${SEXTA}`, { method: 'PUT', body: JSON.stringify({ posicoes: [{ id: 'p1', turno: 'manha', editor: 'Rui Teixeira', ilha: '', horario: '6h às 15h', demandas: [{ id: 'd1', texto: 'COMUNICAÇÃO' }], avisos: [] }] }) });

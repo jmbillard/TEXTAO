@@ -40,6 +40,23 @@ export const ehFimDeSemana = (dia: string) => [0, 6].includes(diaDaSemana(dia));
 /** A chave do dia na supervisão: o fim de semana é um só (o sábado); o dia de semana (o feriado) é ele mesmo. */
 export const chaveDaSupervisao = (dia: string) => (diaDaSemana(dia) === 0 ? somarDias(dia, -1) : dia);
 
+/** Um plantão da arte (#389): a chave (o sábado do fim de semana, ou o feriado) e os dias dele. */
+export interface PlantaoDaArte {
+  chave: string;
+  dias: string[];
+}
+/**
+ * O plantão que começa no dia (#389): o fim de semana (o dia é o sábado) ou o feriado (o dia de semana com o supervisor
+ * do feriado, uma troca da supervisão). O domingo é do fim de semana que começou no sábado. null: nenhum começa ali.
+ * O plantão de um dia qualquer é `plantaoQueComecaEm(chaveDaSupervisao(dia), trocas)`.
+ */
+export function plantaoQueComecaEm(dia: string, trocas: readonly Pick<TrocaDaSupervisao, 'dia'>[] = []): PlantaoDaArte | null {
+  const semana = diaDaSemana(dia);
+  if (semana === 6) return { chave: dia, dias: [dia, somarDias(dia, 1)] };
+  if (semana !== 0 && trocas.some((t) => t.dia === dia)) return { chave: dia, dias: [dia] };
+  return null;
+}
+
 /** O sábado do primeiro fim de semana do rodízio: o do início, quando ele cai no fim de semana; senão, o seguinte. */
 const primeiroSabado = (inicio: string) => (ehFimDeSemana(inicio) ? chaveDaSupervisao(inicio) : somarDias(inicio, 6 - diaDaSemana(inicio)));
 

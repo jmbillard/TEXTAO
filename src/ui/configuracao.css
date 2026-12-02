@@ -827,6 +827,7 @@ input.cfg-marca:focus-visible { outline: 2px solid var(--ultra); outline-offset:
 .cfg-arte-ferias { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px 12px; border-top: 1px solid var(--regua); font: 400 12.5px var(--sans); color: var(--tinta2); }
 .cfg-arte-ferias label { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .cfg-arte-ferias input { font: 400 12.5px var(--sans); padding: 3px 6px; border: 1px solid var(--regua-forte); border-radius: 8px; background: var(--papel); color: var(--tinta); }
+.cfg-arte-confirmado { margin: 0; padding: 10px 14px 12px; border-top: 1px solid var(--regua); font: 400 12.5px var(--sans); color: var(--tinta2); overflow-wrap: anywhere; }
 @media (max-width: 640px) {
   .cfg-tabela-padrao, .cfg-tabela-padrao.com-marca { --colunas: minmax(0, 1fr) auto; }
   .cfg-tabela-padrao .c-dias { grid-column: 1 / -1; padding-bottom: 4px; }
