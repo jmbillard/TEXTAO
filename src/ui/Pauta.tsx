@@ -210,7 +210,7 @@ function CorpoDaPauta({ segunda: alvo, pedido, semanas, hoje, irPara, abrir, aoM
         <>
           <RecadoDoDia linhas={dados.linhas} dia={aberto} hoje={hoje} />
           <MesaDaPauta linhas={dados.linhas} dia={aberto} voce={dados.voce.editor} fora={dados.fora} escala={dados.escala} abrir={abrir} />
-          <ComParaEscalar dia={aberto} linhas={dados.linhas} escala={dados.escala} busca={busca} reler={reler}>
+          <ComParaEscalar dia={aberto} linhas={dados.linhas} escala={dados.escala} escalados={dados.origem === 'promeiro'} busca={busca} reler={reler}>
           <div className="desliza">
             <SanfonaDaSemana
               dias={dias}
@@ -238,7 +238,7 @@ function CorpoDaPauta({ segunda: alvo, pedido, semanas, hoje, irPara, abrir, aoM
 }
 
 /** "Para escalar" (#424): só para quem monta a pauta; para os outros, a sanfona como sempre. */
-function ComParaEscalar({ children, ...p }: { dia: string; linhas: readonly LinhaDaPauta[]; escala?: Semana['escala']; busca: string; reler: () => void; children: ReactNode }) {
+function ComParaEscalar({ children, ...p }: { dia: string; linhas: readonly LinhaDaPauta[]; escala?: Semana['escala']; escalados: boolean; busca: string; reler: () => void; children: ReactNode }) {
   if (!souCoordenacao()) return <>{children}</>;
   return <ParaEscalarNaPauta {...p}>{children}</ParaEscalarNaPauta>;
 }

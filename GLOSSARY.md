@@ -1751,7 +1751,8 @@ A seção da Pauta da edição em que a Produção fica sem dia, até quem monta
 arquivadas, que nenhuma linha da pauta casa (o rascunho, o "Para distribuir", os dias publicados e a pauta lida), uma
 por claquete, com a mesma lista "Das Produções" do Montar a pauta. Arrastar (ou o "Pôr em…") para o bloco de um editor
 do dia aberto põe a claquete no fim da posição dele no rascunho e, com o dia publicado, na publicação também, sem
-publicar o resto do rascunho. No dia aberto, os escalados sem nada aparecem vazios ("fila vazia") para receber.
+publicar o resto do rascunho. Sem o Teable, os escalados do dia aberto sem nada aparecem vazios ("fila vazia") para
+receber.
 _Evitar_: sem dia, para distribuir, pendente
 
 **Sala do dia** (de montar a pauta):

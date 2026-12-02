@@ -58,7 +58,7 @@ export function turnosDoDia(colunas: readonly ColunaDoDia[], o: { dia: string; e
 
 /**
  * As colunas do dia com os editores escalados que ainda não têm nada (#424): para quem monta a pauta, o bloco vazio de
- * cada um recebe a claquete do "para escalar". Os escalados vêm da escala do dia publicado (`escala`), no fim, com o
+ * cada um recebe a claquete do "para escalar" (só sem o Teable). Os escalados vêm da escala do dia publicado (`escala`), no fim, com o
  * horário da posição (quando o PROMeiro o entende).
  */
 export function comOsEscalados(colunas: readonly ColunaDoDia[], escala: readonly EscalaNaPauta[] | undefined, dia: string): ColunaDoDia[] {

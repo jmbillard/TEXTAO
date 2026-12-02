@@ -16,10 +16,11 @@ import './montarPauta.css';
    o dia e o editor: no rascunho e, com o dia publicado, na publicação; a Pauta relê. A lupa do topo filtra a lista. */
 
 /** O arrastar do "para escalar", para o bloco do editor no dia aberto: o que está por cima e se há algo indo. */
-const ArrasteNaPauta = createContext<{ sobre: string; indo: boolean } | null>(null);
+const ArrasteNaPauta = createContext<{ sobre: string; indo: boolean; escalados: boolean } | null>(null);
 
-/** O dia aberto recebe o "para escalar"? (quem monta a pauta): os escalados sem nada aparecem, vazios, para receber. */
-export const useRecebeNaPauta = () => !!useContext(ArrasteNaPauta);
+/** Os escalados sem nada aparecem, vazios, para receber o "para escalar"? Só para quem monta a pauta e só sem o Teable
+    (a escala é a do dia publicado; com o Teable, a da planilha traria quem não está na pauta). */
+export const useRecebeNaPauta = () => !!useContext(ArrasteNaPauta)?.escalados;
 
 /** O bloco do editor do dia aberto que recebe a claquete do "para escalar" (só para quem monta a pauta): o
     `data-solta` e o fundo tingido enquanto algo vem e quando está por cima. */
@@ -34,8 +35,10 @@ interface Props {
   /** o dia aberto na sanfona: o "Pôr em…" oferece os editores dele */
   dia: string;
   linhas: readonly LinhaDaPauta[];
-  /** a escala dos dias (os escalados sem nada também recebem) */
+  /** a escala dos dias (os escalados sem nada também recebem, com `escalados`) */
   escala?: readonly EscalaNaPauta[];
+  /** a pauta é só do PROMeiro (sem o Teable): os escalados sem nada aparecem vazios para receber */
+  escalados: boolean;
   /** o termo da lupa do topo */
   busca: string;
   /** a Pauta relê depois de levar */
@@ -43,7 +46,7 @@ interface Props {
   children: ReactNode;
 }
 
-export function ParaEscalarNaPauta({ dia, linhas, escala, busca, reler, children }: Props) {
+export function ParaEscalarNaPauta({ dia, linhas, escala, escalados, busca, reler, children }: Props) {
   const [claquetes, setClaquetes] = useState<ClaqueteParaEscolher[] | null>(null);
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
@@ -61,7 +64,10 @@ export function ParaEscalarNaPauta({ dia, linhas, escala, busca, reler, children
   }, []);
   useEffect(() => ler(), [ler]);
   useReleitura(ler);
-  const editores = useMemo(() => comOsEscalados(colunasDoDia(linhas.filter((l) => l.dia === dia)), escala, dia).map((c) => c.editor).filter(Boolean), [linhas, escala, dia]);
+  const editores = useMemo(() => {
+    const colunas = colunasDoDia(linhas.filter((l) => l.dia === dia));
+    return (escalados ? comOsEscalados(colunas, escala, dia) : colunas).map((c) => c.editor).filter(Boolean);
+  }, [linhas, escala, escalados, dia]);
   const destinos: Destino[] = editores.map((e) => ({ valor: soltaNoEditor(dia, e), grupo: diaEscrito(dia), rotulo: e }));
   const levar = async (c: ClaqueteParaEscolher, diaAlvo: string, editor: string) => {
     levadas.current.add(c.chave);
@@ -90,7 +96,7 @@ export function ParaEscalarNaPauta({ dia, linhas, escala, busca, reler, children
     if (d && nome) void levar(c, d, decodeURIComponent(nome));
   };
   const vistas = claquetes?.filter((c) => !levadas.current.has(c.chave)) ?? null;
-  const arraste = useMemo(() => ({ sobre, indo: arrastado?.tipo === 'producao' }), [sobre, arrastado]);
+  const arraste = useMemo(() => ({ sobre, indo: arrastado?.tipo === 'producao', escalados }), [sobre, arrastado, escalados]);
   return (
     <>
       {(!!vistas?.length || !!erro || !!aviso) && (
