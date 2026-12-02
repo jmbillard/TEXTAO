@@ -116,7 +116,8 @@ async function montar() {
     const r = await como(CHEFE)('/configuracao/pessoas', { method: 'POST', body: JSON.stringify({ acao: 'papel', email, nome, papel }) });
     assert.equal(r.status, 200, `o papel de ${nome}`);
   }
-  assert.equal((await como(CHEFE)('/producoes/recarregar', { method: 'POST' })).status, 200);
+  // a carga das Produções: a da subida, com o PROMeiro vazio (#375: o recarregar só roda assim)
+  await s.app.releituraPronta;
   const id = (inicio) => s.db.prepare('SELECT id FROM producoes WHERE claquete = ?').get(inicio).id;
   const prazo = (claquete, instante) => s.db.prepare('UPDATE producoes SET prazo_em = ? WHERE id = ?').run(instante, id(claquete));
   // as atrasadas: a da Vera (ontem), a da Duda (hoje cedo) e a Maratona, sem designer (anteontem)

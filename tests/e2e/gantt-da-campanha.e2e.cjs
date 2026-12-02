@@ -296,8 +296,8 @@ async function principal() {
   const trello = { env: { ...PG, ...comTabelas({ ARTE_producao: 'arte_e2e' }), TRELLO_KEY: 'chave-falsa', TRELLO_TOKEN: 'token-falso' }, consultar: teable.consultar, buscar };
   const s = await subir({ teable, pg: teable.abrirPg, trello, cadastros: (env) => criarCadastros(env, { buscar: teable }), env: { CADASTRO_ADMINS: CHEFE, ...TEABLE_FALSO, ...PG, TRELLO_LISTA_SP: 'entradaSP', TRELLO_SAIDA_SP: 'saidaSP', TRELLO_LISTA_G5: 'entradaG5', TRELLO_SAIDA_G5: 'saidaG5' } });
   await s.app.pessoasProntas;
-  const carga = await fetch(`${s.api}/producoes/recarregar`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': CHEFE } });
-  assert.equal(carga.status, 200, 'a carga das Produções');
+  // a carga das Produções: a da subida, com o PROMeiro vazio (#375: o recarregar só roda assim)
+  await s.app.releituraPronta;
   for (const e of [LIA, CHEFE]) await fetch(`${s.api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': e } });
   const idDe = (inicio) => s.db.prepare('SELECT id FROM producoes WHERE claquete LIKE ?').get(`${inicio}%`).id;
   // as atrações escolhidas no card aberto (#160) e os prazos (#222), só no PROMeiro

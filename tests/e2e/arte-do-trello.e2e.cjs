@@ -191,6 +191,10 @@ async function principal() {
   assert.equal((await chefe(`/roteiros/${ESC}`, { method: 'PUT', body: JSON.stringify({ roteiro: { ...escrito, doc: DOC }, nArtes: 2 }) })).status, 200);
   assert.equal((await chefe(`/roteiros-escritos/${ESC}/enviar`, { method: 'POST', body: JSON.stringify({ roteiro: { meta, doc: DOC }, copia: ROT }) })).status, 201, 'o Enviar do escrito');
   s.db.prepare("INSERT OR REPLACE INTO envios (roteiro_id, estado, card_id, url, erro, avisos, em, por_email, por_nome) VALUES (?, 'enviado', ?, ?, NULL, '[]', ?, ?, 'Chefe')").run(ROT, CARD, `https://trello.com/c/${CARD}`, em, CHEFE);
+  // o envio foi arrumado no banco depois da carga da subida: começar do zero (#375: o recarregar só roda com o
+  // PROMeiro vazio), para a carga ligar a Produção ao Roteiro pelo envio
+  await s.app.releituraPronta;
+  s.db.prepare('DELETE FROM producoes').run();
   assert.equal((await chefe('/producoes/recarregar', { method: 'POST' })).status, 200, 'a carga das Produções');
   const producao = s.db.prepare('SELECT id FROM producoes WHERE card_id = ?').get(CARD).id;
   const aberta = async () => (await chefe(`/producoes/aberta?producao=${producao}`)).json();

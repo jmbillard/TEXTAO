@@ -15,7 +15,7 @@ const INFRAESTRUTURA = [
   'REDIS_URL', 'COMPOSE_PROFILES', 'TEABLE_URL', 'TEABLE_LINK', 'STIRLING_URL', 'N8N_FILMES_LER', 'FILMES_PASTA',
   // o Andamento (#92, #242): o repositório lido no GitHub
   'GITHUB_REPO',
-  // o aviso do Trello (#87), desligado por padrão (ADR 0006: o PROMeiro só escreve no Trello; lê do Teable)
+  // o aviso do Trello (#87), ligado por padrão (#375, ADR 0006): só TRELLO_AVISO=0 desliga
   'TRELLO_AVISO',
   // só no código, com padrão (aparecem se alguém pôs no Portainer)
   'TRELLO_API', 'CONFERIR_ORIGEM', 'FILMES_PRESENCA_MS', 'TEABLE_CAMPO_NOME', 'TEABLE_CAMPO_CATEGORIA',

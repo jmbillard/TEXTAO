@@ -760,7 +760,7 @@ PROMeiro não lê do Teable para atualizá-la.
 A **carga** lê a produção da arte inteira (abertas e arquivadas, com e sem card,
 filmes incluídos; nada do Trello, que tem muito lixo) e faz uma Produção por linha, pela chave do registro do Teable:
 rodar de novo atualiza, não duplica. Serve para **começar do zero**: roda na subida, quando não há nenhuma Produção, e
-quando um administrador pede "recarregar"; as Produções carregadas entram com o estado de agora, sem eventos passados.
+quando um administrador pede "recarregar", também só com o PROMeiro vazio (#375: com Produções guardadas, é recusado); as Produções carregadas entram com o estado de agora, sem eventos passados.
 O Roteiro liga pelo envio
 (o card para onde ele foi); o filme, pela linha ou pela exibição do card. O **card de filme** não entra na produção da arte (ADR 0001): o
 PROMeiro lê a lista dos filmes no Trello e grava a Produção de cada card de filme ativo (#239), ligado à tabela de filmes

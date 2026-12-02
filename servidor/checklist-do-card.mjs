@@ -1,7 +1,7 @@
 /*
  * As artes da Produção seguem o checklist do card no Trello (#255): o nome e a marca de cada item. Antes, nada lia o
  * checklist: os nomes vinham da coluna de artes da produção da arte (o que o envio escreveu, o texto do roteiro) e as
- * marcas só do que o PROMeiro, o Padeiro ou o aviso do Trello (desligado por padrão) anotavam. O card corrigido e
+ * marcas só do que o PROMeiro, o Padeiro ou o aviso do Trello anotavam. O card corrigido e
  * marcado no Trello ("JON SECADA", 100%) aparecia no PROMeiro como "ON SECADA", 0 de 2.
  *
  * A leitura é a do checklist do card (a mesma de `itensDoCard`, que o card aberto já fazia antes de mudar uma arte):
