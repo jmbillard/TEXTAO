@@ -232,6 +232,10 @@ async function movimentoDaVaga(p, { item, vizinho, acao, eixo = 'y', ms = 700, f
     { item, vizinho, eixo },
   );
   await acao();
+  // o item que entra pode chegar uns quadros depois da ação; numa rodada longa, com quadros lentos, isso passava dos
+  // `ms` e a medida pegava só zeros ("0 → 0"): a janela conta a partir de quando ele está na tela (no item que sai, ou
+  // que já estava, é na hora)
+  await p.waitForFunction((sel) => !!document.querySelector(sel), item, { timeout: 5000 }).catch(() => {});
   await p.waitForTimeout(ms);
   await filme?.parar();
   return p.evaluate(() => {

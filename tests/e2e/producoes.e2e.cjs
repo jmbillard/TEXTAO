@@ -4806,9 +4806,6 @@ async function osCaminhosEditaveis(navegador, url, db) {
       item: '[data-caminho="subpasta"][data-rotulo="REDES"]',
       vizinho: '.cdc-mais-subpasta',
       acao: () => p.locator('.desfazer', { hasText: 'As subpastas da saída mudaram' }).getByRole('button', { name: 'Desfazer' }).click(),
-      // a que volta só entra uns quadros depois do clique (5 a 7, sozinho); na sequência toda, com quadros de até 270 ms,
-      // os 700 ms de sempre às vezes acabavam antes de ela entrar ("0 → 0"): a medida espera mais
-      ms: 1500,
       filmar: GRAVACOES ? join(GRAVACOES, 'card-subpasta-desfazer') : '',
     });
     assert.deepEqual(vagaSemSalto(voltou), [], '#261, a subpasta que volta pelo desfazer');
@@ -4853,6 +4850,13 @@ async function osCaminhosEditaveis(navegador, url, db) {
     // #261, as vagas: com a linha do tempo aberta, o que acontece entra no topo (#295) abrindo a vaga (sem vizinho: o lápis da
     // saída, que a ação abre e fecha, também mexe no que vem embaixo)
     await abrirOTempo(painel);
+    // #390: a linha do tempo junta o mesmo evento da mesma pessoa no mesmo minuto, e o voltar, o desfazer e o voltar de
+    // novo repetiriam o "voltou ao da atração" de agora há pouco (o mesmo antes): a saída ganha antes um ajuste novo, e o
+    // voltar medido é outro evento
+    await saida.locator('.cdc-editar').click();
+    await campo.fill('/Volumes/EDIT_IN_PLACE/PROMO/outra_saida/{atracao}');
+    await p.keyboard.press('Enter');
+    await p.waitForFunction(() => document.querySelector('.cda-saida .cdc-texto')?.getAttribute('aria-label')?.includes('outra_saida'));
     await p.waitForTimeout(400);
     // o item novo é o de chave (data-card) que não estava lá: marcado a cada quadro, mesmo se a lista for redesenhada
     await p.evaluate(() => {
