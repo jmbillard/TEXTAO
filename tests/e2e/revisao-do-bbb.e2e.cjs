@@ -15,8 +15,11 @@
 // 6. as bolas do logo (as de Natal) inteiras na revisão, sem corte;
 // 7. a praça da claquete num seletor compacto (o `BalaoDeEscolha`) que funciona pelo teclado, e o "+ cadastrar" no
 //    `BotaoDeIncluir`.
-// 8. #371: a linha do tempo aparece sempre, com e sem a Produção (o "chegou"): aberta no computador, à vista na lateral;
-//    no celular, a seção que recolhe do card, fechada, com o último evento.
+// 8. #371: a linha do tempo aparece sempre, com e sem a Produção (o "chegou"). #414: começa recolhida no computador e no
+//    celular, só com o rótulo e a contagem (sem o último evento, a faixa de quem mexeu e o Etapa · Data); abre e fecha
+//    com um toque, e a escolha fica lembrada (as preferências da pessoa);
+// 12. #414: a claquete inteira, com o contorno e os cantos à vista (nenhuma caixa que rola a corta), e a barra de
+//    rolagem da coluna transparente até o mouse passar por cima.
 // Com CAPTURAS=<pasta>, guarda as capturas. Com SO_CAPTURAS=1, não confere nada (as capturas de antes, noutra versão).
 //
 // Nomes, e-mails, domínios e ids fictícios. Precisa do Playwright com o Chromium, instalado globalmente:
@@ -141,15 +144,56 @@ const capturar = async (p, nome, opcoes = {}) => {
   await p.screenshot({ path: join(CAPTURAS, `${nome}.png`), ...opcoes });
 };
 
+/** #414: a linha do tempo da revisão de quem abre volta a começar recolhida (a preferência guardada é por pessoa). */
+const recolherOTempo = (s, email = LIA) => fetch(`${s.api}/eu/preferencias`, { method: 'PUT', headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': email }, body: JSON.stringify({ 'revisao.tempo.aberta': false }) });
+
+/** #414: a linha do tempo recolhida: a seção do card fechada, só o rótulo e a contagem. */
+async function recolhida(p, onde) {
+  const info = p.locator('.info-da-revisao');
+  const secao = info.locator('.ir-status + .ir-tempo-recolhe > .cu-secao[data-secao="tempo-da-revisao"]');
+  await info.locator('.ir-tempo-recolhe > .cu-secao.fechada').waitFor({ timeout: 5000 });
+  assert.equal(await secao.count(), 1, `${onde}: a seção que recolhe, embaixo do estado`);
+  const rotulo = secao.locator(':scope > .cu-rotulo');
+  assert.ok(await rotulo.isVisible(), `${onde}: o rótulo à vista`);
+  assert.match(await rotulo.innerText(), /^LINHA DO TEMPO\s*\d+$/i, `${onde}: só o rótulo e a contagem`);
+  assert.equal(await secao.locator('.cu-resumo').count(), 0, `${onde}: sem o último evento`);
+  for (const sel of ['.lt-agrupar', '.lt-faixa, .lt-pessoa', '.lt-grupos']) assert.equal(await secao.locator(sel).evaluateAll((l) => l.filter((e) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true })).length), 0, `${onde}: recolhida, sem ${sel}`);
+  return secao;
+}
+
+/** #414: abre (ou fecha) pelo rótulo à vista e espera a dobra. */
+async function alternarOTempo(p, abrir) {
+  const info = p.locator('.info-da-revisao');
+  if (abrir) await info.locator('.ir-tempo-recolhe > .cu-secao.fechada > .cu-rotulo h3 button').click();
+  else await info.locator('.ir-tempo-recolhe #cu-rotulo-tempo-da-revisao-linha').click();
+  await p.waitForFunction((a) => document.querySelector('.info-da-revisao .ir-tempo-recolhe > .cu-secao')?.classList.contains('fechada') === !a, abrir, { timeout: 3000 });
+  await p.waitForTimeout(500);
+}
+
 /**
- * #371: a linha do tempo da revisão aparece sempre. No computador, aberta logo embaixo do estado, à vista na lateral; no
- * celular, a seção que recolhe do card aberto (a `Secao`), fechada, com o último evento, e o clique abre a lista.
+ * #371: a linha do tempo da revisão aparece sempre. #414: começa recolhida (no computador e no celular), só o rótulo e a
+ * contagem; um toque abre (a linha do tempo inteira, com o Etapa · Data e a faixa), e a escolha fica lembrada: ao
+ * voltar ao roteiro, ela está como foi deixada. Sai aberta, para o resto conferir os eventos.
  */
 async function conferirOTempo(p, onde, celular, nome) {
   const info = p.locator('.info-da-revisao');
+  await recolhida(p, onde);
+  await info.scrollIntoViewIfNeeded();
+  await capturar(p, `20-tempo-${nome}`, { clip: await info.boundingBox() });
+  await alternarOTempo(p, true);
+  assert.equal(await info.locator('.ir-tempo-recolhe > .cu-secao > .cu-rotulo').isVisible(), false, `${onde}: aberta, um rótulo só (o da linha do tempo)`);
+  assert.ok(await info.locator('.lt-agrupar').isVisible(), `${onde}: aberta, o Etapa · Data`);
+  // lembrada: de volta ao roteiro, aberta; fechada, de volta, fechada
+  for (const aberta of [true, false]) {
+    await p.waitForTimeout(400);
+    await p.reload();
+    await p.locator('.info-da-revisao .ir-tempo-recolhe > .cu-secao').waitFor({ timeout: 30000 });
+    assert.equal(await info.locator('.ir-tempo-recolhe > .cu-secao.fechada').count(), aberta ? 0 : 1, `${onde}: lembrada ${aberta ? 'aberta' : 'recolhida'}`);
+    if (aberta) await alternarOTempo(p, false);
+    else await recolhida(p, `${onde}, de volta`);
+  }
+  await alternarOTempo(p, true);
   if (!celular) {
-    // #403: no computador, abre aberta (e recolhe também)
-    assert.equal(await info.locator('.ir-status + .ir-tempo-recolhe .cu-secao:not(.fechada)').count(), 1, `${onde}: o estado no topo e a linha do tempo embaixo, aberta`);
     const dentro = await p.evaluate(() => {
       const l = document.querySelector('.info-da-revisao .lt-grupos').getBoundingClientRect();
       const lado = document.querySelector('aside.lado').getBoundingClientRect();
@@ -160,23 +204,30 @@ async function conferirOTempo(p, onde, celular, nome) {
     const neutras = await info.locator('.lt-grupos .lt-quem > .cu-bolinha.neutra').count();
     assert.ok(neutras >= 1, `${onde}: os só com o nome, na bolinha neutra (${neutras})`);
     assert.equal(await info.locator('.lt-grupos .lt-item[data-card$="|Caio Reis marcou QRCODES DO REALITY"] .lt-nome').count(), 1, `${onde}: o nome de quem marcou`);
-    await capturar(p, `20-tempo-${nome}`, { clip: await info.boundingBox() });
-    return;
   }
-  const secao = info.locator('.cu-secao[data-secao="tempo-da-revisao"]');
-  assert.equal(await secao.count(), 1, `${onde}: a seção que recolhe`);
-  assert.equal(await secao.evaluate((e) => e.classList.contains('fechada')), true, `${onde}: fechada no celular`);
-  const resumo = secao.locator('.cu-resumo .cu-tempo-item.ultimo');
-  assert.equal(await resumo.count(), 1, `${onde}: fechada, o último evento`);
-  assert.match(await resumo.innerText(), /hoje/, `${onde}: o último evento, de hoje`);
+  assert.ok((await info.locator('.lt-grupos .cu-tempo-item').count()) >= 10, `${onde}: aberta, a lista toda`);
   await info.scrollIntoViewIfNeeded();
-  await capturar(p, `20-tempo-${nome}`, { clip: await info.boundingBox() });
-  await secao.locator('.cu-rotulo button').click();
-  await p.waitForFunction(() => !document.querySelector('.info-da-revisao .cu-secao').classList.contains('fechada'), null, { timeout: 3000 });
-  await p.waitForTimeout(500);
-  assert.ok((await secao.locator('.cu-tempo-lista .cu-tempo-item').count()) >= 10, `${onde}: aberta, a lista toda`);
   await capturar(p, `21-tempo-aberto-${nome}`, { clip: await info.boundingBox() });
 }
+
+/** #414: a claquete inteira: o contorno (o anel de 1 px fora da caixa) e os cantos, sem nenhum ancestral que corta. */
+const claqueteCortada = (p) =>
+  p.evaluate(() => {
+    const el = document.querySelector('.claquete');
+    const r = el.getBoundingClientRect();
+    const fora = [];
+    for (let a = el.parentElement; a && a !== document.documentElement; a = a.parentElement) {
+      const cs = getComputedStyle(a);
+      if (cs.overflowY === 'visible' && cs.overflowX === 'visible' && cs.overflow !== 'clip') continue;
+      const c = a.getBoundingClientRect();
+      const esq = c.left + a.clientLeft;
+      const topo = c.top + a.clientTop - a.scrollTop;
+      const dir = esq + Math.max(a.clientWidth, a.scrollWidth);
+      const base = topo + Math.max(a.clientHeight, a.scrollHeight);
+      if (r.left - 1 < esq - 0.5 || r.top - 1 < topo - 0.5 || r.right + 1 > dir + 0.5 || r.bottom + 1 > base + 0.5) fora.push(`${a.tagName.toLowerCase()}.${a.className}: claquete ${Math.round(r.left)},${Math.round(r.top)}–${Math.round(r.right)},${Math.round(r.bottom)} em ${Math.round(esq)},${Math.round(topo)}–${Math.round(dir)},${Math.round(base)}`);
+    }
+    return fora;
+  });
 
 /** #403: com CAPTURAS, a linha do tempo da revisão na visão do editor (a mesma peça; o card pede as duas visões). */
 async function oTempoDoEditor(navegador, s, { tema, celular }) {
@@ -188,7 +239,8 @@ async function oTempoDoEditor(navegador, s, { tema, celular }) {
   const { ctx, p } = await abrir(navegador, s, { tema, celular, id: `${ID}-${nome}`, email: EDU });
   const info = p.locator('.info-da-revisao');
   await info.locator('.cu-secao[data-secao="tempo-da-revisao"]').waitFor({ timeout: 15000 });
-  if (celular) await info.locator('.cu-rotulo button').first().click();
+  // #414: começa recolhida (a preferência do Edu): abre
+  if (await info.locator('.ir-tempo-recolhe > .cu-secao.fechada').count()) await alternarOTempo(p, true);
   await info.locator('.lt-grupos .lt-item').first().waitFor({ timeout: 15000 });
   await p.waitForTimeout(500);
   await info.scrollIntoViewIfNeeded();
@@ -204,6 +256,7 @@ async function semProducao(navegador, s, { tema, celular }) {
   const meta = { claquete: 'OUTRA CHAMADA 3/12', titulo: 'Outra', programa: '', tipoPrograma: 'outro', dataExibicao: hoje, capitulo: null, edicao: '', praca: 'G5', redator: 'Bia Nunes', editor: 'Eva Manhã', locutor: '', selo: '', duracaoAlvoSeg: null, duracaoModo: 'fechar', layout: 'padrao', status: 'rascunho' };
   const r = await fetch(`${s.api}/roteiros/${id}`, { method: 'PUT', headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': LIA }, body: JSON.stringify({ roteiro: { id, meta, doc: DOC, revisao: 1, criadoEm: new Date().toISOString(), atualizadoEm: new Date().toISOString() }, nArtes: 9 }) });
   assert.ok(r.ok, `o roteiro sem card: ${r.status}`);
+  await recolherOTempo(s);
   const ctx = await navegador.newContext({
     ...(celular ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : { viewport: { width: 1440, height: 900 }, deviceScaleFactor: CAPTURAS ? 2 : 1 }),
     colorScheme: tema === 'escuro' ? 'dark' : 'light',
@@ -219,9 +272,8 @@ async function semProducao(navegador, s, { tema, celular }) {
   await info.locator('.cu-tempo-item', { hasText: 'criou o texto' }).first().waitFor({ state: 'attached', timeout: 15000 });
   const frases = await info.locator('.cu-tempo-lista .cu-tempo-texto').allInnerTexts().catch(() => []);
   assert.ok((await info.locator('.cu-tempo-lista .cu-tempo-item', { hasText: 'chegou' }).count()) === 1, `${onde}: o "chegou" (${frases.join(' | ')})`);
-  if (celular) {
-    assert.equal(await info.locator('.cu-secao.fechada .cu-resumo .cu-tempo-item.ultimo').count(), 1, `${onde}: fechada, o último evento`);
-  } else assert.equal(await info.locator('.ir-status + .ir-tempo-recolhe .cu-secao:not(.fechada)').count(), 1, `${onde}: aberta`);
+  // #414: recolhida, como com a Produção
+  await recolhida(p, onde);
   await info.scrollIntoViewIfNeeded();
   await capturar(p, `22-tempo-sem-producao-${nome}`, { clip: await info.boundingBox() });
   await ctx.close();
@@ -281,6 +333,7 @@ async function naRevisao(navegador, s, { tema, celular }) {
   const nome = `${celular ? 'celular' : 'computador'}-${tema}`;
   const id = `${ID}-${nome}`;
   await roteiroNovo(s, id);
+  await recolherOTempo(s);
   const { ctx, p, erros } = await abrir(navegador, s, { tema, celular, id });
   const lado = celular ? p.locator('.mesa') : p.locator('aside.lado');
   await capturar(p, `01-revisao-${nome}`);
@@ -374,6 +427,21 @@ async function naRevisao(navegador, s, { tema, celular }) {
 
   // 3. a coluna sem barra quando cabe, e nenhuma barra por cima de canto
   assert.deepEqual(await barraNosCantos(p), [], `${onde}: nenhuma barra por cima de canto arredondado`);
+
+  // 12. #414: a claquete inteira, no alto da coluna; e a barra da coluna discreta: transparente sem o mouse em cima
+  if (!celular) await p.locator('aside.lado').evaluate((l) => l.scrollTo(0, 0));
+  else await p.evaluate(() => scrollTo(0, 0));
+  await p.waitForTimeout(300);
+  assert.deepEqual(await claqueteCortada(p), [], `${onde}: a claquete inteira, com o contorno e os cantos`);
+  if (!celular) {
+    const corDaBarra = () => p.locator('aside.lado').evaluate((l) => getComputedStyle(l).scrollbarColor);
+    await p.mouse.move(5, 5);
+    await p.locator('.texto').first().focus().catch(() => {});
+    await p.evaluate(() => document.activeElement?.blur());
+    assert.match(await corDaBarra(), /^(transparent|rgba\(0, 0, 0, 0\)) (transparent|rgba\(0, 0, 0, 0\))$/, `${onde}: a barra da coluna transparente sem o mouse`);
+    await p.locator('aside.lado').hover();
+    assert.doesNotMatch(await corDaBarra(), /^(transparent|rgba\(0, 0, 0, 0\)) /, `${onde}: com o mouse em cima, a barra aparece`);
+  }
 
   // 7. a praça no seletor compacto, pelo teclado; o "+ cadastrar" no BotaoDeIncluir
   const praca = claquete.locator('.praca-c');

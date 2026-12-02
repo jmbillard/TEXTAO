@@ -127,6 +127,7 @@ import { caminhosDigitados, lerAjusteDosCaminhos, pastasDaAtracao, raizesDasPast
 import { CHAVE_DA_VISAO, recusaDaVisao } from '../src/modelo/visoesDasProducoes.ts';
 import { CHAVE_DO_GANTT, recusaDoGantt } from '../src/modelo/ganttDaCampanha.ts';
 import { CHAVE_DO_AGRUPAMENTO_DO_TEMPO, recusaDoAgrupamentoDoTempo } from '../src/modelo/gruposDaLinhaDoTempo.ts';
+import { CHAVE_DO_TEMPO_DA_REVISAO, recusaDoTempoDaRevisao } from '../src/modelo/tempoDaRevisao.ts';
 import { CHAVE_DA_FOLHA, recusaDaFolha } from '../src/modelo/folhaDoRoteiro.ts';
 import { CHAVE_DA_TEXTURA, recusaDaTextura } from '../src/modelo/texturaDoPapel.ts';
 import { CHAVE_DO_ESTILO, recusaDoEstilo } from '../src/modelo/estiloVisual.ts';
@@ -5793,6 +5794,12 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         if (chave === CHAVE_DO_AGRUPAMENTO_DO_TEMPO) {
           // o agrupamento da linha do tempo (#403), de todo mundo: { 'card.tempo.agrupar': etapa | data }
           const recusa = recusaDoAgrupamentoDoTempo(valor);
+          if (recusa) return json(res, 400, { erro: recusa });
+          continue;
+        }
+        if (chave === CHAVE_DO_TEMPO_DA_REVISAO) {
+          // a linha do tempo da lateral da revisão aberta (#414), de todo mundo: { 'revisao.tempo.aberta': true | false }
+          const recusa = recusaDoTempoDaRevisao(valor);
           if (recusa) return json(res, 400, { erro: recusa });
           continue;
         }

@@ -93,10 +93,11 @@ async function naRevisao(navegador, s, { tema, celular }) {
   const { ctx, p, erros } = await abrir(navegador, s, id, { tema, celular });
 
   // 1. as versões na linha do tempo da lateral; nada de relógio nem de balão
-  // #371: no celular, a linha do tempo recolhe como a do card: abre para ver as versões
-  if (celular) {
-    await p.locator('.info-da-revisao .cu-secao.fechada .cu-rotulo button').click();
-    await p.locator('.info-da-revisao .cu-secao:not(.fechada)').waitFor({ timeout: 3000 });
+  // #414: a linha do tempo da revisão começa recolhida (e lembra a escolha): abre para ver as versões
+  await p.locator('.info-da-revisao .ir-tempo-recolhe > .cu-secao').waitFor({ timeout: 15000 });
+  if (await p.locator('.info-da-revisao .ir-tempo-recolhe > .cu-secao.fechada').count()) {
+    await p.locator('.info-da-revisao .ir-tempo-recolhe > .cu-secao.fechada > .cu-rotulo h3 button').click();
+    await p.locator('.info-da-revisao .ir-tempo-recolhe > .cu-secao:not(.fechada)').waitFor({ timeout: 3000 });
   }
   // #403: a linha do tempo nova (os grupos; as versões antes do card ficam em "Na revisão"); a frase inteira no data-card
   const tempo = p.locator('.info-da-revisao .lt-grupos');

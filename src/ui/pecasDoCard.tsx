@@ -433,69 +433,44 @@ export function ArtesForaDoCard({ fora, noCard, semArtes }: { fora: ArtesForaDoC
 }
 
 /**
- * As artes que saíram do texto do roteiro (#255): continuam no card até alguém confirmar. Cada uma pergunta "tirar do
- * card" (o apagar das artes, com o desfazer de sempre) ou "manter" (não pergunta mais). A mesma peça na revisão e no
- * card aberto; sem quem possa mexer, só avisa. #347: com `emDuvida`, a arte do texto mudada que não casou sozinha com
- * nenhuma do card pergunta "qual arte é esta?" no mesmo lugar, com a `EscolhaNoBalao` (a escolha que age e não guarda).
+ * A pergunta "qual arte é esta?" (#347): a arte do texto mudada que não casou sozinha com nenhuma do card, no fundo
+ * tingido, com a `EscolhaNoBalao` (a escolha que age e não guarda). A mesma peça na revisão e no card aberto; sem quem
+ * possa mexer, só avisa. #414: a arte que saiu do texto não pergunta mais nada (fica no card, sem marca; antes, o
+ * "tirar do card / manter" do #255, nesta mesma lista).
  */
-export function ForaDoTexto({
-  artes,
-  tirar,
-  manter,
-  emDuvida = [],
+export function ArtesEmDuvida({
+  emDuvida,
   apontar,
 }: {
-  artes: readonly string[];
-  tirar?: (nome: string) => void;
-  manter?: (nome: string) => void;
-  /** #347: as artes do texto mudadas que não casaram sozinhas com nenhuma do card: a pergunta "qual arte é esta?" */
-  emDuvida?: readonly ArteEmDuvida[];
-  /** #347: a arte do card que é a do texto (quem pode mexer); sem ela, a pergunta só avisa */
+  /** as artes do texto mudadas que não casaram sozinhas com nenhuma do card */
+  emDuvida: readonly ArteEmDuvida[];
+  /** a arte do card que é a do texto (quem pode mexer); sem ela, a pergunta só avisa */
   apontar?: (duvida: ArteEmDuvida, arte: string) => void;
 }) {
   // a pergunta respondida fecha a vaga (#261); a lista fica montada para a última fechar a dela (vazia, some pelo CSS)
-  const itens = [...artes.map((nome) => ({ chave: `fora:${nome}`, nome, duvida: null as ArteEmDuvida | null })), ...emDuvida.map((d) => ({ chave: `duvida:${d.texto}`, nome: d.texto, duvida: d as ArteEmDuvida | null }))];
   return (
     <ul className="cu-fora-do-texto" aria-label="O texto do roteiro e o card">
-      <Vagas como="li" itens={itens} chave={(i) => i.chave}>
-        {({ nome, duvida }) =>
-          duvida ? (
-            <div className="cu-fora-item">
-              <span>
-                <b>{nome}</b> no texto{duvida.antes ? `, antes ${duvida.antes}` : ''}
-              </span>
-              {apontar ? (
-                <EscolhaNoBalao
-                  rotulo={`Qual arte do card é ${nome}?`}
-                  titulo="Qual arte é esta?"
-                  valor=""
-                  fixo
-                  vazio="qual arte é esta?"
-                  opcoes={duvida.opcoes.map((o) => ({ id: o, nome: o }))}
-                  escolher={(arte) => apontar(duvida, arte)}
-                />
-              ) : (
-                <span className="cu-fora-pergunta">qual arte é esta?</span>
-              )}
-            </div>
-          ) : (
-            <div className="cu-fora-item">
-              <span>
-                <b>{nome}</b> saiu do texto
-              </span>
-              {tirar && (
-                <button type="button" className="botao-texto" onClick={() => tirar(nome)}>
-                  tirar do card
-                </button>
-              )}
-              {manter && (
-                <button type="button" className="botao-texto" onClick={() => manter(nome)}>
-                  manter
-                </button>
-              )}
-            </div>
-          )
-        }
+      <Vagas como="li" itens={emDuvida} chave={(d) => `duvida:${d.texto}`}>
+        {(duvida) => (
+          <div className="cu-fora-item">
+            <span>
+              <b>{duvida.texto}</b> no texto{duvida.antes ? `, antes ${duvida.antes}` : ''}
+            </span>
+            {apontar ? (
+              <EscolhaNoBalao
+                rotulo={`Qual arte do card é ${duvida.texto}?`}
+                titulo="Qual arte é esta?"
+                valor=""
+                fixo
+                vazio="qual arte é esta?"
+                opcoes={duvida.opcoes.map((o) => ({ id: o, nome: o }))}
+                escolher={(arte) => apontar(duvida, arte)}
+              />
+            ) : (
+              <span className="cu-fora-pergunta">qual arte é esta?</span>
+            )}
+          </div>
+        )}
       </Vagas>
     </ul>
   );

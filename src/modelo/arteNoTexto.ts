@@ -81,9 +81,6 @@ export function reescreverArtes<D extends No>(doc: D, renomear: readonly Renomei
     texto da revisão (src/editor/artesMudadas.ts), que é montada à mão com os mesmos. */
 export const TEXTO_DO_MUDOU = 'mudou';
 export const CLASSE_DO_MUDOU = 'prod-mudou';
-/** #372: o texto e a classe da etiqueta "fora do texto" (a `EtiquetaForaDoTexto`), a arte do pedido que não está no texto. */
-export const TEXTO_FORA_DO_TEXTO = 'fora do texto';
-export const CLASSE_FORA_DO_TEXTO = 'prod-fora-do-texto';
 
 /** A marca da arte que mudou no Trello ou no card (#340), como as telas mostram. */
 export interface MarcaDaArte {

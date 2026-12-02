@@ -25,6 +25,7 @@ import type { EventoDaLinha, ProducaoDaLinha } from '../modelo/linhaDoTempo';
 import type { Versao as VersaoDaChamada } from '../modelo/pauta';
 import { CHAVE_DO_CODIGO_DAS_VERSOES, mostraOCodigoDasVersoes, type VersoesDaChamada } from '../modelo/versoesDoRoteiro';
 import { CHAVE_DA_LISTA_DE_ARTES, listaDeArtesRecolhida } from '../modelo/listaDeArtes';
+import { CHAVE_DO_TEMPO_DA_REVISAO, tempoDaRevisaoAbertoDe } from '../modelo/tempoDaRevisao';
 import { CHAVE_DA_COLUNA, colunaRecolhida, paginasQueVe } from '../modelo/paginasDaConfiguracao';
 import { registrarCores } from './colaboracao';
 import { comExemplo, ehDoTour } from '../tour/exemplo';
@@ -1318,6 +1319,16 @@ export async function lembrarArtesRecolhidas(recolhida: boolean): Promise<boolea
   return guardarEAvisar(CHAVE_DA_LISTA_DE_ARTES, recolhida);
 }
 
+/** A linha do tempo da lateral da revisão aberta (#414); sem escolha, recolhida. */
+export const tempoDaRevisaoAberto = (): boolean => tempoDaRevisaoAbertoDe(preferencias());
+
+/** A pessoa abriu ou recolheu a linha do tempo da revisão: vale na hora, e o servidor guarda, por pessoa, para qualquer
+    aparelho. Devolve se ficou guardada. */
+export async function lembrarTempoDaRevisao(aberto: boolean): Promise<boolean> {
+  if (tempoDaRevisaoAberto() === aberto) return true;
+  return guardarEAvisar(CHAVE_DO_TEMPO_DA_REVISAO, aberto);
+}
+
 /** "Meus roteiros" do Redator ou do Editor: os roteiros em que a pessoa é o redator (ou o editor), pelo nome do
     cadastro ligado ao e-mail dela; `nome` vazio quando o e-mail não está em nenhum cadastro da área. */
 export interface MeusRoteiros {
@@ -2039,7 +2050,7 @@ export interface ProducaoAberta extends LinhaDoTempo {
   trello: string | null;
   /** #160: as artes como a janela do After mostra (a de vários tipos é uma só), com o fogo (o do Roteiro ou, sem ele, o da Produção, #174) */
   artesDoCard?: ArteDoCard[];
-  /** #255: as artes que saíram do texto do roteiro e esperam a confirmação para sair do card */
+  /** #255: as artes que saíram do texto do roteiro e ainda estão no card (#414: a tela não pergunta mais nem marca) */
   foraDoTexto?: string[];
   /** #347: as artes do texto mudadas que não casaram sozinhas com nenhuma do card: "qual arte é esta?" */
   artesEmDuvida?: ArteEmDuvida[];
@@ -2124,7 +2135,7 @@ export interface ArteDoCard {
   fogo: 1 | 2 | 3;
   /** #340: a arte mudou no Trello (ou no card) e reescreveu o roteiro, e ninguém abriu o roteiro ainda */
   mudou?: MarcaDaArteMudada;
-  /** #372: a arte do pedido que não está no texto do roteiro ligado (a incluída pelo "+ arte"): a etiqueta "fora do texto" */
+  /** #372: a arte do pedido que não está no texto do roteiro ligado (a incluída pelo "+ arte"); #414: sem marca na tela */
   soNoCard?: boolean;
 }
 /** A marca da arte que mudou no Trello ou no card (#340): de onde, quem (o nome; null quando a fonte não diz), quando e
@@ -2312,8 +2323,6 @@ export const mudarCampanhaDaProducao = (producao: string, campanha: string, liga
 /** Criar uma campanha e ligar a Produção a ela (#178); o nome que já existe liga a que existe. */
 export const novaCampanhaNaProducao = (producao: string, nome: string) => noCardAberto('campanha', { producao, nova: nome }) as Promise<RespostaDoCardAberto & { feito: { campanha?: CampanhaDoCard; criada?: boolean } }>;
 /** Incluir uma alteração (#234): o checklist recebe "ALTERAÇÃO: " na frente; o Trello que falha traz o aviso. */
-/** A arte que saiu do texto do roteiro fica no card (#255, o "manter"): não pergunta mais. */
-export const manterForaDoTexto = (producao: string, arte: string) => noCardAberto('fora-do-texto', { producao, arte });
 /** A arte do texto mudada que o card pergunta "qual arte é esta?" (#347): o nome no texto, o de antes e as do card. */
 export interface ArteEmDuvida {
   texto: string;

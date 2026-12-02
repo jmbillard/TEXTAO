@@ -3,7 +3,6 @@ import { useAoMudar } from './aoVivo';
 import { apelidoDaClaquete, apelidoDaProducao, useApelidos } from '../dados/apelidos';
 import type { AlvoDoApelido } from '../dados/armazenamento';
 import { podeMexerNaArte } from '../modelo/papeis';
-import { chaveDeArte } from '../modelo/diferencas';
 import { CaminhosDoCard } from './CaminhosDaArte';
 import {
   funcaoDeQuemUsa,
@@ -11,7 +10,6 @@ import {
   lembrarSecaoDoCard,
   lerProducaoAberta,
   marcarCardAberto,
-  manterForaDoTexto,
   apontarArteEmDuvida,
   renomearArteDaProducao,
   mudarArteDaProducao,
@@ -64,7 +62,7 @@ import { Vagas } from './vagas';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { BolinhaDeEstado, BotaoDeIncluir, BotaoDoTrello, BotaoQueSeExpande, Interruptor, RelativoAMao, tracoDe, Vazio } from './pecas';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
-import { ArtesForaDoCard, ComPosterDoFilme, ForaDoTexto, ListaDeAlteracoes, MaisArte, PessoaNoCard, TituloDoCard, type PessoaDoCard } from './pecasDoCard';
+import { ArtesEmDuvida, ArtesForaDoCard, ComPosterDoFilme, ListaDeAlteracoes, MaisArte, PessoaNoCard, TituloDoCard, type PessoaDoCard } from './pecasDoCard';
 import { GrifoDaPrioridade } from './GrifoDaPrioridade';
 import { EtiquetasDoCard, type EtiquetaComTom } from './Etiquetas';
 import { automaticasDaArte, automaticasDaEdicao, etiquetaComparavel } from '../modelo/etiquetas';
@@ -785,14 +783,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
         ) : null}
         {/* #391: as artes do texto que ficaram fora do card (sem arte do pedido, o resumo no lugar do "sem a lista") */}
         {lida && <ArtesForaDoCard fora={lida.roteiro?.artesDoTexto} noCard={todasAsArtes} semArtes={!artes.length && !apagada} />}
-        {/* #255: a arte apagada do texto pede confirmação antes de sair do card */}
-        <ForaDoTexto
-          artes={lida?.foraDoTexto ?? []}
-          emDuvida={lida?.artesEmDuvida ?? []}
-          apontar={podeNoCard ? (d, arte) => apontar(d, arte) : undefined}
-          tirar={podeNoCard ? (nome) => { const a = artes.find((x) => chaveDeArte(x.nome) === chaveDeArte(nome)); if (a) apagar(a); } : undefined}
-          manter={podeNoCard ? (nome) => void agir('manteve a arte', () => manterForaDoTexto(card.id, nome), (l) => ({ ...l, foraDoTexto: (l.foraDoTexto ?? []).filter((x) => x !== nome) })) : undefined}
-        />
+        {/* #347: "qual arte é esta?"; #414: a arte que saiu do texto fica no card, sem marca e sem pergunta */}
+        <ArtesEmDuvida emDuvida={lida?.artesEmDuvida ?? []} apontar={podeNoCard ? (d, arte) => apontar(d, arte) : undefined} />
         {podeNoCard && daArte && <MaisArte incluir={incluir} />}
       </Secao>
     ),

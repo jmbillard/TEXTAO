@@ -728,8 +728,8 @@ _Evitar_: direito, acesso (sozinho); "Pauta e escala" (são dois temas)
 **Designer do card**:
 Quem está entre os designers de uma Produção (pelo nome do cadastro de designer ligado ao e-mail). Regra geral (#395):
 **o designer do card mexe em tudo o que é do card**, mesmo sem a permissão de atribuir arte e fora das praças dele: as
-artes e as alterações (marcar, renomear, incluir, apagar e devolver, o fogo, a nota), o "qual arte é esta?", a arte que
-saiu do texto (tirar ou manter), a atração ligada, a etapa (pegar, voltar, entregar e o desfazer), o Status (as
+artes e as alterações (marcar, renomear, incluir, apagar e devolver, o fogo, a nota), o "qual arte é esta?", a atração
+ligada, a etapa (pegar, voltar, entregar e o desfazer), o Status (as
 etiquetas da arte), os anexos, os caminhos e a descrição, no card aberto e na lateral da revisão. O que não é só do
 card continua com quem tem a permissão: os designers do card, o prazo, a prioridade, as campanhas e apagar o card. O
 servidor confere em cada rota.
@@ -1485,11 +1485,14 @@ _Evitar_: sincronização, atualização das artes
 **Arte fora do texto** (#372):
 A arte que a equipe de arte produz sem estar no texto do roteiro (um QR Code para um site, uma
 proposta da arte), incluída pelo **"+ arte"** da lista da revisão (a mesma peça e o mesmo caminho do "+ arte" do card).
-É arte do pedido: vai ao checklist do Trello e à coluna das artes do Teable, e não é alteração. Leva a etiqueta **"fora do
-texto"** na lista da revisão e no card (também a incluída pelo card): é a arte do card que nenhuma arte do texto acha
-pela regra que acha a arte do card (o nome, o que ela já teve, a claramente mais parecida). Não some na releitura nem
-no reenvio e não pergunta "saiu do texto" (só sai do texto o que esteve nele); marcada no texto, a etiqueta sai. Na
-revisão sem Produção, fica guardada no roteiro e vai junto no envio que cria o card. Inclui quem inclui no card.
+É arte do pedido: vai ao checklist do Trello e à coluna das artes do Teable, e não é alteração. É a arte do card que
+nenhuma arte do texto acha pela regra que acha a arte do card (o nome, o que ela já teve, a claramente mais parecida).
+Não some na releitura nem no reenvio. Na revisão sem Produção, fica guardada no roteiro e vai junto no envio que cria o
+card. Inclui quem inclui no card. **Na tela, não leva marca** (#414): aparece como as outras, sem etiqueta e sem
+riscado, na lista da revisão e no card.
+**A arte que saiu do texto** (#255, #414): a arte do pedido cuja marca o redator tirou do texto continua no card, sem
+marca, sem riscado e sem pergunta ("tirar do card / manter" saiu da tela); o designer tira se quiser, como qualquer arte.
+O servidor ainda sabe quais são (`foraDoTexto` da Produção aberta), mas a tela não mostra.
 _Evitar_: arte só no card, arte extra
 
 **Acerto do texto** (#337, #345, #367):

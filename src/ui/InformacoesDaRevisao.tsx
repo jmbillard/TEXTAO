@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useAoMudar } from './aoVivo';
-import { apontarArteEmDuvida, armazenamento, escreverNotaDaAlteracao, funcaoDeQuemUsa, incluirAlteracao, lerCardSemProducao, manterForaDoTexto, lerCaminhosDoRoteiro, lerProducaoAberta, lerProducoesDoRoteiro, mudarArteDaProducao, pode, renomearArteDaProducao, type ArteDoCard, type ArteEmDuvida, type ArteMudada, type CardSemProducao, type MarcaDaArteMudada, type ProducaoAberta as Lida, type RespostaDoCardAberto } from '../dados/armazenamento';
+import { apontarArteEmDuvida, armazenamento, assinarPreferencias, escreverNotaDaAlteracao, funcaoDeQuemUsa, incluirAlteracao, lembrarTempoDaRevisao, lerCardSemProducao, lerCaminhosDoRoteiro, lerProducaoAberta, lerProducoesDoRoteiro, mudarArteDaProducao, pode, renomearArteDaProducao, type ArteDoCard, type ArteEmDuvida, type ArteMudada, type CardSemProducao, type MarcaDaArteMudada, type ProducaoAberta as Lida, type RespostaDoCardAberto, tempoDaRevisaoAberto } from '../dados/armazenamento';
 import { comOPrefixo, contaAsProntas, contaDasProntas, semOPrefixo, separarAsAlteracoes } from '../modelo/alteracoes';
 import { linhaDoTempoDaRevisao } from '../modelo/linhaDoTempo';
 import { podeMexerNaArte } from '../modelo/papeis';
@@ -10,12 +10,13 @@ import { ROTULO_DA_COLUNA } from '../modelo/producoesPorPraca';
 import { CaixinhaDoDesfazer } from './desfazer';
 import { BolinhaDeEstado, Vazio } from './pecas';
 import { tituloDoTexto, type ArtesForaDoCard as ArtesForaDoCardDoTexto } from '../modelo/exportar';
-import { ArtesForaDoCard, ForaDoTexto, ListaDeAlteracoes, MaisArte, PessoaNoCard, type PessoaDoCard } from './pecasDoCard';
+import { ArtesForaDoCard, ArtesEmDuvida, ListaDeAlteracoes, MaisArte, PessoaNoCard, type PessoaDoCard } from './pecasDoCard';
 import { LinhaDoTempoDoCard, type ItemDoTempoComAcoes } from './LinhaDoTempoDoCard';
 import { ArteDaProducao, ListaDasArtes, SO_NO_CARD } from './ArteDaProducao';
 import { CaminhosDaArte, CaminhosDoCard } from './CaminhosDaArte';
 import type { CaminhosDaArte as CaminhosRegistrados } from '../modelo/caminhosDaArte';
 import { CartaoQueRecolhe } from './ArtesQueRecolhem';
+import { Secao } from './ProducaoAberta';
 import { Vagas } from './vagas';
 import './lateralDoRoteiro.css';
 import { useDesdeDaMarca } from './riscos';
@@ -124,12 +125,20 @@ const pessoaDe = (lida: Lida | null, nome: string, papel: string): PessoaDoCard 
 /**
  * O andamento da Produção na lateral (#240, #343): o estado no topo ("Produzindo · no Trello") e, embaixo, a linha do
  * tempo do card, a mesma peça do card aberto (`LinhaDoTempoDoCard`, #403), com as versões do texto e o "chegou" (#345,
- * #371) e a etapa "Na revisão" para o que veio antes do card. Antes do card, o estado "Na revisão". #403: recolhe em
- * todo aparelho; no computador, abre aberta, e no celular (`recolhe`), recolhida.
+ * #371) e a etapa "Na revisão" para o que veio antes do card. Antes do card, o estado "Na revisão". #414: começa
+ * recolhida em todo aparelho, só com o rótulo e a contagem (sem o último evento, os filtros e o Etapa · Data); um toque
+ * abre, e a escolha fica lembrada por pessoa (`revisao.tempo.aberta`). A `LinhaDoTempoDoCard` vai inteira, aberta,
+ * dentro da `Secao` que recolhe (a do card): aberta, o rótulo dela é o da linha do tempo, e fechá-lo recolhe a seção.
  */
-export function InformacoesDaRevisao({ producao, chegou, doTexto = [], recolhe = false }: { producao: ProducaoDoRoteiro; /** quando o roteiro chegou */ chegou: string; /** #345: as versões guardadas do texto, com o "ver" e o "restaurar", na mesma linha do tempo */ doTexto?: readonly ItemDoTempoComAcoes[]; /** #371: no celular, começa recolhida */ recolhe?: boolean }) {
+export function InformacoesDaRevisao({ producao, chegou, doTexto = [] }: { producao: ProducaoDoRoteiro; /** quando o roteiro chegou */ chegou: string; /** #345: as versões guardadas do texto, com o "ver" e o "restaurar", na mesma linha do tempo */ doTexto?: readonly ItemDoTempoComAcoes[] }) {
   const { lida } = producao;
-  const [aberta, setAberta] = useState(!recolhe);
+  const aberta = useSyncExternalStore(assinarPreferencias, tempoDaRevisaoAberto, tempoDaRevisaoAberto);
+  // o rótulo que fica à vista muda (o da seção recolhida, o da linha do tempo aberta): o foco vai junto
+  const alternar = () => {
+    void lembrarTempoDaRevisao(!aberta);
+    const foco = document.activeElement?.closest('.ir-tempo-recolhe') ? `cu-rotulo-${aberta ? ID_DO_TEMPO : ID_DA_LINHA}` : null;
+    if (foco) requestAnimationFrame(() => document.getElementById(foco)?.focus());
+  };
   const etapa = lida?.card?.etapa ?? null;
   const itens: ItemDoTempoComAcoes[] = linhaDoTempoDaRevisao({ eventos: lida?.producao ? lida.eventos : null, chegou, doTexto, etapaAtual: etapa });
 
@@ -141,11 +150,17 @@ export function InformacoesDaRevisao({ producao, chegou, doTexto = [], recolhe =
         <span className="ir-onde">{etapa ? 'no Trello' : 'ainda sem card'}</span>
       </div>
       <div className="cu-tempo ir-tempo-recolhe">
-        <LinhaDoTempoDoCard id="tempo-da-revisao" itens={itens} aberta={aberta} alternar={() => setAberta((a) => !a)} pessoa={(n) => pessoaDe(lida, n, '')} />
+        <Secao id={ID_DO_TEMPO} titulo="Linha do tempo" aberta={aberta} alternar={alternar} extra={itens.length ? <span className="lt-extra"><span className="lt-conta">{itens.length}</span></span> : undefined}>
+          <LinhaDoTempoDoCard id={ID_DA_LINHA} itens={itens} aberta alternar={alternar} pessoa={(n) => pessoaDe(lida, n, '')} />
+        </Secao>
       </div>
     </section>
   );
 }
+
+/** #414: a seção que recolhe (o rótulo e a contagem, recolhida) e a linha do tempo dentro dela. */
+const ID_DO_TEMPO = 'tempo-da-revisao';
+const ID_DA_LINHA = 'tempo-da-revisao-linha';
 
 /**
  * As pessoas do roteiro (#240), dentro da claquete (#343), junto do locutor, do selo e do tempo: o redator (com o palpite
@@ -268,22 +283,6 @@ export function ArtesDaRevisao({ producao, semProducao, recolhida, alternar, doT
       (d) => (desfazendo ? [...d, duvida] : d.filter((x) => x.texto !== duvida.texto)),
     );
   };
-  // #255: a arte que saiu do texto sai do card (o apagar, com o desfazer) ou fica ("manter")
-  const tirar = (nome: string) => {
-    const a = todas.find((x) => chaveDeArte(x.nome) === chaveDeArte(nome));
-    if (!a) return;
-    const lugar = todas.indexOf(a);
-    setDesfazivel({
-      texto: <>Tirou do card: <b>{a.nome}</b></>,
-      desfazer: () => {
-        setDesfazivel(null);
-        void agir('devolveu a arte', () => mudarArteDaProducao(card.id, a.nome, 'voltar'), (l) => [...l.slice(0, lugar), a, ...l.slice(lugar)]);
-      },
-      vez: Date.now(),
-    });
-    void agir('tirou a arte', () => mudarArteDaProducao(card.id, a.nome, 'apagar'), (l) => l.filter((x) => x.nome !== a.nome));
-  };
-  const manter = (nome: string) => void agir('manteve a arte', () => manterForaDoTexto(card.id, nome) as Promise<RespostaDoCardAberto>, (l) => l);
   const escreverNota = (a: ArteDoCard) => async (texto: string) => {
     const r = await escreverNotaDaAlteracao(card.id, a.nome, texto);
     if (r.aberta) setLida(r.aberta);
@@ -336,8 +335,9 @@ export function ArtesDaRevisao({ producao, semProducao, recolhida, alternar, doT
         ) : null}
         {/* #391: as artes do texto que ficaram fora do card (sem arte do pedido, o resumo no lugar do "sem a lista") */}
         <ArtesForaDoCard fora={fora} noCard={todas} semArtes={!artes.length} />
-        {/* #255: a arte apagada do texto pede confirmação antes de sair do card */}
-        <ForaDoTexto artes={lida?.foraDoTexto ?? []} emDuvida={lida?.artesEmDuvida ?? []} apontar={podeMudar ? (d, arte) => apontar(d, arte) : undefined} tirar={podeMudar ? tirar : undefined} manter={podeMudar ? manter : undefined} />
+        {/* #347: a arte do texto mudada que não casou sozinha pergunta "qual arte é esta?". #414: a que saiu do texto fica
+            no card, sem marca e sem pergunta (o designer tira se quiser) */}
+        <ArtesEmDuvida emDuvida={lida?.artesEmDuvida ?? []} apontar={podeMudar ? (d, arte) => apontar(d, arte) : undefined} />
         {/* #372: a mesma regra do card aberto: incluir é de quem atribui arte, com a ligação de designer, e do designer do
             card (#395) */}
         {podeMudar && daArte && <MaisArte incluir={incluirArte} />}

@@ -66,7 +66,6 @@ import { artesRecolhidas, escolhaDaFolha, funcaoDeQuemUsa, lembrarArtesRecolhida
 import type { FolhaDoRoteiro } from '../modelo/folhaDoRoteiro';
 import { FundoDasFolhas, SeletorDaFolha, useFolhasA4 } from './FolhasA4';
 import { MaisArte, TituloDoCard } from './pecasDoCard';
-import { EtiquetaForaDoTexto } from './ConversaDoCard';
 import { GrifoDaPrioridade } from './GrifoDaPrioridade';
 import { pracaNaRevisao } from '../modelo/pracaDaRevisao';
 import { useSugestoesDaRevisao, type RastroDaRevisao } from './sugestoesDaRevisao';
@@ -1607,7 +1606,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
       </>
     ),
   }));
-  const informacoes = <InformacoesDaRevisao producao={producaoDoRoteiro} chegou={inicial.criadoEm} doTexto={doTexto} recolhe={celular} />;
+  const informacoes = <InformacoesDaRevisao producao={producaoDoRoteiro} chegou={inicial.criadoEm} doTexto={doTexto} />;
   const avisosDoTrello = (
     <>
       {perguntaProducao && (
@@ -1810,7 +1809,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
           }}
           </Vagas>
         )}
-        {/* #372: as artes fora do texto, depois das do texto, com a etiqueta; o × as tira (não vão ao card) */}
+        {/* #372: as artes fora do texto, depois das do texto (#414: como as outras, sem etiqueta); o × as tira (não vão ao card) */}
         {!TIPOS_NA_LISTA && (
           <Vagas itens={foraDaRevisao} chave={(n) => `fora:${chaveDeArte(n)}`}>
             {(nome) => {
@@ -1825,7 +1824,6 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
                     </span>
                     <span className="txt">
                       <b>{nome}</b>
-                      <EtiquetaForaDoTexto className="pa-arte-mudou" />
                     </span>
                   </span>
                   {!leitura && (

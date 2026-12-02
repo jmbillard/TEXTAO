@@ -848,8 +848,12 @@ kbd {
 /* a coluna da direita (a ficha, o "Para revisar" e a lista de artes): 400px, para o selo e os nomes caberem */
 .area, .area.larga { grid-template-columns: minmax(0, 760px) 400px; column-gap: 24px; }
 /* a coluna rola só quando há o que rolar (#343), e a barra corre numa faixa só dela, à direita dos cartões: nunca passa
-   por cima de um canto arredondado (a de sobrepor, a do Mac, também); a faixa fica fora do alinhamento dos cartões */
-.lado { display: flex; flex-direction: column; gap: 14px; min-width: 0; position: sticky; top: 72px; max-height: var(--coluna-maxima, calc(100vh - 118px)); overflow-y: auto; padding-bottom: 4px; padding-right: 10px; margin-right: -10px; scrollbar-width: thin; scrollbar-color: var(--regua-forte) transparent; }
+   por cima de um canto arredondado (a de sobrepor, a do Mac, também); a faixa fica fora do alinhamento dos cartões.
+   #414: o recuo de 2 px em cima e à esquerda (devolvido na margem) guarda o contorno da claquete (o anel de 1 px fora da
+   caixa, `--claquete-borda`), que a coluna que rola cortava */
+.lado { display: flex; flex-direction: column; gap: 14px; min-width: 0; position: sticky; top: 72px; max-height: var(--coluna-maxima, calc(100vh - 118px)); overflow-y: auto; padding: 2px 10px 4px 2px; margin: -2px -10px 0 -2px; scrollbar-width: thin; scrollbar-color: transparent transparent; }
+/* #414: a barra não fica sempre à vista: transparente até o mouse passar por cima (quando se rola) ou o foco entrar */
+.lado:hover, .lado:focus-within { scrollbar-color: var(--regua-forte) transparent; }
 /* #331: a altura que cabe de onde a lateral começa até o pé (o `useColunaQueCabe`, a peça do Montar a pauta); a reserva
    na área deixa a página com a mesma altura ao rolar */
 @media (min-width: 1081px) { .pagina.editor .area { min-height: var(--coluna-reserva, 0); } }
@@ -1044,7 +1048,7 @@ kbd {
 
 @media (max-width: 1080px) {
   .area, .area.larga { grid-template-columns: minmax(0, 1fr); }
-  .lado { position: static; max-height: none; overflow: visible; padding-right: 0; margin-right: 0; }
+  .lado { position: static; max-height: none; overflow: visible; padding: 0 0 4px; margin: 0; }
   .topo-folha { padding: 24px 28px 18px; }
   .decupagem { padding: 20px 28px 26px; }
   .folha-original .original { padding: 24px 18px 20px; }

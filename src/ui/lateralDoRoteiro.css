@@ -18,3 +18,13 @@
 
 /* no celular, depois do texto: as Artes, os caminhos e a decupagem, um embaixo do outro */
 .depois-do-texto { display: flex; flex-direction: column; gap: 14px; }
+
+/* #414: a linha do tempo da revisão começa recolhida, só com o rótulo e a contagem (a Secao do card, fechada); aberta, o
+   rótulo da seção dá lugar ao da linha do tempo (o mesmo nome, com a contagem e o Etapa · Data), que fecha a seção */
+.info-da-revisao .ir-tempo-recolhe > .cu-secao:not(.fechada) { gap: 0; }
+.info-da-revisao .ir-tempo-recolhe > .cu-secao:not(.fechada) > .cu-rotulo { display: none; }
+.info-da-revisao .ir-tempo-recolhe .cu-secao .cu-secao { border-top: 0; padding-top: 0; }
+
+/* #414: a barra da linha do tempo, como a da coluna (`.lado`): fina e transparente até o mouse passar ou o foco entrar */
+.info-da-revisao .lt-grupos { scrollbar-color: transparent transparent; }
+.info-da-revisao .lt-grupos:hover, .info-da-revisao .lt-grupos:focus-within { scrollbar-color: var(--regua-forte) transparent; }
