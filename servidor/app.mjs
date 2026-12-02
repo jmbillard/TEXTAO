@@ -4639,7 +4639,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const podeMudar = (c) => admin || pode(eu, c.permissao);
     if (!CARTOES_DO_TEAMS.some(podeMudar)) return json(res, 403, { erro: 'Os endereços do Teams são de quem tem a pauta, os filmes ou a escala da arte.' });
     const teste = caminho.endsWith('/teste');
-    if (req.method !== (teste ? 'POST' : 'GET') && !(req.method === 'PUT' && !teste)) return json(res, 405, { erro: 'Método não permitido.' });
+    if (!(teste ? ['POST'] : ['GET', 'PUT']).includes(req.method)) return json(res, 405, { erro: 'Método não permitido.' });
     // quem salvou, pelo nome (o migrado diz que veio do Portainer)
     const cartoes = () => webhooksDoTeams.secao(podeMudar).map((c) => ({ ...c, quem: c.por ? (c.por.includes('@') ? nomeDaPessoa(c.por) : c.por) : null }));
     if (req.method === 'GET') return json(res, 200, { cartoes: cartoes() });
