@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAoMudar } from './aoVivo';
-import { armazenamento, escreverNotaDaAlteracao, funcaoDeQuemUsa, incluirAlteracao, lerCardSemProducao, manterForaDoTexto, lerCaminhosDoRoteiro, lerProducaoAberta, lerProducoesDoRoteiro, mudarArteDaProducao, pode, renomearArteDaProducao, type ArteDoCard, type ArteMudada, type CardSemProducao, type MarcaDaArteMudada, type ProducaoAberta as Lida, type RespostaDoCardAberto } from '../dados/armazenamento';
+import { apontarArteEmDuvida, armazenamento, escreverNotaDaAlteracao, funcaoDeQuemUsa, incluirAlteracao, lerCardSemProducao, manterForaDoTexto, lerCaminhosDoRoteiro, lerProducaoAberta, lerProducoesDoRoteiro, mudarArteDaProducao, pode, renomearArteDaProducao, type ArteDoCard, type ArteEmDuvida, type ArteMudada, type CardSemProducao, type MarcaDaArteMudada, type ProducaoAberta as Lida, type RespostaDoCardAberto } from '../dados/armazenamento';
 import { comOPrefixo, contaDasProntas, semOPrefixo, separarAsAlteracoes } from '../modelo/alteracoes';
 import { linhaDoTempoDaRevisao } from '../modelo/linhaDoTempo';
 import { podeMexerNaArte } from '../modelo/papeis';
@@ -216,10 +216,10 @@ export function ArtesDaRevisao({ producao, semProducao, recolhida, alternar, noT
   if (!card) return <>{semProducao}</>;
 
   /** A mudança na hora e, com a resposta, o que o servidor diz; recusada, volta atrás e diz o motivo. */
-  const agir = async (oQue: string, pedir: () => Promise<RespostaDoCardAberto>, naHora: (l: ArteDoCard[]) => ArteDoCard[]) => {
+  const agir = async (oQue: string, pedir: () => Promise<RespostaDoCardAberto>, naHora: (l: ArteDoCard[]) => ArteDoCard[], duvidasNaHora?: (d: readonly ArteEmDuvida[]) => ArteEmDuvida[]) => {
     const antes = lida;
     setRecusa('');
-    if (lida) setLida({ ...lida, artesDoCard: naHora(lida.artesDoCard ?? []) });
+    if (lida) setLida({ ...lida, artesDoCard: naHora(lida.artesDoCard ?? []), ...(duvidasNaHora ? { artesEmDuvida: duvidasNaHora(lida.artesEmDuvida ?? []) } : {}) });
     try {
       const r = await pedir();
       if (r.aberta) setLida(r.aberta);
@@ -259,6 +259,19 @@ export function ArtesDaRevisao({ producao, semProducao, recolhida, alternar, noT
         if (!r.soNoCard) renomeou?.(antes, depois);
         else if (!desfazendo) setDesfazivel((d) => (d && d.vez === vez ? { ...d, texto: <><b>{antes}</b> virou <b>{depois}</b> · {SO_NO_CARD}</> } : d));
       },
+    );
+  };
+  /* #377: "qual arte é esta?" também na revisão (a do card aberto, #347): a arte do card que é a do texto ganha o nome
+     dele, com o desfazer */
+  const apontar = (duvida: ArteEmDuvida, arte: string, desfazendo = false) => {
+    if (desfazendo) setDesfazivel(null);
+    else setDesfazivel({ texto: <><b>{arte}</b> virou <b>{duvida.texto}</b></>, desfazer: () => apontar(duvida, arte, true), vez: Date.now() });
+    const [de, para] = desfazendo ? [duvida.texto, arte] : [arte, duvida.texto];
+    void agir(
+      desfazendo ? 'devolveu o nome da arte' : 'apontou a arte',
+      () => apontarArteEmDuvida(card.id, duvida, arte, desfazendo),
+      (l) => l.map((x) => (x.nome === de ? { ...x, nome: para, itens: [para] } : x)),
+      (d) => (desfazendo ? [...d, duvida] : d.filter((x) => x.texto !== duvida.texto)),
     );
   };
   // #255: a arte que saiu do texto sai do card (o apagar, com o desfazer) ou fica ("manter")
@@ -330,7 +343,7 @@ export function ArtesDaRevisao({ producao, semProducao, recolhida, alternar, noT
           <Vazio pequeno>sem a lista de artes</Vazio>
         )}
         {/* #255: a arte apagada do texto pede confirmação antes de sair do card */}
-        <ForaDoTexto artes={lida?.foraDoTexto ?? []} tirar={podeMudar ? tirar : undefined} manter={podeMudar ? manter : undefined} />
+        <ForaDoTexto artes={lida?.foraDoTexto ?? []} emDuvida={lida?.artesEmDuvida ?? []} apontar={podeMudar ? (d, arte) => apontar(d, arte) : undefined} tirar={podeMudar ? tirar : undefined} manter={podeMudar ? manter : undefined} />
         {/* #372: a mesma regra do card aberto: incluir é de quem atribui arte, com a ligação de designer */}
         {podeMudar && daArte && <MaisArte incluir={incluirArte} />}
       </div>

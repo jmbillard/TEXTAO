@@ -880,7 +880,8 @@ etapa é "voltou para a produção" ou "voltou para a entrada"; os campos são "
 20/11"; sem eventos, mostra só o estado atual (desde quando está na produção e, se saiu, a entrega), e sem nada, nada.
 Aparece, discreta e só de leitura, no card aberto da Agenda e na linha "Linha do tempo" do caso aberto das
 Duplicadas, também no celular, lida só quando o card (ou o caso) abre. Na lateral da revisão (#343, #371) aparece
-sempre, com e sem a Produção: os eventos do card, as versões do texto e o "chegou" do roteiro; aberta no computador e,
+sempre, com e sem a Produção: os eventos do card, as versões do texto (no modo privado, também para quem revisa, sem o
+restaurar, #377) e o "chegou" do roteiro; aberta no computador e,
 no celular, recolhida como a do card, com o último evento. Os eventos vêm do aviso do Trello (com quem
 fez, o membro do Trello), do Padeiro e do próprio PROMeiro. Qualquer pessoa logada lê (é o trabalho que a
 equipe toda já vê no card do Trello), sem os ids do Trello; as Produções inteiras continuam só para administradores.
@@ -1294,7 +1295,9 @@ do Trello) ou do card reescreve a marca da arte no texto do roteiro (a cópia da
 vivo, sem quebrar a edição de quem está nela), com a versão no histórico, e a arte fica com a marca **"mudou"** (#364: a
 mesma do Hoje; "mudou no Trello" ou "no card", com quem, quando e o nome de antes, vai na dica) na revisão (#371: no texto
 dela, o nome de antes **riscado** logo antes do novo, a mesma peça do riscado das sugestões, venha a mudança da lista do
-card, da lista da revisão ou do Trello; a da lista da própria revisão só risca, sem a marca, e só para quem está nela), na lista das
+card, da lista da revisão ou do Trello; a da lista da própria revisão só risca, sem a marca, e o riscado fica guardado
+para todos, quem está na sala e quem abre depois, #377; o desfazer que volta ao nome que o texto tinha tira o riscado e
+a marca, sem marca nova, #377), na lista das
 artes, no card aberto e no Hoje de quem é do card, até alguém do card abrir o roteiro (os designers, o redator e o editor,
 ou quem atribui arte; quem só lê vê a marca, e ela fica). Quem abriu fica na linha do tempo, "viu no roteiro a arte que
 mudou no Trello". O eco da própria ação do PROMeiro não vira mudança (#340). A resposta ao "qual arte é esta?" é
@@ -1307,7 +1310,9 @@ ou da revisão) também chega ao escrito como sugestão (#367; #371: "Mudou a ar
 revisão", e o histórico do texto diz o mesmo: "mudou a arte na lista da revisão: …"); o redator que recusa decide, e o
 reenvio sai com o nome dele; aceita, a marca da arte cobre o nome sugerido inteiro (#369). A sugestão guarda o id da marca: o reenvio troca só
 aquela marca, e o segundo renomeio da arte com o endereço espalhado atualiza a sugestão aberta da marca da versão; o
-card que ficou só com a versão ("HOJE") recebe o nome inteiro já na leitura, como acerto (#371). A versão nova subida por
+card que ficou só com a versão ("HOJE") recebe o nome inteiro já na leitura, como acerto (#371); com uma arte "HOJE" só
+dela também no texto, o card e a revisão perguntam "qual arte é esta?", sem renomear sozinho (#377). O id da marca é o
+real, guardado no escrito (o trecho do tipo arte sem a marca ganha uma): inserir parágrafos antes não o muda (#377). A versão nova subida por
 arquivo (pela Fila, sem escrito) recebe os nomes corrigidos no Trello ou na lista do card que ainda não tinha, com a
 marca "mudou" para a revisão conferir (#367, #369).
 **A lista reescreve o roteiro** (#339): renomear a arte na lista (da revisão ou do card aberto; o clique no texto dela)

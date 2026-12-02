@@ -10,3 +10,14 @@ export function cadeadoNaRevisao({ podeEditar, celular }: { podeEditar: boolean;
   // no celular o texto é só de leitura nesta leva: o cadeado fica de fora
   return podeEditar && !celular;
 }
+
+/**
+ * As versões do texto na linha do tempo da revisão (#345). No modo aberto todos as veem e restauram; no privado
+ * (ACESSO=privado) o dono vê e restaura, e quem revisa (pode editar o roteiro) passa a ver (#377), sem o restaurar.
+ * O restaurar ainda pede o cadeado aberto (`podeRestaurar` na TelaEditor).
+ */
+export function versoesNaRevisao({ comServidor, sou, aberto, podeEditar }: { comServidor: boolean; sou: boolean; aberto: boolean; podeEditar: boolean }): { ve: boolean; restaura: boolean } {
+  if (!comServidor) return { ve: false, restaura: false };
+  const restaura = sou || aberto;
+  return { ve: restaura || podeEditar, restaura };
+}

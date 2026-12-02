@@ -2,13 +2,13 @@
 // src/modelo/versoes.ts), lidas pelo gancho de `artes.mjs` (os módulos de src/modelo se importam sem extensão).
 import './artes.mjs';
 
-const { docParaAFila, ehEnvio, letraEVersaoDoEnvio, motivoDoEnvio, ORIGEM_DO_ENVIO, andamentoDaArte, textoDoMotivo } = await import('../src/modelo/enviar.ts');
+const { docParaAFila, ehEnvio, escritoComAsMarcas, letraEVersaoDoEnvio, motivoDoEnvio, ORIGEM_DO_ENVIO, andamentoDaArte, textoDoMotivo } = await import('../src/modelo/enviar.ts');
 const { substituirVersao } = await import('../src/modelo/versoes.ts');
 const { comLetraEVersao, letraEVersaoDoRoteiro } = await import('../src/modelo/letraEVersao.ts');
 const { exportar, pendencias } = await import('../src/modelo/exportar.ts');
 const { metaVazia } = await import('../src/modelo/tipos.ts');
 
-export { andamentoDaArte, docParaAFila, ehEnvio, motivoDoEnvio, ORIGEM_DO_ENVIO, textoDoMotivo };
+export { andamentoDaArte, docParaAFila, ehEnvio, escritoComAsMarcas, motivoDoEnvio, ORIGEM_DO_ENVIO, textoDoMotivo };
 
 /** Os campos que o envio leva da cópia da fila de volta ao escrito: a claquete conferida, a letra e a versão. */
 const DO_ENVIO = ['claquete', 'programa', 'tipoPrograma', 'dataExibicao', 'praca', 'editor', 'letra', 'versao'];

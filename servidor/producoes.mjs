@@ -1354,38 +1354,48 @@ export function criarProducoes(db) {
    * arte já marcada fica no lugar da de antes, com o nome de antes da primeira (o que o roteiro tinha quando alguém viu).
    * @param marcas [{ arte (o nome de agora), antes, deOnde, quem (o nome, ou null), quando }]
    */
-  function marcarArtesMudadas(id, marcas) {
+  function marcarArtesMudadas(id, marcas, { desfazer = false } = {}) {
     if (!marcas.length) return;
     const k = chaveDeArte;
     let todas = mudadasGuardadas(id);
     for (const m of marcas) {
       const velha = todas.find((x) => k(x.arte) === k(m.antes));
       todas = todas.filter((x) => k(x.arte) !== k(m.antes) && k(x.arte) !== k(m.arte));
+      // #377: o desfazer (ou o renomeio que volta ao nome de antes da marca) não deixa marca: o texto volta ao que dizia
+      if (desfazer || (velha && k(velha.antes) === k(m.arte))) continue;
       todas.push({ arte: m.arte, antes: velha?.antes ?? m.antes, deOnde: m.deOnde, quem: m.quem ?? null, quando: m.quando });
     }
     q.mudarArtesMudadas.run(JSON.stringify(todas), id);
   }
 
-  /** As artes marcadas como mudadas (#340) que ainda estão na Produção com esse nome. */
-  function artesMudadas(id) {
+  /** #377: o riscado da lista da própria revisão ('revisao') fica guardado para todos: não é a marca "mudou". */
+  const daRevisao = (m) => m.deOnde === 'revisao';
+
+  /**
+   * As artes marcadas como mudadas (#340) que ainda estão na Produção com esse nome. #377: com as renomeadas na lista
+   * da própria revisão (o riscado, deOnde 'revisao'), que não são a marca "mudou" do card (`soAMarca`).
+   */
+  function artesMudadas(id, { soAMarca = false } = {}) {
     const l = q.doId.get(id);
     if (!l) return [];
     const valem = new Set(artesQueValem(l).map(chaveDeArte));
-    return mudadasGuardadas(id).filter((m) => valem.has(chaveDeArte(m.arte)));
+    return mudadasGuardadas(id).filter((m) => valem.has(chaveDeArte(m.arte)) && !(soAMarca && daRevisao(m)));
   }
 
   /**
    * Alguém abriu o roteiro (#340): as marcas saem, e a linha do tempo registra quem viu cada uma ("arte-vista", com o
-   * nome de antes, o de agora e de onde ela tinha mudado). @returns as marcas que estavam
+   * nome de antes, o de agora e de onde ela tinha mudado). #377: o riscado da lista da revisão fica (é para todos).
+   * @returns as marcas que estavam, com os riscados da revisão
    */
   function artesVistas(id, quem) {
     const marcas = artesMudadas(id);
-    if (!mudadasGuardadas(id).length) return marcas;
+    const guardadas = mudadasGuardadas(id);
+    if (!guardadas.some((m) => !daRevisao(m))) return marcas;
     const em = new Date().toISOString();
     db.exec('BEGIN');
     try {
-      for (const m of marcas) q.anotarAMudanca.run(randomUUID(), id, 'arte-vista', m.antes, m.arte, quem?.email ?? null, quem?.nome ?? null, em, ORIGEM_PROMEIRO, DE_ONDE[m.deOnde] ?? null, null, null, em);
-      q.mudarArtesMudadas.run('[]', id);
+      for (const m of marcas.filter((x) => !daRevisao(x))) q.anotarAMudanca.run(randomUUID(), id, 'arte-vista', m.antes, m.arte, quem?.email ?? null, quem?.nome ?? null, em, ORIGEM_PROMEIRO, DE_ONDE[m.deOnde] ?? null, null, null, em);
+      q.mudarArtesMudadas.run(JSON.stringify(guardadas.filter(daRevisao)), id);
       db.exec('COMMIT');
     } catch (e) {
       db.exec('ROLLBACK');

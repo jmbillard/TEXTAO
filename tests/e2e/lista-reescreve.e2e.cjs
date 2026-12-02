@@ -65,7 +65,7 @@ async function roteiroNovo(s, id) {
   const meta = { claquete: CLAQUETE, titulo: 'Você no Reality', programa: '', tipoPrograma: 'outro', dataExibicao: hoje, capitulo: null, edicao: '', praca: 'G5', redator: 'Bia Nunes', editor: 'Eva Manhã', locutor: '', selo: '', duracaoAlvoSeg: null, duracaoModo: 'fechar', layout: 'padrao', status: 'rascunho' };
   const r = await como(s, LIA)(`/roteiros/${id}`, { method: 'PUT', body: JSON.stringify({ roteiro: { id, meta, doc: DOC, revisao: 1, criadoEm: sp(hoje, '08:00'), atualizadoEm: new Date().toISOString() }, nArtes: 4 }) });
   assert.ok(r.ok, `o roteiro: ${r.status}`);
-  s.db.prepare("UPDATE producoes SET roteiro_id = ?, texto_visto = NULL, artes_renomeadas = '{}', artes_marcadas = '[]' WHERE claquete = ?").run(id, CLAQUETE);
+  s.db.prepare("UPDATE producoes SET roteiro_id = ?, texto_visto = NULL, artes_renomeadas = '{}', artes_marcadas = '[]', artes_mudadas = '[]' WHERE claquete = ?").run(id, CLAQUETE);
   s.db.prepare("UPDATE producoes SET artes_renomeadas = '{}' WHERE claquete = ?").run(A_MAO);
 }
 
@@ -120,6 +120,11 @@ async function naRevisao(navegador, s, { tema, celular }) {
   const texto = sorteio.locator('button.txt');
   assert.equal(await texto.getAttribute('aria-label'), 'Mudar o texto da arte 4: SORTEIO 13 DE DEZEMBRO', `${onde}: o que o texto faz`);
 
+  // #377: outra pessoa na sala, com a revisão aberta ao mesmo tempo
+  const outra = await abrir(navegador, s, { tema, celular, email: CHEFE, hash: `#/r/${id}` });
+  await outra.p.waitForSelector('.texto u.arte[data-id="b4"]', { timeout: 45000 });
+  await outra.p.waitForTimeout(1500);
+
   // 1. o clique no texto abre o campo ali mesmo, com o nome; o Enter grava; o texto do roteiro muda na hora
   await texto.click();
   const campo = sorteio.locator('input.pa-arte-campo');
@@ -147,8 +152,38 @@ async function naRevisao(navegador, s, { tema, celular }) {
   await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
   await p.waitForFunction(() => document.querySelector('.texto u.arte[data-id="b4"]')?.textContent === 'SORTEIO 13 DE DEZEMBRO', null, { timeout: 8000 });
   await sorteio.waitFor({ timeout: 5000 });
-  // o desfazer tira o riscado
+  // o desfazer tira o riscado (#377: de quem está na sala também), sem a marca "mudou"
   await riscado.waitFor({ state: 'detached', timeout: 5000 });
+  const riscadoNa = (pagina) => pagina.locator('.texto del.troca-riscada.arte-antes-no-texto:has(+ u.arte[data-id="b4"])');
+  await riscadoNa(outra.p).waitFor({ state: 'detached', timeout: 15000 });
+  assert.equal(await p.locator('.texto .arte-mudou-no-texto').count(), 0, `${onde}: o desfazer não deixa a marca "mudou"`);
+  // #377: quem abre depois também vê o riscado (o renomeio da lista da revisão de novo, pelo mesmo pedido da tela); o
+  // desfazer de outra pessoa o tira de quem está na revisão
+  const producao = s.db.prepare('SELECT id FROM producoes WHERE claquete = ?').get(CLAQUETE).id;
+  const renomearPelaRevisao = (corpo) => como(s, LIA)('/producoes/renomear-arte', { method: 'POST', body: JSON.stringify({ producao, daRevisao: true, ...corpo }) });
+  assert.equal((await renomearPelaRevisao({ arte: 'SORTEIO 13 DE DEZEMBRO', nome: 'SORTEIO NO DOMINGO 13/12' })).status, 200, `${onde}: o renomeio de novo`);
+  // o riscado é para todos: chega na hora para quem está na sala
+  await riscadoNa(outra.p).waitFor({ timeout: 15000 });
+  assert.equal(await riscadoNa(outra.p).innerText(), 'SORTEIO 13 DE DEZEMBRO', `${onde}: o riscado para quem está na sala`);
+  assert.equal(await outra.p.locator('.texto u.arte[data-id="b4"] + .arte-mudou-no-texto').count(), 0, `${onde}: sem a marca "mudou" para quem está na sala`);
+  await outra.p.locator('.texto u.arte[data-id="b4"]').scrollIntoViewIfNeeded();
+  await outra.p.waitForTimeout(400);
+  await capturar(outra.p, `10-revisao-riscado-na-sala-${nome}`);
+  const depois = await outra.ctx.newPage();
+  await depois.goto(`${s.url}#/r/${id}`);
+  await riscadoNa(depois).waitFor({ timeout: 30000 });
+  assert.equal(await riscadoNa(depois).innerText(), 'SORTEIO 13 DE DEZEMBRO', `${onde}: o riscado para quem abre depois`);
+  await depois.locator('.texto u.arte[data-id="b4"]').scrollIntoViewIfNeeded();
+  await depois.waitForTimeout(400);
+  await capturar(depois, `11-revisao-riscado-depois-${nome}`);
+  assert.equal((await renomearPelaRevisao({ arte: 'SORTEIO NO DOMINGO 13/12', nome: 'SORTEIO 13 DE DEZEMBRO', desfazer: true })).status, 200, `${onde}: o desfazer`);
+  await riscadoNa(depois).waitFor({ state: 'detached', timeout: 15000 });
+  await riscadoNa(outra.p).waitFor({ state: 'detached', timeout: 15000 });
+  await riscado.waitFor({ state: 'detached', timeout: 15000 });
+  await sorteio.waitFor({ timeout: 8000 });
+  await depois.close();
+  assert.deepEqual(outra.erros, [], `${onde}: sem erros na página de quem está na sala`);
+  await outra.ctx.close();
 
   // a bolinha marca (e desmarca)
   await sorteio.locator('button.b').click();
@@ -256,11 +291,23 @@ async function noCard(navegador, s, { tema, celular }) {
           await secao.locator(`li.pa-arte.marcada[data-arte="${novo}"]`).waitFor({ state: 'detached', timeout: 5000 });
         }
         await capturar(p, `0${visao === 'designer' ? 7 : 8}-card-${visao}-renomeada-${nome}`);
-        // de volta, para a próxima rodada
+        // de volta, para a próxima rodada (a caixinha que já fechou: o mesmo pedido do desfazer)
         await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click().catch(() => {});
         await secao.locator(`li.pa-arte[data-arte="${primeira}"]`).waitFor({ timeout: 5000 }).catch(async () => {
-          await como(s, email)('/producoes/renomear-arte', { method: 'POST', body: JSON.stringify({ producao: s.db.prepare('SELECT id FROM producoes WHERE claquete = ?').get(visao === 'admin' ? A_MAO : CLAQUETE).id, arte: novo, nome: primeira }) });
+          await como(s, email)('/producoes/renomear-arte', { method: 'POST', body: JSON.stringify({ producao: s.db.prepare('SELECT id FROM producoes WHERE claquete = ?').get(visao === 'admin' ? A_MAO : CLAQUETE).id, arte: novo, nome: primeira, desfazer: true }) });
         });
+        if (visao === 'designer') {
+          // #377: o desfazer da caixinha volta ao nome que o texto tinha: nem a marca "mudou" na lista, nem o riscado
+          await p.waitForTimeout(800);
+          assert.equal(await secao.locator(`li.pa-arte[data-arte="${primeira}"] .prod-mudou`).count(), 0, `${onde}: o desfazer não deixa a marca "mudou" no card`);
+          const rev = await ctx.newPage();
+          await rev.goto(`${s.url}#/r/${id}`);
+          await rev.waitForSelector('.texto u.arte[data-id="b1"]', { timeout: 45000 });
+          await rev.waitForTimeout(1500);
+          assert.equal(await rev.locator('.texto del.troca-riscada.arte-antes-no-texto').count(), 0, `${onde}: o desfazer não deixa o riscado`);
+          assert.equal(await rev.locator('.texto .arte-mudou-no-texto').count(), 0, `${onde}: nem a marca "mudou" no texto`);
+          await rev.close();
+        }
       }
       assert.deepEqual(erros, [], `${onde}: sem erros na página`);
       console.log(`ok (${onde}): ${visao === 'editor' ? 'a lista só para ler' : 'renomeou na lista'}`);
