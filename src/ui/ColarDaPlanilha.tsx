@@ -218,8 +218,8 @@ function BlocoLido({ b, dados, casa, resposta, responder }: { b: BlocoDoColado; 
     <div className="colar-pos" data-bloco={b.id}>
       <div className="colar-pos-cab">
         {b.ausencia ? (
-          <span className="colar-fora">
-            {nome || 'sem nome'} · fora ({fora})
+          <span className="colar-ausente">
+            {nome || 'sem nome'} · ausente ({fora})
           </span>
         ) : (
           <strong>{nome || 'vaga'}</strong>

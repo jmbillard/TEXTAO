@@ -153,7 +153,7 @@ export function criarDistribuicao(db, escala) {
       const nome = String(typeof editor === 'string' ? editor : '').trim().replace(/\s+/g, ' ');
       if (!nome || nome.length > LIMITES.editor) throw erro('Falta quem escalar.');
       const motivo = fora(nome);
-      if (motivo) throw erro(`${nome} está fora no dia (${motivo}).`);
+      if (motivo) throw erro(`${nome} está ausente no dia (${motivo}).`);
       let alvo;
       if (posicao !== undefined && posicao !== null) alvo = { posicao: umId(posicao, 'a posição') };
       else {

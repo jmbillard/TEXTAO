@@ -29,7 +29,7 @@ const dias = (de, ate) => Math.round((Date.parse(`${ate}T12:00:00Z`) - Date.pars
 export function ausenciaDoPedido(corpo) {
   const { editor, tipo, de, ate, observacao } = corpo ?? {};
   const nome = String(typeof editor === 'string' ? editor : '').trim().replace(/\s+/g, ' ');
-  if (!nome || nome.length > LIMITES.editor) throw erro('Falta quem está fora.');
+  if (!nome || nome.length > LIMITES.editor) throw erro('Falta quem está ausente.');
   if (!ehTipoDeAusencia(tipo)) throw erro('Tipo de ausência desconhecido (férias, folga, DM ou licença).');
   if (!ehDia(de)) throw erro('Falta o dia da ausência.');
   const fim = temPeriodo(tipo) ? ate : de;

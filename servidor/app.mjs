@@ -3811,7 +3811,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * A escala da edição nos dias (#320), para a Minha escala e a escala da equipe do Hoje: a da Pauta (`escalaDaPauta`, a
    * publicada que vale ou a foto da planilha) e quem está fora (as ausências do PROMeiro e a planilha). Devolve o dia de
    * cada editor (`diaDaEdicao`) e os nomes que aparecem nos dias. O motivo da ausência só com `comMotivo` (a coordenação,
-   * ou a própria pessoa); senão, "fora". Só lê.
+   * ou a própria pessoa); senão, "ausente". Só lê.
    */
   async function escalaDaEdicaoNosDias(dias, comMotivo) {
     const gravados = pautaNoTeable.gravados(dias[0], dias.at(-1));
@@ -3824,7 +3824,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const diasDe = (editor) =>
       dias.map((dia) => {
         const f = fora.find((x) => x.dia === dia && nomeComparavel(x.editor) === nomeComparavel(editor));
-        return diaDaEdicao({ dia, naEscala: naEscala(daEscala.escala, dia, editor), fora: f ? (f.motivo ?? 'fora') : null, conhecido: conhecidos.has(dia) });
+        return diaDaEdicao({ dia, naEscala: naEscala(daEscala.escala, dia, editor), fora: f ? (f.motivo ?? 'ausente') : null, conhecido: conhecidos.has(dia) });
       });
     return { nomes, diasDe };
   }

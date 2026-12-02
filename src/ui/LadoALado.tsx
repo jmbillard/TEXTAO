@@ -28,7 +28,7 @@ interface Props {
   dados: DiaDaEscala;
   /** as posições de agora, ainda sem gravar */
   posicoes: readonly PosicaoDaEscala[];
-  /** quem está fora no dia, no PROMeiro (a caixa "Fora") */
+  /** quem está fora no dia, no PROMeiro (a caixa "Ausentes") */
   foraNoDia: readonly string[];
 }
 
@@ -107,13 +107,13 @@ export function LadoALado({ dados, posicoes, foraNoDia }: Props) {
             </ul>
           )}
           {diferencas.fora.soNaPlanilha.length > 0 && (
-            <p className="lado-fora">
-              <span className="lado-onde planilha">fora só na planilha</span> {diferencas.fora.soNaPlanilha.join(', ')}
+            <p className="lado-ausentes">
+              <span className="lado-onde planilha">ausente só na planilha</span> {diferencas.fora.soNaPlanilha.join(', ')}
             </p>
           )}
           {diferencas.fora.soNoPromeiro.length > 0 && (
-            <p className="lado-fora">
-              <span className="lado-onde promeiro">fora só no PROMeiro</span> {diferencas.fora.soNoPromeiro.join(', ')}
+            <p className="lado-ausentes">
+              <span className="lado-onde promeiro">ausente só no PROMeiro</span> {diferencas.fora.soNoPromeiro.join(', ')}
             </p>
           )}
           <details className="lado-foto">

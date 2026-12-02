@@ -77,7 +77,7 @@ export function diaDaArte(n: NoDiaDaArte, dia: string): DiaNaEscala {
 }
 
 /**
- * O dia pela escala da edição: a ausência vale por cima (`fora`: o motivo escrito, "DM", "férias até 12/12", ou "fora",
+ * O dia pela escala da edição: a ausência vale por cima (`fora`: o motivo escrito, "DM", "férias até 12/12", ou "ausente",
  * da planilha; a folga é folga); senão, a posição do dia (o turno, as horas do horário e a ilha); o dia que tem escala
  * (`conhecido`) sem a pessoa é folga; o dia sem escala, sem escala.
  */

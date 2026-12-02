@@ -582,7 +582,7 @@ describe('a Minha escala da edição no Hoje (#320)', () => {
     ]);
     // o motivo é pessoal: na equipe, só "fora"; para o próprio Bruno, "DM"
     const naSemana = (await (await teo(`/api/inicio/escala?equipe=edicao&semana=${mais(2)}`)).json()) as EscalaDaEquipeLida;
-    expect(naSemana.linhas.find((l) => l.nome === 'Bruno Regis')!.dias.find((d) => d.dia === mais(2))).toEqual({ dia: mais(2), estado: 'ausente', motivo: 'fora' });
+    expect(naSemana.linhas.find((l) => l.nome === 'Bruno Regis')!.dias.find((d) => d.dia === mais(2))).toEqual({ dia: mais(2), estado: 'ausente', motivo: 'ausente' });
     const doProprio = (await (await como('bruno@empresa.com')('/api/inicio')).json()) as ComEscala;
     expect(doProprio.escala!.minhas[0].dias[2]).toEqual({ dia: mais(2), estado: 'ausente', motivo: 'DM' });
     expect(pedidosAoTrello.slice(antes)).toEqual([]);

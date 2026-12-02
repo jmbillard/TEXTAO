@@ -19,7 +19,7 @@ const posicoesEscritas = (n: number) => `${n} ${n === 1 ? 'posição' : 'posiç�
 /** O que a pessoa lê depois de Repetir: quantas posições e quem ficou de fora (a vaga). */
 export function textoDoRepetido(repetido: NonNullable<DiaDaEscala['repetido']>, de: DeOndeRepetir): string {
   const fora = [...new Set(repetido.flatMap((r) => r.vagas.map((v) => v.editor)))];
-  const deFora = fora.length ? ` ${fora.join(' e ')} ${fora.length > 1 ? 'estão fora: ficaram as vagas.' : 'está fora: ficou a vaga.'}` : '';
+  const deFora = fora.length ? ` ${fora.join(' e ')} ${fora.length > 1 ? 'estão ausentes: ficaram as vagas.' : 'está ausente: ficou a vaga.'}` : '';
   if (de !== 'semana-inteira') return `Escala de ${diaCurto(repetido[0].origem)} repetida: ${posicoesEscritas(repetido[0].posicoes)}.${deFora}`;
   return `Semana passada repetida em ${repetido.map((r) => diaCurto(r.destino)).join(', ')}.${deFora}`;
 }
@@ -80,7 +80,7 @@ export function DiaVazio({ dados, repetir, doZero, colar }: Props) {
           <small>cada turno com uma posição vazia</small>
         </button>
       </div>
-      <p className="dia-vazio-pe">Repete a ilha, o editor e o horário, nunca as claquetes. Quem estiver fora no dia vira vaga.</p>
+      <p className="dia-vazio-pe">Repete a ilha, o editor e o horário, nunca as claquetes. Quem estiver ausente no dia vira vaga.</p>
       {erro && (
         <p className="montar-erro" role="alert">
           {erro}

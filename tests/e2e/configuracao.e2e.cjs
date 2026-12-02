@@ -2710,8 +2710,8 @@ async function escalaDaArte(navegador, url, tema) {
   await p.locator('.cfg-escolher').waitFor();
   await capturar(p, `99b-escala-da-arte-balao-${nome}`, false);
   await p.locator('.cfg-escolher button', { hasText: 'Folga' }).click();
-  await celula(terca).locator('[data-estado="fora"], b', { hasText: 'folga' }).first().waitFor();
-  assert.equal(await celula(terca).getAttribute('data-estado'), 'fora');
+  await celula(terca).locator('[data-estado="ausente"], b', { hasText: 'folga' }).first().waitFor();
+  assert.equal(await celula(terca).getAttribute('data-estado'), 'ausente');
   assert.deepEqual(await noDia(terca).then((r) => [r.trabalhou, r.motivo]), [false, 'folga']);
   // o plantão no sábado, fora do padrão
   const sabado = maisDias(segunda, 5);

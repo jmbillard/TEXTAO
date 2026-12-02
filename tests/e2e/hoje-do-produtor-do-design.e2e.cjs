@@ -8,7 +8,7 @@
 // Confere, no navegador:
 // 1. a Vera cai no Hoje com os Meus cards numa coluna e o Panorama, A equipe hoje e o Sem designer na outra; os números
 //    do Panorama contam a equipe inteira (3 atrasadas, 2 sem designer, 4 produzindo, 1 entregue hoje); o card atrasado
-//    dela é a linha curta "seu" e o do Sem designer, a linha curta "sem designer"; o da Duda vem inteiro, com "Duda fora
+//    dela é a linha curta "seu" e o do Sem designer, a linha curta "sem designer"; o da Duda vem inteiro, com "Duda ausente
 //    hoje"; nenhum card aparece inteiro duas vezes;
 // 2. a linha curta "seu" leva ao card nos Meus cards (a rolagem e o foco);
 // 3. A equipe hoje: a Duda (de folga, com o card atrasado) primeiro, à vista; o turno da Nina e da Vera; a carga de cada
@@ -213,7 +213,7 @@ async function rodar() {
       assert.deepEqual(numeros, ['3 atrasadas', '2 sem designer', '4 produzindo', '1 entregue hoje']);
       assert.deepEqual(await curtas(p), [[MARATONA, 'sem designer'], [BOLA, 'seu']]);
       assert.deepEqual(await claquetes(p, 'panorama'), [FEIRA]);
-      assert.match(await item(p, 'panorama', 'Feira').innerText(), /Duda fora hoje/);
+      assert.match(await item(p, 'panorama', 'Feira').innerText(), /Duda ausente hoje/);
       assert.equal(await item(p, 'panorama', 'Feira').locator('.prod-acoes').count(), 0, 'o card de outra pessoa sem os botões da etapa');
       assert.deepEqual((await claquetes(p, 'meus')).sort(), [BOLA, BOLA2].sort());
       assert.deepEqual((await claquetes(p, 'semdesigner')).sort(), [MARATONA, VIAGEM].sort());
@@ -222,7 +222,7 @@ async function rodar() {
       assert.equal(new Set(todos).size, todos.length, 'nenhum card repetido');
       assert.match((await p.locator('.hoje-resumo').innerText()).replace(/\s+/g, ' '), /2 cards seus.*3 atrasadas.*2 sem designer/);
       ok('os Meus cards numa coluna e o Panorama, A equipe hoje e o Sem designer na outra; os números da equipe inteira');
-      ok('o card seu é a linha curta "seu"; o do Sem designer, a linha curta dele; o da Duda inteiro, "Duda fora hoje"');
+      ok('o card seu é a linha curta "seu"; o do Sem designer, a linha curta dele; o da Duda inteiro, "Duda ausente hoje"');
       await coerente(p, 'o Hoje da Produtora do design');
       await capturar(p, 'hoje-produtora-do-design-computador-claro-inteira');
 
