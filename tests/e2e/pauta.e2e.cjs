@@ -1354,6 +1354,46 @@ async function asVersoesDaClaquete(navegador, url, db) {
     const { deviceScaleFactor, ...iphone } = devices['iPhone 13'];
     for (const tema of ['light', 'dark']) await tela('celular', iphone, tema);
 
+    // #418: o desfazer do "Entregar" do card devolve cada letra como estava: a A, montada antes, continua montada
+    {
+      const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 } }, '#/pauta', null, CARLA);
+      await p.locator('.pauta-sanfona').waitFor();
+      const item = cardDe(celula(p, 'Carla Duarte', hoje), 'Festa da Vila');
+      await item.locator('.versoes-da-claquete').waitFor();
+      await letras(item).first().click();
+      await p.waitForFunction(() => document.querySelector('.desfazer')?.textContent.includes('Montada a versão A'));
+      await item.locator('.pauta-claquete-botao').click();
+      const card = painel(p).locator('.cu');
+      await card.locator('.cu-colunas').waitFor();
+      await card.getByRole('button', { name: 'Entregar', exact: true }).click();
+      await p.locator('.desfazer', { hasText: 'como editada' }).waitFor();
+      await card.getByRole('button', { name: 'Desmarcar editada' }).waitFor();
+      await p.waitForTimeout(500);
+      assert.deepEqual(db.prepare('SELECT versao FROM versoes_montadas WHERE producao = ? ORDER BY versao').all(prod.id).map((r) => r.versao), ['A', 'H'], 'o Entregar monta a H');
+      await p.locator('.desfazer', { hasText: 'como editada' }).getByRole('button', { name: 'Desfazer' }).click();
+      await card.getByRole('button', { name: 'Entregar', exact: true }).waitFor();
+      await p.waitForTimeout(500);
+      assert.deepEqual(db.prepare('SELECT versao FROM versoes_montadas WHERE producao = ?').all(prod.id).map((r) => r.versao), ['A'], 'o desfazer tira só a H; a A já estava montada');
+      // a linha do tempo: a H montada e o desfazer dela; a A, uma vez só
+      const doTempo = db.prepare("SELECT campo, depois, desfaz FROM eventos WHERE producao_id = ? AND tipo = 'versao-montada' ORDER BY quando, rowid").all(prod.id).map((e) => `${e.campo}:${e.depois ?? '-'}${e.desfaz ? ':desfez' : ''}`);
+      assert.deepEqual(doTempo.slice(-3), ['A:montada', 'H:montada', 'H:-:desfez'], `a linha do tempo: ${doTempo.join(' ')}`);
+      await card.locator('.cu-tempo, .linha-do-tempo').first().scrollIntoViewIfNeeded().catch(() => {});
+      await capturarOCard(p, 'versoes-5-desfazer-entregar-computador-claro');
+      await p.keyboard.press('Escape');
+      await fechou(p);
+      await p.waitForFunction(() => {
+        const ls = [...document.querySelectorAll('.versao-da-claquete')];
+        return ls.length >= 2 && ls[0].dataset.montada === 'true' && ls[1].dataset.montada === 'false';
+      });
+      assert.deepEqual(await estadoDasLetras(item), ['A:montada:falta', 'H:falta:pronta'], 'na Pauta, a A continua montada e a H volta a faltar');
+      assert.equal((await item.locator('.versoes-falta').textContent()).trim(), 'editando · falta H');
+      await capturar(p, 'versoes-5-desfazer-entregar-pauta-computador-claro', false);
+      await capturarOBloco(p, 'versoes-5-desfazer-entregar-computador-claro');
+      assert.deepEqual(erros, []);
+      await ctx.close();
+      limpar();
+    }
+
     // a Lia (designer) vê as letras só para ler
     db.prepare('INSERT INTO versoes_montadas (producao, versao, por_email, em) VALUES (?, ?, ?, ?)').run(prod.id, 'A', CARLA, new Date().toISOString());
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 } });

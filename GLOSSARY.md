@@ -1536,7 +1536,9 @@ desmarca com um toque na letra, com a caixinha do desfazer; cada letra vira um i
 ("montou a versão H", e o desfazer dela). Fica no PROMeiro, por Produção e versão (a versão montada num dia continua
 montada quando a claquete volta na pauta de outro dia); nada vai ao Trello nem ao Teable. A claquete só fica
 **editada** com todas montadas; enquanto falta alguma, "editando · falta H", e a editada da posição acompanha. O
-"Entregar" do card aberto na Pauta monta todas as versões, e o "Desmarcar editada" desmarca todas.
+"Entregar" do card aberto na Pauta monta todas as versões, e o "Desmarcar editada" desmarca todas. O desfazer de um e
+de outro (#418) devolve cada letra como estava antes: só as que ele mudou voltam, e a linha do tempo conta o desfazer de
+cada uma ("desfez a versão H montada").
 _Evitar_: versão editada, versão pronta (a pronta é a arte)
 
 **Card aberto**:

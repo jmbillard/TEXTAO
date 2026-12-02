@@ -7126,7 +7126,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // Pauta: { producao, dia, claquete, estado: 'entrada' | 'editando' | 'editada' } (ou, o "Entregar", editada: true |
       // false), com `versoes` (as letras da claquete, #407: o "Entregar" monta todas e sair da editada desmarca
       // todas). Fica no PROMeiro (nada vai ao Trello nem ao Teable) e entra na linha do tempo da Produção. Responde
-      // { ok, antes, aberta } (o estado de antes, para o desfazer, e a Produção aberta, com a linha do tempo)
+      // { ok, antes, mudaram, montadas, aberta } (o estado de antes e as letras que mudaram de fato, para o desfazer, e
+      // a Produção aberta, com a linha do tempo). #418: o desfazer manda `desfazer: true` com o estado de antes e, em
+      // `versoes`, só as letras que mudaram: cada letra volta como estava, e o evento dela aponta para o que desfaz
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
       if (!pode(eu, 'editar')) return json(res, 403, { erro: 'Marcar a claquete como editada é de quem edita as chamadas.' });
       const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
@@ -7141,8 +7143,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const antes = editadas.mudar({ dia, claquete, producao: producao || null, email: eu.email, estado });
       const nome = (await areas.quemE(eu.email, cadastros).catch(() => null))?.editor?.nome || eu.nome || eu.email;
       if (producao && antes !== estado) producoes.doPROMeiro(producao, [{ tipo: 'editada', campo: dia, antes, depois: estado }], { email: eu.email, nome });
-      if (producao && versoes.length && (estado === 'editada' || antes === 'editada')) mudarAsVersoes({ producao, letras: versoes, montada: estado === 'editada', quem: { email: eu.email, nome } });
-      return json(res, 200, { ok: true, antes, ...(producao && versoes.length ? { montadas: versoesMontadas.daProducao(producao) } : {}), aberta: producao ? await abertaNaTela(producao, eu) : null });
+      const mudaram = producao && versoes.length && (estado === 'editada' || antes === 'editada') ? mudarAsVersoes({ producao, letras: versoes, montada: estado === 'editada', quem: { email: eu.email, nome }, desfazendo: corpo.desfazer === true }) : [];
+      return json(res, 200, { ok: true, antes, ...(producao && versoes.length ? { mudaram, montadas: versoesMontadas.daProducao(producao) } : {}), aberta: producao ? await abertaNaTela(producao, eu) : null });
     }
     if (caminho === '/api/pauta/versao') {
       // a versão montada (#407, ADR 0012): o editor da claquete (ou quem monta a pauta, na praça) marca, com um toque na
