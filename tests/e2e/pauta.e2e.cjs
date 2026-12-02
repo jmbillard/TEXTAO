@@ -1856,18 +1856,22 @@ async function oCardNaPauta(navegador, url, db) {
           await p.waitForTimeout(400);
           await p.keyboard.press('Escape');
           await fechou(p);
-          // a Pauta (#407): a Festa tem as versões A e H; a claquete só fica editada com todas montadas, então o
-          // "Entregar" do card sem as versões montadas aparece como "editando", com as letras que faltam
-          await festa.locator('.versoes-falta', { hasText: 'editando · faltam A e H' }).waitFor();
-          assert.equal(await festa.locator('.pauta-reaparicao[data-reaparicao="editada-a-mao"]').count(), 0, `${nome}: sem as versões montadas, não é editada`);
+          // a Pauta: "editada" (a marca), no lugar do "provavelmente editada" (a estimativa); a Festa tem as versões A e
+          // H, e o "Entregar" do card monta as duas (#407)
+          await festa.locator('.pauta-reaparicao[data-reaparicao="editada-a-mao"]', { hasText: /^editada$/ }).waitFor();
           await p.reload();
-          await festa.locator('.versoes-falta', { hasText: 'editando · faltam A e H' }).waitFor();
+          await festa.locator('.pauta-reaparicao[data-reaparicao="editada-a-mao"]').waitFor();
+          assert.deepEqual(await festa.locator('.versao-da-claquete').evaluateAll((ls) => ls.map((l) => `${l.textContent.trim()}:${l.dataset.montada}`)), ['A:true', 'H:true'], `${nome}: o Entregar monta as duas versões`);
           await capturar(p, `${n++}-pauta-editada-${nome}`, false);
           // desmarca, para os outros passos
           await festa.locator('.pauta-claquete-botao').click();
           await card.getByRole('button', { name: 'Desmarcar editada' }).click();
           await card.getByRole('button', { name: 'Entregar', exact: true }).waitFor();
           await p.waitForTimeout(400);
+          // o "Desmarcar editada" desmarca as duas versões (#407)
+          await p.keyboard.press('Escape');
+          await fechou(p);
+          await p.waitForFunction(() => [...document.querySelectorAll('.versao-da-claquete')].every((l) => l.dataset.montada === 'false'));
         }
         assert.deepEqual(erros, [], `${nome}: erros na página`);
         await ctx.close();

@@ -19,6 +19,14 @@ export function mudarNaTela(producao: string, letra: string, montada: boolean | 
   for (const f of ouvintes) f();
 }
 
+/** A Pauta relida: o servidor já diz o que mudou na tela (o card aberto também muda as versões, #407). */
+export function esquecerAsMudadas() {
+  if (!mudadas.size) return;
+  mudadas.clear();
+  versao += 1;
+  for (const f of ouvintes) f();
+}
+
 /** As letras montadas da Produção, com as mudadas na tela por cima das do servidor. */
 export function montadasNaTela(producao: string, doServidor: readonly string[] = []): string[] {
   const letras = new Set(doServidor);

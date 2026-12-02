@@ -19,7 +19,7 @@ import { ClaqueteAberta, EditorNaPauta, ReaparicoesDaPauta, SobreALeitura, comAE
 import { useGestoDaSemana } from './gestoDaSemana';
 import { diaDoNumero, EIXO_DA_SEMANA, numeroDoDia, periodoDaPautaNaContagem, SemanaQueConta, useTrocaDaPauta } from './trocaDaPauta';
 import { rolarQuandoCouber, useFichaParaAVolta, type Volta } from './volta';
-import { VERSAO_MUDOU, useMudadasDasVersoes } from './versoesMontadas';
+import { VERSAO_MUDOU, esquecerAsMudadas, useMudadasDasVersoes } from './versoesMontadas';
 import './pauta.css';
 
 /* A Pauta da edição (#94), no desenho do mock-up que o usuário aprovou (#162) e na sanfona da semana (#378, o protótipo
@@ -312,6 +312,8 @@ export function Pauta({ semana, dia, irPara, voltar, topo, volta, montar }: Prop
   // #407: a editada da claquete com versões é a das versões (só com todas montadas); a letra tocada muda na hora, e a
   // Pauta relê (a editada da posição e o card aberto acompanham)
   const mudadasDasVersoes = useMudadasDasVersoes();
+  // a pauta relida já traz as versões do servidor: as mudadas na tela saem
+  useEffect(() => esquecerAsMudadas(), [semanas]);
   useEffect(() => {
     window.addEventListener(VERSAO_MUDOU, reler);
     return () => window.removeEventListener(VERSAO_MUDOU, reler);

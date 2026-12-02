@@ -2298,9 +2298,10 @@ export const mudarCaminhoDoCard = (producao: string, qual: QualCaminho, valor: s
 /** A Descrição do card (#253), em markdown ('' tira): só no PROMeiro, nada vai ao Trello. Devolve o texto de antes. */
 export const mudarDescricaoDoCard = (producao: string, descricao: string) => noCardAberto('descricao', { producao, descricao }) as Promise<RespostaDoCardAberto & { antes: string }>;
 /** O estado da edição da claquete daquela posição da Pauta (#233): na pauta (entrada), editando ou editada. Só no
-    PROMeiro, com o evento na linha do tempo da Produção. Devolve o de antes e a Produção aberta de novo. */
-export const mudarEdicaoDaClaquete = (producao: string, dia: string, claquete: string, estado: 'entrada' | 'editando' | 'editada') =>
-  pedir<{ ok: true; antes: string; aberta: ProducaoAberta | null }>('/api/pauta/editada', { method: 'POST', body: JSON.stringify({ producao, dia, claquete, estado }) });
+    PROMeiro, com o evento na linha do tempo da Produção. Devolve o de antes e a Produção aberta de novo. Com as
+    `versoes` da claquete (#407), o "Entregar" monta todas e sair da editada desmarca todas. */
+export const mudarEdicaoDaClaquete = (producao: string, dia: string, claquete: string, estado: 'entrada' | 'editando' | 'editada', versoes: readonly string[] = []) =>
+  pedir<{ ok: true; antes: string; montadas?: string[]; aberta: ProducaoAberta | null }>('/api/pauta/editada', { method: 'POST', body: JSON.stringify({ producao, dia, claquete, estado, ...(versoes.length ? { versoes } : {}) }) });
 /** De quem é a prioridade que muda (#247): o Roteiro (a Fila, a revisão) ou as Produções da claquete (uma por praça
     na Pauta). */
 export type AlvoDaPrioridade = { roteiro: string } | { producoes: string[] };

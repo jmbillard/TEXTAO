@@ -38,13 +38,13 @@ describe('artesPorVersao: a arte de cada versão é a que diz a versão', () => 
   const claquete = 'Show da Tarde 27/11';
   const hoje = '2026-11-25';
 
-  it('"…HOJE" é a H e "…AMANHÃ" é a A; a arte sem versão não é de nenhuma', () => {
+  it('"…HOJE" é a H e "…AMANHÃ" é a A; a arte sem versão é a comum', () => {
     const artes = [
       { nome: 'VEJA EM EXEMPLO.COM/BBB HOJE', feita: true },
       { nome: 'VEJA EM EXEMPLO.COM/BBB AMANHÃ', feita: false },
       { nome: 'LOGO DO PROGRAMA', feita: false },
     ];
-    expect(artesPorVersao(artes, claquete, hoje, 'produzindo')).toEqual({ H: { artes: 1, prontas: 1 }, A: { artes: 1, prontas: 0 } });
+    expect(artesPorVersao(artes, claquete, hoje, 'produzindo')).toEqual({ H: { artes: 1, prontas: 1 }, A: { artes: 1, prontas: 0 }, comum: { artes: 1, prontas: 0 } });
   });
 
   it('nesta sexta é a N (o dia conferido pela data da claquete); duas artes da mesma versão somam', () => {
@@ -53,7 +53,7 @@ describe('artesPorVersao: a arte de cada versão é a que diz a versão', () => 
       { nome: 'LETTERING NESTA SEXTA', feita: false },
       { nome: 'NESTA QUARTA', feita: true },
     ];
-    expect(artesPorVersao(artes, claquete, hoje, 'produzindo')).toEqual({ N: { artes: 2, prontas: 1 } });
+    expect(artesPorVersao(artes, claquete, hoje, 'produzindo')).toEqual({ N: { artes: 2, prontas: 1 }, comum: { artes: 1, prontas: 1 } });
   });
 
   it('o card entregue ou arquivado conta tudo como pronto (#382, #395)', () => {
@@ -68,11 +68,23 @@ describe('artesPorVersao: a arte de cada versão é a que diz a versão', () => 
 });
 
 describe('versoesNaPauta: cada letra com a edição e a arte', () => {
-  it('montada ou falta, pela Produção; a arte pronta, a fazer ou sem ligação (nenhuma arte diz a versão)', () => {
+  it('montada ou falta, pela Produção; a arte pronta, a fazer ou sem arte nenhuma', () => {
     expect(versoesNaPauta(['N', 'A', 'H'], ['N'], { N: { artes: 1, prontas: 1 }, A: { artes: 2, prontas: 1 } })).toEqual([
       { letra: 'N', montada: true, arte: 'pronta' },
       { letra: 'A', montada: false, arte: 'falta' },
       { letra: 'H', montada: false, arte: null },
+    ]);
+  });
+
+  it('a arte comum conta para todas as letras, junto com as da própria versão', () => {
+    const artes = { H: { artes: 1, prontas: 1 }, comum: { artes: 2, prontas: 1 } };
+    expect(versoesNaPauta(['A', 'H'], [], artes)).toEqual([
+      { letra: 'A', montada: false, arte: 'falta' },
+      { letra: 'H', montada: false, arte: 'falta' },
+    ]);
+    expect(versoesNaPauta(['A', 'H'], [], { H: { artes: 1, prontas: 1 }, comum: { artes: 1, prontas: 1 } })).toEqual([
+      { letra: 'A', montada: false, arte: 'pronta' },
+      { letra: 'H', montada: false, arte: 'pronta' },
     ]);
   });
 

@@ -9,12 +9,12 @@ import './versoesDaClaquete.css';
 /* As versões da claquete na Pauta (#407, as transformações; ADR 0012): uma letra por versão (N, A, H…), do roteiro e
    da planilha, sem repetir. A letra montada fica no fundo levemente tingido do --ok (a editada), a que falta só com o
    contorno; a BolinhaDeEstado antes da letra diz a arte daquela versão (pronta no --ok, a fazer no --falta; sem a
-   bolinha quando nenhuma arte diz a versão). O editor da claquete (e quem monta a pauta) marca e desmarca com um toque
+   bolinha quando não há arte da versão nem comum). O editor da claquete (e quem monta a pauta) marca e desmarca com um toque
    na letra, com a CaixinhaDoDesfazer. Enquanto falta alguma versão, "editando · falta H". */
 
 /** O que a letra diz por extenso: "H (hoje): montada; a arte está pronta". */
 function dicaDaLetra(v: VersaoNaPauta, rotulo: string | undefined) {
-  const arte = v.arte === 'pronta' ? 'a arte está pronta' : v.arte === 'falta' ? 'a arte ainda não está pronta' : 'nenhuma arte diz esta versão';
+  const arte = v.arte === 'pronta' ? 'a arte está pronta' : v.arte === 'falta' ? 'a arte ainda não está pronta' : 'sem arte para esta versão';
   return `${v.letra}${rotulo ? ` (${rotulo})` : ''}: ${v.montada ? 'montada' : 'falta montar'}; ${arte}`;
 }
 

@@ -37,12 +37,13 @@ export interface ArtesDaVersao {
   artes: number;
   prontas: number;
 }
-export type ArtesPorVersao = Partial<Record<LetraDaVersao, ArtesDaVersao>>;
+/** As artes de cada letra e, em `comum`, as que não dizem versão (contam para todas as letras). */
+export type ArtesPorVersao = Partial<Record<LetraDaVersao | 'comum', ArtesDaVersao>>;
 
 /**
  * As artes de cada versão (#407): a arte é da versão que ela diz ("VEJA EM EXEMPLO.COM/BBB HOJE" é a H, "AMANHÃ" é a
  * A, "NESTA SEXTA" é a N com o dia conferido pela data da claquete), pela mesma leitura das versões do roteiro
- * (`versoesDoRoteiro`); a arte que não diz versão não é de nenhuma. O card entregue ou arquivado conta todas como
+ * (`versoesDoRoteiro`). A arte que não diz versão é a comum (`comum`): conta para todas as letras. O card entregue ou arquivado conta todas como
  * prontas (#382, #395, `contaAsProntas`).
  * @param artes as artes da Produção, cada uma com a feita (as do checklist)
  * @param claquete a claquete da Produção (a data dela confere o dia da semana)
@@ -52,7 +53,8 @@ export function artesPorVersao(artes: readonly { nome: string; feita: boolean }[
   const tudoPronto = !contaAsProntas(etapa);
   const saida: ArtesPorVersao = {};
   for (const a of artes) {
-    for (const l of letrasDe(versoesDoRoteiro([a.nome], claquete, hoje))) {
+    const letras = letrasDe(versoesDoRoteiro([a.nome], claquete, hoje));
+    for (const l of letras.length ? letras : (['comum'] as const)) {
       const c = (saida[l] ??= { artes: 0, prontas: 0 });
       c.artes += 1;
       if (tudoPronto || a.feita) c.prontas += 1;
@@ -70,13 +72,15 @@ export interface VersaoNaPauta {
 
 /**
  * As versões da claquete como a Pauta mostra (#407): cada letra com o estado da edição (montada, pela Produção) e o da
- * arte daquela versão. Sem nenhuma arte que diga a versão, a ligação não é clara: a arte fica sem estado (null).
+ * arte daquela versão: as artes que dizem a versão junto com as comuns (as que não dizem versão contam para todas).
+ * Sem nenhuma das duas, a arte fica sem estado (null).
  * @param montadas as letras montadas da Produção
  */
 export function versoesNaPauta(letras: readonly LetraDaVersao[], montadas: readonly string[], artes: ArtesPorVersao): VersaoNaPauta[] {
   return letras.map((letra) => {
-    const a = artes[letra];
-    return { letra, montada: montadas.includes(letra), arte: !a?.artes ? null : a.prontas >= a.artes ? 'pronta' : 'falta' };
+    const n = (artes[letra]?.artes ?? 0) + (artes.comum?.artes ?? 0);
+    const prontas = (artes[letra]?.prontas ?? 0) + (artes.comum?.prontas ?? 0);
+    return { letra, montada: montadas.includes(letra), arte: !n ? null : prontas >= n ? 'pronta' : 'falta' };
   });
 }
 
