@@ -208,7 +208,7 @@ export function criarChecklistDoCard({ producoes, trello, anexados = null, relog
       const item = artes.find((x) => k(x) === k(a.noTexto));
       if (!item || artes.some((x) => k(x) === k(a.texto))) continue;
       const inteiro = `${a.texto}${item.slice(semOTipo(item).length)}`;
-      if (doTexto.some((t) => k(t) === k(a.noTexto))) duvidas.push({ texto: inteiro, antes: '', opcoes: [item] });
+      if (doTexto.some((t) => k(t) === k(a.noTexto))) duvidas.push({ texto: inteiro, antes: '', opcoes: [item], daVersao: true });
       else renomear.push({ antes: item, depois: inteiro });
     }
     return { renomear, duvidas };

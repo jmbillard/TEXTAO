@@ -12,6 +12,10 @@
 // visões designer e editor (o editor sem o projeto), no computador e no celular, no claro e no escuro, e no Hoje (o
 // copiar da saída do card da Lia). Com ANTES=1, só as capturas (para rodar no código de antes).
 //
+// #390: os caminhos seguem o acervo da atração. O card da Sessão da Tarde (acervo próprio, com as pastas dela no
+// cadastro) ligado ao mesmo filme fica com a saída e o projeto da atração, sem o "do filme"; o Cinema Especial (acervo
+// do filme) continua com os do filme. Nas mesmas visões e telas, e no Hoje.
+//
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:cards-de-filme
 // Com CAPTURAS=pasta, grava as capturas (densidade 2).
 const assert = require('node:assert/strict');
@@ -44,22 +48,33 @@ const idDoCard = (n) => Math.floor((agora - 3 * DIA) / 1000).toString(16).padSta
 const ESPACIAL = `CINEMA ESPECIAL ${dm(6)} - FILME ESPACIAL (2022) INÉDITO`;
 // #312: o card da sessão (o do IBMS) ligado ao Filme Espacial
 const SESSAO_ESPACIAL = `CINEMA ESPECIAL ${dm(6)} SP`;
+// #390: o card da Sessão da Tarde ligado ao mesmo filme (a atração de acervo próprio)
+const SESSAO_DA_TARDE = `SESSAO DA TARDE ${dm(6)} SP`;
 const MAGO = `CINEMA ESPECIAL ${dm(10)} - DOUTOR MAGO NO MULTIVERSO (2022) INÉDITO`;
 const artes = (n) => [{ name: 'ARTES', checkItems: ['TÍTULO', 'CARTÃO', 'HOJE', 'AMANHÃ', 'DOMINGO'].map((name, i) => ({ id: `item${n}-${i}`, name, state: 'incomplete' })) }];
 const CARDS = [
   { id: idDoCard(1), name: 'CINEMA ESPECIAL', idList: 'listaFilmes', closed: false, due: null, dueComplete: false, labels: [], members: [], checklists: [], customFieldItems: [] },
   { id: idDoCard(2), name: ESPACIAL, idList: 'listaFilmes', closed: false, due: daqui(6), dueComplete: false, labels: [{ name: 'FILME' }, { name: 'PRODUZINDO' }], members: [{ id: 'membroCaio', fullName: 'Caio P.' }], checklists: artes(2), customFieldItems: [{ idCustomField: 'campoPraca', idValue: 'opcaoSP' }] },
   { id: idDoCard(3), name: MAGO, idList: 'listaFilmes', closed: false, due: daqui(10), dueComplete: false, labels: [{ name: 'FILME' }], members: [], checklists: artes(3), customFieldItems: [{ idCustomField: 'campoPraca', idValue: 'opcaoSP' }] },
+  { id: idDoCard(6), name: SESSAO_DA_TARDE, idList: 'entradaSP', closed: false, due: null, dueComplete: false, labels: [], members: [{ id: 'membroLia', fullName: 'Lia Moraes' }], checklists: [], customFieldItems: [] },
   { id: idDoCard(5), name: SESSAO_ESPACIAL, idList: 'entradaSP', closed: false, due: null, dueComplete: false, labels: [], members: [{ id: 'membroLia', fullName: 'Lia Moraes' }], checklists: [], customFieldItems: [] },
   { id: idDoCard(4), name: `SUPERCINE ${dm(7)} - FILME QUALQUER`, idList: 'listaFilmes', closed: false, due: null, dueComplete: false, labels: [{ name: 'IGNORAR' }], members: [], checklists: [], customFieldItems: [] },
 ];
 const reg = (id, fields) => ({ id, fields });
 // #312: as pastas dos filmes no cadastro (servidores inventados), como a ficha mostra
 const PASTAS_DO_ESPACIAL = { projeto: '\\\\vfx-falso\\FILMES\\TITULOS\\_F_\\FILME ESPACIAL (2022)', saida: '\\\\out-falso\\ARTE RJ\\FILMES\\TITULOS\\_F_\\FILME ESPACIAL (2022)' };
+// #390: as pastas da Sessão da Tarde no cadastro dela (servidores inventados)
+const PASTAS_DA_TARDE = { projeto: '\\\\vfx-falso\\FILMES\\SESSAO DA TARDE\\PROJETOS', saida: '\\\\out-falso\\ARTE RJ\\FILMES\\SESSAO DA TARDE' };
 const REGISTROS = {
   // #312: o card da sessão (o do IBMS) ligado ao filme, com a Lia
-  ARTE_producao: [reg('recSessaoEspacial', { card_ID: idDoCard(5), claquete: SESSAO_ESPACIAL, status: '["PRODUZINDO"]', designers: '["Lia Moraes"]', artes: 'TÍTULO', filme: [{ id: 'recFilmeEspacialE2e', title: 'Filme Espacial (2022)' }], data_entrada: daqui(-1) })],
-  atracoes: [reg('recAtrCinemaEspecial', { atracao: 'Cinema Especial', categoria: 'Filme', pattern: ['CINEMA ESPECIAL'], acervo: 'do filme' })],
+  ARTE_producao: [reg('recSessaoEspacial', { card_ID: idDoCard(5), claquete: SESSAO_ESPACIAL, status: '["PRODUZINDO"]', designers: '["Lia Moraes"]', artes: 'TÍTULO', filme: [{ id: 'recFilmeEspacialE2e', title: 'Filme Espacial (2022)' }], data_entrada: daqui(-1) }),
+    // #390: a Sessão da Tarde ligada ao mesmo filme
+    reg('recSessaoDaTarde', { card_ID: idDoCard(6), claquete: SESSAO_DA_TARDE, status: '["PRODUZINDO"]', designers: '["Lia Moraes"]', artes: 'TÍTULO', filme: [{ id: 'recFilmeEspacialE2e', title: 'Filme Espacial (2022)' }], data_entrada: daqui(-1) }),
+  ],
+  atracoes: [
+    reg('recAtrCinemaEspecial', { atracao: 'Cinema Especial', categoria: 'Filme', pattern: ['CINEMA ESPECIAL'], acervo: 'do filme' }),
+    reg('recAtrSessaoDaTarde', { atracao: 'Sessão da Tarde', categoria: 'Filme', pattern: ['SESSAO DA TARDE'], acervo: 'próprio', projeto_win: PASTAS_DA_TARDE.projeto, output_win: PASTAS_DA_TARDE.saida }),
+  ],
   exibicoes: [
     reg('recExibE2e1', { card_ID: idDoCard(2), exibicao: ESPACIAL, sessao: [{ id: 'recSessaoE2e', title: 'Cinema Especial' }], data_de_exibicao: daqui(6), filme: [{ id: 'recFilmeEspacialE2e', title: 'Filme Espacial (2022)' }] }),
     // o legado: a exibição sem o card
@@ -128,11 +143,15 @@ async function osCaminhosDoFilme(navegador, s) {
     ['computador', { viewport: { width: 1440, height: 1300 } }],
     ['celular', devices['iPhone 13']],
   ];
+  // [o nome, a claquete, a praça, a atração, o pedaço da pasta que se espera, as pastas, de onde vêm]
+  const DO_ESPACIAL = ['FILME ESPACIAL (2022)', PASTAS_DO_ESPACIAL, 'filme'];
   const CARDS_DO_FILME = [
-    ['card-do-filme', ESPACIAL, 'FILMES'],
-    ['card-da-sessao', SESSAO_ESPACIAL, 'SP'],
+    ['card-do-filme', ESPACIAL, 'FILMES', 'Cinema Especial', ...DO_ESPACIAL],
+    ['card-da-sessao', SESSAO_ESPACIAL, 'SP', 'Cinema Especial', ...DO_ESPACIAL],
+    // #390: a Sessão da Tarde (acervo próprio) ligada ao filme fica com as pastas dela
+    ['card-da-tarde', SESSAO_DA_TARDE, 'SP', 'Sessão da Tarde', 'SESSAO DA TARDE', PASTAS_DA_TARDE, 'atração'],
   ];
-  for (const [qual, claquete, praca] of CARDS_DO_FILME)
+  for (const [qual, claquete, praca, daAtracao, pedaco, pastas, de] of CARDS_DO_FILME)
     for (const funcao of ['designer', 'editor'])
       for (const [tela, opcoes] of TELAS)
         for (const tema of ['light', 'dark']) {
@@ -163,18 +182,18 @@ async function osCaminhosDoFilme(navegador, s) {
           }
           const saida = await caminhoNoCard(secao, 'saida');
           const projeto = await caminhoNoCard(secao, 'projeto');
-          confere(saida && !saida.semPasta && saida.texto.includes('FILME ESPACIAL (2022)'), `${nome}: a saída do filme (${saida?.texto})`);
-          if (funcao === 'designer') confere(projeto && !projeto.semPasta && projeto.texto.includes('FILME ESPACIAL (2022)') && !/\.aep/.test(projeto.texto), `${nome}: o projeto do filme, a pasta da ficha (${projeto?.texto})`);
+          confere(saida && !saida.semPasta && saida.texto.includes(pedaco), `${nome}: a saída da ${de} (${saida?.texto})`);
+          if (funcao === 'designer') confere(projeto && !projeto.semPasta && projeto.texto.includes(pedaco) && !/\.aep/.test(projeto.texto), `${nome}: o projeto da ${de}, a pasta (${projeto?.texto})`);
           else confere(!projeto, `${nome}: o editor não vê o projeto`);
           // a atração é a da sessão; o filme é o vínculo
           const atracao = (await painel.locator('.cu-ficha .pa-valor').first().innerText()).trim();
-          confere(atracao === 'Cinema Especial', `${nome}: a atração da sessão (${atracao})`);
-          // o copiar leva o caminho inteiro do filme
+          confere(atracao === daAtracao, `${nome}: a atração da sessão (${atracao})`);
+          // o copiar leva o caminho inteiro
           const copiar = secao.locator('[data-caminho="saida"] button[aria-label^="Copiar"], [data-caminho="saida"] button[title^="Copiar"]').first();
           if (!ANTES && !celular && (await copiar.count())) {
             await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
             await copiar.click();
-            assert.equal(await p.evaluate(() => navigator.clipboard.readText()), PASTAS_DO_ESPACIAL.saida, `${nome}: o copiar da saída`);
+            assert.equal(await p.evaluate(() => navigator.clipboard.readText()), pastas.saida, `${nome}: o copiar da saída`);
           }
           // #304: ajustada à mão, a saída volta "ao do filme" (e não "ao da atração"), no modo de edição do caminho
           if (!ANTES && funcao === 'designer') {
@@ -186,15 +205,17 @@ async function osCaminhosDoFilme(navegador, s) {
             await Promise.all([gravou(), campo.press('Enter')]);
             await secao.locator('[data-caminho="saida"][data-ajustado]').waitFor();
             await tocar(caixa.locator('.cdc-editar'));
-            const voltar = caixa.getByRole('button', { name: 'voltar ao do filme' });
+            // #390: na Sessão da Tarde, o "do filme" some: volta "ao da atração"
+            const voltar = caixa.getByRole('button', { name: de === 'filme' ? 'voltar ao do filme' : 'voltar ao da atração' });
             await voltar.waitFor();
-            confere((await secao.getByRole('button', { name: /voltar a[os] da atração/ }).count()) === 0, `${nome}: nada de "voltar ao da atração" no card do filme`);
-            if (CAPTURAS) await (celular ? p.screenshot({ path: join(CAPTURAS, `depois-${nome}-voltar-ao-do-filme.png`) }) : painel.locator('.cu').screenshot({ path: join(CAPTURAS, `depois-${nome}-voltar-ao-do-filme.png`) }));
+            const outro = de === 'filme' ? /voltar a[os] da atração/ : /voltar a[os] do filme/;
+            confere((await secao.getByRole('button', { name: outro }).count()) === 0, `${nome}: só o "voltar" de onde as pastas vêm (${de})`);
+            if (CAPTURAS) await (celular ? p.screenshot({ path: join(CAPTURAS, `depois-${nome}-voltar.png`) }) : painel.locator('.cu').screenshot({ path: join(CAPTURAS, `depois-${nome}-voltar.png`) }));
             // a volta gravada antes de fechar (a próxima tela abre o mesmo card)
             await Promise.all([gravou(), tocar(voltar)]);
             await secao.locator('[data-caminho="saida"]:not([data-ajustado])').waitFor();
             const devolta = await caminhoNoCard(secao, 'saida');
-            confere(devolta?.texto.includes('FILME ESPACIAL (2022)'), `${nome}: de volta à saída do filme (${devolta?.texto})`);
+            confere(devolta?.texto.includes(pedaco), `${nome}: de volta à saída da ${de} (${devolta?.texto})`);
           }
           confere(await semUnha(p), `${nome}: nada de unha`);
           confere(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${nome}: sem rolar para o lado`);
@@ -207,12 +228,15 @@ async function osCaminhosDoFilme(navegador, s) {
     const copiar = p.getByRole('button', { name: 'Copiar a saída da arte' });
     await p.locator('.prod-claquete, .hoje-card, [data-bloco]').first().waitFor().catch(() => {});
     await p.waitForTimeout(800);
-    confere((await copiar.count()) > 0 && (await copiar.first().getAttribute('title'))?.includes(PASTAS_DO_ESPACIAL.saida), `hoje-${tela}: o copiar da saída do filme no card da sessão`);
+    const copiados = await copiar.evaluateAll((es) => es.map((e) => e.getAttribute('title') ?? ''));
+    confere(copiados.some((t) => t.endsWith(PASTAS_DO_ESPACIAL.saida)), `hoje-${tela}: o copiar da saída do filme no card da sessão (${copiados})`);
+    // #390: o card da Sessão da Tarde copia a saída dela, não a do filme
+    confere(copiados.some((t) => t.includes(PASTAS_DA_TARDE.saida)), `hoje-${tela}: o copiar da saída da Sessão da Tarde (${copiados})`);
     if (CAPTURAS) await p.screenshot({ path: join(CAPTURAS, `${ANTES ? 'antes' : 'depois'}-hoje-designer-${tela}-claro.png`), fullPage: tela !== 'celular' });
     assert.deepEqual(erros, []);
     await ctx.close();
   }
-  console.log('ok: #312: os caminhos do filme no card do filme e no card da sessão (designer e editor), a atração da sessão, e o copiar da saída no Hoje');
+  console.log('ok: #312, #390: os caminhos do filme no card do filme e no card da sessão de acervo do filme, os da atração na Sessão da Tarde (designer e editor), a atração da sessão, e o copiar da saída no Hoje');
 }
 async function principal() {
   const { TEABLE_FALSO, teableFalso } = await import(join(RAIZ, 'tests', 'fixtures', 'teable-falso.mjs'));
@@ -261,7 +285,7 @@ async function principal() {
       // o card de filme com designer em produção: nos Filmes, em Produzindo, uma vez só (não na praça do campo)
       assert.deepEqual(await claquetes(p, 'FILMES', 'produzindo'), [ESPACIAL]);
       // na praça SP, só o card da sessão (o do IBMS, #312), não o card de filme
-      assert.deepEqual(await claquetes(p, 'SP', 'produzindo'), [SESSAO_ESPACIAL]);
+      assert.deepEqual((await claquetes(p, 'SP', 'produzindo')).sort(), [SESSAO_ESPACIAL, SESSAO_DA_TARDE].sort());
       assert.equal(await cardDe(p, 'FILME ESPACIAL').count(), 1);
       assert.match(await cardDe(p, 'FILME ESPACIAL').innerText(), /Caio Prates/);
       // o legado sem designer: também nos Filmes, na Entrada

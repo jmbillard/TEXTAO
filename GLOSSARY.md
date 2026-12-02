@@ -187,6 +187,11 @@ A marca que começa ou termina em ponto, vírgula, dois-pontos, traço ou espaç
 avisa na arte e na marca, para quem revisa acertar; nada se limpa sozinho.
 **Arte feita é riscada** (#343), um padrão só em todo o PROMeiro: a pronta e a que já existe (✓) aparecem riscadas à
 mão na lista da revisão, no card aberto, no Hoje e na marca do texto do roteiro, que acompanha na hora quem marca.
+**Entregue vale como pronto** (#382): o card entregue conta todas as artes como prontas, marcadas ou não, porque a
+equipe muitas vezes arrasta o card para Entregue sem marcar nada. A regra é só da leitura do PROMeiro: entregar não
+marca nada, nem aqui nem no checklist do card no Trello, e o card que sai de Entregue conta de novo o que foi de fato
+marcado. A contagem "N de M prontas" (e o "1/3 artes" curto) aparece só enquanto o card não foi entregue, um contador
+só para o app todo (`contaAsProntas`): no card, na revisão, no Hoje, nas Produções e na Pauta ("Arte OK").
 _Evitar_: GC, letreiro (no código), item
 
 **Artes a produzir**:
@@ -327,8 +332,8 @@ botões das etapas ficam no infinitivo (#302); a linha do tempo continua narrand
 _Evitar_: Peguei, Pegar
 
 **Entregar** (o botão):
-O botão que leva o card para Entregue: na arte, o card vai para a saída da praça (com arte faltando, o aviso com o
-"Entregar assim mesmo"); na edição, marca a claquete como editada (depois, "Desmarcar editada"). No card resumido e no
+O botão que leva o card para Entregue: na arte, o card vai para a saída da praça, sem aviso de arte faltando (#382:
+Entregue vale como pronto); na edição, marca a claquete como editada (depois, "Desmarcar editada"). No card resumido e no
 Hoje é a seta "Entregar →"; no card aberto, o botão escrito.
 _Evitar_: Entreguei, Editei
 
@@ -455,7 +460,9 @@ Sessão da Tarde. Na prévia, é a fileira de cima.
 **Sessão da Tarde**:
 A sessão de filme cuja arte é um template vertical, sem identidade própria do filme: os filmes da semana viram um card
 só. Na prévia, é a fileira de baixo; um filme lido ali por engano é arrastado para a fileira de cima. As artes
-produzidas para cada filme (o título no template) entram no acervo dele como as de qualquer atração.
+produzidas para cada filme (o título no template) entram no acervo dele como as de qualquer atração. O **acervo da
+atração** dela é "próprio": o card dela ligado ao filme do dia continua com as pastas dela nos **caminhos da arte**,
+não as do filme (#390, ADR 0011).
 
 **Filme**:
 Um título da grade que passa numa sessão, sem claquete própria; mora na tabela `filmes`. Lançamento com claquete
@@ -556,7 +563,8 @@ _Evitar_: região, emissora; bloco a mais (os Filmes e os VTs são praças)
 A tela, no menu do perfil, em páginas por assunto (#218): as Atrações (#220) são de todos que cadastram, a Edição e
 a Arte (eram a Pauta e escala, #368) de quem monta a pauta ou cuida das ilhas, da Escala da edição ou da escala da
 arte, e o resto só de administradores; nelas, cada seção muda pela sua permissão (os turnos da edição pela Escala da
-edição, os da arte pela escala da arte, o cartão do Teams pela pauta, #373). É onde se muda o que antes só mudava no Portainer: onde as coisas
+edição, os da arte pela escala da arte, o cartão do Teams pela pauta, #373); as duas seções de turnos aparecem para
+quem tem a pauta, a Escala da edição ou a escala da arte, e a que não é sua fica só para ler (#380). É onde se muda o que antes só mudava no Portainer: onde as coisas
 estão no Trello e no Teable, e as praças. O que é salvo nela vale por cima do Portainer e vale na hora; salvar passa
 sempre pela **conferência** (a lista existe e não está arquivada, a opção existe, o campo é do tipo certo) e, com
 erro, nada é salvo. Segredos e infraestrutura ficam no Portainer. No celular, só consulta. Toda gravação (de qualquer
@@ -630,6 +638,11 @@ O que uma pessoa pode fazer no PROMeiro: um nome e as **permissões** marcadas. 
 iniciais são Administrador, **Produtor da edição**, **Produtor do design**, Designer, Redator, Editor e **Convidado**;
 o administrador cria outros ("Designer 4"), renomeia e apaga (quem tinha volta a Convidado). Um papel pode ter um
 **papel de base**. Fica no PROMeiro, não no Teable.
+**Bate ponto** (#383): a marca do papel que diz se quem o tem bate ponto (tem turno com horário). Algumas funções da
+arte não batem ponto (o Designer IV, o Produtor do design, o estagiário): na **escala da arte**, só os dias, e nas
+**diárias**, cada dia trabalhado conta 1 inteiro. A marca fica no papel, e não na pessoa, porque é como a empresa faz
+(e leva o cargo ao Microsoft 365 depois). Os papéis nascem batendo ponto e os de antes seguem batendo; o administrador
+liga e desliga por papel, no editor de Papéis. É do próprio papel: não vem do **papel de base**.
 **O Redator não se mistura** (#326): ninguém é Redator (escrever roteiros) e Editor (editar chamadas), nem Redator e
 Designer (atribuir arte). Nenhum papel junta essas permissões, nem pela base; o Editor e o Designer juntos, sim. Os
 Produtores herdam só os da sua equipe, e o Administrador continua com tudo. Em Configuração › Pessoas e papéis, o
@@ -637,7 +650,7 @@ interruptor e a base que misturariam ficam travados com o motivo, e o servidor r
 fica como está, com quem o tem (nada muda sozinho): a cabeça dele diz "junta Redator e Editor", ele não se dá a mais
 ninguém, e as pessoas dele aparecem no **Precisa de você** (o das Pessoas e o do Hoje) até o administrador escolher um
 papel só ou desligar uma das permissões.
-_Evitar_: perfil, cargo, grupo
+_Evitar_: perfil, cargo (no PROMeiro, o cargo da empresa é o papel), grupo
 
 **Papel de base**:
 O papel de que outro **herda** (#215): "tudo o que o Editor pode, e mais…". O papel que herda tem tudo o que a base
@@ -660,7 +673,8 @@ a pauta é só o que cada editor edita (as claquetes, as infos, os avisos, o rec
 permissão **Escala da edição** (#373) é a escala do dia, que se monta no mesmo Montar a pauta: as posições (o editor, o
 turno, a ilha e o horário), as ausências, o Repetir e os turnos da edição. Quem tem uma só entra no Montar e mexe na
 sua parte (a outra fica para ler); o Colar da planilha, que traz as duas, pede as duas. O servidor recusa o resto. Na
-troca, todo papel que montava a pauta ganhou as duas.
+troca, todo papel que montava a pauta ganhou as duas. Confirmado pelo usuário (#380): tirar uma pessoa do dia publicado
+exige só a Escala da edição; os avisos e o recado do dia ficam com a pauta; o Colar da planilha pede as duas.
 _Evitar_: direito, acesso (sozinho); "Pauta e escala" (são dois temas)
 
 **Convidado**:
@@ -801,7 +815,7 @@ _Evitar_: MÉDIA, prioridade alta (na tela), urgência
 **Etapa** (da Produção):
 Onde a Produção está no fluxo: **Entrada** → **Produzindo** → **Entregue**, mais **Arquivada**. A **regra da etapa**:
 arquivada vence tudo; entregue (ou o status FINALIZADO) é Entregue; com designer ou status de trabalho, Produzindo;
-senão, Entrada. O status detalhado (aguardando material, em aprovação, pedido de alteração…) não é etapa: é o
+senão, Entrada. A Entregue conta todas as artes como prontas, só na leitura (veja **Arte**, #382). O status detalhado (aguardando material, em aprovação, pedido de alteração…) não é etapa: é o
 **marcador** dentro de Produzindo.
 Pelo **aviso do Trello**, a fonte (ADR 0006, #322), a lista para onde o card foi diz a etapa: as entradas (das praças,
 a reserva, a do VT, a dos filmes) são Entrada; as saídas das praças e a dos entregues, Entregue; qualquer outra lista do
@@ -940,7 +954,9 @@ contam; o plantão conta. A Noite conta no dia em que começou. Sai com duas cas
 peça na escala. Quando nenhum designer da peça tem a escala da arte (o padrão com turno ou uma exceção) em nenhum dia do
 período, é **sem escala**, e não 0 (#366): o 0 é só para quando havia escala (a folga, as férias, o dia fora do padrão,
 ou o período fora do turno). O card mostra "sem escala" como texto de apoio, com os nomes de quem está sem escala no
-title; a API das Produções, que só dá número, dá null. Não fica guardada: mudou a escala, mudam as diárias. A regra é
+title; a API das Produções, que só dá número, dá null. Quem não **bate ponto** (#383, ver **Papel**) não tem horário:
+cada dia que ele trabalha (o do padrão e o do plantão) e que toca o período da peça conta 1 inteiro, sem fração de
+hora; a folga e as férias não contam, e com outros designers vale, em cada dia, a maior fração. Não fica guardada: mudou a escala, mudam as diárias. A regra é
 `diariasDaPeca` (`src/modelo/diarias.ts`).
 _Evitar_: dias corridos, tempo em produção (que é em minutos, do relógio)
 
@@ -948,7 +964,7 @@ _Evitar_: dias corridos, tempo em produção (que é em minutos, do relógio)
 A tela das Produções abertas por etapa, para qualquer designer (ADR 0006, interrogatório de 27/11): um **bloco da
 praça** por praça, cada um com as colunas Entrada · Produzindo · Entregue dentro. No computador, os blocos ficam lado
 a lado na largura toda (#119); no celular, um embaixo do outro. Mudar a etapa (arrastando ou com um botão)
-move o card no Trello; ao marcar Entregue, avisa se falta arte, mas deixa entregar. Se o PROMeiro e o Trello discordam,
+move o card no Trello; ao marcar Entregue, entrega sem aviso de arte faltando (#382: Entregue vale como pronto). Se o PROMeiro e o Trello discordam,
 vale o último que aconteceu, e os dois viram evento na linha do tempo. Cada bloco se recolhe numa coluna estreita, só
 com a sigla e a contagem de cada coluna, e o PROMeiro lembra os recolhidos por pessoa (#113). No máximo 3 praças
 ficam abertas: abrir a quarta fecha a aberta há mais tempo; a fechada mostra o nome na vertical (#159). A pessoa arruma
@@ -1040,7 +1056,10 @@ de quem vê (#233: sem a troca Windows / Mac; sem saber o sistema, o Windows), c
 chegou do Mac ganha o do Windows pelo servidor do mesmo volume visto em outro registro. Sem projeto registrado, nada
 aparece. No **card aberto universal**, os caminhos são três (as bases, a **saída da arte** e o projeto, só a pasta,
 #349) e vêm das
-pastas da atração no cadastro; no card ligado a um filme, a saída e o projeto são os **caminhos do filme** (#312).
+pastas da atração no cadastro; no card do filme e no card ligado a um filme cuja atração tem o **acervo da atração**
+"do filme", a saída e o projeto são os **caminhos do filme** (#312). Com o acervo "próprio" (a **Sessão da Tarde**) ou
+"sem acervo", ficam as pastas da atração, mesmo com o filme ligado (#390, ADR 0011). A regra é uma só, no servidor; a
+tela segue o que ele manda.
 _Evitar_: path, output (na tela, é a pasta de saída)
 
 **Caminhos do filme** (#312):
@@ -1050,7 +1069,9 @@ dos filmes continua no Teable). Saem da **regra dos caminhos dos filmes** (Confi
 Os filmes que já existiam foram gravados uma vez pelo que a ficha mostrava (a pasta deles já existe); o filme que chega
 depois sai pela regra; mudar a regra só completa o filme sem pasta. O card do filme e o card da sessão ligado ao filme
 mostram esses caminhos (o projeto é a pasta do filme, sem o `.aep` da claquete), e a atração do card é a da sessão: o
-filme nunca é a atração, só o vínculo. A ficha, a lista do Padeiro (filmes-recentes) e o "pronto para abrir" leem os
+filme nunca é a atração, só o vínculo. O card da sessão só os mostra quando o **acervo da atração** é "do filme" (Tela
+Quente, Supercine, Sessão de Sábado); a **Sessão da Tarde** (acervo próprio) ligada ao filme pela grade fica com as
+pastas dela, e o filme continua ligado só pelo pôster (#390, ADR 0011). A ficha, a lista do Padeiro (filmes-recentes) e o "pronto para abrir" leem os
 mesmos, pelo canal de sempre.
 O que o PROMeiro grava vale: o Teable é **espelho** (#315). Com os dois campos de texto da tabela filmes do Teable
 ligados pelo nome na Configuração › Filmes (o **espelho no Teable**: o campo existe e é de texto; os de projeto e
@@ -1136,6 +1157,8 @@ Como o acervo de uma atração funciona. É um de três valores; sem valor, vale
 - **do filme**: a sessão de filme; as artes prontas são do filme daquele dia, em qualquer sessão;
 - **sem acervo**: a atração genérica (VTs, EVENTOS, Shows Diversos…), que não guarda arte; o que tem linguagem própria
   ganha atração própria.
+O acervo também decide os **caminhos da arte** do card ligado a um filme (#390, ADR 0011): só o "do filme" usa os
+**caminhos do filme**; o "próprio" e o "sem acervo" ficam com as pastas da atração. Veja **Sessão da Tarde**.
 Não é a categoria: a categoria diz o gênero (novela, show, filme…), e dentro de uma categoria há os três acervos.
 _Evitar_: tipo da atração, Genérica, Atração (como valor)
 
@@ -1311,8 +1334,10 @@ vivo, sem quebrar a edição de quem está nela), com a versão no histórico, e
 mesma do Hoje; "mudou no Trello" ou "no card", com quem, quando e o nome de antes, vai na dica) na revisão (#371: no texto
 dela, o nome de antes **riscado** logo antes do novo, a mesma peça do riscado das sugestões, venha a mudança da lista do
 card, da lista da revisão ou do Trello; a da lista da própria revisão só risca, sem a marca, e o riscado fica guardado
-para todos, quem está na sala e quem abre depois, #377; o desfazer que volta ao nome que o texto tinha tira o riscado e
-a marca, sem marca nova, #377), na lista das
+para todos, quem está na sala e quem abre depois, #377, até a revisão enviar o roteiro: no envio, os riscados da lista
+da revisão saem, e a versão seguinte chega limpa, #387; o desfazer que volta ao nome que o texto tinha tira o riscado e
+a marca, sem marca nova, #377; já o renomeio feito à mão de volta ao nome antigo, depois que alguém viu a marca "mudou",
+conta como mudança nova, com a marca, confirmado pelo usuário, #387), na lista das
 artes, no card aberto e no Hoje de quem é do card, até alguém do card abrir o roteiro (os designers, o redator e o editor,
 ou quem atribui arte; quem só lê vê a marca, e ela fica). Quem abriu fica na linha do tempo, "viu no roteiro a arte que
 mudou no Trello". O eco da própria ação do PROMeiro não vira mudança (#340). A resposta ao "qual arte é esta?" é
@@ -1326,8 +1351,13 @@ revisão", e o histórico do texto diz o mesmo: "mudou a arte na lista da revis�
 reenvio sai com o nome dele; aceita, a marca da arte cobre o nome sugerido inteiro (#369). A sugestão guarda o id da marca: o reenvio troca só
 aquela marca, e o segundo renomeio da arte com o endereço espalhado atualiza a sugestão aberta da marca da versão; o
 card que ficou só com a versão ("HOJE") recebe o nome inteiro já na leitura, como acerto (#371); com uma arte "HOJE" só
-dela também no texto, o card e a revisão perguntam "qual arte é esta?", sem renomear sozinho (#377). O id da marca é o
-real, guardado no escrito (o trecho do tipo arte sem a marca ganha uma): inserir parágrafos antes não o muda (#377). A versão nova subida por
+dela também no texto, o card e a revisão perguntam "qual arte é esta?", sem renomear sozinho (#377); a resposta **"é a
+outra"** (o item "HOJE" do card é a outra arte "HOJE" do texto) dispensa a pergunta sem renomear nada, com o desfazer
+que a traz de volta, e a leitura seguinte não pergunta de novo (#387). Na revisão, só quem pode mexer nas artes do card
+responde a pergunta; os outros só a veem (confirmado pelo usuário, #387). O id da marca é o
+real, guardado no escrito (o trecho do tipo arte sem a marca ganha uma): inserir parágrafos antes não o muda (#377); o
+Enviar grava no escrito o id real de cada marca de arte que ainda não tinha, o mesmo na cópia da fila, e o id fica
+estável desde o primeiro envio (#387). A versão nova subida por
 arquivo (pela Fila, sem escrito) recebe os nomes corrigidos no Trello ou na lista do card que ainda não tinha, com a
 marca "mudou" para a revisão conferir (#367, #369).
 **A lista reescreve o roteiro** (#339): renomear a arte na lista (da revisão ou do card aberto; o clique no texto dela)
@@ -1428,8 +1458,8 @@ _Evitar_: sala, estação; "ilha de sempre" para a ilha em branco
 
 **Ausência**:
 O período em que uma pessoa não trabalha: férias, folga, **dispensa médica** (o "DM" no horário da planilha) ou
-licença. Na tela da Pauta, quem tem ausência no dia aparece em **Ausentes**; todos veem só isso, o motivo, só o
-Produtor. O "fora" fica para o que é **de fora** (da Pauta) e o card **fora do Trello**.
+licença. Na tela da Pauta, quem tem ausência no dia aparece em **Ausentes**; todos veem só isso, o motivo (na Pauta e
+na Minha escala) e o bloco Ausências do Hoje, só quem monta a pauta ou tem a Escala da edição (#380). O "fora" fica para o que é **de fora** (da Pauta) e o card **fora do Trello**.
 O período das férias não fica na planilha da pauta, e sim noutra
 planilha; a da pauta tem, além dos dias, as abas "escala do mês" e "controle de férias". (Confirmado por um produtor
 da edição, em 27/11/2026.)
@@ -1537,7 +1567,10 @@ por cima dele, as **exceções** por data: a **folga** (não trabalha num dia do
 dia vale por cima das férias, e as férias por cima do padrão. Uma função só responde "trabalhou no dia D? em que turno,
 de que hora a que hora?" (`turnoDaArteNoDia`), e é ela que as diárias usam; a Noite começa no dia D e termina 0h30 do
 dia seguinte, e conta no dia em que começou. Fica na Configuração › Arte, guardada no PROMeiro; todos veem, e
-muda quem tem a permissão "escala da arte" (o Produtor do design e o administrador). Não é a **escala da edição**.
+muda quem tem a permissão "escala da arte" (o Produtor do design e o administrador). Quem tem um papel que não **bate
+ponto** (#383, ver **Papel**) tem o padrão só com os dias, sem turno e sem horário; a folga, as férias e o plantão (sem
+turno) continuam, e a troca de turno não existe para ela. Na escala e na Minha escala, o dia dela aparece sem horário
+("trabalha"). Não é a **escala da edição**.
 _Evitar_: escala da edição, pauta (a pauta é o que fazer), plantão (no sentido da edição)
 
 **Versões da chamada** (o código de dia, na pauta):

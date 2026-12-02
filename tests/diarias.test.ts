@@ -114,3 +114,47 @@ describe('as diárias da peça (#225)', () => {
     expect(conta({ escala: soPlantao, pegouEm: sp('2026-12-05T07:00'), entregueEm: sp('2026-12-05T16:00') })).toBe(1);
   });
 });
+
+/* #383: quem não bate ponto (o Designer IV, o Produtor do design, o estagiário) não tem horário: cada dia trabalhado
+   dentro do período da peça conta 1 inteiro, o do padrão e o do plantão. A folga e as férias não contam. */
+describe('as diárias de quem não bate ponto (#383)', () => {
+  const LIA = 'lia.souza@empresa.com';
+  const semPonto: EscalaDaArte = { padroes: [{ email: LIA, turno: null, dias: [1, 2, 3, 4, 5] }, escala.padroes[0]], excecoes: [], semPonto: [LIA] };
+  const daLia = (o: Partial<Parameters<typeof diariasDaPeca>[0]>) => conta({ designers: [LIA], escala: semPonto, ...o });
+
+  it('cada dia trabalhado no período conta 1 inteiro, sem fração de hora', () => {
+    // seg 18h … qua 9h: seg, ter e qua, 3 inteiros (de quem bate ponto seriam frações)
+    expect(daLia({ pegouEm: sp('2026-11-30T18:00'), entregueEm: sp('2026-12-02T09:00') })).toBe(3);
+    // uma hora num dia só: 1
+    expect(daLia({ pegouEm: sp('2026-11-30T10:00'), entregueEm: sp('2026-11-30T11:00') })).toBe(1);
+    // a véspera (a madrugada da Noite) não conta para quem não tem turno
+    expect(daLia({ pegouEm: sp('2026-12-01T00:10'), entregueEm: sp('2026-12-01T00:20') })).toBe(1);
+    // entregue à meia-noite em ponto: o dia seguinte não entra
+    expect(daLia({ pegouEm: sp('2026-11-30T10:00'), entregueEm: sp('2026-12-01T00:00') })).toBe(1);
+    // a peça em andamento, até agora
+    expect(daLia({ pegouEm: sp('2026-11-30T10:00'), agora: sp('2026-12-01T08:00') })).toBe(2);
+  });
+
+  it('a folga, as férias e o fim de semana fora do padrão não contam; o plantão conta 1', () => {
+    const de = { pegouEm: sp('2026-11-30T10:00'), entregueEm: sp('2026-12-07T10:00') };
+    // seg a sex (5) e a seg seguinte (1): 6
+    expect(daLia(de)).toBe(6);
+    const folga = { id: 'f', email: LIA, tipo: 'folga' as const, de: '2026-12-01', ate: '2026-12-01', turno: null, observacao: '' };
+    const ferias = { id: 'v', email: LIA, tipo: 'ferias' as const, de: '2026-12-03', ate: '2026-12-04', turno: null, observacao: '' };
+    const plantao = { id: 'p', email: LIA, tipo: 'plantao' as const, de: '2026-12-05', ate: '2026-12-05', turno: null, observacao: '' };
+    expect(daLia({ ...de, escala: { ...semPonto, excecoes: [folga, ferias] } })).toBe(3);
+    expect(daLia({ ...de, escala: { ...semPonto, excecoes: [folga, ferias, plantao] } })).toBe(4);
+  });
+
+  it('junto com quem bate ponto: em cada dia vale a maior fração', () => {
+    // seg 12h–14h: a Ana tem 2h de 9h (0,22); a Lia, o dia inteiro (1)
+    expect(conta({ designers: [ANA, LIA], escala: semPonto, pegouEm: sp('2026-11-30T12:00'), entregueEm: sp('2026-11-30T14:00') })).toBe(1);
+    // a Lia de folga na seg: vale a fração da Ana
+    const folga = { id: 'f', email: LIA, tipo: 'folga' as const, de: '2026-11-30', ate: '2026-11-30', turno: null, observacao: '' };
+    expect(conta({ designers: [ANA, LIA], escala: { ...semPonto, excecoes: [folga] }, pegouEm: sp('2026-11-30T12:00'), entregueEm: sp('2026-11-30T14:00') })).toBe(0.22);
+  });
+
+  it('sem os dias do padrão nem exceção, continua "sem escala" (#366)', () => {
+    expect(daLia({ escala: { padroes: [{ email: LIA, turno: null, dias: [] }], excecoes: [], semPonto: [LIA] }, pegouEm: sp('2026-11-30T10:00'), entregueEm: sp('2026-11-30T11:00') })).toBe('sem escala');
+  });
+});

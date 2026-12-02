@@ -344,14 +344,6 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 .prod-mudar.voltar.seta:is(:hover, :focus-visible):not(:disabled) svg { transform: scaleX(-1) translateX(2px); }
 .prod-mudar.entregar.seta:is(:hover, :focus-visible):not(:disabled) { background: var(--tinta); border-color: var(--tinta); color: var(--papel); }
 .prod-mudar.entregar.seta:is(:hover, :focus-visible):not(:disabled) svg { transform: translateX(2px); }
-/* o aviso de arte faltando (#111), no lugar dos botões */
-.prod-aviso { display: flex; flex-direction: column; gap: 6px; margin-top: 5px; padding: 8px 9px 9px; border-radius: 8px; background: var(--falta-fundo); color: var(--falta); font: 400 12px/1.35 var(--sans); }
-.prod-aviso-texto { margin: 0; font-weight: 600; }
-.prod-aviso-artes { margin: 0; padding: 0 0 0 16px; color: var(--tinta); font: 500 11.5px/1.4 var(--mono); overflow-wrap: anywhere; }
-.prod-aviso-botoes { display: flex; flex-direction: column; gap: 5px; }
-.prod-aviso-botao { width: 100%; justify-content: center; height: auto; min-height: 28px; padding: 4px 8px; font-size: 12px; line-height: 1.25; text-align: center; white-space: normal; }
-.prod-aviso-botao.assim-mesmo { background: var(--falta); border-color: var(--falta); color: var(--papel); font-weight: 600; }
-.prod-aviso-botao.assim-mesmo:hover { opacity: 0.9; }
 .prod-sem-ligacao, .prod-recusa { margin: 0; padding: 10px 14px; border-radius: 10px; font: 400 13.5px/1.45 var(--sans); }
 .prod-sem-ligacao { background: var(--neutro); color: var(--tinta2); }
 /* #317: o aviso dos filtros que escondem tudo, no lugar das praças abertas (no Kanban, ao lado da pilha; na Lista,
@@ -527,7 +519,6 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 .pa-pe { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 2px; }
 .pa-pe .prod-acoes { margin: 0; display: flex; flex-direction: row; flex-wrap: wrap; gap: 8px; width: auto; }
 .pa-pe .prod-mudar { width: auto; height: 36px; padding: 0 16px; }
-.pa-pe .prod-aviso { flex: 1 1 100%; }
 .pa-espaco { flex: 1; }
 .pa-trello { display: inline-flex; align-items: center; gap: 6px; }
 /* as campanhas no card aberto (#178): as etiquetas, o "+" que abre a busca e a busca embaixo */
@@ -616,7 +607,6 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 .prod-card.linha > .prod-linha { grid-area: linha; flex-direction: column; align-items: flex-end; gap: 1px; }
 .prod-card.linha > .prod-acoes { grid-area: acoes; margin: 0; flex-direction: row; flex-wrap: nowrap; justify-content: flex-end; }
 .prod-card.linha > .prod-acoes .prod-mudar { width: auto; }
-.prod-card.linha > .prod-aviso { grid-column: 1 / -1; }
 .prod-card.linha > .prod-status { grid-area: status; justify-self: end; margin: 0; }
 /* #350: tudo pelo meio da linha: sozinhos, os designers (ou o redator) ocupam as duas linhas da grade; juntos, o par
    fica no meio (os designers em cima do meio, o redator embaixo) */
@@ -691,11 +681,9 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
   .prod-linha, .prod-pe { font-size: 12px; }
   .prod-artes { font-size: 17px; }
   /* no celular, o botão do card no tamanho do dedo */
-  .prod-acoes, .prod-aviso-botoes { flex-direction: row; justify-content: flex-end; gap: 8px; }
+  .prod-acoes { flex-direction: row; justify-content: flex-end; gap: 8px; }
   .prod-acoes { margin-top: 6px; }
-  .prod-mudar, .prod-aviso-botao { flex: 1 1 0; height: 44px; font-size: 14px; }
-  .prod-aviso { font-size: 13px; }
-  .prod-aviso-artes { font-size: 12.5px; }
+  .prod-mudar { flex: 1 1 0; height: 44px; font-size: 14px; }
   /* o bloco recolhido (#113): uma linha só, com a sigla e as contagens */
   .prod-bloco.recolhido { padding: 0; }
   .prod-recolhido { position: static; flex-direction: row; gap: 12px; padding: 10px 12px; }

@@ -17,7 +17,8 @@
 //    Feira) com o Ver; o Montar leva ao Montar a pauta de amanhã e o Distribuir, ao de hoje;
 // 4. as Ausências que chegaram: a folga da Lia e as férias do Bruno, com quem marcou;
 // 5. a busca na lupa do topo filtra os blocos;
-// 6. o Editor (o Téo) não vê os blocos da coordenação da edição;
+// 6. o Editor (o Téo) não vê os blocos da coordenação da edição; o Edu, só com a Escala da edição (#380), vê as
+//    Ausências (com o motivo), sem Hoje na edição nem Amanhã;
 // 7. as checagens do coerencia.cjs (nada de check verde, risco reto, letra à mão, unha, barra sobre canto arredondado,
 //    nada sai do bloco) e nada vaza, nos 5 estilos, no claro e no escuro, e no celular.
 //
@@ -47,6 +48,8 @@ const CHEFE = 'chefe.ficticia@exemplo.com';
 const RUI = 'rui.paiva@exemplo.com';
 const BIA = 'bia.nunes@exemplo.com';
 const TEO = 'teo.barreto@exemplo.com';
+// a Escala da edição sem a pauta (#380): um papel só com ela
+const EDU = 'edu.escala@exemplo.com';
 
 const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
 const mais = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
@@ -102,7 +105,11 @@ async function montar() {
   const em = new Date().toISOString();
   for (const [email, nome, papel] of [[RUI, 'Rui Paiva', 'produtor-edicao'], [BIA, 'Bia Nunes', 'produtor-edicao'], [TEO, 'Téo Barreto', 'editor']])
     s.db.prepare("INSERT INTO usuarios (email, nome, visto_em, papel, papel_por, papel_em) VALUES (?, ?, '', ?, 'teste', ?) ON CONFLICT (email) DO UPDATE SET papel = excluded.papel").run(email, nome, papel, em);
-  for (const email of [CHEFE, RUI, BIA, TEO]) await como(email)('/eu/tour', { method: 'POST' });
+  // o papel só com a Escala da edição (#380), criado pela Configuração
+  const papel = await como(CHEFE)('/configuracao/papeis', { method: 'POST', body: JSON.stringify({ acao: 'criar', nome: 'Só escala', permissoes: ['ver', 'escala-edicao'] }) });
+  assert.equal(papel.status, 200, `o papel só escala: ${await papel.text()}`);
+  s.db.prepare("INSERT INTO usuarios (email, nome, visto_em, papel, papel_por, papel_em) VALUES (?, 'Edu Escala', '', 'so-escala', 'teste', ?) ON CONFLICT (email) DO UPDATE SET papel = excluded.papel").run(EDU, em);
+  for (const email of [CHEFE, RUI, BIA, TEO, EDU]) await como(email)('/eu/tour', { method: 'POST' });
   // as artes atrasadas: a Cozinha (anteontem), o Show (ontem) e a Viagem (hoje cedo); o Jogo no prazo
   const prazo = (claquete, instante) => s.db.prepare('UPDATE producoes SET prazo_em = ? WHERE claquete = ?').run(instante, claquete);
   prazo(COZINHA, ha(2));
@@ -140,8 +147,9 @@ async function abrir(b, s, { celular = false, modo = 'claro', email = RUI } = {}
   p.on('pageerror', (e) => erros.push(String(e)));
   await p.goto(`${s.url}#/`);
   await p.locator('.hoje-cabeca h1').waitFor({ timeout: 15000 });
-  await p.locator('.hoje-bloco[data-bloco="pauta"] .prod-card').first().waitFor({ timeout: 15000 });
-  if (!SO_ANTES && email !== TEO) await p.locator('.hoje-bloco[data-bloco="edicao"] .prod-card').first().waitFor({ timeout: 15000 });
+  if (email === EDU) await p.locator('.hoje-bloco[data-bloco="ausencias"] .hoje-ausencia').first().waitFor({ timeout: 15000 });
+  else await p.locator('.hoje-bloco[data-bloco="pauta"] .prod-card').first().waitFor({ timeout: 15000 });
+  if (!SO_ANTES && email !== TEO && email !== EDU) await p.locator('.hoje-bloco[data-bloco="edicao"] .prod-card').first().waitFor({ timeout: 15000 });
   await p.waitForTimeout(900);
   return { ctx, p, erros };
 }
@@ -284,6 +292,20 @@ async function rodar() {
       assert.deepEqual(erros, []);
       await ctx.close();
     }
+    /* ---------- 6b. só com a Escala da edição (#380): as Ausências, sem Hoje na edição nem Amanhã ---------- */
+    for (const celular of [false, true])
+      for (const modo of ['claro', 'escuro']) {
+        const { ctx, p, erros } = await abrir(b, s, { email: EDU, celular, modo });
+        assert.deepEqual(await p.locator('.hoje-bloco').evaluateAll((bs) => bs.map((e) => e.dataset.bloco).filter((x) => x !== 'avisos')), ['ausencias']);
+        const ausencias = await texto(vivos(p, 'ausencias', '.hoje-ausencia'));
+        assert.equal(ausencias.length, 2);
+        assert.match(ausencias.find((a) => a.includes('Lia')), /^LM Lia Moraes folga · amanhã “consulta médica” marcada por Bia Nunes/);
+        await coerente(p, `o Hoje da Escala da edição no ${celular ? 'celular' : 'computador'} ${modo}`);
+        await capturar(p, `hoje-escala-da-edicao-${celular ? 'celular' : 'computador'}-${modo}`);
+        assert.deepEqual(erros, []);
+        await ctx.close();
+      }
+    ok('só com a Escala da edição: as Ausências que chegaram (com o motivo), sem Hoje na edição nem Amanhã (#380)');
 
     /* ---------- 7. as capturas, o celular e os 5 estilos ---------- */
     if (CAPTURAS) await capturasDe(b, s, 'hoje-produtor-da-edicao');

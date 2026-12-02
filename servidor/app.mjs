@@ -109,7 +109,7 @@ import { cicloDoRoteiro } from '../src/modelo/cicloDoRoteiro.ts';
 import { CHAVE_DA_AGENDA_DE_FILMES, recusaDaFormaDaAgenda } from '../src/modelo/agendaDeFilmes.ts';
 import { CHAVE_DA_LISTA_DE_ARTES, recusaDaListaDeArtes } from '../src/modelo/listaDeArtes.ts';
 import { CHAVE_DA_COLUNA, podeSalvarSecoes, recusaDaColuna, veSecoesDaPauta } from '../src/modelo/paginasDaConfiguracao.ts';
-import { oQuePodeNoMontar, recusaDaAcaoNoMontar, recusaDoDiaNoMontar } from '../src/modelo/permissoesDoMontar.ts';
+import { oQuePodeNoMontar, recusaDaAcaoNoMontar, recusaDoDiaNoMontar, veOMotivoDaAusencia } from '../src/modelo/permissoesDoMontar.ts';
 import { cardDeFilmeEntra, cardDeFilmePelaPraca, exibicaoDoCard, producaoDoCardDeFilme } from '../src/modelo/cardsDeFilme.ts';
 import { DIAS_DOS_PROXIMOS, alteracoesParaORedator, ausenciasQueChegaram, blocosDoHoje, noArHoje, precisaDeVoce, cardsDoHoje, cardsQueMudaram, edicaoDoDia, equipeDoDia, panoramaDoDia, pautaDeAmanha, pautaDoEditor, roteirosDoRedator } from '../src/modelo/hoje.ts';
 import { producaoDaLinha as producaoDaClaqueteDaPauta } from '../src/modelo/producoesDaEdicao.ts';
@@ -142,7 +142,7 @@ import { demandasQueEntram } from '../src/modelo/colarDaPlanilha.ts';
 import { conferirHorarios, horariosArrumados, horariosDaConfiguracao } from '../src/modelo/horariosDoCartao.ts';
 import { criarAndamento } from './andamento.mjs';
 import { administradoresSalvos } from '../src/modelo/pessoas.ts';
-import { ADMIN, CONVIDADO, PERMISSOES, PRODUTOR_DA_EDICAO, pode, podeMexerNaArte, podeTirarAMarca, recusaDaClaquete, recusaDaPraca } from '../src/modelo/papeis.ts';
+import { ADMIN, CONVIDADO, PERMISSOES, PRODUTOR_DA_EDICAO, pode, podeMexerNaArte, podeTirarAMarca, recusaDaClaquete, recusaDaPraca, semPontoDe } from '../src/modelo/papeis.ts';
 import { CABECALHO_DO_VER_COMO, papeisParaVer, papelVisto, permissoesVistas } from '../src/modelo/verComo.ts';
 import { criarPapeis } from './papeis.mjs';
 import { areasDaPessoa, areaDeEntrada } from '../src/modelo/areas.ts';
@@ -638,8 +638,6 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const regrasDaAtracao = criarRegrasDaAtracao(db);
   // as subpastas da saída de cada atração (#249): o padrão que o card mostra embaixo da saída da arte
   const subpastasDaSaida = criarSubpastasDaSaida(db);
-  /** As pastas de quem vai ao card (#312): as do filme ligado à Produção (o card do filme e o da sessão com o filme,
-      #283), gravadas na tabela dos filmes, com `doFilme` (o projeto é a pasta, como na ficha); senão, as da atração. */
   /** Os caminhos que o PROMeiro conhece fora do cadastro das atrações (#294), para o autocompletar: os digitados à mão
       nos cards e as pastas dos filmes. Só o que está gravado; sem a tabela, nada. */
   const caminhosDosCardsEDosFilmes = () => {
@@ -651,9 +649,15 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       return [];
     }
   };
+  /** As pastas de quem vai ao card (#312): as do filme ligado à Produção, gravadas na tabela dos filmes, com `doFilme`
+      (o projeto é a pasta, como na ficha); senão, as da atração. #390 (ADR 0011): a regra é uma só, aqui (o navegador
+      segue o que vem): as do filme valem no card do próprio filme (o da prévia) e no card cuja atração tem o acervo
+      "do filme" (ou que não tem atração no cadastro). Com o acervo próprio (a Sessão da Tarde) ou sem acervo, ficam as
+      da atração; o filme continua ligado (o pôster). */
   const pastasDaProducao = async (id, daAtracao) => {
-    const filme = producoes.uma(id)?.filmeId;
-    if (filme) {
+    const producao = producoes.uma(id);
+    const filme = producao?.filmeId;
+    if (filme && (producao.daPrevia || !daAtracao || daAtracao.acervo === 'filme')) {
       const p = (await pastasDosFilmes.das([filme]))[filme];
       return { saida: p?.saida ?? '', projeto: p?.projeto ?? '', doFilme: true };
     }
@@ -2309,26 +2313,27 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * O trecho do tipo arte do escrito sem a marca (o texto gravado antes da folha cobri-lo) ganha a marca de verdade,
    * com um id novo (#377): na sala aberta (quem está na folha recebe na hora), no estado guardado e no JSON. O id do
    * número do parágrafo (`docParaAFila`) mudaria quando o redator insere parágrafos antes. Nunca lança.
+   * @param novoId o id da marca nova, pelo texto do trecho (#387: o Enviar passa os ids que deu à cópia)
    */
-  function marcarOsTrechosDoEscrito(id) {
+  function marcarOsTrechosDoEscrito(id, novoId = () => randomUUID()) {
     try {
       const linha = q.um.get(id);
       if (!linha?.escrito) return;
       const sala = salas.get(id);
       let doc = null;
       if (sala && salaPreenchida(sala.doc)) {
-        if (marcarOsTrechosNaSala(sala.doc, randomUUID)) doc = docDaSala(sala.doc);
+        if (marcarOsTrechosNaSala(sala.doc, novoId)) doc = docDaSala(sala.doc);
       } else if (!sala && linha.tem_ydoc) {
         const y = new Y.Doc();
         Y.applyUpdate(y, q.ydoc.get(id).ydoc);
-        if (salaPreenchida(y) && marcarOsTrechosNaSala(y, randomUUID)) {
+        if (salaPreenchida(y) && marcarOsTrechosNaSala(y, novoId)) {
           q.salvarYdoc.run(Y.encodeStateAsUpdate(y), id);
           doc = docDaSala(y);
         }
         y.destroy();
       }
       if (!doc) {
-        const r = escritoComAsMarcas(JSON.parse(linha.doc), randomUUID);
+        const r = escritoComAsMarcas(JSON.parse(linha.doc), novoId);
         if (r.mudou) doc = r.doc;
       }
       // o JSON acompanha (a marca não muda o texto: não é versão nova)
@@ -2968,6 +2973,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       });
       const estado = r.duplicado ? 'duplicado' : 'enviado';
       q.marcarEnvio.run(id, estado, r.card?.id ?? null, r.card?.url ?? null, null, JSON.stringify(r.avisos ?? []), new Date().toISOString(), eu.email, eu.nome);
+      // #387: o riscado da lista da revisão dura até o envio (a versão seguinte chega limpa)
+      if (producoes.idsDoRoteiro(id).filter((pid) => producoes.semRiscadosDaRevisao(pid)).length) avisarAsTelas();
       // #354: a Produção do card novo nasce agora, pelo card que o envio criou (o aviso dele só confirma)
       if (estado === 'enviado' && r.card?.id && r.card.nome && r.card.lista) producaoDoEnvio(r.card, r.praca);
       // #322: o aviso do card novo chega antes de o envio terminar: a Produção dele ganha o Roteiro agora
@@ -3027,6 +3034,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (!producoes.idsDoRoteiro(id).length) producoes.ligarORoteiroDoCard(e.card_id);
       const quem = { email: eu.email, nome: eu.nome || eu.email };
       for (const pid of producoes.idsDoRoteiro(id)) await checklistDoCard.sincronizar(pid, { quem, soTexto: true });
+      // #387: o riscado da lista da revisão dura até o envio (a versão seguinte chega limpa)
+      if (producoes.idsDoRoteiro(id).filter((pid) => producoes.semRiscadosDaRevisao(pid)).length) avisarAsTelas();
       // #340: como o fluxo antigo (o atualizarCard), o card ganha o PDF da versão nova e o comentário de quem enviou
       const avisos = await versaoNovaNoCard(e.card_id, id, atual, corpo, quem);
       console.log(`[roteiros] ${eu.email} enviou o reenvio ${id} ao card que já existia`);
@@ -3159,9 +3168,17 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // Trello, e a revisão que envia não a desfaz)
       // #369: pela marca que a sugestão guarda (o id); a marca que sumiu do texto, pelo trecho
       const doTrello = comentarios.sugestoesDaArte(id, LOTE_DA_ARTE).map((x) => ({ antes: x.ancora.trecho.trim(), depois: x.texto.trim(), ...(x.ancora.arte !== undefined ? { id: x.ancora.arte } : {}) })).filter((x) => chaveDeArte(x.depois));
-      let docDoEnvio = r.doc;
+      // #387: o trecho do tipo arte sem a marca ganha o id real já no Enviar, o mesmo na cópia e no escrito (estável desde
+      // o primeiro envio)
+      const idsNovos = new Map();
+      const comAsMarcas = escritoComAsMarcas(r.doc, (texto) => {
+        const novoId = randomUUID();
+        idsNovos.set(texto, [...(idsNovos.get(texto) ?? []), novoId]);
+        return novoId;
+      }).doc;
+      let docDoEnvio = comAsMarcas;
       if (doTrello.length) {
-        const pelaMarca = reescreverArtes(docParaAFila(r.doc), doTrello);
+        const pelaMarca = reescreverArtes(docParaAFila(comAsMarcas), doTrello);
         const semAMarca = doTrello.filter((x) => x.id !== undefined && !pelaMarca.reescritas.includes(x)).map(({ antes, depois }) => ({ antes, depois }));
         docDoEnvio = semAMarca.length ? reescreverArtes(pelaMarca.doc, semAMarca).doc : pelaMarca.doc;
       }
@@ -3201,6 +3218,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       }
       // a sala do escrito fica sabendo da claquete (quem está nela vê na hora; a guardada recebe para a próxima abertura)
       metaNoYdoc(id, metaDoEscrito);
+      // #387: o escrito guarda o id real de cada marca de arte que ainda não tinha (o mesmo da cópia, pelo texto do trecho)
+      marcarOsTrechosDoEscrito(id, (texto) => idsNovos.get(texto)?.shift() ?? randomUUID());
       if (anteriorLinha) {
         fecharSala(anteriorLinha.id, 'apagado');
         avisarFila('apagado', anteriorLinha.id, eu);
@@ -3751,7 +3770,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const hoje = diaEmSaoPaulo(Date.now());
     const todos = comAsVersoesDeTodos(producoes.naTela(new Date(`${hoje}T00:00:00-03:00`).toISOString(), atracaoDaClaquete));
     const daArte = pessoasDaArte().map((p) => ({ email: p.email, nome: pessoas.designerDoEmail(p.email)?.nome ?? p.nome }));
-    const equipe = equipeDoDia(daArte, todos, { dia: hoje, escala: escalaDaArte.escala(hoje, hoje), turnos: turnosDaConfiguracao(configuracao.valores(), 'arte'), eu: eu.email });
+    const equipe = equipeDoDia(daArte, todos, { dia: hoje, escala: escalaDaArteComPonto(hoje, hoje), turnos: turnosDaConfiguracao(configuracao.valores(), 'arte'), eu: eu.email });
     const designers = pessoas
       .designersAtivos()
       .map((d) => d.nome)
@@ -3857,9 +3876,14 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       console.error('[inicio] a pauta de amanhã no Teable:', e instanceof Error ? e.message : e);
     }
     const amanhaNaPauta = pautaDeAmanha({ dia: amanha, estado: lido.estado, posicoes: lido.posicoes, paraDistribuir, ausencias: ausencias.noPeriodo(amanha, amanha), semProducao: [...deFora, ...doRascunho.filter((_, i) => !casam[i])] });
+    return { edicao: { ...edicao, ...(erro ? { erro } : {}) }, amanha: amanhaNaPauta, ausencias: ausenciasQueChegaramNoHoje(eu, hoje) };
+  }
+
+  /** As ausências que chegaram (#275), com o nome de quem marcou: o bloco Ausências do Hoje, de quem monta a pauta ou
+      tem a Escala da edição (#380). */
+  function ausenciasQueChegaramNoHoje(eu, hoje = diaEmSaoPaulo(Date.now())) {
     const quem = (email) => (email ? (pessoas.designerDoEmail(email)?.nome ?? nomeDoEmail(email)) : '');
-    const chegaram = ausenciasQueChegaram(ausencias.historico(null), { hoje, eu: eu.email }).map(({ apagadaEm: _a, ...a }) => ({ ...a, por: quem(a.por) }));
-    return { edicao: { ...edicao, ...(erro ? { erro } : {}) }, amanha: amanhaNaPauta, ausencias: chegaram };
+    return ausenciasQueChegaram(ausencias.historico(null), { hoje, eu: eu.email }).map(({ apagadaEm: _a, ...a }) => ({ ...a, por: quem(a.por) }));
   }
 
   /**
@@ -3894,7 +3918,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const dias = diasDaMinhaEscala(diaEmSaoPaulo(Date.now()));
     const minhas = [];
     if (pode(eu, 'producoes') && pessoasDaArte().some((p) => p.email === eu.email)) {
-      const daArte = escalaDaArte.escala(dias[0], dias.at(-1));
+      const daArte = escalaDaArteComPonto(dias[0], dias.at(-1));
       const turnos = turnosDaConfiguracao(configuracao.valores(), 'arte');
       const m = minhaEscala(dias.map((dia) => diaDaArte(turnoDaArteNoDia(eu.email, dia, daArte, turnos), dia)));
       if (m) minhas.push({ equipe: 'arte', ...m });
@@ -3921,14 +3945,15 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const semana = segundaDaSemana(busca.get('semana') ?? '');
     const dias = diasDaSemana(semana);
     if (equipe === 'arte') {
-      const daArte = escalaDaArte.escala(dias[0], dias[6]);
+      const daArte = escalaDaArteComPonto(dias[0], dias[6]);
       const turnos = turnosDaConfiguracao(configuracao.valores(), 'arte');
       const pessoasDaEscala = pessoasDaArte().map((p) => ({ email: p.email, nome: pessoas.designerDoEmail(p.email)?.nome ?? p.nome }));
       const linhas = ordemDaEquipe(pessoasDaEscala, (p) => p.email === eu.email).map((p) => ({ nome: p.nome, voce: p.email === eu.email, dias: dias.map((dia) => diaDaArte(turnoDaArteNoDia(p.email, dia, daArte, turnos), dia)) }));
       return json(res, 200, { equipe, semana, dias, linhas });
     }
     const editor = (await areas.quemE(eu.email, cadastros).catch(() => null))?.editor?.nome ?? null;
-    const daSemana = await escalaDaEdicaoNosDias(dias, pode(eu, 'pauta'));
+    // o motivo, de quem monta a pauta ou tem a Escala da edição (#380)
+    const daSemana = await escalaDaEdicaoNosDias(dias, veOMotivoDaAusencia(eu.permissoes));
     const meus = editor ? await escalaDaEdicaoNosDias(dias, true) : null;
     const ehEu = (nome) => !!editor && nomeComparavel(nome) === nomeComparavel(editor);
     const nomes = editor && !daSemana.nomes.some(ehEu) ? [editor, ...daSemana.nomes] : daSemana.nomes;
@@ -3958,6 +3983,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     });
   }
 
+  /** Quem não bate ponto (#383): os e-mails das pessoas cujo papel tem a marca desligada. */
+  const semPontoDaArte = () => semPontoDe(papeis.pessoas(), papeis.papeis());
+  /** A escala da arte do período (`escalaDaArte.escala`) com quem não bate ponto (#383): essas pessoas têm só os dias. */
+  const escalaDaArteComPonto = (de, ate, semPonto = semPontoDaArte()) => ({ ...escalaDaArte.escala(de, ate), semPonto });
+
   /** As pessoas da arte (#224): o papel Designer ou um que herda dele, com o nome (o da ligação, ou o do cadastro), pelo
       nome. A escala da arte e A equipe hoje do Hoje (#274) leem daqui. */
   function pessoasDaArte() {
@@ -3986,13 +4016,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
       const semana = segundaDaSemana(busca.get('semana') ?? '');
       const dias = diasDaSemana(semana);
-      return json(res, 200, { semana, pessoas: daArte(), turnos, ...escalaDaArte.escala(dias[0], dias[6]), podeMudar });
+      return json(res, 200, { semana, pessoas: daArte(), turnos, ...escalaDaArteComPonto(dias[0], dias[6]), podeMudar });
     }
     if (caminho === '/api/escala-da-arte/dia') {
       if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
       const dia = busca.get('dia') ?? '';
       if (diaOuHoje(dia, '') !== dia) return json(res, 400, { erro: 'Falta o dia (AAAA-MM-DD).' });
-      return json(res, 200, turnoDaArteNoDia(busca.get('email') ?? '', dia, escalaDaArte.escala(dia, dia), turnos));
+      return json(res, 200, turnoDaArteNoDia(busca.get('email') ?? '', dia, escalaDaArteComPonto(dia, dia), turnos));
     }
     if (!podeMudar) return json(res, 403, { erro: 'Quem não tem a permissão da escala da arte não muda a escala.' });
     const daPessoaDaArte = (email) => daArte().find((p) => p.email === String(email ?? '').trim().toLowerCase());
@@ -4004,10 +4034,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
       const pessoa = daPessoaDaArte(corpo.email);
       if (!pessoa) return json(res, 404, { erro: 'Essa pessoa não é da arte (o papel Designer ou o Produtor do design).' });
-      const r = padraoDoPedido(corpo, turnos);
+      const r = padraoDoPedido(corpo, turnos, { semPonto: semPontoDaArte().includes(pessoa.email) });
       if ('erro' in r) return json(res, 400, { erro: r.erro });
       const { antes, depois } = escalaDaArte.mudarPadrao(pessoa.email, r.padrao, eu.email);
-      const texto = (p) => (p?.turno ? `${nomeDoTurno(p.turno)}, ${diasEscritos(p.dias)}` : 'sem padrão');
+      // #383: quem não bate ponto tem só os dias
+      const texto = (p) => (p?.turno ? `${nomeDoTurno(p.turno)}, ${diasEscritos(p.dias)}` : p?.dias?.length && semPontoDaArte().includes(pessoa.email) ? diasEscritos(p.dias) : 'sem padrão');
       if (texto(antes) !== texto(depois)) configuracao.anotar([{ oque: `Escala da arte · ${pessoa.nome}`, antes: texto(antes), depois: texto(depois) }], { por: eu.email });
       return json(res, 200, { padrao: depois, antes });
     }
@@ -4019,7 +4050,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
       const pessoa = daPessoaDaArte(corpo.email);
       if (!pessoa) return json(res, 404, { erro: 'Essa pessoa não é da arte (o papel Designer ou o Produtor do design).' });
-      const r = excecaoDoPedido(corpo, turnos);
+      const r = excecaoDoPedido(corpo, turnos, { semPonto: semPontoDaArte().includes(pessoa.email) });
       if ('erro' in r) return json(res, 400, { erro: r.erro });
       const feito = escalaDaArte.marcar(pessoa.email, r.excecao, eu.email);
       configuracao.anotar([{ oque: `Escala da arte · ${pessoa.nome}`, antes: '—', depois: escrita(feito.excecao) }], { por: eu.email });
@@ -4793,7 +4824,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   /**
    * Os papéis (#203), na Configuração, só para administradores. GET: os papéis, cada um com as permissões e quantas
    * pessoas têm. POST { acao }: "criar" { nome, permissoes? }, "renomear" { papel, nome }, "permissao" { papel,
-   * permissao, liga }, "base" { papel, base } (o papel de base, #215: null tira) e "apagar" { papel } (os fixos e a
+   * permissao, liga }, "base" { papel, base } (o papel de base, #215: null tira), "ponto" { papel, liga } (a marca "bate
+   * ponto", #383) e "apagar" { papel } (os fixos e a
    * base de outro não saem; quem tinha volta a esperar como Convidado). Cada um
    * vale na hora para todo mundo e entra no histórico. Responde { papeis, papel? }.
    */
@@ -4808,6 +4840,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (acao === 'criar') {
         papel = papeis.criar({ nome: corpo.nome, permissoes: corpo.permissoes, herda: corpo.base ?? null }, eu.email);
         anotarNosPapeis(eu, papel.nome, '—', 'criado');
+      } else if (acao === 'ponto') {
+        // #383: a marca "bate ponto" do papel
+        const r = papeis.mudarPonto(id, corpo.liga === true);
+        papel = r.papel;
+        if (r.antes !== papel.batePonto) anotarNosPapeis(eu, `${papel.nome} · bate ponto`, r.antes ? 'bate ponto' : 'sem ponto', papel.batePonto ? 'bate ponto' : 'sem ponto');
       } else if (acao === 'renomear') {
         const r = papeis.renomear(id, corpo.nome);
         papel = r.papel;
@@ -5907,7 +5944,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const blocos = blocosDoHoje(eu.permissoes ?? []).colunas.flat();
       const precisa = blocos.includes('precisa') ? { precisa: await precisaNoHoje(eu) } : {};
       const noAr = blocos.includes('noar') ? { noAr: comAsVersoesDeTodos(noArHoje(producoes.naTela(new Date(Date.now() - 86_400_000).toISOString(), atracaoDaClaquete), diaEmSaoPaulo(Date.now()))) } : {};
-      if (!designer && !editor && !escreve && !montaAPauta) return json(res, 200, { voce: { designer: null, editor: null }, meus: [], chegou: [], extras: {}, raizes, mudou: [], ...escalaNoHoje, ...precisa, ...noAr });
+      // as Ausências (#380): também de quem tem só a Escala da edição, sem Hoje na edição nem Amanhã
+      const veAusencias = blocos.includes('ausencias');
+      if (!designer && !editor && !escreve && !montaAPauta && !veAusencias) return json(res, 200, { voce: { designer: null, editor: null }, meus: [], chegou: [], extras: {}, raizes, mudou: [], ...escalaNoHoje, ...precisa, ...noAr });
       /** O que o caminho da saída da arte pede (o copiar dos itens do Designer e do Editor): as pastas, a categoria e o ajuste. */
       const caminhosDe = async (c) => {
         const daAtracao = c.atracao ? cadastro.find((a) => nomeComparavel(a.nome) === nomeComparavel(c.atracao)) : null;
@@ -5934,8 +5973,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         ...chegou.map((c) => [c.id, coordena ? 'semdesigner' : 'chegou']),
         ...meus.map((c) => [c.id, 'meus']),
       ]);
-      const daEdicao = montaAPauta ? await coordenacaoDaEdicao(eu, ondeMora, atracaoDaClaquete) : null;
-      const naTela = [...meus, ...chegou, ...(coordena ? coordena.panorama.atrasadas.filter((a) => !a.curta).map((a) => a.card) : []), ...(daPauta ? [...daPauta.hoje.map((i) => i.card), ...daPauta.proximos.map((i) => i.card)] : []), ...(daEdicao ? daEdicao.edicao.atrasadas.filter((a) => !a.curta).map((a) => a.card) : [])];
+      const daEdicao = montaAPauta ? await coordenacaoDaEdicao(eu, ondeMora, atracaoDaClaquete) : veAusencias ? { ausencias: ausenciasQueChegaramNoHoje(eu) } : null;
+      const naTela = [...meus, ...chegou, ...(coordena ? coordena.panorama.atrasadas.filter((a) => !a.curta).map((a) => a.card) : []), ...(daPauta ? [...daPauta.hoje.map((i) => i.card), ...daPauta.proximos.map((i) => i.card)] : []), ...(daEdicao?.edicao ? daEdicao.edicao.atrasadas.filter((a) => !a.curta).map((a) => a.card) : [])];
       // os do Redator (#273): o que ele escreve, o que voltou para ele e o resto do ciclo (a marca "mudou" pela Produção)
       const roteiros = escreve ? await roteirosDoRedatorNoHoje(eu, [designer ?? '', editor ?? '', eu.nome ?? '']) : null;
       const dosRoteiros = roteiros ? [...roteiros.voltou, ...roteiros.ciclo].map((r) => r.producao).filter(Boolean) : [];
@@ -5965,8 +6004,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       return json(res, 403, { erro: 'Quem não tem a permissão de atribuir arte não mexe nas Produções.' });
     if (caminho === '/api/producoes/etapa') {
       // pegar, voltar para a Entrada (#110) e entregar (#111), para quem está ligado a um designer: { producao, etapa
-      // (produzindo, entrada ou entregue), assimMesmo }. Entregar com arte faltando, sem assimMesmo, devolve as que
-      // faltam e nada muda. Escreve no Trello (o membro do card, mover de lista), nunca lê; nada vai ao Teable
+      // (produzindo, entrada ou entregue) }. Entregar não confere as artes (#382: Entregue vale como pronto). Escreve no
+      // Trello (o membro do card, mover de lista), nunca lê; nada vai ao Teable
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
       const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
       // a praça (#203): mexer na Produção vale só nas praças da pessoa
@@ -5974,7 +6013,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (naPraca) return json(res, 403, { erro: naPraca });
       const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
       const aTela = (id) => comAsVersoes(producoes.umaNaTela(id, (claquete) => atracaoPelaClaquete(claquete, programas, pracas)));
-      const r = await etapaDaProducao.mudar({ producao: corpo.producao, etapa: corpo.etapa, assimMesmo: corpo.assimMesmo === true }, { trello, pracas, email: eu.email, designer: pessoas.designerDoEmail(eu.email), aTela });
+      const r = await etapaDaProducao.mudar({ producao: corpo.producao, etapa: corpo.etapa }, { trello, pracas, email: eu.email, designer: pessoas.designerDoEmail(eu.email), aTela });
       // as automáticas da arte (#237): a Entregue tira o "Em aprovação"
       if (r.status === 200 && r.corpo.feito) await sincronizarAutomaticas(String(corpo.producao));
       return json(res, r.status, r.corpo);
@@ -6375,10 +6414,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const editores = !filtro ? naTela.editores : ehDia ? colunasDoDia(vistas).map((c) => c.editor) : ordemDosEditores(vistas);
       // o resumo do administrador olha a pauta inteira, com o que ficou de fora
       const resumo = pode(eu, 'manutencao') ? { resumo: resumoDaPauta(cruzadas, s.alteradoEm) } : {};
-      // quem está fora (#128): todos veem "fora"; o motivo e a observação, só a coordenação e os administradores
-      // e quem a planilha diz que está fora (DM, folga, férias), sem o motivo, junto das ausências do PROMeiro
+      // quem está fora (#128): todos veem "fora"; o motivo e a observação, só quem monta a pauta ou tem a Escala da
+      // edição (#380) e os administradores; e quem a planilha diz que está fora (DM, folga, férias), sem o motivo, junto
+      // das ausências do PROMeiro
       const daEscala = await escalaDaPauta(dias, publicadas);
-      const fora = foraPelaPlanilha(foraNaPauta(ausencias.noPeriodo(dias[0], dias.at(-1)), dias, pode(eu, 'pauta')), daEscala.foraDaPlanilha);
+      const fora = foraPelaPlanilha(foraNaPauta(ausencias.noPeriodo(dias[0], dias.at(-1)), dias, veOMotivoDaAusencia(eu.permissoes)), daEscala.foraDaPlanilha);
       // a ilha, o turno e quem divide a ilha de cada editor em cada dia (o mock-up), da planilha ou da escala publicada
       return json(res, 200, { ...naTela, editores, linhas: vistas, filtro, voce, fora, escala: daEscala.escala, ...resumo });
     }
@@ -6534,7 +6574,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // parecidas, sem nome de antes). { producao, texto (o nome no texto), arte (a do card que é ela), desfazer? }: a
       // arte do card ganha o nome do texto pela mudança de arte (a Produção, o checklist do Trello, a coluna do Teable e
       // a linha do tempo), com quem apontou; o desfazer devolve o nome de antes e a pergunta. Os dois são de quem mexe
-      // nas Produções. Responde { ok, aviso?, aberta }
+      // nas Produções. #387: { …, outra: true } é o "é a outra" (dispensa sem renomear), com o desfazer. Responde
+      // { ok, aviso?, aberta }
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
       if (!pode(eu, 'producoes')) return json(res, 403, { erro: 'Mexer nas artes é de quem atribui arte.' });
       const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
@@ -6547,6 +6588,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const quem = { email: eu.email, nome: eu.nome || eu.email };
       const k = chaveDeArte;
       const artes = producoes.uma(producao).artes;
+      // #387: "é a outra" (o item só com a versão, "HOJE", é a outra arte "HOJE" do texto): a pergunta sai sem renomear
+      // nada; o desfazer a traz de volta
+      if (corpo.outra === true) {
+        if (!producoes.dispensarDuvida(producao, texto, corpo.desfazer === true)) return json(res, 409, { erro: corpo.desfazer === true ? 'Essa pergunta já voltou.' : 'Essa pergunta já foi respondida.' });
+        avisarAsTelas();
+        return json(res, 200, { ok: true, aberta: await abertaNaTela(producao, eu) });
+      }
       let feito;
       if (corpo.desfazer === true) {
         // o desfazer: a arte volta ao nome de antes, e a pergunta volta
@@ -7243,13 +7291,14 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     for (const p of papeis.pessoas().filter((x) => ehDaArte(x.papel, todos)))
       for (const nome of [pessoas.designerDoEmail(p.email)?.nome, nomeDaPessoa(p.email), p.nome]) if (nome && !emailDe.has(nomeComparavel(nome))) emailDe.set(nomeComparavel(nome), p.email);
     const turnos = turnosDaConfiguracao(configuracao.valores(), 'arte');
+    const semPonto = semPontoDaArte();
     const umDia = (iso) => diaEmSaoPaulo(Date.parse(iso));
     return ({ producao, eventos }, { pegouEm, entregueEm }) => {
       const daArte = designersDaPeca(producao, eventos).filter((n) => emailDe.has(nomeComparavel(n)));
       const designers = [...new Set(daArte.map((n) => emailDe.get(nomeComparavel(n))))];
       if (!pegouEm || !designers.length) return null;
       const ate = entregueEm ?? agora.toISOString();
-      const valor = diariasDaPeca({ pegouEm, entregueEm, agora: agora.toISOString(), designers, escala: escalaDaArte.escala(diaVizinho(umDia(pegouEm), -1), umDia(ate)), turnos });
+      const valor = diariasDaPeca({ pegouEm, entregueEm, agora: agora.toISOString(), designers, escala: escalaDaArteComPonto(diaVizinho(umDia(pegouEm), -1), umDia(ate), semPonto), turnos });
       if (valor === null) return null;
       return valor === SEM_ESCALA ? { valor, semEscala: [...new Set(daArte)] } : { valor };
     };

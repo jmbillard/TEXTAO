@@ -8,8 +8,8 @@
 // 2. Meus cards e Chegou: o Produzir leva o card do Chegou para os Meus cards (a vaga fecha num e abre no outro), com a
 //    caixinha do desfazer; o desfazer devolve;
 // 3. marcar a arte pelo Hoje (fica marcada ao recarregar) e copiar a saída da arte;
-// 4. o Entregue: com arte faltando, o aviso de sempre; "Entregar assim mesmo" tira o card dos Meus cards; o desfazer
-//    devolve;
+// 4. o Entregue: com arte faltando, entrega sem aviso (#382: Entregue vale como pronto) e tira o card dos Meus cards; o
+//    desfazer devolve;
 // 5. o clique no card abre o card aberto universal das Produções;
 // 6. a busca na lupa do topo, no lugar de todas;
 // 7. as checagens do coerencia.cjs (nada de check verde, nem risco reto, nem letra à mão, nem barra sobre canto
@@ -318,22 +318,22 @@ async function rodar() {
       await ctx.close();
     }
 
-    /* ---------- 4. o Entregue, com o aviso de arte faltando e o desfazer ---------- */
+    /* ---------- 4. o Entregue, sem aviso de arte faltando (#382), e o desfazer ---------- */
     {
       const { ctx, p, erros } = await abrir(b, s);
       await noBloco(p, 'meus').first().waitFor();
       const cozinha = await doCard(p, 'meus', 'Cozinha de Vó');
       assert.equal(await p.locator(cozinha).locator('.prod-mudar.voltar').count(), 0, 'no Hoje, o card seu só se entrega');
-      await p.locator(cozinha).locator('.prod-mudar.entregar').click();
-      await p.locator(cozinha).locator('.prod-aviso').waitFor();
-      assert.match(await p.locator(cozinha).locator('.prod-aviso').innerText(), /Faltam marcar 3 artes/);
-      ok('o Entregue com arte faltando mostra o aviso de sempre');
-      const medida = await movimentoDaVaga(p, { item: cozinha, acao: () => p.locator(cozinha).getByRole('button', { name: 'Entregar assim mesmo' }).click(), ms: 1200 });
+      // #382: com arte faltando, entrega sem aviso: Entregue vale como pronto
+      assert.ok((await p.locator(cozinha).locator('.hoje-artes .pa-arte:not(.marcada)').count()) > 0, 'com arte faltando');
+      const medida = await movimentoDaVaga(p, { item: cozinha, acao: () => p.locator(cozinha).locator('.prod-mudar.entregar').click(), ms: 1200 });
       assert.deepEqual(vagaSemSalto(medida), [], 'a vaga dos Meus cards fecha aos poucos');
+      assert.equal(await p.locator('[aria-label="Arte faltando no checklist"]').count(), 0, 'nenhum aviso de arte faltando');
       await p.locator('.desfazer').waitFor();
       assert.match(await p.locator('.desfazer').innerText(), /foi entregue/);
       assert.deepEqual(await claquetes(p, 'meus'), []);
-      ok('"Entregar assim mesmo" tira o card dos Meus cards, com a caixinha do desfazer');
+      await capturar(p, 'hoje-382-entregue-sem-aviso');
+      ok('o Entregar com arte faltando entrega sem aviso (#382) e tira o card dos Meus cards, com a caixinha do desfazer');
       await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
       await p.waitForFunction(() => [...document.querySelectorAll('.hoje-bloco[data-bloco="meus"] .vaga-y:not(.saindo) .prod-claquete')].some((e) => e.textContent.includes('Cozinha de Vó')));
       ok('o desfazer devolve o card aos Meus cards');

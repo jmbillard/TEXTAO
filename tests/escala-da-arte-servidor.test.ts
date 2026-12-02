@@ -107,4 +107,37 @@ describe('a escala da arte no servidor (#224)', () => {
     expect(await (await rui(`/api/escala-da-arte/dia?email=${ANA}&dia=2026-12-10`)).json()).toMatchObject({ trabalhou: false, motivo: 'ferias' });
     expect((await rui(`/api/escala-da-arte/dia?email=${ANA}&dia=ontem`)).status).toBe(400);
   });
+
+  it('#383: o papel sem ponto (a marca nos Papéis) tem só os dias; o plantão vai sem turno, a troca não existe', async () => {
+    const LIA = 'lia.estagio@empresa.com';
+    const lia = como(LIA);
+    await lia('/api/eu');
+    const papeis = (corpo: object) => chefe('/api/configuracao/papeis', { method: 'POST', body: JSON.stringify(corpo) });
+    const criado = await papeis({ acao: 'criar', nome: 'Estagiário', permissoes: ['ver'] });
+    expect((await criado.json()).papel).toMatchObject({ id: 'estagiario', batePonto: true });
+    expect((await papeis({ acao: 'base', papel: 'estagiario', base: 'designer' })).status).toBe(200);
+    const desligou = await papeis({ acao: 'ponto', papel: 'estagiario', liga: false });
+    expect(desligou.status).toBe(200);
+    expect((await desligou.json()).papel).toMatchObject({ id: 'estagiario', batePonto: false });
+    // o Designer, a base, segue batendo
+    expect((await (await chefe('/api/configuracao/papeis')).json()).papeis.find((p: { id: string }) => p.id === 'designer').batePonto).toBe(true);
+    expect((await papel(LIA, 'estagiario')).status).toBe(200);
+    // o padrão: o turno que vier não fica
+    const r = await padrao(pri, { email: LIA, turno: 'manha', dias: [1, 2, 3] });
+    expect((await r.json()).padrao).toEqual({ email: LIA, turno: null, dias: [1, 2, 3] });
+    expect((await ler()).semPonto).toEqual([LIA]);
+    expect(await (await rui(`/api/escala-da-arte/dia?email=${LIA}&dia=2026-11-30`)).json()).toEqual({ trabalhou: true, motivo: 'padrao', turno: null, inicio: null, fim: null, minutos: 0, excecao: null });
+    // o plantão sem turno; a troca recusada; a folga continua
+    expect((await marcar(pri, { email: LIA, tipo: 'plantao', de: '2026-12-05' })).status).toBe(201);
+    expect(await (await rui(`/api/escala-da-arte/dia?email=${LIA}&dia=2026-12-05`)).json()).toMatchObject({ trabalhou: true, motivo: 'plantao', turno: null });
+    const troca = await marcar(pri, { email: LIA, tipo: 'troca', de: '2026-12-01', turno: 'noite' });
+    expect(troca.status).toBe(400);
+    expect((await troca.json()).erro).toMatch(/não bate ponto/);
+    expect((await marcar(pri, { email: LIA, tipo: 'folga', de: '2026-12-01' })).status).toBe(201);
+    expect(await (await rui(`/api/escala-da-arte/dia?email=${LIA}&dia=2026-12-01`)).json()).toMatchObject({ trabalhou: false, motivo: 'folga' });
+    // ligou de novo: volta ao turno (que é preciso escolher)
+    await papeis({ acao: 'ponto', papel: 'estagiario', liga: true });
+    expect((await ler()).semPonto).toEqual([]);
+    expect(await (await rui(`/api/escala-da-arte/dia?email=${LIA}&dia=2026-11-30`)).json()).toMatchObject({ trabalhou: false, motivo: 'sem-padrao' });
+  });
 });

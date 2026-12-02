@@ -6,7 +6,7 @@ import { pedirConversa } from '../dados/conversaDoCard';
 import { alternarBlocoRecolhido, blocoRecolhido, blocosDoHoje, chaveDosBlocosRecolhidos, comOCardNoHoje, lerBlocosRecolhidos, type BlocosRecolhidos, type DestinoDoPrecisa, type ItemQuePrecisa, comPrazoHoje, foraHoje, quandoChegou, quandoDoRoteiro, type AtrasadaNaEdicao, type AtrasadaNoPanorama, type AusenciaMarcada, type OndeMora, type PautaDeAmanha, type CardsDoHoje, type DiaDaPessoa, type IdDoBloco, type PessoaDaEquipe, type RoteiroNoHoje } from '../modelo/hoje';
 import { CICLO, type EstadoDoCiclo } from '../modelo/cicloDoRoteiro';
 import { oQueFez, quandoDoAviso, type AvisoDoHoje } from '../modelo/avisosDoHoje';
-import { caminhosDoCard } from '../modelo/caminhosDoCard';
+import { caminhosDoCard, pastasQueValem } from '../modelo/caminhosDoCard';
 import { nomeDoTipo } from '../modelo/ausencias';
 import { separarAsAlteracoes, semOPrefixo } from '../modelo/alteracoes';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
@@ -241,7 +241,7 @@ function ArtesNoItem({ artes, marcar }: { artes: ArteDoCard[]; marcar?: (a: Arte
     (sem atração, sem a pasta), não aparece. */
 function CopiarASaida({ c, extras, raizes }: { c: CardDaProducao; extras?: ExtrasDoCardNoHoje; raizes: LeituraDoHoje['raizes'] }) {
   const tipo = extras?.categoria || categoriaDaAtracao(c.atracao);
-  const caminho = caminhosDoCard({ claquete: c.claquete, pastas: c.atracao || extras?.pastas?.doFilme ? (extras?.pastas ?? null) : null, raizes, sistema: SISTEMA_DE_QUEM_VE, contexto: { atracao: c.atracao, tipo, praca: c.praca }, ajuste: extras?.ajusteDosCaminhos ?? null }).saida;
+  const caminho = caminhosDoCard({ claquete: c.claquete, pastas: pastasQueValem({ atracao: c.atracao, pastas: extras?.pastas }), raizes, sistema: SISTEMA_DE_QUEM_VE, contexto: { atracao: c.atracao, tipo, praca: c.praca }, ajuste: extras?.ajusteDosCaminhos ?? null }).saida;
   if (!caminho.completo || !caminho.texto) return null;
   return <BotaoDeCopiar icone texto={caminho.texto} rotulo="Copiar a saída da arte" descricao={`Copiar a saída da arte: ${caminho.texto}`} />;
 }
@@ -607,12 +607,13 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
   const coordena = doTrabalho.includes('panorama');
   const temOsDoEditor = doTrabalho.some((b) => b === 'pauta' || b === 'proximos');
   const temOsDoRedator = doTrabalho.some((b) => b === 'escrevendo' || b === 'voltou' || b === 'ciclo');
-  // os do Produtor da edição (#275): Hoje na edição, Amanhã e as Ausências
+  // os do Produtor da edição (#275): Hoje na edição, Amanhã e as Ausências (estas também da Escala da edição, #380)
   const temOsDaEdicao = doTrabalho.includes('edicao');
+  const temAsAusencias = doTrabalho.includes('ausencias');
   // o do Administrador (#276): o Precisa de você; o do Convidado liberado: o No ar hoje
   const temOPrecisa = doTrabalho.includes('precisa');
   const temONoAr = doTrabalho.includes('noar');
-  const temBlocos = temOsDoDesigner || temOsDoEditor || temOsDoRedator || temOsDaEdicao || temOPrecisa || temONoAr;
+  const temBlocos = temOsDoDesigner || temOsDoEditor || temOsDoRedator || temOsDaEdicao || temAsAusencias || temOPrecisa || temONoAr;
   const [recusaDoRoteiro, setRecusaDoRoteiro] = useState('');
   const [hoje, setHoje] = useState(hojeEmSaoPaulo);
   const [lido, setLido] = useState<LeituraDoHoje | null>(null);
@@ -694,7 +695,7 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
   const etapa = useEtapaDoCard({ designer, aplicar, reler: () => reler.current() });
   const prazo = useDefinirPrazo(aplicar);
   // no Hoje, o card seu só se entrega (a volta para a Entrada fica nas Produções e no card aberto)
-  const acoes = (c: CardDaProducao, noCardAberto = false) => (designer ? etapa.acoes(c, { semAviso: !noCardAberto && aberta?.card.id === c.id, para: noCardAberto ? undefined : (e) => e.filter((x) => x !== 'entrada') }) : null);
+  const acoes = (c: CardDaProducao, noCardAberto = false) => (designer ? etapa.acoes(c, { para: noCardAberto ? undefined : (e) => e.filter((x) => x !== 'entrada') }) : null);
 
   /** Marcar e desmarcar a arte, como no card aberto: na hora, e com a resposta, o que o servidor diz. */
   const marcar = (c: CardDaProducao, a: ArteDoCard) => {
