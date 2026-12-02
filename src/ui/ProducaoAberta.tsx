@@ -13,7 +13,6 @@ import {
   marcarCardAberto,
   manterForaDoTexto,
   apontarArteEmDuvida,
-  dispensarArteEmDuvida,
   renomearArteDaProducao,
   mudarArteDaProducao,
   incluirAlteracao,
@@ -72,7 +71,7 @@ import { comOPrefixo, contaAsProntas, semOPrefixo, separarAsAlteracoes } from '.
 import { nomeDaColada, recusaDoAnexo } from '../modelo/anexosDoCard';
 import { REGRA_DAS_BASES } from '../modelo/basesDaEdicao';
 import { ajusteCom, caminhosVazios, type QualCaminho, type SubpastaDaSaida } from '../modelo/caminhosDoCard';
-import { tituloDoTexto } from '../modelo/exportar';
+import { ondeVaiOTituloDoTexto } from '../modelo/exportar';
 import { AnexosDoCard } from './AnexosDoCard';
 import { DescricaoDoCard } from './DescricaoDoCard';
 import { primeiraLinha } from '../editor/descricao';
@@ -204,8 +203,6 @@ interface Desfazivel {
   descricao?: string;
   /** #347: a arte apontada no "qual arte é esta?": o desfazer devolve o nome de antes e a pergunta */
   apontada?: { duvida: ArteEmDuvida; arte: string };
-  /** #387: "é a outra" no "qual arte é esta?": o desfazer traz a pergunta de volta */
-  dispensada?: ArteEmDuvida;
   /** #339: a arte renomeada na lista: o desfazer devolve o nome de antes (no texto do roteiro também) */
   renomeada?: { antes: string; depois: string };
 }
@@ -417,13 +414,6 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
         ? { ...l, artesEmDuvida: [...(l.artesEmDuvida ?? []), duvida], artesDoCard: (l.artesDoCard ?? []).map((x) => (x.nome === duvida.texto ? { ...x, nome: arte, itens: [arte] } : x)) }
         : { ...l, artesEmDuvida: (l.artesEmDuvida ?? []).filter((d) => d.texto !== duvida.texto), artesDoCard: (l.artesDoCard ?? []).map((x) => (x.nome === arte ? { ...x, nome: duvida.texto, itens: [duvida.texto] } : x)) };
     void agir(desfazendo ? 'devolveu o nome da arte' : 'apontou a arte', () => apontarArteEmDuvida(card.id, duvida, arte, desfazendo), naHora).then((ok) => !ok && !desfazendo && setDesfazivel(null));
-  };
-  /* #387: "é a outra": o item só com a versão é a outra arte "HOJE" do texto; a pergunta sai, nada muda de nome */
-  const dispensar = (duvida: ArteEmDuvida, desfazendo = false) => {
-    if (desfazendo) setDesfazivel(null);
-    else setDesfazivel({ texto: <><b>{duvida.opcoes.join(', ')}</b> é a outra</>, dispensada: duvida, vez: Date.now() });
-    const naHora = (l: Lida): Lida => ({ ...l, artesEmDuvida: desfazendo ? [...(l.artesEmDuvida ?? []), duvida] : (l.artesEmDuvida ?? []).filter((d) => d.texto !== duvida.texto) });
-    void agir(desfazendo ? 'trouxe a pergunta de volta' : 'disse que é a outra arte', () => dispensarArteEmDuvida(card.id, duvida, desfazendo), naHora).then((ok) => !ok && !desfazendo && setDesfazivel(null));
   };
   /* #339: a arte renomeada na lista reescreve a marca no texto do roteiro, com o desfazer */
   const renomear = (antes: string, depois: string, desfazendo = false) => {
@@ -747,16 +737,21 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
     />
   );
 
+  // #391/#395: o "N no texto · M a produzir": no contador, ou no rótulo "Artes" do card entregue
+  const tituloDasArtes = ondeVaiOTituloDoTexto(card.etapa, lida?.roteiro?.artesDoTexto);
+
   /* ---------- as seções ---------- */
   const secoes: Record<Exclude<SecaoDoCard, 'tempo'>, () => ReactNode> = {
     artes: () => (
       <Secao
         id="artes"
         titulo="Artes"
+        // #395: no card entregue, sem contador, o "N no texto · M a produzir" vai no title do rótulo
+        dica={tituloDasArtes.rotulo}
         extra={
           artes.length && contaAsProntas(card.etapa) ? (
             // #391: o "N no texto · M a produzir" (#255) só no title do contador
-            <span className="cu-contas" title={lida?.roteiro?.artesDoTexto ? tituloDoTexto(lida.roteiro.artesDoTexto) : undefined}>
+            <span className="cu-contas" title={tituloDasArtes.contador}>
               {contador(feitas, artes.length)}
             </span>
           ) : undefined
@@ -791,7 +786,6 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
           artes={lida?.foraDoTexto ?? []}
           emDuvida={lida?.artesEmDuvida ?? []}
           apontar={podeMudar ? (d, arte) => apontar(d, arte) : undefined}
-          dispensar={podeMudar ? (d) => dispensar(d) : undefined}
           tirar={podeMudar ? (nome) => { const a = artes.find((x) => chaveDeArte(x.nome) === chaveDeArte(nome)); if (a) apagar(a); } : undefined}
           manter={podeMudar ? (nome) => void agir('manteve a arte', () => manterForaDoTexto(card.id, nome), (l) => ({ ...l, foraDoTexto: (l.foraDoTexto ?? []).filter((x) => x !== nome) })) : undefined}
         />
@@ -1374,7 +1368,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
           })
         }
       />
-      <CaixinhaDoDesfazer caixinha={cadastro.caixinha ?? prazo.desfazivel ?? (desfazivel && { id: desfazivel.vez, texto: desfazivel.texto, desfazer: () => (desfazivel.comentario ? (setDesfazivel(null), conversa.voltar(desfazivel.comentario)) : desfazivel.apontada ? apontar(desfazivel.apontada.duvida, desfazivel.apontada.arte, true) : desfazivel.dispensada ? dispensar(desfazivel.dispensada, true) : desfazivel.renomeada ? renomear(desfazivel.renomeada.depois, desfazivel.renomeada.antes, true) : desfazivel.arte ? desfazerApagar(desfazivel.arte) : desfazivel.anexo ? voltarAnexo(desfazivel.anexo) : desfazivel.etiquetaArte ? mudarAEtiquetaDaArte(desfazivel.etiquetaArte.nome, !desfazivel.etiquetaArte.poe, true) : desfazivel.etiquetaEdicao ? mudarAEtiquetaDaEdicao(desfazivel.etiquetaEdicao.linha, desfazivel.etiquetaEdicao.id, !desfazivel.etiquetaEdicao.poe, true) : desfazivel.alteracao ? marcarAAlteracao(desfazivel.alteracao, true) : desfazivel.edicao ? mudarAEdicao(desfazivel.edicao.linha, desfazivel.edicao.antes, true) : desfazivel.etapa ? desfazerAEtapa() : desfazivel.caminho ? mudarCaminho(desfazivel.caminho.qual, desfazivel.caminho.antes, true) : desfazivel.descricao !== undefined ? salvarDescricao(desfazivel.descricao, true) : desfazivel.novaCampanha ? desfazerANova(desfazivel.novaCampanha) : desfazivel.campanha && campanha(desfazivel.campanha, true)), fechar: () => ((descricaoDeAntes.current = null), setDesfazivel(null)) })} />
+      <CaixinhaDoDesfazer caixinha={cadastro.caixinha ?? prazo.desfazivel ?? (desfazivel && { id: desfazivel.vez, texto: desfazivel.texto, desfazer: () => (desfazivel.comentario ? (setDesfazivel(null), conversa.voltar(desfazivel.comentario)) : desfazivel.apontada ? apontar(desfazivel.apontada.duvida, desfazivel.apontada.arte, true) : desfazivel.renomeada ? renomear(desfazivel.renomeada.depois, desfazivel.renomeada.antes, true) : desfazivel.arte ? desfazerApagar(desfazivel.arte) : desfazivel.anexo ? voltarAnexo(desfazivel.anexo) : desfazivel.etiquetaArte ? mudarAEtiquetaDaArte(desfazivel.etiquetaArte.nome, !desfazivel.etiquetaArte.poe, true) : desfazivel.etiquetaEdicao ? mudarAEtiquetaDaEdicao(desfazivel.etiquetaEdicao.linha, desfazivel.etiquetaEdicao.id, !desfazivel.etiquetaEdicao.poe, true) : desfazivel.alteracao ? marcarAAlteracao(desfazivel.alteracao, true) : desfazivel.edicao ? mudarAEdicao(desfazivel.edicao.linha, desfazivel.edicao.antes, true) : desfazivel.etapa ? desfazerAEtapa() : desfazivel.caminho ? mudarCaminho(desfazivel.caminho.qual, desfazivel.caminho.antes, true) : desfazivel.descricao !== undefined ? salvarDescricao(desfazivel.descricao, true) : desfazivel.novaCampanha ? desfazerANova(desfazivel.novaCampanha) : desfazivel.campanha && campanha(desfazivel.campanha, true)), fechar: () => ((descricaoDeAntes.current = null), setDesfazivel(null)) })} />
     </div>
   );
 }
@@ -1404,13 +1398,13 @@ function ResumoDasArtes({ artes }: { artes: readonly ArteDoCard[] }) {
   );
 }
 
-export function Secao({ id, titulo, extra, resumo = '', acao, aberta = true, alternar, fixa = false, children }: { id: SecaoDoCard | string; titulo: string; extra?: ReactNode; /** o que a recolhida mostra (a linha do tempo, #295: o último evento, a mesma peça da lista) */ resumo?: ReactNode; acao?: ReactNode; aberta?: boolean; alternar?: () => void; /** sem recolher (o card resumido da Agenda, #241): o rótulo é só o título, e o corpo fica à vista */ fixa?: boolean; children: ReactNode }) {
+export function Secao({ id, titulo, dica, extra, resumo = '', acao, aberta = true, alternar, fixa = false, children }: { id: SecaoDoCard | string; titulo: string; /** #395: o title do rótulo (o "N no texto · M a produzir" do card entregue) */ dica?: string; extra?: ReactNode; /** o que a recolhida mostra (a linha do tempo, #295: o último evento, a mesma peça da lista) */ resumo?: ReactNode; acao?: ReactNode; aberta?: boolean; alternar?: () => void; /** sem recolher (o card resumido da Agenda, #241): o rótulo é só o título, e o corpo fica à vista */ fixa?: boolean; children: ReactNode }) {
   const corpo = `cu-corpo-${id}`;
   if (fixa)
     return (
       <section className="cu-secao fixa" data-secao={id} aria-labelledby={`cu-rotulo-${id}`}>
         <div className="cu-rotulo">
-          <h3 id={`cu-rotulo-${id}`}>{titulo}</h3>
+          <h3 id={`cu-rotulo-${id}`} title={dica}>{titulo}</h3>
           {extra}
         </div>
         <div className="cu-corpo">{children}</div>
@@ -1420,7 +1414,7 @@ export function Secao({ id, titulo, extra, resumo = '', acao, aberta = true, alt
     <section className={`cu-secao${aberta ? '' : ' fechada'}`} data-secao={id} aria-labelledby={`cu-rotulo-${id}`}>
       <div className="cu-rotulo">
         <h3>
-          <button type="button" id={`cu-rotulo-${id}`} aria-expanded={aberta} aria-controls={corpo} onClick={alternar}>
+          <button type="button" id={`cu-rotulo-${id}`} aria-expanded={aberta} aria-controls={corpo} onClick={alternar} title={dica}>
             {titulo}
             <Icone nome="baixo" tam={13} traco={2} />
           </button>

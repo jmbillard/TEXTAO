@@ -434,7 +434,7 @@ export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', for
           )}
         </span>
       )}
-      {(designers.length > 0 || c.marcador || !!c.etiquetas?.length || c.semCard) && (
+      {(designers.length > 0 || !!c.etiquetas?.length || c.semCard) && (
         <span className="prod-pe">
           {/* os designers (#217): o ícone de pessoa antes do nome, como o lápis do redator e a claquete do editor */}
           {designers.length > 0 && (
@@ -446,8 +446,8 @@ export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', for
               </span>
             </span>
           )}
-          {/* as etiquetas da arte (#237); sem a lista (a tela de antes), o marcador */}
-          {c.etiquetas ? <EtiquetasDoCard lista={c.etiquetas} /> : c.marcador && <span className="prod-marcador">{c.marcador}</span>}
+          {/* as etiquetas da arte (#237), com o status; #395: o marcador não vem à parte (saiu como do card aberto, #391) */}
+          {c.etiquetas && <EtiquetasDoCard lista={c.etiquetas} />}
           {c.semCard && <span className="prod-sem-card">sem card</span>}
         </span>
       )}

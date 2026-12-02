@@ -6834,8 +6834,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // parecidas, sem nome de antes). { producao, texto (o nome no texto), arte (a do card que é ela), desfazer? }: a
       // arte do card ganha o nome do texto pela mudança de arte (a Produção, o checklist do Trello, a coluna do Teable e
       // a linha do tempo), com quem apontou; o desfazer devolve o nome de antes e a pergunta. Os dois são de quem mexe
-      // nas Produções. #387: { …, outra: true } é o "é a outra" (dispensa sem renomear), com o desfazer. Responde
-      // { ok, aviso?, aberta }
+      // nas Produções. Responde { ok, aviso?, aberta }
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
       if (!pode(eu, 'producoes')) return json(res, 403, { erro: 'Mexer nas artes é de quem atribui arte.' });
       const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
@@ -6848,13 +6847,6 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const quem = { email: eu.email, nome: eu.nome || eu.email };
       const k = chaveDeArte;
       const artes = producoes.uma(producao).artes;
-      // #387: "é a outra" (o item só com a versão, "HOJE", é a outra arte "HOJE" do texto): a pergunta sai sem renomear
-      // nada; o desfazer a traz de volta
-      if (corpo.outra === true) {
-        if (!producoes.dispensarDuvida(producao, texto, corpo.desfazer === true)) return json(res, 409, { erro: corpo.desfazer === true ? 'Essa pergunta já voltou.' : 'Essa pergunta já foi respondida.' });
-        avisarAsTelas();
-        return json(res, 200, { ok: true, aberta: await abertaNaTela(producao, eu) });
-      }
       let feito;
       if (corpo.desfazer === true) {
         // o desfazer: a arte volta ao nome de antes, e a pergunta volta

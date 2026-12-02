@@ -191,7 +191,9 @@ mão na lista da revisão, no card aberto, no Hoje e na marca do texto do roteir
 equipe muitas vezes arrasta o card para Entregue sem marcar nada. A regra é só da leitura do PROMeiro: entregar não
 marca nada, nem aqui nem no checklist do card no Trello, e o card que sai de Entregue conta de novo o que foi de fato
 marcado. A contagem "N de M prontas" (e o "1/3 artes" curto) aparece só enquanto o card não foi entregue, um contador
-só para o app todo (`contaAsProntas`): no card, na revisão, no Hoje, nas Produções e na Pauta ("Arte OK").
+só para o app todo (`contaAsProntas`): no card, na revisão, no Hoje, nas Produções e na Pauta ("Arte OK"). A
+**Arquivada** também vale como pronto, como a Entregue (#395). No card entregue, sem o contador, o "N no texto · M a
+produzir" fica no title do rótulo "Artes" (#395).
 _Evitar_: GC, letreiro (no código), item
 
 **Artes a produzir**:
@@ -1387,10 +1389,10 @@ revisão", e o histórico do texto diz o mesmo: "mudou a arte na lista da revis�
 reenvio sai com o nome dele; aceita, a marca da arte cobre o nome sugerido inteiro (#369). A sugestão guarda o id da marca: o reenvio troca só
 aquela marca, e o segundo renomeio da arte com o endereço espalhado atualiza a sugestão aberta da marca da versão; o
 card que ficou só com a versão ("HOJE") recebe o nome inteiro já na leitura, como acerto (#371); com uma arte "HOJE" só
-dela também no texto, o card e a revisão perguntam "qual arte é esta?", sem renomear sozinho (#377); a resposta **"é a
-outra"** (o item "HOJE" do card é a outra arte "HOJE" do texto) dispensa a pergunta sem renomear nada, com o desfazer
-que a traz de volta, e a leitura seguinte não pergunta de novo (#387). Na revisão, só quem pode mexer nas artes do card
-responde a pergunta; os outros só a veem (confirmado pelo usuário, #387). O id da marca é o
+dela também no texto, **na dúvida entre a versão e uma arte com o mesmo nome, o PROMeiro não muda nada**: não renomeia,
+não pergunta, e o card fica como está (#395; as dúvidas desse tipo já gravadas saíram na partida). Na revisão, só quem
+pode mexer nas artes do card responde o "qual arte é esta?" (#347), e o designer do card também (#395); os outros só a
+veem. O id da marca é o
 real, guardado no escrito (o trecho do tipo arte sem a marca ganha uma): inserir parágrafos antes não o muda (#377); o
 Enviar grava no escrito o id real de cada marca de arte que ainda não tinha, o mesmo na cópia da fila, e o id fica
 estável desde o primeiro envio (#387). A versão nova subida por

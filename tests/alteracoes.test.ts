@@ -63,4 +63,9 @@ describe('o contador das artes (#248): o mesmo na revisão, no roteiro e no card
     expect(contaAsProntas('produzindo')).toBe(true);
     expect(contaAsProntas(null)).toBe(true);
   });
+  it('#395: Arquivada vale como pronto, como a Entregue', async () => {
+    const { contaDasProntas, contaAsProntas } = await import('../src/modelo/alteracoes');
+    expect(contaAsProntas('arquivada')).toBe(false);
+    expect(contaDasProntas([{ feita: false }, { feita: true }], 'arquivada')).toEqual({ prontas: 2, total: 2, texto: '' });
+  });
 });
