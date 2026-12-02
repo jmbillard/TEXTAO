@@ -162,7 +162,9 @@ async function naRevisao(navegador, s, { tema, celular }) {
   const baixar = p.locator('.folha.no-original .canto-da-folha .baixar-original');
   await baixar.waitFor({ timeout: 15000 });
   await p.locator('.folha.no-original .docx-wrapper, .folha.no-original .visor-original').first().waitFor({ timeout: 20000 });
-  assert.equal(await p.locator('.minimapa-roteiro').count(), 0, `${onde}: o minimapa escondido no original`);
+  // #393: o minimapa sai deslizando para a lateral (fica montado, escondido e inerte)
+  await p.locator('.minimapa-roteiro').first().waitFor({ state: 'hidden', timeout: 3000 }).catch(() => {});
+  assert.equal(await p.locator('.minimapa-roteiro:visible').count(), 0, `${onde}: o minimapa escondido no original`);
   if (!celular) {
     const [download] = await Promise.all([p.waitForEvent('download', { timeout: 10000 }), baixar.click()]);
     assert.equal(download.suggestedFilename(), ARQUIVO, `${onde}: baixa o original`);

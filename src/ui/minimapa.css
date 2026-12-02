@@ -11,11 +11,19 @@
 .minimapa-roteiro:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
 .minimapa-roteiro-dentro { position: relative; pointer-events: none; }
 .minimapa-roteiro-tela { display: block; }
-.minimapa-roteiro-janela { position: absolute; left: -4px; right: -4px; min-height: 8px; border-radius: 4px; box-shadow: inset 0 0 0 1.5px var(--tinta2); background: color-mix(in srgb, var(--tinta) 6%, transparent); pointer-events: none; transition: top 0.08s linear; }
+.minimapa-roteiro-janela { position: absolute; left: -4px; right: -4px; min-height: 8px; border-radius: 4px; box-shadow: inset 0 0 0 1.5px var(--tinta2); background: color-mix(in srgb, var(--tinta) 6%, transparent); pointer-events: none; transition: top var(--medio) var(--suave), height var(--medio) var(--suave); }
+/* #393: no arrasto, a janela fica presa ao ponteiro (sem o atraso da rolagem suave) */
+.minimapa-roteiro:active .minimapa-roteiro-janela { transition: none; }
+/* #393: o mapa entra deslizando da lateral (de fora da folha para o lugar dele) quando aparece, e sai do mesmo jeito */
+.minimapa-trilho { transition: transform 0.26s var(--suave), opacity 0.26s var(--suave), visibility 0s linear 0s; }
+.minimapa-trilho.pronto { animation: entrar-minimapa 0.26s var(--suave) backwards; }
+.minimapa-trilho.fora { transform: translateX(-24px); opacity: 0; visibility: hidden; transition: transform 0.26s var(--suave), opacity 0.26s var(--suave), visibility 0s linear 0.26s; }
+.minimapa-trilho.fora .minimapa-roteiro { pointer-events: none; }
+@keyframes entrar-minimapa { from { transform: translateX(-24px); opacity: 0; } }
 /* a coluna: 80px + 24px à esquerda da folha, só com espaço (a mesa: 24px de cada lado, a folha até 760px, o vão de
    24px e a lateral de 400px); a área tem a mesma largura de antes (#279: o recuo saiu do vão entre a folha e a lateral
    e foi para a esquerda), então o limite continua o mesmo; sem espaço, o mapa some e a folha fica como era */
 @media (min-width: 1360px) { .area:has(> .folha .minimapa-trilho) { padding-left: 104px; } }
 @media (max-width: 1359px) { .minimapa-trilho { display: none; } }
-@media (prefers-reduced-motion: reduce) { .minimapa-roteiro, .minimapa-roteiro-janela { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .minimapa-roteiro, .minimapa-roteiro-janela, .minimapa-trilho, .minimapa-trilho.fora { transition: none; } .minimapa-trilho.pronto { animation: none; } }
 @media print { .minimapa-trilho { display: none !important; } }
