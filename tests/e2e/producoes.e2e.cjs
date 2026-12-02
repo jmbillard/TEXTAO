@@ -401,7 +401,11 @@ async function blocosLadoALado(p, largura) {
   if (largura >= 1920) assert.ok(m.rolaDeLado <= 1, `${largura}: os três abertos e os fechados cabem (${m.rolaDeLado}px a rolar)`);
   // #239: o mínimo de cada bloco vem das colunas dele (a vazia é fina): a 1440 px, as três abertas podem caber; o que não
   // cabe rola (conferido em asVisoes, a 1000 px). Nenhuma coluna com card fica abaixo da largura de leitura
-  else assert.ok((await p.locator('.prod-bloco:not(.recolhido) .prod-coluna:not(.fina)').evaluateAll((cs) => cs.map((c) => c.getBoundingClientRect().width))).every((w) => w >= 199), `${largura}: as colunas com card na largura de leitura`);
+  // (#412: a compacta, a Entregue de início, fica na largura mínima dela)
+  else {
+    assert.ok((await p.locator('.prod-bloco:not(.recolhido) .prod-coluna:not(.fina):not(.compacta)').evaluateAll((cs) => cs.map((c) => c.getBoundingClientRect().width))).every((w) => w >= 199), `${largura}: as colunas com card na largura de leitura`);
+    assert.ok((await p.locator('.prod-bloco:not(.recolhido) .prod-coluna.compacta:not(.fina)').evaluateAll((cs) => cs.map((c) => c.getBoundingClientRect().width))).every((w) => w >= 169), `${largura}: as compactas na largura mínima delas`);
+  }
   assert.ok(m.inicio - m.area.left <= 1 && m.area.right - m.blocos.at(-1).right <= 1, `${largura}: os blocos usam a largura toda (${JSON.stringify(m.area)})`);
 }
 
@@ -3885,14 +3889,15 @@ async function asVisoes(navegador, url, db, api) {
   const colunasNoKanban = (p) =>
     p.locator('.prod-bloco:not(.recolhido) .prod-coluna').evaluateAll((cs) =>
       // (os cards pela contagem da coluna: os das divisórias recolhidas, #284, não estão na tela)
-      cs.map((c) => ({ coluna: `${c.closest('.prod-bloco').dataset.praca}/${c.dataset.coluna}`, cards: Number(c.querySelector('h3 .prod-conta').textContent), fina: c.classList.contains('fina'), largura: Math.round(c.getBoundingClientRect().width), vertical: getComputedStyle(c.querySelector('.prod-coluna-nome')).writingMode })),
+      cs.map((c) => ({ coluna: `${c.closest('.prod-bloco').dataset.praca}/${c.dataset.coluna}`, cards: Number(c.querySelector('h3 .prod-conta').textContent), fina: c.classList.contains('fina'), compacta: c.classList.contains('compacta'), largura: Math.round(c.getBoundingClientRect().width), vertical: getComputedStyle(c.querySelector('.prod-coluna-nome')).writingMode })),
     );
   const colunasCertas = async (p, onde, celular = false) => {
     const cs = await colunasNoKanban(p);
     assert.ok(cs.length > 0, `${onde}: há colunas`);
     for (const c of cs) {
       assert.equal(c.fina, !c.cards, `${onde}: ${c.coluna}, a vazia fina e a com card larga (${JSON.stringify(c)})`);
-      if (!celular) assert.ok(c.fina ? c.largura < 50 && c.vertical === 'vertical-rl' : c.largura >= 200, `${onde}: ${c.coluna}, a largura (${JSON.stringify(c)})`);
+      // (#412: a compacta, a Entregue de início, tem a largura mínima dela)
+      if (!celular) assert.ok(c.fina ? c.largura < 50 && c.vertical === 'vertical-rl' : c.largura >= (c.compacta ? 169 : 200), `${onde}: ${c.coluna}, a largura (${JSON.stringify(c)})`);
     }
   };
   const semUnha = (p) =>

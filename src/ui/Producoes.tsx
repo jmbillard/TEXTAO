@@ -767,6 +767,7 @@ function BlocoAberto({ b, entregueDias, hoje, acoes, solta, bloco, pedir }: Prop
   const aceita = (k: ColunaDoBloco) => !!arrasto && ARRASTA_PARA[arrasto.card.etapa].includes(k);
   const total = COLUNAS_DO_BLOCO.reduce((n, k) => n + b.colunas[k].length, 0);
   const id = idDoBloco(b);
+  const dicaDoPedido = `Pedir arte sem roteiro ${b.semOpcao ? `em ${sigla}` : `no ${sigla}`}`;
   const chegando = useChegando();
   // a coluna vazia fica fina (#159; #239: as três, sempre), e se abre quando o card no ar pode ir para ela
   const finas = colunasFinas(b, solta);
@@ -856,7 +857,7 @@ function BlocoAberto({ b, entregueDias, hoje, acoes, solta, bloco, pedir }: Prop
               )}
               {/* o Pedido avulso (#211): o rascunho no card aberto, que cresce do botão */}
               {k === 'entrada' && pedir && (
-                <BotaoDeIncluir className="prod-pedir" title={`Pedir arte sem roteiro ${b.semOpcao ? `em ${sigla}` : `no ${sigla}`}`} aria-label={bloco.compactas.includes(k) ? `Pedir arte sem roteiro ${b.semOpcao ? `em ${sigla}` : `no ${sigla}`}` : undefined} onClick={(e) => pedir(b.praca, e.currentTarget)}>
+                <BotaoDeIncluir className="prod-pedir" title={dicaDoPedido} aria-label={bloco.compactas.includes(k) ? dicaDoPedido : undefined} onClick={(e) => pedir(b.praca, e.currentTarget)}>
                   {/* #412: na coluna compacta, só o "+" (o nome no title e no aria-label) */}
                   {bloco.compactas.includes(k) ? '+' : '+ pedido'}
                 </BotaoDeIncluir>
