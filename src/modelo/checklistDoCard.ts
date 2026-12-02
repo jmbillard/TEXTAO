@@ -242,19 +242,6 @@ export function artesDoCardPeloTexto(texto: readonly string[], artes: readonly s
   return casarPeloTexto(texto, artes, antigos).doCard;
 }
 
-/**
- * As artes do card fora do texto (#372): as que nenhuma arte do texto acha pela regra do card (`casarPeloTexto`: o
- * mesmo nome, o nome que ela já teve ou a claramente mais parecida). É a arte incluída pelo "+ arte" (da revisão ou do
- * card: um QR Code, a proposta da arte) e a que só está no card; marcada no texto, deixa de ser.
- * @param texto os itens das artes do texto
- * @param artes os itens das artes do pedido no card
- * @returns os itens do card fora do texto, na ordem do card
- */
-export function artesForaDoTexto(texto: readonly string[], artes: readonly string[], antigos: Readonly<Record<string, readonly string[]>> = {}): string[] {
-  const achadas = new Set(casarPeloTexto(texto, artes, antigos).doCard);
-  return artes.filter((a) => !achadas.has(a));
-}
-
 /** A arte do texto mudada que não casou sozinha com nenhuma do card (#347): o card pergunta "qual arte é esta?". */
 export interface ArteEmDuvida {
   /** o nome que o texto deu agora */

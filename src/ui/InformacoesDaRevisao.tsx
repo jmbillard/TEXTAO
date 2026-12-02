@@ -247,7 +247,7 @@ export function ArtesDaRevisao({ producao, semProducao, recolhida, alternar, doT
   // #372: o "+ arte" do card (a arte fora do texto: um QR Code, a proposta da arte), pelo mesmo caminho no servidor
   const incluirArte = (nome: string) => {
     const n = nome.trim();
-    if (n) void agir('incluiu a arte', () => mudarArteDaProducao(card.id, n, 'incluir'), (l) => [...l, { nome: n, itens: [n], feita: false, fogo: 1, soNoCard: true }]);
+    if (n) void agir('incluiu a arte', () => mudarArteDaProducao(card.id, n, 'incluir'), (l) => [...l, { nome: n, itens: [n], feita: false, fogo: 1 }]);
   };
   const marcar = (a: ArteDoCard, desfazendo = false) => {
     if (desfazendo) setDesfazivel(null);

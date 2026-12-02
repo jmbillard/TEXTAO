@@ -481,7 +481,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   const incluir = (nome: string) => {
     const n = nome.trim();
     if (!n) return;
-    void agir('incluiu a arte', () => mudarArteDaProducao(card.id, n, 'incluir'), comArtes((l) => [...l, { nome: n, itens: [n], feita: false, fogo: 1, ...(lida?.roteiro ? { soNoCard: true } : {}) }]));
+    void agir('incluiu a arte', () => mudarArteDaProducao(card.id, n, 'incluir'), comArtes((l) => [...l, { nome: n, itens: [n], feita: false, fogo: 1 }]));
   };
   /* as alterações (#234): incluir (quem atribui arte e quem edita), marcar pronta com o desfazer, e a nota no balão de
      comentário da escrita */

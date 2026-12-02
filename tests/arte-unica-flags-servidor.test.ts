@@ -505,7 +505,7 @@ describe('#372: o "+ arte" para a arte fora do texto (QR Code, a proposta da art
   const QR = 'QR CODE EXEMPLO.COM';
   const fora = async (aberta: () => Promise<Aberta>) => ((await aberta()).artesDoCard as ArteComFora[]).map((a) => [a.nome, !!a.soNoCard]);
 
-  it('incluída: vai ao card, ao checklist do Trello e ao Teable, com "fora do texto", e não conta como alteração', async () => {
+  it('incluída: vai ao card, ao checklist do Trello e ao Teable, sem marca (#418: nem o soNoCard), e não conta como alteração', async () => {
     const { aberta, naArte, trello, teable } = await preparado({ noTrello: 'PRIMEIRA', noTeable: 'PRIMEIRA', primeira: 'PRIMEIRA' });
     expect(await fora(aberta)).toEqual([
       ['PRIMEIRA', false],
@@ -515,7 +515,7 @@ describe('#372: o "+ arte" para a arte fora do texto (QR Code, a proposta da art
     expect(await fora(aberta)).toEqual([
       ['PRIMEIRA', false],
       ['PAREDAO', false],
-      [QR, true],
+      [QR, false],
     ]);
     expect(trello.itens.map((i) => i.name)).toEqual(['PRIMEIRA', 'PAREDAO', QR]);
     expect(teable.fields).toMatchObject({ artes: `PRIMEIRA | PAREDAO | ${QR}`, artes_quantidade: 3 });
@@ -525,7 +525,7 @@ describe('#372: o "+ arte" para a arte fora do texto (QR Code, a proposta da art
     expect(a.eventos.some((e) => e.tipo === 'etiqueta')).toBe(false);
   });
 
-  it('sobrevive à releitura e ao reenvio (V2), sem a pergunta "saiu do texto"; marcada no texto, a etiqueta sai', async () => {
+  it('sobrevive à releitura e ao reenvio (V2), sem a pergunta "saiu do texto" e sem marca (#418)', async () => {
     const { aberta, naArte, revisar, roteiroDaProducao, enviar, enviarDaRevisao } = await preparado({ noTrello: 'PRIMEIRA', noTeable: 'PRIMEIRA', primeira: 'PRIMEIRA', escrito: true });
     await aberta();
     await naArte({ arte: QR, acao: 'incluir' });
@@ -541,10 +541,10 @@ describe('#372: o "+ arte" para a arte fora do texto (QR Code, a proposta da art
     expect(await fora(aberta)).toEqual([
       ['PRIMEIRA VEZ', false],
       ['PAREDAO', false],
-      [QR, true],
+      [QR, false],
     ]);
     expect(a.foraDoTexto).toBeUndefined();
-    // marcada no texto, a etiqueta sai (e a arte não entra de novo)
+    // marcada no texto, continua sem marca (e a arte não entra de novo)
     await revisar(roteiroDaProducao(), { type: 'doc', content: [...docCom('PRIMEIRA VEZ').content!, P([QR, 'a3'])] });
     expect(await fora(aberta)).toEqual([
       ['PRIMEIRA VEZ', false],

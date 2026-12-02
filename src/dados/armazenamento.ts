@@ -2146,8 +2146,6 @@ export interface ArteDoCard {
   fogo: 1 | 2 | 3;
   /** #340: a arte mudou no Trello (ou no card) e reescreveu o roteiro, e ninguém abriu o roteiro ainda */
   mudou?: MarcaDaArteMudada;
-  /** #372: a arte do pedido que não está no texto do roteiro ligado (a incluída pelo "+ arte"); #414: sem marca na tela */
-  soNoCard?: boolean;
 }
 /** A marca da arte que mudou no Trello ou no card (#340): de onde, quem (o nome; null quando a fonte não diz), quando e
     o nome de antes. */

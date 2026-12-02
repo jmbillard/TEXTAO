@@ -204,7 +204,8 @@ async function principal() {
     assert.deepEqual(itens.map((x) => x.name), ['AO VIVO HOJE', 'PAREDAO', QR], 'o checklist do Trello falso');
     assert.equal(ARTE[0].fields.artes, `AO VIVO HOJE | PAREDAO | ${QR}`, 'a coluna das artes do Teable falso');
     const a = await aberta();
-    assert.deepEqual(a.artesDoCard.map((x) => [x.nome, !!x.soNoCard]), [['AO VIVO HOJE', false], ['PAREDAO', false], [QR, true]], 'o card');
+    // #418: nenhuma marca "fora do texto", nem no que o servidor manda
+    assert.deepEqual(a.artesDoCard.map((x) => [x.nome, 'soNoCard' in x]), [['AO VIVO HOJE', false], ['PAREDAO', false], [QR, false]], 'o card, sem marca');
     assert.ok(a.eventos.some((e) => e.tipo === 'arte-incluida' && e.depois === QR), 'a linha do tempo');
     console.log('ok: incluída pela revisão, vai ao card, ao checklist do Trello falso e ao Teable falso, sem marca');
 
@@ -332,21 +333,17 @@ async function principal() {
     }
     console.log('ok (#391): a revisão e o card dizem "nenhuma a produzir · 3 já existem", com os nomes do acervo');
 
-    // marcada no texto, deixa de ser só do card
+    // marcada no texto, continua sem marca e não entra de novo
     {
       const r = await (await chefe(`/roteiros/${ROT}`)).json();
       const doc = { ...r.doc, content: [...r.doc.content, P('LOC: E O ', [QR, 'a3'])] };
       assert.equal((await chefe(`/roteiros/${ROT}`, { method: 'PUT', body: JSON.stringify({ roteiro: { ...r, doc }, nArtes: 3 }) })).status, 200);
-      let depois = null;
-      for (let i = 0; i < 25; i++) {
-        depois = await aberta();
-        if (!depois.artesDoCard.find((x) => x.nome === QR)?.soNoCard) break;
-        await new Promise((ok) => setTimeout(ok, 200));
-      }
-      assert.deepEqual(depois.artesDoCard.map((x) => [x.nome, !!x.soNoCard]), [['AO VIVO HOJE', false], ['PAREDAO', false], [QR, false]], 'marcada no texto, deixa de ser só do card');
+      await new Promise((ok) => setTimeout(ok, 1000));
+      const depois = await aberta();
+      assert.deepEqual(depois.artesDoCard.map((x) => [x.nome, 'soNoCard' in x]), [['AO VIVO HOJE', false], ['PAREDAO', false], [QR, false]], 'marcada no texto, sem marca');
       assert.deepEqual(itens.map((x) => x.name), ['AO VIVO HOJE', 'PAREDAO', QR], 'e não entra de novo no checklist');
     }
-    console.log('ok: marcada no texto, deixa de ser só do card');
+    console.log('ok: marcada no texto, continua sem marca');
 
     // a revisão sem Produção: a arte fica guardada e vai junto no envio que cria o card
     {
