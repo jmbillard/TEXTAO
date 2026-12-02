@@ -298,14 +298,16 @@ describe('o texto do roteiro mudado depois do envio (#255)', () => {
     // a última leitura foi antes do #367: a versão sem o endereço
     producoes.mudancaDeArte(id, { deOnde: 'roteiro' }, { textoVisto: ['VEJA EM EXEMPLO.COM/BBB AMANHÃ', 'HOJE', 'PAREDAO'] });
     await checklist.sincronizar(id);
-    expect(estado.escritas).toEqual([]);
+    // #371 (o ajuste do #369 aprovado): o card que ficou só com a versão recebe o nome inteiro já na leitura, como acerto;
+    // nada mais muda
+    expect(estado.escritas).toEqual(['renomeou i2 para VEJA EM EXEMPLO.COM/BBB HOJE']);
     expect(producoes.foraDoTexto(id)).toEqual([]);
-    expect(artes().map((a: unknown[]) => a[0])).toEqual(['VEJA EM EXEMPLO.COM/BBB AMANHÃ', 'HOJE', 'PAREDAO']);
+    expect(artes().map((a: unknown[]) => a[0])).toEqual(['VEJA EM EXEMPLO.COM/BBB AMANHÃ', 'VEJA EM EXEMPLO.COM/BBB HOJE', 'PAREDAO']);
     // a mesma leitura com uma mudança de verdade: só ela vai ao card
     producoes.mudancaDeArte(id, { deOnde: 'roteiro' }, { textoVisto: ['VEJA EM EXEMPLO.COM/BBB AMANHÃ', 'HOJE', 'PAREDAO'] });
     texto(doc('PAREDAO AO VIVO'));
     andar('2026-11-29T10:20:00.000Z');
     await checklist.sincronizar(id);
-    expect(estado.escritas).toEqual(['renomeou i3 para PAREDAO AO VIVO']);
+    expect(estado.escritas).toEqual(['renomeou i2 para VEJA EM EXEMPLO.COM/BBB HOJE', 'renomeou i3 para PAREDAO AO VIVO']);
   });
 });

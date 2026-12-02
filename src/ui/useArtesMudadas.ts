@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { verArtesMudadas, type ArteMudada } from '../dados/armazenamento';
 import { ouvirProducoes } from '../dados/eventos';
 import { chaveDeArte } from '../modelo/diferencas';
@@ -12,7 +12,20 @@ import { chaveDeArte } from '../modelo/diferencas';
     monta de novo (o modo estrito do React, voltar ao mesmo roteiro). */
 const vistasNestaPagina = new Map<string, ArteMudada[]>();
 
-export function useArtesMudadas(roteiro: string, ligado: boolean): ArteMudada[] {
+/**
+ * A arte renomeada na lista da própria revisão (#371), junto das que a página já viu: renomear de novo guarda o nome de
+ * antes do primeiro (o riscado diz o que o texto dizia); voltar ao nome de antes (o desfazer) tira a arte.
+ */
+export function juntarMudada(lista: readonly ArteMudada[], m: ArteMudada): ArteMudada[] {
+  const k = chaveDeArte;
+  const antiga = lista.find((a) => k(a.arte) === k(m.antes));
+  const resto = lista.filter((a) => a !== antiga && k(a.arte) !== k(m.arte));
+  const antes = antiga?.antes ?? m.antes;
+  return k(antes) === k(m.arte) ? resto : [...resto, { ...m, antes }];
+}
+
+/** As artes que mudaram e a anotação da renomeada na lista da própria revisão (#371, só nesta página). */
+export function useArtesMudadas(roteiro: string, ligado: boolean): { mudadas: ArteMudada[]; anotar: (m: ArteMudada) => void } {
   const [mudadas, setMudadas] = useState<ArteMudada[]>(() => vistasNestaPagina.get(roteiro) ?? []);
   const deAgora = useRef(roteiro);
   deAgora.current = roteiro;
@@ -37,5 +50,13 @@ export function useArtesMudadas(roteiro: string, ligado: boolean): ArteMudada[] 
       parar();
     };
   }, [roteiro, ligado]);
-  return mudadas;
+  const anotar = useCallback(
+    (m: ArteMudada) => {
+      const todas = juntarMudada(vistasNestaPagina.get(roteiro) ?? [], m);
+      vistasNestaPagina.set(roteiro, todas);
+      setMudadas(todas);
+    },
+    [roteiro],
+  );
+  return { mudadas, anotar };
 }

@@ -133,6 +133,13 @@ async function naRevisao(navegador, s, { tema, celular }) {
   await novo.waitFor({ timeout: 5000 });
   await p.waitForFunction(() => document.querySelector('.texto u.arte[data-id="b4"]')?.textContent === 'SORTEIO NO DOMINGO 13/12', null, { timeout: 8000 });
   await p.locator('.desfazer', { hasText: 'virou' }).waitFor({ timeout: 3000 });
+  // #371: no texto, o nome de antes riscado logo antes do novo (fora do texto), sem a marca "mudou" (quem renomeou está aqui)
+  // (a rodada de antes renomeou e desfez no card a primeira arte, que pode vir riscada também: esta é a do b4)
+  const riscado = p.locator('.texto del.troca-riscada.arte-antes-no-texto:has(+ u.arte[data-id="b4"])');
+  await riscado.waitFor({ timeout: 5000 });
+  assert.equal(await riscado.innerText(), 'SORTEIO 13 DE DEZEMBRO', `${onde}: o nome de antes riscado`);
+  assert.equal(await p.locator('.texto u.arte[data-id="b4"] + .arte-mudou-no-texto').count(), 0, `${onde}: sem a marca "mudou"`);
+  await p.locator('.texto u.arte[data-id="b4"]').scrollIntoViewIfNeeded();
   await capturar(p, `06-revisao-renomeada-${nome}`);
   // a linha do tempo: quem mudou, de onde e o antes e o depois
   await p.waitForFunction(() => /mudou a arte na lista: SORTEIO 13 DE DEZEMBRO → SORTEIO NO DOMINGO 13\/12/.test(document.querySelector('.info-da-revisao')?.textContent ?? ''), null, { timeout: 8000 });
@@ -140,6 +147,8 @@ async function naRevisao(navegador, s, { tema, celular }) {
   await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
   await p.waitForFunction(() => document.querySelector('.texto u.arte[data-id="b4"]')?.textContent === 'SORTEIO 13 DE DEZEMBRO', null, { timeout: 8000 });
   await sorteio.waitFor({ timeout: 5000 });
+  // o desfazer tira o riscado
+  await riscado.waitFor({ state: 'detached', timeout: 5000 });
 
   // a bolinha marca (e desmarca)
   await sorteio.locator('button.b').click();
@@ -227,6 +236,16 @@ async function noCard(navegador, s, { tema, celular }) {
             r = await (await como(s, LIA)(`/roteiros/${id}`)).json();
           }
           assert.match(JSON.stringify(r.doc), /"text":"A PARTIR DE 2\/12","marks":\[\{"type":"arte","attrs":\{"id":"b1"/, `${onde}: a marca no texto do roteiro`);
+          // #371: na revisão, o nome de antes riscado ao lado do novo, com a marca "mudou"
+          const rev = await ctx.newPage();
+          await rev.goto(`${s.url}#/r/${id}`);
+          const riscado = rev.locator('.texto del.troca-riscada.arte-antes-no-texto:has(+ u.arte[data-id="b1"])');
+          await riscado.waitFor({ timeout: 30000 });
+          assert.equal(await riscado.innerText(), 'A PARTIR DO DIA 2 DE DEZEMBRO', `${onde}: o nome de antes riscado na revisão`);
+          assert.equal(await rev.locator('.texto u.arte[data-id="b1"] + .arte-mudou-no-texto').count(), 1, `${onde}: com a marca "mudou"`);
+          await rev.waitForTimeout(600);
+          await capturar(rev, `09-revisao-riscado-do-card-${nome}`);
+          await rev.close();
         } else {
           // o administrador sem a ligação: a linha do tempo diz quem mudou na lista
           await p.waitForFunction(() => /mudou a arte na lista: ARTE FEITA NO TRELLO → ARTE ACERTADA NA LISTA/.test(document.querySelector('[role="dialog"]')?.textContent ?? ''), null, { timeout: 8000 });

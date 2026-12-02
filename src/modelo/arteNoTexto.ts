@@ -95,12 +95,22 @@ export interface MarcaDaArte {
  * ("Juliana Ficticia mudou no Trello em 1/12 14h02 · antes: AO VIVO HOJE XYZ"). A hora sai no relógio local.
  */
 export function textoDaMarca(m: MarcaDaArte): { rotulo: string; dica: string } {
-  const rotulo = m.deOnde === 'lista' ? 'mudou no card' : 'mudou no Trello';
+  const rotulo = m.deOnde === 'lista' ? 'mudou no card' : m.deOnde === 'revisao' ? 'mudou na lista da revisão' : 'mudou no Trello';
   const t = Date.parse(m.quando);
   const d = Number.isNaN(t) ? null : new Date(t);
   const quando = d ? ` em ${d.getDate()}/${d.getMonth() + 1} ${d.getHours()}h${String(d.getMinutes()).padStart(2, '0')}` : '';
   const quem = m.quem ? `${m.quem} ` : '';
   return { rotulo, dica: `${quem}${rotulo}${quando} · antes: ${m.antes}` };
+}
+
+/** O nome de antes da arte renomeada como o texto o dizia (#371, o riscado da revisão): sem o tipo do fim ("(GC)", que
+    não vai para o texto) quando o nome novo tem o mesmo tipo. */
+export const antesNoTexto = (m: { arte: string; antes: string }) => renomeioNoTexto({ antes: m.antes, depois: m.arte }).antes;
+
+/** O rótulo da sugestão da mudança de arte no escrito (#364, #367; #371: de onde veio), pelo papel que o servidor dá a
+    ela (servidor/app.mjs, PAPEL_DA_MUDANCA); null na sugestão de uma pessoa. */
+export function rotuloDaSugestaoDaArte(papel: string): string | null {
+  return ({ Trello: 'Mudou a arte no Trello:', Card: 'Mudou a arte na lista do card:', Revisão: 'Mudou a arte na lista da revisão:' } as Record<string, string>)[papel] ?? null;
 }
 
 /** O nome sem o tipo do fim ("HOJE (RDP)" → "HOJE"; sem tipo, o próprio nome). */
@@ -181,12 +191,13 @@ export function corridoComAsArtes(doc: No): { texto: string; artes: { de: number
  * @param doc o texto do escrito, com o trecho do tipo arte já coberto pela marca (`docParaAFila`)
  * @returns [{ renomeio, de, ate, texto (o corrido), sugerido }]
  */
-export function sugestoesDaArte(doc: No, renomear: readonly Renomeio[]): { renomeio: Renomeio; de: number; ate: number; texto: string; sugerido: string }[] {
+export function sugestoesDaArte(doc: No, renomear: readonly Renomeio[]): { renomeio: Renomeio; de: number; ate: number; texto: string; sugerido: string; id: unknown }[] {
   const { texto, artes } = corridoComAsArtes(doc);
   return artes.flatMap(({ de, ate, id }) => {
     const trecho = texto.slice(de, ate);
     const novo = textoNovoDaArte(trecho, renomear, id);
-    return novo && novo.texto ? [{ renomeio: novo.renomeio, de, ate, texto, sugerido: comAsPontas(trecho, novo.texto) }] : [];
+    // #369: o id da marca vai com a sugestão (o reenvio troca só aquela marca)
+    return novo && novo.texto ? [{ renomeio: novo.renomeio, de, ate, texto, sugerido: comAsPontas(trecho, novo.texto), id }] : [];
   });
 }
 
@@ -244,6 +255,21 @@ export function renomeiosNasMarcas(espalhadas: readonly ArteEspalhada[], renomea
     }
   }
   return out;
+}
+
+/**
+ * O nome inteiro da arte com o endereço espalhado quando a marca da versão diz outra coisa (#369): "VEJA EM
+ * EXEMPLO.COM/BBB HOJE" com a versão "HOJE 22H" é "VEJA EM EXEMPLO.COM/BBB HOJE 22H". O endereço que não está no começo
+ * nem no fim do nome não se acha: null.
+ */
+export function nomeComAVersao(a: ArteEspalhada, versao: string): string | null {
+  if (!a.noTexto) return null;
+  const nome = MAIUSCULO(a.texto);
+  const marca = MAIUSCULO(a.noTexto);
+  const texto = a.texto.trim();
+  if (nome.endsWith(marca)) return `${texto.slice(0, texto.length - a.noTexto.trim().length)}${versao.trim()}`;
+  if (nome.startsWith(marca)) return `${versao.trim()}${texto.slice(a.noTexto.trim().length)}`;
+  return null;
 }
 
 /**

@@ -8,6 +8,7 @@ import type { Etapa } from './producao.ts';
 import { diaEHoraDoPrazo, horaCurta } from './prazo.ts';
 import { nivelDaPrioridade } from './prioridade.ts';
 import { fraseDoAjuste } from './caminhosDoCard.ts';
+import { juntarNoTempo } from './versoesDoTexto.ts';
 
 /** O evento como a linha do tempo lê (o que a rota devolve a qualquer pessoa: sem os ids do Trello). */
 export interface EventoDaLinha {
@@ -278,6 +279,17 @@ function fraseDoEvento(e: EventoDaLinha, itens: string): string | null {
   return null;
 }
 const nomeIgual = (a: string, b: string | null) => a.trim().toLowerCase() === String(b ?? '').trim().toLowerCase();
+
+/**
+ * A linha do tempo da revisão (#240, #343, #345; #371: aparece sempre): os eventos do card (com a Produção), as versões
+ * do texto e o "chegou" do roteiro, com e sem a Produção, o mais recente primeiro (o empate fica na ordem dada).
+ * @param eventos os da Produção do roteiro; null sem ela
+ * @param chegou quando o roteiro chegou (ISO); vazio, sem o "chegou"
+ * @param doTexto as versões guardadas do texto, já em itens (com o "ver" e o "restaurar")
+ */
+export function linhaDoTempoDaRevisao<T extends ItemDaLinhaDoTempo = ItemDaLinhaDoTempo>({ eventos, chegou, doTexto = [] }: { eventos: readonly EventoDaLinha[] | null; chegou: string; doTexto?: readonly T[] }): (T | ItemDaLinhaDoTempo)[] {
+  return juntarNoTempo<T | ItemDaLinhaDoTempo>(eventos ? linhaDoTempoDoCard(eventos) : [], doTexto, chegou ? [{ quando: chegou, texto: 'chegou', doPROMeiro: true }] : []);
+}
 
 /**
  * A linha do tempo do card aberto da tela de produções (#160): um evento por linha, do mais novo para o mais velho,

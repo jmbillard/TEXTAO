@@ -875,7 +875,9 @@ etapa é "voltou para a produção" ou "voltou para a entrada"; os campos são "
 "praça SP", "prazo 27/11 18h00". A Produção que já estava lá antes do primeiro evento começa por "na produção desde
 20/11"; sem eventos, mostra só o estado atual (desde quando está na produção e, se saiu, a entrega), e sem nada, nada.
 Aparece, discreta e só de leitura, no card aberto da Agenda e na linha "Linha do tempo" do caso aberto das
-Duplicadas, também no celular, lida só quando o card (ou o caso) abre. Os eventos vêm da releitura do Teable, sem
+Duplicadas, também no celular, lida só quando o card (ou o caso) abre. Na lateral da revisão (#343, #371) aparece
+sempre, com e sem a Produção: os eventos do card, as versões do texto e o "chegou" do roteiro; aberta no computador e,
+no celular, recolhida como a do card, com o último evento. Os eventos vêm da releitura do Teable, sem
 quem (só o designer, que é o nome da coluna). Qualquer pessoa logada lê (é o trabalho que a
 equipe toda já vê no card do Trello), sem os ids do Trello; as Produções inteiras continuam só para administradores.
 _Evitar_: histórico (na tela), log, atividade. Não confundir com a linha do tempo das edições, no editor do roteiro
@@ -1283,7 +1285,9 @@ que já existe anexa o PDF dela e comenta "V2 enviada por Fulano", como o fluxo 
 Teable leva só as artes do pedido, sem as alterações. A mudança vinda do Trello (o nome do item do checklist, pelo aviso
 do Trello) ou do card reescreve a marca da arte no texto do roteiro (a cópia da fila; com a revisão aberta, pela sala ao
 vivo, sem quebrar a edição de quem está nela), com a versão no histórico, e a arte fica com a marca **"mudou"** (#364: a
-mesma do Hoje; "mudou no Trello" ou "no card", com quem, quando e o nome de antes, vai na dica) na revisão, na lista das
+mesma do Hoje; "mudou no Trello" ou "no card", com quem, quando e o nome de antes, vai na dica) na revisão (#371: no texto
+dela, o nome de antes **riscado** logo antes do novo, a mesma peça do riscado das sugestões, venha a mudança da lista do
+card, da lista da revisão ou do Trello; a da lista da própria revisão só risca, sem a marca, e só para quem está nela), na lista das
 artes, no card aberto e no Hoje de quem é do card, até alguém do card abrir o roteiro (os designers, o redator e o editor,
 ou quem atribui arte; quem só lê vê a marca, e ela fica). Quem abriu fica na linha do tempo, "viu no roteiro a arte que
 mudou no Trello". O eco da própria ação do PROMeiro não vira mudança (#340). A resposta ao "qual arte é esta?" é
@@ -1292,8 +1296,11 @@ mudança vinda do Trello chega ao **escrito do redator como sugestão** (#364, o
 no Trello", com quem mudou), aceita com um clique; até ele aceitar, o reenvio (V2 ou letra) sai com o nome do Trello e
 não desfaz a correção. O **fogo** acompanha o nome novo (na lista, no Trello e no roteiro). Os **itens irmãos** da arte
 de vários tipos ("HOJE (RDP)" e "HOJE (CRT)") mudam juntos, no card e no Trello (#364). O renomear pela lista (do card
-ou da revisão) também chega ao escrito como sugestão ("Mudou a arte no card", #367); o redator que recusa decide, e o
-reenvio sai com o nome dele; aceita, a marca da arte cobre o nome sugerido inteiro (#369). A versão nova subida por
+ou da revisão) também chega ao escrito como sugestão (#367; #371: "Mudou a arte na lista do card" ou "na lista da
+revisão", e o histórico do texto diz o mesmo: "mudou a arte na lista da revisão: …"); o redator que recusa decide, e o
+reenvio sai com o nome dele; aceita, a marca da arte cobre o nome sugerido inteiro (#369). A sugestão guarda o id da marca: o reenvio troca só
+aquela marca, e o segundo renomeio da arte com o endereço espalhado atualiza a sugestão aberta da marca da versão; o
+card que ficou só com a versão ("HOJE") recebe o nome inteiro já na leitura, como acerto (#371). A versão nova subida por
 arquivo (pela Fila, sem escrito) recebe os nomes corrigidos no Trello ou na lista do card que ainda não tinha, com a
 marca "mudou" para a revisão conferir (#367, #369).
 **A lista reescreve o roteiro** (#339): renomear a arte na lista (da revisão ou do card aberto; o clique no texto dela)

@@ -3,11 +3,15 @@ import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { listarMarcas } from './extensoes';
-import { CLASSE_DO_MUDOU, TEXTO_DO_MUDOU, textoDaMarca, textoNovoDaArte, type MarcaDaArte } from '../modelo/arteNoTexto';
+import { antesNoTexto, CLASSE_DO_MUDOU, TEXTO_DO_MUDOU, textoDaMarca, textoNovoDaArte, type MarcaDaArte } from '../modelo/arteNoTexto';
+import { CLASSE_DO_RISCADO } from './comentarios';
 
 /* A marca "mudou no Trello" no texto da revisão (#340): a arte que mudou no Trello (ou no card) e reescreveu o roteiro
    ganha, logo depois do trecho sublinhado, a marca "mudou" (#364: a mesma `EtiquetaMudou` do card e do Hoje),
-   com quem, quando e o nome de antes na dica. Só decoração: não entra no texto nem na sala. */
+   com quem, quando e o nome de antes na dica. #371: e, logo antes do trecho, o nome de antes riscado (o riscado do
+   controle de alterações das sugestões, `CLASSE_DO_RISCADO`), igual para qualquer origem: a lista do card, o Trello e
+   a lista da própria revisão ('revisao', só nesta página e sem a marca "mudou": quem renomeou está aqui). Só
+   decoração: não entra no texto nem na sala. */
 
 export interface ArteMudadaNoTexto extends MarcaDaArte {
   /** o nome de agora (o do card; o tipo do fim, "(GC)", não está no texto) */
@@ -23,6 +27,22 @@ function decorar(doc: PMNode, mudadas: readonly ArteMudadaNoTexto[]): Decoration
     const dela = mudadas.find((x) => textoNovoDaArte(m.texto, [{ antes: x.arte, depois: x.arte }]));
     if (!dela) continue;
     const { dica } = textoDaMarca(dela);
+    const antes = antesNoTexto(dela);
+    decos.push(
+      Decoration.widget(
+        m.from,
+        () => {
+          const el = document.createElement('del');
+          el.className = `${CLASSE_DO_RISCADO} arte-antes-no-texto`;
+          el.textContent = antes;
+          el.title = dica;
+          el.setAttribute('contenteditable', 'false');
+          return el;
+        },
+        { side: -1, key: `antes:${m.id}:${antes}:${dela.quando}`, marks: [], ignoreSelection: true },
+      ),
+    );
+    if (dela.deOnde === 'revisao') continue;
     decos.push(
       Decoration.widget(
         m.to,

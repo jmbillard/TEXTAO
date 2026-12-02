@@ -15,6 +15,8 @@
 // 6. as bolas do logo (as de Natal) inteiras na revisão, sem corte;
 // 7. a praça da claquete num seletor compacto (o `BalaoDeEscolha`) que funciona pelo teclado, e o "+ cadastrar" no
 //    `BotaoDeIncluir`.
+// 8. #371: a linha do tempo aparece sempre, com e sem a Produção (o "chegou"): aberta no computador, à vista na lateral;
+//    no celular, a seção que recolhe do card, fechada, com o último evento.
 // Com CAPTURAS=<pasta>, guarda as capturas. Com SO_CAPTURAS=1, não confere nada (as capturas de antes, noutra versão).
 //
 // Nomes, e-mails, domínios e ids fictícios. Precisa do Playwright com o Chromium, instalado globalmente:
@@ -138,6 +140,70 @@ const capturar = async (p, nome, opcoes = {}) => {
   await p.screenshot({ path: join(CAPTURAS, `${nome}.png`), ...opcoes });
 };
 
+/**
+ * #371: a linha do tempo da revisão aparece sempre. No computador, aberta logo embaixo do estado, à vista na lateral; no
+ * celular, a seção que recolhe do card aberto (a `Secao`), fechada, com o último evento, e o clique abre a lista.
+ */
+async function conferirOTempo(p, onde, celular, nome) {
+  const info = p.locator('.info-da-revisao');
+  if (!celular) {
+    assert.equal(await info.locator('.ir-status + .cu-tempo-lista').count(), 1, `${onde}: o estado no topo e a linha do tempo embaixo, aberta`);
+    const dentro = await p.evaluate(() => {
+      const l = document.querySelector('.info-da-revisao .cu-tempo-lista').getBoundingClientRect();
+      const lado = document.querySelector('aside.lado').getBoundingClientRect();
+      return l.top >= lado.top - 1 && l.top + 40 <= Math.min(lado.bottom, innerHeight);
+    });
+    assert.ok(dentro, `${onde}: a linha do tempo à vista na lateral`);
+    await capturar(p, `20-tempo-${nome}`, { clip: await info.boundingBox() });
+    return;
+  }
+  const secao = info.locator('.cu-secao[data-secao="tempo-da-revisao"]');
+  assert.equal(await secao.count(), 1, `${onde}: a seção que recolhe`);
+  assert.equal(await secao.evaluate((e) => e.classList.contains('fechada')), true, `${onde}: fechada no celular`);
+  const resumo = secao.locator('.cu-resumo .cu-tempo-item.ultimo');
+  assert.equal(await resumo.count(), 1, `${onde}: fechada, o último evento`);
+  assert.match(await resumo.innerText(), /hoje/, `${onde}: o último evento, de hoje`);
+  await info.scrollIntoViewIfNeeded();
+  await capturar(p, `20-tempo-${nome}`, { clip: await info.boundingBox() });
+  await secao.locator('.cu-rotulo button').click();
+  await p.waitForFunction(() => !document.querySelector('.info-da-revisao .cu-secao').classList.contains('fechada'), null, { timeout: 3000 });
+  await p.waitForTimeout(500);
+  assert.ok((await secao.locator('.cu-tempo-lista .cu-tempo-item').count()) >= 10, `${onde}: aberta, a lista toda`);
+  await capturar(p, `21-tempo-aberto-${nome}`, { clip: await info.boundingBox() });
+}
+
+/** #371: sem a Produção (o roteiro antes do card), a linha do tempo também: o "chegou" e as versões do texto. */
+async function semProducao(navegador, s, { tema, celular }) {
+  const onde = `sem Produção, ${celular ? 'celular' : 'computador'}, ${tema}`;
+  const nome = `${celular ? 'celular' : 'computador'}-${tema}`;
+  const id = `roteiro-sem-card-${nome}`;
+  const meta = { claquete: 'OUTRA CHAMADA 3/12', titulo: 'Outra', programa: '', tipoPrograma: 'outro', dataExibicao: hoje, capitulo: null, edicao: '', praca: 'G5', redator: 'Bia Nunes', editor: 'Eva Manhã', locutor: '', selo: '', duracaoAlvoSeg: null, duracaoModo: 'fechar', layout: 'padrao', status: 'rascunho' };
+  const r = await fetch(`${s.api}/roteiros/${id}`, { method: 'PUT', headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': LIA }, body: JSON.stringify({ roteiro: { id, meta, doc: DOC, revisao: 1, criadoEm: new Date().toISOString(), atualizadoEm: new Date().toISOString() }, nArtes: 9 }) });
+  assert.ok(r.ok, `o roteiro sem card: ${r.status}`);
+  const ctx = await navegador.newContext({
+    ...(celular ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : { viewport: { width: 1440, height: 900 }, deviceScaleFactor: CAPTURAS ? 2 : 1 }),
+    colorScheme: tema === 'escuro' ? 'dark' : 'light',
+    extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA },
+  });
+  await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(LIA), url: s.url }]);
+  await ctx.route('**/api/vocabulario', (rr) => rr.fulfill({ json: VOCAB }));
+  const p = await ctx.newPage();
+  await p.goto(`${s.url}#/r/${id}`);
+  await p.waitForSelector('.texto u.arte[data-id="b9"]', { timeout: 45000 });
+  await p.waitForFunction(() => /Na revisão/i.test(document.querySelector('.ir-status')?.textContent ?? ''), null, { timeout: 15000 });
+  const info = p.locator('.info-da-revisao');
+  await info.locator('.cu-tempo-item', { hasText: 'criou o texto' }).first().waitFor({ state: 'attached', timeout: 15000 });
+  const frases = await info.locator('.cu-tempo-lista .cu-tempo-texto').allInnerTexts().catch(() => []);
+  assert.ok((await info.locator('.cu-tempo-lista .cu-tempo-item', { hasText: 'chegou' }).count()) === 1, `${onde}: o "chegou" (${frases.join(' | ')})`);
+  if (celular) {
+    assert.equal(await info.locator('.cu-secao.fechada .cu-resumo .cu-tempo-item.ultimo').count(), 1, `${onde}: fechada, o último evento`);
+  } else assert.equal(await info.locator('.ir-status + .cu-tempo-lista').count(), 1, `${onde}: aberta`);
+  await info.scrollIntoViewIfNeeded();
+  await capturar(p, `22-tempo-sem-producao-${nome}`, { clip: await info.boundingBox() });
+  await ctx.close();
+  console.log(`ok (${onde}): a linha do tempo da revisão sem a Produção`);
+}
+
 /** A barra de rolagem por cima de um canto arredondado, de quem rola ou de um filho dele (o cartão na coluna que rola). */
 const barraNosCantos = (p) =>
   p.evaluate(() => {
@@ -252,7 +318,8 @@ async function naRevisao(navegador, s, { tema, celular }) {
   assert.equal(await p.locator('.info-da-revisao .ir-pessoas').count(), 0, `${onde}: as pessoas saem das informações`);
   const info = p.locator('.info-da-revisao');
   assert.equal(await info.locator('.ir-andamento').count(), 0, `${onde}: sem a linha corrida`);
-  assert.equal(await info.locator('.ir-status + .cu-tempo-lista').count(), 1, `${onde}: o estado no topo e a linha do tempo embaixo`);
+  // #371: no computador, sempre aberta; no celular, a seção que recolhe do card (fechada, com o último evento)
+  await conferirOTempo(p, onde, celular, nome);
   const tempo = info.locator('.cu-tempo-lista');
   assert.ok((await tempo.locator('.cu-tempo-item').count()) >= 10, `${onde}: os eventos do card`);
   assert.match(await tempo.locator('.cu-tempo-item').first().innerText(), /hoje/, `${onde}: o mais novo primeiro, com o "hoje"`);
@@ -519,6 +586,7 @@ async function principal() {
   let falhou = false;
   try {
     if (!process.env.SO_VOLTA) for (const celular of (process.env.SO_CELULAR ? [true] : [false, true])) for (const tema of ['claro', 'escuro']) await naRevisao(navegador, s, { tema, celular });
+    if (!process.env.SO_VOLTA && !SO_CAPTURAS) for (const celular of [false, true]) for (const tema of ['claro', 'escuro']) await semProducao(navegador, s, { tema, celular });
     if (!process.env.SO_CELULAR && !process.env.SO_VOLTA) await nosEstilos(navegador, s);
     if (!process.env.SO_CELULAR && !SO_CAPTURAS) for (const email of [LIA, CHEFE]) await aVolta(navegador, s, email);
   } catch (e) {
