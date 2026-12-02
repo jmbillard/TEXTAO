@@ -961,7 +961,9 @@ tela mostrar diferente). São dois sinais, e qualquer um basta: o **app** que fe
 quando foi o Butler ou outro app; o aviso e a recuperação guardam no evento) e o **membro dono do token**. O membro do
 token vem da configuração (TRELLO_MEMBRO_DO_TOKEN) ou, sem ela, do próprio token, na subida. A regra é da leitura: os
 eventos já gravados aparecem do mesmo jeito (os antigos, sem o app guardado, só pelo membro do token); vale na linha do
-tempo, nas Produções da API e no "marcada por" da janela do After. As ações
+tempo, nas Produções da API, no "marcada por" da janela do After, no "quem" das artes renomeadas no card e na lista de
+mudanças da API (com a marca da automação). Aprovado pelo usuário: o que o dono do token faz à mão também aparece
+como automação, e quando há uma pessoa real ela aparece sem a marca. As ações
 repetidas da própria pessoa aparecem todas (voltar, desfazer e voltar de novo são três linhas), e o que só o Trello
 mandou, também. Qualquer pessoa logada lê (é o trabalho que a
 equipe toda já vê no card do Trello), sem os ids do Trello; as Produções inteiras continuam só para administradores.
