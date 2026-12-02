@@ -67,7 +67,7 @@ import { ArtesNoTexto, ComPosterDoFilme, ForaDoTexto, ItemDoTempo, ListaDeAltera
 import { GrifoDaPrioridade } from './GrifoDaPrioridade';
 import { EtiquetasDoCard, type EtiquetaComTom } from './Etiquetas';
 import { automaticasDaArte, automaticasDaEdicao, etiquetaComparavel } from '../modelo/etiquetas';
-import { comOPrefixo, semOPrefixo, separarAsAlteracoes } from '../modelo/alteracoes';
+import { comOPrefixo, contaAsProntas, semOPrefixo, separarAsAlteracoes } from '../modelo/alteracoes';
 import { nomeDaColada, recusaDoAnexo } from '../modelo/anexosDoCard';
 import { REGRA_DAS_BASES } from '../modelo/basesDaEdicao';
 import { ajusteCom, caminhosVazios, type QualCaminho, type SubpastaDaSaida } from '../modelo/caminhosDoCard';
@@ -711,7 +711,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
     fecharMenu();
   };
 
-  const contador = (n: number, de: number) => (
+  // #382: a contagem só em produção (no card entregue, nada: Entregue vale como pronto)
+  const contador = (n: number, de: number) => contaAsProntas(card.etapa) && (
     <span className="cu-conta">
       <BolinhaDeEstado estado={de && n === de ? 'ok' : 'produzindo'} />
       <span>
@@ -742,7 +743,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
         id="artes"
         titulo="Artes"
         extra={
-          artes.length || lida?.roteiro?.artesNoTexto != null ? (
+          (artes.length && contaAsProntas(card.etapa)) || lida?.roteiro?.artesNoTexto != null ? (
             <span className="cu-contas">
               {/* #255: quantas o texto do roteiro tem, para comparar com o card */}
               <ArtesNoTexto n={lida?.roteiro?.artesNoTexto} />
@@ -792,7 +793,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
       <Secao
         id="alteracoes"
         titulo="Alterações"
-        extra={alteracoes.length ? contador(alteracoes.filter((a) => a.feita).length, alteracoes.length) : undefined}
+        extra={(alteracoes.length && contador(alteracoes.filter((a) => a.feita).length, alteracoes.length)) || undefined}
         resumo={alteracoes.map((a) => semOPrefixo(a.nome)).join(' · ')}
         aberta={abertas.has('alteracoes')}
         alternar={() => alternar('alteracoes')}
@@ -963,7 +964,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
     );
   };
   /* a etapa da arte pelo estado do cabeçalho (#233): o mesmo dos botões do pé (o card muda de lista no Trello), com o
-     desfazer; a entrega com arte faltando fica para o "Entregar" do pé, que pergunta */
+     desfazer */
   const mudarAEtapa = (etapa: ColunaDoBloco) => {
     if (etapa === card.etapa) return;
     const antes = card;
@@ -971,10 +972,6 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
     setRecusa('');
     mudarEtapaDaProducao(card.id, etapa).then(
       (r) => {
-        if (r.faltam?.length) {
-          mudou(antes);
-          return setRecusa(`Faltam artes para entregar (${r.faltam.join(', ')}): entregue pelo "Entregar", que pergunta.`);
-        }
         if (r.producao) mudou(r.producao);
         setDesfazivel({ texto: <>Mudou para <b>{ROTULO_DA_COLUNA[etapa]}</b></>, etapa: true, vez: Date.now() });
       },

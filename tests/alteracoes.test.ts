@@ -53,4 +53,14 @@ describe('o contador das artes (#248): o mesmo na revisão, no roteiro e no card
     expect(contaDasProntas([{ feita: true }])).toEqual({ prontas: 1, total: 1, texto: '1 de 1 pronta' });
     expect(contaDasProntas([])).toEqual({ prontas: 0, total: 0, texto: 'nenhuma arte' });
   });
+  it('#382: só em produção; o card entregue não conta (Entregue vale como pronto), e o que volta conta de novo', async () => {
+    const { contaDasProntas, contaAsProntas } = await import('../src/modelo/alteracoes');
+    const nenhuma = [{ feita: false }, { feita: false }, { feita: false }];
+    expect(contaDasProntas(nenhuma, 'entregue')).toEqual({ prontas: 3, total: 3, texto: '' });
+    expect(contaDasProntas(nenhuma, 'produzindo')).toEqual({ prontas: 0, total: 3, texto: '0 de 3 prontas' });
+    expect(contaDasProntas(nenhuma, 'entrada').texto).toBe('0 de 3 prontas');
+    expect(contaAsProntas('entregue')).toBe(false);
+    expect(contaAsProntas('produzindo')).toBe(true);
+    expect(contaAsProntas(null)).toBe(true);
+  });
 });

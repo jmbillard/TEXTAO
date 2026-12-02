@@ -796,6 +796,8 @@ input.cfg-marca:focus-visible { outline: 2px solid var(--ultra); outline-offset:
 .cfg-grade > .cfg-escala-arte { grid-column: 1 / -1; }
 .cfg-escala-arte .cfg-secao-corpo { display: grid; gap: 18px; }
 .cfg-tabela-padrao, .cfg-tabela-padrao.com-marca { --colunas: minmax(150px, 280px) minmax(120px, 160px) minmax(220px, 1fr); }
+/* #383: quem não bate ponto: no lugar do turno, "sem horário" escrito, discreto (não é botão) */
+.cfg-sem-horario { display: inline-flex; align-items: center; height: 26px; font: 500 12.5px var(--sans); color: var(--tinta3); white-space: nowrap; }
 .c-dias { display: inline-flex; gap: 4px; flex-wrap: wrap; }
 .cfg-dia-do-padrao { width: 28px; height: 28px; border: 1px solid var(--regua-forte); border-radius: 50%; background: var(--papel); color: var(--tinta3); font: 600 11.5px var(--sans); cursor: pointer; transition: background-color var(--rapido) var(--suave), color var(--rapido) var(--suave), border-color var(--rapido) var(--suave); }
 .cfg-dia-do-padrao[aria-pressed='true'] { background: var(--tinta); border-color: var(--tinta); color: var(--papel); }

@@ -9,18 +9,20 @@ import { horariosArrumados, oQueMudaNosHorarios, type HorarioDoCartao } from '..
 import { comANova, type Escolha, type EscolhaNoCard, type Nova } from './TrelloEPracasDaConfiguracao';
 import type { EscolhaNosFilmes } from './FilmesDaConfiguracao';
 import { mudancasNosTurnos } from './PautaEEscalaDaConfiguracao';
-import { podeMudarASecao, veSecoesDaPauta } from '../modelo/paginasDaConfiguracao';
+import { podeMudarASecao, veASecao, veSecoesDaPauta } from '../modelo/paginasDaConfiguracao';
 
 /* O estado da Configuração (#218): o que o servidor mandou e os rascunhos de cada seção, que as páginas mostram e a
    barra "N mudanças" confere e salva juntos (as páginas mudaram, o fluxo de conferir antes de salvar não). Quem não é
-   administrador recebe só os turnos e o cartão do Teams, e vê e muda cada seção pela sua permissão (#373): os turnos
-   da edição pela Escala da edição, os da arte pela escala da arte, o cartão do Teams pela pauta. */
+   administrador recebe só os turnos e o cartão do Teams, e muda cada seção pela sua permissão (#373): os turnos da
+   edição pela Escala da edição, os da arte pela escala da arte, o cartão do Teams pela pauta. As duas de turnos
+   aparecem para quem tem uma das três; a que não é sua fica só para ler (#380). */
 
 export type Conferencia = { estado: 'conferindo' } | { estado: 'pronta'; r: ConferenciaDasPracas; salvando?: boolean };
 
 export function useEstadoDaConfiguracao({ avisar, admin, permissoes, celular }: { avisar: (t: string) => void; admin: boolean; permissoes: readonly string[]; celular: boolean }) {
   const pauta = veSecoesDaPauta(permissoes);
-  /** As seções de turnos e do Teams que a pessoa vê e muda (o administrador, todas). */
+  /** As seções de turnos e do Teams que a pessoa vê (#380) e as que muda (#373); o administrador, todas. */
+  const veSecao = useMemo(() => ({ turnos: admin || veASecao('turnos', permissoes), turnosDaArte: admin || veASecao('turnosDaArte', permissoes), teams: admin || veASecao('teams', permissoes) }), [admin, permissoes]);
   const minhasSecoes = useMemo(() => ({ turnos: admin || podeMudarASecao('turnos', permissoes), turnosDaArte: admin || podeMudarASecao('turnosDaArte', permissoes), teams: admin || podeMudarASecao('teams', permissoes) }), [admin, permissoes]);
   const [secoes, setSecoes] = useState<SecoesDaConfiguracao | null>(null);
   const [daPauta, setDaPauta] = useState<SecoesDaPauta | null>(null);
@@ -287,6 +289,7 @@ export function useEstadoDaConfiguracao({ avisar, admin, permissoes, celular }: 
     podeMudarTurnos,
     podeMudarSecao,
     minhasSecoes,
+    veSecao,
     nMudancas,
     semTrello,
     conferencia,

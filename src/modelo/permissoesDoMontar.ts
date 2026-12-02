@@ -21,6 +21,10 @@ export function oQuePodeNoMontar(permissoes: Lista): OQuePodeNoMontar {
   return { entra: pauta || escala, pauta, escala, colar: pauta && escala };
 }
 
+/** Quem vê o motivo da ausência (o tipo, o período e a observação) na Pauta e na Minha escala, e o bloco Ausências do
+    Hoje (#380): quem monta a pauta ou tem a Escala da edição, que cuida das ausências. Os outros veem só "ausente". */
+export const veOMotivoDaAusencia = (permissoes: Lista): boolean => oQuePodeNoMontar(permissoes).entra;
+
 /** O motivo de quem não tem a parte: o mesmo texto no servidor e na tela. */
 export const SO_QUEM_MONTA_A_PAUTA = 'Só quem monta a pauta mexe nas claquetes, nas infos, nos avisos e no recado do dia.';
 export const SO_QUEM_TEM_A_ESCALA = 'Só quem tem a Escala da edição mexe nas posições do dia (o editor, o turno, a ilha e o horário), nas ausências e no Repetir.';

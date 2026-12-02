@@ -39,16 +39,19 @@ export interface ExcecaoDaArte {
   observacao: string;
 }
 
-/** O padrão de todos e as exceções, na ordem em que foram marcadas (a última vale por cima das outras do mesmo dia). */
+/** O padrão de todos e as exceções, na ordem em que foram marcadas (a última vale por cima das outras do mesmo dia).
+    `semPonto` (#383): os e-mails de quem tem um papel que não bate ponto; essas pessoas têm só os dias, sem turno. */
 export interface EscalaDaArte {
   padroes: readonly PadraoDaArte[];
   excecoes: readonly ExcecaoDaArte[];
+  semPonto?: readonly string[];
 }
 
 /** A resposta: trabalhou (com o turno, o começo e o fim no relógio de São Paulo, "AAAA-MM-DDTHH:MM", e os minutos), ou
-    não, com o motivo. O turno que saiu da Configuração vem com o id e sem horário (inicio e fim null). */
+    não, com o motivo. O turno que saiu da Configuração vem com o id e sem horário (inicio e fim null). Quem não bate
+    ponto (#383) trabalha o dia sem turno: turno, inicio e fim null. */
 export type NoDiaDaArte =
-  | { trabalhou: true; motivo: 'padrao' | 'troca' | 'plantao'; turno: { id: string; nome: string }; inicio: string | null; fim: string | null; minutos: number; excecao: ExcecaoDaArte | null }
+  | { trabalhou: true; motivo: 'padrao' | 'troca' | 'plantao'; turno: { id: string; nome: string } | null; inicio: string | null; fim: string | null; minutos: number; excecao: ExcecaoDaArte | null }
   | { trabalhou: false; motivo: 'folga' | 'ferias' | 'fora-do-padrao' | 'sem-padrao'; excecao: ExcecaoDaArte | null };
 
 const minusculo = (email: string) => String(email ?? '').trim().toLowerCase();
@@ -65,10 +68,19 @@ function noTurno(id: string, dia: string, turnos: readonly TurnoDaEscala[]) {
   return { turno: { id: t.id, nome: t.nome }, inicio: `${dia}T${h.inicio}`, fim: `${h.viraODia ? somarDias(dia, 1) : dia}T${h.fim}`, minutos: h.minutos };
 }
 
+/** O que a tela escreve no dia de quem não bate ponto (#383): trabalha, sem turno nem horário (o mesmo da Minha escala). */
+export const DIA_SEM_HORARIO = 'trabalha';
+/** O dia trabalhado sem turno nem horário, de quem não bate ponto (#383). */
+const semTurno = { turno: null, inicio: null, fim: null, minutos: 0 } as const;
+
+/** A pessoa não bate ponto (#383): está no `semPonto` da escala. */
+export const naoBatePonto = (email: string, escala: Pick<EscalaDaArte, 'semPonto'>) => (escala.semPonto ?? []).some((x) => minusculo(x) === minusculo(email));
+
 /**
  * Trabalhou no dia? Em que turno, de que hora a que hora? A exceção de um dia (folga, troca ou plantão; a última marcada,
  * quando há mais de uma) vale por cima das férias, e as férias por cima do padrão. Sem exceção, vale o padrão: no dia
- * da semana dele, o turno dele.
+ * da semana dele, o turno dele. Quem não bate ponto (#383) tem o padrão só com os dias: trabalha o dia sem turno nem
+ * horário (o turno guardado de antes não vale), e o plantão também.
  * @param dia AAAA-MM-DD, o dia em que o turno começa
  */
 export function turnoDaArteNoDia(email: string, dia: string, escala: EscalaDaArte, turnos: readonly TurnoDaEscala[]): NoDiaDaArte {
@@ -77,6 +89,12 @@ export function turnoDaArteNoDia(email: string, dia: string, escala: EscalaDaArt
   const doDia = dela.filter((x) => x.tipo !== 'ferias').at(-1);
   const excecao = doDia ?? dela.filter((x) => x.tipo === 'ferias').at(-1) ?? null;
   const padrao = escala.padroes.find((p) => minusculo(p.email) === e);
+  if (naoBatePonto(e, escala)) {
+    if (excecao) return excecao.tipo === 'folga' || excecao.tipo === 'ferias' ? { trabalhou: false, motivo: excecao.tipo, excecao } : { trabalhou: true, motivo: excecao.tipo, ...semTurno, excecao };
+    if (!padrao?.dias.length) return { trabalhou: false, motivo: 'sem-padrao', excecao: null };
+    if (!padrao.dias.includes(diaDaSemana(dia))) return { trabalhou: false, motivo: 'fora-do-padrao', excecao: null };
+    return { trabalhou: true, motivo: 'padrao', ...semTurno, excecao: null };
+  }
   if (excecao) {
     if (excecao.tipo === 'folga' || excecao.tipo === 'ferias') return { trabalhou: false, motivo: excecao.tipo, excecao };
     const turno = excecao.turno ?? padrao?.turno;
@@ -92,29 +110,34 @@ export function turnoDaArteNoDia(email: string, dia: string, escala: EscalaDaArt
 const LIMITES = { observacao: 200, dias: 366 };
 const turnoDaArte = (turno: unknown, turnos: readonly TurnoDaEscala[]) => typeof turno === 'string' && turnos.some((t) => t.id === turno);
 
-/** O padrão do pedido, conferido: o turno da arte (ou null) e os dias, sem repetir e na ordem. */
-export function padraoDoPedido(corpo: unknown, turnos: readonly TurnoDaEscala[]): { padrao: Omit<PadraoDaArte, 'email'> } | { erro: string } {
-  const { turno, dias } = (corpo ?? {}) as { turno?: unknown; dias?: unknown };
+/** O padrão do pedido, conferido: o turno da arte (ou null) e os dias, sem repetir e na ordem. Quem não bate ponto
+    (#383) guarda só os dias: o turno sai null. */
+export function padraoDoPedido(corpo: unknown, turnos: readonly TurnoDaEscala[], { semPonto = false }: { semPonto?: boolean } = {}): { padrao: Omit<PadraoDaArte, 'email'> } | { erro: string } {
+  const { dias } = (corpo ?? {}) as { dias?: unknown };
+  const turno = semPonto ? null : (corpo as { turno?: unknown } | null)?.turno;
   if (turno !== null && turno !== undefined && turno !== '' && !turnoDaArte(turno, turnos)) return { erro: 'Esse turno não é um dos turnos da arte.' };
   if (!Array.isArray(dias) || dias.some((d) => !Number.isInteger(d) || d < 0 || d > 6)) return { erro: 'Os dias vão de 0 (domingo) a 6 (sábado).' };
   return { padrao: { turno: turno ? String(turno) : null, dias: [...new Set(dias as number[])].sort((a, b) => a - b) } };
 }
 
 /** A exceção do pedido, conferida: o tipo, o período (fora as férias, um dia só), o turno (na troca e no plantão) e a
-    observação. */
-export function excecaoDoPedido(corpo: unknown, turnos: readonly TurnoDaEscala[]): { excecao: Omit<ExcecaoDaArte, 'id' | 'email'> } | { erro: string } {
-  const { tipo, de, ate, turno, observacao } = (corpo ?? {}) as Record<string, unknown>;
+    observação. Quem não bate ponto (#383) não tem turno: o plantão vai sem ele, e a troca de turno não existe. */
+export function excecaoDoPedido(corpo: unknown, turnos: readonly TurnoDaEscala[], { semPonto = false }: { semPonto?: boolean } = {}): { excecao: Omit<ExcecaoDaArte, 'id' | 'email'> } | { erro: string } {
+  const { tipo, de, ate, observacao } = (corpo ?? {}) as Record<string, unknown>;
   if (!ehTipoDeExcecaoDaArte(tipo)) return { erro: 'Tipo de exceção desconhecido (folga, férias, troca ou plantão).' };
+  if (semPonto && tipo === 'troca') return { erro: 'Quem não bate ponto não troca de turno: marque a folga ou o plantão.' };
+  const comTurno = temTurno(tipo) && !semPonto;
+  const turno = comTurno ? (corpo as Record<string, unknown>).turno : null;
   if (!ehDia(de)) return { erro: 'Falta o dia.' };
   const fim = tipo === 'ferias' ? ate : de;
   if (!ehDia(fim) || fim < de) return { erro: 'O "até" é o último dia de férias, a partir do "de".' };
   if (Math.round((Date.parse(`${fim}T12:00:00Z`) - Date.parse(`${de}T12:00:00Z`)) / 86_400_000) + 1 > LIMITES.dias) return { erro: `Férias longas demais (até ${LIMITES.dias} dias).` };
-  if (temTurno(tipo) && (turno === null || turno === undefined || turno === '')) return { erro: 'A troca e o plantão dizem o turno.' };
-  if (temTurno(tipo) && !turnoDaArte(turno, turnos)) return { erro: 'Esse turno não é um dos turnos da arte.' };
+  if (comTurno && (turno === null || turno === undefined || turno === '')) return { erro: 'A troca e o plantão dizem o turno.' };
+  if (comTurno && !turnoDaArte(turno, turnos)) return { erro: 'Esse turno não é um dos turnos da arte.' };
   if (observacao !== undefined && observacao !== null && typeof observacao !== 'string') return { erro: 'Observação inválida.' };
   const obs = String(observacao ?? '').trim().replace(/\s+/g, ' ');
   if (obs.length > LIMITES.observacao) return { erro: `Observação longa demais (até ${LIMITES.observacao} letras).` };
-  return { excecao: { tipo, de, ate: fim, turno: temTurno(tipo) ? String(turno) : null, observacao: obs } };
+  return { excecao: { tipo, de, ate: fim, turno: comTurno ? String(turno) : null, observacao: obs } };
 }
 
 /* ---------- quem é da arte, os dias escritos e a semana ---------- */

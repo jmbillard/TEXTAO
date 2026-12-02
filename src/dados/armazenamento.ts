@@ -1821,6 +1821,8 @@ export interface PapelDoPromeiro {
   herda: string | null;
   /** as que vêm da base (ligadas e travadas na tela) */
   herdadas: Permissao[];
+  /** #383: bate ponto (o turno com horário, na escala da arte); sem ponto, só os dias */
+  batePonto: boolean;
   pessoas: number;
 }
 export interface PessoasDaConfiguracao {
@@ -1857,6 +1859,7 @@ export type AcaoNosPapeis =
   | { acao: 'renomear'; papel: string; nome: string }
   | { acao: 'permissao'; papel: string; permissao: Permissao; liga: boolean }
   | { acao: 'base'; papel: string; base: string | null }
+  | { acao: 'ponto'; papel: string; liga: boolean }
   | { acao: 'apagar'; papel: string };
 export const mudarPapeis = (a: AcaoNosPapeis) => pedir<{ papeis: PapelDoPromeiro[]; papel?: PapelDoPromeiro }>('/api/configuracao/papeis', { method: 'POST', body: JSON.stringify(a) });
 /** O Convidado na tela de espera (#203) pergunta de novo se já tem o OK ou o papel: true quando já pode ver. */
@@ -1941,13 +1944,12 @@ export const lerProducoesPorPraca = () => pedir<TelaDeProducoes>('/api/producoes
     pelas pessoas, uma página por vez (de 0), das mais recentes para as mais antigas. */
 export const buscarProducoes = (termo: string, pagina = 0, sinal?: AbortSignal) =>
   pedir<{ cards: CardDaProducao[]; total: number; pagina: number; mais: boolean }>(`/api/producoes/busca?q=${encodeURIComponent(termo)}&pagina=${pagina}`, sinal ? { signal: sinal } : undefined);
-/** Pegar, voltar para a Entrada (#110) ou entregar (#111): o que foi feito e a Produção como a tela mostra agora. A
-    entrega com arte do checklist faltando, sem `assimMesmo`, não muda nada e volta com as que faltam (sem `feito`). O
-    erro traz o motivo. */
-export const mudarEtapaDaProducao = (producao: string, etapa: 'produzindo' | 'entrada' | 'entregue', assimMesmo = false) =>
-  pedir<{ feito?: { antes: string; depois: string; semCard: boolean }; faltam?: string[]; producao: CardDaProducao | null }>('/api/producoes/etapa', {
+/** Pegar, voltar para a Entrada (#110) ou entregar (#111, sem conferir as artes: Entregue vale como pronto, #382): o que
+    foi feito e a Produção como a tela mostra agora. O erro traz o motivo. */
+export const mudarEtapaDaProducao = (producao: string, etapa: 'produzindo' | 'entrada' | 'entregue') =>
+  pedir<{ feito?: { antes: string; depois: string; semCard: boolean }; producao: CardDaProducao | null }>('/api/producoes/etapa', {
     method: 'POST',
-    body: JSON.stringify({ producao, etapa, ...(assimMesmo ? { assimMesmo: true } : {}) }),
+    body: JSON.stringify({ producao, etapa }),
   });
 /** Desfazer (#112) a última mudança da etapa da pessoa naquele card: o que foi feito e a Produção como a tela mostra
     agora. Se a etapa mudou depois (outra pessoa, o Trello) ou já foi desfeita, o erro diz. */

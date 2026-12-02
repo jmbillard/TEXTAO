@@ -81,5 +81,5 @@ export function partesDaProducaoNaPauta(producoes: readonly ProducaoNaPauta[] | 
   const r = resumoDaProducao(producoes);
   if (!r) return null;
   if (r.etapa === 'entrada') return { etapa: r.etapa, partes: r.designers.length ? [r.designers.join(', ')] : [] };
-  return { etapa: r.etapa, partes: [artesNaClaquete(r.artes, r.prontas), r.designers.join(', '), r.pracas.join(' · ')].filter(Boolean) };
+  return { etapa: r.etapa, partes: [artesNaClaquete(r.artes, r.prontas, r.etapa), r.designers.join(', '), r.pracas.join(' · ')].filter(Boolean) };
 }

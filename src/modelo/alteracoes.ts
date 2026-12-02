@@ -32,10 +32,16 @@ export function itensDaLinhaDoTempo(nomes: readonly string[]): string {
   return [artes, alteracoes].filter(Boolean).join(' e ');
 }
 
+/** #382: Entregue vale como pronto. A contagem das prontas aparece só enquanto o card não foi entregue (em todo lugar:
+    o card, a revisão, o Hoje, as Produções e a Pauta); o card que sai de Entregue conta de novo o que foi marcado. */
+export const contaAsProntas = (etapa: string | null | undefined): boolean => etapa !== 'entregue';
+
 /** O contador das artes (#248), o mesmo em todo lugar: as prontas (a feita, riscada) de todas, as do pedido e as
-    alterações juntas: "3 de 4 prontas", "0 de 1 pronta"; sem nenhuma, "nenhuma arte". */
-export function contaDasProntas(artes: readonly { feita: boolean }[]): { prontas: number; total: number; texto: string } {
+    alterações juntas: "3 de 4 prontas", "0 de 1 pronta"; sem nenhuma, "nenhuma arte". No card entregue (#382), todas
+    prontas e nenhum texto. */
+export function contaDasProntas(artes: readonly { feita: boolean }[], etapa?: string | null): { prontas: number; total: number; texto: string } {
   const total = artes.length;
+  if (!contaAsProntas(etapa)) return { prontas: total, total, texto: '' };
   const prontas = artes.filter((a) => a.feita).length;
   return { prontas, total, texto: total ? `${prontas} de ${total} ${total === 1 ? 'pronta' : 'prontas'}` : 'nenhuma arte' };
 }

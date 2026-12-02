@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { PAPEIS_INICIAIS, PERMISSOES, TODAS, basesDe, funcoesMisturadas, recusaDaMistura, idDoPapel, permissoesDoPapel, permissoesHerdadas, recusaDaHeranca, nomeDoPapel, papelDaSemeadura, permissoesLimpas, pode, pracasLimpas, recusaDaClaquete, recusaDaPraca, recusaDaTroca, travada } from '../src/modelo/papeis';
+import { PAPEIS_INICIAIS, PERMISSOES, TODAS, basesDe, funcoesMisturadas, recusaDaMistura, idDoPapel, permissoesDoPapel, permissoesHerdadas, recusaDaHeranca, nomeDoPapel, papelDaSemeadura, permissoesLimpas, pode, pracasLimpas, recusaDaClaquete, recusaDaPraca, recusaDaTroca, travada, batePonto, semPontoDe } from '../src/modelo/papeis';
 // @ts-expect-error módulo JS sem tipos
 import { abrirBanco } from '../servidor/app.mjs';
 // @ts-expect-error módulo JS sem tipos
@@ -611,5 +611,40 @@ describe('o Redator não se mistura (#326): nem com o Editor, nem com o Designer
     // o Administrador pode tudo e se dá a quem quiser
     p.atribuir('ana@x.com', 'admin', 'mestra@x.com');
     expect(p.daPessoa('ana@x.com').papel.id).toBe('admin');
+  });
+});
+
+describe('o papel sem ponto (#383): a marca "Bate ponto" no papel', () => {
+  const env = () => ({ CADASTRO_ADMINS: 'mestra@x.com' });
+
+  it('bate ponto quando a marca não diz o contrário: os papéis de antes seguem batendo', () => {
+    expect(batePonto({ batePonto: false })).toBe(false);
+    expect(batePonto({ batePonto: true })).toBe(true);
+    expect(batePonto({})).toBe(true);
+    expect(batePonto(undefined)).toBe(true);
+  });
+
+  it('quem não bate ponto: os e-mails das pessoas com um papel sem ponto, sem caixa', () => {
+    const papeis = [{ id: 'designer', batePonto: true }, { id: 'designer-iv', batePonto: false }, { id: 'produtor' }];
+    const pessoas = [{ email: 'Ana@x.com', papel: 'designer-iv' }, { email: 'rui@x.com', papel: 'designer' }, { email: 'lia@x.com', papel: 'produtor' }, { email: 'eva@x.com', papel: 'sumiu' }];
+    expect(semPontoDe(pessoas, papeis)).toEqual(['ana@x.com']);
+  });
+
+  it('no SQLite: os existentes seguem batendo ponto, os novos nascem batendo, e o administrador desliga e liga', () => {
+    const db = abrirBanco(':memory:');
+    // o banco de antes do #383: a tabela sem a coluna
+    db.exec('CREATE TABLE papeis (id TEXT PRIMARY KEY, nome TEXT NOT NULL, ordem INTEGER NOT NULL, permissoes TEXT NOT NULL, criado_por TEXT, criado_em TEXT NOT NULL, semeado_em TEXT, herda TEXT)');
+    db.prepare("INSERT INTO papeis (id, nome, ordem, permissoes, criado_em) VALUES ('designer-iv', 'Designer IV', 9, '[\"ver\"]', '2026-11-20')").run();
+    const p = criarPapeis(db, { env });
+    for (const x of p.papeis()) expect(x.batePonto, x.id).toBe(true);
+    const est = p.criar({ nome: 'Estagiário', permissoes: ['ver'] }, 'mestra@x.com');
+    expect(est.batePonto).toBe(true);
+    expect(p.mudarPonto('designer-iv', false)).toMatchObject({ papel: { id: 'designer-iv', batePonto: false }, antes: true });
+    expect(criarPapeis(db, { env }).umPapel('designer-iv').batePonto).toBe(false);
+    // a marca é do papel: quem herda dele não perde o ponto junto
+    p.mudarBase('estagiario', 'designer-iv');
+    expect(p.umPapel('estagiario').batePonto).toBe(true);
+    expect(p.mudarPonto('designer-iv', true).papel.batePonto).toBe(true);
+    expect(() => p.mudarPonto('sumiu', false)).toThrow(/não existe/);
   });
 });
