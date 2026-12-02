@@ -116,8 +116,11 @@ async function montar() {
     const r = await como(CHEFE)('/configuracao/pessoas', { method: 'POST', body: JSON.stringify({ acao: 'papel', email, nome, papel }) });
     assert.equal(r.status, 200, `o papel de ${nome}`);
   }
-  // a carga das Produções: a da subida, com o PROMeiro vazio (#375: o recarregar só roda assim)
+  // a carga das Produções depois das pessoas e dos papéis, como antes: começar do zero (#375: o recarregar só roda
+  // com o PROMeiro vazio; a carga da subida veio antes deles)
   await s.app.releituraPronta;
+  s.db.prepare('DELETE FROM producoes').run();
+  assert.equal((await como(CHEFE)('/producoes/recarregar', { method: 'POST' })).status, 200, 'a carga das Produções');
   const id = (inicio) => s.db.prepare('SELECT id FROM producoes WHERE claquete = ?').get(inicio).id;
   const prazo = (claquete, instante) => s.db.prepare('UPDATE producoes SET prazo_em = ? WHERE id = ?').run(instante, id(claquete));
   // as atrasadas: a da Vera (ontem), a da Duda (hoje cedo) e a Maratona, sem designer (anteontem)

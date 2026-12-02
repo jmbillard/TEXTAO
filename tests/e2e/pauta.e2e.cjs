@@ -2079,8 +2079,12 @@ async function principal() {
   const env = { TRELLO_AVISO: '0', CADASTRO_ADMINS: CHEFE, ...TEABLE_FALSO, ...PG, EDICAO_FOTO_TOKEN: TOKEN_DA_FOTO };
   const cadastros = criarCadastros({ ...env, TEABLE_EDITORES: 'tblFalso_bseFalso_editores', TEABLE_KEY_EDITORES: 'tblFalso_bseFalso_KEY_editores', TEABLE_CADASTRO: 'tblFalso_bseFalso_atracoes' }, { buscar: teable });
   const s = await subir({ teable, pg: teable.abrirPg, trello, cadastros, env });
-  // a carga das Produções: a da subida, com o PROMeiro vazio (#375: o recarregar só roda assim)
+  // a carga das Produções depois da subida, como antes: começar do zero (#375: o recarregar só roda com o PROMeiro
+  // vazio; a carga da subida pode ter vindo antes de tudo estar pronto)
   await s.app.releituraPronta;
+  s.db.prepare('DELETE FROM producoes').run();
+  const carga = await fetch(`${s.api}/producoes/recarregar`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': CHEFE } });
+  assert.equal(carga.status, 200, 'a carga das Produções');
   await porAsProducoes(s.db);
   await aPlanilhaDeHoje(s.api);
   // a atração das Produções do Show da Tarde (a escolhida no card aberto, #160): a ficha mostra (o mock-up)

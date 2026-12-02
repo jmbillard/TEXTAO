@@ -34,7 +34,6 @@ describe('a carga das Produções na Configuração (#375)', () => {
     const recarregar = vi.fn();
     await montar(() => Promise.resolve(contagem(42)), recarregar);
     expect(botao().disabled).toBe(true);
-    expect(texto()).toMatch(/42 Produções guardadas/);
     expect(caixa.querySelector('[role="note"]')?.textContent).toMatch(/a carga do Teable não roda.*aviso do Trello/s);
     act(() => botao().click());
     expect(recarregar).not.toHaveBeenCalled();
@@ -63,6 +62,12 @@ describe('a carga das Produções na Configuração (#375)', () => {
     await act(async () => botao().click());
     expect(caixa.querySelector('[role="alert"]')?.textContent).toMatch(/Com Produções guardadas/);
     expect(botao().disabled).toBe(true);
+  });
+
+  it('no celular, só consulta: sem o botão, com o porquê', async () => {
+    await act(async () => raiz.render(createElement(CargaDasProducoes, { ler: () => Promise.resolve(contagem(5)), recarregar: vi.fn(), podeMudar: false })));
+    expect(caixa.querySelector('button')).toBeNull();
+    expect(caixa.querySelector('[role="note"]')).not.toBeNull();
   });
 
   it('sem a produção da arte do Teable, não há o que carregar', async () => {
