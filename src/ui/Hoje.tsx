@@ -296,7 +296,7 @@ function FilaNoHoje({ irParaAFila }: { irParaAFila: () => void }) {
 /* ---------- os blocos do Produtor do design (#274) ---------- */
 
 /** Por que a pessoa não está hoje, como A equipe hoje e o balão do Atribuir escrevem. */
-const FORA_ESCRITO = { folga: 'de folga', ferias: 'de férias', 'fora-do-padrao': 'fora hoje', 'sem-padrao': 'sem escala' } as const;
+const FORA_ESCRITO = { folga: 'de folga', ferias: 'de férias', 'fora-do-padrao': 'ausente hoje', 'sem-padrao': 'sem escala' } as const;
 /** As horas do turno de hoje ("7h–16h"; sem horário, o nome do turno) ou o motivo de não estar. */
 const horasOuMotivo = (d: DiaDaPessoa) => (d.trabalha ? (d.inicio && d.fim ? `${d.inicio}–${d.fim}` : d.turno) : FORA_ESCRITO[d.motivo]);
 
@@ -345,11 +345,11 @@ function LinhaCurta({ c, onde, ir }: { c: CardDaProducao; onde: OndeMora; ir: ()
 }
 
 /** Uma pessoa d'A equipe hoje: a bolinha das iniciais, o nome (o "você" à mão, como no grupo seu das Produções), o dia
-    (fora hoje, na cor do atraso) e a carga, a mesma peça da cabeça dos grupos das Produções. */
+    (ausente hoje, na cor do atraso) e a carga, a mesma peça da cabeça dos grupos das Produções. */
 function PessoaNaEquipe({ p }: { p: PessoaDaEquipe }) {
   const fora = foraHoje(p.hoje);
   return (
-    <div className="hoje-pessoa" data-pessoa={p.email} data-fora={fora || undefined}>
+    <div className="hoje-pessoa" data-pessoa={p.email} data-ausente={fora || undefined}>
       <Bolinha p={{ nome: p.nome, email: p.email, papel: 'Designer' }} />
       <span className="hoje-pessoa-quem">
         <span className="hoje-pessoa-nome">
@@ -494,13 +494,13 @@ function IrAoAtalho({ rotulo, descricao, ir }: { rotulo: string; descricao: stri
 /** O período da ausência: "amanhã", "qua 2/12", "hoje a sex 11/12". */
 const periodoDaAusencia = (a: Pick<AusenciaMarcada, 'de' | 'ate'>, hoje: string) => (a.de === a.ate ? diaEscrito(a.de, hoje) : `${a.de < hoje ? 'até' : `${diaEscrito(a.de, hoje)} a`} ${diaEscrito(a.ate, hoje)}`);
 
-/** A ausência na busca da lupa: quem está fora, o tipo, a observação e quem marcou. */
+/** A ausência na busca da lupa: quem está ausente, o tipo, a observação e quem marcou. */
 const casaAAusencia = (a: AusenciaMarcada, termo: string) => {
   const t = nomeComparavel(termo);
   return !t || [a.editor, nomeDoTipo(a.tipo), a.observacao, a.por ?? ''].some((x) => nomeComparavel(x).includes(t));
 };
 
-/** Uma ausência que chegou (#275), no desenho do aviso: a bolinha de quem está fora, "Lia Moraes folga · amanhã", a
+/** Uma ausência que chegou (#275), no desenho do aviso: a bolinha de quem está ausente, "Lia Moraes folga · amanhã", a
     observação e quem marcou e quando. */
 function AusenciaNoHoje({ a, hoje }: { a: AusenciaMarcada; hoje: string }) {
   const quando = quandoDoAviso(a.em, hoje);
@@ -869,7 +869,7 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
   const equipe = lido?.equipe ?? [];
   const atrasadas = doPanorama.filter((a) => casa(a.card, busca));
   const daEquipe = equipe.filter((p) => !buscando || nomeComparavel(p.nome).includes(nomeComparavel(busca)));
-  /** O item inteiro do Panorama: o card da equipe, sem os botões (é de outra pessoa), com quem está fora hoje. */
+  /** O item inteiro do Panorama: o card da equipe, sem os botões (é de outra pessoa), com quem está ausente hoje. */
   const itemDoPanorama = (c: CardDaProducao) => {
     const fora = c.designers.filter((d) => equipe.some((p) => nomeComparavel(p.nome) === nomeComparavel(d) && foraHoje(p.hoje)));
     return (
@@ -879,7 +879,7 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
         hoje={hoje}
         acoes={null}
         abrir={(el) => abrir(c, el)}
-        forma={{ forma: 'item', mudou: mudou.has(c.id) && aberta?.card.id !== c.id, depoisDoPrazo: fora.length > 0 && <span className="hoje-fora">{fora.map((d) => d.split(' ')[0]).join(', ')} fora hoje</span> }}
+        forma={{ forma: 'item', mudou: mudou.has(c.id) && aberta?.card.id !== c.id, depoisDoPrazo: fora.length > 0 && <span className="hoje-fora">{fora.map((d) => d.split(' ')[0]).join(', ')} {fora.length === 1 ? 'ausente' : 'ausentes'} hoje</span> }}
       />
     );
   };

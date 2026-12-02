@@ -1514,9 +1514,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   verificacaoDiaria?.unref?.();
 
   /* ---------- a releitura da produção da arte (ADR 0006): os eventos da Produção nascem do Teable ---------- */
-  // por enquanto o PROMeiro só ESCREVE no Trello: o que ele lê vem do Teable. De minuto em minuto, as linhas que o
+  // só com o aviso do Trello desligado (TRELLO_AVISO=0, pedido explícito; #375): de minuto em minuto, as linhas que o
   // Teable mudou desde a última releitura (__last_modified_time) são comparadas com as Produções guardadas. Com o
-  // aviso do Trello ligado (TRELLO_AVISO=1, o modo antigo), a releitura não roda: os eventos vêm de uma fonte só
+  // aviso ligado (o padrão, #322), a releitura não roda: os eventos vêm de uma fonte só, o Trello
   let relendo = null;
   let ultimaReleitura = null;
   let cargaFeita = false;
@@ -1677,9 +1677,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   /** Confere o webhook do PROMeiro no quadro (registra, liga de novo, tira o do quadro antigo). Nunca lança. */
   function garantirOAviso() {
     garantindo ??= (async () => {
-      // desligado por padrão (ADR 0006): sem TRELLO_AVISO, nenhum webhook é registrado nem conferido
+      // ligado por padrão (#375): só com TRELLO_AVISO=0 nenhum webhook é registrado nem conferido
       if (!avisoLigado(env)) {
-        if (faltasAvisadas !== 'desligado') console.log('[aviso do trello] desligado (TRELLO_AVISO): os eventos vêm da releitura do Teable');
+        if (faltasAvisadas !== 'desligado') console.log('[aviso do trello] desligado (TRELLO_AVISO=0): os eventos vêm da releitura do Teable');
         faltasAvisadas = 'desligado';
         return null;
       }
@@ -1895,7 +1895,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * assim); POST só com a assinatura certa, e responde 200 antes de processar.
    */
   async function rotaDoAviso(req, res) {
-    // desligado (o padrão, ADR 0006): a rota não existe
+    // desligado (TRELLO_AVISO=0, pedido explícito; #375): a rota não existe
     if (!avisoLigado(env)) {
       req.resume();
       return json(res, 404, { erro: 'Não encontrado.' });
@@ -3832,7 +3832,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * A escala da edição nos dias (#320), para a Minha escala e a escala da equipe do Hoje: a da Pauta (`escalaDaPauta`, a
    * publicada que vale ou a foto da planilha) e quem está fora (as ausências do PROMeiro e a planilha). Devolve o dia de
    * cada editor (`diaDaEdicao`) e os nomes que aparecem nos dias. O motivo da ausência só com `comMotivo` (a coordenação,
-   * ou a própria pessoa); senão, "fora". Só lê.
+   * ou a própria pessoa); senão, "ausente". Só lê.
    */
   async function escalaDaEdicaoNosDias(dias, comMotivo) {
     const gravados = pautaNoTeable.gravados(dias[0], dias.at(-1));
@@ -3845,7 +3845,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const diasDe = (editor) =>
       dias.map((dia) => {
         const f = fora.find((x) => x.dia === dia && nomeComparavel(x.editor) === nomeComparavel(editor));
-        return diaDaEdicao({ dia, naEscala: naEscala(daEscala.escala, dia, editor), fora: f ? (f.motivo ?? 'fora') : null, conhecido: conhecidos.has(dia) });
+        return diaDaEdicao({ dia, naEscala: naEscala(daEscala.escala, dia, editor), fora: f ? (f.motivo ?? 'ausente') : null, conhecido: conhecidos.has(dia) });
       });
     return { nomes, diasDe };
   }
@@ -4921,8 +4921,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   /**
    * As Produções (#86), só para administradores, para conferir a carga: GET /api/producoes dá quantas há em cada etapa
    * (e com card, Roteiro e filme) e a última carga desta partida; com ?card= ou ?registro=, as Produções daquele card
-   * ou daquele registro do Teable. POST /api/producoes/recarregar roda a carga de novo (atualiza, não duplica).
+   * ou daquele registro do Teable. POST /api/producoes/recarregar roda a carga, só com o PROMeiro vazio (#375): com
+   * Produções guardadas, quem as mantém em dia é o aviso do Trello, e a carga do Teable é recusada (409).
    */
+  const MOTIVO_DO_RECARREGAR = 'Com Produções guardadas, a carga do Teable não roda: quem as mantém em dia é o aviso do Trello. Ela só serve para começar do zero, com o PROMeiro vazio.';
   async function rotaDasProducoes(req, res, eu, caminho) {
     const recarregar = caminho === '/api/producoes/recarregar';
     if (req.method !== (recarregar ? 'POST' : 'GET')) return json(res, 405, { erro: 'Método não permitido.' });
@@ -4930,6 +4932,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const ligado = !!trello.temProducao;
     if (recarregar) {
       if (!ligado) return json(res, 404, { erro: 'A produção da arte do Teable não está configurada.' });
+      if (!producoes.vazia()) return json(res, 409, { erro: MOTIVO_DO_RECARREGAR });
       try {
         console.log(`[producoes] ${eu.email} pediu a carga de novo`);
         const carga = await producoes.carregar(trello, pracas);
@@ -4944,7 +4947,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const card = (busca.get('card') ?? '').trim().slice(0, 100);
     const registro = (busca.get('registro') ?? '').trim().slice(0, 100);
     if (card || registro) return json(res, 200, { producoes: producoes.buscar({ card, registro }) });
-    return json(res, 200, { ligado, ...producoes.contagem(), ultimaReleitura, ultimaRecuperacao });
+    return json(res, 200, { ligado, ...producoes.contagem(), podeRecarregar: ligado && producoes.vazia(), ultimaReleitura, ultimaRecuperacao });
   }
 
   async function rotaDasDuplicadas(req, res, eu, caminho) {

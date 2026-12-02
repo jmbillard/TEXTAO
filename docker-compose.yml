@@ -61,8 +61,8 @@ services:
       # ---- Trello ----
       - TRELLO_KEY=${TRELLO_KEY:-}
       - TRELLO_TOKEN=${TRELLO_TOKEN:-}
-      # o aviso do Trello (#87) fica DESLIGADO: por enquanto o PROMeiro só escreve no Trello e lê do Teable (ADR 0006).
-      # Só com TRELLO_AVISO=1 o webhook é registrado e a rota /api/trello/aviso responde (aí, com o Secret da API key)
+      # o aviso do Trello (#87) fica LIGADO por padrão (#375, ADR 0006): o webhook é registrado e a rota
+      # /api/trello/aviso responde (com o Secret da API key, TRELLO_SEGREDO). Só TRELLO_AVISO=0 desliga
       - TRELLO_AVISO=${TRELLO_AVISO:-}
       - TRELLO_SEGREDO=${TRELLO_SEGREDO:-}
 

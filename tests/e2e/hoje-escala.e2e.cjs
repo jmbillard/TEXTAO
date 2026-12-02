@@ -13,7 +13,7 @@
 //    de amanhã, o plantão do sábado nos dias e nos próximos plantões (os mesmos dias);
 // 2. um toque abre a escala da equipe por cima do Hoje (o painel do card aberto): a semana pessoa × dia com a Nina
 //    primeiro, em destaque; as setas andam a semana e o "voltar para hoje" volta; a busca filtra as pessoas; o Esc fecha;
-// 3. o Téo vê a escala da edição: o turno com a ilha, a folga, o plantão do turno especial; na equipe, o Bruno "fora";
+// 3. o Téo vê a escala da edição: o turno com a ilha, a folga, o plantão do turno especial; na equipe, o Bruno "ausente";
 // 4. a Lia vê as duas escalas no bloco e as duas equipes em abas (a não escolhida só com o ícone);
 // 5. quem não tem escala (a Duda) não vê o bloco;
 // 6. as checagens do coerencia.cjs (nada de check verde, risco reto, letra à mão, unha, barra sobre canto arredondado,
@@ -314,10 +314,10 @@ async function rodar() {
       assert.deepEqual(editores[0], ['Téo Barreto', true]);
       assert.ok(editores.some(([n]) => n === 'Bruno Regis'));
       if (mais(hoje, 2) < mais(await p.locator('.hoje-escala-aberta .cfg-arte-dia').first().getAttribute('data-dia'), 7)) {
-        assert.equal(await celula(p, 'Bruno Regis', mais(hoje, 2)).getAttribute('data-estado'), 'fora');
-        assert.match(await celula(p, 'Bruno Regis', mais(hoje, 2)).innerText(), /^fora$/, 'na equipe, só "fora"');
+        assert.equal(await celula(p, 'Bruno Regis', mais(hoje, 2)).getAttribute('data-estado'), 'ausente');
+        assert.match(await celula(p, 'Bruno Regis', mais(hoje, 2)).innerText(), /^ausente$/, 'na equipe, só "ausente"');
       }
-      ok('o Téo vê a escala da edição (o turno com a ilha, a folga, o plantão das 10h às 19h); na equipe, o Bruno "fora"');
+      ok('o Téo vê a escala da edição (o turno com a ilha, a folga, o plantão das 10h às 19h); na equipe, o Bruno "ausente"');
       assert.deepEqual(erros, []);
       await ctx.close();
     }

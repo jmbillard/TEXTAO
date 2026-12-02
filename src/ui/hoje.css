@@ -190,7 +190,7 @@
 .hoje-pessoa-quem { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .hoje-pessoa-nome { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 6px; font: 500 14px/1.35 var(--sans); color: var(--tinta); overflow-wrap: anywhere; }
 .hoje-pessoa-dia { font: 400 12px/1.35 var(--sans); color: var(--tinta3); }
-.hoje-pessoa[data-fora] .hoje-pessoa-dia { color: var(--falta); }
+.hoje-pessoa[data-ausente] .hoje-pessoa-dia { color: var(--falta); }
 .hoje-pessoa .prod-carga { margin-left: 0; }
 .prod-card.item > .prod-acoes .hoje-atribuir { height: 32px; min-height: 32px; padding: 0 12px; font-size: 13px; }
 @media (max-width: 700px) {

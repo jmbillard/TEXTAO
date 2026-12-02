@@ -893,7 +893,7 @@ async function naInter(p, seletores, onde) {
   }
 }
 
-async function oDia(navegador, url, tema, teable, api) {
+async function oDia(navegador, url, tema, teable, api, app) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   const { ctx, p, erros, aoTrello } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, '#/pauta', null, CARLA, AS_15_30);
   await p.locator('.pauta-sanfona').waitFor();
@@ -964,14 +964,21 @@ async function oDia(navegador, url, tema, teable, api) {
   arte.fields.status = '["FINALIZADO"]';
   arte.fields.entregue = true;
   arte.fields.data_entrega = sp(hoje, '15:00');
-  assert.equal((await fetch(`${api}/producoes/recarregar`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': CHEFE } })).status, 200);
+  // com o aviso do Trello desligado aqui (TRELLO_AVISO=0), a releitura do Teable traz a mudança (#375: o recarregar
+  // só roda com o PROMeiro vazio)
+  arte.lastModifiedTime = new Date().toISOString();
+  // (a primeira pode ser a do minuto, que já estava no meio; a segunda lê a mudança)
+  await app.relerAProducao();
+  assert.ok(await app.relerAProducao(), 'a releitura da produção da arte');
   await p.clock.runFor(61_000);
   await p.waitForFunction(() => document.querySelector('.pauta-minha .pauta-conta-num')?.textContent.replace(/\s+/g, ' ').trim() === '1 de 1');
   assert.equal(await p.locator('.pauta-minha .pauta-conta-bolinhas i.sim').count(), 1);
   arte.fields.status = '["PRODUZINDO"]';
   arte.fields.entregue = false;
   delete arte.fields.data_entrega;
-  await fetch(`${api}/producoes/recarregar`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': CHEFE } });
+  arte.lastModifiedTime = new Date().toISOString();
+  await app.relerAProducao();
+  await app.relerAProducao();
 
   // outro dia pelo cabeçalho: o "Minha pauta" acompanha o dia aberto
   await abrirODia(p, TROCA);
@@ -1797,9 +1804,15 @@ async function principal() {
   const PG = { TEABLE_PG_URL: 'postgres://falso', TEABLE_PG_ESQUEMA: 'bseFalso' };
   // a produção da arte do mesmo Teable falso, para a carga das Produções (#96)
   const trello = { env: { ...PG, ...comTabelas({ ARTE_producao: 'arte_e2e' }) }, consultar: teable.consultar };
-  const env = { CADASTRO_ADMINS: CHEFE, ...TEABLE_FALSO, ...PG, EDICAO_FOTO_TOKEN: TOKEN_DA_FOTO };
+  // o aviso do Trello desligado de propósito (#375: ligado por padrão): aqui não há Trello, e a Pauta acompanha a
+  // releitura do Teable
+  const env = { TRELLO_AVISO: '0', CADASTRO_ADMINS: CHEFE, ...TEABLE_FALSO, ...PG, EDICAO_FOTO_TOKEN: TOKEN_DA_FOTO };
   const cadastros = criarCadastros({ ...env, TEABLE_EDITORES: 'tblFalso_bseFalso_editores', TEABLE_KEY_EDITORES: 'tblFalso_bseFalso_KEY_editores', TEABLE_CADASTRO: 'tblFalso_bseFalso_atracoes' }, { buscar: teable });
   const s = await subir({ teable, pg: teable.abrirPg, trello, cadastros, env });
+  // a carga das Produções depois da subida, como antes: começar do zero (#375: o recarregar só roda com o PROMeiro
+  // vazio; a carga da subida pode ter vindo antes de tudo estar pronto)
+  await s.app.releituraPronta;
+  s.db.prepare('DELETE FROM producoes').run();
   const carga = await fetch(`${s.api}/producoes/recarregar`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': CHEFE } });
   assert.equal(carga.status, 200, 'a carga das Produções');
   await porAsProducoes(s.db);
@@ -1847,7 +1860,7 @@ async function principal() {
     }
     // SO=dia roda só o dia da Carla
     if (process.env.SO === 'dia') {
-      for (const tema of ['light', 'dark']) await oDia(navegador, s.url, tema, teable, s.api);
+      for (const tema of ['light', 'dark']) await oDia(navegador, s.url, tema, teable, s.api, s.app);
       return;
     }
     await oSobrouPorPerfil(navegador, s.url, s.api);
@@ -1857,7 +1870,7 @@ async function principal() {
     await noTablet(navegador, s.url);
     for (const tema of ['light', 'dark']) await noCelular(navegador, s.url, tema);
     await entradaNoCelular(navegador, s.url);
-    for (const tema of ['light', 'dark']) await oDia(navegador, s.url, tema, teable, s.api);
+    for (const tema of ['light', 'dark']) await oDia(navegador, s.url, tema, teable, s.api, s.app);
     await oResumoEACopia(navegador, s.url, teable);
     await oCodigoDasVersoes(navegador, s.url);
     await asVersoesAMaoSemRoteiro(navegador, s.url);

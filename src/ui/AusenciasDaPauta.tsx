@@ -8,7 +8,7 @@ import { DIAS_DA_SEMANA, partes } from './pecasDaPauta';
 import './ausenciasDaPauta.css';
 import { BotaoDeIncluir, Vazio } from './pecas';
 
-/* Montar a pauta, ausências (#128): a caixa "Fora" da coluna lateral (#126). Ela mostra quem está fora no dia, com o
+/* Montar a pauta, ausências (#128): a caixa "Ausentes" da coluna lateral (#126). Ela mostra quem está fora no dia, com o
    motivo (só a coordenação vê esta tela), e o "marcar ausência". O diálogo de marcar tem quem, o tipo, o período (de e
    até, nas férias e na licença) e a observação, e diz antes onde a pessoa está escalada: nos rascunhos a posição vira
    vaga; num dia já publicado, a caixa oferece tirar a pessoa, e tirar manda as demandas dela para "Para distribuir" e
@@ -117,12 +117,12 @@ export function AusenciasDoDia({ dia, turnos, editores, antes, mudou, foraNoDia,
 
   if (!doDia) return erro ? <p className="aus-erro" role="alert">{erro}</p> : null;
   return (
-    <section className="coluna-caixa coluna-fora aus-painel" aria-label="Fora">
+    <section className="coluna-caixa coluna-ausentes aus-painel" aria-label="Ausentes">
       <h2 className="coluna-rotulo">
-        Fora no dia <span className="coluna-n">{doDia.fora.length}</span>
+        Ausentes <span className="coluna-n">{doDia.fora.length}</span>
       </h2>
       {doDia.fora.length ? (
-        <ul className="aus-fora">
+        <ul className="aus-ausentes">
           {doDia.fora.map((a) => (
             <li key={a.id} className="aus-pessoa">
               <span className="pauta-avatar" aria-hidden="true">
@@ -154,7 +154,7 @@ export function AusenciasDoDia({ dia, turnos, editores, antes, mudou, foraNoDia,
       {!soLer && doDia.noPublicado.map((o) => (
         <div key={`${o.ausencia}:${o.dia}`} className="aus-oferta">
           <span>
-            <strong>{o.editor}</strong> está fora, mas está na pauta publicada de {diaCurto(o.dia)} ({o.turnos.map((t) => nomeDoTurno(turnos, t)).join(' e ')}).
+            <strong>{o.editor}</strong> está ausente, mas está na pauta publicada de {diaCurto(o.dia)} ({o.turnos.map((t) => nomeDoTurno(turnos, t)).join(' e ')}).
           </span>
           <button type="button" className="botao" disabled={ocupado} onClick={() => void fazer(() => tirarDoDia(o.dia, o.editor).then(() => lerAusencias(dia)), () => `${o.editor} saiu de ${diaCurto(o.dia)}: as demandas foram para "Para distribuir", e o dia ficou alterado. Publique de novo para a equipe ver.`)}>
             Tirar {primeiroNome(o.editor)} de {diaCurto(o.dia)}
@@ -264,7 +264,7 @@ function DialogoDaAusencia({ form, mudar, dia, turnos, editores, marcadas, ocupa
             </label>
             {periodo && (
               <label className="aus-rot">
-                Até (o último dia fora)
+                Até (o último dia ausente)
                 <input className="aus-in" type="date" value={form.ate} min={form.de} onChange={(e) => mudar({ ...form, ate: e.target.value })} />
               </label>
             )}

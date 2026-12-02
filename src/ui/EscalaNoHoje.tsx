@@ -45,7 +45,7 @@ function escritoDoDia(d: DiaNaEscala): { titulo: string; sub: string } {
     return { titulo: d.turno || h || 'trabalha', sub: [d.turno ? h : '', d.ilha].filter(Boolean).join(' · ') };
   }
   if (d.estado === 'folga') return { titulo: 'folga', sub: '' };
-  if (d.estado === 'ausente') return { titulo: d.motivo || 'fora', sub: '' };
+  if (d.estado === 'ausente') return { titulo: d.motivo || 'ausente', sub: '' };
   return { titulo: '', sub: '' };
 }
 /** A etiqueta do dia: a troca de turno ou o plantão. */
@@ -152,11 +152,11 @@ function useSemanasDaEquipe(equipe: EquipeDaEscala, segunda: string) {
   return { lidas, falha };
 }
 
-/** A célula da semana da equipe: o estado (a exceção, quem está fora), o que escreve e o rótulo para o leitor de tela. */
+/** A célula da semana da equipe: o estado (a exceção, quem está ausente), o que escreve e o rótulo para o leitor de tela. */
 function celulaDoDia(nome: string, d: DiaNaEscala): CelulaDaSemana {
   const { titulo, sub } = escritoDoDia(d);
   const marca = marcaDoDia(d);
-  const estado = d.estado === 'trabalha' ? (marca ? 'excecao' : 'trabalha') : d.estado === 'ausente' ? 'fora' : 'livre';
+  const estado = d.estado === 'trabalha' ? (marca ? 'excecao' : 'trabalha') : d.estado === 'ausente' ? 'ausente' : 'livre';
   return { dia: d.dia, estado, titulo, sub, marca, rotulo: `${nome}, ${diaCurto(d.dia)}: ${[titulo || 'sem escala', sub, marca].filter(Boolean).join(', ')}` };
 }
 

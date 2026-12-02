@@ -8,10 +8,10 @@
  * segredo da aplicação (o "OAuth secret" da chave do Trello, TRELLO_SEGREDO no Portainer). O corpo tem tamanho máximo
  * e nunca vai inteiro para o log.
  *
- * DESLIGADO POR PADRÃO (ADR 0006). Só com TRELLO_AVISO=1 no Portainer o webhook é registrado, a recuperação das ações
+ * LIGADO POR PADRÃO (#375, ADR 0006). Sem TRELLO_AVISO no Portainer, o webhook é registrado, a recuperação das ações
  * do quadro roda e a rota responde; ligado, ele é a única fonte dos eventos da Produção (#322: a releitura do Teable não
- * roda). Sem ela, a rota responde 404, nada é pedido ao Trello e os eventos nascem da releitura da produção da arte do
- * Teable (servidor/producoes.mjs, reler).
+ * roda). Só com TRELLO_AVISO=0 (pedido explícito) ele desliga: a rota responde 404, nada é pedido ao Trello e os
+ * eventos nascem da releitura da produção da arte do Teable (servidor/producoes.mjs, reler).
  */
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { configDoTrello } from './trello.mjs';
@@ -26,8 +26,9 @@ export const LIMITE_DO_AVISO = 256 * 1024;
 /** A descrição do webhook no Trello (para reconhecer quem registrou). */
 const DESCRICAO = 'PROMeiro: o aviso das mudanças do quadro';
 
-/** O aviso do Trello está ligado? Só com TRELLO_AVISO=1 (ou sim, true, ligado); vazio ou qualquer outro, desligado. */
-export const avisoLigado = (env) => /^(1|sim|true|ligado)$/i.test(String(env?.TRELLO_AVISO ?? '').trim());
+/** O aviso do Trello está ligado? Ligado por padrão (#375): vazio ou qualquer outro valor, ligado; só TRELLO_AVISO=0
+    (ou não, nao, false, desligado) desliga. */
+export const avisoLigado = (env) => !/^(0|n[aã]o|false|desligado)$/i.test(String(env?.TRELLO_AVISO ?? '').trim());
 
 /** O endereço do webhook: PROMEIRO_URL + a rota (vazio sem PROMEIRO_URL). É também parte do que o Trello assina. */
 export const enderecoDoAviso = (env) => {

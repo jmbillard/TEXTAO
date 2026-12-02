@@ -34,7 +34,7 @@
 //
 // Ausências (#128): a Bia marca as férias da Elis de amanhã a três dias depois, com observação. Antes de marcar, o
 // diálogo diz quantos dias cobre e onde a Elis está na escala; marcada, a posição dela vira vaga (com as demandas) e
-// ela aparece no "Fora no dia", com o motivo. Publicado o dia, a folga do Rui não mexe no publicado: o painel oferece
+// ela aparece em "Ausentes", com o motivo. Publicado o dia, a folga do Rui não mexe no publicado: o painel oferece
 // tirá-lo, e tirar deixa a posição vaga, manda as demandas para "Para distribuir" e o dia fica alterado. Na Pauta da
 // edição, a Lia vê os dois "fora", sem o motivo; a administradora vê o motivo.
 //
@@ -45,7 +45,7 @@
 // não dobra. Desfeita a publicação, a Pauta volta a ser só a do Teable.
 //
 // A coluna lateral e o arrastar (#126): no dia seguinte a amanhã, vazio, a coluna mostra "Sem escala" (os editores
-// cadastrados, sem a Elis, que está de férias) e "Fora" (a Elis, com o motivo). No computador, com o mouse, a Bia
+// cadastrados, sem a Elis, que está de férias) e "Ausentes" (a Elis, com o motivo). No computador, com o mouse, a Bia
 // arrasta o Rui para o turno da Madrugada (uma posição nova, com o horário do turno) e escala o Gil na Tarde pelo
 // "Escalar na…"; escolhe três claquetes das Produções pelo "+" (vão para "Para distribuir"), arrasta a primeira para o Rui e
 // depois a leva, arrastando a demanda, do Rui para o Gil. Recarregada, tudo volta como foi gravado. No tablet, com o
@@ -65,7 +65,7 @@
 // com a linha de lixo, o dia, os rótulos de turno e um 4º bloco das 20h sem rótulo. O diálogo mostra o resumo
 // (posições, demandas, avisos, ausências e grafias), o que fica de fora riscado (a tarefa, #199), as notas (o apelido,
 // a ilha que sobra, o bloco lido como Noite) e a pergunta do nome com erro de digitação; respondida, "Pôr em…" monta a grade: os nomes do cadastro, as ilhas, os
-// horários e as claquetes no padrão, o aviso quebrado juntado, e a folga da Bia vira ausência, na caixa "Fora".
+// horários e as claquetes no padrão, o aviso quebrado juntado, e a folga da Bia vira ausência, na caixa "Ausentes".
 // Colado de novo só um turno, "Juntar ao rascunho" acrescenta à Elis só a claquete que faltava (a sem Produção vem
 // riscada e não entra). Recarregada, fica.
 //
@@ -861,14 +861,14 @@ async function ausencias(navegador, url, api) {
   // as férias da Elis: o diálogo diz quantos dias e onde ela está na escala, antes de marcar
   await marcarComo('Elis Furtado', 'Férias');
   await dialogo.getByLabel('De').fill(amanha);
-  await dialogo.getByLabel('Até (o último dia fora)').fill(mais(amanha, 3));
+  await dialogo.getByLabel('Até (o último dia ausente)').fill(mais(amanha, 3));
   await dialogo.getByLabel('Observação').fill('volta depois');
   await dialogo.getByText(`Cobre 4 dias, de ${curto(amanha)} a ${curto(mais(amanha, 3))}`).waitFor();
   await dialogo.getByText(`Elis está na escala em ${curto(amanha)} (tarde): lá a posição vira vaga.`).waitFor();
   await capturar(p, '08-ausencia-marcar');
   await dialogo.getByRole('button', { name: 'Marcar férias' }).click();
   await dialogo.waitFor({ state: 'detached' });
-  // marcada: a posição da Elis vira vaga, com as demandas; ela aparece fora, com o motivo
+  // marcada: a posição da Elis vira vaga, com as demandas; ela aparece em "Ausentes", com o motivo
   await painel.locator('.aus-pessoa', { hasText: 'Elis Furtado' }).getByText(`férias até ${diaMes(mais(amanha, 3))} · volta depois`).waitFor();
   await painel.getByText(`A posição ficou vaga em ${curto(amanha)} (tarde).`).waitFor();
   const tarde = turno(p, 'Tarde').locator('.montar-celula').first();
@@ -992,9 +992,9 @@ async function colunaEArrastar(navegador, url) {
   const semEscala = coluna.getByRole('region', { name: 'Sem escala' });
   const distribuir = coluna.getByRole('region', { name: 'Para distribuir' });
   await semEscala.locator('.coluna-pessoa').first().waitFor();
-  // o dia vazio: sem escala, os cadastrados (a Elis, de férias, está em "Fora", com o motivo)
+  // o dia vazio: sem escala, os cadastrados (a Elis, de férias, está em "Ausentes", com o motivo)
   assert.deepEqual(await nomes(semEscala), ['Bia Campos', 'Gil Moura', 'Rui Teixeira']);
-  await coluna.getByRole('region', { name: 'Fora', exact: true }).locator('.aus-pessoa', { hasText: 'Elis Furtado' }).getByText(/^férias até/).waitFor();
+  await coluna.getByRole('region', { name: 'Ausentes', exact: true }).locator('.aus-pessoa', { hasText: 'Elis Furtado' }).getByText(/^férias até/).waitFor();
 
   // o Rui, arrastado com o mouse para a Madrugada: uma posição nova, com o horário do turno
   await arrastarComOMouse(p, semEscala.locator('.coluna-pessoa', { hasText: 'Rui Teixeira' }), turno(p, 'Madrugada').locator('.montar-turno-cab'));
@@ -1066,9 +1066,9 @@ async function colunaEArrastar(navegador, url) {
   const tablet = await abrir(navegador, url, BIA, `#/pauta/montar/${depois}`, { viewport: { width: 834, height: 1194 }, hasTouch: true });
   const tColuna = tablet.p.getByRole('region', { name: 'Para distribuir' });
   await tColuna.locator('.coluna-claquete').first().waitFor();
-  // no tablet a coluna fica em cima da grade, e o "Fora" e o "Sem escala" chegam depois do dia, empurrando a grade
+  // no tablet a coluna fica em cima da grade, e o "Ausentes" e o "Sem escala" chegam depois do dia, empurrando a grade
   // para baixo: o dedo só arrasta com os dois na tela, senão a soltura cai fora da célula do Rui
-  await tablet.p.getByRole('region', { name: 'Fora', exact: true }).waitFor();
+  await tablet.p.getByRole('region', { name: 'Ausentes', exact: true }).waitFor();
   await tablet.p.getByRole('region', { name: 'Sem escala' }).locator('.coluna-pessoa').first().waitFor();
   // a tela mostra o levar antes de o servidor gravar: fechar o tablet antes da resposta pode cortar o pedido
   const levado = tablet.p.waitForResponse((r) => new URL(r.url()).pathname === '/api/montar-pauta/levar' && r.request().method() === 'POST');
@@ -1104,7 +1104,7 @@ async function colunaEArrastar(navegador, url) {
   await capturar(c, '16-coluna-celular', { fullPage: true });
   assert.deepEqual(cel.erros, [], 'coluna no celular: erros na página');
   await cel.ctx.close();
-  console.log('ok: a coluna lateral (para distribuir, sem escala, fora), o arrastar no mouse e no dedo, e o "Escalar na…" e o "Mover para…" no celular');
+  console.log('ok: a coluna lateral (para distribuir, sem escala, ausentes), o arrastar no mouse e no dedo, e o "Escalar na…" e o "Mover para…" no celular');
 }
 
 /* ---------- Distribuir (#151) ---------- */
@@ -1232,7 +1232,7 @@ async function colarDaPlanilha(navegador, url) {
   await lido.getByText('sem rótulo de turno, das 20h: lido como Noite').waitFor();
   await lido.getByText('“AVID 99” não está no cadastro das ilhas').waitFor();
   await lido.getByText('“TOMÁS NOVO” não está nos cadastros: nome novo').waitFor();
-  await lido.getByText('Bia Campos · fora (folga comp)').waitFor();
+  await lido.getByText('Bia Campos · ausente (folga comp)').waitFor();
   await lido.getByText('⚑ TERRA VEM PRONTA DA PROMO, SÓ FINALIZAR').waitFor();
   // só entra o que casa com uma Produção (#199): a COMUNICAÇÃO (uma tarefa) vem riscada, e o resumo diz
   await lido.locator('.colar-de-fora-resumo', { hasText: '1 linha fica de fora' }).waitFor();
@@ -1257,9 +1257,9 @@ async function colarDaPlanilha(navegador, url) {
   await ate(async () => assert.deepEqual((await aGrade(p)).map((x) => [x.turno, x.editor, x.horario, x.demandas]), esperado));
   assert.deepEqual(await p.locator('.montar-celula [data-campo="ilha"]').evaluateAll((es) => es.map((e) => e.value)), ['AVID 46', 'VDI 7', '', '']);
   assert.deepEqual(await p.locator('.montar-celula [data-campo="aviso"]').evaluateAll((es) => es.map((e) => e.value)), ['TERRA VEM PRONTA DA PROMO, SÓ FINALIZAR']);
-  // a folga da Bia, marcada: na caixa "Fora", e não em "Sem escala"
+  // a folga da Bia, marcada: na caixa "Ausentes", e não em "Sem escala"
   const coluna = p.getByRole('complementary', { name: 'Coluna lateral' });
-  await coluna.getByRole('region', { name: 'Fora', exact: true }).locator('.aus-pessoa', { hasText: 'Bia Campos' }).waitFor();
+  await coluna.getByRole('region', { name: 'Ausentes', exact: true }).locator('.aus-pessoa', { hasText: 'Bia Campos' }).waitFor();
   await p.locator('.montar-estado', { hasText: 'rascunho guardado' }).waitFor();
   await capturar(p, '18-colar-aplicado');
 
@@ -1385,7 +1385,7 @@ async function repetir(navegador, url, api) {
 
   // o mesmo dia na semana passada: a escala, nunca as claquetes nem as tarefas (#199); a Elis de férias vira vaga
   await semanaPassada.click();
-  await p.locator('.repetido').getByText(`Escala de ${curto(antes)} repetida: 2 posições. Elis Furtado está fora: ficou a vaga.`).waitFor();
+  await p.locator('.repetido').getByText(`Escala de ${curto(antes)} repetida: 2 posições. Elis Furtado está ausente: ficou a vaga.`).waitFor();
   const madrugada = turno(p, 'Madrugada').locator('.montar-celula').first();
   assert.equal(await madrugada.locator('[data-campo="editor"]').inputValue(), 'Rui Teixeira');
   assert.equal(await madrugada.locator('[data-campo="ilha"]').inputValue(), 'AVID 46');
@@ -1409,7 +1409,7 @@ async function repetir(navegador, url, api) {
   await p.locator('.montar-aba', { hasText: diaMes(mais(nova, 1)) }).click();
   await p.waitForFunction((d) => location.hash === `#/pauta/montar/${d}`, mais(nova, 1));
   await opcao(/A semana passada inteira/).click();
-  await p.locator('.repetido').getByText(`Semana passada repetida em ${curto(mais(nova, 1))}. Elis Furtado está fora: ficou a vaga.`).waitFor();
+  await p.locator('.repetido').getByText(`Semana passada repetida em ${curto(mais(nova, 1))}. Elis Furtado está ausente: ficou a vaga.`).waitFor();
   const quarta = await (await fetch(`${api}/montar-pauta?dia=${mais(nova, 2)}`, { headers: h })).json();
   assert.deepEqual(quarta.posicoes.map((x) => x.id), ['rep-quarta'], 'a quarta, já montada, fica como estava');
   const segundaNova = await (await fetch(`${api}/montar-pauta?dia=${nova}`, { headers: h })).json();

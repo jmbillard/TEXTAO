@@ -11,10 +11,11 @@ import { criarTrello } from '../servidor/trello.mjs';
 import { criarTabelaDasProducoes } from '../servidor/producoes.mjs';
 
 /* A Produção (#86) pela API: a carga inicial lê a produção da arte INTEIRA do Teable de mentira (as tabelas achadas
-   pelo nome, o Postgres respondendo as linhas) e cada linha vira uma Produção do PROMeiro, com id próprio. Rodar de
-   novo atualiza, não duplica (a chave é o registro do Teable). Nada do Trello: o ambiente nem tem o Trello. */
+   pelo nome, o Postgres respondendo as linhas) e cada linha vira uma Produção do PROMeiro, com id próprio. Só roda com
+   o PROMeiro vazio (#375): com Produções guardadas, o recarregar é recusado. Nada do Trello: o ambiente nem tem o Trello. A releitura
+   do Teable só roda com o aviso do Trello desligado, que é ligado por padrão (#375): aqui, desligado de propósito. */
 
-const ENV = { CADASTRO_ADMINS: 'chefe@empresa.com', ...TEABLE_FALSO, TEABLE_PG_URL: 'postgres://falso', TEABLE_PG_ESQUEMA: 'bseFalso' };
+const ENV = { TRELLO_AVISO: '0', CADASTRO_ADMINS: 'chefe@empresa.com', ...TEABLE_FALSO, TEABLE_PG_URL: 'postgres://falso', TEABLE_PG_ESQUEMA: 'bseFalso' };
 const NOMES = { ARTE_producao: 'arte_producao_pg', exibicoes: 'exibicoes_pg' };
 
 // ids de card fictícios (24 caracteres hexadecimais)
@@ -74,15 +75,47 @@ function roteiroEnviado(db: { prepare: (s: string) => { run: (...a: unknown[]) =
   db.prepare("INSERT INTO envios (roteiro_id, estado, card_id, em) VALUES (?, 'ok', ?, ?)").run(id, cardId, agora);
 }
 
-describe('a carga inicial das Produções', () => {
-  it('todas as linhas da produção da arte viram Produção (com e sem card, filmes, arquivadas), com a etapa', async () => {
-    const { chefe } = await comServidor();
+describe('recarregar só com o PROMeiro vazio (#375)', () => {
+  it('com Produções guardadas, o recarregar é recusado (409, com o porquê) e nada do Teable é lido de novo', async () => {
+    const { app, chefe, teable } = await comServidor();
+    await app.releituraPronta;
+    expect((await ler(await chefe('/api/producoes'))).total).toBe(6);
+    const lidasAntes = teable.estado.consultas.length;
+    const r = await chefe('/api/producoes/recarregar', { method: 'POST' });
+    expect(r.status).toBe(409);
+    expect((await r.json()).erro).toMatch(/Produções guardadas/);
+    // nenhuma leitura inteira (a releitura, com o aviso desligado aqui, pede só as linhas mudadas)
+    expect(teable.estado.consultas.slice(lidasAntes).filter((s: string) => s.includes('"arte_producao_pg"') && !s.includes('__last_modified_time'))).toEqual([]);
+    expect(await ler(await chefe('/api/producoes'))).toMatchObject({ total: 6 });
+  });
+
+  it('com o PROMeiro vazio, o recarregar carrega a produção da arte', async () => {
+    // a carga da subida achou o Teable vazio; a linha chega depois, e o recarregar a traz
+    const registros = { ARTE_producao: [] as ReturnType<typeof registro>[], exibicoes: [] };
+    const { app, chefe } = await comServidor({ registros });
+    await app.releituraPronta;
+    expect((await ler(await chefe('/api/producoes'))).total).toBe(0);
+    registros.ARTE_producao.push(...producaoDaArte());
     const r = await chefe('/api/producoes/recarregar', { method: 'POST' });
     expect(r.status).toBe(200);
-    // (a carga da subida pode ter corrido antes: as novas são dela ou desta)
-    expect(await r.json()).toMatchObject({ linhas: 6 });
+    expect(await r.json()).toMatchObject({ linhas: 6, novas: 6 });
+    expect((await ler(await chefe('/api/producoes'))).total).toBe(6);
+  });
+
+  it('a contagem diz se o recarregar está liberado', async () => {
+    const { app, chefe } = await comServidor();
+    await app.releituraPronta;
+    expect(await (await chefe('/api/producoes')).json()).toMatchObject({ podeRecarregar: false });
+  });
+});
+
+describe('a carga inicial das Produções', () => {
+  it('todas as linhas da produção da arte viram Produção (com e sem card, filmes, arquivadas), com a etapa', async () => {
+    const { app, chefe } = await comServidor();
+    // a carga da subida (o PROMeiro vazio); o recarregar só roda assim (#375)
+    await app.releituraPronta;
     const c = await ler(await chefe('/api/producoes'));
-    expect(c).toMatchObject({ ligado: true, carregando: false, total: 6, porEtapa: { entrada: 2, produzindo: 1, entregue: 2, arquivada: 1 }, comCard: 5, semCard: 1, comFilme: 2 });
+    expect(c).toMatchObject({ ligado: true, carregando: false, total: 6, ultimaCarga: { linhas: 6, novas: 6 }, porEtapa: { entrada: 2, produzindo: 1, entregue: 2, arquivada: 1 }, comCard: 5, semCard: 1, comFilme: 2 });
     const [show] = await porRegistro(chefe, 'recLinha1');
     expect(show).toMatchObject({ claquete: 'Show da Noite 20/11 SP', praca: 'SP', etapa: 'produzindo', marcador: 'Aguardando material', designers: ['Designer Um'], cardId: card(1), artes: ['HOJE', 'AMANHÃ'], arquivada: false });
     // o id é do PROMeiro, não o card nem o registro do Teable
@@ -96,28 +129,23 @@ describe('a carga inicial das Produções', () => {
   it('liga ao Roteiro pelo envio e ao filme pela linha ou pela exibição do card', async () => {
     const db = abrirBanco(':memory:');
     roteiroEnviado(db, 'roteiro-show-1', card(1), '2026-11-20');
-    const { chefe } = await comServidor({ db });
-    await chefe('/api/producoes/recarregar', { method: 'POST' });
+    const { app, chefe } = await comServidor({ db });
+    await app.releituraPronta;
     expect((await ler(await chefe('/api/producoes'))).comRoteiro).toBe(1);
     expect((await porRegistro(chefe, 'recLinha1'))[0]).toMatchObject({ roteiroId: 'roteiro-show-1', exibicaoEm: '2026-11-20', filmeId: null });
     expect((await porRegistro(chefe, 'recLinha5'))[0]).toMatchObject({ filmeId: 'recFilme1', filmeTitulo: 'Filme da Tarde', roteiroId: null });
     expect((await porRegistro(chefe, 'recLinha6'))[0]).toMatchObject({ filmeId: 'recFilme2', filmeTitulo: 'Filme da Madrugada (1999)', exibicaoEm: '2026-11-22T03:00:00.000Z', etapa: 'entregue' });
   });
 
-  it('rodar de novo não duplica: atualiza a mesma Produção (o mesmo id) e acrescenta só as linhas novas', async () => {
-    const { chefe, registros } = await comServidor();
-    await chefe('/api/producoes/recarregar', { method: 'POST' });
+  it('com Produções guardadas, recarregar não lê a tabela de novo (#375): a linha mudada e a nova ficam para a releitura', async () => {
+    const { app, chefe, registros } = await comServidor();
+    await app.releituraPronta;
     const [antes] = await porRegistro(chefe, 'recLinha3');
-    // a linha sem card ganhou designer, e entrou uma linha nova
     Object.assign(registros.ARTE_producao[2].fields, { designers: '["Designer Um"]' });
     registros.ARTE_producao.push(registro('recLinha7', { card_ID: card(7), claquete: 'Praia do Sol 22/11', data_entrada: '2026-11-20T12:00:00.000Z' }));
-    const r = await chefe('/api/producoes/recarregar', { method: 'POST' });
-    expect(await r.json()).toMatchObject({ linhas: 7, novas: 1, atualizadas: 6 });
-    const c = await ler(await chefe('/api/producoes'));
-    expect(c).toMatchObject({ total: 7, porEtapa: { entrada: 2, produzindo: 2, entregue: 2, arquivada: 1 } });
-    const depois = await porRegistro(chefe, 'recLinha3');
-    expect(depois).toHaveLength(1);
-    expect(depois[0]).toMatchObject({ id: antes.id, etapa: 'produzindo', designers: ['Designer Um'] });
+    expect((await chefe('/api/producoes/recarregar', { method: 'POST' })).status).toBe(409);
+    expect(await ler(await chefe('/api/producoes'))).toMatchObject({ total: 6 });
+    expect((await porRegistro(chefe, 'recLinha3'))[0]).toMatchObject({ id: antes.id, etapa: 'entrada', designers: [] });
   });
 
   it('roda sozinha na subida quando não há nenhuma Produção; com Produções guardadas, não lê a tabela inteira de novo', async () => {
@@ -140,14 +168,14 @@ describe('a carga inicial das Produções', () => {
     expect(await ler(await segunda.chefe('/api/producoes'))).toMatchObject({ total: 6, ultimaCarga: null });
   });
 
-  it('com o Teable fora do ar, recarregar falha e as Produções guardadas ficam', async () => {
-    const { chefe, teable } = await comServidor();
-    await chefe('/api/producoes/recarregar', { method: 'POST' });
+  it('com o PROMeiro vazio e o Teable fora do ar, recarregar falha e nada muda', async () => {
+    const { app, chefe, teable } = await comServidor({ registros: { ARTE_producao: [], exibicoes: [] } });
+    await app.releituraPronta;
     teable.estado.fora = true;
     const r = await chefe('/api/producoes/recarregar', { method: 'POST' });
     expect(r.status).toBe(502);
     expect((await r.json()).erro).toMatch(/produção da arte/);
-    expect(await ler(await chefe('/api/producoes'))).toMatchObject({ total: 6 });
+    expect(await ler(await chefe('/api/producoes'))).toMatchObject({ total: 0 });
   });
 
   it('só administradores veem a contagem e recarregam', async () => {

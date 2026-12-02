@@ -367,7 +367,8 @@ async function principal() {
   const cadastros = criarCadastros({ ...env, TEABLE_EDITORES: 'tblFalso_bseFalso_editores', TEABLE_KEY_EDITORES: 'tblFalso_bseFalso_KEY_editores' }, { buscar: teable });
   const s = await subir({ teable, pg: teable.abrirPg, trello, cadastros, env });
   const como = (email) => (caminho, init = {}) => fetch(`${s.api}${caminho}`, { ...init, headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': email, ...init.headers } });
-  assert.equal((await como(CHEFE)('/producoes/recarregar', { method: 'POST' })).status, 200, 'a carga das Produções');
+  // a carga das Produções: a da subida, com o PROMeiro vazio (#375: o recarregar só roda assim)
+  await s.app.releituraPronta;
   // os papéis e a praça (#203): a Carla é Editora do SP; a Paula, Produtora da edição do SP
   const em = new Date().toISOString();
   for (const [email, nome, papel] of [[CARLA, 'Carla Duarte', 'editor'], [PAULA, 'Paula Prado', 'produtor-edicao']])

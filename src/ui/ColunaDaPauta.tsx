@@ -29,7 +29,7 @@ export const SoParaLer = ({ motivo }: { motivo: string }) => <span className="so
 /** Quantas claquetes batem com a busca. */
 export const batemNaBusca = (termo: string, textos: readonly string[]) => textos.filter((t) => t.trim() && semAcento(t).includes(termo)).length;
 
-/* Montar a pauta, a coluna lateral (#126): as caixas "Para distribuir" e "Sem escala" (a "Fora" é a das ausências,
+/* Montar a pauta, a coluna lateral (#126): as caixas "Para distribuir" e "Sem escala" (a "Ausentes" é a das ausências,
    AusenciasDaPauta.tsx). Cada item arrasta (no mouse, o item inteiro; no dedo, pela alça ⠿) e tem também o seu
    "Mover para…" ou "Escalar na…", a EscolhaNoBalao (#264): é o caminho no celular e pelo teclado. */
 
@@ -162,7 +162,7 @@ export function SemEscala({ pessoas, destinos, escalar, arraste: { iniciar, arra
         Sem escala {pessoas && <span className="coluna-n">{pessoas.length}</span>}
       </h2>
       {!pessoas ? (
-        <p className="coluna-ninguem">lendo quem está fora…</p>
+        <p className="coluna-ninguem">lendo quem está ausente…</p>
       ) : (
         <ul className="coluna-itens">
           {/* quem é escalado sai fechando a vaga; quem volta abre (#261) */}
