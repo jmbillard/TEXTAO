@@ -7,7 +7,7 @@
    redator; cada Enviar grava a foto dele na tabela `versoes` (o motivo começa por "enviado") e troca a cópia da fila
    pela nova, que herda o card (a regra de `substituirVersao`). */
 import { exportar, pendencias } from './exportar';
-import { conflitoDasVersoes, claqueteComAsVersoes, versoesDoRoteiro } from './versoesDoRoteiro.ts';
+import { claqueteComAsVersoes, versoesDoRoteiro } from './versoesDoRoteiro.ts';
 import type { Versao } from './pauta.ts';
 import { acharPrograma, claquetePadrao, dataDaClaquete, keyDaAtracao, lerDataDaClaquete } from './vocabularios';
 import { metaVazia, type Meta, type NoJSON, type Roteiro, type TipoEtiqueta } from './tipos';
@@ -159,7 +159,7 @@ export function propostaDaClaquete({ meta, doc, hoje = new Date(), programa, dat
 
 /** Um aviso do painel do Enviar: os de "não bate" da fila e o que falta. Só o que `trava` impede o Enviar. */
 export interface AvisoDoEnvio {
-  id: 'sem-claquete' | 'sem-atracao' | 'atracao' | 'sem-data' | 'data' | 'versoes';
+  id: 'sem-claquete' | 'sem-atracao' | 'atracao' | 'sem-data' | 'data';
   texto: string;
   trava: boolean;
 }
@@ -167,11 +167,12 @@ export interface AvisoDoEnvio {
 const dataCurta = (iso: string) => diaEMes(iso) || iso;
 
 /**
- * Os avisos da claquete conferida, os mesmos que a fila mostra: a atração que a claquete diz e a escolhida, a data da
- * claquete e a de exibição, e as versões das artes contra o código da claquete (o `conflitoDasVersoes`). Sem claquete,
- * não envia; o resto avisa e deixa enviar (a fila pergunta o que faltar, como para o roteiro que chega de fora).
+ * Os avisos da claquete conferida, os mesmos que a fila mostra: a atração que a claquete diz e a escolhida, e a data da
+ * claquete e a de exibição. Sem claquete, não envia; o resto avisa e deixa enviar (a fila pergunta o que faltar, como
+ * para o roteiro que chega de fora). A versão das artes que difere do código da claquete não é aviso (#406, #418): é a
+ * transformação de uma versão na outra (ADR 0012).
  */
-export function avisosDoEnvio({ claquete, programa, dataExibicao, versoes, hoje = new Date() }: { claquete: string; programa: string; dataExibicao: string; versoes: readonly Versao[]; hoje?: Date }): AvisoDoEnvio[] {
+export function avisosDoEnvio({ claquete, programa, dataExibicao, hoje = new Date() }: { claquete: string; programa: string; dataExibicao: string; hoje?: Date }): AvisoDoEnvio[] {
   const c = claquete.trim();
   if (!c) return [{ id: 'sem-claquete', texto: 'Falta a claquete', trava: true }];
   const avisos: AvisoDoEnvio[] = [];
@@ -181,8 +182,6 @@ export function avisosDoEnvio({ claquete, programa, dataExibicao, versoes, hoje 
   const dia = lerDataDaClaquete(c) ? dataDaClaquete(c, hoje) : '';
   if (!dataExibicao && !dia) avisos.push({ id: 'sem-data', texto: 'Sem data de exibição', trava: false });
   else if (dia && dataExibicao && dia !== dataExibicao) avisos.push({ id: 'data', texto: `A claquete diz ${dataCurta(dia)}, e a exibição é ${dataCurta(dataExibicao)}`, trava: false });
-  const conflito = conflitoDasVersoes(c, versoes);
-  if (conflito) avisos.push({ id: 'versoes', texto: `As artes dizem ${conflito.doRoteiro}, e a claquete ${conflito.daClaquete || 'não tem código'}`, trava: false });
   return avisos;
 }
 

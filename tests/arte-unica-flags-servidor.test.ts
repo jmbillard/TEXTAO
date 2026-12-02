@@ -533,7 +533,7 @@ describe('#372: o "+ arte" para a arte fora do texto (QR Code, a proposta da art
     await revisar(roteiroDaProducao(), docCom('PRIMEIRA VEZ'));
     let a = await aberta();
     expect(a.artesDoCard.map((x) => x.nome)).toEqual(['PRIMEIRA VEZ', 'PAREDAO', QR]);
-    expect(a.foraDoTexto).toEqual([]);
+    expect(a.foraDoTexto).toBeUndefined();
     // o reenvio (V2), enviado pela revisão ao card que já existe
     await enviar(docCom('PRIMEIRA VEZ'), 'envio372b', false);
     await enviarDaRevisao('envio372b');
@@ -543,7 +543,7 @@ describe('#372: o "+ arte" para a arte fora do texto (QR Code, a proposta da art
       ['PAREDAO', false],
       [QR, true],
     ]);
-    expect(a.foraDoTexto).toEqual([]);
+    expect(a.foraDoTexto).toBeUndefined();
     // marcada no texto, a etiqueta sai (e a arte não entra de novo)
     await revisar(roteiroDaProducao(), { type: 'doc', content: [...docCom('PRIMEIRA VEZ').content!, P([QR, 'a3'])] });
     expect(await fora(aberta)).toEqual([

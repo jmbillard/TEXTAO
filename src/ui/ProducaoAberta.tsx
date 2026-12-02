@@ -197,7 +197,8 @@ interface Desfazivel {
   /** o comentário apagado da conversa (#246): o desfazer devolve */
   comentario?: ComentarioDoCard;
   /** o estado da edição mudado: o desfazer volta ao de antes */
-  edicao?: { linha: LinhaDoCardNaPauta; antes: EstadoDaEdicao };
+  /** #418: `mudaram`, as letras que o servidor mudou de fato (o desfazer devolve só elas, cada uma como estava) */
+  edicao?: { linha: LinhaDoCardNaPauta; antes: EstadoDaEdicao; mudaram?: readonly string[] };
   /** a etapa da arte mudada pelo estado do cabeçalho: o desfazer é o da etapa */
   etapa?: true;
   /** um caminho do card ajustado (#249): o desfazer põe o de antes (null: o da atração) */
@@ -971,12 +972,13 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   const edicaoAgora: EstadoDaEdicao = posicao ? (marcadas.get(`${posicao.dia}|${posicao.claquete}`) ?? posicao.edicao ?? 'entrada') : 'entrada';
   const editadaAgora = edicaoAgora === 'editada';
   const podeEditada = !daArte && !!posicao && armazenamento.tipo === 'servidor' && pode('editar');
-  const mudarAEdicao = (l: LinhaDoCardNaPauta, estado: EstadoDaEdicao, desfazendo = false) => {
+  const mudarAEdicao = (l: LinhaDoCardNaPauta, estado: EstadoDaEdicao, desfazendo = false, mudaram?: readonly string[]) => {
     const chave = `${l.dia}|${l.claquete}`;
     const antes = marcadas.get(chave) ?? l.edicao ?? 'entrada';
     if (antes === estado) return;
     setMarcadas((m) => new Map(m).set(chave, estado));
     setRecusa('');
+    const vez = Date.now();
     if (desfazendo) setDesfazivel(null);
     else
       setDesfazivel({
@@ -986,13 +988,19 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
           </>
         ),
         edicao: { linha: l, antes },
-        vez: Date.now(),
+        vez,
       });
-    // as versões da claquete aberta na Pauta (#407): o "Entregar" monta todas, o "Desmarcar editada" desmarca todas
-    const versoes = daPauta?.posicao && l.dia === daPauta.posicao.dia && l.claquete === daPauta.posicao.claquete ? (daPauta.posicao.versoes ?? []) : [];
-    mudarEdicaoDaClaquete(card.id, l.dia, l.claquete, estado, versoes).then(
+    // as versões da claquete aberta na Pauta (#407): o "Entregar" monta todas, o "Desmarcar editada" desmarca todas; o
+    // desfazer (#418) devolve só as que mudaram, cada uma como estava
+    const daPosicao = daPauta?.posicao && l.dia === daPauta.posicao.dia && l.claquete === daPauta.posicao.claquete ? (daPauta.posicao.versoes ?? []) : [];
+    const versoes = desfazendo && mudaram ? daPosicao.filter((v) => mudaram.includes(v)) : daPosicao;
+    mudarEdicaoDaClaquete(card.id, l.dia, l.claquete, estado, versoes, desfazendo).then(
       (r) => {
         if (r.aberta) setLida(r.aberta);
+        if (!desfazendo && r.mudaram) {
+          const feitas = r.mudaram;
+          setDesfazivel((d) => (d && d.vez === vez && d.edicao ? { ...d, edicao: { ...d.edicao, mudaram: feitas } } : d));
+        }
         daPauta?.mudou?.();
       },
       (e) => {
@@ -1420,7 +1428,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
           })
         }
       />
-      <CaixinhaDoDesfazer caixinha={cadastro.caixinha ?? prazo.desfazivel ?? (desfazivel && { id: desfazivel.vez, texto: desfazivel.texto, desfazer: () => (desfazivel.comentario ? (setDesfazivel(null), conversa.voltar(desfazivel.comentario)) : desfazivel.apontada ? apontar(desfazivel.apontada.duvida, desfazivel.apontada.arte, true) : desfazivel.renomeada ? renomear(desfazivel.renomeada.depois, desfazivel.renomeada.antes, true) : desfazivel.arte ? desfazerApagar(desfazivel.arte) : desfazivel.anexo ? voltarAnexo(desfazivel.anexo) : desfazivel.etiquetaArte ? mudarAEtiquetaDaArte(desfazivel.etiquetaArte.nome, !desfazivel.etiquetaArte.poe, true) : desfazivel.etiquetaEdicao ? mudarAEtiquetaDaEdicao(desfazivel.etiquetaEdicao.linha, desfazivel.etiquetaEdicao.id, !desfazivel.etiquetaEdicao.poe, true) : desfazivel.alteracao ? marcarAAlteracao(desfazivel.alteracao, true) : desfazivel.edicao ? mudarAEdicao(desfazivel.edicao.linha, desfazivel.edicao.antes, true) : desfazivel.etapa ? desfazerAEtapa() : desfazivel.caminho ? mudarCaminho(desfazivel.caminho.qual, desfazivel.caminho.antes, true) : desfazivel.descricao !== undefined ? salvarDescricao(desfazivel.descricao, true) : desfazivel.novaCampanha ? desfazerANova(desfazivel.novaCampanha) : desfazivel.campanha && campanha(desfazivel.campanha, true)), fechar: () => ((descricaoDeAntes.current = null), setDesfazivel(null)) })} />
+      <CaixinhaDoDesfazer caixinha={cadastro.caixinha ?? prazo.desfazivel ?? (desfazivel && { id: desfazivel.vez, texto: desfazivel.texto, desfazer: () => (desfazivel.comentario ? (setDesfazivel(null), conversa.voltar(desfazivel.comentario)) : desfazivel.apontada ? apontar(desfazivel.apontada.duvida, desfazivel.apontada.arte, true) : desfazivel.renomeada ? renomear(desfazivel.renomeada.depois, desfazivel.renomeada.antes, true) : desfazivel.arte ? desfazerApagar(desfazivel.arte) : desfazivel.anexo ? voltarAnexo(desfazivel.anexo) : desfazivel.etiquetaArte ? mudarAEtiquetaDaArte(desfazivel.etiquetaArte.nome, !desfazivel.etiquetaArte.poe, true) : desfazivel.etiquetaEdicao ? mudarAEtiquetaDaEdicao(desfazivel.etiquetaEdicao.linha, desfazivel.etiquetaEdicao.id, !desfazivel.etiquetaEdicao.poe, true) : desfazivel.alteracao ? marcarAAlteracao(desfazivel.alteracao, true) : desfazivel.edicao ? mudarAEdicao(desfazivel.edicao.linha, desfazivel.edicao.antes, true, desfazivel.edicao.mudaram) : desfazivel.etapa ? desfazerAEtapa() : desfazivel.caminho ? mudarCaminho(desfazivel.caminho.qual, desfazivel.caminho.antes, true) : desfazivel.descricao !== undefined ? salvarDescricao(desfazivel.descricao, true) : desfazivel.novaCampanha ? desfazerANova(desfazivel.novaCampanha) : desfazivel.campanha && campanha(desfazivel.campanha, true)), fechar: () => ((descricaoDeAntes.current = null), setDesfazivel(null)) })} />
     </div>
   );
 }

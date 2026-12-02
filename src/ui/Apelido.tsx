@@ -1,20 +1,18 @@
-import { useEffect, useState } from 'react';
-import { apelidoDaProducao, apelidoDoRoteiro, doAlvo, mudarApelido, mudarVersoes, useApelidos, versoesAMaoDaProducao, versoesAMaoDoRoteiro } from '../dados/apelidos';
+import { apelidoDaProducao, apelidoDoRoteiro, versoesAMaoDaProducao, versoesAMaoDoRoteiro } from '../dados/apelidos';
 import type { CardDaProducao } from '../modelo/producoesPorPraca';
 import { semPracaNoFim } from '../modelo/pracas';
 import { naPauta } from '../modelo/vocabularios';
-import { codigoAMao, nomeNaTela, sufixoDasVersoes, versoesDaChamada, type VersoesDaChamada } from '../modelo/versoesDoRoteiro';
-import type { AlvoDoApelido, Resumo } from '../dados/armazenamento';
-import { codigoDasVersoes, type Versao } from '../modelo/pauta';
-import { DE_ONDE, dicaDasVersoes, SufixoDasVersoes } from './CodigoDasVersoes';
+import { nomeNaTela, versoesDaChamada, type VersoesDaChamada } from '../modelo/versoesDoRoteiro';
+import type { Resumo } from '../dados/armazenamento';
+import { DE_ONDE, SufixoDasVersoes } from './CodigoDasVersoes';
 import { marcaDepoisDoNome } from '../modelo/letraEVersao';
 import './apelido.css';
 
-/* O apelido da claquete e as versões que ela sabe (#120, #152), na ficha da revisão, no editor, na ficha da Pauta e na
-   Produção aberta da tela de produções (#154). O apelido é um por claquete, com ou sem roteiro no PROMeiro, e vale só
-   dentro dele: o Trello e o Teable continuam com a claquete original, que fica guardada (e o campo Claquete da ficha
-   continua sendo ela). As versões que valem (#334): as feitas à mão no apelido (ou o código digitado no apelido), senão
-   as da planilha da edição, senão as das artes do roteiro. O nome da claquete não dá versão. */
+/* O nome da claquete com as versões que ela sabe (#120, #152), nas fichas, nos cards e no editor. O apelido é um por
+   claquete, com ou sem roteiro no PROMeiro, e vale só dentro dele: o Trello e o Teable continuam com a claquete
+   original. As versões que valem (#334): as feitas à mão no apelido (ou o código digitado no apelido), senão as da
+   planilha da edição, senão as das artes do roteiro. O nome da claquete não dá versão. O apelido se dá no título do
+   card (o `TituloDoCard`). */
 
 /** A claquete como a planilha da edição a escreve (#334): a que o servidor achou na pauta pela chave e, sem ela, a da
     pauta que o navegador conhece (o vocabulário). '' sem a linha na planilha. */
@@ -66,161 +64,3 @@ export function MarcaDaLetraEVersao({ marca, nome }: { marca: string; nome: stri
 export function SufixoDaClaquete({ versoes }: { versoes?: VersoesDaChamada }) {
   return <SufixoDasVersoes versoes={versoes?.lista ?? []} de={versoes?.de ? DE_ONDE[versoes.de] : undefined} />;
 }
-
-/** "dar as versões" à mão (#152, #154) fica escondido até a coordenação esclarecer o assunto (#156): as fichas só mostram
-    as versões que a claquete sabe, sem editar; as já dadas à mão ainda
-    voltam ao inicial. O código continua no fim do nome, pela opção do perfil. */
-const DAR_AS_VERSOES = false;
-
-/**
- * O apelido editável da claquete e as versões que a claquete sabe: o código e de onde veio, editável à mão (as vazias
- * voltam ao valor inicial; escondido por enquanto, DAR_AS_VERSOES). O roteiro que diz outra versão não gera aviso
- * (#406): é a arte transformada de uma versão na outra, e vale a da planilha. Sem `podeMudar` (fora do servidor, o roteiro de exemplo), só mostra.
- * @param alvo o roteiro, a Produção ou a claquete (a da pauta, sem roteiro): dá a chave da claquete (#154)
- * @param claquete a claquete original, como a tela a conhece
- * @param versoes as versões lidas do roteiro (vazia sem roteiro)
- * @param dia AAAA-MM-DD, a exibição: o dia das etiquetas sem data na claquete
- * @param planilha a claquete como a planilha da edição a escreve (#334), quando quem chama já sabe; senão, a do vocabulário
- * @param pedidoDoLapis no card da agenda (#156), o apelido se dá pelo lápis e pelo menu de contexto, sem o link de
- *   texto, e as versões não aparecem (o código fica no nome): cada pedido novo (maior que zero) abre o campo do apelido
- */
-export function ApelidoDaClaquete({ alvo, claquete, versoes, podeMudar, dia = '', planilha, pedidoDoLapis }: { alvo: AlvoDoApelido; claquete: string; versoes: readonly Versao[]; podeMudar: boolean; dia?: string; planilha?: string; pedidoDoLapis?: number }) {
-  useApelidos();
-  const { apelido, mao: aMao } = doAlvo(alvo);
-  const [editando, setEditando] = useState<string | null>(null);
-  const peloLapis = pedidoDoLapis !== undefined;
-  useEffect(() => {
-    if (pedidoDoLapis && podeMudar) setEditando(apelido || claquete);
-    // só o pedido novo abre o campo: o apelido que muda enquanto ele está aberto não o reescreve
-  }, [pedidoDoLapis]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [editandoVersoes, setEditandoVersoes] = useState<string | null>(null);
-  const [erro, setErro] = useState('');
-  const valem = versoesDaChamada({ lidas: versoes, claquete, planilha: planilhaDaClaquete(claquete, planilha), apelido, mao: aMao, dia });
-  const guardar = async (mudar: () => Promise<void>, fechar: () => void, oQue: string) => {
-    setErro('');
-    try {
-      await mudar();
-      fechar();
-    } catch (e) {
-      setErro(`Não guardou ${oQue}: ${e instanceof Error ? e.message : 'o servidor não respondeu.'}`);
-    }
-  };
-  const guardarNome = (novo: string) => guardar(() => mudarApelido(alvo, novo), () => setEditando(null), 'o apelido');
-  const guardarVersoes = (novo: string) => {
-    const lido = codigoAMao(novo);
-    if ('recusa' in lido) return void setErro(lido.recusa);
-    void guardar(() => mudarVersoes(alvo, lido.codigo), () => setEditandoVersoes(null), 'as versões');
-  };
-  const comVersoes = !peloLapis && (valem.lista.length > 0 || (DAR_AS_VERSOES && podeMudar));
-  // pelo lápis, sem apelido e sem as versões, não há o que mostrar até o campo abrir
-  if (!claquete.trim() || (!apelido && editando === null && !comVersoes && (peloLapis || !podeMudar))) return null;
-  const tecla = (fechar: () => void) => (e: React.KeyboardEvent) => {
-    if (e.key !== 'Escape') return;
-    e.stopPropagation();
-    fechar();
-  };
-  return (
-    <div className="apelido-claquete">
-      {editando !== null ? (
-        <form
-          className="apelido-linha"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void guardarNome(editando);
-          }}
-        >
-          <input
-            autoFocus
-            value={editando}
-            aria-label="Apelido da claquete"
-            placeholder={claquete}
-            autoComplete="off"
-            spellCheck={false}
-            maxLength={200}
-            onChange={(e) => setEditando(e.target.value)}
-            onKeyDown={tecla(() => setEditando(null))}
-          />
-          <button type="submit" className="apelido-botao">guardar</button>
-          <button type="button" className="apelido-botao" onClick={() => setEditando(null)}>cancelar</button>
-        </form>
-      ) : apelido ? (
-        <span className="apelido-linha">
-          <small>apelido</small>
-          <b className="apelido-nome" title={`No Trello e no Teable continua a claquete: ${claquete}`}>{apelido}</b>
-          {podeMudar && (
-            <>
-              <button type="button" className="apelido-botao" aria-label="Editar o apelido" onClick={() => setEditando(apelido)}>editar</button>
-              <button type="button" className="apelido-botao" onClick={() => void guardarNome('')}>voltar ao original</button>
-            </>
-          )}
-        </span>
-      ) : (
-        podeMudar &&
-        !peloLapis && (
-          <span className="apelido-linha">
-            <button type="button" className="apelido-botao" title="O nome que o PROMeiro mostra; o Trello e o Teable continuam com a claquete" onClick={() => setEditando(claquete)}>
-              dar um apelido
-            </button>
-          </span>
-        )
-      )}
-      {editandoVersoes !== null ? (
-        <form
-          className="apelido-linha"
-          onSubmit={(e) => {
-            e.preventDefault();
-            guardarVersoes(editandoVersoes);
-          }}
-        >
-          <small>versões</small>
-          <input
-            autoFocus
-            className="apelido-versoes-campo"
-            value={editandoVersoes}
-            aria-label="Código das versões"
-            placeholder="AH, PN, MNT…"
-            autoComplete="off"
-            spellCheck={false}
-            maxLength={10}
-            onChange={(e) => setEditandoVersoes(e.target.value)}
-            onKeyDown={tecla(() => setEditandoVersoes(null))}
-          />
-          <button type="submit" className="apelido-botao">guardar</button>
-          <button type="button" className="apelido-botao" onClick={() => setEditandoVersoes(null)}>cancelar</button>
-        </form>
-      ) : (
-        comVersoes && (
-          <span className="apelido-linha">
-            <small>versões</small>
-            {valem.lista.length ? (
-              <>
-                <b className="apelido-versoes" title={dicaDasVersoes(valem.lista)}>
-                  {sufixoDasVersoes(valem.lista)}
-                </b>
-                {valem.de && <span className="apelido-de">{DE_ONDE[valem.de]}</span>}
-              </>
-            ) : (
-              <span className="apelido-de">a planilha e o roteiro não dizem</span>
-            )}
-            {podeMudar && (
-              <>
-                {DAR_AS_VERSOES && (
-                  <button type="button" className="apelido-botao" aria-label="Editar as versões" onClick={() => setEditandoVersoes(aMao || codigoDasVersoes(valem.lista).slice(1, -1))}>
-                    {valem.lista.length ? 'editar' : 'dar as versões'}
-                  </button>
-                )}
-                {aMao && (
-                  <button type="button" className="apelido-botao" title="A planilha da edição ou, sem ela, as artes do roteiro" onClick={() => guardarVersoes('')}>
-                    voltar ao inicial
-                  </button>
-                )}
-              </>
-            )}
-          </span>
-        )
-      )}
-      {erro && <span className="apelido-erro" role="alert">{erro}</span>}
-    </div>
-  );
-}
-

@@ -105,37 +105,6 @@ function soODiaDaSemana(textos: readonly string[], data: Date, hoje: string): Ve
   return { codigo: letra, rotulo: rotuloDaSemana(letra, dia), conhecida: true, aConferir: true };
 }
 
-/** As letras de um código, na ordem de exibição ("ha" → "AH", "DIA" → "D", "MÊS" → "M"); null para MNT e o desconhecido. */
-function letrasDoCodigo(versoes: readonly Versao[]): string | null {
-  const lidas = versoes.map((v) => comparavel(v.codigo));
-  if (versoes.some((v) => !v.conhecida) || lidas.includes('MNT')) return null;
-  const letras = new Set(lidas.map((c) => (c === 'DIA' ? 'D' : c === 'MES' ? 'M' : c)));
-  return ORDEM.filter((l) => letras.has(l)).join('');
-}
-
-/** As duas leituras, quando o roteiro e a claquete discordam, e o apelido com as versões do roteiro. */
-export interface ConflitoDasVersoes {
-  /** o código que vale (o da planilha ou o à mão, #334), no padrão ("(A)"); '' sem código */
-  daClaquete: string;
-  /** as versões lidas do roteiro, no padrão ("(AH)") */
-  doRoteiro: string;
-  /** a claquete com o código do roteiro: a proposta de apelido ("usar as do roteiro") */
-  apelido: string;
-}
-
-/**
- * O conflito entre as versões lidas do roteiro e o código da claquete (vale o roteiro), ou null quando concordam (as
- * mesmas letras, em qualquer ordem e grafia). Sem versão no roteiro, ou com o código da claquete desconhecido ou de
- * manutenção (MNT), não há o que comparar.
- */
-export function conflitoDasVersoes(claquete: string, lidas: readonly Versao[]): ConflitoDasVersoes | null {
-  if (!lidas.length) return null;
-  const daClaquete = letrasDoCodigo(lerVersoes(claquete.trim(), '').versoes);
-  const doRoteiro = letrasDoCodigo(lidas);
-  if (daClaquete === null || !doRoteiro || daClaquete === doRoteiro) return null;
-  return { daClaquete: daClaquete && `(${daClaquete})`, doRoteiro: `(${doRoteiro})`, apelido: claqueteComAsVersoes(claquete, doRoteiro) };
-}
-
 /** A claquete com outro código de versão, no padrão (entre parênteses, no fim): o resto dela fica como está. */
 export function claqueteComAsVersoes(claquete: string, codigo: string): string {
   const texto = claqueteNoPadrao(claquete.trim());

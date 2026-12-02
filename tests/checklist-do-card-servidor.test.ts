@@ -151,7 +151,7 @@ describe('o checklist do card nas Produções (#255)', () => {
 });
 
 describe('o texto do roteiro mudado depois do envio (#255)', () => {
-  it('a arte mudada no texto é renomeada no card e no checklist do Trello, com a marca; a nova entra; a apagada pede confirmação', async () => {
+  it('a arte mudada no texto é renomeada no card e no checklist do Trello, com a marca; a nova entra; a apagada fica no card', async () => {
     const { checklist, id, producoes, estado, andar, artes, texto } = montado([
       { id: 'i1', nome: 'ON SECADA', feito: true },
       { id: 'i2', nome: 'MARINA ELALI', feito: false },
@@ -172,7 +172,8 @@ describe('o texto do roteiro mudado depois do envio (#255)', () => {
       ['MARINA ELALI', false],
       ['O CORAL', false],
     ]);
-    expect(producoes.foraDoTexto(id)).toEqual(['MARINA ELALI']);
+    // #418: a que saiu do texto fica no card, sem a lista "fora do texto"
+    expect('foraDoTexto' in producoes).toBe(false);
     // a equipe corrige no Trello o nome que o texto deu, e marca: a leitura acha a arte pelo nome novo
     estado.itens.find((i) => i.nome === 'JON SECADA')!.nome = 'JON SECADA E BANDA';
     estado.itens.find((i) => i.nome === 'O CORAL')!.feito = true;
@@ -188,9 +189,6 @@ describe('o texto do roteiro mudado depois do envio (#255)', () => {
     await checklist.sincronizar(id);
     expect(estado.escritas).toHaveLength(2);
     expect(artes()).toHaveLength(3);
-    // manter: não pergunta mais
-    producoes.semPerguntar(id, 'MARINA ELALI');
-    expect(producoes.foraDoTexto(id)).toEqual([]);
   });
 
   it('a primeira leitura só guarda as artes do texto: o nome corrigido no Trello não volta para o do texto', async () => {
@@ -219,7 +217,6 @@ describe('o texto do roteiro mudado depois do envio (#255)', () => {
     producoes.mudancaDeArte(id, { deOnde: 'roteiro' }, { textoVisto: ['CONSULTE O REGULAMENTO EM EXEMPLO.COM', 'BBB', 'É VOCÊ NO BBB!'] });
     await checklist.sincronizar(id);
     expect(estado.escritas).toEqual([]);
-    expect(producoes.foraDoTexto(id)).toEqual([]);
     expect(artes().slice(0, 2)).toEqual([
       ['CONSULTE O REGULAMENTO EM EXEMPLO.COM', false],
       ['BBB', true],
@@ -229,7 +226,6 @@ describe('o texto do roteiro mudado depois do envio (#255)', () => {
     andar('2026-11-29T10:20:00.000Z');
     await checklist.sincronizar(id);
     expect(estado.escritas).toEqual(['renomeou i3 para É VOCÊ NO BBB 27!']);
-    expect(producoes.foraDoTexto(id)).toEqual([]);
     expect(artes().slice(0, 2)).toEqual([
       ['CONSULTE O REGULAMENTO EM EXEMPLO.COM', false],
       ['BBB', true],
@@ -301,7 +297,6 @@ describe('o texto do roteiro mudado depois do envio (#255)', () => {
     // #371 (o ajuste do #369 aprovado): o card que ficou só com a versão recebe o nome inteiro já na leitura, como acerto;
     // nada mais muda
     expect(estado.escritas).toEqual(['renomeou i2 para VEJA EM EXEMPLO.COM/BBB HOJE']);
-    expect(producoes.foraDoTexto(id)).toEqual([]);
     expect(artes().map((a: unknown[]) => a[0])).toEqual(['VEJA EM EXEMPLO.COM/BBB AMANHÃ', 'VEJA EM EXEMPLO.COM/BBB HOJE', 'PAREDAO']);
     // a mesma leitura com uma mudança de verdade: só ela vai ao card
     producoes.mudancaDeArte(id, { deOnde: 'roteiro' }, { textoVisto: ['VEJA EM EXEMPLO.COM/BBB AMANHÃ', 'HOJE', 'PAREDAO'] });

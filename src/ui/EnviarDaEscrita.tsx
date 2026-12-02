@@ -86,7 +86,7 @@ function ConteudoDoEnviar({ escrito, ultimo, comentariosAbertos, sugestoesAberta
   };
   const artes = useMemo(() => artesParaAFila(escrito.doc), [escrito.doc]);
   const versoes = useMemo(() => versoesDoRoteiro(artes, claquete, hojeIso()), [artes, claquete]);
-  const avisos = avisosDoEnvio({ claquete, programa, dataExibicao: data, versoes });
+  const avisos = avisosDoEnvio({ claquete, programa, dataExibicao: data });
   const trava = avisos.some((a) => a.trava);
   const tipoPrograma = programasConhecidos().find((p) => p.nome === programa)?.tipo;
   // #266: o editor pode chegar torto (o vínculo {id, title} do Teable): sempre texto
