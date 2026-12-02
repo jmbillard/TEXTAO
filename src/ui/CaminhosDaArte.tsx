@@ -6,6 +6,7 @@ import { categoriaDaAtracao } from '../modelo/vocabularios';
 import { caminhosDoCard, caminhosVazios, partesQueCabem, pastasQueValem, pedacoConhecido, referenciasSobABase, subpastaDoTexto, type AjusteDosCaminhos, type ParteDoCaminho, type PastasDaAtracao, type QualCaminho, type SubpastaDaSaida, type SubpastaDoCard } from '../modelo/caminhosDoCard';
 import type { ContextoDosTokens } from '../modelo/tokensDoCaminho';
 import { CampoDeCaminho } from './CampoDeCaminho';
+import { depoisDoClique } from './depoisDoClique';
 import { Icone, type NomeIcone } from './icones';
 import { copiarTexto, ehMac } from './util';
 import { Vagas } from './vagas';
@@ -408,7 +409,8 @@ export function CampoDaSubpasta({ incluir, fechar, referencias, contexto }: { in
         gravar={() => {
           const s = comEnter.current ? subpastaDoTexto(texto) : null;
           comEnter.current = false;
-          if (!s) return fechar();
+          // vazio, fecha; saindo por um clique noutra peça (o "tirar" de outra subpasta), só depois dele (#411)
+          if (!s) return depoisDoClique(fechar);
           incluir(s);
           setTexto('');
           // o campo do próximo, com o foco (o Enter tirou o foco para gravar)
