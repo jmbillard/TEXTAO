@@ -700,8 +700,11 @@ lado tem passa para o outro). Cada mudança vai para lá como cópia; a que falh
 sozinha quando o Teable volta, e a presa acende o Sistema (#432). O que muda no Teable por fora não volta. Remover um
 designer o tira do PROMeiro; lá, ele só fica inativo. Juntar atrações e o reconhecimento seguem o cadastro, com o
 Teable ou sem ele. As **pastas da atração** no Windows e no Mac (projeto_win, projeto_mac, output_win, output_mac)
-são calculadas pelo PROMeiro a partir das digitadas (`projeto` e `output`), com os **tokens do caminho**; no Teable,
-só vão para os campos de texto (as fórmulas de lá ficam como estão). Na Configuração, a aba **Cadastros** de Pessoas e
+(e o ano de cada uma) são calculadas pelo PROMeiro a partir das digitadas (`projeto` e `output`), com a mesma regra das
+fórmulas do Teable: o que vem até `\VFX\`, `\promo_ber\` ou `_PLACE\` vira o servidor da configuração
+(`PASTAS_SERVIDOR_VFX` e `PASTAS_SERVIDOR_PROMO_BER`) no Windows e o volume em `/Volumes/` no Mac; os **tokens do
+caminho** ficam no valor. No Teable, só vão para os campos de texto (as fórmulas de lá ficam como estão). Os
+cadastros de antes da fila que nunca chegaram ao Teable entram nela uma vez, na primeira subida com ele (a varredura). Na Configuração, a aba **Cadastros** de Pessoas e
 papéis (as atrações, na página Atrações).
 _Evitar_: tabela designers (como fonte), cadastro do Teable
 
@@ -1767,8 +1770,10 @@ A seção da Pauta da edição em que a Produção fica sem dia, até quem monta
 **Aprovação do roteiro**). Só quem monta a pauta a vê (#424): as Produções que entraram nos últimos 14 dias, sem as
 arquivadas, que nenhuma linha da pauta casa (o rascunho, o "Para distribuir", os dias publicados e a pauta lida), uma
 por claquete, com a mesma lista "Das Produções" do Montar a pauta. Arrastar (ou o "Pôr em…") para o bloco de um editor
-do dia aberto põe a claquete no fim da posição dele no rascunho e, com o dia publicado, na publicação também, sem
-publicar o resto do rascunho. Sem o Teable, os escalados do dia aberto sem nada aparecem vazios ("fila vazia") para
+do dia aberto põe a claquete no fim da posição dele, só no rascunho (decisão do usuário): a publicação, o histórico e
+o Teams não mudam. Quem monta a pauta a vê no bloco do editor, marcada "no rascunho" (fora da Conta), com a caixinha
+do desfazer "No rascunho · publique no Montar a pauta", que a devolve ao Para escalar; quem não monta vê só o
+publicado. Sem o Teable, os escalados do dia aberto sem nada aparecem vazios ("fila vazia") para
 receber.
 _Evitar_: sem dia, para distribuir, pendente
 

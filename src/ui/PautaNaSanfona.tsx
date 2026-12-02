@@ -105,8 +105,9 @@ export function DiaAbertoDaPauta(p: DoDia & { passou: boolean; escala?: readonly
   const editores = useRecebeNaPauta() ? comOsEscalados(comPauta, p.escala, p.dia) : comPauta;
   const turnos = turnosDoDia(editores, { dia: p.dia, escala: p.escala, turnos: p.turnos, voce: p.voce });
   const ausentes = (p.fora ?? []).filter((f) => f.dia === p.dia);
-  // as claquetes da Conta do dia (o que sobrou só para quem o vê), na ordem em que o dia se lê: os turnos e o que sobrou
-  const claquetes = [...turnos.flatMap((t) => t.editores), ...(sobra ? [sobra] : [])].flatMap((c) => c.itens.filter((l) => l.tipo === 'claquete'));
+  // as claquetes da Conta do dia (o que sobrou só para quem o vê; sem as só no rascunho, #424), na ordem em que o dia se
+  // lê: os turnos e o que sobrou
+  const claquetes = [...turnos.flatMap((t) => t.editores), ...(sobra ? [sobra] : [])].flatMap((c) => c.itens.filter((l) => l.tipo === 'claquete' && !l.noRascunho));
   const temPauta = turnos.length > 0 || !!sobra;
   return (
     <div className="pauta-dia-aberto">

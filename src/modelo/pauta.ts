@@ -52,6 +52,8 @@ export interface LinhaDaPauta {
   editando?: true;
   /** só na claquete (#237): as etiquetas da edição postas (os ids da lista) */
   etiquetas?: string[];
+  /** só na claquete (#424): está no rascunho do dia publicado e não na publicação (só quem monta a pauta vê) */
+  noRascunho?: true;
 }
 
 /** O que a pauta mostra de uma Produção (#96). */

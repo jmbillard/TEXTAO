@@ -135,16 +135,17 @@ async function sistema(navegador, s, tema, celular) {
 }
 
 (async () => {
-  const s = await subir({ env: { CADASTRO_ADMINS: LIA } });
+  // os servidores das pastas (#432), inventados: os de verdade ficam só no Portainer
+  const s = await subir({ env: { CADASTRO_ADMINS: LIA, PASTAS_SERVIDOR_VFX: 'srv-vfx-ficticio', PASTAS_SERVIDOR_PROMO_BER: 'srv-promo-ficticio' } });
   const navegador = await chromium.launch();
   try {
     // os dados: um designer e uma atração com as pastas digitadas (pela API, como a tela grava)
     const pedir = (caminho, corpo, method = 'POST') => fetch(`${s.api}${caminho.replace(/^\/api/, '')}`, { method, headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify(corpo) });
     assert.equal((await pedir('/api/cadastros/designers', { nome: 'Téo Reis', email: 'teo.reis@exemplo.com' })).status, 200);
-    const r = await pedir('/api/cadastros/atracoes', { nome: 'Show Inventado', keys: ['SHOW INVENTADO'], categoria: 'SHOWS', campos: { projeto: '\\\\servidor-falso\\VFX\\SHOWS\\SHOW INVENTADO\\{ano}', output: '\\\\servidor-falso\\OUTPUT\\SHOWS\\SHOW INVENTADO' } });
+    const r = await pedir('/api/cadastros/atracoes', { nome: 'Show Inventado', keys: ['SHOW INVENTADO'], categoria: 'SHOWS', campos: { projeto: '/Volumes/VFX/SHOWS/SHOW INVENTADO/{ano}', output: '/Volumes/EDIT_IN_PLACE/SHOWS/SHOW INVENTADO' } });
     assert.equal(r.status, 200, await r.text());
     const lido = await (await fetch(`${s.api}/cadastros`, { headers: { 'cf-access-authenticated-user-email': LIA } })).json();
-    assert.deepEqual(lido.atracoes[0].caminhos, { projeto_win: '\\\\servidor-falso\\VFX\\SHOWS\\SHOW INVENTADO\\{ano}', output_win: '\\\\servidor-falso\\OUTPUT\\SHOWS\\SHOW INVENTADO' });
+    assert.deepEqual(lido.atracoes[0].caminhos, { projeto_win: '\\\\srv-vfx-ficticio\\VFX\\SHOWS\\SHOW INVENTADO\\{ano}', output_win: '\\\\srv-vfx-ficticio\\EDIT_IN_PLACE\\SHOWS\\SHOW INVENTADO' });
     for (const celular of [false, true]) for (const tema of ['light', 'dark']) await designers(navegador, s, tema, celular);
     for (const celular of [false, true]) for (const tema of ['light', 'dark']) await atracao(navegador, s, tema, celular);
     for (const celular of [false, true]) for (const tema of ['light', 'dark']) await sistema(navegador, s, tema, celular);

@@ -271,7 +271,7 @@ export function ItemDaPauta({ linha, abrir, compacta = false, comProducao = true
   return (
     <div
       ref={card}
-      className={`pauta-item pauta-${l.tipo}${compacta ? ' compacta' : ''}`}
+      className={`pauta-item pauta-${l.tipo}${compacta ? ' compacta' : ''}${linha.noRascunho ? ' no-rascunho' : ''}`}
       data-linha={linha.id}
       data-tipo={l.tipo}
       data-etapa={etapa}
@@ -289,6 +289,8 @@ export function ItemDaPauta({ linha, abrir, compacta = false, comProducao = true
         <button type="button" className="pauta-claquete-botao" aria-haspopup="dialog" onClick={() => abrir(linha, card.current)}>
           <TextoDaClaquete linha={l} itens={podeApelidar ? [{ nome: lapis, icone: 'lapis', fazer: () => abrir(linha, card.current, true) }] : undefined} />
           {comProducao && <ProducaoDaClaquete linha={l} />}
+          {/* #424: a levada do "para escalar" está só no rascunho (quem monta a pauta publica no Montar) */}
+          {linha.noRascunho && <span className="pauta-no-rascunho">no rascunho</span>}
           {/* a estimativa dos dias que passaram (#207) */}
           <ReaparicaoDaClaquete linha={linha} />
         </button>

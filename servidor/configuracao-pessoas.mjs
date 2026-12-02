@@ -62,9 +62,10 @@ export function criarPessoas({ db, copia, buscar = fetch, armazem, daProducao = 
   /** A carga inicial da tabela designers do Teable (#423), uma vez: devolve o erro ('' quando deu ou não precisava). */
   async function carregar(env) {
     const c = comCopia(env);
-    if (!c.faltaCarga(['designers'])) return '';
     try {
-      await c.carregar(['designers']);
+      if (c.faltaCarga(['designers'])) await c.carregar(['designers']);
+      // #432: o designer de antes da fila que nunca chegou ao Teable vai para lá, uma vez
+      await c.varrer();
       return '';
     } catch (e) {
       return e instanceof Error ? e.message : String(e);

@@ -110,8 +110,8 @@ import { foraNaPauta, motivoDaAusencia } from '../src/modelo/ausencias.ts';
 import { criarDistribuicao } from './distribuir.mjs';
 import { diasDoRepetir, ehDeOndeRepetir, opcoesDoRepetir, repetirODia } from '../src/modelo/repetir.ts';
 import { conferirODia, pendenciasQueFicaram } from '../src/modelo/conferenciaDaEscala.ts';
-import { juntarAPublicada } from '../src/modelo/pautaPublicada.ts';
-import { claquetesMexidas, DIAS_DA_CONTINUIDADE, historicoDaPauta } from '../src/modelo/distribuir.ts';
+import { juntarAPublicada, linhasDoRascunho } from '../src/modelo/pautaPublicada.ts';
+import { claquetesMexidas, DIAS_DA_CONTINUIDADE, historicoDaPauta, tirarDemanda } from '../src/modelo/distribuir.ts';
 import { areaDaChaveDeExibicao, ehArea, ehAreaDosRoteiros, ehExibicao } from '../src/modelo/areas.ts';
 import { cicloDoRoteiro } from '../src/modelo/cicloDoRoteiro.ts';
 import { CHAVE_DA_AGENDA_DE_FILMES, recusaDaFormaDaAgenda } from '../src/modelo/agendaDeFilmes.ts';
@@ -7160,7 +7160,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         const montadas = montadasDe.get(p.id);
         return { ...p, ...(lidas.length ? { versoesLidas: lidas } : {}), campanhas: campanhasDe(p.id), ...(caminhos ? { caminhos } : {}), ...(montadas?.length ? { montadas } : {}) };
       });
-      const cruzadas = cruzarComAProducao(s.linhas, comAsLidas, semPraca);
+      // #424: quem monta a pauta vê também as claquetes que estão só no rascunho do dia publicado (a levada do "para
+      // escalar"), no bloco do editor, marcadas "no rascunho"
+      const doRascunho = pode(eu, 'pauta') ? escala.publicadas(dias[0], dias.at(-1)).flatMap((p) => linhasDoRascunho(p, escala.lerDia(p.dia).posicoes)) : [];
+      const cruzadas = cruzarComAProducao(doRascunho.length ? [...s.linhas, ...doRascunho].sort((a, b) => a.dia.localeCompare(b.dia)) : s.linhas, comAsLidas, semPraca);
       // só as claquetes que casam com uma Produção (#199, ADR 0008): a tarefa e a claquete sem Produção ficam no
       // Teable, fora da tela; a info e o aviso (e o recado do dia) ficam. Os editores saem do que ficou
       // a claquete marcada como editada no card (#233) vai com a marca: ela vale mais que a estimativa da tela
@@ -7442,9 +7445,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     }
     if (caminho === '/api/pauta/escalar') {
       // levar uma claquete do "para escalar" para o dia e o editor, na própria Pauta (#424): { claquete, dia, editor }. A
-      // claquete entra no fim da posição do editor no rascunho do dia (o mesmo "escolher" do Montar a pauta) e, com o dia
-      // publicado, na publicação que vale também, sem publicar o resto do rascunho (`publicado` diz). Quem monta a pauta,
-      // na praça. O editor sem posição no rascunho do dia é recusado (409): escala-se no Montar a pauta
+      // claquete entra no fim da posição do editor, só no rascunho do dia (o mesmo "escolher" do Montar a pauta): a
+      // publicação, o histórico e o Teams não mudam (decisão do usuário); quem monta a pauta a vê "no rascunho" e
+      // publica no Montar. Quem monta a pauta, na praça. O editor sem posição no rascunho é recusado (409). Responde
+      // { ok, dia, editor, demanda } (o id da demanda é o do desfazer)
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
       if (!pode(eu, 'pauta')) return json(res, 403, { erro: 'Pôr a claquete no dia é de quem monta a pauta (o Produtor).' });
       const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
@@ -7464,15 +7468,29 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       } catch (e) {
         return json(res, e.status ?? 400, { erro: e instanceof Error ? e.message : 'Pedido inválido.' });
       }
-      const publicado = !!demanda && escala.porNaPublicada(dia, posicao.id, demanda, eu.email);
-      console.log(`[pauta] ${eu.email} pôs ${claquete} com ${posicao.editor} em ${dia}${publicado ? ' (publicado)' : ' (no rascunho)'}`);
-      if (publicado) {
-        // a publicação mudou: com a chave da virada (#134), o dia vai ao Teable; o Teams recebe a "pauta alterada" (#135)
-        await pautaNoTeable.gravar(dia);
-        void cartaoDoTeams.republicado(dia);
-      }
+      console.log(`[pauta] ${eu.email} pôs ${claquete} com ${posicao.editor} no rascunho de ${dia}`);
       mudouOMontar();
-      return json(res, 200, { ok: true, dia, editor: posicao.editor, demanda, publicado });
+      return json(res, 200, { ok: true, dia, editor: posicao.editor, demanda });
+    }
+    if (caminho === '/api/pauta/escalar/desfazer') {
+      // o desfazer da levada do "para escalar" (#424): { dia, demanda } tira a claquete do rascunho, e ela volta ao
+      // "para escalar". Quem monta a pauta, na praça
+      if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
+      if (!pode(eu, 'pauta')) return json(res, 403, { erro: 'Desfazer é de quem monta a pauta (o Produtor).' });
+      const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
+      const dia = typeof corpo.dia === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(corpo.dia) ? corpo.dia : '';
+      const demanda = typeof corpo.demanda === 'string' ? corpo.demanda : '';
+      if (!dia || !demanda) return json(res, 400, { erro: 'Falta o dia ou a claquete.' });
+      const tirada = tirarDemanda(escala.lerDia(dia).posicoes, demanda);
+      if (!tirada) return json(res, 404, { erro: 'Essa claquete não está mais no rascunho.' });
+      try {
+        naPracaDe(eu, () => escalaDaColuna.gravarDia(dia, tirada.posicoes, eu.email));
+      } catch (e) {
+        return json(res, e.status ?? 400, { erro: e instanceof Error ? e.message : 'Pedido inválido.' });
+      }
+      console.log(`[pauta] ${eu.email} desfez ${tirada.demanda.texto} no rascunho de ${dia}`);
+      mudouOMontar();
+      return json(res, 200, { ok: true });
     }
     if (caminho === '/api/pauta/editada') {
       // o estado da edição da claquete (#233): quem edita chamadas muda, no card aberto, o da claquete daquela posição da

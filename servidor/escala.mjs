@@ -256,21 +256,6 @@ export function criarEscala(db) {
     },
     /** As demandas do rascunho dos dias do período ({ dia, texto }): o que já tem dia, para o "para escalar" (#424). */
     demandasNoPeriodo: (primeiro, ultimo) => q.demandasNoPeriodo.all(primeiro, ultimo).map((l) => ({ dia: l.dia, texto: l.texto })),
-    /**
-     * Põe uma demanda no fim de uma posição da publicação que vale (#424: a claquete levada do "para escalar" na Pauta):
-     * uma publicação nova, igual à de antes com a demanda (as pendências e o recado de antes), sem publicar o resto do
-     * rascunho. Devolve false sem publicação ou sem a posição nela.
-     */
-    porNaPublicada(dia, posicao, demanda, por) {
-      const publicada = q.publicada.get(dia);
-      if (!publicada) return false;
-      const posicoes = posicoesPublicadas(publicada.posicoes);
-      const alvo = posicoes.find((p) => p.id === posicao);
-      if (!alvo) return false;
-      alvo.demandas = [...alvo.demandas, { id: demanda.id, texto: demanda.texto }];
-      q.publicar.run(randomUUID(), dia, new Date().toISOString(), minusculo(por), publicada.pendencias, JSON.stringify(posicoes), publicada.recado ?? '');
-      return true;
-    },
     /** Os dias publicados do período (de `primeiro` a `ultimo`), com as posições e o recado como foram publicados e quando. */
     publicadas(primeiro, ultimo) {
       const porDia = new Map();

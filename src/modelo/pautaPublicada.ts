@@ -91,3 +91,17 @@ export function juntarAPublicada(doTeable: readonly LinhaDaPauta[], publicadas: 
   // a ordenação é estável: dentro do dia, a ordem de antes
   return [...teable, ...novas].sort((a, b) => a.dia.localeCompare(b.dia));
 }
+
+/**
+ * As claquetes do rascunho de um dia publicado que a publicação não tem (#424: a levada do "para escalar", que grava só
+ * no rascunho), como linhas da pauta marcadas `noRascunho`, com o editor e o horário da posição do rascunho. Só as
+ * claquetes: a tarefa, a info e o aviso do rascunho ficam no Montar a pauta.
+ */
+export function linhasDoRascunho(publicado: DiaPublicado, rascunho: readonly PosicaoDaEscala[]): LinhaDaPauta[] {
+  const publicadas = new Set(publicado.posicoes.flatMap((p) => p.demandas.map((d) => d.id)));
+  const novas = rascunho.map((p) => ({ ...p, demandas: p.demandas.filter((d) => !publicadas.has(d.id)), avisos: [] })).filter((p) => p.demandas.length);
+  return registrosDoDia({ dia: publicado.dia, posicoes: novas }).flatMap(({ item, ...r }) => {
+    const l = linhaDaPauta({ id: `rascunho:${item}`, ...r });
+    return l?.tipo === 'claquete' ? [{ ...l, noRascunho: true as const }] : [];
+  });
+}
