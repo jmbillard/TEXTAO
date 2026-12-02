@@ -117,7 +117,11 @@ async function preparado(env: Record<string, string> = ENV) {
   const preferir = (valor: unknown) =>
     fetch(`${base}/api/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': ANA, 'content-type': 'application/json' }, body: JSON.stringify({ 'filmes.agenda': valor }) });
   const eu = async () => ((await (await fetch(`${base}/api/eu`, { headers: { 'cf-access-authenticated-user-email': ANA } })).json()) as { preferencias?: Record<string, unknown> }).preferencias ?? {};
-  return { db, teable, pedidosAoTrello, ler, producao, preferir, eu };
+  const lerOBanco = async (headers: Record<string, string> = { 'cf-access-authenticated-user-email': ANA }) => {
+    const r = await fetch(`${base}/api/filmes/banco`, { headers });
+    return { status: r.status, corpo: (await r.json()) as { hoje?: string; filmes?: Filme[]; erro?: string } };
+  };
+  return { db, teable, pedidosAoTrello, ler, lerOBanco, producao, preferir, eu };
 }
 
 type Exibicao = { id: string; dia: string; hora: string | null; sessao: string; inedito: boolean; trello: string | null; producao: { id: string; etapa: string; designers: string[] } | null };
@@ -196,6 +200,9 @@ describe('a agenda de filmes da aba Filmes (#169)', () => {
     const { preferir, eu } = await preparado();
     expect((await preferir('sessao')).status).toBe(200);
     expect((await eu())['filmes.agenda']).toBe('sessao');
+    expect((await preferir('banco')).status).toBe(200);
+    expect((await eu())['filmes.agenda']).toBe('banco');
+    expect((await preferir('sessao')).status).toBe(200);
     expect((await preferir('quadro')).status).toBe(400);
     expect((await eu())['filmes.agenda']).toBe('sessao');
   });
@@ -210,5 +217,46 @@ describe('a agenda de filmes da aba Filmes (#169)', () => {
     expect(r.status).toBe(200);
     expect(r.headers.get('content-type')).toBe('image/jpeg');
     expect(await r.text()).toBe('jpg-do-farol');
+  });
+});
+
+describe('o banco de filmes (#420)', () => {
+  it('o cadastro inteiro, também o filme sem exibição perto de hoje, com as exibições da janela da agenda', async () => {
+    const { lerOBanco, pedidosAoTrello } = await preparado();
+    const { status, corpo } = await lerOBanco();
+    expect(status).toBe(200);
+    expect(corpo.hoje).toBe(dia(0));
+    // em ordem de título; o Fora da Janela (só exibições fora da janela) entra, sem exibição
+    expect(corpo.filmes!.map((f) => f.titulo)).toEqual(['Corrida no Gelo', 'Fora da Janela', 'Viagem ao Farol']);
+    const fora = corpo.filmes!.find((f) => f.id === 'recFilmeC')!;
+    expect(fora).toMatchObject({ ano: 2020, pasta: 'FORA DA JANELA (2020)', projeto: { win: 'P:\\FILMES\\FORA DA JANELA (2020)' }, poster: null, exibicoes: [] });
+    // o mesmo filme da agenda: as exibições da janela (sem a cancelada) e o pôster com login
+    const farol = corpo.filmes!.find((f) => f.id === 'recFilmeA')!;
+    expect(farol.poster).toBe('/api/filmes/poster/recFilmeA');
+    expect(farol.exibicoes.map((e) => e.id)).toEqual(['recExA2', 'recExA1']);
+    expect(pedidosAoTrello).toEqual([]);
+  });
+
+  it('as pastas são as gravadas pelo PROMeiro (a tabela dos filmes), as que decidem a pasta do banco', async () => {
+    const { db, lerOBanco } = await preparado();
+    (db as { prepare: (s: string) => { run: (...a: unknown[]) => void } })
+      .prepare("INSERT OR REPLACE INTO filmes_pastas (filme, titulo, ano, projeto, saida, origem, em) VALUES ('recFilmeC', 'Fora da Janela', 2020, ?, ?, 'cadastro', ?)")
+      .run('X:\\EXEMPLO\\FILMES\\TITULOS\\_F_\\FORA DA JANELA (2020)', 'Y:\\EXEMPLO\\OUTPUT\\_F_\\FORA DA JANELA (2020)', new Date().toISOString());
+    const fora = (await lerOBanco()).corpo.filmes!.find((f) => f.id === 'recFilmeC')!;
+    expect(fora.projeto.win).toBe('X:\\EXEMPLO\\FILMES\\TITULOS\\_F_\\FORA DA JANELA (2020)');
+  });
+
+  it('sem login, 401; com o Postgres do Teable fora, 503', async () => {
+    const { lerOBanco, teable } = await preparado();
+    expect((await lerOBanco({})).status).toBe(401);
+    teable.estado.fora = true;
+    expect((await lerOBanco()).status).toBe(503);
+  });
+
+  it('sem as tabelas exibicoes e filmes no Teable, 503 com o motivo', async () => {
+    const { lerOBanco } = await preparado({ ...ENV, TEABLE_PG_URL: '' });
+    const r = await lerOBanco();
+    expect(r.status).toBe(503);
+    expect(r.corpo.erro).toMatch(/exibicoes/);
   });
 });

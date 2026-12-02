@@ -77,6 +77,26 @@
   .filmes-busca .prod-achado-etapa { grid-column: 3; grid-row: 1; }
 }
 
+/* o banco de filmes (#420): uma seção por pasta do caminho gravado, com a cabeça que recolhe (a dos blocos do Hoje, sem
+   o cartão) e a grade compacta dos pôsteres (cerca de 115 px; 3 colunas no celular) */
+.banco-filmes { display: flex; flex-direction: column; gap: 6px; }
+.banco-pasta .hoje-bloco-cabeca { padding: 10px 8px 8px; border-radius: 10px 10px 0 0; }
+.banco-pasta .hoje-bloco-cabeca[data-recolhido] { border-radius: 10px; }
+.banco-pasta .hoje-bloco-cabeca h2 { font-size: 26px; }
+.banco-grade { list-style: none; margin: 0; padding: 14px 8px 22px; display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 137px)); gap: 14px 12px; }
+.banco-grade > li { min-width: 0; }
+.banco-grade .poster-filme-capa { border-radius: 8px; }
+.banco-grade .poster-filme-titulo { font-size: 12px; margin-top: 6px; }
+.banco-grade .poster-filme-linha { font-size: 11px; }
+.banco-grade .capa-sem-poster { padding: 8px 7px; }
+.banco-grade .capa-sem-poster svg { left: 7px; top: 7px; }
+.banco-grade .capa-sem-poster-titulo { font-size: 14px; }
+.ficha-filme-sem-exibicao { margin: 0; }
+@media (max-width: 600px) {
+  .banco-pasta .hoje-bloco-cabeca { padding: 10px 4px 8px; }
+  .banco-grade { padding: 12px 0 18px; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 8px; }
+}
+
 /* por sessão: uma faixa por sessão, os pôsteres lado a lado */
 .filmes-sessoes { display: flex; flex-direction: column; gap: 18px; }
 .faixa-sessao h3 { margin: 0 0 8px 6px; display: flex; align-items: baseline; gap: 8px; font: 400 21px/1.2 var(--serifa); color: var(--tinta); }
@@ -120,7 +140,7 @@
 .ficha-filme { display: flex; flex-direction: column; }
 .ficha-filme .rotulo { font: 600 11px var(--sans); letter-spacing: 0.13em; text-transform: uppercase; color: var(--tinta3); }
 .ficha-filme-corpo { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 22px; margin-top: 14px; }
-.ficha-filme-capa { position: relative; align-self: start; aspect-ratio: 2 / 3; border-radius: 10px; overflow: hidden; background: var(--neutro); box-shadow: var(--sombra-folha); }
+.ficha-filme-capa { position: relative; align-self: start; width: 100%; aspect-ratio: 2 / 3; border-radius: 10px; overflow: hidden; background: var(--neutro); box-shadow: var(--sombra-folha); }
 .ficha-filme h2 { margin: 0 0 4px; font: 400 30px/1.15 var(--serifa); letter-spacing: -0.01em; color: var(--tinta); overflow-wrap: anywhere; }
 /* #304: o ano discreto, logo depois da última palavra do título (nunca sozinho na quebra do meio dele) */
 .ficha-filme-ano { margin-left: 10px; font: 500 16.5px/1 var(--sans); color: var(--tinta3); white-space: nowrap; }

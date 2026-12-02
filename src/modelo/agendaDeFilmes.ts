@@ -44,15 +44,19 @@ export interface FilmeNaAgenda {
   exibicao: ExibicaoDoFilme;
 }
 
-export type FormaDaAgenda = 'data' | 'sessao';
-export const FORMAS_DA_AGENDA: readonly FormaDaAgenda[] = ['data', 'sessao'];
+/** As formas de ver: por data, por sessão e o banco de filmes inteiro (#420, em grade por pasta). */
+export type FormaDaAgenda = 'data' | 'sessao' | 'banco';
+export const FORMAS_DA_AGENDA: readonly FormaDaAgenda[] = ['data', 'sessao', 'banco'];
 /** A preferência da pessoa (#101): a forma de ver a agenda de filmes. */
 export const CHAVE_DA_AGENDA_DE_FILMES = 'filmes.agenda';
 /** Sem escolha, por data de exibição. */
-export const formaDaAgenda = (preferencias: Record<string, unknown>): FormaDaAgenda => (preferencias[CHAVE_DA_AGENDA_DE_FILMES] === 'sessao' ? 'sessao' : 'data');
+export const formaDaAgenda = (preferencias: Record<string, unknown>): FormaDaAgenda => {
+  const v = preferencias[CHAVE_DA_AGENDA_DE_FILMES];
+  return FORMAS_DA_AGENDA.includes(v as FormaDaAgenda) ? (v as FormaDaAgenda) : 'data';
+};
 /** O motivo de recusar o valor da preferência, ou null quando ele vale. */
 export const recusaDaFormaDaAgenda = (valor: unknown): string | null =>
-  FORMAS_DA_AGENDA.includes(valor as FormaDaAgenda) ? null : 'Forma da agenda de filmes desconhecida: escolha por data ou por sessão.';
+  FORMAS_DA_AGENDA.includes(valor as FormaDaAgenda) ? null : 'Forma da agenda de filmes desconhecida: escolha por data, por sessão ou o banco.';
 
 /** O nome da faixa da exibição sem sessão. */
 export const SEM_SESSAO = 'Sem sessão';
@@ -110,7 +114,7 @@ export function semanaDosFilmes(filmes: readonly FilmeDaAgenda[], hoje: string, 
 
 /** O texto do jeito de buscar: sem acento, sem caixa, a pontuação vira espaço. Sem importar nada: o servidor lê este
     módulo direto pelo node (servidor/app.mjs). */
-const paraBuscar = (s: string) =>
+export const paraBuscar = (s: string) =>
   s
     .normalize('NFD')
     .replace(/\p{M}/gu, '')

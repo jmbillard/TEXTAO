@@ -97,7 +97,7 @@ import { diasQueSupervisiona, rodizioDoPedido, trocaDoPedido } from '../src/mode
 import { ilhasOcupadas } from '../src/modelo/ilhas.ts';
 import { conferirTurnos, turnosArrumados, turnosDaConfiguracao, turnosDoDia } from '../src/modelo/turnos.ts';
 import { CABECALHO_DA_CHAVE, criarPadeiros } from './padeiros.mjs';
-import { DIAS_ANTES, DIAS_ANTES_DA_AGENDA, DIAS_DEPOIS, agendaDeFilmes, diaEmBrasilia, filmesRecentes, horaDeBrasilia, somarDias } from './filmes-recentes.mjs';
+import { DIAS_ANTES, DIAS_ANTES_DA_AGENDA, DIAS_DEPOIS, agendaDeFilmes, bancoDeFilmes, diaEmBrasilia, filmesRecentes, horaDeBrasilia, somarDias } from './filmes-recentes.mjs';
 import { DIAS_DO_TRELLO, criarIndiceDoBuscar, dasAtracoes, doTrello, montarIndice } from './indice-do-buscar.mjs';
 import { criarProjetoDoPadeiro } from './projeto-do-padeiro.mjs';
 import { criarCaminhosDaArte } from './caminhos-da-arte.mjs';
@@ -6206,14 +6206,15 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       }
     }
     if (caminho === '/api/filmes/espelho-no-teable') return rotaDoEspelhoDosFilmes(req, res, eu);
-    if (caminho === '/api/filmes/agenda' && req.method === 'GET') {
+    if ((caminho === '/api/filmes/agenda' || caminho === '/api/filmes/banco') && req.method === 'GET') {
       // a agenda de filmes da aba Filmes (#169): a leitura dos filmes recentes do Padeiro (#142), com todas as exibições
       // de cada filme, o pôster pelo caminho com login e a Produção do card da exibição. Nada do Trello. Com o Postgres
-      // do Teable fora (ou sem as tabelas), 503
+      // do Teable fora (ou sem as tabelas), 503. O banco de filmes (#420) é a mesma leitura com o cadastro inteiro
+      const doBanco = caminho === '/api/filmes/banco';
       const hoje = diaEmBrasilia(new Date());
       let linhas;
       try {
-        linhas = await trello.linhasDosFilmesRecentes?.(somarDias(hoje, -DIAS_ANTES_DA_AGENDA), somarDias(hoje, DIAS_DEPOIS));
+        linhas = await trello.linhasDosFilmesRecentes?.(somarDias(hoje, -DIAS_ANTES_DA_AGENDA), somarDias(hoje, DIAS_DEPOIS), { todosOsFilmes: doBanco });
       } catch (e) {
         console.warn(`[filmes] não li a agenda de filmes: ${e instanceof Error ? e.message : e}`);
         return json(res, 503, { erro: 'O PROMeiro não conseguiu ler os filmes agora.' });
@@ -6224,7 +6225,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         const p = producoes.doAviso({ card });
         return p ? { id: p.id, etapa: p.etapa, designers: p.designers } : null;
       };
-      return json(res, 200, { hoje, filmes: agendaDeFilmes({ ...(await comAsPastasGravadas(linhas)), hoje, poster, producao }) });
+      return json(res, 200, { hoje, filmes: (doBanco ? bancoDeFilmes : agendaDeFilmes)({ ...(await comAsPastasGravadas(linhas)), hoje, poster, producao }) });
     }
     if (caminho === '/api/filmes' && req.method === 'GET') {
       // os filmes dos próximos dias, com o andamento do card (a mesma produção da arte das claquetes)

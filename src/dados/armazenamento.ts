@@ -1209,6 +1209,9 @@ export const lembrarFormaDaAgendaDeFilmes = (forma: FormaDaAgenda): Promise<bool
 
 /** A agenda de filmes (#169): os filmes com exibição perto de hoje, com todas as exibições, o pôster e a Produção. */
 export const lerAgendaDeFilmes = () => pedir<AgendaDeFilmes>('/api/filmes/agenda');
+/** O banco de filmes (#420): o cadastro inteiro, no mesmo formato da agenda (o filme sem exibição perto de hoje vem sem
+    exibições), para a grade por pasta. */
+export const lerBancoDeFilmes = () => pedir<AgendaDeFilmes>('/api/filmes/banco');
 
 /* Editar o filme pela ficha (#216): o filme do cadastro com o histórico, o cadastro inteiro (a busca do filme da
    exibição), a mudança do título, do ano e do título original, a troca do pôster (e o desfazer) e o filme da exibição. */

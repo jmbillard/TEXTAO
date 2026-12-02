@@ -537,6 +537,16 @@ mora o cadastro dos filmes; o pôster vai também para a cópia do PROMeiro; cad
 **histórico do filme**, com quem mudou e quando.
 _Evitar_: grade (a grade é a programação da emissora; a agenda é o recorte dela que a arte acompanha)
 
+**Banco de filmes**:
+O cadastro dos filmes inteiro, na tela: a terceira forma de ver da agenda de filmes ("por data · por sessão · banco",
+#420), também lembrada por pessoa. Os filmes ficam numa grade compacta, agrupados pela **pasta do caminho gravado** do
+filme (a pasta da letra, `…\_{letra}_\…`, do Projeto ou do Output; ADR 0011), não por uma letra recalculada do título:
+o filme fica onde o arquivo está. A pasta `#` aparece como **0–9**, e o filme sem caminho (ou com um caminho sem a pasta
+da letra) fica em **Sem pasta**, no fim. Dentro da pasta, a ordem é pelo título sem o artigo, como a letra da pasta.
+Cada pasta recolhe. A lupa busca no banco inteiro (o título, o ano e a sessão), e o clique abre a mesma ficha da agenda,
+com as exibições de perto de hoje (as que a agenda lê).
+_Evitar_: acervo (o acervo é o das artes entregues), tabela dos filmes (a do PROMeiro guarda só as pastas gravadas)
+
 ## Produção e acervo
 
 **Card**:
