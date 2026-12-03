@@ -61,6 +61,7 @@ export function criarProducoesLocais(db, { agora = () => new Date() } = {}) {
        FROM producoes p WHERE p.card_de_filme = 0 AND p.entrada_em >= ? AND ${CONTA} ORDER BY p.entrada_em DESC, p.criada_em DESC LIMIT 5000`,
     ),
     deHoje: db.prepare(`SELECT p.claquete FROM producoes p WHERE p.card_de_filme = 0 AND p.entrada_em >= ? AND ${CONTA}`),
+    deHojeComCard: db.prepare(`SELECT p.id, p.claquete, p.card_id FROM producoes p WHERE p.card_de_filme = 0 AND p.entrada_em >= ? AND p.card_id IS NOT NULL AND p.card_id <> '' AND ${CONTA} ORDER BY p.entrada_em, p.criada_em`),
     doPeriodo: db.prepare(
       `SELECT p.* FROM producoes p WHERE p.entrada_em >= ? AND p.card_id IS NOT NULL AND p.card_id <> '' AND ${CONTA} ORDER BY p.entrada_em DESC, p.criada_em DESC`,
     ),
@@ -116,6 +117,15 @@ export function criarProducoesLocais(db, { agora = () => new Date() } = {}) {
   /** "Já entrou hoje" (`jaEntrouHoje` do Teable): uma Produção da claquete com a entrada de hoje (Brasília) em diante. */
   const jaEntrouHoje = (claquete) => q.deHoje.all(comecoDeHojeEmSaoPaulo(agora())).some((l) => mesmaClaquete(l.claquete, claquete));
 
+  /**
+   * #433: a Produção com card desta claquete que entrou de hoje em diante (a mais antiga): a que o "duplicado" do
+   * Trello encontrou. A aprovação liga o roteiro a ela, em vez de fazer nascer outra. @returns { id, card } ou null
+   */
+  const deHojeComCard = (claquete) => {
+    const l = q.deHojeComCard.all(comecoDeHojeEmSaoPaulo(agora())).find((x) => mesmaClaquete(x.claquete, claquete));
+    return l ? { id: String(l.id), card: String(l.card_id) } : null;
+  };
+
   /** A Produção como a linha da produção da arte que as Duplicadas leem (src/modelo/duplicadas.ts, LinhaDaProducao). */
   function linhaDa(p) {
     const etapa = p.etapa === 'arquivada' ? (q.antesDeArquivar.get(p.id)?.antes ?? '') : p.etapa;
@@ -151,5 +161,5 @@ export function criarProducoesLocais(db, { agora = () => new Date() } = {}) {
     return q.dosCards.all(JSON.stringify(cards)).filter((p) => !ignorarCard({ claquete: p.claquete })).map(linhaDa);
   }
 
-  return { vazia: () => Number(q.total.get().n) === 0, naProducao, jaEntrouHoje, doPeriodo, dosCards };
+  return { vazia: () => Number(q.total.get().n) === 0, naProducao, jaEntrouHoje, deHojeComCard, doPeriodo, dosCards };
 }

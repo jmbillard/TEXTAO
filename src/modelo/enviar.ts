@@ -136,6 +136,27 @@ const diaEMes = (iso: string) => {
 const hojeIso = (hoje: Date) => `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}-${String(hoje.getDate()).padStart(2, '0')}`;
 
 /**
+ * #433: sem a atração, o nome da claquete é o título, e o título costuma já dizer o dia ("Show da Tarde 3/12"): a data
+ * dele sai do nome antes de juntar o dia, para a claquete não a repetir ("SHOW DA TARDE 3/12 3/12"). Quando o título e
+ * a exibição dizem o mesmo dia, vale o trecho como o título o escreveu (o período "18 A 25/11" fica inteiro); quando a
+ * exibição escolhida é outra, vale a escolhida. A data é lida pela regra de sempre (`lerDataDaClaquete`).
+ * @returns [o nome sem a data, o dia]
+ */
+function nomeEDiaDoTitulo(titulo: string, data: string): [string, string] {
+  const nome = comoNaClaquete(titulo).slice(0, 40);
+  const dia = diaEMes(data);
+  const lida = lerDataDaClaquete(nome);
+  if (!lida || !dia) return [nome, dia];
+  const semAData = `${nome.slice(0, lida.inicio)} ${nome.slice(lida.fim)}`
+    .replace(/\s+/g, ' ')
+    .replace(/ ([,;:.])/g, '$1')
+    .replace(/^[\s,;:.·–-]+|[\s,;:·–-]+$/g, '');
+  // a data simples vai no padrão ("03/12" → "3/12"); o período e a versão ("18 A 25/11", "5/12-2"), como o título diz
+  const doTitulo = dia === `${lida.dia}/${lida.mes}` && !/^\d{1,2}\/\d{1,2}$/.test(lida.comBarra);
+  return [semAData, doTitulo ? lida.comBarra : dia];
+}
+
+/**
  * A claquete proposta no Enviar. A atração é a da meta (a que o redator já escolheu) ou a que a lista de atrações
  * reconhece no título; a data é a da meta ou a do título; as versões são as lidas nas artes. A claquete é a key da
  * atração (ou o nome dela) e o dia, no padrão da casa, com o código das versões quando as artes dizem alguma. No
@@ -150,8 +171,8 @@ export function propostaDaClaquete({ meta, doc, hoje = new Date(), programa, dat
   // o reenvio é a mesma chamada: a claquete do envio anterior, a menos que a atração ou a data tenham mudado
   const anterior = (meta.claquete ?? '').trim();
   if (anterior && atracao === (meta.programa ?? '') && data === (meta.dataExibicao ?? '')) return { claquete: anterior, programa: atracao, dataExibicao: data, versoes: versoesDoRoteiro(artes, anterior, hojeIso(hoje)) };
-  const nome = atracao ? keyDaAtracao(atracao) || comoNaClaquete(atracao) : comoNaClaquete(titulo).slice(0, 40);
-  const base = claquetePadrao([nome, diaEMes(data)].filter(Boolean).join(' '));
+  const [nome, dia] = atracao ? [keyDaAtracao(atracao) || comoNaClaquete(atracao), diaEMes(data)] : nomeEDiaDoTitulo(titulo, data);
+  const base = claquetePadrao([nome, dia].filter(Boolean).join(' '));
   const versoes = versoesDoRoteiro(artes, base, hojeIso(hoje));
   const codigo = versoes.map((v) => v.codigo).join('');
   return { claquete: codigo && base ? claqueteComAsVersoes(base, codigo) : base, programa: atracao, dataExibicao: data, versoes };

@@ -51,14 +51,14 @@ import { RecusaDoFilme, criarEdicaoDoFilme, criarHistoricoDosFilmes } from './ed
 import { LIMITE_DO_LOTE, POSTERES_POR_LOTE, ROTA_DOS_POSTERES, conferirPosteres, receberPosteres } from './posteres-da-previa.mjs';
 import { criarMudancas } from './mudancas.mjs';
 import { criarAprovacao } from './aprovacao-do-roteiro.mjs';
-import { ehAcaoDaAprovacao, motivoLimpo, paraAprovar, podeNaAprovacao, vaiParaAFila } from '../src/modelo/aprovacao.ts';
+import { ehAcaoDaAprovacao, faltaParaMandar, motivoDaFalta, motivoLimpo, paraAprovar, podeNaAprovacao, vaiParaAFila } from '../src/modelo/aprovacao.ts';
 import { RECUPERACAO, ROTA_DO_AVISO, acoesDesde, assinaturaConfere, avisoLigado, estadoDoAviso, enderecoDoAviso, faltasDoAviso, garantirWebhook, lerCorpoDoAviso, listasDoQuadro, quadroDoAviso, segredoDoAviso } from './aviso-do-trello.mjs';
 import { eventosDoAviso, leituraDoAviso } from '../src/modelo/avisoDoTrello.ts';
 import { membroDoTokenDaConfiguracao } from '../src/modelo/autoriaDoTrello.ts';
 import { ehSessaoDaTarde } from './exibicao.mjs';
 // a chave da claquete é a do navegador (a mesma da "versão nova" na fila): o módulo é lido pelo Node sem os tipos
 import { chaveDaClaquete, registrarVocabulario } from '../src/modelo/vocabularios.ts';
-import { MARCA_TODAS, pracaDaSigla, pracaPadrao, pracasDaConfiguracao, pracasDoTrello, pracasParaONavegador, pracasRegistradas, semPracaNoComeco, semPracaNoFim } from '../src/modelo/pracas.ts';
+import { MARCA_TODAS, pracaDaSigla, pracaPadrao, pracasDaConfiguracao, pracasDoTrello, pracasParaONavegador, pracasRegistradas, semPracaNoComeco, semPracaNoFim, siglasDasPracas } from '../src/modelo/pracas.ts';
 import { acertarNArtesUmaVez, artesComOEstado, artesParaOCardDoTexto, contarArtes, espalhadasDoTexto, foraDoCardDoTexto, fogoNoNivel, itensDoTexto, semAsIguais, textoDaVersao, textoDoRoteiro, versoesLidas } from './artes.mjs';
 import { completarAsPracasSemOpcao, conferirSecaoPracas, criarOpcoesDasNovas, lerOQuadro, lerQuadro, lerSecaoPracas, mudancasDaSecao, pracasSalvas, secaoDoPedido } from './configuracao-pracas.mjs';
 import { criarPessoas } from './configuracao-pessoas.mjs';
@@ -3300,7 +3300,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * A aprovação do roteiro: GET …/roteiros-escritos/<id>/aprovacao → { aprovacao, passos, podeAprovar }; POST
    * { acao: 'mandar' | 'aprovar' | 'reprovar', motivo? }. Manda quem escreve o roteiro (qualquer redator dele); aprova e
    * reprova quem tem "aprovar roteiro". Reprovar aceita um motivo, e nada é obrigatório: os comentários presos ao texto
-   * são os de sempre (#192). Neste ticket, aprovar só muda o estado (o nascimento da Produção é o #426).
+   * são os de sempre (#192). Aprovar faz a Produção nascer (#426).
+   * #433: mandar pede o título e a praça (sem um deles, 409 com o motivo e `falta`); a primeira aprovação pede a praça
+   * (a do roteiro ou a que o aprovador trocou, em `conferida.praca`); a reaprovação (o texto mudou depois de aprovado)
+   * pede `liberada`, a resposta de "já foi liberada para exibição?" (não: V2; sim: a letra B), e não muda a praça.
    */
   async function rotaDaAprovacao(req, res, eu, id) {
     if (!ID_VALIDO.test(id)) return json(res, 400, { erro: 'Identificador inválido.' });
@@ -3315,13 +3318,35 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (!ehAcaoDaAprovacao(acao)) return json(res, 400, { erro: 'Diga o que fazer: mandar, aprovar ou reprovar.' });
     if (!podeNaAprovacao(acao, { escreve: editar, aprova })) return json(res, 403, { erro: acao === 'mandar' ? 'Só quem escreve o roteiro o manda para aprovação.' : 'Só quem tem a permissão de aprovar roteiro aprova e reprova.' });
     const doc = JSON.parse(linha.doc);
-    if (acao === 'mandar' && emBranco(JSON.parse(linha.meta), doc)) return json(res, 409, { erro: 'O roteiro está em branco: escreva antes de mandar para aprovação.' });
+    const meta = JSON.parse(linha.meta);
+    if (acao === 'mandar' && emBranco(meta, doc)) return json(res, 409, { erro: 'O roteiro está em branco: escreva antes de mandar para aprovação.' });
+    const siglas = siglasDasPracas(pracas);
+    if (acao === 'mandar') {
+      // #433: o título e a praça como estão agora (na sala aberta, o que ela diz: o título e a praça andam por ela)
+      const sala = salas.get(id);
+      const falta = faltaParaMandar(sala && salaPreenchida(sala.doc) ? { ...meta, ...sala.doc.getMap('meta').toJSON() } : meta, siglas);
+      if (falta.length) return json(res, 409, { erro: motivoDaFalta(falta), falta, aprovacao: aprovacao.deUm(id) });
+    }
+    let conferida = corpo.conferida && typeof corpo.conferida === 'object' ? { ...corpo.conferida } : null;
+    const reaprovacao = acao === 'aprovar' && !!q.fotosDoEscrito.get(id);
+    if (acao === 'aprovar' && aprovacao.deUm(id)?.estado === 'em-aprovacao') {
+      // #433: a praça que o aprovador trocou só vale se for uma das registradas, e só até a primeira aprovação (a
+      // Produção nasce na Entrada dela e fica lá)
+      const trocada = typeof conferida?.praca === 'string' ? pracaDaSigla(pracasDoTrello(pracas), conferida.praca.trim())?.sigla : undefined;
+      if (conferida) delete conferida.praca;
+      if (reaprovacao) {
+        if (typeof corpo.liberada !== 'boolean') return json(res, 400, { erro: 'Responda se a chamada já foi liberada para exibição.', aprovacao: aprovacao.deUm(id) });
+      } else {
+        if (trocada) conferida = { ...conferida, praca: trocada };
+        if (!trocada && faltaParaMandar({ titulo: 'x', praca: meta.praca }, siglas).length) return json(res, 409, { erro: 'Falta a praça: escolha a praça do roteiro antes de aprovar.', falta: ['praca'], aprovacao: aprovacao.deUm(id) });
+      }
+    }
     const feito = aprovacao.agir(id, acao, eu, { doc, motivo: motivoLimpo(corpo.motivo) });
     if ('erro' in feito) return json(res, 409, { erro: feito.erro, aprovacao: aprovacao.deUm(id) });
     console.log(`[aprovação] ${eu.email} ${acao === 'mandar' ? 'mandou para aprovação' : acao === 'aprovar' ? 'aprovou' : 'reprovou'} o roteiro ${id}`);
     if (acao !== 'aprovar') return json(res, 200, { aprovacao: feito.aprovacao, podeAprovar: aprova });
     // #426: aprovado, a Produção nasce (e o roteiro vai para a fila). O que falhar não desfaz a aprovação: fica o aviso
-    const nasceu = await nascerNaAprovacao(id, eu, corpo.conferida && typeof corpo.conferida === 'object' ? corpo.conferida : null);
+    const nasceu = await nascerNaAprovacao(id, eu, conferida, reaprovacao ? corpo.liberada : undefined);
     return json(res, 200, { aprovacao: feito.aprovacao, podeAprovar: aprova, ...('erro' in nasceu ? { aviso: `A Produção não nasceu: ${nasceu.erro}` } : nasceu) });
   }
 
@@ -3333,10 +3358,15 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * Produção nasce só no PROMeiro, sem card, sem erro; o aviso só quando o Trello está ligado e falhou. A reaprovação
    * (o texto mudou depois de aprovado) troca a cópia pela versão nova, que fica com a Produção que já existe: nenhuma
    * outra nasce, e o card fica onde está. Nunca lança.
+   * #433: a reaprovação leva a resposta de "já foi liberada para exibição?" (`liberada`): não, a versão seguinte (V2);
+   * sim, a letra seguinte (B), a regra do Enviar. E o Trello que responde "duplicado" (a claquete já entrou hoje por
+   * outro caminho): o roteiro se liga à Produção do card que já existe, e nenhuma outra nasce; sem essa Produção no
+   * PROMeiro, nasce sem card, com o aviso.
    * @param conferida o que o navegador conferiu (a claquete, a atração, a data, o editor, a praça), opcional
-   * @returns { producao: { id, nova }, fila: id da cópia, aviso? } ou { erro }
+   * @param liberada a resposta da liberação, na reaprovação
+   * @returns { producao: { id, nova, ligada? }, fila: id da cópia, aviso? } ou { erro }
    */
-  async function nascerNaAprovacao(id, eu, conferida = null) {
+  async function nascerNaAprovacao(id, eu, conferida = null, liberada = undefined) {
     const quem = { email: eu.email, nome: eu.nome || eu.email };
     try {
       const linha = q.um.get(id);
@@ -3344,8 +3374,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (voc) registrarVocabulario(voc);
       const corpo = envioDaAprovacao({ meta: JSON.parse(linha.meta), doc: JSON.parse(linha.doc), conferida });
       const reenvio = !!q.fotosDoEscrito.get(id);
-      // a versão nova do aprovado é a mesma chamada: a versão seguinte (V2), não a letra (flag do #426)
-      const feito = await gravarOEnvio(id, eu, { ...corpo, ...(reenvio ? { liberada: false } : {}) });
+      // #433: a versão nova do aprovado segue a resposta de "já foi liberada para exibição?": V2 (não) ou a letra B (sim)
+      const feito = await gravarOEnvio(id, eu, { ...corpo, ...(reenvio ? { liberada: liberada === true } : {}) });
       if (feito.status !== 201) return { erro: feito.corpo.erro };
       const copia = feito.corpo.copia.id;
       avisarAsTelas();
@@ -3364,7 +3394,21 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         try {
           const base = env.PROMEIRO_URL ? env.PROMEIRO_URL.replace(/\/+$/, '') : '';
           const r = await trello.enviar({ meta, doc, artes: artesParaOCardDoTexto(meta, doc), texto: textoDoRoteiro(meta, doc), original: null, endereco: base ? `${base}/#/r/${id}` : '', roteiro: copia });
-          if (!r.card?.id || r.duplicado) throw new Error(r.duplicado ? 'a claquete já entrou hoje pelo upload antigo' : 'o Trello não devolveu o card');
+          // #433: "duplicado" (a claquete já entrou hoje por outro caminho): o card que já existe é o da Produção de hoje
+          const jaExiste = r.duplicado ? producoesLocais.deHojeComCard(String(meta.claquete)) : null;
+          if (r.duplicado && !jaExiste) throw new Error('a claquete já entrou hoje no Trello por outro caminho, e o PROMeiro não achou o card dela');
+          if (jaExiste) {
+            q.marcarEnvio.run(copia, ENVIO_HERDADO, jaExiste.card, `https://trello.com/c/${jaExiste.card}`, null, JSON.stringify(r.avisos ?? []), new Date().toISOString(), eu.email, eu.nome);
+            // a Produção sem roteiro fica com este; a que já tem o dela continua com ele (a cópia fica com o card)
+            producoes.ligarORoteiroDoCard(jaExiste.card);
+            // o card e as artes dele ficam como estão (o Trello ganha): a revisão leva o que mudar, como em toda ligação
+            producoes.anotarAAprovacao(jaExiste.id, 'aprovou', quem);
+            avisarAsTelas();
+            avisarFila('alterado', copia, eu);
+            console.log(`[aprovação] ${meta.claquete} já estava no Trello: o roteiro ${id} ficou ligado ao card que já existe`);
+            return { producao: { id: jaExiste.id, nova: false, ligada: true }, fila: copia };
+          }
+          if (!r.card?.id) throw new Error('o Trello não devolveu o card');
           q.marcarEnvio.run(copia, ENVIO_HERDADO, r.card.id, r.card.url ?? null, null, JSON.stringify(r.avisos ?? []), new Date().toISOString(), eu.email, eu.nome);
           if (r.card.nome && r.card.lista) producaoDoEnvio(r.card, r.praca);
           producoes.ligarORoteiroDoCard(r.card.id);

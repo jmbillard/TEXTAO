@@ -636,6 +636,26 @@ function CampoSelo({ selo, semente, mudar }: { selo: string; semente: string; mu
   );
 }
 
+/**
+ * O seletor de praça (#343, #433), um só: a praça escolhida na pílula e as outras no balão (o `EscolhaNoBalao`), com as
+ * praças registradas. Sem `escolher`, ou com `travada` (o porquê de ela não mudar, dito no rótulo), só mostra.
+ */
+export function SeletorDePraca({ valor, escolher, travada, className = '' }: { valor: string; escolher?: (praca: string) => void; travada?: string; className?: string }) {
+  return (
+    <EscolhaNoBalao
+      className={className}
+      valor={valor}
+      opcoes={siglasDasPracas(pracasRegistradas()).map((p) => ({ id: p, nome: p }))}
+      escolher={(p) => escolher?.(p)}
+      rotulo={travada ? `Praça · ${travada}` : 'Praça'}
+      titulo="Praça"
+      vazio="praça?"
+      disabled={!escolher || !!travada}
+      largura={160}
+    />
+  );
+}
+
 type DadosClaquete = Pick<Meta, 'claquete' | 'redator' | 'editor' | 'dataExibicao'> & Partial<Pick<Meta, 'dataAConfirmar' | 'programa' | 'praca' | 'locutor' | 'selo' | 'duracaoAlvoSeg' | 'duracaoModo'>>;
 
 /** A claquete da chamada: nome, equipe e exibição. Com `mudar`, os campos são editáveis. */
@@ -798,18 +818,8 @@ export function Claquete({ dados, mudar, comAtracao = false, cadastrarAtracao, b
                 {ligando && balaoLigar?.(() => setLigando(false))}
               </span>
             )}
-            {/* a praça no seletor compacto (#343): a escolhida na pílula, as outras no balão (o `EscolhaNoBalao`) */}
-            <EscolhaNoBalao
-              className="praca-c"
-              valor={dados.praca ?? ''}
-              opcoes={siglasDasPracas(pracasRegistradas()).map((p) => ({ id: p, nome: p }))}
-              escolher={(p) => mudar?.({ praca: p })}
-              rotulo={pracaTravada ? `Praça · ${pracaTravada}` : 'Praça'}
-              titulo="Praça"
-              vazio="praça?"
-              disabled={!mudar || !!pracaTravada}
-              largura={160}
-            />
+            {/* a praça no seletor compacto (#343), a mesma peça da folha de escrita (#433) */}
+            <SeletorDePraca className="praca-c" valor={dados.praca ?? ''} escolher={mudar ? (p) => mudar({ praca: p }) : undefined} travada={pracaTravada} />
           </span>
         </div>
       )}
