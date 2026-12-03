@@ -91,12 +91,12 @@ async function main() {
     await p.reload();
     await p.waitForSelector('.secao-trello .sanfona', { timeout: 15000 });
     await p.waitForTimeout(1200);
-    // o dia do começo conta o card, e o do fim não (a Conta do seletor); #413: o dia que vem está aberto, com a claquete
+    // o dia do começo conta o card, e o do fim não (a Conta do seletor); #455: a coluna do dia que vem, com a claquete
     // e o "até"
     const conta = (dia) => p.evaluate((d) => document.querySelector(`.secao-trello .sanfona-celula[data-dia="${d}"] .prod-conta`)?.textContent.trim() ?? '', dia);
     conferir((await conta(isoLocal(sabado))) === '1', `a Agenda conta a claquete no dia ${isoLocal(sabado)}`);
     conferir(!['1'].includes(await conta(isoLocal(domingo))), `e não no dia ${isoLocal(domingo)}`);
-    const aberto = p.locator(`.secao-trello .sanfona-dia.aberto[data-coluna-dia="${isoLocal(sabado)}"] .agenda-dia-aberto`).first();
+    const aberto = p.locator(`.secao-trello [data-coluna-dia="${isoLocal(sabado)}"] .agenda-dia-aberto`).first();
     await aberto.waitFor({ timeout: 5000 });
     await p.waitForTimeout(600);
     const noDia = (await aberto.innerText()).replace(/\s+/g, ' ');

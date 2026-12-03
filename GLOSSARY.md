@@ -1535,9 +1535,10 @@ escolhido largo e os outros fechados, com o resumo deles. No computador (a parti
 leva a data e a **Conta**, e o mouse parado sobre um dia fechado faz a **espiada** (o dia abre tracejado, sem fixar);
 no tablet (701 a 1239 px), o **seletor** (uma célula por dia) fica preso no alto, cada célula em cima da coluna do seu
 dia; no celular (até 700 px), o seletor e só o dia escolhido. A data e a contagem de cada dia aparecem num lugar só.
-Na **forma empilhada** (#413, a Agenda da Fila), os dias ficam um embaixo do outro, cada um na largura toda, e abrem e
-fecham no lugar (fechado, a linha com o nome e a **Conta**); nada muda de largura, e escolher um dia no seletor rola
-até ele e o abre. A Pauta continua lado a lado.
+Na **forma em colunas** (#455, a Agenda da Fila; desfaz a forma empilhada do #413), no tablet e no computador, cada
+dia do seletor tem a sua coluna logo abaixo, as 7 da mesma largura e todas abertas; a célula do seletor é o cabeçalho
+da coluna, hoje (o de Brasília) fica marcado nela, e cada coluna rola sozinha. Nada muda de largura (sem a espiada).
+No celular, o seletor e só o dia escolhido. A Pauta continua lado a lado.
 _Evitar_: régua (era o nome no protótipo), abas dos dias, fita
 
 **Designers do dia**:

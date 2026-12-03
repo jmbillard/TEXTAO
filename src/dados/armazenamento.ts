@@ -1186,12 +1186,6 @@ export const tamanhosDasColunas = (): TamanhosDasColunas => tamanhosDe(preferenc
 /** A pessoa girou o tamanho dos cards de uma coluna: vale na hora, em todas as praças, e o servidor guarda, por pessoa. */
 export const lembrarOsTamanhos = (tamanhos: TamanhosDasColunas): Promise<boolean> => guardarPreferencia(CHAVE_DOS_TAMANHOS, { ...tamanhos });
 
-/** Os dias da Agenda que a pessoa abriu ou fechou (#413); sem escolha, cada um como começa. */
-export const diasDaAgendaLembrados = (): Record<string, boolean> => diasDaAgendaDe(preferencias());
-
-/** A pessoa abriu ou fechou um dia da Agenda: como as divisórias, vale na hora e o servidor guarda, por pessoa. */
-export const lembrarOsDiasDaAgenda = (dias: Readonly<Record<string, boolean>>): Promise<boolean> => guardarPreferencia(CHAVE_DOS_DIAS_DA_AGENDA, { ...dias });
-
 /** A campanha que filtra a tela de produções (#179); sem escolha, nenhuma. */
 export const campanhaDoFiltro = (): CampanhaDoCard | null => filtroDe(preferencias());
 
@@ -1584,7 +1578,6 @@ import type { DeOndeRepetir } from '../modelo/repetir';
 import type { HorarioDoCartao } from '../modelo/horariosDoCartao';
 import type { Ilha } from '../modelo/ilhas';
 import type { AplicacaoDaCorrecao, Desfeitas, GrupoDaPauta, JuncaoDeAtracoes, PaginaDaCorrecao, PaginaDasAtracoes, PaginaDoRegistro } from '../modelo/correcaoDeGrafia';
-import { CHAVE_DOS_DIAS_DA_AGENDA, diasDaAgendaDe } from '../modelo/agendaNaSanfona';
 import { CHAVE_DA_ORDEM, CHAVE_DOS_TAMANHOS, CHAVE_DO_FILTRO, CHAVE_DOS_DIAS, CHAVE_DOS_RECOLHIDOS, tamanhosDe, diasDe, filtroDe, ordemDe, recolhidosDe, type TamanhosDasColunas, type CardDaProducao, type TelaDeProducoes } from '../modelo/producoesPorPraca';
 import type { CampanhaDoCard, CampanhaNaLista, ContagensDaCampanha } from '../modelo/campanhas';
 import { CHAVE_DOS_FILTROS, filtrosDe, type FiltrosDasProducoes } from '../modelo/filmesEVts';

@@ -7440,7 +7440,7 @@ async function asFotosDo283(navegador, url, db, api, chamadasAoTrello, app) {
           }
           await ctx.close();
         }
-        // o card resumido da agenda da fila: o mesmo pôster ao lado da claquete. #437: o "hoje" da Agenda é o de
+        // o card da agenda da fila (#455: o completo, direto): o mesmo pôster ao lado da claquete. #437: o "hoje" da Agenda é o de
         // Brasília em qualquer fuso (antes, #411, era o do aparelho: das 21h à meia-noite de Brasília, no fuso do
         // servidor de teste, o dia da sessão já era "passado" e começava fechado, #413). O navegador abre num fuso em
         // que agora é outro dia, e o dia da sessão (hojeIso, o de Brasília) tem que estar aberto
@@ -7454,13 +7454,14 @@ async function asFotosDo283(navegador, url, db, api, chamadasAoTrello, app) {
           const abrirCard = p.locator('.secao-trello .sanfona [data-card="f283rot"] .card-semana-abrir');
           await abrirCard.scrollIntoViewIfNeeded();
           await abrirCard.click();
-          const resumo = p.locator('.card-aberto .cr');
-          await resumo.waitFor({ timeout: 8000 });
+          // #455: o card da Agenda com a Produção abre direto o card completo (sem o resumido)
+          const resumo = p.locator('.card-aberto');
+          await resumo.locator('.cu-colunas').waitFor({ timeout: 8000 });
           await p.waitForLoadState('networkidle');
           await p.locator('.card-aberto').evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => null))));
           if (!ANTES) await resumo.locator('.cu-com-poster .prod-poster').waitFor();
           await p.waitForFunction(() => [...document.querySelectorAll('.card-aberto .prod-poster')].every((i) => i.complete));
-          conferirAlinhado(await alinhamento(resumo.locator('.cu-cabeca'), '.cu-titulo-h'), `${funcao}, ${nome}: o card resumido`);
+          conferirAlinhado(await alinhamento(resumo.locator('.cu-cabeca').first(), '.cu-titulo-h'), `${funcao}, ${nome}: o card da Agenda, completo`);
           if (PASTA) await capturarOCardEm(p, join(PASTA, `${funcao}-card-resumido-${nome}.png`));
           await ctx.close();
         }
