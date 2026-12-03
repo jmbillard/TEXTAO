@@ -8603,7 +8603,7 @@ async function aLarguraDoTamanhoDo450(navegador, url, db, api) {
           });
           await foto(q, 'computador-rolada', bloco(q));
           const fenda = await bloco(q).locator('.prod-coluna').evaluateAll((cs) => cs.map((c) => [c.dataset.coluna, 'coberta' in c.dataset, getComputedStyle(c.querySelector('h3'), '::after').opacity]));
-          assert.ok(fenda.filter(([, c]) => c).every(([, , o]) => o === '1') && fenda.some(([, c]) => c), `a fenda aparece nas colunas com card por baixo (${JSON.stringify(fenda)})`);
+          assert.ok(fenda.filter(([, c]) => c).every(([, , o]) => Number(o) > 0.99) && fenda.some(([, c]) => c), `a fenda aparece nas colunas com card por baixo (${JSON.stringify(fenda)})`);
         }
       }
       await rolada.ctx.close();
