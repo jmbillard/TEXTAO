@@ -7403,9 +7403,11 @@ async function asFotosDo283(navegador, url, db, api, chamadasAoTrello, app) {
           }
           await ctx.close();
         }
-        // o card resumido da agenda da fila: o mesmo pôster ao lado da claquete
+        // o card resumido da agenda da fila: o mesmo pôster ao lado da claquete. #411: o navegador no fuso de quem usa
+        // (Brasília), como a exibição da sessão (hojeIso): no fuso do servidor de teste (UTC), das 21h à meia-noite de
+        // Brasília o "hoje" da Agenda já era o dia seguinte, e o dia da sessão começava fechado (#413)
         {
-          const { ctx, p } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/designer', { email });
+          const { ctx, p } = await abrir(navegador, url, { ...opcoes, colorScheme: tema, timezoneId: 'America/Sao_Paulo' }, '#/designer', { email });
           await ctx.route('**/api/andamento', (r) => r.fulfill({ json: ANDAMENTO_283 }));
           await p.reload();
           await p.waitForSelector('.secao-trello .sanfona');
