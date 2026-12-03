@@ -29,6 +29,9 @@ subagente começa do zero: o briefing é tudo o que ele sabe.
   com o mesmo agente**, retomando-o com o que faltou em até 5 minutos, para reaproveitar o cache. Só se falhar de
   novo é que sobe para a faixa de cima, e anota o caso.
 
+  Ao contar ao usuário que delegou, retomou ou recebeu um trabalho, o gestor sempre diz o modelo do agente
+  (decisão do usuário, 03/12/2026).
+
 ## O briefing
 
 Cada briefing traz, nesta ordem:
