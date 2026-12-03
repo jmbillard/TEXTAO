@@ -45,11 +45,32 @@ const MIGRACAO_DO_APROVAR = 'aprovar-roteiro-425';
 const MIGRACAO_DOS_PAPEIS_DE_PROMO = 'papeis-de-promo-431';
 /** A migração do #438: o Coordenador de design nasce no banco que já existe. */
 const MIGRACAO_DO_COORDENADOR_DE_DESIGN = 'coordenador-de-design-438';
+/** A migração do #438 (as marcas): o Coordenador de design não bate ponto, e o plantão segue o do Produtor do design. */
+const MIGRACAO_DO_PONTO_DO_COORDENADOR = 'ponto-do-coordenador-de-design-438';
 /** Os papéis de fábrica que, no banco que já existe, nascem só pela migração deles (uma vez só: o apagado não volta). */
 const NASCEM_PELA_MIGRACAO = [
   { migracao: MIGRACAO_DOS_PAPEIS_DE_PROMO, ids: PAPEIS_DE_PROMO, ticket: '#431', oque: 'com o aprovar roteiro' },
   { migracao: MIGRACAO_DO_COORDENADOR_DE_DESIGN, ids: [COORDENADOR_DE_DESIGN], ticket: '#438', oque: 'com tudo do Produtor do design' },
 ];
+
+/**
+ * #438: as marcas "bate ponto" e "faz plantão" do papel foram mudadas à mão: o histórico da Configuração (a tabela
+ * dela, se já existe) tem a mudança de alguma das duas com o nome do papel.
+ */
+function marcasMexidasAMaoNo(db, nome) {
+  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'configuracao_historico'").get()) return false;
+  const marcas = [`Papéis · ${nome} · bate ponto`, `Papéis · ${nome} · faz plantão`];
+  return db
+    .prepare('SELECT linhas FROM configuracao_historico')
+    .all()
+    .some((h) => {
+      try {
+        return JSON.parse(h.linhas).some((l) => marcas.includes(l?.oque));
+      } catch {
+        return false;
+      }
+    });
+}
 
 /**
  * @param db o SQLite do PROMeiro (a tabela papeis é criada aqui; a usuarios, de antes, ganha as colunas do papel)
@@ -293,6 +314,21 @@ export function criarPapeis(db, { env = () => ({}), relogio = () => new Date() }
         console.log(`[papéis] ${l.nome} deixou de bater ponto (#394)`);
       }
       q.migrar.run(MIGRACAO_DO_PONTO, agora());
+    }
+    /* As marcas do Coordenador de design (#438), uma vez só, depois do ponto do Produtor do design (#394): igual a ele,
+       não bate ponto, e o plantão segue o do Produtor do design. Vale no banco novo (ele nasce com as marcas de todo
+       papel novo) e no banco em que ele já nasceu, só se ninguém mexeu nas marcas dele à mão (nenhuma mudança delas no
+       histórico da Configuração). Sem o papel de fábrica (apagado, ou o do mesmo nome criado à mão), nada muda. */
+    if (!q.migrou.get(MIGRACAO_DO_PONTO_DO_COORDENADOR)) {
+      const coordenador = q.papel.get(COORDENADOR_DE_DESIGN);
+      const produtor = q.papel.get(PRODUTOR_DO_DESIGN);
+      if (coordenador && !marcasMexidasAMaoNo(db, coordenador.nome)) {
+        const plantao = produtor ? produtor.faz_plantao : coordenador.faz_plantao;
+        if (coordenador.bate_ponto !== 0) q.mudarPonto.run(0, COORDENADOR_DE_DESIGN);
+        if (coordenador.faz_plantao !== plantao) q.mudarPlantao.run(plantao, COORDENADOR_DE_DESIGN);
+        console.log(`[papéis] ${coordenador.nome} ficou com as marcas do Produtor do design (#438): sem ponto, ${plantao ? 'faz' : 'sem'} plantão`);
+      } else if (coordenador) console.log(`[papéis] as marcas do ${coordenador.nome} ficaram como estão (#438): mexidas à mão`);
+      q.migrar.run(MIGRACAO_DO_PONTO_DO_COORDENADOR, agora());
     }
   });
 

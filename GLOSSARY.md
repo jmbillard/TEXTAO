@@ -1776,8 +1776,11 @@ _Evitar_: coordenação (o nome de antes), coordenador (sozinho; o **Coordenador
 O papel de fábrica (#438) no mesmo nível do **Produtor do design**: nasce com ele de **papel de base** e sem nenhuma
 permissão a mais, isto é, "tudo do Produtor do design"; o administrador liga o que quiser a mais na tabela dos papéis.
 Não é protegido (o administrador apaga). No banco que já existe, a migração `coordenador-de-design-438` o cria uma vez
-só, no fim da lista; o apagado não volta, e o papel do mesmo nome criado à mão fica, sem o de fábrica. Bate ponto e faz
-plantão como todo papel novo (as marcas são do papel, não vêm da base).
+só, no fim da lista; o apagado não volta, e o papel do mesmo nome criado à mão fica, sem o de fábrica. Também nas
+marcas fica igual ao Produtor do design (decisão do usuário): não bate ponto, e o plantão segue o do Produtor do design.
+As marcas continuam do papel (não vêm da base): ele nasce com elas, e no banco em que já tinha nascido batendo ponto e
+fazendo plantão a migração `ponto-do-coordenador-de-design-438` as acerta uma vez só, menos quando alguém já as mexeu à
+mão (o histórico da Configuração tem a mudança); depois, o administrador liga e desliga à vontade.
 _Evitar_: coordenador (sozinho), coordenação, Produtor do design (é outro papel, ainda que com as mesmas permissões)
 
 **Tarefa** (da pauta):

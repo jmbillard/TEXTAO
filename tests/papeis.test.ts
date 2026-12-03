@@ -651,7 +651,8 @@ describe('o papel sem ponto (#383): a marca "Bate ponto" no papel', () => {
     db.prepare("INSERT INTO papeis (id, nome, ordem, permissoes, criado_em) VALUES ('designer-iv', 'Designer III', 9, '[\"ver\"]', '2026-11-20')").run();
     const p = criarPapeis(db, { env });
     // #394: a migração única tira o ponto do Produtor do design
-    for (const x of p.papeis()) expect(x.batePonto, x.id).toBe(x.id !== 'produtor');
+    // (#438: o Coordenador de design segue o Produtor do design)
+    for (const x of p.papeis()) expect(x.batePonto, x.id).toBe(!['produtor', 'coordenador-de-design'].includes(x.id));
     const est = p.criar({ nome: 'Estagiário', permissoes: ['ver'] }, 'mestra@x.com');
     expect(est.batePonto).toBe(true);
     expect(p.mudarPonto('designer-iv', false)).toMatchObject({ papel: { id: 'designer-iv', batePonto: false }, antes: true });
@@ -690,7 +691,7 @@ describe('o ponto e o plantão no papel (#394)', () => {
     const db = abrirBanco(':memory:');
     const p = criarPapeis(db, { env });
     expect(p.umPapel('produtor').batePonto).toBe(false);
-    expect(p.papeis().filter((x: { batePonto: boolean }) => !x.batePonto).map((x: { id: string }) => x.id)).toEqual(['produtor']);
+    expect(p.papeis().filter((x: { batePonto: boolean }) => !x.batePonto).map((x: { id: string }) => x.id)).toEqual(['produtor', 'coordenador-de-design']);
     const db2 = bancoDeAntes();
     db2.prepare("UPDATE papeis SET nome = 'designer 4' WHERE id = 'designer-4'").run();
     expect(criarPapeis(db2, { env }).umPapel('designer-4').batePonto).toBe(false);
@@ -814,5 +815,56 @@ describe('o Coordenador de design (#438): tudo do Produtor do design', () => {
     const p = criarPapeis(db, { env });
     expect(p.umPapel(ID)).toBeNull();
     expect(p.umPapel('coord-design').permissoes).toEqual(['ver']);
+  });
+});
+
+/* #438 (decisão do usuário): o Coordenador de design fica igual ao Produtor do design também nas marcas: não bate
+   ponto, e o plantão segue o do Produtor do design. No banco novo, nasce assim; no banco em que ele já nasceu (batendo
+   ponto e fazendo plantão, como todo papel novo), uma migração única acerta as marcas, só se ninguém mexeu nelas à mão
+   (o histórico da Configuração não tem mudança delas). */
+describe('o ponto e o plantão do Coordenador de design (#438)', () => {
+  const env = () => ({ CADASTRO_ADMINS: 'mestra@x.com' });
+  const ID = 'coordenador-de-design';
+  /** O banco em que o Coordenador de design já nasceu pela migração do #438, com as marcas de todo papel novo. */
+  const bancoComOCoordenador = (plantaoDoProdutor = 1) => {
+    const db = abrirBanco(':memory:');
+    criarPapeis(db, { env });
+    db.prepare('UPDATE papeis SET bate_ponto = 1, faz_plantao = 1 WHERE id = ?').run(ID);
+    db.prepare('UPDATE papeis SET faz_plantao = ? WHERE id = ?').run(plantaoDoProdutor, 'produtor');
+    db.prepare("DELETE FROM papeis_migracoes WHERE nome = 'ponto-do-coordenador-de-design-438'").run();
+    return db;
+  };
+  const marcas = (p: { umPapel: (id: string) => { batePonto: boolean; fazPlantao: boolean } }, id = ID) => ({ ponto: p.umPapel(id).batePonto, plantao: p.umPapel(id).fazPlantao });
+
+  it('o banco novo: nasce sem ponto e com o plantão do Produtor do design', () => {
+    const p = criarPapeis(abrirBanco(':memory:'), { env });
+    expect(marcas(p)).toEqual({ ponto: false, plantao: true });
+    expect(marcas(p)).toEqual(marcas(p, 'produtor'));
+  });
+
+  it('o banco em que ele já nasceu: a migração acerta as marcas pelo Produtor do design, uma vez só', () => {
+    const db = bancoComOCoordenador(0);
+    const p = criarPapeis(db, { env });
+    expect(marcas(p)).toEqual({ ponto: false, plantao: false });
+    // o administrador liga de novo: a migração não volta
+    p.mudarPonto(ID, true);
+    p.mudarPlantao(ID, true);
+    expect(marcas(criarPapeis(db, { env }))).toEqual({ ponto: true, plantao: true });
+  });
+
+  it('as marcas mexidas à mão (no histórico da Configuração) ficam como estão', () => {
+    const db = bancoComOCoordenador(0);
+    db.exec('CREATE TABLE IF NOT EXISTS configuracao_historico (id INTEGER PRIMARY KEY AUTOINCREMENT, em TEXT NOT NULL, por TEXT NOT NULL, mudancas TEXT NOT NULL, linhas TEXT NOT NULL, voltou_de INTEGER)');
+    db.prepare("INSERT INTO configuracao_historico (em, por, mudancas, linhas) VALUES ('2026-12-02T10:00:00Z', 'mestra@x.com', '[]', ?)").run(JSON.stringify([{ oque: 'Papéis · Coordenador de design · bate ponto', antes: 'sem ponto', depois: 'bate ponto' }]));
+    expect(marcas(criarPapeis(db, { env }))).toEqual({ ponto: true, plantao: true });
+  });
+
+  it('sem o papel de fábrica (apagado, ou o do mesmo nome criado à mão), nada muda', () => {
+    const db = bancoComOCoordenador();
+    db.prepare('DELETE FROM papeis WHERE id = ?').run(ID);
+    db.prepare("INSERT INTO papeis (id, nome, ordem, permissoes, criado_em) VALUES ('coord-design', 'Coordenador de Design', 21, '[\"ver\"]', '2026-11-20')").run();
+    const p = criarPapeis(db, { env });
+    expect(p.umPapel(ID)).toBeNull();
+    expect(marcas(p, 'coord-design')).toEqual({ ponto: true, plantao: true });
   });
 });
