@@ -519,7 +519,7 @@ function AbaDasPessoas({ pessoas, podeMudar, mudar, busca, recarregar, avisar }:
         <BalaoDeEscolha
           titulo={escolha.quem === GRUPO ? `O papel das ${plural(nMarcadas, 'marcada', 'marcadas')}` : daEscolha ? `O papel de ${nomeDe(daEscolha)}` : 'O papel de quem chega'}
           ancora={escolha.ancora}
-          opcoes={papeis.map((p) => ({ id: p.id, nome: p.nome, nota: misturaDe(p.id) ? `junta ${misturaDe(p.id)}` : p.id === 'convidado' ? 'sem função' : p.herda ? `tudo do ${nomeDoPapel(p.herda)} e mais ${p.proprias.length}` : `${p.permissoes.length} permissões`, desligada: !!misturaDe(p.id) }))}
+          opcoes={papeis.map((p) => ({ id: p.id, nome: p.nome, nota: misturaDe(p.id) ? `junta ${misturaDe(p.id)}` : p.id === 'convidado' ? 'sem função' : p.herda ? `tudo do ${nomeDoPapel(p.herda)}${p.proprias.length ? ` e mais ${p.proprias.length}` : ''}` : `${p.permissoes.length} permissões`, desligada: !!misturaDe(p.id) }))}
           candidatos={[]}
           atuais={escolha.quem === GRUPO ? [] : [daEscolha?.papel ?? nova.papel]}
           emOrdem

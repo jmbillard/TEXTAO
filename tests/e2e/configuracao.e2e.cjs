@@ -1213,6 +1213,14 @@ async function pessoas(navegador, url, app, tema) {
   await linhaDaPessoa(p, CAIO).locator('.botao', { hasText: 'Escolher o papel' }).click();
   await balao(p).waitFor();
   await capturar(p, `53-pessoas-escolher-o-papel-${nome}`);
+  // #438: o Coordenador de design está entre os papéis que se dão, como tudo do Produtor do design (sem o "e mais 0")
+  const coordenadorDeDesign = (await balao(p).locator('button', { hasText: /^Coordenador de design/ }).innerText()).replace(/\s+/g, ' ');
+  assert.match(coordenadorDeDesign, /tudo do Produtor do design/);
+  assert.doesNotMatch(coordenadorDeDesign, /e mais/);
+  if (CAPTURAS) {
+    await balao(p).locator('button', { hasText: /^Coordenador de design/ }).scrollIntoViewIfNeeded();
+    await capturar(p, `53b-pessoas-coordenador-de-design-${nome}`);
+  }
   await balao(p).locator('button', { hasText: /^Designer/ }).click();
   await esperarOPrazo(p);
   await linhaNaTabela(p, CAIO).waitFor();
