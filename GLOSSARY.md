@@ -36,6 +36,10 @@ O reconhecimento da atração segue a prioridade de fora para dentro. Vale a key
 PROMeiro procura dentro do complemento, e assim por diante. O que acha lá dentro é só **sugerido**: a claquete fica sem
 atração, com a de dentro em primeiro na escolha, até alguém confirmar.
 
+A cabeça pode trazer **mais de uma atração**, separadas por barra: `Tempo/Nostra` chama as duas novelas do Vale a Pena
+Ver de Novo (Além do Tempo e Terra Nostra). A Produção fica ligada às duas, como no Teable. As pastas, a categoria e o
+resto vêm das duas: quando são iguais (o caminho de Além do Tempo é o de Terra Nostra), aparecem uma vez só.
+
 O complemento é parte do nome e diferencia as peças. `Domingao(dp Fut) 6/12` e `Domingao 6/12` são duas claquetes, com
 duas Produções, da mesma atração. O mesmo vale para `Fant(Interpol)` e `Gala 6/12 (Making Maes)`. O complemento só deixa
 de ser nome quando é um código de versão conhecido, como `(AH)`: aí ele é o código das **versões da chamada**.
