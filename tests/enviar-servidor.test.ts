@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { criarCadastros } from '../servidor/cadastros.mjs';
 // @ts-expect-error módulo JS sem tipos
 import { abrirBanco, criarApp } from '../servidor/app.mjs';
+import { aprovadoNoBanco } from './fixtures/aprovado';
 import { artesDoEnvio, exportar } from '../src/modelo/exportar';
 import { fraseDaVersao } from '../src/modelo/versoesDoTexto';
 import type { NoJSON, Roteiro } from '../src/modelo/tipos';
@@ -64,7 +65,9 @@ describe('o Enviar do Roteiro escrito no PROMeiro (#194)', () => {
   const davi = como('davi.rocha@empresa.com'); // designer: só lê
   type Quem = typeof marina;
 
-  const enviar = (quem: Quem, id: string, corpo: Record<string, unknown>) => quem(`/api/roteiros-escritos/${id}/enviar`, { method: 'POST', body: JSON.stringify(corpo) });
+  // #426: só o aprovado vai para a fila pelo Enviar (aprovado aqui direto no banco, sem o nascimento da Produção)
+  const db = abrirBanco(':memory:');
+  const enviar = (quem: Quem, id: string, corpo: Record<string, unknown>) => (aprovadoNoBanco(db, id), quem)(`/api/roteiros-escritos/${id}/enviar`, { method: 'POST', body: JSON.stringify(corpo) });
   const ler = async (quem: Quem, id: string) => (await quem(`/api/roteiros/${id}`)).json();
   const fila = async (quem: Quem = davi) => (await (await quem('/api/roteiros')).json()) as (Roteiro & { escritoDe?: string; trello?: { estado: string; url?: string } })[];
   const comecarComTexto = async (id: string, doc: NoJSON = DOC) => {
@@ -76,7 +79,7 @@ describe('o Enviar do Roteiro escrito no PROMeiro (#194)', () => {
   const conferida = (claquete = 'BRASA 21/11 (A)') => ({ claquete, programa: 'Brasa na Panela', dataExibicao: '2099-11-21', editor: 'Caio Brandão' });
 
   beforeAll(async () => {
-    const app = criarApp({ db: abrirBanco(':memory:'), env: {}, cadastros: criarCadastros(ENV, { buscar }), trello });
+    const app = criarApp({ db, env: {}, cadastros: criarCadastros(ENV, { buscar }), trello });
     servidor = createServer(app);
     await new Promise<void>((ok) => servidor.listen(0, ok));
     base = `http://localhost:${(servidor.address() as { port: number }).port}`;

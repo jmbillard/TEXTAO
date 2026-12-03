@@ -4,14 +4,14 @@
 // falso (a Marina é redatora; o Davi, designer, não tem cadastro) e a lista de atrações com a "Brasa na Panela" (key
 // BRASA). Nomes, e-mails e claquetes fictícios.
 //
-// A Marina (computador, claro) escreve o roteiro com uma arte na frase e um trecho inteiro de arte, e o Ctrl+Enter abre o
-// painel do Enviar no card aberto: a claquete proposta (a key da atração, a data do título e a versão lida nas artes),
-// sem aviso de "não bate"; corrigida a data à mão, o aviso aparece e some ao voltar. As pendências e os destinos estão
-// lá. Ela envia: a folha diz "enviado" com a claquete, e ao lado aparecem o andamento da arte e o envio. O Davi
-// (computador, escuro) vê o roteiro na fila, "escrito no PROMeiro", com as duas artes na revisão. A Marina continua
-// escrevendo e reenvia: a pergunta da liberação (não) faz a V2, que substitui a anterior na fila (o Davi vê uma ficha
-// só) e o histórico abre o envio com o que entrou marcado. No celular (claro e escuro), o painel do Enviar cabe, sem
-// rolar para o lado. Sem "unha" e sem ✓ verde.
+// #426: o Enviar do escrito virou parte da aprovação. A Marina (computador, claro) escreve o roteiro com uma arte na
+// frase e um trecho inteiro de arte e manda para aprovar; a Lia aprova (com a claquete que o navegador propõe) e o
+// roteiro vai sozinho para a fila: a folha diz "enviado" com a claquete, sem o botão Enviar, e ao lado aparecem o
+// andamento da arte (a Produção nasceu na Entrada) e o envio. O Davi (computador, escuro) vê o roteiro na fila, "escrito
+// no PROMeiro", com as duas artes na revisão. A Marina continua escrevendo: o texto mudado volta para aprovação, e a
+// aprovação de novo faz a V2, que substitui a anterior na fila (o Davi vê uma ficha só); o histórico abre o envio com o
+// que entrou marcado. No celular (claro e escuro), a folha enviada cabe, sem rolar para o lado e sem o Enviar. Sem
+// "unha" e sem ✓ verde.
 //
 // Com CAPTURAS=pasta, grava as capturas (densidade 2) e o vídeo do Enviar (computador, claro).
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:enviar
@@ -92,22 +92,20 @@ const capturar = async (p, nome) => {
   await p.screenshot({ path: join(CAPTURAS, `${nome}.png`) });
 };
 const salvou = (p) => p.waitForSelector('.escrita-salvo[data-salvamento="salvo"]', { timeout: 8000 });
-/** A aprovação do roteiro (#425): o Enviar volta depois de aprovado. A Marina manda e a Lia (administradora) aprova. */
+/** A aprovação do roteiro (#425, #426): a Marina manda e a Lia (administradora) aprova, com a claquete que o navegador
+    dela proporia (a key da atração, a data do título e a versão lida nas artes); o aprovado vai sozinho para a fila. */
 let API = '';
-async function aprovar(p, id) {
-  const pedir = (email, acao) => fetch(`${API}/roteiros-escritos/${id}/aprovacao`, { method: 'POST', headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': email }, body: JSON.stringify({ acao }) });
-  assert.equal((await pedir(MARINA, 'mandar')).status, 200, 'mandou para aprovação');
-  assert.equal((await pedir(LIA, 'aprovar')).status, 200, 'aprovou');
-  await p.waitForSelector('.escrita-barra .escrita-enviar:not(.escrita-mandar)', { timeout: 10000 });
+const CONFERIDA = () => ({ claquete: `BRASA ${DIA} (A)`, programa: 'Brasa na Panela', dataExibicao: DIA_ISO });
+const pedirAprovacao = (id, email, acao) => fetch(`${API}/roteiros-escritos/${id}/aprovacao`, { method: 'POST', headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': email }, body: JSON.stringify({ acao, ...(acao === 'aprovar' ? { conferida: CONFERIDA() } : {}) }) });
+async function aprovar(id) {
+  assert.equal((await pedirAprovacao(id, MARINA, 'mandar')).status, 200, 'mandou para aprovação');
+  const r = await pedirAprovacao(id, LIA, 'aprovar');
+  assert.equal(r.status, 200, 'aprovou');
+  const feito = await r.json();
+  assert.ok(feito.producao?.id && feito.fila, 'aprovado, a Produção nasceu e o roteiro foi para a fila');
+  return feito;
 }
 const fichasNaFila = (p) => p.locator('.ficha[data-ancora^="ficha:"]');
-
-/** A volta para aprovação depois de mudar o texto: a Lia aprova de novo. */
-async function aprovacaoDeNovo(p) {
-  const id = decodeURIComponent(/#\/roteiros\/([\w-]+)$/.exec(p.url())[1]);
-  assert.equal((await fetch(`${API}/roteiros-escritos/${id}/aprovacao`, { method: 'POST', headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': LIA }, body: JSON.stringify({ acao: 'aprovar' }) })).status, 200);
-  await p.waitForSelector('.escrita-barra .escrita-enviar:not(.escrita-mandar)', { timeout: 10000 });
-}
 
 async function aMarinaEnvia(navegador, url) {
   const video = CAPTURAS ? { recordVideo: { dir: join(CAPTURAS, 'video'), size: { width: 1280, height: 800 } } } : {};
@@ -130,42 +128,15 @@ async function aMarinaEnvia(navegador, url) {
   await p.fill('.folha-escrita-titulo', `Brasa na Panela ${DIA}, a final`);
   await salvou(p);
   await p.waitForSelector('.artes-da-escrita .arte-da-escrita >> nth=1');
-  await aprovar(p, id);
+  await capturar(p, '01-folha-escrita');
+  await aprovar(id);
 
-  // o Ctrl+Enter abre o painel do Enviar, que cresce do botão
-  await p.click('.texto-escrita');
-  await p.keyboard.press('ControlOrMeta+Enter');
-  await p.waitForSelector('.card-aberto .enviar');
-  assert.equal(await p.inputValue('.enviar-claquete'), `BRASA ${DIA} (A)`, 'a key da atração, a data do título e a versão lida nas artes');
-  assert.equal(await p.inputValue('.enviar-campo input[list]'), 'Brasa na Panela');
-  assert.equal(await p.inputValue('.enviar-campo input[type="date"]'), DIA_ISO);
-  assert.match(await p.locator('.enviar-versoes').innerText(), /A\s+amanhã/);
-  assert.equal(await p.locator('.enviar-avisos li').count(), 0, 'nada que não bate');
-  assert.match(await p.locator('.enviar-destinos').innerText(), /A fila da arte[\s\S]*A Pauta da edição/);
-  await semUnha(p, 'o painel do Enviar');
-  await semCheckVerde(p, 'o painel do Enviar');
-  await capturar(p, '01-enviar-claquete-proposta');
-  // #418: a claquete com outra versão que as artes (H, e as artes dizem A) não é aviso: é a transformação (#406)
-  await p.fill('.enviar-claquete', `BRASA ${DIA} (H)`);
-  await p.waitForTimeout(300);
-  assert.equal(await p.locator('.enviar-avisos li').count(), 0, 'a versão diferente não é aviso');
-  await capturar(p, '01b-enviar-outra-versao-sem-aviso');
-  await p.fill('.enviar-claquete', `BRASA ${DIA} (A)`);
-  // a data corrigida à mão: a claquete não bate com ela, e o aviso aparece
-  await p.fill('.enviar-claquete', `BRASA ${OUTRO_DIA} (A)`);
-  await p.waitForSelector('.enviar-avisos li');
-  assert.match(await p.locator('.enviar-avisos').innerText(), new RegExp(`A claquete diz ${OUTRO_DIA.replace('/', '\\/')}, e a exibição é ${DIA.replace('/', '\\/')}`));
-  await capturar(p, '02-enviar-nao-bate');
-  await p.fill('.enviar-claquete', `BRASA ${DIA} (A)`);
-  await p.waitForFunction(() => !document.querySelector('.enviar-avisos li'));
-  await p.fill('.enviar-motivo input', 'a primeira versão');
-  await p.click('.enviar-pe .botao.primario');
-  await p.waitForSelector('.card-aberto', { state: 'detached' });
-  await p.waitForSelector('.avisos .aviso');
-  assert.match(await p.locator('.avisos .aviso').innerText(), /está na fila da arte/);
+  // aprovado: foi sozinho para a fila, com a claquete; o Enviar não aparece
+  await p.waitForFunction((c) => document.querySelector('.folha-escrita-sobre')?.textContent?.includes(c), `BRASA ${DIA} (A)`, { timeout: 10000 });
   assert.match(await p.locator('.folha-escrita-sobre').innerText(), new RegExp(`enviado · BRASA ${DIA} \\(A\\)`, 'i'));
+  assert.equal(await p.locator('.escrita-barra .escrita-enviar').count(), 0, 'sem o Enviar: a aprovação já mandou');
   await p.waitForSelector('.andamento-da-arte .passos-da-arte li');
-  assert.equal(await p.locator('.lista-de-envios .envio-linha').count(), 1);
+  await p.waitForFunction(() => document.querySelectorAll('.lista-de-envios .envio-linha').length === 1, null, { timeout: 10000 });
   await semUnha(p, 'ao lado da folha enviada');
   await capturar(p, '03-folha-enviada');
   assert.deepEqual(erros, []);
@@ -195,21 +166,15 @@ async function aMarinaReenvia({ p, ctx }) {
   await p.keyboard.press('Enter');
   await p.keyboard.type('E O PUDIM DA CIDA FECHA A NOITE.', { delay: 8 });
   await salvou(p);
-  // o texto mudou depois de aprovado: volta para aprovação (#425), e o Enviar volta com a nova aprovação
+  // o texto mudou depois de aprovado: volta para aprovação (#425); a Lia aprova de novo, e a V2 vai sozinha (#426)
   await p.waitForSelector('.escrita-aprovacao[data-aprovacao="em-aprovacao"]', { timeout: 10000 });
-  await aprovacaoDeNovo(p);
-  await p.click('.escrita-enviar');
-  await p.waitForSelector('.card-aberto .enviar');
-  assert.match(await p.locator('.enviar-sobre').innerText(), /Reenviar · o último foi A V1/i);
-  assert.equal(await p.inputValue('.enviar-claquete'), `BRASA ${DIA} (A)`, 'o reenvio propõe a claquete do anterior');
-  await p.fill('.enviar-motivo input', 'o pudim no final');
-  await p.click('.enviar-pe .botao.primario');
-  await p.waitForSelector('.pergunta-liberacao');
-  await capturar(p, '06-reenviar-liberada');
-  await p.locator('.pergunta-liberacao button', { hasText: 'Não' }).click();
-  await p.waitForSelector('.card-aberto', { state: 'detached' });
-  assert.match(await p.locator('.folha-escrita-sobre').innerText(), /V2/);
-  await p.waitForFunction(() => document.querySelectorAll('.lista-de-envios .envio-linha').length === 2);
+  await capturar(p, '06-de-volta-para-aprovacao');
+  const id = decodeURIComponent(/#\/roteiros\/([\w-]+)$/.exec(p.url())[1]);
+  const r = await pedirAprovacao(id, LIA, 'aprovar');
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).producao?.nova, false, 'a mesma Produção: nenhuma outra nasce');
+  await p.waitForFunction(() => /V2/.test(document.querySelector('.folha-escrita-sobre')?.textContent ?? ''), null, { timeout: 10000 });
+  await p.waitForFunction(() => document.querySelectorAll('.lista-de-envios .envio-linha').length === 2, null, { timeout: 10000 });
   // o histórico: o envio aberto com o que entrou desde o anterior
   await p.locator('.lista-de-envios .envio-linha').first().click();
   await p.waitForSelector('.envio-aberto .comparar-texto mark.entrou');
@@ -227,18 +192,13 @@ async function noCelular(navegador, url, id) {
   for (const tema of ['light', 'dark']) {
     const { ctx, p, erros } = await entrar(navegador, url, `#/roteiros/${id}`, MARINA, { ...devices['iPhone 13'], colorScheme: tema });
     await p.waitForSelector('.folha-escrita .texto-escrita p');
-    // no celular, o Enviar fica na barra do polegar (#198)
-    await p.waitForSelector('.barra-do-polegar .polegar-enviar:not([disabled])');
+    await p.waitForSelector('.andamento-da-arte .passos-da-arte li, .lista-de-envios .envio-linha');
+    // #426: o aprovado já foi: nem o Enviar na barra do polegar (#198)
+    assert.equal(await p.locator('.barra-do-polegar .polegar-enviar').count(), 0, 'sem o Enviar no polegar');
     await semRolagemDeLado(p, `a folha enviada no celular (${tema})`);
+    await semUnha(p, `a folha no celular (${tema})`);
+    await semCheckVerde(p, `a folha no celular (${tema})`);
     await capturar(p, `08-folha-celular-${tema}`);
-    await p.click('.barra-do-polegar .polegar-enviar');
-    await p.waitForSelector('.card-aberto .enviar');
-    await semRolagemDeLado(p, `o painel do Enviar no celular (${tema})`);
-    const largura = await p.locator('.card-aberto').evaluate((e) => e.getBoundingClientRect().width);
-    assert.ok(largura <= 391, 'o painel ocupa a tela, sem passar dela');
-    await semUnha(p, `o painel no celular (${tema})`);
-    await semCheckVerde(p, `o painel no celular (${tema})`);
-    await capturar(p, `09-enviar-celular-${tema}`);
     assert.deepEqual(erros, []);
     await ctx.close();
   }
@@ -253,15 +213,15 @@ async function noCelular(navegador, url, id) {
   try {
     for (const email of [MARINA, DAVI]) await fetch(`${s.api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': email } });
     const marina = await aMarinaEnvia(navegador, s.url);
-    console.log('✔ o Ctrl+Enter abre o Enviar com a claquete proposta e os avisos de "não bate"; enviado, a folha mostra o andamento e o envio');
+    console.log('✔ aprovado, o roteiro vai sozinho para a fila: a folha mostra a claquete, o andamento e o envio, sem o Enviar');
     await oDaviNaFila(navegador, s.url, {}, '04');
     console.log('✔ o designer vê o roteiro na fila, "escrito no PROMeiro", com as duas artes (a da frase e o trecho inteiro)');
     await aMarinaReenvia(marina);
-    console.log('✔ o reenvio pergunta da liberação e vira a V2; o histórico mostra o que entrou');
+    console.log('✔ o texto mudado volta para aprovação; aprovado de novo, vira a V2; o histórico mostra o que entrou');
     await oDaviNaFila(navegador, s.url, { artes: 2 }, '05');
     console.log('✔ na fila, a V2 no lugar da anterior: uma ficha só');
     await noCelular(navegador, s.url, marina.id);
-    console.log('✔ no celular, claro e escuro, o painel do Enviar cabe, sem rolar para o lado');
+    console.log('✔ no celular, claro e escuro, a folha enviada cabe, sem rolar para o lado e sem o Enviar');
     if (CAPTURAS) for (const f of readdirSync(join(CAPTURAS, 'video'), { withFileTypes: true }).filter((f) => f.isFile())) console.log(`vídeo: ${f.name}`);
   } finally {
     await navegador.close();

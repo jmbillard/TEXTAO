@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { criarCadastros } from '../servidor/cadastros.mjs';
 // @ts-expect-error módulo JS sem tipos
 import { abrirBanco, criarApp } from '../servidor/app.mjs';
+import { aprovadoNoBanco } from './fixtures/aprovado';
 import type { Comentario } from '../src/modelo/comentarios';
 import type { NoJSON } from '../src/modelo/tipos';
 
@@ -53,17 +54,19 @@ describe('a revisão que volta como sugestão (#196)', () => {
   const decidir = (quem: Quem, id: string, cid: string, acao: string) => quem(`/api/roteiros/${id}/comentarios/${cid}/${acao}`, { method: 'POST' });
   const avisos = async (quem: Quem) => ((await (await quem('/api/avisos')).json()) as { roteiros: Record<string, { n: number }> }).roteiros;
 
+  const db = abrirBanco(':memory:');
   /** Um escrito com o texto, enviado à fila como `copia`. */
   async function escritoNaFila(id: string, copia: string) {
     expect((await marina('/api/roteiros-escritos', { method: 'POST', body: JSON.stringify({ id, titulo: 'Brasa na Panela 21/11' }) })).status).toBe(201);
     const r = await ler(marina, id);
     expect((await marina(`/api/roteiros/${id}`, { method: 'PUT', body: JSON.stringify({ roteiro: { ...r, doc: DOC }, nArtes: 0 }) })).status).toBe(200);
     const meta = { ...r.meta, claquete: 'BRASA 21/11 (A)', programa: 'Brasa na Panela', dataExibicao: '2099-11-21' };
+    aprovadoNoBanco(db, id);
     expect((await marina(`/api/roteiros-escritos/${id}/enviar`, { method: 'POST', body: JSON.stringify({ roteiro: { meta, doc: DOC }, copia }) })).status).toBe(201);
   }
 
   beforeAll(async () => {
-    const app = criarApp({ db: abrirBanco(':memory:'), env: {}, cadastros: criarCadastros(ENV, { buscar }) });
+    const app = criarApp({ db, env: {}, cadastros: criarCadastros(ENV, { buscar }) });
     servidor = createServer(app);
     await new Promise<void>((ok) => servidor.listen(0, ok));
     base = `http://localhost:${(servidor.address() as { port: number }).port}`;
@@ -146,6 +149,7 @@ describe('a revisão que volta como sugestão (#196)', () => {
     const aceito: NoJSON = { type: 'doc', content: [par('NESTE SÁBADO, OITO CHURRASQUEIROS NA BRASA.'), par('AMANHÃ, 22H.')] };
     expect((await marina('/api/roteiros/sug-escrito-1', { method: 'PUT', body: JSON.stringify({ roteiro: { ...escrito, doc: aceito }, nArtes: 0 }) })).status).toBe(200);
     const meta = { ...escrito.meta, claquete: 'BRASA 21/11 (A)' };
+    aprovadoNoBanco(db, 'sug-escrito-1');
     const r = await marina('/api/roteiros-escritos/sug-escrito-1/enviar', { method: 'POST', body: JSON.stringify({ roteiro: { meta, doc: aceito }, copia: 'sug-copia-1b', liberada: false }) });
     expect(r.status).toBe(201);
     const copia = await ler(davi, 'sug-copia-1b');

@@ -4,8 +4,8 @@
 
    sendo escrito → em aprovação (qualquer redator manda) → para corrigir (reprovado) → em aprovação (corrigido) → aprovado
 
-   O texto mudado depois de aprovado volta o roteiro para "em aprovação" (o passo "mudou"), sozinho. Neste ticket,
-   aprovar só muda o estado: o nascimento da Produção vem no #426. */
+   O texto mudado depois de aprovado volta o roteiro para "em aprovação" (o passo "mudou"), sozinho. Aprovar faz a
+   Produção nascer e põe o roteiro na fila (#426): o Enviar do escrito passou a ser parte da aprovação. */
 
 /** O estado da aprovação. Sem nenhum passo (null), o roteiro está sendo escrito e nunca foi mandado. */
 export type EstadoDaAprovacao = 'em-aprovacao' | 'para-corrigir' | 'aprovado';
@@ -45,6 +45,13 @@ export function transicao(atual: EstadoDaAprovacao | null, acao: AcaoDaAprovacao
   if (atual !== 'em-aprovacao') return { erro: atual === null ? 'Este roteiro ainda não foi mandado para aprovação.' : atual === 'aprovado' ? 'Este roteiro já foi aprovado.' : 'Este roteiro está com os redatores, para corrigir.' };
   return { estado: acao === 'aprovar' ? 'aprovado' : 'para-corrigir' };
 }
+
+/**
+ * O Enviar do escrito para a fila (#426): só o aprovado vai. A aprovação já o põe lá sozinha; o enviado antes de a
+ * aprovação existir (enviado, sem nenhum passo) conta como aprovado e segue com o Enviar de antes. Os outros (sendo
+ * escrito, em aprovação, para corrigir) não vão.
+ */
+export const vaiParaAFila = ({ estado, enviado }: { estado: EstadoDaAprovacao | null; enviado: boolean }) => estado === 'aprovado' || (estado === null && enviado);
 
 /** Quem pode cada ação: quem escreve o roteiro manda; quem tem "aprovar roteiro" aprova e reprova. */
 export const podeNaAprovacao = (acao: AcaoDaAprovacao, q: { escreve: boolean; aprova: boolean }) => (acao === 'mandar' ? q.escreve : q.aprova);

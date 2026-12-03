@@ -33,6 +33,7 @@ import type { AvisosDaImportacao, Escolhas, LinhaDaImportacao, LinhaDoAcervo, Pl
 import { novoId, type ArteDoAcervo, type Meta, type NaProducao, type NoJSON, type Pessoa, type ProducaoCompleta, type Roteiro, type SugestaoRedator } from '../modelo/tipos';
 import type { EstadoDoEscrito } from '../modelo/escrito';
 import type { AcaoDaAprovacao, AprovacaoDoRoteiro, EstadoDaAprovacao, ParaAprovar } from '../modelo/aprovacao';
+import type { ClaqueteConferida } from '../modelo/enviar';
 
 /* Camada de persistência. Duas implementações com a mesma interface:
    - servidor (SQLite, com dono, público/privado e histórico), quando a API responde;
@@ -1435,8 +1436,8 @@ export interface UltimoEnvio {
   escreve: boolean;
 }
 /** A aprovação do roteiro (#425): mandar (quem escreve), aprovar e reprovar (quem aprova, com o motivo opcional). */
-export const agirNaAprovacao = (id: string, acao: AcaoDaAprovacao, motivo = '') =>
-  pedir<{ aprovacao: AprovacaoDoRoteiro; podeAprovar: boolean }>(`/api/roteiros-escritos/${encodeURIComponent(id)}/aprovacao`, { method: 'POST', body: JSON.stringify({ acao, ...(motivo ? { motivo } : {}) }) });
+export const agirNaAprovacao = (id: string, acao: AcaoDaAprovacao, motivo = '', conferida: ClaqueteConferida | null = null) =>
+  pedir<{ aprovacao: AprovacaoDoRoteiro; podeAprovar: boolean; producao?: { id: string; nova: boolean }; fila?: string; aviso?: string }>(`/api/roteiros-escritos/${encodeURIComponent(id)}/aprovacao`, { method: 'POST', body: JSON.stringify({ acao, ...(motivo ? { motivo } : {}), ...(conferida ? { conferida } : {}) }) });
 /** A aprovação de agora (a releitura ao vivo da faixa). */
 export const lerAprovacao = (id: string) => pedir<{ aprovacao: AprovacaoDoRoteiro | null; podeAprovar: boolean }>(`/api/roteiros-escritos/${encodeURIComponent(id)}/aprovacao`);
 export const lerUltimoEnvio = (id: string) => pedir<UltimoEnvio>(`/api/roteiros-escritos/${encodeURIComponent(id)}/ultimo-envio`);

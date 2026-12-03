@@ -1416,7 +1416,8 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   const [envio, setEnvio] = useState<EnvioTrello | undefined>();
   const estadoTrello = envio ?? fila.find((r) => r.id === inicial.id)?.trello;
   // o exemplo do tour tem o Enviar mesmo sem Trello: quem decide o que ele faz é o tour
-  const podeMandar = (temTrello() || doTour) && !leitura && liberado;
+  // #426: a cópia do aprovado já tem a Produção (o "herdado"): a revisão leva as artes a ela, mesmo sem o Trello
+  const podeMandar = (temTrello() || doTour || estadoTrello?.estado === 'herdado') && !leitura && liberado;
   const noTrello = estadoTrello?.estado === 'enviado' || estadoTrello?.estado === 'duplicado';
   /** Grava o que está na tela e cria o card. */
   const mandarTrello = async () => {
@@ -1428,7 +1429,8 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
       setEnvio({ estado: r.estado, url: r.url, em: new Date().toISOString(), por: pessoa?.nome });
       if (r.estado === 'duplicado') avisar('Essa claquete já tinha entrado hoje pelo upload antigo. Não criei outro card.');
       else if (r.avisos?.length) avisar(`Foi para o Trello, mas: ${r.avisos[0]}${r.avisos.length > 1 ? ` (e mais ${r.avisos.length - 1})` : ''}.`);
-      else avisar('Foi para o Trello.');
+      // #426: a Produção do aprovado sem card (sem o Trello) recebe as artes no PROMeiro
+      else avisar(r.url ? 'Foi para o Trello.' : 'As artes foram para a Produção.');
       return true;
     } catch (e) {
       const erro = e instanceof Error ? e.message : 'o servidor não respondeu';

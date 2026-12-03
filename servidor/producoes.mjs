@@ -778,6 +778,11 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
        VALUES (?, ?, ?, 'entrada', ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
     ),
     apagarDoPedido: db.prepare('DELETE FROM producoes WHERE id = ?'),
+    // #426: a Produção que nasce na aprovação do roteiro escrito no PROMeiro, ligada à cópia da fila
+    criarDaAprovacao: db.prepare(
+      `INSERT INTO producoes (id, claquete, praca, etapa, artes, artes_quantidade, entrada_em, exibicao_em, card_id, roteiro_id, atracao, texto_visto, arquivada, criada_em, atualizada_em)
+       VALUES (?, ?, ?, 'entrada', ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
+    ),
     /* ---------- apagar no card aberto e o card fora do Trello (#297) ---------- */
     mudarApagada: db.prepare('UPDATE producoes SET apagada = ? WHERE id = ?'),
     apagadasComTrello: db.prepare("SELECT id, apagada FROM producoes WHERE apagada IS NOT NULL AND apagada LIKE '%\"trello\":\"pendente\"%'"),
@@ -2376,6 +2381,35 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
         throw e;
       }
       return id;
+    },
+    /**
+     * A Produção que nasce na aprovação do roteiro escrito no PROMeiro (#426, ADR 0013), na Entrada da praça, ligada à
+     * cópia da fila (`roteiro`), com as artes do texto aprovado (o visto do texto, para a revisão levar o que mudar). Com
+     * o Trello, ela nasce pelo card (o envio); sem ele, nasce aqui, sem card. Os eventos: "criada" e o "aprovou".
+     * @returns o id
+     */
+    criarDaAprovacao({ claquete, praca, artes, atracao = null, exibicao = null, roteiro, cardId = null, quem }) {
+      const id = randomUUID();
+      const em = new Date().toISOString();
+      db.exec('BEGIN');
+      try {
+        q.criarDaAprovacao.run(id, claquete, praca, JSON.stringify(artes), artes.length, em, exibicao, cardId, roteiro, atracao, JSON.stringify(artes), em, em);
+        q.anotarDoPROMeiro.run(randomUUID(), id, 'criada', null, null, 'entrada', quem.email, quem.nome, em, ORIGEM_PROMEIRO, null, em);
+        q.anotarDoPROMeiro.run(randomUUID(), id, 'aprovacao', 'aprovou', null, null, quem.email, quem.nome, em, ORIGEM_PROMEIRO, null, em);
+        db.exec('COMMIT');
+      } catch (e) {
+        db.exec('ROLLBACK');
+        throw e;
+      }
+      return id;
+    },
+    /**
+     * Um passo da aprovação na linha do tempo da Produção (#426): o texto mudado depois de aprovado ("mudou", que volta
+     * para aprovação) e a versão nova aprovada ("reaprovou", com a letra e a versão em `depois`). O card fica onde está.
+     */
+    anotarAAprovacao(id, campo, quem, depois = null) {
+      const em = new Date().toISOString();
+      q.anotarDoPROMeiro.run(randomUUID(), id, 'aprovacao', campo, null, depois, quem.email, quem.nome ?? quem.email, em, ORIGEM_PROMEIRO, null, em);
     },
     /**
      * Apaga a Produção no card aberto (#297): ela sai de todas as leituras da tela, e a linha fica (com a do Teable).

@@ -199,10 +199,13 @@ describe('a aprovação do roteiro (#425)', () => {
   it('nos Roteiros, o ciclo mostra os passos da aprovação, sem o "em breve"', async () => {
     const lidos = await (await marina('/api/meus-roteiros?area=redator')).json();
     const porId = (id: string) => lidos.roteiros.find((r: { id: string }) => r.id === id);
-    expect(porId('aprov-1').ciclo.estado).toBe('aprovado');
+    // #426: o aprovado foi sozinho para a fila: nos Roteiros, quem segue é a cópia dele, com a aprovação feita
+    const copia = lidos.roteiros.find((r: { escritoDe?: string }) => r.escritoDe === 'aprov-1');
+    expect(porId('aprov-1')).toBeUndefined();
+    expect(copia.ciclo.passos.filter((p: { id: string }) => ['escrevendo', 'aprovacao', 'aprovado'].includes(p.id)).map((p: { situacao: string }) => p.situacao)).toEqual(['feito', 'feito', 'feito']);
     expect(porId('aprov-h1').ciclo.estado).toBe('corrigir');
     expect(porId('aprov-h2').ciclo.estado).toBe('aprovacao');
-    expect(porId('aprov-1').ciclo.passos.map((p: { situacao: string }) => p.situacao)).toEqual(['feito', 'feito', 'feito', 'agora', 'depois', 'depois', 'depois', 'depois']);
+    expect(porId('aprov-3').ciclo.passos.map((p: { situacao: string }) => p.situacao)).toEqual(['feito', 'agora', 'depois', 'depois', 'depois', 'depois', 'depois', 'depois']);
     expect(lidos.roteiros.flatMap((r: { ciclo: { passos: { situacao: string }[] } }) => r.ciclo.passos.map((p) => p.situacao))).not.toContain('em-breve');
   });
 });

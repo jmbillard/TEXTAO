@@ -89,6 +89,13 @@ export function espalhadasDoTexto(meta, doc) {
   return exportar(roteiro).artes.filter((a) => a.noTexto).map((a) => ({ id: a.id, texto: a.texto, noTexto: a.noTexto }));
 }
 
+/** As artes que o envio leva ao card (#426: o aprovado, sem a revisão na frente), como a revisão as manda ao Trello:
+    { texto, tipo, tipos, existe, complexidade }. */
+export function artesParaOCardDoTexto(meta, doc) {
+  const roteiro = { id: '', meta: { ...metaVazia(), ...meta }, doc, revisao: 1, criadoEm: '', atualizadoEm: '' };
+  return artesDoEnvio(exportar(roteiro), roteiro.meta);
+}
+
 /** O texto corrido do roteiro, como o envio grava na coluna texto da produção da arte (#355: a pergunta de V2 compara
     com ele quando a Produção do PROMeiro responde no lugar do Teable). */
 export function textoDoRoteiro(meta, doc) {

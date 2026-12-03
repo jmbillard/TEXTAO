@@ -210,15 +210,16 @@ async function principal() {
     assert.match(await faixa(marina.p).innerText(), /voltou corrigido/);
     console.log('ok: corrigido, volta para aprovação');
 
-    // 6. a Lia vê a volta e aprova: aprovar só muda o estado (a Produção nasce no #426)
+    // 6. a Lia vê a volta e aprova: a Produção nasce e o roteiro vai sozinho para a fila (#426)
     await esperarFaixa(lia.p, 'em-aprovacao');
     assert.match(await faixa(lia.p).innerText(), /voltou corrigido/);
     await lia.p.click('.escrita-aprovar');
     await esperarFaixa(lia.p, 'aprovado');
     await esperarFaixa(marina.p, 'aprovado');
     assert.match(await faixa(marina.p).innerText(), /Aprovado[\s\S]*por Lia Moraes/);
-    // aprovado, o Enviar (a fila) volta para os redatores
-    await marina.p.waitForSelector('.escrita-barra .escrita-enviar:not(.escrita-mandar)');
+    // #426: aprovado, foi sozinho para a fila: a folha diz "enviado", e não há o Enviar
+    await marina.p.waitForFunction(() => /enviado/.test(document.querySelector('.folha-escrita-sobre')?.textContent ?? ''), null, { timeout: 10000 });
+    assert.equal(await marina.p.locator('.escrita-barra .escrita-enviar').count(), 0, 'sem o Enviar');
     await semCheckVerde(marina.p, 'a faixa aprovada');
     await semUnha(marina.p, 'a faixa aprovada');
     await capturar(marina.p, '07-aprovado-computador-claro');

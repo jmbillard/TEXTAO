@@ -285,26 +285,15 @@ async function aMarinaEscreve(navegador, s, como, { aparelho, tema, sufixo, vide
   await p.tap('.escrita-ver [data-ver="texto"]');
   await p.waitForSelector('.texto-escrita[data-visao="texto"]');
 
-  // #425: antes de aprovado, o botão da barra é o Mandar para aprovar; a Marina manda e a Lia aprova, e o Enviar volta
+  // #425: antes de aprovado, o botão da barra é o Mandar para aprovar; a Marina manda e a Lia aprova. #426: aprovado, o
+  // roteiro vai sozinho para a fila, e a barra fica sem o botão (nem o Mandar, nem o Enviar)
   await p.waitForSelector('.polegar-enviar[aria-label="Mandar para aprovar"]');
   assert.equal((await como(MARINA)(`/roteiros-escritos/${id}/aprovacao`, { method: 'POST', body: JSON.stringify({ acao: 'mandar' }) })).status, 200);
   assert.equal((await como(LIA)(`/roteiros-escritos/${id}/aprovacao`, { method: 'POST', body: JSON.stringify({ acao: 'aprovar' }) })).status, 200);
   await p.waitForSelector('.escrita-aprovacao[data-aprovacao="aprovado"]', { timeout: 10000 });
-  await p.waitForSelector('.polegar-enviar[aria-label="Enviar para a fila"]');
-  // o Enviar, ao lado na barra, abre o painel do #194 em tela cheia
-  assert.equal(await p.locator('.escrita-barra .escrita-enviar').evaluate((e) => getComputedStyle(e).display), 'none', 'o Enviar de cima desceu para a barra');
-  await p.waitForSelector('.polegar-enviar:not([disabled])');
-  await p.tap('.polegar-enviar');
-  await p.waitForSelector('.card-aberto .enviar');
-  await p.waitForTimeout(500);
-  const painel = await p.locator('.card-aberto').boundingBox();
-  const { width, height } = p.viewportSize();
-  assert.ok(painel.x <= 1 && Math.abs(painel.width - width) <= 1 && painel.height >= height - 2, `o painel em tela cheia: ${JSON.stringify(painel)}`);
-  await semRolagemDeLado(p, `o Enviar (${sufixo})`);
-  await semCheckVerde(p, `o Enviar (${sufixo})`);
-  await capturar(p, `07-enviar-${sufixo}`);
-  await p.keyboard.press('Escape');
-  await p.waitForSelector('.card-aberto', { state: 'detached' });
+  await p.waitForFunction(() => !document.querySelector('.polegar-enviar'), null, { timeout: 10000 });
+  await semRolagemDeLado(p, `o aprovado (${sufixo})`);
+  await capturar(p, `07-aprovado-${sufixo}`);
 
   await p.evaluate(() => scrollTo(0, 0));
   assert.deepEqual(await alvosPequenos(p), [], 'os alvos de toque têm 44 px');
@@ -361,7 +350,7 @@ async function oDaviLeEComenta(navegador, s, id, { aparelho, tema, sufixo }) {
     ];
     for (const r of rodadas) {
       const id = await aMarinaEscreve(navegador, s, como, r);
-      console.log(`✔ ${r.sufixo}: o convite, a barra acima do teclado, os tipos, o "/", a Arte, o Comentar, as colunas empilhadas e o Enviar`);
+      console.log(`✔ ${r.sufixo}: o convite, a barra acima do teclado, os tipos, o "/", a Arte, o Comentar, as colunas empilhadas e a aprovação`);
       await oDaviLeEComenta(navegador, s, id, r);
       console.log(`✔ ${r.sufixo}: quem só lê, lê e comenta`);
     }
