@@ -166,7 +166,7 @@ async function osCaminhosDoFilme(navegador, s) {
           await alvo.scrollIntoViewIfNeeded();
           await tocar(alvo);
           const painel = p.getByRole('dialog');
-          await painel.locator('.cu-colunas').waitFor();
+          await painel.locator('.cu-corpo-do-card').waitFor();
           const secao = painel.locator('.cu-secao[data-secao="caminhos"]');
           await secao.waitFor();
           const botao = secao.locator('.cu-rotulo button');
@@ -186,7 +186,7 @@ async function osCaminhosDoFilme(navegador, s) {
           if (funcao === 'designer') confere(projeto && !projeto.semPasta && projeto.texto.includes(pedaco) && !/\.aep/.test(projeto.texto), `${nome}: o projeto da ${de}, a pasta (${projeto?.texto})`);
           else confere(!projeto, `${nome}: o editor não vê o projeto`);
           // a atração é a da sessão; o filme é o vínculo
-          const atracao = (await painel.locator('.cu-ficha .pa-valor').first().innerText()).trim();
+          const atracao = (await painel.locator(':is(.cu-ficha, .cu-cab-atracao) .pa-valor').first().innerText()).trim();
           confere(atracao === daAtracao, `${nome}: a atração da sessão (${atracao})`);
           // o copiar leva o caminho inteiro
           const copiar = secao.locator('[data-caminho="saida"] button[aria-label^="Copiar"], [data-caminho="saida"] button[title^="Copiar"]').first();

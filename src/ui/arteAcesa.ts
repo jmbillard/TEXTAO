@@ -1,10 +1,12 @@
 import { useEffect, type RefObject } from 'react';
 import { chaveDeArte } from '../modelo/diferencas';
+import { calarACabeca } from './cabecaDoCard';
 
 /* A arte acesa no card aberto (#408, a C do #409): o mouse numa arte da lista do card acende a marca dela no texto do
-   roteiro, e o contrário também (as duas com o fundo tingido, a classe `acesa`; nunca faixa na borda); a marca fora da
-   vista no texto rola até ela, dentro da caixa do texto. Clicar (ou tocar) numa marca do texto leva até a arte no card,
-   que pisca. Só o DOM: a lista e o texto continuam como estão. */
+   roteiro, e o contrário também (as duas com o fundo tingido, a classe `acesa`; nunca faixa na borda). #441: o mouse só
+   acende, não rola o texto (rolar sem a pessoa rolar encolhia a cabeça do card e a deixava presa); rolar fica para o
+   clique: clicar (ou tocar) numa marca do texto leva até a arte no card, que pisca (essa rolagem é do programa: não mexe
+   na cabeça). Só o DOM: a lista e o texto continuam como estão. */
 
 const DA_LISTA = '.pa-arte[data-arte]';
 const DO_TEXTO = '.cu-texto-rolar .texto u.arte';
@@ -43,15 +45,6 @@ export function useArteAcesa(raiz: RefObject<HTMLElement | null>, pronto: boolea
       const { lista, texto } = pontas(r, chave);
       if (!lista.length || !texto.length) return;
       [...lista, ...texto].forEach((x) => x.classList.add('acesa'));
-      // vindo da lista, a marca fora da vista no texto rola até ela (só a caixa do texto, não o card)
-      if ((e.target as Element).closest(DA_LISTA)) {
-        const u = texto[0];
-        const caixa = u.closest<HTMLElement>('.cu-texto-rolar');
-        if (caixa && caixa.scrollHeight > caixa.clientHeight) {
-          const topo = u.getBoundingClientRect().top - caixa.getBoundingClientRect().top + caixa.scrollTop;
-          if (topo < caixa.scrollTop || topo > caixa.scrollTop + caixa.clientHeight - 30) caixa.scrollTo({ top: topo - 40, behavior: 'smooth' });
-        }
-      }
     };
     const fora = (e: MouseEvent) => {
       if (acesa && !chaveDe(e.relatedTarget as Element | null)) apagar();
@@ -62,6 +55,7 @@ export function useArteAcesa(raiz: RefObject<HTMLElement | null>, pronto: boolea
       const { lista } = pontas(r, chaveDeArte(u.textContent ?? ''));
       const li = lista[0];
       if (!li) return;
+      calarACabeca(900);
       li.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
       li.classList.remove('pisca');
       void li.offsetWidth;

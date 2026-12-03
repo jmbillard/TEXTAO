@@ -316,7 +316,6 @@ export function Pauta({ semana, dia, irPara, voltar, topo, volta, montar }: Prop
       if (linha) setAberta({ linha, origem: document.querySelector<HTMLElement>(`.pauta-item[data-linha="${CSS.escape(linha.id)}"]`), peloLapis: false });
     });
   }, [atual, volta]);
-  const escalas = useMemo(() => [-1, 0, 1].flatMap((n) => semanas[semanaVizinha(segunda, n)]?.escala ?? []), [semanas, segunda]);
   // a claquete provavelmente editada, nos dias que passaram (#207): sobre todas as semanas já lidas
   // #407: a editada da claquete com versões é a das versões (só com todas montadas); a letra tocada muda na hora, e a
   // Pauta relê (a editada da posição e o card aberto acompanham)
@@ -392,7 +391,7 @@ export function Pauta({ semana, dia, irPara, voltar, topo, volta, montar }: Prop
             )}
           </ContagemDaSemana>
         </main>
-        {aberta && <ClaqueteAberta aberta={aberta} linhas={lidas.length ? lidas : [aberta.linha]} hoje={hoje} voce={atual?.voce.editor} escala={escalas} fechar={fecharFicha} reler={reler} />}
+        {aberta && <ClaqueteAberta aberta={aberta} linhas={lidas.length ? lidas : [aberta.linha]} hoje={hoje} voce={atual?.voce.editor} fechar={fecharFicha} reler={reler} />}
       </div>
       </EditorNaPauta.Provider>
     </ReaparicoesDaPauta.Provider>

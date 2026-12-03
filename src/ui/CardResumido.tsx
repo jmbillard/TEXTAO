@@ -30,7 +30,7 @@ import './cardResumido.css';
 
 /** A largura do card resumido no computador (o protótipo); o completo é a do universal. */
 const LARGURA_DO_RESUMO = 600;
-const LARGURA_DO_COMPLETO = 1060;
+const LARGURA_DO_COMPLETO = 1180;
 const SECAO: Record<PapelNoResumo, string> = { redator: 'redatores', editor: 'editores', designer: 'designers' };
 
 const ETAPA_ESCRITA: Record<NonNullable<EtapaDoCard> | 'entrada', string> = { entrada: 'entrada', produzindo: 'produzindo', aprovacao: 'em aprovação', entregue: 'entregue', caiu: 'caiu' };

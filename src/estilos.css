@@ -2503,6 +2503,10 @@ html.com-cursor-meu { min-height: 100%; }
 .menu.menu-de-contexto { position: fixed; z-index: 60; min-width: 190px; }
 .menu-de-contexto .menu-item { color: var(--tinta); font: 500 13.5px var(--sans); cursor: pointer; }
 .menu-de-contexto .menu-item svg { color: var(--tinta2); flex: none; }
+.menu-de-contexto a.menu-item { box-sizing: border-box; text-decoration: none; }
+/* #441: o item à vista que não se usa agora (o "Fora do Trello" do menu do card) */
+.menu-de-contexto .menu-item:disabled { color: var(--tinta3); background: none; cursor: default; }
+.menu-de-contexto .menu-item:disabled svg { color: var(--tinta3); }
 /* a fila vazia entra devagar, sem a tela pular */
 @keyframes entrar-suave { from { opacity: 0; transform: translateY(6px); } }
 .entra-suave { animation: entrar-suave 0.35s var(--suave) both; }

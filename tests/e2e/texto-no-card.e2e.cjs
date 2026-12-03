@@ -7,13 +7,13 @@
 // designer e do editor:
 // 1. o texto à esquerda (no celular, a seção "Texto do roteiro" no topo, que recolhe mostrando o redator e o "abrir a
 //    revisão", #417, que leva à revisão), com as artes
-//    marcadas e o nome de antes riscado; a linha do tempo embaixo dele; a ficha embaixo das seções do card;
+//    marcadas e o nome de antes riscado; as seções à direita; a ficha na cabeça e a linha do tempo no pé (#441);
 // 2. a arte acesa: o mouse numa arte do card acende a marca no texto, e o contrário (o fundo tingido, sem faixa);
 //    clicar na marca leva até a arte, que pisca;
 // 3. as versões: a antiga mostra "o que mudou desde então", sem "restaurar"; embaixo do texto, o redator e o "abrir a
 //    revisão" (sem "N artes no texto"); o "Roteiro · Ver" sai da ficha;
 // 4. o topo preso ao rolar; a Descrição em destaque; o "+" da subpasta no rótulo da saída;
-// 5. sem o roteiro ligado, o arranjo de antes, com os rótulos na mesma linha de base do conteúdo (#408, item 7).
+// 5. sem o roteiro ligado, uma coluna só, com as seções na largura toda (o rótulo em cima do conteúdo; #441).
 // Com CAPTURAS=<pasta>, guarda as capturas. Nomes, e-mails e ids fictícios.
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
@@ -124,12 +124,13 @@ async function noComputador(nav, s, tema, visao, email) {
   const card = painel.locator('.cu');
   await painel.locator('.cu-texto-caixa .texto u.arte').first().waitFor();
   assert.ok(await card.evaluate((e) => e.classList.contains('com-texto')), `${nome}: o arranjo do texto`);
-  // 1. o texto à esquerda, a linha do tempo embaixo dele e a ficha embaixo das seções do card (1180 px)
+  // 1. #441: o texto à esquerda e as seções à direita (1180 px), o fim do texto no corte da coluna das seções; a ficha
+  // na cabeça, por cima; a linha do tempo no pé
   const caixa = await p.locator('.card-aberto').boundingBox();
   assert.ok(Math.abs(caixa.width - 1180) <= 1, `${nome}: o card com o texto tem 1180 px (${caixa.width})`);
-  const [texto, tempo, larga, ficha] = await Promise.all(['.cu-texto-caixa', '.cu-texto > .cu-tempo', '.cu-principal', '.cu-lado'].map((c) => painel.locator(c).boundingBox()));
-  assert.ok(texto.x + texto.width <= larga.x && tempo.y >= texto.y + texto.height - 1 && Math.abs(tempo.x - texto.x) <= 1, `${nome}: o texto à esquerda e a linha do tempo embaixo dele`);
-  assert.ok(Math.abs(ficha.x - larga.x) <= 1 && ficha.y >= larga.y + larga.height - 1, `${nome}: a ficha embaixo das seções`);
+  const [texto, lado, ficha, pe] = await Promise.all(['.cu-texto-caixa', '.cu-lado-rola', '.cu-cab-ficha', '.cu-pe-tempo'].map((c) => painel.locator(c).boundingBox()));
+  assert.ok(texto.x + texto.width <= lado.x + 1 && Math.abs(texto.y + texto.height - (lado.y + lado.height)) <= 1, `${nome}: o texto à esquerda, no corte das seções (${JSON.stringify([texto, lado])})`);
+  assert.ok(ficha.y + ficha.height <= texto.y && pe.y >= texto.y + texto.height, `${nome}: a ficha na cabeça e a linha do tempo no pé`);
   assert.deepEqual(await painel.locator('.cu-texto-caixa .texto u.arte').allInnerTexts(), ARTES, `${nome}: as artes marcadas no texto`);
   assert.equal((await painel.locator('.cu-texto-caixa del.arte-antes-no-texto').innerText()).trim(), 'A FINAL AO VIVO', `${nome}: o nome de antes riscado`);
   assert.match(await painel.locator('.cu-texto-sobre').innerText(), /^v2 · Lia Moraes exportou o texto · /, `${nome}: quem mudou, o quê e quando`);
@@ -141,8 +142,8 @@ async function noComputador(nav, s, tema, visao, email) {
   // a rolagem do texto fica dentro do raio (um filho interno)
   assert.equal(await painel.locator('.cu-texto-caixa').evaluate((e) => getComputedStyle(e).overflow), 'hidden');
   assert.equal(await painel.locator('.cu-texto-rolar').evaluate((e) => getComputedStyle(e).overflowY), 'auto');
-  // 4. a Descrição em destaque, no topo da coluna do card
-  assert.ok(await painel.locator('.cu-principal').evaluate((c) => c.firstElementChild?.classList.contains('cu-descricao-destaque')), `${nome}: a Descrição no topo`);
+  // 4. a Descrição em destaque, no topo da coluna das seções
+  assert.ok(await painel.locator('.cu-lado-rola').evaluate((c) => c.firstElementChild?.classList.contains('cu-descricao-destaque')), `${nome}: a Descrição no topo`);
   assert.equal(await painel.locator('.cu-descricao-destaque .cu-descricao-texto').evaluate((e) => getComputedStyle(e).fontSize), '16.5px');
   await capturar(p, `texto-${nome}`);
 
@@ -179,16 +180,19 @@ async function noComputador(nav, s, tema, visao, email) {
   await versoes.filter({ hasText: 'agora' }).click();
   await painel.locator('.cu-texto-caixa .texto').waitFor();
 
-  // 4. o topo preso: rolado até o fim, o título continua no alto, dentro do card (a janela mais baixa, para o card rolar)
+  // 4. o topo preso: rolada a coluna das seções até o fim, o título continua no alto (#441: a cabeça encolhe, mas fica)
   await p.setViewportSize({ width: 1440, height: 640 });
   await p.waitForTimeout(300);
-  const rolar = p.locator('.card-aberto-rolar');
+  const rolar = painel.locator('.cu-lado-rola');
   const antes = await painel.locator('.cu-cabeca .cu-titulo-linha').first().boundingBox();
   await rolar.evaluate((r) => (r.scrollTop = r.scrollHeight));
   await p.waitForTimeout(200);
   assert.ok((await rolar.evaluate((r) => r.scrollTop)) > 50, `${nome}: o card rola`);
   const depois = await painel.locator('.cu-cabeca .cu-titulo-linha').first().boundingBox();
-  assert.ok(Math.abs(depois.y - antes.y) <= 8, `${nome}: o título preso no alto (${antes.y} → ${depois.y})`);
+  // #441: a cabeça encolhe (o Status some e o título sobe um pouco), mas o título fica à vista, no alto do card
+  const topoDoCard = (await p.locator('.card-aberto').boundingBox()).y;
+  assert.ok(depois.y <= antes.y && depois.y >= topoDoCard, `${nome}: o título preso no alto (${antes.y} → ${depois.y}, o card em ${topoDoCard})`);
+  assert.ok(await painel.locator('.cu-area').evaluate((e) => e.classList.contains('encolhida')), `${nome}: a cabeça encolhida`);
   assert.notEqual(await painel.locator('.cu-cabeca').evaluate((e) => getComputedStyle(e).backgroundColor), 'rgba(0, 0, 0, 0)', `${nome}: o topo com o fundo, por cima do que rola`);
   await capturar(p, `rolado-${nome}`);
   // o "+" da subpasta, logo depois do rótulo da saída da arte (quem mexe no card)
@@ -237,8 +241,8 @@ async function noCelular(nav, s, tema, visao, email) {
   }
   await secao.locator('.cu-dobra:not(.fechada) .texto u.arte').first().waitFor();
   // a linha do tempo fica no fim do card
-  const [texto, tempo] = await Promise.all([secao.boundingBox(), painel.locator('.cu-tempo').boundingBox()]);
-  assert.ok(tempo.y > texto.y + texto.height, `${nome}: a linha do tempo depois`);
+  const [texto, tempo] = await Promise.all([secao.boundingBox(), painel.locator('.cu-pe-tempo').boundingBox()]);
+  assert.ok(tempo.y > texto.y + texto.height, `${nome}: a linha do tempo depois (no pé)`);
   await capturar(p, `texto-aberto-${nome}`);
   // tocar numa marca leva até a arte no card, que pisca
   await secao.locator('.texto u.arte', { hasText: 'OS 12 COZINHEIROS' }).tap();
@@ -281,9 +285,10 @@ async function semOTexto(nav, s) {
         const m = c.measureText(t.textContent.trim());
         return caixa.top + (caixa.height + m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2;
       };
-      return [...raiz.querySelectorAll('.cu-principal > .cu-secao')].map((sec) => ({ secao: sec.dataset.secao, rotulo: base(sec.querySelector('.cu-rotulo h3')), corpo: base(sec.querySelector('.cu-corpo')) }));
+      // #441: as seções na largura toda: o rótulo em cima, o conteúdo embaixo, começando no mesmo x
+      return [...raiz.querySelectorAll('.cu-lado-rola > .cu-secao')].map((sec) => { const h = sec.querySelector('.cu-rotulo h3').getBoundingClientRect(); const c = sec.querySelector('.cu-corpo').getBoundingClientRect(); return { secao: sec.dataset.secao, rotulo: base(sec.querySelector('.cu-rotulo h3')), corpo: base(sec.querySelector('.cu-corpo')), x: [h.left, c.left] }; });
     });
-    for (const l of linhas.filter((x) => ['artes', 'alteracoes', 'caminhos'].includes(x.secao))) assert.ok(Math.abs(l.rotulo - l.corpo) <= 1.5, `${tema}: o rótulo "${l.secao}" na linha de base do conteúdo (${JSON.stringify(l)})`);
+    for (const l of linhas.filter((x) => ['artes', 'alteracoes', 'caminhos'].includes(x.secao))) assert.ok(l.corpo > l.rotulo + 8 && Math.abs(l.x[0] - l.x[1]) <= 12, `${tema}: o rótulo "${l.secao}" em cima do conteúdo, na largura toda (${JSON.stringify(l)})`);
     await capturar(p, `sem-texto-${tema}`);
     await ctx.close();
   }

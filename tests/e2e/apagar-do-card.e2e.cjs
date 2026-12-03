@@ -20,7 +20,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync, readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { checksVerdes } = require('./coerencia.cjs');
+const { checksVerdes, itensDoMenuDoCard, noMenuDoCard } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium, devices;
@@ -84,7 +84,7 @@ const cardDe = (p, texto) => p.locator('.vaga-y:not(.saindo) .prod-card', { has:
 async function abrirCard(p, texto) {
   await cardDe(p, texto).click();
   const dialogo = p.getByRole('dialog');
-  await dialogo.locator('.cu-colunas').waitFor();
+  await dialogo.locator('.cu-corpo-do-card').waitFor();
   await p.waitForTimeout(500);
   return dialogo;
 }
@@ -126,41 +126,33 @@ async function asCapturas(navegador, url) {
         const show = await abrirCard(p, 'Show da Tarde');
         if (!ANTES) {
           await coerente(p, `${quem} ${nome}, o card`);
-          assert.equal(await show.locator('.cu-apagar').count(), quem === 'designer' ? 1 : 0, `${quem}: o Apagar só para quem mexe nos cards da praça`);
+          // #441: o Apagar mora no menu "…" do card
+          assert.equal((await itensDoMenuDoCard(show)).filter((i) => i.nome === 'Apagar').length, quem === 'designer' ? 1 : 0, `${quem}: o Apagar só para quem mexe nos cards da praça`);
         }
         await capturar(p, `${quem}-${nome}-card`);
         if (quem === 'designer' && !ANTES) {
-          await show.locator('.cu-apagar').click();
+          await noMenuDoCard(show, 'Apagar');
           const confirma = show.locator('.cu-apagar-confirma');
           await confirma.waitFor();
           assert.equal(await confirma.getByRole('switch', { name: /também no Trello/ }).getAttribute('aria-checked'), 'false', 'o Trello desligado de início');
           await coerente(p, `${quem} ${nome}, a confirmação`);
           await capturar(p, `${quem}-${nome}-confirmacao`);
           await confirma.getByRole('button', { name: 'Cancelar' }).click();
-          await show.locator('.cu-apagar').waitFor();
+          await show.locator('.cu-mais-acoes').waitFor();
         }
         await fecharCard(p);
         const novela = await abrirCard(p, 'Novela Sinfonia');
         if (!ANTES && quem === 'designer') {
-          const trello = novela.locator('.cu-pe .botao-do-trello');
-          await trello.waitFor();
-          assert.equal(await trello.count(), 1, 'o mesmo botão do Trello');
-          assert.equal(await trello.evaluate((b) => b.tagName), 'BUTTON', 'sem link para o Trello');
-          assert.ok(await trello.isDisabled(), 'o botão desativado');
-          assert.equal(await trello.getAttribute('title'), 'Fora do Trello', '"Fora do Trello" no title');
-          assert.equal(await trello.getAttribute('aria-label'), 'Fora do Trello', '"Fora do Trello" no aria-label');
-          assert.equal(await trello.locator('.botao-que-se-expande-texto').evaluate((e) => Number(getComputedStyle(e).opacity)), 0, 'sem texto à vista (nem no toque)');
+          // #441: no menu "…", o item "Fora do Trello", parado e sem link
+          const fora = (await itensDoMenuDoCard(novela)).find((i) => /Trello/.test(i.nome));
+          assert.deepEqual(fora && { nome: fora.nome, href: fora.href, desligado: fora.desligado }, { nome: 'Fora do Trello', href: null, desligado: true }, 'o item do Trello parado, sem link');
           assert.equal(await novela.locator('.cu-pe .cu-conversa-novos').count(), 0, 'sem etiqueta');
-          const paginas = navegador.contexts().flatMap((c) => c.pages()).length;
-          await trello.click({ force: true });
-          await p.waitForTimeout(300);
-          assert.equal(navegador.contexts().flatMap((c) => c.pages()).length, paginas, 'clicar não abre nada');
-          assert.equal(await p.locator('.card-aberto-camada').count(), 1, 'clicar não fecha o card');
+          assert.equal(await p.locator('.card-aberto-camada').count(), 1, 'o card continua aberto');
           await coerente(p, `${quem} ${nome}, fora do Trello`);
         }
         await capturar(p, `${quem}-${nome}-fora-do-trello`);
         if (!ANTES && quem === 'designer') {
-          await novela.locator('.cu-apagar').click();
+          await noMenuDoCard(novela, 'Apagar');
           await novela.locator('.cu-apagar-confirma').waitFor();
           assert.equal(await novela.getByRole('switch').count(), 0, 'fora do Trello, o Apagar não oferece o Trello');
           await capturar(p, `${quem}-${nome}-fora-do-trello-confirmacao`);
@@ -182,7 +174,7 @@ async function oApagar(navegador, s, trello) {
   const antes = await contagem();
   // só no PROMeiro: sai na hora, com a caixinha; o desfazer devolve igual
   let dialogo = await abrirCard(p, 'Show da Tarde');
-  await dialogo.locator('.cu-apagar').click();
+  await noMenuDoCard(dialogo, 'Apagar');
   await dialogo.locator('.cu-apagar-sim').click();
   await p.locator('.card-aberto-camada').waitFor({ state: 'detached' });
   await p.locator('.desfazer', { hasText: 'Apagou' }).waitFor();
@@ -198,7 +190,7 @@ async function oApagar(navegador, s, trello) {
 
   // com o Trello: só depois do prazo, pelo Apagar das Duplicadas (a cópia no Registro)
   dialogo = await abrirCard(p, 'Show da Tarde');
-  await dialogo.locator('.cu-apagar').click();
+  await noMenuDoCard(dialogo, 'Apagar');
   await dialogo.getByRole('switch', { name: /também no Trello/ }).click();
   assert.equal(await dialogo.getByRole('switch').getAttribute('aria-checked'), 'true');
   await dialogo.locator('.cu-apagar-sim').click();

@@ -1046,7 +1046,7 @@ async function cardResumido(navegador, url, conferir) {
       } else conferir((await largura()) > 60, rotulo('no toque, o texto do expandir à vista'));
       const antes = (await p.locator('.card-aberto').boundingBox()).width;
       await tocar(expandir);
-      await p.locator('.card-aberto .cu-colunas').waitFor({ timeout: 5000 });
+      await p.locator('.card-aberto :is(.cu-colunas, .cu-corpo-do-card)').waitFor({ timeout: 5000 });
       await p.waitForTimeout(600);
       const depois = (await p.locator('.card-aberto').boundingBox()).width;
       conferir(celular ? depois === antes : depois > antes + 300, rotulo(`o card se alarga no lugar até o completo (${Math.round(antes)} → ${Math.round(depois)}px)`));

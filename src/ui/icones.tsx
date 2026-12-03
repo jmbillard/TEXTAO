@@ -41,6 +41,8 @@ const D = {
   direita: 'M9 6l6 6-6 6',
   certo: 'M20 6.5L9 17.5l-5-5',
   mais: 'M12 5v14 M5 12h14',
+  // #441: o menu "…" do card aberto (os três pontos)
+  reticencias: 'M5 12h.01 M12 12h.01 M19 12h.01',
   subir: 'M12 19V6 M6 11l6-6 6 6',
   importar: 'M12 15.5V3.5 M7 8.5l5-5 5 5 M4 15.5v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4',
   baixar: 'M12 4v12 M7 11l5 5 5-5 M4 20h16',

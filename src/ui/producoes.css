@@ -407,7 +407,9 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 .pa-valor { display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 10px; border: 1px solid var(--regua); border-radius: 10px; background: var(--cartao); text-align: left; font: 500 13.5px/1.3 var(--sans); color: var(--tinta); min-width: 0; cursor: pointer; transition: border-color var(--rapido) var(--suave), background-color 0.3s var(--suave); }
 .pa-valor:disabled { cursor: default; opacity: 1; }
 .pa-valor:not(:disabled):hover, .pa-valor[aria-expanded='true'] { border-color: var(--tinta3); }
-.pa-valor > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* #441: nada cortado com reticências: o nome longo quebra dentro do campo; a base é o próprio texto (com a base 0, o
+   campo que se ajusta ao conteúdo nascia estreito e quebrava o nome), e a setinha vem logo depois */
+.pa-valor > span { flex: 0 1 auto; min-width: 0; white-space: normal; overflow-wrap: break-word; }
 .pa-valor svg { flex: none; color: var(--tinta3); transition: transform var(--medio) var(--suave); }
 .pa-valor[aria-expanded='true'] svg { transform: rotate(180deg); }
 .pa-valor.passou { color: var(--falta); }
@@ -482,6 +484,26 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
    mesmas margens e colunas das linhas das artes (a do card, `cu-artes`): "arte" sobre o número e o nome, "complexidade"
    sobre o fogo (alinhado pelo fim da coluna, que é estreita), "IA" sobre o brilho; a vaga do apagar fica vazia */
 .pa-titulos { container: pa-titulos / inline-size; margin: 0 -10px; padding: 0 6px 0 10px; }
+/* #441: a grade das artes (a `ListaDasArtes` com os títulos): os títulos e a linha de cada arte nas mesmas colunas
+   (subgrid). Cada coluna tem a largura do maior entre o título e o ícone, e os dois ficam centrados um sobre o outro,
+   com ou sem a lixeira à vista; os títulos sempre por extenso (sem a contenção, que impede o subgrid). As bordas (2 e 0
+   px, mais o vão) refazem o recuo da linha (ela sai 10 px para cada lado, com o fundo do hover). */
+.pa-artes-grade { display: grid; grid-template-columns: 2px minmax(0, 1fr) auto auto auto 0px; column-gap: 4px; margin: 0 -10px; }
+.pa-artes-grade > .pa-titulos, .pa-artes-grade > .artes.so-lista.pa-artes, .pa-artes-grade > .artes > .vaga-y, .pa-artes-grade > .artes > .vaga-y > .vaga-dentro { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; margin: 0; padding: 0; }
+.pa-artes-grade > .pa-titulos { container-type: normal; }
+.pa-artes-grade .pa-titulos-linha { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: end; }
+.pa-artes-grade .pa-titulo-arte { grid-column: 2; }
+.pa-artes-grade .pa-titulo-cx { grid-column: 3; width: auto; min-width: 26px; margin: 0; justify-content: center; }
+.pa-artes-grade .pa-titulo-ia { grid-column: 4; width: auto; min-width: 28px; justify-content: center; }
+.pa-artes-grade .pa-titulo-vaga { grid-column: 5; width: 28px; }
+.pa-artes-grade .pa-titulo-texto { display: inline; }
+.pa-artes-grade .pa-titulo-icone { display: none !important; }
+.pa-artes-grade .artes.so-lista.pa-artes li.pa-arte { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; padding: 0; }
+.pa-artes-grade li.pa-arte > .arte-linha { grid-column: 2; min-width: 0; }
+.pa-artes-grade li.pa-arte > .cx { grid-column: 3; justify-self: center; margin: 0; }
+.pa-artes-grade li.pa-arte > .pa-ia { grid-column: 4; justify-self: center; }
+.pa-artes-grade li.pa-arte > .tirar-arte { grid-column: 5; justify-self: center; }
+.pa-artes-grade li.pa-arte > :not(.arte-linha, .cx, .pa-ia, .tirar-arte) { grid-column: 2 / -1; }
 .pa-titulos-linha { display: flex; align-items: flex-end; gap: 4px; min-height: 18px; padding-bottom: 2px; }
 .pa-titulo { display: flex; align-items: flex-end; font: 600 10px/1.4 var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tinta3); white-space: nowrap; }
 .pa-titulo-arte { flex: 1 1 auto; min-width: 0; padding-left: 4px; overflow: hidden; text-overflow: ellipsis; }

@@ -10,6 +10,7 @@ import { exportar } from '../modelo/exportar';
 import type { Meta, NoJSON } from '../modelo/tipos';
 import { FolhaComDiferencas } from './Comparar';
 import { pedacosDaVersao } from './VersaoDoTexto';
+import { Icone } from './icones';
 import './textoDoCard.css';
 
 /* O texto do roteiro no card aberto (#408, a C do #409): o texto da revisão, só para ler, com as artes marcadas e o
@@ -55,8 +56,11 @@ export function PeDoTexto({ pe, revisao, recolhida = false }: { pe?: ReactNode; 
  * @param titulo sem ele (o celular, dentro da seção que já diz), só as versões no topo
  * @param pe o que vai no pé, à esquerda (o redator)
  * @param revisao o endereço da revisão (o "abrir a revisão")
+ * @param encolher #441: o título vira o rótulo que encolhe o roteiro (a setinha, como o da `Secao`): as seções numa
+ *   coluna só
+ * @param duracao #441: o tempo da chamada, no fim da linha da versão
  */
-export function TextoDoRoteiroNoCard({ producao, texto, titulo = true, pe, revisao }: { producao: string; texto: TextoDoCard; titulo?: boolean; pe?: ReactNode; revisao?: string }) {
+export function TextoDoRoteiroNoCard({ producao, texto, titulo = true, pe, revisao, encolher, duracao }: { producao: string; texto: TextoDoCard; titulo?: boolean; pe?: ReactNode; revisao?: string; encolher?: () => void; duracao?: ReactNode }) {
   const versoes = texto.versoes ?? [];
   // as guardadas antes da mais nova (a mais nova é o "agora")
   const antigas = versoes.slice(1, 1 + VERSOES_NO_SELETOR);
@@ -68,7 +72,19 @@ export function TextoDoRoteiroNoCard({ producao, texto, titulo = true, pe, revis
     <section className="cu-texto-caixa" aria-label="Texto do roteiro" data-versao={vista ? vista.n : 'agora'}>
       {(titulo || antigas.length > 0) && (
         <div className="cu-texto-cabeca">
-          {titulo && <h3>Texto do roteiro</h3>}
+          {titulo &&
+            (encolher ? (
+              <div className="cu-rotulo cu-texto-rotulo">
+                <h3>
+                  <button type="button" id="cu-rotulo-texto-ao-lado" aria-expanded="true" title="Encolher o roteiro: as seções numa coluna só" onClick={encolher}>
+                    Texto do roteiro
+                    <Icone nome="baixo" tam={13} traco={2} />
+                  </button>
+                </h3>
+              </div>
+            ) : (
+              <h3>Texto do roteiro</h3>
+            ))}
           {antigas.length > 0 && (
             <div className="segmento cu-texto-versoes" role="radiogroup" aria-label="Versão do texto">
               <button type="button" role="radio" aria-checked={!vista} title="O texto de agora" onClick={() => setEscolhida(null)}>
@@ -83,9 +99,16 @@ export function TextoDoRoteiroNoCard({ producao, texto, titulo = true, pe, revis
           )}
         </div>
       )}
-      {s && (
+      {/* sem a versão (o texto sem histórico), a linha fica só com o tempo da chamada */}
+      {(s || duracao) && (
         <p className="cu-texto-sobre">
-          <b>{s.n}</b> · {s.frase} · {s.quando}
+          {s && (
+            <>
+              <b>{s.n}</b> · {s.frase} · {s.quando}
+            </>
+          )}
+          {s && duracao && ' · '}
+          {duracao}
         </p>
       )}
       <div className="cu-texto-rolar">{!texto.doc ? <p className="suave cu-texto-lendo">Lendo o texto…</p> : vista ? <VersaoNoCard producao={producao} n={vista.n} agora={textoCorrido(texto.meta, texto.doc)} /> : <TextoParaLer texto={texto} />}</div>

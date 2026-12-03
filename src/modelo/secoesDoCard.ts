@@ -1,13 +1,13 @@
 /* O card aberto universal (#233): um card só para a claquete da Pauta e para a Produção. A função de quem olha (pelo
-   papel; quem faz as duas coisas, pela área de trabalho) decide o que vai na coluna larga e o que abre de
-   início; o card guarda, por pessoa, as seções que ela abriu ou fechou (a preferência `card.secoes`, uma por função).
+   papel; quem faz as duas coisas, pela área de trabalho) decide a ordem das seções e o que abre de início; o card guarda, por pessoa, as seções que ela abriu ou fechou (a preferência `card.secoes`, uma por função).
    Regra pura, sem rede; só sintaxe que o Node apaga (o servidor confere a preferência com ela). */
 
 export type FuncaoNoCard = 'designer' | 'editor';
-/** #408: 'texto', o texto do roteiro no celular (a seção que recolhe no topo do card; começa recolhida) */
-export type SecaoDoCard = 'artes' | 'alteracoes' | 'anexos' | 'caminhos' | 'roteiro' | 'edicao' | 'descricao' | 'tempo' | 'texto';
+/** #408: 'texto', o texto do roteiro no celular (a seção que recolhe no topo do card; começa recolhida). #441:
+    'texto-ao-lado', o roteiro à esquerda no computador e no tablet (encolhido, as seções numa coluna só; começa à vista) */
+export type SecaoDoCard = 'artes' | 'alteracoes' | 'anexos' | 'caminhos' | 'roteiro' | 'edicao' | 'descricao' | 'tempo' | 'texto' | 'texto-ao-lado';
 
-export const SECOES_DO_CARD: readonly SecaoDoCard[] = ['artes', 'alteracoes', 'anexos', 'caminhos', 'roteiro', 'edicao', 'descricao', 'tempo', 'texto'];
+export const SECOES_DO_CARD: readonly SecaoDoCard[] = ['artes', 'alteracoes', 'anexos', 'caminhos', 'roteiro', 'edicao', 'descricao', 'tempo', 'texto', 'texto-ao-lado'];
 const FUNCOES: readonly FuncaoNoCard[] = ['designer', 'editor'];
 
 /** A preferência da pessoa: { designer: { artes: false, … }, editor: { … } }. */
@@ -29,26 +29,20 @@ export function funcaoNoCard({ permissoes, area }: { permissoes: readonly string
   return funcaoDaArea(area);
 }
 
-/** O que vai na coluna larga, na ordem: o que importa para quem olha. */
-export const PRINCIPAL: Record<FuncaoNoCard, readonly SecaoDoCard[]> = {
-  // a Descrição (#253) no topo da coluna larga, a mesma nas duas funções (no celular, a primeira seção); os Caminhos na
-  // larga também para o designer, como no editor (#260)
-  designer: ['descricao', 'artes', 'alteracoes', 'caminhos'],
-  editor: ['descricao', 'edicao', 'caminhos', 'roteiro'],
-};
-/** O resto, na coluna estreita, embaixo da ficha (no celular, depois das principais). */
-export const LADO: Record<FuncaoNoCard, readonly SecaoDoCard[]> = {
-  // #260: os Anexos na estreita, em lista (o roteiro primeiro), nas duas funções
-  designer: ['anexos', 'roteiro', 'edicao'],
-  editor: ['artes', 'alteracoes', 'anexos'],
+/** As seções do card, na ordem (#441, o protótipo aprovado): uma lista só, a mesma nas duas colunas (a das seções, ao
+    lado do texto do roteiro), numa coluna e no celular; a ficha fica na cabeça. A Descrição (#253) no topo; depois, o
+    que importa para quem olha (o designer: Artes, Alterações; o editor: Edição, Caminhos, Roteiro) e o resto. */
+export const ORDEM: Record<FuncaoNoCard, readonly SecaoDoCard[]> = {
+  designer: ['descricao', 'artes', 'alteracoes', 'edicao', 'caminhos', 'anexos', 'roteiro'],
+  editor: ['descricao', 'edicao', 'caminhos', 'roteiro', 'artes', 'alteracoes', 'anexos'],
 };
 
 /** As abertas de início: as principais (a Descrição também: no topo, com texto, aparece inteira; vazia, é só o
     "+ descrição"); para o designer, também os anexos (na coluna estreita, #260). A linha do tempo começa sempre fechada
     (#349: mesmo para quem a abriu da outra vez). */
 const DE_INICIO: Record<FuncaoNoCard, readonly SecaoDoCard[]> = {
-  designer: ['descricao', 'artes', 'alteracoes', 'anexos', 'caminhos'],
-  editor: ['descricao', 'edicao', 'caminhos', 'roteiro'],
+  designer: ['descricao', 'artes', 'alteracoes', 'anexos', 'caminhos', 'texto-ao-lado'],
+  editor: ['descricao', 'edicao', 'caminhos', 'roteiro', 'texto-ao-lado'],
 };
 
 type Escolhas = Partial<Record<FuncaoNoCard, Partial<Record<SecaoDoCard, boolean>>>>;

@@ -25,7 +25,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { checksVerdes, letraAMao, lugarDaLupa, riscosRetos, rolagemNosCantos, sobreposicoes, textosInclinados } = require('./coerencia.cjs');
+const { itensDoMenuDoCard, checksVerdes, letraAMao, lugarDaLupa, riscosRetos, rolagemNosCantos, sobreposicoes, textosInclinados } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium;
@@ -241,9 +241,9 @@ async function rodar() {
       // o clique abre o card aberto universal, no ponto de vista do editor (o "Entregar" da edição)
       await item(p, 'pauta', 'Show').locator('.prod-claquete').click();
       const card = p.getByRole('dialog');
-      await card.locator('.cu-colunas').waitFor();
+      await card.locator('.cu-corpo-do-card').waitFor();
       await card.locator('.cu-entregar-edicao').waitFor();
-      assert.equal(await card.locator('.cu-trello').count(), 0, 'o editor não vê o Trello');
+      assert.ok(!(await itensDoMenuDoCard(card)).some((i) => /Trello/.test(i.nome)), 'o editor não vê o Trello');
       await coerente(p, 'o card aberto do editor');
       await capturar(p, 'hoje-editor-card-aberto-computador-claro');
       await p.keyboard.press('Escape');

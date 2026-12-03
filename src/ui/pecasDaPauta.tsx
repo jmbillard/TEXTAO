@@ -25,7 +25,7 @@ import { armazenamento } from '../dados/armazenamento';
 import { MarcaDaLetraEVersao } from './Apelido';
 import { DE_ONDE, SufixoDasVersoes } from './CodigoDasVersoes';
 import { versoesDaChamada, type FonteDasVersoes } from '../modelo/versoesDoRoteiro';
-import { naEscala, type EscalaNaPauta } from '../modelo/escalaNaPauta';
+import type { EscalaNaPauta } from '../modelo/escalaNaPauta';
 import { iniciais } from '../dados/colaboracao';
 
 /* As peças da Pauta da edição que a Semana (#94) e o Dia (#97) usam igual: as datas escritas, as versões da chamada
@@ -401,10 +401,10 @@ export interface ClaqueteNaTela {
  * Onde a claquete abre (#160, alternativa A, escolhida pelo usuário; #233, o card aberto universal): o mesmo card das
  * Produções, crescendo do card clicado e voltando para ele ao fechar (no celular, a tela toda), com a Produção da
  * claquete (a da praça dela; com uma Produção por praça, a troca na linha do cabeçalho) e o que a Pauta sabe: as linhas
- * da mesma claquete (os dias, o editor, a versão e o turno), a ilha dividida, a estimativa dos dias que passaram e os
- * avisos da posição. O lápis do card da Pauta abre o título já no apelido.
+ * da mesma claquete (os dias, o editor, a versão e o turno), a estimativa dos dias que passaram e os avisos da posição
+ * (#441: a ilha dividida fica só na Pauta: o card não é o lugar dela). O lápis do card da Pauta abre o título já no apelido.
  */
-export function ClaqueteAberta({ aberta, linhas: todas, hoje, voce, escala, fechar, reler }: { aberta: ClaqueteNaTela; linhas: readonly LinhaDaPauta[]; hoje: string; voce: string | null | undefined; escala?: readonly EscalaNaPauta[]; fechar: () => void; reler?: () => void }) {
+export function ClaqueteAberta({ aberta, linhas: todas, hoje, voce, fechar, reler }: { aberta: ClaqueteNaTela; linhas: readonly LinhaDaPauta[]; hoje: string; voce: string | null | undefined; fechar: () => void; reler?: () => void }) {
   // a linha como a pauta relida a tem agora (a marca de editada muda depois de abrir)
   const daPauta = todas.find((l) => l.id === aberta.linha.id) ?? aberta.linha;
   const linhas = todas.filter((l) => l.tipo === 'claquete' && (l.id === daPauta.id || (!!daPauta.chave && l.chave === daPauta.chave)));
@@ -432,7 +432,6 @@ export function ClaqueteAberta({ aberta, linhas: todas, hoje, voce, escala, fech
       .flatMap((c) => c.itens)
       .find((l) => l.id === daPauta.id)?.infos ??
     [];
-  const naIlha = naEscala(escala, daPauta.dia, daPauta.editor);
   if (!producoes.length)
     return (
       <CardAberto origem={aberta.origem} titulo="pauta-ficha-titulo" fechar={fechar}>
@@ -449,7 +448,6 @@ export function ClaqueteAberta({ aberta, linhas: todas, hoje, voce, escala, fech
   if (!inicial) return null;
   const extra = (
     <>
-      <IlhaDividida escala={naIlha} />
       {/* a estimativa dos dias que passaram (#207): provavelmente editada ou voltou na pauta de outro dia */}
       <ReaparicaoDaClaquete linha={daPauta} naFicha />
       {(avisos.length > 0 || infos.length > 0) && (

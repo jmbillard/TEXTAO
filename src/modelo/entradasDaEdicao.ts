@@ -61,6 +61,16 @@ function juntarCodigos(versoes: readonly Versao[]): string {
   return [codigoDasVersoes(letras), ...inteiras.map((v) => codigoDasVersoes([v]))].filter(Boolean).join(' ');
 }
 
+/**
+ * A edição mais próxima de hoje (#441), a que a Edição recolhida mostra: a primeira com um dia de hoje em diante (a em
+ * curso ou a próxima); se todas passaram, a última. `outras` é quantas mais a seção tem (o "+N"). Sem entradas, null.
+ */
+export function edicaoMaisProxima<L extends LinhaDaEdicao>(entradas: readonly EntradaDaEdicao<L>[], hoje: string): { entrada: EntradaDaEdicao<L>; outras: number } | null {
+  if (!entradas.length) return null;
+  const entrada = entradas.find((e) => e.dias.some((d) => d >= hoje)) ?? entradas[entradas.length - 1];
+  return { entrada, outras: entradas.length - 1 };
+}
+
 const DIA_MS = 86_400_000;
 const seguinte = (iso: string) => new Date(Date.parse(`${iso}T12:00:00Z`) + DIA_MS).toISOString().slice(0, 10);
 

@@ -158,7 +158,7 @@ async function naAgenda(navegador, amb, estilo, modo, celular, conferir) {
     await conferirBotao(p, '.card-aberto .cr .botao-do-trello', onde('o Trello do card resumido'), conferir, { celular, nome: `trello-resumo-${sufixo}` });
     if (CAPTURAS && !celular) await p.locator('.card-aberto').screenshot({ path: join(CAPTURAS, `${PREFIXO}-card-resumido-${sufixo}.png`) });
     await tocar(p.locator('.card-aberto .cr .cr-expandir'));
-    await p.locator('.card-aberto .cu-colunas').waitFor({ timeout: 8000 });
+    await p.locator('.card-aberto :is(.cu-colunas, .cu-corpo-do-card)').waitFor({ timeout: 8000 });
     await p.waitForTimeout(800);
     await conferirBotao(p, '.card-aberto .cr-recolher', onde('o voltar ao resumo do card completo'), conferir, { celular, nome: `recolher-${sufixo}` });
     // #298: o balão da conversa, o ícone e o número, no computador e no celular

@@ -94,7 +94,7 @@ const capturar = async (p, nome) => {
 async function abrirCard(p, texto) {
   await p.locator('.vaga-y:not(.saindo) .prod-card', { has: p.locator('.prod-claquete-texto', { hasText: texto }) }).first().click();
   const dialogo = p.getByRole('dialog');
-  await dialogo.locator('.cu-colunas').waitFor();
+  await dialogo.locator('.cu-corpo-do-card').waitFor();
   await p.waitForTimeout(500);
   return dialogo;
 }

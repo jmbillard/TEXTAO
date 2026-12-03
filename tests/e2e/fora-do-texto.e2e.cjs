@@ -224,7 +224,7 @@ async function principal() {
           }
           await p.locator('.vaga-y:not(.saindo) .prod-card', { has: p.locator('.prod-claquete-texto', { hasText: 'Show da Tarde' }) }).first().click();
           const card = p.getByRole('dialog');
-          await card.locator('.cu-colunas').waitFor();
+          await card.locator('.cu-corpo-do-card').waitFor();
           await p.waitForTimeout(500);
           const recolhida = card.locator('.cu-secao.fechada[data-secao="artes"]');
           if (await recolhida.count()) {
@@ -312,7 +312,7 @@ async function principal() {
             }
             await p.locator('.vaga-y:not(.saindo) .prod-card', { has: p.locator('.prod-claquete-texto', { hasText: 'Sessao Ficticia' }) }).first().click();
             const card = p.getByRole('dialog');
-            await card.locator('.cu-colunas').waitFor();
+            await card.locator('.cu-corpo-do-card').waitFor();
             await p.waitForTimeout(500);
             const recolhida = card.locator('.cu-secao.fechada[data-secao="artes"]');
             if (await recolhida.count()) {

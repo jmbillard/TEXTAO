@@ -160,11 +160,14 @@ export function AvisoNaArte({ texto }: { texto: string }) {
  * @param primeira o título da primeira coluna ("arte"; "alteração" nas alterações)
  */
 export function ListaDasArtes({ n, fogo, apagar = false, primeira = 'arte', className = '', children }: { n: number; fogo: boolean; apagar?: boolean; primeira?: string; className?: string; children: ReactNode }) {
+  const lista = <ol className={`artes so-lista pa-artes cu-artes${fogo ? '' : ' sem-fogo'}${className ? ` ${className}` : ''}`}>{children}</ol>;
+  // #441: com os títulos, a grade: os títulos e as linhas nas mesmas colunas
+  if (!fogo || n === 0) return lista;
   return (
-    <>
-      {fogo && n > 0 && <TitulosDasArtes apagar={apagar} primeira={primeira} />}
-      <ol className={`artes so-lista pa-artes cu-artes${fogo ? '' : ' sem-fogo'}${className ? ` ${className}` : ''}`}>{children}</ol>
-    </>
+    <div className="pa-artes-grade">
+      <TitulosDasArtes apagar={apagar} primeira={primeira} />
+      {lista}
+    </div>
   );
 }
 
