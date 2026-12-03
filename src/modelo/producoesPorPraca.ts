@@ -283,23 +283,21 @@ export const CHAVE_DOS_TAMANHOS = 'producoes.tamanhos';
     Entregue no compacto. */
 export const TAMANHOS_DE_INICIO: TamanhosDasColunas = { entrada: 'medio', produzindo: 'completo', entregue: 'compacto' };
 
-/** #450: a largura de cada coluna segue o tamanho dos cards dela: a fração do espaço (o completo é a largura da Produzindo
-    de antes, o médio a da Entrada e o compacto a da Entregue) e o mínimo de leitura (--coluna-min; o compacto,
-    --coluna-compacta). Em qualquer coluna, não só na que tinha o tamanho de início. */
-export const FRACAO_DO_TAMANHO: Record<TamanhoDoCard, number> = { compacto: 0.6, medio: 1, completo: 1.5 };
+/** #454: cada coluna tem uma largura fixa pelo tamanho dos cards dela (nada de fração: a praça não estica nem encolhe com a
+    vizinha). Os valores são os que cada tamanho tinha na tela de 1440 (a Entregue no compacto, a Entrada no médio, a
+    Produzindo no completo); ficam em tokens do CSS (producoes.css). A coluna sem cards é fina (--coluna-fina). */
+export const LARGURA_DO_TAMANHO: Record<TamanhoDoCard, string> = { compacto: 'var(--coluna-compacta)', medio: 'var(--coluna-media)', completo: 'var(--coluna-completa)' };
 
-/** As larguras das colunas (a mesma lista, com a fração zerada na fina; o mesmo jeito em todas, para deslizar ao abrir,
-    fechar e trocar o tamanho). A fina não passa de --coluna-fina; a compacta não fica mais estreita que --coluna-compacta. */
-export const larguraDasColunas = (finas: readonly ColunaDoBloco[], tamanhos: TamanhosDasColunas): string =>
-  COLUNAS_DO_BLOCO.map((k) => (finas.includes(k) ? 'minmax(var(--coluna-fina), 0fr)' : tamanhos[k] === 'compacto' ? `minmax(var(--coluna-compacta), ${FRACAO_DO_TAMANHO.compacto}fr)` : `minmax(0, ${FRACAO_DO_TAMANHO[tamanhos[k]]}fr)`)).join(' ');
+/** A largura de cada coluna da praça, na ordem das colunas (a mesma lista em todas, para deslizar ao abrir, fechar e trocar
+    o tamanho). */
+const larguras = (finas: readonly ColunaDoBloco[], tamanhos: TamanhosDasColunas): string[] =>
+  COLUNAS_DO_BLOCO.map((k) => (finas.includes(k) ? 'var(--coluna-fina)' : LARGURA_DO_TAMANHO[tamanhos[k]]));
+export const larguraDasColunas = (finas: readonly ColunaDoBloco[], tamanhos: TamanhosDasColunas): string => larguras(finas, tamanhos).join(' ');
 
-/** O mínimo do bloco aberto (#239): a largura de leitura de cada coluna larga (--coluna-min; a compacta, --coluna-compacta),
-    a fina e as margens; acima disso, a área rola para o lado. */
-export const minimoDoBloco = (finas: readonly ColunaDoBloco[], tamanhos: TamanhosDasColunas = TAMANHOS_DE_INICIO): string => {
-  const largas = COLUNAS_DO_BLOCO.filter((k) => !finas.includes(k));
-  const nCompactas = largas.filter((k) => tamanhos[k] === 'compacto').length;
-  return `calc(${largas.length - nCompactas} * var(--coluna-min) + ${nCompactas} * var(--coluna-compacta) + ${finas.length} * var(--coluna-fina) + var(--bloco-por-dentro))`;
-};
+/** A largura da praça aberta: a soma das colunas dela e as margens (--bloco-por-dentro). Quem manda é ela: a praça não
+    estica para encher a tela (a sobra fica à direita) e, passando da tela, a área rola para o lado. */
+export const larguraDaPraca = (finas: readonly ColunaDoBloco[], tamanhos: TamanhosDasColunas = TAMANHOS_DE_INICIO): string =>
+  `calc(${[...larguras(finas, tamanhos), 'var(--bloco-por-dentro)'].join(' + ')})`;
 
 /** A chave antiga (#412): a lista das colunas compactas. Só se lê, para virar os tamanhos de quem já tinha escolhido. */
 export const CHAVE_DAS_COMPACTAS = 'producoes.compactas';

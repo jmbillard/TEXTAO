@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FRACAO_DO_TAMANHO, larguraDasColunas, minimoDoBloco, CHAVE_DAS_COMPACTAS, CHAVE_DOS_TAMANHOS, PRACAS_ABERTAS_NO_CELULAR, TAMANHOS_DE_INICIO, girarOTamanho, proximoTamanho, recusaDasCompactas, recusaDosTamanhos, tamanhosDe, CHAVE_DO_FILTRO, COLUNAS_DO_BLOCO, blocoVazio, chaveDoDia, diaRecolhido, diasDaColuna, diasDe, lembrarODia, naFrente, naOrdemDaPilha, ordemComAsAbertas, recusaDosDias, abertasComOsMeus, abertasNoComeco, quantasCabem, abrirAPraca, diasDoEntregue, filtroDe, moverAPraca, naOrdem, nomeDoFiltro, ordemDe, recusaDoFiltro, soDaCampanha, type CardDaProducao } from '../src/modelo/producoesPorPraca.ts';
+import { LARGURA_DO_TAMANHO, larguraDasColunas, larguraDaPraca, CHAVE_DAS_COMPACTAS, CHAVE_DOS_TAMANHOS, PRACAS_ABERTAS_NO_CELULAR, TAMANHOS_DE_INICIO, girarOTamanho, proximoTamanho, recusaDasCompactas, recusaDosTamanhos, tamanhosDe, CHAVE_DO_FILTRO, COLUNAS_DO_BLOCO, blocoVazio, chaveDoDia, diaRecolhido, diasDaColuna, diasDe, lembrarODia, naFrente, naOrdemDaPilha, ordemComAsAbertas, recusaDosDias, abertasComOsMeus, abertasNoComeco, quantasCabem, abrirAPraca, diasDoEntregue, filtroDe, moverAPraca, naOrdem, nomeDoFiltro, ordemDe, recusaDoFiltro, soDaCampanha, type CardDaProducao } from '../src/modelo/producoesPorPraca.ts';
 
 /* A tela de produções (#159): as praças abertas (#412: todas no computador; no celular, no máximo 3), a ordem das praças
    arrumada arrastando, as colunas compactas e o Entregue com as divisórias por dia. A regra é pura; a tela só desenha. */
@@ -79,29 +79,34 @@ describe('as praças abertas (#412: todas no computador; no celular, no máximo 
   });
 });
 
-describe('a largura da coluna segue o tamanho dos cards dela (#450)', () => {
+describe('a largura da coluna é fixa pelo tamanho dos cards dela (#454; antes, em frações, #450)', () => {
   const todas = (t: 'compacto' | 'medio' | 'completo') => ({ entrada: t, produzindo: t, entregue: t }) as const;
-  const larguraDe = (k: 'entrada' | 'produzindo' | 'entregue', t: 'compacto' | 'medio' | 'completo') => larguraDasColunas([], { ...TAMANHOS_DE_INICIO, [k]: t }).split(/ (?=minmax)/)[COLUNAS_DO_BLOCO.indexOf(k)];
+  const larguraDe = (k: 'entrada' | 'produzindo' | 'entregue', t: 'compacto' | 'medio' | 'completo') => larguraDasColunas([], { ...TAMANHOS_DE_INICIO, [k]: t }).split(' ')[COLUNAS_DO_BLOCO.indexOf(k)];
 
-  it('de início, as larguras de antes: a Entrada 1, a Produzindo 1,5 e a Entregue compacta', () => {
-    expect(larguraDasColunas([], TAMANHOS_DE_INICIO)).toBe('minmax(0, 1fr) minmax(0, 1.5fr) minmax(var(--coluna-compacta), 0.6fr)');
-    expect(minimoDoBloco([], TAMANHOS_DE_INICIO)).toBe('calc(2 * var(--coluna-min) + 1 * var(--coluna-compacta) + 0 * var(--coluna-fina) + var(--bloco-por-dentro))');
+  it('de início: a Entrada no médio, a Produzindo no completo e a Entregue no compacto, em larguras fixas', () => {
+    expect(larguraDasColunas([], TAMANHOS_DE_INICIO)).toBe('var(--coluna-media) var(--coluna-completa) var(--coluna-compacta)');
+    expect(larguraDaPraca([], TAMANHOS_DE_INICIO)).toBe('calc(var(--coluna-media) + var(--coluna-completa) + var(--coluna-compacta) + var(--bloco-por-dentro))');
   });
-  it('em qualquer coluna: o completo tem a largura da Produzindo, o médio a da Entrada e o compacto a da Entregue', () => {
+  it('em qualquer coluna: a largura é a do tamanho, a mesma nas três', () => {
     for (const k of COLUNAS_DO_BLOCO) {
-      expect(larguraDe(k, 'completo')).toBe('minmax(0, 1.5fr)');
-      expect(larguraDe(k, 'medio')).toBe('minmax(0, 1fr)');
-      expect(larguraDe(k, 'compacto')).toBe('minmax(var(--coluna-compacta), 0.6fr)');
+      expect(larguraDe(k, 'completo')).toBe('var(--coluna-completa)');
+      expect(larguraDe(k, 'medio')).toBe('var(--coluna-media)');
+      expect(larguraDe(k, 'compacto')).toBe('var(--coluna-compacta)');
     }
-    expect(FRACAO_DO_TAMANHO.completo).toBeGreaterThan(FRACAO_DO_TAMANHO.medio);
-    expect(FRACAO_DO_TAMANHO.medio).toBeGreaterThan(FRACAO_DO_TAMANHO.compacto);
+    expect(Object.keys(LARGURA_DO_TAMANHO)).toEqual(['compacto', 'medio', 'completo']);
   });
-  it('a coluna fina continua fina, qualquer que seja o tamanho', () => {
-    expect(larguraDasColunas(['entrada'], todas('completo'))).toBe('minmax(var(--coluna-fina), 0fr) minmax(0, 1.5fr) minmax(0, 1.5fr)');
+  it('sem fração: nada de fr nas larguras, a praça não estica nem encolhe com a vizinha', () => {
+    for (const t of ['compacto', 'medio', 'completo'] as const) {
+      expect(larguraDasColunas([], todas(t))).not.toMatch(/fr|minmax/);
+      expect(larguraDaPraca([], todas(t))).not.toMatch(/fr|minmax/);
+    }
   });
-  it('o mínimo do bloco conta as colunas compactas e as finas', () => {
-    expect(minimoDoBloco([], todas('completo'))).toBe('calc(3 * var(--coluna-min) + 0 * var(--coluna-compacta) + 0 * var(--coluna-fina) + var(--bloco-por-dentro))');
-    expect(minimoDoBloco(['entregue'], todas('compacto'))).toBe('calc(0 * var(--coluna-min) + 2 * var(--coluna-compacta) + 1 * var(--coluna-fina) + var(--bloco-por-dentro))');
+  it('a coluna sem cards fica fina, qualquer que seja o tamanho', () => {
+    expect(larguraDasColunas(['entrada'], todas('completo'))).toBe('var(--coluna-fina) var(--coluna-completa) var(--coluna-completa)');
+  });
+  it('a largura da praça é a soma das colunas dela (as finas contam como finas) e as margens', () => {
+    expect(larguraDaPraca([], todas('completo'))).toBe('calc(var(--coluna-completa) + var(--coluna-completa) + var(--coluna-completa) + var(--bloco-por-dentro))');
+    expect(larguraDaPraca(['entregue'], todas('compacto'))).toBe('calc(var(--coluna-compacta) + var(--coluna-compacta) + var(--coluna-fina) + var(--bloco-por-dentro))');
   });
 });
 

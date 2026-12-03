@@ -1,8 +1,9 @@
 /* A tela de produções (#109): um bloco por praça (#119), com as colunas Entrada · Produzindo · Entregue dentro. A
    moldura é a do app (a linha do logo, a mesa e os cartões); o card segue o da Agenda (a claquete em mono, o
    marca-texto da prioridade ALTA, as artes à mão). Claro e escuro pelas variáveis do tema.
-   No computador e no tablet, a página tem a altura da janela e os blocos ficam lado a lado na largura toda: cada um tem
-   ao menos --bloco-min de largura e cresce para ocupar a sobra. Quando não cabem, a área dos blocos rola para o lado (e
+   No computador e no tablet, a página tem a altura da janela e os blocos ficam lado a lado, cada um com a largura da soma
+   das colunas dele (#454: a coluna tem largura fixa pelo tamanho dos cards; a sobra fica à direita, sem esticar). Quando
+   não cabem, a área dos blocos rola para o lado (e
    para baixo, por dentro), e o topo de cada bloco e o das colunas ficam presos em cima. No celular, como antes: as
    praças e as etapas uma embaixo da outra, a página rolando inteira.
    #113: o bloco recolhido é uma coluna estreita (--bloco-recolhido) com a sigla e as contagens, e a largura dele fica
@@ -28,10 +29,11 @@
    #309: a coluna aberta sem a bolinha, com o fundo tingido da cor da etapa; os cards com a sombra colada. */
 
 .pagina.producoes {
-  /* #239: a largura de leitura de cada coluna larga e a da fina; o mínimo do bloco aberto vem delas, e passou da
-     largura, a área rola para o lado. O --bloco-min fica só para a medida de quantas praças abrem na chegada (#210).
+  /* #239, #454: a largura fixa de cada coluna pelo tamanho dos cards (compacta, média e completa: as que cada tamanho tinha
+     na tela de 1440) e a da fina; a largura da praça aberta é a soma delas, e passou da largura, a área rola para o lado.
+     O --bloco-min fica só para a medida de quantas praças abrem na chegada (#210).
      #284: bem mais largas, para a claquete, a atração e o pôster caberem sem quebrar em quatro linhas */
-  --coluna-min: 260px; --coluna-compacta: 170px; --coluna-fina: 34px; --bloco-por-dentro: 22px; --bloco-min: 560px; --card-min: 236px; --bloco-recolhido: 64px; --dur: 240ms; --topo-do-bloco: 54px; --margem: 24px; display: flex; flex-direction: column; height: 100vh; height: 100dvh; min-height: 0; }
+  --coluna-compacta: 170px; --coluna-media: 260px; --coluna-completa: 340px; --coluna-fina: 34px; --bloco-por-dentro: 22px; --bloco-min: 560px; --card-min: 236px; --bloco-recolhido: 64px; --dur: 240ms; --topo-do-bloco: 54px; --margem: 24px; display: flex; flex-direction: column; height: 100vh; height: 100dvh; min-height: 0; }
 /* a linha do logo é a da fila (#159): a mesma largura e as mesmas margens, para nada pular ao trocar de tela */
 .pagina.producoes .barra-topo { flex: none; box-sizing: border-box; width: 100%; }
 .prod-pagina { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 16px; padding: 14px var(--margem) 0; }
@@ -66,7 +68,7 @@
 /* ---------- os blocos lado a lado ---------- */
 .prod-pagina > .prod-blocos {
   flex: 1 1 auto; min-height: 0; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain;
-  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(var(--bloco-min), 1fr); grid-template-rows: minmax(0, 1fr); gap: 12px; align-items: stretch;
+  display: grid; grid-auto-flow: column; grid-auto-columns: max-content; justify-content: start; grid-template-rows: minmax(0, 1fr); gap: 12px; align-items: stretch;
   margin: 0 calc(-1 * var(--margem)); padding: 0 var(--margem) 16px; scroll-padding-inline: var(--margem);
   /* #284: sem a transição da lista das larguras: quem desliza ao abrir e fechar é o bloco (o FLIP da tela), da pilha para a
      frente das abertas e de volta */
@@ -93,8 +95,8 @@
 /* a praça no ar (#159): por cima das outras, levantada */
 .prod-bloco.levantado { position: relative; z-index: 5; box-shadow: var(--sombra-menu); border-color: var(--regua-forte); }
 /* no computador, o miolo do bloco aberto não encolhe com a largura que desliza: ele se revela, sem quebrar as linhas */
-.prod-bloco:not(.recolhido) > .prod-bloco-topo, .prod-bloco:not(.recolhido) > .prod-colunas { min-width: calc(var(--bloco-este-min, var(--bloco-min)) - 2px); }
-/* #452: na troca do tamanho dos cards (a área leva data-troca enquanto dura), o mínimo de cada bloco e a lista das larguras
+.prod-bloco:not(.recolhido) > .prod-bloco-topo, .prod-bloco:not(.recolhido) > .prod-colunas { min-width: calc(var(--largura-da-praca, var(--bloco-min)) - 2px); }
+/* #452: na troca do tamanho dos cards (a área leva data-troca enquanto dura), a largura de cada praça e a lista das larguras
    dos blocos deslizam na mesma duração e curva das colunas, em vez de pular */
 .prod-blocos[data-troca] { transition: grid-template-columns var(--dur) var(--suave); }
 .prod-blocos[data-troca] .prod-bloco:not(.recolhido) > :is(.prod-bloco-topo, .prod-colunas) { transition: min-width var(--dur) var(--suave), grid-template-columns var(--dur) var(--suave); }

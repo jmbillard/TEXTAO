@@ -396,7 +396,7 @@ async function blocosLadoALado(p, largura) {
     hs.map((h) => ({ cortado: h.querySelector('.prod-coluna-nome').scrollWidth > h.querySelector('.prod-coluna-nome').clientWidth, linha: Math.abs(h.querySelector('.prod-conta').getBoundingClientRect().top - h.querySelector('.prod-coluna-nome').getBoundingClientRect().top) < 12 })),
   );
   assert.ok(nomes.every((n) => !n.cortado && n.linha), `${largura}: o nome da coluna e a contagem na mesma linha (${JSON.stringify(nomes)})`);
-  // #210: a tela abre com o que cabe: a 1920 e a 1440 px, as três abertas e a fechada cabem e usam a largura toda (a
+  // #210: a tela abre com o que cabe: a 1920 e a 1440 px, as três abertas e a fechada cabem (#454: sem esticar; a
   // área rola para o lado quando a pessoa abre mais do que cabe, como no tablet)
   // #217: a 1440 px, com os blocos dos filmes e dos VTs, a terceira aberta pela pessoa faz a área rolar
   if (largura >= 1920) assert.ok(m.rolaDeLado <= 1, `${largura}: os três abertos e os fechados cabem (${m.rolaDeLado}px a rolar)`);
@@ -407,7 +407,8 @@ async function blocosLadoALado(p, largura) {
     assert.ok((await p.locator('.prod-bloco:not(.recolhido) .prod-coluna:not(.fina):not(.compacta)').evaluateAll((cs) => cs.map((c) => c.getBoundingClientRect().width))).every((w) => w >= 199), `${largura}: as colunas com card na largura de leitura`);
     assert.ok((await p.locator('.prod-bloco:not(.recolhido) .prod-coluna.compacta:not(.fina)').evaluateAll((cs) => cs.map((c) => c.getBoundingClientRect().width))).every((w) => w >= 169), `${largura}: as compactas na largura mínima delas`);
   }
-  assert.ok(m.inicio - m.area.left <= 1 && m.area.right - m.blocos.at(-1).right <= 1, `${largura}: os blocos usam a largura toda (${JSON.stringify(m.area)})`);
+  // #454: a praça tem a largura da soma das colunas dela: não estica para encher a tela (a sobra fica à direita) e, passando da tela, a área rola
+  assert.ok(m.inicio - m.area.left <= 1 && (m.blocos.at(-1).right <= m.area.right + 1 || m.rolaDeLado > 0), `${largura}: os blocos começam na borda, sem esticar: a sobra à direita ou a rolagem (${JSON.stringify(m.area)})`);
 }
 
 /** Numa janela baixa, cada praça rola sozinha (#210): as colunas do bloco rolam por dentro, com o topo do bloco parado e
@@ -689,7 +690,8 @@ async function oQueCabeEAGrade(navegador, url, api) {
     await p.waitForFunction(() => document.querySelectorAll('.prod-bloco:not(.recolhido)').length === 1);
     await quieta(p);
     const grade = await coluna(p, 'SP', 'entrada').locator('.prod-card').evaluateAll((cs) => cs.map((c) => ({ top: Math.round(c.getBoundingClientRect().top), w: Math.round(c.getBoundingClientRect().width) })));
-    assert.ok(grade[0].top === grade[1].top && grade.every((c) => c.w >= 236 && c.w <= 472), `com espaço, os cards em grade, nem apertados nem largos (${JSON.stringify(grade)})`);
+    // #454: a coluna tem largura fixa pelo tamanho (médio = 260 px): cabe um card por linha, sem esticar com a sobra da tela
+    assert.ok(grade.length >= 2 && grade[0].top < grade[1].top && grade.every((c) => c.w >= 236 && c.w <= 472), `a largura é fixa, os cards cheios na coluna, nem apertados nem largos (${JSON.stringify(grade)})`);
     assert.deepEqual(await passamDaBorda(p), [], 'na grade, nada passa da borda do card');
     await capturar(p, `03-producoes-grade-${nome}`);
     assert.deepEqual(erros, []);
@@ -1148,7 +1150,8 @@ async function recolherEAbrir(navegador, url, chamadasAoTrello, db) {
   const naPilha = await p.locator('.prod-pilha > .prod-bloco').evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().width));
   assert.ok(naPilha.every((w) => w < 100), `o recolhido é uma coluna estreita (${naPilha}px)`);
   assert.ok(m.rolaDeLado <= 1, `com a pilha, os blocos cabem sem rolar para o lado (${m.rolaDeLado}px)`);
-  assert.ok(Math.abs(m.area.right - m.blocos.at(-1).right) <= 1 && m.blocos.at(-1).width > 448, `o aberto fica com a largura (${m.blocos.at(-1).width}px)`);
+  // #454: a praça tem a largura das suas colunas e não estica; a sobra fica à direita
+  assert.ok(m.blocos.at(-1).right <= m.area.right + 1 && m.blocos.at(-1).width > 300, `o aberto fica com a largura das colunas, sem esticar (${m.blocos.at(-1).width}px)`);
   await capturar(p, '13-producoes-recolhidos');
 
   // recarregada (#210): a tela abre com o que cabe, e a 1600 px cabem duas; o SP (o não recolhido) vem primeiro e o G5,
@@ -6659,6 +6662,8 @@ async function principal() {
     else if (process.env.SO === 'largura450') await aLarguraDoTamanhoDo450(navegador, s.url, s.db, s.api);
     // SO=troca452 mede a troca de tamanho das colunas quadro a quadro (#452), com as capturas em CAPTURAS_452
     else if (process.env.SO === 'troca452') await aTrocaDeTamanhoDo452(navegador, s.url, s.db, s.api);
+    // SO=largura454 mede as larguras das colunas e das praças (#454), com as capturas em CAPTURAS_454
+    else if (process.env.SO === 'largura454') await aLarguraFixaDoTamanhoDo454(navegador, s.url, s.db, s.api);
     // SO=c3 roda só as Produções na C3 (#402), com as capturas em CAPTURAS_402
     else if (process.env.SO === 'c3') await aC3(navegador, s.url, s.db, s.api, chamadasAoTrello);
     else if (process.env.SO === 'card-aberto') {
@@ -6731,6 +6736,8 @@ async function principal() {
     if (vale('osTamanhosDo440')) await osTamanhosDo440(navegador, s.url, s.db, s.api);
     // #452: a troca de tamanho desliza numa só transição (o card à vista não se mexe, as larguras e o mínimo deslizam)
     if (vale('aTrocaDeTamanhoDo452')) await aTrocaDeTamanhoDo452(navegador, s.url, s.db, s.api);
+    // #454: as larguras fixas por tamanho; a praça é a soma das colunas, sem esticar; as outras praças não mudam
+    if (vale('aLarguraFixaDoTamanhoDo454')) await aLarguraFixaDoTamanhoDo454(navegador, s.url, s.db, s.api);
     // #350: por último (troca os designers da Festa e do filme)
     if (vale('asProducoesDo350')) await asProducoesDo350(navegador, s.url, s.db, s.api);
     // #402: a C3 (arruma o palco e o devolve como estava)
@@ -8514,6 +8521,79 @@ async function asColunasDo412(navegador, url, db, api) {
   }
 }
 
+
+/** #454: cada coluna tem uma largura fixa pelo tamanho dos cards; a praça é a soma das colunas; sem esticar; trocar o
+    tamanho mexe só na praça dela. Medições (e as capturas, em CAPTURAS_454). */
+async function aLarguraFixaDoTamanhoDo454(navegador, url, db, api) {
+  const PASTA = process.env.CAPTURAS_454 || '';
+  const ROTULO = process.env.ROTULO_454 || 'depois';
+  if (PASTA) mkdirSync(PASTA, { recursive: true });
+  const preferir = (t) => fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify({ 'producoes.recolhidos': [], 'producoes.ordem': [], 'producoes.dias': {}, 'producoes.campanha': null, 'producoes.filtros': { semDesigner: false, meus: false }, 'producoes.visao': { visualizacao: 'kanban', agrupamento: 'praca' }, 'tema.estilo': 'classico', 'producoes.tamanhos': t }) });
+  const medidas = (p) => p.evaluate(() => Object.fromEntries([...document.querySelectorAll('.prod-bloco:not(.recolhido)')].map((b) => [b.dataset.praca, { bloco: Math.round(b.getBoundingClientRect().width * 10) / 10, esq: Math.round(b.getBoundingClientRect().left * 10) / 10, colunas: Object.fromEntries([...b.querySelectorAll('.prod-coluna')].map((c) => [c.dataset.coluna + (c.classList.contains('fina') ? '(fina)' : '') + ':' + c.dataset.tamanho, Math.round(c.getBoundingClientRect().width * 10) / 10])) }])));
+  // a troca da Produzindo da G5 (completo para médio), em quadros, com as outras praças à vista (as animações pausadas e andadas)
+  const trocaEmQuadros = async (p) => {
+    await p.locator('.prod-bloco[data-praca="G5"] .prod-coluna[data-coluna="produzindo"] .prod-tamanho').click();
+    await p.evaluate(() => document.getAnimations().filter((a) => Number.isFinite(a.effect.getComputedTiming().endTime)).forEach((a) => a.pause()));
+    for (const t of [0, 60, 120, 240]) {
+      await p.evaluate((t) => { document.getAnimations().filter((a) => Number.isFinite(a.effect.getComputedTiming().endTime)).forEach((a) => { a.currentTime = t; }); return new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))); }, t);
+      if (PASTA) await p.screenshot({ path: join(PASTA, `${ROTULO}-troca-${String(t).padStart(3, '0')}.png`) });
+    }
+    await p.evaluate(() => document.getAnimations().filter((a) => Number.isFinite(a.effect.getComputedTiming().endTime)).forEach((a) => a.finish()));
+  };
+  const COMPACTO = 170, MEDIO = 260, COMPLETO = 340, FINA = 34, POR_DENTRO = 22;
+  const lar = { compacto: COMPACTO, medio: MEDIO, completo: COMPLETO };
+  let g5Larg1440 = 0;
+  const INICIO = { entrada: 'medio', produzindo: 'completo', entregue: 'compacto' };
+  // o palco: a Entrada da G5 com um card (abre na largura do tamanho dela); as outras praças como estão
+  const inserir = db.prepare('INSERT OR REPLACE INTO producoes (id, claquete, praca, etapa, designers, artes, atracao, entrada_em, entrega_em, prazo_em, criada_em, atualizada_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+  const agoraIso = new Date().toISOString();
+  inserir.run('c454-entrada', `Viagem Sonora ${dm(2)}`, 'G5', 'entrada', '[]', '["HOJE 23H"]', 'Domingo de Festa', ha(0), null, null, agoraIso, agoraIso);
+  const pesos = (m, t) => Object.fromEntries(Object.entries(m).map(([praca, b]) => [praca, JSON.stringify(Object.entries(b.colunas).map(([n, w]) => [n.split(':')[0], w])) + `|${b.bloco}`]));
+  for (const [largura, rot] of [[1440, '1440'], [1920, '1920']]) {
+    await preferir(INICIO);
+    const { ctx, p } = await abrir(navegador, url, { viewport: { width: largura, height: 900 } });
+    await cardDe(p, 'Novela Sinfonia').waitFor();
+    await quieta(p);
+    const m = await medidas(p);
+    console.log('MEDIDAS454', rot, JSON.stringify(m));
+    if (PASTA) await p.screenshot({ path: join(PASTA, `${ROTULO}-${rot}.png`) });
+    if (ROTULO !== 'depois') { if (largura === 1440) await trocaEmQuadros(p); await ctx.close(); continue; }
+    // as larguras fixas pelo tamanho: a Produzindo no completo, a Entregue no compacto, a Entrada no médio (a G5 abre a Entrada que ganhou card)
+    const g5 = m.G5.colunas;
+    assert.equal(g5['entrada:medio'], MEDIO, `${rot}: a Entrada com card abre na largura do médio (${JSON.stringify(g5)})`);
+    assert.equal(g5['produzindo:completo'], COMPLETO, `${rot}: a Produzindo no completo`);
+    assert.equal(g5['entregue:compacto'], COMPACTO, `${rot}: a Entregue no compacto`);
+    for (const [praca, b] of Object.entries(m)) {
+      const soma = Object.entries(b.colunas).reduce((t, [n, w]) => t + w, 0);
+      assert.ok(Math.abs(b.bloco - (soma + POR_DENTRO)) <= 1, `${rot}: a praça ${praca} tem a largura da soma das colunas (${b.bloco} x ${soma + POR_DENTRO})`);
+      for (const [n, w] of Object.entries(b.colunas)) assert.equal(w, n.includes('(fina)') ? FINA : lar[n.split(':')[1]], `${rot}: ${praca} ${n}`);
+    }
+    // a G5 tem a mesma largura nas duas telas: nada estica
+    if (largura === 1440) { assert.ok(await p.evaluate(() => { const a = document.querySelector('.prod-blocos'); return a.scrollWidth > a.clientWidth; }), '1440: as praças não cabem e a área rola para o lado'); g5Larg1440 = m.G5.bloco; }
+    else {
+      assert.equal(m.G5.bloco, g5Larg1440, '1920: a G5 não esticou');
+      const sobra = await p.evaluate(() => { const a = document.querySelector('.prod-blocos'); const ultimo = [...a.querySelectorAll('.prod-bloco')].pop().getBoundingClientRect(); return { direita: Math.round(innerWidth - ultimo.right), rola: a.scrollWidth > a.clientWidth + 1 }; });
+      assert.ok(sobra.direita > 40 && !sobra.rola, `1920: a sobra fica à direita, sem esticar nem rolar (${JSON.stringify(sobra)})`);
+    }
+    // trocar o tamanho de uma coluna da G5 mexe só nela e na praça dela: as outras praças ficam com as mesmas colunas e largura
+    const antes = await medidas(p);
+    const bloco = p.locator('.prod-bloco[data-praca="G5"]');
+    await bloco.locator('.prod-coluna[data-coluna="produzindo"] .prod-tamanho').click(); // completo -> compacto
+    await quieta(p);
+    await p.waitForTimeout(500);
+    const depois = await medidas(p);
+    assert.equal(depois.G5.colunas['produzindo:compacto'], COMPACTO, `${rot}: a Produzindo da G5 no compacto`);
+    assert.equal(depois.G5.bloco, antes.G5.bloco - (COMPLETO - COMPACTO), `${rot}: a G5 encolheu só o que a coluna encolheu`);
+    for (const praca of Object.keys(antes).filter((x) => x !== 'G5')) assert.equal(pesos(depois)[praca], pesos(antes)[praca], `${rot}: a praça ${praca} não mudou de colunas nem de largura`);
+    await bloco.locator('.prod-coluna[data-coluna="produzindo"] .prod-tamanho').click();
+    await bloco.locator('.prod-coluna[data-coluna="produzindo"] .prod-tamanho').click(); // volta ao completo
+    await quieta(p);
+    if (PASTA && largura === 1440) { await preferir(INICIO); await p.reload(); await cardDe(p, 'Novela Sinfonia').waitFor(); await quieta(p); await trocaEmQuadros(p); }
+    await ctx.close();
+  }
+  await preferir(INICIO);
+  console.log('ok: #454 larguras fixas');
+}
 
 /** #452: a troca de tamanho dos cards de uma coluna, medida quadro a quadro: a largura das colunas, o card que estava à
     vista e a rolagem. Com CAPTURAS_452, também os quadros em PNG (as animações pausadas e andadas à mão). */
