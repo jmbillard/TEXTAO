@@ -150,7 +150,7 @@
 .pauta-ficha h2 { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; margin: 10px 0 6px; font: 600 24px/1.25 var(--mono); letter-spacing: -0.02em; color: var(--tinta); overflow-wrap: anywhere; }
 .pauta-ficha .apelido-claquete { color: var(--tinta2); }
 .pauta-ficha h3 { margin: 22px 0 8px; font: 600 11px var(--sans); letter-spacing: 0.13em; text-transform: uppercase; color: var(--tinta3); }
-/* os avisos da posição, no card aberto universal (#233, na Edição e editor) */
+/* os avisos da posição, no card aberto universal (#233, na Edição) */
 .pauta-ficha-avisos { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .pauta-ficha-avisos li { padding: 9px 13px 10px; border-radius: 10px; background: var(--ultra-suave); color: var(--ultra-tinta); font: italic 400 15px/1.4 var(--serifa); white-space: pre-line; }
 .pauta-ficha-avisos small { display: block; margin-bottom: 2px; font: normal 600 10.5px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; }

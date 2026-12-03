@@ -427,6 +427,19 @@ export function lerVersoes(claquete: string, diaDaLinha: string): { versoes: Ver
 }
 
 /**
+ * A leitura das versões que valem como versão (#439): só o código que o PROMeiro conhece (M D P N A H, DIA, MÊS, MNT).
+ * O que está entre parênteses e ele não conhece ("Fant(Making Maes)") é do título: fica no nome, e não há versão. A
+ * leitura crua (`lerVersoes`) continua para a chave dos cruzamentos e para a correção de grafia.
+ */
+export function lerVersoesConhecidas(claquete: string, diaDaLinha: string): { versoes: Versao[]; semVersao: string } {
+  const lida = lerVersoes(claquete, diaDaLinha);
+  return soConhecidas(lida.versoes).length ? lida : { versoes: [], semVersao: claquete.trim() };
+}
+
+/** As versões, só se todas são conhecidas (#439): um código que o PROMeiro não conhece não é versão, é do título. */
+export const soConhecidas = (versoes: readonly Versao[]): Versao[] => (versoes.length && versoes.every((v) => v.conhecida) ? [...versoes] : []);
+
+/**
  * O código das versões como o PROMeiro mostra: o do padrão, uma letra maiúscula por versão, na ordem de exibição
  * (ORDEM_DAS_VERSOES, #280), entre parênteses ("(HA)" sai "(AH)", "(NAHP)" sai "(PNAH)"); DIA vira D, MES e MÊS viram
  * M, MNT fica inteiro. O código desconhecido aparece cru, entre parênteses. '' sem versão.

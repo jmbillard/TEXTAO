@@ -1,4 +1,4 @@
-import { colunasDoDia, ehDaPessoa, noArAgora, resumoDaProducao, type ColunaDoDia, type LeituraDaPauta, type LinhaDaPauta } from '../modelo/pauta';
+import { colunasDoDia, ehDaPessoa, lerVersoesConhecidas, noArAgora, resumoDaProducao, type ColunaDoDia, type LeituraDaPauta, type LinhaDaPauta } from '../modelo/pauta';
 import { comOsEscalados, designersDoDia, turnosDoDia } from '../modelo/pautaNaSanfona';
 import { naEscala, type EscalaNaPauta } from '../modelo/escalaNaPauta';
 import type { TurnoDaEscala } from '../modelo/escala';
@@ -84,7 +84,7 @@ function DesignersDoDia({ itens }: { itens: readonly LinhaDaPauta[] }) {
                 {d.itens.map((l) => (
                   <li key={l.id}>
                     <BolinhaDeEstado estado={etapaDe(l)} />
-                    <span>{l.semVersao}</span>
+                    <span>{lerVersoesConhecidas(l.texto, l.dia).semVersao}</span>
                   </li>
                 ))}
               </ul>

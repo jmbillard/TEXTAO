@@ -9,7 +9,7 @@
    O apelido é o nome que o PROMeiro mostra no lugar da claquete, só dentro dele, um por claquete (#154): o Trello e o
    Teable continuam com a claquete original, e o apelido nunca entra na chave dos cruzamentos (a pauta com as Produções,
    as Duplicadas). */
-import { codigoDasVersoes, dataDaVersao, lerVersoes, MESES, ORDEM_DAS_VERSOES, SEMANA_CURTA, type Versao } from './pauta.ts';
+import { codigoDasVersoes, dataDaVersao, lerVersoes, lerVersoesConhecidas, MESES, ORDEM_DAS_VERSOES, SEMANA_CURTA, soConhecidas, type Versao } from './pauta.ts';
 import { claqueteNoPadrao } from './correcaoDeGrafia.ts';
 import { MARCA_TODAS, pracasRegistradas, semPracaNoFim, type Praca } from './pracas.ts';
 import { chaveDaClaqueteNoPadrao, lerDataDaClaquete } from './vocabularios.ts';
@@ -188,8 +188,10 @@ export interface VersoesDaChamada {
  * As versões que a claquete sabe (#152, #334), nesta ordem: as feitas à mão no apelido (as versões à mão e, sem elas, o
  * código digitado no fim do nome do apelido); senão, as da planilha da edição (o código da claquete na linha da pauta,
  * pela leitura da pauta, `lerVersoes`); senão, as lidas das artes do roteiro. O código no nome da claquete não conta
- * (#334): do nome saem só a data, a letra da chamada e a versão do roteiro ("D", "B V2"), nunca as versões M D P N A H,
- * nem o ano, nem o que o PROMeiro não conhece ("CCXP"). O roteiro que diz outra versão não gera aviso (#406): a arte
+ * (#334, #439: o título nunca): do nome saem só a data, a letra da chamada e a versão do roteiro ("D", "B V2"), nunca
+ * as versões M D P N A H, nem o ano, nem o que o PROMeiro não conhece ("CCXP"). Da planilha e do apelido, só o código
+ * conhecido: o "(Making Maes)" da pauta é do título, e sem ele nem a chamada no texto, fica sem versão (#439). O
+ * roteiro que diz outra versão não gera aviso (#406): a arte
  * que chegou numa versão (a (D)) é aproveitada e transformada na outra (a (H)), e vale a da planilha, a mais nova.
  * @param lidas as versões lidas do roteiro (vazia sem roteiro)
  * @param claquete a claquete original, sem a praça no fim: só a data dela (as etiquetas de N, P, D e M)
@@ -200,8 +202,9 @@ export interface VersoesDaChamada {
 export function versoesDaChamada({ lidas, claquete, apelido, planilha = '', mao = '', dia }: { lidas: readonly Versao[]; claquete: string; apelido: string; planilha?: string; mao?: string; dia: string }): VersoesDaChamada {
   const nome = lerVersoes(claquete, '').semVersao;
   const aMao = mao ? lerVersoes(`${nome} (${mao})`, dia).versoes : [];
-  const doApelido = apelido.trim() ? lerVersoes(apelido, dia).versoes : [];
-  const daPlanilha = planilha.trim() ? lerVersoes(planilha, dia).versoes : [];
+  // #439: o que está entre parênteses e o PROMeiro não conhece ("Fant(Making Maes)") é do título, não é versão
+  const doApelido = apelido.trim() ? lerVersoesConhecidas(apelido, dia).versoes : [];
+  const daPlanilha = planilha.trim() ? lerVersoesConhecidas(planilha, dia).versoes : [];
   const [lista, de]: [Versao[], FonteDasVersoes | null] = aMao.length
     ? [aMao, 'mao']
     : doApelido.length
@@ -233,7 +236,7 @@ export function codigoAMao(texto: unknown): { codigo: string } | { recusa: strin
 /**
  * O nome como a tela mostra (#152): sem o código que ele já traz no fim e, com a opção ligada, o código das versões no
  * padrão colado no fim, uma vez só ("CHAMADA_CODIGO_27/11 (AH)"). A versão que veio só do dia da semana vai sem o "?"
- * (#240); o código desconhecido aparece cru. Desligada, ou sem versão, só o nome.
+ * (#240); o código desconhecido fica no nome e não é sufixo (#439). Desligada, ou sem versão, só o nome.
  */
 export function nomeComOSufixo(nome: string, versoes: readonly Versao[], mostrar: boolean): string {
   const semCodigo = nomeNaTela(nome);
@@ -282,9 +285,10 @@ export function nomeNaTela(nome: string): string {
 }
 
 /** O sufixo das versões: o código no padrão; '' sem versão. A leitura só pelo dia vai sem o "?" no fim (#240): a
-    dúvida fica na dica do código (`dicaDasVersoes`) e no aviso do conflito. */
+    dúvida fica na dica do código (`dicaDasVersoes`) e no aviso do conflito. O código que o PROMeiro não conhece não é
+    versão (#439): nenhum sufixo, e ele fica no nome. */
 export function sufixoDasVersoes(versoes: readonly Versao[]): string {
-  return codigoDasVersoes(versoes);
+  return codigoDasVersoes(soConhecidas(versoes));
 }
 
 /** A preferência de cada pessoa (#152): "Mostrar o código das versões", no PROMeiro todo. */

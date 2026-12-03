@@ -1933,13 +1933,18 @@ inteiros. O dia da semana, o número e o mês saem da data da claquete; sem ela,
 (MNT). A claquete sempre sabe as versões dela (as do **apelido**, #334): as feitas à mão (o código digitado no apelido
 conta como à mão), senão as da **planilha da edição** (o código da claquete na linha da pauta com a mesma chave,
 "(DIA)", "(MÊS)", "NAH" depois da data, pela leitura da pauta), senão as do roteiro. O nome da claquete (o do arquivo
-que entrou na Fila) nunca dá versão da chamada: "(AH)", "CCXP", "(2027)", "D" ou "B" no nome não viram código. Em todo o PROMeiro (a pauta, a montagem e o dia publicado, a agenda, a tela de produções, a revisão e o
+que entrou na Fila) nunca dá versão da chamada: "(AH)", "CCXP", "(2027)", "D" ou "B" no nome não viram código. A ordem
+(#439, decisão do usuário): a pauta da edição manda; no máximo, o texto do roteiro preenche quando a pauta não traz o
+código (a chamada de tempo: hoje, amanhã, em janeiro, quarta); o título, nunca. Em todo o PROMeiro (a pauta, a montagem e o dia publicado, a agenda, a tela de produções, a revisão e o
 editor), o código aparece como o **sufixo das versões**: colado no fim do nome, uma vez só e no padrão
 ("CHAMADA_CODIGO_27/11 (AH)"; o código entre parênteses que o nome já trazia sai dele, e a praça no fim fica antes do
 sufixo; a letra, a versão do roteiro e o código que o PROMeiro não conhece ficam no nome); o que ele quer
 dizer e de onde veio ficam na dica ao passar o mouse ("amanhã e hoje, das artes do roteiro", "da planilha da edição"). Cada pessoa liga ou
 desliga o sufixo no menu do perfil ("Mostrar o código das versões", lembrada por pessoa, começa ligada); desligado,
-só o nome. Nunca há etiqueta separada embaixo do nome. Um código desconhecido aparece cru, entre parênteses. Só a tela
+só o nome. Nunca há etiqueta separada embaixo do nome. O que está entre parênteses e o PROMeiro não conhece
+("Fant(Making Maes)") é do título, não é versão (#439): fica no nome, como está, sem sufixo, sem a Versão do card e sem
+ir à rota do Padeiro; sem a pauta e sem a chamada no texto, a claquete fica sem versão (a chave dos cruzamentos e a
+**correção de grafia**, que o aponta como código não reconhecido, continuam lendo como antes). Só a tela
 muda; a claquete guardada, a chave e o que vai ao Trello e ao Teable continuam como estão, e a rota da Produção do
 Padeiro manda o código como dado.
 As **versões lidas** do roteiro saem das artes marcadas na revisão que dizem quando o programa vai ao ar ("NESTA

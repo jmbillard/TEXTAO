@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAoMudar } from './aoVivo';
 import { apelidoDaClaquete, apelidoDaProducao, useApelidos } from '../dados/apelidos';
 import type { AlvoDoApelido } from '../dados/armazenamento';
@@ -80,8 +80,8 @@ import { ondeVaiOTituloDoTexto } from '../modelo/exportar';
 import { AnexosDoCard } from './AnexosDoCard';
 import { DescricaoDoCard } from './DescricaoDoCard';
 import { LADO, PRINCIPAL, type FuncaoNoCard, type SecaoDoCard } from '../modelo/secoesDoCard';
-import { lerVersoes } from '../modelo/pauta';
-import { sufixoDasVersoes, type VersoesDaChamada } from '../modelo/versoesDoRoteiro';
+import { entradasDaEdicao, trechosDosDias, type EntradaDaEdicao } from '../modelo/entradasDaEdicao';
+import { type VersoesDaChamada } from '../modelo/versoesDoRoteiro';
 import { useCodigoDasVersoes } from './CodigoDasVersoes';
 import { diaComASemana, diaEscrito as diaRelativo } from '../modelo/prazo';
 import { tempoDoRoteiro } from '../modelo/trecho';
@@ -93,7 +93,7 @@ import './cardUniversal.css';
 
 /* O card aberto universal (#233; o protótipo aprovado na rodada 2): um card só para a claquete da Pauta e para a
    Produção, no CardAberto (cresce do card clicado e volta para ele). No computador, duas colunas: a larga leva as seções
-   da função de quem olha (o designer: Artes, Alterações e Caminhos; o editor: Edição e editor, Caminhos e Roteiro) e a
+   da função de quem olha (o designer: Artes, Alterações e Caminhos; o editor: Edição, Caminhos e Roteiro) e a
    estreita, a ficha (Atração, Campanhas, Designers) e o resto (os Anexos em lista, o roteiro primeiro, #260); no tablet e no celular, uma coluna só. Cada seção tem o
    rótulo à esquerda (com o contador junto) e recolhe; o card guarda, por pessoa e por função, as que ela abriu ou
    fechou. A linha do tempo vem embaixo, na largura toda.
@@ -106,7 +106,7 @@ import './cardUniversal.css';
    no Trello não aparece: só o aviso quando ele falha. As Alterações (#234) têm a lista própria; os Anexos (#235), a
    grade do AnexosDoCard (colar, soltar ou escolher o arquivo). */
 
-/** A linha da Pauta em que a claquete está, como a Edição e editor mostra. */
+/** A linha da Pauta em que a claquete está, como a EDIÇÃO mostra (#439: as seguidas do mesmo editor juntas). */
 export interface LinhaDoCardNaPauta {
   dia: string;
   editor: string;
@@ -924,8 +924,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
       !linhasDaPauta.length && !daPauta?.extra ? null : (
         <Secao
           id="edicao"
-          titulo="Edição e editor"
-          resumo={linhasDaPauta.length ? linhasDaPauta.map((l) => [l.editor.split(/\s+/)[0] || 'sem editor', diaComASemana(l.dia), versaoDaLinha(l), semTurno(l) ? '' : turnoEscrito(l.turno)].filter(Boolean).join(' · ')).join('; ') : 'fora da Pauta'}
+          titulo="Edição"
+          resumo={linhasDaPauta.length ? entradasDaEdicao(linhasDaPauta).map((e) => [e.editor.split(/\s+/)[0] || 'sem editor', diasEscritos(e.dias), e.versao, semTurno(e.linhas[0]) ? '' : e.turnos.join(', ')].filter(Boolean).join(' · ')).join('; ') : 'fora da Pauta'}
           aberta={abertas.has('edicao')}
           alternar={() => alternar('edicao')}
         >
@@ -1433,10 +1433,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
 /** Só para a lista das seções ter a chave certa. */
 const SecaoNaOrdem = ({ children }: { children: ReactNode }) => <>{children}</>;
 
-/** O turno como a Pauta escreve: "14:00–22:53". */
-const turnoEscrito = (t: LinhaDoCardNaPauta['turno']) => (t ? `${t.inicio}${t.fim ? `–${t.fim}` : ''}` : '');
-/** O código das versões da linha da Pauta ("(H)"), pela claquete e pelo dia. */
-const versaoDaLinha = (l: LinhaDoCardNaPauta) => sufixoDasVersoes(lerVersoes(l.claquete, l.dia).versoes);
+/** Os dias de uma entrada da EDIÇÃO (#439), no texto do resumo: os seguidos num trecho ("qua 2/12 – qui 3/12"). */
+const diasEscritos = (dias: readonly string[]) => trechosDosDias(dias).map((t) => (t.de === t.ate ? diaComASemana(t.de) : `${diaComASemana(t.de)} – ${diaComASemana(t.ate)}`)).join(', ');
 
 /**
  * Uma seção do card: o rótulo (o título que recolhe e abre, e o contador junto) à esquerda e o corpo à direita, na
@@ -1498,30 +1496,30 @@ export function Secao({ id, titulo, dica, extra, resumo = '', acao, aberta = tru
   );
 }
 
-/** A Edição e editor: o editor (vem da Pauta: ninguém atribui), o dia na pauta ("Na pauta de", com o ícone que abre a
-    Pauta naquele dia, #349), a versão (pela preferência do código) e o turno
-    de cada linha da Pauta em que a claquete está; o editor não vê o próprio turno (`semTurno`: a arte e a coordenação
-    veem). Fora da Pauta, o vazio. */
+/** A EDIÇÃO (#439): o editor (vem da Pauta: ninguém atribui), os dias na pauta ("Na pauta", com o ícone que abre a
+    Pauta no último dia, #349), a versão (pela preferência do código) e o turno. As linhas seguidas do mesmo editor viram
+    uma entrada só, com os dias juntos ("qua 2/12 – qui 3/12 hoje") e as versões das pautas juntadas (só as da pauta: o
+    título nunca dá versão). O editor não vê o próprio turno (`semTurno`: a arte e a coordenação veem). Fora da Pauta, o
+    vazio. */
 function EdicaoEEditor({ linhas, hoje, pessoa, semTurno }: { linhas: readonly LinhaDoCardNaPauta[]; hoje: string; pessoa: (nome: string) => ReactNode; semTurno: (l: LinhaDoCardNaPauta) => boolean }) {
   const ligado = useCodigoDasVersoes();
   if (!linhas.length) return null;
   return (
     <div className="cu-edicao">
-      {linhas.map((l) => {
-        const rel = diaRelativo(l.dia, hoje);
+      {entradasDaEdicao(linhas).map((e) => {
+        const ultimo = e.dias[e.dias.length - 1];
         return (
-          <dl key={`${l.dia}|${l.editor}|${l.claquete}`} className="cu-napauta">
+          <dl key={`${e.dias[0]}|${e.editor}`} className="cu-napauta">
             <div className="cu-np-editor">
               <dt>Editor</dt>
-              <dd className="cu-pessoas">{l.editor ? pessoa(l.editor) : <Vazio pequeno como="span">sem editor</Vazio>}</dd>
+              <dd className="cu-pessoas">{e.editor ? pessoa(e.editor) : <Vazio pequeno como="span">sem editor</Vazio>}</dd>
             </div>
             <div>
-              <dt>Na pauta de</dt>
+              <dt>Na pauta</dt>
               <dd>
-                {diaComASemana(l.dia)}
-                {['hoje', 'amanhã', 'ontem'].includes(rel) && <RelativoAMao rel={rel} />}
-                {/* #349: a Pauta da edição já no dia da claquete */}
-                <a className="botao-icone pequeno cu-ir-pauta" href={hashDaPauta({ dia: l.dia })} title={`Abrir a Pauta de ${diaComASemana(l.dia)}`} aria-label={`Abrir a Pauta de ${diaComASemana(l.dia)}`}>
+                <DiasNaPauta entrada={e} hoje={hoje} />
+                {/* #349: a Pauta da edição já no dia da claquete (o último da entrada) */}
+                <a className="botao-icone pequeno cu-ir-pauta" href={hashDaPauta({ dia: ultimo })} title={`Abrir a Pauta de ${diaComASemana(ultimo)}`} aria-label={`Abrir a Pauta de ${diaComASemana(ultimo)}`}>
                   <Icone nome="edicao" tam={15} traco={1.8} />
                 </a>
               </dd>
@@ -1529,18 +1527,43 @@ function EdicaoEEditor({ linhas, hoje, pessoa, semTurno }: { linhas: readonly Li
             {ligado && (
               <div>
                 <dt>Versão</dt>
-                <dd className="mono">{versaoDaLinha(l) || '—'}</dd>
+                <dd className="mono">{e.versao || '—'}</dd>
               </div>
             )}
-            {!semTurno(l) && (
+            {!semTurno(e.linhas[0]) && (
               <div>
                 <dt>Turno</dt>
-                <dd className="mono">{turnoEscrito(l.turno) || '—'}</dd>
+                <dd className="mono">{e.turnos.join(', ') || '—'}</dd>
               </div>
             )}
           </dl>
         );
       })}
     </div>
+  );
+}
+
+/** Os dias de uma entrada (#439): os seguidos num trecho ("qua 2/12 – qui 3/12"), os soltos separados por vírgula, e o
+    "hoje", "amanhã" ou "ontem" (o `RelativoAMao`) ao lado do dia que é. */
+function DiasNaPauta({ entrada, hoje }: { entrada: EntradaDaEdicao<LinhaDoCardNaPauta>; hoje: string }) {
+  const dia = (d: string) => {
+    const rel = diaRelativo(d, hoje);
+    return (
+      <>
+        {diaComASemana(d)}
+        {['hoje', 'amanhã', 'ontem'].includes(rel) && <RelativoAMao rel={rel} />}
+      </>
+    );
+  };
+  return (
+    <>
+      {trechosDosDias(entrada.dias).map((t, i) => (
+        <Fragment key={t.de}>
+          {i > 0 && ', '}
+          {dia(t.de)}
+          {t.ate !== t.de && <> – {dia(t.ate)}</>}
+        </Fragment>
+      ))}
+    </>
   );
 }

@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { assinarPreferencias, codigoDasVersoesLigado } from '../dados/armazenamento';
 import { leituraDasVersoes, type Versao } from '../modelo/pauta';
-import { nomeSemOCodigo, sufixoDasVersoes, type FonteDasVersoes } from '../modelo/versoesDoRoteiro';
+import { nomeNaTela, sufixoDasVersoes, type FonteDasVersoes } from '../modelo/versoesDoRoteiro';
 import './codigoDasVersoes.css';
 
 /* As versões da chamada em todo o PROMeiro (#152): o código no padrão é um sufixo opcional colado no fim do nome, uma
@@ -30,8 +30,8 @@ export function dicaDasVersoes(versoes: readonly Versao[], de?: string): string 
 }
 
 /**
- * O sufixo das versões, colado no fim do nome: o código no padrão (sem o "?" da leitura só pelo dia, #240) e o código
- * desconhecido cru. Com a opção desligada, ou sem versão, nada.
+ * O sufixo das versões, colado no fim do nome: o código no padrão (sem o "?" da leitura só pelo dia, #240). O código
+ * desconhecido não é versão (#439): nada. Com a opção desligada, ou sem versão, nada.
  * @param de de onde veio, no fim da dica ("das artes do roteiro", "da claquete")
  */
 export function SufixoDasVersoes({ versoes, de }: { versoes: readonly Versao[]; de?: string }) {
@@ -47,11 +47,12 @@ export function SufixoDasVersoes({ versoes, de }: { versoes: readonly Versao[]; 
   );
 }
 
-/** O nome sem o código que ele já traz no fim e, com a opção ligada, o sufixo das versões: o código aparece uma vez só. */
+/** O nome sem o código que ele já traz no fim e, com a opção ligada, o sufixo das versões: o código aparece uma vez só.
+    O que o PROMeiro não conhece ("(Making Maes)") fica no nome (#439). */
 export function NomeComVersoes({ nome, versoes, de }: { nome: string; versoes: readonly Versao[]; de?: string }) {
   return (
     <>
-      {nomeSemOCodigo(nome)}
+      {nomeNaTela(nome)}
       <SufixoDasVersoes versoes={versoes} de={de} />
     </>
   );

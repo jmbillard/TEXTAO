@@ -174,9 +174,9 @@ async function aEditora(navegador, url, api) {
   // #349: o balão da conversa inteiro, dentro da área que rola (não sai cortado em cima)
   const [balaoDaConversa, area] = await Promise.all([card.locator('.cu-conversa').boundingBox(), p.locator('.card-aberto-rolar').boundingBox()]);
   assert.ok(balaoDaConversa.y >= area.y + 2, `o balão da conversa inteiro (${JSON.stringify([balaoDaConversa, area])})`);
-  // #349: "Na pauta de" (no lugar de "Dia") e o ícone que leva à Pauta da edição, já no dia da claquete
+  // #349: "Na pauta" (#439; no lugar de "Dia") e o ícone que leva à Pauta da edição, já no dia da claquete
   const edicao = card.locator('.cu-secao[data-secao="edicao"]');
-  await edicao.locator('dt', { hasText: 'Na pauta de' }).waitFor();
+  await edicao.locator('dt:text-is("Na pauta")').waitFor();
   assert.equal(await edicao.locator('dt', { hasText: /^Dia$/ }).count(), 0, 'sem o "Dia"');
   const irAPauta = edicao.getByRole('link', { name: /^Abrir a Pauta de / });
   assert.equal(await irAPauta.getAttribute('href'), `#/pauta/dia/${ontem}`);
