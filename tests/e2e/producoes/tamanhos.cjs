@@ -34,7 +34,7 @@ async function aPilhaEAsDivisorias(navegador, url, db, api) {
   db.prepare("UPDATE producoes SET etapa = 'produzindo', designers = ?, prazo_em = NULL WHERE claquete LIKE 'Novela Sinfonia%'").run(JSON.stringify(['Dora Lima', 'Enzo Prado']));
   db.prepare("UPDATE producoes SET etapa = 'entregue', entrega_em = ? WHERE claquete LIKE 'Jogo Final%'").run(ha(1));
   // #419: os Filmes e os VTs abrem com as praças; aqui a pessoa já os recolheu (a pilha deste cenário conta com eles)
-  const limpo = { 'producoes.recolhidos': ['FILMES', 'VTS'], 'producoes.ordem': [], 'producoes.dias': {}, 'producoes.campanha': null, 'producoes.filtros': { semDesigner: false, meus: false }, 'producoes.visao': { visualizacao: 'kanban', agrupamento: 'praca' }, 'tema.estilo': 'classico' };
+  const limpo = { 'producoes.recolhidos': ['FILMES', 'VTS'], 'producoes.ordem': [], 'producoes.dias': {}, 'producoes.campanha': null, 'producoes.filtros': { semDesigner: false, meus: false }, 'producoes.visao': { visualizacao: 'kanban', agrupamento: 'praca' }, 'tema.estilo': 'classico', 'producoes.tamanhosPorPraca': {} };
   const preferir = (prefs, email = LIA) => fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': email, 'content-type': 'application/json' }, body: JSON.stringify(prefs) });
   for (const email of [LIA, EDU]) assert.equal((await preferir(limpo, email)).status, 200, 'as preferências limpas');
   const pilha = (p) => p.locator('.prod-pilha > .prod-bloco').evaluateAll((bs) => bs.map((b) => b.dataset.praca));
@@ -293,10 +293,14 @@ async function asColunasDo412(navegador, url, db, api) {
   inserir.run('c412-vt', `VT Chamada ${dm(5)}`, 'G5', 'entrada', '[]', '["HOJE"]', null, ha(1), null, agoraIso, agoraIso);
   inserir.run('c412-longa', `PRAIA LONGA(CURTA)19/1 / 2 (DP) ESPECIAL DE VERÃO`, 'G5', 'entregue', '["Enzo Prado"]', '["HOJE"]', 'Praia Longa', ha(3), ha(0), agoraIso, agoraIso);
   const preferir = (corpo, email = LIA) => fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': email, 'content-type': 'application/json' }, body: JSON.stringify(corpo) });
-  const limpo = { 'producoes.recolhidos': [], 'producoes.ordem': [], 'producoes.dias': {}, 'producoes.campanha': null, 'producoes.filtros': { semDesigner: false, meus: false }, 'producoes.visao': { visualizacao: 'kanban', agrupamento: 'praca' }, 'tema.estilo': 'classico' };
+  const limpo = { 'producoes.recolhidos': [], 'producoes.ordem': [], 'producoes.dias': {}, 'producoes.campanha': null, 'producoes.filtros': { semDesigner: false, meus: false }, 'producoes.visao': { visualizacao: 'kanban', agrupamento: 'praca' }, 'tema.estilo': 'classico', 'producoes.tamanhosPorPraca': {} };
   assert.equal((await preferir(limpo)).status, 200, 'as preferências limpas');
   const abertas = (p) => p.locator('.prod-blocos > .prod-bloco').evaluateAll((bs) => bs.map((b) => b.dataset.praca));
-  const compactasNaTela = (p) => p.locator('.prod-bloco:not(.recolhido) .prod-coluna:not(.fina)').evaluateAll((cs) => [...new Set(cs.filter((c) => c.classList.contains('compacta')).map((c) => c.dataset.coluna))]);
+  const compactasNaTela = (p, praca = '') => p.locator(`.prod-bloco:not(.recolhido)${praca ? `[data-praca="${praca}"]` : ''} .prod-coluna:not(.fina)`).evaluateAll((cs) => [...new Set(cs.filter((c) => c.classList.contains('compacta')).map((c) => c.dataset.coluna))]);
+  /** #457: os tamanhos das colunas de cada praça aberta fora a G5 (a que a pessoa mexe; também as finas, que guardam o
+      tamanho para quando abrem), cada um uma vez */
+  const tamanhosDasOutras = (p) => p.locator('.prod-blocos > .prod-bloco:not([data-praca="G5"]) .prod-coluna').evaluateAll((cs) => [...new Set(cs.map((c) => `${c.dataset.coluna}:${c.dataset.tamanho}`))].sort());
+  const COMO_COMECAM = ['entrada:medio', 'entregue:compacto', 'produzindo:completo'];
   try {
     if (process.env.ANTES) {
       // o código de antes: só as capturas, no escuro, com o que abre sozinho
@@ -311,7 +315,7 @@ async function asColunasDo412(navegador, url, db, api) {
     // a primeira vez (sem a preferência): a Entregue compacta, a Entrada e a Produzindo grandes (#440: a Entrada no
     // médio, a Produzindo no completo e a Entregue no compacto)
     const eu = await (await fetch(`${api}/eu`, { headers: { 'cf-access-authenticated-user-email': LIA } })).json();
-    assert.ok(!('producoes.compactas' in (eu.preferencias ?? {})) && !('producoes.tamanhos' in (eu.preferencias ?? {})), 'a Lia ainda não escolheu os tamanhos');
+    assert.ok(!('producoes.compactas' in (eu.preferencias ?? {})) && !('producoes.tamanhos' in (eu.preferencias ?? {})) && !Object.keys(eu.preferencias?.['producoes.tamanhosPorPraca'] ?? {}).length, 'a Lia ainda não escolheu os tamanhos');
     for (const tema of ['light', 'dark']) {
       const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1920, height: 1000 }, colorScheme: tema, deviceScaleFactor: 1 });
       await cardDe(p, 'Novela Sinfonia').waitFor();
@@ -366,7 +370,7 @@ async function asColunasDo412(navegador, url, db, api) {
       await ctx.close();
     }
 
-    // ---------- expandir e contrair: em todas as praças de uma vez, lembrado depois de recarregar ----------
+    // ---------- expandir e contrair: só na praça (#457; antes, em todas de uma vez), lembrado depois de recarregar ----------
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 }, colorScheme: 'dark', deviceScaleFactor: 1 });
     await cardDe(p, 'Novela Sinfonia').waitFor();
     await quieta(p);
@@ -378,20 +382,23 @@ async function asColunasDo412(navegador, url, db, api) {
     await abrirAsPracas(p, ['RJ']);
     await quieta(p);
     assert.deepEqual([...(await abertas(p))].sort(), [...antes].sort(), 'abrir mais uma não fecha nenhuma');
-    // contrair a Entrada (no G5): vale em todas as praças (#440: o botão gira, do médio ao completo e ao compacto)
+    // contrair a Entrada (no G5): vale só na G5 (#457; o botão gira, do médio ao completo e ao compacto, #440)
     await p.locator('.prod-bloco[data-praca="G5"]').getByRole('button', { name: 'Cards da Entrada: médio. Passar para completo' }).click();
     await p.locator('.prod-bloco[data-praca="G5"]').getByRole('button', { name: 'Cards da Entrada: completo. Passar para compacto' }).click();
     await quieta(p);
-    assert.deepEqual(await compactasNaTela(p), ['entrada', 'entregue'], 'a Entrada compacta em todas as praças');
-    assert.equal(await p.locator('.prod-bloco[data-praca="SP"]').getByRole('button', { name: 'Cards da Entrada: compacto. Passar para médio' }).count(), 1, 'o botão da outra praça diz o tamanho novo');
+    assert.deepEqual(await compactasNaTela(p, 'G5'), ['entrada', 'entregue'], 'a Entrada compacta na G5');
+    assert.deepEqual(await tamanhosDasOutras(p), COMO_COMECAM, 'nas outras praças, a Entrada como estava');
+    assert.equal(await p.locator('.prod-bloco[data-praca="SP"]').getByRole('button', { name: 'Cards da Entrada: médio. Passar para completo' }).count(), 1, 'o botão da outra praça continua no tamanho dela');
     // o card compacto: o título numa linha, a atração embaixo e as bolinhas (com o "+"), sem as artes e sem o redator
-    const festa = cardDe(p, 'Festa na Praça');
+    // #457: um card da Entrada da G5 (a Festa é do SP, que fica como estava)
+    const festa = cardDe(p, 'Viagem Curta');
     const compacto = await festa.evaluate((c) => ({ uma: c.classList.contains('uma'), linhas: Math.round(c.querySelector('.prod-claquete').getBoundingClientRect().height / parseFloat(getComputedStyle(c.querySelector('.prod-claquete')).lineHeight)), atracaoEmbaixo: c.querySelector('.prod-atracao').getBoundingClientRect().top >= c.querySelector('.prod-claquete').getBoundingClientRect().bottom - 1, gente: !!c.querySelector('.prod-gente'), artes: !!c.querySelector('.prod-lista-artes, .prod-artes'), redator: !!c.querySelector('.prod-redator') }));
     assert.ok(compacto.uma && compacto.linhas === 1 && compacto.atracaoEmbaixo && compacto.gente && !compacto.artes && !compacto.redator, `o card compacto: o título numa linha, a atração e as bolinhas (${JSON.stringify(compacto)})`);
     // expandir a Entregue (#440: o médio): o card inteiro, com o título ainda numa linha
     await p.locator('.prod-bloco[data-praca="G5"]').getByRole('button', { name: 'Cards da Entregue: compacto. Passar para médio' }).click();
     await quieta(p);
-    assert.deepEqual(await compactasNaTela(p), ['entrada'], 'a Entregue grande em todas as praças');
+    assert.deepEqual(await compactasNaTela(p, 'G5'), ['entrada'], 'a Entregue grande na G5');
+    assert.deepEqual(await tamanhosDasOutras(p), COMO_COMECAM, 'nas outras praças, a Entregue compacta como estava');
     const grande = await cardDe(p, 'PRAIA LONGA').evaluate((c) => ({ uma: c.classList.contains('uma'), linhas: Math.round(c.querySelector('.prod-claquete').getBoundingClientRect().height / parseFloat(getComputedStyle(c.querySelector('.prod-claquete')).lineHeight)) }));
     assert.ok(!grande.uma && grande.linhas === 1, `na Entregue grande, o card inteiro e o título numa linha (${JSON.stringify(grande)})`);
     await foto(p, 'computador-escuro-entrada-compacta-entregue-grande');
@@ -401,11 +408,12 @@ async function asColunasDo412(navegador, url, db, api) {
     const unhas = await p.locator('.prod-blocos').evaluate((raiz) => [...raiz.querySelectorAll('*')].filter((e) => { const c = getComputedStyle(e); return parseFloat(c.borderLeftWidth) > 1.5 || /inset \d{2,}px 0/.test(c.boxShadow) || parseFloat(c.borderInlineStartWidth) > 1.5; }).map((e) => e.className));
     assert.deepEqual(unhas, [], 'nada de unha');
     // lembrado: no servidor e depois de recarregar
-    await p.waitForFunction(async () => JSON.stringify((await (await fetch('/api/eu')).json()).preferencias?.['producoes.tamanhos']) === JSON.stringify({ entrada: 'compacto', produzindo: 'completo', entregue: 'medio' }));
+    await p.waitForFunction(async () => JSON.stringify((await (await fetch('/api/eu')).json()).preferencias?.['producoes.tamanhosPorPraca']) === JSON.stringify({ G5: { entrada: 'compacto', produzindo: 'completo', entregue: 'medio' } }));
     await p.reload();
     await cardDe(p, 'Novela Sinfonia').waitFor();
     await quieta(p);
-    assert.deepEqual(await compactasNaTela(p), ['entrada'], 'depois de recarregar, como a pessoa deixou');
+    assert.deepEqual(await compactasNaTela(p, 'G5'), ['entrada'], 'depois de recarregar, a G5 como a pessoa deixou');
+    assert.deepEqual(await tamanhosDasOutras(p), COMO_COMECAM, 'depois de recarregar, as outras como estavam');
     assert.deepEqual(erros, [], 'sem erros na página');
     await ctx.close();
     // a outra pessoa, sem escolha: a Entregue compacta
@@ -424,7 +432,7 @@ async function asColunasDo412(navegador, url, db, api) {
     assert.ok((await cel.p.locator('.prod-coluna[data-coluna="entregue"] .prod-card').count()) === (await cel.p.locator('.prod-coluna[data-coluna="entregue"] .prod-card.uma').count()), 'no celular, o Entregue de uma linha');
     await semRolagemDeLado(cel.p, 'celular');
     await cel.ctx.close();
-    console.log('ok: #412: todas as praças abertas no computador, com a área rolando para o lado; as colunas grandes e compactas em todas as praças, lembradas; o título do Entregue numa linha; o celular como antes');
+    console.log('ok: #412: todas as praças abertas no computador, com a área rolando para o lado; as colunas grandes e compactas por praça (#457), lembradas; o título do Entregue numa linha; o celular como antes');
   } finally {
     db.prepare("DELETE FROM producoes WHERE id LIKE 'c412-%'").run();
     await preferir({ ...limpo, 'producoes.tamanhos': { entrada: 'medio', produzindo: 'completo', entregue: 'compacto' } });
@@ -437,7 +445,7 @@ async function aLarguraFixaDoTamanhoDo454(navegador, url, db, api) {
   const PASTA = process.env.CAPTURAS_454 || '';
   const ROTULO = process.env.ROTULO_454 || 'depois';
   if (PASTA) mkdirSync(PASTA, { recursive: true });
-  const preferir = (t) => fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify({ 'producoes.recolhidos': [], 'producoes.ordem': [], 'producoes.dias': {}, 'producoes.campanha': null, 'producoes.filtros': { semDesigner: false, meus: false }, 'producoes.visao': { visualizacao: 'kanban', agrupamento: 'praca' }, 'tema.estilo': 'classico', 'producoes.tamanhos': t }) });
+  const preferir = (t) => fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify({ 'producoes.recolhidos': [], 'producoes.ordem': [], 'producoes.dias': {}, 'producoes.campanha': null, 'producoes.filtros': { semDesigner: false, meus: false }, 'producoes.visao': { visualizacao: 'kanban', agrupamento: 'praca' }, 'tema.estilo': 'classico', 'producoes.tamanhos': t, 'producoes.tamanhosPorPraca': {} }) });
   const medidas = (p) => p.evaluate(() => Object.fromEntries([...document.querySelectorAll('.prod-bloco:not(.recolhido)')].map((b) => [b.dataset.praca, { bloco: Math.round(b.getBoundingClientRect().width * 10) / 10, esq: Math.round(b.getBoundingClientRect().left * 10) / 10, colunas: Object.fromEntries([...b.querySelectorAll('.prod-coluna')].map((c) => [c.dataset.coluna + (c.classList.contains('fina') ? '(fina)' : '') + ':' + c.dataset.tamanho, Math.round(c.getBoundingClientRect().width * 10) / 10])) }])));
   // a troca da Produzindo da G5 (completo para médio), em quadros, com as outras praças à vista (as animações pausadas e andadas)
   const trocaEmQuadros = async (p) => {
@@ -510,8 +518,76 @@ async function aLarguraFixaDoTamanhoDo454(navegador, url, db, api) {
     if (PASTA && largura === 1440) { await preferir(INICIO); await p.reload(); await cardDe(p, 'Novela Sinfonia').waitFor(); await quieta(p); await trocaEmQuadros(p); }
     await ctx.close();
   }
+  // #450 (levado para cá no #457): com a coluna rolada, nada passa por cima do topo dela (a pílula do designer, o "+", o
+  // marca-texto) nos três tamanhos, a fenda aparece, nada vaza das colunas e o celular não rola para o lado
+  if (ROTULO === 'depois') {
+    const emDias = (n) => new Date(Date.now() + n * DIA).toISOString();
+    const bloco = (p) => p.locator('.prod-bloco[data-praca="G5"]');
+    await preferir(INICIO);
+    {
+      const ins = db.prepare('INSERT OR REPLACE INTO producoes (id, claquete, praca, etapa, designers, artes, atracao, prioridade, entrada_em, entrega_em, prazo_em, criada_em, atualizada_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+      for (let i = 0; i < 24; i++) {
+        ins.run(`c450-p${i}`, `Encontro Praças ${dm(4 + (i % 3))} (${i})`, 'G5', 'produzindo', i % 2 ? '["Dora Lima","Enzo Prado"]' : '["Dora Lima"]', '["HOJE","AMANHÃ","DOMINGO"]', 'Domingo de Festa', i % 3 === 0 ? 'ALTA' : null, ha(0), null, emDias(3 + (i % 4)), agoraIso, agoraIso);
+        ins.run(`c450-e${i}`, `Encontro Praças ${dm(-1 - (i % 3))} (${i})`, 'G5', 'entregue', '["Enzo Prado"]', '["HOJE"]', 'Domingo de Festa', i % 3 === 0 ? 'ALTA' : null, ha(2), ha(0), null, agoraIso, agoraIso);
+      }
+      const rolada = await abrir(navegador, url, { viewport: { width: 1440, height: 900 } });
+      const q = rolada.p;
+      await cardDe(q, 'Novela Sinfonia').waitFor();
+      await quieta(q);
+      const mexer = async (k, t) => { while ((await bloco(q).locator(`.prod-coluna[data-coluna="${k}"]`).getAttribute('data-tamanho')) !== t) { await bloco(q).locator(`.prod-coluna[data-coluna="${k}"] .prod-tamanho`).click(); await quieta(q); } };
+      const sobrepoe = () => q.locator('.prod-bloco[data-praca="G5"] .prod-colunas').evaluate(async (area) => {
+        const falhas = [];
+        for (const k of ['entrada', 'produzindo', 'entregue']) {
+          const col = area.querySelector(`.prod-coluna[data-coluna="${k}"]`);
+          const h = col.querySelector('h3');
+          for (const y of [200, 400, 800, 1200]) {
+            area.scrollTop = y;
+            await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+            const r = h.getBoundingClientRect();
+            for (let fx = 0.05; fx < 1; fx += 0.1) for (let fy = 0.1; fy < 1; fy += 0.2) {
+              const x = r.left + r.width * fx; const yy = r.top + r.height * fy;
+              const topo = document.elementsFromPoint(x, yy)[0];
+              if (topo && !h.contains(topo) && !col.contains(topo) === false && topo !== col) falhas.push(`${k}@${y}: ${topo.className?.baseVal ?? topo.className}`);
+            }
+          }
+          area.scrollTop = 0;
+        }
+        return [...new Set(falhas)];
+      });
+      for (const t of ['completo', 'medio', 'compacto']) {
+        await mexer('produzindo', t); await mexer('entregue', t); await mexer('entrada', t);
+        const falhas = await sobrepoe();
+        assert.deepEqual(falhas, [], `com os cards ${t}, nada passa por cima do topo da coluna rolada`);
+        if (t === 'completo') {
+          await bloco(q).locator('.prod-colunas').evaluate((a) => { a.scrollTop = 500; });
+          // a espera: a fenda assenta (a coberta em 1, as outras em 0) depois da rolagem e da transição
+          await q.waitForFunction(() => {
+            const cs = [...document.querySelectorAll('.prod-bloco[data-praca="G5"] .prod-coluna')];
+            return cs.some((c) => 'coberta' in c.dataset) && cs.every((c) => Math.abs(Number(getComputedStyle(c.querySelector('h3'), '::after').opacity) - ('coberta' in c.dataset ? 1 : 0)) < 0.001);
+          });
+          const fenda = await bloco(q).locator('.prod-coluna').evaluateAll((cs) => cs.map((c) => [c.dataset.coluna, 'coberta' in c.dataset, getComputedStyle(c.querySelector('h3'), '::after').opacity]));
+          assert.ok(fenda.filter(([, c]) => c).every(([, , o]) => Number(o) > 0.99) && fenda.some(([, c]) => c), `a fenda aparece nas colunas com card por baixo (${JSON.stringify(fenda)})`);
+        }
+      }
+      // nada vaza das colunas, em nenhum tamanho
+      const vaza = await q.locator('.prod-coluna').evaluateAll((cs) => cs.filter((c) => c.scrollWidth > c.clientWidth + 1).map((c) => c.dataset.coluna));
+      assert.deepEqual(vaza, [], 'nada vaza das colunas');
+      assert.deepEqual(rolada.erros, [], 'sem erros na página');
+      await rolada.ctx.close();
+      db.prepare("DELETE FROM producoes WHERE id LIKE 'c450-%'").run();
+    }
+    // o celular: uma coluna embaixo da outra, sem rolar para o lado
+    {
+      const cel = await abrir(navegador, url, { viewport: { width: 390, height: 844 } });
+      await cardDe(cel.p, 'Novela Sinfonia').waitFor();
+      await quieta(cel.p);
+      const lado = await cel.p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      assert.ok(lado <= 1, `no celular, sem rolar para o lado (${lado})`);
+      await cel.ctx.close();
+    }
+  }
   await preferir(INICIO);
-  console.log('ok: #454 larguras fixas');
+  console.log('ok: #454 larguras fixas (e, do #450, a coluna rolada sem nada por cima do topo nos três tamanhos)');
 }
 
 /** #452: a troca de tamanho dos cards de uma coluna, medida quadro a quadro: a largura das colunas, o card que estava à
@@ -528,7 +604,7 @@ async function aTrocaDeTamanhoDo452(navegador, url, db, api) {
     ins.run(`c452-e${i}`, `Encontro Praças ${dm(-1 - (i % 3))} (${i})`, 'G5', 'entregue', '["Enzo Prado"]', '["HOJE"]', 'Domingo de Festa', null, ha(2), ha(0), null, agoraIso, agoraIso);
     if (i < 10) ins.run(`c452-n${i}`, `Viagem Sonora ${dm(2 + i)} (${i})`, 'G5', 'entrada', '[]', '["HOJE 23H"]', 'Domingo de Festa', null, ha(0), null, null, agoraIso, agoraIso);
   }
-  const base = { 'producoes.recolhidos': [], 'producoes.ordem': [], 'producoes.dias': {}, 'producoes.campanha': null, 'producoes.filtros': { semDesigner: false, meus: false }, 'producoes.visao': { visualizacao: 'kanban', agrupamento: 'praca' }, 'tema.estilo': 'classico' };
+  const base = { 'producoes.recolhidos': [], 'producoes.ordem': [], 'producoes.dias': {}, 'producoes.campanha': null, 'producoes.filtros': { semDesigner: false, meus: false }, 'producoes.visao': { visualizacao: 'kanban', agrupamento: 'praca' }, 'tema.estilo': 'classico', 'producoes.tamanhosPorPraca': {} };
   const preferir = (t) => fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify({ ...base, 'producoes.tamanhos': t }) });
   await preferir({ entrada: 'medio', produzindo: 'completo', entregue: 'medio' });
   const { ctx, p } = await abrir(navegador, url, { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
@@ -643,120 +719,10 @@ async function aTrocaDeTamanhoDo452(navegador, url, db, api) {
   console.log('ok: #452 medição');
 }
 
-/** #450: a largura de cada coluna segue o tamanho dos cards dela, em qualquer coluna; no celular, sem rolar para o lado. */
-async function aLarguraDoTamanhoDo450(navegador, url, db, api) {
-  const PASTA = process.env.CAPTURAS_450 || '';
-  const ANTES = process.env.ANTES === '1';
-  if (PASTA) mkdirSync(PASTA, { recursive: true });
-  const foto = async (p, nome, alvo) => PASTA && (await quieta(p), await p.waitForTimeout(400), await (alvo ?? p).screenshot({ path: join(PASTA, `${ANTES ? 'antes' : 'depois'}-${nome}.png`) }));
-  const agoraIso = new Date().toISOString();
-  const emDias = (n) => new Date(Date.now() + n * DIA).toISOString();
-  const inserir = db.prepare('INSERT OR REPLACE INTO producoes (id, claquete, praca, etapa, designers, artes, atracao, entrada_em, entrega_em, prazo_em, criada_em, atualizada_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
-  inserir.run('c450-entrada', `ALTAS ${dm(2)}`, 'G5', 'entrada', '[]', '["ALTAS DO DOMINGO","SÓ AQUI"]', 'Domingo de Festa', ha(0), null, emDias(2), agoraIso, agoraIso);
-  inserir.run('c450-produzindo', `ALTAS ${dm(3)}`, 'G5', 'produzindo', '["Dora Lima"]', '["HOJE","AMANHÃ","DOMINGO"]', 'Domingo de Festa', ha(0), null, emDias(3), agoraIso, agoraIso);
-  inserir.run('c450-entregue', `ALTAS ${dm(-1)}`, 'G5', 'entregue', '["Enzo Prado"]', '["HOJE"]', 'Domingo de Festa', ha(2), ha(0), null, agoraIso, agoraIso);
-  const preferir = (corpo) => fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify(corpo) });
-  const base = { 'producoes.recolhidos': [], 'producoes.ordem': [], 'producoes.dias': {}, 'producoes.campanha': null, 'producoes.filtros': { semDesigner: false, meus: false }, 'producoes.visao': { visualizacao: 'kanban', agrupamento: 'praca' }, 'tema.estilo': 'classico' };
-  const larguras = (p) => p.locator('.prod-bloco[data-praca="G5"] .prod-coluna').evaluateAll((cs) => Object.fromEntries(cs.map((c) => [c.dataset.coluna, Math.round(c.getBoundingClientRect().width)])));
-  const bloco = (p) => p.locator('.prod-bloco[data-praca="G5"]');
-  try {
-    // 1: a Entrada no completo e a Entregue no médio (a Produzindo no completo, de início)
-    await preferir({ ...base, 'producoes.tamanhos': { entrada: 'completo', produzindo: 'completo', entregue: 'medio' } });
-    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
-    await cardDe(p, 'Novela Sinfonia').waitFor();
-    await quieta(p);
-    await foto(p, 'computador', bloco(p));
-    if (ANTES) { await ctx.close(); const m = await abrir(navegador, url, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 }); await cardDe(m.p, 'Novela Sinfonia').waitFor(); await foto(m.p, 'celular'); await m.ctx.close(); return; }
-    const l = await larguras(p);
-    assert.ok(Math.abs(l.entrada - l.produzindo) <= 2, `a Entrada no completo tem a largura da Produzindo (${JSON.stringify(l)})`);
-    assert.ok(l.entregue < l.entrada - 20, `a Entregue no médio é mais estreita que as completas (${JSON.stringify(l)})`);
-    // o botão da Entrada gira para o compacto: ela estreita; a Produzindo (completo) não muda de tamanho de card
-    const girar = async (k) => { await bloco(p).locator(`.prod-coluna[data-coluna="${k}"] .prod-tamanho`).click(); await quieta(p); await p.waitForTimeout(400); };
-    await girar('entrada'); // completo -> compacto
-    const c = await larguras(p);
-    assert.ok(c.entrada < l.entrada - 40, `a Entrada compacta estreitou (${JSON.stringify(c)})`);
-    await girar('entrada'); // compacto -> médio
-    const m = await larguras(p);
-    assert.ok(m.entrada > c.entrada + 20 && m.entrada < m.produzindo - 20, `a Entrada média, entre a compacta e a completa (${JSON.stringify(m)})`);
-    await girar('entrada'); // médio -> completo: volta à largura de antes
-    const v = await larguras(p);
-    assert.ok(Math.abs(v.entrada - l.entrada) <= 2, `a Entrada completa voltou à largura (${JSON.stringify(v)})`);
-    // a Produzindo no compacto estreita (qualquer coluna segue o tamanho dela)
-    await girar('produzindo');
-    const pc = await larguras(p);
-    assert.ok(pc.produzindo < v.produzindo - 40, `a Produzindo compacta estreitou (${JSON.stringify(pc)})`);
-    await girar('produzindo'); await girar('produzindo'); // de volta ao completo
-    // nada vaza do bloco; as colunas e o miolo cabem na área do bloco ou a rolagem é a da área
-    const vaza = await p.locator('.prod-coluna').evaluateAll((cs) => cs.filter((c) => c.scrollWidth > c.clientWidth + 1).map((c) => c.dataset.coluna));
-    assert.deepEqual(vaza, [], 'nada vaza das colunas');
-    assert.deepEqual(erros, [], 'sem erros na página');
-    await ctx.close();
-    // a coluna rolada: nada passa por cima do topo dela (a pílula do designer, o "+", o marca-texto), nos três tamanhos
-    {
-      const ins = db.prepare('INSERT OR REPLACE INTO producoes (id, claquete, praca, etapa, designers, artes, atracao, prioridade, entrada_em, entrega_em, prazo_em, criada_em, atualizada_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
-      for (let i = 0; i < 24; i++) {
-        ins.run(`c450-p${i}`, `Encontro Praças ${dm(4 + (i % 3))} (${i})`, 'G5', 'produzindo', i % 2 ? '["Dora Lima","Enzo Prado"]' : '["Dora Lima"]', '["HOJE","AMANHÃ","DOMINGO"]', 'Domingo de Festa', i % 3 === 0 ? 'ALTA' : null, ha(0), null, emDias(3 + (i % 4)), agoraIso, agoraIso);
-        ins.run(`c450-e${i}`, `Encontro Praças ${dm(-1 - (i % 3))} (${i})`, 'G5', 'entregue', '["Enzo Prado"]', '["HOJE"]', 'Domingo de Festa', i % 3 === 0 ? 'ALTA' : null, ha(2), ha(0), null, agoraIso, agoraIso);
-      }
-      const rolada = await abrir(navegador, url, { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
-      const q = rolada.p;
-      await cardDe(q, 'Novela Sinfonia').waitFor();
-      await quieta(q);
-      const mexer = async (k, t) => { while ((await bloco(q).locator(`.prod-coluna[data-coluna="${k}"]`).getAttribute('data-tamanho')) !== t) { await bloco(q).locator(`.prod-coluna[data-coluna="${k}"] .prod-tamanho`).click(); await quieta(q); } };
-      const sobrepoe = () => q.locator('.prod-bloco[data-praca="G5"] .prod-colunas').evaluate(async (area) => {
-        const falhas = [];
-        for (const k of ['entrada', 'produzindo', 'entregue']) {
-          const col = area.querySelector(`.prod-coluna[data-coluna="${k}"]`);
-          const h = col.querySelector('h3');
-          for (const y of [200, 400, 800, 1200]) {
-            area.scrollTop = y;
-            await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-            const r = h.getBoundingClientRect();
-            for (let fx = 0.05; fx < 1; fx += 0.1) for (let fy = 0.1; fy < 1; fy += 0.2) {
-              const x = r.left + r.width * fx; const yy = r.top + r.height * fy;
-              const topo = document.elementsFromPoint(x, yy)[0];
-              if (topo && !h.contains(topo) && !col.contains(topo) === false && topo !== col) falhas.push(`${k}@${y}: ${topo.className?.baseVal ?? topo.className}`);
-            }
-          }
-          area.scrollTop = 0;
-        }
-        return [...new Set(falhas)];
-      });
-      for (const t of ['completo', 'medio', 'compacto']) {
-        await mexer('produzindo', t); await mexer('entregue', t); await mexer('entrada', t);
-        const falhas = await sobrepoe();
-        assert.deepEqual(falhas, [], `com os cards ${t}, nada passa por cima do topo da coluna rolada`);
-        if (t === 'completo') {
-          await bloco(q).locator('.prod-colunas').evaluate((a) => { a.scrollTop = 500; });
-          // a espera: a fenda assenta (a coberta em 1, as outras em 0) depois da rolagem e da transição
-          await q.waitForFunction(() => {
-            const cs = [...document.querySelectorAll('.prod-bloco[data-praca="G5"] .prod-coluna')];
-            return cs.some((c) => 'coberta' in c.dataset) && cs.every((c) => Math.abs(Number(getComputedStyle(c.querySelector('h3'), '::after').opacity) - ('coberta' in c.dataset ? 1 : 0)) < 0.001);
-          });
-          await foto(q, 'computador-rolada', bloco(q));
-          const fenda = await bloco(q).locator('.prod-coluna').evaluateAll((cs) => cs.map((c) => [c.dataset.coluna, 'coberta' in c.dataset, getComputedStyle(c.querySelector('h3'), '::after').opacity]));
-          assert.ok(fenda.filter(([, c]) => c).every(([, , o]) => Number(o) > 0.99) && fenda.some(([, c]) => c), `a fenda aparece nas colunas com card por baixo (${JSON.stringify(fenda)})`);
-        }
-      }
-      await rolada.ctx.close();
-    }
-    // o celular: uma coluna embaixo da outra, sem rolar para o lado, qualquer que seja o tamanho
-    const cel = await abrir(navegador, url, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
-    await cardDe(cel.p, 'Novela Sinfonia').waitFor();
-    await quieta(cel.p);
-    const lado = await cel.p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-    assert.ok(lado <= 1, `no celular, sem rolar para o lado (${lado})`);
-    await foto(cel.p, 'celular');
-    await cel.ctx.close();
-    console.log('ok: #450: a largura da coluna segue o tamanho dos cards (completo = Produzindo, médio = Entrada, compacto = Entregue), em qualquer coluna, sem vazar e sem rolar no celular');
-  } finally {
-    await preferir({ ...base, 'producoes.tamanhos': { entrada: 'medio', produzindo: 'completo', entregue: 'compacto' } });
-  }
-}
-
 /**
  * #440, os três tamanhos de card: o botão no canto do topo de cada coluna gira o tamanho dos cards dela, compacto →
- * médio → completo, em todas as praças de uma vez, lembrado por pessoa (a preferência `producoes.tamanhos`). Na primeira
+ * médio → completo, só naquela praça (#457; antes, em todas de uma vez), lembrado por pessoa (a preferência
+ * `producoes.tamanhosPorPraca`; a `producoes.tamanhos` de antes é o tamanho inicial de toda praça). Na primeira
  * vez, a Entrada no médio, a Produzindo no completo e a Entregue no compacto; quem já tinha escolhido as compactas
  * (#412) fica com o que via. O compacto é o card de uma linha (as bolinhas, o título e a atração embaixo); o médio, o
  * card sem a lista das artes (a conta e o prazo); o completo, com a lista das artes e o prazo embaixo dela. Em todos, a
@@ -778,7 +744,7 @@ async function osTamanhosDo440(navegador, url, db, api) {
   inserir.run('c440-longa', 'CHAMADA DO ESPECIAL DE FIM DE ANO COM TODOS OS ARTISTAS DA CASA 31/12', 'G5', 'entrada', '[]', '["HOJE"]', 'Especial de Fim de Ano', ha(0), null, null, agoraIso, agoraIso);
   const preferir = (corpo, email = LIA) => fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': email, 'content-type': 'application/json' }, body: JSON.stringify(corpo) });
   const INICIO = { entrada: 'medio', produzindo: 'completo', entregue: 'compacto' };
-  const limpo = { 'producoes.recolhidos': [], 'producoes.ordem': [], 'producoes.dias': {}, 'producoes.campanha': null, 'producoes.filtros': { semDesigner: false, meus: false }, 'producoes.visao': { visualizacao: 'kanban', agrupamento: 'praca' }, 'tema.estilo': 'classico' };
+  const limpo = { 'producoes.recolhidos': [], 'producoes.ordem': [], 'producoes.dias': {}, 'producoes.campanha': null, 'producoes.filtros': { semDesigner: false, meus: false }, 'producoes.visao': { visualizacao: 'kanban', agrupamento: 'praca' }, 'tema.estilo': 'classico', 'producoes.tamanhosPorPraca': {} };
   const tamanhosNaTela = (p) => p.locator('.prod-bloco[data-praca="G5"] .prod-coluna:not(.fina)').evaluateAll((cs) => Object.fromEntries(cs.map((c) => [c.dataset.coluna, c.dataset.tamanho])));
   const bloco = (p) => p.locator('.prod-bloco[data-praca="G5"]');
   /** O card na tela: o tamanho que ele mostra, as linhas do título e onde fica a atração. */
@@ -847,7 +813,7 @@ async function osTamanhosDo440(navegador, url, db, api) {
     });
     assert.ok(longa.linhas > 1 && longa.dentro, `o título longo quebra dentro do card (${JSON.stringify(longa)})`);
 
-    // ---------- o botão gira compacto → médio → completo, em cada coluna, em todas as praças ----------
+    // ---------- o botão gira compacto → médio → completo, em cada coluna, só na praça (#457) ----------
     const ROTULO = { entrada: 'Entrada', produzindo: 'Produzindo', entregue: 'Entregue' };
     const NOME = { compacto: 'compacto', medio: 'médio', completo: 'completo' };
     const PROXIMO = { compacto: 'medio', medio: 'completo', completo: 'compacto' };
@@ -861,8 +827,8 @@ async function osTamanhosDo440(navegador, url, db, api) {
         agora = { ...agora, [k]: PROXIMO[t] };
         await quieta(p);
         assert.deepEqual(await tamanhosNaTela(p), agora, `a ${k} girou para o ${PROXIMO[t]}`);
-        // vale em todas as praças: a coluna do SP também (a fina, sem card, guarda o tamanho para quando abrir)
-        assert.equal(await p.locator(`.prod-bloco[data-praca="SP"] .prod-coluna[data-coluna="${k}"]`).getAttribute('data-tamanho'), PROXIMO[t], `a ${k} do SP também no ${PROXIMO[t]}`);
+        // #457: só nesta praça: a coluna do SP fica no tamanho dela (antes, valia em todas as praças)
+        assert.equal(await p.locator(`.prod-bloco[data-praca="SP"] .prod-coluna[data-coluna="${k}"]`).getAttribute('data-tamanho'), INICIO[k], `a ${k} do SP fica no ${INICIO[k]}`);
         await confere(k, PROXIMO[t], `a ${k} no ${PROXIMO[t]}`);
       }
     }
@@ -886,7 +852,7 @@ async function osTamanhosDo440(navegador, url, db, api) {
     assert.deepEqual(unhas, [], 'nada de unha');
     // lembrado: no servidor e depois de recarregar
     const esperado = { entrada: 'compacto', produzindo: 'medio', entregue: 'completo' };
-    await p.waitForFunction((e) => fetch('/api/eu').then((r) => r.json()).then((j) => JSON.stringify(j.preferencias?.['producoes.tamanhos']) === e), JSON.stringify(esperado));
+    await p.waitForFunction((e) => fetch('/api/eu').then((r) => r.json()).then((j) => JSON.stringify(j.preferencias?.['producoes.tamanhosPorPraca']?.G5) === e), JSON.stringify(esperado));
     await p.reload();
     await cardDe(p, 'Novela Sinfonia').waitFor();
     await quieta(p);
@@ -900,10 +866,113 @@ async function osTamanhosDo440(navegador, url, db, api) {
       await foto(claro.p, 'g5-claro-os-tres', bloco(claro.p));
       await claro.ctx.close();
     }
-    console.log('ok: #440: os três tamanhos de card giram pelo botão da coluna, em todas as praças, lembrados (e a escolha antiga convertida); a atração embaixo do título em todos; o título curto numa linha, o longo quebra dentro');
+    console.log('ok: #440: os três tamanhos de card giram pelo botão da coluna, só na praça (#457), lembrados (e a escolha antiga convertida); a atração embaixo do título em todos; o título curto numa linha, o longo quebra dentro');
   } finally {
     db.prepare("DELETE FROM producoes WHERE id LIKE 'c440-%'").run();
     await preferir({ ...limpo, 'producoes.tamanhos': INICIO });
+  }
+}
+
+/**
+ * #457: o tamanho dos cards é por praça. O tamanho guardado antes (o global, `producoes.tamanhos`) vira o inicial de todas
+ * as praças; o botão de uma coluna muda só aquela coluna daquela praça: as outras praças, também as que têm cards na mesma
+ * coluna, não mudam de tamanho nem de largura (nem os cards delas); a escolha fica guardada por praça
+ * (`producoes.tamanhosPorPraca`) e volta depois de recarregar. Com CAPTURAS_457, a G5 e o SP lado a lado antes e depois da
+ * troca, em 1440, no claro e no escuro.
+ */
+async function osTamanhosPorPracaDo457(navegador, url, db, api) {
+  const PASTA = process.env.CAPTURAS_457 || '';
+  if (PASTA) mkdirSync(PASTA, { recursive: true });
+  const agoraIso = new Date().toISOString();
+  const emDias = (n) => new Date(Date.now() + n * DIA).toISOString();
+  // o palco: um card na Produzindo de cada uma das três praças (a mesma coluna com cards em todas)
+  const inserir = db.prepare('INSERT OR REPLACE INTO producoes (id, claquete, praca, etapa, designers, artes, atracao, entrada_em, entrega_em, prazo_em, criada_em, atualizada_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+  inserir.run('c457-g5', `Festival de Verão ${dm(3)}`, 'G5', 'produzindo', '["Dora Lima"]', '["HOJE","AMANHÃ"]', 'Festival de Verão', ha(0), null, emDias(3), agoraIso, agoraIso);
+  inserir.run('c457-sp', `Festival de Verão ${dm(3)} SP`, 'SP', 'produzindo', '["Enzo Prado"]', '["HOJE","AMANHÃ"]', 'Festival de Verão', ha(0), null, emDias(3), agoraIso, agoraIso);
+  inserir.run('c457-rj', `RIO Festival de Verão ${dm(3)}`, 'RJ', 'produzindo', '["Dora Lima"]', '["HOJE","AMANHÃ"]', 'Festival de Verão', ha(0), null, emDias(3), agoraIso, agoraIso);
+  const preferir = (corpo) => fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify(corpo) });
+  const INICIO = { entrada: 'medio', produzindo: 'completo', entregue: 'compacto' };
+  // o global de antes do #457, com a Produzindo no médio; só as três praças abertas, a G5 e o SP lado a lado
+  const GLOBAL = { entrada: 'medio', produzindo: 'medio', entregue: 'compacto' };
+  const limpo = { 'producoes.recolhidos': ['FILMES', 'VTS', 'INTER'], 'producoes.ordem': ['G5', 'SP', 'RJ', 'INTER', 'FILMES', 'VTS'], 'producoes.dias': {}, 'producoes.campanha': null, 'producoes.filtros': { semDesigner: false, meus: false }, 'producoes.visao': { visualizacao: 'kanban', agrupamento: 'praca' }, 'tema.estilo': 'classico', 'producoes.tamanhos': GLOBAL, 'producoes.tamanhosPorPraca': {} };
+  const LARGURA = { compacto: 170, medio: 260, completo: 340 };
+  /** A Produzindo de cada praça aberta: o tamanho, a largura, a da praça e como o card dela está (de uma linha, com a lista). */
+  const produzindo = (p) =>
+    p.evaluate(() =>
+      Object.fromEntries(
+        [...document.querySelectorAll('.prod-blocos > .prod-bloco')].map((b) => {
+          const c = b.querySelector('.prod-coluna[data-coluna="produzindo"]');
+          const card = c.querySelector('.prod-card[data-producao^="c457-"]');
+          const forma = !card ? null : card.classList.contains('uma') ? 'compacto' : card.querySelector('.prod-lista-artes') ? 'completo' : 'medio';
+          return [b.dataset.praca, { tamanho: c.dataset.tamanho, fina: c.classList.contains('fina'), coluna: Math.round(c.getBoundingClientRect().width), praca: Math.round(b.getBoundingClientRect().width), card: forma, larguraDoCard: card && Math.round(card.getBoundingClientRect().width) }];
+        }),
+      ),
+    );
+  const botao = (p, praca) => p.locator(`.prod-bloco[data-praca="${praca}"] .prod-coluna[data-coluna="produzindo"] .prod-tamanho`);
+  /** A G5 e o SP, lado a lado (o recorte das duas praças). */
+  const foto = async (p, nome) => {
+    if (!PASTA) return;
+    await quieta(p);
+    await assentou(p);
+    await p.evaluate(() => { const a = document.querySelector('.prod-blocos'); a.scrollLeft += document.querySelector('.prod-bloco[data-praca="G5"]').getBoundingClientRect().left - a.getBoundingClientRect().left - 8; });
+    await assentou(p);
+    const r = await p.evaluate(() => {
+      const [a, b] = ['G5', 'SP'].map((x) => document.querySelector(`.prod-bloco[data-praca="${x}"]`).getBoundingClientRect());
+      return { x: Math.max(0, a.left - 8), y: Math.max(0, a.top - 8), width: b.right - a.left + 16, height: Math.min(Math.max(a.height, b.height), 620) + 16 };
+    });
+    await p.screenshot({ path: join(PASTA, `${nome}.png`), clip: r });
+  };
+  try {
+    assert.equal((await preferir(limpo)).status, 200, 'as preferências: o global de antes, sem nada por praça');
+    for (const tema of ['light', 'dark']) {
+      if (tema === 'dark') assert.equal((await preferir(limpo)).status, 200);
+      const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 900 }, colorScheme: tema });
+      await cardDe(p, 'Novela Sinfonia').waitFor();
+      await quieta(p);
+      // o global de antes vira o inicial de todas as praças
+      const inicial = await produzindo(p);
+      for (const praca of ['G5', 'SP', 'RJ']) {
+        assert.ok(inicial[praca] && !inicial[praca].fina, `${tema}: a Produzindo do ${praca} aberta, com card (${JSON.stringify(inicial)})`);
+        assert.equal(inicial[praca].tamanho, 'medio', `${tema}: o global de antes (médio) é o inicial do ${praca}`);
+        assert.equal(inicial[praca].card, 'medio', `${tema}: o card do ${praca} no médio`);
+      }
+      // o SP no compacto: a G5 e o RJ ficam no médio
+      await botao(p, 'SP').click(); // médio -> completo
+      await botao(p, 'SP').click(); // completo -> compacto
+      await quieta(p);
+      await assentou(p);
+      const antes = await produzindo(p);
+      assert.equal(antes.SP.tamanho, 'compacto', `${tema}: o SP no compacto`);
+      assert.equal(antes.SP.coluna, LARGURA.compacto, `${tema}: a Produzindo do SP na largura do compacto`);
+      assert.equal(antes.SP.card, 'compacto', `${tema}: o card do SP compacto`);
+      for (const praca of ['G5', 'RJ']) assert.deepEqual(antes[praca], inicial[praca], `${tema}: girar no SP não mexe no ${praca}`);
+      await foto(p, `antes-1440-${tema === 'light' ? 'claro' : 'escuro'}`);
+      // a troca na G5 (médio para completo): o SP e o RJ, com cards na mesma coluna, ficam como estavam
+      await botao(p, 'G5').click();
+      await quieta(p);
+      await assentou(p);
+      const depois = await produzindo(p);
+      assert.equal(depois.G5.tamanho, 'completo', `${tema}: a G5 no completo`);
+      assert.equal(depois.G5.coluna, LARGURA.completo, `${tema}: a Produzindo da G5 na largura do completo`);
+      assert.equal(depois.G5.card, 'completo', `${tema}: o card da G5 completo`);
+      assert.equal(depois.G5.praca, antes.G5.praca + (LARGURA.completo - LARGURA.medio), `${tema}: a G5 cresceu só o que a coluna cresceu`);
+      for (const praca of ['SP', 'RJ']) assert.deepEqual(depois[praca], antes[praca], `${tema}: girar na G5 não mexe no ${praca} (${JSON.stringify(depois[praca])})`);
+      await foto(p, `depois-1440-${tema === 'light' ? 'claro' : 'escuro'}`);
+      // guardado por praça: só as que a pessoa girou, cada uma com as três colunas
+      const guardado = { G5: { ...GLOBAL, produzindo: 'completo' }, SP: { ...GLOBAL, produzindo: 'compacto' } };
+      await p.waitForFunction((e) => fetch('/api/eu').then((r) => r.json()).then((j) => JSON.stringify(j.preferencias?.['producoes.tamanhosPorPraca']) === e), JSON.stringify(guardado));
+      await p.reload();
+      await cardDe(p, 'Novela Sinfonia').waitFor();
+      await quieta(p);
+      const lembrado = await produzindo(p);
+      assert.deepEqual([lembrado.G5.tamanho, lembrado.SP.tamanho, lembrado.RJ.tamanho], ['completo', 'compacto', 'medio'], `${tema}: depois de recarregar, cada praça como a pessoa deixou (${JSON.stringify(lembrado)})`);
+      assert.deepEqual(erros, [], `${tema}: sem erros na página`);
+      await ctx.close();
+    }
+    console.log('ok: #457: o tamanho dos cards por praça: o global de antes é o inicial de todas; girar numa praça não mexe nas outras (nem nas que têm cards na mesma coluna); guardado por praça');
+  } finally {
+    db.prepare("DELETE FROM producoes WHERE id LIKE 'c457-%'").run();
+    await preferir({ ...limpo, 'producoes.recolhidos': [], 'producoes.ordem': [], 'producoes.tamanhos': INICIO });
   }
 }
 
@@ -914,6 +983,7 @@ const passos = [
   ['osTamanhosDo440', (c) => osTamanhosDo440(c.navegador, c.url, c.db, c.api)],
   ['aTrocaDeTamanhoDo452', (c) => aTrocaDeTamanhoDo452(c.navegador, c.url, c.db, c.api)],
   ['aLarguraFixaDoTamanhoDo454', (c) => aLarguraFixaDoTamanhoDo454(c.navegador, c.url, c.db, c.api)],
+  ['osTamanhosPorPracaDo457', (c) => osTamanhosPorPracaDo457(c.navegador, c.url, c.db, c.api)],
 ];
 
-module.exports = { passos, funcoes: { aPilhaEAsDivisorias, asColunasDo412, aLarguraFixaDoTamanhoDo454, aTrocaDeTamanhoDo452, aLarguraDoTamanhoDo450, osTamanhosDo440 } };
+module.exports = { passos, funcoes: { aPilhaEAsDivisorias, asColunasDo412, aLarguraFixaDoTamanhoDo454, aTrocaDeTamanhoDo452, osTamanhosDo440, osTamanhosPorPracaDo457 } };

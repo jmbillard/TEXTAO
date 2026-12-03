@@ -44,7 +44,7 @@ module.exports = {
   conversa: (c, F) => F.aConversa(c.navegador, c.url, c.db, c.api, c.chamadasAoTrello),
   // a linha do tempo do card aberto (#295), com as capturas em FOTOS_295 (com ANTES=1, só elas)
   tempo: (c, F) => F.aLinhaDoTempo(c.navegador, c.url, c.db),
-  // a revisão informativa (#240), com o checklist e o texto (só aqui: a bateria inteira não passa o `itensDe`)
+  // a revisão informativa (#240), com o checklist e o texto (#457: a bateria inteira também)
   revisao: (c, F) => F.aRevisaoInformativa(c.navegador, c.url, c.db, c.api, c.chamadasAoTrello, c.itensDe),
   // a prioridade à mão (#247): o menu do clique direito (e do segurar) nas Produções, no card aberto, na Fila e na revisão
   prioridade: (c, F) => F.aPrioridadeAMao(c.navegador, c.url, c.db, c.naPrioridade),
@@ -88,13 +88,12 @@ module.exports = {
   colunas412: (c, F) => F.asColunasDo412(c.navegador, c.url, c.db, c.api),
   // os três tamanhos de card e o título curto numa linha (#440), com as capturas em CAPTURAS_440
   tamanhos440: (c, F) => F.osTamanhosDo440(c.navegador, c.url, c.db, c.api),
-  // a largura da coluna seguindo o tamanho dos cards (#450), com as capturas em CAPTURAS_450 (a bateria inteira não a roda:
-  // o #454 trocou as larguras por fixas)
-  largura450: (c, F) => F.aLarguraDoTamanhoDo450(c.navegador, c.url, c.db, c.api),
   // a troca de tamanho das colunas quadro a quadro (#452), com as capturas em CAPTURAS_452
   troca452: (c, F) => F.aTrocaDeTamanhoDo452(c.navegador, c.url, c.db, c.api),
   // as larguras das colunas e das praças (#454), com as capturas em CAPTURAS_454
   largura454: (c, F) => F.aLarguraFixaDoTamanhoDo454(c.navegador, c.url, c.db, c.api),
+  // o tamanho dos cards por praça (#457), com as capturas em CAPTURAS_457
+  praca457: (c, F) => F.osTamanhosPorPracaDo457(c.navegador, c.url, c.db, c.api),
   // as Produções na C3 (#402), com as capturas em CAPTURAS_402
   c3: (c, F) => F.aC3(c.navegador, c.url, c.db, c.api, c.chamadasAoTrello),
   // o card aberto (#160) e o vídeo dele

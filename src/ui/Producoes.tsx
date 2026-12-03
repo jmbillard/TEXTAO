@@ -1,14 +1,14 @@
 import { artesNaClaquete } from '../modelo/pauta';
 import { createContext, Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as PointerDoReact, type ReactNode } from 'react';
 import { apelidoDaProducao, useApelidos } from '../dados/apelidos';
-import { blocosRecolhidos, campanhaDoFiltro, filtrosDasProducoes, lembrarFiltroDaCampanha, lembrarFiltrosDasProducoes, lembrarVisaoDasProducoes, visaoDasProducoes, lerCampanhas, lerProducaoAberta, type ProducaoAberta as ProducaoLida, desfazerEtapaDaProducao, lembrarOrdemDasPracas, lembrarRecolhidos, diasLembrados, lembrarOsDias, tamanhosDasColunas, lembrarOsTamanhos, lerProducoesPorPraca, mudarEtapaDaProducao, mudarDesignerDaProducao, ordemDasPracas, armazenamento, lerPautaDaEdicao, minhasPracasNoPapel, mudarEdicaoDaClaquete, pode, desfazerOPedido, lerORascunhoDoPedido, guardarORascunhoDoPedido, type RascunhoDoPedidoLido } from '../dados/armazenamento';
+import { blocosRecolhidos, campanhaDoFiltro, filtrosDasProducoes, lembrarFiltroDaCampanha, lembrarFiltrosDasProducoes, lembrarVisaoDasProducoes, visaoDasProducoes, lerCampanhas, lerProducaoAberta, type ProducaoAberta as ProducaoLida, desfazerEtapaDaProducao, lembrarOrdemDasPracas, lembrarRecolhidos, diasLembrados, lembrarOsDias, tamanhosDasPracas, lembrarOsTamanhos, lerProducoesPorPraca, mudarEtapaDaProducao, mudarDesignerDaProducao, ordemDasPracas, armazenamento, lerPautaDaEdicao, minhasPracasNoPapel, mudarEdicaoDaClaquete, pode, desfazerOPedido, lerORascunhoDoPedido, guardarORascunhoDoPedido, type RascunhoDoPedidoLido } from '../dados/armazenamento';
 import { podeMexerNaArte } from '../modelo/papeis';
 import { EDICAO_DA_COLUNA, contaDasMinhas, semanasDaEdicao, soAsMinhas, telaDaEdicao } from '../modelo/producoesDaEdicao';
 import { pracasRegistradas } from '../modelo/pracas';
 import type { LinhaDaPauta } from '../modelo/pauta';
 import type { EscalaNaPauta } from '../modelo/escalaNaPauta';
 import { ClaqueteAberta, versoesDaClaqueteNaPauta, type ClaqueteNaTela } from './pecasDaPauta';
-import { ARRASTA_PARA, BOTOES_DO_CARD, COLUNAS_DO_BLOCO, NOME_DO_TAMANHO, PRACAS_ABERTAS_NO_CELULAR, ROTULO_DA_COLUNA, TAMANHOS_DE_INICIO, larguraDasColunas, larguraDaPraca, girarOTamanho, proximoTamanho, abertasComOsMeus, abertasNoComeco, quantasCabem, abrirAPraca, blocoDoCard, blocoVazio, comOCard, semOsApagados, siglaDoBloco, diasDaColuna, diaRecolhido, lembrarODia, SECAO_EM_APROVACAO, naFrente, naOrdem, naOrdemDaPilha, ordemComAsAbertas, nomeDoFiltro, soDaCampanha, type CardDaProducao, type BlocoDaPraca, type ColunaDoBloco, type TamanhoDoCard, type TamanhosDasColunas, type TelaDeProducoes } from '../modelo/producoesPorPraca';
+import { ARRASTA_PARA, BOTOES_DO_CARD, COLUNAS_DO_BLOCO, NOME_DO_TAMANHO, PRACAS_ABERTAS_NO_CELULAR, ROTULO_DA_COLUNA, TAMANHOS_DE_INICIO, larguraDasColunas, larguraDaPraca, girarNaPraca, tamanhosDaPraca, proximoTamanho, abertasComOsMeus, abertasNoComeco, quantasCabem, abrirAPraca, blocoDoCard, blocoVazio, comOCard, semOsApagados, siglaDoBloco, diasDaColuna, diaRecolhido, lembrarODia, SECAO_EM_APROVACAO, naFrente, naOrdem, naOrdemDaPilha, ordemComAsAbertas, nomeDoFiltro, soDaCampanha, type CardDaProducao, type BlocoDaPraca, type ColunaDoBloco, type TamanhoDoCard, type TamanhosDasColunas, type TamanhosDasPracas, type TelaDeProducoes } from '../modelo/producoesPorPraca';
 import { criarMudancasNaHora } from '../modelo/mudancasNaHora';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { contaDasPrioridades, contasDosFiltros, filtrosQueEscondemTudo, fraseDoFiltroQueEsconde, soAsPrioridadesDaTela, soComOsFiltros, type FiltrosDasProducoes } from '../modelo/filmesEVts';
@@ -115,7 +115,9 @@ import { CASCATA_MS } from './cena';
    no Entregue fica sempre numa linha, também com a coluna grande.
    #440: o botão gira os três tamanhos de card da coluna, compacto → médio → completo (a Entrada começa no médio, a
    Produzindo no completo e a Entregue no compacto); o compacto é o de uma linha, o médio não tem a lista das artes e o
-   completo tem. Em todos, a atração logo embaixo do título; o título só quebra quando não cabe. */
+   completo tem. Em todos, a atração logo embaixo do título; o título só quebra quando não cabe.
+   #457: o tamanho é por praça: o botão muda a coluna só daquela praça, e cada praça fica lembrada (as que a pessoa não
+   escolheu começam no tamanho que valia para todas antes). */
 
 /** As opções dos dois seletores (#239), independentes: a visualização e o agrupamento. A que não está escolhida mostra
     só o ícone. */
@@ -687,8 +689,8 @@ interface DoBloco {
   /** as divisórias por dia (#284): a recolhida e o clique que recolhe ou abre */
   diaRecolhido: (k: ColunaDoBloco, dia: string | null) => boolean;
   alternarDia: (k: ColunaDoBloco, dia: string | null) => void;
-  /** #440: o tamanho dos cards de cada coluna (o mesmo em todas as praças) e o botão que gira o de uma; sem ele (o
-      celular), sem o botão */
+  /** #440: o tamanho dos cards de cada coluna (#457: o desta praça) e o botão que gira o de uma, só nesta praça; sem ele
+      (o celular), sem o botão */
   tamanhos: TamanhosDasColunas;
   girarTamanho: ((k: ColunaDoBloco) => void) | null;
 }
@@ -847,7 +849,7 @@ function BlocoAberto({ b, hoje, acoes, solta, bloco, pedir }: PropsDoBloco) {
                   {bloco.tamanhos[k] === 'compacto' ? '+' : '+ pedido'}
                 </BotaoDeIncluir>
               )}
-              {/* #440: o tamanho dos cards da coluna, que gira, em todas as praças (só o ícone; o nome no title e no aria-label) */}
+              {/* #440: o tamanho dos cards da coluna, que gira (#457: só nesta praça; só o ícone, o nome no title e no aria-label) */}
               {bloco.girarTamanho && !finas.includes(k) && <BotaoDoTamanho k={k} tamanho={bloco.tamanhos[k]} girar={bloco.girarTamanho} />}
             </h3>
             {/* as divisórias por dia (#159; #284: em todas as colunas, recolhíveis): na Entrada, o dia em que entrou; em
@@ -866,7 +868,7 @@ const ICONE_DO_TAMANHO = { compacto: 'tamanho-compacto', medio: 'tamanho-medio',
 
 /** O botão do tamanho dos cards da coluna (#440; antes, o grande e compacto do #412), no canto direito do topo dela: só
     o ícone do tamanho de agora, com o nome no title e no aria-label ("Cards da Entrada: médios. Passar para
-    completos"). Cada clique gira compacto → médio → completo, na coluna em todas as praças. */
+    completos"). Cada clique gira compacto → médio → completo, na coluna só desta praça (#457). */
 function BotaoDoTamanho({ k, tamanho, girar }: { k: ColunaDoBloco; tamanho: TamanhoDoCard; girar: (k: ColunaDoBloco) => void }) {
   const nome = `Cards da ${ROTULO_DA_COLUNA[k]}: ${NOME_DO_TAMANHO[tamanho]}. Passar para ${NOME_DO_TAMANHO[proximoTamanho(tamanho)]}`;
   return (
@@ -1152,8 +1154,8 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   const [gruposRecolhidos, setGruposRecolhidos] = useState<ReadonlySet<string>>(() => new Set(recolhidosLembrados));
   // as divisórias por dia recolhidas ou abertas pela pessoa (#284), lembradas por pessoa
   const [diasEscolhidos, setDiasEscolhidos] = useState<Readonly<Record<string, boolean>>>(diasLembrados);
-  // #440: o tamanho dos cards de cada coluna (o mesmo em todas as praças), lembrado por pessoa
-  const [tamanhosLembrados, setTamanhos] = useState<TamanhosDasColunas>(tamanhosDasColunas);
+  // #440: o tamanho dos cards de cada coluna, lembrado por pessoa; #457: por praça (as outras no tamanho inicial)
+  const [tamanhosLembrados, setTamanhos] = useState<TamanhosDasPracas>(tamanhosDasPracas);
   const [entreguesAbertos, setEntreguesAbertos] = useState<ReadonlySet<string>>(new Set());
   const alternarNo = (set: (f: (s: ReadonlySet<string>) => ReadonlySet<string>) => void) => (chave: string) =>
     set((s) => {
@@ -1445,11 +1447,12 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
     setDiasEscolhidos(n);
     void lembrarOsDias(n);
   };
-  /** #440: o tamanho dos cards de cada coluna na tela (no celular, como antes: os de início, sem o botão) e o girar,
-      que vale na hora em todas as praças e o servidor guarda para a pessoa. */
-  const tamanhos: TamanhosDasColunas = noCelular ? TAMANHOS_DE_INICIO : tamanhosLembrados;
-  const girarTamanho = (k: ColunaDoBloco) => {
-    const n = girarOTamanho(tamanhosLembrados, k);
+  /** #440: o tamanho dos cards de cada coluna de um bloco na tela (no celular, como antes: os de início, sem o botão) e o
+      girar, que vale na hora e o servidor guarda para a pessoa. #457: por praça (nos outros agrupamentos, por bloco):
+      girar numa praça não mexe nas outras. */
+  const tamanhosDoBloco = (praca: string): TamanhosDasColunas => (noCelular ? TAMANHOS_DE_INICIO : tamanhosDaPraca(tamanhosLembrados, praca));
+  const girarTamanho = (praca: string, k: ColunaDoBloco) => {
+    const n = girarNaPraca(tamanhosLembrados, praca, k);
     setTamanhos(n);
     void lembrarOsTamanhos(n);
   };
@@ -1462,7 +1465,8 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   // a rolagem da área (#167): o cabeçalho da coluna baixa e a fenda aparece sobre o que rolou
   useRolagemDosBlocos(area);
   // #452: a troca do tamanho dos cards de uma coluna desliza numa só transição (as larguras, no CSS; os cards, aqui)
-  useTrocaDeTamanho(area, tamanhos);
+  // (a chave de cada coluna é "praça/coluna": a troca sabe qual coluna de qual praça mudou)
+  useTrocaDeTamanho(area, Object.fromEntries(blocos.flatMap((b) => COLUNAS_DO_BLOCO.map((k) => [`${b.praca}/${k}`, tamanhosDoBloco(b.praca)[k]]))));
   // o deslize (#159): a praça que muda de lugar, e o card que muda de coluna (e os vizinhos que abrem o espaço)
   // #284: também a praça que abre (da pilha para a frente das abertas) e a que fecha (de volta ao lugar dela na pilha)
   useDeslize(area, '.prod-bloco:not(.levantado)', 'data-praca', `${pilha.map((b) => b.praca).join('\n')}|${blocosAbertos.map((b) => b.praca).join('\n')}`);
@@ -1587,8 +1591,8 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
         vazio: blocoVazio(b),
         diaRecolhido: (k, dia) => recolhidoNoDia(b.praca, k, dia),
         alternarDia: (k, dia) => alternarDia(b.praca, k, dia),
-        tamanhos,
-        girarTamanho: noCelular ? null : girarTamanho,
+        tamanhos: tamanhosDoBloco(b.praca),
+        girarTamanho: noCelular ? null : (k) => girarTamanho(b.praca, k),
       }}
     />
   );
@@ -1741,7 +1745,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
               // #239: o mínimo de cada bloco aberto vem das colunas dele (as largas e as finas); passou da largura, a área rola.
               // #284: as recolhidas numa coluna só, à esquerda
               // #317: com os filtros escondendo tudo, o aviso ocupa o lugar das abertas, ao lado da pilha
-              style={{ gridTemplateColumns: [...(pilha.length ? ['var(--bloco-recolhido)'] : []), ...blocosAbertos.map((b) => larguraDaPraca(colunasFinas(b, solta), tamanhos)), ...(avisoDosFiltros ? ['minmax(0, 1fr)'] : [])].join(' ') }}
+              style={{ gridTemplateColumns: [...(pilha.length ? ['var(--bloco-recolhido)'] : []), ...blocosAbertos.map((b) => larguraDaPraca(colunasFinas(b, solta), tamanhosDoBloco(b.praca))), ...(avisoDosFiltros ? ['minmax(0, 1fr)'] : [])].join(' ') }}
             >
               {pilha.length > 0 && (
                 <div className="prod-pilha" aria-label="As praças recolhidas">

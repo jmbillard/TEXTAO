@@ -279,8 +279,8 @@ export type TamanhosDasColunas = Readonly<Record<ColunaDoBloco, TamanhoDoCard>>;
 /** O nome do tamanho, para o botão dizer. */
 export const NOME_DO_TAMANHO: Record<TamanhoDoCard, string> = { compacto: 'compacto', medio: 'médio', completo: 'completo' };
 
-/** A chave das preferências da pessoa com o tamanho dos cards de cada coluna ({ entrada: 'medio', … }); vale para
-    todas as praças de uma vez. */
+/** A chave das preferências da pessoa com o tamanho dos cards de cada coluna ({ entrada: 'medio', … }), de antes do
+    #457, quando valia para todas as praças de uma vez. Hoje só se lê: é o tamanho inicial de toda praça sem escolha. */
 export const CHAVE_DOS_TAMANHOS = 'producoes.tamanhos';
 /** Sem escolha, cada coluna no tamanho que tinha antes do botão: a Entrada no médio, a Produzindo no completo e a
     Entregue no compacto. */
@@ -333,6 +333,49 @@ export const tamanhosDe = (preferencias: Record<string, unknown> | undefined): T
   const antigas = preferencias?.[CHAVE_DAS_COMPACTAS];
   return ehListaDeColunas(antigas) ? daEscolhaAntiga(antigas) : TAMANHOS_DE_INICIO;
 };
+
+/* ---------- o tamanho por praça (#457) ---------- */
+
+/** A chave das preferências da pessoa com o tamanho dos cards de cada coluna, por praça ({ SP: { entrada: 'medio', … } }):
+    só as praças em que ela girou algum botão; as outras ficam no tamanho inicial (o global de antes, `tamanhosDe`). Nos
+    outros agrupamentos (por designer, por atração), a chave é a do bloco, como nas divisórias por dia. */
+export const CHAVE_DOS_TAMANHOS_POR_PRACA = 'producoes.tamanhosPorPraca';
+
+/** Os tamanhos da pessoa em todas as praças: o inicial (de quem não escolheu) e as escolhas de cada praça. */
+export interface TamanhosDasPracas {
+  readonly inicio: TamanhosDasColunas;
+  readonly pracas: Readonly<Record<string, TamanhosDasColunas>>;
+}
+
+const ehTamanhosPorPraca = (valor: unknown): valor is Record<string, Partial<Record<ColunaDoBloco, TamanhoDoCard>>> =>
+  !!valor &&
+  typeof valor === 'object' &&
+  !Array.isArray(valor) &&
+  Object.keys(valor).length <= SIGLAS_NO_MAXIMO &&
+  Object.entries(valor).every(([praca, t]) => praca.length <= SIGLA_NO_MAXIMO && ehTamanhos(t));
+
+/** A recusa dos tamanhos por praça: '' quando vale (o mapa das praças, cada uma com o tamanho das colunas que diz). */
+export const recusaDosTamanhosPorPraca = (valor: unknown): string =>
+  ehTamanhosPorPraca(valor) ? '' : 'Tamanhos dos cards por praça inválidos: mande, para cada praça, o tamanho (compacto, medio, completo) de cada coluna (entrada, produzindo, entregue).';
+
+/** Os tamanhos da pessoa por praça: o inicial é o guardado de antes (o global, ou as compactas do #412, ou os de início);
+    cada praça escolhida vale por cima dele (a coluna que ela não diz fica no inicial). A lembrada que não vale conta como
+    nenhuma escolha. */
+export const tamanhosDasPracasDe = (preferencias: Record<string, unknown> | undefined): TamanhosDasPracas => {
+  const inicio = tamanhosDe(preferencias);
+  const lembrados = preferencias?.[CHAVE_DOS_TAMANHOS_POR_PRACA];
+  const pracas = ehTamanhosPorPraca(lembrados) ? Object.fromEntries(Object.entries(lembrados).map(([praca, t]) => [praca, { ...inicio, ...t }])) : {};
+  return { inicio, pracas };
+};
+
+/** O tamanho dos cards de cada coluna de uma praça. */
+export const tamanhosDaPraca = (t: TamanhosDasPracas, praca: string): TamanhosDasColunas => t.pracas[praca] ?? t.inicio;
+
+/** A coluna de uma praça girada para o próximo tamanho; as outras colunas e as outras praças ficam. */
+export const girarNaPraca = (t: TamanhosDasPracas, praca: string, k: ColunaDoBloco): TamanhosDasPracas => ({
+  ...t,
+  pracas: { ...t.pracas, [praca]: girarOTamanho(tamanhosDaPraca(t, praca), k) },
+});
 
 /** O tamanho que vem depois, no giro do botão: compacto → médio → completo → compacto. */
 export const proximoTamanho = (t: TamanhoDoCard): TamanhoDoCard => TAMANHOS_DO_CARD[(TAMANHOS_DO_CARD.indexOf(t) + 1) % TAMANHOS_DO_CARD.length];

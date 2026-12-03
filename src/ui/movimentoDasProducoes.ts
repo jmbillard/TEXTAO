@@ -241,6 +241,9 @@ export function useReordenar(area: RefObject<HTMLElement | null>, ordem: readonl
   return { levantada, iniciar };
 }
 
+/** A chave da coluna do Kanban na troca de tamanho (#457): "praça/coluna" (a praça é a do bloco dela). */
+const chaveDaColuna = (coluna: HTMLElement | null | undefined) => `${coluna?.closest<HTMLElement>('.prod-bloco')?.dataset.praca ?? ''}/${coluna?.dataset.coluna ?? ''}`;
+
 /**
  * A troca do tamanho dos cards de uma coluna (#440, #452): uma só transição, na mesma duração do deslize. A largura das
  * colunas desliza pelo CSS (a lista das larguras e o mínimo do bloco, com `data-troca` na área enquanto dura); aqui, os
@@ -248,7 +251,9 @@ export function useReordenar(area: RefObject<HTMLElement | null>, ordem: readonl
  * novo, e todos deslizam da posição de antes (FLIP) para a nova, sem a vizinha balançar. A rolagem fica presa ao card que
  * estava à vista (o da coluna que mudou, quando há): a posição dele não se mexe na tela, no instante da troca nem nos
  * quadros em que as larguras ainda reacomodam o texto. Com prefers-reduced-motion, a troca é direta.
- * @param tamanhos o tamanho de cada coluna (a chave da troca)
+ * #457: o tamanho é por praça; a chave de cada coluna é "praça/coluna" (`chaveDaColuna`). Só conta como troca a coluna
+ * que já estava na tela e mudou de tamanho: a praça que chega (abriu, a leitura trouxe) não dispara a transição.
+ * @param tamanhos o tamanho de cada coluna, pela chave "praça/coluna" (a chave da troca)
  */
 export function useTrocaDeTamanho(area: RefObject<HTMLElement | null>, tamanhos: Readonly<Record<string, string>>) {
   const chave = JSON.stringify(tamanhos);
@@ -271,14 +276,15 @@ export function useTrocaDeTamanho(area: RefObject<HTMLElement | null>, tamanhos:
       const r = c.getBoundingClientRect();
       if (r.bottom <= limite + 4) continue;
       const atual = ancoras.get(rola);
-      const daMudada = mudadas.includes(coluna?.dataset.coluna ?? '');
-      const atualDaMudada = atual && mudadas.includes(atual.card.closest<HTMLElement>('.prod-coluna')?.dataset.coluna ?? '');
+      const daMudada = mudadas.includes(chaveDaColuna(coluna));
+      const atualDaMudada = atual && mudadas.includes(chaveDaColuna(atual.card.closest<HTMLElement>('.prod-coluna')));
       if (!atual || (daMudada && !atualDaMudada)) ancoras.set(rola, { card: c, topo: r.top });
     }
     return ancoras;
   };
-  const trocou = !!ultima.current.chave && ultima.current.chave !== chave;
-  const mudadas = trocou ? Object.keys(tamanhos).filter((k) => tamanhos[k] !== ultima.current.tamanhos[k]) : [];
+  const antigos = ultima.current.tamanhos;
+  const mudadas = ultima.current.chave && ultima.current.chave !== chave ? Object.keys(tamanhos).filter((k) => k in antigos && tamanhos[k] !== antigos[k]) : [];
+  const trocou = mudadas.length > 0;
   // a foto de antes, na renderização, antes de o React mexer na tela
   const antes = (() => {
     const el = area.current;

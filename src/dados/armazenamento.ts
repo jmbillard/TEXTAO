@@ -1182,12 +1182,13 @@ export const diasLembrados = (): Record<string, boolean> => diasDe(preferencias(
 /** A pessoa recolheu ou abriu uma divisória: como os recolhidos, vale na hora e o servidor guarda, por pessoa. */
 export const lembrarOsDias = (dias: Readonly<Record<string, boolean>>): Promise<boolean> => guardarPreferencia(CHAVE_DOS_DIAS, { ...dias });
 
-/** O tamanho dos cards de cada coluna do Kanban das Produções (#440); sem escolha, a Entrada no médio, a Produzindo no
-    completo e a Entregue no compacto (a escolha antiga das compactas, #412, convertida). */
-export const tamanhosDasColunas = (): TamanhosDasColunas => tamanhosDe(preferencias());
+/** O tamanho dos cards de cada coluna do Kanban das Produções, por praça (#457): as praças que a pessoa escolheu e o
+    tamanho inicial das outras (o que estava guardado antes, para todas; sem ele, a Entrada no médio, a Produzindo no
+    completo e a Entregue no compacto). */
+export const tamanhosDasPracas = (): TamanhosDasPracas => tamanhosDasPracasDe(preferencias());
 
-/** A pessoa girou o tamanho dos cards de uma coluna: vale na hora, em todas as praças, e o servidor guarda, por pessoa. */
-export const lembrarOsTamanhos = (tamanhos: TamanhosDasColunas): Promise<boolean> => guardarPreferencia(CHAVE_DOS_TAMANHOS, { ...tamanhos });
+/** A pessoa girou o tamanho dos cards de uma coluna de uma praça: vale na hora, só nela, e o servidor guarda, por pessoa. */
+export const lembrarOsTamanhos = (tamanhos: TamanhosDasPracas): Promise<boolean> => guardarPreferencia(CHAVE_DOS_TAMANHOS_POR_PRACA, { ...tamanhos.pracas });
 
 /** A campanha que filtra a tela de produções (#179); sem escolha, nenhuma. */
 export const campanhaDoFiltro = (): CampanhaDoCard | null => filtroDe(preferencias());
@@ -1581,7 +1582,7 @@ import type { DeOndeRepetir } from '../modelo/repetir';
 import type { HorarioDoCartao } from '../modelo/horariosDoCartao';
 import type { Ilha } from '../modelo/ilhas';
 import type { AplicacaoDaCorrecao, Desfeitas, GrupoDaPauta, JuncaoDeAtracoes, PaginaDaCorrecao, PaginaDasAtracoes, PaginaDoRegistro } from '../modelo/correcaoDeGrafia';
-import { CHAVE_DA_ORDEM, CHAVE_DOS_TAMANHOS, CHAVE_DO_FILTRO, CHAVE_DOS_DIAS, CHAVE_DOS_RECOLHIDOS, tamanhosDe, diasDe, filtroDe, ordemDe, recolhidosDe, type TamanhosDasColunas, type CardDaProducao, type TelaDeProducoes } from '../modelo/producoesPorPraca';
+import { CHAVE_DA_ORDEM, CHAVE_DOS_TAMANHOS_POR_PRACA, CHAVE_DO_FILTRO, CHAVE_DOS_DIAS, CHAVE_DOS_RECOLHIDOS, tamanhosDasPracasDe, diasDe, filtroDe, ordemDe, recolhidosDe, type TamanhosDasPracas, type CardDaProducao, type TelaDeProducoes } from '../modelo/producoesPorPraca';
 import type { CampanhaDoCard, CampanhaNaLista, ContagensDaCampanha } from '../modelo/campanhas';
 import { CHAVE_DOS_FILTROS, filtrosDe, type FiltrosDasProducoes } from '../modelo/filmesEVts';
 import { CHAVE_DA_VISAO, visaoDe, type EscolhaDaVisao } from '../modelo/visoesDasProducoes';

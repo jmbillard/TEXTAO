@@ -808,7 +808,8 @@ async function conferirOCard({ p, painel, nome, funcao, estado, celular }) {
 const passos = [
   ['oCardAberto', (c) => oCardAberto(c.navegador, c.url, c.chamadasAoTrello, c.db)],
   ['filmarOCardAberto', (c) => filmarOCardAberto(c.navegador, c.url, c.db)],
-  ['aRevisaoInformativa', (c) => aRevisaoInformativa(c.navegador, c.url, c.db, c.api, c.chamadasAoTrello)],
+  // #457: com o `itensDe`, também o checklist e o texto (oChecklistEOTexto), não só no SO=revisao
+  ['aRevisaoInformativa', (c) => aRevisaoInformativa(c.navegador, c.url, c.db, c.api, c.chamadasAoTrello, c.itensDe)],
 ];
 
 module.exports = { passos, funcoes: { passaPelaVaga, oCardAberto, filmarOCardAberto, aRevisaoInformativa, oChecklistEOTexto, oJogoDeFotos, asColunasDasArtes, conferirOCard } };

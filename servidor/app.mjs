@@ -126,7 +126,7 @@ import { DIAS_DOS_PROXIMOS, alteracoesParaORedator, ausenciasQueChegaram, blocos
 import { producaoDaLinha as producaoDaClaqueteDaPauta } from '../src/modelo/producoesDaEdicao.ts';
 import { DIAS_DOS_AVISOS, alteracoesParaAvisar, avisosDoHoje } from '../src/modelo/avisosDoHoje.ts';
 import { CHAVE_DOS_DIAS_DA_AGENDA, recusaDosDiasDaAgenda } from '../src/modelo/agendaNaSanfona.ts';
-import { CHAVE_DA_ORDEM, CHAVE_DAS_COMPACTAS, CHAVE_DOS_TAMANHOS, CHAVE_DO_FILTRO, CHAVE_DOS_DIAS, CHAVE_DOS_RECOLHIDOS, DIAS_DO_ENTREGUE, blocosDasProducoes, diaDoPrazo, recusaDaOrdem, recusaDasCompactas, recusaDosTamanhos, recusaDoFiltro, recusaDosDias, recusaDosRecolhidos } from '../src/modelo/producoesPorPraca.ts';
+import { CHAVE_DA_ORDEM, CHAVE_DAS_COMPACTAS, CHAVE_DOS_TAMANHOS, CHAVE_DOS_TAMANHOS_POR_PRACA, CHAVE_DO_FILTRO, CHAVE_DOS_DIAS, CHAVE_DOS_RECOLHIDOS, DIAS_DO_ENTREGUE, blocosDasProducoes, diaDoPrazo, recusaDaOrdem, recusaDasCompactas, recusaDosTamanhos, recusaDosTamanhosPorPraca, recusaDoFiltro, recusaDosDias, recusaDosRecolhidos } from '../src/modelo/producoesPorPraca.ts';
 import { SEM_LIGACAO, criarEtapaDaProducao } from './etapa-da-producao.mjs';
 import { NOME_DA_ARTE, criarCardDaProducao } from './card-da-producao.mjs';
 import { chaveDoRascunho, criarPedidoAvulso } from './pedido-avulso.mjs';
@@ -6362,9 +6362,17 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
           continue;
         }
         if (chave === CHAVE_DOS_TAMANHOS) {
-          // o tamanho dos cards de cada coluna do Kanban das Produções (#440), de todo mundo:
+          // o tamanho dos cards de cada coluna do Kanban das Produções (#440), de antes do #457 (em todas as praças): a tela
+          // de agora só o lê, como o inicial de cada praça; a aba aberta antes da troca ainda o manda
           // { 'producoes.tamanhos': { entrada: 'medio', produzindo: 'completo', entregue: 'compacto' } }
           const recusa = recusaDosTamanhos(valor);
+          if (recusa) return json(res, 400, { erro: recusa });
+          continue;
+        }
+        if (chave === CHAVE_DOS_TAMANHOS_POR_PRACA) {
+          // o tamanho dos cards de cada coluna, por praça (#457), de todo mundo:
+          // { 'producoes.tamanhosPorPraca': { SP: { entrada: 'medio', produzindo: 'completo', entregue: 'compacto' } } }
+          const recusa = recusaDosTamanhosPorPraca(valor);
           if (recusa) return json(res, 400, { erro: recusa });
           continue;
         }

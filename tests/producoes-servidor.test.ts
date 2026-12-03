@@ -1136,6 +1136,33 @@ describe('a tela de produções: os tamanhos dos cards, lembrados por pessoa', (
   });
 });
 
+/* Os tamanhos dos cards por praça (#457): o botão de uma coluna gira o tamanho só naquela praça; fica nas preferências
+   da pessoa, com a chave `producoes.tamanhosPorPraca` (as praças escolhidas, cada uma com o tamanho de cada coluna). */
+describe('a tela de produções: os tamanhos dos cards por praça, lembrados por pessoa', () => {
+  const CHAVE = 'producoes.tamanhosPorPraca';
+  type Servidor = Awaited<ReturnType<typeof comServidor>>;
+  const lembradas = async (s: Servidor, quem: 'ana' | 'chefe') => ((await (await s[quem]('/api/eu')).json()) as { preferencias: Record<string, unknown> }).preferencias;
+  const guardar = (s: Servidor, quem: 'ana' | 'chefe', corpo: unknown) => s[quem]('/api/eu/preferencias', { method: 'PUT', body: JSON.stringify(corpo) });
+
+  it('grava e lê os tamanhos de cada praça, de cada pessoa', async () => {
+    const s = await comServidor();
+    const tamanhos = { SP: { entrada: 'completo', produzindo: 'compacto', entregue: 'medio' }, G5: { entrada: 'compacto', produzindo: 'completo', entregue: 'compacto' } };
+    expect((await guardar(s, 'ana', { [CHAVE]: tamanhos })).status).toBe(200);
+    expect(await lembradas(s, 'ana')).toMatchObject({ [CHAVE]: tamanhos });
+    expect(await lembradas(s, 'chefe')).not.toHaveProperty(CHAVE);
+  });
+
+  it('recusa o que não é o mapa das praças com o tamanho de cada coluna', async () => {
+    const s = await comServidor();
+    for (const valor of ['medio', null, ['medio'], { SP: 'medio' }, { SP: { saida: 'medio' } }, { SP: { entrada: 'grande' } }]) {
+      const r = await guardar(s, 'ana', { [CHAVE]: valor });
+      expect(r.status).toBe(400);
+      expect((await r.json()).erro).toMatch(/^Tamanhos dos cards por praça inválidos/);
+    }
+    expect(await lembradas(s, 'ana')).not.toHaveProperty(CHAVE);
+  });
+});
+
 /* O filtro por campanha (#179): a campanha que filtra a tela de produções fica nas preferências da pessoa, com a chave
    `producoes.campanha` ({ id, nome }; null tira), como os recolhidos e a ordem. */
 describe('a tela de produções: o filtro por campanha, lembrado por pessoa', () => {

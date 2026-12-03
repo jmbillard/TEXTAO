@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LARGURA_DO_TAMANHO, larguraDasColunas, larguraDaPraca, CHAVE_DAS_COMPACTAS, CHAVE_DOS_TAMANHOS, PRACAS_ABERTAS_NO_CELULAR, TAMANHOS_DE_INICIO, girarOTamanho, proximoTamanho, recusaDasCompactas, recusaDosTamanhos, tamanhosDe, CHAVE_DO_FILTRO, COLUNAS_DO_BLOCO, blocoVazio, chaveDoDia, diaRecolhido, diasDaColuna, diasDe, lembrarODia, naFrente, naOrdemDaPilha, ordemComAsAbertas, recusaDosDias, abertasComOsMeus, abertasNoComeco, quantasCabem, abrirAPraca, diasDoEntregue, filtroDe, moverAPraca, naOrdem, nomeDoFiltro, ordemDe, recusaDoFiltro, soDaCampanha, type CardDaProducao } from '../src/modelo/producoesPorPraca.ts';
+import { CHAVE_DOS_TAMANHOS_POR_PRACA, tamanhosDasPracasDe, tamanhosDaPraca, girarNaPraca, recusaDosTamanhosPorPraca, LARGURA_DO_TAMANHO, larguraDasColunas, larguraDaPraca, CHAVE_DAS_COMPACTAS, CHAVE_DOS_TAMANHOS, PRACAS_ABERTAS_NO_CELULAR, TAMANHOS_DE_INICIO, girarOTamanho, proximoTamanho, recusaDasCompactas, recusaDosTamanhos, tamanhosDe, CHAVE_DO_FILTRO, COLUNAS_DO_BLOCO, blocoVazio, chaveDoDia, diaRecolhido, diasDaColuna, diasDe, lembrarODia, naFrente, naOrdemDaPilha, ordemComAsAbertas, recusaDosDias, abertasComOsMeus, abertasNoComeco, quantasCabem, abrirAPraca, diasDoEntregue, filtroDe, moverAPraca, naOrdem, nomeDoFiltro, ordemDe, recusaDoFiltro, soDaCampanha, type CardDaProducao } from '../src/modelo/producoesPorPraca.ts';
 
 /* A tela de produções (#159): as praças abertas (#412: todas no computador; no celular, no máximo 3), a ordem das praças
    arrumada arrastando, as colunas compactas e o Entregue com as divisórias por dia. A regra é pura; a tela só desenha. */
@@ -157,6 +157,47 @@ describe('os três tamanhos de card de cada coluna (#440; antes, grande e compac
     expect(recusaDasCompactas([])).toBe('');
     expect(recusaDasCompactas([...COLUNAS_DO_BLOCO])).toBe('');
     for (const ruim of [null, 'entregue', ['saida'], ['entregue', 'entregue'], [1]]) expect(recusaDasCompactas(ruim)).not.toBe('');
+  });
+});
+
+describe('o tamanho dos cards é por praça (#457; antes, o mesmo em todas, #440)', () => {
+  const GLOBAL = { entrada: 'compacto', produzindo: 'medio', entregue: 'completo' } as const;
+
+  it('sem escolha da praça, ela começa no tamanho guardado de antes (o global); sem ele, nos de início', () => {
+    const t = tamanhosDasPracasDe({ [CHAVE_DOS_TAMANHOS]: GLOBAL });
+    expect(tamanhosDaPraca(t, 'G5')).toEqual(GLOBAL);
+    expect(tamanhosDaPraca(t, 'SP')).toEqual(GLOBAL);
+    expect(tamanhosDaPraca(tamanhosDasPracasDe({}), 'RJ')).toEqual({ entrada: 'medio', produzindo: 'completo', entregue: 'compacto' });
+    // a escolha antiga das compactas (#412) também vira o tamanho inicial de todas
+    expect(tamanhosDaPraca(tamanhosDasPracasDe({ [CHAVE_DAS_COMPACTAS]: ['produzindo'] }), 'SP')).toEqual({ entrada: 'medio', produzindo: 'compacto', entregue: 'medio' });
+  });
+
+  it('a escolha de uma praça vale só nela; a coluna que ela não diz fica no inicial', () => {
+    const t = tamanhosDasPracasDe({ [CHAVE_DOS_TAMANHOS]: GLOBAL, [CHAVE_DOS_TAMANHOS_POR_PRACA]: { SP: { entrada: 'completo' }, RJ: { entrada: 'medio', produzindo: 'compacto', entregue: 'medio' } } });
+    expect(tamanhosDaPraca(t, 'SP')).toEqual({ entrada: 'completo', produzindo: 'medio', entregue: 'completo' });
+    expect(tamanhosDaPraca(t, 'RJ')).toEqual({ entrada: 'medio', produzindo: 'compacto', entregue: 'medio' });
+    expect(tamanhosDaPraca(t, 'G5')).toEqual(GLOBAL);
+  });
+
+  it('a lembrada que não vale conta como nenhuma escolha por praça', () => {
+    for (const ruim of ['SP', [], { SP: { entrada: 'grande' } }, { SP: 'medio' }]) expect(tamanhosDaPraca(tamanhosDasPracasDe({ [CHAVE_DOS_TAMANHOS]: GLOBAL, [CHAVE_DOS_TAMANHOS_POR_PRACA]: ruim }), 'SP')).toEqual(GLOBAL);
+  });
+
+  it('girar a coluna de uma praça muda só aquela coluna daquela praça', () => {
+    const t = tamanhosDasPracasDe({ [CHAVE_DOS_TAMANHOS]: GLOBAL });
+    const n = girarNaPraca(t, 'SP', 'entrada');
+    expect(tamanhosDaPraca(n, 'SP')).toEqual({ entrada: 'medio', produzindo: 'medio', entregue: 'completo' });
+    expect(tamanhosDaPraca(n, 'G5')).toEqual(GLOBAL);
+    expect(tamanhosDaPraca(n, 'RJ')).toEqual(GLOBAL);
+    // o que se guarda: só as praças escolhidas, cada uma com as três colunas
+    expect(n.pracas).toEqual({ SP: { entrada: 'medio', produzindo: 'medio', entregue: 'completo' } });
+    expect(tamanhosDaPraca(girarNaPraca(n, 'SP', 'entrada'), 'SP').entrada).toBe('completo');
+  });
+
+  it('a recusa: o mapa das praças, cada uma com os tamanhos das colunas', () => {
+    expect(recusaDosTamanhosPorPraca({})).toBe('');
+    expect(recusaDosTamanhosPorPraca({ SP: { entrada: 'medio' }, '': { ...TAMANHOS_DE_INICIO } })).toBe('');
+    for (const ruim of [null, 'SP', [], { SP: 'medio' }, { SP: { saida: 'medio' } }, { SP: { entrada: 'grande' } }, { ['X'.repeat(41)]: {} }]) expect(recusaDosTamanhosPorPraca(ruim)).not.toBe('');
   });
 });
 
