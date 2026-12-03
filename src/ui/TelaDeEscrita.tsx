@@ -29,6 +29,7 @@ import { Presentes } from './Filmes';
 import { useSalaAoVivo } from './salaAoVivo';
 import { EnviosDaEscrita, PainelDoEnviar } from './EnviarDaEscrita';
 import { FaixaDaAprovacao, useAprovacao } from './AprovacaoDoRoteiro';
+import { EtiquetasQueCabem } from './etiquetasQueCabem';
 import { ehReaprovacao, faltaParaMandar, motivoDaFalta, NOME_DA_APROVACAO } from '../modelo/aprovacao';
 import { pracasRegistradas, siglasDasPracas } from '../modelo/pracas';
 import type { EnvioDoEscrito, EnvioFeito } from '../dados/armazenamento';
@@ -190,6 +191,8 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
   // #433: a praça que o aprovador (sem escrever no roteiro) trocou antes de aprovar
   const pracaDoAprovador = useRef('');
   const [pracaTrocada, setPracaTrocada] = useState('');
+  // #435: o Mandar barrado pela praça que falta a deixa pedindo atenção, até ela ser escolhida
+  const [pedeAPraca, setPedeAPraca] = useState(false);
   // os comentários (#192): o pedido do botão Comentar e quantos estão abertos
   const [pedidoDeComentario, setPedidoDeComentario] = useState(0);
   /** comentar o trecho selecionado (#192): o botão Comentar, o Ctrl+Alt+M e o "Comentário sobre o texto" do /comentario */
@@ -237,6 +240,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
         ? [
             Collaboration.configure({ document: sala.doc, field: 'doc' }),
             CollaborationCursor.configure({ provider: sala.provedor, user: { name: pessoa?.nome ?? 'Alguém', email: pessoa?.email ?? '', color: corDe(pessoa?.email ?? '') } }),
+            EtiquetasQueCabem,
           ]
         : [History.configure({ depth: 500 })]),
     ],
@@ -329,7 +333,10 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
     if (falta.length) {
       avisar(motivoDaFalta(falta));
       if (falta[0] === 'titulo') titulo.current?.focus();
-      else document.querySelector<HTMLButtonElement>('.folha-escrita-praca .escolha-no-balao')?.focus();
+      else {
+        setPedeAPraca(true);
+        document.querySelector<HTMLButtonElement>('.folha-escrita-praca .escolha-no-balao')?.focus();
+      }
       return;
     }
     void aprovacao.agir('mandar').then((ok) => ok && avisar(`${tituloParaMostrar(estado.current.meta)} foi para aprovação.`));
@@ -699,8 +706,8 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
                   </span>
                 )}
               </p>
-              {/* #433: a praça, no seletor da claquete (o `SeletorDePraca`), até a aprovação */}
-              {!envio && <SeletorDePraca className="folha-escrita-praca" valor={pracaTrocada || (meta.praca ?? '')} escolher={podeMudarAPraca ? mudarPraca : undefined} travada={jaFoiAprovado ? 'fica travada depois da aprovação' : undefined} />}
+              {/* #433, #435: a praça, no dropdown padrão dela (o `SeletorDePraca`, o mesmo da claquete), até a aprovação */}
+              {!envio && <SeletorDePraca className="folha-escrita-praca" atencao={pedeAPraca} valor={pracaTrocada || (meta.praca ?? '')} escolher={podeMudarAPraca ? mudarPraca : undefined} travada={jaFoiAprovado ? 'fica travada depois da aprovação' : undefined} />}
             </div>
             {/* ver (#193, #231): um seletor só, Texto | Colunas | Folha, e o .docx à parte, igual à Folha */}
             <div className="escrita-ver" role="toolbar" aria-label="Ver o roteiro">

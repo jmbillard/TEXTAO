@@ -153,7 +153,7 @@
 .folha-escrita { --coluna-dos-comentarios: 0px; }
 @media (min-width: 1440px) {
   .pagina-escrita .folha-escrita { --coluna-dos-comentarios: 280px; }
-  .pagina-escrita .escrita, .pagina-escrita .escrita-barra { max-width: 1580px; }
-  .pagina-escrita .escrita-so-lendo { max-width: 1516px; }
+  /* (mais específica que a de escrita.css: vale em qualquer ordem dos arquivos) */
+  .pagina.pagina-escrita { --largura-da-escrita: 1580px; }
   .pagina-escrita .folha-escrita-corpo { padding-right: calc(var(--coluna-dos-comentarios) + 24px); }
 }

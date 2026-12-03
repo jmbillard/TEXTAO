@@ -653,13 +653,17 @@ function CampoSelo({ selo, semente, mudar }: { selo: string; semente: string; mu
 }
 
 /**
- * O seletor de praça (#343, #433), um só: a praça escolhida na pílula e as outras no balão (o `EscolhaNoBalao`), com as
- * praças registradas. Sem `escolher`, ou com `travada` (o porquê de ela não mudar, dito no rótulo), só mostra.
+ * O seletor de praça (#343, #433, #435), o dropdown padrão da praça, um só: a sigla escolhida no contorno fino com a
+ * setinha (sem nenhuma, "praça?") e as outras no balão (a `EscolhaNoBalao`), com as praças registradas. O desenho é da
+ * peça (`.seletor-de-praca`, em `estilos.css`); quem a usa só diz onde ela fica. Sem `escolher`, ou com `travada` (o
+ * porquê de ela não mudar, dito no rótulo), só mostra.
+ * @param atencao a praça que falta pede atenção (o fundo levemente tingido), até ser escolhida
  */
-export function SeletorDePraca({ valor, escolher, travada, className = '' }: { valor: string; escolher?: (praca: string) => void; travada?: string; className?: string }) {
+export function SeletorDePraca({ valor, escolher, travada, atencao = false, className = '' }: { valor: string; escolher?: (praca: string) => void; travada?: string; atencao?: boolean; className?: string }) {
   return (
     <EscolhaNoBalao
-      className={className}
+      className={`seletor-de-praca ${className}`.trim()}
+      dados={atencao && !valor ? { 'data-atencao': '' } : undefined}
       valor={valor}
       opcoes={siglasDasPracas(pracasRegistradas()).map((p) => ({ id: p, nome: p }))}
       escolher={(p) => escolher?.(p)}

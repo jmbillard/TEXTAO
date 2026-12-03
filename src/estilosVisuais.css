@@ -767,9 +767,7 @@
 /* a linha da ATRAÇÃO (#335): o nome, as praças, o "cadastrar" e o "qual é?" nos tokens, legíveis sobre o cartão */
 :root[data-estilo='careta'] .claquete .escolha-nome-valor { color: var(--tinta); }
 :root[data-estilo='careta'] .claquete .escolha-nome-valor:is(:hover, [aria-expanded='true']) { border-bottom-color: var(--regua-forte); }
-:root[data-estilo='careta'] .claquete .praca-c .escolha-no-balao { color: var(--tinta); border-color: var(--regua-forte); }
-:root[data-estilo='careta'] .claquete .praca-c .escolha-no-balao svg { color: var(--tinta3); }
-:root[data-estilo='careta'] .claquete .praca-c .escolha-no-balao:hover:not(:disabled), :root[data-estilo='careta'] .claquete .praca-c .escolha-no-balao[aria-expanded='true'] { background: var(--neutro); border-color: var(--tinta3); }
+:root[data-estilo='careta'] .claquete .praca-c { --praca-tinta: var(--tinta); --praca-borda: var(--regua-forte); --praca-seta: var(--tinta3); --praca-fundo-ativo: var(--neutro); --praca-borda-ativa: var(--tinta3); }
 :root[data-estilo='careta'] .claquete .cadastrar-c { color: var(--tinta3); }
 :root[data-estilo='careta'] .claquete .cadastrar-c:hover { color: var(--tinta); }
 :root[data-estilo='careta'] .claquete .qual-atracao-c small { color: var(--tinta3); }
