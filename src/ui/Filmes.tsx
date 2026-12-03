@@ -25,7 +25,7 @@ import { EntradaDoCelular } from "./FilmesCelular";
 import { SequenciaDeFilmes } from "./SequenciaDeFilmes";
 import { Icone } from "./icones";
 import { LinkQuebrado } from "./LinkQuebrado";
-import { BolinhaDeEstado, ConviteCompacto, Duvida, Marca, RABISCOS, Riscado } from "./pecas";
+import { AvisoDeSoltar, BolinhaDeEstado, ConviteCompacto, Duvida, Marca, RABISCOS, Riscado } from "./pecas";
 import { AgendaDeFilmes } from "./AgendaDeFilmes";
 import { Vagas } from "./vagas";
 
@@ -304,18 +304,7 @@ function ListaDePrevias({
         }
         progresso={subindo ? (subindo.total ? Math.round((subindo.feito / subindo.total) * 100) : 0) : undefined}
       />
-      {soltando && (
-        <div className="soltar da-previa" aria-hidden="true">
-          <div className="soltar-cartao">
-            <svg className="soltar-formiga" aria-hidden="true">
-              <rect x="1" y="1" rx="20" />
-            </svg>
-            <span className="fila-vazia-icone"><Icone nome="importar" tam={26} /></span>
-            <span className="soltar-titulo">Pode soltar</span>
-            <span>o PDF da prévia de filmes</span>
-          </div>
-        </div>
-      )}
+      {soltando && <AvisoDeSoltar texto="O PDF da prévia de filmes" />}
       {/* a prévia que chega (subida ou por e-mail) abre a vaga, e a que some fecha (#261) */}
       <Vagas itens={previas ?? []} chave={(p) => p.id}>
         {(p) => (

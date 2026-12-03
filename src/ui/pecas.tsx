@@ -350,11 +350,17 @@ export function useSeletorDeArquivos(escolher?: (arquivos: File[]) => void, um =
   return { abrir, elemento, clicarNaArea };
 }
 
-/** O cartão que aparece com um arquivo sendo arrastado sobre a tela: "Pode soltar" e o que ela faz com ele. */
+/** O cartão que aparece com um arquivo sendo arrastado sobre a tela: "Pode soltar" e o que ela faz com ele. #419: uma
+    peça só em todas as telas (a Fila, os Filmes, os anexos, os pôsteres), com a borda que marcha e o ícone que chama;
+    só o texto muda. */
 export function AvisoDeSoltar({ texto }: { texto: string }) {
   return (
     <div className="soltar" aria-hidden="true">
       <div className="soltar-cartao">
+        <svg className="soltar-formiga" aria-hidden="true">
+          <rect x="1" y="1" rx="20" />
+        </svg>
+        <span className="fila-vazia-icone"><Icone nome="importar" tam={26} /></span>
         <span className="soltar-titulo">Pode soltar</span>
         <span>{texto}</span>
       </div>

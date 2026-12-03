@@ -440,15 +440,15 @@ async function noComputador(navegador, s, video) {
   assert.deepEqual([focado.transform, focado.lugar], [['none', 'none'], antes.lugar], 'o foco não move o pôster');
   await p.locator('body').evaluate((b) => document.activeElement?.blur());
 
-  // arrastar um arquivo pela janela: a camada "Pode soltar" da fila, para a prévia (e não a dos roteiros)
+  // arrastar um arquivo pela janela: o AvisoDeSoltar (#419, a peça da fila), para a prévia (e não o dos roteiros)
   await arrastarArquivo(p, 'dragenter');
-  await p.locator('.soltar.da-previa').waitFor({ timeout: 3000 });
-  assert.equal(await p.locator('.soltar:not(.da-previa)').count(), 0, 'a camada dos roteiros fica de fora');
-  assert.match(await p.locator('.soltar.da-previa').textContent(), /Pode soltar.*PDF da prévia/);
+  await p.locator('.soltar').waitFor({ timeout: 3000 });
+  assert.equal(await p.locator('.soltar').count(), 1, 'a camada dos roteiros fica de fora');
+  assert.match(await p.locator('.soltar').textContent(), /Pode soltar.*PDF da prévia/);
   await p.waitForTimeout(700);
   await capturar(p, 'filmes-02-arrastando');
   await arrastarArquivo(p, 'dragleave');
-  await p.locator('.soltar.da-previa').waitFor({ state: 'detached', timeout: 3000 });
+  await p.locator('.soltar').waitFor({ state: 'detached', timeout: 3000 });
 
   // por sessão: uma faixa por sessão; a escolha fica lembrada (no servidor, por pessoa)
   await p.getByRole('tab', { name: 'por sessão' }).click();
@@ -544,6 +544,63 @@ async function noComputador(navegador, s, video) {
 
   assert.deepEqual(erros, [], 'sem erros na página');
   await ctx.close();
+}
+
+/**
+ * #419: arrastar um arquivo pela janela mostra o mesmo destaque na Fila e nos Filmes, com a mesma peça (o
+ * `AvisoDeSoltar`): o cartão, a borda que marcha e o ícone que chama; só o texto muda. Sai com o arquivo indo embora.
+ */
+async function oMesmoAvisoDeSoltar(navegador, s) {
+  const ctx = await navegador.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'dark', extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA } });
+  await ctx.route((u) => u.pathname === '/api/eu/tour', (r) => r.fulfill({ json: { ok: true } }));
+  const p = await ctx.newPage();
+  const erros = [];
+  p.on('pageerror', (e) => erros.push(String(e)));
+  const forma = () =>
+    p.locator('.soltar').evaluate((camada) => {
+      const cartao = camada.querySelector('.soltar-cartao');
+      const icone = cartao.querySelector('.fila-vazia-icone');
+      const formiga = cartao.querySelector('.soltar-formiga rect');
+      const c = getComputedStyle(cartao);
+      const dentro = cartao.getBoundingClientRect();
+      const linha = cartao.lastElementChild.getBoundingClientRect();
+      return {
+        pecas: [...cartao.children].map((e) => e.className.baseVal ?? e.className),
+        titulo: cartao.querySelector('.soltar-titulo').textContent,
+        cartao: [c.borderRadius, c.padding, c.backgroundColor, c.animationName],
+        formiga: [getComputedStyle(formiga).animationName, getComputedStyle(formiga).stroke, getComputedStyle(formiga).strokeDasharray],
+        icone: [getComputedStyle(icone).animationName, getComputedStyle(icone).backgroundColor, icone.offsetWidth],
+        cabe: linha.left >= dentro.left && linha.right <= dentro.right && dentro.left >= 0 && dentro.right <= innerWidth,
+        unha: parseFloat(c.borderLeftWidth) > 2 || /inset/.test(c.boxShadow),
+      };
+    });
+  const formas = {};
+  for (const [tela, hash, espera, texto] of [['fila', '#/designer', '.convite-compacto, .fila-vazia', /^Pode soltarQuantos roteiros quiser/], ['filmes', '#/filmes', '.filmes-inicio > .convite-compacto', /^Pode soltarO PDF da prévia de filmes$/]]) {
+    await p.goto(`${s.url}${hash}`);
+    await p.locator(espera).first().waitFor({ timeout: 30000 });
+    await arrastarArquivo(p, 'dragenter');
+    await p.locator('.soltar').waitFor({ timeout: 3000 });
+    assert.equal(await p.locator('.soltar').count(), 1, `${tela}: uma camada de soltar só`);
+    assert.match(await p.locator('.soltar .soltar-cartao').textContent(), texto, `${tela}: o texto da tela`);
+    formas[tela] = await forma();
+    assert.deepEqual(formas[tela].pecas, ['soltar-formiga', 'fila-vazia-icone', 'soltar-titulo', ''], `${tela}: a borda que marcha, o ícone, o "Pode soltar" e o texto`);
+    assert.deepEqual([formas[tela].formiga[0], formas[tela].icone[0]], ['marchar', 'chamar-icone'], `${tela}: a borda marcha e o ícone chama`);
+    assert.ok(formas[tela].cabe && !formas[tela].unha, `${tela}: o texto dentro do cartão, o cartão dentro da tela, sem unha`);
+    await p.waitForTimeout(500);
+    if (CAPTURAS) await p.screenshot({ path: join(CAPTURAS, `soltar-${tela}-escuro.png`) });
+    await arrastarArquivo(p, 'dragleave');
+    await p.locator('.soltar').waitFor({ state: 'detached', timeout: 3000 });
+  }
+  assert.deepEqual(formas.fila, formas.filmes, 'o mesmo destaque nas duas telas (a mesma peça)');
+  // com o movimento reduzido, nada anima
+  await p.emulateMedia({ reducedMotion: 'reduce' });
+  await arrastarArquivo(p, 'dragenter');
+  await p.locator('.soltar').waitFor({ timeout: 3000 });
+  const parado = await forma();
+  assert.deepEqual([parado.cartao[3], parado.formiga[0], parado.icone[0]], ['none', 'none', 'none'], 'com o movimento reduzido, nada anima');
+  assert.deepEqual(erros, [], 'o aviso de soltar: erros na página');
+  await ctx.close();
+  console.log('ok: #419: o mesmo AvisoDeSoltar na Fila e nos Filmes (a borda que marcha, o ícone que chama), cada tela com o seu texto');
 }
 
 /** O vídeo curto: a área de soltar reagindo, os pôsteres parados, o hover, a troca de forma e o card crescendo do pôster. */
@@ -788,7 +845,7 @@ async function aEdicaoDoFilme(navegador, s) {
   await arrastarImagem(p, 'dragenter');
   await p.locator('.soltar', { hasText: 'Vira o pôster do filme' }).waitFor();
   await p.waitForTimeout(500);
-  assert.equal(await p.locator('.soltar.da-previa').count(), 0, 'com a ficha em edição, a prévia não pega o arquivo');
+  assert.equal(await p.locator('.soltar', { hasText: 'prévia' }).count(), 0, 'com a ficha em edição, a prévia não pega o arquivo');
   await capturar(p, 'filmes-21-soltar-o-poster');
   await arrastarImagem(p, 'dragleave');
   await p.locator('.soltar').waitFor({ state: 'detached' });
@@ -878,7 +935,10 @@ async function aEdicaoDoFilme(navegador, s) {
     if (process.env.SO === 'gesto') return void (await oGestoDeLado(navegador, s));
     // SO=editar roda só a edição do filme pela ficha (#216)
     if (process.env.SO === 'editar') return void (await aEdicaoDoFilme(navegador, s));
+    // SO=soltar roda só o mesmo destaque de soltar na Fila e nos Filmes (#419)
+    if (process.env.SO === 'soltar') return void (await oMesmoAvisoDeSoltar(navegador, s));
     await noComputador(navegador, s);
+    await oMesmoAvisoDeSoltar(navegador, s);
     await oGestoDeLado(navegador, s);
     await noCelular(navegador, s);
     if (CAPTURAS) await gravarVideo(navegador, s);

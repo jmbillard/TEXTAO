@@ -942,7 +942,7 @@ async function soltarNaFaixa(pc, url, pdf) {
   assert.match(await faixa.locator('.suave').textContent(), /^PREVIA_FILMES_FICTICIA_SOLTA\.pdf · /);
   assert.equal(await faixa.locator('button').count(), 0, 'ocupada, sem os botões');
   await faixa.locator('.convite-compacto-progresso').waitFor();
-  assert.equal(await pc.locator('.soltar.da-previa').count(), 0, 'a camada de soltar some ao soltar');
+  assert.equal(await pc.locator('.soltar').count(), 0, 'a camada de soltar some ao soltar');
   if (CAPTURAS) await pc.screenshot({ path: join(CAPTURAS, 'computador-faixa-ocupada.png') });
   soltar();
   await pc.waitForFunction(() => /^#\/filmes\/.+/.test(location.hash), null, { timeout: 30000 });
