@@ -64,7 +64,7 @@ export const TOURS_DAS_TELAS: Record<TelaDoTour, TourDaTela> = {
   escrita: {
     nome: 'Folha de escrita',
     passos: [
-      { id: 'folha', etapa: 'a folha', texto: 'A folha do roteiro: o título em cima e o texto logo abaixo.', ancora: '.folha-escrita-cabeca' },
+      { id: 'folha', etapa: 'a folha', texto: 'A folha do roteiro: em cima, o título e a praça; o texto vem logo abaixo.', ancora: '.folha-escrita-cabeca' },
       { id: 'texto', etapa: 'escrever', texto: 'Escreva uma linha aqui. O Enter abre um trecho novo.', ancora: '.texto-escrita[contenteditable="true"]' },
       { id: 'tipo', etapa: 'o tipo', texto: 'Cada trecho tem um tipo, na margem. Clique no rótulo para trocar.', ancora: '.margem-dos-tipos .tipo-na-margem:not([disabled])' },
       { id: 'artes', etapa: 'as artes', texto: 'As artes saem do texto: o trecho de arte e o que você marcar entram nesta lista.', ancora: '.artes-da-escrita' },
