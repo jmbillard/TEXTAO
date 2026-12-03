@@ -8,7 +8,7 @@ import type { Etapa } from './producao.ts';
 import { diaEHoraDoPrazo, horaCurta } from './prazo.ts';
 import { nivelDaPrioridade } from './prioridade.ts';
 import { fraseDoAjuste } from './caminhosDoCard.ts';
-import { juntarNoTempo } from './versoesDoTexto.ts';
+import { acaoDoMotivo, juntarNoTempo } from './versoesDoTexto.ts';
 
 /** O evento como a linha do tempo lê (o que a rota devolve a qualquer pessoa: sem os ids do Trello). */
 export interface EventoDaLinha {
@@ -196,12 +196,15 @@ export interface ItemDaLinhaDoTempo {
   quemSemId?: boolean;
 }
 
-/** As etapas da linha do tempo (#403): as do fluxo e, na revisão, a de antes do card. O arquivar não abre etapa. */
-export const ETAPAS_DA_LINHA = ['entregue', 'produzindo', 'entrada', 'revisao'] as const;
+/** As etapas da linha do tempo (#403): as do fluxo e, na revisão, a de antes do card. O arquivar não abre etapa. #427:
+    antes de tudo, a escrita e a aprovação do Roteiro escrito no PROMeiro. */
+export const ETAPAS_DA_LINHA = ['entregue', 'produzindo', 'entrada', 'revisao', 'escrita'] as const;
 export type EtapaDaLinha = (typeof ETAPAS_DA_LINHA)[number];
-const doFluxo = (v: string | null | undefined): Exclude<EtapaDaLinha, 'revisao'> | null => (v === 'entrada' || v === 'produzindo' || v === 'entregue' ? v : null);
+const doFluxo = (v: string | null | undefined): Exclude<EtapaDaLinha, 'revisao' | 'escrita'> | null => (v === 'entrada' || v === 'produzindo' || v === 'entregue' ? v : null);
 /** A etapa que o evento abre: a mudança de etapa (ou o desarquivar) para uma do fluxo; null para o resto. */
 const etapaQueAbre = (e: EventoDaLinha) => (e.tipo === 'etapa' || e.tipo === 'arquivada' || e.tipo === 'desarquivada' ? doFluxo(e.depois) : null);
+/** #427: o evento da escrita ou da aprovação que vem do Roteiro escrito (a versão, o mandou, o reprovou, o reenviou). */
+const doEscrito = (e: EventoDaLinha) => e.tipo === 'escrita' || (e.tipo === 'aprovacao' && (e.campo === 'mandou' || e.campo === 'reenviou' || e.campo === 'reprovou'));
 
 /** O estado da edição da claquete (#233), como a linha do tempo conta. */
 const ACAO_DA_EDICAO: Record<string, string> = { editada: 'marcou como editada', editando: 'começou a editar', entrada: 'voltou a edição para a Pauta' };
@@ -326,9 +329,19 @@ function acaoDoEvento(e: EventoDaLinha, itens: string): QuemEAcao | null {
       // a aprovação do roteiro escrito no PROMeiro (#426): a que fez a Produção nascer, o texto mudado depois (volta para
       // aprovação, e o card fica onde está) e a versão nova aprovada
       if (e.campo === 'aprovou') return por('aprovou o roteiro');
+      // #427: os passos de antes (e de depois) do card, lidos do roteiro escrito
+      if (e.campo === 'mandou') return por('mandou para aprovação');
+      if (e.campo === 'reenviou') return por('reenviou para aprovação');
+      if (e.campo === 'reprovou') {
+        const n = Number(e.antes) || 0;
+        return por(`reprovou o roteiro${n ? `, com ${n} ${n === 1 ? 'comentário' : 'comentários'}` : ''}${e.depois ? `: ${e.depois}` : ''}`);
+      }
       if (e.campo === 'mudou') return por('mudou o texto aprovado: voltou para aprovação');
       if (e.campo === 'reaprovou') return por(`aprovou a versão nova${e.depois ? ` (${e.depois})` : ''}`);
       return null;
+    case 'escrita':
+      // #427: a versão guardada do roteiro escrito no PROMeiro, pelo motivo ("começou o texto", "corrigiu o texto")
+      return por(acaoDoMotivo(String(e.campo ?? '')));
     case 'editada':
       // o estado da edição da claquete, mudado no card aberto (#233), com o dia da posição na Pauta
       return por(`${ACAO_DA_EDICAO[String(e.depois)] ?? 'mudou a edição'}${e.campo ? ` (a da Pauta de ${diaCurto(e.campo)})` : ''}`);
@@ -371,10 +384,11 @@ export function linhaDoTempoDaRevisao<T extends ItemDaLinhaDoTempo = ItemDaLinha
   const deCard = new Set<ItemDaLinhaDoTempo>(doCard);
   const juntos = juntarNoTempo<T | ItemDaLinhaDoTempo>(doCard, doTexto, chegou ? [{ quando: chegou, texto: 'chegou', quem: null, acao: 'chegou', doPROMeiro: true }] : []);
   // #403: o que é da revisão (o "chegou" e as versões do texto) fica na etapa do card naquela hora; antes dele, "Na revisão"
+  // #427: a escrita e a aprovação são do roteiro escrito; o que é da revisão nunca entra no grupo delas
   let etapa: EtapaDaLinha = 'revisao';
   const comEtapa = new Map<T | ItemDaLinhaDoTempo, EtapaDaLinha>();
   for (const i of [...juntos].reverse()) {
-    if (deCard.has(i)) etapa = i.etapa ?? etapa;
+    if (deCard.has(i) && i.etapa !== 'escrita') etapa = i.etapa ?? etapa;
     comEtapa.set(i, deCard.has(i) ? (i.etapa ?? etapa) : etapa);
   }
   return juntos.map((i) => (deCard.has(i) ? i : { ...i, etapa: comEtapa.get(i) }));
@@ -397,13 +411,20 @@ export function linhaDoTempoDoCard(eventos: readonly EventoDaLinha[], etapaAtual
   }
   // #403: a etapa de cada evento. Antes da primeira mudança de etapa, a de onde ela saiu; sem nenhuma, a de agora
   const primeira = ordem.find(etapaQueAbre);
-  let etapa: EtapaDaLinha = (primeira ? doFluxo(primeira.antes) : doFluxo(etapaAtual)) ?? 'entrada';
+  const doCard: EtapaDaLinha = (primeira ? doFluxo(primeira.antes) : doFluxo(etapaAtual)) ?? 'entrada';
+  // #427: com a escrita do roteiro antes do card, o que vem antes do "criada" é da "Escrita e aprovação", e a aprovação
+  // que fez o card nascer fecha esse grupo
+  const nasceu = ordem.findIndex((e) => e.tipo === 'criada');
+  const comEscrita = nasceu > 0 && ordem.slice(0, nasceu).some(doEscrito);
+  let etapa: EtapaDaLinha = comEscrita ? 'escrita' : doCard;
   return grupos
     .flatMap((g) => {
+      if (comEscrita && g[0].tipo === 'criada') etapa = doFluxo(g[0].depois) ?? doCard;
       etapa = etapaQueAbre(g[0]) ?? etapa;
       // as alterações (#234) sem o prefixo do checklist: "incluiu a alteração X"
       const qa = acaoDoEvento(g[0], itensDaLinhaDoTempo(g.map((e) => e.depois ?? e.antes ?? '')));
-      return qa ? [{ quando: g[0].quando, texto: fraseDe(qa), quem: qa.quem, acao: qa.acao, doPROMeiro: g[0].origem === 'PROMeiro', ...(g[0].automacao ? { automacao: true } : {}), etapa, ...(etapaQueAbre(g[0]) ? { abreEtapa: true } : {}), ...(qa.quem && g[0].quemSemId ? { quemSemId: true } : {}) }] : [];
+      const daqui: EtapaDaLinha = comEscrita && g[0].tipo === 'aprovacao' && g[0].campo === 'aprovou' ? 'escrita' : etapa;
+      return qa ? [{ quando: g[0].quando, texto: fraseDe(qa), quem: qa.quem, acao: qa.acao, doPROMeiro: g[0].origem === 'PROMeiro', ...(g[0].automacao ? { automacao: true } : {}), etapa: daqui, ...(etapaQueAbre(g[0]) ? { abreEtapa: true } : {}), ...(qa.quem && g[0].quemSemId ? { quemSemId: true } : {}) }] : [];
     })
     .reverse();
 }

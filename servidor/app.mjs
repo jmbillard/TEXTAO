@@ -81,7 +81,8 @@ import { LIMITE_DO_ANEXO, nomeDoAnexo, recusaDoAnexo, tamanhoEscrito, tipoAceito
 import { criarApelidos } from './apelidos.mjs';
 import { CHAVE_DO_CODIGO_DAS_VERSOES, recusaDoCodigoDasVersoes, versoesDaChamada } from '../src/modelo/versoesDoRoteiro.ts';
 import { criarAreas, deTodos, dosMeusRoteiros } from './areas.mjs';
-import { descarteDoEscrito, emBranco, metaDoNovo, regraDoEscrito, tituloLimpo } from '../src/modelo/escrito.ts';
+import { descarteDoEscrito, emBranco, metaDoNovo, regraDoEscrito, temTexto, tituloLimpo } from '../src/modelo/escrito.ts';
+import { eventosDaEscrita } from '../src/modelo/escritaNaLinhaDoTempo.ts';
 import { ancoraDe, ancoraValida, mencoesDoTexto, podeResolver, quemAvisar, textoDoComentario } from '../src/modelo/comentarios.ts';
 import { criarComentarios, criarTabelasDosComentarios } from './comentarios.mjs';
 import { ID_DA_SUGESTAO, SUGESTOES_POR_PEDIDO, sugeridoValido } from '../src/modelo/sugestoes.ts';
@@ -3028,14 +3029,40 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     }
   }
 
-  /** Guarda uma versão quando faz sentido: a primeira, a cada 5 min de edição, ou num marco (exportou, restaurou). */
+  /**
+   * Guarda uma versão quando faz sentido: a primeira, a cada 5 min de edição, ou num marco (exportou, restaurou).
+   * #427: a primeira versão do Roteiro escrito no PROMeiro é a da primeira letra digitada ("começou", por quem
+   * digitou), não a da criação vazia; e a primeira edição depois da reprovação fica guardada na hora ("corrigiu"), para
+   * a linha do tempo contar a correção.
+   */
   function versionar(id, eu, meta, doc, motivo, agora) {
     const ultima = q.ultimaVersao.get(id);
     if (ultima && ultima.meta === meta && ultima.doc === doc) return;
-    if (ultima && !motivo && Date.parse(agora) - Date.parse(ultima.criado_em) < INTERVALO_VERSAO_MS) return;
+    const escrito = !!q.um.get(id)?.escrito;
+    if (!ultima && escrito && !temTexto(JSON.parse(doc))) return;
+    const reprovadoEm = ultima && escrito && !motivo ? aprovacao.paraCorrigirDesde(id) : null;
+    const corrigiu = !!reprovadoEm && Date.parse(ultima.criado_em) <= Date.parse(reprovadoEm);
+    if (ultima && !motivo && !corrigiu && Date.parse(agora) - Date.parse(ultima.criado_em) < INTERVALO_VERSAO_MS) return;
     // #401: a edição que não muda o texto (a meta que o app preenche sozinho, a marca de uma arte) não vira versão
     if (ultima && !motivo && textoGuardado(ultima.meta, ultima.doc) === textoGuardado(meta, doc)) return;
-    q.novaVersao.run(id, (ultima?.n ?? 0) + 1, agora, eu.email, eu.nome, motivo || (ultima ? 'edição' : 'criação'), meta, doc);
+    q.novaVersao.run(id, (ultima?.n ?? 0) + 1, agora, eu.email, eu.nome, motivo || (corrigiu ? 'corrigiu' : ultima ? 'edição' : escrito ? 'começou' : 'criação'), meta, doc);
+  }
+
+  /**
+   * #427: a escrita e a aprovação do Roteiro escrito no PROMeiro, como eventos da linha do tempo da Produção que nasceu
+   * dele (as versões guardadas, o mandou, o reprovou com o motivo e a conta dos comentários, o reenviou). A Produção de
+   * um roteiro de fora, ou sem roteiro, não tem nenhum.
+   */
+  function eventosDoEscritoDaProducao(producao) {
+    try {
+      const copia = producoes.uma(producao)?.roteiroId;
+      const escrito = copia ? q.escritoDe.get(copia)?.escrito_de : null;
+      if (!escrito) return [];
+      return eventosDaEscrita({ versoes: versoesDaLista(escrito), passos: aprovacao.passos(escrito), comentarios: comentarios.doRoteiro(escrito) });
+    } catch (e) {
+      console.warn(`[linha do tempo] não li a escrita da Produção ${producao}: ${e instanceof Error ? e.message : e}`);
+      return [];
+    }
   }
 
   /** O link de um roteiro que não existe mais: 410 com a lápide (a claquete, quem apagou, quando e, se houver, a
@@ -8508,6 +8535,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const pessoasDoCard = await pessoasDosCards();
     return {
       ...aberta,
+      // #427: a linha inteira, desde a primeira letra: a escrita e a aprovação do roteiro escrito, antes dos eventos dela
+      eventos: [...eventosDoEscritoDaProducao(id), ...(aberta.eventos ?? [])],
       ...(caminhos ? { caminhos } : {}),
       ...(naTela ? { card: naTela } : {}),
       pastas,
