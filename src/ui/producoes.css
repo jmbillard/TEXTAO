@@ -94,6 +94,10 @@
 .prod-bloco.levantado { position: relative; z-index: 5; box-shadow: var(--sombra-menu); border-color: var(--regua-forte); }
 /* no computador, o miolo do bloco aberto não encolhe com a largura que desliza: ele se revela, sem quebrar as linhas */
 .prod-bloco:not(.recolhido) > .prod-bloco-topo, .prod-bloco:not(.recolhido) > .prod-colunas { min-width: calc(var(--bloco-este-min, var(--bloco-min)) - 2px); }
+/* #452: na troca do tamanho dos cards (a área leva data-troca enquanto dura), o mínimo de cada bloco e a lista das larguras
+   dos blocos deslizam na mesma duração e curva das colunas, em vez de pular */
+.prod-blocos[data-troca] { transition: grid-template-columns var(--dur) var(--suave); }
+.prod-blocos[data-troca] .prod-bloco:not(.recolhido) > :is(.prod-bloco-topo, .prod-colunas) { transition: min-width var(--dur) var(--suave), grid-template-columns var(--dur) var(--suave); }
 /* o topo do bloco fica parado: quem rola são as colunas, embaixo dele (#210) */
 .prod-bloco-topo {
   position: relative; z-index: 2; flex: none; box-sizing: border-box; height: var(--topo-do-bloco);

@@ -46,7 +46,7 @@ import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { useBuscaNoHistorico } from './BuscaDasProducoes';
 import { TopoDosAchados } from './ListaDeAchados';
 import { bateNaBusca, telaNaBusca } from '../modelo/buscaDasProducoes';
-import { useDeslize, useReordenar, useRolagemDosBlocos } from './movimentoDasProducoes';
+import { useDeslize, useReordenar, useRolagemDosBlocos, useTrocaDeTamanho } from './movimentoDasProducoes';
 import { plural } from './util';
 import { NomeDaClaquete, versoesDoCard } from './Apelido';
 import './producoes.css';
@@ -1463,6 +1463,8 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   };
   // a rolagem da área (#167): o cabeçalho da coluna baixa e a fenda aparece sobre o que rolou
   useRolagemDosBlocos(area);
+  // #452: a troca do tamanho dos cards de uma coluna desliza numa só transição (as larguras, no CSS; os cards, aqui)
+  useTrocaDeTamanho(area, tamanhos);
   // o deslize (#159): a praça que muda de lugar, e o card que muda de coluna (e os vizinhos que abrem o espaço)
   // #284: também a praça que abre (da pilha para a frente das abertas) e a que fecha (de volta ao lugar dela na pilha)
   useDeslize(area, '.prod-bloco:not(.levantado)', 'data-praca', `${pilha.map((b) => b.praca).join('\n')}|${blocosAbertos.map((b) => b.praca).join('\n')}`);
