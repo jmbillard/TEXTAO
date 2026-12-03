@@ -1,44 +1,58 @@
-/* A Agenda da fila na sanfona da semana (#379, AgendaNaSanfona.tsx; #413, na forma empilhada): a sanfona é a da Pauta
+/* A Agenda da fila na sanfona da semana (#379, AgendaNaSanfona.tsx; #455, na forma em colunas): a sanfona é a da Pauta
    (sanfona.css); aqui, só o dia da Agenda. Nada de "unha". */
 
 .agenda-sanfona { margin-top: 4px; }
 
-/* o dia aberto: os minicards numa grade de colunas de no mínimo 230 px, na largura toda do dia (#413); no celular, uma
-   ou duas */
-.agenda-dia-aberto { position: relative; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); gap: 6px; --vaga-gap: 6px; align-items: start; }
+/* o dia: os minicards empilhados na coluna dele (#455), um embaixo do outro; no celular, o dia escolhido, um por linha */
+.agenda-dia-aberto { position: relative; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; --vaga-gap: 6px; align-items: start; }
 .agenda-dia-aberto > li { min-width: 0; }
 .agenda-dia-aberto .vaga-y.solta { position: absolute; }
 .agenda-dia-aberto > .sanfona-vazio { grid-column: 1 / -1; }
 
-/* o minicard (o card compacto, #285) é sempre de uma linha: a claquete com reticências (e o grifo da prioridade), o "até"
-   do período, o designer e a bolinha da etapa; nada quebra, em nenhuma largura (o celular também) */
+/* o minicard (o card compacto, #285): a claquete (e o grifo da prioridade), o "até" do período, o designer e a bolinha
+   da etapa. #455: nada cortado, nem reticências: a claquete quebra na largura da coluna (entre os pedaços, ou no meio
+   da palavra, se preciso), e o designer e a bolinha ficam na altura da primeira linha. Vale também no sem data */
 .secao-trello.na-sanfona .card-semana { container: card / inline-size; }
-.secao-trello.encolhida.na-sanfona .card-semana .card-semana-abrir { display: flex; align-items: center; gap: 6px; min-height: 0; padding: 6px 12px 6px 10px; }
-.secao-trello.encolhida.na-sanfona .card-semana .card-semana-claquete { flex: 1 1 auto; min-width: 0; padding-right: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.secao-trello.encolhida.na-sanfona .card-semana .card-semana-claquete .seg { display: inline; white-space: nowrap; }
-/* o <wbr> entre os pedaços da claquete quebra a linha mesmo com o nowrap: no minicard, ele não vale */
-.secao-trello.encolhida.na-sanfona .card-semana .card-semana-claquete wbr { display: none; }
+.secao-trello.encolhida.na-sanfona .card-semana .card-semana-abrir { display: flex; align-items: flex-start; gap: 6px; min-height: 0; padding: 6px 12px 6px 10px; }
+.secao-trello.encolhida.na-sanfona .card-semana .card-semana-claquete { flex: 1 1 auto; min-width: 0; padding-right: 0; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+.secao-trello.encolhida.na-sanfona .card-semana .card-semana-claquete .seg { display: inline; white-space: normal; }
 .secao-trello.encolhida.na-sanfona .card-semana .card-semana-ate { flex: none; white-space: nowrap; }
-.secao-trello.encolhida.na-sanfona .card-semana .card-semana-sinal { position: static; flex: none; margin: 0; }
-.secao-trello.encolhida.na-sanfona .card-semana .card-semana-abrir:has(.card-semana-ate) { flex-direction: row; align-items: center; }
+.secao-trello.encolhida.na-sanfona .card-semana :is(.card-semana-ate, .minicard-designer) { margin-top: -1px; min-height: 18px; }
+.secao-trello.encolhida.na-sanfona .card-semana .card-semana-sinal { position: static; flex: none; margin: 6px 0 0; }
+.secao-trello.encolhida.na-sanfona .card-semana .card-semana-abrir:has(.card-semana-ate) { flex-direction: row; align-items: flex-start; }
 /* o x de tirar da fila (no hover, no lugar da bolinha): onde ele fica sempre à vista (o toque, sem hover), o card
-   guarda o lugar dele, e nada fica por baixo */
-.secao-trello.encolhida.na-sanfona .card-semana .card-lixo { top: 50%; right: 3px; margin-top: -10px; }
+   guarda o lugar dele, e nada fica por baixo. #455: no alto, na linha da bolinha (a claquete pode quebrar) */
+.secao-trello.encolhida.na-sanfona .card-semana .card-lixo { top: 4px; right: 3px; margin-top: 0; }
 @media (hover: none) {
   .secao-trello.encolhida.na-sanfona .card-semana:has(> .card-lixo) .card-semana-abrir { padding-right: 30px; }
 }
+/* no minicard estreito (a coluna do tablet), menos recuo dentro dele: mais lugar para a claquete */
+@container card (max-width: 140px) {
+  .secao-trello.encolhida.na-sanfona .card-semana .card-semana-abrir { gap: 4px; padding: 6px 7px 6px 8px; }
+}
+/* no celular, o toque de 44 px: o dia escolhido na largura toda, a claquete quase sempre numa linha, no meio dele */
 @media (max-width: 600px) {
-  .secao-trello.encolhida.na-sanfona .card-semana .card-semana-abrir { min-height: 44px; }
+  .secao-trello.encolhida.na-sanfona .card-semana .card-semana-abrir { min-height: 44px; align-items: center; }
+  .secao-trello.encolhida.na-sanfona .card-semana .card-semana-sinal { margin-top: 0; }
+  .secao-trello.encolhida.na-sanfona .card-semana .card-lixo { top: 50%; margin-top: -10px; }
 }
 
-/* o designer no minicard: o retrato da Pauta em 18 px; o primeiro nome só no card de 280 px ou mais; no minicard
-   estreito (até 180 px), só a claquete e a bolinha */
+/* o designer no minicard: o retrato da Pauta em 18 px; o primeiro nome só no card de 280 px ou mais; #455: na coluna
+   (a claquete quebra), o retrato fica no minicard de mais de 140 px (o computador); no mais estreito (o tablet), a
+   claquete e a bolinha */
 .minicard-designer { flex: none; display: inline-flex; align-items: center; gap: 5px; font: 500 11.5px/1 var(--sans); color: var(--tinta3); white-space: nowrap; }
 .minicard-designer .pauta-avatar { width: 18px; height: 18px; font-size: 8px; }
 .minicard-designer-nome { display: none; font-weight: 500; }
 @container card (min-width: 280px) {
   .minicard-designer-nome { display: inline; }
 }
-@container card (max-width: 180px) {
+@container card (max-width: 140px) {
   .minicard-designer { display: none; }
+}
+
+/* #455: o sem data (e os dias anteriores) embaixo das colunas, com os cards na mesma largura e na mesma esquerda dos
+   cards das colunas de cima: 7 por linha, a 6 px da borda e 20 px entre eles (os 6 + 6 de dentro de cada coluna e os
+   8 entre elas). No celular, como era */
+@media (min-width: 701px) {
+  .secao-trello.na-sanfona .semana-avulsa ul { grid-template-columns: repeat(7, minmax(0, 1fr)); column-gap: 20px; row-gap: 6px; padding: 6px; border-radius: 12px; background: var(--sanfona-pilha); }
 }

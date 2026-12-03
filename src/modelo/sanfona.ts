@@ -40,3 +40,15 @@ export function rotuloDoDiaNaSanfona(dia: string, hoje: string, aberto: boolean)
 
 /** O texto do dia vazio: no dia que passou, nenhum (o vazio fica em branco); em hoje e nos dias que vêm, o `texto`. */
 export const textoDoDiaVazio = (dia: string, hoje: string, texto: string): string => (dia < hoje ? '' : texto);
+
+/** O dia marcado no seletor (#455). Nas colunas (todos os dias à vista, um embaixo de cada célula), o marcado é hoje,
+    e numa semana sem hoje, nenhum: o escolhido não aparece (ele é só do celular, um dia por vez). Um dia por vez, o
+    marcado é o escolhido. */
+export function diaMarcadoNaSanfona(dias: readonly string[], o: { emColunas: boolean; escolhido: string; hoje: string }): string | null {
+  if (!o.emColunas) return o.escolhido;
+  return dias.includes(o.hoje) ? o.hoje : null;
+}
+
+/** A coluna está rolada (a sombra da fenda no alto dela)? Com folga, como as Produções (#452): liga acima de 2 px e,
+    ligada, só desliga perto do zero; sem a folga, o vaivém de poucos px ligava e desligava a cada quadro. */
+export const roladaComFolga = (estava: boolean, topo: number): boolean => (estava ? topo > 0.5 : topo > 2);

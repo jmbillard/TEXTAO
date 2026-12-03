@@ -4,7 +4,7 @@ import { TourDestaTela } from '../tour/useTourDasTelas';
 import { Riscado } from './Riscado';
 import { useAoMudar } from './aoVivo';
 import type { Falha } from '../App';
-import { apagarAoSair, armazenamento, diasDaAgendaLembrados, lembrarOsDiasDaAgenda, escolherMinhaCor, lembrarCodigoDasVersoes, mandarParaTrello, minhasAreasDeTrabalho, minhasPaginasDaConfiguracao, novidadesNoQuadro, papelDeQuemUsa, pode, roteiroDa, souAdministrador, temCadastros, temFilmes, temTrello, type Andamento, type Resumo, type TipoCadastro, versaoNova } from '../dados/armazenamento';
+import { apagarAoSair, armazenamento, escolherMinhaCor, lembrarCodigoDasVersoes, mandarParaTrello, minhasAreasDeTrabalho, minhasPaginasDaConfiguracao, novidadesNoQuadro, papelDeQuemUsa, pode, roteiroDa, souAdministrador, temCadastros, temFilmes, temTrello, type Andamento, type Resumo, type TipoCadastro, versaoNova } from '../dados/armazenamento';
 import { manutencaoDosCadastros } from './Cadastros';
 import { corDe, iniciais, nomesCurtos as nomes, PALETA, primeiroNome as primeiro, registrarCores } from '../dados/colaboracao';
 import { ouvirFila, type Fila } from '../dados/eventos';
@@ -20,11 +20,12 @@ import { useCodigoDasVersoes } from './CodigoDasVersoes';
 import { nomeNaTela } from '../modelo/versoesDoRoteiro';
 import { apelidoDoRoteiro, relerApelidos, useApelidos } from '../dados/apelidos';
 import { agruparPorDia, artesParaMostrar, LER_ANDAMENTO_MS, claqueteParaMostrar, CRITERIOS, eixoDaSemana, filaVisivel, inicioDaSemana, isoLocal, montarSemana, mudancasDaSemana, noTrello, nomeDaEtiqueta, pedeRevisao, peDoCard, pendentes, periodoNaContagem, proximoParaRevisar as proximoDaFila, soAsPrioridades, type CardDaSemana, type CriterioDaAgenda, type EtapaDoCard, type GrupoDia, type PeDoCard } from './fila';
-import { diaDeBrasilia } from '../modelo/prazo';
+import { diaDeBrasilia, hojeEmSaoPaulo } from '../modelo/prazo';
+import { ProducaoAberta } from './ProducaoAberta';
 import { useTelaDeCelular } from './faixa';
 import { SanfonaDaSemana } from './SanfonaDaSemana';
 import { diaEscolhidoNaSanfona } from '../modelo/sanfona';
-import { contaDoDiaDaAgenda, diaAbertoNaAgenda, lembrarODiaDaAgenda } from '../modelo/agendaNaSanfona';
+import { contaDoDiaDaAgenda } from '../modelo/agendaNaSanfona';
 import { DesignerNoMinicard, DiaAbertoDaAgenda, type CardDaAgenda } from './AgendaNaSanfona';
 import { AbasDoCriterio, ItemQueAbre, Periodo, ResumoQueConta, useContagemDoPeriodo, useFiltroDasPrioridades, VoltarParaHoje } from './topoDaAgenda';
 import { useTrocaDeCriterio, useTrocaDeSemana } from './trocaDeSemana';
@@ -710,7 +711,8 @@ function OutraData({ pe }: { pe: PeDoCard }) {
 
 /** O card da semana (formato A). Na agenda: a claquete em cima; embaixo, discretas, a praça e as artes à mão; à
     direita, a etapa (se não couber, ela desce); no pé, a outra data do critério (OutraData). Por entrega, o card que
-    ainda não saiu fica tracejado, como um prazo. Um clique abre o card resumido no centro (CardResumido, #241: o card
+    ainda não saiu fica tracejado, como um prazo. #455: com a Produção, um clique abre direto o card completo dela (a
+    `ProducaoAberta`, o mesmo das Produções, com o apelido do roteiro). Sem ela, o card resumido no centro (CardResumido, #241: o card
     aberto universal reduzido, no CardAberto, que cresce do card e volta para ele): o estado, a claquete com a rubrica
     de quem revisou, as datas, as pessoas por papel (o redator com o roteiro), o Trello e o "abrir o card completo",
     que alarga o card até o da Produção. A letra e a versão do roteiro (#156, #166) vão no fim da claquete, só o que
@@ -727,6 +729,8 @@ function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corr
   const eu = useRef<HTMLDivElement>(null);
   // o card simulado do roteiro de exemplo, no fim do tour: não é um card do Trello
   const doTour = ehDoTour(r.id);
+  // #455: a Produção do card, que o clique abre direto no card completo
+  const producao = doTour ? null : (andamento?.producao ?? null);
   // o apelido pelo lápis e pelo clique direito (#156): cada pedido abre o card, se fechado, e o campo do apelido
   const podeApelidar = !doTour && !!r.meta.claquete.trim();
   const [pedidoDoLapis, setPedidoDoLapis] = useState(0);
@@ -802,7 +806,12 @@ function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corr
       {/* a etiqueta da campanha (#181), a mesma de Produções e da Pauta: a primeira e "+N"; fora do botão do card,
           porque abre a campanha */}
       {!doTour && <EtiquetaDaCampanha campanhas={andamento?.campanhas} />}
-      {aberto && (
+      {/* #455: com a Produção, o clique abre direto o card completo (o mesmo das Produções), sem o resumido; o apelido é
+          o do roteiro, como no resumido. Sem a Produção (o card do tour, o que ainda não tem), o resumido */}
+      {aberto && producao && (
+        <ProducaoAberta producao={producao} origem={eu.current} hoje={hojeEmSaoPaulo()} fechar={fecharCard} alvoDoApelido={{ roteiro: r.id }} editarApelido={pedidoDoLapis > 0} />
+      )}
+      {aberto && !producao && (
         <CardResumido
           c={c}
           origem={eu.current}
@@ -848,9 +857,9 @@ const CHAVE_CRITERIO = 'promeiro:criterio';
 
 /** Os roteiros já enviados: uma seção só, abaixo da revisão, com a semana de agenda a partir de ontem, sempre na forma
     reduzida (#285: o card só com a claquete; o resto, no card aberto).
-    #379: a semana é a sanfona da semana (`SanfonaDaSemana`, a mesma peça da Pauta, #378); #413: na forma empilhada,
-    em todas as larguras: o seletor preso no alto e os dias um embaixo do outro, cada um com a grade na largura toda,
-    abrindo e fechando no lugar (nada muda de largura). O dia aberto é o da Agenda (AgendaNaSanfona.tsx). */
+    #379: a semana é a sanfona da semana (`SanfonaDaSemana`, a mesma peça da Pauta, #378); #455: na forma em colunas
+    (no tablet e no computador, cada dia do seletor com a sua coluna logo abaixo, as 7 da mesma largura, cada uma rolando
+    sozinha; no celular, o seletor e só o dia escolhido). O dia é o da Agenda (AgendaNaSanfona.tsx). */
 function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '' }: { /** o e-mail de quem olha (o "rev. você", #241) */ eu?: string; lista: Resumo[]; andamento: Record<string, Andamento>; abrir: (id: string) => void; tirar: (r: Resumo) => void; corrigir?: (r: Resumo) => ((liberada: boolean) => void) | undefined; /** a busca da lupa (#171): a agenda fica, e diz quando nada bate */ busca?: string }) {
   // o critério da agenda (exibição, entrada ou entrega): a escolha fica no navegador
   const [criterio, setCriterio] = useState<CriterioDaAgenda>(() => {
@@ -874,10 +883,9 @@ function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '
   const [verAnteriores, setVerAnteriores] = useState(false);
   // um card aberto por vez, no centro (CardAberto, #171): o Esc, o X e o véu fecham, e o foco volta ao card
   const [aberto, setAberto] = useState<string | null>(null);
-  // o dia escolhido no seletor da sanfona: o que a pessoa escolheu; fora da semana à vista, hoje (ou o primeiro dia)
+  // o dia escolhido no seletor da sanfona (o celular, um dia por vez): o que a pessoa escolheu; fora da semana à vista,
+  // hoje (ou o primeiro dia)
   const [pedido, setPedido] = useState<string | null>(null);
-  // #413: os dias que a pessoa abriu ou fechou, lembrados por pessoa
-  const [diasMudados, setDiasMudados] = useState<Readonly<Record<string, boolean>>>(diasDaAgendaLembrados);
   // no celular, o topo em linhas (o título e as setas; as abas; o resumo, a pílula e o "voltar para hoje")
   const celular = useTelaDeCelular();
   // a semana na tela chega à que as setas pediram depois que a anterior sai (useTrocaDeSemana), em todas as larguras
@@ -903,15 +911,6 @@ function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '
   // o card de exemplo do tour (o último passo aponta para ele) abre o dia dele, enquanto ninguém escolheu outro
   const doTour = agenda.dias.find((d) => d.cards.some((c) => ehDoTour(c.r.id)))?.iso;
   const diaEscolhido = diaEscolhidoNaSanfona(dias, pedido ?? doTour, hoje);
-  // #413: cada dia abre e fecha no lugar: os que passaram começam fechados, hoje e os que vêm abertos, e o que a pessoa
-  // muda fica lembrado por pessoa (`agenda.dias`). O dia do card do tour começa aberto; com a busca, todos abrem
-  const buscando = !!busca.trim();
-  const diaAberto = (d: string) => buscando || diaAbertoNaAgenda(d, hoje, diasMudados) || (d === doTour && !(d in diasMudados));
-  const mudarODia = (d: string, abrir: boolean) => {
-    const novos = lembrarODiaDaAgenda(diasMudados, d, abrir, hoje);
-    setDiasMudados(novos);
-    void lembrarOsDiasDaAgenda(novos);
-  };
   const cardsDoDia = (iso: string) => agenda.dias.find((d) => d.iso === iso)?.cards ?? [];
   // ao vivo: o que sai fecha a vaga, o que entra abre a sua, e o que troca de coluna (o sem data que ganhou data)
   // desliza até o lugar novo. Outra semana (as setas, a virada do dia) não abre vagas: a troca de semana tem o
@@ -1039,7 +1038,7 @@ function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '
           rotulo="Dias da agenda"
           escolher={setPedido}
           conta={(d) => contaDoDiaDaAgenda(cardsDoDia(d).length)}
-          empilhada={{ estaAberto: diaAberto, mudar: mudarODia }}
+          colunas
           corpoAberto={(d) => <DiaAbertoDaAgenda dia={d} hoje={hoje} cards={cardsDoDia(d)} card={card} deslizam={deslizam} chave={`${d}:${doFiltro}`} />}
         />
       </div>

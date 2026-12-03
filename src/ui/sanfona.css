@@ -28,13 +28,15 @@
 .sanfona-espiada { outline: 2px dashed color-mix(in srgb, var(--ultra) 45%, transparent); outline-offset: -2px; cursor: pointer; }
 .sanfona-espiada-nota { display: block; margin: 0 4px 6px; font: 500 13px/1.2 var(--sans); color: var(--ultra-tinta); }
 
-/* o seletor (tablet e celular): o dia da semana, o número e a Conta, empilhados; o escolhido no fundo tingido com o fio */
+/* o seletor (tablet e celular): o dia da semana, o número e a Conta, empilhados; o marcado (o escolhido; nas colunas,
+   hoje, #455) no fundo tingido com o fio */
 .sanfona-celula { all: unset; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; min-width: 0; padding: 6px 2px 9px; border-radius: 10px; background: var(--sanfona-pilha); color: var(--tinta3); cursor: pointer; transition: background-color var(--medio) var(--suave); }
-.sanfona-celula:not([aria-selected='true']):hover { background: color-mix(in srgb, var(--tinta) 6%, var(--mesa)); }
-.sanfona-celula[aria-selected='true'] { background: color-mix(in srgb, var(--ultra) 8%, var(--mesa)); box-shadow: var(--sanfona-hoje-fio); color: var(--tinta2); cursor: default; }
+.sanfona-celula:not(.marcada):hover { background: color-mix(in srgb, var(--tinta) 6%, var(--mesa)); }
+.sanfona-celula[aria-selected='true'] { cursor: default; }
+.sanfona-celula.marcada { background: color-mix(in srgb, var(--ultra) 8%, var(--mesa)); box-shadow: var(--sanfona-hoje-fio); color: var(--tinta2); }
 .sanfona-sem { font: 600 10.5px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; }
 .sanfona-num { font: 400 18px/1.15 var(--serifa); color: var(--tinta2); font-variant-numeric: tabular-nums; }
-.sanfona-celula[aria-selected='true'] .sanfona-num { color: var(--tinta); }
+.sanfona-celula.marcada .sanfona-num { color: var(--tinta); }
 .sanfona-celula.hoje .sanfona-sem, .sanfona-celula.hoje .sanfona-num { color: var(--ultra-tinta); }
 .sanfona-celula .prod-conta { margin-top: 2px; }
 .sanfona-zero { visibility: hidden; }
@@ -42,7 +44,7 @@
 /* o tablet: as células na linha 1 da grade, presas no alto, com a mesa em volta (o que rola passa por baixo) */
 .sanfona-tablet { row-gap: 10px; }
 .sanfona-tablet > .sanfona-celula { position: sticky; top: 0; z-index: 3; align-self: stretch; box-shadow: 0 0 0 4px var(--mesa); }
-.sanfona-tablet > .sanfona-celula[aria-selected='true'] { box-shadow: var(--sanfona-hoje-fio), 0 0 0 4px var(--mesa); }
+.sanfona-tablet > .sanfona-celula.marcada { box-shadow: var(--sanfona-hoje-fio), 0 0 0 4px var(--mesa); }
 .sanfona-tablet > .sanfona-dia { gap: 0; }
 
 /* o celular: o seletor preso no alto, sete células iguais, e só o dia escolhido */
@@ -53,7 +55,7 @@
 /* o dia vazio: o texto do vazio (só em hoje e nos dias que vêm) */
 .sanfona-vazio { padding: 2px 4px; }
 
-/* alturaNaTela: cada coluna com a altura limitada à tela, rolando sozinha (como as colunas das Produções); o que rola é
+/* alturaNaTela (e as colunas, #455): cada coluna com a altura limitada à tela, rolando sozinha (como as colunas das Produções); o que rola é
    um filho de dentro (o .sanfona-rolo), recuado do raio pelo preenchimento da caixa; o cabeçalho (computador) ou o
    seletor (tablet, preso no alto) ficam à vista. --sanfona-acima: o que fica em cima da coluna (o cabeçalho e a
    folga, ou o seletor preso e a folga) */
@@ -66,25 +68,26 @@
 }
 .sanfona-fechado .sanfona-rolo { max-height: calc(100dvh - var(--sanfona-acima) - var(--sanfona-pe) - 20px); }
 
-/* #413, a forma empilhada (a Agenda): o seletor preso no alto, em todas as larguras, e os dias um embaixo do outro, cada
-   um na largura toda, no fundo da pilha (hoje no fundo tingido com o fio). Nada muda de largura: abrir ou fechar só
-   empurra o que está embaixo. Fechado, o dia é a linha da divisória com o nome e a Conta. */
-.sanfona-empilhada { display: flex; flex-direction: column; align-items: stretch; gap: 8px; transition: none; }
-.sanfona-empilhada > .sanfona-seletor { margin-bottom: 2px; }
-.sanfona-empilhada .sanfona-celula[aria-selected='true'] { cursor: pointer; }
-.sanfona-dia.empilhado { gap: 0; padding: 4px 8px; border-radius: 12px; background: var(--sanfona-pilha); }
-.sanfona-dia.empilhado.hoje { background: var(--sanfona-hoje); box-shadow: var(--sanfona-hoje-fio); }
-.sanfona-divisoria .prod-dia-nome { margin: 2px 0; font-size: 12.5px; letter-spacing: 0.02em; color: var(--tinta2); }
-.sanfona-divisoria .prod-dia-nome.mao.hoje { font-size: 13px; }
-.sanfona-divisoria .prod-dia-botao:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
-.sanfona-dobra > div { margin-inline: 0; padding-inline: 0; }
-.sanfona-dia.empilhado.aberto .sanfona-dobra > div { padding-bottom: 6px; }
-/* no tablet e no computador, a célula do seletor deitada: o dia da semana, o número e a Conta numa linha */
-@media (min-width: 701px) {
-  .sanfona-empilhada .sanfona-celula { flex-direction: row; gap: 6px; padding: 6px 4px; }
-  .sanfona-empilhada .sanfona-celula .prod-conta { margin-top: 0; }
-  .sanfona-empilhada .sanfona-num { font-size: 16px; }
+/* #455, a forma em colunas (a Agenda, no tablet e no computador): cada dia do seletor com a sua coluna logo abaixo, as 7
+   da mesma largura e todas abertas (nada muda de largura: sem peso, sem espiada, sem transição). A célula do seletor,
+   deitada (o dia da semana, o número e a Conta numa linha), é o cabeçalho da coluna; hoje marcado nela. Cada coluna cabe
+   na tela (abaixo da barra do topo, de 60 px, e da célula) e rola sozinha, como as colunas das Produções: o que rola é
+   o .sanfona-rolo, recuado do raio pelo preenchimento da caixa; rolada, a sombra da fenda no alto (o --sombra-fenda,
+   afinando nas pontas, como no #217). */
+.sanfona-colunas { grid-template-columns: repeat(7, minmax(0, 1fr)); align-items: stretch; transition: none; --sanfona-acima: 106px; --sanfona-pe: 12px; }
+.sanfona-dia.em-coluna { gap: 6px; }
+.sanfona-celula.cabeca { flex-direction: row; gap: 6px; padding: 6px 4px; cursor: default; }
+.sanfona-celula.cabeca:not(.marcada):hover { background: var(--sanfona-pilha); }
+.sanfona-celula.cabeca .prod-conta { margin-top: 0; }
+.sanfona-celula.cabeca .sanfona-num { font-size: 16px; }
+.sanfona-dia.em-coluna > .sanfona-aberto { position: relative; flex: 1 1 auto; overflow: clip; }
+.sanfona-dia.em-coluna > .sanfona-aberto::after {
+  content: ''; position: absolute; left: 6px; right: 6px; top: 6px; height: 10px; pointer-events: none;
+  background: var(--sombra-fenda); opacity: 0; transition: opacity var(--medio) var(--suave);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent);
 }
+.sanfona-dia.em-coluna > .sanfona-aberto[data-rolada]::after { opacity: 1; }
 
 @media (prefers-reduced-motion: reduce) {
   .sanfona { transition: none; }
