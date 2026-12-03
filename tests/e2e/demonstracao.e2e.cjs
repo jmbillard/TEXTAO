@@ -21,7 +21,7 @@ const { mkdirSync, mkdtempSync, realpathSync, rmSync, existsSync } = require('no
 const net = require('node:net');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
-const { checksVerdes, rolagemNosCantos } = require('./coerencia.cjs');
+const { checksVerdes, rolagemNosCantos, escolherNoBalao } = require('./coerencia.cjs');
 
 let chromium;
 try {
@@ -259,6 +259,8 @@ async function escreverEMandar(navegador, url) {
   await p.keyboard.type('SÁBADO, 11H', { delay: 6 });
   await p.keyboard.press('ControlOrMeta+u');
   await p.waitForSelector('.artes-da-escrita .arte-da-escrita >> nth=1');
+  // #433: a praça na folha, obrigatória para mandar para aprovar
+  await escolherNoBalao(p.locator('.folha-escrita-praca'), 'RJ');
   await p.waitForSelector('.escrita-salvo[data-salvamento="salvo"]', { timeout: 10000 });
   await etiquetaNoTopo(p, 'a página do roteiro');
   await p.waitForSelector('.escrita-mandar:not([disabled])');

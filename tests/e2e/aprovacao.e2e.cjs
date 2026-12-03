@@ -175,6 +175,9 @@ async function principal() {
     assert.ok(await bia.p.evaluate(() => document.activeElement?.matches('.folha-escrita-titulo')), 'o foco vai para o título que falta');
     await capturar(bia.p, '01c-barrado-sem-titulo-computador-claro');
     await marina.p.fill('.folha-escrita-titulo', 'Brasa na Panela · sábado');
+    // o título de volta chega ao servidor (a sala grava) antes de mandar: as listas leem o gravado
+    for (let i = 0; i < 80 && (await (await como(MARINA)(`/roteiros/${ID}`)).json()).meta?.titulo !== 'Brasa na Panela · sábado'; i++) await marina.p.waitForTimeout(250);
+    assert.equal((await (await como(MARINA)(`/roteiros/${ID}`)).json()).meta?.titulo, 'Brasa na Panela · sábado', 'o título gravado');
     await bia.p.waitForFunction(() => document.querySelector('.escrita-mandar') && !document.querySelector('.escrita-mandar').hasAttribute('data-falta'), null, { timeout: 10000 });
     await semUnha(bia.p, 'a folha com a praça');
     console.log('ok: sem a praça ou sem o título, o Mandar para aprovar fica barrado e diz o motivo; a praça se escolhe na folha');
