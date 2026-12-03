@@ -182,8 +182,9 @@ export interface OpcaoDaEscolha {
  * @param vazio o texto da pílula sem nada escolhido ("Escolha…")
  * @param fixo a pílula diz sempre `vazio` (a escolha que age e não guarda, como o "Mover para…")
  * @param icone no lugar da pílula, só o ícone (o "⇄" do Mover para… do Montar a pauta), sem a setinha
+ * @param dados os `data-*` da caixa, para o estado que a peça de fora desenha (a praça que pede atenção, #435)
  */
-export function EscolhaNoBalao({ valor, opcoes, escolher, rotulo, titulo, vazio = 'Escolha…', fixo = false, icone, disabled = false, className = '', largura = 280, emOrdem = true }: { valor: string; opcoes: readonly OpcaoDaEscolha[]; escolher: (id: string) => void; rotulo: string; titulo?: string; vazio?: string; fixo?: boolean; icone?: ReactNode; disabled?: boolean; className?: string; largura?: number; emOrdem?: boolean }) {
+export function EscolhaNoBalao({ valor, opcoes, escolher, rotulo, titulo, vazio = 'Escolha…', fixo = false, icone, disabled = false, className = '', largura = 280, emOrdem = true, dados }: { valor: string; opcoes: readonly OpcaoDaEscolha[]; escolher: (id: string) => void; rotulo: string; titulo?: string; vazio?: string; fixo?: boolean; icone?: ReactNode; disabled?: boolean; className?: string; largura?: number; emOrdem?: boolean; dados?: Record<`data-${string}`, string> }) {
   const [ancora, setAncora] = useState<DOMRect | null>(null);
   const fechouEm = useRef(0);
   const botao = useRef<HTMLButtonElement>(null);
@@ -197,7 +198,7 @@ export function EscolhaNoBalao({ valor, opcoes, escolher, rotulo, titulo, vazio 
   };
   const parar = (e: React.SyntheticEvent) => e.stopPropagation();
   return (
-    <span className={`escolha-no-balao-caixa ${className}`.trim()} onPointerDown={parar} onClick={parar}>
+    <span className={`escolha-no-balao-caixa ${className}`.trim()} {...dados} onPointerDown={parar} onClick={parar}>
       <button
         ref={botao}
         type="button"

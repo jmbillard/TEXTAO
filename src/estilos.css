@@ -836,10 +836,14 @@ kbd {
 }
 .presente.mais { background: var(--neutro); color: var(--tinta2); }
 .collaboration-cursor__caret { position: relative; margin: 0 -1px; border-left: 2px solid; border-color: inherit; pointer-events: none; word-break: normal; }
+/* a etiqueta do cursor com nome (#435): um retângulo de cantos pequenos, colado à barra do cursor (termina onde ela
+   começa, na mesma borda esquerda), na cor da pessoa; baixa, para caber entre as linhas sem cobrir as letras de cima.
+   Perto da borda direita da folha, vira para a esquerda da barra (a `EtiquetasQueCabem`, `etiquetasQueCabem.ts`), para não vazar. */
 .collaboration-cursor__label {
-  position: absolute; left: -2px; top: -1.45em; padding: 1px 6px; border-radius: 6px 6px 6px 0; color: #fff; white-space: nowrap; user-select: none;
-  font: 600 10.5px/1.5 var(--sans); letter-spacing: 0.02em; text-transform: none; font-style: normal;
+  position: absolute; left: -2px; bottom: 100%; padding: 0 5px; border-radius: 2px 2px 2px 0; color: #fff; white-space: nowrap; user-select: none; pointer-events: none;
+  font: 600 10px/1.3 var(--sans); letter-spacing: 0.02em; text-transform: none; font-style: normal;
 }
+.collaboration-cursor__label.para-a-esquerda { left: auto; right: 0; border-radius: 2px 2px 0 2px; }
 .quem li { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; }
 .quem li.com-acesso { background: color-mix(in srgb, var(--ultra-suave) 60%, transparent); }
 .quem-pessoa { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -2278,12 +2282,22 @@ a.ficha-marca.trello { text-decoration: none; }
 /* o "+ cadastrar" da atração (o `BotaoDeIncluir`) e a praça no seletor compacto (#343, o `EscolhaNoBalao`), na claquete */
 .claquete .cadastrar-c { padding: 0; color: rgb(244 241 234 / 65%); font: 500 12px var(--sans); }
 .claquete .cadastrar-c:hover, .claquete .cadastrar-c:focus-visible { color: #f4f1ea; }
-.claquete .praca-c { flex: none; }
-/* #401: a praça maior, mais fácil de ver e de tocar */
-.claquete .praca-c .escolha-no-balao { height: 32px; min-width: 64px; justify-content: space-between; gap: 8px; padding: 0 11px 0 14px; border: 1px solid rgb(244 241 234 / 34%); background: none; color: #f4f1ea; font: 700 14px var(--sans); letter-spacing: 0.02em; }
-.claquete .praca-c .escolha-no-balao svg { color: rgb(244 241 234 / 60%); }
-.claquete .praca-c .escolha-no-balao:hover:not(:disabled), .claquete .praca-c .escolha-no-balao[aria-expanded='true'] { background: rgb(244 241 234 / 12%); border-color: rgb(244 241 234 / 55%); }
-.claquete .praca-c .escolha-no-balao:disabled { opacity: 0.7; cursor: not-allowed; }
+/* O `SeletorDePraca` (#343, #401, #435), o dropdown padrão da praça, um desenho só onde a praça de um roteiro se
+   escolhe (a claquete da revisão e a folha de escrita): a sigla em negrito e a setinha no contorno fino, sem fundo. Só a
+   tinta muda com o fundo (as `--praca-*`): a do papel por padrão, a clara na claquete preta. */
+.seletor-de-praca { flex: none; --praca-tinta: var(--tinta); --praca-borda: var(--regua-forte); --praca-seta: var(--tinta3); --praca-fundo-ativo: var(--neutro); --praca-borda-ativa: var(--tinta3); }
+.escolha-no-balao-caixa.seletor-de-praca .escolha-no-balao { height: 32px; min-width: 64px; justify-content: space-between; gap: 8px; padding: 0 11px 0 14px; border: 1px solid var(--praca-borda); background: none; color: var(--praca-tinta); font: 700 14px var(--sans); letter-spacing: 0.02em; }
+.escolha-no-balao-caixa.seletor-de-praca .escolha-no-balao svg { color: var(--praca-seta); }
+.escolha-no-balao-caixa.seletor-de-praca .escolha-no-balao:hover:not(:disabled), .escolha-no-balao-caixa.seletor-de-praca .escolha-no-balao[aria-expanded='true'] { background: var(--praca-fundo-ativo); border-color: var(--praca-borda-ativa); }
+.escolha-no-balao-caixa.seletor-de-praca .escolha-no-balao:disabled { opacity: 0.7; cursor: not-allowed; }
+/* a praça que falta e pede atenção (o Mandar para aprovar barrado): o fundo levemente tingido e a tinta de `--falta`, sem
+   contorno nem faixa; o foco que o aviso leva até ela não desenha o anel (a cor já diz onde olhar) */
+.escolha-no-balao-caixa.seletor-de-praca[data-atencao] .escolha-no-balao { background: var(--falta-fundo); border-color: transparent; color: var(--falta); outline: 0; }
+.escolha-no-balao-caixa.seletor-de-praca[data-atencao] .escolha-no-balao svg { color: var(--falta); }
+/* no celular, o desenho de sempre com o alvo de dedo (44 px) */
+@media (max-width: 600px) { .escolha-no-balao-caixa.seletor-de-praca .escolha-no-balao { height: 44px; min-width: 72px; } }
+/* na claquete preta, a tinta clara */
+.claquete .praca-c { --praca-tinta: #f4f1ea; --praca-borda: rgb(244 241 234 / 34%); --praca-seta: rgb(244 241 234 / 60%); --praca-fundo-ativo: rgb(244 241 234 / 12%); --praca-borda-ativa: rgb(244 241 234 / 55%); }
 @media (max-width: 640px) { .pular { display: none; } }
 /* pendências no alto do cartão de artes, com um separador antes da lista */
 .cartao > .pendencias-editor { margin-bottom: 4px; }
@@ -3181,8 +3195,6 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
   .ficha-celular .trio { grid-template-columns: 1fr 1fr; }
   .ficha-celular .trio > :first-child { grid-column: 1 / -1; border-bottom: 1px solid rgb(244 241 234 / 30%); }
   .ficha-celular .trio > :nth-child(2) { border-left: 0; padding-left: 0; }
-  /* as praças: o desenho de sempre, o alvo de toque mais alto */
-  .claquete .praca-c .escolha-no-balao { height: 40px; min-width: 72px; }
 
   /* ---- "Para revisar": recolhido, as pendências numa linha; aberto, a lista com "Ver" e "Escolher" ---- */
   .cartao.pendencias-celular { padding: 0; }

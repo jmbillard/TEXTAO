@@ -154,7 +154,7 @@ describe('o LOC: e os ??? da revisão (#331)', () => {
 describe('a linha da atração da claquete no Careta (#335)', () => {
   const careta = (escuro: boolean) => ({ ...(escuro ? ESCURO : CLARO), ...tokens(new RegExp(`^:root\\[data-estilo='careta'\\]${escuro ? "\\[data-theme='dark'\\]" : ''} \\{([\\s\\S]*?)\\n\\}`, 'm'), temas) });
   /** A regra do Careta para a peça (o seletor exato) e o token de uma propriedade dela. */
-  const tokenDa = (peca: string, prop: 'color' | 'background') => {
+  const tokenDa = (peca: string, prop: 'color' | 'background' | '--praca-tinta') => {
     const regra = [...temas.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find((m) => m[1].trim() === `:root[data-estilo='careta'] ${peca}`);
     expect(regra, `a regra do Careta para ${peca}`).toBeTruthy();
     const valor = new RegExp(`(?:^|;)\\s*${prop}:\\s*var\\(--([\\w-]+)\\)`).exec(regra![2])?.[1];
@@ -165,7 +165,8 @@ describe('a linha da atração da claquete no Careta (#335)', () => {
   const pecas: [string, string][] = [
     ['.claquete .escolha-nome-valor', 'cartao'],
     // a praça no seletor compacto (#343), sem fundo próprio, e as pessoas na claquete (#343)
-    ['.claquete .praca-c .escolha-no-balao', 'cartao'],
+    // (#435: a tinta da praça é a `--praca-tinta` do `SeletorDePraca`, que a claquete do Careta troca)
+    ['.claquete .praca-c', 'cartao'],
     ['.claquete .ir-pessoas :is(.cu-pessoa, .escolha-nome-valor)', 'cartao'],
     ['.claquete .cadastrar-c', 'cartao'],
     ['.claquete .qual-atracao-c small', 'cartao'],
@@ -174,7 +175,7 @@ describe('a linha da atração da claquete no Careta (#335)', () => {
     it(`careta ${escuro ? 'escuro' : 'claro'}: o nome da atração e as praças passam de 4,5:1 sobre a claquete`, () => {
       const t = careta(escuro);
       for (const [peca, fundo] of pecas) {
-        const cor = tokenDa(peca, 'color');
+        const cor = tokenDa(peca, peca === '.claquete .praca-c' ? '--praca-tinta' : 'color');
         expect(contraste(t[cor], t[fundo]), `${peca} (--${cor}) sobre --${fundo}`).toBeGreaterThanOrEqual(4.5);
       }
     });

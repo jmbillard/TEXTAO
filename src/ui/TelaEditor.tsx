@@ -21,6 +21,7 @@ import { abrirSala, corDe, ponteirosDaSala, type Sala } from '../dados/colaborac
 import { useSalaAoVivo } from './salaAoVivo';
 import { Ponteiros, useMeuPonteiro, type PonteiroDeAlguem, type PosicaoPonteiro } from './ponteiros';
 import { meuCursor } from './cursores';
+import { EtiquetasQueCabem } from './etiquetasQueCabem';
 import { useAoMudar } from './aoVivo';
 import { armazenamento, atracaoNoServidor, atualizarVocabulario, baixarOriginal, consultarAcervo, consultarPauta, mandarParaTrello, palpitesDoRedator, quemNosRoteiros, temTrello, type EnvioTrello, type Leitura, type PresencaNosRoteiros, type Resumo, type Versao } from '../dados/armazenamento';
 import { casoDaLeitura, LinkQuebrado } from './LinkQuebrado';
@@ -616,6 +617,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
               provider: sala.provedor,
               user: { name: pessoa?.nome ?? 'Alguém', email: pessoa?.email ?? '', color: corDe(pessoa?.email ?? '') },
             }),
+            EtiquetasQueCabem,
           ]
         : [History.configure({ depth: 500 })]),
     ],

@@ -1,7 +1,10 @@
 /* O editor de escrita (#189): o Roteiro sendo escrito, numa folha corrida de papel (o mesmo da revisão), com o título no
    topo e a margem dos tipos à esquerda (#190). Nada de "unha" e nada de ✓: o salvo é a bolinha verde (#345). */
 
-.escrita-barra { display: flex; align-items: center; gap: 12px; max-width: 980px; margin: 0 auto; padding: 0 32px 10px; min-height: 40px; }
+/* #435: a largura da página de escrita, uma só para a barra, a faixa e o conteúdo (a folha e a coluna das artes): quem
+   muda a largura muda a variável, e as bordas dos três coincidem sempre */
+.pagina-escrita { --largura-da-escrita: 1320px; --recuo-da-escrita: 32px; }
+.escrita-barra { display: flex; align-items: center; gap: 12px; max-width: var(--largura-da-escrita, 980px); margin: 0 auto; padding: 0 var(--recuo-da-escrita, 32px) 10px; min-height: 40px; }
 .escrita-barra .espaco { flex: 1; }
 /* o voltar é o `BotaoDeVoltar` da revisão (#345), com o desenho dele */
 .escrita-voltar { flex: none; }
@@ -11,21 +14,23 @@
 /* quem mais está no roteiro (#191): a peça `Presentes` da prévia, antes de quem vê */
 .escrita-presentes { display: inline-flex; }
 .escrita-presentes .na-fila { margin-right: 2px; }
-/* os cursores dos colegas na folha: o nome sobe um pouco acima da linha alta da escrita */
-.folha-escrita .collaboration-cursor__label { top: -1.25em; animation: surgir 0.25s var(--suave) both; }
+/* os cursores dos colegas na folha: o nome chega de leve */
+.folha-escrita .collaboration-cursor__label { animation: surgir 0.25s var(--suave) both; }
 
 /* o painel de quem vê abre para baixo, alinhado à direita do botão */
 .escrita-visibilidade .painel-compartilhar { right: 0; left: auto; }
 
-/* quem não escreve lê, e a faixa diz isso: o fundo levemente tingido, sem borda lateral */
+/* quem não escreve lê, e a faixa diz isso: o fundo levemente tingido, sem borda lateral. #435: as bordas da faixa são as
+   do conteúdo abaixo dela (a largura da página menos o recuo dos dois lados), em qualquer largura da tela */
 .escrita-so-lendo {
-  display: flex; align-items: center; gap: 10px; max-width: 916px; margin: 0 auto 14px; padding: 10px 16px; border-radius: 10px;
+  display: flex; align-items: center; gap: 10px; width: calc(100% - 2 * var(--recuo-da-escrita, 32px)); max-width: calc(var(--largura-da-escrita, 980px) - 2 * var(--recuo-da-escrita, 32px));
+  margin: 0 auto 14px; padding: 10px 16px; border-radius: 10px;
   background: var(--neutro); color: var(--tinta2); font-size: 13.5px; animation: surgir 0.3s var(--suave) both;
 }
 .escrita-so-lendo b { color: var(--tinta); font-weight: 600; }
 .escrita-so-lendo svg { flex: none; color: var(--tinta3); }
 
-.escrita { max-width: 980px; margin: 0 auto; padding: 0 32px 120px; }
+.escrita { max-width: var(--largura-da-escrita, 980px); margin: 0 auto; padding: 0 var(--recuo-da-escrita, 32px) 120px; }
 .folha-escrita {
   background: var(--folha-fibras), var(--folha-grao), var(--papel); border: 1px solid var(--regua); border-radius: 4px;
   box-shadow: var(--sombra-folha); min-height: 70vh;
@@ -86,7 +91,8 @@
 @media (max-width: 600px) {
   .escrita-barra { padding: 0 16px 8px; gap: 8px; flex-wrap: wrap; }
   .escrita-barra .visibilidade-nome { display: none; }
-  .escrita-so-lendo { margin: 0 12px 12px; }
+  /* no celular a folha sangra até as bordas da tela: a faixa fica com as bordas dos cartões abaixo dela (12 px) */
+  .escrita-so-lendo { width: auto; max-width: none; margin: 0 12px 12px; }
   .escrita { padding: 0 0 80px; }
   .folha-escrita { --margem-dos-tipos: 0px; border-left: 0; border-right: 0; border-radius: 0; padding: 26px 18px 60px; min-height: 60vh; }
   .folha-escrita-titulo { font-size: 30px; }
@@ -96,15 +102,14 @@
 /* ================= escrever (#190) ================= */
 
 /* a folha e a lista das artes ao lado; abaixo de 1180 px, a lista desce para depois da folha */
-.escrita-barra { max-width: 1320px; }
-.escrita { max-width: 1320px; display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 24px; align-items: start; }
+.escrita { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 24px; align-items: start; }
 .escrita-lado { position: sticky; top: 16px; min-width: 0; display: flex; flex-direction: column; gap: 14px; animation: entrar-suave 0.4s 0.2s var(--suave) both; }
 /* a lista das artes recolhida (`ArtesQueRecolhem`): a coluna encolhe até a pílula e a folha ganha o espaço, no mesmo
    tempo da dobra */
 .escrita { transition: grid-template-columns 0.36s var(--suave); }
 @media (min-width: 1181px) { .escrita:has(.artes-que-recolhem[data-recolhida]) { grid-template-columns: minmax(0, 1fr) 132px; } }
 @media (max-width: 1180px) {
-  .escrita, .escrita-barra { max-width: 980px; }
+  .pagina-escrita { --largura-da-escrita: 980px; }
   .escrita { grid-template-columns: minmax(0, 1fr); }
   .escrita-lado { position: static; }
 }
