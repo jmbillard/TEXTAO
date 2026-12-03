@@ -4753,6 +4753,18 @@ async function osCaminhosEditaveis(navegador, url, db) {
     await p.keyboard.press('Enter');
     await secao.locator('.cda-saida[data-ajustado]').waitFor();
     assert.equal((await saida.locator('.cdc-texto').getAttribute('aria-label')).replace(/\s/g, ''), especial.replace(/\s/g, ''), 'o token trocado pela atração');
+    // o desfazer volta ao de antes. #411: logo depois da mudança, enquanto a caixinha está à vista (ela fecha em 8 s;
+    // com as conferências de antes no meio e a máquina carregada, fechava antes do clique)
+    await p.locator('.desfazer', { hasText: 'A saída da arte mudou só neste card' }).waitFor();
+    await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
+    await secao.locator('.cda-saida:not(.cdc-sub):not([data-ajustado])').waitFor();
+    for (let i = 0; i < 50 && (await ajusteAgora(p)) !== null; i++) await p.waitForTimeout(100);
+    assert.equal(await ajusteAgora(p), null, 'o desfazer tirou o ajuste');
+    // de novo
+    await saida.locator('.cdc-editar').click();
+    await campo.fill('\\\\arte-ficticia\\PROMO\\ESPECIAIS\\{atracao}');
+    await p.keyboard.press('Enter');
+    await secao.locator('.cda-saida[data-ajustado]').waitFor();
     // #254: nada de etiqueta no cartão ("ajustado à mão", "só no Mac"): só o título e os ícones na quina; o "voltar ao
     // da atração" aparece no modo de edição, só no caminho ajustado
     assert.equal(await secao.locator('.cdc-ajustado, .cda-so').count(), 0, 'nenhuma etiqueta nos cartões');
@@ -4767,17 +4779,7 @@ async function osCaminhosEditaveis(navegador, url, db) {
     assert.equal(await secao.locator('.cda-base').getByRole('button', { name: 'voltar ao da atração' }).count(), 0, 'nem na edição');
     await p.keyboard.press('Escape');
     await capturarOCard(p, '254b-02-ajustado-icones-na-quina');
-    await p.locator('.desfazer', { hasText: 'A saída da arte mudou só neste card' }).waitFor();
-    // o desfazer volta ao de antes
-    await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
-    await secao.locator('.cda-saida:not(.cdc-sub):not([data-ajustado])').waitFor();
-    for (let i = 0; i < 50 && (await ajusteAgora(p)) !== null; i++) await p.waitForTimeout(100);
-    assert.equal(await ajusteAgora(p), null, 'o desfazer tirou o ajuste');
-    // de novo, e as duas subpastas pelo campo só: /nome e Enter
-    await saida.locator('.cdc-editar').click();
-    await campo.fill('\\\\arte-ficticia\\PROMO\\ESPECIAIS\\{atracao}');
-    await p.keyboard.press('Enter');
-    await secao.locator('.cda-saida[data-ajustado]').waitFor();
+    // as duas subpastas pelo campo só: /nome e Enter
     const nova = secao.getByRole('combobox', { name: 'A subpasta nova' });
     const subs = secao.locator('[data-caminho="subpasta"]');
     const caminhoDe = async (l) => (await l.locator('.cdc-subpasta-nome').getAttribute('title')).replace(/\s/g, '');
