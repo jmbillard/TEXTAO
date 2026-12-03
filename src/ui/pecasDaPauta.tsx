@@ -418,7 +418,7 @@ export function ClaqueteAberta({ aberta, linhas: todas, hoje, voce, escala, fech
     if (!escolhida || inicial) return;
     let vivo = true;
     let lida: ProducaoAbertaLida | null = null;
-    const pedido = lerProducaoAberta(escolhida).then((l) => (lida = l), () => null);
+    const pedido = lerProducaoAberta(escolhida, { rapida: true }).then((l) => (lida = l), () => null);
     void Promise.race([pedido, new Promise((ok) => setTimeout(ok, ESPERA_PARA_ABRIR_MS))]).then(() => vivo && setInicial({ id: escolhida, lida }));
     return () => {
       vivo = false;

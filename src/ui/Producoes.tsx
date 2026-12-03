@@ -251,7 +251,8 @@ const ESPERA_PARA_ABRIR_MS = 350;
     (`ESPERA_PARA_ABRIR_MS`); sem ela a tempo, null, e o card aberto lê ao abrir. As Produções e o Hoje (#269). */
 export async function lidaParaAbrir(id: string): Promise<ProducaoLida | null> {
   let inicial: ProducaoLida | null = null;
-  const pedido = lerProducaoAberta(id).then((l) => (inicial = l), () => null);
+  // #441: a leitura rápida (sem esperar o Trello); o card aberto relê por inteiro logo depois
+  const pedido = lerProducaoAberta(id, { rapida: true }).then((l) => (inicial = l), () => null);
   await Promise.race([pedido, new Promise((ok) => setTimeout(ok, ESPERA_PARA_ABRIR_MS))]);
   return inicial;
 }

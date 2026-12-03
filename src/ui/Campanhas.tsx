@@ -470,7 +470,7 @@ export function PaginaDaCampanha({ id, topo, voltar }: { id: string; topo: React
   /** Abrir a Produção no card aberto (lida antes, até um instante, como nas Produções). */
   const abrir = (card: CardDaProducao, origem: HTMLElement) => {
     let inicial: ProducaoLida | null = null;
-    const pedido = lerProducaoAberta(card.id).then((l) => (inicial = l), () => null);
+    const pedido = lerProducaoAberta(card.id, { rapida: true }).then((l) => (inicial = l), () => null);
     void Promise.race([pedido, new Promise((ok) => setTimeout(ok, ESPERA_PARA_ABRIR_MS))]).then(() => setAberta({ card, origem, inicial }));
   };
   const fecharAberta = useCallback(() => setAberta(null), []);

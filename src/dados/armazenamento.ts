@@ -2357,7 +2357,9 @@ export interface TextoDoCard {
 export const lerTextoDoCard = (producao: string) => (armazenamento.tipo === 'servidor' ? pedir<TextoDoCard>(`/api/producoes/texto?producao=${encodeURIComponent(producao)}`) : Promise.resolve<TextoDoCard>({ roteiro: null }));
 /** Uma versão guardada do texto do card (#408): a meta e o documento daquela versão. */
 export const lerVersaoDoTextoDoCard = (producao: string, n: number) => pedir<ConteudoVersao>(`/api/producoes/texto?producao=${encodeURIComponent(producao)}&versao=${n}`);
-export const lerProducaoAberta = (producao: string) => pedir<ProducaoAberta>(`/api/producoes/aberta?producao=${encodeURIComponent(producao)}`);
+/** A Produção do card aberto. #441: `rapida` responde com o que o PROMeiro já sabe, sem esperar o checklist do Trello (o
+    card aparece com as artes na hora; a leitura de sempre, logo depois, traz o que mudou lá). */
+export const lerProducaoAberta = (producao: string, { rapida = false }: { rapida?: boolean } = {}) => pedir<ProducaoAberta>(`/api/producoes/aberta?producao=${encodeURIComponent(producao)}${rapida ? '&sincronizar=0' : ''}`);
 /* ---------- o Pedido avulso na Entrada (#211) ---------- */
 /** O que o rascunho do pedido lê: as atrações (com as keys, para a claquete sugerida) e as praças em que a pessoa pede. */
 export interface RascunhoDoPedidoLido {

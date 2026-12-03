@@ -312,9 +312,18 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   }, [producao, lida?.roteiro?.em, lida?.roteiro?.versao]);
   useEffect(() => {
     let vivo = true;
+    // #441: sem a leitura de quem abriu, a rápida primeiro (o que o PROMeiro já sabe, sem esperar o Trello): as artes
+    // aparecem na hora; a de sempre, que lê o checklist no Trello, vale por cima quando chega
+    let inteira = false;
+    if (!inicial)
+      lerProducaoAberta(producao, { rapida: true }).then(
+        (l) => vivo && !inteira && setLida((x) => x ?? l),
+        () => {},
+      );
     lerProducaoAberta(producao).then(
       (l) => {
         if (!vivo) return;
+        inteira = true;
         setLida(l);
         setErro('');
       },
