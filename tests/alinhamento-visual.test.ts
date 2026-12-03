@@ -58,9 +58,11 @@ describe('o alinhamento visual das telas (#264)', () => {
 
   // #267: o que sobrou do alinhamento; #284 reaberto (pedido do usuário): no computador, o nome da praça fechada fica
   // na vertical, com o mesmo giro do nome da coluna fina; fora dessa regra do computador, a linha deitada de sempre
-  it('as Produções: a praça fechada com o nome na vertical só no computador e a fenda pelo token, sem o --fenda de cor própria', () => {
+  it('as Produções: a praça fechada com o nome na vertical só no computador e a fenda em degradê (#450)', () => {
     const css = ler(join(RAIZ, 'src', 'ui', 'producoes.css'));
+    // #450 (pedido do usuário): a fenda volta a ser o degradê de antes do #267, que a sombra do token tinha apagado
     expect(css).not.toMatch(/--fenda/);
+    expect(css).toMatch(/h3::after \{[^}]*linear-gradient\(var\(--sombra-da-fenda\), transparent\)/);
     const doComputador = /@media \(min-width: 601px\) \{ \.prod-recolhido h2 \{([^}]*)\} \}/;
     const vertical = css.match(doComputador)?.[1] ?? '';
     expect(vertical).toMatch(/writing-mode:\s*vertical-rl/);

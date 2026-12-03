@@ -6657,6 +6657,9 @@ async function principal() {
     // SO=tamanhos440 roda só os três tamanhos de card e o título curto numa linha (#440), com as capturas em
     // CAPTURAS_440 (com ANTES=1, só as capturas, no código de antes)
     else if (process.env.SO === 'tamanhos440') await osTamanhosDo440(navegador, s.url, s.db, s.api);
+    // SO=largura450 roda só a largura da coluna seguindo o tamanho dos cards (#450), com as capturas em CAPTURAS_450
+    // (com ANTES=1, só as capturas, no código de antes)
+    else if (process.env.SO === 'largura450') await aLarguraDoTamanhoDo450(navegador, s.url, s.db, s.api);
     // SO=c3 roda só as Produções na C3 (#402), com as capturas em CAPTURAS_402
     else if (process.env.SO === 'c3') await aC3(navegador, s.url, s.db, s.api, chamadasAoTrello);
     else if (process.env.SO === 'card-aberto') {
@@ -8510,6 +8513,112 @@ async function asColunasDo412(navegador, url, db, api) {
   }
 }
 
+
+/** #450: a largura de cada coluna segue o tamanho dos cards dela, em qualquer coluna; no celular, sem rolar para o lado. */
+async function aLarguraDoTamanhoDo450(navegador, url, db, api) {
+  const PASTA = process.env.CAPTURAS_450 || '';
+  const ANTES = process.env.ANTES === '1';
+  if (PASTA) mkdirSync(PASTA, { recursive: true });
+  const foto = async (p, nome, alvo) => PASTA && (await quieta(p), await p.waitForTimeout(400), await (alvo ?? p).screenshot({ path: join(PASTA, `${ANTES ? 'antes' : 'depois'}-${nome}.png`) }));
+  const agoraIso = new Date().toISOString();
+  const emDias = (n) => new Date(Date.now() + n * DIA).toISOString();
+  const inserir = db.prepare('INSERT OR REPLACE INTO producoes (id, claquete, praca, etapa, designers, artes, atracao, entrada_em, entrega_em, prazo_em, criada_em, atualizada_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+  inserir.run('c450-entrada', `ALTAS ${dm(2)}`, 'G5', 'entrada', '[]', '["ALTAS DO DOMINGO","SÓ AQUI"]', 'Domingo de Festa', ha(0), null, emDias(2), agoraIso, agoraIso);
+  inserir.run('c450-produzindo', `ALTAS ${dm(3)}`, 'G5', 'produzindo', '["Dora Lima"]', '["HOJE","AMANHÃ","DOMINGO"]', 'Domingo de Festa', ha(0), null, emDias(3), agoraIso, agoraIso);
+  inserir.run('c450-entregue', `ALTAS ${dm(-1)}`, 'G5', 'entregue', '["Enzo Prado"]', '["HOJE"]', 'Domingo de Festa', ha(2), ha(0), null, agoraIso, agoraIso);
+  const preferir = (corpo) => fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify(corpo) });
+  const base = { 'producoes.recolhidos': [], 'producoes.ordem': [], 'producoes.dias': {}, 'producoes.campanha': null, 'producoes.filtros': { semDesigner: false, meus: false }, 'producoes.visao': { visualizacao: 'kanban', agrupamento: 'praca' }, 'tema.estilo': 'classico' };
+  const larguras = (p) => p.locator('.prod-bloco[data-praca="G5"] .prod-coluna').evaluateAll((cs) => Object.fromEntries(cs.map((c) => [c.dataset.coluna, Math.round(c.getBoundingClientRect().width)])));
+  const bloco = (p) => p.locator('.prod-bloco[data-praca="G5"]');
+  try {
+    // 1: a Entrada no completo e a Entregue no médio (a Produzindo no completo, de início)
+    await preferir({ ...base, 'producoes.tamanhos': { entrada: 'completo', produzindo: 'completo', entregue: 'medio' } });
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+    await cardDe(p, 'Novela Sinfonia').waitFor();
+    await quieta(p);
+    await foto(p, 'computador', bloco(p));
+    if (ANTES) { await ctx.close(); const m = await abrir(navegador, url, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 }); await cardDe(m.p, 'Novela Sinfonia').waitFor(); await foto(m.p, 'celular'); await m.ctx.close(); return; }
+    const l = await larguras(p);
+    assert.ok(Math.abs(l.entrada - l.produzindo) <= 2, `a Entrada no completo tem a largura da Produzindo (${JSON.stringify(l)})`);
+    assert.ok(l.entregue < l.entrada - 20, `a Entregue no médio é mais estreita que as completas (${JSON.stringify(l)})`);
+    // o botão da Entrada gira para o compacto: ela estreita; a Produzindo (completo) não muda de tamanho de card
+    const girar = async (k) => { await bloco(p).locator(`.prod-coluna[data-coluna="${k}"] .prod-tamanho`).click(); await quieta(p); await p.waitForTimeout(400); };
+    await girar('entrada'); // completo -> compacto
+    const c = await larguras(p);
+    assert.ok(c.entrada < l.entrada - 40, `a Entrada compacta estreitou (${JSON.stringify(c)})`);
+    await girar('entrada'); // compacto -> médio
+    const m = await larguras(p);
+    assert.ok(m.entrada > c.entrada + 20 && m.entrada < m.produzindo - 20, `a Entrada média, entre a compacta e a completa (${JSON.stringify(m)})`);
+    await girar('entrada'); // médio -> completo: volta à largura de antes
+    const v = await larguras(p);
+    assert.ok(Math.abs(v.entrada - l.entrada) <= 2, `a Entrada completa voltou à largura (${JSON.stringify(v)})`);
+    // a Produzindo no compacto estreita (qualquer coluna segue o tamanho dela)
+    await girar('produzindo');
+    const pc = await larguras(p);
+    assert.ok(pc.produzindo < v.produzindo - 40, `a Produzindo compacta estreitou (${JSON.stringify(pc)})`);
+    await girar('produzindo'); await girar('produzindo'); // de volta ao completo
+    // nada vaza do bloco; as colunas e o miolo cabem na área do bloco ou a rolagem é a da área
+    const vaza = await p.locator('.prod-coluna').evaluateAll((cs) => cs.filter((c) => c.scrollWidth > c.clientWidth + 1).map((c) => c.dataset.coluna));
+    assert.deepEqual(vaza, [], 'nada vaza das colunas');
+    assert.deepEqual(erros, [], 'sem erros na página');
+    await ctx.close();
+    // a coluna rolada: nada passa por cima do topo dela (a pílula do designer, o "+", o marca-texto), nos três tamanhos
+    {
+      const ins = db.prepare('INSERT OR REPLACE INTO producoes (id, claquete, praca, etapa, designers, artes, atracao, prioridade, entrada_em, entrega_em, prazo_em, criada_em, atualizada_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+      for (let i = 0; i < 24; i++) {
+        ins.run(`c450-p${i}`, `Encontro Praças ${dm(4 + (i % 3))} (${i})`, 'G5', 'produzindo', i % 2 ? '["Dora Lima","Enzo Prado"]' : '["Dora Lima"]', '["HOJE","AMANHÃ","DOMINGO"]', 'Domingo de Festa', i % 3 === 0 ? 'ALTA' : null, ha(0), null, emDias(3 + (i % 4)), agoraIso, agoraIso);
+        ins.run(`c450-e${i}`, `Encontro Praças ${dm(-1 - (i % 3))} (${i})`, 'G5', 'entregue', '["Enzo Prado"]', '["HOJE"]', 'Domingo de Festa', i % 3 === 0 ? 'ALTA' : null, ha(2), ha(0), null, agoraIso, agoraIso);
+      }
+      const rolada = await abrir(navegador, url, { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+      const q = rolada.p;
+      await cardDe(q, 'Novela Sinfonia').waitFor();
+      await quieta(q);
+      const mexer = async (k, t) => { while ((await bloco(q).locator(`.prod-coluna[data-coluna="${k}"]`).getAttribute('data-tamanho')) !== t) { await bloco(q).locator(`.prod-coluna[data-coluna="${k}"] .prod-tamanho`).click(); await quieta(q); } };
+      const sobrepoe = () => q.locator('.prod-bloco[data-praca="G5"] .prod-colunas').evaluate(async (area) => {
+        const falhas = [];
+        for (const k of ['entrada', 'produzindo', 'entregue']) {
+          const col = area.querySelector(`.prod-coluna[data-coluna="${k}"]`);
+          const h = col.querySelector('h3');
+          for (const y of [200, 400, 800, 1200]) {
+            area.scrollTop = y;
+            await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+            const r = h.getBoundingClientRect();
+            for (let fx = 0.05; fx < 1; fx += 0.1) for (let fy = 0.1; fy < 1; fy += 0.2) {
+              const x = r.left + r.width * fx; const yy = r.top + r.height * fy;
+              const topo = document.elementsFromPoint(x, yy)[0];
+              if (topo && !h.contains(topo) && !col.contains(topo) === false && topo !== col) falhas.push(`${k}@${y}: ${topo.className?.baseVal ?? topo.className}`);
+            }
+          }
+          area.scrollTop = 0;
+        }
+        return [...new Set(falhas)];
+      });
+      for (const t of ['completo', 'medio', 'compacto']) {
+        await mexer('produzindo', t); await mexer('entregue', t); await mexer('entrada', t);
+        const falhas = await sobrepoe();
+        assert.deepEqual(falhas, [], `com os cards ${t}, nada passa por cima do topo da coluna rolada`);
+        if (t === 'completo') {
+          await bloco(q).locator('.prod-colunas').evaluate((a) => { a.scrollTop = 500; });
+          await foto(q, 'computador-rolada', bloco(q));
+          const fenda = await bloco(q).locator('.prod-coluna').evaluateAll((cs) => cs.map((c) => [c.dataset.coluna, 'coberta' in c.dataset, getComputedStyle(c.querySelector('h3'), '::after').opacity]));
+          assert.ok(fenda.filter(([, c]) => c).every(([, , o]) => o === '1') && fenda.some(([, c]) => c), `a fenda aparece nas colunas com card por baixo (${JSON.stringify(fenda)})`);
+        }
+      }
+      await rolada.ctx.close();
+    }
+    // o celular: uma coluna embaixo da outra, sem rolar para o lado, qualquer que seja o tamanho
+    const cel = await abrir(navegador, url, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+    await cardDe(cel.p, 'Novela Sinfonia').waitFor();
+    await quieta(cel.p);
+    const lado = await cel.p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    assert.ok(lado <= 1, `no celular, sem rolar para o lado (${lado})`);
+    await foto(cel.p, 'celular');
+    await cel.ctx.close();
+    console.log('ok: #450: a largura da coluna segue o tamanho dos cards (completo = Produzindo, médio = Entrada, compacto = Entregue), em qualquer coluna, sem vazar e sem rolar no celular');
+  } finally {
+    await preferir({ ...base, 'producoes.tamanhos': { entrada: 'medio', produzindo: 'completo', entregue: 'compacto' } });
+  }
+}
 
 /**
  * #440, os três tamanhos de card: o botão no canto do topo de cada coluna gira o tamanho dos cards dela, compacto →

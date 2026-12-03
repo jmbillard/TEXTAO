@@ -223,13 +223,16 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 /* a fenda (#167): uma sombra bem leve embaixo do cabeçalho preso, só onde há card passando por baixo dele */
 /* #217: só na largura dos cards (o cabeçalho passa 6 px de cada lado), afinando nas pontas, sem chegar às bordas */
 .prod-coluna h3::after {
-  content: ''; position: absolute; left: 6px; right: 6px; pointer-events: none;
-  /* #267: a sombra do que se ergue um pouco (--sombra-leve), cortada para aparecer só embaixo do cabeçalho */
-  top: calc(100% - 2px); height: 2px; box-shadow: var(--sombra-leve); clip-path: inset(2px -4px -8px -4px); opacity: 0; transition: opacity var(--medio) var(--suave);
+  content: ''; position: absolute; left: 6px; right: 6px; top: 100%; height: 10px; pointer-events: none;
+  /* #450: a fenda de antes do #267, que a sombra do token (cortada em 2 px) apagou: o degradê de 10 px que some para baixo */
+  background: linear-gradient(var(--sombra-da-fenda), transparent); opacity: 0; transition: opacity var(--medio) var(--suave);
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent);
   mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent);
 }
 .prod-coluna[data-coberta] h3::after { opacity: 1; }
+.pagina.producoes { --sombra-da-fenda: rgb(26 25 22 / 9%); }
+:root[data-theme='dark'] .pagina.producoes { --sombra-da-fenda: rgb(0 0 0 / 42%); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .pagina.producoes { --sombra-da-fenda: rgb(0 0 0 / 42%); } }
 /* com a área rolada, o cabeçalho baixa */
 .prod-bloco[data-rolada] .prod-coluna h3 { padding-top: 6px; padding-bottom: 6px; }
 .prod-coluna-nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -274,7 +277,7 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 
 /* ---------- o card (como o da agenda), estreito para caber três colunas por bloco ---------- */
 /* #210: com espaço, em grade: cada card entre --card-min e o dobro; as vagas que sobram ficam vazias (auto-fill) */
-.prod-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--card-min)), 1fr)); gap: 6px; align-items: start; --vaga-gap: 6px; }
+.prod-cards { isolation: isolate; /* #450: nada de dentro dos cards (a bolinha, o "+", o grifo) passa por cima do topo preso da coluna */ list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--card-min)), 1fr)); gap: 6px; align-items: start; --vaga-gap: 6px; }
 /* o card que chega na Produzindo enquanto ela se abre (#159) não se espreme na coluna fina: tem a largura de um card */
 .prod-coluna .prod-cards { min-width: 116px; }
 .prod-card {
