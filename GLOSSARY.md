@@ -103,6 +103,7 @@ revisão leva as artes a ela, ao card quando há) e faz a Produção nascer na E
 texto aprovado. Com o Trello, o card nasce na lista de entrada da praça (o envio de sempre) e a ligação fica guardada;
 sem ele, nada falha nem avisa. A reaprovação troca a cópia pela versão seguinte (a V2), sem outra Produção nem outro
 card; a linha do tempo da Produção conta o aprovou, o texto mudado e a versão nova aprovada.
+A linha do tempo da Produção conta também a escrita e os outros passos (#427: veja **Linha do tempo**).
 Na página (#425), a **faixa da aprovação** no topo da folha mostra o estado (a `BolinhaDeEstado`), quem mandou e
 quando, se é a **primeira ida** ou a **volta** (corrigido, ou o texto mudado depois de aprovado) e o motivo da
 reprovação; para o aprovador, o **Aprovar** e o **Reprovar**. Mudar o texto de um aprovado (não o título, nem as marcas
@@ -1067,7 +1068,17 @@ PROMeiro sabe (também na prioridade, na praça, na complexidade, na etapa e no 
 só para o que não tem autor (o "chegou", a etiqueta automática). Cada evento traz também a **etapa em que aconteceu**, tirada das
 mudanças de etapa: a mudança abre a etapa nova; antes da primeira mudança, a etapa de onde ela saiu; sem nenhuma, a de
 agora; o arquivar não abre etapa. Na revisão, o "chegou" e as versões do texto de antes do card ficam em **Na
-revisão**, e os de depois, na etapa do card naquela hora. A linha do tempo agrupa por etapa ou por data (a escolha de
+revisão**, e os de depois, na etapa do card naquela hora.
+A linha vai **desde a primeira letra** (#427): a Produção que nasceu de um Roteiro escrito no PROMeiro mostra, no card
+e na revisão, as versões guardadas do escrito ("começou o texto", "editou o texto", "corrigiu o texto") e os passos da
+aprovação que ela mesma não anota ("mandou para aprovação", "reprovou o roteiro", com a conta dos comentários que quem
+reprovou deixou naquela ida e o motivo, e "reenviou para aprovação"), lidos do roteiro escrito quando a Produção abre
+(`eventosDaEscrita`), sem gravar nada nela. O que veio antes do card, e a aprovação que o fez nascer, ficam no grupo
+**Escrita e aprovação**, antes da Entrada (o último, na ordem de trás para a frente); o que acontece depois (o texto
+mudado, a volta pela aprovação) fica na etapa do card naquela hora. A primeira versão do escrito é a da **primeira
+letra digitada** no texto, de quem digitou; o roteiro criado vazio (ou só com o título) não tem versão. A primeira
+edição depois de uma reprovação fica guardada na hora, como "corrigiu", sem esperar os 5 minutos das versões.
+A linha do tempo agrupa por etapa ou por data (a escolha de
 cada pessoa) e filtra por quem fez. Qualquer pessoa logada lê (é o trabalho que a
 equipe toda já vê no card do Trello), sem os ids do Trello; as Produções inteiras continuam só para administradores.
 _Evitar_: histórico (na tela), log, atividade. Não confundir com a linha do tempo das edições, no editor do roteiro

@@ -43,6 +43,7 @@
     "e2e:pauta": "node tests/e2e/pauta.e2e.cjs",
     "e2e:pauta-sem-teable": "node tests/e2e/pauta-sem-teable.e2e.cjs",
     "e2e:nascimento-da-producao": "node tests/e2e/nascimento-da-producao.e2e.cjs",
+    "e2e:linha-do-tempo-da-escrita": "node tests/e2e/linha-do-tempo-da-escrita.e2e.cjs",
     "e2e:textura": "node tests/e2e/textura-do-papel.e2e.cjs",
     "e2e:temas": "node tests/e2e/temas.cjs",
     "e2e:raio-e-risco": "node tests/e2e/raio-e-risco.e2e.cjs",
