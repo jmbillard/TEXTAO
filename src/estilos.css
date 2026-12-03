@@ -51,6 +51,8 @@
   --sombra-leve: 0 1px 2px rgb(26 25 22 / 12%);
   /* a sombra bem colada do card nas colunas das Produções (#309) */
   --sombra-colada: 0 1px 1px rgb(0 0 0 / 8%), 0 2px 5px rgb(0 0 0 / 12%);
+  /* a fenda sob o topo preso das colunas das Produções (#167, #450): o degradê de 10 px que some para baixo, onde os cards passam por baixo */
+  --sombra-fenda: linear-gradient(rgb(26 25 22 / 9%), transparent);
   /* a cor de cada etapa (#309): a mesma da BolinhaDeEstado (os temas que trocam a bolinha trocam aqui também); a coluna
      aberta das Produções leva o fundo tingido dela, a --tinta-da-etapa por cima do --neutro */
   --etapa-entrada: var(--tinta3);
@@ -116,6 +118,7 @@
     --sombra-folha: 0 1px 0 rgb(255 255 255 / 3%) inset, 0 12px 32px rgb(0 0 0 / 35%);
     --sombra-leve: 0 1px 2px rgb(0 0 0 / 40%);
     --sombra-colada: 0 1px 1px rgb(0 0 0 / 45%), 0 2px 6px rgb(0 0 0 / 60%);
+    --sombra-fenda: linear-gradient(rgb(0 0 0 / 42%), transparent);
     --tour-veu: rgb(0 0 0 / 28%);
   }
 }
@@ -161,6 +164,7 @@
   --sombra-folha: 0 1px 0 rgb(255 255 255 / 3%) inset, 0 12px 32px rgb(0 0 0 / 35%);
   --sombra-leve: 0 1px 2px rgb(0 0 0 / 40%);
   --sombra-colada: 0 1px 1px rgb(0 0 0 / 45%), 0 2px 6px rgb(0 0 0 / 60%);
+  --sombra-fenda: linear-gradient(rgb(0 0 0 / 42%), transparent);
   --tour-veu: rgb(0 0 0 / 28%);
 }
 

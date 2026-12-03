@@ -224,15 +224,12 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 /* #217: só na largura dos cards (o cabeçalho passa 6 px de cada lado), afinando nas pontas, sem chegar às bordas */
 .prod-coluna h3::after {
   content: ''; position: absolute; left: 6px; right: 6px; top: 100%; height: 10px; pointer-events: none;
-  /* #450: a fenda de antes do #267, que a sombra do token (cortada em 2 px) apagou: o degradê de 10 px que some para baixo */
-  background: linear-gradient(var(--sombra-da-fenda), transparent); opacity: 0; transition: opacity var(--medio) var(--suave);
+  /* #450: o token --sombra-fenda: o degradê de 10 px de antes do #267, que a sombra de 2 px apagou */
+  background: var(--sombra-fenda); opacity: 0; transition: opacity var(--medio) var(--suave);
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent);
   mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent);
 }
 .prod-coluna[data-coberta] h3::after { opacity: 1; }
-.pagina.producoes { --sombra-da-fenda: rgb(26 25 22 / 9%); }
-:root[data-theme='dark'] .pagina.producoes { --sombra-da-fenda: rgb(0 0 0 / 42%); }
-@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .pagina.producoes { --sombra-da-fenda: rgb(0 0 0 / 42%); } }
 /* com a área rolada, o cabeçalho baixa */
 .prod-bloco[data-rolada] .prod-coluna h3 { padding-top: 6px; padding-bottom: 6px; }
 .prod-coluna-nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

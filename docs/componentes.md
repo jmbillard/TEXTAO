@@ -23,11 +23,11 @@ as durações `--rapido` (0.15s) e `--medio` (0.2s) e o respeito ao `prefers-red
   escolhida num menu ou seletor, e nunca em `--ok`.
 - **Toda tela de lista ou agenda tem a busca na lupa do topo, no lugar de todas** (veja abaixo).
 - **O laranja `--ultra` é o destaque**: o que é seu, o que é agora, o número da sua tarefa.
-- **As sombras são quatro tokens** (#264): `--sombra-folha` (a folha, o cartão que sobe no hover, o pôster),
+- **As sombras são cinco tokens** (#264, #450): `--sombra-folha` (a folha, o cartão que sobe no hover, o pôster),
   `--sombra-menu` (o que flutua: menus, balões), `--sombra-leve` (o que se ergue um pouco: a opção escolhida do
-  segmento, a bolinha do interruptor, a página ativa da coluna) e `--sombra-colada` (o card nas colunas das Produções,
+  segmento, a bolinha do interruptor, a página ativa da coluna), `--sombra-fenda` (o degradê de 10 px sob o topo preso das colunas das Produções, onde os cards passam por baixo, #167, #450) e `--sombra-colada` (o card nas colunas das Produções,
   bem junto do fundo, #309; no Cyberpunk, por `drop-shadow` no item, porque o recorte corta o `box-shadow`).
-- **A fenda do cabeçalho preso das colunas** (#167; #450): o degradê de 10 px (`--sombra-da-fenda`, a cor por tema) embaixo do topo da coluna, onde os cards passam por baixo; o `.prod-cards` é um contexto próprio (`isolation`), para nada de dentro do card passar por cima do topo.
+- **O topo preso das colunas das Produções** (#450): o `.prod-cards` é um contexto de empilhamento próprio (`isolation`), para nada de dentro do card (a bolinha, o "+", o grifo) passar por cima do topo; a fenda embaixo dele é o `--sombra-fenda`.
 - **A cor da etapa** (#309): `--etapa-entrada`, `--etapa-produzindo` e `--etapa-entregue`, as mesmas da
   `BolinhaDeEstado` em cada tema. A coluna aberta das Produções leva o fundo tingido dela (`--tinta-da-etapa`, 13% por
   cima do `--neutro`) e fica sem a bolinha; a recolhida mantém a bolinha. Nada de `box-shadow` com cor própria; o contorno
