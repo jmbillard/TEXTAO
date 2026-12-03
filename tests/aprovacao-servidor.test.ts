@@ -60,7 +60,7 @@ describe('a aprovação do roteiro (#425)', () => {
     expect((await marina('/api/roteiros-escritos', { method: 'POST', body: JSON.stringify({ id, titulo: 'Brasa na Panela 21/11' }) })).status).toBe(201);
     // sem a sala (o servidor de teste não abre WebSocket), o PUT salva o texto; o Otto escreve junto
     const r = await ler(marina, id);
-    const ok = await marina(`/api/roteiros/${id}`, { method: 'PUT', body: JSON.stringify({ roteiro: { ...r, publico: !fechado, doc: doc(par('NESTE SÁBADO, A BRASA DECIDE.')), compartilhadoCom: [{ email: 'otto.lima@empresa.com', editar: true }] }, nArtes: 0 }) });
+    const ok = await marina(`/api/roteiros/${id}`, { method: 'PUT', body: JSON.stringify({ roteiro: { ...r, meta: { ...r.meta, praca: 'RJ' }, publico: !fechado, doc: doc(par('NESTE SÁBADO, A BRASA DECIDE.')), compartilhadoCom: [{ email: 'otto.lima@empresa.com', editar: true }] }, nArtes: 0 }) });
     expect(ok.status).toBe(200);
   };
 
@@ -99,6 +99,44 @@ describe('a aprovação do roteiro (#425)', () => {
     expect(r.aprovacao.estado).toBe('aprovado');
     expect(r.podeAprovar).toBe(true);
     expect((await ler(marina, 'aprov-1')).podeAprovar).toBe(false);
+  });
+
+  it('#433: sem título ou sem praça, o mandar é recusado, com o motivo; com os dois, vai', async () => {
+    await comecar('aprov-falta');
+    // sem a praça
+    expect((await salvar(marina, 'aprov-falta', (r) => ({ ...r, meta: { ...r.meta, praca: '' } }))).status).toBe(200);
+    const semPraca = await agir(marina, 'aprov-falta', 'mandar');
+    expect(semPraca.status).toBe(409);
+    expect(await semPraca.json()).toMatchObject({ erro: 'Falta a praça: escolha a praça do roteiro antes de mandar para aprovar.', falta: ['praca'] });
+    // a praça que não existe também não vale
+    expect((await salvar(marina, 'aprov-falta', (r) => ({ ...r, meta: { ...r.meta, praca: 'XX' } }))).status).toBe(200);
+    expect((await agir(marina, 'aprov-falta', 'mandar')).status).toBe(409);
+    // sem o título
+    expect((await salvar(marina, 'aprov-falta', (r) => ({ ...r, meta: { ...r.meta, praca: 'SP', titulo: '  ' } }))).status).toBe(200);
+    const semTitulo = await agir(marina, 'aprov-falta', 'mandar');
+    expect(semTitulo.status).toBe(409);
+    expect(await semTitulo.json()).toMatchObject({ erro: 'Falta o título: dê um título ao roteiro antes de mandar para aprovar.', falta: ['titulo'] });
+    expect(await estado(marina, 'aprov-falta')).toBeNull();
+    // com os dois, vai; e a praça chega ao Para aprovar do Hoje
+    expect((await salvar(marina, 'aprov-falta', (r) => ({ ...r, meta: { ...r.meta, praca: 'SP', titulo: 'Festa da Vila 5/12' } }))).status).toBe(200);
+    expect((await agir(marina, 'aprov-falta', 'mandar')).status).toBe(200);
+    // o reprovado que perdeu o título também não volta para aprovação
+    expect((await agir(chefe, 'aprov-falta', 'reprovar')).status).toBe(200);
+    expect((await salvar(marina, 'aprov-falta', (r) => ({ ...r, meta: { ...r.meta, titulo: '' } }))).status).toBe(200);
+    expect((await agir(marina, 'aprov-falta', 'mandar')).status).toBe(409);
+  });
+
+  it('#433: o em aprovação que ficou sem a praça não é aprovado sem ela; o aprovador escolhe e aprova', async () => {
+    await comecar('aprov-sem-praca');
+    expect((await agir(marina, 'aprov-sem-praca', 'mandar')).status).toBe(200);
+    expect((await salvar(marina, 'aprov-sem-praca', (r) => ({ ...r, meta: { ...r.meta, praca: '' } }))).status).toBe(200);
+    const sem = await agir(chefe, 'aprov-sem-praca', 'aprovar');
+    expect(sem.status).toBe(409);
+    expect(await sem.json()).toMatchObject({ erro: 'Falta a praça: escolha a praça do roteiro antes de aprovar.', falta: ['praca'], aprovacao: { estado: 'em-aprovacao' } });
+    const com = await chefe('/api/roteiros-escritos/aprov-sem-praca/aprovacao', { method: 'POST', body: JSON.stringify({ acao: 'aprovar', conferida: { praca: 'SP' } }) });
+    expect(com.status).toBe(200);
+    expect((await com.json()).aprovacao.estado).toBe('aprovado');
+    expect((await ler(marina, 'aprov-sem-praca')).meta.praca).toBe('SP');
   });
 
   it('reprovar sem motivo vale: nada é obrigatório', async () => {

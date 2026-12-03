@@ -62,15 +62,15 @@ async function subir({ trello = null, env = {} }: { trello?: Record<string, unkn
   type Quem = typeof marina;
   const ler = async (quem: Quem, id: string) => (await quem(`/api/roteiros/${id}`)).json();
   const agir = (quem: Quem, id: string, acao: string, extra: Record<string, unknown> = {}) => quem(`/api/roteiros-escritos/${id}/aprovacao`, { method: 'POST', body: JSON.stringify({ acao, ...extra }) });
-  const escrever = async (id: string, doc: NoJSON, titulo = `Brasa na Panela ${diaMes(daqui(3))}`) => {
+  const escrever = async (id: string, doc: NoJSON, titulo = `Brasa na Panela ${diaMes(daqui(3))}`, meta: Record<string, unknown> = { praca: 'RJ', programa: 'Brasa na Panela', dataExibicao: daqui(3) }) => {
     if (!(await marina(`/api/roteiros/${id}`)).ok) expect((await marina('/api/roteiros-escritos', { method: 'POST', body: JSON.stringify({ id, titulo }) })).status).toBe(201);
     const r = await ler(marina, id);
     // sem a sala (o servidor de teste não abre WebSocket), o PUT salva o texto
-    expect((await marina(`/api/roteiros/${id}`, { method: 'PUT', body: JSON.stringify({ roteiro: { ...r, meta: { ...r.meta, praca: 'RJ', programa: 'Brasa na Panela', dataExibicao: daqui(3) }, doc }, nArtes: 0 }) })).status).toBe(200);
+    expect((await marina(`/api/roteiros/${id}`, { method: 'PUT', body: JSON.stringify({ roteiro: { ...r, meta: { ...r.meta, ...meta }, doc }, nArtes: 0 }) })).status).toBe(200);
   };
-  const aprovar = async (id: string) => {
+  const aprovar = async (id: string, extra: Record<string, unknown> = {}) => {
     expect((await agir(marina, id, 'mandar')).status).toBe(200);
-    const r = await agir(chefe, id, 'aprovar');
+    const r = await agir(chefe, id, 'aprovar', extra);
     expect(r.status).toBe(200);
     return r.json();
   };
@@ -78,7 +78,7 @@ async function subir({ trello = null, env = {} }: { trello?: Record<string, unkn
   const entrada = async () => ((await (await chefe('/api/producoes/por-praca')).json()).blocos as Bloco[]).flatMap((b) => b.colunas.entrada.map((c) => ({ ...c, bloco: b.praca })));
   const aberta = async (producao: string) => (await chefe(`/api/producoes/aberta?producao=${producao}`)).json();
   const paraEscalar = async () => ((await (await chefe('/api/pauta/para-escalar')).json()).claquetes as { claquete: string }[]).map((c) => c.claquete);
-  const producoesDoBanco = () => db.prepare('SELECT id, claquete, card_id, roteiro_id, etapa, artes FROM producoes').all() as { id: string; claquete: string; card_id: string | null; roteiro_id: string; etapa: string; artes: string }[];
+  const producoesDoBanco = () => db.prepare('SELECT id, claquete, card_id, roteiro_id, etapa, artes, praca FROM producoes').all() as { id: string; claquete: string; card_id: string | null; roteiro_id: string; etapa: string; artes: string; praca: string }[];
   return { db, app, servidor, marina, chefe, ler, agir, escrever, aprovar, fila, entrada, aberta, paraEscalar, producoesDoBanco, parar: () => new Promise<void>((ok) => servidor.close(() => ok())) };
 }
 
@@ -165,7 +165,13 @@ describe('a Produção nasce na aprovação, sem o Trello (#426)', () => {
     const r = await s.ler(s.marina, 'nasce-1');
     expect((await s.marina('/api/roteiros-escritos/nasce-1/enviar', { method: 'POST', body: JSON.stringify({ roteiro: { meta: r.meta, doc: r.doc }, liberada: false }) })).status).toBe(409);
 
-    const feito = await (await s.agir(s.chefe, 'nasce-1', 'aprovar')).json();
+    // #433: a reaprovação pergunta "já foi liberada para exibição?": sem a resposta, não aprova
+    const semResposta = await s.agir(s.chefe, 'nasce-1', 'aprovar');
+    expect(semResposta.status).toBe(400);
+    expect((await semResposta.json()).erro).toMatch(/liberada para exibição/);
+    expect((await (await s.marina('/api/roteiros-escritos/nasce-1/aprovacao')).json()).aprovacao.estado).toBe('em-aprovacao');
+    // não foi liberada: é a V2
+    const feito = await (await s.agir(s.chefe, 'nasce-1', 'aprovar', { liberada: false })).json();
     expect(feito).toMatchObject({ aprovacao: { estado: 'aprovado' }, producao: { id: p.id, nova: false } });
     const copias = (await s.fila()).filter((x) => x.escritoDe === 'nasce-1');
     expect(copias.map((x) => x.id)).toEqual([feito.fila]);
@@ -179,13 +185,56 @@ describe('a Produção nasce na aprovação, sem o Trello (#426)', () => {
     expect((await s.aberta(p.id)).producao.artes).toContain('SÓ NA TV');
   });
 
+  it('#433: a reaprovação do que já foi liberado para exibição é a letra B, na mesma Produção', async () => {
+    const [p] = s.producoesDoBanco();
+    await s.escrever('nasce-1', docCom('OITO CHURRASQUEIROS', 'AMANHÃ, 22H', 'SÓ NA TV', 'A GRANDE FINAL'));
+    const feito = await (await s.agir(s.chefe, 'nasce-1', 'aprovar', { liberada: true })).json();
+    expect(feito).toMatchObject({ aprovacao: { estado: 'aprovado' }, producao: { id: p.id, nova: false } });
+    const naFila = await s.ler(s.chefe, feito.fila);
+    expect(naFila.meta).toMatchObject({ letra: 'B' });
+    expect(naFila.meta.versao ?? 1).toBe(1);
+    expect(await s.ler(s.marina, 'nasce-1')).toMatchObject({ escrito: 'enviado', meta: { letra: 'B' } });
+    // nenhuma outra Produção, e a linha do tempo conta a letra
+    expect(s.producoesDoBanco()).toEqual([expect.objectContaining({ id: p.id, roteiro_id: feito.fila })]);
+    expect((await s.aberta(p.id)).eventos.some((e: { tipo: string; campo?: string; depois?: string }) => e.tipo === 'aprovacao' && e.campo === 'reaprovou' && e.depois === 'B')).toBe(true);
+  });
+
+  it('#433: o aprovador troca a praça antes de aprovar, e a Produção nasce na Entrada dela', async () => {
+    await s.escrever('nasce-sp', docCom('A FESTA DA VILA'), `Festa da Vila ${diaMes(daqui(5))}`, { praca: 'RJ' });
+    const feito = await s.aprovar('nasce-sp', { conferida: { praca: 'SP' } });
+    expect(feito).toMatchObject({ producao: { nova: true } });
+    expect(s.producoesDoBanco().find((p) => p.id === feito.producao.id)).toMatchObject({ praca: 'SP' });
+    expect((await s.entrada()).find((c) => c.id === feito.producao.id)).toMatchObject({ bloco: 'SP' });
+    // a praça fica no roteiro: no escrito e na cópia da fila
+    expect((await s.ler(s.marina, 'nasce-sp')).meta.praca).toBe('SP');
+    expect((await s.ler(s.chefe, feito.fila)).meta.praca).toBe('SP');
+    // a praça que não existe não vale: fica a do roteiro
+    await s.escrever('nasce-xx', docCom('A FESTA DA SERRA'), `Festa da Serra ${diaMes(daqui(5))}`, { praca: 'RJ' });
+    const outra = await s.aprovar('nasce-xx', { conferida: { praca: 'XX' } });
+    expect(s.producoesDoBanco().find((p) => p.id === outra.producao.id)).toMatchObject({ praca: 'RJ' });
+    // na reaprovação, a praça já não muda: a Produção fica onde nasceu
+    await s.escrever('nasce-sp', docCom('A FESTA DA VILA', 'SÁBADO'), `Festa da Vila ${diaMes(daqui(5))}`, {});
+    const de_novo = await (await s.agir(s.chefe, 'nasce-sp', 'aprovar', { liberada: false, conferida: { praca: 'RJ' } })).json();
+    expect(de_novo).toMatchObject({ producao: { id: feito.producao.id, nova: false } });
+    expect(s.producoesDoBanco().find((p) => p.id === feito.producao.id)).toMatchObject({ praca: 'SP' });
+    expect((await s.ler(s.chefe, de_novo.fila)).meta.praca).toBe('SP');
+  });
+
+  it('#433: o título do roteiro vira a claquete sem repetir a data, e nenhum card nasce "SEM CLAQUETE"', async () => {
+    const dia = diaMes(daqui(6));
+    await s.escrever('nasce-data', docCom('A TARDE É NOSSA'), `Show da Tarde ${dia}`, { praca: 'RJ' });
+    const feito = await s.aprovar('nasce-data');
+    expect(s.producoesDoBanco().find((p) => p.id === feito.producao.id)).toMatchObject({ claquete: `SHOW DA TARDE ${dia}` });
+    expect(s.producoesDoBanco().some((p) => p.claquete === CLAQUETE_SEM_NADA)).toBe(false);
+  });
+
   it('o roteiro de fora continua pela fila: sem o Trello, o Enviar da fila não cria Produção', async () => {
     const id = 'de-fora-1';
     const roteiro = { id, meta: { claquete: 'SHOW DA VILA 5/12', titulo: 'Show da Vila', status: 'revisao' }, doc: docCom('A FESTA'), revisao: 1, criadoEm: new Date().toISOString(), atualizadoEm: new Date().toISOString() };
     expect((await s.chefe(`/api/roteiros/${id}`, { method: 'PUT', body: JSON.stringify({ roteiro, nArtes: 1 }) })).status).toBe(200);
     expect((await s.agir(s.chefe, id, 'mandar')).status).toBe(409);
     expect((await s.chefe(`/api/roteiros/${id}/trello`, { method: 'POST', body: '{}' })).status).toBe(503);
-    expect(s.producoesDoBanco()).toHaveLength(1);
+    expect(s.producoesDoBanco()).toHaveLength(4);
   });
 });
 
@@ -193,6 +242,8 @@ describe('a Produção nasce na aprovação, com o Trello (o falso) (#426)', () 
   let s: Awaited<ReturnType<typeof subir>>;
   const recebidos: { meta: { claquete: string; praca?: string }; artes: { texto: string }[]; roteiro: string }[] = [];
   let recusar = false;
+  /** #433: as claquetes que o Trello falso diz que já entraram hoje por outro caminho (a resposta "duplicado"). */
+  const jaEntraram = new Set<string>();
   const trello = {
     ligado: true,
     config: { chave: 'chave-falsa', token: 'token-falso', listas: {}, pracas: [] },
@@ -200,6 +251,8 @@ describe('a Produção nasce na aprovação, com o Trello (o falso) (#426)', () 
     enviar: async (r: (typeof recebidos)[number]) => {
       recebidos.push(r);
       if (recusar) throw new Error('o Trello recusou (503)');
+      // como o Trello de verdade (servidor/trello.mjs): o duplicado não cria card nem devolve um
+      if (jaEntraram.has(r.meta.claquete)) return { duplicado: true, avisos: [] };
       const n = recebidos.length;
       return { card: { id: `cardFalso0${n}`, url: `https://trello.com/c/FALSO0${n}`, nome: r.meta.claquete, lista: 'listaEntradaRJ' }, praca: 'RJ', avisos: [], artes: r.artes.map((a) => a.texto) };
     },
@@ -227,7 +280,7 @@ describe('a Produção nasce na aprovação, com o Trello (o falso) (#426)', () 
 
   it('a reaprovação não cria outro card nem outra Produção', async () => {
     await s.escrever('trello-1', docCom('OITO CHURRASQUEIROS', 'AMANHÃ, 22H', 'SÓ NA TV'));
-    const feito = await (await s.agir(s.chefe, 'trello-1', 'aprovar')).json();
+    const feito = await (await s.agir(s.chefe, 'trello-1', 'aprovar', { liberada: false })).json();
     expect(feito).toMatchObject({ aprovacao: { estado: 'aprovado' }, producao: { nova: false } });
     expect(recebidos).toHaveLength(1);
     expect(s.producoesDoBanco()).toEqual([expect.objectContaining({ card_id: 'cardFalso01', roteiro_id: feito.fila })]);
@@ -242,5 +295,55 @@ describe('a Produção nasce na aprovação, com o Trello (o falso) (#426)', () 
     expect(feito.aviso).toMatch(/só no PROMeiro/);
     expect(s.producoesDoBanco().find((p) => p.id === feito.producao.id)).toMatchObject({ card_id: null, roteiro_id: feito.fila });
     expect((await s.fila()).find((x) => x.id === feito.fila)).toMatchObject({ trello: { estado: 'herdado' } });
+  });
+
+  it('#433: o Trello responde "duplicado": a Produção se liga ao card que já existe, sem duplicar', async () => {
+    // a claquete já entrou hoje por outro caminho (o upload antigo): a Produção do card existe, sem roteiro
+    const dia = diaMes(daqui(4));
+    const claquete = `SHOW DA VILA ${dia}`;
+    const agora = new Date().toISOString();
+    s.db.prepare("INSERT INTO producoes (id, claquete, praca, etapa, entrada_em, card_id, criada_em, atualizada_em) VALUES ('prod-antiga', ?, 'RJ', 'entrada', ?, 'cardAntigo01', ?, ?)").run(claquete, agora, agora, agora);
+    jaEntraram.add(claquete);
+    const antes = s.producoesDoBanco().length;
+    const pedidos = recebidos.length;
+    await s.escrever('trello-dup', docCom('A FESTA', 'NA VILA'), `Show da Vila ${dia}`, { praca: 'RJ' });
+    const feito = await s.aprovar('trello-dup');
+    expect(recebidos).toHaveLength(pedidos + 1);
+    // ligou à que já existia: nenhuma Produção nova, nenhum aviso de "sem card"
+    expect(feito).toMatchObject({ aprovacao: { estado: 'aprovado' }, producao: { id: 'prod-antiga', nova: false, ligada: true } });
+    expect(feito.aviso).toBeUndefined();
+    expect(s.producoesDoBanco()).toHaveLength(antes);
+    expect(s.producoesDoBanco().find((p) => p.id === 'prod-antiga')).toMatchObject({ card_id: 'cardAntigo01', roteiro_id: feito.fila });
+    // a cópia da fila fica com o card ("herdada": a revisão leva as artes ao card que já existe)
+    expect((await s.fila()).find((x) => x.id === feito.fila)).toMatchObject({ trello: { estado: 'herdado', url: 'https://trello.com/c/cardAntigo01' } });
+    expect((await s.aberta('prod-antiga')).eventos.some((e: { tipo: string; campo?: string }) => e.tipo === 'aprovacao' && e.campo === 'aprovou')).toBe(true);
+  });
+
+  it('#433: o "duplicado" de uma Produção que já tem roteiro não toma o roteiro dela; o aprovado fica com o card', async () => {
+    const dia = diaMes(daqui(4));
+    const claquete = `FEIRA DA VILA ${dia}`;
+    const agora = new Date().toISOString();
+    // o roteiro de fora já na fila, com a Produção dele
+    const roteiro = { id: 'de-fora-dup', meta: { claquete, titulo: 'Feira da Vila', status: 'revisao' }, doc: docCom('A FEIRA'), revisao: 1, criadoEm: agora, atualizadoEm: agora };
+    expect((await s.chefe('/api/roteiros/de-fora-dup', { method: 'PUT', body: JSON.stringify({ roteiro, nArtes: 1 }) })).status).toBe(200);
+    s.db.prepare("INSERT INTO producoes (id, claquete, praca, etapa, entrada_em, card_id, roteiro_id, criada_em, atualizada_em) VALUES ('prod-com-roteiro', ?, 'RJ', 'entrada', ?, 'cardAntigo02', 'de-fora-dup', ?, ?)").run(claquete, agora, agora, agora);
+    jaEntraram.add(claquete);
+    const antes = s.producoesDoBanco().length;
+    await s.escrever('trello-dup-2', docCom('A FEIRA', 'NA VILA'), `Feira da Vila ${dia}`, { praca: 'RJ' });
+    const feito = await s.aprovar('trello-dup-2');
+    expect(feito).toMatchObject({ producao: { id: 'prod-com-roteiro', nova: false, ligada: true } });
+    expect(s.producoesDoBanco()).toHaveLength(antes);
+    expect(s.producoesDoBanco().find((p) => p.id === 'prod-com-roteiro')).toMatchObject({ card_id: 'cardAntigo02', roteiro_id: 'de-fora-dup' });
+    expect((await s.fila()).find((x) => x.id === feito.fila)).toMatchObject({ trello: { estado: 'herdado', url: 'https://trello.com/c/cardAntigo02' } });
+  });
+
+  it('#433: o "duplicado" sem a Produção do card no PROMeiro: nasce só no PROMeiro, com o aviso', async () => {
+    const dia = diaMes(daqui(4));
+    jaEntraram.add(`BAILE DA VILA ${dia}`);
+    await s.escrever('trello-dup-3', docCom('O BAILE'), `Baile da Vila ${dia}`, { praca: 'RJ' });
+    const feito = await s.aprovar('trello-dup-3');
+    expect(feito).toMatchObject({ producao: { nova: true } });
+    expect(feito.aviso).toMatch(/só no PROMeiro/);
+    expect(s.producoesDoBanco().find((p) => p.id === feito.producao.id)).toMatchObject({ card_id: null, roteiro_id: feito.fila });
   });
 });

@@ -17,7 +17,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { checksVerdes, rolagemNosCantos } = require('./coerencia.cjs');
+const { checksVerdes, rolagemNosCantos, escolherNoBalao } = require('./coerencia.cjs');
 
 let chromium;
 try {
@@ -105,6 +105,8 @@ async function aprovarNaPagina(navegador, url, api) {
   await p.keyboard.type('HOJE, 15H', { delay: 8 });
   await p.keyboard.press('ControlOrMeta+u');
   await p.waitForSelector('.artes-da-escrita .arte-da-escrita >> nth=1');
+  // #433: a praça na folha, obrigatória para mandar para aprovar
+  await escolherNoBalao(p.locator('.folha-escrita-praca'), 'RJ');
   await p.waitForSelector('.escrita-salvo[data-salvamento="salvo"]', { timeout: 8000 });
   assert.equal((await pedir(api)(`/roteiros-escritos/${ID}/aprovacao`, { method: 'POST', body: JSON.stringify({ acao: 'mandar' }) })).status, 200, 'mandou para aprovar');
   await p.waitForSelector('.escrita-aprovacao[data-aprovacao="em-aprovacao"]', { timeout: 10000 });

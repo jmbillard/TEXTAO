@@ -19,7 +19,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync, readdirSync, renameSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { checksVerdes } = require('./coerencia.cjs');
+const { checksVerdes, escolherNoBalao } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium, devices;
@@ -96,7 +96,8 @@ const salvou = (p) => p.waitForSelector('.escrita-salvo[data-salvamento="salvo"]
     dela proporia (a key da atração, a data do título e a versão lida nas artes); o aprovado vai sozinho para a fila. */
 let API = '';
 const CONFERIDA = () => ({ claquete: `BRASA ${DIA} (A)`, programa: 'Brasa na Panela', dataExibicao: DIA_ISO });
-const pedirAprovacao = (id, email, acao) => fetch(`${API}/roteiros-escritos/${id}/aprovacao`, { method: 'POST', headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': email }, body: JSON.stringify({ acao, ...(acao === 'aprovar' ? { conferida: CONFERIDA() } : {}) }) });
+// #433: `liberada` é a resposta de "já foi liberada para exibição?", que a reaprovação pede (não: V2)
+const pedirAprovacao = (id, email, acao, liberada) => fetch(`${API}/roteiros-escritos/${id}/aprovacao`, { method: 'POST', headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': email }, body: JSON.stringify({ acao, ...(acao === 'aprovar' ? { conferida: CONFERIDA() } : {}), ...(typeof liberada === 'boolean' ? { liberada } : {}) }) });
 async function aprovar(id) {
   assert.equal((await pedirAprovacao(id, MARINA, 'mandar')).status, 200, 'mandou para aprovação');
   const r = await pedirAprovacao(id, LIA, 'aprovar');
@@ -126,6 +127,8 @@ async function aMarinaEnvia(navegador, url) {
   await p.keyboard.type('AMANHÃ, NA BRASA', { delay: 8 });
   await p.keyboard.press('ControlOrMeta+u');
   await p.fill('.folha-escrita-titulo', `Brasa na Panela ${DIA}, a final`);
+  // #433: a praça na folha, obrigatória para mandar para aprovar
+  await escolherNoBalao(p.locator('.folha-escrita-praca'), 'RJ');
   await salvou(p);
   await p.waitForSelector('.artes-da-escrita .arte-da-escrita >> nth=1');
   await capturar(p, '01-folha-escrita');
@@ -170,7 +173,8 @@ async function aMarinaReenvia({ p, ctx }) {
   await p.waitForSelector('.escrita-aprovacao[data-aprovacao="em-aprovacao"]', { timeout: 10000 });
   await capturar(p, '06-de-volta-para-aprovacao');
   const id = decodeURIComponent(/#\/roteiros\/([\w-]+)$/.exec(p.url())[1]);
-  const r = await pedirAprovacao(id, LIA, 'aprovar');
+  assert.equal((await pedirAprovacao(id, LIA, 'aprovar')).status, 400, 'a reaprovação pede a resposta da liberação');
+  const r = await pedirAprovacao(id, LIA, 'aprovar', false);
   assert.equal(r.status, 200);
   assert.equal((await r.json()).producao?.nova, false, 'a mesma Produção: nenhuma outra nasce');
   await p.waitForFunction(() => /V2/.test(document.querySelector('.folha-escrita-sobre')?.textContent ?? ''), null, { timeout: 10000 });

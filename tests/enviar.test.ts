@@ -93,6 +93,25 @@ describe('a claquete proposta', () => {
     expect(p).toMatchObject({ programa: 'Dança Livre', claquete: 'DANCA LIVRE 22/11', versoes: [] });
   });
 
+  it('#433: a data do título não se repete na claquete (a atração não reconhecida)', () => {
+    const proposta = (titulo: string, meta: Record<string, string> = {}) => propostaDaClaquete({ meta: { titulo, ...meta }, doc: comArtes('NADA'), hoje: HOJE }).claquete;
+    // o defeito: "SHOW DA TARDE 3/12 3/12"
+    expect(proposta('Show da Tarde 3/12')).toBe('SHOW DA TARDE 3/12');
+    expect(proposta('Show da Tarde 03/12')).toBe('SHOW DA TARDE 3/12');
+    expect(proposta('Show da Tarde 3-12')).toBe('SHOW DA TARDE 3/12');
+    // o que vem depois da data vai para antes dela: o dia fecha a claquete, como no padrão
+    expect(proposta('Show 3/12 da Tarde')).toBe('SHOW DA TARDE 3/12');
+    // o período do título fica inteiro, uma vez só
+    expect(proposta('Tempo Bom 18 a 25/11')).toBe('TEMPO BOM 18 A 25/11');
+    // a exibição escolhida que não é a do título: vale a escolhida, e a do título sai
+    expect(proposta('Show da Tarde 3/12', { dataExibicao: '2026-12-05' })).toBe('SHOW DA TARDE 5/12');
+    // sem data no título, como antes
+    expect(proposta('Show da Tarde')).toBe('SHOW DA TARDE');
+    expect(proposta('Show da Tarde', { dataExibicao: '2026-12-05' })).toBe('SHOW DA TARDE 5/12');
+    // o título que é só a data
+    expect(proposta('3/12')).toBe('3/12');
+  });
+
   it('o reenvio propõe a claquete do envio anterior', () => {
     const p = propostaDaClaquete({ meta: { titulo: 'x', claquete: 'BRASA(FINAL)21/11', programa: 'Brasa na Panela', dataExibicao: '2026-11-21' }, doc: comArtes('NADA'), hoje: HOJE });
     expect(p.claquete).toBe('BRASA(FINAL)21/11');

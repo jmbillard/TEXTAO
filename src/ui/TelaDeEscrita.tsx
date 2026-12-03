@@ -21,7 +21,7 @@ import { ComentariosDaFolha } from './ComentariosDaFolha';
 import { ComentariosNoTexto } from '../editor/comentarios';
 import { ArtesDaEscrita, BarraDoPolegar, EscritaNaFolha, RodapeDaEscrita } from './EscritaNaFolha';
 import { useTelaDeCelular } from './faixa';
-import { BotaoDeVoltar, MarcaDeSalvo, type Salvamento } from './pecas';
+import { BotaoDeVoltar, MarcaDeSalvo, SeletorDePraca, type Salvamento } from './pecas';
 import { SeletorComIcones } from './IconeDoSeletor';
 import { Icone } from './icones';
 import { atalho, ATALHO_DE_COMENTAR, baixar, dataPorExtenso, nomeDoArquivo, plural, quandoComecou, trocarComTransicao } from './util';
@@ -29,7 +29,8 @@ import { Presentes } from './Filmes';
 import { useSalaAoVivo } from './salaAoVivo';
 import { EnviosDaEscrita, PainelDoEnviar } from './EnviarDaEscrita';
 import { FaixaDaAprovacao, useAprovacao } from './AprovacaoDoRoteiro';
-import { NOME_DA_APROVACAO } from '../modelo/aprovacao';
+import { ehReaprovacao, faltaParaMandar, motivoDaFalta, NOME_DA_APROVACAO } from '../modelo/aprovacao';
+import { pracasRegistradas, siglasDasPracas } from '../modelo/pracas';
 import type { EnvioDoEscrito, EnvioFeito } from '../dados/armazenamento';
 import { propostaDaClaquete, type ClaqueteConferida } from '../modelo/enviar';
 import { editorDaPauta, programasConhecidos } from '../modelo/vocabularios';
@@ -186,6 +187,9 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
   const pessoaRef = useRef(pessoa);
   pessoaRef.current = pessoa;
   const titulo = useRef<HTMLTextAreaElement>(null);
+  // #433: a praça que o aprovador (sem escrever no roteiro) trocou antes de aprovar
+  const pracaDoAprovador = useRef('');
+  const [pracaTrocada, setPracaTrocada] = useState('');
   // os comentários (#192): o pedido do botão Comentar e quantos estão abertos
   const [pedidoDeComentario, setPedidoDeComentario] = useState(0);
   /** comentar o trecho selecionado (#192): o botão Comentar, o Ctrl+Alt+M e o "Comentário sobre o texto" do /comentario */
@@ -310,13 +314,42 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
     const p = propostaDaClaquete({ meta: r.meta, doc: r.doc });
     const tipoPrograma = programasConhecidos().find((x) => x.nome === p.programa)?.tipo;
     const editor = emTexto(r.meta.editor) || emTexto(editorDaPauta(p.claquete));
-    return { claquete: p.claquete, programa: p.programa, dataExibicao: p.dataExibicao, ...(tipoPrograma ? { tipoPrograma } : {}), ...(editor ? { editor } : {}) };
+    // #433: a praça que o aprovador vê vai com o aprovar: a que ele trocou (sem escrever no roteiro) ou a do roteiro
+    const praca = pracaDoAprovador.current || emTexto(r.meta.praca);
+    return { claquete: p.claquete, programa: p.programa, dataExibicao: p.dataExibicao, ...(tipoPrograma ? { tipoPrograma } : {}), ...(editor ? { editor } : {}), ...(praca ? { praca } : {}) };
   }, [roteiroAtual]);
   const aprovacao = useAprovacao(inicial.id, { aprovacao: inicial.aprovacao ?? null, podeAprovar: !!inicial.podeAprovar }, comServidor, avisar, conferidaDoAprovar);
   const estadoDaAprovacao = aprovacao.aprovacao?.estado ?? null;
   const deAntesDaAprovacao = estadoDoEscrito === 'enviado' && !aprovacao.aprovacao;
   const podeMandar = escreve && comServidor && (estadoDaAprovacao === 'para-corrigir' || (estadoDaAprovacao === null && !deAntesDaAprovacao));
-  const mandar = () => void aprovacao.agir('mandar').then((ok) => ok && avisar(`${tituloParaMostrar(estado.current.meta)} foi para aprovação.`));
+  // #433: o roteiro só vai para aprovação com o título e com a praça: sem um deles, o mandar diz o motivo e leva ao que falta
+  const faltas = faltaParaMandar(meta, siglasDasPracas(pracasRegistradas()));
+  const mandar = () => {
+    const falta = faltaParaMandar(estado.current.meta, siglasDasPracas(pracasRegistradas()));
+    if (falta.length) {
+      avisar(motivoDaFalta(falta));
+      if (falta[0] === 'titulo') titulo.current?.focus();
+      else document.querySelector<HTMLButtonElement>('.folha-escrita-praca .escolha-no-balao')?.focus();
+      return;
+    }
+    void aprovacao.agir('mandar').then((ok) => ok && avisar(`${tituloParaMostrar(estado.current.meta)} foi para aprovação.`));
+  };
+  // #433: a praça na folha, a qualquer momento até a aprovação: quem escreve a muda no roteiro (ao vivo, pela sala); o
+  // aprovador que não escreve a troca antes de aprovar, e a troca vai com o aprovar. Depois de aprovado, fica travada
+  // (a Produção já nasceu na Entrada dela; #240)
+  const jaFoiAprovado = estadoDoEscrito === 'enviado' || !!aprovacao.aprovacao?.aprovou;
+  const aprovadorTroca = aprovacao.podeAprovar && estadoDaAprovacao === 'em-aprovacao';
+  const podeMudarAPraca = !envio && !jaFoiAprovado && ((escreve && liberado) || aprovadorTroca);
+  const mudarPraca = (p: string) => {
+    if (escreve && liberado) {
+      setMeta((m) => ({ ...m, praca: p }));
+      if (sala) sala.doc.transact(() => sala.meta.set('praca', p));
+      else mudou();
+    } else {
+      pracaDoAprovador.current = p;
+      setPracaTrocada(p);
+    }
+  };
   // o Enviar (#194): o botão e o Ctrl+Enter abrem o painel com o roteiro como está agora
   const podeEnviar = escreve && !!enviar && armazenamento.tipo === 'servidor' && deAntesDaAprovacao;
   // #426: a aprovação enviou (a primeira vez ou a versão nova): o escrito fica enviado, e o andamento da arte é relido
@@ -600,7 +633,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
         )}
         {/* #425: o Mandar para aprovar, no lugar do Enviar (que volta depois de aprovado); espera o texto salvo */}
         {podeMandar && (
-          <button type="button" className="botao primario escrita-enviar escrita-mandar" disabled={!liberado || marca !== 'salvo' || !!aprovacao.agindo} title="Manda o roteiro para quem aprova" onClick={mandar}>
+          <button type="button" className="botao primario escrita-enviar escrita-mandar" disabled={!liberado || marca !== 'salvo' || !!aprovacao.agindo} data-falta={faltas.join(' ') || undefined} title={motivoDaFalta(faltas) || 'Manda o roteiro para quem aprova'} onClick={mandar}>
             <Icone nome="subir" tam={14} traco={2} />
             <span className="escrita-enviar-nome">{aprovacao.agindo === 'mandar' ? 'Mandando…' : 'Mandar para aprovar'}</span>
           </button>
@@ -614,7 +647,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
         )}
       </div>
       {/* #425: a faixa da aprovação: o estado e, para quem aprova, o Aprovar e o Reprovar */}
-      {comServidor && <FaixaDaAprovacao aprovacao={aprovacao.aprovacao} podeAprovar={aprovacao.podeAprovar} agir={aprovacao.agir} agindo={aprovacao.agindo} erro={aprovacao.erro} comentariosAbertos={abertos} />}
+      {comServidor && <FaixaDaAprovacao aprovacao={aprovacao.aprovacao} podeAprovar={aprovacao.podeAprovar} agir={aprovacao.agir} agindo={aprovacao.agindo} erro={aprovacao.erro} comentariosAbertos={abertos} anterior={ehReaprovacao(aprovacao.aprovacao) || (estadoDaAprovacao === 'em-aprovacao' && estadoDoEscrito === 'enviado') ? meta : null} />}
       {envio && (
         <p className="escrita-so-lendo escrita-do-envio" role="status">
           <Icone nome="olho" tam={15} traco={2} />
@@ -657,14 +690,18 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
                 }
               }}
             />
-            <p className="folha-escrita-quem">
-              {autor && <span>por {autor}</span>}
-              {inicial.criadoEm && (
-                <span>
-                  <span aria-hidden="true"> · </span>{quandoComecou(inicial.criadoEm)}
-                </span>
-              )}
-            </p>
+            <div className="folha-escrita-linha">
+              <p className="folha-escrita-quem">
+                {autor && <span>por {autor}</span>}
+                {inicial.criadoEm && (
+                  <span>
+                    <span aria-hidden="true"> · </span>{quandoComecou(inicial.criadoEm)}
+                  </span>
+                )}
+              </p>
+              {/* #433: a praça, no seletor da claquete (o `SeletorDePraca`), até a aprovação */}
+              {!envio && <SeletorDePraca className="folha-escrita-praca" valor={pracaTrocada || (meta.praca ?? '')} escolher={podeMudarAPraca ? mudarPraca : undefined} travada={jaFoiAprovado ? 'fica travada depois da aprovação' : undefined} />}
+            </div>
             {/* ver (#193, #231): um seletor só, Texto | Colunas | Folha, e o .docx à parte, igual à Folha */}
             <div className="escrita-ver" role="toolbar" aria-label="Ver o roteiro">
               <SeletorComIcones
