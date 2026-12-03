@@ -1522,7 +1522,8 @@ async function cabecaDosPapeis(navegador, { url, api }) {
     const { fora, rolaDeLado } = await foraDaCabeca(p);
     await capturar(p, `64-papeis-cabeca-${nome}`, false);
     assert.deepEqual(fora, [], `a cabeça dos papéis em ${nome}`);
-    // na tela larga, os 7 papéis cabem na caixa sem rolar
+    // na tela larga, os 9 papéis (#431: o Coordenador e o Diretor de promo) cabem na caixa sem rolar: o nome e o seletor
+    // da base quebram em duas linhas dentro da coluna, sem cortar
     if (largura >= 1600) assert.equal(rolaDeLado, false, `${nome}: a tabela cabe na caixa`);
     await semRolagemDeLado(p, `a cabeça dos papéis em ${nome}`);
     assert.deepEqual(erros, [], `a cabeça dos papéis em ${nome}: erros na página`);

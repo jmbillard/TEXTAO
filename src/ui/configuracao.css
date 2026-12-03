@@ -612,7 +612,8 @@ input.cfg-marca:focus-visible { outline: 2px solid var(--ultra); outline-offset:
 .cfg-matriz thead th, .cfg-matriz thead td { background: var(--papel); padding: 0 6px; font-weight: 400; text-align: center; }
 .cfg-matriz thead tr:first-child > * { padding-top: 14px; vertical-align: bottom; }
 .cfg-matriz thead tr:last-child > * { padding-bottom: 10px; vertical-align: top; border-bottom: 1px solid var(--regua-forte); }
-.cfg-matriz-papel, .cfg-matriz-conta, .cfg-matriz-base { min-width: 84px; }
+/* 90px: "tudo do" cabe numa linha do seletor da base (o nome do papel de base vai na de baixo) */
+.cfg-matriz-papel, .cfg-matriz-conta, .cfg-matriz-base { min-width: 90px; }
 .cfg-matriz-papel > *, .cfg-matriz-base > * { display: flex; justify-content: center; margin: 0 auto; }
 .cfg-papel-titulo { align-items: flex-end; gap: 2px; }
 .cfg-papel-titulo .nome { font: 600 13.5px/1.2 var(--sans); color: var(--tinta); overflow-wrap: break-word; }
@@ -621,7 +622,10 @@ input.cfg-marca:focus-visible { outline: 2px solid var(--ultra); outline-offset:
 .cfg-papel-titulo .cfg-lapis { position: absolute; right: 100%; bottom: -3px; width: 22px; height: 22px; opacity: 0; }
 .cfg-matriz-papel:hover .cfg-lapis, .cfg-papel-titulo .cfg-lapis:focus-visible { opacity: 0.8; }
 .cfg-matriz-conta .cfg-papel-conta { display: block; font: 500 11.5px/16px var(--mono); margin: 2px 0 4px; white-space: nowrap; }
-.cfg-papel-base-botao { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 9px; border: 1px dashed var(--regua-forte); border-radius: 99px; background: none; color: var(--tinta2); font: 500 12px var(--sans); white-space: nowrap; cursor: pointer; }
+/* com os 9 papéis (#431), o seletor da base quebra em duas linhas dentro da coluna ("tudo do" / "Designer") quando a
+   tabela aperta, para ela caber na caixa sem cortar nem rolar na tela larga; com lugar, fica numa linha só */
+.cfg-papel-base-botao { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; padding: 2px 8px; border: 1px dashed var(--regua-forte); border-radius: 13px; background: none; color: var(--tinta2); font: 500 12px/1.25 var(--sans); text-align: center; overflow-wrap: break-word; cursor: pointer; }
+.cfg-papel-base-botao svg { flex: none; }
 .cfg-papel-base-botao:hover:not(:disabled) { border-style: solid; color: var(--tinta); }
 .cfg-papel-base-botao:disabled { cursor: default; }
 .cfg-papel-base-fixa { font: 500 12px/1.35 var(--sans); color: var(--tinta3); min-height: 24px; align-items: center; text-align: center; max-width: 76px; overflow-wrap: break-word; }
