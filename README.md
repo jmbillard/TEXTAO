@@ -777,6 +777,45 @@ explicitamente, com `TRELLO_AVISO=0` (ou `não`, `no`, `false`, `off`, `desligad
    faltou (as ações do quadro desde o último evento, no máximo 30 dias e 10 páginas de 1000), sem duplicar. O log diz
    `[aviso do trello]`. Só o aviso assinado pelo Trello (`X-Trello-Webhook`) é aceito; o resto recebe 401.
 
+## Os testes ponta a ponta das Produções (#456)
+
+A bateria da tela das Produções (`tests/e2e/producoes.e2e.cjs`) é um conjunto de **partes por assunto**, na pasta
+`tests/e2e/producoes/`, que rodam **ao mesmo tempo**, cada uma num processo, com o seu servidor de teste (banco
+temporário, Vite, Teable e Trello falsos), o seu navegador e as suas portas. Rodada inteira, com o Playwright instalado
+globalmente:
+
+```
+NODE_PATH=$(npm root -g) npm run e2e:producoes
+```
+
+No fim ela diz quanto cada parte levou, quantos "ok" saíram no total e, se alguma falhou, qual. Antes de uma entrega que
+mexe nas Produções, esta é a rodada que vale; as partes são independentes, então uma falha numa não esconde as outras.
+
+| Variável | O que faz |
+| --- | --- |
+| `PARALELO=n` | Quantas partes ao mesmo tempo. O padrão é o número de processadores; `PARALELO=1` é a fila de antes. Em máquina dividida com outras rodadas, menos partes ao mesmo tempo dão menos falhas por lentidão. |
+| `PARTE=nome` | Só aquela parte (um arquivo de `tests/e2e/producoes/`, por exemplo `PARTE=botoes`). |
+| `DESDE=passo` | A parte que tem o passo roda a partir dele, para repetir depois de uma falha (por exemplo `DESDE=aLinhaDoTempo`). |
+| `SO=nome` | Só um pedaço, num servidor só: o nome de um passo ou um dos atalhos de `producoes/atalhos.cjs` (`SO=botoes`, `SO=recolher`, `SO=c3`…). |
+| `CAPTURAS`, `VIDEO`, `GRAVACOES`, `FOTOS_*`, `CAPTURAS_*`, `ANTES=1` | As capturas e os vídeos, como antes (cada passo diz a dele no comentário de cima). |
+
+Como a bateria é feita:
+
+- **`producoes/comum.cjs`** é a montagem comum: a Produção da arte fictícia, as datas, os ajudantes (`abrir`, `cardDe`,
+  `quieta`, `assentou`…) e a `montar()`, que sobe o servidor, o Teable e o Trello falsos e o navegador. O que só uma
+  parte usa fica no arquivo dela.
+- **Cada parte** (`telas`, `botoes`, `tamanhos`, `filtros`, `card-aberto`, `pedido`…) exporta os `passos` na ordem em que
+  rodam (o nome do passo é o do `DESDE=`). **Cada parte arruma o próprio palco**: um passo nunca depende do que o passo
+  de outra parte deixou no banco, porque cada parte começa de um banco novo.
+- **Passo novo:** escreva a função na parte do assunto dele e ponha o nome e a chamada na lista `passos` do fim do
+  arquivo. Parte nova: um arquivo em `producoes/` e o nome na lista de `producoes/partes.cjs` (as mais demoradas
+  primeiro).
+- **Esperas:** em vez de `waitForTimeout(n)`, espere pelo que o passo precisa ver: o elemento (`waitFor`), a condição
+  (`waitForFunction`) ou a tela assentar (`assentou(p)`, que espera as animações e transições com fim). Espera fixa só
+  onde o que se mede é o próprio tempo (a caixinha do desfazer que dura 8 s, o card lido que espera a vez de ler o
+  Trello).
+- Cada passo escreve `ok: …` ao terminar e o tempo que levou (`passo nome: 12,3 s`).
+
 ## Manutenção: a data dos roteiros que já estavam na fila
 
 Os roteiros importados antes da correção do "D-M-V" (o "5-12-2" lido como 12/02) podem estar na fila com a data
