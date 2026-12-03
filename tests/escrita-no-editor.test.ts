@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { Editor } from '@tiptap/core';
 import { TextSelection } from '@tiptap/pm/state';
 import { extensoesDoRoteiro } from '../src/editor/extensoes';
-import { abrirBarraNoCursor, aplicarComando, arteNoSelecionadoOuNoTrecho, barraNoCursor, confirmarOuTrocar, darTipoNoCursor, Escrita } from '../src/editor/escrita';
+import { abrirBarraNoCursor, aplicarComando, arteNoSelecionadoOuNoTrecho, barraNoCursor, confirmarOuTrocar, darTipoNoCursor, Escrita, tipoDoNo } from '../src/editor/escrita';
 import { artesDoTexto, COMANDOS_DA_BARRA } from '../src/modelo/trecho';
 import type { NoJSON } from '../src/modelo/tipos';
 
@@ -143,5 +143,29 @@ describe('o teclado sai da folha (#266, WCAG 2.1.2)', () => {
     tecla(e, 'ArrowLeft');
     expect(e.view.dom.classList.contains('texto-solto')).toBe(false);
     expect(tecla(e, 'Tab').defaultPrevented).toBe(true);
+  });
+});
+
+describe('o trecho de tipo desconhecido (#436)', () => {
+  const comTipo = (tipo: string, confirmado = true) => {
+    editor = new Editor({ extensions: [...extensoesDoRoteiro(), Escrita], content: { type: 'doc', content: [{ type: 'paragraph', attrs: { tipo, confirmado }, content: [{ type: 'text', text: 'Abre no farol, o mar batendo nas pedras.' }] }] } });
+    return editor;
+  };
+
+  it('aparece como texto comum, sem confirmar, e o que o roteiro guarda fica como está', () => {
+    const e = comTipo('tecnica');
+    expect(tipoDoNo(e.state.doc.firstChild!)).toEqual({ tipo: 'texto', confirmado: false });
+    expect(e.getJSON().content?.[0].attrs).toMatchObject({ tipo: 'tecnica', confirmado: true });
+  });
+
+  it('o tipo que existe continua como está', () => {
+    expect(tipoDoNo(comTipo('edicao').state.doc.firstChild!)).toEqual({ tipo: 'edicao', confirmado: true });
+  });
+
+  it('dá para dar um tipo de verdade a ele', () => {
+    const e = comTipo('tecnica');
+    e.commands.setTextSelection(3);
+    confirmarOuTrocar(e, 1);
+    expect(e.getJSON().content?.[0].attrs).toMatchObject({ tipo: 'texto', confirmado: true });
   });
 });
