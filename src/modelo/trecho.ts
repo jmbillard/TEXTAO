@@ -14,7 +14,9 @@ export interface TipoLido {
   confirmado: boolean;
 }
 
-const ehTipo = (t: unknown): t is TipoDoTrecho => (TIPOS_DO_TRECHO as readonly unknown[]).includes(t);
+/** É um dos tipos de trecho que existem? */
+export const ehTipoDoTrecho = (t: unknown): t is TipoDoTrecho => (TIPOS_DO_TRECHO as readonly unknown[]).includes(t);
+const ehTipo = ehTipoDoTrecho;
 
 /** A etiqueta da revisão que, no trecho inteiro, é o tipo dele; o "pode cortar" não é tipo. */
 const TIPO_DA_ETIQUETA: Partial<Record<TipoEtiqueta, TipoDoTrecho>> = {

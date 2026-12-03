@@ -158,7 +158,7 @@ function BalaoDeReprovar({ ancora, comentariosAbertos, agindo, reprovar, fechar 
       antes={
         <div className="escrita-reprovar-corpo">
           <label>
-            <span>Motivo (se quiser)</span>
+            <span>Motivo (opcional)</span>
             <textarea autoFocus rows={3} value={motivo} maxLength={1000} placeholder="O que precisa mudar" onChange={(e) => setMotivo(e.target.value)} />
           </label>
           <p>{comentariosAbertos ? `${plural(comentariosAbertos, 'comentário aberto', 'comentários abertos')} no texto ${comentariosAbertos === 1 ? 'vai' : 'vão'} junto.` : 'Para apontar um trecho, comente no texto antes de reprovar.'}</p>

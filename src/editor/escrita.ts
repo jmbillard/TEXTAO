@@ -4,7 +4,7 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { ySyncPluginKey } from 'y-prosemirror';
 import { listarMarcas, marcaEm, marcarArte } from './extensoes';
-import { barraNoTexto, fichasDoTexto, nomeDoArquivo, palpiteDoTipo, tipoVizinho, type ComandoDaBarra, type FichaNoTexto, type TipoDoTrecho } from '../modelo/trecho';
+import { barraNoTexto, ehTipoDoTrecho, fichasDoTexto, nomeDoArquivo, palpiteDoTipo, tipoVizinho, type ComandoDaBarra, type FichaNoTexto, type TipoDoTrecho } from '../modelo/trecho';
 import { novoId } from '../modelo/tipos';
 
 /* Escrever na folha (#190, spec #186): o teclado e o texto do editor de escrita. É o mesmo documento da revisão (o
@@ -48,9 +48,11 @@ export function trechoNoCursor(state: EditorState): { pos: number; no: PMNode } 
   return { pos: $from.before($from.depth), no: $from.parent };
 }
 
-/** O tipo que o trecho mostra: o guardado ou, sem ele, o palpite pelo texto. */
+/** O tipo que o trecho mostra: o guardado ou, sem ele, o palpite pelo texto. O tipo guardado que não existe (o dado
+    ruim, #436) aparece como texto comum, sem confirmar: a folha abre, e o que o roteiro guarda fica como está até
+    alguém dar um tipo ao trecho. */
 export const tipoDoNo = (p: PMNode): { tipo: TipoDoTrecho; confirmado: boolean } =>
-  p.attrs.tipo ? { tipo: p.attrs.tipo as TipoDoTrecho, confirmado: p.attrs.confirmado === true } : { tipo: palpiteDoTipo(textoDoNo(p)), confirmado: false };
+  !p.attrs.tipo ? { tipo: palpiteDoTipo(textoDoNo(p)), confirmado: false } : ehTipoDoTrecho(p.attrs.tipo) ? { tipo: p.attrs.tipo, confirmado: p.attrs.confirmado === true } : { tipo: 'texto', confirmado: false };
 
 /** As marcas de arte que cobrem o trecho inteiro do tipo arte saem quando ele deixa de ser arte. */
 function tirarArteDoTrecho(tr: Transaction, pos: number, no: PMNode) {

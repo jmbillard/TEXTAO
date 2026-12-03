@@ -54,6 +54,7 @@ import { criarAprovacao } from './aprovacao-do-roteiro.mjs';
 import { ehAcaoDaAprovacao, faltaParaMandar, motivoDaFalta, motivoLimpo, paraAprovar, podeNaAprovacao, vaiParaAFila } from '../src/modelo/aprovacao.ts';
 import { RECUPERACAO, ROTA_DO_AVISO, acoesDesde, assinaturaConfere, avisoLigado, estadoDoAviso, enderecoDoAviso, faltasDoAviso, garantirWebhook, lerCorpoDoAviso, listasDoQuadro, quadroDoAviso, segredoDoAviso } from './aviso-do-trello.mjs';
 import { eventosDoAviso, leituraDoAviso } from '../src/modelo/avisoDoTrello.ts';
+import { conectoresDe } from './conectores.mjs';
 import { membroDoTokenDaConfiguracao } from '../src/modelo/autoriaDoTrello.ts';
 import { ehSessaoDaTarde } from './exibicao.mjs';
 // a chave da claquete é a do navegador (a mesma da "versão nova" na fila): o módulo é lido pelo Node sem os tipos
@@ -5191,6 +5192,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       filmes: travada(filmes),
       conexoes: {
         ...conexoesDaTela(lido, tabelas, env),
+        // #436 (ADR 0013): os conectores configurados; sem um deles, o Sistema não fala dele nem avisa
+        conectores: conectoresDe(env),
         ...(trelloForaDoAr ? { trelloForaDoAr } : {}),
         ...(teable ? { teableForaDoAr: teable } : {}),
       },
@@ -6048,7 +6051,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         // os papéis do "ver como" (#276), só para o Administrador: cada um com tudo o que pode, para o seletor
         const verComo = eu.papel?.id === ADMIN ? { papeisParaVer: papeisParaVer(papeis.papeis()) } : {};
         // minhasPracas: as praças da pessoa (#203, null é todas); `pracas` são as da Configuração
-        return json(res, 200, { ...eu, minhasPracas: eu.pracas ?? null, trello: trello.ligado, filmes: filmes.ligado, tour, toursDasTelas, pracas: pode(eu, 'ver') ? pracasParaONavegador(pracas) : [], admin, coordenacao: pode(eu, 'pauta'), ...(admin ? { novidades } : {}), ...verComo, ...dela, ...(acessoDaDemo ? { demo: await acessoDaDemo.estado(req) } : {}) });
+        return json(res, 200, { ...eu, minhasPracas: eu.pracas ?? null, trello: trello.ligado, conectores: conectoresDe(env), filmes: filmes.ligado, tour, toursDasTelas, pracas: pode(eu, 'ver') ? pracasParaONavegador(pracas) : [], admin, coordenacao: pode(eu, 'pauta'), ...(admin ? { novidades } : {}), ...verComo, ...dela, ...(acessoDaDemo ? { demo: await acessoDaDemo.estado(req) } : {}) });
       }
       // sem login: o navegador pode se apresentar com o perfil local, se o modo de teste permitir; senão, a tela de
       // entrar da rede local (#213). Quem trouxe um JWT do Access que não conferiu fica com o aviso de sempre

@@ -269,9 +269,10 @@ async function principal() {
     conferir(!(await p.$(`[data-card="${ID}"], .ficha[data-ancora="ficha:${ID}"]`)), 'no fim, o exemplo não está na fila nem na agenda');
     conferir((await tourVisto(amb.api)) !== null, 'o servidor guardou o tour como visto (/api/eu)');
 
-    // "Fazer o tour" no cartão de atalhos: recomeça na tela e funciona de novo
+    // o "Tour desta tela" no cartão de atalhos da Fila (#436: um botão só, o "Fazer o tour" de antes): recomeça na tela
+    // e funciona de novo
     await p.click('.botao-atalhos');
-    await p.click('.atalhos-pe .botao-texto:has-text("Fazer o tour")');
+    await p.click('.atalhos-pe [data-tour="desta-tela"]');
     await noPasso(p, 1);
     conferir(true, '"Fazer o tour" recomeça no passo 1');
     await fazerOTour(p);

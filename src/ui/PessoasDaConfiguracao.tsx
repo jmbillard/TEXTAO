@@ -569,7 +569,7 @@ function PessoaNova({ nova, setNova, nomeDoPapel, escolherPapel, mudar }: { nova
         </label>
         <label>
           Nome
-          <input value={nova.nome} onChange={(e) => setNova({ ...nova, nome: e.target.value })} placeholder="o nome (se quiser)" maxLength={120} />
+          <input value={nova.nome} onChange={(e) => setNova({ ...nova, nome: e.target.value })} placeholder="o nome (opcional)" maxLength={120} />
         </label>
         <div className="cfg-nova-pessoa-papel">
           <span>Papel</span>

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useAoMudar } from './aoVivo';
-import { apontarArteEmDuvida, armazenamento, assinarPreferencias, escreverNotaDaAlteracao, funcaoDeQuemUsa, incluirAlteracao, lembrarTempoDaRevisao, lerCardSemProducao, lerCaminhosDoRoteiro, lerProducaoAberta, lerProducoesDoRoteiro, mudarArteDaProducao, pode, renomearArteDaProducao, type ArteDoCard, type ArteEmDuvida, type ArteMudada, type CardSemProducao, type MarcaDaArteMudada, type ProducaoAberta as Lida, type RespostaDoCardAberto, tempoDaRevisaoAberto } from '../dados/armazenamento';
+import { temConector, apontarArteEmDuvida, armazenamento, assinarPreferencias, escreverNotaDaAlteracao, funcaoDeQuemUsa, incluirAlteracao, lembrarTempoDaRevisao, lerCardSemProducao, lerCaminhosDoRoteiro, lerProducaoAberta, lerProducoesDoRoteiro, mudarArteDaProducao, pode, renomearArteDaProducao, type ArteDoCard, type ArteEmDuvida, type ArteMudada, type CardSemProducao, type MarcaDaArteMudada, type ProducaoAberta as Lida, type RespostaDoCardAberto, tempoDaRevisaoAberto } from '../dados/armazenamento';
 import { comOPrefixo, contaAsProntas, contaDasProntas, semOPrefixo, separarAsAlteracoes } from '../modelo/alteracoes';
 import { linhaDoTempoDaRevisao } from '../modelo/linhaDoTempo';
 import { podeMexerNaArte } from '../modelo/papeis';
@@ -147,7 +147,8 @@ export function InformacoesDaRevisao({ producao, chegou, doTexto = [] }: { produ
       <div className="ir-status">
         <BolinhaDeEstado estado={etapa ?? 'card'} tam="ficha" />
         <b>{etapa ? ROTULO_DA_COLUNA[etapa] : 'Na revisão'}</b>
-        <span className="ir-onde">{etapa ? 'no Trello' : 'ainda sem card'}</span>
+        {/* #436: sem o Trello nesta instância, a etapa não diz onde está o card */}
+        {(!etapa || temConector('trello')) && <span className="ir-onde">{etapa ? 'no Trello' : 'ainda sem card'}</span>}
       </div>
       <div className="cu-tempo ir-tempo-recolhe">
         <Secao id={ID_DO_TEMPO} titulo="Linha do tempo" aberta={aberta} alternar={alternar} extra={itens.length ? <span className="lt-extra"><span className="lt-conta">{itens.length}</span></span> : undefined}>

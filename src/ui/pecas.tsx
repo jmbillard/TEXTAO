@@ -1,6 +1,6 @@
 import { ehDemonstracao } from '../dados/demonstracao';
 import { Fragment, useEffect, useMemo, useRef, useState, type ButtonHTMLAttributes } from 'react';
-import { SUBTIPOS_ARTE, normalizarSubtipo, type Meta, type SubtipoArte, type SugestaoRedator } from '../modelo/tipos';
+import { subtiposDeArte, normalizarSubtipo, type Meta, type SubtipoArte, type SugestaoRedator } from '../modelo/tipos';
 import type { EstadoDoRedator } from '../modelo/redator';
 import { IconeDoSeletor } from './IconeDoSeletor';
 import { atracoesDaKeyEmConflito, claquetePadrao, seloCurto, programasConhecidos, semAcento } from '../modelo/vocabularios';
@@ -626,7 +626,7 @@ export function EscolhaDeTipo({ valor, escolher, atalhos }: { valor: SubtipoArte
   return (
     <div className="escolha-bloco">
       <div className="escolha" role="radiogroup" aria-label="Tipo da arte">
-        {SUBTIPOS_ARTE.map((s, k) => (
+        {subtiposDeArte().map((s, k) => (
           <button key={s.id} role="radio" aria-checked={valor === s.id} aria-keyshortcuts={atalhos ? String(k + 1) : undefined} onClick={() => escolher(valor === s.id ? '' : s.id)}>
             <Miniatura subtipo={s.id} />
             <span>{atalhos && <kbd>{k + 1}</kbd>}{s.curto}</span>

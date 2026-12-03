@@ -1,5 +1,6 @@
 import { trocarDePessoaNaDemo } from '../dados/demonstracao';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { TourDestaTela } from '../tour/useTourDasTelas';
 import { Riscado } from './Riscado';
 import { useAoMudar } from './aoVivo';
 import type { Falha } from '../App';
@@ -263,6 +264,7 @@ export function Perfil({ identidade, definirPerfil, cadastros, filmes, configura
   const [minhaCor, setMinhaCor] = useState(() => corDe(meuEmail));
   useEffect(() => setMinhaCor(corDe(meuEmail)), [meuEmail]);
   const [aberto, setAberto] = useState(false);
+  const tourDestaTela = useContext(TourDestaTela);
   const [nome, setNome] = useState('');
   const [email, setEmail] = useState('');
   const caixa = useRef<HTMLDivElement>(null);
@@ -337,6 +339,20 @@ export function Perfil({ identidade, definirPerfil, cadastros, filmes, configura
               <p className="suave pequeno">Fica só neste navegador e assina os roteiros que você escrever.</p>
               <button className="botao primario" disabled={!nome.trim()}>Salvar</button>
             </form>
+          )}
+          {/* #436: o "Tour desta tela" também aqui, o mesmo do "?" (que não aparece no celular) */}
+          {tourDestaTela && (
+            <button
+              type="button"
+              className="perfil-link"
+              data-tour="desta-tela"
+              onClick={() => {
+                setAberto(false);
+                tourDestaTela();
+              }}
+            >
+              <Icone nome="etapas" tam={16} /> Tour desta tela
+            </button>
           )}
           {filmes && (
             <button type="button" className="perfil-link" onClick={filmes}>

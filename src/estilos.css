@@ -2996,7 +2996,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .card-semana.exemplo { border-style: dashed; border-color: var(--regua-forte); background: var(--folha); }
 .card-semana.exemplo .nota-exemplo { display: block; width: max-content; margin: 4px 0 0; font-size: 16px; }
 .secao-trello.encolhida .card-semana.exemplo .nota-exemplo { margin-top: 2px; font-size: 15px; }
-/* "Fazer o tour", embaixo do cartão de atalhos */
+/* o "Tour desta tela", embaixo do cartão de atalhos */
 .atalhos-pe { display: flex; justify-content: flex-end; margin-top: 8px; padding-top: 10px; border-top: 1px dashed var(--regua); }
 
 .tour { position: fixed; inset: 0; z-index: 1000; pointer-events: none; }
@@ -3160,7 +3160,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
      alinhado à direita, 1 e 30 ocupando o mesmo espaço (o seletor tem a largura do maior período) */
   .semana-nav b .p-d1 { display: inline-block; min-width: 2ch; text-align: right; }
 
-  /* o "?" no canto só mostra atalhos de teclado (o "Fazer o tour" já sai no celular), e cobria as fichas */
+  /* o "?" no canto só mostra atalhos de teclado e cobria as fichas; o "Tour desta tela" fica no menu do perfil (#436) */
   .botao-atalhos { display: none; }
 }
 

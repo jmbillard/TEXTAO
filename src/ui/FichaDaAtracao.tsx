@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { AcervoDaFicha, ArteDaFicha } from '../dados/armazenamento';
-import { SUBTIPOS_ARTE } from '../modelo/tipos';
+import { subtiposDeArte } from '../modelo/tipos';
 import { Icone } from './icones';
 import { ImportarNoComputador } from './ImportarAcervo';
 import { chaveDeBusca } from './util';
@@ -24,7 +24,7 @@ const corDoTipo = (tipo: string) => (tipo ? (COR[tipo] ?? 'var(--tinta3)') : 'va
 const nomeDoTipo = (tipo: string) => tipo || 'sem tipo';
 /** A miniatura do tipo (a mesma da lista de artes da revisão), pela sigla ou pelo nome; sem tipo, tracejada. */
 const miniDoTipo = (tipo: string) =>
-  tipo ? SUBTIPOS_ARTE.find((x) => x.sigla === tipo.toUpperCase() || chaveDeBusca(x.nome) === chaveDeBusca(tipo))?.id : 'vazio';
+  tipo ? subtiposDeArte().find((x) => x.sigla === tipo.toUpperCase() || chaveDeBusca(x.nome) === chaveDeBusca(tipo))?.id : 'vazio';
 
 /** Quantas linhas a lista mostra de uma vez: o resto aparece pela busca ou pelo filtro. */
 const MAXIMO = 300;

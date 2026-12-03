@@ -461,7 +461,9 @@ O passeio curto de uma tela (#434), de 3 a 6 passos: cada passo aponta para um e
 frase, e pode pedir uma ação, mas não segura a tela (diferente do **tour da revisão**, que só segue com a ação e tem o
 roteiro de exemplo). Tem o seu cada uma destas: Hoje, Roteiros, a folha de escrita, a Fila, a revisão, as Produções,
 o card aberto, a Pauta, o Montar a pauta, os Filmes e a Configuração. Segue o papel: a pessoa só recebe os passos do
-que vê e pode fazer. O "?" da tela reabre. Só na **demonstração** ele começa sozinho, na primeira visita de cada
+que vê e pode fazer. O **"Tour desta tela"** reabre: um botão só (#436), no "?" da tela e no menu do perfil (que vale
+também no celular, onde o "?" não aparece); na Fila e na revisão do computador, ele abre o **tour da revisão**. Só na
+**demonstração** ele começa sozinho, na primeira visita de cada
 pessoa a cada tela; visto ou pulado, fica guardado no servidor, por pessoa e por tela, e o recomeçar zera.
 _Evitar_: tutorial, onboarding, ajuda
 
@@ -720,8 +722,20 @@ O PROMeiro sem conectores (#428, ADR 0013), para mostrar a quem não é da equip
 num banco à parte, com os **dados de partida** (atrações, pessoas, escala, roteiros em todos os estados, Produções em
 todas as etapas e a Pauta), todos inventados e postos pelo próprio PROMeiro, nunca por conectores falsos. Entra-se com
 a **senha da demonstração** e a escolha de uma das **pessoas fictícias**; a etiqueta "demonstração" fica no topo de
-toda tela. **Recomeçar** (Configuração › Sistema, só o administrador) volta aos dados de partida.
+toda tela. **Recomeçar** (Configuração › Sistema, só o administrador) volta aos dados de partida. Nenhum nome real
+aparece nela (#436): o tipo de arte do logo se chama "Logo da emissora" só ali (o vocabulário do PROMeiro de verdade
+não muda), e os **Filmes** não aparecem (a agenda e o banco de filmes vêm do Teable; a prévia, do n8n).
 _Evitar_: sandbox, staging, homologação, ambiente de teste
+
+**Sem conector, nada fala dele**:
+A regra das telas na instância sem o Trello ou sem o Teable configurados (#436, ADR 0013), demonstração ou não: nenhum
+texto cita o conector que falta, nenhuma seção dele aparece e nada avisa por falta dele (a bolinha do Sistema não
+acende). O passo Produzindo do **ciclo do roteiro** diz "na produção" (com o Trello, "no Trello"); a revisão diz só a
+etapa; a página "Trello e praças" é só "Praças"; o Sistema fica sem as Conexões, a Pauta no Teable, o Aviso do Trello
+e a carga das Produções. O conector conta como configurado pelas variáveis (o Trello: a chave e o token; o Teable: o
+endereço e o token, ou o Postgres); fora do ar, continua configurado, e aí o aviso vale. Com os conectores, tudo fica
+como sempre.
+_Evitar_: modo offline, modo sem Trello
 
 **Cadastro do PROMeiro**:
 Os designers, os editores, os redatores e as atrações (com as keys), no SQLite do PROMeiro (#423, ADR 0013). O e-mail

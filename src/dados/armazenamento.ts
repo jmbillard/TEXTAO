@@ -349,6 +349,7 @@ export async function consultarPauta(claquete: string): Promise<{ editor: string
 /* ---------- Trello ---------- */
 
 let trelloLigado = false;
+let conectores: Conectores = TODOS_OS_CONECTORES;
 let filmesLigado = false;
 let novidades = 0;
 /** O papel de quem está usando e as permissões dele (#203), como o /api/eu disse. O servidor decide; a tela só esconde
@@ -425,7 +426,9 @@ export const naEspera = () => armazenamento.tipo === 'servidor' && !minhasPermis
 export const permissoesDeQuemUsa = (): readonly Permissao[] => (armazenamento.tipo === 'servidor' ? (permissoesQueValem().filter(ehPermissao) as Permissao[]) : TODAS);
 export const souAdministrador = () => armazenamento.tipo === 'servidor' && permissoesQueValem().includes('configuracao');
 /** As páginas da Configuração que quem está usando vê (#218): nenhuma, e a Configuração não aparece no menu. */
-export const minhasPaginasDaConfiguracao = () => (armazenamento.tipo === 'servidor' ? paginasQueVe(permissoesQueValem()) : []);
+/** O que esta instância tem, para as páginas da Configuração (#436): o Trello e a tela dos Filmes. */
+export const instanciaDasPaginas = () => ({ trello: temConector('trello'), filmes: haTelaDeFilmes() });
+export const minhasPaginasDaConfiguracao = () => (armazenamento.tipo === 'servidor' ? paginasQueVe(permissoesQueValem(), instanciaDasPaginas()) : []);
 /** Quem está usando monta a pauta (#123; o Produtor, #203): vê e usa o "Montar a pauta". */
 export const souCoordenacao = () => armazenamento.tipo === 'servidor' && permissoesQueValem().includes('pauta');
 /** O que quem está usando pode no Montar a pauta (#373): entrar (com a pauta ou a Escala da edição), a pauta, a escala
@@ -435,6 +438,13 @@ export const noMontar = (): OQuePodeNoMontar => oQuePodeNoMontar(armazenamento.t
 export const novidadesNoQuadro = () => (souAdministrador() ? novidades : 0);
 /** O servidor sabe mandar para o Trello (TRELLO_KEY, TRELLO_TOKEN e TRELLO_LISTA configurados). */
 export const temTrello = () => armazenamento.tipo === 'servidor' && trelloLigado;
+/** O conector está configurado nesta instância (#436, ADR 0013)? Sem ele, nenhuma tela fala dele nem avisa por falta
+    dele. Não é o `temTrello` (o envio ligado: a chave, o token e a lista): o Trello configurado sem a lista continua
+    um conector, e a tela diz o que falta. */
+export const temConector = (qual: keyof Conectores) => armazenamento.tipo === 'servidor' && conectores[qual];
+/** A tela dos Filmes existe nesta instância (#436)? Com a prévia ligada (`temFilmes`) ou com o Teable, de onde a agenda
+    e o banco de filmes são lidos. Sem os dois, ela não aparece (nem pelo endereço). */
+export const haTelaDeFilmes = () => telaDeFilmesNaInstancia({ previa: temFilmes(), teable: temConector('teable') });
 
 /** Guarda o arquivo como veio: é ele que vira o PDF anexado ao card. */
 /** O texto do original, parágrafo a parágrafo, com o sublinhado (e negrito, itálico) exatamente como veio. */
@@ -1508,6 +1518,7 @@ export interface Conexao {
 
 /** Procura o servidor. `perfil` é o perfil local, usado só quando o servidor aceita esse modo (demonstração). */
 import { registrarDemonstracao, type EstadoDaDemo } from './demonstracao';
+import { conectoresLidos, haTelaDeFilmes as telaDeFilmesNaInstancia, TODOS_OS_CONECTORES, type Conectores } from '../modelo/conectores';
 
 export async function conectar(perfil: Pessoa | null): Promise<Conexao> {
   perfilLocal = perfil;
@@ -1525,6 +1536,7 @@ export async function conectar(perfil: Pessoa | null): Promise<Conexao> {
       // as praças da Configuração, antes de qualquer roteiro ser lido (até aqui, e sem servidor, valem as de fábrica)
       registrarPracas(d.pracas);
       trelloLigado = !!d.trello;
+      conectores = conectoresLidos((d as { conectores?: unknown }).conectores);
       filmesLigado = !!d.filmes;
       minhasPermissoes = (d.permissoes ?? []).filter((p): p is string => typeof p === 'string');
       meuPapel = d.papel ?? null;
@@ -1827,6 +1839,9 @@ export interface ConexoesDaConfiguracao {
   lidasEm?: string;
   foraDoAr?: string;
   semTeable?: string;
+  /** #436: os conectores configurados nesta instância; sem um deles, o Sistema não fala dele nem avisa (o servidor de
+      antes não diz: vale como com todos) */
+  conectores?: Conectores;
   /** #79: o Trello (trocar o quadro trava) e o Teable (trocar a base trava) fora do ar, desde quando */
   trelloForaDoAr?: ForaDoAr;
   teableForaDoAr?: ForaDoAr;

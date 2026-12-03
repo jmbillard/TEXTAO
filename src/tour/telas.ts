@@ -204,3 +204,11 @@ export function telaDoTourDe(tela: TelaDoApp, { cardAberto = false }: { cardAber
  */
 export const comecaSozinho = (tela: TelaDoTour | null, { demo, vistos, ocupado = false }: { demo: boolean; vistos: readonly string[]; ocupado?: boolean }): boolean =>
   !!tela && demo && !ocupado && !vistos.includes(tela);
+
+/**
+ * O que o "Tour desta tela" abre (#436: um botão só, no "?" e no menu do perfil). Na Fila e na revisão, o tour da
+ * revisão de sempre (com o roteiro de exemplo); nas outras telas, o tour da tela. No celular, o tour da revisão não
+ * existe: a Fila e a revisão abrem o tour da tela, como as outras. Sem tour na tela, nada.
+ */
+export const tourQueReabre = (tela: TelaDoTour | null, { celular }: { celular: boolean }): 'revisao' | 'tela' | null =>
+  !tela ? null : !celular && (tela === 'fila' || tela === 'revisao') ? 'revisao' : 'tela';

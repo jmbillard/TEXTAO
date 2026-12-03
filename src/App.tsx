@@ -16,7 +16,7 @@ import { MeusRoteiros } from './ui/MeusRoteiros';
 import { CaminhosDoTopo, SeletorDeArea } from './ui/SeletorDeArea';
 import { LupaDoTopo, ProvedorDaBuscaDaTela } from './ui/BuscaDaTela';
 import { ehAreaDosRoteiros, type Area, type AreaDosRoteiros } from './modelo/areas';
-import { armazenamento, marcarTourVisto, atracaoNoServidor, relatarSemAtracao, atualizarVocabulario, temCadastros, consultarAcervo, consultarPauta, palpitesDoRedator, consultarProducao, enviarOEscrito, type EnvioFeito, resumoDaProducao, guardarOriginal, mandarParaTrello, pode, souAdministrador, minhasPaginasDaConfiguracao, papeisParaVerComo, escolherVerComo, vendoComo, minhasAreasDeTrabalho, noMontar, temTrello, temFilmes, permissoesDeQuemUsa, type TextoOriginal } from './dados/armazenamento';
+import { armazenamento, marcarTourVisto, atracaoNoServidor, relatarSemAtracao, atualizarVocabulario, temCadastros, consultarAcervo, consultarPauta, palpitesDoRedator, consultarProducao, enviarOEscrito, type EnvioFeito, resumoDaProducao, guardarOriginal, mandarParaTrello, pode, souAdministrador, minhasPaginasDaConfiguracao, papeisParaVerComo, escolherVerComo, vendoComo, minhasAreasDeTrabalho, noMontar, temTrello, temFilmes, haTelaDeFilmes, permissoesDeQuemUsa, type TextoOriginal } from './dados/armazenamento';
 import { iniciarSessao, salvarPerfilLocal, type Identidade } from './dados/identidade';
 import { TelaDeEspera } from './ui/TelaDeEspera';
 import type { EstadoDaDemo } from './dados/demonstracao';
@@ -225,7 +225,7 @@ export function App() {
   const [tour, setTour] = useState<Tour | null>(null);
   // o tour de cada tela (#434): as telas que a pessoa já viu, como o servidor disse na entrada
   const [toursVistos, setToursVistos] = useState<string[] | undefined>(undefined);
-  // no celular, o tour não aparece (nem pelo "Fazer o tour") e não conta como visto. Decidido pela largura da tela na
+  // no celular, o tour da revisão não aparece (o "Tour desta tela" abre o da tela, #436) e não conta como visto. Decidido pela largura da tela na
   // entrada, e não a cada mudança: girar o aparelho no meio do tour não o derruba nem o faz surgir
   const [noCelular] = useState(ehCelular);
   // as áreas de trabalho da pessoa (#101): Designer para todo mundo; Redator e Editor pelo e-mail nos cadastros
@@ -312,6 +312,19 @@ export function App() {
   // a Configuração por assunto (#218): quem vê ao menos uma página dela entra (cada página, só para quem tem a permissão)
   const naConfiguracao = tela.t === 'configuracao';
   const configuracaoFechada = pronto && ((tela.t === 'configuracao' && tela.pagina === 'grafia' && !pode('manutencao')) || (naConfiguracao && !minhasPaginasDaConfiguracao().length) || (tela.t === 'configuracao' && ehPaginaDoAdmin(tela.pagina) && !souAdministrador())) ? (tela.t === 'configuracao' && tela.pagina === 'grafia' ? 'Quem não tem a manutenção não vê a correção de grafia.' : avisoDaConfiguracaoFechada(tela.t === 'configuracao' ? tela.pagina : undefined)) : '';
+  // os Filmes (#436, ADR 0013): sem a prévia e sem o Teable (a demonstração), a tela não existe: quem chega pelo endereço
+  // vai para o Hoje
+  const filmesFechados = pronto && tela.t === 'filmes' && !haTelaDeFilmes();
+  useEffect(() => {
+    if (!filmesFechados) return;
+    avisar('Os Filmes não estão ligados por aqui.');
+    try {
+      history.replaceState(null, '', '#/');
+    } catch {
+      /* páginas embutidas podem não permitir mudar o endereço */
+    }
+    setTela({ t: 'hoje' });
+  }, [filmesFechados, avisar]);
   // montar a pauta (#123) é só da coordenação: quem não é vai para a Pauta (o servidor também recusa)
   const montarFechado = pronto && tela.t === 'montar' && !noMontar().entra;
   useEffect(() => {
@@ -463,7 +476,14 @@ export function App() {
     const t = tourAgora.current;
     if (t && t.fase !== 'fora') mudarTour(pular(t));
   }, [mudarTour]);
-  const { tourDaTela, abrir: abrirTourDaTela } = useTourDasTelas({ tela, pronto: pronto && !!identidade && !espera, vistosNaEntrada: toursVistos, ocupado: tourDaRevisaoAberto, desocupar: sairDoTourDaRevisao, papel: vistoNoSeletor?.id ?? '' });
+  /** O "Tour desta tela" na Fila e na revisão (#436, o "Fazer o tour" de antes): o tour da revisão recomeça na fila, com
+      o exemplo de antes fora. O servidor não muda. */
+  const refazerTour = useCallback(() => {
+    if (colocarExemplo(null)) setChegou((n) => n + 1);
+    ir({ t: 'biblioteca' });
+    setTour(recomecar());
+  }, [ir]);
+  const { tourDaTela, abrir: abrirTourDaTela } = useTourDasTelas({ tela, pronto: pronto && !!identidade && !espera, vistosNaEntrada: toursVistos, ocupado: tourDaRevisaoAberto, desocupar: sairDoTourDaRevisao, papel: vistoNoSeletor?.id ?? '', celular: noCelular, daRevisao: refazerTour });
   /** Revisar no exemplo, durante o tour: o editor do exemplo abre. */
   const abrirExemplo = useCallback(() => ir({ t: 'editor', id: ID_DO_EXEMPLO }), [ir]);
   /** Enviado o exemplo, durante o tour: a fila volta e, com a agenda já na tela, o card dele entra nela (a vaga abre). */
@@ -477,12 +497,6 @@ export function App() {
       setTimeout(() => exemploNoTrello() && setChegou((n) => n + 1), 350);
     };
     requestAnimationFrame(esperar);
-  }, [ir]);
-  /** "Fazer o tour" no "?": o tour recomeça na fila, com o exemplo de antes fora. O servidor não muda. */
-  const refazerTour = useCallback(() => {
-    if (colocarExemplo(null)) setChegou((n) => n + 1);
-    ir({ t: 'biblioteca' });
-    setTour(recomecar());
   }, [ir]);
   useEffect(() => {
     const aoVoltar = () => {
@@ -844,8 +858,8 @@ export function App() {
       {((tela.t === 'roteiros' && !tela.id) || (tela.t === 'area' && tela.area === 'redator' && !tela.roteiro)) && <Atalhos tela="roteiros" />}
       {/* #266: as Produções têm o painel de atalhos delas */}
       {tela.t === 'producoes' && <Atalhos tela="producoes" />}
-      {tela.t !== 'hoje' && tela.t !== 'area' && tela.t !== 'producoes' && tela.t !== 'campanhas' && tela.t !== 'roteiros' && <Atalhos tela={tela.t === 'biblioteca' ? 'fila' : tela.t === 'editor' ? 'revisao' : tela.t} fazerTour={noCelular ? undefined : refazerTour} />}
-      {tela.t === 'filmes' && <Filmes key={tela.id ?? 'lista'} aberta={tela.id} abrir={(id) => ir({ t: 'filmes', id })} voltar={() => ir({ t: 'biblioteca' })} avisar={avisar} topo={topoDaDesigner('filmes')} />}
+      {tela.t !== 'hoje' && tela.t !== 'area' && tela.t !== 'producoes' && tela.t !== 'campanhas' && tela.t !== 'roteiros' && <Atalhos tela={tela.t === 'biblioteca' ? 'fila' : tela.t === 'editor' ? 'revisao' : tela.t} />}
+      {tela.t === 'filmes' && !filmesFechados && <Filmes key={tela.id ?? 'lista'} aberta={tela.id} abrir={(id) => ir({ t: 'filmes', id })} voltar={() => ir({ t: 'biblioteca' })} avisar={avisar} topo={topoDaDesigner('filmes')} />}
       {naConfiguracao && minhasPaginasDaConfiguracao().length > 0 && <Configuracao topo={topoComum()} key={tela.atracaoNova ? JSON.stringify(tela.atracaoNova) : 'cfg'} atracaoNova={tela.atracaoNova} pagina={tela.pagina as IdDaPagina | 'historico' | 'portainer' | 'andamento' | 'grafia' | undefined} irPara={(pagina) => ir({ t: 'configuracao', pagina })} historico={() => ir({ t: 'configuracao', pagina: 'historico' })} portainer={() => ir({ t: 'configuracao', pagina: 'portainer' })} andamento={() => ir({ t: 'configuracao', pagina: 'andamento' })} grafia={() => ir({ t: 'configuracao', pagina: 'grafia' })} avisar={avisar} />}
       {tela.t === 'montar' && noMontar().entra && <MontarPauta topo={topoDaDesigner('pauta', true)} dia={tela.dia} pessoa={pessoa} irPara={(dia) => ir({ t: 'montar', dia })} voltar={() => ir({ t: 'pauta', ...entradaDaPauta() })} />}
       {tela.t === 'pauta' && <Pauta semana={tela.semana} dia={tela.dia} volta={volta ?? undefined} irPara={(e) => ir({ t: 'pauta', ...e })} voltar={() => ir({ t: 'biblioteca' })} montar={montarAPauta} topo={topoDaDesigner('pauta')} />}

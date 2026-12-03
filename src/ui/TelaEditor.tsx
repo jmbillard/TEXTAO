@@ -23,7 +23,7 @@ import { Ponteiros, useMeuPonteiro, type PonteiroDeAlguem, type PosicaoPonteiro 
 import { meuCursor } from './cursores';
 import { EtiquetasQueCabem } from './etiquetasQueCabem';
 import { useAoMudar } from './aoVivo';
-import { armazenamento, atracaoNoServidor, atualizarVocabulario, baixarOriginal, consultarAcervo, consultarPauta, mandarParaTrello, palpitesDoRedator, quemNosRoteiros, temTrello, type EnvioTrello, type Leitura, type PresencaNosRoteiros, type Resumo, type Versao } from '../dados/armazenamento';
+import { armazenamento, atracaoNoServidor, atualizarVocabulario, baixarOriginal, consultarAcervo, consultarPauta, mandarParaTrello, palpitesDoRedator, quemNosRoteiros, temConector, temTrello, type EnvioTrello, type Leitura, type PresencaNosRoteiros, type Resumo, type Versao } from '../dados/armazenamento';
 import { casoDaLeitura, LinkQuebrado } from './LinkQuebrado';
 import { Compartilhar, type Convite } from './Compartilhar';
 import {
@@ -34,7 +34,7 @@ import { alternarJaExiste, alvosDoTeclado, artesDoEnvio, artesForaDoCard, artesF
 import { agruparPorDia, claqueteParaMostrar, pedeRevisao, pendentes, proximoParaRevisar } from './fila';
 import { chaveDeArte } from '../modelo/diferencas';
 import {
-  ETIQUETAS, juntarTipos, metaVazia, NOMES_COLUNAS, nomesDosTipos, normalizarSubtipo, tiposDaArte, novoId, SUBTIPOS_ARTE, type ArteDoAcervo, type Meta, type Pessoa, type Roteiro, type SubtipoArte,
+  ETIQUETAS, juntarTipos, metaVazia, NOMES_COLUNAS, nomesDosTipos, normalizarSubtipo, tiposDaArte, novoId, SUBTIPOS_ARTE, subtiposDeArte, type ArteDoAcervo, type Meta, type Pessoa, type Roteiro, type SubtipoArte,
 } from '../modelo/tipos';
 import { BotaoDeVoltar, BotaoDoTrello, Claquete, EscolhaDeNome, EscolhaDeTipo, MarcaDeSalvo, MenuDeOpcoes, Miniatura, PalpiteAMao, SugestoesEmBotoes, TextoDaClaquete, tracoDe, useSaida, type PalpiteNoCampo } from './pecas';
 import { estadoDoRedator, paragrafosDoDoc, recusarPalpite, sugeridosDoMenu } from '../modelo/redator';
@@ -281,7 +281,7 @@ export function PopoverMarca({ editor, marca, x, y, fechar }: { editor: Editor; 
             rotulo="Tipo de arte"
             multiplo
             valor={juntarTipos(tiposDaArte(marca.attrs.subtipo))}
-            opcoes={[{ id: '', nome: 'Sem tipo' }, ...SUBTIPOS_ARTE.map((s) => ({ id: s.id, nome: s.nome }))]}
+            opcoes={[{ id: '', nome: 'Sem tipo' }, ...subtiposDeArte().map((s) => ({ id: s.id, nome: s.nome }))]}
             mudar={(v) => atualizarMarca(editor, marca, { subtipo: v, sugerido: false })}
           />
         ) : (
@@ -1437,7 +1437,8 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
     } catch (e) {
       const erro = e instanceof Error ? e.message : 'o servidor não respondeu';
       setEnvio({ estado: 'erro', erro, em: new Date().toISOString() });
-      avisar(`Não foi para o Trello: ${erro}`);
+      // #436: sem o Trello nesta instância, o que não foi são as artes para a Produção
+      avisar(`${temConector('trello') ? 'Não foi para o Trello' : 'As artes não foram para a Produção'}: ${erro}`);
       return false;
     }
   };
@@ -1624,7 +1625,8 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
           <button className="botao primario largo" onClick={() => comparar(inicial.id)}>Comparar e decidir</button>
         </section>
       )}
-      {comServidor && !temTrello() && !leitura && (
+      {/* #436: só com o Trello configurado (falta a lista); sem o conector, nada fala dele */}
+      {comServidor && temConector('trello') && !temTrello() && !leitura && (
         <section className="cartao trello-lado desligado" aria-label="Trello">
           <small><Icone nome="quadro" tam={13} /> O envio está desligado neste servidor: faltam TRELLO_KEY, TRELLO_TOKEN e TRELLO_LISTA nas variáveis do stack.</small>
         </section>
@@ -2219,7 +2221,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
         </div>
       ) : celular ? (
         // no celular, no lugar das estatísticas: a maior complexidade, as artes a produzir e o Enviar, ao alcance do polegar
-        <footer className="barra-enviar" aria-label="Enviar ao Trello">
+        <footer className="barra-enviar" aria-label={temConector('trello') ? 'Enviar ao Trello' : 'Enviar'}>
           <span className={`cx-card n${complexidadeDoCard}`} title="O card vai com a maior complexidade das artes"><span className="cx-pe"><FogoComTroca n={complexidadeDoCard} /></span><b>{NOME_DA_COMPLEXIDADE[complexidadeDoCard]}</b></span>
           <span className="conta"><b>{nAProduzir}</b> {nAProduzir === 1 ? 'arte' : 'artes'}</span>
           {noTrelloEl}

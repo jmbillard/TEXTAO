@@ -37,3 +37,13 @@ ou o JWT do Access conferido no lugar dela) e, depois, a escolha de uma das pess
 rede local (cookie `HttpOnly`, `SameSite=Strict`, na memória, com o limite de tentativas). Na demonstração, a entrada
 da rede local e o modo de teste não valem; fora dela, as rotas `/api/demo/*` não existem. Um seletor de pessoas sem
 senha, ou o `PERFIL_LOCAL`, foram descartados: abririam a demonstração a qualquer um na rede.
+
+**O acabamento (#436).** "Nada falha nem avisa por falta dele" vale também para o texto: sem o Trello ou sem o Teable
+configurados (pelas variáveis: a chave e o token do Trello; o endereço e o token, ou o Postgres, do Teable), o servidor
+diz quais conectores há (`conectores`, no `/api/eu` e nas Conexões) e nenhuma tela cita o que falta: o ciclo do roteiro
+diz "na produção", a revisão só a etapa, a página das praças é "Praças" (sem o Card), e o Sistema fica sem as seções
+de conector e não acende por elas. Vale em qualquer instância, não só na demonstração; com os conectores, nada muda.
+Só na demonstração, os nomes embutidos que trazem nome real ganham um nome neutro (o tipo de arte "Logo da emissora"):
+o vocabulário do PROMeiro de verdade não muda. **Os Filmes** dependem do Teable (a agenda e o banco) e do n8n (a
+prévia): semear filmes fictícios pediria um conector falso, que esta decisão rejeita, então a tela não aparece sem os
+dois (nem pelo endereço, que leva ao Hoje), e a página Filmes da Configuração sai junto quando também não há o Trello.

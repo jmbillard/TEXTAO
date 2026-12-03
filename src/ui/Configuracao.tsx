@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'reac
 import { SUAVE } from './cena';
 import { semMovimento } from './util';
 import { useTopoQueVolta } from './topoQueVolta';
-import { ignorarNomeNovo, pode, souAdministrador, type WebhookDoTeams } from '../dados/armazenamento';
+import { ignorarNomeNovo, instanciaDasPaginas, pode, souAdministrador, type WebhookDoTeams } from '../dados/armazenamento';
 import { ilhasRepetidas, rotuloDaIlha } from '../modelo/ilhas';
 import { paginaQueAbre, paginasQueVe, type IdDaPagina } from '../modelo/paginasDaConfiguracao';
 import { useTelaDeCelular } from './faixa';
@@ -59,13 +59,15 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
   const admin = souAdministrador();
   // #396: os filmes abrem o Teams (o endereço do cartão dos filmes)
   const permissoes = useMemo(() => (['configuracao', 'cadastrar', 'pauta', 'ilhas', 'escala-edicao', 'escala-arte', 'filmes'] as const).filter((p) => pode(p)), []);
-  const paginas = paginasQueVe(permissoes);
+  // #436: as páginas desta instância (sem o Trello, a das praças é só "Praças"; sem os Filmes, a deles sai)
+  const instancia = instanciaDasPaginas();
+  const paginas = paginasQueVe(permissoes, instancia);
   // o Andamento (#242), o Histórico e o Portainer (#330) moram no Sistema: a coluna marca o Sistema
   const noAndamento = pagina === 'andamento' && admin;
   const doSistema = (pagina === 'historico' || pagina === 'portainer') && admin ? pagina : null;
   // a Correção de grafia (#267) mora ao lado da Edição: a coluna marca a Edição (ou a primeira que a pessoa vê)
   const naGrafia = pagina === 'grafia' && pode('manutencao');
-  const aberta = (noAndamento || doSistema ? 'sistema' : naGrafia ? paginaQueAbre('edicao', permissoes) : paginaQueAbre(pagina, permissoes)) ?? 'edicao';
+  const aberta = (noAndamento || doSistema ? 'sistema' : naGrafia ? paginaQueAbre('edicao', permissoes, instancia) : paginaQueAbre(pagina, permissoes, instancia)) ?? 'edicao';
   const estado = useEstadoDaConfiguracao({ avisar, admin, permissoes, celular });
   const ilhas = useIlhas(paginas.some((p) => p.id === 'edicao'), avisar);
   const atracoes = useAtracoes(paginas.some((p) => p.id === 'atracoes'));
@@ -186,6 +188,7 @@ function comOEnderecoDaPauta(e: EstadoDaConfiguracao, cartoes: WebhookDoTeams[] 
 /** A linha de resumo de cada página e a bolinha da coluna: o que precisa de atenção primeiro, e o resto. */
 function resumosDasPaginas(e: EstadoDaConfiguracao, ilhas: Parameters<typeof ilhasRepetidas>[0] | null): Record<Exclude<IdDaPagina, 'atracoes' | 'teams'>, ResumoDaPagina> {
   const lendo: ResumoDaPagina = { n: 0, cor: 'ok', destaque: '', partes: ['lendo…'] };
+  const comTrello = instanciaDasPaginas().trello;
   // Pessoas e papéis: quem espera o OK e as novidades da produção da arte
   const p = e.pessoas;
   const esperam = (p?.pessoas ?? []).filter((x) => x.grupo === 'esperando' || x.grupo === 'comOk').length;
@@ -222,7 +225,7 @@ function resumosDasPaginas(e: EstadoDaConfiguracao, ilhas: Parameters<typeof ilh
     ? lendo
     : {
         n: fe,
-        cor: e.secoes.filmes.erro || e.secoes.filmes.foraDoAr ? 'falta' : fe ? 'tem' : 'ok',
+        cor: (comTrello && e.secoes.filmes.erro) || e.secoes.filmes.foraDoAr ? 'falta' : fe ? 'tem' : 'ok',
         destaque: e.secoes.filmes.foraDoAr ? 'o Trello não responde' : fe ? `${plural(fe, 'ligação pede', 'ligações pedem')} você` : '',
         partes: [f && plural(f.sessoes.length, 'sessão', 'sessões'), e.rascunhoFilmes?.praca && `os cards vão para a praça ${e.rascunhoFilmes.praca}`, f?.lista.nome && `lista ${f.lista.nome}`].filter((x): x is string => !!x),
       };
@@ -235,9 +238,10 @@ function resumosDasPaginas(e: EstadoDaConfiguracao, ilhas: Parameters<typeof ilh
     ? lendo
     : {
         n: pe + ce,
-        cor: fora || e.secoes.pracas.erro ? 'falta' : pe + ce ? 'tem' : 'ok',
+        // #436: sem o Trello nesta instância, a falta dele não acende a página
+        cor: fora || (comTrello && e.secoes.pracas.erro) ? 'falta' : pe + ce ? 'tem' : 'ok',
         destaque: fora ? 'o Trello não responde' : pe + ce ? plural(pe + ce, 'exceção', 'exceções') : '',
-        partes: [e.secoes.conexoes.quadro && `quadro ${e.secoes.conexoes.quadro.nome || e.secoes.conexoes.quadro.id}`, e.completo && plural(e.completo.pracas.length, 'praça', 'praças'), e.estadoCard && plural(e.estadoCard.itens.length, 'campo do card', 'campos do card')].filter((x): x is string => !!x),
+        partes: [e.secoes.conexoes.quadro && `quadro ${e.secoes.conexoes.quadro.nome || e.secoes.conexoes.quadro.id}`, e.completo && plural(e.completo.pracas.length, 'praça', 'praças'), e.estadoCard && comTrello && plural(e.estadoCard.itens.length, 'campo do card', 'campos do card')].filter((x): x is string => !!x),
       };
 
   // Sistema: só chama atenção quando algo está errado
