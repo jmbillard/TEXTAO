@@ -27,6 +27,8 @@ const DO_MOTIVO: Record<string, string> = {
   'começou do arquivo': 'subiu o roteiro',
   'começou do colado': 'subiu o roteiro',
   enviado: 'enviou o texto',
+  // #427: a primeira edição depois da reprovação do roteiro escrito no PROMeiro
+  corrigiu: 'corrigiu o texto',
 };
 
 /** A frase da versão na linha do tempo: "Lia editou o texto"; sem o nome, "Editou o texto". */
@@ -35,10 +37,15 @@ export function fraseDaVersao(v: VersaoGuardada): string {
   return quem ? `${quem} ${acao}` : acao;
 }
 
+/** A ação da versão pelo motivo guardado, sem quem fez ("editou o texto"); o motivo livre (o restaurar) vai como está. */
+export function acaoDoMotivo(motivoGuardado: string, doEscrito = false): string {
+  const motivo = motivoGuardado.trim();
+  return motivo === 'criação' && doEscrito ? 'criou o texto' : DO_MOTIVO[motivo] ?? (/^enviado:\s*/.test(motivo) ? `enviou o texto (${motivo.replace(/^enviado:\s*/, '')})` : motivo || 'guardou o texto');
+}
+
 /** Quem guardou a versão e a ação, à parte (#403: a bolinha e o nome à esquerda na linha do tempo). */
 export function quemEAcaoDaVersao(v: VersaoGuardada): { quem: string | null; acao: string } {
-  const motivo = v.motivo.trim();
-  const acao = motivo === 'criação' && v.doEscrito ? 'criou o texto' : DO_MOTIVO[motivo] ?? (/^enviado:\s*/.test(motivo) ? `enviou o texto (${motivo.replace(/^enviado:\s*/, '')})` : motivo || 'guardou o texto');
+  const acao = acaoDoMotivo(v.motivo, v.doEscrito);
   const nome = v.por?.nome?.trim();
   return nome ? { quem: nome, acao } : { quem: null, acao: acao[0].toUpperCase() + acao.slice(1) };
 }

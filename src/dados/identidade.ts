@@ -1,6 +1,7 @@
 import type { Pessoa } from '../modelo/tipos';
 import { conectar, sairDaRede, type Origem } from './armazenamento';
 import type { Area } from '../modelo/areas';
+import { sairDaDemo, type EstadoDaDemo } from './demonstracao';
 
 /* Quem está usando o app. É o único ponto do código que sabe de onde vem a identidade:
    hoje, do Cloudflare Access (quando o site está atrás dele) ou de um perfil local.
@@ -62,6 +63,8 @@ export interface Sessao {
   espera?: boolean;
   /** Veio direto pela rede local, sem login (#213): a tela de entrar (o elevador com e-mail e senha). */
   entrar?: boolean;
+  /** a instância de demonstração (#428), sem ninguém escolhido: a entrada dela */
+  demo?: EstadoDaDemo;
 }
 
 /** Descobre quem está usando e onde os roteiros ficam guardados (servidor ou navegador). */
@@ -69,6 +72,7 @@ export async function iniciarSessao(): Promise<Sessao> {
   const perfil = local();
   const conexao = await conectar(perfil);
   if (conexao.eu) return { identidade: conexao.eu, pedePerfil: false, tourRevisao: conexao.tourRevisao, areas: conexao.areas ?? ['designer'], area: conexao.area ?? 'designer', espera: !!conexao.espera };
+  if (conexao.demo) return { identidade: null, pedePerfil: false, demo: conexao.demo, areas: ['designer'], area: 'designer' };
   if (conexao.entrar) return { identidade: null, pedePerfil: false, entrar: true, areas: ['designer'], area: 'designer' };
   return { identidade: (await doAcesso()) ?? perfil, pedePerfil: conexao.pedePerfil, semLogin: conexao.semLogin, areas: ['designer'], area: 'designer' };
 }
@@ -88,6 +92,10 @@ export const SAIR_DO_ACESSO = '/cdn-cgi/access/logout';
 
 /** Sai: pelo Access, o logout dele; pela rede local (#213), a sessão encerrada e a tela de entrar de novo. */
 export async function sair(origem: Origem) {
+  if (origem === 'demo') {
+    await sairDaDemo();
+    return void location.reload();
+  }
   if (origem !== 'senha') return void (location.href = SAIR_DO_ACESSO);
   await sairDaRede();
   location.reload();

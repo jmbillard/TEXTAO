@@ -28,3 +28,12 @@ mostra o PROMeiro como ele roda sozinho.
 são referências opcionais dela) e da ADR 0009 (as pessoas e os papéis no PROMeiro). O que o PROMeiro ainda lê do
 Teable (a lista da seção "Ligado por padrão" da ADR 0006) e a Pauta da edição, que mora no Teable, passam a ter de
 funcionar sem ele; cada ponto muda no ticket dele.
+
+**A demonstração (#428).** Sobe com `DEMO=1`, num banco à parte (`demonstracao/demonstracao.db`), e só as variáveis
+dela passam para o app: nenhuma de conector chega, mesmo preenchida. Os dados de partida entram pelas rotas das telas
+(cada pedido como uma das pessoas fictícias, com o relógio andando para a linha do tempo ficar crível), e o recomeçar
+troca o banco por um novo. **O acesso** é a exceção à ADR 0010, só com `DEMO=1`: a senha da demonstração (`DEMO_SENHA`,
+ou o JWT do Access conferido no lugar dela) e, depois, a escolha de uma das pessoas fictícias; a sessão é a mesma da
+rede local (cookie `HttpOnly`, `SameSite=Strict`, na memória, com o limite de tentativas). Na demonstração, a entrada
+da rede local e o modo de teste não valem; fora dela, as rotas `/api/demo/*` não existem. Um seletor de pessoas sem
+senha, ou o `PERFIL_LOCAL`, foram descartados: abririam a demonstração a qualquer um na rede.

@@ -1,3 +1,4 @@
+import { ehDemonstracao } from '../dados/demonstracao';
 import { Fragment, useEffect, useMemo, useRef, useState, type ButtonHTMLAttributes } from 'react';
 import { SUBTIPOS_ARTE, normalizarSubtipo, type Meta, type SubtipoArte, type SugestaoRedator } from '../modelo/tipos';
 import type { EstadoDoRedator } from '../modelo/redator';
@@ -573,6 +574,7 @@ export const Marca = () => (
 /** O logo na barra do topo (#269): leva ao Hoje, a tela inicial. No Natal, com as bolas penduradas (#319). */
 export function MarcaDoTopo({ hoje }: { hoje?: () => void }) {
   return (
+    <>
     <h1 className="bib-marca">
       <BolasDoLogo />
       {hoje ? (
@@ -591,6 +593,20 @@ export function MarcaDoTopo({ hoje }: { hoje?: () => void }) {
         <Marca />
       )}
     </h1>
+    <EtiquetaDaDemo />
+    </>
+  );
+}
+
+/** A etiqueta "demonstração" (#428), ao lado do logo em toda barra do topo: só na instância de demonstração (DEMO=1),
+    para ninguém confundir com o PROMeiro de verdade. */
+export function EtiquetaDaDemo() {
+  if (!ehDemonstracao()) return null;
+  return (
+    <span className="etiqueta-da-demo" title="Esta é a instância de demonstração: os dados são fictícios" aria-label="demonstração">
+      <span className="etiqueta-da-demo-longa">demonstração</span>
+      <span className="etiqueta-da-demo-curta">demo</span>
+    </span>
   );
 }
 

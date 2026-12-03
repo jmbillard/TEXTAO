@@ -50,7 +50,8 @@ export function descarteDoEscrito(q: { autor: boolean; estado: EstadoDoEscrito; 
 }
 
 /** Algum texto de verdade num nó do documento (ProseMirror JSON), em qualquer fundura. */
-const temTexto = (no: unknown): boolean => {
+/** O texto tem alguma letra (#427: a primeira versão do escrito é a da primeira letra)? */
+export const temTexto = (no: unknown): boolean => {
   if (!no || typeof no !== 'object') return false;
   const n = no as { text?: unknown; content?: unknown };
   if (typeof n.text === 'string' && n.text.trim()) return true;

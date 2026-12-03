@@ -693,6 +693,57 @@ forjaria). Direto pela rede (pelo IP ou pelo nome da máquina), só o administra
 define em Configuração › Pessoas. A sessão dura 12 horas (renovadas ao usar) e reiniciar o container desloga. O
 `PERFIL_LOCAL` não vale mais em produção: pode sair do Portainer (ADR 0010).
 
+## A instância de demonstração (#428)
+
+Para mostrar o PROMeiro a quem não é da equipe, ele sobe como **demonstração**: o PROMeiro sem conectores (ADR 0013),
+com dados fictícios e um "recomeçar". Liga só com `DEMO=1`. É um **segundo container, com volume próprio**: o stack
+`docker-compose.demo.yml`, à parte do stack de verdade.
+
+**As variáveis** (só estas; ficam no Portainer, nunca no repositório):
+
+| Variável | O que é |
+|---|---|
+| `DEMO` | `1` liga a demonstração. Qualquer outro valor (ou vazia) é o PROMeiro de sempre. |
+| `DEMO_SENHA` | 🔒 A senha da demonstração, com 10 caracteres ou mais. Sem ela (e sem o Access), ninguém entra. Gere com `openssl rand -base64 18`. |
+| `PORTA_DEMO` | A porta do container na máquina (padrão 8081). |
+| `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` | Opcionais: a demonstração atrás do Cloudflare Access. Quem passa por ele não digita a senha (só escolhe a pessoa). |
+| `PROMEIRO_URL` | Opcional: o endereço da demonstração. |
+
+**Subir no Portainer:**
+
+1. Stacks → **Add stack**, com o nome `promeiro-demo`.
+2. **Repository**: o endereço deste repositório, a branch, e em **Compose path** `docker-compose.demo.yml`.
+3. Em **Environment variables**: `DEMO_SENHA` (a senha que você vai passar a quem assiste) e, se a 8081 estiver ocupada,
+   `PORTA_DEMO`. Não ponha nenhuma variável de Trello, Teable, n8n ou Redis: a demonstração as ignora (o log diz quais).
+4. **Deploy the stack**. O log da partida começa com `DEMO=1: esta é a instância de DEMONSTRAÇÃO` e termina com
+   `dados de partida: 10 atrações, 13 pessoas…`.
+5. Abra `http://MAQUINA:8081` (ou o hostname que você apontar para ela no túnel). Digite a senha da demonstração e
+   escolha uma pessoa.
+
+**O que ela tem.** Tudo inventado: dez atrações com as pastas, treze pessoas (três redatores, a coordenadora de promo
+que aprova, a produtora do design e três designers, a produtora da edição e três editores, e o administrador), a
+escala da arte, a pauta da edição dos últimos dias publicada e a de amanhã no rascunho, roteiros em todos os estados
+(sendo escritos, em aprovação, para corrigir, aprovados) e Produções na Entrada, em Produzindo e Entregues, com a
+linha do tempo, a conversa e as alterações. As datas são contadas a partir do dia em que a demonstração começa. Os
+dados entram pelo próprio PROMeiro (as mesmas rotas das telas), não por conectores falsos.
+
+**Entrar.** A senha da demonstração e, depois, a escolha de uma das pessoas fictícias ("Quem você vai ser?"). Cada
+navegador é uma pessoa; para mostrar duas pessoas ao mesmo tempo (dois redatores escrevendo juntos), use duas janelas
+anônimas ou dois navegadores. **Trocar de pessoa** fica no menu do perfil, sem a senha de novo. A sessão é a mesma do
+acesso pela rede local (o cookie `HttpOnly`, 12 horas, na memória, com o limite de tentativas na senha). Nada disso
+existe sem `DEMO=1`: as rotas `/api/demo/*` respondem 404.
+
+**Recomeçar.** Em Configuração › Sistema › Demonstração, só para o administrador (o Bento Aguiar): apaga o que foi
+feito e põe os dados de partida de novo, com as datas contadas a partir de hoje. Leva alguns segundos, e quem está
+dentro continua dentro. Reiniciar o container **não** recomeça: a demonstração segue de onde parou. Como as datas são
+relativas ao dia da partida, recomece antes de cada apresentação.
+
+**O que protege o PROMeiro de verdade.** A demonstração guarda tudo em `/dados/demonstracao/demonstracao.db`: mesmo
+que alguém ligue `DEMO=1` por engano no stack de verdade, o `roteirista.db` não é aberto nem apagado. Só passam para o
+app as variáveis da tabela acima: nenhum token, endereço ou ID de conector chega a ele, o `CADASTRO_ADMINS` do stack
+não vale (o administrador é o da demonstração), e o `DESENVOLVIMENTO`/`PERFIL_LOCAL` são ignorados. A demonstração não
+faz backup nem registra webhook.
+
 ## O aviso do Trello: ligado
 
 O aviso do Trello (#87, o webhook do quadro, e a recuperação das ações do quadro, #88) está **ligado por padrão**

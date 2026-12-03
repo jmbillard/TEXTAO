@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { entrarPelaRede, jaPodeVer } from '../dados/armazenamento';
+import { entrarNaDemo, type EstadoDaDemo, type PessoaDaDemo } from '../dados/demonstracao';
 import { SAIR_DO_ACESSO } from '../dados/identidade';
 import { FraseAMao } from './cena';
-import { BolinhaDeEstado, Marca } from './pecas';
+import { BolinhaDeEstado, EtiquetaDaDemo, Marca } from './pecas';
 import { tocarMusiquinha, type Vitrola } from './musicaDeEspera';
 import { semMovimento } from './util';
 import './telaDeEspera.css';
@@ -41,11 +42,18 @@ interface Props {
   email?: string;
   /** a tela de entrar da rede local (#213): sem nome nem e-mail, com o formulário */
   entrar?: boolean;
+  /** a entrada da instância de demonstração (#428): a senha da demonstração e, depois dela, a escolha de uma das
+      pessoas fictícias */
+  demo?: EstadoDaDemo;
   /** o acesso chegou: o PROMeiro entra (depois das portas abertas) */
   aoLiberar: () => void;
 }
 
-export function TelaDeEspera({ nome = '', email = '', entrar = false, aoLiberar }: Props) {
+export function TelaDeEspera({ nome = '', email = '', entrar: daRede = false, demo, aoLiberar }: Props) {
+  // a entrada da demonstração é a mesma tela de entrar, com outro formulário
+  const entrar = daRede || !!demo;
+  const [pessoas, setPessoas] = useState<PessoaDaDemo[] | null>(demo?.passou ? demo.pessoas : null);
+  const [senhaDaDemo, setSenhaDaDemo] = useState('');
   const primeiro = nome.trim().split(/\s+/)[0] || 'por aqui';
   const [login, setLogin] = useState({ email: '', senha: '' });
   const [erro, setErro] = useState('');
@@ -107,6 +115,32 @@ export function TelaDeEspera({ nome = '', email = '', entrar = false, aoLiberar 
     }
   };
 
+  /** A demonstração: a senha abre a lista das pessoas; a pessoa escolhida entra. */
+  const passarPelaSenha = async () => {
+    if (enviando || !senhaDaDemo) return;
+    setEnviando(true);
+    setErro('');
+    try {
+      setPessoas((await entrarNaDemo({ senha: senhaDaDemo })).pessoas);
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Não deu para entrar.');
+    }
+    setSenhaDaDemo('');
+    setEnviando(false);
+  };
+  const escolher = async (pessoa: PessoaDaDemo) => {
+    if (enviando) return;
+    setEnviando(true);
+    setErro('');
+    try {
+      await entrarNaDemo({ pessoa: pessoa.email });
+      abrir();
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Não deu para entrar.');
+      setEnviando(false);
+    }
+  };
+
   // pergunta de tempo em tempo e quando a aba volta: chegou, as portas abrem e o PROMeiro entra
   useEffect(() => {
     if (entrar) return;
@@ -131,11 +165,12 @@ export function TelaDeEspera({ nome = '', email = '', entrar = false, aoLiberar 
   }, [entrar]);
 
   return (
-    <div className={`tela-espera${abrindo ? ' abrindo' : ''}${tocando ? ' tocando' : ''}${entrar ? ' entrar' : ''}`} data-espera={entrar ? 'entrar' : ''}>
+    <div className={`tela-espera${abrindo ? ' abrindo' : ''}${tocando ? ' tocando' : ''}${entrar ? ' entrar' : ''}${demo ? ' da-demo' : ''}`} data-espera={demo ? 'demo' : entrar ? 'entrar' : ''}>
       <header className="espera-topo">
         <h1 className="bib-marca">
           <Marca />
         </h1>
+        <EtiquetaDaDemo />
       </header>
       <main className="espera-palco">
         <section className="espera-elevador" aria-labelledby="espera-oi">
@@ -151,14 +186,64 @@ export function TelaDeEspera({ nome = '', email = '', entrar = false, aoLiberar 
               <span className="espera-porta dir" />
             </div>
             <div className="espera-conteudo">
-              <FraseAMao key={abrindo ? 'entrar' : 'oi'} texto={abrindo ? 'Pode entrar!' : entrar ? 'Só o admin, aqui' : `Oi, ${primeiro}!`} className="espera-frase" />
+              <FraseAMao key={abrindo ? 'entrar' : 'oi'} texto={abrindo ? 'Pode entrar!' : demo ? (pessoas ? 'Quem você vai ser?' : 'É uma demonstração') : entrar ? 'Só o admin, aqui' : `Oi, ${primeiro}!`} className="espera-frase" />
               <h2 id="espera-oi" className="visualmente-escondido">
-                {abrindo ? 'O seu acesso chegou' : entrar ? 'Entrar pela rede local' : `Oi, ${nome}: o seu acesso está a caminho`}
+                {abrindo ? 'O seu acesso chegou' : demo ? 'Entrar na demonstração' : entrar ? 'Entrar pela rede local' : `Oi, ${nome}: o seu acesso está a caminho`}
               </h2>
               {abrindo ? (
                 <p className="espera-texto" role="status">
-                  {entrar ? 'A senha conferiu.' : 'O seu acesso chegou.'} Abrindo o PROMeiro…
+                  {demo ? 'Tudo aqui é fictício.' : entrar ? 'A senha conferiu.' : 'O seu acesso chegou.'} Abrindo o PROMeiro…
                 </p>
+              ) : demo && pessoas ? (
+                <>
+                  <p className="espera-texto">Escolha uma pessoa fictícia para ver o PROMeiro com os olhos dela. Dá para trocar depois, no menu do perfil.</p>
+                  <ul className="espera-pessoas" aria-label="As pessoas da demonstração">
+                    {pessoas.map((p) => (
+                      <li key={p.email}>
+                        <button type="button" className="espera-pessoa" disabled={enviando} onClick={() => void escolher(p)}>
+                          <strong>{p.nome}</strong>
+                          <span>
+                            {p.papel}
+                            {p.faz ? ` · ${p.faz}` : ''}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  {erro && (
+                    <p className="espera-erro" role="alert">
+                      {erro}
+                    </p>
+                  )}
+                </>
+              ) : demo ? (
+                <>
+                  <p className="espera-texto">Esta é a instância de demonstração do PROMeiro: os programas, as pessoas e os roteiros são inventados, e nada daqui vai para o Trello nem para o Teable.</p>
+                  {demo.semSenha ? (
+                    <p className="espera-erro" role="alert">
+                      A demonstração está sem a senha (DEMO_SENHA no stack): ninguém entra por aqui.
+                    </p>
+                  ) : (
+                    <form
+                      className="espera-entrar"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void passarPelaSenha();
+                      }}
+                    >
+                      <label htmlFor="entrar-senha-da-demo">Senha da demonstração</label>
+                      <input id="entrar-senha-da-demo" type="password" value={senhaDaDemo} onChange={(e) => setSenhaDaDemo(e.target.value)} autoComplete="current-password" autoFocus required />
+                      {erro && (
+                        <p className="espera-erro" role="alert">
+                          {erro}
+                        </p>
+                      )}
+                      <button className="botao primario" disabled={enviando || !senhaDaDemo}>
+                        {enviando ? 'Conferindo…' : 'Entrar'}
+                      </button>
+                    </form>
+                  )}
+                </>
               ) : entrar ? (
                 <>
                   <p className="espera-texto">Pela rede local, só o administrador entra, com a senha da Configuração. Os outros abrem o PROMeiro pelo endereço de sempre, com a conta da empresa.</p>

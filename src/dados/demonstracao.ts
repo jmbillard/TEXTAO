@@ -1,0 +1,58 @@
+/* A instância de demonstração (#428, ADR 0013): o que o navegador sabe dela. O servidor só fala da demonstração quando
+   sobe com DEMO=1 (o `demo` do /api/eu); sem isso, nada daqui aparece. A entrada é a senha da demonstração e, depois,
+   a escolha de uma das pessoas fictícias; o recomeçar (só do administrador) volta aos dados de partida. */
+
+export interface PessoaDaDemo {
+  email: string;
+  nome: string;
+  /** o papel, pelo nome */
+  papel: string;
+  /** o que a pessoa faz na demonstração, em poucas palavras */
+  faz: string;
+}
+export interface EstadoDaDemo {
+  /** já passou pela senha da demonstração (ou pelo Cloudflare Access): falta só escolher a pessoa */
+  passou: boolean;
+  pessoas: PessoaDaDemo[];
+  /** o servidor está sem a DEMO_SENHA: ninguém entra pela senha */
+  semSenha?: boolean;
+}
+
+let estado: EstadoDaDemo | null = null;
+
+/** Guarda o que o /api/eu disse da demonstração (ou nada, fora dela). */
+export function registrarDemonstracao(d: unknown): EstadoDaDemo | null {
+  const x = d && typeof d === 'object' ? (d as Partial<EstadoDaDemo>) : null;
+  estado = x ? { passou: !!x.passou, pessoas: Array.isArray(x.pessoas) ? x.pessoas.filter((p) => typeof p?.email === 'string' && typeof p.nome === 'string') : [], ...(x.semSenha ? { semSenha: true } : {}) } : null;
+  return estado;
+}
+/** Esta é a instância de demonstração? */
+export const ehDemonstracao = () => estado !== null;
+export const demonstracao = () => estado;
+
+async function pedir<T>(caminho: string, corpo: object = {}): Promise<T> {
+  const r = await fetch(caminho, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpo) });
+  const d = (await r.json().catch(() => ({}))) as T & { erro?: string };
+  if (!r.ok) throw new Error(d.erro || 'Não deu certo. Tente de novo.');
+  return d;
+}
+
+/** Entra na demonstração: com a `senha` (o primeiro passo), com a `pessoa` (o segundo, ou a troca), ou com as duas. */
+export const entrarNaDemo = (o: { senha?: string; pessoa?: string }) => pedir<{ ok: true; pessoas: PessoaDaDemo[] }>('/api/demo/entrar', o);
+/** Volta ao seletor de pessoas, sem a senha de novo. */
+export const trocarDePessoaNaDemo = () => entrarNaDemo({ pessoa: '' });
+export const sairDaDemo = () => pedir<{ ok: true }>('/api/demo/sair').catch(() => ({ ok: true }));
+
+/**
+ * Recomeça a demonstração (só o administrador) e espera o servidor voltar com os dados de partida.
+ * @param espera quanto esperar entre as perguntas (ms)
+ */
+export async function recomecarADemo(espera = 700): Promise<void> {
+  await pedir('/api/demo/recomecar');
+  for (let i = 0; i < 120; i++) {
+    await new Promise((ok) => setTimeout(ok, espera));
+    const r = await fetch('/api/eu', { credentials: 'same-origin' }).catch(() => null);
+    if (r?.ok && (r.headers.get('content-type') ?? '').includes('json')) return;
+  }
+  throw new Error('A demonstração demorou para voltar. Recarregue a página.');
+}

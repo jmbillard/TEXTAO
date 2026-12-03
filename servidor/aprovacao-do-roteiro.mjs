@@ -28,7 +28,7 @@ export function criarAprovacao(db) {
   criarTabelaDaAprovacao(db);
   const q = {
     passos: db.prepare('SELECT passo, por_email, por_nome, em, motivo FROM aprovacoes_do_roteiro WHERE roteiro_id = ? ORDER BY n'),
-    ultimo: db.prepare('SELECT n, passo, texto, por_email FROM aprovacoes_do_roteiro WHERE roteiro_id = ? ORDER BY n DESC LIMIT 1'),
+    ultimo: db.prepare('SELECT n, passo, texto, por_email, em FROM aprovacoes_do_roteiro WHERE roteiro_id = ? ORDER BY n DESC LIMIT 1'),
     aprovado: db.prepare("SELECT texto FROM aprovacoes_do_roteiro WHERE roteiro_id = ? AND passo = 'aprovou' ORDER BY n DESC LIMIT 1"),
     gravar: db.prepare('INSERT INTO aprovacoes_do_roteiro (roteiro_id, n, passo, por_email, por_nome, em, motivo, texto) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'),
     // o último passo de cada roteiro: o estado de todos de uma vez (as listas, o Hoje e os avisos)
@@ -48,6 +48,11 @@ export function criarAprovacao(db) {
   return {
     /** O resumo da aprovação do roteiro (src/modelo/aprovacao.ts), ou null: sendo escrito e nunca mandado. */
     deUm: (id) => resumoDaAprovacao(passosDe(id)),
+    /** #427: quando o roteiro voltou para corrigir (o ISO da reprovação), ou null fora do "para corrigir". */
+    paraCorrigirDesde: (id) => {
+      const u = q.ultimo.get(id);
+      return u?.passo === 'reprovou' ? u.em : null;
+    },
     /** Os passos, do mais velho ao mais novo. */
     passos: passosDe,
     /** O estado de cada roteiro com algum passo: { id: estado }. */

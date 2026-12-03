@@ -30,6 +30,8 @@ const OPCOES: readonly OpcaoDoSeletor<AgrupamentoDoTempo>[] = [
   { id: 'data', nome: 'Data', icone: <Icone nome="calendario" tam={14} traco={2} />, dica: 'Por data: hoje, ontem…' },
 ];
 
+/** A bolinha dos grupos de antes do card: a vazada da revisão e, #427, a da aprovação (a mesma do ciclo do roteiro). */
+const BOLINHA_DO_GRUPO: Partial<Record<string, string>> = { revisao: 'card', escrita: 'aprovacao' };
 const chaveDe = (i: ItemDaLinhaDoTempo) => `${i.quando}|${i.texto}`;
 const AUTOMACAO_CURTA = 'automação';
 
@@ -138,7 +140,7 @@ function GrupoDoTempo({ g, atual, aberto, alternar, pessoa, ultimo }: { g: Grupo
   return (
     <section className="lt-grupo" data-grupo={g.id}>
       <button type="button" className="lt-cab" aria-expanded={aberto} onClick={alternar}>
-        {g.etapa && <BolinhaDeEstado estado={g.etapa === 'revisao' ? 'card' : g.etapa} tam="ficha" />}
+        {g.etapa && <BolinhaDeEstado estado={BOLINHA_DO_GRUPO[g.etapa] ?? g.etapa} tam="ficha" />}
         <b>{g.nome}</b>
         {sobre && <span className="lt-sobre">{sobre}</span>}
         <span className="lt-fio" />
