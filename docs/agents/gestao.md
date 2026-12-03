@@ -9,6 +9,15 @@ subagente começa do zero: o briefing é tudo o que ele sabe.
   issue direta para um ajuste) ou entra numa que já existe. Decisão de domínio vai para o `GLOSSARY.md` ou para um
   ADR na hora (skill `domain-modeling`).
 - **Um por vez.** Siga a ordem dos bloqueios. Só rode em paralelo quando o usuário pedir.
+- **O modelo pela faixa do trabalho** (decisão do usuário, 03/12/2026). Ao chamar o subagente, o gestor escolhe o
+  modelo e diz a faixa no briefing:
+  - **Básico, Haiku:** buscas e leituras, textos e rótulos, documentos, capturas e conferências simples.
+  - **Intermediário, Sonnet:** arremates, regras pequenas, testes instáveis, migrações simples, ajustes numa tela que
+    já existe.
+  - **Complexo, Opus:** o card e as telas principais, telas novas, regra de domínio, arquitetura e protótipos.
+
+  Na dúvida entre duas faixas, use a de cima. Se o agente da faixa de baixo travar ou entregar mal, o gestor refaz
+  com a faixa de cima e anota o caso.
 
 ## O briefing
 
