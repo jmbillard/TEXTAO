@@ -242,6 +242,109 @@ export function useReordenar(area: RefObject<HTMLElement | null>, ordem: readonl
 }
 
 /**
+ * A troca do tamanho dos cards de uma coluna (#440, #452): uma só transição, na mesma duração do deslize. A largura das
+ * colunas desliza pelo CSS (a lista das larguras e o mínimo do bloco, com `data-troca` na área enquanto dura); aqui, os
+ * cards: o que cresceu se revela de cima para baixo (o contorno de antes até o de agora), o que encolheu esmaece no lugar
+ * novo, e todos deslizam da posição de antes (FLIP) para a nova, sem a vizinha balançar. A rolagem fica presa ao card que
+ * estava à vista (o da coluna que mudou, quando há): a posição dele não se mexe na tela, no instante da troca nem nos
+ * quadros em que as larguras ainda reacomodam o texto. Com prefers-reduced-motion, a troca é direta.
+ * @param tamanhos o tamanho de cada coluna (a chave da troca)
+ */
+export function useTrocaDeTamanho(area: RefObject<HTMLElement | null>, tamanhos: Readonly<Record<string, string>>) {
+  const chave = JSON.stringify(tamanhos);
+  const ultima = useRef({ chave: '', tamanhos });
+  // o laço que prende a rolagem sobrevive às renderizações que vêm logo depois (a resposta do servidor, outra tela que muda)
+  const laco = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(laco.current), []);
+  const rolaDe = (e: HTMLElement) => {
+    for (let x = e.parentElement; x && x !== area.current; x = x.parentElement) if (/auto|scroll/.test(getComputedStyle(x).overflowY)) return x;
+    return null;
+  };
+  /** O card à vista no alto de cada área que rola (o da coluna que mudou, se houver) e onde ele estava na área. */
+  const ancorar = (el: HTMLElement, mudadas: string[]) => {
+    const ancoras = new Map<HTMLElement, { card: HTMLElement; topo: number }>();
+    for (const c of el.querySelectorAll<HTMLElement>('.prod-coluna .prod-card[data-producao]')) {
+      const rola = rolaDe(c);
+      if (!rola) continue;
+      const coluna = c.closest<HTMLElement>('.prod-coluna');
+      const limite = Math.max(rola.getBoundingClientRect().top, coluna?.querySelector('h3')?.getBoundingClientRect().bottom ?? 0);
+      const r = c.getBoundingClientRect();
+      if (r.bottom <= limite + 4) continue;
+      const atual = ancoras.get(rola);
+      const daMudada = mudadas.includes(coluna?.dataset.coluna ?? '');
+      const atualDaMudada = atual && mudadas.includes(atual.card.closest<HTMLElement>('.prod-coluna')?.dataset.coluna ?? '');
+      if (!atual || (daMudada && !atualDaMudada)) ancoras.set(rola, { card: c, topo: r.top });
+    }
+    return ancoras;
+  };
+  const trocou = !!ultima.current.chave && ultima.current.chave !== chave;
+  const mudadas = trocou ? Object.keys(tamanhos).filter((k) => tamanhos[k] !== ultima.current.tamanhos[k]) : [];
+  // a foto de antes, na renderização, antes de o React mexer na tela
+  const antes = (() => {
+    const el = area.current;
+    if (!trocou || !el) return null;
+    const fotos = new Map<string, { r: DOMRect; h: number }[]>();
+    for (const c of el.querySelectorAll<HTMLElement>('.prod-coluna .prod-card[data-producao]')) {
+      const id = c.dataset.producao ?? '';
+      const r = c.getBoundingClientRect();
+      fotos.set(id, [...(fotos.get(id) ?? []), { r, h: r.height }]);
+    }
+    return { fotos, ancoras: ancorar(el, mudadas) };
+  })();
+  useLayoutEffect(() => {
+    ultima.current = { chave, tamanhos };
+    const el = area.current;
+    if (!antes || !el || semMovimento()) return;
+    // antes de qualquer leitura da tela (que já recalcularia o estilo novo sem a transição): a área leva a marca da troca
+    el.dataset.troca = '';
+    // prende a rolagem no card que estava à vista, antes de pintar
+    const presas = [...antes.ancoras].map(([rola, a]) => ({ rola, card: a.card, topo: a.topo }));
+    const prender = () => {
+      for (const p of presas) if (p.card.isConnected) p.rola.scrollTop += p.card.getBoundingClientRect().top - p.topo;
+    };
+    prender();
+    for (const c of el.querySelectorAll<HTMLElement>('.prod-card.deslizando')) animacoes.get(c)?.cancel();
+    const sobra = new Map([...antes.fotos].map(([k, v]) => [k, [...v]]));
+    const cards = [...el.querySelectorAll<HTMLElement>('.prod-coluna .prod-card[data-producao]')];
+    let n = 0;
+    for (const c of cards) {
+      const para = c.getBoundingClientRect();
+      const fotos = sobra.get(c.dataset.producao ?? '');
+      if (!fotos?.length) continue;
+      const i = fotos.reduce((m, f, j) => (Math.hypot(f.r.left - para.left, f.r.top - para.top) < Math.hypot(fotos[m].r.left - para.left, fotos[m].r.top - para.top) ? j : m), 0);
+      const de = fotos.splice(i, 1)[0];
+      // a posição de antes, já com a rolagem presa (a foto foi tirada antes de ela se ajustar)
+      const dx = de.r.left - para.left;
+      const dy = de.r.top - para.top;
+      const cresceu = para.height - de.h;
+      const quadros: Keyframe[] =
+        cresceu > 0.5
+          ? [{ transform: `translate(${dx}px, ${dy}px)`, clipPath: `inset(-8px -8px ${cresceu}px -8px)` }, { transform: 'none', clipPath: 'inset(-8px -8px -8px -8px)' }]
+          : cresceu < -0.5
+            ? [{ transform: `translate(${dx}px, ${dy}px)`, opacity: 0.45 }, { transform: 'none', opacity: 1 }]
+            : Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5
+              ? [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }]
+              : [];
+      if (!quadros.length || n++ >= 60) continue;
+      c.classList.add('deslizando');
+      const a = c.animate(quadros, { duration: DURACAO_DO_DESLIZE, easing: SUAVE });
+      animacoes.set(c, a);
+      const fim = () => animacoes.get(c) === a && c.classList.remove('deslizando');
+      a.onfinish = fim;
+      a.oncancel = fim;
+    }
+    // enquanto as larguras deslizam (e o texto reacomoda), a rolagem segue presa ao card
+    const t0 = performance.now();
+    cancelAnimationFrame(laco.current);
+    laco.current = requestAnimationFrame(function passo() {
+      prender();
+      if (performance.now() - t0 < DURACAO_DO_DESLIZE + 60) laco.current = requestAnimationFrame(passo);
+      else delete el.dataset.troca;
+    });
+  });
+}
+
+/**
  * A rolagem de cada praça (#167, #210), sem renderizar de novo: cada praça rola sozinha (as colunas dela, `.prod-colunas`),
  * e o bloco ganha `data-rolada` quando desceu (o cabeçalho das colunas baixa, pelo
  * CSS); cada coluna ganha `data-coberta` quando há card passando por baixo do cabeçalho preso dela (a sombra da fenda).
@@ -255,7 +358,10 @@ export function useRolagemDosBlocos(area: RefObject<HTMLElement | null>) {
     const medir = () => {
       quadro = 0;
       for (const b of el.querySelectorAll<HTMLElement>(':scope > .prod-bloco')) {
-        const rolada = (b.querySelector<HTMLElement>(':scope > .prod-colunas')?.scrollTop ?? 0) > 2;
+        // #452: com histerese (liga acima de 2 px, desliga em zero): o cabeçalho que baixa muda a altura em 6 px, e a âncora de
+        // rolagem do navegador compensa; sem a folga, uma rolagem de 1 a 6 px ligava e desligava a cada quadro, sem parar
+        const st = b.querySelector<HTMLElement>(':scope > .prod-colunas')?.scrollTop ?? 0;
+        const rolada = b.hasAttribute('data-rolada') ? st > 0.5 : st > 2;
         if (rolada) b.dataset.rolada = '';
         else delete b.dataset.rolada;
         for (const c of b.querySelectorAll<HTMLElement>('.prod-coluna')) {

@@ -6309,7 +6309,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
           continue;
         }
         if (chave === CHAVE_DOS_DIAS_DA_AGENDA) {
-          // os dias da Agenda abertos ou fechados (#413), de todo mundo: { 'agenda.dias': { '2026-12-01': true } }
+          // a chave antiga dos dias da Agenda abertos ou fechados (#413), que a tela de agora (#455, as colunas) não usa:
+          // a aba aberta antes da troca ainda a manda
           const recusa = recusaDosDiasDaAgenda(valor);
           if (recusa) return json(res, 400, { erro: recusa });
           continue;

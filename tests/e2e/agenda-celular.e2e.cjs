@@ -1,10 +1,10 @@
 // Ponta a ponta da Agenda da fila, rodado à parte do vitest: `npm run e2e:agenda`.
 //
-// Sobe o servidor e o Vite como o e2e do tour (banco temporário, dados fictícios, nada sai para a rede). #413: a
-// Agenda é a sanfona da semana (a mesma peça da Pauta, #378) na forma empilhada, em uma coluna; confere os dias um
-// embaixo do outro na largura toda, que abrir, fechar ou escolher um dia não muda a largura de nenhum, os que passaram
-// fechados e os que vêm abertos, o lembrado ao recarregar, o seletor (e as setas) rolando até o dia, o minicard de uma
-// linha com o designer, a pílula das prioridades contando a semana, o dia que passou vazio sem texto e o dia cheio
+// Sobe o servidor e o Vite como o e2e do tour (banco temporário, dados fictícios, nada sai para a rede). #455: a
+// Agenda é a sanfona da semana (a mesma peça da Pauta, #378) na forma em colunas; confere cada dia do seletor com a sua
+// coluna logo abaixo, alinhada, as 7 iguais, hoje marcado, nada mudando de largura no hover, cada coluna rolando sozinha
+// (o dia cheio), os minicards inteiros (sem reticências, também no sem data, alinhado às colunas), o celular com o
+// seletor e só o dia escolhido, a pílula das prioridades contando a semana, o dia que passou vazio sem texto
 // (SO=sanfona roda só isso; com CAPTURAS=pasta, as capturas nos dois temas).
 // No computador, troca de semana pelas setas e pelo "voltar para hoje" e confere, quadro a quadro, que o período conta
 // (os meses apagados antes, sem mês errado à vista), que o resumo conta, que os cards saem e entram em vez de trocar de
@@ -138,40 +138,35 @@ async function abrirAAgenda(navegador, url, opcoes) {
 }
 /** O dia (AAAA-MM-DD) de um card fictício da agenda (CARDS). */
 const diaDoCard = (id) => isoMais(CARDS.find((c) => c[0] === id)[2]);
-/** O dia está aberto na forma empilhada (#413)? */
-const diaEstaAberto = (p, dia) => p.evaluate((d) => !!document.querySelector(`.secao-trello .sanfona-dia[data-coluna-dia="${d}"].aberto`), dia);
-/** Escolhe um dia no seletor (#413: rola até ele e o abre) e espera ele aberto e escolhido. */
+/** Mostra o dia (#455): nas colunas, todos já estão à vista; no celular, escolhe o dia no seletor e espera ele embaixo. */
 async function abrirODiaDaAgenda(p, dia) {
+  if (await p.locator(`.secao-trello .sanfona-dia.em-coluna[data-coluna-dia="${dia}"]`).count()) return;
   await p.click(`.secao-trello .sanfona-celula[data-dia="${dia}"]`);
-  await p.locator(`.secao-trello .sanfona-dia[data-coluna-dia="${dia}"].aberto`).waitFor({ timeout: 5000 });
-  await p.locator(`.secao-trello .sanfona-celula[data-dia="${dia}"][aria-selected="true"]`).waitFor({ timeout: 5000 });
+  await p.locator(`.secao-trello .sanfona-so-o-dia[data-coluna-dia="${dia}"]`).waitFor({ timeout: 5000 });
   await p.waitForTimeout(900);
 }
-/** Abre ou fecha um dia pela linha dele (a divisória), e espera a dobra. */
-async function alternarODia(p, dia) {
-  await p.click(`.secao-trello .sanfona-dia[data-coluna-dia="${dia}"] .prod-dia-botao`);
-  await p.waitForTimeout(700);
-}
-/** A caixa de cada dia da coluna: onde fica e a largura (#413: nada muda de largura). */
+/** Cada dia nas colunas (#455): a célula do seletor e a coluna embaixo dela (onde fica e a largura). */
 const caixasDosDias = (p) =>
   p.evaluate(() =>
-    [...document.querySelectorAll('.secao-trello .sanfona-dia[data-coluna-dia]')].map((e) => {
+    [...document.querySelectorAll('.secao-trello .sanfona [data-coluna-dia]')].map((e) => {
       const r = e.getBoundingClientRect();
-      return { dia: e.dataset.colunaDia, esquerda: Math.round(r.left), largura: Math.round(r.width), topo: Math.round(r.top + scrollY), base: Math.round(r.bottom + scrollY) };
+      const c = e.querySelector('.sanfona-celula')?.getBoundingClientRect();
+      const corpo = e.querySelector('.sanfona-aberto')?.getBoundingClientRect();
+      const q = (x) => x && { esquerda: Math.round(x.left), largura: Math.round(x.width), topo: Math.round(x.top), base: Math.round(x.bottom) };
+      return { dia: e.dataset.colunaDia, esquerda: Math.round(r.left), largura: Math.round(r.width), topo: Math.round(r.top + scrollY), base: Math.round(r.bottom + scrollY), celula: q(c), corpo: q(corpo) };
     }),
   );
 const mesmasLarguras = (a, b) => a.length === b.length && a.every((x, i) => x.dia === b[i].dia && Math.abs(x.largura - b[i].largura) <= 1 && Math.abs(x.esquerda - b[i].esquerda) <= 1);
-/** Cada minicard dos dias abertos: uma linha só, nada cortado, e o designer. */
+/** Cada minicard da agenda (os dias e o sem data): nada cortado, sem reticências, e o designer. */
 const minicardsDaAgenda = (p) =>
   p.evaluate(() => {
     const dentro = (a, b) => a.left >= b.left - 0.5 && a.right <= b.right + 0.5 && a.top >= b.top - 0.5 && a.bottom <= b.bottom + 0.5;
-    return [...document.querySelectorAll('.secao-trello .sanfona-dia.aberto .card-semana[data-card]')]
+    return [...document.querySelectorAll('.secao-trello :is(.sanfona, .sem-data) .card-semana[data-card]')]
       .filter((c) => c.getBoundingClientRect().width > 0)
       .map((c) => {
         const r = c.getBoundingClientRect();
         const claquete = c.querySelector('.card-semana-claquete');
-        // a altura da claquete em linhas (o <wbr> quebrava a linha mesmo com o nowrap)
-        const linhas = Math.round(claquete.getBoundingClientRect().height / (parseFloat(getComputedStyle(claquete).lineHeight) || 16));
+        const cs = getComputedStyle(claquete);
         const pecas = [...c.querySelectorAll('.minicard-designer, .card-semana-sinal, .card-semana-ate')].filter((e) => e.getBoundingClientRect().width > 0);
         // o x de tirar da fila, quando à vista (sem hover, no toque), não fica por cima do designer nem da bolinha
         const lixo = c.querySelector('.card-lixo');
@@ -179,24 +174,39 @@ const minicardsDaAgenda = (p) =>
         const cruza = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
         const av = c.querySelector('.minicard-designer .pauta-avatar');
         const nome = c.querySelector('.minicard-designer-nome');
-        const coluna = c.closest('.sanfona-dia').getBoundingClientRect();
+        const caixa = (c.closest('.sanfona-dia, .sanfona-so-o-dia, .sem-data ul') ?? c.parentElement).getBoundingClientRect();
         return {
           id: c.dataset.card,
           largura: Math.round(r.width),
+          esquerda: Math.round(r.left),
           altura: Math.round(r.height),
-          umaLinha: claquete.scrollHeight <= claquete.clientHeight + 1 && getComputedStyle(claquete).whiteSpace === 'nowrap' && linhas === 1,
+          // #455: nada cortado: a claquete quebra (sem reticências, sem o nowrap) e cabe inteira no card
+          // cada pedaço do texto da claquete à vista dentro dela e do card (o grifo da prioridade pode passar de leve)
+          inteira: cs.textOverflow !== 'ellipsis' && cs.whiteSpace !== 'nowrap' && cs.overflowX !== 'hidden' && (() => {
+            const q = claquete.getBoundingClientRect();
+            const textos = document.createTreeWalker(claquete, NodeFilter.SHOW_TEXT);
+            const rects = [];
+            for (let t = textos.nextNode(); t; t = textos.nextNode()) {
+              const g = document.createRange();
+              g.selectNodeContents(t);
+              rects.push(...[...g.getClientRects()].filter((x) => x.width > 0));
+            }
+            return rects.length > 0 && rects.every((x) => x.left >= q.left - 0.5 && x.right <= q.right + 0.5 && dentro(x, r));
+          })(),
           lixoPorCima: !!lr && pecas.some((e) => cruza(lr, e.getBoundingClientRect())),
-          linhas,
           pecasDentro: pecas.every((e) => dentro(e.getBoundingClientRect(), r)),
           pecasForaDaClaquete: pecas.every((e) => e.getBoundingClientRect().left >= claquete.getBoundingClientRect().right - 0.5),
-          naColuna: dentro(r, coluna),
+          naColuna: dentro(r, caixa),
           avatar: av && av.getBoundingClientRect().width > 0 ? { texto: av.textContent, tam: Math.round(av.getBoundingClientRect().width) } : null,
           nome: nome && nome.getBoundingClientRect().width > 0 ? nome.textContent : null,
         };
       });
   });
-/** Quantas colunas a grade do dia tem (as esquerdas diferentes dos cards dele). */
-const colunasDoDia = (p, dia) => p.evaluate((d) => new Set([...document.querySelectorAll(`.secao-trello .sanfona-dia[data-coluna-dia="${d}"] .card-semana[data-card]`)].map((c) => Math.round(c.getBoundingClientRect().left))).size, dia);
+const minicardsRuins = (cards) => cards.filter((c) => !c.inteira || c.lixoPorCima || !c.pecasDentro || !c.pecasForaDaClaquete || !c.naColuna);
+/** Quantas colunas a lista do dia tem (as esquerdas diferentes dos cards dele). */
+const colunasDoDia = (p, dia) => p.evaluate((d) => new Set([...document.querySelectorAll(`.secao-trello [data-coluna-dia="${d}"] .card-semana[data-card]`)].map((c) => Math.round(c.getBoundingClientRect().left))).size, dia);
+/** O dia marcado no seletor (#455: nas colunas, hoje; no celular, o escolhido). */
+const marcadas = (p) => p.evaluate(() => [...document.querySelectorAll('.secao-trello .sanfona-celula.marcada')].map((e) => e.dataset.dia));
 
 /** Semeia `n` cards fictícios no dia `dia` (contado de hoje), para o dia cheio. */
 async function semearMuitos(api, n, dia) {
@@ -210,12 +220,13 @@ async function semearMuitos(api, n, dia) {
 }
 
 /**
- * A Agenda em uma coluna (#413; a `SanfonaDaSemana` na forma empilhada, a mesma peça da Pauta): em todas as larguras,
- * o seletor preso no alto e os dias um embaixo do outro, cada um com a grade na largura toda. Os dias que passaram
- * começam fechados, com o nome e a Conta; hoje e os que vêm, abertos. Abrir, fechar ou escolher um dia não muda a
- * largura de nenhum; escolher no seletor (o clique ou as setas) rola até o dia e o abre; o que a pessoa muda fica
- * lembrado (recarregando). Sem a espiada nem o "+N". O minicard de uma linha só, com o designer; a pílula das
- * prioridades conta a semana; o dia que passou vazio sem texto (os que vêm com o "nada ainda").
+ * A Agenda em colunas (#455; a `SanfonaDaSemana` na forma em colunas, a mesma peça da Pauta; desfaz a forma empilhada
+ * do #413): no tablet e no computador, cada dia do seletor com a sua coluna logo abaixo, na mesma esquerda e na mesma
+ * largura, as 7 iguais; a célula do seletor é o cabeçalho da coluna (nada duplicado); hoje marcado (o de Brasília: o
+ * relógio do teste fica em São Paulo). Os minicards empilham na coluna; nada cortado nem com reticências (também no sem
+ * data, com os cards na largura e na esquerda dos das colunas). Passar o mouse não muda a largura de nada (sem a
+ * espiada). No celular, o seletor e só o dia escolhido (hoje, de início). A pílula das prioridades conta a semana; o
+ * dia que passou vazio sem texto e o que vem com o "nada ainda".
  */
 async function sanfonaNaAgenda(navegador, url, conferir) {
   const faixas = [
@@ -224,102 +235,75 @@ async function sanfonaNaAgenda(navegador, url, conferir) {
     { nome: 'celular', opcoes: aparelho('iPhone 13') },
   ];
   const hoje = isoMais(0);
-  const ontem = isoMais(-1);
-  const amanha = isoMais(1);
   for (const f of faixas) {
-    const rotulo = (t) => `uma coluna, ${f.nome}: ${t}`;
+    const rotulo = (t) => `colunas, ${f.nome}: ${t}`;
+    const celular = f.nome === 'celular';
     const { ctx, p, erros } = await abrirAAgenda(navegador, url, f.opcoes);
     try {
-      // a mesma peça da Pauta (#378), na forma empilhada (#413), com o seletor
       const peca = await p.evaluate(() => {
         const s = document.querySelector('.secao-trello .sanfona');
-        return { classes: s.className, rotulo: s.querySelector('.sanfona-seletor[role="tablist"]')?.getAttribute('aria-label'), celulas: s.querySelectorAll('.sanfona-celula').length };
+        return { classes: s.className, rotulo: s.getAttribute('aria-label') ?? s.querySelector('.sanfona-seletor[role="tablist"]')?.getAttribute('aria-label'), celulas: s.querySelectorAll('.sanfona-celula').length, dias: s.querySelectorAll('[data-coluna-dia]').length };
       });
-      conferir(peca.classes.includes('sanfona-empilhada') && peca.rotulo === 'Dias da agenda' && peca.celulas === 7, rotulo(`a sanfona da semana na forma empilhada, com o seletor (${JSON.stringify(peca)})`));
-      conferir((await p.locator('.secao-trello :is(.sanfona-espiada, .agenda-fechado, .agenda-fechado-mais, .sanfona-rolo)').count()) === 0, rotulo('sem a espiada, o "+N" nem a coluna que rola por dentro'));
-      // uma coluna: os 7 dias um embaixo do outro, na mesma esquerda e na largura toda da agenda
-      const antes = await caixasDosDias(p);
-      const largura = await p.evaluate(() => Math.round(document.querySelector('.secao-trello .sanfona').getBoundingClientRect().width));
-      const empilhados = antes.every((d, i) => !i || d.topo >= antes[i - 1].base);
-      conferir(antes.length === 7 && empilhados && antes.every((d) => d.esquerda === antes[0].esquerda && Math.abs(d.largura - largura) <= 1), rotulo(`os 7 dias em uma coluna, cada um na largura toda (${largura} px; ${JSON.stringify(antes.map((d) => `${d.dia.slice(5)} ${d.esquerda}+${d.largura}`))})`));
-      // a grade do dia na largura toda: no computador e no tablet, os 3 cards de hoje lado a lado; no celular, 1 ou 2 colunas
-      const colunas = await colunasDoDia(p, hoje);
-      conferir(f.nome === 'celular' ? colunas >= 1 && colunas <= 2 : colunas === 3, rotulo(`a grade de hoje em ${colunas} coluna(s)`));
-      // ontem começa fechado, com o nome e a Conta; hoje e os que vêm, abertos
-      const linha = await p.evaluate((d) => {
-        const s = document.querySelector(`.secao-trello .sanfona-dia[data-coluna-dia="${d}"]`);
-        const b = s.querySelector('.prod-dia-botao');
-        return { expandido: b.getAttribute('aria-expanded'), texto: b.innerText.replace(/\s+/g, ' ').trim(), altura: Math.round(s.getBoundingClientRect().height), cards: [...s.querySelectorAll('.card-semana')].filter((c) => c.getBoundingClientRect().height > 1 && getComputedStyle(c).visibility !== 'hidden').length };
-      }, ontem);
-      conferir(linha.expandido === 'false' && /ontem/i.test(linha.texto) && / 2$/.test(linha.texto) && linha.cards === 0 && linha.altura < 70, rotulo(`ontem começa fechado: uma linha com o nome e a Conta (${JSON.stringify(linha)})`));
-      const abertos = await p.evaluate(() => [...document.querySelectorAll('.secao-trello .sanfona-dia[data-coluna-dia]')].map((s) => [s.dataset.colunaDia, s.classList.contains('aberto')]));
-      conferir(abertos.every(([d, a]) => a === d >= hoje), rotulo(`hoje e os que vêm abertos, o que passou fechado (${JSON.stringify(abertos)})`));
-      // o "Designers do dia" é só da Pauta
+      conferir((await p.locator('.secao-trello :is(.sanfona-espiada, .agenda-fechado, .agenda-fechado-mais, .sanfona-divisoria, .prod-dia-botao, .sanfona-empilhada)').count()) === 0, rotulo('sem a espiada, o "+N" nem os dias empilhados que abrem e fecham'));
+      conferir((await marcadas(p)).join() === hoje, rotulo(`hoje (o de Brasília) marcado no seletor, e só ele (${(await marcadas(p)).join()})`));
+      conferir((await p.textContent('.secao-trello-conta .cfg-filtro b')) === '1', rotulo('a pílula "prioridades 1" conta a semana'));
       conferir((await p.locator('.secao-trello .pauta-designers').count()) === 0, rotulo('sem o "Designers do dia"'));
-      // o minicard: uma linha, o designer, nada cortado
+      if (celular) {
+        // o padrão do celular (#379): o seletor e só o dia escolhido embaixo; de início, hoje
+        conferir(peca.classes.includes('sanfona-celular') && peca.rotulo === 'Dias da agenda' && peca.celulas === 7 && peca.dias === 1, rotulo(`o seletor e só o dia escolhido (${JSON.stringify(peca)})`));
+        conferir((await p.getAttribute('.secao-trello .sanfona-so-o-dia', 'data-coluna-dia')) === hoje, rotulo('de início, o dia de hoje'));
+        await abrirODiaDaAgenda(p, isoMais(2));
+        conferir((await marcadas(p)).join() === isoMais(2) && (await p.getAttribute(`.secao-trello .sanfona-celula[data-dia="${isoMais(2)}"]`, 'aria-selected')) === 'true', rotulo('escolher outro dia no seletor marca ele e mostra ele embaixo'));
+        conferir((await colunasDoDia(p, isoMais(2))) === 1, rotulo('os cards do dia um por linha'));
+        await abrirODiaDaAgenda(p, hoje);
+      } else {
+        conferir(peca.classes.includes('sanfona-colunas') && peca.rotulo === 'Dias da agenda' && peca.celulas === 7 && peca.dias === 7, rotulo(`a sanfona da semana em colunas (${JSON.stringify(peca)})`));
+        // cada célula do seletor em cima da sua coluna: a mesma esquerda e a mesma largura; as 7 iguais, na mesma linha
+        const caixas = await caixasDosDias(p);
+        const alinhadas = caixas.every((d) => Math.abs(d.celula.esquerda - d.corpo.esquerda) <= 1 && Math.abs(d.celula.largura - d.corpo.largura) <= 1 && d.corpo.topo >= d.celula.base && d.corpo.topo - d.celula.base <= 10);
+        const iguais = caixas.every((d) => Math.abs(d.largura - caixas[0].largura) <= 1 && d.celula.topo === caixas[0].celula.topo && d.corpo.topo === caixas[0].corpo.topo);
+        conferir(caixas.length === 7 && alinhadas && iguais, rotulo(`cada dia do seletor com a sua coluna logo abaixo, alinhada; as 7 iguais (${JSON.stringify(caixas.map((d) => `${d.dia.slice(5)} ${d.celula.esquerda}+${d.celula.largura}/${d.corpo.esquerda}+${d.corpo.largura}`))})`));
+        // a célula é o cabeçalho: a data e a Conta aparecem uma vez só em cada dia
+        const datas = await p.evaluate(() => [...document.querySelectorAll('.secao-trello .sanfona-dia[data-coluna-dia]')].map((e) => e.querySelectorAll('.sanfona-num, .sanfona-rotulo, .prod-dia-nome').length));
+        conferir(datas.every((n) => n === 1), rotulo(`a data de cada dia num lugar só (${datas.join()})`));
+        // os cards de hoje empilhados na coluna, um embaixo do outro
+        const pilha = await p.evaluate((d) => [...document.querySelectorAll(`.secao-trello [data-coluna-dia="${d}"] .card-semana[data-card]`)].map((c) => Math.round(c.getBoundingClientRect().top)), hoje);
+        conferir(pilha.length === 3 && (await colunasDoDia(p, hoje)) === 1 && pilha.every((t, i) => !i || t > pilha[i - 1]), rotulo(`os 3 cards de hoje empilhados na coluna (${pilha.join()})`));
+        // passar o mouse por cima de um dia e de um card não muda a largura de nada (sem a espiada, #413)
+        await p.hover(`.secao-trello .sanfona-dia[data-coluna-dia="${isoMais(4)}"] .sanfona-aberto`);
+        await p.waitForTimeout(500);
+        await p.hover('.secao-trello [data-card="agdhoje1"] .card-semana-claquete');
+        await p.waitForTimeout(500);
+        conferir(mesmasLarguras(caixas, await caixasDosDias(p)), rotulo('passar o mouse não muda a largura de nenhum dia'));
+        await p.mouse.move(2, 2);
+        await p.waitForTimeout(500);
+        // o sem data embaixo: os cards na largura e na esquerda dos cards das colunas de cima
+        const semData = await p.evaluate(() => [...document.querySelectorAll('.secao-trello .sem-data [data-card]')].map((c) => [Math.round(c.getBoundingClientRect().left), Math.round(c.getBoundingClientRect().width)]));
+        const dasColunas = await p.evaluate(() => [...document.querySelectorAll('.secao-trello .sanfona-dia')].map((d) => d.querySelector('.card-semana[data-card]')).filter(Boolean).map((c) => [Math.round(c.getBoundingClientRect().left), Math.round(c.getBoundingClientRect().width)]));
+        const casa = semData.every(([e, l]) => dasColunas.some(([e2, l2]) => Math.abs(e - e2) <= 1 && Math.abs(l - l2) <= 1));
+        conferir(semData.length === 2 && casa, rotulo(`o sem data com os cards na largura e na esquerda dos das colunas (${JSON.stringify(semData)} / ${JSON.stringify(dasColunas)})`));
+      }
+      // nada cortado nem com reticências; o designer no minicard
       const cards = await minicardsDaAgenda(p);
-      const ruins = cards.filter((c) => !c.umaLinha || c.lixoPorCima || !c.pecasDentro || !c.pecasForaDaClaquete || !c.naColuna);
-      conferir(cards.length >= 8 && ruins.length === 0, rotulo(`os minicards dos dias abertos numa linha só, nada cortado (${cards.length}; ${JSON.stringify(ruins)})`));
+      const ruins = minicardsRuins(cards);
+      conferir(cards.length >= (celular ? 5 : 12) && ruins.length === 0, rotulo(`os minicards inteiros, sem reticências, nada cortado (${cards.length}; ${JSON.stringify(ruins)})`));
       const ana = cards.find((c) => c.id === 'agdhoje1');
       const sem = cards.find((c) => c.id === 'agdhoje3');
-      conferir(ana?.avatar?.texto === 'AA' && ana.avatar.tam === 18 && (ana.largura >= 280 ? ana.nome === 'Ana' : ana.nome === null), rotulo(`o designer no minicard: o avatar de 18 px com as iniciais${ana?.largura >= 280 ? ' e o primeiro nome' : ''} (${JSON.stringify(ana)})`));
+      // #455: no minicard estreito (até 140 px, a coluna do tablet), só a claquete e a bolinha
+      if (ana && ana.largura <= 142) conferir(ana.avatar === null, rotulo(`no minicard estreito, sem o designer (${JSON.stringify(ana)})`));
+      else conferir(ana?.avatar?.texto === 'AA' && ana.avatar.tam === 18 && (ana.largura >= 280 ? ana.nome === 'Ana' : ana.nome === null), rotulo(`o designer no minicard: o avatar de 18 px com as iniciais${ana?.largura >= 280 ? ' e o primeiro nome' : ''} (${JSON.stringify(ana)})`));
       conferir(sem && sem.avatar === null && sem.nome === null, rotulo('o card sem designer não mostra nada no lugar do avatar'));
-      conferir((await p.textContent('.secao-trello-conta .cfg-filtro b')) === '1', rotulo('a pílula "prioridades 1" conta a semana'));
-
-      // abrir, fechar e escolher: nenhum dia muda de largura
-      await alternarODia(p, ontem);
-      conferir(await diaEstaAberto(p, ontem), rotulo('o clique na linha de ontem abre ele no lugar'));
-      await alternarODia(p, amanha);
-      conferir(!(await diaEstaAberto(p, amanha)), rotulo('o clique na linha de amanhã fecha ele no lugar'));
-      const fechada = await p.evaluate((d) => document.querySelector(`.secao-trello .sanfona-dia[data-coluna-dia="${d}"] .prod-dia-botao`).innerText.replace(/\s+/g, ' ').trim(), amanha);
-      conferir(/ 1$/.test(fechada), rotulo(`amanhã fechado mostra o nome e a Conta (${fechada})`));
-      const depois = await caixasDosDias(p);
-      conferir(mesmasLarguras(antes, depois), rotulo(`abrir e fechar não muda a largura de nenhum dia (${JSON.stringify(depois.map((d) => d.largura))})`));
-      // escolher um dia fechado no seletor rola até ele e o abre
-      await alternarODia(p, isoMais(5));
-      await p.evaluate(() => scrollTo(0, 0));
-      await p.waitForTimeout(300);
-      await abrirODiaDaAgenda(p, isoMais(5));
-      const ondeEsta = (d) =>
-        p.evaluate((d) => {
-          const s = document.querySelector(`.secao-trello .sanfona-dia[data-coluna-dia="${d}"]`).getBoundingClientRect();
-          const sel = document.querySelector('.secao-trello .sanfona-seletor').getBoundingClientRect();
-          return { topo: Math.round(s.top), base: Math.round(s.bottom), seletor: Math.round(sel.bottom), tela: innerHeight, rolou: Math.round(scrollY) };
-        }, d);
-      const ida = await ondeEsta(isoMais(5));
-      conferir(ida.rolou > 0 && ida.topo >= ida.seletor - 1 && ida.base <= ida.tela, rotulo(`escolher um dia fechado no seletor rola até ele e o abre, à vista abaixo do seletor preso (${JSON.stringify(ida)})`));
-      // escolher um dia lá de cima, com a página rolada até o fim: ele fica logo abaixo do seletor preso
-      await p.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
-      await p.waitForTimeout(300);
-      await abrirODiaDaAgenda(p, ontem);
-      const volta = await ondeEsta(ontem);
-      conferir(Math.abs(volta.topo - volta.seletor - 8) <= 4, rotulo(`escolher ontem rola de volta até ele, logo abaixo do seletor preso (${JSON.stringify(volta)})`));
-      conferir(mesmasLarguras(antes, await caixasDosDias(p)), rotulo('escolher um dia não muda a largura de nenhum'));
-      // o teclado: a seta da esquerda leva ao dia de antes (o +5 é o último da semana)
-      await p.focus(`.secao-trello .sanfona-celula[data-dia="${isoMais(5)}"]`);
-      await p.keyboard.press('ArrowLeft');
-      await p.locator(`.secao-trello .sanfona-celula[data-dia="${isoMais(4)}"][aria-selected="true"]`).waitFor({ timeout: 5000 });
-      conferir(await p.evaluate(() => document.activeElement?.getAttribute('aria-selected') === 'true'), rotulo('a seta do teclado escolhe o dia do lado, com o foco junto'));
-      // o que a pessoa mudou fica lembrado: recarregando, ontem aberto e amanhã fechado
-      await p.waitForTimeout(600);
-      await p.reload();
-      await p.waitForSelector('.secao-trello .sanfona');
-      await p.waitForTimeout(1200);
-      conferir((await diaEstaAberto(p, ontem)) && !(await diaEstaAberto(p, amanha)), rotulo('recarregando, o que a pessoa abriu e fechou fica como ela deixou'));
-      // de volta ao começo (a preferência é da Lia em todas as faixas)
-      await levarAteAAgenda(p);
-      await alternarODia(p, ontem);
-      await alternarODia(p, amanha);
-      conferir(!(await diaEstaAberto(p, ontem)) && (await diaEstaAberto(p, amanha)), rotulo('fechar ontem e abrir amanhã volta ao começo'));
 
       // o dia que passou sem nada fica sem texto; hoje e os que vêm, "nada ainda"
       await p.click('.secao-trello button[aria-label="Semana anterior"]');
       await p.waitForTimeout(1500);
-      const passados = await p.evaluate(() => [...document.querySelectorAll('.secao-trello .sanfona-dia')].map((e) => ({ dia: e.dataset.colunaDia, vazio: [...e.querySelectorAll('.sanfona-vazio')].filter((v) => v.getBoundingClientRect().height > 0 && getComputedStyle(v).visibility !== 'hidden').map((v) => v.innerText.trim()).join('') })));
-      conferir(passados.length === 7 && passados.every((d) => !d.vazio), rotulo(`na semana passada, os dias vazios ficam sem texto (${JSON.stringify(passados.filter((d) => d.vazio))})`));
+      if (!celular) conferir((await marcadas(p)).length === 0, rotulo('na semana passada, nenhum dia marcado'));
+      const passados = await p.evaluate(() => [...document.querySelectorAll('.secao-trello [data-coluna-dia]')].map((e) => ({ dia: e.dataset.colunaDia, vazio: [...e.querySelectorAll('.sanfona-vazio')].filter((v) => v.getBoundingClientRect().height > 0 && getComputedStyle(v).visibility !== 'hidden').map((v) => v.innerText.trim()).join('') })));
+      conferir(passados.length >= 1 && passados.every((d) => !d.vazio), rotulo(`na semana passada, os dias vazios ficam sem texto (${JSON.stringify(passados.filter((d) => d.vazio))})`));
       await p.click('.secao-trello .voltar-hoje');
       await p.waitForTimeout(1500);
-      const futuro = await p.locator(`.secao-trello .sanfona-dia[data-coluna-dia="${isoMais(4)}"] .agenda-dia-aberto`).innerText();
+      await abrirODiaDaAgenda(p, isoMais(4));
+      const futuro = await p.locator(`.secao-trello [data-coluna-dia="${isoMais(4)}"] .agenda-dia-aberto`).innerText();
       conferir(futuro.trim() === 'nada ainda', rotulo(`o dia que vem, vazio, diz "nada ainda" (${futuro.trim()})`));
       conferir(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), rotulo('a página não rola para o lado'));
       conferir((await rolagemNosCantos(p)).length === 0, rotulo('nenhuma barra de rolagem por cima de canto arredondado'));
@@ -329,16 +313,17 @@ async function sanfonaNaAgenda(navegador, url, conferir) {
     }
   }
 
-  // as outras larguras dos e2e: uma coluna, nada cortado e uma linha só
+  // as outras larguras dos e2e: as colunas alinhadas (no celular, o dia escolhido), nada cortado
   for (const [nome, opcoes] of [['Galaxy S24', aparelho('Galaxy S24')], ['tablet 820px', { viewport: { width: 820, height: 900 }, hasTouch: true }], ['1240px', { viewport: { width: 1240, height: 900 } }], ['1680px', { viewport: { width: 1680, height: 1050 } }]]) {
-    const rotulo = (t) => `uma coluna, ${nome}: ${t}`;
+    const rotulo = (t) => `colunas, ${nome}: ${t}`;
     const { ctx, p, erros } = await abrirAAgenda(navegador, url, opcoes);
     try {
       const caixas = await caixasDosDias(p);
-      conferir(caixas.length === 7 && caixas.every((d) => d.esquerda === caixas[0].esquerda && d.largura === caixas[0].largura), rotulo('os 7 dias em uma coluna, na mesma largura'));
+      if (nome === 'Galaxy S24') conferir(caixas.length === 1 && caixas[0].dia === hoje, rotulo('o seletor e só o dia de hoje'));
+      else conferir(caixas.length === 7 && caixas.every((d) => Math.abs(d.celula.esquerda - d.corpo.esquerda) <= 1 && Math.abs(d.celula.largura - d.corpo.largura) <= 1 && Math.abs(d.largura - caixas[0].largura) <= 1), rotulo('cada dia do seletor com a sua coluna logo abaixo, as 7 iguais'));
       const cards = await minicardsDaAgenda(p);
-      const ruins = cards.filter((c) => !c.umaLinha || c.lixoPorCima || !c.pecasDentro || !c.pecasForaDaClaquete || !c.naColuna);
-      conferir(cards.length >= 8 && ruins.length === 0, rotulo(`os minicards numa linha só, nada cortado (${cards.length}; ${JSON.stringify(ruins)})`));
+      const ruins = minicardsRuins(cards);
+      conferir(cards.length >= 5 && ruins.length === 0, rotulo(`os minicards inteiros, nada cortado (${cards.length}; ${JSON.stringify(ruins)})`));
       conferir(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), rotulo('a página não rola para o lado'));
       conferir(erros.length === 0, rotulo(`nenhum erro na página${erros.length ? `: ${erros.join(' | ')}` : ''}`));
     } finally {
@@ -348,9 +333,10 @@ async function sanfonaNaAgenda(navegador, url, conferir) {
 }
 
 /**
- * O dia cheio (#413): o dia aberto mostra todos os cards na grade da largura toda (a página rola, nada rola por dentro);
- * fechado, vira a linha com a Conta, e o que está embaixo sobe. Nenhum dia muda de largura. Semeia os cards cheios:
- * roda por último.
+ * O dia cheio (#455): nas colunas, a coluna do dia cabe na tela e rola sozinha, como nas Produções (#451): rolar uma
+ * não mexe nas outras nem na página, a célula do seletor fica parada em cima, a sombra da fenda aparece no alto da que
+ * rolou, e a barra fica dentro do raio. No celular, o dia escolhido mostra todos e a página rola. Semeia os cards
+ * cheios: roda por último.
  */
 async function diaCheio(navegador, url, api, conferir) {
   const N = 90;
@@ -360,23 +346,52 @@ async function diaCheio(navegador, url, api, conferir) {
     const rotulo = (t) => `dia cheio, ${nome}: ${t}`;
     const { ctx, p, erros } = await abrirAAgenda(navegador, url, opcoes);
     try {
-      const antes = await caixasDosDias(p);
-      const m = await p.evaluate((d) => {
-        const s = document.querySelector(`.secao-trello .sanfona-dia[data-coluna-dia="${d}"]`);
-        const vis = [...s.querySelectorAll('.card-semana[data-card]')].filter((c) => c.getBoundingClientRect().height > 0);
-        return { cards: vis.length, rolos: document.querySelectorAll('.secao-trello .sanfona-rolo').length, pagina: document.documentElement.scrollHeight, tela: innerHeight };
-      }, cheio);
-      conferir(m.cards === N + 2 && m.rolos === 0 && m.pagina > m.tela, rotulo(`o dia aberto mostra os ${N + 2} cards na grade, e a página rola (${JSON.stringify(m)})`));
+      if (nome === 'celular') {
+        await abrirODiaDaAgenda(p, cheio);
+        const m = await p.evaluate(() => ({ cards: [...document.querySelectorAll('.secao-trello .sanfona-so-o-dia .card-semana[data-card]')].filter((c) => c.getBoundingClientRect().height > 0).length, rolos: document.querySelectorAll('.secao-trello .sanfona-rolo').length, pagina: document.documentElement.scrollHeight, tela: innerHeight }));
+        conferir(m.cards === N + 2 && m.rolos === 0 && m.pagina > m.tela, rotulo(`o dia escolhido mostra os ${N + 2} cards, e a página rola (${JSON.stringify(m)})`));
+      } else {
+        const rolo = `.secao-trello .sanfona-dia[data-coluna-dia="${cheio}"] .sanfona-rolo`;
+        const medida = () =>
+          p.evaluate((d) => {
+            const cols = [...document.querySelectorAll('.secao-trello .sanfona-dia[data-coluna-dia]')];
+            const a = cols.find((c) => c.dataset.colunaDia === d);
+            const r = a.querySelector('.sanfona-rolo');
+            const fenda = getComputedStyle(a.querySelector('.sanfona-aberto'), '::after');
+            return {
+              rola: r.scrollHeight > r.clientHeight + 10,
+              topo: Math.round(r.scrollTop),
+              outras: cols.filter((c) => c !== a).map((c) => Math.round(c.querySelector('.sanfona-rolo').scrollTop)),
+              celula: Math.round(a.querySelector('.sanfona-celula').getBoundingClientRect().top),
+              base: Math.round(a.getBoundingClientRect().bottom),
+              tela: innerHeight,
+              pagina: Math.round(scrollY),
+              alturas: [...new Set(cols.map((c) => Math.round(c.querySelector('.sanfona-aberto').getBoundingClientRect().height)))].length,
+              rolada: a.querySelector('.sanfona-aberto').hasAttribute('data-rolada'),
+              fenda: +fenda.opacity,
+              cards: a.querySelectorAll('.card-semana[data-card]').length,
+            };
+          }, cheio);
+        await p.evaluate(() => scrollTo(0, document.querySelector('.secao-trello .sanfona').getBoundingClientRect().top + scrollY - 70));
+        await p.waitForTimeout(300);
+        const antes = await medida();
+        conferir(antes.rola && antes.cards === N + 2 && antes.base <= antes.tela && antes.alturas === 1 && !antes.rolada && antes.fenda === 0, rotulo(`a coluna cheia cabe na tela e rola por dentro, as outras da mesma altura, sem a fenda (${JSON.stringify(antes)})`));
+        await p.hover(rolo);
+        await p.mouse.wheel(0, 600);
+        await p.waitForTimeout(700);
+        const depois = await medida();
+        conferir(depois.topo > 100 && depois.outras.every((t) => t === 0) && depois.pagina === antes.pagina && depois.celula === antes.celula, rotulo(`rolar a coluna cheia não mexe nas outras nem na página; a célula fica parada (${JSON.stringify(depois)})`));
+        conferir(depois.rolada && depois.fenda > 0.99, rotulo('rolada, a sombra da fenda no alto dela'));
+        await p.evaluate((s) => (document.querySelector(s).scrollTop = 0), rolo);
+        await p.waitForTimeout(500);
+        conferir(!(await medida()).rolada, rotulo('de volta ao alto, sem a fenda'));
+        if (CAPTURAS) {
+          await p.evaluate((s) => (document.querySelector(s).scrollTop = 400), rolo);
+          await p.waitForTimeout(500);
+          await p.screenshot({ path: `${CAPTURAS}/agenda-dia-cheio-${nome.replace(/\s+/g, '-')}.png` });
+        }
+      }
       conferir((await rolagemNosCantos(p)).length === 0, rotulo('nenhuma barra de rolagem por cima de canto arredondado'));
-      const proximo = antes.find((d) => d.dia === isoMais(3));
-      await alternarODia(p, cheio);
-      const depois = await caixasDosDias(p);
-      const subiu = depois.find((d) => d.dia === isoMais(3));
-      conferir(!(await diaEstaAberto(p, cheio)) && subiu.topo < proximo.topo - 200, rotulo(`fechado, o dia cheio vira uma linha e o de baixo sobe (${proximo.topo} → ${subiu.topo})`));
-      conferir(mesmasLarguras(antes, depois), rotulo('fechar o dia cheio não muda a largura de nenhum dia'));
-      if (CAPTURAS) await p.screenshot({ path: `${CAPTURAS}/agenda-dia-cheio-fechado-${nome.replace(/\s+/g, '-')}.png` });
-      await alternarODia(p, cheio);
-      conferir(await diaEstaAberto(p, cheio), rotulo('abre de novo no lugar'));
       conferir(erros.length === 0, rotulo(`nenhum erro na página${erros.length ? `: ${erros.join(' | ')}` : ''}`));
     } finally {
       await ctx.close();
@@ -384,7 +399,7 @@ async function diaCheio(navegador, url, api, conferir) {
   }
 }
 
-/** As capturas da Agenda em uma coluna (#413, com CAPTURAS=pasta): computador, tablet e celular, claro e escuro. */
+/** As capturas da Agenda em colunas (#455, com CAPTURAS=pasta): computador, tablet e celular, claro e escuro. */
 async function capturasDaSanfona(navegador, url) {
   if (!CAPTURAS) return;
   mkdirSync(CAPTURAS, { recursive: true });
@@ -457,8 +472,8 @@ const QUADROS_DO_COMPUTADOR = () => {
       mesAVista: [...b.querySelectorAll('.p-mes')].some((m) => aVista(m)),
       // #379: as colunas da sanfona (as datas trocam de uma vez) e o rótulo de hoje no cabeçalho
       numeros: [...sec.querySelectorAll('.sanfona-dia[data-coluna-dia]')].map((e) => e.dataset.dia).join(' '),
-      marcas: sec.querySelector('.sanfona-divisoria .prod-dia-nome.hoje')?.textContent ?? '',
-      hojeEmDestaque: !!sec.querySelector('.sanfona-dia.aberto .prod-dia-nome.hoje'),
+      marcas: sec.querySelector('.sanfona-celula.marcada.hoje')?.dataset.dia ?? '',
+      hojeEmDestaque: !!sec.querySelector('.sanfona-dia.em-coluna.hoje .sanfona-aberto.hoje'),
       escrevendo: false,
       resumo: sec.querySelector('.secao-trello-conta').textContent,
       esquerda: setas[0],
@@ -582,9 +597,9 @@ async function computador(navegador, url, conferir) {
       const foraDoResumo = naCarga.filter((a) => !a.conta);
       conferir(foraDoResumo.length === 0 && (!reduzido || naCarga.length === 0), rotulo(`na primeira carga, só o resumo anima, como no celular${foraDoResumo.length ? `: ${foraDoResumo.map((a) => a.el).join(', ')}` : ''}`));
       await p.evaluate(() => scrollTo(0, document.querySelector('.secao-trello').getBoundingClientRect().top + scrollY - 8));
-      const topo = () => p.evaluate(() => [document.querySelector('.secao-trello .semana-nav b').textContent, [...document.querySelectorAll('.secao-trello .sanfona-dia[data-coluna-dia]')].map((e) => e.dataset.dia).join(' '), document.querySelector('.secao-trello .sanfona-divisoria .prod-dia-nome.hoje')?.textContent ?? '']);
+      const topo = () => p.evaluate(() => [document.querySelector('.secao-trello .semana-nav b').textContent, [...document.querySelectorAll('.secao-trello .sanfona-dia[data-coluna-dia]')].map((e) => e.dataset.dia).join(' '), document.querySelector('.secao-trello .sanfona-celula.marcada.hoje')?.dataset.dia ?? '']);
       const [per, nums, marcas] = await topo();
-      conferir(per === periodoDaSemana(0) && nums === numerosDaSemana(0) && marcas.startsWith('Hoje · '), rotulo(`abre na semana de agora: "${per}", ${nums}, ${marcas}`));
+      conferir(per === periodoDaSemana(0) && nums === numerosDaSemana(0) && marcas === isoMais(0), rotulo(`abre na semana de agora, com hoje marcado: "${per}", ${nums}, ${marcas}`));
       conferir(!(await p.isVisible('.secao-trello .voltar-hoje')), rotulo('na semana de agora, sem o "voltar para hoje"'));
 
       await linhaDoTempoDevagar(ctx, p);
@@ -639,7 +654,7 @@ async function computador(navegador, url, conferir) {
       log = await fase(() => p.click('.secao-trello .voltar-hoje'));
       conferirTroca(log, 'voltar para hoje', -1, 0);
       const fim = log[log.length - 1];
-      conferir(fim.marcas.startsWith('Hoje · ') && fim.hojeEmDestaque, rotulo('voltar para hoje: hoje aberto de novo, com o "Hoje" no cabeçalho'));
+      conferir(fim.marcas === isoMais(0) && fim.hojeEmDestaque, rotulo('voltar para hoje: hoje marcado de novo, com a coluna de hoje em destaque'));
       await p.waitForTimeout(400);
       conferir(!(await p.isVisible('.secao-trello .voltar-hoje')), rotulo('de volta em hoje, o "voltar para hoje" sai'));
       conferir(erros.length === 0, rotulo(`nenhum erro na página${erros.length ? `: ${erros.join(' | ')}` : ''}`));
@@ -699,10 +714,11 @@ async function criterio(navegador, url, conferir) {
       conferir(await p.isVisible('.secao-trello .sanfona [data-card="agdhoje3"].a-entregar'), rotulo('por entrega, o que ainda não saiu (sem prazo) fica no dia da exibição, tracejado'));
       // #222: o que tem Produção com prazo fica no dia do prazo (hoje), e não no da exibição (amanhã), tracejado
       conferir((await colunaDe('agdamanha')).endsWith(', hoje') && (await p.isVisible('.secao-trello .sanfona [data-card="agdamanha"].a-entregar')), rotulo('por entrega, o card com prazo fica no dia do prazo, tracejado'));
-      // #379: o card sai do dia aberto (hoje) para um dia fechado (ontem): o fantasma dele anda e esmaece
-      const fantasmas = log.filter((q) => q.fantasmas > 0).length;
-      if (reduzido) conferir(fantasmas === 0, rotulo('com o movimento reduzido, o card troca de dia na hora'));
-      else conferir(fantasmas >= 4, rotulo(`o card que sai do dia aberto sai andando, sem sumir de estalo (${fantasmas} quadros com o fantasma)`));
+      // #455: as duas colunas à vista: o card anda de hoje até ontem (para a esquerda), passando pelo meio do caminho
+      const xs = [...new Set(log.map((q) => q.x).filter((x) => x !== null))];
+      const meio = xs.filter((x) => x < xs[0] - 4 && x > xs[xs.length - 1] + 4).length;
+      if (reduzido) conferir(meio === 0 && log.every((q) => q.fantasmas === 0), rotulo(`com o movimento reduzido, o card troca de dia na hora (${xs.join(' → ')})`));
+      else conferir(xs[xs.length - 1] < xs[0] - 50 && meio >= 3, rotulo(`o card anda de hoje até a coluna de ontem, sem pular de estalo (${meio} posições no caminho)`));
       const resumoEntrega = await resumo();
       conferir(/entregues? · \d+ a entregar/.test(resumoEntrega) && resumoEntrega !== resumoExibicao, rotulo(`o resumo muda com o critério ("${resumoEntrega}")`));
       const resumos = [...new Set(log.map((q) => q.resumo))];
@@ -809,9 +825,12 @@ async function filtroDasPrioridades(navegador, url, conferir) {
       conferir(JSON.stringify(await cardsAVista(p)) === JSON.stringify(['agdhoje2']), rotulo(`clicar mostra só a prioridade (${(await cardsAVista(p)).join(', ')})`));
       conferir(deEstalo(log), rotulo('os outros cards saem de estalo: nenhuma vaga fechando nem card deslizando'));
       conferir(!(await p.$('.secao-trello .sem-data')), rotulo('o "sem data" sem prioridade sai'));
-      // #413: amanhã, sem prioridade, fica sem cards: a Conta do seletor em zero, invisível, e o "nada ainda" no dia
+      // amanhã, sem prioridade, fica sem cards: a Conta do seletor em zero, invisível, e o "nada ainda" no dia
       conferir(await p.evaluate((d) => getComputedStyle(document.querySelector(`.secao-trello .sanfona-celula[data-dia="${d}"] .prod-conta`)).visibility === 'hidden', isoMais(1)), rotulo('amanhã, sem prioridade, fica com a Conta em zero'));
-      conferir((await p.locator(`.secao-trello .sanfona-dia[data-coluna-dia="${isoMais(1)}"] .agenda-dia-aberto`).innerText()).trim() === 'nada ainda', rotulo('amanhã, sem prioridade, mostra o "nada ainda"'));
+      // #455: no celular, um dia por vez: escolhe amanhã no seletor e volta para hoje
+      await abrirODiaDaAgenda(p, isoMais(1));
+      conferir((await p.locator(`.secao-trello [data-coluna-dia="${isoMais(1)}"] .agenda-dia-aberto`).innerText()).trim() === 'nada ainda', rotulo('amanhã, sem prioridade, mostra o "nada ainda"'));
+      await abrirODiaDaAgenda(p, isoMais(0));
       const resumoLigado = await p.textContent('.secao-trello-conta > span');
       conferir(resumoLigado === resumoAntes, rotulo(`o resumo continua contando todos os cards dos dias à vista ("${resumoLigado}")`));
 
@@ -940,7 +959,7 @@ async function cardResumido(navegador, url, conferir) {
           await p.keyboard.press('Escape');
           await p.locator('.card-aberto-camada').waitFor({ state: 'detached', timeout: 5000 });
         }
-        // #379: o card de outro dia fica no dia dele, fechado: abre o dia antes
+        // o card de outro dia (no celular, um dia por vez): mostra o dia antes
         if (!(await card(id).count())) await abrirODiaDaAgenda(p, diaDoCard(id));
         const b = card(id).locator('.card-semana-abrir');
         await b.scrollIntoViewIfNeeded();
@@ -1004,53 +1023,20 @@ async function cardResumido(navegador, url, conferir) {
       if (!celular) conferir(Math.abs((await p.locator('.card-aberto').boundingBox()).width - 600) < 2, rotulo('"Voltar ao resumo" encolhe o card'));
       else conferir(true, rotulo('"Voltar ao resumo" volta ao resumo'));
 
-      // o das cinco artes: dois designers (o plural), revisado por outra pessoa, com a Produção
-      await abrirCard('agdhoje2');
-      conferir((await texto('.cr-rubrica')) === 'rev. Jean B.', rotulo(`a rubrica de quem revisou (${await texto('.cr-rubrica')})`));
-      // #336: o redator com nome longo de propósito: o nome curto e o "Ver o roteiro" na mesma linha
-      const naLinha = await resumo.locator('.cu-secao[data-secao="redatores"]').evaluate((s) => {
-        const a = s.querySelector('.cu-pessoa').getBoundingClientRect();
-        const b = s.querySelector('.cu-ver-roteiro').getBoundingClientRect();
-        const caixa = s.getBoundingClientRect();
-        return { nome: s.querySelector('.cu-nome').textContent, mesma: Math.abs(a.top + a.height / 2 - (b.top + b.height / 2)) < 8, dentro: b.right <= caixa.right + 0.5 };
-      });
-      conferir(naLinha.nome === 'Maximiliano' && naLinha.mesma && naLinha.dentro, rotulo(`o redator de nome longo curto e o "Ver o roteiro" na mesma linha (${JSON.stringify(naLinha)})`));
-      if (CAPTURAS) await p.screenshot({ path: `${CAPTURAS}/02a-redator-longo-${sufixo}.png` });
-      // #247: a prioridade é só o grifo na claquete, sem texto
-      conferir((await resumo.locator('.cr-titulo .marca-texto').count()) === 1 && !/prioridade/i.test(await resumo.locator('.cu-cabeca').innerText()), rotulo('a prioridade é só o grifo na claquete'));
-      const tits = await titulos();
-      conferir(tits[2]?.toLowerCase() === 'designers' && tits[0]?.toLowerCase() === 'redator', rotulo(`o plural só com mais de uma pessoa (${tits.join(', ')})`));
-      conferir(!(await pedacos()).includes('entregue') && !(await pedacos()).includes('prazo'), rotulo(`não entregue e sem prazo: só o "entrou" (${await pedacos()})`));
-      // a pessoa: a bolinha das iniciais e o balão com o nome inteiro
-      const bia = resumo.locator('.cu-pessoa', { hasText: 'Bia' });
-      conferir((await bia.locator('.cu-bolinha').innerText()).trim() === 'BA', rotulo('a bolinha com as iniciais'));
-      await tocar(bia);
-      const balao = p.locator('.cu-balao-pessoa');
-      await balao.waitFor({ timeout: 5000 });
-      conferir((await balao.innerText()).includes('Bia Arte'), rotulo('o clique abre o balão com o nome completo'));
-      if (CAPTURAS) await p.screenshot({ path: `${CAPTURAS}/02-balao-da-pessoa-${sufixo}.png` });
-      await p.keyboard.press('Escape');
-      await balao.waitFor({ state: 'detached', timeout: 5000 });
-      conferir((await p.locator('.card-aberto').count()) === 1, rotulo('o Esc fecha o balão, não o card'));
-      // o expandir: só o ícone; o texto se abre no hover (no toque, à vista)
-      const expandir = resumo.getByRole('button', { name: 'Abrir o card completo' });
-      const largura = async () => (await expandir.locator('.botao-que-se-expande-texto').boundingBox())?.width ?? 0;
-      if (!celular) {
-        await p.mouse.move(5, 5);
-        await p.waitForTimeout(300);
-        const fechado = await largura();
-        await expandir.hover();
-        await p.waitForTimeout(450);
-        conferir(fechado < 10 && (await largura()) > 60, rotulo(`o expandir é só o ícone; o texto se abre no hover (${Math.round(fechado)} → ${Math.round(await largura())}px)`));
-        if (CAPTURAS) await p.screenshot({ path: `${CAPTURAS}/03-expandir-no-hover-${sufixo}.png` });
-      } else conferir((await largura()) > 60, rotulo('no toque, o texto do expandir à vista'));
-      const antes = (await p.locator('.card-aberto').boundingBox()).width;
-      await tocar(expandir);
-      await p.locator('.card-aberto :is(.cu-colunas, .cu-corpo-do-card)').waitFor({ timeout: 5000 });
-      await p.waitForTimeout(600);
-      const depois = (await p.locator('.card-aberto').boundingBox()).width;
-      conferir(celular ? depois === antes : depois > antes + 300, rotulo(`o card se alarga no lugar até o completo (${Math.round(antes)} → ${Math.round(depois)}px)`));
-      conferir((await p.locator('.card-aberto').count()) === 1 && (await p.locator('.card-aberto .cr').count()) === 0, rotulo('o mesmo card aberto, agora com o card completo da Produção'));
+      // #455: o das cinco artes, com a Produção: o clique abre direto o card completo dela (a ProducaoAberta, o mesmo das
+      // Produções), sem o resumido e sem o "Voltar ao resumo"
+      if (await p.locator('.card-aberto').count()) {
+        await p.keyboard.press('Escape');
+        await p.locator('.card-aberto-camada').waitFor({ state: 'detached', timeout: 5000 });
+      }
+      const b2 = card('agdhoje2').locator('.card-semana-abrir');
+      await b2.scrollIntoViewIfNeeded();
+      await tocar(b2);
+      await p.locator('.card-aberto .cu-corpo-do-card').waitFor({ timeout: 5000 });
+      await p.waitForTimeout(700);
+      conferir((await p.locator('.card-aberto').count()) === 1 && (await p.locator('.card-aberto .cr').count()) === 0, rotulo('com a Produção, o clique abre direto o card completo, sem o resumido'));
+      conferir((await p.locator('.card-aberto').getByRole('button', { name: 'Voltar ao resumo' }).count()) === 0, rotulo('sem o "Voltar ao resumo"'));
+      if (!celular) conferir((await p.locator('.card-aberto').boundingBox()).width > 900, rotulo(`o card completo na largura dele (${Math.round((await p.locator('.card-aberto').boundingBox()).width)}px)`));
       // #254: o título só quebra quando não cabe (as linhas do texto, e a largura que ele pediria numa linha só)
       const titulo = await p.locator('.card-aberto .cu-titulo').evaluate((e) => {
         const r = document.createRange();
@@ -1067,9 +1053,9 @@ async function cardResumido(navegador, url, conferir) {
       const cantos = await rolagemNosCantos(p);
       conferir(cantos.length === 0, rotulo(`o card completo: a barra fora dos cantos (${cantos.join(', ')})`));
       if (CAPTURAS) await p.screenshot({ path: `${CAPTURAS}/04-card-completo-${sufixo}.png` });
-      await tocar(p.locator('.card-aberto .cu-pe').getByRole('button', { name: 'Voltar ao resumo' }));
-      await p.locator('.card-aberto .cr').waitFor({ timeout: 5000 });
-      conferir(true, rotulo('o completo da Produção também volta ao resumo'));
+      await p.keyboard.press('Escape');
+      await p.locator('.card-aberto-camada').waitFor({ state: 'detached', timeout: 5000 });
+      conferir(true, rotulo('o Esc fecha o card completo'));
 
       // o de amanhã: não saiu, com o prazo daqui a dois dias
       await abrirCard('agdamanha');
@@ -1215,7 +1201,7 @@ async function apelidoPeloLapis(navegador, url, conferir) {
     await p.goto(url);
     await p.waitForSelector('.secao-trello .sanfona');
     await p.waitForTimeout(900);
-    // #379: o card de amanhã, no dia aberto da sanfona
+    // o card de amanhã, na coluna dele
     await abrirODiaDaAgenda(p, isoMais(1));
     const card = p.locator('.secao-trello .sanfona [data-card="agdamanha"]');
     await card.scrollIntoViewIfNeeded();
@@ -1512,7 +1498,7 @@ async function gestoNaSemana(navegador, url, conferir) {
       await p.waitForSelector('.secao-trello .sanfona');
       await p.waitForTimeout(1200);
       await p.evaluate(() => scrollTo(0, document.querySelector('.secao-trello').getBoundingClientRect().top + scrollY - 8));
-      const ponto = await centroDe(p, '.secao-trello .sanfona-dia.aberto');
+      const ponto = await centroDe(p, `.secao-trello .sanfona-dia[data-coluna-dia="${isoMais(0)}"] .sanfona-aberto`);
       let sinal = '';
       await gestoDeLado(p, ponto, 1, { antes: async () => (sinal = await p.evaluate((sel) => [...document.querySelectorAll(`.secao-trello :is(${sel})`)].map((e) => e.style.translate).find(Boolean) ?? '', DA_SEMANA)) });
       if (CAPTURAS && !reduzido) await p.screenshot({ path: `${CAPTURAS}/gesto-depois.png` });
@@ -1577,6 +1563,11 @@ async function principal() {
     if (process.env.SO === 'filtro') {
       await fetch(`${amb.api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': LIA } });
       return void (await filtroDasPrioridades(navegador, amb.url, conferir));
+    }
+    // SO=criterio roda só as abas do critério (#455: o card anda de uma coluna para a outra)
+    if (process.env.SO === 'criterio') {
+      await fetch(`${amb.api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': LIA } });
+      return void (await criterio(navegador, amb.url, conferir));
     }
     // SO=computador roda só a agenda no computador (as trocas de semana)
     if (process.env.SO === 'computador') {

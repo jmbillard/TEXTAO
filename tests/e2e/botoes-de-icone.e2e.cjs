@@ -148,7 +148,8 @@ async function naAgenda(navegador, amb, estilo, modo, celular, conferir) {
     await p.waitForTimeout(1000);
     await levarAteAAgenda(p);
     const tocar = (l) => (celular ? l.tap() : l.click());
-    const abrir = p.locator('.secao-trello .sanfona [data-card="agdhoje2"] .card-semana-abrir');
+    // #455: o card resumido só abre no card sem Produção (o agdhoje1); o com Produção abre direto o completo
+    const abrir = p.locator('.secao-trello .sanfona [data-card="agdhoje1"] .card-semana-abrir');
     await abrir.scrollIntoViewIfNeeded();
     await tocar(abrir);
     await p.locator('.card-aberto .cr').waitFor({ timeout: 8000 });
@@ -158,13 +159,20 @@ async function naAgenda(navegador, amb, estilo, modo, celular, conferir) {
     await conferirBotao(p, '.card-aberto .cr .botao-do-trello', onde('o Trello do card resumido'), conferir, { celular, nome: `trello-resumo-${sufixo}` });
     if (CAPTURAS && !celular) await p.locator('.card-aberto').screenshot({ path: join(CAPTURAS, `${PREFIXO}-card-resumido-${sufixo}.png`) });
     await tocar(p.locator('.card-aberto .cr .cr-expandir'));
-    await p.locator('.card-aberto :is(.cu-colunas, .cu-corpo-do-card)').waitFor({ timeout: 8000 });
+    await p.locator('.card-aberto .cr-completo').waitFor({ timeout: 8000 });
     await p.waitForTimeout(800);
     await conferirBotao(p, '.card-aberto .cr-recolher', onde('o voltar ao resumo do card completo'), conferir, { celular, nome: `recolher-${sufixo}` });
+    await p.keyboard.press('Escape');
+    await p.locator('.card-aberto-camada').waitFor({ state: 'detached', timeout: 5000 });
+    const comProducao = p.locator('.secao-trello .sanfona [data-card="agdhoje2"] .card-semana-abrir');
+    await comProducao.scrollIntoViewIfNeeded();
+    await tocar(comProducao);
+    await p.locator('.card-aberto .cu-corpo-do-card').waitFor({ timeout: 8000 });
+    await p.waitForTimeout(800);
     // #298: o balão da conversa, o ícone e o número, no computador e no celular
     await conferirBotao(p, '.card-aberto .cu-conversa', onde('o balão da conversa'), conferir, { celular, nome: `conversa-${sufixo}`, texto: '.cu-conversa-n', comTexto: true });
-    // o Trello do card completo, quando a Produção tem o card (no resumo de teste, pode não ter)
-    if (await p.locator('.card-aberto .cu-colunas .botao-do-trello').count()) await conferirBotao(p, '.card-aberto .cu-colunas .botao-do-trello', onde('o Trello do card completo'), conferir, { celular, nome: `trello-completo-${sufixo}` });
+    // o Trello do card completo, quando a Produção tem o card (no resumo de teste, pode não ter; #441: no card da Produção, o Trello vai no menu "…", conferido nas Produções e na Pauta)
+    if (await p.locator('.card-aberto :is(.cu-colunas, .cu-corpo-do-card) .botao-do-trello').count()) await conferirBotao(p, '.card-aberto :is(.cu-colunas, .cu-corpo-do-card) .botao-do-trello', onde('o Trello do card completo'), conferir, { celular, nome: `trello-completo-${sufixo}` });
     conferir(erros.length === 0, onde(`sem erro na página (${erros.join(' | ')})`));
   } finally {
     await ctx.close();
