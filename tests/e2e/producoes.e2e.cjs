@@ -8599,6 +8599,11 @@ async function aLarguraDoTamanhoDo450(navegador, url, db, api) {
         assert.deepEqual(falhas, [], `com os cards ${t}, nada passa por cima do topo da coluna rolada`);
         if (t === 'completo') {
           await bloco(q).locator('.prod-colunas').evaluate((a) => { a.scrollTop = 500; });
+          // a espera: a fenda assenta (a coberta em 1, as outras em 0) depois da rolagem e da transição
+          await q.waitForFunction(() => {
+            const cs = [...document.querySelectorAll('.prod-bloco[data-praca="G5"] .prod-coluna')];
+            return cs.some((c) => 'coberta' in c.dataset) && cs.every((c) => Math.abs(Number(getComputedStyle(c.querySelector('h3'), '::after').opacity) - ('coberta' in c.dataset ? 1 : 0)) < 0.001);
+          });
           await foto(q, 'computador-rolada', bloco(q));
           const fenda = await bloco(q).locator('.prod-coluna').evaluateAll((cs) => cs.map((c) => [c.dataset.coluna, 'coberta' in c.dataset, getComputedStyle(c.querySelector('h3'), '::after').opacity]));
           assert.ok(fenda.filter(([, c]) => c).every(([, , o]) => o === '1') && fenda.some(([, c]) => c), `a fenda aparece nas colunas com card por baixo (${JSON.stringify(fenda)})`);
