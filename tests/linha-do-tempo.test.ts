@@ -106,6 +106,14 @@ describe('a linha do tempo do card aberto (#160)', () => {
     expect(itens.map((i) => i.texto)).toEqual(['Caio Prates saiu', 'Ana Souza mudou o prazo para sex 4/12', 'Ana Souza ligou a atração Novela das Nove', 'Ana Souza atribuiu Caio Prates', 'Ana Souza pegou', 'entrou na Entrada']);
     expect(itens.map((i) => i.doPROMeiro)).toEqual([false, true, true, true, true, false]);
   });
+  it('o filme da sessão escolhido no card (#441): o título, e tirar', () => {
+    const itens = linhaDoTempoDoCard([
+      ev('campo', '2026-11-26T14:00:00Z', { campo: 'filme', depois: JSON.stringify({ id: 'recFilmeFalso', titulo: 'SHREK (2001)' }), quem: 'Ana Souza', origem: 'PROMeiro' }),
+      ev('campo', '2026-11-26T14:05:00Z', { campo: 'filme', antes: JSON.stringify({ id: 'recFilmeFalso', titulo: 'SHREK (2001)' }), depois: JSON.stringify({ id: null, titulo: 'O Filme Novo' }), quem: 'Ana Souza', origem: 'PROMeiro' }),
+      ev('campo', '2026-11-26T14:10:00Z', { campo: 'filme', antes: JSON.stringify({ id: null, titulo: 'O Filme Novo' }), depois: null, quem: 'Ana Souza', origem: 'PROMeiro' }),
+    ]);
+    expect(itens.map((i) => i.texto)).toEqual(['Ana Souza tirou o filme', 'Ana Souza escolheu o filme O Filme Novo', 'Ana Souza escolheu o filme SHREK (2001)']);
+  });
   it('o prazo da Produção (#222): definir, mudar (com a hora de São Paulo) e tirar', () => {
     const itens = linhaDoTempoDoCard([
       ev('campo', '2026-11-26T14:00:00Z', { campo: 'prazo', antes: null, depois: '2026-11-30T18:00:00.000Z', quem: 'Pri Lima', origem: 'PROMeiro' }),

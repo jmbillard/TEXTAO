@@ -780,7 +780,7 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
     rolarQuandoCouber(volta.rolagem, () => {
       const origem = document.querySelector<HTMLElement>(`.hoje-bloco .prod-card[data-producao="${CSS.escape(id)}"]`);
       tirarAMarca(id);
-      void lerProducaoAberta(id).then(
+      void lerProducaoAberta(id, { rapida: true }).then(
         (l) => l.card && setAberta({ card: l.card, origem, inicial: l }),
         () => {},
       );
@@ -796,7 +796,8 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
   const abrirDoAviso = (a: AvisoDoHoje, origem: HTMLElement) => {
     if (a.tipo === 'mencao') pedirConversa(a.producao);
     tirarAMarca(a.producao);
-    void lerProducaoAberta(a.producao).then(
+    // #441: a leitura rápida abre o card na hora; ele relê por inteiro
+    void lerProducaoAberta(a.producao, { rapida: true }).then(
       (l) => l.card && setAberta({ card: l.card, origem, inicial: l }),
       (e) => avisos.recusar(`Não abriu o card: ${e instanceof Error ? e.message : 'o servidor não respondeu.'}`),
     );

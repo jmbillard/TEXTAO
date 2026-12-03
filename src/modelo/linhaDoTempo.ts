@@ -65,6 +65,17 @@ function daEtapa(antes: string | null, depois: string | null): string | null {
 }
 
 /** O campo mudado: "prioridade alta", "sem prioridade", "praça SP". */
+/** #441: o título do filme no evento do card (o JSON { id, titulo }; o texto solto, de algum evento antigo, vale igual). */
+function tituloDoFilme(depois: string | null): string {
+  if (!depois) return '';
+  try {
+    const f = JSON.parse(depois) as { titulo?: unknown } | null;
+    return typeof f?.titulo === 'string' ? f.titulo.trim() : '';
+  } catch {
+    return depois.trim();
+  }
+}
+
 function doCampo(campo: EventoDaLinha['campo'], depois: string | null): string | null {
   const valor = String(depois ?? '').trim();
   if (campo === 'praca') return valor ? `praça ${valor}` : 'sem praça';
@@ -354,6 +365,11 @@ function acaoDoEvento(e: EventoDaLinha, itens: string): QuemEAcao | null {
     case 'campo':
       if (e.campo === 'prazo') return por(e.depois ? `${e.antes ? 'mudou o prazo para' : 'definiu o prazo:'} ${prazoCurto(e.depois)}` : 'tirou o prazo');
       if (e.campo === 'atracao') return por(e.depois ? `ligou a atração ${e.depois}` : 'desligou a atração');
+      // #441: o filme da sessão escolhido no card (o depois é o JSON { id, titulo })
+      if (e.campo === 'filme') {
+        const titulo = tituloDoFilme(e.depois);
+        return por(titulo ? `escolheu o filme ${titulo}` : 'tirou o filme');
+      }
       // #322: o nome do card mudado no Trello é a claquete
       if (e.campo === 'claquete') return e.depois ? por(`renomeou o card para ${e.depois}`) : null;
       // os caminhos ajustados à mão, só neste card (#249)

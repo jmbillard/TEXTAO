@@ -2173,6 +2173,10 @@ export interface ProducaoAberta extends LinhaDoTempo {
   ajusteDosCaminhos?: AjusteDosCaminhos | null;
   /** a Descrição do card (#253), em markdown; '' sem ela */
   descricao?: string;
+  /** #441: a atração é uma sessão de filme (o acervo "do filme" no cadastro, ou a Sessão da Tarde): o card mostra o Filme */
+  sessaoDeFilme?: boolean;
+  /** #441: o filme da Produção (o id do banco; null no digitado), de onde veio ('anexo', 'grade' ou 'mao'); null sem filme */
+  filme?: FilmeDaProducao | null;
   /** #254: os caminhos que o PROMeiro conhece (as atrações e os projetos do Padeiro), para o autocompletar */
   caminhosConhecidos?: string[];
   /** #233: as linhas da Pauta em que a Produção está (a Edição) */
@@ -2350,7 +2354,9 @@ export interface TextoDoCard {
 export const lerTextoDoCard = (producao: string) => (armazenamento.tipo === 'servidor' ? pedir<TextoDoCard>(`/api/producoes/texto?producao=${encodeURIComponent(producao)}`) : Promise.resolve<TextoDoCard>({ roteiro: null }));
 /** Uma versão guardada do texto do card (#408): a meta e o documento daquela versão. */
 export const lerVersaoDoTextoDoCard = (producao: string, n: number) => pedir<ConteudoVersao>(`/api/producoes/texto?producao=${encodeURIComponent(producao)}&versao=${n}`);
-export const lerProducaoAberta = (producao: string) => pedir<ProducaoAberta>(`/api/producoes/aberta?producao=${encodeURIComponent(producao)}`);
+/** A Produção do card aberto. #441: `rapida` responde com o que o PROMeiro já sabe, sem esperar o checklist do Trello (o
+    card aparece com as artes na hora; a leitura de sempre, logo depois, traz o que mudou lá). */
+export const lerProducaoAberta = (producao: string, { rapida = false }: { rapida?: boolean } = {}) => pedir<ProducaoAberta>(`/api/producoes/aberta?producao=${encodeURIComponent(producao)}${rapida ? '&sincronizar=0' : ''}`);
 /* ---------- o Pedido avulso na Entrada (#211) ---------- */
 /** O que o rascunho do pedido lê: as atrações (com as keys, para a claquete sugerida) e as praças em que a pessoa pede. */
 export interface RascunhoDoPedidoLido {
@@ -2406,6 +2412,15 @@ export const mudarPrazoDaProducao = (producao: string, prazo: string | null) => 
 /** Um caminho do card ajustado à mão, só neste card (#249): o caminho com os tokens (nas subpastas, a lista), ou null
     para voltar ao da atração. Só no PROMeiro. */
 export const mudarCaminhoDoCard = (producao: string, qual: QualCaminho, valor: string | SubpastaDaSaida[] | null) => noCardAberto('caminhos', { producao, qual, valor });
+/** O filme da Produção no card aberto (#441). */
+export interface FilmeDaProducao {
+  id: string | null;
+  titulo: string;
+  por: 'anexo' | 'grade' | 'mao' | null;
+}
+/** O Filme do card (#441): o do banco ({ id, titulo }), o digitado ({ titulo }) ou null (tirar). Só no PROMeiro: nada vai ao
+    Trello nem ao Teable. */
+export const mudarFilmeDoCard = (producao: string, filme: { id?: string; titulo: string } | null) => noCardAberto('filme', { producao, filme });
 /** A Descrição do card (#253), em markdown ('' tira): só no PROMeiro, nada vai ao Trello. Devolve o texto de antes. */
 export const mudarDescricaoDoCard = (producao: string, descricao: string) => noCardAberto('descricao', { producao, descricao }) as Promise<RespostaDoCardAberto & { antes: string }>;
 /** O estado da edição da claquete daquela posição da Pauta (#233): na pauta (entrada), editando ou editada. Só no

@@ -170,7 +170,7 @@ async function abrirFicha(p, claquete) {
   await cardDe(p, claquete).locator('.pauta-claquete-botao').click();
   // #233: o card aberto universal, com a Produção da claquete
   const ficha = p.getByRole('dialog');
-  await ficha.locator('.cu-colunas').waitFor();
+  await ficha.locator('.cu-corpo-do-card').waitFor();
   await p.waitForTimeout(450);
   return ficha;
 }

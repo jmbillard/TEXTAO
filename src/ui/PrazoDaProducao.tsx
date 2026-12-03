@@ -256,14 +256,13 @@ function CalendarioDoPrazo({ mes, hoje, atual, mudarMes, escolher, voltar }: { m
 }
 
 /** A exibição, à parte do prazo e menor: "exibe qua 2/12". Nada sem ela, e nada na entregue. */
-export function Exibe({ c, hoje, vaiAoAr = false }: { c: Pick<CardDaProducao, 'exibe' | 'etapa'> & Partial<Pick<CardDaProducao, 'claquete'>>; hoje: string; vaiAoAr?: boolean }) {
-  if (!c.exibe || (c.etapa === 'entregue' && !vaiAoAr)) return null;
+export function Exibe({ c, hoje }: { c: Pick<CardDaProducao, 'exibe' | 'etapa'> & Partial<Pick<CardDaProducao, 'claquete'>>; hoje: string }) {
+  if (!c.exibe || c.etapa === 'entregue') return null;
   // o período da claquete (#342, #346): "vai ao ar sáb 26/12 a dom 10/1"
   const dia = (d: string) => diaEscrito(d, hoje);
   return (
     <span className="prazo-exibe" title="O dia em que vai ao ar (não é o prazo)">
-      {/* no cabeçalho do card aberto universal (#233), "vai ao ar", na linha da praça e do prazo */}
-      {vaiAoAr ? 'vai ao ar' : 'exibe'} <b>{textoDaExibicao(c.claquete, c.exibe, 'inteiro', dia)}</b>
+      exibe <b>{textoDaExibicao(c.claquete, c.exibe, 'inteiro', dia)}</b>
     </span>
   );
 }
@@ -290,14 +289,16 @@ function useTrocou(valor: string) {
  * @param definir o definir da tela; sem ele (ou sem a permissão), só se mostra
  * @param convidar sem prazo, quem define vê a sugestão ou "definir o prazo" (o cabeçalho do card aberto universal, #233)
  * @param sugerir sem prazo, quem define vê só a sugestão, sem o "definir o prazo" (o item dos Meus cards do Hoje, #293)
+ * @param naFicha a linha PRAZO da ficha do card aberto (#441): o calendário no lugar da palavra "prazo", sempre à vista
+ *   (também na Entregue), e "sem prazo" quando falta (para quem define, o botão que abre o balão)
  */
-export function PrazoDoCard({ c, hoje, definir, convidar = false, sugerir = false, livre = false }: { c: CardDaProducao; hoje: string; definir?: DefinirPrazo | null; convidar?: boolean; sugerir?: boolean; /** o prazo de quem usa, sem a permissão (o rascunho do Pedido avulso, #211: quem pede é quem cria) */ livre?: boolean }) {
+export function PrazoDoCard({ c, hoje, definir, convidar = false, sugerir = false, livre = false, naFicha = false }: { c: CardDaProducao; hoje: string; definir?: DefinirPrazo | null; convidar?: boolean; sugerir?: boolean; /** o prazo de quem usa, sem a permissão (o rascunho do Pedido avulso, #211: quem pede é quem cria) */ livre?: boolean; naFicha?: boolean }) {
   const [ancora, setAncora] = useState<DOMRect | null>(null);
   const trocou = useTrocou(c.prazo ?? '');
   const podeMudar = !!definir && (livre || podeDefinirPrazo(c));
   const sugestao = !c.prazo && podeMudar && (convidar || sugerir) && c.prazoSugerido && ehPrazo(c.prazoSugerido) ? c.prazoSugerido : null;
   // com `convidar` (o card aberto universal, #233), quem define vê "definir o prazo" quando ainda não há
-  if (c.etapa === 'entregue' || (!c.prazo && !sugestao && !(convidar && podeMudar))) return null;
+  if (!naFicha && (c.etapa === 'entregue' || (!c.prazo && !sugestao && !(convidar && podeMudar)))) return null;
   const balao = ancora && definir && <BalaoDoPrazo c={c} ancora={ancora} hoje={hoje} sugestao={sugestao} definir={(p) => definir(c, p)} fechar={() => setAncora(null)} />;
   const abrir = (e: MouseEvent<HTMLElement>) => {
     e.stopPropagation();
@@ -329,11 +330,14 @@ export function PrazoDoCard({ c, hoje, definir, convidar = false, sugerir = fals
       </>
     );
   }
-  const classe = `prod-prazo${atrasou(c) ? ' passou' : ''}${trocou ? ' trocou' : ''}${c.prazo ? '' : ' sem'}`;
+  const classe = `prod-prazo${naFicha ? ' na-ficha' : ''}${atrasou(c) && c.etapa !== 'entregue' ? ' passou' : ''}${trocou ? ' trocou' : ''}${c.prazo ? '' : ' sem'}`;
   const texto = c.prazo ? (
     <>
-      prazo <b>{prazoEscrito(c.prazo, hoje)}</b>
+      {naFicha ? <Icone nome="calendario" tam={14} traco={2} /> : 'prazo '}
+      <b>{prazoEscrito(c.prazo, hoje)}</b>
     </>
+  ) : naFicha ? (
+    'sem prazo'
   ) : (
     'definir o prazo'
   );

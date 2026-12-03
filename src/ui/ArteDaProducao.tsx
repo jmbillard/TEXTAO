@@ -3,7 +3,7 @@ import type { ArteDoCard, MarcaDaArteMudada } from '../dados/armazenamento';
 import { Riscado } from './Riscado';
 import { EtiquetaMudou } from './ConversaDoCard';
 import { textoDaMarca } from '../modelo/arteNoTexto';
-import { Fogo, FogoComTroca } from './fogo';
+import { Fogo, FogoComTroca, IconeDaIa } from './fogo';
 import { Icone } from './icones';
 import { BolinhaDeEstado } from './pecas';
 import './producoes.css';
@@ -123,9 +123,10 @@ export function ArteDaProducao({ arte: a, n, desde, fogo = true, rotulo, extra, 
         <FogoComTroca n={a.fogo} />
       </button>
       )}
+      {/* #443: a IA em níveis (IconeDaIa); desligada (#301), sem o dado do nível: o brilho, no cinza do botão parado */}
       {fogo && !chip && (
         <button type="button" className="pa-ia" disabled aria-label="uso de IA" title="uso de IA">
-          <Icone nome="brilho" tam={15} traco={1.7} />
+          <IconeDaIa n={2} />
         </button>
       )}
       {apagar && !chip && (
@@ -160,11 +161,14 @@ export function AvisoNaArte({ texto }: { texto: string }) {
  * @param primeira o título da primeira coluna ("arte"; "alteração" nas alterações)
  */
 export function ListaDasArtes({ n, fogo, apagar = false, primeira = 'arte', className = '', children }: { n: number; fogo: boolean; apagar?: boolean; primeira?: string; className?: string; children: ReactNode }) {
+  const lista = <ol className={`artes so-lista pa-artes cu-artes${fogo ? '' : ' sem-fogo'}${className ? ` ${className}` : ''}`}>{children}</ol>;
+  // #441: com os títulos, a grade: os títulos e as linhas nas mesmas colunas
+  if (!fogo || n === 0) return lista;
   return (
-    <>
-      {fogo && n > 0 && <TitulosDasArtes apagar={apagar} primeira={primeira} />}
-      <ol className={`artes so-lista pa-artes cu-artes${fogo ? '' : ' sem-fogo'}${className ? ` ${className}` : ''}`}>{children}</ol>
-    </>
+    <div className="pa-artes-grade">
+      <TitulosDasArtes apagar={apagar} primeira={primeira} />
+      {lista}
+    </div>
   );
 }
 
@@ -182,7 +186,7 @@ function TitulosDasArtes({ apagar, primeira }: { apagar: boolean; primeira: stri
         <span className="pa-titulo pa-titulo-ia" title="uso de IA">
           <span className="pa-titulo-texto">IA</span>
           <span className="pa-titulo-icone">
-            <Icone nome="brilho" tam={13} traco={1.7} />
+            <IconeDaIa n={2} tam={13} />
           </span>
         </span>
         {apagar && <span className="pa-titulo-vaga" aria-hidden="true" />}

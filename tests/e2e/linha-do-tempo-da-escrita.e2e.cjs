@@ -193,9 +193,11 @@ async function noCard(navegador, url, claquete, { nome, largura, altura, tema })
   await card.scrollIntoViewIfNeeded();
   await card.locator('.prod-claquete').first().click();
   const painel = p.getByRole('dialog');
-  const tempo = painel.locator('.pa-tempo').last();
-  await tempo.waitFor({ timeout: 20000 });
-  if (await tempo.locator('.cu-secao.fechada').count()) await tempo.locator('.cu-rotulo button').first().click();
+  // #441: a linha do tempo no pé do card; aberta, a caixa dela
+  const botao = painel.getByRole('button', { name: 'Linha do tempo' });
+  await botao.waitFor({ timeout: 20000 });
+  if ((await botao.getAttribute('aria-expanded')) !== 'true') await botao.click();
+  const tempo = painel.locator('.cu-gaveta.aberta .cu-tempo-caixa');
   await tempo.locator('.lt-grupo').first().waitFor();
   // os grupos, na ordem do fluxo de trás para a frente: o novo, "Escrita e aprovação", vem antes da Entrada (o último)
   assert.deepEqual(await tempo.locator('.lt-cab b').allTextContents(), ['Entregue', 'Produzindo', 'Entrada', 'Escrita e aprovação'], `${nome}: os grupos`);

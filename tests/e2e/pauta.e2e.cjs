@@ -29,7 +29,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { letraAMao, textosInclinados, checksVerdes, rolagemNosCantos, ehPedidoAoTrello, lugarDaLupa, gestoDeLado, gestoVertical, centroDe, dedoDeLado, movimentoDaVaga, vagaSemSalto } = require('./coerencia.cjs');
+const { itensDoMenuDoCard, letraAMao, textosInclinados, checksVerdes, rolagemNosCantos, ehPedidoAoTrello, lugarDaLupa, gestoDeLado, gestoVertical, centroDe, dedoDeLado, movimentoDaVaga, vagaSemSalto } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium, devices;
@@ -444,7 +444,7 @@ async function noComputador(navegador, url, tema) {
   await show.locator('.pauta-claquete-botao').click();
   const ficha = p.getByRole('dialog', { name: new RegExp(`^Show da Tarde ${diaMes(hoje)}`) });
   await ficha.waitFor();
-  await ficha.locator('.cu-colunas').waitFor();
+  await ficha.locator('.cu-corpo-do-card').waitFor();
   await p.waitForTimeout(400);
   assert.deepEqual(await textos(ficha.locator('.cu-pracas [role="radio"]')), ['G5', 'SP']);
   const edicao = ficha.locator('.cu-secao[data-secao="edicao"]');
@@ -1176,7 +1176,7 @@ async function oCodigoDasVersoes(navegador, url) {
   await abrirODia(p, hoje);
   await celula(p, 'Bruno Teixeira', hoje).locator('.pauta-claquete-botao').first().click();
   const ficha = p.locator('.cu');
-  await ficha.locator('.cu-colunas').waitFor();
+  await ficha.locator('.cu-corpo-do-card').waitFor();
   await abrirASecao(p, 'edicao');
   assert.equal(await ficha.locator('#prod-aberta-titulo .sufixo-versoes, .cu-napauta dt:text-is("Versão")').count(), 0, 'desligada: o card sem código');
   await p.keyboard.press('Escape');
@@ -1218,7 +1218,7 @@ async function asVersoesAMaoSemRoteiro(navegador, url) {
   assert.deepEqual(await nomesComVersoes(item), [novela], 'antes: sem código no nome');
   await item.locator('.pauta-claquete-botao').click();
   const ficha = p.locator('.cu');
-  await ficha.locator('.cu-colunas').waitFor();
+  await ficha.locator('.cu-corpo-do-card').waitFor();
   assert.equal(await ficha.getByRole('button', { name: /Editar as versões|dar as versões/ }).count(), 0, '"dar as versões" escondido');
   // o apelido pelo clique no título (#233)
   await ficha.locator('button.cu-titulo').click();
@@ -1377,7 +1377,7 @@ async function asVersoesDaClaquete(navegador, url, db) {
       await p.waitForFunction(() => document.querySelector('.desfazer')?.textContent.includes('Montada a versão A'));
       await item.locator('.pauta-claquete-botao').click();
       const card = painel(p).locator('.cu');
-      await card.locator('.cu-colunas').waitFor();
+      await card.locator('.cu-corpo-do-card').waitFor();
       await card.getByRole('button', { name: 'Entregar', exact: true }).click();
       await p.locator('.desfazer', { hasText: 'como editada' }).waitFor();
       await card.getByRole('button', { name: 'Desmarcar editada' }).waitFor();
@@ -1823,13 +1823,15 @@ async function oCardNaPauta(navegador, url, db) {
         await show.scrollIntoViewIfNeeded();
         await tocar(show);
         const card = painel(p).locator('.cu');
-        await card.locator('.cu-colunas').waitFor();
+        await card.locator('.cu-corpo-do-card').waitFor();
         await card.locator('.cu-secao[data-secao="artes"] .pa-arte').first().waitFor({ state: 'attached' });
         assert.equal(await card.getAttribute('data-funcao'), funcao, `${nome}: a função pelo papel`);
-        assert.deepEqual(await card.locator('.cu-principal > .cu-secao').evaluateAll((l) => l.map((e) => e.dataset.secao)), funcao === 'designer' ? ['artes', 'alteracoes', 'caminhos'] : ['edicao', 'caminhos'], `${nome}: a coluna larga (#260: os Caminhos na larga também para a arte; #408: sem o Roteiro, que vai para o pé do texto)`);
-        // o tempo e o selo do roteiro, à vista no cabeçalho
-        assert.equal(await card.locator('.cu-linha .cu-tempo-da-chamada').textContent(), "30''");
-        assert.equal(await card.locator('.cu-linha .cu-selo').textContent(), 'A14');
+        // #441: as seções numa coluna só, na ordem de cada função (sem o Roteiro, que vai para o pé do texto)
+        const ordem = await card.locator(':is(.cu-lado-rola, .cu-rola) > .cu-secao[data-secao]').evaluateAll((l) => l.map((e) => e.dataset.secao).filter((s) => s !== 'texto' && s !== 'descricao'));
+        assert.deepEqual(ordem.slice(0, funcao === 'designer' ? 4 : 2), funcao === 'designer' ? ['artes', 'alteracoes', 'edicao', 'caminhos'] : ['edicao', 'caminhos'], `${nome}: a ordem das seções (${ordem})`);
+        // o tempo e o selo do roteiro, à vista (#441: na linha da versão do texto; no celular, na linha do texto recolhido)
+        assert.equal(await card.locator('.cu-corpo-do-card .cu-tempo-da-chamada').first().textContent(), "30''");
+        assert.equal(await card.locator('.cu-corpo-do-card .cu-selo').first().textContent(), 'A14');
         // os caminhos: as bases sem o código das versões, a saída e (só para a arte) o projeto, pela atração
         await abrirASecao(p, 'caminhos');
         assert.deepEqual(await card.locator('.caminhos-do-card .cda-caminho').evaluateAll((l) => l.map((e) => e.dataset.caminho)), funcao === 'designer' ? ['base', 'saida', 'projeto'] : ['base', 'saida'], `${nome}: o projeto só para a arte`);
@@ -1837,9 +1839,9 @@ async function oCardNaPauta(navegador, url, db) {
         assert.equal((await card.locator('.cda-saida .cdc-texto').getAttribute('aria-label')).replace(/\s+/g, ''), '\\\\arte-ficticia\\PROMO\\OUTPUT\\SHOWDATARDE');
         assert.equal(await card.locator('.cda-sistema').count(), 0, `${nome}: sem a troca Windows / Mac`);
         assert.equal(await card.locator('.cu-secao[data-secao="artes"] .cx').count() > 0, funcao === 'designer', `${nome}: o fogo só para a arte`);
-        assert.equal(await card.locator('.cu-trello').count(), funcao === 'designer' ? 1 : 0, `${nome}: o Trello só para a arte`);
+        assert.equal((await itensDoMenuDoCard(card)).filter((i) => /Trello/.test(i.nome)).length, funcao === 'designer' ? 1 : 0, `${nome}: o Trello só para a arte (no menu "…")`);
         assert.equal(await card.getByRole('button', { name: 'Atribuir um designer' }).count(), funcao === 'designer' ? 1 : 0, `${nome}: o "+" dos designers`);
-        assert.equal(await card.locator('.cu-ficha .pa-valor').isDisabled(), funcao === 'editor', `${nome}: a atração só para ler`);
+        assert.equal(await card.locator(':is(.cu-ficha, .cu-cab-atracao) .pa-valor').isDisabled(), funcao === 'editor', `${nome}: a atração só para ler`);
         assert.equal(await card.locator('.cu-entregar-edicao').count(), funcao === 'editor' ? 1 : 0, `${nome}: o "Entregar" só para a edição`);
         // a porta da revisão: #408, com o texto do roteiro no card, o "Roteiro · Ver" sai e fica o "abrir a revisão" no pé
         // do texto (o PeDoTexto; #417: no celular, também na linha da seção recolhida, então basta um)
@@ -1866,7 +1868,7 @@ async function oCardNaPauta(navegador, url, db) {
           const festa = cardDe(celula(p, 'Carla Duarte', hoje), 'Festa da Vila');
           await festa.scrollIntoViewIfNeeded();
           await festa.locator('.pauta-claquete-botao').click();
-          await card.locator('.cu-colunas').waitFor();
+          await card.locator('.cu-corpo-do-card').waitFor();
           const edicao = card.locator('.cu-secao[data-secao="edicao"]');
           await edicao.locator('.cu-pessoa.voce', { hasText: 'Carla' }).waitFor();
           assert.equal(await edicao.locator('dt', { hasText: 'Turno' }).count(), 0, `${nome}: a editora não vê o próprio turno`);
@@ -1978,7 +1980,7 @@ async function aEdicaoDo439(navegador, url, db) {
         await gala.scrollIntoViewIfNeeded();
         await (tela === 'computador' ? gala.click() : gala.tap());
         const card = painel(p).locator('.cu');
-        await card.locator('.cu-colunas').waitFor();
+        await card.locator('.cu-corpo-do-card').waitFor();
         await abrirASecao(p, 'edicao');
         const edicao = card.locator('.cu-secao[data-secao="edicao"]');
         await edicao.locator('.cu-napauta').first().waitFor();

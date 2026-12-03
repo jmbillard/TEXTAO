@@ -127,7 +127,8 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cu-fora-grupo li { font: 500 12.5px/1.5 var(--sans); color: var(--tinta2); min-width: 0; overflow-wrap: anywhere; }
 .cu-corpo { min-width: 0; }
 .cu-resumo-linha { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.cu-resumo { flex: 1; min-width: 0; padding: 4px 0; border: 0; background: none; text-align: left; font-size: 13px; color: var(--tinta3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* #441: o resumo quebra como texto (nada de reticências) */
+.cu-resumo { flex: 1; min-width: 0; padding: 4px 0; border: 0; background: none; text-align: left; font-size: 13px; color: var(--tinta3); overflow-wrap: break-word; }
 .cu-resumo:hover { color: var(--tinta); }
 .cu-secao:not(.fechada) .cu-resumo-linha { justify-content: flex-end; }
 .cu-ver-roteiro { flex: none; display: inline-flex; align-items: center; height: 34px; margin-left: auto; color: var(--tinta); text-decoration: none; }
@@ -342,15 +343,11 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cdc-subpasta-dica { position: absolute; left: 13px; right: 13px; top: 50%; transform: translateY(-50%); overflow: hidden; font: 400 12.5px var(--sans); color: var(--tinta3); white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
 .cdc-subpasta-nova:focus-within .cdc-subpasta-dica { opacity: 0.7; }
 
-/* ---------- tablet e computador: a grade única (o rótulo à esquerda) ---------- */
+/* ---------- tablet e computador: a ficha com o rótulo à esquerda. #441: as seções na largura toda, em qualquer
+   largura (o rótulo em cima, a contagem à direita): sem a coluna de 128 px do rótulo ---------- */
 @media (min-width: 700px) {
-  .cu-secao { grid-template-columns: 128px minmax(0, 1fr); column-gap: 18px; }
-  .cu-rotulo { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 2px; padding-top: 2px; }
-  .cu-secao-ficha { grid-template-columns: minmax(0, 1fr); }
   .cu-ficha { grid-template-columns: 128px minmax(0, 1fr); column-gap: 18px; row-gap: 6px; }
   .cu-ficha dt { display: flex; align-items: flex-start; min-height: 30px; margin: 0; padding-top: 8px; }
-  .cu .cu-mais-descricao { grid-template-columns: 128px minmax(0, 1fr); column-gap: 18px; }
-  .cu .cu-mais-descricao > span { display: block; }
 }
 
 /* ---------- os anexos (#235; o protótipo aprovado) ---------- */
@@ -387,8 +384,9 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cu-anexo-miniatura.pdf { color: var(--perigo); }
 .cu-anexo-miniatura b { position: absolute; bottom: 12px; font: 700 9.5px var(--mono); letter-spacing: 0.06em; }
 .cu-anexo-legenda { padding: 7px 10px 8px; font-size: 12px; line-height: 1.3; color: var(--tinta2); min-width: 0; }
-.cu-anexo-legenda b { display: block; font-weight: 500; color: var(--tinta); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cu-anexo-legenda > span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* #441: a legenda quebra dentro do cartão (nada de reticências) */
+.cu-anexo-legenda b { display: block; font-weight: 500; color: var(--tinta); overflow-wrap: anywhere; }
+.cu-anexo-legenda > span { display: block; overflow-wrap: anywhere; }
 .cu-anexo.subindo { opacity: 0.7; }
 .cu-anexo.subindo .cu-anexo-miniatura svg { animation: cu-subindo 1.2s var(--suave) infinite; }
 @keyframes cu-subindo { 0% { transform: translateY(6px); opacity: 0; } 40% { transform: none; opacity: 1; } 100% { transform: translateY(-6px); opacity: 0; } }
@@ -498,7 +496,7 @@ button.cu-titulo:hover { background: var(--neutro); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .cu-descricao-destaque { --tinge: 12%; } }
 .cu-descricao-cabeca { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
 .cu-descricao-cabeca h3 { margin: 0; font: 600 11px/1.4 var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tinta2); }
-.cu-descricao-editar { font-size: 13px; }
+.cu-descricao-editar { margin: -4px -8px -4px 0; color: var(--tinta2); }
 .cu-descricao-destaque .cu-descricao-texto { font: 450 16.5px/1.55 var(--sans); }
 .cu-descricao-destaque .cu-descricao-texto b, .cu-descricao-destaque .cu-descricao-texto strong { font-weight: 650; }
 /* quem escreve escreve ali mesmo: sem a caixa à vista, que aparece só com o foco */
@@ -528,9 +526,170 @@ button.cu-titulo:hover { background: var(--neutro); }
   .cu-colunas.com-texto .cu-texto > .cu-tempo { margin-top: 0; }
   .cu-colunas.com-texto .cu-texto > .cu-tempo > .cu-secao { border-top: 0; }
 }
-/* #408: com o rótulo à esquerda (o card sem o texto do roteiro), o rótulo fica na mesma linha de base do conteúdo ao
-   lado (o "Artes" com o cabeçalho "Arte" da lista, o "Alterações" com o "+ alteração"): a grade alinha pela linha de base */
-@media (min-width: 700px) {
-  .cu-colunas:not(.com-texto) .cu-principal > .cu-secao:not(.fixa) { align-items: baseline; }
-  .cu-colunas:not(.com-texto) .cu-principal > .cu-secao:not(.fixa) > .cu-rotulo { padding-top: 0; }
+
+/* ================= #441: o card aberto v2 (o protótipo aprovado) =================
+   A cabeça presa no alto, que encolhe ao rolar (cabecaDoCard.ts); o corpo embaixo dela, com o texto do roteiro à
+   esquerda e as seções à direita (duas colunas só com o texto à vista; sem ele, ou encolhido, uma coluna); cada coluna
+   rola por dentro. O pé com a linha do tempo à esquerda e as ações à direita. As regras moram embaixo da `.cu-area`:
+   o resumo do card da Agenda e o Pedido avulso seguem com o arranjo antigo. */
+
+/* o card na altura da janela (36 px em cima e embaixo); a rolagem é das colunas, dentro do raio */
+.card-aberto:has(> .card-aberto-rolar > .cu > .cu-area) { max-height: none; padding-block: 0; overflow: hidden; }
+@media (min-width: 601px) { .card-aberto:has(> .card-aberto-rolar > .cu > .cu-area) { top: 36px; bottom: 36px; } }
+.card-aberto-rolar:has(> .cu > .cu-area) { display: flex; flex-direction: column; overflow: hidden; padding: 0; }
+.pa.cu:has(> .cu-area) { flex: 1; min-height: 0; gap: 0; }
+.cu-area { position: relative; flex: 1; min-height: 0; --h1: 160px; --h2: 96px; --dura: 200ms; }
+.cu-area.medindo, .cu-area.medindo * { transition: none !important; }
+
+/* ---------- a cabeça: por cima do corpo, com o fundo do papel ---------- */
+.cu-area > .cu-cabeca {
+  position: absolute; top: 0; left: 0; right: 0; z-index: 4; display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, 380px) auto;
+  column-gap: 32px; row-gap: 0; align-items: start; padding: 16px 28px 14px; border-bottom: 1px solid var(--regua); background: var(--papel);
+}
+.cu-area > .cu-cabeca > .cu-cab-sobre { grid-column: 1 / 3; grid-row: 1; }
+.cu-area > .cu-cabeca > .cu-cab-botoes { grid-column: 3; grid-row: 1 / span 2; }
+.cu-area > .cu-cabeca > .cu-cab-id { grid-column: 1; grid-row: 2; min-width: 0; }
+.cu-area > .cu-cabeca > .cu-cab-ficha { grid-column: 2; grid-row: 2; min-width: 0; }
+.cu-area > .cu-cabeca > .cu-aviso { grid-column: 1 / -1; grid-row: 4; }
+.cu-cab-botoes { display: flex; align-items: center; gap: 6px; }
+.cu-cab-botoes .card-aberto-fechar { margin: 0 -6px 0 0; }
+/* o que some ao rolar (o Status e as etiquetas, as campanhas, o Filme): a altura desliza, sobe e esmaece */
+.cu-some { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr; opacity: 1; transform: none; transition: grid-template-rows var(--dura) var(--suave), opacity var(--dura) var(--suave), transform var(--dura) var(--suave); }
+/* o recuo dentro do recorte: o fundo do hover dos botões (que sai da caixa) não é cortado; aberta, nada corta (os
+   balões e os seletores presos embaixo dos botões) */
+.cu-some > div { min-width: 0; min-height: 0; overflow: hidden; padding: 6px 8px; margin: -6px -8px; }
+.cu-area:not(.encolhida) .cu-some > div { overflow: visible; }
+.cu-area.encolhida .cu-some { grid-template-rows: 0fr; opacity: 0; transform: translateY(-10px); visibility: hidden; transition: grid-template-rows var(--dura) var(--suave), opacity calc(var(--dura) * 0.7) var(--suave), transform var(--dura) var(--suave), visibility 0s var(--dura); }
+.cu-cab-sobre .cu-sobre { padding-bottom: 8px; }
+.cu-cab-id .cu-titulo-linha { min-height: 0; }
+/* o pôster começa no topo das maiúsculas da claquete (#283), como no resto do app */
+.cu-cab-id .cu-com-poster { gap: 14px; }
+.cu-cab-id .cu-com-poster-texto { gap: 2px; }
+/* o pôster cresce: do topo do título até a base da atração (medido nas duas cabeças, --ph1 e --ph2), em 2:3 */
+.cu-cab-id .prod-poster { height: var(--ph1, 38px); width: calc(var(--ph1, 38px) * 2 / 3); border-radius: 4px; transition: width var(--dura) var(--suave), height var(--dura) var(--suave); }
+.cu-area.encolhida .cu-cab-id .prod-poster { height: var(--ph2, 38px); width: calc(var(--ph2, 38px) * 2 / 3); }
+.cu-cab-id > .cu-some { margin-top: 2px; }
+.cu-cab-atracao { position: relative; display: flex; min-width: 0; }
+.cu-cab-atracao .cu-pessoa-lugar { min-width: 0; max-width: 100%; }
+/* nada vaza: o nome longo quebra dentro do campo */
+.cu-area > .cu-cabeca .cu-valor { height: auto; min-height: 30px; max-width: calc(100% + 8px); text-align: left; }
+/* o Filme numa linha só: o rótulo e o campo lado a lado; o nome quebra como texto */
+.cu-filme { position: relative; display: flex; align-items: center; gap: 10px; min-width: 0; }
+.cu-filme-rotulo { flex: none; font: 600 11px/1.4 var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tinta3); }
+.cu-filme .cu-pessoa-lugar { min-width: 0; flex: 0 1 auto; }
+.cu-valor-filme > span { font-style: italic; }
+.cu-valor-filme .cu-ano { font-style: normal; font-weight: 400; color: var(--tinta3); }
+.cu-filme .pa-menu-filme { position: absolute; top: calc(100% + 4px); left: 0; z-index: 5; }
+/* a ficha da cabeça: Campanhas (some), Designers e PRAZO (ficam) */
+.cu-cab-ficha.cu-ficha { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; padding-top: 2px; }
+.cu-par { display: grid; grid-template-columns: 96px minmax(0, 1fr); column-gap: 12px; align-items: start; min-width: 0; }
+.cu-cab-ficha .cu-par dt { display: flex; align-items: center; min-height: 30px; margin: 0; padding: 0; }
+.cu-cab-ficha .cu-par dd { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 30px; }
+/* praça, diárias e prazo: uma linha (o .cu-linha, sem a margem de cima); o prazo com o calendário colado na data */
+.cu-cab-ficha .cu-linha-prazo { margin: 0 0 0 -16px; min-height: 30px; }
+.prod-prazo.na-ficha { display: inline-flex; align-items: center; }
+.prod-prazo.na-ficha > svg { flex: none; margin: 0 4px 0 -2px; color: var(--tinta3); }
+.cu .campanha { height: auto; min-height: 20px; padding-top: 4px; padding-bottom: 4px; line-height: 1.2; white-space: normal; overflow-wrap: anywhere; border-radius: 10px; }
+.cu .campanha-nome { overflow: visible; text-overflow: clip; }
+
+/* ---------- o corpo: embaixo da cabeça; ao encolher, sobe junto com o fim dela. Cada área que rola ganha o recuo em
+   cima (--recuo), na mesma curva: o que está à vista fica parado. O fim do texto, da linha do tempo aberta e o corte da
+   coluna das seções ficam na mesma altura ---------- */
+.cu-corpo-do-card { position: absolute; left: 0; right: 0; bottom: 0; top: var(--h1); display: flex; gap: 32px; padding: 0 0 14px 28px; transition: top var(--dura) var(--suave); }
+.cu-area.encolhida > .cu-corpo-do-card { top: var(--h2); }
+.cu-texto-col { flex: 1.05 1 0; min-width: 0; display: flex; flex-direction: column; padding-top: 16px; }
+.cu-texto-col > .cu-texto-caixa { flex: 1 1 auto; min-height: 150px; }
+.cu-texto-col .cu-texto-rolar { padding-top: calc(4px + var(--recuo, 0px)); transition: padding-top var(--dura) var(--suave); }
+/* a coluna das seções: a barra de rolagem fica no vão dela, fora do recuo onde moram o fogo, a IA e a lixeirinha */
+.cu-lado-rola { flex: 1 1 0; min-width: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: calc(16px + var(--recuo, 0px)) 26px 18px; margin-left: -26px; transition: padding-top var(--dura) var(--suave); }
+.cu-lado-rola > .cu-descricao-destaque:first-child { margin-top: 0; }
+.cu-lado-rola > section.cu-secao:first-of-type, .cu-lado-rola > .cu-secao:first-child { border-top: 0; padding-top: 4px; }
+.cu-lado-rola > .cu-descricao-destaque + .cu-secao { border-top: 0; padding-top: 4px; }
+/* uma coluna: as seções na largura do card; a linha do tempo aberta embaixo, no card todo */
+.cu-corpo-do-card.uma { flex-direction: column; gap: 0; padding-left: 0; }
+.cu-corpo-do-card.uma > .cu-lado-rola { flex: 1 1 auto; min-height: 0; margin-left: 0; padding-left: 28px; }
+.cu-corpo-do-card.uma > .cu-lado-rola > .cu-descricao-destaque:not(:first-child) { margin-top: 14px; }
+/* o "Texto do roteiro" da caixa é o rótulo de uma seção, com a setinha: encolhe o roteiro */
+.cu-texto-cabeca > .cu-texto-rotulo { flex: 1 1 auto; min-height: 0; padding: 0; }
+.cu-texto-cabeca > .cu-texto-versoes { margin-left: auto; }
+/* o texto encolhido: a duração ao lado do rótulo; o pé do texto embaixo */
+.cu-area .cu-secao[data-secao='texto'] > .cu-rotulo { justify-content: flex-start; gap: 10px; }
+.cu-rotulo > .cu-tempo-e-selo { font-size: 13px; letter-spacing: 0; text-transform: none; }
+.cu-rotulo > .cu-tempo-e-selo::before { content: none; }
+/* as peças das seções na coluna (o caminho em pilha, a Edição em duas colunas, o "+ descrição" sem o rótulo) */
+.cu-area .cda-caminho { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'cabeca' 'texto' 'botao'; row-gap: 8px; }
+.cu-area .cda-caminho .copiar-caminho { justify-self: start; }
+.cu-area .cu-napauta { grid-template-columns: repeat(2, minmax(0, auto)); gap: 4px 20px; }
+.cu-area .cu-napauta dd { flex-wrap: wrap; row-gap: 0; white-space: normal; overflow-wrap: anywhere; }
+/* recolhida, a seção mostra o resumo na linha do rótulo; quebra como texto se não couber (o texto do roteiro fica como
+   está, com o pé embaixo) */
+.cu-area .cu-secao.fechada:not([data-secao='texto']) { grid-template-columns: max-content minmax(0, 1fr); column-gap: 14px; align-items: baseline; }
+.cu-area .cu-secao.fechada:not([data-secao='texto']) > .cu-rotulo { justify-content: flex-start; gap: 10px; }
+.cu-area .cu-secao.fechada:not([data-secao='texto']) .cu-resumo { padding: 0; }
+.cu-mais-n { margin-left: 4px; font-weight: 600; color: var(--tinta2); }
+
+/* ---------- a linha do tempo aberta: na coluna do texto (o texto encolhe); sem ele, no card todo ---------- */
+.cu-gaveta { flex: 0 0 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; opacity: 0; transition: flex-basis 0.32s var(--suave), opacity var(--medio) var(--suave), margin 0.32s var(--suave); }
+.cu-gaveta.aberta { flex-basis: 48%; opacity: 1; margin-top: 12px; }
+.cu-corpo-do-card.uma > .cu-gaveta { margin: 0 28px; }
+.cu-corpo-do-card.uma > .cu-gaveta.aberta { flex-basis: 52%; margin-top: 4px; }
+.cu-tempo-caixa.cartao { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+/* fechada (ou fechando), a lista não rola: nenhuma barra no fiapo que sobra da caixa */
+.cu-gaveta:not(.aberta) .lt-rola { overflow: hidden; }
+
+/* sem o fundo atrás das barras de rolagem: a trilha transparente */
+.cu-area :is(.cu-lado-rola, .cu-rola, .cu-texto-rolar, .lt-rola) { scrollbar-width: thin; scrollbar-color: var(--regua-forte) transparent; }
+
+/* ---------- o pé: a linha do tempo à esquerda; Voltar e, na ponta direita, Entregar ---------- */
+.card-aberto .cu:has(> .cu-area) > .cu-pe { position: static; flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; min-height: 64px; margin: 0; padding: 12px 28px 14px; border-top: 1px solid var(--regua); background: var(--papel); }
+.card-aberto .cu:has(> .cu-area) > .cu-pe::before { content: none; }
+.cu-rotulo.cu-pe-tempo { flex: 1 1 320px; min-width: 0; flex-direction: row; align-items: center; justify-content: flex-start; gap: 14px; padding-top: 0; }
+.cu-pe-tempo .cu-resumo { flex: 1 1 auto; min-width: 0; padding: 0; }
+.cu-pe-tempo .cu-resumo .lt-item { pointer-events: none; }
+.cu-pe-tempo .cu-resumo .lt-acao { padding-top: 0; padding-bottom: 0; align-self: center; }
+.cu-pe-acoes { display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; margin-left: auto; }
+.cu-pe-acoes > .prod-acoes { flex-wrap: nowrap; }
+/* o pé recolhido sem espaço (e sempre no celular): a bolinha e o que fez, numa linha, com reticências no fim (a única
+   exceção à regra de nada cortar; o texto inteiro vai no title). "medindo" é o teste: cabe numa linha? */
+.cu-pe-tempo.medindo .cu-resumo .cu-tempo-texto,
+.cu-pe-tempo.compacta .cu-resumo .cu-tempo-texto { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+.cu-pe-tempo.compacta .cu-resumo .lt-item { grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: center; }
+.cu-pe-tempo.compacta .cu-resumo .lt-quem { display: flex; padding: 0; }
+.cu-pe-tempo.compacta .cu-resumo .lt-nome-e-quando { display: none; }
+.cu-pe-tempo.compacta .cu-resumo .lt-acao { padding: 0; }
+
+/* ---------- larguras médias (tablet, janela estreita): a ficha desce para baixo da atração ---------- */
+@media (max-width: 1199px) {
+  .cu-area > .cu-cabeca { grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; }
+  .cu-area > .cu-cabeca > .cu-cab-sobre { grid-column: 1; }
+  .cu-area > .cu-cabeca > .cu-cab-botoes { grid-column: 2; grid-row: 1 / span 2; }
+  .cu-area > .cu-cabeca > .cu-cab-ficha { grid-column: 1 / -1; grid-row: 3; padding-top: 8px; }
+}
+
+/* ---------- celular: o card na tela toda; uma rolagem só, a cabeça presa por cima ---------- */
+@media (max-width: 600px) {
+  .cu-area > .cu-cabeca { grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; padding: 10px 16px 12px; }
+  /* no alto, os botões ficam na linha da etapa e o título usa a largura toda; encolhida, os botões vão para o lado dele */
+  .cu-area > .cu-cabeca > .cu-cab-botoes { grid-column: 2; grid-row: 1; }
+  .cu-area > .cu-cabeca > .cu-cab-id { grid-column: 1 / -1; grid-row: 2; }
+  .cu-area.encolhida > .cu-cabeca > .cu-cab-botoes { grid-row: 1 / span 2; }
+  .cu-area.encolhida > .cu-cabeca > .cu-cab-id { grid-column: 1; }
+  .cu-cab-botoes { gap: 4px; }
+  .cu-cab-botoes .card-aberto-fechar { margin: 0 -10px 0 0; }
+  .cu-par { grid-template-columns: 104px minmax(0, 1fr); }
+  .cu-cab-ficha .cu-par dt, .cu-cab-ficha .cu-par dd { min-height: 36px; }
+  .cu-corpo-do-card { display: block; padding: 0; }
+  .cu-rola { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; padding: calc(14px + var(--recuo, 0px)) 16px 24px; transition: padding-top var(--dura) var(--suave); }
+  .cu-rola > .cu-secao[data-secao='texto'], .cu-rola > .cu-secao:first-child { border-top: 0; padding-top: 0; }
+  .cu-corpo-do-card .cu-gaveta, .cu-corpo-do-card.uma > .cu-gaveta { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; height: 0; flex: none; margin: 0; background: var(--papel); transition: height 0.32s var(--suave), opacity var(--medio) var(--suave); }
+  .cu-corpo-do-card .cu-gaveta.aberta, .cu-corpo-do-card.uma > .cu-gaveta.aberta { height: 56%; margin: 0; padding: 8px 10px 10px; border-top: 1px solid var(--regua); box-shadow: var(--sombra-leve); }
+  .card-aberto .cu:has(> .cu-area) > .cu-pe { gap: 12px; padding: 8px 16px calc(10px + env(safe-area-inset-bottom, 0px)); }
+  .cu-rotulo.cu-pe-tempo { flex: 1 1 100%; }
+  .cu-pe-acoes { width: 100%; justify-content: flex-end; }
+  .cu-pe-acoes .botao { height: 44px; flex: 1 1 auto; padding: 0 14px; white-space: nowrap; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cu-area { --dura: 0s; }
+  .cu-some, .cu-corpo-do-card, .cu-lado-rola, .cu-rola, .cu-texto-col .cu-texto-rolar, .cu-gaveta, .cu-cab-id .prod-poster { transition: none !important; }
 }

@@ -514,3 +514,28 @@ async function bolasCortadas(p) {
 }
 
 module.exports = { textoCortadoNosBotoes, bolasCortadas, botoesDescentrados, escolherNoBalao, valorDoBalao, opcoesDoBalao, letraAMao, textosInclinados, movimentoDaVaga, vagaSemSalto, rolagemNosCantos, checksVerdes, lugarDaLupa, foraDoLugar, sobreposicoes, riscosRetos, ehPedidoAoTrello, pedidosAoTrello, gestoDeLado, gestoVertical, centroDe, dedoDeLado };
+
+/**
+ * #441: os itens do menu "…" do card aberto (Abrir no Trello, Apagar): abre, lê e fecha no Esc (o card fica aberto).
+ * Sem o botão (nada no menu), a lista vazia.
+ * @returns {Promise<{ nome: string, href: string | null, desligado: boolean }[]>}
+ */
+async function itensDoMenuDoCard(painel) {
+  const botao = painel.locator('.cu-mais-acoes');
+  if (!(await botao.count())) return [];
+  await botao.click();
+  const p = painel.page();
+  const menu = p.getByRole('menu', { name: 'Mais ações do card' });
+  await menu.waitFor();
+  const itens = await menu.getByRole('menuitem').evaluateAll((l) => l.map((e) => ({ nome: e.textContent.trim(), href: e.getAttribute('href'), desligado: !!e.disabled, alvo: e.getAttribute('target') })));
+  await p.keyboard.press('Escape');
+  await menu.waitFor({ state: 'detached' });
+  return itens;
+}
+/** #441: escolhe um item do menu "…" do card aberto. */
+async function noMenuDoCard(painel, nome) {
+  await painel.locator('.cu-mais-acoes').click();
+  await painel.page().getByRole('menu', { name: 'Mais ações do card' }).getByRole('menuitem', { name: nome }).click();
+}
+module.exports.itensDoMenuDoCard = itensDoMenuDoCard;
+module.exports.noMenuDoCard = noMenuDoCard;

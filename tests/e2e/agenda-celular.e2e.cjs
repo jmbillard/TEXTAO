@@ -1032,7 +1032,7 @@ async function cardResumido(navegador, url, conferir) {
       const b2 = card('agdhoje2').locator('.card-semana-abrir');
       await b2.scrollIntoViewIfNeeded();
       await tocar(b2);
-      await p.locator('.card-aberto .cu-colunas').waitFor({ timeout: 5000 });
+      await p.locator('.card-aberto .cu-corpo-do-card').waitFor({ timeout: 5000 });
       await p.waitForTimeout(700);
       conferir((await p.locator('.card-aberto').count()) === 1 && (await p.locator('.card-aberto .cr').count()) === 0, rotulo('com a Produção, o clique abre direto o card completo, sem o resumido'));
       conferir((await p.locator('.card-aberto').getByRole('button', { name: 'Voltar ao resumo' }).count()) === 0, rotulo('sem o "Voltar ao resumo"'));

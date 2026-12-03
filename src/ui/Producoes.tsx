@@ -251,7 +251,8 @@ const ESPERA_PARA_ABRIR_MS = 350;
     (`ESPERA_PARA_ABRIR_MS`); sem ela a tempo, null, e o card aberto lê ao abrir. As Produções e o Hoje (#269). */
 export async function lidaParaAbrir(id: string): Promise<ProducaoLida | null> {
   let inicial: ProducaoLida | null = null;
-  const pedido = lerProducaoAberta(id).then((l) => (inicial = l), () => null);
+  // #441: a leitura rápida (sem esperar o Trello); o card aberto relê por inteiro logo depois
+  const pedido = lerProducaoAberta(id, { rapida: true }).then((l) => (inicial = l), () => null);
   await Promise.race([pedido, new Promise((ok) => setTimeout(ok, ESPERA_PARA_ABRIR_MS))]);
   return inicial;
 }
@@ -649,13 +650,16 @@ export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', for
   );
 }
 
-/** Os botões da etapa no card aberto (#160): os mesmos do card. */
+/** Os botões da etapa no card aberto (#160): os mesmos do card. #441: na ponta direita do pé, o "Voltar para a Entrada"
+    antes e o que leva adiante (o principal: Produzir, Entregar) por último. */
 export function BotoesDaEtapa({ acoes }: { acoes: Acoes | null }) {
   if (!acoes) return null;
+  const emOrdem = [...acoes.para.filter((e) => e === 'entrada'), ...acoes.para.filter((e) => e !== 'entrada')];
+  const principal = acoes.para.find((e) => e !== 'entrada');
   return (
     <span className="prod-acoes pa-acoes">
-      {acoes.para.map((etapa, i) => (
-        <button key={etapa} type="button" className={`botao prod-mudar ${DO_BOTAO[etapa].classe}${i === 0 && etapa !== 'entrada' ? ' primario' : ''}`} disabled={acoes.indo} onClick={() => acoes.fazer(etapa)}>
+      {emOrdem.map((etapa) => (
+        <button key={etapa} type="button" className={`botao prod-mudar ${DO_BOTAO[etapa].classe}${etapa === principal ? ' primario' : ''}`} disabled={acoes.indo} onClick={() => acoes.fazer(etapa)}>
           {DO_BOTAO[etapa].rotulo}
         </button>
       ))}
@@ -1768,7 +1772,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
                 fechar={fecharAberta}
               />
             )}
-            {naPauta && pauta && <ClaqueteAberta aberta={naPauta} linhas={pauta.linhas} hoje={hoje} voce={editor} escala={pauta.escala} fechar={fecharNaPauta} reler={relerAPauta} />}
+            {naPauta && pauta && <ClaqueteAberta aberta={naPauta} linhas={pauta.linhas} hoje={hoje} voce={editor} fechar={fecharNaPauta} reler={relerAPauta} />}
             {pedido && <PedidoAvulso key={pedido.vez} origem={pedido.origem} praca={pedido.praca} lido={pedido.lido} salvou={salvouOPedido} descartou={descartouOPedido} fechar={() => setPedido((x) => (x?.vez === pedido.vez ? null : x))} />}
             <CaixinhaDoDesfazer caixinha={prazo.desfazivel ?? (pedidoDescartado && { id: pedidoDescartado.vez, texto: <>Descartou o pedido{pedidoDescartado.rascunho.claquete ? <> <b>{pedidoDescartado.rascunho.claquete}</b></> : null}</>, desfazer: () => desfazerODescarte(pedidoDescartado), fechar: () => setPedidoDescartado(null), ocupado: !!pedidoDescartado.desfazendo }) ?? (pedidoSalvo && { id: pedidoSalvo.vez, texto: <>{pedidoSalvo.acao === 'juntar' ? 'Juntou' : 'Criou o card'} <b>{pedidoSalvo.claquete}</b>: {pedidoSalvo.resposta.frase}</>, desfazer: () => desfazerOPedidoSalvo(pedidoSalvo), fechar: () => setPedidoSalvo(null), ocupado: !!pedidoSalvo.desfazendo }) ?? (etapa.desfazivel && { id: etapa.desfazivel.vez, texto: etapa.desfazivel.texto, desfazer: () => desfazer(etapa.desfazivel!), fechar: () => setDesfazivel(null) })} />
           </>

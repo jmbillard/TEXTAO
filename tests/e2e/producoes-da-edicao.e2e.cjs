@@ -16,7 +16,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { checksVerdes, lugarDaLupa } = require('./coerencia.cjs');
+const { checksVerdes, lugarDaLupa, itensDoMenuDoCard } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium, devices;
@@ -164,11 +164,11 @@ async function aEditora(navegador, url, api) {
   const corNaLista = await cardDe(p, 'Cozinha de Vó').locator('.prod-bolinhas .cu-bolinha').evaluate((b) => getComputedStyle(b).backgroundColor);
   await cardDe(p, 'Cozinha de Vó').click();
   const card = p.getByRole('dialog');
-  await card.locator('.cu-colunas').waitFor();
+  await card.locator('.cu-corpo-do-card').waitFor();
   await card.getByRole('button', { name: 'Desmarcar editada' }).waitFor();
   const corNoCard = await card.locator('.cu-bolinha', { hasText: 'CD' }).first().evaluate((b) => getComputedStyle(b).backgroundColor);
   assert.equal(corNaLista, corNoCard, 'a bolinha da editora na lista com a cor do card aberto');
-  assert.equal(await card.locator('.cu-trello').count(), 0, 'o editor não vê o Trello');
+  assert.ok(!(await itensDoMenuDoCard(card)).some((i) => /Trello/.test(i.nome)), 'o editor não vê o Trello');
   await coerente(p, 'o card aberto da editora');
   await capturar(p, '05-editora-card-aberto');
   // #349: o balão da conversa inteiro, dentro da área que rola (não sai cortado em cima)
@@ -287,7 +287,7 @@ async function asCapturas(navegador, url) {
           await p.locator('.nada-no-filtro').waitFor({ state: 'detached' });
         }
         await cardDe(p, 'Cozinha de Vó').click();
-        await p.getByRole('dialog').locator('.cu-colunas').waitFor();
+        await p.getByRole('dialog').locator('.cu-corpo-do-card').waitFor();
         await coerente(p, `${quem} ${nome}, o card aberto`);
         // #349: os botões com ícone da linha do estado (o das etiquetas da edição) não cobrem o título
         const cobre = await p.evaluate(() => { const t = document.querySelector('.card-aberto .cu-titulo-linha').getBoundingClientRect(); return [...document.querySelectorAll('.card-aberto .cu-sobre .cu-botao-icone')].filter((b) => b.getBoundingClientRect().bottom > t.top + 1).length; });
@@ -339,7 +339,7 @@ async function asFotosDo302(navegador, url, db, api) {
         const show = cardDe(p, 'Show da Tarde').locator('.prod-claquete');
         await (celular ? show.tap() : show.click());
         const card = p.getByRole('dialog');
-        await card.locator('.cu-colunas').waitFor();
+        await card.locator('.cu-corpo-do-card').waitFor();
         await p.waitForTimeout(1200);
         await p.mouse.move(2, 2);
         await p.screenshot({ path: join(PASTA, `aberto-${nome}.png`) });

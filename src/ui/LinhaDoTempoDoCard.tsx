@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { agrupamentoDoTempo, lembrarAgrupamentoDoTempo } from '../dados/armazenamento';
 import { primeiroNome } from '../dados/colaboracao';
 import { dobrarAutomacao, gruposDaLinhaDoTempo, quemMexeu, type AgrupamentoDoTempo, type GrupoDaLinha } from '../modelo/gruposDaLinhaDoTempo';
@@ -9,6 +9,7 @@ import { Icone } from './icones';
 import { BolinhaDeEstado, Vazio } from './pecas';
 import { Bolinha, type PessoaDoCard } from './pecasDoCard';
 import { Secao } from './ProducaoAberta';
+import { useTelaDeCelular } from './faixa';
 import { Vagas } from './vagas';
 import './linhaDoTempo.css';
 
@@ -184,9 +185,12 @@ function GrupoDoTempo({ g, atual, aberto, alternar, pessoa, ultimo }: { g: Grupo
 /**
  * A linha do tempo inteira, na `Secao` do card que recolhe: aberta, a conta e o agrupamento no rótulo, a faixa de quem
  * mexeu e os grupos; recolhida, só a última ação. #408: o rótulo sem o total (cada grupo tem a conta dele).
+ * #441: com `naCaixa`, só o conteúdo, para a caixa da linha do tempo aberta do card (o rótulo e a última ação ficam no
+ * pé, no `TempoNoPe`): em cima, a faixa de quem mexeu (o número ao lado de cada bolinha) e o Etapa · Data à direita; os
+ * grupos rolam por dentro, longe dos cantos.
  * @param pessoa a pessoa pelo nome (o e-mail dá a cor da bolinha, como no card)
  */
-export function LinhaDoTempoDoCard({ id, itens, aberta, alternar, pessoa }: { id: string; itens: readonly ItemDoTempoComAcoes[]; aberta: boolean; alternar: () => void; pessoa: (nome: string) => PessoaDoCard }) {
+export function LinhaDoTempoDoCard({ id, itens, aberta, alternar, pessoa, naCaixa = false }: { id: string; itens: readonly ItemDoTempoComAcoes[]; aberta: boolean; alternar: () => void; pessoa: (nome: string) => PessoaDoCard; naCaixa?: boolean }) {
   const [por, setPor] = useState<AgrupamentoDoTempo>(agrupamentoDoTempo);
   const [filtro, setFiltro] = useState<string | null>(null);
   const [abertos, setAbertos] = useState<Record<string, boolean>>({});
@@ -200,29 +204,98 @@ export function LinhaDoTempoDoCard({ id, itens, aberta, alternar, pessoa }: { id
   const atual = gruposDaLinhaDoTempo(itens, { por })[0]?.id;
   const ultimo = itens[0];
   const resumo = ultimo ? <ItemDoTempo i={{ ...ultimo, acoes: undefined }} pessoa={pessoa} ultimo /> : 'nada ainda';
-  const extra =
-    aberta && itens.length ? (
-      <span className="lt-extra">
-        {/* #408: sem o número solto do total (cada grupo já tem a conta dele) */}
-        <SeletorComIcones className="lt-agrupar" rotulo="Agrupar a linha do tempo" dado="agrupar" opcoes={OPCOES} escolhida={por} escolher={escolher} />
-      </span>
-    ) : undefined;
+  const seletor = (
+    <span className="lt-extra">
+      {/* #408: sem o número solto do total (cada grupo já tem a conta dele) */}
+      <SeletorComIcones className="lt-agrupar" rotulo="Agrupar a linha do tempo" dado="agrupar" opcoes={OPCOES} escolhida={por} escolher={escolher} />
+    </span>
+  );
+  const osGrupos = (
+    <div className="lt-grupos">
+      {grupos.map((g) => {
+        const k = `${por}|${g.id}`;
+        const aberto = abertos[k] ?? g.abertoDeInicio;
+        return <GrupoDoTempo key={k} g={g} atual={g.id === atual} aberto={aberto} alternar={() => setAbertos((a) => ({ ...a, [k]: !aberto }))} pessoa={pessoa} ultimo={filtroValido ? undefined : ultimo} />;
+      })}
+    </div>
+  );
+  if (naCaixa)
+    return (
+      <div className="lt lt-na-caixa" data-agrupar={por} id={`cu-corpo-${id}`} aria-labelledby={`cu-rotulo-${id}`} role="region">
+        {itens.length ? (
+          <>
+            <div className="lt-topo">
+              <FaixaDeQuemMexeu itens={itens} filtro={filtroValido} filtrar={setFiltro} pessoa={pessoa} />
+              {seletor}
+            </div>
+            <div className="lt-rola">{osGrupos}</div>
+          </>
+        ) : (
+          <div className="lt-rola">
+            <Vazio pequeno>nada ainda</Vazio>
+          </div>
+        )}
+      </div>
+    );
   return (
-    <Secao id={id} titulo="Linha do tempo" resumo={resumo} aberta={aberta} alternar={alternar} extra={extra}>
+    <Secao id={id} titulo="Linha do tempo" resumo={resumo} aberta={aberta} alternar={alternar} extra={aberta && itens.length ? seletor : undefined}>
       {itens.length ? (
         <div className="lt" data-agrupar={por}>
           <FaixaDeQuemMexeu itens={itens} filtro={filtroValido} filtrar={setFiltro} pessoa={pessoa} />
-          <div className="lt-grupos">
-            {grupos.map((g) => {
-              const k = `${por}|${g.id}`;
-              const aberto = abertos[k] ?? g.abertoDeInicio;
-              return <GrupoDoTempo key={k} g={g} atual={g.id === atual} aberto={aberto} alternar={() => setAbertos((a) => ({ ...a, [k]: !aberto }))} pessoa={pessoa} ultimo={filtroValido ? undefined : ultimo} />;
-            })}
-          </div>
+          {osGrupos}
         </div>
       ) : (
         <Vazio pequeno>nada ainda</Vazio>
       )}
     </Secao>
+  );
+}
+
+/**
+ * A linha do tempo no pé do card aberto (#441): o rótulo, que abre e fecha a caixa dela, e, recolhida, a última ação ao
+ * lado (quem, quando e o que, como na lista). Quando o que fez não cabe numa linha ao lado (e sempre no celular), fica só
+ * a bolinha da pessoa e o que fez, numa linha, cortado no fim com reticências e inteiro no title: a única exceção à regra
+ * de nada cortar, só aqui.
+ */
+export function TempoNoPe({ id, itens, aberta, alternar, pessoa }: { id: string; itens: readonly ItemDoTempoComAcoes[]; aberta: boolean; alternar: () => void; pessoa: (nome: string) => PessoaDoCard }) {
+  const caixa = useRef<HTMLDivElement>(null);
+  const celular = useTelaDeCelular();
+  const [compacta, setCompacta] = useState(celular);
+  const ultimo = itens[0];
+  useLayoutEffect(() => {
+    const el = caixa.current;
+    if (!el) return;
+    const medir = () => {
+      const t = el.querySelector<HTMLElement>('.cu-resumo .cu-tempo-texto');
+      const r = el.querySelector<HTMLElement>('.cu-resumo');
+      if (r && t) r.title = t.textContent ?? '';
+      if (!t || celular) return setCompacta(!!t && celular);
+      // o teste: o que fez, numa linha só, no lugar da lista (quem e quando à esquerda), cabe?
+      el.classList.remove('compacta');
+      el.classList.add('medindo');
+      const cabe = t.scrollWidth <= t.clientWidth + 1;
+      el.classList.remove('medindo');
+      el.classList.toggle('compacta', !cabe);
+      setCompacta(!cabe);
+    };
+    medir();
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(medir) : null;
+    ro?.observe(el);
+    return () => ro?.disconnect();
+  }, [celular, aberta, ultimo]);
+  return (
+    <div className={`cu-rotulo cu-pe-tempo${compacta ? ' compacta' : ''}`} ref={caixa}>
+      <h3>
+        <button type="button" id={`cu-rotulo-${id}`} aria-expanded={aberta} aria-controls={`cu-corpo-${id}`} onClick={alternar}>
+          Linha do tempo
+          <Icone nome="baixo" tam={13} traco={2} />
+        </button>
+      </h3>
+      {!aberta && (
+        <button type="button" className="cu-resumo" tabIndex={-1} onClick={alternar}>
+          {ultimo ? <ItemDoTempo i={{ ...ultimo, acoes: undefined }} pessoa={pessoa} ultimo /> : 'nada ainda'}
+        </button>
+      )}
+    </div>
   );
 }

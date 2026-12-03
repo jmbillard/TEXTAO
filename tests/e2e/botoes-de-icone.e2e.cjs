@@ -167,12 +167,12 @@ async function naAgenda(navegador, amb, estilo, modo, celular, conferir) {
     const comProducao = p.locator('.secao-trello .sanfona [data-card="agdhoje2"] .card-semana-abrir');
     await comProducao.scrollIntoViewIfNeeded();
     await tocar(comProducao);
-    await p.locator('.card-aberto .cu-colunas').waitFor({ timeout: 8000 });
+    await p.locator('.card-aberto .cu-corpo-do-card').waitFor({ timeout: 8000 });
     await p.waitForTimeout(800);
     // #298: o balão da conversa, o ícone e o número, no computador e no celular
     await conferirBotao(p, '.card-aberto .cu-conversa', onde('o balão da conversa'), conferir, { celular, nome: `conversa-${sufixo}`, texto: '.cu-conversa-n', comTexto: true });
-    // o Trello do card completo, quando a Produção tem o card (no resumo de teste, pode não ter)
-    if (await p.locator('.card-aberto .cu-colunas .botao-do-trello').count()) await conferirBotao(p, '.card-aberto .cu-colunas .botao-do-trello', onde('o Trello do card completo'), conferir, { celular, nome: `trello-completo-${sufixo}` });
+    // o Trello do card completo, quando a Produção tem o card (no resumo de teste, pode não ter; #441: no card da Produção, o Trello vai no menu "…", conferido nas Produções e na Pauta)
+    if (await p.locator('.card-aberto :is(.cu-colunas, .cu-corpo-do-card) .botao-do-trello').count()) await conferirBotao(p, '.card-aberto :is(.cu-colunas, .cu-corpo-do-card) .botao-do-trello', onde('o Trello do card completo'), conferir, { celular, nome: `trello-completo-${sufixo}` });
     conferir(erros.length === 0, onde(`sem erro na página (${erros.join(' | ')})`));
   } finally {
     await ctx.close();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CHAVE_DAS_SECOES, comASecao, funcaoDaArea, funcaoNoCard, LADO, PRINCIPAL, recusaDasSecoesDoCard, secoesAbertas } from '../src/modelo/secoesDoCard';
+import { CHAVE_DAS_SECOES, comASecao, funcaoDaArea, funcaoNoCard, ORDEM, recusaDasSecoesDoCard, secoesAbertas } from '../src/modelo/secoesDoCard';
 
 /* O card aberto universal (#233): a função de quem olha (o papel) decide a ordem e o que abre; o card guarda, por pessoa,
    as seções que ela abriu ou fechou. */
@@ -26,21 +26,19 @@ describe('a função pelo papel', () => {
 });
 
 describe('a ordem das seções', () => {
-  it('o designer (#260): a Descrição no topo, Artes, Alterações e Caminhos na coluna larga; Anexos, Roteiro e Edição ao lado', () => {
-    expect(PRINCIPAL.designer).toEqual(['descricao', 'artes', 'alteracoes', 'caminhos']);
-    expect(LADO.designer).toEqual(['anexos', 'roteiro', 'edicao']);
+  it('#441: uma lista só, a Descrição no topo; o designer: Artes, Alterações, Edição, Caminhos, Anexos e Roteiro', () => {
+    expect(ORDEM.designer).toEqual(['descricao', 'artes', 'alteracoes', 'edicao', 'caminhos', 'anexos', 'roteiro']);
   });
-  it('o editor: a Descrição no topo, Edição, Caminhos e Roteiro na larga; Artes, Alterações e Anexos ao lado', () => {
-    expect(PRINCIPAL.editor).toEqual(['descricao', 'edicao', 'caminhos', 'roteiro']);
-    expect(LADO.editor).toEqual(['artes', 'alteracoes', 'anexos']);
+  it('o editor: Edição, Caminhos e Roteiro primeiro; Artes, Alterações e Anexos depois', () => {
+    expect(ORDEM.editor).toEqual(['descricao', 'edicao', 'caminhos', 'roteiro', 'artes', 'alteracoes', 'anexos']);
   });
 });
 
 describe('as seções abertas', () => {
   it('de início, as da função (os caminhos abertos também para o designer); a linha do tempo fechada', () => {
-    // a Descrição (#253), no topo, começa aberta (com texto, aparece inteira)
-    expect([...secoesAbertas({}, 'designer')].sort()).toEqual(['alteracoes', 'anexos', 'artes', 'caminhos', 'descricao']);
-    expect([...secoesAbertas({}, 'editor')].sort()).toEqual(['caminhos', 'descricao', 'edicao', 'roteiro']);
+    // a Descrição (#253), no topo, começa aberta (com texto, aparece inteira); #441: o roteiro começa ao lado
+    expect([...secoesAbertas({}, 'designer')].sort()).toEqual(['alteracoes', 'anexos', 'artes', 'caminhos', 'descricao', 'texto-ao-lado']);
+    expect([...secoesAbertas({}, 'editor')].sort()).toEqual(['caminhos', 'descricao', 'edicao', 'roteiro', 'texto-ao-lado']);
   });
   it('o que a pessoa abriu ou fechou vale por função, e as outras continuam como eram', () => {
     let pref: Record<string, unknown> = {};
@@ -53,8 +51,8 @@ describe('as seções abertas', () => {
     expect(secoesAbertas(pref, 'editor').has('tempo')).toBe(false);
   });
   it('o valor estragado vale como nenhum', () => {
-    expect([...secoesAbertas({ [CHAVE_DAS_SECOES]: 'x' }, 'editor')].sort()).toEqual(['caminhos', 'descricao', 'edicao', 'roteiro']);
-    expect([...secoesAbertas({ [CHAVE_DAS_SECOES]: { editor: { edicao: 'sim' } } }, 'editor')].sort()).toEqual(['caminhos', 'descricao', 'edicao', 'roteiro']);
+    expect([...secoesAbertas({ [CHAVE_DAS_SECOES]: 'x' }, 'editor')].sort()).toEqual(['caminhos', 'descricao', 'edicao', 'roteiro', 'texto-ao-lado']);
+    expect([...secoesAbertas({ [CHAVE_DAS_SECOES]: { editor: { edicao: 'sim' } } }, 'editor')].sort()).toEqual(['caminhos', 'descricao', 'edicao', 'roteiro', 'texto-ao-lado']);
   });
 });
 
