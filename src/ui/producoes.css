@@ -517,8 +517,7 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 .pa-titulo-icone { display: none; }
 .pa-titulo-icone svg { display: block; }
 .pa-titulo-cx .pa-titulo-icone { justify-content: center; width: 100%; }
-.pa-titulo-icone .fogo { color: var(--tinta3); }
-.pa-titulo-icone .fogo .chama { animation: none; }
+.pa-titulo-icone :is(.fogo, .ia) { color: var(--tinta3); filter: none; }
 /* sem espaço para os nomes, o título das colunas vira só o ícone (o nome fica no title) */
 @container pa-titulos (max-width: 240px) {
   .pa-titulo-cx .pa-titulo-texto, .pa-titulo-ia .pa-titulo-texto { display: none; }

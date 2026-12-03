@@ -144,6 +144,9 @@ export function Icone({ nome, tam = 16, traco = 1.9, style }: { nome: NomeIcone;
   );
 }
 
+/** O brilho (a estrela grande e a pequena): também o uso de IA no nível 2 (`IconeDaIa`, #443). */
+export const BRILHO = D.brilho;
+
 /** Ícone dentro do quadradinho neutro, como nos menus. */
 export function Selo({ nome }: { nome: NomeIcone }) {
   return (
