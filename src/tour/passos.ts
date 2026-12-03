@@ -91,3 +91,11 @@ export const pular = (t: Tour): Tour => (t.fase === 'fora' ? t : { fase: 'fora',
 
 /** A despedida acabou: o tour sai. Só do fim; nos passos, sair é pular. */
 export const terminar = (t: Tour): Tour => (t.fase === 'fim' ? { fase: 'fora', como: 'terminou' } : t);
+
+/* ---------- andar sem ação (#434): o tour de cada tela (telas.ts), com o Próximo, as setas e o Terminar ---------- */
+
+/** O próximo passo de um tour de `total` passos; do último, o tour termina. Fora dos passos, nada muda. */
+export const proximo = (t: Tour, total: number): Tour => (t.fase !== 'passo' ? t : t.i + 1 < total ? { fase: 'passo', i: t.i + 1 } : { fase: 'fora', como: 'terminou' });
+
+/** O passo anterior; no primeiro, fica. */
+export const anterior = (t: Tour): Tour => (t.fase === 'passo' && t.i > 0 ? { fase: 'passo', i: t.i - 1 } : t);

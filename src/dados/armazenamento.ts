@@ -1470,6 +1470,12 @@ export async function marcarTourVisto() {
   await pedir('/api/eu/tour', { method: 'POST', body: JSON.stringify({ tour: 'revisao' }) });
 }
 
+/** A pessoa viu o tour de uma tela (#434): o servidor guarda, e na demonstração ele não começa sozinho de novo. */
+export async function marcarTourDaTelaVisto(tela: string) {
+  if (armazenamento.tipo !== 'servidor') return;
+  await pedir('/api/eu/tour', { method: 'POST', body: JSON.stringify({ tela }) });
+}
+
 /** De onde veio quem usa: o Cloudflare Access, a senha da rede local (#213) ou o perfil local (só nos testes). */
 /** 'demo': uma das pessoas fictícias da instância de demonstração (#428) */
 export type Origem = 'acesso' | 'senha' | 'local' | 'demo';
@@ -1487,6 +1493,8 @@ export interface Conexao {
   semLogin?: boolean;
   /** Quando a pessoa viu o tour da revisão (null = ainda não viu). Só com servidor e login. */
   tourRevisao?: string | null;
+  /** As telas cujo tour a pessoa já viu (#434). Só com servidor e login. */
+  toursDasTelas?: string[];
   /** As áreas de trabalho da pessoa (#101) e a de entrada (a última usada). Sem servidor, só a Designer. */
   areas?: Area[];
   area?: Area;
@@ -1506,7 +1514,7 @@ export async function conectar(perfil: Pessoa | null): Promise<Conexao> {
     const r = await fetch('/api/eu', { credentials: 'same-origin', headers: cabecalhos, signal: controle.signal });
     clearTimeout(prazo);
     if (!r.ok || !(r.headers.get('content-type') ?? '').includes('json')) throw new Error('sem servidor');
-    const d = (await r.json()) as { email: string | null; nome?: string; origem?: Origem; perfilLocal?: boolean; entrar?: boolean; trello?: boolean; filmes?: boolean; tour?: { revisao: string | null }; pracas?: unknown[]; admin?: boolean; coordenacao?: boolean; novidades?: number; areas?: unknown[]; area?: unknown; preferencias?: Record<string, unknown>; papel?: { id: string; nome: string }; permissoes?: unknown[]; minhasPracas?: unknown[] | null; papeisParaVer?: PapelParaVer[] };
+    const d = (await r.json()) as { email: string | null; nome?: string; origem?: Origem; perfilLocal?: boolean; entrar?: boolean; trello?: boolean; filmes?: boolean; tour?: { revisao: string | null }; toursDasTelas?: unknown[]; pracas?: unknown[]; admin?: boolean; coordenacao?: boolean; novidades?: number; areas?: unknown[]; area?: unknown; preferencias?: Record<string, unknown>; papel?: { id: string; nome: string }; permissoes?: unknown[]; minhasPracas?: unknown[] | null; papeisParaVer?: PapelParaVer[] };
     const demo = registrarDemonstracao((d as { demo?: unknown }).demo);
     if (d.email) {
       armazenamento = doServidor;
@@ -1533,7 +1541,7 @@ export async function conectar(perfil: Pessoa | null): Promise<Conexao> {
       areaLembrada = areaDeEntrada(d.area, minhasAreas);
       minhasPreferencias = d.preferencias && typeof d.preferencias === 'object' ? d.preferencias : {};
       avisarDasPreferencias();
-      return { eu: { email: d.email, nome: d.nome ?? d.email, origem: d.origem ?? 'acesso' }, pedePerfil: false, tourRevisao: d.tour?.revisao ?? null, areas: minhasAreas, area: areaLembrada };
+      return { eu: { email: d.email, nome: d.nome ?? d.email, origem: d.origem ?? 'acesso' }, pedePerfil: false, tourRevisao: d.tour?.revisao ?? null, toursDasTelas: Array.isArray(d.toursDasTelas) ? d.toursDasTelas.filter((t): t is string => typeof t === 'string') : [], areas: minhasAreas, area: areaLembrada };
     }
     armazenamento = doNavegador;
     if (demo) return { eu: null, pedePerfil: false, demo };

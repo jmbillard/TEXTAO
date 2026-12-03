@@ -56,6 +56,8 @@ export interface Sessao {
   semLogin?: boolean;
   /** Quando a pessoa viu o tour da revisão: null = ainda não viu (o convite aparece); sem servidor, não vem. */
   tourRevisao?: string | null;
+  /** As telas cujo tour a pessoa já viu (#434). */
+  toursDasTelas?: string[];
   /** As áreas de trabalho da pessoa (#101) e a de entrada (a última usada). Sem servidor, só a Designer. */
   areas: Area[];
   area: Area;
@@ -71,7 +73,7 @@ export interface Sessao {
 export async function iniciarSessao(): Promise<Sessao> {
   const perfil = local();
   const conexao = await conectar(perfil);
-  if (conexao.eu) return { identidade: conexao.eu, pedePerfil: false, tourRevisao: conexao.tourRevisao, areas: conexao.areas ?? ['designer'], area: conexao.area ?? 'designer', espera: !!conexao.espera };
+  if (conexao.eu) return { identidade: conexao.eu, pedePerfil: false, tourRevisao: conexao.tourRevisao, toursDasTelas: conexao.toursDasTelas, areas: conexao.areas ?? ['designer'], area: conexao.area ?? 'designer', espera: !!conexao.espera };
   if (conexao.demo) return { identidade: null, pedePerfil: false, demo: conexao.demo, areas: ['designer'], area: 'designer' };
   if (conexao.entrar) return { identidade: null, pedePerfil: false, entrar: true, areas: ['designer'], area: 'designer' };
   return { identidade: (await doAcesso()) ?? perfil, pedePerfil: conexao.pedePerfil, semLogin: conexao.semLogin, areas: ['designer'], area: 'designer' };

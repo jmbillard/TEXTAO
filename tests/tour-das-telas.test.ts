@@ -1,0 +1,160 @@
+/* O tour de cada tela (#434): o catálogo dos passos, quem recebe qual, os que cabem na tela e quando ele começa
+   sozinho. O desenho (o balão, o laço e a seta) é o do tour da revisão; aqui fica o que não tem tela. */
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { anterior, proximo, type Tour } from '../src/tour/passos';
+import { MAXIMO_DE_PASSOS, TELAS_DO_TOUR, TOURS_DAS_TELAS, comecaSozinho, passosDaTela, passosNaTela, telaDoTourDe, type TelaDoTour } from '../src/tour/telas';
+import { PAPEIS_INICIAIS, permissoesDoPapel, type Permissao } from '../src/modelo/papeis';
+
+/** O que a pessoa de um papel de fábrica pode (as 13 da demonstração têm estes papéis). */
+const podeNoPapel = (papel: string) => {
+  const permissoes = permissoesDoPapel(papel, PAPEIS_INICIAIS);
+  return (p: Permissao) => permissoes.includes(p);
+};
+const idsDe = (tela: TelaDoTour, papel: string, demo = true) => passosDaTela(tela, { pode: podeNoPapel(papel), demo }).map((p) => p.id);
+
+describe('o catálogo dos tours das telas', () => {
+  it('cobre as telas da demonstração', () => {
+    expect([...TELAS_DO_TOUR].sort()).toEqual(['card', 'configuracao', 'escrita', 'fila', 'filmes', 'hoje', 'montar', 'pauta', 'producoes', 'revisao', 'roteiros']);
+  });
+
+  it('cada tela tem pelo menos 3 passos, com ids únicos, a anotação, a frase curta e a âncora', () => {
+    for (const tela of TELAS_DO_TOUR) {
+      const passos = TOURS_DAS_TELAS[tela].passos;
+      expect(passos.length, tela).toBeGreaterThanOrEqual(3);
+      expect(new Set(passos.map((p) => p.id)).size, tela).toBe(passos.length);
+      for (const p of passos) {
+        expect(p.etapa.trim(), `${tela}/${p.id}`).not.toBe('');
+        expect(p.texto.length, `${tela}/${p.id}: ${p.texto}`).toBeLessThanOrEqual(120);
+        expect(p.texto, `${tela}/${p.id}`).toMatch(/[.?]$/);
+        expect(p.ancora.trim(), `${tela}/${p.id}`).not.toBe('');
+      }
+    }
+  });
+
+  it('nenhum texto fala de conector nem usa as palavras que o glossário evita', () => {
+    const textos = TELAS_DO_TOUR.flatMap((t) => TOURS_DAS_TELAS[t].passos.map((p) => `${p.etapa} ${p.texto}`)).join('\n');
+    expect(textos).not.toMatch(/trello|teable|n8n|tutorial|onboarding|\bdemo\b/i);
+  });
+
+  it('a âncora de cada passo existe no código: a classe e o valor do atributo aparecem em src/', () => {
+    const arquivos = (pasta: string): string[] => readdirSync(pasta, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? (e.name === 'tour' ? [] : arquivos(join(pasta, e.name))) : /\.(tsx?|css)$/.test(e.name) ? [join(pasta, e.name)] : []));
+    const fonte = arquivos(join(__dirname, '..', 'src')).map((a) => readFileSync(a, 'utf8')).join('\n');
+    const faltam: string[] = [];
+    for (const tela of TELAS_DO_TOUR)
+      for (const p of TOURS_DAS_TELAS[tela].passos) {
+        const classes = [...p.ancora.matchAll(/\.([a-zA-Z][\w-]*)/g)].map((m) => m[1]);
+        const valores = [...p.ancora.matchAll(/\[[\w-]+[~^$*]?="([^"]+)"\]/g)].map((m) => m[1]);
+        const atributos = [...p.ancora.matchAll(/\[([\w-]+)/g)].map((m) => m[1]);
+        expect(classes.length + atributos.length, `${tela}/${p.id}: a âncora aponta por classe ou atributo`).toBeGreaterThan(0);
+        for (const c of classes) if (!new RegExp(`(^|[^\\w-])${c}($|[^\\w-])`).test(fonte)) faltam.push(`${tela}/${p.id}: .${c}`);
+        for (const v of valores) if (!new RegExp(`['"\`]${v}['"\`]`).test(fonte)) faltam.push(`${tela}/${p.id}: "${v}"`);
+        for (const a of atributos) if (!fonte.includes(a)) faltam.push(`${tela}/${p.id}: [${a}]`);
+      }
+    expect(faltam).toEqual([]);
+  });
+});
+
+describe('o tour segue o papel', () => {
+  it('na folha de escrita, a coordenadora recebe o passo de aprovar e o designer não', () => {
+    // a Helena Sarmento (Coordenador de promo) e o Téo Arantes (Designer), da demonstração
+    expect(idsDe('escrita', 'coordenador-de-promo')).toContain('aprovar');
+    expect(idsDe('escrita', 'designer')).not.toContain('aprovar');
+    expect(idsDe('escrita', 'redator')).not.toContain('aprovar');
+  });
+
+  it('no Hoje, só quem aprova recebe o "Para aprovar"', () => {
+    expect(idsDe('hoje', 'coordenador-de-promo')).toContain('aprovar');
+    expect(idsDe('hoje', 'designer')).not.toContain('aprovar');
+  });
+
+  it('na Pauta, só quem monta a pauta recebe o arrastar e o Montar', () => {
+    expect(idsDe('pauta', 'produtor-edicao')).toEqual(expect.arrayContaining(['escalar', 'montar']));
+    expect(idsDe('pauta', 'editor')).not.toContain('escalar');
+    expect(idsDe('pauta', 'editor')).not.toContain('montar');
+  });
+
+  it('nas Produções, só quem pega card recebe o passo de pegar', () => {
+    expect(idsDe('producoes', 'designer')).toContain('pegar');
+    expect(idsDe('producoes', 'editor')).not.toContain('pegar');
+  });
+
+  it('o passo do recomeçar só existe na demonstração', () => {
+    expect(idsDe('configuracao', 'admin', true)).toContain('recomecar');
+    expect(idsDe('configuracao', 'admin', false)).not.toContain('recomecar');
+  });
+});
+
+describe('os passos que cabem na tela', () => {
+  const passos = passosDaTela('hoje', { pode: () => true, demo: true });
+  it('o passo sem a âncora na tela sai, e a ordem fica', () => {
+    const so = new Set(['dia', 'escrevendo', 'caminhos']);
+    expect(passosNaTela(passos, (p) => so.has(p.id)).map((p) => p.id)).toEqual(['dia', 'escrevendo', 'caminhos']);
+  });
+  it('são no máximo 6: os primeiros e o último', () => {
+    expect(passos.length).toBeGreaterThan(MAXIMO_DE_PASSOS);
+    const cabem = passosNaTela(passos, () => true);
+    expect(cabem).toHaveLength(6);
+    expect(cabem.map((p) => p.id)).toEqual([...passos.slice(0, 5).map((p) => p.id), passos.at(-1)!.id]);
+  });
+});
+
+describe('andar pelos passos (o mesmo `Tour` do tour da revisão)', () => {
+  const em = (i: number): Tour => ({ fase: 'passo', i });
+  it('o próximo avança e, do último, termina', () => {
+    expect(proximo(em(0), 3)).toEqual(em(1));
+    expect(proximo(em(2), 3)).toEqual({ fase: 'fora', como: 'terminou' });
+  });
+  it('o anterior volta e, no primeiro, fica', () => {
+    expect(anterior(em(2))).toEqual(em(1));
+    expect(anterior(em(0))).toEqual(em(0));
+  });
+  it('fora dos passos, nada muda', () => {
+    const fora: Tour = { fase: 'fora', como: 'pulou' };
+    expect(proximo(fora, 3)).toEqual(fora);
+    expect(anterior(fora)).toEqual(fora);
+  });
+});
+
+describe('qual é o tour da tela em que a pessoa está', () => {
+  it('cada tela da demonstração tem o seu', () => {
+    expect(telaDoTourDe({ t: 'hoje' })).toBe('hoje');
+    expect(telaDoTourDe({ t: 'biblioteca' })).toBe('fila');
+    expect(telaDoTourDe({ t: 'editor', id: 'abc' })).toBe('revisao');
+    expect(telaDoTourDe({ t: 'roteiros' })).toBe('roteiros');
+    expect(telaDoTourDe({ t: 'area', area: 'redator' })).toBe('roteiros');
+    expect(telaDoTourDe({ t: 'roteiros', id: 'abc' })).toBe('escrita');
+    expect(telaDoTourDe({ t: 'producoes' })).toBe('producoes');
+    expect(telaDoTourDe({ t: 'producoes' }, { cardAberto: true })).toBe('card');
+    expect(telaDoTourDe({ t: 'pauta' })).toBe('pauta');
+    expect(telaDoTourDe({ t: 'montar' })).toBe('montar');
+    expect(telaDoTourDe({ t: 'filmes' })).toBe('filmes');
+    expect(telaDoTourDe({ t: 'configuracao' })).toBe('configuracao');
+  });
+  it('o exemplo do tour da revisão, o envio em leitura e as telas de fora não têm', () => {
+    expect(telaDoTourDe({ t: 'editor', id: 'tour-revisao-exemplo' })).toBeNull();
+    expect(telaDoTourDe({ t: 'roteiros', id: 'abc', envio: true })).toBeNull();
+    expect(telaDoTourDe({ t: 'area', area: 'redator', roteiro: 'abc' })).toBeNull();
+    expect(telaDoTourDe({ t: 'area', area: 'editor' })).toBeNull();
+    expect(telaDoTourDe({ t: 'campanhas' })).toBeNull();
+    expect(telaDoTourDe({ t: 'comparar', id: 'abc' })).toBeNull();
+  });
+});
+
+describe('quando o tour da tela começa sozinho', () => {
+  it('na demonstração, na primeira visita da pessoa à tela', () => {
+    expect(comecaSozinho('hoje', { demo: true, vistos: [] })).toBe(true);
+    expect(comecaSozinho('pauta', { demo: true, vistos: ['hoje'] })).toBe(true);
+  });
+  it('visto (ou pulado), não volta sozinho', () => {
+    expect(comecaSozinho('hoje', { demo: true, vistos: ['hoje'] })).toBe(false);
+  });
+  it('no PROMeiro de verdade, nunca começa sozinho', () => {
+    expect(comecaSozinho('hoje', { demo: false, vistos: [] })).toBe(false);
+  });
+  it('sem tela, ou com o tour da revisão na frente, não começa', () => {
+    expect(comecaSozinho(null, { demo: true, vistos: [] })).toBe(false);
+    expect(comecaSozinho('fila', { demo: true, vistos: [], ocupado: true })).toBe(false);
+  });
+});

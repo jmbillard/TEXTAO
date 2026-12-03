@@ -1,11 +1,27 @@
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { ETIQUETAS } from '../modelo/tipos';
 import { ATALHO_DAS_ARTES, ATALHO_DE_COMENTAR, atalho } from './util';
+import { TourDestaTela } from '../tour/useTourDasTelas';
 
-type Tela = 'fila' | 'revisao' | 'escrita' | 'leitura' | 'cadastros' | 'comparar' | 'filmes' | 'configuracao' | 'pauta' | 'montar' | 'producoes';
+type Tela = 'hoje' | 'roteiros' | 'fila' | 'revisao' | 'escrita' | 'leitura' | 'cadastros' | 'comparar' | 'filmes' | 'configuracao' | 'pauta' | 'montar' | 'producoes';
 type Linha = [tecla: string, oque: string];
 
 const LINHAS: Record<Tela, { titulo: string; linhas: Linha[] }> = {
+  // o Hoje e a lista dos Roteiros (#434): o "?" delas reabre o tour da tela
+  hoje: {
+    titulo: 'Hoje',
+    linhas: [
+      ['/', 'Abre a busca (Esc limpa e fecha)'],
+      ['Esc', 'Fecha menus e balões'],
+    ],
+  },
+  roteiros: {
+    titulo: 'Roteiros',
+    linhas: [
+      ['/', 'Abre a busca (Esc limpa e fecha)'],
+      ['Esc', 'Fecha menus e balões'],
+    ],
+  },
   fila: {
     titulo: 'Fila',
     linhas: [
@@ -110,9 +126,11 @@ const LINHAS: Record<Tela, { titulo: string; linhas: Linha[] }> = {
   },
 };
 
-/** "?" mostra os atalhos da tela onde a pessoa está e, embaixo, "Fazer o tour" (o tour da revisão de novo). */
+/** "?" mostra os atalhos da tela onde a pessoa está e, embaixo, o "Tour desta tela" (#434: o tour da tela, quando ela
+    tem, pelo contexto `TourDestaTela`) e o "Fazer o tour" (o tour da revisão de novo). */
 export function Atalhos({ tela, fazerTour, comenta = true }: { tela: Tela; fazerTour?: () => void; /** sem ele, a linha do comentar sai */ comenta?: boolean }) {
   const [aberto, setAberto] = useState(false);
+  const tourDestaTela = useContext(TourDestaTela);
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
       if (e.key === 'Escape') return setAberto(false);
@@ -155,18 +173,33 @@ export function Atalhos({ tela, fazerTour, comenta = true }: { tela: Tela; fazer
                 <dd>Mostra ou esconde este cartão</dd>
               </div>
             </dl>
-            {fazerTour && (
+            {(fazerTour || tourDestaTela) && (
               <div className="atalhos-pe">
-                <button
-                  type="button"
-                  className="botao-texto"
-                  onClick={() => {
-                    setAberto(false);
-                    fazerTour();
-                  }}
-                >
-                  Fazer o tour
-                </button>
+                {tourDestaTela && (
+                  <button
+                    type="button"
+                    className="botao-texto"
+                    data-tour="desta-tela"
+                    onClick={() => {
+                      setAberto(false);
+                      tourDestaTela();
+                    }}
+                  >
+                    Tour desta tela
+                  </button>
+                )}
+                {fazerTour && (
+                  <button
+                    type="button"
+                    className="botao-texto"
+                    onClick={() => {
+                      setAberto(false);
+                      fazerTour();
+                    }}
+                  >
+                    Fazer o tour
+                  </button>
+                )}
               </div>
             )}
           </div>

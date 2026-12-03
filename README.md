@@ -733,6 +733,11 @@ anônimas ou dois navegadores. **Trocar de pessoa** fica no menu do perfil, sem 
 acesso pela rede local (o cookie `HttpOnly`, 12 horas, na memória, com o limite de tentativas na senha). Nada disso
 existe sem `DEMO=1`: as rotas `/api/demo/*` respondem 404.
 
+**O tour de cada tela (#434).** Para quem assiste se virar sozinho, cada tela tem um tour curto (de 3 a 6 passos, com
+o que a pessoa escolhida vê e pode fazer), que começa sozinho na primeira visita de cada pessoa a cada tela. Dá para
+pular (Esc), ele não volta sozinho, e o "?" do canto o reabre ("Tour desta tela"). O que cada pessoa já viu fica no
+banco da demonstração: o recomeçar zera. No PROMeiro de verdade, o tour não começa sozinho: fica só no "?".
+
 **Recomeçar.** Em Configuração › Sistema › Demonstração, só para o administrador (o Bento Aguiar): apaga o que foi
 feito e põe os dados de partida de novo, com as datas contadas a partir de hoje. Leva alguns segundos, e quem está
 dentro continua dentro. Reiniciar o container **não** recomeça: a demonstração segue de onde parou. Como as datas são

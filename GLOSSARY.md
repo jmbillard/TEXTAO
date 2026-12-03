@@ -445,6 +445,15 @@ cada um só segue quando a pessoa faz a ação dele. O convite aparece na primei
 "Agora não" fica guardado no servidor, por pessoa, e o convite não volta.
 _Evitar_: tutorial, onboarding
 
+**Tour da tela**:
+O passeio curto de uma tela (#434), de 3 a 6 passos: cada passo aponta para um elemento de verdade da tela, com uma
+frase, e pode pedir uma ação, mas não segura a tela (diferente do **tour da revisão**, que só segue com a ação e tem o
+roteiro de exemplo). Tem o seu cada uma destas: Hoje, Roteiros, a folha de escrita, a Fila, a revisão, as Produções,
+o card aberto, a Pauta, o Montar a pauta, os Filmes e a Configuração. Segue o papel: a pessoa só recebe os passos do
+que vê e pode fazer. O "?" da tela reabre. Só na **demonstração** ele começa sozinho, na primeira visita de cada
+pessoa a cada tela; visto ou pulado, fica guardado no servidor, por pessoa e por tela, e o recomeçar zera.
+_Evitar_: tutorial, onboarding, ajuda
+
 **Roteiro de exemplo**:
 O roteiro fictício e fixo do tour da revisão. Vive só na memória do navegador de quem faz o tour: não é gravado, não
 aparece na fila de mais ninguém e nunca vai ao Trello. O id tem o prefixo reservado `tour-`, que o servidor recusa ao
@@ -720,6 +729,7 @@ _Evitar_: tabela designers (como fonte), cadastro do Teable
 **Demonstração**:
 A instância do PROMeiro sem nenhum conector, com dados fictícios, um **recomeçar** na Configuração e a marca
 "demonstração" na tela. Nunca usa conectores falsos (ADR 0013). Não é o **roteiro de exemplo** do tour.
+Nela, o **tour da tela** começa sozinho na primeira visita de cada pessoa a cada tela (#434).
 _Evitar_: demo, ambiente de teste, sandbox, conector falso
 
 **Administrador**:

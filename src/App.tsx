@@ -39,6 +39,7 @@ import { CaixinhaDoApagar } from './ui/apagarDoCard';
 import { aplicarCursorNoMouse, DesenhosDeCursor, meuCursor } from './ui/cursores';
 import { corDe } from './dados/colaboracao';
 import { TourDaRevisao } from './tour/TourDaRevisao';
+import { TourDestaTela, useTourDasTelas } from './tour/useTourDasTelas';
 import { ProtecaoDaTela } from './ui/ProtecaoDaTela';
 import { passoAtual, pular, recomecar, tourNaEntrada, type Tour } from './tour/passos';
 import { ehCelular } from './ui/util';
@@ -222,6 +223,8 @@ export function App() {
   const [lendo, setLendo] = useState<{ nome: string; detalhe: string } | null>(null);
   // o tour da revisão: o convite aparece na primeira entrada de quem ainda não viu (guardado no servidor, por pessoa)
   const [tour, setTour] = useState<Tour | null>(null);
+  // o tour de cada tela (#434): as telas que a pessoa já viu, como o servidor disse na entrada
+  const [toursVistos, setToursVistos] = useState<string[] | undefined>(undefined);
   // no celular, o tour não aparece (nem pelo "Fazer o tour") e não conta como visto. Decidido pela largura da tela na
   // entrada, e não a cada mudança: girar o aparelho no meio do tour não o derruba nem o faz surgir
   const [noCelular] = useState(ehCelular);
@@ -249,6 +252,7 @@ export function App() {
       // #266: o convite só para quem revisa a arte na Fila (a equipe da arte: revisar e as Produções); a Produtora da
       // edição, o Editor e o Redator não o veem
       setTour(tourNaEntrada(s.tourRevisao, noCelular, pode('revisar') && pode('producoes')));
+      setToursVistos(s.toursDasTelas);
     });
   }, [noCelular]);
   const mudarTour = useCallback((t: Tour) => {
@@ -453,6 +457,13 @@ export function App() {
   useEffect(() => {
     if (noEditorDoExemplo && (!tour || tour.fase === 'fora')) ir({ t: 'biblioteca' });
   }, [noEditorDoExemplo, tour, ir]);
+  // o tour de cada tela (#434): começa sozinho só na demonstração, e o "?" o reabre; nunca por cima do tour da revisão
+  const tourDaRevisaoAberto = !!ondeEsta && !!tour && tour.fase !== 'fora';
+  const sairDoTourDaRevisao = useCallback(() => {
+    const t = tourAgora.current;
+    if (t && t.fase !== 'fora') mudarTour(pular(t));
+  }, [mudarTour]);
+  const { tourDaTela, abrir: abrirTourDaTela } = useTourDasTelas({ tela, pronto: pronto && !!identidade && !espera, vistosNaEntrada: toursVistos, ocupado: tourDaRevisaoAberto, desocupar: sairDoTourDaRevisao, papel: vistoNoSeletor?.id ?? '' });
   /** Revisar no exemplo, durante o tour: o editor do exemplo abre. */
   const abrirExemplo = useCallback(() => ir({ t: 'editor', id: ID_DO_EXEMPLO }), [ir]);
   /** Enviado o exemplo, durante o tour: a fila volta e, com a agenda já na tela, o card dele entra nela (a vaga abre). */
@@ -777,6 +788,7 @@ export function App() {
 
   return (
     <ProvedorDaBuscaDaTela>
+      <TourDestaTela.Provider value={abrirTourDaTela}>
       {/* #266: um dado inesperado derruba só a tela, não o app inteiro: a barra do topo e o aviso ficam no lugar */}
       <ProtecaoDaTela key={vistoNoSeletor?.id ?? 'eu'} chave={hashDaTela(tela)} topo={topoDaTela()}>
       {tela.t === 'hoje' && <Hoje topo={topoDoHoje()} volta={volta} irParaAFila={() => irParaArea('designer')} roteiros={roteirosDoHoje} montar={montarNoDia} irAoQuePrecisa={irAoQuePrecisa} />}
@@ -826,6 +838,10 @@ export function App() {
       {tela.t === 'editor' && <TelaEditor key={tela.id} topo={topoDaRevisao()} id={tela.id} voltar={() => voltarDaLeitura({ t: 'biblioteca' })} rotuloDoVoltar={origemNaTela ? rotuloDaLeitura : 'Fila'} abrir={(id) => ir({ t: 'editor', id })} comparar={(id) => ir({ t: 'comparar', id })} avisar={avisar} pessoa={pessoa} cadastrarAtracao={temCadastros() ? (claquete, nova) => ir({ t: 'configuracao', pagina: 'atracoes', atracaoNova: { claquete, ...nova } }) : undefined} buscarNaFila={buscarNaFila} abrirNaEscrita={levarAEscrita} />}
       {tela.t === 'comparar' && <Comparar key={tela.id} id={tela.id} voltar={() => ir({ t: 'biblioteca' })} revisar={(id) => ir({ t: 'editor', id })} avisar={avisar} buscar={buscarNaFila} />}
       {ondeEsta && tour && tour.fase !== 'fora' && <TourDaRevisao tour={tour} mudar={mudarTour} trazerExemplo={trazerExemplo} abrirExemplo={abrirExemplo} levarAoTrello={levarAoTrello} />}
+      {tourDaTela}
+      {/* #434: o Hoje e a lista dos Roteiros têm o "?" para reabrir o tour da tela */}
+      {tela.t === 'hoje' && <Atalhos tela="hoje" />}
+      {((tela.t === 'roteiros' && !tela.id) || (tela.t === 'area' && tela.area === 'redator' && !tela.roteiro)) && <Atalhos tela="roteiros" />}
       {/* #266: as Produções têm o painel de atalhos delas */}
       {tela.t === 'producoes' && <Atalhos tela="producoes" />}
       {tela.t !== 'hoje' && tela.t !== 'area' && tela.t !== 'producoes' && tela.t !== 'campanhas' && tela.t !== 'roteiros' && <Atalhos tela={tela.t === 'biblioteca' ? 'fila' : tela.t === 'editor' ? 'revisao' : tela.t} fazerTour={noCelular ? undefined : refazerTour} />}
@@ -835,6 +851,7 @@ export function App() {
       {tela.t === 'pauta' && <Pauta semana={tela.semana} dia={tela.dia} volta={volta ?? undefined} irPara={(e) => ir({ t: 'pauta', ...e })} voltar={() => ir({ t: 'biblioteca' })} montar={montarAPauta} topo={topoDaDesigner('pauta')} />}
       {tela.t === 'cadastros' && <Cadastros topo={topoComum()} aba={tela.aba} mudarAba={(aba) => ir({ t: 'cadastros', aba })} avisar={avisar} />}
       </ProtecaoDaTela>
+      </TourDestaTela.Provider>
 
       <DesenhosDeCursor />
       {soltando && <AvisoDeSoltar texto="Quantos roteiros quiser: .docx, .rtf ou .pdf" />}
