@@ -1081,8 +1081,8 @@ describe('a tela de produções: a ordem das praças, lembrada por pessoa', () =
   });
 });
 
-/* As colunas compactas (#412): a pessoa alterna cada coluna do Kanban entre grande e compacta, e o estado vale para todas
-   as praças; fica nas preferências dela, com a chave `producoes.compactas` (a lista das colunas compactas). */
+/* As colunas compactas (#412): a chave antiga, que a tela de agora só lê (vira os tamanhos do #440); o servidor ainda a
+   aceita, da aba aberta antes da troca. */
 describe('a tela de produções: as colunas compactas, lembradas por pessoa', () => {
   const CHAVE = 'producoes.compactas';
   type Servidor = Awaited<ReturnType<typeof comServidor>>;
@@ -1104,6 +1104,33 @@ describe('a tela de produções: as colunas compactas, lembradas por pessoa', ()
       const r = await guardar(s, 'ana', { [CHAVE]: valor });
       expect(r.status).toBe(400);
       expect((await r.json()).erro).toBe('Colunas compactas inválidas: mande a lista das colunas (entrada, produzindo, entregue).');
+    }
+    expect(await lembradas(s, 'ana')).not.toHaveProperty(CHAVE);
+  });
+});
+
+/* Os tamanhos dos cards (#440): o botão de cada coluna gira o tamanho (compacto, médio, completo), em todas as praças;
+   fica nas preferências da pessoa, com a chave `producoes.tamanhos` (o tamanho de cada coluna). */
+describe('a tela de produções: os tamanhos dos cards, lembrados por pessoa', () => {
+  const CHAVE = 'producoes.tamanhos';
+  type Servidor = Awaited<ReturnType<typeof comServidor>>;
+  const lembradas = async (s: Servidor, quem: 'ana' | 'chefe') => ((await (await s[quem]('/api/eu')).json()) as { preferencias: Record<string, unknown> }).preferencias;
+  const guardar = (s: Servidor, quem: 'ana' | 'chefe', corpo: unknown) => s[quem]('/api/eu/preferencias', { method: 'PUT', body: JSON.stringify(corpo) });
+
+  it('grava e lê os tamanhos de cada pessoa', async () => {
+    const s = await comServidor();
+    const tamanhos = { entrada: 'completo', produzindo: 'compacto', entregue: 'medio' };
+    expect((await guardar(s, 'ana', { [CHAVE]: tamanhos })).status).toBe(200);
+    expect(await lembradas(s, 'ana')).toMatchObject({ [CHAVE]: tamanhos });
+    expect(await lembradas(s, 'chefe')).not.toHaveProperty(CHAVE);
+  });
+
+  it('recusa o que não é o tamanho de cada coluna', async () => {
+    const s = await comServidor();
+    for (const valor of ['medio', null, ['medio'], { saida: 'medio' }, { entrada: 'grande' }]) {
+      const r = await guardar(s, 'ana', { [CHAVE]: valor });
+      expect(r.status).toBe(400);
+      expect((await r.json()).erro).toBe('Tamanhos dos cards inválidos: mande o tamanho (compacto, medio, completo) de cada coluna (entrada, produzindo, entregue).');
     }
     expect(await lembradas(s, 'ana')).not.toHaveProperty(CHAVE);
   });

@@ -265,29 +265,61 @@ export function abrirAPraca(abertas: readonly string[], praca: string, maximo = 
   return nova.slice(Math.max(0, nova.length - maximo));
 }
 
-/* ---------- as colunas grandes e compactas (#412) ---------- */
+/* ---------- os três tamanhos de card de cada coluna (#440; antes, grande e compacta, #412) ---------- */
 
-/** A chave das preferências da pessoa com as colunas do Kanban que ela deixou compactas (a lista; vazia, todas
-    grandes). O estado de cada coluna vale para todas as praças de uma vez. */
+/** Os tamanhos do card no Kanban, na ordem em que o botão da coluna gira: o compacto (o de uma linha: as bolinhas, o
+    título cortado no fim e a atração embaixo), o médio (o card sem a lista das artes: a conta e o prazo) e o completo
+    (com a lista das artes). */
+export const TAMANHOS_DO_CARD = ['compacto', 'medio', 'completo'] as const;
+export type TamanhoDoCard = (typeof TAMANHOS_DO_CARD)[number];
+export type TamanhosDasColunas = Readonly<Record<ColunaDoBloco, TamanhoDoCard>>;
+/** O nome do tamanho, para o botão dizer. */
+export const NOME_DO_TAMANHO: Record<TamanhoDoCard, string> = { compacto: 'compacto', medio: 'médio', completo: 'completo' };
+
+/** A chave das preferências da pessoa com o tamanho dos cards de cada coluna ({ entrada: 'medio', … }); vale para
+    todas as praças de uma vez. */
+export const CHAVE_DOS_TAMANHOS = 'producoes.tamanhos';
+/** Sem escolha, cada coluna no tamanho que tinha antes do botão: a Entrada no médio, a Produzindo no completo e a
+    Entregue no compacto. */
+export const TAMANHOS_DE_INICIO: TamanhosDasColunas = { entrada: 'medio', produzindo: 'completo', entregue: 'compacto' };
+
+/** A chave antiga (#412): a lista das colunas compactas. Só se lê, para virar os tamanhos de quem já tinha escolhido. */
 export const CHAVE_DAS_COMPACTAS = 'producoes.compactas';
-/** Sem escolha, a Entregue começa compacta; a Entrada e a Produzindo, grandes. */
-export const COMPACTAS_DE_INICIO: readonly ColunaDoBloco[] = ['entregue'];
 const ehListaDeColunas = (valor: unknown): valor is ColunaDoBloco[] =>
   Array.isArray(valor) && valor.every((k) => COLUNAS_DO_BLOCO.includes(k)) && new Set(valor).size === valor.length;
-const naOrdemDasColunas = (ks: readonly ColunaDoBloco[]) => COLUNAS_DO_BLOCO.filter((k) => ks.includes(k));
-
-/** A recusa das colunas compactas: '' quando vale (a lista das colunas, sem repetir, também vazia). */
+/** A recusa das colunas compactas: '' quando vale (a lista das colunas, sem repetir, também vazia). A aba aberta antes
+    da troca ainda pode mandar a chave antiga. */
 export const recusaDasCompactas = (valor: unknown): string => (ehListaDeColunas(valor) ? '' : 'Colunas compactas inválidas: mande a lista das colunas (entrada, produzindo, entregue).');
 
-/** As colunas compactas da pessoa, na ordem das colunas; sem escolha (ou com a lembrada que já não vale), as de início. */
-export const compactasDe = (preferencias: Record<string, unknown> | undefined): ColunaDoBloco[] => {
-  const lembradas = preferencias?.[CHAVE_DAS_COMPACTAS];
-  return naOrdemDasColunas(ehListaDeColunas(lembradas) ? lembradas : COMPACTAS_DE_INICIO);
+const ehTamanho = (valor: unknown): valor is TamanhoDoCard => TAMANHOS_DO_CARD.includes(valor as TamanhoDoCard);
+const ehTamanhos = (valor: unknown): valor is Partial<Record<ColunaDoBloco, TamanhoDoCard>> =>
+  !!valor && typeof valor === 'object' && !Array.isArray(valor) && Object.entries(valor).every(([k, t]) => COLUNAS_DO_BLOCO.includes(k as ColunaDoBloco) && ehTamanho(t));
+
+/** A recusa dos tamanhos: '' quando vale (o tamanho de cada coluna que diz; a que não diz fica no de início). */
+export const recusaDosTamanhos = (valor: unknown): string => (ehTamanhos(valor) ? '' : 'Tamanhos dos cards inválidos: mande o tamanho (compacto, medio, completo) de cada coluna (entrada, produzindo, entregue).');
+
+/** A escolha antiga (#412) nos tamanhos de agora: a compacta no compacto; a grande, o card que ela mostrava (a Entrada
+    e a Entregue sem a lista, no médio; a Produzindo com a lista, no completo). */
+const daEscolhaAntiga = (compactas: readonly ColunaDoBloco[]): TamanhosDasColunas => ({
+  entrada: compactas.includes('entrada') ? 'compacto' : 'medio',
+  produzindo: compactas.includes('produzindo') ? 'compacto' : 'completo',
+  entregue: compactas.includes('entregue') ? 'compacto' : 'medio',
+});
+
+/** Os tamanhos da pessoa: a escolha lembrada (a coluna que ela não diz, no de início); sem ela, a escolha antiga das
+    compactas (#412), convertida; sem nenhuma (ou com a lembrada que já não vale), os de início. */
+export const tamanhosDe = (preferencias: Record<string, unknown> | undefined): TamanhosDasColunas => {
+  const lembrados = preferencias?.[CHAVE_DOS_TAMANHOS];
+  if (ehTamanhos(lembrados)) return { ...TAMANHOS_DE_INICIO, ...lembrados };
+  const antigas = preferencias?.[CHAVE_DAS_COMPACTAS];
+  return ehListaDeColunas(antigas) ? daEscolhaAntiga(antigas) : TAMANHOS_DE_INICIO;
 };
 
-/** A coluna alternada entre grande e compacta: as compactas novas, na ordem das colunas. */
-export const alternarACompacta = (compactas: readonly ColunaDoBloco[], k: ColunaDoBloco): ColunaDoBloco[] =>
-  naOrdemDasColunas(compactas.includes(k) ? compactas.filter((x) => x !== k) : [...compactas, k]);
+/** O tamanho que vem depois, no giro do botão: compacto → médio → completo → compacto. */
+export const proximoTamanho = (t: TamanhoDoCard): TamanhoDoCard => TAMANHOS_DO_CARD[(TAMANHOS_DO_CARD.indexOf(t) + 1) % TAMANHOS_DO_CARD.length];
+
+/** A coluna girada para o próximo tamanho; as outras ficam. */
+export const girarOTamanho = (tamanhos: TamanhosDasColunas, k: ColunaDoBloco): TamanhosDasColunas => ({ ...tamanhos, [k]: proximoTamanho(tamanhos[k]) });
 
 /* ---------- a ordem das praças, arrastando (#159) ---------- */
 

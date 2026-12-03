@@ -293,8 +293,9 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 /* o card abre a Produção (#113) */
 .prod-card { cursor: pointer; }
 .prod-card:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
-/* a claquete quebra a linha onde precisar: nunca é cortada */
-.prod-claquete { font: 600 12.5px/1.3 var(--mono); letter-spacing: -0.01em; color: var(--tinta); overflow-wrap: anywhere; }
+/* a claquete quebra a linha onde precisar: nunca é cortada. #440: só quando não cabe (o break-word, e não o anywhere,
+   que baixa a largura mínima dela para uma letra e, onde a largura vem do conteúdo, quebrava o título curto à toa) */
+.prod-claquete { font: 600 12.5px/1.3 var(--mono); letter-spacing: -0.01em; color: var(--tinta); overflow-wrap: break-word; min-width: 0; }
 /* a folga do pincel do marca-texto (padding e margem de 4 px, em cada linha que quebra) fica dentro da claquete, como na
    trilha da revisão: nada passa da borda, também no card estreito (#210). O marca-texto vem dentro do grifo da
    prioridade (#247), que pode envolvê-lo: a folga vale com ele também (#307) */
@@ -820,9 +821,8 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 .prod-coluna .prod-card:not(.uma) .prod-quem { font-size: 12.5px; margin-top: 2px; gap: 2px 12px; }
 .prod-etiquetas-topo { display: flex; flex-wrap: wrap; gap: 4px; margin: -1px 0 3px; min-width: 0; }
 .prod-etiquetas-topo .etiqueta-do-card { white-space: normal; overflow-wrap: anywhere; }
-/* com a lista, a atração e o prazo na mesma linha */
-.prod-linha-atracao { align-items: baseline; flex-wrap: wrap; }
-.prod-linha-atracao > .prod-atracao { flex: 1 1 auto; min-width: 0; }
+/* #440: no card completo, o prazo embaixo da lista das artes, à direita (onde fica no médio) */
+.prod-linha-prazo { justify-content: flex-end; margin-top: 2px; }
 
 /* a lista das artes: num fundo tingido, até 5 e o "+N"; a feita, riscada à mão. No seu card, o --papel com o fio */
 .prod-lista-artes { display: flex; flex-direction: column; margin-top: 5px; padding: 7px 10px 7px 8px; border-radius: 8px; background: color-mix(in srgb, var(--neutro) 70%, var(--papel)); }
@@ -890,11 +890,12 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 /* #412: o título numa linha só, cortado no fim com reticências (o inteiro no title): no card de uma linha (a coluna
    compacta) e no Entregue, também com a coluna grande. Corta só de lado (#348): a perna das letras e o marca-texto ficam */
 .prod-claquete.numa-linha { min-width: 0; max-width: 100%; white-space: nowrap; overflow-wrap: normal; text-overflow: ellipsis; overflow: hidden; overflow: clip visible; }
-/* #412: expandir e contrair a coluna, no canto direito do topo dela (só o ícone, a peça `botao-icone pequeno`) */
-.prod-coluna:not(.fina) h3:has(.prod-compactar) { grid-template-columns: minmax(0, max-content) auto minmax(0, 1fr) auto; }
-.prod-compactar { grid-column: -2 / -1; grid-row: 1; justify-self: end; align-self: center; margin: -4px -2px -4px 0; letter-spacing: 0; }
-.prod-coluna:is([data-coluna='produzindo'], [data-coluna='entregue']) .prod-compactar { color: var(--tinta); }
-.prod-compactar:hover { background: color-mix(in srgb, var(--tinta) 8%, transparent); }
+/* #440: o tamanho dos cards da coluna (#412: antes, expandir e contrair), no canto direito do topo dela (só o ícone, a
+   peça `botao-icone pequeno`) */
+.prod-coluna:not(.fina) h3:has(.prod-tamanho) { grid-template-columns: minmax(0, max-content) auto minmax(0, 1fr) auto; }
+.prod-tamanho { grid-column: -2 / -1; grid-row: 1; justify-self: end; align-self: center; margin: -4px -2px -4px 0; letter-spacing: 0; }
+.prod-coluna:is([data-coluna='produzindo'], [data-coluna='entregue']) .prod-tamanho { color: var(--tinta); }
+.prod-tamanho:hover { background: color-mix(in srgb, var(--tinta) 8%, transparent); }
 
 /* as praças recolhidas, todas do mesmo tamanho; a sigla deitada corta no fim com reticências (o nome inteiro no title) */
 @media (min-width: 601px) {

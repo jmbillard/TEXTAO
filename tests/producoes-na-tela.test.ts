@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CHAVE_DAS_COMPACTAS, PRACAS_ABERTAS_NO_CELULAR, alternarACompacta, compactasDe, recusaDasCompactas, CHAVE_DO_FILTRO, COLUNAS_DO_BLOCO, blocoVazio, chaveDoDia, diaRecolhido, diasDaColuna, diasDe, lembrarODia, naFrente, naOrdemDaPilha, ordemComAsAbertas, recusaDosDias, abertasComOsMeus, abertasNoComeco, quantasCabem, abrirAPraca, diasDoEntregue, filtroDe, moverAPraca, naOrdem, nomeDoFiltro, ordemDe, recusaDoFiltro, soDaCampanha, type CardDaProducao } from '../src/modelo/producoesPorPraca.ts';
+import { CHAVE_DAS_COMPACTAS, CHAVE_DOS_TAMANHOS, PRACAS_ABERTAS_NO_CELULAR, TAMANHOS_DE_INICIO, girarOTamanho, proximoTamanho, recusaDasCompactas, recusaDosTamanhos, tamanhosDe, CHAVE_DO_FILTRO, COLUNAS_DO_BLOCO, blocoVazio, chaveDoDia, diaRecolhido, diasDaColuna, diasDe, lembrarODia, naFrente, naOrdemDaPilha, ordemComAsAbertas, recusaDosDias, abertasComOsMeus, abertasNoComeco, quantasCabem, abrirAPraca, diasDoEntregue, filtroDe, moverAPraca, naOrdem, nomeDoFiltro, ordemDe, recusaDoFiltro, soDaCampanha, type CardDaProducao } from '../src/modelo/producoesPorPraca.ts';
 
 /* A tela de produções (#159): as praças abertas (#412: todas no computador; no celular, no máximo 3), a ordem das praças
    arrumada arrastando, as colunas compactas e o Entregue com as divisórias por dia. A regra é pura; a tela só desenha. */
@@ -79,24 +79,50 @@ describe('as praças abertas (#412: todas no computador; no celular, no máximo 
   });
 });
 
-describe('as colunas grandes e compactas (#412)', () => {
-  it('sem escolha, a Entregue compacta; a lembrada vale, também a vazia (todas grandes)', () => {
-    expect(compactasDe(undefined)).toEqual(['entregue']);
-    expect(compactasDe({})).toEqual(['entregue']);
-    expect(compactasDe({ [CHAVE_DAS_COMPACTAS]: [] })).toEqual([]);
-    expect(compactasDe({ [CHAVE_DAS_COMPACTAS]: ['produzindo', 'entrada'] })).toEqual(['entrada', 'produzindo']);
+describe('os três tamanhos de card de cada coluna (#440; antes, grande e compacta, #412)', () => {
+  it('sem escolha, a Entrada no médio, a Produzindo no completo e a Entregue no compacto', () => {
+    const deInicio = { entrada: 'medio', produzindo: 'completo', entregue: 'compacto' };
+    expect(TAMANHOS_DE_INICIO).toEqual(deInicio);
+    expect(tamanhosDe(undefined)).toEqual(deInicio);
+    expect(tamanhosDe({})).toEqual(deInicio);
+  });
+
+  it('a escolha lembrada vale; a coluna que ela não diz fica no tamanho de início', () => {
+    expect(tamanhosDe({ [CHAVE_DOS_TAMANHOS]: { entrada: 'completo', produzindo: 'compacto', entregue: 'medio' } })).toEqual({ entrada: 'completo', produzindo: 'compacto', entregue: 'medio' });
+    expect(tamanhosDe({ [CHAVE_DOS_TAMANHOS]: { entregue: 'completo' } })).toEqual({ entrada: 'medio', produzindo: 'completo', entregue: 'completo' });
     // a lembrada que não vale conta como nenhuma escolha
-    expect(compactasDe({ [CHAVE_DAS_COMPACTAS]: ['saida'] })).toEqual(['entregue']);
-    expect(compactasDe({ [CHAVE_DAS_COMPACTAS]: 'entregue' })).toEqual(['entregue']);
+    expect(tamanhosDe({ [CHAVE_DOS_TAMANHOS]: { entrada: 'grande' } })).toEqual(TAMANHOS_DE_INICIO);
+    expect(tamanhosDe({ [CHAVE_DOS_TAMANHOS]: 'medio' })).toEqual(TAMANHOS_DE_INICIO);
   });
 
-  it('alternar uma coluna a faz grande ou compacta, na ordem das colunas', () => {
-    expect(alternarACompacta(['entregue'], 'entregue')).toEqual([]);
-    expect(alternarACompacta(['entregue'], 'entrada')).toEqual(['entrada', 'entregue']);
-    expect(alternarACompacta([], 'produzindo')).toEqual(['produzindo']);
+  it('a escolha antiga (as colunas compactas do #412) vira os tamanhos: a compacta no compacto, a grande como era', () => {
+    // a grande da Entrada era o card sem a lista (o médio); a da Produzindo, com a lista (o completo); a da Entregue, o
+    // card inteiro sem a lista (o médio)
+    expect(tamanhosDe({ [CHAVE_DAS_COMPACTAS]: [] })).toEqual({ entrada: 'medio', produzindo: 'completo', entregue: 'medio' });
+    expect(tamanhosDe({ [CHAVE_DAS_COMPACTAS]: ['entrada', 'entregue'] })).toEqual({ entrada: 'compacto', produzindo: 'completo', entregue: 'compacto' });
+    expect(tamanhosDe({ [CHAVE_DAS_COMPACTAS]: ['produzindo'] })).toEqual({ entrada: 'medio', produzindo: 'compacto', entregue: 'medio' });
+    // a antiga que não vale conta como nenhuma; a nova, quando existe, vence a antiga
+    expect(tamanhosDe({ [CHAVE_DAS_COMPACTAS]: ['saida'] })).toEqual(TAMANHOS_DE_INICIO);
+    expect(tamanhosDe({ [CHAVE_DAS_COMPACTAS]: ['entrada'], [CHAVE_DOS_TAMANHOS]: { entrada: 'completo' } })).toEqual({ entrada: 'completo', produzindo: 'completo', entregue: 'compacto' });
   });
 
-  it('a recusa: só a lista das colunas, sem repetir', () => {
+  it('o botão da coluna gira compacto → médio → completo → compacto, só naquela coluna', () => {
+    expect(proximoTamanho('compacto')).toBe('medio');
+    expect(proximoTamanho('medio')).toBe('completo');
+    expect(proximoTamanho('completo')).toBe('compacto');
+    expect(girarOTamanho(TAMANHOS_DE_INICIO, 'entrada')).toEqual({ entrada: 'completo', produzindo: 'completo', entregue: 'compacto' });
+    expect(girarOTamanho(TAMANHOS_DE_INICIO, 'produzindo')).toEqual({ entrada: 'medio', produzindo: 'compacto', entregue: 'compacto' });
+    expect(girarOTamanho(TAMANHOS_DE_INICIO, 'entregue')).toEqual({ entrada: 'medio', produzindo: 'completo', entregue: 'medio' });
+  });
+
+  it('a recusa: só os tamanhos das colunas', () => {
+    expect(recusaDosTamanhos({})).toBe('');
+    expect(recusaDosTamanhos({ ...TAMANHOS_DE_INICIO })).toBe('');
+    expect(recusaDosTamanhos({ entregue: 'completo' })).toBe('');
+    for (const ruim of [null, 'medio', [], ['medio'], { saida: 'medio' }, { entrada: 'grande' }, { entrada: 1 }]) expect(recusaDosTamanhos(ruim)).not.toBe('');
+  });
+
+  it('a recusa antiga continua (a aba aberta antes da troca ainda manda a lista das compactas)', () => {
     expect(recusaDasCompactas([])).toBe('');
     expect(recusaDasCompactas([...COLUNAS_DO_BLOCO])).toBe('');
     for (const ruim of [null, 'entregue', ['saida'], ['entregue', 'entregue'], [1]]) expect(recusaDasCompactas(ruim)).not.toBe('');

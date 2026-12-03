@@ -56,6 +56,10 @@ const D = {
   calendario: 'M4.5 6.25h15v14h-15z M4.5 10.75h15 M8.5 3.75v4 M15.5 3.75v4',
   // a escala da semana do Gantt da campanha (#256): o calendário com as linhas da semana
   semana: 'M4.5 6.25h15v14h-15z M4.5 10.75h15 M8.5 3.75v4 M15.5 3.75v4 M8 14.25h8 M8 17.25h5',
+  // os tamanhos do card no Kanban (#440): as três linhas (o compacto), os dois cards (o médio) e o card com a lista
+  'tamanho-compacto': 'M4 8h16 M4 12h16 M4 16h16',
+  'tamanho-medio': 'M4.5 4.5h15v6h-15z M4.5 13.5h15v6h-15z',
+  'tamanho-completo': 'M4.5 3.5h15v17h-15z M8 8h8 M8 11.5h8 M8 15h5',
   lista: 'M9 6h11 M9 12h11 M9 18h11 M4.5 6h.01 M4.5 12h.01 M4.5 18h.01',
   quadro: 'M5 3.5h14a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19V5A1.5 1.5 0 0 1 5 3.5z M8.6 7.6v8.4 M15.4 7.6v4.6',
   // a aba Filmes (#156): a tira de filme, com os furos dos dois lados
