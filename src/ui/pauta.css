@@ -281,3 +281,17 @@
 }
 /* com a coluna rolando por dentro (alturaNaTela), o painel fica preso no alto da coluna */
 .sanfona-rolo .pauta-designers { top: 0; }
+
+/* "Para escalar" (#424): a lista "Das Produções" do Montar a pauta, sem o "+", acima da sanfona, com os cartões lado
+   a lado; o bloco do editor do dia aberto recebe a claquete arrastada com o fundo levemente tingido (sem unha) */
+.pauta-para-escalar { display: flex; flex-direction: column; gap: 8px; margin: 0 0 16px; }
+.pauta-para-escalar .coluna-itens { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.pauta-para-escalar .coluna-todas { align-self: flex-start; }
+.pauta-para-escalar-aviso { margin: 0; font: 400 12.5px/1.4 var(--sans); color: var(--tinta2); overflow-wrap: anywhere; }
+.pauta-turno-editor { border-radius: 10px; transition: background var(--rapido) var(--suave), box-shadow var(--rapido) var(--suave); }
+.pauta-turno-editor.recebe { background: color-mix(in srgb, var(--ultra-suave) 30%, transparent); box-shadow: 0 0 0 6px color-mix(in srgb, var(--ultra-suave) 30%, transparent); }
+.pauta-turno-editor.sobre { background: color-mix(in srgb, var(--ultra-suave) 70%, transparent); box-shadow: 0 0 0 6px color-mix(in srgb, var(--ultra-suave) 70%, transparent); }
+/* a claquete só no rascunho (#424): o fundo levemente tingido e o "no rascunho" discreto, sem unha e sem check */
+.pauta-item.no-rascunho { margin-inline: -6px; padding-inline: 6px; border-radius: 8px; background: color-mix(in srgb, var(--ultra-suave) 40%, transparent); }
+.pauta-no-rascunho { display: block; padding-left: 12px; font: 400 11.5px/1.35 var(--sans); color: var(--tinta3); }
+.pauta-item.compacta .pauta-no-rascunho { padding-left: 11px; font-size: 11px; }

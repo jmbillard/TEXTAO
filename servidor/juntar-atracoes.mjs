@@ -11,7 +11,11 @@
    Só depois de tudo, a junção entra no registro das correções (servidor/registro-de-correcoes.mjs), com a cópia; a
    ficha que sai só é apagada no fim, então uma junção interrompida nunca perde a ficha. O desfazer recria cada ficha a
    partir da cópia (com outro id), religa a ela o que tinha passado e ainda está na que ficou, devolve o nome da que
-   ficou e as regras. A escrita é pela API do Teable, só na base do PROMeiro; a leitura das ligações, pelo Postgres. */
+   ficou e as regras. A escrita é pela API do Teable, só na base do PROMeiro; a leitura das ligações, pelo Postgres.
+
+   Desde o #432 (ADR 0013), com o cadastro do PROMeiro (`cadastro`), as fichas e as keys das atrações são gravadas
+   nele, que copia para o Teable conectado; sem o Teable, juntar funciona só com elas (e as regras). O acervo, os
+   roteiros e os filmes continuam no Teable, ligados pelo id da ficha lá. */
 import { vinculos } from './acervo.mjs';
 // os campos que não se gravam ao recriar a ficha: os calculados, os vínculos (religados à parte) e os anexos
 import { NAO_EDITAVEIS as NAO_GRAVAVEIS } from './cadastros.mjs';
@@ -67,7 +71,7 @@ function trocado(valor, de, para) {
  * @param deps.buscar fetch (o Teable de verdade ou um falso); deps.abrir abre o Postgres do Teable
  * @param deps.acervo o acervo de artes (religar, pelo vínculo atracao); deps.regras as regras da atração (passar, voltar)
  */
-export function criarJuntarAtracoes(env, { buscar = fetch, abrir, acervo = null, regras }) {
+export function criarJuntarAtracoes(env, { buscar = fetch, abrir, acervo = null, regras, cadastro = null }) {
   const tabelas = env.tabelas ?? {};
   const url = limpo(env.TEABLE_URL).replace(/\/+$/, '');
   const token = limpo(env.TEABLE_TOKEN || env.TEABLE_TOKEN_ESCRITA);
@@ -79,8 +83,14 @@ export function criarJuntarAtracoes(env, { buscar = fetch, abrir, acervo = null,
     return (await banco.query(sql, params)).rows;
   }
 
-  /** Pode gravar? Com o Teable configurado e as tabelas que a junção toca (as que existem) na base do PROMeiro. */
+  const doCadastro = (tabela) => !!cadastro && (tabela === 'atracoes' || tabela === 'KEY_atracoes');
+  /** Pode gravar? Com o Teable configurado e as tabelas que a junção toca (as que existem) na base do PROMeiro. Com o
+      cadastro do PROMeiro, as fichas e as keys são dele: o Teable só conta para as ligações que moram lá. */
   function escrita() {
+    if (cadastro) {
+      if (base && TABELAS.some((n) => !doCadastro(n) && tabelas[n] && tabelas[n].esquema !== base)) return { pode: false, aviso: TEXTOS.base };
+      return { pode: true };
+    }
     if (!idDa('atracoes') || !base || TABELAS.some((n) => tabelas[n] && tabelas[n].esquema !== base)) return { pode: false, aviso: TEXTOS.base };
     if (!url || !token) return { pode: false, aviso: TEXTOS.teable };
     return { pode: true };
@@ -98,13 +108,30 @@ export function criarJuntarAtracoes(env, { buscar = fetch, abrir, acervo = null,
     if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? `o token do Teable não tem permissão para gravar em ${tabela}` : `o Teable respondeu ${r.status} em ${tabela}`);
     return r.json().catch(() => ({}));
   }
-  const registroDe = (tabela, id) => pedir('GET', tabela, `record/${encodeURIComponent(id)}?fieldKeyType=name`);
-  const renomear = (id, nome) => pedir('PATCH', 'atracoes', `record/${encodeURIComponent(id)}`, { fieldKeyType: 'name', typecast: true, record: { fields: { atracao: nome } } });
+  /** Um registro como a API do Teable devolve ({ id, fields }); null quando não existe. */
+  const registroDe = async (tabela, id) => {
+    if (!doCadastro(tabela)) return pedir('GET', tabela, `record/${encodeURIComponent(id)}?fieldKeyType=name`);
+    const r = cadastro.um(tabela === 'atracoes' ? 'atracoes' : 'keysAtracoes', id);
+    return r ? { id: r.id, fields: r.f } : null;
+  };
+  const renomear = async (id, nome) => {
+    if (!cadastro) return pedir('PATCH', 'atracoes', `record/${encodeURIComponent(id)}`, { fieldKeyType: 'name', typecast: true, record: { fields: { atracao: nome } } });
+    if (!cadastro.um('atracoes', id)) return null;
+    return cadastro.mudar('atracoes', id, { atracao: nome });
+  };
+  const apagarFicha = (id) => (cadastro ? cadastro.apagar('atracoes', id) : pedir('DELETE', 'atracoes', `record/${encodeURIComponent(id)}`));
+  /** O id da ficha no Teable, para as ligações que moram lá (o acervo, os roteiros, os filmes). */
+  const noTeable = new Map();
+  const idNoTeable = (id) => (cadastro ? cadastro.um('atracoes', id)?.noTeable || noTeable.get(id) || id : id);
 
   /** 1. A cópia da ficha: os campos como o Teable tem, e os que se gravam de volta ao recriar. */
   async function copiaDa(ficha) {
     const lida = await registroDe('atracoes', ficha.id);
-    if (!lida) throw new Error(`a ficha ${ficha.nome} não existe mais no Teable`);
+    if (!lida) throw new Error(`a ficha ${ficha.nome} não existe mais ${cadastro ? 'no cadastro' : 'no Teable'}`);
+    if (cadastro) {
+      noTeable.set(ficha.id, idNoTeable(ficha.id));
+      return { id: ficha.id, nome: ficha.nome, campos: { ...lida.fields }, fields: lida.fields };
+    }
     const esquema = await pedir('GET', 'atracoes', 'field');
     if (!Array.isArray(esquema)) throw new Error('não li os campos da tabela de atrações');
     const gravaveis = new Set(esquema.filter((c) => !NAO_GRAVAVEIS.has(c.type) && !c.isComputed).map((c) => c.name));
@@ -113,6 +140,7 @@ export function criarJuntarAtracoes(env, { buscar = fetch, abrir, acervo = null,
   }
   /** Recria a ficha a partir da cópia. @returns o id novo */
   async function recriar(copia) {
+    if (cadastro) return (await cadastro.criar('atracoes', copia.campos)).id;
     const r = await pedir('POST', 'atracoes', 'record', { fieldKeyType: 'name', typecast: true, records: [{ fields: copia.campos }] });
     const id = r?.records?.[0]?.id;
     if (!id) throw new Error(`o Teable não devolveu a ficha ${copia.nome} recriada`);
@@ -122,6 +150,7 @@ export function criarJuntarAtracoes(env, { buscar = fetch, abrir, acervo = null,
   /** Os registros de uma tabela ligados agora à ficha `de` (só os de `ids`, quando vier): [{ id, valor }]. */
   async function ligadosA({ nome, campo }, de, ids) {
     if (nome === 'KEY_atracoes') {
+      // as keys vêm sempre pelos ids (as da ficha que sai, ou as que passaram)
       const lidos = await Promise.all((ids ?? []).map((id) => registroDe(nome, id)));
       return lidos.filter(Boolean).map((l) => ({ id: l.id, valor: l.fields?.[campo] })).filter((l) => vinculos(l.valor).some((v) => v.id === de));
     }
@@ -140,19 +169,29 @@ export function criarJuntarAtracoes(env, { buscar = fetch, abrir, acervo = null,
     if (acervo?.ligado) {
       feitas.acervo = [];
       try {
-        feitas.acervo = await acervo.religar({ de, para, campo: 'atracao', ids: apenas.acervo ?? null });
+        feitas.acervo = await acervo.religar({ de: idNoTeable(de), para: idNoTeable(para), campo: 'atracao', ids: apenas.acervo ?? null });
       } catch (e) {
         feitas.acervo = e?.religadas ?? [];
         throw e;
       }
     }
     for (const l of LIGACOES) {
-      if (!idDa(l.nome)) continue;
+      const local = doCadastro(l.nome);
+      if (!local && !idDa(l.nome)) continue;
       feitas[l.conta] = [];
-      const ligados = await ligadosA(l, de, apenas[l.conta]);
+      // no cadastro do PROMeiro, os ids daqui; no Teable, os de lá
+      const [d, p] = local ? [de, para] : [idNoTeable(de), idNoTeable(para)];
+      const ligados = await ligadosA(l, d, apenas[l.conta]);
+      if (local) {
+        for (const x of ligados) {
+          await cadastro.mudar('keysAtracoes', x.id, { [l.campo]: trocado(x.valor, d, p) });
+          feitas[l.conta].push(x.id);
+        }
+        continue;
+      }
       for (let i = 0; i < ligados.length; i += LOTE) {
         const lote = ligados.slice(i, i + LOTE);
-        await pedir('PATCH', l.nome, 'record', { fieldKeyType: 'name', typecast: true, records: lote.map((x) => ({ id: x.id, fields: { [l.campo]: trocado(x.valor, de, para) } })) });
+        await pedir('PATCH', l.nome, 'record', { fieldKeyType: 'name', typecast: true, records: lote.map((x) => ({ id: x.id, fields: { [l.campo]: trocado(x.valor, d, p) } })) });
         feitas[l.conta].push(...lote.map((x) => x.id));
       }
     }
@@ -215,7 +254,7 @@ export function criarJuntarAtracoes(env, { buscar = fetch, abrir, acervo = null,
         nome: 'renomear a ficha que fica',
         fazer: async (contrario) => {
           if (!renomeia) return;
-          if (!(await renomear(fica.id, nome))) throw new Error('a ficha que fica não existe mais no Teable');
+          if (!(await renomear(fica.id, nome))) throw new Error('a ficha que fica não existe mais');
           contrario('o nome da ficha que fica', () => renomear(fica.id, fica.nome));
           Object.assign(regrasDaFica, regras.passar(fica.nome, nome));
           contrario('as regras da ficha que fica', () => regras.voltar(regrasDaFica, fica.nome));
@@ -225,7 +264,7 @@ export function criarJuntarAtracoes(env, { buscar = fetch, abrir, acervo = null,
         nome: 'apagar a ficha que sai',
         fazer: async (contrario) => {
           for (const c of copias) {
-            await pedir('DELETE', 'atracoes', `record/${encodeURIComponent(c.id)}`);
+            await apagarFicha(c.id);
             contrario(`a ficha ${c.nome}`, async () => passarLigacoes(fica.id, await recriar(c), so(c.movidas), {}));
           }
         },
@@ -270,7 +309,7 @@ export function criarJuntarAtracoes(env, { buscar = fetch, abrir, acervo = null,
         fazer: async (contrario) => {
           for (const s of [...saem].reverse()) {
             const novo = await recriar(s);
-            contrario(`a ficha ${s.nome} recriada`, () => pedir('DELETE', 'atracoes', `record/${encodeURIComponent(novo)}`));
+            contrario(`a ficha ${s.nome} recriada`, () => apagarFicha(novo));
             const voltaram = {};
             contrario(`o que voltou para ${s.nome}`, () => passarLigacoes(novo, c.alvo, so(voltaram), {}));
             await passarLigacoes(c.alvo, novo, so(s.movidas), voltaram);
@@ -280,7 +319,7 @@ export function criarJuntarAtracoes(env, { buscar = fetch, abrir, acervo = null,
       {
         nome: 'devolver o nome da ficha que ficou',
         fazer: async () => {
-          if (renomeou && !(await renomear(c.alvo, c.antes.nome))) throw new Error('a ficha que ficou não existe mais no Teable');
+          if (renomeou && !(await renomear(c.alvo, c.antes.nome))) throw new Error('a ficha que ficou não existe mais');
         },
       },
     ]);

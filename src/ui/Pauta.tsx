@@ -10,6 +10,7 @@ import { useCodigoDasVersoes } from './CodigoDasVersoes';
 import { Icone } from './icones';
 import { ListaDaPauta, MesaDaPauta, RecadoDoDia } from './MesaDaPauta';
 import { DiaAbertoDaPauta, DiaFechadoDaPauta } from './PautaNaSanfona';
+import { ParaEscalarNaPauta } from './ParaEscalarNaPauta';
 import { SanfonaDaSemana } from './SanfonaDaSemana';
 import { Interruptor, Marca, NadaNaBusca, useSaida } from './pecas';
 import { useDeslize, Vagas } from './vagas';
@@ -182,7 +183,7 @@ function AchadosDaBusca({ termo, linhas, hoje, irPara, abrir }: { termo: string;
 
 /** O que desliza na troca de semana: o recado e o "Minha pauta" do dia escolhido e a sanfona da semana (#378). A
     troca do dia escolhido não desliza: a sanfona abre o dia no lugar. */
-function CorpoDaPauta({ segunda: alvo, pedido, semanas, hoje, irPara, abrir, aoMostrar }: { segunda: string; pedido: string | undefined; semanas: Record<string, Semana>; hoje: string; irPara: Props['irPara']; abrir: AbrirClaquete; aoMostrar: (segunda: string) => void }) {
+function CorpoDaPauta({ segunda: alvo, pedido, semanas, hoje, irPara, abrir, aoMostrar, busca, reler }: { segunda: string; pedido: string | undefined; semanas: Record<string, Semana>; hoje: string; irPara: Props['irPara']; abrir: AbrirClaquete; aoMostrar: (segunda: string) => void; busca: string; reler: () => void }) {
   const raiz = useRef<HTMLDivElement>(null);
   const segunda = diaDoNumero(useTrocaDaPauta(raiz, numeroDoDia(alvo)));
   // o período e o resumo do alto contam quando a semana nova entra (como a agenda: depois que a antiga sai)
@@ -209,6 +210,7 @@ function CorpoDaPauta({ segunda: alvo, pedido, semanas, hoje, irPara, abrir, aoM
         <>
           <RecadoDoDia linhas={dados.linhas} dia={aberto} hoje={hoje} />
           <MesaDaPauta linhas={dados.linhas} dia={aberto} voce={dados.voce.editor} fora={dados.fora} escala={dados.escala} abrir={abrir} />
+          <ComParaEscalar dia={aberto} linhas={dados.linhas} escala={dados.escala} escalados={dados.origem === 'promeiro'} busca={busca} reler={reler}>
           <div className="desliza">
             <SanfonaDaSemana
               dias={dias}
@@ -228,10 +230,17 @@ function CorpoDaPauta({ segunda: alvo, pedido, semanas, hoje, irPara, abrir, aoM
               corpoFechado={(d) => <DiaFechadoDaPauta linhas={dados.linhas} dia={d} voce={dados.voce.editor} comSobra={comSobra} />}
             />
           </div>
+          </ComParaEscalar>
         </>
       )}
     </div>
   );
+}
+
+/** "Para escalar" (#424): só para quem monta a pauta; para os outros, a sanfona como sempre. */
+function ComParaEscalar({ children, ...p }: { dia: string; linhas: readonly LinhaDaPauta[]; escala?: Semana['escala']; escalados: boolean; busca: string; reler: () => void; children: ReactNode }) {
+  if (!souCoordenacao()) return <>{children}</>;
+  return <ParaEscalarNaPauta {...p}>{children}</ParaEscalarNaPauta>;
 }
 
 /** "Mostrar o código das versões" (#152), na própria Pauta: a mesma opção do menu do perfil, lembrada por pessoa. */
@@ -379,7 +388,7 @@ export function Pauta({ semana, dia, irPara, voltar, topo, volta, montar }: Prop
                 </button>
               </p>
             ) : (
-              <CorpoDaPauta segunda={segunda} pedido={dia} semanas={semanas} hoje={hoje} irPara={irPara} abrir={abrir} aoMostrar={setNaTela} />
+              <CorpoDaPauta segunda={segunda} pedido={dia} semanas={semanas} hoje={hoje} irPara={irPara} abrir={abrir} aoMostrar={setNaTela} busca={busca} reler={reler} />
             )}
           </ContagemDaSemana>
         </main>

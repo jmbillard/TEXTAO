@@ -14,12 +14,13 @@ import * as cod from 'lib0/encoding';
 import * as dec from 'lib0/decoding';
 import { criarVocabulario } from './vocabulario.mjs';
 import { abrirPg, criarPauta } from './pauta.mjs';
+import { criarCargaDaPauta } from './pauta-do-promeiro.mjs';
 import { criarCorrecoes, GRUPOS as GRUPOS_DAS_CORRECOES, TIPO_DA_PAUTA, propostasParaAplicar } from './correcoes.mjs';
 import { criarRegistroDeCorrecoes, idsParaDesfazer } from './registro-de-correcoes.mjs';
 import { casaComOTermo, termoDaBusca } from '../src/modelo/correcaoDeGrafia.ts';
 import { criarAtracoesParecidas, idsDoGrupo } from './atracoes-parecidas.mjs';
 import { criarJuntarAtracoes, TIPO_DAS_ATRACOES } from './juntar-atracoes.mjs';
-import { casaComAProducao, claquetesParaEscolher, codigoDasVersoes, colunasDoDia, cruzarComAProducao, linhaDaPauta, diaEmSaoPaulo, diaOuHoje, diasDaSemana, diaVizinho, ehChaveDaPauta, ehDaPessoa, recadoDoDia, ehFiltroDaPauta, filtrarAPauta, ordemDosEditores, recusaDaPreferenciaDaPauta, resumoDaPauta, segundaDaSemana, soAsQueCasam, tipoDaLinha } from '../src/modelo/pauta.ts';
+import { casaComAProducao, claquetesParaEscolher, codigoDasVersoes, colunasDoDia, cruzarComAProducao, linhaDaPauta, diaEmSaoPaulo, diaOuHoje, diasDaSemana, diaVizinho, ehChaveDaPauta, ehDaPessoa, recadoDoDia, ehFiltroDaPauta, filtrarAPauta, ordemDosEditores, PARA_ESCALAR_DIAS, paraEscalar, recusaDaPreferenciaDaPauta, resumoDaPauta, segundaDaSemana, soAsQueCasam, tipoDaLinha } from '../src/modelo/pauta.ts';
 import { criarConfiguracao } from './configuracao.mjs';
 import { criarDescoberta, envDosModulos, mesmasTabelas, tabelaNoPg } from './tabelas-do-teable.mjs';
 import { criarCache } from './cache.mjs';
@@ -109,8 +110,8 @@ import { foraNaPauta, motivoDaAusencia } from '../src/modelo/ausencias.ts';
 import { criarDistribuicao } from './distribuir.mjs';
 import { diasDoRepetir, ehDeOndeRepetir, opcoesDoRepetir, repetirODia } from '../src/modelo/repetir.ts';
 import { conferirODia, pendenciasQueFicaram } from '../src/modelo/conferenciaDaEscala.ts';
-import { juntarAPublicada } from '../src/modelo/pautaPublicada.ts';
-import { claquetesMexidas, DIAS_DA_CONTINUIDADE, historicoDaPauta } from '../src/modelo/distribuir.ts';
+import { juntarAPublicada, linhasDoRascunho } from '../src/modelo/pautaPublicada.ts';
+import { claquetesMexidas, DIAS_DA_CONTINUIDADE, historicoDaPauta, tirarDemanda } from '../src/modelo/distribuir.ts';
 import { areaDaChaveDeExibicao, ehArea, ehAreaDosRoteiros, ehExibicao } from '../src/modelo/areas.ts';
 import { cicloDoRoteiro } from '../src/modelo/cicloDoRoteiro.ts';
 import { CHAVE_DA_AGENDA_DE_FILMES, recusaDaFormaDaAgenda } from '../src/modelo/agendaDeFilmes.ts';
@@ -630,6 +631,9 @@ const OLHAR_AS_MUDANCAS_MS = 250;
 /** A releitura da produção da arte (ADR 0006): de minuto em minuto, até 2000 linhas por vez, nunca antes de 30 dias,
     e cada vez desde 2 minutos antes da modificação mais nova da anterior (a marca fica guardada no SQLite). */
 const UM_MINUTO = 60 * 1000;
+/** De quanto em quanto tempo a cópia dos cadastros que falhou é tentada de novo (#432). Três tentativas sem sucesso
+    (TENTATIVAS_ATE_PRESA) e ela fica presa: a Configuração avisa. */
+const REENVIO_DOS_CADASTROS = 5 * UM_MINUTO;
 const LIMITE_DA_RELEITURA = 2000;
 const JANELA_DA_RELEITURA = 30 * UM_DIA;
 const MARGEM_DA_RELEITURA = 2 * 60 * 1000;
@@ -652,6 +656,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const fabricas = { ...FABRICAS };
   // o cadastro do PROMeiro (#423): o mesmo armazém em todas as gerações da configuração
   const armazemDosCadastros = criarArmazemDosCadastros(db);
+  // a carga inicial da pauta do Teable no PROMeiro (#424): a mesma em todas as gerações da configuração
+  const cargaDaPauta = criarCargaDaPauta(db);
   for (const [nome, m] of Object.entries(modulos)) if (m !== undefined && m !== null) fabricas[nome] = m;
   // cópia local do Teable: o que foi lido por último continua valendo com ele fora do ar, mesmo depois de reiniciar
   const importacoes = criarImportacoes(db);
@@ -800,11 +806,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     g.acervo = fazer(fabricas.acervo, env, { abrirPg: abrir, trello: g.trello, buscar: buscarNoTeable });
     // #423: sem o Teable, o reconhecimento lê o cadastro do PROMeiro
     g.vocabulario = criarVocabulario(env, fetch, cache, copia, null, abrir, () => vocabularioDoCadastro(armazemDosCadastros, env));
-    g.pauta = criarPauta(env, g.vocabulario, abrir, cache, copia);
+    g.pauta = criarPauta(env, g.vocabulario, abrir, cache, copia, cargaDaPauta);
     // a correção de grafia (#114): a pauta inteira, lida do Postgres do Teable; aplicar e desfazer pela API (#115)
     g.correcoes = criarCorrecoes(env, abrir, { buscar: buscarNoTeable });
-    // juntar atrações (#117): a escrita no Teable (só na base do PROMeiro), pelo caminho das Duplicadas para o acervo
-    g.juntarAtracoes = criarJuntarAtracoes(env, { buscar: buscarNoTeable, abrir, acervo: g.acervo, regras: regrasDaAtracao });
     // o índice do buscar do Padeiro (#143): os filmes e as mensagens do Teams, do Postgres do Teable (só leitura)
     g.indiceDoBuscar = criarIndiceDoBuscar(env, { abrirPg: abrir });
     // os caminhos da arte (#202): a pasta de saída e o projeto de cada Produção, do registro do projeto do Padeiro (só leitura)
@@ -812,6 +816,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     // editar o filme pela ficha (#216): o Teable (o cadastro dos filmes e o vínculo da exibição) e a cópia do PROMeiro
     g.edicaoDoFilme = criarEdicaoDoFilme(env, { abrirPg: abrir, trello: g.trello, anexos, producoes, historico: historicoDosFilmes });
     g.cadastros = fazer(fabricas.cadastros, env, { vocabulario: g.vocabulario, local: armazemDosCadastros, buscar: buscarNoTeable });
+    // juntar atrações (#117): as fichas e as keys no cadastro do PROMeiro, que copia para o Teable (#432); o acervo, os
+    // roteiros e os filmes no Teable (só na base do PROMeiro), pelo caminho das Duplicadas para o acervo
+    g.juntarAtracoes = criarJuntarAtracoes(env, { buscar: buscarNoTeable, abrir, acervo: g.acervo, regras: regrasDaAtracao, cadastro: g.cadastros.doPROMeiro ?? null });
     g.redatorProvavel = fazer(fabricas.redatorProvavel, env, { abrirPg: abrir });
     g.duplicadas = fazer(fabricas.duplicadas, env, { trello: g.trello, acervo: g.acervo, registro: registroDasDuplicadas, promeiro: promeiroDasDuplicadas, local: producoesLocais });
     return g;
@@ -963,10 +970,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
 
   /** As fichas sendo juntadas agora (dois pedidos ao mesmo tempo não juntam a mesma ficha duas vezes). */
   const juntando = new Set();
-  /** Depois de juntar ou desfazer: os cadastros e o reconhecimento das atrações leem o Teable de novo. */
+  /** Depois de juntar ou desfazer: os cadastros e o reconhecimento das atrações leem de novo (#432: juntar grava no
+      cadastro do PROMeiro, que copia para o Teable; nada volta de lá). */
   const depoisDeJuntar = async () => {
-    // juntar grava no Teable por fora do cadastro: as atrações voltam de lá para o PROMeiro (#423)
-    await cadastros.relerAtracoes?.().catch((e) => console.warn(`[correcoes] não reli as atrações do Teable: ${e instanceof Error ? e.message : e}`));
     await cadastros.ler(true).catch(() => {});
     await vocabulario.renovar?.(null).catch(() => {});
   };
@@ -1369,6 +1375,30 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         .filter(Boolean);
     },
   });
+  /**
+   * "Para escalar" (#424, src/modelo/pauta.ts paraEscalar): as Produções que entraram nos últimos dias e ainda não têm
+   * dia. Tem dia a que casa com uma linha da pauta perto de hoje: o rascunho e o "Para distribuir" do Montar, os dias
+   * publicados e a pauta lida (a do Teable conectado, ou a da carga inicial sem ele).
+   */
+  async function claquetesParaEscalar() {
+    const hoje = diaEmSaoPaulo();
+    const primeiro = diaVizinho(hoje, -(PARA_ESCALAR_DIAS + 7));
+    const ultimo = diaVizinho(hoje, 21);
+    const desde = new Date(Date.parse(`${hoje}T12:00:00Z`) - PARA_ESCALAR_DIAS * 86_400_000).toISOString();
+    const ps = producoes.naPauta(desde);
+    const publicadas = escala.publicadas(primeiro, ultimo).flatMap((p) => p.posicoes.flatMap((pos) => pos.demandas.map((d) => ({ dia: p.dia, texto: d.texto }))));
+    const textos = [...escala.demandasNoPeriodo(primeiro, ultimo), ...distribuicao.doPeriodo(primeiro, ultimo), ...publicadas];
+    const linhas = textos.map((t, i) => linhaDaPauta({ id: String(i), claquete: t.texto, data: t.dia })).filter(Boolean);
+    try {
+      const dias = Array.from({ length: Math.round((Date.parse(ultimo) - Date.parse(primeiro)) / 86_400_000) + 1 }, (_, i) => diaVizinho(primeiro, i));
+      linhas.push(...(await pauta.dias(dias)).linhas);
+    } catch (e) {
+      // sem a pauta do Teable, vale o que o PROMeiro tem
+      console.error('[pauta] o "para escalar" sem a pauta do Teable:', e instanceof Error ? e.message : e);
+    }
+    const comDia = new Set(cruzarComAProducao(linhas, ps, semPracaDaPauta).flatMap((l) => (l.producoes ?? []).map((p) => p.id)));
+    return paraEscalar(ps, hoje, semPracaDaPauta, { comCard: producoes.comCard(desde), comDia });
+  }
   /** As Produções que a Pauta cruza perto do dia (#96, #199): as que entraram nos 120 dias antes dele, ou depois. */
   function producoesPerto(dia) {
     return producoes.naPauta(desdeOCruzamento(dia));
@@ -1620,6 +1650,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   };
   // na partida (depois de achar as tabelas) e uma vez por dia, sem depender de alguém abrir a Configuração
   // a carga inicial do cadastro do PROMeiro (#423): com o Teable conectado, uma vez, na primeira subida
+  // a carga inicial da pauta (#424): com o Postgres do Teable conectado, a pauta recente vem para o PROMeiro, uma vez
+  const pautaCarregada = primeiraDescoberta
+    .then(() => pauta.carregar?.())
+    .then((n) => n !== null && n !== undefined && console.log(`[pauta] a carga inicial trouxe ${n} linha(s) da pauta do Teable para o PROMeiro`))
+    .catch((e) => console.warn(`[pauta] a carga inicial do Teable não rodou: ${e instanceof Error ? e.message : e}`));
   const cargaDosCadastros = primeiraDescoberta.then(() => cadastros.carregar?.()).catch((e) => console.warn(`[cadastros] a carga inicial do Teable não rodou: ${e instanceof Error ? e.message : e}`));
   // a carga inicial das Produções (#86): na subida, só quando não há nenhuma (depois de achar as tabelas); de novo,
   // pela rota do administrador. Quem mantém em dia é a releitura da produção da arte (logo abaixo), de minuto em minuto
@@ -1632,6 +1667,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const semeadura = primeiraVerificacao.then(() => semearOsPapeis());
   const verificacaoDiaria = agendar(() => verificarPessoas(), UM_DIA);
   verificacaoDiaria?.unref?.();
+  /** A fila de reenvio da cópia dos cadastros (#432): o que não chegou ao Teable vai sozinho quando ele volta. */
+  const reenviarOsCadastros = () =>
+    geracao.cadastros.reenviar?.().catch((e) => (console.warn(`[cadastros] o reenvio da cópia não rodou: ${e instanceof Error ? e.message : e}`), geracao.cadastros.estadoDaFila?.())) ?? Promise.resolve(null);
+  const reenvioDosCadastros = agendar(() => reenviarOsCadastros(), REENVIO_DOS_CADASTROS);
+  reenvioDosCadastros?.unref?.();
 
   /* ---------- a releitura da produção da arte (ADR 0006): os eventos da Produção nascem do Teable ---------- */
   // só com o aviso do Trello desligado (TRELLO_AVISO=0, pedido explícito; #375): de minuto em minuto, as linhas que o
@@ -4667,6 +4707,29 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     return json(res, 405, { erro: 'Método não permitido.' });
   }
 
+  /**
+   * Os membros do quadro do Trello (#432), para escolher o membro na linha do designer (é ele que o Pegar põe no card):
+   * GET /api/cadastros/membros-do-trello responde { ligado, membros: [{ id, nome, usuario }] }. Sem o Trello conectado
+   * (a chave, o token e o quadro), { ligado: false }, e a tela não mostra o campo.
+   */
+  async function rotaDosMembrosDoTrello(req, res, eu) {
+    if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
+    if (!pode(eu, 'cadastrar')) return json(res, 403, { erro: 'Quem não tem a permissão de cadastrar não escolhe o membro do Trello.' });
+    const quadro = listasDoQuadro(env).quadro;
+    if (!quadro || !trello.config?.chave || !trello.config?.token || !trello.ler) return json(res, 200, { ligado: false, membros: [] });
+    try {
+      const lidos = await trello.ler(`/boards/${encodeURIComponent(quadro)}/members`, { fields: 'fullName,username' });
+      const membros = (Array.isArray(lidos) ? lidos : [])
+        .map((m) => ({ id: String(m.id ?? ''), nome: String(m.fullName ?? '').trim() || String(m.username ?? ''), usuario: String(m.username ?? '') }))
+        .filter((m) => m.id)
+        .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+      return json(res, 200, { ligado: true, membros });
+    } catch (e) {
+      console.warn(`[cadastros] não li os membros do quadro: ${e instanceof Error ? e.message : e}`);
+      return json(res, 502, { erro: 'Não consegui ler os membros do quadro do Trello.' });
+    }
+  }
+
   /** Cadastros de atrações, redatores e editores: todos cadastram; só CADASTRO_ADMINS removem. */
   async function rotaDosCadastros(req, res, eu, caminho) {
     const partes = caminho.split('/').slice(3); // [tipo, id, 'keys', keyId]
@@ -4765,6 +4828,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         return json(res, 200, { ok: true, nome: editor.nome, trocas });
       }
       if (tipo === 'designers' && (!sub || !id)) return await rotaDosDesigners(req, res, eu, id);
+      if (tipo === 'membros-do-trello' && !id) return await rotaDosMembrosDoTrello(req, res, eu);
       if (!singular) return json(res, 404, { erro: 'Não encontrado.' });
       // cadastrar (atração, redator, editor, a key e o acervo da atração) pede a permissão (#203)
       if (['POST', 'PATCH'].includes(req.method) && !(req.method === 'PATCH' && tipo !== 'atracoes') && !pode(eu, 'cadastrar')) return json(res, 403, { erro: 'Quem não tem a permissão de cadastrar não cadastra.' });
@@ -4911,6 +4975,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       avisoDoTrello: estadoDoAviso(env),
       // o cartão do plantão (#389): o aviso do card que não saiu (falta confirmar, ou o Teams recusou)
       plantao: { aviso: cartaoDoPlantao.secao().aviso },
+      // a fila de reenvio da cópia dos cadastros (#432): o Sistema avisa quando ela fica presa
+      ...(cadastros.teable || cadastros.estadoDaFila?.().pendentes ? { copiaDosCadastros: cadastros.estadoDaFila() } : {}),
       pracas: travada(daPraca),
       card: travada(card),
       filmes: travada(filmes),
@@ -6973,7 +7039,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // PROMeiro gravou no Teable vale o publicado, e as linhas do Teable daquele dia (o espelho) saem
       const dias = ehDia ? [doTeable.dia] : doTeable.dias;
       const gravados = pautaNoTeable.gravados(dias[0], dias.at(-1));
-      const publicadas = escala.publicadas(dias[0], dias.at(-1)).map((p) => (gravados.has(p.dia) ? { ...p, vale: true } : p));
+      // sem o Teable (#424), o PROMeiro manda: o dia publicado vale inteiro, por cima do que a carga inicial trouxe
+      const publicadas = escala.publicadas(dias[0], dias.at(-1)).map((p) => (gravados.has(p.dia) || pauta.doPROMeiro ? { ...p, vale: true } : p));
       const juntas = juntarAPublicada(doTeable.linhas, publicadas);
       const s = !publicadas.length ? doTeable : { ...doTeable, linhas: juntas, editores: ehDia ? colunasDoDia(juntas).map((c) => c.editor) : ordemDosEditores(juntas) };
       // a claquete com a produção da arte (#96): as Produções do PROMeiro (sem ler o Teable de novo), pela chave, com a
@@ -6996,7 +7063,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         const montadas = montadasDe.get(p.id);
         return { ...p, ...(lidas.length ? { versoesLidas: lidas } : {}), campanhas: campanhasDe(p.id), ...(caminhos ? { caminhos } : {}), ...(montadas?.length ? { montadas } : {}) };
       });
-      const cruzadas = cruzarComAProducao(s.linhas, comAsLidas, semPraca);
+      // #424: quem monta a pauta vê também as claquetes que estão só no rascunho do dia publicado (a levada do "para
+      // escalar"), no bloco do editor, marcadas "no rascunho"
+      const doRascunho = pode(eu, 'pauta') ? escala.publicadas(dias[0], dias.at(-1)).flatMap((p) => linhasDoRascunho(p, escala.lerDia(p.dia).posicoes)) : [];
+      const cruzadas = cruzarComAProducao(doRascunho.length ? [...s.linhas, ...doRascunho].sort((a, b) => a.dia.localeCompare(b.dia)) : s.linhas, comAsLidas, semPraca);
       // só as claquetes que casam com uma Produção (#199, ADR 0008): a tarefa e a claquete sem Produção ficam no
       // Teable, fora da tela; a info e o aviso (e o recado do dia) ficam. Os editores saem do que ficou
       // a claquete marcada como editada no card (#233) vai com a marca: ela vale mais que a estimativa da tela
@@ -7269,6 +7339,61 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const papel = pode(eu, 'producoes') || doCard ? 'arte' : 'edição';
       notasDasAlteracoes.escrever({ producao, arte, autor: { email: eu.email, nome }, papel, texto });
       return json(res, 200, { ok: true, aberta: await abertaNaTela(producao, eu) });
+    }
+    if (caminho === '/api/pauta/para-escalar') {
+      // "para escalar" (#424): as Produções sem dia na pauta, para quem monta a pauta levar para o dia e o editor
+      if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
+      if (!pode(eu, 'pauta')) return json(res, 403, { erro: 'O "para escalar" é de quem monta a pauta (o Produtor).' });
+      return json(res, 200, { claquetes: await claquetesParaEscalar() });
+    }
+    if (caminho === '/api/pauta/escalar') {
+      // levar uma claquete do "para escalar" para o dia e o editor, na própria Pauta (#424): { claquete, dia, editor }. A
+      // claquete entra no fim da posição do editor, só no rascunho do dia (o mesmo "escolher" do Montar a pauta): a
+      // publicação, o histórico e o Teams não mudam (decisão do usuário); quem monta a pauta a vê "no rascunho" e
+      // publica no Montar. Quem monta a pauta, na praça. O editor sem posição no rascunho é recusado (409). Responde
+      // { ok, dia, editor, demanda } (o id da demanda é o do desfazer)
+      if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
+      if (!pode(eu, 'pauta')) return json(res, 403, { erro: 'Pôr a claquete no dia é de quem monta a pauta (o Produtor).' });
+      const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
+      const dia = typeof corpo.dia === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(corpo.dia) ? corpo.dia : '';
+      const claquete = typeof corpo.claquete === 'string' ? corpo.claquete.trim().slice(0, 200) : '';
+      const editor = typeof corpo.editor === 'string' ? corpo.editor.trim().slice(0, 80) : '';
+      if (!dia || !claquete || !editor) return json(res, 400, { erro: 'Falta a claquete, o dia ou o editor.' });
+      if (!casamNoDia([claquete], dia)[0]) return json(res, 422, { erro: 'Essa claquete não casa com nenhuma Produção: a Pauta só mostra as que casam.' });
+      const recusa = recusaNasClaquetes(eu, [claquete], dia);
+      if (recusa) return json(res, 403, { erro: recusa });
+      const posicao = escala.lerDia(dia).posicoes.find((p) => p.editor && nomeComparavel(p.editor) === nomeComparavel(editor));
+      if (!posicao) return json(res, 409, { erro: `${editor} não está escalado neste dia: escale no Montar a pauta.` });
+      let demanda;
+      try {
+        const id = naPracaDe(eu, () => distribuicao.escolher(dia, claquete, { posicao: posicao.id }, eu.email));
+        demanda = escala.lerDia(dia).posicoes.find((p) => p.id === posicao.id)?.demandas.find((d) => d.id === id);
+      } catch (e) {
+        return json(res, e.status ?? 400, { erro: e instanceof Error ? e.message : 'Pedido inválido.' });
+      }
+      console.log(`[pauta] ${eu.email} pôs ${claquete} com ${posicao.editor} no rascunho de ${dia}`);
+      mudouOMontar();
+      return json(res, 200, { ok: true, dia, editor: posicao.editor, demanda });
+    }
+    if (caminho === '/api/pauta/escalar/desfazer') {
+      // o desfazer da levada do "para escalar" (#424): { dia, demanda } tira a claquete do rascunho, e ela volta ao
+      // "para escalar". Quem monta a pauta, na praça
+      if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
+      if (!pode(eu, 'pauta')) return json(res, 403, { erro: 'Desfazer é de quem monta a pauta (o Produtor).' });
+      const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
+      const dia = typeof corpo.dia === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(corpo.dia) ? corpo.dia : '';
+      const demanda = typeof corpo.demanda === 'string' ? corpo.demanda : '';
+      if (!dia || !demanda) return json(res, 400, { erro: 'Falta o dia ou a claquete.' });
+      const tirada = tirarDemanda(escala.lerDia(dia).posicoes, demanda);
+      if (!tirada) return json(res, 404, { erro: 'Essa claquete não está mais no rascunho.' });
+      try {
+        naPracaDe(eu, () => escalaDaColuna.gravarDia(dia, tirada.posicoes, eu.email));
+      } catch (e) {
+        return json(res, e.status ?? 400, { erro: e instanceof Error ? e.message : 'Pedido inválido.' });
+      }
+      console.log(`[pauta] ${eu.email} desfez ${tirada.demanda.texto} no rascunho de ${dia}`);
+      mudouOMontar();
+      return json(res, 200, { ok: true });
     }
     if (caminho === '/api/pauta/editada') {
       // o estado da edição da claquete (#233): quem edita chamadas muda, no card aberto, o da claquete daquela posição da
@@ -8727,6 +8852,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   app.modulos = () => ({ ...geracao, filmes });
   /** A descoberta das tabelas do Teable feita na partida (os testes esperam por ela). */
   app.tabelasProntas = primeiraDescoberta;
+  app.pautaCarregada = pautaCarregada;
   /** Descobre as tabelas de novo (ou espera a descoberta que já está indo). */
   app.descobrirAsTabelas = redescobrir;
   /** A verificação dos membros do quadro feita na partida (os testes esperam por ela); e verificar de novo. */
@@ -8734,6 +8860,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   /** A semeadura dos papéis da partida (#203; os testes esperam por ela). */
   app.papeisProntos = semeadura;
   app.verificarPessoas = verificarPessoas;
+  /** O reenvio da cópia dos cadastros (#432), sem esperar o relógio (os testes). */
+  app.reenviarOsCadastros = reenviarOsCadastros;
   /** A primeira conferência do webhook do quadro (#87), e conferir de novo; a fila dos avisos aceitos (os testes esperam). */
   app.avisoPronto = avisoPronto;
   /** O membro do token descoberto na subida (#399). */
@@ -8780,6 +8908,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     clearInterval(leituraDosChecklists);
     clearInterval(batimento);
     clearInterval(verificacaoDiaria);
+    clearInterval(reenvioDosCadastros);
     clearInterval(conferenciaDoAviso);
     clearInterval(conferenciaDoCartao);
     clearTimeout(esperaDoWebhook);

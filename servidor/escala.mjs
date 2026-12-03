@@ -179,6 +179,7 @@ export function criarEscala(db) {
     publicadasNoPeriodo: db.prepare('SELECT dia, posicoes, recado, em FROM escala_publicacoes WHERE dia >= ? AND dia <= ? AND desfeita_em IS NULL ORDER BY dia, em'),
     publicar: db.prepare('INSERT INTO escala_publicacoes (id, dia, em, por, pendencias, posicoes, recado) VALUES (?, ?, ?, ?, ?, ?, ?)'),
     desfazer: db.prepare('UPDATE escala_publicacoes SET desfeita_em = ? WHERE id = ?'),
+    demandasNoPeriodo: db.prepare('SELECT p.dia, d.texto FROM escala_demandas d JOIN escala_posicoes p ON p.id = d.posicao WHERE p.dia >= ? AND p.dia <= ?'),
   };
   const porPosicao = (linhas) => {
     const m = new Map();
@@ -253,6 +254,8 @@ export function criarEscala(db) {
       if (!publicada) throw erro('Não há publicação para desfazer.');
       q.desfazer.run(new Date().toISOString(), publicada.id);
     },
+    /** As demandas do rascunho dos dias do período ({ dia, texto }): o que já tem dia, para o "para escalar" (#424). */
+    demandasNoPeriodo: (primeiro, ultimo) => q.demandasNoPeriodo.all(primeiro, ultimo).map((l) => ({ dia: l.dia, texto: l.texto })),
     /** Os dias publicados do período (de `primeiro` a `ultimo`), com as posições e o recado como foram publicados e quando. */
     publicadas(primeiro, ultimo) {
       const porDia = new Map();

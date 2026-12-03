@@ -752,9 +752,17 @@ export const mudarEmailDoCadastro = (tipo: 'redatores' | 'editores', id: string,
   pedir<{ id: string; nome: string; email: string; antes: string }>(`/api/cadastros/${tipo}/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ email }) });
 /* ---------- os designers do cadastro do PROMeiro (#423) ---------- */
 export const cadastrarDesigner = (dados: { nome: string; email?: string }) => pedir<DesignerCadastro>('/api/cadastros/designers', { method: 'POST', body: JSON.stringify(dados) });
-/** Muda o nome, o e-mail ou o ativo; devolve o novo e o de antes (o desfazer). */
-export const mudarDesigner = (registro: string, mudanca: { nome?: string; email?: string; ativo?: boolean }) =>
+/** Muda o nome, o e-mail, o membro do Trello ('' tira) ou o ativo; devolve o novo e o de antes (o desfazer). */
+export const mudarDesigner = (registro: string, mudanca: { nome?: string; email?: string; ativo?: boolean; membro?: string }) =>
   pedir<DesignerCadastro & { antes: DesignerCadastro }>(`/api/cadastros/designers/${encodeURIComponent(registro)}`, { method: 'PATCH', body: JSON.stringify(mudanca) });
+/** Um membro do quadro do Trello (#432): o que o Pegar põe no card. */
+export interface MembroDoTrello {
+  id: string;
+  nome: string;
+  usuario: string;
+}
+/** Os membros do quadro (#432), para a linha do designer; `ligado` falso sem o Trello conectado (a tela não mostra). */
+export const lerMembrosDoTrello = () => pedir<{ ligado: boolean; membros: MembroDoTrello[] }>('/api/cadastros/membros-do-trello');
 export const removerDesigner = (registro: string) => pedir<{ ok: true; antes: DesignerCadastro }>(`/api/cadastros/designers/${encodeURIComponent(registro)}`, { method: 'DELETE' });
 export const removerCadastro = (tipo: TipoCadastro, id: string, keyId?: string) =>
   pedir<{ ok: true }>(`/api/cadastros/${tipo}/${encodeURIComponent(id)}${keyId ? `/keys/${encodeURIComponent(keyId)}` : ''}`, { method: 'DELETE' });
@@ -1824,6 +1832,15 @@ export interface SecoesDaConfiguracao {
   banco?: BancoDaConfiguracao;
   /** o cartão do plantão (#389): o aviso do card que não saiu (falta confirmar, ou o Teams recusou); null, nada */
   plantao?: { aviso: string | null };
+  /** a fila de reenvio da cópia dos cadastros para o Teable (#432): só com o Teable conectado (ou com algo na fila) */
+  copiaDosCadastros?: CopiaDosCadastros;
+}
+/** A fila de reenvio da cópia dos cadastros (#432): quantas esperam, se a primeira está presa, desde quando e o erro. */
+export interface CopiaDosCadastros {
+  pendentes: number;
+  presa: boolean;
+  desde: string | null;
+  erro: string;
 }
 /** O que quem tem só a pauta recebe da Configuração (#218): a Pauta e escala, sem o que é do Trello. */
 export type SecoesDaPauta = Pick<SecoesDaConfiguracao, 'turnos' | 'turnosDaArte' | 'turnosDePlantao' | 'teams'> & { parcial?: true };
@@ -2472,6 +2489,12 @@ export interface ClaquetesDoMontar {
 export const escolherAClaquete = (dia: string, claquete: string, onde: { posicao?: string; antesDe?: string | null; id?: string } = {}) => naColuna(dia, 'escolher', { claquete, ...onde });
 /** As claquetes das Produções perto do dia que ainda não estão nele e o que o Teable tem no dia e não casa (#199). */
 export const lerAsClaquetesDoMontar = (dia: string) => pedir<ClaquetesDoMontar>(`/api/montar-pauta/claquetes?dia=${dia}`);
+/** "Para escalar" (#424): as Produções sem dia na pauta, para quem monta a pauta. */
+export const lerParaEscalar = () => pedir<{ claquetes: ClaqueteParaEscolher[] }>('/api/pauta/para-escalar').then((r) => r.claquetes);
+/** Leva a claquete do "para escalar" para o dia e o editor (#424): só no rascunho do dia (publica-se no Montar). */
+export const escalarNaPauta = (claquete: string, dia: string, editor: string) => pedir<{ ok: true; editor: string; demanda: { id: string; texto: string } }>('/api/pauta/escalar', { method: 'POST', body: JSON.stringify({ claquete, dia, editor }) });
+/** O desfazer da levada (#424): a claquete sai do rascunho e volta ao "para escalar". */
+export const desfazerEscalarNaPauta = (dia: string, demanda: string) => pedir<{ ok: true }>('/api/pauta/escalar/desfazer', { method: 'POST', body: JSON.stringify({ dia, demanda }) });
 /** Quais destes textos casam com uma Produção no dia (#199): o colar da planilha só põe no rascunho o que casa. */
 export const quaisCasam = (dia: string, textos: readonly string[]) => pedir<{ casam: boolean[] }>(`/api/montar-pauta/casam?dia=${dia}`, { method: 'POST', body: JSON.stringify({ textos }) }).then((r) => r.casam);
 /** Leva uma claquete de "Para distribuir" para a posição (antes de `antesDe`, ou no fim). */

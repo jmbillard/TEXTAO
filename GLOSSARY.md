@@ -687,9 +687,19 @@ _Evitar_: integração, fonte (sozinha), dependência
 
 **Cadastro do PROMeiro**:
 Os designers, os editores, os redatores e as atrações (com as keys), no SQLite do PROMeiro (#423, ADR 0013). O e-mail
-do login liga a pessoa ao cadastro (o designer só pega um card com ele). Com o Teable conectado, a **carga inicial** é
-feita uma vez (cada tabela vazia recebe a de lá) e cada mudança vai para lá como cópia; o que muda no Teable por fora não
-volta. Na Configuração, a aba **Cadastros** de Pessoas e papéis (as atrações, na página Atrações).
+do login liga a pessoa ao cadastro (o designer só pega um card com ele), e o **membro do Trello** escolhido na linha do
+designer (só com o Trello conectado) é o que o Pegar põe no card (#432). Com o Teable conectado, a **carga inicial** é
+feita uma vez: a tabela vazia recebe a de lá; a já preenchida junta pelo nome (os campos daqui mandam, e o que só um
+lado tem passa para o outro). Cada mudança vai para lá como cópia; a que falha entra na **fila de reenvio** e vai
+sozinha quando o Teable volta, e a presa acende o Sistema (#432). O que muda no Teable por fora não volta. Remover um
+designer o tira do PROMeiro; lá, ele só fica inativo. Juntar atrações e o reconhecimento seguem o cadastro, com o
+Teable ou sem ele. As **pastas da atração** no Windows e no Mac (projeto_win, projeto_mac, output_win, output_mac)
+(e o ano de cada uma) são calculadas pelo PROMeiro a partir das digitadas (`projeto` e `output`), com a mesma regra das
+fórmulas do Teable: o que vem até `\VFX\`, `\promo_ber\` ou `_PLACE\` vira o servidor da configuração
+(`PASTAS_SERVIDOR_VFX` e `PASTAS_SERVIDOR_PROMO_BER`) no Windows e o volume em `/Volumes/` no Mac; os **tokens do
+caminho** ficam no valor. No Teable, só vão para os campos de texto (as fórmulas de lá ficam como estão). Os
+cadastros de antes da fila que nunca chegaram ao Teable entram nela uma vez, na primeira subida com ele (a varredura). Na Configuração, a aba **Cadastros** de Pessoas e
+papéis (as atrações, na página Atrações).
 _Evitar_: tabela designers (como fonte), cadastro do Teable
 
 **Demonstração**:
@@ -1409,9 +1419,13 @@ _Evitar_: normalização, limpeza, saneamento
 **O que fazer**: o que cada editor vai editar em cada dia. "Pauta é o que fazer. Escala é quando fazer." (o
 usuário). São as claquetes que casam com uma **Produção** (ADR 0008), com as **infos**
 delas, e os **avisos** de cada **posição** da **escala**, mais o **recado do dia**. A **tarefa** e a claquete sem
-Produção ficam no Teable, fora da tela (o que fica **de fora**). Mora na tabela do Teable (EDICAO_producao), que diz quem edita cada claquete, em
-que dia e em que turno; o **Produtor** monta e publica a pauta no PROMeiro, que grava no Teable ao **publicar**, no
-lugar da planilha da edição (ADR 0006). A **correção de grafia** também escreve nela. É também a página do PROMeiro,
+Produção ficam no Teable, fora da tela (o que fica **de fora**). Mora no PROMeiro (ADR 0013, #424): o **Produtor**
+monta e publica a pauta no **Montar a pauta**, no lugar da planilha da edição, e o dia publicado é o que a Pauta mostra.
+Sem o Teable conectado, a Pauta é só do PROMeiro: os dias publicados e o que a **carga inicial** trouxe do Teable (a
+pauta recente dele, copiada uma vez, na primeira subida com o Postgres conectado). Com o Teable conectado, ele é um
+conector: a tabela EDICAO_producao (quem edita cada claquete, em que dia e em que turno, a planilha que o n8n grava)
+continua lida, e depois da **Virada** recebe a cópia do dia publicado. A **correção de grafia** também escreve nela.
+Quem monta a pauta vê, no alto, o **Para escalar**. É também a página do PROMeiro,
 aberta a qualquer pessoa logada, na **sanfona da semana** (#378): as visões Semana e Dia viraram uma só, os 7 dias lado
 a lado com o dia escolhido largo. O dia aberto mostra um cartão por **turno** (o nome do turno da escala do dia; sem
 ele, o dos **Turnos da edição** que começa na hora do editor ou, sem nenhum, o período em que o turno começa; veja
@@ -1738,14 +1752,23 @@ Cada dia está **vazio** (nada montado), em **rascunho** (montado e não publica
 _Evitar_: salvar, enviar, liberar
 
 **Virada** (da pauta):
-O momento em que a pauta da edição passa a sair do PROMeiro: um administrador liga a chave da virada na Configuração,
-e publicar passa a gravar o dia no Teable (o fluxo do n8n que lê a planilha é desligado). No dia publicado vale o
-PROMeiro; o Teable é o espelho. Antes da virada, a pauta do Teable vale e o publicado entra junto.
+Só com o Teable conectado: o momento em que o Teable passa a receber a cópia da pauta publicada no PROMeiro. Um
+administrador liga a chave da virada na Configuração, e publicar passa a copiar o dia para o Teable (o fluxo do n8n que
+lê a planilha é desligado). No dia publicado vale o PROMeiro; o Teable é o espelho. Antes da virada, a pauta do Teable
+vale e o publicado entra junto. Sem o Teable (ADR 0013, #424), não há virada: o PROMeiro é a única fonte, e o dia
+publicado vale inteiro.
 _Evitar_: migração, corte
 
 **Para escalar** (na Pauta):
-A seção da Pauta da edição em que a Produção aprovada fica sem dia, até quem monta a pauta levá-la para o dia e o
-editor (veja **Aprovação do roteiro**).
+A seção da Pauta da edição em que a Produção fica sem dia, até quem monta a pauta levá-la para o dia e o editor (veja
+**Aprovação do roteiro**). Só quem monta a pauta a vê (#424): as Produções que entraram nos últimos 14 dias, sem as
+arquivadas, que nenhuma linha da pauta casa (o rascunho, o "Para distribuir", os dias publicados e a pauta lida), uma
+por claquete, com a mesma lista "Das Produções" do Montar a pauta. Arrastar (ou o "Pôr em…") para o bloco de um editor
+do dia aberto põe a claquete no fim da posição dele, só no rascunho (decisão do usuário): a publicação, o histórico e
+o Teams não mudam. Quem monta a pauta a vê no bloco do editor, marcada "no rascunho" (fora da Conta), com a caixinha
+do desfazer "No rascunho · publique no Montar a pauta", que a devolve ao Para escalar; quem não monta vê só o
+publicado. Sem o Teable, os escalados do dia aberto sem nada aparecem vazios ("fila vazia") para
+receber.
 _Evitar_: sem dia, para distribuir, pendente
 
 **Sala do dia** (de montar a pauta):

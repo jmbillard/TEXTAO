@@ -62,9 +62,10 @@ export function criarPessoas({ db, copia, buscar = fetch, armazem, daProducao = 
   /** A carga inicial da tabela designers do Teable (#423), uma vez: devolve o erro ('' quando deu ou não precisava). */
   async function carregar(env) {
     const c = comCopia(env);
-    if (!c.faltaCarga(['designers'])) return '';
     try {
-      await c.carregar(['designers']);
+      if (c.faltaCarga(['designers'])) await c.carregar(['designers']);
+      // #432: o designer de antes da fila que nunca chegou ao Teable vai para lá, uma vez
+      await c.varrer();
       return '';
     } catch (e) {
       return e instanceof Error ? e.message : String(e);
@@ -147,11 +148,11 @@ export function criarPessoas({ db, copia, buscar = fetch, armazem, daProducao = 
       const feito = await comCopia(env).mudar('designers', id, campos);
       return { antes, depois: comoDesigner(feito) };
     },
-    /** Tira o designer do cadastro (e da cópia no Teable). */
+    /** Tira o designer do cadastro do PROMeiro; na cópia do Teable, ele só fica inativo, como era a regra antes (#432). */
     async removerDesigner(env, id) {
       const antes = designers().find((d) => d.registro === id);
       if (!antes) throw erro('Este designer não está mais no cadastro.', 404);
-      await comCopia(env).apagar('designers', id);
+      await comCopia(env).apagar('designers', id, { naCopia: { status: 'inativo' } });
       return antes;
     },
     /** As novidades, separadas em pendentes e ignoradas. */
