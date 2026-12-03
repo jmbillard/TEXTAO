@@ -793,7 +793,7 @@ mexe nas Produções, esta é a rodada que vale; as partes são independentes, e
 
 | Variável | O que faz |
 | --- | --- |
-| `PARALELO=n` | Quantas partes ao mesmo tempo. O padrão é o número de processadores; `PARALELO=1` é a fila de antes. Em máquina dividida com outras rodadas, menos partes ao mesmo tempo dão menos falhas por lentidão. |
+| `PARALELO=n` | Quantas partes ao mesmo tempo. O padrão é o número de processadores menos um (a máquina precisa respirar: cada parte tem servidor, Vite e navegador); `PARALELO=1` é a fila de antes. Em máquina dividida com outras rodadas, menos partes ao mesmo tempo dão menos falhas por lentidão. |
 | `PARTE=nome` | Só aquela parte (um arquivo de `tests/e2e/producoes/`, por exemplo `PARTE=botoes`). |
 | `DESDE=passo` | A parte que tem o passo roda a partir dele, para repetir depois de uma falha (por exemplo `DESDE=aLinhaDoTempo`). |
 | `SO=nome` | Só um pedaço, num servidor só: o nome de um passo ou um dos atalhos de `producoes/atalhos.cjs` (`SO=botoes`, `SO=recolher`, `SO=c3`…). |

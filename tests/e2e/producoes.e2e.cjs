@@ -75,7 +75,7 @@
 // (sem nada), este arquivo sobe cada parte num processo, com o seu servidor, o seu Vite e as suas portas, várias ao
 // mesmo tempo, e no fim diz quantos "ok" saíram e quanto cada parte levou:
 //   NODE_PATH=$(npm root -g) npm run e2e:producoes
-// Com PARALELO=n, quantas partes ao mesmo tempo (o padrão é o número de processadores; PARALELO=1 é a fila de antes).
+// Com PARALELO=n, quantas partes ao mesmo tempo (o padrão é o número de processadores menos um, para a máquina respirar; PARALELO=1 é a fila de antes).
 // Com PARTE=nome, só aquela parte. Com SO=nome, só um pedaço, num servidor só: o nome de um passo (o mesmo do DESDE=) ou
 // um dos atalhos de `producoes/atalhos.cjs` (SO=botoes, SO=recolher, SO=c3…). Com DESDE=passo, a parte que tem o passo
 // roda a partir dele (para repetir depois de uma falha). Cada parte e cada passo terminam com o tempo que levaram.
@@ -124,7 +124,7 @@ async function orquestrar() {
     console.error(`DESDE=${process.env.DESDE}: nenhum passo com esse nome. Os passos: ${PARTES.flatMap((p) => carregar(p).passos.map(([n]) => n)).join(', ')}`);
     process.exit(2);
   }
-  const limite = Math.max(1, Number(process.env.PARALELO) || cpus().length);
+  const limite = Math.max(1, Number(process.env.PARALELO) || cpus().length - 1);
   const inicio = Date.now();
   const resultados = [];
   const fila = [...alvo];
