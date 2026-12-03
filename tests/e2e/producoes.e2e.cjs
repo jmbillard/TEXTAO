@@ -7473,7 +7473,7 @@ async function asFotosDo283(navegador, url, db, api, chamadasAoTrello, app) {
           await abrirCard.click();
           // #455: o card da Agenda com a Produção abre direto o card completo (sem o resumido)
           const resumo = p.locator('.card-aberto');
-          await resumo.locator('.cu-colunas').waitFor({ timeout: 8000 });
+          await resumo.locator('.cu-corpo-do-card').waitFor({ timeout: 8000 });
           await p.waitForLoadState('networkidle');
           await p.locator('.card-aberto').evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => null))));
           if (!ANTES) await resumo.locator('.cu-com-poster .prod-poster').waitFor();
