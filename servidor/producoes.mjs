@@ -698,6 +698,8 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     mudarPrazo: db.prepare('UPDATE producoes SET prazo_em = ?, atualizada_em = ? WHERE id = ?'),
     mudarCaminhos: db.prepare('UPDATE producoes SET caminhos_a_mao = ?, atualizada_em = ? WHERE id = ?'),
     mudarDescricao: db.prepare('UPDATE producoes SET descricao = ?, atualizada_em = ? WHERE id = ?'),
+    // #441: o filme escolhido à mão no card aberto (o do banco, com o id, ou o digitado, só o título); null tira
+    mudarFilmeAMao: db.prepare('UPDATE producoes SET filme_id = ?, filme_titulo = ?, filme_por = ?, atualizada_em = ? WHERE id = ? AND card_de_filme = 0'),
     // o desfazer do apagar (#160): o último "arte-apagada" do item, que o evento da volta marca como desfeito
     ultimaApagada: db.prepare("SELECT id FROM eventos WHERE producao_id = ? AND tipo = 'arte-apagada' AND antes = ? ORDER BY quando DESC, anotado_em DESC LIMIT 1"),
     roteiroDaProducao: db.prepare('SELECT r.meta, r.doc, r.criado_em, r.n_artes FROM producoes p JOIN roteiros r ON r.id = p.roteiro_id WHERE p.id = ?'),
@@ -921,6 +923,16 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     q.mudarRenomeadas.run(JSON.stringify(renomeadas), JSON.stringify(novas), JSON.stringify(marcadas), em, id);
   }
 
+  /** O filme do evento "campo: filme" (#441): { id (null no digitado), titulo }, ou null. */
+  function filmeDoEvento(texto) {
+    try {
+      const f = texto ? JSON.parse(texto) : null;
+      return f && typeof f.titulo === 'string' && f.titulo ? { id: typeof f.id === 'string' && f.id ? f.id : null, titulo: f.titulo } : null;
+    } catch {
+      return null;
+    }
+  }
+
   /** O que o evento muda na Produção. "criada" de uma que já existia (a carga chegou antes) não muda nada; a
       prioridade, a complexidade e o prazo de entrega ficam só no histórico. */
   function mudarAProducao(id, ev, em, pracas) {
@@ -943,6 +955,11 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     else if (ev.tipo === 'campo' && ev.campo === 'prazo') q.mudarPrazo.run(ev.depois || null, em, id);
     else if (ev.tipo === 'campo' && ev.campo === 'caminhos') q.mudarCaminhos.run(ev.depois || null, em, id);
     else if (ev.tipo === 'campo' && ev.campo === 'descricao') q.mudarDescricao.run(ev.depois ?? '', em, id);
+    else if (ev.tipo === 'campo' && ev.campo === 'filme') {
+      // #441: o filme à mão ({ id, titulo } em JSON; o digitado sem id), ou null (tirado)
+      const f = filmeDoEvento(ev.depois);
+      q.mudarFilmeAMao.run(f?.id ?? null, f?.titulo ?? null, f ? 'mao' : null, em, id);
+    }
     // a praça vazia no card não apaga a da Produção (a claquete ainda diz qual é)
     else if (ev.tipo === 'campo' && ev.campo === 'praca' && ev.depois) {
       // só a opção que é uma das praças (pela sigla ou pelo "também lida como"): a desconhecida não vira a padrão

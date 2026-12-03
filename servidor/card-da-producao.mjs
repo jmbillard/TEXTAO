@@ -38,6 +38,8 @@ import { SEM_LIGACAO, SEM_MEMBRO, executar, passoDoMembro } from './etapa-da-pro
 export const DESCRICAO_MAXIMA = 20_000;
 const NAO_ESTA = { status: 404, corpo: { erro: 'Essa Produção não está mais na tela.' } };
 const SEM_TRELLO = { status: 503, corpo: { erro: 'O Trello não está configurado: nada mudou.' } };
+/** O tamanho máximo do título do filme digitado no card (#441). */
+export const TITULO_DO_FILME = 200;
 /** As ações das artes no card aberto. */
 export const ACOES_DA_ARTE = ['marcar', 'desmarcar', 'apagar', 'voltar', 'incluir'];
 /** O tamanho máximo do nome da arte incluída. */
@@ -142,6 +144,28 @@ export function criarCardDaProducao({ producoes }) {
     const antes = p.descricao ?? '';
     const r = await gravar(p, antes === depois ? [] : [{ tipo: 'campo', campo: 'descricao', antes, depois }], [], { ...ctx, designer: { nome: ctx.nome } });
     return r.status === 200 ? { ...r, corpo: { ...r.corpo, antes } } : r;
+  }
+
+  /**
+   * O Filme (#441): o filme da Produção de uma sessão de filme, escolhido à mão no card aberto: o do banco dos filmes
+   * (#420: { id: o registro, titulo }), o digitado que ainda não está no banco ({ titulo }, sem id e sem pôster) ou
+   * null (tirar). O evento "campo: filme" (o filme antes → depois, em JSON) muda a Produção na hora (filme_por = 'mao')
+   * e entra na linha do tempo. Só no PROMeiro: nada vai ao Trello nem ao Teable. O card de filme (o da prévia) é o
+   * próprio filme: não muda.
+   * @param ctx.pode (praca) => quem pede mexe na Produção nessa praça
+   */
+  async function filme({ producao, filme: pedido }, ctx) {
+    const p = typeof producao === 'string' && producao ? producoes.uma(producao.trim().slice(0, 100)) : null;
+    if (!p || p.arquivada) return NAO_ESTA;
+    if (!ctx.pode(p.praca)) return { status: 403, corpo: { erro: 'Escolher o filme do card é de quem mexe na Produção: o seu papel só vê.' } };
+    const titulo = pedido && typeof pedido === 'object' && typeof pedido.titulo === 'string' ? pedido.titulo.replace(/\s+/g, ' ').trim().slice(0, TITULO_DO_FILME) : '';
+    if (pedido !== null && !titulo) return { status: 400, corpo: { erro: 'O filme vai com o título (e o id do banco, se for de lá), ou null para tirar.' } };
+    if (p.daPrevia) return { status: 409, corpo: { erro: 'O card de filme é o próprio filme: o filme dele não muda.' } };
+    const id = pedido && typeof pedido.id === 'string' && /^rec[A-Za-z0-9]{6,32}$/.test(pedido.id) ? pedido.id : null;
+    const antes = p.filmeId || p.filmeTitulo ? JSON.stringify({ id: p.filmeId || null, titulo: p.filmeTitulo || '' }) : null;
+    const depois = pedido === null ? null : JSON.stringify({ id, titulo });
+    const mesmo = antes === depois && (pedido === null || p.filmePor === 'mao');
+    return gravar(p, mesmo ? [] : [{ tipo: 'campo', campo: 'filme', antes, depois }], [], { ...ctx, designer: { nome: ctx.nome } });
   }
 
   /**
@@ -283,5 +307,5 @@ export function criarCardDaProducao({ producoes }) {
     });
   }
 
-  return { prazo, caminhos, descricao, atracao, designer, arte };
+  return { prazo, caminhos, descricao, filme, atracao, designer, arte };
 }

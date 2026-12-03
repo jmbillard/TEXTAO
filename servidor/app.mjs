@@ -7039,6 +7039,19 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (r.status !== 200) return json(res, r.status, r.corpo);
       return json(res, 200, { ...r.corpo, aberta: await abertaNaTela(r.corpo.producao?.id ?? corpo.producao, eu) });
     }
+    if (caminho === '/api/producoes/filme') {
+      // o Filme do card (#441): { producao, filme: { id?, titulo } | null }, na Produção de uma sessão de filme. Para quem
+      // mexe na Produção (na praça dela) e o designer do card. Só o PROMeiro: nada vai ao Trello nem ao Teable. Responde
+      // como o card aberto: { feito, producao, aberta }
+      if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
+      const corpo = (await lerCorpo(req, 4096, 'Pedido')) ?? {};
+      const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
+      const aTela = (id) => comAsVersoes(producoes.umaNaTela(id, (claquete) => atracaoPelaClaquete(claquete, programas, pracas)));
+      const doCard = !!designerDoCard(eu, corpo.producao);
+      const r = await cardDaProducao.filme(corpo, { email: eu.email, nome: pessoas.designerDoEmail(eu.email)?.nome || eu.nome || eu.email, pode: (praca) => doCard || pode(eu, 'producoes', praca), aTela });
+      if (r.status !== 200) return json(res, r.status, r.corpo);
+      return json(res, 200, { ...r.corpo, aberta: await abertaNaTela(r.corpo.producao?.id ?? corpo.producao, eu) });
+    }
     if (caminho === '/api/producoes/descricao') {
       // a Descrição do card (#253): { producao, descricao (markdown; "" tira) }. Para quem mexe na Produção ou edita as
       // chamadas, na praça dela. Só o PROMeiro: nada vai ao Trello (nem vem de lá). Responde como o card aberto:
@@ -8690,6 +8703,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       ajusteDosCaminhos: producoes.uma(id)?.caminhosAMao ?? null,
       // a Descrição do card (#253), em markdown; '' sem ela
       descricao: producoes.uma(id)?.descricao ?? '',
+      // #441: a atração é uma sessão de filme (o acervo "do filme" no cadastro, ou a Sessão da Tarde): o card mostra o
+      // campo Filme; e o filme da Produção ({ id (null no digitado), titulo, por: 'anexo', 'grade' ou 'mao' }), ou null
+      sessaoDeFilme: !!naTela?.atracao && (daAtracao?.acervo === 'filme' || ehSessaoDaTarde(naTela.atracao)),
+      filme: (() => {
+        const u = producoes.uma(id);
+        return u?.filmeId || u?.filmeTitulo ? { id: u.filmeId || null, titulo: u.filmeTitulo || '', por: u.filmePor ?? null } : null;
+      })(),
       // as referências do autocompletar dos caminhos do card (#254): os das atrações, as subpastas delas e as pastas dos
       // projetos que o Padeiro registrou (lidas com cache); #294: os digitados nos outros cards e as pastas dos filmes
       caminhosConhecidos: [...new Set([...cadastro.flatMap((a) => Object.values(a.caminhos ?? {})), ...pastasConhecidas, ...caminhosDosCardsEDosFilmes()].map((c) => String(c ?? '').trim()).filter(Boolean))].slice(0, 2000),

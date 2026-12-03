@@ -277,6 +277,24 @@ describe('o filme do card de sessão pela grade (#324)', () => {
     await avisar(aviso('deleteAttachmentFromCard', { card: doCardNoAviso('cardArquivo', 'SESSÃO DE SÁBADO 26/12 SP'), attachment: { id: 'anexoPdf', name: 'roteiro.pdf' } }, '2026-11-26T13:10:00.000Z'));
     expect(await doCard('cardArquivo')).toMatchObject({ filmeId: 'recShrek01' });
   });
+
+  it('#441: o filme escolhido à mão no card manda sobre a grade, e tirar um anexo não o desliga', async () => {
+    const exibicoes = [exibicao('exb1', 'Sessão de Sábado', '2026-12-26T22:30:00.000Z', SHREK), exibicao('exb2', 'Sessão de Sábado', '2026-12-19T22:30:00.000Z', SHREK)];
+    const cards: Record<string, CardFalso> = { cardAMao: { name: 'SESSÃO DE SÁBADO 26/12 SP' } };
+    const { avisar, doCard, db } = await comServidor({ exibicoes, atracoes: [SABADO], cards });
+    await avisar(criado('cardAMao', 'SESSÃO DE SÁBADO 26/12 SP'));
+    expect(await doCard('cardAMao')).toMatchObject({ filmeId: 'recShrek01', filmePor: 'grade' });
+    // a pessoa escolhe outro filme no card aberto (o caminho do card: filme_por = 'mao')
+    (db as { prepare: (s: string) => { run: (...a: unknown[]) => unknown } }).prepare("UPDATE producoes SET filme_id = 'recFlores01', filme_titulo = 'FLORES DE AÇO (2012)', filme_por = 'mao' WHERE card_id = 'cardAMao'").run();
+    // o nome mudado (a grade pede de novo) não troca o filme escolhido
+    cards.cardAMao.name = 'SESSÃO DE SÁBADO 19/12 SP';
+    await avisar(aviso('updateCard', { card: doCardNoAviso('cardAMao', 'SESSÃO DE SÁBADO 19/12 SP'), old: { name: 'SESSÃO DE SÁBADO 26/12 SP' } }, '2026-11-26T13:00:00.000Z'));
+    expect(await doCard('cardAMao')).toMatchObject({ filmeId: 'recFlores01', filmePor: 'mao' });
+    // tirar o anexo de um card do Trello também não
+    const link = 'https://trello.com/c/OuTr1234/58-outro';
+    await avisar(aviso('deleteAttachmentFromCard', { card: doCardNoAviso('cardAMao', 'SESSÃO DE SÁBADO 19/12 SP'), attachment: { id: 'anexo2', name: link, url: link } }, '2026-11-26T13:10:00.000Z'));
+    expect(await doCard('cardAMao')).toMatchObject({ filmeId: 'recFlores01', filmePor: 'mao' });
+  });
 });
 
 describe('o card movido para outro quadro (#324)', () => {

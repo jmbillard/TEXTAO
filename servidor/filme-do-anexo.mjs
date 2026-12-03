@@ -77,7 +77,8 @@ export function criarFilmeDoAnexo({ producoes, trello }) {
       if (lido.fora) return false;
       if (lido.anexados?.length && (await ligar(id, lido.anexados))) return true;
       const agora = producoes.uma(id);
-      if (!agora?.filmeId || agora.filmePor === 'grade') return false;
+      // #441: o filme escolhido à mão no card não vem de anexo: fica
+      if (!agora?.filmeId || agora.filmePor === 'grade' || agora.filmePor === 'mao') return false;
       if (agora.filmePor !== 'anexo' && !tirados.length) return false;
       // o filme ainda vem de um card anexado: fica
       if (agora.filmePor === 'anexo' && lido.anexados?.length && (await filmesDosAnexados(p, lido.anexados)).some((f) => f?.id === agora.filmeId)) return false;
@@ -90,7 +91,8 @@ export function criarFilmeDoAnexo({ producoes, trello }) {
 
   /**
    * O filme pela grade (#324): a atração do card (a do Roteiro, a escolhida, a da claquete) e o dia (o da claquete; sem
-   * ele, o do Roteiro ou a exibição) nas exibições do dia; um filme só liga. O filme do anexo manda; o da grade que deixou
+   * ele, o do Roteiro ou a exibição) nas exibições do dia; um filme só liga. O filme do anexo e o escolhido à mão no card
+ * (#441) mandam; o da grade que deixou
    * de valer (o nome mudou para outro dia, a grade ambígua) sai. Nunca lança.
    * @returns se o vínculo mudou
    */
@@ -98,7 +100,8 @@ export function criarFilmeDoAnexo({ producoes, trello }) {
     try {
       const p = producoes.uma(id);
       const t = trello();
-      if (!p || p.daPrevia || p.filmePor === 'anexo' || !t?.exibicoesDoDia) return false;
+      // #441: o filme escolhido à mão no card também manda sobre a grade
+      if (!p || p.daPrevia || p.filmePor === 'anexo' || p.filmePor === 'mao' || !t?.exibicoesDoDia) return false;
       const meta = producoes.roteiroDe?.(id)?.meta ?? {};
       const dia = dataDaClaquete(String(p.claquete ?? ''), hoje) || String(meta.dataExibicao ?? '').slice(0, 10) || String(p.exibicaoEm ?? '').slice(0, 10);
       const atracao = String(meta.programa ?? '').trim() || String(p.atracao ?? '').trim() || (await t.atracaoDaClaquete?.(String(p.claquete ?? ''))) || '';
