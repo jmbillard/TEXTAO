@@ -213,8 +213,9 @@ export const PRACAS_ABERTAS_NO_CELULAR = 3;
 
 /** As praças abertas ao abrir a tela, na ordem da tela. #412: todas as que a pessoa não recolheu (no celular, até o
     máximo); com lugar sobrando (#210: as que couberem), as recolhidas também abrem (o recolher diz quem fica de fora, e a
-    tela nunca abre toda fechada). Sem lugar nem para uma, uma abre assim mesmo. As praças sem opção no Trello (#282: os
-    Filmes, os VTs) ficam por último em cada grupo (as não recolhidas e as recolhidas) e só abrem com lugar sobrando.
+    tela nunca abre toda fechada). Sem lugar nem para uma, uma abre assim mesmo. #419: as praças sem opção no Trello
+    (#282: os Filmes, os VTs) abrem junto com as outras; só na hora de cortar (o máximo do celular, o lugar que sobra para
+    as recolhidas) elas ficam por último em cada grupo (as não recolhidas e as recolhidas).
     @param cabem quantas abertas cabem na largura (`quantasCabem`)
     @param porUltimo as siglas das praças sem opção no Trello
     @param maximo no celular, `PRACAS_ABERTAS_NO_CELULAR`; no computador, sem limite */
@@ -222,8 +223,8 @@ export function abertasNoComeco(pracas: readonly string[], recolhidos: readonly 
   // as praças sem opção por último em cada grupo: as não recolhidas, depois as recolhidas
   const emOrdem = (xs: readonly string[]) => [...xs.filter((p) => !porUltimo.includes(p)), ...xs.filter((p) => porUltimo.includes(p))];
   const naoRecolhidas = emOrdem(pracas.filter((p) => !recolhidos.includes(p)));
-  // as praças sem opção (#282) continuam abrindo só com lugar sobrando: o "todas abertas" é das praças
-  const n = Math.max(1, Math.min(maximo, Math.max(cabem, naoRecolhidas.filter((p) => !porUltimo.includes(p)).length)));
+  // #419: as praças sem opção (#282) entram no "todas abertas", como as outras
+  const n = Math.max(1, Math.min(maximo, Math.max(cabem, naoRecolhidas.length)));
   const escolhidas = new Set([...naoRecolhidas, ...emOrdem(pracas.filter((p) => recolhidos.includes(p)))].slice(0, n));
   return pracas.filter((p) => escolhidas.has(p));
 }

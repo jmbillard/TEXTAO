@@ -93,8 +93,8 @@ import { CASCATA_MS } from './cena';
    o prazo é o escolhido no card aberto ou o dia da claquete (nunca a exibição) e, sem ele, nada; o "Entregar" e o
    "Voltar para a Entrada" são setas na mesma linha; o card mostra o redator e o editor do Roteiro ligado.
    #217, #282: os Filmes e os VTs são praças sem opção no Trello (a regra e a ordem da Configuração), com o bloco delas
-   (as mesmas colunas, a mesma grade e a mesma rolagem; recolhem e se arrastam como as praças, e só abrem com lugar
-   sobrando depois das outras); o card fica só no bloco dele, com ou sem designer. E os filtros
+   (as mesmas colunas, a mesma grade e a mesma rolagem; recolhem e se arrastam como as praças, e, #419, abrem junto
+   com elas); o card fica só no bloco dele, com ou sem designer. E os filtros
    "sem designer" e "meus cards", na ponta da linha do título, ao lado do da campanha, valem na tela inteira e ficam
    lembrados por pessoa. Com qualquer filtro (também o da campanha), os cards que saem e os que voltam fecham e abrem
    a vaga (as Vagas, como a Fila), e os que ficam deslizam para o lugar novo.
@@ -1403,8 +1403,9 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   });
   // até a medida, nenhuma praça: elas chegam já com o que cabe, sem abrir e fechar (nem deslizar a largura) na chegada
   const aVista = porPraca && cabem === null ? [] : blocos;
-  // os Filmes e os VTs (#282) só abrem com lugar sobrando; #284: o que a pessoa abriu (com a ordem dela guardada) vale
-  // como as outras praças, na ordem dela
+  // #419: os Filmes e os VTs (#282) abrem junto com as praças; só no corte (o máximo do celular, o lugar que sobra para
+  // as recolhidas) ficam por último. #284: o que a pessoa abriu (com a ordem dela guardada) vale como as outras praças,
+  // na ordem dela
   const porUltimo = blocosDasPracas.filter((b) => b.semOpcao && (!ordem.length || recolhidosLembrados.includes(b.praca))).map((b) => b.praca);
   // (a praça que saiu da tela, numa releitura, não conta entre as abertas)
   // #412: no computador, sem limite de praças abertas (a área rola para o lado); no celular, como antes, até 3

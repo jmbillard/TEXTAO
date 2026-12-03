@@ -14,6 +14,20 @@ describe('as praças abertas (#412: todas no computador; no celular, no máximo 
     expect(abertasNoComeco(['G5', 'RJ', 'SP', 'INTER', 'BH', 'DF'], ['RJ'], 2)).toEqual(['G5', 'SP', 'INTER', 'BH', 'DF']);
   });
 
+  it('#419: os Filmes e os VTs (as praças sem opção no Trello) abrem junto com as praças, mesmo sem lugar sobrando', () => {
+    const pracas = ['G5', 'FILMES', 'VTS', 'RJ', 'SP'];
+    const semOpcao = ['FILMES', 'VTS'];
+    expect(abertasNoComeco(pracas, [], 2, semOpcao)).toEqual(pracas);
+    // continuam recolhíveis como qualquer bloco: a recolhida fica de fora
+    expect(abertasNoComeco(pracas, ['VTS'], 2, semOpcao)).toEqual(['G5', 'FILMES', 'RJ', 'SP']);
+    // no celular, até 3: as praças primeiro, e os Filmes e os VTs no lugar que sobra
+    expect(abertasNoComeco(pracas, [], M, semOpcao, M)).toEqual(['G5', 'RJ', 'SP']);
+    expect(abertasNoComeco(pracas, ['RJ'], M, semOpcao, M)).toEqual(['G5', 'FILMES', 'SP']);
+    // com "meus cards" sem card da pessoa em nenhuma, as de sempre: os Filmes e os VTs também
+    const bloco = (praca: string) => ({ praca, nome: praca, semOpcao: semOpcao.includes(praca) || undefined, colunas: { entrada: [], produzindo: [], entregue: [] } });
+    expect(abertasComOsMeus(pracas.map(bloco), [], 2)).toEqual(pracas);
+  });
+
   it('no celular, como antes: as não recolhidas, na ordem da tela, até 3', () => {
     expect(abertasNoComeco(['G5', 'RJ', 'SP', 'INTER'], [], M, [], M)).toEqual(['G5', 'RJ', 'SP']);
     expect(abertasNoComeco(['G5', 'RJ', 'SP', 'INTER'], ['RJ'], M, [], M)).toEqual(['G5', 'SP', 'INTER']);
