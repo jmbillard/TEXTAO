@@ -490,13 +490,18 @@ async function oChecklistEOTexto({ p, db, api, chamadasAoTrello, itensDe, ID, pr
 
   // o texto do roteiro muda depois do envio (a leitura de antes guardou as artes do texto como estavam): a primeira
   // arte cresce e entra uma arte nova; o card e o checklist do Trello acompanham
+  // #457: as artes do card antes da mudança (sozinho, só a HOJE; na bateria, os passos de antes da parte deixam outras no
+  // checklist da Festa, que ficam como estão)
+  const deAntes = semAlteracoes(await lerAberta());
+  assert.ok(deAntes.some(([n]) => n === 'HOJE'), `a HOJE no card antes da mudança (${JSON.stringify(deAntes)})`);
+  const comAHoje = (nome, feita) => deAntes.map(([n, f]) => (n === 'HOJE' ? [nome, feita] : [n, f]));
   comTexto(['HOJE NA PRAÇA', 'f1'], ['SÁBADO, DEPOIS DO JORNAL', 'f2'], ['O CORAL', 'f3']);
   let antes = chamadasAoTrello.length;
   const depoisDoTexto = await lerAberta();
   const escritas = chamadasAoTrello.slice(antes).filter((c) => !c.startsWith('GET')).map((c) => decodeURIComponent(c));
   assert.ok(escritas.some((c) => /checkItem\/\S+ \?name=HOJE NA PRAÇA$/.test(c)), `o item do checklist renomeado: ${escritas.join(' | ')}`);
   assert.ok(escritas.some((c) => c.includes('name=O CORAL')), `a arte nova no checklist: ${escritas.join(' | ')}`);
-  assert.deepEqual(semAlteracoes(depoisDoTexto), [['HOJE NA PRAÇA', false], ['O CORAL', false]], 'renomeada e a nova');
+  assert.deepEqual(semAlteracoes(depoisDoTexto), [...comAHoje('HOJE NA PRAÇA', false), ['O CORAL', false]], 'renomeada e a nova');
   assert.ok(depoisDoTexto.eventos.some((e) => e.tipo === 'arte-renomeada' && e.antes === 'HOJE' && e.depois === 'HOJE NA PRAÇA'), 'a renomeada na linha do tempo');
 
   // no Trello, a equipe corrige o nome e marca (o caso do usuário: "ON SECADA" virou "JON SECADA", 100%); o card lido
@@ -509,7 +514,7 @@ async function oChecklistEOTexto({ p, db, api, chamadasAoTrello, itensDe, ID, pr
   await recarregar();
   await blocoDasArtes.locator('[data-parte="pedido"] li', { hasText: 'HOJE NA PRAÇA DA MATRIZ' }).waitFor({ timeout: 10000 });
   const lida = await lerAberta();
-  assert.deepEqual(semAlteracoes(lida), [['HOJE NA PRAÇA DA MATRIZ', true], ['O CORAL', false]], 'o nome e a marca do Trello');
+  assert.deepEqual(semAlteracoes(lida), [...comAHoje('HOJE NA PRAÇA DA MATRIZ', true), ['O CORAL', false]], 'o nome e a marca do Trello');
   assert.ok(lida.eventos.some((e) => e.tipo === 'arte-renomeada' && e.origem === 'Trello'), 'a linha do tempo diz que veio do Trello');
   assert.match(await blocoDasArtes.locator('.ar-conta').getAttribute('title'), /^\d+ no texto · /);
   await capturar(p, 'revisao-255-checklist-do-trello');
