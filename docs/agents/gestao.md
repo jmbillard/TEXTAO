@@ -9,6 +9,15 @@ subagente começa do zero: o briefing é tudo o que ele sabe.
   issue direta para um ajuste) ou entra numa que já existe. Decisão de domínio vai para o `GLOSSARY.md` ou para um
   ADR na hora (skill `domain-modeling`).
 - **Um por vez.** Siga a ordem dos bloqueios. Só rode em paralelo quando o usuário pedir.
+- **Protótipo não é ordem de implementar** (decisão do usuário, 03/12/2026). Quando a issue depende de um protótipo,
+  o caminho é: protótipo → correções do usuário → protótipo revisado → aprovação. A implementação só começa quando o
+  usuário disser, com as palavras dele, que pode implementar. Escolher uma alternativa ou dizer "siga o padrão" é
+  pedido de revisão do protótipo, não de código.
+- **O protótipo parte do que existe.** Antes de desenhar, o agente levanta o inventário da tela de hoje: cada peça,
+  campo, botão e seção que o app mostra, com a captura do app real. Ele também lê o glossário, os ADRs e o catálogo da
+  área. No protótipo, tudo o que existe hoje continua presente, e cada peça corresponde a uma peça do catálogo; o que
+  for novo aparece marcado como "novo". O protótipo não muda nenhuma regra. Se uma regra parecer pedir mudança, ela
+  vai para as flags. Antes de mandar ao usuário, o gestor confere o protótipo contra o inventário.
 - **O modelo pela faixa do trabalho** (decisão do usuário, 03/12/2026). Ao chamar o subagente, o gestor escolhe o
   modelo e diz a faixa no briefing:
   - **Básico, Haiku:** buscas e leituras, textos e rótulos, documentos, capturas e conferências simples.
