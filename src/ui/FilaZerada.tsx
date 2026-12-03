@@ -4,6 +4,7 @@ import { escolherCena, memoriaDaFila, type Cena } from './filaZerada';
 import { CHAMA_DA_VELA } from './fogo';
 import { plural, semMovimento } from './util';
 import { useEstiloVisual } from './EstiloVisual';
+import { ateAViradaEmBrasilia, hojeEmSaoPaulo } from '../modelo/prazo';
 
 /*
   A comemoração da fila zerada: a última ficha sai, o título vira "Fila em dia" e, entre o título e o No Trello, uma
@@ -47,11 +48,8 @@ export interface FilaZerada {
   acabar: (n: number) => void;
 }
 
-const isoLocal = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const ateAmanha = () => {
-  const d = new Date();
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime() - d.getTime() + 1000;
-};
+// #437: o dia vira no relógio de Brasília, como o hoje da fila
+const ateAmanha = () => ateAViradaEmBrasilia() + 1000;
 const telaVisivel = () => typeof document === 'undefined' || document.visibilityState !== 'hidden';
 
 /**
@@ -68,7 +66,7 @@ export function useFilaZerada(
   const [festa, setFesta] = useState<Festa | null>(null);
   const [visivel, setVisivel] = useState(telaVisivel);
   const tirando = saindo != null;
-  const hoje = isoLocal(new Date());
+  const hoje = hojeEmSaoPaulo();
   // a virada do dia: a fila se relê à meia-noite (o pendente que foi ao ar sai da conta sem comemorar)
   const [, virar] = useReducer((n: number) => n + 1, 0);
   useEffect(() => {

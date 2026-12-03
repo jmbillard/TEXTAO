@@ -20,6 +20,7 @@ import { useCodigoDasVersoes } from './CodigoDasVersoes';
 import { nomeNaTela } from '../modelo/versoesDoRoteiro';
 import { apelidoDoRoteiro, relerApelidos, useApelidos } from '../dados/apelidos';
 import { agruparPorDia, artesParaMostrar, LER_ANDAMENTO_MS, claqueteParaMostrar, CRITERIOS, eixoDaSemana, filaVisivel, inicioDaSemana, isoLocal, montarSemana, mudancasDaSemana, noTrello, nomeDaEtiqueta, pedeRevisao, peDoCard, pendentes, periodoNaContagem, proximoParaRevisar as proximoDaFila, soAsPrioridades, type CardDaSemana, type CriterioDaAgenda, type EtapaDoCard, type GrupoDia, type PeDoCard } from './fila';
+import { diaDeBrasilia } from '../modelo/prazo';
 import { useTelaDeCelular } from './faixa';
 import { SanfonaDaSemana } from './SanfonaDaSemana';
 import { diaEscolhidoNaSanfona } from '../modelo/sanfona';
@@ -880,7 +881,8 @@ function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '
   // a semana na tela chega à que as setas pediram depois que a anterior sai (useTrocaDeSemana), em todas as larguras
   const grade = useRef<HTMLDivElement>(null);
   const troca = useTrocaDeSemana(grade, deslocamento, DA_SEMANA_NA_SANFONA, DA_SEMANA_NA_SANFONA, true);
-  const agora = new Date();
+  // #437: o hoje da Agenda é o de Brasília, como nas Produções, em qualquer fuso
+  const agora = diaDeBrasilia();
   const hoje = isoLocal(agora);
   const s = montarSemana(lista, andamento, agora, troca.mostrada, criterio);
   // o período conta, pelas datas, até a semana na tela (também quando o critério muda o começo da semana: por entrada,

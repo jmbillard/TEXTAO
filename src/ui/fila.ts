@@ -3,6 +3,7 @@ import type { Meta } from '../modelo/tipos';
 import { claquetePadrao } from '../modelo/vocabularios';
 import { apelidoDoRoteiro } from '../dados/apelidos';
 import { dataPorExtenso } from './util';
+import { diaDeBrasilia } from '../modelo/prazo';
 
 /**
  * A claquete que a tela mostra (agenda, ficha da fila, topo do editor): o apelido da claquete do roteiro (#120, #154), quando há; senão, o nome
@@ -60,7 +61,7 @@ export function filaVisivel(roteiros: Resumo[] | null, saindo: string | undefine
 }
 
 /** O que ainda pede trabalho: nem foi ao ar, nem já está no Trello. É isso que a fila conta. */
-export function pendentes(lista: Resumo[], agora = new Date()): Resumo[] {
+export function pendentes(lista: Resumo[], agora = diaDeBrasilia()): Resumo[] {
   const hoje = isoLocal(agora);
   return lista.filter((r) => !noTrello(r) && !(ehData(r.meta.dataExibicao) && r.meta.dataExibicao < hoje));
 }
@@ -69,7 +70,7 @@ export function pendentes(lista: Resumo[], agora = new Date()): Resumo[] {
     que ninguém revisou (nem eu) e que nenhuma outra pessoa está com aberto agora, fora o roteiro em que estou. Sem
     nenhum, undefined: quem pediu volta para a fila. É o que o Enviar do editor e a tecla R da fila abrem. Abrir à mão
     um roteiro em que alguém já está continua livre (é a edição simultânea); só a sugestão do próximo pula. */
-export function proximoParaRevisar(fila: Resumo[], eu: { email?: string; roteiro?: string }, presenca: PresencaNosRoteiros, agora = new Date()): Resumo | undefined {
+export function proximoParaRevisar(fila: Resumo[], eu: { email?: string; roteiro?: string }, presenca: PresencaNosRoteiros, agora = diaDeBrasilia()): Resumo | undefined {
   const meu = (eu.email ?? '').toLowerCase();
   const deOutro = (id: string) => (presenca[id] ?? []).some((p) => p.email.toLowerCase() !== meu);
   const livres = pendentes(fila, agora).filter((r) => r.id !== eu.roteiro && pedeRevisao(r) && !r.revisadoPor && !deOutro(r.id));
@@ -81,7 +82,7 @@ export function proximoParaRevisar(fila: Resumo[], eu: { email?: string; roteiro
 export const LER_ANDAMENTO_MS = 60_000;
 
 /** diasExtras: dias que aparecem mesmo sem roteiro (os dias que só têm filme). */
-export function agruparPorDia(lista: Resumo[], agora = new Date(), diasExtras: string[] = []): { proximos: GrupoDia[]; exibidos: GrupoDia[] } {
+export function agruparPorDia(lista: Resumo[], agora = diaDeBrasilia(), diasExtras: string[] = []): { proximos: GrupoDia[]; exibidos: GrupoDia[] } {
   const hoje = isoLocal(agora);
   const amanha = isoLocal(new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() + 1));
   const porDia = new Map<string, Resumo[]>();
@@ -274,7 +275,7 @@ const horaDoInstante = (s: string) => {
   return `${d.getHours()}h${String(d.getMinutes()).padStart(2, '0')}`;
 };
 
-export function peDoCard(c: Pick<CardDaSemana, 'r' | 'andamento' | 'entrada'>, criterio: CriterioDaAgenda, agora = new Date()): PeDoCard | null {
+export function peDoCard(c: Pick<CardDaSemana, 'r' | 'andamento' | 'entrada'>, criterio: CriterioDaAgenda, agora = diaDeBrasilia()): PeDoCard | null {
   const exibicao = ehData(c.r.meta.dataExibicao) ? c.r.meta.dataExibicao : '';
   const aoAr = (hora: string, depoisDoAr = false): PeDoCard => (exibicao ? { hora, rotulo: 'ao ar', dia: diaCurto(exibicao, agora), depoisDoAr } : { hora, rotulo: 'sem exibição', dia: '', depoisDoAr: false });
   if (criterio === 'entrada') return aoAr(c.entrada ? horaDoInstante(c.entrada) : '');
@@ -289,7 +290,7 @@ export function peDoCard(c: Pick<CardDaSemana, 'r' | 'andamento' | 'entrada'>, c
 /** A semana começa em ontem, para o dia que passou estar sempre à mão; hoje fica na segunda coluna. Por entrada, a
     semana termina hoje (ninguém entra amanhã). deslocamento: quantas semanas para a frente (ou para trás, negativo) a
     partir da de agora. */
-export function montarSemana(lista: Resumo[], andamento: Record<string, Andamento>, agora = new Date(), deslocamento = 0, criterio: CriterioDaAgenda = 'exibicao'): Semana {
+export function montarSemana(lista: Resumo[], andamento: Record<string, Andamento>, agora = diaDeBrasilia(), deslocamento = 0, criterio: CriterioDaAgenda = 'exibicao'): Semana {
   const { dias, semData, anteriores } = montarDias(lista, andamento, agora, inicioDaSemana(deslocamento, criterio), 7, criterio);
   const { dia1, mes1, dia2, mes2 } = partesDoPeriodo(dias[0].iso, dias[6].iso, mesPorExtenso);
   return { dias, semData, anteriores, periodo: `${dia1}${mes1} – ${dia2}${mes2}`, ...resumoDosDias(dias) };

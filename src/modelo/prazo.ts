@@ -107,6 +107,14 @@ export function semanasDoMes(mes: string): (string | null)[][] {
 const DIAS_CURTOS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 /** O dia de hoje (AAAA-MM-DD) em São Paulo. */
 export const hojeEmSaoPaulo = () => DIA_EM_SAO_PAULO.format(new Date());
+/** O dia de Brasília como uma data do aparelho: o meio-dia local do dia que é hoje em São Paulo. É o "agora" das contas
+    de dia da Agenda e da fila (#437), que leem os campos locais da data: em qualquer fuso, o hoje é o de Brasília. */
+export function diaDeBrasilia(agora = new Date()): Date {
+  const [a, m, d] = DIA_EM_SAO_PAULO.format(agora).split('-').map(Number);
+  return new Date(a, m - 1, d, 12);
+}
+/** Quanto falta (ms) para o dia virar em Brasília. */
+export const ateAViradaEmBrasilia = (agora = Date.now()) => Date.parse(`${vizinho(DIA_EM_SAO_PAULO.format(agora), 1)}T00:00:00${DESLOCAMENTO}`) - agora;
 const vizinho = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 /** "qua 25/11", do dia AAAA-MM-DD. */
 export function diaComASemana(dia: string) {
