@@ -60,8 +60,8 @@ export interface GrupoDaLinha<T extends ItemDaLinhaDoTempo = ItemDaLinhaDoTempo>
 }
 
 /** A ordem dos grupos por etapa: a do fluxo, de trás para a frente (a mesma de ETAPAS_DA_LINHA). */
-const ORDEM_DAS_ETAPAS: readonly EtapaDaLinha[] = ['entregue', 'produzindo', 'entrada', 'revisao'];
-const NOME_DA_ETAPA: Record<EtapaDaLinha, string> = { entregue: 'Entregue', produzindo: 'Produzindo', entrada: 'Entrada', revisao: 'Na revisão' };
+const ORDEM_DAS_ETAPAS: readonly EtapaDaLinha[] = ['entregue', 'produzindo', 'entrada', 'revisao', 'escrita'];
+const NOME_DA_ETAPA: Record<EtapaDaLinha, string> = { entregue: 'Entregue', produzindo: 'Produzindo', entrada: 'Entrada', revisao: 'Na revisão', escrita: 'Escrita e aprovação' };
 const DIAS_DA_SEMANA = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
 const DIA_MS = 86_400_000;
 const diaDe = (iso: string) => diaEHoraDoPrazo(iso).dia;
@@ -77,7 +77,7 @@ function nomeDoDia(dia: string, hoje: string): string {
 
 /**
  * Os grupos da linha do tempo, sem os vazios. Por etapa, na ordem do fluxo de trás para a frente (Entregue, Produzindo,
- * Entrada, Na revisão), e abre a mais nova; por data, do dia mais novo para o mais velho, e abrem hoje e ontem (sem
+ * Entrada, Na revisão e, #427, Escrita e aprovação), e abre a mais nova; por data, do dia mais novo para o mais velho, e abrem hoje e ontem (sem
  * eles, o mais novo).
  * @param filtro só as ações desta pessoa (ou da automação); null, de todos
  */
