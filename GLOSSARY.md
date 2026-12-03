@@ -36,9 +36,11 @@ O reconhecimento da atração segue a prioridade de fora para dentro. Vale a key
 PROMeiro procura dentro do complemento, e assim por diante. O que acha lá dentro é só **sugerido**: a claquete fica sem
 atração, com a de dentro em primeiro na escolha, até alguém confirmar.
 
-A cabeça pode trazer **mais de uma atração**, separadas por barra: `Tempo/Nostra` chama as duas novelas do Vale a Pena
+A cabeça pode trazer **mais de uma atração**. Como o nome do arquivo não aceita barra, elas vêm separadas por espaço,
+traço ou underline (`Tempo Nostra`, `Tempo-Nostra`, `Tempo_Nostra`; a barra só aparece no que é digitado). `Tempo/Nostra` chama as duas novelas do Vale a Pena
 Ver de Novo (Além do Tempo e Terra Nostra). A Produção fica ligada às duas, como no Teable. As pastas, a categoria e o
-resto vêm das duas: quando são iguais (o caminho de Além do Tempo é o de Terra Nostra), aparecem uma vez só.
+resto vêm das duas: quando são iguais (o caminho de Além do Tempo é o de Terra Nostra), aparecem uma vez só. Como o espaço também separa as palavras de uma atração só (`Encontro com…`), o PROMeiro acha as
+keys na cabeça pela mais longa primeiro, e o que sobra sem key não vira atração.
 
 O complemento é parte do nome e diferencia as peças. `Domingao(dp Fut) 6/12` e `Domingao 6/12` são duas claquetes, com
 duas Produções, da mesma atração. O mesmo vale para `Fant(Interpol)` e `Gala 6/12 (Making Maes)`. O complemento só deixa
