@@ -42,7 +42,7 @@ interface PropsDosFilmes {
 }
 
 const AJUDA_DOS_FILMES =
-  'Para onde vai o card de filme que a aba Filmes cria: a praça dele (uma das praças), a lista com FILME no nome, a etiqueta FILME em todos e a etiqueta com o nome da sessão (Supercine → SUPERCINE). As sessões vêm do cadastro de atrações (acervo do filme, mais a Sessão da Tarde). Ligadas pelo nome.';
+  'Para onde vai o card de filme que a aba Filmes cria: a praça dele (uma das praças), a lista com FILME no nome, a etiqueta FILME em todos e a etiqueta com o nome da sessão (Sessão Pipoca → SESSÃO PIPOCA). As sessões vêm do cadastro de atrações (acervo do filme, mais a Sessão da Tarde). Ligadas pelo nome.';
 
 function textoDaExcecaoNosFilmes(l: Ligacao, estado: EstadoDosFilmes, quadro: QuadroLido | null): { titulo: string; detalhe: string } {
   const nome = l.nome ? `"${l.nome}"` : '';

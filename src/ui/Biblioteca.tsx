@@ -58,14 +58,16 @@ import { MenuDeContexto } from './MenuDeContexto';
 import { GrifoDaPrioridade, PRIORIDADE_MUDOU } from './GrifoDaPrioridade';
 import { corrigirLiberacao, letraEVersaoDoRoteiro, marcaDaLetraEVersao } from '../modelo/letraEVersao';
 
-/** Roteiros de demonstração, lidos de ./exemplos.json (arquivo → base64) quando o build é feito com VITE_EXEMPLOS=1. */
+/** Roteiros de demonstração, lidos de ./exemplos.json (arquivo → base64) quando o build é feito com VITE_EXEMPLOS=1.
+    #437: os nomes são fictícios, no estilo dos da instância de demonstração; o exemplos.json usa os mesmos nomes de
+    arquivo. */
 const EXEMPLOS: [string, string][] = import.meta.env.VITE_EXEMPLOS
   ? [
-      ['Quem Ama Cuida (colunas)', 'Quem_AmaPrologo26_10_Rede.docx'],
-      ['Eliana (.rtf)', 'Eliana_20_9.rtf'],
-      ['Encontro', 'Encontro_27_10.docx'],
-      ['Nobreza do Amor', 'Nobreza_27_10.docx'],
-      ['Futebol', 'FutBrasileirao28_10_Sp.docx'],
+      ['Flor de Sal (colunas)', 'Flor_De_SalPrologo26_10_Rede.docx'],
+      ['Domingo de Festa (.rtf)', 'Domingo_De_Festa_20_9.rtf'],
+      ['Café com Prosa', 'Cafe_Com_Prosa_27_10.docx'],
+      ['Vento Norte', 'Vento_Norte_27_10.docx'],
+      ['Arena Total', 'Arena_Total28_10_Sp.docx'],
     ]
   : [];
 
@@ -1417,7 +1419,7 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
     >
       <label>
         <span className="rotulo">Claquete do roteiro</span>
-        <input autoFocus value={claqueteNova} onChange={(e) => setClaqueteNova(e.target.value)} placeholder="Quem Ama(Prologo)26/10 Rede" aria-label="Claquete do roteiro" />
+        <input autoFocus value={claqueteNova} onChange={(e) => setClaqueteNova(e.target.value)} placeholder="Flor de Sal(Prologo)26/10 Rede" aria-label="Claquete do roteiro" />
       </label>
       <small className="suave">É pela claquete que vêm o editor, a praça e a data. Depois é só colar o texto do Word na folha.</small>
       <div className="colar-acoes">

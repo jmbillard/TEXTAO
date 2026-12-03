@@ -516,7 +516,7 @@ export function App() {
       // o editor vem da pauta da edição, pela claquete
       const pauta = await consultarPauta(imp.meta.claquete);
       if (!imp.meta.editor) imp.meta.editor = pauta.editor;
-      // quando a claquete bate com a pauta, vale a grafia de lá: "Quem Ama(Prologo)26/10 Rede"
+      // quando a claquete bate com a pauta, vale a grafia de lá: "Flor de Sal(Prologo)26/10 Rede"
       if (pauta.claquete) imp.meta.claquete = claquetePadrao(pauta.claquete);
       // quem sobe o arquivo não é o redator: sem redator, o login não entra no lugar dele (a fila sugere um nome)
       const agora = new Date().toISOString();
