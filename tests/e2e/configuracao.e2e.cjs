@@ -2652,11 +2652,25 @@ async function transicoes(navegador, url, tema) {
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 560 }, colorScheme: tema, ...(reduzido ? { reducedMotion: 'reduce' } : {}) }, { hash: '#/configuracao/sistema' });
     await p.locator('.cfg-secao[data-secao="conexoes"]').waitFor();
     // a troca de página: a página nova sobe de leve, e o ícone da escolhida dá o pulinho (o mesmo do caminho do topo)
+    // #411: as animações contadas a cada quadro desde o clique (com a máquina carregada, a página demorava a chegar e a
+    // animação dela, curta, já tinha acabado quando o teste olhava)
+    await p.evaluate(() => {
+      const visto = { pagina: 0, icone: 0, ligado: true };
+      window.__animou = visto;
+      // as que duram de verdade: com o movimento reduzido, a animação vira um instante (0,01 ms) e não conta
+      const quantas = (el) => (el?.getAnimations() ?? []).filter((a) => Number(a.effect?.getComputedTiming().duration) > 50).length;
+      const olhar = () => {
+        if (!visto.ligado) return;
+        visto.pagina = Math.max(visto.pagina, quantas(document.querySelector('main.cfg')));
+        visto.icone = Math.max(visto.icone, quantas(document.querySelector('.cfg-pag[data-pagina="trello"] .icone-do-seletor[data-escolhido] svg')));
+        requestAnimationFrame(olhar);
+      };
+      olhar();
+    });
     await p.locator('.cfg-pag[data-pagina="trello"]').click();
     await p.locator('.cfg-cabeca h1', { hasText: 'Trello e praças' }).waitFor();
     await p.locator(PRACAS).waitFor();
-    const naPagina = await p.locator('main.cfg').evaluate((m) => m.getAnimations().length);
-    const noIcone = await p.locator('.cfg-pag[data-pagina="trello"] .icone-do-seletor[data-escolhido] svg').evaluate((s) => s.getAnimations().length);
+    const { pagina: naPagina, icone: noIcone } = await p.evaluate(() => ((window.__animou.ligado = false), window.__animou));
     if (reduzido) {
       assert.equal(naPagina, 0, 'com o movimento reduzido, a página troca sem animar');
       assert.equal(noIcone, 0, 'com o movimento reduzido, o ícone fica parado');
