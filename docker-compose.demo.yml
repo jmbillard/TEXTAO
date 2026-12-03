@@ -1,0 +1,28 @@
+# A instância de demonstração do PROMeiro (#428, ADR 0013): um stack à parte, com volume próprio.
+# Sem Trello, sem Teable, sem n8n e sem Redis: nenhuma rede de fora, nenhum segredo de conector.
+# No Portainer: Stacks → Add stack → Repository, com este arquivo no "Compose path" (docker-compose.demo.yml).
+services:
+  promeiro-demo:
+    # a mesma imagem do PROMeiro, construída deste repositório
+    build: .
+    pull_policy: build
+    container_name: promeiro-demo
+    restart: unless-stopped
+    ports:
+      - "${PORTA_DEMO:-8081}:80"
+    volumes:
+      # o volume da demonstração, só dela: nunca aponte para o volume do PROMeiro de verdade
+      - promeiro-demo-dados:/dados
+    environment:
+      # liga a demonstração: dados fictícios, banco à parte (/dados/demonstracao/demonstracao.db), conectores ignorados
+      - DEMO=1
+      # 🔒 a senha da demonstração (10 caracteres ou mais): quem a tem escolhe uma das pessoas fictícias e entra
+      - DEMO_SENHA=${DEMO_SENHA:-}
+      # opcionais: a demonstração atrás do Cloudflare Access (quem passa por ele não digita a senha, só escolhe a pessoa)
+      - ACCESS_TEAM_DOMAIN=${ACCESS_TEAM_DOMAIN:-}
+      - ACCESS_AUD=${ACCESS_AUD:-}
+      # opcional: o endereço da demonstração (fica só no Portainer, nunca no repositório)
+      - PROMEIRO_URL=${PROMEIRO_URL:-}
+
+volumes:
+  promeiro-demo-dados:

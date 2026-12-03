@@ -671,6 +671,8 @@
 :root[data-estilo='gradientes'] body { --faixa-do-topo: var(--grad-topo); }
 :root[data-estilo='gradientes'] .barra-topo .logo-app,
 :root[data-estilo='gradientes'] .barra-topo .logo-app b { color: #fff; }
+/* a etiqueta da demonstração (#428) na barra pintada: na tinta clara, como o logo */
+:root[data-estilo='gradientes'] .barra-topo .etiqueta-da-demo { color: #fff; }
 :root[data-estilo='gradientes'] .caminhos-do-topo > a,
 :root[data-estilo='gradientes'] .barra-topo .lupa-do-topo,
 :root[data-estilo='gradientes'] .barra-topo .caminho-area-barra { color: rgb(255 255 255 / 88%); }
@@ -819,6 +821,7 @@
 /* a barra do topo: a faixa de título do console */
 :root[data-estilo='retro'] body { --faixa-do-topo: linear-gradient(var(--topo-fundo) calc(100% - 4px), var(--px-borda) 0); }
 :root[data-estilo='retro'] .barra-topo .logo-app { color: #f4f4f4; }
+:root[data-estilo='retro'] .barra-topo .etiqueta-da-demo { color: #f4f4f4; }
 :root[data-estilo='retro'] .barra-topo .logo-app b { color: var(--px-destaque); }
 :root[data-estilo='retro'] .caminhos-do-topo > a,
 :root[data-estilo='retro'] .barra-topo .caminho-area-barra,

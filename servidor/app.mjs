@@ -63,6 +63,7 @@ import { acertarNArtesUmaVez, artesComOEstado, artesParaOCardDoTexto, contarArte
 import { completarAsPracasSemOpcao, conferirSecaoPracas, criarOpcoesDasNovas, lerOQuadro, lerQuadro, lerSecaoPracas, mudancasDaSecao, pracasSalvas, secaoDoPedido } from './configuracao-pracas.mjs';
 import { criarPessoas } from './configuracao-pessoas.mjs';
 import { TIPOS_COM_EMAIL, criarLigacaoDePessoas } from './ligacao-de-pessoas.mjs';
+import { criarAcessoDaDemo } from './demonstracao.mjs';
 import { criarNomesNovos, nomeNovoDoPedido } from './nomes-novos.mjs';
 import { criarPreferencias } from './preferencias.mjs';
 import { ESTADOS_DA_EDICAO, chaveDaEditada, criarEditadas } from './editadas.mjs';
@@ -652,7 +653,7 @@ const DIAS_DA_CONTAGEM = 90;
  * @param buscarNoTeams o fetch do cartão da pauta no Teams (#135); relogio () => o instante de agora, para os horários
  *   dele: os testes trocam pelo Teams falso e por um relógio parado
  */
-export function criarApp({ db, env: portainer = process.env, estaticos = null, cache = criarCache(portainer), configuracao = criarConfiguracao(db, portainer), abrirPg: abrir = abrirPg, buscarNoTeable = fetch, buscarNoGitHub = fetch, agendar = (f, ms) => setInterval(f, ms), esperaDoAviso = 5000, recuperacao: limitesDaRecuperacao = {}, buscarNoTeams = fetch, relogio = () => new Date(), backup = null, teste = process.env.NODE_ENV === 'test', esperaDoApagar = ESPERA_DO_TRELLO_MS, ...modulos }) {
+export function criarApp({ db, env: portainer = process.env, estaticos = null, cache = criarCache(portainer), configuracao = criarConfiguracao(db, portainer), abrirPg: abrir = abrirPg, buscarNoTeable = fetch, buscarNoGitHub = fetch, agendar = (f, ms) => setInterval(f, ms), esperaDoAviso = 5000, recuperacao: limitesDaRecuperacao = {}, buscarNoTeams = fetch, relogio = () => new Date(), backup = null, teste = process.env.NODE_ENV === 'test', esperaDoApagar = ESPERA_DO_TRELLO_MS, demo = null, sessoes: sessoesDeFora = null, ...modulos }) {
   const fabricas = { ...FABRICAS };
   // o cadastro do PROMeiro (#423): o mesmo armazém em todas as gerações da configuração
   const armazemDosCadastros = criarArmazemDosCadastros(db);
@@ -1491,6 +1492,16 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       console.warn(`[papéis] a semeadura fica para depois: ${e instanceof Error ? e.message : e}`);
     }
   }
+  /** As pessoas fictícias da demonstração (#428), cada uma com o papel dela, na primeira subida do banco: quem já está
+      nas pessoas fica como está (o administrador da demonstração pode ter mudado o papel). */
+  function porAsPessoasDaDemo() {
+    if (!demo) return;
+    const ja = new Set(papeis.pessoas().map((p) => p.email));
+    for (const p of demo.pessoas) {
+      if (p.email === demo.admin) papeis.entrou(p.email, p.nome);
+      else if (!ja.has(p.email)) papeis.atribuir(p.email, p.papel, demo.admin, p.nome);
+    }
+  }
   /** O papel e as permissões de quem pede (#203), no próprio `eu`: quem entra pela primeira vez fica registrado como
       Convidado (esperando um papel). */
   async function comPapel(eu) {
@@ -1501,8 +1512,25 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   }
   /* ---------- o acesso pela rede local (#213, ADR 0010) ---------- */
   // as sessões e o limite de tentativas ficam na memória: reiniciar desloga, e nada disso vai para o banco
-  const sessoes = criarSessoes();
+  // na demonstração (#428), as sessões vêm de fora: continuam valendo quando ela recomeça
+  const sessoes = sessoesDeFora ?? criarSessoes();
   const limite = criarLimite();
+  /* A demonstração (#428, servidor/demonstracao.mjs): só com `demo` (DEMO=1). Quem pede é a pessoa fictícia da sessão
+     da demonstração, e nenhum outro caminho de entrada vale (nem o Access como identidade, nem a senha da rede local,
+     nem o modo de teste). O JWT do Access conferido só dispensa a senha da demonstração. */
+  const acessoDaDemo = demo
+    ? criarAcessoDaDemo({
+        demo,
+        sessoes,
+        limite,
+        json,
+        lerCorpo,
+        passouPeloAccess: async (req) => {
+          const token = req.headers['cf-access-jwt-assertion'];
+          return !!(token && env.ACCESS_TEAM_DOMAIN && env.ACCESS_AUD && (await validarJwt(String(token), env.ACCESS_TEAM_DOMAIN, env.ACCESS_AUD).catch(() => null)));
+        },
+      })
+    : null;
   const senhaDe = db.prepare('SELECT senha FROM usuarios WHERE email = ?');
   const gravarSenha = db.prepare("INSERT INTO usuarios (email, nome, visto_em, senha) VALUES (?, '', '', ?) ON CONFLICT (email) DO UPDATE SET senha = excluded.senha");
   const ehAdministrador = (email) => papeis.daPessoa(email).papel.id === ADMIN;
@@ -1529,6 +1557,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   };
   /** Quem pede, com o papel. A sessão local de quem deixou de ser Administrador é fechada: volta à tela de entrar. */
   async function quemPede(req) {
+    if (acessoDaDemo) {
+      const pessoa = acessoDaDemo.identificar(req);
+      if (!pessoa) return null;
+      const { sessao, ...eu } = pessoa;
+      Object.defineProperty(eu, 'sessao', { value: sessao, enumerable: false });
+      return comPapel(eu);
+    }
     const eu = await identificar(req, env, { teste, sessoes });
     if (!eu) return null;
     // a sessão vale enquanto a pessoa é Administrador e a senha é a mesma com que entrou
@@ -1664,7 +1699,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   // as novidades das Pessoas (#423) comparam com as Produções do PROMeiro: a verificação espera as duas cargas
   const primeiraVerificacao = Promise.all([cargaDosCadastros, cargaInicial]).then(() => verificarPessoas()).catch(() => null);
   // a semeadura dos papéis (#203) espera a verificação das pessoas da partida (a tabela designers guardada)
-  const semeadura = primeiraVerificacao.then(() => semearOsPapeis());
+  const semeadura = primeiraVerificacao.then(() => semearOsPapeis()).then(() => porAsPessoasDaDemo());
   const verificacaoDiaria = agendar(() => verificarPessoas(), UM_DIA);
   verificacaoDiaria?.unref?.();
   /** A fila de reenvio da cópia dos cadastros (#432): o que não chegou ao Teable vai sozinho quando ele volta. */
@@ -5885,6 +5920,21 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const relatosDoNavegador = [];
   async function api(req, res, caminho) {
     const eu = await quemPede(req);
+    // a demonstração (#428): a entrada dela no lugar da entrada da rede local; sem DEMO=1, as rotas não existem
+    if (caminho === '/api/demo/entrar' || caminho === '/api/demo/sair') return acessoDaDemo ? acessoDaDemo.rota(req, res, caminho) : json(res, 404, { erro: 'Não encontrado.' });
+    if (acessoDaDemo && (caminho === '/api/entrar' || caminho === '/api/sair')) return json(res, 404, { erro: 'Não encontrado.' });
+    if (caminho === '/api/demo/recomecar') {
+      if (!demo) return json(res, 404, { erro: 'Não encontrado.' });
+      if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
+      if (!eu) return json(res, 401, { erro: 'Entre na demonstração para recomeçar.' });
+      // só o Administrador, como ele mesmo (o "ver como" não recomeça)
+      if (req.headers[CABECALHO_DO_VER_COMO] || !administraDeVerdade(eu)) return json(res, 403, { erro: 'Recomeçar a demonstração é só do administrador.' });
+      if (!demo.recomecar) return json(res, 503, { erro: 'Esta demonstração não sabe recomeçar.' });
+      console.log(`[demonstração] ${eu.email} pediu para recomeçar`);
+      // a resposta sai antes: recomeçar fecha este app
+      res.on('finish', () => setImmediate(() => void demo.recomecar().catch((e) => console.error('[demonstração] o recomeçar falhou:', e))));
+      return json(res, 202, { ok: true });
+    }
     if (caminho === '/api/entrar' || caminho === '/api/sair') return rotaDoAcessoLocal(req, res, caminho, eu);
     // o "ver como" do Administrador (#276, src/modelo/verComo.ts): com o cabeçalho, o pedido vale com as permissões que
     // ele tem e o papel visto também tem, nunca uma a mais; a resposta e a ação são as do papel visto. Só o Administrador
@@ -5911,10 +5961,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         // os papéis do "ver como" (#276), só para o Administrador: cada um com tudo o que pode, para o seletor
         const verComo = eu.papel?.id === ADMIN ? { papeisParaVer: papeisParaVer(papeis.papeis()) } : {};
         // minhasPracas: as praças da pessoa (#203, null é todas); `pracas` são as da Configuração
-        return json(res, 200, { ...eu, minhasPracas: eu.pracas ?? null, trello: trello.ligado, filmes: filmes.ligado, tour, pracas: pode(eu, 'ver') ? pracasParaONavegador(pracas) : [], admin, coordenacao: pode(eu, 'pauta'), ...(admin ? { novidades } : {}), ...verComo, ...dela });
+        return json(res, 200, { ...eu, minhasPracas: eu.pracas ?? null, trello: trello.ligado, filmes: filmes.ligado, tour, pracas: pode(eu, 'ver') ? pracasParaONavegador(pracas) : [], admin, coordenacao: pode(eu, 'pauta'), ...(admin ? { novidades } : {}), ...verComo, ...dela, ...(acessoDaDemo ? { demo: await acessoDaDemo.estado(req) } : {}) });
       }
       // sem login: o navegador pode se apresentar com o perfil local, se o modo de teste permitir; senão, a tela de
       // entrar da rede local (#213). Quem trouxe um JWT do Access que não conferiu fica com o aviso de sempre
+      if (acessoDaDemo) return json(res, 200, { email: null, perfilLocal: false, entrar: false, demo: await acessoDaDemo.estado(req) });
       const perfilLocal = teste && env.PERFIL_LOCAL === '1';
       return json(res, 200, { email: null, perfilLocal, entrar: !perfilLocal && !req.headers['cf-access-jwt-assertion'] });
     }

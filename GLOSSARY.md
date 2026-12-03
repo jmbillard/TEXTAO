@@ -691,6 +691,14 @@ o Trello ganha quando os dois discordam; sem ele, o PROMeiro é a única fonte. 
 conectado recebe uma cópia. As **Conexões** dizem qual quadro e qual base.
 _Evitar_: integração, fonte (sozinha), dependência
 
+**Demonstração** (instância de demonstração):
+O PROMeiro sem conectores (#428, ADR 0013), para mostrar a quem não é da equipe: sobe com `DEMO=1`, num container e
+num banco à parte, com os **dados de partida** (atrações, pessoas, escala, roteiros em todos os estados, Produções em
+todas as etapas e a Pauta), todos inventados e postos pelo próprio PROMeiro, nunca por conectores falsos. Entra-se com
+a **senha da demonstração** e a escolha de uma das **pessoas fictícias**; a etiqueta "demonstração" fica no topo de
+toda tela. **Recomeçar** (Configuração › Sistema, só o administrador) volta aos dados de partida.
+_Evitar_: sandbox, staging, homologação, ambiente de teste
+
 **Cadastro do PROMeiro**:
 Os designers, os editores, os redatores e as atrações (com as keys), no SQLite do PROMeiro (#423, ADR 0013). O e-mail
 do login liga a pessoa ao cadastro (o designer só pega um card com ele), e o **membro do Trello** escolhido na linha do

@@ -19,6 +19,7 @@ import { ehAreaDosRoteiros, type Area, type AreaDosRoteiros } from './modelo/are
 import { armazenamento, marcarTourVisto, atracaoNoServidor, relatarSemAtracao, atualizarVocabulario, temCadastros, consultarAcervo, consultarPauta, palpitesDoRedator, consultarProducao, enviarOEscrito, type EnvioFeito, resumoDaProducao, guardarOriginal, mandarParaTrello, pode, souAdministrador, minhasPaginasDaConfiguracao, papeisParaVerComo, escolherVerComo, vendoComo, minhasAreasDeTrabalho, noMontar, temTrello, temFilmes, permissoesDeQuemUsa, type TextoOriginal } from './dados/armazenamento';
 import { iniciarSessao, salvarPerfilLocal, type Identidade } from './dados/identidade';
 import { TelaDeEspera } from './ui/TelaDeEspera';
+import type { EstadoDaDemo } from './dados/demonstracao';
 import { interpretar, lerArquivo, type Importacao } from './importar';
 import { docDaImportacao, motivoDaLeitura, textoDoOriginal } from './importar/paraEscrever';
 import { exportar, pendencias, roteiroDoJson, travamTrello } from './modelo/exportar';
@@ -232,12 +233,15 @@ export function App() {
   const [espera, setEspera] = useState(false);
   // direto pela rede local, sem login (#213): a tela de entrar (só o Administrador passa)
   const [entrar, setEntrar] = useState(false);
+  // a instância de demonstração (#428), sem ninguém escolhido: a senha dela e a escolha da pessoa
+  const [demo, setDemo] = useState<EstadoDaDemo | null>(null);
   useEffect(() => {
     void iniciarSessao().then((s) => {
       setIdentidade(s.identidade);
       setEspera(!!s.espera);
       setSemLogin(!!s.semLogin);
       setEntrar(!!s.entrar);
+      setDemo(s.demo ?? null);
       setAreas(s.areas);
       // #269: o PROMeiro abre no Hoje (a raiz); o "abrir na última área usada" saiu
       setPronto(true);
@@ -672,6 +676,7 @@ export function App() {
 
   if (!pronto) return <div className="pagina" />;
   // a senha conferiu: recomeça do zero, já com a sessão (o mais simples e o que garante tudo lido como admin)
+  if (demo) return <TelaDeEspera demo={demo} aoLiberar={() => location.reload()} />;
   if (entrar) return <TelaDeEspera entrar aoLiberar={() => location.reload()} />;
   // o Convidado sem o OK (#203) vê só a espera; quando o acesso chega, a sessão recomeça com o papel novo
   if (espera && identidade)

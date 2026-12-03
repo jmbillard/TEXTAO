@@ -1,0 +1,442 @@
+// Ponta a ponta da instância de demonstração (#428, spec #421, ADR 0013), rodado à parte do vitest:
+// `npm run e2e:demonstracao`.
+//
+// Sobe o servidor DE VERDADE (`node servidor/index.mjs`, num processo à parte), como na imagem de produção
+// (NODE_ENV=production), com DEMO=1 e a DEMO_SENHA, numa pasta de dados temporária e numa porta livre. As variáveis de
+// conector vão preenchidas de propósito, com endereços que não existem: a demonstração tem de ignorá-las. O Vite serve
+// as telas e repassa /api ao servidor. Nada é falso: nem Trello, nem Teable, nem vocabulário.
+// - a entrada: a senha errada não passa; a certa abre as pessoas fictícias; a Marina entra, com a etiqueta
+//   "demonstração" no topo;
+// - o fluxo inteiro: a Marina escreve e manda para aprovar; a Helena aprova pelo Hoje; a Produção nasce na Entrada e o
+//   Téo pega; a Paula arrasta do "para escalar" para a Elis, na Pauta de hoje;
+// - o recomeçar: quem não é administrador não tem a seção; o Bento recomeça na Configuração › Sistema, e os dados
+//   voltam aos de partida (o roteiro e a Produção feitos na demonstração somem);
+// - as capturas da demonstração recém-recomeçada, no escuro: o Hoje, os Roteiros, as Produções e a Pauta.
+//
+// Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:demonstracao
+// Com CAPTURAS=pasta, grava as capturas (densidade 2), no escuro.
+const assert = require('node:assert/strict');
+const { spawn } = require('node:child_process');
+const { mkdirSync, mkdtempSync, realpathSync, rmSync, existsSync } = require('node:fs');
+const net = require('node:net');
+const { tmpdir } = require('node:os');
+const { join } = require('node:path');
+const { checksVerdes, rolagemNosCantos } = require('./coerencia.cjs');
+
+let chromium;
+try {
+  ({ chromium } = require('playwright'));
+} catch {
+  console.error('Playwright não encontrado. Com ele instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:demonstracao');
+  process.exit(2);
+}
+
+const RAIZ = join(__dirname, '..', '..');
+const CAPTURAS = process.env.CAPTURAS || '';
+const SENHA = 'senha-inventada-da-demo';
+const MARINA = 'marina.lobo@exemplo.com';
+const HELENA = 'helena.sarmento@exemplo.com';
+const TEO = 'teo.arantes@exemplo.com';
+const PAULA = 'paula.viana@exemplo.com';
+const BENTO = 'bento.aguiar@exemplo.com';
+const ID = 'feito-na-demonstracao';
+
+const FUSO = 'America/Sao_Paulo';
+const hoje = new Date().toLocaleDateString('en-CA', { timeZone: FUSO });
+const mais = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+const diaMes = (iso) => `${Number(iso.slice(8))}/${Number(iso.slice(5, 7))}`;
+
+const portaLivre = () =>
+  new Promise((ok, erro) => {
+    const s = net.createServer().once('error', erro);
+    s.listen(0, () => {
+      const { port } = s.address();
+      s.close(() => ok(port));
+    });
+  });
+
+/** O servidor de verdade, num processo: a imagem de produção com DEMO=1. Devolve a porta, o log e o `descer`. */
+async function subirADemonstracao() {
+  const pasta = mkdtempSync(join(tmpdir(), 'promeiro-demo-e2e-'));
+  const porta = await portaLivre();
+  const log = [];
+  const processo = spawn(process.execPath, ['--no-warnings', join(RAIZ, 'servidor', 'index.mjs')], {
+    cwd: RAIZ,
+    env: {
+      PATH: process.env.PATH,
+      NODE_ENV: 'production',
+      DEMO: '1',
+      DEMO_SENHA: SENHA,
+      PORT: String(porta),
+      DADOS: pasta,
+      ESTATICOS: join(pasta, 'sem-site'),
+      // as de conector, preenchidas de propósito: a demonstração ignora (e nada sai para estes endereços, que não existem)
+      TRELLO_KEY: '0'.repeat(32),
+      TRELLO_TOKEN: 'ATTA' + '0'.repeat(72),
+      TRELLO_QUADRO: 'quadroQueNaoExiste',
+      TEABLE_URL: 'http://teable.invalid:3000',
+      TEABLE_TOKEN: 'token-que-nao-vale',
+      TEABLE_PG_URL: 'postgres://ninguem:nada@teable-db.invalid:5432/nada',
+      TEABLE_PG_ESQUEMA: 'bseQueNaoExiste',
+      N8N_FILMES_LER: 'http://n8n.invalid:5678/webhook/nada',
+      REDIS_URL: 'redis://redis.invalid:6379',
+      CADASTRO_ADMINS: 'alguem.de.fora@exemplo.com',
+      // o modo de desenvolvimento não vale na imagem de produção, nem na demonstração
+      DESENVOLVIMENTO: '1',
+      PERFIL_LOCAL: '1',
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const pronto = new Promise((ok, erro) => {
+    const ler = (b) => {
+      const t = String(b);
+      log.push(t);
+      if (/PROMeiro \(demonstração\) em/.test(t)) ok();
+    };
+    processo.stdout.on('data', ler);
+    processo.stderr.on('data', ler);
+    processo.once('exit', (c) => erro(new Error(`o servidor da demonstração saiu (${c}):\n${log.join('')}`)));
+    setTimeout(() => erro(new Error(`o servidor da demonstração não subiu:\n${log.join('')}`)), 60_000).unref();
+  });
+  await pronto;
+  return {
+    pasta,
+    porta,
+    log: () => log.join(''),
+    async descer() {
+      processo.removeAllListeners('exit');
+      processo.kill('SIGTERM');
+      await new Promise((ok) => (processo.exitCode !== null ? ok() : processo.once('exit', ok)));
+      rmSync(pasta, { recursive: true, force: true });
+    },
+  };
+}
+
+async function subirOVite(portaApi) {
+  const { createServer } = await import('vite');
+  const react = (await import('@vitejs/plugin-react')).default;
+  const porta = await portaLivre();
+  const cache = mkdtempSync(join(tmpdir(), 'promeiro-demo-vite-'));
+  const vite = await createServer({
+    configFile: false,
+    root: RAIZ,
+    logLevel: 'silent',
+    cacheDir: cache,
+    plugins: [react()],
+    server: { port: porta, strictPort: true, fs: { allow: [RAIZ, realpathSync(join(RAIZ, 'node_modules'))] }, proxy: { '/api': { target: `http://localhost:${portaApi}`, ws: true } } },
+  });
+  await vite.listen();
+  return {
+    url: `http://localhost:${porta}/`,
+    async descer() {
+      await vite.close();
+      rmSync(cache, { recursive: true, force: true });
+    },
+  };
+}
+
+const capturar = async (p, nome, fullPage = false) => {
+  if (!CAPTURAS) return;
+  mkdirSync(CAPTURAS, { recursive: true });
+  await p.waitForTimeout(500);
+  await p.screenshot({ path: join(CAPTURAS, `${nome}.png`), fullPage });
+};
+const unhas = (p, seletor) =>
+  p.evaluate((s) =>
+    [...document.querySelectorAll(s)]
+      .filter((e) => {
+        const c = getComputedStyle(e);
+        return (parseFloat(c.borderLeftWidth) >= 3 && c.borderLeftStyle !== 'none' && c.borderLeftColor !== c.borderTopColor) || /inset\s+([3-9]|\d{2,})px\s+0/.test(c.boxShadow);
+      })
+      .map((e) => e.className),
+  seletor);
+async function regrasDeUI(p, onde, seletor) {
+  assert.deepEqual(await checksVerdes(p), [], `${onde}: sem check verde`);
+  assert.deepEqual(await rolagemNosCantos(p), [], `${onde}: a barra fora do canto`);
+  assert.deepEqual(await unhas(p, seletor), [], `${onde}: sem unha`);
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${onde}: a página não rola para o lado`);
+}
+/** A etiqueta "demonstração" no topo, à vista. */
+async function etiquetaNoTopo(p, onde) {
+  const e = p.locator('.barra-topo .etiqueta-da-demo');
+  await e.waitFor({ timeout: 15000 });
+  assert.match(await e.innerText(), /demonstração|demo/i, `${onde}: a etiqueta`);
+  const caixa = await e.boundingBox();
+  assert.ok(caixa && caixa.width > 20 && caixa.y >= 0 && caixa.y < 90, `${onde}: a etiqueta está no topo, à vista`);
+}
+
+/** Um navegador novo; com `quem`, já dentro da demonstração como a pessoa (pela rota, com a senha). */
+async function abrir(navegador, url, hash, quem, opcoes = {}) {
+  const ctx = await navegador.newContext({ viewport: { width: 1440, height: 1000 }, colorScheme: 'dark', timezoneId: FUSO, locale: 'pt-BR', ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}), ...opcoes });
+  if (quem) {
+    const r = await ctx.request.post(`${url}api/demo/entrar`, { data: { senha: SENHA, pessoa: quem } });
+    assert.equal(r.status(), 200, `entrar como ${quem}`);
+  }
+  const p = await ctx.newPage();
+  const erros = [];
+  p.on('pageerror', (e) => erros.push(String(e)));
+  await p.goto(`${url}${hash}`);
+  const pedir = async (caminho, corpo) => {
+    const r = corpo === undefined ? await ctx.request.get(`${url}api${caminho}`) : await ctx.request.post(`${url}api${caminho}`, { data: corpo });
+    return { status: r.status(), corpo: await r.json().catch(() => null) };
+  };
+  return { ctx, p, erros, pedir };
+}
+
+/** O retrato dos dados, pelo administrador: para comparar a partida com o depois do recomeçar. */
+async function retrato(pedir) {
+  const producoes = (await pedir('/producoes')).corpo;
+  const blocos = (await pedir('/producoes/por-praca')).corpo.blocos;
+  const escritos = (await pedir('/roteiros-escritos')).corpo.roteiros.map((r) => r.id).sort();
+  const escalar = (await pedir('/pauta/para-escalar')).corpo.claquetes.map((c) => c.claquete).sort();
+  const cadastros = (await pedir('/cadastros')).corpo;
+  return {
+    total: producoes.total,
+    porEtapa: producoes.porEtapa,
+    cards: blocos.flatMap((b) => Object.entries(b.colunas).flatMap(([coluna, cards]) => cards.map((c) => `${b.praca}/${coluna}/${c.claquete}`))).sort(),
+    escritos,
+    escalar,
+    atracoes: cadastros.atracoes.map((a) => a.nome).sort(),
+    fila: (await pedir('/roteiros')).corpo.length,
+  };
+}
+
+async function aEntrada(navegador, url) {
+  const { ctx, p, erros } = await abrir(navegador, url, '', null);
+  await p.waitForSelector('.tela-espera[data-espera="demo"]', { timeout: 20000 });
+  assert.equal(await p.locator('.espera-pessoa').count(), 0, 'antes da senha, nenhuma pessoa aparece');
+  assert.match(await p.locator('.espera-topo .etiqueta-da-demo').innerText(), /demonstração/i);
+  await p.fill('#entrar-senha-da-demo', 'uma-senha-errada-qualquer');
+  await p.click('.espera-entrar .botao.primario');
+  await p.waitForSelector('.espera-erro');
+  assert.match(await p.locator('.espera-erro').innerText(), /não confere/);
+  await capturar(p, '01-entrada-senha-escuro');
+  await p.fill('#entrar-senha-da-demo', SENHA);
+  await p.click('.espera-entrar .botao.primario');
+  await p.waitForSelector('.espera-pessoa');
+  assert.equal(await p.locator('.espera-pessoa').count(), 13, 'as treze pessoas fictícias');
+  const texto = await p.locator('.espera-pessoas').innerText();
+  for (const papel of ['Redator', 'Coordenador de promo', 'Produtor do design', 'Designer', 'Produtor da edição', 'Editor', 'Administrador']) assert.ok(texto.includes(papel), `a lista tem ${papel}`);
+  assert.doesNotMatch(texto, /globo/i);
+  await regrasDeUI(p, 'a escolha da pessoa', '.espera-pessoas, .espera-pessoas *');
+  await capturar(p, '02-entrada-pessoas-escuro');
+  await p.locator('.espera-pessoa', { hasText: 'Marina Lobo' }).click();
+  await etiquetaNoTopo(p, 'o Hoje da Marina');
+  await p.waitForSelector('.hoje-bloco');
+  assert.match(await p.locator('.perfil-botao').innerText(), /Marina|ML/);
+  // o perfil: a pessoa fictícia e o trocar de pessoa
+  await p.click('.perfil-botao');
+  await p.waitForSelector('.perfil-painel .perfil-trocar-de-pessoa');
+  assert.match(await p.locator('.perfil-painel').innerText(), /pessoa fictícia da demonstração/);
+  await capturar(p, '03-hoje-da-redatora-escuro');
+  await p.click('.perfil-trocar-de-pessoa');
+  await p.waitForSelector('.tela-espera[data-espera="demo"] .espera-pessoa', { timeout: 20000 });
+  assert.equal(await p.locator('#entrar-senha-da-demo').count(), 0, 'trocar de pessoa não pede a senha de novo');
+  assert.deepEqual(erros, []);
+  await ctx.close();
+  // no celular, a etiqueta continua no topo
+  const cel = await abrir(navegador, url, '', MARINA, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  await etiquetaNoTopo(cel.p, 'o celular');
+  await cel.p.waitForSelector('.hoje-bloco');
+  assert.ok(await cel.p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'o celular não rola para o lado');
+  await capturar(cel.p, '04-hoje-celular-escuro');
+  assert.deepEqual(cel.erros, []);
+  await cel.ctx.close();
+}
+
+async function escreverEMandar(navegador, url) {
+  const { ctx, p, erros, pedir } = await abrir(navegador, url, '', MARINA);
+  assert.equal((await pedir('/roteiros-escritos', { id: ID, titulo: `Cozinha Aberta ${diaMes(mais(hoje, 9))}` })).status, 201, 'o roteiro novo');
+  await p.goto(`${url}#/roteiros/${ID}`);
+  await p.reload();
+  await p.waitForSelector('.folha-escrita:not(.chegando)', { timeout: 20000 });
+  await p.waitForFunction(() => document.activeElement?.closest('.texto-escrita') !== null);
+  await p.keyboard.type('NESTA SEMANA, A COZINHA É DE QUEM ASSISTE.', { delay: 6 });
+  await p.keyboard.press('Enter');
+  await p.keyboard.type('RECEITAS DA PLATEIA', { delay: 6 });
+  await p.keyboard.press('ControlOrMeta+u');
+  await p.keyboard.press('Enter');
+  await p.keyboard.type('SÁBADO, 11H', { delay: 6 });
+  await p.keyboard.press('ControlOrMeta+u');
+  await p.waitForSelector('.artes-da-escrita .arte-da-escrita >> nth=1');
+  await p.waitForSelector('.escrita-salvo[data-salvamento="salvo"]', { timeout: 10000 });
+  await etiquetaNoTopo(p, 'a página do roteiro');
+  await p.waitForSelector('.escrita-mandar:not([disabled])');
+  await capturar(p, '05-escrevendo-escuro');
+  await p.click('.escrita-mandar');
+  await p.waitForSelector('.escrita-aprovacao[data-aprovacao="em-aprovacao"]', { timeout: 10000 });
+  assert.deepEqual(erros, []);
+  await ctx.close();
+}
+
+async function aprovar(navegador, url) {
+  const { ctx, p, erros, pedir } = await abrir(navegador, url, '', HELENA);
+  const item = p.locator(`.hoje-bloco[data-bloco="aprovar"] .hoje-roteiro[data-roteiro="${ID}"]`);
+  await item.waitFor({ timeout: 20000 });
+  // os de partida também esperam por ela
+  assert.ok((await p.locator('.hoje-bloco[data-bloco="aprovar"] .hoje-roteiro').count()) >= 4, 'os de partida e o novo no "Para aprovar"');
+  await capturar(p, '06-para-aprovar-no-hoje-escuro');
+  await item.click();
+  await p.waitForSelector('.escrita-aprovacao[data-aprovacao="em-aprovacao"]', { timeout: 15000 });
+  await p.click('.escrita-aprovar');
+  await p.waitForSelector('.escrita-aprovacao[data-aprovacao="aprovado"]', { timeout: 15000 });
+  await p.waitForSelector('.avisos .aviso');
+  assert.match(await p.locator('.avisos .aviso').first().innerText(), /Entrada da arte[\s\S]*para escalar/);
+  await capturar(p, '07-aprovado-escuro');
+  const fila = (await pedir('/roteiros')).corpo.find((x) => x.escritoDe === ID);
+  assert.ok(fila?.meta?.claquete, 'a cópia do aprovado na fila, com a claquete');
+  assert.match(fila.meta.claquete, /COZINHA ABERTA/);
+  assert.equal(fila.trello?.url, undefined, 'sem card no Trello');
+  assert.deepEqual(erros, []);
+  await ctx.close();
+  return fila.meta.claquete;
+}
+
+async function pegarNaEntrada(navegador, url, claquete) {
+  const { ctx, p, erros } = await abrir(navegador, url, '#/designer/producoes', TEO);
+  const daColuna = (coluna) => p.locator(`.prod-coluna[data-coluna="${coluna}"] .prod-card`, { has: p.locator('.prod-claquete', { hasText: claquete }) });
+  const card = daColuna('entrada');
+  await card.waitFor({ timeout: 20000 });
+  assert.match(await card.innerText(), /2 artes/, 'as duas artes marcadas');
+  await etiquetaNoTopo(p, 'as Produções');
+  await card.scrollIntoViewIfNeeded();
+  await card.hover();
+  await card.locator('.prod-pegar').click();
+  await daColuna('produzindo').waitFor({ timeout: 15000 });
+  await regrasDeUI(p, 'as Produções', '.prod-card, .prod-card *');
+  await capturar(p, '08-pegou-na-entrada-escuro');
+  assert.deepEqual(erros, []);
+  await ctx.close();
+}
+
+async function montarNaPauta(navegador, url, claquete) {
+  const { ctx, p, erros } = await abrir(navegador, url, `#/pauta/dia/${hoje}`, PAULA);
+  await p.locator('.pauta-sanfona').waitFor({ timeout: 20000 });
+  const lista = p.locator('.pauta-para-escalar');
+  await lista.waitFor();
+  const cartao = lista.locator('.coluna-claquete', { hasText: claquete });
+  await cartao.waitFor();
+  assert.equal(await p.locator('.pauta-falha').count(), 0, 'sem a falha do Teable');
+  const alvo = p.locator('.pauta-dia-aberto .pauta-turno-editor[data-editor="Elis Fontes"]');
+  await p.waitForTimeout(900);
+  await alvo.scrollIntoViewIfNeeded();
+  const de = await cartao.boundingBox();
+  const para = await alvo.boundingBox();
+  await p.mouse.move(de.x + 60, de.y + de.height / 2);
+  await p.mouse.down();
+  for (let i = 1; i <= 12; i++) await p.mouse.move(de.x + 60 + ((para.x + 80 - de.x - 60) * i) / 12, de.y + de.height / 2 + ((para.y + 20 - de.y - de.height / 2) * i) / 12);
+  await p.waitForFunction(() => document.querySelector('.pauta-turno-editor.sobre'));
+  await p.mouse.up();
+  const base = claquete.replace(/\s*\([A-Z]+\)$/, '');
+  await p.waitForFunction((c) => [...document.querySelectorAll('.pauta-turno-editor[data-editor="Elis Fontes"] .pauta-texto')].some((e) => e.textContent.includes(c)), base, { timeout: 15000 });
+  await p.waitForFunction((c) => ![...document.querySelectorAll('.pauta-para-escalar .coluna-claquete')].some((e) => e.textContent.includes(c)), claquete);
+  await regrasDeUI(p, 'a Pauta montada', '.pauta-turno-editor, .pauta-turno-editor *, .pauta-para-escalar *');
+  await capturar(p, '09-montada-na-pauta-escuro');
+  assert.deepEqual(erros, []);
+  await ctx.close();
+}
+
+async function recomecar(navegador, url, partida) {
+  // quem não é administrador não tem a Configuração nem recomeça pela rota
+  const helena = await abrir(navegador, url, '', HELENA);
+  assert.equal((await helena.pedir('/demo/recomecar', {})).status, 403, 'a Helena não recomeça');
+  await helena.ctx.close();
+
+  const { ctx, p, erros, pedir } = await abrir(navegador, url, '#/configuracao/sistema', BENTO);
+  const mexido = await retrato(pedir);
+  assert.equal(mexido.total, partida.total + 1, 'a Produção feita na demonstração');
+  assert.ok(mexido.escritos.includes(ID), 'o roteiro feito na demonstração');
+  const secao = p.locator('.cfg-secao[data-secao="demonstracao"]');
+  await secao.waitFor({ timeout: 20000 });
+  assert.equal(await p.locator('.cfg-secao[data-secao="senha"]').count(), 0, 'sem a senha da rede local na demonstração');
+  await secao.scrollIntoViewIfNeeded();
+  await secao.locator('[data-demo="recomecar"]').click();
+  await secao.locator('[data-demo="confirmar"]').waitFor();
+  assert.match(await secao.innerText(), /Não tem desfazer/);
+  await regrasDeUI(p, 'a seção da demonstração', '.cfg-secao[data-secao="demonstracao"], .cfg-secao[data-secao="demonstracao"] *');
+  await capturar(p, '10-recomecar-confirmar-escuro');
+  await secao.locator('[data-demo="confirmar"]').click();
+  // volta sozinho ao Hoje, já com os dados de partida, e o Bento continua dentro
+  await p.waitForSelector('.hoje, .hoje-bloco, .pagina .barra-topo .etiqueta-da-demo', { timeout: 60000 });
+  await p.waitForFunction(() => location.hash === '#/' || location.hash === '', null, { timeout: 60000 });
+  await etiquetaNoTopo(p, 'depois de recomeçar');
+  const depois = await retrato(pedir);
+  assert.deepEqual(depois, partida, 'depois de recomeçar, os dados de partida');
+  assert.ok(!depois.escritos.includes(ID), 'o roteiro feito na demonstração sumiu');
+  assert.equal((await pedir('/eu')).corpo.email, BENTO, 'o Bento continua dentro');
+  assert.deepEqual(erros.filter((e) => !/Failed to fetch|NetworkError|503/.test(e)), []);
+  await ctx.close();
+}
+
+/** A demonstração recém-recomeçada, no escuro: o Hoje, os Roteiros, as Produções e a Pauta. */
+async function capturasDaPartida(navegador, url) {
+  if (!CAPTURAS) return;
+  const telas = [
+    ['11-partida-hoje-escuro', HELENA, ''],
+    ['12-partida-roteiros-escuro', MARINA, '#/redator'],
+    ['13-partida-producoes-escuro', TEO, '#/designer/producoes'],
+    ['14-partida-pauta-escuro', PAULA, `#/pauta/dia/${hoje}`],
+  ];
+  for (const [nome, quem, hash] of telas) {
+    const { ctx, p } = await abrir(navegador, url, hash, quem, { viewport: { width: 1440, height: 1100 } });
+    await etiquetaNoTopo(p, nome);
+    await p.waitForLoadState('networkidle').catch(() => {});
+    await p.waitForTimeout(1500);
+    await capturar(p, nome);
+    await ctx.close();
+  }
+}
+
+async function principal() {
+  const servidor = await subirADemonstracao();
+  const vite = await subirOVite(servidor.porta);
+  const navegador = await chromium.launch();
+  let falhou = false;
+  try {
+    // a partida: o log diz que é a demonstração, que ignorou os conectores, e o banco é o dela
+    const log = servidor.log();
+    assert.match(log, /instância de DEMONSTRAÇÃO/);
+    assert.match(log, /variáveis ignoradas[^\n]*TRELLO_KEY[^\n]*TEABLE_URL/);
+    assert.match(log, /dados de partida: 10 atrações, 13 pessoas/);
+    assert.doesNotMatch(log, /MODO DE DESENVOLVIMENTO/);
+    assert.ok(existsSync(join(servidor.pasta, 'demonstracao', 'demonstracao.db')), 'o banco da demonstração');
+    assert.ok(!existsSync(join(servidor.pasta, 'roteirista.db')), 'o banco de verdade não é criado');
+    // sem sessão, nada abre; e os atalhos do modo de teste não valem
+    const semSessao = await fetch(`${vite.url}api/roteiros`, { headers: { 'cf-access-authenticated-user-email': BENTO, 'x-perfil-email': BENTO } });
+    assert.equal(semSessao.status, 401, 'o cabeçalho do Access e o perfil local não entram');
+    console.log('ok: subiu como na produção, com DEMO=1: banco à parte, conectores ignorados, nada do modo de teste');
+
+    const admin = await abrir(navegador, vite.url, '', BENTO);
+    const partida = await retrato(admin.pedir);
+    await admin.ctx.close();
+    assert.equal(partida.atracoes.length, 10);
+    assert.ok(partida.total >= 7 && partida.porEtapa.entrada >= 2 && partida.porEtapa.produzindo >= 2 && partida.porEtapa.entregue >= 2, 'as Produções de partida em todas as etapas');
+
+    await aEntrada(navegador, vite.url);
+    console.log('ok: a entrada: a senha, as pessoas fictícias, a etiqueta "demonstração" no topo (computador e celular), trocar de pessoa');
+    await escreverEMandar(navegador, vite.url);
+    console.log('ok: a Marina escreveu e mandou para aprovar');
+    const claquete = await aprovar(navegador, vite.url);
+    console.log(`ok: a Helena aprovou pelo Hoje: ${claquete} nasceu, sem o Trello`);
+    await pegarNaEntrada(navegador, vite.url, claquete);
+    console.log('ok: o Téo pegou a Produção na Entrada');
+    await montarNaPauta(navegador, vite.url, claquete);
+    console.log('ok: a Paula levou do "para escalar" para a Elis: a Pauta montada');
+    await recomecar(navegador, vite.url, partida);
+    console.log('ok: o recomeçar, só do administrador, voltou aos dados de partida');
+    await capturasDaPartida(navegador, vite.url);
+    assert.doesNotMatch(servidor.log(), /ECONNREFUSED|ENOTFOUND|\.invalid/, 'nada tentou sair para os conectores');
+    console.log('ok: nenhum pedido saiu para os conectores');
+  } catch (e) {
+    falhou = true;
+    console.error(e);
+    if (CAPTURAS) for (const [i, c] of navegador.contexts().entries()) for (const [k, pg] of c.pages().entries()) await pg.screenshot({ path: join(CAPTURAS, `falha-${i}-${k}.png`) }).catch(() => {});
+    console.error(servidor.log().split('\n').slice(-25).join('\n'));
+  } finally {
+    await navegador.close();
+    await vite.descer();
+    await servidor.descer();
+  }
+  process.exit(falhou ? 1 : 0);
+}
+void principal();
