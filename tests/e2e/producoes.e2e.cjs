@@ -5289,6 +5289,9 @@ async function oCadastrarNaClaquete(navegador, url, db, api) {
       assert.ok(cond(), oque);
     };
     await esperar(() => programa('roteiro-sarau-e2e') === novo && programa('roteiro-sarau-2-e2e') === novo, 'fila: os dois roteiros reconhecidos pela key');
+    // #411: o servidor já reconheceu; a fila na tela acompanha pelo aviso ao vivo, um instante depois (com a máquina
+    // carregada, depois da conferência)
+    await p.locator('.ficha, [data-roteiro]', { hasText: 'SARAU DO BAIRRO' }).getByRole('button', { name: /cadastrar a atração/ }).first().waitFor({ state: 'detached' });
     assert.equal(await p.locator('.ficha, [data-roteiro]', { hasText: 'SARAU DO BAIRRO' }).getByRole('button', { name: /cadastrar a atração/ }).count(), 0, 'fila: as fichas do Sarau sem o "cadastrar a atração"');
     await foto(p, 'depois-claquete-fila-claro-cadastrada');
     // o Desfazer: o cadastro sai e os dois roteiros voltam sem atração (nenhum aponta para a removida)
