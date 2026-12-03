@@ -1951,8 +1951,9 @@ _Evitar_: escala da edição, pauta (a pauta é o que fazer), plantão (no senti
 É assim que a equipe chama o código de dia (AH, NAH, PNAH): o código no fim da claquete da pauta, entre parênteses ou, depois da data, sem eles, em qualquer caixa e com ou sem
 acento. Cada letra é uma versão: A amanhã, H hoje, N nesta <dia da semana>, P próxima <dia da
 semana>, D dia X, M em <mês> (AH = amanhã e hoje). O PROMeiro as lê, mostra, guarda no padrão e compara sempre na
-**ordem de exibição**, M D P N A H, qualquer que seja a ordem escrita ("(HA)" é "(AH)", "(NAHP)" é "(PNAH)"; #280). DIA (= D), MES/MÊS (= M) e MNT (manutenção da grade) são
-inteiros. O dia da semana, o número e o mês saem da data da claquete; sem ela, do dia da linha. O padrão, para onde a
+**ordem de exibição**, M D P N A H, qualquer que seja a ordem escrita ("(HA)" é "(AH)", "(NAHP)" é "(PNAH)"; #280). DIA (= D), MES/MÊS (= M), MNT (manutenção da grade) e PRO (o prólogo) são
+inteiros. O prólogo é uma versão da edição: a claquete mantém o "(Prólogo)" no nome, como complemento, e a pauta traz
+o código (`Terra(Prólogo)3/12 (PRO)`). O dia da semana, o número e o mês saem da data da claquete; sem ela, do dia da linha. O padrão, para onde a
 **correção de grafia** leva as outras grafias, é uma letra por versão, maiúscula, na ordem de exibição, entre parênteses ("(DP)", "(M)"), e
 (MNT). A claquete sempre sabe as versões dela (as do **apelido**, #334): as feitas à mão (o código digitado no apelido
 conta como à mão), senão as da **planilha da edição** (o código da claquete na linha da pauta com a mesma chave,
