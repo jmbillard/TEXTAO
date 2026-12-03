@@ -193,6 +193,8 @@ const LIMITE_PAGINA = 24 * 1024 * 1024;
 const ID_VALIDO = /^[\w-]{6,80}$/;
 /** O roteiro de exemplo do tour da revisão vive só no navegador: um id com este prefixo nunca é gravado nem vai ao Trello. */
 const PREFIXO_DO_TOUR = 'tour-';
+/** O nome de uma tela do tour das telas (#434): só letras minúsculas e hífen. */
+const TELA_DO_TOUR = /^[a-z][a-z-]{0,39}$/;
 const RECUSA_DO_TOUR = { erro: 'Este é o roteiro de exemplo do tour: ele não é gravado nem vai ao Trello.' };
 
 const nomeDoEmail = (email) =>
@@ -276,6 +278,8 @@ export function abrirBanco(caminho) {
   if (!tem('usuarios', 'cor')) db.exec('ALTER TABLE usuarios ADD COLUMN cor TEXT');
   // quando a pessoa viu o tour da revisão (terminou, pulou ou disse "Agora não"); vazio = ainda não viu
   if (!tem('usuarios', 'tour_revisao_em')) db.exec('ALTER TABLE usuarios ADD COLUMN tour_revisao_em TEXT');
+  // os tours de tela que a pessoa já viu (#434): a lista dos nomes das telas, em JSON; vazio = nenhum
+  if (!tem('usuarios', 'tours_das_telas')) db.exec('ALTER TABLE usuarios ADD COLUMN tours_das_telas TEXT');
   // a senha da rede local (#213): só o hash scrypt com sal ("scrypt$N$r$p$sal$hash"); vazio = sem senha
   if (!tem('usuarios', 'senha')) db.exec('ALTER TABLE usuarios ADD COLUMN senha TEXT');
   if (!tem('roteiros', 'revisado_email')) db.exec('ALTER TABLE roteiros ADD COLUMN revisado_email TEXT; ALTER TABLE roteiros ADD COLUMN revisado_nome TEXT');
@@ -2258,6 +2262,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     mudarCor: db.prepare('UPDATE usuarios SET cor = ? WHERE email = ?'),
     tourDe: db.prepare('SELECT tour_revisao_em FROM usuarios WHERE email = ?'),
     viuTour: db.prepare('UPDATE usuarios SET tour_revisao_em = ? WHERE email = ?'),
+    toursDasTelasDe: db.prepare('SELECT tours_das_telas FROM usuarios WHERE email = ?'),
+    viuToursDasTelas: db.prepare('UPDATE usuarios SET tours_das_telas = ? WHERE email = ?'),
     compartilhadoCom: db.prepare('SELECT email, pode_editar FROM compartilhamentos WHERE roteiro_id = ? ORDER BY email'),
     temAcesso: db.prepare('SELECT pode_editar FROM compartilhamentos WHERE roteiro_id = ? AND email = ?'),
     limparCompartilhamento: db.prepare('DELETE FROM compartilhamentos WHERE roteiro_id = ?'),
@@ -5944,6 +5950,15 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     return json(res, 404, { erro: 'Não encontrado.' });
   }
 
+  /** Os tours de tela que a pessoa já viu (#434), na ordem em que viu. */
+  const toursDasTelasDe = (email) => {
+    try {
+      const lista = JSON.parse(q.toursDasTelasDe.get(email)?.tours_das_telas || '[]');
+      return Array.isArray(lista) ? lista.filter((t) => typeof t === 'string') : [];
+    } catch {
+      return [];
+    }
+  };
   const relatosDoNavegador = [];
   async function api(req, res, caminho) {
     const eu = await quemPede(req);
@@ -5975,6 +5990,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         // quem entra passa a constar na lista de pessoas com quem se pode compartilhar
         q.verUsuario.run(eu.email, eu.nome, new Date().toISOString());
         const tour = { revisao: q.tourDe.get(eu.email)?.tour_revisao_em ?? null };
+        const toursDasTelas = toursDasTelasDe(eu.email);
         // as praças vão junto: o navegador reconhece a praça da claquete com elas (sem os ids do Trello)
         // admin: o menu do perfil mostra a Configuração (só para administradores: a chave-mestra ou o salvo na tela);
         // novidades: quantas há no quadro (o pontinho no menu), da última verificação, sem ir ao Trello
@@ -5988,7 +6004,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         // os papéis do "ver como" (#276), só para o Administrador: cada um com tudo o que pode, para o seletor
         const verComo = eu.papel?.id === ADMIN ? { papeisParaVer: papeisParaVer(papeis.papeis()) } : {};
         // minhasPracas: as praças da pessoa (#203, null é todas); `pracas` são as da Configuração
-        return json(res, 200, { ...eu, minhasPracas: eu.pracas ?? null, trello: trello.ligado, filmes: filmes.ligado, tour, pracas: pode(eu, 'ver') ? pracasParaONavegador(pracas) : [], admin, coordenacao: pode(eu, 'pauta'), ...(admin ? { novidades } : {}), ...verComo, ...dela, ...(acessoDaDemo ? { demo: await acessoDaDemo.estado(req) } : {}) });
+        return json(res, 200, { ...eu, minhasPracas: eu.pracas ?? null, trello: trello.ligado, filmes: filmes.ligado, tour, toursDasTelas, pracas: pode(eu, 'ver') ? pracasParaONavegador(pracas) : [], admin, coordenacao: pode(eu, 'pauta'), ...(admin ? { novidades } : {}), ...verComo, ...dela, ...(acessoDaDemo ? { demo: await acessoDaDemo.estado(req) } : {}) });
       }
       // sem login: o navegador pode se apresentar com o perfil local, se o modo de teste permitir; senão, a tela de
       // entrar da rede local (#213). Quem trouxe um JWT do Access que não conferiu fica com o aviso de sempre
@@ -6311,6 +6327,15 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
       const agora = new Date().toISOString();
       q.verUsuario.run(eu.email, eu.nome, agora);
+      // o tour de uma tela (#434), `{ tela }` ou `{ telas }`: entra na lista da pessoa, e o da revisão fica como está
+      const corpo = (await lerCorpo(req).catch(() => null)) ?? {};
+      if (corpo.tela !== undefined || corpo.telas !== undefined) {
+        const novas = corpo.telas !== undefined ? corpo.telas : [corpo.tela];
+        if (!Array.isArray(novas) || !novas.length || novas.length > 40 || !novas.every((t) => typeof t === 'string' && TELA_DO_TOUR.test(t))) return json(res, 400, { erro: 'Tela do tour inválida.' });
+        const vistas = [...new Set([...toursDasTelasDe(eu.email), ...novas])];
+        q.viuToursDasTelas.run(JSON.stringify(vistas), eu.email);
+        return json(res, 200, { ok: true, toursDasTelas: vistas });
+      }
       q.viuTour.run(agora, eu.email);
       return json(res, 200, { ok: true, tour: { revisao: agora } });
     }

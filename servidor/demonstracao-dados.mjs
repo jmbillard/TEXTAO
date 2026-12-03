@@ -43,7 +43,8 @@ const par = (tipo, ...partes) => ({
   attrs: { tipo, confirmado: true },
   content: partes.map((p) => (typeof p === 'string' ? txt(p) : { type: 'text', text: p.arte, marks: [{ type: 'arte', attrs: { id: p.id, subtipo: p.tipo ?? '', sugerido: false } }] })),
 });
-const tec = (t) => par('tecnica', t);
+// a indicação para a edição (o tipo `edicao` do trecho, src/modelo/trecho.ts)
+const tec = (t) => par('edicao', t);
 const loc = (...p) => par('locucao', ...p);
 const arte = (texto, id, tipo = 'lettering') => par('arte', { arte: texto, id, tipo });
 const doc = (...linhas) => ({ type: 'doc', content: linhas });
