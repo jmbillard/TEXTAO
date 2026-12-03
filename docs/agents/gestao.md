@@ -16,8 +16,9 @@ subagente começa do zero: o briefing é tudo o que ele sabe.
     já existe.
   - **Complexo, Opus:** o card e as telas principais, telas novas, regra de domínio, arquitetura e protótipos.
 
-  Na dúvida entre duas faixas, use a de cima. Se o agente da faixa de baixo travar ou entregar mal, o gestor refaz
-  com a faixa de cima e anota o caso.
+  Na dúvida entre duas faixas, use a de cima. Se o agente travar ou não entregar 100%, o gestor tenta **mais uma vez
+  com o mesmo agente**, retomando-o com o que faltou em até 5 minutos, para reaproveitar o cache. Só se falhar de
+  novo é que sobe para a faixa de cima, e anota o caso.
 
 ## O briefing
 
