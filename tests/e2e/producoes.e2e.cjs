@@ -8209,8 +8209,9 @@ async function aC3(navegador, url, db, api, chamadasAoTrello) {
       await quieta(p);
       await aSecao(p, `computador ${tema}`);
       const l = await larguras(p, 'G5');
-      // #412: a Entregue começa compacta (mais estreita, com o card de uma linha)
-      assert.ok(Math.abs(l.produzindo / l.entrada - 1.5) < 0.03 && l.entregue < l.entrada, `a Produzindo 1,5 vez a Entrada, e a Entregue compacta, mais estreita (${JSON.stringify(l)})`);
+      // #412: a Entregue começa compacta (mais estreita, com o card de uma linha). #454: as larguras fixas de cada tamanho (a
+      // Produzindo no completo, 340 px; a Entrada no médio, 260 px; a Entregue no compacto, 170 px), não mais em frações
+      assert.deepEqual(Object.fromEntries(Object.entries(l).map(([k, w]) => [k, Math.round(w)])), { entrada: 260, produzindo: 340, entregue: 170 }, `a Produzindo no completo, a Entrada no médio e a Entregue compacta, mais estreita (${JSON.stringify(l)})`);
       assert.deepEqual(await contrasteDoQuadro(p), [], `computador ${tema}: todo texto a 4,5:1 ou mais`);
       const novela = cardDe(p, 'Novela Sinfonia');
       assert.equal(await novela.locator('.prod-claquete').evaluate((e) => getComputedStyle(e).fontSize), '15px', 'a claquete em 15 px');
@@ -8549,10 +8550,11 @@ async function aLarguraFixaDoTamanhoDo454(navegador, url, db, api) {
   const inserir = db.prepare('INSERT OR REPLACE INTO producoes (id, claquete, praca, etapa, designers, artes, atracao, entrada_em, entrega_em, prazo_em, criada_em, atualizada_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
   const agoraIso = new Date().toISOString();
   inserir.run('c454-entrada', `Viagem Sonora ${dm(2)}`, 'G5', 'entrada', '[]', '["HOJE 23H"]', 'Domingo de Festa', ha(0), null, null, agoraIso, agoraIso);
-  const pesos = (m, t) => Object.fromEntries(Object.entries(m).map(([praca, b]) => [praca, JSON.stringify(Object.entries(b.colunas).map(([n, w]) => [n.split(':')[0], w])) + `|${b.bloco}`]));
+  const pesos = (m) => Object.fromEntries(Object.entries(m).map(([praca, b]) => [praca, JSON.stringify(Object.entries(b.colunas).map(([n, w]) => [n.split(':')[0], w])) + `|${b.bloco}`]));
   for (const [largura, rot] of [[1440, '1440'], [1920, '1920']]) {
     await preferir(INICIO);
-    const { ctx, p } = await abrir(navegador, url, { viewport: { width: largura, height: 900 } });
+    // TEMA_454=dark para as capturas no escuro
+    const { ctx, p } = await abrir(navegador, url, { viewport: { width: largura, height: 900 }, colorScheme: process.env.TEMA_454 || 'light' });
     await cardDe(p, 'Novela Sinfonia').waitFor();
     await quieta(p);
     const m = await medidas(p);
@@ -8565,7 +8567,7 @@ async function aLarguraFixaDoTamanhoDo454(navegador, url, db, api) {
     assert.equal(g5['produzindo:completo'], COMPLETO, `${rot}: a Produzindo no completo`);
     assert.equal(g5['entregue:compacto'], COMPACTO, `${rot}: a Entregue no compacto`);
     for (const [praca, b] of Object.entries(m)) {
-      const soma = Object.entries(b.colunas).reduce((t, [n, w]) => t + w, 0);
+      const soma = Object.values(b.colunas).reduce((t, w) => t + w, 0);
       assert.ok(Math.abs(b.bloco - (soma + POR_DENTRO)) <= 1, `${rot}: a praça ${praca} tem a largura da soma das colunas (${b.bloco} x ${soma + POR_DENTRO})`);
       for (const [n, w] of Object.entries(b.colunas)) assert.equal(w, n.includes('(fina)') ? FINA : lar[n.split(':')[1]], `${rot}: ${praca} ${n}`);
     }
@@ -8573,6 +8575,15 @@ async function aLarguraFixaDoTamanhoDo454(navegador, url, db, api) {
     if (largura === 1440) { assert.ok(await p.evaluate(() => { const a = document.querySelector('.prod-blocos'); return a.scrollWidth > a.clientWidth; }), '1440: as praças não cabem e a área rola para o lado'); g5Larg1440 = m.G5.bloco; }
     else {
       assert.equal(m.G5.bloco, g5Larg1440, '1920: a G5 não esticou');
+      // a sobra: na rodada inteira, os passos de antes deixam mais praças abertas do que cabem em 1920; a janela cresce até
+      // caberem todas com folga, e as praças ficam com as mesmas larguras, a sobra à direita, sem rolar
+      const precisa = await p.evaluate(() => document.querySelector('.prod-blocos').scrollWidth);
+      if (precisa + 200 > largura) {
+        await p.setViewportSize({ width: precisa + 300, height: 900 });
+        await quieta(p);
+      }
+      const larga = await medidas(p);
+      assert.deepEqual(pesos(larga), pesos(m), '1920 e mais: as praças não esticam com a janela');
       const sobra = await p.evaluate(() => { const a = document.querySelector('.prod-blocos'); const ultimo = [...a.querySelectorAll('.prod-bloco')].pop().getBoundingClientRect(); return { direita: Math.round(innerWidth - ultimo.right), rola: a.scrollWidth > a.clientWidth + 1 }; });
       assert.ok(sobra.direita > 40 && !sobra.rola, `1920: a sobra fica à direita, sem esticar nem rolar (${JSON.stringify(sobra)})`);
     }
@@ -8617,6 +8628,8 @@ async function aTrocaDeTamanhoDo452(navegador, url, db, api) {
   await cardDe(p, 'Novela Sinfonia').waitFor();
   await quieta(p);
   const bloco = p.locator('.prod-bloco[data-praca="G5"]');
+  const cdp = await ctx.newCDPSession(p);
+  await cdp.send('Animation.enable');
   // rola a praça até o meio e anota o card que está à vista no alto da coluna Entregue
   await bloco.locator('.prod-colunas, .prod-coluna .prod-cards').evaluateAll((ls) => ls.forEach((l) => { if (getComputedStyle(l).overflowY === 'auto') l.scrollTop = 700; }));
   await p.waitForTimeout(500);
@@ -8657,6 +8670,8 @@ async function aTrocaDeTamanhoDo452(navegador, url, db, api) {
     }, k);
     const antes = await medir(k);
     const tamanhoAntes = await bloco.locator(`.prod-coluna[data-coluna="${k}"]`).getAttribute('data-tamanho');
+    // #454: o relógio das animações parado antes do clique (a máquina lenta não deixa a troca andar sozinha até a pausa)
+    await cdp.send('Animation.setPlaybackRate', { playbackRate: 0 });
     await bloco.locator(`.prod-coluna[data-coluna="${k}"] .prod-tamanho`).click();
     await p.waitForFunction(([k, t]) => document.querySelector(`.prod-bloco[data-praca="G5"] .prod-coluna[data-coluna="${k}"]`).dataset.tamanho !== t, [k, tamanhoAntes]);
     const passos = await p.evaluate(async () => {
@@ -8674,6 +8689,7 @@ async function aTrocaDeTamanhoDo452(navegador, url, db, api) {
       if (PASTA && ROTULO_QUADROS.includes(`${k}`)) await bloco.screenshot({ path: join(PASTA, `${ROTULO}-${k}-${String(t).padStart(3, '0')}.png`) });
     }
     await p.evaluate(() => { document.getAnimations().filter((a) => Number.isFinite(a.effect.getComputedTiming().endTime)).forEach((a) => a.finish()); return new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))); });
+    await cdp.send('Animation.setPlaybackRate', { playbackRate: 1 });
     return { antes, q, animacoes: passos };
   };
   const resumo = (nome, { antes, q, animacoes }) => {
@@ -8709,9 +8725,10 @@ async function aTrocaDeTamanhoDo452(navegador, url, db, api) {
   const direta = await reduz.p.evaluate(async () => {
     document.querySelector('.prod-bloco[data-praca="G5"] .prod-coluna[data-coluna="entrada"] .prod-tamanho').click();
     await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
-    return { cards: document.querySelectorAll('.prod-card.deslizando').length, troca: document.querySelector('.prod-blocos').hasAttribute('data-troca'), transicoes: document.getAnimations().filter((a) => a.transitionProperty === 'grid-template-columns' || a.transitionProperty === 'min-width').length };
+    const transicoes = document.getAnimations().filter((a) => a.transitionProperty === 'grid-template-columns' || a.transitionProperty === 'min-width');
+    return { cards: document.querySelectorAll('.prod-card.deslizando').length, troca: document.querySelector('.prod-blocos').hasAttribute('data-troca'), transicoes: transicoes.length, alvos: transicoes.map((a) => `${a.transitionProperty} ${a.effect.target.className}`) };
   });
-  assert.deepEqual(direta, { cards: 0, troca: false, transicoes: 0 }, 'com o movimento reduzido, a troca é direta');
+  assert.deepEqual(direta, { cards: 0, troca: false, transicoes: 0, alvos: [] }, 'com o movimento reduzido, a troca é direta');
   await reduz.ctx.close();
   if (process.env.SAIDA_452) writeFileSync(process.env.SAIDA_452, JSON.stringify(rs, null, 1));
   await ctx.close();

@@ -289,7 +289,11 @@ export function useTrocaDeTamanho(area: RefObject<HTMLElement | null>, tamanhos:
       const r = c.getBoundingClientRect();
       fotos.set(id, [...(fotos.get(id) ?? []), { r, h: r.height }]);
     }
-    return { fotos, ancoras: ancorar(el, mudadas) };
+    const ancoras = ancorar(el, mudadas);
+    // #454: a marca da troca já na renderização, antes de o React mudar a tela: os efeitos de layout dos filhos (as vagas
+    // da coluna que mudou) leem a tela antes do daqui, e o estilo novo sem a marca saía sem a transição do mínimo do bloco
+    if (!semMovimento()) el.dataset.troca = '';
+    return { fotos, ancoras };
   })();
   useLayoutEffect(() => {
     ultima.current = { chave, tamanhos };
@@ -333,12 +337,17 @@ export function useTrocaDeTamanho(area: RefObject<HTMLElement | null>, tamanhos:
       a.onfinish = fim;
       a.oncancel = fim;
     }
-    // enquanto as larguras deslizam (e o texto reacomoda), a rolagem segue presa ao card
+    // enquanto as larguras deslizam (e o texto reacomoda), a rolagem segue presa ao card. #454: a marca da troca só sai
+    // quando a transição das larguras acabou (não pelo relógio): tirada antes, a transição do mínimo do bloco é cortada e a
+    // praça pula para a largura final (num quadro atrasado, ou com as animações paradas)
+    const larguraAndando = () =>
+      typeof el.getAnimations === 'function' &&
+      el.getAnimations({ subtree: true }).some((a) => 'transitionProperty' in a && /^(min-width|grid-template-columns)$/.test(String(a.transitionProperty)) && (a.playState === 'running' || a.playState === 'paused'));
     const t0 = performance.now();
     cancelAnimationFrame(laco.current);
     laco.current = requestAnimationFrame(function passo() {
       prender();
-      if (performance.now() - t0 < DURACAO_DO_DESLIZE + 60) laco.current = requestAnimationFrame(passo);
+      if (performance.now() - t0 < DURACAO_DO_DESLIZE + 60 || larguraAndando()) laco.current = requestAnimationFrame(passo);
       else delete el.dataset.troca;
     });
   });

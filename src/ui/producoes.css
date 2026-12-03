@@ -747,7 +747,9 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 
 /* ---------- prefers-reduced-motion (#159): nada desliza nem gira; o que muda só esmaece ---------- */
 @media (prefers-reduced-motion: reduce) {
-  .prod-pagina > .prod-blocos, .prod-colunas, .prod-card { transition: none !important; }
+  /* #454: o topo do bloco também (o mínimo dele muda a cada troca de tamanho; sem isto, a regra geral dava uma transição de
+     0,01 ms) */
+  .prod-pagina > .prod-blocos, .prod-colunas, .prod-bloco-topo, .prod-card { transition: none !important; }
   .pagina.producoes .prod-bloco.chegando .prod-coluna, .pagina.producoes .prod-bloco.chegando .prod-recolhido h2, .pagina.producoes .prod-bloco.chegando .prod-bloco-topo h2,
   .pagina.producoes .prod-busca, .pagina.producoes .prod-achado, .pagina.producoes .prod-busca-mais, .pagina.producoes .prod-blocos.voltando {
     animation: esmaecer 0.18s ease-out both !important; animation-delay: 0ms !important;
