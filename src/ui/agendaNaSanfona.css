@@ -56,3 +56,19 @@
 @media (min-width: 701px) {
   .secao-trello.na-sanfona .semana-avulsa ul { grid-template-columns: repeat(7, minmax(0, 1fr)); column-gap: 20px; row-gap: 6px; padding: 6px; border-radius: 12px; background: var(--sanfona-pilha); }
 }
+
+/* #455: o card com Produção é o card compacto das Produções (CardDaTela, producoes.css), o mesmo: as bolinhas dos
+   designers, o título numa linha (o inteiro no title) e a atração embaixo; a bolinha da etapa da Agenda no fim. O x de
+   tirar da fila fica no lugar dela, no hover (no toque, sempre à vista ao lado dela, com o lugar guardado) */
+.card-semana-producao { position: relative; min-width: 0; }
+.card-semana-producao > .prod-card { margin: 0; box-shadow: var(--sombra-colada); }
+.card-semana-producao > .prod-card .card-semana-sinal { display: block; flex: none; transition: opacity var(--rapido) var(--suave); }
+.card-semana-producao.caiu > .prod-card { opacity: 0.75; }
+.card-semana-producao.a-entregar > .prod-card { border-style: dashed; border-color: var(--regua-forte); background: transparent; box-shadow: none; }
+.card-semana-producao > .card-lixo { top: 50%; right: 4px; margin-top: -10px; }
+.card-semana-producao:hover > .card-lixo { opacity: 1; }
+@media (hover: hover) { .card-semana-producao:is(:hover, :has(> .card-lixo:focus-visible)) .card-semana-sinal { opacity: 0; } }
+/* no celular, o x não aparece (apagar não é coisa do celular): fica a bolinha */
+@media (hover: none) and (min-width: 601px) {
+  .card-semana-producao:has(> .card-lixo) > .prod-card { padding-right: 30px; }
+}

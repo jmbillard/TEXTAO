@@ -22,6 +22,7 @@ import { apelidoDoRoteiro, relerApelidos, useApelidos } from '../dados/apelidos'
 import { agruparPorDia, artesParaMostrar, LER_ANDAMENTO_MS, claqueteParaMostrar, CRITERIOS, eixoDaSemana, filaVisivel, inicioDaSemana, isoLocal, montarSemana, mudancasDaSemana, noTrello, nomeDaEtiqueta, pedeRevisao, peDoCard, pendentes, periodoNaContagem, proximoParaRevisar as proximoDaFila, soAsPrioridades, type CardDaSemana, type CriterioDaAgenda, type EtapaDoCard, type GrupoDia, type PeDoCard } from './fila';
 import { diaDeBrasilia, hojeEmSaoPaulo } from '../modelo/prazo';
 import { ProducaoAberta } from './ProducaoAberta';
+import { CardDaTela } from './Producoes';
 import { useTelaDeCelular } from './faixa';
 import { SanfonaDaSemana } from './SanfonaDaSemana';
 import { diaEscolhidoNaSanfona } from '../modelo/sanfona';
@@ -768,6 +769,31 @@ function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corr
       <DesignerNoMinicard designers={andamento?.designers} />
     </>
   );
+  // #455: o card com Produção é o card compacto das Produções (a mesma peça, `CardDaTela`): o nome, a prioridade e a
+  // atração vêm da Produção, o título numa linha (o inteiro no title); a etapa da Agenda na bolinha, no fim. O clique
+  // abre o card completo dela. A correção da liberação (#166) fica só no card sem Produção (o resumido)
+  const daProducao = doTour ? null : (andamento?.card ?? null);
+  if (daProducao) {
+    return (
+      <div ref={eu} className={`card-semana-producao${etapa === 'caiu' ? ' caiu' : ''}${c.aEntregar ? ' a-entregar' : ''}`} data-card={r.id}>
+        <CardDaTela
+          c={daProducao}
+          hoje={hojeEmSaoPaulo()}
+          acoes={null}
+          como="div"
+          forma={{ tamanho: 'compacto' }}
+          abrir={abrirCard}
+          extra={etapa && etapa !== 'caiu' && <BolinhaDeEstado key={etapa} estado={etapa} className="card-semana-sinal" />}
+        />
+        {aberto && <ProducaoAberta producao={daProducao.id} origem={eu.current} hoje={hojeEmSaoPaulo()} fechar={fecharCard} />}
+        {tirar && (
+          <button type="button" className="card-lixo" title="Tirar da fila (o card no Trello continua lá)" aria-label={`Tirar ${claquete} da fila`} onClick={tirar}>
+            <Icone nome="fechar" tam={11} traco={2.4} />
+          </button>
+        )}
+      </div>
+    );
+  }
   return (
     <div
       ref={eu}

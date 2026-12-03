@@ -219,6 +219,10 @@ function ordemDoDia(criterio: CriterioDaAgenda) {
   };
 }
 
+/** A prioridade do card da agenda (o grifo e o filtro): com Produção (#455), a dela, a mesma do card compacto; sem
+    ela, a da lista de prioridade da claquete. */
+const prioridadeDoCard = (a: Andamento | undefined): boolean => (a?.card ? !!a.card.alta : !!a?.prioridade);
+
 /** Os dias da agenda a partir do dia `primeiro` (contado de hoje: -1 é ontem), com os cards de cada um pelo critério,
     mais o "sem data" e os dias anteriores à semana de agora: o que a semana do computador e a faixa do celular têm em
     comum. */
@@ -229,7 +233,7 @@ function montarDias(lista: Resumo[], andamento: Record<string, Andamento>, agora
   const enviados = lista.filter(noTrello).map((r): CardDaSemana => {
     const a = andamento[r.id];
     const etapa = etapaDoCard(a);
-    const c = { r, etapa, andamento: a, prioridade: !!a?.prioridade, entrada: entradaDoCard(r, a), aEntregar: false };
+    const c = { r, etapa, andamento: a, prioridade: prioridadeDoCard(a), entrada: entradaDoCard(r, a), aEntregar: false };
     c.aEntregar = criterio === 'entrega' && !saiu(c) && etapa !== 'caiu' && etapa !== 'entregue';
     return c;
   });

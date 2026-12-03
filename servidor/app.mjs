@@ -1271,23 +1271,33 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
 
   /**
    * O andamento da Agenda com as campanhas de cada card (#181): as das Produções do roteiro e do card dele, só
-   * no PROMeiro; e o prazo e o id da Produção do card (#222, #241). O andamento lido (guardado por 30 s pelo trello.mjs) não
+   * no PROMeiro; e o prazo, o id e o card da Produção do card (#222, #241; #455: o `CardDaProducao` das Produções, o card
+   * compacto da coluna, com a atração pela claquete). O andamento lido (guardado por 30 s pelo trello.mjs) não
    * muda: sai uma cópia. O card sem o andamento da produção da arte (o Teable fora do ar) ganha um andamento vazio, que
    * não muda a etapa nem as datas.
    */
-  function comAsCampanhasNaAgenda(dados, enviados) {
+  function comAsCampanhasNaAgenda(dados, enviados, atracaoDaClaquete) {
     const campanhasDe = campanhas.porRoteiroECard();
     const saida = { ...dados };
     const vazio = { status: [], designers: [], entregue: false, entrega: null };
-    for (const l of enviados) {
+    // #455: o card da Produção vai junto (o mesmo das Produções, para o card compacto da coluna): as campanhas e as artes
+    // de todos lidas de uma vez
+    const daProducao = enviados.map((l) => producoes.doRoteiro({ roteiro: l.id, card: l.envio_card }));
+    const ids = daProducao.filter((p) => p?.id).map((p) => p.id);
+    const campanhasDaProducao = ids.length ? campanhas.porProducao() : null;
+    const artesDe = ids.length ? producoes.artesDeVarias(ids) : null;
+    for (const [i, l] of enviados.entries()) {
       const daqui = campanhasDe(l.id, l.envio_card);
       if (daqui.length) saida[l.id] = { ...(saida[l.id] ?? vazio), campanhas: daqui };
       // o prazo da Produção do card (#222), pela ligação de sempre (o card do envio ou o Roteiro): por entrega, o card
       // que não saiu fica no dia dele
       // e o id dela (#241): o "abrir o card completo" do card resumido abre o card universal da Produção
-      const producao = producoes.doRoteiro({ roteiro: l.id, card: l.envio_card });
+      const producao = daProducao[i];
       if (producao?.prazoEm) saida[l.id] = { ...(saida[l.id] ?? vazio), prazo: producao.prazoEm };
-      if (producao?.id) saida[l.id] = { ...(saida[l.id] ?? vazio), producao: producao.id };
+      if (producao?.id) {
+        const card = comAsVersoes(producoes.umaNaTela(producao.id, atracaoDaClaquete), campanhasDaProducao, artesDe);
+        saida[l.id] = { ...(saida[l.id] ?? vazio), producao: producao.id, ...(card ? { card } : {}) };
+      }
     }
     return saida;
   }
@@ -6588,7 +6598,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const dados = prioridade.noAndamento(await trello.andamento(itens, doPROMeiro ? { doPROMeiro } : undefined), itens);
       // card que saiu (finalizado ou entregue): as artes novas dele entram no acervo da atração, uma vez só
       if (acervo.ligado && acervo.grava) void registrarNoAcervo(dados);
-      return json(res, 200, comAsCampanhasNaAgenda(dados, linhas.filter(enviado)));
+      const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
+      return json(res, 200, comAsCampanhasNaAgenda(dados, linhas.filter(enviado), (claquete) => atracaoPelaClaquete(claquete, programas, pracas)));
     }
     if ((caminho === ROTA_DOS_POSTERES || caminho === `${ROTA_DOS_POSTERES}/conferir`) && req.method === 'POST') {
       // os pôsteres das prévias postos à mão: o pacote sobe pela Configuração (a seção Filmes), em lotes, e cada pôster
