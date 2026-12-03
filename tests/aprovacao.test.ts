@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fraseDaIda, motivoLimpo, paraAprovar, podeNaAprovacao, resumoDaAprovacao, textoParaAprovar, transicao, type PassoDaAprovacao } from '../src/modelo/aprovacao';
+import { ehReaprovacao, faltaParaMandar, fraseDaIda, motivoDaFalta, motivoLimpo, paraAprovar, podeNaAprovacao, resumoDaAprovacao, textoParaAprovar, transicao, type PassoDaAprovacao } from '../src/modelo/aprovacao';
 import { roteirosDoRedator, type RoteiroNoHoje } from '../src/modelo/hoje';
 
 /* A aprovação do roteiro (#425): as transições, quem pode, o resumo dos passos, o texto que conta para voltar à
@@ -66,5 +66,30 @@ describe('a aprovação do roteiro (#425)', () => {
     expect(r.voltou.map((x) => x.id)).toEqual(['corr']);
     expect(r.ciclo.map((x) => x.id)).toEqual(['apr']);
     expect(r.escrevendo).toEqual([]);
+  });
+});
+
+describe('#433: o que o roteiro precisa para ir para aprovação, e a reaprovação', () => {
+  const PRACAS = ['G5', 'SP', 'RJ'];
+  it('sem título ou sem praça, o mandar fica barrado, com o motivo', () => {
+    expect(faltaParaMandar({ titulo: 'Brasa na Panela 21/11', praca: 'RJ' }, PRACAS)).toEqual([]);
+    expect(faltaParaMandar({ titulo: '   ', praca: 'RJ' }, PRACAS)).toEqual(['titulo']);
+    expect(faltaParaMandar({ titulo: 'Brasa na Panela 21/11' }, PRACAS)).toEqual(['praca']);
+    // a praça que não está entre as registradas não vale
+    expect(faltaParaMandar({ titulo: 'Brasa na Panela 21/11', praca: 'XX' }, PRACAS)).toEqual(['praca']);
+    expect(faltaParaMandar({}, PRACAS)).toEqual(['titulo', 'praca']);
+    expect(motivoDaFalta([])).toBe('');
+    expect(motivoDaFalta(['titulo'])).toBe('Falta o título: dê um título ao roteiro antes de mandar para aprovar.');
+    expect(motivoDaFalta(['praca'])).toBe('Falta a praça: escolha a praça do roteiro antes de mandar para aprovar.');
+    expect(motivoDaFalta(['titulo', 'praca'])).toBe('Faltam o título e a praça: preencha os dois antes de mandar para aprovar.');
+  });
+
+  it('a reaprovação é o em aprovação de quem já foi aprovado uma vez (o texto mudou): é ela que pergunta a liberação', () => {
+    expect(ehReaprovacao(null)).toBe(false);
+    expect(ehReaprovacao(resumoDaAprovacao([passo('mandou')]))).toBe(false);
+    expect(ehReaprovacao(resumoDaAprovacao([passo('mandou'), passo('reprovou', lia), passo('mandou')]))).toBe(false);
+    expect(ehReaprovacao(resumoDaAprovacao([passo('mandou'), passo('aprovou', lia), passo('mudou')]))).toBe(true);
+    // aprovado de novo, já não espera a resposta
+    expect(ehReaprovacao(resumoDaAprovacao([passo('mandou'), passo('aprovou', lia), passo('mudou'), passo('aprovou', lia)]))).toBe(false);
   });
 });

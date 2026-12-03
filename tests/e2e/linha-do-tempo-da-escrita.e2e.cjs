@@ -19,7 +19,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { checksVerdes, rolagemNosCantos } = require('./coerencia.cjs');
+const { checksVerdes, rolagemNosCantos, escolherNoBalao } = require('./coerencia.cjs');
 
 let chromium;
 try {
@@ -119,6 +119,8 @@ async function escreverEAprovar(navegador, url, api) {
   await p.keyboard.type('O SHOW DA PRAÇA', { delay: 8 });
   await p.keyboard.press('ControlOrMeta+u');
   await p.waitForSelector('.artes-da-escrita .arte-da-escrita');
+  // #433: a praça na folha, obrigatória para mandar para aprovar
+  await escolherNoBalao(p.locator('.folha-escrita-praca'), 'RJ');
   await p.waitForSelector('.escrita-salvo[data-salvamento="salvo"]', { timeout: 8000 });
   await p.waitForTimeout(1200);
   assert.equal((await mandar(marina, 'mandar')).status, 200, 'a Marina mandou para aprovar');

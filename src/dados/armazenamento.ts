@@ -1436,8 +1436,12 @@ export interface UltimoEnvio {
   escreve: boolean;
 }
 /** A aprovação do roteiro (#425): mandar (quem escreve), aprovar e reprovar (quem aprova, com o motivo opcional). */
-export const agirNaAprovacao = (id: string, acao: AcaoDaAprovacao, motivo = '', conferida: ClaqueteConferida | null = null) =>
-  pedir<{ aprovacao: AprovacaoDoRoteiro; podeAprovar: boolean; producao?: { id: string; nova: boolean }; fila?: string; aviso?: string }>(`/api/roteiros-escritos/${encodeURIComponent(id)}/aprovacao`, { method: 'POST', body: JSON.stringify({ acao, ...(motivo ? { motivo } : {}), ...(conferida ? { conferida } : {}) }) });
+export const agirNaAprovacao = (id: string, acao: AcaoDaAprovacao, motivo = '', conferida: Partial<ClaqueteConferida> | null = null, liberada?: boolean) =>
+  pedir<{ aprovacao: AprovacaoDoRoteiro; podeAprovar: boolean; producao?: { id: string; nova: boolean; ligada?: boolean }; fila?: string; aviso?: string }>(`/api/roteiros-escritos/${encodeURIComponent(id)}/aprovacao`, {
+    method: 'POST',
+    // #433: na reaprovação, a resposta de "já foi liberada para exibição?" (`liberada`)
+    body: JSON.stringify({ acao, ...(motivo ? { motivo } : {}), ...(conferida ? { conferida } : {}), ...(typeof liberada === 'boolean' ? { liberada } : {}) }),
+  });
 /** A aprovação de agora (a releitura ao vivo da faixa). */
 export const lerAprovacao = (id: string) => pedir<{ aprovacao: AprovacaoDoRoteiro | null; podeAprovar: boolean }>(`/api/roteiros-escritos/${encodeURIComponent(id)}/aprovacao`);
 export const lerUltimoEnvio = (id: string) => pedir<UltimoEnvio>(`/api/roteiros-escritos/${encodeURIComponent(id)}/ultimo-envio`);

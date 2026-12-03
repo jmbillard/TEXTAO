@@ -53,6 +53,34 @@ export function transicao(atual: EstadoDaAprovacao | null, acao: AcaoDaAprovacao
  */
 export const vaiParaAFila = ({ estado, enviado }: { estado: EstadoDaAprovacao | null; enviado: boolean }) => estado === 'aprovado' || (estado === null && enviado);
 
+/** O que falta para o roteiro ir para aprovação (#433): o título e a praça. */
+export type FaltaParaMandar = 'titulo' | 'praca';
+
+/**
+ * #433: o roteiro só vai para aprovação com o título e com a praça (uma das registradas). Devolve o que falta, na ordem
+ * da folha; vazio, pode mandar. A mesma regra no servidor (que recusa) e na folha (que diz o motivo antes de pedir).
+ * @param siglas as siglas das praças registradas
+ */
+export function faltaParaMandar(meta: { titulo?: unknown; praca?: unknown }, siglas: readonly string[]): FaltaParaMandar[] {
+  const titulo = typeof meta.titulo === 'string' ? meta.titulo.trim() : '';
+  const praca = typeof meta.praca === 'string' ? meta.praca.trim() : '';
+  return [...(titulo ? [] : (['titulo'] as const)), ...(praca && siglas.includes(praca) ? [] : (['praca'] as const))];
+}
+
+/** O motivo, dito a quem tentou mandar ('' sem falta). */
+export function motivoDaFalta(faltas: readonly FaltaParaMandar[]): string {
+  if (!faltas.length) return '';
+  if (faltas.length > 1) return 'Faltam o título e a praça: preencha os dois antes de mandar para aprovar.';
+  return faltas[0] === 'titulo' ? 'Falta o título: dê um título ao roteiro antes de mandar para aprovar.' : 'Falta a praça: escolha a praça do roteiro antes de mandar para aprovar.';
+}
+
+/**
+ * #433: a reaprovação é o roteiro que já foi aprovado uma vez e voltou para aprovação (o texto mudou). Ao aprovar de
+ * novo, o aprovador responde "já foi liberada para exibição?": não, é a versão seguinte (V2); sim, a letra seguinte (B).
+ * A mesma pergunta e a mesma regra do Enviar (`proximaLetraEVersao`).
+ */
+export const ehReaprovacao = (a: Pick<AprovacaoDoRoteiro, 'estado' | 'aprovou'> | null) => a?.estado === 'em-aprovacao' && !!a.aprovou;
+
 /** Quem pode cada ação: quem escreve o roteiro manda; quem tem "aprovar roteiro" aprova e reprova. */
 export const podeNaAprovacao = (acao: AcaoDaAprovacao, q: { escreve: boolean; aprova: boolean }) => (acao === 'mandar' ? q.escreve : q.aprova);
 

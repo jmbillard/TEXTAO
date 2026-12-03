@@ -3,7 +3,9 @@ import { agirNaAprovacao, lerAprovacao } from '../dados/armazenamento';
 import { ouvirMudancas } from '../dados/eventos';
 import { fraseDaIda, NOME_DA_APROVACAO, type AcaoDaAprovacao, type AprovacaoDoRoteiro } from '../modelo/aprovacao';
 import type { ClaqueteConferida } from '../modelo/enviar';
+import type { Meta } from '../modelo/tipos';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
+import { PerguntaDaLiberacao } from './Comparar';
 import { BolinhaDeEstado } from './pecas';
 import { haQuantoTempo, plural } from './util';
 import './aprovacao.css';
@@ -13,7 +15,9 @@ import './aprovacao.css';
    `BalaoDeEscolha` sem a lista, com o motivo opcional: os comentários presos ao texto são os de sempre (#192) e vão
    junto. Nada é obrigatório. O "Mandar para aprovar" fica na barra do roteiro, no lugar do Enviar (TelaDeEscrita). A
    faixa é a mesma tira de estado da página (a `escrita-so-lendo`), no fundo levemente tingido do estado, sem faixa na
-   borda. Ao vivo: o passo de outra pessoa (o aprovador, o colega que mandou, o texto mudado) chega pelo aviso "mudou". */
+   borda. Ao vivo: o passo de outra pessoa (o aprovador, o colega que mandou, o texto mudado) chega pelo aviso "mudou".
+   #433: na reaprovação (o texto mudou depois de aprovado), o Aprovar pergunta "já foi liberada para exibição?" com a
+   `PerguntaDaLiberacao` da fila e do Enviar: não, é a V2; sim, a letra B. */
 
 /** A bolinha de cada estado: em aprovação na cor da aprovação, para corrigir na da falta, aprovado na do ok. */
 const BOLINHA = { 'em-aprovacao': 'aprovacao', 'para-corrigir': 'falta', aprovado: 'ok' } as const;
@@ -45,18 +49,21 @@ export function useAprovacao(id: string, inicial: { aprovacao: AprovacaoDoRoteir
     };
   }, [id, ligado]);
   const agir = useCallback(
-    async (acao: AcaoDaAprovacao, motivo = '') => {
+    async (acao: AcaoDaAprovacao, motivo = '', liberada?: boolean) => {
       setAgindo(acao);
       setErro('');
       try {
         // #426: no aprovar, a claquete que o Enviar proporia (com as atrações e a pauta deste navegador)
-        const r = await agirNaAprovacao(id, acao, motivo, acao === 'aprovar' ? (conferida?.() ?? null) : null);
+        const r = await agirNaAprovacao(id, acao, motivo, acao === 'aprovar' ? (conferida?.() ?? null) : null, acao === 'aprovar' ? liberada : undefined);
         if (vivo.current) setAprovacao(r.aprovacao);
         // #426: aprovado, a Produção nasceu e o roteiro foi para a fila; o Trello que recusou vira o aviso
-        if (acao === 'aprovar' && avisar) avisar(r.aviso ?? (r.producao ? (r.producao.nova ? 'Aprovado: a Produção entrou na Entrada da arte e no "para escalar" da Pauta.' : 'Aprovado: a versão nova foi para a fila, e o card continua onde está.') : 'Aprovado.'));
+        if (acao === 'aprovar' && avisar) avisar(r.aviso ?? (r.producao ? (r.producao.nova ? 'Aprovado: a Produção entrou na Entrada da arte e no "para escalar" da Pauta.' : r.producao.ligada ? 'Aprovado: a claquete já estava no Trello, e o roteiro ficou ligado ao card que já existe.' : 'Aprovado: a versão nova foi para a fila, e o card continua onde está.') : 'Aprovado.'));
         return true;
       } catch (e) {
-        if (vivo.current) setErro(e instanceof Error ? e.message : 'O servidor não respondeu.');
+        const texto = e instanceof Error ? e.message : 'O servidor não respondeu.';
+        // #433: sem a faixa (sendo escrito e nunca mandado), a recusa do mandar vai no aviso da tela
+        if (acao === 'mandar' && avisar) avisar(texto);
+        else if (vivo.current) setErro(texto);
         return false;
       } finally {
         if (vivo.current) setAgindo(null);
@@ -89,8 +96,12 @@ function SobreOEstado({ a }: { a: AprovacaoDoRoteiro }) {
  * A faixa da aprovação, no topo da folha: a bolinha e o nome do estado, quem e quando, o motivo da reprovação (quando
  * há) e, em aprovação e para quem aprova, o Reprovar e o Aprovar. Sendo escrito e nunca mandado, não aparece.
  */
-export function FaixaDaAprovacao({ aprovacao: a, podeAprovar, agir, agindo, erro, comentariosAbertos }: { aprovacao: AprovacaoDoRoteiro | null; podeAprovar: boolean; agir: (acao: AcaoDaAprovacao, motivo?: string) => Promise<boolean>; agindo: AcaoDaAprovacao | null; erro: string; comentariosAbertos: number }) {
+export function FaixaDaAprovacao({ aprovacao: a, podeAprovar, agir, agindo, erro, comentariosAbertos, anterior }: { aprovacao: AprovacaoDoRoteiro | null; podeAprovar: boolean; agir: (acao: AcaoDaAprovacao, motivo?: string, liberada?: boolean) => Promise<boolean>; agindo: AcaoDaAprovacao | null; erro: string; comentariosAbertos: number; /** #433: na reaprovação, a letra e a versão do que já foi aprovado (de onde a nova parte) */ anterior?: Pick<Meta, 'letra' | 'versao' | 'v2De'> | null }) {
   const [reprovando, setReprovando] = useState<DOMRect | null>(null);
+  const [perguntando, setPerguntando] = useState(false);
+  const estado = a?.estado;
+  // o estado que mudou (outra pessoa aprovou ou reprovou) fecha a pergunta
+  useEffect(() => setPerguntando(false), [estado]);
   const botaoReprovar = useRef<HTMLButtonElement>(null);
   if (!a) return null;
   const decide = podeAprovar && a.estado === 'em-aprovacao';
@@ -107,12 +118,17 @@ export function FaixaDaAprovacao({ aprovacao: a, podeAprovar, agir, agindo, erro
           </span>
         )}
       </span>
-      {decide && (
+      {decide && perguntando && anterior && (
+        <span className="escrita-aprovacao-acoes escrita-aprovacao-pergunta">
+          <PerguntaDaLiberacao anterior={anterior} ocupado={!!agindo} responder={(liberada) => void agir('aprovar', '', liberada)} cancelar={() => setPerguntando(false)} />
+        </span>
+      )}
+      {decide && !(perguntando && anterior) && (
         <span className="escrita-aprovacao-acoes">
           <button type="button" ref={botaoReprovar} className="botao escrita-reprovar" disabled={!!agindo} aria-haspopup="dialog" aria-expanded={!!reprovando} onClick={() => setReprovando((r) => (r ? null : (botaoReprovar.current?.getBoundingClientRect() ?? null)))}>
             Reprovar
           </button>
-          <button type="button" className="botao primario escrita-aprovar" disabled={!!agindo} onClick={() => void agir('aprovar')}>
+          <button type="button" className="botao primario escrita-aprovar" disabled={!!agindo} onClick={() => (anterior ? (setReprovando(null), setPerguntando(true)) : void agir('aprovar'))}>
             {agindo === 'aprovar' ? 'Aprovando…' : 'Aprovar'}
           </button>
         </span>

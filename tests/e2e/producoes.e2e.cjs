@@ -5289,6 +5289,9 @@ async function oCadastrarNaClaquete(navegador, url, db, api) {
       assert.ok(cond(), oque);
     };
     await esperar(() => programa('roteiro-sarau-e2e') === novo && programa('roteiro-sarau-2-e2e') === novo, 'fila: os dois roteiros reconhecidos pela key');
+    // #411: o servidor já reconheceu; a fila na tela acompanha pelo aviso ao vivo, um instante depois (com a máquina
+    // carregada, depois da conferência)
+    await p.locator('.ficha, [data-roteiro]', { hasText: 'SARAU DO BAIRRO' }).getByRole('button', { name: /cadastrar a atração/ }).first().waitFor({ state: 'detached' });
     assert.equal(await p.locator('.ficha, [data-roteiro]', { hasText: 'SARAU DO BAIRRO' }).getByRole('button', { name: /cadastrar a atração/ }).count(), 0, 'fila: as fichas do Sarau sem o "cadastrar a atração"');
     await foto(p, 'depois-claquete-fila-claro-cadastrada');
     // o Desfazer: o cadastro sai e os dois roteiros voltam sem atração (nenhum aponta para a removida)
@@ -7400,9 +7403,11 @@ async function asFotosDo283(navegador, url, db, api, chamadasAoTrello, app) {
           }
           await ctx.close();
         }
-        // o card resumido da agenda da fila: o mesmo pôster ao lado da claquete
+        // o card resumido da agenda da fila: o mesmo pôster ao lado da claquete. #411: o navegador no fuso de quem usa
+        // (Brasília), como a exibição da sessão (hojeIso): no fuso do servidor de teste (UTC), das 21h à meia-noite de
+        // Brasília o "hoje" da Agenda já era o dia seguinte, e o dia da sessão começava fechado (#413)
         {
-          const { ctx, p } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/designer', { email });
+          const { ctx, p } = await abrir(navegador, url, { ...opcoes, colorScheme: tema, timezoneId: 'America/Sao_Paulo' }, '#/designer', { email });
           await ctx.route('**/api/andamento', (r) => r.fulfill({ json: ANDAMENTO_283 }));
           await p.reload();
           await p.waitForSelector('.secao-trello .sanfona');
