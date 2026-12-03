@@ -1,3 +1,4 @@
+import { trocarDePessoaNaDemo } from '../dados/demonstracao';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Riscado } from './Riscado';
 import { useAoMudar } from './aoVivo';
@@ -305,12 +306,17 @@ export function Perfil({ identidade, definirPerfil, cadastros, filmes, configura
         <div className="perfil-painel" role="dialog" aria-label="Seu perfil">
           {/* a área que rola fica dentro do raio do painel (#254) */}
           <div className="perfil-painel-rolar">
-          {identidade?.origem === 'acesso' || identidade?.origem === 'senha' ? (
+          {identidade?.origem === 'acesso' || identidade?.origem === 'senha' || identidade?.origem === 'demo' ? (
             <>
               <strong>{identidade.nome}</strong>
               <span className="suave">{identidade.email}</span>
               <AreasDoPerfil />
-              <p className="suave pequeno">{identidade.origem === 'senha' ? 'Você entrou pela rede local, com a sua senha de administrador.' : 'Você entrou com a conta da empresa.'} Seus roteiros saem assinados com este nome.</p>
+              <p className="suave pequeno">{identidade.origem === 'demo' ? 'Uma pessoa fictícia da demonstração.' : identidade.origem === 'senha' ? 'Você entrou pela rede local, com a sua senha de administrador.' : 'Você entrou com a conta da empresa.'} Seus roteiros saem assinados com este nome.</p>
+              {identidade.origem === 'demo' && (
+                <button type="button" className="botao-texto perfil-trocar-de-pessoa" onClick={() => void trocarDePessoaNaDemo().then(() => location.assign('#/')).then(() => location.reload())}>
+                  Trocar de pessoa
+                </button>
+              )}
               <button type="button" className="botao-texto" onClick={() => void sair(identidade.origem)}>
                 Sair
               </button>

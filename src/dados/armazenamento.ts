@@ -1471,13 +1471,16 @@ export async function marcarTourVisto() {
 }
 
 /** De onde veio quem usa: o Cloudflare Access, a senha da rede local (#213) ou o perfil local (só nos testes). */
-export type Origem = 'acesso' | 'senha' | 'local';
+/** 'demo': uma das pessoas fictícias da instância de demonstração (#428) */
+export type Origem = 'acesso' | 'senha' | 'local' | 'demo';
 
 export interface Conexao {
   /** Quem o servidor reconheceu, se houver servidor e login. */
   eu: (Pessoa & { origem: Origem }) | null;
   /** Veio direto pela rede local, sem o Cloudflare Access (#213): a tela de entrar, com e-mail e senha. */
   entrar?: boolean;
+  /** A instância de demonstração (#428), sem ninguém escolhido: a entrada dela (a senha e a pessoa). */
+  demo?: EstadoDaDemo;
   /** Há servidor, mas ele espera que a pessoa se apresente com o perfil local. */
   pedePerfil: boolean;
   /** Há servidor, mas ele não reconheceu o login (Cloudflare Access): os roteiros ficam só neste navegador. */
@@ -1492,6 +1495,8 @@ export interface Conexao {
 }
 
 /** Procura o servidor. `perfil` é o perfil local, usado só quando o servidor aceita esse modo (demonstração). */
+import { registrarDemonstracao, type EstadoDaDemo } from './demonstracao';
+
 export async function conectar(perfil: Pessoa | null): Promise<Conexao> {
   perfilLocal = perfil;
   cabecalhos = perfil?.email ? { 'x-perfil-email': encodeURIComponent(perfil.email), 'x-perfil-nome': encodeURIComponent(perfil.nome) } : {};
@@ -1502,6 +1507,7 @@ export async function conectar(perfil: Pessoa | null): Promise<Conexao> {
     clearTimeout(prazo);
     if (!r.ok || !(r.headers.get('content-type') ?? '').includes('json')) throw new Error('sem servidor');
     const d = (await r.json()) as { email: string | null; nome?: string; origem?: Origem; perfilLocal?: boolean; entrar?: boolean; trello?: boolean; filmes?: boolean; tour?: { revisao: string | null }; pracas?: unknown[]; admin?: boolean; coordenacao?: boolean; novidades?: number; areas?: unknown[]; area?: unknown; preferencias?: Record<string, unknown>; papel?: { id: string; nome: string }; permissoes?: unknown[]; minhasPracas?: unknown[] | null; papeisParaVer?: PapelParaVer[] };
+    const demo = registrarDemonstracao((d as { demo?: unknown }).demo);
     if (d.email) {
       armazenamento = doServidor;
       // as praças da Configuração, antes de qualquer roteiro ser lido (até aqui, e sem servidor, valem as de fábrica)
@@ -1530,6 +1536,7 @@ export async function conectar(perfil: Pessoa | null): Promise<Conexao> {
       return { eu: { email: d.email, nome: d.nome ?? d.email, origem: d.origem ?? 'acesso' }, pedePerfil: false, tourRevisao: d.tour?.revisao ?? null, areas: minhasAreas, area: areaLembrada };
     }
     armazenamento = doNavegador;
+    if (demo) return { eu: null, pedePerfil: false, demo };
     return { eu: null, pedePerfil: !!d.perfilLocal, semLogin: !d.perfilLocal && !d.entrar, entrar: !!d.entrar };
   } catch {
     armazenamento = doNavegador;
