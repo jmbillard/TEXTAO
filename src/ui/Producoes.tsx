@@ -730,7 +730,6 @@ function BlocoRecolhido({ b, id, bloco }: { b: BlocoDaPraca; id: string; bloco: 
 
 interface PropsDoBloco {
   b: BlocoDaPraca;
-  entregueDias: number;
   hoje: string;
   acoes: (c: CardDaProducao) => Acoes | null;
   solta: Soltar;
@@ -752,7 +751,7 @@ function colunasFinas(b: BlocoDaPraca, solta: Pick<Soltar, 'arrasto'>): ColunaDo
   const arrasto = solta.arrasto?.bloco === b.praca ? solta.arrasto : null;
   return COLUNAS_DO_BLOCO.filter((k) => !b.colunas[k].length && !(arrasto && ARRASTA_PARA[arrasto.card.etapa].includes(k)));
 }
-function BlocoAberto({ b, entregueDias, hoje, acoes, solta, bloco, pedir }: PropsDoBloco) {
+function BlocoAberto({ b, hoje, acoes, solta, bloco, pedir }: PropsDoBloco) {
   // o card arrastado muda de coluna só no bloco de onde saiu (o filme no dos Filmes, o VT no dos VTs, #282; #363: o
   // card de vários designers, no bloco do designer em que foi pego)
   const arrasto = solta.arrasto?.bloco === b.praca ? solta.arrasto : null;
@@ -843,12 +842,6 @@ function BlocoAberto({ b, entregueDias, hoje, acoes, solta, bloco, pedir }: Prop
               <BolinhaDeEstado estado={k} />
               <span className="prod-coluna-nome">{ROTULO_DA_COLUNA[k]}</span>
               <Conta n={b.colunas[k].length} rotulo={plural(b.colunas[k].length, 'card', 'cards')} />
-              {/* a anotação à mão (#167), que some quando a área rola */}
-              {k === 'entregue' && (
-                <small className="prod-recente">
-                  <span>últimos {entregueDias} dias</span>
-                </small>
-              )}
               {/* o Pedido avulso (#211): o rascunho no card aberto, que cresce do botão */}
               {k === 'entrada' && pedir && (
                 <BotaoDeIncluir className="prod-pedir" title={dicaDoPedido} aria-label={bloco.tamanhos[k] === 'compacto' ? dicaDoPedido : undefined} onClick={(e) => pedir(b.praca, e.currentTarget)}>
@@ -1468,7 +1461,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
     const { emAprovacao, outros } = secaoDaColuna(k, b.colunas[k]);
     return [...(recolhidoNoDia(b.praca, k, SECAO_EM_APROVACAO) ? [] : emAprovacao), ...diasDaColuna(outros, k, hoje).flatMap((d) => (recolhidoNoDia(b.praca, k, d.dia) ? [] : d.cards))];
   };
-  // a rolagem da área (#167): o "últimos dias" some, o cabeçalho da coluna baixa e a fenda aparece sobre o que rolou
+  // a rolagem da área (#167): o cabeçalho da coluna baixa e a fenda aparece sobre o que rolou
   useRolagemDosBlocos(area);
   // o deslize (#159): a praça que muda de lugar, e o card que muda de coluna (e os vizinhos que abrem o espaço)
   // #284: também a praça que abre (da pilha para a frente das abertas) e a que fecha (de volta ao lugar dela na pilha)
@@ -1578,7 +1571,6 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
     <Bloco
       key={`${b.praca || '—'}:${doFiltro}`}
       b={b}
-      entregueDias={lido?.entregueDias ?? 0}
       hoje={hoje}
       acoes={(c) => acoes(c, b.praca)}
       solta={solta}

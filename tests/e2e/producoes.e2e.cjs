@@ -429,7 +429,7 @@ async function topoPreso(p, largura) {
   assert.ok(antes.rola > 40, `numa janela baixa, a praça ${praca} rola para baixo (${antes.rola}px)`);
   // rola até um card ficar passando por baixo do nome preso (a fenda depende disso; com o cabeçalho que baixa, 8 px de
   // folga), ou até o fim
-  // (primeiro desce um pouco: o "últimos dias" fecha e o cabeçalho baixa, e só então a medida vale)
+  // (primeiro desce um pouco: o cabeçalho baixa, e só então a medida vale)
   await colunas.evaluate((c) => (c.scrollTop = 44));
   await p.waitForTimeout(350);
   await colunas.evaluate((c) => {
@@ -465,22 +465,20 @@ async function topoPreso(p, largura) {
     return { topo: e('.prod-bloco-topo').borderTopLeftRadius, nome: e('.prod-coluna h3', '::before').borderTopLeftRadius, fundo: e('.prod-coluna h3').backgroundColor === getComputedStyle(b).backgroundColor, coluna: e('.prod-coluna').borderTopLeftRadius, bloco: getComputedStyle(b).overflow, corte: e('.prod-coluna').overflow, raio: getComputedStyle(b).borderTopLeftRadius };
   });
   assert.deepEqual(cantos, { topo: '13px', nome: '10px', fundo: true, coluna: '10px', bloco: 'clip', corte: 'clip', raio: '14px' }, 'os cantos redondos com a praça rolando');
-  // #167: rolada, o "últimos dias" some (a altura fecha), o cabeçalho da coluna baixa e a fenda aparece onde há card
+  // #167: rolada, o cabeçalho da coluna baixa e a fenda aparece onde há card
   // passando por baixo; de volta ao topo, tudo volta
   const rolada = await bloco.evaluate((b) => {
-    const recente = b.querySelector('.prod-coluna[data-coluna="entregue"] .prod-recente');
     const cobertas = [...b.querySelectorAll('.prod-coluna[data-coberta]')];
     return {
       marcada: b.hasAttribute('data-rolada'),
       outras: document.querySelectorAll('.prod-bloco[data-rolada]').length,
-      recente: recente.getBoundingClientRect().height,
       cabeca: parseFloat(getComputedStyle(b.querySelector('.prod-coluna:not(.fina) h3')).paddingTop),
       cobertas: cobertas.length,
       fenda: cobertas.map((c) => getComputedStyle(c.querySelector('h3'), '::after').opacity),
       semFenda: [...b.querySelectorAll('.prod-coluna:not([data-coberta]) h3')].map((h) => getComputedStyle(h, '::after').opacity),
     };
   });
-  assert.ok(rolada.marcada && rolada.outras === 1 && rolada.recente < 1 && rolada.cabeca === 6, `rolada: o "últimos dias" some e o cabeçalho baixa, só nessa praça (${JSON.stringify(rolada)})`);
+  assert.ok(rolada.marcada && rolada.outras === 1 && rolada.cabeca === 6, `rolada: o cabeçalho baixa, só nessa praça (${JSON.stringify(rolada)})`);
   assert.ok(rolada.cobertas > 0 && rolada.fenda.every((o) => o === '1') && rolada.semFenda.every((o) => o === '0'), `a fenda só onde há card por baixo (${JSON.stringify(rolada)})`);
   await capturar(p, `01b-producoes-${largura}-rolada`);
   assert.ok(await p.evaluate(() => scrollY === 0), 'quem rola é a praça, não a página');
@@ -495,9 +493,8 @@ async function topoPreso(p, largura) {
   await p.mouse.move(2, 2);
   await colunas.evaluate((c) => (c.scrollTop = 0));
   await p.waitForTimeout(350);
-  // (#239: o Entregue vazio é fino, sem o "últimos dias")
-  const noTopo = await bloco.evaluate((b) => ({ marcada: b.hasAttribute('data-rolada'), fina: b.querySelector('.prod-coluna[data-coluna="entregue"]').classList.contains('fina'), recente: b.querySelector('.prod-coluna[data-coluna="entregue"] .prod-recente').getBoundingClientRect().height, cobertas: b.querySelectorAll('.prod-coluna[data-coberta]').length }));
-  assert.ok(!noTopo.marcada && (noTopo.fina || noTopo.recente > 10) && noTopo.cobertas === 0, `no topo, o "últimos dias" volta e a fenda some (${JSON.stringify(noTopo)})`);
+  const noTopo = await bloco.evaluate((b) => ({ marcada: b.hasAttribute('data-rolada'), cobertas: b.querySelectorAll('.prod-coluna[data-coberta]').length }));
+  assert.ok(!noTopo.marcada && noTopo.cobertas === 0, `no topo, a fenda some (${JSON.stringify(noTopo)})`);
   await p.setViewportSize({ width: largura, height: 1000 });
 }
 
@@ -591,7 +588,7 @@ async function noComputador(navegador, url, tema, chamadasAoTrello) {
 
   // o Entregue: só os dos últimos 7 dias (#284), o mais antigo recolhido; a arquivada não aparece
   assert.deepEqual(await claquetes(p, 'G5', 'entregue'), [`Jogo Final ${dm(0)}`]);
-  assert.match(await coluna(p, 'G5', 'entregue').locator('h3').textContent(), /últimos 7 dias/);
+  assert.doesNotMatch(await coluna(p, 'G5', 'entregue').locator('h3').textContent(), /últimos/, 'o topo do Entregue sem o rótulo dos dias');
   assert.equal(await cardDe(p, 'Jogo Antigo').count(), 0);
   assert.equal(await cardDe(p, 'RIO Show').count(), 0);
 
@@ -3184,7 +3181,7 @@ async function produzindoComEspaco(navegador, url, db, api) {
   console.log('ok: #239: toda coluna vazia fica fina (com o nome na vertical, sem o "nada aqui"), com e sem espaço');
 }
 
-/** #167: o vídeo do acabamento (VIDEO=pasta): o hover dos cards (só a borda), a área rolando (o "últimos dias" some,
+/** #167: o vídeo do acabamento (VIDEO=pasta): o hover dos cards (só a borda), a área rolando (
     o cabeçalho baixa, a fenda aparece) e voltando, e a janela que alarga (a Produzindo vazia se abre). */
 async function filmarOAcabamento(navegador, url, api) {
   if (!VIDEO) return;

@@ -60,8 +60,8 @@ describe('sem texto inclinado (#262)', () => {
     expect(achados).toEqual([]);
   });
   it('os textos que se inclinavam sem a letra na mesma regra ficam retos', () => {
-    // as regras que giravam um texto cuja letra vem de outra regra (a linha recente, o bilhete da folha, a tira de rascunho)
-    const SELETORES = ['.prod-recente > span', '.anotacao-folha.esquerda', '.anotacao-folha.direita', '.item-cad.rascunho'];
+    // as regras que giravam um texto cuja letra vem de outra regra (o bilhete da folha, a tira de rascunho)
+    const SELETORES = ['.anotacao-folha.esquerda', '.anotacao-folha.direita', '.item-cad.rascunho'];
     const achados = CSS.flatMap((f) =>
       regras(ler(f))
         .filter(({ seletor, corpo }) => seletor.split(',').some((s) => SELETORES.includes(s.trim())) && /(transform\s*:[^;]*rotate\(|(^|[;\s])rotate\s*:)/.test(corpo))

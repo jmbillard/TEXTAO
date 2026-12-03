@@ -243,7 +243,7 @@ export function useReordenar(area: RefObject<HTMLElement | null>, ordem: readonl
 
 /**
  * A rolagem de cada praça (#167, #210), sem renderizar de novo: cada praça rola sozinha (as colunas dela, `.prod-colunas`),
- * e o bloco ganha `data-rolada` quando desceu (o "últimos dias" do Entregue some e o cabeçalho das colunas baixa, pelo
+ * e o bloco ganha `data-rolada` quando desceu (o cabeçalho das colunas baixa, pelo
  * CSS); cada coluna ganha `data-coberta` quando há card passando por baixo do cabeçalho preso dela (a sombra da fenda).
  * Na rolagem (o evento não sobe: a área escuta na captura) e quando a tela muda de tamanho.
  */
