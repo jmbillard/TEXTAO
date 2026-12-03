@@ -246,9 +246,9 @@ async function rodar() {
       // nota do pé)
       await p.locator('.barra-topo .seletor-area').click();
       const itens = await p.locator('.areas-menu .area-item').evaluateAll((is) => is.map((i) => [i.textContent.trim(), !!i.querySelector('.area-bolha svg'), i.getAttribute('aria-checked')]));
-      assert.deepEqual(itens.map((i) => i[0]), ['Administrador', 'Designer', 'Editor', 'Redator', 'Produtor do design', 'Produtor da edição', 'Coordenador de promo', 'Diretor de promo', 'Convidado']);
+      assert.deepEqual(itens.map((i) => i[0]), ['Administrador', 'Designer', 'Editor', 'Redator', 'Produtor do design', 'Produtor da edição', 'Coordenador de promo', 'Diretor de promo', 'Coordenador de design', 'Convidado']);
       assert.ok(itens.every((i) => i[1]), 'cada papel com o ícone');
-      assert.deepEqual(itens.map((i) => i[2]), ['true', 'false', 'false', 'false', 'false', 'false', 'false', 'false', 'false']);
+      assert.deepEqual(itens.map((i) => i[2]), ['true', 'false', 'false', 'false', 'false', 'false', 'false', 'false', 'false', 'false']);
       assert.equal(await p.locator('.areas-menu small, .areas-menu p').count(), 0, 'sem texto explicativo');
       await coerente(p, 'o seletor aberto');
       await capturar(p, 'seletor-aberto-computador-claro', false);

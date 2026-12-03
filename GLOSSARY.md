@@ -769,7 +769,7 @@ _Evitar_: admin (na tela, só em botões curtos), superusuário
 **Papel**:
 O que uma pessoa pode fazer no PROMeiro: um nome e as **permissões** marcadas. Cada pessoa tem um papel só. Os
 iniciais são Administrador, **Produtor da edição**, **Produtor do design**, Designer, Redator, Editor, **Convidado**,
-**Coordenador de promo** e **Diretor de promo** (os dois do **Aprovador**, #431);
+**Coordenador de promo** e **Diretor de promo** (os dois do **Aprovador**, #431) e **Coordenador de design** (#438);
 o administrador cria outros ("Designer 4"), renomeia e apaga (quem tinha volta a Convidado). Um papel pode ter um
 **papel de base**. Fica no PROMeiro, não no Teable.
 **Supervisão do plantão** (#384): quem supervisiona o plantão da arte de cada fim de semana (o sábado e o domingo).
@@ -1770,7 +1770,15 @@ Desde o #215, são dois papéis, os dois protegidos (não se apagam):
   excluir do arquivo e os roteiros de todos. É o Produtor de antes do #215, que nascia no topo (tudo, menos a
   Configuração).
 Os dois podem ser limitados a uma ou mais praças, na pessoa. "O Produtor", sozinho, só quando vale para os dois.
-_Evitar_: coordenação (o nome de antes), coordenador, chefia
+_Evitar_: coordenação (o nome de antes), coordenador (sozinho; o **Coordenador de design** é outro papel, #438), chefia
+
+**Coordenador de design**:
+O papel de fábrica (#438) no mesmo nível do **Produtor do design**: nasce com ele de **papel de base** e sem nenhuma
+permissão a mais, isto é, "tudo do Produtor do design"; o administrador liga o que quiser a mais na tabela dos papéis.
+Não é protegido (o administrador apaga). No banco que já existe, a migração `coordenador-de-design-438` o cria uma vez
+só, no fim da lista; o apagado não volta, e o papel do mesmo nome criado à mão fica, sem o de fábrica. Bate ponto e faz
+plantão como todo papel novo (as marcas são do papel, não vêm da base).
+_Evitar_: coordenador (sozinho), coordenação, Produtor do design (é outro papel, ainda que com as mesmas permissões)
 
 **Tarefa** (da pauta):
 A linha da pauta que não tem a forma de claquete (o nome da atração e a data), não é aviso nem **info**: o trabalho que

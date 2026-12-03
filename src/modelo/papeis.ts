@@ -68,6 +68,9 @@ export const PRODUTOR_DO_DESIGN = 'produtor';
 export const COORDENADOR_DE_PROMO = 'coordenador-de-promo';
 export const DIRETOR_DE_PROMO = 'diretor-de-promo';
 export const PAPEIS_DE_PROMO: readonly string[] = [COORDENADOR_DE_PROMO, DIRETOR_DE_PROMO];
+/** O Coordenador de design (#438), no mesmo nível do Produtor do design: nasce como tudo dele, sem nada a mais (o
+    administrador liga o que quiser a mais). Não é fixo, e no banco que já existe nasce uma vez só. */
+export const COORDENADOR_DE_DESIGN = 'coordenador-de-design';
 
 export interface Papel {
   id: string;
@@ -116,7 +119,8 @@ const APROVADOR: Permissao[] = ['escrever-da-equipe', 'aprovar-roteiro', 'roteir
  * Designer e no Editor (e por isso nos dois Produtores, que herdam deles). "Cadastrar" e "revisar e
  * enviar filmes" já vêm da base: ficam na lista do usuário, mas o papel não os guarda (vêm herdados). O Coordenador e o
  * Diretor de promo (#431) são o Redator e mais o aprovar roteiro, escrever nos roteiros da equipe e os roteiros de todos
- * (o comentar vem do Redator), no fim da lista.
+ * (o comentar vem do Redator), no fim da lista. O Coordenador de design (#438) é tudo do Produtor do design, sem nada a
+ * mais, depois deles.
  */
 export const PAPEIS_INICIAIS: readonly Papel[] = [
   { id: 'admin', nome: 'Administrador', permissoes: [...TODAS] },
@@ -128,6 +132,7 @@ export const PAPEIS_INICIAIS: readonly Papel[] = [
   { id: 'convidado', nome: 'Convidado', permissoes: [] },
   { id: COORDENADOR_DE_PROMO, nome: 'Coordenador de promo', herda: 'redator', permissoes: [...APROVADOR] },
   { id: DIRETOR_DE_PROMO, nome: 'Diretor de promo', herda: 'redator', permissoes: [...APROVADOR] },
+  { id: COORDENADOR_DE_DESIGN, nome: 'Coordenador de design', herda: PRODUTOR_DO_DESIGN, permissoes: [] },
 ];
 
 /* ---------- a herança (#215): um papel tem tudo o que o de base tem, e mais as permissões a mais ---------- */

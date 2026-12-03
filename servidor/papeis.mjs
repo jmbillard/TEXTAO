@@ -17,7 +17,7 @@
    duas ou mais ganha só o OK, com a dica das tabelas, para o administrador escolher o papel. Depois dela, o Teable nunca
    mais é lido para pessoas ou papéis. O SQL é portável (vale também no Postgres): sem INSERT OR REPLACE, sem
    json_extract. */
-import { ADMIN, CONVIDADO, PAPEIS_DE_PROMO, basesDe, ehDesignerIV, funcoesMisturadas, recusaDaMistura, textoDaMistura, PAPEIS_INICIAIS, PRODUTOR_DA_EDICAO, PRODUTOR_DO_DESIGN, ehFixo, ehPermissao, herdeirosDe, idDoPapel, nomeDoPapel, papelDaSemeadura, permissoesDoConvidado, permissoesDoPapel, permissoesHerdadas, permissoesLimpas, pracasLimpas, recusaDaHeranca, recusaDaTroca, travada } from '../src/modelo/papeis.ts';
+import { ADMIN, CONVIDADO, COORDENADOR_DE_DESIGN, PAPEIS_DE_PROMO, basesDe, ehDesignerIV, funcoesMisturadas, recusaDaMistura, textoDaMistura, PAPEIS_INICIAIS, PRODUTOR_DA_EDICAO, PRODUTOR_DO_DESIGN, ehFixo, ehPermissao, herdeirosDe, idDoPapel, nomeDoPapel, papelDaSemeadura, permissoesDoConvidado, permissoesDoPapel, permissoesHerdadas, permissoesLimpas, pracasLimpas, recusaDaHeranca, recusaDaTroca, travada } from '../src/modelo/papeis.ts';
 import { chaveMestra } from '../src/modelo/pessoas.ts';
 import { nomeComparavel } from '../src/modelo/ligarPeloNome.ts';
 
@@ -43,6 +43,13 @@ const MIGRACAO_DO_PONTO = 'sem-ponto-394';
 const MIGRACAO_DO_APROVAR = 'aprovar-roteiro-425';
 /** A migração do #431: o Coordenador e o Diretor de promo nascem no banco que já existe. */
 const MIGRACAO_DOS_PAPEIS_DE_PROMO = 'papeis-de-promo-431';
+/** A migração do #438: o Coordenador de design nasce no banco que já existe. */
+const MIGRACAO_DO_COORDENADOR_DE_DESIGN = 'coordenador-de-design-438';
+/** Os papéis de fábrica que, no banco que já existe, nascem só pela migração deles (uma vez só: o apagado não volta). */
+const NASCEM_PELA_MIGRACAO = [
+  { migracao: MIGRACAO_DOS_PAPEIS_DE_PROMO, ids: PAPEIS_DE_PROMO, ticket: '#431', oque: 'com o aprovar roteiro' },
+  { migracao: MIGRACAO_DO_COORDENADOR_DE_DESIGN, ids: [COORDENADOR_DE_DESIGN], ticket: '#438', oque: 'com tudo do Produtor do design' },
+];
 
 /**
  * @param db o SQLite do PROMeiro (a tabela papeis é criada aqui; a usuarios, de antes, ganha as colunas do papel)
@@ -146,8 +153,8 @@ export function criarPapeis(db, { env = () => ({}), relogio = () => new Date() }
     }
     // os papéis iniciais, na primeira partida (os que já existem não mudam: o administrador pode tê-los mexido)
     PAPEIS_INICIAIS.forEach((p, i) => {
-      // os de promo (#431), no banco que já existe, só pela migração deles (uma vez só: o apagado não volta)
-      if (!novo && PAPEIS_DE_PROMO.includes(p.id)) return;
+      // os de promo (#431) e o Coordenador de design (#438), no banco que já existe, só pela migração deles
+      if (!novo && NASCEM_PELA_MIGRACAO.some((m) => m.ids.includes(p.id))) return;
       if (!q.papel.get(p.id)) q.criarPapel.run(p.id, p.nome, i, JSON.stringify(p.permissoes), null, agora(), p.herda ?? null);
     });
     /* O ajuste dos papéis (#218), uma vez só: remover e juntar ilhas saem do "apagar" e vão para a permissão "ilhas", e
@@ -255,24 +262,26 @@ export function criarPapeis(db, { env = () => ({}), relogio = () => new Date() }
       }
       q.migrar.run(MIGRACAO_DO_APROVAR, agora());
     }
-    /* O Coordenador e o Diretor de promo (#431), uma vez só: nascem no fim da lista, com o Redator de base e as a mais
-       dos iniciais. Os papéis já salvos não mudam; o que tem o mesmo nome (criado à mão) fica, e o de fábrica não nasce.
-       No banco novo, já vieram com os iniciais: só marca. */
-    if (!q.migrou.get(MIGRACAO_DOS_PAPEIS_DE_PROMO)) {
+    /* O Coordenador e o Diretor de promo (#431) e o Coordenador de design (#438), uma vez só cada migração: nascem no
+       fim da lista, com a base e as a mais dos iniciais (o Redator e o aprovar roteiro; o Produtor do design, sem nada a
+       mais). Os papéis já salvos não mudam; o que tem o mesmo nome (criado à mão) fica, e o de fábrica não nasce. No
+       banco novo, já vieram com os iniciais: só marca. */
+    for (const { migracao, ids, ticket, oque } of NASCEM_PELA_MIGRACAO) {
+      if (q.migrou.get(migracao)) continue;
       if (!novo) {
-        for (const id of PAPEIS_DE_PROMO) {
+        for (const id of ids) {
           const inicial = PAPEIS_INICIAIS.find((p) => p.id === id);
           const igual = q.papeis.all().find((l) => l.id === id || nomeComparavel(l.nome) === nomeComparavel(inicial.nome));
           if (igual) {
-            console.log(`[papéis] ${inicial.nome} não nasceu (#431): já existe o ${igual.nome}`);
+            console.log(`[papéis] ${inicial.nome} não nasceu (${ticket}): já existe o ${igual.nome}`);
             continue;
           }
           const base = q.papel.get(inicial.herda) && !recusaDaHeranca(id, inicial.herda, crus()) ? inicial.herda : null;
           q.criarPapel.run(id, inicial.nome, (q.maiorOrdem.get()?.m ?? 0) + 1, JSON.stringify(inicial.permissoes), null, agora(), base);
-          console.log(`[papéis] ${inicial.nome} nasceu (#431), com o aprovar roteiro`);
+          console.log(`[papéis] ${inicial.nome} nasceu (${ticket}), ${oque}`);
         }
       }
-      q.migrar.run(MIGRACAO_DOS_PAPEIS_DE_PROMO, agora());
+      q.migrar.run(migracao, agora());
     }
     /* O ponto (#394), uma vez só: o Produtor do design e o Designer IV (o papel que o administrador criou com esse nome,
        se existe) deixam de bater ponto. Vale também no banco novo (o Produtor do design inicial). Depois, o

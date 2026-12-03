@@ -1351,9 +1351,9 @@ async function papeis(navegador, url, tema) {
   const coluna = (id) => p.locator(`${PAPEIS} .cfg-matriz thead [data-papel="${id}"]`);
   const cel = (perm, papel) => p.locator(`${PAPEIS} tr[data-permissao="${perm}"] td[data-papel="${papel}"] .interruptor`);
   // os papéis nas colunas, com quantas pessoas e a base; as permissões nas linhas, agrupadas por tema
-  assert.deepEqual(await textos(p.locator(`${PAPEIS} .cfg-matriz-papel .cfg-papel-titulo .nome`)), ['Administrador', 'Produtor da edição', 'Produtor do design', 'Designer', 'Redator', 'Editor', 'Convidado', 'Coordenador de promo', 'Diretor de promo']);
+  assert.deepEqual(await textos(p.locator(`${PAPEIS} .cfg-matriz-papel .cfg-papel-titulo .nome`)), ['Administrador', 'Produtor da edição', 'Produtor do design', 'Designer', 'Redator', 'Editor', 'Convidado', 'Coordenador de promo', 'Diretor de promo', 'Coordenador de design']);
   assert.deepEqual(await textos(p.locator(`${PAPEIS} .cfg-matriz-tema th`)), ['Roteiros', 'Filmes e produção', 'Pauta', 'Escala', 'Cadastros', 'Arquivo e manutenção', 'Configuração', 'Ponto e plantão']);
-  assert.deepEqual(await textos(p.locator(`${PAPEIS} .cfg-matriz-base .cfg-papel-base-botao, ${PAPEIS} .cfg-matriz-base .cfg-papel-base-fixa`)), ['pode tudo', 'tudo do Editor', 'tudo do Designer', 'sem base', 'sem base', 'sem base', 'só vê, com o OK', 'tudo do Redator', 'tudo do Redator']);
+  assert.deepEqual(await textos(p.locator(`${PAPEIS} .cfg-matriz-base .cfg-papel-base-botao, ${PAPEIS} .cfg-matriz-base .cfg-papel-base-fixa`)), ['pode tudo', 'tudo do Editor', 'tudo do Designer', 'sem base', 'sem base', 'sem base', 'só vê, com o OK', 'tudo do Redator', 'tudo do Redator', 'tudo do Produtor do design']);
   // o Administrador: a Configuração travada e ligada; nada de check verde (o interruptor acende no laranja)
   assert.deepEqual([await cel('configuracao', 'admin').getAttribute('aria-disabled'), await cel('configuracao', 'admin').getAttribute('aria-checked')], ['true', 'true']);
   assert.equal(await p.locator(`${PAPEIS} .cfg-matriz tbody td svg`).count(), 0);
@@ -1375,8 +1375,11 @@ async function papeis(navegador, url, tema) {
     assert.deepEqual([await cel('aprovar-roteiro', id).getAttribute('aria-checked'), await cel('aprovar-roteiro', id).getAttribute('aria-disabled')], ['true', null]);
     assert.equal(await cel('escrever', id).getAttribute('title'), 'vem do Redator: muda lá, ou troque a base');
   }
+  // #438: o Coordenador de design, tudo do Produtor do design (as dele vêm de lá) e nada a mais
+  assert.deepEqual([await cel('escala-arte', 'coordenador-de-design').getAttribute('aria-checked'), await cel('escala-arte', 'coordenador-de-design').getAttribute('title')], ['true', 'vem do Produtor do design: muda lá, ou troque a base']);
+  assert.equal(await cel('pauta', 'coordenador-de-design').getAttribute('aria-checked'), 'false');
   if (CAPTURAS) {
-    // a tabela rolada até o fim, para ver as duas colunas novas (a rolagem é da própria tabela)
+    // a tabela rolada até o fim, para ver as colunas novas (a rolagem é da própria tabela)
     const rolarAteOFim = () =>
       p.locator(`${PAPEIS} .cfg-matriz`).evaluate((t) => {
         let el = t;
@@ -1385,7 +1388,10 @@ async function papeis(navegador, url, tema) {
         return el ? el.scrollLeft : 0;
       });
     await p.waitForTimeout(300);
-    assert.ok((await rolarAteOFim()) > 0, `papéis ${nome}: a tabela rola até as colunas novas`);
+    // com os 10 papéis (#438), a 1440 px a tabela já cabe na caixa: rola só se precisar, e a última coluna fica à vista
+    await rolarAteOFim();
+    const [direitaDaColuna, direitaDaCaixa] = await Promise.all([coluna('coordenador-de-design').first().evaluate((c) => c.getBoundingClientRect().right), p.locator(`${PAPEIS} .cfg-matriz-caixa`).evaluate((c) => c.getBoundingClientRect().right)]);
+    assert.ok(direitaDaColuna <= direitaDaCaixa + 1, `papéis ${nome}: as colunas novas à vista`);
     await capturar(p, `61b-papeis-de-promo-${nome}`);
   }
   // o balão da base: o Editor não pode herdar do Produtor da edição (seria uma volta)
@@ -1522,8 +1528,8 @@ async function cabecaDosPapeis(navegador, { url, api }) {
     const { fora, rolaDeLado } = await foraDaCabeca(p);
     await capturar(p, `64-papeis-cabeca-${nome}`, false);
     assert.deepEqual(fora, [], `a cabeça dos papéis em ${nome}`);
-    // na tela larga, os 9 papéis (#431: o Coordenador e o Diretor de promo) cabem na caixa sem rolar: o nome e o seletor
-    // da base quebram em duas linhas dentro da coluna, sem cortar
+    // na tela larga, os 10 papéis (#431: o Coordenador e o Diretor de promo; #438: o Coordenador de design) cabem na
+    // caixa sem rolar: o nome e o seletor da base quebram em duas linhas dentro da coluna, sem cortar
     if (largura >= 1600) assert.equal(rolaDeLado, false, `${nome}: a tabela cabe na caixa`);
     await semRolagemDeLado(p, `a cabeça dos papéis em ${nome}`);
     assert.deepEqual(erros, [], `a cabeça dos papéis em ${nome}: erros na página`);

@@ -91,7 +91,7 @@ describe('o Hoje do Administrador (#276)', () => {
   it('o /api/eu dá ao Administrador os papéis do "ver como", e a mais ninguém', async () => {
     const { db, como } = await preparado();
     const eu = (await (await como(CHEFE)('/api/eu')).json()) as { papeisParaVer?: { id: string; permissoes: string[] }[] };
-    expect(eu.papeisParaVer?.map((p) => p.id)).toEqual(['designer', 'editor', 'redator', 'produtor', 'produtor-edicao', 'coordenador-de-promo', 'diretor-de-promo', 'convidado']);
+    expect(eu.papeisParaVer?.map((p) => p.id)).toEqual(['designer', 'editor', 'redator', 'produtor', 'produtor-edicao', 'coordenador-de-promo', 'diretor-de-promo', 'coordenador-de-design', 'convidado']);
     darPapel(db, 'dora@empresa.com', 'produtor');
     const dora = (await (await como('dora@empresa.com')('/api/eu')).json()) as { papeisParaVer?: unknown };
     expect(dora.papeisParaVer).toBeUndefined();

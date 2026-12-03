@@ -30,6 +30,7 @@ describe('a lista de permissões (o levantamento de toda checagem de papel)', ()
       ['convidado', 'Convidado'],
       ['coordenador-de-promo', 'Coordenador de promo'],
       ['diretor-de-promo', 'Diretor de promo'],
+      ['coordenador-de-design', 'Coordenador de design'],
     ]);
     expect(de('admin')).toEqual(TODAS);
     // os dois Produtores (#215): o Editor e o Designer, e mais o que cada um soma
@@ -46,6 +47,9 @@ describe('a lista de permissões (o levantamento de toda checagem de papel)', ()
       expect(PAPEIS_INICIAIS.find((p) => p.id === id)!.herda, id).toBe('redator');
       expect(de(id), id).toEqual(naOrdem([...de('redator'), 'aprovar-roteiro', 'comentar', 'escrever-da-equipe', 'roteiros-de-todos']));
     }
+    // #438: o Coordenador de design nasce como tudo do Produtor do design, sem nada a mais
+    expect(PAPEIS_INICIAIS.find((p) => p.id === 'coordenador-de-design')).toMatchObject({ herda: 'produtor', permissoes: [] });
+    expect(de('coordenador-de-design')).toEqual(de('produtor'));
   });
 
   it('pode: pela lista de permissões da pessoa', () => {
@@ -158,7 +162,7 @@ describe('no SQLite do PROMeiro', () => {
 
   it('os papéis iniciais entram uma vez; quem entra pela primeira vez é Convidado sem OK, esperando', () => {
     const p = novo();
-    expect(p.papeis().map((x: { id: string }) => x.id)).toEqual(['admin', 'produtor-edicao', 'produtor', 'designer', 'redator', 'editor', 'convidado', 'coordenador-de-promo', 'diretor-de-promo']);
+    expect(p.papeis().map((x: { id: string }) => x.id)).toEqual(['admin', 'produtor-edicao', 'produtor', 'designer', 'redator', 'editor', 'convidado', 'coordenador-de-promo', 'diretor-de-promo', 'coordenador-de-design']);
     p.entrou('nova@x.com', 'Nova Pessoa');
     expect(p.daPessoa('nova@x.com')).toEqual({ papel: { id: 'convidado', nome: 'Convidado' }, permissoes: [], pracas: null, ok: false });
     expect(p.esperando()).toBe(1);
@@ -284,6 +288,7 @@ describe('a herança no SQLite (#215)', () => {
       ['convidado', 'Convidado', 0],
       ['coordenador-de-promo', 'Coordenador de promo', 0],
       ['diretor-de-promo', 'Diretor de promo', 0],
+      ['coordenador-de-design', 'Coordenador de design', 0],
     ]);
     const inicial = (id: string) => ({ herda: PAPEIS_INICIAIS.find((x) => x.id === id)!.herda, permissoes: de(id) });
     // o Produtor de antes podia tudo, as ilhas junto: o ajuste do #218 as mantém
@@ -295,7 +300,7 @@ describe('a herança no SQLite (#215)', () => {
     p.mudarBase('produtor', null);
     const depois = criarPapeis(db, { env: () => ({ CADASTRO_ADMINS: 'mestra@x.com' }) });
     expect(depois.umPapel('produtor')).toMatchObject({ nome: 'Produção da arte', herda: null });
-    expect(depois.papeis()).toHaveLength(9);
+    expect(depois.papeis()).toHaveLength(10);
   });
 
   it('a migração não tira acesso: quem já é Produtor fica no Produtor do design, com tudo o que podia', () => {
@@ -730,7 +735,7 @@ describe('os papéis de promo (#431): Coordenador e Diretor, com o aprovar rotei
 
   it('o banco novo nasce com os dois, herdando do Redator, no fim da lista', () => {
     const p = criarPapeis(abrirBanco(':memory:'), { env });
-    expect(p.papeis().map((x: { id: string }) => x.id).slice(-2)).toEqual(PROMO);
+    expect(p.papeis().map((x: { id: string }) => x.id).slice(-3, -1)).toEqual(PROMO);
     for (const id of PROMO) {
       expect(p.umPapel(id), id).toMatchObject({ herda: 'redator', fixo: false, permissoes: de(id) });
       expect(p.umPapel(id).permissoes, id).toContain('aprovar-roteiro');
@@ -759,5 +764,55 @@ describe('os papéis de promo (#431): Coordenador e Diretor, com o aprovar rotei
     expect(p.umPapel('coordenador-de-promo')).toBeNull();
     expect(p.umPapel('coord-promo').permissoes).toEqual(['ver']);
     expect(p.umPapel('diretor-de-promo').herda).toBe('redator');
+  });
+});
+
+/* #438: o Coordenador de design, no mesmo nível do Produtor do design: nasce como tudo dele, sem nada a mais (o
+   administrador liga o que quiser na tabela dos papéis). Nasce no banco novo e, uma vez só, no banco que já existe. */
+describe('o Coordenador de design (#438): tudo do Produtor do design', () => {
+  const env = () => ({ CADASTRO_ADMINS: 'mestra@x.com' });
+  const ID = 'coordenador-de-design';
+  /** O banco depois do #431: os iniciais (o Produtor do design mexido), um papel criado à mão e todas as migrações. */
+  const bancoDoDia431 = () => {
+    const db = abrirBanco(':memory:');
+    criarPapeis(db, { env });
+    db.prepare('DELETE FROM papeis WHERE id = ?').run(ID);
+    db.prepare("DELETE FROM papeis_migracoes WHERE nome = 'coordenador-de-design-438'").run();
+    db.prepare("UPDATE papeis SET permissoes = '[\"prazo\",\"acervo\"]' WHERE id = 'produtor'").run();
+    db.prepare("INSERT INTO papeis (id, nome, ordem, permissoes, criado_em) VALUES ('arte-sp', 'Arte SP', 20, '[\"ver\"]', '2026-11-20')").run();
+    return db;
+  };
+  const linhas = (db: ReturnType<typeof abrirBanco>) => db.prepare('SELECT * FROM papeis ORDER BY id').all() as { id: string }[];
+
+  it('o banco novo nasce com ele, herdando do Produtor do design, no fim da lista, e ele pode ser dado a uma pessoa', () => {
+    const p = criarPapeis(abrirBanco(':memory:'), { env });
+    expect(p.papeis().map((x: { id: string }) => x.id).at(-1)).toBe(ID);
+    expect(p.umPapel(ID)).toMatchObject({ nome: 'Coordenador de design', herda: 'produtor', fixo: false, proprias: [], permissoes: de('produtor') });
+    p.entrou('cora@x.com', 'Cora Lima');
+    p.atribuir('cora@x.com', ID, 'mestra@x.com');
+    expect(p.daPessoa('cora@x.com')).toMatchObject({ papel: { id: ID, nome: 'Coordenador de design' }, permissoes: de('produtor') });
+  });
+
+  it('a migração cria o papel no banco que já existe, uma vez só, sem tocar nos papéis já salvos', () => {
+    const db = bancoDoDia431();
+    const antes = linhas(db);
+    const p = criarPapeis(db, { env });
+    expect(linhas(db).filter((l) => l.id !== ID)).toEqual(antes);
+    // a base é o Produtor do design salvo (o que ele tem hoje), sem nada a mais
+    expect(p.umPapel(ID)).toMatchObject({ nome: 'Coordenador de design', herda: 'produtor', proprias: [] });
+    expect(p.umPapel(ID).permissoes).toEqual(p.umPapel('produtor').permissoes);
+    // depois do que já havia (o Arte SP)
+    expect(p.papeis().map((x: { id: string }) => x.id).at(-1)).toBe(ID);
+    // uma vez só: o administrador apaga, e a partida seguinte não o recria
+    p.apagar(ID);
+    expect(criarPapeis(db, { env }).umPapel(ID)).toBeNull();
+  });
+
+  it('o papel do mesmo nome criado à mão fica como está, e o de fábrica não nasce', () => {
+    const db = bancoDoDia431();
+    db.prepare("INSERT INTO papeis (id, nome, ordem, permissoes, criado_em) VALUES ('coord-design', 'Coordenador de Design', 21, '[\"ver\"]', '2026-11-20')").run();
+    const p = criarPapeis(db, { env });
+    expect(p.umPapel(ID)).toBeNull();
+    expect(p.umPapel('coord-design').permissoes).toEqual(['ver']);
   });
 });
