@@ -2,7 +2,8 @@ import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'reac
 import { SUAVE } from './cena';
 import { semMovimento } from './util';
 import { useTopoQueVolta } from './topoQueVolta';
-import { ignorarNomeNovo, instanciaDasPaginas, pode, souAdministrador, type WebhookDoTeams } from '../dados/armazenamento';
+import { ignorarNomeNovo, instanciaDasPaginas, pode, souAdministrador, temConector, type WebhookDoTeams } from '../dados/armazenamento';
+import { ehDemonstracao } from '../dados/demonstracao';
 import { ilhasRepetidas, rotuloDaIlha } from '../modelo/ilhas';
 import { paginaQueAbre, paginasQueVe, type IdDaPagina } from '../modelo/paginasDaConfiguracao';
 import { useTelaDeCelular } from './faixa';
@@ -63,8 +64,10 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
   const instancia = instanciaDasPaginas();
   const paginas = paginasQueVe(permissoes, instancia);
   // o Andamento (#242), o Histórico e o Portainer (#330) moram no Sistema: a coluna marca o Sistema
-  const noAndamento = pagina === 'andamento' && admin;
-  const doSistema = (pagina === 'historico' || pagina === 'portainer') && admin ? pagina : null;
+  // #437: sem o GitHub, o Andamento não existe (o endereço dele leva ao Sistema); na demonstração, que ignora as
+  // variáveis do stack, o "Pode apagar do Portainer" também não
+  const noAndamento = pagina === 'andamento' && admin && temConector('github');
+  const doSistema = (pagina === 'historico' || (pagina === 'portainer' && !ehDemonstracao())) && admin ? pagina : null;
   // a Correção de grafia (#267) mora ao lado da Edição: a coluna marca a Edição (ou a primeira que a pessoa vê)
   const naGrafia = pagina === 'grafia' && pode('manutencao');
   const aberta = (noAndamento || doSistema ? 'sistema' : naGrafia ? paginaQueAbre('edicao', permissoes, instancia) : paginaQueAbre(pagina, permissoes, instancia)) ?? 'edicao';
@@ -188,7 +191,7 @@ function comOEnderecoDaPauta(e: EstadoDaConfiguracao, cartoes: WebhookDoTeams[] 
 /** A linha de resumo de cada página e a bolinha da coluna: o que precisa de atenção primeiro, e o resto. */
 function resumosDasPaginas(e: EstadoDaConfiguracao, ilhas: Parameters<typeof ilhasRepetidas>[0] | null): Record<Exclude<IdDaPagina, 'atracoes' | 'teams'>, ResumoDaPagina> {
   const lendo: ResumoDaPagina = { n: 0, cor: 'ok', destaque: '', partes: ['lendo…'] };
-  const comTrello = instanciaDasPaginas().trello;
+  const { trello: comTrello, teams: comTeams } = instanciaDasPaginas();
   // Pessoas e papéis: quem espera o OK e as novidades da produção da arte
   const p = e.pessoas;
   const esperam = (p?.pessoas ?? []).filter((x) => x.grupo === 'esperando' || x.grupo === 'comOk').length;
@@ -207,12 +210,13 @@ function resumosDasPaginas(e: EstadoDaConfiguracao, ilhas: Parameters<typeof ilh
   // Edição (#368, era a Pauta e escala): as ilhas repetidas e o cartão do Teams que não foi
   const repetidas = ilhasRepetidas(ilhas ?? []);
   const t = e.daPauta;
-  const teamsFalhou = !!t && (t.teams.falta.length > 0 || (t.teams.ultimo !== null && !t.teams.ultimo.ok));
+  // #437: sem o Teams, a Edição não cobra nem conta o cartão dele
+  const teamsFalhou = comTeams && !!t && (t.teams.falta.length > 0 || (t.teams.ultimo !== null && !t.teams.ultimo.ok));
   const edicao: ResumoDaPagina = {
     n: repetidas.length + (teamsFalhou ? 1 : 0),
     cor: repetidas.length || teamsFalhou ? 'tem' : 'ok',
     destaque: [...repetidas.map((g) => `${rotuloDaIlha(g[0])} ${g.length === 2 ? 'duas vezes' : `${g.length} vezes`}`), teamsFalhou && (t!.teams.falta.length ? 'o cartão do Teams sem o endereço' : 'o último cartão do Teams não foi')].filter(Boolean).join(' · '),
-    partes: [t && plural(t.turnos.salvo.length, 'turno da edição', 'turnos da edição'), ilhas && plural(ilhas.length, 'ilha', 'ilhas'), t && plural(t.teams.horarios.length, 'horário do cartão', 'horários do cartão')].filter((x): x is string => !!x),
+    partes: [t && plural(t.turnos.salvo.length, 'turno da edição', 'turnos da edição'), ilhas && plural(ilhas.length, 'ilha', 'ilhas'), comTeams && t && plural(t.teams.horarios.length, 'horário do cartão', 'horários do cartão')].filter((x): x is string => !!x),
   };
 
   // Arte (#368): os turnos da arte; a escala da arte não pede atenção na coluna

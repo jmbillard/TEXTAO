@@ -426,8 +426,8 @@ export const naEspera = () => armazenamento.tipo === 'servidor' && !minhasPermis
 export const permissoesDeQuemUsa = (): readonly Permissao[] => (armazenamento.tipo === 'servidor' ? (permissoesQueValem().filter(ehPermissao) as Permissao[]) : TODAS);
 export const souAdministrador = () => armazenamento.tipo === 'servidor' && permissoesQueValem().includes('configuracao');
 /** As páginas da Configuração que quem está usando vê (#218): nenhuma, e a Configuração não aparece no menu. */
-/** O que esta instância tem, para as páginas da Configuração (#436): o Trello e a tela dos Filmes. */
-export const instanciaDasPaginas = () => ({ trello: temConector('trello'), filmes: haTelaDeFilmes() });
+/** O que esta instância tem, para as páginas da Configuração (#436): o Trello, a tela dos Filmes e (#437) o Teams. */
+export const instanciaDasPaginas = () => ({ trello: temConector('trello'), filmes: haTelaDeFilmes(), teams: temConector('teams') });
 export const minhasPaginasDaConfiguracao = () => (armazenamento.tipo === 'servidor' ? paginasQueVe(permissoesQueValem(), instanciaDasPaginas()) : []);
 /** Quem está usando monta a pauta (#123; o Produtor, #203): vê e usa o "Montar a pauta". */
 export const souCoordenacao = () => armazenamento.tipo === 'servidor' && permissoesQueValem().includes('pauta');

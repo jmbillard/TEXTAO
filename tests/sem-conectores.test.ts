@@ -20,22 +20,22 @@ const CITA = /trello|teable/i;
 
 describe('os conectores configurados (o servidor)', () => {
   it('o Trello conta com a chave e o token; o Teable, com o endereço e o token, ou com o Postgres', () => {
-    expect(conectoresDe({})).toEqual({ trello: false, teable: false });
-    expect(conectoresDe({ TRELLO_KEY: 'chave-inventada', TRELLO_TOKEN: 'token-inventado' })).toEqual({ trello: true, teable: false });
-    expect(conectoresDe({ TEABLE_URL: 'http://teable.invalido', TEABLE_TOKEN: 'token-inventado' })).toEqual({ trello: false, teable: true });
-    expect(conectoresDe({ TEABLE_PG_URL: 'postgres://ninguem@invalido/nada' })).toEqual({ trello: false, teable: true });
+    expect(conectoresDe({})).toMatchObject({ trello: false, teable: false });
+    expect(conectoresDe({ TRELLO_KEY: 'chave-inventada', TRELLO_TOKEN: 'token-inventado' })).toMatchObject({ trello: true, teable: false });
+    expect(conectoresDe({ TEABLE_URL: 'http://teable.invalido', TEABLE_TOKEN: 'token-inventado' })).toMatchObject({ trello: false, teable: true });
+    expect(conectoresDe({ TEABLE_PG_URL: 'postgres://ninguem@invalido/nada' })).toMatchObject({ trello: false, teable: true });
   });
 
   it('pela metade ou em branco, não conta', () => {
-    expect(conectoresDe({ TRELLO_KEY: 'chave-inventada', TRELLO_TOKEN: '  ' })).toEqual({ trello: false, teable: false });
-    expect(conectoresDe({ TEABLE_URL: 'http://teable.invalido' })).toEqual({ trello: false, teable: false });
+    expect(conectoresDe({ TRELLO_KEY: 'chave-inventada', TRELLO_TOKEN: '  ' })).toMatchObject({ trello: false, teable: false });
+    expect(conectoresDe({ TEABLE_URL: 'http://teable.invalido' })).toMatchObject({ trello: false, teable: false });
   });
 });
 
 describe('os conectores como o navegador lê', () => {
   it('o que o servidor disse', () => {
-    expect(conectoresLidos({ trello: false, teable: true })).toEqual({ trello: false, teable: true });
-    expect(conectoresLidos({ trello: false, teable: false })).toEqual(SEM_CONECTORES);
+    expect(conectoresLidos({ trello: false, teable: true })).toEqual({ ...TODOS_OS_CONECTORES, trello: false });
+    expect(conectoresLidos({ trello: false, teable: false, n8n: false, github: false, teams: false })).toEqual(SEM_CONECTORES);
   });
 
   it('o servidor que não diz nada (o de antes) vale como com todos: nada muda', () => {
@@ -90,7 +90,7 @@ describe('a bolinha do Sistema', () => {
   });
 
   it('só com o Teable: o Trello não é cobrado, e o Teable que não responde é', () => {
-    const s = secoes({ conexoes: conexoes({ conectores: { trello: false, teable: true }, foraDoAr: 'o Teable não respondeu' }), avisoDoTrello: AVISO_SEM_WEBHOOK });
+    const s = secoes({ conexoes: conexoes({ conectores: { ...TODOS_OS_CONECTORES, trello: false }, foraDoAr: 'o Teable não respondeu' }), avisoDoTrello: AVISO_SEM_WEBHOOK });
     expect(errosDoSistema(s)).toEqual(['o Teable não responde']);
   });
 });
@@ -98,16 +98,16 @@ describe('a bolinha do Sistema', () => {
 describe('as seções do Sistema', () => {
   const virada = { ligada: false, tabela: false };
   it('com os conectores, todas, como sempre', () => {
-    expect(secoesDoSistema(secoes({ conexoes: conexoes({ conectores: TODOS_OS_CONECTORES }), virada, avisoDoTrello: AVISO_SEM_WEBHOOK }))).toEqual({ conexoes: true, virada: true, aviso: true, carga: true });
-    expect(secoesDoSistema(secoes({ virada, avisoDoTrello: AVISO_SEM_WEBHOOK }))).toEqual({ conexoes: true, virada: true, aviso: true, carga: true });
+    expect(secoesDoSistema(secoes({ conexoes: conexoes({ conectores: TODOS_OS_CONECTORES }), virada, avisoDoTrello: AVISO_SEM_WEBHOOK }))).toEqual({ conexoes: true, virada: true, aviso: true, carga: true, andamento: true });
+    expect(secoesDoSistema(secoes({ virada, avisoDoTrello: AVISO_SEM_WEBHOOK }))).toEqual({ conexoes: true, virada: true, aviso: true, carga: true, andamento: true });
   });
 
   it('sem conectores, saem as Conexões, a Pauta no Teable, o Aviso do Trello e a carga do Teable', () => {
-    expect(secoesDoSistema(secoes({ conexoes: conexoes({ conectores: SEM_CONECTORES }), virada, avisoDoTrello: AVISO_SEM_WEBHOOK }))).toEqual({ conexoes: false, virada: false, aviso: false, carga: false });
+    expect(secoesDoSistema(secoes({ conexoes: conexoes({ conectores: SEM_CONECTORES }), virada, avisoDoTrello: AVISO_SEM_WEBHOOK }))).toEqual({ conexoes: false, virada: false, aviso: false, carga: false, andamento: false });
   });
 
   it('só com o Trello: as Conexões e o Aviso dele; o que é do Teable sai', () => {
-    expect(secoesDoSistema(secoes({ conexoes: conexoes({ conectores: { trello: true, teable: false } }), virada, avisoDoTrello: AVISO_SEM_WEBHOOK }))).toEqual({ conexoes: true, virada: false, aviso: true, carga: false });
+    expect(secoesDoSistema(secoes({ conexoes: conexoes({ conectores: { ...TODOS_OS_CONECTORES, teable: false } }), virada, avisoDoTrello: AVISO_SEM_WEBHOOK }))).toEqual({ conexoes: true, virada: false, aviso: true, carga: false, andamento: true });
   });
 });
 
@@ -132,14 +132,14 @@ describe('a seção das Conexões', () => {
   });
 
   it('só com o Trello, nada fala do Teable', () => {
-    montar(conexoes({ quadro: { id: 'quadroInventado', nome: 'Quadro de exemplo', de: 'variavel' }, ...SEM_NADA, erroDoQuadro: undefined, conectores: { trello: true, teable: false } }));
+    montar(conexoes({ quadro: { id: 'quadroInventado', nome: 'Quadro de exemplo', de: 'variavel' }, ...SEM_NADA, erroDoQuadro: undefined, conectores: { ...TODOS_OS_CONECTORES, teable: false } }));
     expect([...caixa.querySelectorAll('.cfg-con-texto b')].map((e) => e.textContent)).toEqual(['Quadro do Trello']);
     expect(caixa.querySelector('.cfg-estado')?.textContent).toBe('Trello: Quadro de exemplo');
     expect(caixa.textContent).not.toMatch(/teable/i);
   });
 
   it('só com o Teable, nada fala do Trello', () => {
-    montar(conexoes({ base: { id: 'baseInventada', nome: 'Base de exemplo' }, ...SEM_NADA, semTeable: undefined, conectores: { trello: false, teable: true } }));
+    montar(conexoes({ base: { id: 'baseInventada', nome: 'Base de exemplo' }, ...SEM_NADA, semTeable: undefined, conectores: { ...TODOS_OS_CONECTORES, trello: false } }));
     expect([...caixa.querySelectorAll('.cfg-con-texto b')].map((e) => e.textContent)).toEqual(['Base do Teable']);
     expect(caixa.textContent).not.toMatch(/trello/i);
   });
@@ -151,17 +151,17 @@ describe('as páginas da Configuração sem conectores', () => {
 
   it('com tudo, as de sempre', () => {
     expect(nomes()).toEqual(['Pessoas e papéis', 'Atrações', 'Edição', 'Arte', 'Filmes', 'Trello e praças', 'Teams', 'Sistema']);
-    expect(nomes({ trello: true, filmes: true })).toEqual(nomes());
+    expect(nomes({ trello: true, filmes: true, teams: true })).toEqual(nomes());
   });
 
   it('sem o Trello, a página das praças se chama só "Praças"', () => {
-    expect(nomes({ trello: false, filmes: true })).toEqual(['Pessoas e papéis', 'Atrações', 'Edição', 'Arte', 'Filmes', 'Praças', 'Teams', 'Sistema']);
+    expect(nomes({ trello: false, filmes: true, teams: true })).toEqual(['Pessoas e papéis', 'Atrações', 'Edição', 'Arte', 'Filmes', 'Praças', 'Teams', 'Sistema']);
   });
 
   it('sem o Trello e sem a tela dos Filmes, a página dos Filmes não aparece', () => {
-    expect(nomes({ trello: false, filmes: false })).toEqual(['Pessoas e papéis', 'Atrações', 'Edição', 'Arte', 'Praças', 'Teams', 'Sistema']);
+    expect(nomes({ trello: false, filmes: false, teams: true })).toEqual(['Pessoas e papéis', 'Atrações', 'Edição', 'Arte', 'Praças', 'Teams', 'Sistema']);
     // com o Trello, a página continua (para onde vai o card do filme), como sempre
-    expect(nomes({ trello: true, filmes: false })).toEqual(nomes());
+    expect(nomes({ trello: true, filmes: false, teams: true })).toEqual(nomes());
   });
 });
 

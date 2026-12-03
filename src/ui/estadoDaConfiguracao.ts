@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { conferirConfiguracao, lerConfiguracao, lerPessoas, mudarPessoas, salvarConfiguracao, type AcaoNasPessoas, type MudancasDaConfiguracao, type PessoasDaConfiguracao, type SecoesDaConfiguracao, type SecoesDaPauta } from '../dados/armazenamento';
+import { conferirConfiguracao, lerConfiguracao, lerPessoas, mudarPessoas, salvarConfiguracao, temConector, type AcaoNasPessoas, type MudancasDaConfiguracao, type PessoasDaConfiguracao, type SecoesDaConfiguracao, type SecoesDaPauta } from '../dados/armazenamento';
 import { desfazerAMao, estadoDasPracas, oQueMuda, pracasNovas, type ConferenciaDasPracas, type LigacoesDasPracas } from '../modelo/ligarPeloNome';
 import { desfazerAMaoDoCard, estadoDoCard, ligarAMaoNoCard, oQueMudaNoCard, type LigacoesDoCard } from '../modelo/ligarOCard';
 import { desfazerAMaoDosFilmes, estadoDosFilmes, ligarAMaoNosFilmes, oQueMudaNosFilmes, type LigacoesDosFilmes } from '../modelo/ligarOsFilmes';
@@ -22,7 +22,7 @@ export type Conferencia = { estado: 'conferindo' } | { estado: 'pronta'; r: Conf
 export function useEstadoDaConfiguracao({ avisar, admin, permissoes, celular }: { avisar: (t: string) => void; admin: boolean; permissoes: readonly string[]; celular: boolean }) {
   const pauta = veSecoesDaPauta(permissoes);
   /** As seções de turnos e do Teams que a pessoa vê (#380) e as que muda (#373); o administrador, todas. */
-  const veSecao = useMemo(() => ({ turnos: admin || veASecao('turnos', permissoes), turnosDaArte: admin || veASecao('turnosDaArte', permissoes), turnosDePlantao: admin || veASecao('turnosDePlantao', permissoes), teams: admin || veASecao('teams', permissoes) }), [admin, permissoes]);
+  const veSecao = useMemo(() => ({ turnos: admin || veASecao('turnos', permissoes), turnosDaArte: admin || veASecao('turnosDaArte', permissoes), turnosDePlantao: admin || veASecao('turnosDePlantao', permissoes), teams: temConector('teams') && (admin || veASecao('teams', permissoes)) }), [admin, permissoes]);
   const minhasSecoes = useMemo(() => ({ turnos: admin || podeMudarASecao('turnos', permissoes), turnosDaArte: admin || podeMudarASecao('turnosDaArte', permissoes), turnosDePlantao: admin || podeMudarASecao('turnosDePlantao', permissoes), teams: admin || podeMudarASecao('teams', permissoes) }), [admin, permissoes]);
   const [secoes, setSecoes] = useState<SecoesDaConfiguracao | null>(null);
   const [daPauta, setDaPauta] = useState<SecoesDaPauta | null>(null);

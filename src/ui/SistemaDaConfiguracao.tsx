@@ -294,10 +294,11 @@ export function errosDoSistema(s: SecoesDaConfiguracao): string[] {
 
 /** As seções do Sistema que são de um conector (#436, ADR 0013): cada uma só existe com o conector dela configurado.
     As Conexões, com um dos dois; a Pauta no Teable e a carga das Produções (que vem do Teable), com o Teable; o Aviso
-    do Trello, com o Trello. O resto do Sistema é do PROMeiro e não depende disso. */
-export function secoesDoSistema(s: SecoesDaConfiguracao): { conexoes: boolean; virada: boolean; aviso: boolean; carga: boolean } {
+    do Trello, com o Trello; o Andamento (#437), que é lido do GitHub, com o GitHub (sem ele, sai com o aviso do que
+    falta). O resto do Sistema é do PROMeiro e não depende disso. */
+export function secoesDoSistema(s: SecoesDaConfiguracao): { conexoes: boolean; virada: boolean; aviso: boolean; carga: boolean; andamento: boolean } {
   const tem = conectoresLidos(s.conexoes.conectores);
-  return { conexoes: tem.trello || tem.teable, virada: !!s.virada && tem.teable, aviso: !!s.avisoDoTrello && tem.trello, carga: tem.teable };
+  return { conexoes: tem.trello || tem.teable, virada: !!s.virada && tem.teable, aviso: !!s.avisoDoTrello && tem.trello, carga: tem.teable, andamento: tem.github };
 }
 
 /** A cópia dos cadastros (#432), o resumo: em dia, esperando o Teable, ou presa. */
@@ -522,11 +523,12 @@ export function PaginaDoSistema({ e, resumo, celular, historico, portainer, anda
         conexoes: tem.conexoes && ve('conexões quadro do trello base do teable tabelas', secoes.conexoes.quadro?.nome ?? '', secoes.conexoes.base?.nome ?? '', ...secoes.conexoes.tabelas.map((t) => t.nome)),
         banco: !!secoes.banco && ve('banco e backup'),
         virada: tem.virada && ve('pauta no teable virada'),
-        portainer: ve('pode apagar do portainer variáveis'),
+        // #437: a demonstração ignora as variáveis do stack (não há o que apagar de lá) e não fala de onde elas moram
+        portainer: !ehDemonstracao() && ve('pode apagar do portainer variáveis'),
         // na demonstração (#428), a entrada é a dela: a senha da rede local não existe
         senha: !ehDemonstracao() && ve('senha da rede local'),
         demo: ehDemonstracao() && ve('demonstração recomeçar dados de partida fictícios'),
-        andamento: ve('andamento meta etapas critérios de saída github'),
+        andamento: tem.andamento && ve('andamento meta etapas critérios de saída github'),
         producoes: tem.carga && ve('carga das produções teable recarregar começar do zero'),
         aviso: tem.aviso && ve('aviso do trello webhook segredo endereço', ...(secoes.avisoDoTrello?.faltam ?? [])),
         copia: !!secoes.copiaDosCadastros && ve('cópia dos cadastros teable fila reenvio presa'),

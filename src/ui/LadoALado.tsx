@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { lerAFotoDoDia } from '../dados/armazenamento';
+import { lerAFotoDoDia, temConector } from '../dados/armazenamento';
 import { horarioNoPadrao, type DiaDaEscala, type PosicaoDaEscala } from '../modelo/escala';
 import { diferencasDaFoto, type CampoDaDiferenca, type DiferencaDaPosicao, type FotoDoDia } from '../modelo/fotoDaPlanilha';
 import { rotuloDaIlha } from '../modelo/ilhas';
@@ -58,7 +58,8 @@ export function LadoALado({ dados, posicoes, foraNoDia }: Props) {
   if (falha) return <p className="lado-planilha lado-falha">Lado a lado com a planilha: {falha}.</p>;
   if (!lido) return null;
   if (!lido.foto || !diferencas)
-    return (
+    // #437: sem o n8n, ninguém manda a foto: a faixa não aparece (sem conector, nada fala dele)
+    return !temConector('n8n') ? null : (
       <p className="lado-planilha lado-sem" role="status">
         {/* o "·" fica com o título: a linha que quebra não começa num separador */}
         <b>Lado a lado com a planilha</b>{'\u00a0·'} ainda não chegou foto da planilha para este dia (o n8n manda de hora em hora).

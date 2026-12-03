@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { cadastrarDesigner, lerPessoas, mudarDesigner, type AcaoNasPessoas, type NovidadeDoQuadro, type PessoaComPapel, type PessoasDaConfiguracao } from '../dados/armazenamento';
+import { ehDemonstracao } from '../dados/demonstracao';
 import { funcoesMisturadas, textoDaMistura } from '../modelo/papeis';
 import { contagensDasPessoas, estadoDaMarcacao, marcavel, mudancasDoGrupo, pessoasDaTabela, proximaOrdem, textoDasPracas, type ColunaDaOrdem, type FiltroDasPessoas, type OrdemDaTabela } from '../modelo/tabelaDasPessoas';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
@@ -29,8 +30,11 @@ import './configuracao.css';
    de cada uma (o balão), e a marcação para mudar o papel ou as praças de várias de uma vez (a barra da seleção, com a
    caixinha do desfazer). "+ Adicionar pelo e-mail" abre o card aberto. No celular, só consulta. */
 
-const AJUDA_DAS_PESSOAS =
-  'Quem usa o PROMeiro e o papel de cada um (uma pessoa, um papel, e as praças em que ele vale). Quem entra pela primeira vez é Convidado e espera o seu OK (com o OK, vê tudo sem mexer) ou um papel. Quem está no CADASTRO_ADMINS do Portainer é sempre administrador (chave-mestra), ninguém muda o próprio papel e sempre sobra um administrador.';
+/** Onde a chave-mestra mora: o CADASTRO_ADMINS do Portainer. #437: a demonstração ignora as variáveis do stack (a
+    chave-mestra dela é fixa) e não fala de onde elas moram. */
+const naChaveMestra = () => (ehDemonstracao() ? 'na chave-mestra' : 'no CADASTRO_ADMINS do Portainer');
+const ajudaDasPessoas = () =>
+  `Quem usa o PROMeiro e o papel de cada um (uma pessoa, um papel, e as praças em que ele vale). Quem entra pela primeira vez é Convidado e espera o seu OK (com o OK, vê tudo sem mexer) ou um papel. Quem está ${naChaveMestra()} é sempre administrador${ehDemonstracao() ? '' : ' (chave-mestra)'}, ninguém muda o próprio papel e sempre sobra um administrador.`;
 const quando = (iso: string) => (iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '');
 const diaCurto = (iso: string) => (iso ? new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' }) : '');
 const iniciaisDe = (nome: string) =>
@@ -428,7 +432,7 @@ function AbaDasPessoas({ pessoas, podeMudar, mudar, busca, recarregar, avisar }:
                     </b>
                     {p.eu && <span className="cfg-selo-voce">você</span>}
                     {p.mestra && (
-                      <span className="cfg-selo-mestra" title="no CADASTRO_ADMINS do Portainer: sempre administrador">
+                      <span className="cfg-selo-mestra" title={`${naChaveMestra()}: sempre administrador`}>
                         <Icone nome="chave" tam={11} /> chave-mestra
                       </span>
                     )}
@@ -503,7 +507,7 @@ function AbaDasPessoas({ pessoas, podeMudar, mudar, busca, recarregar, avisar }:
           {pessoas.verificadoEm && <p className="cfg-nota">A produção da arte foi olhada em {quando(pessoas.verificadoEm)}; o PROMeiro olha de novo uma vez por dia.</p>}
         </details>
       )}
-      <p className="cfg-nota cfg-ajuda-pessoas">{AJUDA_DAS_PESSOAS}</p>
+      <p className="cfg-nota cfg-ajuda-pessoas">{ajudaDasPessoas()}</p>
 
       {adicionando && (
         <CardAberto origem={adicionando} titulo="cfg-nova-pessoa-titulo" fechar={() => setAdicionando(null)}>

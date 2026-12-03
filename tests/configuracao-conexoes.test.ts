@@ -164,8 +164,8 @@ describe('as tabelas do Teable, achadas pelo nome na base', () => {
     const c = await lerConexoes(chefe);
     expect(c.base).toEqual({ id: 'bseHoje', nome: 'Promo de hoje' });
     // #436: com os conectores configurados, o servidor diz que os dois estão lá (e a tela fica como sempre)
-    expect((c as unknown as { conectores: unknown }).conectores).toEqual({ trello: true, teable: true });
-    expect(((await (await chefe('/api/eu')).json()) as { conectores: unknown }).conectores).toEqual({ trello: true, teable: true });
+    expect((c as unknown as { conectores: unknown }).conectores).toMatchObject({ trello: true, teable: true, teams: true });
+    expect(((await (await chefe('/api/eu')).json()) as { conectores: unknown }).conectores).toMatchObject({ trello: true, teable: true, teams: true });
     expect(c.tabelas.find((t) => t.nome === 'ARTE_producao')).toMatchObject({ pg: 'arte_producao_h1', como: 'nome', problema: '' });
     expect(c.tabelas.find((t) => t.nome === 'exibicoes')).toMatchObject({ pg: 'exibicoes_h2' });
     expect(c.tabelas.find((t) => t.nome === 'filmes')).toMatchObject({ id: '', problema: 'nenhum' });

@@ -17,7 +17,8 @@
 //   (a Helena recebe o aprovar, o Téo não) e cabe no celular, no claro e no escuro. Nos fluxos de antes, as pessoas
 //   entram com os tours já vistos (o `abrir` marca), para o tour não ficar na frente.
 // - o acabamento (#436): a varredura das telas, no computador e no celular, falha se o texto da página (ou um title, um
-//   aria-label ou um placeholder) citar o Trello, o Teable, "Globo" ou outro nome real do vocabulário embutido; a
+//   aria-label ou um placeholder) citar o Trello, o Teable, o n8n, o Portainer, o GitHub, o Teams (#437), "Globo" ou
+//   outro nome real do vocabulário embutido; a
 //   folha abre com um trecho de tipo desconhecido; o "Tour desta tela" é um botão só no "?" (na Fila, abre o tour da
 //   revisão) e está no menu do perfil, também no celular; e os Filmes não aparecem (nem pelo endereço).
 //
@@ -559,7 +560,8 @@ function nomesReais() {
   const comCaixa = [...programas.filter((n) => !n.includes(' ')).flatMap((n) => [n, n.toUpperCase()]), ...locutores, ...locutores.filter((l) => l.length > 3 && !l.includes(' ')).map((l) => l[0] + l.slice(1).toLowerCase())].map((n) => inteira(escapar(n)));
   return { semCaixa: `globo|${semCaixa.join('|')}`, comCaixa: comCaixa.join('|') };
 }
-const CONECTORES = 'trello|teable';
+/** #437: sem conector, nada fala dele: também o n8n, o GitHub (e o Portainer, onde as variáveis deles moram) e o Teams. */
+const CONECTORES = 'trello|teable|n8n|portainer|github|teams';
 
 /** O que a página mostra e cita o que não pode: o texto à vista e os title, aria-label e placeholder. */
 const citacoes = (p, { semCaixa, comCaixa }) =>
@@ -598,7 +600,7 @@ const TELAS_DA_VARREDURA = [
   ['a Pauta', PAULA, `#/pauta/dia/${hoje}`],
   ['o Montar a pauta', PAULA, '#/pauta/montar'],
   ['o endereço dos Filmes', TEO, '#/filmes'],
-  ...['pessoas', 'atracoes', 'edicao', 'arte', 'filmes', 'trello', 'teams', 'sistema', 'historico', 'portainer'].map((pagina) => [`a Configuração › ${pagina}`, BENTO, `#/configuracao/${pagina}`]),
+  ...['pessoas', 'atracoes', 'edicao', 'arte', 'filmes', 'trello', 'teams', 'sistema', 'historico', 'portainer', 'andamento'].map((pagina) => [`a Configuração › ${pagina}`, BENTO, `#/configuracao/${pagina}`]),
   ['o menu do perfil', TEO, '', async (p) => (await p.click('.perfil-botao'), p.waitForSelector('.perfil-painel'))],
   ['o cartão dos atalhos', TEO, '#/designer', async (p) => (await p.locator('.botao-atalhos').click(), p.waitForSelector('.atalhos-cartao'))],
 ];
@@ -607,7 +609,8 @@ const NO_CELULAR = ['o Hoje do designer', 'os Roteiros', 'a folha', 'a Fila', 'a
 
 /**
  * A varredura (#436): nenhuma tela da demonstração cita o Trello ou o Teable (sem conector, nada fala dele), nem "Globo"
- * ou outro nome real do vocabulário embutido.
+ * ou outro nome real do vocabulário embutido. #437: nem o n8n, o GitHub, o Teams ou o Portainer; os endereços do Teams,
+ * do Portainer e do Andamento continuam na varredura: levam a uma página que existe, sem falar deles.
  */
 async function nadaDeConectorNemDeNomeReal(navegador, url) {
   const nomes = nomesReais();
@@ -784,6 +787,12 @@ async function principal() {
     assert.equal(semSessao.status, 401, 'o cabeçalho do Access e o perfil local não entram');
     console.log('ok: subiu como na produção, com DEMO=1: banco à parte, conectores ignorados, nada do modo de teste');
 
+    // SO=varredura: só a varredura das telas (#436, #437), para conferir depressa
+    if (process.env.SO === 'varredura') {
+      const telas = await nadaDeConectorNemDeNomeReal(navegador, vite.url);
+      console.log(`ok: a varredura de ${telas} telas (computador e celular)`);
+      return;
+    }
     const admin = await abrir(navegador, vite.url, '', BENTO);
     const partida = await retrato(admin.pedir);
     await admin.ctx.close();
@@ -813,7 +822,7 @@ async function principal() {
     // as capturas da partida vêm depois dos tours: elas entram com os tours já vistos, e o tour não começaria sozinho
     await capturasDaPartida(navegador, vite.url);
     const telas = await nadaDeConectorNemDeNomeReal(navegador, vite.url);
-    console.log(`ok: a varredura de ${telas} telas (computador e celular): nenhuma cita o Trello, o Teable, "Globo" ou outro nome real`);
+    console.log(`ok: a varredura de ${telas} telas (computador e celular): nenhuma cita o Trello, o Teable, o n8n, o Portainer, o GitHub, o Teams, "Globo" ou outro nome real`);
     await oLogoTemNomeNeutro(navegador, vite.url);
     console.log('ok: o tipo de arte do logo aparece como "Logo da emissora"');
     await aFolhaAbreComTipoDesconhecido(navegador, vite.url);

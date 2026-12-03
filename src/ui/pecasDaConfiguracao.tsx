@@ -1,6 +1,6 @@
 import { Children, isValidElement, useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { Riscado } from './Riscado';
-import { type ForaDoAr } from '../dados/armazenamento';
+import { temConector, type ForaDoAr } from '../dados/armazenamento';
 import { FLUXOS_DO_N8N, nomeComparavel, type ConferenciaDasPracas } from '../modelo/ligarPeloNome';
 import { useFecharFora } from './BalaoDeEscolha';
 import { Icone } from './icones';
@@ -108,6 +108,8 @@ export function CartaoDeExcecao({ chave, mao = false, dobro = false, titulo, det
 /** A praça nova que os fluxos do n8n ainda não conhecem (eles têm as praças escritas dentro): o aviso da Configuração,
     na página Trello e praças e na conferência antes de salvar. */
 export function AvisoDoN8n({ siglas }: { siglas: string[] }) {
+  // #437: sem o n8n, não há fluxo para ajustar
+  if (!temConector('n8n')) return null;
   return <CartaoDeExcecao chave="n8n" className="cfg-n8n" papel="note" titulo={`O n8n ainda não conhece ${siglas.join(' e ')}`} detalhe={`ajustar: ${FLUXOS_DO_N8N.join(' · ')}`} />;
 }
 
