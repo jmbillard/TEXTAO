@@ -89,6 +89,9 @@ _Evitar_: publicar, mandar para o Trello
 **Mandar para aprovar** (o botão):
 O botão da folha de escrita, no lugar do Enviar, que leva o roteiro sendo escrito (ou o para corrigir) à **aprovação do
 roteiro**. Qualquer redator do roteiro manda (quem escreve nele). Espera o texto salvo; o roteiro em branco não vai.
+Desde o #433, o roteiro só vai com o **título** e com a **praça**: sem um deles, o botão fica apagado, o clique diz o
+motivo ("Falta a praça…", "Falta o título…") e leva ao que falta, e o servidor recusa (`faltaParaMandar`). Com o título
+obrigatório, nenhum card nasce "SEM CLAQUETE".
 _Evitar_: enviar para aprovação, submeter
 
 **Aprovação do roteiro**:
@@ -103,6 +106,14 @@ revisão leva as artes a ela, ao card quando há) e faz a Produção nascer na E
 texto aprovado. Com o Trello, o card nasce na lista de entrada da praça (o envio de sempre) e a ligação fica guardada;
 sem ele, nada falha nem avisa. A reaprovação troca a cópia pela versão seguinte (a V2), sem outra Produção nem outro
 card; a linha do tempo da Produção conta o aprovou, o texto mudado e a versão nova aprovada.
+Desde o #433: a **praça** se escolhe na folha, a qualquer momento até a aprovação (veja **Praça**), e o aprovador a
+vê e pode trocá-la antes de aprovar; a Produção nasce na Entrada dessa praça. A **reaprovação** (o texto mudou depois
+de aprovado) pergunta **"já foi liberada para exibição?"**, a mesma pergunta e a mesma regra do Enviar: não, é a versão
+seguinte (V2); sim, a letra seguinte (B). Nos dois casos a Produção e o card continuam os mesmos, e a praça não muda.
+Quando o Trello responde **"duplicado"** (a claquete já entrou hoje por outro caminho), o roteiro aprovado se liga à
+Produção do card que já existe, em vez de nascer outra sem card: a Produção sem roteiro fica com ele; a que já tem o
+dela continua com ele, e a cópia da fila fica com o card. Sem essa Produção no PROMeiro, nasce sem card, com o aviso.
+A claquete proposta pelo título não repete a data ("Show da Tarde 3/12" vira "SHOW DA TARDE 3/12").
 Na página (#425), a **faixa da aprovação** no topo da folha mostra o estado (a `BolinhaDeEstado`), quem mandou e
 quando, se é a **primeira ida** ou a **volta** (corrigido, ou o texto mudado depois de aprovado) e o motivo da
 reprovação; para o aprovador, o **Aprovar** e o **Reprovar**. Mudar o texto de um aprovado (não o título, nem as marcas
@@ -601,6 +612,9 @@ nenhuma bate. Sem nada salvo na Configuração, valem as **praças de fábrica**
 "também lida como" de outra praça: criada a MG, "MG" é da MG, mesmo com a G5 ainda lendo MG.
 Na revisão, a praça só se escolhe no roteiro que veio do upload ou do colar do Word; o que chega pela redação (o
 Roteiro escrito no PROMeiro, com a praça) já traz a praça, e ela fica travada (#240).
+No **Roteiro escrito no PROMeiro** (#433), a praça se escolhe na folha de escrita, no mesmo seletor da claquete, a
+qualquer momento até a aprovação, por quem escreve; ela é obrigatória para mandar para aprovar, e o aprovador a vê e
+pode trocá-la antes de aprovar. Aprovado, a Produção nasce na Entrada dela e a praça fica travada, também na folha.
 A **praça nova** nasce na Configuração (sigla, nome, regra; entrada e saída ligadas pelo nome ou à mão): antes de
 salvar, a conferência conta as **claquetes recentes** (as da fila do PROMeiro e as da produção da arte, nos últimos 90
 dias) que mudariam de praça; ao salvar, o PROMeiro cria a opção dela no campo Praça do Trello (se o Trello recusa, nada

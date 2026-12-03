@@ -288,6 +288,17 @@ async function aMarinaEscreve(navegador, s, como, { aparelho, tema, sufixo, vide
   // #425: antes de aprovado, o botão da barra é o Mandar para aprovar; a Marina manda e a Lia aprova. #426: aprovado, o
   // roteiro vai sozinho para a fila, e a barra fica sem o botão (nem o Mandar, nem o Enviar)
   await p.waitForSelector('.polegar-enviar[aria-label="Mandar para aprovar"]');
+  // #433: o título e a praça são obrigatórios para mandar: sem eles, o botão do polegar diz o motivo e não manda
+  await p.tap('.polegar-enviar');
+  await p.waitForFunction(() => [...document.querySelectorAll('.avisos .aviso')].some((a) => /Faltam o título e a praça/.test(a.textContent ?? '')));
+  assert.equal(await p.locator('.escrita-aprovacao').count(), 0, 'sem o título e a praça, não foi para aprovação');
+  await p.fill('.folha-escrita-titulo', 'Programa Fictício · sábado');
+  // a praça na folha, pelo dedo (o seletor da claquete)
+  await p.locator('.folha-escrita-praca .escolha-no-balao').tap();
+  await p.locator('.escolha-no-balao-lista li button', { hasText: 'RJ' }).tap();
+  await p.waitForFunction(() => document.querySelector('.folha-escrita-praca .escolha-no-balao-valor')?.textContent?.trim() === 'RJ');
+  await semRolagemDeLado(p, `a praça na folha (${sufixo})`);
+  await p.waitForSelector('.escrita-salvo[data-salvamento="salvo"]', { timeout: 8000 });
   assert.equal((await como(MARINA)(`/roteiros-escritos/${id}/aprovacao`, { method: 'POST', body: JSON.stringify({ acao: 'mandar' }) })).status, 200);
   assert.equal((await como(LIA)(`/roteiros-escritos/${id}/aprovacao`, { method: 'POST', body: JSON.stringify({ acao: 'aprovar' }) })).status, 200);
   await p.waitForSelector('.escrita-aprovacao[data-aprovacao="aprovado"]', { timeout: 10000 });
