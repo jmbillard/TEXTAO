@@ -23,6 +23,24 @@ dele cruza a janela, e não só pelo começo (#346: com hoje em 1/12, "20_11 a 2
 agenda e na pauta; para ordenar e cruzar com a pauta e as Produções, vale o começo.
 _Evitar_: título, nome do roteiro
 
+**Estrutura da claquete** (decisão do usuário, 03/12/2026):
+A claquete tem duas partes de nome, mais os dados:
+- A **cabeça** é o que fica fora do parêntese, no início: a atração ou o quadro de um programa (`Fant`, `S.Tarde`,
+  `Domingao`, `Vert`). É a parte mais importante, e é nela que a **key** é procurada primeiro.
+- O **complemento** é a informação secundária, entre parênteses, logo depois da cabeça: `Domingao(dp Fut)` é a chamada
+  do Domingão que avisa que ele passa depois do futebol; `Vert(Quem Ama/F1)` é uma vertical que chama a novela Quem Ama
+  e a corrida de F1.
+- Depois vêm a data, a letra da chamada, a versão do roteiro, o código das **versões da chamada** e a praça.
+
+O reconhecimento da atração segue a prioridade de fora para dentro. Vale a key da cabeça. Sem key na cabeça, o
+PROMeiro procura dentro do complemento, e assim por diante. O que acha lá dentro é só **sugerido**: a claquete fica sem
+atração, com a de dentro em primeiro na escolha, até alguém confirmar.
+
+O complemento é parte do nome e diferencia as peças. `Domingao(dp Fut) 6/12` e `Domingao 6/12` são duas claquetes, com
+duas Produções, da mesma atração. O mesmo vale para `Fant(Interpol)` e `Gala 6/12 (Making Maes)`. O complemento só deixa
+de ser nome quando é um código de versão conhecido, como `(AH)`: aí ele é o código das **versões da chamada**.
+_Evitar_: subtítulo, versão (para o complemento)
+
 **Apelido** (da claquete):
 O nome que o PROMeiro mostra no lugar da claquete, em todas as telas, e as **versões** que a claquete sabe. Um por
 claquete, com ou sem roteiro no PROMeiro: a chave é a claquete no padrão, a mesma da pauta e das Produções (sem caixa,
