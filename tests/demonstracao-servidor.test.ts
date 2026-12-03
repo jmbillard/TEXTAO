@@ -69,6 +69,9 @@ describe('os dados de partida da demonstração (#428)', () => {
     const admin = como(inst, ADMIN_DA_DEMO);
     const eu = (await admin('/api/eu')).corpo;
     expect(eu).toMatchObject({ email: ADMIN_DA_DEMO, trello: false, filmes: false, papel: { id: 'admin' } });
+    // #436: sem conectores, o servidor diz que não há nenhum (o navegador não fala deles), também na Configuração
+    expect(eu.conectores).toEqual({ trello: false, teable: false });
+    expect((await admin('/api/configuracao')).corpo.conexoes.conectores).toEqual({ trello: false, teable: false });
     expect((await admin('/api/producoes')).corpo).toMatchObject({ ligado: false, comCard: 0 });
     expect((await admin('/api/cadastros')).corpo).toMatchObject({ ligado: true, teable: false });
     expect(saidas).toBe(0);

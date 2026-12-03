@@ -11,6 +11,7 @@ import { cargaDosCards, type CargaDosCards } from './visoesDasProducoes.ts';
 import type { TurnoDaEscala } from './escala.ts';
 import type { Area } from './areas.ts';
 import type { EstadoDoCiclo } from './cicloDoRoteiro.ts';
+import { ondeProduz } from './conectores.ts';
 import { tipoDaLinha, type Turno } from './pauta.ts';
 import type { Ausencia } from './ausencias.ts';
 import type { Permissao } from './papeis.ts';
@@ -250,11 +251,15 @@ function quandoAconteceu(verbo: string, instante: string | null | undefined, hoj
 }
 
 /** O que cada estado do ciclo diz antes do quando, no item do roteiro (os mesmos verbos do ciclo, `frasesDoCiclo`). */
-const VERBO_DO_ESTADO: Partial<Record<EstadoDoCiclo, string>> = { revisao: 'chegou', produzindo: 'no Trello', entregue: 'entregue' };
+const VERBO_DO_ESTADO: Partial<Record<EstadoDoCiclo, string>> = { revisao: 'chegou', entregue: 'entregue' };
 
 /** "chegou hoje, 9h40", "no Trello 29/11, 17h", "entregue hoje, 9h50": quando o roteiro entrou no estado, no item do
-    Redator (#273); '' no estado sem verbo ou sem o instante (o Escrevendo diz há quanto foi mexido). */
-export const quandoDoRoteiro = (estado: EstadoDoCiclo, quando: string | null, hoje: string) => (VERBO_DO_ESTADO[estado] ? quandoAconteceu(VERBO_DO_ESTADO[estado], quando, hoje) : '');
+    Redator (#273); '' no estado sem verbo ou sem o instante (o Escrevendo diz há quanto foi mexido). Sem o Trello nesta
+    instância (#436), o Produzindo diz "na produção". */
+export function quandoDoRoteiro(estado: EstadoDoCiclo, quando: string | null, hoje: string, { trello = true }: { trello?: boolean } = {}): string {
+  const verbo = estado === 'produzindo' ? ondeProduz(trello) : VERBO_DO_ESTADO[estado];
+  return verbo ? quandoAconteceu(verbo, quando, hoje) : '';
+}
 
 /** Os cards com prazo hoje (o dia do prazo em São Paulo), para o resumo do Hoje. */
 export const comPrazoHoje = <T extends { prazo: string | null }>(cards: readonly T[], hoje: string): T[] => cards.filter((c) => !!c.prazo && ehPrazo(c.prazo) && diaEHoraDoPrazo(c.prazo).dia === hoje);

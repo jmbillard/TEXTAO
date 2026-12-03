@@ -727,6 +727,11 @@ escala da arte, a pauta da edição dos últimos dias publicada e a de amanhã n
 linha do tempo, a conversa e as alterações. As datas são contadas a partir do dia em que a demonstração começa. Os
 dados entram pelo próprio PROMeiro (as mesmas rotas das telas), não por conectores falsos.
 
+**O que ela não mostra (#436).** Sem conector, nada fala dele: nenhuma tela cita o Trello ou o Teable, e o Sistema não
+avisa por falta deles (vale em qualquer instância sem conector, não só nesta). Nenhum nome real aparece: o tipo de
+arte do logo se chama "Logo da emissora" só na demonstração. Os Filmes (a agenda e o banco vêm do Teable; a prévia, do
+n8n) não aparecem.
+
 **Entrar.** A senha da demonstração e, depois, a escolha de uma das pessoas fictícias ("Quem você vai ser?"). Cada
 navegador é uma pessoa; para mostrar duas pessoas ao mesmo tempo (dois redatores escrevendo juntos), use duas janelas
 anônimas ou dois navegadores. **Trocar de pessoa** fica no menu do perfil, sem a senha de novo. A sessão é a mesma do

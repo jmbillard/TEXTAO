@@ -2,6 +2,8 @@
    sobe com DEMO=1 (o `demo` do /api/eu); sem isso, nada daqui aparece. A entrada é a senha da demonstração e, depois,
    a escolha de uma das pessoas fictícias; o recomeçar (só do administrador) volta aos dados de partida. */
 
+import { usarNomesNeutros } from '../modelo/tipos';
+
 export interface PessoaDaDemo {
   email: string;
   nome: string;
@@ -20,10 +22,12 @@ export interface EstadoDaDemo {
 
 let estado: EstadoDaDemo | null = null;
 
-/** Guarda o que o /api/eu disse da demonstração (ou nada, fora dela). */
+/** Guarda o que o /api/eu disse da demonstração (ou nada, fora dela). Na demonstração, os tipos de arte aparecem com os
+    nomes neutros (#436: nenhum nome real nela). */
 export function registrarDemonstracao(d: unknown): EstadoDaDemo | null {
   const x = d && typeof d === 'object' ? (d as Partial<EstadoDaDemo>) : null;
   estado = x ? { passou: !!x.passou, pessoas: Array.isArray(x.pessoas) ? x.pessoas.filter((p) => typeof p?.email === 'string' && typeof p.nome === 'string') : [], ...(x.semSenha ? { semSenha: true } : {}) } : null;
+  usarNomesNeutros(estado !== null);
   return estado;
 }
 /** Esta é a instância de demonstração? */

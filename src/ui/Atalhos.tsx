@@ -126,9 +126,10 @@ const LINHAS: Record<Tela, { titulo: string; linhas: Linha[] }> = {
   },
 };
 
-/** "?" mostra os atalhos da tela onde a pessoa está e, embaixo, o "Tour desta tela" (#434: o tour da tela, quando ela
-    tem, pelo contexto `TourDestaTela`) e o "Fazer o tour" (o tour da revisão de novo). */
-export function Atalhos({ tela, fazerTour, comenta = true }: { tela: Tela; fazerTour?: () => void; /** sem ele, a linha do comentar sai */ comenta?: boolean }) {
+/** "?" mostra os atalhos da tela onde a pessoa está e, embaixo, o "Tour desta tela": um botão só (#436), pelo contexto
+    `TourDestaTela` (o tour da tela, #434; na Fila e na revisão, o tour da revisão de sempre). O mesmo botão está no menu
+    do perfil, que vale também no celular. */
+export function Atalhos({ tela, comenta = true }: { tela: Tela; /** sem ele, a linha do comentar sai */ comenta?: boolean }) {
   const [aberto, setAberto] = useState(false);
   const tourDestaTela = useContext(TourDestaTela);
   useEffect(() => {
@@ -173,33 +174,19 @@ export function Atalhos({ tela, fazerTour, comenta = true }: { tela: Tela; fazer
                 <dd>Mostra ou esconde este cartão</dd>
               </div>
             </dl>
-            {(fazerTour || tourDestaTela) && (
+            {tourDestaTela && (
               <div className="atalhos-pe">
-                {tourDestaTela && (
-                  <button
-                    type="button"
-                    className="botao-texto"
-                    data-tour="desta-tela"
-                    onClick={() => {
-                      setAberto(false);
-                      tourDestaTela();
-                    }}
-                  >
-                    Tour desta tela
-                  </button>
-                )}
-                {fazerTour && (
-                  <button
-                    type="button"
-                    className="botao-texto"
-                    onClick={() => {
-                      setAberto(false);
-                      fazerTour();
-                    }}
-                  >
-                    Fazer o tour
-                  </button>
-                )}
+                <button
+                  type="button"
+                  className="botao-texto"
+                  data-tour="desta-tela"
+                  onClick={() => {
+                    setAberto(false);
+                    tourDestaTela();
+                  }}
+                >
+                  Tour desta tela
+                </button>
               </div>
             )}
           </div>

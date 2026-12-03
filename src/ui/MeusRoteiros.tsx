@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { apelidoDoRoteiro, useApelidos } from '../dados/apelidos';
 import { NomeDaClaquete, versoesDoResumo } from './Apelido';
-import { comecarRoteiro, exibicaoLembrada, permissoesDeQuemUsa, guardarOriginal, lembrarExibicao, lerMeusRoteiros, lerRoteirosEscritos, type MeuRoteiro, type MeusRoteiros as Lidos, type Resumo, type RoteirosEscritos } from '../dados/armazenamento';
+import { comecarRoteiro, temConector, exibicaoLembrada, permissoesDeQuemUsa, guardarOriginal, lembrarExibicao, lerMeusRoteiros, lerRoteirosEscritos, type MeuRoteiro, type MeusRoteiros as Lidos, type Resumo, type RoteirosEscritos } from '../dados/armazenamento';
 import { EXIBICOES, type AreaDosRoteiros, type Exibicao } from '../modelo/areas';
 import { CICLO, frasesDoCiclo, type CicloDoRoteiro, type EstadoDoCiclo as Estado } from '../modelo/cicloDoRoteiro';
 import { agruparPorDia, LER_ANDAMENTO_MS, type GrupoDia } from './fila';
@@ -366,7 +366,7 @@ export function MeusRoteiros({ area, topo, aberto, roteiro, abrir, admin = false
   const ficha = (resumo: Resumo) => {
     // o que está saindo (a vaga fechando, #231) já não está na lista: vale o que a vaga guardou
     const r = (porId.get(resumo.id) ?? resumo) as MeuRoteiro;
-    const passos = r.ciclo ? frasesDoCiclo(r.ciclo.passos) : [];
+    const passos = r.ciclo ? frasesDoCiclo(r.ciclo.passos, { trello: temConector('trello') }) : [];
     return (
       <div className="ficha ficha-minha" data-estado={r.ciclo?.estado} {...abreCom(r)}>
         <span className="ficha-claquete">

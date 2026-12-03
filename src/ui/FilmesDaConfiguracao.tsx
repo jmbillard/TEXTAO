@@ -6,7 +6,7 @@ import { pastasDoFilme, type RegraDosCaminhosDosFilmes } from '../modelo/caminho
 import { CampoDaPasta } from './AtracoesDaConfiguracao';
 import { BotaoDeCopiar } from './CaminhosDaArte';
 import { PosteresDaPrevia } from './PosteresDaPrevia';
-import { type SecaoFilmes } from '../dados/armazenamento';
+import { temConector, type SecaoFilmes } from '../dados/armazenamento';
 import { type Ligacao, type QuadroLido } from '../modelo/ligarPeloNome';
 import { CHAVE_DA_ETIQUETA, CHAVE_DA_LISTA, ESPERA_PADRAO_MS, PAUSA_PADRAO_MS, duracao, etiquetasQueLigam, semEtiquetaPropria, type EstadoDosFilmes, type LigacoesDosFilmes, type NumeroDosFilmes } from '../modelo/ligarOsFilmes';
 import { type Praca } from '../modelo/pracas';
@@ -437,17 +437,20 @@ export function PaginaDosFilmes({ e, resumo, celular }: { e: EstadoDaConfiguraca
     ? { secao: e.secoes!.filmes, rascunho: e.rascunhoFilmes!, estado: e.estadoFilmes, pracas: e.completo!.pracas.filter((p) => !p.semOpcao), quadro: e.quadro, podeMudar: e.podeMudar, escolher: e.setEscolhaFilmes, desfazer: e.desfazerNosFilmes, mudar: e.mudarFilmes }
     : null;
   const estado = e.estadoFilmes;
-  const vePara = casaComABusca(busca, 'para onde vai o card praça lista etiqueta de todos', estado?.lista.nome, estado?.etiqueta.nome, e.rascunhoFilmes?.praca);
+  // #436 (ADR 0013): o que é de um conector só existe com ele: para onde vai o card (o Trello) e o espelho (o Teable)
+  const comTrello = temConector('trello');
+  const comTeable = temConector('teable');
+  const vePara = comTrello && casaComABusca(busca, 'para onde vai o card praça lista etiqueta de todos', estado?.lista.nome, estado?.etiqueta.nome, e.rascunhoFilmes?.praca);
   const vePrevia = casaComABusca(busca, 'leitura da prévia pausa espera pôsteres');
   const veCaminhos = casaComABusca(busca, 'caminhos dos filmes projeto saída output pasta regra tokens');
-  const veEspelho = casaComABusca(busca, 'espelho no teable campo projeto saída texto');
+  const veEspelho = comTeable && casaComABusca(busca, 'espelho no teable campo projeto saída texto');
   const veSessoes = !!estado && estado.sessoes.some((s) => casaComABusca(busca, s.sessao, s.nome));
   return (
     <>
       <CabecaDaPagina titulo="Filmes" quem="só o admin" resumo={resumo} celular={celular} />
       <BuscaDaTela valor={busca} mudar={setBusca} ativa={!e.escolhaFilmes} dica="Buscar sessão ou etiqueta" rotulo="Buscar nos Filmes" />
       {!props ? (
-        <p className="cfg-lendo">Lendo o quadro do Trello…</p>
+        <p className="cfg-lendo">{comTrello ? 'Lendo o quadro do Trello…' : 'Lendo…'}</p>
       ) : (
         <>
           {vePara && <SecaoDosFilmes {...props} />}

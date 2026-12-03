@@ -1,7 +1,8 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { type SecaoCard, type SecaoPracas } from '../dados/armazenamento';
+import { temConector, type SecaoCard, type SecaoPracas } from '../dados/armazenamento';
 import { CHAVE_DO_CAMPO, ONDE_DA_REGRA, PONTAS, CAMPO_PRACA, chaveDa, desfazerAMao, estadoDasPracas, pontasDa, type Ligacao, type LigacoesDasPracas, type Ponta, type QuadroLido } from '../modelo/ligarPeloNome';
 import { ITENS_DO_CARD, NOME_DO_TIPO, type EstadoDoCard, type ItemDoCard, type LigacoesDoCard } from '../modelo/ligarOCard';
+import { nomeDaPagina } from '../modelo/paginasDaConfiguracao';
 import { pracaSemOpcaoDoCard, reconhecerPraca, type Praca, type RegraDaPraca } from '../modelo/pracas';
 import { BalaoDeEscolha, type OpcaoDoBalao } from './BalaoDeEscolha';
 import { Icone } from './icones';
@@ -14,7 +15,8 @@ import './configuracao.css';
 import { useDeslize } from './movimentoDasProducoes';
 
 /* A página Trello e praças da Configuração (#218): as Praças (#72, #73) e os campos do Card (#74), ligados pelo
-   nome no quadro do Trello. */
+   nome no quadro do Trello. Sem o Trello nesta instância (#436, ADR 0013), é a página "Praças": só as praças e as regras
+   delas, que são do PROMeiro; o Card (os campos do card no Trello) e tudo o que fala do quadro saem. */
 
 const NOME_DA_PONTA: Record<Ponta, string> = { entrada: 'entrada', saida: 'saída', opcao: 'opção' };
 /** A claquete de exemplo de cada praça: a palavra da regra na ponta certa; a padrão, sem palavra nenhuma. Na regra "tem
@@ -117,24 +119,29 @@ export interface PropsDaSecao {
 
 const AJUDA_DAS_PRACAS =
   'O PROMeiro liga pelo nome a entrada de cada praça (a sigla ou uma palavra da regra + ENTRADA), a saída (+ SAÍDA, ENTREGUE ou PRONTO) e a opção no campo Praça. Aqui só aparece o que precisa de você. A ordem decide quando duas regras batem; a padrão vale quando a claquete não diz a praça.';
+/** Sem o Trello (#436): as praças são só as regras, do PROMeiro. */
+const AJUDA_DAS_PRACAS_SEM_TRELLO = 'A regra de cada praça diz, pela claquete, de que praça é o roteiro. A ordem decide quando duas regras batem; a padrão vale quando a claquete não diz a praça.';
 
 export function SecaoDasPracas(props: PropsDaSecao) {
   const { secao, rascunho, estado, podeMudar, verTudo, alternarVerTudo } = props;
   const temProblema = !!estado?.excecoes.length;
+  // #436: sem o Trello nesta instância, a seção não cobra o quadro nem mostra o erro de quem não o tem
+  const comTrello = temConector('trello');
+  const erro = comTrello ? secao.erro : undefined;
   return (
     <section className="cfg-secao" aria-labelledby="cfg-pracas">
       <TopoDaSecao
         id="cfg-pracas"
         titulo="Praças"
-        ajuda={AJUDA_DAS_PRACAS}
-        cor={secao.erro || secao.foraDoAr ? 'falta' : temProblema ? 'tem' : 'ok'}
-        resumo={comForaDoAr(estado?.resumo ?? `${plural(rascunho.pracas.length, 'praça', 'praças')} · sem o quadro do Trello`, secao.foraDoAr)}
+        ajuda={comTrello ? AJUDA_DAS_PRACAS : AJUDA_DAS_PRACAS_SEM_TRELLO}
+        cor={erro || secao.foraDoAr ? 'falta' : temProblema ? 'tem' : 'ok'}
+        resumo={comForaDoAr(estado?.resumo ?? `${plural(rascunho.pracas.length, 'praça', 'praças')}${comTrello ? ' · sem o quadro do Trello' : ''}`, secao.foraDoAr)}
         verTudo={estado ? verTudo : null}
         alternarVerTudo={alternarVerTudo}
       />
       <div className="cfg-secao-corpo">
         {secao.foraDoAr && <LinhaForaDoAr f={secao.foraDoAr} />}
-        {secao.erro && <p className="cfg-falha">{secao.erro}</p>}
+        {erro && <p className="cfg-falha">{erro}</p>}
         {estado && estado.excecoes.length > 0 && <Excecoes {...props} estado={estado} />}
         <ListaDasPracas {...props} podeMudar={podeMudar} />
         {props.n8n.length > 0 && <AvisoDoN8n siglas={props.n8n} />}
@@ -307,7 +314,7 @@ function ListaDasPracas({ rascunho, salvas, nova, mudarNova, desistirDaNova, est
                   </span>
                 </span>
                 <span className="cfg-marcas">
-                  {p.semOpcao && <span className="cfg-marca sem-opcao">sem opção no Trello</span>}
+                  {p.semOpcao && temConector('trello') && <span className="cfg-marca sem-opcao">sem opção no Trello</span>}
                   {p.padrao && (
                     <span className="cfg-marca padrao">
                       <Icone nome="estrela" tam={11} traco={2.2} /> padrão
@@ -365,18 +372,21 @@ function LinhaDaNova({ nova, todas, mudar, desistir }: { nova: Nova; todas: Prac
       </div>
       <div className="cfg-editor" role="group" aria-label="A praça nova">
         {/* #282: a praça do Trello (cria a opção no campo Praça) ou só o bloco das Produções, sem opção no Trello */}
-        <span className="cfg-editor-onde" role="radiogroup" aria-label="A opção da praça no Trello">
-          {(
-            [
-              [false, 'com opção no Trello'],
-              [true, 'sem opção no Trello'],
-            ] as const
-          ).map(([v, rotulo]) => (
-            <button key={rotulo} type="button" role="radio" aria-checked={nova.semOpcao === v} onClick={() => mudar({ semOpcao: v, ...(!v && nova.onde === 'etiqueta' ? { onde: 'fim' as const } : {}) })}>
-              {rotulo}
-            </button>
-          ))}
-        </span>
+        {/* #436: sem o Trello nesta instância, a escolha não existe */}
+        {temConector('trello') && (
+          <span className="cfg-editor-onde" role="radiogroup" aria-label="A opção da praça no Trello">
+            {(
+              [
+                [false, 'com opção no Trello'],
+                [true, 'sem opção no Trello'],
+              ] as const
+            ).map(([v, rotulo]) => (
+              <button key={rotulo} type="button" role="radio" aria-checked={nova.semOpcao === v} onClick={() => mudar({ semOpcao: v, ...(!v && nova.onde === 'etiqueta' ? { onde: 'fim' as const } : {}) })}>
+                {rotulo}
+              </button>
+            ))}
+          </span>
+        )}
         <label className="cfg-editor-campo">
           <span>nome</span>
           <input className="cfg-nome-nova" value={nova.nome} placeholder={nova.sigla || 'Minas Gerais'} onChange={(e) => mudar({ nome: e.target.value })} aria-label="Nome da praça nova" />
@@ -765,13 +775,16 @@ export function PaginaDoTrello({ e, resumo, celular }: { e: EstadoDaConfiguracao
   const { secao, secoes, rascunho, completo, rascunhoCard } = e;
   const pronto = secao && secoes && rascunho && completo && rascunhoCard;
   const vePracas = !!completo && completo.pracas.some((p) => casaComABusca(busca, p.sigla, p.nome, ...(p.regra?.palavras ?? []), ...p.tambem));
-  const veCard = !!e.estadoCard && casaComABusca(busca, 'card', ...e.estadoCard.itens.map((l) => l.nome), ...ITENS_DO_CARD.map((i) => i.rotulo));
+  // #436: sem o Trello nesta instância, a página é só "Praças": o Card (os campos do card no Trello) não existe
+  const comTrello = temConector('trello');
+  const veCard = comTrello && !!e.estadoCard && casaComABusca(busca, 'card', ...e.estadoCard.itens.map((l) => l.nome), ...ITENS_DO_CARD.map((i) => i.rotulo));
+  const titulo = nomeDaPagina({ id: 'trello', nome: 'Trello e praças' }, { trello: comTrello });
   return (
     <>
-      <CabecaDaPagina titulo="Trello e praças" quem="só o admin" resumo={resumo} celular={celular} />
-      <BuscaDaTela valor={busca} mudar={setBusca} ativa={!e.escolha && !e.escolhaCard} dica="Buscar praça ou campo do card" rotulo="Buscar no Trello e praças" />
+      <CabecaDaPagina titulo={titulo} quem="só o admin" resumo={resumo} celular={celular} />
+      <BuscaDaTela valor={busca} mudar={setBusca} ativa={!e.escolha && !e.escolhaCard} dica={comTrello ? 'Buscar praça ou campo do card' : 'Buscar praça'} rotulo={comTrello ? 'Buscar no Trello e praças' : 'Buscar nas Praças'} />
       {!pronto ? (
-        <p className="cfg-lendo">Lendo o quadro do Trello…</p>
+        <p className="cfg-lendo">{comTrello ? 'Lendo o quadro do Trello…' : 'Lendo…'}</p>
       ) : (
         <>
           {(vePracas || !busca) && (
@@ -798,7 +811,7 @@ export function PaginaDoTrello({ e, resumo, celular }: { e: EstadoDaConfiguracao
               desfazer={e.desfazer}
             />
           )}
-          {(veCard || !busca) && (
+          {comTrello && (veCard || !busca) && (
             <SecaoDoCard
               secao={secoes.card}
               rascunho={rascunhoCard}
@@ -811,7 +824,7 @@ export function PaginaDoTrello({ e, resumo, celular }: { e: EstadoDaConfiguracao
               desfazer={e.desfazerNoCard}
             />
           )}
-          {busca && !vePracas && !veCard && <NadaNaBusca termo={busca} onde="no Trello e praças" />}
+          {busca && !vePracas && !veCard && <NadaNaBusca termo={busca} onde={comTrello ? 'no Trello e praças' : 'nas Praças'} />}
         </>
       )}
       {e.escolha && e.quadro && completo && <Escolher escolha={e.escolha} quadro={e.quadro} rascunho={completo} estado={e.estado} ligar={(id) => e.ligar(e.escolha!, id)} fechar={e.fecharEscolha} />}

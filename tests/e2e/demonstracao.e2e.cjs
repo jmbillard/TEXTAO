@@ -16,12 +16,16 @@
 //   reabre e o recomeçar zera; cada passo de cada tela tem a âncora na tela (se uma some, falha), o tour segue o papel
 //   (a Helena recebe o aprovar, o Téo não) e cabe no celular, no claro e no escuro. Nos fluxos de antes, as pessoas
 //   entram com os tours já vistos (o `abrir` marca), para o tour não ficar na frente.
+// - o acabamento (#436): a varredura das telas, no computador e no celular, falha se o texto da página (ou um title, um
+//   aria-label ou um placeholder) citar o Trello, o Teable, "Globo" ou outro nome real do vocabulário embutido; a
+//   folha abre com um trecho de tipo desconhecido; o "Tour desta tela" é um botão só no "?" (na Fila, abre o tour da
+//   revisão) e está no menu do perfil, também no celular; e os Filmes não aparecem (nem pelo endereço).
 //
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:demonstracao
 // Com CAPTURAS=pasta, grava as capturas (densidade 2), no escuro.
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
-const { mkdirSync, mkdtempSync, realpathSync, rmSync, existsSync } = require('node:fs');
+const { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, existsSync } = require('node:fs');
 const net = require('node:net');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
@@ -53,6 +57,8 @@ const DAVI = 'davi.rocha@exemplo.com';
 const IGOR = 'igor.salles@exemplo.com';
 /** As telas com tour (#434): quem entra pelos fluxos de antes entra com todos vistos. */
 const TELAS_COM_TOUR = ['hoje', 'roteiros', 'escrita', 'fila', 'revisao', 'producoes', 'card', 'pauta', 'montar', 'filmes', 'configuracao'];
+/** #436: os Filmes não existem na demonstração (sem a prévia e sem o Teable): o tour deles fica só no catálogo. */
+const TELAS_FORA_DA_DEMO = ['filmes'];
 const ID = 'feito-na-demonstracao';
 
 const FUSO = 'America/Sao_Paulo';
@@ -280,6 +286,9 @@ async function escreverEMandar(navegador, url) {
   // #433: a praça na folha, obrigatória para mandar para aprovar
   await escolherNoBalao(p.locator('.folha-escrita-praca'), 'RJ');
   await p.waitForSelector('.escrita-salvo[data-salvamento="salvo"]', { timeout: 10000 });
+  // o clique na opção da praça às vezes rola a página uns pixels (a folha é mais alta que a janela), e a barra do topo
+  // da folha não é presa: a etiqueta é conferida com a página no alto
+  await p.evaluate(() => scrollTo(0, 0));
   await etiquetaNoTopo(p, 'a página do roteiro');
   await p.waitForSelector('.escrita-mandar:not([disabled])');
   await capturar(p, '05-escrevendo-escuro');
@@ -468,7 +477,6 @@ const TOURS = [
   ['pauta', PAULA, `#/pauta/dia/${hoje}`, ['semana', 'minha', 'escalar', 'dia', 'montar']],
   ['pauta', RUI, `#/pauta/dia/${hoje}`, ['semana', 'minha', 'dia']],
   ['montar', PAULA, '#/pauta/montar', ['dias', 'claquetes', 'posicao', 'recado', 'publicar']],
-  ['filmes', TEO, '#/filmes', ['previa', 'agenda', 'forma']],
   ['configuracao', BENTO, '#/configuracao', ['paginas', 'pessoas', 'atracoes', 'pagina', 'recomecar']],
   ['configuracao', NARA, '#/configuracao', ['paginas', 'atracoes', 'pagina']],
 ];
@@ -488,7 +496,7 @@ async function osPassosDeCadaTela(navegador, url) {
     assert.deepEqual(erros, [], onde);
     await ctx.close();
   }
-  const todos = Object.entries(cat).flatMap(([tela, passos]) => passos.map((x) => `${tela}/${x.id}`));
+  const todos = Object.entries(cat).filter(([tela]) => !TELAS_FORA_DA_DEMO.includes(tela)).flatMap(([tela, passos]) => passos.map((x) => `${tela}/${x.id}`));
   assert.deepEqual(todos.filter((x) => !visto.has(x)), [], 'todo passo do catálogo apareceu na tela para alguém (a âncora existe)');
   assert.deepEqual(Object.keys(cat).sort(), [...TELAS_COM_TOUR].sort(), 'as telas com tour');
 }
@@ -533,6 +541,209 @@ async function oTourNoCelularENoClaro(navegador, url) {
     assert.deepEqual(erros, [], `${tela} · ${nome}`);
     await ctx.close();
   }
+}
+
+/* ---------- o acabamento da demonstração (#436) ---------- */
+
+/** O vocabulário embutido que traz nome real (as atrações e os locutores de fábrica), lido do próprio código: nenhum
+    pode aparecer na demonstração. O nome de uma palavra só vale como está escrito (ou em caixa alta, como na claquete):
+    "Encontro" é o programa, "encontro" é uma palavra qualquer. */
+function nomesReais() {
+  const fonte = readFileSync(join(RAIZ, 'src', 'modelo', 'vocabularios.ts'), 'utf8');
+  const programas = [...fonte.slice(fonte.indexOf('export const PROGRAMAS'), fonte.indexOf('export const LOCUTORES')).matchAll(/nome: '([^']+)'/g)].map((m) => m[1]);
+  const locutores = [.../export const LOCUTORES = \[([^\]]+)\]/.exec(fonte)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  assert.ok(programas.length >= 20 && locutores.length >= 5, 'o vocabulário embutido foi lido');
+  const escapar = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const inteira = (t) => `(?<![\\p{L}\\p{N}])${t}(?![\\p{L}\\p{N}])`;
+  const semCaixa = programas.filter((n) => n.includes(' ')).map((n) => inteira(escapar(n).replace(/ /g, '\\s+')));
+  const comCaixa = [...programas.filter((n) => !n.includes(' ')).flatMap((n) => [n, n.toUpperCase()]), ...locutores, ...locutores.filter((l) => l.length > 3 && !l.includes(' ')).map((l) => l[0] + l.slice(1).toLowerCase())].map((n) => inteira(escapar(n)));
+  return { semCaixa: `globo|${semCaixa.join('|')}`, comCaixa: comCaixa.join('|') };
+}
+const CONECTORES = 'trello|teable';
+
+/** O que a página mostra e cita o que não pode: o texto à vista e os title, aria-label e placeholder. */
+const citacoes = (p, { semCaixa, comCaixa }) =>
+  p.evaluate(
+    ([a, b]) => {
+      const res = [new RegExp(a, 'iu'), new RegExp(b, 'u')];
+      const cita = (t) => res.some((re) => re.test(t));
+      const achados = [];
+      for (const linha of document.body.innerText.split('\n')) if (cita(linha)) achados.push(`texto: ${linha.trim().slice(0, 140)}`);
+      for (const e of document.querySelectorAll('[title],[aria-label],[placeholder]'))
+        for (const atributo of ['title', 'aria-label', 'placeholder']) {
+          const v = e.getAttribute(atributo);
+          if (v && cita(v)) achados.push(`${atributo}: ${v.slice(0, 140)}`);
+        }
+      return [...new Set(achados)];
+    },
+    [semCaixa, comCaixa],
+  );
+
+/** As telas da demonstração, com quem as vê; `antes` leva ao que só aparece depois de um clique. */
+const TELAS_DA_VARREDURA = [
+  ['o Hoje da coordenadora', HELENA, ''],
+  ['o Hoje da redatora', MARINA, ''],
+  ['o Hoje do designer', TEO, ''],
+  ['o Hoje da produtora do design', NARA, ''],
+  ['o Hoje do editor', RUI, ''],
+  ['o Hoje do administrador', BENTO, ''],
+  ['os Roteiros', MARINA, '#/redator'],
+  ['a folha', CAIO, '#/roteiros/demo-flor-de-sal', (p) => p.waitForSelector('.folha-escrita:not(.chegando)', { timeout: 20000 })],
+  ['a Fila', TEO, '#/designer'],
+  ['a revisão', TEO, '#/designer', async (p) => (await p.locator('.ficha-acoes .botao').first().click(), p.waitForSelector('.info-da-revisao', { timeout: 20000 }))],
+  ['as Produções da arte', LIA, '#/designer/producoes'],
+  ['o card aberto', LIA, '#/designer/producoes', async (p) => (await p.locator('.prod-card .prod-claquete').first().click(), p.waitForSelector('.card-aberto', { timeout: 20000 }))],
+  ['as Produções do editor', RUI, '#/editor/producoes'],
+  ['as Campanhas', NARA, '#/campanhas'],
+  ['a Pauta', PAULA, `#/pauta/dia/${hoje}`],
+  ['o Montar a pauta', PAULA, '#/pauta/montar'],
+  ['o endereço dos Filmes', TEO, '#/filmes'],
+  ...['pessoas', 'atracoes', 'edicao', 'arte', 'filmes', 'trello', 'teams', 'sistema', 'historico', 'portainer'].map((pagina) => [`a Configuração › ${pagina}`, BENTO, `#/configuracao/${pagina}`]),
+  ['o menu do perfil', TEO, '', async (p) => (await p.click('.perfil-botao'), p.waitForSelector('.perfil-painel'))],
+  ['o cartão dos atalhos', TEO, '#/designer', async (p) => (await p.locator('.botao-atalhos').click(), p.waitForSelector('.atalhos-cartao'))],
+];
+/** As que também são varridas no celular. */
+const NO_CELULAR = ['o Hoje do designer', 'os Roteiros', 'a folha', 'a Fila', 'a revisão', 'as Produções da arte', 'o card aberto', 'a Pauta', 'a Configuração › trello', 'a Configuração › sistema', 'o menu do perfil'];
+
+/**
+ * A varredura (#436): nenhuma tela da demonstração cita o Trello ou o Teable (sem conector, nada fala dele), nem "Globo"
+ * ou outro nome real do vocabulário embutido.
+ */
+async function nadaDeConectorNemDeNomeReal(navegador, url) {
+  const nomes = nomesReais();
+  const proibido = { semCaixa: `${CONECTORES}|${nomes.semCaixa}`, comCaixa: nomes.comCaixa };
+  const achados = [];
+  let telas = 0;
+  for (const [modo, opcoes] of [['computador', {}], ['celular', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }]]) {
+    for (const [nome, quem, hash, antes] of TELAS_DA_VARREDURA) {
+      if (modo === 'celular' && !NO_CELULAR.includes(nome)) continue;
+      const { ctx, p, erros } = await abrir(navegador, url, hash, quem, opcoes);
+      // dentro da demonstração (a etiqueta existe; na folha, a barra do topo pode estar fora da janela)
+      await p.waitForSelector('.etiqueta-da-demo', { state: 'attached', timeout: 20000 });
+      await p.waitForLoadState('networkidle').catch(() => {});
+      await p.waitForTimeout(700);
+      if (antes) await antes(p);
+      await p.waitForTimeout(500);
+      for (const a of await citacoes(p, proibido)) achados.push(`${nome} (${modo}) · ${a}`);
+      assert.equal(await p.getByText('Esta tela não abriu').count(), 0, `${nome} (${modo}): a tela abriu`);
+      assert.deepEqual(erros, [], `${nome} (${modo})`);
+      telas += 1;
+      await ctx.close();
+    }
+  }
+  assert.deepEqual(achados, [], 'nenhuma tela da demonstração cita um conector nem um nome real');
+  return telas;
+}
+
+/** #436: o tipo de arte que trazia o nome da emissora aparece com o nome neutro, na lista de artes da folha. */
+async function oLogoTemNomeNeutro(navegador, url) {
+  const { ctx, p, erros } = await abrir(navegador, url, '#/roteiros/demo-flor-de-sal', CAIO);
+  await p.waitForSelector('.folha-escrita:not(.chegando)', { timeout: 20000 });
+  const artes = p.locator('.artes-da-escrita');
+  await artes.waitFor();
+  assert.match(await artes.innerText(), /Logo da emissora/, 'a lista de artes da folha diz "Logo da emissora"');
+  await capturar(p, '15-folha-logo-da-emissora-escuro');
+  assert.deepEqual(erros, []);
+  await ctx.close();
+}
+
+/** #436: a folha abre com um trecho de tipo desconhecido (o dado ruim), que aparece como texto comum. */
+async function aFolhaAbreComTipoDesconhecido(navegador, url) {
+  const id = 'tipo-desconhecido-na-demo';
+  const { ctx, p, erros, pedir } = await abrir(navegador, url, '', MARINA);
+  assert.equal((await pedir('/roteiros-escritos', { id, titulo: `Café com Prosa ${diaMes(mais(hoje, 6))}` })).status, 201, 'o roteiro novo');
+  const r = (await pedir(`/roteiros/${id}`)).corpo;
+  const trecho = (tipo, texto) => ({ type: 'paragraph', attrs: { tipo, confirmado: true }, content: [{ type: 'text', text: texto }] });
+  const doc = { type: 'doc', content: [trecho('tecnica', 'Sofá do estúdio, luz da manhã.'), trecho('locucao', 'TODA MANHÃ, UMA BOA CONVERSA.'), trecho('um-tipo-que-nao-existe', 'A apresentadora serve o café.')] };
+  const gravou = await ctx.request.put(`${url}api/roteiros/${id}`, { data: { roteiro: { ...r, doc }, nArtes: 0 } });
+  assert.ok(gravou.ok(), `o roteiro com o tipo desconhecido foi gravado (${gravou.status()})`);
+  await p.goto(`${url}#/roteiros/${id}`);
+  await p.reload();
+  // a leitura de cima ficou com a vez de preencher a sala (20 s, no servidor): a folha espera a vez passar para ela
+  await p.waitForSelector('.folha-escrita:not(.chegando)', { timeout: 60000 });
+  assert.equal(await p.getByText('Esta tela não abriu').count(), 0, 'a folha abriu');
+  const texto = await p.locator('.texto-escrita').innerText();
+  assert.match(texto, /Sofá do estúdio[\s\S]*TODA MANHÃ[\s\S]*serve o café/, 'os três trechos estão na folha');
+  // o trecho de tipo desconhecido aparece como texto comum: dá para pôr o cursor nele e seguir escrevendo
+  await p.locator('.texto-escrita p').first().click();
+  await p.keyboard.press('End');
+  await p.keyboard.type(' Sobe a trilha.', { delay: 6 });
+  assert.match(await p.locator('.texto-escrita').innerText(), /luz da manhã\. Sobe a trilha\./);
+  await regrasDeUI(p, 'a folha com o tipo desconhecido', '.folha-escrita, .folha-escrita *');
+  await capturar(p, '16-folha-tipo-desconhecido-escuro');
+  assert.deepEqual(erros, []);
+  await ctx.close();
+}
+
+/** #436: um botão só no "?" ("Tour desta tela"; na Fila e na revisão, o tour da revisão de sempre), e o mesmo no menu
+    do perfil, no computador e no celular (onde o "?" não aparece). */
+async function oTourDestaTelaUmBotaoSo(navegador, url) {
+  const celular = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
+  // no "?" da Fila, um botão só, que abre o tour da revisão
+  const fila = await abrir(navegador, url, '#/designer', TEO);
+  await fila.p.locator('.botao-atalhos').click();
+  const pe = fila.p.locator('.atalhos-cartao .atalhos-pe');
+  assert.equal(await pe.locator('button').count(), 1, 'um botão só no "?" da Fila');
+  assert.equal((await pe.innerText()).trim(), 'Tour desta tela');
+  await capturar(fila.p, '17-atalhos-da-fila-um-botao-escuro');
+  await pe.locator('[data-tour="desta-tela"]').click();
+  await fila.p.waitForSelector('.tour:not(.esperando) .tour-balao[aria-label="Tour da revisão"]', { timeout: 20000 });
+  assert.match(await fila.p.locator('.tour-balao').innerText(), /Os roteiros chegam por aqui/, 'na Fila, o "Tour desta tela" abre o tour da revisão de sempre');
+  assert.deepEqual(fila.erros, []);
+  await fila.ctx.close();
+  // no menu do perfil, no computador: o tour do Hoje
+  const pc = await abrir(navegador, url, '', TEO);
+  await pc.p.waitForSelector('.hoje-bloco');
+  await pc.p.click('.perfil-botao');
+  await pc.p.locator('.perfil-painel [data-tour="desta-tela"]').click();
+  assert.equal(await passoNaTela(pc.p), 'dia', 'no computador, o menu do perfil reabre o tour do Hoje');
+  assert.equal(await pc.p.locator('.perfil-painel').count(), 0, 'o menu do perfil fecha ao abrir o tour');
+  await pc.ctx.close();
+  // no celular: o "?" não aparece, e o menu do perfil reabre o tour da tela (o Hoje, as Produções e a Fila)
+  for (const [tela, hash, primeiro] of [['o Hoje', '', 'dia'], ['as Produções', '#/designer/producoes', 'visoes'], ['a Fila', '#/designer', null]]) {
+    const { ctx, p, erros } = await abrir(navegador, url, hash, TEO, celular);
+    await etiquetaNoTopo(p, `${tela} no celular`);
+    await p.waitForLoadState('networkidle').catch(() => {});
+    assert.ok(!(await p.locator('.botao-atalhos').isVisible().catch(() => false)), `${tela}: no celular, o "?" não aparece`);
+    await p.click('.perfil-botao');
+    const botao = p.locator('.perfil-painel [data-tour="desta-tela"]');
+    await botao.waitFor();
+    assert.match(await botao.innerText(), /Tour desta tela/);
+    await regrasDeUI(p, `o menu do perfil no celular (${tela})`, '.perfil-painel, .perfil-painel *');
+    if (tela === 'o Hoje') await capturar(p, '18-perfil-tour-desta-tela-celular-escuro');
+    await botao.scrollIntoViewIfNeeded();
+    await botao.click();
+    const passo = await passoNaTela(p);
+    if (primeiro) assert.equal(passo, primeiro, `${tela}: no celular, o menu do perfil reabre o tour da tela`);
+    else assert.ok(passo, `${tela}: no celular, o menu do perfil abre o tour da tela (o da revisão não existe no celular)`);
+    assert.equal(await p.locator('.tour-balao[aria-label="Tour da revisão"]').count(), 0, `${tela}: no celular, nunca o tour da revisão`);
+    if (tela === 'o Hoje') await capturar(p, '19-tour-reaberto-pelo-perfil-celular-escuro');
+    assert.deepEqual(erros, [], `${tela} no celular`);
+    await ctx.close();
+  }
+}
+
+/** #436: os Filmes resolvidos: sem a prévia e sem o Teable, a tela não aparece (nem no topo, nem no perfil, nem na
+    Configuração), e o endereço dela leva ao Hoje. */
+async function osFilmesNaoAparecem(navegador, url) {
+  const { ctx, p, erros } = await abrir(navegador, url, '#/filmes', BENTO);
+  await p.waitForSelector('.hoje-bloco', { timeout: 20000 });
+  await p.waitForFunction(() => location.hash === '#/' || location.hash === '');
+  assert.equal(await p.locator('.agenda-filmes-falha').count(), 0, 'sem o "Não deu para ler a agenda"');
+  assert.equal(await p.locator('.caminhos-do-topo a[href="#/filmes"]').count(), 0, 'sem o caminho dos Filmes no topo');
+  await p.click('.perfil-botao');
+  await p.waitForSelector('.perfil-painel');
+  assert.doesNotMatch(await p.locator('.perfil-painel').innerText(), /Filmes/, 'sem os Filmes no menu do perfil');
+  await p.keyboard.press('Escape');
+  await p.goto(`${url}#/configuracao`);
+  const coluna = p.locator('.cfg-coluna');
+  await coluna.waitFor({ timeout: 20000 });
+  const paginas = await coluna.innerText();
+  assert.doesNotMatch(paginas, /Filmes/, 'sem a página dos Filmes na Configuração');
+  assert.match(paginas, /Praças/, 'a página das praças, sem o Trello no nome');
+  await capturar(p, '20-configuracao-sem-conectores-escuro');
+  assert.deepEqual(erros, []);
+  await ctx.close();
 }
 
 /** A demonstração recém-recomeçada, no escuro: o Hoje, os Roteiros, as Produções e a Pauta. */
@@ -591,7 +802,6 @@ async function principal() {
     console.log('ok: a Paula levou do "para escalar" para a Elis: a Pauta montada');
     await recomecar(navegador, vite.url, partida);
     console.log('ok: o recomeçar, só do administrador, voltou aos dados de partida');
-    await capturasDaPartida(navegador, vite.url);
     await oTourComecaPulaENaoVolta(navegador, vite.url);
     console.log('ok: o tour da tela começa na primeira visita, pula (Esc e "pular tour"), não volta, e o "?" reabre; as setas andam');
     await osPassosDeCadaTela(navegador, vite.url);
@@ -600,6 +810,18 @@ async function principal() {
     console.log('ok: o tour segue o papel: a Helena recebe o aprovar, o Téo não');
     await oTourNoCelularENoClaro(navegador, vite.url);
     console.log('ok: o tour no celular e no claro');
+    // as capturas da partida vêm depois dos tours: elas entram com os tours já vistos, e o tour não começaria sozinho
+    await capturasDaPartida(navegador, vite.url);
+    const telas = await nadaDeConectorNemDeNomeReal(navegador, vite.url);
+    console.log(`ok: a varredura de ${telas} telas (computador e celular): nenhuma cita o Trello, o Teable, "Globo" ou outro nome real`);
+    await oLogoTemNomeNeutro(navegador, vite.url);
+    console.log('ok: o tipo de arte do logo aparece como "Logo da emissora"');
+    await aFolhaAbreComTipoDesconhecido(navegador, vite.url);
+    console.log('ok: a folha abre com um trecho de tipo desconhecido, como texto comum');
+    await oTourDestaTelaUmBotaoSo(navegador, vite.url);
+    console.log('ok: o "Tour desta tela" é um botão só no "?" (na Fila, o tour da revisão) e está no menu do perfil, também no celular');
+    await osFilmesNaoAparecem(navegador, vite.url);
+    console.log('ok: os Filmes não aparecem na demonstração, e o endereço deles leva ao Hoje');
     assert.doesNotMatch(servidor.log(), /ECONNREFUSED|ENOTFOUND|\.invalid/, 'nada tentou sair para os conectores');
     console.log('ok: nenhum pedido saiu para os conectores');
   } catch (e) {

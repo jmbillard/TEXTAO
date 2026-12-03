@@ -2,6 +2,7 @@ import { ehDemonstracao, recomecarADemo } from '../dados/demonstracao';
 import { useCallback, useEffect, useState } from 'react';
 import { lerBasesDoTeable, lerQuadrosDoTrello, trocarConexao, type ConexoesDaConfiguracao, type SecoesDaConfiguracao } from '../dados/armazenamento';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
+import { conectoresLidos } from '../modelo/conectores';
 import { TABELAS_DO_TEABLE } from '../modelo/tabelasDoTeable';
 import { ChaveDaVirada } from './ViradaDaConfiguracao';
 import { CargaDasProducoes, resumoDaCarga } from './CargaDasProducoes';
@@ -51,19 +52,28 @@ export function AvisoDoTopo({ conexoes }: { conexoes: ConexoesDaConfiguracao }) 
   );
 }
 
-const AJUDA_DAS_CONEXOES =
-  'O quadro do Trello e a base do Teable em que o PROMeiro trabalha. As tabelas são achadas pelo nome na base; o nome delas no Postgres vem do próprio Teable. Trocar o quadro ou a base liga tudo de novo pelo nome. O n8n continua com os ids dele.';
+/** A ajuda das Conexões, só com o que está conectado nesta instância (#436). */
+const ajudaDasConexoes = ({ trello, teable }: { trello: boolean; teable: boolean }) =>
+  [
+    `${[trello && 'O quadro do Trello', teable && (trello ? 'a base do Teable' : 'A base do Teable')].filter(Boolean).join(' e ')} em que o PROMeiro trabalha.`,
+    teable && 'As tabelas são achadas pelo nome na base; o nome delas no Postgres vem do próprio Teable.',
+    `Trocar ${trello && teable ? 'o quadro ou a base' : trello ? 'o quadro' : 'a base'} liga tudo de novo pelo nome. O n8n continua com os ids dele.`,
+  ]
+    .filter(Boolean)
+    .join(' ');
 const COMO_A_TABELA: Record<string, string> = { variavel: 'pelo id do Portainer', lembrado: 'pelo id (renomeada no Teable)', nome: 'achada pelo nome' };
 
 export function SecaoDasConexoes({ conexoes, aberta, alternar, podeMudar, trocar }: { conexoes: ConexoesDaConfiguracao; aberta: boolean; alternar: () => void; podeMudar: boolean; trocar: (o: 'quadro' | 'base') => void }) {
   const achadas = conexoes.tabelas.filter((t) => t.id).length;
-  const resumo = [conexoes.quadro ? `Trello: ${conexoes.quadro.nome || 'quadro sem nome'}` : 'Trello: sem quadro', conexoes.base ? `Teable: ${conexoes.base.nome || conexoes.base.id}` : 'Teable: sem base'].join(' · ');
+  // #436: só o conector configurado tem linha, resumo e ajuda; sem nenhum, a seção nem aparece (`secoesDoSistema`)
+  const tem = conectoresLidos(conexoes.conectores);
+  const resumo = [tem.trello && (conexoes.quadro ? `Trello: ${conexoes.quadro.nome || 'quadro sem nome'}` : 'Trello: sem quadro'), tem.teable && (conexoes.base ? `Teable: ${conexoes.base.nome || conexoes.base.id}` : 'Teable: sem base')].filter(Boolean).join(' · ');
   return (
     <section className="cfg-secao cfg-conexoes" aria-labelledby="cfg-conexoes" data-secao="conexoes">
       <header className="cfg-secao-topo">
         <h2 id="cfg-conexoes">Conexões</h2>
-        <Ajuda texto={AJUDA_DAS_CONEXOES} />
-        <span className={`cfg-estado ${conexoes.trelloForaDoAr || conexoes.teableForaDoAr ? 'falta' : conexoes.avisos.length || conexoes.foraDoAr || !conexoes.quadro ? 'tem' : 'ok'}`}>{resumo}</span>
+        <Ajuda texto={ajudaDasConexoes(tem)} />
+        <span className={`cfg-estado ${conexoes.trelloForaDoAr || conexoes.teableForaDoAr ? 'falta' : conexoes.avisos.length || conexoes.foraDoAr || (tem.trello && !conexoes.quadro) ? 'tem' : 'ok'}`}>{resumo}</span>
         <span className="espaco" />
         <button type="button" className="cfg-ver-tudo" aria-expanded={aberta} onClick={alternar}>
           {aberta ? 'esconder' : 'abrir'} <Icone nome="baixo" tam={13} style={{ transform: aberta ? 'rotate(180deg)' : undefined }} />
@@ -73,37 +83,41 @@ export function SecaoDasConexoes({ conexoes, aberta, alternar, podeMudar, trocar
         <div className="cfg-secao-corpo">
           {conexoes.trelloForaDoAr && <LinhaForaDoAr f={conexoes.trelloForaDoAr} travado="Trocar o quadro fica travado" />}
           {conexoes.teableForaDoAr && <LinhaForaDoAr f={conexoes.teableForaDoAr} travado="Trocar a base fica travado" />}
-          <div className="cfg-con-l">
-            <span className="cfg-con-ico" aria-hidden>
-              <Icone nome="quadro" tam={15} />
-            </span>
-            <span className="cfg-con-texto">
-              <b>Quadro do Trello</b>
-              <small>{conexoes.quadro ? `${conexoes.quadro.nome || conexoes.quadro.id}${conexoes.quadro.de === 'lista' ? ' · achado pela lista de uma praça' : ''}` : (conexoes.erroDoQuadro ?? 'não sei qual é o quadro')}</small>
-            </span>
-            {podeMudar && (
-              <button type="button" className="botao" disabled={!!conexoes.trelloForaDoAr} onClick={() => trocar('quadro')}>
-                Trocar…
-              </button>
-            )}
-          </div>
-          <div className="cfg-con-l">
-            <span className="cfg-con-ico" aria-hidden>
-              <Icone nome="arquivo" tam={15} />
-            </span>
-            <span className="cfg-con-texto">
-              <b>Base do Teable</b>
-              <small>
-                {conexoes.semTeable ?? (conexoes.base ? `${conexoes.base.nome || conexoes.base.id} · ${plural(achadas, 'tabela achada', 'tabelas achadas')} pelo nome` : 'nenhuma base escolhida')}
-                {conexoes.foraDoAr && !conexoes.teableForaDoAr && ` · o Teable não respondeu: valem as tabelas da última leitura${conexoes.lidasEm ? ` (${new Date(conexoes.lidasEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })})` : ''}`}
-              </small>
-            </span>
-            {podeMudar && (
-              <button type="button" className="botao" disabled={!!conexoes.foraDoAr || !!conexoes.semTeable} onClick={() => trocar('base')}>
-                Trocar…
-              </button>
-            )}
-          </div>
+          {tem.trello && (
+            <div className="cfg-con-l">
+              <span className="cfg-con-ico" aria-hidden>
+                <Icone nome="quadro" tam={15} />
+              </span>
+              <span className="cfg-con-texto">
+                <b>Quadro do Trello</b>
+                <small>{conexoes.quadro ? `${conexoes.quadro.nome || conexoes.quadro.id}${conexoes.quadro.de === 'lista' ? ' · achado pela lista de uma praça' : ''}` : (conexoes.erroDoQuadro ?? 'não sei qual é o quadro')}</small>
+              </span>
+              {podeMudar && (
+                <button type="button" className="botao" disabled={!!conexoes.trelloForaDoAr} onClick={() => trocar('quadro')}>
+                  Trocar…
+                </button>
+              )}
+            </div>
+          )}
+          {tem.teable && (
+            <div className="cfg-con-l">
+              <span className="cfg-con-ico" aria-hidden>
+                <Icone nome="arquivo" tam={15} />
+              </span>
+              <span className="cfg-con-texto">
+                <b>Base do Teable</b>
+                <small>
+                  {conexoes.semTeable ?? (conexoes.base ? `${conexoes.base.nome || conexoes.base.id} · ${plural(achadas, 'tabela achada', 'tabelas achadas')} pelo nome` : 'nenhuma base escolhida')}
+                  {conexoes.foraDoAr && !conexoes.teableForaDoAr && ` · o Teable não respondeu: valem as tabelas da última leitura${conexoes.lidasEm ? ` (${new Date(conexoes.lidasEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })})` : ''}`}
+                </small>
+              </span>
+              {podeMudar && (
+                <button type="button" className="botao" disabled={!!conexoes.foraDoAr || !!conexoes.semTeable} onClick={() => trocar('base')}>
+                  Trocar…
+                </button>
+              )}
+            </div>
+          )}
           {conexoes.tabelas.length > 0 && (
             <div className="cfg-tudo cfg-tabelas" role="list" aria-label="Tabelas do Teable">
               {conexoes.tabelas.map((t) => {
@@ -262,18 +276,28 @@ export function AvisoDoTrelloCurto({ aviso }: { aviso: AvisoDoTrelloNoSistema })
     na coluna: o resto da página fica quieto. */
 export function errosDoSistema(s: SecoesDaConfiguracao): string[] {
   const c = s.conexoes;
+  // #436 (ADR 0013): sem o conector configurado, nada avisa por falta dele
+  const tem = conectoresLidos(c.conectores);
   return [
-    c.trelloForaDoAr && 'o Trello não responde',
-    (c.teableForaDoAr || c.foraDoAr) && 'o Teable não responde',
-    !c.quadro && 'sem o quadro do Trello',
-    c.avisos.length && (c.avisos.length === 1 ? 'falta algo numa tabela do Teable' : `${c.avisos.length} problemas nas tabelas do Teable`),
+    tem.trello && c.trelloForaDoAr && 'o Trello não responde',
+    tem.teable && (c.teableForaDoAr || c.foraDoAr) && 'o Teable não responde',
+    tem.trello && !c.quadro && 'sem o quadro do Trello',
+    tem.teable && c.avisos.length && (c.avisos.length === 1 ? 'falta algo numa tabela do Teable' : `${c.avisos.length} problemas nas tabelas do Teable`),
     s.banco && resumoDoBanco(s.banco).cor === 'falta' && 'a cópia do backup fora não está em dia',
-    s.avisoDoTrello && resumoDoAviso(s.avisoDoTrello).erro,
+    tem.trello && s.avisoDoTrello && resumoDoAviso(s.avisoDoTrello).erro,
     // #389: o card do plantão que não saiu (falta confirmar, ou o Teams recusou), até o plantão acabar
     s.plantao?.aviso,
     // #432: a cópia dos cadastros que não chega ao Teable depois de algumas tentativas
     s.copiaDosCadastros?.presa && 'a cópia dos cadastros para o Teable está presa',
   ].filter((x): x is string => typeof x === 'string' && !!x);
+}
+
+/** As seções do Sistema que são de um conector (#436, ADR 0013): cada uma só existe com o conector dela configurado.
+    As Conexões, com um dos dois; a Pauta no Teable e a carga das Produções (que vem do Teable), com o Teable; o Aviso
+    do Trello, com o Trello. O resto do Sistema é do PROMeiro e não depende disso. */
+export function secoesDoSistema(s: SecoesDaConfiguracao): { conexoes: boolean; virada: boolean; aviso: boolean; carga: boolean } {
+  const tem = conectoresLidos(s.conexoes.conectores);
+  return { conexoes: tem.trello || tem.teable, virada: !!s.virada && tem.teable, aviso: !!s.avisoDoTrello && tem.trello, carga: tem.teable };
 }
 
 /** A cópia dos cadastros (#432), o resumo: em dia, esperando o Teable, ou presa. */
@@ -450,7 +474,7 @@ function DemonstracaoCurta({ podeMudar }: { podeMudar: boolean }) {
     }
   };
   return (
-    <SecaoCurta id="demonstracao" titulo="Demonstração" ajuda="Esta é a instância de demonstração: sem Trello, sem Teable e sem n8n, com programas, pessoas e roteiros inventados. Recomeçar apaga o que foi feito nela e põe os dados de partida de novo, contados a partir de hoje." cor="tem" resumo="dados fictícios · sem conectores">
+    <SecaoCurta id="demonstracao" titulo="Demonstração" ajuda="Esta é a instância de demonstração: o PROMeiro sozinho, sem conectores, com programas, pessoas e roteiros inventados. Recomeçar apaga o que foi feito nela e põe os dados de partida de novo, contados a partir de hoje." cor="tem" resumo="dados fictícios · sem conectores">
       {fase === 'recomecando' ? (
         <p className="cfg-teams-estado" role="status" data-demo="recomecando">
           Recomeçando: pondo os dados de partida de novo…
@@ -491,18 +515,20 @@ export function PaginaDoSistema({ e, resumo, celular, historico, portainer, anda
   const [busca, setBusca] = useBuscaDaTela();
   const { secoes } = e;
   const ve = (...t: string[]) => casaComABusca(busca, ...t);
-  const vistas = secoes
+  // #436: as seções de um conector só existem com ele configurado
+  const tem = secoes ? secoesDoSistema(secoes) : null;
+  const vistas = secoes && tem
     ? {
-        conexoes: ve('conexões quadro do trello base do teable tabelas', secoes.conexoes.quadro?.nome ?? '', secoes.conexoes.base?.nome ?? '', ...secoes.conexoes.tabelas.map((t) => t.nome)),
+        conexoes: tem.conexoes && ve('conexões quadro do trello base do teable tabelas', secoes.conexoes.quadro?.nome ?? '', secoes.conexoes.base?.nome ?? '', ...secoes.conexoes.tabelas.map((t) => t.nome)),
         banco: !!secoes.banco && ve('banco e backup'),
-        virada: !!secoes.virada && ve('pauta no teable virada'),
+        virada: tem.virada && ve('pauta no teable virada'),
         portainer: ve('pode apagar do portainer variáveis'),
         // na demonstração (#428), a entrada é a dela: a senha da rede local não existe
         senha: !ehDemonstracao() && ve('senha da rede local'),
         demo: ehDemonstracao() && ve('demonstração recomeçar dados de partida fictícios'),
         andamento: ve('andamento meta etapas critérios de saída github'),
-        producoes: ve('carga das produções teable recarregar começar do zero'),
-        aviso: !!secoes.avisoDoTrello && ve('aviso do trello webhook segredo endereço', ...(secoes.avisoDoTrello?.faltam ?? [])),
+        producoes: tem.carga && ve('carga das produções teable recarregar começar do zero'),
+        aviso: tem.aviso && ve('aviso do trello webhook segredo endereço', ...(secoes.avisoDoTrello?.faltam ?? [])),
         copia: !!secoes.copiaDosCadastros && ve('cópia dos cadastros teable fila reenvio presa'),
       }
     : null;

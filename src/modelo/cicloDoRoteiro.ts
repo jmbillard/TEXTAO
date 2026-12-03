@@ -11,6 +11,7 @@
    sintaxe que o Node apaga. */
 import type { Etapa } from './producao.ts';
 import type { EstadoDaAprovacao } from './aprovacao.ts';
+import { ondeProduz } from './conectores.ts';
 
 export type EstadoDoCiclo = 'escrevendo' | 'aprovacao' | 'corrigir' | 'aprovado' | 'revisao' | 'produzindo' | 'entregue' | 'exibido';
 
@@ -110,15 +111,16 @@ const instante = (s: string) => {
 };
 const diaEHora = (d: Date) => `${d.getDate()}/${d.getMonth() + 1}, ${d.getHours()}h${String(d.getMinutes()).padStart(2, '0')}`;
 /** O que cada passo diz antes da data. */
-const VERBO: Partial<Record<EstadoDoCiclo, string>> = { escrevendo: 'começou', aprovacao: 'mandou para aprovar', corrigir: 'para corrigir', aprovado: 'aprovado', revisao: 'chegou', produzindo: 'no Trello', entregue: 'entregue', exibido: 'foi ao ar' };
+const VERBO: Partial<Record<EstadoDoCiclo, string>> = { escrevendo: 'começou', aprovacao: 'mandou para aprovar', corrigir: 'para corrigir', aprovado: 'aprovado', revisao: 'chegou', entregue: 'entregue', exibido: 'foi ao ar' };
 
 /**
  * Os passos que aconteceram, em frases curtas com a data, no relógio local: "chegou 26/11, 9h40", "no Trello 26/11,
  * 11h02", "entregue 27/11, 16h20", "foi ao ar 3/12" (a claquete tem só o dia). O passo sem data conhecida fica de fora.
+ * Sem o Trello nesta instância (#436, ADR 0013), o passo Produzindo diz "na produção".
  */
-export function frasesDoCiclo(passos: readonly PassoDoCiclo[]): string[] {
+export function frasesDoCiclo(passos: readonly PassoDoCiclo[], { trello = true }: { trello?: boolean } = {}): string[] {
   return passos.flatMap((p) => {
-    const verbo = VERBO[p.id];
+    const verbo = p.id === 'produzindo' ? ondeProduz(trello) : VERBO[p.id];
     if (!verbo || !p.quando) return [];
     if (ehData(p.quando)) {
       const [, mes, dia] = p.quando.split('-').map(Number);

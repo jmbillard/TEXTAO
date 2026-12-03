@@ -5,7 +5,8 @@
 // 1. nada começa sozinho: no Hoje, na Fila, nas Produções e na Pauta, nenhum tour de tela aparece na primeira visita;
 // 2. o "?" da tela reabre o tour dela ("Tour desta tela"), também no Hoje, que ganhou o "?"; o Esc pula; o Terminar fecha;
 // 3. o tour da revisão continua como está: o convite aparece na Fila para quem ainda não viu, o tour da tela não
-//    começa por cima dele, o "Fazer o tour" segue no "?" da Fila, e pedir o "Tour desta tela" tira o da revisão da frente.
+//    começa por cima dele, e o "?" da Fila tem um botão só (#436), o "Tour desta tela", que recomeça o da revisão (o
+//    mesmo botão do menu do perfil, que o e2e `demonstracao` confere, também no celular).
 //
 // Precisa do Playwright com o Chromium, instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:tour-das-telas
 const assert = require('node:assert/strict');
@@ -80,21 +81,17 @@ async function principal() {
     await q.waitForSelector('.tour-balao[aria-label="Tour da revisão"]', { timeout: 20000 });
     assert.match(await q.locator('.tour-balao').innerText(), /primeira vez por aqui\?/, 'o convite do tour da revisão, como antes');
     assert.equal(await q.locator('.tour-balao').count(), 1, 'só o convite: o tour da tela não começa por cima');
+    // #436: um botão só no "?" da Fila, o "Tour desta tela", que abre o tour da revisão de sempre, no primeiro passo
     await q.locator('.botao-atalhos').click();
     const pe = q.locator('.atalhos-cartao .atalhos-pe');
-    assert.match(await pe.innerText(), /Tour desta tela[\s\S]*Fazer o tour/, 'na Fila, o "?" tem os dois');
+    assert.equal(await pe.locator('button').count(), 1, 'na Fila, o "?" tem um botão só');
+    assert.equal((await pe.innerText()).trim(), 'Tour desta tela');
     await pe.locator('[data-tour="desta-tela"]').click();
-    assert.equal(await passoNaTela(q), 'chegar', 'o tour da Fila abre, e o convite da revisão sai da frente');
-    assert.equal(await q.locator('.tour-balao').count(), 1);
-    await q.keyboard.press('Escape');
-    await semTour(q);
-    // o "Fazer o tour" recomeça o da revisão, no primeiro passo dele
-    await q.locator('.botao-atalhos').click();
-    await q.locator('.atalhos-cartao .atalhos-pe .botao-texto', { hasText: 'Fazer o tour' }).click();
     await q.waitForSelector('.tour:not(.esperando) .tour-balao[aria-label="Tour da revisão"]');
     assert.match(await q.locator('.tour-balao').innerText(), /Os roteiros chegam por aqui/);
+    assert.equal(await q.locator('.tour-balao').count(), 1);
     await ctx2.close();
-    console.log('ok: o tour da revisão continua como está, e os dois convivem no "?" da Fila');
+    console.log('ok: o tour da revisão continua como está, e o "Tour desta tela" da Fila (um botão só) o reabre');
   } catch (e) {
     falhou = true;
     console.error(e);

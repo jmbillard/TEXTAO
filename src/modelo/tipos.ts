@@ -29,10 +29,22 @@ export const SUBTIPOS_ARTE: { id: Exclude<SubtipoArte, ''>; nome: string; curto:
   { id: 'confronto', nome: 'Confronto', curto: 'Confronto', sigla: 'CONFRONTO' },
 ];
 
+/** Os tipos que trazem nome real, com o nome neutro que vale só na instância de demonstração (#436). */
+const NEUTROS: Partial<Record<Exclude<SubtipoArte, ''>, { nome: string; curto: string; sigla: string }>> = {
+  logo: { nome: 'Logo da emissora', curto: 'Logo da emissora', sigla: 'LOGO' },
+};
+const SUBTIPOS_NEUTROS = SUBTIPOS_ARTE.map((s) => ({ ...s, ...NEUTROS[s.id] }));
+let neutros = false;
+/** Liga (ou desliga) os nomes neutros dos tipos de arte: só a instância de demonstração liga (#436, ADR 0013). */
+export const usarNomesNeutros = (ligado: boolean) => void (neutros = ligado);
+/** Os tipos de arte como aparecem nesta instância: os de sempre ou, na demonstração, sem nenhum nome real. É por aqui
+    que toda tela lê o nome, o nome curto e a sigla. */
+export const subtiposDeArte = (): typeof SUBTIPOS_ARTE => (neutros ? SUBTIPOS_NEUTROS : SUBTIPOS_ARTE);
+
 /** A sigla do acervo de um tipo (vazia sem tipo). */
-export const siglaDoTipo = (s: unknown) => SUBTIPOS_ARTE.find((x) => x.id === s)?.sigla ?? '';
+export const siglaDoTipo = (s: unknown) => subtiposDeArte().find((x) => x.id === s)?.sigla ?? '';
 /** O nome no app de uma sigla do acervo (ou a própria sigla, se não for nenhuma das conhecidas). */
-export const nomeDaSigla = (sigla: string) => SUBTIPOS_ARTE.find((x) => x.sigla === sigla)?.nome ?? sigla;
+export const nomeDaSigla = (sigla: string) => subtiposDeArte().find((x) => x.sigla === sigla)?.nome ?? sigla;
 
 /** Um tipo só, como os roteiros antigos guardavam; o que não existe mais volta a ficar sem tipo. */
 const umTipo = (s: unknown): SubtipoArte => (s === 'tela_cheia' ? 'cartao' : SUBTIPOS_ARTE.some((x) => x.id === s) ? (s as SubtipoArte) : '');
@@ -59,7 +71,7 @@ export const ETIQUETAS: { id: TipoEtiqueta; nome: string; rotulo: string; atalho
   { id: 'comentario', nome: 'Transformar em recado', rotulo: 'recado', atalho: 'Mod-Shift-m' },
 ];
 
-export const nomeSubtipo = (s: string) => SUBTIPOS_ARTE.find((x) => x.id === s)?.nome ?? 'Sem tipo';
+export const nomeSubtipo = (s: string) => subtiposDeArte().find((x) => x.id === s)?.nome ?? 'Sem tipo';
 export const nomeEtiqueta = (t: string) => ETIQUETAS.find((x) => x.id === t)?.rotulo ?? t;
 
 export interface Meta {

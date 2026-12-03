@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { anterior, proximo, type Tour } from '../src/tour/passos';
-import { MAXIMO_DE_PASSOS, TELAS_DO_TOUR, TOURS_DAS_TELAS, comecaSozinho, passosDaTela, passosNaTela, telaDoTourDe, type TelaDoTour } from '../src/tour/telas';
+import { MAXIMO_DE_PASSOS, TELAS_DO_TOUR, TOURS_DAS_TELAS, comecaSozinho, passosDaTela, passosNaTela, telaDoTourDe, tourQueReabre, type TelaDoTour } from '../src/tour/telas';
 import { PAPEIS_INICIAIS, permissoesDoPapel, type Permissao } from '../src/modelo/papeis';
 
 /** O que a pessoa de um papel de fábrica pode (as 13 da demonstração têm estes papéis). */
@@ -156,5 +156,25 @@ describe('quando o tour da tela começa sozinho', () => {
   it('sem tela, ou com o tour da revisão na frente, não começa', () => {
     expect(comecaSozinho(null, { demo: true, vistos: [] })).toBe(false);
     expect(comecaSozinho('fila', { demo: true, vistos: [], ocupado: true })).toBe(false);
+  });
+});
+
+describe('o "Tour desta tela", um botão só (#436)', () => {
+  it('na Fila e na revisão, no computador, abre o tour da revisão de sempre', () => {
+    expect(tourQueReabre('fila', { celular: false })).toBe('revisao');
+    expect(tourQueReabre('revisao', { celular: false })).toBe('revisao');
+  });
+
+  it('nas outras telas, abre o tour da tela', () => {
+    for (const tela of TELAS_DO_TOUR.filter((t) => t !== 'fila' && t !== 'revisao')) expect(tourQueReabre(tela, { celular: false }), tela).toBe('tela');
+  });
+
+  it('no celular, onde o tour da revisão não existe, toda tela abre o tour dela', () => {
+    for (const tela of TELAS_DO_TOUR) expect(tourQueReabre(tela, { celular: true }), tela).toBe('tela');
+  });
+
+  it('a tela sem tour não oferece nada', () => {
+    expect(tourQueReabre(null, { celular: false })).toBeNull();
+    expect(tourQueReabre(null, { celular: true })).toBeNull();
   });
 });

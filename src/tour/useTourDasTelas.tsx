@@ -2,12 +2,15 @@ import { createContext, useCallback, useEffect, useMemo, useRef, useState, type 
 import { marcarTourDaTelaVisto, pode } from '../dados/armazenamento';
 import { ehDemonstracao } from '../dados/demonstracao';
 import { TourDaTela } from './TourDaTela';
-import { TOURS_DAS_TELAS, comecaSozinho, passosDaTela, telaDoTourDe, type TelaDoTour } from './telas';
+import { TOURS_DAS_TELAS, comecaSozinho, passosDaTela, telaDoTourDe, tourQueReabre, type TelaDoTour } from './telas';
 
 /* O tour de cada tela (#434) no app: qual é o da tela em que a pessoa está, quando ele começa sozinho (só na
-   demonstração, na primeira visita de cada pessoa a cada tela) e o "?" que o reabre (o `Atalhos` lê o contexto). */
+   demonstração, na primeira visita de cada pessoa a cada tela) e o "Tour desta tela" que o reabre: um botão só (#436),
+   no "?" (o `Atalhos`) e no menu do perfil (o `Perfil`, que também vale no celular, onde o "?" não aparece). Os dois
+   leem o contexto. */
 
-/** O "Tour desta tela" do cartão de atalhos: a função que abre o tour da tela, ou null quando a tela não tem tour. */
+/** O "Tour desta tela" do cartão de atalhos e do menu do perfil: a função que abre o tour (o da tela ou, na Fila e na
+    revisão do computador, o da revisão de sempre), ou null quando a tela não tem tour. */
 export const TourDestaTela = createContext<(() => void) | null>(null);
 
 /** O card aberto das Produções está na tela? Ele tem o tour dele. Só olha enquanto `ligado` (nas Produções). */
@@ -37,12 +40,17 @@ interface Opcoes {
   desocupar: () => void;
   /** Muda quando o papel visto muda (o "ver como"): os passos seguem o papel. */
   papel: string;
+  /** A tela é de celular (lida na entrada): nela, o tour da revisão não existe. */
+  celular: boolean;
+  /** Recomeça o tour da revisão de sempre: é o que o "Tour desta tela" abre na Fila e na revisão, no computador. */
+  daRevisao: () => void;
 }
 
 /**
- * @returns `tourDaTela`: o tour aberto, para desenhar (ou null); `abrir`: o que o "?" chama (null na tela sem tour).
+ * @returns `tourDaTela`: o tour aberto, para desenhar (ou null); `abrir`: o que o "Tour desta tela" chama (null na tela
+ * sem tour).
  */
-export function useTourDasTelas({ tela, pronto, vistosNaEntrada, ocupado, desocupar, papel }: Opcoes): { tourDaTela: ReactNode; abrir: (() => void) | null } {
+export function useTourDasTelas({ tela, pronto, vistosNaEntrada, ocupado, desocupar, papel, celular, daRevisao }: Opcoes): { tourDaTela: ReactNode; abrir: (() => void) | null } {
   const cardAberto = useCardAberto(tela.t === 'producoes');
   const qual = pronto ? telaDoTourDe(tela, { cardAberto }) : null;
   // o que a pessoa já viu: o que o servidor disse na entrada e o que ela viu desde então
@@ -65,15 +73,18 @@ export function useTourDasTelas({ tela, pronto, vistosNaEntrada, ocupado, desocu
     setVistosAqui((v) => (v.includes(t) ? v : [...v, t]));
     void marcarTourDaTelaVisto(t).catch(() => {});
   }, []);
+  const reabre = tourQueReabre(qual, { celular });
   const abrir = useMemo(
     () =>
-      qual
-        ? () => {
-            desocupar();
-            abrirO(qual);
-          }
-        : null,
-    [qual, desocupar, abrirO],
+      reabre === 'revisao'
+        ? daRevisao
+        : reabre && qual
+          ? () => {
+              desocupar();
+              abrirO(qual);
+            }
+          : null,
+    [reabre, qual, desocupar, abrirO, daRevisao],
   );
   // os passos do papel de quem olha (o "ver como" muda o papel, e os passos vão junto)
   const passos = useMemo(() => (aberto ? passosDaTela(aberto.tela, { pode, demo: ehDemonstracao() }) : []), [aberto, papel]); // eslint-disable-line react-hooks/exhaustive-deps

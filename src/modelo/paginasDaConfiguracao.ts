@@ -37,12 +37,24 @@ export const PAGINAS_DA_CONFIGURACAO: readonly PaginaDaConfiguracao[] = [
   { id: 'sistema', nome: 'Sistema', icone: 'ajustes', quem: 'só o admin', permissoes: ['configuracao'], noPe: true },
 ];
 
-/** As páginas que a pessoa vê, na ordem da coluna. Nenhuma: a Configuração não aparece para ela. */
-export const paginasQueVe = (permissoes: readonly string[]): PaginaDaConfiguracao[] => PAGINAS_DA_CONFIGURACAO.filter((p) => p.permissoes.some((x) => permissoes.includes(x)));
+/** O que esta instância tem (#436, ADR 0013): o Trello configurado e a tela dos Filmes. Sem dizer, tem tudo. */
+export interface InstanciaDasPaginas {
+  trello: boolean;
+  filmes: boolean;
+}
+const COM_TUDO: InstanciaDasPaginas = { trello: true, filmes: true };
+
+/** O nome da página nesta instância: sem o Trello, a "Trello e praças" é só "Praças" (as praças são do PROMeiro). */
+export const nomeDaPagina = (p: Pick<PaginaDaConfiguracao, 'id' | 'nome'>, { trello }: Pick<InstanciaDasPaginas, 'trello'> = COM_TUDO): string => (p.id === 'trello' && !trello ? 'Praças' : p.nome);
+
+/** As páginas que a pessoa vê, na ordem da coluna, com o nome desta instância. Nenhuma: a Configuração não aparece para
+    ela. Sem o Trello e sem a tela dos Filmes (#436), a página dos Filmes não tem o que configurar e sai. */
+export const paginasQueVe = (permissoes: readonly string[], instancia: InstanciaDasPaginas = COM_TUDO): PaginaDaConfiguracao[] =>
+  PAGINAS_DA_CONFIGURACAO.filter((p) => p.permissoes.some((x) => permissoes.includes(x)) && (p.id !== 'filmes' || instancia.trello || instancia.filmes)).map((p) => (nomeDaPagina(p, instancia) === p.nome ? p : { ...p, nome: nomeDaPagina(p, instancia) }));
 
 /** A página que abre: a pedida, se a pessoa a vê; senão, a primeira dela; null quando não vê nenhuma. */
-export function paginaQueAbre(pedida: string | undefined, permissoes: readonly string[]): IdDaPagina | null {
-  const minhas = paginasQueVe(permissoes);
+export function paginaQueAbre(pedida: string | undefined, permissoes: readonly string[], instancia: InstanciaDasPaginas = COM_TUDO): IdDaPagina | null {
+  const minhas = paginasQueVe(permissoes, instancia);
   return (minhas.find((p) => p.id === pedida) ?? minhas[0])?.id ?? null;
 }
 
