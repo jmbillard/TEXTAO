@@ -144,11 +144,13 @@ describe('o bloco de cada card', () => {
     expect(onde(comOCard(pego, { ...filme, designers: ['Lia'], etapa: 'entregue' }, PRACAS_DE_FABRICA))).toEqual([['FILMES', 'entregue']]);
   });
 
-  it('as praças sem opção só abrem com lugar sobrando, depois das outras não recolhidas', () => {
+  it('#419: as praças sem opção abrem junto com as outras; só no corte ficam depois delas', () => {
     const siglas = PRACAS_DE_FABRICA.map((p) => p.sigla);
-    // #412: todas as praças abrem (sem o limite de 3); as sem opção, só com lugar sobrando
-    expect(abertasNoComeco(siglas, [], 3, ['FILMES', 'VTS'])).toEqual(['G5', 'RJ', 'SP', 'INTER']);
+    // #412: todas as praças abrem (sem o limite de 3); #419: as sem opção também, sem esperar sobrar lugar
+    expect(abertasNoComeco(siglas, [], 3, ['FILMES', 'VTS'])).toEqual(siglas);
     expect(abertasNoComeco(siglas, [], 6, ['FILMES', 'VTS'])).toEqual(siglas);
+    // no celular (até 3), as do Trello primeiro
+    expect(abertasNoComeco(siglas, [], 3, ['FILMES', 'VTS'], 3)).toEqual(['G5', 'RJ', 'SP']);
     expect(abertasNoComeco(siglas, ['RJ', 'SP', 'INTER'], 3, ['FILMES', 'VTS'])).toEqual(['G5', 'FILMES', 'VTS']);
     // todas recolhidas: as do Trello primeiro
     expect(abertasNoComeco(siglas, siglas, 2, ['FILMES', 'VTS'])).toEqual(['G5', 'RJ']);
