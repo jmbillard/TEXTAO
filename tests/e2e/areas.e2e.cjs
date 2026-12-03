@@ -239,7 +239,8 @@ async function cicloNaLista(navegador, url, db) {
   assert.equal(await estadoDe(p, 'CHEF_FUTURO SP'), 'Produzindo');
   assert.equal(await estadoDe(p, 'NOVELA7_CAP SP'), 'Em revisão');
   const passosDoChef = (await fichaDe(p, 'CHEF_FUTURO SP').locator('.passos-ciclo').innerText()).trim();
-  assert.match(passosDoChef, /^chegou \d+\/\d+, \d+h\d\d · no Trello \d+\/\d+, \d+h\d\d$/);
+  // #436: este servidor não tem o Trello configurado (o envio foi arrumado no banco): o passo diz "na produção"
+  assert.match(passosDoChef, /^chegou \d+\/\d+, \d+h\d\d · na produção \d+\/\d+, \d+h\d\d$/);
   assert.equal((await fichaDe(p, 'CHEF_FUTURO SP').locator('.com-quem').innerText()).trim(), 'com Tânia Arruda', 'quem da arte está com o roteiro');
   assert.match((await fichaDe(p, 'NOVELA7_CAP SP').locator('.passos-ciclo').innerText()).trim(), /^chegou \d+\/\d+, \d+h\d\d$/);
   assert.equal(await fichaDe(p, 'NOVELA7_CAP SP').locator('.com-quem').count(), 0, 'na revisão, ninguém da arte');
