@@ -22,6 +22,7 @@ import { apelidoDoRoteiro, relerApelidos, useApelidos } from '../dados/apelidos'
 import { agruparPorDia, artesParaMostrar, LER_ANDAMENTO_MS, claqueteParaMostrar, CRITERIOS, eixoDaSemana, filaVisivel, inicioDaSemana, isoLocal, montarSemana, mudancasDaSemana, noTrello, nomeDaEtiqueta, pedeRevisao, peDoCard, pendentes, periodoNaContagem, proximoParaRevisar as proximoDaFila, soAsPrioridades, type CardDaSemana, type CriterioDaAgenda, type EtapaDoCard, type GrupoDia, type PeDoCard } from './fila';
 import { diaDeBrasilia, hojeEmSaoPaulo } from '../modelo/prazo';
 import { ProducaoAberta } from './ProducaoAberta';
+import { CardDaTela } from './Producoes';
 import { useTelaDeCelular } from './faixa';
 import { SanfonaDaSemana } from './SanfonaDaSemana';
 import { diaEscolhidoNaSanfona } from '../modelo/sanfona';
@@ -43,6 +44,7 @@ import { Icone } from './icones';
 import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
 import { emCampo } from './BuscaNaLupa';
 import { BuscaDaTela, LupaDoTopo, useBuscaDaTela } from './BuscaDaTela';
+import { bateNoCardDaTela, bateNoRoteiroDaTela } from './buscaDoCardNaTela';
 import { AREAS } from '../modelo/areas';
 import { CaminhosDoTopo } from './SeletorDeArea';
 import { CenaDaFilaZerada, TituloEmDia, useFilaZerada } from './FilaZerada';
@@ -768,6 +770,31 @@ function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corr
       <DesignerNoMinicard designers={andamento?.designers} />
     </>
   );
+  // #455: o card com Produção é o card compacto das Produções (a mesma peça, `CardDaTela`): o nome, a prioridade e a
+  // atração vêm da Produção, o título numa linha (o inteiro no title); a etapa da Agenda na bolinha, no fim. O clique
+  // abre o card completo dela. A correção da liberação (#166) fica só no card sem Produção (o resumido)
+  const daProducao = doTour ? null : (andamento?.card ?? null);
+  if (daProducao) {
+    return (
+      <div ref={eu} className={`card-semana-producao${etapa === 'caiu' ? ' caiu' : ''}${c.aEntregar ? ' a-entregar' : ''}`} data-card={r.id}>
+        <CardDaTela
+          c={daProducao}
+          hoje={hojeEmSaoPaulo()}
+          acoes={null}
+          como="div"
+          forma={{ tamanho: 'compacto' }}
+          abrir={abrirCard}
+          extra={etapa && etapa !== 'caiu' && <BolinhaDeEstado key={etapa} estado={etapa} className="card-semana-sinal" />}
+        />
+        {aberto && <ProducaoAberta producao={daProducao.id} origem={eu.current} hoje={hojeEmSaoPaulo()} fechar={fecharCard} />}
+        {tirar && (
+          <button type="button" className="card-lixo" title="Tirar da fila (o card no Trello continua lá)" aria-label={`Tirar ${claquete} da fila`} onClick={tirar}>
+            <Icone nome="fechar" tam={11} traco={2.4} />
+          </button>
+        )}
+      </div>
+    );
+  }
   return (
     <div
       ref={eu}
@@ -1342,7 +1369,9 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
   const unico = nPendentes === 1 ? todos.find((r) => pendente.has(r.id)) : undefined;
   const filaZerada = useFilaZerada(nPendentes, { pronto: roteiros !== null && !lendo, saindo, aoFundo, ultima: unico && (unico.meta.claquete || unico.meta.titulo) });
   const paraRevisar = todos.filter((r) => pendente.has(r.id) && pedeRevisao(r)).length;
-  const achado = (r: Resumo) => !termo || semAcento([r.meta.claquete, r.meta.programa, r.meta.redator, r.meta.editor, r.meta.titulo].join(' ')).includes(termo);
+  // #458: a busca do card, uma regra só (a mesma das Produções e do Hoje): o roteiro pelo nome, a atração e as keys, as
+  // pessoas; o card da Produção dele (a Agenda) também pelo apelido, as campanhas e os caminhos
+  const achado = (r: Resumo) => !termo || bateNoRoteiroDaTela(busca, [r.meta.claquete, r.meta.titulo, r.meta.redator, r.meta.editor, apelidoDoRoteiro(r.id)], r.meta.programa) || (!!andamento[r.id]?.card && bateNoCardDaTela(andamento[r.id].card!, busca));
   const visiveis = todos
     .filter(achado)
     .filter((r) => !filtroEstado || (pendente.has(r.id) && (filtroEstado === 'revisar' ? pedeRevisao(r) : !pedeRevisao(r))));

@@ -164,3 +164,25 @@ describe('o "pronto para abrir" do Padeiro segue a mesma regra do acervo (#397, 
     }
   });
 });
+
+describe('os caminhos do card para a busca da lupa (#458)', () => {
+  type ComCaminhos = { id: string; caminhos?: string[] };
+  const todos = (l: ComCaminhos[]) => (l ?? []).flatMap((c) => c.caminhos ?? []).join(' | ');
+
+  it('no Hoje, o card da Sessão da Tarde leva os caminhos da atração e o da Sessão de Sábado, os do filme', async () => {
+    const { ana, tarde, sabado } = await preparado();
+    const hoje = (await (await ana('/api/inicio')).json()) as { meus: ComCaminhos[] };
+    const dele = (id: string) => hoje.meus.find((c) => c.id === id)?.caminhos ?? [];
+    expect(dele(tarde).join(' | ')).toContain('SESSAO DA TARDE');
+    expect(dele(tarde).join(' | ')).not.toContain('SHREK');
+    expect(dele(sabado).join(' | ')).toContain('SHREK (2001)');
+  });
+
+  it('nas Produções por praça, os mesmos caminhos vão no card', async () => {
+    const { ana, tarde, sabado } = await preparado();
+    const tela = (await (await ana('/api/producoes/por-praca')).json()) as { blocos: { colunas: Record<string, ComCaminhos[]> }[] };
+    const cards = tela.blocos.flatMap((b) => Object.values(b.colunas).flat());
+    expect(todos(cards.filter((c) => c.id === tarde))).toContain('vfx-falso');
+    expect(todos(cards.filter((c) => c.id === sabado))).toContain('SHREK (2001)');
+  });
+});

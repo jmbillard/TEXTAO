@@ -335,6 +335,26 @@ describe('a campanha na Pauta, na agenda e na busca (#181)', () => {
     expect(andamento.rotSemProducao?.producao).toBeUndefined();
   });
 
+  it('na Agenda (#455): o andamento do roteiro enviado traz o card da Produção, o mesmo das Produções (o card compacto); sem Produção, nada', async () => {
+    const { db, novela, naProducao, ana } = await preparado();
+    const lanc = (await (await naProducao({ producao: novela, nova: 'Lançamento' })).json()).feito.campanha;
+    const em = new Date().toISOString();
+    const meta = JSON.stringify({ claquete: 'Novela Sinfonia 20/12 SP', praca: 'SP' });
+    for (const id of ['rotNovela', 'rotSemProducao'])
+      db.prepare('INSERT INTO roteiros (id, dono_email, dono_nome, publico, meta, doc, criado_em, atualizado_em) VALUES (?, ?, ?, 1, ?, ?, ?, ?)').run(id, 'ana@empresa.com', 'Ana Souza', meta, '{}', em, em);
+    db.prepare("INSERT INTO envios (roteiro_id, estado, card_id, em) VALUES ('rotNovela', 'enviado', ?, ?), ('rotSemProducao', 'enviado', ?, ?)").run(card(41), em, card(99), em);
+    db.prepare("UPDATE producoes SET prioridade = 'ALTA' WHERE id = ?").run(novela);
+    const andamento = (await (await ana('/api/andamento')).json()) as Record<string, { producao?: string; card?: { id: string; claquete: string; atracao: string; alta: boolean; etapa: string; campanhas?: unknown[] } }>;
+    const c = andamento.rotNovela?.card;
+    expect(c?.id).toBe(novela);
+    expect(c?.claquete).toBeTruthy();
+    expect(typeof c?.atracao).toBe('string');
+    expect(c?.alta).toBe(true);
+    expect(['entrada', 'produzindo', 'entregue']).toContain(c?.etapa);
+    expect(c?.campanhas).toEqual([lanc]);
+    expect(andamento.rotSemProducao?.card).toBeUndefined();
+  });
+
   it('o card completo do roteiro sem Produção (#241): a atração pela claquete, as pastas dela, as raízes e as pessoas', async () => {
     const { db, ana } = await preparado();
     const em = new Date().toISOString();

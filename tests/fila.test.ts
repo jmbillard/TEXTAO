@@ -546,6 +546,17 @@ describe('No Trello: a semana de agenda', () => {
     expect(montarSemana(lista, {}, agora).comPrioridade).toBe(0);
   });
 
+  it('o card com Produção (#455): a prioridade é a da Produção (a do card compacto), não a da lista da claquete', async () => {
+    const { montarSemana } = await import('../src/ui/fila');
+    const base: Andamento = { status: ['PRODUZINDO'], designers: [], entregue: false, entrega: null };
+    const card = (alta: boolean) => ({ alta }) as unknown as NonNullable<Andamento['card']>;
+    const lista = [enviado('a', '2026-11-24'), enviado('b', '2026-11-25'), enviado('c', '2026-11-26')];
+    const andamento = { a: { ...base, card: card(true) }, b: { ...base, prioridade: true as const, card: card(false) }, c: { ...base, prioridade: true as const } };
+    const s = montarSemana(lista, andamento, agora);
+    expect(s.dias.flatMap((d) => d.cards).filter((c) => c.prioridade).map((c) => c.r.id)).toEqual(['a', 'c']);
+    expect(s.comPrioridade).toBe(2);
+  });
+
   it('os dias anteriores a ontem, do mais recente para o mais antigo, para achar o card que já passou', async () => {
     const { montarSemana } = await import('../src/ui/fila');
     const lista = [enviado('a', '2026-11-20'), enviado('b', '2026-11-22'), enviado('c', '2026-11-20'), enviado('ontem', '2026-11-23'), enviado('d', '2026-11-24'), enviado('e', '')];

@@ -913,10 +913,20 @@ const ANDAMENTO_DO_RESUMO = {
   agdhoje3: { ...ANDAMENTO.agdhoje3, prazo: instante(-1, 15) },
 };
 
+/** #455: o andamento do resumo com o card da Produção do agdhoje2, como o servidor manda (o card compacto da coluna): o
+    card lido da tela das Produções do servidor de teste, o mesmo `CardDaProducao`. */
+async function andamentoComOCard(r) {
+  const tela = await (await r.fetch({ url: new URL('/api/producoes/por-praca', r.request().url()).href, method: 'GET' })).json();
+  const achar = (x) => (Array.isArray(x) ? x.map(achar).find(Boolean) : x && typeof x === 'object' ? (x.id === PRODUCAO_DO_RESUMO && 'claquete' in x ? x : Object.values(x).map(achar).find(Boolean)) : null);
+  const card = achar(tela);
+  return { ...ANDAMENTO_DO_RESUMO, agdhoje2: { ...ANDAMENTO_DO_RESUMO.agdhoje2, ...(card ? { card } : {}) } };
+}
+
 /** A Produção do card resumido e quem revisou cada roteiro: a Lia (quem olha: "rev. você") e o Jean. */
 function prepararOResumo(db) {
   const agora = new Date().toISOString();
-  db.prepare('INSERT OR IGNORE INTO producoes (id, claquete, praca, etapa, entrada_em, criada_em, atualizada_em) VALUES (?, ?, ?, ?, ?, ?, ?)').run(PRODUCAO_DO_RESUMO, `CHAMADA_SERIE_${diaMais(0).getDate()}/${diaMais(0).getMonth() + 1}`, 'RJ', 'produzindo', instante(-1, 11), agora, agora);
+  // #455: a atração e a prioridade ALTA da Produção (o card compacto da coluna mostra as dela)
+  db.prepare('INSERT OR IGNORE INTO producoes (id, claquete, praca, etapa, entrada_em, criada_em, atualizada_em, atracao, prioridade) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(PRODUCAO_DO_RESUMO, `CHAMADA_SERIE_${diaMais(0).getDate()}/${diaMais(0).getMonth() + 1}`, 'RJ', 'produzindo', instante(-1, 11), agora, agora, 'Série Fictícia', 'ALTA');
   db.prepare('UPDATE roteiros SET revisado_email = ?, revisado_nome = ? WHERE id = ?').run('lia.moraes@exemplo.com', 'Lia Moraes', 'agdhoje1');
   db.prepare('UPDATE roteiros SET revisado_email = ?, revisado_nome = ? WHERE id = ?').run('jean.bastos@exemplo.com', 'Jean Bastos', 'agdhoje2');
   // #336: o redator do agdhoje2 com um nome longo de propósito (o card resumido mostra o curto)
@@ -946,13 +956,29 @@ async function cardResumido(navegador, url, conferir) {
     const opcoes = { colorScheme: tema, ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}) };
     const { ctx, p, erros } = await contexto(navegador, 'about:blank', { ...(celular ? aparelho(nome) : { viewport: { width: 1440, height: 900 } }), ...opcoes });
     try {
-      await ctx.route('**/api/andamento', (r) => r.fulfill({ json: ANDAMENTO_DO_RESUMO }));
+      await ctx.route('**/api/andamento', async (r) => r.fulfill({ json: await andamentoComOCard(r) }));
       await p.goto(url);
       await p.waitForSelector('.secao-trello .sanfona');
       await p.waitForTimeout(1200);
       await levarAteAAgenda(p);
       const card = (id) => p.locator(`.secao-trello .sanfona [data-card="${id}"]`);
       const resumo = p.locator('.card-aberto .cr');
+      // #455: o card com Produção é o card compacto das Produções (a mesma peça): o título da Produção numa linha,
+      // cortado no fim (o inteiro no title), a atração embaixo, o grifo da prioridade dela e a bolinha da etapa no fim;
+      // nada passa da coluna. O sem Produção segue no minicard
+      if (!(await card('agdhoje2').count())) await abrirODiaDaAgenda(p, diaDoCard('agdhoje2'));
+      const compacto = card('agdhoje2').locator('.prod-card.uma');
+      await compacto.waitFor({ timeout: 5000 });
+      conferir((await card('agdhoje2').locator('.card-semana-abrir').count()) === 0, rotulo('com Produção, o card compacto das Produções no lugar do minicard'));
+      conferir((await card('agdhoje1').locator('.card-semana-abrir').count()) === 1 && (await card('agdhoje1').locator('.prod-card').count()) === 0, rotulo('sem Produção, o minicard de sempre'));
+      conferir((await compacto.locator('.prod-atracao').innerText()).trim() === 'Série Fictícia', rotulo(`a atração da Produção embaixo do título (${(await compacto.locator('.prod-atracao').innerText()).trim()})`));
+      const titulo1 = await compacto.locator('.prod-claquete').evaluate((e) => ({ ws: getComputedStyle(e.querySelector('.prod-claquete-texto') ?? e).whiteSpace, title: e.getAttribute('title') ?? '', classe: e.className }));
+      conferir(titulo1.classe.includes('numa-linha') && titulo1.title.startsWith('CHAMADA_SERIE_'), rotulo(`o título numa linha, o inteiro no title (${JSON.stringify(titulo1)})`));
+      conferir((await compacto.locator('.grifo-prioridade[data-prioridade="com"]').count()) === 1, rotulo('a prioridade ALTA da Produção no grifo do card'));
+      conferir((await compacto.locator('.bolinha-estado.card-semana-sinal').count()) === 1 && (await compacto.locator('.bolinha-estado.card-semana-sinal').isVisible()), rotulo('a bolinha da etapa da Agenda à vista, no fim do card'));
+      const sobra = await card('agdhoje2').evaluate((e) => { const col = e.closest('.sanfona-rolo, .agenda-dia-aberto') ?? e.parentElement; const r = e.getBoundingClientRect(); const c = col.getBoundingClientRect(); return [...e.querySelectorAll('*')].filter((x) => x.getBoundingClientRect().width > 0 && getComputedStyle(x).overflow === 'visible' && !x.closest('.prod-claquete, .prod-atracao')).some((x) => x.getBoundingClientRect().right > c.right + 0.5) || r.right > c.right + 0.5; });
+      conferir(!sobra, rotulo('o card compacto não passa da coluna'));
+      if (CAPTURAS) await card('agdhoje2').screenshot({ path: `${CAPTURAS}/00-compacto-${sufixo}.png` });
       const tocar = async (l) => (celular ? l.tap() : l.click());
       const abrirCard = async (id) => {
         if (await p.locator('.card-aberto').count()) {
@@ -1029,7 +1055,8 @@ async function cardResumido(navegador, url, conferir) {
         await p.keyboard.press('Escape');
         await p.locator('.card-aberto-camada').waitFor({ state: 'detached', timeout: 5000 });
       }
-      const b2 = card('agdhoje2').locator('.card-semana-abrir');
+      if (!(await card('agdhoje2').count())) await abrirODiaDaAgenda(p, diaDoCard('agdhoje2'));
+      const b2 = card('agdhoje2').locator('.prod-card');
       await b2.scrollIntoViewIfNeeded();
       await tocar(b2);
       await p.locator('.card-aberto .cu-corpo-do-card').waitFor({ timeout: 5000 });
@@ -1607,5 +1634,5 @@ async function principal() {
   process.exit(falhou ? 1 : 0);
 }
 
-module.exports = { semearAgenda, semearRevisao, abrirNoCelular, aparelho, levarAteAAgenda, ANDAMENTO, ANDAMENTO_DO_RESUMO, prepararOResumo };
+module.exports = { semearAgenda, semearRevisao, abrirNoCelular, aparelho, levarAteAAgenda, ANDAMENTO, ANDAMENTO_DO_RESUMO, andamentoComOCard, prepararOResumo };
 if (require.main === module) void principal();

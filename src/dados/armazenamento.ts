@@ -165,6 +165,9 @@ export interface Andamento {
   prazo?: string | null;
   /** A Produção do card (#241, o id): o card resumido da Agenda abre o card completo dela. Ausente sem Produção. */
   producao?: string;
+  /** O card da Produção (#455), o mesmo das Produções: o card compacto da coluna da Agenda (o nome, a prioridade e a
+      atração dela). Ausente sem Produção: vale o minicard do roteiro. */
+  card?: CardDaProducao;
 }
 
 /* ---------- navegador ---------- */

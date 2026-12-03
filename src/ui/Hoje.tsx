@@ -8,6 +8,7 @@ import { CICLO, type EstadoDoCiclo } from '../modelo/cicloDoRoteiro';
 import { fraseDaIda, type ParaAprovar } from '../modelo/aprovacao';
 import { oQueFez, quandoDoAviso, type AvisoDoHoje } from '../modelo/avisosDoHoje';
 import { caminhosDoCard, pastasQueValem } from '../modelo/caminhosDoCard';
+import { bateNoCardDaTela } from './buscaDoCardNaTela';
 import { nomeDoTipo } from '../modelo/ausencias';
 import { separarAsAlteracoes, semOPrefixo } from '../modelo/alteracoes';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
@@ -237,11 +238,9 @@ function paraAprovarNoItem(p: ParaAprovar) {
   return { r, pedido, mandou: a.mandou?.nome ?? '' };
 }
 
-/** O card na busca da lupa: a claquete, a atração ou uma pessoa, sem caixa nem acento. */
-const casa = (c: CardDaProducao, termo: string) => {
-  const t = nomeComparavel(termo);
-  return !t || [c.claquete, c.atracao, c.redator ?? '', c.editor ?? '', ...c.designers].some((x) => nomeComparavel(x).includes(t));
-};
+/** O card na busca da lupa (#458): a regra única do card (o nome, o apelido, a atração e as keys, as pessoas, os caminhos),
+    sem caixa nem acento; sem termo, todos. */
+const casa = (c: CardDaProducao, termo: string) => !termo.trim() || bateNoCardDaTela(c, termo);
 
 /** As artes do item dos Meus cards: as do pedido e as alterações (#234), cada uma marca e desmarca com um toque. */
 function ArtesNoItem({ artes, marcar }: { artes: ArteDoCard[]; marcar?: (a: ArteDoCard) => void }) {
