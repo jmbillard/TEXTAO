@@ -258,12 +258,12 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cu-pe { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; padding-top: 16px; border-top: 1px solid var(--regua); }
 .cu-pe .pa-espaco { flex: 1; }
 /* #266: no card aberto, o pé é a barra de ações fixa: fica preso embaixo enquanto o card rola, com o Produzir, o Entregar e
-   a confirmação do "Entregar assim mesmo" sempre à vista (o fundo é o do papel, para o que rola passar por baixo) */
+   sempre à vista (o fundo é o do papel, para o que rola passar por baixo) */
 /* (de ponta a ponta da área que rola, para nada do que passa por baixo aparecer nos lados) */
 .card-aberto .cu-pe { position: sticky; bottom: calc(-1 * var(--rolar-pe, 0px)); z-index: 3; margin: 14px calc(-1 * var(--rolar-lado, 0px)) calc(-1 * var(--rolar-pe, 0px)); padding: 16px var(--rolar-lado, 0px) calc(var(--rolar-pe, 0px) + 2px); border-top: 0;
   background: linear-gradient(var(--regua), var(--regua)) var(--rolar-lado, 0px) 0 / calc(100% - 2 * var(--rolar-lado, 0px)) 1px no-repeat, var(--papel); }
 /* #267: uma linha só acima do pé. A régua de uma seção que rola por baixo, logo acima do pé, somava uma segunda linha à do pé
-   (no celular, com a confirmação do Entregar aberta): uma faixa do papel por cima do que passa ali a cobre */
+   (no celular): uma faixa do papel por cima do que passa ali a cobre */
 .card-aberto .cu-pe::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 24px; background: var(--papel); pointer-events: none; }
 
 /* ---------- os caminhos do card (CaminhosDoCard) ---------- */

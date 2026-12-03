@@ -7267,6 +7267,15 @@ async function asFotosDo282(navegador, url, db, app) {
  * computador e no celular, claro e escuro; as capturas (com FOTOS_283) e as imagens lado a lado. Com ANTES=1, só as
  * capturas do código de antes (sem as conferências).
  */
+/** Um fuso em que agora é outro dia, e não o de Brasília (#437): 17 horas à frente (das 7h de Brasília em diante, já é
+    amanhã) ou 8 horas atrás (até as 8h de Brasília, ainda é ontem). Um dos dois sempre vale. */
+function fusoEmOutroDia() {
+  const diaEm = (fuso) => new Date().toLocaleDateString('en-CA', { timeZone: fuso });
+  const fuso = ['Pacific/Kiritimati', 'Pacific/Pago_Pago'].find((f) => diaEm(f) !== diaEm('America/Sao_Paulo'));
+  assert.ok(fuso, 'um fuso em que agora é outro dia');
+  return fuso;
+}
+
 async function asFotosDo283(navegador, url, db, api, chamadasAoTrello, app) {
   const PASTA = process.env.FOTOS_283 || '';
   const ANTES = process.env.ANTES === '1';
@@ -7295,8 +7304,17 @@ async function asFotosDo283(navegador, url, db, api, chamadasAoTrello, app) {
   } catch {
     /* antes do #282, sem as etiquetas */
   }
-  // a sessão no cadastro das atrações, com a key do começo da claquete (fictícia)
-  await app.modulos().vocabulario.renovar([{ nome: 'Sessão de Sábado', chaves: ['SESSÃO DE SÁBADO'] }]);
+  // a sessão no cadastro das atrações do PROMeiro, com a key do começo da claquete (fictícia). #437: desde o #423 e o
+  // #432 o reconhecimento lê o cadastro do PROMeiro (o PROMeiro manda; o Teable recebe a cópia), e a atração posta só
+  // no vocabulário, como este passo fazia, não vale mais: o card da sessão ficava com o filme como atração
+  {
+    const comoChefe = { 'cf-access-authenticated-user-email': CHEFE };
+    const ja = (await (await fetch(`${api}/cadastros`, { headers: comoChefe })).json()).atracoes.some((x) => x.nome === 'Sessão de Sábado');
+    if (!ja) {
+      const r = await fetch(`${api}/cadastros/atracoes`, { method: 'POST', headers: { ...comoChefe, 'content-type': 'application/json' }, body: JSON.stringify({ nome: 'Sessão de Sábado', keys: ['SESSÃO DE SÁBADO'], categoria: 'Filmes', acervo: 'proprio', campos: {}, outra: true }) });
+      assert.ok(r.ok, `a Sessão de Sábado no cadastro das atrações (${r.status} ${await r.text()})`);
+    }
+  }
   SHORT_LINKS.set('GrFc2830', card(76));
   ANEXOS_NO_TRELLO.set(card(77), [{ url: 'https://trello.com/1/cards/x/attachments/y/download/roteiro.pdf' }, { url: 'https://trello.com/c/GrFc2830/76-o-grande-ficticio' }]);
   // o roteiro da sessão na agenda da fila (o card resumido), ligado ao card da sessão
@@ -7413,11 +7431,12 @@ async function asFotosDo283(navegador, url, db, api, chamadasAoTrello, app) {
           }
           await ctx.close();
         }
-        // o card resumido da agenda da fila: o mesmo pôster ao lado da claquete. #411: o navegador no fuso de quem usa
-        // (Brasília), como a exibição da sessão (hojeIso): no fuso do servidor de teste (UTC), das 21h à meia-noite de
-        // Brasília o "hoje" da Agenda já era o dia seguinte, e o dia da sessão começava fechado (#413)
+        // o card resumido da agenda da fila: o mesmo pôster ao lado da claquete. #437: o "hoje" da Agenda é o de
+        // Brasília em qualquer fuso (antes, #411, era o do aparelho: das 21h à meia-noite de Brasília, no fuso do
+        // servidor de teste, o dia da sessão já era "passado" e começava fechado, #413). O navegador abre num fuso em
+        // que agora é outro dia, e o dia da sessão (hojeIso, o de Brasília) tem que estar aberto
         {
-          const { ctx, p } = await abrir(navegador, url, { ...opcoes, colorScheme: tema, timezoneId: 'America/Sao_Paulo' }, '#/designer', { email });
+          const { ctx, p } = await abrir(navegador, url, { ...opcoes, colorScheme: tema, timezoneId: fusoEmOutroDia() }, '#/designer', { email });
           await ctx.route('**/api/andamento', (r) => r.fulfill({ json: ANDAMENTO_283 }));
           await p.reload();
           await p.waitForSelector('.secao-trello .sanfona');

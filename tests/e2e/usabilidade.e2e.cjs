@@ -288,7 +288,10 @@ const dentroDoModal = (p) => p.evaluate(() => !!document.activeElement?.closest(
       await depois.ctx.close();
     }
 
-    /* ---------- 3, no celular (#267): a confirmação do Entregar com uma linha só acima dela ---------- */
+    /* ---------- 3, no celular (#267): o pé do card aberto, com o Entregar, com uma linha só acima dele ----------
+       #437: desde o #382 o Entregar não confere mais as artes (Entregue vale como pronto): não há mais o aviso de arte
+       faltando nem o "Entregar assim mesmo", que este passo esperava depois de clicar. O que o #267 pede continua
+       valendo para o pé com o Entregar à vista, e o passo não clica mais (o clique entregaria o card). */
     {
       const { ctx, p } = await abrir(b, s, LIA, { largura: 390, altura: 844, celular: true, hash: '#/designer/producoes' });
       await p.locator('.prod-card').first().waitFor();
@@ -301,10 +304,8 @@ const dentroDoModal = (p) => p.evaluate(() => !!document.activeElement?.closest(
       const modal = p.locator('section.card-aberto');
       await modal.waitFor();
       await p.waitForTimeout(500);
-      await modal.locator('button.entregar').click();
-      const assim = modal.locator('.cu-pe').getByRole('button', { name: 'Entregar assim mesmo' });
-      await assim.waitFor();
-      await p.waitForTimeout(400);
+      await modal.locator('.cu-pe button.entregar').waitFor();
+      assert.equal(await modal.getByRole('button', { name: 'Entregar assim mesmo' }).count(), 0, 'o Entregar não pede confirmação (#382)');
       if (process.env.CAPTURAS) await p.screenshot({ path: require('node:path').join(process.env.CAPTURAS, 'entregar-celular.png') });
       {
         for (const [nome, quanto] of [['meio', 0.5], ['fim', 1]]) {
@@ -329,10 +330,11 @@ const dentroDoModal = (p) => p.evaluate(() => !!document.activeElement?.closest(
             teste.remove();
             return quem?.closest('.cu-pe') ? 'coberta' : `à vista (${quem?.className})`;
           });
-          assert.ok(visivel === null || visivel === 'coberta', `${nome}: uma linha só acima da confirmação (a régua da seção a ${duas.join(', ')} px do pé: ${visivel})`);
+          assert.ok(await modal.locator('.cu-pe button.entregar').isVisible(), `${nome}: o Entregar à vista no pé`);
+          assert.ok(visivel === null || visivel === 'coberta', `${nome}: uma linha só acima do pé (a régua da seção a ${duas.join(', ')} px do pé: ${visivel})`);
         }
       }
-      ok('3. no celular, uma linha só acima da confirmação do Entregar, com o card rolado no meio e no fim');
+      ok('3. no celular, uma linha só acima do pé com o Entregar, com o card rolado no meio e no fim');
       await ctx.close();
     }
 
