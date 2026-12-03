@@ -45,7 +45,8 @@ import { emCampo } from './BuscaNaLupa';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { useBuscaNoHistorico } from './BuscaDasProducoes';
 import { TopoDosAchados } from './ListaDeAchados';
-import { bateNaBusca, telaNaBusca } from '../modelo/buscaDasProducoes';
+import { telaNaBusca } from '../modelo/buscaDasProducoes';
+import { bateNoCardDaTela } from './buscaDoCardNaTela';
 import { useDeslize, useReordenar, useRolagemDosBlocos, useTrocaDeTamanho } from './movimentoDasProducoes';
 import { plural } from './util';
 import { NomeDaClaquete, versoesDoCard } from './Apelido';
@@ -127,13 +128,6 @@ const OPCOES_DO_AGRUPAMENTO: readonly OpcaoDoSeletor<Agrupamento>[] = [
   { id: 'designer', nome: 'Designer', icone: <Icone nome="pessoa" tam={14} traco={2} />, dica: 'Por designer' },
   { id: 'atracao', nome: 'Atração', icone: <Icone nome="atracao" tam={14} traco={2} />, dica: 'Por atração' },
 ];
-
-/** A busca da edição (#236): nas claquetes lidas (a pauta dos dias da tela), pela claquete, pelo apelido, pela atração
-    e pelas pessoas, sem ir ao servidor. */
-const bateNaEdicao = (c: CardDaProducao, termo: string) => {
-  const t = nomeComparavel(termo);
-  return [c.claquete, apelidoDaProducao(c.producao ?? c.id), c.atracao, c.editor ?? '', ...c.designers].some((x) => nomeComparavel(x).includes(t));
-};
 
 interface Props {
   /** a linha do logo: o caminho "PROMeiro / designer ▾", a Agenda, a Pauta da edição e o perfil */
@@ -1349,7 +1343,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   };
   // o filtro por campanha (#179): as praças de sempre, só com as Produções dela; o nome, o das etiquetas (a renomeada)
   // #350: na busca, a tela só com os cards que batem (e as entregues antigas que o servidor achou), antes dos filtros
-  const lidoNaBusca = lido && buscando ? telaNaBusca(lido, edicao ? (c) => bateNaEdicao(c, naBusca.termo) : (c) => bateNaBusca(c, naBusca.termo), naBusca.achadas) : lido;
+  const lidoNaBusca = lido && buscando ? telaNaBusca(lido, (c) => bateNoCardDaTela(c, naBusca.termo), naBusca.achadas) : lido;
   const daCampanha = lidoNaBusca && soDaCampanha(lidoNaBusca, filtro?.id ?? null);
   const filtroVisto = filtro && { id: filtro.id, nome: nomeDoFiltro(filtro, lido) };
   // os filtros "sem designer" e "meus cards" (#217) sobre o da campanha; o número de cada um conta o que ele mostra

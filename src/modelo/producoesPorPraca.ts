@@ -74,6 +74,9 @@ export interface CardDaProducao {
   letraEVersao?: string;
   /** as campanhas da Produção (#178), a primeira ligada primeiro (a etiqueta mostra ela e "+N") */
   campanhas?: CampanhaDoCard[];
+  /** #458: os caminhos do card (as bases, a saída da arte, as subpastas e o projeto, no Windows e no Mac) como texto,
+      só para a busca da lupa achar o card por um pedaço deles; o servidor manda, a tela não mostra */
+  caminhos?: string[];
   /** o Pedido avulso (#211) que acabou de chegar (criado ou juntado), na Entrada: o "novo" */
   pedidoNovo?: boolean;
   /** o card que não está mais no Trello (#297, apagado ou arquivado lá): a marca "fora do Trello" */

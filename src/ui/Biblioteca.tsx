@@ -44,6 +44,7 @@ import { Icone } from './icones';
 import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
 import { emCampo } from './BuscaNaLupa';
 import { BuscaDaTela, LupaDoTopo, useBuscaDaTela } from './BuscaDaTela';
+import { bateNoCardDaTela, bateNoRoteiroDaTela } from './buscaDoCardNaTela';
 import { AREAS } from '../modelo/areas';
 import { CaminhosDoTopo } from './SeletorDeArea';
 import { CenaDaFilaZerada, TituloEmDia, useFilaZerada } from './FilaZerada';
@@ -1368,7 +1369,9 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
   const unico = nPendentes === 1 ? todos.find((r) => pendente.has(r.id)) : undefined;
   const filaZerada = useFilaZerada(nPendentes, { pronto: roteiros !== null && !lendo, saindo, aoFundo, ultima: unico && (unico.meta.claquete || unico.meta.titulo) });
   const paraRevisar = todos.filter((r) => pendente.has(r.id) && pedeRevisao(r)).length;
-  const achado = (r: Resumo) => !termo || semAcento([r.meta.claquete, r.meta.programa, r.meta.redator, r.meta.editor, r.meta.titulo].join(' ')).includes(termo);
+  // #458: a busca do card, uma regra só (a mesma das Produções e do Hoje): o roteiro pelo nome, a atração e as keys, as
+  // pessoas; o card da Produção dele (a Agenda) também pelo apelido, as campanhas e os caminhos
+  const achado = (r: Resumo) => !termo || bateNoRoteiroDaTela(busca, [r.meta.claquete, r.meta.titulo, r.meta.redator, r.meta.editor, apelidoDoRoteiro(r.id)], r.meta.programa) || (!!andamento[r.id]?.card && bateNoCardDaTela(andamento[r.id].card!, busca));
   const visiveis = todos
     .filter(achado)
     .filter((r) => !filtroEstado || (pendente.has(r.id) && (filtroEstado === 'revisar' ? pedeRevisao(r) : !pedeRevisao(r))));

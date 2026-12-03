@@ -133,7 +133,7 @@ import { chaveDoRascunho, criarPedidoAvulso } from './pedido-avulso.mjs';
 import { SEM_PERMISSAO_DA_PRIORIDADE, criarPrioridade } from './prioridade.mjs';
 import { CHAVE_DOS_FILTROS, recusaDosFiltros } from '../src/modelo/filmesEVts.ts';
 import { CHAVE_DAS_SECOES, recusaDasSecoesDoCard } from '../src/modelo/secoesDoCard.ts';
-import { caminhosDigitados, lerAjusteDosCaminhos, pastasDaAtracao, raizesDasPastas } from '../src/modelo/caminhosDoCard.ts';
+import { caminhosDigitados, caminhosDoCard, lerAjusteDosCaminhos, pastasDaAtracao, raizesDasPastas } from '../src/modelo/caminhosDoCard.ts';
 import { CHAVE_DA_VISAO, recusaDaVisao } from '../src/modelo/visoesDasProducoes.ts';
 import { CHAVE_DO_GANTT, recusaDoGantt } from '../src/modelo/ganttDaCampanha.ts';
 import { CHAVE_DO_AGRUPAMENTO_DO_TEMPO, recusaDoAgrupamentoDoTempo } from '../src/modelo/gruposDaLinhaDoTempo.ts';
@@ -687,14 +687,70 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       segue o que vem): as do filme valem no card do próprio filme (o da prévia) e no card cuja atração tem o acervo
       "do filme" (ou que não tem atração no cadastro). Com o acervo próprio (a Sessão da Tarde) ou sem acervo, ficam as
       da atração; o filme continua ligado (o pôster). */
-  const pastasDaProducao = async (id, daAtracao) => {
-    const producao = producoes.uma(id);
+  const pastasDaProducao = async (id, daAtracao, producao = producoes.uma(id)) => {
     const filme = producao?.filmeId;
     if (pastasSaoDoFilme(producao, daAtracao)) {
       const p = (await pastasDosFilmes.das([filme]))[filme];
       return { saida: p?.saida ?? '', projeto: p?.projeto ?? '', doFilme: true };
     }
     return daAtracao ? pastasDoCard(daAtracao) : null;
+  };
+  /**
+   * #458: os caminhos do card como texto, só para a busca da lupa achar o card por um pedaço deles (as bases, a saída da
+   * arte, as subpastas e o projeto, no Windows e no Mac): a mesma regra do card aberto (`caminhosDoCard`), pelas pastas
+   * da atração ou do filme e pelo ajuste à mão. O caminho que não se sabe inteiro fica de fora. O card não muda: ganha `caminhos`.
+   */
+  const comOsCaminhosDaBusca = async (cards, cadastro) => {
+    const raizes = raizesDasPastas(cadastro.map((a) => pastasDaAtracao(a.caminhos ?? {})));
+    const daAtracaoDe = new Map(cadastro.map((a) => [nomeComparavel(a.nome), a]));
+    const lidas = producoes.dasVarias(cards.map((c) => c.id));
+    return Promise.all(
+      cards.map(async (c) => {
+        try {
+          const daAtracao = c.atracao ? (daAtracaoDe.get(nomeComparavel(c.atracao)) ?? null) : null;
+          const producao = lidas.get(c.id) ?? null;
+          const pastas = await pastasDaProducao(c.id, daAtracao, producao);
+          const ajuste = producao?.caminhosAMao ?? null;
+          const textos = new Set();
+          for (const sistema of ['win', 'mac']) {
+            const r = caminhosDoCard({ claquete: c.claquete ?? '', pastas, raizes, sistema, contexto: { atracao: c.atracao ?? '', tipo: daAtracao?.categoria ?? '', praca: c.praca ?? '' }, ajuste });
+            for (const k of [r.bases, r.saida, r.projeto, ...r.subpastas.map((s) => s.caminho)]) {
+              // só o caminho inteiro: a pasta pela metade (a raiz e o "atração" que falta) é de todos e não acha ninguém
+              if (k.completo && k.texto) textos.add(k.texto);
+            }
+          }
+          return textos.size ? { ...c, caminhos: [...textos] } : c;
+        } catch (e) {
+          console.warn(`[busca] os caminhos do card ${c.id} não entraram na busca: ${e instanceof Error ? e.message : e}`);
+          return c;
+        }
+      }),
+    );
+  };
+  /**
+   * #458: a resposta do Hoje com os `caminhos` da busca em todo card que ela carrega (os Meus cards, o Chegou, a pauta do
+   * Editor, o No ar, o Panorama, a edição…), sem mexer nos objetos de origem. O card é o `CardDaProducao`: tem o id, a
+   * claquete, os designers, as artes e a etapa.
+   */
+  const comOsCaminhosNoHoje = async (resposta, cadastro) => {
+    const ehCard = (x) => !!x && typeof x === 'object' && !Array.isArray(x) && typeof x.id === 'string' && typeof x.claquete === 'string' && Array.isArray(x.designers) && !!x.artes && typeof x.artes === 'object' && 'etapa' in x;
+    const achados = new Map();
+    const colher = (x) => {
+      if (Array.isArray(x)) return x.forEach(colher);
+      if (!x || typeof x !== 'object') return;
+      if (ehCard(x)) achados.set(x.id, x);
+      Object.values(x).forEach(colher);
+    };
+    colher(resposta);
+    if (!achados.size) return resposta;
+    const prontos = new Map((await comOsCaminhosDaBusca([...achados.values()], cadastro)).map((c) => [c.id, c.caminhos]));
+    const refazer = (x) => {
+      if (Array.isArray(x)) return x.map(refazer);
+      if (!x || typeof x !== 'object') return x;
+      const feito = Object.fromEntries(Object.entries(x).map(([k, v]) => [k, refazer(v)]));
+      return ehCard(x) && prontos.get(x.id) ? { ...feito, caminhos: prontos.get(x.id) } : feito;
+    };
+    return refazer(resposta);
   };
   /** A regra do acervo (#390, ADR 0011), uma só para o card, o Hoje e o "pronto para abrir" do Padeiro (#397): as
       pastas do filme valem quando a Produção está ligada a um filme do cadastro e é o card do próprio filme (o da
@@ -6599,7 +6655,15 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // card que saiu (finalizado ou entregue): as artes novas dele entram no acervo da atração, uma vez só
       if (acervo.ligado && acervo.grava) void registrarNoAcervo(dados);
       const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
-      return json(res, 200, comAsCampanhasNaAgenda(dados, linhas.filter(enviado), (claquete) => atracaoPelaClaquete(claquete, programas, pracas)));
+      const daAgenda = comAsCampanhasNaAgenda(dados, linhas.filter(enviado), (claquete) => atracaoPelaClaquete(claquete, programas, pracas));
+      // #458: o card da Produção leva os caminhos, para a lupa da Agenda achar por um pedaço deles
+      const comCard = Object.entries(daAgenda).filter(([, a]) => a?.card);
+      if (comCard.length) {
+        const cadastro = await atracoesDoCadastro();
+        const prontos = await comOsCaminhosDaBusca(comCard.map(([, a]) => a.card), cadastro);
+        comCard.forEach(([id, a], i) => (daAgenda[id] = { ...a, card: prontos[i] }));
+      }
+      return json(res, 200, daAgenda);
     }
     if ((caminho === ROTA_DOS_POSTERES || caminho === `${ROTA_DOS_POSTERES}/conferir`) && req.method === 'POST') {
       // os pôsteres das prévias postos à mão: o pacote sobe pela Configuração (a seção Filmes), em lotes, e cada pôster
@@ -6771,7 +6835,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
       const desde = new Date(Date.now() - DIAS_DO_ENTREGUE * 86_400_000).toISOString();
       const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
-      const cards = comAsVersoesDeTodos(producoes.naTela(desde, (claquete) => atracaoPelaClaquete(claquete, programas, pracas)));
+      const cards = await comOsCaminhosDaBusca(comAsVersoesDeTodos(producoes.naTela(desde, (claquete) => atracaoPelaClaquete(claquete, programas, pracas))), await atracoesDoCadastro());
       // quem está logado e o designer dele (#110): sem a ligação, vê a tela, mas não pega, e a tela diz a quem pedir
       const designer = pessoas.designerDoEmail(eu.email);
       const voce = designer ? { designer: designer.nome } : { designer: null, porQue: SEM_LIGACAO };
@@ -6847,7 +6911,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const noAr = blocos.includes('noar') ? { noAr: comAsVersoesDeTodos(noArHoje(producoes.naTela(new Date(Date.now() - 86_400_000).toISOString(), atracaoDaClaquete), diaEmSaoPaulo(Date.now()))) } : {};
       // as Ausências (#380): também de quem tem só a Escala da edição, sem Hoje na edição nem Amanhã
       const veAusencias = blocos.includes('ausencias');
-      if (!designer && !editor && !escreve && !montaAPauta && !veAusencias) return json(res, 200, { voce: { designer: null, editor: null }, meus: [], chegou: [], extras: {}, raizes, mudou: [], ...escalaNoHoje, ...precisa, ...noAr });
+      if (!designer && !editor && !escreve && !montaAPauta && !veAusencias) return json(res, 200, await comOsCaminhosNoHoje({ voce: { designer: null, editor: null }, meus: [], chegou: [], extras: {}, raizes, mudou: [], ...escalaNoHoje, ...precisa, ...noAr }, cadastro));
       /** O que o caminho da saída da arte pede (o copiar dos itens do Designer e do Editor): as pastas, a categoria e o ajuste. */
       const caminhosDe = async (c) => {
         const daAtracao = c.atracao ? cadastro.find((a) => nomeComparavel(a.nome) === nomeComparavel(c.atracao)) : null;
@@ -6885,7 +6949,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const mudou = cardsQueMudaram(mudancas, { abertos, eu: { email: eu.email, nomes: [designer ?? '', editor ?? '', eu.nome ?? ''] } });
       // o Para aprovar (#425): os roteiros em aprovação, para quem aprova
       const aprovar = pode(eu, 'aprovar-roteiro') ? { paraAprovar: paraAprovarNoHoje(eu) } : {};
-      return json(res, 200, { voce: { designer, editor }, meus, chegou, extras, raizes, mudou, ...aprovar, ...(daPauta ? { pauta: daPauta } : {}), ...(roteiros ? { roteiros } : {}), ...(coordena ?? {}), ...(daEdicao ?? {}), ...escalaNoHoje, ...precisa });
+      return json(res, 200, await comOsCaminhosNoHoje({ voce: { designer, editor }, meus, chegou, extras, raizes, mudou, ...aprovar, ...(daPauta ? { pauta: daPauta } : {}), ...(roteiros ? { roteiros } : {}), ...(coordena ?? {}), ...(daEdicao ?? {}), ...escalaNoHoje, ...precisa }, cadastro));
     }
     if (caminho === '/api/producoes/busca') {
       // a busca da tela de produções (#161): para qualquer pessoa logada, ?q=<termo>&pagina=<n, de 0>, no histórico
@@ -6896,7 +6960,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
       // também pelo nome das campanhas da Produção (#181)
       const campanhasDe = campanhas.porProducao();
-      const r = producoes.naBusca((busca.get('q') ?? '').slice(0, 100), { pagina: busca.get('pagina') ?? 0, atracaoDaClaquete: (claquete) => atracaoPelaClaquete(claquete, programas, pracas), campanhasDe });
+      const r = producoes.naBusca((busca.get('q') ?? '').slice(0, 100), { pagina: busca.get('pagina') ?? 0, atracaoDaClaquete: (claquete) => atracaoPelaClaquete(claquete, programas, pracas), campanhasDe, apelidoDe: (id) => apelidos.roteiroDaProducao(id).apelido, keysDe: (atracao) => programas.find((p) => p.nome === atracao)?.chaves ?? [] });
       const artesDe = producoes.artesDeVarias(r.cards.map((c) => c.id));
       return json(res, 200, { ...r, cards: r.cards.map((c) => comAsVersoes(c, campanhasDe, artesDe)) });
     }

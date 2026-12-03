@@ -2,24 +2,11 @@
    producoes.mjs) e no navegador, e a tela na busca: a visualização escolhida (o Kanban e a Lista, por praça, por
    designer ou por atração) só com os cards que batem, mais as entregues antigas que a busca do servidor trouxe. O mesmo
    módulo serve aos dois: só sintaxe que o Node apaga. */
-import { nomeComparavel } from './ligarPeloNome.ts';
+import { bateNoCard, bateNosCampos, palavrasDaBusca, temAsPalavras } from './buscaDoCard.ts';
 import { COLUNAS_DO_BLOCO, comOCard, type BlocoDaPraca, type CardDaProducao, type TelaDeProducoes } from './producoesPorPraca.ts';
 import type { Praca } from './pracas.ts';
 
-/** As palavras do termo, sem caixa, acento e pontuação. */
-export const palavrasDaBusca = (termo: string): string[] => nomeComparavel(termo).split(' ').filter(Boolean);
-
-/** Todas as palavras batem, cada uma pelo começo de uma palavra dos campos. */
-export function temAsPalavras(palavras: readonly string[], campos: readonly (string | null | undefined)[]): boolean {
-  const onde = ` ${nomeComparavel(campos.filter(Boolean).join(' '))}`;
-  return palavras.every((p) => onde.includes(` ${p}`));
-}
-
-/** O card bate com o termo: na claquete, na atração, nos designers, no redator e no editor e nas campanhas dele. */
-export const bateNaBusca = (c: CardDaProducao, termo: string): boolean => {
-  const palavras = palavrasDaBusca(termo);
-  return palavras.length > 0 && temAsPalavras(palavras, [c.claquete, c.atracao, ...c.designers, c.redator, c.editor, ...(c.campanhas ?? []).map((x) => x.nome)]);
-};
+export { palavrasDaBusca, temAsPalavras, bateNosCampos, bateNoCard as bateNaBusca };
 
 /**
  * A tela na busca (#350): os mesmos blocos e colunas, só com os cards que batem (`bate`, ou achados pelo servidor), e
