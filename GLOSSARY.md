@@ -330,6 +330,26 @@ só para o app todo (`contaAsProntas`): no card, na revisão, no Hoje, nas Produ
 produzir" fica no title do rótulo "Artes" (#395).
 _Evitar_: GC, letreiro (no código), item
 
+**Palpite de arte** (#464):
+O trecho da escrita que parece arte e não foi sublinhado. Só sugere: o sublinhado continua sendo a regra, e o palpite
+não conta como arte (nem na lista, nem no Enviar) enquanto o redator não sublinha. Aparece com um tracejado na cor da
+arte; o Tab dentro dele ou o **Sublinhar** do balão (o clique) sublinha; o **Não é arte** o tira, e a recusa fica
+guardada no trecho: o palpite não volta ali, mesmo mexendo no texto. Os termos, sem caixa e sem acento, em palavra
+inteira: **LOGO**, **ASSINA**, **ASSINATURA**, **CARTELA**, **LETTERING**, **GC** e **ARTE:** (só com os dois-pontos).
+Dentro de um parêntese (simples ou duplo, a instrução que não é lida), o termo em qualquer lugar: a arte vai do termo
+ao fim do parêntese (`((Encerra Logo Programa))` sugere "Logo Programa"). Fora do parêntese, só a linha que começa
+com o termo, até o fim da frase, e na dúvida não sugere: **ASSINA** e **ASSINATURA** só valem dentro do parêntese
+("ASSINATURA ANUAL COM DESCONTO" é locução) e o **LOGO** fora dele só com o verbo da edição ("BATE LOGO") ou com os
+dois-pontos ("LOGO: …"); CARTELA, LETTERING, GC e ARTE: continuam valendo no começo da linha. O palpite vive só na
+escrita: a revisão da Fila não recebe palpite (será repensada quando esse sistema estiver valendo, porque metade do
+que se revisa virá pronto). O verbo da edição antes do termo (bate, encerra, fecha, abre, entra, com ou sem "com")
+e o rótulo com dois-pontos ("LETTERING: …", "GC: …", "Cartela: …") ficam fora do sublinhado. Não é palpite (falsos
+positivos decididos): o "logo" advérbio fora do parêntese ("LOGO MAIS, NA NOVELA", "logo depois", "logo após",
+"Logo, …"), o termo no meio da fala ("VOLTE LOGO", "FAÇA SUA ASSINATURA", "ela assina o contrato"), a palavra maior
+("logotipo", "logomarca"), o trecho do tipo arte e o que já tem arte sublinhada. O trecho continua com o tipo dele (o
+`((…))` segue nota de edição); só o pedaço sublinhado vira arte.
+_Evitar_: arte automática, arte sugerida
+
 **Artes a produzir**:
 As artes do checklist do Trello: cada arte uma vez (a de vários tipos também), menos a que já existe (✓ ou do acervo
 da atração) e a que não vai ser produzida (✕). É o "N artes" da fila, da agenda, do editor e de "Muitas artes", e bate

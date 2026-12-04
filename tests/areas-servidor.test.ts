@@ -2,7 +2,7 @@
 /* As áreas de trabalho (#101): quem é quem pela ligação por e-mail com os cadastros de redatores e editores do Teable
    (falso), a última área lembrada no SQLite e "meus roteiros". Nomes e e-mails inventados. */
 import { createServer, type Server } from 'node:http';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 // @ts-expect-error módulo JS sem tipos
 import { criarCadastros } from '../servidor/cadastros.mjs';
 // @ts-expect-error módulo JS sem tipos
@@ -76,6 +76,9 @@ describe('áreas de trabalho (#101)', () => {
     quem(`/api/roteiros/${id}`, { method: 'PUT', body: JSON.stringify({ roteiro: { meta: { claquete: '', programa: '', praca: '', dataExibicao: '', redator: '', editor: '', ...meta }, doc }, nArtes: 2 }) });
 
   beforeAll(async () => {
+    // o relógio fica fixo (só o Date): a claquete de 03/12 não pode virar "passada" com o tempo
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-28T12:00:00Z'));
     db = abrirBanco(':memory:');
     await subir(db);
     // quem sobe os roteiros é a arte (o Davi); o redator e o editor vêm no roteiro, pelo nome
@@ -84,7 +87,10 @@ describe('áreas de trabalho (#101)', () => {
     await guardar(davi, 'rot-nov-1', { claquete: 'NOVELA7(CAP) 4/12 SP', programa: 'Sete Mares', praca: 'SP', dataExibicao: '2026-12-04', redator: 'Júlio Pires', editor: 'Caio Brandao' });
     await guardar(davi, 'rot-sem-1', { claquete: 'AUDITORIO(DOM) SP', redator: 'Otávio Reis', editor: '' });
   });
-  afterAll(() => servidor.close());
+  afterAll(() => {
+    servidor.close();
+    vi.useRealTimers();
+  });
 
   it('pelo e-mail no cadastro: o redator ganha a área Redator, o editor a Editor, e todo mundo a Designer', async () => {
     expect((await eu(marina)).areas).toEqual(['designer', 'redator']);

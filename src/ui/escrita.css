@@ -212,6 +212,12 @@
 .balao-da-ficha .popover-acoes { margin-top: 4px; }
 .balao-da-ficha .botao { display: inline-flex; align-items: center; gap: 7px; }
 
+/* o palpite de arte (#464): o trecho que parece arte ganha um tracejado na cor da arte, sugerindo o sublinhado (que
+   continua sendo o que faz a arte); o clique abre o balão com o Sublinhar e o Não é arte */
+.texto-escrita .palpite-de-arte { text-decoration: underline dashed color-mix(in srgb, var(--ultra) 70%, transparent); text-decoration-thickness: 1.5px; text-underline-offset: 0.22em; cursor: pointer; }
+.texto-escrita .palpite-de-arte:hover { background: color-mix(in srgb, var(--ultra) 8%, transparent); border-radius: 3px; }
+.balao-da-ficha .popover-acoes { flex-wrap: wrap; }
+
 /* a lista das artes ao lado (a mesma lista da revisão) */
 .artes-da-escrita .cab-artes { margin-bottom: 6px; }
 .artes-da-escrita .artes .vaga-dentro { min-width: 0; }
@@ -313,6 +319,8 @@ body:has(.pagina-escrita.modo-folha) :is(.botao-atalhos, .rodape-da-escrita) { d
 .folha-escrita.modo-folha .texto-escrita .ficha-do-texto { padding: 0; margin: 0; font: inherit; color: inherit; background: none; animation: none; }
 .folha-escrita.modo-folha .texto-escrita .ficha-do-texto::before { display: none; }
 .folha-escrita.modo-folha .texto-escrita .ficha-do-texto-pasta { display: inline; }
+/* o palpite de arte (#464) não vai para a folha: é só uma sugestão na escrita */
+.folha-escrita.modo-folha .texto-escrita .palpite-de-arte { text-decoration: none; background: none; cursor: auto; }
 /* o comentário (#192) vira um pontinho no fim do trecho; a coluna dos balões sai, e o balão aberto (no clique no
    trecho) abre por cima da folha, como na folha estreita */
 .folha-escrita.modo-folha { --coluna-dos-comentarios: 0px; }

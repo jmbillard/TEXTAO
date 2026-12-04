@@ -36,6 +36,7 @@
 .vitrine-texto { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; max-width: 880px; font: 400 14px/1.55 var(--sans); color: var(--tinta2); overflow-wrap: anywhere; }
 .vitrine-texto code, .vitrine-arquivo code, .vitrine-titulo code, .vitrine-sem code { font: 400 0.92em var(--mono); color: var(--tinta); background: var(--neutro); border-radius: 4px; padding: 0 4px; overflow-wrap: anywhere; }
 .vitrine-quando { color: var(--tinta3); }
+.vitrine-texto p { min-width: 0; max-width: 100%; word-break: break-word; }
 .vitrine-texto:not([data-aberto]) .vitrine-o-que-e { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
 .vitrine-ler-tudo { align-self: flex-start; font-size: 13px; }
 .vitrine-quando .rotulo { margin-right: 4px; }
@@ -61,13 +62,14 @@
 .vitrine-fila { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
 .vitrine-fila li { display: inline-flex; align-items: center; gap: 6px; }
 .vitrine-fila code { font: 400 12px var(--mono); color: var(--tinta2); }
-.vitrine-abas { display: flex; gap: 14px; }
+.vitrine-abas { gap: 14px; }
 .vitrine-ancora { position: relative; display: inline-block; }
 .vitrine-lista-de-cards, .vitrine-lista-de-artes, .vitrine-vagas { list-style: none; margin: 0; padding: 0; width: 100%; }
 .vitrine-lista-de-cards { max-width: 340px; }
 .vitrine-variacao[data-largo] .vitrine-lista-de-cards { max-width: 720px; }
 .vitrine-vagas { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; }
-.vitrine-no-lugar { position: static; }
+.vitrine-caixinha-lugar { width: 100%; min-height: 56px; }
+.vitrine-caixinha-lugar .vitrine-no-lugar { position: relative; left: auto; right: auto; bottom: auto; translate: none; z-index: auto; margin: 0 auto; max-width: 100%; }
 
 /* os fundamentos */
 .vitrine-cores { margin-top: 14px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 18px 24px; }
@@ -94,3 +96,7 @@
   .vitrine-indice-grupo { padding: 4px 10px; border: 1px solid var(--regua); border-radius: 999px; font-size: 13px; }
   .vitrine-peca { padding: 14px 14px 16px; }
 }
+
+/* o balão que, no app, abre solto embaixo do botão (absoluto): na vitrine ele fica dentro do palco, na caixa da variação */
+.vitrine-palco .painel-compartilhar { position: relative; top: auto; right: auto; max-width: 100%; animation: none; }
+.vitrine-palco :is(h1, h2, h3) { max-width: 100%; overflow-wrap: anywhere; }

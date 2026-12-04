@@ -4,7 +4,7 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { ySyncPluginKey } from 'y-prosemirror';
 import { listarMarcas, marcaEm, marcarArte } from './extensoes';
-import { barraNoTexto, ehTipoDoTrecho, fichasDoTexto, nomeDoArquivo, palpiteDoTipo, tipoVizinho, type ComandoDaBarra, type FichaNoTexto, type TipoDoTrecho } from '../modelo/trecho';
+import { barraNoTexto, ehTipoDoTrecho, fichasDoTexto, nomeDoArquivo, palpiteDoTipo, palpitesDeArte, type PalpiteDeArte, tipoVizinho, type ComandoDaBarra, type FichaNoTexto, type TipoDoTrecho } from '../modelo/trecho';
 import { novoId } from '../modelo/tipos';
 
 /* Escrever na folha (#190, spec #186): o teclado e o texto do editor de escrita. É o mesmo documento da revisão (o
@@ -15,6 +15,8 @@ import { novoId } from '../modelo/tipos';
      .docx lerem a arte como leem a arte marcada no meio da frase;
    - Tab e Shift+Tab, que confirmam ou trocam o tipo; Ctrl+U, que marca a arte no selecionado ou no trecho todo; o
      Enter no fim do trecho, que abre um trecho novo sem tipo (o palpite);
+   - o palpite de arte (#464): o trecho com LOGO, ASSINA, CARTELA… ganha um tracejado que sugere sublinhar; o Tab dentro
+     dele (ou o balão) sublinha, e a recusa fica guardada no trecho;
    - as fichas de timecode, de arquivo e do corte da edição ("/edit/", #462), que o texto vira sozinho quando o cursor sai delas (só aparência: o texto fica
      como foi digitado).
 
@@ -167,7 +169,7 @@ export function aplicarComando(editor: Editor, comando: ComandoDaBarra, barra: B
 function enterNoFim(editor: Editor): boolean {
   const { selection } = editor.state;
   if (!selection.empty || selection.$from.parent.type.name !== 'paragraph' || selection.$from.parentOffset < selection.$from.parent.content.size) return false;
-  return editor.chain().splitBlock().updateAttributes('paragraph', { tipo: null, confirmado: null }).run();
+  return editor.chain().splitBlock().updateAttributes('paragraph', { tipo: null, confirmado: null, semPalpiteDeArte: null }).run();
 }
 
 /* ---------- o palpite e a arte do trecho ---------- */
@@ -200,9 +202,49 @@ function arrumar(state: EditorState): Transaction | null {
   return tr;
 }
 
+/* ---------- o palpite de arte (#464) ---------- */
+
+/** Os palpites de arte do trecho: nenhum no trecho do tipo arte, no que o redator recusou e onde já há arte sublinhada. */
+export function palpitesDoNo(no: PMNode): PalpiteDeArte[] {
+  if (no.type.name !== 'paragraph' || no.attrs.semPalpiteDeArte || tipoDoNo(no).tipo === 'arte') return [];
+  const arte = no.type.schema.marks.arte;
+  return palpitesDeArte(textoDoNo(no)).filter((p) => !no.rangeHasMark(p.ini, p.fim, arte));
+}
+
+/** O palpite de arte em `pos` (dentro dele ou nas pontas): onde está no documento e o trecho dele. */
+export function palpiteDeArteEm(state: EditorState, pos: number): (PalpiteDeArte & { de: number; ate: number; trecho: number }) | null {
+  const $p = state.doc.resolve(Math.min(Math.max(pos, 0), state.doc.content.size));
+  if ($p.parent.type.name !== 'paragraph') return null;
+  const trecho = $p.before($p.depth);
+  const p = palpitesDoNo($p.parent).find((x) => $p.parentOffset >= x.ini && $p.parentOffset <= x.fim);
+  return p ? { ...p, de: trecho + 1 + p.ini, ate: trecho + 1 + p.fim, trecho } : null;
+}
+
+/** Aceitar o palpite (o Tab dentro dele, ou o balão): o trecho é sublinhado como arte, como no Ctrl+U. */
+export function aceitarPalpiteDeArte(editor: Editor, pos?: number, programa = ''): boolean {
+  const { selection } = editor.state;
+  if (pos == null && !selection.empty) return false;
+  const p = palpiteDeArteEm(editor.state, pos ?? selection.from);
+  if (!p) return false;
+  editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, p.de, p.ate)));
+  marcarArte(editor, undefined, programa);
+  editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, Math.min(p.ate, editor.state.doc.content.size))));
+  return true;
+}
+
+/** Recusar o palpite do trecho em `pos`: some, e não volta naquele trecho (fica guardado nele). */
+export function recusarPalpiteDeArte(editor: Editor, pos: number): boolean {
+  const p = palpiteDeArteEm(editor.state, pos);
+  if (!p) return false;
+  const no = editor.state.doc.nodeAt(p.trecho)!;
+  editor.view.dispatch(editor.state.tr.setNodeMarkup(p.trecho, undefined, { ...no.attrs, semPalpiteDeArte: true }));
+  return true;
+}
+
 /* ---------- as fichas ---------- */
 
-/** As fichas do texto como decoração, menos a que o cursor (ou a seleção) toca: ela ainda está sendo digitada. */
+/** As fichas do texto como decoração, menos a que o cursor (ou a seleção) toca: ela ainda está sendo digitada. E o
+    tracejado do palpite de arte (#464). */
 function decorarFichas(state: EditorState): DecorationSet {
   const decos: Decoration[] = [];
   const { from, to } = state.selection;
@@ -221,6 +263,8 @@ function decorarFichas(state: EditorState): DecorationSet {
         if (ini > 0) decos.push(Decoration.inline(a, a + ini, { class: 'ficha-do-texto-pasta' }));
       }
     }
+    // o palpite de arte (#464): o tracejado que sugere sublinhar
+    for (const p of palpitesDoNo(no)) decos.push(Decoration.inline(pos + 1 + p.ini, pos + 1 + p.fim, { class: 'palpite-de-arte', title: 'Parece arte: clique ou Tab para sublinhar' }));
     return false;
   });
   return DecorationSet.create(state.doc, decos);
@@ -234,7 +278,8 @@ function tecla(editor: Editor, ponte: PonteDaEscrita, e: KeyboardEvent, programa
   const mod = e.ctrlKey || e.metaKey;
   if (e.key === 'Enter' && mod && !e.shiftKey && !e.altKey && ponte.enviar?.()) return true;
   if (e.key === 'Tab' && !mod && !e.altKey) {
-    if (!e.shiftKey && ponte.aceitarSugestao?.()) return true;
+    // #464: dentro do palpite de arte, o Tab sublinha
+    if (!e.shiftKey && (ponte.aceitarSugestao?.() || aceitarPalpiteDeArte(editor, undefined, programa))) return true;
     return confirmarOuTrocar(editor, e.shiftKey ? -1 : 1);
   }
   if (mod && !e.shiftKey && !e.altKey && e.code === 'KeyU') return arteNoSelecionadoOuNoTrecho(editor, programa);

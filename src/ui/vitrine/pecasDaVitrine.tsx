@@ -155,6 +155,16 @@ function ComValor<T>({ inicial, children }: { inicial: T; children: (v: T, mudar
   return <>{children(v, setV)}</>;
 }
 
+/** A caixinha do desfazer no próprio palco: no app ela é fixa no pé da tela, aqui fica dentro da caixa da variação. */
+function CaixinhaNoLugar() {
+  const [lugar, setLugar] = useState<HTMLDivElement | null>(null);
+  return (
+    <div ref={setLugar} className="vitrine-caixinha-lugar">
+      <CaixinhaDoDesfazer onde={lugar} className="vitrine-no-lugar" caixinha={{ id: 'vitrine', texto: 'O roteiro foi para o lixo.', desfazer: nada, fechar: nada, prazo: 24 * 3600 * 1000 }} />
+    </div>
+  );
+}
+
 function MenuNoClique() {
   const [onde, setOnde] = useState<{ x: number; y: number } | null>(null);
   return (
@@ -371,7 +381,7 @@ export const VITRINE: Record<string, NaVitrine> = {
     ],
   },
   'troca-riscada': { grupo: 'mao', variacoes: [v('no texto', () => <p>A arte <span className="troca-riscada">LETTERING</span> virou CARTÃO.</p>)] },
-  criarPalco: { grupo: 'mao', variacoes: [v('a FraseAMao', () => <FraseAMao texto="Nada por aqui hoje." />)] },
+  criarPalco: { grupo: 'mao', variacoes: [v('a FraseAMao', () => <FraseAMao texto="Nada por aqui hoje." className="espera-frase" />)] },
   TituloQueSeEscreve: { grupo: 'mao', variacoes: [v('as frases', () => <TituloQueSeEscreve frases={['Solte os roteiros aqui', 'Ou escolha os arquivos']} />, { largo: true })] },
 
   // ---------------------------------------------------------------- seletores
@@ -409,7 +419,7 @@ export const VITRINE: Record<string, NaVitrine> = {
       v('as abas', () => (
         <ComValor inicial="meus">
           {(a, m) => (
-            <div className="vitrine-abas" role="tablist">
+            <div className="abas-cad vitrine-abas" role="tablist">
               <AbaComRabisco nome="Meus" icone={<Icone nome="pessoa" tam={16} />} aba={{ ativa: a === 'meus', total: 3, abrir: () => m('meus') }} />
               <AbaComRabisco nome="Todos" icone={<Icone nome="pessoas" tam={16} />} aba={{ ativa: a === 'todos', total: 12, abrir: () => m('todos') }} />
             </div>
@@ -550,7 +560,7 @@ export const VITRINE: Record<string, NaVitrine> = {
   Vazio: { grupo: 'avisos', variacoes: [v('normal', () => <Vazio>Nada por aqui.</Vazio>), v('pequeno', () => <Vazio pequeno>Sem artes.</Vazio>)] },
   CaixinhaDoDesfazer: {
     grupo: 'avisos',
-    variacoes: [v('a caixinha', () => <CaixinhaDoDesfazer className="vitrine-no-lugar" caixinha={{ id: 'vitrine', texto: 'O roteiro foi para o lixo.', desfazer: nada, fechar: nada, prazo: 24 * 3600 * 1000 }} />, { largo: true })],
+    variacoes: [v('a caixinha', () => <CaixinhaNoLugar />, { largo: true })],
   },
   ConviteDeArrastar: { grupo: 'avisos', variacoes: [v('o convite', () => <ConviteDeArrastar frases={['Solte os roteiros aqui']} extra={<span className="suave">.docx, .rtf ou .pdf</span>} />, { largo: true, inerte: true })] },
   ConviteCompacto: { grupo: 'avisos', variacoes: [v('compacto', () => <ConviteCompacto titulo="Anexar arquivos" rotulo="Anexos" escolher={nada} />, { largo: true, inerte: true })] },
