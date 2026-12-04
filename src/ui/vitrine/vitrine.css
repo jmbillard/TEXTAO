@@ -100,3 +100,7 @@
 /* o balão que, no app, abre solto embaixo do botão (absoluto): na vitrine ele fica dentro do palco, na caixa da variação */
 .vitrine-palco .painel-compartilhar { position: relative; top: auto; right: auto; max-width: 100%; animation: none; }
 .vitrine-palco :is(h1, h2, h3) { max-width: 100%; overflow-wrap: anywhere; }
+
+/* o convite compacto (`container: compacto / inline-size`) não tem largura de conteúdo: solto no palco, que é flex, ele
+   encolhe a zero e o título quebra uma letra por linha. No app ele ocupa a coluna da faixa da Fila: aqui, a largura do palco */
+.vitrine-palco .convite-compacto { width: 100%; }
