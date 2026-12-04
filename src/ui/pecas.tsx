@@ -5,7 +5,7 @@ import type { EstadoDoRedator } from '../modelo/redator';
 import { IconeDoSeletor } from './IconeDoSeletor';
 import { atracoesDaKeyEmConflito, claquetePadrao, seloCurto, programasConhecidos, semAcento } from '../modelo/vocabularios';
 import { pracasRegistradas, siglasDasPracas } from '../modelo/pracas';
-import { atalho, dataCurtaComDia, dataPorExtenso, ehMac, semMovimento, textoDaExibicao } from './util';
+import { atalho, dataCurtaComDia, dataPorExtenso, ehMac, textoDaExibicao } from './util';
 import { Icone } from './icones';
 import { RABISCO } from './cena';
 import { useEstiloVisual } from './EstiloVisual';
@@ -47,15 +47,12 @@ const TRACO_RETO = 'M2 7 H98';
  * 8-bit e no Cyberpunk (a cor e o brilho de cada um no CSS do estilo). A forma vai em `data-risco`. Quem usa dá a classe
  * (a medida e o lugar ficam no CSS de quem usa).
  */
-/** O desenho do risco de cada forma (a mesma do `Rabisco`), no quadro 100 × 14; `SugestoesEmBotoes` o estica sob cada opção. */
-const desenhoDoRisco = (forma: ReturnType<typeof riscoDoEstilo>) => (forma === 'reto' ? TRACO_RETO : RABISCO);
-
 export function Rabisco({ className = 'sub' }: { className?: string }) {
   const forma = riscoDoEstilo(useEstiloVisual());
   if (forma === 'nenhum') return null;
   return (
     <svg className={forma === 'reto' ? `${className} rabisco-reto` : className} data-risco={forma} viewBox="0 0 100 14" preserveAspectRatio="none" aria-hidden="true">
-      <path pathLength={1} d={desenhoDoRisco(forma)} />
+      <path pathLength={1} d={forma === 'reto' ? TRACO_RETO : RABISCO} />
     </svg>
   );
 }
@@ -695,112 +692,29 @@ export interface FichaRecolhivel {
   mudar: (aberta: boolean) => void;
 }
 
-/** O risco desenhado sob uma opção (px): o desenho do `Rabisco` esticado até a largura dela (quadro 100 × 14 → w × 8). */
-function riscoSobOpcao(d: string, x: number, y: number, w: number): string {
-  return d.replace(/(-?\d+(?:\.\d+)?)[ ,]+(-?\d+(?:\.\d+)?)/g, (_, px: string, py: string) => `${(x - 2 + (Number(px) * (w + 2)) / 100).toFixed(1)} ${(y + (Number(py) * 8) / 14).toFixed(1)}`);
-}
-
-/** O atraso da ponta de trás e a duração de cada ponta, na troca do risco das sugestões (#470). */
-const ATRASO_DO_RISCO = 75;
-const DURACAO_DO_RISCO = 320;
-const suave = (t: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3);
-
 /** As sugestões como botões, com o "?" ("TERRA?", "26/12?"): a pergunta pequena (opcional) e um botão por opção; um
-    toque escolhe. A peça da pergunta da key em conflito (#220) e das leituras da data a confirmar (#346). #469/#470: um
-    traço só (o `Rabisco`, na forma do estilo) atravessa a fileira, com um trecho por opção, e o que anima é o trecho
-    visível dele, como um trim path (`stroke-dasharray` e `stroke-dashoffset`): ao ir da opção A para a B, a ponta do
-    lado de B estica primeiro e a outra sai de A com um atraso leve; nada se move nem se escala. O alvo é a opção do hover
-    ou do foco, ou a `escolhida`; sem alvo, o risco some. Na primeira vez, se desenha da esquerda para a direita; com o
-    movimento reduzido, a troca é direta. */
+    toque escolhe. A peça da pergunta da key em conflito (#220) e das leituras da data a confirmar (#346). #469: um
+    traço só (o `Rabisco`, na forma do estilo) desliza até a opção do hover ou do foco, na largura dela, e fica na
+    `escolhida`; sem nenhuma, some. Com o movimento reduzido, ele pula direto. */
 export function SugestoesEmBotoes({ rotulo, pergunta, opcoes, escolher, escolhida, className = '' }: { rotulo: string; pergunta?: string; opcoes: readonly { valor: string; nome: string; dica?: string }[]; escolher: (valor: string) => void; escolhida?: string; className?: string }) {
   const [hover, setHover] = useState<string | null>(null);
   const [foco, setFoco] = useState<string | null>(null);
   const caixa = useRef<HTMLSpanElement>(null);
-  const caminhos = useRef<(SVGPathElement | null)[]>([]);
-  // o risco medido: o `d` com um trecho por opção, e onde cada trecho começa e acaba no comprimento do caminho
-  const [medido, setMedido] = useState<{ ds: { valor: string; d: string; ini: number; len: number }[]; trechos: Record<string, [number, number]>; total: number; w: number; h: number } | null>(null);
-  const trimAtual = useRef<[number, number] | null>(null);
-  const alvoAntes = useRef<string | null>(null);
-  const forma = riscoDoEstilo(useEstiloVisual());
+  const [traco, setTraco] = useState<{ x: number; y: number; w: number } | null>(null);
   const alvo = hover ?? foco ?? escolhida ?? null;
   useLayoutEffect(() => {
     const c = caixa.current;
-    if (!c || forma === 'nenhum') return;
+    if (!c || alvo === null) return;
     const medir = () => {
-      const bs = [...c.querySelectorAll<HTMLElement>('.ligar-sug')];
-      if (!bs.length) return;
-      const desenho = desenhoDoRisco(forma).replace('H98', 'L98 7'); // só pares x y, para esticar
-      const trechos: Record<string, [number, number]> = {};
-      const ds: { valor: string; d: string; ini: number; len: number }[] = [];
-      let ate = 0;
-      for (const b of bs) {
-        const sub = riscoSobOpcao(desenho, b.offsetLeft, b.offsetTop + b.offsetHeight, b.offsetWidth);
-        let len = b.offsetWidth * 1.1;
-        try {
-          const t = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-          t.setAttribute('d', sub);
-          len = t.getTotalLength();
-        } catch {
-          /* sem medida (ambiente sem SVG de verdade): a largura da opção basta */
-        }
-        trechos[b.dataset.valor ?? ''] = [ate, ate + len];
-        ds.push({ valor: b.dataset.valor ?? '', d: sub, ini: ate, len });
-        ate += len;
-      }
-      const chave = ds.map((x) => x.d).join('');
-      setMedido((m) => (m && m.ds.map((x) => x.d).join('') === chave && m.w === c.offsetWidth && m.h === c.offsetHeight ? m : { ds, trechos, total: ate, w: c.offsetWidth, h: c.offsetHeight }));
+      const b = [...c.querySelectorAll<HTMLElement>('.ligar-sug')].find((x) => x.dataset.valor === alvo);
+      if (b) setTraco({ x: b.offsetLeft, y: b.offsetTop + b.offsetHeight, w: b.offsetWidth });
     };
     medir();
     if (typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(medir);
     ro.observe(c);
     return () => ro.disconnect();
-  }, [opcoes, forma]);
-  // o trim: o trecho visível [início, fim] do caminho todo vai do da opção de antes ao da opção do alvo. O caminho todo é
-  // um trecho por opção (o traço recomeça a cada trecho), então cada um mostra a parte do trim que cai nele
-  useLayoutEffect(() => {
-    if (!medido || alvo === null || !medido.trechos[alvo]) return;
-    const ps = caminhos.current;
-    const [s1, e1] = medido.trechos[alvo];
-    const grande = medido.total * 2 + 10;
-    // a parte do trim [s, e] que cai no trecho `t`: o dash e o deslocamento, ou escondido
-    const parte = (t: { ini: number; len: number }, s: number, e: number) => {
-      const a = Math.max(s - t.ini, 0);
-      const f = Math.min(e - t.ini, t.len);
-      return f - a > 0.5 ? { visibility: 'visible', strokeDasharray: `${f - a} ${grande}`, strokeDashoffset: String(-a) } : { visibility: 'hidden', strokeDasharray: `0 ${grande}`, strokeDashoffset: '0' };
-    };
-    const mostrar = (s: number, e: number) =>
-      medido.ds.forEach((t, i) => {
-        const p = ps[i];
-        if (p) Object.assign(p.style, parte(t, s, e));
-      });
-    const antes = trimAtual.current;
-    const mudouODestino = alvoAntes.current !== alvo;
-    trimAtual.current = [s1, e1];
-    alvoAntes.current = alvo;
-    ps.forEach((p) => p?.getAnimations?.().forEach((a) => a.cancel()));
-    mostrar(s1, e1);
-    const p0 = ps[0];
-    if (semMovimento() || !p0 || typeof p0.animate !== 'function' || (antes && !mudouODestino)) return;
-    // a primeira vez desenha da esquerda para a direita, a partir do começo da opção
-    const [s0, e0] = antes ?? [s1, s1];
-    const paraDireita = e1 >= e0;
-    const total = DURACAO_DO_RISCO + ATRASO_DO_RISCO;
-    const pontas: [number, number][] = [];
-    for (let i = 0; i <= 16; i++) {
-      const t = (i / 16) * total;
-      // a ponta da frente corre logo; a de trás sai depois do atraso leve
-      const tf = suave(t / DURACAO_DO_RISCO);
-      const tt = suave((t - ATRASO_DO_RISCO) / DURACAO_DO_RISCO);
-      pontas.push([s0 + (s1 - s0) * (paraDireita ? tt : tf), e0 + (e1 - e0) * (paraDireita ? tf : tt)]);
-    }
-    medido.ds.forEach((t, k) => {
-      const p = ps[k];
-      if (!p || typeof p.animate !== 'function') return;
-      const quadros: Keyframe[] = pontas.map(([s, e], i) => ({ ...parte(t, s, e), offset: i / 16, easing: 'linear' }));
-      p.animate(quadros, { duration: total, fill: 'none' });
-    });
-  }, [alvo, medido]);
+  }, [alvo, opcoes]);
   if (!opcoes.length) return null;
   return (
     <span ref={caixa} className={`sugestoes-em-botoes ${className}`.trim()} role="group" aria-label={rotulo}>
@@ -822,12 +736,10 @@ export function SugestoesEmBotoes({ rotulo, pergunta, opcoes, escolher, escolhid
           {o.nome}?
         </button>
       ))}
-      {medido && forma !== 'nenhum' && (
-        <svg className={`sug-traco sub${forma === 'reto' ? ' rabisco-reto' : ''}`} data-risco={forma} data-a-vista={alvo !== null || undefined} width={medido.w} height={medido.h} aria-hidden="true">
-          {medido.ds.map((t, i) => (
-            <path key={t.valor} ref={(el) => { caminhos.current[i] = el; }} data-valor={t.valor} d={t.d} />
-          ))}
-        </svg>
+      {traco && (
+        <span className="sug-traco" data-a-vista={alvo !== null || undefined} aria-hidden="true" style={{ width: traco.w, transform: `translate(${traco.x}px, ${traco.y}px)` }}>
+          <Rabisco className="sub" />
+        </span>
       )}
     </span>
   );

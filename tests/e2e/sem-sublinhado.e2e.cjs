@@ -5,7 +5,7 @@
 // o "Ler tudo" aberto) e as telas principais, e confere com o `sublinhadosParados` (`coerencia.cjs`). Os sublinhados com
 // significado (o trecho de arte, o texto do roteiro…) estão na lista de exceções, `EXCECOES_DO_SUBLINHADO`. Confere
 // também que o "Ler tudo e quando usar" ganha o sublinhado no hover e no foco, e que o foco mostra o contorno. E as
-// sugestões ("SP? RJ?"): nenhuma opção com o próprio sublinhado; um traço só (a troca dele é o e2e:sugestoes-risco).
+// sugestões ("SP? RJ?"): nenhuma opção com o próprio sublinhado; um traço só, que vai até a do hover, na largura dela.
 //
 // Nomes e e-mails fictícios. Precisa do Playwright com o Chromium: NODE_PATH=$(npm root -g) npm run e2e:sem-sublinhado
 const assert = require('node:assert/strict');
@@ -49,21 +49,26 @@ try {
       assert.ok(await ler.evaluate((e) => e.matches(':focus-visible')), 'o foco do teclado');
       assert.equal(await decoracao(), 'underline', 'o foco do teclado sublinha');
       assert.notEqual(await ler.evaluate((e) => getComputedStyle(e).outlineStyle), 'none', 'o foco fica à vista');
-      // as sugestões: um traço só, sem sublinhado em nenhuma opção; o risco se anima por trim (e2e:sugestoes-risco, #470)
+      // as sugestões: um traço só, que desliza até a opção do hover e fica na largura dela
       const sug = p.locator('#peca-SugestoesEmBotoes .sugestoes-em-botoes').first();
       await sug.scrollIntoViewIfNeeded();
       const traco = async () => sug.evaluate((g) => {
         const t = g.querySelector('.sug-traco');
-        return { n: g.querySelectorAll('.sug-traco').length, vista: t ? getComputedStyle(t).opacity : null, depois: [...g.querySelectorAll('.ligar-sug')].map((b) => getComputedStyle(b, '::after').content) };
+        return { n: g.querySelectorAll('.sug-traco').length, vista: t ? getComputedStyle(t).opacity : null, x: t?.getBoundingClientRect().left, w: t?.getBoundingClientRect().width, depois: [...g.querySelectorAll('.ligar-sug')].map((b) => getComputedStyle(b, '::after').content) };
       });
-      await sug.locator('.ligar-sug').nth(0).hover();
-      await p.waitForTimeout(500);
+      const opcoes = sug.locator('.ligar-sug');
+      await p.addStyleTag({ content: '.sug-traco{transition:none!important}' });
+      await opcoes.nth(0).hover();
       const emSP = await traco();
+      await opcoes.nth(1).hover();
+      const emRJ = await traco();
+      const [bSP, bRJ] = [await opcoes.nth(0).boundingBox(), await opcoes.nth(1).boundingBox()];
       assert.equal(emSP.n, 1, 'um traço só');
       assert.ok(emSP.depois.every((c) => c === 'none' || c === 'normal'), 'nenhuma opção com o próprio sublinhado');
       assert.equal(emSP.vista, '1', 'o traço à vista no hover');
+      assert.ok(Math.abs(emSP.x - bSP.x) < 1 && Math.abs(emSP.w - bSP.width) < 1, `o traço sob o SP, na largura dele (${JSON.stringify(emSP)})`);
+      assert.ok(Math.abs(emRJ.x - bRJ.x) < 1 && Math.abs(emRJ.w - bRJ.width) < 1, `o traço sob o RJ, na largura dele (${JSON.stringify(emRJ)})`);
       await p.mouse.move(0, 0);
-      await p.waitForTimeout(500);
       assert.equal((await traco()).vista, '0', 'sem hover, foco nem escolhida, o traço some');
       assert.deepEqual(erros, [], 'a vitrine sem erro na página');
       await ctx.close();

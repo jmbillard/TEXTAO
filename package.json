@@ -53,7 +53,6 @@
     "e2e:textura": "node tests/e2e/textura-do-papel.e2e.cjs",
     "e2e:temas": "node tests/e2e/temas.cjs",
     "e2e:vitrine-fiel": "node tests/e2e/vitrine-fiel.e2e.cjs",
-    "e2e:sugestoes-risco": "node tests/e2e/sugestoes-risco.e2e.cjs",
     "e2e:sem-sublinhado": "node tests/e2e/sem-sublinhado.e2e.cjs",
     "e2e:raio-e-risco": "node tests/e2e/raio-e-risco.e2e.cjs",
     "e2e:roteiro-pela-pauta": "node tests/e2e/roteiro-pela-pauta.e2e.cjs",

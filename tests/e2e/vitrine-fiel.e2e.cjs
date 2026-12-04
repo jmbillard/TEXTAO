@@ -10,6 +10,8 @@
 // (d) nenhum elemento de nenhuma peça passa da caixa do cartão (nada vaza) e a página não rola para o lado;
 // (f) nenhum texto colapsa numa coluna fina (uma ou duas letras por linha, como o título do convite compacto quando
 //     a largura da peça some): texto de 8 letras ou mais em 4 linhas ou mais e com mais de uma linha a cada 3 letras;
+// (g) nenhuma palavra curta (3 a 8 letras) quebra no meio dentro de uma peça: "QUI" e "hoje" uma letra por linha é o
+//     cabeçalho do dia sem largura, não texto que quebra;
 // (e) a caixinha do desfazer fica dentro da caixa da variação, à vista (não metade fora da tela).
 //
 // Nomes e e-mails fictícios. Precisa do Playwright com o Chromium: NODE_PATH=$(npm root -g) npm run e2e:vitrine-fiel
@@ -77,8 +79,32 @@ const medir = (p) =>
         if (linhas >= 4 && linhas > txt.length / 3) colapsos.push(`${peca.id} "${txt.slice(0, 24)}" em ${linhas} linhas`);
       }
     }
+    const quebradas = [];
+    for (const palco of document.querySelectorAll('.vitrine-palco')) {
+      const w = document.createTreeWalker(palco, NodeFilter.SHOW_TEXT);
+      let t;
+      while ((t = w.nextNode())) {
+        const el = t.parentElement;
+        if (el.closest('svg')) continue;
+        const cs = getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+        const txt = t.textContent;
+        const letra = /[\p{L}\p{N}]/u;
+        for (const m of txt.matchAll(/[\p{L}\p{N}]{3,8}/gu)) {
+          if (letra.test(txt[m.index - 1] ?? '') || letra.test(txt[m.index + m[0].length] ?? '')) continue;
+          const r = document.createRange();
+          r.setStart(t, m.index);
+          r.setEnd(t, m.index + m[0].length);
+          if (new Set([...r.getClientRects()].map((q) => Math.round(q.top))).size > 1) {
+            quebradas.push(`${palco.closest('.vitrine-peca').id} "${m[0]}"`);
+            break;
+          }
+        }
+      }
+    }
     return {
       colapsos,
+      quebradas,
       ultra: tok('--ultra'),
       tinta: tok('--tinta'),
       papel: tok('--papel'),
@@ -123,6 +149,7 @@ const medir = (p) =>
         assert.equal(m.mudouFundo, m.novoFundo, `a "mudou" é a mesma etiqueta (${onde})`);
         assert.ok(m.caixaDentro, `a caixinha do desfazer dentro da caixa da variação (${onde})`);
         assert.deepEqual(m.colapsos, [], `nenhum texto colapsado numa coluna fina (${onde})`);
+        assert.deepEqual(m.quebradas, [], `nenhuma palavra curta quebrada no meio (${onde})`);
         assert.deepEqual(m.vazam, [], `nada passa da caixa do cartão (${onde})`);
         assert.equal(m.rolaLado, false, `a página não rola para o lado (${onde})`);
         assert.deepEqual(erros, [], `sem erro na página (${onde})`);

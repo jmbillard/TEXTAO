@@ -13,9 +13,9 @@
 .cu-conversa-n { font-variant-numeric: tabular-nums; }
 .cu-conversa-n:last-child { margin-inline-end: var(--folga-do-icone); }
 /* a etiqueta dos novos: tinta cheia (não se parece com a bolinha de estado). #469: o retângulo simples, o mesmo raio
-   quase reto das etiquetas pequenas (--raio-etiqueta, #470) nos quatro cantos, sem a ponta de balão */
+   pequeno de etiqueta nos quatro cantos (o do prod-marcador), sem a ponta de balão */
 .cu-conversa-novos {
-  display: inline-block; padding: 2px 7px; border-radius: var(--raio-etiqueta); background: var(--tinta); color: var(--papel);
+  display: inline-block; padding: 2px 7px; border-radius: 6px; background: var(--tinta); color: var(--papel);
   font: 600 11px/1.3 var(--sans); letter-spacing: 0; text-transform: none; white-space: nowrap;
 }
 
