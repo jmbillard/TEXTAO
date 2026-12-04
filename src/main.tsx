@@ -14,6 +14,8 @@ import '@fontsource/chakra-petch/latin-600.css';
 import '@fontsource/chakra-petch/latin-700.css';
 import './estilos.css';
 import './estilosVisuais.css';
+// #477: o CSS das peças e das telas, na ordem da cascata (o pacote de estilos é um só, mesmo com as telas sob demanda)
+import './estilosNaOrdem';
 import { App } from './App';
 import { ligarTexturaDoPapel } from './ui/TexturaDoPapel';
 import { ligarEstiloVisual } from './ui/EstiloVisual';
