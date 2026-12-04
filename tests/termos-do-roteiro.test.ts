@@ -1,20 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import JSZip from 'jszip';
 import { interpretar, lerArquivo } from '../src/importar';
 import { comecoDaImportacao, tituloDaImportacao, tituloDoArquivo } from '../src/importar/paraEscrever';
 import { analisarSonoras } from '../src/modelo/sonora';
 import { fichasDoTexto, nomeDoArquivo, palpiteDoTipo, textoDoTrecho, tipoDoTrecho } from '../src/modelo/trecho';
 import type { NoJSON } from '../src/modelo/tipos';
+import { docxEmDuasColunas, par } from './docxFicticio';
 
 /* #461: os termos que um roteiro de novela (prólogo, .docx em duas colunas ILUSTRA | TEXTO) traz e que a importação e o
    editor precisam reconhecer. O .docx é FICTÍCIO, no mesmo formato do real: nomes, telefone, e-mail e caminhos
    inventados (o repositório é público). */
-
-type R = { t: string; u?: boolean; b?: boolean; hl?: string };
-const run = ({ t, u, b, hl }: R) =>
-  `<w:r><w:rPr>${b ? '<w:b/>' : ''}${u ? '<w:u w:val="single"/>' : ''}${hl ? `<w:highlight w:val="${hl}"/>` : ''}</w:rPr><w:t xml:space="preserve">${t.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</w:t></w:r>`;
-const par = (...runs: (string | R)[]) => `<w:p>${runs.map((r) => run(typeof r === 'string' ? { t: r } : r)).join('')}</w:p>`;
-const celula = (...pars: string[]) => `<w:tc>${pars.join('')}</w:tc>`;
 
 const ESQUERDA = [
   par('LOC: FULANO'),
@@ -45,12 +39,7 @@ const DIREITA = [
   par({ t: 'FIQUE AGORA COM O CAPÍTULO DE HOJE', u: true, b: true }),
 ];
 
-async function docxFicticio(): Promise<Uint8Array> {
-  const zip = new JSZip();
-  const corpo = `<w:tbl><w:tr>${celula(par('ILUSTRA'))}${celula(par('TEXTO'))}</w:tr><w:tr>${celula(...ESQUERDA)}${celula(...DIREITA)}</w:tr></w:tbl>`;
-  zip.file('word/document.xml', `<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${corpo}</w:body></w:document>`);
-  return zip.generateAsync({ type: 'uint8array' });
-}
+const docxFicticio = () => docxEmDuasColunas(ESQUERDA, DIREITA);
 
 const NOME = 'NovelaPrologo11_4.docx';
 const importar = async () => interpretar(await lerArquivo(await docxFicticio(), NOME), { hoje: '2026-12-04' });

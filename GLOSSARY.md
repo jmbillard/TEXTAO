@@ -212,7 +212,7 @@ houver, o de saída e a observação (`BL 01 - 00:08:23:18 - 00:08:29:20`, `BL 0
 na ordem do texto, cada timecode com o copiar e o clique que leva à linha. Não é a tabela das sonoras da revisão.
 _Evitar_: corte, take, minutagem
 
-**Ficha do texto** (timecode e arquivo na rede):
+**Ficha do texto** (timecode, arquivo na rede e corte da edição):
 O timecode ou o arquivo na rede que o texto do Roteiro vira sozinho, na folha de escrita e no roteiro que chega de fora
 (só aparência: o texto fica como foi escrito; o clique abre o balão com o copiar). **Timecode**: `00:12:41:08`,
 `00:12`, "aos 1'20''"; com ponto só quando o contexto diz que é o ponto no material (#461): a **avulsa** com o ponto
@@ -224,6 +224,16 @@ o nome, sem as pastas. O nome que o MC grava, com espaço antes do sublinhado (`
 programa, o código e a versão), é um nome só quando está em caixa alta e começa a linha ou vem depois dos dois-pontos;
 no meio da frase, o espaço separa as palavras.
 _Evitar_: chip, link
+
+**Corte da edição** (`/edit/`):
+A marca `/edit/` no meio da sonora: ali a edição corta para outro trecho do material (#462). Vira a ficha do corte (a
+tesoura, na cor da edição), no texto escrito no app e no roteiro que chega de fora. O que vem depois é outro pedaço:
+mais fala (`… a horta... /edit/ e quem cuida dela…`) ou o ponto seguinte com a imagem (`/edit/ 03.59 Fulana e Beltrana
+se olham`). O ponto logo depois do corte vira a ficha de timecode e leva, no balão, a origem da sonora (o capítulo e o
+bloco: "(Cap.77/bl03) 03.59"). A **indicação da imagem** (o que vem depois da última frase com "+", como
+`Palmas + Carão Sicrana` ou `+ Abraço`, e a descrição depois do ponto do corte) fica separada da fala: não é fala, não
+conta no tempo da sonora nem como locução. O `/edit/` também sai da fala.
+_Evitar_: barra, corte (sozinho, que é o da arte), take
 
 **Avulsa** (no roteiro de novela):
 Um dos arquivos do material que o roteiro lista, numerado (`Av1`, `Av2`), com o ponto onde a cena está

@@ -15,7 +15,7 @@ import { novoId } from '../modelo/tipos';
      .docx lerem a arte como leem a arte marcada no meio da frase;
    - Tab e Shift+Tab, que confirmam ou trocam o tipo; Ctrl+U, que marca a arte no selecionado ou no trecho todo; o
      Enter no fim do trecho, que abre um trecho novo sem tipo (o palpite);
-   - as fichas de timecode e de arquivo, que o texto vira sozinho quando o cursor sai delas (só aparência: o texto fica
+   - as fichas de timecode, de arquivo e do corte da edição ("/edit/", #462), que o texto vira sozinho quando o cursor sai delas (só aparência: o texto fica
      como foi digitado).
 
    O que é tela (a margem, o menu do "/", os balões) fica em `ui/EscritaNaFolha.tsx`, e fala com a extensão pela
@@ -212,7 +212,7 @@ function decorarFichas(state: EditorState): DecorationSet {
       const a = pos + 1 + f.ini;
       const b = pos + 1 + f.fim;
       if (from <= b && to >= a) continue;
-      const attrs = { class: `ficha-do-texto ficha-do-texto-${f.tipo}`, 'data-ficha': f.texto, 'data-tipo-ficha': f.tipo };
+      const attrs = { class: `ficha-do-texto ficha-do-texto-${f.tipo}`, 'data-ficha': f.completo ?? f.texto, 'data-tipo-ficha': f.tipo };
       decos.push(Decoration.inline(a, b, attrs));
       // no arquivo, a ficha mostra o nome; as pastas ficam guardadas no texto (e aparecem no balão e ao editar)
       if (f.tipo === 'arquivo') {

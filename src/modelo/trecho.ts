@@ -207,12 +207,16 @@ export function gradeDasColunas(tipos: readonly TipoDoTrecho[]): { lugares: Luga
   return { lugares, vazios };
 }
 
-/** Um timecode ou um arquivo da rede achado no texto, que vira ficha: [ini, fim) no texto. */
+/** Um timecode, um arquivo da rede ou o corte da edição ("/edit/", #462) achado no texto, que vira ficha: [ini, fim)
+    no texto. */
 export interface FichaNoTexto {
-  tipo: 'timecode' | 'arquivo';
+  tipo: 'timecode' | 'arquivo' | 'corte';
   ini: number;
   fim: number;
   texto: string;
+  /** O que o balão mostra e copia quando é mais do que o texto: o ponto depois do corte com a origem da sonora
+      ("(Cap.77/bl03) 03.59"). */
+  completo?: string;
 }
 
 /** 00:12:41:08 (com quadros), 00:12:41 e 00:12, sem ser pedaço de outro número. */
@@ -228,6 +232,10 @@ const TC_AVULSA = String.raw`(?:\bAv\.?\s*\d+\s+(?:no\s+)?)?\bTC\s*:?\s*${TC_COM
 const RE_TC_AVULSA = new RegExp(TC_AVULSA, 'giu');
 const RE_TC_AVULSA_INTEIRO = new RegExp(`^${TC_AVULSA}$`, 'iu');
 /** "(Cap.77/bl03) 13.35": a origem entre parênteses (o capítulo, o bloco, o PGM, o episódio) e o ponto (#461). */
+/** O corte da edição no meio da sonora (#462): o que vem depois é outro trecho do material. */
+const RE_CORTE = /\/edit\//giu;
+/** O ponto logo depois do corte ("/edit/ 03.59 …"): a ficha é só o ponto, com a origem da sonora no balão. */
+const RE_TC_DEPOIS_DO_CORTE = new RegExp(String.raw`\/edit\/\s*(${TC_COM_PONTO})(?=\s|$)`, 'giu');
 const RE_TC_COM_ORIGEM = new RegExp(String.raw`\((?=[^()]*\b(?:cap|bl|bloco|pgm|ep)\.?\s*\d)[^()\n]{2,60}\)\s*${TC_COM_PONTO}`, 'giu');
 
 /** O caminho na rede: \\servidor\pasta, /Volumes/…, smb:// ou afp://, até o espaço. */
@@ -255,6 +263,15 @@ const achar = (texto: string, re: RegExp, tipo: FichaNoTexto['tipo'], grupo = 0)
     return { tipo, ini, fim: ini + achado.length, texto: achado };
   });
 
+/** O ponto depois de cada corte, com a origem (o capítulo e o bloco) do último timecode com origem antes dele. */
+function pontosDepoisDoCorte(texto: string): FichaNoTexto[] {
+  const origens = [...texto.matchAll(RE_TC_COM_ORIGEM)].map((m) => ({ ini: m.index, origem: /^\([^()]*\)/.exec(m[0])![0] }));
+  return achar(texto, RE_TC_DEPOIS_DO_CORTE, 'timecode', 1).map((f) => {
+    const origem = origens.filter((o) => o.ini < f.ini).pop()?.origem;
+    return origem ? { ...f, completo: `${origem} ${f.texto}` } : f;
+  });
+}
+
 /** Os timecodes e os arquivos da rede do texto, na ordem, sem se sobrepor: o timecode dentro de um caminho é do caminho. */
 export function fichasDoTexto(texto: string): FichaNoTexto[] {
   const candidatas = [
@@ -263,6 +280,8 @@ export function fichasDoTexto(texto: string): FichaNoTexto[] {
     ...achar(texto, RE_ARQUIVO_COM_ESPACO, 'arquivo'),
     ...achar(texto, RE_ARQUIVO, 'arquivo'),
     ...achar(texto, RE_TC_COM_ORIGEM, 'timecode'),
+    ...achar(texto, RE_CORTE, 'corte'),
+    ...pontosDepoisDoCorte(texto),
     ...achar(texto, RE_TC_AVULSA, 'timecode'),
     ...achar(texto, RE_TIMECODE, 'timecode'),
     ...achar(texto, RE_AOS, 'timecode', 1),
@@ -427,7 +446,12 @@ export function contagemDoTexto(doc: NoJSON): { palavras: number; locucao: numbe
     if (tipo === 'locucao') {
       locucao += n;
       seg += n / RITMO.locucao;
-    } else if (tipo === 'sonora') seg += contarPalavras(texto.replace(/^[^:\n]{1,60}:\s*/u, '')) / RITMO.sonora;
+    } else if (tipo === 'sonora') {
+      // só a fala conta: a indicação da imagem e o corte da edição não são ouvidos (#462); sem a leitura, o que vem
+      // depois dos dois-pontos
+      const lidas = analisarSonoras(textoDoTrecho(p));
+      seg += (lidas.length ? lidas.reduce((n, s) => n + contarPalavras(s.fala), 0) : contarPalavras(texto.replace(/^[^:\n]{1,60}:\s*/u, ''))) / RITMO.sonora;
+    }
   }
   return { palavras, locucao, segundos: Math.round(seg) };
 }

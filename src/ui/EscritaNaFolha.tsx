@@ -385,6 +385,15 @@ function BalaoDaFicha({ ficha, x, y }: { ficha: { tipo: FichaNoTexto['tipo']; te
   }, [copiado]);
   const copiar = () => copiarTexto(ficha.texto).then(() => setCopiado('sim'), () => setCopiado('nao'));
   const arquivo = ficha.tipo === 'arquivo';
+  // o corte da edição (#462) só explica: não há o que copiar
+  if (ficha.tipo === 'corte')
+    return (
+      <div className="popover balao-da-ficha" role="dialog" aria-label="Corte da edição" style={{ left: x, top: y }} data-ficha={ficha.tipo}>
+        <span className="rotulo">Corte da edição</span>
+        <h3>{ficha.texto}</h3>
+        <span className="suave">Aqui a edição corta para outro trecho do material; o que vem depois do ponto é a imagem.</span>
+      </div>
+    );
   return (
     <div className="popover balao-da-ficha" role="dialog" aria-label={arquivo ? 'Arquivo na rede' : 'Timecode'} style={{ left: x, top: y }} data-ficha={ficha.tipo}>
       <span className="rotulo">{arquivo ? 'Arquivo na rede' : 'Timecode'}</span>

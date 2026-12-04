@@ -52,6 +52,10 @@ const RE_B = new RegExp(String.raw`\(([^()]{2,90})\)\s*(${TC})\s+`, 'y');
 const RE_C = new RegExp(String.raw`(${TC})\s*[–—-]\s+`, 'y');
 /** 00:01:36:16 MARIA LUZ: … */
 const RE_D = new RegExp(String.raw`(${TC3})\s+(?=\p{L})`, 'uy');
+/** Depois do corte da edição ("/edit/ 03.59 Fulana e Beltrana se olham", #462): o ponto seguinte, sem traço. */
+const RE_DEPOIS_DO_CORTE = new RegExp(String.raw`(${TC})\s+`, 'y');
+/** O corte da edição no meio da sonora: não é fala. */
+const RE_CORTE = /\s*\/edit\/\s*/gi;
 /** Origem livre + timecode (+ //saída) + traço:  "BL1 … CUT09 00:03:30//00:03:38 – "  ou  "EP.1 - 00.03.19 – " */
 const RE_E = new RegExp(String.raw`([^:\n]{2,80}?)\s*(?:[-–—]\s*)?(?:IN\s+)?(${TC2})(?:\s*\/\/\s*(${TC2}))?\s*(?:[–—-]\s+|\s+(?=\p{Lu}))`, 'uy');
 /** VT 3/4 03:07 Pesquisador: …   VT3e4 Homem on: … */
@@ -62,7 +66,7 @@ const RE_NOME = /((?:\p{Lu}\p{Ll}[\p{L}'’.]*)(?:\s+(?:(?:p\/|e|de|da|do|dos|da
 const RE_NOME_LIVRE = /(\p{Lu}[\p{L}'’.]*(?:\s+(?:p\/\s*)?[\p{L}'’.]+){0,5})\s*:\s*(?=\S)/uy;
 export const NAO_E_NOME = /^(abre|fecha|encerra|assina|ilustr\w*|cobr\w*|aten[cç][aã]o|refer[eê]ncia|caminho|obs|loc|locu[cç][aã]o|lettering|arte|cartela|selo|vers[oõ]es|redator[a]?|produ[cç][aã]o|arquivos?|chamada|tempo)$/i;
 const RE_INICIOS = new RegExp(
-  String.raw`(?:RETR[ÔO]\s*\/\s*)?(?:${FONTE}|EP\.?\s*\d+)\s*\/\s*(?:CAP\.?\s*\d+\s*\/\s*)?B(?:L(?:OCO)?)?\s*\d+\s*\/\s*${TC}|\([^()]{2,90}\)\s*${TC}\s|\/edit\/\s*(?=${TC}\s*[–—-]\s)`,
+  String.raw`(?:RETR[ÔO]\s*\/\s*)?(?:${FONTE}|EP\.?\s*\d+)\s*\/\s*(?:CAP\.?\s*\d+\s*\/\s*)?B(?:L(?:OCO)?)?\s*\d+\s*\/\s*${TC}|\([^()]{2,90}\)\s*${TC}\s|\/edit\/\s*(?=${TC}(?:\s*[–—-])?\s)`,
   'gi',
 );
 const RE_CONTEXTO = new RegExp(String.raw`^\s*(${FONTE})\b.*\bBLOCO\s*(\d+)\s*$`, 'i');
@@ -104,9 +108,12 @@ function separarQuem(s: string): { personagem: string; descricao: string } {
 
 export function analisarSonoras(texto: string, ctx?: ContextoSonora | null): Sonora[] {
   const inicios = new Set<number>([0]);
+  const depoisDoCorte = new Set<number>();
   RE_INICIOS.lastIndex = 0;
   for (let m; (m = RE_INICIOS.exec(texto)); ) {
-    inicios.add(m[0].toLowerCase().startsWith('/edit/') ? m.index + m[0].length : m.index);
+    const corte = m[0].toLowerCase().startsWith('/edit/');
+    inicios.add(corte ? m.index + m[0].length : m.index);
+    if (corte) depoisDoCorte.add(m.index + m[0].length);
     if (m[0].length === 0) RE_INICIOS.lastIndex++;
   }
   const pontos = [...inicios].sort((a, b) => a - b);
@@ -142,6 +149,9 @@ export function analisarSonoras(texto: string, ctx?: ContextoSonora | null): Son
     } else if ((m = tentar(RE_D))) {
       base = { ...herdado(), timecodeOriginal: m[1], timecodeSaida: null };
       prefixo = m[0].length;
+    } else if (depoisDoCorte.has(ini0) && (m = tentar(RE_DEPOIS_DO_CORTE))) {
+      base = { ...herdado(), timecodeOriginal: m[1], timecodeSaida: null };
+      prefixo = m[0].length;
     } else if (idx === 0 && (m = tentar(RE_VT))) {
       base = { origem: 'outro', origemOriginal: m[1].trim(), bloco: null, timecodeOriginal: m[2] ?? '', timecodeSaida: null };
       prefixo = m[0].length;
@@ -164,11 +174,12 @@ export function analisarSonoras(texto: string, ctx?: ContextoSonora | null): Son
     if (!base) return;
 
     let resto = texto.slice(ini + prefixo, fim).replace(/\s*\/edit\/\s*$/i, '');
-    // "fala. + cara de Pilar": depois do fim da frase, um "+" com minúscula é imagem, não fala
+    // "fala. + cara de Pilar", "fala! Palmas + Carão Sicrana", "fala. + Abraço" (#462): depois do fim da última frase,
+    // o pedaço com "+" é a indicação da imagem, não fala
     let imagemDepois = '';
-    const depois = /([.!?…])\s+\+\s+(\p{Ll}[^:]*?)\s*$/u.exec(resto);
+    const depois = /([.!?…])\s+([^.!?…:]*\+[^.!?…:]*?)\s*$/u.exec(resto);
     if (depois && resto.indexOf(':') !== -1 && depois.index > resto.indexOf(':')) {
-      imagemDepois = depois[2];
+      imagemDepois = depois[2].replace(/^\+\s*/, '');
       resto = resto.slice(0, depois.index + 1);
     }
     // "… OUT 00:05:34": o ponto de saída vem depois da fala
@@ -190,7 +201,8 @@ export function analisarSonoras(texto: string, ctx?: ContextoSonora | null): Son
       const q = separarQuem(mais === -1 ? antes : antes.slice(mais + 3));
       personagem = q.personagem;
       descricao = [mais === -1 ? '' : antes.slice(0, mais).trim().replace(/\.$/, ''), q.descricao, imagemDepois].filter(Boolean).join(' · ');
-      fala = resto.slice(dois + 1).trim();
+      // o corte da edição no meio da fala sai dela (#462): a fala é o que se ouve
+      fala = resto.slice(dois + 1).replace(RE_CORTE, ' ').trim();
       quemFim = ini + prefixo + dois + 1;
     }
     out.push({
