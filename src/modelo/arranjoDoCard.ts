@@ -11,6 +11,29 @@ export function arranjoDoCard({ texto, celular, textoAoLado }: { texto: boolean;
   return texto && textoAoLado ? 'duas' : 'uma';
 }
 
+/** As peças do corpo do card: a Descrição em destaque, o texto do roteiro (a caixa ou a seção recolhida) e as seções. */
+export type PecaDoCorpo = 'descricao' | 'texto' | 'secoes';
+
+/**
+ * As colunas do corpo, cada uma com as peças na ordem (#471): a Descrição com texto fica sempre logo acima do texto do
+ * roteiro, aberto (na coluna dele, à esquerda) ou recolhido (a linha no topo da coluna, no celular a seção no topo). Sem
+ * descrição, nada vai acima (o "+ descrição" continua entre as seções); sem o texto, a Descrição abre as seções.
+ */
+export function colunasDoCorpo({ arranjo, descricao, texto }: { arranjo: ArranjoDoCard; descricao: boolean; texto: boolean }): PecaDoCorpo[][] {
+  const acima: PecaDoCorpo[] = descricao ? ['descricao'] : [];
+  if (arranjo === 'duas' && texto) return [[...acima, 'texto'], ['secoes']];
+  return [[...acima, ...(texto ? (['texto'] as const) : []), 'secoes']];
+}
+
+/** As peças da barra do texto do roteiro recolhido (#471) que somem quando a linha não cabe, na ordem em que somem: o selo
+    antes do locutor (os primeiros), depois o rótulo "Redator", o dia da versão e o nome do redator (fica a bolinha). O
+    título, a versão, o tempo e o "abrir a revisão" ficam sempre. A barra é sempre uma linha só. */
+export const SOMEM_NA_BARRA = ['selo', 'locutor', 'quem', 'dia', 'nome'] as const;
+export type PecaQueSome = (typeof SOMEM_NA_BARRA)[number];
+
+/** As que somem quando as `n` primeiras não cabem. */
+export const somemNaBarra = (n: number): PecaQueSome[] => SOMEM_NA_BARRA.slice(0, Math.max(0, Math.min(n, SOMEM_NA_BARRA.length)));
+
 /**
  * A cabeça depois de a pessoa rolar uma área: rolou o tanto que a cabeça encolhe (`delta`, a altura do que some),
  * encolhe; voltou para cima disso, abre. Só a área que rolou decide (a outra coluna rolada não prende a cabeça).

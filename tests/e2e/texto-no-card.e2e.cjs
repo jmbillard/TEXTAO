@@ -142,8 +142,8 @@ async function noComputador(nav, s, tema, visao, email) {
   // a rolagem do texto fica dentro do raio (um filho interno)
   assert.equal(await painel.locator('.cu-texto-caixa').evaluate((e) => getComputedStyle(e).overflow), 'hidden');
   assert.equal(await painel.locator('.cu-texto-rolar').evaluate((e) => getComputedStyle(e).overflowY), 'auto');
-  // 4. a Descrição em destaque, no topo da coluna das seções
-  assert.ok(await painel.locator('.cu-lado-rola').evaluate((c) => c.firstElementChild?.classList.contains('cu-descricao-destaque')), `${nome}: a Descrição no topo`);
+  // 4. a Descrição em destaque, logo acima do texto do roteiro, na coluna dele (#471)
+  assert.ok(await painel.locator('.cu-texto-col').evaluate((c) => c.firstElementChild?.classList.contains('cu-descricao-destaque') && c.firstElementChild.nextElementSibling?.classList.contains('cu-texto-caixa')), `${nome}: a Descrição logo acima do texto`);
   assert.equal(await painel.locator('.cu-descricao-destaque .cu-descricao-texto').evaluate((e) => getComputedStyle(e).fontSize), '16.5px');
   await capturar(p, `texto-${nome}`);
 
@@ -180,8 +180,8 @@ async function noComputador(nav, s, tema, visao, email) {
   await versoes.filter({ hasText: 'agora' }).click();
   await painel.locator('.cu-texto-caixa .texto').waitFor();
 
-  // 4. o topo preso: rolada a coluna das seções até o fim, o título continua no alto (#441: a cabeça encolhe, mas fica)
-  await p.setViewportSize({ width: 1440, height: 640 });
+  // 4. o topo preso: rolada a coluna das seções até o fim, o título continua no alto (#441: a cabeça encolhe, mas fica) (#471: a Descrição foi para a coluna do texto; a das seções ficou mais curta)
+  await p.setViewportSize({ width: 1440, height: 520 });
   await p.waitForTimeout(300);
   const rolar = painel.locator('.cu-lado-rola');
   const antes = await painel.locator('.cu-cabeca .cu-titulo-linha').first().boundingBox();
@@ -206,9 +206,11 @@ async function noComputador(nav, s, tema, visao, email) {
 /** #417: a seção do texto recolhida no celular: o título na tinta cheia, e a linha dela é o pé do
     texto (o redator e o "abrir a revisão"), no lugar do resumo. */
 async function recolhida(secao, painel, nome) {
-  const pe = secao.locator('.cu-resumo-linha .cu-texto-pe.recolhida');
+  // #471: o pé vai na barra recolhida, numa linha só; no aperto, o redator fica só na bolinha (o nome no title)
+  const pe = secao.locator('.cu-rotulo .cu-barra-texto .cu-texto-pe.recolhida');
   await pe.waitFor();
-  assert.match((await pe.innerText()).replace(/\s+/g, ' '), /Redator.*Bia.*abrir a revisão/i, `${nome}: recolhida, o redator e o "abrir a revisão" à vista`);
+  assert.match((await pe.innerText()).replace(/\s+/g, ' '), /abrir a revisão/i, `${nome}: recolhida, o "abrir a revisão" à vista`);
+  assert.equal(await pe.locator('.cu-pessoa').getAttribute('title'), 'Bia Nunes', `${nome}: recolhida, o redator à vista`);
   assert.ok(await pe.locator('.cu-texto-revisao').isVisible(), `${nome}: o "abrir a revisão" visível`);
   assert.match(await pe.locator('.cu-texto-revisao').getAttribute('href'), /^#\//, `${nome}: o "abrir a revisão" com o endereço da revisão`);
   assert.equal(await secao.locator('.cu-resumo').count(), 0, `${nome}: sem o resumo de antes`);
@@ -231,13 +233,13 @@ async function noCelular(nav, s, tema, visao, email) {
   const { ctx, p, painel, erros } = await abrir(nav, s, { largura: 390, tema, email });
   const secao = painel.locator('.cu-secao[data-secao="texto"]');
   await secao.waitFor();
-  // a seção do texto no topo do card, antes da Descrição e das outras
+  // a Descrição no topo do card, logo acima da seção do texto (#471), e as outras depois
   const [doTexto, descricao] = await Promise.all([secao.boundingBox(), painel.locator('.cu-descricao-destaque').boundingBox()]);
-  assert.ok(doTexto.y < descricao.y, `${nome}: o texto no topo do card`);
+  assert.ok(descricao.y + descricao.height <= doTexto.y + 1, `${nome}: a Descrição logo acima do texto`);
   if (await secao.evaluate((e) => e.classList.contains('fechada'))) {
     await recolhida(secao, painel, nome);
     await capturar(p, `texto-recolhido-${nome}`);
-    await secao.locator('.cu-rotulo button').tap();
+    await secao.locator('.cu-rotulo h3 button').tap();
   }
   await secao.locator('.cu-dobra:not(.fechada) .texto u.arte').first().waitFor();
   // a linha do tempo fica no fim do card
@@ -251,7 +253,7 @@ async function noCelular(nav, s, tema, visao, email) {
   assert.ok(semLado, `${nome}: nada rola de lado`);
   assert.deepEqual(await unhas(painel), [], `${nome}: nada de unha`);
   // de novo recolhida, para a próxima rodada começar igual
-  await secao.locator('.cu-rotulo button').tap();
+  await secao.locator('.cu-rotulo h3 button').tap();
   await secao.locator('.cu-dobra.fechada').waitFor({ state: 'attached' });
   await p.waitForTimeout(300);
   await recolhida(secao, painel, nome);

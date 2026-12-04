@@ -19,6 +19,10 @@ const FECHA = 'cubic-bezier(0.4, 0, 0.8, 0.4)';
 const FecharCardAberto = createContext<() => void>(() => undefined);
 export const useFecharCardAberto = () => useContext(FecharCardAberto);
 
+/** A tela cheia do card aberto (#473): se está ocupando a janela e o que alterna. Não persiste: ao fechar e reabrir, o card volta ao normal. */
+const TelaCheiaDoCardAberto = createContext<{ cheia: boolean; alternar: () => void }>({ cheia: false, alternar: () => undefined });
+export const useTelaCheiaDoCardAberto = () => useContext(TelaCheiaDoCardAberto);
+
 /** O lado do card aberto (#246, o painel de conversa): a camada onde o painel entra e o mostrar, que abre espaço para ele
     (no computador, o card vai para a esquerda; no tablet e no celular, o painel cobre o card). */
 const LadoDoCardAberto = createContext<{ camada: HTMLElement | null; mostrar: (sim: boolean) => void }>({ camada: null, mostrar: () => undefined });
@@ -44,6 +48,17 @@ export function FecharOCardAberto({ rotulo = 'Fechar' }: { rotulo?: string }) {
   );
 }
 
+/** O botão de tela cheia, ao lado do X: o mesmo tamanho e o mesmo estilo dele; no celular (já é tela cheia) não aparece. */
+export function ExpandirOCardAberto() {
+  const { cheia, alternar } = useTelaCheiaDoCardAberto();
+  const rotulo = cheia ? 'Sair da tela cheia' : 'Tela cheia';
+  return (
+    <button type="button" className="card-aberto-expandir" aria-label={rotulo} title={rotulo} aria-pressed={cheia} onClick={alternar}>
+      <Icone nome={cheia ? 'recolher' : 'expandir'} tam={18} traco={1.8} />
+    </button>
+  );
+}
+
 /**
  * O painel do card aberto, por cima de tudo (no corpo da página).
  * @param origem o card clicado: o painel cresce dele e volta para ele (e o foco também); sem ele, só esmaece
@@ -57,6 +72,9 @@ export function CardAberto({ origem, titulo, fechar, largura, children }: { orig
   const [camada, setCamada] = useState<HTMLDivElement | null>(null);
   const [comLado, setComLado] = useState(false);
   const lado = useMemo(() => ({ camada, mostrar: setComLado }), [camada]);
+  const [cheia, setCheia] = useState(false);
+  /** o que a troca de tela cheia mede antes de mudar: o painel e a conversa ao lado */
+  const antesDaTroca = useRef<Array<[HTMLElement, DOMRect]> | null>(null);
   const fechando = useRef(false);
   // o card de onde ele veio pode ter sido redesenhado (a releitura): vale o que está na página na hora
   const deOnde = useRef(origem);
@@ -153,15 +171,43 @@ export function CardAberto({ origem, titulo, fechar, largura, children }: { orig
   const camadaAgora = useRef<HTMLDivElement | null>(null);
   camadaAgora.current = camada;
 
+  /** Alterna a tela cheia (#473): mede o painel e a conversa antes; o efeito abaixo anima da medida antiga à nova. */
+  const alternar = useCallback(() => {
+    if (fechando.current) return;
+    antesDaTroca.current = [painel.current, camadaAgora.current?.querySelector<HTMLElement>('.conversa-do-card') ?? null].flatMap((el) => (el ? [[el, el.getBoundingClientRect()] as [HTMLElement, DOMRect]] : []));
+    setCheia((v) => !v);
+  }, []);
+  const telaCheia = useMemo(() => ({ cheia, alternar }), [cheia, alternar]);
+
+  // a troca suave (FLIP da largura e da altura): do retângulo de antes ao de agora; no movimento reduzido, direta
+  useLayoutEffect(() => {
+    const antes = antesDaTroca.current;
+    antesDaTroca.current = null;
+    if (!antes || semMovimento()) return;
+    for (const [el, r0] of antes) {
+      if (typeof el.animate !== 'function') continue;
+      const r1 = el.getBoundingClientRect();
+      if (Math.abs(r1.width - r0.width) < 1 && Math.abs(r1.height - r0.height) < 1 && Math.abs(r1.left - r0.left) < 1 && Math.abs(r1.top - r0.top) < 1) continue;
+      const q = (r: DOMRect): Keyframe => ({ left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`, marginLeft: '0px', maxHeight: 'none' });
+      el.style.transition = 'none';
+      const a = el.animate([q(r0), q(r1)], { duration: ABRE_MS, easing: ABRE });
+      const fim = () => { el.style.transition = ''; };
+      a.onfinish = fim;
+      a.oncancel = fim;
+    }
+  }, [cheia]);
+
   return createPortal(
     <FecharCardAberto.Provider value={pedirParaFechar}>
       <LadoDoCardAberto.Provider value={lado}>
-      <div className={`card-aberto-camada${comLado ? ' com-lado' : ''}`} ref={setCamada} style={largura ? ({ '--card-aberto-largura': `${largura}px` } as React.CSSProperties) : undefined}>
+      <TelaCheiaDoCardAberto.Provider value={telaCheia}>
+      <div className={`card-aberto-camada${comLado ? ' com-lado' : ''}${cheia ? ' tela-cheia' : ''}`} ref={setCamada} style={largura ? ({ '--card-aberto-largura': `${largura}px` } as React.CSSProperties) : undefined}>
         <div className="card-aberto-veu" ref={veu} onClick={pedirParaFechar} />
         <section className="card-aberto" role="dialog" aria-modal="true" aria-labelledby={titulo} tabIndex={-1} ref={painel}>
           <div className="card-aberto-rolar">{children}</div>
         </section>
       </div>
+      </TelaCheiaDoCardAberto.Provider>
       </LadoDoCardAberto.Provider>
     </FecharCardAberto.Provider>,
     document.body,

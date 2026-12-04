@@ -1,5 +1,5 @@
 /* As etiquetas do card (#237, Etiquetas.tsx): a pílula do "Aguardando material" (prod-marcador), com a cor no fundo
-   tingido pelos tons das campanhas. A automática leva o reloginho. */
+   tingido pelos tons das campanhas. A automática leva o raio (#474). */
 .etiquetas-do-card { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; --vaga-gap: 4px; }
 .etiqueta-do-card { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; letter-spacing: 0.01em; text-transform: none; }
 .etiqueta-do-card[data-tom] { --tom: var(--campanha-0); background: color-mix(in srgb, var(--tom) 13%, var(--cartao)); color: color-mix(in srgb, var(--tom) 75%, var(--tinta)); }

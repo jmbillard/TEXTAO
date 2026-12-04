@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { EditorContent, useEditor } from '@tiptap/react';
 import { lerVersaoDoTextoDoCard, type TextoDoCard } from '../dados/armazenamento';
 import { ArtesMudadas, redecorarArtesMudadas } from '../editor/artesMudadas';
 import { extensoesDoRoteiro, Reconhecimento } from '../editor/extensoes';
 import type { PedacoDaFolha } from '../modelo/diferencas';
-import { quandoEscrito } from '../modelo/prazo';
+import { SOMEM_NA_BARRA, somemNaBarra } from '../modelo/arranjoDoCard';
+import { diaEHoraDoPrazo, diaEscrito, hojeEmSaoPaulo, quandoEscrito } from '../modelo/prazo';
+import { seloCurto } from '../modelo/vocabularios';
 import { fraseDaVersao } from '../modelo/versoesDoTexto';
 import { exportar } from '../modelo/exportar';
 import type { Meta, NoJSON } from '../modelo/tipos';
@@ -29,7 +31,7 @@ const textoCorrido = (meta: Meta | undefined, doc: NoJSON | undefined) => (meta 
 
 /** A frase de uma versão no card: "v3 · Bia mudou … · hoje 09:30". */
 export function sobreAVersao(v: { n: number; criadoEm: string; por: { nome: string } | null; motivo: string }) {
-  return { n: `v${v.n}`, frase: fraseDaVersao(v), quando: quandoEscrito(v.criadoEm).curto };
+  return { n: `v${v.n}`, frase: fraseDaVersao(v, true), quando: quandoEscrito(v.criadoEm).curto };
 }
 
 /**
@@ -47,6 +49,59 @@ export function PeDoTexto({ pe, revisao, recolhida = false }: { pe?: ReactNode; 
           abrir a revisão
         </a>
       )}
+    </div>
+  );
+}
+
+/**
+ * A barra do texto do roteiro recolhido (#471, como no protótipo do card da edição): uma linha só, em qualquer largura.
+ * Depois do rótulo da seção, a versão e o dia ("v3 · sex 4/12"), o tempo da chamada ("sem tempo" sem ele), o chip do
+ * locutor e o do selo e, à direita, o pé do texto (o redator e o "abrir a revisão", o `PeDoTexto`). Sem o nome do
+ * arquivo. Quando a linha não cabe, as peças somem na ordem de `SOMEM_NA_BARRA` (o selo antes do locutor), medidas na
+ * largura de verdade (o `ResizeObserver`), nunca quebrando para a segunda linha.
+ */
+export function BarraDoTextoRecolhido({ texto, tempo, locutor, selo, pe, revisao }: { texto: TextoDoCard; tempo?: ReactNode; locutor?: string; selo?: string; pe?: ReactNode; revisao?: string }) {
+  const barra = useRef<HTMLDivElement>(null);
+  const v = texto.versoes?.[0];
+  const dia = v && !Number.isNaN(Date.parse(v.criadoEm)) ? diaEscrito(diaEHoraDoPrazo(v.criadoEm).dia, hojeEmSaoPaulo()) : '';
+  const chave = `${v?.n}|${dia}|${locutor}|${selo}|${!!tempo}`;
+  useLayoutEffect(() => {
+    const el = barra.current;
+    if (!el) return;
+    const medir = () => {
+      // tira uma de cada vez até caber (o selo primeiro); o atributo é só do CSS
+      let n = 0;
+      for (; n <= SOMEM_NA_BARRA.length; n++) {
+        el.dataset.sem = somemNaBarra(n).join(' ');
+        if (el.scrollWidth <= el.clientWidth + 1) break;
+      }
+    };
+    medir();
+    const ro = new ResizeObserver(medir);
+    ro.observe(el);
+    if (el.parentElement) ro.observe(el.parentElement);
+    return () => ro.disconnect();
+  }, [chave]);
+  return (
+    <div className="cu-barra-texto" ref={barra}>
+      {v && (
+        <span className="cu-barra-versao" title={`${sobreAVersao(v).n} · ${quandoEscrito(v.criadoEm).completo}`}>
+          <b>v{v.n}</b>
+          {dia && <span className="cu-barra-dia"> · {dia}</span>}
+        </span>
+      )}
+      <span className="cu-barra-tempo">{tempo || <span className="cu-barra-sem-tempo">sem tempo</span>}</span>
+      {locutor && (
+        <span className="cu-barra-chip cu-barra-locutor" title={`Locutor: ${locutor}`}>
+          <b>LOC</b> {locutor}
+        </span>
+      )}
+      {selo && (
+        <span className="cu-barra-chip cu-barra-selo" title={`Selo: ${selo}`}>
+          selo: {seloCurto(selo)}
+        </span>
+      )}
+      <PeDoTexto recolhida pe={pe} revisao={revisao} />
     </div>
   );
 }

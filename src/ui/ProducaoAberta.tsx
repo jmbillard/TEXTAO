@@ -43,11 +43,11 @@ import {
   lerTextoDoCard,
   type TextoDoCard,
 } from '../dados/armazenamento';
-import { PeDoTexto, TextoDoRoteiroNoCard } from './TextoDoCard';
+import { BarraDoTextoRecolhido, TextoDoRoteiroNoCard } from './TextoDoCard';
 import { useArteAcesa } from './arteAcesa';
 import { useTelaDeCelular } from './faixa';
 import { NomeDaClaquete, versoesDoCard } from './Apelido';
-import { CardAberto, FecharOCardAberto } from './CardAberto';
+import { CardAberto, ExpandirOCardAberto, FecharOCardAberto } from './CardAberto';
 import { CaixinhaDoDesfazer, PRAZO_DO_DESFAZER } from './desfazer';
 import { BotaoDaConversa, EtiquetaMudou, PainelDaConversa, useConversa } from './ConversaDoCard';
 import { textoDaMarca } from '../modelo/arteNoTexto';
@@ -82,7 +82,7 @@ import { ondeVaiOTituloDoTexto } from '../modelo/exportar';
 import { AnexosDoCard } from './AnexosDoCard';
 import { DescricaoDoCard } from './DescricaoDoCard';
 import { ORDEM, type FuncaoNoCard, type SecaoDoCard } from '../modelo/secoesDoCard';
-import { arranjoDoCard } from '../modelo/arranjoDoCard';
+import { arranjoDoCard, colunasDoCorpo } from '../modelo/arranjoDoCard';
 import { useCabecaDoCard } from './cabecaDoCard';
 import { useTrocaDoRoteiro } from './trocaDoRoteiro';
 import { MenuDeContexto, type ItemDoMenu } from './MenuDeContexto';
@@ -802,6 +802,24 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   const tituloDasArtes = ondeVaiOTituloDoTexto(card.etapa, lida?.roteiro?.artesDoTexto);
 
   /* ---------- as seções ---------- */
+  /* #408 (o #409): a Descrição em destaque, no bloco próprio (o fundo levemente tingido, o rótulo, o lápis, #441, e o
+     texto maior); sem faixa na borda, e sem recolher. #471: sempre à vista, logo acima do texto do roteiro (aberto ou
+     recolhido); sem descrição, nada */
+  const textoDaDescricao = lida?.descricao ?? '';
+  const temDescricao = !!textoDaDescricao || escrevendoDescricao;
+  const blocoDaDescricao = temDescricao && (
+    <section className="cu-descricao-destaque" data-secao="descricao" aria-labelledby="cu-rotulo-descricao">
+      <div className="cu-descricao-cabeca">
+        <h3 id="cu-rotulo-descricao">Descrição</h3>
+        {podeAlteracao && (
+          <button type="button" className="botao-icone pequeno cu-descricao-editar" aria-label="Editar a descrição" title="Editar a descrição" onClick={(e) => e.currentTarget.closest('.cu-descricao-destaque')?.querySelector<HTMLElement>('.cu-descricao-texto')?.focus()}>
+            <Icone nome="lapis" tam={15} traco={2} />
+          </button>
+        )}
+      </div>
+      <DescricaoDoCard valor={textoDaDescricao} salvar={podeAlteracao ? salvarDescricao : undefined} focar={escrevendoDescricao} />
+    </section>
+  );
   const secoes: Record<Exclude<SecaoDoCard, 'tempo' | 'texto' | 'texto-ao-lado'>, () => ReactNode> = {
     artes: () => (
       <Secao
@@ -968,35 +986,18 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
           {daPauta?.extra}
         </Secao>
       ),
-    // a Descrição (#253): só no PROMeiro, em markdown, recolhida de início com a primeira linha; vazia, só o "+ descrição"
-    descricao: () => {
-      const texto = lida?.descricao ?? '';
-      if (!texto && !escrevendoDescricao)
+    /* a Descrição (#253): só no PROMeiro, em markdown. Entre as seções, só o "+ descrição" (vazia); com texto, ela fica
+       logo acima do texto do roteiro (#471, o `blocoDaDescricao`) */
+    descricao: () =>
+      !temDescricao && podeAlteracao ? (
         // #260: o "+ descrição" na coluna do conteúdo, como o "+ arte" e o "+ alteração"
-        return podeAlteracao ? (
-          <div className="cu-mais-descricao">
-            <span aria-hidden="true" />
-            <BotaoDeIncluir onClick={comecarDescricao}>
-              + descrição
-            </BotaoDeIncluir>
-          </div>
-        ) : null;
-      // #408 (o #409): a Descrição em destaque, no bloco próprio (o fundo levemente tingido, o rótulo, o lápis, #441, e
-      // o texto maior); sem faixa na borda, e sem recolher
-      return (
-        <section className="cu-descricao-destaque" data-secao="descricao" aria-labelledby="cu-rotulo-descricao">
-          <div className="cu-descricao-cabeca">
-            <h3 id="cu-rotulo-descricao">Descrição</h3>
-            {podeAlteracao && (
-              <button type="button" className="botao-icone pequeno cu-descricao-editar" aria-label="Editar a descrição" title="Editar a descrição" onClick={(e) => e.currentTarget.closest('.cu-descricao-destaque')?.querySelector<HTMLElement>('.cu-descricao-texto')?.focus()}>
-                <Icone nome="lapis" tam={15} traco={2} />
-              </button>
-            )}
-          </div>
-          <DescricaoDoCard valor={texto} salvar={podeAlteracao ? salvarDescricao : undefined} focar={escrevendoDescricao} />
-        </section>
-      );
-    },
+        <div className="cu-mais-descricao">
+          <span aria-hidden="true" />
+          <BotaoDeIncluir onClick={comecarDescricao}>
+            + descrição
+          </BotaoDeIncluir>
+        </div>
+      ) : null,
   };
 
   /* o estado da edição da claquete (#233): quem é da edição muda o da claquete daquela posição da Pauta (a aberta na
@@ -1163,14 +1164,15 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
     </>
   );
   /* #441: o tempo e o selo do roteiro, à vista de todos (é o editor quem fecha a chamada no tempo): na linha da versão do
-     texto e, recolhido, ao lado de "Texto do roteiro" */
+     texto; recolhido, na barra do texto (#471, o tempo e o chip do selo, à parte) */
+  const tempoDaChamada = tempo && (
+    <span className={`cu-tempo-da-chamada${tempo.estimada ? ' estimada' : ''}`} title={tempo.estimada ? 'A leitura estimada da locução e das sonoras' : 'O tempo da chamada, do roteiro'}>
+      {tempo.texto}
+    </span>
+  );
   const duracao = (tempo || selo) && (
     <span className="cu-tempo-e-selo">
-      {tempo && (
-        <span className={`cu-tempo-da-chamada${tempo.estimada ? ' estimada' : ''}`} title={tempo.estimada ? 'A leitura estimada da locução e das sonoras' : 'O tempo da chamada, do roteiro'}>
-          {tempo.texto}
-        </span>
-      )}
+      {tempoDaChamada}
       {selo && (
         <span className="cu-selo" title={`Selo: ${selo}`}>
           {seloCurto(selo)}
@@ -1186,16 +1188,19 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
     alternar('texto-ao-lado');
   };
   const caixaDoTexto = texto && <TextoDoRoteiroNoCard producao={card.id} texto={texto} titulo={!celular} encolher={celular ? undefined : trocarORoteiro} duracao={duracao} revisao={hashDoRoteiro || undefined} pe={redatorDoTexto} />;
+  /* #471: recolhido, a barra de uma linha só (a versão e o dia, o tempo, o locutor, o selo, o redator e o "abrir a
+     revisão"), sem o nome do arquivo */
+  const barraDoTexto = texto && <BarraDoTextoRecolhido texto={texto} tempo={tempoDaChamada} locutor={texto.meta?.locutor?.trim() || undefined} selo={selo || undefined} pe={redatorDoTexto} revisao={hashDoRoteiro || undefined} />;
   /* o texto do roteiro como seção: no celular, a que recolhe no topo (#408); encolhido no computador, a linha recolhida
-     no topo da coluna (o chevron traz o roteiro de volta ao lado). Recolhida, a linha é o pé do texto (#417) */
+     no topo da coluna (o chevron traz o roteiro de volta ao lado) */
   const secaoDoTexto =
     texto &&
     (celular ? (
-      <Secao id="texto" titulo="Texto do roteiro" extra={!abertas.has('texto') && duracao} acao={!abertas.has('texto') && <PeDoTexto recolhida pe={redatorDoTexto} revisao={hashDoRoteiro || undefined} />} aberta={abertas.has('texto')} alternar={() => alternar('texto')}>
+      <Secao id="texto" titulo="Texto do roteiro" extra={!abertas.has('texto') && barraDoTexto} aberta={abertas.has('texto')} alternar={() => alternar('texto')}>
         {caixaDoTexto}
       </Secao>
     ) : (
-      <Secao id="texto" titulo="Texto do roteiro" dica="Abrir o roteiro ao lado" extra={duracao} acao={<PeDoTexto recolhida pe={redatorDoTexto} revisao={hashDoRoteiro || undefined} />} aberta={false} alternar={trocarORoteiro}>
+      <Secao id="texto" titulo="Texto do roteiro" dica="Abrir o roteiro ao lado" extra={barraDoTexto} aberta={false} alternar={trocarORoteiro}>
         {null}
       </Secao>
     ));
@@ -1313,6 +1318,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
               </button>
             )}
             {menuDoCard && <MenuDeContexto x={menuDoCard.x} y={menuDoCard.y} alinhar="direita" rotulo="Mais ações do card" itens={itensDoMenu} fechar={() => setMenuDoCard(null)} />}
+            <ExpandirOCardAberto />
             <FecharOCardAberto rotulo="Fechar a Produção" />
           </div>
           <div className="cu-cab-id">
@@ -1444,19 +1450,14 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
         {/* #441: o corpo, embaixo da cabeça. Duas colunas só com o texto do roteiro à vista (o texto à esquerda, as seções à
             direita); sem ele, ou encolhido, uma coluna; no celular, uma rolagem só. Cada coluna rola por dentro */}
         <div className={`cu-corpo-do-card ${arranjo}`} ref={corpo}>
-          {arranjo === 'duas' ? (
-            <>
-              <div className="cu-texto-col">{caixaDoTexto}</div>
-              <div className="cu-lado-rola">{asSecoes}</div>
-            </>
-          ) : (
-            <>
-              <div className={arranjo === 'celular' ? 'cu-rola' : 'cu-lado-rola'}>
-                {secaoDoTexto}
-                {asSecoes}
-              </div>
-            </>
-          )}
+          {/* #471: a Descrição logo acima do texto do roteiro, aberto (na coluna dele) ou recolhido */}
+          {colunasDoCorpo({ arranjo, descricao: !!blocoDaDescricao, texto: !!texto }).map((pecas, i, todas) => (
+            <div key={i} className={todas.length === 2 ? (i === 0 ? 'cu-texto-col' : 'cu-lado-rola') : arranjo === 'celular' ? 'cu-rola' : 'cu-lado-rola'}>
+              {pecas.map((peca) => (
+                <Fragment key={peca}>{peca === 'descricao' ? blocoDaDescricao : peca === 'texto' ? (todas.length === 2 ? caixaDoTexto : secaoDoTexto) : asSecoes}</Fragment>
+              ))}
+            </div>
+          ))}
           {linhaDoTempo}
         </div>
       </div>
