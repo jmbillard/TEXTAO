@@ -240,9 +240,15 @@ async function osCaminhosEditaveis(navegador, url, db) {
       window.__pararDeMarcar = false;
       requestAnimationFrame(marcar);
     });
+    // #465: a linha do tempo aberta fica por cima do card (o clique fora a fecha): a ação vai pelo click sem o pointerdown, com ela aberta
+    const voltarComOTempoAberto = async () => {
+      await saida.locator('.cdc-editar').dispatchEvent('click');
+      await saida.getByRole('button', { name: 'voltar ao da atração' }).dispatchEvent('click');
+      await secao.locator('.cda-saida:not(.cdc-sub):not([data-ajustado])').waitFor();
+    };
     const noTempo = await movimentoDaVaga(p, {
       item: '.cu-tempo-item[data-novo]',
-      acao: voltarAoDaAtracao,
+      acao: voltarComOTempoAberto,
       ms: 1500,
       filmar: GRAVACOES ? join(GRAVACOES, 'card-linha-do-tempo') : '',
     });

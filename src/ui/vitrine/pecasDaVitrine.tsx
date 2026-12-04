@@ -9,6 +9,7 @@ import { BalaoAoPassar } from '../BalaoAoPassar';
 import { BalaoDeInfo } from '../BalaoDeInfo';
 import { EscolhaNoBalao } from '../BalaoDeEscolha';
 import { BuscaNaLupa } from '../BuscaNaLupa';
+import { CaixaQueSobe } from '../CaixaQueSobe';
 import { BotaoDeCopiar } from '../CaminhosDaArte';
 import { CampoDeCaminho, CaminhoEmPilulas } from '../CampoDeCaminho';
 import { CampoDoCadastro } from '../AgendaDeFilmes';
@@ -669,6 +670,28 @@ export const VITRINE: Record<string, NaVitrine> = {
   LinhaDoTempoDoCard: {
     grupo: 'card',
     variacoes: [v('aberta', () => <ComValor inicial={true}>{(a, m) => <LinhaDoTempoDoCard id="vitrine-tempo" itens={ITENS_DO_TEMPO} aberta={a} alternar={() => m(!a)} pessoa={pessoaDe} />}</ComValor>, { largo: true })],
+  },
+  CaixaQueSobe: {
+    grupo: 'card',
+    variacoes: [
+      v('sobe do pé', () => (
+        <ComValor inicial={false}>
+          {(a, m) => (
+            <div style={{ position: 'relative', height: 320, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}>
+              <p style={{ margin: 0, padding: 16 }}>O corpo do card fica onde está.</p>
+              <CaixaQueSobe aberta={a} fechar={() => m(false)} controle="vitrine-sobe">
+                <div style={{ overflowY: 'auto', padding: 16 }}>
+                  <LinhaDoTempoDoCard id="vitrine-sobe-tempo" naCaixa itens={ITENS_DO_TEMPO} aberta={a} alternar={() => m(!a)} pessoa={pessoaDe} />
+                </div>
+              </CaixaQueSobe>
+              <button type="button" id="vitrine-sobe" className="botao-texto" aria-expanded={a} onClick={() => m(!a)} style={{ alignSelf: 'flex-start', margin: 12 }}>
+                Linha do tempo
+              </button>
+            </div>
+          )}
+        </ComValor>
+      ), { largo: true }),
+    ],
   },
   IconeDaCampanha: { grupo: 'card', variacoes: [v('na lista', () => <IconeDaCampanha id="camp-1" tam="lista" />), v('na página', () => <IconeDaCampanha id="camp-2" />)] },
 

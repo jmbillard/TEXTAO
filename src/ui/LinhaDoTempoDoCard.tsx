@@ -291,11 +291,10 @@ export function TempoNoPe({ id, itens, aberta, alternar, pessoa }: { id: string;
           <Icone nome="baixo" tam={13} traco={2} />
         </button>
       </h3>
-      {!aberta && (
-        <button type="button" className="cu-resumo" tabIndex={-1} onClick={alternar}>
-          {ultimo ? <ItemDoTempo i={{ ...ultimo, acoes: undefined }} pessoa={pessoa} ultimo /> : 'nada ainda'}
-        </button>
-      )}
+      {/* #465: aberta, a última ação fica no lugar, invisível: o pé não muda de altura e a caixa sobe do mesmo ponto */}
+      <button type="button" className={`cu-resumo${aberta ? ' cu-resumo-guardado' : ''}`} tabIndex={-1} aria-hidden={aberta || undefined} onClick={alternar}>
+        {ultimo ? <ItemDoTempo i={{ ...ultimo, acoes: undefined }} pessoa={pessoa} ultimo /> : 'nada ainda'}
+      </button>
     </div>
   );
 }

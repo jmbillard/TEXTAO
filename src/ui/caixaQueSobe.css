@@ -1,0 +1,11 @@
+/* #465: a caixa que sobe do pé do card (a `CaixaQueSobe`): por cima do conteúdo, presa embaixo, cresce para cima até
+   quase o alto do pai; a rolagem num filho de dentro (o cartão corta no raio) */
+.caixa-que-sobe { position: absolute; left: 20px; right: 20px; bottom: 10px; z-index: 4; max-height: calc(100% - 24px); display: flex; flex-direction: column; transform-origin: bottom center; opacity: 0; visibility: hidden; transform: translateY(12px) scale(0.985); pointer-events: none; transition: opacity var(--medio, 0.2s) var(--suave), transform var(--medio, 0.2s) var(--suave), visibility 0s linear var(--medio, 0.2s); }
+.caixa-que-sobe.aberta { opacity: 1; visibility: visible; transform: none; pointer-events: auto; transition-delay: 0s; }
+.caixa-que-sobe-cartao.cartao { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; padding: 0; overflow: hidden; border-radius: 14px; background: var(--cartao, var(--papel)); box-shadow: var(--sombra-menu); }
+@media (max-width: 600px) {
+  .caixa-que-sobe { left: 8px; right: 8px; bottom: 8px; max-height: calc(100% - 16px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .caixa-que-sobe { transition: none; transform: none; }
+}

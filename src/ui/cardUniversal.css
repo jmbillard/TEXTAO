@@ -628,12 +628,7 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cu-area .cu-secao.fechada:not([data-secao='texto']) .cu-resumo { padding: 0; }
 .cu-mais-n { margin-left: 4px; font-weight: 600; color: var(--tinta2); }
 
-/* ---------- a linha do tempo aberta: na coluna do texto (o texto encolhe); sem ele, no card todo ---------- */
-.cu-gaveta { flex: 0 0 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; opacity: 0; transition: flex-basis 0.32s var(--suave), opacity var(--medio) var(--suave), margin 0.32s var(--suave); }
-.cu-gaveta.aberta { flex-basis: 48%; opacity: 1; margin-top: 12px; }
-.cu-corpo-do-card.uma > .cu-gaveta { margin: 0 28px; }
-.cu-corpo-do-card.uma > .cu-gaveta.aberta { flex-basis: 52%; margin-top: 4px; }
-.cu-tempo-caixa.cartao { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+/* ---------- a linha do tempo aberta (#465): sobe do pé por cima do corpo, a `CaixaQueSobe` (caixaQueSobe.css) ---------- */
 /* fechada (ou fechando), a lista não rola: nenhuma barra no fiapo que sobra da caixa */
 .cu-gaveta:not(.aberta) .lt-rola { overflow: hidden; }
 
@@ -646,6 +641,7 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cu-rotulo.cu-pe-tempo { flex: 1 1 320px; min-width: 0; flex-direction: row; align-items: center; justify-content: flex-start; gap: 14px; padding-top: 0; }
 .cu-pe-tempo .cu-resumo { flex: 1 1 auto; min-width: 0; padding: 0; }
 .cu-pe-tempo .cu-resumo .lt-item { pointer-events: none; }
+.cu-pe-tempo .cu-resumo-guardado { visibility: hidden; }
 .cu-pe-tempo .cu-resumo .lt-acao { padding-top: 0; padding-bottom: 0; align-self: center; }
 .cu-pe-acoes { display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; margin-left: auto; }
 .cu-pe-acoes > .prod-acoes { flex-wrap: nowrap; }
@@ -681,8 +677,6 @@ button.cu-titulo:hover { background: var(--neutro); }
   .cu-corpo-do-card { display: block; padding: 0; }
   .cu-rola { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; padding: calc(14px + var(--recuo, 0px)) 16px 24px; transition: padding-top var(--dura) var(--suave); }
   .cu-rola > .cu-secao[data-secao='texto'], .cu-rola > .cu-secao:first-child { border-top: 0; padding-top: 0; }
-  .cu-corpo-do-card .cu-gaveta, .cu-corpo-do-card.uma > .cu-gaveta { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; height: 0; flex: none; margin: 0; background: var(--papel); transition: height 0.32s var(--suave), opacity var(--medio) var(--suave); }
-  .cu-corpo-do-card .cu-gaveta.aberta, .cu-corpo-do-card.uma > .cu-gaveta.aberta { height: 56%; margin: 0; padding: 8px 10px 10px; border-top: 1px solid var(--regua); box-shadow: var(--sombra-leve); }
   .card-aberto .cu:has(> .cu-area) > .cu-pe { gap: 12px; padding: 8px 16px calc(10px + env(safe-area-inset-bottom, 0px)); }
   .cu-rotulo.cu-pe-tempo { flex: 1 1 100%; }
   .cu-pe-acoes { width: 100%; justify-content: flex-end; }
@@ -691,5 +685,5 @@ button.cu-titulo:hover { background: var(--neutro); }
 
 @media (prefers-reduced-motion: reduce) {
   .cu-area { --dura: 0s; }
-  .cu-some, .cu-corpo-do-card, .cu-lado-rola, .cu-rola, .cu-texto-col .cu-texto-rolar, .cu-gaveta, .cu-cab-id .prod-poster { transition: none !important; }
+  .cu-some, .cu-corpo-do-card, .cu-lado-rola, .cu-rola, .cu-texto-col .cu-texto-rolar, .cu-cab-id .prod-poster { transition: none !important; }
 }
