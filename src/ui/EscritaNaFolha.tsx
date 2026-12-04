@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type MutableRefObject } from 'react';
 import { createPortal } from 'react-dom';
 import type { Editor } from '@tiptap/core';
-import { abrirBarraNoCursor, aplicarComando, arteNoSelecionadoOuNoTrecho, barraNoCursor, darTipoNoCursor, definirTipo, tipoDoNo, trechoNoCursor, type PonteDaEscrita } from '../editor/escrita';
+import { abrirBarraNoCursor, aceitarPalpiteDeArte, aplicarComando, palpiteDeArteEm, recusarPalpiteDeArte, arteNoSelecionadoOuNoTrecho, barraNoCursor, darTipoNoCursor, definirTipo, tipoDoNo, trechoNoCursor, type PonteDaEscrita } from '../editor/escrita';
 import { listarMarcas, marcaEm, type MarcaNoDoc } from '../editor/extensoes';
 import { chaveDeArte } from '../modelo/diferencas';
 import { CICLO_DOS_TIPOS, COMANDO_DO_COMENTARIO, comandosQueBatem, ESCOLHAS_DO_COMENTARIO, type EscolhaDoComentario, contagemDoTexto, duracaoLegivel, artesDoTexto, nomeDoArquivo, SOBRE_O_TIPO, type ComandoDaBarra, type FichaNoTexto, type TipoDoTrecho } from '../modelo/trecho';
@@ -410,6 +410,28 @@ function BalaoDaFicha({ ficha, x, y }: { ficha: { tipo: FichaNoTexto['tipo']; te
   );
 }
 
+/* ---------- o balão do palpite de arte (#464) ---------- */
+
+/** O palpite de arte: o trecho que parece arte, com o sublinhar e o "não é arte" (que some com o palpite do trecho). */
+function BalaoDoPalpite({ texto, x, y, sublinhar, recusar }: { texto: string; x: number; y: number; sublinhar: () => void; recusar: () => void }) {
+  return (
+    <div className="popover balao-da-ficha" role="dialog" aria-label="Parece arte" style={{ left: x, top: y }} data-ficha="palpite-de-arte">
+      <span className="rotulo">Parece arte</span>
+      <h3>{texto}</h3>
+      <span className="suave">Sublinhado, vai para a lista da arte. O Tab dentro do trecho também sublinha.</span>
+      <div className="popover-acoes">
+        <button type="button" className="botao primario" onClick={sublinhar}>
+          <Icone nome="arte" tam={14} traco={2} />
+          Sublinhar
+        </button>
+        <button type="button" className="botao" onClick={recusar}>
+          Não é arte
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /* ---------- a folha: margem, menus e balões ---------- */
 
 /**
@@ -477,6 +499,7 @@ export function EscritaNaFolha({
   // o menu do tipo (clique na margem) e os balões
   const [menuDoTipo, setMenuDoTipo] = useState<{ pos: number; x: number; y: number } | null>(null);
   const [ficha, setFicha] = useState<{ tipo: FichaNoTexto['tipo']; texto: string; x: number; y: number } | null>(null);
+  const [palpite, setPalpite] = useState<{ pos: number; texto: string; x: number; y: number } | null>(null);
 
   ponte.current = {
     teclaNoMenu: (e) => {
@@ -505,6 +528,13 @@ export function EscritaNaFolha({
       setFicha(null);
       const m = escreve && editor.state.selection.empty ? marcaEm(editor, pos) : null;
       abrirArte(m?.nome === 'arte' ? m.id : null);
+      // #464: o clique no palpite de arte abre o balão dele, embaixo do começo do trecho
+      const p = escreve && editor.state.selection.empty && m?.nome !== 'arte' ? palpiteDeArteEm(editor.state, pos) : null;
+      if (!p) return setPalpite(null);
+      const ini = editor.view.coordsAtPos(p.de);
+      const fim = editor.view.coordsAtPos(p.ate);
+      const onde = naFolha(corpo(), ini.left, Math.max(ini.bottom, fim.bottom));
+      setPalpite({ pos, texto: p.texto, x: Math.max(0, onde.x - 6), y: onde.y + 8 });
     },
     // #190 deixa o gancho: quando as sugestões de arte entrarem, o Tab aceita a sugestão do trecho antes de trocar o tipo
     aceitarSugestao: () => false,
@@ -512,10 +542,11 @@ export function EscritaNaFolha({
 
   // Esc e o clique fora fecham os balões (o clique no texto decide sozinho, pelo aoClicar)
   useEffect(() => {
-    if (!ficha && !arteAberta && !menuDoTipo) return;
+    if (!ficha && !arteAberta && !menuDoTipo && !palpite) return;
     const tecla = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       setFicha(null);
+      setPalpite(null);
       abrirArte(null);
     };
     const fora = (e: PointerEvent) => {
@@ -523,7 +554,10 @@ export function EscritaNaFolha({
       if (alvo.closest('.popover, .menu, .tipo-na-margem, .ficha-do-texto, .artes-da-escrita')) return;
       setMenuDoTipo(null);
       setFicha(null);
-      if (!alvo.closest('.texto-escrita')) abrirArte(null);
+      if (!alvo.closest('.texto-escrita')) {
+        abrirArte(null);
+        setPalpite(null);
+      }
     };
     window.addEventListener('keydown', tecla);
     window.addEventListener('pointerdown', fora, true);
@@ -531,7 +565,7 @@ export function EscritaNaFolha({
       window.removeEventListener('keydown', tecla);
       window.removeEventListener('pointerdown', fora, true);
     };
-  }, [ficha, arteAberta, menuDoTipo, abrirArte]);
+  }, [ficha, arteAberta, menuDoTipo, palpite, abrirArte]);
 
   const marca = useMemo(() => (arteAberta ? (listarMarcas(editor.state.doc, 'arte').find((m) => m.id === arteAberta) ?? null) : null), [editor, arteAberta, editor.state.doc]); // eslint-disable-line react-hooks/exhaustive-deps
   const posDaMarca = (() => {
@@ -574,6 +608,24 @@ export function EscritaNaFolha({
       {escolha && <MenuDoComentario x={escolha.x} y={escolha.y} acima={escolha.acima} escolher={escolherNoComentario} />}
       {menuAberto && barra && posDaBarra && <MenuDaBarra q={barra.q} lista={lista} ativo={Math.min(ativo, lista.length - 1)} x={posDaBarra.x} y={posDaBarra.y} acima={posDaBarra.acima} escolher={escolherComando} apontar={setAtivo} />}
       {ficha && <BalaoDaFicha key={ficha.texto} ficha={ficha} x={ficha.x} y={ficha.y} />}
+      {palpite && (
+        <BalaoDoPalpite
+          key={palpite.pos}
+          texto={palpite.texto}
+          x={palpite.x}
+          y={palpite.y}
+          sublinhar={() => {
+            setPalpite(null);
+            aceitarPalpiteDeArte(editor, palpite.pos);
+            editor.commands.focus();
+          }}
+          recusar={() => {
+            setPalpite(null);
+            recusarPalpiteDeArte(editor, palpite.pos);
+            editor.commands.focus();
+          }}
+        />
+      )}
       {marca && posDaMarca && <PopoverMarca editor={editor} marca={marca} x={posDaMarca.x} y={posDaMarca.y} fechar={() => abrirArte(null)} />}
     </>
   );

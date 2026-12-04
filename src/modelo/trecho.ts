@@ -291,6 +291,68 @@ export function fichasDoTexto(texto: string): FichaNoTexto[] {
   return out.sort((a, b) => a.ini - b.ini);
 }
 
+/* ---------- o palpite de arte (#464) ---------- */
+
+/** Um trecho que parece arte e não foi sublinhado: [ini, fim) no texto do trecho. */
+export interface PalpiteDeArte {
+  ini: number;
+  fim: number;
+  texto: string;
+}
+
+const SEM_LETRA_ANTES = String.raw`(?<![\p{L}\p{N}])`;
+const SEM_LETRA_DEPOIS = String.raw`(?![\p{L}\p{N}])`;
+/** Os termos da arte: LOGO, ASSINA, ASSINATURA, CARTELA, LETTERING, GC e "ARTE:" (só com os dois-pontos). Palavra
+    inteira: "logotipo" e "logomarca" não contam. */
+const TERMO_DE_ARTE = String.raw`(?:logos?|assina(?:tura)?|cartela|lettering|gc|arte(?=\s*:))${SEM_LETRA_DEPOIS}`;
+/** O verbo da edição antes do termo ("BATE CARTELA", "Encerra com logo"): fica fora do sublinhado. */
+const VERBO_DA_EDICAO = String.raw`(?:(?:bate|encerra|fecha|abre|entra)(?:\s+com)?\s+)?`;
+const RE_TERMO_DENTRO = new RegExp(`${SEM_LETRA_ANTES}${VERBO_DA_EDICAO}(${TERMO_DE_ARTE})`, 'iu');
+const RE_TERMO_NO_COMECO = new RegExp(String.raw`(?<=^|\n)[ \t•*-]*${VERBO_DA_EDICAO}(${TERMO_DE_ARTE})`, 'giu');
+/** O "logo" advérbio (fora do parêntese): "LOGO MAIS", "logo depois", "Logo, …". */
+const RE_LOGO_ADVERBIO = new RegExp(String.raw`^logo(?:\s*[,.;!?]|\s+(?:mais|ap[oó]s|depois|em\s+seguida|cedo|que|ali|a[ií])${SEM_LETRA_DEPOIS})`, 'iu');
+const RE_ENTRE_PARENTESES = /\(+([^()\n]*)\)+/gu;
+/** Onde acaba a arte fora do parêntese: o parêntese, a quebra de linha ou o fim da frase. */
+const RE_FIM_DA_FRASE = /[(\n]|[.!?…](?=\s|$)/u;
+
+/** A arte que começa no termo em `t` e vai até `fim`: depois dos dois-pontos do rótulo, sem a pontuação das pontas. */
+function palpiteDesde(texto: string, t: number, fim: number): PalpiteDeArte | null {
+  let ini = t;
+  const rotulo = /^[\p{L}]+\s*:\s*/u.exec(texto.slice(t, fim));
+  if (rotulo) ini += rotulo[0].length;
+  let ate = fim;
+  while (ate > ini && /[\s.,;:!?…\-–—]/u.test(texto[ate - 1])) ate--;
+  while (ini < ate && /\s/u.test(texto[ini])) ini++;
+  const trecho = texto.slice(ini, ate);
+  return /[\p{L}\p{N}]/u.test(trecho) ? { ini, fim: ate, texto: trecho } : null;
+}
+
+/**
+ * O palpite de arte (#464): os trechos que parecem arte pelos termos da arte (LOGO, ASSINA, ASSINATURA, CARTELA,
+ * LETTERING, GC, "ARTE:"), sem caixa e sem acento. Dentro de um parêntese (a instrução, que não é lida), o termo em
+ * qualquer lugar: a arte vai dele ao fim do parêntese. Fora, só a linha que começa com o termo (ou com o verbo da
+ * edição e ele), até o fim da frase, menos o "logo" advérbio ("LOGO MAIS", "logo depois", "Logo, …"): o termo no
+ * meio da fala ("FAÇA SUA ASSINATURA") não é palpite. Só sugere: o sublinhado é que faz a arte.
+ */
+export function palpitesDeArte(texto: string): PalpiteDeArte[] {
+  const out: PalpiteDeArte[] = [];
+  for (const m of texto.matchAll(RE_ENTRE_PARENTESES)) {
+    const dentro = m.index + m[0].indexOf(m[1]);
+    const t = RE_TERMO_DENTRO.exec(m[1]);
+    if (!t) continue;
+    const p = palpiteDesde(texto, dentro + t.index + t[0].length - t[1].length, dentro + m[1].length);
+    if (p) out.push(p);
+  }
+  for (const m of texto.matchAll(RE_TERMO_NO_COMECO)) {
+    const t = m.index + m[0].length - m[1].length;
+    if (RE_LOGO_ADVERBIO.test(texto.slice(t))) continue;
+    const fim = RE_FIM_DA_FRASE.exec(texto.slice(t));
+    const p = palpiteDesde(texto, t, fim ? t + fim.index : texto.length);
+    if (p && !out.some((o) => p.ini < o.fim && o.ini < p.fim)) out.push(p);
+  }
+  return out.sort((a, b) => a.ini - b.ini);
+}
+
 /** Uma arte da lista ao lado do texto: numerada na ordem da primeira aparição, com quantas vezes aparece. */
 export interface ArteDoTexto {
   ordem: number;

@@ -128,7 +128,7 @@ export function prepararColagem(html: string): string {
 
 /**
  * O tipo do trecho (#187), guardado no parágrafo, ao lado das marcas: `tipo` (locução, sonora, locação, texto…) e
- * `confirmado` (false: é o palpite, com "?"). Os dois começam nulos, e nulo não vai para a sala ao vivo nem para o
+ * `confirmado` (false: é o palpite, com "?"), e o `semPalpiteDeArte` (#464, a recusa do palpite de arte). Os três começam nulos, e nulo não vai para a sala ao vivo nem para o
  * HTML: os roteiros de antes e os que chegam de fora ficam iguais. Quem lê é `tipoDoTrecho`, no modelo.
  */
 export const TipoDoTrecho = Extension.create({
@@ -142,6 +142,12 @@ export const TipoDoTrecho = Extension.create({
           default: null,
           parseHTML: (el: HTMLElement) => (el.hasAttribute('data-confirmado') ? el.getAttribute('data-confirmado') === 'true' : null),
           renderHTML: (attrs: Record<string, unknown>) => (attrs.confirmado === null ? {} : { 'data-confirmado': String(attrs.confirmado) }),
+        },
+        // #464: o redator recusou o palpite de arte deste trecho; ele não volta aqui
+        semPalpiteDeArte: {
+          default: null,
+          parseHTML: (el: HTMLElement) => (el.hasAttribute('data-sem-palpite-de-arte') ? true : null),
+          renderHTML: (attrs: Record<string, unknown>) => (attrs.semPalpiteDeArte ? { 'data-sem-palpite-de-arte': 'true' } : {}),
         },
       },
     },

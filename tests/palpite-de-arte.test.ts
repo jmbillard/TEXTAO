@@ -1,0 +1,126 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { Editor } from '@tiptap/core';
+import { extensoesDoRoteiro } from '../src/editor/extensoes';
+import { aceitarPalpiteDeArte, Escrita, palpiteDeArteEm, palpitesDoNo, recusarPalpiteDeArte } from '../src/editor/escrita';
+import { artesDoTexto, palpitesDeArte } from '../src/modelo/trecho';
+import type { NoJSON } from '../src/modelo/tipos';
+
+/* O palpite de arte (#464): o trecho com LOGO, ASSINA, CARTELA… que parece arte e não foi sublinhado. Só sugere ao
+   redator sublinhar; o sublinhado continua sendo a regra. Textos inventados. */
+
+const achados = (texto: string) => palpitesDeArte(texto).map((p) => p.texto);
+
+describe('o palpite de arte pelo texto (#464)', () => {
+  it('dentro de (( )) e de ( ): do termo até o fim do parêntese, sem o verbo da edição', () => {
+    expect(achados('((Encerra Logo Mais Programa))')).toEqual(['Logo Mais Programa']);
+    expect(achados('NESTE SÁBADO, NA NOVELA. (BATE CARTELA COM O SITE)')).toEqual(['CARTELA COM O SITE']);
+    expect(achados('(Assina Programa)')).toEqual(['Assina Programa']);
+    expect(achados('(assinatura da novela)')).toEqual(['assinatura da novela']);
+  });
+
+  it('sem diferenciar caixa e acento', () => {
+    expect(achados('((ENCERRA LOGO NOVELA))')).toEqual(['LOGO NOVELA']);
+    expect(achados('(bate cartela)')).toEqual(['cartela']);
+  });
+
+  it('o rótulo com dois-pontos: a arte é o que vem depois ("LETTERING: …", "GC: …", "(ARTE: …)")', () => {
+    expect(achados('LETTERING: TODO SÁBADO')).toEqual(['TODO SÁBADO']);
+    expect(achados('GC: Fulana, atriz')).toEqual(['Fulana, atriz']);
+    expect(achados('(ARTE: CONSULTE O REGULAMENTO)')).toEqual(['CONSULTE O REGULAMENTO']);
+    expect(achados('LETTERING:')).toEqual([]);
+  });
+
+  it('fora do parêntese, só a linha que começa com o termo (ou com o verbo e ele), até o fim da frase', () => {
+    expect(achados('BATE LOGO DA NOVELA. Corta para a cena.')).toEqual(['LOGO DA NOVELA']);
+    expect(achados('Assina Programa')).toEqual(['Assina Programa']);
+    expect(achados('Encerra com cartela: exemplo.com/novela')).toEqual(['exemplo.com/novela']);
+    expect(achados('NESTE SÁBADO\nLOGO PROGRAMA')).toEqual(['LOGO PROGRAMA']);
+  });
+
+  it('falsos positivos: o "logo" advérbio, o termo no meio da fala e a palavra maior', () => {
+    expect(achados('LOGO MAIS, NA NOVELA DAS NOVE.')).toEqual([]);
+    expect(achados('Logo depois do jornal')).toEqual([]);
+    expect(achados('LOGO APÓS O FUTEBOL')).toEqual([]);
+    expect(achados('Logo, a família decide.')).toEqual([]);
+    expect(achados('VOLTE LOGO PARA CASA, FULANA.')).toEqual([]);
+    expect(achados('FAÇA SUA ASSINATURA E ASSISTA.')).toEqual([]);
+    expect(achados('Fulana, de Ribeirão: o logotipo da loja era azul.')).toEqual([]);
+    expect(achados('A LOGOMARCA NOVA')).toEqual([]);
+    expect(achados('(Cap.77/bl03) 13.35 Fulana: ela assina o contrato')).toEqual([]);
+  });
+
+  it('as posições batem com o texto', () => {
+    const texto = 'TEXTO ((Encerra Logo Programa)) FIM';
+    const [p] = palpitesDeArte(texto);
+    expect(texto.slice(p.ini, p.fim)).toBe('Logo Programa');
+  });
+});
+
+let editor: Editor | null = null;
+afterEach(() => {
+  editor?.destroy();
+  editor = null;
+});
+
+const montar = (...textos: string[]) => {
+  editor = new Editor({
+    extensions: [...extensoesDoRoteiro(), Escrita],
+    content: { type: 'doc', content: textos.map((t) => ({ type: 'paragraph', content: [{ type: 'text', text: t }] })) },
+  });
+  return editor;
+};
+const artes = (e: Editor) => artesDoTexto(e.getJSON() as NoJSON).map((a) => a.texto);
+const palpites = (e: Editor) => {
+  const out: string[] = [];
+  e.state.doc.forEach((no) => out.push(...palpitesDoNo(no).map((p) => p.texto)));
+  return out;
+};
+
+describe('o palpite de arte no editor da escrita (#464)', () => {
+  it('não conta como arte enquanto não é sublinhado', () => {
+    const e = montar('NESTE SÁBADO, NA NOVELA.', '((Encerra Logo Programa))');
+    expect(palpites(e)).toEqual(['Logo Programa']);
+    expect(artes(e)).toEqual([]);
+  });
+
+  it('aceitar sublinha o trecho (vira arte) e o palpite some', () => {
+    const e = montar('((Encerra Logo Programa))');
+    // o cursor dentro do palpite
+    e.commands.setTextSelection(14);
+    expect(palpiteDeArteEm(e.state, e.state.selection.from)?.texto).toBe('Logo Programa');
+    expect(aceitarPalpiteDeArte(e)).toBe(true);
+    expect(artes(e)).toEqual(['Logo Programa']);
+    expect(palpites(e)).toEqual([]);
+  });
+
+  it('fora do palpite, aceitar não faz nada (o Tab segue trocando o tipo)', () => {
+    const e = montar('NESTE SÁBADO ((Encerra Logo Programa))');
+    e.commands.setTextSelection(3);
+    expect(aceitarPalpiteDeArte(e)).toBe(false);
+    expect(artes(e)).toEqual([]);
+  });
+
+  it('recusar some e não volta naquele trecho, mesmo mexendo no texto; o outro trecho segue com o dele', () => {
+    const e = montar('((Encerra Logo Programa))', '(Bate cartela)');
+    expect(recusarPalpiteDeArte(e, 14)).toBe(true);
+    expect(palpites(e)).toEqual(['cartela']);
+    e.commands.setTextSelection(10);
+    e.commands.insertContent('x');
+    expect(palpites(e)).toEqual(['cartela']);
+    expect(artes(e)).toEqual([]);
+  });
+
+  it('o trecho já sublinhado e o trecho do tipo arte não têm palpite', () => {
+    const e = montar('((Encerra Logo Programa))');
+    e.commands.setTextSelection(14);
+    aceitarPalpiteDeArte(e);
+    expect(palpites(e)).toEqual([]);
+    const f = montar('LOGO PROGRAMA');
+    f.commands.setTextSelection(3);
+    f.commands.command(({ tr }) => {
+      tr.setNodeMarkup(0, undefined, { ...f.state.doc.child(0).attrs, tipo: 'arte', confirmado: true });
+      return true;
+    });
+    expect(palpites(f)).toEqual([]);
+  });
+});
