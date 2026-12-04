@@ -96,9 +96,9 @@
 }
 .caixa-de-comentario textarea:focus { border-color: var(--ultra); box-shadow: 0 0 0 3px var(--ultra-suave); }
 .caixa-de-comentario-campo { position: relative; }
-/* #468: o estilo dos apps de mensagem: duas linhas e o botão redondo só com o ícone, à direita do campo */
+/* #468/#468b: o estilo dos apps de mensagem: uma linha que cresce até 4 (daí rola por dentro) e o botão redondo só com o ícone, à direita */
 .caixa-de-comentario.mensagem .caixa-de-comentario-campo { display: flex; align-items: flex-end; gap: 8px; }
-.caixa-de-comentario.mensagem textarea { flex: 1; min-width: 0; min-height: 58px; overflow-wrap: anywhere; }
+.caixa-de-comentario.mensagem textarea { flex: 1; min-width: 0; min-height: 40px; max-height: 98px; overflow-y: auto; scrollbar-width: thin; overflow-wrap: anywhere; }
 .caixa-de-comentario-enviar {
   flex: none; display: inline-grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%;
   background: var(--tinta); color: var(--papel); cursor: pointer; transition: opacity var(--rapido) var(--suave);

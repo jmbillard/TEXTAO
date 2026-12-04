@@ -603,7 +603,7 @@ export function CaixaDeComentario({
   avisar: (t: string) => void;
   /** o texto que a caixa já traz (editar o comentário da conversa do card, #246) */
   inicial?: string;
-  /** #468: o estilo dos apps de mensagem: o campo com duas linhas e o botão de enviar só com o ícone, à direita */
+  /** #468: o estilo dos apps de mensagem: o campo de uma linha que cresce e o botão de enviar só com o ícone, à direita */
   mensagem?: boolean;
 }) {
   const [texto, setTexto] = useState(inicial);
@@ -682,7 +682,7 @@ export function CaixaDeComentario({
       <div className="caixa-de-comentario-campo">
       <textarea
         ref={caixa}
-        rows={mensagem ? 2 : 1}
+        rows={1}
         value={texto}
         placeholder={dica}
         aria-label={rotulo === 'Comentar' ? 'O seu comentário' : rotulo === 'Guardar' ? 'O comentário editado' : 'A sua resposta'}

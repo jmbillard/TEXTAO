@@ -35,16 +35,26 @@ const CAPTURAS = process.env.CAPTURAS || '';
         assert.ok(Math.abs(m.bottom - m.cardBottom) <= 1, `${esquema}: pé ${m.bottom} x card ${m.cardBottom}`);
         assert.ok(m.listaDentro && m.peNoPe, `${esquema}: lista por dentro e campo no pé`);
       }
-      // #468: sem a nota "fica só no PROMeiro"; o campo com duas linhas e o enviar (só o ícone) à direita, desabilitado vazio
+      // #468: sem a nota "fica só no PROMeiro"; o campo com uma linha e o enviar (só o ícone) à direita, desabilitado vazio
       assert.doesNotMatch(await p.locator('.conversa-do-card').textContent(), /fica só no PROMeiro/);
       const campo = p.locator('.conversa-pe textarea'), enviar = p.locator('.conversa-pe').getByRole('button', { name: 'Comentar' });
-      assert.equal(await campo.getAttribute('rows'), '2');
+      assert.equal(await campo.getAttribute('rows'), '1');
+      const alturaVazio = (await campo.boundingBox()).height;
+      assert.ok(alturaVazio < 48, `${tela} ${esquema}: o campo vazio tem uma linha (${alturaVazio})`);
+      if (tela === 'computador') {
+        const centroCampo = await campo.evaluate((e) => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; });
+        const botao = p.locator('.card-aberto .cu-pe').getByRole('button').first();
+        const centroBotao = await botao.evaluate((e) => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; });
+        assert.ok(Math.abs(centroCampo - centroBotao) <= 2, `${esquema}: centro do campo ${centroCampo} x do botão do pé do card ${centroBotao}`);
+      }
       assert.ok(await enviar.isDisabled(), `${tela} ${esquema}: enviar desabilitado com o campo vazio`);
       assert.equal(await enviar.getAttribute('title'), 'Comentar');
       const [bc, be] = await Promise.all([campo.boundingBox(), enviar.boundingBox()]);
       assert.ok(be.x >= bc.x + bc.width - 1, `${tela} ${esquema}: o enviar à direita do campo`);
       await campo.fill('Oi');
       assert.ok(await enviar.isEnabled(), 'com texto, o enviar liga');
+      await campo.fill('um\ndois\ntrês');
+      assert.ok((await campo.boundingBox()).height > alturaVazio + 30, `${tela} ${esquema}: o campo cresce com 3 linhas`);
       await campo.fill('');
       if (CAPTURAS) { mkdirSync(CAPTURAS, { recursive: true }); await p.screenshot({ path: join(CAPTURAS, `conversa-${tela}-${esquema === 'light' ? 'claro' : 'escuro'}.png`) }); }
       console.log(`ok ${tela} ${esquema}`, JSON.stringify(m));

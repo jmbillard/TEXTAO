@@ -53,8 +53,9 @@
 .comentario-editado { color: var(--tinta3); font-style: italic; }
 .conversa-responder { margin: 6px 0 0 38px; font-size: 13px; }
 .conversa-responder-caixa { margin: 8px 0 0 38px; }
-.conversa-pe { padding: 12px 22px 16px; border-top: 1px solid var(--regua); }
-.conversa-pe .caixa-de-comentario { position: relative; }
+/* #468b: o pé alinha com o pé do card (cardUniversal.css, `.cu-pe`: 64 px de altura mínima, o conteúdo centrado) */
+.conversa-pe { display: flex; flex-direction: column; justify-content: center; min-height: 64px; box-sizing: border-box; padding: 10px 22px 12px; border-top: 1px solid var(--regua); }
+.conversa-pe .caixa-de-comentario { position: relative; margin-top: 0; }
 .conversa-so-le { margin: 0; font-size: 13px; color: var(--tinta3); }
 
 /* no computador: 360 px ao lado do card (o card foi para a esquerda, cardAberto.css) */
