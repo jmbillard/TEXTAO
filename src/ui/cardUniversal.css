@@ -190,6 +190,9 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cu-bolinha { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--cor); color: #fff; font: 600 10px/1 var(--sans); letter-spacing: 0.02em; }
 :root[data-theme='dark'] .cu-bolinha { background: color-mix(in srgb, var(--cor) 66%, #fff); color: #15130f; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .cu-bolinha { background: color-mix(in srgb, var(--cor) 66%, #fff); color: #15130f; } }
+/* as iniciais no span interno: o trim da caixa às maiúsculas (o cap e a linha de base) centra a tinta; o padding compensa o letter-spacing do último espaço (#474) */
+.cu-bolinha .cu-iniciais { padding-left: 0.02em; }
+@supports (text-box: trim-both cap alphabetic) { .cu-bolinha .cu-iniciais { text-box: trim-both cap alphabetic; } }
 /* #403: a pessoa que o PROMeiro só conhece pelo nome: as iniciais na cor neutra */
 .cu-bolinha.neutra, :root[data-theme='dark'] .cu-bolinha.neutra { background: var(--neutro); color: var(--tinta2); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .cu-bolinha.neutra { background: var(--neutro); color: var(--tinta2); } }

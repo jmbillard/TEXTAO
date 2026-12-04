@@ -1662,11 +1662,12 @@ edição aparecem só para quem edita (o editor e a produção da edição), nã
 _Evitar_: label, tag, marcador (o marcador é o status lido do Trello)
 
 **Etiqueta automática** (#237):
-A etiqueta que aparece e some pela regra (src/modelo/etiquetas.ts), com o reloginho: **Alteração** (arte e edição)
+A etiqueta que aparece e some pela regra (src/modelo/etiquetas.ts), com o raio (o mesmo sinal da automação na linha do tempo): **Alteração** (arte e edição)
 enquanto alguma alteração não está pronta; **Em aprovação** (arte) com todas as artes e alterações marcadas, antes da
 Entregue; **Aguardando arte** (edição) enquanto alguma arte da Produção não está marcada. Não se põe nem se tira à mão;
 na arte, vai ao card do Trello quando existe no quadro, e a linha do tempo registra quando entrou e saiu. #391: seguem o
 contador (#382): no card Entregue tudo conta como pronto e nenhuma aparece, na tela e no Trello.
+Decidido em 04/12/2026: automático é sempre o raio (a etiqueta automática e a automação na linha do tempo).
 
 **Seção Em aprovação** (#402):
 O grupo no topo da coluna Produzindo das Produções com os cards que estão com a etiqueta **Em aprovação** (a automática
