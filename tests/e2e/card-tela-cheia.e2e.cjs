@@ -1,6 +1,6 @@
 // #473: o botão de tela cheia do card aberto, ao lado do X. `NODE_PATH=$(npm root -g) npm run e2e:card-tela-cheia`
 // 1. o botão fica ao lado do X, com o mesmo tamanho; title e aria-label "Tela cheia" e aria-pressed;
-// 2. o clique leva o card a ocupar ~a janela (16 px de margem); o segundo clique volta ao tamanho de antes;
+// 2. o clique leva o card a ocupar ~a janela (inset 0, sem raio); o segundo clique volta ao tamanho de antes;
 // 3. fechar e reabrir volta ao normal; o Esc continua fechando;
 // 4. no celular não há botão; 5. com a conversa aberta em tela cheia, nada vaza (a conversa ao lado do card).
 // Com CAPTURAS=pasta, grava as capturas.
@@ -50,7 +50,8 @@ const foto = async (p, nome) => { if (CAPTURAS) await p.screenshot({ path: join(
       await botao.click();
       await assentou(p);
       const cheio = await caixa(p, '.card-aberto');
-      assert.ok(Math.abs(cheio.x - 16) <= 1 && Math.abs(cheio.y - 16) <= 1 && Math.abs(cheio.width - (1440 - 32)) <= 1 && Math.abs(cheio.height - (900 - 32)) <= 1, `tela cheia: ${JSON.stringify(cheio)}`);
+      assert.ok(Math.abs(cheio.x) <= 1 && Math.abs(cheio.y) <= 1 && Math.abs(cheio.width - 1440) <= 1 && Math.abs(cheio.height - 900) <= 1, `tela cheia: ${JSON.stringify(cheio)}`);
+      assert.equal(await p.locator('.card-aberto').evaluate((e) => getComputedStyle(e).borderRadius + '|' + getComputedStyle(e).boxShadow), '0px|none', 'sem raio nem sombra');
       assert.equal(await botao.getAttribute('title'), 'Sair da tela cheia');
       assert.equal(await botao.getAttribute('aria-label'), 'Sair da tela cheia');
       assert.equal(await botao.getAttribute('aria-pressed'), 'true');
@@ -63,8 +64,8 @@ const foto = async (p, nome) => { if (CAPTURAS) await p.screenshot({ path: join(
       await p.locator('.conversa-do-card').waitFor();
       await assentou(p);
       const [card, conv] = await Promise.all([caixa(p, '.card-aberto'), caixa(p, '.conversa-do-card')]);
-      assert.ok(card.x + card.width <= conv.x + 1, `o card não cobre a conversa: ${card.x + card.width} x ${conv.x}`);
-      assert.ok(conv.x + conv.width <= 1440 - 16 + 1 && conv.y >= 15 && conv.y + conv.height <= 900 - 15, `a conversa dentro da janela: ${JSON.stringify(conv)}`);
+      assert.ok(Math.abs(card.x + card.width - conv.x) <= 1, `o card não cobre a conversa: ${card.x + card.width} x ${conv.x}`);
+      assert.ok(Math.abs(conv.x + conv.width - 1440) <= 1 && Math.abs(conv.y) <= 1 && Math.abs(conv.y + conv.height - 900) <= 1, `a conversa encostada na borda direita: ${JSON.stringify(conv)}`);
       assert.ok(Math.abs(conv.y - card.y) <= 1 && Math.abs(conv.y + conv.height - (card.y + card.height)) <= 1, 'a conversa na altura do card');
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'a página não rola para o lado com a conversa');
       const vaza = await p.locator('.card-aberto, .conversa-do-card').evaluateAll((raizes) => raizes.flatMap((raiz) => {
@@ -103,7 +104,7 @@ const foto = async (p, nome) => { if (CAPTURAS) await p.screenshot({ path: join(
       await p.locator('.card-aberto .card-aberto-expandir').click();
       await assentou(p);
       const cheio = await caixa(p, '.card-aberto');
-      assert.ok(Math.abs(cheio.width - (820 - 32)) <= 1 && Math.abs(cheio.height - (1180 - 32)) <= 1, `tablet: ${JSON.stringify(cheio)}`);
+      assert.ok(Math.abs(cheio.width - 820) <= 1 && Math.abs(cheio.height - 1180) <= 1, `tablet: ${JSON.stringify(cheio)}`);
       await foto(p, 'tablet-tela-cheia');
       await ctx.close();
       console.log('ok tablet');

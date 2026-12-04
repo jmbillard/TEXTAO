@@ -34,17 +34,18 @@
   .card-aberto { transition: none; }
 }
 
-/* #473: a tela cheia (o botão ao lado do X): o painel ocupa a janela com 16 px de margem. Com a conversa ao lado (no
-   computador), o card cede 376 px à direita e a conversa ocupa o resto, na mesma altura. A troca é animada no
-   CardAberto (a largura e a altura); no celular o card já é a tela toda e o botão não existe. */
+/* #473: a tela cheia (o botão ao lado do X): o painel ocupa a janela inteira, sem margem, raio nem sombra. Com a conversa
+   ao lado (no computador), o card e a conversa (360 px) dividem a janela colados, com só uma linha fina entre eles. A
+   troca é animada no CardAberto (a largura e a altura); no celular o card já é a tela toda e o botão não existe. */
 @media (min-width: 601px) {
   .card-aberto-camada.tela-cheia > .card-aberto,
-  .card-aberto-camada.tela-cheia > .card-aberto:has(> .card-aberto-rolar > .cu > .cu-area) { left: 16px; right: 16px; top: 16px; bottom: 16px; width: auto; margin: 0; max-height: none; }
+  .card-aberto-camada.tela-cheia > .card-aberto:has(> .card-aberto-rolar > .cu > .cu-area) { inset: 0; width: auto; margin: 0; max-height: none; border-radius: 0; box-shadow: none; }
+  .card-aberto-camada.tela-cheia .conversa-do-card { border-radius: 0; box-shadow: none; border-left: 1px solid var(--regua); }
 }
 @media (min-width: 1101px) {
   .card-aberto-camada.tela-cheia.com-lado > .card-aberto,
-  .card-aberto-camada.tela-cheia.com-lado > .card-aberto:has(> .card-aberto-rolar > .cu > .cu-area) { right: calc(16px + var(--card-aberto-lado)); }
-  .card-aberto-camada.tela-cheia.com-lado .conversa-do-card { left: auto; right: 16px; top: 16px; bottom: 16px; }
+  .card-aberto-camada.tela-cheia.com-lado > .card-aberto:has(> .card-aberto-rolar > .cu > .cu-area) { right: 360px; }
+  .card-aberto-camada.tela-cheia.com-lado .conversa-do-card { left: auto; right: 0; top: 0; bottom: 0; }
 }
 
 @media (max-width: 600px) {
