@@ -1,4 +1,4 @@
-import { lazy, useEffect, type ComponentType, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, type ComponentType, type ReactNode } from 'react';
 
 /* As telas carregadas sob demanda (#477). O pacote inicial leva a casca, o Hoje, a Fila, as Produções e a Pauta; as
    outras telas vêm no módulo delas, na primeira vez que abrem. Este arquivo só guarda os `import()` (nada de import
@@ -39,10 +39,24 @@ function baixar<T>(tela: TelaSobDemanda): Promise<T> {
   return p;
 }
 
-/** Uma tela de um módulo carregado sob demanda: o `lazy` do React, pelo nome da exportação. */
-function sobDemanda<M, K extends keyof M>(tela: TelaSobDemanda, nome: K) {
+/**
+ * Uma tela de um módulo carregado sob demanda, pelo nome da exportação. Cada tela tem a espera dela (o `Suspense`
+ * dentro da própria peça): ao trocar de tela, a de antes sai e a nova mostra a espera no lugar, sem a de antes ficar
+ * escondida por baixo.
+ * @param espera 'pagina': a `EsperaDaTela`, com o `topo` que a tela recebe; 'nada': nada no lugar (o Comparar, que abre
+ *   por cima da Fila, e o tour); 'fora': o `lazy` puro, e quem usa põe a espera (o texto e a Descrição do card)
+ */
+function sobDemanda<M, K extends keyof M>(tela: TelaSobDemanda, nome: K, espera: 'pagina' | 'nada' | 'fora' = 'pagina'): M[K] {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return lazy(() => baixar<M>(tela).then((m) => ({ default: m[nome] as ComponentType<any> }))) as unknown as M[K];
+  const Lazy = lazy(() => baixar<M>(tela).then((m) => ({ default: m[nome] as ComponentType<any> })));
+  if (espera === 'fora') return Lazy as unknown as M[K];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const ComEspera = (props: any) => (
+    <Suspense fallback={espera === 'pagina' ? <EsperaDaTela topo={props.topo} /> : null}>
+      <Lazy {...props} />
+    </Suspense>
+  );
+  return ComEspera as unknown as M[K];
 }
 
 export const Configuracao = sobDemanda<typeof import('./Configuracao'), 'Configuracao'>('configuracao', 'Configuracao');
@@ -53,12 +67,12 @@ export const TelaEditor = sobDemanda<typeof import('./TelaEditor'), 'TelaEditor'
 export const ListaDasCampanhas = sobDemanda<typeof import('./Campanhas'), 'ListaDasCampanhas'>('campanhas', 'ListaDasCampanhas');
 export const PaginaDaCampanha = sobDemanda<typeof import('./Campanhas'), 'PaginaDaCampanha'>('campanhas', 'PaginaDaCampanha');
 export const Cadastros = sobDemanda<typeof import('./Cadastros'), 'Cadastros'>('cadastros', 'Cadastros');
-export const Comparar = sobDemanda<typeof import('./Comparar'), 'Comparar'>('comparar', 'Comparar');
+export const Comparar = sobDemanda<typeof import('./Comparar'), 'Comparar'>('comparar', 'Comparar', 'nada');
 export const Filmes = sobDemanda<typeof import('./Filmes'), 'Filmes'>('filmes', 'Filmes');
 export const MeusRoteiros = sobDemanda<typeof import('./MeusRoteiros'), 'MeusRoteiros'>('roteiros', 'MeusRoteiros');
-export const TourDaRevisao = sobDemanda<typeof import('../tour/TourDaRevisao'), 'TourDaRevisao'>('tour', 'TourDaRevisao');
-export const TextoParaLer = sobDemanda<typeof import('./TextoParaLer'), 'TextoParaLer'>('textoDoCard', 'TextoParaLer');
-export const DescricaoDoCard = sobDemanda<typeof import('./DescricaoDoCard'), 'DescricaoDoCard'>('descricao', 'DescricaoDoCard');
+export const TourDaRevisao = sobDemanda<typeof import('../tour/TourDaRevisao'), 'TourDaRevisao'>('tour', 'TourDaRevisao', 'nada');
+export const TextoParaLer = sobDemanda<typeof import('./TextoParaLer'), 'TextoParaLer'>('textoDoCard', 'TextoParaLer', 'fora');
+export const DescricaoDoCard = sobDemanda<typeof import('./DescricaoDoCard'), 'DescricaoDoCard'>('descricao', 'DescricaoDoCard', 'fora');
 
 /** Adianta o módulo de uma tela (o mouse ou o dedo no caminho do topo, o navegador ocioso). Nunca falha alto. */
 export function adiantarTela(tela: TelaSobDemanda | undefined) {
