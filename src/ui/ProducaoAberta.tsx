@@ -61,6 +61,7 @@ import { useCadastroDeAtracao } from './cadastroDeAtracao';
 import { ArteDaProducao, ListaDasArtes, SO_NO_CARD } from './ArteDaProducao';
 import { linhaDoTempoDaProducaoAberta } from '../modelo/linhaDoTempo';
 import { LinhaDoTempoDoCard, TempoNoPe } from './LinhaDoTempoDoCard';
+import { CaixaQueSobe } from './CaixaQueSobe';
 import { ROTULO_DA_COLUNA, type CardDaProducao, type ColunaDoBloco } from '../modelo/producoesPorPraca';
 import { PrazoDoCard, useDefinirPrazo } from './PrazoDaProducao';
 import { useDesdeDaMarca } from './riscos';
@@ -1147,14 +1148,12 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   const podeApagar = armazenamento.tipo === 'servidor' && pode('producoes', card.praca);
 
   const tempoAberto = abertas.has('tempo');
-  /* #403: a linha do tempo nova (a E do #400), recolhida de início. #441: no pé do card (o rótulo e a última ação); aberta,
-     a caixa dela no fim da coluna do texto (sem o roteiro ao lado, no card todo) */
+  /* #403: a linha do tempo nova (a E do #400), recolhida de início. #441: no pé do card (o rótulo e a última ação). #465:
+     aberta, sobe do pé por cima do corpo do card (a `CaixaQueSobe`), sem empurrar nada; fecha no rótulo, fora ou no Esc */
   const linhaDoTempo = (
-    <div className={`cu-gaveta${tempoAberto ? ' aberta' : ''}`} aria-hidden={!tempoAberto} inert={!tempoAberto}>
-      <div className="cartao cu-tempo-caixa">
-        <LinhaDoTempoDoCard id="tempo" naCaixa itens={itensDoTempo} aberta={tempoAberto} alternar={() => alternar('tempo')} pessoa={(n) => pessoaDe(n, '')} />
-      </div>
-    </div>
+    <CaixaQueSobe className="cu-gaveta" classeDoCartao="cu-tempo-caixa" aberta={tempoAberto} fechar={() => tempoAberto && alternar('tempo')} controle="cu-rotulo-tempo">
+      <LinhaDoTempoDoCard id="tempo" naCaixa itens={itensDoTempo} aberta={tempoAberto} alternar={() => alternar('tempo')} pessoa={(n) => pessoaDe(n, '')} />
+    </CaixaQueSobe>
   );
   /** #408: o texto do roteiro, com o redator e o "abrir a revisão" no pé (#417: o mesmo pé na seção recolhida) */
   const redatorDoTexto = (
@@ -1447,10 +1446,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
         <div className={`cu-corpo-do-card ${arranjo}`} ref={corpo}>
           {arranjo === 'duas' ? (
             <>
-              <div className="cu-texto-col">
-                {caixaDoTexto}
-                {linhaDoTempo}
-              </div>
+              <div className="cu-texto-col">{caixaDoTexto}</div>
               <div className="cu-lado-rola">{asSecoes}</div>
             </>
           ) : (
@@ -1459,9 +1455,9 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
                 {secaoDoTexto}
                 {asSecoes}
               </div>
-              {linhaDoTempo}
             </>
           )}
+          {linhaDoTempo}
         </div>
       </div>
 
