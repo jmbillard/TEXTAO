@@ -9,7 +9,9 @@
 // 3. Grava `docs/medicoes/telas-AAAA-MM-DD.md` com as tabelas.
 //
 // Precisa do Playwright com o Chromium, instalado globalmente: NODE_PATH=$(npm root -g) npm run medir:telas
-// Opções (variáveis): SEM_BUILD=1 (usa o dist/ que já está lá, sem o relatório novo), RODADAS=3, SO=hoje,pauta (só essas telas).
+// Opções (variáveis): SEM_BUILD=1 (usa o dist/ que já está lá, sem o relatório novo), RODADAS=3, SO=hoje,pauta (só essas telas),
+// DEPOIS=1 (o depois da divisão: grava `telas-AAAA-MM-DD-depois.md`) e ANTES=docs/medicoes/telas-….md (o relatório de antes,
+// para a tabela de antes e depois por tela).
 const assert = require('node:assert/strict');
 const { execSync } = require('node:child_process');
 const fs = require('node:fs');
@@ -22,6 +24,8 @@ const RAIZ = path.join(__dirname, '..');
 const DIST = path.join(RAIZ, 'dist');
 const RODADAS = Number(process.env.RODADAS || 3);
 const SO = process.env.SO ? process.env.SO.split(',') : null;
+const DEPOIS = !!process.env.DEPOIS;
+const ANTES = process.env.ANTES ? path.resolve(RAIZ, process.env.ANTES) : null;
 const REDE = { offline: false, latency: 60, downloadThroughput: (9 * 1e6) / 8, uploadThroughput: (1.5 * 1e6) / 8 };
 const CPU = 4;
 
@@ -102,19 +106,22 @@ function composicao(peso) {
   const arq = path.join(RAIZ, 'docs', 'medicoes', 'composicao', 'composicao.json');
   if (!fs.existsSync(arq)) return null;
   const d = JSON.parse(fs.readFileSync(arq, 'utf8'));
-  const chave = peso.principal.rel;
+  // #477: o pacote inicial são todos os pedaços de JS que o index.html carrega (o principal e os que ele pré-carrega)
+  const iniciais = peso.lista.filter((a) => a.noInicio && a.tipo === 'js');
+  const chaves = new Set(iniciais.map((a) => a.rel));
   const mods = new Map();
   for (const [uid, m] of Object.entries(d.nodeMetas)) {
-    const pid = m.moduleParts[chave];
-    if (!pid) continue;
-    const p = d.nodeParts[pid];
-    mods.set(uid, { uid, id: m.id, r: p.renderedLength, g: p.gzipLength, imported: m.imported.filter((i) => !i.dynamic).map((i) => i.uid) });
+    for (const [chave, pid] of Object.entries(m.moduleParts)) {
+      if (!chaves.has(chave)) continue;
+      const p = d.nodeParts[pid];
+      mods.set(uid, { uid, id: m.id, r: p.renderedLength, g: p.gzipLength, imported: m.imported.filter((i) => !i.dynamic).map((i) => i.uid) });
+    }
   }
   const somaR = [...mods.values()].reduce((s, m) => s + m.r, 0);
   const somaG = [...mods.values()].reduce((s, m) => s + m.g, 0);
   // o visualizer mede cada módulo como entrou, antes de minificar: escala para os bytes de verdade do pacote
-  const eR = peso.principal.bruto / somaR;
-  const eG = peso.principal.gzip / somaG;
+  const eR = iniciais.reduce((t, a) => t + a.bruto, 0) / somaR;
+  const eG = iniciais.reduce((t, a) => t + a.gzip, 0) / somaG;
   for (const m of mods.values()) ((m.r *= eR), (m.g *= eG));
   const area = (id) => {
     const lib = /node_modules\/((?:@[^/]+\/)?[^/]+)/.exec(id);
@@ -144,7 +151,7 @@ function composicao(peso) {
   }
   const top = [...itens.values()].sort((a, b) => b.r - a.r).slice(0, 10);
   const grafo = new Map(Object.entries(d.nodeMetas).map(([uid, m]) => [uid, m.imported.filter((i) => !i.dynamic).map((i) => i.uid)]));
-  return { mods, grafo, porArea, top, eR, eG };
+  return { mods, grafo, porArea, top, eR, eG, iniciais };
 }
 
 /** O que cada tela puxa para o pacote principal: os módulos que só ela alcança (a casca e o que é de mais de uma tela ficam à parte). */
@@ -215,18 +222,18 @@ function itensPorLib(ms) {
 
 function textoDaComposicao(peso, comp, puxada) {
   if (!comp) return '_O relatório de composição não foi gerado (rode sem `SEM_BUILD`)._\n';
-  const p = peso.principal;
+  const p = { rel: comp.iniciais.length > 1 ? `${comp.iniciais.length} pedaços de JS do início (o \`${peso.principal.rel}\` e os que ele pré-carrega)` : `\`${peso.principal.rel}\``, bruto: comp.iniciais.reduce((t, a) => t + a.bruto, 0), gzip: comp.iniciais.reduce((t, a) => t + a.gzip, 0) };
   const tot = comp.mods.size;
   const areas = Object.entries(comp.porArea).sort((a, b) => b[1].r - a[1].r);
   const fontes = peso.lista.filter((a) => a.tipo === 'fonte');
   const wasm = peso.lista.filter((a) => a.tipo === 'wasm');
-  let t = `Pacote principal: \`${p.rel}\`, ${kb(p.bruto)} bruto, ${kb(p.gzip)} gzip, ${tot} módulos. Os tamanhos por módulo são os do rollup-plugin-visualizer, reescalados para os bytes reais do pacote minificado (estimativa).\n\n`;
+  let t = `Pacote inicial: ${p.rel}, ${kb(p.bruto)} bruto, ${kb(p.gzip)} gzip, ${tot} módulos. Os tamanhos por módulo são os do rollup-plugin-visualizer, reescalados para os bytes reais do pacote minificado (estimativa).\n\n`;
   t += tabela(['Área', 'Módulos', 'Bruto (estimado)', 'Gzip (estimado)', '% do pacote'], areas.map(([a, v]) => [a, String(v.n), kb(v.r), kb(v.g), `${((v.r / p.bruto) * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`]));
-  t += `\n\nFora do pacote principal (arquivos próprios): ${fontes.length} fontes (${kb(fontes.reduce((s, a) => s + a.bruto, 0))}, o navegador baixa só as que o CSS usa na tela) e ${wasm.length} wasm (${wasm.map((a) => `\`${a.rel}\` ${kb(a.bruto)}`).join(', ') || 'nenhum'}), mais o CSS de ${kb(peso.lista.filter((a) => /^assets\/index-.*\.css$/.test(a.rel)).reduce((s, a) => s + a.bruto, 0))}.\n\n`;
-  t += '### Os 10 maiores itens do pacote principal\n\n';
+  t += `\n\nFora do pacote principal (arquivos próprios): ${fontes.length} fontes (${kb(fontes.reduce((s, a) => s + a.bruto, 0))}, o navegador baixa só as que o CSS usa na tela) e ${wasm.length} wasm (${wasm.map((a) => `\`${a.rel}\` ${kb(a.bruto)}`).join(', ') || 'nenhum'}), mais o CSS do início, de ${kb(peso.lista.filter((a) => a.noInicio && a.tipo === 'css').reduce((s, a) => s + a.bruto, 0))}.\n\n`;
+  t += '### Os 10 maiores itens do pacote inicial\n\n';
   t += tabela(['#', 'Item', 'Módulos', 'Bruto (estimado)', 'Gzip (estimado)'], comp.top.map((i, k) => [String(k + 1), i.nome, String(i.n), kb(i.r), kb(i.g)]));
   if (puxada) {
-    t += '\n\n### O que cada tela puxa para o pacote principal\n\n';
+    t += '\n\n### O que cada tela puxa para o pacote inicial\n\n';
     t += `A casca (o que o \`main.tsx\` e o \`App.tsx\` alcançam sem passar por uma tela) pesa ${kb(puxada.casca.r)} bruto e vai sempre. "Só dela" são os módulos que só aquela tela alcança (sairiam do pacote inicial se ela fosse sob demanda); "com o partilhado" soma o que ela divide com outras telas. As telas se somam acima de 100% porque dividem módulos.\n\n`;
     t += tabela(
       ['Tela', 'Só dela (bruto)', 'Só dela (gzip)', 'Com o partilhado (bruto)', 'O que pesa nela'],
@@ -341,6 +348,9 @@ async function rodar(navegador, base, tela) {
   await p.addInitScript(marcar('pronto', tela.seletor));
   await p.goto(base + tela.hash, { waitUntil: 'commit' });
   await p.waitForFunction(() => window.__marcas?.pronto != null, null, { timeout: 120_000, polling: 50 });
+  // #477: o JS que já tinha chegado quando o conteúdo apareceu (o pacote da tela); depois disso vem o que se adianta no ócio
+  const ehJs = (r) => /\.m?js(\?|$)/.test(r.url) || /javascript/.test(r.mime);
+  const jsNoConteudo = [...reqs.values()].filter((r) => ehJs(r) && r.enc > 0).reduce((t, r) => t + r.enc, 0);
   let abriu = null;
   if (tela.depois) {
     await p.evaluate(marcar('abriu', tela.depois.seletor));
@@ -354,8 +364,8 @@ async function rodar(navegador, base, tela) {
   // um respiro para o que o React puxa logo depois de pintar (modulepreload, chunks sob demanda)
   await p.waitForTimeout(2500);
   const fcp = await p.evaluate(() => performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? null);
-  const js = [...reqs.values()].filter((r) => /\.m?js(\?|$)/.test(r.url) || /javascript/.test(r.mime));
-  const res = { fcp, pronto: tela.depois ? final : pronto, prontoAntes: tela.depois ? pronto : null, abriu, jsEnc: js.reduce((s, r) => s + r.enc, 0), jsDec: js.reduce((s, r) => s + r.dec, 0), nJs: js.length, erros };
+  const js = [...reqs.values()].filter(ehJs);
+  const res = { jsNoConteudo, fcp, pronto: tela.depois ? final : pronto, prontoAntes: tela.depois ? pronto : null, abriu, jsEnc: js.reduce((s, r) => s + r.enc, 0), jsDec: js.reduce((s, r) => s + r.dec, 0), nJs: js.length, erros };
   await ctx.close();
   return res;
 }
@@ -368,10 +378,33 @@ async function medirTela(navegador, base, tela) {
     console.log(`  ${tela.nome} #${i + 1}: FCP ${ms(r.fcp)}, pronto ${ms(r.pronto)}, JS ${kb(r.jsEnc)} (${r.nJs} arquivos)`);
   }
   const m = (k) => mediana(rodadas.map((r) => r[k]));
-  return { ...tela, fcp: m('fcp'), pronto: m('pronto'), prontoAntes: m('prontoAntes'), abriu: m('abriu'), jsEnc: m('jsEnc'), jsDec: m('jsDec'), nJs: m('nJs'), erros: rodadas.flatMap((r) => r.erros), rodadas };
+  return { ...tela, fcp: m('fcp'), pronto: m('pronto'), prontoAntes: m('prontoAntes'), abriu: m('abriu'), jsEnc: m('jsEnc'), jsDec: m('jsDec'), jsNoConteudo: m('jsNoConteudo'), nJs: m('nJs'), erros: rodadas.flatMap((r) => r.erros), rodadas };
 }
 
 /* ---------------------------------------------------------------- 3. o relatório */
+
+/** A tabela de antes e depois por tela: as linhas da tabela "As telas no celular" do relatório de antes, ao lado das de agora. */
+function antesEDepois(textoAntes, resultados, peso) {
+  const linhas = new Map();
+  const secao = textoAntes.split('## As telas no celular')[1] ?? '';
+  for (const l of secao.split('\n')) {
+    const c = l.split('|').map((x) => x.trim());
+    if (c.length >= 7 && /ms$/.test(c[2] ?? '')) linhas.set(c[1], { fcp: c[2], pronto: c[3], js: c[4] });
+  }
+  const ini = /\*\*Tudo que o `index.html` carrega no início\*\*[^|]*\|[^|]*\|\s*\*\*([^*]+)\*\*\s*\|\s*\*\*([^*]+)\*\*/.exec(textoAntes);
+  const agoraIni = peso.lista.filter((a) => a.noInicio);
+  const jsIni = (l) => l.filter((a) => a.tipo === 'js').reduce((t, a) => t + a.gzip, 0);
+  let t = '## Antes e depois\n\n';
+  t += `O pacote inicial (o que o \`index.html\` carrega, JS e CSS, gzip): ${ini ? ini[2] : '?'} antes, ${kb(agoraIni.reduce((s, a) => s + a.gzip, 0))} agora (só o JS: ${kb(jsIni(agoraIni))}).\n\n`;
+  t += tabela(
+    ['Tela', 'FCP antes', 'FCP depois', 'Conteúdo antes', 'Conteúdo depois', 'JS antes (gzip)', 'JS até o conteúdo depois', 'JS baixado depois'],
+    resultados.map((r) => {
+      const a = linhas.get(r.nome) ?? {};
+      return [r.nome, a.fcp ?? '—', ms(r.fcp), a.pronto ?? '—', ms(r.pronto), a.js ?? '—', kb(r.jsNoConteudo), kb(r.jsEnc)];
+    }),
+  );
+  return t;
+}
 
 function hoje() {
   const d = new Date();
@@ -442,15 +475,17 @@ const git = (c) => {
 
   const data = hoje();
   let md = `# Medição de peso e de abertura das telas (${data})\n\n`;
-  md += `Ticket #477, o antes da divisão por tela. Commit medido: \`${git('rev-parse --short HEAD')}\` (${git('rev-parse --abbrev-ref HEAD')}). Gerado por \`npm run medir:telas\`.\n\n`;
+  md += `Ticket #477, ${DEPOIS ? 'o depois da divisão por tela (cada tela fora do Hoje, da Fila, das Produções e da Pauta carrega sob demanda)' : 'o antes da divisão por tela'}. Commit medido: \`${git('rev-parse --short HEAD')}\` (${git('rev-parse --abbrev-ref HEAD')}). Gerado por \`npm run medir:telas\`.\n\n`;
   md += '## A build\n\n' + tabelaDaBuild(peso) + '\n\n';
-  md += '## O pacote principal por dentro\n\n' + textoDaComposicao(peso, comp, puxada) + '\n\n';
+  md += '## O pacote inicial por dentro\n\n' + textoDaComposicao(peso, comp, puxada) + '\n\n';
   md += '## As telas no celular\n\n';
   md += `Build de produção servida por um servidor próprio (gzip como na produção), com os dados fictícios dos e2e. Celular emulado: Pixel 7 (${PIXEL.viewport.width}x${PIXEL.viewport.height}, toque), CPU ${CPU}x mais lenta (\`Emulation.setCPUThrottlingRate\`), rede 4G simulada (\`Network.emulateNetworkConditions\`: 9 Mbps de descida, 1,5 Mbps de subida, 60 ms de latência). ${RODADAS} rodadas por tela, cada uma num contexto novo (cache vazio); a tabela traz a mediana. Tempos contados desde o início da navegação.\n\n`;
   md += tabela(
-    ['Tela', 'FCP', 'Até o conteúdo', 'JS baixado (gzip)', 'JS descomprimido', 'Arquivos JS'],
-    resultados.map((r) => [r.nome, ms(r.fcp), ms(r.pronto), kb(r.jsEnc), kb(r.jsDec), String(r.nJs)]),
+    ['Tela', 'FCP', 'Até o conteúdo', 'JS até o conteúdo (gzip)', 'JS baixado (gzip)', 'JS descomprimido', 'Arquivos JS'],
+    resultados.map((r) => [r.nome, ms(r.fcp), ms(r.pronto), kb(r.jsNoConteudo), kb(r.jsEnc), kb(r.jsDec), String(r.nJs)]),
   );
+  md += '\n\n"JS até o conteúdo" é o que já tinha chegado quando o conteúdo apareceu; "JS baixado" soma o que chega até 2,5 s depois (com as telas que se adiantam no ócio do navegador).';
+  if (ANTES && fs.existsSync(ANTES)) md += '\n\n' + antesEDepois(fs.readFileSync(ANTES, 'utf8'), resultados, peso);
   md += '\n\nO "conteúdo" de cada tela, o seletor que se espera visível (com tamanho maior que zero):\n\n';
   md += resultados.map((r) => `- **${r.nome}**: ${r.seletorTexto}.${r.id === 'card' ? ` O cartão do quadro aparece em ${ms(r.prontoAntes)}; abrir o card depois leva ${ms(r.abriu)} do toque até o painel.` : ''}${r.id === 'filmes' ? ` A agenda aparece em ${ms(r.prontoAntes)}; trocar para o banco leva ${ms(r.abriu)}.` : ''}`).join('\n');
   md += '\n\n### Rodadas (para ver a variação)\n\n';
@@ -458,7 +493,7 @@ const git = (c) => {
   md += '\n';
   const comErro = resultados.filter((r) => r.erros.length);
   if (comErro.length) md += `\nErros de página: ${comErro.map((r) => `${r.nome}: ${[...new Set(r.erros)].join('; ')}`).join(' | ')}\n`;
-  const saida = path.join(RAIZ, 'docs', 'medicoes', `telas-${data}.md`);
+  const saida = path.join(RAIZ, 'docs', 'medicoes', `telas-${data}${DEPOIS ? '-depois' : ''}.md`);
   fs.mkdirSync(path.dirname(saida), { recursive: true });
   fs.writeFileSync(saida, md);
   console.log(`\nGravado em ${path.relative(RAIZ, saida)}`);
