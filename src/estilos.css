@@ -3837,18 +3837,24 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .info-da-revisao .ir-tempo-recolhe > .cu-secao { padding: 6px 0 0; }
 .info-da-revisao .ir-tempo-recolhe .ir-tempo { padding-top: 0; border-top: 0; }
 /* as pessoas na claquete (#343): o mesmo arranjo do locutor, do selo e do tempo (a `.trio`), com as bolinhas */
-.claquete .ir-pessoas { margin: 0; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.25fr); }
+.claquete .ir-pessoas { margin: 0; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.1fr); }
 .claquete .ir-pessoas dt { margin: 0; }
 .claquete .ir-pessoas dd { margin: 0 0 0 -3px; display: flex; flex-wrap: wrap; align-items: center; gap: 0 2px; min-width: 0; }
 .claquete .ir-pessoas .cu-pessoa { height: 28px; padding-right: 7px; font-size: 13.5px; color: #f4f1ea; }
 .claquete .ir-pessoas .cu-pessoa:hover, .claquete .ir-pessoas .cu-pessoa[aria-expanded='true'] { background: rgb(244 241 234 / 12%); }
 /* o "você" na claquete escura: o laranja vivo (o --ultra-tinta é para o papel claro) */
 .claquete .ir-pessoas .cu-pessoa.voce .cu-nome { color: var(--ultra); }
-.claquete .ir-pessoas .vazio-a-mao { color: rgb(244 241 234 / 62%); padding-left: 3px; }
+.claquete .ir-pessoas .vazio-a-mao { color: rgb(244 241 234 / 62%); padding-left: 3px; font-size: 13.5px; line-height: 1.5; }
 .claquete .ir-pessoas .escolha-nome-valor { font: 500 13.5px/1.4 var(--sans); color: #f4f1ea; border-bottom: 1px dashed transparent; }
 .claquete .ir-pessoas .escolha-nome-valor:hover, .claquete .ir-pessoas .escolha-nome-valor[aria-expanded='true'] { border-bottom-color: rgb(244 241 234 / 45%); }
 .claquete .ir-pessoas .escolha-nome-valor.vago .duvida { color: var(--claquete-falta); }
 .claquete .ir-pessoas .escolha-nome { flex: 1; min-width: 0; }
+/* o palpite do redator (#463): na célula estreita, a mesma letra das outras (13,5 px), o nome e o motivo quebram dentro da caixa */
+.claquete .ir-pessoas .palpite { grid-template-columns: minmax(0, 1fr) auto; max-width: 100%; }
+.claquete .ir-pessoas .palpite .sug { font-size: 13.5px; line-height: 1.4; text-align: left; white-space: normal; overflow-wrap: break-word; min-width: 0; }
+.claquete .ir-pessoas .palpite .motivo { font-size: 12px; line-height: 1.3; white-space: normal; overflow-wrap: anywhere; }
+.claquete .ir-pessoas .cu-pessoa { max-width: 100%; min-width: 0; }
+.claquete .ir-pessoas .cu-pessoa .cu-nome { min-width: 0; overflow-wrap: anywhere; }
 /* o redator sem nome (#240): a bolinha tracejada e "escolher" */
 .ir-escolher-redator { display: flex; align-items: center; gap: 7px; flex: 1; min-width: 0; padding-left: 3px; }
 .cu-bolinha.vaga { background: none !important; border: 1.5px dashed var(--regua-forte); }

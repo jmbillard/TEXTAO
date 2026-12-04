@@ -17,6 +17,7 @@
     "e2e:ao-vivo": "node tests/e2e/ao-vivo.e2e.cjs",
     "e2e:agenda": "node tests/e2e/agenda-celular.e2e.cjs",
     "e2e:editor": "node tests/e2e/editor-celular.e2e.cjs",
+    "e2e:claquete-sem-sobrepor": "node tests/e2e/claquete-sem-sobrepor.e2e.cjs",
     "e2e:cadeado": "node tests/e2e/cadeado.e2e.cjs",
     "e2e:entrar": "node tests/e2e/entrar.e2e.cjs",
     "e2e:enviar": "node tests/e2e/enviar.e2e.cjs",
