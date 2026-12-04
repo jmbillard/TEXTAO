@@ -556,6 +556,7 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cu-area > .cu-cabeca > .cu-aviso { grid-column: 1 / -1; grid-row: 4; }
 .cu-cab-botoes { display: flex; align-items: center; gap: 6px; }
 .cu-cab-botoes .card-aberto-fechar { margin: 0 -6px 0 0; }
+.cu-cab-botoes .card-aberto-expandir { margin: 0; }
 /* o que some ao rolar (o Status e as etiquetas, as campanhas, o Filme): a altura desliza, sobe e esmaece */
 .cu-some { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr; opacity: 1; transform: none; transition: grid-template-rows var(--dura) var(--suave), opacity var(--dura) var(--suave), transform var(--dura) var(--suave); }
 /* o recuo dentro do recorte: o fundo do hover dos botões (que sai da caixa) não é cortado; aberta, nada corta (os
