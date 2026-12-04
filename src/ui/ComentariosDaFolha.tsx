@@ -592,6 +592,7 @@ export function CaixaDeComentario({
   foco,
   avisar,
   inicial = '',
+  mensagem,
 }: {
   pessoas: Quem[];
   rotulo: string;
@@ -602,6 +603,8 @@ export function CaixaDeComentario({
   avisar: (t: string) => void;
   /** o texto que a caixa já traz (editar o comentário da conversa do card, #246) */
   inicial?: string;
+  /** #468: o estilo dos apps de mensagem: o campo com duas linhas e o botão de enviar só com o ícone, à direita */
+  mensagem?: boolean;
 }) {
   const [texto, setTexto] = useState(inicial);
   const [cursor, setCursor] = useState(inicial.length);
@@ -675,10 +678,11 @@ export function CaixaDeComentario({
     }
   };
   return (
-    <div className="caixa-de-comentario" onClick={(e) => e.stopPropagation()}>
+    <div className={`caixa-de-comentario${mensagem ? ' mensagem' : ''}`} onClick={(e) => e.stopPropagation()}>
+      <div className="caixa-de-comentario-campo">
       <textarea
         ref={caixa}
-        rows={1}
+        rows={mensagem ? 2 : 1}
         value={texto}
         placeholder={dica}
         aria-label={rotulo === 'Comentar' ? 'O seu comentário' : rotulo === 'Guardar' ? 'O comentário editado' : 'A sua resposta'}
@@ -691,6 +695,12 @@ export function CaixaDeComentario({
         onSelect={(e) => setCursor(e.currentTarget.selectionStart)}
         onKeyDown={tecla}
       />
+      {mensagem && (
+        <button type="button" className="caixa-de-comentario-enviar" aria-label={rotulo} title={rotulo} disabled={!texto.trim() || enviando} onClick={mandar}>
+          <Icone nome="enviar" tam={17} traco={1.9} />
+        </button>
+      )}
+      </div>
       {sugestoes.length > 0 && (
         <ul className="mencao-lista" role="listbox" aria-label="Chamar alguém">
           {sugestoes.map((p, i) => (
@@ -711,16 +721,18 @@ export function CaixaDeComentario({
           ))}
         </ul>
       )}
-      <div className="caixa-de-comentario-acoes">
-        <button type="button" className="botao" disabled={!texto.trim() || enviando} onClick={mandar}>
-          {enviando ? 'Enviando…' : rotulo}
-        </button>
-        {cancelar && (
-          <button type="button" className="botao-texto" onClick={cancelar}>
-            Cancelar
+      {!mensagem && (
+        <div className="caixa-de-comentario-acoes">
+          <button type="button" className="botao" disabled={!texto.trim() || enviando} onClick={mandar}>
+            {enviando ? 'Enviando…' : rotulo}
           </button>
-        )}
-      </div>
+          {cancelar && (
+            <button type="button" className="botao-texto" onClick={cancelar}>
+              Cancelar
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

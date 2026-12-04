@@ -20,7 +20,7 @@ import { CLASSE_DO_MUDOU, TEXTO_DO_MUDOU } from '../modelo/arteNoTexto';
    celular, a tela toda, com o voltar para o card). O fio é o da escrita (ItemDoFio e CaixaDeComentario): responder, a
    bolinha da pessoa com o balão do nome e da foto, a área de quem escreveu e quando, as menções com @. Cada pessoa edita
    ("editado") e apaga o próprio comentário a qualquer momento; o administrador também apaga o dos outros; o apagar tem
-   a CaixinhaDoDesfazer do card. Fica só no PROMeiro (nada vai ao Trello).
+   a CaixinhaDoDesfazer do card (nada vai ao Trello).
    Os novos são os dos outros desde a última visita da pessoa ao card (por pessoa e por card). Com novidade, o balão dá
    uma sacudida ao abrir o card e a cada comentário novo que chega, e o painel abre sozinho; com o movimento reduzido, não
    sacode. O aviso do topo (a menção) leva ao card com o painel aberto. */
@@ -192,7 +192,7 @@ function BolinhaDoFio({ c }: { c: ComentarioDoCard }) {
 /**
  * O painel de conversa, ao lado do card (no `CardAberto`, pela camada dele). O cabeçalho (o título, quantos, os novos e
  * o fechar; no celular, o voltar para o card), a linha dos novos desde a última visita, os fios e, embaixo, a caixa de
- * escrever com "fica só no PROMeiro".
+ * escrever (duas linhas e o botão de enviar com o ícone, #468).
  */
 export function PainelDaConversa({ conversa, apagado, avisar }: { conversa: Conversa; apagado: (c: ComentarioDoCard) => void; avisar: (t: string) => void }) {
   const { camada, mostrar } = useLadoDoCardAberto();
@@ -279,7 +279,6 @@ export function PainelDaConversa({ conversa, apagado, avisar }: { conversa: Conv
         <button type="button" className="card-aberto-fechar conversa-fechar" aria-label="Fechar a conversa" title="Fechar a conversa (Esc)" onClick={fechar}>
           <Icone nome="fechar" tam={18} traco={1.8} />
         </button>
-        <p className="conversa-sub">da arte e da edição · fica só no PROMeiro</p>
       </header>
       <div className="conversa-lista" ref={lista}>
         {lida && (
@@ -338,11 +337,10 @@ export function PainelDaConversa({ conversa, apagado, avisar }: { conversa: Conv
       <footer className="conversa-pe">
         {lida?.escreve ? (
           // #266: a conversa abre com o foco no campo, para escrever direto
-          <CaixaDeComentario pessoas={pessoas} rotulo="Comentar" dica="Comentar… (@ para chamar alguém)" enviar={(t) => conversa.comentar(t)} avisar={avisar} foco />
+          <CaixaDeComentario pessoas={pessoas} rotulo="Comentar" dica="Comentar… (@ para chamar alguém)" enviar={(t) => conversa.comentar(t)} avisar={avisar} foco mensagem />
         ) : (
           lida && <p className="conversa-so-le">Você só lê a conversa.</p>
         )}
-        <p className="conversa-so-aqui">fica só no PROMeiro</p>
       </footer>
     </aside>,
     camada,

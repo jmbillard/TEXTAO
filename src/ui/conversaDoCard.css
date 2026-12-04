@@ -30,7 +30,6 @@
 .conversa-cabeca h3 { margin: 0; font: 400 26px/1.1 var(--serifa); }
 .conversa-quantos { font-size: 13px; color: var(--tinta3); }
 .conversa-fechar { grid-column: 4; align-self: center; }
-.conversa-sub { grid-column: 1 / -1; margin: 0; font-size: 12.5px; color: var(--tinta3); }
 .conversa-voltar { display: none; }
 .conversa-lista { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 4px 22px 12px; }
 .conversa-desde { margin: 4px 0 12px; font: 500 12px/1.2 var(--sans); color: var(--tinta3); }
@@ -55,7 +54,6 @@
 .conversa-responder-caixa { margin: 8px 0 0 38px; }
 .conversa-pe { padding: 12px 22px 16px; border-top: 1px solid var(--regua); }
 .conversa-pe .caixa-de-comentario { position: relative; }
-.conversa-so-aqui { margin: 6px 0 0; font-size: 12px; color: var(--tinta3); }
 .conversa-so-le { margin: 0; font-size: 13px; color: var(--tinta3); }
 
 /* no computador: 360 px ao lado do card (o card foi para a esquerda, cardAberto.css) */

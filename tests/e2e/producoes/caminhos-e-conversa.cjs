@@ -357,7 +357,9 @@ async function aConversa(navegador, url, db, api, chamadasAoTrello) {
   const [caixaDoCard, caixaDoPainel] = await Promise.all([lia.p.locator('.card-aberto').boundingBox(), painel.boundingBox()]);
   assert.ok(Math.abs(caixaDoPainel.width - 360) <= 1, `o painel de 360 px (${JSON.stringify(caixaDoPainel)})`);
   assert.ok(caixaDoPainel.x >= caixaDoCard.x + caixaDoCard.width && caixaDoPainel.x + caixaDoPainel.width <= 1440, `o painel ao lado do card, sem cobrir (${JSON.stringify([caixaDoCard, caixaDoPainel])})`);
-  assert.match(await painel.textContent(), /fica só no PROMeiro/);
+  assert.doesNotMatch(await painel.textContent(), /fica só no PROMeiro/);
+  const enviar = painel.locator('.conversa-pe').getByRole('button', { name: 'Comentar' });
+  assert.ok(await enviar.isDisabled(), 'o enviar desabilitado com o campo vazio');
   // a menção com @: o autocompletar acha o Edu
   const escrever = painel.locator('.conversa-pe').getByRole('textbox', { name: 'O seu comentário' });
   await escrever.click();

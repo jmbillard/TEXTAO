@@ -11,8 +11,9 @@ const CAPTURAS = process.env.CAPTURAS || '';
   const c = await montar();
   let falhou = false;
   try {
+    for (const [tela, viewport] of [['computador', { width: 1440, height: 900 }], ['celular', { width: 390, height: 844 }]])
     for (const esquema of ['light', 'dark']) {
-      const { ctx, p } = await abrir(c.navegador, c.url, { viewport: { width: 1440, height: 900 }, colorScheme: esquema }, '#/designer/producoes', { email: LIA });
+      const { ctx, p } = await abrir(c.navegador, c.url, { viewport, colorScheme: esquema }, '#/designer/producoes', { email: LIA });
       const sp = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
       await p.locator('.prod-bloco').first().waitFor();
       if (await sp.count()) await sp.click();
@@ -29,11 +30,24 @@ const CAPTURAS = process.env.CAPTURAS || '';
         const card = r('.card-aberto'), conv = r('.conversa-do-card'), lista = r('.conversa-lista'), pe = r('.conversa-pe');
         return { cardTop: card.top, cardBottom: card.bottom, top: conv.top, bottom: conv.bottom, listaDentro: lista.top >= conv.top && lista.bottom <= conv.bottom + 0.5, peNoPe: Math.abs(pe.bottom - conv.bottom) <= 1, vh: innerHeight };
       });
-      assert.ok(Math.abs(m.top - m.cardTop) <= 1, `${esquema}: topo ${m.top} x card ${m.cardTop}`);
-      assert.ok(Math.abs(m.bottom - m.cardBottom) <= 1, `${esquema}: pé ${m.bottom} x card ${m.cardBottom}`);
-      assert.ok(m.listaDentro && m.peNoPe, `${esquema}: lista por dentro e campo no pé`);
-      if (CAPTURAS) { mkdirSync(CAPTURAS, { recursive: true }); await p.screenshot({ path: join(CAPTURAS, `conversa-${esquema === 'light' ? 'claro' : 'escuro'}.png`) }); }
-      console.log(`ok ${esquema}`, JSON.stringify(m));
+      if (tela === 'computador') {
+        assert.ok(Math.abs(m.top - m.cardTop) <= 1, `${esquema}: topo ${m.top} x card ${m.cardTop}`);
+        assert.ok(Math.abs(m.bottom - m.cardBottom) <= 1, `${esquema}: pé ${m.bottom} x card ${m.cardBottom}`);
+        assert.ok(m.listaDentro && m.peNoPe, `${esquema}: lista por dentro e campo no pé`);
+      }
+      // #468: sem a nota "fica só no PROMeiro"; o campo com duas linhas e o enviar (só o ícone) à direita, desabilitado vazio
+      assert.doesNotMatch(await p.locator('.conversa-do-card').textContent(), /fica só no PROMeiro/);
+      const campo = p.locator('.conversa-pe textarea'), enviar = p.locator('.conversa-pe').getByRole('button', { name: 'Comentar' });
+      assert.equal(await campo.getAttribute('rows'), '2');
+      assert.ok(await enviar.isDisabled(), `${tela} ${esquema}: enviar desabilitado com o campo vazio`);
+      assert.equal(await enviar.getAttribute('title'), 'Comentar');
+      const [bc, be] = await Promise.all([campo.boundingBox(), enviar.boundingBox()]);
+      assert.ok(be.x >= bc.x + bc.width - 1, `${tela} ${esquema}: o enviar à direita do campo`);
+      await campo.fill('Oi');
+      assert.ok(await enviar.isEnabled(), 'com texto, o enviar liga');
+      await campo.fill('');
+      if (CAPTURAS) { mkdirSync(CAPTURAS, { recursive: true }); await p.screenshot({ path: join(CAPTURAS, `conversa-${tela}-${esquema === 'light' ? 'claro' : 'escuro'}.png`) }); }
+      console.log(`ok ${tela} ${esquema}`, JSON.stringify(m));
       await ctx.close();
     }
   } catch (e) { falhou = true; console.error(e); } finally { await c.descer(); }
