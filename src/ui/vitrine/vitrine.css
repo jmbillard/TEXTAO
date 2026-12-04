@@ -104,3 +104,8 @@
 /* o convite compacto (`container: compacto / inline-size`) não tem largura de conteúdo: solto no palco, que é flex, ele
    encolhe a zero e o título quebra uma letra por linha. No app ele ocupa a coluna da faixa da Fila: aqui, a largura do palco */
 .vitrine-palco .convite-compacto { width: 100%; }
+
+/* o cabeçalho do dia da agenda (`container: dia / inline-size`, de 601 px para cima) também não tem largura de conteúdo:
+   solto no palco ele encolhia a zero e "QUI 4 hoje" caía uma letra por linha. No app ele é o topo de uma coluna da
+   semana (uns 150 a 220 px): aqui, a largura do palco até uma coluna */
+.vitrine-palco .coluna-topo { width: 100%; max-width: 220px; }

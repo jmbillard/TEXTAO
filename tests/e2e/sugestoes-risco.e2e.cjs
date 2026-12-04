@@ -3,8 +3,9 @@
 // Em `SugestoesEmBotoes` ("SP? RJ?"), o risco único feito à mão não desliza: ele se risca como um trim path. O que anima
 // é o trecho visível do caminho (stroke-dasharray e stroke-dashoffset); a ponta do lado da nova opção estica primeiro e a
 // outra segue com um atraso leve. Confere, na Vitrine:
+// (0) um path só, contínuo, de ponta a ponta;
 // (a) parado, o risco cobre só a escolhida, e o elemento não tem transform;
-// (b) na troca, no meio da animação, as duas pontas estão em lugares diferentes dos de antes e dos de depois, a da
+// (b) na troca, no meio da animação, o trecho atravessa o vão entre as opções e as duas pontas estão em lugares diferentes dos de antes e dos de depois, a da
 //     frente adiantada em relação à de trás, e o elemento segue sem transform;
 // (c) no fim, o risco cobre só a nova opção (as pontas sobre as bordas dela);
 // (d) no movimento reduzido, a troca é direta (nenhuma animação);
@@ -22,33 +23,23 @@ try {
   process.exit(2);
 }
 
-/** As pontas do trecho visível (no comprimento do caminho todo e em x na tela) e se o traço tem transform, lidas do que está
-    desenhado agora: o caminho é um trecho por opção, cada um mostrando a parte do trim que cai nele. */
+/** O traço (um path só) lido do que está desenhado agora: as pontas do trecho visível no comprimento do caminho, o alcance
+    em x na tela, e o transform do svg e do path. Também diz em que comprimento começa e acaba cada opção (o mapa), pelo
+    ponto do caminho que fica sob a borda de cada botão. */
 const pontas = (grupo) =>
   grupo.evaluate((g) => {
     const svg = g.querySelector('.sug-traco');
+    const paths = svg.querySelectorAll('path');
+    const path = paths[0];
     const caixa = svg.getBoundingClientRect();
-    let ini = 0;
-    let s = Infinity;
-    let e = -Infinity;
+    const cs = getComputedStyle(path);
+    const len = path.getTotalLength();
+    const a = -parseFloat(cs.strokeDashoffset);
+    const dash = parseFloat(cs.strokeDasharray);
     const xs = [];
-    let transform = [getComputedStyle(svg).transform];
-    let animacoes = 0;
-    for (const path of svg.querySelectorAll('path')) {
-      const cs = getComputedStyle(path);
-      const len = path.getTotalLength();
-      animacoes += path.getAnimations().length;
-      transform.push(cs.transform);
-      if (cs.visibility === 'visible') {
-        const a = -parseFloat(cs.strokeDashoffset);
-        const dash = parseFloat(cs.strokeDasharray);
-        s = Math.min(s, ini + a);
-        e = Math.max(e, ini + a + dash);
-        for (let i = 0; i <= 20; i++) xs.push(caixa.left + path.getPointAtLength(Math.min(len, a + ((dash - 1) * i) / 20 + 0.5)).x);
-      }
-      ini += len;
-    }
-    return { s, e, ini: Math.min(...xs), fim: Math.max(...xs), transform, animacoes };
+    for (let i = 0; i <= 30; i++) xs.push(caixa.left + path.getPointAtLength(Math.min(len, a + ((dash - 1) * i) / 30 + 0.5)).x);
+    const bts = [...g.querySelectorAll('.ligar-sug')].map((b) => { const r = b.getBoundingClientRect(); return [r.left, r.right]; });
+    return { n: paths.length, s: a, e: a + dash, total: len, ini: Math.min(...xs), fim: Math.max(...xs), bts, transform: [getComputedStyle(svg).transform, cs.transform], animacoes: path.getAnimations().length };
   });
 const bordas = (loc) => loc.boundingBox().then((b) => ({ ini: b.x, fim: b.x + b.width }));
 
@@ -64,8 +55,10 @@ async function conferir(b, s, reduzido) {
   await p.waitForTimeout(900);
   const [bSP, bRJ, bRede] = [await bordas(op.nth(0)), await bordas(op.nth(1)), await bordas(op.nth(2))];
   const perto = (a, b, msg) => assert.ok(Math.abs(a - b) < 6, `${msg}: ${a.toFixed(1)} ≠ ${b.toFixed(1)}`);
-  // (a) parado, só a escolhida (RJ)
+  // (0) um path só, contínuo, de ponta a ponta;
+// (a) parado, só a escolhida (RJ)
   const parado = await pontas(grupo);
+  assert.equal(parado.n, 1, 'um path só');
   perto(parado.ini, bRJ.ini, 'parado: o início sob o começo do RJ');
   perto(parado.fim, bRJ.fim, 'parado: o fim sob o fim do RJ');
   assert.ok(parado.transform.every((t) => t === 'none'), 'parado, sem transform');
@@ -89,6 +82,10 @@ async function conferir(b, s, reduzido) {
     assert.ok(meio.e > parado.e + 3, 'no meio, a ponta da frente (o fim) já foi adiante de onde estava');
     meioDaTroca = meio;
     assert.ok(meio.e - meio.s > 3, 'no meio, o trecho é visível');
+    assert.equal(meio.n, 1, 'um path só, contínuo');
+    const sobreVao = meio.ini < meio.bts[1][1] && meio.fim > meio.bts[2][0] - 1;
+    assert.ok(sobreVao, `no meio, o trecho visível atravessa o vão entre as opções (${meio.ini.toFixed(0)}–${meio.fim.toFixed(0)}, RJ até ${meio.bts[1][1].toFixed(0)}, Rede desde ${meio.bts[2][0].toFixed(0)})`);
+    assert.ok(meio.fim < meio.bts[2][1] - 2, 'no meio, a ponta da frente ainda não chegou ao fim da Rede');
     assert.ok(meio.s - parado.s < meio.e - parado.e, 'no meio, a ponta de trás segue atrás da da frente (o atraso leve)');
     await grupo.evaluate((g) => g.querySelectorAll('.sug-traco path').forEach((x) => x.getAnimations().forEach((a) => a.play())));
   }
