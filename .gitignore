@@ -10,3 +10,4 @@ src/**/*.js
 tests/*.js
 /vite.config.js
 *.tsbuildinfo
+/docs/medicoes/composicao
