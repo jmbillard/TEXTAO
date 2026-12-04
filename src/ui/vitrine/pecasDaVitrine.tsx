@@ -154,6 +154,39 @@ function ComValor<T>({ inicial, children }: { inicial: T; children: (v: T, mudar
   return <>{children(v, setV)}</>;
 }
 
+function MenuNoClique() {
+  const [onde, setOnde] = useState<{ x: number; y: number } | null>(null);
+  return (
+    <>
+      <button type="button" className="botao" onClick={(e) => setOnde({ x: e.clientX, y: e.clientY })}>Abrir o menu</button>
+      {onde && (
+        <MenuDeContexto
+          x={onde.x}
+          y={onde.y}
+          rotulo="Ações do card"
+          fechar={() => setOnde(null)}
+          itens={[
+            { nome: 'Copiar o caminho', icone: 'copiar', fazer: nada },
+            { nome: 'Prioridade alta', icone: 'estrela', fazer: nada, marcado: true },
+            { nome: 'Fora do Trello', icone: 'fechar', fazer: nada, desligado: true },
+          ]}
+        />
+      )}
+    </>
+  );
+}
+function VagasQueAbrem() {
+  const [itens, setItens] = useState(['Show da Noite', 'Festa na Praça']);
+  return (
+    <div>
+      <button type="button" className="botao-texto" onClick={() => setItens((l) => (l.length > 2 ? l.slice(0, 2) : [l[0], 'Cozinha de Exemplo', ...l.slice(1)]))}>Pôr ou tirar um</button>
+      <ul className="vitrine-vagas">
+        <Vagas itens={itens} chave={(x) => x} como="li">{(x) => <span>{x}</span>}</Vagas>
+      </ul>
+    </div>
+  );
+}
+
 const v = (nome: string, Peca: () => ReactNode, extra: Partial<Variacao> = {}): Variacao => ({ nome, Peca, ...extra });
 const ESTADOS = ['entrada', 'produzindo', 'aprovacao', 'entregue', 'arquivada', 'ok', 'falta', 'escrevendo', 'salvando'];
 
@@ -420,27 +453,7 @@ export const VITRINE: Record<string, NaVitrine> = {
   MenuDeContexto: {
     grupo: 'baloes',
     variacoes: [
-      v('o menu (clique)', () => {
-        const [onde, setOnde] = useState<{ x: number; y: number } | null>(null);
-        return (
-          <>
-            <button type="button" className="botao" onClick={(e) => setOnde({ x: e.clientX, y: e.clientY })}>Abrir o menu</button>
-            {onde && (
-              <MenuDeContexto
-                x={onde.x}
-                y={onde.y}
-                rotulo="Ações do card"
-                fechar={() => setOnde(null)}
-                itens={[
-                  { nome: 'Copiar o caminho', icone: 'copiar', fazer: nada },
-                  { nome: 'Prioridade alta', icone: 'estrela', fazer: nada, marcado: true },
-                  { nome: 'Fora do Trello', icone: 'fechar', fazer: nada, desligado: true },
-                ]}
-              />
-            )}
-          </>
-        );
-      }),
+      v('o menu (clique)', MenuNoClique),
     ],
   },
   BalaoDeEscolha: { grupo: 'baloes', dentro: 'EscolhaNoBalao', nota: 'O balão com as opções é o que a EscolhaNoBalao abre.' },
@@ -698,17 +711,7 @@ export const VITRINE: Record<string, NaVitrine> = {
   Vagas: {
     grupo: 'comportamento',
     variacoes: [
-      v('a vaga abre e fecha', () => {
-        const [itens, setItens] = useState(['Show da Noite', 'Festa na Praça']);
-        return (
-          <div>
-            <button type="button" className="botao-texto" onClick={() => setItens((l) => (l.length > 2 ? l.slice(0, 2) : [l[0], 'Cozinha de Exemplo', ...l.slice(1)]))}>Pôr ou tirar um</button>
-            <ul className="vitrine-vagas">
-              <Vagas itens={itens} chave={(x) => x} como="li">{(x) => <span>{x}</span>}</Vagas>
-            </ul>
-          </div>
-        );
-      }),
+      v('a vaga abre e fecha', VagasQueAbrem),
     ],
   },
 

@@ -1,11 +1,12 @@
 import catalogo from '../../docs/componentes.md?raw';
 import { Fragment, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
-import { ESTILOS_VISUAIS, type EstiloVisual } from '../modelo/estiloVisual';
+import type { EstiloVisual } from '../modelo/estiloVisual';
+import { OPCOES_DO_ESTILO } from './EstiloVisual';
 import { hashDaVitrine, lerCatalogo, type EntradaDoCatalogo } from '../modelo/vitrine';
 import { semAcento } from '../modelo/vocabularios';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
-import { Icone, type NomeIcone } from './icones';
+import { Icone } from './icones';
 import { NadaNaBusca } from './pecas';
 import { GRUPOS, VITRINE, type IdDoGrupo, type NaVitrine } from './vitrine/pecasDaVitrine';
 import './vitrine/vitrine.css';
@@ -22,8 +23,6 @@ const OPCOES_DO_TEMA: OpcaoDoSeletor<Tema>[] = [
   { id: 'claro', nome: 'Claro', icone: <Icone nome="sol" tam={16} /> },
   { id: 'escuro', nome: 'Escuro', icone: <Icone nome="lua" tam={16} /> },
 ];
-const ICONES_DO_ESTILO: Record<EstiloVisual, NomeIcone> = { classico: 'pena', gradientes: 'brilho', careta: 'quadrado', retro: 'controle', cyber: 'chip' };
-const OPCOES_DO_ESTILO: OpcaoDoSeletor<EstiloVisual>[] = ESTILOS_VISUAIS.map((e) => ({ id: e.id, nome: e.nome, icone: <Icone nome={ICONES_DO_ESTILO[e.id]} tam={16} /> }));
 
 /** Uma peça da Vitrine: as entradas do catálogo com o mesmo id (a mesma âncora) e o que ela mostra. */
 interface PecaDaTela {

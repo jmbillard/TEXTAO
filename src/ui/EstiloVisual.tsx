@@ -44,7 +44,8 @@ export function useEstiloVisual(): EstiloVisual {
 }
 
 const ICONES: Record<EstiloVisual, NomeIcone> = { classico: 'pena', gradientes: 'brilho', careta: 'quadrado', retro: 'controle', cyber: 'chip' };
-const OPCOES: OpcaoDoSeletor<EstiloVisual>[] = ESTILOS_VISUAIS.map((e) => ({ id: e.id, nome: e.nome, icone: <Icone nome={ICONES[e.id]} tam={16} /> }));
+/** As opções do estilo, com o ícone de cada um: as do perfil e as da Vitrine (#445). */
+export const OPCOES_DO_ESTILO: OpcaoDoSeletor<EstiloVisual>[] = ESTILOS_VISUAIS.map((e) => ({ id: e.id, nome: e.nome, icone: <Icone nome={ICONES[e.id]} tam={16} /> }));
 
 /** "Estilo", no perfil, logo depois do tema (claro/escuro) e da textura do papel: o SeletorComIcones (a opção que não
     está escolhida mostra só o ícone, com o nome no title e no aria-label). */
@@ -53,7 +54,7 @@ export function EscolhaDoEstilo() {
   return (
     <div className="escolha-tema escolha-estilo">
       <div className="rotulo">Estilo</div>
-      <SeletorComIcones className="escolha-estilo-opcoes" rotulo="Estilo" dado="estilo" opcoes={OPCOES} escolhida={atual} escolher={(e) => void lembrarEstiloVisual(e)} />
+      <SeletorComIcones className="escolha-estilo-opcoes" rotulo="Estilo" dado="estilo" opcoes={OPCOES_DO_ESTILO} escolhida={atual} escolher={(e) => void lembrarEstiloVisual(e)} />
     </div>
   );
 }
