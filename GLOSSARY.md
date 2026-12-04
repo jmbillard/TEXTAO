@@ -218,7 +218,7 @@ O timecode ou o arquivo na rede que o texto do Roteiro vira sozinho, na folha de
 `00:12`, "aos 1'20''"; com ponto só quando o contexto diz que é o ponto no material (#461): a **avulsa** com o ponto
 (`Av1 no Tc: 01.08`, também só `TC: 01.08`) e a origem entre parênteses com o ponto (`(Cap.77/bl03) 13.35`: o
 capítulo, o bloco e o ponto; o nome e os dois-pontos depois são a sonora de quem fala). O número com ponto solto (preço,
-versão, hora) não é timecode, nem a **duração da chamada**. **Arquivo**: o caminho (`\\servidor\pasta`, `/Volumes/…`,
+versão, hora) não é timecode, nem a **duração da chamada**. Decidido em 04/12/2026: a edição na Globo é em .mxf 50 Mbps a 29,97 quadros, então os quadros (FF) vão de 00 a 29 e o ponto com dois números no material (`01.08`, `13.35`, `20.50`) é sempre minutos e segundos (MM.SS), lido como `00:MM:SS:00`, sem palpite. **Arquivo**: o caminho (`\\servidor\pasta`, `/Volumes/…`,
 `smb://`), o **caminho do MC** e o nome do arquivo de vídeo ou de som (.mov, .mxf, .wav, .mp4, .aif); a ficha mostra
 o nome, sem as pastas. O nome que o MC grava, com espaço antes do sublinhado (`NOVELA FICTICIA_NF077161_v2.mxf`: o
 programa, o código e a versão), é um nome só quando está em caixa alta e começa a linha ou vem depois dos dois-pontos;
