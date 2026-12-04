@@ -135,7 +135,7 @@ describe('a migração para os papéis (#203), rota a rota', () => {
     expect((await como(NADA)('/api/roteiros')).status).toBe(403);
     expect((await (await como(NADA)('/api/roteiros')).json()).convidado).toBe(true);
     const pessoas = await (await como(ADM)('/api/configuracao/pessoas')).json();
-    expect(pessoas.pessoas.find((p: { email: string }) => p.email === NADA)).toMatchObject({ grupo: 'esperando', nome: 'Nada' });
+    expect(pessoas.pessoas.find((p: { email: string }) => p.email === NADA)).toMatchObject({ grupo: 'esperando', nome: 'Nadia Nada' });
     // quem é quem fica numa tabela só: a da coordenação e os administradores salvos de antes saem
     expect(banco.prepare("SELECT name FROM sqlite_master WHERE name = 'coordenacao'").get()).toBeUndefined();
     expect(banco.prepare("SELECT valor FROM configuracao WHERE nome = 'ADMINISTRADORES'").get()).toBeUndefined();

@@ -1580,6 +1580,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     await semeadura;
     if (!papeis.semeado()) await semearOsPapeis();
     papeis.entrou(eu.email, eu.nome);
+    // #467: o nome do cadastro (Pessoas e papéis) vale mais que o do login: é o que as versões, os cursores e o criadoPor levam
+    eu.nome = nomeDoUsuario.get(eu.email)?.nome || eu.nome;
     return Object.assign(eu, papeis.daPessoa(eu.email));
   }
   /* ---------- o acesso pela rede local (#213, ADR 0010) ---------- */
@@ -2320,7 +2322,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     marcarEnviado: db.prepare("UPDATE roteiros SET escrito = 'enviado', meta = ?, atualizado_em = ? WHERE id = ?"),
     verUsuario: db.prepare(
       `INSERT INTO usuarios (email, nome, visto_em) VALUES (?, ?, ?)
-       ON CONFLICT (email) DO UPDATE SET nome = excluded.nome, visto_em = excluded.visto_em`,
+       ON CONFLICT (email) DO UPDATE SET nome = CASE WHEN nome = '' THEN excluded.nome ELSE nome END, visto_em = excluded.visto_em`,
     ),
     // quem já entrou (o adicionado antes de entrar, #203, tem visto_em vazio)
     usuarios: db.prepare("SELECT email, nome FROM usuarios WHERE email <> ? AND visto_em <> '' ORDER BY nome COLLATE NOCASE LIMIT 1000"),
@@ -2413,7 +2415,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
           const a = apelidoDe.get(apelidos.chave(meta?.claquete));
           return versoesDaChamada({ lidas, claquete: String(meta?.claquete ?? ''), planilha, apelido: a?.apelido ?? '', mao: a?.mao ?? '', dia: String(meta?.dataExibicao ?? '') });
         })(),
-        dono: { nome: l.dono_nome, email: l.dono_email }, publico: !!l.publico, meu: l.dono_email === eu.email,
+        dono: { nome: nomeDoUsuario.get(l.dono_email)?.nome || l.dono_nome, email: l.dono_email }, publico: !!l.publico, meu: l.dono_email === eu.email,
         compartilhado: !!l.compartilhado,
         podeEditar: l.escrito ? regraDoEscrito(conviteDaLinha(l, eu, forte)).escrever : (aberto || l.dono_email === eu.email || !!l.pode_editar) && pode(eu, 'revisar'),
         ...(l.escrito ? { escrito: l.escrito, criadoEm: l.criado_em, convidado: l.dono_email !== eu.email && !!l.convidado, ...(avisos[l.id] ? { avisos: avisos[l.id] } : {}), ...(estadosDaAprovacao[l.id] ? { aprovacao: estadosDaAprovacao[l.id] } : {}) } : {}),
@@ -3099,7 +3101,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     origem: l.origem ?? undefined,
     criadoEm: l.criado_em,
     atualizadoEm: l.atualizado_em,
-    criadoPor: { nome: l.dono_nome, email: l.dono_email },
+    criadoPor: { nome: nomeDoUsuario.get(l.dono_email)?.nome || l.dono_nome, email: l.dono_email }, // #467: o do cadastro
     publico: !!l.publico,
     meu: l.dono_email === eu.email,
     // o Roteiro escrito no PROMeiro (#189): o estado; a regra de quem escreve é a dele, não a do servidor aberto
@@ -3654,7 +3656,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const meta = JSON.parse(foto.meta);
     return json(res, 200, {
       envio: { n: foto.n, em: foto.criado_em, por: { nome: foto.por_nome, email: foto.por_email }, motivo: textoDoMotivo(foto.motivo), claquete: String(meta.claquete ?? ''), ...letraEVersaoDaFoto(meta) },
-      roteiro: { id, meta, doc: JSON.parse(foto.doc), revisao: 1, criadoEm: linha.criado_em, atualizadoEm: foto.criado_em, criadoPor: { nome: linha.dono_nome, email: linha.dono_email }, publico: !!linha.publico, meu: false, escrito: linha.escrito, semSala: true },
+      roteiro: { id, meta, doc: JSON.parse(foto.doc), revisao: 1, criadoEm: linha.criado_em, atualizadoEm: foto.criado_em, criadoPor: { nome: nomeDoUsuario.get(linha.dono_email)?.nome || linha.dono_nome, email: linha.dono_email }, publico: !!linha.publico, meu: false, escrito: linha.escrito, semSala: true },
       comenta: ler,
       escreve: editar,
     });
