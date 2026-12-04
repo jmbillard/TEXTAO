@@ -1,0 +1,819 @@
+import { useState, type ReactNode } from 'react';
+import type { CardDaProducao } from '../../modelo/producoesPorPraca';
+import type { ItemDoTempoComAcoes } from '../LinhaDoTempoDoCard';
+import type { PessoaDoCard } from '../pecasDoCard';
+import type { CriterioDaAgenda } from '../fila';
+import { ArteDaProducao, AvisoNaArte, ListaDasArtes } from '../ArteDaProducao';
+import { ArtesQueRecolhem, CabecaQueRecolhe, CartaoQueRecolhe, Dobra, MaisQueAbre } from '../ArtesQueRecolhem';
+import { BalaoAoPassar } from '../BalaoAoPassar';
+import { BalaoDeInfo } from '../BalaoDeInfo';
+import { EscolhaNoBalao } from '../BalaoDeEscolha';
+import { BuscaNaLupa } from '../BuscaNaLupa';
+import { BotaoDeCopiar } from '../CaminhosDaArte';
+import { CampoDeCaminho, CaminhoEmPilulas } from '../CampoDeCaminho';
+import { CampoDoCadastro } from '../AgendaDeFilmes';
+import { Compartilhar, type Convite } from '../Compartilhar';
+import { EtiquetaDeNovo, EtiquetaMudou } from '../ConversaDoCard';
+import { CaixinhaDoDesfazer } from '../desfazer';
+import { EscolhaDoEstilo } from '../EstiloVisual';
+import { EtiquetaDaCampanha } from '../EtiquetaDaCampanha';
+import { EtiquetaDoCard, EtiquetasDoCard } from '../Etiquetas';
+import { Presentes } from '../Filmes';
+import { Fogo, FogoComTroca, IconeDaIa } from '../fogo';
+import { GrifoDaPrioridade } from '../GrifoDaPrioridade';
+import { BlocoDoHoje } from '../Hoje';
+import { IconeDoSeletor, SeletorComIcones } from '../IconeDoSeletor';
+import { Icone, NOMES_DOS_ICONES } from '../icones';
+import { LinhaDoTempoDoCard } from '../LinhaDoTempoDoCard';
+import { ListaDeAchados } from '../ListaDeAchados';
+import { MenuDeContexto } from '../MenuDeContexto';
+import { BotaoNovoRoteiro } from '../MeusRoteiros';
+import { RetratoDaPauta } from '../pecasDaPauta';
+import { CartaoDeExcecao } from '../pecasDaConfiguracao';
+import { Bolinha, MaisArte, PessoaNoCard, PosterDoFilme, ComPosterDoFilme } from '../pecasDoCard';
+import { Chips, SeletorDeAtracao } from '../pecasDosCadastros';
+import { IconeDaCampanha } from '../PosterDaCampanha';
+import { PrazoDoCard, Exibe } from '../PrazoDaProducao';
+import { CardDaTela } from '../Producoes';
+import { Riscado } from '../Riscado';
+import { CaminhosDoTopo, SeletorDeArea } from '../SeletorDeArea';
+import { EscolhaDaTextura } from '../TexturaDoPapel';
+import { AbasDoCriterio, ItemQueAbre, NumeroQueConta, Periodo, ResumoQueConta, TopoDoDia, VoltarParaHoje } from '../topoDaAgenda';
+import { Vagas } from '../vagas';
+import { FraseAMao } from '../cena';
+import {
+  AbaComRabisco,
+  AteDoPeriodo,
+  BolinhaDeAviso,
+  BolinhaDeEstado,
+  BotaoDeIncluir,
+  BotaoDeVoltar,
+  BotaoDoTrello,
+  BotaoQueSeExpande,
+  CartaoDeAviso,
+  Conta,
+  ConviteCompacto,
+  ConviteDeArrastar,
+  DivisoriaRecolhivel,
+  EscolhaDeNome,
+  Interruptor,
+  Marca,
+  MarcaDeSalvo,
+  MarcaDoTopo,
+  MarcaTexto,
+  NadaNaBusca,
+  NadaNoFiltro,
+  NumeroCirculado,
+  PilulaDeFiltro,
+  RelativoAMao,
+  SeletorDePraca,
+  SugestoesEmBotoes,
+  TituloQueSeEscreve,
+  Vazio,
+  VoceAMao,
+} from '../pecas';
+
+/* As peças da Vitrine (#445): para cada entrada do catálogo (`docs/componentes.md`, pelo id da âncora), o grupo em que
+   ela mora na Vitrine e o que ela mostra:
+   - `variacoes`: a peça de verdade, lado a lado nas variações, com dados fictícios (nenhum nome real);
+   - `dentro`: a peça não se monta sozinha (não é exportada, ou só existe dentro de outra), e aparece na vitrine da
+     outra, que o link leva;
+   - `sem`: "sem vitrine ainda", com o motivo (um gancho ou uma função, sem nada para ver; ou a peça que lê o servidor).
+   O teste `tests/vitrine.test.ts` confere que toda entrada do catálogo está aqui (e nada além dela). */
+
+export const GRUPOS = [
+  { id: 'fundamentos', nome: 'Fundamentos', sub: 'as cores, as letras, os raios, as sombras e os ícones' },
+  { id: 'botoes', nome: 'Botões e ações', sub: 'o que se clica' },
+  { id: 'estado', nome: 'Estado, etiquetas e contas', sub: 'o que diz como uma coisa está' },
+  { id: 'mao', nome: 'À mão', sub: 'os rabiscos, os grifos, os riscados e a letra escrita' },
+  { id: 'seletores', nome: 'Seletores, abas e filtros', sub: 'escolher entre poucas opções' },
+  { id: 'baloes', nome: 'Menus e balões', sub: 'o que flutua por cima' },
+  { id: 'campos', nome: 'Campos e escolhas', sub: 'escrever e escolher nomes, caminhos e pessoas' },
+  { id: 'busca', nome: 'Busca', sub: 'a lupa e o que ela acha' },
+  { id: 'avisos', nome: 'Avisos, vazios e convites', sub: 'o recado, o nada e o convite a começar' },
+  { id: 'card', nome: 'O card e as seções', sub: 'o card das Produções e o que mora nele' },
+  { id: 'listas', nome: 'Listas, agenda e tempo', sub: 'as colunas, os dias, os períodos e as contagens' },
+  { id: 'topo', nome: 'Topo, marca e cenas', sub: 'a barra do topo, o logo e as cenas' },
+  { id: 'configuracao', nome: 'Configuração e cadastros', sub: 'as páginas da Configuração' },
+  { id: 'fogo', nome: 'O fogo e a IA', sub: 'a complexidade da arte' },
+  { id: 'comportamento', nome: 'Comportamentos', sub: 'ganchos, funções e movimentos: sem peça própria para ver' },
+] as const;
+export type IdDoGrupo = (typeof GRUPOS)[number]['id'];
+
+export interface Variacao {
+  nome: string;
+  /** a peça (um componente, para poder ter estado e ganchos) */
+  Peca: () => ReactNode;
+  /** a peça ocupa a largura toda da vitrine */
+  largo?: boolean;
+  /** a peça faz algo de verdade ao clicar (cria, grava): fica à vista, sem o clique */
+  inerte?: boolean;
+}
+
+export type NaVitrine = { grupo: IdDoGrupo; nota?: string } & ({ variacoes: Variacao[] } | { dentro: string } | { sem: string });
+
+// ------------------------------------------------------------------ os dados fictícios
+const nada = () => {};
+const HOJE = '2026-12-04';
+const ANA: PessoaDoCard = { nome: 'Ana Exemplo', email: 'ana.exemplo@exemplo.com', papel: 'Designer' };
+const BETO: PessoaDoCard = { nome: 'Beto Fictício', email: 'beto.ficticio@exemplo.com', papel: 'Redator' };
+const CLARA: PessoaDoCard = { nome: 'Clara Modelo', email: 'clara.modelo@exemplo.com', papel: 'Editor' };
+const POSTER = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 90"><rect width="60" height="90" fill="#2b3a55"/><circle cx="30" cy="34" r="14" fill="#f2b33d"/><rect x="10" y="62" width="40" height="5" fill="#fff"/><rect x="16" y="71" width="28" height="4" fill="#fff" opacity=".6"/></svg>')}`;
+
+const card = (c: Partial<CardDaProducao>): CardDaProducao => ({
+  id: 'vitrine-1',
+  claquete: 'Show da Noite 05/12 SP',
+  atracao: 'Show da Noite',
+  praca: 'SP',
+  etapa: 'produzindo',
+  marcador: '',
+  designers: [ANA.nome],
+  artes: { aProduzir: 3, entregues: 1, lista: [{ nome: 'HOJE', feita: true }, { nome: 'AMANHÃ', feita: false }, { nome: 'DOMINGO', feita: false }] },
+  alta: false,
+  prazo: '2026-12-05T15:00:00-03:00',
+  exibe: '2026-12-05',
+  semCard: false,
+  entregaEm: null,
+  ...c,
+});
+
+const ITENS_DO_TEMPO: ItemDoTempoComAcoes[] = [
+  { quando: '2026-12-04T10:20:00-03:00', texto: 'Ana Exemplo marcou a arte HOJE', quem: ANA.nome, acao: 'marcou a arte HOJE', doPROMeiro: true, etapa: 'produzindo' },
+  { quando: '2026-12-04T09:05:00-03:00', texto: 'Ana Exemplo moveu para Produzindo', quem: ANA.nome, acao: 'moveu para Produzindo', doPROMeiro: true, etapa: 'produzindo', abreEtapa: true },
+  { quando: '2026-12-03T17:40:00-03:00', texto: 'Beto Fictício mandou o roteiro', quem: BETO.nome, acao: 'mandou o roteiro', doPROMeiro: true, etapa: 'entrada' },
+];
+const pessoaDe = (nome: string): PessoaDoCard => [ANA, BETO, CLARA].find((p) => p.nome === nome) ?? { nome, email: '', papel: '' };
+
+// ------------------------------------------------------------------ ajudantes das vitrines com estado
+function ComAlternar({ children }: { children: (aberto: boolean, alternar: () => void) => ReactNode }) {
+  const [aberto, setAberto] = useState(false);
+  return <>{children(aberto, () => setAberto((v) => !v))}</>;
+}
+function ComValor<T>({ inicial, children }: { inicial: T; children: (v: T, mudar: (v: T) => void) => ReactNode }) {
+  const [v, setV] = useState(inicial);
+  return <>{children(v, setV)}</>;
+}
+
+const v = (nome: string, Peca: () => ReactNode, extra: Partial<Variacao> = {}): Variacao => ({ nome, Peca, ...extra });
+const ESTADOS = ['entrada', 'produzindo', 'aprovacao', 'entregue', 'arquivada', 'ok', 'falta', 'escrevendo', 'salvando'];
+
+const GANCHO = 'É um gancho (comportamento), sem peça própria para ver: vale nas telas que o usam.';
+const FUNCAO = 'É uma função (texto ou conta), sem peça própria para ver: o resultado aparece nas telas que a usam.';
+const MOVIMENTO = 'É um movimento (a curva e o tempo), sem peça parada para ver: vale nas telas que o usam.';
+const SERVIDOR = (o: string) => `Lê ${o} no servidor ao montar: a vitrine com dados de mentira fica para depois.`;
+const PRIVADA = (onde: string) => `Não é exportada: mora dentro ${onde} e só aparece lá.`;
+
+export const VITRINE: Record<string, NaVitrine> = {
+  // ---------------------------------------------------------------- fundamentos
+  Icone: {
+    grupo: 'fundamentos',
+    variacoes: [
+      v('todos os ícones (16 px)', () => (
+        <ul className="vitrine-icones">
+          {NOMES_DOS_ICONES.map((n) => (
+            <li key={n}>
+              <Icone nome={n} tam={18} />
+              <code>{n}</code>
+            </li>
+          ))}
+        </ul>
+      ), { largo: true }),
+    ],
+  },
+
+  // ---------------------------------------------------------------- botões
+  botao: {
+    grupo: 'botoes',
+    variacoes: [
+      v('.botao', () => <button type="button" className="botao">Cancelar</button>),
+      v('.botao.primario', () => <button type="button" className="botao primario">Salvar</button>),
+      v('desligado', () => <button type="button" className="botao primario" disabled>Salvar</button>),
+      v('.botao-texto', () => <button type="button" className="botao-texto">Ver mais</button>),
+    ],
+  },
+  BotaoDeIncluir: { grupo: 'botoes', variacoes: [v('o "+"', () => <BotaoDeIncluir>+ incluir</BotaoDeIncluir>)] },
+  BotaoQueSeExpande: {
+    grupo: 'botoes',
+    variacoes: [
+      v('o texto depois', () => <BotaoQueSeExpande icone={<Icone nome="expandir" tam={16} />} texto="Expandir" onClick={nada} />),
+      v('o texto antes', () => <BotaoQueSeExpande icone={<Icone nome="copiar" tam={16} />} texto="Copiar" lado="antes" onClick={nada} />),
+      v('desligado', () => <BotaoQueSeExpande icone={<Icone nome="lixo" tam={16} />} texto="Apagar" onClick={nada} disabled />),
+    ],
+  },
+  BotaoDoTrello: {
+    grupo: 'botoes',
+    variacoes: [
+      v('normal', () => <BotaoDoTrello href="#/vitrine/BotaoDoTrello" />),
+      v('pequeno', () => <BotaoDoTrello href="#/vitrine/BotaoDoTrello" pequeno />),
+      v('fora do Trello', () => <BotaoDoTrello fora />),
+    ],
+  },
+  BotaoDeCopiar: {
+    grupo: 'botoes',
+    variacoes: [
+      v('o rótulo', () => <BotaoDeCopiar texto="\\\\servidor-ficticio\\ARTE\\SHOW DA NOITE" />),
+      v('primário', () => <BotaoDeCopiar texto="\\\\servidor-ficticio\\ARTE" primario rotulo="Copiar a saída" />),
+      v('só o ícone', () => <BotaoDeCopiar texto="\\\\servidor-ficticio\\ARTE" icone />),
+    ],
+  },
+  BotaoDeVoltar: { grupo: 'botoes', variacoes: [v('com o destino', () => <BotaoDeVoltar rotulo="Produções" voltar={nada} />)] },
+  BotaoNovoRoteiro: {
+    grupo: 'botoes',
+    nota: 'Clicar começa um roteiro de verdade: na vitrine, ele fica só à vista.',
+    variacoes: [v('normal', () => <BotaoNovoRoteiro abrir={nada} falhou={nada} />, { inerte: true }), v('ocupado', () => <BotaoNovoRoteiro abrir={nada} falhou={nada} ocupado />, { inerte: true })],
+  },
+  BotaoDeMudar: { grupo: 'botoes', dentro: 'CardDaTela', nota: PRIVADA('do card das Produções (com as ações de quem pode mudar a etapa)') },
+  BotaoDoTamanho: { grupo: 'botoes', sem: PRIVADA('das colunas das Produções') },
+  Interruptor: {
+    grupo: 'botoes',
+    variacoes: [
+      v('ligado', () => <ComValor inicial={true}>{(l, m) => <Interruptor ligado={l} mudar={m}>Avisar por e-mail</Interruptor>}</ComValor>),
+      v('desligado, com descrição', () => <ComValor inicial={false}>{(l, m) => <Interruptor ligado={l} mudar={m} descricao="Só quem está no card recebe.">Avisar o designer</Interruptor>}</ComValor>),
+      v('travado', () => <Interruptor ligado={false} mudar={nada} travado="Só o administrador muda">Modo de manutenção</Interruptor>),
+    ],
+  },
+  MaisArte: { grupo: 'botoes', variacoes: [v('o "+ arte"', () => <MaisArte incluir={nada} />)] },
+  MaisQueAbre: {
+    grupo: 'botoes',
+    variacoes: [
+      v('fechado e aberto', () => (
+        <ComAlternar>
+          {(a, alt) => (
+            <MaisQueAbre rotulo="mais 2 artes" aberto={a} alternar={alt}>
+              <p className="suave">VINHETA · LETTERING</p>
+            </MaisQueAbre>
+          )}
+        </ComAlternar>
+      )),
+    ],
+  },
+
+  // ---------------------------------------------------------------- estado
+  BolinhaDeEstado: {
+    grupo: 'estado',
+    variacoes: [
+      v('pequena (6 px)', () => (
+        <ul className="vitrine-fila">
+          {ESTADOS.map((e) => (
+            <li key={e}>
+              <BolinhaDeEstado estado={e} /> <code>{e}</code>
+            </li>
+          ))}
+        </ul>
+      ), { largo: true }),
+      v('ficha (8 px)', () => (
+        <ul className="vitrine-fila">
+          {[...ESTADOS, 'card', 'sem-card'].map((e) => (
+            <li key={e}>
+              <BolinhaDeEstado estado={e} tam="ficha" /> <code>{e}</code>
+            </li>
+          ))}
+        </ul>
+      ), { largo: true }),
+    ],
+  },
+  MarcaDeSalvo: {
+    grupo: 'estado',
+    variacoes: [
+      v('salvo', () => <MarcaDeSalvo marca="salvo" />),
+      v('salvando', () => <MarcaDeSalvo marca="salvando" />),
+      v('erro', () => <MarcaDeSalvo marca="erro" />),
+      v('sem conexão', () => <MarcaDeSalvo marca="erro" semConexao />),
+    ],
+  },
+  BolinhaDeAviso: { grupo: 'estado', variacoes: [v('com rótulo', () => <span>Conversa <BolinhaDeAviso rotulo="mensagem nova" /></span>)] },
+  EtiquetaDaCampanha: {
+    grupo: 'estado',
+    variacoes: [
+      v('compacta', () => <EtiquetaDaCampanha campanhas={[{ id: 'camp-1', nome: 'Verão de Exemplo' }, { id: 'camp-2', nome: 'Fim de Ano' }]} abrir={false} />),
+      v('todas', () => <EtiquetaDaCampanha modo="todas" campanhas={[{ id: 'camp-1', nome: 'Verão de Exemplo' }, { id: 'camp-3', nome: 'Festival Fictício' }]} abrir={false} />),
+      v('com o tirar', () => <EtiquetaDaCampanha modo="todas" campanhas={[{ id: 'camp-2', nome: 'Fim de Ano' }]} abrir={false} tirar={nada} />),
+    ],
+  },
+  Presentes: {
+    grupo: 'estado',
+    variacoes: [
+      v('as bolinhas', () => <Presentes pessoas={[ANA, BETO, CLARA]} />),
+      v('uma, com o texto', () => <Presentes pessoas={[ANA]} texto />),
+    ],
+  },
+  NumeroCirculado: { grupo: 'estado', variacoes: [v('um número', () => <NumeroCirculado>3</NumeroCirculado>), v('outro traço', () => <NumeroCirculado traco={2}>12</NumeroCirculado>)] },
+  Conta: { grupo: 'estado', variacoes: [v('a conta', () => <Conta n={4} rotulo="4 cards" />)] },
+  EtiquetaDeNovo: { grupo: 'estado', variacoes: [v('novo', () => <EtiquetaDeNovo texto="novo" />)] },
+  EtiquetaMudou: { grupo: 'estado', variacoes: [v('mudou', () => <EtiquetaMudou />)] },
+  EtiquetaDoCard: {
+    grupo: 'estado',
+    variacoes: [
+      v('uma por tom', () => <EtiquetasDoCard lista={[0, 1, 2, 3, 4, 5].map((tom) => ({ nome: `Tom ${tom + 1}`, automatica: false, tom }))} />, { largo: true }),
+      v('automática', () => <EtiquetaDoCard e={{ nome: 'Atrasou', automatica: true, tom: 4 }} />),
+    ],
+  },
+  EtiquetaDaDemo: { grupo: 'estado', sem: 'Só aparece na instância de demonstração (DEMO=1): fora dela, a peça não desenha nada.' },
+  AvisoNaArte: { grupo: 'estado', variacoes: [v('o aviso', () => <AvisoNaArte texto="pontuação sobrando" />)] },
+
+  // ---------------------------------------------------------------- à mão
+  Rabisco: {
+    grupo: 'mao',
+    nota: 'O rabisco não se desenha sozinho: quem usa dá o lugar (a classe). Aqui, no lugar de verdade: as abas do critério da agenda.',
+    variacoes: [v('nas abas do critério', () => <ComValor<CriterioDaAgenda> inicial="exibicao">{(c, m) => <AbasDoCriterio criterio={c} mudar={m} />}</ComValor>, { largo: true })],
+  },
+  VoceAMao: { grupo: 'mao', variacoes: [v('o "você"', () => <span>Ana Exemplo <VoceAMao /></span>)] },
+  RelativoAMao: { grupo: 'mao', variacoes: [v('hoje', () => <span>qui 4 <RelativoAMao rel="hoje" /></span>), v('amanhã', () => <span>sex 5 <RelativoAMao rel="amanhã" /></span>)] },
+  MarcaTexto: { grupo: 'mao', variacoes: [v('o grifo', () => <MarcaTexto>Show da Noite</MarcaTexto>), v('outro traço', () => <MarcaTexto traco={2}>Festa na Praça</MarcaTexto>)] },
+  GrifoDaPrioridade: {
+    grupo: 'mao',
+    nota: 'O menu da prioridade grava de verdade: na vitrine, ela fica só à vista.',
+    variacoes: [
+      v('com prioridade', () => <GrifoDaPrioridade alvo={{ producoes: ['vitrine-1'] }} alta traco={0} nome="Show da Noite">Show da Noite</GrifoDaPrioridade>, { inerte: true }),
+      v('sem prioridade', () => <GrifoDaPrioridade alvo={{ producoes: ['vitrine-2'] }} alta={false} traco={1} nome="Festa na Praça">Festa na Praça</GrifoDaPrioridade>, { inerte: true }),
+    ],
+  },
+  Riscado: {
+    grupo: 'mao',
+    variacoes: [
+      v('a arte feita', () => <Riscado>AMANHÃ</Riscado>),
+      v('outra semente', () => <Riscado semente={2}>DOMINGO 22H</Riscado>),
+      v('apagado', () => <Riscado className="apagado">VINHETA</Riscado>),
+    ],
+  },
+  'troca-riscada': { grupo: 'mao', variacoes: [v('no texto', () => <p>A arte <span className="troca-riscada">LETTERING</span> virou CARTÃO.</p>)] },
+  criarPalco: { grupo: 'mao', variacoes: [v('a FraseAMao', () => <FraseAMao texto="Nada por aqui hoje." />)] },
+  TituloQueSeEscreve: { grupo: 'mao', variacoes: [v('as frases', () => <TituloQueSeEscreve frases={['Solte os roteiros aqui', 'Ou escolha os arquivos']} />, { largo: true })] },
+
+  // ---------------------------------------------------------------- seletores
+  SeletorComIcones: {
+    grupo: 'seletores',
+    variacoes: [
+      v('três opções', () => (
+        <ComValor inicial="lista">
+          {(e, m) => (
+            <SeletorComIcones
+              rotulo="Exibir"
+              escolhida={e}
+              escolher={m}
+              opcoes={[
+                { id: 'lista', nome: 'Lista', icone: <Icone nome="lista" tam={16} /> },
+                { id: 'quadro', nome: 'Quadro', icone: <Icone nome="quadro" tam={16} /> },
+                { id: 'semana', nome: 'Semana', icone: <Icone nome="semana" tam={16} /> },
+              ]}
+            />
+          )}
+        </ComValor>
+      )),
+    ],
+  },
+  IconeDoSeletor: {
+    grupo: 'seletores',
+    variacoes: [
+      v('escolhido', () => <IconeDoSeletor escolhido><Icone nome="lista" tam={16} /></IconeDoSeletor>),
+      v('não escolhido', () => <IconeDoSeletor escolhido={false}><Icone nome="quadro" tam={16} /></IconeDoSeletor>),
+    ],
+  },
+  AbaComRabisco: {
+    grupo: 'seletores',
+    variacoes: [
+      v('as abas', () => (
+        <ComValor inicial="meus">
+          {(a, m) => (
+            <div className="vitrine-abas" role="tablist">
+              <AbaComRabisco nome="Meus" icone={<Icone nome="pessoa" tam={16} />} aba={{ ativa: a === 'meus', total: 3, abrir: () => m('meus') }} />
+              <AbaComRabisco nome="Todos" icone={<Icone nome="pessoas" tam={16} />} aba={{ ativa: a === 'todos', total: 12, abrir: () => m('todos') }} />
+            </div>
+          )}
+        </ComValor>
+      )),
+    ],
+  },
+  PilulaDeFiltro: {
+    grupo: 'seletores',
+    variacoes: [
+      v('ligada', () => <ComValor inicial={true}>{(l, m) => <PilulaDeFiltro ligado={l} n={2} alternar={() => m(!l)}>Prioridade</PilulaDeFiltro>}</ComValor>),
+      v('desligada', () => <ComValor inicial={false}>{(l, m) => <PilulaDeFiltro ligado={l} n={5} alternar={() => m(!l)}>Filmes</PilulaDeFiltro>}</ComValor>),
+    ],
+  },
+  SeletorDePraca: {
+    grupo: 'seletores',
+    variacoes: [
+      v('escolher', () => <ComValor inicial="SP">{(p, m) => <SeletorDePraca valor={p} escolher={m} />}</ComValor>),
+      v('travada', () => <SeletorDePraca valor="RJ" travada="A praça vem do card" />),
+      v('atenção', () => <SeletorDePraca valor="" escolher={nada} atencao />),
+    ],
+  },
+  SeletorDeArea: {
+    grupo: 'seletores',
+    variacoes: [
+      v('ver como', () => (
+        <ComValor<{ id: string; nome: string; permissoes: [] } | null> inicial={null}>
+          {(p, m) => <SeletorDeArea papeis={[{ id: 'designer', nome: 'Designer', permissoes: [] }, { id: 'redator', nome: 'Redator', permissoes: [] }]} atual={p} trocar={(x) => m(x as never)} />}
+        </ComValor>
+      )),
+    ],
+  },
+  EscolhaDoEstilo: { grupo: 'seletores', nota: 'Escolher aqui muda a sua preferência, como no perfil.', variacoes: [v('no perfil', () => <EscolhaDoEstilo />)] },
+  EscolhaDaTextura: { grupo: 'seletores', nota: 'Escolher aqui muda a sua preferência, como no perfil.', variacoes: [v('no perfil', () => <EscolhaDaTextura />)] },
+  SugestoesEmBotoes: {
+    grupo: 'campos',
+    variacoes: [v('as sugestões', () => <SugestoesEmBotoes rotulo="A praça" pergunta="De onde é a chamada?" opcoes={[{ valor: 'SP', nome: 'SP' }, { valor: 'RJ', nome: 'RJ', dica: 'Rio' }]} escolher={nada} />)],
+  },
+
+  // ---------------------------------------------------------------- menus e balões
+  MenuDeContexto: {
+    grupo: 'baloes',
+    variacoes: [
+      v('o menu (clique)', () => {
+        const [onde, setOnde] = useState<{ x: number; y: number } | null>(null);
+        return (
+          <>
+            <button type="button" className="botao" onClick={(e) => setOnde({ x: e.clientX, y: e.clientY })}>Abrir o menu</button>
+            {onde && (
+              <MenuDeContexto
+                x={onde.x}
+                y={onde.y}
+                rotulo="Ações do card"
+                fechar={() => setOnde(null)}
+                itens={[
+                  { nome: 'Copiar o caminho', icone: 'copiar', fazer: nada },
+                  { nome: 'Prioridade alta', icone: 'estrela', fazer: nada, marcado: true },
+                  { nome: 'Fora do Trello', icone: 'fechar', fazer: nada, desligado: true },
+                ]}
+              />
+            )}
+          </>
+        );
+      }),
+    ],
+  },
+  BalaoDeEscolha: { grupo: 'baloes', dentro: 'EscolhaNoBalao', nota: 'O balão com as opções é o que a EscolhaNoBalao abre.' },
+  EscolhaNoBalao: {
+    grupo: 'baloes',
+    variacoes: [
+      v('escolher', () => (
+        <ComValor inicial="designer">
+          {(e, m) => <EscolhaNoBalao rotulo="Papel" valor={e} escolher={m} opcoes={[{ id: 'designer', nome: 'Designer' }, { id: 'redator', nome: 'Redator', nota: 'escreve os roteiros' }, { id: 'convidado', nome: 'Convidado', desligada: true }]} />}
+        </ComValor>
+      )),
+      v('vazio', () => <EscolhaNoBalao rotulo="Categoria" valor="" escolher={nada} opcoes={[{ id: 'a', nome: 'Variedades' }]} />),
+      v('desligado', () => <EscolhaNoBalao rotulo="Praça" valor="sp" escolher={nada} opcoes={[{ id: 'sp', nome: 'SP' }]} disabled />),
+    ],
+  },
+  BalaoAoPassar: { grupo: 'baloes', variacoes: [v('ao passar o mouse', () => <BalaoAoPassar botao={<Icone nome="olho" tam={16} />} rotulo="Quem viu" balao={<p>Ana Exemplo e Beto Fictício viram.</p>} />)] },
+  BalaoDeInfo: { grupo: 'baloes', variacoes: [v('o "i"', () => <BalaoDeInfo rotulo="Como funciona" textos={['O prazo é de quem criou a produção.', 'O sugerido vem dos parecidos.']} />)] },
+  SeletorDeAtracao: {
+    grupo: 'baloes',
+    variacoes: [
+      v('aberto', () => (
+        <ComAlternar>
+          {(a, alt) => (
+            <span className="vitrine-ancora">
+              <button type="button" className="botao" onClick={alt}>Ligar a atração</button>
+              <SeletorDeAtracao aberto={a} atracoes={['Show da Noite', 'Festa na Praça', 'Cozinha de Exemplo']} ligar={alt} fechar={alt} />
+            </span>
+          )}
+        </ComAlternar>
+      )),
+    ],
+  },
+  SeletorFlutuante: { grupo: 'baloes', dentro: 'SeletorDeAtracao' },
+  MenuLigar: { grupo: 'baloes', dentro: 'SeletorDeAtracao' },
+
+  // ---------------------------------------------------------------- campos
+  CampoDeCaminho: {
+    grupo: 'campos',
+    variacoes: [
+      v('o campo', () => <ComValor inicial="{atracao}\\{claquete}">{(c, m) => <CampoDeCaminho rotulo="A saída da arte" valor={c} mudar={m} referencias={['atracao', 'claquete', 'praca']} />}</ComValor>, { largo: true }),
+      v('em pílulas', () => <CaminhoEmPilulas padrao="ARTE\\{atracao}\\{claquete}" />, { largo: true }),
+    ],
+  },
+  CampoDoCadastro: { grupo: 'campos', variacoes: [v('o campo', () => <CampoDoCadastro rotulo="Título" valor="Filme de Exemplo" guardar={async () => {}} />), v('número', () => <CampoDoCadastro rotulo="Ano" valor="2026" numero guardar={async () => {}} />)] },
+  EscolhaDeNome: {
+    grupo: 'campos',
+    variacoes: [
+      v('escolher', () => <ComValor inicial="">{(n, m) => <EscolhaDeNome rotulo="Redator" valor={n} mudar={m} semente="vitrine" opcoes={() => [ANA.nome, BETO.nome, CLARA.nome]} />}</ComValor>),
+      v('só leitura', () => <EscolhaDeNome rotulo="Editor" valor={CLARA.nome} mudar={nada} semente="vitrine" opcoes={() => []} soLeitura />),
+    ],
+  },
+  Compartilhar: {
+    grupo: 'campos',
+    variacoes: [
+      v('a revisão', () => (
+        <ComValor<{ p: boolean; l: Convite[] }> inicial={{ p: true, l: [{ email: ANA.email, editar: true }] }}>{(s, m) => <Compartilhar publico={s.p} pessoas={s.l} mudar={(p, l) => m({ p, l })} />}</ComValor>
+      ), { largo: true }),
+    ],
+  },
+  ChipKey: { grupo: 'configuracao', variacoes: [v('os Chips', () => <ComValor inicial={['SHOW', 'NOITE']}>{(k, m) => <Chips itens={k} mudar={m} rotulo="Keys" placeholder="nova key" />}</ComValor>, { largo: true })] },
+
+  // ---------------------------------------------------------------- busca
+  BuscaNaLupa: {
+    grupo: 'busca',
+    variacoes: [
+      v('vazia', () => <ComValor inicial="">{(t, m) => <BuscaNaLupa valor={t} mudar={m} ativa={false} />}</ComValor>),
+      v('com texto', () => <ComValor inicial="festa">{(t, m) => <BuscaNaLupa valor={t} mudar={m} ativa={false} />}</ComValor>),
+    ],
+  },
+  useBuscaDaTela: { grupo: 'busca', nota: 'É a lupa do topo desta tela: ela filtra as peças da Vitrine.', variacoes: [v('a lupa do topo', () => <p className="suave">A lupa da barra do topo, à esquerda do perfil, busca nesta tela.</p>)] },
+  ListaDeAchados: {
+    grupo: 'busca',
+    variacoes: [
+      v('os achados', () => (
+        <ListaDeAchados
+          itens={['Show da Noite 05/12 SP', 'Festa na Praça 06/12 RJ']}
+          chave={(x) => x}
+          linha={(x) => <button type="button" className="achado-linha"><BolinhaDeEstado estado="produzindo" /> {x}</button>}
+          titulo="2 produções com «a»"
+          dica="Enter abre a primeira"
+          nada={null}
+          saindo={false}
+        />
+      ), { largo: true }),
+      v('nada achado', () => <ListaDeAchados itens={[]} chave={(x: string) => x} linha={(x) => x} titulo="Nenhuma produção" dica="" nada="Nada com «xyz»." saindo={false} />, { largo: true }),
+    ],
+  },
+  NadaNaBusca: { grupo: 'busca', variacoes: [v('sem achados', () => <NadaNaBusca termo="xyz" onde="nas produções" />)] },
+  NadaNoFiltro: { grupo: 'busca', variacoes: [v('um filtro', () => <NadaNoFiltro frase="Nenhuma com prioridade." varios={false} desligar={nada} />), v('vários', () => <NadaNoFiltro frase="Nada com esses filtros." varios desligar={nada} />)] },
+
+  // ---------------------------------------------------------------- avisos
+  CartaoDeAviso: { grupo: 'avisos', variacoes: [v('o recado', () => <CartaoDeAviso rotulo="Recado do dia">A ilha 3 fica fechada à tarde.</CartaoDeAviso>, { largo: true })] },
+  Vazio: { grupo: 'avisos', variacoes: [v('normal', () => <Vazio>Nada por aqui.</Vazio>), v('pequeno', () => <Vazio pequeno>Sem artes.</Vazio>)] },
+  CaixinhaDoDesfazer: {
+    grupo: 'avisos',
+    variacoes: [v('a caixinha', () => <CaixinhaDoDesfazer className="vitrine-no-lugar" caixinha={{ id: 'vitrine', texto: 'O roteiro foi para o lixo.', desfazer: nada, fechar: nada, prazo: 24 * 3600 * 1000 }} />, { largo: true })],
+  },
+  ConviteDeArrastar: { grupo: 'avisos', variacoes: [v('o convite', () => <ConviteDeArrastar frases={['Solte os roteiros aqui']} extra={<span className="suave">.docx, .rtf ou .pdf</span>} />, { largo: true, inerte: true })] },
+  ConviteCompacto: { grupo: 'avisos', variacoes: [v('compacto', () => <ConviteCompacto titulo="Anexar arquivos" rotulo="Anexos" escolher={nada} />, { largo: true, inerte: true })] },
+  CartaoDeExcecao: {
+    grupo: 'configuracao',
+    variacoes: [
+      v('normal', () => <CartaoDeExcecao chave="v1" titulo="SHOW DA NOITE" detalhe="não achado no cadastro" />),
+      v('à mão, em dobro', () => <CartaoDeExcecao chave="v2" mao dobro titulo="FESTA NA PRAÇA" detalhe="em dobro" />),
+    ],
+  },
+
+  // ---------------------------------------------------------------- o card
+  CardDaTela: {
+    grupo: 'card',
+    nota: 'O card das Produções com dados fictícios, em cada etapa e forma.',
+    variacoes: [
+      v('Entrada', () => <ul className="vitrine-lista-de-cards"><CardDaTela c={card({ etapa: 'entrada', designers: [], artes: { aProduzir: 2, entregues: 0 } })} hoje={HOJE} acoes={null} abrir={nada} /></ul>),
+      v('Produzindo, com prioridade', () => <ul className="vitrine-lista-de-cards"><CardDaTela c={card({ alta: true, campanhas: [{ id: 'camp-1', nome: 'Verão de Exemplo' }], etiquetas: [{ nome: 'Atrasou', automatica: true }] })} hoje={HOJE} acoes={null} abrir={nada} /></ul>),
+      v('Produzindo, com o marcador', () => <ul className="vitrine-lista-de-cards"><CardDaTela c={card({ marcador: 'Aguardando material', designers: [ANA.nome, CLARA.nome], claquete: 'Festa na Praça 06/12 RJ', atracao: 'Festa na Praça', praca: 'RJ' })} hoje={HOJE} acoes={null} abrir={nada} /></ul>),
+      v('Entregue', () => <ul className="vitrine-lista-de-cards"><CardDaTela c={card({ etapa: 'entregue', entregaEm: '2026-12-03T18:00:00-03:00', artes: { aProduzir: 3, entregues: 3 } })} hoje={HOJE} acoes={null} abrir={nada} /></ul>),
+      v('a linha', () => <ul className="vitrine-lista-de-cards"><CardDaTela c={card({})} hoje={HOJE} acoes={null} abrir={nada} forma={{ forma: 'linha' }} /></ul>, { largo: true }),
+      v('o item do Hoje', () => <ul className="vitrine-lista-de-cards"><CardDaTela c={card({})} hoje={HOJE} acoes={null} abrir={nada} forma={{ forma: 'item' }} /></ul>, { largo: true }),
+    ],
+  },
+  GenteDoCard: { grupo: 'card', dentro: 'CardDaTela', nota: PRIVADA('do card das Produções') },
+  ArtesDoCard: { grupo: 'card', dentro: 'CardDaTela', nota: PRIVADA('do card das Produções') },
+  SecaoEmAprovacao: { grupo: 'card', sem: PRIVADA('das colunas das Produções') },
+  PessoaNoCard: {
+    grupo: 'card',
+    variacoes: [
+      v('a pessoa', () => <PessoaNoCard p={ANA} />),
+      v('você', () => <PessoaNoCard p={CLARA} voce />),
+      v('as bolinhas', () => <span className="vitrine-fila"><Bolinha p={ANA} /><Bolinha p={BETO} grande /><Bolinha p={CLARA} neutra /></span>),
+    ],
+  },
+  PosterDoFilme: {
+    grupo: 'card',
+    variacoes: [
+      v('o pôster', () => <PosterDoFilme src={POSTER} />),
+      v('ao lado do título', () => <ComPosterDoFilme poster={POSTER}><strong>Filme de Exemplo</strong></ComPosterDoFilme>),
+    ],
+  },
+  ArteDaProducao: {
+    grupo: 'card',
+    variacoes: [
+      v('a fazer', () => <ul className="vitrine-lista-de-artes"><ArteDaProducao arte={{ nome: 'AMANHÃ', itens: ['AMANHÃ'], feita: false, fogo: 2 }} n={0} marcar={nada} subirFogo={nada} /></ul>),
+      v('feita', () => <ul className="vitrine-lista-de-artes"><ArteDaProducao arte={{ nome: 'HOJE', itens: ['HOJE'], feita: true, fogo: 1 }} n={1} marcar={nada} subirFogo={nada} /></ul>),
+      v('com aviso', () => <ul className="vitrine-lista-de-artes"><ArteDaProducao arte={{ nome: 'DOMINGO 22H.', itens: [], feita: false, fogo: 3 }} n={2} aviso="pontuação sobrando" marcar={nada} /></ul>),
+    ],
+  },
+  ListaDasArtes: {
+    grupo: 'card',
+    variacoes: [
+      v('a lista', () => (
+        <ListaDasArtes n={2} fogo>
+          <ArteDaProducao arte={{ nome: 'HOJE', itens: [], feita: true, fogo: 1 }} n={0} marcar={nada} subirFogo={nada} />
+          <ArteDaProducao arte={{ nome: 'AMANHÃ', itens: [], feita: false, fogo: 3 }} n={1} marcar={nada} subirFogo={nada} />
+        </ListaDasArtes>
+      ), { largo: true }),
+    ],
+  },
+  ArtesQueRecolhem: {
+    grupo: 'card',
+    variacoes: [v('as artes', () => <ArtesQueRecolhem n={2} extra="vão para a arte"><p>HOJE · AMANHÃ</p></ArtesQueRecolhem>, { largo: true })],
+  },
+  CartaoQueRecolhe: {
+    grupo: 'card',
+    variacoes: [
+      v('recolhe', () => (
+        <ComAlternar>
+          {(r, alt) => (
+            <CartaoQueRecolhe n={3} rotulo="As artes" palavras={['arte', 'artes']} recolhida={r} alternar={alt}>
+              <p>HOJE · AMANHÃ · DOMINGO</p>
+            </CartaoQueRecolhe>
+          )}
+        </ComAlternar>
+      ), { largo: true }),
+    ],
+  },
+  CabecaQueRecolhe: {
+    grupo: 'card',
+    variacoes: [v('a cabeça', () => <ComAlternar>{(r, alt) => <CabecaQueRecolhe id="vitrine-cabeca" corpo="vitrine-corpo" titulo="Meus cards" sub="o que está com você" n={4} recolhido={r} alternar={alt} />}</ComAlternar>, { largo: true })],
+  },
+  Dobra: {
+    grupo: 'card',
+    variacoes: [
+      v('dobra e abre', () => (
+        <ComAlternar>
+          {(a, alt) => (
+            <div>
+              <button type="button" className="botao-texto" onClick={alt}>{a ? 'Dobrar' : 'Abrir'}</button>
+              <Dobra dobrada={!a}><p>O que estava dobrado.</p></Dobra>
+            </div>
+          )}
+        </ComAlternar>
+      )),
+    ],
+  },
+  PrazoDoCard: {
+    grupo: 'card',
+    variacoes: [
+      v('com prazo', () => <PrazoDoCard c={card({})} hoje={HOJE} />),
+      v('atrasado', () => <PrazoDoCard c={card({ prazo: '2026-12-03T12:00:00-03:00' })} hoje={HOJE} />),
+      v('a exibição', () => <Exibe c={card({})} hoje={HOJE} />),
+    ],
+  },
+  LinhaDoTempoDoCard: {
+    grupo: 'card',
+    variacoes: [v('aberta', () => <ComValor inicial={true}>{(a, m) => <LinhaDoTempoDoCard id="vitrine-tempo" itens={ITENS_DO_TEMPO} aberta={a} alternar={() => m(!a)} pessoa={pessoaDe} />}</ComValor>, { largo: true })],
+  },
+  IconeDaCampanha: { grupo: 'card', variacoes: [v('na lista', () => <IconeDaCampanha id="camp-1" tam="lista" />), v('na página', () => <IconeDaCampanha id="camp-2" />)] },
+
+  // ---------------------------------------------------------------- listas, agenda e tempo
+  DivisoriaDoDia: {
+    grupo: 'listas',
+    variacoes: [v('a DivisoriaRecolhivel', () => <ComAlternar>{(r, alt) => <DivisoriaRecolhivel nome="sexta, 5 de dezembro" mao="mao" n={3} conta="3 cards" recolhida={r} alternar={alt} />}</ComAlternar>, { largo: true })],
+  },
+  Periodo: {
+    grupo: 'listas',
+    variacoes: [
+      v('mesma semana', () => <Periodo dia1={1} mes1=" de dezembro" dia2={7} mes2=" de dezembro" mesesApagados largura="suave" />),
+      v('virando o mês', () => <Periodo dia1={29} mes1="/11" dia2={5} mes2="/12" mesesApagados={false} largura="fixa" />),
+    ],
+  },
+  textoDaExibicao: { grupo: 'listas', variacoes: [v('o AteDoPeriodo', () => <AteDoPeriodo claquete="Show da Noite 05/12 SP" iso="2026-12-05" />)] },
+  VoltarParaHoje: { grupo: 'listas', variacoes: [v('à vista', () => <VoltarParaHoje ver sentido={1} voltar={nada} />)] },
+  TopoDoDia: {
+    grupo: 'listas',
+    variacoes: [
+      v('hoje', () => <TopoDoDia d={{ iso: HOJE, diaDaSemana: 'qui', numero: 4, marca: 'hoje', fimDeSemana: false, cards: [] }} />),
+      v('outro dia', () => <TopoDoDia d={{ iso: '2026-12-06', diaDaSemana: 'sáb', numero: 6, marca: '', fimDeSemana: true, cards: [] }} />),
+    ],
+  },
+  NumeroQueConta: { grupo: 'listas', variacoes: [v('o número', () => <NumeroQueConta valor={7} um="card" varios="cards" />)] },
+  ResumoQueConta: { grupo: 'listas', variacoes: [v('o resumo', () => <ResumoQueConta total={12} entregues={7} aEntregar={2} />, { largo: true })] },
+  ItemQueAbre: {
+    grupo: 'listas',
+    variacoes: [
+      v('abre e fecha', () => (
+        <ComAlternar>
+          {(a, alt) => (
+            <div>
+              <button type="button" className="botao-texto" onClick={alt}>{a ? 'Fechar' : 'Abrir'}</button>
+              <ItemQueAbre ver={a} classe="vitrine-item-que-abre"><p>O item que abre.</p></ItemQueAbre>
+            </div>
+          )}
+        </ComAlternar>
+      )),
+    ],
+  },
+  BlocoDoHoje: {
+    grupo: 'listas',
+    variacoes: [
+      v('o bloco', () => <BlocoDoHoje id="meus" titulo="Meus cards" sub="o que está com você" n={2}><p className="suave">Show da Noite · Festa na Praça</p></BlocoDoHoje>, { largo: true }),
+      v('recolhido', () => <ComValor inicial={true}>{(r, m) => <BlocoDoHoje id="chegou" titulo="Chegou" n={5} recolhe={{ recolhido: r, alternar: () => m(!r) }}><p className="suave">Cinco cards sem designer.</p></BlocoDoHoje>}</ComValor>, { largo: true }),
+    ],
+  },
+  RetratoDaPauta: { grupo: 'listas', variacoes: [v('o retrato', () => <RetratoDaPauta nome="Show da Noite" />), v('no ar', () => <RetratoDaPauta nome="Festa na Praça" noAr />)] },
+  Vagas: {
+    grupo: 'comportamento',
+    variacoes: [
+      v('a vaga abre e fecha', () => {
+        const [itens, setItens] = useState(['Show da Noite', 'Festa na Praça']);
+        return (
+          <div>
+            <button type="button" className="botao-texto" onClick={() => setItens((l) => (l.length > 2 ? l.slice(0, 2) : [l[0], 'Cozinha de Exemplo', ...l.slice(1)]))}>Pôr ou tirar um</button>
+            <ul className="vitrine-vagas">
+              <Vagas itens={itens} chave={(x) => x} como="li">{(x) => <span>{x}</span>}</Vagas>
+            </ul>
+          </div>
+        );
+      }),
+    ],
+  },
+
+  // ---------------------------------------------------------------- topo e cenas
+  Marca: { grupo: 'topo', variacoes: [v('Marca', () => <Marca />), v('MarcaDoTopo', () => <MarcaDoTopo hoje={nada} />)] },
+  CaminhosDoTopo: {
+    grupo: 'topo',
+    variacoes: [v('na Designer', () => <ComValor<'hoje' | 'producoes'> inicial="producoes">{(a, m) => <CaminhosDoTopo atual={a} hoje={() => m('hoje')} producoes={() => m('producoes')} pauta={nada} />}</ComValor>, { largo: true })],
+  },
+
+  // ---------------------------------------------------------------- o fogo e a IA
+  Fogo: {
+    grupo: 'fogo',
+    variacoes: [
+      v('baixa', () => <Fogo n={1} />),
+      v('média', () => <Fogo n={2} />),
+      v('alta', () => <Fogo n={3} />),
+      v('com a troca (clique)', () => <ComValor<1 | 2 | 3> inicial={1}>{(n, m) => <button type="button" className="botao-texto" onClick={() => m(((n % 3) + 1) as 1 | 2 | 3)}><FogoComTroca n={n} /></button>}</ComValor>),
+    ],
+  },
+  IconeDaIa: { grupo: 'fogo', variacoes: [v('nível 1', () => <IconeDaIa n={1} />), v('nível 2', () => <IconeDaIa n={2} />), v('nível 3', () => <IconeDaIa n={3} />)] },
+
+  // ---------------------------------------------------------------- sem vitrine ainda: peças que leem o servidor ou o editor
+  CardAberto: { grupo: 'card', sem: SERVIDOR('a Produção do card clicado (e cresce dele)') },
+  ProducaoAberta: { grupo: 'card', sem: SERVIDOR('a Produção (o card aberto universal)') },
+  FilmeDoCard: { grupo: 'card', sem: SERVIDOR('os filmes do cadastro') },
+  CardResumido: { grupo: 'card', sem: SERVIDOR('o roteiro e a Produção do card da agenda') },
+  ArtesForaDoCard: { grupo: 'card', sem: 'Compara as artes do texto com as do card aberto: só faz sentido com os dois de verdade.' },
+  ArtesEmDuvida: { grupo: 'card', sem: 'Compara as artes do texto com as do card aberto: só faz sentido com os dois de verdade.' },
+  GruposDasProducoes: { grupo: 'listas', sem: SERVIDOR('as Produções de todas as praças (o quadro inteiro)') },
+  BlocoRecolhido: { grupo: 'listas', sem: PRIVADA('das Produções') },
+  ClaquetesDasProducoes: { grupo: 'listas', sem: SERVIDOR('a pauta e as Produções do dia (o arrastar entre as colunas)') },
+  VersoesDaClaquete: { grupo: 'card', sem: SERVIDOR('as versões da chamada e a marca de cada uma') },
+  ProtecaoDaTela: { grupo: 'avisos', sem: 'Só aparece quando uma tela cai: provocar a queda na vitrine derrubaria a peça vizinha.' },
+  FolhaComDiferencas: { grupo: 'card', sem: 'Precisa de dois textos de roteiro e do editor de texto aberto.' },
+  VersaoAberta: { grupo: 'card', sem: 'Precisa de uma versão guardada do roteiro e do editor de texto aberto.' },
+  CaminhosDaArte: { grupo: 'card', sem: SERVIDOR('as pastas da atração no cadastro') },
+  CaminhosDoCard: { grupo: 'card', sem: SERVIDOR('as pastas da atração no cadastro') },
+  SubpastasEditaveis: { grupo: 'card', sem: SERVIDOR('as subpastas da atração no cadastro') },
+  BasesDaEdicao: { grupo: 'card', sem: SERVIDOR('as bases da edição da praça') },
+  SeletorDoOriginal: { grupo: 'card', sem: 'Precisa do arquivo original do roteiro (o .docx ou o .pdf).' },
+  BlocosDaDecupagem: { grupo: 'card', sem: 'Precisa do texto de um roteiro de verdade, decupado.' },
+  TituloDoCard: { grupo: 'card', sem: SERVIDOR('o apelido da claquete (e grava o novo)') },
+  CapaDoFilme: { grupo: 'card', sem: SERVIDOR('o pôster do banco de filmes') },
+  PedidoAvulso: { grupo: 'card', sem: 'Cria a Produção de verdade ao enviar: fica para a vitrine com o servidor de mentira.' },
+  ListaDeAlteracoes: { grupo: 'card', sem: SERVIDOR('as alterações e as notas do card') },
+  InformacoesDaRevisao: { grupo: 'card', sem: SERVIDOR('a Produção do roteiro em revisão') },
+  BalaoDaNota: { grupo: 'baloes', sem: 'Precisa das notas do roteiro aberto no editor de texto.' },
+  useConversa: { grupo: 'card', sem: SERVIDOR('a conversa do card (e ouve ao vivo)') },
+  IlhaDividida: { grupo: 'listas', sem: SERVIDOR('a escala da pauta do dia') },
+  ReaparicaoDaClaquete: { grupo: 'listas', sem: SERVIDOR('as reaparições da claquete na pauta') },
+  SanfonaDaSemana: { grupo: 'listas', sem: SERVIDOR('a semana da agenda (os cards de cada dia)') },
+  DiaAbertoDaAgenda: { grupo: 'listas', sem: SERVIDOR('a semana da agenda (os cards de cada dia)') },
+  GanttDaCampanha: { grupo: 'listas', sem: SERVIDOR('as peças da campanha') },
+  MinimapaComJanela: { grupo: 'listas', sem: 'Mede a tela que ele resume (a rolagem e a janela): só existe ao lado de uma tela comprida.' },
+  MinimapaDoRoteiro: { grupo: 'listas', sem: 'Resume o roteiro aberto no editor de texto.' },
+  LinhaCurta: { grupo: 'listas', sem: PRIVADA('do Hoje') },
+  ResumoNoHoje: { grupo: 'listas', sem: PRIVADA('do Hoje') },
+  PessoaNaEquipe: { grupo: 'listas', sem: PRIVADA('do Hoje') },
+  BlocoDaMinhaEscala: { grupo: 'listas', sem: SERVIDOR('a escala da pessoa e das equipes') },
+  ItemDoRoteiro: { grupo: 'listas', sem: PRIVADA('do Hoje') },
+  FaixaDaAprovacao: { grupo: 'card', sem: SERVIDOR('a aprovação do roteiro (e grava a decisão)') },
+  AvisoNoHoje: { grupo: 'avisos', sem: SERVIDOR('os avisos da pessoa (e tira com o desfazer)') },
+  AnexosDoCard: { grupo: 'card', sem: SERVIDOR('os anexos do card (e guarda o que chega)') },
+  TextoDoRoteiroNoCard: { grupo: 'card', sem: 'Precisa do roteiro ligado ao card e do editor de texto.' },
+  DescricaoDoCard: { grupo: 'card', sem: 'Precisa do editor de texto e grava a descrição do card.' },
+  ColunaDaConfiguracao: { grupo: 'configuracao', sem: 'É a coluna da tela da Configuração inteira, com as páginas que a pessoa vê.' },
+  CabecaDaPagina: { grupo: 'configuracao', sem: SERVIDOR('o resumo da página da Configuração') },
+  AbaDasPessoas: { grupo: 'configuracao', sem: SERVIDOR('as pessoas e os papéis') },
+  FormDaIlha: { grupo: 'configuracao', sem: SERVIDOR('as ilhas da edição') },
+  PaginaDasAtracoes: { grupo: 'configuracao', sem: SERVIDOR('as atrações do cadastro') },
+  SecaoDaEscalaDaArte: { grupo: 'configuracao', sem: SERVIDOR('a escala da arte') },
+  SemanaDaEscala: { grupo: 'configuracao', sem: SERVIDOR('a escala da semana (as células de cada pessoa)') },
+  ListaDosTurnos: { grupo: 'configuracao', sem: SERVIDOR('os turnos') },
+  PopoverMarca: { grupo: 'baloes', sem: 'Abre sobre a marca de uma arte no editor de texto do roteiro.' },
+  Atalhos: { grupo: 'topo', sem: 'Fica preso no canto da tela (o "?"): aparece nas telas, não numa vitrine.' },
+  QuadroDoTour: { grupo: 'topo', sem: 'Mede o elemento da tela que o passo do tour circula.' },
+  TourDaTela: { grupo: 'topo', sem: 'Anda pelos passos do tour sobre os elementos de uma tela de verdade.' },
+  Enfeites: { grupo: 'topo', sem: 'Depende da data (os enfeites do fim de ano) e cobre a tela inteira.' },
+  BarraDoPolegar: { grupo: 'campos', sem: 'Mora no pé da folha de escrita do celular, presa ao editor de texto.' },
+  'useSeletorDeArquivos': { grupo: 'avisos', sem: 'O gancho abre o seletor de arquivos; o AvisoDeSoltar cobre a tela inteira enquanto se arrasta um arquivo.' },
+
+  // ---------------------------------------------------------------- comportamentos: ganchos e funções
+  useCabecaDoCard: { grupo: 'comportamento', sem: GANCHO },
+  useTrocaDoRoteiro: { grupo: 'comportamento', sem: GANCHO },
+  useDeslize: { grupo: 'comportamento', sem: MOVIMENTO },
+  CASCATA_MS: { grupo: 'comportamento', sem: MOVIMENTO },
+  useSaida: { grupo: 'comportamento', sem: MOVIMENTO },
+  bateNoCard: { grupo: 'comportamento', sem: FUNCAO },
+  useAoMudar: { grupo: 'comportamento', sem: GANCHO },
+  periodoPorExtenso: { grupo: 'comportamento', sem: FUNCAO },
+  dataPorExtenso: { grupo: 'comportamento', sem: FUNCAO },
+  useFiltroDasPrioridades: { grupo: 'comportamento', sem: GANCHO },
+  useContagem: { grupo: 'comportamento', sem: MOVIMENTO },
+  useTrocaDeSemana: { grupo: 'comportamento', sem: MOVIMENTO },
+  useGestoDaSemana: { grupo: 'comportamento', sem: GANCHO },
+  useColunaQueCabe: { grupo: 'comportamento', sem: GANCHO },
+  useFolhasA4: { grupo: 'comportamento', sem: 'Desenha as folhas A4 atrás do editor de texto aberto: só existe com ele.' },
+  useEtapaDoCard: { grupo: 'comportamento', sem: GANCHO },
+  EtiquetasQueCabem: { grupo: 'comportamento', sem: 'Ajusta as etiquetas dos cursores no editor de texto compartilhado: só existe com ele.' },
+  useDesfazerAdiado: { grupo: 'comportamento', sem: GANCHO },
+  useDescarteDosRoteiros: { grupo: 'comportamento', sem: GANCHO },
+  useComecoDeFora: { grupo: 'comportamento', sem: GANCHO },
+  useTopoQueVolta: { grupo: 'comportamento', sem: MOVIMENTO },
+  trocarComTransicao: { grupo: 'comportamento', sem: MOVIMENTO },
+  origemDaLeitura: { grupo: 'comportamento', sem: FUNCAO },
+  useTecladoNaTela: { grupo: 'comportamento', sem: GANCHO },
+};

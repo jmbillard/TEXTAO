@@ -40,6 +40,7 @@ import { ligarEnfeites, type TemaDeFimDeAno } from './regrasDosEnfeites';
 import { sair, type Identidade } from '../dados/identidade';
 import type { Pessoa } from '../modelo/tipos';
 import { avisoDaSubstituicao, PerguntaDaLiberacao } from './Comparar';
+import { hashDaVitrine, podeVerAVitrine } from '../modelo/vitrine';
 import { Icone } from './icones';
 import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
 import { emCampo } from './BuscaNaLupa';
@@ -274,6 +275,7 @@ export function Perfil({ identidade, definirPerfil, cadastros, filmes, configura
   const [nome, setNome] = useState('');
   const [email, setEmail] = useState('');
   const caixa = useRef<HTMLDivElement>(null);
+  const vitrine = podeVerAVitrine({ admin: souAdministrador(), dev: import.meta.env.DEV });
   // o pontinho: há novidade no quadro (quem entrou, quem saiu), só para administradores (#77)
   const novidade = configuracao ? novidadesNoQuadro() : 0;
   useEffect(() => {
@@ -366,7 +368,7 @@ export function Perfil({ identidade, definirPerfil, cadastros, filmes, configura
             </button>
           )}
           {/* Cadastros e Configuração saem da navegação (#105): ficam aqui, fora das áreas de trabalho */}
-          {(cadastros || configuracao || correcoes) && (
+          {(cadastros || configuracao || correcoes || vitrine) && (
             <div className="perfil-fora" role="group" aria-label="Fora das áreas">
               <span className="rotulo">Fora das áreas</span>
               {cadastros && (
@@ -383,6 +385,12 @@ export function Perfil({ identidade, definirPerfil, cadastros, filmes, configura
                 <button type="button" className="perfil-link" onClick={correcoes}>
                   <Icone nome="borracha" tam={16} /> Correção de grafia <small>a pauta no padrão</small>
                 </button>
+              )}
+              {/* #445: a Vitrine, o catálogo das peças com as variações: só o administrador (e no desenvolvimento) */}
+              {vitrine && (
+                <a className="perfil-link" href={hashDaVitrine()} onClick={() => setAberto(false)}>
+                  <Icone nome="paginas" tam={16} /> Vitrine <small>as peças do app</small>
+                </a>
               )}
             </div>
           )}
