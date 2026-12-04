@@ -2,6 +2,7 @@
    Tokens
    ========================================================= */
 :root {
+  --raio-etiqueta: 3px; /* #470: o canto das etiquetas pequenas (novo, mudou, o nome do outro): quase reto, o mesmo nas três */
   color-scheme: light;
   --mesa: #f1efe9;
   --papel: #fffefb;
@@ -2545,18 +2546,17 @@ html.com-cursor-meu { min-height: 100%; }
 /* no hover, uma linha à mão corre por baixo da sugestão */
 .ligar-sug::after { content: ''; position: absolute; left: 2px; right: 4px; bottom: -3px; height: 1.6px; border-radius: 2px; background: currentColor; transform: scaleX(0); transform-origin: left center; transition: transform 0.28s var(--suave); }
 .ligar-sug:hover::after, .ligar-sug:focus-visible::after { transform: scaleX(1); }
-/* #469: nas SugestoesEmBotoes, um traço só (o Rabisco) desliza até a opção do hover ou do foco, na largura dela, e
-   fica na escolhida; cada opção não tem mais o próprio sublinhado */
+/* #469, #470: nas SugestoesEmBotoes, um traço só (o Rabisco) atravessa a fileira de opções, e o que anima é o trecho
+   visível dele (o início e o fim, como um trim path: stroke-dasharray e stroke-dashoffset, pela Web Animations API),
+   nunca a posição nem a escala do traço; fica na escolhida; sem nenhuma, some. Cada opção não tem mais o próprio sublinhado */
 .sugestoes-em-botoes { position: relative; }
 .sugestoes-em-botoes .ligar-sug::after { content: none; }
 .sug-traco {
-  position: absolute; left: 0; top: 0; height: 8px; pointer-events: none; opacity: 0;
-  transition: transform 0.32s var(--suave), width 0.32s var(--suave), opacity var(--rapido) var(--suave);
+  position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; opacity: 0;
+  transition: opacity var(--rapido) var(--suave);
 }
 .sug-traco[data-a-vista] { opacity: 1; }
-.sug-traco .sub { position: absolute; left: -2px; top: 0; width: calc(100% + 2px); height: 8px; overflow: visible; }
-.sug-traco .sub path { fill: none; stroke: var(--ultra); stroke-width: 2.2; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-@media (prefers-reduced-motion: reduce) { .sug-traco { transition: none; } }
+.sug-traco path { fill: none; stroke: var(--ultra); stroke-width: 2.2; stroke-linecap: round; }
 .ligar-a { position: relative; }
 .ligar-a .menu-ligar { position: absolute; right: 0; top: calc(100% + 6px); left: auto; z-index: 40; width: 260px; }
 .menu-ligar .nova-ligar { display: block; width: 100%; text-align: left; margin: 6px 0 4px; padding: 7px 10px; border: 0; border-radius: 7px; background: none; font: 600 14px var(--sans); color: var(--ultra); cursor: pointer; }
