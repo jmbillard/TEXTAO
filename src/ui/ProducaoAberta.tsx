@@ -47,7 +47,7 @@ import { BarraDoTextoRecolhido, TextoDoRoteiroNoCard } from './TextoDoCard';
 import { useArteAcesa } from './arteAcesa';
 import { useTelaDeCelular } from './faixa';
 import { NomeDaClaquete, versoesDoCard } from './Apelido';
-import { CardAberto, FecharOCardAberto } from './CardAberto';
+import { CardAberto, ExpandirOCardAberto, FecharOCardAberto } from './CardAberto';
 import { CaixinhaDoDesfazer, PRAZO_DO_DESFAZER } from './desfazer';
 import { BotaoDaConversa, EtiquetaMudou, PainelDaConversa, useConversa } from './ConversaDoCard';
 import { textoDaMarca } from '../modelo/arteNoTexto';
@@ -1318,6 +1318,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
               </button>
             )}
             {menuDoCard && <MenuDeContexto x={menuDoCard.x} y={menuDoCard.y} alinhar="direita" rotulo="Mais ações do card" itens={itensDoMenu} fechar={() => setMenuDoCard(null)} />}
+            <ExpandirOCardAberto />
             <FecharOCardAberto rotulo="Fechar a Produção" />
           </div>
           <div className="cu-cab-id">
