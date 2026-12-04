@@ -6,7 +6,7 @@ import {
 } from "../modelo/visoesDasProducoes";
 import type { CardDaProducao } from "../modelo/producoesPorPraca";
 import { nomeComparavel } from "../modelo/ligarPeloNome";
-import { iniciais } from "../dados/colaboracao";
+import { iniciais } from "../dados/cores";
 import { Dobra, MaisQueAbre } from "./ArtesQueRecolhem";
 import { Icone } from "./icones";
 import { BolinhaDeEstado, Conta, Vazio, VoceAMao } from "./pecas";

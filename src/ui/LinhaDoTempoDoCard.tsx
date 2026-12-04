@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { agrupamentoDoTempo, lembrarAgrupamentoDoTempo } from '../dados/armazenamento';
-import { primeiroNome } from '../dados/colaboracao';
+import { primeiroNome } from '../dados/cores';
 import { dobrarAutomacao, gruposDaLinhaDoTempo, quemMexeu, type AgrupamentoDoTempo, type GrupoDaLinha } from '../modelo/gruposDaLinhaDoTempo';
 import type { ItemDaLinhaDoTempo } from '../modelo/linhaDoTempo';
 import { quandoEscrito } from '../modelo/prazo';

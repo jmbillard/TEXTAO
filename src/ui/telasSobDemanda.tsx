@@ -20,6 +20,10 @@ const modulos = {
   filmes: () => import('./Filmes'),
   roteiros: () => import('./MeusRoteiros'),
   tour: () => import('../tour/TourDaRevisao'),
+  // não é tela: a Descrição do card aberto, que traz o editor rico (tiptap, ProseMirror e o markdown-it)
+  descricao: () => import('./DescricaoDoCard'),
+  // nem esta: o texto do roteiro no card aberto, só para ler, com o mesmo editor
+  textoDoCard: () => import('./TextoParaLer'),
 };
 export type TelaSobDemanda = keyof typeof modulos;
 
@@ -53,6 +57,8 @@ export const Comparar = sobDemanda<typeof import('./Comparar'), 'Comparar'>('com
 export const Filmes = sobDemanda<typeof import('./Filmes'), 'Filmes'>('filmes', 'Filmes');
 export const MeusRoteiros = sobDemanda<typeof import('./MeusRoteiros'), 'MeusRoteiros'>('roteiros', 'MeusRoteiros');
 export const TourDaRevisao = sobDemanda<typeof import('../tour/TourDaRevisao'), 'TourDaRevisao'>('tour', 'TourDaRevisao');
+export const TextoParaLer = sobDemanda<typeof import('./TextoParaLer'), 'TextoParaLer'>('textoDoCard', 'TextoParaLer');
+export const DescricaoDoCard = sobDemanda<typeof import('./DescricaoDoCard'), 'DescricaoDoCard'>('descricao', 'DescricaoDoCard');
 
 /** Adianta o módulo de uma tela (o mouse ou o dedo no caminho do topo, o navegador ocioso). Nunca falha alto. */
 export function adiantarTela(tela: TelaSobDemanda | undefined) {
@@ -63,9 +69,10 @@ export function adiantarTela(tela: TelaSobDemanda | undefined) {
 const DO_CAMINHO: Record<string, TelaSobDemanda> = { roteiros: 'roteiros', campanhas: 'campanhas', filmes: 'filmes' };
 export const telaDoCaminho = (caminho: string): TelaSobDemanda | undefined => DO_CAMINHO[caminho];
 
-/** As que mais se abrem a partir das telas principais: a revisão (da Fila e do card), os Roteiros e a folha de escrita
-    (o Hoje do Redator), as Campanhas e os Filmes (caminhos do topo). Baixadas quando o navegador fica ocioso. */
-const NO_OCIO: TelaSobDemanda[] = ['revisao', 'roteiros', 'escrita', 'campanhas', 'filmes'];
+/** As que mais se abrem a partir das telas principais: o texto e a Descrição do card aberto (das Produções e da Pauta), a revisão
+    (da Fila e do card), os Roteiros e a folha de escrita (o Hoje do Redator), as Campanhas e os Filmes (caminhos do
+    topo). Baixadas quando o navegador fica ocioso. */
+const NO_OCIO: TelaSobDemanda[] = ['textoDoCard', 'descricao', 'revisao', 'roteiros', 'escrita', 'campanhas', 'filmes'];
 
 /** Adianta, uma por vez e só com o navegador ocioso, as telas mais abertas, depois que a primeira tela pintou. */
 export function useAdiantarNoOcio(ligado: boolean) {

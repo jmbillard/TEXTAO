@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { comecoDoArquivo, comecoDoColado, motivoDaLeitura, temTextoColado, type ComecoDeFora } from '../importar/paraEscrever';
+import type { ComecoDeFora } from '../importar/paraEscrever';
 import type { TextoOriginal } from '../dados/armazenamento';
 import { textoDoTrecho } from '../modelo/trecho';
 import type { NoJSON } from '../modelo/tipos';
@@ -43,6 +43,9 @@ interface Opcoes {
   recusarSolto?: () => string | null;
 }
 
+/** O que foi colado tem texto de verdade (não é só espaço nem uma imagem solta). */
+export const temTextoColado = (html: string, texto: string) => !!texto.trim() || (!!html && !!new DOMParser().parseFromString(html, 'text/html').body.textContent?.trim());
+
 export function useComecoDeFora({ receber, falhou, soltar, colarNaJanela = false, recusarSolto }: Opcoes) {
   const [lendo, setLendo] = useState<Lendo | null>(null);
   const [soltando, setSoltando] = useState(false);
@@ -53,7 +56,10 @@ export function useComecoDeFora({ receber, falhou, soltar, colarNaJanela = false
     if (atual.current.lendo) return;
     const nome = 'arquivo' in fonte ? fonte.arquivo.name : 'o texto colado';
     setLendo({ nome });
+    // #477: a leitura (o .docx, o editor do texto) desce só quando há o que ler, fora do pacote inicial
+    const leitura = import('../importar/paraEscrever');
     try {
+      const { comecoDoArquivo, comecoDoColado } = await leitura;
       const lido: ComecoLido =
         'arquivo' in fonte
           ? { ...(await comecoDoArquivo(fonte.arquivo, (detalhe) => setLendo({ nome, detalhe }))), arquivo: fonte.arquivo }
@@ -61,7 +67,8 @@ export function useComecoDeFora({ receber, falhou, soltar, colarNaJanela = false
       if (!temTexto(lido.comeco.doc)) throw new Error('Não achei texto para começar o roteiro.');
       await atual.current.receber(lido);
     } catch (e) {
-      atual.current.falhou('arquivo' in fonte ? `${fonte.arquivo.name}: ${motivoDaLeitura(e)}` : e instanceof Error && e.message ? e.message : 'Não consegui ler o texto colado.');
+      const motivo = await leitura.then((m) => m.motivoDaLeitura(e), () => (e instanceof Error ? e.message : String(e)));
+      atual.current.falhou('arquivo' in fonte ? `${fonte.arquivo.name}: ${motivo}` : e instanceof Error && e.message ? e.message : 'Não consegui ler o texto colado.');
     } finally {
       setLendo(null);
     }

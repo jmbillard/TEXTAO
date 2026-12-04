@@ -192,9 +192,6 @@ export const brutoDoTexto = (texto: string, arquivo = ''): DocBruto => ({
   blocos: texto.replace(/^﻿/, '').split(/\r?\n/).map((l) => ({ tipo: 'p' as const, par: l ? [{ t: l }] : [] })),
 });
 
-/** O que foi colado tem texto de verdade (não é só espaço nem uma imagem solta). */
-export const temTextoColado = (html: string, texto: string) => !!texto.trim() || (!!html && !!new DOMParser().parseFromString(html, 'text/html').body.textContent?.trim());
-
 /** O começo da folha a partir do que foi colado: o HTML do Word, quando há; senão, o texto puro. */
 export function comecoDoColado(html: string, texto: string): ComecoDeFora {
   const bruto = html && /<\w/.test(html) ? brutoDoHtml(html) : brutoDoTexto(texto);

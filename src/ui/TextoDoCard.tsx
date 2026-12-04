@@ -1,8 +1,5 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { EditorContent, useEditor } from '@tiptap/react';
+import { Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { lerVersaoDoTextoDoCard, type TextoDoCard } from '../dados/armazenamento';
-import { ArtesMudadas, redecorarArtesMudadas } from '../editor/artesMudadas';
-import { extensoesDoRoteiro, Reconhecimento } from '../editor/extensoes';
 import type { PedacoDaFolha } from '../modelo/diferencas';
 import { SOMEM_NA_BARRA, somemNaBarra } from '../modelo/arranjoDoCard';
 import { diaEHoraDoPrazo, diaEscrito, hojeEmSaoPaulo, quandoEscrito } from '../modelo/prazo';
@@ -13,6 +10,7 @@ import type { Meta, NoJSON } from '../modelo/tipos';
 import { FolhaComDiferencas } from './Comparar';
 import { pedacosDaVersao } from './VersaoDoTexto';
 import { Icone } from './icones';
+import { TextoParaLer } from './telasSobDemanda';
 import './textoDoCard.css';
 
 /* O texto do roteiro no card aberto (#408, a C do #409): o texto da revisão, só para ler, com as artes marcadas e o
@@ -26,7 +24,6 @@ import './textoDoCard.css';
 /** Quantas versões guardadas o seletor mostra, além do "agora". */
 const VERSOES_NO_SELETOR = 3;
 
-const docVazio: NoJSON = { type: 'doc', content: [{ type: 'paragraph' }] } as NoJSON;
 const textoCorrido = (meta: Meta | undefined, doc: NoJSON | undefined) => (meta && doc ? exportar({ id: '', meta, doc, revisao: 1, criadoEm: '', atualizadoEm: '' }).texto.completo : '');
 
 /** A frase de uma versão no card: "v3 · Bia mudou … · hoje 09:30". */
@@ -166,32 +163,29 @@ export function TextoDoRoteiroNoCard({ producao, texto, titulo = true, pe, revis
           {duracao}
         </p>
       )}
-      <div className="cu-texto-rolar">{!texto.doc ? <p className="suave cu-texto-lendo">Lendo o texto…</p> : vista ? <VersaoNoCard producao={producao} n={vista.n} agora={textoCorrido(texto.meta, texto.doc)} /> : <TextoParaLer texto={texto} />}</div>
+      <div className="cu-texto-rolar">{!texto.doc ? <p className="suave cu-texto-lendo">Lendo o texto…</p> : vista ? <VersaoNoCard producao={producao} n={vista.n} agora={textoCorrido(texto.meta, texto.doc)} /> : (
+          <Suspense fallback={<TextoEnquantoChega doc={texto.doc} />}>
+            <TextoParaLer texto={texto} />
+          </Suspense>
+        )}</div>
       <PeDoTexto pe={pe} revisao={revisao} />
     </section>
   );
 }
 
-/** O texto de agora, como a revisão mostra (o mesmo schema e as mesmas marcas), só para ler. */
-function TextoParaLer({ texto }: { texto: TextoDoCard }) {
-  const mudadas = useMemo(() => texto.mudadas ?? [], [texto.mudadas]);
-  // o plugin lê as de agora na hora de decorar
-  const agora = useRef(mudadas);
-  agora.current = mudadas;
-  const editor = useEditor({
-    extensions: [...extensoesDoRoteiro(), Reconhecimento, ArtesMudadas.configure({ mudadas: () => agora.current })],
-    content: texto.doc ?? docVazio,
-    editable: false,
-    editorProps: { attributes: { class: 'texto', lang: 'pt-BR', 'aria-label': 'O texto do roteiro', 'aria-readonly': 'true' } },
-  });
-  useEffect(() => {
-    if (!editor || editor.isDestroyed) return;
-    editor.commands.setContent(texto.doc ?? docVazio, false);
-  }, [editor, texto.doc]);
-  useEffect(() => {
-    if (editor && !editor.isDestroyed) redecorarArtesMudadas(editor.view);
-  }, [editor, mudadas]);
-  return <EditorContent editor={editor} className="cu-texto-folha" />;
+/** O texto enquanto o editor chega (#477): os parágrafos do roteiro em texto simples, no mesmo lugar e na mesma letra do
+    texto da revisão, para a caixa não pular quando o editor aparece. */
+function TextoEnquantoChega({ doc }: { doc: NoJSON }) {
+  const textoDe = (n: NoJSON): string => (n.text ?? '') + (n.content ?? []).map(textoDe).join('');
+  return (
+    <div className="cu-texto-folha">
+      <div className="texto" lang="pt-BR" aria-busy="true">
+        {(doc.content ?? []).map((n, i) => (
+          <p key={i}>{textoDe(n)}</p>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 /** Uma versão guardada: o texto dela com o que mudou desde então (a `FolhaComDiferencas` do "ver" da revisão). */

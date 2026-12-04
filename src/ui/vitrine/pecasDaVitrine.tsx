@@ -760,6 +760,7 @@ export const VITRINE: Record<string, NaVitrine> = {
   ClaquetesDasProducoes: { grupo: 'listas', sem: SERVIDOR('a pauta e as Produções do dia (o arrastar entre as colunas)') },
   VersoesDaClaquete: { grupo: 'card', sem: SERVIDOR('as versões da chamada e a marca de cada uma') },
   ProtecaoDaTela: { grupo: 'avisos', sem: 'Só aparece quando uma tela cai: provocar a queda na vitrine derrubaria a peça vizinha.' },
+  EsperaDaTela: { grupo: 'avisos', sem: 'Só aparece no instante em que o módulo de uma tela sob demanda chega: é a página vazia com a barra do topo.' },
   FolhaComDiferencas: { grupo: 'card', sem: 'Precisa de dois textos de roteiro e do editor de texto aberto.' },
   VersaoAberta: { grupo: 'card', sem: 'Precisa de uma versão guardada do roteiro e do editor de texto aberto.' },
   CaminhosDaArte: { grupo: 'card', sem: SERVIDOR('as pastas da atração no cadastro') },

@@ -27,7 +27,7 @@ import { CHAVE_DO_CODIGO_DAS_VERSOES, mostraOCodigoDasVersoes, type VersoesDaCha
 import { CHAVE_DA_LISTA_DE_ARTES, listaDeArtesRecolhida } from '../modelo/listaDeArtes';
 import { CHAVE_DO_TEMPO_DA_REVISAO, tempoDaRevisaoAbertoDe } from '../modelo/tempoDaRevisao';
 import { CHAVE_DA_COLUNA, colunaRecolhida, paginasQueVe } from '../modelo/paginasDaConfiguracao';
-import { registrarCores } from './colaboracao';
+import { registrarCores } from './cores';
 import { comExemplo, ehDoTour } from '../tour/exemplo';
 import type { AvisosDaImportacao, Escolhas, LinhaDaImportacao, LinhaDoAcervo, PlacarDaImportacao, RegraLembrada } from '../../servidor/importacao-do-acervo.mjs';
 import { novoId, type ArteDoAcervo, type Meta, type NaProducao, type NoJSON, type Pessoa, type ProducaoCompleta, type Roteiro, type SugestaoRedator } from '../modelo/tipos';

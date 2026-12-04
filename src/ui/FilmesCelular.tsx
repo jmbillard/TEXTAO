@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { abrirPrevia, listarPrevias, type PaginaDaPrevia, type PreviaNaLista } from '../dados/armazenamento';
-import { corDe } from '../dados/colaboracao';
+import { corDe } from '../dados/cores';
 import {
   andamentoDaPrevia,
   paginasNaSubida,

@@ -9,7 +9,7 @@ import {
   type PessoaNaPrevia,
   type Previa,
 } from '../dados/armazenamento';
-import { corDe } from '../dados/colaboracao';
+import { corDe } from '../dados/cores';
 import { podeSubir } from '../filmes/fileiras';
 import { opcoesDaPergunta } from '../filmes/perguntas';
 import {

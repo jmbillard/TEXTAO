@@ -5,7 +5,7 @@ import { apagarNoCard, comentarNoCard, comServidor, consumirConversa, conversaVi
 import { fiosDosComentarios } from '../modelo/comentarios';
 import { novosDesde, podeMexerNoComentario, type ComentarioDoCard } from '../modelo/comentariosDoCard';
 import { useLadoDoCardAberto } from './CardAberto';
-import { CaixaDeComentario, ItemDoFio } from './ComentariosDaFolha';
+import { CaixaDeComentario, ItemDoFio } from './FioDoComentario';
 import { Icone } from './icones';
 import { BotaoDeVoltar } from './pecas';
 import { BalaoDaPessoa, Bolinha } from './pecasDoCard';

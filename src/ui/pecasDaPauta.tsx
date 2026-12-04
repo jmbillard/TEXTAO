@@ -26,7 +26,7 @@ import { MarcaDaLetraEVersao } from './Apelido';
 import { DE_ONDE, SufixoDasVersoes } from './CodigoDasVersoes';
 import { versoesDaChamada, type FonteDasVersoes } from '../modelo/versoesDoRoteiro';
 import type { EscalaNaPauta } from '../modelo/escalaNaPauta';
-import { iniciais } from '../dados/colaboracao';
+import { iniciais } from '../dados/cores';
 
 /* As peças da Pauta da edição que a Semana (#94) e o Dia (#97) usam igual: as datas escritas, as versões da chamada
    como o código no padrão (#95), a claquete com a produção da arte (#96), o item da pauta (claquete ou tarefa, com o

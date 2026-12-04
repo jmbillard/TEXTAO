@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAoMudar } from './aoVivo';
 import { apelidoDaClaquete, apelidoDaProducao, useApelidos } from '../dados/apelidos';
 import type { AlvoDoApelido } from '../dados/armazenamento';
@@ -80,7 +80,7 @@ import { REGRA_DAS_BASES } from '../modelo/basesDaEdicao';
 import { ajusteCom, caminhosVazios, type QualCaminho, type SubpastaDaSaida } from '../modelo/caminhosDoCard';
 import { ondeVaiOTituloDoTexto } from '../modelo/exportar';
 import { AnexosDoCard } from './AnexosDoCard';
-import { DescricaoDoCard } from './DescricaoDoCard';
+import { DescricaoDoCard } from './telasSobDemanda';
 import { ORDEM, type FuncaoNoCard, type SecaoDoCard } from '../modelo/secoesDoCard';
 import { arranjoDoCard, colunasDoCorpo } from '../modelo/arranjoDoCard';
 import { useCabecaDoCard } from './cabecaDoCard';
@@ -817,7 +817,10 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
           </button>
         )}
       </div>
-      <DescricaoDoCard valor={textoDaDescricao} salvar={podeAlteracao ? salvarDescricao : undefined} focar={escrevendoDescricao} />
+      {/* #477: o editor da Descrição (tiptap e o markdown) desce sob demanda; enquanto chega, o texto como está */}
+      <Suspense fallback={<DescricaoEnquantoChega valor={textoDaDescricao} editavel={podeAlteracao} />}>
+        <DescricaoDoCard valor={textoDaDescricao} salvar={podeAlteracao ? salvarDescricao : undefined} focar={escrevendoDescricao} />
+      </Suspense>
     </section>
   );
   const secoes: Record<Exclude<SecaoDoCard, 'tempo' | 'texto' | 'texto-ao-lado'>, () => ReactNode> = {
@@ -1671,5 +1674,16 @@ function DiasNaPauta({ entrada, hoje }: { entrada: EntradaDaEdicao<LinhaDoCardNa
         </Fragment>
       ))}
     </>
+  );
+}
+
+/** A Descrição enquanto o editor dela chega (#477): o mesmo lugar e a mesma caixa, com o texto guardado em parágrafos,
+    para o card não pular quando o editor aparece. */
+function DescricaoEnquantoChega({ valor, editavel }: { valor: string; editavel: boolean }) {
+  const paragrafos = valor.split(/\n{2,}/).filter((p) => p.trim());
+  return (
+    <div className={`cu-descricao${editavel ? ' editavel' : ''}`}>
+      <div className="cu-descricao-texto">{paragrafos.length ? paragrafos.map((p, i) => <p key={i}>{p}</p>) : <p />}</div>
+    </div>
   );
 }

@@ -14,8 +14,7 @@ import { armazenamento, marcarTourVisto, atracaoNoServidor, relatarSemAtracao, a
 import { iniciarSessao, salvarPerfilLocal, type Identidade } from './dados/identidade';
 import { TelaDeEspera } from './ui/TelaDeEspera';
 import type { EstadoDaDemo } from './dados/demonstracao';
-import { interpretar, lerArquivo, type Importacao } from './importar';
-import { docDaImportacao, motivoDaLeitura, textoDoOriginal } from './importar/paraEscrever';
+import type { Importacao } from './importar';
 import { exportar, pendencias, roteiroDoJson, travamTrello } from './modelo/exportar';
 import { roteiroDoEnvio, type ClaqueteConferida } from './modelo/enviar';
 import { textoDoTrecho } from './modelo/trecho';
@@ -29,7 +28,7 @@ import { useDescarteDosRoteiros } from './ui/descartarRoteiro';
 import { CaixinhaDoDesfazer } from './ui/desfazer';
 import { CaixinhaDoApagar } from './ui/apagarDoCard';
 import { aplicarCursorNoMouse, DesenhosDeCursor, meuCursor } from './ui/cursores';
-import { corDe } from './dados/colaboracao';
+import { corDe } from './dados/cores';
 import { TourDestaTela, useTourDasTelas } from './tour/useTourDasTelas';
 import { ProtecaoDaTela } from './ui/ProtecaoDaTela';
 import { Cadastros, Comparar, Configuracao, EsperaDaTela, Filmes, ListaDasCampanhas, MeusRoteiros, MontarPauta, PaginaDaCampanha, TelaDeEscrita, TelaEditor, TourDaRevisao, Vitrine, useAdiantarNoOcio } from './ui/telasSobDemanda';
@@ -521,6 +520,8 @@ export function App() {
   /** Lê um arquivo de roteiro e devolve o roteiro pronto para guardar, com o que já dá para saber sozinho. */
   const lerRoteiro = useCallback(
     async (arquivo: File, aoProgredir?: (texto: string) => void): Promise<Roteiro> => {
+      // #477: a leitura do arquivo (o .docx, o editor do texto) desce só quando um arquivo chega, fora do pacote inicial
+      const [{ interpretar, lerArquivo }, { docDaImportacao, textoDoOriginal }] = await Promise.all([import('./importar'), import('./importar/paraEscrever')]);
       const imp: Importacao = interpretar(await lerArquivo(await arquivo.arrayBuffer(), arquivo.name, aoProgredir));
       // o editor vem da pauta da edição, pela claquete
       const pauta = await consultarPauta(imp.meta.claquete);
@@ -563,7 +564,7 @@ export function App() {
           if (ENVIO_AUTOMATICO && temTrello() && !travamTrello(roteiro.meta.revisar).length && !roteiro.meta.substitui && !roteiro.meta.naProducao)
             void guardado.then(() => mandarParaTrello(roteiro)).catch((e) => avisar(`${roteiro.meta.claquete || arquivo.name} não foi para o Trello: ${e instanceof Error ? e.message : e}`)).finally(() => setChegou((n) => n + 1));
         } catch (e) {
-          const motivo = motivoDaLeitura(e);
+          const motivo = await import('./importar/paraEscrever').then((m) => m.motivoDaLeitura(e), () => (e instanceof Error ? e.message : String(e)));
           setFalhas((f) => [...f.filter((x) => x.nome !== arquivo.name), { nome: arquivo.name, motivo }]);
         }
         setLendo(null);

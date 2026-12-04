@@ -1,6 +1,6 @@
 import { createContext, useContext, useState } from 'react';
 import { semAcento } from '../modelo/vocabularios';
-import { primeiroNome } from '../dados/colaboracao';
+import { primeiroNome } from '../dados/cores';
 import { lerDemanda } from '../modelo/escala';
 import type { DemandaParaDistribuir } from '../modelo/ausencias';
 import { ROTULO_DA_ETAPA_NA_PAUTA, type ClaqueteParaEscolher, type DeForaDaPauta } from '../modelo/pauta';

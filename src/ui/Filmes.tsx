@@ -17,7 +17,7 @@ import {
   type Previa,
   type PreviaNaLista,
 } from "../dados/armazenamento";
-import { corDe, iniciais, nomesCurtos, primeiroNome as primeiro } from "../dados/colaboracao";
+import { corDe, iniciais, nomesCurtos, primeiroNome as primeiro } from "../dados/cores";
 import { montarFileiras, podeSubir, type ItemDaFileira } from "../filmes/fileiras";
 import { opcoesDaPergunta } from "../filmes/perguntas";
 import { useTelaDeCelular } from "./faixa";
