@@ -24,8 +24,26 @@
 .cu-texto-redator { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
 .cu-texto-redator .cu-texto-quem { font: 600 11px/1.4 var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tinta3); }
 .cu-texto-revisao { font-size: 13px; }
-/* #417: o pé na linha da seção recolhida do celular, na largura toda, sem o fio de cima */
-.cu-texto-pe.recolhida { flex: 1 1 auto; min-width: 0; padding: 2px 0 0; border-top: 0; }
+/* #417: o pé na linha da seção recolhida, sem o fio de cima. #471: na ponta direita da barra recolhida, numa linha */
+.cu-texto-pe.recolhida { flex: none; flex-wrap: nowrap; gap: 12px; margin-left: auto; padding: 0; border-top: 0; white-space: nowrap; }
+
+/* #471: a barra do texto do roteiro recolhido, como a do protótipo do card da edição: sempre uma linha só. O que não cabe
+   some (o selo, depois o locutor, o rótulo "Redator", o dia e o nome do redator: o `data-sem`, medido no TextoDoCard) */
+.cu-barra-texto { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; white-space: nowrap; font: 400 12.5px/1.3 var(--sans); letter-spacing: 0; text-transform: none; color: var(--tinta3); }
+.cu-barra-versao { font-variant-numeric: tabular-nums; }
+.cu-barra-versao b { font-weight: 600; color: var(--tinta2); }
+.cu-barra-tempo { display: inline-flex; align-items: center; }
+.cu-barra-tempo .cu-tempo-da-chamada { font-size: 12.5px; }
+.cu-barra-chip { padding: 1px 7px; border-radius: 6px; background: var(--neutro); font: 500 11.5px/1.5 var(--sans); color: var(--tinta2); }
+.cu-barra-chip b { font-weight: 650; letter-spacing: 0.04em; }
+.cu-barra-texto[data-sem~='selo'] .cu-barra-selo,
+.cu-barra-texto[data-sem~='locutor'] .cu-barra-locutor,
+.cu-barra-texto[data-sem~='quem'] .cu-texto-quem,
+.cu-barra-texto[data-sem~='dia'] .cu-barra-dia,
+.cu-barra-texto[data-sem~='nome'] .cu-nome { display: none; }
+/* a seção recolhida do texto: o rótulo e a barra na mesma linha, nunca quebrando */
+.cu-secao[data-secao='texto'].fechada > .cu-rotulo { flex-direction: row; flex-wrap: nowrap; align-items: center; justify-content: flex-start; gap: 12px; min-width: 0; }
+.cu-secao[data-secao='texto'].fechada > .cu-rotulo > h3 { flex: none; }
 
 /* a arte acesa: no texto e na lista do card (o fundo levemente tingido; nunca faixa na borda) */
 .texto u.arte.acesa { background: color-mix(in srgb, var(--ultra) 18%, transparent); text-decoration-thickness: 3px; }

@@ -232,7 +232,7 @@ const painel = (p) => p.locator('.card-aberto');
 async function abrirASecao(p, secao) {
   const s = p.locator(`.card-aberto .cu-secao[data-secao="${secao}"]`);
   await s.waitFor();
-  if (await s.evaluate((e) => e.classList.contains('fechada'))) await s.locator('.cu-rotulo button').click();
+  if (await s.evaluate((e) => e.classList.contains('fechada'))) await s.locator('.cu-rotulo h3 button').click();
   await p.locator(`.card-aberto .cu-secao[data-secao="${secao}"]:not(.fechada)`).waitFor();
 }
 /** Espera o card aberto voltar ao card e sair da página. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { abreNoTopo, arranjoDoCard, encolheDepoisDaRolagem, recuoAoEncolher } from '../src/modelo/arranjoDoCard';
+import { abreNoTopo, arranjoDoCard, colunasDoCorpo, encolheDepoisDaRolagem, recuoAoEncolher, somemNaBarra } from '../src/modelo/arranjoDoCard';
 import { edicaoMaisProxima, entradasDaEdicao } from '../src/modelo/entradasDaEdicao';
 import { comASecao, CHAVE_DAS_SECOES, secoesAbertas } from '../src/modelo/secoesDoCard';
 
@@ -43,6 +43,33 @@ describe('o arranjo do card', () => {
   it('no celular, uma rolagem só, com ou sem o texto', () => {
     expect(arranjoDoCard({ texto: true, celular: true, textoAoLado: true })).toBe('celular');
     expect(arranjoDoCard({ texto: false, celular: true, textoAoLado: false })).toBe('celular');
+  });
+});
+
+describe('a Descrição acima do texto do roteiro (#471)', () => {
+  it('com descrição: logo acima do texto, aberto ao lado, recolhido e no celular', () => {
+    expect(colunasDoCorpo({ arranjo: 'duas', descricao: true, texto: true })).toEqual([['descricao', 'texto'], ['secoes']]);
+    expect(colunasDoCorpo({ arranjo: 'uma', descricao: true, texto: true })).toEqual([['descricao', 'texto', 'secoes']]);
+    expect(colunasDoCorpo({ arranjo: 'celular', descricao: true, texto: true })).toEqual([['descricao', 'texto', 'secoes']]);
+  });
+  it('com descrição e sem o texto do roteiro: a Descrição abre as seções', () => {
+    expect(colunasDoCorpo({ arranjo: 'uma', descricao: true, texto: false })).toEqual([['descricao', 'secoes']]);
+    expect(colunasDoCorpo({ arranjo: 'celular', descricao: true, texto: false })).toEqual([['descricao', 'secoes']]);
+  });
+  it('sem descrição: nada vai acima do texto', () => {
+    expect(colunasDoCorpo({ arranjo: 'duas', descricao: false, texto: true })).toEqual([['texto'], ['secoes']]);
+    expect(colunasDoCorpo({ arranjo: 'uma', descricao: false, texto: true })).toEqual([['texto', 'secoes']]);
+    expect(colunasDoCorpo({ arranjo: 'celular', descricao: false, texto: true })).toEqual([['texto', 'secoes']]);
+    expect(colunasDoCorpo({ arranjo: 'uma', descricao: false, texto: false })).toEqual([['secoes']]);
+  });
+});
+
+describe('a barra do texto do roteiro recolhido (#471)', () => {
+  it('quando não cabe, o selo some primeiro e o locutor depois; o resto só depois deles', () => {
+    expect(somemNaBarra(0)).toEqual([]);
+    expect(somemNaBarra(1)).toEqual(['selo']);
+    expect(somemNaBarra(2)).toEqual(['selo', 'locutor']);
+    expect(somemNaBarra(99)).toEqual(['selo', 'locutor', 'quem', 'dia', 'nome']);
   });
 });
 

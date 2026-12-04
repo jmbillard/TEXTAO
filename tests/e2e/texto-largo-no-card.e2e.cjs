@@ -192,7 +192,7 @@ async function abrirCard(nav, s, { largura, tema = 'claro', email = LIA }) {
   if (celular) {
     const secao = painel.locator('.cu-secao[data-secao="texto"]');
     await secao.waitFor();
-    if (await secao.evaluate((e) => e.classList.contains('fechada'))) await secao.locator('.cu-rotulo button').tap();
+    if (await secao.evaluate((e) => e.classList.contains('fechada'))) await secao.locator('.cu-rotulo h3 button').tap();
     await secao.locator('.cu-dobra:not(.fechada) .texto .celula').first().waitFor();
   } else await painel.locator('.cu-texto-caixa .texto .celula').first().waitFor();
   await painel.locator('.cu-texto-caixa img.imagem-roteiro').evaluate((i) => i.decode().catch(() => {}));

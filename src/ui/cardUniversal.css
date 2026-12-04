@@ -599,6 +599,10 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cu-area.encolhida > .cu-corpo-do-card { top: var(--h2); }
 .cu-texto-col { flex: 1.05 1 0; min-width: 0; display: flex; flex-direction: column; padding-top: 16px; }
 .cu-texto-col > .cu-texto-caixa { flex: 1 1 auto; min-height: 150px; }
+/* #471: a Descrição logo acima do texto do roteiro, na coluna dele; longa, rola por dentro (dentro do raio, no recuo do
+   bloco) e deixa o texto com a maior parte da coluna */
+.cu-texto-col > .cu-descricao-destaque { flex: 0 1 auto; display: flex; flex-direction: column; min-height: 0; max-height: 38%; margin: 0 0 14px; }
+.cu-texto-col > .cu-descricao-destaque > .cu-descricao { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .cu-texto-col .cu-texto-rolar { padding-top: calc(4px + var(--recuo, 0px)); transition: padding-top var(--dura) var(--suave); }
 /* a coluna das seções: a barra de rolagem fica no vão dela, fora do recuo onde moram o fogo, a IA e a lixeirinha */
 .cu-lado-rola { flex: 1 1 0; min-width: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: calc(16px + var(--recuo, 0px)) 26px 18px; margin-left: -26px; transition: padding-top var(--dura) var(--suave); }
