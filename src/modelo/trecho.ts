@@ -50,7 +50,7 @@ const RE_CABECALHO_DAS_COLUNAS = /^\s*(?:ILUSTRA(?:[CÇ][AÃ]O)?|[AÁ]UDIO|V[IÍ
 
 /** O rótulo que abre uma linha de produção (#461): o contato ("PRODUÇÃO:"), o material ("MATERIAL DISPONÍVEL…",
     "CAMINHO:", "ARQUIVOS:") e a duração da chamada ("**tempo: 30”"). */
-const RE_ROTULO_DE_PRODUCAO = /^[\s*]*(?:(?:produ[cç][aã]o|contato|caminho|arquivos?|material(?:\s+dispon[ií]vel)?)\b[^:\n]{0,40}:|material\s+dispon[ií]vel\b|(?:tempo|dura[cç][aã]o)\s*:\s*\d)/iu;
+const RE_ROTULO_DE_PRODUCAO = /^[\s*]*(?:(?:produ[cç][aã]o|contato|caminho|arquivos?)\s*:|material\s+dispon[ií]vel\b|(?:tempo|dura[cç][aã]o)\s*:\s*\d)/iu;
 
 /**
  * A linha de produção (#461): o contato da produção, o material na rede (o caminho, os arquivos, as avulsas com o
@@ -224,8 +224,9 @@ const RE_AOS = /(?<![\p{L}\p{N}])aos\s+(\d{1,2}['’]\d{1,2}(?:''|’’|"|”))
 /** O ponto no material com dois dígitos e ponto ou dois-pontos ("01.08", "13.35"): só vale com o contexto em volta. */
 const TC_COM_PONTO = String.raw`\d{1,2}[.:]\d{2}(?:[.:]\d{2}){0,2}(?![\d:]|\.\d)`;
 /** "Av1 no Tc: 01.08" (a avulsa e o ponto nela) ou só "TC: 01.08" (#461). A ficha é a avulsa com o ponto. */
-const RE_TC_AVULSA = new RegExp(String.raw`(?:\bAv\.?\s*\d+\s+(?:no\s+)?)?\bTC\s*:?\s*${TC_COM_PONTO}`, 'giu');
-const RE_TC_AVULSA_INTEIRO = new RegExp(String.raw`^(?:\bAv\.?\s*\d+\s+(?:no\s+)?)?\bTC\s*:?\s*${TC_COM_PONTO}$`, 'iu');
+const TC_AVULSA = String.raw`(?:\bAv\.?\s*\d+\s+(?:no\s+)?)?\bTC\s*:?\s*${TC_COM_PONTO}`;
+const RE_TC_AVULSA = new RegExp(TC_AVULSA, 'giu');
+const RE_TC_AVULSA_INTEIRO = new RegExp(`^${TC_AVULSA}$`, 'iu');
 /** "(Cap.77/bl03) 13.35": a origem entre parênteses (o capítulo, o bloco, o PGM, o episódio) e o ponto (#461). */
 const RE_TC_COM_ORIGEM = new RegExp(String.raw`\((?=[^()]*\b(?:cap|bl|bloco|pgm|ep)\.?\s*\d)[^()\n]{2,60}\)\s*${TC_COM_PONTO}`, 'giu');
 

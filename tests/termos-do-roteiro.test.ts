@@ -153,5 +153,7 @@ describe('o texto escrito no app', () => {
     // a locução continua locução
     expect(palpiteDoTipo('NO CAPÍTULO ANTERIOR...')).toBe('locucao');
     expect(palpiteDoTipo('A PRODUÇÃO DA FESTA CHEGOU.')).toBe('locucao');
+    expect(palpiteDoTipo('ARQUIVO VIVO: A HISTÓRIA DO SAMBA.')).toBe('locucao');
+    expect(palpiteDoTipo('CONTATO IMEDIATO: HOJE, DEPOIS DO JORNAL.')).toBe('locucao');
   });
 });
