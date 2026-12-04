@@ -792,7 +792,7 @@ kbd {
 .visibilidade.publico { background: var(--ultra-suave); border-color: transparent; color: var(--ultra-tinta); }
 .faixa-leitura {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 20px;
-  background: var(--neutro); border-radius: 13px 13px 0 0; color: var(--tinta2);
+  background: var(--neutro); border-radius: 14px; margin-top: 10px; color: var(--tinta2); overflow-wrap: anywhere;
 }
 .faixa-leitura strong { color: var(--tinta); font-weight: 600; }
 @media (max-width: 1100px) { .visibilidade { font-size: 0; gap: 0; padding: 0 9px; } }

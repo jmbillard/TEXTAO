@@ -23,6 +23,7 @@ import { Ponteiros, useMeuPonteiro, type PonteiroDeAlguem, type PosicaoPonteiro 
 import { meuCursor } from './cursores';
 import { EtiquetasQueCabem } from './etiquetasQueCabem';
 import { useAoMudar } from './aoVivo';
+import { nomeDoCadastro } from '../modelo/nomeDoCadastro';
 import { armazenamento, atracaoNoServidor, atualizarVocabulario, baixarOriginal, consultarAcervo, consultarPauta, mandarParaTrello, palpitesDoRedator, quemNosRoteiros, temConector, temTrello, type EnvioTrello, type Leitura, type PresencaNosRoteiros, type Resumo, type Versao } from '../dados/armazenamento';
 import { casoDaLeitura, LinkQuebrado } from './LinkQuebrado';
 import { Compartilhar, type Convite } from './Compartilhar';
@@ -493,6 +494,11 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   // só para ver: o roteiro de outra pessoa sem a permissão de editar; e, na tela única do roteiro (#248), quem é da edição
   // (edita chamadas e não atribui arte) só lê, aberto de onde for
   const leitura = !sou && (!inicial.podeEditar || funcaoDeQuemUsa() === 'editor');
+  /* o nome de quem escreveu, como o cadastro o guarda (#467): o do login que o roteiro leva é de quando ela o criou */
+  const [cadastroDePessoas, setCadastroDePessoas] = useState<Pessoa[]>([]);
+  useEffect(() => {
+    if (leitura) armazenamento.usuarios().then(setCadastroDePessoas, () => setCadastroDePessoas([]));
+  }, [leitura]);
   // o exemplo do tour vive só neste navegador: sem a sala de edição simultânea, como no modo navegador, e sem perguntar
   // nada ao servidor sobre ele (pauta, acervo)
   const doTour = ehDoTour(inicial.id);
@@ -2081,7 +2087,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
             )}
             {leitura && (
               <div className="faixa-leitura">
-                <span>Roteiro de <strong>{inicial.criadoPor?.nome ?? 'um colega'}</strong>. Você pode ler e exportar.</span>
+                <span>Roteiro de <strong>{nomeDoCadastro(inicial.criadoPor?.email, inicial.criadoPor?.nome, cadastroDePessoas) ?? 'um colega'}</strong>. Você pode ler e exportar.</span>
                 <button className="botao" onClick={duplicarParaEditar}><Icone nome="duplicar" tam={14} /> Duplicar para editar</button>
               </div>
             )}
