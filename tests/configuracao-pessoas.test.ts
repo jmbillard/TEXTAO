@@ -235,9 +235,9 @@ describe('os administradores', () => {
     expect((await ana('/api/configuracao/pessoas')).status).toBe(403);
     expect(((await (await ana('/api/eu')).json()) as { admin: boolean }).admin).toBe(false);
     const p = await ler(chefe('/api/configuracao/pessoas', { acao: 'administrador', email: 'Ana@Empresa.com' }));
-    // o nome de quem entrou no PROMeiro (#203: as pessoas ficam numa tabela só, a de quem entrou)
+    // o nome do cadastro (#203, #467: o do login só vale para quem ainda não tem nome)
     expect(p.administradores).toEqual([
-      { email: ANA, nome: 'Ana', mestra: false },
+      { email: ANA, nome: 'Ana Prado', mestra: false },
       { email: CHEFE, nome: 'Chefe', mestra: true },
     ]);
     expect(((await (await ana('/api/eu')).json()) as { admin: boolean }).admin).toBe(true);

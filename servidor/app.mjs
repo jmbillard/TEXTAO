@@ -1580,6 +1580,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     await semeadura;
     if (!papeis.semeado()) await semearOsPapeis();
     papeis.entrou(eu.email, eu.nome);
+    // #467: o nome do cadastro (Pessoas e papéis) vale mais que o do login: é o que as versões, os cursores e o criadoPor levam
+    eu.nome = nomeDoUsuario.get(eu.email)?.nome || eu.nome;
     return Object.assign(eu, papeis.daPessoa(eu.email));
   }
   /* ---------- o acesso pela rede local (#213, ADR 0010) ---------- */
@@ -2320,7 +2322,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     marcarEnviado: db.prepare("UPDATE roteiros SET escrito = 'enviado', meta = ?, atualizado_em = ? WHERE id = ?"),
     verUsuario: db.prepare(
       `INSERT INTO usuarios (email, nome, visto_em) VALUES (?, ?, ?)
-       ON CONFLICT (email) DO UPDATE SET nome = excluded.nome, visto_em = excluded.visto_em`,
+       ON CONFLICT (email) DO UPDATE SET nome = CASE WHEN nome = '' THEN excluded.nome ELSE nome END, visto_em = excluded.visto_em`,
     ),
     // quem já entrou (o adicionado antes de entrar, #203, tem visto_em vazio)
     usuarios: db.prepare("SELECT email, nome FROM usuarios WHERE email <> ? AND visto_em <> '' ORDER BY nome COLLATE NOCASE LIMIT 1000"),
