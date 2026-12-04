@@ -338,7 +338,11 @@ guardada no trecho: o palpite não volta ali, mesmo mexendo no texto. Os termos,
 inteira: **LOGO**, **ASSINA**, **ASSINATURA**, **CARTELA**, **LETTERING**, **GC** e **ARTE:** (só com os dois-pontos).
 Dentro de um parêntese (simples ou duplo, a instrução que não é lida), o termo em qualquer lugar: a arte vai do termo
 ao fim do parêntese (`((Encerra Logo Programa))` sugere "Logo Programa"). Fora do parêntese, só a linha que começa
-com o termo, até o fim da frase. O verbo da edição antes do termo (bate, encerra, fecha, abre, entra, com ou sem "com")
+com o termo, até o fim da frase, e na dúvida não sugere: **ASSINA** e **ASSINATURA** só valem dentro do parêntese
+("ASSINATURA ANUAL COM DESCONTO" é locução) e o **LOGO** fora dele só com o verbo da edição ("BATE LOGO") ou com os
+dois-pontos ("LOGO: …"); CARTELA, LETTERING, GC e ARTE: continuam valendo no começo da linha. O palpite vive só na
+escrita: a revisão da Fila não recebe palpite (será repensada quando esse sistema estiver valendo, porque metade do
+que se revisa virá pronto). O verbo da edição antes do termo (bate, encerra, fecha, abre, entra, com ou sem "com")
 e o rótulo com dois-pontos ("LETTERING: …", "GC: …", "Cartela: …") ficam fora do sublinhado. Não é palpite (falsos
 positivos decididos): o "logo" advérbio fora do parêntese ("LOGO MAIS, NA NOVELA", "logo depois", "logo após",
 "Logo, …"), o termo no meio da fala ("VOLTE LOGO", "FAÇA SUA ASSINATURA", "ela assina o contrato"), a palavra maior

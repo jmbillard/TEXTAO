@@ -32,12 +32,19 @@ describe('o palpite de arte pelo texto (#464)', () => {
 
   it('fora do parêntese, só a linha que começa com o termo (ou com o verbo e ele), até o fim da frase', () => {
     expect(achados('BATE LOGO DA NOVELA. Corta para a cena.')).toEqual(['LOGO DA NOVELA']);
-    expect(achados('Assina Programa')).toEqual(['Assina Programa']);
+    expect(achados('Cartela do programa')).toEqual(['Cartela do programa']);
+    expect(achados('LOGO: PROGRAMA')).toEqual(['PROGRAMA']);
     expect(achados('Encerra com cartela: exemplo.com/novela')).toEqual(['exemplo.com/novela']);
-    expect(achados('NESTE SÁBADO\nLOGO PROGRAMA')).toEqual(['LOGO PROGRAMA']);
+    expect(achados('NESTE SÁBADO\nBATE LOGO PROGRAMA')).toEqual(['LOGO PROGRAMA']);
   });
 
   it('falsos positivos: o "logo" advérbio, o termo no meio da fala e a palavra maior', () => {
+    expect(achados('ASSINATURA ANUAL COM DESCONTO')).toEqual([]);
+    expect(achados('Assina Programa')).toEqual([]);
+    expect(achados('BATE ASSINATURA DA NOVELA.')).toEqual([]);
+    expect(achados('LOGO PROGRAMA')).toEqual([]);
+    expect(achados('LOGO NA SEQUÊNCIA, A NOVELA')).toEqual([]);
+    expect(achados('(assina o programa)')).toEqual(['assina o programa']);
     expect(achados('LOGO MAIS, NA NOVELA DAS NOVE.')).toEqual([]);
     expect(achados('Logo depois do jornal')).toEqual([]);
     expect(achados('LOGO APÓS O FUTEBOL')).toEqual([]);
