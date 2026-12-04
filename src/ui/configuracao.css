@@ -588,7 +588,7 @@ input.cfg-marca:focus-visible { outline: 2px solid var(--ultra); outline-offset:
 .cfg-selecao-botao { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 13px; border: 0; border-radius: 99px; background: color-mix(in srgb, var(--papel) 14%, transparent); color: var(--papel); font: 500 13.5px var(--sans); cursor: pointer; transition: background-color var(--rapido) var(--suave); }
 .cfg-selecao-botao:hover { background: color-mix(in srgb, var(--papel) 24%, transparent); }
 .cfg-selecao-botao:focus-visible, .cfg-selecao-desmarcar:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
-.cfg-selecao .cfg-selecao-desmarcar { color: var(--papel); text-decoration: underline; text-underline-offset: 3px; font-size: 13.5px; }
+.cfg-selecao .cfg-selecao-desmarcar { color: var(--papel); font-size: 13.5px; }
 .cfg-ajuda-pessoas { max-width: 760px; }
 
 /* adicionar pelo e-mail, no card aberto */

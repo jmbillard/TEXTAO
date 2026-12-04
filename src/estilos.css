@@ -244,12 +244,16 @@ kbd {
 }
 .botao-icone:hover { background: var(--neutro); color: var(--tinta); }
 .botao-icone.pequeno { width: 26px; height: 26px; border-radius: 7px; }
-.botao-texto { border: 0; background: none; padding: 2px 0; font-weight: 500; font-size: 13px; color: var(--tinta2); text-decoration: underline; text-decoration-color: var(--regua-forte); text-underline-offset: 3px; }
-.botao-texto:hover { color: var(--tinta); text-decoration-color: currentColor; }
+.botao-texto { border: 0; background: none; padding: 2px 0; font-weight: 500; font-size: 13px; color: var(--tinta2); text-underline-offset: 3px; }
+.botao-texto:hover { color: var(--tinta); }
 .botao-texto.perigo { color: var(--perigo); }
-/* o link de incluir, o "+ …" (BotaoDeIncluir, #300): sem sublinhado; ele aparece no hover e no foco do teclado */
-.botao-texto.botao-de-incluir { text-decoration-line: none; }
-.botao-texto.botao-de-incluir:hover, .botao-texto.botao-de-incluir:focus-visible { text-decoration-line: underline; text-decoration-color: currentColor; }
+/* #469 (a regra do "+ …" do #300, no app todo): botão e link de texto sem sublinhado parado; ele aparece no hover e no
+   foco do teclado, e o foco fica sempre à vista (o contorno do :focus-visible). O link não traz o sublinhado do
+   navegador. Ficam de fora os sublinhados com significado: o trecho de arte, o Riscado, o Rabisco da aba escolhida e o
+   texto do roteiro (a lista de exceções está no e2e:sem-sublinhado). Um link ou botão de texto novo entra aqui. */
+:where(a) { text-decoration-line: none; }
+:is(.botao-texto, .desfazer-texto a, .desfazer-botao, .ficha-trello a, .faixa-sem-login a, .tentar-trello, .link-dup, .andamento a, .cdc-sem-pasta a, .pa-detalhe a, a.sf-estado, .cfg-selecao-desmarcar):is(:hover, :focus-visible),
+a.card-existente:is(:hover, :focus-visible) b { text-decoration-line: underline; text-decoration-color: currentColor; text-underline-offset: 3px; }
 
 .selo {
   width: 24px; height: 24px; border-radius: 7px; flex-shrink: 0; background: var(--neutro); color: var(--tinta2);
@@ -1404,8 +1408,8 @@ kbd {
 @keyframes desfazer-sai { to { opacity: 0; transform: translateY(6px); } }
 .desfazer b { font: 600 13px var(--mono); }
 .desfazer-texto { min-width: 0; overflow-wrap: anywhere; }
-.desfazer-texto a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
-.desfazer .desfazer-botao { flex: none; color: var(--papel); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.desfazer-texto a { color: inherit; }
+.desfazer .desfazer-botao { flex: none; color: var(--papel); font-weight: 600; }
 .desfazer .desfazer-botao:disabled { opacity: 0.7; text-decoration: none; }
 .desfazer-fechar {
   flex: none; display: inline-grid; place-items: center; width: 30px; height: 30px; margin-left: -6px; padding: 0; border: 0; border-radius: 8px;
@@ -1475,7 +1479,7 @@ kbd {
   padding-top: 8px; margin-top: 2px; border-top: 1px dashed var(--regua); font-size: 12.5px; color: var(--tinta3);
 }
 .ficha-trello svg { flex: none; }
-.ficha-trello a { color: var(--ok); font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.ficha-trello a { color: var(--ok); font-weight: 600; text-decoration-thickness: 1px; }
 .ficha-trello small { color: var(--tinta3); font-size: 12px; }
 .ficha-trello.ok { color: var(--ok); }
 .ficha-trello.erro { color: var(--perigo); }
@@ -2167,7 +2171,7 @@ a.ficha-marca.trello { text-decoration: none; }
 /* o card que já existe: ícone, claquete e o dia em que entrou */
 .card-existente { display: inline-flex; align-items: center; gap: 7px; min-width: 0; color: var(--tinta); text-decoration: none; }
 .card-existente svg { flex: none; color: var(--falta); }
-.card-existente b { font: 600 13px var(--mono); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; overflow-wrap: anywhere; }
+.card-existente b { font: 600 13px var(--mono); text-decoration-thickness: 1px; overflow-wrap: anywhere; }
 .card-existente small { font-size: 12px; color: var(--tinta3); white-space: nowrap; }
 .card-existente:hover b { text-decoration-thickness: 2px; }
 .ficha-producao .card-existente { flex: 1 1 260px; }
@@ -2507,7 +2511,7 @@ html.com-cursor-meu { min-height: 100%; }
 /* o servidor respondeu, mas não reconheceu o login: tudo fica só neste navegador */
 .faixa-sem-login { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 90; max-width: min(640px, calc(100vw - 32px));
   padding: 10px 16px; border-radius: 10px; background: var(--ultra-tinta); color: var(--papel); font: 500 13.5px/1.4 var(--sans); box-shadow: var(--sombra-menu); text-align: center; }
-.faixa-sem-login a { color: #fff; text-decoration: underline; }
+.faixa-sem-login a { color: #fff; }
 /* tirar da fila um card que já foi para o Trello: a lixeira aparece no hover, como nas fichas */
 .card-lixo { position: absolute; top: 6px; right: 6px; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 5px; background: none; display: grid; place-items: center; color: var(--tinta3); opacity: 0; transition: opacity var(--rapido) var(--suave), color var(--rapido) var(--suave), background var(--rapido) var(--suave); }
 .card-semana:hover .card-lixo, .card-lixo:focus-visible { opacity: 1; }
@@ -2541,6 +2545,18 @@ html.com-cursor-meu { min-height: 100%; }
 /* no hover, uma linha à mão corre por baixo da sugestão */
 .ligar-sug::after { content: ''; position: absolute; left: 2px; right: 4px; bottom: -3px; height: 1.6px; border-radius: 2px; background: currentColor; transform: scaleX(0); transform-origin: left center; transition: transform 0.28s var(--suave); }
 .ligar-sug:hover::after, .ligar-sug:focus-visible::after { transform: scaleX(1); }
+/* #469: nas SugestoesEmBotoes, um traço só (o Rabisco) desliza até a opção do hover ou do foco, na largura dela, e
+   fica na escolhida; cada opção não tem mais o próprio sublinhado */
+.sugestoes-em-botoes { position: relative; }
+.sugestoes-em-botoes .ligar-sug::after { content: none; }
+.sug-traco {
+  position: absolute; left: 0; top: 0; height: 8px; pointer-events: none; opacity: 0;
+  transition: transform 0.32s var(--suave), width 0.32s var(--suave), opacity var(--rapido) var(--suave);
+}
+.sug-traco[data-a-vista] { opacity: 1; }
+.sug-traco .sub { position: absolute; left: -2px; top: 0; width: calc(100% + 2px); height: 8px; overflow: visible; }
+.sug-traco .sub path { fill: none; stroke: var(--ultra); stroke-width: 2.2; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+@media (prefers-reduced-motion: reduce) { .sug-traco { transition: none; } }
 .ligar-a { position: relative; }
 .ligar-a .menu-ligar { position: absolute; right: 0; top: calc(100% + 6px); left: auto; z-index: 40; width: 260px; }
 .menu-ligar .nova-ligar { display: block; width: 100%; text-align: left; margin: 6px 0 4px; padding: 7px 10px; border: 0; border-radius: 7px; background: none; font: 600 14px var(--sans); color: var(--ultra); cursor: pointer; }
@@ -2647,7 +2663,7 @@ html.com-cursor-meu { min-height: 100%; }
 /* aviso do Trello na linha das pendências: indo, ou o erro com o botão de tentar de novo */
 .pendencia.trello-indo { display: inline-flex; align-items: center; gap: 5px; background: var(--neutro); color: var(--tinta2); }
 .pendencia.trello-indo svg { animation: piscar-trello 1.1s ease-in-out infinite; }
-.pendencia .tentar-trello { margin-left: 8px; border: 0; background: none; padding: 0; font: inherit; font-weight: 600; color: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.pendencia .tentar-trello { margin-left: 8px; border: 0; background: none; padding: 0; font: inherit; font-weight: 600; color: inherit; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .pendencia.trello-indo svg { animation: none; } }
 
 /* ---- Vagas (ui/vagas.tsx): o que entra ou sai abre ou fecha o seu espaço ----
@@ -3660,7 +3676,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .col-dup .sugestao-dup { margin-top: 10px; }
 .card-dup .sugestao-dup { margin-top: 6px; }
 .status-dup { display: inline-block; font: 600 10.5px var(--mono); color: var(--tinta2); background: var(--neutro); border-radius: 4px; padding: 2px 7px; margin: 0 4px 2px 0; }
-.link-dup { font: 500 12.5px var(--mono); color: var(--ultra-tinta); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--ultra) 50%, transparent); text-underline-offset: 3px; overflow-wrap: anywhere; }
+.link-dup { font: 500 12.5px var(--mono); color: var(--ultra-tinta); overflow-wrap: anywhere; }
 .explica-dup { margin: 12px 0 0; font: 400 12.5px/1.5 var(--sans); color: var(--tinta3); }
 .card-dup { border: 1px solid var(--regua); border-radius: 12px; padding: 12px 14px; margin: 10px 0; background: var(--papel); }
 .card-dup .selo-dup { display: inline-flex; align-items: center; gap: 6px; font: 600 10.5px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ok); }

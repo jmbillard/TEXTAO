@@ -513,7 +513,42 @@ async function bolasCortadas(p) {
   });
 }
 
-module.exports = { textoCortadoNosBotoes, bolasCortadas, botoesDescentrados, escolherNoBalao, valorDoBalao, opcoesDoBalao, letraAMao, textosInclinados, movimentoDaVaga, vagaSemSalto, rolagemNosCantos, checksVerdes, lugarDaLupa, foraDoLugar, sobreposicoes, riscosRetos, ehPedidoAoTrello, pedidosAoTrello, gestoDeLado, gestoVertical, centroDe, dedoDeLado };
+/**
+ * Os sublinhados parados nos botões e links de texto (#469, a regra do #300 no app todo): nenhum botão ou link (nem
+ * o que ele tem dentro) com o sublinhado sem o hover e sem o foco. Ficam de fora os sublinhados com significado, na
+ * `EXCECOES_DO_SUBLINHADO`. Antes de medir, o mouse sai de cima e o foco sai de tudo. Vazio é o certo.
+ */
+const EXCECOES_DO_SUBLINHADO = [
+  'u.arte', // o trecho de arte do roteiro (e o da vitrine)
+  '.bf-arte', // o trecho de arte na lista das artes do roteiro
+  '.texto, .texto-escrita, .ProseMirror, [contenteditable="true"]', // o texto do roteiro (a locação, a arte, o palpite)
+  '.cu-descricao-texto', // os links dentro do texto que a pessoa escreveu (a descrição do card)
+  '.prazo-calendario-dia.hoje', // o dia de hoje no calendário do prazo
+  '.sufixo-versoes.desconhecido', // o código de versão desconhecido (pontilhado)
+  '.achou', // o trecho achado pela busca
+];
+async function sublinhadosParados(p) {
+  await p.mouse.move(0, 0);
+  await p.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
+  return p.evaluate((excecoes) => {
+    const fora = excecoes.join(', ');
+    const achados = new Set();
+    for (const alvo of document.querySelectorAll('button, a[href], [role="button"], [role="link"]')) {
+      const r = alvo.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      for (const e of [alvo, ...alvo.querySelectorAll('*')]) {
+        if (e.closest(fora)) continue;
+        if (!getComputedStyle(e).textDecorationLine.includes('underline')) continue;
+        const nome = `${alvo.tagName.toLowerCase()}.${String(alvo.className).trim().split(/\s+/).join('.')}${e === alvo ? '' : ` > ${e.tagName.toLowerCase()}`} "${(alvo.textContent || '').trim().slice(0, 30)}"`;
+        achados.add(nome);
+        break;
+      }
+    }
+    return [...achados];
+  }, EXCECOES_DO_SUBLINHADO);
+}
+
+module.exports = { sublinhadosParados, EXCECOES_DO_SUBLINHADO, textoCortadoNosBotoes, bolasCortadas, botoesDescentrados, escolherNoBalao, valorDoBalao, opcoesDoBalao, letraAMao, textosInclinados, movimentoDaVaga, vagaSemSalto, rolagemNosCantos, checksVerdes, lugarDaLupa, foraDoLugar, sobreposicoes, riscosRetos, ehPedidoAoTrello, pedidosAoTrello, gestoDeLado, gestoVertical, centroDe, dedoDeLado };
 
 /**
  * #441: os itens do menu "…" do card aberto (Abrir no Trello, Apagar): abre, lê e fecha no Esc (o card fica aberto).

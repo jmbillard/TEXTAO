@@ -347,7 +347,7 @@ export function PainelDaConversa({ conversa, apagado, avisar }: { conversa: Conv
   );
 }
 
-/** A etiqueta dos novos (#246): a tinta cheia, como um balãozinho de mensagem ("2 novos"). A mesma no balão da conversa,
+/** A etiqueta dos novos (#246): a tinta cheia, o retângulo simples sem ponta de balão (#469) ("2 novos"). A mesma no balão da conversa,
     na linha dos novos do painel e no Pedido avulso que acabou de chegar à Entrada (#211). */
 export function EtiquetaDeNovo({ texto, titulo, className = '' }: { texto: string; titulo?: string; className?: string }) {
   return (

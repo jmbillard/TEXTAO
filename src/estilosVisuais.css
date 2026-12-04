@@ -779,7 +779,7 @@
 :root[data-estilo='careta'] .bolinha-estado:is(.entregue, .ok, .falta) { border-radius: 1px; background: var(--tinta3); }
 /* as etiquetas: o cinza neutro, de canto curto */
 :root[data-estilo='careta'] .etiqueta-do-card[data-tom] { background: var(--neutro); color: var(--tinta2); }
-:root[data-estilo='careta'] :is(.etiqueta-do-card, .prod-marcador, .prod-sem-card, .cu-selo, .prod-conta) { border-radius: 4px; }
+:root[data-estilo='careta'] :is(.etiqueta-do-card, .prod-marcador, .prod-sem-card, .cu-selo, .prod-conta, .cu-conversa-novos) { border-radius: 4px; }
 /* as caixas de canto curto */
 :root[data-estilo='careta'] .prod-bloco { border-radius: 8px; }
 :root[data-estilo='careta'] :is(.prod-card, .prod-coluna) { border-radius: 6px; }
@@ -882,7 +882,7 @@
 :root[data-estilo='cyber'] *::before,
 :root[data-estilo='cyber'] *::after { border-radius: 0 !important; }
 :root[data-estilo='cyber'] :is(.soltar-formiga, .enfeites) rect { rx: 0; }
-:root[data-estilo='cyber'] :where(.prod-bloco, .prod-card, .card-aberto, .botao, .cfg-filtro, .perfil-botao, .segmento, .cadeado-do-texto, .numero-circulado, .etiqueta-do-card, .prod-marcador, .prod-sem-card, .cu-selo, .ficha, .cda-caminho, .prod-mudar) {
+:root[data-estilo='cyber'] :where(.prod-bloco, .prod-card, .card-aberto, .botao, .cfg-filtro, .perfil-botao, .segmento, .cadeado-do-texto, .numero-circulado, .etiqueta-do-card, .prod-marcador, .prod-sem-card, .cu-selo, .cu-conversa-novos, .ficha, .cda-caminho, .prod-mudar) {
   --c: 7px; clip-path: polygon(var(--c) 0, 100% 0, 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, 0 100%, 0 var(--c));
 }
 /* o foco fica por dentro do recorte */

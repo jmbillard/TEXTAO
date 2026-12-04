@@ -1,5 +1,5 @@
 import { ehDemonstracao } from '../dados/demonstracao';
-import { Fragment, useEffect, useMemo, useRef, useState, type ButtonHTMLAttributes } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ButtonHTMLAttributes } from 'react';
 import { subtiposDeArte, normalizarSubtipo, type Meta, type SubtipoArte, type SugestaoRedator } from '../modelo/tipos';
 import type { EstadoDoRedator } from '../modelo/redator';
 import { IconeDoSeletor } from './IconeDoSeletor';
@@ -693,17 +693,54 @@ export interface FichaRecolhivel {
 }
 
 /** As sugestões como botões, com o "?" ("TERRA?", "26/12?"): a pergunta pequena (opcional) e um botão por opção; um
-    toque escolhe. A peça da pergunta da key em conflito (#220) e das leituras da data a confirmar (#346). */
-export function SugestoesEmBotoes({ rotulo, pergunta, opcoes, escolher, className = '' }: { rotulo: string; pergunta?: string; opcoes: readonly { valor: string; nome: string; dica?: string }[]; escolher: (valor: string) => void; className?: string }) {
+    toque escolhe. A peça da pergunta da key em conflito (#220) e das leituras da data a confirmar (#346). #469: um
+    traço só (o `Rabisco`, na forma do estilo) desliza até a opção do hover ou do foco, na largura dela, e fica na
+    `escolhida`; sem nenhuma, some. Com o movimento reduzido, ele pula direto. */
+export function SugestoesEmBotoes({ rotulo, pergunta, opcoes, escolher, escolhida, className = '' }: { rotulo: string; pergunta?: string; opcoes: readonly { valor: string; nome: string; dica?: string }[]; escolher: (valor: string) => void; escolhida?: string; className?: string }) {
+  const [hover, setHover] = useState<string | null>(null);
+  const [foco, setFoco] = useState<string | null>(null);
+  const caixa = useRef<HTMLSpanElement>(null);
+  const [traco, setTraco] = useState<{ x: number; y: number; w: number } | null>(null);
+  const alvo = hover ?? foco ?? escolhida ?? null;
+  useLayoutEffect(() => {
+    const c = caixa.current;
+    if (!c || alvo === null) return;
+    const medir = () => {
+      const b = [...c.querySelectorAll<HTMLElement>('.ligar-sug')].find((x) => x.dataset.valor === alvo);
+      if (b) setTraco({ x: b.offsetLeft, y: b.offsetTop + b.offsetHeight, w: b.offsetWidth });
+    };
+    medir();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(medir);
+    ro.observe(c);
+    return () => ro.disconnect();
+  }, [alvo, opcoes]);
   if (!opcoes.length) return null;
   return (
-    <span className={`sugestoes-em-botoes ${className}`.trim()} role="group" aria-label={rotulo}>
+    <span ref={caixa} className={`sugestoes-em-botoes ${className}`.trim()} role="group" aria-label={rotulo}>
       {pergunta && <small>{pergunta}</small>}
       {opcoes.map((o) => (
-        <button key={o.valor} type="button" className="ligar-sug" title={o.dica} onClick={() => escolher(o.valor)}>
+        <button
+          key={o.valor}
+          type="button"
+          className="ligar-sug"
+          data-valor={o.valor}
+          aria-pressed={escolhida === undefined ? undefined : escolhida === o.valor}
+          title={o.dica}
+          onClick={() => escolher(o.valor)}
+          onPointerEnter={() => setHover(o.valor)}
+          onPointerLeave={() => setHover((h) => (h === o.valor ? null : h))}
+          onFocus={() => setFoco(o.valor)}
+          onBlur={() => setFoco((f) => (f === o.valor ? null : f))}
+        >
           {o.nome}?
         </button>
       ))}
+      {traco && (
+        <span className="sug-traco" data-a-vista={alvo !== null || undefined} aria-hidden="true" style={{ width: traco.w, transform: `translate(${traco.x}px, ${traco.y}px)` }}>
+          <Rabisco className="sub" />
+        </span>
+      )}
     </span>
   );
 }
