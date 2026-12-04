@@ -18,7 +18,7 @@ subagente começa do zero: o briefing é tudo o que ele sabe.
   área. No protótipo, tudo o que existe hoje continua presente, e cada peça corresponde a uma peça do catálogo; o que
   for novo aparece marcado como "novo". O protótipo é montado com as peças reais (`npm run prototipo -- <nome>`, skill
   `prototype`): o que existe vem de `src/ui`, o que é novo mora em `prototipos/<nome>/novas/` com o selo "peça nova", e
-  a montagem falha se houver peça desenhada à mão fora de lá. O protótipo não muda nenhuma regra. Se uma regra parecer
+  a montagem falha se houver peça desenhada à mão fora de lá. O catálogo `docs/componentes.md` mostra a captura de cada peça (`npm run catalogo:capturas` regenera; a Vitrine é a fonte); a checagem `tests/regras-de-ui.test.ts` falha com cor solta, unha, check verde e componente sem linha no catálogo (#447). Mudou uma peça? Regenere as capturas no mesmo commit. O protótipo não muda nenhuma regra. Se uma regra parecer
   pedir mudança, ela vai para as flags. Antes de mandar ao usuário, o gestor confere o protótipo contra o inventário.
 - **O modelo pela faixa do trabalho** (decisão do usuário, 03/12/2026). Ao chamar o subagente, o gestor escolhe o
   modelo e diz a faixa no briefing:

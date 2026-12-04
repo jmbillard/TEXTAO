@@ -20,6 +20,7 @@ respostas ficam com o gestor. Ao delegar ou conferir, siga `docs/agents/gestao.m
 - Seletor, abas e alternativas com ícone: a opção que não está escolhida mostra só o ícone (com o nome no `title` e no `aria-label`); a escolhida mostra o ícone e o nome. Ocupa menos espaço e segue a `AbaComRabisco`.
 - Protótipo de UI com as peças reais (#446): `npm run prototipo -- <nome>` monta `prototipos/<nome>/` com os componentes de `src/ui` num HTML único, na moldura (skill `prototype`). A peça que não existe fica em `prototipos/<nome>/novas/`, exportada com `pecaNova`, e aparece marcada como "peça nova"; a checagem da montagem barra a peça desenhada à mão fora de lá.
 - Nem todo conceito ganha etiqueta: o conceito vive no glossário e nas regras; na tela, só aparece o selo, a etiqueta ou a lista que ajuda alguém a decidir ou agir naquela hora. Na dúvida, sem selo.
+- A checagem das regras de UI (#447) roda no `npx vitest run` (`tests/regras-de-ui.test.ts`): cor solta fora dos tokens, "unha", check verde e componente novo em `src/ui` sem linha no catálogo. O que já existia e quebra a regra fica em `tests/ui-excecoes.ts`, com o motivo; só coisa nova falha. Cada linha do catálogo mostra a captura da peça (claro e escuro); para regenerar: `NODE_PATH=$(npm root -g) npm run catalogo:capturas` (as imagens ficam em `docs/componentes/`).
 
 ## Skills dos agentes (Agent skills)
 

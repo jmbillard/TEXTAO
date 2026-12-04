@@ -244,7 +244,7 @@
 /* a pílula do editor: maior, no --neutro, o nome na tinta e o retrato de 28 px (o seu em --ultra, com "você") */
 .pauta-pilula-editor { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 4px 14px 4px 4px; border-radius: 999px; background: var(--neutro); color: var(--tinta); font: 600 14.5px/1.25 var(--sans); min-width: 0; overflow-wrap: anywhere; }
 .pauta-pilula-editor .pauta-avatar { background: var(--cartao); }
-.pauta-pilula-editor.eu .pauta-avatar { background: var(--ultra); color: var(--no-ultra, #fff); }
+.pauta-pilula-editor.eu .pauta-avatar { background: var(--ultra); color: var(--no-ultra); }
 .pauta-pilula-editor .pauta-nome { min-width: 0; }
 .pauta-pilula-editor .voce-a-mao { margin-left: 0; }
 /* as claquetes do editor, em colunas quando cabem */
@@ -271,7 +271,7 @@
 .pauta-fechado-editores { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .pauta-fechado-editor { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-width: 0; }
 .pauta-fechado-editor .pauta-avatar { width: 22px; height: 22px; font-size: 9px; }
-.pauta-fechado-editor.eu .pauta-avatar { background: var(--ultra); color: var(--no-ultra, #fff); }
+.pauta-fechado-editor.eu .pauta-avatar { background: var(--ultra); color: var(--no-ultra); }
 .pauta-fechado-bolinhas { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; min-width: 0; }
 .pauta-sanfona .pauta-nada { padding: 2px 4px; }
 @media (max-width: 700px) {

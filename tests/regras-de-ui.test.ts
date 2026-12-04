@@ -1,0 +1,124 @@
+/* A checagem das regras de UI (#447): as regras do `CLAUDE.md` viram teste. Falha com cor solta fora dos tokens, "unha",
+   check verde e componente novo em `src/ui` sem linha no catálogo. O que já existia e quebra a regra está nas listas de
+   `tests/ui-excecoes.ts` (cada uma com o motivo): só coisa nova falha. A prova de que a checagem pega fica no fim: um CSS
+   e um TSX de exemplo, montados aqui, em memória. */
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { acharChecksVerdes, acharCoresSoltas, acharUnhas, componentesExportados, nomesDoCatalogo, semComentarios, type Achado } from '../src/modelo/checagemDeUi';
+import { CHECKS_VERDES_CONHECIDOS, CORES_SOLTAS_CONHECIDAS, SEM_LINHA_NO_CATALOGO, UNHAS_CONHECIDAS, type ExcecaoDeArquivo } from './ui-excecoes';
+
+const RAIZ = join(__dirname, '..');
+const listar = (dir: string): string[] => readdirSync(dir).flatMap((n) => (statSync(join(dir, n)).isDirectory() ? listar(join(dir, n)) : [join(dir, n)]));
+const arquivos = [...listar(join(RAIZ, 'src', 'ui')), join(RAIZ, 'src', 'estilos.css'), join(RAIZ, 'src', 'estilosVisuais.css')]
+  .filter((f) => /\.(css|tsx)$/.test(f))
+  .map((f) => ({ nome: relative(RAIZ, f).split('\\').join('/'), conteudo: readFileSync(f, 'utf8') }));
+
+/** Os achados acima do teto de exceções do arquivo: o que é novo. */
+function novos(achados: Achado[], excecoes: Record<string, ExcecaoDeArquivo>): string[] {
+  const porArquivo = new Map<string, Achado[]>();
+  for (const a of achados) porArquivo.set(a.arquivo, [...(porArquivo.get(a.arquivo) ?? []), a]);
+  return [...porArquivo].flatMap(([arq, lista]) => {
+    const teto = excecoes[arq]?.max ?? 0;
+    return lista.length > teto ? [`${arq}: ${lista.length} achados (o teto conhecido é ${teto}). Os últimos: ${lista.slice(teto).map((a) => `linha ${a.linha} "${a.trecho}"`).join('; ')}`] : [];
+  });
+}
+
+describe('as regras de UI (#447)', () => {
+  it('nenhuma cor solta (hex, rgb, hsl) fora da definição dos tokens, além das exceções conhecidas', () => {
+    const achados = arquivos.flatMap((f) => acharCoresSoltas(f.nome, f.conteudo));
+    expect(novos(achados, CORES_SOLTAS_CONHECIDAS), 'use um token de src/estilos.css (ou, se for mesmo preciso, ponha na lista de tests/ui-excecoes.ts com o motivo)').toEqual([]);
+  });
+
+  it('nenhuma unha (border-left grosso, border-inline-start, box-shadow inset Npx 0 0), além das exceções conhecidas', () => {
+    const achados = arquivos.flatMap((f) => acharUnhas(f.nome, f.conteudo));
+    expect(novos(achados, UNHAS_CONHECIDAS), 'o estado vai numa bolinha, numa etiqueta, no fundo tingido ou no texto').toEqual([]);
+  });
+
+  it('nenhum check verde: o ícone certo (ou o ✓) na cor de sucesso', () => {
+    const achados = arquivos.flatMap((f) => acharChecksVerdes(f.nome, f.conteudo));
+    expect(novos(achados, CHECKS_VERDES_CONHECIDOS), 'o estado vai na BolinhaDeEstado').toEqual([]);
+  });
+
+  it('nenhum componente novo em src/ui sem linha no catálogo (docs/componentes.md)', () => {
+    const catalogo = nomesDoCatalogo(readFileSync(join(RAIZ, 'docs', 'componentes.md'), 'utf8'));
+    const sem: string[] = [];
+    for (const f of arquivos.filter((a) => a.nome.endsWith('.tsx'))) {
+      const conhecidos = new Set(SEM_LINHA_NO_CATALOGO[f.nome]?.nomes ?? []);
+      for (const n of componentesExportados(f.conteudo)) if (!catalogo.has(n) && !conhecidos.has(n)) sem.push(`${f.nome}: ${n}`);
+    }
+    expect(sem, 'ponha a linha no catálogo (com o link da vitrine) e a peça em src/ui/vitrine/pecasDaVitrine.tsx').toEqual([]);
+  });
+
+  it('as listas de exceções não guardam nome que já está no catálogo nem arquivo que sumiu', () => {
+    const catalogo = nomesDoCatalogo(readFileSync(join(RAIZ, 'docs', 'componentes.md'), 'utf8'));
+    const existentes = new Set(arquivos.map((a) => a.nome));
+    const velhas = Object.entries(SEM_LINHA_NO_CATALOGO).flatMap(([arq, e]) => e.nomes.filter((n) => catalogo.has(n)).map((n) => `${arq}: ${n}`));
+    expect(velhas, 'já está no catálogo: tire da lista').toEqual([]);
+    for (const lista of [CORES_SOLTAS_CONHECIDAS, UNHAS_CONHECIDAS, CHECKS_VERDES_CONHECIDOS, SEM_LINHA_NO_CATALOGO]) {
+      for (const [arq, e] of Object.entries(lista)) {
+        expect(existentes.has(arq), `${arq} sumiu: tire a exceção`).toBe(true);
+        expect(e.motivo.length, `${arq}: falta o motivo`).toBeGreaterThan(15);
+      }
+    }
+  });
+});
+
+describe('a prova de que a checagem pega (#447)', () => {
+  it('acusa a cor solta e a unha de um CSS de exemplo, e deixa passar o que usa token', () => {
+    const css = `
+.item { background: var(--papel); border: 1px solid var(--regua); }
+.item.pronto { border-left: 3px solid var(--ultra); }
+.item.alerta { box-shadow: inset 4px 0 0 var(--perigo); }
+.item.lado { border-inline-start: 2px solid red; }
+.item.cor { color: #ff8800; background: rgb(10 20 30 / 40%); }
+/* comentário com #abc123 e border-left: 5px solid x não conta */
+.item.regua { border-left: 1px solid var(--regua); box-shadow: inset 1px 0 0 var(--regua); }
+.item.zero { border-left: 0; }
+`;
+    const unhas = acharUnhas('src/ui/exemplo.css', css);
+    expect(unhas.map((a) => a.linha)).toEqual([3, 4, 5]);
+    const cores = acharCoresSoltas('src/ui/exemplo.css', css);
+    expect(cores.map((a) => a.trecho.slice(0, 7))).toEqual(['#ff8800', 'rgb(10 ']);
+    // a mesma cor na definição de um token de estilos.css passa; fora dele, não
+    expect(acharCoresSoltas('src/estilos.css', ':root {\n  --laranja: #ff6a00;\n}\n')).toEqual([]);
+    expect(acharCoresSoltas('src/estilos.css', '.x { color: #ff6a00; }')).toHaveLength(1);
+    expect(acharCoresSoltas('src/ui/exemplo.css', ':root { --meu: #ff6a00; }')).toHaveLength(1);
+    // e a lista de exceções não esconde: um arquivo novo com 1 achado passa do teto 0
+    expect(novos([...cores, ...unhas], {})).toHaveLength(1);
+    expect(novos(cores, { 'src/ui/exemplo.css': { max: 2, motivo: 'exemplo da prova do teste' } })).toEqual([]);
+    expect(novos([...cores, ...unhas], { 'src/ui/exemplo.css': { max: 2, motivo: 'exemplo da prova do teste' } })).toHaveLength(1);
+  });
+
+  it('acusa a cor solta, a unha e o check verde de um TSX de exemplo', () => {
+    const tsx = `
+export function Exemplo() {
+  return (
+    <li style={{ borderLeft: '3px solid #2f6b47', color: 'rgb(0, 0, 0)' }}>
+      <Icone nome="certo" tam={14} style={{ color: 'var(--ok)' }} />
+      <a href="#/designer">fila</a> <svg><use href="#icone" /></svg> {/* #441 e #fff em comentário */}
+      <Icone nome="certo" tam={14} />
+    </li>
+  );
+}
+`;
+    expect(acharCoresSoltas('src/ui/Exemplo.tsx', tsx).map((a) => a.linha)).toEqual([4, 4]);
+    expect(acharUnhas('src/ui/Exemplo.tsx', tsx).map((a) => a.linha)).toEqual([4]);
+    expect(acharChecksVerdes('src/ui/Exemplo.tsx', tsx).map((a) => a.linha)).toEqual([5]);
+    const cssCheck = '.lista .certo { color: var(--ok); }\n.lista .bolinha { color: var(--ok); }\n.menu-item::after { content: "✓"; color: var(--ultra); }';
+    expect(acharChecksVerdes('src/ui/exemplo.css', cssCheck).map((a) => a.trecho)).toEqual(['.lista .certo']);
+  });
+
+  it('acusa o componente exportado que o catálogo não cita', () => {
+    const catalogo = nomesDoCatalogo('| `BolinhaDeEstado` | `pecas.tsx` | x | y |\n| `.botao` | `estilos.css` | x | y |');
+    const fonte = 'export function BolinhaDeEstado() {}\nexport const PecaNova = () => <i />;\nexport function PecaNovaDois() {}\nexport function usaAlgo() {}';
+    const exportados = componentesExportados(fonte);
+    expect(exportados).toEqual(['BolinhaDeEstado', 'PecaNovaDois', 'PecaNova']);
+    expect(exportados.filter((n) => !catalogo.has(n)).sort()).toEqual(['PecaNova', 'PecaNovaDois']);
+    expect(catalogo.has('botao')).toBe(true);
+  });
+
+  it('o leitor tira os comentários sem mexer nas linhas nem nos textos', () => {
+    expect(semComentarios('a /* x\ny */ b // c\nd "http://x" e', false)).toBe('a     \n     b     \nd "http://x" e');
+  });
+});
