@@ -206,6 +206,11 @@
       + 'html.captura .vaga-y.saindo,html.captura .vaga-x.saindo{display:none}';
     (document.head || document.documentElement).appendChild(st);
   });
+  // com o foco aqui dentro (o padrão no "este aparelho"), [ ] e T ainda trocam a alternativa e o tema da barra
+  if (dentro) addEventListener('keydown', function (e) {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || (e.target.closest && e.target.closest('input, textarea, select, [contenteditable]'))) return;
+    if (e.key === '[' || e.key === ']' || e.key === 't' || e.key === 'T') avisar({ molduraTecla: e.key });
+  });
   addEventListener('message', function (e) {
     var d = e.data && e.data.moldura;
     if (!d) return;

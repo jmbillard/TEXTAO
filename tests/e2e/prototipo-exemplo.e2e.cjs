@@ -1,7 +1,8 @@
 // Ponta a ponta do protótipo de exemplo (#446), rodado à parte do vitest: `npm run e2e:prototipo`.
 //
 // Monta `prototipos/exemplo` com o `npm run prototipo` (as peças reais do app, num HTML único, na moldura) e confere,
-// nos três aparelhos da moldura:
+// primeiro o modo padrão, "este aparelho" (tela cheia na janela, sem moldura; o modo vai para a URL e fica lembrado), e
+// depois, nos três aparelhos da moldura ("os três"):
 // (a) o conteúdo é o app: a barra do topo, as abas e os três cards das Produções, sem erro de JavaScript;
 // (b) a peça nova aparece marcada: o contorno tracejado inteiro (sem unha) e o selo "peça nova · ResumoDaSemana" à
 //     vista; e toda classe `pr-` mora dentro de uma peça nova;
@@ -34,20 +35,90 @@ const capturas = (process.argv.find((a) => a.startsWith('--capturas=')) || '').s
   const b = await chromium.launch();
   let falhou = false;
   try {
-    const abrir = async (hash) => {
-      const p = await b.newPage({ viewport: { width: 1440, height: 1000 } });
+    const abrir = async (hash, n = 3, vp = { width: 1440, height: 1000 }) => {
+      const p = await b.newPage({ viewport: vp });
       const erros = [];
       p.on('pageerror', (e) => erros.push(e.message));
       p.on('console', (m) => m.type() === 'error' && erros.push(m.text()));
       await p.goto(`file://${html}#${hash}`);
-      await p.waitForFunction(() => [...document.querySelectorAll('iframe')].length === 3 && [...document.querySelectorAll('iframe')].every((f) => f.contentDocument?.querySelector('.prod-pagina')));
+      await p.waitForFunction((n) => [...document.querySelectorAll('iframe')].filter((f) => f.offsetParent).length === n && [...document.querySelectorAll('iframe')].filter((f) => f.offsetParent).every((f) => f.contentDocument?.querySelector('.prod-pagina')), n);
       await p.waitForTimeout(400);
       return { p, erros, frames: () => p.frames().filter((f) => f !== p.mainFrame()) };
     };
 
+    // (e) o modo padrão: "este aparelho", tela cheia, na largura real da janela
+    for (const vp of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+      const { p, erros, frames } = await abrir('tela=producoes&alt=A', 1, vp);
+      const g = await p.evaluate(() => {
+        const ifr = [...document.querySelectorAll('iframe')].find((f) => f.offsetParent);
+        const r = ifr.getBoundingClientRect();
+        const barra = document.getElementById('barra').getBoundingClientRect();
+        return { w: r.width, h: r.height, top: r.top, barra: barra.height, casco: !!document.querySelector('.casco'), escala: ifr.style.transform, grade: getComputedStyle(document.body).backgroundImage, rolaX: document.documentElement.scrollWidth > innerWidth, foco: document.activeElement === ifr, hash: location.hash, larguraInterna: ifr.contentWindow.innerWidth };
+      });
+      assert.equal(g.w, vp.width, 'a largura é a da janela');
+      assert.equal(Math.round(g.h + g.barra), vp.height, 'a altura é a da janela, abaixo da barra');
+      assert.ok(g.barra >= 36 && g.barra <= 40, 'barra fina: ' + g.barra);
+      assert.equal(g.larguraInterna, vp.width, 'o app roda na largura real (os @media respondem)');
+      assert.ok(!g.casco && !g.escala && g.grade === 'none', 'sem moldura, sem escala, sem grade');
+      assert.ok(!g.rolaX, 'a página não rola para o lado');
+      assert.ok(g.foco, 'o foco vai para o conteúdo');
+      assert.match(g.hash, /foco=este/, 'o modo vai para a URL');
+      assert.equal(frames().length, 1);
+      // no celular a barra cabe numa linha; tema e aparelho vão para o menu
+      const nBarra = await p.evaluate(() => ({ mais: getComputedStyle(document.getElementById('mais')).display, extras: getComputedStyle(document.getElementById('extras')).display, estouro: document.getElementById('barra').scrollWidth > document.getElementById('barra').clientWidth }));
+      assert.ok(!nBarra.estouro, 'a barra não estoura');
+      if (vp.width < 400) {
+        assert.deepEqual([nBarra.mais, nBarra.extras], ['block', 'none'], 'o menu guarda tema e aparelho');
+        await p.click('#mais');
+        assert.equal(await p.evaluate(() => getComputedStyle(document.getElementById('extras')).display), 'flex');
+        await p.click('#extras [data-tema="escuro"]');
+        assert.equal(await p.evaluate(() => location.hash.includes('tema=escuro')), true);
+        await p.click('#mais');
+        await p.click('#extras [data-tema="claro"]');
+        await p.click('#mais');
+        await p.click('#extras [data-foco="celular"]');
+        assert.equal(await p.evaluate(() => document.documentElement.classList.contains('este')), false, 'celular volta a moldura');
+        await p.close();
+        continue;
+      }
+      // o conteúdo roda direto: foco, digitar, arrastar, download e atalho de dentro
+      const [f] = frames();
+      await f.evaluate(() => { const t = document.createElement('textarea'); t.id = 'teste-e2e'; document.body.appendChild(t); window.__soltou = 0; document.addEventListener('drop', (e) => { e.preventDefault(); window.__soltou += e.dataTransfer.files.length; }); document.addEventListener('dragover', (e) => e.preventDefault()); });
+      await f.click('#teste-e2e');
+      await p.keyboard.type('colado');
+      assert.equal(await f.evaluate(() => document.getElementById('teste-e2e').value), 'colado', 'digitar funciona');
+      await f.evaluate(() => { const dt = new DataTransfer(); dt.items.add(new File(['x'], 'a.txt')); document.body.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true })); });
+      assert.equal(await f.evaluate(() => window.__soltou), 1, 'soltar arquivo chega ao conteúdo');
+      await f.evaluate(() => document.getElementById('teste-e2e').remove());
+      const [dl] = await Promise.all([p.waitForEvent('download'), f.evaluate(() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['oi'])); a.download = 'teste.txt'; document.body.appendChild(a); a.click(); a.remove(); })]);
+      assert.equal(dl.suggestedFilename(), 'teste.txt', 'download funciona');
+      await f.locator('body').click({ position: { x: 2, y: 2 } });
+      await p.keyboard.press(']');
+      await p.waitForTimeout(200);
+      assert.match(await p.evaluate(() => location.hash), /alt=B/, 'o atalho ] troca a alternativa mesmo com o foco no conteúdo');
+      // a troca para "os três" e o modo na URL
+      await p.click('[data-foco="todos"]');
+      await p.waitForFunction(() => [...document.querySelectorAll('iframe')].filter((x) => x.offsetParent).length === 3);
+      assert.match(await p.evaluate(() => location.hash), /foco=todos/);
+      assert.ok(await p.evaluate(() => !!document.querySelector('.casco')), 'com moldura');
+      // o modo fica lembrado: abrir de novo sem hash volta nos três
+      await p.goto(`file://${html}`);
+      await p.reload();
+      await p.waitForFunction(() => [...document.querySelectorAll('iframe')].filter((x) => x.offsetParent).length === 3);
+      // "ambos" também é a visão com moldura; "este aparelho" volta ao tema de um só
+      await p.click('[data-foco="este"]');
+      await p.click('[data-tema="ambos"]');
+      assert.match(await p.evaluate(() => location.hash), /foco=todos/, 'ambos leva à visão com moldura');
+      await p.goto(`file://${html}#foco=este&tela=producoes`);
+      await p.reload();
+      await p.waitForFunction(() => [...document.querySelectorAll('iframe')].filter((x) => x.offsetParent).length === 1);
+      assert.deepEqual(erros, [], 'sem erro de JavaScript');
+      await p.close();
+    }
+
     // (a) e (b), no claro, alternativa A
     {
-      const { p, erros, frames } = await abrir('tela=producoes&alt=A&tema=claro');
+      const { p, erros, frames } = await abrir('tela=producoes&alt=A&tema=claro&foco=todos');
       assert.equal(frames().length, 3, 'os três aparelhos');
       for (const f of frames()) {
         const r = await f.evaluate(() => {
@@ -98,20 +169,20 @@ const capturas = (process.argv.find((a) => a.startsWith('--capturas=')) || '').s
 
     // (d) a alternativa B e o escuro
     {
-      const { p, erros, frames } = await abrir('tela=producoes&alt=B&tema=escuro');
+      const { p, erros, frames } = await abrir('tela=producoes&alt=B&tema=escuro&foco=todos');
       for (const f of frames()) {
         const r = await f.evaluate(() => ({ novas: document.querySelectorAll('[data-peca-nova]').length, tema: document.documentElement.dataset.theme, cards: document.querySelectorAll('.prod-cards > li').length }));
         assert.deepEqual(r, { novas: 0, tema: 'dark', cards: 3 }, 'a B sem o resumo, no escuro');
       }
       if (capturas) {
-        const { p: p2 } = await abrir('tela=producoes&alt=A&tema=escuro');
+        const { p: p2 } = await abrir('tela=producoes&alt=A&tema=escuro&foco=todos');
         await p2.screenshot({ path: path.join(capturas, 'exemplo-escuro.png') });
         await p2.close();
       }
       assert.deepEqual(erros, [], 'sem erro de JavaScript');
       await p.close();
     }
-    console.log('ok: o protótipo de exemplo monta com as peças reais, a peça nova marcada, nos três aparelhos e nos dois temas');
+    console.log('ok: o protótipo de exemplo monta com as peças reais, em tela cheia no aparelho e na moldura dos três, com a peça nova marcada, nos dois temas');
   } catch (e) {
     falhou = true;
     console.error(e);
