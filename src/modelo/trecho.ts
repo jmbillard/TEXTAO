@@ -308,9 +308,15 @@ const TERMO_DE_ARTE = String.raw`(?:logos?|assina(?:tura)?|cartela|lettering|gc|
 /** O verbo da edição antes do termo ("BATE CARTELA", "Encerra com logo"): fica fora do sublinhado. */
 const VERBO_DA_EDICAO = String.raw`(?:(?:bate|encerra|fecha|abre|entra)(?:\s+com)?\s+)?`;
 const RE_TERMO_DENTRO = new RegExp(`${SEM_LETRA_ANTES}${VERBO_DA_EDICAO}(${TERMO_DE_ARTE})`, 'iu');
-const RE_TERMO_NO_COMECO = new RegExp(String.raw`(?<=^|\n)[ \t•*-]*${VERBO_DA_EDICAO}(${TERMO_DE_ARTE})`, 'giu');
-/** O "logo" advérbio (fora do parêntese): "LOGO MAIS", "logo depois", "Logo, …". */
-const RE_LOGO_ADVERBIO = new RegExp(String.raw`^logo(?:\s*[,.;!?]|\s+(?:mais|ap[oó]s|depois|em\s+seguida|cedo|que|ali|a[ií])${SEM_LETRA_DEPOIS})`, 'iu');
+/** Fora do parêntese, na dúvida não sugere: ASSINA e ASSINATURA não valem ("ASSINATURA ANUAL COM DESCONTO" é locução) e o
+    LOGO só vale com o verbo da edição ("BATE LOGO") ou com os dois-pontos ("LOGO: …"); "LOGO NA SEQUÊNCIA" é advérbio. */
+const TERMO_FORA_COM_VERBO = String.raw`(?:logos?|cartela|lettering|gc)${SEM_LETRA_DEPOIS}`;
+const TERMO_FORA_SOLTO = String.raw`(?:(?:logos?|arte)(?=\s*:)|cartela|lettering|gc)${SEM_LETRA_DEPOIS}`;
+const VERBO_OBRIGATORIO = String.raw`(?:bate|encerra|fecha|abre|entra)(?:\s+com)?\s+`;
+const RE_TERMO_NO_COMECO = new RegExp(
+  String.raw`(?<=^|\n)[ \t•*-]*(?:${VERBO_OBRIGATORIO}(${TERMO_FORA_COM_VERBO})|(${TERMO_FORA_SOLTO}))`,
+  'giu',
+);
 const RE_ENTRE_PARENTESES = /\(+([^()\n]*)\)+/gu;
 /** Onde acaba a arte fora do parêntese: o parêntese, a quebra de linha ou o fim da frase. */
 const RE_FIM_DA_FRASE = /[(\n]|[.!?…](?=\s|$)/u;
@@ -331,8 +337,8 @@ function palpiteDesde(texto: string, t: number, fim: number): PalpiteDeArte | nu
  * O palpite de arte (#464): os trechos que parecem arte pelos termos da arte (LOGO, ASSINA, ASSINATURA, CARTELA,
  * LETTERING, GC, "ARTE:"), sem caixa e sem acento. Dentro de um parêntese (a instrução, que não é lida), o termo em
  * qualquer lugar: a arte vai dele ao fim do parêntese. Fora, só a linha que começa com o termo (ou com o verbo da
- * edição e ele), até o fim da frase, menos o "logo" advérbio ("LOGO MAIS", "logo depois", "Logo, …"): o termo no
- * meio da fala ("FAÇA SUA ASSINATURA") não é palpite. Só sugere: o sublinhado é que faz a arte.
+ * edição e ele), até o fim da frase; na dúvida não sugere: ASSINA/ASSINATURA só valem no parêntese e o LOGO fora dele
+ * só com o verbo da edição ou os dois-pontos. O termo no meio da fala ("FAÇA SUA ASSINATURA") não é palpite. Só sugere: o sublinhado é que faz a arte.
  */
 export function palpitesDeArte(texto: string): PalpiteDeArte[] {
   const out: PalpiteDeArte[] = [];
@@ -344,8 +350,8 @@ export function palpitesDeArte(texto: string): PalpiteDeArte[] {
     if (p) out.push(p);
   }
   for (const m of texto.matchAll(RE_TERMO_NO_COMECO)) {
-    const t = m.index + m[0].length - m[1].length;
-    if (RE_LOGO_ADVERBIO.test(texto.slice(t))) continue;
+    const termo = m[1] ?? m[2];
+    const t = m.index + m[0].length - termo.length;
     const fim = RE_FIM_DA_FRASE.exec(texto.slice(t));
     const p = palpiteDesde(texto, t, fim ? t + fim.index : texto.length);
     if (p && !out.some((o) => p.ini < o.fim && o.ini < p.fim)) out.push(p);
