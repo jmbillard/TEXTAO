@@ -30,7 +30,7 @@ const D = {
   comentario: 'M20.5 11.25a8 8 0 0 1-11.6 7.1L3.5 19.25l1-4.6A8 8 0 1 1 20.5 11.25z',
   voltar: 'M15 18l-6-6 6-6',
   // enviar (#468): o avião de papel, como nos apps de mensagem
-  enviar: 'M21.5 2.5l-19 7.5 7.5 3 3 7.5z M21.5 2.5L10 13',
+  enviar: 'M21.5 3l-19 7.5 7.5 3 3 7.5z M21.5 3L10 13.5',
   atencao: 'M12 5v9 M12 19v.01',
   lupa: 'M4 11a7 7 0 1 0 14 0a7 7 0 1 0 -14 0 M16 16l4.5 4.5',
   colar: 'M9 3.5h6v3H9z M15 4.5h3a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V5.5a1 1 0 0 1 1-1h3 M9 11.5h6 M9 15.5h4',
