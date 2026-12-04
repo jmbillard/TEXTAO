@@ -31,7 +31,7 @@ import { aplicarCursorNoMouse, DesenhosDeCursor, meuCursor } from './ui/cursores
 import { corDe } from './dados/cores';
 import { TourDestaTela, useTourDasTelas } from './tour/useTourDasTelas';
 import { ProtecaoDaTela } from './ui/ProtecaoDaTela';
-import { Cadastros, Comparar, Configuracao, Filmes, ListaDasCampanhas, MeusRoteiros, MontarPauta, PaginaDaCampanha, TelaDeEscrita, TelaEditor, TourDaRevisao, Vitrine, useAdiantarNoOcio } from './ui/telasSobDemanda';
+import { Cadastros, Comparar, Configuracao, Filmes, ListaDasCampanhas, MeusRoteiros, MontarPauta, PaginaDaCampanha, TelaDeEscrita, TelaEditor, TourDaRevisao, Vitrine, adiantarTela, useAdiantarNoOcio, type TelaSobDemanda } from './ui/telasSobDemanda';
 import { hashDaVitrine, podeVerAVitrine, vitrineDoHash } from './modelo/vitrine';
 import { passoAtual, pular, recomecar, tourNaEntrada, type Tour } from './tour/passos';
 import { ehCelular } from './ui/util';
@@ -120,6 +120,14 @@ const telaDoHash = (h: string = location.hash): Tela => {
   if (c?.[1] === 'ilhas') return { t: 'configuracao', pagina: 'edicao' };
   return c ? { t: 'configuracao', pagina: 'atracoes' } : { t: 'hoje' };
 };
+/** A tela sob demanda de cada tela do app (#477): as outras (Hoje, Fila, Produções e Pauta) já estão no pacote. */
+const SOB_DEMANDA: Partial<Record<Tela['t'], TelaSobDemanda>> = { configuracao: 'configuracao', vitrine: 'vitrine', montar: 'montar', editor: 'revisao', comparar: 'comparar', campanhas: 'campanhas', cadastros: 'cadastros', filmes: 'filmes' };
+const sobDemandaDaTela = (t: Tela): TelaSobDemanda | undefined =>
+  t.t === 'roteiros' ? (t.id ? 'escrita' : 'roteiros') : t.t === 'area' ? (t.roteiro ? 'revisao' : 'roteiros') : SOB_DEMANDA[t.t];
+// #477: quem chega direto numa tela sob demanda (o link da folha, da revisão, da Configuração) não espera o app pintar
+// para começar a baixá-la: ela desce junto com a sessão, sem a escada de um pedido depois do outro
+adiantarTela(sobDemandaDaTela(telaDoHash()));
+
 /** O endereço de cada tela (o caminho inverso de `telaDoHash`). */
 const hashDaTela = (nova: Tela) => nova.t === 'vitrine' ? hashDaVitrine(nova.peca) : nova.t === 'editor' ? `#/r/${encodeURIComponent(nova.id)}` : nova.t === 'comparar' ? `#/comparar/${encodeURIComponent(nova.id)}` : nova.t === 'cadastros' ? `#/cadastros/${nova.aba}` : nova.t === 'filmes' ? `#/filmes${nova.id ? `/${encodeURIComponent(nova.id)}` : ''}` : nova.t === 'configuracao' ? `#/configuracao${nova.pagina ? `/${nova.pagina}` : ''}` : nova.t === 'pauta' ? hashDaPauta(nova) : nova.t === 'montar' ? `#/pauta/montar${nova.dia ? `/${nova.dia}` : ''}` : nova.t === 'area' ? `#/${nova.area}${nova.roteiro ? `/r/${encodeURIComponent(nova.roteiro)}` : ''}` : nova.t === 'producoes' ? (nova.edicao ? '#/editor/producoes' : '#/designer/producoes') : nova.t === 'campanhas' ? (nova.id ? hashDaCampanha(nova.id) : HASH_DAS_CAMPANHAS) : nova.t === 'roteiros' ? `#/roteiros${nova.id ? `/${encodeURIComponent(nova.id)}${nova.envio ? '/envio' : ''}` : ''}` : nova.t === 'hoje' ? '#/' : '#/designer';
 /** O endereço aponta para uma tela que o app não conhece (e caiu no Hoje, #269). */

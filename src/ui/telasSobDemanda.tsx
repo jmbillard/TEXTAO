@@ -88,25 +88,44 @@ export const telaDoCaminho = (caminho: string): TelaSobDemanda | undefined => DO
     topo). Baixadas quando o navegador fica ocioso. */
 const NO_OCIO: TelaSobDemanda[] = ['textoDoCard', 'descricao', 'revisao', 'roteiros', 'escrita', 'campanhas', 'filmes'];
 
-/** Adianta, uma por vez e só com o navegador ocioso, as telas mais abertas, depois que a primeira tela pintou. */
+/** Quanto esperar depois do `load` antes de adiantar: a tela de chegada ainda está lendo os dados dela, e o adiantar
+    não pode disputar a rede com eles. */
+const DEPOIS_DO_LOAD_MS = 2500;
+
+/** A rede pede economia (o "economizar dados" ligado ou o 2G): nada se adianta no ócio, só no toque do caminho. */
+const redeEconomica = () => {
+  const c = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+  return !!c && (!!c.saveData || /2g/.test(c.effectiveType ?? ''));
+};
+
+/** Adianta, uma por vez e só com o navegador ocioso, as telas mais abertas: um pouco depois do `load`, para a tela
+    de chegada ler os dados dela antes, sem disputa pela rede. */
 export function useAdiantarNoOcio(ligado: boolean) {
   useEffect(() => {
-    if (!ligado) return;
+    if (!ligado || redeEconomica()) return;
     const temOcio = typeof window.requestIdleCallback === 'function';
     const ocioso = (f: () => void) => (temOcio ? window.requestIdleCallback(f, { timeout: 4000 }) : window.setTimeout(f, 1500));
-    const parar = (n: number) => (temOcio ? window.cancelIdleCallback(n) : window.clearTimeout(n));
     let vivo = true;
-    let pedido = 0;
+    const pedidos: number[] = [];
     const fila = [...NO_OCIO];
     const proxima = () => {
       const tela = fila.shift();
       if (!vivo || !tela) return;
-      pedido = ocioso(() => void baixar(tela).catch(() => undefined).then(() => vivo && (pedido = ocioso(proxima))));
+      void baixar(tela)
+        .catch(() => undefined)
+        .then(() => vivo && pedidos.push(ocioso(proxima)));
     };
-    pedido = ocioso(proxima);
+    const comecar = () => pedidos.push(window.setTimeout(() => vivo && pedidos.push(ocioso(proxima)), DEPOIS_DO_LOAD_MS));
+    if (document.readyState === 'complete') comecar();
+    else window.addEventListener('load', comecar, { once: true });
     return () => {
       vivo = false;
-      parar(pedido);
+      window.removeEventListener('load', comecar);
+      // o id do setTimeout e o do requestIdleCallback não se confundem: cancela pelos dois
+      for (const n of pedidos) {
+        window.clearTimeout(n);
+        if (temOcio) window.cancelIdleCallback(n);
+      }
     };
   }, [ligado]);
 }
