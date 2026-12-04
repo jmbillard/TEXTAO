@@ -10,20 +10,20 @@ export type Convite = { email: string; editar: boolean };
     (#189: visível para a equipe ou fechado, com convidados que leem ou escrevem). */
 const TEXTOS = {
   revisao: {
-    so: ['Só eu', '100% privado: ninguém mais vê'],
-    todos: ['Todos podem ver', 'Qualquer colega lê; só edita quem você escolher'],
+    so: ['Só eu', 'Ninguém mais'],
+    todos: ['Todos podem ver', 'Qualquer colega'],
     nao: (publico: boolean) => (publico ? 'Só vê' : 'Sem acesso'),
     ver: 'Pode ver',
     editar: 'Pode editar',
-    pe: 'Quem edita escreve junto com você, ao mesmo tempo. Só você muda o acesso e apaga o roteiro.',
+    pe: 'Só você pode mudar permissões ou apagar o roteiro.',
   },
   escrito: {
-    so: ['Fechado', 'Só você e quem você convidar'],
-    todos: ['Visível para a equipe', 'A equipe lê; a coordenação também escreve'],
+    so: ['Fechado', 'Só quem você convidar'],
+    todos: ['Visível para a equipe', 'Equipe lê, coordenação escreve'],
     nao: (publico: boolean) => (publico ? 'Só lê' : 'Sem acesso'),
     ver: 'Pode ler',
     editar: 'Pode escrever',
-    pe: 'Quem você convida para escrever escreve no roteiro com você. Só você muda quem vê e apaga o roteiro.',
+    pe: 'Só você pode mudar permissões ou apagar o roteiro.',
   },
 } as const;
 
