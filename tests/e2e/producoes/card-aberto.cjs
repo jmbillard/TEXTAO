@@ -110,9 +110,9 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
       await painel.locator('.pa-arte .cx .fogo.n2').first().waitFor();
       // a linha do tempo abre (deslizando) com o que a Lia fez
       await painel.getByRole('button', { name: 'Linha do tempo' }).click();
-      // #441: a caixa da linha do tempo abre deslizando (no fim da coluna do texto, ou no card todo)
+      // #465: a caixa da linha do tempo sobe do pé, por cima do corpo (a `CaixaQueSobe`), esmaecendo e deslizando
       const tempo = painel.locator('.cu-gaveta');
-      assert.match(await tempo.evaluate((e) => getComputedStyle(e).transitionProperty), /flex-basis|height/, 'a linha do tempo abre deslizando');
+      assert.match(await tempo.evaluate((e) => getComputedStyle(e).transitionProperty), /transform/, 'a linha do tempo abre deslizando');
       await painel.locator('.cu-tempo-caixa .lt-lista li').first().waitFor();
       const frases = await frasesDoTempo(painel);
       for (const f of ['Lia Moraes ligou a atração Domingo Show', 'Lia Moraes atribuiu Caio Prates', 'Lia Moraes tirou Caio Prates']) assert.ok(frases.includes(f), `a linha do tempo diz "${f}" (${frases.join(' · ')})`);
