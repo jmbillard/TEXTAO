@@ -2415,7 +2415,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
           const a = apelidoDe.get(apelidos.chave(meta?.claquete));
           return versoesDaChamada({ lidas, claquete: String(meta?.claquete ?? ''), planilha, apelido: a?.apelido ?? '', mao: a?.mao ?? '', dia: String(meta?.dataExibicao ?? '') });
         })(),
-        dono: { nome: l.dono_nome, email: l.dono_email }, publico: !!l.publico, meu: l.dono_email === eu.email,
+        dono: { nome: nomeDoUsuario.get(l.dono_email)?.nome || l.dono_nome, email: l.dono_email }, publico: !!l.publico, meu: l.dono_email === eu.email,
         compartilhado: !!l.compartilhado,
         podeEditar: l.escrito ? regraDoEscrito(conviteDaLinha(l, eu, forte)).escrever : (aberto || l.dono_email === eu.email || !!l.pode_editar) && pode(eu, 'revisar'),
         ...(l.escrito ? { escrito: l.escrito, criadoEm: l.criado_em, convidado: l.dono_email !== eu.email && !!l.convidado, ...(avisos[l.id] ? { avisos: avisos[l.id] } : {}), ...(estadosDaAprovacao[l.id] ? { aprovacao: estadosDaAprovacao[l.id] } : {}) } : {}),
@@ -3101,7 +3101,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     origem: l.origem ?? undefined,
     criadoEm: l.criado_em,
     atualizadoEm: l.atualizado_em,
-    criadoPor: { nome: l.dono_nome, email: l.dono_email },
+    criadoPor: { nome: nomeDoUsuario.get(l.dono_email)?.nome || l.dono_nome, email: l.dono_email }, // #467: o do cadastro
     publico: !!l.publico,
     meu: l.dono_email === eu.email,
     // o Roteiro escrito no PROMeiro (#189): o estado; a regra de quem escreve é a dele, não a do servidor aberto
@@ -3656,7 +3656,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const meta = JSON.parse(foto.meta);
     return json(res, 200, {
       envio: { n: foto.n, em: foto.criado_em, por: { nome: foto.por_nome, email: foto.por_email }, motivo: textoDoMotivo(foto.motivo), claquete: String(meta.claquete ?? ''), ...letraEVersaoDaFoto(meta) },
-      roteiro: { id, meta, doc: JSON.parse(foto.doc), revisao: 1, criadoEm: linha.criado_em, atualizadoEm: foto.criado_em, criadoPor: { nome: linha.dono_nome, email: linha.dono_email }, publico: !!linha.publico, meu: false, escrito: linha.escrito, semSala: true },
+      roteiro: { id, meta, doc: JSON.parse(foto.doc), revisao: 1, criadoEm: linha.criado_em, atualizadoEm: foto.criado_em, criadoPor: { nome: nomeDoUsuario.get(linha.dono_email)?.nome || linha.dono_nome, email: linha.dono_email }, publico: !!linha.publico, meu: false, escrito: linha.escrito, semSala: true },
       comenta: ler,
       escreve: editar,
     });

@@ -32,4 +32,15 @@ describe('o nome do cadastro vale mais que o do login (#467)', () => {
     const colega = await (await como('beto.prado@empresa.com')('/api/usuarios')).json();
     expect(colega.find((u: { email: string }) => u.email === email)?.nome).toBe('Fulana Tal');
   });
+
+  it('o roteiro antigo, com o nome do login guardado, volta com o nome do cadastro (e a lista também)', async () => {
+    const dona = 'dora.velha.empresa@empresa.com';
+    await como(dona)('/api/eu');
+    const corpo = { roteiro: { meta: { titulo: 'Antigo' }, doc: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'x' }] }] }, publico: true }, nArtes: 0 };
+    expect((await como(dona)('/api/roteiros/antigo-467', { method: 'PUT', body: JSON.stringify(corpo) })).status).toBe(200);
+    db.prepare("UPDATE roteiros SET dono_nome = 'Dora Velha Empresa' WHERE id = 'antigo-467'").run();
+    db.prepare("UPDATE usuarios SET nome = 'Dora Velha' WHERE email = ?").run(dona);
+    const lido = await (await como('beto.prado@empresa.com')('/api/roteiros/antigo-467')).json();
+    expect((lido.roteiro ?? lido).criadoPor).toEqual({ nome: 'Dora Velha', email: dona });
+  });
 });
