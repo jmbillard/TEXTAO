@@ -1,0 +1,11 @@
+{
+  "nome": "Exemplo: as Produções com o resumo da semana",
+  "telas": [
+    { "id": "producoes", "rotulo": "As Produções" },
+    { "id": "card", "rotulo": "Um card aberto" }
+  ],
+  "alternativas": [
+    { "id": "A", "rotulo": "Resumo em cima" },
+    { "id": "B", "rotulo": "Só a lista" }
+  ]
+}

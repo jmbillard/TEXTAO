@@ -18,6 +18,7 @@ respostas ficam com o gestor. Ao delegar ou conferir, siga `docs/agents/gestao.m
 - Nada de check verde: o estado vai na `BolinhaDeEstado`. Toda tela de lista ou agenda tem a busca na lupa do topo (`useBuscaDaTela` + `BuscaDaTela`): a `LupaDoTopo`, na barra do topo, à esquerda do perfil, no mesmo lugar em todas as telas (#209).
 - Nada vaza e nenhuma barra de rolagem passa por cima de canto arredondado: texto longo quebra dentro da caixa (até no meio da palavra, se preciso), e a área que rola fica dentro do raio (a rolagem num filho interno ou com o recuo do raio), em todo lugar.
 - Seletor, abas e alternativas com ícone: a opção que não está escolhida mostra só o ícone (com o nome no `title` e no `aria-label`); a escolhida mostra o ícone e o nome. Ocupa menos espaço e segue a `AbaComRabisco`.
+- Protótipo de UI com as peças reais (#446): `npm run prototipo -- <nome>` monta `prototipos/<nome>/` com os componentes de `src/ui` num HTML único, na moldura (skill `prototype`). A peça que não existe fica em `prototipos/<nome>/novas/`, exportada com `pecaNova`, e aparece marcada como "peça nova"; a checagem da montagem barra a peça desenhada à mão fora de lá.
 - Nem todo conceito ganha etiqueta: o conceito vive no glossário e nas regras; na tela, só aparece o selo, a etiqueta ou a lista que ajuda alguém a decidir ou agir naquela hora. Na dúvida, sem selo.
 
 ## Skills dos agentes (Agent skills)

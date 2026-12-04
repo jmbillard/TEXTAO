@@ -16,8 +16,10 @@ subagente começa do zero: o briefing é tudo o que ele sabe.
 - **O protótipo parte do que existe.** Antes de desenhar, o agente levanta o inventário da tela de hoje: cada peça,
   campo, botão e seção que o app mostra, com a captura do app real. Ele também lê o glossário, os ADRs e o catálogo da
   área. No protótipo, tudo o que existe hoje continua presente, e cada peça corresponde a uma peça do catálogo; o que
-  for novo aparece marcado como "novo". O protótipo não muda nenhuma regra. Se uma regra parecer pedir mudança, ela
-  vai para as flags. Antes de mandar ao usuário, o gestor confere o protótipo contra o inventário.
+  for novo aparece marcado como "novo". O protótipo é montado com as peças reais (`npm run prototipo -- <nome>`, skill
+  `prototype`): o que existe vem de `src/ui`, o que é novo mora em `prototipos/<nome>/novas/` com o selo "peça nova", e
+  a montagem falha se houver peça desenhada à mão fora de lá. O protótipo não muda nenhuma regra. Se uma regra parecer
+  pedir mudança, ela vai para as flags. Antes de mandar ao usuário, o gestor confere o protótipo contra o inventário.
 - **O modelo pela faixa do trabalho** (decisão do usuário, 03/12/2026). Ao chamar o subagente, o gestor escolhe o
   modelo e diz a faixa no briefing:
   - **Básico, Haiku:** buscas e leituras, textos e rótulos, documentos, capturas e conferências simples.

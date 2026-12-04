@@ -1,0 +1,7 @@
+# Os protótipos são descartáveis (#446): no repositório ficam só a base e o exemplo. Cada assunto mora em
+# prototipos/<nome>/, fora do git, e o HTML montado (prototipo.html) também.
+/*
+!/.gitignore
+!/base/
+!/exemplo/
+prototipo.html

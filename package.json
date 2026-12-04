@@ -95,7 +95,9 @@
     "e2e:designer-do-card": "node tests/e2e/designer-do-card.e2e.cjs",
     "servidor": "PORT=8787 PERFIL_LOCAL=1 DESENVOLVIMENTO=1 node servidor/index.mjs",
     "start": "node servidor/index.mjs",
-    "corrigir-datas": "node --experimental-strip-types servidor/corrigir-datas.mjs"
+    "corrigir-datas": "node --experimental-strip-types servidor/corrigir-datas.mjs",
+    "prototipo": "node scripts/prototipo.mjs",
+    "e2e:prototipo": "node tests/e2e/prototipo-exemplo.e2e.cjs"
   },
   "dependencies": {
     "@docx-editor.dev/core": "2.35.0",
