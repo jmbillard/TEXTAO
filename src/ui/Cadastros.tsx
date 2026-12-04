@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from 'react';
 import { pode as poder } from '../dados/armazenamento';
+import type { AbaDaManutencao } from './manutencaoDosCadastros';
 import { SUAVE } from './cena';
 import { Icone } from './icones';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
@@ -13,13 +14,6 @@ import { ListaDePadeiros, PainelDosPadeiros, usePadeiros } from './Padeiros';
    escala, e as keys e os apelidos das pessoas (redatores, editores, o e-mail e os nomes novos da pauta) só no Teable.
    Aqui ficam as Duplicadas (quem tem a manutenção) e os Padeiros (quem cuida dos cadastros), até ganharem lugar. As
    peças das atrações moram em pecasDosCadastros.tsx. */
-
-export type AbaDaManutencao = 'duplicadas' | 'padeiros';
-
-/** Quem vê a tela: quem tem a manutenção (as Duplicadas) ou cuida dos cadastros (os Padeiros). */
-export const manutencaoDosCadastros = () => poder('manutencao') || poder('cadastros');
-/** A aba que abre pelo menu: as Duplicadas, para quem tem a manutenção; senão, os Padeiros. */
-export const abaDaManutencao = (): AbaDaManutencao => (poder('manutencao') ? 'duplicadas' : 'padeiros');
 
 interface Props {
   aba: AbaDaManutencao;

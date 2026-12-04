@@ -1,18 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Comparar } from './ui/Comparar';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Atalhos } from './ui/Atalhos';
-import { Cadastros, abaDaManutencao, manutencaoDosCadastros, type AbaDaManutencao } from './ui/Cadastros';
+import { abaDaManutencao, manutencaoDosCadastros, type AbaDaManutencao } from './ui/manutencaoDosCadastros';
 import type { AtracaoNova } from './ui/pecasDosCadastros';
-import { Filmes } from './ui/Filmes';
-import { Configuracao } from './ui/Configuracao';
 import { avisoDaConfiguracaoFechada, paginaDoEndereco, type IdDaPagina } from './modelo/paginasDaConfiguracao';
 import { Pauta } from './ui/Pauta';
-import { MontarPauta } from './ui/MontarPauta';
 import { enderecoDaPauta, entradaDaPauta, hashDaPauta } from './ui/pecasDaPauta';
 import { Producoes } from './ui/Producoes';
-import { ListaDasCampanhas, PaginaDaCampanha } from './ui/Campanhas';
 import { HASH_DAS_CAMPANHAS, campanhaDoHash, hashDaCampanha } from './modelo/campanhas';
-import { MeusRoteiros } from './ui/MeusRoteiros';
 import { CaminhosDoTopo, SeletorDeArea } from './ui/SeletorDeArea';
 import { LupaDoTopo, ProvedorDaBuscaDaTela } from './ui/BuscaDaTela';
 import { ehAreaDosRoteiros, type Area, type AreaDosRoteiros } from './modelo/areas';
@@ -31,17 +25,14 @@ import { Hoje } from './ui/Hoje';
 import { areaDoHoje, type DestinoDoPrecisa } from './modelo/hoje';
 import { chaveDeArte } from './modelo/diferencas';
 import { Biblioteca, Perfil } from './ui/Biblioteca';
-import { TelaEditor } from './ui/TelaEditor';
-import { TelaDeEscrita } from './ui/TelaDeEscrita';
 import { useDescarteDosRoteiros } from './ui/descartarRoteiro';
 import { CaixinhaDoDesfazer } from './ui/desfazer';
 import { CaixinhaDoApagar } from './ui/apagarDoCard';
 import { aplicarCursorNoMouse, DesenhosDeCursor, meuCursor } from './ui/cursores';
 import { corDe } from './dados/colaboracao';
-import { TourDaRevisao } from './tour/TourDaRevisao';
 import { TourDestaTela, useTourDasTelas } from './tour/useTourDasTelas';
 import { ProtecaoDaTela } from './ui/ProtecaoDaTela';
-import { Vitrine } from './ui/Vitrine';
+import { Cadastros, Comparar, Configuracao, EsperaDaTela, Filmes, ListaDasCampanhas, MeusRoteiros, MontarPauta, PaginaDaCampanha, TelaDeEscrita, TelaEditor, TourDaRevisao, Vitrine, useAdiantarNoOcio } from './ui/telasSobDemanda';
 import { hashDaVitrine, podeVerAVitrine, vitrineDoHash } from './modelo/vitrine';
 import { passoAtual, pular, recomecar, tourNaEntrada, type Tour } from './tour/passos';
 import { ehCelular } from './ui/util';
@@ -717,6 +708,9 @@ export function App() {
     };
   }, [receberArquivos]);
 
+  // #477: com a primeira tela de pé, as telas sob demanda mais abertas descem quando o navegador fica ocioso
+  useAdiantarNoOcio(pronto && !demo && !entrar && !espera);
+
   if (!pronto) return <div className="pagina" />;
   // a senha conferiu: recomeça do zero, já com a sessão (o mais simples e o que garante tudo lido como admin)
   if (demo) return <TelaDeEspera demo={demo} aoLiberar={() => location.reload()} />;
@@ -823,6 +817,8 @@ export function App() {
       <TourDestaTela.Provider value={abrirTourDaTela}>
       {/* #266: um dado inesperado derruba só a tela, não o app inteiro: a barra do topo e o aviso ficam no lugar */}
       <ProtecaoDaTela key={vistoNoSeletor?.id ?? 'eu'} chave={hashDaTela(tela)} topo={topoDaTela()}>
+      {/* #477: a tela sob demanda que ainda não chegou ocupa a página com a barra do topo no lugar, sem pular nada */}
+      <Suspense fallback={<EsperaDaTela topo={topoDaTela()} />}>
       {tela.t === 'hoje' && <Hoje topo={topoDoHoje()} volta={volta} irParaAFila={() => irParaArea('designer')} roteiros={roteirosDoHoje} montar={montarNoDia} irAoQuePrecisa={irAoQuePrecisa} />}
       {(tela.t === 'biblioteca' || tela.t === 'comparar') && <Biblioteca hoje={irParaOHoje} key={`${sessao}-${buscaNaFila?.n ?? 0}`} buscaInicial={buscaNaFila?.termo} aoFundo={tela.t === 'comparar'} novos={novos} falhas={falhas} chegou={chegou} lendo={lendo} tirarFalha={(nome) => setFalhas((f) => f.filter((x) => x.nome !== nome))} abrir={(id) => ir({ t: 'editor', id })} comparar={(id) => ir({ t: 'comparar', id })} abrirArquivo={abrirArquivo} receberArquivos={receberArquivos} criar={(claquete) => void colarComClaquete(claquete)} cadastros={(inicio) => (inicio ? ir({ t: 'configuracao', pagina: 'atracoes', atracaoNova: inicio }) : manutencaoDosCadastros() && ir({ t: 'cadastros', aba: abaDaManutencao() }))} filmes={() => ir({ t: 'filmes' })} configuracao={() => ir({ t: 'configuracao' })} correcoes={() => ir({ t: 'configuracao', pagina: 'grafia' })} pauta={() => ir({ t: 'pauta', ...entradaDaPauta() })} producoes={() => ir({ t: 'producoes' })} campanhas={() => ir({ t: 'campanhas' })} roteiros={() => ir({ t: 'roteiros' })} avisar={avisar} identidade={identidade} definirPerfil={definirPerfil} seletorDeArea={seletorDeArea} />}
       {tela.t === 'area' && (
@@ -868,8 +864,17 @@ export function App() {
         </div>
       )}
       {tela.t === 'editor' && <TelaEditor key={tela.id} topo={topoDaRevisao()} id={tela.id} voltar={() => voltarDaLeitura({ t: 'biblioteca' })} rotuloDoVoltar={origemNaTela ? rotuloDaLeitura : 'Fila'} abrir={(id) => ir({ t: 'editor', id })} comparar={(id) => ir({ t: 'comparar', id })} avisar={avisar} pessoa={pessoa} cadastrarAtracao={temCadastros() ? (claquete, nova) => ir({ t: 'configuracao', pagina: 'atracoes', atracaoNova: { claquete, ...nova } }) : undefined} buscarNaFila={buscarNaFila} abrirNaEscrita={levarAEscrita} />}
-      {tela.t === 'comparar' && <Comparar key={tela.id} id={tela.id} voltar={() => ir({ t: 'biblioteca' })} revisar={(id) => ir({ t: 'editor', id })} avisar={avisar} buscar={buscarNaFila} />}
-      {ondeEsta && tour && tour.fase !== 'fora' && <TourDaRevisao tour={tour} mudar={mudarTour} trazerExemplo={trazerExemplo} abrirExemplo={abrirExemplo} levarAoTrello={levarAoTrello} />}
+      {tela.t === 'comparar' && (
+        // o Comparar abre por cima da Fila, que fica no fundo enquanto ele chega
+        <Suspense fallback={null}>
+          <Comparar key={tela.id} id={tela.id} voltar={() => ir({ t: 'biblioteca' })} revisar={(id) => ir({ t: 'editor', id })} avisar={avisar} buscar={buscarNaFila} />
+        </Suspense>
+      )}
+      {ondeEsta && tour && tour.fase !== 'fora' && (
+        <Suspense fallback={null}>
+          <TourDaRevisao tour={tour} mudar={mudarTour} trazerExemplo={trazerExemplo} abrirExemplo={abrirExemplo} levarAoTrello={levarAoTrello} />
+        </Suspense>
+      )}
       {tourDaTela}
       {/* #434: o Hoje e a lista dos Roteiros têm o "?" para reabrir o tour da tela */}
       {tela.t === 'hoje' && <Atalhos tela="hoje" />}
@@ -883,6 +888,7 @@ export function App() {
       {tela.t === 'pauta' && <Pauta semana={tela.semana} dia={tela.dia} volta={volta ?? undefined} irPara={(e) => ir({ t: 'pauta', ...e })} voltar={() => ir({ t: 'biblioteca' })} montar={montarAPauta} topo={topoDaDesigner('pauta')} />}
       {tela.t === 'vitrine' && pronto && vitrineAberta && <Vitrine topo={topoComum()} peca={tela.peca} />}
       {tela.t === 'cadastros' && <Cadastros topo={topoComum()} aba={tela.aba} mudarAba={(aba) => ir({ t: 'cadastros', aba })} avisar={avisar} />}
+      </Suspense>
       </ProtecaoDaTela>
       </TourDestaTela.Provider>
 

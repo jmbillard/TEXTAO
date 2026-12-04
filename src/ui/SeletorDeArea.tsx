@@ -11,6 +11,7 @@ import { nomesDoTopo, type NomesDoTopo } from '../modelo/nomesDoTopo';
 import { Rabisco } from './pecas';
 import { Icone, type NomeIcone } from './icones';
 import { IconeDoSeletor } from './IconeDoSeletor';
+import { adiantarTela, telaDoCaminho } from './telasSobDemanda';
 import './areas.css';
 
 /** O ícone de um papel no seletor do "ver como" (#276), pelo que ele pode (nunca pelo nome: o papel novo ganha o
@@ -384,6 +385,10 @@ export function CaminhosDoTopo({ hoje, agenda, producoes, producoesEm = '#/desig
             aria-label={aviso ? textoDoAviso[0] : c.nome}
             aria-current={agora ? (dentro ? 'location' : 'page') : undefined}
             data-dica={aviso ? textoDoAviso[1] : c.nome}
+            // #477: a tela sob demanda começa a descer quando o mouse, o foco ou o dedo chegam ao caminho
+            onPointerEnter={() => adiantarTela(telaDoCaminho(c.id))}
+            onFocus={() => adiantarTela(telaDoCaminho(c.id))}
+            onTouchStart={() => adiantarTela(telaDoCaminho(c.id))}
             onClick={(e) => {
               e.preventDefault();
               // o aviso da conversa (#246) leva ao card com o painel aberto

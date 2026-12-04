@@ -1,0 +1,97 @@
+import { lazy, useEffect, type ComponentType, type ReactNode } from 'react';
+
+/* As telas carregadas sob demanda (#477). O pacote inicial leva a casca, o Hoje, a Fila, as Produções e a Pauta; as
+   outras telas vêm no módulo delas, na primeira vez que abrem. Este arquivo só guarda os `import()` (nada de import
+   estático das telas), para o pacote inicial não puxá-las de volta.
+
+   Para a troca de tela continuar instantânea, a tela é adiantada antes do clique: quando o navegador fica ocioso (as
+   telas que mais se abrem a partir das principais) e ao passar o mouse, focar ou tocar no caminho do topo. Adiantar é
+   só baixar o módulo: o `import()` guarda a promessa, e o `lazy` reaproveita o módulo já baixado sem esperar. */
+
+const modulos = {
+  configuracao: () => import('./Configuracao'),
+  vitrine: () => import('./Vitrine'),
+  montar: () => import('./MontarPauta'),
+  escrita: () => import('./TelaDeEscrita'),
+  revisao: () => import('./TelaEditor'),
+  campanhas: () => import('./Campanhas'),
+  cadastros: () => import('./Cadastros'),
+  comparar: () => import('./Comparar'),
+  filmes: () => import('./Filmes'),
+  roteiros: () => import('./MeusRoteiros'),
+  tour: () => import('../tour/TourDaRevisao'),
+};
+export type TelaSobDemanda = keyof typeof modulos;
+
+const pedidos = new Map<TelaSobDemanda, Promise<unknown>>();
+/** Baixa o módulo da tela, uma vez só; a falha (rede caiu) deixa tentar de novo no próximo pedido. */
+function baixar<T>(tela: TelaSobDemanda): Promise<T> {
+  let p = pedidos.get(tela) as Promise<T> | undefined;
+  if (!p) {
+    p = (modulos[tela] as () => Promise<T>)();
+    p.catch(() => pedidos.delete(tela));
+    pedidos.set(tela, p);
+  }
+  return p;
+}
+
+/** Uma tela de um módulo carregado sob demanda: o `lazy` do React, pelo nome da exportação. */
+function sobDemanda<M, K extends keyof M>(tela: TelaSobDemanda, nome: K) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return lazy(() => baixar<M>(tela).then((m) => ({ default: m[nome] as ComponentType<any> }))) as unknown as M[K];
+}
+
+export const Configuracao = sobDemanda<typeof import('./Configuracao'), 'Configuracao'>('configuracao', 'Configuracao');
+export const Vitrine = sobDemanda<typeof import('./Vitrine'), 'Vitrine'>('vitrine', 'Vitrine');
+export const MontarPauta = sobDemanda<typeof import('./MontarPauta'), 'MontarPauta'>('montar', 'MontarPauta');
+export const TelaDeEscrita = sobDemanda<typeof import('./TelaDeEscrita'), 'TelaDeEscrita'>('escrita', 'TelaDeEscrita');
+export const TelaEditor = sobDemanda<typeof import('./TelaEditor'), 'TelaEditor'>('revisao', 'TelaEditor');
+export const ListaDasCampanhas = sobDemanda<typeof import('./Campanhas'), 'ListaDasCampanhas'>('campanhas', 'ListaDasCampanhas');
+export const PaginaDaCampanha = sobDemanda<typeof import('./Campanhas'), 'PaginaDaCampanha'>('campanhas', 'PaginaDaCampanha');
+export const Cadastros = sobDemanda<typeof import('./Cadastros'), 'Cadastros'>('cadastros', 'Cadastros');
+export const Comparar = sobDemanda<typeof import('./Comparar'), 'Comparar'>('comparar', 'Comparar');
+export const Filmes = sobDemanda<typeof import('./Filmes'), 'Filmes'>('filmes', 'Filmes');
+export const MeusRoteiros = sobDemanda<typeof import('./MeusRoteiros'), 'MeusRoteiros'>('roteiros', 'MeusRoteiros');
+export const TourDaRevisao = sobDemanda<typeof import('../tour/TourDaRevisao'), 'TourDaRevisao'>('tour', 'TourDaRevisao');
+
+/** Adianta o módulo de uma tela (o mouse ou o dedo no caminho do topo, o navegador ocioso). Nunca falha alto. */
+export function adiantarTela(tela: TelaSobDemanda | undefined) {
+  if (tela) baixar(tela).catch(() => undefined);
+}
+
+/** O caminho do topo que leva a uma tela sob demanda (os outros, Hoje, Fila, Produções e Pauta, já estão no pacote). */
+const DO_CAMINHO: Record<string, TelaSobDemanda> = { roteiros: 'roteiros', campanhas: 'campanhas', filmes: 'filmes' };
+export const telaDoCaminho = (caminho: string): TelaSobDemanda | undefined => DO_CAMINHO[caminho];
+
+/** As que mais se abrem a partir das telas principais: a revisão (da Fila e do card), os Roteiros e a folha de escrita
+    (o Hoje do Redator), as Campanhas e os Filmes (caminhos do topo). Baixadas quando o navegador fica ocioso. */
+const NO_OCIO: TelaSobDemanda[] = ['revisao', 'roteiros', 'escrita', 'campanhas', 'filmes'];
+
+/** Adianta, uma por vez e só com o navegador ocioso, as telas mais abertas, depois que a primeira tela pintou. */
+export function useAdiantarNoOcio(ligado: boolean) {
+  useEffect(() => {
+    if (!ligado) return;
+    const temOcio = typeof window.requestIdleCallback === 'function';
+    const ocioso = (f: () => void) => (temOcio ? window.requestIdleCallback(f, { timeout: 4000 }) : window.setTimeout(f, 1500));
+    const parar = (n: number) => (temOcio ? window.cancelIdleCallback(n) : window.clearTimeout(n));
+    let vivo = true;
+    let pedido = 0;
+    const fila = [...NO_OCIO];
+    const proxima = () => {
+      const tela = fila.shift();
+      if (!vivo || !tela) return;
+      pedido = ocioso(() => void baixar(tela).catch(() => undefined).then(() => vivo && (pedido = ocioso(proxima))));
+    };
+    pedido = ocioso(proxima);
+    return () => {
+      vivo = false;
+      parar(pedido);
+    };
+  }, [ligado]);
+}
+
+/** O lugar da tela enquanto o módulo dela chega: a mesma página vazia que as telas já mostram enquanto leem (a altura
+    da tela inteira), com a barra do topo no lugar, para nada pular quando a tela aparece. */
+export function EsperaDaTela({ topo }: { topo?: ReactNode }) {
+  return <div className="pagina" aria-busy="true">{topo}</div>;
+}
