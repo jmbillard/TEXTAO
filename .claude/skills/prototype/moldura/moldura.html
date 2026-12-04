@@ -25,30 +25,28 @@ body {
 button, select { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--ciano); outline-offset: 2px; }
 
-/* ---------- barra do topo ---------- */
-.mb { position: sticky; top: 0; z-index: 10; background: rgb(18 22 25 / 94%); backdrop-filter: blur(6px); border-bottom: 1px solid var(--borda); padding: 8px 16px; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; }
-.mb-nome { display: flex; align-items: baseline; gap: 10px; min-width: 0; margin-right: auto; }
-.mb-selo { flex: none; font-weight: 700; font-size: 10.5px; letter-spacing: .14em; color: var(--fundo); background: var(--ciano); padding: 2px 6px; border-radius: 3px; }
-.mb-nome h1 { font: 600 14px var(--mono); margin: 0; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mb-nome small { color: var(--suave); white-space: nowrap; }
+/* ---------- barra do topo: fina e discreta (38px), numa linha só ---------- */
+:root { --barra: 38px; }
+.mb { position: sticky; top: 0; z-index: 10; height: var(--barra); background: rgb(18 22 25 / 96%); backdrop-filter: blur(6px); border-bottom: 1px solid var(--borda); padding: 0 12px; display: flex; align-items: center; gap: 12px; }
+.mb-nome { display: flex; align-items: baseline; gap: 8px; min-width: 0; margin-right: auto; }
+.mb-selo { flex: none; font-weight: 700; font-size: 9.5px; letter-spacing: .14em; color: var(--fundo); background: var(--ciano); padding: 1px 5px; border-radius: 3px; align-self: center; }
+.mb-nome h1 { font: 600 12.5px var(--mono); margin: 0; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mb-grupo { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.mb-rot { color: var(--suave); font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; flex: none; }
-.seg { display: inline-flex; border: 1px solid var(--borda2); border-radius: 6px; overflow: hidden; flex: none; }
-.seg button { border: 0; background: none; padding: 5px 9px; cursor: pointer; color: var(--suave); white-space: nowrap; }
+.seg { display: inline-flex; border: 1px solid var(--borda2); border-radius: 5px; overflow: hidden; flex: none; }
+.seg button { border: 0; background: none; padding: 3px 8px; cursor: pointer; color: var(--suave); white-space: nowrap; font-size: 11px; }
 .seg button + button { border-left: 1px solid var(--borda2); }
 .seg button:hover { color: var(--texto); background: var(--painel2); }
 .seg button[aria-pressed='true'] { background: var(--ciano); color: var(--fundo); font-weight: 700; }
-.chips { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
-.chips button { border: 1px solid var(--borda); background: var(--painel); border-radius: 5px; padding: 4px 8px; cursor: pointer; color: var(--texto); white-space: nowrap; }
+.chips { display: flex; gap: 4px; min-width: 0; }
+.chips button { border: 1px solid var(--borda); background: var(--painel); border-radius: 5px; padding: 2px 8px; cursor: pointer; color: var(--texto); white-space: nowrap; font-size: 11px; }
 .chips button:hover { border-color: var(--borda2); background: var(--painel2); }
 .chips button[aria-pressed='true'] { border-color: var(--ciano); background: var(--ciano-esc); color: var(--ciano); font-weight: 700; }
-.chips .n { color: var(--suave); margin-right: 5px; }
-.chips button[aria-pressed='true'] .n { color: var(--ciano); }
-.mb-atalhos { color: var(--suave); font-size: 10.5px; }
-.mb-alt-rot { color: var(--ciano); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 34ch; }
+.mb-alt-rot { color: var(--ciano); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 30ch; font-size: 11px; }
 #grupo-alt { flex: 0 1 auto; }
-@media (max-width: 1500px) { .mb-atalhos, .mb-nome small { display: none; } }
-.mb-atalhos kbd { font: inherit; color: var(--texto); border: 1px solid var(--borda2); border-bottom-width: 2px; border-radius: 3px; padding: 0 4px; }
+#extras { display: flex; align-items: center; gap: 12px; flex: none; }
+.mb-mais { display: none; flex: none; border: 1px solid var(--borda2); background: none; border-radius: 5px; padding: 2px 9px; cursor: pointer; color: var(--texto); font-size: 13px; line-height: 1.2; }
+.mb-mais[aria-expanded='true'] { background: var(--ciano); color: var(--fundo); }
+@media (max-width: 1100px) { .mb-alt-rot { display: none; } }
 
 /* ---------- bancada ---------- */
 .bancada { padding: 22px 16px 48px; display: grid; justify-content: center; align-items: start; gap: 14px 24px; }
@@ -75,28 +73,36 @@ button, select { font: inherit; color: inherit; }
 .ap[data-ap='computador'] .vidro { border-radius: 4px; }
 .vidro iframe { display: block; border: 0; transform-origin: 0 0; background: #fff; }
 
-/* celular: um aparelho por vez, barra em duas linhas */
+/* este aparelho: o protótipo ocupa a janela inteira, abaixo da barra: sem moldura, sem escala, sem grade */
+html.este, html.este body { height: 100%; overflow: hidden; }
+html.este body { background-image: none; background-color: var(--vidro); }
+html.este .bancada { padding: 0; display: block; }
+.ap[data-ap='este'] { position: fixed; top: var(--barra); left: 0; right: 0; bottom: 0; margin: 0; }
+.ap[data-ap='este'] .vidro { width: 100%; height: 100%; border-radius: 0; }
+.ap[data-ap='este'] iframe { width: 100%; height: 100%; transform: none; }
+
+/* celular: a barra cabe numa linha; tema e aparelho vão para o menu */
 @media (max-width: 760px) {
-  .mb { gap: 6px 8px; justify-content: space-between; }
-  .mb-nome { width: 100%; }
-  .mb-nome small, .mb-atalhos, .op-todos, .mb-rot { display: none; }
-  #grupo-alt { width: 100%; }
-  .mb-alt-rot { max-width: none; flex: 1; }
-  .seg button { padding: 5px 6px; font-size: 11px; }
-  .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .mb { gap: 8px; padding: 0 8px; }
+  .mb-selo, .op-todos { display: none; }
+  .mb-mais { display: inline-block; }
+  #extras { display: none; position: absolute; top: 100%; left: 0; right: 0; flex-direction: column; align-items: stretch; gap: 8px; padding: 10px 12px; background: var(--painel); border-bottom: 1px solid var(--borda2); box-shadow: 0 12px 24px rgb(0 0 0 / 40%); }
+  .mb.aberto #extras { display: flex; }
+  #extras .seg { display: flex; }
+  #extras .seg button { flex: 1; padding: 7px 4px; }
   .bancada { padding: 14px 16px 40px; }
 }
 </style>
 </head>
 <body>
-<header class="mb" role="toolbar" aria-label="Moldura do protótipo" title="Atalhos: [ ] alternativas · T tema · 0–3 aparelho · Esc os três">
-  <div class="mb-nome"><span class="mb-selo">PROTÓTIPO</span><h1 id="nome"></h1><small>clique no protótipo para navegar · dados fictícios</small></div>
-  <div class="mb-grupo" id="grupo-alt" role="group" aria-label="Alternativas" hidden><span class="mb-rot">Alternativas</span><div class="chips" id="alts"></div><span class="mb-alt-rot" id="alt-rot"></span></div>
-  <div class="mb-grupo" role="group" aria-label="Tema"><span class="mb-rot">Tema</span>
-    <span class="seg" id="seg-tema"><button data-tema="claro">claro</button><button data-tema="escuro">escuro</button><button data-tema="ambos">ambos</button></span></div>
-  <div class="mb-grupo" role="group" aria-label="Aparelho"><span class="mb-rot">Aparelho</span>
-    <span class="seg" id="seg-ap"><button data-foco="" class="op-todos">os três</button><button data-foco="celular">celular</button><button data-foco="tablet">tablet</button><button data-foco="computador">computador</button></span></div>
-  <span class="mb-atalhos"><kbd>[</kbd><kbd>]</kbd> alternativas · <kbd>T</kbd> tema · <kbd>0</kbd>–<kbd>3</kbd> aparelho · <kbd>Esc</kbd> os três</span>
+<header class="mb" id="barra" role="toolbar" aria-label="Moldura do protótipo" title="Atalhos: [ ] alternativas · T tema · 0 este aparelho · 1–3 celular, tablet, computador · 4 os três · Esc este aparelho">
+  <div class="mb-nome"><span class="mb-selo">PROTÓTIPO</span><h1 id="nome"></h1></div>
+  <div class="mb-grupo" id="grupo-alt" role="group" aria-label="Alternativas" hidden><div class="chips" id="alts"></div><span class="mb-alt-rot" id="alt-rot"></span></div>
+  <button class="mb-mais" id="mais" aria-expanded="false" aria-controls="extras" aria-label="Tema e aparelho" title="Tema e aparelho">⋯</button>
+  <div id="extras">
+    <div class="mb-grupo" role="group" aria-label="Tema"><span class="seg" id="seg-tema"><button data-tema="claro">claro</button><button data-tema="escuro">escuro</button><button data-tema="ambos">ambos</button></span></div>
+    <div class="mb-grupo" role="group" aria-label="Aparelho"><span class="seg" id="seg-ap"><button data-foco="este" title="Tela cheia, na largura real desta janela">este aparelho</button><button data-foco="celular">celular</button><button data-foco="tablet">tablet</button><button data-foco="computador">computador</button><button data-foco="todos" class="op-todos">os três</button></span></div>
+  </div>
 </header>
 <main class="bancada" id="bancada"></main>
 <script>
@@ -114,20 +120,42 @@ const TELAS = MANIFESTO.telas, CENAS = MANIFESTO.cenas || [], ALTS = MANIFESTO.a
 // uma tela pode levar um parâmetro depois da barra ("roteiro/r3"): vale a parte antes da barra
 const telaValida = (t) => typeof t === 'string' && TELAS.some((x) => x.id === t.split('/')[0]);
 const estreita = matchMedia('(max-width: 760px)');
-const M = { tela: TELAS[0].id, cena: null, alt: ALTS[0] ? ALTS[0].id : null, tema: 'claro', foco: '', captura: false };
+const ESTE = { id: 'este', rot: 'Este aparelho' };
+// foco: 'este' (padrão: tela cheia, sem moldura), 'todos' (os três com moldura) ou o id de um aparelho
+const FOCOS = ['este', 'todos', 'celular', 'tablet', 'computador'];
+const M = { tela: TELAS[0].id, cena: null, alt: ALTS[0] ? ALTS[0].id : null, tema: 'claro', foco: 'este', captura: false };
+let temaUnico = 'claro'; // o último tema de um só (o "este aparelho" não tem "ambos")
 
 /* Num contexto restrito (iframe com sandbox, srcdoc, origem opaca, file:// no WebKit) history, storage e o acesso
    entre janelas podem lançar SecurityError. Toda chamada a eles passa por aqui: se lançar, o estado fica em memória. */
 function seguro(fn, alt) { try { return fn(); } catch (e) { return alt; } }
 let hashVivo = true; // vira false na primeira vez que o replaceState for recusado; daí em diante o hash não é mais tocado
+/* A escolha de aparelho e de tema também fica lembrada no navegador (só um conforto: o endereço manda). */
+const CHAVE = 'moldura-prototipo';
+function lembrar() { seguro(() => localStorage.setItem(CHAVE, JSON.stringify({ foco: M.foco, tema: M.tema }))); }
+function lembrado() { return seguro(() => JSON.parse(localStorage.getItem(CHAVE) || '{}'), {}) || {}; }
+let primeiraLeitura = true;
 function lerHash() {
   const h = new URLSearchParams(seguro(() => location.hash.slice(1), ''));
+  if (primeiraLeitura) {
+    primeiraLeitura = false;
+    const l = lembrado();
+    if (FOCOS.includes(l.foco)) M.foco = l.foco;
+    if (['claro', 'escuro', 'ambos'].includes(l.tema)) M.tema = l.tema;
+  }
   const cena = CENAS.find((c) => c.id === h.get('cena') || c.id === h.get('tela'));
   if (cena) { M.cena = cena.id; M.tela = cena.tela; }
   else { M.cena = null; if (telaValida(h.get('tela'))) M.tela = h.get('tela'); }
   if (h.get('alt') && ALTS.some((a) => a.id === h.get('alt'))) M.alt = h.get('alt');
   if (['claro', 'escuro', 'ambos'].includes(h.get('tema'))) M.tema = h.get('tema');
-  if (h.has('foco')) M.foco = APS.some((a) => a.id === h.get('foco')) ? h.get('foco') : '';
+  if (h.has('foco')) {
+    const f = h.get('foco');
+    M.foco = FOCOS.includes(f) ? f : f === '' ? 'todos' : 'este'; // foco= vazio era "os três" nos links antigos
+  }
+  if (M.foco === 'este' && M.tema === 'ambos') { // "ambos" é a visão com moldura; um link com foco=este e sem tema ganha o claro
+    if (h.has('foco') && !h.has('tema')) M.tema = 'claro'; else M.foco = 'todos';
+  }
+  if (M.tema !== 'ambos') temaUnico = M.tema;
   M.captura = h.get('captura') === '1';
   return h;
 }
@@ -135,8 +163,9 @@ function gravarHash() {
   const h = new URLSearchParams({ tela: M.tela, tema: M.tema });
   if (M.cena) h.set('cena', M.cena);
   if (M.alt) h.set('alt', M.alt);
-  if (M.foco) h.set('foco', M.foco);
+  h.set('foco', M.foco);
   if (M.captura) h.set('captura', '1');
+  lembrar();
   if (hashVivo) hashVivo = seguro(() => (history.replaceState(null, '', '#' + h.toString()), true), false);
   if (!hashVivo) document.documentElement.classList.add('sem-hash');
 }
@@ -164,18 +193,27 @@ function iniciar() {
     else if (d.focarAp) mudar({ foco: d.focarAp });
   });
   document.addEventListener('keydown', teclas);
+  const mais = document.getElementById('mais');
+  const menu = (abrir) => { document.getElementById('barra').classList.toggle('aberto', abrir); mais.setAttribute('aria-expanded', String(abrir)); };
+  mais.addEventListener('click', (e) => { e.stopPropagation(); menu(mais.getAttribute('aria-expanded') !== 'true'); });
+  document.addEventListener('click', (e) => { if (!e.target.closest('#extras') || e.target.closest('#extras button')) menu(false); });
   addEventListener('message', recado);
   addEventListener('resize', desenhar);
   estreita.addEventListener('change', desenhar);
   addEventListener('hashchange', () => { lerHash(); desenhar(); enviar(null, M.cena ? { cena: M.cena } : null); });
   // sem hash (contexto restrito), o ↗ abriria a página errada: some
   if (!seguro(() => /^(file|https?):$/.test(location.protocol), false)) document.documentElement.classList.add('sem-hash');
+  gravarHash(); // o modo (e o resto do estado) já vai para o endereço, para dar para mandar o link
   desenhar();
 }
 
 function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]); }
 function passoAlt(n) { if (!ALTS.length) return; const i = ALTS.findIndex((a) => a.id === M.alt); mudar({ alt: ALTS[(i + n + ALTS.length) % ALTS.length].id }); }
 function mudar(o) {
+  // "ambos" só existe na visão com moldura; voltar para "este aparelho" volta a um tema só
+  if (o.tema === 'ambos' && !('foco' in o) && M.foco === 'este') o = Object.assign({ foco: 'todos' }, o);
+  if (o.foco === 'este' && !('tema' in o) && M.tema === 'ambos') o = Object.assign({ tema: temaUnico }, o);
+  if (o.tema && o.tema !== 'ambos') temaUnico = o.tema;
   const conteudo = 'alt' in o && o.alt !== M.alt;
   Object.assign(M, o);
   gravarHash();
@@ -187,8 +225,8 @@ function teclas(e) {
   const k = e.key;
   if (k === ']' || k === '[') return passoAlt(k === ']' ? 1 : -1);
   if (k === 't' || k === 'T') { const o = ['claro', 'escuro', 'ambos']; return mudar({ tema: o[(o.indexOf(M.tema) + 1) % 3] }); }
-  if (k >= '0' && k <= '3') return mudar({ foco: k === '0' ? '' : APS[+k - 1].id });
-  if (k === 'Escape') return mudar({ foco: '' });
+  if (k >= '0' && k <= '4') return mudar({ foco: k === '0' ? 'este' : k === '4' ? 'todos' : APS[+k - 1].id });
+  if (k === 'Escape') return mudar({ foco: 'este' });
 }
 
 /* ---------- molduras dos aparelhos ---------- */
@@ -199,6 +237,16 @@ function figura(ap, tema) {
   const f = document.createElement('figure');
   f.className = 'ap';
   f.dataset.ap = ap.id;
+  if (ap.id === 'este') {
+    // tela cheia: um iframe do tamanho da janela (isola o CSS; os @media do app respondem à largura real)
+    f.innerHTML = `<div class="vidro"><iframe title="Protótipo, tema ${tema}" loading="eager"></iframe></div>`;
+    const ifr = f.querySelector('iframe');
+    ifr.srcdoc = conteudoCom({ tela: M.tela, cena: M.cena, alt: M.alt, tema, aparelho: estreita.matches ? 'celular' : 'computador', captura: M.captura, quem: k });
+    ifr.addEventListener('load', () => focarConteudo(ifr));
+    document.getElementById('bancada').appendChild(f);
+    figs[k] = { f, ifr, ap, tema };
+    return figs[k];
+  }
   f.innerHTML = `<figcaption><button class="focar" data-focar-ap="${ap.id}" title="Ver em tamanho real">${ap.rot}</button><span>${ap.w} × ${ap.h}</span><span class="esc"></span></figcaption>
     <div class="casco" data-focar-ap="${ap.id}" title="Clique para ver em tamanho real"><div class="vidro"><iframe title="${ap.rot}, tema ${tema}" loading="eager"></iframe></div></div>`;
   const ifr = f.querySelector('iframe');
@@ -211,6 +259,9 @@ function figura(ap, tema) {
   figs[k] = { f, ifr, ap, tema };
   return figs[k];
 }
+/* O foco do teclado vai para o conteúdo (colar, atalhos e setas funcionam como no app). */
+let ultimaFocada = null;
+function focarConteudo(ifr) { seguro(() => { if (ifr.offsetParent) ifr.contentWindow.focus(); }); }
 function faixa(tema) {
   const id = 'faixa-' + tema;
   let el = document.getElementById(id);
@@ -225,8 +276,21 @@ function faixa(tema) {
 }
 function desenhar() {
   const cel = estreita.matches;
-  if (cel && !M.foco) M.foco = 'celular';
-  const aps = M.foco ? APS.filter((a) => a.id === M.foco) : APS;
+  if (cel && M.foco === 'todos') M.foco = 'celular';
+  const este = M.foco === 'este';
+  if (!este) ultimaFocada = null;
+  document.documentElement.classList.toggle('este', este);
+  if (este) {
+    for (const k in figs) figs[k].f.style.display = 'none';
+    ['claro', 'escuro'].forEach((t) => (faixa(t).style.display = 'none'));
+    const g = figura(ESTE, M.tema);
+    g.f.style.display = '';
+    if (g !== ultimaFocada) { ultimaFocada = g; focarConteudo(g.ifr); }
+    rotular();
+    return;
+  }
+  const solo = M.foco !== 'todos';
+  const aps = solo ? APS.filter((a) => a.id === M.foco) : APS;
   const temas = M.tema === 'ambos' ? ['claro', 'escuro'] : [M.tema];
   const banc = document.getElementById('bancada');
   const W = banc.clientWidth - 32; // 16px de cada lado
@@ -242,14 +306,14 @@ function desenhar() {
   let linha = 1;
   temas.forEach((tema) => {
     const fx = faixa(tema);
-    fx.style.display = temas.length > 1 || M.foco ? '' : 'none';
+    fx.style.display = temas.length > 1 || solo ? '' : 'none';
     if (fx.style.display === '') fx.style.gridRow = String(linha++);
     aps.forEach((ap, c) => {
       const g = figura(ap, tema);
       g.f.style.display = '';
       g.f.style.gridRow = String(linha);
       g.f.style.gridColumn = String(c + 1);
-      g.f.classList.toggle('focado', !!M.foco);
+      g.f.classList.toggle('focado', solo);
       const vid = g.f.querySelector('.vidro');
       vid.style.width = Math.round(ap.w * s) + 'px';
       g.f.style.width = Math.round(ap.w * s) + casco(ap) + 'px';
@@ -260,6 +324,9 @@ function desenhar() {
     });
     linha++;
   });
+  rotular();
+}
+function rotular() {
   document.querySelectorAll('[data-alt]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.alt === M.alt));
   const altAtual = ALTS.find((a) => a.id === M.alt);
   document.getElementById('alt-rot').textContent = altAtual ? altAtual.rotulo : '';
@@ -273,6 +340,8 @@ function enviar(exceto, extra) { for (const k in figs) if (figs[k].ifr.contentWi
 function recado(e) {
   const d = e.data || {};
   if (d.molduraPronta) { for (const k in figs) if (figs[k].ifr.contentWindow === e.source) enviarPara(figs[k].ifr); }
+  // com o foco no conteúdo (o padrão), os atalhos da barra chegam por aqui
+  if (d.molduraTecla) teclas({ key: d.molduraTecla, target: document.body });
   if (d.molduraIr) {
     const o = { cena: null };
     if (telaValida(d.molduraIr.tela)) o.tela = d.molduraIr.tela;

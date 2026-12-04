@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Capturas de um protótipo montado na moldura: cada tela × alternativa × aparelho × tema, em tamanho real
-// (o conteúdo sozinho, no modo #cru), e, com --moldura, a própria moldura (os três, ambos, foco, num celular).
+// (o conteúdo sozinho, no modo #cru), e, com --moldura, a própria moldura: o modo padrão "este aparelho" (tela cheia, em
+// 390×844 e em 1440×900) e a visão com moldura (os três, ambos, um aparelho, num celular).
 // Usa o Playwright já instalado (require('playwright')); nunca rode `playwright install`.
 //
 // Uso: node .claude/skills/prototype/moldura/capturar.cjs <montado.html> <pasta> [opções]
@@ -95,12 +96,15 @@ const url = (hash) => 'file://' + arquivo + '#' + new URLSearchParams(hash).toSt
     const base = { tela: tm.tela, captura: '1' };
     if (tm.cena) base.cena = tm.cena;
     if (alts[0]) base.alt = alts[0].id;
+    // o modo padrão ("este aparelho", tela cheia) e a visão com moldura (os três, ambos, um aparelho)
     const fotos = [
-      ['computador-os-tres', 1440, 1000, { tema: 'claro' }, false],
-      ['computador-ambos', 1440, 1000, { tema: 'ambos' }, true],
+      ['este-celular-390x844', 390, 844, { tema: 'claro', foco: 'este' }, false],
+      ['este-computador-1440x900', 1440, 900, { tema: 'claro', foco: 'este' }, false],
+      ['computador-os-tres', 1440, 1000, { tema: 'claro', foco: 'todos' }, false],
+      ['computador-ambos', 1440, 1000, { tema: 'ambos', foco: 'todos' }, true],
       ['computador-foco-celular', 1440, 1000, { tema: 'claro', foco: 'celular' }, false],
       ['computador-foco-computador', 1440, 1000, { tema: 'escuro', foco: 'computador' }, false],
-      ['celular-390', 390, 844, { tema: 'claro' }, false],
+      ['celular-390', 390, 844, { tema: 'claro', foco: 'celular' }, false],
       ['celular-390-ambos', 390, 844, { tema: 'ambos', foco: 'tablet' }, true],
     ];
     fs.mkdirSync(path.join(pasta, 'moldura'), { recursive: true });

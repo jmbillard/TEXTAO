@@ -1,6 +1,6 @@
 # Protótipo de UI
 
-Gere **várias variações de UI radicalmente diferentes**, **montadas com as peças reais do app** (as de `src/ui`; o que não existe entra como **peça nova**, marcada), num único arquivo HTML apresentado na **moldura** ([`moldura/`](moldura/)): um protótipo que é **o app rodando** (o usuário clica nele como no app, e ele se comporta como o app), uma barra fixa no topo com as alternativas, o tema e o aparelho, os três aparelhos (celular, tablet, computador) lado a lado e o tema claro, escuro ou os dois. O usuário alterna entre as variantes, escolhe uma (ou rouba pedaços de cada) e depois joga o resto fora.
+Gere **várias variações de UI radicalmente diferentes**, **montadas com as peças reais do app** (as de `src/ui`; o que não existe entra como **peça nova**, marcada), num único arquivo HTML apresentado na **moldura** ([`moldura/`](moldura/)): um protótipo que é **o app rodando** (o usuário clica nele como no app, e ele se comporta como o app), uma barra fina fixa no topo com as alternativas, o tema e o aparelho. Ao abrir, o protótipo ocupa a janela inteira, no aparelho que está rodando ("este aparelho"); escolhendo celular, tablet, computador ou "os três" (ou o tema "ambos"), aparecem os aparelhos com moldura, em escala e lado a lado. O usuário alterna entre as variantes, escolhe uma (ou rouba pedaços de cada) e depois joga o resto fora.
 
 Se a pergunta for sobre lógica/estado, e não sobre a aparência de algo, este é o ramo errado. Use [LOGIC.md](LOGIC.md).
 
@@ -16,7 +16,10 @@ Se a pergunta for sobre lógica/estado, e não sobre a aparência de algo, este 
 - **Montado com as peças reais do app (#446).** O protótipo é React, com os componentes de `src/ui` e os dados fictícios da Vitrine (`src/ui/vitrine/dadosFicticios.ts`). Antes de desenhar, ache a peça na Vitrine (`#/vitrine`) e no catálogo `docs/componentes.md`. Nada de redesenhar peça a partir de captura.
 - **A peça que não existe é peça nova, marcada.** Ela mora em `prototipos/<nome>/novas/`, e todo export de lá passa por `pecaNova('Nome', Componente)` (`prototipos/base/PecaNova.tsx`): na tela, ela leva o contorno tracejado e o selo "peça nova · Nome", sempre à vista. Por dentro, a peça nova reaproveita as peças reais; o CSS dela fica em `novas/`, com classes `pr-` e só tokens.
 - **A checagem garante a regra.** O `npm run prototipo` roda antes o `scripts/checar-prototipo.mjs`, que falha quando um arquivo fora de `novas/` importa de fora de `src/ui` (o `import type` pode vir de `src`), traz CSS, `style`, `<svg>` ou `className` com classe que não existe no CSS do app, ou quando um export de `novas/` não passa por `pecaNova`.
-- **Sempre na moldura.** O conteúdo não tem barra, faixa nem botão de tema próprios: a barra do topo da moldura é o único seletor (alternativas, tema, aparelho). Os três aparelhos (celular 390, tablet 820, computador 1440 px, cada um num iframe da largura real) e o claro e o escuro (`data-theme`, aplicado pela moldura).
+- **Sempre na moldura.** O conteúdo não tem barra, faixa nem botão de tema próprios: a barra do topo da moldura é o único seletor (alternativas, tema, aparelho). O claro e o escuro (`data-theme`, aplicado pela moldura). A moldura tem dois modos:
+  - **"este aparelho"** (o padrão): sem moldura de aparelho, sem escala e sem grade. O conteúdo roda num iframe do tamanho da janela, abaixo da barra (38 px), na largura real: no celular é app de celular, no computador é app de computador, e girar ou redimensionar faz o layout responder de verdade. O foco do teclado vai para o conteúdo (digitar, colar, arrastar e baixar funcionam como no app) e `[` `]` `T` chegam à barra mesmo assim. No celular a barra cabe numa linha: título, alternativas e um menu (⋯) com tema e aparelho.
+  - **Com moldura** ("celular", "tablet", "computador", "os três" ou o tema "ambos"): celular 390, tablet 820, computador 1440 px, cada um num iframe da largura real, em escala e lado a lado.
+  - A escolha vai para o endereço (`foco=este|celular|tablet|computador|todos`, mais `tema` e `alt`) e fica lembrada no navegador; o endereço manda.
 - **Encoste no app.** O cabeçalho de verdade, os vizinhos de verdade, a densidade de verdade. Uma tela solta no vácuo faz toda variante parecer boa.
 - **Dados fictícios.** Nomes, e-mails `@exemplo.com`, claquetes e listas inventados. Nada copiado do Trello, do Teable ou do n8n.
 - **Um app rodando, não uma sequência de telas.** **Tela** é uma rota do app (passa por `ir('card/c2')` e os três aparelhos vão juntos); todo o resto (menu aberto, aba, filtro, campo digitado) é estado local do componente (`useState`) e nunca passa por `ir`. Na dúvida: se o app mudaria o endereço, é tela. O estado sem caminho natural ("com erro", "fora do ar") vira uma **alternativa**.
@@ -55,7 +58,7 @@ Antes de capturar, percorra o protótipo clicando, a partir da tela inicial, e c
 node .claude/skills/prototype/moldura/capturar.cjs <pasta>/prototipo.html <pasta>/capturas --moldura
 ```
 
-O script usa o Playwright já instalado (`require('playwright')`; nunca `playwright install`) e grava `<aparelho>/<nn>-<tela ou cena>[-<alt>]-<tema>.png` para cada tela e cena × alternativa × aparelho × tema, em tamanho real e `deviceScaleFactor` 2, mais a própria moldura em `moldura/` (os três aparelhos, "ambos", um aparelho focado, a moldura num celular). `--telas=`, `--alts=` e `--so-moldura` encurtam a volta enquanto você itera.
+O script usa o Playwright já instalado (`require('playwright')`; nunca `playwright install`) e grava `<aparelho>/<nn>-<tela ou cena>[-<alt>]-<tema>.png` para cada tela e cena × alternativa × aparelho × tema, em tamanho real e `deviceScaleFactor` 2, mais a própria moldura em `moldura/`: o modo "este aparelho" em 390×844 e em 1440×900, e a visão com moldura (os três aparelhos, "ambos", um aparelho, a moldura num celular). `--telas=`, `--alts=` e `--so-moldura` encurtam a volta enquanto você itera.
 
 A conferência termina quando:
 
@@ -64,7 +67,7 @@ A conferência termina quando:
 
 ### 5. Entregue
 
-Mande o caminho absoluto do HTML montado e as capturas da moldura, e diga quais peças são novas. Para apontar um estado, use o hash: `prototipo.html#tela=redator&cena=de-quem&tema=ambos&foco=celular`. O usuário navega clicando no protótipo. Na moldura: `[` `]` trocam a alternativa, `T` o tema, `0`–`3` o aparelho e `Esc` volta aos três; o `↗` de cada aparelho abre só o conteúdo em outra aba. Num visualizador restrito (sandbox, `srcdoc`) o hash não é atualizado e o `↗` some; o resto funciona em memória. O retorno interessante costuma ser **"quero o cabeçalho da B com a barra lateral da C"**, que é o design que ele de fato quer.
+Mande o caminho absoluto do HTML montado e as capturas da moldura, e diga quais peças são novas. Para apontar um estado, use o hash: `prototipo.html#tela=redator&cena=de-quem&tema=escuro&foco=celular` (sem `foco`, abre em "este aparelho"; `foco=todos` abre os três). O usuário navega clicando no protótipo. Na moldura: `[` `]` trocam a alternativa, `T` o tema, `0` este aparelho, `1`–`3` celular, tablet e computador, `4` os três e `Esc` volta a este aparelho; o `↗` de cada aparelho (só na visão com moldura) abre só o conteúdo em outra aba. Num visualizador restrito (sandbox, `srcdoc`) o hash e a memória do navegador não são usados e o `↗` some; o resto funciona em memória. O retorno interessante costuma ser **"quero o cabeçalho da B com a barra lateral da C"**, que é o design que ele de fato quer.
 
 ### 6. Registre a resposta
 
