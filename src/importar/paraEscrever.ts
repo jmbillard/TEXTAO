@@ -6,6 +6,7 @@ import { interpretar, montarDoc, type Importacao } from './interpretar';
 import { lerArquivo } from './index';
 import { converterLayout } from '../editor/extensoes';
 import { metaDeFora } from '../modelo/escrito';
+import { claquetePadrao } from '../modelo/vocabularios';
 import { artesDoTexto, comOsTiposGuardados } from '../modelo/trecho';
 import type { Meta, NoJSON } from '../modelo/tipos';
 import type { TextoOriginal } from '../dados/armazenamento';
@@ -29,13 +30,30 @@ export interface ComecoDeFora {
   nArtes: number;
 }
 
+/**
+ * O nome do arquivo escrito como claquete (#461, verbetes Claquete e Versões da chamada): as palavras coladas se
+ * separam ("CoracaoPrologo11" → "Coracao Prologo 11"), o prólogo solto vira o complemento entre parênteses, a data
+ * ganha a barra e os parênteses ficam sem espaço em volta: "NovelaPrologo11_4" → "Novela(Prologo)11/4". O nome do
+ * arquivo nunca dá o código das versões: o "(PRO)" vem da pauta, não daqui.
+ */
+export function tituloDoArquivo(arquivo: string): string {
+  const nome = arquivo
+    .replace(/\.[^.]+$/, '')
+    .replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2')
+    .replace(/(\p{L}{3,})(\d)/gu, '$1 $2')
+    .replace(/[_\s]+/g, ' ')
+    .trim();
+  const comComplemento = /\(/.test(nome) ? nome : nome.replace(/(?<=\S\s)(pr[oó]logo)(?=\s|$)/iu, '($1)');
+  return claquetePadrao(comComplemento);
+}
+
 /** O título do roteiro aberto de fora: a atração e o título que a leitura achou ("Encontro · Chamada de 27/10"); sem
-    a atração, o nome que o redator deu ao arquivo ("Desafio Brasa 14 11"); sem arquivo (o colado), o título lido. */
+    a atração, o nome que o redator deu ao arquivo, escrito como claquete ("Desafio Brasa 14/11"); sem arquivo (o
+    colado), o título lido. */
 export function tituloDaImportacao(imp: Importacao): string {
   const programa = imp.meta.programa?.trim();
   if (programa) return [programa, imp.meta.titulo?.trim()].filter(Boolean).join(' · ');
-  const doArquivo = imp.bruto.arquivo.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim();
-  return doArquivo || imp.meta.titulo?.trim() || '';
+  return tituloDoArquivo(imp.bruto.arquivo) || imp.meta.titulo?.trim() || '';
 }
 
 /** O começo da folha a partir do que a fila leu. */

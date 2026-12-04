@@ -5,6 +5,7 @@ import { acharPrograma, LOCUTORES, redatoresDoCadastro, semAcento, lerOArquivo }
 import { comoAsPracasAparecem, normalizarPraca, pracasRegistradas, reconhecerPraca } from '../modelo/pracas';
 import { autorEhRedator } from '../modelo/redator';
 import { enderecosNoTexto } from '../modelo/marcaDaArte';
+import { ehLinhaDeProducao } from '../modelo/trecho';
 
 /* Interpretação do arquivo: do "o que estava escrito" para "o que isso significa".
    Tudo o que é certo é resolvido sozinho e listado em `entendido`;
@@ -102,7 +103,7 @@ const pareceNome = (v: string) => v.length <= 40 && v.split(/\s+/).length <= 6 &
 const RE_SELO = /^(?:INSERIR\s+)?(?:COM\s+)?SELO(?:\s+DE)?\s*:?\s*(.+)$/i;
 const RE_FECHAR = new RegExp(String.raw`^\(?\s*FECHAR\s+(?:COM|C\/)\s*(\d{1,3})\s*${ASPAS}*\s*(NO\s+M[AÁ]X\w*)?\.?\s*\)?$`, 'i');
 const RE_MAX = new RegExp(String.raw`^\(?\s*M[AÁ]X\w*\.?\s*(\d{1,3})\s*${ASPAS}*\s*\)?$`, 'i');
-const RE_DUR = new RegExp(String.raw`^[\s(/]*(?:ESTIMADA\s+|(?:TEMPO|DURA[CÇ][AÃ]O)(?:\s+ESTIMAD[OA])?\s*:?\s*)?(?:\d{1,3}\s*\/\s*)?(\d{1,3})\s*${ASPAS}{1,2}[\s)/]*$`, 'i');
+const RE_DUR = new RegExp(String.raw`^[\s(/*]*(?:ESTIMADA\s+|(?:TEMPO|DURA[CÇ][AÃ]O)(?:\s+ESTIMAD[OA])?\s*:?\s*)?(?:\d{1,3}\s*\/\s*)?(\d{1,3})\s*${ASPAS}{1,2}[\s)/]*$`, 'i');
 const RE_MIN_SEG = new RegExp(String.raw`\b(\d)\s*[’'′]\s*(\d{2})\s*${ASPAS}{1,2}`);
 /** "REDATOR:", "Redatora:", "Redação:", "REDAÇÃO -", "Redação/Texto:". */
 const RE_REDATOR = /^(?:REDATOR[A]?|REDA[CÇ][AÃ]O(?:\s*\/\s*TEXTO)?|TEXTO\s*\/\s*REDA[CÇ][AÃ]O)\s*(?::|\s[-–]\s?)\s*(.+)$/i;
@@ -413,7 +414,8 @@ export function interpretar(bruto: DocBruto, opcoes: OpcoesImportacao = {}): Imp
 
   const ehCabecalhoColuna = (par: Par): string | null => {
     const s = semAcento(textoDoPar(par)).trim();
-    return ['ilustracao', 'audio', 'instrucoes', 'texto'].includes(s) ? s : null;
+    // "ILUSTRA" é a ilustração encurtada (#461)
+    return ['ilustracao', 'ilustra', 'audio', 'instrucoes', 'texto'].includes(s) ? (s === 'ilustra' ? 'ilustracao' : s) : null;
   };
 
   const linhaDasColunas = itens.findIndex((it) => [...it.e, ...it.d].some((p) => ehCabecalhoColuna(p)));
@@ -673,6 +675,13 @@ export function interpretar(bruto: DocBruto, opcoes: OpcoesImportacao = {}): Imp
         });
         anotar(inf.nota);
       }
+    }
+
+    // #461: a linha de produção inteira (o contato, o material na rede, as avulsas com o ponto) é da produção, nunca
+    // locução; o que já tem etiqueta, arte ou pergunta fica como está
+    if (ehLinhaDeProducao(textoI(out)) && out.some((t) => t.t.trim() && !t.etq && !t.arte && t.legado === undefined)) {
+      out = out.map((t) => (t.etq || t.arte || t.legado !== undefined ? t : { ...t, etq: 'producao' as const }));
+      anotar('Contato da produção e material na rede (caminho, arquivos, avulsas) → produção');
     }
 
     // negrito só faz sentido nas falas das sonoras; no resto, o padrão é texto limpo

@@ -45,8 +45,31 @@ const ehTrilha = (texto: string) => RE_TRILHA.test(texto) || RE_TRILHA_DOIS_PONT
 /** A locação marcada à mão: "LOCAÇÃO: cozinha", "Cenário: quintal". */
 const RE_LOCACAO = /^\s*(?:loca[cç][aã]o|cen[aá]rio)\s*:/iu;
 
+/** O cabeçalho das colunas sozinho no trecho ("ILUSTRA", "ÁUDIO", "TEXTO"): não é locução nem nada (#461). */
+const RE_CABECALHO_DAS_COLUNAS = /^\s*(?:ILUSTRA(?:[CÇ][AÃ]O)?|[AÁ]UDIO|V[IÍ]DEO|TEXTO|INSTRU[CÇ][OÕ]ES)\s*$/iu;
+
+/** O rótulo que abre uma linha de produção (#461): o contato ("PRODUÇÃO:"), o material ("MATERIAL DISPONÍVEL…",
+    "CAMINHO:", "ARQUIVOS:") e a duração da chamada ("**tempo: 30”"). */
+const RE_ROTULO_DE_PRODUCAO = /^[\s*]*(?:(?:produ[cç][aã]o|contato|caminho|arquivos?|material(?:\s+dispon[ií]vel)?)\b[^:\n]{0,40}:|material\s+dispon[ií]vel\b|(?:tempo|dura[cç][aã]o)\s*:\s*\d)/iu;
+
+/**
+ * A linha de produção (#461): o contato da produção, o material na rede (o caminho, os arquivos, as avulsas com o
+ * ponto) e a duração. Vai para a produção, nunca é locução, mesmo em caixa alta. Também a linha que é só fichas (o
+ * caminho, o nome do arquivo, "Av1 no Tc: 01.08"). A sonora ("(Cap.77/bl03) 13.35 Fulana: …") não é: ela tem a fala.
+ */
+export function ehLinhaDeProducao(texto: string): boolean {
+  if (RE_ROTULO_DE_PRODUCAO.test(texto)) return true;
+  const fichas = fichasDoTexto(texto);
+  if (!fichas.length || fichas.some((f) => f.tipo === 'timecode' && !RE_TC_AVULSA_INTEIRO.test(f.texto))) return false;
+  let resto = texto;
+  for (const f of [...fichas].reverse()) resto = resto.slice(0, f.ini) + resto.slice(f.fim);
+  return !/[\p{L}\p{N}]/u.test(resto);
+}
+
 /** O tipo que o texto sugere: nunca é confirmado, quem confirma é a pessoa. */
 export function palpiteDoTipo(texto: string): TipoDoTrecho {
+  if (RE_CABECALHO_DAS_COLUNAS.test(texto)) return 'texto';
+  if (ehLinhaDeProducao(texto)) return 'producao';
   if (ehTrilha(texto)) return 'trilha';
   if (RE_LOCACAO.test(texto)) return 'locacao';
   if (ehLocucao(texto)) return 'locucao';
@@ -198,10 +221,29 @@ const RE_TIMECODE = /(?<![\d:;.])\d{2}:\d{2}(?:[:;]\d{2}){0,2}(?![\d:;]|\.\d)/g;
 /** "aos 1'20''": minutos e segundos depois de um "aos" (sem ele, 1'20'' é a duração da chamada). A ficha é só o tempo. */
 const RE_AOS = /(?<![\p{L}\p{N}])aos\s+(\d{1,2}['’]\d{1,2}(?:''|’’|"|”))/giu;
 
+/** O ponto no material com dois dígitos e ponto ou dois-pontos ("01.08", "13.35"): só vale com o contexto em volta. */
+const TC_COM_PONTO = String.raw`\d{1,2}[.:]\d{2}(?:[.:]\d{2}){0,2}(?![\d:]|\.\d)`;
+/** "Av1 no Tc: 01.08" (a avulsa e o ponto nela) ou só "TC: 01.08" (#461). A ficha é a avulsa com o ponto. */
+const RE_TC_AVULSA = new RegExp(String.raw`(?:\bAv\.?\s*\d+\s+(?:no\s+)?)?\bTC\s*:?\s*${TC_COM_PONTO}`, 'giu');
+const RE_TC_AVULSA_INTEIRO = new RegExp(String.raw`^(?:\bAv\.?\s*\d+\s+(?:no\s+)?)?\bTC\s*:?\s*${TC_COM_PONTO}$`, 'iu');
+/** "(Cap.77/bl03) 13.35": a origem entre parênteses (o capítulo, o bloco, o PGM, o episódio) e o ponto (#461). */
+const RE_TC_COM_ORIGEM = new RegExp(String.raw`\((?=[^()]*\b(?:cap|bl|bloco|pgm|ep)\.?\s*\d)[^()\n]{2,60}\)\s*${TC_COM_PONTO}`, 'giu');
+
 /** O caminho na rede: \\servidor\pasta, /Volumes/…, smb:// ou afp://, até o espaço. */
 const RE_CAMINHO = /\\\\[\p{L}\p{N}_.$-]+\\\S*|(?:smb|afp):\/\/\S+|\/Volumes\/\S+/giu;
+/** O caminho da Mídia Central (o MC), com as pastas separadas por " / " e espaço nos nomes: "Projects / Main / … /
+    CAP_077", até o fim da linha (#461). */
+const RE_CAMINHO_DO_MC = /\bProjects(?:[ \t]*\/[ \t]*[^/\n]*[^/\s])+/gu;
+const EXTENSOES = ['mov', 'mxf', 'wav', 'mp4', 'aif', 'aiff'];
 /** O nome de um arquivo de vídeo ou de som, solto no texto. */
-const RE_ARQUIVO = /(?<![\p{L}\p{N}_.\\/-])[\p{L}\p{N}_-][\p{L}\p{N}_.-]*\.(?:mov|mxf|wav|mp4|aif|aiff)(?![\p{L}\p{N}])/giu;
+const RE_ARQUIVO = new RegExp(String.raw`(?<![\p{L}\p{N}_.\\/-])[\p{L}\p{N}_-][\p{L}\p{N}_.-]*\.(?:${EXTENSOES.join('|')})(?![\p{L}\p{N}])`, 'giu');
+/** O nome com espaço antes do sublinhado, como o MC grava ("NOVELA FICTICIA_NF077161_v2.mxf", #461: o programa, o
+    código e a versão, com dois sublinhados): em caixa alta antes do sublinhado e no começo da linha ou depois de
+    dois-pontos. Fora disso, o espaço separa as palavras ("USE O ARQUIVO CENA_12.MOV" é só "CENA_12.MOV"). */
+const RE_ARQUIVO_COM_ESPACO = new RegExp(
+  String.raw`(?<=(?:^|[\n:])[ \t•*-]*)\p{Lu}[\p{Lu}\p{N}-]*(?: \p{Lu}[\p{Lu}\p{N}-]*)+_[\p{L}\p{N}.-]+_[\p{L}\p{N}_.-]*\.(?:${EXTENSOES.map((e) => [...e].map((c) => `[${c}${c.toUpperCase()}]`).join('')).join('|')})(?![\p{L}\p{N}])`,
+  'gu',
+);
 /** A pontuação da frase colada no fim do caminho não é dele. */
 const RE_PONTUACAO_NO_FIM = /[.,;:!?)\]}"'”’]+$/u;
 
@@ -216,7 +258,11 @@ const achar = (texto: string, re: RegExp, tipo: FichaNoTexto['tipo'], grupo = 0)
 export function fichasDoTexto(texto: string): FichaNoTexto[] {
   const candidatas = [
     ...achar(texto, RE_CAMINHO, 'arquivo'),
+    ...achar(texto, RE_CAMINHO_DO_MC, 'arquivo'),
+    ...achar(texto, RE_ARQUIVO_COM_ESPACO, 'arquivo'),
     ...achar(texto, RE_ARQUIVO, 'arquivo'),
+    ...achar(texto, RE_TC_COM_ORIGEM, 'timecode'),
+    ...achar(texto, RE_TC_AVULSA, 'timecode'),
     ...achar(texto, RE_TIMECODE, 'timecode'),
     ...achar(texto, RE_AOS, 'timecode', 1),
   ];
@@ -354,7 +400,7 @@ export function barraNoTexto(antesDoCursor: string): string | null {
 }
 
 /** O nome do arquivo, sem as pastas: é o que a ficha mostra (o caminho inteiro abre no clique). */
-export const nomeDoArquivo = (caminho: string) => caminho.split(/[\\/]/).filter(Boolean).pop() ?? caminho;
+export const nomeDoArquivo = (caminho: string) => caminho.split(/\s*[\\/]\s*/).filter(Boolean).pop() ?? caminho;
 
 const contarPalavras = (s: string) => (s.match(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu) ?? []).length;
 /** O texto sem as fichas: o timecode e o caminho não são palavras. */

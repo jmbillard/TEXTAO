@@ -28,6 +28,10 @@ confirma) e o seletor de data. O nome continua como está ("5 6" fora da janela 
 "5 e 6/12") é o período de 5/12 a 6/12, e "5, 6 E 7/12" vai do primeiro ao último dia. O período vale se qualquer parte
 dele cruza a janela, e não só pelo começo (#346: com hoje em 1/12, "20_11 a 20_12" vale). Ele aparece como período na Fila, na revisão e no card, e com "até 20/9" junto do dia na
 agenda e na pauta; para ordenar e cruzar com a pauta e as Produções, vale o começo.
+O roteiro aberto de fora sem atração reconhecida tem como título o nome do arquivo escrito como claquete (#461): as
+palavras coladas se separam, o prólogo solto vira o complemento e a data ganha a barra (`CoracaoPrologo11_4.docx` →
+"Coracao(Prologo)11/4"); o "(PRO)" das versões vem da pauta, nunca do nome. A claquete que a Fila tira do mesmo nome
+continua como era.
 _Evitar_: título, nome do roteiro
 
 **Estrutura da claquete** (decisão do usuário, 03/12/2026):
@@ -167,7 +171,8 @@ _Evitar_: lugar, cena
 **Tipo do trecho**:
 O que cada trecho (parágrafo) do Roteiro é: locução, sonora, trilha, para o locutor, arte, edição, produção, locação,
 recado para a arte (o tipo `comentario`) ou texto (sem tipo). Fica guardado no trecho, com o **palpite** pelo texto (caixa alta é locução, "Nome, de
-onde:" é sonora, "TRILHA/BG" é trilha) marcado como não confirmado, com "?", até a pessoa confirmar ou trocar. O
+onde:" é sonora, "TRILHA/BG" é trilha; o **contato da produção**, o **caminho do MC**, os arquivos, as **avulsas** e a
+**duração da chamada** são produção, e o cabeçalho das colunas sozinho, "ILUSTRA" ou "TEXTO", fica sem tipo, #461) marcado como não confirmado, com "?", até a pessoa confirmar ou trocar. O
 Roteiro que chega de fora não guarda tipo: vale a arte ou a etiqueta que cobre o trecho inteiro e, sem elas, o palpite.
 Nas colunas, cada tipo tem a sua: vídeo (arte, edição, produção, recado), áudio (locução, sonora, trilha, para o
 locutor, texto) e a locação na linha inteira.
@@ -206,6 +211,43 @@ houver, o de saída e a observação (`BL 01 - 00:08:23:18 - 00:08:29:20`, `BL 0
 "BL 01", hífen ou travessão, com ou sem a saída. No roteiro aberto para ler (#228), os blocos viram a lista da lateral,
 na ordem do texto, cada timecode com o copiar e o clique que leva à linha. Não é a tabela das sonoras da revisão.
 _Evitar_: corte, take, minutagem
+
+**Ficha do texto** (timecode e arquivo na rede):
+O timecode ou o arquivo na rede que o texto do Roteiro vira sozinho, na folha de escrita e no roteiro que chega de fora
+(só aparência: o texto fica como foi escrito; o clique abre o balão com o copiar). **Timecode**: `00:12:41:08`,
+`00:12`, "aos 1'20''"; com ponto só quando o contexto diz que é o ponto no material (#461): a **avulsa** com o ponto
+(`Av1 no Tc: 01.08`, também só `TC: 01.08`) e a origem entre parênteses com o ponto (`(Cap.77/bl03) 13.35`: o
+capítulo, o bloco e o ponto; o nome e os dois-pontos depois são a sonora de quem fala). O número com ponto solto (preço,
+versão, hora) não é timecode, nem a **duração da chamada**. **Arquivo**: o caminho (`\\servidor\pasta`, `/Volumes/…`,
+`smb://`), o **caminho do MC** e o nome do arquivo de vídeo ou de som (.mov, .mxf, .wav, .mp4, .aif); a ficha mostra
+o nome, sem as pastas. O nome que o MC grava, com espaço antes do sublinhado (`NOVELA FICTICIA_NF077161_v2.mxf`: o
+programa, o código e a versão), é um nome só quando está em caixa alta e começa a linha ou vem depois dos dois-pontos;
+no meio da frase, o espaço separa as palavras.
+_Evitar_: chip, link
+
+**Avulsa** (no roteiro de novela):
+Um dos arquivos do material que o roteiro lista, numerado (`Av1`, `Av2`), com o ponto onde a cena está
+(`Av1 no Tc: 01.08`). Vira a ficha de timecode e o trecho é de produção (#461).
+_Evitar_: arquivo solto
+
+**Caminho do MC** (o material na rede):
+Onde o material da chamada está na Mídia Central: "MATERIAL DISPONÍVEL NO MC, CAMINHO:" e, embaixo (ou depois dos
+dois-pontos), as pastas separadas por " / ", com espaço nos nomes (`Projects / Main / PROMOCOES / … / CAP_077`). O
+caminho, de `Projects` até o fim da linha, vira a ficha de arquivo; o rótulo, o caminho, os "Arquivos:" e as avulsas são
+trechos de produção, nunca locução, mesmo em caixa alta (#461).
+_Evitar_: link, pasta
+
+**Contato da produção**:
+A linha `PRODUÇÃO: nome / telefone / e-mail` do roteiro: quem da produção responde pelo material. É um trecho de
+produção (o tipo que já existe; não ganhou tipo próprio), nunca locução, mesmo em caixa alta. Onde ele aparece no card
+fica para o protótipo #459 (decidido no #461).
+_Evitar_: produtor, locução
+
+**Duração da chamada**:
+O tempo que a chamada tem de durar, no cabeçalho do Roteiro (`duracaoAlvoSeg`): "FECHAR COM 30''", "MÁX 30''",
+"TEMPO: 30''", também com asteriscos na frente (`**tempo: 30”`, #461). No roteiro que chega de fora, a linha sai do
+texto e vai para o cabeçalho; escrita na folha, é um trecho de produção, nunca locução. Não é timecode.
+_Evitar_: minutagem, tempo de leitura (o tempo de leitura é a estimativa pelo texto)
 
 **Voltar** (do roteiro aberto):
 O voltar do roteiro aberto para ler leva para de onde a pessoa veio (a Pauta no mesmo dia, na mesma visão e na mesma

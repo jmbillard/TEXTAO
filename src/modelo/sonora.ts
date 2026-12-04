@@ -133,7 +133,7 @@ export function analisarSonoras(texto: string, ctx?: ContextoSonora | null): Son
       base = { origem: origemDe(m[1]), origemOriginal: m[0].replace(/\s*[–—-]\s*$/, ''), bloco: parseInt(m[2], 10), timecodeOriginal: m[3], timecodeSaida: null };
       prefixo = m[0].length;
     } else if ((m = tentar(RE_B))) {
-      const bl = /BLOCO\s*(\d+)/i.exec(m[1]);
+      const bl = /\bBL(?:OCO)?\.?\s*(\d+)/i.exec(m[1]);
       base = { origem: origemDe(m[1]), origemOriginal: m[1].trim(), bloco: bl ? parseInt(bl[1], 10) : null, timecodeOriginal: m[2], timecodeSaida: null };
       prefixo = m[0].length;
     } else if ((m = tentar(RE_C))) {
