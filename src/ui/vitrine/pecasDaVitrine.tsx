@@ -54,6 +54,7 @@ import {
   CartaoDeAviso,
   Conta,
   ConviteCompacto,
+  BotaoColarDoWord,
   ConviteDeArrastar,
   DivisoriaRecolhivel,
   EscolhaDeNome,
@@ -566,7 +567,7 @@ export const VITRINE: Record<string, NaVitrine> = {
     variacoes: [v('a caixinha', () => <CaixinhaNoLugar />, { largo: true })],
   },
   ConviteDeArrastar: { grupo: 'avisos', variacoes: [v('o convite', () => <ConviteDeArrastar frases={['Solte os roteiros aqui']} extra={<span className="suave">.docx, .rtf ou .pdf</span>} />, { largo: true, inerte: true })] },
-  ConviteCompacto: { grupo: 'avisos', variacoes: [v('compacto', () => <ConviteCompacto titulo="Anexar arquivos" rotulo="Anexos" escolher={nada} />, { largo: true, inerte: true })] },
+  ConviteCompacto: { grupo: 'avisos', variacoes: [v('compacto', () => <ConviteCompacto titulo="Chegou roteiro novo?" rotulo="Mandar roteiros" escolher={nada} extra={<BotaoColarDoWord colar={nada} colando={false} />} />, { largo: true, inerte: true })] },
   CartaoDeExcecao: {
     grupo: 'configuracao',
     variacoes: [
