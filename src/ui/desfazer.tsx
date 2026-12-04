@@ -27,7 +27,8 @@ export interface Desfazivel {
 }
 
 /** A caixinha do desfazer; `caixinha` nula fecha (com a descida). */
-export function CaixinhaDoDesfazer({ caixinha, className = '' }: { caixinha: Desfazivel | null; className?: string }) {
+/** @param onde onde ela se monta (o corpo da página, por padrão; nulo, ainda sem lugar, não desenha); a Vitrine a põe dentro do palco da peça */
+export function CaixinhaDoDesfazer({ caixinha, className = '', onde }: { caixinha: Desfazivel | null; className?: string; onde?: Element | null }) {
   // a última aberta continua à vista enquanto desce
   const ultima = useRef<{ c: Desfazivel; className: string } | null>(null);
   if (caixinha) ultima.current = { c: caixinha, className };
@@ -50,7 +51,7 @@ export function CaixinhaDoDesfazer({ caixinha, className = '' }: { caixinha: Des
     return () => clearTimeout(t);
   }, [id, ocupado, prazo]);
   const mostrada = ultima.current;
-  if (!mostrada || typeof document === 'undefined') return null;
+  if (!mostrada || typeof document === 'undefined' || onde === null) return null;
   const { c } = mostrada;
   return createPortal(
     <div key={c.id} className={`desfazer${saindo ? ' saindo' : ''} ${mostrada.className}`.trim()} role="status" inert={saindo || undefined}>
@@ -64,7 +65,7 @@ export function CaixinhaDoDesfazer({ caixinha, className = '' }: { caixinha: Des
       {/* o trilho do tempo: recomeça quando o prazo recomeça (depois de um desfazer que não deu) */}
       <i key={String(c.ocupado)} className={`desfazer-trilho${c.ocupado ? ' parado' : ''}`} style={{ animationDuration: `${c.prazo ?? PRAZO_DO_DESFAZER}ms` }} aria-hidden="true" />
     </div>,
-    document.body,
+    onde ?? document.body,
   );
 }
 

@@ -1,0 +1,121 @@
+// Ponta a ponta da fidelidade da Vitrine (#445), rodado à parte do vitest: `npm run e2e:vitrine-fiel`.
+//
+// A Vitrine (`#/vitrine`, só do administrador) tem de mostrar cada peça como o app mostra: o mesmo CSS, as mesmas
+// cores. O rabisco e a etiqueta dos novos moram em CSS que depende do lugar onde a peça fica (`.abas-cad`,
+// `.espera-frase`); se a vitrine esquece o lugar, o traço sai preto e grosso. Confere, no claro e no escuro, no
+// computador e no celular:
+// (a) a aba escolhida (`AbaComRabisco`) tem a cor `--ultra` e o rabisco dela, o traço fino de 2,2 px na mesma cor;
+// (b) o rabisco da `FraseAMao` é fino e na cor `--ultra`;
+// (c) a etiqueta dos novos e a "mudou" têm o fundo `--tinta` e a letra `--papel`, como na regra do app;
+// (d) nenhum elemento de nenhuma peça passa da caixa do cartão (nada vaza) e a página não rola para o lado;
+// (e) a caixinha do desfazer fica dentro da caixa da variação, à vista (não metade fora da tela).
+//
+// Nomes e e-mails fictícios. Precisa do Playwright com o Chromium: NODE_PATH=$(npm root -g) npm run e2e:vitrine-fiel
+const assert = require('node:assert/strict');
+const { montar, abrir, CHEFE } = require('./temas.cjs');
+
+let chromium;
+try {
+  ({ chromium } = require('playwright'));
+} catch {
+  console.error('Playwright não encontrado. Com ele instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:vitrine-fiel');
+  process.exit(2);
+}
+
+/** Lê as cores computadas e as caixas das peças que importam. */
+const medir = (p) =>
+  p.evaluate(() => {
+    const raiz = getComputedStyle(document.documentElement);
+    const tok = (n) => {
+      const t = document.createElement('i');
+      t.style.color = `var(${n})`;
+      document.body.append(t);
+      const c = getComputedStyle(t).color;
+      t.remove();
+      return c;
+    };
+    const cor = (e, k) => (e ? getComputedStyle(e)[k] : null);
+    const aba = document.querySelector('#peca-AbaComRabisco .abas-cad button[aria-selected="true"]');
+    const tracoAba = aba?.querySelector('.sub path');
+    const frase = document.querySelector('#peca-criarPalco .frase .risco path');
+    const novo = document.querySelector('#peca-EtiquetaDeNovo .cu-conversa-novos');
+    const mudou = document.querySelector('#peca-EtiquetaMudou .cu-conversa-novos');
+    const caixa = document.querySelector('#peca-CaixinhaDoDesfazer .desfazer');
+    const palco = caixa?.closest('.vitrine-palco');
+    const cx = caixa?.getBoundingClientRect();
+    const pc = palco?.getBoundingClientRect();
+    const vazam = [];
+    for (const peca of document.querySelectorAll('.vitrine-peca')) {
+      const pr = peca.getBoundingClientRect();
+      for (const e of peca.querySelectorAll('*')) {
+        if (e.closest('svg') && e.tagName !== 'svg') continue;
+        const cs = getComputedStyle(e);
+        if (cs.display === 'none' || cs.position === 'fixed') continue;
+        const b = e.getBoundingClientRect();
+        if (!b.width || !b.height) continue;
+        if (b.right > pr.right + 1 || b.left < pr.left - 1) {
+          vazam.push(`${peca.id} <${e.tagName.toLowerCase()}.${String(e.className).slice(0, 30)}>`);
+          break;
+        }
+      }
+    }
+    return {
+      ultra: tok('--ultra'),
+      tinta: tok('--tinta'),
+      papel: tok('--papel'),
+      abaCor: cor(aba, 'color'),
+      abaTraco: cor(tracoAba, 'stroke'),
+      abaLargura: cor(tracoAba, 'strokeWidth'),
+      fraseTraco: cor(frase, 'stroke'),
+      fraseLargura: cor(frase, 'strokeWidth'),
+      novoFundo: cor(novo, 'backgroundColor'),
+      novoLetra: cor(novo, 'color'),
+      mudouFundo: cor(mudou, 'backgroundColor'),
+      caixaDentro: !!cx && !!pc && cx.left >= pc.left - 1 && cx.right <= pc.right + 1 && cx.top >= pc.top - 1 && cx.bottom <= pc.bottom + 1,
+      vazam,
+      rolaLado: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      raiz: raiz.getPropertyValue('--ultra').trim(),
+    };
+  });
+
+(async () => {
+  const s = await montar();
+  const b = await chromium.launch();
+  let falhou = false;
+  try {
+    for (const modo of ['claro', 'escuro']) {
+      for (const celular of [false, true]) {
+        const { ctx, p, erros } = await abrir(b, s, CHEFE, '#/vitrine', { modo, celular });
+        await p.locator('.vitrine-cabeca').waitFor({ timeout: 30000 });
+        await p.addStyleTag({ content: '*,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;transition:none!important}' });
+        await p.waitForTimeout(800);
+        // abre o "ler tudo" de todas, para o texto inteiro entrar na conferência
+        await p.evaluate(() => document.querySelectorAll('.vitrine-ler-tudo').forEach((x) => x.click()));
+        const m = await medir(p);
+        const onde = `${modo}, ${celular ? 'celular' : 'computador'}`;
+        assert.ok(m.abaCor, `a aba escolhida existe (${onde})`);
+        assert.equal(m.abaCor, m.ultra, `a aba escolhida na cor --ultra (${onde})`);
+        assert.equal(m.abaTraco, m.ultra, `o rabisco da aba na cor --ultra (${onde})`);
+        assert.equal(parseFloat(m.abaLargura), 2.2, `o rabisco da aba fino (${onde})`);
+        assert.equal(m.fraseTraco, m.ultra, `o risco da FraseAMao na cor --ultra (${onde})`);
+        assert.equal(parseFloat(m.fraseLargura), 2.2, `o risco da FraseAMao fino (${onde})`);
+        assert.equal(m.novoFundo, m.tinta, `a etiqueta dos novos em tinta cheia (${onde})`);
+        assert.equal(m.novoLetra, m.papel, `a letra da etiqueta dos novos (${onde})`);
+        assert.equal(m.mudouFundo, m.novoFundo, `a "mudou" é a mesma etiqueta (${onde})`);
+        assert.ok(m.caixaDentro, `a caixinha do desfazer dentro da caixa da variação (${onde})`);
+        assert.deepEqual(m.vazam, [], `nada passa da caixa do cartão (${onde})`);
+        assert.equal(m.rolaLado, false, `a página não rola para o lado (${onde})`);
+        assert.deepEqual(erros, [], `sem erro na página (${onde})`);
+        await ctx.close();
+      }
+    }
+    console.log('e2e vitrine fiel: ok');
+  } catch (e) {
+    falhou = true;
+    console.error(e);
+  } finally {
+    await b.close();
+    await s.descer();
+  }
+  process.exit(falhou ? 1 : 0);
+})();
