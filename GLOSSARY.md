@@ -5,6 +5,13 @@ mandar cada um para produção no Trello, com o registro no banco (Teable, base 
 
 ## Roteiro e revisão
 
+**Classificação indicativa**:
+O selo da faixa etária da obra, no padrão estabelecido por lei (o quadrado na cor da faixa com a letra e a idade, ex.: "A12"
+no amarelo). O editor marca o selo na edição (por exemplo, "na 1ª cena"). Ele deveria vir no texto do roteiro, mas nem
+sempre vem: quem escreve reaproveita a edição que já tem o arquivo e não indica (04/12/2026). O PROMeiro mostra o selo só
+dentro do roteiro.
+_Evitar_: selo (sozinho), etiqueta
+
 **Claquete**:
 O identificador de um roteiro que pede arte: o nome da atração (ou a key dela) e, quase sempre, a data (`Chef(Fut)3/11`).
 Ganhar claquete própria é o que faz de algo uma atração. Do nome do arquivo que entra na Fila, o PROMeiro tira só a
@@ -247,6 +254,8 @@ _Evitar_: revisão, histórico de versões (o que o editor guarda a cada mudanç
 
 **Arte**:
 Um trecho sublinhado do roteiro que vira uma peça a produzir (cartão, rodapé, lettering…), com um ou mais tipos.
+O sublinhado é a regra principal para dizer o que é arte (decisão do usuário, 04/12/2026), em qualquer roteiro: escrito
+no PROMeiro ou chegado de fora (PDF, Word ou RTF, na Fila), até existir o sistema de metadados.
 O trecho sublinhado de novo é a mesma arte quando o texto bate sem caixa, acento e pontuação ("AO VIVO!" e "Ao vivo";
 "AOVIVO" é outra): a lista, as contas e o checklist levam cada arte uma vez, na ordem da primeira aparição.
 O endereço é uma coisa só (#343): a marca que toca um endereço (site, @ ou e-mail) pega o endereço inteiro, e as marcas
