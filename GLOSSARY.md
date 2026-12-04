@@ -29,8 +29,8 @@ confirma) e o seletor de data. O nome continua como está ("5 6" fora da janela 
 dele cruza a janela, e não só pelo começo (#346: com hoje em 1/12, "20_11 a 20_12" vale). Ele aparece como período na Fila, na revisão e no card, e com "até 20/9" junto do dia na
 agenda e na pauta; para ordenar e cruzar com a pauta e as Produções, vale o começo.
 O roteiro aberto de fora sem atração reconhecida tem como título o nome do arquivo escrito como claquete (#461): as
-palavras coladas se separam, o prólogo solto vira o complemento e a data ganha a barra (`CoracaoPrologo11_4.docx` →
-"Coracao(Prologo)11/4"); o "(PRO)" das versões vem da pauta, nunca do nome. A claquete que a Fila tira do mesmo nome
+palavras coladas se separam, o prólogo solto vira o complemento e a data ganha a barra (`NovelaPrologo11_4.docx` →
+"Novela(Prologo)11/4"); o "(PRO)" das versões vem da pauta, nunca do nome. A claquete que a Fila tira do mesmo nome
 continua como era.
 _Evitar_: título, nome do roteiro
 

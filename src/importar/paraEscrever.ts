@@ -32,7 +32,7 @@ export interface ComecoDeFora {
 
 /**
  * O nome do arquivo escrito como claquete (#461, verbetes Claquete e Versões da chamada): as palavras coladas se
- * separam ("CoracaoPrologo11" → "Coracao Prologo 11"), o prólogo solto vira o complemento entre parênteses, a data
+ * separam ("NovelaPrologo11" → "Novela Prologo 11"), o prólogo solto vira o complemento entre parênteses, a data
  * ganha a barra e os parênteses ficam sem espaço em volta: "NovelaPrologo11_4" → "Novela(Prologo)11/4". O nome do
  * arquivo nunca dá o código das versões: o "(PRO)" vem da pauta, não daqui.
  */
