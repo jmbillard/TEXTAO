@@ -304,6 +304,15 @@ na revisão e no editor) só mostram o que não é o início, depois do nome e d
 nunca "A V1", e não de novo se o nome já diz. Não são as **versões da chamada** (o código "(AH)" no fim do nome).
 _Evitar_: revisão, histórico de versões (o que o editor guarda a cada mudança)
 
+**Texto do roteiro** (no card):
+O roteiro lido dentro do card aberto (e a barra dele, recolhida): o texto da revisão, as artes marcadas, a versão, quem
+mudou, o quê e quando. Decidido em 04/12/2026: o roteiro é sempre embutido; os cards não mostram o arquivo de roteiro
+(#472). Nenhum card (o aberto do design, o da edição, a Pauta, as fichas da claquete e a linha do tempo do card) mostra
+o nome de um .docx, .rtf ou .pdf nem "do arquivo": a versão do texto diz só quem fez e o quê ("Lia enviou o texto"). É
+só a exibição: o motivo e o original continuam guardados, e a revisão segue mostrando o original (o "Original" e o
+"Baixar o original"), porque ela não é card. Os arquivos do **material** (.mxf, caminhos) não são roteiro e ficam.
+_Evitar_: "do arquivo X.docx" no card
+
 **Arte**:
 Um trecho sublinhado do roteiro que vira uma peça a produzir (cartão, rodapé, lettering…), com um ou mais tipos.
 O sublinhado é a regra principal para dizer o que é arte (decisão do usuário, 04/12/2026), em qualquer roteiro: escrito

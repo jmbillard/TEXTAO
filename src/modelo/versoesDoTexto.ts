@@ -32,20 +32,50 @@ const DO_MOTIVO: Record<string, string> = {
 };
 
 /** A frase da versão na linha do tempo: "Lia editou o texto"; sem o nome, "Editou o texto". */
-export function fraseDaVersao(v: VersaoGuardada): string {
-  const { quem, acao } = quemEAcaoDaVersao(v);
+export function fraseDaVersao(v: VersaoGuardada, semArquivo = false): string {
+  const { quem, acao } = quemEAcaoDaVersao(v, semArquivo);
   return quem ? `${quem} ${acao}` : acao;
 }
 
-/** A ação da versão pelo motivo guardado, sem quem fez ("editou o texto"); o motivo livre (o restaurar) vai como está. */
-export function acaoDoMotivo(motivoGuardado: string, doEscrito = false): string {
+/**
+ * #472 (decisão do usuário, 04/12/2026): o roteiro é sempre embutido no card, então o card não mostra o arquivo de
+ * roteiro. Tira de um texto livre o "do arquivo Brasa.docx", o "(Brasa_v2.pdf)" e qualquer nome terminado em .docx, .rtf
+ * ou .pdf. Só a exibição: o motivo continua guardado como veio.
+ */
+export function semOArquivoDoRoteiro(texto: string): string {
+  return texto
+    .replace(/\(\s*(?:(?:o|um)\s+)?(?:do\s+)?arquivo\b[^)]*\)/gi, '')
+    .replace(/\b(?:do\s+)?arquivo\s+[^\s,;()]*\.(?:docx|rtf|pdf)\b/gi, '')
+    .replace(/\bdo\s+arquivo\b/gi, '')
+    .replace(/[^\s,;()]*\.(?:docx|rtf|pdf)\b/gi, '')
+    .replace(/\(\s*[,;:·-]*\s*\)/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/\s+([,;:)])/g, '$1')
+    .replace(/\s+(?:e|ou|com|de|do|em)\s*$/i, '')
+    .replace(/^\s*(?:e|ou|com)\s+/i, '')
+    .replace(/[\s,;:·-]+$/, '')
+    .trim();
+}
+
+/**
+ * A ação da versão pelo motivo guardado, sem quem fez ("editou o texto"); o motivo livre (o restaurar) vai como está.
+ * @param semArquivo #472: nos cards, sem a referência ao arquivo de roteiro
+ */
+export function acaoDoMotivo(motivoGuardado: string, doEscrito = false, semArquivo = false): string {
   const motivo = motivoGuardado.trim();
-  return motivo === 'criação' && doEscrito ? 'criou o texto' : DO_MOTIVO[motivo] ?? (/^enviado:\s*/.test(motivo) ? `enviou o texto (${motivo.replace(/^enviado:\s*/, '')})` : motivo || 'guardou o texto');
+  if (motivo === 'criação' && doEscrito) return 'criou o texto';
+  if (DO_MOTIVO[motivo]) return DO_MOTIVO[motivo];
+  if (/^enviado:\s*/.test(motivo)) {
+    const nota = motivo.replace(/^enviado:\s*/, '');
+    const dita = semArquivo ? semOArquivoDoRoteiro(nota) : nota;
+    return dita ? `enviou o texto (${dita})` : 'enviou o texto';
+  }
+  return (semArquivo ? semOArquivoDoRoteiro(motivo) : motivo) || 'guardou o texto';
 }
 
 /** Quem guardou a versão e a ação, à parte (#403: a bolinha e o nome à esquerda na linha do tempo). */
-export function quemEAcaoDaVersao(v: VersaoGuardada): { quem: string | null; acao: string } {
-  const acao = acaoDoMotivo(v.motivo, v.doEscrito);
+export function quemEAcaoDaVersao(v: VersaoGuardada, semArquivo = false): { quem: string | null; acao: string } {
+  const acao = acaoDoMotivo(v.motivo, v.doEscrito, semArquivo);
   const nome = v.por?.nome?.trim();
   return nome ? { quem: nome, acao } : { quem: null, acao: acao[0].toUpperCase() + acao.slice(1) };
 }

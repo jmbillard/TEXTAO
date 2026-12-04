@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fraseDaVersao, juntarNoTempo, semAsIguais } from '../src/modelo/versoesDoTexto';
+import { fraseDaVersao, juntarNoTempo, semAsIguais, semOArquivoDoRoteiro } from '../src/modelo/versoesDoTexto';
 
 /* #345: as versões guardadas do texto viram eventos da linha do tempo da lateral da revisão. */
 
@@ -26,6 +26,21 @@ describe('a frase da versão na linha do tempo', () => {
   });
   it('sem o nome, a frase começa em maiúscula', () => {
     expect(fraseDaVersao(v('edição', null))).toBe('Editou o texto');
+  });
+});
+
+describe('#472: o card não mostra o arquivo de roteiro (o roteiro é sempre embutido)', () => {
+  it('a frase do card tira o "do arquivo X.docx"; a da revisão continua com ele', () => {
+    const e = v('enviado: do arquivo Brasa_final.docx');
+    expect(fraseDaVersao(e, true)).toBe('Lia enviou o texto');
+    expect(fraseDaVersao(e)).toBe('Lia enviou o texto (do arquivo Brasa_final.docx)');
+  });
+  it('tira o nome terminado em .docx, .rtf ou .pdf onde estiver e guarda o resto da nota', () => {
+    expect(semOArquivoDoRoteiro('corrigi a claquete (Brasa_v2.pdf)')).toBe('corrigi a claquete');
+    expect(semOArquivoDoRoteiro('veio de Brasa.rtf, com a locução nova')).toBe('veio de , com a locução nova'.replace(' ,', ','));
+    expect(semOArquivoDoRoteiro('locução nova')).toBe('locução nova');
+    expect(semOArquivoDoRoteiro('texto novo (superchef-v2.rtf) e do arquivo superchef-v3.pdf')).toBe('texto novo');
+    expect(fraseDaVersao(v('enviado: locução nova do fim'), true)).toBe('Lia enviou o texto (locução nova do fim)');
   });
 });
 

@@ -352,7 +352,7 @@ function acaoDoEvento(e: EventoDaLinha, itens: string): QuemEAcao | null {
       return null;
     case 'escrita':
       // #427: a versão guardada do roteiro escrito no PROMeiro, pelo motivo ("começou o texto", "corrigiu o texto")
-      return por(acaoDoMotivo(String(e.campo ?? '')));
+      return por(acaoDoMotivo(String(e.campo ?? ''), false, true));
     case 'editada':
       // o estado da edição da claquete, mudado no card aberto (#233), com o dia da posição na Pauta
       return por(`${ACAO_DA_EDICAO[String(e.depois)] ?? 'mudou a edição'}${e.campo ? ` (a da Pauta de ${diaCurto(e.campo)})` : ''}`);

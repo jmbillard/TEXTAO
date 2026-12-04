@@ -31,7 +31,7 @@ const textoCorrido = (meta: Meta | undefined, doc: NoJSON | undefined) => (meta 
 
 /** A frase de uma versão no card: "v3 · Bia mudou … · hoje 09:30". */
 export function sobreAVersao(v: { n: number; criadoEm: string; por: { nome: string } | null; motivo: string }) {
-  return { n: `v${v.n}`, frase: fraseDaVersao(v), quando: quandoEscrito(v.criadoEm).curto };
+  return { n: `v${v.n}`, frase: fraseDaVersao(v, true), quando: quandoEscrito(v.criadoEm).curto };
 }
 
 /**
