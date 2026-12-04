@@ -695,33 +695,33 @@ export interface FichaRecolhivel {
   mudar: (aberta: boolean) => void;
 }
 
-/** O traço único (#470): um `M` e curvas, da primeira opção ao fim da última, passando pelos vãos entre elas. Em cada
-    opção, a curva do `Rabisco` (a ida dele, no quadro 100 × 14) esticada até a largura dela; entre uma e outra, uma curva
-    leve de ligação. Devolve o `d` e, para cada opção, onde ela começa e acaba no comprimento do caminho. */
-type Ponto = [number, number];
-const TRECHO_DO_RISCO: Record<'mao' | 'reto', { ini: Ponto; c: [Ponto, Ponto, Ponto] }> = {
-  mao: { ini: [2, 9], c: [[30, 3], [70, 4], [98, 6]] },
-  reto: { ini: [2, 7], c: [[34, 7], [66, 7], [98, 7]] },
-};
+/** O traço único (#470): um `M` e curvas, da primeira opção ao fim da última, passando pelos vãos entre elas. Cada opção
+    é um trecho de 3 pontos: o início e o fim na linha de base e, entre eles, o ponto do meio, levemente fora da linha (a
+    irregularidade de traço à mão; alterna para cima e para baixo de uma opção para a outra; na forma reta, sem desvio).
+    As curvas saem e chegam na horizontal em cada ponto (pontos de controle simétricos), então a tangente é contínua nas
+    emendas, inclusive nos vãos: a ligação também começa e acaba na linha de base. Devolve o `d` e, para cada opção, o `d`
+    até o começo dela e até o fim dela (para medir o comprimento). */
+const DESVIO_DO_RISCO = 1.4;
 function tracoUnico(forma: 'mao' | 'reto', caixas: { valor: string; x: number; y: number; w: number }[]) {
-  const t = TRECHO_DO_RISCO[forma];
-  const P = (b: { x: number; y: number; w: number }, [px, py]: Ponto): Ponto => [b.x - 2 + (px * (b.w + 2)) / 100, b.y + (py * 8) / 14];
-  const f = (n: number) => n.toFixed(1);
-  const pt = (q: Ponto) => `${f(q[0])} ${f(q[1])}`;
+  const f = (n: number) => n.toFixed(2);
   const cortes: { valor: string; de: string; ate: string }[] = [];
   let d = '';
-  let fim: Ponto | null = null;
-  caixas.forEach((b) => {
-    const ini = P(b, t.ini);
-    if (fim === null) d = `M${pt(ini)}`;
+  let fim: [number, number] | null = null;
+  caixas.forEach((b, i) => {
+    const y = b.y + 4.5; // a linha de base: um pouco abaixo da opção
+    const ini: [number, number] = [b.x, y];
+    const fimDela: [number, number] = [b.x + b.w, y];
+    const meio: [number, number] = [b.x + b.w / 2, y + (forma === 'reto' ? 0 : (i % 2 ? -1 : 1) * DESVIO_DO_RISCO)];
+    if (fim === null) d = `M${f(ini[0])} ${f(ini[1])}`;
     else {
-      const [x0, y0] = fim;
-      d += ` C ${f(x0 + (ini[0] - x0) / 3)} ${f(y0 + (ini[1] - y0) / 3 + 0.8)}, ${f(x0 + ((ini[0] - x0) * 2) / 3)} ${f(y0 + ((ini[1] - y0) * 2) / 3 - 0.8)}, ${pt(ini)}`;
+      // a ligação: sai na horizontal do fim da anterior e chega na horizontal no começo desta (reta se a linha é a mesma)
+      const dx = (ini[0] - fim[0]) / 3;
+      d += ` C ${f(fim[0] + dx)} ${f(fim[1])}, ${f(ini[0] - dx)} ${f(ini[1])}, ${f(ini[0])} ${f(ini[1])}`;
     }
     const de = d;
-    const [c1, c2, c3] = t.c.map((q) => P(b, q));
-    d += ` C ${pt(c1)}, ${pt(c2)}, ${pt(c3)}`;
-    fim = c3;
+    d += ` C ${f(ini[0] + b.w * 0.3)} ${f(y)}, ${f(meio[0] - b.w * 0.2)} ${f(meio[1])}, ${f(meio[0])} ${f(meio[1])}`;
+    d += ` C ${f(meio[0] + b.w * 0.2)} ${f(meio[1])}, ${f(fimDela[0] - b.w * 0.3)} ${f(y)}, ${f(fimDela[0])} ${f(fimDela[1])}`;
+    fim = fimDela;
     cortes.push({ valor: b.valor, de, ate: d });
   });
   return { d, cortes };

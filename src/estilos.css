@@ -668,6 +668,11 @@ a.card-existente:is(:hover, :focus-visible) b { text-decoration-line: underline;
 .menu-item.ativo, .menu-item:hover { background: var(--neutro); }
 .menu-item.ativo .selo, .menu-item:hover .selo { background: color-mix(in srgb, var(--tinta) 12%, transparent); color: var(--tinta); }
 .menu-item.alto { padding: 8px 10px; }
+/* #470: só o menu (a caixa) leva sombra (--sombra-menu); os itens, nunca, em nenhum estado (hover, foco, escolhido): o estado
+   do item vai no fundo levemente tingido. O foco do teclado também é o fundo (o item fica à vista); sem contorno nem sombra. */
+:is(.menu, [role='menu'], [role='listbox'], .escolha-nome-menu) :is(.menu-item, [role='menuitem'], [role='menuitemradio'], [role='option']),
+:is(.menu, [role='menu'], [role='listbox'], .escolha-nome-menu) :is(.menu-item, [role='menuitem'], [role='menuitemradio'], [role='option']):is(:hover, :focus, :focus-visible, :active, [aria-checked='true'], [aria-selected='true']) { box-shadow: none; }
+:is(.menu, [role='menu'], [role='listbox'], .escolha-nome-menu) :is(.menu-item, [role='menuitem'], [role='menuitemradio'], [role='option']):focus-visible { outline: none; background: var(--neutro); }
 .menu-texto { flex: 1; display: flex; flex-direction: column; }
 .menu-texto small { font-size: 12px; color: var(--tinta3); }
 .menu-texto strong { font-weight: 600; }

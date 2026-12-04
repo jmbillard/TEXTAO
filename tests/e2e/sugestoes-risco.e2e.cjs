@@ -9,6 +9,7 @@
 //     frente adiantada em relação à de trás, e o elemento segue sem transform;
 // (c) no fim, o risco cobre só a nova opção (as pontas sobre as bordas dela);
 // (d) no movimento reduzido, a troca é direta (nenhuma animação);
+// (f) as emendas: o traço inteiro (sem o trim) não tem degrau nem bico, e o fim de cada opção cai na linha de base do começo da seguinte;
 // (e) as etiquetas "novo" e "mudou" da Vitrine têm o canto quase reto de 3 px (o `--raio-etiqueta`, #470).
 //
 // Nomes e e-mails fictícios. Precisa do Playwright com o Chromium: NODE_PATH=$(npm root -g) npm run e2e:sugestoes-risco
@@ -57,6 +58,25 @@ async function conferir(b, s, reduzido) {
   const perto = (a, b, msg) => assert.ok(Math.abs(a - b) < 6, `${msg}: ${a.toFixed(1)} ≠ ${b.toFixed(1)}`);
   // (0) um path só, contínuo, de ponta a ponta;
 // (a) parado, só a escolhida (RJ)
+  // (f) as emendas: amostra o caminho inteiro de 0,5 em 0,5 px: sem salto em y e sem bico (a tangente muda aos poucos)
+  const emendas = await grupo.evaluate((g) => {
+    const path = g.querySelector('.sug-traco path');
+    const L = path.getTotalLength();
+    const pts = [];
+    for (let l = 0; l <= L; l += 0.5) { const q = path.getPointAtLength(l); pts.push([q.x, q.y]); }
+    let maxDy = 0;
+    let maxAngulo = 0;
+    for (let i = 2; i < pts.length; i++) {
+      maxDy = Math.max(maxDy, Math.abs(pts[i][1] - pts[i - 1][1]));
+      const a1 = Math.atan2(pts[i - 1][1] - pts[i - 2][1], pts[i - 1][0] - pts[i - 2][0]);
+      const a2 = Math.atan2(pts[i][1] - pts[i - 1][1], pts[i][0] - pts[i - 1][0]);
+      maxAngulo = Math.max(maxAngulo, Math.abs(a2 - a1));
+    }
+    return { maxDy, maxAngulo, subtrechos: (path.getAttribute('d').match(/M/g) || []).length };
+  });
+  assert.equal(emendas.subtrechos, 1, 'um M só');
+  assert.ok(emendas.maxDy < 0.9, `sem degrau: o maior salto em y entre pontos a 0,5 px é ${emendas.maxDy.toFixed(2)}`);
+  assert.ok(emendas.maxAngulo < 0.25, `sem bico: a maior mudança de direção entre amostras é ${emendas.maxAngulo.toFixed(3)} rad`);
   const parado = await pontas(grupo);
   assert.equal(parado.n, 1, 'um path só');
   perto(parado.ini, bRJ.ini, 'parado: o início sob o começo do RJ');
