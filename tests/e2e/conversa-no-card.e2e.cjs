@@ -1,0 +1,41 @@
+// #466: no computador, a conversa do card v2 começa e termina onde o card começa e termina (±1 px), com a lista rolando
+// por dentro e o campo de comentar no pé. Claro e escuro. `NODE_PATH=$(npm root -g) npm run e2e:conversa-no-card`
+// Com CAPTURAS=pasta, grava as capturas.
+const assert = require('node:assert/strict');
+const { mkdirSync } = require('node:fs');
+const { join } = require('node:path');
+const { montar, abrir, cardDe, assentou, LIA } = require('./producoes/comum.cjs');
+const CAPTURAS = process.env.CAPTURAS || '';
+
+(async () => {
+  const c = await montar();
+  let falhou = false;
+  try {
+    for (const esquema of ['light', 'dark']) {
+      const { ctx, p } = await abrir(c.navegador, c.url, { viewport: { width: 1440, height: 900 }, colorScheme: esquema }, '#/designer/producoes', { email: LIA });
+      const sp = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
+      await p.locator('.prod-bloco').first().waitFor();
+      if (await sp.count()) await sp.click();
+      const festa = cardDe(p, 'Festa na Praça').locator('.prod-claquete');
+      await festa.scrollIntoViewIfNeeded();
+      await festa.click();
+      await p.getByRole('dialog').locator('.cu-area').waitFor();
+      await p.locator('.cu-conversa').click();
+      await p.locator('.conversa-do-card').waitFor();
+      await p.locator('.card-aberto').evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished)));
+      await assentou(p);
+      const m = await p.evaluate(() => {
+        const r = (s) => document.querySelector(s).getBoundingClientRect();
+        const card = r('.card-aberto'), conv = r('.conversa-do-card'), lista = r('.conversa-lista'), pe = r('.conversa-pe');
+        return { cardTop: card.top, cardBottom: card.bottom, top: conv.top, bottom: conv.bottom, listaDentro: lista.top >= conv.top && lista.bottom <= conv.bottom + 0.5, peNoPe: Math.abs(pe.bottom - conv.bottom) <= 1, vh: innerHeight };
+      });
+      assert.ok(Math.abs(m.top - m.cardTop) <= 1, `${esquema}: topo ${m.top} x card ${m.cardTop}`);
+      assert.ok(Math.abs(m.bottom - m.cardBottom) <= 1, `${esquema}: pé ${m.bottom} x card ${m.cardBottom}`);
+      assert.ok(m.listaDentro && m.peNoPe, `${esquema}: lista por dentro e campo no pé`);
+      if (CAPTURAS) { mkdirSync(CAPTURAS, { recursive: true }); await p.screenshot({ path: join(CAPTURAS, `conversa-${esquema === 'light' ? 'claro' : 'escuro'}.png`) }); }
+      console.log(`ok ${esquema}`, JSON.stringify(m));
+      await ctx.close();
+    }
+  } catch (e) { falhou = true; console.error(e); } finally { await c.descer(); }
+  process.exit(falhou ? 1 : 0);
+})();
