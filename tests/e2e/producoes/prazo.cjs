@@ -74,7 +74,8 @@ async function oPrazo(navegador, url, chamadasAoTrello, db) {
     assert.equal(await balao.getByRole('radio', { checked: true }).textContent(), '18h', 'sem prazo, a hora de sempre');
     // #293: os sete dias seguidos (com o domingo) e "outra data", o calendário do mês
     assert.equal(await balao.locator('li button').count(), 8, 'os próximos sete dias e "outra data"');
-    assert.equal((await balao.locator('li button .n').first().textContent()).trim(), 'hoje');
+    // no sábado e no domingo, o "hoje" leva a etiqueta "plantão" (#293): o teste vale em qualquer dia da semana
+    assert.match((await balao.locator('li button .n').first().textContent()).trim(), /^hoje(plantão)?$/);
     assert.equal((await balao.locator('li button .n').last().textContent()).trim(), 'outra data');
     // #293: sem a frase de antes ("Sem prazo, o card não atrasa."); no pé, só a exibição
     assert.match(await balao.locator('.prazo-pe').textContent(), /^exibe/);
