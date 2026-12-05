@@ -14,8 +14,8 @@ _Evitar_: selo (sozinho), etiqueta
 
 **Claquete**:
 A chamada que pede arte, com **id próprio** no PROMeiro, criado quando ela nasce (ADR 0015): junta o roteiro (todas as
-versões), as **letras da chamada** (A, B…), a Produção e o **apelido**. Nasce numa praça; as
-outras praças da mesma chamada se **juntam à mão** no card aberto. O **nome da claquete** é
+versões), as **letras da chamada** (A, B…), a Produção e o **apelido**. Uma praça por Claquete (a
+G5 é a praça que cobre todas); a outra praça da mesma chamada é outra Claquete. O **nome da claquete** é
 o texto que a identifica para as pessoas: o nome da atração (ou a key dela) e, quase sempre, a data (`Chef(Fut)3/11`).
 O nome não tem ano e pode se repetir de um ano para o outro; o id não. Fora do PROMeiro (Teable, Trello) só existe o
 nome. Onde o texto abaixo fala da claquete lida, escrita ou casada, é o nome.
@@ -66,7 +66,7 @@ _Evitar_: subtítulo, versão (para o complemento)
 **Apelido** (da claquete):
 O nome que o PROMeiro mostra no lugar do nome da claquete, em todas as telas, e as **versões** que a claquete sabe. Um
 por **Claquete** (pelo id, ADR 0015), com ou sem roteiro no PROMeiro: vale para o roteiro, as letras e a Produção
-dela, para as outras praças juntadas a ela à mão e para as linhas da pauta que casam com essas Produções (a linha
+dela e para as linhas da pauta que casam com essas Produções (a linha
 sem Produção mostra o nome da planilha). O roteiro que cai numa
 Produção que já existe e a letra nova usam o apelido que já existe; o roteiro que abre Produção nova, com o mesmo nome
 (a do ano seguinte), nasce sem apelido.
