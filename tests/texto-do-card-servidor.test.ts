@@ -1,6 +1,7 @@
 // @vitest-environment node
-/* #408 (a C do #409): o texto do roteiro no card aberto. A rota lê o documento de agora, as versões guardadas e as artes
-   mudadas do card (o riscado) sem tirar a marca de ninguém, e a versão pedida; sem roteiro ligado, { roteiro: null }.
+/* #408 (a C do #409): o texto do roteiro no card aberto. A rota lê o documento de agora, as versões guardadas e a versão
+   pedida; sem roteiro ligado, { roteiro: null }. #487 (ADR 0014): as artes mudadas (o riscado) saíram; o legado
+   guardado fica onde está e não é lido.
    Teable e Trello de mentira; nomes e ids inventados. */
 import { createServer } from 'node:http';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -72,7 +73,7 @@ const marca = (t: string, id: string) => ({ type: 'text', text: t, marks: [{ typ
 const doc = (fala: string) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: `LOC: ${fala} ` }, marca('UM', 'a1')] }] });
 
 describe('o texto do roteiro no card aberto (#408)', () => {
-  it('o documento de agora, as versões (a mais nova primeiro), a versão pedida e as artes mudadas, sem tirar a marca', async () => {
+  it('o documento de agora, as versões (a mais nova primeiro) e a versão pedida; o riscado guardado (legado) não volta (#487)', async () => {
     const { chefe, id, db, base } = await preparado([]);
     const p = await id();
     expect(await (await chefe(`/api/producoes/texto?producao=${p}`)).json()).toEqual({ roteiro: null });
@@ -87,8 +88,8 @@ describe('o texto do roteiro no card aberto (#408)', () => {
     expect(t.versoes.map((v: { n: number; motivo: string }) => [v.n, v.motivo])).toEqual([[2, 'exportou'], [1, 'criação']]);
     // #417: o roteiro subido (não escrito no PROMeiro): a primeira versão é de quem subiu
     expect(fraseDaVersao(t.versoes[1])).toMatch(/ subiu o roteiro$/);
-    expect(t.mudadas).toEqual([expect.objectContaining({ arte: 'UM', antes: 'UNO', deOnde: 'lista' })]);
-    // ler o texto no card não tira a marca "mudou" (só abrir a revisão tira)
+    // #487: o legado (o riscado e a marca "mudou" guardados) para de aparecer, sem migração: os dados ficam
+    expect(t.mudadas).toBeUndefined();
     expect(JSON.parse(db.prepare('SELECT artes_mudadas FROM producoes WHERE id = ?').get(p).artes_mudadas)).toHaveLength(1);
     const v1 = await (await chefe(`/api/producoes/texto?producao=${p}&versao=1`)).json();
     expect(JSON.stringify(v1.doc)).toContain('PRIMEIRA');

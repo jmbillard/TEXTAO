@@ -11,7 +11,8 @@
  * recente: quando a mesma arte também foi marcada aqui depois da última leitura, a hora da marca no Trello vem das ações
  * do card.
  */
-import { acertosDoTexto, mudancasDoChecklist, mudancasDoTexto } from '../src/modelo/checklistDoCard.ts';
+import { acertosDoTexto, casarPeloTexto, mudancasDoChecklist, mudancasDoTexto } from '../src/modelo/checklistDoCard.ts';
+import { letraEVersaoDoRoteiro, marcaDaLetraEVersao } from '../src/modelo/letraEVersao.ts';
 import { espalhadasDoTexto, itensDoTexto } from './artes.mjs';
 import { semOTipo, vistoComOEndereco } from '../src/modelo/arteNoTexto.ts';
 import { chaveDeArte } from '../src/modelo/diferencas.ts';
@@ -131,17 +132,13 @@ export function criarChecklistDoCard({ producoes, trello, anexados = null, relog
         (m) => datas.get(m.item)?.quando || em,
         (m) => datas.get(m.item)?.quem ?? TRELLO,
       );
-      // #340: o item renomeado no Trello reescreve a marca da arte no texto do roteiro, com quem e quando (a primeira
-      // leitura, sem o visto, só acerta o card com o checklist: não é mudança feita no Trello)
+      // #364: os irmãos do item renomeado (a arte de vários tipos, "HOJE (RDP)" e "HOJE (CRT)") acompanham no card e no
+      // Trello (a primeira leitura, sem o visto, só acerta o card com o checklist). #487: o roteiro não muda
       const renomeadas = visto ? mudancas.filter((m) => m.tipo === 'arte-renomeada') : [];
       if (renomeadas.length) {
         const deQuem = (m) => (datas.get(m.item)?.quem && datas.get(m.item).quem !== TRELLO ? datas.get(m.item).quem : null);
-        // #418: o nome do cadastro pelo id do membro (ou "automação do Trello"), na marca "mudou" e no histórico do roteiro
-        const nomeDe = (m) => (deQuem(m) ? (producoes.nomeDoAutorNoTrello?.(deQuem(m)) ?? deQuem(m).nome) : null);
-        const pares = renomeadas.map((m) => ({ antes: m.antes, depois: m.depois, quem: nomeDe(m), quando: datas.get(m.item)?.quando || em }));
-        // #364: os irmãos do item (a arte de vários tipos, "HOJE (RDP)" e "HOJE (CRT)") acompanham no card e no Trello
-        const irmaos = await mudanca.irmaosDoTrello(id, pares, { quem: deQuem(renomeadas[0]) ?? TRELLO, quando: pares[0].quando });
-        mudanca.noTexto(id, [...pares, ...irmaos.map((r) => ({ antes: r.antes, depois: r.depois, quem: pares[0].quem, quando: pares[0].quando }))], { deOnde: 'trello' });
+        const pares = renomeadas.map((m) => ({ antes: m.antes, depois: m.depois }));
+        await mudanca.irmaosDoTrello(id, pares, { quem: deQuem(renomeadas[0]) ?? TRELLO, quando: datas.get(renomeadas[0].item)?.quando || em });
       }
       // #338: o nome, o item novo ou o apagado no Trello também vão à coluna das artes do Teable
       if (mudancas.some((m) => m.tipo !== 'arte-marcada' && m.tipo !== 'arte-desmarcada')) await mudanca.noTeable(id);
@@ -153,10 +150,11 @@ export function criarChecklistDoCard({ producoes, trello, anexados = null, relog
   }
 
   /**
-   * O texto do roteiro mudado depois do envio (#255, #338): a mudança de arte que vem do roteiro (servidor/
-   * mudanca-de-arte.mjs), com quem mudou e a hora do texto. A arte é achada no card mesmo com o nome diferente do texto
-   * (o corrigido no Trello, o que veio do n8n), e vence quem mudou por último. A primeira leitura só guarda as artes do
-   * texto. Nunca lança.
+   * O texto do roteiro mudado depois do envio (#255, #338): a descida do roteiro para a cópia das artes do card (#487, ADR
+   * 0014), pela mudança de arte que vem do roteiro (servidor/mudanca-de-arte.mjs), com quem mudou e a hora do texto. Cada
+   * arte é achada no card pelo vínculo (o nome de origem) e desce pela regra dela (src/modelo/checklistDoCard.ts,
+   * mudancasDoTexto): a intocada atualiza, a mexida fica com o nome do card e avisa, a nova entra, a que saiu fica se
+   * feita e some se não. A primeira leitura só guarda as artes do texto e o vínculo. Nunca lança.
    */
   async function peloTexto(p, texto, quem) {
     try {
@@ -165,10 +163,16 @@ export function criarChecklistDoCard({ producoes, trello, anexados = null, relog
       // com o endereço espalhado ("VEJA EM EXEMPLO.COM/BBB HOJE") já na leitura, como acerto do texto (não é alteração)
       const soAVersao = itemSoComAVersao(p.artes, agora, espalhadasDoTexto(texto.meta, texto.doc));
       if (soAVersao.length) {
-        await mudanca.aplicar(p.id, { deOnde: 'roteiro', quem: quem ?? texto.quem, tipo: 'acerto', quando: texto.em, renomear: soAVersao });
+        await mudanca.aplicar(p.id, { deOnde: 'roteiro', quem: quem ?? texto.quem, tipo: 'acerto', quando: texto.em, renomear: soAVersao, vinculos: soAVersao.map((r) => ({ card: r.depois, origem: r.depois })) });
         p = producoes.uma(p.id) ?? p;
       }
-      if (!texto.visto) return void producoes.mudancaDeArte(p.id, { deOnde: 'roteiro', quando: texto.em }, { textoVisto: agora });
+      // a primeira leitura: as artes do texto viram o visto, e cada arte do card ganha o vínculo com a do texto
+      const primeira = () => {
+        const { doCard } = casarPeloTexto(agora, p.artes, producoes.nomesDasArtes(p.id).antigos);
+        const vinculos = doCard.flatMap((a, i) => (a === null ? [] : [{ card: a, origem: agora[i] }]));
+        producoes.mudancaDeArte(p.id, { deOnde: 'roteiro', quando: texto.em, vinculos }, { textoVisto: agora });
+      };
+      if (!texto.visto) return void primeira();
       if (JSON.stringify(texto.visto) === JSON.stringify(agora)) return;
       // #369: a versão que leva o endereço da vizinha ("HOJE" na arte "VEJA EM EXEMPLO.COM/BBB HOJE"): a leitura de antes
       // do #367 (a versão sem o endereço) vale como a de agora, e o item do card com o nome da versão é a mesma arte
@@ -184,12 +188,19 @@ export function criarChecklistDoCard({ producoes, trello, anexados = null, relog
         const noCard = p.artes.find((x) => chaveDeArte(x) === chaveDeArte(a.noTexto));
         if (noCard && !p.artes.some((x) => chaveDeArte(x) === chaveDeArte(a.texto))) nomes.antigos = { ...nomes.antigos, [noCard]: [...(nomes.antigos[noCard] ?? []), a.texto] };
       }
-      const m = mudancasDoTexto({ visto: texto.visto, agora, artes: p.artes, antigos: nomes.antigos, quandoNoCard: nomes.quando, quandoNoTexto: texto.em });
-      await mudanca.aplicar(p.id, { deOnde: 'roteiro', quem: quem ?? texto.quem, quando: texto.em, ...m }, { textoVisto: agora });
+      // #487: o vínculo de cada arte do card com o roteiro (o card de antes do #487 ganha-o aqui, pela última leitura)
+      const origens = producoes.origensDasArtes(p.id) ?? undefined;
+      // #369: o vínculo da leitura de antes do #367 (só a versão, "HOJE") vale como o nome inteiro, como o visto
+      for (const a of origens ? espalhadas : []) {
+        for (const [item, o] of Object.entries(origens)) if (chaveDeArte(o) === chaveDeArte(a.noTexto) && !texto.visto.some((v) => chaveDeArte(v) === chaveDeArte(o))) origens[item] = a.texto;
+      }
+      const m = mudancasDoTexto({ visto: texto.visto, agora, artes: p.artes, origens, feitas: p.artesMarcadas, antigos: nomes.antigos });
+      const versao = marcaDaLetraEVersao(letraEVersaoDoRoteiro(texto.meta));
+      await mudanca.aplicar(p.id, { deOnde: 'roteiro', quem: quem ?? texto.quem, quando: texto.em, ...m, versao }, { textoVisto: agora });
       // #345, #367: a marca acertada (a pontuação sobrando, o acento, a caixa) leva o nome certo ao card (e ao Trello e
       // ao Teable), na mesma operação, como acerto do texto: não conta como alteração
       const acertos = acertosDoTexto({ visto: texto.visto, agora, artes: producoes.uma(p.id)?.artes ?? p.artes, antigos: nomes.antigos });
-      if (acertos.length) await mudanca.aplicar(p.id, { deOnde: 'roteiro', quem: quem ?? texto.quem, tipo: 'acerto', quando: texto.em, renomear: acertos }, { textoVisto: agora });
+      if (acertos.length) await mudanca.aplicar(p.id, { deOnde: 'roteiro', quem: quem ?? texto.quem, tipo: 'acerto', quando: texto.em, renomear: acertos, vinculos: acertos.map((r) => ({ card: r.depois, origem: r.depois })) }, { textoVisto: agora });
     } catch (e) {
       console.warn(`[checklist] o texto do roteiro de ${p.id} não foi ao card: ${e instanceof Error ? e.message : e}`);
     }

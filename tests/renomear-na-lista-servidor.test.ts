@@ -12,9 +12,9 @@ import { criarTrello } from '../servidor/trello.mjs';
 import { criarCadastros } from '../servidor/cadastros.mjs';
 import { darPapel } from './fixtures/papeis';
 
-/* A lista reescreve o roteiro (#339), pela API, com o Trello e o Teable de mentira: renomear a arte na lista (da revisão
-   ou do card aberto) muda a marca no texto da cópia da fila, o card, o checklist do Trello, a coluna do Teable e a linha
-   do tempo; o card sem roteiro (o criado à mão no Trello) edita na própria lista, e o checklist espelha; e o
+/* A lista muda a cópia do card (#339; #487, ADR 0014: nada volta ao roteiro), pela API, com o Trello e o Teable de
+   mentira: renomear a arte na lista (da revisão ou do card aberto) muda o card, o checklist do Trello, a coluna do Teable
+   e a linha do tempo, nunca a marca no texto da cópia da fila; o card sem roteiro (o criado à mão no Trello) edita na própria lista, e o checklist espelha; e o
    administrador sem a ligação de designer também renomeia e marca. O arnês é o do arte-unica-servidor.test.ts. */
 
 const DIA = 86_400_000;
@@ -80,7 +80,7 @@ afterEach(async () => {
 
 type Evento = { tipo: string; antes: string | null; depois: string | null; quem: string | null; quando: string; origem?: string; deOnde?: string; desfez?: boolean };
 type Duvida = { texto: string; antes: string; opcoes: string[] };
-type Aberta = { artesDoCard: { nome: string; feita?: boolean }[]; foraDoTexto: string[]; artesEmDuvida: Duvida[]; eventos: Evento[] };
+type Aberta = { artesDoCard: { nome: string; feita?: boolean; origem?: string }[]; foraDoTexto: string[]; artesEmDuvida: Duvida[]; eventos: Evento[] };
 
 /**
  * O card do BBB, com o Roteiro, o card no Trello falso e a linha na produção da arte do Teable falso.
@@ -171,46 +171,53 @@ async function preparado({ noTrello = '', noTeable = '', artes, primeira, escrit
 
 type Resposta = { aviso?: string; aberta: Aberta };
 
-describe('a lista reescreve o roteiro (#339)', () => {
+describe('a lista muda a cópia do card (#339; #487: nada volta ao roteiro)', () => {
   const renomear = async (chefe: (c: string, i?: RequestInit) => Promise<Response>, producao: string, corpo: Record<string, unknown>, status = 200) => {
     const r = await chefe('/api/producoes/renomear-arte', { method: 'POST', body: JSON.stringify({ producao, ...corpo }) });
     expect(r.status).toBe(status);
     return (await r.json()) as Resposta;
   };
   const textoDoRoteiro = (db: { prepare: (s: string) => { get: (...a: unknown[]) => { doc: string } } }, id: string) => JSON.stringify(JSON.parse(db.prepare('SELECT doc FROM roteiros WHERE id = ?').get(id).doc));
+  const versoes = (db: { prepare: (s: string) => { get: (...a: unknown[]) => { n: number } } }, id: string) => db.prepare('SELECT COUNT(*) AS n FROM versoes WHERE roteiro_id = ?').get(id).n;
 
-  it('o caso do BBB: renomear na lista muda o texto do roteiro, o card, o Trello e o Teable, com o evento na linha do tempo', async () => {
+  it('o caso do BBB: renomear na lista muda o card, o Trello e o Teable, com o evento na linha do tempo; o texto do roteiro não (#487)', async () => {
     const { db, chefe, producao, aberta, revisar, trello, teable, ROT } = await preparado({ noTrello: 'AO VIVO HOJE XYZ (BBB)', noTeable: 'AO VIVO HOJE XYZ', primeira: 'AO VIVO HOJE XYZ' });
     expect((await aberta()).artesDoCard.map((a) => a.nome)).toEqual(['AO VIVO HOJE XYZ (BBB)', 'PAREDAO']);
+    const antes = textoDoRoteiro(db, ROT);
+    const guardadas = versoes(db, ROT);
     const { aberta: a, aviso } = await renomear(chefe, producao, { arte: 'AO VIVO HOJE XYZ (BBB)', nome: 'AO VIVO HOJE' });
     expect(aviso).toBeUndefined();
     expect(a.artesDoCard.map((x) => x.nome)).toEqual(['AO VIVO HOJE', 'PAREDAO']);
-    // a marca no texto da cópia da fila: a mesma arte (o id), com o nome novo
-    const texto = textoDoRoteiro(db, ROT);
-    expect(texto).toContain('{"type":"text","text":"AO VIVO HOJE","marks":[{"type":"arte","attrs":{"id":"a1"');
-    expect(texto).not.toContain('XYZ');
+    // ADR 0014: nada volta ao roteiro: a marca do texto da cópia da fila fica como estava, sem versão nova no histórico
+    expect(textoDoRoteiro(db, ROT)).toBe(antes);
+    expect(versoes(db, ROT)).toBe(guardadas);
+    // a cópia do card guarda o nome de origem (o do roteiro): a arte está mexida
+    expect(a.artesDoCard[0]).toMatchObject({ nome: 'AO VIVO HOJE', origem: 'AO VIVO HOJE XYZ' });
     expect(trello.itens.map((i) => i.name)).toEqual(['AO VIVO HOJE', 'PAREDAO']);
     expect(trello.escritas).toEqual([`PUT /cards/${CARD}/checkItem/item1 AO VIVO HOJE`]);
     expect(teable.fields).toMatchObject({ artes: 'AO VIVO HOJE | PAREDAO', artes_quantidade: 2 });
     expect(a.eventos.filter((e) => e.tipo === 'arte-renomeada' && e.deOnde !== 'trello').map((e) => [e.deOnde, e.antes, e.depois, e.quem])).toEqual([['lista', 'AO VIVO HOJE XYZ (BBB)', 'AO VIVO HOJE', 'Chefe Designer']]);
-    // a revisão que salva o texto novo depois não muda o card de novo
+    // a revisão que salva o texto com o mesmo nome do card depois não muda o card de novo: a arte passa a ser intocada
     await revisar(ROT, docCom('AO VIVO HOJE'));
     const depois = await aberta();
     expect(depois.artesDoCard.map((x) => x.nome)).toEqual(['AO VIVO HOJE', 'PAREDAO']);
+    expect(depois.artesDoCard[0]).toMatchObject({ origem: 'AO VIVO HOJE' });
     expect(depois.eventos.filter((e) => e.tipo.startsWith('arte-') && e.deOnde !== 'trello').length).toBe(1);
     expect(trello.escritas.length).toBe(1);
   });
 
-  it('o desfazer devolve o nome no texto e no card, marcado como desfeito', async () => {
+  it('o desfazer devolve o nome no card, marcado como desfeito; o texto do roteiro nunca mudou (#487)', async () => {
     const { db, chefe, producao, aberta, trello, ROT } = await preparado({ noTrello: 'PRIMEIRA', noTeable: 'PRIMEIRA', primeira: 'PRIMEIRA' });
     await aberta();
+    const antes = textoDoRoteiro(db, ROT);
+    const guardadas = versoes(db, ROT);
     await renomear(chefe, producao, { arte: 'PRIMEIRA', nome: 'SEGUNDA' });
-    expect(textoDoRoteiro(db, ROT)).toContain('"text":"SEGUNDA"');
-    expect(textoDoRoteiro(db, ROT)).not.toContain('"text":"PRIMEIRA"');
+    expect(textoDoRoteiro(db, ROT)).toBe(antes);
     const { aberta: a } = await renomear(chefe, producao, { arte: 'SEGUNDA', nome: 'PRIMEIRA', desfazer: true });
-    expect(textoDoRoteiro(db, ROT)).not.toContain('"text":"SEGUNDA"');
+    expect(textoDoRoteiro(db, ROT)).toBe(antes);
+    expect(versoes(db, ROT)).toBe(guardadas);
     expect(a.artesDoCard.map((x) => x.nome)).toEqual(['PRIMEIRA', 'PAREDAO']);
-    expect(textoDoRoteiro(db, ROT)).toContain('"text":"PRIMEIRA"');
+    expect(a.artesDoCard[0]).toMatchObject({ origem: 'PRIMEIRA' });
     expect(trello.itens.map((i) => i.name)).toEqual(['PRIMEIRA', 'PAREDAO']);
     expect(a.eventos.filter((e) => e.tipo === 'arte-renomeada').map((e) => [e.antes, e.depois, !!e.desfez])).toEqual([
       ['PRIMEIRA', 'SEGUNDA', false],
@@ -218,22 +225,29 @@ describe('a lista reescreve o roteiro (#339)', () => {
     ]);
   });
 
-  it('o nome novo sem nada do antigo também muda o texto, e o desfazer volta', async () => {
-    const { db, chefe, producao, aberta, ROT } = await preparado({ noTrello: 'SORTEIO 13 DE DEZEMBRO', noTeable: 'SORTEIO 13 DE DEZEMBRO', primeira: 'SORTEIO 13 DE DEZEMBRO' });
+  it('a dica "no card: X" do roteiro: aparece com a arte mexida e some quando o card volta ao nome do roteiro (#487)', async () => {
+    const { chefe, producao, aberta, ROT } = await preparado({ noTrello: 'SORTEIO 13 DE DEZEMBRO', noTeable: 'SORTEIO 13 DE DEZEMBRO', primeira: 'SORTEIO 13 DE DEZEMBRO' });
     await aberta();
+    const dicas = async () => ((await (await chefe(`/api/roteiros/${ROT}/artes-no-card`)).json()) as { artes: unknown[] }).artes;
+    expect(await dicas()).toEqual([]);
     await renomear(chefe, producao, { arte: 'SORTEIO 13 DE DEZEMBRO', nome: 'GANHE UM KIT' });
-    expect(textoDoRoteiro(db, ROT)).toContain('"text":"GANHE UM KIT"');
-    await renomear(chefe, producao, { arte: 'GANHE UM KIT', nome: 'SORTEIO 13 DE DEZEMBRO', desfazer: true });
-    expect(textoDoRoteiro(db, ROT)).toContain('"text":"SORTEIO 13 DE DEZEMBRO"');
-    expect(textoDoRoteiro(db, ROT)).not.toContain('GANHE');
+    expect(await dicas()).toEqual([{ roteiro: 'SORTEIO 13 DE DEZEMBRO', card: 'GANHE UM KIT' }]);
+    // o "usar a do roteiro" é o renomear de volta ao nome de origem
+    await renomear(chefe, producao, { arte: 'GANHE UM KIT', nome: 'SORTEIO 13 DE DEZEMBRO' });
+    expect(await dicas()).toEqual([]);
   });
 
-  it('o texto que ainda não foi lido pelo card (sem o visto) também muda', async () => {
+  it('o texto que ainda não foi lido pelo card (sem o visto) também não muda; a arte fica sem vínculo até o card ler o texto (#487)', async () => {
     const { db, chefe, producao, aberta, ROT } = await preparado({ noTrello: 'PRIMEIRA', noTeable: 'PRIMEIRA', primeira: 'PRIMEIRA' });
     await aberta();
-    db.prepare('UPDATE producoes SET texto_visto = NULL WHERE id = ?').run(producao);
-    await renomear(chefe, producao, { arte: 'PRIMEIRA', nome: 'SEGUNDA' });
-    expect(textoDoRoteiro(db, ROT)).toContain('"text":"SEGUNDA"');
+    db.prepare('UPDATE producoes SET texto_visto = NULL, artes_origem = NULL WHERE id = ?').run(producao);
+    const antes = textoDoRoteiro(db, ROT);
+    const guardadas = versoes(db, ROT);
+    const { aberta: a } = await renomear(chefe, producao, { arte: 'PRIMEIRA', nome: 'SEGUNDA' });
+    expect(textoDoRoteiro(db, ROT)).toBe(antes);
+    expect(versoes(db, ROT)).toBe(guardadas);
+    expect(a.artesDoCard[0].nome).toBe('SEGUNDA');
+    expect(a.artesDoCard[0].origem).toBeUndefined();
   });
 
   it('o card sem roteiro (criado à mão no Trello): a lista é a fonte, e o checklist espelha', async () => {

@@ -31,6 +31,10 @@ function montado(itens: Item[], doPedido = ['ON SECADA', 'MARINA ELALI']) {
       estado.escritas.push(`renomeou ${item} para ${nome}`);
       estado.itens.find((i) => i.id === item)!.nome = nome;
     },
+    apagarItemDoCard: async (_lista: string, item: string) => {
+      estado.escritas.push(`apagou ${item}`);
+      estado.itens = estado.itens.filter((i) => i.id !== item);
+    },
     incluirItemNoCard: async (_card: string, _lista: string | null, nome: string) => {
       estado.escritas.push(`incluiu ${nome}`);
       estado.itens.push({ id: `i${estado.itens.length + 1}`, nome, feito: false });
@@ -151,7 +155,7 @@ describe('o checklist do card nas Produções (#255)', () => {
 });
 
 describe('o texto do roteiro mudado depois do envio (#255)', () => {
-  it('a arte mudada no texto é renomeada no card e no checklist do Trello, com a marca; a nova entra; a apagada fica no card', async () => {
+  it('a arte mudada no texto (intocada no card) é renomeada no card e no Trello; a nova entra; a que saiu sem ser feita some (#487)', async () => {
     const { checklist, id, producoes, estado, andar, artes, texto } = montado([
       { id: 'i1', nome: 'ON SECADA', feito: true },
       { id: 'i2', nome: 'MARINA ELALI', feito: false },
@@ -166,13 +170,12 @@ describe('o texto do roteiro mudado depois do envio (#255)', () => {
     texto(docCom(P('E AQUI NO PALCO, ', ['JON SECADA', 'a1'], ' E ', ['O CORAL', 'a3'])));
     // logo depois (o Trello não é lido de novo; o texto, sim)
     await checklist.sincronizar(id);
-    expect(estado.escritas).toEqual(['renomeou i1 para JON SECADA', 'incluiu O CORAL']);
+    // #487 (ADR 0014, regra 3): a que saiu do roteiro sem ser feita some do card e do checklist do Trello
+    expect(estado.escritas).toEqual(['renomeou i1 para JON SECADA', 'incluiu O CORAL', 'apagou i2']);
     expect(artes()).toEqual([
       ['JON SECADA', true],
-      ['MARINA ELALI', false],
       ['O CORAL', false],
     ]);
-    // #418: a que saiu do texto fica no card, sem a lista "fora do texto"
     expect('foraDoTexto' in producoes).toBe(false);
     // a equipe corrige no Trello o nome que o texto deu, e marca: a leitura acha a arte pelo nome novo
     estado.itens.find((i) => i.nome === 'JON SECADA')!.nome = 'JON SECADA E BANDA';
@@ -181,14 +184,13 @@ describe('o texto do roteiro mudado depois do envio (#255)', () => {
     await checklist.sincronizar(id);
     expect(artes()).toEqual([
       ['JON SECADA E BANDA', true],
-      ['MARINA ELALI', false],
       ['O CORAL', true],
     ]);
     // ler de novo não repete nada (nem o Trello, que já está assim, volta como mudança)
     andar('2026-11-29T10:30:00.000Z');
     await checklist.sincronizar(id);
-    expect(estado.escritas).toHaveLength(2);
-    expect(artes()).toHaveLength(3);
+    expect(estado.escritas).toHaveLength(3);
+    expect(artes()).toHaveLength(2);
   });
 
   it('a primeira leitura só guarda as artes do texto: o nome corrigido no Trello não volta para o do texto', async () => {

@@ -1,5 +1,6 @@
 import type { ArteDoCard, ArteEmDuvida, ProducaoAberta, RespostaDoCardAberto } from './armazenamento';
 import { comOPrefixo } from '../modelo/alteracoes';
+import { ehMexida } from '../modelo/copiaDasArtes';
 import { podeMexerNaArte } from '../modelo/papeis';
 
 /* As Artes do card (#479, a spec #478): o núcleo da Mudança de arte no navegador, sem React. As telas que mostram as
@@ -15,14 +16,12 @@ import { podeMexerNaArte } from '../modelo/papeis';
 export type PedidoDasArtes =
   | { tipo: 'arte'; arte: string; acao: 'marcar' | 'desmarcar' | 'apagar' | 'voltar' | 'incluir' }
   | { tipo: 'alteracao'; texto: string }
-  /** `daRevisao` (#364): a lista da própria revisão, que não deixa a marca "mudou no card" */
-  | { tipo: 'renomear'; antes: string; depois: string; desfazendo: boolean; daRevisao?: true }
+  | { tipo: 'renomear'; antes: string; depois: string; desfazendo: boolean }
   | { tipo: 'apontar'; duvida: ArteEmDuvida; arte: string; desfazendo: boolean }
   | { tipo: 'fogo'; arte: string };
 
-/** O que o servidor responde: a Produção aberta (e o card da tela) de novo, o aviso do Trello que falhou e, no renomear,
-    se a arte não está no texto do roteiro. */
-export type RespostaDasArtes = Partial<Pick<RespostaDoCardAberto, 'aberta' | 'producao' | 'aviso' | 'soNoCard'>>;
+/** O que o servidor responde: a Produção aberta (e o card da tela) de novo e o aviso do Trello que falhou. */
+export type RespostaDasArtes = Partial<Pick<RespostaDoCardAberto, 'aberta' | 'producao' | 'aviso'>>;
 
 /** A costura com o servidor: um pedido, a resposta (ou a recusa, um erro com a mensagem). */
 export interface AdaptadorDasArtes {
@@ -34,7 +33,7 @@ export interface AdaptadorDasArtes {
 /** A última mudança desfazível das artes (a caixinha do desfazer), com a vez dela (o instante). */
 export type DesfazerDasArtes = { vez: number } & (
   | { tipo: 'apagou'; arte: ArteDoCard; lugar: number }
-  | { tipo: 'renomeou'; antes: string; depois: string; soNoCard: boolean; daRevisao?: true }
+  | { tipo: 'renomeou'; antes: string; depois: string }
   | { tipo: 'apontou'; duvida: ArteEmDuvida; arte: string }
   /** a alteração marcada pronta (ou desmarcada): `feita` é como ela ficou */
   | { tipo: 'alteracao'; nome: string; feita: boolean }
@@ -54,14 +53,6 @@ export interface EstadoDasArtes {
 export interface Resultado {
   ok: boolean;
   aviso: string;
-  /** o renomear (ou o desfazer dele) que deu certo: o nome que virou qual e se a arte não está no texto do roteiro
-      (#364; a que está fica riscada no texto da revisão, #371) */
-  renomeou?: { antes: string; depois: string; soNoCard: boolean };
-}
-
-/** O renomear de uma tela: a lateral da revisão vai marcada (#364). */
-export interface ComoRenomear {
-  daRevisao?: boolean;
 }
 
 /** Um pedido de fora das artes na fila do card (o card aberto manda outros: a atração, a campanha…). */
@@ -89,7 +80,10 @@ export interface ArtesDoCard {
   /** a alteração marcada pronta (ou desmarcada), com o desfazer */
   marcarAlteracao(nome: string): Promise<Resultado>;
   apagar(nome: string): Promise<Resultado>;
-  renomear(antes: string, depois: string, como?: ComoRenomear): Promise<Resultado>;
+  /** o nome da arte na cópia do card; nada volta ao roteiro (ADR 0014) */
+  renomear(antes: string, depois: string): Promise<Resultado>;
+  /** "usar a do roteiro" (#487): a arte mexida volta ao nome de origem, uma de cada vez (o renomear, com o desfazer) */
+  usarADoRoteiro(nome: string): Promise<Resultado>;
   apontar(duvida: ArteEmDuvida, arte: string): Promise<Resultado>;
   incluir(nome: string): Promise<Resultado>;
   incluirAlteracao(texto: string): Promise<Resultado>;
@@ -194,17 +188,14 @@ export function criarArtesDoCard(adaptador: AdaptadorDasArtes, { agora = Date.no
     agir(feita ? 'marcou a arte' : 'desmarcou a arte', { tipo: 'arte', arte: nome, acao: feita ? 'marcar' : 'desmarcar' }, comArtes((l) => l.map((x) => (x.nome === nome ? { ...x, feita } : x)))).then(so);
   const feitaAgora = (nome: string) => !!lista().artes.find((a) => a.nome === nome)?.feita;
 
-  const renomear = async (antes: string, depois: string, desfazendo: boolean, { daRevisao = false }: ComoRenomear = {}): Promise<Resultado> => {
-    const marca = daRevisao ? { daRevisao: true as const } : {};
+  const renomear = async (antes: string, depois: string, desfazendo: boolean): Promise<Resultado> => {
     let d: DesfazerDasArtes | null = null;
     if (desfazendo) guardar(null);
-    else guardar((d = { tipo: 'renomeou', antes, depois, soNoCard: false, ...marca, vez: agora() }));
-    const r = await agir(desfazendo ? 'devolveu o nome da arte' : 'mudou o texto da arte', { tipo: 'renomear', antes, depois, desfazendo, ...marca }, comArtes((l) => l.map((x) => (x.nome === antes ? { ...x, nome: depois, itens: x.itens.length > 1 ? x.itens : [depois] } : x))));
-    const soNoCard = !!r.resposta?.soNoCard;
+    else guardar((d = { tipo: 'renomeou', antes, depois, vez: agora() }));
+    // o nome de origem fica com a arte (ADR 0014): é ele que diz se a cópia do card está mexida
+    const r = await agir(desfazendo ? 'devolveu o nome da arte' : 'mudou o texto da arte', { tipo: 'renomear', antes, depois, desfazendo }, comArtes((l) => l.map((x) => (x.nome === antes ? { ...x, nome: depois, itens: x.itens.length > 1 ? x.itens : [depois] } : x))));
     if (d && !r.ok) esquecerSe(d);
-    // #364: a arte que não está no texto do roteiro (só no card, ou na dúvida): a caixinha avisa
-    else if (d && soNoCard && estado.desfazer === d) guardar({ ...d, soNoCard: true });
-    return r.ok ? { ...so(r), renomeou: { antes, depois, soNoCard } } : so(r);
+    return so(r);
   };
 
   const apontar = async (duvida: ArteEmDuvida, arte: string, desfazendo: boolean): Promise<Resultado> => {
@@ -272,7 +263,12 @@ export function criarArtesDoCard(adaptador: AdaptadorDasArtes, { agora = Date.no
       }
       return so(r);
     },
-    renomear: (antes, depois, como) => renomear(antes, depois, false, como),
+    renomear: (antes, depois) => renomear(antes, depois, false),
+    async usarADoRoteiro(nome) {
+      const a = lista().artes.find((x) => x.nome === nome);
+      if (!a || !ehMexida(a)) return NADA;
+      return renomear(nome, a.origem!, false);
+    },
     apontar: (duvida, arte) => apontar(duvida, arte, false),
     async incluir(nome) {
       const n = nome.trim();
@@ -292,7 +288,7 @@ export function criarArtesDoCard(adaptador: AdaptadorDasArtes, { agora = Date.no
         case 'apagou':
           return devolver(d);
         case 'renomeou':
-          return renomear(d.depois, d.antes, true, { daRevisao: !!d.daRevisao });
+          return renomear(d.depois, d.antes, true);
         case 'apontou':
           return apontar(d.duvida, d.arte, true);
         case 'alteracao':
@@ -319,8 +315,6 @@ export interface AdaptadorEmMemoria extends AdaptadorDasArtes {
   recusar(motivo: string): void;
   /** o próximo pedido responde com esse aviso (o Trello que falhou) */
   avisar(aviso: string): void;
-  /** o próximo renomear responde que a arte não está no texto do roteiro */
-  soNoCard(): void;
 }
 
 /**
@@ -339,7 +333,6 @@ export function adaptadorEmMemoria(inicial: { artes?: readonly ArteDoCard[]; emD
   let esperando: { soltar: () => void }[] = [];
   let recusa: string | null = null;
   let aviso = '';
-  let foraDoTexto = false;
 
   const achar = (nome: string) => {
     const i = artes.findIndex((a) => a.nome === nome);
@@ -409,7 +402,6 @@ export function adaptadorEmMemoria(inicial: { artes?: readonly ArteDoCard[]; emD
     },
     recusar: (motivo) => void (recusa = motivo),
     avisar: (a) => void (aviso = a),
-    soNoCard: () => void (foraDoTexto = true),
     pedir(p) {
       pedidos.push(structuredClone(p));
       const recusado = recusa;
@@ -424,9 +416,8 @@ export function adaptadorEmMemoria(inicial: { artes?: readonly ArteDoCard[]; emD
         }
       if (erro) resposta = {};
       else {
-        resposta = { aberta: { artesDoCard: [...artes], artesEmDuvida: [...emDuvida] } as unknown as ProducaoAberta, producao: null, ...(aviso ? { aviso } : {}), ...(p.tipo === 'renomear' && foraDoTexto ? { soNoCard: true } : {}) };
+        resposta = { aberta: { artesDoCard: [...artes], artesEmDuvida: [...emDuvida] } as unknown as ProducaoAberta, producao: null, ...(aviso ? { aviso } : {}) };
         aviso = '';
-        if (p.tipo === 'renomear') foraDoTexto = false;
       }
       const responder = () => (erro ? Promise.reject(erro) : Promise.resolve(resposta));
       if (!segurando) return responder();

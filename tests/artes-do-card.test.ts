@@ -120,41 +120,56 @@ describe('Artes do card', () => {
       expect(artes.ler().apagada).toBeNull();
     });
 
-    it('renomear guarda o desfazer, que devolve o nome de antes; a arte só no card avisa na caixinha (#364)', async () => {
+    it('renomear guarda o desfazer, que devolve o nome de antes', async () => {
       const servidor = adaptadorEmMemoria({ artes: [arte('GC')] });
       const artes = criarArtesDoCard(servidor);
       artes.receber(aberta([arte('GC')]));
-      servidor.soNoCard();
-      await artes.renomear('GC', 'GC NOVO');
+      expect(await artes.renomear('GC', 'GC NOVO')).toEqual({ ok: true, aviso: '' });
       expect(nomes(artes.ler().artes)).toEqual(['GC NOVO']);
-      expect(artes.ler().desfazer).toMatchObject({ tipo: 'renomeou', antes: 'GC', depois: 'GC NOVO', soNoCard: true });
+      expect(artes.ler().desfazer).toMatchObject({ tipo: 'renomeou', antes: 'GC', depois: 'GC NOVO' });
       await artes.desfazer();
       expect(nomes(artes.ler().artes)).toEqual(['GC']);
-      expect(servidor.pedidos.at(-1)).toEqual({ tipo: 'renomear', antes: 'GC NOVO', depois: 'GC', desfazendo: true });
+      expect(servidor.pedidos).toEqual([
+        { tipo: 'renomear', antes: 'GC', depois: 'GC NOVO', desfazendo: false },
+        { tipo: 'renomear', antes: 'GC NOVO', depois: 'GC', desfazendo: true },
+      ]);
       expect(artes.ler().desfazer).toBeNull();
     });
 
-    it('o renomear da lateral da revisão vai marcado "da revisão", e o desfazer dele também (#364, #480)', async () => {
-      const servidor = adaptadorEmMemoria({ artes: [arte('GC')] });
+    it('o nome de origem fica com a arte renomeada no card: a cópia mexida (#487, ADR 0014)', async () => {
+      const servidor = adaptadorEmMemoria({ artes: [{ ...arte('GC'), origem: 'GC' }] });
       const artes = criarArtesDoCard(servidor);
-      artes.receber(aberta([arte('GC')]));
-      await artes.renomear('GC', 'GC NOVO', { daRevisao: true });
-      expect(servidor.pedidos.at(-1)).toEqual({ tipo: 'renomear', antes: 'GC', depois: 'GC NOVO', desfazendo: false, daRevisao: true });
-      await artes.desfazer();
-      expect(servidor.pedidos.at(-1)).toEqual({ tipo: 'renomear', antes: 'GC NOVO', depois: 'GC', desfazendo: true, daRevisao: true });
+      artes.receber(aberta([{ ...arte('GC'), origem: 'GC' }]));
+      servidor.segurar();
+      const indo = artes.renomear('GC', 'GC NOVO');
+      expect(artes.ler().artes?.[0]).toMatchObject({ nome: 'GC NOVO', origem: 'GC' });
+      await servidor.soltar();
+      await indo;
+      expect(artes.ler().artes?.[0]).toMatchObject({ nome: 'GC NOVO', origem: 'GC' });
     });
 
-    it('o renomear (e o desfazer dele) diz que nome virou qual e se a arte está no texto do roteiro (o riscado, #371)', async () => {
-      const servidor = adaptadorEmMemoria({ artes: [arte('GC'), arte('VINHETA')] });
+    it('"usar a do roteiro" volta a arte mexida ao nome do roteiro, uma de cada vez, com o desfazer (#487)', async () => {
+      const lista = [{ ...arte('GC NOVO'), origem: 'GC' }, { ...arte('VINHETA 2'), origem: 'VINHETA' }];
+      const servidor = adaptadorEmMemoria({ artes: lista });
       const artes = criarArtesDoCard(servidor);
-      artes.receber(aberta([arte('GC'), arte('VINHETA')]));
-      expect(await artes.renomear('GC', 'GC NOVO')).toEqual({ ok: true, aviso: '', renomeou: { antes: 'GC', depois: 'GC NOVO', soNoCard: false } });
-      expect(await artes.desfazer()).toEqual({ ok: true, aviso: '', renomeou: { antes: 'GC NOVO', depois: 'GC', soNoCard: false } });
-      servidor.soNoCard();
-      expect((await artes.renomear('VINHETA', 'VINHETA 2')).renomeou).toEqual({ antes: 'VINHETA', depois: 'VINHETA 2', soNoCard: true });
-      // a recusa não renomeou nada
-      servidor.recusar('o Trello caiu.');
-      expect((await artes.renomear('VINHETA 2', 'VINHETA 3')).renomeou).toBeUndefined();
+      artes.receber(aberta(lista));
+      expect(await artes.usarADoRoteiro('GC NOVO')).toEqual({ ok: true, aviso: '' });
+      expect(nomes(artes.ler().artes)).toEqual(['GC', 'VINHETA 2']);
+      expect(servidor.pedidos).toEqual([{ tipo: 'renomear', antes: 'GC NOVO', depois: 'GC', desfazendo: false }]);
+      expect(artes.ler().desfazer).toMatchObject({ tipo: 'renomeou', antes: 'GC NOVO', depois: 'GC' });
+      await artes.desfazer();
+      expect(nomes(artes.ler().artes)).toEqual(['GC NOVO', 'VINHETA 2']);
+    });
+
+    it('"usar a do roteiro" não pede nada para a arte intocada, a nova ou a que não está no card', async () => {
+      const lista = [{ ...arte('GC'), origem: 'GC' }, arte('VINHETA')];
+      const servidor = adaptadorEmMemoria({ artes: lista });
+      const artes = criarArtesDoCard(servidor);
+      artes.receber(aberta(lista));
+      expect(await artes.usarADoRoteiro('GC')).toEqual({ ok: true, aviso: '' });
+      expect(await artes.usarADoRoteiro('VINHETA')).toEqual({ ok: true, aviso: '' });
+      expect(await artes.usarADoRoteiro('LETTERING')).toEqual({ ok: true, aviso: '' });
+      expect(servidor.pedidos).toEqual([]);
     });
 
     it('apontar a dúvida tira a pergunta e dá o nome do texto; o desfazer devolve os dois (#347)', async () => {

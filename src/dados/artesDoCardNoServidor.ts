@@ -13,7 +13,7 @@ export const adaptadorHttp = (producao: string): AdaptadorDasArtes => ({
       case 'alteracao':
         return incluirAlteracao(producao, p.texto);
       case 'renomear':
-        return renomearArteDaProducao(producao, p.antes, p.depois, p.desfazendo, !!p.daRevisao);
+        return renomearArteDaProducao(producao, p.antes, p.depois, p.desfazendo);
       case 'apontar':
         return apontarArteEmDuvida(producao, p.duvida, p.arte, p.desfazendo);
       case 'fogo':

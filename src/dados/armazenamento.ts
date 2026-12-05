@@ -17,6 +17,7 @@ import { areaDeEntrada, areasDaPessoa, chaveDaExibicao, ehArea, exibicaoDaArea, 
 import type { CicloDoRoteiro } from '../modelo/cicloDoRoteiro';
 import type { AvisoDoHoje } from '../modelo/avisosDoHoje';
 import type { ArtesDoRoteiro } from '../modelo/artesDoRoteiro';
+import type { DicaNoCard } from '../modelo/copiaDasArtes';
 import type { RascunhoGuardado } from '../modelo/pedidoAvulso';
 import { redatorNoTexto, sugestoesDoRedator, type RedatorDoHistorico } from '../modelo/redator';
 import { artesParaOCard, artesUnicas, exportar, quantasAProduzir } from '../modelo/exportar';
@@ -2236,27 +2237,16 @@ export interface ArteDoCard {
   itens: string[];
   feita: boolean;
   fogo: 1 | 2 | 3;
-  /** #340: a arte mudou no Trello (ou no card) e reescreveu o roteiro, e ninguém abriu o roteiro ainda */
-  mudou?: MarcaDaArteMudada;
+  /** #487 (ADR 0014): o nome de origem, o nome da arte no roteiro (a cópia do card é mexida quando o nome é outro); sem
+      ele, a arte não tem vínculo com o roteiro (a de fora do texto, a alteração, o card sem roteiro) */
+  origem?: string;
 }
-/** A marca da arte que mudou no Trello ou no card (#340): de onde, quem (o nome; null quando a fonte não diz), quando e
-    o nome de antes. */
-export interface MarcaDaArteMudada {
-  deOnde: 'trello' | 'lista';
-  quem: string | null;
-  quando: string;
-  antes: string;
-}
-/** A arte mudada como a revisão recebe ao abrir o roteiro (#340): o nome de agora e a marca. #371: 'revisao' é a
-    renomeada na lista da própria revisão, que só a página guarda (o riscado no texto). */
-export interface ArteMudada extends Omit<MarcaDaArteMudada, 'deOnde'> {
-  deOnde: MarcaDaArteMudada['deOnde'] | 'revisao';
-  arte: string;
-}
-/** Abri o roteiro (#340): as artes que mudaram no Trello ou no card e reescreveram o texto. Elas deixam de estar marcadas
-    no card, na lista e no Hoje (quem abriu fica na linha do tempo). Sem servidor, nenhuma. */
-export const verArtesMudadas = async (roteiro: string): Promise<ArteMudada[]> =>
-  armazenamento.tipo !== 'servidor' ? [] : ((await pedir<{ artes: ArteMudada[] }>(`/api/roteiros/${encodeURIComponent(roteiro)}/artes-mudadas`, { method: 'POST', body: '{}' })).artes ?? []);
+/** A dica de leitura (#487, regra 2): a arte do roteiro (o nome dele) que tem outro nome na cópia do card. */
+export type { DicaNoCard };
+/** As artes do roteiro com outro nome na cópia do card (#487): a dica "no card: X" da revisão e da escrita. Só leitura;
+    sem servidor, nenhuma. */
+export const lerArtesNoCard = async (roteiro: string): Promise<DicaNoCard[]> =>
+  armazenamento.tipo !== 'servidor' ? [] : ((await pedir<{ artes: DicaNoCard[] }>(`/api/roteiros/${encodeURIComponent(roteiro)}/artes-no-card`)).artes ?? []);
 /** Os caminhos da arte do roteiro aberto (#228): os de cada Produção ligada ao Roteiro, com a praça; vazio sem nenhum. */
 export const lerCaminhosDoRoteiro = (roteiro: string) => pedir<{ producoes: { praca: string; caminhos: CaminhosDaArte }[] }>(`/api/roteiros/${encodeURIComponent(roteiro)}/caminhos`);
 /** As Produções do Roteiro (#240): o id e a praça de cada uma (vazio antes de ir para a produção da arte). */
@@ -2346,14 +2336,13 @@ export function marcarCardAberto(producao: string): void {
 export const lerAvisosDoHoje = () => (armazenamento.tipo === 'servidor' ? pedir<{ avisos: AvisoDoHoje[] }>('/api/inicio/avisos').then((r) => r.avisos ?? []) : Promise.resolve([] as AvisoDoHoje[]));
 /** O × do aviso (lembrado por pessoa); com `voltar`, o desfazer. */
 export const tirarAvisoDoHoje = (id: string, voltar = false) => pedir<{ ok: boolean }>('/api/inicio/avisos', { method: 'POST', body: JSON.stringify(voltar ? { id, voltar: true } : { id }) });
-/** O texto do roteiro no card aberto (#408, a C do #409): o documento de agora, as versões guardadas (a mais nova
-    primeiro; vazia para quem não as vê) e as artes mudadas do card (o riscado), sem tirar a marca de ninguém. */
+/** O texto do roteiro no card aberto (#408, a C do #409): o documento de agora e as versões guardadas (a mais nova
+    primeiro; vazia para quem não as vê). */
 export interface TextoDoCard {
   roteiro: string | null;
   meta?: Meta;
   doc?: NoJSON;
   versoes?: Versao[];
-  mudadas?: ArteMudada[];
 }
 export const lerTextoDoCard = (producao: string) => (armazenamento.tipo === 'servidor' ? pedir<TextoDoCard>(`/api/producoes/texto?producao=${encodeURIComponent(producao)}`) : Promise.resolve<TextoDoCard>({ roteiro: null }));
 /** Uma versão guardada do texto do card (#408): a meta e o documento daquela versão. */
@@ -2406,8 +2395,6 @@ export interface RespostaDoCardAberto {
   aberta: ProducaoAberta | null;
   /** o que mudou só no PROMeiro (o Trello recusou o prazo, #222) */
   aviso?: string;
-  /** #364: a arte renomeada não está no texto do roteiro ligado (só no card, ou na dúvida) */
-  soNoCard?: boolean;
 }
 const noCardAberto = (o: string, corpo: object) => pedir<RespostaDoCardAberto>(`/api/producoes/${o}`, { method: 'POST', body: JSON.stringify(corpo) });
 /** O prazo da Produção (#222): o instante ISO (o dia e a hora de São Paulo), ou null para tirar. O PROMeiro grava, e o
@@ -2460,11 +2447,10 @@ export interface ArteEmDuvida {
 /** Responde "qual arte é esta?" (#347): a arte do card ganha o nome do texto; `desfazer` devolve o nome e a pergunta. */
 export const apontarArteEmDuvida = (producao: string, duvida: ArteEmDuvida, arte: string, desfazer = false) =>
   noCardAberto('arte-em-duvida', { producao, texto: duvida.texto, arte, ...(desfazer ? { desfazer: true, antes: duvida.antes, opcoes: duvida.opcoes } : {}) });
-/** A arte renomeada na lista (#339), da revisão ou do card: reescreve a marca no texto do roteiro e vai ao card, ao
-    Trello e ao Teable; `desfazer` devolve o nome de antes (marcado como desfeito na linha do tempo); `daRevisao` (#364),
-    a lista da própria revisão, que não deixa a marca "mudou no card". */
-export const renomearArteDaProducao = (producao: string, arte: string, nome: string, desfazer = false, daRevisao = false) =>
-  noCardAberto('renomear-arte', { producao, arte, nome, ...(desfazer ? { desfazer: true } : {}), ...(daRevisao ? { daRevisao: true } : {}) });
+/** A arte renomeada na lista (#339), da revisão ou do card: muda só a cópia das artes do card (#487: o roteiro não é
+    reescrito) e vai ao Trello e ao Teable; `desfazer` devolve o nome de antes (marcado como desfeito na linha do tempo).
+    É também o "usar a do roteiro" (#487: o nome de origem de volta). */
+export const renomearArteDaProducao = (producao: string, arte: string, nome: string, desfazer = false) => noCardAberto('renomear-arte', { producao, arte, nome, ...(desfazer ? { desfazer: true } : {}) });
 export const incluirAlteracao = (producao: string, texto: string) => noCardAberto('arte', { producao, arte: texto, acao: 'incluir', alteracao: true });
 /** As escolhas das etiquetas da arte (#237): as do quadro do Trello, sem o IGNORAR e sem as automáticas, com o tom. */
 export const lerEscolhasDaArte = async () => (await pedir<{ escolhas: { nome: string; tom: number | null }[] }>('/api/etiquetas-da-arte')).escolhas;

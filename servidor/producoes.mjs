@@ -41,6 +41,7 @@ import { eventosDaReleitura, nivelDaComplexidade } from '../src/modelo/eventosDo
 import { eventosDoCardDeFilme } from '../src/modelo/cardsDeFilme.ts';
 import { artesAgrupadas, artesDaProducao } from './trello.mjs';
 import { renomeioNoTexto } from '../src/modelo/arteNoTexto.ts';
+import { casarPeloTexto } from '../src/modelo/checklistDoCard.ts';
 import { chaveDeArte } from '../src/modelo/diferencas.ts';
 import { dataDaClaquete } from '../src/modelo/vocabularios.ts';
 import { hojeEmSaoPaulo, prazoDoDiaDeAntes } from '../src/modelo/prazo.ts';
@@ -161,8 +162,12 @@ export function criarTabelaDasProducoes(db) {
   // pergunta "qual arte é esta?" ([{ texto, antes, opcoes, quem, quando }], em JSON)
   if (!tem('producoes', 'artes_em_duvida')) db.exec(`ALTER TABLE producoes ADD COLUMN artes_em_duvida TEXT NOT NULL DEFAULT '[]'`);
   // #340: as artes que mudaram no Trello (ou no card) e reescreveram o texto do roteiro, até alguém abrir o roteiro:
-  // [{ arte (o nome de agora), antes, deOnde, quem, quando }]
+  // [{ arte (o nome de agora), antes, deOnde, quem, quando }]. #487 (ADR 0014): o roteiro não é mais reescrito, e a
+  // coluna não é mais lida nem escrita; fica guardada, sem migração
   if (!tem('producoes', 'artes_mudadas')) db.exec(`ALTER TABLE producoes ADD COLUMN artes_mudadas TEXT NOT NULL DEFAULT '[]'`);
+  // #487 (ADR 0014): o vínculo da cópia das artes do card com o roteiro, o nome de origem de cada item (o nome dele no
+  // roteiro): { chave do item do card: o nome de origem } em JSON; null enquanto o card não leu o texto do roteiro
+  if (!tem('producoes', 'artes_origem')) db.exec('ALTER TABLE producoes ADD COLUMN artes_origem TEXT');
   // o fogo das artes da Produção sem Roteiro (#174): as marcas de complexidade { chave da arte: 2 | 3 } em JSON, como as
   // da meta do Roteiro (a BAIXA não é guardada); quando um Roteiro é ligado, passam para ele (e a coluna se esvazia)
   if (!tem('producoes', 'fogo_das_artes')) db.exec(`ALTER TABLE producoes ADD COLUMN fogo_das_artes TEXT NOT NULL DEFAULT '{}'`);
@@ -681,8 +686,7 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     ultimaApontada: db.prepare("SELECT id FROM eventos WHERE producao_id = ? AND tipo = 'arte-renomeada' AND de_onde = 'lista' AND antes = ? AND depois = ? AND desfaz IS NULL ORDER BY quando DESC, anotado_em DESC LIMIT 1"),
     mudarArtesEmDuvida: db.prepare('UPDATE producoes SET artes_em_duvida = ? WHERE id = ?'),
     marcarApontada: db.prepare("UPDATE eventos SET campo = 'apontou' WHERE id = ?"),
-    mudarArtesMudadas: db.prepare('UPDATE producoes SET artes_mudadas = ? WHERE id = ?'),
-    mudarSoOTextoVisto: db.prepare('UPDATE producoes SET texto_visto = ? WHERE id = ?'),
+    mudarOrigens: db.prepare('UPDATE producoes SET artes_origem = ? WHERE id = ?'),
     // os nomes que as artes do card já tiveram e a hora da última mudança de cada uma (#338)
     // #399: com o quem_id, a origem e o app, para a autoria do Trello
     nomesDasArtes: db.prepare("SELECT tipo, campo, antes, depois, quando, de_onde, quem_id, quem_nome, origem, app_do_trello FROM eventos WHERE producao_id = ? AND tipo IN ('arte-renomeada', 'arte-incluida') AND desfaz IS NULL ORDER BY quando, anotado_em"),
@@ -902,7 +906,8 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
 
   /**
    * Renomeia uma arte da Produção (#255): a incluída no card muda na lista dela; a da produção da arte ganha o nome
-   * novo nas renomeadas (pela chave do item original, que a releitura do Teable continua trazendo). A marca vai junto.
+   * novo nas renomeadas (pela chave do item original, que a releitura do Teable continua trazendo). A marca e o vínculo
+   * com o roteiro (#487) vão junto.
    */
   function renomearNaProducao(id, de, para, em) {
     const a = q.daProducao.get(id);
@@ -921,6 +926,14 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     }
     const marcadas = lista(a.artes_marcadas).map((x) => (chaveDeArte(x) === k ? String(para) : x));
     q.mudarRenomeadas.run(JSON.stringify(renomeadas), JSON.stringify(novas), JSON.stringify(marcadas), em, id);
+    // #487: o vínculo com o roteiro (o nome de origem) acompanha o item: a cópia muda, o roteiro não
+    const kp = chaveDeArte(String(para));
+    const o = origensGuardadas(q.doId.get(id));
+    if (o && typeof o[k] === 'string' && k !== kp) {
+      o[kp] = o[k];
+      delete o[k];
+      q.mudarOrigens.run(JSON.stringify(o), id);
+    }
   }
 
   /** O filme do evento "campo: filme" (#441): { id (null no digitado), titulo }, ou null. */
@@ -1002,6 +1015,8 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     if (!guardada) return false;
     const artes = lista(guardada.artes);
     q.mudarArtesDoEnvio.run(JSON.stringify(artes), artes.length, em, id);
+    // #487: as artes do envio vêm do roteiro: o nome de origem é o nome delas
+    vincular(id, artes.map((a) => ({ card: a, origem: a })));
     q.tirarArtesDoEnvio.run(cardId, '');
     return true;
   }
@@ -1187,22 +1202,27 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
 
   /**
    * A mudança de arte (#337, #338): a operação única que muda as artes da Produção, de onde quer que venha (o roteiro, a
-   * lista ou o Trello), numa transação: a arte renomeada e a incluída viram eventos com quem mudou, de onde, o tipo
-   * (alteração ou acerto, quando quem mudou diz: o #341) e o antes e o depois, e mudam a Produção; a mudança do texto que
-   * o card venceu (o card mudou depois) fica só na linha do tempo ("arte-mantida"); a que saiu do texto fica no card,
-   * sem perguntar (#418); e, vindo do roteiro, as artes do texto de agora ficam como o visto. O Trello e o
-   * Teable vêm depois, fora da transação (servidor/mudanca-de-arte.mjs).
+   * lista ou o Trello), numa transação: a arte renomeada, a incluída e a apagada viram eventos com quem mudou, de onde, o
+   * tipo (alteração ou acerto, quando quem mudou diz: o #341) e o antes e o depois, e mudam a Produção. #487 (ADR 0014): a
+   * descida do roteiro para a cópia do card traz também a mexida que o roteiro mudou (`mantidas`: o card fica, e a linha
+   * do tempo diz "o roteiro mudou esta arte para X"), a feita que saiu do roteiro (`sairam`: fica, "saiu do roteiro na
+   * V2"), a não feita que saiu (`apagar`: some) e o vínculo de cada arte com o roteiro (`vinculos`, o nome de origem). A
+   * mudança da lista e do Trello muda só a cópia: o vínculo acompanha o nome do item. Vindo do roteiro, as artes do texto
+   * de agora ficam como o visto. O Trello e o Teable vêm depois, fora da transação (servidor/mudanca-de-arte.mjs).
    * @param pedido { deOnde: 'roteiro' | 'lista' | 'trello', quem: { email, nome } | null, tipo: 'alteracao' | 'acerto' |
-   *   null, quando (ISO), renomear: [{ antes, depois }], incluir: [nome], mantidas: [{ texto, card }] }
+   *   null, quando (ISO), renomear: [{ antes, depois }], incluir: [nome], apagar: [nome], mantidas: [{ texto, card }],
+   *   sairam: [nome], vinculos: [{ card, origem }], versao (a marca da versão do roteiro, "V2"; '' sem versão) }
    * @param o.textoVisto os itens das artes do texto de agora (só do roteiro)
-   * @returns { renomear, incluir } o que mudou a Produção
+   * @returns { renomear, incluir, apagar } o que mudou a Produção
    */
-  function mudancaDeArte(id, { deOnde, quem = null, tipo = null, quando, renomear = [], incluir = [], mantidas = [], duvidas = [], desfaz = null, apontou = false }, { textoVisto } = {}) {
+  function mudancaDeArte(id, { deOnde, quem = null, tipo = null, quando, renomear = [], incluir = [], apagar = [], mantidas = [], sairam = [], vinculos = [], versao = '', duvidas = [], desfaz = null, apontou = false }, { textoVisto } = {}) {
     const em = new Date().toISOString();
     const de = DE_ONDE[deOnde];
     if (!de) throw new Error(`a mudança de arte vem do roteiro, da lista ou do Trello, não de ${deOnde}`);
     const hora = quando || em;
     const origem = de === DE_ONDE.trello ? ORIGEM_TRELLO : ORIGEM_PROMEIRO;
+    // #487: o card de antes do #487 ganha o vínculo pela última leitura do texto antes de a cópia mudar
+    origensDasArtes(id);
     const anotar = (t, antes, depois) => {
       const ev = randomUUID();
       q.anotarAMudanca.run(ev, id, t, antes, depois, quem?.email ?? (de === DE_ONDE.trello ? 'trello' : null), quem?.nome ?? (de === DE_ONDE.trello ? 'Trello' : null), hora, origem, de, tipo === 'alteracao' || tipo === 'acerto' ? tipo : null, desfaz, em);
@@ -1211,12 +1231,18 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     };
     db.exec('BEGIN');
     try {
-      const evs = [...renomear.map((r) => ({ tipo: 'arte-renomeada', antes: r.antes, depois: r.depois })), ...incluir.map((a) => ({ tipo: 'arte-incluida', antes: null, depois: a }))];
+      const evs = [...renomear.map((r) => ({ tipo: 'arte-renomeada', antes: r.antes, depois: r.depois })), ...incluir.map((a) => ({ tipo: 'arte-incluida', antes: null, depois: a })), ...apagar.map((a) => ({ tipo: 'arte-apagada', antes: a, depois: null }))];
       for (const ev of evs) {
         anotar(ev.tipo, ev.antes, ev.depois);
         mudarAProducao(id, { ...ev, quando: hora }, em, []);
       }
+      // #487: o roteiro mudou a arte mexida no card: o card fica, e a linha do tempo avisa (o "usar a do roteiro")
       for (const m of mantidas) anotar('arte-mantida', m.texto, m.card);
+      // #487: a feita que saiu do roteiro fica no card; a linha do tempo diz em que versão ela saiu
+      for (const a of sairam) anotar('arte-saiu', a, versao || null);
+      // o vínculo com o roteiro: o nome de origem de cada arte (a resposta ao "qual arte é esta?" passa a ser a do texto)
+      const vinculo = [...vinculos, ...(apontou && !desfaz ? renomear.map((r) => ({ card: r.depois, origem: r.depois })) : [])];
+      if (vinculo.length || sairam.length || apagar.length) vincular(id, vinculo, [...sairam, ...apagar]);
       if (textoVisto) q.mudarTextoVisto.run(JSON.stringify(textoVisto), id);
       // #347: a dúvida do texto de agora; a que o texto já deixou (o nome mudou de novo) não pergunta mais
       if (textoVisto || duvidas.length) {
@@ -1232,7 +1258,58 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
       db.exec('ROLLBACK');
       throw e;
     }
-    return { renomear, incluir };
+    return { renomear, incluir, apagar };
+  }
+
+  /** O vínculo guardado (#487): { chave do item do card: o nome de origem }, ou null (o card que ainda não leu o texto). */
+  function origensGuardadas(l) {
+    try {
+      const o = JSON.parse(l?.artes_origem ?? 'null');
+      return o && typeof o === 'object' && !Array.isArray(o) ? Object.fromEntries(Object.entries(o).filter(([, v]) => typeof v === 'string')) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * O vínculo da cópia das artes com o roteiro (#487, ADR 0014): o nome de origem (o nome no roteiro) de cada item do
+   * card que veio do roteiro; a arte de fora do texto e a alteração não têm. O card de antes do #487, que ainda não
+   * guardava o vínculo, ganha-o na primeira vez, pela regra de casar o texto (`casarPeloTexto`) com a última leitura do
+   * texto do roteiro (sem a dúvida, que fica sem vínculo).
+   * @returns { item do card: o nome de origem }, ou null sem a leitura do texto (o card sem roteiro)
+   */
+  function origensDasArtes(id) {
+    const l = q.doId.get(id);
+    if (!l) return null;
+    const k = chaveDeArte;
+    let o = origensGuardadas(l);
+    if (!o) {
+      let visto = null;
+      try {
+        visto = JSON.parse(l.texto_visto ?? 'null');
+      } catch {
+        visto = null;
+      }
+      if (!Array.isArray(visto)) return null;
+      const { doCard } = casarPeloTexto(visto.map(String), artesQueValem(l), nomesDasArtes(id).antigos);
+      o = {};
+      doCard.forEach((a, i) => {
+        if (a !== null) o[k(a)] = String(visto[i]);
+      });
+      q.mudarOrigens.run(JSON.stringify(o), id);
+    }
+    return Object.fromEntries(artesQueValem(l).flatMap((a) => (typeof o[k(a)] === 'string' ? [[a, o[k(a)]]] : [])));
+  }
+
+  /** O vínculo de cada item com o roteiro (#487): `vinculos` [{ card, origem }] passam a valer; os de `sem` saem. */
+  function vincular(id, vinculos, sem = []) {
+    const l = q.doId.get(id);
+    if (!l) return;
+    const k = chaveDeArte;
+    const o = origensGuardadas(l) ?? {};
+    for (const a of sem) delete o[k(String(a))];
+    for (const v of vinculos) if (k(String(v.card ?? ''))) o[k(String(v.card))] = String(v.origem);
+    q.mudarOrigens.run(JSON.stringify(o), id);
   }
 
   /**
@@ -1259,34 +1336,6 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     }
     const antigos = Object.fromEntries(artesQueValem(l).map((a) => [a, [...new Set(antes.get(k(a)) ?? [])]]));
     return { antigos, quando: (nome) => horas.get(k(String(nome ?? ''))) ?? null };
-  }
-
-  /**
-   * Os nomes corrigidos no card (#367, #369): cada arte renomeada no Trello ou na lista do card, com o nome que ela tinha
-   * antes e o nome que ela tem agora no card (o da renomeada, ou o de uma mudança depois dela), de onde, quem mudou e
-   * quando. Só as que ainda valem.
-   * @returns [{ antes, depois, deOnde ('trello' ou 'lista'), quem (o nome, ou null), quando }]
-   */
-  function renomeadasNoCard(id) {
-    const l = q.doId.get(id);
-    if (!l) return [];
-    const k = chaveDeArte;
-    // #399: quem mudou pela autoria do Trello (o dono do token e o app são a automação, ou quem fez de verdade)
-    const todos = q.nomesDasArtes.all(id);
-    const autoria = comAutoria(todos.map(doEvento));
-    const eventos = todos.map((e, i) => ({ ...e, quem_nome: autoria[i].quem?.nome ?? e.quem_nome })).filter((e) => e.tipo === 'arte-renomeada' && e.antes && e.depois);
-    const valem = artesQueValem(l);
-    const out = [];
-    eventos.forEach((e, i) => {
-      if (e.de_onde !== DE_ONDE.trello && e.de_onde !== DE_ONDE.lista) return;
-      // o nome de agora: as mudanças depois desta, uma atrás da outra
-      let agora = String(e.depois);
-      for (const d of eventos.slice(i + 1)) if (k(String(d.antes)) === k(agora)) agora = String(d.depois);
-      const noCard = valem.find((a) => k(a) === k(agora));
-      if (!noCard || k(noCard) === k(String(e.antes))) return;
-      out.push({ antes: String(e.antes), depois: noCard, deOnde: e.de_onde, quem: e.quem_nome ?? null, quando: String(e.quando) });
-    });
-    return out;
   }
 
   /**
@@ -1320,8 +1369,8 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
   function textoDe(id, { comHerdado = false } = {}) {
     const r = q.textoDaProducao.get(id);
     if (!r) return null;
-    // #347: o reenvio (V2 ou letra) que a revisão ainda não enviou: o texto dele ainda não vale para o card. #364: a
-    // mudança de arte do Trello ou do card o reescreve mesmo assim (`comHerdado`, com `herdado: true`)
+    // #347: o reenvio (V2 ou letra) que a revisão ainda não enviou: o texto dele ainda não vale para o card (`comHerdado`
+    // o traz, com `herdado: true`)
     const herdado = r.envio_estado === ENVIO_HERDADO;
     if (herdado && !comHerdado) return null;
     try {
@@ -1332,24 +1381,6 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     } catch {
       return null;
     }
-  }
-
-  /**
-   * O visto do texto com os nomes novos (#364): a V2 que espera a revisão (o "herdado") reescrita pela mudança de arte. O
-   * visto continua sendo o da versão de antes (a revisão que enviar compara com ele): só as artes renomeadas mudam nele.
-   * @param renomear [{ antes, depois }] os nomes no texto
-   */
-  function textoVistoRenomeado(id, renomear) {
-    let visto;
-    try {
-      visto = JSON.parse(q.doId.get(id)?.texto_visto ?? 'null');
-    } catch {
-      return;
-    }
-    if (!Array.isArray(visto) || !renomear.length) return;
-    const k = chaveDeArte;
-    const novo = visto.map((v) => renomear.find((r) => k(r.antes) === k(String(v)))?.depois ?? v);
-    if (JSON.stringify(novo) !== JSON.stringify(visto)) q.mudarSoOTextoVisto.run(JSON.stringify(novo), id);
   }
 
   /** O fogo guardado na Produção sem Roteiro (#174) acompanha o nome novo da arte (#364): a marca passa para a chave nova. */
@@ -1402,82 +1433,6 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
 
   /** A dúvida guardada de um nome do texto (#347), ou null. */
   const duvidaDe = (id, texto) => emDuvidaGuardadas(id).find((d) => chaveDeArte(d.texto) === chaveDeArte(String(texto ?? ''))) ?? null;
-
-  /** As marcas guardadas (#340), como estão na coluna. */
-  function mudadasGuardadas(id) {
-    try {
-      const v = JSON.parse(q.doId.get(id)?.artes_mudadas ?? '[]');
-      return Array.isArray(v) ? v.filter((m) => m && typeof m.arte === 'string') : [];
-    } catch {
-      return [];
-    }
-  }
-
-  /**
-   * A marca "mudou no Trello" (ou "no card") das artes que reescreveram o texto do roteiro (#340). A marca nova de uma
-   * arte já marcada fica no lugar da de antes, com o nome de antes da primeira (o que o roteiro tinha quando alguém viu).
-   * @param marcas [{ arte (o nome de agora), antes, deOnde, quem (o nome, ou null), quando }]
-   */
-  function marcarArtesMudadas(id, marcas, { desfazer = false } = {}) {
-    if (!marcas.length) return;
-    const k = chaveDeArte;
-    let todas = mudadasGuardadas(id);
-    for (const m of marcas) {
-      const velha = todas.find((x) => k(x.arte) === k(m.antes));
-      todas = todas.filter((x) => k(x.arte) !== k(m.antes) && k(x.arte) !== k(m.arte));
-      // #377: o desfazer (ou o renomeio que volta ao nome de antes da marca) não deixa marca: o texto volta ao que dizia
-      if (desfazer || (velha && k(velha.antes) === k(m.arte))) continue;
-      todas.push({ arte: m.arte, antes: velha?.antes ?? m.antes, deOnde: m.deOnde, quem: m.quem ?? null, quando: m.quando });
-    }
-    q.mudarArtesMudadas.run(JSON.stringify(todas), id);
-  }
-
-  /** #377: o riscado da lista da própria revisão ('revisao') fica guardado para todos: não é a marca "mudou". */
-  const daRevisao = (m) => m.deOnde === 'revisao';
-
-  /**
-   * O envio da revisão (#387): os riscados da lista da própria revisão ('revisao') saem; a versão seguinte chega limpa.
-   * A marca "mudou" (do card, do Trello) fica até alguém do card ver. @returns se algum saiu
-   */
-  function semRiscadosDaRevisao(id) {
-    const guardadas = mudadasGuardadas(id);
-    if (!guardadas.some(daRevisao)) return false;
-    q.mudarArtesMudadas.run(JSON.stringify(guardadas.filter((m) => !daRevisao(m))), id);
-    return true;
-  }
-
-  /**
-   * As artes marcadas como mudadas (#340) que ainda estão na Produção com esse nome. #377: com as renomeadas na lista
-   * da própria revisão (o riscado, deOnde 'revisao'), que não são a marca "mudou" do card (`soAMarca`).
-   */
-  function artesMudadas(id, { soAMarca = false } = {}) {
-    const l = q.doId.get(id);
-    if (!l) return [];
-    const valem = new Set(artesQueValem(l).map(chaveDeArte));
-    return mudadasGuardadas(id).filter((m) => valem.has(chaveDeArte(m.arte)) && !(soAMarca && daRevisao(m)));
-  }
-
-  /**
-   * Alguém abriu o roteiro (#340): as marcas saem, e a linha do tempo registra quem viu cada uma ("arte-vista", com o
-   * nome de antes, o de agora e de onde ela tinha mudado). #377: o riscado da lista da revisão fica (é para todos).
-   * @returns as marcas que estavam, com os riscados da revisão
-   */
-  function artesVistas(id, quem) {
-    const marcas = artesMudadas(id);
-    const guardadas = mudadasGuardadas(id);
-    if (!guardadas.some((m) => !daRevisao(m))) return marcas;
-    const em = new Date().toISOString();
-    db.exec('BEGIN');
-    try {
-      for (const m of marcas.filter((x) => !daRevisao(x))) q.anotarAMudanca.run(randomUUID(), id, 'arte-vista', m.antes, m.arte, quem?.email ?? null, quem?.nome ?? null, em, ORIGEM_PROMEIRO, DE_ONDE[m.deOnde] ?? null, null, null, em);
-      q.mudarArtesMudadas.run(JSON.stringify(guardadas.filter(daRevisao)), id);
-      db.exec('COMMIT');
-    } catch (e) {
-      db.exec('ROLLBACK');
-      throw e;
-    }
-    return marcas;
-  }
 
   /** O checklist do card como estava na última leitura (#255), ou null. */
   function checklistVisto(id) {
@@ -2295,22 +2250,15 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     doChecklist,
     checklistVisto,
     mudancaDeArte,
-    marcarArtesMudadas,
+    origensDasArtes,
     nomeDoAutorNoTrello,
-    artesMudadas,
-    artesVistas,
-    /** O texto do roteiro reescrito pelo PROMeiro (#340): as artes dele passam a ser as vistas, sem virar mudança. */
-    textoVistoReescrito: (id, visto) => void q.mudarSoOTextoVisto.run(JSON.stringify(visto), id),
-    textoVistoRenomeado,
     fogoComONome,
     artesEmDuvida,
     semDuvida,
-    semRiscadosDaRevisao,
     duvidaDe,
     /** O evento da arte apontada no card (#347) que o desfazer marca. */
     ultimaApontada: (id, antes, depois) => q.ultimaApontada.get(id, String(antes), String(depois))?.id ?? null,
     nomesDasArtes,
-    renomeadasNoCard,
     artesParaOTeable,
     teableAcompanhou,
     /** As Produções do Roteiro (#338), as que não estão arquivadas nem apagadas. */

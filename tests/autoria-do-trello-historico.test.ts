@@ -34,7 +34,8 @@ describe('a autoria do Trello no histórico (#399)', () => {
     ];
     let n = 0;
     producoes.doChecklist(id, mudancas, null, () => new Date(Date.UTC(2026, 11, 1, 11, n++)).toISOString(), (m: { tipo: string; depois: string }) => (m.tipo === 'arte-renomeada' ? quem[['HOJE NA TV', 'AMANHÃ NA TV', 'DOMINGO NA TV'].indexOf(m.depois)] : OUTRA));
-    const r = producoes.renomeadasNoCard(id) as { depois: string; quem: string | null }[];
+    // #487: a lista das renomeadas no card (o que reescrevia o roteiro) saiu; a linha do tempo diz o mesmo
+    const r = (producoes.linhaDoTempo({ producao: id }).eventos as { tipo: string; depois: string; quem: string | null }[]).filter((e) => e.tipo === 'arte-renomeada');
     expect(r.map((x) => [x.depois, x.quem])).toEqual([
       ['HOJE NA TV', 'automação do Trello'],
       ['AMANHÃ NA TV', 'automação do Trello'],
