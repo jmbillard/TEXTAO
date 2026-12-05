@@ -188,14 +188,19 @@ async function aDescricaoNaColuna({ p, painel, nome, tela, capturar }) {
   const secao = painel.locator('.cu-descricao-destaque');
   if (!(await secao.count())) return;
   await p.locator('.card-aberto').evaluate((e) => Promise.race([Promise.allSettled(e.getAnimations({ subtree: true }).filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished)), new Promise((ok) => setTimeout(ok, 3000))]));
-  // a primeira da coluna do card
-  // #441: a primeira da coluna das seções (no celular, logo depois do texto do roteiro)
-  assert.ok(await painel.locator(':is(.cu-lado-rola, .cu-rola)').evaluate((c) => [...c.children].find((e) => e.dataset.secao !== 'texto')?.classList.contains('cu-descricao-destaque')), `${nome}: a Descrição no topo da coluna do card`);
+  // #471 (c8d9463): a Descrição saiu da lista das seções e fica logo acima do texto do roteiro (na coluna dele, no
+  // computador e no tablet; acima da seção do texto, no celular); a ordem e a geometria têm o e2e `descricao-acima-do-roteiro`
+  const acima = await painel.evaluate((card) => {
+    const d = card.querySelector('.cu-descricao-destaque')?.getBoundingClientRect();
+    const t = card.querySelector('.cu-texto-col .cu-texto-caixa, .cu-secao[data-secao="texto"]')?.getBoundingClientRect();
+    return d && t ? { descBase: d.bottom, textoTopo: t.top, descEsq: d.left, textoEsq: t.left } : null;
+  });
+  assert.ok(acima && acima.descBase <= acima.textoTopo + 1 && acima.textoTopo - acima.descBase < 80, `${nome}: a Descrição logo acima do texto do roteiro (${JSON.stringify(acima)})`);
   const medidas = await secao.evaluate((e) => {
     const c = getComputedStyle(e);
     const papel = getComputedStyle(e.closest('.card-aberto')).backgroundColor;
     const texto = e.querySelector('.cu-descricao-texto');
-    const coluna = e.closest('.cu-lado-rola, .cu-rola').getBoundingClientRect();
+    const coluna = e.closest('.cu-lado-rola, .cu-rola, .cu-texto-col').getBoundingClientRect();
     const b = e.getBoundingClientRect();
     return { fundo: c.backgroundColor, papel, borda: parseFloat(c.borderLeftWidth), sombra: c.boxShadow, fonte: getComputedStyle(texto).fontSize, dentro: b.left >= coluna.left - 0.5 && b.right <= coluna.right + 0.5, rotulo: e.querySelector('h3')?.textContent };
   });
@@ -458,7 +463,9 @@ async function oCardUniversal(navegador, url, db, api, trelloFalso, chamadasAoTr
         // o tempo e o selo do roteiro, à vista (o editor fecha a chamada no tempo). #441: na linha da versão do texto (no
         // celular, recolhido, ao lado de "Texto do roteiro")
         assert.equal(await painel.locator(tela === 'celular' ? '.cu-secao[data-secao="texto"] > .cu-rotulo .cu-tempo-da-chamada' : '.cu-texto-sobre .cu-tempo-da-chamada').textContent(), "até 30''");
-        assert.equal(await painel.locator(tela === 'celular' ? '.cu-secao[data-secao="texto"] > .cu-rotulo .cu-selo' : '.cu-texto-sobre .cu-selo').textContent(), 'A12');
+        // #471 (c8d9463): no celular, recolhido, o selo é o chip da barra do texto ("selo: A12"), que some se a linha não couber
+        if (tela === 'celular') assert.match(await painel.locator('.cu-secao[data-secao="texto"] .cu-barra-selo').textContent(), /A12$/);
+        else assert.equal(await painel.locator('.cu-texto-sobre .cu-selo').textContent(), 'A12');
         // sem atração (a Novela, uma vez, pela designer): o pedaço que falta tracejado, depois da raiz das atrações, e o
         // convite; ligada a atração, os caminhos entram animados
         if (funcao === 'designer' && tela === 'computador' && tema === 'light') {
