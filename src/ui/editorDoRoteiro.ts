@@ -12,7 +12,7 @@ import { useDicasNoCard } from './useDicasNoCard';
 import { EtiquetasQueCabem } from './etiquetasQueCabem';
 import type { Pessoa, Roteiro } from '../modelo/tipos';
 
-/* A peça única que monta o editor do Roteiro aberto (#482, spec #478): a escrita (e, no #483, a revisão) monta o editor
+/* A peça única que monta o editor do Roteiro aberto (#482, spec #478): a escrita e a revisão (#483) montam o editor
    por aqui, e o que é igual nas duas telas fica num lugar só:
 
    - o schema do Roteiro (`extensoesDoRoteiro`) e, depois das extensões da tela, a dica de leitura "no card: X" (#487,
@@ -20,7 +20,11 @@ import type { Pessoa, Roteiro } from '../modelo/tipos';
    - na sala ao vivo, o texto é o do documento compartilhado (com o desfazer de cada um), os cursores dos colegas com o
      nome e a etiqueta que cabe na folha; sem a sala, o texto do roteiro e o desfazer do editor;
    - na sala, o texto chega dela: a folha abre travada e sem o cursor, e quem a libera é a sala ao vivo
-     (`useSalaAoVivo`), depois do texto chegar. */
+     (`useSalaAoVivo`), depois do texto chegar.
+
+   O que é de cada tela vai pelas opções, nunca por uma cópia da peça: as extensões (a trava `SoMarcas` e o
+   reconhecimento da revisão, o teclado da escrita), o `editorProps` (o clique na marca, na revisão) e os eventos (o
+   `onUpdate` que conta a versão do texto, o `onSelectionUpdate` da barra flutuante). */
 
 export interface OpcoesDoEditor extends Pick<Partial<EditorOptions>, 'editorProps' | 'onCreate' | 'onTransaction' | 'onUpdate' | 'onSelectionUpdate'> {
   inicial: Roteiro;

@@ -3,7 +3,7 @@ import type { ConteudoVersao } from './armazenamento';
 import { metaVazia, type Meta, type Roteiro } from '../modelo/tipos';
 
 /* O Roteiro aberto (#482, a spec #478): o Roteiro que alguém tem aberto numa tela, com a sala ao vivo e a gravação
-   juntas, sem React. As telas (a escrita e, no #483, a revisão) só o abrem e pedem: mudar a meta, avisar que o texto
+   juntas, sem React. As telas (a escrita e a revisão, #483) só o abrem e pedem: mudar a meta, avisar que o texto
    mudou, registrar um marco, restaurar uma versão e desfazer a volta. O núcleo cuida do resto:
 
    - quem mexeu: só quem mudou alguma coisa assina o roteiro (a meta mudada pelo app sozinho não assina);
