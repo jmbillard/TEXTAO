@@ -65,7 +65,6 @@ export interface DecisaoDaLista {
   aviso: string;
 }
 
-
 /** Marca as artes (pelas chaves) como já existe (✓), não produzir (✕) ou de volta à lista (null). A arte do acervo
  *  devolvida à lista fica lembrada como "produzir", para não voltar riscada. */
 function remarcar(meta: MarcasDaLista, chaves: string[], como: Como): Pick<Meta, 'jaExiste' | 'naoProduzir' | 'produzir'> {
@@ -192,6 +191,11 @@ function trecho(lista: ListaDaRevisao, id: string): string[] {
   return [...new Set([...lista.selecionadas, ...lista.artes.slice(de, ate + 1).map((x) => x.id)])];
 }
 
+/**
+ * O gesto na lista vira uma ação só, a mesma no clique, na tecla e no lote: devolve as marcas novas, a seleção, a
+ * última clicada e o aviso; null quando o gesto não pega nenhuma arte (a tecla segue para quem mais a ouve). A ação que
+ * pega a seleção a limpa (os fogos do lote no celular, não); a bolinha, o ✕ e o fogo de uma linha não mexem nela.
+ */
 export function decidirNaLista(lista: ListaDaRevisao, gesto: GestoNaLista): DecisaoDaLista | null {
   const fica = { selecionadas: [...lista.selecionadas], ancora: lista.ancora };
   switch (gesto.tipo) {
