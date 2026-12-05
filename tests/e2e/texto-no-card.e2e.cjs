@@ -3,11 +3,11 @@
 //
 // Sobe o servidor e o Vite como os outros e2e (banco e pasta temporários, portas livres, nada sai para a rede), com o
 // Teable falso: a Produção (fictícia) "SUPERCHEF 5/12 SP", com o roteiro ligado (duas versões guardadas, a arte
-// renomeada na lista da revisão) e a Descrição. Confere, no computador e no celular, no claro e no escuro, nas visões da
+// renomeada na lista da revisão, a marca antiga do #371 que o #487 deixa de mostrar) e a Descrição. Confere, no computador e no celular, no claro e no escuro, nas visões da
 // designer e do editor:
 // 1. o texto à esquerda (no celular, a seção "Texto do roteiro" no topo, que recolhe mostrando o redator e o "abrir a
 //    revisão", #417, que leva à revisão), com as artes
-//    marcadas e o nome de antes riscado; as seções à direita; a ficha na cabeça e a linha do tempo no pé (#441);
+//    marcadas (#487: sem o nome de antes riscado, nem da marca antiga); as seções à direita; a ficha na cabeça e a linha do tempo no pé (#441);
 // 2. a arte acesa: o mouse numa arte do card acende a marca no texto, e o contrário (o fundo tingido, sem faixa);
 //    clicar na marca leva até a arte, que pisca;
 // 3. as versões: a antiga mostra "o que mudou desde então", sem "restaurar"; embaixo do texto, o redator e o "abrir a
@@ -132,7 +132,8 @@ async function noComputador(nav, s, tema, visao, email) {
   assert.ok(texto.x + texto.width <= lado.x + 1 && Math.abs(texto.y + texto.height - (lado.y + lado.height)) <= 1, `${nome}: o texto à esquerda, no corte das seções (${JSON.stringify([texto, lado])})`);
   assert.ok(ficha.y + ficha.height <= texto.y && pe.y >= texto.y + texto.height, `${nome}: a ficha na cabeça e a linha do tempo no pé`);
   assert.deepEqual(await painel.locator('.cu-texto-caixa .texto u.arte').allInnerTexts(), ARTES, `${nome}: as artes marcadas no texto`);
-  assert.equal((await painel.locator('.cu-texto-caixa del.arte-antes-no-texto').innerText()).trim(), 'A FINAL AO VIVO', `${nome}: o nome de antes riscado`);
+  // #487: a marca antiga (artes_mudadas) não aparece mais, sem migração: nada riscado no texto do card
+  assert.equal(await painel.locator('.cu-texto-caixa del, .cu-texto-caixa .arte-antes-no-texto').count(), 0, `${nome}: sem o nome de antes riscado`);
   assert.match(await painel.locator('.cu-texto-sobre').innerText(), /^v2 · Lia Moraes exportou o texto · /, `${nome}: quem mudou, o quê e quando`);
   // embaixo do texto: o redator e o "abrir a revisão", sem "N artes no texto"; o "Roteiro · Ver" sai da ficha
   assert.match((await painel.locator('.cu-texto-pe').innerText()).replace(/\s+/g, ' '), /Redator.*Bia.*abrir a revisão/i, `${nome}: o pé do texto`);

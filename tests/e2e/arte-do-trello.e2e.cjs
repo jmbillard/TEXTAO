@@ -1,21 +1,19 @@
-// Ponta a ponta do #340 (do Trello e do card ao roteiro) e das flags do #364, rodado à parte do vitest:
+// Ponta a ponta do #340 (do Trello ao card) e da cópia das artes do #487, rodado à parte do vitest:
 // `npm run e2e:arte-do-trello`.
 //
 // Sobe o servidor e o Vite como os outros e2e (banco temporário, nada sai para a rede), com o Teable e o Trello falsos e
 // o aviso do Trello ligado (o webhook assinado, de mentira). Nomes, e-mails, cards e claquetes fictícios.
-// - A Juliana renomeia no Trello o item "AO VIVO HOJE" do card do Show para "AO VIVO HOJE NA TV": o aviso chega, o texto
-//   do roteiro ganha o nome novo na marca da arte, e a arte fica marcada "mudou no Trello" no card aberto (a designer e
-//   o editor, no computador e no celular, no claro e no escuro) e no Hoje da Dora (a designer do card).
-// - A Dora abre a revisão do roteiro: a etiqueta "mudou no Trello" depois da arte no texto e na lista das artes, com quem,
-//   quando e o nome de antes na dica. A marca sai do card (quem abriu fica na linha do tempo).
+// #487 (ADR 0014): nada volta do card nem do Trello ao roteiro.
+// - A Juliana renomeia no Trello o item "AO VIVO HOJE" do card do Show para "AO VIVO HOJE NA TV": o aviso chega, a arte
+//   do card (a cópia) ganha o nome novo, o texto do roteiro fica como estava e nada marca "mudou" (o card aberto da
+//   designer e do editor, no computador e no celular, no claro e no escuro; o Hoje da Dora).
+// - A revisão do roteiro (o editor e a designer) e a escrita da Chefe mostram a dica "no card: X", só para ler, depois da
+//   arte cujo nome no card é outro; nada riscado, nenhuma sugestão ao redator. Renomear na lista da revisão muda o card.
+// - Renomear no card a arte que só está no card é igual às outras (sem o "só no card").
+// - O roteiro muda a arte mexida: o card fica com o nome dele, a linha do tempo conta ("o roteiro mudou esta arte para
+//   X") com o "usar a do roteiro", que leva o nome do roteiro ao card e ao Trello.
 // - A versão nova pelo upload antigo (o herdarDe) fica com o card e, quando a revisão envia, o card do Trello falso ganha
 //   o PDF e o comentário "V2 enviada por …", como o fluxo antigo.
-// - #364: o roteiro é a cópia da fila de um escrito da Chefe: a mudança do Trello chega ao escrito como sugestão (com
-//   quem mudou), e ela aceita com um clique. A marca é a "mudou" do Hoje (a `EtiquetaMudou`, a mesma peça); a Carla (que
-//   não é do card) abre a revisão e a marca fica; a Dora (a designer) abre e ela sai. Renomear na lista da revisão não
-//   marca; renomear no card a arte que só está no card avisa "só no card: não está no roteiro".
-// - #367: o renomear pela lista da revisão também chega ao escrito como sugestão (#371: "Mudou a arte na lista da
-//   revisão"); #371: no texto da revisão, o nome de antes riscado ao lado do novo (do Trello e da lista da revisão).
 // Nada de unha nem de ✓ verde, nada vaza.
 //
 // Precisa do Playwright com o Chromium, instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:arte-do-trello
@@ -108,18 +106,19 @@ async function coerente(p, onde) {
     }).map((e) => e.className),
   );
   assert.deepEqual(unhas, [], `${onde}: nada de unha`);
-  // a etiqueta da marca não passa da linha da arte
+  // #487: nada da marca "mudou" na arte nem do riscado no texto; a dica "no card" não passa da caixa do texto
+  assert.equal(await p.locator('.pa-arte-mudou, .arte-antes-no-texto, .troca-riscada').count(), 0, `${onde}: sem marca "mudou" nem riscado`);
   const vaza = await p.evaluate(() =>
-    [...document.querySelectorAll('.pa-arte.mudou')].filter((li) => {
-      const r = li.getBoundingClientRect();
-      const e = li.querySelector('.pa-arte-mudou')?.getBoundingClientRect();
-      return e && (e.right > r.right + 1 || e.left < r.left - 1);
+    [...document.querySelectorAll('.dica-no-card')].filter((d) => {
+      const caixa = d.closest('.texto, .texto-escrita')?.getBoundingClientRect();
+      const r = d.getBoundingClientRect();
+      return caixa && (r.right > caixa.right + 1 || r.left < caixa.left - 1);
     }).length,
   );
-  assert.equal(vaza, 0, `${onde}: a etiqueta não vaza`);
+  assert.equal(vaza, 0, `${onde}: a dica não vaza`);
 }
 
-/** #364: a marca da arte é a "mudou" do Hoje: a mesma peça (as classes) e o mesmo desenho (a tinta cheia, não o vermelho). */
+/** A marca "mudou" do card do Hoje (#271): a mesma peça (as classes) e o mesmo desenho (a tinta cheia, não o vermelho). */
 async function mesmaDoHoje(marca, onde) {
   const c = await marca.evaluate((e) => ({ classes: [...e.classList], fonte: getComputedStyle(e).fontSize, fundo: getComputedStyle(e).backgroundColor, tinta: getComputedStyle(document.body).getPropertyValue('--tinta') }));
   assert.ok(c.classes.includes('cu-conversa-novos') && c.classes.includes('prod-mudou'), `${onde}: a EtiquetaMudou (${c.classes.join(' ')})`);
@@ -220,139 +219,119 @@ async function principal() {
   assert.equal(r.status, 200, 'o aviso do Trello');
   await s.app.avisosEmDia();
   await s.app.avisosEmDia();
-  const roteiro = await (await chefe(`/roteiros/${ROT}`)).json();
-  assert.equal(roteiro.doc.content[1].content[0].text, 'AO VIVO HOJE NA TV', 'o texto do roteiro ganhou o nome do Trello');
+  // #487: nada volta ao roteiro: o texto fica como estava; a arte do card (a cópia) leva o nome novo, sem marca "mudou"
+  const textoDo = async (id) => (await (await chefe(`/roteiros/${id}`)).json()).doc;
+  const artesDoTexto = (doc) => {
+    const nomes = [];
+    JSON.stringify(doc, (k, v) => {
+      if (v && v.type === 'text' && (v.marks ?? []).some((m) => m.type === 'arte')) nomes.push(v.text);
+      return v;
+    });
+    return nomes;
+  };
+  assert.deepEqual(artesDoTexto(await textoDo(ROT)), ['AO VIVO HOJE', 'PAREDAO'], '#487: o texto do roteiro não muda');
   const daArte = (await aberta()).artesDoCard.find((a) => a.nome === 'AO VIVO HOJE NA TV');
-  assert.equal(daArte?.mudou?.quem, 'Juliana Moraes', 'a marca, com quem mudou (#418: o nome do cadastro, pelo id do membro)');
-  console.log('ok: o item renomeado no Trello reescreveu o roteiro e deixou a marca');
+  assert.ok(daArte, 'a arte do card com o nome do Trello');
+  assert.equal(daArte.mudou, undefined, '#487: sem a marca "mudou" na arte');
+  assert.equal(daArte.origem, 'AO VIVO HOJE', 'a origem no roteiro fica guardada');
+  console.log('ok: o item renomeado no Trello muda só a cópia do card (o texto fica)');
 
   const navegador = await chromium.launch();
   let falhou = false;
   try {
-    // o card aberto: a designer e o editor, no computador e no celular, no claro e no escuro
+    // o card aberto: a designer e o editor, no computador e no celular, no claro e no escuro, com a arte renomeada no card
     for (const [onde, opcoes] of [['computador', {}], ['celular', devices['iPhone 13']]])
       for (const tema of ['light', 'dark']) {
         const nome = `${onde}-${tema === 'dark' ? 'escuro' : 'claro'}`;
         for (const [quem, email, hash] of [['designer', DORA, '#/designer/producoes'], ['editor', CARLA, '#/editor/producoes']]) {
           const { ctx, p, erros } = await nasProducoes(navegador, s.url, email, hash, { ...opcoes, colorScheme: tema });
           const card = await abrirCard(p, 'Show da Tarde');
-          const marca = card.locator('.pa-arte.mudou .pa-arte-mudou >> visible=true');
-          // o editor começa com as Artes recolhidas: o resumo já mostra a marca; aberta, a arte
+          // o editor começa com as Artes recolhidas: o resumo mostra o nome do card, sem marca
           const recolhida = card.locator('.cu-secao.fechada[data-secao="artes"]');
           if (await recolhida.count()) {
-            assert.equal(await recolhida.locator('.cu-resumo .pa-arte-mudou').innerText(), 'mudou', `${quem} ${nome}: a marca no resumo das Artes`);
+            assert.match(await recolhida.locator('.cu-resumo').innerText(), /AO VIVO HOJE NA TV/, `${quem} ${nome}: o nome do card no resumo das Artes`);
             await capturar(p, `card-${quem}-${nome}-recolhida`);
             await recolhida.locator('.cu-rotulo button').click();
             await p.waitForTimeout(500);
           }
-          await marca.first().waitFor();
-          assert.equal(await marca.first().innerText(), 'mudou', `${quem} ${nome}: a marca no card`);
-          await mesmaDoHoje(marca.first(), `${quem} ${nome}`);
-          assert.match(await marca.first().getAttribute('title'), /^Juliana Moraes mudou no Trello em .* · antes: AO VIVO HOJE$/, 'quem, quando e o nome de antes na dica');
-          await card.locator('.pa-arte.mudou').first().scrollIntoViewIfNeeded();
+          const arte = card.locator('.pa-arte[data-arte="AO VIVO HOJE NA TV"] >> visible=true').first();
+          await arte.waitFor();
+          await arte.scrollIntoViewIfNeeded();
           await coerente(p, `${quem} ${nome}, o card`);
           await capturar(p, `card-${quem}-${nome}`);
           assert.deepEqual(erros, []);
           await ctx.close();
         }
       }
-    console.log('ok: a marca "mudou" (a do Hoje) no card, para a designer e o editor');
+    console.log('ok: o card com a arte renomeada, sem marca, para a designer e o editor');
 
-    // o Hoje da Dora (a designer do card): a marca na arte dos Meus cards
+    // o Hoje da Dora (a designer do card): a pílula com o nome do card, sem a marca na arte
     {
       const { ctx, p, erros } = await entrar(navegador, s.url, DORA, '#/', { colorScheme: 'light' });
-      const chip = p.locator('.hoje-artes .pa-arte.mudou .pa-arte-mudou').first();
+      const chip = p.locator('.hoje-artes .pa-arte[data-arte="AO VIVO HOJE NA TV"]').first();
       await chip.waitFor({ timeout: 15000 });
-      assert.equal(await chip.innerText(), 'mudou');
-      // a do card do Hoje e a da arte: a mesma peça
+      // a marca "mudou" do card do Hoje (#271) fica; é a mesma peça de sempre
       const doCard = p.locator('.hoje-bloco .prod-card .prod-identidade .prod-mudou');
-      if (await doCard.count()) assert.equal(await doCard.first().getAttribute('class'), 'cu-conversa-novos prod-pedido-novo prod-mudou');
-      await mesmaDoHoje(chip, 'o Hoje');
-      // #418: a dica da marca no Hoje diz o nome do cadastro
-      assert.match(await chip.getAttribute('title'), /^Juliana Moraes mudou no Trello em /, 'o Hoje: o nome do cadastro');
-      if (CAPTURAS) {
-        // a dica (o title) não sai na captura: um balão só para ela, tirado logo depois
-        await chip.evaluate((e) => {
-          const r = e.getBoundingClientRect();
-          const d = Object.assign(document.createElement('div'), { id: 'dica-e2e', textContent: e.title });
-          Object.assign(d.style, { position: 'fixed', left: `${r.left}px`, top: `${r.bottom + 6}px`, padding: '4px 8px', font: '12px system-ui', background: '#fffbe6', color: '#222', border: '1px solid #999', borderRadius: '4px', zIndex: 99999, maxWidth: '420px' });
-          document.body.append(d);
-        });
-        await chip.scrollIntoViewIfNeeded();
-        await capturar(p, 'hoje-418-dica-com-o-nome-do-cadastro');
-        await p.evaluate(() => document.getElementById('dica-e2e')?.remove());
+      if (await doCard.count()) {
+        assert.equal(await doCard.first().getAttribute('class'), 'cu-conversa-novos prod-pedido-novo prod-mudou');
+        await mesmaDoHoje(doCard.first(), 'o Hoje');
       }
       await coerente(p, 'o Hoje da Dora');
       await capturar(p, 'hoje-designer-computador-claro');
       assert.deepEqual(erros, []);
       await ctx.close();
     }
-    console.log('ok: a marca no Hoje de quem é do card');
+    console.log('ok: o Hoje de quem é do card, com o nome do card');
 
-    // #364: a Carla (que não é do card) abre a revisão: vê a marca, mas ela fica no card
+    // a Carla (o editor, que não é do card) abre a revisão: a dica, e nada riscado
     {
-      const { ctx, p } = await entrar(navegador, s.url, CARLA, `#/r/${ROT}`, { colorScheme: 'light' });
-      // #391: no texto, a troca é o riscado (com de onde e quem no title), sem a marca "mudou" no meio da frase
-      await p.locator('.texto del.arte-antes-no-texto[data-de-onde="trello"]').first().waitFor({ timeout: 15000 });
-      await p.waitForTimeout(800);
+      const { ctx, p, erros } = await entrar(navegador, s.url, CARLA, `#/r/${ROT}`, { colorScheme: 'light' });
+      const dica = p.locator('.texto .dica-no-card').first();
+      await dica.waitFor({ timeout: 15000 });
+      assert.equal(await dica.innerText(), 'no card: AO VIVO HOJE NA TV');
+      assert.equal(await dica.getAttribute('contenteditable'), 'false', 'só para ler');
+      assert.equal(await p.locator('.texto del, .texto .prod-mudou, .texto .arte-mudou-no-texto').count(), 0, '#487: nada riscado nem marca "mudou" no texto');
+      assert.deepEqual(await p.locator('.texto u.arte').evaluateAll((us) => us.map((u) => u.textContent)), ['AO VIVO HOJE', 'PAREDAO'], 'as marcas com o nome do roteiro');
+      assert.deepEqual(erros, []);
       await ctx.close();
-      assert.ok((await aberta()).artesDoCard.some((a) => a.mudou), 'quem não é do card vê a marca, e ela fica');
     }
-    console.log('ok: quem não é do card vê a marca, e ela fica');
-    // a Dora abre a revisão: a etiqueta depois da arte no texto e na lista das artes; a marca sai do card
+    console.log('ok: a revisão do editor, com a dica "no card"');
+    // a Dora abre a revisão: a dica; renomear na lista da revisão muda o card e não o texto
     {
       const { ctx, p, erros } = await entrar(navegador, s.url, DORA, `#/r/${ROT}`, { colorScheme: 'light' });
-      // #371: o nome de antes riscado logo antes do novo (a mesma peça do riscado das sugestões), fora do texto; #391: a
-      // marca "mudou" no meio do texto virou o title do riscado
-      const riscado = p.locator('.texto del.troca-riscada.arte-antes-no-texto').first();
-      await riscado.waitFor({ timeout: 15000 });
-      assert.match(await riscado.getAttribute('title'), /^Juliana Moraes mudou no Trello em .* · antes: AO VIVO HOJE$/);
-      assert.equal(await p.locator('.texto .arte-mudou-no-texto, .texto .prod-mudou').count(), 0, '#391: sem a marca "mudou" no meio do texto');
-      assert.equal(await riscado.innerText(), 'AO VIVO HOJE', 'o nome de antes riscado');
-      assert.equal(await riscado.evaluate((d) => d.nextElementSibling?.matches('u.arte') && d.nextElementSibling.textContent), 'AO VIVO HOJE NA TV', 'o novo ao lado');
-      assert.match(await riscado.evaluate((d) => getComputedStyle(d).textDecorationLine), /line-through/);
-      const naLista = p.locator('.pa-arte.mudou .pa-arte-mudou >> visible=true').first();
-      await naLista.waitFor();
-      assert.equal(await naLista.innerText(), 'mudou', 'a etiqueta na lista das artes da revisão');
-      await mesmaDoHoje(naLista, 'a lista da revisão');
-      await p.waitForTimeout(800);
-      for (const tema of ['light', 'dark']) {
-        await p.emulateMedia({ colorScheme: tema });
-        await coerente(p, `a revisão ${tema}`);
-        await capturar(p, `revisao-designer-computador-${tema === 'dark' ? 'escuro' : 'claro'}`);
-      }
-      // #364: renomear na lista da própria revisão não deixa a marca "mudou no card"
+      await p.locator('.texto .dica-no-card').first().waitFor({ timeout: 15000 });
+      assert.equal(await p.locator('.pa-arte-mudou').count(), 0, '#487: sem marca "mudou" na lista das artes');
       const paredao = p.locator('.pa-arte[data-arte="PAREDAO"] button.txt >> visible=true').first();
       await paredao.click();
       await p.keyboard.press('ControlOrMeta+A');
       await p.keyboard.type('PAREDAO AO VIVO');
       await p.keyboard.press('Enter');
       await p.locator('.pa-arte[data-arte="PAREDAO AO VIVO"] >> visible=true').first().waitFor();
-      await p.waitForTimeout(800);
-      assert.equal((await aberta()).artesDoCard.find((a) => a.nome === 'PAREDAO AO VIVO')?.mudou, undefined, 'a lista da revisão não marca');
-      // #371: no texto da revisão, o riscado também (só ele: quem renomeou está aqui)
-      await p.waitForFunction(() => [...document.querySelectorAll('.texto del.troca-riscada')].some((d) => d.textContent === 'PAREDAO' && d.nextElementSibling?.textContent === 'PAREDAO AO VIVO'), null, { timeout: 8000 });
-      assert.equal(await p.locator('.texto del.arte-antes-no-texto[data-de-onde="trello"]').count(), 1, 'o riscado do Trello continua');
-      assert.match(await p.locator('.texto del.arte-antes-no-texto[data-de-onde="revisao"]').first().getAttribute('title'), /mudou na lista da revisão/);
-      await capturar(p, 'revisao-riscado-da-lista-computador-claro');
+      await p.waitForFunction(() => [...document.querySelectorAll('.texto .dica-no-card')].some((d) => d.textContent === 'no card: PAREDAO AO VIVO'), null, { timeout: 8000 });
+      assert.deepEqual(await p.locator('.texto .dica-no-card').evaluateAll((ds) => ds.map((d) => d.textContent)), ['no card: AO VIVO HOJE NA TV', 'no card: PAREDAO AO VIVO']);
+      assert.equal(await p.locator('.texto del').count(), 0, '#487: nada riscado');
+      assert.deepEqual(artesDoTexto(await textoDo(ROT)), ['AO VIVO HOJE', 'PAREDAO'], '#487: a lista da revisão não reescreve o texto');
+      for (const tema of ['light', 'dark']) {
+        await p.emulateMedia({ colorScheme: tema });
+        await coerente(p, `a revisão ${tema}`);
+        await capturar(p, `revisao-designer-computador-${tema === 'dark' ? 'escuro' : 'claro'}-dica-no-card`);
+      }
       assert.deepEqual(erros, []);
       await ctx.close();
     }
-    console.log('ok: renomear na lista da revisão reescreve sem deixar a marca');
-    // quem abre depois já não vê a marca: alguém viu
-    {
-      const { ctx, p } = await entrar(navegador, s.url, CARLA, `#/r/${ROT}`, { colorScheme: 'light' });
-      await p.locator('.texto').first().waitFor({ timeout: 15000 });
-      await p.waitForTimeout(1500);
-      assert.equal(await p.locator('.texto del.arte-antes-no-texto[data-de-onde="trello"]').count(), 0, 'a marca saiu depois que a Dora abriu');
+    if (CAPTURAS) {
+      const { ctx, p } = await entrar(navegador, s.url, DORA, `#/r/${ROT}`, { ...devices['iPhone 13'], colorScheme: 'light' });
+      const dica = p.locator('.texto .dica-no-card').first();
+      await dica.waitFor({ timeout: 15000 });
+      await dica.scrollIntoViewIfNeeded();
+      await coerente(p, 'a revisão no celular');
+      await capturar(p, 'revisao-designer-celular-claro-dica-no-card');
       await ctx.close();
     }
-    const depois = await aberta();
-    assert.ok(depois.artesDoCard.every((a) => !a.mudou), 'abrir o roteiro tirou a marca do card');
-    assert.ok(depois.eventos.some((e) => e.tipo === 'arte-vista' && e.quem === 'Dora Lima'), 'quem viu, na linha do tempo');
-    console.log('ok: a marca na revisão; abrir o roteiro tira a marca do card, com quem viu');
+    assert.ok((await aberta()).artesDoCard.every((a) => !a.mudou), '#487: nenhuma arte com marca');
+    console.log('ok: renomear na lista da revisão muda o card, com a dica no texto');
 
-    // #364: a Dora renomeia no card a arte que só está no card: a caixinha avisa
+    // #487: renomear no card a arte que só está no card: a caixinha de sempre, sem o "só no card"
     {
       const { ctx, p, erros } = await nasProducoes(navegador, s.url, DORA, '#/designer/producoes', { colorScheme: 'light' });
       const card = await abrirCard(p, 'Show da Tarde');
@@ -361,51 +340,64 @@ async function principal() {
       await p.keyboard.type('VINHETA DO SHOW');
       await p.keyboard.press('Enter');
       const caixinha = p.locator('.desfazer');
-      await caixinha.filter({ hasText: 'só no card: não está no roteiro' }).waitFor({ timeout: 10000 });
-      assert.match(await caixinha.innerText(), /VINHETA EXTRA\s*virou\s*VINHETA DO SHOW\s*·\s*só no card: não está no roteiro/);
-      await coerente(p, 'o card com a caixinha do só no card');
-      await capturar(p, 'card-designer-computador-claro-so-no-card');
+      await caixinha.filter({ hasText: 'VINHETA DO SHOW' }).waitFor({ timeout: 10000 });
+      assert.match(await caixinha.innerText(), /VINHETA EXTRA\s*virou\s*VINHETA DO SHOW/);
+      assert.doesNotMatch(await caixinha.innerText(), /só no card/);
+      await coerente(p, 'o card com a caixinha');
       assert.deepEqual(erros, []);
       await ctx.close();
     }
-    console.log('ok: a arte que só está no card avisa na caixinha');
+    console.log('ok: a arte que só está no card renomeia como as outras');
 
-    // #364: a mudança do Trello chegou ao escrito da Chefe como sugestão; ela aceita com um clique. #367: o renomear pela
-    // lista da revisão (a Dora, PAREDAO → PAREDAO AO VIVO) também chegou; #371: "Mudou a arte na lista da revisão"
+    // #487: o escrito da Chefe não recebe sugestão do card nem do Trello; a dica "no card" aparece na escrita
     {
       const { ctx, p, erros } = await entrar(navegador, s.url, CHEFE, `#/roteiros/${ESC}`, { colorScheme: 'light' });
-      const balao = p.locator('.balao-sugestao[aria-label="Sugestão de Juliana Moraes"]');
-      const daLista = p.locator('.balao-sugestao[aria-label="Sugestão de Dora Lima"]');
-      await balao.waitFor({ timeout: 20000 });
-      await daLista.waitFor({ timeout: 20000 });
-      assert.match(await balao.locator('.sugestao-troca').innerText(), /Mudou a arte no Trello:\s*AO VIVO HOJE\s*→\s*AO VIVO HOJE NA TV/);
-      assert.match(await daLista.locator('.sugestao-troca').innerText(), /Mudou a arte na lista da revisão:\s*PAREDAO\s*→\s*PAREDAO AO VIVO/);
+      await p.locator('.texto-escrita .dica-no-card').first().waitFor({ timeout: 20000 });
+      assert.deepEqual(await p.locator('.texto-escrita .dica-no-card').evaluateAll((ds) => ds.map((d) => d.textContent)), ['no card: AO VIVO HOJE NA TV', 'no card: PAREDAO AO VIVO']);
+      assert.equal(await p.locator('.balao-sugestao').count(), 0, '#487: sem sugestão ao redator');
+      assert.deepEqual(await p.locator('.texto-escrita u.arte').evaluateAll((us) => us.map((u) => u.textContent)), ['AO VIVO HOJE', 'PAREDAO'], 'o escrito com os nomes dele');
       for (const tema of ['light', 'dark']) {
         await p.emulateMedia({ colorScheme: tema });
-        await coerente(p, `o escrito com as sugestões do Trello e da lista ${tema}`);
-        await capturar(p, `escrito-redator-computador-${tema === 'dark' ? 'escuro' : 'claro'}-sugestao`);
+        await coerente(p, `o escrito com a dica ${tema}`);
+        await capturar(p, `escrito-redator-computador-${tema === 'dark' ? 'escuro' : 'claro'}-dica-no-card`);
       }
-      await p.emulateMedia({ colorScheme: 'light' });
-      await balao.locator('.sugestao-aceitar').click();
-      await p.waitForFunction(() => document.querySelectorAll('.texto-escrita .sugestao-trecho').length === 1);
-      assert.match(await p.locator('.texto-escrita').innerText(), /AO VIVO HOJE NA TV/);
-      await daLista.locator('.sugestao-aceitar').click();
-      await p.waitForFunction(() => !document.querySelector('.texto-escrita .sugestao-trecho'));
-      assert.match(await p.locator('.texto-escrita').innerText(), /PAREDAO AO VIVO/);
-      // #369: a marca da arte cobre o nome sugerido inteiro
-      const marcadas = async () => p.locator('.texto-escrita u.arte').evaluateAll((us) => us.map((u) => u.textContent));
-      assert.deepEqual(await marcadas(), ['AO VIVO HOJE NA TV', 'PAREDAO AO VIVO'], 'as artes do escrito, inteiras');
-      await capturar(p, 'escrito-redator-computador-claro-aceita');
-      // o escrito guarda; o reenvio sai com os nomes inteiros
-      const guardado = async () => {
-        const r = await (await chefe(`/roteiros/${ESC}`)).json();
-        return JSON.stringify(r.doc);
-      };
-      for (let i = 0; i < 40 && !(await guardado()).includes('PAREDAO AO VIVO'); i++) await p.waitForTimeout(250);
       assert.deepEqual(erros, []);
       await ctx.close();
     }
-    console.log('ok: as sugestões do Trello e da lista no escrito, aceitas com um clique');
+    console.log('ok: o escrito sem sugestão, com a dica "no card"');
+
+    // #487: o roteiro muda a arte mexida (AO VIVO HOJE → AO VIVO AGORA): o card fica com o nome dele, a linha do tempo
+    // conta e oferece o "usar a do roteiro"
+    {
+      const agora = await (await chefe(`/roteiros/${ROT}`)).json();
+      const doc = JSON.parse(JSON.stringify(agora.doc).replace('"AO VIVO HOJE"', '"AO VIVO AGORA"'));
+      assert.equal((await chefe(`/roteiros/${ROT}`, { method: 'PUT', body: JSON.stringify({ roteiro: { ...agora, doc }, nArtes: 2 }) })).status, 200, 'o roteiro muda a arte');
+      const a = await aberta();
+      assert.equal(a.artesDoCard[0].nome, 'AO VIVO HOJE NA TV', 'a mexida fica com o nome do card');
+      assert.ok(a.eventos.some((e) => e.tipo === 'arte-mantida' && e.antes === 'AO VIVO AGORA' && e.depois === 'AO VIVO HOJE NA TV'), 'a linha do tempo conta');
+      for (const [onde, opcoes] of [['computador', {}], ['celular', devices['iPhone 13']]]) {
+        const { ctx, p, erros } = await nasProducoes(navegador, s.url, DORA, '#/designer/producoes', { ...opcoes, colorScheme: 'light' });
+        const card = await abrirCard(p, 'Show da Tarde');
+        await card.locator('.cu-pe-tempo h3 button').click();
+        const item = p.locator('.cu-tempo-item', { hasText: 'o roteiro mudou esta arte para AO VIVO AGORA' }).first();
+        await item.waitFor({ timeout: 10000 });
+        await item.scrollIntoViewIfNeeded();
+        const usar = item.locator('button.usar-a-do-roteiro');
+        assert.equal(await usar.innerText(), 'usar a do roteiro');
+        await coerente(p, `o card com o "usar a do roteiro" (${onde})`);
+        await capturar(p, `card-designer-${onde}-claro-usar-a-do-roteiro`);
+        if (onde === 'celular') {
+          await usar.click();
+          await card.locator('.pa-arte[data-arte="AO VIVO AGORA"]').first().waitFor({ timeout: 10000 });
+          await p.waitForFunction(() => !document.querySelector('button.usar-a-do-roteiro'), null, { timeout: 8000 });
+        }
+        assert.deepEqual(erros, []);
+        await ctx.close();
+      }
+      assert.equal(itens[0].name, 'AO VIVO AGORA', 'o Trello segue a cópia do card');
+      assert.deepEqual(artesDoTexto(await textoDo(ROT)), ['AO VIVO AGORA', 'PAREDAO'], 'o texto não muda');
+    }
+    console.log('ok: o roteiro muda a arte mexida: a linha do tempo e o "usar a do roteiro"');
 
     // a versão nova pelo upload antigo fica com o card; a revisão envia: o PDF e o comentário no Trello falso
     assert.equal((await chefe(`/roteiros/${NOVO}`, { method: 'PUT', body: JSON.stringify({ roteiro: { id: NOVO, meta: { ...meta, versao: 2 }, doc: DOC, revisao: 1, criadoEm: em, atualizadoEm: em, publico: true }, nArtes: 2 }) })).status, 200);
@@ -424,7 +416,7 @@ async function principal() {
       await p.close();
     }
     console.log(`ok: a versão nova no card que já existe: o PDF (${anexo.nome}) e o comentário ("${comentario.texto}")`);
-    // #369: o reenvio do escrito, depois de aceitar as sugestões, sai com os nomes inteiros
+    // #369, #487: o reenvio do escrito sai com os nomes do escrito (nada voltou do card)
     {
         const escritoAgora = await (await chefe(`/roteiros/${ESC}`)).json();
         // #426: só o aprovado vai para a fila pelo Enviar
@@ -436,9 +428,9 @@ async function principal() {
           if (v && v.type === 'text' && (v.marks ?? []).some((m) => m.type === 'arte')) nomes.push(v.text);
           return v;
         });
-        assert.deepEqual(nomes, ['AO VIVO HOJE NA TV', 'PAREDAO AO VIVO'], 'o reenvio com os nomes inteiros');
+        assert.deepEqual(nomes, ['AO VIVO HOJE', 'PAREDAO'], '#487: o reenvio com os nomes do escrito (nada voltou do card)');
     }
-    console.log('ok: o reenvio do escrito sai com os nomes aceitos inteiros');
+    console.log('ok: o reenvio do escrito sai com os nomes do escrito');
   } catch (e) {
     falhou = true;
     console.error(e);
