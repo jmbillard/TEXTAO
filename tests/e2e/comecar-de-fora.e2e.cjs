@@ -209,7 +209,7 @@ async function doInventado(navegador, url) {
   await p.waitForSelector('.soltar', { state: 'detached' });
   await soltar(p, NOME_DO_INVENTADO, base64);
   const id = await naFolha(p);
-  assert.equal(await p.inputValue('.folha-escrita-titulo'), 'Desafio Brasa 14 11', 'sem a atração, o nome do arquivo');
+  assert.equal(await p.inputValue('.folha-escrita-titulo'), 'Desafio Brasa 14/11', 'sem a atração, o nome do arquivo escrito como claquete (a data ganha a barra, #461)');
   assert.equal(await p.locator('.folha-escrita.vazia, .comecar-na-folha').count(), 0, 'com o texto que chegou da sala, a folha não é mais a vazia');
   assert.deepEqual(await tipos(p), ['arte', 'locucao?', 'sonora?', 'trilha', 'locucao?', 'edicao', 'arte']);
   assert.deepEqual(await artesDaLista(p), ['DESAFIO DA BRASA', 'OITO CHURRASQUEIROS', 'SÁBADO, DEPOIS DO JORNAL']);
