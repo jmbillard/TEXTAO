@@ -256,6 +256,65 @@ describe('Roteiro aberto: a sala ao vivo', () => {
   });
 });
 
+describe('Roteiro aberto: a revisão (#483)', () => {
+  const V1 = { doc: doc('o texto da versão 1'), meta: { ...metaVazia(), titulo: 'Versão 1' } };
+  /** a revisão: a sala ao vivo que não grava (o texto e a meta vão pela gravação daqui), liberada, com 500 ms */
+  function abrirNaRevisao(opcoes: Partial<OpcoesDoRoteiroAberto> = {}) {
+    const sala = salaEmMemoria();
+    const colega = salaEmMemoria();
+    juntar(sala, colega);
+    const r = abrir({ sala, gravacao: gravacaoEmMemoria({ 1: V1 }), ...opcoes });
+    r.aberto.liberar();
+    return { ...r, colega };
+  }
+
+  it('restaurou e desfez antes da gravação: os dois marcos gravam por aqui, cada um com o seu texto, e a meta vai à sala (8fff656)', async () => {
+    const { aberto, gravacao, texto, colega } = abrirNaRevisao();
+    expect(await aberto.restaurar(1)).toBe(true);
+    expect(colega.meta.get('titulo')).toBe('Versão 1');
+    aberto.desfazerAVolta();
+    expect(texto.doc).toEqual(doc('um'));
+    expect(colega.meta.get('titulo')).toBe('Chamada');
+    await vi.advanceTimersByTimeAsync(500);
+    expect(gravacao.marcos()).toEqual(['restaurou a versão 1', 'desfez a volta à versão 1']);
+    expect(gravacao.gravados.map((g) => [g.roteiro.doc, g.roteiro.meta.titulo])).toEqual([
+      [V1.doc, 'Versão 1'],
+      [doc('um'), 'Chamada'],
+    ]);
+    expect(gravacao.gravados.every((g) => g.roteiro.alteradoPor)).toBe(true);
+  });
+
+  it('o exportou não toma o lugar do restaurou ainda não gravado', async () => {
+    const { aberto, gravacao } = abrirNaRevisao();
+    await aberto.restaurar(1);
+    aberto.marcar('exportou');
+    await vi.advanceTimersByTimeAsync(500);
+    expect(gravacao.marcos()).toEqual(['restaurou a versão 1', 'exportou']);
+  });
+
+  it('o que pede revisão, recalculado pelo app, grava sem assinar; e não grava de uma vez ao sair', async () => {
+    const { aberto, gravacao } = abrirNaRevisao();
+    aberto.mudarMeta({ revisar: ['arte sem tipo'] }, { silencioso: true });
+    aberto.sair();
+    expect(gravacao.gravados).toEqual([]);
+    aberto.mudarMeta({ revisar: [] }, { silencioso: true });
+    await vi.advanceTimersByTimeAsync(500);
+    expect(gravacao.gravados).toHaveLength(1);
+    expect(gravacao.gravados[0].roteiro.alteradoPor).toBeUndefined();
+  });
+
+  it('quem só lê exporta sem nada ficar por gravar: a marca continua salva', async () => {
+    const { aberto, gravacao } = abrirNaRevisao({ escreve: false });
+    aberto.marcar('exportou');
+    aberto.mudou();
+    expect(aberto.ler().salvamento).toBe('salvo');
+    expect(aberto.mexeu()).toBe(false);
+    await vi.advanceTimersByTimeAsync(1000);
+    aberto.sair();
+    expect(gravacao.gravados).toEqual([]);
+  });
+});
+
 describe('Roteiro aberto: a marca de salvo', () => {
   it('junta a gravação daqui com a da sala: o erro e a falta de conexão vencem, depois o gravando', () => {
     expect(marcaDeSalvo('salvo', 'salvo')).toBe('salvo');

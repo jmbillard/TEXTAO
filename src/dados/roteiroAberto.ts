@@ -141,8 +141,10 @@ export function abrirRoteiro({ inicial, sala, salaGrava = false, gravacao, escre
     clearTimeout(prazo);
     prazo = podeGravar() ? setTimeout(gravarAgora, espera) : undefined;
   };
-  /** uma mudança que se grava por aqui; `assina`: conta como alguém ter mexido */
+  /** uma mudança que se grava por aqui; `assina`: conta como alguém ter mexido. Quem não escreve não deixa nada por
+      gravar (a marca continua salva): o exportar de quem só lê não é mexer */
   const mudou = (assina: boolean) => {
+    if (!escreve) return;
     if (assina) mexeu = true;
     mudancas++;
     if (estado.salvamento !== 'salvando') mudar({ salvamento: 'salvando' });
@@ -150,6 +152,7 @@ export function abrirRoteiro({ inicial, sala, salaGrava = false, gravacao, escre
   };
   /** o marco que ainda não foi gravado grava antes, com o texto dele: senão o novo toma o lugar e o histórico o perde */
   const novoMarco = (motivo: string) => {
+    if (!escreve) return;
     if (marco && podeGravar()) {
       const pendente = marco;
       marco = undefined;
