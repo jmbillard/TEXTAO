@@ -63,17 +63,19 @@ describe('o palpite de arte pelo texto (#464)', () => {
   });
 });
 
-let editor: Editor | null = null;
+/* Todo editor criado entra na lista e é destruído no fim de cada teste: um teste que monta dois editores não pode deixar
+   o primeiro vivo, senão o observador do ProseMirror dispara depois de o jsdom sair (#486). */
+const criados: Editor[] = [];
 afterEach(() => {
-  editor?.destroy();
-  editor = null;
+  criados.splice(0).forEach((e) => e.destroy());
 });
 
 const montar = (...textos: string[]) => {
-  editor = new Editor({
+  const editor = new Editor({
     extensions: [...extensoesDoRoteiro(), Escrita],
     content: { type: 'doc', content: textos.map((t) => ({ type: 'paragraph', content: [{ type: 'text', text: t }] })) },
   });
+  criados.push(editor);
   return editor;
 };
 const artes = (e: Editor) => artesDoTexto(e.getJSON() as NoJSON).map((a) => a.texto);

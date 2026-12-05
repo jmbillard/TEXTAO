@@ -9,14 +9,16 @@ import type { NoJSON } from '../src/modelo/tipos';
 /* O escrever na folha (#190), pelo que o documento guarda depois de cada tecla: o palpite refeito enquanto se digita, o
    Tab que confirma e troca, o "/" que dá o tipo, e o Ctrl+U no trecho todo. Textos inventados. */
 
-let editor: Editor | null = null;
+/* Todo editor criado entra na lista e é destruído no fim de cada teste: o teste que monta mais de um não pode deixar o
+   anterior vivo, senão o observador do ProseMirror dispara depois de o jsdom sair (#486). */
+const criados: Editor[] = [];
 afterEach(() => {
-  editor?.destroy();
-  editor = null;
+  criados.splice(0).forEach((e) => e.destroy());
 });
 
 const montar = (texto = '') => {
-  editor = new Editor({ extensions: [...extensoesDoRoteiro(), Escrita], content: { type: 'doc', content: [{ type: 'paragraph', content: texto ? [{ type: 'text', text: texto }] : [] }] } });
+  const editor = new Editor({ extensions: [...extensoesDoRoteiro(), Escrita], content: { type: 'doc', content: [{ type: 'paragraph', content: texto ? [{ type: 'text', text: texto }] : [] }] } });
+  criados.push(editor);
   editor.commands.setTextSelection(editor.state.doc.content.size - 1);
   return editor;
 };
@@ -148,7 +150,8 @@ describe('o teclado sai da folha (#266, WCAG 2.1.2)', () => {
 
 describe('o trecho de tipo desconhecido (#436)', () => {
   const comTipo = (tipo: string, confirmado = true) => {
-    editor = new Editor({ extensions: [...extensoesDoRoteiro(), Escrita], content: { type: 'doc', content: [{ type: 'paragraph', attrs: { tipo, confirmado }, content: [{ type: 'text', text: 'Abre no farol, o mar batendo nas pedras.' }] }] } });
+    const editor = new Editor({ extensions: [...extensoesDoRoteiro(), Escrita], content: { type: 'doc', content: [{ type: 'paragraph', attrs: { tipo, confirmado }, content: [{ type: 'text', text: 'Abre no farol, o mar batendo nas pedras.' }] }] } });
+    criados.push(editor);
     return editor;
   };
 
