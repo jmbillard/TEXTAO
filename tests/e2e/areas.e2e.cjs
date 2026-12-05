@@ -128,10 +128,11 @@ const capturar = async (p, nome) => {
 /* ---------- as áreas de trabalho (#101) ---------- */
 
 /** Os roteiros guardados no PROMeiro (quem sobe é a arte): o redator e o editor vêm no roteiro, pelo nome. */
+// o "hoje" do app é o de Brasília (#437, e385a94): a data do teste também, senão, entre 0h e 3h UTC, o "Amanhã" vira o dia da semana
 const iso = (dias) => {
-  const d = new Date();
-  d.setDate(d.getDate() + dias);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const [a, m, d] = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date()).split('-').map(Number);
+  const dia = new Date(Date.UTC(a, m - 1, d + dias));
+  return dia.toISOString().slice(0, 10);
 };
 const ROTEIROS = [
   { id: 'areas-chef', meta: { claquete: 'CHEF_FUTURO SP', programa: 'Chef do Futuro', praca: 'SP', dataExibicao: iso(1), redator: 'Caio Brandão', editor: 'Bruno Regis' } },
@@ -220,20 +221,21 @@ async function trocarDeArea(navegador, url) {
 
 /** O envio ao Trello e a Produção do card, como o envio e a releitura da produção da arte deixam no SQLite. */
 const enviar = (db, id, card, em) => db.prepare("INSERT OR REPLACE INTO envios (roteiro_id, estado, card_id, em) VALUES (?, 'enviado', ?, ?)").run(id, card, em);
-const producao = (db, id, card, { etapa, designers = [], entregaEm = null }) =>
+// a claquete da Produção é a do roteiro, como na vida real: com a 'X' solta, o topo da revisão mostrava o 'X' (o nome de hoje na Produção vence)
+const producao = (db, id, card, { etapa, designers = [], entregaEm = null, claquete }) =>
   db
     .prepare(
-      `INSERT INTO producoes (id, claquete, etapa, designers, card_id, entrada_em, entrega_em, arquivada, criada_em, atualizada_em) VALUES (?, 'X', ?, ?, ?, ?, ?, 0, ?, ?)
+      `INSERT INTO producoes (id, claquete, etapa, designers, card_id, entrada_em, entrega_em, arquivada, criada_em, atualizada_em) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
        ON CONFLICT (id) DO UPDATE SET etapa = excluded.etapa, designers = excluded.designers, entrega_em = excluded.entrega_em`,
     )
-    .run(id, etapa, JSON.stringify(designers), card, new Date().toISOString(), entregaEm, new Date().toISOString(), new Date().toISOString());
+    .run(id, claquete, etapa, JSON.stringify(designers), card, new Date().toISOString(), entregaEm, new Date().toISOString(), new Date().toISOString());
 const fichaDe = (p, claquete) => p.locator('.meus-roteiros .ficha', { has: p.locator('.ficha-claquete b', { hasText: claquete }) });
 const estadoDe = async (p, claquete) => (await fichaDe(p, claquete).locator('.estado-nome').innerText()).trim();
 
 async function cicloNaLista(navegador, url, db) {
   // o Chef foi para o Trello e a Tânia pegou; a Novela ainda está na revisão
   enviar(db, 'areas-chef', 'cardareaschef', new Date().toISOString());
-  producao(db, 'prod-areas-chef', 'cardareaschef', { etapa: 'produzindo', designers: ['Tânia Arruda'] });
+  producao(db, 'prod-areas-chef', 'cardareaschef', { etapa: 'produzindo', designers: ['Tânia Arruda'], claquete: 'CHEF_FUTURO SP' });
   const { ctx, p, erros, aoTrello } = await entrar(navegador, url, '#/redator', CAIO, { viewport: { width: 1440, height: 900 }, colorScheme: 'light' });
   await p.locator('.meus-roteiros .ficha').first().waitFor();
   assert.equal(await estadoDe(p, 'CHEF_FUTURO SP'), 'Produzindo');
@@ -248,7 +250,7 @@ async function cicloNaLista(navegador, url, db) {
   console.log('ok: cada roteiro mostra o estado do ciclo, os passos com data e quem da arte está com ele');
 
   // a Produção foi entregue: a lista se lê de novo sozinha (aqui, ao ganhar o foco, como na agenda)
-  producao(db, 'prod-areas-chef', 'cardareaschef', { etapa: 'entregue', designers: ['Tânia Arruda'], entregaEm: new Date().toISOString() });
+  producao(db, 'prod-areas-chef', 'cardareaschef', { etapa: 'entregue', designers: ['Tânia Arruda'], entregaEm: new Date().toISOString(), claquete: 'CHEF_FUTURO SP' });
   await p.evaluate(() => window.dispatchEvent(new Event('focus')));
   await fichaDe(p, 'CHEF_FUTURO SP').locator('.estado-nome', { hasText: 'Entregue' }).waitFor();
   assert.match((await fichaDe(p, 'CHEF_FUTURO SP').locator('.passos-ciclo').innerText()).trim(), / · entregue \d+\/\d+, \d+h\d\d$/);
@@ -441,7 +443,7 @@ async function roteiroAberto(navegador, url, db) {
   const resp = await fetch(`${url.replace(/\/$/, '')}/api/roteiros/areas-artes`, { method: 'PUT', headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': OUTRA }, body: JSON.stringify({ roteiro: { meta, doc }, nArtes: 2 }) });
   assert.equal(resp.status, 200);
   enviar(db, 'areas-artes', 'cardareasartes', new Date().toISOString());
-  producao(db, 'prod-areas-artes', 'cardareasartes', { etapa: 'produzindo', designers: ['Tânia Arruda'] });
+  producao(db, 'prod-areas-artes', 'cardareasartes', { etapa: 'produzindo', designers: ['Tânia Arruda'], claquete: 'CHEF_FUTURO 2 SP' });
   db.prepare("UPDATE producoes SET artes = ?, artes_marcadas = ? WHERE id = 'prod-areas-artes'").run(JSON.stringify(['NESTA QUARTA', '12 COZINHEIROS', 'SELO AO VIVO']), JSON.stringify(['NESTA QUARTA']));
   // o Editor é do Davi (#326): a lista dele está por estado (a escolha das exibições, acima)
   await p.goto(`${url}#/editor`);
