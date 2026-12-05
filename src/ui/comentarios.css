@@ -22,14 +22,14 @@
 
 /* a sugestão da revisão (#196): o trecho de agora riscado e o sugerido inserido logo depois, como no controle de
    alterações do Word; em laranja (o destaque), sem faixa nenhuma. O sugerido entra num deslize da esquerda. */
-/* #371: o riscado é uma peça só (`troca-riscada`): o trecho da sugestão e o nome de antes da arte renomeada no texto da
-   revisão, com o mesmo fundo, a mesma cor e o mesmo risco */
+/* o riscado do controle de alterações é uma peça só (`troca-riscada`): o trecho da sugestão, com o fundo, a cor e o risco */
 .texto-escrita .comentario-trecho.troca-riscada, .troca-riscada {
   background: color-mix(in srgb, var(--ultra) 7%, transparent); color: var(--tinta3);
   text-decoration: line-through; text-decoration-color: var(--ultra); text-decoration-thickness: 1.5px;
 }
-/* o nome de antes, fora do texto: não se seleciona, e quebra dentro da folha como o resto */
-.arte-antes-no-texto { margin-right: 0.3em; padding: 0 2px; border-radius: 2px; user-select: none; overflow-wrap: anywhere; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+/* #487: a dica "no card: X" depois da arte (o rótulo discreto das `ArtesForaDoCard`, `cu-fora-rotulo`), fora do texto:
+   não se seleciona, não herda o sublinhado nem o itálico, e quebra dentro da folha como o resto */
+.dica-no-card { margin-left: 0.4em; user-select: none; font-style: normal; text-decoration: none; text-transform: none; letter-spacing: 0; overflow-wrap: anywhere; }
 .texto-escrita .comentario-trecho.sugestao-trecho.ativo, .texto-escrita .comentario-trecho.sugestao-trecho:hover { background: color-mix(in srgb, var(--ultra) 14%, transparent); }
 .texto-escrita .sugestao-inserido {
   margin-left: 0.25em; padding: 0 2px; border-radius: 2px; cursor: pointer; user-select: none; white-space: pre-wrap;

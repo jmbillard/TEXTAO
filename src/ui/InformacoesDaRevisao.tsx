@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useAoMudar } from './aoVivo';
-import { temConector, armazenamento, assinarPreferencias, escreverNotaDaAlteracao, funcaoDeQuemUsa, lembrarTempoDaRevisao, lerCardSemProducao, lerCaminhosDoRoteiro, lerProducaoAberta, lerProducoesDoRoteiro, pode, type ArteDoCard, type ArteEmDuvida, type ArteMudada, type CardSemProducao, type MarcaDaArteMudada, type ProducaoAberta as Lida, tempoDaRevisaoAberto } from '../dados/armazenamento';
+import { temConector, armazenamento, assinarPreferencias, escreverNotaDaAlteracao, funcaoDeQuemUsa, lembrarTempoDaRevisao, lerCardSemProducao, lerCaminhosDoRoteiro, lerProducaoAberta, lerProducoesDoRoteiro, pode, type ArteDoCard, type ArteEmDuvida, type CardSemProducao, type ProducaoAberta as Lida, tempoDaRevisaoAberto } from '../dados/armazenamento';
 import type { EstadoDasArtes } from '../dados/artesDoCard';
 import { artesDosCards } from '../dados/artesDoCardNoServidor';
 import { contaAsProntas, contaDasProntas, separarAsAlteracoes } from '../modelo/alteracoes';
 import { linhaDoTempoDaRevisao } from '../modelo/linhaDoTempo';
-import { textoDoDesfazer, useArtesDoCard } from './artesDoCard';
+import { comUsarADoRoteiro, textoDoDesfazer, useArtesDoCard } from './artesDoCard';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { chaveDeArte } from '../modelo/diferencas';
 import { ROTULO_DA_COLUNA, type CardDaProducao } from '../modelo/producoesPorPraca';
@@ -177,10 +177,28 @@ export function InformacoesDaRevisao({ producao, chegou, doTexto = [] }: { produ
       </div>
       <div className="cu-tempo ir-tempo-recolhe">
         <Secao id={ID_DO_TEMPO} titulo="Linha do tempo" aberta={aberta} alternar={alternar} extra={itens.length ? <span className="lt-extra"><span className="lt-conta">{itens.length}</span></span> : undefined}>
-          <LinhaDoTempoDoCard id={ID_DA_LINHA} itens={itens} aberta alternar={alternar} pessoa={(n) => pessoaDe(lida, n, '')} />
+          {lida?.card ? <TempoComAsArtes lida={lida} card={lida.card} itens={itens} alternar={alternar} /> : <LinhaDoTempoDoCard id={ID_DA_LINHA} itens={itens} aberta alternar={alternar} pessoa={(n) => pessoaDe(lida, n, '')} />}
         </Secao>
       </div>
     </section>
+  );
+}
+
+/** A linha do tempo da revisão com a Produção: o aviso "o roteiro mudou esta arte para X" leva o "usar a do roteiro" (#487),
+    pelas mesmas Artes do card da lateral (o desfazer aparece na caixinha das Artes). */
+function TempoComAsArtes({ lida, card, itens, alternar }: { lida: Lida; card: CardDaProducao; itens: readonly ItemDoTempoComAcoes[]; alternar: () => void }) {
+  const [recusa, setRecusa] = useState('');
+  const artesDoCard = useArtesDoCard(card.id, { lida, card, voce: lida.voce ?? null, avisar: setRecusa });
+  const comBotao = comUsarADoRoteiro(itens, artesDoCard.artes, artesDoCard.pode.mexer ? (nome) => void artesDoCard.usarADoRoteiro(nome) : null);
+  return (
+    <>
+      <LinhaDoTempoDoCard id={ID_DA_LINHA} itens={comBotao} aberta alternar={alternar} pessoa={(n) => pessoaDe(lida, n, '')} />
+      {recusa && (
+        <p className="pa-falha" role="alert">
+          {recusa}
+        </p>
+      )}
+    </>
   );
 }
 
@@ -226,14 +244,10 @@ interface PropsDasArtes {
   semProducao: ReactNode;
   recolhida: boolean;
   alternar: () => void;
-  /** #371: a arte renomeada aqui que mudou no texto (o riscado da revisão); o desfazer chama com os nomes trocados */
-  renomeou?: (antes: string, depois: string) => void;
   /** #391: as artes do texto e as que ficaram fora do card (as que já existem e as ✕), lidas da revisão aberta */
   doTexto?: ArtesForaDoCardDoTexto;
   /** #343: o aviso de cada arte do texto, pela chave (a "pontuação sobrando") */
   avisos?: ReadonlyMap<string, string>;
-  /** #340: as artes que mudaram no Trello (ou no card), vistas ao abrir o roteiro: a etiqueta "mudou no Trello" */
-  mudadas?: readonly ArteMudada[];
 }
 
 /**
@@ -249,10 +263,8 @@ export function ArtesDaRevisao(props: PropsDasArtes) {
 }
 
 /** As Artes do roteiro com a Produção: as Artes do card (#480), as mesmas do card aberto. */
-function ArtesDoCardNaRevisao({ producao, recolhida, alternar, doTexto, avisos, mudadas = [], renomeou, card }: PropsDasArtes & { card: CardDaProducao }) {
+function ArtesDoCardNaRevisao({ producao, recolhida, alternar, doTexto, avisos, card }: PropsDasArtes & { card: CardDaProducao }) {
   const { lida, setLida } = producao;
-  // #364: a renomeada na lista da própria revisão não leva a marca "mudou" na lista; no texto, o riscado (#371)
-  const deFora = mudadas.filter((m): m is ArteMudada & MarcaDaArteMudada => m.deOnde !== 'revisao');
   const [recusa, setRecusa] = useState('');
   const lidaAgora = useRef(lida);
   lidaAgora.current = lida;
@@ -268,7 +280,6 @@ function ArtesDoCardNaRevisao({ producao, recolhida, alternar, doTexto, avisos, 
       const l = r.aberta ?? lidaAgora.current;
       if (l) setLida(r.producao ? { ...l, card: r.producao } : l);
     },
-    renomeou,
   });
   const todas = artesDoCard.artes;
   const { artes, alteracoes } = separarAsAlteracoes(todas);
@@ -288,10 +299,9 @@ function ArtesDoCardNaRevisao({ producao, recolhida, alternar, doTexto, avisos, 
   const incluirArte = (nome: string) => void artesDoCard.incluir(nome);
   // na revisão, marcar pronta (a arte do pedido e a alteração) leva o desfazer, como a alteração no card aberto
   const marcar = (a: ArteDoCard) => void artesDoCard.marcarAlteracao(a.nome);
-  /* #339: a arte renomeada na lista reescreve a marca no texto do roteiro (a folha ao lado muda pela sala), com o
-     desfazer. #364: renomear aqui (a lista da própria revisão) não deixa a marca "mudou no card"; a arte que não está no
-     roteiro avisa na caixinha */
-  const renomear = (antes: string, depois: string) => void artesDoCard.renomear(antes, depois, { daRevisao: true });
+  /* #339: a arte renomeada na lista muda a cópia do card, com o desfazer. #487 (ADR 0014): nada volta ao roteiro; o texto
+     mostra só a dica "no card: X" */
+  const renomear = (antes: string, depois: string) => void artesDoCard.renomear(antes, depois);
   /* #377: "qual arte é esta?" também na revisão (a do card aberto, #347): a arte do card que é a do texto ganha o nome
      dele, com o desfazer */
   const apontar = (duvida: ArteEmDuvida, arte: string) => void artesDoCard.apontar(duvida, arte);
@@ -342,7 +352,7 @@ function ArtesDoCardNaRevisao({ producao, recolhida, alternar, doTexto, avisos, 
         {artes.length ? (
           <ListaDasArtes n={artes.length} fogo={daArte}>
             <Vagas itens={artes} chave={(a) => a.nome}>
-              {(a) => <ArteDaProducao arte={a} n={artes.findIndex((x) => x.nome === a.nome) + 1} desde={desde.get(a.nome)} fogo={daArte} aviso={avisos?.get(chaveDeArte(a.nome))} mudou={deFora.find((m) => chaveDeArte(m.arte) === chaveDeArte(a.nome))} marcar={podeMexer ? () => marcar(a) : undefined} renomear={podeMexer ? (novo) => renomear(a.nome, novo) : undefined} />}
+              {(a) => <ArteDaProducao arte={a} n={artes.findIndex((x) => x.nome === a.nome) + 1} desde={desde.get(a.nome)} fogo={daArte} aviso={avisos?.get(chaveDeArte(a.nome))} marcar={podeMexer ? () => marcar(a) : undefined} renomear={podeMexer ? (novo) => renomear(a.nome, novo) : undefined} />}
             </Vagas>
           </ListaDasArtes>
         ) : null}

@@ -43,9 +43,8 @@ import { useTelaDeCelular } from './faixa';
 import { NomeDaClaquete, versoesDoCard } from './Apelido';
 import { CardAberto, ExpandirOCardAberto, FecharOCardAberto } from './CardAberto';
 import { CaixinhaDoDesfazer } from './desfazer';
-import { textoDoDesfazer, useArtesDoCard } from './artesDoCard';
-import { BotaoDaConversa, EtiquetaMudou, PainelDaConversa, useConversa } from './ConversaDoCard';
-import { textoDaMarca } from '../modelo/arteNoTexto';
+import { comUsarADoRoteiro, textoDoDesfazer, useArtesDoCard } from './artesDoCard';
+import { BotaoDaConversa, PainelDaConversa, useConversa } from './ConversaDoCard';
 import { apagarOCard } from './apagarDoCard';
 import { useFecharCardAberto } from './CardAberto';
 import type { ComentarioDoCard } from '../modelo/comentariosDoCard';
@@ -670,7 +669,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   const podeAlteracao = armazenamento.tipo === 'servidor' && (podeNoCard || pode('editar'));
   const livres = (lida?.designersAtivos ?? []).filter((d) => !card.designers.some((x) => nomeComparavel(x) === nomeComparavel(d)));
   // #408: com o designer que nenhum evento pôs (o da carga do Teable)
-  const itensDoTempo = lida ? linhaDoTempoDaProducaoAberta(lida, card) : [];
+  // #487: o aviso "o roteiro mudou esta arte para X" leva o "usar a do roteiro" para quem mexe nas artes
+  const itensDoTempo = lida ? comUsarADoRoteiro(linhaDoTempoDaProducaoAberta(lida, card), artes, podeMexer ? (nome) => void artesDoCard.usarADoRoteiro(nome) : null) : [];
   // o texto do roteiro (#408): o lido, ou, enquanto lê, o lugar dele quando a Produção tem o Roteiro ligado
   const texto: TextoDoCard | null = textoLido ?? (textoLido === undefined && lida?.roteiro ? { roteiro: '' } : null);
   const podeCampanhas = !!lida?.podeLigarCampanhas && armazenamento.tipo === 'servidor';
@@ -1472,16 +1472,9 @@ const diasEscritos = (dias: readonly string[]) => trechosDosDias(dias).map((t) =
  * grade única; fechada, o corpo vira a linha do resumo (o clique abre). A `acao` fica à vista mesmo fechada (o "Ver o
  * roteiro"). O corpo dobra (a altura que desliza); com o movimento reduzido, só troca.
  */
-/** O resumo das Artes recolhidas: os nomes e, com uma arte que mudou no Trello (ou no card, #340), a mesma marca. */
+/** O resumo das Artes recolhidas: os nomes (#487: a arte renomeada no card ou no Trello não leva marca). */
 function ResumoDasArtes({ artes }: { artes: readonly ArteDoCard[] }) {
-  const mudou = artes.find((a) => a.mudou);
-  const marca = mudou?.mudou ? textoDaMarca(mudou.mudou) : null;
-  return (
-    <>
-      {artes.map((a) => a.nome).join(' · ') || 'sem a lista de artes'}
-      {marca && <EtiquetaMudou titulo={`${mudou!.nome}: ${marca.dica}`} className="pa-arte-mudou" />}
-    </>
-  );
+  return <>{artes.map((a) => a.nome).join(' · ') || 'sem a lista de artes'}</>;
 }
 
 export function Secao({ id, titulo, dica, extra, resumo = '', acao, aberta = true, alternar, fixa = false, children }: { id: SecaoDoCard | string; titulo: string; /** #395: o title do rótulo (o "N no texto · M a produzir" do card entregue) */ dica?: string; extra?: ReactNode; /** o que a recolhida mostra (a linha do tempo, #295: o último evento, a mesma peça da lista) */ resumo?: ReactNode; acao?: ReactNode; aberta?: boolean; alternar?: () => void; /** sem recolher (o card resumido da Agenda, #241): o rótulo é só o título, e o corpo fica à vista */ fixa?: boolean; children: ReactNode }) {

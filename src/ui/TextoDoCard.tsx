@@ -13,8 +13,8 @@ import { Icone } from './icones';
 import { TextoParaLer } from './telasSobDemanda';
 import './textoDoCard.css';
 
-/* O texto do roteiro no card aberto (#408, a C do #409): o texto da revisão, só para ler, com as artes marcadas e o
-   nome de antes riscado (o `ArtesMudadas` da revisão, #371), no lugar da coluna da direita do card. No topo, "Texto do
+/* O texto do roteiro no card aberto (#408, a C do #409): o texto da revisão, só para ler, com as artes marcadas (#487:
+   sem o riscado do nome de antes, que saiu com a ponte de volta ao roteiro), no lugar da coluna da direita do card. No topo, "Texto do
    roteiro" e as versões num `.segmento` (agora e as guardadas antes dela); embaixo da versão, quem mudou, o quê e
    quando. A versão antiga mostra a `FolhaComDiferencas` do "ver" da linha do tempo da revisão, com "o que mudou desde
    então" (sem o "restaurar": ele é da revisão). No pé, o redator e o "abrir a revisão". A rolagem fica num filho

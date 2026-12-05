@@ -20,6 +20,8 @@ import { casoDaLeitura, LinkQuebrado } from './LinkQuebrado';
 import { Compartilhar, type Convite } from './Compartilhar';
 import { ComentariosDaFolha } from './ComentariosDaFolha';
 import { ComentariosNoTexto } from '../editor/comentarios';
+import { DicasNoCard, redecorarDicasNoCard } from '../editor/dicaNoCard';
+import { useDicasNoCard } from './useDicasNoCard';
 import { ArtesDaEscrita, BarraDoPolegar, EscritaNaFolha, RodapeDaEscrita } from './EscritaNaFolha';
 import { useTelaDeCelular } from './faixa';
 import { BotaoDeVoltar, MarcaDeSalvo, SeletorDePraca, type Salvamento } from './pecas';
@@ -223,6 +225,10 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
   const visaoInicial: Visao = envio ? 'colunas' : 'texto';
   const [visao, setVisao] = useState<Visao>(visaoInicial);
   const [naFolha, setNaFolha] = useState(false);
+  // #487 (ADR 0014): a dica de leitura "no card: X" depois da arte cujo nome no card é outro; o texto não muda
+  const dicasNoCard = useDicasNoCard(inicial.id, armazenamento.tipo === 'servidor' && !envio);
+  const dicasNoCardRef = useRef(dicasNoCard);
+  dicasNoCardRef.current = dicasNoCard;
 
   const editor = useEditor({
     extensions: [
@@ -236,6 +242,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
       ColagemNaEscrita,
       // o grifo dos trechos comentados (#192): decoração, o documento não muda
       ComentariosNoTexto,
+      DicasNoCard.configure({ dicas: () => dicasNoCardRef.current }),
       // na sala, o texto é o do documento compartilhado (com o desfazer de cada um) e os cursores dos colegas
       ...(sala
         ? [
@@ -264,6 +271,9 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
       if (!sala) mudou();
     },
   });
+  useEffect(() => {
+    if (editor && !editor.isDestroyed) redecorarDicasNoCard(editor.view);
+  }, [editor, dicasNoCard]);
   const { liberado, presentes, gravacao } = useSalaAoVivo(sala, editor, {
     inicial,
     pessoa,

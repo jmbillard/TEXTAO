@@ -156,8 +156,8 @@ export const ComentariosNoTexto = Extension.create({
   },
 });
 
-/** O riscado do controle de alterações (#196): o trecho de agora da sugestão e o nome de antes da arte renomeada no
-    texto da revisão (#371, src/editor/artesMudadas.ts), a mesma peça nos dois (comentarios.css). */
+/** O riscado do controle de alterações (#196): o trecho de agora da sugestão (comentarios.css). #487: o nome de antes
+    da arte renomeada (#371) saiu com a ponte de volta ao roteiro. */
 export const CLASSE_DO_RISCADO = 'troca-riscada';
 
 /** O texto sugerido, inserido depois do trecho riscado (não é texto do documento: não se seleciona nem se edita). */

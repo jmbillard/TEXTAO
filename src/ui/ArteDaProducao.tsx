@@ -1,8 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
-import type { ArteDoCard, MarcaDaArteMudada } from '../dados/armazenamento';
+import type { ArteDoCard } from '../dados/armazenamento';
 import { Riscado } from './Riscado';
-import { EtiquetaMudou } from './ConversaDoCard';
-import { textoDaMarca } from '../modelo/arteNoTexto';
 import { Fogo, FogoComTroca, IconeDaIa } from './fogo';
 import { Icone } from './icones';
 import { BolinhaDeEstado } from './pecas';
@@ -15,21 +13,15 @@ import './producoes.css';
    (#234): `alteracao` (a bolinha da falta), o `rotulo` sem o prefixo e o balão da nota no `extra`. Vai dentro
    da `ol.artes.so-lista.pa-artes`. Com `chip` (#269), a pílula dos blocos do Hoje: a bolinha numerada e o nome, lado a lado
    com as outras (sem o fogo nem o apagar, que ficam no card aberto). A IA (#301) anda com o fogo: o brilho de cada arte,
-   desligado por enquanto (o estado parado do botão de ícone, sem clique e sem guardar nada). #340: a arte que mudou no
-   Trello (ou no card) e reescreveu o roteiro leva a marca "mudou" (#364: a `EtiquetaMudou`, a mesma do Hoje, com de onde,
-   quem, quando e o nome de antes na dica) até alguém abrir o roteiro: `arte.mudou`, ou `mudou` (a revisão, que guarda as que viu). #339: fora da pílula, o
+   desligado por enquanto (o estado parado do botão de ícone, sem clique e sem guardar nada). #487 (ADR 0014): a arte
+   renomeada no card ou no Trello não leva mais marca nenhuma (nada volta ao roteiro). #339: fora da pílula, o
    número com a bolinha marca (`marcar`) e o clique no texto abre o campo ali mesmo (`renomear`: Enter ou sair guarda,
    Esc desiste), pelo mouse, pelo teclado e pelo leitor de tela; a pílula do Hoje marca inteira. */
 
 const NIVEL = { 1: 'BAIXA', 2: 'MÉDIA', 3: 'ALTA' } as const;
 
-/** #364: o aviso na caixinha do renomear quando a arte não está no texto do roteiro ligado (só no card, ou na dúvida). */
-export const SO_NO_CARD = 'só no card: não está no roteiro';
-
-export function ArteDaProducao({ arte: a, n, desde, fogo = true, rotulo, extra, aviso, alteracao = false, chip = false, mudou, marcar, renomear, subirFogo, apagar }: { arte: ArteDoCard; n: number; desde?: number; fogo?: boolean; chip?: boolean; rotulo?: string; extra?: ReactNode; /** #343: o aviso embaixo do nome ("pontuação sobrando") */ aviso?: string; alteracao?: boolean; /** #340: a marca da arte que mudou no Trello (a revisão, que guarda as que viu) */ mudou?: MarcaDaArteMudada; marcar?: () => void; /** #339: o clique no texto abre o campo ali mesmo; o nome novo (já sem espaços sobrando) vem para cá */ renomear?: (nome: string) => void; subirFogo?: () => void; apagar?: () => void }) {
+export function ArteDaProducao({ arte: a, n, desde, fogo = true, rotulo, extra, aviso, alteracao = false, chip = false, marcar, renomear, subirFogo, apagar }: { arte: ArteDoCard; n: number; desde?: number; fogo?: boolean; chip?: boolean; rotulo?: string; extra?: ReactNode; /** #343: o aviso embaixo do nome ("pontuação sobrando") */ aviso?: string; alteracao?: boolean; marcar?: () => void; /** #339: o clique no texto abre o campo ali mesmo; o nome novo (já sem espaços sobrando) vem para cá */ renomear?: (nome: string) => void; subirFogo?: () => void; apagar?: () => void }) {
   const nome = rotulo ?? a.nome;
-  const marca = mudou ?? a.mudou;
-  const daMarca = marca ? textoDaMarca(marca) : null;
   const [editando, setEditando] = useState<string | null>(null);
   const textoRef = useRef<HTMLButtonElement>(null);
   const guardar = (valor: string, voltarOFoco = false) => {
@@ -55,12 +47,11 @@ export function ArteDaProducao({ arte: a, n, desde, fogo = true, rotulo, extra, 
           nome
         )}
       </b>
-      {daMarca && <EtiquetaMudou titulo={daMarca.dica} className="pa-arte-mudou" />}
       {aviso && !chip && <AvisoNaArte texto={aviso} />}
     </>
   );
   return (
-    <li className={`pa-arte${a.feita ? ' marcada existe' : ''}${marca ? ' mudou' : ''}${alteracao ? ' alteracao' : ''}${chip ? ' chip' : ''}${editando !== null ? ' editando' : ''}`} data-arte={a.nome}>
+    <li className={`pa-arte${a.feita ? ' marcada existe' : ''}${alteracao ? ' alteracao' : ''}${chip ? ' chip' : ''}${editando !== null ? ' editando' : ''}`} data-arte={a.nome}>
       {chip ? (
         // a pílula do Hoje (#269): a pílula inteira marca
         <button type="button" className="arte-linha" disabled={!marcar} title={marcar ? (a.feita ? 'Feita · clique para voltar a fazer' : 'Clique: feita') : a.feita ? 'Feita' : undefined} aria-pressed={a.feita} onClick={marcar}>

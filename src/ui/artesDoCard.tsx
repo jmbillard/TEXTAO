@@ -3,7 +3,8 @@ import { artesDosCards } from '../dados/artesDoCardNoServidor';
 import { pode as temAPermissao, type ArteDoCard, type ArteEmDuvida, type ProducaoAberta } from '../dados/armazenamento';
 import { quemPodeNasArtes, type ArtesDoCard, type DesfazerDasArtes, type Resultado } from '../dados/artesDoCard';
 import { semOPrefixo } from '../modelo/alteracoes';
-import { SO_NO_CARD } from './ArteDaProducao';
+import { usarADoRoteiroNoTempo } from '../modelo/copiaDasArtes';
+import type { ItemDoTempoComAcoes } from './LinhaDoTempoDoCard';
 
 /* O hook fino das Artes do card (#479): a instância do card (a mesma em todas as telas), o estado dela para desenhar,
    quem pode mexer e mudar, e as mudanças, que mandam o aviso pronto para o lugar da recusa da tela. */
@@ -19,8 +20,6 @@ interface Opcoes {
   avisar: (aviso: string) => void;
   /** a resposta do último pedido das artes: a Produção aberta de novo (null quando não é a do último) e o card da tela */
   aoResponder?: Parameters<ArtesDoCard['aoResponder']>[0];
-  /** a arte que esta tela renomeou (ou devolveu o nome) e que está no texto do roteiro: o riscado da revisão (#371) */
-  renomeou?: (antes: string, depois: string) => void;
 }
 
 /** O texto da caixinha do desfazer de uma mudança das artes. */
@@ -36,7 +35,6 @@ export function textoDoDesfazer(d: DesfazerDasArtes): ReactNode {
       return (
         <>
           <b>{d.antes}</b> virou <b>{d.depois}</b>
-          {d.soNoCard && <> · {SO_NO_CARD}</>}
         </>
       );
     case 'apontou':
@@ -54,7 +52,7 @@ export function textoDoDesfazer(d: DesfazerDasArtes): ReactNode {
   }
 }
 
-export function useArtesDoCard(producao: string, { lida, card, voce, avisar, aoResponder, renomeou }: Opcoes) {
+export function useArtesDoCard(producao: string, { lida, card, voce, avisar, aoResponder }: Opcoes) {
   const nucleo = useMemo(() => artesDosCards.de(producao), [producao]);
   useEffect(() => artesDosCards.usar(producao), [producao]);
   const estado = useSyncExternalStore(nucleo.ouvir, nucleo.ler);
@@ -63,8 +61,6 @@ export function useArtesDoCard(producao: string, { lida, card, voce, avisar, aoR
   useEffect(() => nucleo.aoResponder((r) => responder.current?.(r)), [nucleo]);
   const aviso = useRef(avisar);
   aviso.current = avisar;
-  const riscar = useRef(renomeou);
-  riscar.current = renomeou;
   const pode = quemPodeNasArtes({ podeAtribuir: temAPermissao('producoes', card?.praca), voce, designers: card?.designers });
 
   return useMemo(() => {
@@ -74,7 +70,6 @@ export function useArtesDoCard(producao: string, { lida, card, voce, avisar, aoR
         aviso.current('');
         return f(...a).then((r) => {
           if (r.aviso) aviso.current(r.aviso);
-          if (r.renomeou && !r.renomeou.soNoCard) riscar.current?.(r.renomeou.antes, r.renomeou.depois);
           return r.ok;
         });
       };
@@ -89,6 +84,7 @@ export function useArtesDoCard(producao: string, { lida, card, voce, avisar, aoR
       marcarAlteracao: comAviso(nucleo.marcarAlteracao),
       apagar: comAviso(nucleo.apagar),
       renomear: comAviso(nucleo.renomear),
+      usarADoRoteiro: comAviso(nucleo.usarADoRoteiro),
       apontar: comAviso(nucleo.apontar),
       incluir: comAviso(nucleo.incluir),
       incluirAlteracao: comAviso(nucleo.incluirAlteracao),
@@ -101,4 +97,27 @@ export function useArtesDoCard(producao: string, { lida, card, voce, avisar, aoR
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nucleo, estado, lida, pode.mexer, pode.mudar]);
+}
+
+/**
+ * O "usar a do roteiro" (#487, ADR 0014, regra 3) na linha do tempo do card aberto e da revisão: o aviso "o roteiro mudou
+ * esta arte para X" leva o botão de texto (o `botao-texto`, como o "ver" e o "restaurar" das versões, #345) enquanto a
+ * arte ainda está mexida no card; um clique volta essa arte ao nome do roteiro, uma de cada vez, com o desfazer.
+ * @param usar o "usar a do roteiro" das Artes do card; null para quem não mexe nas artes (o aviso fica, sem o botão)
+ */
+export function comUsarADoRoteiro(itens: readonly ItemDoTempoComAcoes[], artes: readonly ArteDoCard[], usar: ((nome: string) => void) | null): ItemDoTempoComAcoes[] {
+  if (!usar) return [...itens];
+  const nomes = usarADoRoteiroNoTempo(itens, artes);
+  return itens.map((i, n) => {
+    const nome = nomes[n];
+    if (!nome || !i.doRoteiro) return i;
+    return {
+      ...i,
+      acoes: (
+        <button type="button" className="botao-texto usar-a-do-roteiro" aria-label={`Usar a do roteiro: ${nome} volta a ${i.doRoteiro.roteiro}`} onClick={() => usar(nome)}>
+          usar a do roteiro
+        </button>
+      ),
+    };
+  });
 }

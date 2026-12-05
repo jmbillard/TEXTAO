@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect } from 'react';
 import { EditorContent, useEditor } from '@tiptap/react';
 import type { TextoDoCard } from '../dados/armazenamento';
-import { ArtesMudadas, redecorarArtesMudadas } from '../editor/artesMudadas';
 import { extensoesDoRoteiro, Reconhecimento } from '../editor/extensoes';
 import type { NoJSON } from '../modelo/tipos';
 
@@ -12,12 +11,8 @@ import type { NoJSON } from '../modelo/tipos';
 const docVazio: NoJSON = { type: 'doc', content: [{ type: 'paragraph' }] } as NoJSON;
 
 export function TextoParaLer({ texto }: { texto: TextoDoCard }) {
-  const mudadas = useMemo(() => texto.mudadas ?? [], [texto.mudadas]);
-  // o plugin lê as de agora na hora de decorar
-  const agora = useRef(mudadas);
-  agora.current = mudadas;
   const editor = useEditor({
-    extensions: [...extensoesDoRoteiro(), Reconhecimento, ArtesMudadas.configure({ mudadas: () => agora.current })],
+    extensions: [...extensoesDoRoteiro(), Reconhecimento],
     content: texto.doc ?? docVazio,
     editable: false,
     editorProps: { attributes: { class: 'texto', lang: 'pt-BR', 'aria-label': 'O texto do roteiro', 'aria-readonly': 'true' } },
@@ -26,8 +21,5 @@ export function TextoParaLer({ texto }: { texto: TextoDoCard }) {
     if (!editor || editor.isDestroyed) return;
     editor.commands.setContent(texto.doc ?? docVazio, false);
   }, [editor, texto.doc]);
-  useEffect(() => {
-    if (editor && !editor.isDestroyed) redecorarArtesMudadas(editor.view);
-  }, [editor, mudadas]);
   return <EditorContent editor={editor} className="cu-texto-folha" />;
 }
