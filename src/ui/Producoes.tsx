@@ -35,6 +35,7 @@ import { useApagadas, useRelerQuandoMudar } from './apagarDoCard';
 import { PedidoAvulso, type PedidoDescartado, type PedidoSalvo } from './PedidoAvulso';
 import { rolarQuandoCouber, useFichaParaAVolta, type Volta } from './volta';
 import { GrifoDaPrioridade } from './GrifoDaPrioridade';
+import type { ItemDoMenu } from './MenuDeContexto';
 import { Bolinha, PosterDoFilme } from './pecasDoCard';
 import { Riscado } from './Riscado';
 import { artesAVista, bolinhasDosDesigners, destinoPelaSeta, maisDoCard, secaoDaColuna } from '../modelo/cardDasProducoes';
@@ -322,6 +323,8 @@ export interface FormaDoCard {
   artes?: ReactNode;
   depoisDoPrazo?: ReactNode;
   antesDosBotoes?: ReactNode;
+  /** os outros itens do menu do clique direito do título, depois dos da prioridade (#491: o apelido, na Agenda da fila) */
+  itensDoMenu?: ItemDoMenu[];
   /** no item dos Meus cards do Hoje (#293): sem prazo, quem define vê o prazo sugerido, para aceitar com um toque */
   sugerirPrazo?: boolean;
   /** a marca "mudou" (#271): outra pessoa mudou o card depois da última vez que você o abriu; a etiqueta dos novos, no
@@ -418,7 +421,7 @@ function ArtesDoCard({ lista, rotulo }: { lista: readonly { nome: string; feita:
     @param extra o que a outra tela põe no pé do card (a Pauta e o tirar da campanha, #180)
     @param como o elemento do card: o item da lista (padrão) ou, dentro da vaga (as Vagas, #217), um div
     @param forma a forma nas visões por grupo (#223): a linha densa, o status no fim e o "com" do designer do grupo */
-export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { forma = 'card', status = false, designerDoGrupo, artes: listaDeArtes, depoisDoPrazo, antesDosBotoes, mudou, sugerirPrazo = false, tamanho: tamanhoPedido } = {} }: { c: CardDaProducao; hoje: string; acoes: Acoes | null; abrir: (el: HTMLElement) => void; extra?: ReactNode; como?: 'li' | 'div'; forma?: FormaDoCard }) {
+export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { forma = 'card', status = false, designerDoGrupo, artes: listaDeArtes, depoisDoPrazo, antesDosBotoes, itensDoMenu, mudou, sugerirPrazo = false, tamanho: tamanhoPedido } = {} }: { c: CardDaProducao; hoje: string; acoes: Acoes | null; abrir: (el: HTMLElement) => void; extra?: ReactNode; como?: 'li' | 'div'; forma?: FormaDoCard }) {
   // o apelido da claquete da Produção (#120, #154) no lugar da claquete: só para mostrar; a original, ao passar o mouse
   useApelidos();
   const apelido = apelidoDaProducao(c.producao ?? c.id);
@@ -458,7 +461,7 @@ export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', for
     <>
       {/* a prioridade (#247): o grifo e o menu do clique direito, a peça única */}
       <span className={`prod-claquete${tituloNumaLinha ? ' numa-linha' : ''}`} title={tituloNumaLinha ? apelido || c.claquete || undefined : undefined}>
-        <GrifoDaPrioridade alvo={{ producoes: [c.id] }} alta={c.alta} praca={c.praca} traco={tracoDe(c.id)} nome={apelido || c.claquete || 'a Produção'}>
+        <GrifoDaPrioridade alvo={{ producoes: [c.id] }} alta={c.alta} praca={c.praca} traco={tracoDe(c.id)} nome={apelido || c.claquete || 'a Produção'} itens={itensDoMenu}>
           {claquete}
         </GrifoDaPrioridade>
       </span>

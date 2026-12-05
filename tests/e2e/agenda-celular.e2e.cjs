@@ -1287,6 +1287,66 @@ async function apelidoPeloLapis(navegador, url, conferir) {
 }
 
 /**
+ * #491: o apelido pelo clique direito do card com Produção (o card compacto das Produções, na Agenda da fila), no
+ * computador e no celular: o menu traz "Dar um apelido" (a prioridade e o apelido), que abre o card completo da Produção
+ * no campo do apelido, o mesmo editor do título; o apelido grava e volta ao original.
+ */
+async function apelidoNoCardDaProducao(navegador, url, conferir) {
+  for (const nome of ['computador', 'iPhone 13']) {
+    for (const tema of ['light', 'dark']) {
+      const celular = nome !== 'computador';
+      const sufixo = `${celular ? 'celular' : 'computador'}-${tema === 'dark' ? 'escuro' : 'claro'}`;
+      const rotulo = (t) => `apelido no card da Produção, ${nome}, ${tema === 'dark' ? 'escuro' : 'claro'}: ${t}`;
+      const { ctx, p, erros } = await contexto(navegador, 'about:blank', { ...(celular ? aparelho(nome) : { viewport: { width: 1440, height: 900 } }), colorScheme: tema });
+      try {
+        await ctx.route('**/api/andamento', async (r) => r.fulfill({ json: await andamentoComOCard(r) }));
+        await p.goto(url);
+        await p.waitForSelector('.secao-trello .sanfona');
+        await p.waitForTimeout(1200);
+        await levarAteAAgenda(p);
+        if (!(await p.locator('.secao-trello .sanfona [data-card="agdhoje2"]').count())) await abrirODiaDaAgenda(p, diaDoCard('agdhoje2'));
+        const card = p.locator('.secao-trello .sanfona [data-card="agdhoje2"]');
+        await card.locator('.prod-card').waitFor({ timeout: 5000 });
+        const ficha = p.locator('.card-aberto');
+        const campo = ficha.getByRole('textbox', { name: 'Apelido da claquete' });
+        const menu = p.getByRole('menu', { name: /^(O card|A prioridade de) / });
+        const abrirMenu = async () => {
+          const titulo = card.locator('.prod-claquete-texto');
+          // no celular o menu abre ao segurar o dedo; aqui, o mesmo evento que o sistema manda ao segurar
+          if (celular) await titulo.evaluate((e) => { const r = e.getBoundingClientRect(); e.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: r.left + 20, clientY: r.top + 8 })); });
+          else await titulo.click({ button: 'right' });
+          await menu.getByRole('menuitem').first().waitFor({ timeout: 5000 });
+        };
+        await abrirMenu();
+        if (CAPTURAS) await p.screenshot({ path: `${CAPTURAS}/apelido-menu-${sufixo}.png` });
+        const itens = await menu.getByRole('menuitem').allInnerTexts();
+        conferir(itens.at(-1) === 'Dar um apelido', rotulo(`o menu do clique direito tem "Dar um apelido" (${itens.join(' | ')})`));
+        await (celular ? menu.getByRole('menuitem', { name: 'Dar um apelido' }).tap() : menu.getByRole('menuitem', { name: 'Dar um apelido' }).click());
+        await campo.waitFor({ state: 'visible', timeout: 5000 });
+        conferir(await campo.evaluate((e) => e === document.activeElement), rotulo('abre o card da Produção com o campo do apelido e o foco'));
+        await campo.fill('SÉRIE FICTÍCIA, O MENU');
+        await campo.press('Enter');
+        await ficha.locator('.cu-original').waitFor({ state: 'visible', timeout: 5000 });
+        await p.keyboard.press('Escape');
+        await ficha.waitFor({ state: 'detached', timeout: 5000 });
+        conferir((await card.locator('.prod-claquete-texto').innerText()).includes('SÉRIE FICTÍCIA, O MENU'), rotulo('o apelido gravado no lugar da claquete'));
+        await abrirMenu();
+        conferir((await menu.getByRole('menuitem').allInnerTexts()).at(-1) === 'Editar o apelido', rotulo('com o apelido, o menu diz "Editar o apelido"'));
+        await p.keyboard.press('Escape');
+        // desfaz: o "voltar ao original" do card aberto
+        await (celular ? card.locator('.prod-card').tap() : card.locator('.prod-card').click());
+        await ficha.getByRole('button', { name: 'voltar ao original' }).click();
+        await ficha.locator('.cu-original').waitFor({ state: 'detached', timeout: 5000 });
+        await p.keyboard.press('Escape');
+        conferir(erros.length === 0, rotulo(`nenhum erro na página${erros.length ? `: ${erros.join(' | ')}` : ''}`));
+      } finally {
+        await ctx.close();
+      }
+    }
+  }
+}
+
+/**
  * A letra e a versão do roteiro (#166), no iPhone. Na fila, "Substituir a anterior" pergunta "Essa chamada já foi
  * liberada para exibição?": o "Sim" faz a nova virar a letra B, de volta à V1, e a anterior sai da fila. Na agenda, a
  * claquete só mostra o que não é o início ("B"; nada na A V1), e o card aberto diz sempre a letra e a versão e deixa
@@ -1583,6 +1643,7 @@ async function principal() {
       await buscaNaAgenda(navegador, amb.url, conferir);
       await apelidoNaAgenda(navegador, amb.url, amb.api, conferir);
       await apelidoPeloLapis(navegador, amb.url, conferir);
+      await apelidoNoCardDaProducao(navegador, amb.url, conferir);
       await letraEVersaoNaAgenda(navegador, amb.url, amb.api, conferir);
       return;
     }
@@ -1622,6 +1683,7 @@ async function principal() {
     await encolhida(navegador, amb.url, conferir);
     await apelidoNaAgenda(navegador, amb.url, amb.api, conferir);
     await apelidoPeloLapis(navegador, amb.url, conferir);
+    await apelidoNoCardDaProducao(navegador, amb.url, conferir);
     await letraEVersaoNaAgenda(navegador, amb.url, amb.api, conferir);
     // por último: semeia o dia cheio
     await diaCheio(navegador, amb.url, amb.api, conferir);

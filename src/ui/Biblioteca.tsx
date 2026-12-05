@@ -1,5 +1,5 @@
 import { trocarDePessoaNaDemo } from '../dados/demonstracao';
-import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { TourDestaTela } from '../tour/useTourDasTelas';
 import { Riscado } from './Riscado';
 import { useAoMudar } from './aoVivo';
@@ -18,7 +18,7 @@ import type { AtracaoNova } from './pecasDosCadastros';
 import { MarcaDaLetraEVersao, SufixoDaClaquete, versoesDoResumo } from './Apelido';
 import { useCodigoDasVersoes } from './CodigoDasVersoes';
 import { nomeNaTela } from '../modelo/versoesDoRoteiro';
-import { apelidoDoRoteiro, relerApelidos, useApelidos } from '../dados/apelidos';
+import { apelidoDaProducao, apelidoDoRoteiro, relerApelidos, useApelidos } from '../dados/apelidos';
 import { agruparPorDia, artesParaMostrar, LER_ANDAMENTO_MS, claqueteParaMostrar, CRITERIOS, eixoDaSemana, filaVisivel, inicioDaSemana, isoLocal, montarSemana, mudancasDaSemana, noTrello, nomeDaEtiqueta, pedeRevisao, peDoCard, pendentes, periodoNaContagem, proximoParaRevisar as proximoDaFila, soAsPrioridades, type CardDaSemana, type CriterioDaAgenda, type EtapaDoCard, type GrupoDia, type PeDoCard } from './fila';
 import { diaDeBrasilia, hojeEmSaoPaulo } from '../modelo/prazo';
 import { ProducaoAberta } from './ProducaoAberta';
@@ -750,11 +750,21 @@ function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corr
   useEffect(() => {
     if (!aberto) setPedidoDoLapis(0);
   }, [aberto]);
-  const nomeDoLapis = apelidoDoRoteiro(r.id) ? 'Editar o apelido' : 'Dar um apelido';
+  const nomeDoLapis = apelidoDoRoteiro(r.id) || (andamento?.card && apelidoDaProducao(andamento.card.producao ?? andamento.card.id)) ? 'Editar o apelido' : 'Dar um apelido';
   const darApelido = () => {
     if (!aberto) abrirCard();
     setPedidoDoLapis((n) => n + 1);
   };
+  // o clique direito no card (#491: o de minicard e o da Produção): o menu com o apelido, o mesmo item do grifo
+  const aoClicarComODireito = podeApelidar
+    ? (e: ReactMouseEvent) => {
+        // dentro do campo do apelido, o menu do navegador (colar, corrigir)
+        if ((e.target as HTMLElement).closest('input, textarea')) return;
+        e.preventDefault();
+        setMenu({ x: e.clientX, y: e.clientY });
+      }
+    : undefined;
+  const menuDoApelido = menu && <MenuDeContexto x={menu.x} y={menu.y} rotulo={`O card ${claquete}`} itens={[{ nome: nomeDoLapis, icone: 'lapis', fazer: darApelido }]} fechar={fecharMenu} />;
   const nomeDaClaquete = (
     <>
       {/* a prioridade (#247): o grifo e o menu do clique direito (com o apelido, o mesmo menu do card) */}
@@ -784,17 +794,18 @@ function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corr
   const daProducao = doTour ? null : (andamento?.card ?? null);
   if (daProducao) {
     return (
-      <div ref={eu} className={`card-semana-producao${etapa === 'caiu' ? ' caiu' : ''}${c.aEntregar ? ' a-entregar' : ''}`} data-card={r.id}>
+      <div ref={eu} className={`card-semana-producao${etapa === 'caiu' ? ' caiu' : ''}${c.aEntregar ? ' a-entregar' : ''}`} data-card={r.id} onContextMenu={aoClicarComODireito}>
         <CardDaTela
           c={daProducao}
           hoje={hojeEmSaoPaulo()}
           acoes={null}
           como="div"
-          forma={{ tamanho: 'compacto' }}
+          forma={{ tamanho: 'compacto', itensDoMenu: podeApelidar ? [{ nome: nomeDoLapis, icone: 'lapis', fazer: darApelido }] : undefined }}
           abrir={abrirCard}
           extra={etapa && etapa !== 'caiu' && <BolinhaDeEstado key={etapa} estado={etapa} className="card-semana-sinal" />}
         />
-        {aberto && <ProducaoAberta producao={daProducao.id} origem={eu.current} hoje={hojeEmSaoPaulo()} fechar={fecharCard} />}
+        {aberto && <ProducaoAberta producao={daProducao.id} origem={eu.current} hoje={hojeEmSaoPaulo()} fechar={fecharCard} editarApelido={pedidoDoLapis > 0} />}
+        {menuDoApelido}
         {tirar && (
           <button type="button" className="card-lixo" title="Tirar da fila (o card no Trello continua lá)" aria-label={`Tirar ${claquete} da fila`} onClick={tirar}>
             <Icone nome="fechar" tam={11} traco={2.4} />
@@ -808,16 +819,7 @@ function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corr
       ref={eu}
       className={`card-semana ${etapa === 'caiu' ? 'caiu' : ''} ${aberto ? 'com-ficha' : ''} ${doTour ? 'exemplo' : ''} ${c.aEntregar ? 'a-entregar' : ''}`}
       data-card={r.id}
-      onContextMenu={
-        podeApelidar
-          ? (e) => {
-              // dentro do campo do apelido, o menu do navegador (colar, corrigir)
-              if ((e.target as HTMLElement).closest('input, textarea')) return;
-              e.preventDefault();
-              setMenu({ x: e.clientX, y: e.clientY });
-            }
-          : undefined
-      }
+      onContextMenu={aoClicarComODireito}
     >
       <button type="button" className="card-semana-abrir" onClick={abrirCard} aria-haspopup="dialog">
         {rosto}
@@ -880,7 +882,7 @@ function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corr
           <Icone nome="fechar" tam={11} traco={2.4} />
         </button>
       )}
-      {menu && <MenuDeContexto x={menu.x} y={menu.y} rotulo={`O card ${claquete}`} itens={[{ nome: nomeDoLapis, icone: 'lapis', fazer: darApelido }]} fechar={fecharMenu} />}
+      {menuDoApelido}
     </div>
   );
 }
