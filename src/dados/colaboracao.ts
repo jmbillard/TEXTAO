@@ -75,3 +75,18 @@ export function presentes(sala: Sala, euEmail: string): Presente[] {
   });
   return [...vistos.values()];
 }
+
+/** A sala em memória (os testes do Roteiro aberto, #482): o documento compartilhado sem a conexão. Um colega é outra
+    sala em memória ligada a esta com `juntar`. */
+export function salaEmMemoria(): { doc: Y.Doc; meta: Y.Map<unknown> } {
+  const doc = new Y.Doc();
+  return { doc, meta: doc.getMap('meta') };
+}
+
+/** Liga duas salas em memória: o que muda numa chega à outra, como pelo servidor. */
+export function juntar(a: { doc: Y.Doc }, b: { doc: Y.Doc }): void {
+  Y.applyUpdate(b.doc, Y.encodeStateAsUpdate(a.doc), 'sala');
+  Y.applyUpdate(a.doc, Y.encodeStateAsUpdate(b.doc), 'sala');
+  a.doc.on('update', (u: Uint8Array, origem: unknown) => origem !== 'sala' && Y.applyUpdate(b.doc, u, 'sala'));
+  b.doc.on('update', (u: Uint8Array, origem: unknown) => origem !== 'sala' && Y.applyUpdate(a.doc, u, 'sala'));
+}
