@@ -197,14 +197,18 @@ async function arrastarEDesfazer(navegador, url, chamadasAoTrello, trelloFalso) 
   const caixinha = p.locator('.desfazer');
   await caixinha.waitFor();
   assert.match(await caixinha.locator('.desfazer-texto').textContent(), /Produzindo Novela Sinfonia/);
-  // #171: a caixinha única: o "Desfazer" em texto sublinhado, o × e o trilho do tempo de 8 s, encolhendo
+  // #171: a caixinha única: o "Desfazer" em texto-botão, o × e o trilho do tempo de 8 s, encolhendo
   const forma = await caixinha.evaluate((c) => {
     const b = c.querySelector('.desfazer-botao');
     const t = c.querySelector('.desfazer-trilho');
     const a = t?.getAnimations()[0];
     return { sublinhado: getComputedStyle(b).textDecorationLine, fundo: getComputedStyle(b).backgroundColor, fechar: !!c.querySelector('.desfazer-fechar[aria-label="Fechar"]'), duracao: a?.effect?.getTiming().duration, altura: t?.getBoundingClientRect().height };
   });
-  assert.equal(forma.sublinhado, 'underline', 'o Desfazer é texto sublinhado');
+  // #469 (6119253): texto-botão sem sublinhado parado; só sublinha no hover e no foco do teclado
+  assert.equal(forma.sublinhado, 'none', 'o Desfazer é texto-botão, sem sublinhado parado');
+  await caixinha.locator('.desfazer-botao').hover();
+  assert.equal(await caixinha.locator('.desfazer-botao').evaluate((b) => getComputedStyle(b).textDecorationLine), 'underline', 'o Desfazer sublinha no hover');
+  await p.mouse.move(2, 2);
   assert.equal(forma.fundo, 'rgba(0, 0, 0, 0)', 'o Desfazer não é botão cheio');
   assert.ok(forma.fechar, 'a caixinha tem o ×');
   assert.equal(forma.duracao, 8000, 'o trilho do tempo leva 8 s');
