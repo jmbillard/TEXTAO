@@ -414,8 +414,9 @@ async function principal() {
     // à Agenda e ao topo da revisão em até 2 s
     teable.estado.fora = true;
     s.db.prepare("INSERT INTO envios (roteiro_id, estado, card_id, em) VALUES (?, 'enviado', ?, ?)").run(ROTEIRO, ID, new Date().toISOString());
-    const naAgenda = `.card-semana[data-card="${ROTEIRO}"]`;
-    const tem = ([sel, etapa]) => !!document.querySelector(`${sel} .card-semana-etapa.${etapa}`);
+    // o card com Produção é o compacto das Produções (#455, c8bdf9f): a etapa vai na bolinha `.card-semana-sinal`; o sem Produção, no `.card-semana-etapa`
+    const naAgenda = `:is(.card-semana, .card-semana-producao)[data-card="${ROTEIRO}"]`;
+    const tem = ([sel, etapa]) => !!document.querySelector(`${sel} :is(.card-semana-etapa, .card-semana-sinal).${etapa}`);
     const agendaAoVivo = {};
     agendaAoVivo.envio = await emAte(d.p, tem, [naAgenda, 'produzindo'], 4000);
     await captura(d.p, 'antes-d-agenda');
