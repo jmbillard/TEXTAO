@@ -2366,9 +2366,9 @@ async function paginasPorAssunto(navegador, url, tema) {
 // A Dona da Casa e A Dona do Sítio dividem a key DONA (o conflito); o Festival das Luzes não tem categoria
 const ATRACOES = [
   // a pasta da Dona da Casa é uma regra com token (#244): é dela que o autocompletar tira o {atracao} depois de NOVELAS\\
-  { id: 'recDonaCasa', fields: { atracao: 'Dona da Casa', categoria: 'Novela', acervo: 'próprio', pasta: 'NOVELAS\\{atracao}', saida: 'DONA DA CASA' } },
-  { id: 'recDonaSitio', fields: { atracao: 'A Dona do Sítio', categoria: 'Novela', acervo: 'próprio', pasta: 'A DONA DO SITIO', saida: 'A DONA DO SITIO' } },
-  { id: 'recArena', fields: { atracao: 'Arena Domingo', categoria: 'Esporte', acervo: 'próprio', pasta: 'ARENA' } },
+  { id: 'recDonaCasa', fields: { atracao: 'Dona da Casa', categoria: 'Novela', acervo: 'próprio', projeto: 'NOVELAS\\{atracao}', output: '\\\\arte\\OUTPUT\\DONA DA CASA' } },
+  { id: 'recDonaSitio', fields: { atracao: 'A Dona do Sítio', categoria: 'Novela', acervo: 'próprio', projeto: 'A DONA DO SITIO', output: '\\\\arte\\OUTPUT\\A DONA DO SITIO' } },
+  { id: 'recArena', fields: { atracao: 'Arena Domingo', categoria: 'Esporte', acervo: 'próprio', projeto: 'ARENA' } },
   { id: 'recFestival', fields: { atracao: 'Festival das Luzes', acervo: 'próprio' } },
 ];
 // a ordem das keys no cadastro do PROMeiro é a de criação e, na carga do Teable (mesmo instante), a do id (#423, c28fda0):
@@ -2383,8 +2383,9 @@ const KEYS_DAS_ATRACOES = [
 ].map(([id, key, alvo]) => ({ id, fields: { key, atracoes: [{ id: alvo }] } }));
 const ENV_DAS_ATRACOES = { TEABLE_URL: 'http://teable-falso', TEABLE_TOKEN: 'falso', TEABLE_CADASTRO: 'tblAtracoes', TEABLE_ATRACOES: 'tblKeys' };
 const escritasNoTeable = [];
-/** As pastas que as fórmulas fazem: o projeto pelo campo "pasta" e o output pelo "saida". */
-const comCaminhos = (f) => ({ ...f, ...(f.pasta ? { projeto_win: `\\\\arte\\PROJETOS\\${f.pasta}` } : {}), ...(f.saida ? { output_win: `\\\\arte\\OUTPUT\\${f.saida}` } : {}) });
+/** Desde o #432 (bfabea2) as pastas calculadas são do PROMeiro: o Teable de mentira só tem os campos de texto `projeto` e `output`. */
+// (as linhas lidas do Teable trazem os valores das fórmulas dele, como as de verdade: aqui, o caminho digitado; as mudanças, o PROMeiro calcula)
+const comCaminhos = (f) => ({ ...f, ...(f.projeto ? { projeto_win: f.projeto } : {}), ...(f.output ? { output_win: f.output } : {}) });
 async function teableDasAtracoes(url, init = {}) {
   const u = new URL(url);
   const metodo = init.method ?? 'GET';
@@ -2394,15 +2395,18 @@ async function teableDasAtracoes(url, init = {}) {
   const [, tabela, oque, rec] = m;
   const lista = tabela === 'tblAtracoes' ? ATRACOES : KEYS_DAS_ATRACOES;
   if (metodo !== 'GET') escritasNoTeable.push(`${metodo} ${tabela}`);
+  // a cópia no Teable (#432) só grava os campos que a tabela tem: a das keys tem a key e o vínculo com a atração
+  if (oque === 'field' && tabela === 'tblKeys') return ok([{ id: 'fldKey', name: 'key', type: 'singleLineText' }, { id: 'fldKeyAtr', name: 'atracoes', type: 'link' }]);
   if (oque === 'field')
     return ok([
       { id: 'fldNome', name: 'atracao', type: 'singleLineText' },
       { id: 'fldCat', name: 'categoria', type: 'singleSelect', options: { choices: ['Novela', 'Esporte', 'Filme', 'Variedades'].map((name) => ({ name })) } },
       { id: 'fldAcervo', name: 'acervo', type: 'singleSelect', options: { choices: [{ name: 'próprio' }, { name: 'do filme' }, { name: 'sem acervo' }] } },
-      { id: 'fldPasta', name: 'pasta', type: 'singleLineText' },
-      { id: 'fldSaida', name: 'saida', type: 'singleLineText' },
-      { id: 'fldProj', name: 'projeto_win', type: 'formula', isComputed: true, options: { expression: '"\\\\\\\\arte\\\\PROJETOS\\\\" & {fldPasta}' } },
-      { id: 'fldOut', name: 'output_win', type: 'formula', isComputed: true, options: { expression: '"\\\\\\\\arte\\\\OUTPUT\\\\" & {fldSaida}' } },
+      { id: 'fldProjeto', name: 'projeto', type: 'singleLineText' },
+      { id: 'fldOutput', name: 'output', type: 'singleLineText' },
+      // as fórmulas de lá ficam como estão (dizem à ficha quais campos editar); os caminhos, o PROMeiro calcula (#432, bfabea2)
+      { id: 'fldProj', name: 'projeto_win', type: 'formula', isComputed: true, options: { expression: '{fldProjeto}' } },
+      { id: 'fldOut', name: 'output_win', type: 'formula', isComputed: true, options: { expression: '{fldOutput}' } },
     ]);
   if (metodo === 'GET') return ok({ records: lista.map((r) => ({ id: r.id, fields: tabela === 'tblAtracoes' ? comCaminhos(r.fields) : r.fields })) });
   if (metodo === 'PATCH') {
@@ -2465,8 +2469,8 @@ async function atracoes(navegador, url, tema) {
     const pasta = ficha(p).locator('[data-pasta="projeto"] input');
     await pasta.fill(`A DONA DO SITIO ${nome.toUpperCase()}`);
     await pasta.press('Enter');
-    await p.locator('.aviso', { hasText: 'pasta gravado' }).waitFor();
-    assert.equal(ATRACOES.find((a) => a.id === 'recDonaSitio').fields.pasta, `A DONA DO SITIO ${nome.toUpperCase()}`);
+    await p.locator('.aviso', { hasText: 'projeto gravado' }).waitFor();
+    assert.equal(ATRACOES.find((a) => a.id === 'recDonaSitio').fields.projeto, `A DONA DO SITIO ${nome.toUpperCase()}`);
     await ficha(p).locator('[data-pasta="projeto"] .cda-texto', { hasText: nome.toUpperCase() }).waitFor();
 
     // o caminho com o autocompletar e os tokens (#244): depois da barra, as pastas que o PROMeiro já conhece (aqui, a
@@ -2504,8 +2508,8 @@ async function atracoes(navegador, url, tema) {
     await pasta.press('Backspace');
     await pasta.press('Backspace');
     await pasta.press('Enter');
-    for (let i = 0; i < 50 && ATRACOES.find((a) => a.id === 'recDonaSitio').fields.pasta !== 'NOVELAS\\{atracao}\\{ano}'; i++) await p.waitForTimeout(100);
-    assert.equal(ATRACOES.find((a) => a.id === 'recDonaSitio').fields.pasta, 'NOVELAS\\{atracao}\\{ano}', 'gravado no Teable com os tokens');
+    for (let i = 0; i < 50 && ATRACOES.find((a) => a.id === 'recDonaSitio').fields.projeto !== 'NOVELAS\\{atracao}\\{ano}'; i++) await p.waitForTimeout(100);
+    assert.equal(ATRACOES.find((a) => a.id === 'recDonaSitio').fields.projeto, 'NOVELAS\\{atracao}\\{ano}', 'gravado no Teable com os tokens');
     // a ficha mostra o caminho já resolvido
     await ficha(p).locator('[data-pasta="projeto"] .cfg-atr-caminho .cda-texto', { hasText: `NOVELAS\\A DONA DO SITIO\\${hoje.getFullYear()}` }).waitFor();
     await capturar(p, `96e-caminho-resolvido-${nome}`);
@@ -3570,7 +3574,12 @@ async function principal() {
     if (rodar('portainerNoCelular')) for (const tema of ['light', 'dark']) await portainerNoCelular(navegador, s.url, s.app, teable, tema);
     if (rodar('bancoEBackup')) for (const tema of ['light', 'dark']) await bancoEBackup(navegador, s.url, s, backup, tema);
     if (rodar('bancoEBackup')) for (const tema of ['light', 'dark']) await bancoEBackup(navegador, s.url, s, backup, tema, true);
-    if (rodar('atracoes')) for (const tema of ['light', 'dark']) await atracoes(navegador, s.url, tema);
+    if (rodar('atracoes'))
+      for (const tema of ['light', 'dark']) {
+        // o PROMeiro é a fonte do cadastro (#432, bfabea2): o que o tema de antes mudou fica nele; a rodada nova começa de uma carga nova do Teable de mentira
+        if (tema === 'dark') for (const t of ['cadastro_registros', 'cadastro_cargas', 'cadastro_fila', 'cadastro_varreduras']) s.db.exec(`DELETE FROM ${t}`);
+        await atracoes(navegador, s.url, tema);
+      }
     if (rodar('transicoes')) for (const tema of ['light', 'dark']) await transicoes(navegador, s.url, tema);
     if (rodar('paginasPorAssunto')) for (const tema of ['light', 'dark']) await paginasPorAssunto(navegador, s.url, tema);
     if (rodar('escalaDaArte')) for (const tema of ['light', 'dark']) await escalaDaArte(navegador, s.url, tema);
