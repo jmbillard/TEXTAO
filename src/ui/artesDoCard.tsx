@@ -19,6 +19,8 @@ interface Opcoes {
   avisar: (aviso: string) => void;
   /** a resposta do último pedido das artes: a Produção aberta de novo (null quando não é a do último) e o card da tela */
   aoResponder?: Parameters<ArtesDoCard['aoResponder']>[0];
+  /** a arte que esta tela renomeou (ou devolveu o nome) e que está no texto do roteiro: o riscado da revisão (#371) */
+  renomeou?: (antes: string, depois: string) => void;
 }
 
 /** O texto da caixinha do desfazer de uma mudança das artes. */
@@ -52,7 +54,7 @@ export function textoDoDesfazer(d: DesfazerDasArtes): ReactNode {
   }
 }
 
-export function useArtesDoCard(producao: string, { lida, card, voce, avisar, aoResponder }: Opcoes) {
+export function useArtesDoCard(producao: string, { lida, card, voce, avisar, aoResponder, renomeou }: Opcoes) {
   const nucleo = useMemo(() => artesDosCards.de(producao), [producao]);
   useEffect(() => artesDosCards.usar(producao), [producao]);
   const estado = useSyncExternalStore(nucleo.ouvir, nucleo.ler);
@@ -61,6 +63,8 @@ export function useArtesDoCard(producao: string, { lida, card, voce, avisar, aoR
   useEffect(() => nucleo.aoResponder((r) => responder.current?.(r)), [nucleo]);
   const aviso = useRef(avisar);
   aviso.current = avisar;
+  const riscar = useRef(renomeou);
+  riscar.current = renomeou;
   const pode = quemPodeNasArtes({ podeAtribuir: temAPermissao('producoes', card?.praca), voce, designers: card?.designers });
 
   return useMemo(() => {
@@ -70,6 +74,7 @@ export function useArtesDoCard(producao: string, { lida, card, voce, avisar, aoR
         aviso.current('');
         return f(...a).then((r) => {
           if (r.aviso) aviso.current(r.aviso);
+          if (r.renomeou && !r.renomeou.soNoCard) riscar.current?.(r.renomeou.antes, r.renomeou.depois);
           return r.ok;
         });
       };

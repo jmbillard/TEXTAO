@@ -1,18 +1,20 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useAoMudar } from './aoVivo';
-import { temConector, apontarArteEmDuvida, armazenamento, assinarPreferencias, escreverNotaDaAlteracao, funcaoDeQuemUsa, incluirAlteracao, lembrarTempoDaRevisao, lerCardSemProducao, lerCaminhosDoRoteiro, lerProducaoAberta, lerProducoesDoRoteiro, mudarArteDaProducao, pode, renomearArteDaProducao, type ArteDoCard, type ArteEmDuvida, type ArteMudada, type CardSemProducao, type MarcaDaArteMudada, type ProducaoAberta as Lida, type RespostaDoCardAberto, tempoDaRevisaoAberto } from '../dados/armazenamento';
-import { comOPrefixo, contaAsProntas, contaDasProntas, semOPrefixo, separarAsAlteracoes } from '../modelo/alteracoes';
+import { temConector, armazenamento, assinarPreferencias, escreverNotaDaAlteracao, funcaoDeQuemUsa, lembrarTempoDaRevisao, lerCardSemProducao, lerCaminhosDoRoteiro, lerProducaoAberta, lerProducoesDoRoteiro, pode, type ArteDoCard, type ArteEmDuvida, type ArteMudada, type CardSemProducao, type MarcaDaArteMudada, type ProducaoAberta as Lida, tempoDaRevisaoAberto } from '../dados/armazenamento';
+import type { EstadoDasArtes } from '../dados/artesDoCard';
+import { artesDosCards } from '../dados/artesDoCardNoServidor';
+import { contaAsProntas, contaDasProntas, separarAsAlteracoes } from '../modelo/alteracoes';
 import { linhaDoTempoDaRevisao } from '../modelo/linhaDoTempo';
-import { podeMexerNaArte } from '../modelo/papeis';
+import { textoDoDesfazer, useArtesDoCard } from './artesDoCard';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { chaveDeArte } from '../modelo/diferencas';
-import { ROTULO_DA_COLUNA } from '../modelo/producoesPorPraca';
+import { ROTULO_DA_COLUNA, type CardDaProducao } from '../modelo/producoesPorPraca';
 import { CaixinhaDoDesfazer } from './desfazer';
 import { BolinhaDeEstado, Vazio } from './pecas';
 import { tituloDoTexto, type ArtesForaDoCard as ArtesForaDoCardDoTexto } from '../modelo/exportar';
 import { ArtesForaDoCard, ArtesEmDuvida, ListaDeAlteracoes, MaisArte, PessoaNoCard, type PessoaDoCard } from './pecasDoCard';
 import { LinhaDoTempoDoCard, type ItemDoTempoComAcoes } from './LinhaDoTempoDoCard';
-import { ArteDaProducao, ListaDasArtes, SO_NO_CARD } from './ArteDaProducao';
+import { ArteDaProducao, ListaDasArtes } from './ArteDaProducao';
 import { CaminhosDaArte, CaminhosDoCard } from './CaminhosDaArte';
 import type { CaminhosDaArte as CaminhosRegistrados } from '../modelo/caminhosDaArte';
 import { CartaoQueRecolhe } from './ArtesQueRecolhem';
@@ -30,7 +32,9 @@ import { useDesdeDaMarca } from './riscos';
 
 /** A Produção do roteiro (a da praça da claquete) e, sem ela, o que o servidor sabe para os caminhos. */
 export interface ProducaoDoRoteiro {
+  /** a Produção lida, com as artes como as Artes do card têm agora (a mudança na hora, #480) */
   lida: Lida | null;
+  /** a Produção que chegou do servidor (a resposta, a nota): a lida e as Artes do card passam a ser as dela */
   setLida: (l: Lida | null) => void;
   semProducao: CardSemProducao | null;
   /** os caminhos que o Padeiro registrou para as Produções do roteiro (#228): o projeto e a saída de verdade */
@@ -44,13 +48,29 @@ export interface ProducaoDoRoteiro {
  * @param ler false no exemplo do tour: ele nunca vai ao servidor
  */
 export function useProducaoDoRoteiro({ roteiro, praca, vez, ler = true, artesDoTexto = '' }: { roteiro: string; praca: string; vez: string; ler?: boolean; /** #255: as artes do texto; quando mudam, a Produção é lida de novo (o servidor leva a mudança ao card) */ artesDoTexto?: string }): ProducaoDoRoteiro {
-  const [lida, setLida] = useState<Lida | null>(null);
+  const [doServidor, setDoServidor] = useState<Lida | null>(null);
+  /* #480: as artes do card moram nas Artes do card (a instância do card, a mesma do card aberto): a lista muda na hora,
+     e a Produção que chega do servidor passa a ser a delas. A releitura que começou antes de um pedido das artes (ou
+     com um a caminho) não vale: a resposta do último pedido traz tudo */
+  const idDoCard = doServidor?.card?.id ?? null;
+  const cardAgora = useRef(idDoCard);
+  cardAgora.current = idDoCard;
+  const nucleo = useMemo(() => (idDoCard ? artesDosCards.de(idDoCard) : null), [idDoCard]);
+  useEffect(() => (idDoCard ? artesDosCards.usar(idDoCard) : undefined), [idDoCard]);
+  const artesAgora = useSyncExternalStore(nucleo ? nucleo.ouvir : semOuvir, nucleo ? nucleo.ler : semArtes);
+  const lida = useMemo(() => (doServidor && artesAgora?.artes ? { ...doServidor, artesDoCard: artesAgora.artes as ArteDoCard[], artesEmDuvida: (artesAgora.emDuvida ?? []) as ArteEmDuvida[] } : doServidor), [doServidor, artesAgora?.artes, artesAgora?.emDuvida]);
+  const setLida = (l: Lida | null) => {
+    if (l?.card) artesDosCards.de(l.card.id).receber(l);
+    setDoServidor(l);
+  };
+  /** a leitura que começa: o "ainda vale?" das Artes do card (sem card ainda, vale) */
+  const leitura = () => (cardAgora.current ? artesDosCards.de(cardAgora.current).leitura() : () => true);
   const [semProducao, setSemProducao] = useState<CardSemProducao | null>(null);
   const [registrados, setRegistrados] = useState<ProducaoDoRoteiro['registrados']>([]);
   const comServidor = armazenamento.tipo === 'servidor' && ler;
   // ao vivo (#344): a Produção do roteiro (ou o roteiro) mudou no servidor: as peças da lateral leem de novo, por cima
   const [aoVivo, setAoVivo] = useState(0);
-  const idDaLida = lida?.producao?.id ?? null;
+  const idDaLida = doServidor?.producao?.id ?? null;
   useAoMudar(comServidor ? { roteiros: roteiro, ...(idDaLida ? { producoes: idDaLida } : {}) } : null, () => setAoVivo((n) => n + 1));
   useEffect(() => {
     if (!comServidor) return;
@@ -66,6 +86,7 @@ export function useProducaoDoRoteiro({ roteiro, praca, vez, ler = true, artesDoT
   useEffect(() => {
     if (!comServidor) return;
     let vivo = true;
+    const vale = leitura();
     lerProducoesDoRoteiro(roteiro)
       .then(({ producoes }) => {
         const dela = producoes.find((p) => p.praca === praca) ?? producoes[0];
@@ -75,7 +96,7 @@ export function useProducaoDoRoteiro({ roteiro, praca, vez, ler = true, artesDoT
         return null;
       })
       .then(
-        (l) => vivo && setLida(l),
+        (l) => vivo && vale() && setLida(l),
         // a lateral continua igual sem a Produção: só não mostra o que vem dela
         () => {},
       );
@@ -91,8 +112,9 @@ export function useProducaoDoRoteiro({ roteiro, praca, vez, ler = true, artesDoT
     primeiras.current = artesDoTexto;
     let vivo = true;
     const espera = setTimeout(() => {
+      const vale = leitura();
       lerProducaoAberta(idDaLida).then(
-        (l) => vivo && l && setLida(l),
+        (l) => vivo && l && vale() && setLida(l),
         () => {},
       );
     }, RELER_DEPOIS_DO_TEXTO_MS);
@@ -103,6 +125,9 @@ export function useProducaoDoRoteiro({ roteiro, praca, vez, ler = true, artesDoT
   }, [comServidor, idDaLida, artesDoTexto]);
   return { lida, setLida, semProducao, registrados, comServidor };
 }
+
+const semOuvir = () => () => {};
+const semArtes = (): EstadoDasArtes | null => null;
 
 /** Quanto a lateral espera o texto se salvar antes de ler a Produção de novo (#255). */
 const RELER_DEPOIS_DO_TEXTO_MS = 4000;
@@ -195,7 +220,21 @@ export function PessoasDaRevisao({ producao, editor, redator }: PropsDasPessoas)
   );
 }
 
-type Desfazivel = { texto: ReactNode; desfazer: () => void; vez: number };
+/** As props das Artes do roteiro na lateral. */
+interface PropsDasArtes {
+  producao: ProducaoDoRoteiro;
+  semProducao: ReactNode;
+  recolhida: boolean;
+  alternar: () => void;
+  /** #371: a arte renomeada aqui que mudou no texto (o riscado da revisão); o desfazer chama com os nomes trocados */
+  renomeou?: (antes: string, depois: string) => void;
+  /** #391: as artes do texto e as que ficaram fora do card (as que já existem e as ✕), lidas da revisão aberta */
+  doTexto?: ArtesForaDoCardDoTexto;
+  /** #343: o aviso de cada arte do texto, pela chave (a "pontuação sobrando") */
+  avisos?: ReadonlyMap<string, string>;
+  /** #340: as artes que mudaram no Trello (ou no card), vistas ao abrir o roteiro: a etiqueta "mudou no Trello" */
+  mudadas?: readonly ArteMudada[];
+}
 
 /**
  * As Artes do roteiro (#248), num bloco só, o cartão que recolhe da lista das artes: com a Produção, "Do pedido" (as
@@ -203,97 +242,70 @@ type Desfazivel = { texto: ReactNode; desfazer: () => void; vez: number };
  * arte marca, quem edita inclui a alteração, como no card aberto. Sem Produção (a revisão antes do Trello), a lista das
  * artes da revisão (`semProducao`), a que marca e classifica.
  */
-export function ArtesDaRevisao({ producao, semProducao, recolhida, alternar, doTexto, avisos, mudadas = [], renomeou }: { /** #371: a arte renomeada aqui que mudou no texto (o riscado da revisão); o desfazer chama com os nomes trocados */ renomeou?: (antes: string, depois: string) => void; producao: ProducaoDoRoteiro; semProducao: ReactNode; recolhida: boolean; alternar: () => void; /** #391: as artes do texto e as que ficaram fora do card (as que já existem e as ✕), lidas da revisão aberta */ doTexto?: ArtesForaDoCardDoTexto; /** #343: o aviso de cada arte do texto, pela chave (a "pontuação sobrando") */ avisos?: ReadonlyMap<string, string>; /** #340: as artes que mudaram no Trello (ou no card), vistas ao abrir o roteiro: a etiqueta "mudou no Trello" */ mudadas?: readonly ArteMudada[] }) {
-  const { lida, setLida, comServidor } = producao;
+export function ArtesDaRevisao(props: PropsDasArtes) {
+  const card = props.producao.lida?.card ?? null;
+  if (!card) return <>{props.semProducao}</>;
+  return <ArtesDoCardNaRevisao {...props} card={card} />;
+}
+
+/** As Artes do roteiro com a Produção: as Artes do card (#480), as mesmas do card aberto. */
+function ArtesDoCardNaRevisao({ producao, recolhida, alternar, doTexto, avisos, mudadas = [], renomeou, card }: PropsDasArtes & { card: CardDaProducao }) {
+  const { lida, setLida } = producao;
   // #364: a renomeada na lista da própria revisão não leva a marca "mudou" na lista; no texto, o riscado (#371)
   const deFora = mudadas.filter((m): m is ArteMudada & MarcaDaArteMudada => m.deOnde !== 'revisao');
   const [recusa, setRecusa] = useState('');
-  const [desfazivel, setDesfazivel] = useState<Desfazivel | null>(null);
-  const card = lida?.card ?? null;
-  const todas = lida?.artesDoCard ?? [];
+  const lidaAgora = useRef(lida);
+  lidaAgora.current = lida;
+  /* #480: as Artes do card mudam na hora, põem o pedido na fila do card (o último vence, #289), voltam atrás na recusa
+     com o aviso pronto e guardam o desfazer. A resposta do último pedido traz a Produção aberta inteira de novo; a de
+     outro pedido, o card da tela */
+  const artesDoCard = useArtesDoCard(card.id, {
+    lida,
+    card,
+    voce: lida?.voce ?? null,
+    avisar: setRecusa,
+    aoResponder: (r) => {
+      const l = r.aberta ?? lidaAgora.current;
+      if (l) setLida(r.producao ? { ...l, card: r.producao } : l);
+    },
+    renomeou,
+  });
+  const todas = artesDoCard.artes;
   const { artes, alteracoes } = separarAsAlteracoes(todas);
   // #391: o texto aberto na revisão vale sobre o que o servidor leu
   const fora = doTexto ?? lida?.roteiro?.artesDoTexto ?? null;
   const desde = useDesdeDaMarca(todas.filter((a) => a.feita).map((a) => a.nome));
   const daArte = funcaoDeQuemUsa() === 'designer';
-  // a mesma regra do card aberto: quem atribui arte (com a ligação de designer) marca; quem edita também inclui
-  // #395: o designer do card mexe em tudo o que é do card, como no card aberto
-  const podeMudar = (!!lida?.voce && comServidor && pode('producoes', card?.praca)) || (comServidor && podeMexerNaArte({ podeAtribuir: false, voce: lida?.voce ?? null, designers: card?.designers }));
-  const podeAlteracao = comServidor && (podeMudar || pode('editar'));
-  // #339: renomear e marcar as artes da lista seguem a regra do card: quem atribui arte (o administrador também, sem a
-  // ligação de designer) e o designer do card
-  const podeMexer = comServidor && podeMexerNaArte({ podeAtribuir: pode('producoes', card?.praca), voce: lida?.voce ?? null, designers: card?.designers });
-  if (!card) return <>{semProducao}</>;
+  // a mesma regra do card aberto (as Artes do card respondem): #339, marcar e renomear são de quem atribui arte (o
+  // administrador também, sem a ligação de designer) e do designer do card; #395, incluir e apontar, de quem atribui arte
+  // com a ligação de designer e do designer do card; quem edita também inclui a alteração
+  const podeMexer = artesDoCard.pode.mexer;
+  const podeMudar = artesDoCard.pode.mudar;
+  const podeAlteracao = podeMudar || pode('editar');
 
-  /** A mudança na hora e, com a resposta, o que o servidor diz; recusada, volta atrás e diz o motivo. */
-  const agir = async (oQue: string, pedir: () => Promise<RespostaDoCardAberto>, naHora: (l: ArteDoCard[]) => ArteDoCard[], duvidasNaHora?: (d: readonly ArteEmDuvida[]) => ArteEmDuvida[]) => {
-    const antes = lida;
-    setRecusa('');
-    if (lida) setLida({ ...lida, artesDoCard: naHora(lida.artesDoCard ?? []), ...(duvidasNaHora ? { artesEmDuvida: duvidasNaHora(lida.artesEmDuvida ?? []) } : {}) });
-    try {
-      const r = await pedir();
-      if (r.aberta) setLida(r.aberta);
-      if (r.aviso) setRecusa(r.aviso);
-      return r;
-    } catch (e) {
-      setLida(antes);
-      setRecusa(`Não ${oQue}: ${e instanceof Error ? e.message : 'o servidor não respondeu.'}`);
-      return null;
-    }
-  };
-  const incluir = (texto: string) => {
-    const nome = comOPrefixo(texto);
-    void agir('incluiu a alteração', () => incluirAlteracao(card.id, texto), (l) => [...l, { nome, itens: [nome], feita: false, fogo: 1 }]);
-  };
+  const incluir = (texto: string) => void artesDoCard.incluirAlteracao(texto);
   // #372: o "+ arte" do card (a arte fora do texto: um QR Code, a proposta da arte), pelo mesmo caminho no servidor
-  const incluirArte = (nome: string) => {
-    const n = nome.trim();
-    if (n) void agir('incluiu a arte', () => mudarArteDaProducao(card.id, n, 'incluir'), (l) => [...l, { nome: n, itens: [n], feita: false, fogo: 1 }]);
-  };
-  const marcar = (a: ArteDoCard, desfazendo = false) => {
-    if (desfazendo) setDesfazivel(null);
-    else setDesfazivel({ texto: <>{a.feita ? 'Voltou a fazer' : 'Pronta'}: <b>{semOPrefixo(a.nome)}</b></>, desfazer: () => marcar({ ...a, feita: !a.feita }, true), vez: Date.now() });
-    void agir(a.feita ? 'desmarcou a arte' : 'marcou a arte', () => mudarArteDaProducao(card.id, a.nome, a.feita ? 'desmarcar' : 'marcar'), (l) => l.map((x) => (x.nome === a.nome ? { ...x, feita: !a.feita } : x)));
-  };
-  /** #339: a arte renomeada na lista reescreve a marca no texto do roteiro (a folha ao lado muda pela sala), com o desfazer */
-  // #364: renomear aqui (a lista da própria revisão) não deixa a marca "mudou no card"; a arte que não está no roteiro
-  // avisa na caixinha
-  const renomear = (antes: string, depois: string, desfazendo = false) => {
-    const vez = Date.now();
-    if (desfazendo) setDesfazivel(null);
-    else setDesfazivel({ texto: <><b>{antes}</b> virou <b>{depois}</b></>, desfazer: () => renomear(depois, antes, true), vez });
-    void agir(desfazendo ? 'devolveu o nome da arte' : 'mudou o texto da arte', () => renomearArteDaProducao(card.id, antes, depois, desfazendo, true), (l) => l.map((x) => (x.nome === antes ? { ...x, nome: depois, itens: x.itens.length > 1 ? x.itens : [depois] } : x))).then(
-      (r) => {
-        if (!r) return;
-        // #371: a que está no texto fica riscada nele, com o nome novo ao lado
-        if (!r.soNoCard) renomeou?.(antes, depois);
-        else if (!desfazendo) setDesfazivel((d) => (d && d.vez === vez ? { ...d, texto: <><b>{antes}</b> virou <b>{depois}</b> · {SO_NO_CARD}</> } : d));
-      },
-    );
-  };
+  const incluirArte = (nome: string) => void artesDoCard.incluir(nome);
+  // na revisão, marcar pronta (a arte do pedido e a alteração) leva o desfazer, como a alteração no card aberto
+  const marcar = (a: ArteDoCard) => void artesDoCard.marcarAlteracao(a.nome);
+  /* #339: a arte renomeada na lista reescreve a marca no texto do roteiro (a folha ao lado muda pela sala), com o
+     desfazer. #364: renomear aqui (a lista da própria revisão) não deixa a marca "mudou no card"; a arte que não está no
+     roteiro avisa na caixinha */
+  const renomear = (antes: string, depois: string) => void artesDoCard.renomear(antes, depois, { daRevisao: true });
   /* #377: "qual arte é esta?" também na revisão (a do card aberto, #347): a arte do card que é a do texto ganha o nome
      dele, com o desfazer */
-  const apontar = (duvida: ArteEmDuvida, arte: string, desfazendo = false) => {
-    if (desfazendo) setDesfazivel(null);
-    else setDesfazivel({ texto: <><b>{arte}</b> virou <b>{duvida.texto}</b></>, desfazer: () => apontar(duvida, arte, true), vez: Date.now() });
-    const [de, para] = desfazendo ? [duvida.texto, arte] : [arte, duvida.texto];
-    void agir(
-      desfazendo ? 'devolveu o nome da arte' : 'apontou a arte',
-      () => apontarArteEmDuvida(card.id, duvida, arte, desfazendo),
-      (l) => l.map((x) => (x.nome === de ? { ...x, nome: para, itens: [para] } : x)),
-      (d) => (desfazendo ? [...d, duvida] : d.filter((x) => x.texto !== duvida.texto)),
-    );
-  };
+  const apontar = (duvida: ArteEmDuvida, arte: string) => void artesDoCard.apontar(duvida, arte);
   const escreverNota = (a: ArteDoCard) => async (texto: string) => {
     const r = await escreverNotaDaAlteracao(card.id, a.nome, texto);
     if (r.aberta) setLida(r.aberta);
   };
+  const desfazivel = artesDoCard.desfazivel;
   // #382: a contagem só em produção (no card entregue, nada: Entregue vale como pronto)
-  const conta = contaDasProntas(todas, card?.etapa);
+  const conta = contaDasProntas(todas, card.etapa);
   const parte = (titulo: string, lista: readonly ArteDoCard[]) => (
     <div className="ar-cab">
       <b>{titulo}</b>
-      {lista.length > 0 && contaAsProntas(card?.etapa) && (
+      {lista.length > 0 && contaAsProntas(card.etapa) && (
         <span className="cu-conta">
           <BolinhaDeEstado estado={lista.every((a) => a.feita) ? 'ok' : 'produzindo'} />
           <span>
@@ -338,7 +350,7 @@ export function ArtesDaRevisao({ producao, semProducao, recolhida, alternar, doT
         <ArtesForaDoCard fora={fora} noCard={todas} semArtes={!artes.length} />
         {/* #347: a arte do texto mudada que não casou sozinha pergunta "qual arte é esta?". #414: a que saiu do texto fica
             no card, sem marca e sem pergunta (o designer tira se quiser) */}
-        <ArtesEmDuvida emDuvida={lida?.artesEmDuvida ?? []} apontar={podeMudar ? (d, arte) => apontar(d, arte) : undefined} />
+        <ArtesEmDuvida emDuvida={artesDoCard.emDuvida} apontar={podeMudar ? (d, arte) => apontar(d, arte) : undefined} />
         {/* #372: a mesma regra do card aberto: incluir é de quem atribui arte, com a ligação de designer, e do designer do
             card (#395) */}
         {podeMudar && daArte && <MaisArte incluir={incluirArte} />}
@@ -362,7 +374,7 @@ export function ArtesDaRevisao({ producao, semProducao, recolhida, alternar, doT
           {recusa}
         </p>
       )}
-      <CaixinhaDoDesfazer caixinha={desfazivel && { id: desfazivel.vez, texto: desfazivel.texto, desfazer: desfazivel.desfazer, fechar: () => setDesfazivel(null) }} />
+      <CaixinhaDoDesfazer caixinha={desfazivel && { id: desfazivel.vez, texto: textoDoDesfazer(desfazivel), desfazer: () => void artesDoCard.desfazer(), fechar: artesDoCard.esquecerDesfazer }} />
     </CartaoQueRecolhe>
   );
 }
