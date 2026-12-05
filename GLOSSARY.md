@@ -66,7 +66,7 @@ _Evitar_: subtítulo, versão (para o complemento)
 **Apelido** (da claquete):
 O nome que o PROMeiro mostra no lugar do nome da claquete, em todas as telas, e as **versões** que a claquete sabe. Um
 por **Claquete** (pelo id, ADR 0015), com ou sem roteiro no PROMeiro: vale para o roteiro, as letras e a Produção
-dela, para as Claquetes das outras praças juntadas à mão e para as linhas da pauta que casam com essas Produções (a linha
+dela, para as outras praças juntadas a ela à mão e para as linhas da pauta que casam com essas Produções (a linha
 sem Produção mostra o nome da planilha). O roteiro que cai numa
 Produção que já existe e a letra nova usam o apelido que já existe; o roteiro que abre Produção nova, com o mesmo nome
 (a do ano seguinte), nasce sem apelido.
