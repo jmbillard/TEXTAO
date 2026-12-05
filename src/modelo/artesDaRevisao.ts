@@ -1,5 +1,5 @@
 import { chaveDeArte } from './diferencas';
-import { chavesQueExistem, complexidadeDaArte, NOME_DA_COMPLEXIDADE, type Complexidade } from './exportar';
+import { chavesQueExistem, complexidadeDaArte, NOME_DA_COMPLEXIDADE, subirComplexidade, type Complexidade } from './exportar';
 import type { Meta } from './tipos';
 
 /* A lista das Artes da revisão antes da Produção (#484, a spec #478): o núcleo das decisões, sem React. A tela manda o
@@ -98,15 +98,6 @@ const avisoDeUma = (texto: string, como: Como) =>
 /** As artes que não têm fogo: a que já existe e a que está fora. */
 function semFogo(meta: MarcasDaLista): Set<string> {
   return new Set([...chavesQueExistem(meta), ...(meta.naoProduzir ?? [])]);
-}
-
-/** O clique no fogo: sobe um nível (BAIXA → MÉDIA → ALTA → BAIXA). A BAIXA não é guardada. */
-function subirComplexidade(meta: MarcasDaLista, chave: string): Pick<Meta, 'complexidade'> {
-  const n = complexidadeDaArte(meta, chave);
-  const marcas = { ...meta.complexidade };
-  if (n === 3) delete marcas[chave];
-  else marcas[chave] = n === 1 ? 2 : 3;
-  return { complexidade: Object.keys(marcas).length ? marcas : undefined };
 }
 
 /** As teclas 1, 2 e 3 e os fogos do lote: as artes direto ao nível; as sem fogo ficam como estão. */

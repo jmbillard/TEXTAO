@@ -665,6 +665,16 @@ export const NOME_DA_COMPLEXIDADE: Record<Complexidade, string> = { 1: 'BAIXA', 
 /** A complexidade da arte (pela chave): a não marcada é BAIXA. */
 export const complexidadeDaArte = (meta: Pick<Meta, 'complexidade'>, chave: string): Complexidade => meta.complexidade?.[chave] ?? 1;
 
+/** O clique no fogo: sobe um nível (BAIXA → MÉDIA → ALTA → BAIXA). Devolve as marcas novas; a BAIXA não é guardada.
+ *  A regra é uma só: o fogo da lista da revisão (o núcleo `artesDaRevisao`) e o do servidor (o After, o card). */
+export function subirComplexidade(meta: Pick<Meta, 'complexidade'>, chave: string): Pick<Meta, 'complexidade'> {
+  const n = complexidadeDaArte(meta, chave);
+  const marcas = { ...meta.complexidade };
+  if (n === 3) delete marcas[chave];
+  else marcas[chave] = n === 1 ? 2 : 3;
+  return { complexidade: Object.keys(marcas).length ? marcas : undefined };
+}
+
 /** As artes do roteiro que estão no acervo da atração e ninguém resolveu (com elas já riscadas, normalmente nenhuma). */
 export function artesQueJaExistem(saida: Saida): string[] {
   const acervo = new Set((saida.roteiro.jaExistem ?? []).map((a) => a.chave));
