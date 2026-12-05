@@ -10,32 +10,28 @@ import { useVagas, Vagas } from './vagas';
 import { ArtesQueRecolhem, useArtesRecolhidas } from './ArtesQueRecolhem';
 import { BalaoLigar } from './BalaoLigar';
 import type { AtracaoNova } from './pecasDosCadastros';
-import { EditorContent, useEditor, type Editor } from '@tiptap/react';
-import History from '@tiptap/extension-history';
+import { EditorContent, type Editor } from '@tiptap/react';
 import { redoDepth, undoDepth } from '@tiptap/pm/history';
-import Collaboration from '@tiptap/extension-collaboration';
-import CollaborationCursor from '@tiptap/extension-collaboration-cursor';
-import { ySyncPluginKey, yUndoPluginKey } from 'y-prosemirror';
+import { yUndoPluginKey } from 'y-prosemirror';
 import type { Transaction } from '@tiptap/pm/state';
-import { abrirSala, corDe, ponteirosDaSala, type Sala } from '../dados/colaboracao';
-import { useSalaAoVivo } from './salaAoVivo';
+import { ponteirosDaSala, type Sala } from '../dados/colaboracao';
+import { useRoteiroAberto } from './roteiroAberto';
 import { Ponteiros, useMeuPonteiro, type PonteiroDeAlguem, type PosicaoPonteiro } from './ponteiros';
 import { meuCursor } from './cursores';
-import { EtiquetasQueCabem } from './etiquetasQueCabem';
 import { useAoMudar } from './aoVivo';
 import { nomeDoCadastro } from '../modelo/nomeDoCadastro';
 import { armazenamento, atracaoNoServidor, atualizarVocabulario, baixarOriginal, consultarAcervo, consultarPauta, mandarParaTrello, palpitesDoRedator, quemNosRoteiros, temConector, temTrello, type EnvioTrello, type Leitura, type PresencaNosRoteiros, type Resumo, type Versao } from '../dados/armazenamento';
 import { casoDaLeitura, LinkQuebrado } from './LinkQuebrado';
 import { Compartilhar, type Convite } from './Compartilhar';
 import {
-  atualizarMarca, dividirArte, extensoesDoRoteiro, limparMarcas, listarMarcas, marcaEm, marcarArte,
+  atualizarMarca, dividirArte, limparMarcas, listarMarcas, marcaEm, marcarArte,
   marcarArte as marcarArteNoTexto, partesDaArte, prepararColagem, Reconhecimento, SoMarcas, Teclado, type MarcaNoDoc,
 } from '../editor/extensoes';
 import { alternarJaExiste, alvosDoTeclado, artesDoEnvio, artesForaDoCard, artesForaDoTextoDaRevisao, incluirForaDoTexto, tirarForaDoTexto, artesUnicas, chavesQueExistem, complexidadeDaArte, complexidadeDoRoteiro, exportar, listaDeArtes, marcarComplexidade, NOME_DA_COMPLEXIDADE, pendencias, pendenciasDetalhadas, quantasAProduzir, remarcar, subirComplexidade, TEXTO_CONFIRMAR_DATA, type Complexidade, type Saida } from '../modelo/exportar';
 import { agruparPorDia, claqueteParaMostrar, pedeRevisao, pendentes, proximoParaRevisar } from './fila';
 import { chaveDeArte } from '../modelo/diferencas';
 import {
-  ETIQUETAS, juntarTipos, metaVazia, NOMES_COLUNAS, nomesDosTipos, normalizarSubtipo, tiposDaArte, novoId, SUBTIPOS_ARTE, subtiposDeArte, type ArteDoAcervo, type Meta, type Pessoa, type Roteiro, type SubtipoArte,
+  ETIQUETAS, juntarTipos, NOMES_COLUNAS, nomesDosTipos, normalizarSubtipo, tiposDaArte, novoId, SUBTIPOS_ARTE, subtiposDeArte, type ArteDoAcervo, type Meta, type Pessoa, type Roteiro, type SubtipoArte,
 } from '../modelo/tipos';
 import { BotaoDeVoltar, BotaoDoTrello, Claquete, EscolhaDeNome, EscolhaDeTipo, MarcaDeSalvo, MenuDeOpcoes, Miniatura, PalpiteAMao, SugestoesEmBotoes, TextoDaClaquete, tracoDe, useSaida, type PalpiteNoCampo } from './pecas';
 import { estadoDoRedator, paragrafosDoDoc, recusarPalpite, sugeridosDoMenu } from '../modelo/redator';
@@ -75,8 +71,6 @@ import { useSugestoesDaRevisao, type RastroDaRevisao } from './sugestoesDaRevisa
 import { novoRastro } from '../editor/sugestoes';
 import { MinimapaDoRoteiro } from './MinimapaDoRoteiro';
 import { trocarAFolha } from './trocaDaFolha';
-import { DicasNoCard, redecorarDicasNoCard } from '../editor/dicaNoCard';
-import { useDicasNoCard } from './useDicasNoCard';
 
 
 /** No tour, quanto tempo o Enviar do exemplo mostra "Mandando…" antes de voltar para a fila. */
@@ -86,6 +80,8 @@ const DESTAQUE_NO_CELULAR_MS = 2200;
 const DESFAZ_DESTAQUE_MS = 520;
 /** No celular, o toque mais longo que ainda conta como toque (segurar é o começo da seleção do sistema). */
 const TOQUE_MS = 400;
+/** Quanto a revisão espera depois da última mudança para gravar (a escrita espera 600 ms). */
+const SALVAR_MS = 500;
 
 /* ---------- topo da folha: atração e praça ---------- */
 
@@ -434,11 +430,6 @@ export function TelaEditor({ id, voltar, rotuloDoVoltar = 'Fila', abrir, compara
 }
 
 function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar, pessoa, cadastrarAtracao }: { topo?: ReactNode; inicial: Roteiro; voltar: () => void; rotuloDoVoltar: string; abrir: (id: string) => void; comparar: (id: string) => void; avisar: (t: string) => void; pessoa?: Pessoa; cadastrarAtracao?: (claquete: string, nova?: AtracaoNova) => void }) {
-  const pessoaRef = useRef(pessoa);
-  pessoaRef.current = pessoa;
-  const mexeu = useRef(false);
-  // roteiros de antes da claquete não têm os campos novos
-  const [meta, setMeta] = useState<Meta>(() => ({ ...metaVazia(), ...inicial.meta }));
   // o original como chegou (Word ou PDF), ao lado do texto: para conferir o sublinhado do redator com as artes
   const temOriginal = ehDocx(inicial.original?.nome) || ehPdf(inicial.original?.nome);
   const [vista, setVista] = useState<'texto' | 'original'>('texto');
@@ -489,7 +480,6 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   const artesRecolhidasAgora = useArtesRecolhidas();
   const [caminhosRecolhidos, setCaminhosRecolhidos] = useState(false);
   const [selVersao, setSelVersao] = useState(0);
-  const [salvo, setSalvo] = useState(true);
   const sou = inicial.meu !== false; // dono (ou modo sem servidor)
   // só para ver: o roteiro de outra pessoa sem a permissão de editar; e, na tela única do roteiro (#248), quem é da edição
   // (edita chamadas e não atribui arte) só lê, aberto de onde for
@@ -530,40 +520,16 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
       vivo = false;
     };
   }, [comServidor, inicial.id, andamentoAoVivo]);
-  // edição simultânea: só existe com servidor. Quem só lê o roteiro cuja sala está vazia (o ydoc parado esvaziado,
-  // #205) lê o texto guardado, sem a sala: não espera alguém que edita abrir
-  const [sala] = useState(() => (comServidor && !inicial.semSala ? abrirSala(inicial.id) : null));
-  const alteracoes = useRef(0);
   const [publico, setPublico] = useState(!!inicial.publico);
   const [pessoas, setPessoas] = useState<Convite[]>(inicial.compartilhadoCom ?? []);
   const [compartilhando, setCompartilhando] = useState(false);
-  const publicoRef = useRef(publico);
-  publicoRef.current = publico;
-  const pessoasRef = useRef(pessoas);
-  pessoasRef.current = pessoas;
-  const marco = useRef<string | undefined>(undefined);
+  // a revisão do roteiro: sobe a cada .docx e .json exportados
+  const [revisao, setRevisao] = useState(inicial.revisao);
   // #345: as versões guardadas do texto, na linha do tempo da lateral, com o "ver" (a versão aberta) e o "restaurar"
   const [versoes, setVersoes] = useState<Versao[]>([]);
   const [versaoAberta, setVersaoAberta] = useState<{ v: Versao; origem: HTMLElement | null } | null>(null);
-  const [voltaDaVersao, setVoltaDaVersao] = useState<{ vez: number; texto: string; desfazer: () => void } | null>(null);
   // #377: no modo privado, quem revisa também vê as versões; o restaurar fica com quem podia
   const { ve: veVersoes, restaura: restauraVersoes } = versoesNaRevisao({ comServidor, sou, aberto: !!inicial.aberto, podeEditar: !!inicial.podeEditar });
-  // as versões chegam ao abrir e de novo depois de cada gravação (a versão nova nasce nela: a cada 5 minutos de edição
-  // e em cada marco, como exportar e restaurar)
-  useEffect(() => {
-    if (!veVersoes || !salvo) return;
-    let vivo = true;
-    const t = setTimeout(() => {
-      armazenamento.versoes(inicial.id).then(
-        (l) => vivo && setVersoes((antes) => (JSON.stringify(antes) === JSON.stringify(l) ? antes : l)),
-        () => {},
-      );
-    }, 600);
-    return () => {
-      vivo = false;
-      clearTimeout(t);
-    };
-  }, [veVersoes, salvo, inicial.id]);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [popover, setPopover] = useState<{ nome: 'arte' | 'etiqueta'; id: string } | null>(null);
   const [exportando, setExportando] = useState(false);
@@ -597,69 +563,87 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   const lado = useRef<HTMLElement>(null);
   useColunaQueCabe(lado, area, celular ? null : 'lado', { alto: 72, pe: 46 });
   const arrastando = useRef(false);
-  const revisao = useRef(inicial.revisao);
-  const metaRef = useRef(meta);
-  metaRef.current = meta;
   // #281: o "Cadastrar «nome»" do ligar da claquete (o mesmo seletor do card), com a caixinha do desfazer
   const cadastroDaAtracao = useCadastroDeAtracao(avisar);
   const aoClicar = useRef<(pos: number) => void>(() => {});
-  // #487 (ADR 0014): a dica de leitura "no card: X" depois da arte cujo nome no card é outro; nada volta ao roteiro
-  const dicasNoCard = useDicasNoCard(inicial.id, !doTour);
-  const dicasNoCardRef = useRef(dicasNoCard);
-  dicasNoCardRef.current = dicasNoCard;
 
-  const editor = useEditor({
-    extensions: [
-      // o schema do Roteiro, com o tipo do trecho guardado no parágrafo (#187)
-      ...extensoesDoRoteiro(), Reconhecimento, Teclado.configure({ programa: () => metaRef.current.programa }),
-      DicasNoCard.configure({ dicas: () => dicasNoCardRef.current }),
-      SoMarcas.configure({ aviso: () => avisoTexto.current(), destravado: () => destravadoRef.current, comCadeado: (tr) => mudancaComCadeado.current(tr) }),
-      ...(sala
-        ? [
-            Collaboration.configure({ document: sala.doc, field: 'doc' }),
-            CollaborationCursor.configure({
-              provider: sala.provedor,
-              user: { name: pessoa?.nome ?? 'Alguém', email: pessoa?.email ?? '', color: corDe(pessoa?.email ?? '') },
-            }),
-            EtiquetasQueCabem,
-          ]
-        : [History.configure({ depth: 500 })]),
-    ],
-    // com edição simultânea, o texto vem do documento compartilhado
-    content: sala ? undefined : inicial.doc,
-    // e só libera a digitação depois de sincronizar, para nunca salvar por cima com uma folha vazia
-    editable: !leitura && !sala,
-    editorProps: {
-      attributes: { class: 'texto', spellcheck: 'true', lang: 'pt-BR', 'aria-label': 'Texto do roteiro' },
-      transformPastedHTML: prepararColagem,
-      handleClick: (_view, pos) => {
-        aoClicar.current(pos);
-        return false;
-      },
-    },
-    onUpdate: ({ transaction }) => {
-      setDocVersao((v) => v + 1);
-      // o que chega dos colegas atualiza a tela, mas quem salva é quem digitou
-      if (transaction.getMeta(ySyncPluginKey)?.isChangeOrigin) return;
-      mexeu.current = true;
-      alteracoes.current++;
-      setSalvo(false);
-    },
-    onSelectionUpdate: () => setSelVersao((v) => v + 1),
-  });
-
-  useEffect(() => {
-    if (editor && !editor.isDestroyed) redecorarDicasNoCard(editor.view);
-  }, [editor, dicasNoCard]);
-  // a sala ao vivo, com a mesma regra da folha de escrita (useSalaAoVivo): com edição simultânea, o texto só está aqui
-  // depois de sincronizar e preencher; antes disso, nada é salvo. No celular, a folha libera só para leitura
-  const { sincronizado, liberado, presentes } = useSalaAoVivo(sala, editor, {
+  /* O Roteiro aberto (#483, spec #478): a sala ao vivo, a gravação e o editor, montado pela peça única (a mesma da
+     escrita). Com edição simultânea (só com o servidor), o texto vem do documento compartilhado e a folha só libera
+     depois de sincronizar e preencher: antes disso, nada se grava (a folha vazia nunca vai por cima). Quem só lê o
+     roteiro cuja sala está vazia (o ydoc parado esvaziado, #205) lê o texto guardado, sem a sala: não espera alguém que
+     edita abrir. Aqui a sala não grava: o texto, a meta e quem vê vão pela gravação, um instante depois da última
+     mudança. No celular, a folha libera só para leitura. */
+  const aberto = useRoteiroAberto({
     inicial,
     pessoa,
+    comSala: comServidor && !inicial.semSala,
     escreve: !leitura,
     editavel: !leitura && !celular,
-    aoMudarMeta: (m) => setMeta((antes) => ({ ...antes, ...m })),
+    espera: SALVAR_MS,
+    montar: (base, mexeu) => ({
+      ...base,
+      revisao,
+      publico,
+      ...(sou ? { compartilhadoCom: pessoas } : {}),
+      // só quem alterou assina; abrir para ler não muda a autoria
+      ...(mexeu && pessoa ? { alteradoPor: pessoa, criadoPor: inicial.criadoPor ?? pessoa } : {}),
+    }),
+    aoFalhar: (e) => avisar(comServidor ? e.message : 'Não consegui salvar neste navegador.'),
+    editor: {
+      // depois do schema do Roteiro (com o tipo do trecho guardado no parágrafo, #187): o reconhecimento, o teclado e a
+      // trava do texto da revisão (só as marcas, ou o cadeado aberto)
+      extensoes: [
+        Reconhecimento,
+        Teclado.configure({ programa: () => metaDeAgora().programa }),
+        SoMarcas.configure({ aviso: () => avisoTexto.current(), destravado: () => destravadoRef.current, comCadeado: (tr) => mudancaComCadeado.current(tr) }),
+      ],
+      editavel: !leitura,
+      // #487 (ADR 0014): a dica de leitura "no card: X" depois da arte cujo nome no card é outro; nada volta ao roteiro
+      dicasNoCard: !doTour,
+      editorProps: {
+        attributes: { class: 'texto', spellcheck: 'true', lang: 'pt-BR', 'aria-label': 'Texto do roteiro' },
+        transformPastedHTML: prepararColagem,
+        handleClick: (_view, pos) => {
+          aoClicar.current(pos);
+          return false;
+        },
+      },
+      // as contas da tela (as artes, a lista, a folha) seguem o texto, o daqui e o que chega dos colegas
+      onUpdate: () => setDocVersao((v) => v + 1),
+      onSelectionUpdate: () => setSelVersao((v) => v + 1),
+    },
   });
+  const { nucleo, sala, editor, meta, salvamento, volta, sincronizado, liberado, presentes } = aberto;
+  const metaDeAgora = () => nucleo.ler().meta;
+  /** `silencioso`: o app atualizando sozinho (ex.: o acervo); não conta como alguém ter mexido no roteiro. */
+  const mudarMeta = useCallback(
+    (parte: Partial<Meta>, silencioso = false) => {
+      try {
+        if (parte.redator !== undefined) localStorage.setItem('roteirista.redator', parte.redator);
+      } catch {
+        /* sem armazenamento local, segue sem lembrar o nome */
+      }
+      nucleo.mudarMeta(parte, { silencioso });
+    },
+    [nucleo],
+  );
+  // as versões chegam ao abrir e de novo depois de cada gravação (a versão nova nasce nela: a cada 5 minutos de edição
+  // e em cada marco, como exportar e restaurar)
+  const salvo = salvamento === 'salvo';
+  useEffect(() => {
+    if (!veVersoes || !salvo) return;
+    let vivo = true;
+    const t = setTimeout(() => {
+      armazenamento.versoes(inicial.id).then(
+        (l) => vivo && setVersoes((antes) => (JSON.stringify(antes) === JSON.stringify(l) ? antes : l)),
+        () => {},
+      );
+    }, 600);
+    return () => {
+      vivo = false;
+      clearTimeout(t);
+    };
+  }, [veVersoes, salvo, inicial.id]);
   // o texto que a sala preencheu (sem passar pelo onUpdate) entra nas contas da tela: as artes, a lista, o que salvar
   useEffect(() => {
     if (sala && liberado) setDocVersao((v) => v + 1);
@@ -688,7 +672,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
     perguntouPauta.current = true;
     void consultarPauta(meta.claquete)
       .then((p) => {
-        if (p.editor) mudarMetaRef.current?.({ editor: p.editor });
+        if (p.editor) mudarMeta({ editor: p.editor });
       })
       .catch(() => {});
   }, [liberado, leitura, doTour, meta.editor, meta.claquete]);
@@ -699,9 +683,9 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
     if (!liberado || leitura || doTour || procurouRedator.current || meta.redator || meta.sugestoesRedator) return;
     procurouRedator.current = true;
     void atualizarVocabulario()
-      .then(() => palpitesDoRedator(metaRef.current, paragrafosDoDoc(editor ? (editor.getJSON() as Roteiro['doc']) : inicial.doc)))
+      .then(() => palpitesDoRedator(metaDeAgora(), paragrafosDoDoc(nucleo.roteiro().doc)))
       .then((sugestoesRedator) => {
-        if (!metaRef.current.redator && !metaRef.current.sugestoesRedator) mudarMetaRef.current?.({ sugestoesRedator }, true);
+        if (!metaDeAgora().redator && !metaDeAgora().sugestoesRedator) mudarMeta({ sugestoesRedator }, true);
       })
       .catch(() => {});
   }, [liberado, leitura, doTour, meta.redator, meta.sugestoesRedator, editor]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -713,78 +697,24 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
     void atualizarVocabulario()
       .then(() => {
         const p = acharPrograma(meta.claquete) ?? (inicial.origem ? acharPrograma(inicial.origem.replace(/[_.]+/g, ' ')) : null);
-        if (p) return mudarMetaRef.current?.({ programa: p.nome, tipoPrograma: p.tipo });
+        if (p) return mudarMeta({ programa: p.nome, tipoPrograma: p.tipo });
         // a key em duas atrações (#220): a claquete pergunta qual é; o servidor não escolhe por ela
         if (atracoesDaKeyEmConflito(meta.claquete).length) return;
         // a lista do navegador não reconheceu: o servidor procura nas keys do Teable
         return atracaoNoServidor(meta.claquete).then((nome) => {
-          if (nome) mudarMetaRef.current?.({ programa: nome, tipoPrograma: programasConhecidos().find((x) => x.nome === nome)?.tipo ?? 'outro' });
+          if (nome) mudarMeta({ programa: nome, tipoPrograma: programasConhecidos().find((x) => x.nome === nome)?.tipo ?? 'outro' });
         });
       })
       .catch(() => {});
   }, [liberado, leitura, meta.programa, meta.claquete]); // eslint-disable-line react-hooks/exhaustive-deps
-  const mudarMetaRef = useRef<((parte: Partial<Meta>, silencioso?: boolean) => void) | null>(null);
-
-  /** `silencioso`: o app atualizando sozinho (ex.: o acervo); não conta como alguém ter mexido no roteiro. */
-  const mudarMeta = useCallback((parte: Partial<Meta>, silencioso = false) => {
-    if (!silencioso) mexeu.current = true;
-    if (sala) sala.doc.transact(() => Object.entries(parte).forEach(([k, v]) => (v === undefined ? sala.meta.delete(k) : sala.meta.set(k, v))));
-    try {
-      if (parte.redator !== undefined) localStorage.setItem('roteirista.redator', parte.redator);
-    } catch {
-      /* sem armazenamento local, segue sem lembrar o nome */
-    }
-    setMeta((m) => ({ ...m, ...parte }));
-    alteracoes.current++;
-    setSalvo(false);
-  }, [sala]);
-  mudarMetaRef.current = mudarMeta;
-
-  const roteiroAtual = useCallback(
-    (): Roteiro => ({ ...inicial, meta: metaRef.current, doc: editor ? (editor.getJSON() as Roteiro['doc']) : inicial.doc, revisao: revisao.current, atualizadoEm: new Date().toISOString(), publico: publicoRef.current, ...(sou ? { compartilhadoCom: pessoasRef.current } : {}),
-      // só quem alterou assina; abrir para ler não muda a autoria
-      ...(mexeu.current && pessoaRef.current ? { alteradoPor: pessoaRef.current, criadoPor: inicial.criadoPor ?? pessoaRef.current } : {}) }),
-    [editor, inicial],
-  );
-
-  // salvamento automático
-  useEffect(() => {
-    if (salvo || !editor || leitura || !liberado) return;
-    const t = setTimeout(() => {
-      const m = marco.current;
-      marco.current = undefined;
-      const marca = alteracoes.current;
-      armazenamento.salvar(roteiroAtual(), m).then(
-        // se algo mudou enquanto a gravação ia e voltava, ainda não está salvo: a próxima rodada grava
-        () => alteracoes.current === marca && setSalvo(true),
-        (e: Error) => avisar(comServidor ? e.message : 'Não consegui salvar neste navegador.'),
-      );
-    }, 500);
-    return () => clearTimeout(t);
-  }, [salvo, liberado, docVersao, meta, publico, pessoas, editor, roteiroAtual, avisar]); // eslint-disable-line react-hooks/exhaustive-deps
-  const liberadoRef = useRef(liberado);
-  liberadoRef.current = liberado;
-  useEffect(() => {
-    const antesDeSair = () => {
-      if (editor && mexeu.current && !leitura && liberadoRef.current) void armazenamento.salvar(roteiroAtual(), marco.current).catch(() => {});
-    };
-    window.addEventListener('pagehide', antesDeSair);
-    return () => {
-      window.removeEventListener('pagehide', antesDeSair);
-      antesDeSair();
-    };
-  }, [editor, roteiroAtual]);
-
-  const saida = useMemo(() => exportar(roteiroAtual()), [roteiroAtual, docVersao, meta]); // eslint-disable-line react-hooks/exhaustive-deps
+  const saida = useMemo(() => exportar(nucleo.roteiro()), [nucleo, editor, docVersao, meta]); // eslint-disable-line react-hooks/exhaustive-deps
   // o que pede revisão acompanha o roteiro: é o que a fila mostra
   useEffect(() => {
     if (leitura || !editor || !sincronizado) return;
     const agora = pendencias(saida);
-    if (JSON.stringify(agora) === JSON.stringify(metaRef.current.revisar ?? [])) return;
+    if (JSON.stringify(agora) === JSON.stringify(metaDeAgora().revisar ?? [])) return;
     // recalcular não é uma edição: não muda quem assina o roteiro
-    const jaMexeu = mexeu.current;
-    mudarMeta({ revisar: agora });
-    mexeu.current = jaMexeu;
+    mudarMeta({ revisar: agora }, true);
   }, [saida]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const marcasArte = useMemo(() => (editor ? listarMarcas(editor.state.doc, 'arte') : []), [editor, docVersao]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -908,7 +838,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   const marcarNoCelular = (t: Trecho) => {
     if (!editor) return;
     editor.commands.setTextSelection(t);
-    marcarArteNoTexto(editor, undefined, metaRef.current.programa);
+    marcarArteNoTexto(editor, undefined, metaDeAgora().programa);
     document.getSelection()?.removeAllRanges();
     setBalao(null);
   };
@@ -1311,8 +1241,9 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   };
   const exportarComo = async (formato: 'docx' | 'json' | 'lista' | 'pdf') => {
     setExportando(false);
-    revisao.current += formato === 'json' || formato === 'docx' ? 1 : 0;
-    const s = exportar(roteiroAtual());
+    const novaRevisao = revisao + (formato === 'json' || formato === 'docx' ? 1 : 0);
+    setRevisao(novaRevisao);
+    const s = exportar({ ...nucleo.roteiro(), revisao: novaRevisao });
     const nome = nomeDoArquivo(meta);
     try {
       if (formato === 'json') baixar(JSON.stringify(s, null, 2), `${nome}.json`, 'application/json');
@@ -1321,64 +1252,28 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
         await copiarTexto(listaDeArtes(s));
         avisar(`Lista com ${plural(s.artes.length, 'arte copiada', 'artes copiadas')}. É só colar.`);
       } else window.print();
-      if (!leitura) {
-        // exportar é um marco: fica registrado no histórico
-        mexeu.current = true;
-        marco.current = 'exportou';
-        alteracoes.current++;
-      setSalvo(false);
-      }
+      // exportar é um marco: fica registrado no histórico (quem só lê não grava nada)
+      nucleo.marcar('exportou');
     } catch {
       avisar('Não consegui exportar. Tente de novo.');
     }
   };
 
   const compartilhar = (todos: boolean, lista: Convite[]) => {
-    mexeu.current = true;
     setPublico(todos);
     setPessoas(lista);
-    alteracoes.current++;
-      setSalvo(false);
+    nucleo.mudou();
   };
-  /** Volta o texto (e a claquete) para um conteúdo guardado, como um marco do histórico. */
-  const porNoTexto = (doc: Roteiro['doc'], m: Meta, motivo: string) => {
-    if (!editor) return;
-    // o marco que ainda não foi gravado (o "restaurou", desfeito antes da gravação automática) grava antes, com o texto
-    // dele: senão o novo marco toma o lugar e a linha do tempo perde o primeiro
-    if (marco.current && !leitura && liberadoRef.current) {
-      const pendente = marco.current;
-      marco.current = undefined;
-      void armazenamento.salvar(roteiroAtual(), pendente).catch(() => {});
-    }
-    editor.commands.setContent(doc, true);
-    mexeu.current = true;
-    marco.current = motivo;
-    mudarMeta(m);
-  };
+  /** Volta o texto (e a claquete) a uma versão guardada, como um marco do histórico; a caixinha de sempre desfaz. */
   const restaurar = async (v: Versao) => {
     if (!editor) return;
     if (!destravadoRef.current) return avisoTexto.current();
-    try {
-      const c = await armazenamento.lerVersao(inicial.id, v.n);
-      const antes = { doc: editor.getJSON() as Roteiro['doc'], meta: metaRef.current };
-      porNoTexto(c.doc as Roteiro['doc'], c.meta, `restaurou a versão ${v.n}`);
-      setVersaoAberta(null);
-      // o desfazer (a caixinha de sempre) devolve o texto de antes da restauração
-      setVoltaDaVersao({
-        vez: Date.now(),
-        texto: `Versão ${v.n} restaurada`,
-        desfazer: () => {
-          porNoTexto(antes.doc, antes.meta, `desfez a volta à versão ${v.n}`);
-          setVoltaDaVersao(null);
-        },
-      });
-    } catch {
-      avisar('Não consegui restaurar essa versão.');
-    }
+    if (await nucleo.restaurar(v.n)) setVersaoAberta(null);
+    else avisar('Não consegui restaurar essa versão.');
   };
   const duplicarParaEditar = async () => {
     const agora = new Date().toISOString();
-    const copia: Roteiro = { ...roteiroAtual(), id: novoId(), revisao: 1, criadoEm: agora, atualizadoEm: agora, criadoPor: pessoa, alteradoPor: pessoa, publico: false, compartilhadoCom: [], meu: true };
+    const copia: Roteiro = { ...nucleo.roteiro(), id: novoId(), revisao: 1, criadoEm: agora, atualizadoEm: agora, criadoPor: pessoa, alteradoPor: pessoa, publico: false, compartilhadoCom: [], meu: true };
     try {
       await armazenamento.salvar(copia);
       location.hash = `#/r/${encodeURIComponent(copia.id)}`;
@@ -1429,7 +1324,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   const mandarTrello = async () => {
     setEnvio({ estado: 'enviando', em: new Date().toISOString() });
     try {
-      const atual = roteiroAtual();
+      const atual = nucleo.roteiro();
       await armazenamento.salvar(atual);
       const r = await mandarParaTrello(atual);
       setEnvio({ estado: r.estado, url: r.url, em: new Date().toISOString(), por: pessoa?.nome });
@@ -1468,7 +1363,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
     if (doTour) {
       if (!enviarNoTour()) return;
       setEnvio({ estado: 'enviando', em: new Date().toISOString() });
-      const [simulado] = await Promise.all([enviarExemplo(roteiroAtual()), new Promise((ok) => setTimeout(ok, MANDANDO_NO_TOUR_MS))]);
+      const [simulado] = await Promise.all([enviarExemplo(nucleo.roteiro()), new Promise((ok) => setTimeout(ok, MANDANDO_NO_TOUR_MS))]);
       setEnvio(simulado);
       return enviadoNoTour();
     }
@@ -1544,7 +1439,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
 
   /* o palpite do redator: na claquete (o campo Redator) e em "Para revisar" */
   const estadoRedator = estadoDoRedator(meta);
-  const recusarRedator = () => mudarMeta(recusarPalpite(metaRef.current));
+  const recusarRedator = () => mudarMeta(recusarPalpite(metaDeAgora()));
   const palpiteRedator: PalpiteNoCampo | undefined = estadoRedator && !leitura ? { ...estadoRedator, sugeridos: sugeridosDoMenu(meta), recusar: recusarRedator } : undefined;
   // a Produção do roteiro (#248), lida uma vez para a lateral: as informações, as Artes (Do pedido + Alterações) e os caminhos
   const producaoDoRoteiro = useProducaoDoRoteiro({ roteiro: inicial.id, praca: meta.praca ?? '', vez: estadoTrello?.estado ?? '', ler: !doTour, artesDoTexto: artesUnicas(saida.artes).map((a) => a.texto).join('\n') });
@@ -1579,7 +1474,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
                 cadastrar={cadastroDaAtracao.cadastrar}
                 ligado={(nome) => {
                   fechar();
-                  const antes = metaRef.current;
+                  const antes = metaDeAgora();
                   const p = programasConhecidos().find((x) => x.nome === nome);
                   mudarMeta({ programa: nome, ...(p ? { tipoPrograma: p.tipo } : {}) });
                   return () => mudarMeta({ programa: antes.programa, tipoPrograma: antes.tipoPrograma });
@@ -2178,7 +2073,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
               fechar={() => setVersaoAberta(null)}
             />
           )}
-          <CaixinhaDoDesfazer caixinha={voltaDaVersao && { id: voltaDaVersao.vez, texto: voltaDaVersao.texto, desfazer: voltaDaVersao.desfazer, fechar: () => setVoltaDaVersao(null) }} />
+          <CaixinhaDoDesfazer caixinha={volta && { id: volta.vez, texto: `Versão ${volta.n} restaurada`, desfazer: nucleo.desfazerAVolta, fechar: nucleo.esquecerAVolta }} />
 
           {editor && barra && !leitura && !menu && !popover && <BarraFlutuante editor={editor} x={barra.x} y={barra.y} />}
           {editor && balao?.tipo === 'selecao' && (
