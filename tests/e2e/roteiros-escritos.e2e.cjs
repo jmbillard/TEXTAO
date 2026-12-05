@@ -6,7 +6,7 @@
 //
 // No computador (claro): a Marina entra no Redator, que é "Roteiros" — o título, o Novo roteiro e a lupa na linha do
 // título; sem a permissão de ver os de todos, a aba Meus só (sem a barra de abas, #231). O Novo roteiro abre a folha com o cursor no texto e o
-// título no topo, sem claquete; ela digita o texto e o título, a bolinha laranja diz "salvo" (nunca um ✓ verde) e, ao
+// título no topo, sem claquete; ela digita o texto e o título, a bolinha verde diz "salvo" (nunca um ✓ verde) e, ao
 // recarregar, está tudo lá. Na lista, o roteiro aparece em Meus (no Escrevendo), o filtro discreto dos escritos no
 // PROMeiro o mantém, e a busca acha pelo título. Ela fecha o roteiro (só ela e convidados): o Davi não abre mais; reaberto, ele abre de novo.
 //
@@ -130,15 +130,15 @@ async function oDaMarina(navegador, url) {
   // a bolinha troca de cor numa transição (0.3s): a cor é a do fim dela
   await p.waitForTimeout(450);
   const cor = await p.locator('.escrita-salvo .bolinha-estado').evaluate((e) => getComputedStyle(e).backgroundColor);
-  const laranja = await p.evaluate(() => {
+  const verde = await p.evaluate(() => {
     const i = document.createElement('i');
-    i.style.color = 'var(--ultra)';
+    i.style.color = 'var(--ok)';
     document.body.append(i);
     const c = getComputedStyle(i).color;
     i.remove();
     return c;
   });
-  assert.equal(cor, laranja, 'a marca de salvo é a bolinha laranja');
+  assert.equal(cor, verde, 'a marca de salvo é a bolinha verde (--ok), desde o #345');
   await semCheckVerde(p, 'a folha');
   await semUnha(p, 'a folha');
   await capturar(p, '02-folha-claro');
@@ -332,7 +332,7 @@ async function noComputadorEscuro(navegador, url, id) {
     // o tour da revisão já visto: o convite não cobre a fila
     for (const email of [LIA, MARINA, DAVI, BIA]) await fetch(`${s.api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': email } });
     const id = await oDaMarina(navegador, s.url);
-    console.log('✔ o Novo roteiro abre a folha com o cursor, salva sozinho (bolinha laranja) e volta ao recarregar; a lista com abas e busca');
+    console.log('✔ o Novo roteiro abre a folha com o cursor, salva sozinho (bolinha verde) e volta ao recarregar; a lista com abas e busca');
     await fecharEReabrir(navegador, s.url, id);
     console.log('✔ fechado, o designer não abre; reaberto, abre');
     await oDoDavi(navegador, s.url, id);
