@@ -41,6 +41,9 @@ describe('a etiqueta do cursor com nome é retangular (#435)', () => {
     }
   });
   it('a escrita e a revisão usam a mesma regra para a etiqueta caber', () => {
-    for (const tela of ['TelaDeEscrita.tsx', 'TelaEditor.tsx']) expect(readFileSync(join(SRC, 'ui', tela), 'utf8'), tela).toMatch(/CollaborationCursor\.configure\([\s\S]*?\}\),\s*EtiquetasQueCabem,/);
+    // a escrita monta o editor pela peça única do Roteiro aberto (#482); a revisão passa a usá-la no #483, e este regex sai
+    expect(readFileSync(join(SRC, 'ui', 'TelaDeEscrita.tsx'), 'utf8')).toMatch(/useRoteiroAberto\(/);
+    expect(readFileSync(join(SRC, 'ui', 'roteiroAberto.ts'), 'utf8')).toMatch(/useEditorDoRoteiro\(/);
+    for (const peca of ['editorDoRoteiro.ts', 'TelaEditor.tsx']) expect(readFileSync(join(SRC, 'ui', peca), 'utf8'), peca).toMatch(/CollaborationCursor\.configure\([\s\S]*?\}\),\s*EtiquetasQueCabem,/);
   });
 });

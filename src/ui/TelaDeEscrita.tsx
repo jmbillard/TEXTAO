@@ -1,38 +1,30 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { EditorContent, useEditor } from '@tiptap/react';
-import History from '@tiptap/extension-history';
-import Collaboration from '@tiptap/extension-collaboration';
-import CollaborationCursor from '@tiptap/extension-collaboration-cursor';
+import { EditorContent } from '@tiptap/react';
 import { armazenamento, descartarRoteiro, guardarOriginal, lerUltimoEnvio, type Leitura, type UltimoEnvio } from '../dados/armazenamento';
 import { descarteDoEscrito, tituloParaMostrar } from '../modelo/escrito';
 import type { ParaDescartar } from './descartarRoteiro';
-import { abrirSala } from '../dados/colaboracao';
-import { corDe } from '../dados/cores';
-import { extensoesDoRoteiro, prepararColagem, Teclado } from '../editor/extensoes';
+import { prepararColagem, Teclado } from '../editor/extensoes';
 import { Escrita, type PonteDaEscrita } from '../editor/escrita';
 import { ColagemNaEscrita } from '../editor/colagem';
 import { ComecarNaFolha, type ComecoLido } from './ComecarDeFora';
 import { Colunas, mudarVisao, type Visao } from '../editor/colunas';
 import { exportar } from '../modelo/exportar';
-import { metaVazia, type Meta, type Pessoa, type Roteiro } from '../modelo/tipos';
+import type { Meta, Pessoa, Roteiro } from '../modelo/tipos';
 import { casoDaLeitura, LinkQuebrado } from './LinkQuebrado';
 import { Compartilhar, type Convite } from './Compartilhar';
 import { ComentariosDaFolha } from './ComentariosDaFolha';
 import { ComentariosNoTexto } from '../editor/comentarios';
-import { DicasNoCard, redecorarDicasNoCard } from '../editor/dicaNoCard';
-import { useDicasNoCard } from './useDicasNoCard';
 import { ArtesDaEscrita, BarraDoPolegar, EscritaNaFolha, RodapeDaEscrita } from './EscritaNaFolha';
 import { useTelaDeCelular } from './faixa';
-import { BotaoDeVoltar, MarcaDeSalvo, SeletorDePraca, type Salvamento } from './pecas';
+import { BotaoDeVoltar, MarcaDeSalvo, SeletorDePraca } from './pecas';
 import { SeletorComIcones } from './IconeDoSeletor';
 import { Icone } from './icones';
 import { atalho, ATALHO_DE_COMENTAR, baixar, dataPorExtenso, nomeDoArquivo, plural, quandoComecou, trocarComTransicao } from './util';
 import { Presentes } from './Filmes';
-import { useSalaAoVivo } from './salaAoVivo';
+import { useRoteiroAberto } from './roteiroAberto';
 import { EnviosDaEscrita, PainelDoEnviar } from './EnviarDaEscrita';
 import { FaixaDaAprovacao, useAprovacao } from './AprovacaoDoRoteiro';
-import { EtiquetasQueCabem } from './etiquetasQueCabem';
 import { ehReaprovacao, faltaParaMandar, motivoDaFalta, NOME_DA_APROVACAO } from '../modelo/aprovacao';
 import { pracasRegistradas, siglasDasPracas } from '../modelo/pracas';
 import type { EnvioDoEscrito, EnvioFeito } from '../dados/armazenamento';
@@ -45,7 +37,8 @@ import './escrita.css';
 /* O editor de escrita (#189, spec #186): o Roteiro sendo escrito no PROMeiro, numa folha corrida com o título no topo e
    sem claquete (ela é proposta no Enviar, #194). É o mesmo documento da revisão (o schema de `extensoesDoRoteiro`, com o
    tipo do trecho guardado no parágrafo) num outro modo: aqui a digitação é livre (sem a trava `SoMarcas`), e o roteiro
-   se salva sozinho. Com o servidor, pela sala ao vivo da revisão (#191, `useSalaAoVivo`): duas pessoas escrevem
+   se salva sozinho: a folha abre o Roteiro aberto (#482, `useRoteiroAberto`), que monta o editor pela peça única e
+   cuida da sala e da gravação. Com o servidor, pela sala ao vivo da revisão (#191, `useSalaAoVivo`): duas pessoas escrevem
    juntas, com o cursor e o nome de cada uma, e a barra mostra quem está no roteiro; a sala grava e diz até onde gravou.
    Sem o servidor, pelo PUT. A marca de salvo é a bolinha laranja (`BolinhaDeEstado`), nunca um ✓. Quem não escreve lê
    (e recebe ao vivo), com a faixa que diz isso; o servidor descarta o que ele mandar pela sala. A visibilidade é o
@@ -178,16 +171,12 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
   const escreve = !envio && (meu || !!inicial.podeEditar);
   // os comentários são do roteiro escrito: o envio do roteiro fechado abre sem eles
   const comenta = !envio || envio.comenta;
-  const [meta, setMeta] = useState<Meta>(() => ({ ...metaVazia(), ...inicial.meta }));
   const [publico, setPublico] = useState(!!inicial.publico);
   const [pessoas, setPessoas] = useState<Convite[]>(inicial.compartilhadoCom ?? []);
   const [compartilhando, setCompartilhando] = useState(false);
-  const [salvamento, setSalvamento] = useState<Salvamento>('salvo');
-  const [mudancas, setMudancas] = useState(0);
   const [vazia, setVazia] = useState(true);
-  const estado = useRef({ meta, publico, pessoas });
-  estado.current = { meta, publico, pessoas };
-  const mexeu = useRef(false);
+  const estado = useRef({ publico, pessoas });
+  estado.current = { publico, pessoas };
   const pessoaRef = useRef(pessoa);
   pessoaRef.current = pessoa;
   const titulo = useRef<HTMLTextAreaElement>(null);
@@ -208,9 +197,6 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
   // o Ctrl+Enter do Enviar (#194), à parte da ponte que a margem preenche
   const enviarPelaTecla = useRef<PonteDaEscrita['enviar']>(undefined);
   const [arteAberta, setArteAberta] = useState<string | null>(null);
-  // a sala ao vivo (#191): só existe com o servidor; o exemplo do tour não chega aqui (ele não é escrito no PROMeiro)
-  // quem só lê o roteiro que nunca teve sala (o salvo antes do #191) lê o texto guardado, sem esperar quem escreve (#194)
-  const [sala] = useState(() => (armazenamento.tipo === 'servidor' && !inicial.semSala && !envio ? abrirSala(inicial.id) : null));
   // o Enviar (#194): o estado do escrito, o último envio, o painel aberto (e o botão de onde ele cresce)
   const [estadoDoEscrito, setEstadoDoEscrito] = useState(inicial.escrito ?? 'sendo-escrito');
   const [ultimoEnvio, setUltimoEnvio] = useState<EnvioDoEscrito | null>(null);
@@ -225,65 +211,58 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
   const visaoInicial: Visao = envio ? 'colunas' : 'texto';
   const [visao, setVisao] = useState<Visao>(visaoInicial);
   const [naFolha, setNaFolha] = useState(false);
-  // #487 (ADR 0014): a dica de leitura "no card: X" depois da arte cujo nome no card é outro; o texto não muda
-  const dicasNoCard = useDicasNoCard(inicial.id, armazenamento.tipo === 'servidor' && !envio);
-  const dicasNoCardRef = useRef(dicasNoCard);
-  dicasNoCardRef.current = dicasNoCard;
-
-  const editor = useEditor({
-    extensions: [
-      ...extensoesDoRoteiro(),
-      // o teclado da escrita (#190) vem antes do da revisão: o "/", o Tab nos tipos, o Ctrl+U no trecho, as fichas
-      Escrita.configure({ ponte: () => ({ ...ponte.current, enviar: enviarPelaTecla.current }), programa: () => estado.current.meta.programa }),
-      // as colunas (#193): o lugar de cada trecho na grade vídeo | áudio, só decoração sobre o mesmo documento
-      Colunas.configure({ inicial: visaoInicial }),
-      Teclado.configure({ programa: () => estado.current.meta.programa }),
-      // colar do Word no meio do texto (#195): linha a linha, com a arte inteira já do tipo arte
-      ColagemNaEscrita,
-      // o grifo dos trechos comentados (#192): decoração, o documento não muda
-      ComentariosNoTexto,
-      DicasNoCard.configure({ dicas: () => dicasNoCardRef.current }),
-      // na sala, o texto é o do documento compartilhado (com o desfazer de cada um) e os cursores dos colegas
-      ...(sala
-        ? [
-            Collaboration.configure({ document: sala.doc, field: 'doc' }),
-            CollaborationCursor.configure({ provider: sala.provedor, user: { name: pessoa?.nome ?? 'Alguém', email: pessoa?.email ?? '', color: corDe(pessoa?.email ?? '') } }),
-            EtiquetasQueCabem,
-          ]
-        : [History.configure({ depth: 500 })]),
-    ],
-    // na sala, o texto chega dela, e a folha só libera a digitação depois disso (useSalaAoVivo)
-    content: sala ? undefined : inicial.doc,
-    editable: escreve && !sala,
-    // a folha abre com o cursor no texto, pronta para digitar (o título fica no topo, opcional)
-    autofocus: escreve && !sala ? 'end' : false,
-    editorProps: {
-      attributes: { class: 'texto texto-escrita', spellcheck: 'true', lang: 'pt-BR', 'aria-label': 'Texto do roteiro', ...(escreve ? {} : { 'aria-readonly': 'true' }) },
-      transformPastedHTML: prepararColagem,
-    },
-    onCreate: ({ editor: e }) => setVazia(e.isEmpty),
-    // o texto que chega da sala (o preenchimento, o colega digitando) não passa pelo onUpdate: a folha vazia também
-    // deixa de ser vazia com ele (senão o convite do começo, #195, ficaria por cima do texto)
-    onTransaction: ({ editor: e, transaction }) => transaction.docChanged && setVazia(e.isEmpty),
-    onUpdate: ({ editor: e }) => {
-      setVazia(e.isEmpty);
-      // na sala, quem salva é ela
-      if (!sala) mudou();
-    },
-  });
-  useEffect(() => {
-    if (editor && !editor.isDestroyed) redecorarDicasNoCard(editor.view);
-  }, [editor, dicasNoCard]);
-  const { liberado, presentes, gravacao } = useSalaAoVivo(sala, editor, {
+  // o Roteiro aberto (#482): a sala ao vivo (#191), a gravação e o editor, montado pela peça única. A sala só existe com
+  // o servidor; o exemplo do tour não chega aqui (ele não é escrito no PROMeiro). Quem só lê o roteiro que nunca teve
+  // sala (o salvo antes do #191) lê o texto guardado, sem esperar quem escreve (#194). Na sala, quem grava o texto e a
+  // meta é ela; o PUT leva quem vê
+  const aberto = useRoteiroAberto({
     inicial,
     pessoa,
+    comSala: armazenamento.tipo === 'servidor' && !inicial.semSala && !envio,
+    salaGrava: true,
     escreve,
     // a folha abre com o cursor no texto, pronta para digitar
     focarAoLiberar: true,
-    aoMudarMeta: (m) => setMeta((antes) => ({ ...antes, ...m })),
+    espera: SALVAR_MS,
+    montar: (base) => ({
+      ...base,
+      publico: estado.current.publico,
+      // só o autor muda quem vê (o servidor também só aceita dele)
+      ...(meu ? { compartilhadoCom: estado.current.pessoas } : {}),
+      ...(pessoaRef.current ? { alteradoPor: pessoaRef.current } : {}),
+    }),
+    aoFalhar: (e) => avisar(e.message || 'Não consegui salvar o roteiro.'),
+    editor: {
+      extensoes: [
+        // o teclado da escrita (#190) vem antes do da revisão: o "/", o Tab nos tipos, o Ctrl+U no trecho, as fichas
+        Escrita.configure({ ponte: () => ({ ...ponte.current, enviar: enviarPelaTecla.current }), programa: () => metaDeAgora().programa }),
+        // as colunas (#193): o lugar de cada trecho na grade vídeo | áudio, só decoração sobre o mesmo documento
+        Colunas.configure({ inicial: visaoInicial }),
+        Teclado.configure({ programa: () => metaDeAgora().programa }),
+        // colar do Word no meio do texto (#195): linha a linha, com a arte inteira já do tipo arte
+        ColagemNaEscrita,
+        // o grifo dos trechos comentados (#192): decoração, o documento não muda
+        ComentariosNoTexto,
+      ],
+      editavel: escreve,
+      // a folha abre com o cursor no texto, pronta para digitar (o título fica no topo, opcional)
+      autofocus: escreve ? 'end' : false,
+      // #487 (ADR 0014): a dica de leitura "no card: X" depois da arte cujo nome no card é outro; o texto não muda
+      dicasNoCard: armazenamento.tipo === 'servidor' && !envio,
+      editorProps: {
+        attributes: { class: 'texto texto-escrita', spellcheck: 'true', lang: 'pt-BR', 'aria-label': 'Texto do roteiro', ...(escreve ? {} : { 'aria-readonly': 'true' }) },
+        transformPastedHTML: prepararColagem,
+      },
+      onCreate: ({ editor: e }) => setVazia(e.isEmpty),
+      // o texto que chega da sala (o preenchimento, o colega digitando) não passa pelo onUpdate: a folha vazia também
+      // deixa de ser vazia com ele (senão o convite do começo, #195, ficaria por cima do texto)
+      onTransaction: ({ editor: e, transaction }) => transaction.docChanged && setVazia(e.isEmpty),
+      // quem grava o texto é o Roteiro aberto (na sala, é ela)
+      onUpdate: ({ editor: e }) => setVazia(e.isEmpty),
+    },
   });
-  // a marca de salvo junta a sala (o texto) e o PUT (quem vê)
-  const marca: Salvamento = salvamento === 'erro' || gravacao === 'sem-conexao' ? 'erro' : salvamento === 'salvando' || gravacao === 'salvando' ? 'salvando' : 'salvo';
+  const { nucleo, editor, meta, liberado, presentes, gravacao, marca } = aberto;
+  const metaDeAgora = () => nucleo.ler().meta;
 
   // o começo lido de um arquivo ou de um colado na folha vazia (#195): o texto com os tipos e as artes, o título (se
   // ainda não há) e os campos de fora da meta; o original fica guardado no roteiro
@@ -291,48 +270,26 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
   const receberDeFora = ({ comeco, arquivo, original }: ComecoLido) => {
     if (!editor) return;
     editor.chain().setContent(comeco.doc, true).focus('end').run();
-    const novos: Partial<Meta> = { ...comeco.meta, ...(estado.current.meta.titulo.trim() || !comeco.titulo ? {} : { titulo: comeco.titulo }) };
-    setMeta((m) => ({ ...m, ...novos }));
-    if (sala) sala.doc.transact(() => Object.entries(novos).forEach(([k, v]) => v !== undefined && sala.meta.set(k, v)));
-    else mudou();
+    const novos: Partial<Meta> = { ...comeco.meta, ...(metaDeAgora().titulo.trim() || !comeco.titulo ? {} : { titulo: comeco.titulo }) };
+    nucleo.mudarMeta(novos);
     if (arquivo) void guardarOriginal(inicial.id, arquivo, original).catch(() => {});
     const trechos = (comeco.doc.content ?? []).filter((p) => (p.content ?? []).length).length;
     avisar(`${arquivo ? arquivo.name : 'O texto colado'} entrou na folha: ${plural(trechos, 'trecho', 'trechos')}, ${plural(comeco.nArtes, 'arte', 'artes')}.`);
   };
-
-  const mudou = () => {
-    mexeu.current = true;
-    setSalvamento('salvando');
-    setMudancas((n) => n + 1);
-  };
-
-  const roteiroAtual = useCallback(
-    (): Roteiro => ({
-      ...inicial,
-      meta: estado.current.meta,
-      doc: editor ? (editor.getJSON() as Roteiro['doc']) : inicial.doc,
-      publico: estado.current.publico,
-      atualizadoEm: new Date().toISOString(),
-      // só o autor muda quem vê (o servidor também só aceita dele)
-      ...(meu ? { compartilhadoCom: estado.current.pessoas } : {}),
-      ...(pessoaRef.current ? { alteradoPor: pessoaRef.current } : {}),
-    }),
-    [editor, inicial, meu],
-  );
 
   // a aprovação (#425): a faixa no topo e o Mandar para aprovar no lugar do Enviar. #426: aprovado, o roteiro vai sozinho
   // para a fila e a Produção nasce; o Enviar fica só para o escrito enviado antes da aprovação existir
   const comServidor = armazenamento.tipo === 'servidor' && !envio;
   // #426: o aprovar leva a claquete que o Enviar proporia, com as atrações e a pauta deste navegador (a arte confere na fila)
   const conferidaDoAprovar = useCallback((): ClaqueteConferida => {
-    const r = roteiroAtual();
+    const r = nucleo.roteiro();
     const p = propostaDaClaquete({ meta: r.meta, doc: r.doc });
     const tipoPrograma = programasConhecidos().find((x) => x.nome === p.programa)?.tipo;
     const editor = emTexto(r.meta.editor) || emTexto(editorDaPauta(p.claquete));
     // #433: a praça que o aprovador vê vai com o aprovar: a que ele trocou (sem escrever no roteiro) ou a do roteiro
     const praca = pracaDoAprovador.current || emTexto(r.meta.praca);
     return { claquete: p.claquete, programa: p.programa, dataExibicao: p.dataExibicao, ...(tipoPrograma ? { tipoPrograma } : {}), ...(editor ? { editor } : {}), ...(praca ? { praca } : {}) };
-  }, [roteiroAtual]);
+  }, [nucleo]);
   const aprovacao = useAprovacao(inicial.id, { aprovacao: inicial.aprovacao ?? null, podeAprovar: !!inicial.podeAprovar }, comServidor, avisar, conferidaDoAprovar);
   const estadoDaAprovacao = aprovacao.aprovacao?.estado ?? null;
   const deAntesDaAprovacao = estadoDoEscrito === 'enviado' && !aprovacao.aprovacao;
@@ -340,7 +297,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
   // #433: o roteiro só vai para aprovação com o título e com a praça: sem um deles, o mandar diz o motivo e leva ao que falta
   const faltas = faltaParaMandar(meta, siglasDasPracas(pracasRegistradas()));
   const mandar = () => {
-    const falta = faltaParaMandar(estado.current.meta, siglasDasPracas(pracasRegistradas()));
+    const falta = faltaParaMandar(metaDeAgora(), siglasDasPracas(pracasRegistradas()));
     if (falta.length) {
       avisar(motivoDaFalta(falta));
       if (falta[0] === 'titulo') titulo.current?.focus();
@@ -350,7 +307,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
       }
       return;
     }
-    void aprovacao.agir('mandar').then((ok) => ok && avisar(`${tituloParaMostrar(estado.current.meta)} foi para aprovação.`));
+    void aprovacao.agir('mandar').then((ok) => ok && avisar(`${tituloParaMostrar(metaDeAgora())} foi para aprovação.`));
   };
   // #433: a praça na folha, a qualquer momento até a aprovação: quem escreve a muda no roteiro (ao vivo, pela sala); o
   // aprovador que não escreve a troca antes de aprovar, e a troca vai com o aprovar. Depois de aprovado, fica travada
@@ -359,11 +316,8 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
   const aprovadorTroca = aprovacao.podeAprovar && estadoDaAprovacao === 'em-aprovacao';
   const podeMudarAPraca = !envio && !jaFoiAprovado && ((escreve && liberado) || aprovadorTroca);
   const mudarPraca = (p: string) => {
-    if (escreve && liberado) {
-      setMeta((m) => ({ ...m, praca: p }));
-      if (sala) sala.doc.transact(() => sala.meta.set('praca', p));
-      else mudou();
-    } else {
+    if (escreve && liberado) nucleo.mudarMeta({ praca: p });
+    else {
       pracaDoAprovador.current = p;
       setPracaTrocada(p);
     }
@@ -381,9 +335,9 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
     (origem?: HTMLElement | null) => {
       if (!podeEnviar || !liberado) return;
       origemDoEnviar.current = origem ?? botaoEnviar.current;
-      setEnviando(roteiroAtual());
+      setEnviando(nucleo.roteiro());
     },
-    [podeEnviar, liberado, roteiroAtual],
+    [podeEnviar, liberado, nucleo],
   );
   // no texto, a tecla chega pela ponte da escrita (antes da quebra de linha do editor); fora dele, pela janela
   enviarPelaTecla.current = podeEnviar && !enviando ? () => (abrirEnviar(), true) : undefined;
@@ -401,42 +355,11 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
     setEstadoDoEscrito('enviado');
     // a claquete, a letra e a versão são do envio; o resto da meta continua o da folha
     const { claquete, programa, tipoPrograma, dataExibicao, editor: ed, letra, versao, status } = feito.escrito.meta;
-    setMeta((m) => ({ ...m, claquete, programa, tipoPrograma, dataExibicao, editor: ed, letra, versao, status }));
+    nucleo.receberMeta({ claquete, programa, tipoPrograma, dataExibicao, editor: ed, letra, versao, status });
     setVezDosEnvios((n) => n + 1);
     const marca = marcaDaLetraEVersao(feito.envio) || 'V1';
     avisar(feito.substituiu ? `${feito.envio.claquete} · ${marca} está na fila, no lugar do envio anterior${feito.cardHerdado ? ', com o card dele' : ''}.` : `${feito.envio.claquete} está na fila da arte.`);
   };
-
-  // salva sozinho, um instante depois da última mudança; o que muda enquanto a gravação vai e volta salva na próxima
-  const mudancasAgora = useRef(0);
-  mudancasAgora.current = mudancas;
-  useEffect(() => {
-    if (!mudancas || !escreve) return;
-    const t = setTimeout(() => {
-      const marca = mudancas;
-      armazenamento.salvar(roteiroAtual()).then(
-        () => mudancasAgora.current === marca && setSalvamento('salvo'),
-        (e: Error) => {
-          setSalvamento('erro');
-          avisar(e.message || 'Não consegui salvar o roteiro.');
-        },
-      );
-    }, SALVAR_MS);
-    return () => clearTimeout(t);
-  }, [mudancas, escreve, roteiroAtual, avisar]);
-  // ao sair (fechar a aba, voltar à lista) com algo por salvar, salva de uma vez
-  const pendente = useRef(false);
-  pendente.current = salvamento !== 'salvo';
-  useEffect(() => {
-    const antesDeSair = () => {
-      if (escreve && mexeu.current && pendente.current) void armazenamento.salvar(roteiroAtual()).catch(() => {});
-    };
-    window.addEventListener('pagehide', antesDeSair);
-    return () => {
-      window.removeEventListener('pagehide', antesDeSair);
-      antesDeSair();
-    };
-  }, [escreve, roteiroAtual]);
 
   // o título cresce com o texto, sem barra de rolagem
   useLayoutEffect(() => {
@@ -449,15 +372,13 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
 
   const mudarTitulo = (valor: string) => {
     const t = valor.replace(/\n/g, ' ');
-    setMeta((m) => ({ ...m, titulo: t }));
     // na sala, o título vai pelo mapa "meta" dela, ao vivo para quem está junto
-    if (sala) sala.doc.transact(() => sala.meta.set('titulo', t));
-    else mudou();
+    nucleo.mudarMeta({ titulo: t });
   };
   const compartilhar = (todos: boolean, lista: Convite[]) => {
     setPublico(todos);
     setPessoas(lista);
-    mudou();
+    nucleo.mudou();
   };
   // Texto | Colunas: a grade vem da decoração e a tela muda junto, no mesmo instante, para o FLIP medir o lugar final
   const trocarVisao = (v: Visao) => {
@@ -490,7 +411,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
   // o .docx sai igual à Folha da visão de agora
   const baixarDocx = async () => {
     try {
-      const r = roteiroAtual();
+      const r = nucleo.roteiro();
       const blob = await (await import('./exportarDocx')).gerarDocx(exportar(r), { folha: visao });
       baixar(blob, `${nomeDoArquivo(r.meta)}.docx`);
     } catch (e) {
@@ -519,7 +440,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
     if (!descartar || !comoDescarta) return;
     descartado.current = true;
     setMenuAberto(false);
-    descartar.pedir({ id: inicial.id, nome: tituloParaMostrar(estado.current.meta), apagar: comoDescarta === 'apagar' });
+    descartar.pedir({ id: inicial.id, nome: tituloParaMostrar(metaDeAgora()), apagar: comoDescarta === 'apagar' });
     voltar();
   };
   // o em branco (#231): o do autor, sendo escrito, sem título e sem texto, some sozinho quando ele sai (pela lista, com
@@ -766,7 +687,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
           editor={editor}
           escreve={escreve}
           pronto={liberado}
-          programa={() => estado.current.meta.programa}
+          programa={() => metaDeAgora().programa}
           comentar={comentarOTexto}
           enviar={podeEnviar ? { abrir: abrirEnviar, pode: liberado, enviado: estadoDoEscrito === 'enviado' } : podeMandar ? { abrir: mandar, pode: liberado && marca === 'salvo' && !aprovacao.agindo, enviado: false, rotulo: 'Mandar para aprovar' } : undefined}
         />

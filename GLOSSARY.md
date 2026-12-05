@@ -82,6 +82,17 @@ ou nasce **escrito no PROMeiro** pelo redator; nos dois casos é o mesmo Roteiro
 para a fila.
 _Evitar_: script, documento, rascunho
 
+**Roteiro aberto** (#478, #482):
+O Roteiro enquanto alguém o tem aberto para ler ou mudar, na escrita ou na revisão: o texto e a meta de agora, quem
+mais está nele (a sala ao vivo, quando há servidor) e o que falta gravar. Ele se grava sozinho: um instante depois da
+última mudança e, com algo por gravar, de uma vez quando a pessoa sai. Só quem mudou alguma coisa assina o Roteiro;
+abrir para ler, o que chega dos colegas e o que o app atualiza sozinho não assinam. Os **marcos** do histórico
+(exportou, restaurou a versão, desfez a volta) vão com a gravação, e nenhum marco toma o lugar de outro que ainda não
+foi gravado. Restaurar uma versão do texto e desfazer a volta são do Roteiro aberto. Enquanto o texto não chegou da
+sala, nada se grava (a folha ainda vazia nunca vai por cima do texto). Sem a sala (sem o servidor, ou quem só lê o
+Roteiro que nunca teve sala) é o mesmo Roteiro aberto, com as mesmas regras.
+_Evitar_: documento aberto, sessão de edição, rascunho
+
 **Sendo escrito**:
 O Roteiro escrito no PROMeiro antes de ir para a **aprovação do roteiro** (o **Mandar para aprovar**, #425) e, depois
 dela, até o primeiro **Enviar**: ainda não está na fila nem na pauta. O roteiro mandado continua sendo escrito para o
