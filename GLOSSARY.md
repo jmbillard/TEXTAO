@@ -1741,6 +1741,19 @@ Enviar grava no escrito o id real de cada marca de arte que ainda não tinha, o 
 estável desde o primeiro envio (#387). A versão nova subida por
 arquivo (pela Fila, sem escrito) recebe os nomes corrigidos no Trello ou na lista do card que ainda não tinha, com a
 marca "mudou" para a revisão conferir (#367, #369).
+
+**Artes do card** (#478, #479):
+A lista das artes de um card como o navegador a vê e muda: as artes do pedido, as alterações e as perguntas "qual arte
+é esta?". Toda tela que mostra as artes de um card (o card aberto; depois a lateral da revisão e o Hoje) usa as mesmas
+Artes do card, uma só por card, dividida entre as telas abertas. Elas cuidam da **Mudança de arte** do lado de quem usa:
+marcar e desmarcar, apagar e devolver, renomear, apontar a dúvida, incluir a arte e a alteração, e o fogo (o designer e
+o prazo não entram). A lista muda na hora e o pedido vai ao servidor numa fila: **o último pedido vence** (#289), e a
+Produção que volta com a resposta do último pedido vale; a recusa volta a lista ao que era e dá o aviso, sempre no mesmo
+formato ("Não apagou a arte: …"). O desfazer da última mudança desfazível (apagar, renomear, apontar, a alteração pronta)
+mora nelas, e são elas que dizem quem **pode mexer** (marcar e renomear: quem atribui arte ou o designer do card) e quem
+**pode mudar** (apagar, o fogo, incluir, apontar). Sem o servidor (o modo navegador) e nos testes, a lista vive em
+memória, com as mesmas regras.
+_Evitar_: checklist (é o espelho no Trello)
 **A lista reescreve o roteiro** (#339): renomear a arte na lista (da revisão ou do card aberto; o clique no texto dela)
 muda a marca no texto da cópia da fila, também na sala ao vivo (quem está na revisão vê na hora, sem perder o que
 digita), e vai ao card, ao Trello e ao Teable pela mesma operação, com o desfazer. No card sem roteiro (criado à mão no

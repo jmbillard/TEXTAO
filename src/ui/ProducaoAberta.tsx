@@ -3,7 +3,6 @@ import { useAoMudar } from './aoVivo';
 import { apelidoDaClaquete, apelidoDaProducao, useApelidos } from '../dados/apelidos';
 import type { AlvoDoApelido } from '../dados/armazenamento';
 import { versoesDoPedidoDaEdicao } from '../modelo/transformacoes';
-import { podeMexerNaArte } from '../modelo/papeis';
 import { CaminhosDoCard } from './CaminhosDaArte';
 import {
   funcaoDeQuemUsa,
@@ -11,10 +10,6 @@ import {
   lembrarSecaoDoCard,
   lerProducaoAberta,
   marcarCardAberto,
-  apontarArteEmDuvida,
-  renomearArteDaProducao,
-  mudarArteDaProducao,
-  incluirAlteracao,
   escreverNotaDaAlteracao,
   lerEscolhasDaArte,
   mudarEtiquetaDaArte,
@@ -29,7 +24,6 @@ import {
   apagarCampanha,
   pode,
   secoesDoCardAbertas,
-  subirFogoDaProducao,
   anexarNoCard,
   mudarAnexoDoCard,
   type AnexoDoCard,
@@ -48,7 +42,8 @@ import { useArteAcesa } from './arteAcesa';
 import { useTelaDeCelular } from './faixa';
 import { NomeDaClaquete, versoesDoCard } from './Apelido';
 import { CardAberto, ExpandirOCardAberto, FecharOCardAberto } from './CardAberto';
-import { CaixinhaDoDesfazer, PRAZO_DO_DESFAZER } from './desfazer';
+import { CaixinhaDoDesfazer } from './desfazer';
+import { textoDoDesfazer, useArtesDoCard } from './artesDoCard';
 import { BotaoDaConversa, EtiquetaMudou, PainelDaConversa, useConversa } from './ConversaDoCard';
 import { textoDaMarca } from '../modelo/arteNoTexto';
 import { apagarOCard } from './apagarDoCard';
@@ -58,7 +53,7 @@ import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
 import { campanhasParaLigar, type CampanhaDoCard } from '../modelo/campanhas';
 import { MenuLigar, SeletorDeAtracao, SeletorFlutuante, atracaoSugerida } from './pecasDosCadastros';
 import { useCadastroDeAtracao } from './cadastroDeAtracao';
-import { ArteDaProducao, ListaDasArtes, SO_NO_CARD } from './ArteDaProducao';
+import { ArteDaProducao, ListaDasArtes } from './ArteDaProducao';
 import { linhaDoTempoDaProducaoAberta } from '../modelo/linhaDoTempo';
 import { LinhaDoTempoDoCard, TempoNoPe } from './LinhaDoTempoDoCard';
 import { CaixaQueSobe } from './CaixaQueSobe';
@@ -74,7 +69,7 @@ import { ArtesEmDuvida, ArtesForaDoCard, ComPosterDoFilme, ListaDeAlteracoes, Ma
 import { GrifoDaPrioridade } from './GrifoDaPrioridade';
 import { EtiquetasDoCard, type EtiquetaComTom } from './Etiquetas';
 import { automaticasDaArte, automaticasDaEdicao, etiquetaComparavel } from '../modelo/etiquetas';
-import { comOPrefixo, contaAsProntas, semOPrefixo, separarAsAlteracoes } from '../modelo/alteracoes';
+import { contaAsProntas, semOPrefixo, separarAsAlteracoes } from '../modelo/alteracoes';
 import { nomeDaColada, recusaDoAnexo } from '../modelo/anexosDoCard';
 import { REGRA_DAS_BASES } from '../modelo/basesDaEdicao';
 import { ajusteCom, caminhosVazios, type QualCaminho, type SubpastaDaSaida } from '../modelo/caminhosDoCard';
@@ -187,11 +182,11 @@ const CAMINHOS_NOVOS_MS = 1600;
 
 /** O balão aberto: a atração, o "+" dos designers, a campanha ou o balão de uma pessoa (o nome). */
 type Menu = 'status' | 'etiquetas-arte' | 'etiquetas-edicao' | 'atracao' | 'atracao-convite' | 'designer' | 'campanha' | 'filme' | `pessoa:${string}` | null;
-/** O que a caixinha de desfazer do card aberto oferece agora (o apagar da arte, o tirar da campanha). */
+/** O que a caixinha de desfazer do card aberto oferece agora (o tirar da campanha, o anexo…); o das artes (apagar,
+    renomear, apontar, a alteração pronta) mora nas Artes do card (#479). */
 interface Desfazivel {
   texto: ReactNode;
   vez: number;
-  arte?: { arte: ArteDoCard; lugar: number; vez: number };
   campanha?: CampanhaDoCard;
   /** a campanha nova pelo card (#350): o desfazer tira a ligação e, a criada agora, a campanha */
   novaCampanha?: { campanha: CampanhaDoCard; criada: boolean };
@@ -200,8 +195,6 @@ interface Desfazivel {
   etiquetaEdicao?: { linha: LinhaDoCardNaPauta; id: string; nome: string; poe: boolean };
   /** o anexo tirado (#235): o desfazer devolve (e o espelho no Trello volta) */
   anexo?: AnexoDoCard;
-  /** a alteração marcada (ou desmarcada) pronta: o desfazer marca de novo, ao contrário */
-  alteracao?: ArteDoCard;
   /** o comentário apagado da conversa (#246): o desfazer devolve */
   comentario?: ComentarioDoCard;
   /** o estado da edição mudado: o desfazer volta ao de antes */
@@ -213,10 +206,6 @@ interface Desfazivel {
   caminho?: { qual: QualCaminho; antes: string | SubpastaDaSaida[] | null };
   /** a Descrição salva (#253): o desfazer põe o texto de antes de começar a escrever */
   descricao?: string;
-  /** #347: a arte apontada no "qual arte é esta?": o desfazer devolve o nome de antes e a pergunta */
-  apontada?: { duvida: ArteEmDuvida; arte: string };
-  /** #339: a arte renomeada na lista: o desfazer devolve o nome de antes (no texto do roteiro também) */
-  renomeada?: { antes: string; depois: string };
 }
 /** Uma pessoa do card: o nome, o e-mail (a cor) e o papel. */
 
@@ -237,8 +226,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   const [menu, setMenu] = useState<Menu>(null);
   const [ancora, setAncora] = useState<DOMRect | null>(null);
   const [trocou, setTrocou] = useState<string | null>(null);
-  const [apagada, setApagada] = useState<{ arte: ArteDoCard; lugar: number; vez: number } | null>(null);
-  const [desfazivel, setDesfazivel] = useState<Desfazivel | null>(null);
+  const [desfazivel, setDesfazivelDaTela] = useState<Desfazivel | null>(null);
   // a Descrição (#253): o "+ descrição" abre o campo; o texto de antes de começar a escrever é o do desfazer
   const [escrevendoDescricao, setEscrevendoDescricao] = useState(false);
   const descricaoDeAntes = useRef<string | null>(null);
@@ -270,10 +258,6 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   useEffect(() => {
     if (confirmando) botaoDeApagar.current?.focus({ preventScroll: true });
   }, [confirmando]);
-  // uma caixinha por vez: a ação nova do card fecha a do cadastro
-  useEffect(() => {
-    if (desfazivel) cadastro.fechar();
-  }, [desfazivel]); // eslint-disable-line react-hooks/exhaustive-deps
   // o estado da edição mudado aqui, antes de a leitura voltar ("dia|claquete" → estado)
   const [marcadas, setMarcadas] = useState<ReadonlyMap<string, EstadoDaEdicao>>(new Map());
   // #408 (a C do #409): o texto do roteiro ligado, à esquerda do card (no celular, a seção no topo); null sem ele
@@ -299,15 +283,53 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   // o card da tela (o da releitura) vale de novo quando muda lá
   useEffect(() => setCardLocal(null), [daTela]);
   const voce = voceDaTela !== undefined ? voceDaTela : (lida?.voce ?? null);
-  // mexer na atração, nos designers e nas artes é de quem atribui arte (a permissão "producoes"; o servidor confere):
-  // o editor vê esses campos só para ler
+  /* #479: as Artes do card (o núcleo, uma instância por card): a lista na hora, a fila do card (o último pedido vence,
+     #289; os outros pedidos do card entram nela também), a recusa com o aviso, o desfazer das artes e quem pode. A
+     resposta do último pedido das artes traz a Produção aberta inteira de novo */
+  const artesDoCard = useArtesDoCard(producao, {
+    lida,
+    card,
+    voce,
+    avisar: setRecusa,
+    aoResponder: (r) => {
+      if (r.aberta) setLida(r.aberta);
+      if (r.producao) mudou(r.producao);
+    },
+  });
+  const lidaAgora = useRef(lida);
+  lidaAgora.current = lida;
+  /** A Produção que chegou do servidor (a leitura, a resposta): o card e as artes passam a ser os dela. */
+  const tomar = (l: Lida) => {
+    artesDoCard.receber(l);
+    setLida(l);
+  };
+  // a Produção já lida antes de abrir: as artes dela, até a leitura chegar
+  useEffect(() => {
+    if (inicial) artesDoCard.receber(inicial);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  /** Uma caixinha por vez: a do card toma o lugar da das artes. */
+  const setDesfazivel = (d: Desfazivel | null) => {
+    artesDoCard.esquecerDesfazer();
+    setDesfazivelDaTela(d);
+  };
+  // e a das artes toma o lugar da do card
+  useEffect(() => {
+    if (artesDoCard.desfazivel) setDesfazivelDaTela(null);
+  }, [artesDoCard.desfazivel]);
+  // uma caixinha por vez: a ação nova do card fecha a do cadastro
+  useEffect(() => {
+    if (desfazivel || artesDoCard.desfazivel) cadastro.fechar();
+  }, [desfazivel, artesDoCard.desfazivel]); // eslint-disable-line react-hooks/exhaustive-deps
+  // mexer na atração e nos designers é de quem atribui arte (a permissão "producoes"; o servidor confere): o editor vê
+  // esses campos só para ler
   const podeMudar = !!voce && armazenamento.tipo === 'servidor' && pode('producoes', card?.praca);
   // #339: renomear e marcar as artes da lista é de quem atribui arte (o administrador também, sem a ligação de
-  // designer) e do designer do card
-  const podeMexer = armazenamento.tipo === 'servidor' && podeMexerNaArte({ podeAtribuir: pode('producoes', card?.praca), voce, designers: card?.designers });
+  // designer) e do designer do card (as Artes do card respondem)
+  const podeMexer = artesDoCard.pode.mexer;
   // #395: o designer do card mexe em tudo o que é do card, mesmo sem a permissão de atribuir arte e fora das praças
   // dele (o servidor confere); os designers do card, o prazo, a prioridade e apagar o card continuam com quem atribui
-  const podeNoCard = podeMudar || (armazenamento.tipo === 'servidor' && podeMexerNaArte({ podeAtribuir: false, voce, designers: card?.designers }));
+  const podeNoCard = artesDoCard.pode.mudar;
   const daArte = funcao === 'designer';
   // lida de novo quando a mudança da tela (ou a releitura) traz outra etapa ou outros designers: há eventos novos
   const versao = `${producao}|${card?.etapa ?? ''}|${card?.designers.join('|') ?? ''}`;
@@ -332,14 +354,14 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
     let inteira = false;
     if (!inicial)
       lerProducaoAberta(producao, { rapida: true }).then(
-        (l) => vivo && !inteira && setLida((x) => x ?? l),
+        (l) => vivo && !inteira && !lidaAgora.current && tomar(l),
         () => {},
       );
     lerProducaoAberta(producao).then(
       (l) => {
         if (!vivo) return;
         inteira = true;
-        setLida(l);
+        tomar(l);
         setErro('');
       },
       (e) => vivo && setErro(e instanceof Error ? e.message : 'Não deu para ler a Produção.'),
@@ -351,20 +373,14 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   }, [versao]);
   // ao vivo (#344): a Produção mudou no servidor (o Trello, outra pessoa): relê por cima, sem fechar nem rolar. Com um
   // pedido daqui em curso (ou feito enquanto a releitura ia), vale a resposta dele, que traz tudo
-  const pedidosEmCurso = useRef(0);
   useAoMudar(armazenamento.tipo === 'servidor' ? { producoes: producao } : null, () => {
-    const vez = ultimoPedido.current;
+    const vale = artesDoCard.leitura();
     void lerOTexto();
     lerProducaoAberta(producao).then(
-      (l) => vez === ultimoPedido.current && !pedidosEmCurso.current && setLida(l),
+      (l) => vale() && tomar(l),
       () => {},
     );
   });
-  useEffect(() => {
-    if (!apagada) return;
-    const t = setTimeout(() => setApagada(null), PRAZO_DO_DESFAZER);
-    return () => clearTimeout(t);
-  }, [apagada]);
   useEffect(() => {
     if (!trocou) return;
     const t = setTimeout(() => setTrocou(null), TROCA_MS);
@@ -376,27 +392,25 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
     return () => clearTimeout(t);
   }, [caminhosNovos]);
 
-  const todasAsArtes = lida?.artesDoCard ?? [];
+  const todasAsArtes = lida ? artesDoCard.artes : [];
   // as artes do pedido e as alterações (#234: o item do checklist com "ALTERAÇÃO: "), cada uma na lista dela
   const { artes, alteracoes } = separarAsAlteracoes(todasAsArtes);
   // o risco se escreve só na arte que acabou de ser marcada (a que abre já feita vem riscada, parada)
   const desde = useDesdeDaMarca(todasAsArtes.filter((a) => a.feita).map((a) => a.nome));
-  const prazo = useDefinirPrazo(mudou, (r) => r.aberta && setLida(r.aberta));
+  const prazo = useDefinirPrazo(mudou, (r) => r.aberta && tomar(r.aberta));
 
-  /** Uma mudança: na hora (`naHora`), e com a resposta, o que o servidor diz; recusada, volta atrás e diz o motivo. O
-      Trello que falhou (a ação ficou só no PROMeiro) aparece no aviso de sempre. */
-  // #289: as artes em sequência (o Enter abre o campo da próxima) mandam um pedido atrás do outro; a resposta de um
-  // pedido que já tem outro depois não desfaz na tela o que o mais novo pôs na hora (a do último traz tudo)
-  const ultimoPedido = useRef(0);
+  /** Uma mudança do card (fora das artes, que as Artes do card fazem): na hora (`naHora`), e com a resposta, o que o
+      servidor diz; recusada, volta atrás e diz o motivo. O Trello que falhou (a ação ficou só no PROMeiro) aparece no
+      aviso de sempre. O pedido entra na fila do card (#289): a resposta de um pedido que já tem outro depois não desfaz
+      na tela o que o mais novo pôs na hora (a do último traz tudo). */
   const agir = async <R extends Pick<RespostaDoCardAberto, 'aberta' | 'aviso'> & { producao?: CardDaProducao | null }>(oQue: string, pedir: () => Promise<R>, naHora?: (l: Lida) => Lida): Promise<R | null> => {
     const antes = lida;
-    const vez = ++ultimoPedido.current;
-    pedidosEmCurso.current += 1;
+    const pedido = artesDoCard.entrar();
     setRecusa('');
     if (naHora) setLida((l) => l && naHora(l));
     try {
       const r = await pedir();
-      if (r.aberta && vez === ultimoPedido.current) setLida(r.aberta);
+      if (r.aberta && pedido.ultimo()) tomar(r.aberta);
       if (r.producao) mudou(r.producao);
       if (r.aviso) setRecusa(r.aviso);
       return r;
@@ -405,10 +419,9 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
       setRecusa(`Não ${oQue}: ${e instanceof Error ? e.message : 'o servidor não respondeu.'}`);
       return null;
     } finally {
-      pedidosEmCurso.current -= 1;
+      pedido.sair();
     }
   };
-  const comArtes = (f: (a: ArteDoCard[]) => ArteDoCard[]) => (l: Lida) => ({ ...l, artesDoCard: f(l.artesDoCard ?? []) });
 
   if (!card)
     return (
@@ -433,111 +446,20 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
       </div>
     );
 
-  const marcar = (a: ArteDoCard) =>
-    void agir(a.feita ? 'desmarcou a arte' : 'marcou a arte', () => mudarArteDaProducao(card.id, a.nome, a.feita ? 'desmarcar' : 'marcar'), comArtes((l) => l.map((x) => (x.nome === a.nome ? { ...x, feita: !a.feita } : x))));
-  const apagar = (a: ArteDoCard) => {
-    const lugar = todasAsArtes.findIndex((x) => x.nome === a.nome);
-    const d = { arte: a, lugar, vez: Date.now() };
-    setApagada(d);
-    setDesfazivel({
-      texto: (
-        <>
-          Apagou <b>{a.nome}</b> · saiu do checklist
-        </>
-      ),
-      arte: d,
-      vez: d.vez,
-    });
-    void agir('apagou a arte', () => mudarArteDaProducao(card.id, a.nome, 'apagar'), comArtes((l) => l.filter((x) => x.nome !== a.nome))).then((ok) => !ok && (setApagada(null), setDesfazivel(null)));
-  };
-  /* #347: "qual arte é esta?": a arte do card que é a do texto ganha o nome dele, com o desfazer */
-  const apontar = (duvida: ArteEmDuvida, arte: string, desfazendo = false) => {
-    if (desfazendo) setDesfazivel(null);
-    else
-      setDesfazivel({
-        texto: (
-          <>
-            <b>{arte}</b> virou <b>{duvida.texto}</b>
-          </>
-        ),
-        apontada: { duvida, arte },
-        vez: Date.now(),
-      });
-    const naHora = (l: Lida): Lida =>
-      desfazendo
-        ? { ...l, artesEmDuvida: [...(l.artesEmDuvida ?? []), duvida], artesDoCard: (l.artesDoCard ?? []).map((x) => (x.nome === duvida.texto ? { ...x, nome: arte, itens: [arte] } : x)) }
-        : { ...l, artesEmDuvida: (l.artesEmDuvida ?? []).filter((d) => d.texto !== duvida.texto), artesDoCard: (l.artesDoCard ?? []).map((x) => (x.nome === arte ? { ...x, nome: duvida.texto, itens: [duvida.texto] } : x)) };
-    void agir(desfazendo ? 'devolveu o nome da arte' : 'apontou a arte', () => apontarArteEmDuvida(card.id, duvida, arte, desfazendo), naHora).then((ok) => !ok && !desfazendo && setDesfazivel(null));
-  };
-  /* #339: a arte renomeada na lista reescreve a marca no texto do roteiro, com o desfazer */
-  const renomear = (antes: string, depois: string, desfazendo = false) => {
-    const vez = Date.now();
-    if (desfazendo) setDesfazivel(null);
-    else
-      setDesfazivel({
-        texto: (
-          <>
-            <b>{antes}</b> virou <b>{depois}</b>
-          </>
-        ),
-        renomeada: { antes, depois },
-        vez,
-      });
-    void agir(desfazendo ? 'devolveu o nome da arte' : 'mudou o texto da arte', () => renomearArteDaProducao(card.id, antes, depois, desfazendo), comArtes((l) => l.map((x) => (x.nome === antes ? { ...x, nome: depois, itens: x.itens.length > 1 ? x.itens : [depois] } : x)))).then((r) => {
-      if (!r) return !desfazendo && setDesfazivel(null);
-      // #364: a arte que não está no texto do roteiro (só no card, ou na dúvida): a caixinha avisa
-      if (r.soNoCard && !desfazendo)
-        setDesfazivel((d) =>
-          d && d.vez === vez
-            ? {
-                ...d,
-                texto: (
-                  <>
-                    <b>{antes}</b> virou <b>{depois}</b> · {SO_NO_CARD}
-                  </>
-                ),
-              }
-            : d,
-        );
-    });
-  };
-  const desfazerApagar = (d: NonNullable<typeof apagada>) => {
-    setApagada(null);
-    setDesfazivel(null);
-    void agir('devolveu a arte', () => mudarArteDaProducao(card.id, d.arte.nome, 'voltar'), comArtes((l) => [...l.slice(0, d.lugar), d.arte, ...l.slice(d.lugar)]));
-  };
-  const subirFogo = (a: ArteDoCard) =>
-    void agir('mudou o fogo', () => subirFogoDaProducao(card.id, a.nome), comArtes((l) => l.map((x) => (x.nome === a.nome ? { ...x, fogo: x.fogo === 3 ? 1 : ((x.fogo + 1) as 2 | 3) } : x))));
-  const incluir = (nome: string) => {
-    const n = nome.trim();
-    if (!n) return;
-    void agir('incluiu a arte', () => mudarArteDaProducao(card.id, n, 'incluir'), comArtes((l) => [...l, { nome: n, itens: [n], feita: false, fogo: 1 }]));
-  };
+  /* as artes (#160, #339, #347, #234): as Artes do card mudam na hora, mandam o pedido e guardam o desfazer */
+  const marcar = (a: ArteDoCard) => void artesDoCard.marcar(a.nome);
+  const apagar = (a: ArteDoCard) => void artesDoCard.apagar(a.nome);
+  const apontar = (duvida: ArteEmDuvida, arte: string) => void artesDoCard.apontar(duvida, arte);
+  const renomear = (antes: string, depois: string) => void artesDoCard.renomear(antes, depois);
+  const subirFogo = (a: ArteDoCard) => void artesDoCard.subirFogo(a.nome);
+  const incluir = (nome: string) => void artesDoCard.incluir(nome);
   /* as alterações (#234): incluir (quem atribui arte e quem edita), marcar pronta com o desfazer, e a nota no balão de
      comentário da escrita */
-  const incluirAAlteracao = (texto: string) => {
-    const t = texto.trim();
-    if (!t) return;
-    const nome = comOPrefixo(t);
-    void agir('incluiu a alteração', () => incluirAlteracao(card.id, t), comArtes((l) => [...l, { nome, itens: [nome], feita: false, fogo: 1 }]));
-  };
-  const marcarAAlteracao = (a: ArteDoCard, desfazendo = false) => {
-    if (desfazendo) setDesfazivel(null);
-    else
-      setDesfazivel({
-        texto: (
-          <>
-            {a.feita ? 'Voltou a fazer' : 'Pronta'}: <b>{semOPrefixo(a.nome)}</b>
-          </>
-        ),
-        alteracao: { ...a, feita: !a.feita },
-        vez: Date.now(),
-      });
-    marcar(a);
-  };
+  const incluirAAlteracao = (texto: string) => void artesDoCard.incluirAlteracao(texto);
+  const marcarAAlteracao = (a: ArteDoCard) => void artesDoCard.marcarAlteracao(a.nome);
   const escreverANota = (a: ArteDoCard) => async (texto: string) => {
     const r = await escreverNotaDaAlteracao(card.id, a.nome, texto);
-    if (r.aberta) setLida(r.aberta);
+    if (r.aberta) tomar(r.aberta);
   };
   /* os anexos (#235): cada arquivo sobe sozinho (a recusa do tipo e do tamanho já aqui, antes de subir); o Trello que
      não recebeu fica marcado no anexo, com o "tentar de novo". Tirar tem o desfazer, que devolve. */
@@ -555,7 +477,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
       setSubindo((s) => [...s, nome]);
       try {
         const r = await anexarNoCard(card.id, f, nome);
-        if (r.aberta) setLida(r.aberta);
+        if (r.aberta) tomar(r.aberta);
       } catch (e) {
         setRecusa(`Não anexou ${nome}: ${e instanceof Error ? e.message : 'o servidor não respondeu.'}`);
       } finally {
@@ -840,7 +762,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
         } resumo={<ResumoDasArtes artes={artes} />} aberta={abertas.has('artes')} alternar={() => alternar('artes')}>
         {!lida ? (
           <p className="pa-lendo">Lendo as artes…</p>
-        ) : artes.length || apagada ? (
+        ) : artes.length || artesDoCard.apagada ? (
           <ListaDasArtes n={artes.length} fogo={daArte} apagar={podeNoCard && daArte}>
             <Vagas itens={artes} chave={(a) => a.nome}>
               {(a) => {
@@ -862,9 +784,9 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
           </ListaDasArtes>
         ) : null}
         {/* #391: as artes do texto que ficaram fora do card (sem arte do pedido, o resumo no lugar do "sem a lista") */}
-        {lida && <ArtesForaDoCard fora={lida.roteiro?.artesDoTexto} noCard={todasAsArtes} semArtes={!artes.length && !apagada} />}
+        {lida && <ArtesForaDoCard fora={lida.roteiro?.artesDoTexto} noCard={todasAsArtes} semArtes={!artes.length && !artesDoCard.apagada} />}
         {/* #347: "qual arte é esta?"; #414: a arte que saiu do texto fica no card, sem marca e sem pergunta */}
-        <ArtesEmDuvida emDuvida={lida?.artesEmDuvida ?? []} apontar={podeNoCard ? (d, arte) => apontar(d, arte) : undefined} />
+        <ArtesEmDuvida emDuvida={lida ? artesDoCard.emDuvida : []} apontar={podeNoCard ? (d, arte) => apontar(d, arte) : undefined} />
         {podeNoCard && daArte && <MaisArte incluir={incluir} />}
       </Secao>
     ),
@@ -1026,7 +948,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
     const versoes = versoesDoPedidoDaEdicao(daPosicao, desfazendo ? { mudaram } : undefined);
     mudarEdicaoDaClaquete(card.id, l.dia, l.claquete, estado, versoes, desfazendo).then(
       (r) => {
-        if (r.aberta) setLida(r.aberta);
+        if (r.aberta) tomar(r.aberta);
         if (!desfazendo)
           setDesfazivel({
             texto: (
@@ -1103,7 +1025,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
     mudarEtiquetaDaArte(card.id, nome, poe).then(
       (r) => {
         if (r.producao) mudou(r.producao);
-        if (r.aberta) setLida(r.aberta);
+        if (r.aberta) tomar(r.aberta);
         if (r.aviso) setRecusa(r.aviso);
       },
       (e) => {
@@ -1122,7 +1044,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
     setDesfazivel(desfazendo ? null : { texto: <>{poe ? 'Pôs' : 'Tirou'} a etiqueta da edição <b>{nome}</b></>, etiquetaEdicao: { linha: l, id, nome, poe }, vez: Date.now() });
     mudarEtiquetaDaEdicao(card.id, l.dia, l.claquete, id, poe).then(
       (r) => {
-        if (r.aberta) setLida(r.aberta);
+        if (r.aberta) tomar(r.aberta);
         daPauta?.mudou?.();
       },
       (e) => {
@@ -1516,7 +1438,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
           })
         }
       />
-      <CaixinhaDoDesfazer caixinha={cadastro.caixinha ?? prazo.desfazivel ?? (desfazivel && { id: desfazivel.vez, texto: desfazivel.texto, desfazer: () => (desfazivel.comentario ? (setDesfazivel(null), conversa.voltar(desfazivel.comentario)) : desfazivel.apontada ? apontar(desfazivel.apontada.duvida, desfazivel.apontada.arte, true) : desfazivel.renomeada ? renomear(desfazivel.renomeada.depois, desfazivel.renomeada.antes, true) : desfazivel.arte ? desfazerApagar(desfazivel.arte) : desfazivel.anexo ? voltarAnexo(desfazivel.anexo) : desfazivel.etiquetaArte ? mudarAEtiquetaDaArte(desfazivel.etiquetaArte.nome, !desfazivel.etiquetaArte.poe, true) : desfazivel.etiquetaEdicao ? mudarAEtiquetaDaEdicao(desfazivel.etiquetaEdicao.linha, desfazivel.etiquetaEdicao.id, !desfazivel.etiquetaEdicao.poe, true) : desfazivel.alteracao ? marcarAAlteracao(desfazivel.alteracao, true) : desfazivel.edicao ? mudarAEdicao(desfazivel.edicao.linha, desfazivel.edicao.antes, true, desfazivel.edicao.mudaram) : desfazivel.etapa ? desfazerAEtapa() : desfazivel.caminho ? mudarCaminho(desfazivel.caminho.qual, desfazivel.caminho.antes, true) : desfazivel.descricao !== undefined ? salvarDescricao(desfazivel.descricao, true) : desfazivel.novaCampanha ? desfazerANova(desfazivel.novaCampanha) : desfazivel.campanha && campanha(desfazivel.campanha, true)), fechar: () => ((descricaoDeAntes.current = null), setDesfazivel(null)) })} />
+      <CaixinhaDoDesfazer caixinha={cadastro.caixinha ?? prazo.desfazivel ?? (desfazivel && { id: desfazivel.vez, texto: desfazivel.texto, desfazer: () => (desfazivel.comentario ? (setDesfazivel(null), conversa.voltar(desfazivel.comentario)) : desfazivel.anexo ? voltarAnexo(desfazivel.anexo) : desfazivel.etiquetaArte ? mudarAEtiquetaDaArte(desfazivel.etiquetaArte.nome, !desfazivel.etiquetaArte.poe, true) : desfazivel.etiquetaEdicao ? mudarAEtiquetaDaEdicao(desfazivel.etiquetaEdicao.linha, desfazivel.etiquetaEdicao.id, !desfazivel.etiquetaEdicao.poe, true) : desfazivel.edicao ? mudarAEdicao(desfazivel.edicao.linha, desfazivel.edicao.antes, true, desfazivel.edicao.mudaram) : desfazivel.etapa ? desfazerAEtapa() : desfazivel.caminho ? mudarCaminho(desfazivel.caminho.qual, desfazivel.caminho.antes, true) : desfazivel.descricao !== undefined ? salvarDescricao(desfazivel.descricao, true) : desfazivel.novaCampanha ? desfazerANova(desfazivel.novaCampanha) : desfazivel.campanha && campanha(desfazivel.campanha, true)), fechar: () => ((descricaoDeAntes.current = null), setDesfazivel(null)) }) ?? (artesDoCard.desfazivel && { id: artesDoCard.desfazivel.vez, texto: textoDoDesfazer(artesDoCard.desfazivel), desfazer: () => void artesDoCard.desfazer(), fechar: () => ((descricaoDeAntes.current = null), artesDoCard.esquecerDesfazer()) })} />
     </div>
   );
 }

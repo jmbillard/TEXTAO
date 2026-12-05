@@ -1,0 +1,259 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { adaptadorEmMemoria, criarArtesDoCard, quemPodeNasArtes, registroDasArtes } from '../src/dados/artesDoCard';
+import type { ArteDoCard, ProducaoAberta } from '../src/dados/armazenamento';
+
+/* As Artes do card (#479): o núcleo sem React, testado pelo adaptador em memória. */
+
+const arte = (nome: string, feita = false): ArteDoCard => ({ nome, itens: [nome], feita, fogo: 1 });
+const aberta = (artes: ArteDoCard[], extra: Partial<ProducaoAberta> = {}) => ({ artes: [], trello: null, eventos: [], artesDoCard: artes, ...extra }) as unknown as ProducaoAberta;
+const nomes = (l: readonly ArteDoCard[] | null) => (l ?? []).map((a) => `${a.nome}${a.feita ? ' ✓' : ''}`);
+
+describe('Artes do card', () => {
+  it('marcar muda a lista na hora e manda o pedido ao servidor', async () => {
+    const servidor = adaptadorEmMemoria({ artes: [arte('VINHETA'), arte('GC')] });
+    const artes = criarArtesDoCard(servidor);
+    artes.receber(aberta([arte('VINHETA'), arte('GC')]));
+    servidor.segurar();
+    const indo = artes.marcar('VINHETA');
+    expect(nomes(artes.ler().artes)).toEqual(['VINHETA ✓', 'GC']);
+    expect(servidor.pedidos).toEqual([{ tipo: 'arte', arte: 'VINHETA', acao: 'marcar' }]);
+    servidor.soltar();
+    expect(await indo).toEqual({ ok: true, aviso: '' });
+    expect(nomes(artes.ler().artes)).toEqual(['VINHETA ✓', 'GC']);
+  });
+
+  it('o último pedido vence: a resposta de um pedido antigo não desfaz o que o mais novo pôs na hora (#289)', async () => {
+    const servidor = adaptadorEmMemoria({ artes: [arte('VINHETA'), arte('GC')] });
+    const artes = criarArtesDoCard(servidor);
+    artes.receber(aberta([arte('VINHETA'), arte('GC')]));
+    servidor.segurar();
+    const primeiro = artes.marcar('VINHETA');
+    const segundo = artes.marcar('GC');
+    // a resposta do primeiro (só a VINHETA marcada no servidor) chega depois de o segundo sair
+    await servidor.soltar(0);
+    await primeiro;
+    expect(nomes(artes.ler().artes)).toEqual(['VINHETA ✓', 'GC ✓']);
+    await servidor.soltar();
+    await segundo;
+    expect(nomes(artes.ler().artes)).toEqual(['VINHETA ✓', 'GC ✓']);
+  });
+
+  it('a resposta do último pedido vale: a lista passa a ser a que o servidor devolveu', async () => {
+    // no servidor, alguém já incluiu o LETTERING
+    const servidor = adaptadorEmMemoria({ artes: [arte('VINHETA'), arte('LETTERING')] });
+    const artes = criarArtesDoCard(servidor);
+    artes.receber(aberta([arte('VINHETA')]));
+    const respostas: unknown[] = [];
+    artes.aoResponder((r) => respostas.push(r.aberta?.artesDoCard?.map((a) => a.nome)));
+    await artes.marcar('VINHETA');
+    expect(nomes(artes.ler().artes)).toEqual(['VINHETA ✓', 'LETTERING']);
+    expect(respostas).toEqual([['VINHETA', 'LETTERING']]);
+  });
+
+  it('a recusa volta a lista ao que era e entrega o aviso pronto', async () => {
+    const servidor = adaptadorEmMemoria({ artes: [arte('VINHETA')] });
+    const artes = criarArtesDoCard(servidor);
+    artes.receber(aberta([arte('VINHETA')]));
+    servidor.recusar('sem permissão para mexer no card.');
+    expect(await artes.apagar('VINHETA')).toEqual({ ok: false, aviso: 'Não apagou a arte: sem permissão para mexer no card.' });
+    expect(nomes(artes.ler().artes)).toEqual(['VINHETA']);
+    // a arte apagada e o desfazer dela saem junto
+    expect(artes.ler().apagada).toBeNull();
+    expect(artes.ler().desfazer).toBeNull();
+    servidor.recusar('');
+    expect((await artes.marcar('VINHETA')).aviso).toBe('Não marcou a arte: o servidor não respondeu.');
+  });
+
+  it('o aviso do servidor (o Trello que falhou) vem com a mudança que deu certo', async () => {
+    const servidor = adaptadorEmMemoria({ artes: [] });
+    const artes = criarArtesDoCard(servidor);
+    artes.receber(aberta([]));
+    servidor.avisar('O Trello não recebeu: ficou só no PROMeiro.');
+    expect(await artes.incluir('  GC  ')).toEqual({ ok: true, aviso: 'O Trello não recebeu: ficou só no PROMeiro.' });
+    expect(nomes(artes.ler().artes)).toEqual(['GC']);
+    expect(await artes.incluirAlteracao(' trocar a cor ')).toEqual({ ok: true, aviso: '' });
+    expect(nomes(artes.ler().artes)).toEqual(['GC', 'ALTERAÇÃO: TROCAR A COR']);
+    // o vazio não pede nada
+    await artes.incluir('   ');
+    expect(servidor.pedidos).toHaveLength(2);
+  });
+
+  it('o fogo sobe de 1 a 3 e volta a 1', async () => {
+    const servidor = adaptadorEmMemoria({ artes: [{ ...arte('GC'), fogo: 3 }] });
+    const artes = criarArtesDoCard(servidor);
+    artes.receber(aberta([{ ...arte('GC'), fogo: 3 }]));
+    servidor.segurar();
+    const indo = artes.subirFogo('GC');
+    expect(artes.ler().artes?.[0].fogo).toBe(1);
+    await servidor.soltar();
+    await indo;
+    expect(servidor.ler().artes[0].fogo).toBe(1);
+  });
+
+  describe('o desfazer', () => {
+    afterEach(() => vi.useRealTimers());
+
+    it('apagar guarda o desfazer, que devolve a arte no mesmo lugar', async () => {
+      vi.useFakeTimers();
+      const servidor = adaptadorEmMemoria({ artes: [arte('VINHETA'), arte('GC'), arte('LETTERING')] });
+      const artes = criarArtesDoCard(servidor, { agora: () => 42, prazoDaApagada: 1000 });
+      artes.receber(aberta([arte('VINHETA'), arte('GC'), arte('LETTERING')]));
+      await artes.apagar('GC');
+      expect(nomes(artes.ler().artes)).toEqual(['VINHETA', 'LETTERING']);
+      expect(artes.ler().apagada?.nome).toBe('GC');
+      expect(artes.ler().desfazer).toMatchObject({ tipo: 'apagou', lugar: 1, vez: 42 });
+      await artes.desfazer();
+      expect(nomes(artes.ler().artes)).toEqual(['VINHETA', 'GC', 'LETTERING']);
+      expect(servidor.pedidos.at(-1)).toEqual({ tipo: 'arte', arte: 'GC', acao: 'voltar' });
+      expect(artes.ler().desfazer).toBeNull();
+      expect(artes.ler().apagada).toBeNull();
+    });
+
+    it('a arte apagada sai de vista quando o prazo do desfazer passa', async () => {
+      vi.useFakeTimers();
+      const servidor = adaptadorEmMemoria({ artes: [arte('GC')] });
+      const artes = criarArtesDoCard(servidor, { prazoDaApagada: 1000 });
+      artes.receber(aberta([arte('GC')]));
+      await artes.apagar('GC');
+      expect(artes.ler().apagada?.nome).toBe('GC');
+      vi.advanceTimersByTime(1000);
+      expect(artes.ler().apagada).toBeNull();
+    });
+
+    it('renomear guarda o desfazer, que devolve o nome de antes; a arte só no card avisa na caixinha (#364)', async () => {
+      const servidor = adaptadorEmMemoria({ artes: [arte('GC')] });
+      const artes = criarArtesDoCard(servidor);
+      artes.receber(aberta([arte('GC')]));
+      servidor.soNoCard();
+      await artes.renomear('GC', 'GC NOVO');
+      expect(nomes(artes.ler().artes)).toEqual(['GC NOVO']);
+      expect(artes.ler().desfazer).toMatchObject({ tipo: 'renomeou', antes: 'GC', depois: 'GC NOVO', soNoCard: true });
+      await artes.desfazer();
+      expect(nomes(artes.ler().artes)).toEqual(['GC']);
+      expect(servidor.pedidos.at(-1)).toEqual({ tipo: 'renomear', antes: 'GC NOVO', depois: 'GC', desfazendo: true });
+      expect(artes.ler().desfazer).toBeNull();
+    });
+
+    it('apontar a dúvida tira a pergunta e dá o nome do texto; o desfazer devolve os dois (#347)', async () => {
+      const duvida = { texto: 'GC DO SHOW', antes: 'GC', opcoes: ['GC', 'LETTERING'] };
+      const servidor = adaptadorEmMemoria({ artes: [arte('GC'), arte('LETTERING')], emDuvida: [duvida] });
+      const artes = criarArtesDoCard(servidor);
+      artes.receber(aberta([arte('GC'), arte('LETTERING')], { artesEmDuvida: [duvida] }));
+      await artes.apontar(duvida, 'GC');
+      expect(nomes(artes.ler().artes)).toEqual(['GC DO SHOW', 'LETTERING']);
+      expect(artes.ler().emDuvida).toEqual([]);
+      expect(artes.ler().desfazer).toMatchObject({ tipo: 'apontou', arte: 'GC' });
+      await artes.desfazer();
+      expect(nomes(artes.ler().artes)).toEqual(['GC', 'LETTERING']);
+      expect(artes.ler().emDuvida).toEqual([duvida]);
+    });
+
+    it('a alteração marcada pronta guarda o desfazer, que a desmarca', async () => {
+      const servidor = adaptadorEmMemoria({ artes: [arte('ALTERAÇÃO: COR')] });
+      const artes = criarArtesDoCard(servidor);
+      artes.receber(aberta([arte('ALTERAÇÃO: COR')]));
+      await artes.marcarAlteracao('ALTERAÇÃO: COR');
+      expect(artes.ler().desfazer).toMatchObject({ tipo: 'alteracao', nome: 'ALTERAÇÃO: COR', feita: true });
+      await artes.desfazer();
+      expect(nomes(artes.ler().artes)).toEqual(['ALTERAÇÃO: COR']);
+      expect(servidor.pedidos.at(-1)).toEqual({ tipo: 'arte', arte: 'ALTERAÇÃO: COR', acao: 'desmarcar' });
+    });
+
+    it('a recusa do renomear tira o desfazer dele, não o de uma mudança feita depois', async () => {
+      const servidor = adaptadorEmMemoria({ artes: [arte('GC'), arte('VINHETA')] });
+      const artes = criarArtesDoCard(servidor);
+      artes.receber(aberta([arte('GC'), arte('VINHETA')]));
+      servidor.recusar('o Trello caiu.');
+      servidor.segurar();
+      const renomeando = artes.renomear('GC', 'GC NOVO');
+      const apagando = artes.apagar('VINHETA');
+      await servidor.soltar();
+      expect((await renomeando).aviso).toBe('Não mudou o texto da arte: o Trello caiu.');
+      await apagando;
+      expect(artes.ler().desfazer).toMatchObject({ tipo: 'apagou' });
+    });
+  });
+
+  it('a fila do card: o pedido de fora das artes e a releitura respeitam o último pedido', async () => {
+    const servidor = adaptadorEmMemoria({ artes: [arte('GC')] });
+    const artes = criarArtesDoCard(servidor);
+    artes.receber(aberta([arte('GC')]));
+    const vale = artes.leitura();
+    expect(vale()).toBe(true);
+    const deFora = artes.entrar();
+    expect(deFora.ultimo()).toBe(true);
+    servidor.segurar();
+    const marcando = artes.marcar('GC');
+    // um pedido das artes depois: o de fora não é mais o último, e a releitura de antes não vale
+    expect(deFora.ultimo()).toBe(false);
+    deFora.sair();
+    expect(vale()).toBe(false);
+    await servidor.soltar();
+    await marcando;
+    // a releitura que começa agora vale, e a do pedido das artes em curso não
+    const agora = artes.leitura();
+    expect(agora()).toBe(true);
+    servidor.segurar();
+    const outro = artes.marcar('GC');
+    expect(artes.leitura()()).toBe(false);
+    await servidor.soltar();
+    await outro;
+  });
+
+  it('a resposta que não é do último pedido não é entregue às telas, mas o card da tela é', async () => {
+    const servidor = adaptadorEmMemoria({ artes: [arte('GC'), arte('VINHETA')] });
+    const artes = criarArtesDoCard(servidor);
+    artes.receber(aberta([arte('GC'), arte('VINHETA')]));
+    const recebidas: (string[] | null)[] = [];
+    artes.aoResponder((r) => recebidas.push(r.aberta ? (r.aberta.artesDoCard ?? []).map((a) => a.nome) : null));
+    servidor.segurar();
+    const um = artes.marcar('GC');
+    const dois = artes.marcar('VINHETA');
+    await servidor.soltar(0);
+    await um;
+    await servidor.soltar();
+    await dois;
+    // o adaptador em memória não devolve o card da tela: só a resposta do último chega
+    expect(recebidas).toEqual([['GC', 'VINHETA']]);
+  });
+});
+
+describe('quem pode nas artes', () => {
+  it('mexer (marcar e renomear): quem atribui arte ou o designer do card', () => {
+    expect(quemPodeNasArtes({ podeAtribuir: true, voce: null, designers: ['Lia Moraes'] }).mexer).toBe(true);
+    expect(quemPodeNasArtes({ podeAtribuir: false, voce: 'lia moraes', designers: ['Lia Moraes'] }).mexer).toBe(true);
+    expect(quemPodeNasArtes({ podeAtribuir: false, voce: 'Caio Prates', designers: ['Lia Moraes'] }).mexer).toBe(false);
+  });
+
+  it('mudar (apagar, o fogo, incluir, apontar): quem atribui arte com a ligação de designer, ou o designer do card', () => {
+    // o administrador sem a ligação de designer mexe, mas não muda
+    expect(quemPodeNasArtes({ podeAtribuir: true, voce: null, designers: [] })).toEqual({ mexer: true, mudar: false });
+    expect(quemPodeNasArtes({ podeAtribuir: true, voce: 'Caio Prates', designers: [] })).toEqual({ mexer: true, mudar: true });
+    expect(quemPodeNasArtes({ podeAtribuir: false, voce: 'Lia Moraes', designers: ['Lia Moraes'] })).toEqual({ mexer: true, mudar: true });
+    expect(quemPodeNasArtes({ podeAtribuir: false, voce: null, designers: ['Lia Moraes'] })).toEqual({ mexer: false, mudar: false });
+  });
+});
+
+describe('uma instância por card', () => {
+  it('as telas que abrem o mesmo card dividem a mesma instância; a última que larga a leva embora', async () => {
+    const registro = registroDasArtes(() => adaptadorEmMemoria());
+    const largarCard = registro.usar('p1');
+    const largarHoje = registro.usar('p1');
+    const doCard = registro.de('p1');
+    expect(registro.de('p1')).toBe(doCard);
+    expect(registro.de('p2')).not.toBe(doCard);
+    doCard.receber(aberta([arte('GC')]));
+    expect(nomes(registro.de('p1').ler().artes)).toEqual(['GC']);
+    largarCard();
+    await Promise.resolve();
+    expect(registro.de('p1')).toBe(doCard);
+    // largar e pegar de novo na mesma hora (o modo estrito do React) fica com a mesma
+    largarHoje();
+    const deNovo = registro.usar('p1');
+    await Promise.resolve();
+    expect(registro.de('p1')).toBe(doCard);
+    deNovo();
+    await Promise.resolve();
+    expect(registro.de('p1')).not.toBe(doCard);
+  });
+});
