@@ -111,7 +111,7 @@ export interface BotaoPrincipal<T extends NaFila = NaFila> {
 }
 
 /** Do estado da revisão, o botão principal: o rótulo, a dica, o travado e a ação, juntos. */
-export function botaoPrincipal<T extends NaFila>(e: EstadoDaRevisao<T>): BotaoPrincipal<T> {
+export function decidirOBotao<T extends NaFila>(e: EstadoDaRevisao<T>): BotaoPrincipal<T> {
   const fila = filaDaRevisao(e.ordem, e.eu, e.presenca);
   const estado = e.envio?.estado;
   const podeMandar = (e.envioAoTrello || e.tour || estado === 'herdado') && !e.leitura && e.liberado;

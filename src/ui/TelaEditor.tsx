@@ -29,8 +29,8 @@ import {
 } from '../editor/extensoes';
 import { artesDoEnvio, artesForaDoCard, artesForaDoTextoDaRevisao, artesUnicas, chavesQueExistem, complexidadeDaArte, exportar, listaDeArtes, NOME_DA_COMPLEXIDADE, pendencias, pendenciasDetalhadas, quantasAProduzir, TEXTO_CONFIRMAR_DATA, type Complexidade, type Saida } from '../modelo/exportar';
 import { complexidadeDoCard as complexidadeDasArtes, decidirNaLista, type GestoNaLista } from '../modelo/artesDaRevisao';
-import { claqueteParaMostrar, ordemDaRevisao } from './fila';
-import { avisoDoEnvio, botaoPrincipal as decidirOBotao, filaDaRevisao } from '../modelo/botaoDaRevisao';
+import { claqueteParaMostrar, ordemDaRevisao, proximoParaRevisar } from './fila';
+import { avisoDoEnvio, decidirOBotao } from '../modelo/botaoDaRevisao';
 import { chaveDeArte } from '../modelo/diferencas';
 import {
   ETIQUETAS, juntarTipos, NOMES_COLUNAS, normalizarSubtipo, tiposDaArte, novoId, subtiposDeArte, type ArteDoAcervo, type Meta, type Pessoa, type Roteiro,
@@ -1077,7 +1077,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
       aberto o que era o próximo). Sem nenhum livre, volta para a fila, que comemora se tiver zerado. */
   const irAoProximo = async () => {
     const [agoraNaFila, agoraNosRoteiros] = await Promise.all([armazenamento.listar().catch(() => fila), quemNosRoteiros()]);
-    const r = filaDaRevisao(ordemDaRevisao(agoraNaFila, inicial.id), euNaFila, agoraNosRoteiros).proximo;
+    const r = proximoParaRevisar(agoraNaFila, euNaFila, agoraNosRoteiros);
     if (r) abrir(r.id);
     else voltar();
   };

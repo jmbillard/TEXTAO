@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { avisoDoEnvio, botaoPrincipal, filaDaRevisao, type EstadoDaRevisao, type NaFila } from '../src/modelo/botaoDaRevisao';
+import { avisoDoEnvio, decidirOBotao, filaDaRevisao, type EstadoDaRevisao, type NaFila } from '../src/modelo/botaoDaRevisao';
 
 const naFila = (id: string, claquete = '', revisadoPor?: string): NaFila => ({ id, meta: { claquete }, revisadoPor });
 /** A fila de revisão em ordem, com o roteiro atual no meio: ANTES, o atual e PROX. */
@@ -25,7 +25,7 @@ const revisao = (mais: Partial<EstadoDaRevisao> = {}): EstadoDaRevisao => ({
 
 describe('o botão principal da revisão', () => {
   it('o roteiro novo, com o Trello: Enviar, que cria o card', () => {
-    expect(botaoPrincipal(revisao())).toMatchObject({
+    expect(decidirOBotao(revisao())).toMatchObject({
       visivel: true,
       rotulo: 'Enviar',
       dica: 'Cria o card com as artes, os campos e o PDF · complexidade Média (Ctrl+Enter)',
@@ -36,7 +36,7 @@ describe('o botão principal da revisão', () => {
   });
 
   it('com o próximo na fila, o Enviar diz que abre ele depois', () => {
-    expect(botaoPrincipal(revisao({ ordem: FILA }))).toMatchObject({
+    expect(decidirOBotao(revisao({ ordem: FILA }))).toMatchObject({
       rotulo: 'Enviar',
       dica: 'Cria o card com as artes, os campos e o PDF · complexidade Média e abre ANTES (Ctrl+Enter)',
       travado: false,
@@ -45,7 +45,7 @@ describe('o botão principal da revisão', () => {
   });
 
   it('a V2: Atualizar, que põe as artes novas no card que já existe', () => {
-    expect(botaoPrincipal(revisao({ v2: true }))).toMatchObject({
+    expect(decidirOBotao(revisao({ v2: true }))).toMatchObject({
       visivel: true,
       rotulo: 'Atualizar',
       dica: 'Põe as artes novas no card que já existe · complexidade Média (Ctrl+Enter)',
@@ -56,7 +56,7 @@ describe('o botão principal da revisão', () => {
   });
 
   it('a versão que herdou a Produção: Atualizar, que leva as artes a ela', () => {
-    expect(botaoPrincipal(revisao({ envio: { estado: 'herdado' } }))).toMatchObject({
+    expect(decidirOBotao(revisao({ envio: { estado: 'herdado' } }))).toMatchObject({
       rotulo: 'Atualizar',
       dica: 'Leva as artes desta versão ao card que já existe · complexidade Média (Ctrl+Enter)',
       travado: false,
@@ -66,7 +66,7 @@ describe('o botão principal da revisão', () => {
   });
 
   it('mandando: "Mandando…", travado, e o clique não faz nada', () => {
-    expect(botaoPrincipal(revisao({ envio: { estado: 'enviando' } }))).toMatchObject({
+    expect(decidirOBotao(revisao({ envio: { estado: 'enviando' } }))).toMatchObject({
       visivel: true,
       rotulo: 'Mandando…',
       dica: 'Cria o card com as artes, os campos e o PDF · complexidade Média (Ctrl+Enter)',
@@ -77,7 +77,7 @@ describe('o botão principal da revisão', () => {
   });
 
   it('o envio deu erro: "Tentar de novo", com o erro na dica, e manda de novo', () => {
-    expect(botaoPrincipal(revisao({ envio: { estado: 'erro', erro: 'o servidor não respondeu' } }))).toMatchObject({
+    expect(decidirOBotao(revisao({ envio: { estado: 'erro', erro: 'o servidor não respondeu' } }))).toMatchObject({
       rotulo: 'Tentar de novo',
       dica: 'o servidor não respondeu',
       travado: false,
@@ -85,11 +85,11 @@ describe('o botão principal da revisão', () => {
       icone: 'quadro',
       erro: true,
     });
-    expect(botaoPrincipal(revisao({ envio: { estado: 'erro' } })).dica).toBeUndefined();
+    expect(decidirOBotao(revisao({ envio: { estado: 'erro' } })).dica).toBeUndefined();
   });
 
   it.each(['enviado', 'duplicado'] as const)('já %s, com o próximo: Próximo, que abre ele', (estado) => {
-    expect(botaoPrincipal(revisao({ envio: { estado }, ordem: FILA }))).toMatchObject({
+    expect(decidirOBotao(revisao({ envio: { estado }, ordem: FILA }))).toMatchObject({
       visivel: true,
       rotulo: 'Próximo',
       dica: 'ANTES (Ctrl+Enter)',
@@ -103,7 +103,7 @@ describe('o botão principal da revisão', () => {
   });
 
   it.each(['enviado', 'duplicado'] as const)('já %s, sem o próximo: o botão some e o atalho não faz nada', (estado) => {
-    expect(botaoPrincipal(revisao({ envio: { estado } }))).toMatchObject({
+    expect(decidirOBotao(revisao({ envio: { estado } }))).toMatchObject({
       visivel: false,
       rotulo: 'Próximo',
       dica: 'Próximo roteiro (Ctrl+Enter)',
@@ -116,14 +116,14 @@ describe('o botão principal da revisão', () => {
 
   it('o próximo sem claquete: a dica diz "o próximo" no Enviar e "Próximo roteiro" no Próximo', () => {
     const ordem = [naFila('atual'), naFila('semnome')];
-    expect(botaoPrincipal(revisao({ ordem })).dica).toBe('Cria o card com as artes, os campos e o PDF · complexidade Média e abre o próximo (Ctrl+Enter)');
-    expect(botaoPrincipal(revisao({ ordem, envio: { estado: 'enviado' } })).dica).toBe('Próximo roteiro (Ctrl+Enter)');
+    expect(decidirOBotao(revisao({ ordem })).dica).toBe('Cria o card com as artes, os campos e o PDF · complexidade Média e abre o próximo (Ctrl+Enter)');
+    expect(decidirOBotao(revisao({ ordem, envio: { estado: 'enviado' } })).dica).toBe('Próximo roteiro (Ctrl+Enter)');
   });
 });
 
 describe('a pergunta da produção', () => {
   it('aberta: travado até comparar, e o atalho abre a comparação', () => {
-    expect(botaoPrincipal(revisao({ naProducao: true, ordem: FILA }))).toMatchObject({
+    expect(decidirOBotao(revisao({ naProducao: true, ordem: FILA }))).toMatchObject({
       visivel: true,
       rotulo: 'Enviar',
       dica: 'Antes, compare com o que já está no Trello e decida',
@@ -135,11 +135,11 @@ describe('a pergunta da produção', () => {
   });
 
   it('a V2 com a pergunta: Atualizar, também travado até comparar', () => {
-    expect(botaoPrincipal(revisao({ naProducao: true, v2: true }))).toMatchObject({ rotulo: 'Atualizar', travado: true, acao: 'comparar', perguntaProducao: true });
+    expect(decidirOBotao(revisao({ naProducao: true, v2: true }))).toMatchObject({ rotulo: 'Atualizar', travado: true, acao: 'comparar', perguntaProducao: true });
   });
 
   it('já enviado, a pergunta não aparece: Próximo', () => {
-    expect(botaoPrincipal(revisao({ naProducao: true, envio: { estado: 'enviado' }, ordem: FILA }))).toMatchObject({
+    expect(decidirOBotao(revisao({ naProducao: true, envio: { estado: 'enviado' }, ordem: FILA }))).toMatchObject({
       rotulo: 'Próximo',
       travado: false,
       acao: 'proximo',
@@ -148,7 +148,7 @@ describe('a pergunta da produção', () => {
   });
 
   it('sem o envio ligado, não há o que perguntar', () => {
-    expect(botaoPrincipal(revisao({ naProducao: true, envioAoTrello: false, trelloConectado: false, ordem: FILA }))).toMatchObject({
+    expect(decidirOBotao(revisao({ naProducao: true, envioAoTrello: false, trelloConectado: false, ordem: FILA }))).toMatchObject({
       rotulo: 'Próximo',
       travado: false,
       acao: 'proximo',
@@ -161,7 +161,7 @@ describe('sem o Trello (ADR 0013: o PROMeiro primeiro, conectores opcionais)', (
   const semTrello = (mais: Partial<EstadoDaRevisao> = {}) => revisao({ envioAoTrello: false, trelloConectado: false, ...mais });
 
   it('o roteiro novo, com o próximo: o botão é o Próximo', () => {
-    expect(botaoPrincipal(semTrello({ ordem: FILA }))).toMatchObject({
+    expect(decidirOBotao(semTrello({ ordem: FILA }))).toMatchObject({
       visivel: true,
       rotulo: 'Próximo',
       dica: 'ANTES (Ctrl+Enter)',
@@ -174,11 +174,11 @@ describe('sem o Trello (ADR 0013: o PROMeiro primeiro, conectores opcionais)', (
   });
 
   it('o roteiro novo, sem o próximo: nada para mandar nem para abrir, e o botão some', () => {
-    expect(botaoPrincipal(semTrello())).toMatchObject({ visivel: false, rotulo: 'Próximo', travado: false, acao: 'nada', icone: 'seta' });
+    expect(decidirOBotao(semTrello())).toMatchObject({ visivel: false, rotulo: 'Próximo', travado: false, acao: 'nada', icone: 'seta' });
   });
 
   it('a versão que herdou a Produção: Atualizar, mesmo sem o Trello (#426)', () => {
-    expect(botaoPrincipal(semTrello({ envio: { estado: 'herdado' } }))).toMatchObject({
+    expect(decidirOBotao(semTrello({ envio: { estado: 'herdado' } }))).toMatchObject({
       visivel: true,
       rotulo: 'Atualizar',
       dica: 'Leva as artes desta versão ao card que já existe · complexidade Média (Ctrl+Enter)',
@@ -189,10 +189,10 @@ describe('sem o Trello (ADR 0013: o PROMeiro primeiro, conectores opcionais)', (
   });
 
   it('a barra do polegar só fala do Trello quando ele está configurado', () => {
-    expect(botaoPrincipal(revisao()).nomeDaBarra).toBe('Enviar ao Trello');
-    expect(botaoPrincipal(semTrello()).nomeDaBarra).toBe('Enviar');
+    expect(decidirOBotao(revisao()).nomeDaBarra).toBe('Enviar ao Trello');
+    expect(decidirOBotao(semTrello()).nomeDaBarra).toBe('Enviar');
     // configurado, mas sem a lista do envio: o nome continua o do Trello
-    expect(botaoPrincipal(revisao({ envioAoTrello: false })).nomeDaBarra).toBe('Enviar ao Trello');
+    expect(decidirOBotao(revisao({ envioAoTrello: false })).nomeDaBarra).toBe('Enviar ao Trello');
   });
 });
 
@@ -200,7 +200,7 @@ describe('o exemplo do tour', () => {
   const doTour = (mais: Partial<EstadoDaRevisao> = {}) => revisao({ tour: true, envioAoTrello: false, trelloConectado: false, ...mais });
 
   it('tem o Enviar mesmo sem o Trello, e quem decide o que ele faz é o tour', () => {
-    expect(botaoPrincipal(doTour())).toMatchObject({
+    expect(decidirOBotao(doTour())).toMatchObject({
       visivel: true,
       rotulo: 'Enviar',
       dica: 'Cria o card com as artes, os campos e o PDF · complexidade Média (Ctrl+Enter)',
@@ -211,22 +211,22 @@ describe('o exemplo do tour', () => {
   });
 
   it('mandando o exemplo: "Mandando…", travado', () => {
-    expect(botaoPrincipal(doTour({ envio: { estado: 'enviando' } }))).toMatchObject({ rotulo: 'Mandando…', travado: true, acao: 'nada' });
+    expect(decidirOBotao(doTour({ envio: { estado: 'enviando' } }))).toMatchObject({ rotulo: 'Mandando…', travado: true, acao: 'nada' });
   });
 
   it('o exemplo já enviado: Próximo, e o clique continua do tour', () => {
-    expect(botaoPrincipal(doTour({ envio: { estado: 'enviado' }, ordem: FILA }))).toMatchObject({ rotulo: 'Próximo', icone: 'seta', acao: 'tour' });
+    expect(decidirOBotao(doTour({ envio: { estado: 'enviado' }, ordem: FILA }))).toMatchObject({ rotulo: 'Próximo', icone: 'seta', acao: 'tour' });
   });
 });
 
 describe('a revisão que não pode mandar', () => {
   it('só leitura: Próximo, quando há próximo', () => {
-    expect(botaoPrincipal(revisao({ leitura: true, ordem: FILA }))).toMatchObject({ visivel: true, rotulo: 'Próximo', dica: 'ANTES (Ctrl+Enter)', travado: false, acao: 'proximo', icone: 'seta' });
+    expect(decidirOBotao(revisao({ leitura: true, ordem: FILA }))).toMatchObject({ visivel: true, rotulo: 'Próximo', dica: 'ANTES (Ctrl+Enter)', travado: false, acao: 'proximo', icone: 'seta' });
   });
 
   it('ainda não liberada: travada, e o clique não faz nada', () => {
-    expect(botaoPrincipal(revisao({ liberado: false, ordem: FILA }))).toMatchObject({ visivel: true, rotulo: 'Próximo', travado: true, acao: 'nada', icone: 'seta' });
-    expect(botaoPrincipal(revisao({ liberado: false, tour: true })).acao).toBe('nada');
+    expect(decidirOBotao(revisao({ liberado: false, ordem: FILA }))).toMatchObject({ visivel: true, rotulo: 'Próximo', travado: true, acao: 'nada', icone: 'seta' });
+    expect(decidirOBotao(revisao({ liberado: false, tour: true })).acao).toBe('nada');
   });
 });
 
@@ -260,8 +260,8 @@ describe('o próximo para revisar e as setas da fila (filaDaRevisao)', () => {
 
   it('o botão usa o mesmo próximo', () => {
     const ordem = [naFila('a', 'A', 'Ana'), naFila('atual'), naFila('b', 'B')];
-    expect(botaoPrincipal(revisao({ ordem, envio: { estado: 'enviado' } })).fila.proximo?.id).toBe('b');
-    expect(botaoPrincipal(revisao({ ordem, envio: { estado: 'enviado' } })).dica).toBe('B (Ctrl+Enter)');
+    expect(decidirOBotao(revisao({ ordem, envio: { estado: 'enviado' } })).fila.proximo?.id).toBe('b');
+    expect(decidirOBotao(revisao({ ordem, envio: { estado: 'enviado' } })).dica).toBe('B (Ctrl+Enter)');
   });
 });
 
