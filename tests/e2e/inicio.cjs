@@ -318,6 +318,52 @@ async function rodar() {
       await ctx.close();
     }
 
+    /* ---------- 3b. as Artes do card no Hoje (#481): a recusa volta atrás e o card aberto divide a lista ---------- */
+    {
+      const { ctx, p, erros } = await abrir(b, s);
+      const chip = (arte) => `.hoje-bloco[data-bloco="meus"] .pa-arte.chip[data-arte="${arte}"]`;
+      const marcada = (sel) => p.evaluate((x) => !!document.querySelector(x)?.classList.contains('marcada'), sel);
+      await p.locator(chip('AMANHÃ')).waitFor();
+      // a recusa: a arte volta a desmarcada, com o aviso pronto
+      await p.route('**/api/producoes/arte', (r) => r.fulfill({ status: 409, json: { erro: 'o Trello caiu.' } }));
+      await p.locator(`${chip('AMANHÃ')} .arte-linha`).click();
+      await p.locator('.prod-recusa', { hasText: 'Não marcou a arte: o Trello caiu.' }).waitFor();
+      assert.equal(await marcada(chip('AMANHÃ')), false, 'a recusa volta a arte ao que era');
+      await p.unroute('**/api/producoes/arte');
+      ok('a recusa do marcar pelo Hoje volta a arte ao que era, com o aviso "Não marcou a arte: …"');
+      // o que se marca no Hoje está no card aberto; o que se marca no card aberto aparece no Hoje, atrás dele, na hora
+      await p.locator(`${chip('AMANHÃ')} .arte-linha`).click();
+      await p.waitForFunction((x) => document.querySelector(x)?.classList.contains('marcada'), chip('AMANHÃ'));
+      await p.locator('.hoje-bloco[data-bloco="meus"] .prod-card').first().locator('.prod-atracao').click();
+      const dialogo = p.locator('[role="dialog"]');
+      await dialogo.locator('li.pa-arte.marcada[data-arte="AMANHÃ"]').waitFor();
+      await capturar(p, 'hoje-481-card-aberto-designer-computador-claro', false);
+      if (CAPTURAS) {
+        const cel = await abrir(b, s, { celular: true });
+        await cel.p.locator(chip('AMANHÃ')).first().waitFor();
+        await cel.p.locator('.hoje-bloco[data-bloco="meus"] .prod-card').first().locator('.prod-atracao').click();
+        await cel.p.locator('[role="dialog"] li.pa-arte.marcada[data-arte="AMANHÃ"]').waitFor();
+        await capturar(cel.p, 'hoje-481-card-aberto-designer-celular-claro', false);
+        await cel.ctx.close();
+      }
+      await dialogo.locator('li.pa-arte[data-arte="DOMINGO"] [aria-pressed]').first().click();
+      await p.waitForFunction((x) => document.querySelector(x)?.classList.contains('marcada'), chip('DOMINGO'));
+      ok('o card aberto do Hoje divide as artes com o item: o marcado de um aparece no outro');
+      await p.keyboard.press('Escape');
+      await dialogo.waitFor({ state: 'detached' });
+      // volta como estava, para as partes de baixo
+      for (const arte of ['AMANHÃ', 'DOMINGO']) {
+        await p.locator(`${chip(arte)} .arte-linha`).click();
+        await p.waitForFunction((x) => !document.querySelector(x)?.classList.contains('marcada'), chip(arte));
+      }
+      await p.waitForTimeout(600);
+      await p.reload();
+      await p.locator(chip('DOMINGO')).waitFor();
+      assert.equal(await marcada(chip('AMANHÃ')) || (await marcada(chip('DOMINGO'))), false, 'desmarcadas no servidor');
+      assert.deepEqual(erros, []);
+      await ctx.close();
+    }
+
     /* ---------- 4. o Entregue, sem aviso de arte faltando (#382), e o desfazer ---------- */
     {
       const { ctx, p, erros } = await abrir(b, s);

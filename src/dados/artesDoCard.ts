@@ -3,7 +3,7 @@ import { comOPrefixo } from '../modelo/alteracoes';
 import { podeMexerNaArte } from '../modelo/papeis';
 
 /* As Artes do card (#479, a spec #478): o núcleo da Mudança de arte no navegador, sem React. As telas que mostram as
-   artes de um card (o card aberto; depois a lateral da revisão e o Hoje) só pedem e desenham: o núcleo muda a lista na
+   artes de um card (o card aberto, a lateral da revisão e o Hoje) só pedem e desenham: o núcleo muda a lista na
    hora, põe o pedido na fila do card (o último pedido vence, #289), aceita a Produção que o servidor devolve quando é a
    do último pedido, volta a lista ao que era na recusa (com o aviso pronto, num formato só), guarda o desfazer da última
    mudança desfazível e responde quem pode mexer e quem pode mudar.
@@ -460,6 +460,20 @@ export function registroDasArtes(fabrica: (producao: string) => AdaptadorDasArte
         v.usos -= 1;
         // depois da vez: a tela que larga e pega de novo na mesma hora (o modo estrito do React) fica com a mesma
         queueMicrotask(() => v.usos <= 0 && vivas.get(producao) === v && vivas.delete(producao));
+      };
+    },
+    /**
+     * Uma releitura de vários cards começa (o Hoje, #481): devolve o "chegou", que passa a Produção lida de um card à
+     * instância dele, só quando a leitura ainda vale para ela (nenhum pedido no card desde o começo, nem a caminho).
+     * O card sem instância viva fica sem (nada nasce para cada card da leitura), e a instância que nasceu depois de a
+     * releitura começar fica com o que a tela dela leu.
+     */
+    releitura(): (producao: string, lida: Pick<ProducaoAberta, 'artesDoCard' | 'artesEmDuvida'>) => void {
+      const vales = new Map([...vivas].map(([id, v]) => [id, { artes: v.artes, vale: v.artes.leitura() }]));
+      return (producao, lida) => {
+        const v = vivas.get(producao);
+        const antes = vales.get(producao);
+        if (v && antes?.artes === v.artes && antes.vale()) v.artes.receber(lida);
       };
     },
   };

@@ -246,6 +246,13 @@ async function rodar() {
       assert.ok(!(await itensDoMenuDoCard(card)).some((i) => /Trello/.test(i.nome)), 'o editor não vê o Trello');
       await coerente(p, 'o card aberto do editor');
       await capturar(p, 'hoje-editor-card-aberto-computador-claro');
+      if (CAPTURAS) {
+        const cel = await abrir(b, s, TEO, { celular: true });
+        await item(cel.p, 'pauta', 'Show').locator('.prod-claquete').click();
+        await cel.p.getByRole('dialog').locator('.cu-corpo-do-card').waitFor();
+        await capturar(cel.p, 'hoje-editor-card-aberto-celular-claro');
+        await cel.ctx.close();
+      }
       await p.keyboard.press('Escape');
       await p.locator('.card-aberto-camada').waitFor({ state: 'detached' });
       ok('o clique no item abre o card aberto universal, com o "Entregar" da edição');

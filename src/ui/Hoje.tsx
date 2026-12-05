@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useApagadas, useRelerQuandoMudar } from './apagarDoCard';
-import { armazenamento, temConector, lerAvisosDoHoje, lerHoje, lerProducaoAberta, marcarCardAberto, meuEmail, mudarArteDaProducao, mudarDesignerDaProducao, permissoesDeQuemUsa, tirarAvisoDoHoje, type ArteDoCard, type ExtrasDoCardNoHoje, type LeituraDoHoje, type PautaDoEditorNoHoje, type ProducaoAberta as ProducaoLida } from '../dados/armazenamento';
+import { armazenamento, temConector, lerAvisosDoHoje, lerHoje, lerProducaoAberta, marcarCardAberto, meuEmail, mudarDesignerDaProducao, permissoesDeQuemUsa, tirarAvisoDoHoje, type ArteDoCard, type ExtrasDoCardNoHoje, type LeituraDoHoje, type PautaDoEditorNoHoje, type ProducaoAberta as ProducaoLida } from '../dados/armazenamento';
 import { ouvirComentarios } from '../dados/comentarios';
 import { pedirConversa } from '../dados/conversaDoCard';
 import { alternarBlocoRecolhido, blocoRecolhido, blocosDoHoje, chaveDosBlocosRecolhidos, comOCardNoHoje, lerBlocosRecolhidos, type BlocosRecolhidos, type DestinoDoPrecisa, type ItemQuePrecisa, comPrazoHoje, foraHoje, quandoChegou, quandoDoRoteiro, type AtrasadaNaEdicao, type AtrasadaNoPanorama, type AusenciaMarcada, type OndeMora, type PautaDeAmanha, type CardsDoHoje, type DiaDaPessoa, type IdDoBloco, type PessoaDaEquipe, type RoteiroNoHoje } from '../modelo/hoje';
@@ -21,6 +21,9 @@ import { BotoesDaEtapa, CardDaTela, VoceNasProducoes, lidaParaAbrir, useEtapaDoC
 import { PrazoNaTela, useDefinirPrazo } from './PrazoDaProducao';
 import { ProducaoAberta } from './ProducaoAberta';
 import { ArteDaProducao } from './ArteDaProducao';
+import { useArtesDoCard } from './artesDoCard';
+import { artesDosCards } from '../dados/artesDoCardNoServidor';
+import type { ArtesDoCard } from '../dados/artesDoCard';
 import { BotaoDeCopiar, SISTEMA_DE_QUEM_VE } from './CaminhosDaArte';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { CaixinhaDoDesfazer, type Desfazivel } from './desfazer';
@@ -259,6 +262,20 @@ function ArtesNoItem({ artes, marcar }: { artes: ArteDoCard[]; marcar?: (a: Arte
       </Vagas>
     </ol>
   );
+}
+
+/**
+ * As artes do item dos Meus cards nas Artes do card (#481): a instância do card, a mesma do card aberto. O marcar muda a
+ * lista na hora, o último pedido vence (#289) e a recusa volta a lista ao que era, com o aviso pronto. Cada item usa a
+ * instância do card dele enquanto está na tela; as releituras do Hoje chegam a ela pelo `artesDosCards.releitura()`.
+ */
+function ArtesDoCardNoHoje({ c, lida, voce, marca, avisar, aoResponder }: { c: CardDaProducao; lida: ExtrasDoCardNoHoje | undefined; voce: string | null; /** marca e desmarca (só a designer) */ marca: boolean; avisar: (aviso: string) => void; aoResponder: Parameters<ArtesDoCard['aoResponder']>[0] }) {
+  const artes = useArtesDoCard(c.id, { lida: lida ?? null, card: c, voce, avisar, aoResponder });
+  // a lista que o Hoje leu, até a instância ter uma (a do card aberto, se ele leu antes, vale)
+  useEffect(() => {
+    if (lida?.artesDoCard && !artesDosCards.de(c.id).ler().artes) artes.receber(lida);
+  }, [c.id, lida, artes]);
+  return <ArtesNoItem artes={artes.artes as ArteDoCard[]} marcar={marca ? (a) => void artes.marcar(a.nome) : undefined} />;
 }
 
 /** O copiar da saída da arte do card no item (#269: os Meus cards do Designer; #272: a arte pronta do Editor, que pega
@@ -676,6 +693,8 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
     let vivo = true;
     const ler = (primeira: boolean) => {
       const vez = mudancasNaHora.current.comecarLeitura();
+      // #481: as artes lidas chegam às Artes do card dos itens na tela, se nenhum pedido no card começou depois
+      const chegou = artesDosCards.releitura();
       return lerHoje().then(
         (d) => {
           if (!vivo) return;
@@ -684,6 +703,7 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
           setLido(d);
           setCards({ meus: d.meus, chegou: d.chegou });
           setExtras(d.extras);
+          for (const [id, x] of Object.entries(d.extras)) if (x.artesDoCard) chegou(id, x);
           setPauta(d.pauta ?? null);
           setMudou(new Set(d.mudou ?? []));
           setErro('');
@@ -736,23 +756,12 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
   // no Hoje, o card seu só se entrega (a volta para a Entrada fica nas Produções e no card aberto)
   const acoes = (c: CardDaProducao, noCardAberto = false) => (designer ? etapa.acoes(c, { para: noCardAberto ? undefined : (e) => e.filter((x) => x !== 'entrada') }) : null);
 
-  /** Marcar e desmarcar a arte, como no card aberto: na hora, e com a resposta, o que o servidor diz. */
-  const marcar = (c: CardDaProducao, a: ArteDoCard) => {
-    const antes = extras[c.id]?.artesDoCard ?? [];
-    const comAs = (artes: ArteDoCard[]) => setExtras((x) => ({ ...x, [c.id]: { ...x[c.id], artesDoCard: artes } }));
-    setRecusaDaArte('');
-    comAs(antes.map((x) => (x.nome === a.nome ? { ...x, feita: !a.feita } : x)));
-    mudarArteDaProducao(c.id, a.nome, a.feita ? 'desmarcar' : 'marcar').then(
-      (r) => {
-        if (r.aberta?.artesDoCard) comAs(r.aberta.artesDoCard);
-        if (r.producao) aplicar(r.producao);
-        if (r.aviso) setRecusaDaArte(r.aviso);
-      },
-      (e) => {
-        comAs(antes);
-        setRecusaDaArte(`Não ${a.feita ? 'desmarcou' : 'marcou'} a arte: ${e instanceof Error ? e.message : 'o servidor não respondeu.'}`);
-      },
-    );
+  /** A resposta do último pedido das artes de um card (#481): as artes ficam nos extras (o item que volta à tela) e o
+      card, no bloco certo. */
+  const respostaDasArtes = (id: string): Parameters<ArtesDoCard['aoResponder']>[0] => (r) => {
+    const artes = r.aberta?.artesDoCard;
+    if (artes) setExtras((x) => ({ ...x, [id]: { ...x[id], artesDoCard: artes } }));
+    if (r.producao) aplicar(r.producao);
   };
 
   /** Abrir o card limpa a marca "mudou" na hora (#271); o card aberto guarda no servidor que a pessoa o viu. */
@@ -971,7 +980,7 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
       abrir={(el) => abrir(c, el)}
       forma={
         seu
-          ? { forma: 'item', sugerirPrazo: true, mudou: mudou.has(c.id) && aberta?.card.id !== c.id, designerDoGrupo: designer ?? undefined, artes: <ArtesNoItem artes={extras[c.id]?.artesDoCard ?? []} marcar={designer ? (a) => marcar(c, a) : undefined} />, antesDosBotoes: lido && <CopiarASaida c={c} extras={extras[c.id]} raizes={lido.raizes} /> }
+          ? { forma: 'item', sugerirPrazo: true, mudou: mudou.has(c.id) && aberta?.card.id !== c.id, designerDoGrupo: designer ?? undefined, artes: <ArtesDoCardNoHoje c={c} lida={extras[c.id]} voce={designer} marca={!!designer} avisar={setRecusaDaArte} aoResponder={respostaDasArtes(c.id)} />, antesDosBotoes: lido && <CopiarASaida c={c} extras={extras[c.id]} raizes={lido.raizes} /> }
           : {
               forma: 'item',
               mudou: mudou.has(c.id) && aberta?.card.id !== c.id,

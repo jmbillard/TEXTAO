@@ -306,3 +306,53 @@ describe('uma instância por card', () => {
     expect(registro.de('p1')).not.toBe(doCard);
   });
 });
+
+describe('as Artes do card no Hoje (#481)', () => {
+  it('o que se marca pelo Hoje aparece no card aberto: as duas telas usam a mesma instância', async () => {
+    const registro = registroDasArtes(() => adaptadorEmMemoria({ artes: [arte('HOJE'), arte('AMANHÃ')] }));
+    const largarHoje = registro.usar('p1');
+    registro.de('p1').receber(aberta([arte('HOJE'), arte('AMANHÃ')]));
+    const largarCard = registro.usar('p1');
+    await registro.de('p1').marcar('HOJE');
+    expect(nomes(registro.de('p1').ler().artes)).toEqual(['HOJE ✓', 'AMANHÃ']);
+    largarHoje();
+    largarCard();
+  });
+
+  it('a releitura do Hoje que começou antes de um pedido no card não desfaz a marca; a que começa depois vale', async () => {
+    const servidor = adaptadorEmMemoria({ artes: [arte('HOJE'), arte('AMANHÃ')] });
+    const registro = registroDasArtes(() => servidor);
+    const largar = registro.usar('p1');
+    const artes = registro.de('p1');
+    artes.receber(aberta([arte('HOJE'), arte('AMANHÃ')]));
+    const chegou = registro.releitura();
+    servidor.segurar();
+    const indo = artes.marcar('HOJE');
+    // a leitura velha (sem a marca) chega com o pedido a caminho, e de novo depois da resposta: não vale
+    chegou('p1', aberta([arte('HOJE'), arte('AMANHÃ')]));
+    expect(nomes(artes.ler().artes)).toEqual(['HOJE ✓', 'AMANHÃ']);
+    await servidor.soltar();
+    await indo;
+    chegou('p1', aberta([arte('HOJE'), arte('AMANHÃ')]));
+    expect(nomes(artes.ler().artes)).toEqual(['HOJE ✓', 'AMANHÃ']);
+    // a releitura que começa depois traz o que outra pessoa mudou
+    registro.releitura()('p1', aberta([arte('HOJE', true), arte('AMANHÃ', true)]));
+    expect(nomes(artes.ler().artes)).toEqual(['HOJE ✓', 'AMANHÃ ✓']);
+    largar();
+  });
+
+  it('a releitura do Hoje não faz nascer instância para os cards que só passaram pela tela', async () => {
+    let nasceram = 0;
+    const registro = registroDasArtes(() => (nasceram++, adaptadorEmMemoria()));
+    const chegou = registro.releitura();
+    chegou('p1', aberta([arte('HOJE')]));
+    chegou('p2', aberta([arte('VINHETA')]));
+    expect(nasceram).toBe(0);
+    // o card que uma tela passou a usar depois de a releitura começar fica com o que a tela leu
+    const largar = registro.usar('p3');
+    registro.de('p3').receber(aberta([arte('GC', true)]));
+    chegou('p3', aberta([arte('GC')]));
+    expect(nomes(registro.de('p3').ler().artes)).toEqual(['GC ✓']);
+    largar();
+  });
+});

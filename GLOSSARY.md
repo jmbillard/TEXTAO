@@ -1742,9 +1742,9 @@ estável desde o primeiro envio (#387). A versão nova subida por
 arquivo (pela Fila, sem escrito) recebe os nomes corrigidos no Trello ou na lista do card que ainda não tinha, com a
 marca "mudou" para a revisão conferir (#367, #369).
 
-**Artes do card** (#478, #479):
+**Artes do card** (#478, #479, #480, #481):
 A lista das artes de um card como o navegador a vê e muda: as artes do pedido, as alterações e as perguntas "qual arte
-é esta?". Toda tela que mostra as artes de um card (o card aberto; depois a lateral da revisão e o Hoje) usa as mesmas
+é esta?". Toda tela que mostra as artes de um card (o card aberto, a lateral da revisão e os Meus cards do Hoje) usa as mesmas
 Artes do card, uma só por card, dividida entre as telas abertas. Elas cuidam da **Mudança de arte** do lado de quem usa:
 marcar e desmarcar, apagar e devolver, renomear, apontar a dúvida, incluir a arte e a alteração, e o fogo (o designer e
 o prazo não entram). A lista muda na hora e o pedido vai ao servidor numa fila: **o último pedido vence** (#289), e a
