@@ -182,21 +182,23 @@ async function aPrioridadeAMao(navegador, url, db, naPrioridade) {
     const diaDaFesta = (await p.locator(`.secao-trello [data-card="${ID}"], .secao-trello [data-mini="${ID}"]`).first().evaluate((e) => e.closest('[data-dia]')?.dataset.dia ?? null).catch(() => null)) ?? new Date(agora + 3 * DIA).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
     const cabDaFesta = p.locator(`.secao-trello .sanfona-celula[data-dia="${diaDaFesta}"], .secao-trello .sanfona-dia[data-dia="${diaDaFesta}"]:not(.aberto) > .sanfona-cab`).first();
     if (await cabDaFesta.count()) await cabDaFesta.click();
-    const doCard = p.locator(`.card-semana[data-card="${ID}"] .card-semana-claquete .grifo-prioridade`);
+    const doCard = p.locator(`.card-semana-producao[data-card="${ID}"] .prod-claquete .grifo-prioridade`); // #455 (c8bdf9f): o card com Produção é o compacto das Produções
     await doCard.waitFor({ timeout: 30000 });
-    assert.equal(await doCard.getAttribute('data-prioridade'), 'sem', 'Fila: a Festa começa sem prioridade (fora da lista do e-mail)');
+    // #455 (c8bdf9f): a prioridade do card com Produção vem da Produção (a Festa é ALTA na produção da arte): começa com o grifo
+    assert.equal(await doCard.getAttribute('data-prioridade'), 'com', 'Fila: a Festa começa com prioridade (a da Produção)');
     await doCard.click({ button: 'right' });
     const menu = menuDaPrioridade(p);
     await menu.waitFor();
-    assert.equal(await menu.getByRole('menuitem', { name: /apelido/ }).count(), 1, 'Fila: o apelido no mesmo menu');
+    // #455: o card com Produção é o das Produções, com o menu delas (só a prioridade); o apelido se dá no título do card aberto
+    assert.equal(await menu.getByRole('menuitem', { name: /apelido/ }).count(), 0, 'Fila: o menu do card com Produção é o das Produções, sem o apelido');
     await capturarAJanela(p, 'prioridade-fila-menu');
-    await menu.getByRole('menuitemradio', { name: 'Com prioridade' }).click();
-    await doCard.locator('.marca-texto').waitFor();
-    // o andamento (o que a Fila relê e conta no "N prioridades") já diz que a Festa tem prioridade
+    await menu.getByRole('menuitemradio', { name: 'Sem prioridade' }).click();
+    await doCard.and(p.locator('[data-prioridade="sem"]')).waitFor();
+    // o andamento (o que a Fila relê e conta no "N prioridades") já diz que a Festa ficou sem prioridade
     const andamento = await p.evaluate(async () => (await fetch('/api/andamento')).json());
-    assert.equal(andamento[ID]?.prioridade, true, 'Fila: o andamento traz o ajuste à mão');
+    assert.ok(!andamento[ID]?.prioridade, 'Fila: o andamento traz o ajuste à mão (sem o campo, a prioridade saiu)');
     assert.equal(await p.locator('.card-semana .prio-nota, .ficha .prio-nota, .cu-prioridade').count(), 0, 'Fila: nenhum texto de prioridade no card');
-    await capturar(p, 'prioridade-fila-com');
+    await capturar(p, 'prioridade-fila-sem');
     assert.deepEqual(erros, [], 'a Fila: erros na página');
     await ctx.close();
   }
@@ -205,15 +207,16 @@ async function aPrioridadeAMao(navegador, url, db, naPrioridade) {
   {
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 } }, `#/r/${ID}`);
     const titulo = p.locator('.topo .trilha .grifo-prioridade');
-    await titulo.locator('.marca-texto').waitFor({ timeout: 30000 });
+    await titulo.and(p.locator('[data-prioridade="sem"]')).waitFor({ timeout: 30000 });
     assert.equal(await p.locator('.prio-nota').count(), 0, 'revisão: sem a palavra na claquete preta');
-    await capturar(p, 'prioridade-revisao-com');
-    await titulo.click({ button: 'right' });
-    await menuDaPrioridade(p).getByRole('menuitemradio', { name: 'Sem prioridade' }).click();
-    await titulo.and(p.locator('[data-prioridade="sem"]')).waitFor();
-    await p.locator('.desfazer', { hasText: 'Sem prioridade' }).waitFor();
-    assert.equal(await p.locator('.cu-titulo-campo').count(), 0, 'revisão: o clique direito não abre o apelido');
     await capturar(p, 'prioridade-revisao-sem');
+    await titulo.click({ button: 'right' });
+    await menuDaPrioridade(p).getByRole('menuitemradio', { name: 'Com prioridade' }).click();
+    await titulo.and(p.locator('[data-prioridade="com"]')).waitFor();
+    await titulo.locator('.marca-texto').waitFor();
+    await p.locator('.desfazer', { hasText: 'Com prioridade' }).waitFor();
+    assert.equal(await p.locator('.cu-titulo-campo').count(), 0, 'revisão: o clique direito não abre o apelido');
+    await capturar(p, 'prioridade-revisao-com');
     assert.deepEqual(erros, [], 'a revisão: erros na página');
     await ctx.close();
   }
