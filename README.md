@@ -826,3 +826,7 @@ quando ela muda. Conferida a lista, rode o mesmo comando com `--aplicar` para gr
 enviados ao Trello, os sem data na claquete, os com a data mudada depois da importação e os com a data tirada do
 texto do roteiro. A fila é avisada pelo Redis; sem ele, as datas novas aparecem ao recarregar. Rode com os roteiros
 listados fechados no editor: quem estiver com um aberto pode gravar a data antiga de volta.
+
+## Licença
+
+O PROMeiro é licenciado sob a PolyForm Noncommercial 1.0.0: uso pessoal, de estudo ou de hobby e de entidades sem fins lucrativos é grátis; uso comercial precisa de licença paga à parte. Veja [LICENSE.md](LICENSE.md) e [COMMERCIAL.md](COMMERCIAL.md).
