@@ -51,10 +51,25 @@ export function CaixinhaDoDesfazer({ caixinha, className = '', onde }: { caixinh
     return () => clearTimeout(t);
   }, [id, ocupado, prazo]);
   const mostrada = ultima.current;
+  // #489: o aviso solto do App (a dica) sobe acima da caixinha enquanto ela está na tela: a altura vai na variável
+  // `--desfazer-alto` da página (`.avisos` no estilos.css), medida com a caixinha, que no celular pode quebrar a frase
+  const [caixa, setCaixa] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!caixa || onde !== undefined) return;
+    const raiz = document.documentElement;
+    const medir = () => raiz.style.setProperty('--desfazer-alto', `${caixa.offsetHeight}px`);
+    medir();
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(medir);
+    ro?.observe(caixa);
+    return () => {
+      ro?.disconnect();
+      raiz.style.removeProperty('--desfazer-alto');
+    };
+  }, [caixa, onde]);
   if (!mostrada || typeof document === 'undefined' || onde === null) return null;
   const { c } = mostrada;
   return createPortal(
-    <div key={c.id} className={`desfazer${saindo ? ' saindo' : ''} ${mostrada.className}`.trim()} role="status" inert={saindo || undefined}>
+    <div key={c.id} ref={setCaixa} className={`desfazer${saindo ? ' saindo' : ''} ${mostrada.className}`.trim()} role="status" inert={saindo || undefined}>
       <span className="desfazer-texto">{c.texto}</span>
       <button type="button" className="botao-texto desfazer-botao" disabled={c.ocupado} onClick={c.desfazer}>
         {c.ocupado ? 'Desfazendo…' : 'Desfazer'}

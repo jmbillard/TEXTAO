@@ -151,6 +151,11 @@ async function naRevisao(navegador, s, { tema, celular }) {
     const caixinha = p.locator('.desfazer', { hasText: 'Versão 1 restaurada' });
     await caixinha.waitFor({ timeout: 5000 });
     await capturar(p, `03-restaurada-${nome}`);
+    // #489: a dica do cadeado (o aviso solto) e a caixinha do desfazer nunca se sobrepõem: a dica empilha acima
+    const dica = p.locator('.avisos .aviso');
+    assert.equal(await dica.count(), 1, `${onde}: a dica do cadeado ainda está na tela`);
+    const [bd, bc] = [await dica.boundingBox(), await caixinha.boundingBox()];
+    assert.ok(bd && bc && bd.y + bd.height <= bc.y, `${onde}: a dica fica acima da caixinha do desfazer, sem sobrepor`);
     await caixinha.locator('.desfazer-botao').click();
     await p.waitForFunction(() => /A FALA NOVA DEPOIS DA EXPORTAÇÃO/.test(document.querySelector('.corpo .texto')?.textContent ?? ''), null, { timeout: 8000 });
     // a restauração e o desfazer são marcos: entram na linha do tempo

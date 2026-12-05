@@ -268,6 +268,10 @@ a.card-existente:is(:hover, :focus-visible) b { text-decoration-line: underline;
   max-width: 560px; box-sizing: border-box; background: var(--tinta); color: var(--papel); padding: 10px 18px; border-radius: 12px;
   font: 500 13.5px/1.35 var(--sans); box-shadow: var(--sombra-menu); animation: surgir 0.25s var(--suave);
 }
+/* #489: com a caixinha do desfazer na tela, o aviso solto sobe e empilha acima dela, sem cobrir (a altura vem da
+   caixinha, em `--desfazer-alto`); sem a caixinha, desce de volta */
+html[style*="--desfazer-alto"] .avisos { bottom: calc(max(24px, env(safe-area-inset-bottom, 0px)) + var(--desfazer-alto) + 10px); }
+@media (max-width: 600px) { html[style*="--desfazer-alto"] .avisos { bottom: calc(max(16px, env(safe-area-inset-bottom, 0px)) + var(--desfazer-alto) + 10px); } }
 @keyframes subir { from { opacity: 0; transform: translateY(10px); } }
 .soltar {
   position: fixed; inset: 0; z-index: 70; background: color-mix(in srgb, var(--mesa) 86%, transparent);
