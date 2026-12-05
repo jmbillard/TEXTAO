@@ -4,7 +4,7 @@
 // falso (a Marina é redatora; o Davi, designer, não tem cadastro) e a lista de atrações com a "Brasa na Panela" (key
 // BRASA). Nomes, e-mails e claquetes fictícios.
 //
-// A Marina (computador, claro) escreve o roteiro com um erro de grafia na arte ("CHURASQUEIROS") e envia. O Davi
+// A Marina (computador, claro) escreve o roteiro com um erro de grafia na arte ("CHURASQUEIROS") e manda para aprovar; a Lia aprova (#426). O Davi
 // (computador, escuro) abre a cópia na fila, destrava o cadeado e corrige: a cópia guarda a correção (a arte não espera)
 // e ele fica sabendo que ela vai como sugestão. A Marina vê a bolinha em "Roteiros" e na ficha; abre o roteiro e acha a
 // sugestão na folha (o trecho riscado e o sugerido inserido, o balão com o Davi, a hora e a bolinha). Ela mexe no texto
@@ -19,7 +19,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync, readdirSync, renameSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { checksVerdes } = require('./coerencia.cjs');
+const { checksVerdes, escolherNoBalao } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium, devices;
@@ -32,10 +32,22 @@ try {
 
 const MARINA = 'marina.teles@exemplo.com';
 const DAVI = 'davi.rocha@exemplo.com';
+const LIA = 'lia.moraes@exemplo.com';
 const CAPTURAS = process.env.CAPTURAS || '';
 const VOCAB = { programas: [{ nome: 'Brasa na Panela', chaves: ['BRASA'] }], redatores: ['Marina Teles'], editores: ['Caio Brandão'], pauta: [] };
 const ANO = new Date().getMonth() === 11 ? new Date().getFullYear() + 1 : new Date().getFullYear();
-const DIA = '18/12';
+// a data da exibição a poucos dias de hoje (#340), como o e2e do enviar: a fixa vencia com o calendário
+const dd = (d) => `${d.getDate()}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const EXIBE = new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate() + 3);
+const DIA = dd(EXIBE);
+const DIA_ISO = iso(EXIBE);
+
+/** A aprovação do roteiro (#425, #426: o Enviar virou parte dela, 35b21fd): a Marina manda e a Lia (administradora)
+    aprova, com a claquete que o navegador dela proporia; o aprovado vai sozinho para a fila. */
+let API = '';
+const CONFERIDA = () => ({ claquete: `BRASA ${DIA} (A)`, programa: 'Brasa na Panela', dataExibicao: DIA_ISO });
+const pedirAprovacao = (id, email, acao, liberada) => fetch(`${API}/roteiros-escritos/${id}/aprovacao`, { method: 'POST', headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': email }, body: JSON.stringify({ acao, ...(acao === 'aprovar' ? { conferida: CONFERIDA() } : {}), ...(typeof liberada === 'boolean' ? { liberada } : {}) }) });
 
 const ENV_CADASTROS = {
   TEABLE_URL: 'http://teable-falso',
@@ -125,14 +137,13 @@ async function aMarinaEscreveEEnvia(navegador, url) {
   await p.keyboard.press('Enter');
   await p.keyboard.type('AMANHÃ, 22H.', { delay: 6 });
   await p.fill('.folha-escrita-titulo', `Brasa na Panela ${DIA}, a final`);
+  // #433: a praça na folha, obrigatória para mandar para aprovar
+  await escolherNoBalao(p.locator('.folha-escrita-praca'), 'RJ');
   await salvou(p);
-  await p.click('.texto-escrita');
-  await p.keyboard.press('ControlOrMeta+Enter');
-  await p.waitForSelector('.card-aberto .enviar');
-  assert.equal(await p.locator('.enviar-sugestoes').count(), 0, 'nenhuma sugestão esperando');
-  await p.fill('.enviar-motivo input', 'a primeira versão');
-  await p.click('.enviar-pe .botao.primario');
-  await p.waitForSelector('.card-aberto', { state: 'detached' });
+  assert.equal((await pedirAprovacao(id, MARINA, 'mandar')).status, 200, 'mandou para aprovação');
+  const aprovou = await pedirAprovacao(id, LIA, 'aprovar');
+  assert.equal(aprovou.status, 200, 'aprovou');
+  assert.ok((await aprovou.json()).fila, 'aprovado, o roteiro foi para a fila');
   await p.waitForSelector('.andamento-da-arte');
   // de volta à lista de "Roteiros"
   await p.click('.escrita-voltar');
@@ -143,7 +154,7 @@ async function aMarinaEscreveEEnvia(navegador, url) {
 
 /** O Davi abre a cópia na fila (a primeira ficha) e espera o texto chegar da sala. */
 async function oDaviAbreARevisao(navegador, url) {
-  const davi = await entrar(navegador, url, '#/', DAVI, { viewport: { width: 1440, height: 900 }, colorScheme: 'dark' });
+  const davi = await entrar(navegador, url, '#/designer', DAVI, { viewport: { width: 1440, height: 900 }, colorScheme: 'dark' });
   const { p } = davi;
   await p.waitForSelector('.ficha .ficha-escrito');
   davi.fichas = await fichasNaFila(p).count();
@@ -166,8 +177,9 @@ async function corrigir(p, i, n, apagar, digitar) {
 
 (async () => {
   const { criarCadastros } = await import(join(RAIZ, 'servidor', 'cadastros.mjs'));
-  const cadastros = criarCadastros(ENV_CADASTROS, { buscar: buscarNoTeable });
-  const s = await subir({ cadastros });
+  const cadastros = criarCadastros({ ...ENV_CADASTROS, CADASTRO_ADMINS: LIA }, { buscar: buscarNoTeable });
+  const s = await subir({ cadastros, env: { CADASTRO_ADMINS: LIA } });
+  API = s.api;
   const navegador = await chromium.launch();
   try {
     for (const email of [MARINA, DAVI]) await fetch(`${s.api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': email } });
@@ -263,14 +275,11 @@ async function corrigir(p, i, n, apagar, digitar) {
     console.log('✔ no celular, o balão é a folha de baixo; recusada, o texto fica');
 
     // o reenvio leva o aceito e não o recusado
-    await m.p.click('.texto-escrita');
-    await m.p.keyboard.press('ControlOrMeta+Enter');
-    await m.p.waitForSelector('.card-aberto .enviar');
-    await m.p.fill('.enviar-motivo input', 'a grafia da arte');
-    await m.p.click('.enviar-pe .botao.primario');
-    await m.p.waitForSelector('.pergunta-liberacao');
-    await m.p.locator('.pergunta-liberacao button', { hasText: 'Não' }).click();
-    await m.p.waitForSelector('.card-aberto', { state: 'detached' });
+    // o texto mudou depois de aprovado (o aceito): volta para aprovação (#425), e a Lia aprova de novo, com a V2 (#426)
+    await m.p.waitForSelector('.escrita-aprovacao[data-aprovacao="em-aprovacao"]', { timeout: 10000 });
+    const reaprovou = await pedirAprovacao(marina.id, LIA, 'aprovar', false);
+    assert.equal(reaprovou.status, 200, 'reaprovou, como V2');
+    await m.p.waitForFunction(() => /V2/.test(document.querySelector('.folha-escrita-sobre')?.textContent ?? ''), null, { timeout: 10000 });
     assert.deepEqual(m.erros, []);
     const caminho = await m.p.video()?.path();
     await m.ctx.close();
