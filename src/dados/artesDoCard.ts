@@ -26,6 +26,8 @@ export type RespostaDasArtes = Partial<Pick<RespostaDoCardAberto, 'aberta' | 'pr
 /** A costura com o servidor: um pedido, a resposta (ou a recusa, um erro com a mensagem). */
 export interface AdaptadorDasArtes {
   pedir(pedido: PedidoDasArtes): Promise<RespostaDasArtes>;
+  /** a Produção que o card leu (o em memória do modo sem servidor guarda as artes dela) */
+  leu?(lista: { artes: readonly ArteDoCard[]; emDuvida: readonly ArteEmDuvida[] }): void;
 }
 
 /** A última mudança desfazível das artes (a caixinha do desfazer), com a vez dela (o instante). */
@@ -223,7 +225,11 @@ export function criarArtesDoCard(adaptador: AdaptadorDasArtes, { agora = Date.no
       respostas.add(f);
       return () => void respostas.delete(f);
     },
-    receber: (l) => tomar({ artes: l.artesDoCard ?? [], emDuvida: l.artesEmDuvida ?? [] }),
+    receber(l) {
+      const lida = { artes: l.artesDoCard ?? [], emDuvida: l.artesEmDuvida ?? [] };
+      adaptador.leu?.(lida);
+      tomar(lida);
+    },
     entrar: () => {
       const { ultimo: u, sair } = entrar();
       return { ultimo: u, sair };
@@ -310,8 +316,10 @@ export interface AdaptadorEmMemoria extends AdaptadorDasArtes {
  * O servidor de mentira das Artes do card: guarda as artes, aplica cada pedido quando ele chega e responde com a
  * Produção aberta de novo. Serve aos testes, ao tour e ao modo sem servidor.
  * @param inicial as artes e as dúvidas que o "servidor" já tem
+ * @param guardaALeitura o modo sem servidor: as artes que o card leu passam a ser as do "servidor" (nos testes, o
+ * "servidor" fica com as dele, para a resposta poder trazer outra lista)
  */
-export function adaptadorEmMemoria(inicial: { artes?: readonly ArteDoCard[]; emDuvida?: readonly ArteEmDuvida[] } = {}): AdaptadorEmMemoria {
+export function adaptadorEmMemoria(inicial: { artes?: readonly ArteDoCard[]; emDuvida?: readonly ArteEmDuvida[] } = {}, { guardaALeitura = false } = {}): AdaptadorEmMemoria {
   let artes: ArteDoCard[] = [...(inicial.artes ?? [])];
   let emDuvida: ArteEmDuvida[] = [...(inicial.emDuvida ?? [])];
   const apagadas = new Map<string, { arte: ArteDoCard; lugar: number }>();
@@ -372,6 +380,11 @@ export function adaptadorEmMemoria(inicial: { artes?: readonly ArteDoCard[]; emD
   return {
     pedidos,
     ler: () => ({ artes, emDuvida }),
+    leu(l) {
+      if (!guardaALeitura) return;
+      artes = [...l.artes];
+      emDuvida = [...l.emDuvida];
+    },
     segurar: () => void (segurando = true),
     async soltar(i) {
       const vao = i === undefined ? esperando : [esperando[i]];

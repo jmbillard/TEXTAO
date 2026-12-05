@@ -23,4 +23,4 @@ export const adaptadorHttp = (producao: string): AdaptadorDasArtes => ({
 });
 
 /** As Artes do card de cada card, uma instância por card (pelo id), dividida entre as telas do navegador. */
-export const artesDosCards = registroDasArtes((producao) => (armazenamento.tipo === 'servidor' ? adaptadorHttp(producao) : adaptadorEmMemoria()));
+export const artesDosCards = registroDasArtes((producao) => (armazenamento.tipo === 'servidor' ? adaptadorHttp(producao) : adaptadorEmMemoria({}, { guardaALeitura: true })));

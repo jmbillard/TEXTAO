@@ -218,6 +218,17 @@ describe('Artes do card', () => {
   });
 });
 
+describe('o adaptador em memória do modo sem servidor', () => {
+  it('guarda as artes que o card leu e responde os pedidos sobre elas', async () => {
+    const servidor = adaptadorEmMemoria({}, { guardaALeitura: true });
+    const artes = criarArtesDoCard(servidor);
+    artes.receber(aberta([arte('VINHETA'), arte('GC')]));
+    expect(await artes.marcar('GC')).toEqual({ ok: true, aviso: '' });
+    expect(nomes(artes.ler().artes)).toEqual(['VINHETA', 'GC ✓']);
+    expect(nomes(servidor.ler().artes)).toEqual(['VINHETA', 'GC ✓']);
+  });
+});
+
 describe('quem pode nas artes', () => {
   it('mexer (marcar e renomear): quem atribui arte ou o designer do card', () => {
     expect(quemPodeNasArtes({ podeAtribuir: true, voce: null, designers: ['Lia Moraes'] }).mexer).toBe(true);
