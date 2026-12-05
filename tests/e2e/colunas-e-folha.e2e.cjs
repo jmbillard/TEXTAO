@@ -522,6 +522,7 @@ async function descartar(navegador, s, como) {
   await b.p.click('.escrita-descartar');
   await caixinha(b.p).waitFor();
   assert.match(await caixinha(b.p).innerText(), /Chamada que caiu descartado\./);
+  await b.p.locator('.fila-topo').waitFor({ timeout: 5000 }); // a lista lê de novo ao voltar: o cabeçalho vem com a leitura
   assert.ok(await b.p.locator('.fila-topo').isVisible(), 'de volta à lista');
   assert.equal(await ficha(b.p, 'Chamada que caiu').count(), 0, 'fora da lista');
   await capturar(b.p, '14-descartar-caixinha-escuro');
