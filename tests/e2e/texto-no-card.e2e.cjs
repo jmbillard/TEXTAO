@@ -183,7 +183,8 @@ async function noComputador(nav, s, tema, visao, email) {
 
   // 4. o topo preso: rolada a coluna das seções até o fim, o título continua no alto (#441: a cabeça encolhe, mas fica) (#471: a Descrição foi para a coluna do texto; a das seções ficou mais curta)
   await p.setViewportSize({ width: 1440, height: 520 });
-  await p.waitForTimeout(300);
+  // o clique numa marca do texto cala a cabeça por 900 ms (calarACabeca, arteAcesa.ts): a rolagem da pessoa só vale depois
+  await p.waitForTimeout(1000);
   const rolar = painel.locator('.cu-lado-rola');
   const antes = await painel.locator('.cu-cabeca .cu-titulo-linha').first().boundingBox();
   await rolar.evaluate((r) => (r.scrollTop = r.scrollHeight));
