@@ -79,10 +79,7 @@ feitas à mão. Editar as versões à mão ("dar as versões") está escondido e
 assunto; as já guardadas continuam valendo. No card da agenda, o apelido se dá pelo **lápis** ao lado da claquete (com
 o mouse; no celular, sempre, no card aberto) e pelo menu do clique direito, sem o link de texto. O apelido pode ter
 só as versões, sem nome novo (a claquete fora da planilha e sem versão no roteiro, ou sem roteiro, recebe as dela assim).
-Os apelidos de antes, guardados por roteiro, passaram para a chave da claquete do roteiro (#154); dois na mesma
-claquete, ficou o mais recente, e o outro foi para o log. Os guardados pela chave do nome vão para a Claquete mais
-recente daquele nome em cada praça que entrou até 92 dias depois do apelido, já juntadas; sem nenhuma, para o log
-(ADR 0015).
+Os apelidos guardados pelo nome, de antes do ADR 0015, foram descartados (sem migração).
 _Evitar_: alias, nome novo, key (a key é da atração)
 
 **Roteiro**:

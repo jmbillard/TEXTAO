@@ -38,14 +38,11 @@ e as versões à mão do ano anterior.
 6. **A Pauta continua pelo texto.** A planilha da edição só traz o nome da claquete: o cruzamento com as Produções segue
    pelo nome, perto do dia, e a linha mostra o apelido da Claquete da Produção que casou. A linha sem Produção mostra o
    nome como veio da planilha, sem apelido.
-7. **Os apelidos que já existem** (guardados pelo nome sem a praça, e por isso valendo em todas as praças) vão para a
-   Claquete mais recente daquele nome **em cada praça** que entrou até 92 dias depois de o apelido ser dado, juntadas
-   numa Claquete só, como se alguém as tivesse juntado à mão. Sem nenhuma, o apelido vai para o log.
+7. **Sem migração.** Os apelidos que já existem (guardados pelo nome) são descartados: quem quiser dá de novo.
 
 ## Consequências
 
 - O apelido não vaza para o ano seguinte, e duas claquetes de mesmo nome em anos diferentes nunca se misturam.
-- O apelido dado numa praça não aparece mais sozinho nas outras: vale só depois de juntar. Os apelidos de hoje continuam
-  valendo nas praças que já têm, pela migração.
+- O apelido dado numa praça não aparece mais sozinho nas outras: vale só depois de juntar.
 - O "Chamada" ficou de fora como nome porque já está em **letra da chamada** e **versões da chamada**; "peça" e
   "demanda" também, porque já são usados (a arte, a Produção, a peça de interface, a demanda do Montar a pauta).
