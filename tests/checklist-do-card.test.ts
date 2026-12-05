@@ -105,23 +105,107 @@ describe('mudancasDoChecklist: o checklist do card muda as artes da Produção',
   });
 });
 
-describe('mudancasDoTexto: o texto do roteiro mudado depois do envio', () => {
-  it('a arte mudada no texto é renomeada; a nova entra; a apagada fica no card, sem pergunta (#418)', () => {
-    expect(
-      mudancasDoTexto({
-        visto: ['ON SECADA', 'MARINA ELALI', 'HOJE'],
-        agora: ['JON SECADA', 'MARINA ELALI', 'AMANHA DE MANHA'],
-        artes: ['ON SECADA', 'MARINA ELALI', 'HOJE'],
-      }),
-    ).toEqual({ renomear: [{ antes: 'ON SECADA', depois: 'JON SECADA' }], incluir: ['AMANHA DE MANHA'], mantidas: [], duvidas: [] });
+/** O vínculo de cada arte do card com o nome de origem (o nome no roteiro): a cópia que ninguém mexeu. */
+const intocadas = (artes: readonly string[]) => Object.fromEntries(artes.map((a) => [a, a]));
+const NADA = { renomear: [], incluir: [], mantidas: [], sairam: [], apagar: [], duvidas: [] };
+
+describe('mudancasDoTexto: a descida do roteiro para a cópia do card (#487, ADR 0014)', () => {
+  it('o roteiro que passa a ter o nome do card (sem nada do de antes): a arte mexida fica e passa a ser intocada, nada sai', () => {
+    const artes = ['SEGUNDA', 'PAREDAO'];
+    expect(mudancasDoTexto({ visto: ['PRIMEIRA', 'PAREDAO'], agora: ['SEGUNDA', 'PAREDAO'], artes, origens: { SEGUNDA: 'PRIMEIRA', PAREDAO: 'PAREDAO' } })).toEqual({
+      ...NADA,
+      vinculos: [
+        { card: 'SEGUNDA', origem: 'SEGUNDA' },
+        { card: 'PAREDAO', origem: 'PAREDAO' },
+      ],
+    });
   });
 
-  it('o que o card já tem igual (o Trello renomeou antes, a alteração incluída) não muda de novo', () => {
-    expect(mudancasDoTexto({ visto: ['ON SECADA'], agora: ['JON SECADA', 'RODAPE'], artes: ['JON SECADA', 'RODAPE'] })).toEqual({ renomear: [], incluir: [], mantidas: [], duvidas: [] });
+  it('a arte intocada (o nome no card é o de origem) atualiza sozinha; o vínculo segue o roteiro', () => {
+    const artes = ['ON SECADA', 'MARINA ELALI'];
+    expect(mudancasDoTexto({ visto: artes, agora: ['JON SECADA', 'MARINA ELALI'], artes, origens: intocadas(artes) })).toEqual({
+      ...NADA,
+      renomear: [{ antes: 'ON SECADA', depois: 'JON SECADA' }],
+      vinculos: [
+        { card: 'JON SECADA', origem: 'JON SECADA' },
+        { card: 'MARINA ELALI', origem: 'MARINA ELALI' },
+      ],
+    });
   });
 
-  it('a arte que o card já não tem (apagada lá) não muda nada', () => {
-    expect(mudancasDoTexto({ visto: ['A', 'B'], agora: ['A'], artes: ['A'] })).toEqual({ renomear: [], incluir: [], mantidas: [], duvidas: [] });
+  it('a arte mexida no card fica com o nome do card: o roteiro só avisa (mantidas) e o vínculo passa ao nome novo do roteiro', () => {
+    const r = mudancasDoTexto({ visto: ['ON SECADA'], agora: ['JON SECADA'], artes: ['CANTOR DA NOITE'], origens: { 'CANTOR DA NOITE': 'ON SECADA' } });
+    expect(r).toEqual({ ...NADA, mantidas: [{ texto: 'JON SECADA', card: 'CANTOR DA NOITE' }], vinculos: [{ card: 'CANTOR DA NOITE', origem: 'JON SECADA' }] });
+  });
+
+  it('a arte mexida que o roteiro passa a chamar com o nome do card volta a ser intocada, sem aviso', () => {
+    const r = mudancasDoTexto({ visto: ['HOJE'], agora: ['HOJE 22H'], artes: ['HOJE 22H'], origens: { 'HOJE 22H': 'HOJE' } });
+    expect(r).toEqual({ ...NADA, vinculos: [{ card: 'HOJE 22H', origem: 'HOJE 22H' }] });
+  });
+
+  it('o card mexido vence sempre, mesmo quando o roteiro mudou depois (nada de "vence quem mudou por último")', () => {
+    const r = mudancasDoTexto({ visto: ['AO VIVO HOJE XYZ'], agora: ['AO VIVO HOJE'], artes: ['AO VIVO HOJE XYZ (BBB)'], origens: { 'AO VIVO HOJE XYZ (BBB)': 'AO VIVO HOJE XYZ' } });
+    expect(r.renomear).toEqual([]);
+    expect(r.mantidas).toEqual([{ texto: 'AO VIVO HOJE', card: 'AO VIVO HOJE XYZ (BBB)' }]);
+  });
+
+  it('a arte nova do roteiro entra sozinha no card, com o vínculo', () => {
+    const artes = ['MARINA ELALI'];
+    expect(mudancasDoTexto({ visto: artes, agora: ['MARINA ELALI', 'AMANHA DE MANHA'], artes, origens: intocadas(artes) })).toEqual({
+      ...NADA,
+      incluir: ['AMANHA DE MANHA'],
+      vinculos: [
+        { card: 'MARINA ELALI', origem: 'MARINA ELALI' },
+        { card: 'AMANHA DE MANHA', origem: 'AMANHA DE MANHA' },
+      ],
+    });
+  });
+
+  it('a arte que saiu do roteiro: a feita fica no card (sairam); a não feita some (apagar)', () => {
+    const artes = ['A FEITA', 'A POR FAZER', 'FICA'];
+    const r = mudancasDoTexto({ visto: artes, agora: ['FICA'], artes, origens: intocadas(artes), feitas: ['A FEITA'] });
+    expect(r.sairam).toEqual(['A FEITA']);
+    expect(r.apagar).toEqual(['A POR FAZER']);
+    expect(r.renomear).toEqual([]);
+    expect(r.incluir).toEqual([]);
+  });
+
+  it('a mexida que saiu do roteiro segue a mesma regra, pelo nome do card', () => {
+    const r = mudancasDoTexto({ visto: ['HOJE', 'FICA'], agora: ['FICA'], artes: ['HOJE 22H', 'FICA'], origens: { 'HOJE 22H': 'HOJE', FICA: 'FICA' }, feitas: ['HOJE 22H'] });
+    expect(r.sairam).toEqual(['HOJE 22H']);
+    expect(r.apagar).toEqual([]);
+  });
+
+  it('a arte de vários tipos: cada item ("HOJE (RDP)", "HOJE (CRT)") desce pelo vínculo dele', () => {
+    const artes = ['HOJE (RDP)', 'HOJE (CRT)'];
+    const r = mudancasDoTexto({ visto: artes, agora: ['AGORA (RDP)', 'AGORA (CRT)'], artes, origens: intocadas(artes) });
+    expect(r.renomear).toEqual([
+      { antes: 'HOJE (RDP)', depois: 'AGORA (RDP)' },
+      { antes: 'HOJE (CRT)', depois: 'AGORA (CRT)' },
+    ]);
+  });
+
+  it('o que o card já tem igual (o nome que o card já deu) não entra de novo', () => {
+    const r = mudancasDoTexto({ visto: ['ON SECADA'], agora: ['ON SECADA', 'RODAPE'], artes: ['ON SECADA', 'RODAPE'], origens: { 'ON SECADA': 'ON SECADA' } });
+    expect(r.incluir).toEqual([]);
+    expect(r.vinculos).toContainEqual({ card: 'RODAPE', origem: 'RODAPE' });
+  });
+
+  it('a arte do roteiro que o card já não tem (apagada lá) não muda nada', () => {
+    expect(mudancasDoTexto({ visto: ['A', 'B'], agora: ['A', 'B2'], artes: ['A'], origens: { A: 'A' } })).toEqual({ ...NADA, vinculos: [{ card: 'A', origem: 'A' }] });
+  });
+
+  it('sem o vínculo guardado (o card de antes do #487): a arte do texto é achada no card pelo nome, pelo nome de antes ou pela mais parecida', () => {
+    // o card corrigido no Trello conta como mexido: fica com o nome dele, e o roteiro avisa
+    const r = mudancasDoTexto({ visto: ['AO VIVO HOJE XYZ', 'PAREDAO'], agora: ['AO VIVO HOJE', 'PAREDAO'], artes: ['AO VIVO HOJE XYZ (BBB)', 'PAREDAO'] });
+    expect(r.renomear).toEqual([]);
+    expect(r.mantidas).toEqual([{ texto: 'AO VIVO HOJE', card: 'AO VIVO HOJE XYZ (BBB)' }]);
+    expect(r.vinculos).toEqual([
+      { card: 'AO VIVO HOJE XYZ (BBB)', origem: 'AO VIVO HOJE' },
+      { card: 'PAREDAO', origem: 'PAREDAO' },
+    ]);
+    // a que tem o mesmo nome é intocada e atualiza
+    expect(mudancasDoTexto({ visto: ['ON SECADA'], agora: ['JON SECADA'], artes: ['ON SECADA'] }).renomear).toEqual([{ antes: 'ON SECADA', depois: 'JON SECADA' }]);
   });
 });
 
@@ -132,46 +216,15 @@ describe('a arte é um dado só (#338): o nome do card diferente do texto', () =
     expect(artesDoCardPeloTexto(['HOJE A NOITE'], ['PAREDAO'])).toEqual([null]);
   });
 
-  it('o caso do BBB: o card corrigido no Trello e o texto que perde o "XYZ": o card segue o texto, que mudou por último', () => {
-    expect(
-      mudancasDoTexto({
-        visto: ['AO VIVO HOJE XYZ', 'PAREDAO'],
-        agora: ['AO VIVO HOJE', 'PAREDAO'],
-        artes: ['AO VIVO HOJE XYZ (BBB)', 'PAREDAO'],
-        quandoNoCard: (a) => (a === 'AO VIVO HOJE XYZ (BBB)' ? '2026-12-01T10:00:00.000Z' : null),
-        quandoNoTexto: '2026-12-01T11:00:00.000Z',
-      }),
-    ).toEqual({ renomear: [{ antes: 'AO VIVO HOJE XYZ (BBB)', depois: 'AO VIVO HOJE' }], incluir: [], mantidas: [], duvidas: [] });
-  });
-
-  it('o card mudou a arte depois do texto: vence o card, e a mudança do texto não some (vem em mantidas)', () => {
-    expect(
-      mudancasDoTexto({
-        visto: ['AO VIVO HOJE XYZ'],
-        agora: ['AO VIVO HOJE'],
-        artes: ['AO VIVO HOJE XYZ (BBB)'],
-        quandoNoCard: () => '2026-12-01T12:00:00.000Z',
-        quandoNoTexto: '2026-12-01T11:00:00.000Z',
-      }),
-    ).toEqual({ renomear: [], incluir: [], mantidas: [{ texto: 'AO VIVO HOJE', card: 'AO VIVO HOJE XYZ (BBB)' }], duvidas: [] });
-  });
-
-  it('#418: a arte que sai do texto com outro nome no card fica nele, sem mudança nem pergunta', () => {
-    expect(mudancasDoTexto({ visto: ['AO VIVO HOJE XYZ', 'PAREDAO'], agora: ['PAREDAO'], artes: ['AO VIVO HOJE XYZ (BBB)', 'PAREDAO'] })).toEqual({ renomear: [], incluir: [], mantidas: [], duvidas: [] });
-  });
-
-  it('#347: duas artes do card parecidas, sem nome de antes: nenhuma casa sozinha, e o texto fica na dúvida', () => {
+  it('#347: duas artes do card parecidas, sem vínculo nem nome de antes: nenhuma casa sozinha, e o texto fica na dúvida', () => {
     const artes = ['AO VIVO HOJE XYZ (BBB)', 'AO VIVO HOJE XYZ (TV)', 'PAREDAO'];
     expect(casarPeloTexto(['AO VIVO HOJE XYZ', 'PAREDAO'], artes)).toEqual({ doCard: [null, 'PAREDAO'], emDuvida: [['AO VIVO HOJE XYZ (TV)', 'AO VIVO HOJE XYZ (BBB)'], null] });
     // o nome de antes registrado tira a dúvida
     expect(artesDoCardPeloTexto(['AO VIVO HOJE XYZ'], artes, { 'AO VIVO HOJE XYZ (BBB)': ['AO VIVO HOJE XYZ'] })).toEqual(['AO VIVO HOJE XYZ (BBB)']);
-    // a mudança do texto não muda o card: vira a pergunta
-    expect(mudancasDoTexto({ visto: ['AO VIVO HOJE XYZ', 'PAREDAO'], agora: ['AO VIVO HOJE', 'PAREDAO'], artes })).toEqual({
-      renomear: [],
-      incluir: [],
-      mantidas: [],
-      duvidas: [{ texto: 'AO VIVO HOJE', antes: 'AO VIVO HOJE XYZ', opcoes: ['AO VIVO HOJE XYZ (TV)', 'AO VIVO HOJE XYZ (BBB)'] }],
-    });
+    // a mudança do texto não muda o card: vira a pergunta (também com o vínculo das outras guardado)
+    const duvidas = [{ texto: 'AO VIVO HOJE', antes: 'AO VIVO HOJE XYZ', opcoes: ['AO VIVO HOJE XYZ (TV)', 'AO VIVO HOJE XYZ (BBB)'] }];
+    expect(mudancasDoTexto({ visto: ['AO VIVO HOJE XYZ', 'PAREDAO'], agora: ['AO VIVO HOJE', 'PAREDAO'], artes }).duvidas).toEqual(duvidas);
+    expect(mudancasDoTexto({ visto: ['AO VIVO HOJE XYZ', 'PAREDAO'], agora: ['AO VIVO HOJE', 'PAREDAO'], artes, origens: { PAREDAO: 'PAREDAO' } })).toEqual({ ...NADA, duvidas, vinculos: [{ card: 'PAREDAO', origem: 'PAREDAO' }] });
   });
 
   it('#347: uma claramente a mais parecida casa (a outra bem longe)', () => {
@@ -183,8 +236,10 @@ describe('#372: a arte fora do texto (o "+ arte" da revisão e do card: um QR Co
   it('a releitura e o reenvio (V2) do roteiro não tiram a arte fora do texto do card nem perguntam "saiu do texto"', () => {
     const artes = ['ON SECADA', 'MARINA ELALI', 'QR CODE EXEMPLO.COM'];
     // a releitura: o texto mudou uma arte
-    expect(mudancasDoTexto({ visto: ['ON SECADA', 'MARINA ELALI'], agora: ['JON SECADA', 'MARINA ELALI'], artes })).toEqual({ renomear: [{ antes: 'ON SECADA', depois: 'JON SECADA' }], incluir: [], mantidas: [], duvidas: [] });
+    const origens = { 'ON SECADA': 'ON SECADA', 'MARINA ELALI': 'MARINA ELALI' };
+    expect(mudancasDoTexto({ visto: ['ON SECADA', 'MARINA ELALI'], agora: ['JON SECADA', 'MARINA ELALI'], artes, origens })).toMatchObject({ renomear: [{ antes: 'ON SECADA', depois: 'JON SECADA' }], incluir: [], apagar: [], sairam: [], duvidas: [] });
     // o reenvio: a V2 tirou uma arte do texto e pôs outra; a de fora fica, sem a pergunta
-    expect(mudancasDoTexto({ visto: ['ON SECADA', 'MARINA ELALI'], agora: ['ON SECADA', 'O CORAL'], artes })).toEqual({ renomear: [], incluir: ['O CORAL'], mantidas: [], duvidas: [] });
+    // (a MARINA ELALI que saiu sem estar feita some, #487; a de fora, sem vínculo, fica)
+    expect(mudancasDoTexto({ visto: ['ON SECADA', 'MARINA ELALI'], agora: ['ON SECADA', 'O CORAL'], artes, origens })).toMatchObject({ renomear: [], incluir: ['O CORAL'], apagar: ['MARINA ELALI'], duvidas: [] });
   });
 });

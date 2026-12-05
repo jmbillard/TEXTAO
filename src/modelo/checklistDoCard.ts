@@ -252,76 +252,153 @@ export interface ArteEmDuvida {
   opcoes: string[];
 }
 
-/** O texto que mudou uma arte que o card mudou depois (#338): o card fica, e a linha do tempo conta. */
+/** A arte mexida no card que o roteiro mudou (#487, ADR 0014): o card fica com o nome dele, e a linha do tempo avisa "o
+    roteiro mudou esta arte para X", com o "usar a do roteiro". */
 export interface ArteMantida {
-  /** o nome que o texto deu */
+  /** o nome que o roteiro deu */
   texto: string;
   /** o nome que o card tem e continua tendo */
   card: string;
 }
 
+/** O vínculo de uma arte do card com o roteiro (#487): o nome de origem (o nome dela no roteiro). */
+export interface VinculoDaArte {
+  /** o item do card, com o nome que ele terá depois da descida */
+  card: string;
+  /** o nome dela no roteiro de agora */
+  origem: string;
+}
+
 /**
- * O texto do roteiro mudado depois do envio (#255, #338): as artes do texto de agora casadas com as da última leitura
- * (`casarArtes`), e cada uma achada no card (`artesDoCardPeloTexto`, mesmo com o nome do card diferente do texto). A
- * arte mudada no texto ("ON SECADA" vira "JON SECADA") é renomeada no card (e no checklist do Trello, o espelho), e a
- * marca continua; a arte nova no texto entra como arte nova; a apagada do texto fica no card, sem perguntar (#418).
- * Quando o card mudou a arte depois do texto (`quandoNoCard` mais novo que `quandoNoTexto`), vence o card: a mudança
- * do texto não muda o card e vem em `mantidas` (nada some em silêncio). Só o que o card ainda não tem igual: o que já
- * está assim não muda de novo. A arte do texto mudada que não casa sozinha (na dúvida entre duas ou mais do card,
- * `casarPeloTexto`) não muda nada e vem em `duvidas`, para o card perguntar.
+ * A descida do roteiro para a cópia das artes do card (#487, ADR 0014): o texto do roteiro mudado depois do envio (a
+ * revisão, a V2 ou a letra nova). Cada arte do texto da última leitura (`visto`) é casada com a de agora (`casarArtes`) e
+ * achada no card pelo vínculo (`origens`: o nome de origem de cada item do card). Cada uma desce pela regra dela:
+ * - a **intocada** (o nome no card ainda é o de origem) atualiza sozinha (`renomear`);
+ * - a **mexida** no card fica com o nome do card, e o roteiro só avisa (`mantidas`); o card vence sempre;
+ * - a **nova** entra sozinha (`incluir`), a menos que o card já tenha uma igual;
+ * - a que **saiu** do roteiro fica no card se já está feita (`sairam`) e some se não está (`apagar`).
+ * A arte do card sem vínculo (a de fora do texto, incluída à mão, e a alteração) nunca muda por aqui. `vinculos` diz o
+ * nome de origem de cada arte do card depois da descida (a que saiu perde o vínculo).
+ *
+ * Sem `origens` (o card de antes do #487, que ainda não guardava o vínculo), a arte do texto é achada no card pelo nome,
+ * pelo nome que ela já teve (`antigos`) ou pela claramente mais parecida (`casarPeloTexto`), e o nome do texto de antes é
+ * o de origem. A arte do texto mudada que não casa sozinha (na dúvida entre duas ou mais) não muda nada e vem em
+ * `duvidas`, para o card perguntar "qual arte é esta?" (#347).
  * @param visto os itens das artes do texto na última leitura
  * @param agora os itens das artes do texto de agora
- * @param artes os itens das artes da Produção como valem agora
- * @param antigos { nome de agora no card: os nomes que ela já teve }
- * @param quandoNoCard (nome no card) => a hora (ISO) da última mudança do nome dela, ou null
- * @param quandoNoTexto a hora (ISO) da mudança do texto; sem ela, o texto vence
+ * @param artes os itens das artes do card como valem agora
+ * @param origens { item do card: o nome de origem dele } (os itens sem vínculo ficam de fora)
+ * @param feitas os itens do card marcados como feitos
+ * @param antigos { nome de agora no card: os nomes que ela já teve } (só sem `origens`)
  */
 export function mudancasDoTexto({
   visto,
   agora,
   artes,
+  origens,
+  feitas = [],
   antigos = {},
-  quandoNoCard = () => null,
-  quandoNoTexto = null,
 }: {
   visto: readonly string[];
   agora: readonly string[];
   artes: readonly string[];
+  origens?: Readonly<Record<string, string>>;
+  feitas?: readonly string[];
   antigos?: Readonly<Record<string, readonly string[]>>;
-  quandoNoCard?: (arte: string) => string | null;
-  quandoNoTexto?: string | null;
 }): {
   renomear: { antes: string; depois: string }[];
   incluir: string[];
   mantidas: ArteMantida[];
+  sairam: string[];
+  apagar: string[];
   duvidas: ArteEmDuvida[];
+  vinculos: VinculoDaArte[];
 } {
   const k = chaveDeArte;
+  // a arte do card de cada arte do texto de antes: pelo vínculo; sem ele, pelo casar do texto (com a dúvida)
+  let doCard: (string | null)[];
+  let emDuvida: (string[] | null)[] = visto.map(() => null);
+  let origemDe: (item: string, i: number) => string;
+  if (origens) {
+    const usadas = new Set<string>();
+    doCard = visto.map((v) => {
+      const a = artes.find((x) => !usadas.has(x) && typeof origens[x] === 'string' && k(origens[x]) === k(v)) ?? null;
+      if (a !== null) usadas.add(a);
+      return a;
+    });
+    // #347: a do texto sem vínculo (o card de antes que ficou na dúvida) só pergunta, entre as do card sem vínculo
+    const soltas = artes.filter((x) => typeof origens[x] !== 'string');
+    const semPar = visto.map((v, i) => (doCard[i] === null ? v : null));
+    if (soltas.length && semPar.some((v) => v !== null)) {
+      const c = casarPeloTexto(semPar.map((v) => v ?? ''), soltas, antigos);
+      emDuvida = c.emDuvida.map((d, i) => (semPar[i] === null ? null : d));
+    }
+    origemDe = (item) => origens[item];
+  } else {
+    ({ doCard, emDuvida } = casarPeloTexto(visto, artes, antigos));
+    origemDe = (_item, i) => visto[i];
+  }
   const nomes = [...artes];
   const tem = (nome: string) => nomes.some((a) => k(a) === k(nome));
-  const { doCard, emDuvida } = casarPeloTexto(visto, artes, antigos);
-  const { pares, entraram } = casarArtes(visto, agora);
+  const marcadas = new Set(feitas.map(k));
+  const { pares, sairam: foram, entraram } = casarArtes(visto, agora);
   const renomear: { antes: string; depois: string }[] = [];
   const mantidas: ArteMantida[] = [];
   const duvidas: ArteEmDuvida[] = [];
+  const sairam: string[] = [];
+  const apagar: string[] = [];
+  const vinculo = new Map<string, string>();
   for (const [i, j] of pares) {
-    const [de, para, antes] = [visto[i], agora[j], doCard[i]];
-    if (k(de) === k(para) || tem(para)) continue;
-    // #347: nenhuma arte do card é claramente a mais parecida: o card pergunta, e nada muda sozinho
-    if (antes === null) {
-      if (emDuvida[i]) duvidas.push({ texto: para, antes: de, opcoes: emDuvida[i]! });
+    const [de, para, noCard] = [visto[i], agora[j], doCard[i]];
+    if (noCard === null) {
+      if (emDuvida[i] && k(de) !== k(para)) duvidas.push({ texto: para, antes: de, opcoes: emDuvida[i]! });
       continue;
     }
-    const noCard = quandoNoCard(antes);
-    if (noCard && quandoNoTexto && noCard > quandoNoTexto) {
-      mantidas.push({ texto: para, card: antes });
+    const intocada = noCard.trim() === origemDe(noCard, i).trim();
+    if (k(de) === k(para) || k(noCard) === k(para)) {
+      vinculo.set(noCard, para);
       continue;
     }
-    renomear.push({ antes, depois: para });
-    nomes[nomes.indexOf(antes)] = para;
+    if (!intocada) {
+      mantidas.push({ texto: para, card: noCard });
+      vinculo.set(noCard, para);
+      continue;
+    }
+    // o card que já tem outra arte com o nome novo: nada muda sozinho
+    if (tem(para)) continue;
+    renomear.push({ antes: noCard, depois: para });
+    nomes[nomes.indexOf(noCard)] = para;
+    vinculo.set(para, para);
   }
-  const incluir = entraram.map((j) => agora[j]).filter((a) => !tem(a));
-  return { renomear, incluir, mantidas, duvidas };
+  const incluir: string[] = [];
+  // as que entraram antes das que saíram: a arte do card com o nome da nova (a mexida que o roteiro passou a chamar pelo
+  // nome do card, sem nada do de antes) passa a ser dela e não sai
+  const ficam = new Set<string>();
+  const saem = new Set(foram.map((i) => doCard[i]).filter((x): x is string => x !== null));
+  for (const j of entraram) {
+    const a = agora[j];
+    const igual = nomes.find((x) => k(x) === k(a));
+    if (igual !== undefined) {
+      // a que o card já tem igual (sem vínculo, ou com o vínculo de uma que saiu) passa a ser dela
+      if (!vinculo.has(igual) && (!doCard.includes(igual) || saem.has(igual))) {
+        vinculo.set(igual, a);
+        ficam.add(igual);
+      }
+      continue;
+    }
+    incluir.push(a);
+    nomes.push(a);
+    vinculo.set(a, a);
+  }
+  for (const i of foram) {
+    const noCard = doCard[i];
+    if (noCard === null || ficam.has(noCard)) continue;
+    (marcadas.has(k(noCard)) ? sairam : apagar).push(noCard);
+  }
+  // na ordem do card, depois as novas
+  const ordem = [...nomes];
+  const vinculos = [...vinculo].sort(([a], [b]) => ordem.indexOf(a) - ordem.indexOf(b)).map(([card, origem]) => ({ card, origem }));
+  return { renomear, incluir, mantidas, sairam, apagar, duvidas, vinculos };
 }
 
 /** O nome sem a pontuação que sobra nas pontas, sem acento e sem caixa: o que o acerto do texto pode mudar (#367). */

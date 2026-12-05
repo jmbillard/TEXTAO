@@ -205,6 +205,8 @@ export interface ItemDaLinhaDoTempo {
   abreEtapa?: boolean;
   /** quem fez veio só pelo nome, sem o id (a bolinha com as iniciais na cor neutra) */
   quemSemId?: boolean;
+  /** #487: a arte mexida no card que o roteiro mudou: o nome no roteiro e o do card (a tela põe o "usar a do roteiro") */
+  doRoteiro?: { roteiro: string; card: string };
 }
 
 /** As etapas da linha do tempo (#403): as do fluxo e, na revisão, a de antes do card. O arquivar não abre etapa. #427:
@@ -258,6 +260,8 @@ function deOndeDoEvento(e: EventoDaLinha): { quem: string; onde: string } | null
 export interface QuemEAcao {
   quem: string | null;
   acao: string;
+  /** #487: a mexida no card que o roteiro mudou (o "usar a do roteiro") */
+  doRoteiro?: { roteiro: string; card: string };
 }
 /** A ação sem quem fez (o que não diz quem fez, ou não se mostra: null). */
 const semQuem = (acao: string | null): QuemEAcao | null => (acao ? { quem: null, acao } : null);
@@ -271,12 +275,15 @@ function acaoDoEvento(e: EventoDaLinha, itens: string): QuemEAcao | null {
     if (e.tipo === 'arte-renomeada' && e.desfez) return por(`devolveu o nome da arte ${mudanca.onde}: ${e.antes ?? ''} → ${e.depois ?? ''}`);
     // #340: a resposta ao "qual arte é esta?" do card
     if (e.tipo === 'arte-renomeada' && e.campo === 'apontou') return por(`apontou a arte: ${e.antes ?? ''} → ${e.depois ?? ''}`);
-    // #340: quem abriu o roteiro e viu a marca da arte que mudou no Trello (ou no card)
-    if (e.tipo === 'arte-vista') return por(`viu no roteiro a arte que mudou ${e.deOnde === 'lista' ? 'no card' : mudanca.onde}: ${e.depois ?? ''}`);
+    // #487 (ADR 0014): a marca "mudou" saiu; o "viu no roteiro a arte que mudou" (#340) já guardado não aparece
+    if (e.tipo === 'arte-vista') return null;
     if (e.tipo === 'arte-renomeada') return por(`${MUDOU[e.tipoDaMudanca ?? ''] ?? 'mudou a arte'} ${mudanca.onde}: ${e.antes ?? ''} → ${e.depois ?? ''}`);
     if (e.tipo === 'arte-incluida') return por(`incluiu ${itens} ${mudanca.onde}`);
-    // o texto que o card venceu (mudou depois): o card fica, e a linha do tempo conta o que o texto pediu
-    if (e.tipo === 'arte-mantida') return por(`mudou a arte ${mudanca.onde} para ${e.antes ?? ''}; o card ficou com ${e.depois ?? ''}, mudado depois`);
+    /* #487 (ADR 0014): o roteiro mudou a arte mexida no card: o card fica com o nome dele, e a linha do tempo avisa, com o
+       "usar a do roteiro" (quem fez é o roteiro, não a pessoa que mandou) */
+    if (e.tipo === 'arte-mantida') return { quem: null, acao: `o roteiro mudou esta arte para ${e.antes ?? ''}; no card, ${e.depois ?? ''}`, doRoteiro: { roteiro: e.antes ?? '', card: e.depois ?? '' } };
+    // #487: a feita que saiu do roteiro fica no card (sem selo na lista); a linha do tempo diz em que versão
+    if (e.tipo === 'arte-saiu') return semQuem(`${itens} saiu do roteiro${e.depois ? ` na ${e.depois}` : ''}`);
   }
   const quem = String(e.quem ?? '').trim();
   const por = (verbo: string): QuemEAcao => ({ quem: quem || null, acao: verbo });
@@ -438,9 +445,10 @@ export function linhaDoTempoDoCard(eventos: readonly EventoDaLinha[], etapaAtual
       if (comEscrita && g[0].tipo === 'criada') etapa = doFluxo(g[0].depois) ?? doCard;
       etapa = etapaQueAbre(g[0]) ?? etapa;
       // as alterações (#234) sem o prefixo do checklist: "incluiu a alteração X"
-      const qa = acaoDoEvento(g[0], itensDaLinhaDoTempo(g.map((e) => e.depois ?? e.antes ?? '')));
+      // #487: na que saiu do roteiro, o `depois` é a versão; a arte é o `antes`
+      const qa = acaoDoEvento(g[0], itensDaLinhaDoTempo(g.map((e) => (e.tipo === 'arte-saiu' ? e.antes : e.depois ?? e.antes) ?? '')));
       const daqui: EtapaDaLinha = comEscrita && g[0].tipo === 'aprovacao' && g[0].campo === 'aprovou' ? 'escrita' : etapa;
-      return qa ? [{ quando: g[0].quando, texto: fraseDe(qa), quem: qa.quem, acao: qa.acao, doPROMeiro: g[0].origem === 'PROMeiro', ...(g[0].automacao ? { automacao: true } : {}), etapa: daqui, ...(etapaQueAbre(g[0]) ? { abreEtapa: true } : {}), ...(qa.quem && g[0].quemSemId ? { quemSemId: true } : {}) }] : [];
+      return qa ? [{ quando: g[0].quando, texto: fraseDe(qa), quem: qa.quem, acao: qa.acao, doPROMeiro: g[0].origem === 'PROMeiro', ...(g[0].automacao ? { automacao: true } : {}), etapa: daqui, ...(etapaQueAbre(g[0]) ? { abreEtapa: true } : {}), ...(qa.quem && g[0].quemSemId ? { quemSemId: true } : {}), ...(qa.doRoteiro ? { doRoteiro: qa.doRoteiro } : {}) }] : [];
     })
     .reverse();
 }
