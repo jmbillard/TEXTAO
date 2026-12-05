@@ -3321,6 +3321,10 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
   .barra-enviar .cx-pe > span { grid-area: 1 / 1; }
   .barra-enviar .cx-card.n2 b, .barra-enviar .cx-card.n3 b { color: var(--ultra); }
   .barra-enviar .botao.primario { height: 48px; padding: 0 20px; border-radius: 12px; font-size: 15px; gap: 8px; }
+  /* #490: o espaço da barra é curto (o Próximo e as artes ao lado): o link do Trello fica só no ícone, nem no toque o
+     texto se abre (o nome vai no title e no aria-label, e o corte "Abrir no Tr…" não existe mais) */
+  .barra-enviar .no-trello { flex: none; }
+  .barra-enviar .no-trello .botao-que-se-expande-texto { grid-template-columns: 0fr; opacity: 0; }
   /* os avisos sobem para cima da barra */
   body:has(.barra-enviar) .avisos { bottom: calc(80px + env(safe-area-inset-bottom, 0px)); padding: 0 16px; }
 

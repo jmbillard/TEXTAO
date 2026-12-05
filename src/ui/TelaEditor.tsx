@@ -1674,7 +1674,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   );
   // o botão do Trello (#240): a peça de todo o app, no azul do Trello; sem link (o upload antigo), parado, com o porquê
   const noTrelloEl = noTrello && (
-    <BotaoDoTrello href={estadoTrello?.url} lado="antes" className="no-trello" title={estadoTrello?.url ? `No Trello${estadoTrello.por ? ` · mandado por ${estadoTrello.por}` : ''}` : 'A claquete já tinha entrado pelo upload antigo'} />
+    <BotaoDoTrello href={estadoTrello?.url} lado="antes" className="no-trello" title={estadoTrello?.url ? `Abrir no Trello${estadoTrello.por ? ` · mandado por ${estadoTrello.por}` : ''}` : 'A claquete já tinha entrado pelo upload antigo'} />
   );
   const botaoPrincipal = botao.visivel ? (
     <div className="acao-principal">
