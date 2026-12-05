@@ -14,7 +14,8 @@ _Evitar_: selo (sozinho), etiqueta
 
 **Claquete**:
 A chamada que pede arte, com **id próprio** no PROMeiro, criado quando ela nasce (ADR 0015): junta o roteiro (todas as
-versões), as **letras da chamada** (A, B…), as Produções de todas as praças e o **apelido**. O **nome da claquete** é
+versões), as **letras da chamada** (A, B…), a Produção e o **apelido**. Nasce numa praça; as
+outras praças da mesma chamada se **juntam à mão** no card aberto. O **nome da claquete** é
 o texto que a identifica para as pessoas: o nome da atração (ou a key dela) e, quase sempre, a data (`Chef(Fut)3/11`).
 O nome não tem ano e pode se repetir de um ano para o outro; o id não. Fora do PROMeiro (Teable, Trello) só existe o
 nome. Onde o texto abaixo fala da claquete lida, escrita ou casada, é o nome.
@@ -64,10 +65,11 @@ _Evitar_: subtítulo, versão (para o complemento)
 
 **Apelido** (da claquete):
 O nome que o PROMeiro mostra no lugar do nome da claquete, em todas as telas, e as **versões** que a claquete sabe. Um
-por **Claquete** (pelo id, ADR 0015), com ou sem roteiro no PROMeiro: vale para o roteiro, as letras e todas as
-Produções dela, de todas as praças, e para as linhas da pauta que casam com essas Produções. O roteiro que cai numa
+por **Claquete** (pelo id, ADR 0015), com ou sem roteiro no PROMeiro: vale para o roteiro, as letras e a Produção
+dela, para as Claquetes das outras praças juntadas à mão e para as linhas da pauta que casam com essas Produções (a linha
+sem Produção mostra o nome da planilha). O roteiro que cai numa
 Produção que já existe e a letra nova usam o apelido que já existe; o roteiro que abre Produção nova, com o mesmo nome
-(a do ano seguinte), nasce sem apelido. Na Produção sem roteiro, vale para as praças juntadas à mão.
+(a do ano seguinte), nasce sem apelido.
 Dado por qualquer pessoa logada. Vale só dentro do PROMeiro: o Trello e o Teable continuam com a claquete original,
 que aparece ao passar o mouse e na ficha, com "voltar ao original". As versões ficam no apelido como dado, com a
 origem: as feitas à mão (as versões à mão e, sem elas, o código digitado no fim do nome do apelido, que conta como à
@@ -79,7 +81,8 @@ o mouse; no celular, sempre, no card aberto) e pelo menu do clique direito, sem 
 só as versões, sem nome novo (a claquete fora da planilha e sem versão no roteiro, ou sem roteiro, recebe as dela assim).
 Os apelidos de antes, guardados por roteiro, passaram para a chave da claquete do roteiro (#154); dois na mesma
 claquete, ficou o mais recente, e o outro foi para o log. Os guardados pela chave do nome vão para a Claquete mais
-recente daquele nome que entrou até 92 dias depois do apelido; sem nenhuma, para o log (ADR 0015).
+recente daquele nome em cada praça que entrou até 92 dias depois do apelido, já juntadas; sem nenhuma, para o log
+(ADR 0015).
 _Evitar_: alias, nome novo, key (a key é da atração)
 
 **Roteiro**:
