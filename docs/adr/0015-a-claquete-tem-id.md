@@ -25,7 +25,8 @@ e as versões à mão do ano anterior.
    original.
 3. **Uma praça por Claquete.** Cada roteiro e cada card têm uma praça só (a G5 é a praça que cobre todas) (`Chef(Fut) 3/11`, `Chef(Fut) 3/11 SP` e
    `RIO Chef(Fut) 3/11` são três). A Claquete junta o roteiro (todas as versões), as letras da chamada (a B, a C… são a
-   mesma Claquete da A: "a chamada vira letra"), a Produção e o **apelido** com as versões à mão.
+   mesma Claquete da A: "a chamada vira letra"), as Produções dela e o **apelido** com as versões à mão. Pode ter
+   **mais de uma Produção** (mais de um card), sempre da mesma praça: o card novo de uma arte pedida depois (item 8).
 4. **Quem entra numa Claquete que já existe:**
    - o roteiro que cai numa Produção que já existe (o V2, o reenvio, a releitura do card) entra na Claquete dela;
    - a letra nova (B, C…) entra na Claquete da letra anterior: o mesmo nome sem a letra, na mesma praça, a Claquete mais
@@ -38,6 +39,12 @@ e as versões à mão do ano anterior.
    pelo nome, perto do dia, e a linha mostra o apelido da Claquete da Produção que casou. A linha sem Produção mostra o
    nome como veio da planilha, sem apelido.
 7. **Sem migração.** Os apelidos que já existem (guardados pelo nome) são descartados: quem quiser dá de novo.
+
+8. **Associar e juntar cards.** O card novo da mesma claquete e praça (criado à mão no Trello, ou o pedido avulso
+   que virou Produção nova) se **associa** à mão à Claquete do outro: os dois cards continuam, ligados à mesma
+   Claquete, com o mesmo apelido. Ver os cards associados **lado a lado** ou **separados** é preferência de cada
+   pessoa, uma chave só para todas as claquetes. Quem quiser um card só **junta**: as artes passam para o outro card e
+   o novo é arquivado no Trello. As duas ações ficam no card aberto e nas Duplicadas.
 
 ## Consequências
 

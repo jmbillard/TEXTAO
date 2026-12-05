@@ -1075,14 +1075,17 @@ o PDF voltam ao card novo, e o card que tinha ficado ganha um comentário. A có
 _Evitar_: card repetido, claquete duplicada (no envio, "duplicado" é a claquete que já tinha entrado hoje na produção:
 desde o #355, uma Produção do PROMeiro com a entrada de hoje; o Teable, de reserva)
 
-**Juntar cards** (decisão do usuário, 05/12/2026):
-Quando a mesma claquete, na mesma praça, acaba com dois cards: o roteiro de uma atração teve as artes produzidas e, depois, a
-edição pediu uma arte nova que foi feita num card novo (criado à mão no Trello, ou um **pedido avulso** que virou
-Produção nova em vez de ser juntado). Juntar deixa **um card só**: as artes do card novo entram nas **Artes do card** de
-destino (com quem fez e o estado), as Alterações, os anexos e os designers vão junto, a linha do tempo registra a
-junção, e o card novo é arquivado no Trello com um comentário apontando para o de destino. Tem desfazer. Faz-se no
-**card aberto** do card novo ("juntar a outro card", com os cards da mesma claquete e praça perto da data) e nas
-**Duplicadas**, como resolução do caso: a mesma ação, a mesma peça.
+**Associar e juntar cards** (decisão do usuário, 05/12/2026; ADR 0015, item 8):
+Quando a mesma claquete, na mesma praça, acaba com dois cards: o roteiro de uma atração teve as artes produzidas e,
+depois, a edição pediu uma arte nova que foi feita num card novo (criado à mão no Trello, ou um **pedido avulso** que
+virou Produção nova em vez de ser juntado). Duas ações, no **card aberto** do card novo e nas **Duplicadas**:
+- **Associar**: os dois cards continuam, ligados à mesma **Claquete** (o mesmo apelido). Cada pessoa escolhe, no
+  perfil, uma vez para todas as claquetes, se vê os cards associados **lado a lado** (nas listas, um embaixo do outro
+  com a ligação; no card aberto, um de cada vez, com o atalho para o outro) ou **separados**, como cards soltos.
+- **Juntar**: fica um card só. As artes do card novo entram nas **Artes do card** de destino (com quem fez e o
+  estado), as Alterações, os anexos e os designers vão junto, a linha do tempo registra, e o card novo é arquivado
+  no Trello com um comentário apontando para o de destino.
+As duas têm desfazer e a mesma permissão de atribuir arte na praça.
 _Evitar_: merge, mesclar, fundir
 
 **Apagar (no card)**:
