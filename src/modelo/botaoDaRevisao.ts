@@ -1,0 +1,164 @@
+/* O botão principal da revisão (#485, a spec #478): Enviar, Atualizar ou Próximo, num estado só, sem React. A tela
+   manda o estado do envio, o tour, os conectores, a pergunta da produção e a fila de revisão, e desenha o que volta:
+   o rótulo, a dica, o travado e a ação saem juntos, e não se desencontram. O próximo para revisar é escolhido aqui, uma
+   vez só (`filaDaRevisao`), para o botão, a seta da fila, a contagem e a tecla R da Fila.
+
+   ADR 0013 (o PROMeiro primeiro, conectores opcionais) mora aqui: o Enviar existe com o envio ao Trello ligado, no
+   exemplo do tour (quem decide o que ele faz é o tour) e na versão que herdou a Produção (#426: a revisão leva as artes
+   a ela, mesmo sem o Trello). Sem o Trello configurado, nada fala dele: nem a barra do polegar, nem o aviso do envio. */
+
+/** O estado do envio de um roteiro (o `EnvioTrello`): "herdado" (#347) é o reenvio que ficou com a Produção do envio
+ *  anterior e espera a revisão levar as artes a ela; "duplicado", a claquete que já tinha entrado pelo upload antigo. */
+export type EstadoDoEnvio = 'enviando' | 'enviado' | 'duplicado' | 'erro' | 'herdado';
+
+/** Um roteiro da fila de revisão: o que o próximo para revisar precisa saber dele. */
+export interface NaFila {
+  id: string;
+  revisadoPor?: unknown;
+  meta: { claquete?: string };
+}
+
+/** Quem está aberto em cada roteiro agora (pela id), fora a edição simultânea deste. */
+export type Presenca = Readonly<Record<string, readonly { email: string }[] | undefined>>;
+
+/** Eu: o meu e-mail (o roteiro aberto só por mim, noutra aba, não conta como ocupado) e o roteiro em que estou. */
+export interface Eu {
+  email?: string;
+  roteiro?: string;
+}
+
+/** A fila de revisão vista do roteiro em que estou. */
+export interface FilaDaRevisao<T extends NaFila> {
+  /** o próximo para revisar: o primeiro, na ordem, que ninguém revisou e ninguém mais está com aberto; sem nenhum, a
+   *  ida ao próximo volta para a fila */
+  proximo?: T;
+  /** quantos outros pedem revisão (o "+N para revisar") */
+  restam: number;
+  /** as setas da fila, que andam sem pular ninguém; no fim, a seguinte volta ao começo. Fora da fila, a seguinte é o
+   *  próximo para revisar. */
+  anterior?: T;
+  seguinte?: T;
+}
+
+/** Da fila de revisão em ordem (os roteiros que pedem revisão, mais o atual, na ordem da Fila), o próximo para revisar,
+ *  a contagem e as setas. */
+export function filaDaRevisao<T extends NaFila>(ordem: readonly T[], eu: Eu, presenca: Presenca): FilaDaRevisao<T> {
+  const meu = (eu.email ?? '').toLowerCase();
+  const deOutro = (id: string) => (presenca[id] ?? []).some((p) => p.email.toLowerCase() !== meu);
+  const proximo = ordem.find((r) => r.id !== eu.roteiro && !r.revisadoPor && !deOutro(r.id));
+  const i = ordem.findIndex((r) => r.id === eu.roteiro);
+  return {
+    proximo,
+    restam: ordem.length - (i >= 0 ? 1 : 0),
+    anterior: i > 0 ? ordem[i - 1] : undefined,
+    seguinte: i >= 0 ? (ordem[i + 1] ?? (i > 0 ? ordem[0] : undefined)) : proximo,
+  };
+}
+
+/** O que a tela sabe na hora de desenhar o botão. */
+export interface EstadoDaRevisao<T extends NaFila = NaFila> {
+  /** o envio deste roteiro (o da tela, ou o que a fila sabe); sem envio, undefined */
+  envio?: { estado: EstadoDoEnvio; erro?: string };
+  /** o envio ao Trello ligado nesta instância (a chave, o token e a lista) */
+  envioAoTrello: boolean;
+  /** o Trello configurado nesta instância (ADR 0013): sem ele, nenhum texto fala dele */
+  trelloConectado: boolean;
+  /** o exemplo do tour: o Enviar é do tour */
+  tour: boolean;
+  /** só leitura (o roteiro de outro, o histórico) */
+  leitura: boolean;
+  /** a revisão já pode mexer (a sala e o texto carregados) */
+  liberado: boolean;
+  /** a V2 do que já foi enviado: atualiza o card que já existe */
+  v2: boolean;
+  /** a pergunta da produção: a claquete já está na produção da arte, falta decidir se é uma V2 */
+  naProducao: boolean;
+  /** a fila de revisão em ordem (os que pedem revisão, mais o atual), quem sou e quem está em cada roteiro */
+  ordem: readonly T[];
+  eu: Eu;
+  presenca: Presenca;
+  /** o nome da complexidade do card e o atalho do botão, para a dica */
+  complexidade: string;
+  atalho: string;
+}
+
+/** O que o botão faz: o envio simulado do tour, mandar e ir ao próximo, abrir a comparação com a produção, ir ao
+ *  próximo, ou nada (travado, mandando, ou sem próximo). */
+export type AcaoPrincipal = 'tour' | 'mandar' | 'comparar' | 'proximo' | 'nada';
+
+/** O botão principal e o que a tela desenha em volta dele, decididos juntos. */
+export interface BotaoPrincipal<T extends NaFila = NaFila> {
+  /** sem nada para mandar e sem próximo, o botão não aparece */
+  visivel: boolean;
+  rotulo: string;
+  /** o `title` (sem dica no erro sem mensagem) */
+  dica: string | undefined;
+  travado: boolean;
+  acao: AcaoPrincipal;
+  /** o quadro, quando manda; a seta, quando vai ao próximo */
+  icone: 'quadro' | 'seta';
+  /** o envio deu erro: o botão fica no tom do erro */
+  erro: boolean;
+  /** o botão manda este roteiro (a seta da fila, então, pula sem mandar) */
+  vaiMandar: boolean;
+  /** já foi: o botão do Trello aparece ao lado */
+  noTrello: boolean;
+  /** a pergunta da produção fica à vista (e o botão, travado até decidir) */
+  perguntaProducao: boolean;
+  /** o nome da barra do polegar, no celular */
+  nomeDaBarra: string;
+  fila: FilaDaRevisao<T>;
+}
+
+/** Do estado da revisão, o botão principal: o rótulo, a dica, o travado e a ação, juntos. */
+export function botaoPrincipal<T extends NaFila>(e: EstadoDaRevisao<T>): BotaoPrincipal<T> {
+  const fila = filaDaRevisao(e.ordem, e.eu, e.presenca);
+  const estado = e.envio?.estado;
+  const podeMandar = (e.envioAoTrello || e.tour || estado === 'herdado') && !e.leitura && e.liberado;
+  const noTrello = estado === 'enviado' || estado === 'duplicado';
+  const vaiMandar = podeMandar && !noTrello;
+  const perguntaProducao = vaiMandar && e.naProducao;
+  const proximo = fila.proximo;
+  const atalho = `(${e.atalho})`;
+  const rotulo =
+    estado === 'enviando' ? 'Mandando…' : !vaiMandar ? 'Próximo' : estado === 'erro' ? 'Tentar de novo' : e.v2 || estado === 'herdado' ? 'Atualizar' : 'Enviar';
+  const oQueFaz = estado === 'herdado' ? 'Leva as artes desta versão ao card que já existe' : e.v2 ? 'Põe as artes novas no card que já existe' : 'Cria o card com as artes, os campos e o PDF';
+  const dica = !vaiMandar
+    ? `${proximo?.meta.claquete || 'Próximo roteiro'} ${atalho}`
+    : perguntaProducao
+      ? 'Antes, compare com o que já está no Trello e decida'
+      : estado === 'erro'
+        ? e.envio?.erro
+        : `${oQueFaz} · complexidade ${e.complexidade}${proximo ? ` e abre ${proximo.meta.claquete || 'o próximo'}` : ''} ${atalho}`;
+  const acao: AcaoPrincipal =
+    !e.liberado || estado === 'enviando' ? 'nada' : e.tour ? 'tour' : !vaiMandar ? (proximo ? 'proximo' : 'nada') : perguntaProducao ? 'comparar' : 'mandar';
+  return {
+    visivel: vaiMandar || !!proximo,
+    rotulo,
+    dica,
+    travado: !e.liberado || estado === 'enviando' || perguntaProducao,
+    acao,
+    icone: vaiMandar ? 'quadro' : 'seta',
+    erro: estado === 'erro',
+    vaiMandar,
+    noTrello,
+    perguntaProducao,
+    nomeDaBarra: e.trelloConectado ? 'Enviar ao Trello' : 'Enviar',
+    fila,
+  };
+}
+
+/** A volta do envio: o estado, o card (sem ele, a Produção sem o Trello, #426) e os avisos do servidor. */
+export interface VoltaDoEnvio {
+  estado: string;
+  url?: string;
+  avisos?: string[];
+}
+
+/** O aviso depois do envio. Sem o Trello configurado (ADR 0013, #436), o que não foi são as artes para a Produção. */
+export function avisoDoEnvio(volta: VoltaDoEnvio | { erro: string }, trelloConectado: boolean): string {
+  if ('erro' in volta) return `${trelloConectado ? 'Não foi para o Trello' : 'As artes não foram para a Produção'}: ${volta.erro}`;
+  if (volta.estado === 'duplicado') return 'Essa claquete já tinha entrado hoje pelo upload antigo. Não criei outro card.';
+  if (volta.avisos?.length) return `Foi para o Trello, mas: ${volta.avisos[0]}${volta.avisos.length > 1 ? ` (e mais ${volta.avisos.length - 1})` : ''}.`;
+  return volta.url ? 'Foi para o Trello.' : 'As artes foram para a Produção.';
+}

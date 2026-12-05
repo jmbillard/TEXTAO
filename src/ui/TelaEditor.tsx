@@ -29,7 +29,8 @@ import {
 } from '../editor/extensoes';
 import { artesDoEnvio, artesForaDoCard, artesForaDoTextoDaRevisao, artesUnicas, chavesQueExistem, complexidadeDaArte, exportar, listaDeArtes, NOME_DA_COMPLEXIDADE, pendencias, pendenciasDetalhadas, quantasAProduzir, TEXTO_CONFIRMAR_DATA, type Complexidade, type Saida } from '../modelo/exportar';
 import { complexidadeDoCard as complexidadeDasArtes, decidirNaLista, type GestoNaLista } from '../modelo/artesDaRevisao';
-import { agruparPorDia, claqueteParaMostrar, pedeRevisao, pendentes, proximoParaRevisar } from './fila';
+import { claqueteParaMostrar, ordemDaRevisao } from './fila';
+import { avisoDoEnvio, botaoPrincipal as decidirOBotao, filaDaRevisao } from '../modelo/botaoDaRevisao';
 import { chaveDeArte } from '../modelo/diferencas';
 import {
   ETIQUETAS, juntarTipos, NOMES_COLUNAS, normalizarSubtipo, tiposDaArte, novoId, subtiposDeArte, type ArteDoAcervo, type Meta, type Pessoa, type Roteiro,
@@ -1059,9 +1060,9 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
     return () => window.removeEventListener('keydown', ouvir, true);
   }, []);
 
-  // o próximo roteiro para revisar, na ordem da fila: o que ninguém revisou e ninguém está com aberto agora
-  // (proximoParaRevisar). O editor não ouve a fila ao vivo: quem está em cada roteiro vem de uma consulta ao servidor,
-  // ao abrir (para o rótulo do botão e o aviso) e de novo na hora de ir ao próximo
+  // a fila de revisão, para o próximo para revisar, a contagem e as setas (o núcleo do botão, `filaDaRevisao`, escolhe).
+  // O editor não ouve a fila ao vivo: quem está em cada roteiro vem de uma consulta ao servidor, ao abrir (para o
+  // rótulo do botão e o aviso) e de novo na hora de ir ao próximo
   const [fila, setFila] = useState<Resumo[]>([]);
   const [presenca, setPresenca] = useState<PresencaNosRoteiros>({});
   useEffect(() => {
@@ -1070,15 +1071,13 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   useEffect(() => {
     if (!doTour) void quemNosRoteiros().then(setPresenca);
   }, [doTour]);
-  const proximo = useMemo(() => {
-    const { proximos } = agruparPorDia(pendentes(fila).filter((r) => r.id !== inicial.id && pedeRevisao(r)));
-    return { r: proximoParaRevisar(fila, { email: pessoa?.email, roteiro: inicial.id }, presenca), total: proximos.reduce((n, g) => n + g.itens.length, 0) };
-  }, [fila, presenca, inicial.id, pessoa?.email]);
+  const ordemDaFila = useMemo(() => ordemDaRevisao(fila, inicial.id), [fila, inicial.id]);
+  const euNaFila = { email: pessoa?.email, roteiro: inicial.id };
   /** Vai ao próximo para revisar, com a fila e a presença lidas agora (mudam enquanto se revisa: um colega pode ter
       aberto o que era o próximo). Sem nenhum livre, volta para a fila, que comemora se tiver zerado. */
   const irAoProximo = async () => {
     const [agoraNaFila, agoraNosRoteiros] = await Promise.all([armazenamento.listar().catch(() => fila), quemNosRoteiros()]);
-    const r = proximoParaRevisar(agoraNaFila, { email: pessoa?.email, roteiro: inicial.id }, agoraNosRoteiros);
+    const r = filaDaRevisao(ordemDaRevisao(agoraNaFila, inicial.id), euNaFila, agoraNosRoteiros).proximo;
     if (r) abrir(r.id);
     else voltar();
   };
@@ -1111,14 +1110,6 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
     const chaves = (l: ArteDoAcervo[] | undefined) => (l ?? []).map((a) => [a.chave, a.claquete, a.entregue ?? '', a.noAcervo ?? ''].join('~')).sort().join('|');
     if (chaves(ja) !== chaves(meta.jaExistem)) mudarMeta({ jaExistem: ja.length ? ja : undefined }, true);
   }, [acervo, saida.artes, liberado]); // eslint-disable-line react-hooks/exhaustive-deps
-  // anterior e seguinte na ordem da fila de revisão (este roteiro incluído), para andar por ela
-  const vizinhos = useMemo(() => {
-    const { proximos } = agruparPorDia(pendentes(fila).filter((r) => r.id === inicial.id || pedeRevisao(r)));
-    const ordem = proximos.flatMap((g) => g.itens);
-    const i = ordem.findIndex((r) => r.id === inicial.id);
-    return { anterior: i > 0 ? ordem[i - 1] : undefined, // no fim da fila, volta para o começo
-      seguinte: i >= 0 ? (ordem[i + 1] ?? (i > 0 ? ordem[0] : undefined)) : proximo.r };
-  }, [fila, inicial.id, proximo.r]);
 
   // fechar com Esc ou clicando fora
   useEffect(() => {
@@ -1234,10 +1225,24 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   /* ---------- Trello ---------- */
   const [envio, setEnvio] = useState<EnvioTrello | undefined>();
   const estadoTrello = envio ?? fila.find((r) => r.id === inicial.id)?.trello;
-  // o exemplo do tour tem o Enviar mesmo sem Trello: quem decide o que ele faz é o tour
-  // #426: a cópia do aprovado já tem a Produção (o "herdado"): a revisão leva as artes a ela, mesmo sem o Trello
-  const podeMandar = (temTrello() || doTour || estadoTrello?.estado === 'herdado') && !leitura && liberado;
-  const noTrello = estadoTrello?.estado === 'enviado' || estadoTrello?.estado === 'duplicado';
+  /** O botão principal (Enviar, Atualizar ou Próximo), num estado só: o rótulo, a dica, o travado e a ação saem juntos
+      do núcleo, com o próximo para revisar e as setas da fila (ADR 0013: quando há o Enviar sem o Trello). */
+  const botao = decidirOBotao({
+    envio: estadoTrello,
+    envioAoTrello: temTrello(),
+    trelloConectado: temConector('trello'),
+    tour: doTour,
+    leitura,
+    liberado,
+    v2: !!meta.v2De,
+    naProducao: !!meta.naProducao,
+    ordem: ordemDaFila,
+    eu: euNaFila,
+    presenca,
+    complexidade: NOME_DA_COMPLEXIDADE[complexidadeDoCard],
+    atalho: atalho('Mod-Enter'),
+  });
+  const { fila: naFila, noTrello, vaiMandar } = botao;
   /** Grava o que está na tela e cria o card. */
   const mandarTrello = async () => {
     setEnvio({ estado: 'enviando', em: new Date().toISOString() });
@@ -1246,49 +1251,36 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
       await armazenamento.salvar(atual);
       const r = await mandarParaTrello(atual);
       setEnvio({ estado: r.estado, url: r.url, em: new Date().toISOString(), por: pessoa?.nome });
-      if (r.estado === 'duplicado') avisar('Essa claquete já tinha entrado hoje pelo upload antigo. Não criei outro card.');
-      else if (r.avisos?.length) avisar(`Foi para o Trello, mas: ${r.avisos[0]}${r.avisos.length > 1 ? ` (e mais ${r.avisos.length - 1})` : ''}.`);
       // #426: a Produção do aprovado sem card (sem o Trello) recebe as artes no PROMeiro
-      else avisar(r.url ? 'Foi para o Trello.' : 'As artes foram para a Produção.');
+      avisar(avisoDoEnvio(r, temConector('trello')));
       return true;
     } catch (e) {
       const erro = e instanceof Error ? e.message : 'o servidor não respondeu';
       setEnvio({ estado: 'erro', erro, em: new Date().toISOString() });
       // #436: sem o Trello nesta instância, o que não foi são as artes para a Produção
-      avisar(`${temConector('trello') ? 'Não foi para o Trello' : 'As artes não foram para a Produção'}: ${erro}`);
+      avisar(avisoDoEnvio({ erro }, temConector('trello')));
       return false;
     }
   };
 
-  const perguntaProducao = meta.naProducao && !noTrello && podeMandar ? meta.naProducao : undefined;
+  const perguntaProducao = botao.perguntaProducao ? meta.naProducao : undefined;
 
   /** O botão principal: manda (ou atualiza o card da v2) e vai para o próximo; já mandado, só vai para o próximo. */
-  const vaiMandar = podeMandar && !noTrello;
-  const rotuloPrincipal =
-    estadoTrello?.estado === 'enviando'
-      ? 'Mandando…'
-      : !vaiMandar
-        ? 'Próximo'
-        : estadoTrello?.estado === 'erro'
-          ? 'Tentar de novo'
-          : meta.v2De || estadoTrello?.estado === 'herdado'
-            ? 'Atualizar'
-            : 'Enviar';
   const acaoPrincipal = async () => {
-    if (!liberado || estadoTrello?.estado === 'enviando') return;
+    // travado, mandando ou sem o próximo, o núcleo diz 'nada' e o clique (ou o Ctrl+Enter) não faz nada
     // o exemplo nunca vai ao Trello: o Enviar dele é do tour, que só aceita no passo de enviar. Aceito, o envio é
     // simulado, só na memória: "Mandando…" por um instante, e o tour leva de volta à fila
-    if (doTour) {
+    if (botao.acao === 'tour') {
       if (!enviarNoTour()) return;
       setEnvio({ estado: 'enviando', em: new Date().toISOString() });
       const [simulado] = await Promise.all([enviarExemplo(nucleo.roteiro()), new Promise((ok) => setTimeout(ok, MANDANDO_NO_TOUR_MS))]);
       setEnvio(simulado);
       return enviadoNoTour();
     }
-    if (!vaiMandar) return proximo.r && irAoProximo();
-    if (perguntaProducao) return comparar(inicial.id);
+    if (botao.acao === 'proximo') return irAoProximo();
+    if (botao.acao === 'comparar') return comparar(inicial.id);
     // nada impede o envio: as pendências ficam à vista ao lado, e o que faltar o n8n completa depois
-    if (await mandarTrello()) await irAoProximo();
+    if (botao.acao === 'mandar' && (await mandarTrello())) await irAoProximo();
   };
   const acaoRef = useRef(acaoPrincipal);
   acaoRef.current = acaoPrincipal;
@@ -1684,36 +1676,23 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   const noTrelloEl = noTrello && (
     <BotaoDoTrello href={estadoTrello?.url} lado="antes" className="no-trello" title={estadoTrello?.url ? `No Trello${estadoTrello.por ? ` · mandado por ${estadoTrello.por}` : ''}` : 'A claquete já tinha entrado pelo upload antigo'} />
   );
-  const botaoPrincipal = (podeMandar && !noTrello) || proximo.r ? (
+  const botaoPrincipal = botao.visivel ? (
     <div className="acao-principal">
-      <button
-        className={`botao primario ${estadoTrello?.estado === 'erro' ? 'erro' : ''}`}
-        disabled={!liberado || estadoTrello?.estado === 'enviando' || (podeMandar && !noTrello && !!perguntaProducao)}
-        title={
-          podeMandar && !noTrello
-            ? perguntaProducao
-              ? 'Antes, compare com o que já está no Trello e decida'
-              : estadoTrello?.estado === 'erro'
-                ? estadoTrello.erro
-                : `${estadoTrello?.estado === 'herdado' ? 'Leva as artes desta versão ao card que já existe' : meta.v2De ? 'Põe as artes novas no card que já existe' : 'Cria o card com as artes, os campos e o PDF'} · complexidade ${NOME_DA_COMPLEXIDADE[complexidadeDoCard]}${proximo.r ? ` e abre ${proximo.r.meta.claquete || 'o próximo'}` : ''} (${atalho('Mod-Enter')})`
-            : `${proximo.r?.meta.claquete || 'Próximo roteiro'} (${atalho('Mod-Enter')})`
-        }
-        onClick={() => void acaoPrincipal()}
-      >
-        {podeMandar && !noTrello && <Icone nome="quadro" tam={15} traco={2.2} />}
-        {rotuloPrincipal}
-        {!podeMandar || noTrello ? <Icone nome="seta" tam={14} traco={2.2} /> : null}
+      <button className={`botao primario ${botao.erro ? 'erro' : ''}`} disabled={botao.travado} title={botao.dica} onClick={() => void acaoPrincipal()}>
+        {botao.icone === 'quadro' && <Icone nome="quadro" tam={15} traco={2.2} />}
+        {botao.rotulo}
+        {botao.icone === 'seta' ? <Icone nome="seta" tam={14} traco={2.2} /> : null}
       </button>
     </div>
   ) : null;
 
   // Marcações | Original: no computador, quando a folha tem as setas da fila, ele entra na linha delas, depois da seta do
   // próximo (solto no canto, ficava por cima da seta e ela aparecia através do "Original")
-  const comNav = !!(vizinhos.anterior || vizinhos.seguinte || proximo.total > 0);
+  const comNav = !!(naFila.anterior || naFila.seguinte || naFila.restam > 0);
   const seletorNaNav = temOriginal && comNav && !celular;
   const seletorDaVista = <SeletorDoOriginal vista={vista} mudar={setVista} nome={inicial.original?.nome} naNav={seletorNaNav} />;
-  const setaSeguinte = vizinhos.seguinte ? (
-    <button className="botao-icone seta-nav" title={`${vaiMandar ? 'Pular, sem mandar, para' : 'Próximo:'} ${vizinhos.seguinte.meta.claquete || 'o próximo'}`} aria-label={vaiMandar ? 'Pular para o próximo' : 'Próximo roteiro'} onClick={() => abrir(vizinhos.seguinte!.id)}>
+  const setaSeguinte = naFila.seguinte ? (
+    <button className="botao-icone seta-nav" title={`${vaiMandar ? 'Pular, sem mandar, para' : 'Próximo:'} ${naFila.seguinte.meta.claquete || 'o próximo'}`} aria-label={vaiMandar ? 'Pular para o próximo' : 'Próximo roteiro'} onClick={() => abrir(naFila.seguinte!.id)}>
       <Icone nome="seta" tam={17} traco={2.2} />
     </button>
   ) : null;
@@ -1848,14 +1827,14 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
             )}
             {comNav && (
               <nav className="nav-folha" aria-label="Fila de revisão">
-                {vizinhos.anterior ? (
-                  <button className="botao-icone seta-nav voltar" title={`Anterior: ${vizinhos.anterior.meta.claquete || 'sem claquete'}`} aria-label="Roteiro anterior" onClick={() => abrir(vizinhos.anterior!.id)}>
+                {naFila.anterior ? (
+                  <button className="botao-icone seta-nav voltar" title={`Anterior: ${naFila.anterior.meta.claquete || 'sem claquete'}`} aria-label="Roteiro anterior" onClick={() => abrir(naFila.anterior!.id)}>
                     <Icone nome="seta" tam={17} traco={2.2} />
                   </button>
                 ) : (
                   <span />
                 )}
-                <span className="restam-mao">{proximo.total ? <><b>+{proximo.total}</b> para revisar</> : 'último da fila'}</span>
+                <span className="restam-mao">{naFila.restam ? <><b>+{naFila.restam}</b> para revisar</> : 'último da fila'}</span>
                 {seletorNaNav ? (
                   <span className="nav-direita">
                     {setaSeguinte}
@@ -2008,7 +1987,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
         </div>
       ) : celular ? (
         // no celular, no lugar das estatísticas: a maior complexidade, as artes a produzir e o Enviar, ao alcance do polegar
-        <footer className="barra-enviar" aria-label={temConector('trello') ? 'Enviar ao Trello' : 'Enviar'}>
+        <footer className="barra-enviar" aria-label={botao.nomeDaBarra}>
           <span className={`cx-card n${complexidadeDoCard}`} title="O card vai com a maior complexidade das artes"><span className="cx-pe"><FogoComTroca n={complexidadeDoCard} /></span><b>{NOME_DA_COMPLEXIDADE[complexidadeDoCard]}</b></span>
           <span className="conta"><b>{nAProduzir}</b> {nAProduzir === 1 ? 'arte' : 'artes'}</span>
           {noTrelloEl}

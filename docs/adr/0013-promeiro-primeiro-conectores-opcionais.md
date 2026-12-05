@@ -55,3 +55,8 @@ aviso do que falta); sem o Teams, saem a página Teams da Configuração e o Car
 variável: os endereços ficam na Configuração › Teams (#388), e é nela que ele se liga, então a página existe em toda
 instância de verdade e só a demonstração, que ignora os conectores, fica sem. Pelo mesmo motivo (ela ignora as
 variáveis do stack), a demonstração não mostra o "Pode apagar do Portainer" nem diz onde a chave-mestra mora.
+
+**O botão principal da revisão (#485).** O Enviar, o Atualizar e o Próximo saem de um núcleo só,
+`src/modelo/botaoDaRevisao.ts`, que guarda esta decisão no botão: o Enviar existe com o envio ao Trello ligado, no
+exemplo do tour e na versão que herdou a Produção (#426), mesmo sem o Trello; sem o Trello configurado, nem a barra do
+polegar nem o aviso do envio falam dele.
