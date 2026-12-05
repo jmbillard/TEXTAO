@@ -463,19 +463,6 @@ export function artesForaDoTextoDaRevisao(saida: Saida, meta: Pick<Meta, 'artesF
   return (meta.artesForaDoTexto ?? []).filter((n) => !doTexto.has(chaveDeArte(n)));
 }
 
-/** #372: a arte fora do texto incluída na revisão sem Produção (o nome em maiúsculas; a mesma, pela chave, não repete). */
-export function incluirForaDoTexto(meta: Pick<Meta, 'artesForaDoTexto'>, nome: string): Pick<Meta, 'artesForaDoTexto'> {
-  const n = nome.replace(/\s+/g, ' ').trim().toUpperCase();
-  const atuais = meta.artesForaDoTexto ?? [];
-  if (!n || atuais.some((a) => chaveDeArte(a) === chaveDeArte(n))) return { artesForaDoTexto: atuais };
-  return { artesForaDoTexto: [...atuais, n] };
-}
-
-/** #372: tira a arte fora do texto incluída na revisão sem Produção. */
-export function tirarForaDoTexto(meta: Pick<Meta, 'artesForaDoTexto'>, nome: string): Pick<Meta, 'artesForaDoTexto'> {
-  return { artesForaDoTexto: (meta.artesForaDoTexto ?? []).filter((a) => chaveDeArte(a) !== chaveDeArte(nome)) };
-}
-
 /** As artes que vão ao card no envio (#372): as do texto (`artesDoEnvio`) e, depois, as fora do texto da revisão. */
 export function artesParaOCard(saida: Saida, meta: Meta) {
   const fora = artesForaDoTextoDaRevisao(saida, meta).map((texto) => ({ texto, tipo: '', tipos: [] as string[], existe: false, complexidade: complexidadeDaArte(meta, chaveDeArte(texto)) }));
@@ -671,77 +658,12 @@ export function chavesQueExistem(meta: Pick<Meta, 'jaExiste' | 'jaExistem' | 'na
   return existem;
 }
 
-/** Marca as artes (pelas chaves) como já existe (✓), não produzir (✕) ou de volta à lista (null), e devolve as listas
- *  novas das marcas. A arte do acervo devolvida à lista fica lembrada como "produzir", para não voltar riscada. */
-export function remarcar(meta: Pick<Meta, 'jaExiste' | 'jaExistem' | 'naoProduzir' | 'produzir'>, chaves: string[], como: 'existe' | 'fora' | null): Pick<Meta, 'jaExiste' | 'naoProduzir' | 'produzir'> {
-  const ja = new Set(meta.jaExiste ?? []);
-  const fora = new Set(meta.naoProduzir ?? []);
-  const prod = new Set(meta.produzir ?? []);
-  const doAcervo = new Set((meta.jaExistem ?? []).map((a) => a.chave));
-  for (const k of chaves) {
-    ja.delete(k);
-    fora.delete(k);
-    prod.delete(k);
-    if (como === 'existe') ja.add(k);
-    if (como === 'fora') fora.add(k);
-    if (!como && doAcervo.has(k)) prod.add(k);
-  }
-  const lista = (s: Set<string>) => (s.size ? [...s] : undefined);
-  return { jaExiste: lista(ja), naoProduzir: lista(fora), produzir: lista(prod) };
-}
-
-/** "Já existe" pelo teclado, como a bolinha do índice: se alguma das artes ainda vai ser produzida, todas viram "já
- *  existe"; se todas já saíram da lista (já existe ou fora), todas voltam para ela. */
-export function alternarJaExiste(meta: Pick<Meta, 'jaExiste' | 'jaExistem' | 'naoProduzir' | 'produzir'>, chaves: string[]): Pick<Meta, 'jaExiste' | 'naoProduzir' | 'produzir'> {
-  const existem = chavesQueExistem(meta);
-  const fora = new Set(meta.naoProduzir ?? []);
-  return remarcar(meta, chaves, chaves.every((k) => existem.has(k) || fora.has(k)) ? null : 'existe');
-}
-
-/** A quais artes valem as teclas da lista (1, 2, 3 e E): a seleção inteira; sem seleção, a arte sob o mouse; sem ela,
- *  a última clicada. */
-export function alvosDoTeclado<T>(selecionadas: T[], sobOMouse: T | null, ultimaClicada: T | null): T[] {
-  if (selecionadas.length) return selecionadas;
-  const uma = sobOMouse ?? ultimaClicada;
-  return uma == null ? [] : [uma];
-}
-
 /** Complexidade da arte: BAIXA, MÉDIA ou ALTA, na escala do campo do Trello e da produção da arte. */
 export type Complexidade = 1 | 2 | 3;
 export const NOME_DA_COMPLEXIDADE: Record<Complexidade, string> = { 1: 'BAIXA', 2: 'MÉDIA', 3: 'ALTA' };
 
 /** A complexidade da arte (pela chave): a não marcada é BAIXA. */
 export const complexidadeDaArte = (meta: Pick<Meta, 'complexidade'>, chave: string): Complexidade => meta.complexidade?.[chave] ?? 1;
-
-/** O clique no fogo: sobe um nível (BAIXA → MÉDIA → ALTA → BAIXA). Devolve as marcas novas; a BAIXA não é guardada. */
-export function subirComplexidade(meta: Pick<Meta, 'complexidade'>, chave: string): Pick<Meta, 'complexidade'> {
-  const n = complexidadeDaArte(meta, chave);
-  const marcas = { ...meta.complexidade };
-  if (n === 3) delete marcas[chave];
-  else marcas[chave] = n === 1 ? 2 : 3;
-  return { complexidade: Object.keys(marcas).length ? marcas : undefined };
-}
-
-/** As teclas 1, 2 e 3 e a barra de lote: levam as artes direto ao nível. A que já existe e a que está fora não têm
- *  fogo e ficam como estão; a BAIXA não é guardada. */
-export function marcarComplexidade(meta: Pick<Meta, 'complexidade' | 'jaExiste' | 'jaExistem' | 'naoProduzir' | 'produzir'>, chaves: string[], n: Complexidade): Pick<Meta, 'complexidade'> {
-  const existem = chavesQueExistem(meta);
-  const fora = new Set(meta.naoProduzir ?? []);
-  const marcas = { ...meta.complexidade };
-  for (const k of chaves) {
-    if (existem.has(k) || fora.has(k)) continue;
-    if (n === 1) delete marcas[k];
-    else marcas[k] = n;
-  }
-  return { complexidade: Object.keys(marcas).length ? marcas : undefined };
-}
-
-/** A complexidade do card: a maior das artes a produzir (a que já existe e a que está fora não contam); sem nenhuma, BAIXA. */
-export function complexidadeDoRoteiro(meta: Pick<Meta, 'complexidade' | 'jaExiste' | 'jaExistem' | 'naoProduzir' | 'produzir'>, chaves: string[]): Complexidade {
-  const existem = chavesQueExistem(meta);
-  const fora = new Set(meta.naoProduzir ?? []);
-  return Math.max(1, ...chaves.filter((k) => !existem.has(k) && !fora.has(k)).map((k) => complexidadeDaArte(meta, k))) as Complexidade;
-}
 
 /** As artes do roteiro que estão no acervo da atração e ninguém resolveu (com elas já riscadas, normalmente nenhuma). */
 export function artesQueJaExistem(saida: Saida): string[] {

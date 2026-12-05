@@ -27,13 +27,14 @@ import {
   atualizarMarca, dividirArte, limparMarcas, listarMarcas, marcaEm, marcarArte,
   marcarArte as marcarArteNoTexto, partesDaArte, prepararColagem, Reconhecimento, SoMarcas, Teclado, type MarcaNoDoc,
 } from '../editor/extensoes';
-import { alternarJaExiste, alvosDoTeclado, artesDoEnvio, artesForaDoCard, artesForaDoTextoDaRevisao, incluirForaDoTexto, tirarForaDoTexto, artesUnicas, chavesQueExistem, complexidadeDaArte, complexidadeDoRoteiro, exportar, listaDeArtes, marcarComplexidade, NOME_DA_COMPLEXIDADE, pendencias, pendenciasDetalhadas, quantasAProduzir, remarcar, subirComplexidade, TEXTO_CONFIRMAR_DATA, type Complexidade, type Saida } from '../modelo/exportar';
+import { artesDoEnvio, artesForaDoCard, artesForaDoTextoDaRevisao, artesUnicas, chavesQueExistem, complexidadeDaArte, exportar, listaDeArtes, NOME_DA_COMPLEXIDADE, pendencias, pendenciasDetalhadas, quantasAProduzir, TEXTO_CONFIRMAR_DATA, type Complexidade, type Saida } from '../modelo/exportar';
+import { complexidadeDoCard as complexidadeDasArtes, decidirNaLista, type GestoNaLista } from '../modelo/artesDaRevisao';
 import { agruparPorDia, claqueteParaMostrar, pedeRevisao, pendentes, proximoParaRevisar } from './fila';
 import { chaveDeArte } from '../modelo/diferencas';
 import {
-  ETIQUETAS, juntarTipos, NOMES_COLUNAS, nomesDosTipos, normalizarSubtipo, tiposDaArte, novoId, SUBTIPOS_ARTE, subtiposDeArte, type ArteDoAcervo, type Meta, type Pessoa, type Roteiro, type SubtipoArte,
+  ETIQUETAS, juntarTipos, NOMES_COLUNAS, normalizarSubtipo, tiposDaArte, novoId, subtiposDeArte, type ArteDoAcervo, type Meta, type Pessoa, type Roteiro,
 } from '../modelo/tipos';
-import { BotaoDeVoltar, BotaoDoTrello, Claquete, EscolhaDeNome, EscolhaDeTipo, MarcaDeSalvo, MenuDeOpcoes, Miniatura, PalpiteAMao, SugestoesEmBotoes, TextoDaClaquete, tracoDe, useSaida, type PalpiteNoCampo } from './pecas';
+import { BotaoDeVoltar, BotaoDoTrello, Claquete, EscolhaDeNome, MarcaDeSalvo, MenuDeOpcoes, PalpiteAMao, SugestoesEmBotoes, TextoDaClaquete, tracoDe, useSaida, type PalpiteNoCampo } from './pecas';
 import { estadoDoRedator, paragrafosDoDoc, recusarPalpite, sugeridosDoMenu } from '../modelo/redator';
 import { useTelaDeCelular } from './faixa';
 import { Icone, Selo, type NomeIcone } from './icones';
@@ -534,7 +535,6 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   const [popover, setPopover] = useState<{ nome: 'arte' | 'etiqueta'; id: string } | null>(null);
   const [exportando, setExportando] = useState(false);
   const [realce, setRealce] = useState<string | null>(null);
-  const [aberta, setAberta] = useState<string | null>(null);
   // as falas aparecem no texto, a menos que a pessoa tenha recolhido (a escolha fica no navegador)
   const [sonorasNoTexto, setSonorasNoTexto] = useState(() => {
     try {
@@ -899,8 +899,6 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
     }, DESTAQUE_NO_CELULAR_MS);
   };
 
-  /** Tipos de arte escondidos por enquanto: a lista é só das artes, com índice, e dá para tirar uma arte por ela. */
-  const TIPOS_NA_LISTA = false;
   // Tirar do checklist, de dois jeitos: "já existe" (✓: vai na linha JÁ EXISTEM do card e, no envio, entra no acervo da
   // atração) ou "não produzir" (✕: só sai). A arte que já está no acervo vem riscada sozinha. A bolinha do índice marca
   // "já existe" na arte a produzir e devolve ao checklist a que já existe ou está fora.
@@ -944,68 +942,44 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
       editor.off('transaction', redesenharRiscos);
     };
   }, [editor, redesenharRiscos]);
-  const marcarArte = (a: (typeof artes)[number], como: 'existe' | 'fora' | null) => {
-    mudarMeta(remarcar(meta, [chaveDeArte(a.texto)], como));
-    setRealce(null);
-    avisar(como === 'existe' ? `"${a.texto}" já existe: sai do checklist e, no envio, entra no acervo.` : como === 'fora' ? `"${a.texto}" não vai ser produzida.` : `"${a.texto}" volta para o checklist.`);
-  };
-  // a complexidade da arte: o clique no fogo sobe um nível; o card leva a maior das artes a produzir
-  const subirFogo = (a: { texto: string }) => mudarMeta(subirComplexidade(meta, chaveDeArte(a.texto)));
-  // #372: as artes fora do texto (o "+ arte" da revisão antes do card: um QR Code, a proposta da arte), guardadas no
-  // roteiro até o envio criar o card
-  const foraDaRevisao = useMemo(() => artesForaDoTextoDaRevisao(saida, meta), [saida, meta]);
-  const incluirArteFora = (nome: string) => {
-    if (artes.some((a) => chaveDeArte(a.texto) === chaveDeArte(nome))) return avisar(`"${nome}" já está no texto.`);
-    mudarMeta(incluirForaDoTexto(meta, nome));
-  };
-  const complexidadeDoCard = useMemo(() => complexidadeDoRoteiro(meta, [...saida.artes.map((a) => chaveDeArte(a.texto)), ...foraDaRevisao.map(chaveDeArte)]), [meta, saida, foraDaRevisao]);
-
   // várias de uma vez: Shift+clique seleciona um trecho da lista, Ctrl/⌘+clique soma uma; a barra marca todas juntas
   const [selecionadas, setSelecionadas] = useState<string[]>([]);
   const ancoraSel = useRef<string | null>(null);
+  // #372: as artes fora do texto (o "+ arte" da revisão antes do card: um QR Code, a proposta da arte), guardadas no
+  // roteiro até o envio criar o card
+  const foraDaRevisao = useMemo(() => artesForaDoTextoDaRevisao(saida, meta), [saida, meta]);
+  const complexidadeDoCard = useMemo(() => complexidadeDasArtes(meta, saida.artes), [meta, saida]);
+  /** #484: o gesto na lista (o clique, a tecla, o lote, o "+ arte") vai ao núcleo, que decide as marcas novas, a
+   *  seleção e o aviso; a tela só aplica. Devolve se o gesto fez alguma coisa. */
+  const naLista = (gesto: GestoNaLista) => {
+    const d = decidirNaLista({ meta, artes, selecionadas, ancora: ancoraSel.current, celular }, gesto);
+    if (!d) return false;
+    if (d.meta) mudarMeta(d.meta);
+    ancoraSel.current = d.ancora;
+    if (d.selecionadas.length !== selecionadas.length || d.selecionadas.some((id, k) => id !== selecionadas[k])) setSelecionadas(d.selecionadas);
+    if (d.aviso) avisar(d.aviso);
+    return true;
+  };
+  /** A bolinha e o ✕ da arte: o realce sai, como o do mouse que saiu da linha. */
+  const marcarArte = (gesto: GestoNaLista) => {
+    naLista(gesto);
+    setRealce(null);
+  };
   const clicarArte = (a: (typeof artes)[number], e: React.MouseEvent) => {
     // no celular, o toque no nome leva até a arte no texto (o lote começa segurando a linha: dedoNaLista)
     if (celular) {
-      setSelecionadas([]);
-      ancoraSel.current = a.id;
+      naLista({ tipo: 'clicar', id: a.id, modo: 'ir' });
       return apontarNoTexto(a);
     }
     if (leitura || !(e.shiftKey || e.metaKey || e.ctrlKey)) {
-      setSelecionadas([]);
-      ancoraSel.current = a.id;
+      naLista({ tipo: 'clicar', id: a.id, modo: 'ir' });
       selDaLista.current = { from: a.from, to: a.to };
       return irParaArte(a);
     }
     e.preventDefault();
     // o foco sai do texto, para as teclas da lista valerem na seleção (e não caírem no roteiro)
     if (editor?.isFocused) editor.commands.blur();
-    if (e.shiftKey && ancoraSel.current) {
-      const i = artes.findIndex((x) => x.id === ancoraSel.current);
-      const j = artes.findIndex((x) => x.id === a.id);
-      const [de, ate] = i < 0 ? [j, j] : [Math.min(i, j), Math.max(i, j)];
-      const trecho = artes.slice(de, ate + 1).map((x) => x.id);
-      setSelecionadas((l) => [...new Set([...l, ...trecho])]);
-    } else setSelecionadas((l) => (l.includes(a.id) ? l.filter((x) => x !== a.id) : [...l, a.id]));
-    ancoraSel.current = a.id;
-  };
-  const marcarVarias = (como: 'existe' | 'fora' | null) => {
-    const escolhidas = artes.filter((a) => selecionadas.includes(a.id));
-    if (!escolhidas.length) return;
-    mudarMeta(remarcar(meta, escolhidas.map((a) => chaveDeArte(a.texto)), como));
-    setSelecionadas([]);
-    const n = plural(escolhidas.length, 'arte', 'artes');
-    avisar(como === 'existe' ? `${n} já existem: saem do checklist.` : como === 'fora' ? `${n} não vão ser produzidas.` : `${n} voltam para o checklist.`);
-  };
-  // a complexidade de várias de uma vez (a barra de lote e as teclas 1, 2 e 3): direto ao nível
-  const nivelDasArtes = (ids: string[], n: Complexidade) => {
-    const escolhidas = artes.filter((a) => ids.includes(a.id));
-    if (!escolhidas.length) return;
-    mudarMeta(marcarComplexidade(meta, escolhidas.map((a) => chaveDeArte(a.texto)), n));
-    if (selecionadas.length) {
-      // no celular, o lote continua depois do fogo (dá para seguir com "Já existem" ou mudar a seleção)
-      if (!celular) setSelecionadas([]);
-      avisar(`${plural(escolhidas.length, 'arte', 'artes')} com complexidade ${NOME_DA_COMPLEXIDADE[n]}.`);
-    }
+    naLista({ tipo: 'clicar', id: a.id, modo: e.shiftKey ? 'trecho' : 'somar' });
   };
   // no celular, o lote: segurar uma linha por meio segundo começa; depois, cada toque marca ou desmarca uma linha, e o
   // lote sai sozinho quando não sobra nenhuma. Rolar a página (o dedo que arrasta) não conta. No lote, a linha inteira
@@ -1026,7 +1000,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
         d.segurar = setTimeout(() => {
           if (dedo.current !== d || gestoNaLista(SEGURAR_MS, d.afastou) !== 'segurar') return;
           d.doLote = true;
-          setSelecionadas([id]);
+          naLista({ tipo: 'segurar', id });
         }, SEGURAR_MS);
       dedo.current = d;
     },
@@ -1040,8 +1014,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
       const d = dedo.current;
       if (!d) return;
       clearTimeout(d.segurar);
-      if (emLote && gestoNaLista(e.timeStamp - d.t, d.afastou) === 'toque')
-        setSelecionadas((l) => (l.includes(d.id) ? l.filter((x) => x !== d.id) : [...l, d.id]));
+      if (emLote && gestoNaLista(e.timeStamp - d.t, d.afastou) === 'toque') naLista({ tipo: 'tocar', id: d.id });
     },
     // o sistema assumiu o gesto (a rolagem): nada de segurar
     onPointerCancel: () => clearTimeout(dedo.current?.segurar),
@@ -1057,7 +1030,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
 
   useEffect(() => {
     if (!selecionadas.length) return;
-    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && setSelecionadas([]);
+    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && naLista({ tipo: 'limpar' });
     window.addEventListener('keydown', tecla);
     return () => window.removeEventListener('keydown', tecla);
   }, [selecionadas.length]);
@@ -1069,10 +1042,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   const selDaLista = useRef<{ from: number; to: number } | null>(null);
   const tecladoDaLista = useRef<(e: KeyboardEvent) => void>(() => {});
   tecladoDaLista.current = (e: KeyboardEvent) => {
-    const n = ({ 1: 1, 2: 2, 3: 3 } as Record<string, Complexidade | undefined>)[e.key];
-    const ja = e.key === 'e' || e.key === 'E';
-    if ((!n && !ja) || leitura || !liberado || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (TIPOS_NA_LISTA && aberta) return; // com a arte aberta, os números escolhem o tipo
+    if (leitura || !liberado || e.metaKey || e.ctrlKey || e.altKey) return;
     const alvo = e.target as HTMLElement | null;
     if (alvo?.closest?.('input, textarea, select, [role="dialog"]')) return;
     if (alvo?.closest?.('[contenteditable="true"]')) {
@@ -1080,51 +1050,13 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
       const daLista = selDaLista.current;
       if (!editor?.view.dom.contains(alvo) || !sel || !daLista || sel.from !== daLista.from || sel.to !== daLista.to) return;
     }
-    const ids = alvosDoTeclado(selecionadas, sobOMouse.current, ancoraSel.current);
-    const escolhidas = artes.filter((a) => ids.includes(a.id));
-    if (!escolhidas.length) return;
-    e.preventDefault();
-    if (n) return nivelDasArtes(ids, n);
-    const chaves = escolhidas.map((a) => chaveDeArte(a.texto));
-    const novas = alternarJaExiste(meta, chaves);
-    mudarMeta(novas);
-    if (selecionadas.length) setSelecionadas([]);
-    const existe = chavesQueExistem({ ...meta, ...novas }).has(chaves[0]);
-    if (escolhidas.length === 1) {
-      const t = escolhidas[0].texto;
-      avisar(existe ? `"${t}" já existe: sai do checklist e, no envio, entra no acervo.` : `"${t}" volta para o checklist.`);
-    } else {
-      const nArtes = plural(escolhidas.length, 'arte', 'artes');
-      avisar(existe ? `${nArtes} já existem: saem do checklist.` : `${nArtes} voltam para o checklist.`);
-    }
+    // qual arte a tecla pega, o que ela faz e o aviso: o núcleo decide (só E, 1, 2 e 3, e só com alvo)
+    if (naLista({ tipo: 'tecla', tecla: e.key, sobOMouse: sobOMouse.current })) e.preventDefault();
   };
   useEffect(() => {
     const ouvir = (e: KeyboardEvent) => tecladoDaLista.current(e);
     window.addEventListener('keydown', ouvir, true);
     return () => window.removeEventListener('keydown', ouvir, true);
-  }, []);
-
-  // com uma arte aberta na lista: 1–9 escolhe o tipo, setas trocam de arte, Esc fecha
-  const tecladoArtes = useRef<(e: KeyboardEvent) => void>(() => {});
-  tecladoArtes.current = (e: KeyboardEvent) => {
-    if (!TIPOS_NA_LISTA || !aberta || leitura || e.metaKey || e.ctrlKey || e.altKey) return;
-    const alvo = e.target as HTMLElement | null;
-    if (alvo?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
-    const k = artes.findIndex((a) => a.id === aberta);
-    if (k < 0) return;
-    const n = Number(e.key);
-    if (Number.isInteger(n) && n >= 1 && n <= SUBTIPOS_ARTE.length) {
-      e.preventDefault();
-      escolherTipo(artes[k], SUBTIPOS_ARTE[n - 1].id);
-    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault();
-      abrirArte(artes[(k + (e.key === 'ArrowDown' ? 1 : artes.length - 1)) % artes.length]);
-    } else if (e.key === 'Escape') setAberta(null);
-  };
-  useEffect(() => {
-    const ouvir = (e: KeyboardEvent) => tecladoArtes.current(e);
-    window.addEventListener('keydown', ouvir);
-    return () => window.removeEventListener('keydown', ouvir);
   }, []);
 
   // o próximo roteiro para revisar, na ordem da fila: o que ninguém revisou e ninguém está com aberto agora
@@ -1284,22 +1216,8 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   };
 
   const colunas = NOMES_COLUNAS[meta.layout];
-  const semTipo = artes.filter((a) => !normalizarSubtipo(a.attrs.subtipo)).length;
   const lista = pendenciasDetalhadas(saida);
 
-  /** Abre uma arte na lista (sem levar o foco para o texto, para o teclado seguir escolhendo). */
-  const abrirArte = (a: (typeof artes)[number] | undefined) => {
-    setAberta(a?.id ?? null);
-    if (a) irParaArte(a, false);
-  };
-  /** Depois de escolher o tipo, a próxima arte sem tipo já abre. */
-  const escolherTipo = (a: (typeof artes)[number], novo: SubtipoArte) => {
-    if (!editor) return;
-    atualizarMarca(editor, a, { subtipo: novo, sugerido: false });
-    if (!novo) return;
-    const faltam = artes.filter((x) => x.id !== a.id && !normalizarSubtipo(x.attrs.subtipo));
-    abrirArte(faltam.find((x) => x.ordem > a.ordem) ?? faltam[0]);
-  };
 
   const original = inicial.original;
   // #345: o baixar original mora só na vista do original (o canto dela), fora do topo
@@ -1397,11 +1315,12 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
     }
     document.querySelector<HTMLButtonElement>(`.claquete ${seletor}`)?.click();
   };
-  /** "Ver" na pendência: no computador, abre a arte na lista; no celular, leva até ela no texto. */
+  /** "Ver" na pendência: no computador, seleciona a arte no texto (o foco fica onde está); no celular, leva até ela. */
   const verArte = (id?: string) => {
     const a = artes.find((x) => id && x.ids.includes(id));
-    if (!celular) return abrirArte(a);
-    if (a) apontarNoTexto(a);
+    if (!a) return;
+    if (!celular) return irParaArte(a, false);
+    apontarNoTexto(a);
   };
   // a claquete do topo: a regra da agenda (o nome de hoje na produção da arte; senão o guardado no padrão da casa)
   const nomeNoTopo = claqueteParaMostrar(meta, nomeNaProducao ? { claquete: nomeNaProducao } : null, inicial.id);
@@ -1603,30 +1522,25 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   const contaDoLote = <span className="conta"><b>{selecionadas.length}</b> {selecionadas.length === 1 ? 'selecionada' : 'selecionadas'}</span>;
   const acoesDoLote = (
     <>
-      <button type="button" className="botao-texto" onClick={() => marcarVarias('existe')}><Icone nome="certo" tam={13} traco={2.2} /> Já existem</button>
-      <button type="button" className="botao-texto" onClick={() => marcarVarias('fora')}><Icone nome="fechar" tam={13} traco={2.2} /> Não produzir</button>
-      <button type="button" className="botao-texto" onClick={() => marcarVarias(null)}><Icone nome="desfazer" tam={13} traco={2.2} /> Produzir</button>
+      <button type="button" className="botao-texto" onClick={() => naLista({ tipo: 'lote', como: 'existe' })}><Icone nome="certo" tam={13} traco={2.2} /> Já existem</button>
+      <button type="button" className="botao-texto" onClick={() => naLista({ tipo: 'lote', como: 'fora' })}><Icone nome="fechar" tam={13} traco={2.2} /> Não produzir</button>
+      <button type="button" className="botao-texto" onClick={() => naLista({ tipo: 'lote', como: null })}><Icone nome="desfazer" tam={13} traco={2.2} /> Produzir</button>
     </>
   );
   /** A complexidade das selecionadas: os três fogos lado a lado (no computador, cada um com a sua tecla). */
   const fogosDoLote = (
     <span className="cx-lote">
       {([1, 2, 3] as const).map((n) => (
-        <button key={n} type="button" aria-label={`Complexidade ${NOME_DA_COMPLEXIDADE[n]} nas selecionadas`} title={celular ? undefined : `${NOME_DA_COMPLEXIDADE[n]} (${n})`} onClick={() => nivelDasArtes(selecionadas, n)}>
+        <button key={n} type="button" aria-label={`Complexidade ${NOME_DA_COMPLEXIDADE[n]} nas selecionadas`} title={celular ? undefined : `${NOME_DA_COMPLEXIDADE[n]} (${n})`} onClick={() => naLista({ tipo: 'nivel', n })}>
           <Fogo n={n} escala={n === 1 ? 1.2 : 1} />{!celular && <kbd>{n}</kbd>}
         </button>
       ))}
     </span>
   );
-  const fecharLote = <button type="button" className="fechar-lote" aria-label="Limpar a seleção" title={celular ? undefined : 'Limpar (Esc)'} onClick={() => setSelecionadas([])}><Icone nome="fechar" tam={celular ? 14 : 12} traco={2.4} /></button>;
+  const fecharLote = <button type="button" className="fechar-lote" aria-label="Limpar a seleção" title={celular ? undefined : 'Limpar (Esc)'} onClick={() => naLista({ tipo: 'limpar' })}><Icone nome="fechar" tam={celular ? 14 : 12} traco={2.4} /></button>;
   // o cabeçalho "N artes" é o do `ArtesQueRecolhem` (a mesma lista que recolhe da folha de escrita); ao lado do número,
   // o que fica fora e o que falta
-  const extraDasArtes = (nFora > 0 || (TIPOS_NA_LISTA && semTipo > 0)) && (
-    <>
-      {nFora > 0 && <span className="rotulo">+{nFora} fora</span>}
-      {TIPOS_NA_LISTA && semTipo > 0 && <span className="rotulo">falta o tipo de {semTipo}</span>}
-    </>
-  );
+  const extraDasArtes = nFora > 0 && <span className="rotulo">+{nFora} fora</span>;
   const listaDasArtes = (
     <>
       {artes.length === 0 && (celular ? <p className="suave pequeno">As artes sublinhadas no texto aparecem aqui.</p> : <p className="suave pequeno">Selecione um trecho e use <kbd>{atalho('Mod-u')}</kbd>: a arte aparece aqui.</p>)}
@@ -1638,136 +1552,112 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
           {fecharLote}
         </div>
       )}
-      <ol className={`artes ${TIPOS_NA_LISTA ? '' : 'so-lista'} ${emLote ? 'em-lote' : ''}`} {...(podeLote && dedoNaLista)}>
-        {!TIPOS_NA_LISTA && (
-          <Vagas itens={artes} chave={(a) => a.id}>
-          {(a) => {
-            const k = chaveDeArte(a.texto);
-            const marcada = marcadasJa.has(k) ? 'existe' : marcadasFora.has(k) ? 'fora' : null;
-            const cx = complexidadeDaArte(meta, k);
-            return (
-            <li
-              key={a.id}
-              data-id={a.id}
-              className={`${ativa && a.ids.includes(ativa.id) ? 'ativa' : ''} ${realce === a.id || (arteDoBalao && a.ids.includes(arteDoBalao.id)) ? 'realcada' : ''} ${marcada ? `marcada ${marcada}` : ''} ${selecionadas.includes(a.id) ? 'selecionada' : ''}`}
-              aria-selected={selecionadas.length ? selecionadas.includes(a.id) : undefined}
-              // no celular não há mouse: o realce é o do toque no nome (apontarNoTexto)
-              {...(!celular && {
-                onMouseEnter: () => {
-                  sobOMouse.current = a.id;
-                  setRealce(a.id);
-                },
-                onMouseLeave: () => {
-                  sobOMouse.current = null;
-                  setRealce(null);
-                },
-              })}
-            >
-              <button className="arte-linha" onMouseDown={(e) => e.shiftKey && e.preventDefault()} onClick={(e) => clicarArte(a, e)} onFocus={celular ? undefined : () => setRealce(a.id)} onBlur={celular ? undefined : () => setRealce(null)}>
-                {/* a bolinha do índice: na arte a produzir, marca "já existe"; na que existe ou está fora, devolve à lista.
-                    Com Shift, Ctrl ou ⌘ o clique segue para a seleção da linha. */}
-                <span
-                  className="b"
-                  data-marca={leitura ? undefined : (marcada ?? 'produzir')}
-                  title={leitura ? undefined : marcada === 'existe' ? `Arte ${a.ordem} · já existe · clique para voltar a produzir`
-                    : marcada === 'fora' ? `Arte ${a.ordem} · não produzir · clique para voltar a produzir` : `Arte ${a.ordem} · clique: já existe`}
-                  onClick={(e) => {
-                    if (leitura || e.shiftKey || e.metaKey || e.ctrlKey) return;
-                    e.stopPropagation();
-                    marcarArte(a, marcada ? null : 'existe');
-                  }}
-                >
-                  <span className="num">{a.ordem}</span>
-                  <Icone nome="certo" tam={11} traco={2.8} />
-                </span>
-                <span className="txt">
-                  <b>{marcada ? <Riscado semente={a.ordem} desde={desdeDaMarca.get(k)}>{a.texto}</Riscado> : a.texto}</b>
-                  {comSobra(a.ids) && <AvisoNaArte texto={AVISO_DA_PONTUACAO} />}
-                </span>
-              </button>
-              {/* na arte marcada (✓ ou ✕), o lugar do fogo e do × fica reservado e vazio: o texto não cresce para ele, e
-                  marcar ou devolver a arte não muda a quebra das linhas nem a altura da linha */}
-              {!leitura && marcada && (
-                <>
-                  <span className="cx-vaga" aria-hidden="true" />
-                  <span className="acoes-arte" aria-hidden="true"><span className="tirar-vaga" /></span>
-                </>
-              )}
-              {!leitura && !marcada && (
-                <>
-                  {/* a coluna da complexidade da arte: largura fixa, o fogo do nível centrado nela; o clique sobe um nível */}
-                  <button className="cx" aria-label={`Complexidade ${NOME_DA_COMPLEXIDADE[cx]}`} title={`Complexidade: ${NOME_DA_COMPLEXIDADE[cx]} · clique sobe um nível (1, 2, 3)`} onClick={() => subirFogo(a)}>
-                    <FogoComTroca n={cx} />
+      <ol className={`artes so-lista ${emLote ? 'em-lote' : ''}`} {...(podeLote && dedoNaLista)}>
+        <Vagas itens={artes} chave={(a) => a.id}>
+        {(a) => {
+          const k = chaveDeArte(a.texto);
+          const marcada = marcadasJa.has(k) ? 'existe' : marcadasFora.has(k) ? 'fora' : null;
+          const cx = complexidadeDaArte(meta, k);
+          return (
+          <li
+            key={a.id}
+            data-id={a.id}
+            className={`${ativa && a.ids.includes(ativa.id) ? 'ativa' : ''} ${realce === a.id || (arteDoBalao && a.ids.includes(arteDoBalao.id)) ? 'realcada' : ''} ${marcada ? `marcada ${marcada}` : ''} ${selecionadas.includes(a.id) ? 'selecionada' : ''}`}
+            aria-selected={selecionadas.length ? selecionadas.includes(a.id) : undefined}
+            // no celular não há mouse: o realce é o do toque no nome (apontarNoTexto)
+            {...(!celular && {
+              onMouseEnter: () => {
+                sobOMouse.current = a.id;
+                setRealce(a.id);
+              },
+              onMouseLeave: () => {
+                sobOMouse.current = null;
+                setRealce(null);
+              },
+            })}
+          >
+            <button className="arte-linha" onMouseDown={(e) => e.shiftKey && e.preventDefault()} onClick={(e) => clicarArte(a, e)} onFocus={celular ? undefined : () => setRealce(a.id)} onBlur={celular ? undefined : () => setRealce(null)}>
+              {/* a bolinha do índice: na arte a produzir, marca "já existe"; na que existe ou está fora, devolve à lista.
+                  Com Shift, Ctrl ou ⌘ o clique segue para a seleção da linha. */}
+              <span
+                className="b"
+                data-marca={leitura ? undefined : (marcada ?? 'produzir')}
+                title={leitura ? undefined : marcada === 'existe' ? `Arte ${a.ordem} · já existe · clique para voltar a produzir`
+                  : marcada === 'fora' ? `Arte ${a.ordem} · não produzir · clique para voltar a produzir` : `Arte ${a.ordem} · clique: já existe`}
+                onClick={(e) => {
+                  if (leitura || e.shiftKey || e.metaKey || e.ctrlKey) return;
+                  e.stopPropagation();
+                  marcarArte({ tipo: 'bolinha', id: a.id });
+                }}
+              >
+                <span className="num">{a.ordem}</span>
+                <Icone nome="certo" tam={11} traco={2.8} />
+              </span>
+              <span className="txt">
+                <b>{marcada ? <Riscado semente={a.ordem} desde={desdeDaMarca.get(k)}>{a.texto}</Riscado> : a.texto}</b>
+                {comSobra(a.ids) && <AvisoNaArte texto={AVISO_DA_PONTUACAO} />}
+              </span>
+            </button>
+            {/* na arte marcada (✓ ou ✕), o lugar do fogo e do × fica reservado e vazio: o texto não cresce para ele, e
+                marcar ou devolver a arte não muda a quebra das linhas nem a altura da linha */}
+            {!leitura && marcada && (
+              <>
+                <span className="cx-vaga" aria-hidden="true" />
+                <span className="acoes-arte" aria-hidden="true"><span className="tirar-vaga" /></span>
+              </>
+            )}
+            {!leitura && !marcada && (
+              <>
+                {/* a coluna da complexidade da arte: largura fixa, o fogo do nível centrado nela; o clique sobe um nível */}
+                <button className="cx" aria-label={`Complexidade ${NOME_DA_COMPLEXIDADE[cx]}`} title={`Complexidade: ${NOME_DA_COMPLEXIDADE[cx]} · clique sobe um nível (1, 2, 3)`} onClick={() => naLista({ tipo: 'fogo', nome: a.texto })}>
+                  <FogoComTroca n={cx} />
+                </button>
+                <span className="acoes-arte">
+                  <button className="tirar-arte" aria-label={`Não produzir "${a.texto}"`} title="Não produzir (sai do checklist)" onClick={() => marcarArte({ tipo: 'naoProduzir', id: a.id })}>
+                    <Icone nome="fechar" tam={13} traco={2.2} />
                   </button>
-                  <span className="acoes-arte">
-                    <button className="tirar-arte" aria-label={`Não produzir "${a.texto}"`} title="Não produzir (sai do checklist)" onClick={() => marcarArte(a, 'fora')}>
-                      <Icone nome="fechar" tam={13} traco={2.2} />
-                    </button>
+                </span>
+              </>
+            )}
+          </li>
+          );
+        }}
+        </Vagas>
+        {/* #372: as artes fora do texto, depois das do texto (#414: como as outras, sem etiqueta); o × as tira (não vão ao card) */}
+        <Vagas itens={foraDaRevisao} chave={(n) => `fora:${chaveDeArte(n)}`}>
+          {(nome) => {
+            const cx = complexidadeDaArte(meta, chaveDeArte(nome));
+            const ordem = artes.length + foraDaRevisao.indexOf(nome) + 1;
+            return (
+              <li className="fora-do-texto" data-fora={nome}>
+                <span className="arte-linha">
+                  {/* a bolinha só numera (a arte fora do texto não tem o "já existe" das do texto) */}
+                  <span className="b">
+                    <span className="num">{ordem}</span>
                   </span>
-                </>
-              )}
-            </li>
+                  <span className="txt">
+                    <b>{nome}</b>
+                  </span>
+                </span>
+                {!leitura && (
+                  <>
+                    <button className="cx" aria-label={`Complexidade ${NOME_DA_COMPLEXIDADE[cx]}`} title={`Complexidade: ${NOME_DA_COMPLEXIDADE[cx]} · clique sobe um nível (1, 2, 3)`} onClick={() => naLista({ tipo: 'fogo', nome })}>
+                      <FogoComTroca n={cx} />
+                    </button>
+                    <span className="acoes-arte">
+                      <button className="tirar-arte" aria-label={`Tirar "${nome}"`} title="Tirar a arte (não vai ao card)" onClick={() => naLista({ tipo: 'tirar', nome })}>
+                        <Icone nome="fechar" tam={13} traco={2.2} />
+                      </button>
+                    </span>
+                  </>
+                )}
+              </li>
             );
           }}
-          </Vagas>
-        )}
-        {/* #372: as artes fora do texto, depois das do texto (#414: como as outras, sem etiqueta); o × as tira (não vão ao card) */}
-        {!TIPOS_NA_LISTA && (
-          <Vagas itens={foraDaRevisao} chave={(n) => `fora:${chaveDeArte(n)}`}>
-            {(nome) => {
-              const cx = complexidadeDaArte(meta, chaveDeArte(nome));
-              const ordem = artes.length + foraDaRevisao.indexOf(nome) + 1;
-              return (
-                <li className="fora-do-texto" data-fora={nome}>
-                  <span className="arte-linha">
-                    {/* a bolinha só numera (a arte fora do texto não tem o "já existe" das do texto) */}
-                    <span className="b">
-                      <span className="num">{ordem}</span>
-                    </span>
-                    <span className="txt">
-                      <b>{nome}</b>
-                    </span>
-                  </span>
-                  {!leitura && (
-                    <>
-                      <button className="cx" aria-label={`Complexidade ${NOME_DA_COMPLEXIDADE[cx]}`} title={`Complexidade: ${NOME_DA_COMPLEXIDADE[cx]} · clique sobe um nível (1, 2, 3)`} onClick={() => subirFogo({ texto: nome })}>
-                        <FogoComTroca n={cx} />
-                      </button>
-                      <span className="acoes-arte">
-                        <button className="tirar-arte" aria-label={`Tirar "${nome}"`} title="Tirar a arte (não vai ao card)" onClick={() => mudarMeta(tirarForaDoTexto(meta, nome))}>
-                          <Icone nome="fechar" tam={13} traco={2.2} />
-                        </button>
-                      </span>
-                    </>
-                  )}
-                </li>
-              );
-            }}
-          </Vagas>
-        )}
-        {TIPOS_NA_LISTA && artes.map((a) => {
-          const subtipo = normalizarSubtipo(a.attrs.subtipo);
-          const esta = aberta === a.id;
-          return (
-            <li key={a.id} className={`${esta ? 'aberta' : ''} ${ativa?.id === a.id ? 'ativa' : ''}`} onMouseEnter={() => setRealce(a.id)} onMouseLeave={() => setRealce(null)}>
-              <button
-                className="arte-linha"
-                aria-expanded={esta}
-                onClick={() => (esta ? setAberta(null) : abrirArte(a))}
-              >
-                <Miniatura subtipo={subtipo} />
-                <span className="txt"><b>{a.texto}</b><span className={subtipo ? '' : 'pede'}>{subtipo ? nomesDosTipos(a.attrs.subtipo) : esta ? 'escolha o tipo' : 'sem tipo'}</span></span>
-                <span className="b">{a.ordem}</span>
-              </button>
-              {esta && editor && (
-                <EscolhaDeTipo valor={subtipo} atalhos escolher={(novo) => escolherTipo(a, novo)} />
-              )}
-            </li>
-          );
-        })}
+        </Vagas>
       </ol>
       {/* #372: o "+ arte" do card, para a arte fora do texto; quem mexe na lista da revisão inclui */}
-      {!leitura && !TIPOS_NA_LISTA && <MaisArte incluir={incluirArteFora} />}
+      {!leitura && <MaisArte incluir={(nome) => naLista({ tipo: 'incluir', nome })} />}
     </>
   );
   const menuMais = (

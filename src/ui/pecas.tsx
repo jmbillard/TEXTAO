@@ -1,6 +1,6 @@
 import { ehDemonstracao } from '../dados/demonstracao';
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ButtonHTMLAttributes } from 'react';
-import { subtiposDeArte, normalizarSubtipo, type Meta, type SubtipoArte, type SugestaoRedator } from '../modelo/tipos';
+import type { Meta, SugestaoRedator } from '../modelo/tipos';
 import type { EstadoDoRedator } from '../modelo/redator';
 import { IconeDoSeletor } from './IconeDoSeletor';
 import { atracoesDaKeyEmConflito, claquetePadrao, seloCurto, programasConhecidos, semAcento } from '../modelo/vocabularios';
@@ -616,28 +616,6 @@ export function EtiquetaDaDemo() {
       <span className="etiqueta-da-demo-longa">demonstração</span>
       <span className="etiqueta-da-demo-curta">demo</span>
     </span>
-  );
-}
-
-/** Uma telinha que mostra onde a arte entra no quadro. Sem tipo, fica tracejada. */
-export function Miniatura({ subtipo }: { subtipo: string }) {
-  return <span className="mini" data-subtipo={normalizarSubtipo(subtipo) || 'vazio'} aria-hidden="true" />;
-}
-
-/** Grade para escolher o tipo da arte. Clicar no tipo já escolhido volta a deixar em branco. */
-export function EscolhaDeTipo({ valor, escolher, atalhos }: { valor: SubtipoArte; escolher: (s: SubtipoArte) => void; atalhos?: boolean }) {
-  return (
-    <div className="escolha-bloco">
-      <div className="escolha" role="radiogroup" aria-label="Tipo da arte">
-        {subtiposDeArte().map((s, k) => (
-          <button key={s.id} role="radio" aria-checked={valor === s.id} aria-keyshortcuts={atalhos ? String(k + 1) : undefined} onClick={() => escolher(valor === s.id ? '' : s.id)}>
-            <Miniatura subtipo={s.id} />
-            <span>{atalhos && <kbd>{k + 1}</kbd>}{s.curto}</span>
-          </button>
-        ))}
-      </div>
-      {atalhos && <p className="escolha-dica"><kbd>1</kbd>–<kbd>9</kbd> escolhe · <kbd>↑</kbd><kbd>↓</kbd> troca de arte · <kbd>Esc</kbd> fecha</p>}
-    </div>
   );
 }
 

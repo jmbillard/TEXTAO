@@ -108,7 +108,7 @@ export const SEM_LINHA_NO_CATALOGO: Record<string, { motivo: string; nomes: stri
   'src/ui/Vitrine.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['Vitrine'] },
   'src/ui/cursores.tsx': { motivo: 'peça reaproveitável sem linha no catálogo: catalogar (e pôr na Vitrine)', nomes: ['Cursor', 'DesenhosDeCursor'] },
   'src/ui/icones.tsx': { motivo: 'peça reaproveitável sem linha no catálogo: catalogar (e pôr na Vitrine)', nomes: ['Selo'] },
-  'src/ui/pecas.tsx': { motivo: 'peça reaproveitável sem linha no catálogo: catalogar (e pôr na Vitrine)', nomes: ['TextoDaClaquete', 'Miniatura', 'EscolhaDeTipo', 'MenuDeOpcoes', 'PalpiteAMao'] },
+  'src/ui/pecas.tsx': { motivo: 'peça reaproveitável sem linha no catálogo: catalogar (e pôr na Vitrine)', nomes: ['TextoDaClaquete', 'MenuDeOpcoes', 'PalpiteAMao'] },
   'src/ui/pecasDaConfiguracao.tsx': { motivo: 'peça reaproveitável sem linha no catálogo: catalogar (e pôr na Vitrine)', nomes: ['Ajuda'] },
   'src/ui/pecasDaPauta.tsx': { motivo: 'peça reaproveitável sem linha no catálogo: catalogar (e pôr na Vitrine)', nomes: ['Versoes', 'ProducaoDaClaquete', 'TextoDaClaquete', 'SobreALeitura'] },
   'src/ui/pecasDosCadastros.tsx': { motivo: 'peça reaproveitável sem linha no catálogo: catalogar (e pôr na Vitrine)', nomes: ['LinhaDoTotal', 'Remover', 'AcervoNaLista'] },
