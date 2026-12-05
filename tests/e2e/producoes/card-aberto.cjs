@@ -519,16 +519,18 @@ async function oChecklistEOTexto({ p, db, api, chamadasAoTrello, itensDe, ID, pr
   assert.match(await blocoDasArtes.locator('.ar-conta').getAttribute('title'), /^\d+ no texto · /);
   await capturar(p, 'revisao-255-checklist-do-trello');
 
-  // #414: a arte apagada do texto fica no card, como as outras: sem marca, sem riscado e sem perguntar "tirar do card /
-  // manter" (#418: nem o servidor guarda mais a lista "fora do texto")
-  comTexto(['HOJE NA PRAÇA', 'f1'], ['SÁBADO, DEPOIS DO JORNAL', 'f2']);
+  // #414, #487 (ca7f4bb): a regra da descida do roteiro para o card (ADR 0014): a arte feita que saiu do texto fica no
+  // card, sem marca, sem riscado e sem pergunta; a não feita some do card (nem o servidor guarda a lista "fora do texto", #418)
+  comTexto(['SÁBADO, DEPOIS DO JORNAL', 'f2']);
   assert.equal((await lerAberta()).foraDoTexto, undefined, 'sem a lista "fora do texto"');
   await recarregar();
-  const coral = doPedido().filter({ hasText: 'O CORAL' });
-  await coral.waitFor({ timeout: 10000 });
+  const matriz = doPedido().filter({ hasText: 'HOJE NA PRAÇA DA MATRIZ' });
+  await matriz.waitFor({ timeout: 10000 });
+  assert.equal(await doPedido().filter({ hasText: 'O CORAL' }).count(), 0, 'a não feita que saiu do texto some do card');
   assert.equal(await blocoDasArtes.locator('.cu-fora-item').count(), 0, 'sem o aviso "saiu do texto"');
   assert.doesNotMatch(await blocoDasArtes.innerText(), /saiu do texto|tirar do card|fora do texto/, 'nem a pergunta, nem a etiqueta');
-  assert.equal(await coral.locator('.riscado-mao').count(), 0, 'sem riscado');
+  // o riscado que fica é o da arte pronta (a feita), não uma marca de "saiu do texto"
+  assert.equal(await matriz.locator('.riscado-mao').count(), 1, 'a feita riscada só por estar pronta');
   await capturar(p, 'revisao-414-saiu-do-texto-sem-marca');
 
   // #382: Entregue vale como pronto só na leitura: entregar não marca nada no checklist do Trello; a revisão mostra a
