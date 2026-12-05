@@ -1885,7 +1885,8 @@ async function foraDoAr(navegador, url, app, teable, tema) {
   // o que não depende deles continua: os administradores
   await p.locator('.cfg-pag[data-pagina="pessoas"]').click();
   await p.locator(PESSOAS).waitFor();
-  assert.match(await p.locator(`${PESSOAS} .cfg-fora`).textContent(), /O Teable não responde/);
+  // #423 (c28fda0, ADR 0013): as pessoas vivem no PROMeiro e o Teable só recebe a cópia: com ele fora, a página Pessoas funciona sem aviso
+  assert.equal(await p.locator(`${PESSOAS} .cfg-fora`).count(), 0, 'Pessoas: o Teable fora não trava nem avisa (as pessoas são do PROMeiro)');
   teable.estado.fora = false;
   await app.descobrirAsTabelas();
   await levantar(app);
@@ -2370,10 +2371,12 @@ const ATRACOES = [
   { id: 'recArena', fields: { atracao: 'Arena Domingo', categoria: 'Esporte', acervo: 'próprio', pasta: 'ARENA' } },
   { id: 'recFestival', fields: { atracao: 'Festival das Luzes', acervo: 'próprio' } },
 ];
+// a ordem das keys no cadastro do PROMeiro é a de criação e, na carga do Teable (mesmo instante), a do id (#423, c28fda0):
+// os ids vão na ordem em que a ficha deve mostrar (a key própria antes da DONA em conflito)
 const KEYS_DAS_ATRACOES = [
-  ['recKDonaCasa', 'DONACASA', 'recDonaCasa'],
+  ['recKDona0Casa', 'DONACASA', 'recDonaCasa'],
   ['recKDona1', 'DONA', 'recDonaCasa'],
-  ['recKDonaSitio', 'DONASITIO', 'recDonaSitio'],
+  ['recKDona0Sitio', 'DONASITIO', 'recDonaSitio'],
   ['recKDona2', 'DONA', 'recDonaSitio'],
   ['recKArena', 'ARENA', 'recArena'],
   ['recKFest', 'FESTLUZ', 'recFestival'],
@@ -3519,7 +3522,7 @@ async function principal() {
   const github = Object.assign(githubFalso(dadosDoGitHub), { dados: dadosDoGitHub });
   // o Teams falso (#388)
   const teams = teamsFalso();
-  const s = await subir({ teams: teams.buscar, trello: { env: ENV_TRELLO, buscar, viva: true, consultar }, env: { CADASTRO_ADMINS: LIA, TEABLE_PG_ESQUEMA: 'bseFalso', ESCALA_DA_ARTE_API_TOKEN: 'token-ficticio-da-escala', ...TEABLE_FALSO, ...GITHUB_FALSO }, cadastros, teable, backup, github });
+  const s = await subir({ teams: teams.buscar, trello: { env: ENV_TRELLO, buscar, viva: true, consultar }, env: { CADASTRO_ADMINS: LIA, TEABLE_PG_ESQUEMA: 'bseFalso', ESCALA_DA_ARTE_API_TOKEN: 'token-ficticio-da-escala', EDICAO_FOTO_TOKEN: 'token-ficticio-da-foto', ...TEABLE_FALSO, ...GITHUB_FALSO }, cadastros, teable, backup, github });
   bancoDoE2e = s.db;
   // o convite do tour da revisão não aparece na fila (as duas já viram)
   for (const email of [LIA, OUTRA]) await fetch(`${s.api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': email } });
