@@ -419,12 +419,12 @@ async function recolherEAbrir(navegador, url, chamadasAoTrello, db) {
   // #233: o estado em cima e a praça na linha do cabeçalho
   assert.match(await painel.locator('.cu-sobre').textContent(), /Entrada/);
   assert.equal(await painel.locator('.cu-linha .cu-praca').textContent(), 'G5');
-  assert.equal(await painel.getByRole('button', { name: 'Linha do tempo' }).getAttribute('aria-expanded'), 'false', 'a linha do tempo começa fechada');
-  await painel.getByRole('button', { name: 'Linha do tempo' }).click();
+  assert.equal(await painel.getByRole('button', { name: 'Linha do tempo', exact: true }).getAttribute('aria-expanded'), 'false', 'a linha do tempo começa fechada');
+  await painel.getByRole('button', { name: 'Linha do tempo', exact: true }).click();
   const frases = await frasesDoTempo(painel);
   assert.ok(frases.includes('Lia Moraes pegou') && frases.includes('Lia Moraes entregou'), `a linha do tempo diz o que a Lia fez (${frases.join(' · ')})`);
   // o card guarda a seção aberta, por pessoa (#233): fechada de novo, para os passos seguintes
-  await painel.getByRole('button', { name: 'Linha do tempo' }).click();
+  await painel.getByRole('button', { name: 'Linha do tempo', exact: true }).click();
   await painel.locator('.cu-gaveta:not(.aberta)').waitFor({ state: 'attached' });
   assert.deepEqual(await textos(painel.locator('.pa-arte .txt')), ['HOJE', 'AMANHÃ']);
   assert.equal(await painel.locator('.pa-arte.marcada').count(), 0, 'nenhuma feita');

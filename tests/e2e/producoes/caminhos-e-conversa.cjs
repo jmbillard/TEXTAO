@@ -264,7 +264,7 @@ async function osCaminhosEditaveis(navegador, url, db) {
     // (depois do desfazer, com o mesmo antes) são três "voltou"; com a regra de antes, o segundo voltar sumia
     const voltas = (await frasesDoTempo(painel)).join('\n').match(/Lia Moraes voltou a saída da arte ao da atração/g) ?? [];
     assert.equal(voltas.length, 3, '#397: os três "voltou ao da atração" na linha do tempo');
-    await painel.getByRole('button', { name: 'Linha do tempo' }).click();
+    await painel.getByRole('button', { name: 'Linha do tempo', exact: true }).click();
     // só neste card: a atração não ganhou subpastas, e o ajuste está na Produção
     assert.equal(db.prepare('SELECT COUNT(*) AS n FROM subpastas_da_saida').get().n, 0, 'a atração não muda');
     assert.deepEqual(JSON.parse(db.prepare('SELECT caminhos_a_mao FROM producoes WHERE id = ?').get(festaId).caminhos_a_mao).subpastas.map((x) => x.rotulo), ['SERVIÇO', 'CRÉDITOS FINAIS']);

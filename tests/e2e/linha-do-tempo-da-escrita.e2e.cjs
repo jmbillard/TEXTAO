@@ -194,7 +194,7 @@ async function noCard(navegador, url, claquete, { nome, largura, altura, tema })
   await card.locator('.prod-claquete').first().click();
   const painel = p.getByRole('dialog');
   // #441: a linha do tempo no pé do card; aberta, a caixa dela
-  const botao = painel.getByRole('button', { name: 'Linha do tempo' });
+  const botao = painel.getByRole('button', { name: 'Linha do tempo', exact: true });
   await botao.waitFor({ timeout: 20000 });
   if ((await botao.getAttribute('aria-expanded')) !== 'true') await botao.click();
   const tempo = painel.locator('.cu-gaveta.aberta .cu-tempo-caixa');

@@ -77,7 +77,7 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
     assert.equal(bolinha, laranja, 'a bolinha é laranja');
     await painel.locator('.pa-arte .cx').first().waitFor();
     // a linha do tempo começa fechada
-    assert.equal(await painel.getByRole('button', { name: 'Linha do tempo' }).getAttribute('aria-expanded'), 'false', 'a linha do tempo começa fechada');
+    assert.equal(await painel.getByRole('button', { name: 'Linha do tempo', exact: true }).getAttribute('aria-expanded'), 'false', 'a linha do tempo começa fechada');
     if (tema === 'light') {
       // a atração: a busca do cadastro
       await painel.getByRole('button', { name: 'Atração' }).click();
@@ -109,7 +109,7 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
       await painel.locator('.pa-arte .cx').first().click();
       await painel.locator('.pa-arte .cx .fogo.n2').first().waitFor();
       // a linha do tempo abre (deslizando) com o que a Lia fez
-      await painel.getByRole('button', { name: 'Linha do tempo' }).click();
+      await painel.getByRole('button', { name: 'Linha do tempo', exact: true }).click();
       // #465: a caixa da linha do tempo sobe do pé, por cima do corpo (a `CaixaQueSobe`), esmaecendo e deslizando
       const tempo = painel.locator('.cu-gaveta');
       assert.match(await tempo.evaluate((e) => getComputedStyle(e).transitionProperty), /transform/, 'a linha do tempo abre deslizando');
@@ -119,7 +119,7 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
       assert.ok(frases.some((f) => f.startsWith('Lia Moraes definiu o prazo: ')) && frases.some((f) => /^Lia Moraes mudou o fogo de HOJE para média$/.test(f)), `o prazo e o fogo na linha do tempo (${frases.join(' · ')})`);
       await assentou(p);
       await capturar(p, `21-card-aberto-${nome}-linha-do-tempo`);
-      await painel.getByRole('button', { name: 'Linha do tempo' }).click();
+      await painel.getByRole('button', { name: 'Linha do tempo', exact: true }).click();
       await painel.locator('.cu-gaveta:not(.aberta)').waitFor({ state: 'attached' });
       const escritas = chamadasAoTrello.filter((c) => !c.startsWith('GET'));
       // o prazo (#222): o PROMeiro é o dono, e o due do card recebe o dia e a hora (18h de São Paulo é 21h UTC)
@@ -252,9 +252,9 @@ async function filmarOCardAberto(navegador, url, db) {
   await p.waitForTimeout(900);
   await painel.locator('.pa-arte .cx').first().click();
   await p.waitForTimeout(900);
-  await painel.getByRole('button', { name: 'Linha do tempo' }).click();
+  await painel.getByRole('button', { name: 'Linha do tempo', exact: true }).click();
   await p.waitForTimeout(1100);
-  await painel.getByRole('button', { name: 'Linha do tempo' }).click();
+  await painel.getByRole('button', { name: 'Linha do tempo', exact: true }).click();
   await p.waitForTimeout(900);
   await p.keyboard.press('Escape');
   await p.waitForTimeout(900);

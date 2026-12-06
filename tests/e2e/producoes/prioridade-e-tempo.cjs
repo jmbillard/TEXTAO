@@ -299,7 +299,7 @@ async function aLinhaDoTempo(navegador, url, db) {
         const primeira = funcao === 'designer' && tela === 'computador' && tema === 'light';
         const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema, ...(PASTA ? { deviceScaleFactor: 2 } : {}) }, '#/designer/producoes', { email });
         let painel = await abrirAFesta(p);
-        const botao = painel.getByRole('button', { name: 'Linha do tempo' });
+        const botao = painel.getByRole('button', { name: 'Linha do tempo', exact: true });
         // #441: recolhida, no pé do card (o rótulo e a última ação); aberta, a caixa dela
         let secao = painel.locator('.cu-pe-tempo');
         // recolhida: só a última ação, inteira, sem a faixa de quem mexeu (nem a conta e o agrupar)
@@ -408,7 +408,7 @@ async function aLinhaDoTempo(navegador, url, db) {
           // #498: o × recolhe a linha do tempo, como o rótulo, e o foco volta ao rótulo do pé
           await painel.locator('.cu-tempo-caixa .lt-fechar').click();
           await painel.locator('.cu-gaveta:not(.aberta)').waitFor({ state: 'attached' });
-          assert.equal(await painel.getByRole('button', { name: 'Linha do tempo' }).getAttribute('aria-expanded'), 'false', `${nome}: o × recolhe a linha do tempo`);
+          assert.equal(await painel.getByRole('button', { name: 'Linha do tempo', exact: true }).getAttribute('aria-expanded'), 'false', `${nome}: o × recolhe a linha do tempo`);
           assert.equal(await p.evaluate(() => document.activeElement?.id), 'cu-rotulo-tempo', `${nome}: o foco volta ao rótulo`);
           await p.waitForLoadState('networkidle');
           await p.waitForTimeout(300);

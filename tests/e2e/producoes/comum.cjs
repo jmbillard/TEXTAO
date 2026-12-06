@@ -160,7 +160,7 @@ const contas = async (p, praca) => Promise.all(['entrada', 'produzindo', 'entreg
 
 /** Abre a linha do tempo do card aberto (#349: ela vem sempre recolhida), e espera os itens. */
 async function abrirOTempo(painel, tocar = false) {
-  const botao = painel.getByRole('button', { name: 'Linha do tempo' });
+  const botao = painel.getByRole('button', { name: 'Linha do tempo', exact: true });
   if ((await botao.getAttribute('aria-expanded')) !== 'true') await (tocar ? botao.tap() : botao.click());
   await painel.locator('.cu-gaveta.aberta').waitFor();
 }

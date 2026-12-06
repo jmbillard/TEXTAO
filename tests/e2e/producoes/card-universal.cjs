@@ -159,7 +159,7 @@ async function aDescricao({ p, painel, funcao, nome, db, festaId, chamadasAoTrel
     // #441: a linha do tempo no pé; aberta, a caixa com as ações
     await abrirOTempo(painel);
     await painel.locator('.cu-tempo-caixa .lt-item', { hasText: 'editou a descrição' }).first().waitFor({ state: 'attached' });
-    await painel.getByRole('button', { name: 'Linha do tempo' }).click();
+    await painel.getByRole('button', { name: 'Linha do tempo', exact: true }).click();
     await painel.locator('.cu-gaveta:not(.aberta)').waitFor({ state: 'attached' });
   } else {
     // o editor também escreve: o bloco em destaque, no topo, com o texto, e ele acrescenta
@@ -447,7 +447,7 @@ async function oCardUniversal(navegador, url, db, api, trelloFalso, chamadasAoTr
         assert.equal(await painel.locator('.cda-sistema').count(), 0, `${nome}: sem a troca Windows / Mac`);
         // #349: a linha do tempo vem recolhida; o balão da conversa inteiro, dentro da área que rola; o Status (as
         // etiquetas da arte) é a mesma peça do balão da conversa, no mesmo tamanho e fundo
-        assert.equal(await painel.getByRole('button', { name: 'Linha do tempo' }).getAttribute('aria-expanded'), 'false', `${nome}: a linha do tempo recolhida`);
+        assert.equal(await painel.getByRole('button', { name: 'Linha do tempo', exact: true }).getAttribute('aria-expanded'), 'false', `${nome}: a linha do tempo recolhida`);
         const [conversa, area] = await Promise.all([painel.locator('.cu-conversa').boundingBox(), p.locator('.card-aberto-rolar').boundingBox()]);
         assert.ok(conversa.y >= area.y + 2, `${nome}: o balão da conversa inteiro (${JSON.stringify([conversa, area])})`);
         const botaoDoStatus = painel.getByRole('button', { name: 'Status' });
@@ -673,7 +673,7 @@ async function oCardUniversal(navegador, url, db, api, trelloFalso, chamadasAoTr
             // a linha do tempo aberta, na largura toda
             await abrirOTempo(painel);
             await capturarOCard(p, `${n++}-linha-do-tempo-${nome}`);
-            await painel.getByRole('button', { name: 'Linha do tempo' }).click();
+            await painel.getByRole('button', { name: 'Linha do tempo', exact: true }).click();
           }
         }
         await osAnexos({ p, painel, funcao, tela, tema, nome, trelloFalso, capturar: (o) => capturarOCard(p, `${n++}-${o}-${nome}`) });
