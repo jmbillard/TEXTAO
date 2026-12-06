@@ -14,8 +14,9 @@ _Evitar_: selo (sozinho), etiqueta
 
 **Claquete**:
 A chamada que pede arte, com **id próprio** no PROMeiro, criado quando ela nasce (ADR 0015): junta o roteiro (todas as
-versões), as **letras da chamada** (A, B…), a Produção e o **apelido**. Nasce numa praça; as
-outras praças da mesma chamada se **juntam à mão** no card aberto. O **nome da claquete** é
+versões), as **letras da chamada** (A, B…), a Produção e o **apelido**. A praça é do card, não da
+Claquete: cada praça nasce como outra Claquete, e cards de praças diferentes (o filme e a sessão que o passa) podem
+ser **associados** à mesma Claquete. O **nome da claquete** é
 o texto que a identifica para as pessoas: o nome da atração (ou a key dela) e, quase sempre, a data (`Chef(Fut)3/11`).
 O nome não tem ano e pode se repetir de um ano para o outro; o id não. Fora do PROMeiro (Teable, Trello) só existe o
 nome. Onde o texto abaixo fala da claquete lida, escrita ou casada, é o nome.
@@ -66,7 +67,7 @@ _Evitar_: subtítulo, versão (para o complemento)
 **Apelido** (da claquete):
 O nome que o PROMeiro mostra no lugar do nome da claquete, em todas as telas, e as **versões** que a claquete sabe. Um
 por **Claquete** (pelo id, ADR 0015), com ou sem roteiro no PROMeiro: vale para o roteiro, as letras e a Produção
-dela, para as outras praças juntadas a ela à mão e para as linhas da pauta que casam com essas Produções (a linha
+dela e para as linhas da pauta que casam com essas Produções (a linha
 sem Produção mostra o nome da planilha). O roteiro que cai numa
 Produção que já existe e a letra nova usam o apelido que já existe; o roteiro que abre Produção nova, com o mesmo nome
 (a do ano seguinte), nasce sem apelido.
@@ -1074,6 +1075,20 @@ voltam. A linha da produção nasce como no envio (a que o n8n já criou vale); 
 o PDF voltam ao card novo, e o card que tinha ficado ganha um comentário. A cópia passa a **recriado**.
 _Evitar_: card repetido, claquete duplicada (no envio, "duplicado" é a claquete que já tinha entrado hoje na produção:
 desde o #355, uma Produção do PROMeiro com a entrada de hoje; o Teable, de reserva)
+
+**Associar e juntar cards** (decisão do usuário, 05/12/2026; ADR 0015, item 8):
+Quando a mesma chamada acaba com dois cards, na mesma praça ou em praças diferentes (o card do filme, na praça
+Filmes, e o da sessão que passa o filme). O caso de sempre: o roteiro de uma atração teve as artes produzidas e,
+depois, a edição pediu uma arte nova que foi feita num card novo (criado à mão no Trello, ou um **pedido avulso** que
+virou Produção nova em vez de ser juntado). Duas ações, no **card aberto** do card novo e nas **Duplicadas**:
+- **Associar**: os dois cards continuam, ligados à mesma **Claquete** (o mesmo apelido). Cada pessoa escolhe, no
+  perfil, uma vez para todas as claquetes, se vê os cards associados **lado a lado** (nas listas, um embaixo do outro
+  com a ligação; no card aberto, um de cada vez, com o atalho para o outro) ou **separados**, como cards soltos.
+- **Juntar** (só na mesma praça): fica um card só. As artes do card novo entram nas **Artes do card** de destino (com quem fez e o
+  estado), as Alterações, os anexos e os designers vão junto, a linha do tempo registra, e o card novo é arquivado
+  no Trello com um comentário apontando para o de destino.
+As duas têm desfazer e a mesma permissão de atribuir arte na praça.
+_Evitar_: merge, mesclar, fundir
 
 **Apagar (no card)**:
 O **Apagar** no fim de todo card aberto (#297), para quem mexe nos cards daquela praça (a mesma permissão de atribuir
