@@ -183,16 +183,30 @@ export function criarClaquetes(db, lerPracas = pracasRegistradas, planilhaDe = (
       else q.porNoRoteiro.run(d.alvo, d.roteiro);
     }
   }
+  /* #497: o acertar roda antes de cada leitura, e a volta dos desencontrados lê todos os roteiros e Produções (uns 1 ms
+     a cada mil Produções). Sem nenhuma escrita no banco desde o último acerto (o `total_changes()` desta conexão e o
+     `data_version` das outras), o resultado seria o mesmo: não refaz. Dentro de uma transação, refaz sempre (ela pode
+     voltar atrás) e esquece a marca. */
+  const marcaDoBanco = db.prepare('SELECT total_changes() AS n');
+  const versaoDoBanco = db.prepare('PRAGMA data_version');
+  const marca = () => `${marcaDoBanco.get().n}|${versaoDoBanco.get().data_version}`;
+  let acertadoEm = null;
   function acertar() {
-    if (db.isTransaction) return acertarSemTransacao();
+    if (db.isTransaction) {
+      acertadoEm = null;
+      return acertarSemTransacao();
+    }
+    if (acertadoEm !== null && acertadoEm === marca()) return;
     db.exec('BEGIN');
     try {
       acertarSemTransacao();
       db.exec('COMMIT');
     } catch (e) {
       db.exec('ROLLBACK');
+      acertadoEm = null;
       throw e;
     }
+    acertadoEm = marca();
   }
 
   /** O nome que a Claquete mostra: o do roteiro mais novo; sem roteiro, o da Produção mais nova; senão, o de quando nasceu. */
