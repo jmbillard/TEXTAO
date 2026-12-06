@@ -12,7 +12,8 @@
 // Opções (variáveis): SEM_BUILD=1 (usa o dist/ que já está lá, sem o relatório novo), RODADAS=3, SO=hoje,pauta (só essas telas),
 // DEPOIS=1 (o depois da divisão: grava `telas-AAAA-MM-DD-depois.md`) e ANTES=docs/medicoes/telas-….md (o relatório de antes,
 // para a tabela de antes e depois por tela). #497: DETALHE=1 lista, depois do toque no card, os pedidos, as tarefas longas
-// e os eventos; PERFIL=pasta grava o perfil da CPU do toque.
+// e os eventos; PERFIL=pasta grava o perfil da CPU do toque. #499: LATENCIA=ms atrasa cada leitura de rede do servidor de
+// mentira (o Teable, o Postgres dele, os cadastros e o Trello), para a medida mostrar o que espera a rede.
 const assert = require('node:assert/strict');
 const { execSync } = require('node:child_process');
 const fs = require('node:fs');
@@ -292,7 +293,8 @@ const portaDe = (api) => Number(new URL(api).port);
 
 async function montarPrincipal() {
   const temas = require('../tests/e2e/temas.cjs');
-  const s = await temas.montar();
+  // #499: LATENCIA=ms atrasa cada leitura de rede do servidor de mentira (o Teable, o Postgres dele, os cadastros, o Trello)
+  const s = await temas.montar({ latenciaMs: Number(process.env.LATENCIA) || 0 });
   return { s, temas };
 }
 

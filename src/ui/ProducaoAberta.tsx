@@ -1,14 +1,15 @@
 import { createContext, Fragment, Suspense, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAoMudar } from './aoVivo';
 import { apelidoDaProducao, useApelidos } from '../dados/apelidos';
-import type { AlvoDoApelido } from '../dados/armazenamento';
+import type { AlvoDoApelido, ArtesDaAberta } from '../dados/armazenamento';
 import { versoesDoPedidoDaEdicao } from '../modelo/transformacoes';
 import { CaminhosDoCard } from './CaminhosDaArte';
-import { esquecerAAdiantada, leituraRapida } from './adiantarProducao';
+import { artesLeves, esquecerAAdiantada, leituraRapida } from './adiantarProducao';
 import {
   funcaoDeQuemUsa,
   armazenamento,
   lembrarSecaoDoCard,
+  lerArtesDaAberta,
   lerProducaoAberta,
   marcarCardAberto,
   escreverNotaDaAlteracao,
@@ -168,6 +169,8 @@ const LARGURA = 1180;
 
 /** #497: quanto o corpo do card espera a leitura rápida, escondido, antes de mostrar o "Lendo…" (a cabeça já aparece). */
 const ESPERA_DO_CORPO_MS = 350;
+/** #499: quem vê as Artes logo embaixo da Descrição (o designer): para ele, a lista das artes leve já mostra o corpo. */
+const ARTES_NO_TOPO = new Set((Object.keys(ORDEM) as FuncaoNoCard[]).filter((f) => ORDEM[f].slice(0, ORDEM[f].indexOf('artes')).every((s) => s === 'descricao')));
 /** #497: o que está escondido no card (a seção recolhida, a linha do tempo fechada) só é montado depois do primeiro
     desenho: o painel aparece antes, e o resto entra logo em seguida, sem nada à vista mudar. Fora do card aberto
     (a Secao da revisão, do card resumido), monta na hora. */
@@ -242,6 +245,11 @@ const hashDoRoteiroAnexado = (roteiro: string) => `#/editor/r/${encodeURICompone
 export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoje, voce: voceDaTela, etapa, recusa: recusaDaTela, mudou: mudouNaTela, daPauta, pracas, alvoDoApelido, editarApelido = false, versoes: versoesDaPauta, comecoDoPe }: Props) {
   useApelidos();
   const [lida, setLida] = useState<Lida | null>(inicial);
+  /* #499: a lista das artes leve (só as artes e o que fica em volta delas: a Descrição acima, o Roteiro ligado que decide
+     o arranjo, o designer de quem usa), que chega em poucos ms, antes da leitura rápida: o que a lista mostra vem dela até
+     a rápida chegar por cima (as mesmas artes: nada pisca nem muda de lugar) */
+  const [leve, setLeve] = useState<ArtesDaAberta | null>(null);
+  const comAsArtes = lida ?? leve;
   /* #497: o card abre em três tempos, sem nada à vista mudar de lugar (o painel tem a altura da janela e o corpo mora
      embaixo da cabeça, #441): 1. a cabeça e o pé, com o que a tela já sabe (a claquete, a praça, o prazo, os designers,
      o expandir e o fechar), no primeiro desenho; 2. o corpo (as seções), logo depois, já com a leitura rápida (que
@@ -254,7 +262,9 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
     const t = setTimeout(() => setEsperouOCorpo(true), ESPERA_DO_CORPO_MS);
     return () => clearTimeout(t);
   }, [!!lida]); // eslint-disable-line react-hooks/exhaustive-deps
-  const comCorpo = pintou && (!!lida || esperouOCorpo);
+  // #499: com a lista leve, o corpo já pode aparecer quando a lista das artes vem logo embaixo da Descrição (o designer):
+  // nada acima dela muda quando a rápida chega
+  const comCorpo = pintou && (!!lida || esperouOCorpo || (!!leve && ARTES_NO_TOPO.has(funcaoDeQuemUsa())));
   const pintouOCorpo = useDepoisDoPrimeiroDesenho(comCorpo);
   const [cardLocal, setCardLocal] = useState<CardDaProducao | null>(null);
   const card = cardLocal ?? daTela ?? lida?.card ?? null;
@@ -322,7 +332,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   };
   // o card da tela (o da releitura) vale de novo quando muda lá
   useEffect(() => setCardLocal(null), [daTela]);
-  const voce = voceDaTela !== undefined ? voceDaTela : (lida?.voce ?? null);
+  const voce = voceDaTela !== undefined ? voceDaTela : (comAsArtes?.voce ?? null);
   /* #479: as Artes do card (o núcleo, uma instância por card): a lista na hora, a fila do card (o último pedido vence,
      #289; os outros pedidos do card entram nela também), a recusa com o aviso, o desfazer das artes e quem pode. A
      resposta do último pedido das artes traz a Produção aberta inteira de novo */
@@ -394,11 +404,21 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
     let inteira = false;
     // #497: a leitura rápida que começou no toque do card (a mesma promessa, sem ler de novo)
     if (inicial) esquecerAAdiantada(producao);
-    else
+    else {
+      // #499: a lista das artes leve, antes de tudo (a adiantada no toque, ou uma agora)
+      artesLeves(producao).then(
+        (l) => {
+          if (!vivo || inteira || lidaAgora.current) return;
+          artesDoCard.receber(l);
+          setLeve(l);
+        },
+        () => {},
+      );
       leituraRapida(producao).then(
         (l) => vivo && !inteira && !lidaAgora.current && tomar(l),
         () => {},
       );
+    }
     lerProducaoAberta(producao).then(
       (l) => {
         if (!vivo) return;
@@ -414,12 +434,22 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [versao]);
   // ao vivo (#344): a Produção mudou no servidor (o Trello, outra pessoa): relê por cima, sem fechar nem rolar. Com um
-  // pedido daqui em curso (ou feito enquanto a releitura ia), vale a resposta dele, que traz tudo
+  // pedido daqui em curso (ou feito enquanto a releitura ia), vale a resposta dele, que traz tudo. #499: a leitura rápida
+  // (o que o servidor já tem, que é o que mudou), sem esperar o checklist no Trello
   useAoMudar(armazenamento.tipo === 'servidor' ? { producoes: producao } : null, () => {
     const vale = artesDoCard.leitura();
     void lerOTexto();
-    lerProducaoAberta(producao).then(
-      (l) => vale() && tomar(l),
+    // #499: a lista das artes leve primeiro (as artes mudadas na hora), a rápida por cima
+    let tomou = false;
+    lerArtesDaAberta(producao).then(
+      (l) => !tomou && vale() && artesDoCard.receber(l),
+      () => {},
+    );
+    lerProducaoAberta(producao, { rapida: true }).then(
+      (l) => {
+        tomou = true;
+        if (vale()) tomar(l);
+      },
       () => {},
     );
   });
@@ -434,7 +464,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
     return () => clearTimeout(t);
   }, [caminhosNovos]);
 
-  const todasAsArtes = lida ? artesDoCard.artes : [];
+  const todasAsArtes = comAsArtes ? artesDoCard.artes : [];
   // as artes do pedido e as alterações (#234: o item do checklist com "ALTERAÇÃO: "), cada uma na lista dela
   const { artes, alteracoes } = separarAsAlteracoes(todasAsArtes);
   // o risco se escreve só na arte que acabou de ser marcada (a que abre já feita vem riscada, parada)
@@ -717,7 +747,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   // #487: o aviso "o roteiro mudou esta arte para X" leva o "usar a do roteiro" para quem mexe nas artes
   const itensDoTempo = lida ? comUsarADoRoteiro(linhaDoTempoDaProducaoAberta(lida, card), artes, podeMexer ? (nome) => void artesDoCard.usarADoRoteiro(nome) : null) : [];
   // o texto do roteiro (#408): o lido, ou, enquanto lê, o lugar dele quando a Produção tem o Roteiro ligado
-  const texto: TextoDoCard | null = textoLido ?? (textoLido === undefined && lida?.roteiro ? { roteiro: '' } : null);
+  const texto: TextoDoCard | null = textoLido ?? (textoLido === undefined && comAsArtes?.roteiro ? { roteiro: '' } : null);
   // #497: antes da leitura, a mesma permissão que o servidor confere (a linha das Campanhas não aparece depois)
   const podeCampanhas = (lida ? !!lida.podeLigarCampanhas : pode('campanhas')) && armazenamento.tipo === 'servidor';
   const campanhasDoCard = card.campanhas ?? [];
@@ -767,13 +797,13 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   );
 
   // #391/#395: o "N no texto · M a produzir": no contador, ou no rótulo "Artes" do card entregue
-  const tituloDasArtes = ondeVaiOTituloDoTexto(card.etapa, lida?.roteiro?.artesDoTexto);
+  const tituloDasArtes = ondeVaiOTituloDoTexto(card.etapa, comAsArtes?.roteiro?.artesDoTexto);
 
   /* ---------- as seções ---------- */
   /* #408 (o #409): a Descrição em destaque, no bloco próprio (o fundo levemente tingido, o rótulo, o lápis, #441, e o
      texto maior); sem faixa na borda, e sem recolher. #471: sempre à vista, logo acima do texto do roteiro (aberto ou
      recolhido); sem descrição, nada */
-  const textoDaDescricao = lida?.descricao ?? '';
+  const textoDaDescricao = comAsArtes?.descricao ?? '';
   const temDescricao = !!textoDaDescricao || escrevendoDescricao;
   const blocoDaDescricao = temDescricao && (
     <section className="cu-descricao-destaque" data-secao="descricao" aria-labelledby="cu-rotulo-descricao">
@@ -806,7 +836,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
             </span>
           ) : undefined
         } resumo={<ResumoDasArtes artes={artes} />} aberta={abertas.has('artes')} alternar={() => alternar('artes')}>
-        {!lida ? (
+        {!comAsArtes ? (
           <ArtesLendo lista={card.artes.lista} fogo={daArte} apagar={podeNoCard && daArte} />
         ) : artes.length || artesDoCard.apagada ? (
           <ListaDasArtes n={artes.length} fogo={daArte} apagar={podeNoCard && daArte}>
@@ -830,7 +860,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
           </ListaDasArtes>
         ) : null}
         {/* #391: as artes do texto que ficaram fora do card (sem arte do pedido, o resumo no lugar do "sem a lista") */}
-        {lida && <ArtesForaDoCard fora={lida.roteiro?.artesDoTexto} noCard={todasAsArtes} semArtes={!artes.length && !artesDoCard.apagada} />}
+        {comAsArtes && <ArtesForaDoCard fora={comAsArtes.roteiro?.artesDoTexto} noCard={todasAsArtes} semArtes={!artes.length && !artesDoCard.apagada} />}
         {/* #347: "qual arte é esta?"; #414: a arte que saiu do texto fica no card, sem marca e sem pergunta */}
         <ArtesEmDuvida emDuvida={lida ? artesDoCard.emDuvida : []} apontar={podeNoCard ? (d, arte) => apontar(d, arte) : undefined} />
         {podeNoCard && daArte && <MaisArte incluir={incluir} />}

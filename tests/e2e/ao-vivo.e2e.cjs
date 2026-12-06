@@ -417,9 +417,10 @@ async function principal() {
       console.log('ok: o card aberto continua aberto, com a rolagem, o foco e o texto da Descrição');
 
       // a releitura ao vivo não vira rajada: a primeira leitura e uma por mudança (o membro, a arte, a Descrição da
-      // Lia, o roteiro), com folga para a leitura do card que chega logo depois do aviso
+      // Lia, o roteiro, e cada item novo do checklist, que desde o #499 vai direto às artes, um aviso de cada vez), com
+      // folga para a leitura do card que chega logo depois do aviso
       const porPraca = a.leituras.filter((x) => x === '/api/producoes/por-praca').length;
-      assert.ok(porPraca <= 8, `as Produções leram ${porPraca} vezes`);
+      assert.ok(porPraca <= 10, `as Produções leram ${porPraca} vezes`);
     }
 
     // 3b (#352). Com o aviso ligado, o andamento da Agenda (a Fila) e da revisão vem das Produções, ao vivo, com a

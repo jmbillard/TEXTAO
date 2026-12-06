@@ -19,6 +19,8 @@ const INFRAESTRUTURA = [
   'PASTAS_SERVIDOR_VFX', 'PASTAS_SERVIDOR_PROMO_BER',
   // o aviso do Trello (#87), ligado por padrão (#375, ADR 0006): só TRELLO_AVISO=0 desliga
   'TRELLO_AVISO',
+  // o tempo das leituras lentas no log (#499)
+  'PROMEIRO_TEMPOS',
   // só no código, com padrão (aparecem se alguém pôs no Portainer)
   'TRELLO_API', 'CONFERIR_ORIGEM', 'FILMES_PRESENCA_MS', 'TEABLE_CAMPO_NOME', 'TEABLE_CAMPO_CATEGORIA',
   'TEABLE_CAMPO_ATRACAO', 'TEABLE_CAMPO_CHAVE', 'TEABLE_CAMPO_REDATOR', 'TEABLE_CAMPO_EDITOR', 'TEABLE_CAMPOS_CAMINHO',
