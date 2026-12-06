@@ -300,6 +300,7 @@ export function Perfil({ identidade, definirPerfil, cadastros, filmes, configura
         className={`perfil-botao ${identidade ? '' : 'falta'} ${novidade ? 'com-novidade' : ''}`}
         aria-haspopup="dialog"
         aria-expanded={aberto}
+        title="Seu perfil"
         aria-label={novidade ? `${identidade?.nome ?? 'Perfil'} · ${novidade === 1 ? 'uma novidade' : `${novidade} novidades`} nas Pessoas` : undefined}
         onClick={() => setAberto((v) => !v)}
       >
@@ -819,6 +820,8 @@ function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corr
       ref={eu}
       className={`card-semana ${etapa === 'caiu' ? 'caiu' : ''} ${aberto ? 'com-ficha' : ''} ${doTour ? 'exemplo' : ''} ${c.aEntregar ? 'a-entregar' : ''}`}
       data-card={r.id}
+      // #502: no toque, segurar abre o menu do apelido (o clique direito do sistema), não a Dica
+      data-segurar={podeApelidar ? '' : undefined}
       onContextMenu={aoClicarComODireito}
     >
       <button type="button" className="card-semana-abrir" onClick={abrirCard} aria-haspopup="dialog">

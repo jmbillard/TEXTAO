@@ -384,7 +384,7 @@ export function CaminhosDoTopo({ hoje, agenda, producoes, producoesEm = '#/desig
             href={c.href}
             aria-label={aviso ? textoDoAviso[0] : c.nome}
             aria-current={agora ? (dentro ? 'location' : 'page') : undefined}
-            data-dica={aviso ? textoDoAviso[1] : c.nome}
+            data-nome-do-caminho={aviso ? textoDoAviso[1] : c.nome}
             // #477: a tela sob demanda começa a descer quando o mouse, o foco ou o dedo chegam ao caminho
             onPointerEnter={() => adiantarTela(telaDoCaminho(c.id))}
             onFocus={() => adiantarTela(telaDoCaminho(c.id))}

@@ -197,7 +197,7 @@ button.seg-ciclo:hover { box-shadow: inset 0 0 0 1px var(--regua-forte); }
 @media (prefers-reduced-motion: reduce) { .bolinha-aviso, .bolinha-aviso::after { animation: none; } .bolinha-aviso::after { display: none; } }
 /* a dica com o nome, no hover e no foco (no aberto, só quando há o aviso dos Filmes) */
 .caminhos-do-topo > a::after {
-  content: attr(data-dica); position: absolute; top: calc(100% + 8px); left: 50%; z-index: 50; white-space: nowrap; pointer-events: none;
+  content: attr(data-nome-do-caminho); position: absolute; top: calc(100% + 8px); left: 50%; z-index: 50; white-space: nowrap; pointer-events: none;
   background: var(--tinta); color: var(--papel); font: 500 12px/1.3 var(--sans); padding: 6px 9px; border-radius: 8px;
   box-shadow: var(--sombra-menu); opacity: 0; transform: translate(-50%, -3px); transition: opacity var(--rapido) var(--suave), transform var(--rapido) var(--suave);
 }

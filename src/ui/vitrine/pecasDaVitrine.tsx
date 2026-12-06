@@ -5,6 +5,7 @@ import type { CriterioDaAgenda } from '../fila';
 import { ArteDaProducao, AvisoNaArte, ListaDasArtes } from '../ArteDaProducao';
 import { ArtesQueRecolhem, CabecaQueRecolhe, CartaoQueRecolhe, Dobra, MaisQueAbre } from '../ArtesQueRecolhem';
 import { BalaoAoPassar } from '../BalaoAoPassar';
+import { BalaoDaDica } from '../Dica';
 import { BalaoDeInfo } from '../BalaoDeInfo';
 import { EscolhaNoBalao } from '../BalaoDeEscolha';
 import { BuscaNaLupa } from '../BuscaNaLupa';
@@ -462,6 +463,35 @@ export const VITRINE: Record<string, NaVitrine> = {
     ],
   },
   BalaoAoPassar: { grupo: 'baloes', variacoes: [v('ao passar o mouse', () => <BalaoAoPassar botao={<Icone nome="olho" tam={16} />} rotulo="Quem viu" balao={<p>Ana Exemplo e Beto Fictício viram.</p>} />)] },
+  Dica: {
+    grupo: 'baloes',
+    variacoes: [
+      v('o atalho no chip', () => (
+        <span className="dica-na-vitrine">
+          <button type="button" className="botao-icone" title="Fechar a Produção (Esc)">
+            <Icone nome="fechar" tam={16} />
+          </button>
+          <BalaoDaDica texto="Fechar a Produção (Esc)" seca />
+        </span>
+      )),
+      v('o texto longo quebra', () => (
+        <span className="dica-na-vitrine">
+          <button type="button" className="botao-icone" title="Copiar o caminho">
+            <Icone nome="copiar" tam={16} />
+          </button>
+          <BalaoDaDica texto="/Volumes/ARTE_EXEMPLO/PRODUCOES/FESTIVAL_DE_VERAO_NA_PRACA_CENTRAL/ARTES_FINAIS" seca estilo={{ maxWidth: 240 }} />
+        </span>
+      )),
+      v('em cima (no toque)', () => (
+        <span className="dica-na-vitrine">
+          <BalaoDaDica texto="Seu perfil" lado="cima" seca />
+          <button type="button" className="botao-icone" title="Seu perfil">
+            <Icone nome="pessoa" tam={16} />
+          </button>
+        </span>
+      )),
+    ],
+  },
   BalaoDeInfo: { grupo: 'baloes', variacoes: [v('o "i"', () => <BalaoDeInfo rotulo="Como funciona" textos={['O prazo é de quem criou a produção.', 'O sugerido vem dos parecidos.']} />)] },
   SeletorDeAtracao: {
     grupo: 'baloes',

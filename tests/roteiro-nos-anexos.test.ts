@@ -4,6 +4,7 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AnexosDoCard } from '../src/ui/AnexosDoCard';
+import { dicaDe } from '../src/ui/Dica';
 import type { AnexoDoCard } from '../src/dados/armazenamento';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -38,7 +39,7 @@ describe('os Anexos do card', () => {
     expect(soltar.textContent).toBe('');
     expect(soltar.querySelector('svg')).not.toBeNull();
     expect(soltar.getAttribute('aria-label')).toMatch(/Cole uma imagem|Escolher um arquivo/);
-    expect(soltar.title).toBe('Anexar');
+    expect(dicaDe(soltar)).toBe('Anexar');
   });
 
   it('#260: em lista (a coluna estreita), uma linha por anexo e a zona de soltar no fim', () => {

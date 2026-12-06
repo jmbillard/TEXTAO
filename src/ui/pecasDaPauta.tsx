@@ -281,6 +281,8 @@ export function ItemDaPauta({ linha, abrir, compacta = false, comProducao = true
       data-tipo={l.tipo}
       data-etapa={etapa}
       style={{ '--i': Math.min(i, 8) } as CSSProperties}
+      // #502: no toque, segurar abre o menu do apelido (o clique direito do sistema), não a Dica
+      data-segurar={podeApelidar ? '' : undefined}
       onContextMenu={
         podeApelidar
           ? (e) => {

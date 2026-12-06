@@ -106,7 +106,7 @@ describe('os caminhos do topo', () => {
     await montar({ ...todos, atual: 'producoes' });
     const as = [...caixa.querySelectorAll('nav a')];
     expect(as.map((a) => a.getAttribute('aria-label'))).toEqual(['Fila', 'Produções', 'Filmes', 'Pauta da edição']);
-    expect(as.map((a) => a.getAttribute('data-dica'))).toEqual(['Fila', 'Produções', 'Filmes', 'Pauta da edição']);
+    expect(as.map((a) => a.getAttribute('data-nome-do-caminho'))).toEqual(['Fila', 'Produções', 'Filmes', 'Pauta da edição']);
   });
 
   it('o caminho que estava aberto na tela de antes se fecha, e o da tela nova se abre', async () => {
@@ -139,7 +139,7 @@ describe('os caminhos do topo', () => {
     const filmes = caixa.querySelector('nav a.topo-filmes')!;
     expect(filmes.querySelector('.caminho-icone .caminho-aviso')).not.toBeNull();
     expect(filmes.getAttribute('aria-label')).toBe('Filmes, com filme para revisar');
-    expect(filmes.getAttribute('data-dica')).toBe('Filmes: há filme esperando revisão');
+    expect(filmes.getAttribute('data-nome-do-caminho')).toBe('Filmes: há filme esperando revisão');
     expect(caixa.querySelectorAll('.caminho-aviso')).toHaveLength(1);
   });
 

@@ -18,6 +18,7 @@ import './ui/comentarios.css';
 import './ui/conversaDoCard.css';
 import './ui/producoes.css';
 import './ui/balaoAoPassar.css';
+import './ui/dica.css';
 import './ui/cardUniversal.css';
 import './ui/listaDeAchados.css';
 import './ui/campoDeCaminho.css';

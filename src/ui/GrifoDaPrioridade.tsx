@@ -140,6 +140,8 @@ export function GrifoDaPrioridade({ alvo, alta: daTela, praca, traco, nome, depo
     <>
       <span
         className="grifo-prioridade pode-mudar"
+        // #502: segurar o dedo aqui abre o menu da prioridade, não a Dica
+        data-segurar=""
         data-prioridade={alta ? 'com' : 'sem'} data-passada={fase ?? undefined}
         onContextMenu={(e) => {
           e.preventDefault();

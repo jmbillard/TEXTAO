@@ -992,6 +992,8 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   const dedo = useRef<Dedo | null>(null);
   useEffect(() => () => clearTimeout(dedo.current?.segurar), []);
   const dedoNaLista = {
+    // #502: segurar o dedo na lista começa o lote, não mostra a Dica
+    'data-segurar': '',
     onPointerDown: (e: React.PointerEvent) => {
       clearTimeout(dedo.current?.segurar);
       const id = (e.target as HTMLElement).closest<HTMLElement>('li[data-id]')?.dataset.id;

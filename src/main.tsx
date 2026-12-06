@@ -17,6 +17,7 @@ import './estilosVisuais.css';
 // #477: o CSS das peças e das telas, na ordem da cascata (o pacote de estilos é um só, mesmo com as telas sob demanda)
 import './estilosNaOrdem';
 import { App } from './App';
+import { Dica } from './ui/Dica';
 import { ligarTexturaDoPapel } from './ui/TexturaDoPapel';
 import { ligarEstiloVisual } from './ui/EstiloVisual';
 
@@ -42,5 +43,7 @@ window.addEventListener('vite:preloadError', (e) => {
 createRoot(document.getElementById('raiz')!).render(
   <StrictMode>
     <App />
+    {/* #502: a Dica no lugar do tooltip do navegador, uma vez só, na raiz (também nas telas de espera e de entrar) */}
+    <Dica />
   </StrictMode>,
 );

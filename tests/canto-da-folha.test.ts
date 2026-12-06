@@ -6,6 +6,7 @@ import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SeletorDaFolha } from '../src/ui/FolhasA4';
 import { SeletorDoOriginal } from '../src/ui/VisorOriginal';
+import { dicaDe } from '../src/ui/Dica';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -26,7 +27,7 @@ const opcoes = () =>
     id: (b as HTMLElement).dataset.folha ?? (b as HTMLElement).dataset.vista,
     nome: b.getAttribute('aria-label'),
     escolhida: b.getAttribute('aria-checked') === 'true',
-    title: b.getAttribute('title'),
+    title: dicaDe(b),
   }));
 
 describe('o canto da folha (#279)', () => {
