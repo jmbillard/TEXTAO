@@ -87,6 +87,60 @@ O quadro das Produções e a Pauta não mudaram de código; os números novos es
 Tentado e deixado: o editor rico da Descrição só ao editar (o texto parado com o markdown simples não fica igual ao do
 editor, e a aparência final mudaria); os Caminhos abertos depois do desenho (aparecem na tela, então piscariam).
 
+## As artes do card: o aviso do Trello e a abertura (#499)
+
+O usuário viu as artes adicionadas no Trello levarem uns 3 s para aparecer no card aberto, e a lista de artes demorar a
+aparecer ao abrir o card. Três mudanças:
+
+**1. O tempo de cada trecho no log** (`servidor/tempos.mjs`). A `/api/producoes/aberta` (a rápida e a inteira), o aviso do
+Trello (da chegada até o "mudou" sair) e a leitura do card que o aviso pede escrevem uma linha `[tempo]` quando passam
+do limite. O `PROMEIRO_TEMPOS` diz qual: vazio, 300 ms; `sempre`; `nunca`; ou o limite em ms (no `stack.env.exemplo` e no
+compose). Os trechos que correm juntos (o `Promise.all` da abertaNaTela) dizem cada um o seu: a soma passa do total.
+
+```
+[tempo] /aberta 912 ms (rápida): caminhos 4, vocabulario 1, atracoes 2, pessoas 3, quemE 1, pastasConhecidas 2, campanhas 0, pastas 3, pauta 880, aberta 912
+[tempo] /aberta 2100 ms (inteira): trello 1150, sincronizar 1160, ..., aberta 940
+[tempo] aviso createCheckItem 15 ms: fila 9, anotar 1, artes 4, mudou 1
+[tempo] leitura do card pelo aviso 2600 ms (nada mudou): espera 1500, teable 400, trello 700
+```
+
+O que procurar em produção: na `/aberta` lenta, o trecho maior (a `pauta` é o Postgres do Teable; `trello` é o checklist
+do card; `atracoes`, `pessoas` e `quemE` são os cadastros); no aviso, a `fila` (os avisos esperam um ao outro) e se a
+linha diz `artes` (foi direto) ou só a leitura do card depois (sem o visto, ou o eco do próprio PROMeiro); a linha
+`[checklist] a leitura do card de … ainda não mostra N ação(ões) do aviso` mostra o Trello devolvendo o card velho.
+
+**2. O item do checklist vai direto às artes.** A ação do aviso (`createCheckItem`, `updateCheckItem`, `deleteCheckItem`)
+traz o item: o checklist visto com a ação aplicada passa pelo mesmo caminho da leitura do card (`mudancasDoChecklist`,
+`doChecklist`) e o "mudou" sai na hora, sem esperar o Trello nem o Teable (que ficam para depois, fora da fila). A
+leitura do card vira conferência, 1,5 s depois do primeiro aviso (os avisos seguidos do mesmo card entram nela); a
+leitura que ainda não mostra as ações não desfaz nada e relê uma vez 4 s depois. O card aberto relê pela leitura rápida
+quando o "mudou" chega (antes, a inteira, que ia ao Trello de novo). Antes, o "mudou" esperava a leitura do card no
+Trello e a escrita no Teable, e os avisos seguidos esperavam um ao outro na fila.
+
+**3. A lista das artes leve.** A leitura rápida espera as leituras de rede da abertaNaTela; a lista das artes, do SQLite,
+esperava junto. Agora `/api/producoes/aberta?so=artes` devolve só as artes e o que fica em volta delas (a Descrição, o
+Roteiro ligado, o designer de quem pede) em poucos ms, adiantada no toque como a rápida (#497). O card mostra a lista
+assim que ela chega; para o designer (as Artes logo embaixo da Descrição), o corpo já aparece com ela. A rápida e a
+inteira vêm por cima com as mesmas artes: nada pisca nem muda de lugar (as capturas do card inteiro, de antes e de
+depois, são iguais para a designer e o editor, no computador e no celular; só muda a hora na linha do tempo).
+
+**A medida.** O servidor de mentira do medidor respondia na hora às leituras de rede; o `LATENCIA=ms` atrasa cada uma (o
+Teable, o Postgres dele, os cadastros e o Trello). Com `LATENCIA=800 SO=card DETALHE=1`, duas séries de 3 rodadas
+alternadas (antes, `35c5ba7`; depois, `3af1dcb`), a máquina com load 4 a 5:
+
+| Medição | Toque até o painel | Toque até o card inteiro (as artes) |
+| --- | ---: | ---: |
+| Antes | 634 / 761 / 575 / 802 / 604 / 614 (mediana 624) | 1.483 / 1.629 / 1.780 / 1.651 / 1.527 / 1.957 (mediana 1.640) |
+| Depois | 649 / 820 / 786 / 593 / 523 / 745 (mediana 697) | 1.113 / 1.184 / 1.182 / 951 / 891 / 1.284 (mediana 1.148) |
+
+A lista leve chega uns 100 ms depois do toque (60 ms são a rede 4G simulada), contra 850 ms da rápida. O que sobra até o
+card inteiro é o desenho (as tarefas longas da CPU 4x). Sem a latência (`LATENCIA` vazio), nada piora: 1.042 a 1.573 ms
+antes, 1.183 a 1.431 ms depois. O painel não muda (a variação é a da máquina).
+
+O aviso: no e2e ao vivo (`e2e:ao-vivo`, sem latência no Trello de mentira), os três itens novos aparecem no card aberto
+como antes (o primeiro em ~1,2 s, contado depois dos três avisos); a diferença de verdade é em produção, onde o "mudou"
+deixa de esperar a leitura do card no Trello e a escrita no Teable.
+
 ## Gargalos anotados (não mexidos)
 
 - O que resta no card aberto: o quadro das Produções redesenha inteiro ao abrir o card (o estado do card aberto mora na
@@ -103,6 +157,10 @@ NODE_PATH=$(npm root -g) npm run medir:telas        # RODADAS=3, SO=hoje,pauta, 
 
 # só o card aberto: o toque até o painel e até o card inteiro, com os pedidos e as tarefas longas depois do toque
 SEM_BUILD=1 SO=card DETALHE=1 NODE_PATH=$(npm root -g) npm run medir:telas
+# com a latência de rede simulada no servidor de mentira (o Teable, o Postgres dele, os cadastros, o Trello), #499
+LATENCIA=800 SEM_BUILD=1 SO=card DETALHE=1 NODE_PATH=$(npm root -g) npm run medir:telas
+# o tempo de cada trecho no log do servidor (#499): toda leitura, não só as que passam de 300 ms
+PROMEIRO_TEMPOS=sempre
 # o perfil da CPU do toque (abre no DevTools; com `npx vite build --minify false` os nomes ficam legíveis)
 SEM_BUILD=1 SO=card RODADAS=1 PERFIL=/tmp/perfil NODE_PATH=$(npm root -g) npm run medir:telas
 

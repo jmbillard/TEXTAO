@@ -79,8 +79,22 @@ const PAUTA = [
 
 const h = (email) => ({ 'cf-access-authenticated-user-email': email, 'content-type': 'application/json' });
 
-async function montar() {
-  const { TEABLE_FALSO, teableFalso } = await import(join(RAIZ, 'tests/fixtures/teable-falso.mjs'));
+/**
+ * #499: a latência simulada das leituras de rede (o Teable, o Postgres dele, os cadastros e o Trello): o servidor de
+ * mentira responde na hora, e a medida das telas (scripts/medir-telas.cjs, LATENCIA=ms) precisa do atraso de verdade
+ * para mostrar o que espera a rede. Sem ela (0), nada muda.
+ */
+function comLatencia(teable, ms) {
+  if (!ms) return teable;
+  const atraso = () => new Promise((ok) => setTimeout(ok, ms));
+  const lento = (f) => async (...a) => (await atraso(), f(...a));
+  const consultar = lento(teable.consultar);
+  return Object.assign(lento(teable), teable, { consultar, abrirPg: async () => ({ query: async (sql, params) => ({ rows: await consultar(sql, params) }), end: async () => {} }) });
+}
+
+async function montar({ latenciaMs = 0 } = {}) {
+  const { TEABLE_FALSO, teableFalso: teableNaHora } = await import(join(RAIZ, 'tests/fixtures/teable-falso.mjs'));
+  const teableFalso = (...a) => comLatencia(teableNaHora(...a), latenciaMs);
   const { comTabelas } = await import(join(RAIZ, 'servidor/tabelas-do-teable.mjs'));
   const { criarCadastros } = await import(join(RAIZ, 'servidor/cadastros.mjs'));
   const registros = { ARTE_producao: ARTE, designers: DESIGNERS, atracoes: ATRACOES, EDICAO_producao: PAUTA, redatores: [{ id: 'recRedRita', fields: { redator: 'Rita Sousa', email: RITA } }], KEY_redatores: [], editores: [{ id: 'recEdBruno', fields: { editor: 'Bruno Teixeira', email: BRUNO } }], KEY_editores: [] };
@@ -94,6 +108,7 @@ async function montar() {
   };
   // o Trello de mentira: só responde, nada sai para a rede
   const buscar = async (u, init = {}) => {
+    if (latenciaMs) await new Promise((ok) => setTimeout(ok, latenciaMs));
     const metodo = init.method ?? 'GET';
     const caminho = new URL(u).pathname;
     const doCheck = /^\/1\/cards\/([^/]+)\/checklists$/.exec(caminho);
