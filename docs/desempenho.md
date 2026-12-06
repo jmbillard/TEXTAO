@@ -87,6 +87,30 @@ O quadro das Produções e a Pauta não mudaram de código; os números novos es
 Tentado e deixado: o editor rico da Descrição só ao editar (o texto parado com o markdown simples não fica igual ao do
 editor, e a aparência final mudaria); os Caminhos abertos depois do desenho (aparecem na tela, então piscariam).
 
+## A Dica (#502)
+
+A Dica põe um `MutationObserver` no `body` (só o atributo `title` e os nós novos) e uma escuta em captura no documento.
+Para ser barata: o nó novo só é varrido (`querySelectorAll('[title]')`) quando tem filhos; o `title` que só repete o
+texto é medido com um `Range` só quando abriria a Dica (no hover, não na troca); a escolha do aria lê o `innerText`
+só do elemento que tem `title`; o `resize` refaz essa escolha com 250 ms de folga.
+
+Medido em 06/12/2026 com `npm run medir:telas`, as duas rodadas uma depois da outra, com a máquina quieta (load ~1,5):
+
+| Tela (celular, mediana de 3) | Antes (`fcbe5cc`) | Com a Dica |
+| --- | ---: | ---: |
+| JS do início (gzip) | 359,8 kB | 362,3 kB (+2,5 kB) |
+| Hoje: até o conteúdo | 1.592 ms | 1.833 ms |
+| Fila | 1.575 ms | 1.671 ms |
+| Pauta | 1.940 ms | 1.874 ms |
+| Produções | 2.297 ms | 1.960 ms |
+| Card aberto: do toque ao painel | 623 ms | 584 ms |
+| Card aberto: do toque ao card inteiro | 1.320 ms | 1.077 ms |
+| Folha de escrita | 2.688 ms | 2.752 ms |
+| Banco de filmes | 2.219 ms | 2.136 ms |
+
+As diferenças vão para os dois lados e ficam dentro da variação entre rodadas (as rodadas de uma mesma tela variam
+de 200 a 500 ms): a Dica não mudou a abertura das telas de forma que a medida veja. O custo certo é o pacote (+2,5 kB).
+
 ## Gargalos anotados (não mexidos)
 
 - O que resta no card aberto: o quadro das Produções redesenha inteiro ao abrir o card (o estado do card aberto mora na
