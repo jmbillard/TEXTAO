@@ -3,7 +3,7 @@ import { lerProducaoAberta, type ProducaoAberta as ProducaoAbertaLida } from '..
 import { ProducaoAberta } from './ProducaoAberta';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
 import { DIAS_PARA_VOLTAR, ROTULO_DA_ETAPA_NA_PAUTA, colunasDoDia, diaEmSaoPaulo, ehDaPessoa, letraDoPadrao, lerVersoesConhecidas, nomeSemAsVersoes, resumoDaProducao, type LeituraDaPauta, type LinhaDaPauta, type ReaparicaoNaPauta } from '../modelo/pauta';
-import { estadoPelasVersoes, letrasDaClaquete, producaoDaLinha, versoesNaPauta } from '../modelo/transformacoes';
+import { apelidoDaLinhaDaPauta, estadoPelasVersoes, letrasDaClaquete, producaoDaLinha, versoesNaPauta } from '../modelo/transformacoes';
 import { estadoDaLinha } from '../modelo/producoesDaEdicao';
 import { VersoesDaClaquete } from './VersoesDaClaquete';
 import { montadasNaTela, useMudadasDasVersoes } from './versoesMontadas';
@@ -20,7 +20,7 @@ import { BalaoAoPassar } from './BalaoAoPassar';
 import { AteDoPeriodo, BolinhaDeEstado, tracoDe } from './pecas';
 import { dataDaClaquete } from '../modelo/vocabularios';
 import { NumeroQueConta, useEsmaeceAoMudar } from './topoDaAgenda';
-import { apelidoDaClaquete, apelidoDaProducao, useApelidos, versoesAMaoDaClaquete, versoesAMaoDaProducao } from '../dados/apelidos';
+import { apelidoDaProducao, useApelidos, versoesAMaoDaProducao } from '../dados/apelidos';
 import { armazenamento } from '../dados/armazenamento';
 import { MarcaDaLetraEVersao } from './Apelido';
 import { DE_ONDE, SufixoDasVersoes } from './CodigoDasVersoes';
@@ -68,11 +68,12 @@ export const partes = (iso: string) => {
   return { dia: d.getUTCDate(), mes: d.getUTCMonth(), semana: d.getUTCDay() };
 };
 
-/** As versões que a claquete da Pauta sabe (#152, #154), as mesmas do card dela: o título do card aberto as mostra. */
+/** O apelido e as versões à mão da Claquete da Produção (ADR 0015), pelo id da Produção. */
+const daProducao = (id: string) => ({ apelido: apelidoDaProducao(id), mao: versoesAMaoDaProducao(id) });
+
+/** As versões que a claquete da Pauta sabe (#152), as mesmas do card dela: o título do card aberto as mostra. */
 export const versoesDaClaqueteNaPauta = (l: LinhaDaPauta) => {
-  const producoes = l.producoes ?? [];
-  const apelido = apelidoDaClaquete(l.texto) || (producoes.map((p) => apelidoDaProducao(p.id)).find(Boolean) ?? '');
-  const mao = versoesAMaoDaClaquete(l.texto) || (producoes.map((p) => versoesAMaoDaProducao(p.id)).find(Boolean) ?? '');
+  const { apelido, mao } = apelidoDaLinhaDaPauta(l, daProducao);
   return versoesDaChamada({ lidas: lidasDaLinha(l), claquete: l.texto, planilha: l.texto, apelido, mao, dia: l.dia });
 };
 
@@ -130,16 +131,14 @@ export function Versoes({ linha }: { linha: LinhaNaTela }) {
 const lidasDaLinha = (l: LinhaDaPauta) => (l.producoes ?? []).map((p) => p.versoesLidas ?? []).find((v) => v.length) ?? [];
 
 /**
- * A linha com o apelido da claquete (#120, #154) no lugar do texto e as versões que a claquete sabe (#152): as feitas à
- * mão no apelido (ou o código do apelido), as da planilha (a claquete da linha, #334) ou as lidas do roteiro. O apelido é o da claquete da
- * pauta, com ou sem roteiro; sem ele, o das Produções achadas (pela tolerância da busca). Só para mostrar: a chave e as
+ * A linha com o apelido (#120) no lugar do texto e as versões que a claquete sabe (#152): as feitas à mão no apelido
+ * (ou o código do apelido), as da planilha (a claquete da linha, #334) ou as lidas do roteiro. O apelido é o da Claquete
+ * da Produção casada (ADR 0015); a linha sem Produção fica com o nome da planilha. Só para mostrar: a chave e as
  * Produções achadas por ela ficam as da claquete da pauta; a original fica em `original`.
  */
 function comApelidoNaPauta(l: LinhaDaPauta): LinhaNaTela {
   if (l.tipo !== 'claquete') return l;
-  const producoes = l.producoes ?? [];
-  const apelido = apelidoDaClaquete(l.texto) || (producoes.map((p) => apelidoDaProducao(p.id)).find(Boolean) ?? '');
-  const mao = versoesAMaoDaClaquete(l.texto) || (producoes.map((p) => versoesAMaoDaProducao(p.id)).find(Boolean) ?? '');
+  const { apelido, mao } = apelidoDaLinhaDaPauta(l, daProducao);
   const lidas = lidasDaLinha(l);
   const v = versoesDaChamada({ lidas, claquete: l.texto, planilha: l.texto, apelido, mao, dia: l.dia });
   const texto = apelido || l.texto;
@@ -245,7 +244,7 @@ export function ReaparicaoDaClaquete({ linha, naFicha = false }: { linha: LinhaD
 export type AbrirClaquete = (linha: LinhaDaPauta, origem: HTMLElement | null, peloLapis?: boolean) => void;
 
 /** O nome do lápis e do item do menu: dar ou editar o apelido (o que a claquete já tem). */
-const nomeDoLapis = (linha: LinhaDaPauta) => (apelidoDaClaquete(linha.texto) ? 'Editar o apelido' : 'Dar um apelido');
+const nomeDoLapis = (linha: LinhaDaPauta) => (apelidoDaLinhaDaPauta(linha, daProducao).apelido ? 'Editar o apelido' : 'Dar um apelido');
 
 /**
  * Um item da pauta, como os cards da agenda (No Trello, #162): a claquete (com as versões e a produção da arte), que abre
@@ -260,7 +259,8 @@ export function ItemDaPauta({ linha, abrir, compacta = false, comProducao = true
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const fecharMenu = useCallback(() => setMenu(null), []);
   const claquete = l.tipo === 'claquete';
-  const podeApelidar = claquete && armazenamento.tipo === 'servidor';
+  // ADR 0015: o apelido mora na Claquete da Produção casada; a linha sem Produção não tem apelido
+  const podeApelidar = claquete && armazenamento.tipo === 'servidor' && !!linha.producoes?.length;
   const lapis = nomeDoLapis(linha);
   const resumo = claquete ? resumoDaProducao(l.producoes) : null;
   const etapa = claquete ? (resumo?.etapa ?? 'sem-card') : 'tarefa';
@@ -475,7 +475,7 @@ export function ClaqueteAberta({ aberta, linhas: todas, hoje, voce, fechar, rele
       inicial={inicial.id === escolhida ? inicial.lida : null}
       hoje={hoje}
       fechar={fechar}
-      alvoDoApelido={{ claquete: daPauta.texto }}
+      alvoDoApelido={{ producao: escolhida }}
       versoes={versoesDaClaqueteNaPauta(daPauta)}
       editarApelido={aberta.peloLapis}
       daPauta={{ linhas: (linhas.length ? linhas : [daPauta]).map((l) => ({ dia: l.dia, editor: l.editor ?? '', claquete: l.texto, turno: l.turno ?? null, ...(l.editada ? { edicao: 'editada' as const } : l.editando ? { edicao: 'editando' as const } : {}), ...(l.etiquetas ? { etiquetas: l.etiquetas } : {}) })), extra, voce: voce ?? null, posicao: { dia: daPauta.dia, claquete: daPauta.texto, versoes: transformacoesDaLinha(daPauta)?.versoes.map((v) => v.letra) ?? [] }, mudou: reler }}

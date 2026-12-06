@@ -80,7 +80,7 @@ import { criarEtiquetas } from './etiquetas.mjs';
 import { automaticasDaArte, escolhasDaArte, etiquetaComparavel, etiquetasDaArte, recusaDaListaDaEdicao, tomDaCorDoTrello } from '../src/modelo/etiquetas.ts';
 import { ehAlteracao } from '../src/modelo/alteracoes.ts';
 import { LIMITE_DO_ANEXO, nomeDoAnexo, recusaDoAnexo, tamanhoEscrito, tipoAceito } from '../src/modelo/anexosDoCard.ts';
-import { criarApelidos } from './apelidos.mjs';
+import { criarClaquetes } from './claquetes.mjs';
 import { CHAVE_DO_CODIGO_DAS_VERSOES, recusaDoCodigoDasVersoes, versoesDaChamada } from '../src/modelo/versoesDoRoteiro.ts';
 import { criarAreas, deTodos, dosMeusRoteiros } from './areas.mjs';
 import { descarteDoEscrito, emBranco, metaDoNovo, regraDoEscrito, temTexto, tituloLimpo } from '../src/modelo/escrito.ts';
@@ -1220,18 +1220,18 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       }
     }
   }
-  // o apelido da claquete (#120), um por claquete (#154), no SQLite: só para mostrar, o envio continua com a claquete
-  // original; a chave tira a praça do fim, com as praças de agora
+  // a Claquete com id (ADR 0015, #492), no SQLite: o apelido (#120) mora nela, só para mostrar; o envio continua com a
+  // claquete original
   // #334: a claquete como a planilha da edição a escreve (a linha da pauta com a mesma chave): as versões da chamada
   // vêm dela quando ninguém as deu à mão; o nome da claquete não dá versão
   const planilhaDe = (claquete) => pauta?.claqueteDaPlanilha?.(claquete) ?? '';
-  const apelidos = criarApelidos(db, () => pracas, planilhaDe);
-  /** O card da tela de produções com as versões da chamada (#121), prontas: as à mão no apelido da claquete (#152, #154),
+  const claquetes = criarClaquetes(db, () => pracas, planilhaDe);
+  /** O card da tela de produções com as versões da chamada (#121), prontas: as à mão no apelido da Claquete (#152, #492),
       ou as da planilha da edição (#334), ou as do roteiro dele; o dia das etiquetas sem data na claquete é o da
       exibição (#222: o prazo é o deadline, não o dia em que vai ao ar). */
   const comAsVersoes = (card, campanhasDe = campanhas.daProducao, artesDe = null) => {
     if (!card) return card;
-    const doRoteiro = apelidos.roteiroDaProducao(card.id);
+    const doRoteiro = claquetes.roteiroDaProducao(card.id);
     // as versões lidas vão junto (#154): a Produção aberta edita as versões à mão e refaz a conta na hora; e as
     // campanhas da Produção (#178), a primeira ligada primeiro (a etiqueta do card)
     const planilha = planilhaDe(card.claquete ?? '');
@@ -2390,7 +2390,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   /** Os roteiros que esta pessoa vê, como a fila os recebe (o mesmo para "meus roteiros", #101). Com `escritos`, os
       Roteiros escritos no PROMeiro que ela lê (#189), no mesmo formato, com o estado e se ela escreve neles. */
   const resumosPara = (eu, { escritos = false } = {}) => {
-    const apelidoDe = apelidos.porChave();
+    // cada roteiro na Claquete dele (#492) antes de ler os apelidos
+    claquetes.acertar();
     const forte = escritos ? coordenaOuAdministra(eu) : false;
     // os avisos de comentário ainda não vistos (#192): a bolinha na lista de "Roteiros"
     const avisos = escritos ? comentarios.naoVistos(eu.email) : {};
@@ -2409,9 +2410,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         // as versões da chamada do card da agenda (#121), prontas: as à mão (#152) ou o código do apelido, as da
         // planilha da edição (#334) ou as do roteiro
         versoesDaChamada: (() => {
-          // o apelido pela claquete do roteiro (#154)
-          const a = apelidoDe.get(apelidos.chave(meta?.claquete));
-          return versoesDaChamada({ lidas, claquete: String(meta?.claquete ?? ''), planilha, apelido: a?.apelido ?? '', mao: a?.mao ?? '', dia: String(meta?.dataExibicao ?? '') });
+          // o apelido pela Claquete do roteiro (#492)
+          const a = claquetes.doRoteiro(l.id);
+          return versoesDaChamada({ lidas, claquete: String(meta?.claquete ?? ''), planilha, apelido: a.apelido, mao: a.mao, dia: String(meta?.dataExibicao ?? '') });
         })(),
         dono: { nome: nomeDoUsuario.get(l.dono_email)?.nome || l.dono_nome, email: l.dono_email }, publico: !!l.publico, meu: l.dono_email === eu.email,
         compartilhado: !!l.compartilhado,
@@ -3107,6 +3108,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     // versão nova que substitui outra: o card que a anterior já tinha passa a ser desta
     if (typeof corpo.herdarDe === 'string') {
       if (!ID_VALIDO.test(corpo.herdarDe) || !acesso(corpo.herdarDe, eu).editar) return json(res, 404, { erro: 'Roteiro anterior não encontrado.' });
+      // ADR 0015: a versão nova entra na Claquete da anterior (o apelido segue), com ou sem card
+      claquetes.herdar(id, corpo.herdarDe);
       const e = q.envio.get(corpo.herdarDe);
       // #340: com card, igual ao reenvio do escrito (#347): a nova fica com o card e com a Produção (o "herdado") e entra
       // na Fila; o card e o Trello só mudam quando a revisão envia
@@ -6045,11 +6048,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (caminho === '/api/usuarios') return json(res, 200, q.usuarios.all(eu.email));
     if (caminho === '/api/cores') return json(res, 200, q.cores.all());
     if (caminho === '/api/apelidos') {
-      // o apelido da claquete (#120), um por claquete (#154): qualquer pessoa logada lê, dá, troca e tira o apelido
-      // ("voltar ao original", o apelido vazio) e as versões à mão (#152, as vazias voltam ao valor inicial); o que não
-      // vem no pedido fica como está. O alvo é o roteiro (que a pessoa lê), a Produção ou a claquete (a da pauta, sem
-      // roteiro no PROMeiro): todos dão a chave da claquete
-      const lidos = () => apelidos.todos((id) => acesso(id, eu).ler);
+      // o apelido da Claquete (#120, ADR 0015): qualquer pessoa logada lê; quem revisa dá, troca e tira o apelido ("voltar
+      // ao original", o apelido vazio) e as versões à mão (#152, as vazias voltam ao valor inicial); o que não vem no
+      // pedido fica como está. O alvo é o roteiro (que a pessoa lê) ou a Produção: os dois dão o id da Claquete deles.
+      // A claquete pelo nome não é alvo: a linha da pauta sem Produção não tem apelido
+      const lidos = () => claquetes.todos((id) => acesso(id, eu).ler);
       if (req.method === 'GET') return json(res, 200, lidos());
       if (req.method !== 'PUT') return json(res, 405, { erro: 'Método não permitido.' });
       if (!pode(eu, 'revisar')) return json(res, 403, { erro: 'Quem não revisa roteiros não dá o apelido.' });
@@ -6058,13 +6061,12 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (typeof corpo.roteiro === 'string') {
         const { linha, ler } = ID_VALIDO.test(corpo.roteiro) ? acesso(corpo.roteiro, eu) : { linha: null, ler: false };
         if (!linha || !ler) return json(res, 404, { erro: 'Roteiro não encontrado.' });
-        claquete = JSON.parse(linha.meta)?.claquete;
+        claquete = claquetes.claqueteDoRoteiro(corpo.roteiro);
       } else if (typeof corpo.producao === 'string') {
-        claquete = apelidos.claqueteDaProducao(corpo.producao);
+        claquete = claquetes.claqueteDaProducao(corpo.producao.slice(0, 100));
         if (claquete === null) return json(res, 404, { erro: 'Produção não encontrada.' });
-      } else if (typeof corpo.claquete === 'string') claquete = corpo.claquete;
-      else return json(res, 400, { erro: 'Falta o roteiro, a Produção ou a claquete.' });
-      const recusa = apelidos.gravar(claquete, { apelido: corpo.apelido, versoes: corpo.versoes }, eu);
+      } else return json(res, 400, { erro: 'Falta o roteiro ou a Produção.' });
+      const recusa = claquetes.gravar(claquete, { apelido: corpo.apelido, versoes: corpo.versoes }, eu);
       if (recusa) return json(res, 400, { erro: recusa });
       // os colegas com a fila aberta passam a ver o apelido na hora
       void cache.publicar(FILA, { tipo: 'apelido', por: eu.email }).catch(() => {});
@@ -6799,7 +6801,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
       // também pelo nome das campanhas da Produção (#181)
       const campanhasDe = campanhas.porProducao();
-      const r = producoes.naBusca((busca.get('q') ?? '').slice(0, 100), { pagina: busca.get('pagina') ?? 0, atracaoDaClaquete: (claquete) => atracaoPelaClaquete(claquete, programas, pracas), campanhasDe, apelidoDe: (id) => apelidos.roteiroDaProducao(id).apelido, keysDe: (atracao) => programas.find((p) => p.nome === atracao)?.chaves ?? [] });
+      const r = producoes.naBusca((busca.get('q') ?? '').slice(0, 100), { pagina: busca.get('pagina') ?? 0, atracaoDaClaquete: (claquete) => atracaoPelaClaquete(claquete, programas, pracas), campanhasDe, apelidoDe: (id) => claquetes.roteiroDaProducao(id).apelido, keysDe: (atracao) => programas.find((p) => p.nome === atracao)?.chaves ?? [] });
       const artesDe = producoes.artesDeVarias(r.cards.map((c) => c.id));
       return json(res, 200, { ...r, cards: r.cards.map((c) => comAsVersoes(c, campanhasDe, artesDe)) });
     }
@@ -7242,7 +7244,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // as versões montadas de cada Produção (#407): a Pauta mostra cada letra com a edição e a arte
       const montadasDe = versoesMontadas.todas();
       const comAsLidas = daPauta.map((p) => {
-        const { lidas } = apelidos.roteiroDaProducao(p.id);
+        const { lidas } = claquetes.roteiroDaProducao(p.id);
         const caminhos = caminhosDe[cardDe[p.id]];
         const montadas = montadasDe.get(p.id);
         return { ...p, ...(lidas.length ? { versoesLidas: lidas } : {}), campanhas: campanhasDe(p.id), ...(caminhos ? { caminhos } : {}), ...(montadas?.length ? { montadas } : {}) };

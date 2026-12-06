@@ -189,8 +189,8 @@ async function aPrioridadeAMao(navegador, url, db, naPrioridade) {
     await doCard.click({ button: 'right' });
     const menu = menuDaPrioridade(p);
     await menu.waitFor();
-    // #455: o card com Produção é o das Produções, com o menu delas (só a prioridade); o apelido se dá no título do card aberto
-    assert.equal(await menu.getByRole('menuitem', { name: /apelido/ }).count(), 0, 'Fila: o menu do card com Produção é o das Produções, sem o apelido');
+    // #455: o card com Produção é o das Produções, com o menu delas; #491: o apelido volta ao menu, depois da prioridade
+    assert.equal(await menu.getByRole('menuitem', { name: /apelido/ }).count(), 1, 'Fila: o menu do card com Produção tem o apelido (#491)');
     await capturarAJanela(p, 'prioridade-fila-menu');
     await menu.getByRole('menuitemradio', { name: 'Sem prioridade' }).click();
     await doCard.and(p.locator('[data-prioridade="sem"]')).waitFor();

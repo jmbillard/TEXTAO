@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chaveDoApelido, claqueteComAsVersoes, nomeComApelido, versoesDoRoteiro } from '../src/modelo/versoesDoRoteiro';
+import { chaveSemAsVersoes, claqueteComAsVersoes, versoesDoRoteiro } from '../src/modelo/versoesDoRoteiro';
 
 /* As versões da chamada lidas no próprio roteiro (#120): as artes marcadas na revisão dizem quando o programa vai ao
    ar ("NESTA QUARTA" é N, "AMANHÃ, 22H30" é A…), nas letras do padrão da pauta. Num conflito com o código da claquete,
@@ -116,18 +116,10 @@ describe('claqueteComAsVersoes', () => {
   });
 });
 
-describe('o apelido: só para mostrar, nunca a chave dos cruzamentos', () => {
-  it('a chave do apelido junta as grafias da mesma claquete (pontuação, caixa, acento e o código no padrão)', () => {
-    expect(chaveDoApelido('Chef(Fut)3/11 (MES)')).toBe(chaveDoApelido('CHEF (FUT) 3/11 (M)'));
-    expect(chaveDoApelido('Show 25/11 (HA)')).toBe(chaveDoApelido('show 25/11 (ah)'));
-    expect(chaveDoApelido('Show 25/11 AH')).toBe(chaveDoApelido('Show 25/11 (AH)'));
-  });
-
-  it('nomeComApelido mostra o apelido no lugar da claquete; sem apelido, a claquete como está', () => {
-    const apelidos = new Map([[chaveDoApelido('Show 25/11 (A)'), 'Show 25/11 (H)']]);
-    // a chave é a da claquete, sem o código (#154): as versões diferentes são a mesma claquete
-    expect(nomeComApelido('SHOW 25/11 (A)', apelidos)).toBe('Show 25/11 (H)');
-    expect(nomeComApelido('Outro 25/11', apelidos)).toBe('Outro 25/11');
-    expect(nomeComApelido('', apelidos)).toBe('');
+describe('chaveSemAsVersoes: o nome no padrão', () => {
+  it('junta as grafias do mesmo nome (pontuação, caixa, acento e o código no padrão)', () => {
+    expect(chaveSemAsVersoes('Chef(Fut)3/11 (MES)')).toBe(chaveSemAsVersoes('CHEF (FUT) 3/11 (M)'));
+    expect(chaveSemAsVersoes('Show 25/11 (HA)')).toBe(chaveSemAsVersoes('show 25/11 (ah)'));
+    expect(chaveSemAsVersoes('Show 25/11 AH')).toBe(chaveSemAsVersoes('Show 25/11 (AH)'));
   });
 });

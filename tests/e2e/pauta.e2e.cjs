@@ -1206,11 +1206,11 @@ async function oCodigoDasVersoes(navegador, url) {
 }
 
 /**
- * As versões à mão da claquete sem roteiro no PROMeiro (#154): o apelido é da claquete. "dar as versões" está escondido
+ * As versões à mão da claquete sem roteiro no PROMeiro: o apelido é da Claquete da Produção casada (ADR 0015, #492). "dar as versões" está escondido
  * (#156). As versões guardadas à mão (pela rota) continuam no fim do nome, na ficha e na Semana, com a origem "à mão" na
  * dica; tiradas, a claquete volta sem código. O apelido se dá pelo lápis (#156, #162).
  */
-async function asVersoesAMaoSemRoteiro(navegador, url) {
+async function asVersoesAMaoSemRoteiro(navegador, url, db) {
   const { ctx, p, erros, aoTrello } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 } });
   await p.locator('.pauta-sanfona').waitFor();
   const novela = `Novela Sol ${diaMes(mais(hoje, 1))}`;
@@ -1225,8 +1225,11 @@ async function asVersoesAMaoSemRoteiro(navegador, url) {
   await ficha.getByRole('textbox', { name: 'Apelido da claquete' }).press('Escape');
   await ficha.getByRole('button', { name: 'Fechar a Produção' }).click();
   await fechou(p);
-  const guardar = (versoes) => p.evaluate(async ([claquete, v]) => (await fetch('/api/apelidos', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ claquete, versoes: v }) })).status, [novela, versoes]);
-  assert.equal(await guardar('AH'), 200, 'gravou pela claquete, sem roteiro');
+  // ADR 0015: o apelido mora na Claquete da Produção casada (o nome da claquete não é alvo)
+  const producao = db.prepare('SELECT id FROM producoes WHERE claquete = ?').get(novela).id;
+  assert.equal(await p.evaluate(async (claquete) => (await fetch('/api/apelidos', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ claquete, versoes: 'AH' }) })).status, novela), 400, 'pelo nome, não');
+  const guardar = (versoes) => p.evaluate(async ([id, v]) => (await fetch('/api/apelidos', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ producao: id, versoes: v }) })).status, [producao, versoes]);
+  assert.equal(await guardar('AH'), 200, 'gravou pela Produção, sem roteiro');
   await p.reload();
   await p.locator('.pauta-sanfona').waitFor();
   assert.deepEqual(await nomesComVersoes(item), [`${novela} (AH)`], 'a Semana: o código no fim do nome');
@@ -1245,7 +1248,7 @@ async function asVersoesAMaoSemRoteiro(navegador, url) {
   assert.deepEqual(erros, []);
   assert.deepEqual(aoTrello, [], 'nada vai ao Trello');
   await ctx.close();
-  console.log('ok: a ficha da Pauta sem "dar as versões" (#156); o apelido pelo lápis; as versões à mão no fim do nome, com a origem "à mão" (#154)');
+  console.log('ok: a ficha da Pauta sem "dar as versões" (#156); o apelido pelo lápis; as versões à mão na Claquete da Produção casada, no fim do nome, com a origem "à mão" (#492)');
 }
 
 /** O aviso de versão divergente, que saiu de todas as telas (#406). */
@@ -2241,7 +2244,7 @@ async function principal() {
     for (const tema of ['light', 'dark']) await oDia(navegador, s.url, tema, teable, s.api, s.app);
     await oResumoEACopia(navegador, s.url, teable);
     await oCodigoDasVersoes(navegador, s.url);
-    await asVersoesAMaoSemRoteiro(navegador, s.url);
+    await asVersoesAMaoSemRoteiro(navegador, s.url, s.db);
     await aTransformacaoSemAviso(navegador, s.url, s.db);
     await asVersoesDaClaquete(navegador, s.url, s.db);
     await oMovimento(navegador, s.url);

@@ -313,12 +313,11 @@ export async function atualizarVocabulario() {
   if (v) registrarVocabulario(v);
 }
 
-/** O apelido de uma claquete guardado no servidor (#120, #154), pela chave da claquete no padrão, com a claquete
-    original, os roteiros com ela, as Produções dela (de todas as praças) e os cards do envio: só dentro do PROMeiro, o
-    envio leva a original. */
+/** O apelido de uma Claquete guardado no servidor (#120), pelo id dela (ADR 0015), com o nome que ela mostra (o do
+    roteiro mais novo), os roteiros, as Produções e os cards dela: só dentro do PROMeiro, o envio leva a original. */
 export interface ApelidoGuardado {
-  /** a chave da claquete (chaveDoApelido) */
-  chave: string;
+  /** o id da Claquete */
+  id: string;
   original: string;
   /** o nome novo; '' no apelido só com as versões à mão (a tela mostra a claquete original) */
   apelido: string;
@@ -328,13 +327,14 @@ export interface ApelidoGuardado {
   versoesDaChamada?: VersoesDaChamada;
   por: string;
   em: string;
-  /** os roteiros com a claquete que a pessoa lê; vazia na claquete sem roteiro no PROMeiro */
+  /** os roteiros da Claquete que a pessoa lê; vazia na Claquete sem roteiro no PROMeiro */
   roteiros: string[];
   producoes: string[];
+  /** os cards das Produções dela e os do envio dos roteiros */
   cards: string[];
 }
-/** De quem é o apelido: do roteiro, da Produção (a chave da claquete deles) ou da claquete (a da pauta, sem roteiro). */
-export type AlvoDoApelido = { roteiro: string } | { producao: string } | { claquete: string };
+/** De quem é o apelido: do roteiro ou da Produção (a Claquete deles). A linha da pauta sem Produção não tem apelido. */
+export type AlvoDoApelido = { roteiro: string } | { producao: string };
 /** Os apelidos das claquetes; fora do servidor, nenhum. */
 export const lerApelidos = async (): Promise<ApelidoGuardado[]> => (armazenamento.tipo === 'servidor' ? pedir<ApelidoGuardado[]>('/api/apelidos') : []);
 /** Dá, troca ou tira o nome do apelido da claquete (o vazio: "voltar ao original") ou as versões à mão (#152; as vazias

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chaveDoApelido, nomeNaTela, versoesDaChamada, versoesDoRoteiro } from '../src/modelo/versoesDoRoteiro';
+import { chaveSemAsVersoes, nomeNaTela, versoesDaChamada, versoesDoRoteiro } from '../src/modelo/versoesDoRoteiro';
 import { lerVersoes } from '../src/modelo/pauta';
 import { chaveDaClaquete, chaveDaClaqueteNoPadrao, claqueteDoArquivo, dataDaClaquete, lerDataDaClaquete } from '../src/modelo/vocabularios';
 
@@ -117,7 +117,7 @@ describe('nomeNaTela: o nome como está, sem o código das versões entre parên
 
 describe('a chave dos cruzamentos não muda (#334 trava o que já batia)', () => {
   const casos: [string, string, string, string][] = [
-    // claquete, chaveDaClaquete (a do Teable), chaveDaClaqueteNoPadrao, chaveDoApelido (sem praças)
+    // claquete, chaveDaClaquete (a do Teable), chaveDaClaqueteNoPadrao, chaveSemAsVersoes (sem praças)
     ['CHEF(FUT)3/11 (AH)', 'CHEF FUT 3 11', 'CHEF FUT 3 11', 'CHEF FUT 3 11'],
     ['CHEF(FUT)3/11', 'CHEF FUT 3 11', 'CHEF FUT 3 11', 'CHEF FUT 3 11'],
     ['Chef(Fut)3/11 AH', 'CHEF FUT 3 11 AH', 'CHEF FUT 3 11 AH', 'CHEF FUT 3 11'],
@@ -134,7 +134,7 @@ describe('a chave dos cruzamentos não muda (#334 trava o que já batia)', () =>
     ['QUEM AMA 20/11 (MNT)', 'QUEM AMA 20 11', 'QUEM AMA 20 11', 'QUEM AMA 20 11'],
   ];
   it.each(casos)('%s', (claquete, teable, noPadrao, doApelido) => {
-    expect([chaveDaClaquete(claquete), chaveDaClaqueteNoPadrao(claquete), chaveDoApelido(claquete, [])]).toEqual([teable, noPadrao, doApelido]);
+    expect([chaveDaClaquete(claquete), chaveDaClaqueteNoPadrao(claquete), chaveSemAsVersoes(claquete, [])]).toEqual([teable, noPadrao, doApelido]);
   });
 
   it('a leitura da linha da planilha continua a mesma: o código no fim, entre parênteses ou depois da data', () => {

@@ -1,6 +1,6 @@
 import { Fragment, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAoMudar } from './aoVivo';
-import { apelidoDaClaquete, apelidoDaProducao, useApelidos } from '../dados/apelidos';
+import { apelidoDaProducao, useApelidos } from '../dados/apelidos';
 import type { AlvoDoApelido } from '../dados/armazenamento';
 import { versoesDoPedidoDaEdicao } from '../modelo/transformacoes';
 import { CaminhosDoCard } from './CaminhosDaArte';
@@ -662,7 +662,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   };
 
   const alvo: AlvoDoApelido = alvoDoApelido ?? { producao: card.id };
-  const apelido = ('claquete' in alvo && alvo.claquete ? apelidoDaClaquete(alvo.claquete) : '') || apelidoDaProducao(card.id);
+  const apelido = apelidoDaProducao(card.id);
   const versoes = versoesDaPauta ?? versoesDoCard(card);
   const feitas = artes.filter((a) => a.feita).length;
   // a alteração é também de quem edita (#234): o servidor confere

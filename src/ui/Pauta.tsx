@@ -1,7 +1,8 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useRelerQuandoMudar } from './apagarDoCard';
 import { lembrarCodigoDasVersoes, lerSemanaDaPauta, souCoordenacao } from '../dados/armazenamento';
-import { apelidoDaClaquete, useApelidos } from '../dados/apelidos';
+import { apelidoDaProducao, useApelidos, versoesAMaoDaProducao } from '../dados/apelidos';
+import { apelidoDaLinhaDaPauta } from '../modelo/transformacoes';
 import { buscarNaPauta, reaparicoesNaPauta, diaDaPautaAgora, diaOuHoje, diasDaSemana, segundaDaSemana, semanaVizinha, veOQueSobrou, type LeituraDaPauta, type LinhaDaPauta, type SemanaDaPauta } from '../modelo/pauta';
 import { claquetesDoDia } from '../modelo/pautaNaSanfona';
 import { diaEscolhidoNaSanfona } from '../modelo/sanfona';
@@ -133,7 +134,7 @@ function AchadosDaBusca({ termo, linhas, hoje, irPara, abrir }: { termo: string;
   const [ultimo, setUltimo] = useState(limpo);
   if (limpo && limpo !== ultimo) setUltimo(limpo);
   const mostrado = limpo || ultimo;
-  const achados = useMemo(() => buscarNaPauta(linhas, mostrado, (l) => (l.tipo === 'claquete' ? apelidoDaClaquete(l.texto) : '')), [linhas, mostrado]);
+  const achados = useMemo(() => buscarNaPauta(linhas, mostrado, (l) => (l.tipo === 'claquete' ? apelidoDaLinhaDaPauta(l, (id) => ({ apelido: apelidoDaProducao(id), mao: versoesAMaoDaProducao(id) })).apelido : '')), [linhas, mostrado]);
   const porDia = [...new Set(achados.map((l) => l.dia))].sort();
   // a cada letra, o achado que entra abre a vaga e o que sai fecha; os dias são uma grade: os que ficam deslizam (#261)
   const dias = useRef<HTMLOListElement>(null);

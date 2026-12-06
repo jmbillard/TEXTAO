@@ -110,6 +110,17 @@ export function producaoDaLinha(texto: string, producoes: readonly { id: string;
 }
 
 /**
+ * O apelido e as versões à mão da linha da Pauta (ADR 0015): a Pauta casa pelo nome, perto do dia
+ * (`cruzarComAProducao`), e a linha mostra o apelido da Claquete da Produção casada (a da praça da linha, como o card
+ * aberto). A linha sem Produção mostra o nome como veio da planilha, sem apelido.
+ * @param daProducao (id da Produção) => o apelido e as versões à mão da Claquete dela ('' sem eles)
+ */
+export function apelidoDaLinhaDaPauta(l: { texto: string; producoes?: readonly { id: string; praca: string }[] }, daProducao: (id: string) => { apelido: string; mao: string }): { apelido: string; mao: string } {
+  const id = producaoDaLinha(l.texto, l.producoes ?? []);
+  return id ? daProducao(id) : { apelido: '', mao: '' };
+}
+
+/**
  * As versões que o pedido da edição da claquete leva (#407, #418): o "Entregar" monta todas e o "Desmarcar editada"
  * desmarca todas; o desfazer de um ou de outro leva só as que o servidor disse que mudaram (`mudaram`), e cada uma volta
  * como estava. Sem a resposta, o desfazer não mexe em nenhuma: nunca desmarca todas.

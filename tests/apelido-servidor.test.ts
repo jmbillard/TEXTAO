@@ -4,7 +4,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 // @ts-expect-error módulo JS sem tipos
 import { abrirBanco, criarApp, fazerBackup } from '../servidor/app.mjs';
 // @ts-expect-error módulo JS sem tipos
@@ -12,9 +12,9 @@ import { criarTrello } from '../servidor/trello.mjs';
 // @ts-expect-error módulo JS sem tipos
 import { comTabelas } from '../servidor/tabelas-do-teable.mjs';
 
-/* O apelido da claquete e as versões lidas do roteiro (#120) pela API: o apelido fica no SQLite do PROMeiro (e no
-   backup), qualquer pessoa logada dá e tira, e o envio ao Trello e ao Teable continua com a claquete original. Trello e
-   Teable falsos; claquetes, ids e endereços inventados. */
+/* O apelido da Claquete e as versões lidas do roteiro (#120) pela API: o apelido mora no id da Claquete (ADR 0015,
+   #492), no SQLite do PROMeiro (e no backup); qualquer pessoa logada dá e tira, e o envio ao Trello e ao Teable
+   continua com a claquete original. Trello e Teable falsos; claquetes, ids e endereços inventados. */
 
 const ENV = {
   ACESSO: 'aberto',
@@ -72,23 +72,22 @@ const darApelido = (quem: (c: string, i?: RequestInit) => Promise<Response>, rot
 const darVersoes = (quem: (c: string, i?: RequestInit) => Promise<Response>, roteiroId: string, versoes: string) => quem('/api/apelidos', { method: 'PUT', body: JSON.stringify({ roteiro: roteiroId, versoes }) });
 const guardar = (quem: (c: string, i?: RequestInit) => Promise<Response>, id: string, claquete: string, artes: string[] = []) => quem(`/api/roteiros/${id}`, { method: 'PUT', body: JSON.stringify(roteiro(claquete, artes)) });
 
-describe('o apelido da claquete, um por claquete (#154)', () => {
+describe('o apelido da Claquete, pelo id (#492)', () => {
   it('qualquer pessoa logada dá o apelido; todos leem, com a claquete original do roteiro; quem não entrou não vê', async () => {
     const { base, ana, beto } = await subir();
     await guardar(ana, 'rot-apelido-1', 'Show Fictício 25/11 (A)');
     expect(await (await ana('/api/apelidos')).json()).toEqual([]);
     expect((await darApelido(beto, 'rot-apelido-1', 'Show Fictício 25/11 (H)')).status).toBe(200);
-    expect(await (await ana('/api/apelidos')).json()).toMatchObject([{ chave: 'SHOW FICTICIO 25 11', roteiros: ['rot-apelido-1'], original: 'Show Fictício 25/11 (A)', apelido: 'Show Fictício 25/11 (H)', por: 'Beto', producoes: [], cards: [] }]);
+    expect(await (await ana('/api/apelidos')).json()).toMatchObject([{ id: expect.any(String), roteiros: ['rot-apelido-1'], original: 'Show Fictício 25/11 (A)', apelido: 'Show Fictício 25/11 (H)', por: 'Beto', producoes: [], cards: [] }]);
     expect((await fetch(`${base}/api/apelidos`)).status).toBe(401);
   });
 
-  it('dois roteiros com a mesma claquete, em qualquer grafia e código, têm o mesmo apelido', async () => {
+  it('dois roteiros com o mesmo nome que não caem na mesma Produção são duas Claquetes: o apelido fica numa só', async () => {
     const { ana } = await subir();
     await guardar(ana, 'rot-apelido-1', 'Show Fictício 25/11 (A)');
     await guardar(ana, 'rot-apelido-2', 'SHOW FICTICIO 25/11 (H)');
-    await guardar(ana, 'rot-apelido-3', 'Outro Show 25/11');
     await darApelido(ana, 'rot-apelido-1', 'Um');
-    expect((await (await ana('/api/apelidos')).json()).map((a: { roteiros: string[]; apelido: string }) => [a.roteiros, a.apelido])).toEqual([[['rot-apelido-1', 'rot-apelido-2'], 'Um']]);
+    expect((await (await ana('/api/apelidos')).json()).map((a: { roteiros: string[]; apelido: string }) => [a.roteiros, a.apelido])).toEqual([[['rot-apelido-1'], 'Um']]);
   });
 
   it('trocar grava por cima; "voltar ao original" (o apelido vazio ou igual à claquete) tira; apagar o roteiro não leva junto', async () => {
@@ -108,18 +107,17 @@ describe('o apelido da claquete, um por claquete (#154)', () => {
     expect(await (await ana('/api/apelidos')).json()).toMatchObject([{ apelido: 'Quarto', original: 'Show Fictício 25/11 (A)', roteiros: [] }]);
   });
 
-  it('vale para todas as Produções da claquete, de todas as praças, com ou sem o roteiro', async () => {
+  it('vale para a Produção do roteiro; a outra praça, sem roteiro, nasce na própria Claquete', async () => {
     const db = abrirBanco(':memory:');
     const { ana } = await subir({ db });
-    await guardar(ana, 'rot-apelido-1', 'Show Fictício 25/11 (A)');
+    await guardar(ana, 'rot-apelido-1', 'Show Fictício 25/11 (A) SP');
     const agora = new Date().toISOString();
-    const producao = db.prepare("INSERT INTO producoes (id, claquete, praca, etapa, roteiro_id, criada_em, atualizada_em) VALUES (?, 'Show Fictício 25/11 (A)', ?, 'entrada', ?, ?, ?)");
-    producao.run('prod-rj', 'RJ', 'rot-apelido-1', agora, agora);
-    producao.run('prod-sp', 'SP', 'rot-apelido-1', agora, agora);
-    producao.run('prod-sem-roteiro', 'SP', null, agora, agora);
-    db.prepare("INSERT INTO producoes (id, claquete, praca, etapa, roteiro_id, criada_em, atualizada_em) VALUES ('prod-outra', 'Outra Festa 25/11', 'SP', 'entrada', NULL, ?, ?)").run(agora, agora);
+    const producao = db.prepare("INSERT INTO producoes (id, claquete, praca, etapa, roteiro_id, criada_em, atualizada_em) VALUES (?, ?, ?, 'entrada', ?, ?, ?)");
+    producao.run('prod-sp', 'Show Fictício 25/11 (A) SP', 'SP', 'rot-apelido-1', agora, agora);
+    producao.run('prod-rj-sem-roteiro', 'RIO Show Fictício 25/11 (A)', 'RJ', null, agora, agora);
     await darApelido(ana, 'rot-apelido-1', 'Show Fictício, a estreia');
-    expect((await (await ana('/api/apelidos')).json())[0].producoes).toEqual(['prod-rj', 'prod-sem-roteiro', 'prod-sp']);
+    const [a] = await (await ana('/api/apelidos')).json();
+    expect(a.producoes).toEqual(['prod-sp']);
   });
 
   it('o pedido mal feito: o roteiro que não existe, o apelido longo demais e o método', async () => {
@@ -137,7 +135,7 @@ describe('o apelido da claquete, um por claquete (#154)', () => {
     await darApelido(ana, 'rot-apelido-1', 'Show Fictício 25/11 (H)');
     const destino = fazerBackup(db, mkdtempSync(join(tmpdir(), 'promeiro-apelido-')));
     const copia = new DatabaseSync(destino);
-    expect(copia.prepare('SELECT chave, original, apelido FROM apelidos').all()).toEqual([{ chave: 'SHOW FICTICIO 25 11', original: 'Show Fictício 25/11 (A)', apelido: 'Show Fictício 25/11 (H)' }]);
+    expect(copia.prepare("SELECT nome, apelido FROM claquetes WHERE apelido <> ''").all()).toEqual([{ nome: 'Show Fictício 25/11 (A)', apelido: 'Show Fictício 25/11 (H)' }]);
     copia.close();
   });
 
@@ -201,7 +199,7 @@ describe('as versões à mão no apelido (#152)', () => {
     await darVersoes(ana, 'rot-mao-4', 'H');
     const destino = fazerBackup(db, mkdtempSync(join(tmpdir(), 'promeiro-versoes-')));
     const copia = new DatabaseSync(destino);
-    expect(copia.prepare('SELECT chave, apelido, versoes FROM apelidos').all()).toEqual([{ chave: 'SHOW FICTICIO 27 11', apelido: '', versoes: 'H' }]);
+    expect(copia.prepare('SELECT nome, apelido, versoes FROM claquetes WHERE versoes IS NOT NULL').all()).toEqual([{ nome: 'Show Fictício 27/11 (A)', apelido: '', versoes: 'H' }]);
     copia.close();
     // a claquete guardada não muda
     expect((await (await ana('/api/roteiros')).json())[0].meta.claquete).toBe('Show Fictício 27/11 (A)');
@@ -275,7 +273,7 @@ describe('as versões da chamada nos cards (#121), prontas da API', () => {
     await comData(ana, 'rot-card-3', 'Show Fictício 27/11 (H)', ['AMANHÃ']);
     await darApelido(ana, 'rot-card-3', 'Show Fictício 27/11 (A)');
     expect((await daAgenda(ana, 'rot-card-3')).de).toBe('apelido');
-    // outra claquete: o apelido é da claquete (#154)
+    // outra claquete: o apelido é da Claquete (#492)
     await comData(ana, 'rot-card-4', 'Festa Fictícia 27/11', ['AO VIVO']);
     expect(await daAgenda(ana, 'rot-card-4')).toEqual({ lista: [], de: null });
   });
@@ -324,12 +322,12 @@ describe('as versões da chamada nos cards (#121), prontas da API', () => {
   });
 });
 
-describe('o apelido pela claquete, com ou sem roteiro (#154)', () => {
-  const pelaClaquete = (quem: (c: string, i?: RequestInit) => Promise<Response>, claquete: string, mudanca: { apelido?: string; versoes?: string }) =>
-    quem('/api/apelidos', { method: 'PUT', body: JSON.stringify({ claquete, ...mudanca }) });
-  const producao = (db: { prepare: (s: string) => { run: (...a: unknown[]) => void } }, id: string, claquete: string, roteiroId: string | null = null) => {
+describe('o apelido pela Produção, com ou sem roteiro (#492)', () => {
+  const pelaProducao = (quem: (c: string, i?: RequestInit) => Promise<Response>, producao: string, mudanca: { apelido?: string; versoes?: string }) =>
+    quem('/api/apelidos', { method: 'PUT', body: JSON.stringify({ producao, ...mudanca }) });
+  const producao = (db: { prepare: (s: string) => { run: (...a: unknown[]) => void } }, id: string, claquete: string, roteiroId: string | null = null, cardId: string | null = null) => {
     const agora = new Date().toISOString();
-    db.prepare("INSERT INTO producoes (id, claquete, praca, etapa, roteiro_id, exibicao_em, criada_em, atualizada_em) VALUES (?, ?, 'RJ', 'entrada', ?, '2026-11-28', ?, ?)").run(id, claquete, roteiroId, agora, agora);
+    db.prepare("INSERT INTO producoes (id, claquete, praca, etapa, roteiro_id, card_id, exibicao_em, criada_em, atualizada_em) VALUES (?, ?, 'RJ', 'entrada', ?, ?, '2026-11-28', ?, ?)").run(id, claquete, roteiroId, cardId, agora, agora);
   };
   const daTela = async (quem: (c: string, i?: RequestInit) => Promise<Response>, id: string) =>
     ((await (await quem('/api/producoes/por-praca')).json()) as { blocos: { colunas: Record<string, { id: string; versoesDaChamada: { lista: { codigo: string }[]; de: string | null } }[]> }[] }).blocos
@@ -337,31 +335,36 @@ describe('o apelido pela claquete, com ou sem roteiro (#154)', () => {
       .find((c) => c.id === id)!.versoesDaChamada;
   const codigo = (v: { lista: { codigo: string }[] }) => v.lista.map((x) => x.codigo).join('');
 
-  it('a claquete sem roteiro recebe as versões à mão, e a Produção dela mostra o código, com a origem à mão', async () => {
+  it('a Produção sem roteiro recebe as versões à mão na Claquete dela, e mostra o código, com a origem à mão', async () => {
     const db = abrirBanco(':memory:');
     const { ana, beto } = await subir({ db });
     producao(db, 'prod-sem-roteiro', 'Festa Fictícia 28/11 RJ');
-    expect((await pelaClaquete(beto, 'Festa Fictícia 28/11', { versoes: 'pn' })).status).toBe(200);
-    expect(await (await ana('/api/apelidos')).json()).toMatchObject([{ chave: 'FESTA FICTICIA 28 11', original: 'Festa Fictícia 28/11', apelido: '', versoes: 'PN', roteiros: [], producoes: ['prod-sem-roteiro'], por: 'Beto' }]);
+    expect((await pelaProducao(beto, 'prod-sem-roteiro', { versoes: 'pn' })).status).toBe(200);
+    expect(await (await ana('/api/apelidos')).json()).toMatchObject([{ original: 'Festa Fictícia 28/11 RJ', apelido: '', versoes: 'PN', roteiros: [], producoes: ['prod-sem-roteiro'], por: 'Beto' }]);
     const v = await daTela(ana, 'prod-sem-roteiro');
     expect([codigo(v), v.de]).toEqual(['PN', 'mao']);
   });
 
-  it('pela Produção: o apelido vai para a claquete dela; a que não existe é 404; sem alvo, 400', async () => {
+  it('a Produção que não existe é 404; sem alvo, 400; o nome da claquete não é alvo', async () => {
     const db = abrirBanco(':memory:');
     const { ana } = await subir({ db });
     producao(db, 'prod-alvo', 'Festa Fictícia 28/11 (A) RJ');
-    expect((await ana('/api/apelidos', { method: 'PUT', body: JSON.stringify({ producao: 'prod-alvo', apelido: 'A festa' }) })).status).toBe(200);
-    expect(await (await ana('/api/apelidos')).json()).toMatchObject([{ chave: 'FESTA FICTICIA 28 11', apelido: 'A festa', producoes: ['prod-alvo'] }]);
-    expect((await ana('/api/apelidos', { method: 'PUT', body: JSON.stringify({ producao: 'prod-nao-existe', apelido: 'X' }) })).status).toBe(404);
+    expect((await pelaProducao(ana, 'prod-alvo', { apelido: 'A festa' })).status).toBe(200);
+    expect(await (await ana('/api/apelidos')).json()).toMatchObject([{ apelido: 'A festa', producoes: ['prod-alvo'] }]);
+    expect((await pelaProducao(ana, 'prod-nao-existe', { apelido: 'X' })).status).toBe(404);
     expect((await ana('/api/apelidos', { method: 'PUT', body: JSON.stringify({ apelido: 'X' }) })).status).toBe(400);
-    expect((await pelaClaquete(ana, '  ', { apelido: 'X' })).status).toBe(400);
+    expect((await ana('/api/apelidos', { method: 'PUT', body: JSON.stringify({ claquete: 'Festa Fictícia 28/11', apelido: 'X' }) })).status).toBe(400);
   });
 
-  it('quando o roteiro chega, ele usa o apelido que já existe; o roteiro dizendo outra versão não gera aviso (#406)', async () => {
-    const { ana } = await subir();
-    await pelaClaquete(ana, 'Show Fictício 27/11', { versoes: 'H' });
+  it('o roteiro que cai na Produção que já existe usa o apelido dela; o roteiro dizendo outra versão não gera aviso (#406)', async () => {
+    const db = abrirBanco(':memory:');
+    const { ana } = await subir({ db });
+    producao(db, 'prod-antes', 'Show Fictício 27/11', null, 'card-antes');
+    await pelaProducao(ana, 'prod-antes', { versoes: 'H' });
     await guardar(ana, 'rot-chegou', 'SHOW FICTÍCIO 27/11', ['AMANHÃ, 22H']);
+    // lido antes de cair na Produção: nasce na própria Claquete, sem apelido
+    expect((await (await ana('/api/apelidos')).json())[0].roteiros).toEqual([]);
+    db.prepare("INSERT INTO envios (roteiro_id, estado, card_id, url, em) VALUES ('rot-chegou', 'duplicado', 'card-antes', 'https://trello.com/c/card-antes', ?)").run(new Date().toISOString());
     expect(await (await ana('/api/apelidos')).json()).toMatchObject([{ versoes: 'H', roteiros: ['rot-chegou'] }]);
     const [r] = await (await ana('/api/roteiros')).json();
     expect([codigo(r.versoesDaChamada), r.versoesDaChamada.de]).toEqual(['H', 'mao']);
@@ -371,58 +374,108 @@ describe('o apelido pela claquete, com ou sem roteiro (#154)', () => {
   });
 });
 
-describe('a migração dos apelidos por roteiro para a claquete (#154)', () => {
-  /** O banco de antes do #154: o apelido por roteiro, com as versões à mão do #152 (ou sem a coluna, o de antes dele). */
-  function bancoAntigo({ comVersoes = true } = {}) {
-    const db = abrirBanco(':memory:');
-    db.exec(`CREATE TABLE apelidos (roteiro_id TEXT PRIMARY KEY REFERENCES roteiros (id) ON DELETE CASCADE, apelido TEXT NOT NULL, por_email TEXT NOT NULL, por_nome TEXT NOT NULL, em TEXT NOT NULL${comVersoes ? ', versoes TEXT' : ''})`);
-    const rot = db.prepare("INSERT INTO roteiros (id, dono_email, dono_nome, meta, doc, criado_em, atualizado_em) VALUES (?, 'ana@empresa.com', 'Ana', ?, '{}', '2026-11-01T00:00:00Z', '2026-11-01T00:00:00Z')");
-    rot.run('rot-velho', JSON.stringify({ claquete: 'Show Fictício 27/11 (A)' }));
-    rot.run('rot-novo', JSON.stringify({ claquete: 'SHOW FICTICIO 27/11 (H) RJ' }));
-    rot.run('rot-festa', JSON.stringify({ claquete: 'Festa Fictícia 28/11' }));
-    rot.run('rot-sem-claquete', JSON.stringify({}));
-    const apelido = db.prepare(`INSERT INTO apelidos (roteiro_id, apelido, por_email, por_nome, em${comVersoes ? ', versoes' : ''}) VALUES (?, ?, 'ana@empresa.com', 'Ana', ?${comVersoes ? ', ?' : ''})`);
-    const dar = (id: string, nome: string, em: string, versoes: string | null) => (comVersoes ? apelido.run(id, nome, em, versoes) : apelido.run(id, nome, em));
-    dar('rot-velho', 'O velho', '2026-11-02T00:00:00Z', 'A');
-    dar('rot-novo', 'O novo', '2026-11-05T00:00:00Z', null);
-    dar('rot-festa', '', '2026-11-03T00:00:00Z', 'NP');
-    dar('rot-sem-claquete', 'Sem lugar', '2026-11-04T00:00:00Z', null);
-    return db;
-  }
+describe('a Claquete tem id (ADR 0015, #492)', () => {
+  /** O roteiro gravado direto no banco, com o dia em que chegou (a regra da letra olha a data). */
+  const noBanco = (db: { prepare: (s: string) => { run: (...a: unknown[]) => void } }, id: string, meta: Record<string, unknown>, criadoEm: string) =>
+    db.prepare("INSERT INTO roteiros (id, dono_email, dono_nome, publico, meta, doc, criado_em, atualizado_em) VALUES (?, 'ana@empresa.com', 'Ana', 1, ?, '{}', ?, ?)").run(id, JSON.stringify(meta), criadoEm, criadoEm);
+  const producaoDo = (db: { prepare: (s: string) => { run: (...a: unknown[]) => void } }, id: string, claquete: string, roteiroId: string, cardId: string, em: string) =>
+    db.prepare("INSERT INTO producoes (id, claquete, praca, etapa, roteiro_id, card_id, entrada_em, criada_em, atualizada_em) VALUES (?, ?, 'G5', 'entrada', ?, ?, ?, ?, ?)").run(id, claquete, roteiroId, cardId, em, em, em);
+  const lidos = async (ana: (c: string, i?: RequestInit) => Promise<Response>) => (await (await ana('/api/apelidos')).json()) as { id: string; apelido: string; roteiros: string[]; producoes: string[] }[];
 
-  it('cada apelido vai para a chave da claquete do roteiro; dois na mesma claquete, vale o mais recente, e o outro vai ao log', async () => {
-    const avisos = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    try {
-      const db = bancoAntigo();
-      const { ana } = await subir({ db });
-      expect(db.prepare('SELECT chave, original, apelido, versoes FROM apelidos ORDER BY chave').all()).toEqual([
-        { chave: 'FESTA FICTICIA 28 11', original: 'Festa Fictícia 28/11', apelido: '', versoes: 'NP' },
-        { chave: 'SHOW FICTICIO 27 11', original: 'SHOW FICTICIO 27/11 (H) RJ', apelido: 'O novo', versoes: null },
-      ]);
-      const log = avisos.mock.calls.map((c) => String(c[0])).join('\n');
-      expect(log).toContain('rot-velho');
-      expect(log).toContain('O velho');
-      expect(log).toContain('rot-sem-claquete');
-      // os dois roteiros da mesma claquete ficam com o apelido mais recente
-      expect((await (await ana('/api/apelidos')).json()).find((a: { chave: string }) => a.chave === 'SHOW FICTICIO 27 11')).toMatchObject({ apelido: 'O novo', roteiros: ['rot-novo', 'rot-velho'] });
-      // a tabela por roteiro some, e a migração não roda de novo
-      expect(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'apelidos%'").all()).toEqual([{ name: 'apelidos' }]);
-    } finally {
-      avisos.mockRestore();
-    }
+  it('a repetição: a Chef(Fut)3/11 do ano seguinte nasce numa Claquete nova, sem o apelido da primeira', async () => {
+    const db = abrirBanco(':memory:');
+    const { ana } = await subir({ db });
+    noBanco(db, 'rot-2025', { claquete: 'Chef(Fut)3/11' }, '2025-11-01T12:00:00.000Z');
+    producaoDo(db, 'prod-2025', 'Chef(Fut)3/11', 'rot-2025', 'card-2025', '2025-11-01T13:00:00.000Z');
+    noBanco(db, 'rot-2026', { claquete: 'Chef(Fut)3/11' }, '2026-11-01T12:00:00.000Z');
+    producaoDo(db, 'prod-2026', 'Chef(Fut)3/11', 'rot-2026', 'card-2026', '2026-11-01T13:00:00.000Z');
+    expect((await darApelido(ana, 'rot-2025', 'O chef do ano passado')).status).toBe(200);
+    expect((await lidos(ana)).map((a) => [a.apelido, a.roteiros, a.producoes])).toEqual([['O chef do ano passado', ['rot-2025'], ['prod-2025']]]);
+    // duas Claquetes com o mesmo nome, uma por ano
+    expect(new Set((db.prepare('SELECT claquete_id FROM producoes').all() as { claquete_id: string }[]).map((l) => l.claquete_id)).size).toBe(2);
+    // a de agora, sem apelido: a tela de produções não o mostra
+    const tela = await (await ana('/api/producoes/por-praca')).json();
+    expect(JSON.stringify(tela)).not.toContain('O chef do ano passado');
   });
 
-  it('o banco de antes do #152 (sem a coluna das versões) também passa, sem perder os apelidos', async () => {
-    const avisos = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    try {
-      const db = bancoAntigo({ comVersoes: false });
-      await subir({ db });
-      expect(db.prepare('SELECT chave, apelido, versoes FROM apelidos ORDER BY chave').all()).toEqual([
-        { chave: 'FESTA FICTICIA 28 11', apelido: '', versoes: null },
-        { chave: 'SHOW FICTICIO 27 11', apelido: 'O novo', versoes: null },
-      ]);
-    } finally {
-      avisos.mockRestore();
-    }
+  it('o V2 que herda o card entra na Claquete da Produção e mantém o apelido', async () => {
+    const db = abrirBanco(':memory:');
+    const { ana } = await subir({ db });
+    await guardar(ana, 'rot-v1', 'Show Fictício 25/11');
+    const agora = new Date().toISOString();
+    db.prepare("INSERT INTO envios (roteiro_id, estado, card_id, url, em) VALUES ('rot-v1', 'enviado', 'card-v', 'https://trello.com/c/card-v', ?)").run(agora);
+    producaoDo(db, 'prod-v', 'Show Fictício 25/11', 'rot-v1', 'card-v', agora);
+    await darApelido(ana, 'rot-v1', 'A estreia fictícia');
+    await guardar(ana, 'rot-v2', 'Show Fictício 25/11 V2');
+    // lido antes de herdar: a V2 nasce sozinha, e o herdar a leva à Claquete da anterior
+    await lidos(ana);
+    expect((await ana('/api/roteiros/rot-v2/trello', { method: 'POST', body: JSON.stringify({ herdarDe: 'rot-v1' }) })).status).toBe(200);
+    expect((await lidos(ana)).map((a) => [a.apelido, a.roteiros, a.producoes])).toEqual([['A estreia fictícia', ['rot-v1', 'rot-v2'], ['prod-v']]]);
+  });
+
+  it('o roteiro enviado ao card de uma Produção que já existe (o reenvio, a releitura) entra na Claquete dela', async () => {
+    const db = abrirBanco(':memory:');
+    const { ana } = await subir({ db });
+    noBanco(db, 'rot-letra-a', { claquete: 'Festa Fictícia 19/11' }, '2026-11-10T12:00:00.000Z');
+    producaoDo(db, 'prod-a', 'Festa Fictícia 19/11', 'rot-letra-a', 'card-a', '2026-11-10T13:00:00.000Z');
+    await darApelido(ana, 'rot-letra-a', 'A festa');
+    noBanco(db, 'rot-de-novo', { claquete: 'Festa Fictícia 19/11' }, '2026-11-12T12:00:00.000Z');
+    db.prepare("INSERT INTO envios (roteiro_id, estado, card_id, url, em) VALUES ('rot-de-novo', 'enviado', 'card-a', 'https://trello.com/c/card-a', '2026-11-12T13:00:00.000Z')").run();
+    expect((await lidos(ana)).map((a) => a.roteiros)).toEqual([['rot-letra-a', 'rot-de-novo']]);
+  });
+
+  it('a Produção que nasce do envio entra na Claquete do roteiro: o apelido dado na Fila vale no card', async () => {
+    const db = abrirBanco(':memory:');
+    const { ana } = await subir({ db });
+    await guardar(ana, 'rot-fila', 'Festa Fictícia 20/11');
+    await darApelido(ana, 'rot-fila', 'A festa da fila');
+    // o aviso do card chega antes de o envio terminar: a Produção nasce e é lida antes de saber do roteiro
+    producaoDo(db, 'prod-fila', 'Festa Fictícia 20/11', null as unknown as string, 'card-fila', new Date().toISOString());
+    await lidos(ana);
+    db.prepare("INSERT INTO envios (roteiro_id, estado, card_id, url, em) VALUES ('rot-fila', 'enviado', 'card-fila', 'https://trello.com/c/card-fila', ?)").run(new Date().toISOString());
+    expect((await lidos(ana)).map((a) => [a.apelido, a.roteiros, a.producoes])).toEqual([['A festa da fila', ['rot-fila'], ['prod-fila']]]);
+  });
+
+  it('a Claquete tem várias Produções, de praças diferentes quando associadas à mão (#494): o apelido vale em todas', async () => {
+    const db = abrirBanco(':memory:');
+    const { ana } = await subir({ db });
+    noBanco(db, 'rot-filme', { claquete: 'Filme Fictício 5/12' }, '2026-11-20T12:00:00.000Z');
+    producaoDo(db, 'prod-filme', 'Filme Fictício 5/12', 'rot-filme', 'card-filme', '2026-11-20T13:00:00.000Z');
+    db.prepare("INSERT INTO producoes (id, claquete, praca, etapa, card_id, entrada_em, criada_em, atualizada_em) VALUES ('prod-sessao', 'Sessão Fictícia 5/12 SP', 'SP', 'entrada', 'card-sessao', ?, ?, ?)").run('2026-11-21T12:00:00.000Z', '2026-11-21T12:00:00.000Z', '2026-11-21T12:00:00.000Z');
+    await darApelido(ana, 'rot-filme', 'O filme fictício');
+    // nasceu sozinha, na própria Claquete; a associação à mão (#494) a põe na do filme
+    expect((await lidos(ana))[0].producoes).toEqual(['prod-filme']);
+    db.prepare("UPDATE producoes SET claquete_id = (SELECT claquete_id FROM producoes WHERE id = 'prod-filme') WHERE id = 'prod-sessao'").run();
+    expect((await lidos(ana)).map((a) => [a.apelido, a.producoes])).toEqual([['O filme fictício', ['prod-filme', 'prod-sessao']]]);
+    const sessao = await (await ana('/api/producoes/por-praca')).json();
+    expect(JSON.stringify(sessao)).toContain('prod-sessao');
+  });
+
+  it('a letra B entra na Claquete da A (mesmo nome sem a letra, mesma praça, até 92 dias antes)', async () => {
+    const db = abrirBanco(':memory:');
+    const { ana } = await subir({ db });
+    noBanco(db, 'rot-letra-a', { claquete: 'Chef(Fut)3/11' }, '2026-10-30T12:00:00.000Z');
+    noBanco(db, 'rot-letra-b', { claquete: 'Chef(Fut)3/11 B', letra: 'B' }, '2026-11-02T12:00:00.000Z');
+    // outra praça: nasce na própria
+    noBanco(db, 'rot-b-sp', { claquete: 'Chef(Fut)3/11 B SP', letra: 'B', praca: 'SP' }, '2026-11-02T12:00:00.000Z');
+    // fora dos 92 dias: nasce na própria
+    noBanco(db, 'rot-b-longe', { claquete: 'Chef(Fut)3/11 B', letra: 'B' }, '2027-03-01T12:00:00.000Z');
+    await darApelido(ana, 'rot-letra-a', 'O chef');
+    expect((await lidos(ana)).map((a) => [a.apelido, a.roteiros])).toEqual([['O chef', ['rot-letra-a', 'rot-letra-b']]]);
+    // a Claquete mostra o nome do roteiro mais novo
+    expect((await (await ana('/api/apelidos')).json())[0].original).toBe('Chef(Fut)3/11 B');
+  });
+});
+
+describe('sem migração: os apelidos guardados pelo nome são descartados (ADR 0015)', () => {
+  it('a tabela dos apelidos pelo nome (#154) e a por roteiro de antes dela somem; nenhum apelido volta', async () => {
+    const db = abrirBanco(':memory:');
+    db.exec('CREATE TABLE apelidos (chave TEXT PRIMARY KEY, original TEXT NOT NULL, apelido TEXT NOT NULL, versoes TEXT, por_email TEXT NOT NULL, por_nome TEXT NOT NULL, em TEXT NOT NULL)');
+    db.exec("INSERT INTO apelidos VALUES ('SHOW FICTICIO 27 11', 'Show Fictício 27/11', 'O velho', 'A', 'ana@empresa.com', 'Ana', '2026-11-01T00:00:00Z')");
+    db.exec('CREATE TABLE apelidos_por_roteiro (roteiro_id TEXT PRIMARY KEY, apelido TEXT NOT NULL)');
+    const { ana } = await subir({ db });
+    await guardar(ana, 'rot-velho', 'Show Fictício 27/11');
+    expect(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'apelidos%'").all()).toEqual([]);
+    expect(await (await ana('/api/apelidos')).json()).toEqual([]);
   });
 });

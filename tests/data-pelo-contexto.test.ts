@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { chaveDaClaquete, chaveDaClaqueteNoPadrao, claqueteComBarra, claqueteDoArquivo, dataDaClaquete, jaFoiExibida, lerDataDaClaquete, lerOArquivo, periodoDaClaquete, sugestoesDaData } from '../src/modelo/vocabularios';
-import { chaveDoApelido } from '../src/modelo/versoesDoRoteiro';
+import { chaveSemAsVersoes } from '../src/modelo/versoesDoRoteiro';
 import { exportar, pendencias } from '../src/modelo/exportar';
 import { interpretar } from '../src/importar/interpretar';
 
@@ -101,7 +101,7 @@ describe('o período na claquete', () => {
     for (const [a, b] of [['CCXP 26 3/12', 'CCXP 26/3-12'], ['SHOW 26/12 A 10/1', 'SHOW 26-12 A 10-1']]) {
       expect(chaveDaClaquete(a)).toBe(chaveDaClaquete(b));
       expect(chaveDaClaqueteNoPadrao(a)).toBe(chaveDaClaqueteNoPadrao(b));
-      expect(chaveDoApelido(a, [])).toBe(chaveDoApelido(b, []));
+      expect(chaveSemAsVersoes(a, [])).toBe(chaveSemAsVersoes(b, []));
     }
   });
 });
