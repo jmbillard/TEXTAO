@@ -766,10 +766,10 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
 
   /** Abrir o card limpa a marca "mudou" na hora (#271); o card aberto guarda no servidor que a pessoa o viu. */
   const tirarAMarca = (id: string) => setMudou((m) => (m.has(id) ? new Set([...m].filter((x) => x !== id)) : m));
-  /** Abrir o card (o mesmo card aberto das Produções), lido antes por um instante para crescer já com a altura dele. */
+  /** Abrir o card (o mesmo card aberto das Produções): #497, na hora, com a leitura que começou no toque, se já chegou. */
   const abrir = (card: CardDaProducao, origem: HTMLElement) => {
     tirarAMarca(card.id);
-    void lidaParaAbrir(card.id).then((inicial) => setAberta({ card, origem, inicial }));
+    setAberta({ card, origem, inicial: lidaParaAbrir(card.id) });
   };
   const fechar = useCallback(() => {
     setAberta(null);

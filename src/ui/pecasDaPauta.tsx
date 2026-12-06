@@ -1,5 +1,6 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties } from 'react';
-import { lerProducaoAberta, type ProducaoAberta as ProducaoAbertaLida } from '../dados/armazenamento';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { type ProducaoAberta as ProducaoAbertaLida } from '../dados/armazenamento';
+import { adiantarNoCard, leituraRapida } from './adiantarProducao';
 import { ProducaoAberta } from './ProducaoAberta';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
 import { DIAS_PARA_VOLTAR, ROTULO_DA_ETAPA_NA_PAUTA, colunasDoDia, diaEmSaoPaulo, ehDaPessoa, letraDoPadrao, lerVersoesConhecidas, nomeSemAsVersoes, resumoDaProducao, type LeituraDaPauta, type LinhaDaPauta, type ReaparicaoNaPauta } from '../modelo/pauta';
@@ -268,6 +269,9 @@ export function ItemDaPauta({ linha, abrir, compacta = false, comProducao = true
   useMudadasDasVersoes();
   const voce = useContext(EditorNaPauta);
   const transformacoes = claquete ? transformacoesDaLinha(linha) : null;
+  // #497: a Produção da claquete (a que o card aberto lê) começa a ser lida no toque, antes de o clique terminar
+  const producaoDoToque = claquete ? (producaoDaLinha(linha.texto, linha.producoes ?? []) ?? '') : '';
+  const adiantar = useMemo(() => (producaoDoToque ? adiantarNoCard(producaoDoToque) : {}), [producaoDoToque]);
   const podeMarcar = !!transformacoes && armazenamento.tipo === 'servidor' && ((ehDaPessoa(linha.editor, voce) && pode('editar')) || pode('pauta', transformacoes.producao.praca));
   return (
     <div
@@ -287,7 +291,7 @@ export function ItemDaPauta({ linha, abrir, compacta = false, comProducao = true
       }
     >
       {claquete ? (
-        <button type="button" className="pauta-claquete-botao" aria-haspopup="dialog" onClick={() => abrir(linha, card.current)}>
+        <button type="button" className="pauta-claquete-botao" aria-haspopup="dialog" onClick={() => abrir(linha, card.current)} {...adiantar}>
           <TextoDaClaquete linha={l} itens={podeApelidar ? [{ nome: lapis, icone: 'lapis', fazer: () => abrir(linha, card.current, true) }] : undefined} />
           {comProducao && <ProducaoDaClaquete linha={l} />}
           {/* #424: a levada do "para escalar" está só no rascunho (quem monta a pauta publica no Montar) */}
@@ -418,7 +422,8 @@ export function ClaqueteAberta({ aberta, linhas: todas, hoje, voce, fechar, rele
     if (!escolhida || inicial) return;
     let vivo = true;
     let lida: ProducaoAbertaLida | null = null;
-    const pedido = lerProducaoAberta(escolhida, { rapida: true }).then((l) => (lida = l), () => null);
+    // #497: a leitura que começou no toque do item da Pauta (a mesma promessa, sem ler de novo)
+    const pedido = leituraRapida(escolhida).then((l) => (lida = l), () => null);
     void Promise.race([pedido, new Promise((ok) => setTimeout(ok, ESPERA_PARA_ABRIR_MS))]).then(() => vivo && setInicial({ id: escolhida, lida }));
     return () => {
       vivo = false;

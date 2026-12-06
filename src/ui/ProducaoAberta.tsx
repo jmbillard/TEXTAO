@@ -4,6 +4,7 @@ import { apelidoDaProducao, useApelidos } from '../dados/apelidos';
 import type { AlvoDoApelido } from '../dados/armazenamento';
 import { versoesDoPedidoDaEdicao } from '../modelo/transformacoes';
 import { CaminhosDoCard } from './CaminhosDaArte';
+import { esquecerAAdiantada, leituraRapida } from './adiantarProducao';
 import {
   funcaoDeQuemUsa,
   armazenamento,
@@ -165,6 +166,27 @@ const FRASE_DA_EDICAO: Record<EstadoDaEdicao, string> = { entrada: 'de volta à 
 /** A largura do card aberto universal no computador (#441: a mesma com e sem o texto do roteiro). */
 const LARGURA = 1180;
 
+/** #497: quanto o corpo do card espera a leitura rápida, escondido, antes de mostrar o "Lendo…" (a cabeça já aparece). */
+const ESPERA_DO_CORPO_MS = 350;
+/** Fica verdadeiro depois que o desenho saiu (dois quadros e o fim da tarefa), contado desde que `comecar` fica verdadeiro. */
+function useDepoisDoPrimeiroDesenho(comecar = true) {
+  const [ja, setJa] = useState(false);
+  useEffect(() => {
+    if (!comecar || ja) return;
+    let vivo = true;
+    const marcar = () => vivo && setJa(true);
+    // a aba escondida não desenha quadros: o relógio garante
+    const reserva = setTimeout(marcar, 600);
+    const quadro = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (f: () => void) => setTimeout(f, 16);
+    quadro(() => quadro(() => setTimeout(marcar, 0)));
+    return () => {
+      vivo = false;
+      clearTimeout(reserva);
+    };
+  }, [comecar, ja]);
+  return ja;
+}
+
 export function ProducaoAberta(props: Props) {
   return (
     <CardAberto origem={props.origem} titulo="prod-aberta-titulo" fechar={props.fechar} largura={LARGURA}>
@@ -215,6 +237,18 @@ const hashDoRoteiroAnexado = (roteiro: string) => `#/editor/r/${encodeURICompone
 export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoje, voce: voceDaTela, etapa, recusa: recusaDaTela, mudou: mudouNaTela, daPauta, pracas, alvoDoApelido, editarApelido = false, versoes: versoesDaPauta, comecoDoPe }: Props) {
   useApelidos();
   const [lida, setLida] = useState<Lida | null>(inicial);
+  /* #497: o card abre em três tempos, sem nada à vista mudar de lugar (o painel tem a altura da janela e o corpo mora
+     embaixo da cabeça, #441): 1. a cabeça e o pé, com o que a tela já sabe (a claquete, a praça, o prazo, os designers,
+     o expandir e o fechar), no primeiro desenho; 2. o corpo (as seções), logo depois, já com a leitura rápida (que
+     começou no toque); sem ela num instante, com o "Lendo…" */
+  const pintou = useDepoisDoPrimeiroDesenho();
+  const [esperouOCorpo, setEsperouOCorpo] = useState(false);
+  useEffect(() => {
+    if (lida) return;
+    const t = setTimeout(() => setEsperouOCorpo(true), ESPERA_DO_CORPO_MS);
+    return () => clearTimeout(t);
+  }, [!!lida]); // eslint-disable-line react-hooks/exhaustive-deps
+  const comCorpo = pintou && (!!lida || esperouOCorpo);
   const [cardLocal, setCardLocal] = useState<CardDaProducao | null>(null);
   const card = cardLocal ?? daTela ?? lida?.card ?? null;
   // #408: a arte acesa entre a lista do card e o texto do roteiro
@@ -351,8 +385,10 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
     // #441: sem a leitura de quem abriu, a rápida primeiro (o que o PROMeiro já sabe, sem esperar o Trello): as artes
     // aparecem na hora; a de sempre, que lê o checklist no Trello, vale por cima quando chega
     let inteira = false;
-    if (!inicial)
-      lerProducaoAberta(producao, { rapida: true }).then(
+    // #497: a leitura rápida que começou no toque do card (a mesma promessa, sem ler de novo)
+    if (inicial) esquecerAAdiantada(producao);
+    else
+      leituraRapida(producao).then(
         (l) => vivo && !inteira && !lidaAgora.current && tomar(l),
         () => {},
       );
@@ -428,6 +464,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
         <div className="cu-area uma">
           <header className="cu-cabeca">
             <div className="cu-cab-botoes">
+              {/* #497: o expandir e o fechar desde o primeiro instante, como no card lido */}
+              <ExpandirOCardAberto />
               <FecharOCardAberto rotulo="Fechar a Produção" />
             </div>
             <div className="cu-cab-id">
@@ -673,7 +711,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   const itensDoTempo = lida ? comUsarADoRoteiro(linhaDoTempoDaProducaoAberta(lida, card), artes, podeMexer ? (nome) => void artesDoCard.usarADoRoteiro(nome) : null) : [];
   // o texto do roteiro (#408): o lido, ou, enquanto lê, o lugar dele quando a Produção tem o Roteiro ligado
   const texto: TextoDoCard | null = textoLido ?? (textoLido === undefined && lida?.roteiro ? { roteiro: '' } : null);
-  const podeCampanhas = !!lida?.podeLigarCampanhas && armazenamento.tipo === 'servidor';
+  // #497: antes da leitura, a mesma permissão que o servidor confere (a linha das Campanhas não aparece depois)
+  const podeCampanhas = (lida ? !!lida.podeLigarCampanhas : pode('campanhas')) && armazenamento.tipo === 'servidor';
   const campanhasDoCard = card.campanhas ?? [];
   const paraLigar = campanhasParaLigar(lida?.todasAsCampanhas ?? [], campanhasDoCard);
   const linhasDaPauta = daPauta?.linhas ?? lida?.naPauta ?? [];
@@ -761,7 +800,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
           ) : undefined
         } resumo={<ResumoDasArtes artes={artes} />} aberta={abertas.has('artes')} alternar={() => alternar('artes')}>
         {!lida ? (
-          <p className="pa-lendo">Lendo as artes…</p>
+          <ArtesLendo lista={card.artes.lista} fogo={daArte} apagar={podeNoCard && daArte} />
         ) : artes.length || artesDoCard.apagada ? (
           <ListaDasArtes n={artes.length} fogo={daArte} apagar={podeNoCard && daArte}>
             <Vagas itens={artes} chave={(a) => a.nome}>
@@ -1374,9 +1413,9 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
 
         {/* #441: o corpo, embaixo da cabeça. Duas colunas só com o texto do roteiro à vista (o texto à esquerda, as seções à
             direita); sem ele, ou encolhido, uma coluna; no celular, uma rolagem só. Cada coluna rola por dentro */}
-        <div className={`cu-corpo-do-card ${arranjo}`} ref={corpo}>
+        <div className={`cu-corpo-do-card ${arranjo}`} ref={corpo} aria-busy={!comCorpo || undefined}>
           {/* #471: a Descrição logo acima do texto do roteiro, aberto (na coluna dele) ou recolhido */}
-          {colunasDoCorpo({ arranjo, descricao: !!blocoDaDescricao, texto: !!texto }).map((pecas, i, todas) => (
+          {comCorpo && colunasDoCorpo({ arranjo, descricao: !!blocoDaDescricao, texto: !!texto }).map((pecas, i, todas) => (
             <div key={i} className={todas.length === 2 ? (i === 0 ? 'cu-texto-col' : 'cu-lado-rola') : arranjo === 'celular' ? 'cu-rola' : 'cu-lado-rola'}>
               {pecas.map((peca) => (
                 <Fragment key={peca}>{peca === 'descricao' ? blocoDaDescricao : peca === 'texto' ? (todas.length === 2 ? caixaDoTexto : secaoDoTexto) : asSecoes}</Fragment>
@@ -1594,6 +1633,26 @@ function DiasNaPauta({ entrada, hoje }: { entrada: EntradaDaEdicao<LinhaDoCardNa
 
 /** A Descrição enquanto o editor dela chega (#477): o mesmo lugar e a mesma caixa, com o texto guardado em parágrafos,
     para o card não pular quando o editor aparece. */
+/** #497: as artes enquanto a leitura não chega: o "Lendo as artes…" por cima das linhas que o card da tela já sabe
+    (os nomes, escondidos), que guardam a altura da lista: nada embaixo pula quando as artes chegam. */
+function ArtesLendo({ lista, fogo, apagar }: { lista?: readonly { nome: string; feita: boolean }[]; fogo: boolean; apagar: boolean }) {
+  // as alterações moram na lista delas (#234): a reserva é só das artes
+  const artes = separarAsAlteracoes((lista ?? []).map((a): ArteDoCard => ({ nome: a.nome, itens: [], feita: a.feita, fogo: 1 }))).artes;
+  if (!artes.length) return <p className="pa-lendo">Lendo as artes…</p>;
+  return (
+    <div className="pa-lendo-reserva">
+      <p className="pa-lendo">Lendo as artes…</p>
+      <div className="pa-lendo-linhas" aria-hidden="true" inert>
+        <ListaDasArtes n={artes.length} fogo={fogo} apagar={apagar}>
+          {artes.map((a, i) => (
+            <ArteDaProducao key={`${i}|${a.nome}`} arte={a} n={i + 1} fogo={fogo} apagar={apagar ? () => undefined : undefined} />
+          ))}
+        </ListaDasArtes>
+      </div>
+    </div>
+  );
+}
+
 function DescricaoEnquantoChega({ valor, editavel }: { valor: string; editavel: boolean }) {
   const paragrafos = valor.split(/\n{2,}/).filter((p) => p.trim());
   return (

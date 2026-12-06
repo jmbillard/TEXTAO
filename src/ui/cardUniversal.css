@@ -695,3 +695,9 @@ button.cu-titulo:hover { background: var(--neutro); }
   .cu-area { --dura: 0s; }
   .cu-some, .cu-corpo-do-card, .cu-lado-rola, .cu-rola, .cu-texto-col .cu-texto-rolar, .cu-cab-id .prod-poster { transition: none !important; }
 }
+
+/* #497: as artes ainda sem leitura: o "Lendo as artes…" por cima das linhas que o card da tela já sabe, escondidas,
+   que guardam a altura da lista */
+.pa-lendo-reserva { position: relative; }
+.pa-lendo-reserva > .pa-lendo { position: absolute; top: 0; left: 0; }
+.pa-lendo-linhas { visibility: hidden; }

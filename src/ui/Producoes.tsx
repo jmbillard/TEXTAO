@@ -30,6 +30,7 @@ import { PrazoDoCardNaTela, PrazoNaTela, temPrazoAVista, useDefinirPrazo } from 
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
 import { CampanhaDoFiltro, EscolherCampanha } from './FiltroDaCampanha';
 import { ProducaoAberta } from './ProducaoAberta';
+import { adiantarAProducao, adiantarNoCard, jaLida } from './adiantarProducao';
 import { EtiquetaDeNovo, EtiquetaMudou } from './ConversaDoCard';
 import { useApagadas, useRelerQuandoMudar } from './apagarDoCard';
 import { PedidoAvulso, type PedidoDescartado, type PedidoSalvo } from './PedidoAvulso';
@@ -242,16 +243,13 @@ interface Desfazivel {
   vez: number;
   juntar?: string;
 }
-/** Quanto o clique espera a Produção ser lida antes de abrir o card aberto (#160); depois disso, abre e lê lá. */
-const ESPERA_PARA_ABRIR_MS = 350;
-/** A Produção lida para o card aberto crescer do card já com a altura dela (#160): espera a leitura por um instante
-    (`ESPERA_PARA_ABRIR_MS`); sem ela a tempo, null, e o card aberto lê ao abrir. As Produções e o Hoje (#269). */
-export async function lidaParaAbrir(id: string): Promise<ProducaoLida | null> {
-  let inicial: ProducaoLida | null = null;
+/** A Produção já lida para abrir o card aberto. #497: o card abre na hora (o painel tem a altura da janela, #441, então
+    não espera mais a leitura para crescer do card); a leitura rápida começou no toque (`adiantarNoCard`) e, se já
+    chegou, o card abre com ela; senão, null, e o card aberto pega a mesma leitura. As Produções e o Hoje (#269). */
+export function lidaParaAbrir(id: string): ProducaoLida | null {
   // #441: a leitura rápida (sem esperar o Trello); o card aberto relê por inteiro logo depois
-  const pedido = lerProducaoAberta(id, { rapida: true }).then((l) => (inicial = l), () => null);
-  await Promise.race([pedido, new Promise((ok) => setTimeout(ok, ESPERA_PARA_ABRIR_MS))]);
-  return inicial;
+  void adiantarAProducao(id).catch(() => undefined);
+  return jaLida(id);
 }
 
 /** A frase da caixinha: o que a mudança fez. */
@@ -429,6 +427,7 @@ export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', for
   const versoes = versoesDoCard(c);
   const claquete = <span className="prod-claquete-texto" title={apelido ? `Claquete: ${c.claquete}` : undefined}>{apelido || c.claquete ? <NomeDaClaquete nome={apelido || c.claquete} versoes={versoes} marca={c.letraEVersao} /> : 'Sem claquete'}</span>;
   const artes = artesEscritas(c);
+  const adiantar = useMemo(() => adiantarNoCard(c.producao ?? c.id, cliqueDeAbrir), [c.producao, c.id]);
   const arrastar = acoes?.arrastar ?? null;
   // o seu card (#171): o fundo levemente tingido; o seu nome na cor de destaque (#299, sem o "você" à mão)
   const voce = useContext(VoceNasProducoes);
@@ -525,6 +524,8 @@ export function CardDaTela({ c, hoje, acoes, abrir, extra, como: Tag = 'li', for
       tabIndex={0}
       aria-haspopup="dialog"
       onClick={(e) => cliqueDeAbrir(e) && abrir(e.currentTarget)}
+      // #497: a leitura da Produção começa no toque (e com o mouse parado sobre o card), antes de o clique terminar
+      {...adiantar}
       onKeyDown={(e) => {
         if (e.target === e.currentTarget && pelaSeta(e)) return;
         // o espaço com o mouse sobre o card é o "Produzir" (#161), não abrir
@@ -1047,7 +1048,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
       if (linha) setNaPauta({ linha, origem, peloLapis: false });
       return;
     }
-    void lidaParaAbrir(card.id).then((inicial) => setAberta({ card, origem, inicial }));
+    setAberta({ card, origem, inicial: lidaParaAbrir(card.id) });
   }, [edicao]);
   const algumAberto = !!aberta || !!naPauta;
   // a volta da tela do roteiro (#252, a regra do #228): o card aberto fica anunciado para a saída e, na volta, a
