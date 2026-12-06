@@ -131,11 +131,11 @@ const capturar = async (p, nome) => {
 };
 const tocar = async (loc, celular) => (celular ? loc.tap() : loc.click());
 
-/** Tudo o que a pessoa lê no card: o texto visível, as dicas (`title`) e os rótulos (`aria-label`). */
+/** Tudo o que a pessoa lê no card: o texto visível, as dicas (`data-dica`, o `title` depois da Dica, #502) e os rótulos (`aria-label`). */
 const oQueSeLe = (painel) =>
   painel.evaluate((raiz) => {
     const visivel = (e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
-    const dicas = [...raiz.querySelectorAll('[title], [aria-label]')].filter(visivel).flatMap((e) => [e.getAttribute('title'), e.getAttribute('aria-label')].filter(Boolean));
+    const dicas = [...raiz.querySelectorAll('[data-dica], [aria-label]')].filter(visivel).flatMap((e) => [e.getAttribute('data-dica'), e.getAttribute('aria-label')].filter(Boolean));
     return { texto: raiz.innerText, dicas };
   });
 

@@ -237,7 +237,7 @@ async function asAbasDaLia(navegador, url) {
   for (const [tema, sufixo, opcoes] of [['light', 'claro', { viewport: { width: 1280, height: 800 } }], ['dark', 'escuro', devices['iPhone 13']]]) {
     const { ctx, p, erros } = await entrar(navegador, url, '#/roteiros', LIA, { ...opcoes, colorScheme: tema });
     await p.waitForSelector('.abas-roteiros [role="tab"]');
-    const abas = () => p.locator('.abas-roteiros [role="tab"]').evaluateAll((as) => as.map((a) => ({ classe: a.className, ativa: a.getAttribute('aria-selected') === 'true', texto: a.textContent.trim(), dica: a.getAttribute('title'), total: Number(a.querySelector('b, sup')?.textContent) })));
+    const abas = () => p.locator('.abas-roteiros [role="tab"]').evaluateAll((as) => as.map((a) => ({ classe: a.className, ativa: a.getAttribute('aria-selected') === 'true', texto: a.textContent.trim(), dica: a.getAttribute('data-dica'), total: Number(a.querySelector('b, sup')?.textContent) })));
     const antes = await abas();
     assert.deepEqual(antes.map((a) => a.classe), ['aba-meus', 'aba-todos'], 'duas abas só: Meus e Todos');
     // a regra do ícone: a fechada só com o ícone e o número (o nome na dica); a ativa com o nome

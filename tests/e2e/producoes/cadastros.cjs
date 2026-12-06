@@ -59,7 +59,7 @@ async function asVersoesAMaoSemRoteiro(navegador, url) {
   await p.reload();
   await show.locator('.sufixo-versoes').waitFor();
   assert.equal(await nome(), `Show da Noite ${dm(3)} SP (PN)`, 'o card: o código no fim do nome');
-  assert.match(await show.locator('.sufixo-versoes').getAttribute('title'), /feitas à mão/, 'o card: a dica diz à mão');
+  assert.match(await show.locator('.sufixo-versoes').getAttribute('data-dica'), /feitas à mão/, 'o card: a dica diz à mão');
   await show.locator('.prod-atracao').click();
   await aberta.waitFor();
   await aberta.locator('#prod-aberta-titulo .sufixo-versoes').waitFor();

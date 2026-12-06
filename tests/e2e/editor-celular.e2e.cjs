@@ -243,7 +243,7 @@ async function noCelular(navegador, url, nome, { id, enviar, pedidos }) {
   assert.equal(await p.locator('.info-da-revisao .ir-pessoas').count(), 0, `${nome}: as pessoas saem das informações`);
   // as pessoas na claquete: o redator do roteiro e o editor, que vem da Pauta (sem escolher)
   // a bolinha com o primeiro nome; o nome inteiro na dica e no balão
-  assert.equal(await p.locator('.claquete .ir-redator .cu-pessoa[title="Redator Fictício"]').count(), 1, `${nome}: o redator do roteiro`);
+  assert.equal(await p.locator('.claquete .ir-redator .cu-pessoa[data-dica="Redator Fictício"]').count(), 1, `${nome}: o redator do roteiro`);
   assert.match(await p.locator('.claquete .ir-pessoas').textContent(), /fora da Pauta/);
   assert.equal(await fichaInteira(), false, `${nome}: a ficha começa recolhida`);
   await p.locator('.ficha-resumo').tap();
@@ -519,7 +519,7 @@ async function versoesEApelido(navegador, url, api) {
   await p.keyboard.press('Enter');
   await p.waitForFunction(() => document.querySelector('.topo .trilha')?.textContent?.includes('A FINAL'), null, { timeout: 5000 });
   assert.equal(await topo(), `CANTA BRASIL, A FINAL (${letra}AH)`, 'o topo: o apelido sem o código dele e o das versões à mão');
-  assert.match((await p.locator('.topo .cu-titulo').getAttribute('title')) ?? '', new RegExp(`^Claquete: ${claquete.replace(/[()/]/g, '\\$&')}`), 'a original aparece ao passar o mouse');
+  assert.match((await p.locator('.topo .cu-titulo').getAttribute('data-dica')) ?? '', new RegExp(`^Claquete: ${claquete.replace(/[()/]/g, '\\$&')}`), 'a original aparece ao passar o mouse');
   const guardados = await (await fetch(`${api}/apelidos`, { headers: h })).json();
   // a original é a do primeiro roteiro da claquete (#154): quando o sábado é daqui a 4 dias, o roteiro fictício principal
   // tem a mesma chave (sem o "(A)") e vem antes; os dois são a mesma claquete

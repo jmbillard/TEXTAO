@@ -347,7 +347,7 @@ async function aRevisaoInformativa(navegador, url, db, api, chamadasAoTrello, it
       const praca = p.locator('.claquete .praca-c .escolha-no-balao');
       assert.equal(await praca.count(), 1, `${onde}: a praça`);
       assert.ok(await praca.isDisabled(), `${onde}: a praça da redação fica travada`);
-      assert.match((await praca.getAttribute('title')) ?? '', /redação/, `${onde}: o porquê da praça travada`);
+      assert.match((await praca.getAttribute('data-dica')) ?? '', /redação/, `${onde}: o porquê da praça travada`);
       // as informações (#343): o estado no topo e a linha do tempo do card
       const info = p.locator('.info-da-revisao');
       assert.match(await info.locator('.ir-status').innerText(), /no Trello/i, `${onde}: o status da Produção`);
@@ -433,7 +433,7 @@ async function aRevisaoInformativa(navegador, url, db, api, chamadasAoTrello, it
   await p.getByRole('textbox', { name: 'Apelido da claquete' }).fill('A FESTA DA PRAÇA');
   await p.keyboard.press('Enter');
   await p.waitForFunction(() => document.querySelector('.topo .trilha')?.textContent?.includes('A FESTA DA PRAÇA'), null, { timeout: 5000 });
-  assert.match((await p.locator('.topo .cu-titulo').getAttribute('title')) ?? '', /^Claquete: Festa na Praça/, 'a original na dica');
+  assert.match((await p.locator('.topo .cu-titulo').getAttribute('data-dica')) ?? '', /^Claquete: Festa na Praça/, 'a original na dica');
   await p.locator('.topo .cu-titulo').click();
   await p.getByRole('textbox', { name: 'Apelido da claquete' }).fill('');
   await p.keyboard.press('Enter');
@@ -453,7 +453,7 @@ async function aRevisaoInformativa(navegador, url, db, api, chamadasAoTrello, it
   // #255: sem alteração, só o "+ alteração" (sai o "nenhuma alteração"); #391: o "N no texto" só no title do contador
   if (!jaTinha) assert.doesNotMatch(await alteracoes.innerText(), /nenhuma altera/, 'sem o "nenhuma alteração"');
   assert.doesNotMatch(await blocoDasArtes.innerText(), /\d+ no texto/, '#391: o "N no texto" não fica à vista');
-  assert.match(await blocoDasArtes.locator('.ar-conta').getAttribute('title'), /^\d+ no texto · (\d+|nenhuma) a produzir$/, '#391: o "N no texto · M a produzir" no title');
+  assert.match(await blocoDasArtes.locator('.ar-conta').getAttribute('data-dica'), /^\d+ no texto · (\d+|nenhuma) a produzir$/, '#391: o "N no texto · M a produzir" no title');
   await alteracoes.getByRole('button', { name: '+ alteração' }).click();
   await p.getByRole('textbox', { name: 'O texto da alteração nova' }).fill('placa do patrocinador');
   await p.keyboard.press('Enter');
@@ -516,7 +516,7 @@ async function oChecklistEOTexto({ p, db, api, chamadasAoTrello, itensDe, ID, pr
   const lida = await lerAberta();
   assert.deepEqual(semAlteracoes(lida), [...comAHoje('HOJE NA PRAÇA DA MATRIZ', true), ['O CORAL', false]], 'o nome e a marca do Trello');
   assert.ok(lida.eventos.some((e) => e.tipo === 'arte-renomeada' && e.origem === 'Trello'), 'a linha do tempo diz que veio do Trello');
-  assert.match(await blocoDasArtes.locator('.ar-conta').getAttribute('title'), /^\d+ no texto · /);
+  assert.match(await blocoDasArtes.locator('.ar-conta').getAttribute('data-dica'), /^\d+ no texto · /);
   await capturar(p, 'revisao-255-checklist-do-trello');
 
   // #414, #487 (ca7f4bb): a regra da descida do roteiro para o card (ADR 0014): a arte feita que saiu do texto fica no
@@ -674,7 +674,7 @@ async function asColunasDasArtes(painel, nome, chamadasAoTrello, db) {
   assert.equal(await ias.count(), await secao.locator('.pa-arte').count(), `${nome}: a IA em cada arte`);
   for (const ia of await ias.all()) {
     assert.ok(await ia.isDisabled(), `${nome}: a IA desligada`);
-    assert.equal(await ia.getAttribute('title'), 'uso de IA');
+    assert.equal(await ia.getAttribute('data-dica'), 'uso de IA');
     assert.equal(await ia.getAttribute('aria-label'), 'uso de IA');
     assert.equal(await ia.locator('svg').count(), 1, `${nome}: o brilho na IA`);
   }
@@ -706,7 +706,7 @@ async function asColunasDasArtes(painel, nome, chamadasAoTrello, db) {
     t.style.width = '200px';
     await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
     const ve = (s) => [...t.querySelectorAll(s)].map((e) => getComputedStyle(e).display !== 'none');
-    const r = { textos: ve('.pa-titulo-cx .pa-titulo-texto, .pa-titulo-ia .pa-titulo-texto'), icones: ve('.pa-titulo-cx .pa-titulo-icone, .pa-titulo-ia .pa-titulo-icone'), titles: [...t.querySelectorAll('.pa-titulo-cx, .pa-titulo-ia')].map((e) => e.title) };
+    const r = { textos: ve('.pa-titulo-cx .pa-titulo-texto, .pa-titulo-ia .pa-titulo-texto'), icones: ve('.pa-titulo-cx .pa-titulo-icone, .pa-titulo-ia .pa-titulo-icone'), titles: [...t.querySelectorAll('.pa-titulo-cx, .pa-titulo-ia')].map((e) => e.dataset.dica) };
     t.style.width = '';
     return r;
   });
@@ -807,7 +807,7 @@ async function conferirOCard({ p, painel, nome, funcao, estado, celular }) {
     assert.equal(await painel.locator('.cu-sobre .etiqueta-do-card', { hasText: 'Alteração' }).count(), 1, `${nome}: a etiqueta "Alteração"`);
     // #391: o "N no texto · M a produzir" só no title do contador
     assert.equal(await painel.locator('.cu-secao[data-secao="artes"] .cu-no-texto').count(), 0, `${nome}: sem o "N no texto" à vista`);
-    assert.match(await painel.locator('.cu-secao[data-secao="artes"] .cu-contas').getAttribute('title'), /^\d+ no texto · 1 a produzir$/, `${nome}: as artes do texto`);
+    assert.match(await painel.locator('.cu-secao[data-secao="artes"] .cu-contas').getAttribute('data-dica'), /^\d+ no texto · 1 a produzir$/, `${nome}: as artes do texto`);
   }
 }
 

@@ -211,7 +211,7 @@ const capturar = async (p, nome, fullPage = true) => {
 /** As versões (#152): o código no padrão, um sufixo colado no fim do nome de cada claquete, e a dica dele ao passar o
     mouse. */
 const etiquetas = (l) => l.locator('.sufixo-versoes').evaluateAll((es) => es.map((e) => e.textContent.trim()));
-const dicas = (l) => l.locator('.sufixo-versoes').evaluateAll((es) => es.map((e) => e.title));
+const dicas = (l) => l.locator('.sufixo-versoes').evaluateAll((es) => es.map((e) => e.dataset.dica));
 /** O nome da claquete como a pessoa lê: o texto e, colado no fim, o sufixo das versões. */
 const nomesComVersoes = async (l) => (await l.locator('.pauta-nome-com-versoes').allTextContents()).map((t) => t.replace(/\s+/g, ' ').trim());
 /** Liga ou desliga "Mostrar o código das versões" no menu do perfil (na fila, onde o perfil fica). */
@@ -1237,7 +1237,7 @@ async function asVersoesAMaoSemRoteiro(navegador, url, db) {
   await item.locator('.pauta-claquete-botao').click();
   await ficha.locator('#prod-aberta-titulo .sufixo-versoes').waitFor();
   assert.match((await ficha.locator('#prod-aberta-titulo').textContent()).replace(/\s+/g, ' ').trim(), new RegExp(`^${novela}.*\\(AH\\)$`), 'o card: o código no fim do nome');
-  assert.match(await ficha.locator('#prod-aberta-titulo .sufixo-versoes').getAttribute('title'), /feitas à mão/, 'a dica: à mão');
+  assert.match(await ficha.locator('#prod-aberta-titulo .sufixo-versoes').getAttribute('data-dica'), /feitas à mão/, 'a dica: à mão');
   await capturar(p, 'ficha-versoes-a-mao-sem-roteiro', false);
   await p.keyboard.press('Escape');
   await fechou(p);
@@ -1323,7 +1323,7 @@ async function asVersoesDaClaquete(navegador, url, db) {
       const item = cardDe(celula(p, 'Carla Duarte', hoje), 'Festa da Vila');
       await item.locator('.versoes-da-claquete').waitFor();
       assert.deepEqual(await estadoDasLetras(item), ['A:falta:falta', 'H:falta:pronta'], `${rotulo}: as letras A e H, com a arte de cada versão`);
-      assert.equal(await letras(item).first().getAttribute('title'), 'A (amanhã): falta montar; a arte ainda não está pronta');
+      assert.equal(await letras(item).first().getAttribute('data-dica'), 'A (amanhã): falta montar; a arte ainda não está pronta');
       assert.equal(await item.locator('.versoes-falta').count(), 0, `${rotulo}: nada montado, sem o "editando"`);
       await capturar(p, `versoes-1-nada-montado-${rotulo}`, false);
       await capturarOBloco(p, `versoes-1-nada-montado-${rotulo}`);
@@ -1715,7 +1715,7 @@ async function aCampanha(navegador, url, api) {
       await etiqueta.waitFor();
       assert.deepEqual(await textos(etiqueta.locator('.campanha-nome')), ['Lançamento da Tarde']);
       assert.equal((await etiqueta.locator('.campanha-mais').textContent()).trim(), '+1');
-      assert.equal(await etiqueta.locator('.campanha-mais').getAttribute('title'), 'AESP Verão');
+      assert.equal(await etiqueta.locator('.campanha-mais').getAttribute('data-dica'), 'AESP Verão');
       // a claquete sem campanha não tem etiqueta; a tarefa também não
       assert.equal(await cardDe(celula(p, 'Ana Ribeiro', hoje), 'Novela Sol').locator('.campanha').count(), 0, 'sem campanha, sem etiqueta');
       // nada de "unha" na pílula
@@ -2090,11 +2090,11 @@ async function osDiasQuePassaram(navegador, url) {
     await marca(cardDe(daAna, 'Chamada Editada')).waitFor();
     assert.equal(await marca(cardDe(daAna, 'Chamada Editada')).getAttribute('data-reaparicao'), 'editada');
     assert.equal((await marca(cardDe(daAna, 'Chamada Editada')).textContent()).trim(), 'provavelmente editada', `${nome}: o texto diz que é estimativa`);
-    assert.match(await marca(cardDe(daAna, 'Chamada Editada')).getAttribute('title'), /^Estimativa: a claquete não voltou na pauta dos 7 dias seguintes/);
+    assert.match(await marca(cardDe(daAna, 'Chamada Editada')).getAttribute('data-dica'), /^Estimativa: a claquete não voltou na pauta dos 7 dias seguintes/);
     const repassada = cardDe(daAna, 'Chamada Repassada');
     assert.equal((await marca(repassada).textContent()).trim(), voltouEm);
     assert.equal(await marca(repassada).locator('.bolinha-estado.falta').count(), 1, `${nome}: a que voltou leva a bolinha da falta`);
-    assert.match(await marca(repassada).getAttribute('title'), /com Bruno Teixeira; provavelmente foi repassada/);
+    assert.match(await marca(repassada).getAttribute('data-dica'), /com Bruno Teixeira; provavelmente foi repassada/);
     assert.deepEqual(await unhas(marca(repassada)), [], `${nome}: sem unha`);
     assert.deepEqual(await unhas(repassada), [], `${nome}: o card sem unha`);
     assert.deepEqual(await checksVerdes(p), [], `${nome}: nada de check verde`);

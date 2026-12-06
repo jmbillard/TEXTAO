@@ -41,7 +41,7 @@ const linhas = (p) => p.locator(`${ABA} .cfg-tp-corpo > .vaga-y:not(.saindo) .cf
 
 /** Abre a lista do tipo (a aba fechada só tem o ícone, com o nome no title). */
 async function escolher(p, tipo) {
-  const fechada = p.locator(`${ABA} .cfg-cad-tipos [role="tab"][title="${tipo}"]`);
+  const fechada = p.locator(`${ABA} .cfg-cad-tipos [role="tab"][data-dica="${tipo}"]`);
   if (await fechada.count()) await fechada.click();
   await p.locator(`${ABA} .cfg-cad-tipos [role="tab"][aria-selected="true"]`, { hasText: tipo }).waitFor();
 }
@@ -59,7 +59,7 @@ async function noComputador(navegador, s, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   const { ctx, p, erros } = await abrir(navegador, s.url, '#/configuracao/pessoas', { tema });
   // as três abas da página: a fechada mostra só o ícone, com o nome no title
-  await p.locator('.cfg-abas-da-pagina [role="tab"][title="Cadastros"]').click();
+  await p.locator('.cfg-abas-da-pagina [role="tab"][data-dica="Cadastros"]').click();
   await p.locator(ABA).waitFor();
   if (tema === 'light') {
     await cadastrar(p, 'Designers', 'Téo Reis', TEO);
@@ -125,7 +125,7 @@ async function pegar(navegador, s, tema) {
 async function noCelular(navegador, s, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   const { ctx, p, erros } = await abrir(navegador, s.url, '#/configuracao/pessoas', { tema, viewport: { width: 390, height: 844 } });
-  await p.locator('.cfg-abas-da-pagina [role="tab"][title="Cadastros"]').click();
+  await p.locator('.cfg-abas-da-pagina [role="tab"][data-dica="Cadastros"]').click();
   await p.locator(`${ABA} .cfg-tp-linha b`, { hasText: 'Téo Reis' }).waitFor();
   // só consulta: sem o "+" e sem a lixeira
   assert.equal(await p.locator(`${ABA} .cfg-mais-pessoa`).count(), 0);

@@ -212,7 +212,7 @@ async function recolhida(secao, painel, nome) {
   const pe = secao.locator('.cu-rotulo .cu-barra-texto .cu-texto-pe.recolhida');
   await pe.waitFor();
   assert.match((await pe.innerText()).replace(/\s+/g, ' '), /abrir a revisão/i, `${nome}: recolhida, o "abrir a revisão" à vista`);
-  assert.equal(await pe.locator('.cu-pessoa').getAttribute('title'), 'Bia Nunes', `${nome}: recolhida, o redator à vista`);
+  assert.equal(await pe.locator('.cu-pessoa').getAttribute('data-dica'), 'Bia Nunes', `${nome}: recolhida, o redator à vista`);
   assert.ok(await pe.locator('.cu-texto-revisao').isVisible(), `${nome}: o "abrir a revisão" visível`);
   assert.match(await pe.locator('.cu-texto-revisao').getAttribute('href'), /^#\//, `${nome}: o "abrir a revisão" com o endereço da revisão`);
   assert.equal(await secao.locator('.cu-resumo').count(), 0, `${nome}: sem o resumo de antes`);

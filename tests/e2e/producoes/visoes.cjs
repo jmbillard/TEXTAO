@@ -68,7 +68,7 @@ async function asVisoes(navegador, url, db, api) {
     await quieta(p);
     // os dois seletores, independentes: a escolhida com o nome; as outras só com o ícone, o nome no title e no aria-label
     const seletor = (qual) =>
-      p.locator(`.prod-visoes .prod-${qual} [role="radio"]`).evaluateAll((bs, q) => bs.map((b) => ({ id: b.dataset[q], marcada: b.getAttribute('aria-checked') === 'true', nome: b.getAttribute('aria-label'), title: !!b.title, nomeAVista: b.querySelector('.seletor-com-icones-nome').getBoundingClientRect().width > 0, icone: !!b.querySelector('.icone-do-seletor svg') })), qual);
+      p.locator(`.prod-visoes .prod-${qual} [role="radio"]`).evaluateAll((bs, q) => bs.map((b) => ({ id: b.dataset[q], marcada: b.getAttribute('aria-checked') === 'true', nome: b.getAttribute('aria-label'), title: !!b.dataset.dica, nomeAVista: b.querySelector('.seletor-com-icones-nome').getBoundingClientRect().width > 0, icone: !!b.querySelector('.icone-do-seletor svg') })), qual);
     assert.deepEqual(await seletor('visualizacao'), [
       { id: 'lista', marcada: false, nome: 'Lista', title: true, nomeAVista: false, icone: true },
       { id: 'kanban', marcada: true, nome: 'Kanban', title: true, nomeAVista: true, icone: true },

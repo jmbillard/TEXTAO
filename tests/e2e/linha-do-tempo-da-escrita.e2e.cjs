@@ -209,7 +209,7 @@ async function noCard(navegador, url, claquete, { nome, largura, altura, tema })
   assert.match(entregue[0], /^marcou como editada/, `${nome}: a editada fecha a linha`);
   assert.equal(entregue.at(-1), 'entregou', `${nome}: entregue`);
   // quem fez cada passo, na faixa de quem mexeu e em cada linha
-  const nomes = await tempo.locator('.lt-grupo[data-grupo="escrita"] .lt-item .lt-nome').evaluateAll((es) => es.map((e) => e.getAttribute('title')));
+  const nomes = await tempo.locator('.lt-grupo[data-grupo="escrita"] .lt-item .lt-nome').evaluateAll((es) => es.map((e) => e.getAttribute('data-dica')));
   assert.deepEqual(nomes, ['Lia Moraes', 'Marina Teles', 'Marina Teles', 'Lia Moraes', 'Marina Teles', 'Marina Teles'], `${nome}: quem fez`);
   // o grupo novo com a bolinha de estado (a da aprovação), sem etiqueta nova
   assert.equal(await tempo.locator('.lt-grupo[data-grupo="escrita"] .lt-cab .bolinha-estado.aprovacao').count(), 1, `${nome}: a bolinha do grupo`);

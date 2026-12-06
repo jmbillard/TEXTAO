@@ -972,7 +972,7 @@ async function cardResumido(navegador, url, conferir) {
       conferir((await card('agdhoje2').locator('.card-semana-abrir').count()) === 0, rotulo('com Produção, o card compacto das Produções no lugar do minicard'));
       conferir((await card('agdhoje1').locator('.card-semana-abrir').count()) === 1 && (await card('agdhoje1').locator('.prod-card').count()) === 0, rotulo('sem Produção, o minicard de sempre'));
       conferir((await compacto.locator('.prod-atracao').innerText()).trim() === 'Série Fictícia', rotulo(`a atração da Produção embaixo do título (${(await compacto.locator('.prod-atracao').innerText()).trim()})`));
-      const titulo1 = await compacto.locator('.prod-claquete').evaluate((e) => ({ ws: getComputedStyle(e.querySelector('.prod-claquete-texto') ?? e).whiteSpace, title: e.getAttribute('title') ?? '', classe: e.className }));
+      const titulo1 = await compacto.locator('.prod-claquete').evaluate((e) => ({ ws: getComputedStyle(e.querySelector('.prod-claquete-texto') ?? e).whiteSpace, title: e.getAttribute('data-dica') ?? '', classe: e.className }));
       conferir(titulo1.classe.includes('numa-linha') && titulo1.title.startsWith('CHAMADA_SERIE_'), rotulo(`o título numa linha, o inteiro no title (${JSON.stringify(titulo1)})`));
       conferir((await compacto.locator('.grifo-prioridade[data-prioridade="com"]').count()) === 1, rotulo('a prioridade ALTA da Produção no grifo do card'));
       conferir((await compacto.locator('.bolinha-estado.card-semana-sinal').count()) === 1 && (await compacto.locator('.bolinha-estado.card-semana-sinal').isVisible()), rotulo('a bolinha da etapa da Agenda à vista, no fim do card'));
@@ -1012,7 +1012,7 @@ async function cardResumido(navegador, url, conferir) {
       conferir((await resumo.locator('.cu-pessoa').count()) === 3, rotulo('o redator não aparece duas vezes: três pessoas, uma por seção'));
       // #336: o nome curto do app ao lado da bolinha (o inteiro no title e no balão)
       conferir((await resumo.locator('.cu-pessoa .cu-nome').first().innerText()).trim() === 'Redator', rotulo(`o nome curto ao lado da bolinha (${(await resumo.locator('.cu-pessoa .cu-nome').first().innerText()).trim()})`));
-      conferir((await resumo.locator('.cu-pessoa').first().getAttribute('title')) === 'Redator Fictício', rotulo('o nome inteiro no title'));
+      conferir((await resumo.locator('.cu-pessoa').first().getAttribute('data-dica')) === 'Redator Fictício', rotulo('o nome inteiro no title'));
       // #336: a rubrica é texto de apoio, no tamanho e na cor da linha da praça e das datas
       const estilo = (sel) => resumo.locator(sel).first().evaluate((e) => [getComputedStyle(e).fontSize, getComputedStyle(e).color].join(' '));
       conferir((await estilo('.cr-rubrica')) === (await estilo('.cu-linha')), rotulo(`a rubrica no tamanho e na cor da linha de apoio (${await estilo('.cr-rubrica')} / ${await estilo('.cu-linha')})`));
@@ -1166,7 +1166,7 @@ async function apelidoNaAgenda(navegador, url, api, conferir) {
     conferir(!/o roteiro diz|a planilha diz/.test(await card.innerText()), rotulo('nenhum aviso de versão no card (#406)'));
     if (await doCodigo.count()) {
       conferir((await nomeDe(doCodigo)) === `${comCodigo} (AH) V2`, rotulo(`o código da planilha no padrão, uma vez só, e a V2 no fim (${await nomeDe(doCodigo)})`));
-      conferir((await doCodigo.locator('.sufixo-versoes').getAttribute('title')) === 'amanhã e hoje, da planilha da edição', rotulo('a dica diz o que quer dizer e de onde veio'));
+      conferir((await doCodigo.locator('.sufixo-versoes').getAttribute('data-dica')) === 'amanhã e hoje, da planilha da edição', rotulo('a dica diz o que quer dizer e de onde veio'));
       conferir((await versaoNaFicha(doCodigo)) === 'V2', rotulo('o card aberto da V2 diz V2'));
     } else conferir(false, rotulo('o card do código da claquete está na agenda'));
     await card.scrollIntoViewIfNeeded();
@@ -1183,7 +1183,7 @@ async function apelidoNaAgenda(navegador, url, api, conferir) {
     conferir((await ficha.getByRole('button', { name: /dar as versões|Editar as versões|^dar um apelido$/ }).count()) === 0, rotulo('nem "dar as versões" nem o link "dar um apelido"'));
     // #241: o apelido se dá no título do card aberto, como no card universal (o toque no título abre o campo)
     const titulo = ficha.locator('button.cu-titulo');
-    conferir((await titulo.getAttribute('title')) === 'Clique para dar um apelido', rotulo('o título do card aberto dá o apelido'));
+    conferir((await titulo.getAttribute('data-dica')) === 'Clique para dar um apelido', rotulo('o título do card aberto dá o apelido'));
     await titulo.tap();
     const campo = ficha.getByRole('textbox', { name: 'Apelido da claquete' });
     await campo.waitFor({ state: 'visible', timeout: 5000 });
@@ -1193,8 +1193,8 @@ async function apelidoNaAgenda(navegador, url, api, conferir) {
     const apelido = ficha.locator('.cu-original');
     await apelido.waitFor({ state: 'visible', timeout: 5000 });
     conferir((await nome()) === 'SÉRIE FICTÍCIA, O FINAL (H)', rotulo(`o apelido no lugar da claquete, com o código no fim (${await nome()})`));
-    conferir((await card.locator('.card-semana-claquete').getAttribute('title')) === `Claquete: ${claquete}`, rotulo('a claquete original aparece ao passar o mouse'));
-    conferir((await titulo.getAttribute('title')).startsWith('Claquete: '), rotulo('com apelido, o título edita e diz a claquete original'));
+    conferir((await card.locator('.card-semana-claquete').getAttribute('data-dica')) === `Claquete: ${claquete}`, rotulo('a claquete original aparece ao passar o mouse'));
+    conferir((await titulo.getAttribute('data-dica')).startsWith('Claquete: '), rotulo('com apelido, o título edita e diz a claquete original'));
     conferir(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), rotulo('a página não rola para o lado'));
     if (CAPTURAS) await p.locator('.card-aberto').screenshot({ path: `${CAPTURAS}/agenda-apelido-celular.png` });
     await apelido.getByRole('button', { name: 'voltar ao original' }).tap();

@@ -149,7 +149,7 @@ const cardsDoMesmoTamanho = (p, filas) =>
 async function tituloEmDuasLinhas(p, onde) {
   const t = await p.locator('.poster-filme', { hasText: 'Becky Bloom' }).first().locator('.poster-filme-titulo').evaluate((e) => {
     const cs = getComputedStyle(e);
-    return { title: e.getAttribute('title'), altura: Math.round(e.getBoundingClientRect().height), linhas: Math.round(e.getBoundingClientRect().height / parseFloat(cs.lineHeight)), corte: cs.webkitLineClamp };
+    return { title: e.getAttribute('data-dica'), altura: Math.round(e.getBoundingClientRect().height), linhas: Math.round(e.getBoundingClientRect().height / parseFloat(cs.lineHeight)), corte: cs.webkitLineClamp };
   });
   assert.equal(t.title, 'Os Delírios de Consumo de Becky Bloom', `${onde}: o nome inteiro no title`);
   assert.deepEqual([t.linhas, t.corte], [2, '2'], `${onde}: o título em até duas linhas (${JSON.stringify(t)})`);

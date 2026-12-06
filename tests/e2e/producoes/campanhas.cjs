@@ -40,7 +40,7 @@ async function asCampanhas(navegador, url, chamadasAoTrello, db) {
       // no card: a primeira e "+2", com as outras no título
       assert.deepEqual(await textos(festa.locator('.campanhas.compacta .campanha-nome')), ['Lançamento Domingo']);
       assert.equal((await festa.locator('.campanha-mais').textContent()).trim(), '+2');
-      assert.equal(await festa.locator('.campanha-mais').getAttribute('title'), 'AESP Verão · Chamadas de elenco');
+      assert.equal(await festa.locator('.campanha-mais').getAttribute('data-dica'), 'AESP Verão · Chamadas de elenco');
       await assentou(p);
       await capturar(p, `41-campanha-${nome}-card-aberto`);
       // tirar: a vaga fecha e a caixinha de desfazer abre; "Desfazer" liga de novo

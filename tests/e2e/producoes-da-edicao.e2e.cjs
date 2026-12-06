@@ -109,7 +109,7 @@ async function aEditora(navegador, url, api) {
   assert.deepEqual(await cardDe(p, SHOW).locator('.prod-bolinhas .cu-bolinha').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label'))), ['Carla Duarte (você)']);
   // #408: só a bolinha, sem o nome escrito ao lado (o nome fica no title)
   assert.equal(await p.locator('.prod-blocos .prod-nomes').count(), 0, 'o card sem os nomes escritos');
-  assert.equal(await cardDe(p, SHOW).locator('.prod-bolinhas .cu-bolinha').first().getAttribute('title'), 'Carla Duarte (você)');
+  assert.equal(await cardDe(p, SHOW).locator('.prod-bolinhas .cu-bolinha').first().getAttribute('data-dica'), 'Carla Duarte (você)');
   assert.equal(await p.locator('.prod-blocos .prod-editor').count(), 0, 'o editor é a bolinha, sem a linha do editor');
   assert.equal(await p.locator('.prod-blocos .prod-pegar').count(), 0, 'na visão da edição, sem o "+"');
   const designersDaEdicao = await p.locator('.prod-blocos .prod-card').evaluateAll((cs) => cs.map((c) => ({ bolinhas: [...c.querySelectorAll('.prod-bolinhas .cu-bolinha')].map((b) => b.getAttribute('aria-label')), designers: c.querySelector('.prod-designers.discreto')?.getAttribute('aria-label') ?? null })));
@@ -343,7 +343,7 @@ async function asFotosDo302(navegador, url, db, api) {
         await p.waitForTimeout(1200);
         await p.mouse.move(2, 2);
         await p.screenshot({ path: join(PASTA, `aberto-${nome}.png`) });
-        console.log(nome, 'pé:', JSON.stringify(await card.locator('.cu-pe button').evaluateAll((l) => l.map((b) => [b.textContent.trim(), b.title, b.getAttribute('aria-label')]))));
+        console.log(nome, 'pé:', JSON.stringify(await card.locator('.cu-pe button').evaluateAll((l) => l.map((b) => [b.textContent.trim(), b.dataset.dica, b.getAttribute('aria-label')]))));
         await p.keyboard.press('Escape');
         await p.goto(`${url}#/`);
         await p.locator('.hoje-bloco').first().waitFor({ timeout: 15000 }).catch(() => {});

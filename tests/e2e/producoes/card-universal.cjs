@@ -304,7 +304,7 @@ async function semEscalaNoCard(navegador, url, api, db, festaId) {
           const diaria = painel.locator('.cu-linha .cu-diarias');
           await diaria.waitFor();
           assert.equal(await diaria.textContent(), 'sem escala', `${nome}: "sem escala", e não 0`);
-          assert.equal(await diaria.getAttribute('title'), titulo, `${nome}: quem está sem escala no title`);
+          assert.equal(await diaria.getAttribute('data-dica'), titulo, `${nome}: quem está sem escala no title`);
         } else assert.equal(await painel.locator('.cu-diarias').count(), 0, `${nome}: o editor não vê as diárias`);
         await semRolagemDeLado(p, `${nome}: o card sem escala`);
         await capturarOCard(p, `366-sem-escala-${nome}`);

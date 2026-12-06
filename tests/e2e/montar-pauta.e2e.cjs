@@ -291,7 +291,7 @@ async function montarPeloTeclado(navegador, url) {
   assert.deepEqual((await versoes.allTextContents()).map((t) => t.trim()), ['(DP)'], 'as duas versões num código só, no padrão');
   assert.equal((await leitura.locator('.montar-data').textContent()).replace(/\s+/g, ' ').trim(), `Noite de Gala · ${semanaDe(amanha)} ${diaMes(amanha)} (DP)`, 'o código colado no fim, sem etiqueta');
   assert.equal(await p.locator('.codigo-versoes, .pauta-versoes').count(), 0, 'nenhuma etiqueta separada');
-  assert.match(await versoes.getAttribute('title'), new RegExp(`^dia ${Number(amanha.slice(8))} e próxim[ao] ${semanaDe(amanha)}, da claquete$`));
+  assert.match(await versoes.getAttribute('data-dica'), new RegExp(`^dia ${Number(amanha.slice(8))} e próxim[ao] ${semanaDe(amanha)}, da claquete$`));
   // escolhida, ela sai da lista das Produções (a vaga fecha)
   await ate(async () => assert.equal(await dasProducoes.locator('.coluna-producao').count(), 0, 'escolhida, sai da lista'));
   await lupaDoDia.press('Escape');
@@ -1154,8 +1154,8 @@ async function distribuirSozinho(navegador, url, api) {
   assert.match(await caixinha.innerText(), /2 claquetes distribuídas/);
   // o motivo na dica de cada demanda distribuída, no fundo tingido, sem faixa na borda
   const linha = (id) => p.locator(`.montar-celula[data-posicao-id="${id}"] .montar-demanda.distribuida`);
-  assert.equal(await linha('dist-3').getAttribute('title'), `Distribuída: pegou a atração em ${diaMes(mais(distDia, -2))}`);
-  assert.equal(await linha('dist-2').getAttribute('title'), 'Distribuída: menos demandas');
+  assert.equal(await linha('dist-3').getAttribute('data-dica'), `Distribuída: pegou a atração em ${diaMes(mais(distDia, -2))}`);
+  assert.equal(await linha('dist-2').getAttribute('data-dica'), 'Distribuída: menos demandas');
   const borda = await linha('dist-3').evaluate((el) => getComputedStyle(el).borderLeftWidth);
   assert.ok(parseFloat(borda) <= 1, 'nada de faixa na borda esquerda');
   // arrastada para outro editor, a claquete deixa de mostrar o motivo (ele era de onde o Distribuir a pôs)
@@ -1240,7 +1240,7 @@ async function colarDaPlanilha(navegador, url) {
   // só entra o que casa com uma Produção (#199): a COMUNICAÇÃO (uma tarefa) vem riscada, e o resumo diz
   await lido.locator('.colar-de-fora-resumo', { hasText: '1 linha fica de fora' }).waitFor();
   assert.deepEqual(await lido.locator('.colar-de-fora').allInnerTexts(), ['COMUNICAÇÃO']);
-  assert.equal(await lido.locator('.colar-de-fora').getAttribute('title'), 'fica de fora: tarefa');
+  assert.equal(await lido.locator('.colar-de-fora').getAttribute('data-dica'), 'fica de fora: tarefa');
   // a pergunta: "ELIZ" é a Elis
   const pergunta = lido.getByRole('group', { name: 'Quem é “ELIZ”?' });
   await pergunta.getByRole('button', { name: 'Elis Furtado' }).click();
@@ -1272,7 +1272,7 @@ async function colarDaPlanilha(navegador, url) {
   await lido.getByText(/^Entendi 1 posição/).waitFor();
   // a Cozinha de Raiz não tem Produção: riscada, com o motivo na dica
   await lido.locator('.colar-de-fora', { hasText: 'Cozinha de Raiz' }).waitFor();
-  assert.equal(await lido.locator('.colar-de-fora').getAttribute('title'), 'fica de fora: não casa com nenhuma Produção');
+  assert.equal(await lido.locator('.colar-de-fora').getAttribute('data-dica'), 'fica de fora: não casa com nenhuma Produção');
   await dlg.getByRole('button', { name: 'Juntar ao rascunho' }).click();
   await dlg.waitFor({ state: 'detached' });
   esperado[2][3] = [`Mundo Animal ${dm(colarDia)} (P)`, `Terra Viva ${dm(colarDia)} (A)`];
@@ -1558,7 +1558,7 @@ async function escalaDaEdicao(navegador, url, api) {
   // o editor de Papéis: a Escala da edição no tema Escala, ligada onde a pauta estava
   {
     const { ctx, p, erros } = await abrir(navegador, url, CHEFE, '#/configuracao/pessoas', { viewport: { width: 1920, height: 1100 } });
-    await p.locator('.cfg-abas-da-pagina [role="tab"][title="Papéis"]').click();
+    await p.locator('.cfg-abas-da-pagina [role="tab"][data-dica="Papéis"]').click();
     const matriz = p.locator('.cfg-secao[data-secao="papeis"] .cfg-matriz');
     await matriz.waitFor();
     const linha = matriz.locator('tr[data-permissao="escala-edicao"]');

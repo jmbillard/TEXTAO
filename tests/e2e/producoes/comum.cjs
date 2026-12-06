@@ -217,11 +217,11 @@ async function versoesNosCards(p, onde, ligado = true) {
     return;
   }
   assert.equal(await nomeDe('Festa na Praça'), `Festa na Praça ${dm(3)} SP (A)`, `${onde}: a Festa com a versão do roteiro no fim do nome`);
-  assert.equal(await cardDe(p, 'Festa na Praça').locator('.sufixo-versoes').getAttribute('title'), 'amanhã, das artes do roteiro', `${onde}: a dica da Festa diz de onde veio`);
+  assert.equal(await cardDe(p, 'Festa na Praça').locator('.sufixo-versoes').getAttribute('data-dica'), 'amanhã, das artes do roteiro', `${onde}: a dica da Festa diz de onde veio`);
   // #406: o roteiro dizer outra versão é transformação, não divergência: nenhum card avisa
   assert.ok(!/o roteiro diz|a planilha diz/.test(await p.locator('.prod-card').allInnerTexts().then((t) => t.join('\n'))), `${onde}: nenhum aviso de versão nos cards`);
   assert.equal(await nomeDe('Novela Sinfonia'), `Novela Sinfonia ${dm(2)} (AH)`, `${onde}: a Novela com o código da planilha, uma vez só`);
-  assert.equal(await cardDe(p, 'Novela Sinfonia').locator('.sufixo-versoes').getAttribute('title'), 'amanhã e hoje, da planilha da edição', `${onde}: a dica diz o que quer dizer e de onde veio`);
+  assert.equal(await cardDe(p, 'Novela Sinfonia').locator('.sufixo-versoes').getAttribute('data-dica'), 'amanhã e hoje, da planilha da edição', `${onde}: a dica diz o que quer dizer e de onde veio`);
   assert.equal(await cardDe(p, 'Show da Noite').locator('.sufixo-versoes').count(), 0, `${onde}: sem versão, sem sufixo`);
 }
 
@@ -276,7 +276,7 @@ const escrito = (u, metodo) => {
 /** Os designers do card: na linha, os nomes; no card da C3 (#402), as bolinhas (o nome de cada uma). */
 const designersDe = async (c) => {
   if (await c.locator('.prod-designers').count()) return (await c.locator('.prod-designers').textContent()).trim();
-  return (await c.locator('.prod-bolinhas .cu-bolinha').evaluateAll((bs) => bs.flatMap((b) => (b.classList.contains('prod-bolinha-resto') ? b.title.split(', ') : [b.getAttribute('aria-label').replace(/ \(você\)$/, '')])))).join(', ');
+  return (await c.locator('.prod-bolinhas .cu-bolinha').evaluateAll((bs) => bs.flatMap((b) => (b.classList.contains('prod-bolinha-resto') ? b.dataset.dica.split(', ') : [b.getAttribute('aria-label').replace(/ \(você\)$/, '')])))).join(', ');
 };
 
 /** A contagem das artes do card: a linha ("3 artes") ou, em Produzindo (#402), o rótulo da lista das artes. */

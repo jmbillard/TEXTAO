@@ -721,7 +721,7 @@ async function topoNoCelular(b, s, estilo, modo) {
         return {
           visiveis: visiveis.length,
           rotulo: seletor.getAttribute('aria-label'),
-          dica: seletor.getAttribute('title'),
+          dica: seletor.getAttribute('data-dica'),
           caixa: [cs.width, cs.height],
           folga: [ss.left - cs.left, cs.right - ss.right, ss.top - cs.top, cs.bottom - ss.bottom],
           eixos: [['seta', meio(seta)], ...icones, ['lupa', meio(barra.querySelector('.lupa-do-topo svg'))], ['perfil', meio(barra.querySelector('.perfil-botao'))]],

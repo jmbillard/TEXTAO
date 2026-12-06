@@ -47,7 +47,7 @@ async function aPrioridadeAMao(navegador, url, db, naPrioridade) {
     assert.equal(await titulo.getAttribute('data-prioridade'), 'sem', 'Produções: a Novela começa sem prioridade');
     assert.equal(await cardDe(p, 'Festa na Praça').locator('.grifo-prioridade[data-prioridade="com"] .marca-texto').count(), 1, 'Produções: a Festa (ALTA na produção da arte) tem o grifo');
     assert.equal(await p.locator('.prio-nota, .cu-prioridade').count(), 0, 'Produções: nenhum texto de prioridade');
-    assert.equal(await p.locator('.prod-claquete[title*="prioridade" i]').count(), 0, 'Produções: nem na dica');
+    assert.equal(await p.locator('.prod-claquete[data-dica*="prioridade" i]').count(), 0, 'Produções: nem na dica');
     await titulo.click({ button: 'right' });
     const menu = menuDaPrioridade(p);
     await menu.waitFor();
@@ -319,7 +319,7 @@ async function aLinhaDoTempo(navegador, url, db) {
           // exceção à regra de nada cortar); com espaço, quem fez à esquerda, o quando embaixo e a ação inteira
           const compacta = await secao.evaluate((e) => e.classList.contains('compacta'));
           assert.equal(compacta, tela === 'celular', `${nome}: compacta só sem espaço`);
-          if (compacta) assert.equal(await resumo.getAttribute('title'), 'criou o card pelo pedido avulso (arte nova)', `${nome}: compacta, a ação inteira no title`);
+          if (compacta) assert.equal(await resumo.getAttribute('data-dica'), 'criou o card pelo pedido avulso (arte nova)', `${nome}: compacta, a ação inteira no title`);
           else {
             assert.match(await resumo.locator('.lt-nome').innerText(), /^Lia Moraes$/, `${nome}: quem fez, à esquerda`);
             assert.match(await resumo.locator('time').innerText(), /^(hoje|ontem) \d\d:\d\d$/, `${nome}: o quando embaixo do nome`);
@@ -345,10 +345,10 @@ async function aLinhaDoTempo(navegador, url, db) {
             const r = t.getBoundingClientRect();
             const [f, s, x] = ['.lt-faixa', '.lt-extra', '.lt-fechar'].map((q) => t.querySelector(q).getBoundingClientRect());
             const mesmaLinha = Math.abs(s.top - x.top) < 8;
-            return { ordem: f.right <= s.left + 1 && (!mesmaLinha || s.right <= x.left + 1), direita: Math.abs(r.right - x.right) < 24, dentro: [f, s, x].every((b) => b.left >= r.left - 1 && b.right <= r.right + 1), rotulo: t.querySelector('.lt-fechar').getAttribute('aria-label'), dica: t.querySelector('.lt-fechar').title };
+            return { ordem: f.right <= s.left + 1 && (!mesmaLinha || s.right <= x.left + 1), direita: Math.abs(r.right - x.right) < 24, dentro: [f, s, x].every((b) => b.left >= r.left - 1 && b.right <= r.right + 1), rotulo: t.querySelector('.lt-fechar').getAttribute('aria-label'), dica: t.querySelector('.lt-fechar').dataset.dica };
           });
           assert.deepEqual(topo, { ordem: true, direita: true, dentro: true, rotulo: 'Fechar a linha do tempo', dica: 'Fechar a linha do tempo' }, `${nome}: o topo da linha do tempo (${JSON.stringify(topo)})`);
-          const faixa = await secao.locator('.lt-faixa .lt-pessoa').evaluateAll((bs) => bs.map((b) => [b.getAttribute('title'), b.classList.contains('automacao')]));
+          const faixa = await secao.locator('.lt-faixa .lt-pessoa').evaluateAll((bs) => bs.map((b) => [b.getAttribute('data-dica'), b.classList.contains('automacao')]));
           assert.deepEqual(faixa, [['Lia Moraes: 14', false], ['Dora Lima: 1', false], ['automação do Trello: 2', true]], `${nome}: a faixa de quem mexeu (${JSON.stringify(faixa)})`);
           // por etapa: Produzindo (aberta) e Entrada (fechada, com as bolinhas e a conta)
           const grupos = await secao.locator('.lt-grupo').evaluateAll((gs) => gs.map((g) => [g.dataset.grupo, g.querySelector('.lt-cab').getAttribute('aria-expanded'), g.querySelector('.lt-cab .lt-conta').textContent, !!g.querySelector('.lt-cab .bolinha-estado')]));

@@ -36,7 +36,7 @@ const foto = async (p, nome) => { if (CAPTURAS) await p.screenshot({ path: join(
       const botao = p.locator('.card-aberto .card-aberto-expandir');
       const x = p.locator('.card-aberto .card-aberto-fechar');
       assert.equal(await botao.count(), 1);
-      assert.equal(await botao.getAttribute('title'), 'Tela cheia');
+      assert.equal(await botao.getAttribute('data-dica'), 'Tela cheia');
       assert.equal(await botao.getAttribute('aria-label'), 'Tela cheia');
       assert.equal(await botao.getAttribute('aria-pressed'), 'false');
       const [bb, bx] = await Promise.all([botao.boundingBox(), x.boundingBox()]);
@@ -52,7 +52,7 @@ const foto = async (p, nome) => { if (CAPTURAS) await p.screenshot({ path: join(
       const cheio = await caixa(p, '.card-aberto');
       assert.ok(Math.abs(cheio.x) <= 1 && Math.abs(cheio.y) <= 1 && Math.abs(cheio.width - 1440) <= 1 && Math.abs(cheio.height - 900) <= 1, `tela cheia: ${JSON.stringify(cheio)}`);
       assert.equal(await p.locator('.card-aberto').evaluate((e) => getComputedStyle(e).borderRadius + '|' + getComputedStyle(e).boxShadow), '0px|none', 'sem raio nem sombra');
-      assert.equal(await botao.getAttribute('title'), 'Sair da tela cheia');
+      assert.equal(await botao.getAttribute('data-dica'), 'Sair da tela cheia');
       assert.equal(await botao.getAttribute('aria-label'), 'Sair da tela cheia');
       assert.equal(await botao.getAttribute('aria-pressed'), 'true');
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'a página não rola para o lado');

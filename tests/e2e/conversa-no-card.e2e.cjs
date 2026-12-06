@@ -48,7 +48,7 @@ const CAPTURAS = process.env.CAPTURAS || '';
         assert.ok(Math.abs(centroCampo - centroBotao) <= 2, `${esquema}: centro do campo ${centroCampo} x do botão do pé do card ${centroBotao}`);
       }
       assert.ok(await enviar.isDisabled(), `${tela} ${esquema}: enviar desabilitado com o campo vazio`);
-      assert.equal(await enviar.getAttribute('title'), 'Comentar');
+      assert.equal(await enviar.getAttribute('data-dica'), 'Comentar');
       const [bc, be] = await Promise.all([campo.boundingBox(), enviar.boundingBox()]);
       assert.ok(be.x >= bc.x + bc.width - 1, `${tela} ${esquema}: o enviar à direita do campo`);
       await campo.fill('Oi');

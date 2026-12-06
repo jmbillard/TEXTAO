@@ -1180,7 +1180,7 @@ async function pessoas(navegador, url, app, tema) {
   // as abas da página (#219): a AbaComRabisco com o ícone; a fechada mostra só o ícone, com o nome no title
   const abas = p.locator('.cfg-abas-da-pagina [role="tab"]');
   await abas.first().waitFor();
-  assert.deepEqual(await abas.evaluateAll((as) => as.map((a) => [a.getAttribute('aria-selected'), a.querySelector('.rot') ? 'nome' : a.getAttribute('title')])), [['true', 'nome'], ['false', 'Papéis'], ['false', 'Cadastros']]);
+  assert.deepEqual(await abas.evaluateAll((as) => as.map((a) => [a.getAttribute('aria-selected'), a.querySelector('.rot') ? 'nome' : a.getAttribute('data-dica')])), [['true', 'nome'], ['false', 'Papéis'], ['false', 'Cadastros']]);
 
   // no topo, só o "Precisa de você": quem espera o OK (com a bolinha), quem tem o OK sem função e as novidades
   await p.locator(PRECISA).waitFor();
@@ -1353,7 +1353,7 @@ async function pessoas(navegador, url, app, tema) {
 async function papeis(navegador, url, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '#/configuracao/pessoas' });
-  await p.locator('.cfg-abas-da-pagina [role="tab"][title="Papéis"]').click();
+  await p.locator('.cfg-abas-da-pagina [role="tab"][data-dica="Papéis"]').click();
   await p.locator(`${PAPEIS} .cfg-matriz`).waitFor();
   // a coluna de um papel na cabeça: as três células (#303: o nome, quantas pessoas e a base, com o apagar)
   const coluna = (id) => p.locator(`${PAPEIS} .cfg-matriz thead [data-papel="${id}"]`);
@@ -1367,7 +1367,7 @@ async function papeis(navegador, url, tema) {
   assert.equal(await p.locator(`${PAPEIS} .cfg-matriz tbody td svg`).count(), 0);
   // a herança à vista (#215): o Produtor da edição tem o "editar" do Editor, travado, com o "do Editor" à mão
   const editar = cel('editar', 'produtor-edicao');
-  assert.deepEqual([await editar.getAttribute('aria-checked'), await editar.getAttribute('aria-disabled'), await editar.getAttribute('title')], ['true', 'true', 'vem do Editor: muda lá, ou troque a base']);
+  assert.deepEqual([await editar.getAttribute('aria-checked'), await editar.getAttribute('aria-disabled'), await editar.getAttribute('data-dica')], ['true', 'true', 'vem do Editor: muda lá, ou troque a base']);
   assert.equal((await editar.locator('.cfg-do-papel').textContent()).trim(), 'do Editor');
   // a que é dele (as ilhas) liga e desliga na hora
   const ilhas = cel('ilhas', 'produtor-edicao');
@@ -1381,10 +1381,10 @@ async function papeis(navegador, url, tema) {
   // #431: o Coordenador e o Diretor de promo, no fim, com o Redator de base e o aprovar roteiro ligado (o próprio)
   for (const id of ['coordenador-de-promo', 'diretor-de-promo']) {
     assert.deepEqual([await cel('aprovar-roteiro', id).getAttribute('aria-checked'), await cel('aprovar-roteiro', id).getAttribute('aria-disabled')], ['true', null]);
-    assert.equal(await cel('escrever', id).getAttribute('title'), 'vem do Redator: muda lá, ou troque a base');
+    assert.equal(await cel('escrever', id).getAttribute('data-dica'), 'vem do Redator: muda lá, ou troque a base');
   }
   // #438: o Coordenador de design, tudo do Produtor do design (as dele vêm de lá) e nada a mais
-  assert.deepEqual([await cel('escala-arte', 'coordenador-de-design').getAttribute('aria-checked'), await cel('escala-arte', 'coordenador-de-design').getAttribute('title')], ['true', 'vem do Produtor do design: muda lá, ou troque a base']);
+  assert.deepEqual([await cel('escala-arte', 'coordenador-de-design').getAttribute('aria-checked'), await cel('escala-arte', 'coordenador-de-design').getAttribute('data-dica')], ['true', 'vem do Produtor do design: muda lá, ou troque a base']);
   assert.equal(await cel('pauta', 'coordenador-de-design').getAttribute('aria-checked'), 'false');
   if (CAPTURAS) {
     // a tabela rolada até o fim, para ver as colunas novas (a rolagem é da própria tabela)
@@ -1427,7 +1427,7 @@ async function papeis(navegador, url, tema) {
   await coluna(id).locator('.cfg-papel-base-botao').click();
   await balao(p).locator('button', { hasText: /^Designer/ }).first().click();
   await coluna(id).locator('.cfg-papel-base-botao', { hasText: 'tudo do Designer' }).waitFor();
-  assert.equal(await cel('producoes', id).getAttribute('title'), 'vem do Designer: muda lá, ou troque a base');
+  assert.equal(await cel('producoes', id).getAttribute('data-dica'), 'vem do Designer: muda lá, ou troque a base');
   await capturar(p, `63-papeis-novo-com-base-${nome}`);
   await coluna(id).locator('.cfg-papel-base-botao').click();
   await balao(p).locator('button', { hasText: 'sem base' }).click();
@@ -1530,7 +1530,7 @@ async function cabecaDosPapeis(navegador, { url, api }) {
     await lembrarOEstilo(api, estilo);
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: largura, height: 900 }, colorScheme: tema }, { hash: '#/configuracao/pessoas' });
     await p.locator(estilo === 'classico' ? 'html:not([data-estilo])' : `html[data-estilo="${estilo}"]`).waitFor({ state: 'attached' });
-    await p.locator('.cfg-abas-da-pagina [role="tab"][title="Papéis"]').click();
+    await p.locator('.cfg-abas-da-pagina [role="tab"][data-dica="Papéis"]').click();
     await p.locator(`${PAPEIS} .cfg-matriz`).waitFor();
     await p.evaluate(() => document.fonts.ready);
     const { fora, rolaDeLado } = await foraDaCabeca(p);
@@ -1558,11 +1558,11 @@ async function misturaDoRedator(navegador, s, tema) {
   const cel = (p, perm, papel) => p.locator(`${PAPEIS} tr[data-permissao="${perm}"] td[data-papel="${papel}"] .interruptor`);
   const coluna = (p, id) => p.locator(`${PAPEIS} .cfg-matriz thead [data-papel="${id}"]`);
   const { ctx, p, erros } = await abrir(navegador, s.url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '#/configuracao/pessoas' });
-  await p.locator('.cfg-abas-da-pagina [role="tab"][title="Papéis"]').click();
+  await p.locator('.cfg-abas-da-pagina [role="tab"][data-dica="Papéis"]').click();
   await p.locator(`${PAPEIS} .cfg-matriz`).waitFor();
   for (const [perm, papel] of [['editar', 'redator'], ['producoes', 'redator'], ['escrever', 'editor'], ['escrever', 'designer'], ['escrever', 'produtor-edicao']]) {
     assert.equal(await cel(p, perm, papel).getAttribute('aria-disabled'), 'true', `${papel}: ${perm} travado`);
-    assert.match(await cel(p, perm, papel).getAttribute('title'), /o Redator não se mistura com o Editor nem com o Designer/);
+    assert.match(await cel(p, perm, papel).getAttribute('data-dica'), /o Redator não se mistura com o Editor nem com o Designer/);
   }
   // o Editor e o Designer juntos, sim
   assert.equal(await cel(p, 'editar', 'designer').getAttribute('aria-disabled'), null, 'o Designer pode editar');
@@ -1582,7 +1582,7 @@ async function misturaDoRedator(navegador, s, tema) {
   const redator = s.db.prepare("SELECT permissoes FROM papeis WHERE id = 'redator'").get();
   s.db.prepare("UPDATE papeis SET permissoes = ? WHERE id = 'redator'").run(JSON.stringify([...JSON.parse(redator.permissoes), 'editar']));
   await p.reload();
-  await p.locator('.cfg-abas-da-pagina [role="tab"][title="Papéis"]').click();
+  await p.locator('.cfg-abas-da-pagina [role="tab"][data-dica="Papéis"]').click();
   await coluna(p, 'redator').locator('.cfg-papel-mistura', { hasText: 'junta Redator e Editor' }).waitFor();
   // nada mudou sozinho: o "editar" continua ligado, e desligar não é travado
   assert.deepEqual([await cel(p, 'editar', 'redator').getAttribute('aria-checked'), await cel(p, 'editar', 'redator').getAttribute('aria-disabled')], ['true', null]);
@@ -1590,7 +1590,7 @@ async function misturaDoRedator(navegador, s, tema) {
   await semRolagemDeLado(p, `mistura ${nome}, papéis`);
   await capturar(p, `66-mistura-papeis-${nome}`);
   // nas Pessoas: a Rita no "Precisa de você", e o balão do papel não oferece o Redator
-  await p.locator('.cfg-abas-da-pagina [role="tab"][title="Pessoas"]').click();
+  await p.locator('.cfg-abas-da-pagina [role="tab"][data-dica="Pessoas"]').click();
   const linha = p.locator(`${PESSOAS} .cfg-precisa-l.mistura[data-email="${rita}"]`);
   await linha.waitFor();
   assert.match(await linha.innerText(), /Redator junta Redator e Editor · escolha um papel só/);
@@ -1617,11 +1617,11 @@ async function misturaDoRedator(navegador, s, tema) {
   await capturar(p, `69-mistura-no-hoje-${nome}`);
   // desligar resolve: o conflito some das Pessoas e da cabeça
   await p.goto(`${s.url}#/configuracao/pessoas`);
-  await p.locator('.cfg-abas-da-pagina [role="tab"][title="Papéis"]').click();
+  await p.locator('.cfg-abas-da-pagina [role="tab"][data-dica="Papéis"]').click();
   await cel(p, 'editar', 'redator').click();
   await p.locator(`${PAPEIS} tr[data-permissao="editar"] td[data-papel="redator"] .interruptor[aria-checked="false"]`).waitFor();
   await p.locator(`${PAPEIS} .cfg-papel-mistura`).waitFor({ state: 'detached' });
-  await p.locator('.cfg-abas-da-pagina [role="tab"][title="Pessoas"]').click();
+  await p.locator('.cfg-abas-da-pagina [role="tab"][data-dica="Pessoas"]').click();
   await p.locator(`${PESSOAS} .cfg-tabela-pessoas`).waitFor();
   assert.equal(await p.locator(`${PESSOAS} .cfg-precisa-l.mistura`).count(), 0, 'resolvido, sai do Precisa de você');
   assert.deepEqual(erros, [], `mistura ${nome}: erros na página`);
@@ -1683,7 +1683,7 @@ async function pessoasNoCelular(navegador, url, app, tema) {
   await semRolagemDeLado(p, `pessoas no celular ${nome}`);
   await capturar(p, `72-pessoas-celular-${nome}`);
   // os papéis, um por vez: as abas com o rabisco escolhem qual
-  await p.locator('.cfg-abas-da-pagina [role="tab"][title="Papéis"]').tap();
+  await p.locator('.cfg-abas-da-pagina [role="tab"][data-dica="Papéis"]').tap();
   await p.locator(`${PAPEIS} .cfg-papel`).waitFor();
   await p.locator(`${PAPEIS} [role="tab"]`, { hasText: 'Produtor da edição' }).tap();
   await p.locator(`${PAPEIS} .cfg-papel[data-papel="produtor-edicao"]`).waitFor();
@@ -1950,7 +1950,7 @@ async function portainer(navegador, url, app, teable, tema) {
   const ficam = await doGrupo(p, 'fica');
   // #385: o token de escrita da API da escala da arte é um segredo
   for (const v of ['TRELLO_KEY', 'TRELLO_TOKEN', 'TEABLE_TOKEN', 'CADASTRO_ADMINS', 'ESCALA_DA_ARTE_API_TOKEN']) assert.ok(ficam.includes(v), `fica ${v}`);
-  assert.equal(await p.locator(`${PORT} [data-grupo="fica"] code`, { hasText: 'ESCALA_DA_ARTE_API_TOKEN' }).getAttribute('title'), 'segredo');
+  assert.equal(await p.locator(`${PORT} [data-grupo="fica"] code`, { hasText: 'ESCALA_DA_ARTE_API_TOKEN' }).getAttribute('data-dica'), 'segredo');
   assert.deepEqual(await textos(p.locator(`${PORT} .cfg-port-linha`)), [
     'O valor já está salvo na tela, ou o PROMeiro não lê mais.',
     'Sem valor salvo na tela: a do Portainer continua valendo.',
@@ -2525,13 +2525,13 @@ async function atracoes(navegador, url, tema) {
     await nova.press('Enter');
     await subs.locator('[data-caminho="subpasta"][data-rotulo="SERVIÇO"]').waitFor();
     // #254: a listinha: o nome, e o caminho inteiro (a base + a subpasta, com o token) só no title
-    assert.equal((await subs.locator('[data-rotulo="SERVIÇO"] .cdc-subpasta-nome').getAttribute('title')).replace(/\s/g, ''), `\\\\arte\\OUTPUT\\ADONADOSITIO\\${hoje.getFullYear()}\\SERVIÇO`, 'a base + a subpasta, com o token');
+    assert.equal((await subs.locator('[data-rotulo="SERVIÇO"] .cdc-subpasta-nome').getAttribute('data-dica')).replace(/\s/g, ''), `\\\\arte\\OUTPUT\\ADONADOSITIO\\${hoje.getFullYear()}\\SERVIÇO`, 'a base + a subpasta, com o token');
     assert.equal(await subs.locator('.cdc-texto, .cda-caminho, .cdc-ajustado, .cda-so').count(), 0, 'sem cartão, sem o caminho à vista e sem etiqueta');
     await nova.fill('\\\\arte\\SOCIAL\\REDES');
     await nova.press('Enter');
     await subs.locator('[data-caminho="subpasta"][data-rotulo="REDES"]').waitFor();
     assert.equal((await subs.locator('[data-rotulo="REDES"] .cdc-subpasta-nome').textContent()).trim(), 'REDES · solta');
-    assert.equal(await subs.locator('[data-rotulo="REDES"] .cdc-subpasta-nome').getAttribute('title'), '\\\\arte\\SOCIAL\\REDES');
+    assert.equal(await subs.locator('[data-rotulo="REDES"] .cdc-subpasta-nome').getAttribute('data-dica'), '\\\\arte\\SOCIAL\\REDES');
     assert.equal(await subs.locator('[data-caminho="subpasta"] .copiar-caminho-icone').count(), 2, 'cada uma com o seu copiar');
     assert.deepEqual(await rolagemNosCantos(p), [], 'a ficha: a barra fora dos cantos');
     await capturar(p, `96f-subpastas-da-saida-${nome}`);
@@ -2781,16 +2781,16 @@ async function escalaDaArte(navegador, url, tema) {
   await p.locator('.cfg-escolher button', { hasText: 'Noite' }).click();
   await caixinha(p).filter({ hasText: 'Noite, seg a sex' }).waitFor();
   await ana.locator('.c-turno button', { hasText: 'Noite' }).waitFor();
-  assert.deepEqual(await ana.locator('.cfg-dia-do-padrao[aria-pressed="true"]').evaluateAll((l) => l.map((b) => b.title)), ['seg', 'ter', 'qua', 'qui', 'sex']);
+  assert.deepEqual(await ana.locator('.cfg-dia-do-padrao[aria-pressed="true"]').evaluateAll((l) => l.map((b) => b.dataset.dica)), ['seg', 'ter', 'qua', 'qui', 'sex']);
   // a função das diárias: a Noite começa às 16h da segunda e termina 0h30 da terça
   assert.deepEqual(await noDia(segunda), { trabalhou: true, motivo: 'padrao', turno: { id: 'noite', nome: 'Noite' }, inicio: `${segunda}T16:00`, fim: `${maisDias(segunda, 1)}T00:30`, minutos: 510, excecao: null });
   // um dia a mais, e o desfazer da caixinha
   await ana.getByRole('button', { name: 'sáb', exact: true }).click();
   await caixinha(p).filter({ hasText: 'seg a sáb' }).waitFor();
-  await ana.locator('.cfg-dia-do-padrao[title="sáb"][aria-pressed="true"]').waitFor();
+  await ana.locator('.cfg-dia-do-padrao[data-dica="sáb"][aria-pressed="true"]').waitFor();
   await capturar(p, `99a-escala-da-arte-padrao-${nome}`);
   await caixinha(p).getByRole('button', { name: 'Desfazer' }).click();
-  await ana.locator('.cfg-dia-do-padrao[title="sáb"][aria-pressed="false"]').waitFor();
+  await ana.locator('.cfg-dia-do-padrao[data-dica="sáb"][aria-pressed="false"]').waitFor();
   assert.equal((await noDia(maisDias(segunda, 5))).motivo, 'fora-do-padrao');
 
   // a semana: a Ana na Noite de segunda a sexta; a folga na terça, pelo balão da célula
@@ -2968,7 +2968,7 @@ async function semPonto(navegador, url, tema) {
   // 1. o editor de Papéis: a marca "Bate ponto" embaixo das permissões, ligada em todos; o administrador desliga a do Estagiário
   {
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1600, height: 1000 }, colorScheme: tema }, { hash: '#/configuracao/pessoas' });
-    await p.locator('.cfg-abas-da-pagina [role="tab"][title="Papéis"]').click();
+    await p.locator('.cfg-abas-da-pagina [role="tab"][data-dica="Papéis"]').click();
     const linha = p.locator(`${PAPEIS} tr[data-permissao="bate-ponto"]`);
     await linha.waitFor();
     assert.equal((await linha.locator('th b').textContent()).trim(), 'Bate ponto');
@@ -3001,7 +3001,7 @@ async function semPonto(navegador, url, tema) {
   assert.equal(await est.locator('.c-turno button').count(), 0, 'sem o balão do turno');
   for (const dia of ['seg', 'ter', 'qua']) {
     await est.getByRole('button', { name: dia, exact: true }).click();
-    await est.locator(`.cfg-dia-do-padrao[title="${dia}"][aria-pressed="true"]`).waitFor();
+    await est.locator(`.cfg-dia-do-padrao[data-dica="${dia}"][aria-pressed="true"]`).waitFor();
   }
   await caixinha(p).filter({ hasText: 'seg a qua' }).waitFor();
   assert.deepEqual(await noDia(segunda), { trabalhou: true, motivo: 'padrao', turno: null, inicio: null, fim: null, minutos: 0, excecao: null });
@@ -3063,7 +3063,7 @@ async function fazPlantao(navegador, url, tema) {
   // 1. o editor de Papéis: "Faz plantão" ao lado de "Bate ponto", ligada em todos; o administrador desliga a do Estagiário
   {
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1600, height: 1000 }, colorScheme: tema }, { hash: '#/configuracao/pessoas' });
-    await p.locator('.cfg-abas-da-pagina [role="tab"][title="Papéis"]').click();
+    await p.locator('.cfg-abas-da-pagina [role="tab"][data-dica="Papéis"]').click();
     const linha = p.locator(`${PAPEIS} tr[data-permissao="faz-plantao"]`);
     await linha.waitFor();
     assert.deepEqual(await p.locator(`${PAPEIS} tr[data-permissao="bate-ponto"], ${PAPEIS} tr[data-permissao="faz-plantao"]`).evaluateAll((ts) => ts.map((t) => t.dataset.permissao)), ['bate-ponto', 'faz-plantao']);

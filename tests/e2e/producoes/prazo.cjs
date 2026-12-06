@@ -212,7 +212,7 @@ async function oPrazoSugerido(navegador, url, chamadasAoTrello, db) {
         assert.equal(await painel.locator('.cu').getAttribute('data-funcao'), funcao, `${nome}: a visão de quem olha`);
         const sugerido = painel.locator('.cu-linha button.prod-prazo.sugerido');
         await sugerido.waitFor();
-        assert.equal(await sugerido.getAttribute('title'), 'Sugerido pela exibição');
+        assert.equal(await sugerido.getAttribute('data-dica'), 'Sugerido pela exibição');
         assert.match((await sugerido.textContent()).replace(/\s+/g, ' ').trim(), /^prazo (hoje|amanhã|[a-zá]{3} \d{1,2}\/\d{1,2}) · 18h$/, `${nome}: a sugestão no lugar do "definir o prazo"`);
         assert.equal(await painel.getByRole('button', { name: 'definir o prazo' }).count(), 0, `${nome}: sem o "definir o prazo"`);
         assert.equal(await sugerido.evaluate((b) => getComputedStyle(b).borderTopStyle), 'dashed', `${nome}: a sugestão tracejada`);

@@ -81,7 +81,7 @@ const lerSeletor = (grupo) =>
     return {
       peca: g.classList.contains('seletor-com-icones'),
       escolhida: escolhida?.getAttribute('aria-label') ?? null,
-      rotulos: botoes.map((b) => [b.getAttribute('aria-label'), b.getAttribute('title')]),
+      rotulos: botoes.map((b) => [b.getAttribute('aria-label'), b.getAttribute('data-dica')]),
       icones: botoes.map((b) => Boolean(b.querySelector('svg'))),
       nomesAVista: botoes.filter((b) => b.getAttribute('aria-checked') === 'false').filter((b) => {
         const n = b.querySelector('.seletor-com-icones-nome');

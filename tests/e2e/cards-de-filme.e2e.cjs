@@ -189,7 +189,7 @@ async function osCaminhosDoFilme(navegador, s) {
           const atracao = (await painel.locator(':is(.cu-ficha, .cu-cab-atracao) .pa-valor').first().innerText()).trim();
           confere(atracao === daAtracao, `${nome}: a atração da sessão (${atracao})`);
           // o copiar leva o caminho inteiro
-          const copiar = secao.locator('[data-caminho="saida"] button[aria-label^="Copiar"], [data-caminho="saida"] button[title^="Copiar"]').first();
+          const copiar = secao.locator('[data-caminho="saida"] button[aria-label^="Copiar"], [data-caminho="saida"] button[data-dica^="Copiar"]').first();
           if (!ANTES && !celular && (await copiar.count())) {
             await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
             await copiar.click();
@@ -228,7 +228,7 @@ async function osCaminhosDoFilme(navegador, s) {
     const copiar = p.getByRole('button', { name: 'Copiar a saída da arte' });
     await p.locator('.prod-claquete, .hoje-card, [data-bloco]').first().waitFor().catch(() => {});
     await p.waitForTimeout(800);
-    const copiados = await copiar.evaluateAll((es) => es.map((e) => e.getAttribute('title') ?? ''));
+    const copiados = await copiar.evaluateAll((es) => es.map((e) => e.getAttribute('data-dica') ?? ''));
     confere(copiados.some((t) => t.endsWith(PASTAS_DO_ESPACIAL.saida)), `hoje-${tela}: o copiar da saída do filme no card da sessão (${copiados})`);
     // #390: o card da Sessão da Tarde copia a saída dela, não a do filme
     confere(copiados.some((t) => t.includes(PASTAS_DA_TARDE.saida)), `hoje-${tela}: o copiar da saída da Sessão da Tarde (${copiados})`);
@@ -319,7 +319,7 @@ async function principal() {
       await p.locator('.prod-bloco[data-praca="FILMES"]').waitFor();
       if (await filmes.count()) await filmes.click();
       await coluna(p, 'FILMES', 'produzindo').locator('.prod-claquete', { hasText: 'DOUTOR MAGO' }).waitFor();
-      assert.ok(await cardDe(p, 'DOUTOR MAGO').locator('.cu-bolinha[title="Lia Moraes (você)"]').count(), 'a bolinha da Lia no card');
+      assert.ok(await cardDe(p, 'DOUTOR MAGO').locator('.cu-bolinha[data-dica="Lia Moraes (você)"]').count(), 'a bolinha da Lia no card');
       await capturar(p, '02-cards-de-filme-pegou');
       assert.deepEqual(erros, []);
       await ctx.close();

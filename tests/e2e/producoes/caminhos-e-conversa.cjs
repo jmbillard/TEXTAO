@@ -52,7 +52,7 @@ async function osCaminhosEditaveis(navegador, url, db) {
     assert.equal((await saida.locator('.cdc-texto').getAttribute('aria-label')).replace(/\s/g, ''), saidaDaAtracao.replace(/\s/g, ''));
     // #254: o lápis e o copiar são só ícones, fixos na quina de cima à direita, na linha do rótulo; não se expandem
     const acoes = saida.locator('.cdc-cabeca .cdc-acoes');
-    const nomes = await acoes.locator('button').evaluateAll((l) => l.map((b) => [b.getAttribute('aria-label'), b.getAttribute('title')]));
+    const nomes = await acoes.locator('button').evaluateAll((l) => l.map((b) => [b.getAttribute('aria-label'), b.getAttribute('data-dica')]));
     assert.equal(nomes.length, 2);
     assert.match(nomes[0][0], /^Editar o caminho: Saída da arte/);
     assert.match(nomes[1][0], /^Copiar o caminho da saída da arte/);
@@ -118,7 +118,7 @@ async function osCaminhosEditaveis(navegador, url, db) {
     // as duas subpastas pelo campo só: /nome e Enter
     const nova = secao.getByRole('combobox', { name: 'A subpasta nova' });
     const subs = secao.locator('[data-caminho="subpasta"]');
-    const caminhoDe = async (l) => (await l.locator('.cdc-subpasta-nome').getAttribute('title')).replace(/\s/g, '');
+    const caminhoDe = async (l) => (await l.locator('.cdc-subpasta-nome').getAttribute('data-dica')).replace(/\s/g, '');
     // #349: nenhum campo de subpasta vazio pronto (nem o título da lista vazia); #408: o "+" logo depois do rótulo "Saída
     // da arte", dentro do campo, abre o campo, já com o foco; o Esc fecha só o campo, sem fechar o card
     assert.equal(await nova.count(), 0, 'nenhum campo de subpasta vazio');
@@ -206,7 +206,7 @@ async function osCaminhosEditaveis(navegador, url, db) {
     });
     const linha = await umaLinha(saida);
     assert.deepEqual(linha, { linhas: 1, comeca: true, ultima: 'FESTA NA PRACA' }, `uma linha, com o "…" e a última parte (${JSON.stringify(linha)})`);
-    assert.ok((await saida.locator('.cdc-texto').getAttribute('title')).includes('cdesign_promocional_longo'), 'o caminho inteiro no title');
+    assert.ok((await saida.locator('.cdc-texto').getAttribute('data-dica')).includes('cdesign_promocional_longo'), 'o caminho inteiro no title');
     // no lápis, o caminho inteiro
     await saida.locator('.cdc-editar').click();
     assert.ok((await campo.inputValue()).includes('cdesign_promocional_longo_sem_separador'), 'o lápis mostra o caminho inteiro');
@@ -254,7 +254,7 @@ async function osCaminhosEditaveis(navegador, url, db) {
     });
     await p.evaluate(() => (window.__pararDeMarcar = true));
     assert.deepEqual(vagaSemSalto(noTempo), [], '#261, o item novo da linha do tempo');
-    await p.waitForFunction(() => document.querySelector('[data-caminho="subpasta"] .cdc-subpasta-nome')?.title?.replace(/\s/g, '').includes('OUTPUT'));
+    await p.waitForFunction(() => document.querySelector('[data-caminho="subpasta"] .cdc-subpasta-nome')?.dataset.dica?.replace(/\s/g, '').includes('OUTPUT'));
     assert.equal(await caminhoDe(subs.nth(0)), `${saidaDaAtracao}\\SERVIÇO`.replace(/\s/g, ''));
     // a linha do tempo conta
     await abrirOTempo(painel);

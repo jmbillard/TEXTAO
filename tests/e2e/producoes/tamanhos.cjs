@@ -349,7 +349,7 @@ async function asColunasDo412(navegador, url, db, api) {
       assert.deepEqual(await compactasNaTela(p), ['entregue'], `${tema}: na primeira vez, só a Entregue compacta`);
       // o botão no canto direito do topo de cada coluna: só o ícone, com o nome no title e no aria-label (#440: o
       // tamanho de agora e o próximo)
-      const botoes = await p.locator('.prod-bloco[data-praca="G5"] .prod-tamanho').evaluateAll((bs) => bs.map((b) => ({ nome: b.getAttribute('aria-label'), title: b.title, texto: b.textContent.trim(), aDireita: b.getBoundingClientRect().right >= b.closest('h3').getBoundingClientRect().right - 12 })));
+      const botoes = await p.locator('.prod-bloco[data-praca="G5"] .prod-tamanho').evaluateAll((bs) => bs.map((b) => ({ nome: b.getAttribute('aria-label'), title: b.dataset.dica, texto: b.textContent.trim(), aDireita: b.getBoundingClientRect().right >= b.closest('h3').getBoundingClientRect().right - 12 })));
       assert.deepEqual(botoes.map((b) => b.nome), ['Cards da Entrada: médio. Passar para completo', 'Cards da Produzindo: completo. Passar para compacto', 'Cards da Entregue: compacto. Passar para médio'], `${tema}: o botão em cada coluna (${JSON.stringify(botoes)})`);
       assert.ok(botoes.every((b) => b.title === b.nome && !b.texto && b.aDireita), `${tema}: só o ícone, no canto direito, com o nome no title (${JSON.stringify(botoes)})`);
       // a compacta é mais estreita que a grande
@@ -357,7 +357,7 @@ async function asColunasDo412(navegador, url, db, api) {
       assert.ok(l.entregue >= 169 && l.entregue < l.entrada - 20, `${tema}: a Entregue compacta mais estreita, sem passar do mínimo dela (${JSON.stringify(l)})`);
       // o título no Entregue numa linha, cortado no fim, com o inteiro no title
       const longa = cardDe(p, 'PRAIA LONGA');
-      const titulo = await longa.locator('.prod-claquete').evaluate((e) => ({ linhas: Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)), corta: e.scrollWidth > e.clientWidth, fim: getComputedStyle(e).textOverflow, title: e.title }));
+      const titulo = await longa.locator('.prod-claquete').evaluate((e) => ({ linhas: Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)), corta: e.scrollWidth > e.clientWidth, fim: getComputedStyle(e).textOverflow, title: e.dataset.dica }));
       assert.ok(titulo.linhas === 1 && titulo.corta && titulo.fim === 'ellipsis' && titulo.title.startsWith('PRAIA LONGA'), `${tema}: o título no Entregue numa linha, com reticências (${JSON.stringify(titulo)})`);
       await foto(p, `computador-${tema === 'light' ? 'claro' : 'escuro'}-depois`);
       if (tema === 'dark') {

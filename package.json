@@ -62,6 +62,7 @@
     "e2e:menus-sem-sombra": "node tests/e2e/menus-sem-sombra.e2e.cjs",
     "e2e:sugestoes-risco": "node tests/e2e/sugestoes-risco.e2e.cjs",
     "e2e:sem-sublinhado": "node tests/e2e/sem-sublinhado.e2e.cjs",
+    "e2e:dica": "node tests/e2e/dica.e2e.cjs",
     "e2e:raio-e-risco": "node tests/e2e/raio-e-risco.e2e.cjs",
     "e2e:roteiro-pela-pauta": "node tests/e2e/roteiro-pela-pauta.e2e.cjs",
     "e2e:correcoes": "node tests/e2e/correcoes.e2e.cjs",

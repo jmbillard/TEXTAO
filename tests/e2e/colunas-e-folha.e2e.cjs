@@ -229,7 +229,7 @@ async function principal() {
             id: b.dataset.ver,
             marcada: b.getAttribute('aria-checked') === 'true',
             nome: b.getAttribute('aria-label'),
-            dica: !!b.getAttribute('title'),
+            dica: !!b.getAttribute('data-dica'),
             nomeAVista: (() => {
               const n = b.querySelector('.seletor-com-icones-nome');
               return !!n && n.getBoundingClientRect().width > 0;

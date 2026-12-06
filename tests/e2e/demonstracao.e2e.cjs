@@ -563,7 +563,7 @@ function nomesReais() {
 /** #437: sem conector, nada fala dele: também o n8n, o GitHub (e o Portainer, onde as variáveis deles moram) e o Teams. */
 const CONECTORES = 'trello|teable|n8n|portainer|github|teams';
 
-/** O que a página mostra e cita o que não pode: o texto à vista e os title, aria-label e placeholder. */
+/** O que a página mostra e cita o que não pode: o texto à vista e as dicas (o data-dica, #502), aria-label e placeholder. */
 const citacoes = (p, { semCaixa, comCaixa }) =>
   p.evaluate(
     ([a, b]) => {
@@ -571,8 +571,8 @@ const citacoes = (p, { semCaixa, comCaixa }) =>
       const cita = (t) => res.some((re) => re.test(t));
       const achados = [];
       for (const linha of document.body.innerText.split('\n')) if (cita(linha)) achados.push(`texto: ${linha.trim().slice(0, 140)}`);
-      for (const e of document.querySelectorAll('[title],[aria-label],[placeholder]'))
-        for (const atributo of ['title', 'aria-label', 'placeholder']) {
+      for (const e of document.querySelectorAll('[data-dica],[aria-label],[placeholder]'))
+        for (const atributo of ['data-dica', 'aria-label', 'placeholder']) {
           const v = e.getAttribute(atributo);
           if (v && cita(v)) achados.push(`${atributo}: ${v.slice(0, 140)}`);
         }

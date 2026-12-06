@@ -61,7 +61,7 @@ const ABA = '.cfg-cadastros-aba';
 const semRolagemDeLado = (p) => p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
 async function abrirCadastros(p) {
-  await p.locator('.cfg-abas-da-pagina [role="tab"][title="Cadastros"]').click();
+  await p.locator('.cfg-abas-da-pagina [role="tab"][data-dica="Cadastros"]').click();
   await p.locator(`${ABA} .cfg-tp-linha b`, { hasText: 'Téo Reis' }).waitFor();
 }
 

@@ -218,11 +218,11 @@ async function arrastarEDesfazer(navegador, url, chamadasAoTrello, trelloFalso) 
   assert.ok(await novela().evaluate((c) => c.classList.contains('seu')), 'o card que a Lia pegou é o dela');
   assert.equal(await p.locator('.prod-card .voce-a-mao').count(), 0, 'o card não leva o "você"');
   // #402: com três designers, só as bolinhas (sem os nomes); a dela diz "você" na dica
-  assert.ok((await novela().locator('.prod-bolinhas .cu-bolinha').evaluateAll((bs) => bs.map((b) => b.title))).includes('Lia Moraes (você)'), 'a bolinha da Lia diz "você"');
+  assert.ok((await novela().locator('.prod-bolinhas .cu-bolinha').evaluateAll((bs) => bs.map((b) => b.dataset.dica))).includes('Lia Moraes (você)'), 'a bolinha da Lia diz "você"');
   assert.equal(await p.locator('.prod-card:not(.seu) .prod-nome-seu').count(), 0, 'o card dos outros sem a cor');
   const fundos = await novela().evaluate((c) => [getComputedStyle(c).backgroundColor, getComputedStyle(c.closest('.prod-coluna').querySelector('.prod-card:not(.seu)') ?? document.body).backgroundColor]);
   assert.notEqual(fundos[0], fundos[1], 'o seu card tem o fundo tingido');
-  assert.equal(await p.locator('.prod-card.seu').count(), await p.locator('.prod-card', { has: p.locator('.cu-bolinha[title="Lia Moraes (você)"]') }).count(), 'só os cards da Lia');
+  assert.equal(await p.locator('.prod-card.seu').count(), await p.locator('.prod-card', { has: p.locator('.cu-bolinha[data-dica="Lia Moraes (você)"]') }).count(), 'só os cards da Lia');
   await capturar(p, '11-producoes-desfazer');
   // "Desfazer": o card volta para a Entrada, e no Trello a Lia sai do card
   await caixinha.getByRole('button', { name: 'Desfazer' }).click();

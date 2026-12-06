@@ -44,7 +44,7 @@ async function asProducoesDo350(navegador, url, db, api) {
         const colunas = b.querySelector('.prod-colunas').getBoundingClientRect();
         const sigla = b.querySelector('.prod-sigla');
         const linha = parseFloat(getComputedStyle(sigla).lineHeight) || parseFloat(getComputedStyle(sigla).fontSize);
-        return { bloco: b.dataset.praca, umaLinha: sigla.getBoundingClientRect().height <= linha * 1.5, porCima: h.bottom > colunas.top + 1, dentro: h.right <= topo.right + 0.5, title: b.querySelector('.prod-bloco-topo h2').title };
+        return { bloco: b.dataset.praca, umaLinha: sigla.getBoundingClientRect().height <= linha * 1.5, porCima: h.bottom > colunas.top + 1, dentro: h.right <= topo.right + 0.5, title: b.querySelector('.prod-bloco-topo h2').dataset.dica };
       }),
     );
   const TELAS = [
@@ -304,7 +304,7 @@ async function aC3(navegador, url, db, api, chamadasAoTrello) {
       assert.equal(await cardDe(p, 'Cozinha Nova').locator('.prod-pegar').count(), 0, 'no Entregue, sem o "+"');
       assert.equal(await novela.locator('.prod-pegar').count(), 1, 'em Produzindo, o "+"');
       // as praças recolhidas, do mesmo tamanho, com a sigla em reticências e o nome no title
-      const pilha = await p.locator('.prod-pilha > .prod-bloco').evaluateAll((bs) => bs.map((b) => ({ altura: Math.round(b.getBoundingClientRect().height), corte: getComputedStyle(b.querySelector('.prod-sigla')).textOverflow, title: b.querySelector('h2').title })));
+      const pilha = await p.locator('.prod-pilha > .prod-bloco').evaluateAll((bs) => bs.map((b) => ({ altura: Math.round(b.getBoundingClientRect().height), corte: getComputedStyle(b.querySelector('.prod-sigla')).textOverflow, title: b.querySelector('h2').dataset.dica })));
       assert.ok(pilha.length >= 2 && new Set(pilha.map((x) => x.altura)).size === 1 && pilha.every((x) => x.corte === 'ellipsis' && x.title), `as recolhidas do mesmo tamanho, a sigla com reticências e o nome no title (${JSON.stringify(pilha)})`);
       await arrumado(p, `computador ${tema}`);
       await novela.locator('.prod-claquete').hover();

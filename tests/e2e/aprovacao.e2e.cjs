@@ -146,7 +146,7 @@ async function principal() {
     assert.equal(await valorDoBalao(praca(bia.p)), 'praça?', 'a folha nasce sem a praça');
     await bia.p.waitForSelector('.escrita-mandar:not([disabled])');
     assert.equal(await bia.p.locator('.escrita-mandar').getAttribute('data-falta'), 'praca');
-    assert.match(await bia.p.locator('.escrita-mandar').getAttribute('title'), /Falta a praça/);
+    assert.match(await bia.p.locator('.escrita-mandar').getAttribute('data-dica'), /Falta a praça/);
     await bia.p.click('.escrita-mandar');
     await avisoDaTela(bia.p, /Falta a praça: escolha a praça do roteiro antes de mandar para aprovar\./);
     assert.equal(await faixa(bia.p).count(), 0, 'sem a praça, não foi para aprovação');
@@ -167,7 +167,7 @@ async function principal() {
     // sem o título, também não vai
     await marina.p.fill('.folha-escrita-titulo', '');
     await bia.p.waitForFunction(() => document.querySelector('.folha-escrita-titulo')?.value === '', null, { timeout: 10000 });
-    await bia.p.waitForFunction(() => /Falta o título/.test(document.querySelector('.escrita-mandar')?.getAttribute('title') ?? ''));
+    await bia.p.waitForFunction(() => /Falta o título/.test(document.querySelector('.escrita-mandar')?.getAttribute('data-dica') ?? ''));
     await salvou(bia.p);
     await bia.p.click('.escrita-mandar');
     await avisoDaTela(bia.p, /Falta o título: dê um título ao roteiro antes de mandar para aprovar\./);

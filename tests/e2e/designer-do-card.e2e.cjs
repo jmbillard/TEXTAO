@@ -200,7 +200,7 @@ async function entregue(navegador, s, { tema, celular }) {
   const rotulo = painel.locator('#cu-rotulo-artes');
   await capturar(p, `04-entregue-designer-${nome}`, painel.locator('.cu-secao[data-secao="artes"]'));
   if (!SO_CAPTURAS) {
-    assert.match((await rotulo.getAttribute('title')) ?? '', /^\d+ no texto · /, `${onde}: o title no rótulo`);
+    assert.match((await rotulo.getAttribute('data-dica')) ?? '', /^\d+ no texto · /, `${onde}: o title no rótulo`);
     assert.equal(await painel.locator('.cu-secao[data-secao="artes"] .cu-contas').count(), 0, `${onde}: sem o contador`);
   }
   assert.deepEqual(erros, [], `${onde}: sem erros na página`);

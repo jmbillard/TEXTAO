@@ -388,7 +388,7 @@ async function naRevisao(navegador, s, { tema, celular }) {
   // 2. o endereço inteiro: 8 no texto; o card já enviado segue com as 9 dele
   // #391: o "N no texto · M a produzir" só no title do contador
   assert.doesNotMatch(await artes.locator('.cabeca-extra').innerText(), /no texto/, `${onde}: o "N no texto" não fica à vista`);
-  assert.match(await artes.locator('.cabeca-extra .ar-conta').getAttribute('title'), /^8 no texto · 8 a produzir$/, `${onde}: o endereço numa arte só no texto`);
+  assert.match(await artes.locator('.cabeca-extra .ar-conta').getAttribute('data-dica'), /^8 no texto · 8 a produzir$/, `${onde}: o endereço numa arte só no texto`);
   assert.equal(await artes.locator('[data-parte="pedido"] li.pa-arte').count(), 9, `${onde}: o card não muda sozinho`);
 
   // 5. as pessoas na claquete e o andamento como a linha do tempo do card, com o estado no topo
