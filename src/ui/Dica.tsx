@@ -1,9 +1,9 @@
 /* A Dica (#502): o balão do PROMeiro no lugar do tooltip do navegador (o atributo `title`). Uma peça só, montada uma vez
    na raiz da página (main.tsx), que pega todos os `title` sem mexer em cada lugar:
    - a troca: um MutationObserver tira o `title` de todo elemento (o que já está na página e o que entra depois) e guarda
-     o texto em `data-dica`; o navegador não tem mais o que mostrar. O leitor de tela segue com o texto: no
-     `aria-label` quando o elemento não tem nome nem texto (o botão de ícone), no `aria-description` quando tem texto; o
-     `aria-label` que o app já pôs fica;
+     o texto em `data-dica`; o navegador não tem mais o que mostrar. O leitor de tela segue com o texto, como era com o
+     title: no `aria-label` quando o elemento não tem nome nem texto à vista (o botão de ícone, o texto que o CSS
+     esconde no celular), no `aria-description` quando tem texto; o `aria-label` que o app já pôs fica;
    - a escuta: um ouvinte só, em captura, no documento (o mouse, o foco, o dedo, o Esc, a rolagem), nada por botão;
    - o desenho: o balão preso à tela (`position: fixed`, num portal no body), por cima do card aberto e abaixo do tour.
    Parente do `BalaoAoPassar`: a mesma entrada (sobe 3 px em 0,14 s, na curva --suave) e o mesmo respeito ao movimento
@@ -36,23 +36,41 @@ function tirarADica(el: Element) {
   tirar(el, 'data-dica-aria');
 }
 
-/** Tira o `title` e guarda em `data-dica`; o texto vai para o leitor de tela no `aria-label` ou no `aria-description`. */
+/** O texto que o elemento mostra (o `innerText` respeita o que o CSS escondeu; fora do navegador, o `textContent`). */
+const textoAVista = (el: Element) => {
+  const h = el as HTMLElement;
+  return (typeof h.innerText === 'string' ? h.innerText : (el.textContent ?? '')).trim();
+};
+
+/**
+ * O texto da Dica para o leitor de tela, como o navegador fazia com o `title`: sem texto à vista, ele é o nome
+ * (`aria-label`); com texto, é a descrição (`aria-description`); só repetindo o texto, nada. O `aria-label` que o app
+ * já pôs fica. A escolha fica marcada em `data-dica-aria`, para acompanhar o title novo e a largura (o texto que o CSS
+ * esconde no celular).
+ */
+function porNoAria(el: Element, t: string) {
+  const antes = el.getAttribute('data-dica-aria');
+  if (!antes && (el.hasAttribute('aria-label') || el.hasAttribute('aria-labelledby'))) return;
+  const texto = textoAVista(el);
+  const nome = texto ? (repeteOTexto(t, texto, false) ? 'nenhum' : 'aria-description') : 'aria-label';
+  if (antes && antes !== nome) tirar(el, antes);
+  if (nome !== 'nenhum') el.setAttribute(nome, t);
+  if (antes !== nome) el.setAttribute('data-dica-aria', nome);
+}
+
+/** Tira o `title` e guarda em `data-dica`; o texto vai para o leitor de tela (`porNoAria`). */
 function trocarTitle(el: Element) {
   const t = el.getAttribute('title');
   if (t === null) return;
   tirar(el, 'title');
   if (!t.trim()) return tirarADica(el);
   el.setAttribute('data-dica', t);
-  // o aria que a troca pôs acompanha o title novo; o que o app já pôs (o aria-label do botão de ícone) fica como está
-  const aria = el.getAttribute('data-dica-aria');
-  if (aria) return el.setAttribute(aria, t);
-  if (el.hasAttribute('aria-label') || el.hasAttribute('aria-labelledby')) return;
-  const texto = (el.textContent ?? '').trim();
-  // o title que só repete o texto não diz nada de novo ao leitor de tela
-  if (texto && repeteOTexto(t, texto, false)) return;
-  const nome = texto ? 'aria-description' : 'aria-label';
-  el.setAttribute(nome, t);
-  el.setAttribute('data-dica-aria', nome);
+  porNoAria(el, t);
+}
+
+/** A largura mudou: o texto que o CSS esconde (ou mostra) muda o nome; refaz a escolha do aria de quem a Dica cuida. */
+export function reverOsNomes() {
+  document.querySelectorAll('[data-dica-aria]').forEach((el) => porNoAria(el, el.getAttribute('data-dica') ?? ''));
 }
 
 /**
@@ -355,7 +373,13 @@ export function Dica() {
     window.addEventListener('keydown', tecla, op);
     document.addEventListener('scroll', rolou, op);
     window.addEventListener('resize', fechar);
+    // o texto que o CSS esconde no celular muda o nome do botão para o leitor de tela
+    let rever: ReturnType<typeof setTimeout> | undefined;
+    const reverDepois = () => (clearTimeout(rever), (rever = setTimeout(reverOsNomes, 250)));
+    window.addEventListener('resize', reverDepois);
     return () => {
+      clearTimeout(rever);
+      window.removeEventListener('resize', reverDepois);
       desliga();
       clearTimeout(s.espera);
       clearTimeout(s.soltar);
