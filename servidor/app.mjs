@@ -2083,7 +2083,12 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     try {
       if (pedida.cardNovo) mudou = (await completarOCardNovo(pedida.cardNovo, cardId)) || mudou;
       if (pedida.anexados.size) mudou = (await filmeDoAnexo.ligar(p.id, [...pedida.anexados])) || mudou;
-      if (pedida.checklist) mudou = ((await checklistDoCard.sincronizar(p.id, { forcar: true, acoes: pedida.acoes })) ?? 0) > 0 || mudou;
+      if (pedida.checklist) {
+        const n = await checklistDoCard.sincronizar(p.id, { forcar: true, acoes: pedida.acoes });
+        // #499: o item novo do checklist não vira evento (nada no log dos avisos); aqui fica a prova de que o aviso chegou e foi lido
+        console.log(`[aviso do trello] checklist lido por ${pedida.acoes.length} aviso(s) de item: ${n === null ? 'não leu' : `${n} mudança(s) nas artes`}`);
+        mudou = (n ?? 0) > 0 || mudou;
+      }
       // #324: o anexo tirado (o pôster do filme sai) e o filme pela grade (o card novo, o nome mudado); o anexo manda
       if (pedida.tirados) mudou = (await filmeDoAnexo.anexoTirado(p.id, pedida.tirados)) || mudou;
       if (pedida.grade) mudou = (await filmeDoAnexo.pelaGrade(p.id)) || mudou;

@@ -109,6 +109,31 @@ describe('o checklist do card nas Produções (#255)', () => {
     ]);
   });
 
+  it('vários itens novos seguidos no Trello (#499), com o roteiro ligado: a leitura forçada do aviso traz todos para as artes do card', async () => {
+    const { checklist, id, estado, andar, artes, texto } = montado(
+      [
+        { id: 'i1', nome: 'ON SECADA', feito: false },
+        { id: 'i2', nome: 'MARINA ELALI', feito: false },
+      ],
+      ['ON SECADA', 'MARINA ELALI'],
+    );
+    texto(docCom(P(['ON SECADA', 'a1']), P(['MARINA ELALI', 'a2'])));
+    await checklist.sincronizar(id);
+    await checklist.sincronizar(id);
+    // alguém adiciona quatro itens direto no Trello, e o aviso de cada um pede a leitura do card (forçada)
+    estado.itens.push({ id: 'n1', nome: 'LETTERING', feito: false }, { id: 'n2', nome: 'TÍTULO', feito: false }, { id: 'n3', nome: 'CHAMADA', feito: true }, { id: 'n4', nome: 'ENCERRAMENTO', feito: false });
+    andar('2026-11-29T10:00:05.000Z');
+    expect(await checklist.sincronizar(id, { forcar: true, acoes: [] })).toBeGreaterThan(0);
+    expect(artes()).toEqual([
+      ['ON SECADA', false],
+      ['MARINA ELALI', false],
+      ['LETTERING', false],
+      ['TÍTULO', false],
+      ['CHAMADA', true],
+      ['ENCERRAMENTO', false],
+    ]);
+  });
+
   it('os dois lados mudaram a mesma arte: vale a ação mais recente, pela hora da ação no Trello', async () => {
     const { checklist, id, producoes, estado, andar, artes } = montado([
       { id: 'i1', nome: 'ON SECADA', feito: false },

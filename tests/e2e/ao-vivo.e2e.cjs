@@ -365,6 +365,19 @@ async function principal() {
     tempos.arteNoCard = await emAte(a.p, (s) => !!document.querySelector(`[role="dialog"] ${s}`), sel);
     tempos.arteNaRevisao = await emAte(b.p, marcada, sel);
     tempos.arteNoHoje = await emAte(c.p, marcada, sel);
+    // 2b (#499). Vários itens novos no checklist, adicionados direto no Trello um atrás do outro: o card aberto, sem
+    // recarregar, mostra todos na lista de artes
+    const novos = ['LETTERING', 'TÍTULO', 'CHAMADA'];
+    for (const [i, nome] of novos.entries()) itens.push({ id: `itemNovo${i}`, name: nome, state: 'incomplete' });
+    for (const [i, nome] of novos.entries())
+      await avisar(
+        acao('createCheckItem', {
+          card: doCard(ID, SHOW),
+          checklist: { id: 'listaAoVivo', name: 'ARTES PRODUZIDAS' },
+          checkItem: { id: `itemNovo${i}`, name: nome, state: 'incomplete' },
+        }),
+      );
+    for (const nome of novos) tempos[`arteNova${nome}`] = await emAte(a.p, (s) => !!document.querySelector(`[role="dialog"] ${s}`), `li.pa-arte[data-arte="${nome}"]`);
     // 3. a Fila: o roteiro mudado por fora das rotas da fila (a manutenção, o Padeiro) também chega
     const NOVO = `Show Fictício Renomeado ${dm(2)} SP`;
     s.db.prepare('UPDATE roteiros SET meta = ? WHERE id = ?').run(JSON.stringify({ ...meta, claquete: NOVO, titulo: NOVO }), ROTEIRO);

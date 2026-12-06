@@ -246,6 +246,31 @@ describe('o aviso em dia com as Produções (#322)', () => {
     expect((await doCard('cardChecklist'))!.artes).toEqual(['GC DO SHOW', 'LETTERING']);
   });
 
+  it('vários itens novos seguidos no checklist (#499): o card aberto lê todos de uma vez e as telas são avisadas', async () => {
+    const cards: Record<string, CardFalso> = { cardVarios: { checklists: [{ id: 'ck1', name: 'ARTES', checkItems: [{ id: 'i1', name: 'GC SHOW', state: 'incomplete' }] }] } };
+    const { avisar, doCard, chefe, base, app } = await comServidor({ cards });
+    await avisar(criado('cardVarios'));
+    const p0 = (await doCard('cardVarios'))!;
+    // o card está aberto: a leitura de sempre (a primeira, que fixa o visto)
+    const aberta = async () => ((await (await chefe(`/api/producoes/aberta?producao=${p0.id}`)).json()) as { artes: { nome: string }[]; artesDoCard: { nome: string }[] }).artesDoCard.map((a) => a.nome);
+    expect(await aberta()).toEqual(['GC SHOW']);
+    const ws = new WebSocket(base.replace('http', 'ws') + '/api/eventos?so=comentarios', { headers: { 'cf-access-authenticated-user-email': 'ana@empresa.com' } });
+    const recebidos: { tipo: string }[] = [];
+    ws.on('message', (m) => recebidos.push(JSON.parse(String(m))));
+    await new Promise((ok) => ws.on('open', ok));
+    // alguém adiciona vários itens no Trello, um atrás do outro (o Trello avisa cada um)
+    const itens = ['LETTERING', 'TÍTULO', 'CHAMADA', 'ENCERRAMENTO'];
+    for (const [i, nome] of itens.entries()) {
+      cards.cardVarios.checklists![0].checkItems.push({ id: `n${i}`, name: nome, state: 'incomplete' });
+      await avisar(aviso('createCheckItem', { card: doCardNoAviso('cardVarios'), checklist: { id: 'ck1', name: 'ARTES' }, checkItem: { id: `n${i}`, name: nome, state: 'incomplete' } }, `2026-11-26T13:0${i}:00.000Z`));
+    }
+    await app.avisosEmDia();
+    await new Promise((r) => setTimeout(r, 800));
+    expect(recebidos).toContainEqual({ tipo: 'producoes' });
+    expect(await aberta()).toEqual(['GC SHOW', ...itens]);
+    ws.close();
+  });
+
   it('marcar a arte no checklist, mudar o due, a lista, o nome e os campos chegam à Produção', async () => {
     const { avisar, doCard, chefe } = await comServidor();
     await avisar(criado('cardTudo'));
