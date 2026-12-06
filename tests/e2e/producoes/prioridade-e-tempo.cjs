@@ -339,6 +339,15 @@ async function aLinhaDoTempo(navegador, url, db) {
           // conta dele); a faixa: a Lia (14: também a praça e a complexidade, #403), a Dora (1) e a automação por último (2)
           assert.equal(await secao.locator('.cu-rotulo .lt-conta').count(), 0, `${nome}: sem o número solto no rótulo`);
           assert.equal(await secao.locator('.lt-agrupar [aria-checked="true"]').getAttribute('data-agrupar'), 'etapa', `${nome}: por etapa, o padrão`);
+          // #498: o topo: a faixa à esquerda, o Etapa · Data no meio e o × na ponta direita (ou, sem espaço, quebrado na
+          // linha de baixo, sem vazar); o × com o nome no title e no aria-label
+          const topo = await secao.locator('.lt-topo').evaluate((t) => {
+            const r = t.getBoundingClientRect();
+            const [f, s, x] = ['.lt-faixa', '.lt-extra', '.lt-fechar'].map((q) => t.querySelector(q).getBoundingClientRect());
+            const mesmaLinha = Math.abs(s.top - x.top) < 8;
+            return { ordem: f.right <= s.left + 1 && (!mesmaLinha || s.right <= x.left + 1), direita: Math.abs(r.right - x.right) < 24, dentro: [f, s, x].every((b) => b.left >= r.left - 1 && b.right <= r.right + 1), rotulo: t.querySelector('.lt-fechar').getAttribute('aria-label'), dica: t.querySelector('.lt-fechar').title };
+          });
+          assert.deepEqual(topo, { ordem: true, direita: true, dentro: true, rotulo: 'Fechar a linha do tempo', dica: 'Fechar a linha do tempo' }, `${nome}: o topo da linha do tempo (${JSON.stringify(topo)})`);
           const faixa = await secao.locator('.lt-faixa .lt-pessoa').evaluateAll((bs) => bs.map((b) => [b.getAttribute('title'), b.classList.contains('automacao')]));
           assert.deepEqual(faixa, [['Lia Moraes: 14', false], ['Dora Lima: 1', false], ['automação do Trello: 2', true]], `${nome}: a faixa de quem mexeu (${JSON.stringify(faixa)})`);
           // por etapa: Produzindo (aberta) e Entrada (fechada, com as bolinhas e a conta)
@@ -396,6 +405,11 @@ async function aLinhaDoTempo(navegador, url, db) {
           }
           // de volta ao padrão (a preferência é por pessoa: as próximas começam por etapa)
           await painel.locator('.lt-agrupar [data-agrupar="etapa"]').click();
+          // #498: o × recolhe a linha do tempo, como o rótulo, e o foco volta ao rótulo do pé
+          await painel.locator('.cu-tempo-caixa .lt-fechar').click();
+          await painel.locator('.cu-gaveta:not(.aberta)').waitFor({ state: 'attached' });
+          assert.equal(await painel.getByRole('button', { name: 'Linha do tempo' }).getAttribute('aria-expanded'), 'false', `${nome}: o × recolhe a linha do tempo`);
+          assert.equal(await p.evaluate(() => document.activeElement?.id), 'cu-rotulo-tempo', `${nome}: o foco volta ao rótulo`);
           await p.waitForLoadState('networkidle');
           await p.waitForTimeout(300);
           assert.deepEqual(erros, [], `${nome}: sem erros`);

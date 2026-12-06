@@ -84,9 +84,14 @@
    número ao lado de cada bolinha, no meio dela) e o Etapa · Data à direita; os grupos rolam por dentro, longe dos
    cantos */
 .lt.lt-na-caixa { flex: 1; min-height: 0; margin: 0; gap: 0; }
-.lt-topo { flex: none; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; padding: 10px 14px 6px 12px; }
+.lt-topo { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 10px 14px 6px 12px; }
 .lt-topo .lt-faixa { margin: 0; }
 .lt-topo .lt-extra { margin-left: auto; }
+/* #498: o topo da linha do tempo aberta: o que já fica à esquerda, o Etapa · Data no meio e o × na ponta direita (cada
+   um com margin-left: auto, o que deixa o seletor entre os dois); quebra a linha se faltar espaço */
+.lt-topo > .lt-fechar, .lt-topo-do-rotulo > .lt-fechar, .lt-topo-do-rotulo > .lt-extra { margin-left: auto; }
+.lt-fechar { flex: none; }
+.cu-rotulo > .lt-topo-do-rotulo { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
 .lt-topo .lt-pessoa { width: auto; height: 36px; display: inline-flex; align-items: center; gap: 3px; padding: 0 6px 0 4px; border-radius: 18px; }
 .lt-topo .lt-n { position: static; box-shadow: none; background: none; min-width: 0; padding: 0; }
 .lt-rola { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-gutter: stable; scrollbar-color: var(--regua-forte) transparent; padding: 2px 6px 12px 16px; margin: 0 4px 10px 0; }

@@ -210,6 +210,17 @@ export function LinhaDoTempoDoCard({ id, itens, aberta, alternar, pessoa, naCaix
       <SeletorComIcones className="lt-agrupar" rotulo="Agrupar a linha do tempo" dado="agrupar" opcoes={OPCOES} escolhida={por} escolher={escolher} />
     </span>
   );
+  /* #498 (o topo do protótipo do #459): à esquerda o que já ficava lá (o título; na caixa, a faixa de quem mexeu), no
+     meio o Etapa · Data e, na ponta direita, o × que recolhe a linha do tempo, como o clique no título */
+  const fechar = (
+    <button type="button" className="botao-icone pequeno lt-fechar" aria-label="Fechar a linha do tempo" title="Fechar a linha do tempo" onClick={() => {
+      alternar();
+      // o foco volta ao rótulo que abre (o do pé, na caixa; o título, na seção), como no Esc da caixa
+      document.getElementById(`cu-rotulo-${id}`)?.focus({ preventScroll: true });
+    }}>
+      <Icone nome="fechar" tam={15} traco={1.9} />
+    </button>
+  );
   const osGrupos = (
     <div className="lt-grupos">
       {grupos.map((g) => {
@@ -227,18 +238,22 @@ export function LinhaDoTempoDoCard({ id, itens, aberta, alternar, pessoa, naCaix
             <div className="lt-topo">
               <FaixaDeQuemMexeu itens={itens} filtro={filtroValido} filtrar={setFiltro} pessoa={pessoa} />
               {seletor}
+              {fechar}
             </div>
             <div className="lt-rola">{osGrupos}</div>
           </>
         ) : (
+          <>
+          <div className="lt-topo">{fechar}</div>
           <div className="lt-rola">
             <Vazio pequeno>nada ainda</Vazio>
           </div>
+          </>
         )}
       </div>
     );
   return (
-    <Secao id={id} titulo="Linha do tempo" resumo={resumo} aberta={aberta} alternar={alternar} extra={aberta && itens.length ? seletor : undefined}>
+    <Secao id={id} titulo="Linha do tempo" resumo={resumo} aberta={aberta} alternar={alternar} extra={aberta ? <span className="lt-topo-do-rotulo">{itens.length > 0 && seletor}{fechar}</span> : undefined}>
       {itens.length ? (
         <div className="lt" data-agrupar={por}>
           <FaixaDeQuemMexeu itens={itens} filtro={filtroValido} filtrar={setFiltro} pessoa={pessoa} />
