@@ -369,13 +369,26 @@ async function rodar(navegador, base, tela) {
         new PerformanceObserver((l) => window.__eventos.push(...l.getEntries().filter((e) => /pointer|click|mouse/.test(e.name)).map((e) => ({ nome: e.name, inicio: e.startTime, processa: e.processingStart, fim: e.processingEnd })))).observe({ type: 'event', durationThreshold: 16 });
       } catch {}
     });
-    const t0 = await p.evaluate(() => performance.now());
+    // o relógio começa quando o dedo desce (o pointerdown na página), não quando o Playwright começa a mexer
+    await p.evaluate(() => {
+      window.__toque = null;
+      addEventListener('pointerdown', (e) => window.__toque ?? (window.__toque = e.timeStamp), { capture: true, once: true });
+    });
+    const antes = await p.evaluate(() => performance.now());
+    if (process.env.PERFIL) await cdp.send('Profiler.enable'), await cdp.send('Profiler.setSamplingInterval', { interval: 200 }), await cdp.send('Profiler.start');
     await tela.depois.acao(p);
+    const t0 = await p.evaluate((antes) => window.__toque ?? antes, antes);
     await p.waitForFunction(() => window.__marcas?.abriu != null, null, { timeout: 60_000, polling: 50 });
     abriu = (await p.evaluate(() => window.__marcas.abriu)) - t0;
     if (tela.depois.inteiro) {
       await p.waitForFunction(() => window.__marcas?.inteiro != null, null, { timeout: 60_000, polling: 50 });
       inteiro = (await p.evaluate(() => window.__marcas.inteiro)) - t0;
+    }
+    if (process.env.PERFIL) {
+      // PERFIL=pasta: o perfil da CPU do toque até o card inteiro (abre no DevTools, aba Performance)
+      const { profile } = await cdp.send('Profiler.stop');
+      fs.mkdirSync(process.env.PERFIL, { recursive: true });
+      fs.writeFileSync(path.join(process.env.PERFIL, `card-${Date.now()}.cpuprofile`), JSON.stringify(profile));
     }
     await p.waitForTimeout(1500);
     detalhe = await p.evaluate((t0) => ({
@@ -414,14 +427,18 @@ async function medirTela(navegador, base, tela) {
   return { ...tela, fcp: m('fcp'), pronto: m('pronto'), prontoAntes: m('prontoAntes'), abriu: m('abriu'), inteiro: m('inteiro'), jsEnc: m('jsEnc'), jsDec: m('jsDec'), jsNoConteudo: m('jsNoConteudo'), nJs: m('nJs'), erros: rodadas.flatMap((r) => r.erros), rodadas };
 }
 
-/** #497: o toque de verdade, com o dedo um instante na tela (80 ms entre descer e subir), contado desde que desce. */
+/** #497: o toque de verdade, com o dedo (um toque na tela, sem mouse por cima antes) um instante na tela (80 ms entre
+    descer e subir); o relógio conta desde que o dedo desce. */
 async function tocar(p, alvo) {
   await alvo.scrollIntoViewIfNeeded();
   const c = await alvo.boundingBox();
-  await p.mouse.move(c.x + c.width / 2, c.y + c.height / 2);
-  await p.mouse.down();
+  const ponto = { x: Math.round(c.x + c.width / 2), y: Math.round(c.y + c.height / 2) };
+  const cdp = await p.context().newCDPSession(p);
+  await p.waitForTimeout(300);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [ponto] });
   await p.waitForTimeout(80);
-  await p.mouse.up();
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await cdp.detach();
 }
 
 /* ---------------------------------------------------------------- 3. o relatório */
@@ -486,7 +503,7 @@ const git = (c) => {
       email: LIA,
       hash: '#/designer/producoes',
       seletor: '.prod-card',
-      depois: { seletor: 'section.card-aberto', inteiro: 'section.card-aberto .pa-arte', acao: (p) => tocar(p, p.locator('.prod-card', { has: p.locator('.prod-claquete', { hasText: 'Festa na Praça' }) }).first().locator('.prod-claquete').first()) },
+      depois: { seletor: 'section.card-aberto', inteiro: 'section.card-aberto .pa-arte:not(.pa-lendo-linhas .pa-arte)', acao: (p) => tocar(p, p.locator('.prod-card', { has: p.locator('.prod-claquete', { hasText: 'Festa na Praça' }) }).first().locator('.prod-claquete').first()) },
       seletorTexto: '`section.card-aberto` (o painel do card), depois de abrir as Produções e tocar no card',
     },
     { id: 'folha', nome: 'Folha de escrita', base: serv.url, email: RITA, hash: `#/roteiros/${ROTEIRO}`, seletor: '.texto-escrita', seletorTexto: '`.texto-escrita` (o texto editável da folha)' },
