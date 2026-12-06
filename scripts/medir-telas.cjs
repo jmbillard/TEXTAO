@@ -11,7 +11,8 @@
 // Precisa do Playwright com o Chromium, instalado globalmente: NODE_PATH=$(npm root -g) npm run medir:telas
 // Opções (variáveis): SEM_BUILD=1 (usa o dist/ que já está lá, sem o relatório novo), RODADAS=3, SO=hoje,pauta (só essas telas),
 // DEPOIS=1 (o depois da divisão: grava `telas-AAAA-MM-DD-depois.md`) e ANTES=docs/medicoes/telas-….md (o relatório de antes,
-// para a tabela de antes e depois por tela).
+// para a tabela de antes e depois por tela). #497: DETALHE=1 lista, depois do toque no card, os pedidos, as tarefas longas
+// e os eventos; PERFIL=pasta grava o perfil da CPU do toque.
 const assert = require('node:assert/strict');
 const { execSync } = require('node:child_process');
 const fs = require('node:fs');
@@ -547,7 +548,7 @@ const git = (c) => {
   md += '\n\n"JS até o conteúdo" é o que já tinha chegado quando o conteúdo apareceu; "JS baixado" soma o que chega até 2,5 s depois (com as telas que se adiantam no ócio do navegador).';
   if (ANTES && fs.existsSync(ANTES)) md += '\n\n' + antesEDepois(fs.readFileSync(ANTES, 'utf8'), resultados, peso);
   md += '\n\nO "conteúdo" de cada tela, o seletor que se espera visível (com tamanho maior que zero):\n\n';
-  md += resultados.map((r) => `- **${r.nome}**: ${r.seletorTexto}.${r.id === 'card' ? ` O cartão do quadro aparece em ${ms(r.prontoAntes)}; abrir o card depois leva ${ms(r.abriu)} do toque até o painel.` : ''}${r.id === 'filmes' ? ` A agenda aparece em ${ms(r.prontoAntes)}; trocar para o banco leva ${ms(r.abriu)}.` : ''}`).join('\n');
+  md += resultados.map((r) => `- **${r.nome}**: ${r.seletorTexto}.${r.id === 'card' ? ` O cartão do quadro aparece em ${ms(r.prontoAntes)}; abrir o card depois leva ${ms(r.abriu)} do toque (o dedo descendo) até o painel${r.inteiro != null ? ` e ${ms(r.inteiro)} até o card inteiro (as artes lidas)` : ''}.` : ''}${r.id === 'filmes' ? ` A agenda aparece em ${ms(r.prontoAntes)}; trocar para o banco leva ${ms(r.abriu)}.` : ''}`).join('\n');
   md += '\n\n### Rodadas (para ver a variação)\n\n';
   md += tabela(['Tela', 'FCP', 'Conteúdo', 'JS gzip'], resultados.map((r) => [r.nome, r.rodadas.map((x) => Math.round(x.fcp)).join(' / ') + ' ms', r.rodadas.map((x) => Math.round(x.pronto)).join(' / ') + ' ms', r.rodadas.map((x) => kb(x.jsEnc)).join(' / ')]));
   md += '\n';

@@ -42,11 +42,55 @@ em `ouvir-producoes` e `vitrine`, o `instancia.n8n` de `sem-n8n-github-teams`); 
 Observação: na primeira rodada da linha de base, `tests/vitrine.test.ts` ("monta todas as peças") estourou uma vez por
 tempo sob carga e passou nas demais; é teste lento, não quebrado.
 
+## O card aberto (#497)
+
+Medido com a build de produção, Pixel 7, CPU 4x, 4G, 3 rodadas (a mediana), com um toque de dedo de verdade (80 ms na
+tela) e o relógio a partir do `pointerdown`. A máquina estava carregada: as rodadas variam uns 150 ms.
+
+**Onde ia o segundo** (do toque até o `section.card-aberto`, ~1,1 s antes):
+
+| Trecho | Tempo | O quê |
+| --- | ---: | --- |
+| O dedo na tela | ~90 ms | o `click` só sai quando o dedo sobe; nada começava antes |
+| A leitura rápida (`/api/producoes/aberta?sincronizar=0`) | ~70 ms | quase tudo é a latência da rede (60 ms); o servidor responde em poucos ms |
+| A espera do #160 | até 350 ms | o clique esperava a leitura para o painel "crescer já com a altura": desde o #441 o painel tem a altura da janela, então ela não guardava mais nada |
+| O desenho | ~500 a 700 ms | uma tarefa longa só: o React monta o card inteiro (as seções, os Caminhos, a linha do tempo fechada), o quadro das Produções redesenha, e o navegador calcula o estilo e o leiaute do card (forçado no meio, pelo `getAnimations` do Fogo e pelo FLIP do painel) |
+| O código | 0 | nada é baixado antes do painel: o `ProducaoAberta` já está no pacote; o editor da Descrição (`extensoes`, `DescricaoDoCard`) chega depois do painel |
+
+O `claquetes.acertar()` (#492) não está no caminho do card (a leitura só acerta a Produção sem Claquete), mas roda antes
+de cada lista de roteiros e de cada leitura dos apelidos e lia todos os roteiros e Produções: ~1 ms a cada mil Produções
+(20 ms com 20 mil). Agora ele só refaz quando o banco mudou desde o último acerto (`total_changes()` e `data_version`):
+0,00 ms sem mudança, o mesmo resultado (`tests/claquetes-acertar-barato.test.ts`).
+
+**Os ganhos** (do toque, em ms; "inteiro" é até as artes lidas no card):
+
+| Medição | Toque até o painel | Toque até o card inteiro |
+| --- | ---: | ---: |
+| Antes (`3eb8456`) | 1.132 | 1.132 |
+| a + b: a leitura no toque e o painel na hora (`ecf793d`) | 661 | 1.250 |
+| c: o escondido depois de o corpo aparecer (`4203c5a`) | 548 | 1.031 |
+
+- **a. A leitura no toque** (`src/ui/adiantarProducao.ts`): o `pointerdown` no card das Produções, do Hoje e da Pauta
+  (e o mouse parado sobre ele por 120 ms) já pede a leitura rápida; o card aberto pega a mesma promessa e a toma (o card
+  aberto de novo lê outra vez).
+- **b. O painel na hora**: sem a espera; o card abre em tempos: a cabeça e o pé com o que o card da tela já sabe
+  (claquete, praça, prazo, designers, o expandir e o fechar) no primeiro desenho; o corpo logo depois, já com a leitura;
+  sem ela em 350 ms, o "Lendo as artes…" por cima das linhas do card da tela, escondidas, que guardam a altura. Nada à
+  vista muda de lugar: o corpo mora embaixo da cabeça, num painel da altura da janela.
+- **c. O escondido depois**: o corpo das seções recolhidas e a linha do tempo fechada entram depois de o corpo
+  aparecer; o Fogo dos níveis 1 e 2 não pergunta mais as animações.
+
+O card inteiro ficou parecido (o trabalho é o mesmo, agora em partes): o ganho é ver o painel, a cabeça e os botões na
+metade do tempo. A aparência final é a mesma (capturas comparadas pixel a pixel: só muda a hora da linha do tempo).
+O quadro das Produções e a Pauta não mudaram de código; os números novos estão em `docs/medicoes/telas-2026-12-06-depois.md`.
+
+Tentado e deixado: o editor rico da Descrição só ao editar (o texto parado com o markdown simples não fica igual ao do
+editor, e a aparência final mudaria); os Caminhos abertos depois do desenho (aparecem na tela, então piscariam).
+
 ## Gargalos anotados (não mexidos)
 
-- O card aberto é a abertura mais lenta (3,3 s, 1,3 s a mais que o quadro das Produções): vem do `ProducaoAberta.tsx`
-  (35,7 kB no pacote inicial) mais o que o card puxa depois (a Descrição com o editor rico, `extensoes` com 231 kB). Fica
-  para depois do #492.
+- O que resta no card aberto: o quadro das Produções redesenha inteiro ao abrir o card (o estado do card aberto mora na
+  tela), uns 100 ms com a CPU 4x; e o cálculo de estilo do card com o CSS do início (753 kB).
 - A Pauta baixa 646 kB de JS (gzip) até 2,5 s, a maior parte adiantada no ócio; o `pecasDaPauta` (217 kB bruto, quase
   tudo `ProducaoAberta`, `CaminhosDaArte` e peças do card) está no início por causa da Pauta e das Produções.
 - `armazenamento.ts` pesa 94 kB bruto no início.
@@ -56,6 +100,11 @@ tempo sob carga e passou nas demais; é teste lento, não quebrado.
 ```
 # o pacote e a abertura das telas (build com o relatório, Pixel 7, CPU 4x, 4G; grava docs/medicoes/telas-AAAA-MM-DD.md)
 NODE_PATH=$(npm root -g) npm run medir:telas        # RODADAS=3, SO=hoje,pauta, SEM_BUILD=1, DEPOIS=1 ANTES=<relatório>
+
+# só o card aberto: o toque até o painel e até o card inteiro, com os pedidos e as tarefas longas depois do toque
+SEM_BUILD=1 SO=card DETALHE=1 NODE_PATH=$(npm root -g) npm run medir:telas
+# o perfil da CPU do toque (abre no DevTools; com `npx vite build --minify false` os nomes ficam legíveis)
+SEM_BUILD=1 SO=card RODADAS=1 PERFIL=/tmp/perfil NODE_PATH=$(npm root -g) npm run medir:telas
 
 # só o tamanho do pacote
 ANALISAR=1 npx vite build                            # treemap em docs/medicoes/composicao/
