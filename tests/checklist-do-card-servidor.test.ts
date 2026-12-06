@@ -333,3 +333,77 @@ describe('o texto do roteiro mudado depois do envio (#255)', () => {
     expect(estado.escritas).toEqual(['renomeou i2 para VEJA EM EXEMPLO.COM/BBB HOJE', 'renomeou i3 para PAREDAO AO VIVO']);
   });
 });
+
+describe('a ação do aviso direto nas artes (#499)', () => {
+  const doItem = (type: string, checkItem: { id: string; name: string; state: string }, date = '2026-11-29T10:00:03.000Z') => ({ id: `a-${checkItem.id}-${type}`, type, date, idMemberCreator: 'm1', memberCreator: { id: 'm1', fullName: 'Designer Um' }, data: { checkItem, checklist: { id: 'l' }, card: { id: CARD } } });
+
+  it('o item novo entra nas artes na hora, sem ler o Trello, com a hora e o membro da ação', async () => {
+    const { checklist, id, estado, artes, producoes } = montado([
+      { id: 'i1', nome: 'ON SECADA', feito: false },
+      { id: 'i2', nome: 'MARINA ELALI', feito: false },
+    ]);
+    await checklist.sincronizar(id);
+    const lidas = estado.lidas;
+    const feito = await checklist.pelasAcoes(id, [doItem('createCheckItem', { id: 'n1', name: 'LETTERING', state: 'incomplete' }), doItem('createCheckItem', { id: 'n2', name: 'TÍTULO', state: 'complete' })]);
+    expect(feito.n).toBeGreaterThan(0);
+    expect(estado.lidas).toBe(lidas);
+    expect(artes()).toEqual([
+      ['ON SECADA', false],
+      ['MARINA ELALI', false],
+      ['LETTERING', false],
+      ['TÍTULO', true],
+    ]);
+    const incluida = producoes.linhaDoTempo({ producao: id }).eventos.find((e: { tipo: string; depois: string | null }) => e.tipo === 'arte-incluida' && e.depois === 'LETTERING');
+    expect(incluida).toMatchObject({ quem: 'Designer Um', quando: '2026-11-29T10:00:03.000Z' });
+    await feito.depois();
+  });
+
+  it('a leitura do card que ainda não mostra a ação é velha e não desfaz; a que mostra confere; a segunda conferência vale', async () => {
+    const { checklist, id, estado, artes, andar } = montado([{ id: 'i1', nome: 'ON SECADA', feito: false }], ['ON SECADA']);
+    await checklist.sincronizar(id);
+    await checklist.pelasAcoes(id, [doItem('createCheckItem', { id: 'n1', name: 'LETTERING', state: 'incomplete' })]);
+    // o Trello ainda não tem o item (a leitura velha): nada muda
+    andar('2026-11-29T10:00:05.000Z');
+    expect(await checklist.sincronizar(id, { forcar: true })).toBe('velha');
+    expect(artes()).toEqual([
+      ['ON SECADA', false],
+      ['LETTERING', false],
+    ]);
+    // agora tem: confere, sem mudança nenhuma
+    estado.itens.push({ id: 'n1', nome: 'LETTERING', feito: false });
+    expect(await checklist.sincronizar(id, { forcar: true })).toBe(0);
+    // conferida, a leitura seguinte vale como sempre (o item apagado no Trello sai)
+    estado.itens = estado.itens.filter((i) => i.id !== 'n1');
+    expect(await checklist.sincronizar(id, { forcar: true })).toBe(1);
+    expect(artes()).toEqual([['ON SECADA', false]]);
+  });
+
+  it('a segunda conferência (aceitarVelha) vale o Trello de agora', async () => {
+    const { checklist, id, artes, andar } = montado([{ id: 'i1', nome: 'ON SECADA', feito: false }], ['ON SECADA']);
+    await checklist.sincronizar(id);
+    await checklist.pelasAcoes(id, [doItem('createCheckItem', { id: 'n1', name: 'LETTERING', state: 'incomplete' })]);
+    andar('2026-11-29T10:00:08.000Z');
+    expect(await checklist.sincronizar(id, { forcar: true, aceitarVelha: true })).toBe(1);
+    expect(artes()).toEqual([['ON SECADA', false]]);
+  });
+
+  it('o renomeado e o apagado; o item que veio do roteiro (o PROMeiro já tem a arte) não vira outra', async () => {
+    const { checklist, id, artes } = montado([
+      { id: 'i1', nome: 'ON SECADA', feito: false },
+      { id: 'i2', nome: 'MARINA ELALI', feito: false },
+    ]);
+    await checklist.sincronizar(id);
+    await checklist.pelasAcoes(id, [doItem('updateCheckItem', { id: 'i1', name: 'JON SECADA', state: 'incomplete' }), doItem('deleteCheckItem', { id: 'i2', name: 'MARINA ELALI', state: 'incomplete' }, '2026-11-29T10:00:04.000Z')]);
+    expect(artes()).toEqual([['JON SECADA', false]]);
+    // o eco do que o PROMeiro já pôs (a arte já está no card com esse nome): nada muda
+    expect((await checklist.pelasAcoes(id, [doItem('createCheckItem', { id: 'n9', name: 'JON SECADA', state: 'incomplete' })])).n).toBe(0);
+    expect(artes()).toEqual([['JON SECADA', false]]);
+  });
+
+  it('sem o visto (o card nunca lido) ou com a ação que não basta, fica para a leitura do card (null)', async () => {
+    const { checklist, id } = montado([{ id: 'i1', nome: 'ON SECADA', feito: false }], ['ON SECADA']);
+    expect(await checklist.pelasAcoes(id, [doItem('createCheckItem', { id: 'n1', name: 'LETTERING', state: 'incomplete' })])).toBeNull();
+    await checklist.sincronizar(id);
+    expect(await checklist.pelasAcoes(id, [doItem('updateCheckItem', { id: 'x1', name: 'OUTRO', state: 'incomplete' })])).toBeNull();
+  });
+});

@@ -443,3 +443,81 @@ export function acertosDoTexto({
   }
   return out;
 }
+
+/** As ações do Trello num item do checklist que trazem o item inteiro (o id, o nome e a marca), #499. */
+const DO_ITEM = new Set(['createCheckItem', 'updateCheckItem', 'updateCheckItemStateOnCard', 'deleteCheckItem']);
+
+interface AcaoNoItem {
+  tipo: string;
+  quando: number;
+  id: string;
+  nome: string;
+  feito: boolean | null;
+}
+
+/** As ações nos itens, na ordem das datas; null quando alguma não diz direito o item (o tipo, o id, a data). */
+function acoesNosItens(acoes: readonly unknown[]): AcaoNoItem[] | null {
+  const lidas: AcaoNoItem[] = [];
+  for (const a of acoes) {
+    const acao = (a && typeof a === 'object' ? a : {}) as { type?: unknown; date?: unknown; data?: { checkItem?: { id?: unknown; name?: unknown; state?: unknown } } };
+    const item = acao.data?.checkItem;
+    const tipo = String(acao.type ?? '');
+    const quando = new Date(String(acao.date ?? '')).getTime();
+    const id = typeof item?.id === 'string' || typeof item?.id === 'number' ? String(item.id).trim() : '';
+    if (!DO_ITEM.has(tipo) || !id || Number.isNaN(quando)) return null;
+    const nome = typeof item?.name === 'string' ? item.name.trim() : '';
+    const feito = item?.state === 'complete' ? true : item?.state === 'incomplete' ? false : null;
+    lidas.push({ tipo, quando, id, nome, feito });
+  }
+  return lidas.sort((x, y) => x.quando - y.quando);
+}
+
+/**
+ * O checklist de agora sem ler o card (#499): o visto com as ações do aviso do Trello aplicadas, na ordem das datas (o
+ * item novo entra no fim; o renomeado e o marcado mudam; o apagado sai). A ordem certa e o resto vêm da leitura do card
+ * depois. Pura: o visto não muda.
+ * @returns os itens, ou null quando as ações não bastam (nenhuma; uma sem o item, sem o nome, de outro tipo; o item mudado
+ *   que o visto não tem): aí, só a leitura do card diz
+ */
+export function checklistComAsAcoes(visto: readonly ItemDoChecklist[], acoes: readonly unknown[]): ItemDoChecklist[] | null {
+  const lidas = acoesNosItens(acoes);
+  if (!lidas?.length) return null;
+  let itens = visto.map((i) => ({ ...i }));
+  for (const a of lidas) {
+    if (a.tipo === 'deleteCheckItem') {
+      itens = itens.filter((i) => i.id !== a.id);
+      continue;
+    }
+    if (!a.nome) return null;
+    const item = itens.find((i) => i.id === a.id);
+    if (!item) {
+      if (a.tipo !== 'createCheckItem') return null;
+      itens.push({ id: a.id, nome: a.nome, feito: a.feito ?? false });
+      continue;
+    }
+    item.nome = a.nome;
+    if (a.feito !== null) item.feito = a.feito;
+  }
+  return itens;
+}
+
+/**
+ * A leitura do card mostra as ações do aviso (#499)? Pela última ação de cada item: o apagado não está; o novo e o
+ * renomeado estão com o nome da ação; o marcado, com a marca. A leitura que não mostra é velha (o Trello ainda não tinha
+ * a mudança): ela não vale por cima do que a ação já pôs.
+ */
+export function leituraMostraAsAcoes(lidos: readonly ItemDoChecklist[], acoes: readonly unknown[]): boolean {
+  // a ação que não diz direito o item não confere nada
+  const validas = acoes.flatMap((a) => acoesNosItens([a]) ?? []).sort((x, y) => x.quando - y.quando);
+  const ultima = new Map(validas.map((a) => [a.id, a]));
+  for (const a of ultima.values()) {
+    const item = lidos.find((i) => i.id === a.id);
+    if (a.tipo === 'deleteCheckItem') {
+      if (item) return false;
+      continue;
+    }
+    if (!item || (a.nome && item.nome !== a.nome)) return false;
+    if (a.tipo === 'updateCheckItemStateOnCard' && a.feito !== null && item.feito !== a.feito) return false;
+  }
+  return true;
+}

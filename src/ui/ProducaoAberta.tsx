@@ -414,11 +414,12 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [versao]);
   // ao vivo (#344): a Produção mudou no servidor (o Trello, outra pessoa): relê por cima, sem fechar nem rolar. Com um
-  // pedido daqui em curso (ou feito enquanto a releitura ia), vale a resposta dele, que traz tudo
+  // pedido daqui em curso (ou feito enquanto a releitura ia), vale a resposta dele, que traz tudo. #499: a leitura rápida
+  // (o que o servidor já tem, que é o que mudou), sem esperar o checklist no Trello
   useAoMudar(armazenamento.tipo === 'servidor' ? { producoes: producao } : null, () => {
     const vale = artesDoCard.leitura();
     void lerOTexto();
-    lerProducaoAberta(producao).then(
+    lerProducaoAberta(producao, { rapida: true }).then(
       (l) => vale() && tomar(l),
       () => {},
     );

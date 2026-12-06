@@ -42,7 +42,7 @@ import { criarProducoesLocais } from './producoes-locais.mjs';
 import { criarDuplicadas, DIAS_MAXIMO, DIAS_PADRAO } from './duplicadas.mjs';
 import { criarRegistroDasDuplicadas, MOTIVO_MAXIMO } from './registro-das-duplicadas.mjs';
 import { criarFilmeDoAnexo } from './filme-do-anexo.mjs';
-import { criarChecklistDoCard } from './checklist-do-card.mjs';
+import { LEITURA_VELHA, criarChecklistDoCard } from './checklist-do-card.mjs';
 import { criarTempos, limiteDosTempos } from './tempos.mjs';
 import { criarMudancaDeArte } from './mudanca-de-arte.mjs';
 import { ESPERA_DO_TRELLO_MS, criarApagarDoCard } from './apagar-do-card.mjs';
@@ -635,6 +635,11 @@ const UM_DIA = 24 * 60 * 60 * 1000;
 const UMA_HORA = 60 * 60 * 1000;
 /** De quanto em quanto tempo o servidor olha o que mudou no banco (#344): as telas abertas sabem em até isto. */
 const OLHAR_AS_MUDANCAS_MS = 250;
+/** #499: quanto a conferência do card (a leitura no Trello) espera depois do aviso do item do checklist que já foi direto
+    às artes: os avisos seguidos do mesmo card (os itens criados um atrás do outro) entram nela. */
+export const ESPERA_DA_CONFERENCIA_MS = 1500;
+/** #499: a leitura do card que ainda não mostra as ações do aviso relê uma vez, depois disto. */
+export const RELEITURA_DA_VELHA_MS = 4000;
 
 /** A releitura da produção da arte (ADR 0006): de minuto em minuto, até 2000 linhas por vez, nunca antes de 30 dias,
     e cada vez desde 2 minutos antes da modificação mais nova da anterior (a marca fica guardada no SQLite). */
@@ -660,7 +665,7 @@ const DIAS_DA_CONTAGEM = 90;
  * @param buscarNoTeams o fetch do cartão da pauta no Teams (#135); relogio () => o instante de agora, para os horários
  *   dele: os testes trocam pelo Teams falso e por um relógio parado
  */
-export function criarApp({ db, env: portainer = process.env, estaticos = null, cache = criarCache(portainer), configuracao = criarConfiguracao(db, portainer), abrirPg: abrir = abrirPg, buscarNoTeable = fetch, buscarNoGitHub = fetch, agendar = (f, ms) => setInterval(f, ms), esperaDoAviso = 5000, recuperacao: limitesDaRecuperacao = {}, buscarNoTeams = fetch, relogio = () => new Date(), backup = null, teste = process.env.NODE_ENV === 'test', esperaDoApagar = ESPERA_DO_TRELLO_MS, demo = null, sessoes: sessoesDeFora = null, tempos: temposDeFora = null, ...modulos }) {
+export function criarApp({ db, env: portainer = process.env, estaticos = null, cache = criarCache(portainer), configuracao = criarConfiguracao(db, portainer), abrirPg: abrir = abrirPg, buscarNoTeable = fetch, buscarNoGitHub = fetch, agendar = (f, ms) => setInterval(f, ms), esperaDoAviso = 5000, recuperacao: limitesDaRecuperacao = {}, buscarNoTeams = fetch, relogio = () => new Date(), backup = null, teste = process.env.NODE_ENV === 'test', esperaDoApagar = ESPERA_DO_TRELLO_MS, demo = null, sessoes: sessoesDeFora = null, tempos: temposDeFora = null, esperaDaConferencia = teste ? 0 : ESPERA_DA_CONFERENCIA_MS, releituraDaVelha = teste ? 50 : RELEITURA_DA_VELHA_MS, ...modulos }) {
   // #499: o tempo de cada trecho das leituras lentas no log (servidor/tempos.mjs, o PROMEIRO_TEMPOS); nos testes, só com
   // o PROMEIRO_TEMPOS posto
   const tempos = temposDeFora ?? criarTempos({ limite: teste && !portainer.PROMEIRO_TEMPOS ? Infinity : limiteDosTempos(portainer) });
@@ -2030,15 +2035,17 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const pode = (ev) => (typeof criar === 'function' ? criar(ev) : criar);
     const r = producoes.anotar(eventos, pracasDeAgora, { criar: deFilme.size ? (ev) => !deFilme.has(ev.cardId) && pode(ev) : criar });
     t?.marcar('anotar');
+    let artesNaHora = 0;
     for (const acao of acoes) {
       const leitura = leituraDoAviso(acao, doQuadro);
-      if (leitura && !deFilme.has(leitura.cardId)) lerOCardDepois(acao, leitura, chegou);
+      if (leitura && !deFilme.has(leitura.cardId)) artesNaHora += await lerOCardDepois(acao, leitura, chegou);
     }
+    if (artesNaHora) t?.marcar('artes');
     // #365: a etiqueta dos Filmes posta depois num card que é Produção comum: a leitura dos cards de filme a converte
     const virou = podeLerOsFilmes() && eventos.some((ev) => ev.tipo === 'etiqueta' && ev.depois && cardDeFilmePelaPraca({ labels: [{ name: ev.campo }] }, pracasDeAgora) && producoes.doAviso({ card: ev.cardId })?.daPrevia === false);
     if (deFilme.size || virou) lerOsCardsDeFilmeAgora();
-    if (r.anotados) avisarAsTelas(t);
-    return { ...r, avisou: !!(t && r.anotados) };
+    if (r.anotados || artesNaHora) avisarAsTelas(t);
+    return { ...r, avisou: !!(t && (r.anotados || artesNaHora)) };
   }
   /**
    * #355: os cards novos destas ações que seriam Produção nova (o "criada" que cria, sem Produção do card) e que são
@@ -2062,41 +2069,101 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   // as leituras pedidas e ainda não feitas, por card: os avisos seguidos do mesmo card (os itens do checklist que o envio
   // cria um a um) viram uma leitura só
   const leiturasPedidas = new Map();
-  function lerOCardDepois(acao, { cardId, checklist, cardNovo, anexados, grade = false, anexoTirado = null }, chegou = null) {
-    const pedida = leiturasPedidas.get(cardId);
+  // #499: as conferências marcadas para daqui a pouco (a espera junta os avisos seguidos; a leitura velha relê depois)
+  const conferenciasMarcadas = new Set();
+  /** Põe a leitura do card na fila dos avisos daqui a `ms` (0: já). */
+  function lerOCardEm(cardId, ms) {
+    if (!ms) return void naFilaDosAvisos(() => lerOCard(cardId));
+    let espera = null;
+    const marcada = new Promise((ok) => {
+      espera = setTimeout(() => {
+        conferenciasMarcadas.delete(marcada);
+        const pedida = leiturasPedidas.get(cardId);
+        if (pedida?.espera === espera) pedida.espera = null;
+        ok(naFilaDosAvisos(() => lerOCard(cardId)));
+      }, ms);
+      espera.unref?.();
+    });
+    conferenciasMarcadas.add(marcada);
+    return espera;
+  }
+  /**
+   * #499: a ação do item do checklist que o próprio PROMeiro fez (o eco do espelho: o membro do token, sem app de
+   * automação) não vai direto às artes: o PROMeiro já tem a mudança, e o eco atrasado (depois de um desfazer) a desfaria.
+   * Fica para a leitura do card, como antes.
+   */
+  const ecoDoPROMeiro = (acao) => !!membroDoToken.id && String(acao?.idMemberCreator ?? acao?.memberCreator?.id ?? '') === membroDoToken.id && !acao?.appCreator;
+  /**
+   * Pede a leitura do card depois da ação. #499: a ação do item do checklist (o novo, o renomeado, o apagado) vai direto
+   * às artes (checklistDoCard.pelasAcoes), e a leitura do card vira a conferência, daqui a ESPERA_DA_CONFERENCIA_MS (os
+   * avisos seguidos do mesmo card se juntam nela). @returns quantas mudanças nas artes valeram na hora
+   */
+  async function lerOCardDepois(acao, { cardId, checklist, cardNovo, anexados, grade = false, anexoTirado = null }, chegou = null) {
+    let pedida = leiturasPedidas.get(cardId);
     // #347: a ação do checklist traz a hora e o membro do Trello da mudança do item
     const doItem = checklist && acao?.data?.checkItem ? [acao] : [];
     if (pedida) {
       pedida.checklist ||= checklist;
       pedida.acoes.push(...doItem);
+      // a releitura da leitura velha não aceita por cima das ações novas: elas também esperam a leitura que as mostre
+      if (doItem.length) pedida.relida = false;
       pedida.cardNovo ??= cardNovo ? acao : null;
       for (const a of anexados) pedida.anexados.add(a);
       pedida.grade ||= grade;
       if (anexoTirado) pedida.tirados = [...(pedida.tirados ?? []), ...anexoTirado];
-      return;
+    } else {
+      // #499: a leitura conta desde o primeiro aviso que a pediu
+      pedida = { checklist, cardNovo: cardNovo ? acao : null, anexados: new Set(anexados), grade, tirados: anexoTirado ? [...anexoTirado] : null, acoes: doItem, chegou, depois: [], soNaHora: true, espera: null, nova: true };
+      leiturasPedidas.set(cardId, pedida);
     }
-    // #499: a leitura conta desde o primeiro aviso que a pediu
-    leiturasPedidas.set(cardId, { checklist, cardNovo: cardNovo ? acao : null, anexados: new Set(anexados), grade, tirados: anexoTirado ? [...anexoTirado] : null, acoes: doItem, chegou });
-    naFilaDosAvisos(() => lerOCard(cardId));
+    // #499: o item do checklist direto nas artes, sem esperar a leitura do card
+    let n = 0;
+    const naHora = doItem.length && !cardNovo && !ecoDoPROMeiro(acao) ? producoes.doAviso({ card: cardId }) : null;
+    const feito = naHora ? await checklistDoCard.pelasAcoes(naHora.id, doItem) : null;
+    if (feito) {
+      n = feito.n;
+      pedida.depois.push(feito.depois);
+    } else pedida.soNaHora = false;
+    // a leitura: já, como antes; ou, quando tudo o que ela traria já foi direto às artes, a conferência daqui a pouco
+    const so = pedida.soNaHora && !pedida.cardNovo && !pedida.anexados.size && !pedida.grade && !pedida.tirados;
+    if (pedida.nova) {
+      pedida.nova = false;
+      pedida.espera = lerOCardEm(cardId, so ? esperaDaConferencia : 0) ?? null;
+    } else if (!so && pedida.espera) {
+      // o que não foi direto não espera a conferência
+      clearTimeout(pedida.espera);
+      pedida.espera = null;
+      lerOCardEm(cardId, 0);
+    }
+    return n;
   }
   /** A leitura pedida do card: o card novo inteiro, o filme anexado, o checklist. Nunca lança. */
   async function lerOCard(cardId) {
     const pedida = leiturasPedidas.get(cardId);
+    // a leitura já feita (a conferência marcada que foi adiantada) não lê de novo
+    if (!pedida || pedida.espera) return;
     leiturasPedidas.delete(cardId);
     const p = pedida ? producoes.doAviso({ card: cardId }) : null;
     if (!p) return;
     let mudou = false;
     // #499: o tempo da leitura pedida pelo aviso, desde o primeiro aviso até o "mudou"
-    const t = tempos.comecar('leitura do card pelo aviso', pedida.chegou);
+    const t = tempos.comecar(pedida.relida ? 'conferência do card (de novo)' : 'leitura do card pelo aviso', pedida.chegou);
     t.marcar('espera');
     try {
+      // #499: o que as ações já puseram nas artes vai ao Trello (os irmãos do renomeado) e ao Teable
+      for (const depois of pedida.depois) await t.medir('teable', depois());
       if (pedida.cardNovo) mudou = (await t.medir('card novo', completarOCardNovo(pedida.cardNovo, cardId))) || mudou;
       if (pedida.anexados.size) mudou = (await t.medir('filme', filmeDoAnexo.ligar(p.id, [...pedida.anexados]))) || mudou;
       if (pedida.checklist) {
-        const n = await checklistDoCard.sincronizar(p.id, { forcar: true, acoes: pedida.acoes, tempos: t });
+        const n = await checklistDoCard.sincronizar(p.id, { forcar: true, acoes: pedida.acoes, tempos: t, aceitarVelha: !!pedida.relida });
         // #499: o item novo do checklist não vira evento (nada no log dos avisos); aqui fica a prova de que o aviso chegou e foi lido
-        console.log(`[aviso do trello] checklist lido por ${pedida.acoes.length} aviso(s) de item: ${n === null ? 'não leu' : `${n} mudança(s) nas artes`}`);
-        mudou = (n ?? 0) > 0 || mudou;
+        console.log(`[aviso do trello] checklist lido por ${pedida.acoes.length} aviso(s) de item: ${n === null ? 'não leu' : n === LEITURA_VELHA ? 'o Trello ainda não mostra as ações (relê daqui a pouco)' : `${n} mudança(s) nas artes`}`);
+        // #499: a leitura que ainda não mostra as ações do aviso relê uma vez, daqui a pouco (aí, o Trello de agora vale)
+        if (n === LEITURA_VELHA && !leiturasPedidas.has(cardId)) {
+          leiturasPedidas.set(cardId, { checklist: true, cardNovo: null, anexados: new Set(), grade: false, tirados: null, acoes: pedida.acoes, chegou: pedida.chegou, depois: [], soNaHora: false, espera: null, nova: false, relida: true });
+          leiturasPedidas.get(cardId).espera = lerOCardEm(cardId, releituraDaVelha);
+        }
+        mudou = (typeof n === 'number' && n > 0) || mudou;
       }
       // #324: o anexo tirado (o pôster do filme sai) e o filme pela grade (o card novo, o nome mudado); o anexo manda
       if (pedida.tirados) mudou = (await filmeDoAnexo.anexoTirado(p.id, pedida.tirados)) || mudou;
@@ -9088,7 +9155,14 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   /** O membro do token descoberto na subida (#399). */
   app.membroDoTokenPronto = membroDoTokenPronto;
   app.garantirOAviso = garantirOAviso;
-  app.avisosEmDia = () => filaDosAvisos;
+  // #499: e as conferências marcadas para daqui a pouco (a espera dos avisos seguidos, a releitura da leitura velha)
+  app.avisosEmDia = async () => {
+    for (;;) {
+      const fila = filaDosAvisos;
+      await Promise.all([fila, ...conferenciasMarcadas]);
+      if (fila === filaDosAvisos && !conferenciasMarcadas.size) return;
+    }
+  };
   /** A primeira recuperação do que faltou (#88), e recuperar de novo. */
   app.recuperacaoPronta = recuperacaoPronta;
   app.recuperarOQueFaltou = recuperarOQueFaltou;

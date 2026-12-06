@@ -111,12 +111,12 @@ type Linha = { id: string; fields: Record<string, unknown> };
 type Evento = { tipo: string; campo?: string; antes: string | null; depois: string | null; acao: string };
 type Producao = { id: string; claquete: string; praca: string; etapa: string; marcador: string; designers: string[]; artes: string[]; artesMarcadas: string[]; arquivada: boolean; foraDoTrello: string | null; etiquetasDoTrello: string[]; naLista: boolean; filmeId: string | null; roteiroId: string | null; exibicaoEm: string | null; eventos: Evento[] };
 
-async function comServidor({ acoes = [] as Acao[], cards = {} as Record<string, CardFalso>, shortLinks = {} as Record<string, string>, producaoDaArte = [] as Linha[], designers = [] as Linha[], db = abrirBanco(':memory:') } = {}) {
+async function comServidor({ acoes = [] as Acao[], cards = {} as Record<string, CardFalso>, shortLinks = {} as Record<string, string>, producaoDaArte = [] as Linha[], designers = [] as Linha[], db = abrirBanco(':memory:'), opcoes = {} as Record<string, unknown> } = {}) {
   const falso = trelloFalso(acoes, cards, shortLinks);
   // #499: as linhas de tempo do log, todas (o limite 0)
   const tempos: string[] = [];
   const teable = teableFalso({ ARTE_producao: 'arte_producao_pg', designers: 'designers_pg' }, { registros: { ARTE_producao: producaoDaArte, designers } });
-  const app = criarApp({ db, env: ENV, buscarNoTeable: teable, abrirPg: teable.abrirPg, esperaDoAviso: 0, tempos: criarTempos({ limite: 0, log: (l: string) => tempos.push(l) }), trello: (e: Record<string, string>) => criarTrello(e, { buscar: falso.buscar, consultar: teable.consultar }) });
+  const app = criarApp({ db, env: ENV, buscarNoTeable: teable, abrirPg: teable.abrirPg, esperaDoAviso: 0, tempos: criarTempos({ limite: 0, log: (l: string) => tempos.push(l) }), trello: (e: Record<string, string>) => criarTrello(e, { buscar: falso.buscar, consultar: teable.consultar }), ...opcoes });
   const servidor = createServer(app);
   servidor.on('upgrade', app.upgrade);
   await new Promise<void>((ok) => servidor.listen(0, ok));
@@ -292,8 +292,39 @@ describe('o aviso em dia com as Produções (#322)', () => {
     await app.avisosEmDia();
     await app.avisosEmDia();
     await new Promise((r) => setTimeout(r, 50));
-    expect(tempos).toContainEqual(expect.stringMatching(/^\[tempo\] aviso createCheckItem \d+ ms: fila \d+/));
-    expect(tempos).toContainEqual(expect.stringMatching(/^\[tempo\] leitura do card pelo aviso \d+ ms: espera \d+, trello \d+.*mudou \d+$/));
+    // #499: o item novo vai direto às artes, e o "mudou" sai na hora; a leitura do card depois só confere
+    expect(tempos).toContainEqual(expect.stringMatching(/^\[tempo\] aviso createCheckItem \d+ ms: fila \d+, anotar \d+, artes \d+, mudou \d+$/));
+    expect(tempos).toContainEqual(expect.stringMatching(/^\[tempo\] leitura do card pelo aviso \d+ ms \(nada mudou\): espera \d+, teable \d+, trello \d+/));
+  });
+
+  it('o item novo do checklist vai direto às artes e às telas, sem esperar a leitura do card (#499); a conferência vem depois', async () => {
+    const cards: Record<string, CardFalso> = { cardJa: { checklists: [{ id: 'ck1', name: 'ARTES', checkItems: [{ id: 'i1', name: 'GC SHOW', state: 'incomplete' }] }] } };
+    const { avisar, doCard, chefe, base, app, falso } = await comServidor({ cards, opcoes: { esperaDaConferencia: 300, releituraDaVelha: 400 } });
+    await avisar(criado('cardJa'));
+    const p0 = (await doCard('cardJa'))!;
+    const rapida = async () => ((await (await chefe(`/api/producoes/aberta?producao=${p0.id}&sincronizar=0`)).json()) as { artesDoCard: { nome: string }[] }).artesDoCard.map((a) => a.nome);
+    expect(await rapida()).toEqual(['GC SHOW']);
+    const ws = new WebSocket(base.replace('http', 'ws') + '/api/eventos?so=comentarios', { headers: { 'cf-access-authenticated-user-email': 'ana@empresa.com' } });
+    const recebidos: { tipo: string }[] = [];
+    ws.on('message', (m) => recebidos.push(JSON.parse(String(m))));
+    await new Promise((ok) => ws.on('open', ok));
+    const lidasAntes = falso.pedidos.filter((u: string) => u.includes('/cards/cardJa')).length;
+    // dois itens novos, um atrás do outro; o Trello ainda não os mostra na leitura (a leitura velha)
+    for (const [i, nome] of ['LETTERING', 'TÍTULO'].entries()) await avisar(aviso('createCheckItem', { card: doCardNoAviso('cardJa'), checklist: { id: 'ck1', name: 'ARTES' }, checkItem: { id: `n${i}`, name: nome, state: 'incomplete' } }, `2026-11-26T13:0${i}:00.000Z`));
+    await new Promise((r) => setTimeout(r, 150));
+    // na hora: as artes e o "mudou", sem ler o card no Trello
+    expect(await rapida()).toEqual(['GC SHOW', 'LETTERING', 'TÍTULO']);
+    expect(recebidos).toContainEqual(expect.objectContaining({ tipo: 'mudou' }));
+    expect(falso.pedidos.filter((u: string) => u.includes('/cards/cardJa')).length).toBe(lidasAntes);
+    // a conferência: a primeira leitura é velha (o Trello ainda sem os itens) e não desfaz; relê depois, e nesse
+    // meio-tempo o Trello passa a mostrar os itens
+    await new Promise((r) => setTimeout(r, 350));
+    expect(falso.pedidos.filter((u: string) => u.includes('/cards/cardJa')).length).toBeGreaterThan(lidasAntes);
+    expect(await rapida()).toEqual(['GC SHOW', 'LETTERING', 'TÍTULO']);
+    cards.cardJa.checklists![0].checkItems.push({ id: 'n0', name: 'LETTERING', state: 'incomplete' }, { id: 'n1', name: 'TÍTULO', state: 'incomplete' });
+    await app.avisosEmDia();
+    expect(await rapida()).toEqual(['GC SHOW', 'LETTERING', 'TÍTULO']);
+    ws.close();
   });
 
   it('marcar a arte no checklist, mudar o due, a lista, o nome e os campos chegam à Produção', async () => {
