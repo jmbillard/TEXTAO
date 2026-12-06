@@ -69,10 +69,12 @@ export function criarChecklistDoCard({ producoes, trello, anexados = null, relog
    *   o roteiro por último
    * @param o.soTexto só o texto do roteiro, sem ler o checklist do card
    * @param o.acoes as ações do Trello que pediram a leitura (#347: o aviso do Trello), com a hora e o membro de cada item
+   * @param o.tempos a medida da leitura (#499, servidor/tempos.mjs): o tempo do texto, do Trello e do Teable
    * @returns quantas mudanças valeram, ou null quando não leu (sem card, sem Trello, o Trello fora)
    */
-  async function sincronizar(id, { forcar = false, quem = null, soTexto = false, acoes = [] } = {}) {
+  async function sincronizar(id, { forcar = false, quem = null, soTexto = false, acoes = [], tempos = null } = {}) {
     const t = trello();
+    const medir = (trecho, promessa) => (tempos ? tempos.medir(trecho, promessa) : promessa);
     await textoEmCurso.get(id);
     let p = typeof id === 'string' && id ? producoes.uma(id) : null;
     if (!p || p.arquivada) return null;
@@ -83,7 +85,7 @@ export function criarChecklistDoCard({ producoes, trello, anexados = null, relog
     if (texto) {
       const levando = peloTexto(p, texto, quem);
       textoEmCurso.set(id, levando);
-      await levando.finally(() => textoEmCurso.get(id) === levando && textoEmCurso.delete(id));
+      await medir('texto', levando.finally(() => textoEmCurso.get(id) === levando && textoEmCurso.delete(id)));
     }
     if (!comTrello || soTexto) return 0;
     const agora = relogio();
@@ -94,13 +96,13 @@ export function criarChecklistDoCard({ producoes, trello, anexados = null, relog
       // o card que saiu do Trello (#297, apagado ou arquivado lá) ganha a marca "fora do Trello"; o que voltou a perde
       let itens;
       if (t.cardComItens) {
-        const lido = await t.cardComItens(p.cardId);
+        const lido = await medir('trello', t.cardComItens(p.cardId));
         producoes.marcarForaDoTrello?.(id, lido.fora);
         if (lido.fora) return 0;
         // os cards anexados (#283), na mesma leitura: o card do filme anexado ao card da atração da sessão
         if (anexados && lido.anexados?.length) await anexados(id, lido.anexados);
         itens = lido.itens;
-      } else itens = await t.itensDoCard(p.cardId);
+      } else itens = await medir('trello', t.itensDoCard(p.cardId));
       // o card sem checklist (ou o Trello que não devolveu lista) não muda nada nem vira o "visto"
       if (!Array.isArray(itens) || !itens.length) return 0;
       const visto = producoes.checklistVisto(id);
@@ -118,7 +120,7 @@ export function criarChecklistDoCard({ producoes, trello, anexados = null, relog
       const datas = daAcao(acoes);
       if (visto && t.ler && mudancas.some((m) => !datas.has(m.item))) {
         try {
-          const lidas = await t.ler(`/cards/${encodeURIComponent(p.cardId)}/actions`, { filter: TIPOS_DO_ITEM.join(','), since: visto.em, limit: '100' });
+          const lidas = await medir('acoes', t.ler(`/cards/${encodeURIComponent(p.cardId)}/actions`, { filter: TIPOS_DO_ITEM.join(','), since: visto.em, limit: '100' }));
           for (const [item, d] of daAcao(lidas)) if (!datas.has(item)) datas.set(item, d);
         } catch (e) {
           console.warn(`[checklist] não li as ações do card de ${id}: ${e instanceof Error ? e.message : e}`);
@@ -138,10 +140,10 @@ export function criarChecklistDoCard({ producoes, trello, anexados = null, relog
       if (renomeadas.length) {
         const deQuem = (m) => (datas.get(m.item)?.quem && datas.get(m.item).quem !== TRELLO ? datas.get(m.item).quem : null);
         const pares = renomeadas.map((m) => ({ antes: m.antes, depois: m.depois }));
-        await mudanca.irmaosDoTrello(id, pares, { quem: deQuem(renomeadas[0]) ?? TRELLO, quando: datas.get(renomeadas[0].item)?.quando || em });
+        await medir('irmaos', mudanca.irmaosDoTrello(id, pares, { quem: deQuem(renomeadas[0]) ?? TRELLO, quando: datas.get(renomeadas[0].item)?.quando || em }));
       }
       // #338: o nome, o item novo ou o apagado no Trello também vão à coluna das artes do Teable
-      if (mudancas.some((m) => m.tipo !== 'arte-marcada' && m.tipo !== 'arte-desmarcada')) await mudanca.noTeable(id);
+      if (mudancas.some((m) => m.tipo !== 'arte-marcada' && m.tipo !== 'arte-desmarcada')) await medir('teable', mudanca.noTeable(id));
       return n;
     } catch (e) {
       console.warn(`[checklist] não li o checklist do card de ${id}: ${e instanceof Error ? e.message : e}`);

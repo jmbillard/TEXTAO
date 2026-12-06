@@ -71,6 +71,8 @@ services:
       # /api/trello/aviso responde (com o Secret da API key, TRELLO_SEGREDO). Só TRELLO_AVISO=0 desliga
       - TRELLO_AVISO=${TRELLO_AVISO:-}
       - TRELLO_SEGREDO=${TRELLO_SEGREDO:-}
+      # o tempo das leituras lentas no log (#499): vazio, acima de 300 ms; "sempre", "nunca" ou o limite em ms
+      - PROMEIRO_TEMPOS=${PROMEIRO_TEMPOS:-}
 
       # ---- PDF do card: conversão fiel do original (Stirling-PDF; opcional) ----
       - STIRLING_URL=${STIRLING_URL:-}

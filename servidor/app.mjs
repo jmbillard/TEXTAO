@@ -43,6 +43,7 @@ import { criarDuplicadas, DIAS_MAXIMO, DIAS_PADRAO } from './duplicadas.mjs';
 import { criarRegistroDasDuplicadas, MOTIVO_MAXIMO } from './registro-das-duplicadas.mjs';
 import { criarFilmeDoAnexo } from './filme-do-anexo.mjs';
 import { criarChecklistDoCard } from './checklist-do-card.mjs';
+import { criarTempos, limiteDosTempos } from './tempos.mjs';
 import { criarMudancaDeArte } from './mudanca-de-arte.mjs';
 import { ESPERA_DO_TRELLO_MS, criarApagarDoCard } from './apagar-do-card.mjs';
 import { ENVIO_HERDADO, criarProducoes } from './producoes.mjs';
@@ -659,7 +660,10 @@ const DIAS_DA_CONTAGEM = 90;
  * @param buscarNoTeams o fetch do cartão da pauta no Teams (#135); relogio () => o instante de agora, para os horários
  *   dele: os testes trocam pelo Teams falso e por um relógio parado
  */
-export function criarApp({ db, env: portainer = process.env, estaticos = null, cache = criarCache(portainer), configuracao = criarConfiguracao(db, portainer), abrirPg: abrir = abrirPg, buscarNoTeable = fetch, buscarNoGitHub = fetch, agendar = (f, ms) => setInterval(f, ms), esperaDoAviso = 5000, recuperacao: limitesDaRecuperacao = {}, buscarNoTeams = fetch, relogio = () => new Date(), backup = null, teste = process.env.NODE_ENV === 'test', esperaDoApagar = ESPERA_DO_TRELLO_MS, demo = null, sessoes: sessoesDeFora = null, ...modulos }) {
+export function criarApp({ db, env: portainer = process.env, estaticos = null, cache = criarCache(portainer), configuracao = criarConfiguracao(db, portainer), abrirPg: abrir = abrirPg, buscarNoTeable = fetch, buscarNoGitHub = fetch, agendar = (f, ms) => setInterval(f, ms), esperaDoAviso = 5000, recuperacao: limitesDaRecuperacao = {}, buscarNoTeams = fetch, relogio = () => new Date(), backup = null, teste = process.env.NODE_ENV === 'test', esperaDoApagar = ESPERA_DO_TRELLO_MS, demo = null, sessoes: sessoesDeFora = null, tempos: temposDeFora = null, ...modulos }) {
+  // #499: o tempo de cada trecho das leituras lentas no log (servidor/tempos.mjs, o PROMEIRO_TEMPOS); nos testes, só com
+  // o PROMEIRO_TEMPOS posto
+  const tempos = temposDeFora ?? criarTempos({ limite: teste && !portainer.PROMEIRO_TEMPOS ? Infinity : limiteDosTempos(portainer) });
   const fabricas = { ...FABRICAS };
   // o cadastro do PROMeiro (#423): o mesmo armazém em todas as gerações da configuração
   const armazemDosCadastros = criarArmazemDosCadastros(db);
@@ -2018,22 +2022,23 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * telas abertas são avisadas quando alguma Produção mudou. Corre dentro da fila dos avisos.
    * @returns { anotados, repetidos, ignorados }
    */
-  async function aplicarAsAcoes(acoes, doQuadro, pracasDeAgora, { criar }) {
+  async function aplicarAsAcoes(acoes, doQuadro, pracasDeAgora, { criar, tempos: t = null, chegou = null }) {
     const eventos = acoes.flatMap((a) => eventosDoAviso(a, doQuadro));
     // #355: o card novo que é card de filme (pela regra das praças) nasce já como card de filme, pela leitura dos cards
     // de filme (as regras dele), agora: o "criada" do aviso não faz a Produção comum
     const deFilme = await cardsNovosDeFilme(eventos, criar, pracasDeAgora);
     const pode = (ev) => (typeof criar === 'function' ? criar(ev) : criar);
     const r = producoes.anotar(eventos, pracasDeAgora, { criar: deFilme.size ? (ev) => !deFilme.has(ev.cardId) && pode(ev) : criar });
+    t?.marcar('anotar');
     for (const acao of acoes) {
       const leitura = leituraDoAviso(acao, doQuadro);
-      if (leitura && !deFilme.has(leitura.cardId)) lerOCardDepois(acao, leitura);
+      if (leitura && !deFilme.has(leitura.cardId)) lerOCardDepois(acao, leitura, chegou);
     }
     // #365: a etiqueta dos Filmes posta depois num card que é Produção comum: a leitura dos cards de filme a converte
     const virou = podeLerOsFilmes() && eventos.some((ev) => ev.tipo === 'etiqueta' && ev.depois && cardDeFilmePelaPraca({ labels: [{ name: ev.campo }] }, pracasDeAgora) && producoes.doAviso({ card: ev.cardId })?.daPrevia === false);
     if (deFilme.size || virou) lerOsCardsDeFilmeAgora();
-    if (r.anotados) avisarAsTelas();
-    return r;
+    if (r.anotados) avisarAsTelas(t);
+    return { ...r, avisou: !!(t && r.anotados) };
   }
   /**
    * #355: os cards novos destas ações que seriam Produção nova (o "criada" que cria, sem Produção do card) e que são
@@ -2057,7 +2062,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   // as leituras pedidas e ainda não feitas, por card: os avisos seguidos do mesmo card (os itens do checklist que o envio
   // cria um a um) viram uma leitura só
   const leiturasPedidas = new Map();
-  function lerOCardDepois(acao, { cardId, checklist, cardNovo, anexados, grade = false, anexoTirado = null }) {
+  function lerOCardDepois(acao, { cardId, checklist, cardNovo, anexados, grade = false, anexoTirado = null }, chegou = null) {
     const pedida = leiturasPedidas.get(cardId);
     // #347: a ação do checklist traz a hora e o membro do Trello da mudança do item
     const doItem = checklist && acao?.data?.checkItem ? [acao] : [];
@@ -2070,7 +2075,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (anexoTirado) pedida.tirados = [...(pedida.tirados ?? []), ...anexoTirado];
       return;
     }
-    leiturasPedidas.set(cardId, { checklist, cardNovo: cardNovo ? acao : null, anexados: new Set(anexados), grade, tirados: anexoTirado ? [...anexoTirado] : null, acoes: doItem });
+    // #499: a leitura conta desde o primeiro aviso que a pediu
+    leiturasPedidas.set(cardId, { checklist, cardNovo: cardNovo ? acao : null, anexados: new Set(anexados), grade, tirados: anexoTirado ? [...anexoTirado] : null, acoes: doItem, chegou });
     naFilaDosAvisos(() => lerOCard(cardId));
   }
   /** A leitura pedida do card: o card novo inteiro, o filme anexado, o checklist. Nunca lança. */
@@ -2080,11 +2086,14 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const p = pedida ? producoes.doAviso({ card: cardId }) : null;
     if (!p) return;
     let mudou = false;
+    // #499: o tempo da leitura pedida pelo aviso, desde o primeiro aviso até o "mudou"
+    const t = tempos.comecar('leitura do card pelo aviso', pedida.chegou);
+    t.marcar('espera');
     try {
-      if (pedida.cardNovo) mudou = (await completarOCardNovo(pedida.cardNovo, cardId)) || mudou;
-      if (pedida.anexados.size) mudou = (await filmeDoAnexo.ligar(p.id, [...pedida.anexados])) || mudou;
+      if (pedida.cardNovo) mudou = (await t.medir('card novo', completarOCardNovo(pedida.cardNovo, cardId))) || mudou;
+      if (pedida.anexados.size) mudou = (await t.medir('filme', filmeDoAnexo.ligar(p.id, [...pedida.anexados]))) || mudou;
       if (pedida.checklist) {
-        const n = await checklistDoCard.sincronizar(p.id, { forcar: true, acoes: pedida.acoes });
+        const n = await checklistDoCard.sincronizar(p.id, { forcar: true, acoes: pedida.acoes, tempos: t });
         // #499: o item novo do checklist não vira evento (nada no log dos avisos); aqui fica a prova de que o aviso chegou e foi lido
         console.log(`[aviso do trello] checklist lido por ${pedida.acoes.length} aviso(s) de item: ${n === null ? 'não leu' : `${n} mudança(s) nas artes`}`);
         mudou = (n ?? 0) > 0 || mudou;
@@ -2095,7 +2104,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     } catch (e) {
       console.warn(`[aviso do trello] não li o card ${String(cardId).slice(0, 40)}: ${e instanceof Error ? e.message : e}`);
     }
-    if (mudou) avisarAsTelas();
+    if (mudou) avisarAsTelas(t);
+    else t.fim('nada mudou');
   }
   /**
    * O card novo nasce com etiquetas e membros que não vêm em ação nenhuma (o envio põe as etiquetas na criação): lidos
@@ -2118,11 +2128,18 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   // as telas abertas releem quando o aviso mudou alguma Produção (#344: o canal único "mudou", servidor/mudancas.mjs,
   // que pega a mudança de qualquer origem; aqui, só não espera a próxima olhada)
   let avisoDasTelas = null;
-  function avisarAsTelas() {
+  // #499: as medidas que fecham quando o "mudou" sai
+  const medidasDoMudou = [];
+  function avisarAsTelas(medida = null) {
+    if (medida) medidasDoMudou.push(medida);
     if (avisoDasTelas) return;
     avisoDasTelas = setTimeout(() => {
       avisoDasTelas = null;
       olharAsMudancas();
+      for (const m of medidasDoMudou.splice(0)) {
+        m.marcar('mudou');
+        m.fim();
+      }
     }, 0);
     avisoDasTelas.unref?.();
   }
@@ -2214,6 +2231,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       return json(res, 401, { erro: 'Assinatura inválida.' });
     }
     json(res, 200, { ok: true });
+    // #499: o tempo do aviso, desde a chegada até o "mudou" sair para as telas
+    const chegou = tempos.agora();
     // a configuração de quando chegou: o quadro (listas, campos, designers) e as praças
     const doQuadro = quadroDeAgora();
     const pracasDeAgora = pracas;
@@ -2221,7 +2240,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       let acao = null;
       try {
         acao = JSON.parse(corpo.toString('utf8'))?.action ?? null;
-        const r = await aplicarAsAcoes([acao], doQuadro, pracasDeAgora, { criar: true });
+        const t = tempos.comecar(`aviso ${String(acao?.type ?? '?').slice(0, 40)}`, chegou);
+        t.marcar('fila');
+        const r = await aplicarAsAcoes([acao], doQuadro, pracasDeAgora, { criar: true, tempos: t, chegou });
+        // sem o "mudou" agora, a medida fecha aqui; com ele, quando ele sai (avisarAsTelas)
+        if (!r.avisou) t.fim();
         if (r.anotados || r.ignorados) console.log(`[aviso do trello] ${String(acao?.type ?? '?').slice(0, 40)}: ${r.anotados} anotados, ${r.repetidos} repetidos, ${r.ignorados} fora do domínio`);
       } catch (e) {
         // só o tipo e o id da ação: o corpo não vai para o log
@@ -6874,8 +6897,16 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const busca = new URL(req.url, 'http://x').searchParams;
       const id = (busca.get('producao') ?? '').trim().slice(0, 100);
       if (!id) return json(res, 400, { erro: 'Falta a Produção.' });
-      if (busca.get('sincronizar') !== '0') await checklistDoCard.sincronizar(id);
-      const aberta = await abertaNaTela(id, eu);
+      const rapida = busca.get('sincronizar') === '0';
+      // #499: o tempo de cada trecho, no log quando a leitura passa do limite
+      const t = tempos.comecar('/aberta');
+      if (!rapida) {
+        await checklistDoCard.sincronizar(id, { tempos: t });
+        t.marcar('sincronizar');
+      }
+      const aberta = await abertaNaTela(id, eu, t);
+      t.marcar('aberta');
+      t.fim(rapida ? 'rápida' : 'inteira');
       return aberta ? json(res, 200, aberta) : json(res, 404, { erro: 'Essa Produção não existe mais.' });
     }
     if (caminho === '/api/producoes/texto') {
@@ -8538,7 +8569,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       ...(lidos?.redatores ?? []).map((r) => ({ nome: r.nome, email: r.email ?? '', papel: 'Redator' })),
     ];
   }
-  async function abertaNaTela(id, eu = null) {
+  async function abertaNaTela(id, eu = null, medida = null) {
+    // #499: cada leitura que vai à rede com o tempo dela (servidor/tempos.mjs), quando quem pede mede
+    const medir = (trecho, promessa) => (medida ? medida.medir(trecho, promessa) : promessa);
     const aberta = typeof id === 'string' ? producoes.aberta(id) : null;
     if (!aberta) return null;
     passarOFogo(id);
@@ -8548,13 +8581,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const card = producoes.cardsDe([id])[id];
     // #441: as leituras que não dependem uma da outra vão juntas (cada uma pode ir à rede: o Padeiro, o Teable)
     const [caminhosDosCards, programasLidos, cadastro, pessoasDoCard, quemE, pastasConhecidas, papelNasCampanhasDeQuem] = await Promise.all([
-      card ? geracao.caminhosDaArte.dosCards([card]) : null,
-      vocabulario.ler().catch(() => null),
-      atracoesDoCadastro(),
-      pessoasDosCards(),
-      eu?.email ? areas.quemE(eu.email, cadastros).catch(() => null) : null,
-      geracao.caminhosDaArte.pastasConhecidas(),
-      eu ? papelNasCampanhas(eu) : null,
+      card ? medir('caminhos', geracao.caminhosDaArte.dosCards([card])) : null,
+      medir('vocabulario', vocabulario.ler().catch(() => null)),
+      medir('atracoes', atracoesDoCadastro()),
+      medir('pessoas', pessoasDosCards()),
+      eu?.email ? medir('quemE', areas.quemE(eu.email, cadastros).catch(() => null)) : null,
+      medir('pastasConhecidas', geracao.caminhosDaArte.pastasConhecidas()),
+      eu ? medir('campanhas', papelNasCampanhas(eu)) : null,
     ]);
     const caminhos = card ? caminhosDosCards[card] : null;
     // o card aberto universal (#233): a Produção como o card da tela (a Pauta abre o mesmo card só pelo id), as pastas
@@ -8564,7 +8597,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const naTela = comAsVersoes(producoes.umaNaTela(id, (claquete) => atracaoPelaClaquete(claquete, programas, pracas)));
     const daAtracao = naTela?.atracao ? cadastro.find((a) => nomeComparavel(a.nome) === nomeComparavel(naTela.atracao)) : null;
     // #441: as pastas e a pauta da Produção, também juntas
-    const [pastas, pautaLida] = await Promise.all([pastasDaProducao(id, daAtracao), naTela ? pautaDasProducoes([naTela]).catch((e) => ({ erro: e })) : null]);
+    const [pastas, pautaLida] = await Promise.all([medir('pastas', pastasDaProducao(id, daAtracao)), naTela ? medir('pauta', pautaDasProducoes([naTela])).catch((e) => ({ erro: e })) : null]);
     const raizes = raizesDasPastas(cadastro.map((a) => pastasDaAtracao(a.caminhos ?? {})));
     let naPauta = [];
     if (naTela) {
