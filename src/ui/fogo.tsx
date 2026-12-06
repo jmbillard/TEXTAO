@@ -34,7 +34,9 @@ export function Fogo({ n, escala = 1 }: { n: Complexidade; escala?: number }) {
   const f = FOGO[n];
   const svg = useRef<SVGSVGElement>(null);
   useLayoutEffect(() => {
-    // sem animação (movimento reduzido, níveis 1 e 2) a lista vem vazia e nada muda
+    // sem animação (movimento reduzido, níveis 1 e 2) a lista vem vazia e nada muda. #497: nos níveis 1 e 2 nem
+    // pergunta (a pergunta força o navegador a calcular o estilo da página no meio da montagem)
+    if (n !== 3) return;
     for (const a of svg.current?.getAnimations?.({ subtree: true }) ?? []) if (a.startTime !== 0 && (a as CSSAnimation).animationName !== 'fogo-brilho') a.startTime = 0;
   }, [n]);
   return (

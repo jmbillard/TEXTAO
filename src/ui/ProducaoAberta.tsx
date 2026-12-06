@@ -1,4 +1,4 @@
-import { Fragment, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, Fragment, Suspense, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAoMudar } from './aoVivo';
 import { apelidoDaProducao, useApelidos } from '../dados/apelidos';
 import type { AlvoDoApelido } from '../dados/armazenamento';
@@ -168,6 +168,11 @@ const LARGURA = 1180;
 
 /** #497: quanto o corpo do card espera a leitura rápida, escondido, antes de mostrar o "Lendo…" (a cabeça já aparece). */
 const ESPERA_DO_CORPO_MS = 350;
+/** #497: o que está escondido no card (a seção recolhida, a linha do tempo fechada) só é montado depois do primeiro
+    desenho: o painel aparece antes, e o resto entra logo em seguida, sem nada à vista mudar. Fora do card aberto
+    (a Secao da revisão, do card resumido), monta na hora. */
+const DepoisDoPrimeiroDesenho = createContext(true);
+
 /** Fica verdadeiro depois que o desenho saiu (dois quadros e o fim da tarefa), contado desde que `comecar` fica verdadeiro. */
 function useDepoisDoPrimeiroDesenho(comecar = true) {
   const [ja, setJa] = useState(false);
@@ -240,7 +245,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   /* #497: o card abre em três tempos, sem nada à vista mudar de lugar (o painel tem a altura da janela e o corpo mora
      embaixo da cabeça, #441): 1. a cabeça e o pé, com o que a tela já sabe (a claquete, a praça, o prazo, os designers,
      o expandir e o fechar), no primeiro desenho; 2. o corpo (as seções), logo depois, já com a leitura rápida (que
-     começou no toque); sem ela num instante, com o "Lendo…" */
+     começou no toque); sem ela num instante, com o "Lendo…"; 3. o que está escondido (as seções recolhidas, a linha do
+     tempo fechada), depois de o corpo aparecer */
   const pintou = useDepoisDoPrimeiroDesenho();
   const [esperouOCorpo, setEsperouOCorpo] = useState(false);
   useEffect(() => {
@@ -249,6 +255,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
     return () => clearTimeout(t);
   }, [!!lida]); // eslint-disable-line react-hooks/exhaustive-deps
   const comCorpo = pintou && (!!lida || esperouOCorpo);
+  const pintouOCorpo = useDepoisDoPrimeiroDesenho(comCorpo);
   const [cardLocal, setCardLocal] = useState<CardDaProducao | null>(null);
   const card = cardLocal ?? daTela ?? lida?.card ?? null;
   // #408: a arte acesa entre a lista do card e o texto do roteiro
@@ -1117,7 +1124,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
      aberta, sobe do pé por cima do corpo do card (a `CaixaQueSobe`), sem empurrar nada; fecha no rótulo, fora ou no Esc */
   const linhaDoTempo = (
     <CaixaQueSobe className="cu-gaveta" classeDoCartao="cu-tempo-caixa" aberta={tempoAberto} fechar={() => tempoAberto && alternar('tempo')} controle="cu-rotulo-tempo">
-      <LinhaDoTempoDoCard id="tempo" naCaixa itens={itensDoTempo} aberta={tempoAberto} alternar={() => alternar('tempo')} pessoa={(n) => pessoaDe(n, '')} />
+      {/* #497: fechada, a linha do tempo entra depois do primeiro desenho */}
+      {((tempoAberto && comCorpo) || pintouOCorpo) && <LinhaDoTempoDoCard id="tempo" naCaixa itens={itensDoTempo} aberta={tempoAberto} alternar={() => alternar('tempo')} pessoa={(n) => pessoaDe(n, '')} />}
     </CaixaQueSobe>
   );
   /** #408: o texto do roteiro, com o redator e o "abrir a revisão" no pé (#417: o mesmo pé na seção recolhida) */
@@ -1176,6 +1184,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   ];
 
   return (
+    <DepoisDoPrimeiroDesenho.Provider value={pintouOCorpo}>
     <div className={`pa cu${texto ? ' com-texto' : ''}`} ref={raiz} data-producao={card.id} data-funcao={funcao} onKeyDown={escDoMenu}>
       <div className={`cu-area ${arranjo}${encolhida ? ' encolhida' : ''}`} ref={area}>
         <header className="cu-cabeca">
@@ -1479,6 +1488,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
       />
       <CaixinhaDoDesfazer caixinha={cadastro.caixinha ?? prazo.desfazivel ?? (desfazivel && { id: desfazivel.vez, texto: desfazivel.texto, desfazer: () => (desfazivel.comentario ? (setDesfazivel(null), conversa.voltar(desfazivel.comentario)) : desfazivel.anexo ? voltarAnexo(desfazivel.anexo) : desfazivel.etiquetaArte ? mudarAEtiquetaDaArte(desfazivel.etiquetaArte.nome, !desfazivel.etiquetaArte.poe, true) : desfazivel.etiquetaEdicao ? mudarAEtiquetaDaEdicao(desfazivel.etiquetaEdicao.linha, desfazivel.etiquetaEdicao.id, !desfazivel.etiquetaEdicao.poe, true) : desfazivel.edicao ? mudarAEdicao(desfazivel.edicao.linha, desfazivel.edicao.antes, true, desfazivel.edicao.mudaram) : desfazivel.etapa ? desfazerAEtapa() : desfazivel.caminho ? mudarCaminho(desfazivel.caminho.qual, desfazivel.caminho.antes, true) : desfazivel.descricao !== undefined ? salvarDescricao(desfazivel.descricao, true) : desfazivel.novaCampanha ? desfazerANova(desfazivel.novaCampanha) : desfazivel.campanha && campanha(desfazivel.campanha, true)), fechar: () => ((descricaoDeAntes.current = null), setDesfazivel(null)) }) ?? (artesDoCard.desfazivel && { id: artesDoCard.desfazivel.vez, texto: textoDoDesfazer(artesDoCard.desfazivel), desfazer: () => void artesDoCard.desfazer(), fechar: () => ((descricaoDeAntes.current = null), artesDoCard.esquecerDesfazer()) })} />
     </div>
+    </DepoisDoPrimeiroDesenho.Provider>
   );
 }
 
@@ -1518,6 +1528,8 @@ function ResumoDasArtes({ artes }: { artes: readonly ArteDoCard[] }) {
 
 export function Secao({ id, titulo, dica, extra, resumo = '', acao, aberta = true, alternar, fixa = false, children }: { id: SecaoDoCard | string; titulo: string; /** #395: o title do rótulo (o "N no texto · M a produzir" do card entregue) */ dica?: string; extra?: ReactNode; /** o que a recolhida mostra (a linha do tempo, #295: o último evento, a mesma peça da lista) */ resumo?: ReactNode; acao?: ReactNode; aberta?: boolean; alternar?: () => void; /** sem recolher (o card resumido da Agenda, #241): o rótulo é só o título, e o corpo fica à vista */ fixa?: boolean; children: ReactNode }) {
   const corpo = `cu-corpo-${id}`;
+  // #497: no card aberto, o corpo da seção recolhida entra depois do primeiro desenho (fechada, ele não aparece)
+  const pintou = useContext(DepoisDoPrimeiroDesenho);
   if (fixa)
     return (
       <section className="cu-secao fixa" data-secao={id} aria-labelledby={`cu-rotulo-${id}`}>
@@ -1552,7 +1564,7 @@ export function Secao({ id, titulo, dica, extra, resumo = '', acao, aberta = tru
           </div>
         )}
         <div className={`cu-dobra${aberta ? '' : ' fechada'}`} id={corpo} inert={!aberta}>
-          <div>{children}</div>
+          <div>{aberta || pintou ? children : null}</div>
         </div>
       </div>
     </section>
