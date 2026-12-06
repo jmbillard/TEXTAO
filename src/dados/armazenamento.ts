@@ -2350,6 +2350,10 @@ export const lerVersaoDoTextoDoCard = (producao: string, n: number) => pedir<Con
 /** A Produção do card aberto. #441: `rapida` responde com o que o PROMeiro já sabe, sem esperar o checklist do Trello (o
     card aparece com as artes na hora; a leitura de sempre, logo depois, traz o que mudou lá). */
 export const lerProducaoAberta = (producao: string, { rapida = false }: { rapida?: boolean } = {}) => pedir<ProducaoAberta>(`/api/producoes/aberta?producao=${encodeURIComponent(producao)}${rapida ? '&sincronizar=0' : ''}`);
+/** #499: a lista das artes leve do card aberto (o que a leitura rápida traz das artes e do que fica em volta delas). */
+export type ArtesDaAberta = Pick<ProducaoAberta, 'artesDoCard' | 'artesEmDuvida' | 'descricao' | 'roteiro' | 'voce'>;
+/** #499: só as artes do card aberto, do banco do servidor, em poucos ms (sem nenhuma leitura de rede lá). */
+export const lerArtesDaAberta = (producao: string) => pedir<ArtesDaAberta>(`/api/producoes/aberta?producao=${encodeURIComponent(producao)}&so=artes`);
 /* ---------- o Pedido avulso na Entrada (#211) ---------- */
 /** O que o rascunho do pedido lê: as atrações (com as keys, para a claquete sugerida) e as praças em que a pessoa pede. */
 export interface RascunhoDoPedidoLido {

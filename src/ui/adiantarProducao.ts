@@ -1,62 +1,96 @@
-import { lerProducaoAberta, type ProducaoAberta } from '../dados/armazenamento';
+import { lerArtesDaAberta, lerProducaoAberta, type ArtesDaAberta, type ProducaoAberta } from '../dados/armazenamento';
 
 /* A leitura rápida da Produção adiantada (#497): o dedo que desce no card (o pointerdown) ou o mouse que para sobre ele
    já pede a Produção, antes de o clique terminar. Quem abre o card (a tela e o próprio card aberto) pega a mesma
-   promessa: a Produção não é lida duas vezes. A leitura adiantada vale por um instante (VALE_MS); depois, lê de novo. */
+   promessa: a Produção não é lida duas vezes. A leitura adiantada vale por um instante (VALE_MS); depois, lê de novo.
+   #499: junto, a lista das artes leve (só as artes, do banco do servidor, em poucos ms), que o card mostra antes de a
+   rápida chegar. */
 
 /** Por quanto tempo a leitura adiantada vale para quem abre o card. */
 const VALE_MS = 5000;
 /** Quanto o mouse fica parado sobre o card antes de adiantar (passar por cima não lê). */
 export const PAUSA_DO_MOUSE_MS = 120;
 
-interface Adiantada {
+interface Adiantada<T> {
   quando: number;
-  pedido: Promise<ProducaoAberta>;
-  /** a Produção, quando a leitura já chegou */
-  lida: ProducaoAberta | null;
+  pedido: Promise<T>;
+  /** a leitura, quando já chegou */
+  lida: T | null;
 }
-const adiantadas = new Map<string, Adiantada>();
 
-const valendo = (id: string) => {
-  const a = adiantadas.get(id);
-  if (a && Date.now() - a.quando < VALE_MS) return a;
-  if (a) adiantadas.delete(id);
-  return null;
-};
+/** As leituras adiantadas de um tipo, por Produção. */
+function adiantadas<T>(ler: (id: string) => Promise<T>) {
+  const guardadas = new Map<string, Adiantada<T>>();
+  const valendo = (id: string) => {
+    const a = guardadas.get(id);
+    if (a && Date.now() - a.quando < VALE_MS) return a;
+    if (a) guardadas.delete(id);
+    return null;
+  };
+  return {
+    valendo,
+    /** Começa (ou reaproveita) a leitura. A falha só esquece a leitura. */
+    adiantar(id: string): Promise<T> {
+      const ja = valendo(id);
+      if (ja) return ja.pedido;
+      for (const [k, a] of guardadas) if (Date.now() - a.quando >= VALE_MS) guardadas.delete(k);
+      let pedido: Promise<T>;
+      try {
+        pedido = ler(id);
+      } catch (e) {
+        pedido = Promise.reject(e);
+      }
+      const a: Adiantada<T> = { quando: Date.now(), pedido, lida: null };
+      a.pedido.then(
+        (l) => (a.lida = l),
+        () => guardadas.get(id) === a && guardadas.delete(id),
+      );
+      guardadas.set(id, a);
+      return a.pedido;
+    },
+    esquecer: (id: string) => void guardadas.delete(id),
+    limpar: () => guardadas.clear(),
+  };
+}
 
-/** Começa (ou reaproveita) a leitura rápida da Produção. Nunca falha alto: a falha só esquece a leitura. */
+const rapidas = adiantadas<ProducaoAberta>((id) => lerProducaoAberta(id, { rapida: true }));
+const leves = adiantadas<ArtesDaAberta>((id) => lerArtesDaAberta(id));
+
+/** Começa (ou reaproveita) a leitura rápida da Produção, e a das artes leve junto. Nunca falha alto: a falha só esquece a
+    leitura. */
 export function adiantarAProducao(id: string): Promise<ProducaoAberta> {
-  const ja = valendo(id);
-  if (ja) return ja.pedido;
-  for (const [k, a] of adiantadas) if (Date.now() - a.quando >= VALE_MS) adiantadas.delete(k);
-  const a: Adiantada = { quando: Date.now(), pedido: lerProducaoAberta(id, { rapida: true }), lida: null };
-  a.pedido.then(
-    (l) => (a.lida = l),
-    () => adiantadas.get(id) === a && adiantadas.delete(id),
-  );
-  adiantadas.set(id, a);
-  return a.pedido;
+  void leves.adiantar(id).catch(() => undefined);
+  return rapidas.adiantar(id);
 }
 
 /** A leitura rápida para o card que abriu: a adiantada (sem ler de novo), ou uma nova. Ela é tomada: o card aberto
     de novo depois lê outra vez (o que mudou com ele aberto vale). */
 export function leituraRapida(id: string): Promise<ProducaoAberta> {
-  const pedido = adiantarAProducao(id);
-  adiantadas.delete(id);
+  const pedido = rapidas.adiantar(id);
+  rapidas.esquecer(id);
   return pedido;
 }
 
-/** O card abriu com a Produção já lida: a leitura adiantada não vale mais para a próxima vez. */
+/** #499: a lista das artes leve para o card que abriu: a adiantada no toque, ou uma nova; tomada, como a rápida. */
+export function artesLeves(id: string): Promise<ArtesDaAberta> {
+  const pedido = leves.adiantar(id);
+  leves.esquecer(id);
+  return pedido;
+}
+
+/** O card abriu com a Produção já lida: as leituras adiantadas não valem mais para a próxima vez. */
 export function esquecerAAdiantada(id: string) {
-  adiantadas.delete(id);
+  rapidas.esquecer(id);
+  leves.esquecer(id);
 }
 
 /** A Produção já lida pela leitura adiantada (null enquanto não chegou). */
-export const jaLida = (id: string): ProducaoAberta | null => valendo(id)?.lida ?? null;
+export const jaLida = (id: string): ProducaoAberta | null => rapidas.valendo(id)?.lida ?? null;
 
 /** Esquece as leituras adiantadas (os testes). */
 export function esquecerAsAdiantadas() {
-  adiantadas.clear();
+  rapidas.limpar();
+  leves.limpar();
 }
 
 /** Os eventos do card da tela que adiantam a leitura: o dedo que desce e o mouse que para sobre ele.

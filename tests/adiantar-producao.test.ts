@@ -4,13 +4,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
    o card pega a mesma promessa (sem ler duas vezes), e o card aberto de novo lê outra vez. Produções fictícias. */
 
 const lerProducaoAberta = vi.fn((id: string, _o?: unknown) => Promise.resolve({ card: { id } }));
-vi.mock('../src/dados/armazenamento', () => ({ lerProducaoAberta: (id: string, o: unknown) => lerProducaoAberta(id, o as never) }));
+const lerArtesDaAberta = vi.fn((_id: string) => Promise.resolve({ artesDoCard: [{ nome: 'GC', itens: ['GC'], feita: false, fogo: 1 }] }));
+vi.mock('../src/dados/armazenamento', () => ({ lerProducaoAberta: (id: string, o: unknown) => lerProducaoAberta(id, o as never), lerArtesDaAberta: (id: string) => lerArtesDaAberta(id) }));
 
-const { adiantarAProducao, adiantarNoCard, esquecerAAdiantada, esquecerAsAdiantadas, jaLida, leituraRapida, PAUSA_DO_MOUSE_MS } = await import('../src/ui/adiantarProducao');
+const { adiantarAProducao, adiantarNoCard, artesLeves, esquecerAAdiantada, esquecerAsAdiantadas, jaLida, leituraRapida, PAUSA_DO_MOUSE_MS } = await import('../src/ui/adiantarProducao');
 
 beforeEach(() => {
   esquecerAsAdiantadas();
   lerProducaoAberta.mockClear();
+  lerArtesDaAberta.mockClear();
   vi.useRealTimers();
 });
 
@@ -59,5 +61,20 @@ describe('a leitura adiantada da Produção', () => {
     expect(lerProducaoAberta).toHaveBeenCalledTimes(1);
     card.onPointerDown({ target: {} as EventTarget });
     expect(lerProducaoAberta).toHaveBeenCalledTimes(1);
+  });
+
+  it('#499: o toque também adianta a lista das artes leve; o card que abre pega a mesma, uma vez', async () => {
+    const p = adiantarAProducao('prod-6');
+    expect(lerArtesDaAberta).toHaveBeenCalledWith('prod-6');
+    const leve = artesLeves('prod-6');
+    expect(await leve).toEqual({ artesDoCard: [{ nome: 'GC', itens: ['GC'], feita: false, fogo: 1 }] });
+    expect(lerArtesDaAberta).toHaveBeenCalledTimes(1);
+    await p;
+    // tomada: a próxima abertura lê de novo; sem o toque, o card aberto lê na hora
+    await artesLeves('prod-6');
+    expect(lerArtesDaAberta).toHaveBeenCalledTimes(2);
+    // a falha da leve não atrapalha a rápida
+    lerArtesDaAberta.mockImplementationOnce(() => Promise.reject(new Error('fora do ar')));
+    await expect(adiantarAProducao('prod-7')).resolves.toEqual({ card: { id: 'prod-7' } });
   });
 });

@@ -86,3 +86,17 @@ describe('o card aberto sem esperar o Trello (#441)', () => {
     expect(rapida.artesDoCard.map((x) => x.nome)).toEqual(['TITULO DO FILME', 'SABADO']);
   });
 });
+
+describe('a lista das artes leve (#499)', () => {
+  it('com so=artes, só as artes do card (e o que fica em volta delas no card), do banco, iguais às da leitura rápida', async () => {
+    const { chefe, producao, pedidos } = await preparado();
+    const r = await chefe(`/api/producoes/aberta?producao=${producao}&so=artes`);
+    expect(r.status).toBe(200);
+    const leve = (await r.json()) as Record<string, unknown>;
+    expect(Object.keys(leve).sort()).toEqual(['artesDoCard', 'artesEmDuvida', 'descricao', 'roteiro', 'voce']);
+    const rapida = (await (await chefe(`/api/producoes/aberta?producao=${producao}&sincronizar=0`)).json()) as Record<string, unknown>;
+    for (const k of Object.keys(leve)) expect(leve[k], k).toEqual(rapida[k]);
+    expect(pedidos).toEqual([]);
+    expect((await chefe('/api/producoes/aberta?producao=nao-existe&so=artes')).status).toBe(404);
+  });
+});

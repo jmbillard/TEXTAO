@@ -6964,6 +6964,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const busca = new URL(req.url, 'http://x').searchParams;
       const id = (busca.get('producao') ?? '').trim().slice(0, 100);
       if (!id) return json(res, 400, { erro: 'Falta a Produção.' });
+      // #499: com `so=artes`, só a lista das artes (artesNaTela), do banco, em poucos ms
+      if (busca.get('so') === 'artes') {
+        const leve = artesNaTela(id, eu);
+        return leve ? json(res, 200, leve) : json(res, 404, { erro: 'Essa Produção não existe mais.' });
+      }
       const rapida = busca.get('sincronizar') === '0';
       // #499: o tempo de cada trecho, no log quando a leitura passa do limite
       const t = tempos.comecar('/aberta');
@@ -8636,6 +8641,49 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       ...(lidos?.redatores ?? []).map((r) => ({ nome: r.nome, email: r.email ?? '', papel: 'Redator' })),
     ];
   }
+  /** O Roteiro ligado como o card aberto mostra (#233, #255, #391): a versão, quando chegou, as artes do texto, o selo
+      e o tempo. null sem Roteiro. @param roteiro producoes.roteiroDe */
+  function roteiroDaAberta(roteiro) {
+    return roteiro
+      ? {
+          versao: Math.max(Number(roteiro.meta.versao) || 1, roteiro.meta.v2De ? 2 : 1),
+          em: roteiro.criadoEm,
+          // #255: as artes do texto (a conta do checklist), o "N no texto" do card
+          ...(Number.isInteger(roteiro.nArtes) ? { artesNoTexto: roteiro.nArtes } : {}),
+          // #391: as artes do texto que ficaram fora do checklist (as que já existem e as ✕), com o "N no texto"
+          ...(() => {
+            const doc = roteiro.doc?.();
+            if (doc?.type !== 'doc') return {};
+            try {
+              return { artesDoTexto: foraDoCardDoTexto(roteiro.meta, doc) };
+            } catch (e) {
+              console.warn(`[card] não li as artes do texto: ${e instanceof Error ? e.message : e}`);
+              return {};
+            }
+          })(),
+          // #233: o selo e o tempo, para quem fecha a chamada (só os que o roteiro diz)
+          ...(typeof roteiro.meta.selo === 'string' && roteiro.meta.selo.trim() ? { selo: roteiro.meta.selo.trim() } : {}),
+          ...(Number(roteiro.meta.duracaoAlvoSeg) > 0 ? { duracaoAlvoSeg: Number(roteiro.meta.duracaoAlvoSeg), duracaoModo: roteiro.meta.duracaoModo === 'max' ? 'max' : 'fechar' } : {}),
+          ...(Number(roteiro.meta.duracaoEstimadaSeg) > 0 ? { duracaoEstimadaSeg: Number(roteiro.meta.duracaoEstimadaSeg) } : {}),
+        }
+      : null;
+  }
+  /**
+   * #499: a lista das artes leve do card aberto: as artes do card e o que fica em volta delas (a Descrição acima, o Roteiro
+   * ligado que decide o arranjo, o designer de quem pede), só do banco, sem nenhuma leitura de rede: o card mostra a lista
+   * assim que ela chega, e a leitura rápida e a inteira vêm por cima. null sem a Produção.
+   */
+  function artesNaTela(id, eu = null) {
+    const p = typeof id === 'string' ? producoes.uma(id) : null;
+    if (!p) return null;
+    return {
+      artesDoCard: artesDaCopia(id, producoes.naJanela(id)),
+      artesEmDuvida: producoes.artesEmDuvida(id),
+      descricao: p.descricao ?? '',
+      voce: eu?.email ? (pessoas.designerDoEmail(eu.email)?.nome ?? null) : null,
+      roteiro: roteiroDaAberta(producoes.roteiroDe(id)),
+    };
+  }
   async function abertaNaTela(id, eu = null, medida = null) {
     // #499: cada leitura que vai à rede com o tempo dela (servidor/tempos.mjs), quando quem pede mede
     const medir = (trecho, promessa) => (medida ? medida.medir(trecho, promessa) : promessa);
@@ -8733,29 +8781,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // #347: as artes do texto que não casaram sozinhas com nenhuma do card: "qual arte é esta?"
       artesEmDuvida: producoes.artesEmDuvida(id),
       // a versão do Roteiro, pela regra de versaoDoRoteiro (src/modelo/versoes.ts): V1 sem versão nova
-      roteiro: roteiro
-        ? {
-            versao: Math.max(Number(roteiro.meta.versao) || 1, roteiro.meta.v2De ? 2 : 1),
-            em: roteiro.criadoEm,
-            // #255: as artes do texto (a conta do checklist), o "N no texto" do card
-            ...(Number.isInteger(roteiro.nArtes) ? { artesNoTexto: roteiro.nArtes } : {}),
-            // #391: as artes do texto que ficaram fora do checklist (as que já existem e as ✕), com o "N no texto"
-            ...(() => {
-              const doc = roteiro.doc?.();
-              if (doc?.type !== 'doc') return {};
-              try {
-                return { artesDoTexto: foraDoCardDoTexto(roteiro.meta, doc) };
-              } catch (e) {
-                console.warn(`[card] não li as artes do texto: ${e instanceof Error ? e.message : e}`);
-                return {};
-              }
-            })(),
-            // #233: o selo e o tempo, para quem fecha a chamada (só os que o roteiro diz)
-            ...(typeof roteiro.meta.selo === 'string' && roteiro.meta.selo.trim() ? { selo: roteiro.meta.selo.trim() } : {}),
-            ...(Number(roteiro.meta.duracaoAlvoSeg) > 0 ? { duracaoAlvoSeg: Number(roteiro.meta.duracaoAlvoSeg), duracaoModo: roteiro.meta.duracaoModo === 'max' ? 'max' : 'fechar' } : {}),
-            ...(Number(roteiro.meta.duracaoEstimadaSeg) > 0 ? { duracaoEstimadaSeg: Number(roteiro.meta.duracaoEstimadaSeg) } : {}),
-          }
-        : null,
+      roteiro: roteiroDaAberta(roteiro),
       designersAtivos: pessoas.designersAtivos().map((d) => d.nome),
       atracoes: cadastro.map((a) => a.nome),
       campanhas: campanhas.daProducao(id),
