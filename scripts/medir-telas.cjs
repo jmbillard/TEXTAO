@@ -352,12 +352,40 @@ async function rodar(navegador, base, tela) {
   const ehJs = (r) => /\.m?js(\?|$)/.test(r.url) || /javascript/.test(r.mime);
   const jsNoConteudo = [...reqs.values()].filter((r) => ehJs(r) && r.enc > 0).reduce((t, r) => t + r.enc, 0);
   let abriu = null;
+  let inteiro = null;
+  let detalhe = null;
   if (tela.depois) {
     await p.evaluate(marcar('abriu', tela.depois.seletor));
+    // #497: o card inteiro (as artes lidas, sem o "Lendo…"), à parte do primeiro desenho do painel
+    if (tela.depois.inteiro) await p.evaluate(marcar('inteiro', tela.depois.inteiro));
+    // #497: o detalhe depois do toque: os pedidos (código e servidor) e as tarefas longas do navegador
+    await p.evaluate(() => {
+      window.__longas = [];
+      try {
+        new PerformanceObserver((l) => window.__longas.push(...l.getEntries().map((e) => ({ inicio: e.startTime, dura: e.duration })))).observe({ type: 'longtask' });
+      } catch {}
+      window.__eventos = [];
+      try {
+        new PerformanceObserver((l) => window.__eventos.push(...l.getEntries().filter((e) => /pointer|click|mouse/.test(e.name)).map((e) => ({ nome: e.name, inicio: e.startTime, processa: e.processingStart, fim: e.processingEnd })))).observe({ type: 'event', durationThreshold: 16 });
+      } catch {}
+    });
     const t0 = await p.evaluate(() => performance.now());
     await tela.depois.acao(p);
     await p.waitForFunction(() => window.__marcas?.abriu != null, null, { timeout: 60_000, polling: 50 });
     abriu = (await p.evaluate(() => window.__marcas.abriu)) - t0;
+    if (tela.depois.inteiro) {
+      await p.waitForFunction(() => window.__marcas?.inteiro != null, null, { timeout: 60_000, polling: 50 });
+      inteiro = (await p.evaluate(() => window.__marcas.inteiro)) - t0;
+    }
+    await p.waitForTimeout(1500);
+    detalhe = await p.evaluate((t0) => ({
+      pedidos: performance
+        .getEntriesByType('resource')
+        .filter((e) => e.startTime >= t0 - 5)
+        .map((e) => ({ url: e.name.replace(/^https?:\/\/[^/]+/, ''), inicio: e.startTime - t0, fim: e.responseEnd - t0, espera: e.responseStart - e.requestStart, bytes: e.encodedBodySize })),
+      longas: window.__longas.filter((l) => l.inicio >= t0 - 5).map((l) => ({ inicio: l.inicio - t0, dura: l.dura })),
+      eventos: window.__eventos.map((e) => ({ nome: e.nome, inicio: e.inicio - t0, processa: e.processa - t0, fim: e.fim - t0 })),
+    }), t0);
   }
   const pronto = await p.evaluate(() => window.__marcas.pronto);
   const final = tela.depois ? await p.evaluate(() => window.__marcas.abriu) : pronto;
@@ -365,7 +393,7 @@ async function rodar(navegador, base, tela) {
   await p.waitForTimeout(2500);
   const fcp = await p.evaluate(() => performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? null);
   const js = [...reqs.values()].filter(ehJs);
-  const res = { jsNoConteudo, fcp, pronto: tela.depois ? final : pronto, prontoAntes: tela.depois ? pronto : null, abriu, jsEnc: js.reduce((s, r) => s + r.enc, 0), jsDec: js.reduce((s, r) => s + r.dec, 0), nJs: js.length, erros };
+  const res = { jsNoConteudo, fcp, pronto: tela.depois ? final : pronto, prontoAntes: tela.depois ? pronto : null, abriu, inteiro, detalhe, jsEnc: js.reduce((s, r) => s + r.enc, 0), jsDec: js.reduce((s, r) => s + r.dec, 0), nJs: js.length, erros };
   await ctx.close();
   return res;
 }
@@ -375,10 +403,25 @@ async function medirTela(navegador, base, tela) {
   for (let i = 0; i < RODADAS; i++) {
     const r = await rodar(navegador, base, tela);
     rodadas.push(r);
-    console.log(`  ${tela.nome} #${i + 1}: FCP ${ms(r.fcp)}, pronto ${ms(r.pronto)}, JS ${kb(r.jsEnc)} (${r.nJs} arquivos)`);
+    console.log(`  ${tela.nome} #${i + 1}: FCP ${ms(r.fcp)}, pronto ${ms(r.pronto)}${r.abriu != null ? `, toque até o painel ${ms(r.abriu)}` : ''}${r.inteiro != null ? `, até o card inteiro ${ms(r.inteiro)}` : ''}, JS ${kb(r.jsEnc)} (${r.nJs} arquivos)`);
+    if (process.env.DETALHE && r.detalhe) {
+      for (const d of r.detalhe.pedidos) console.log(`      pedido ${ms(d.inicio)} → ${ms(d.fim)} (espera do servidor ${ms(d.espera)}, ${kb(d.bytes)}) ${d.url}`);
+      for (const l of r.detalhe.longas) console.log(`      tarefa longa em ${ms(l.inicio)}: ${ms(l.dura)}`);
+      for (const e of r.detalhe.eventos) console.log(`      evento ${e.nome} em ${ms(e.inicio)}, tratado de ${ms(e.processa)} a ${ms(e.fim)}`);
+    }
   }
   const m = (k) => mediana(rodadas.map((r) => r[k]));
-  return { ...tela, fcp: m('fcp'), pronto: m('pronto'), prontoAntes: m('prontoAntes'), abriu: m('abriu'), jsEnc: m('jsEnc'), jsDec: m('jsDec'), jsNoConteudo: m('jsNoConteudo'), nJs: m('nJs'), erros: rodadas.flatMap((r) => r.erros), rodadas };
+  return { ...tela, fcp: m('fcp'), pronto: m('pronto'), prontoAntes: m('prontoAntes'), abriu: m('abriu'), inteiro: m('inteiro'), jsEnc: m('jsEnc'), jsDec: m('jsDec'), jsNoConteudo: m('jsNoConteudo'), nJs: m('nJs'), erros: rodadas.flatMap((r) => r.erros), rodadas };
+}
+
+/** #497: o toque de verdade, com o dedo um instante na tela (80 ms entre descer e subir), contado desde que desce. */
+async function tocar(p, alvo) {
+  await alvo.scrollIntoViewIfNeeded();
+  const c = await alvo.boundingBox();
+  await p.mouse.move(c.x + c.width / 2, c.y + c.height / 2);
+  await p.mouse.down();
+  await p.waitForTimeout(80);
+  await p.mouse.up();
 }
 
 /* ---------------------------------------------------------------- 3. o relatório */
@@ -443,7 +486,7 @@ const git = (c) => {
       email: LIA,
       hash: '#/designer/producoes',
       seletor: '.prod-card',
-      depois: { seletor: 'section.card-aberto', acao: (p) => p.locator('.prod-card', { has: p.locator('.prod-claquete', { hasText: 'Festa na Praça' }) }).first().locator('.prod-claquete').first().click() },
+      depois: { seletor: 'section.card-aberto', inteiro: 'section.card-aberto .pa-arte', acao: (p) => tocar(p, p.locator('.prod-card', { has: p.locator('.prod-claquete', { hasText: 'Festa na Praça' }) }).first().locator('.prod-claquete').first()) },
       seletorTexto: '`section.card-aberto` (o painel do card), depois de abrir as Produções e tocar no card',
     },
     { id: 'folha', nome: 'Folha de escrita', base: serv.url, email: RITA, hash: `#/roteiros/${ROTEIRO}`, seletor: '.texto-escrita', seletorTexto: '`.texto-escrita` (o texto editável da folha)' },
