@@ -874,9 +874,11 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
         icone="arte"
         // #395: no card entregue, sem contador, o "N no texto · M a produzir" vai no title do rótulo
         dica={tituloDasArtes.rotulo}
-        extra={daArte ? contaDasArtes : undefined}
-        resumo={<ResumoDasArtes artes={artes} />}
-        pe={!daArte && card.designers.length > 0 ? <span className="cu-pessoas">{card.designers.map((d) => <Fragment key={d}>{pessoa(d, 'Designer', undefined, ehVoce(d, voce))}</Fragment>)}</span> : undefined}
+        // #459 e #501: recolhida, a mesma linha nos dois cards ("N de M artes" e os designers no fim): a conta à direita
+        // do rótulo, na designer, só com a seção aberta (recolhida, ela já está no resumo)
+        extra={daArte && abertas.has('artes') ? contaDasArtes : undefined}
+        resumo={resumoDasArtes(artes.length, feitas, contaAsProntas(card.etapa))}
+        pe={card.designers.length > 0 ? <span className="cu-pessoas">{card.designers.map((d) => <Fragment key={d}>{pessoa(d, 'Designer', undefined, ehVoce(d, voce), 'design')}</Fragment>)}</span> : undefined}
         aberta={abertas.has('artes')}
         alternar={() => alternar('artes')}
       >
@@ -1635,8 +1637,12 @@ function RotuloDaFicha({ id, icone, children }: { id?: string; icone: NomeIcone;
 }
 
 /** O resumo das Artes recolhidas: os nomes (#487: a arte renomeada no card ou no Trello não leva marca). */
-function ResumoDasArtes({ artes }: { artes: readonly ArteDoCard[] }) {
-  return <>{artes.map((a) => a.nome).join(' · ') || 'sem a lista de artes'}</>;
+/** #459 e #501: o resumo do Design recolhido, só a conta ("3 de 5 artes"; no card entregue, "5 artes"), nunca os nomes
+    das artes (com muitas, viravam um paredão ao lado do rótulo). */
+export function resumoDasArtes(n: number, feitas: number, conta: boolean): string {
+  if (!n) return 'sem a lista de artes';
+  const artes = n === 1 ? 'arte' : 'artes';
+  return conta ? `${feitas} de ${n} ${artes}` : `${n} ${artes}`;
 }
 
 export function Secao({ id, titulo, icone, dica, extra, resumo = '', pe, acao, aberta = true, alternar, fixa = false, children }: { id: SecaoDoCard | string; titulo: string; /** #459: o ícone da seção pai, antes do título (as de dentro não têm) */ icone?: NomeIcone; /** #395: o title do rótulo (o "N no texto · M a produzir" do card entregue) */ dica?: string; extra?: ReactNode; /** o que a recolhida mostra (a linha do tempo, #295: o último evento, a mesma peça da lista) */ resumo?: ReactNode; /** #459: recolhida, a pessoa no fim da linha (a bolinha e o nome), como no Roteiro */ pe?: ReactNode; acao?: ReactNode; aberta?: boolean; alternar?: () => void; /** sem recolher (o card resumido da Agenda, #241): o rótulo é só o título, e o corpo fica à vista */ fixa?: boolean; children: ReactNode }) {

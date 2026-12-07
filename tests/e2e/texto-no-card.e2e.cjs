@@ -161,6 +161,24 @@ async function noComputador(nav, s, tema, visao, email) {
   assert.equal(await painel.locator('.cu-descricao-destaque .cu-descricao-texto').evaluate((e) => getComputedStyle(e).fontSize), '16.5px');
   await capturar(p, `texto-${nome}`);
 
+  // #459 e #501: o Design recolhido, a mesma linha nos dois cards: "N de M artes" e os designers no fim, sem os nomes das artes
+  {
+    const design = painel.locator('.cu-secao[data-secao="artes"]');
+    const estavaAberta = !(await design.evaluate((e) => e.classList.contains('fechada')));
+    if (estavaAberta) await design.locator('#cu-rotulo-artes').click();
+    await painel.locator('.cu-secao.fechada[data-secao="artes"]').waitFor();
+    const resumo = (await design.locator('.cu-resumo').innerText()).trim();
+    assert.match(resumo, /^\d+ de 4 artes$/, `${nome}: o resumo do Design recolhido (${resumo})`);
+    for (const a of ARTES) assert.ok(!(await design.locator('.cu-rotulo, .cu-resumo-linha').first().innerText()).includes(a), `${nome}: sem o nome da arte no resumo (${a})`);
+    assert.deepEqual(await design.locator('.cu-resumo-pe .cu-nome').allInnerTexts(), ['Dora', 'Lia'], `${nome}: os designers no fim da linha`);
+    assert.equal(await design.locator('.cu-rotulo .cu-contas').count(), 0, `${nome}: a conta só no resumo`);
+    await capturar(p, `design-recolhido-${nome}`);
+    if (estavaAberta) {
+      await design.locator('#cu-rotulo-artes').click();
+      await painel.locator('.cu-secao[data-secao="artes"]:not(.fechada)').waitFor();
+    }
+  }
+
   // 2. a arte acesa, nos dois sentidos, e o clique na marca leva até a arte, que pisca
   if (visao === 'designer') {
     const li = painel.locator('.pa-arte[data-arte="A GRANDE FINAL AO VIVO"]');

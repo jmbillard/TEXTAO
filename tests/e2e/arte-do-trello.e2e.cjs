@@ -246,10 +246,10 @@ async function principal() {
         for (const [quem, email, hash] of [['designer', DORA, '#/designer/producoes'], ['editor', CARLA, '#/editor/producoes']]) {
           const { ctx, p, erros } = await nasProducoes(navegador, s.url, email, hash, { ...opcoes, colorScheme: tema });
           const card = await abrirCard(p, 'Show da Tarde');
-          // o editor começa com as Artes recolhidas: o resumo mostra o nome do card, sem marca
+          // o editor começa com as Artes recolhidas: o resumo é só a conta (#459: sem os nomes das artes)
           const recolhida = card.locator('.cu-secao.fechada[data-secao="artes"]');
           if (await recolhida.count()) {
-            assert.match(await recolhida.locator('.cu-resumo').innerText(), /AO VIVO HOJE NA TV/, `${quem} ${nome}: o nome do card no resumo das Artes`);
+            assert.match(await recolhida.locator('.cu-resumo').innerText(), /^\d+( de \d+)? artes?$/, `${quem} ${nome}: a conta no resumo das Artes`);
             await capturar(p, `card-${quem}-${nome}-recolhida`);
             await recolhida.locator('.cu-rotulo button').click();
             await p.waitForTimeout(500);
