@@ -36,3 +36,36 @@ export function rolarQuandoCouber(rolagem: number, depois?: () => void) {
   };
   requestAnimationFrame(tentar);
 }
+
+/** #507: a rolagem das áreas que rolam dentro da tela (não a da página): por chave, a de cima e a do lado. */
+export type Rolagens = Record<string, { top: number; left: number }>;
+
+/** A chave de uma área que rola: a primeira classe dela e o `data-praca` do bloco em que está (a coluna de cada praça). */
+const chaveDaArea = (el: Element) => `${el.closest<HTMLElement>('[data-praca]')?.dataset.praca ?? ''}|${el.classList[0] ?? el.tagName}`;
+
+/**
+ * #507: guarda em `rolagens` a rolagem de cada área que rola dentro de `raiz` (as praças para o lado, a coluna de cada
+ * praça), enquanto a pessoa rola; devolve o que para de guardar.
+ */
+export function guardarRolagens(raiz: HTMLElement, rolagens: Rolagens) {
+  const rolou = (e: Event) => {
+    const el = e.target;
+    if (!(el instanceof Element) || !raiz.contains(el)) return;
+    rolagens[chaveDaArea(el)] = { top: el.scrollTop, left: el.scrollLeft };
+  };
+  raiz.addEventListener('scroll', rolou, { capture: true, passive: true });
+  return () => raiz.removeEventListener('scroll', rolou, { capture: true });
+}
+
+/** #507: refaz em `raiz` a rolagem guardada de cada área (a que não está na tela agora fica de fora). */
+export function refazerRolagens(raiz: HTMLElement, rolagens: Rolagens) {
+  // só as áreas com a classe de alguma guardada (não a tela inteira, com centenas de cards)
+  const classes = [...new Set(Object.keys(rolagens).map((k) => k.slice(k.indexOf('|') + 1)))].filter((c) => /^[\w-]+$/.test(c));
+  if (!classes.length) return;
+  for (const el of raiz.querySelectorAll(classes.map((c) => `.${c}`).join(', '))) {
+    const r = rolagens[chaveDaArea(el)];
+    if (!r) continue;
+    el.scrollTop = r.top;
+    el.scrollLeft = r.left;
+  }
+}
