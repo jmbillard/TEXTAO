@@ -274,6 +274,8 @@ async function abrirODia(p, dia) {
   if (await p.locator(`${DIA_ABERTO}[data-coluna-dia="${dia}"]`).count()) return;
   await p.locator(`.sanfona-celula[data-dia="${dia}"], .sanfona-dia[data-dia="${dia}"] > .sanfona-cab.clicavel`).first().click();
   await p.locator(`${DIA_ABERTO}[data-coluna-dia="${dia}"]`).waitFor();
+  // a sanfona abre o dia deslizando as colunas (0,42 s): até parar, o conteúdo do dia ainda muda de lugar
+  await p.waitForFunction((d) => !document.querySelector(`.sanfona-dia[data-dia="${d}"]`)?.closest('.sanfona')?.getAnimations().length, dia);
 }
 /** Os rótulos das datas e as Contas à vista, para conferir que nada aparece duplicado. */
 const datasAVista = (p) =>
