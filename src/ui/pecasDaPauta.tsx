@@ -23,9 +23,9 @@ import { dataDaClaquete } from '../modelo/vocabularios';
 import { NumeroQueConta, useEsmaeceAoMudar } from './topoDaAgenda';
 import { apelidoDaProducao, useApelidos, versoesAMaoDaProducao } from '../dados/apelidos';
 import { armazenamento } from '../dados/armazenamento';
-import { MarcaDaLetraEVersao } from './Apelido';
+import { SeloDaVersao } from './Apelido';
 import { DE_ONDE, SufixoDasVersoes } from './CodigoDasVersoes';
-import { versoesDaChamada, type FonteDasVersoes } from '../modelo/versoesDoRoteiro';
+import { nomeESeloNaTela, versoesDaChamada, type FonteDasVersoes } from '../modelo/versoesDoRoteiro';
 import type { EscalaNaPauta } from '../modelo/escalaNaPauta';
 import { iniciais } from '../dados/cores';
 
@@ -174,7 +174,9 @@ export function TextoDaClaquete({ linha, itens }: { linha: LinhaNaTela; itens?: 
   const alta = !!resumo?.alta;
   const abertas = (linha.producoes ?? []).filter((p) => p.etapa !== 'arquivada');
   // com o apelido da claquete (#120, #154), a claquete da pauta aparece ao passar o mouse
-  const texto = <span className="pauta-texto" title={linha.original ? `Claquete: ${linha.original}` : undefined}>{linha.semVersao}</span>;
+  // #508: a letra e a versão do roteiro saem do texto do nome e vão só no selo da versão (a da Produção; sem ela, a do nome)
+  const naTela = nomeESeloNaTela(linha.semVersao, resumo?.letraEVersao ?? '');
+  const texto = <span className="pauta-texto" title={linha.original ? `Claquete: ${linha.original}` : undefined}>{naTela.nome}</span>;
   // o código das versões colado no fim do nome (#152), fora do marca-texto
   return (
     <span className="pauta-nome-com-versoes">
@@ -188,8 +190,8 @@ export function TextoDaClaquete({ linha, itens }: { linha: LinhaNaTela; itens?: 
         texto
       )}
       <Versoes linha={linha} />
-      {/* a letra e a versão do roteiro da Produção (#166), só o que não é o início */}
-      <MarcaDaLetraEVersao marca={resumo?.letraEVersao ?? ''} nome={linha.semVersao} />
+      {/* o selo da versão (#166, #508): a letra e a versão do roteiro, só o que não é o início */}
+      <SeloDaVersao marca={naTela.selo} />
       {/* o fim do período da claquete, junto do dia dela (#346): "até 20/9" */}
       <AteDaLinha linha={linha} />
     </span>

@@ -14,6 +14,7 @@ import { Riscado } from './Riscado';
 import { resumoDoForaDoCard, textosDaOrigem, type ArtesForaDoCard as ArtesForaDoCardDoTexto, type OrigemDaArte } from '../modelo/exportar';
 import { BalaoAoPassar } from './BalaoAoPassar';
 import { Vagas } from './vagas';
+import { SeloDaVersao } from './Apelido';
 import './cardUniversal.css';
 
 /* As peças do card aberto universal (#233) que outras telas usam igual (#240, a revisão informativa): a pessoa (a
@@ -138,13 +139,9 @@ export function TituloDoCard({ alvo, claquete, apelido, podeMudar, versaoDoRotei
     }
   };
   const podeEditar = podeMudar && !!claquete.trim();
-  /* #459: o selo da versão do roteiro (só da V2 em diante) colado no fim do título, depois do "(PAH)": um span de texto
+  /* #459, #508: o selo da versão do roteiro (só o que não é a A V1) colado no fim do título, depois do "(PAH)": um span de texto
      sem espaço antes, para a linha nunca quebrar entre os dois (o título quebra só entre as palavras) */
-  const selo = versaoDoRoteiro ? (
-    <span className="cu-versao pa-versao" title="A versão do roteiro (a V1 não aparece)">
-      {versaoDoRoteiro}
-    </span>
-  ) : null;
+  const selo = versaoDoRoteiro ? <SeloDaVersao marca={versaoDoRoteiro} noTitulo /> : null;
   return (
     <>
       <div className={`cu-titulo-linha${compacto ? ' compacto' : ''}`}>

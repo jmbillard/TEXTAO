@@ -33,7 +33,7 @@ export interface ListasDoQuadro {
 
 /** Os tipos de evento da Produção. "abriu-o-projeto" é só do aviso do Padeiro (#139), na Produção já Entregue;
     "fora-do-trello" é o card apagado no quadro (#297, #322) ou movido para outro quadro (#324). */
-export type TipoDoEvento = 'fora-do-trello' | 'criada' | 'etapa' | 'arquivada' | 'desarquivada' | 'designer-entrou' | 'designer-saiu' | 'arte-marcada' | 'arte-desmarcada' | 'campo' | 'abriu-o-projeto' | 'fogo' | 'arte-apagada' | 'arte-incluida' | 'arte-renomeada' | 'arte-mantida' | 'arte-saiu' | 'arte-vista' | 'campanha-ligada' | 'campanha-tirada' | 'editada' | 'versao-montada' | 'etiqueta' | 'etiqueta-da-edicao' | 'anexo-incluido' | 'anexo-tirado' | 'pedido' | 'aprovacao' | 'escrita';
+export type TipoDoEvento = 'fora-do-trello' | 'criada' | 'etapa' | 'arquivada' | 'desarquivada' | 'designer-entrou' | 'designer-saiu' | 'arte-marcada' | 'arte-desmarcada' | 'campo' | 'abriu-o-projeto' | 'fogo' | 'arte-apagada' | 'arte-incluida' | 'arte-renomeada' | 'arte-mantida' | 'arte-saiu' | 'arte-vista' | 'campanha-ligada' | 'campanha-tirada' | 'editada' | 'versao-montada' | 'etiqueta' | 'etiqueta-da-edicao' | 'anexo-incluido' | 'anexo-tirado' | 'pedido' | 'aprovacao' | 'escrita' | 'versao-do-roteiro';
 
 export interface EventoDoAviso {
   tipo: TipoDoEvento;

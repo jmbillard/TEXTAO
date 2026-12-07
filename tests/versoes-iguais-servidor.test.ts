@@ -46,8 +46,17 @@ describe('a versão do texto só quando o texto muda (#401)', () => {
 
   it('os marcos continuam gravando, mesmo com o texto igual', async () => {
     await salvar('com-marco', corpo('UM'));
-    await salvar('com-marco', { ...corpo('UM', { meta: { claquete: 'X' } }), marco: 'exportou' });
-    expect(await versoes('com-marco')).toEqual([[2, 'exportou'], [1, 'criação']]);
+    await salvar('com-marco', { ...corpo('UM', { meta: { claquete: 'X' } }), marco: 'restaurou a versão 1' });
+    expect(await versoes('com-marco')).toEqual([[2, 'restaurou a versão 1'], [1, 'criação']]);
+  });
+
+  it('#508: exportar sem mudar o texto não guarda cópia; exportar com o texto mudado guarda', async () => {
+    await salvar('exportou', corpo('UM'));
+    await salvar('exportou', { ...corpo('UM', { meta: { claquete: 'X' } }), marco: 'exportou' });
+    await salvar('exportou', { ...corpo('UM', { meta: { claquete: 'X' } }), marco: 'exportou' });
+    expect(await versoes('exportou')).toEqual([[1, 'criação']]);
+    await salvar('exportou', { ...corpo('DOIS', { meta: { claquete: 'X' } }), marco: 'exportou' });
+    expect(await versoes('exportou')).toEqual([[2, 'exportou'], [1, 'criação']]);
   });
 
   it('as "editou o texto" já gravadas iguais à anterior saem da lista', async () => {

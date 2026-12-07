@@ -70,7 +70,8 @@ async function semear(s) {
   const como = (email) => (caminho, init = {}) => fetch(`${s.api}${caminho}`, { ...init, headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': email, ...init.headers } });
   await s.app.releituraPronta;
   for (const email of [CHEFE, LIA, EDU]) await como(email)('/eu/tour', { method: 'POST' });
-  const meta = { claquete: CLAQUETE, titulo: 'Superchef', programa: '', tipoPrograma: 'outro', dataExibicao: mais(hoje, 3), capitulo: null, edicao: '', praca: 'SP', redator: 'Bia Nunes', editor: 'Eva Manhã', locutor: 'Rui Voz', selo: 'Verifique a classificação indicativa', duracaoAlvoSeg: 30, duracaoModo: 'fechar', layout: 'padrao', status: 'rascunho' };
+  // #508: a V2 do roteiro (a V1 não aparece na linha da versão)
+  const meta = { claquete: CLAQUETE, titulo: 'Superchef', programa: '', tipoPrograma: 'outro', dataExibicao: mais(hoje, 3), capitulo: null, edicao: '', praca: 'SP', redator: 'Bia Nunes', editor: 'Eva Manhã', locutor: 'Rui Voz', selo: 'Verifique a classificação indicativa', duracaoAlvoSeg: 30, duracaoModo: 'fechar', layout: 'padrao', status: 'rascunho', versao: 2 };
   const guardar = async (fala, marco, quem) => {
     const r = await como(LIA)(`/roteiros/${ID}`, { method: 'PUT', body: JSON.stringify({ roteiro: { id: ID, meta, doc: doc(fala, quem), revisao: 1, criadoEm: sp(mais(hoje, -3), '15:48'), atualizadoEm: new Date().toISOString() }, nArtes: 4, marco }) });
     if (!r.ok) throw new Error(`roteiro: ${r.status} ${await r.text()}`);
@@ -144,7 +145,7 @@ async function conferir(painel, nome) {
   assert.ok(!PROIBIDO.test(texto), `${nome}: o texto visível do card não tem o arquivo de roteiro (${(texto.match(PROIBIDO) || [])[0]})`);
   const ruim = dicas.find((d) => PROIBIDO.test(d));
   assert.ok(!ruim, `${nome}: as dicas do card não têm o arquivo de roteiro (${ruim})`);
-  assert.match(texto, /v\d/, `${nome}: a versão continua à vista`);
+  assert.match(texto, /V\d/, `${nome}: a versão continua à vista (#508: a do roteiro, V2)`);
 }
 
 async function umaVisao(nav, s, [nomeDoTamanho, tamanho], [nomeDaVisao, email, rota]) {
@@ -161,7 +162,7 @@ async function umaVisao(nav, s, [nomeDoTamanho, tamanho], [nomeDaVisao, email, r
   }
   // aberto, a linha curta da versão (#459: a versão e o quando; o "enviou o texto" fica na linha do tempo)
   const linha = await painel.locator('.cu-texto-sobre').innerText();
-  assert.match(linha, /^v\d+ · \S+ \d{2}:\d{2}/, `${nome}: a linha da versão (${linha})`);
+  assert.match(linha, /^V\d+ · \S+ \d{2}:\d{2}/, `${nome}: a linha da versão (${linha})`);
   assert.doesNotMatch(linha, /enviou o texto/, `${nome}: a linha da versão curta (${linha})`);
   await conferir(painel, `${nome} aberto`);
   await capturar(p, `${nome}-aberto`);

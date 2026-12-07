@@ -15,9 +15,9 @@ import { useDeslize, Vagas } from './vagas';
 import { useGestoDaSemana } from './gestoDaSemana';
 import { BalaoLigar } from './BalaoLigar';
 import type { AtracaoNova } from './pecasDosCadastros';
-import { MarcaDaLetraEVersao, SufixoDaClaquete, versoesDoResumo } from './Apelido';
+import { SeloDaVersao, SufixoDaClaquete, versoesDoResumo } from './Apelido';
 import { useCodigoDasVersoes } from './CodigoDasVersoes';
-import { nomeNaTela } from '../modelo/versoesDoRoteiro';
+import { nomeESeloNaTela } from '../modelo/versoesDoRoteiro';
 import { apelidoDaProducao, apelidoDoRoteiro, relerApelidos, useApelidos } from '../dados/apelidos';
 import { agruparPorDia, artesParaMostrar, LER_ANDAMENTO_MS, claqueteParaMostrar, CRITERIOS, eixoDaSemana, filaVisivel, inicioDaSemana, isoLocal, montarSemana, mudancasDaSemana, noTrello, nomeDaEtiqueta, pedeRevisao, peDoCard, pendentes, periodoNaContagem, proximoParaRevisar as proximoDaFila, soAsPrioridades, type CardDaSemana, type CriterioDaAgenda, type EtapaDoCard, type GrupoDia, type PeDoCard } from './fila';
 import { diaDeBrasilia, hojeEmSaoPaulo } from '../modelo/prazo';
@@ -501,7 +501,9 @@ function Ficha({ r, nova, ordem, prioridade, abrir, acoes, agora, eu, versao, pr
   const [perguntando, setPerguntando] = useState(false);
   // no padrão da casa, mesmo o roteiro guardado antes dele (só a exibição; o nome guardado fica)
   // o código de versão sai do nome e volta, uma vez só e no padrão, como o sufixo das versões (#152), se a pessoa liga
-  const claquete = nomeNaTela(claqueteParaMostrar(r.meta, null, r.id)) || r.meta.titulo || r.meta.programa || 'Sem claquete';
+  // #508: a letra e a versão do roteiro escritas no fim do nome vão só no selo da versão
+  const naTela = nomeESeloNaTela(claqueteParaMostrar(r.meta, null, r.id), marcaDaLetraEVersao(letraEVersaoDoRoteiro(r.meta)));
+  const claquete = naTela.nome || r.meta.titulo || r.meta.programa || 'Sem claquete';
   const [digitado, terminou] = useDigitacao(claquete, nova);
   // as versões que a claquete sabe (#152): à mão no apelido, as da planilha ou as do roteiro (#334)
   const versoes = versoesDoResumo(r);
@@ -555,8 +557,8 @@ function Ficha({ r, nova, ordem, prioridade, abrir, acoes, agora, eu, versao, pr
               <span className="claquete-texto"><TextoDaClaquete texto={digitado} /></span>
             )}
             {terminou && <SufixoDaClaquete versoes={versoes} />}
-            {/* a letra e a versão do roteiro (#166), só o que não é o início */}
-            {terminou && <MarcaDaLetraEVersao marca={marcaDaLetraEVersao(letraEVersaoDoRoteiro(r.meta))} nome={claquete} />}
+            {/* o selo da versão (#166, #508), só o que não é o início */}
+            {terminou && <SeloDaVersao marca={naTela.selo} />}
             {ocupada && <svg className="ibeam" viewBox="0 0 12 28" aria-hidden="true"><path d="M2 2 Q6 2 6 6 V22 Q6 26 2 26 M10 2 Q6 2 6 6 M10 26 Q6 26 6 22 M3.5 14 H8.5" /></svg>}
           </span>
           {nova && !terminou && <i className="cursor" />}
@@ -735,9 +737,10 @@ function OutraData({ pe }: { pe: PeDoCard }) {
 function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corrigirLiberacao, meuEmail = '', noDiaDaExibicao = false }: { c: CardDaSemana; pe: PeDoCard | null; aberto: boolean; /** o card está no dia da exibição (o critério de exibição): o "até 20/9" do período vai junto (#346) */ noDiaDaExibicao?: boolean; /** o e-mail de quem olha: o "rev. você" do card resumido (#241) */ meuEmail?: string; abrirCard: () => void; fecharCard: () => void; abrir: () => void; tirar?: () => void; corrigirLiberacao?: (liberada: boolean) => void }) {
   const { r, etapa, andamento } = c;
   // o nome de hoje na produção da arte (o card no Trello); sem ele, o guardado no padrão da casa
-  const claquete = nomeNaTela(claqueteParaMostrar(r.meta, andamento, r.id)) || r.meta.titulo || 'Sem claquete';
+  // #508: a letra e a versão do roteiro escritas no fim do nome vão só no selo da versão
+  const naTela = nomeESeloNaTela(claqueteParaMostrar(r.meta, andamento, r.id), marcaDaLetraEVersao(letraEVersaoDoRoteiro(r.meta)));
+  const claquete = naTela.nome || r.meta.titulo || 'Sem claquete';
   const versoes = versoesDoResumo(r);
-  const letraEVersao = letraEVersaoDoRoteiro(r.meta);
   const idTitulo = `card-trello-titulo-${r.id}`;
   const eu = useRef<HTMLDivElement>(null);
   // o card simulado do roteiro de exemplo, no fim do tour: não é um card do Trello
@@ -776,8 +779,8 @@ function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corr
       </GrifoDaPrioridade>
       {/* as versões que a claquete sabe (#121, #152): o sufixo colado no fim do nome, se a pessoa liga */}
       <SufixoDaClaquete versoes={versoes} />
-      {/* a letra e a versão do roteiro (#156, #166), só o que não é o início (e não de novo, se o nome já diz) */}
-      <MarcaDaLetraEVersao marca={marcaDaLetraEVersao(letraEVersao)} nome={claquete} />
+      {/* o selo da versão (#156, #166, #508), só o que não é o início */}
+      <SeloDaVersao marca={naTela.selo} />
     </>
   );
   const rosto = (
@@ -874,7 +877,7 @@ function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corr
           }
           claquete={r.meta.claquete}
           apelido={apelidoDoRoteiro(r.id)}
-          marca={marcaDaLetraEVersao(letraEVersao)}
+          marca={naTela.selo}
           podeApelidar={podeApelidar}
           pedidoDoLapis={pedidoDoLapis}
           eu={meuEmail}

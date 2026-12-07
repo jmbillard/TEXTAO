@@ -317,10 +317,25 @@ resposta (a letra e a versão são refeitas). O roteiro respondido "é v2" (o qu
 produção da arte) é a V2. A pergunta ("já está na produção: é uma v2?") olha primeiro as **Produções** do PROMeiro
 (#355: a claquete pela chave e pela grafia comparável, nos últimos 3 meses, a mais nova primeiro), e o Teable só de
 reserva. Os roteiros de antes, com a versão e sem letra, valem como A. O card aberto da agenda sempre
-diz a letra (A sem letra) e a versão (V1 sem versão nova); o título e a claquete (na agenda, nas Produções, na Pauta,
-na revisão e no editor) só mostram o que não é o início, depois do nome e do código das versões: "B", "V2", "B V2";
-nunca "A V1", e não de novo se o nome já diz. Não são as **versões da chamada** (o código "(AH)" no fim do nome).
-_Evitar_: revisão, histórico de versões (o que o editor guarda a cada mudança)
+diz a letra (A sem letra) e a versão (V1 sem versão nova); o título e a claquete (no card, na agenda, nas Produções, na
+Pauta, na Fila, na revisão e no editor) só mostram o que não é o início, no **selo da versão**, depois do nome e do
+código das versões: "B", "V2", "B V2"; nunca "A V1". Regra revista em 07/12/2026 (#508; a de antes, "não de novo se o
+nome já diz", saiu): o selo sempre aparece, e a letra e a versão escritas no fim do nome ("VEM AI 2027 V2", "… B",
+"… B V2") saem do texto do nome na tela e ficam só no selo ("VEM AI 2027" + V2). É só a exibição: o nome guardado não
+muda. O selo é a letra e a versão guardadas no roteiro; sem elas (a A V1, ou o roteiro que entrou como novo e só o nome
+diz a versão), a que o nome diz. **Exportar não cria versão**: a versão do roteiro só muda pelo ciclo acima; as cópias
+do texto que o PROMeiro guarda (a cada edição, envio ou restauração; exportar sem mudar o texto não guarda cópia) contam
+só na linha do tempo da revisão, e o card mostra a versão do roteiro, a mesma do título ("V2 · qui 17:47 · 30''"; sem
+nada na V1). Tudo que muda a versão do roteiro (a versão nova, a letra nova, a correção da resposta "já foi liberada?")
+aparece na linha do tempo do card, com quem e quando ("Lia passou o roteiro para a V2", "Lia corrigiu a versão do
+roteiro: V2 → B"). Não são as **versões da chamada** (o código "(AH)" no fim do nome).
+_Evitar_: revisão, histórico de versões (o que o editor guarda a cada mudança); "v3" da cópia do texto no card
+
+**Selo da versão** (#508):
+A pastilha no fim do título e da claquete que diz a **versão do roteiro** ("B", "V2", "B V2"; nada na A V1), em todo
+lugar onde eles aparecem. Sempre com o complemento: o **selo** sozinho é o da faixa etária. A letra e a versão escritas
+no fim do nome vão só nele, nunca no texto do nome.
+_Evitar_: chip, marca da versão, selo (sozinho)
 
 **Texto do roteiro** (no card):
 O roteiro lido dentro do card aberto (e a barra dele, recolhida): o texto da revisão, as artes marcadas, a versão, quem

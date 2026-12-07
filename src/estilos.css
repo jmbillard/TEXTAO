@@ -2529,8 +2529,9 @@ html.com-cursor-meu { min-height: 100%; }
 .card-semana:hover .card-lixo, .card-lixo:focus-visible { opacity: 1; }
 .card-lixo:hover { color: var(--perigo); background: var(--papel); }
 @media (hover: none) { .card-lixo { opacity: 1; } }
-/* a letra e a versão do roteiro depois do nome (#156, #166): "B", "V2", "B V2", discretas como o código das versões */
-.marca-letra-versao { font-weight: 500; color: var(--tinta2); white-space: nowrap; }
+/* o selo da versão (#508): a letra e a versão do roteiro no fim do nome ("B", "V2", "B V2"), a pastilha neutra do título
+   do card, em tamanho de linha; o título do card (`.cu-titulo > .cu-versao`) tem a medida dele */
+.selo-da-versao.no-nome { display: inline-block; margin-left: 2px; padding: 0 6px; border-radius: 6px; background: var(--neutro); color: var(--tinta2); font: 600 0.78em/1.6 var(--mono); letter-spacing: 0; white-space: nowrap; vertical-align: 0.12em; }
 /* o menu do clique direito do card (#156): no ponto do clique, por cima de tudo */
 .menu.menu-de-contexto { position: fixed; z-index: 60; min-width: 190px; }
 .menu-de-contexto .menu-item { color: var(--tinta); font: 500 13.5px var(--sans); cursor: pointer; }

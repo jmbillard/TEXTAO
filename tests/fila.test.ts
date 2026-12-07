@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { agruparPorDia, artesParaMostrar, claqueteParaMostrar, filaVisivel, pendentes, proximoParaRevisar } from '../src/ui/fila';
 import { herdarTipos, manterAsDuas, substituirVersao } from '../src/modelo/versoes';
-import { corrigirLiberacao, letraEVersaoDoRoteiro, marcaDaLetraEVersao, marcaDepoisDoNome, proximaLetraEVersao, versaoDoRoteiro } from '../src/modelo/letraEVersao';
+import { corrigirLiberacao, letraEVersaoDoRoteiro, marcaDaLetraEVersao, proximaLetraEVersao, versaoDoRoteiro } from '../src/modelo/letraEVersao';
 import { dataDaClaquete } from '../src/modelo/vocabularios';
 import { reconhecerPraca as pracaDaClaquete } from '../src/modelo/pracas';
 import { exportar, pendencias, pendenciasDetalhadas } from '../src/modelo/exportar';
@@ -174,12 +174,7 @@ describe('versão nova de um roteiro', () => {
     expect(marcaDaLetraEVersao({ letra: 'A', versao: 2 })).toBe('V2');
     expect(marcaDaLetraEVersao({ letra: 'B', versao: 1 })).toBe('B');
     expect(marcaDaLetraEVersao({ letra: 'B', versao: 2 })).toBe('B V2');
-    // não repete o que o nome já diz
-    expect(marcaDepoisDoNome('V2', 'FUT 27/11 V2 (AH)')).toBe('');
-    expect(marcaDepoisDoNome('B V2', 'FUT 27/11 b v2')).toBe('');
-    expect(marcaDepoisDoNome('B', 'FUT 27/11 B')).toBe('');
-    expect(marcaDepoisDoNome('B', 'PLANO B 27/11')).toBe('B');
-    expect(marcaDepoisDoNome('V2', 'FUT 27/11')).toBe('V2');
+    // #508: a regra antiga ("não de novo, se o nome já diz") saiu: o selo da versão sempre aparece (selo-da-versao.test.ts)
   });
 
   it('corrigir a resposta no detalhe do card (#166): a letra e a versão refeitas da anterior', () => {

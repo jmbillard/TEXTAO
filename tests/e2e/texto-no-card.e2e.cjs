@@ -10,7 +10,9 @@
 //    marcadas (#487: sem o nome de antes riscado, nem da marca antiga); as seções à direita; a ficha na cabeça e a linha do tempo no pé (#441);
 // 2. a arte acesa: o mouse numa arte do card acende a marca no texto, e o contrário (o fundo tingido, sem faixa);
 //    clicar na marca leva até a arte, que pisca;
-// 3. a versão: sempre e só a mais nova, sem o seletor de versões, e a linha dela curta ("v2 · hoje 09:30", #459);
+// 3. a versão: sempre e só a mais nova, sem o seletor de versões, e a linha dela curta ("V2 · hoje 09:30", #459; #508:
+//    a versão do roteiro, a mesma do selo do título, e não a conta das cópias do texto, que são 3: exportar sem mudar o
+//    texto não guarda cópia);
 //    embaixo do texto, o redator e o "abrir a revisão" (sem "N artes no texto"); o "Roteiro · Ver" sai da ficha;
 // 4. o topo preso ao rolar; a Descrição em destaque; o "+" da subpasta no rótulo da saída;
 // 5. sem o roteiro ligado, uma coluna só, com as seções na largura toda (o rótulo em cima do conteúdo; #441).
@@ -74,7 +76,7 @@ async function semear(s) {
   const como = (email) => (caminho, init = {}) => fetch(`${s.api}${caminho}`, { ...init, headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': email, ...init.headers } });
   await s.app.releituraPronta;
   for (const email of [CHEFE, LIA, EDU]) await como(email)('/eu/tour', { method: 'POST' });
-  const meta = { claquete: CLAQUETE, titulo: 'Superchef', programa: '', tipoPrograma: 'outro', dataExibicao: mais(hoje, 3), capitulo: null, edicao: '', praca: 'SP', redator: 'Bia Nunes', editor: 'Eva Manhã', locutor: '', selo: '', duracaoAlvoSeg: 30, duracaoModo: 'fechar', layout: 'padrao', status: 'rascunho' };
+  const meta = { claquete: CLAQUETE, titulo: 'Superchef', programa: '', tipoPrograma: 'outro', dataExibicao: mais(hoje, 3), capitulo: null, edicao: '', praca: 'SP', redator: 'Bia Nunes', editor: 'Eva Manhã', locutor: '', selo: '', duracaoAlvoSeg: 30, duracaoModo: 'fechar', layout: 'padrao', status: 'rascunho', versao: 2 };
   const guardar = async (fala, marco, quem) => {
     const r = await como(LIA)(`/roteiros/${ID}`, { method: 'PUT', body: JSON.stringify({ roteiro: { id: ID, meta, doc: doc(fala, quem), revisao: 1, criadoEm: sp(mais(hoje, -3), '15:48'), atualizadoEm: new Date().toISOString() }, nArtes: 4, marco }) });
     if (!r.ok) throw new Error(`roteiro: ${r.status} ${await r.text()}`);
@@ -83,6 +85,8 @@ async function semear(s) {
   await guardar('O REALITY MAIS SABOROSO DA TV.', undefined, 'DOZE CHEFS, UMA COZINHA SÓ: ');
   await guardar('O REALITY MAIS SABOROSO DA TV.', 'exportou', 'DOZE CHEFS, UMA COZINHA SÓ: ');
   await guardar('O REALITY MAIS SABOROSO DA TELEVISÃO.', 'exportou');
+  await guardar('O REALITY MAIS GOSTOSO DA TELEVISÃO.', 'exportou');
+  await guardar('O REALITY MAIS GOSTOSO DA TELEVISÃO.', 'exportou');
   s.db.prepare('UPDATE producoes SET roteiro_id = ? WHERE claquete = ?').run(ID, CLAQUETE);
   const producao = s.db.prepare('SELECT id FROM producoes WHERE claquete = ?').get(CLAQUETE).id;
   s.db.prepare('UPDATE producoes SET artes_mudadas = ? WHERE id = ?').run(JSON.stringify([{ arte: 'A GRANDE FINAL AO VIVO', antes: 'A FINAL AO VIVO', deOnde: 'revisao', quem: 'Bia Nunes', quando: sp(hoje, '09:30') }]), producao);
@@ -157,7 +161,8 @@ async function noComputador(nav, s, tema, visao, email) {
   // #487: a marca antiga (artes_mudadas) não aparece mais, sem migração: nada riscado no texto do card
   assert.equal(await painel.locator('.cu-texto-caixa del, .cu-texto-caixa .arte-antes-no-texto').count(), 0, `${nome}: sem o nome de antes riscado`);
   // #459: a linha da versão curta, a versão e o quando (quem mudou e o quê ficam na revisão e na linha do tempo)
-  assert.match((await painel.locator('.cu-texto-sobre').innerText()).replace(/\s+/g, ' '), /^v2 · \S+ \d{2}:\d{2}( · .*)?$/, `${nome}: a linha curta da versão`);
+  assert.match((await painel.locator('.cu-texto-sobre').innerText()).replace(/\s+/g, ' '), /^V2 · \S+ \d{2}:\d{2}( · .*)?$/, `${nome}: a linha curta da versão (#508: a do roteiro, não a cópia 3)`);
+  assert.equal((await painel.locator('.cu-titulo .selo-da-versao').innerText()).trim(), 'V2', `${nome}: o selo da versão do título diz a mesma (#508)`);
   assert.doesNotMatch(await painel.locator('.cu-texto-sobre').innerText(), /exportou|Lia Moraes/, `${nome}: sem quem mudou nem o quê`);
   // embaixo do texto: o redator e o "abrir a revisão", sem "N artes no texto"; o "Roteiro · Ver" sai da ficha
   assert.match((await painel.locator('.cu-texto-pe').innerText()).replace(/\s+/g, ' '), /Redator.*Bia.*abrir a revisão/i, `${nome}: o pé do texto`);

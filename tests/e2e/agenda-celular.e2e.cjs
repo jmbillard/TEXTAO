@@ -1407,7 +1407,7 @@ async function letraEVersaoNaAgenda(navegador, url, api, conferir) {
     conferir((await liberacao.getByRole('radio', { name: 'Sim' }).getAttribute('aria-checked')) === 'true', rotulo('a resposta guardada aparece marcada'));
     if (CAPTURAS) await p.locator('.card-aberto').screenshot({ path: `${CAPTURAS}/agenda-letra-b.png` });
     await liberacao.getByRole('radio', { name: 'Não' }).tap();
-    await p.waitForFunction(() => document.querySelector('.secao-trello .sanfona [data-card="agdletrab"] .marca-letra-versao')?.textContent?.trim() === 'V2', null, { timeout: 5000 });
+    await p.waitForFunction(() => document.querySelector('.secao-trello .sanfona [data-card="agdletrab"] .selo-da-versao')?.textContent?.trim() === 'V2', null, { timeout: 5000 });
     await p.waitForTimeout(300);
     conferir((await nome()) === `${naAgenda} V2` && (await pastilha()) === 'V2', rotulo(`corrigida para "Não": a A V2 (${await nome()}, ${await pastilha()})`));
     let mb = null;
