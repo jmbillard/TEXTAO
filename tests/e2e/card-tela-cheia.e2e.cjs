@@ -2,7 +2,9 @@
 // 1. o botão fica ao lado do X, com o mesmo tamanho; title e aria-label "Tela cheia" e aria-pressed;
 // 2. o clique leva o card a ocupar ~a janela (inset 0, sem raio); o segundo clique volta ao tamanho de antes;
 // 3. fechar e reabrir volta ao normal; o Esc continua fechando;
-// 4. no celular não há botão; 5. com a conversa aberta em tela cheia, nada vaza (a conversa ao lado do card).
+// 4. no celular não há botão; 5. com a conversa aberta em tela cheia, nada vaza (a conversa ao lado do card);
+// 6. (#459) na janela estreita (900 e 700 px), a caixa do card nunca passa da janela, quadro a quadro, ao entrar na tela
+// cheia nem ao sair dela; com o movimento reduzido, a troca é direta e acaba no lugar certo.
 // Com CAPTURAS=pasta, grava as capturas.
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
@@ -97,6 +99,46 @@ const foto = async (p, nome) => { if (CAPTURAS) await p.screenshot({ path: join(
       assert.equal(await p.locator('.card-aberto .card-aberto-expandir').getAttribute('aria-pressed'), 'false');
       await ctx.close();
       console.log('ok computador');
+    }
+    // #459: a janela estreita: quadro a quadro, a caixa do card nunca passa da janela, ao entrar e ao sair da tela cheia
+    for (const [w, h] of [[900, 800], [700, 800]]) {
+      const { ctx, p } = await abrirOCard(c, { width: w, height: h });
+      const normal = await caixa(p, '.card-aberto');
+      for (const fase of ['entra', 'sai']) {
+        await p.evaluate(() => {
+          window.__quadros = [];
+          const t0 = performance.now();
+          const quadro = () => {
+            const r = document.querySelector('.card-aberto').getBoundingClientRect();
+            window.__quadros.push([r.left, r.top, r.right, r.bottom]);
+            if (performance.now() - t0 < 700) requestAnimationFrame(quadro);
+          };
+          requestAnimationFrame(quadro);
+        });
+        await p.locator('.card-aberto .card-aberto-expandir').click();
+        await p.waitForTimeout(800);
+        const quadros = await p.evaluate(() => window.__quadros);
+        assert.ok(quadros.length > 10, `quadros medidos: ${quadros.length}`);
+        const fora = quadros.filter(([l, t, r, b]) => l < -1 || t < -1 || r > w + 1 || b > h + 1);
+        assert.deepEqual(fora, [], `${w}px, ${fase}: a caixa do card passou da janela`);
+      }
+      const depois = await caixa(p, '.card-aberto');
+      assert.ok(Math.abs(depois.x - normal.x) <= 1 && Math.abs(depois.width - normal.width) <= 1, `${w}px: volta ao tamanho de antes`);
+      await ctx.close();
+      console.log(`ok janela estreita ${w}px`);
+    }
+    // #459: o movimento reduzido: a troca é direta (sem a animação) e acaba no lugar
+    {
+      const { ctx, p } = await abrirOCard(c, { width: 900, height: 800 }, { reducedMotion: 'reduce' });
+      await p.locator('.card-aberto .card-aberto-expandir').click();
+      assert.equal(await p.locator('.card-aberto').evaluate((e) => e.getAnimations().filter((a) => a.playState === 'running').length), 0, 'sem animação no movimento reduzido');
+      const cheio = await caixa(p, '.card-aberto');
+      assert.ok(Math.abs(cheio.x) <= 1 && Math.abs(cheio.width - 900) <= 1, `reduzido, tela cheia: ${JSON.stringify(cheio)}`);
+      await p.locator('.card-aberto .card-aberto-expandir').click();
+      const volta = await caixa(p, '.card-aberto');
+      assert.ok(Math.abs(volta.x - 24) <= 1 && Math.abs(volta.width - 852) <= 1, `reduzido, de volta: ${JSON.stringify(volta)}`);
+      await ctx.close();
+      console.log('ok movimento reduzido');
     }
     // o tablet: tela cheia sem a conversa; com ela, a conversa cobre a metade direita
     {

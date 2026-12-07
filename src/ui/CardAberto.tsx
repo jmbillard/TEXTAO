@@ -175,6 +175,10 @@ export function CardAberto({ origem, titulo, fechar, largura, children }: { orig
   const alternar = useCallback(() => {
     if (fechando.current) return;
     antesDaTroca.current = [painel.current, camadaAgora.current?.querySelector<HTMLElement>('.conversa-do-card') ?? null].flatMap((el) => (el ? [[el, el.getBoundingClientRect()] as [HTMLElement, DOMRect]] : []));
+    /* #459: a transição do CSS (a margem e a largura, a do lado da conversa) sai antes da troca de classe: na cascata ela
+       vale por cima da animação, e na janela estreita o painel passava da tela (a margem andava junto com o left) e
+       voltava; sem ela, a medida nova é a do fim, e a animação vai só de uma medida à outra */
+    for (const [el] of antesDaTroca.current) el.style.transition = 'none';
     setCheia((v) => !v);
   }, []);
   const telaCheia = useMemo(() => ({ cheia, alternar }), [cheia, alternar]);
@@ -183,15 +187,16 @@ export function CardAberto({ origem, titulo, fechar, largura, children }: { orig
   useLayoutEffect(() => {
     const antes = antesDaTroca.current;
     antesDaTroca.current = null;
-    if (!antes || semMovimento()) return;
+    if (!antes) return;
     for (const [el, r0] of antes) {
-      if (typeof el.animate !== 'function') continue;
       const r1 = el.getBoundingClientRect();
-      if (Math.abs(r1.width - r0.width) < 1 && Math.abs(r1.height - r0.height) < 1 && Math.abs(r1.left - r0.left) < 1 && Math.abs(r1.top - r0.top) < 1) continue;
-      const q = (r: DOMRect): Keyframe => ({ left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`, marginLeft: '0px', maxHeight: 'none' });
-      el.style.transition = 'none';
-      const a = el.animate([q(r0), q(r1)], { duration: ABRE_MS, easing: ABRE });
       const fim = () => { el.style.transition = ''; };
+      if (semMovimento() || typeof el.animate !== 'function' || (Math.abs(r1.width - r0.width) < 1 && Math.abs(r1.height - r0.height) < 1 && Math.abs(r1.left - r0.left) < 1 && Math.abs(r1.top - r0.top) < 1)) {
+        fim();
+        continue;
+      }
+      const q = (r: DOMRect): Keyframe => ({ left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`, marginLeft: '0px', maxHeight: 'none' });
+      const a = el.animate([q(r0), q(r1)], { duration: ABRE_MS, easing: ABRE });
       a.onfinish = fim;
       a.oncancel = fim;
     }
