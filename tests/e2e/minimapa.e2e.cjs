@@ -146,7 +146,10 @@ async function noComputador(navegador, url, api, tema, curto, longo) {
     // #279: à esquerda da folha, a 24px dela; a folha e a lateral no vão de sempre
     assert.ok(Math.abs(folha.x - (m.x + m.width) - 24) <= 1.5 && m.x >= 0, `${nome}: o minimapa à esquerda da folha (${JSON.stringify({ m, folha, lado })})`);
     assert.ok(lado.x - (folha.x + folha.width) <= 30, `${nome}: a folha e a lateral no vão de sempre, com o minimapa (${folha.x + folha.width} → ${lado.x})`);
-    assert.equal(Math.round(folha.y), Math.round(lado.y), `${nome}: a folha e a lateral alinhadas no alto`);
+    // #414: a coluna da lateral sobe 2 px, com o recuo de 2 px em cima (que guarda o anel da claquete): o que se alinha
+    // com a folha é o conteúdo dela
+    const conteudo = await p.locator('aside.lado').evaluate((e) => e.getBoundingClientRect().top + parseFloat(getComputedStyle(e).paddingTop));
+    assert.equal(Math.round(folha.y), Math.round(conteudo), `${nome}: a folha e a lateral alinhadas no alto`);
     assert.ok(Math.abs(m.width - 80) <= 1, `${nome}: o minimapa com 80px (${m.width})`);
     assert.ok(folha.width <= 761, `${nome}: a folha não fica mais larga que antes (${folha.width})`);
     assert.equal((await mapa.innerText()).trim(), '', `${nome}: sem texto explicativo`);
