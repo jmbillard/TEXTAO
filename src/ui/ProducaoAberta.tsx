@@ -732,9 +732,10 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   const voceEditor = daPauta?.voce !== undefined ? daPauta.voce : (lida?.voceEditor ?? null);
   /** O editor não vê o próprio turno (a arte e a coordenação, que monta a pauta, veem). */
   const semTurno = (l: LinhaDoCardNaPauta) => ehVoce(l.editor, voceEditor) && !pode('pauta');
-  /** Uma pessoa do card (a `PessoaNoCard`): um balão aberto por vez, como os outros balões do card. */
-  const pessoa = (nome: string, papel: string, tirar?: () => void, voceAqui = false) => {
-    const m: Menu = `pessoa:${papel}:${nome}`;
+  /** Uma pessoa do card (a `PessoaNoCard`): um balão aberto por vez, como os outros balões do card. Com `onde`, a mesma
+      pessoa em dois lugares do card (#459: o redator na barra do Roteiro recolhido e no pé do texto) abre só o dela. */
+  const pessoa = (nome: string, papel: string, tirar?: () => void, voceAqui = false, onde = '') => {
+    const m: Menu = `pessoa:${papel}:${nome}${onde ? `:${onde}` : ''}`;
     return <PessoaNoCard p={pessoaDe(nome, papel)} voce={voceAqui} tirar={tirar && podeMudar ? () => tirar() : undefined} aberto={menu === m} alternar={() => (menu === m ? fecharMenu() : (setMenu(m), setAncora(null)))} fechar={fecharMenu} />;
   };
 
@@ -1212,10 +1213,10 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
     </CaixaQueSobe>
   );
   /** #408: o texto do roteiro, com o redator e o "abrir a revisão" no pé (#417: o mesmo pé na seção recolhida) */
-  const redatorDoTexto = (
+  const redatorDoTexto = (onde: string) => (
     <>
       <span className="cu-texto-quem">Redator</span>
-      {card.redator ? <span className="cu-pessoas">{pessoa(card.redator, 'Redator')}</span> : <Vazio pequeno como="span">sem redator</Vazio>}
+      {card.redator ? <span className="cu-pessoas">{pessoa(card.redator, 'Redator', undefined, false, onde)}</span> : <Vazio pequeno como="span">sem redator</Vazio>}
     </>
   );
   /* #441: o tempo e o selo do roteiro, à vista de todos (é o editor quem fecha a chamada no tempo): na linha da versão do
@@ -1245,10 +1246,10 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
     prepararTroca(arranjo === 'duas');
     alternar('texto-ao-lado');
   };
-  const caixaDoTexto = texto && <TextoDoRoteiroNoCard producao={card.id} texto={texto} titulo={!roteiroNoLugar} encolher={roteiroNoLugar ? undefined : trocarORoteiro} duracao={duracao} revisao={hashDoRoteiro || undefined} pe={redatorDoTexto} />;
+  const caixaDoTexto = texto && <TextoDoRoteiroNoCard producao={card.id} texto={texto} titulo={!roteiroNoLugar} encolher={roteiroNoLugar ? undefined : trocarORoteiro} duracao={duracao} revisao={hashDoRoteiro || undefined} pe={redatorDoTexto('texto')} />;
   /* #471: recolhido, a barra de uma linha só (a versão e o dia, o tempo, o locutor, o selo, o redator e o "abrir a
      revisão"), sem o nome do arquivo */
-  const barraDoTexto = texto && <BarraDoTextoRecolhido texto={texto} tempo={tempoDaChamada} locutor={texto.meta?.locutor?.trim() || undefined} selo={selo || undefined} pe={redatorDoTexto} revisao={hashDoRoteiro || undefined} />;
+  const barraDoTexto = texto && <BarraDoTextoRecolhido texto={texto} tempo={tempoDaChamada} locutor={texto.meta?.locutor?.trim() || undefined} selo={selo || undefined} pe={redatorDoTexto('barra')} revisao={hashDoRoteiro || undefined} />;
   /* o texto do roteiro como seção: no celular, a que recolhe no topo (#408); encolhido no computador, a linha recolhida
      no topo da coluna (o chevron traz o roteiro de volta ao lado) */
   const secaoDoTexto =
