@@ -90,7 +90,7 @@ export function BarraDoTextoRecolhido({ texto, tempo, locutor, selo, pe, revisao
       <span className="cu-barra-tempo">{tempo || <span className="cu-barra-sem-tempo">sem tempo</span>}</span>
       {locutor && (
         <span className="cu-barra-chip cu-barra-locutor" title={`Locutor: ${locutor}`}>
-          <b>LOC</b> {locutor}
+          <b>LOC:</b> {locutor}
         </span>
       )}
       {selo && (
