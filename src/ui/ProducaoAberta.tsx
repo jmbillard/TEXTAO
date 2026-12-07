@@ -322,6 +322,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   const { encolhida } = useCabecaDoCard(area, !!card, `${lida?.card ? lida.card.poster : card?.poster}|${!!lida?.sessaoDeFilme}|${!!lida}`);
   const prepararTroca = useTrocaDoRoteiro(corpo, `${celular}|${abertas.has('texto-ao-lado')}`);
   const [menuDoCard, setMenuDoCard] = useState<{ x: number; y: number } | null>(null);
+  const maisAcoes = useRef<HTMLButtonElement>(null);
   // o clique no "…" com o menu aberto fecha (o menu já fechou no pointerdown, fora dele): não abre de novo
   const menuAbertoNoToque = useRef(false);
   const cardAgora = useRef(card);
@@ -1269,11 +1270,33 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
       ))}
     </>
   );
-  /* #441: o menu "…" do card: Abrir no Trello (o card que saiu dele, parado, "Fora do Trello") e Apagar */
-  const itensDoMenu: ItemDoMenu[] = [
-    ...(veOTrello && (foraDoTrello || lida?.trello) ? [{ nome: foraDoTrello ? 'Fora do Trello' : 'Abrir no Trello', icone: 'quadro' as const, href: lida?.trello ?? undefined, desligado: foraDoTrello || !lida?.trello, fazer: () => undefined }] : []),
-    ...(podeApagar ? [{ nome: 'Apagar', icone: 'lixo' as const, fazer: () => (setRecusa(''), setConfirmaApagar({ trello: false })) }] : []),
-  ];
+  /* #441: o menu "…" do card. #459 e #501: os itens de cada card, em grupos separados pelo fio: no celular, primeiro o
+     Status (a designer) ou as Etiquetas (o editor), que abrem a mesma escolha da cabeça, presa no "…"; depois, o lugar
+     de origem (o Trello da designer, a Pauta do editor); por fim, o Apagar */
+  const escolhaNoMenu = (m: 'etiquetas-arte' | 'etiquetas-edicao') => () => {
+    setMenu(m);
+    setAncora(maisAcoes.current?.getBoundingClientRect() ?? null);
+  };
+  const etiquetasNoMenu: ItemDoMenu[] = !celular
+    ? []
+    : daArte
+      ? podeNoCard
+        ? [{ nome: 'Status', icone: 'etiqueta', fazer: escolhaNoMenu('etiquetas-arte') }]
+        : []
+      : posicao && podeEtiquetasDaEdicao
+        ? [{ nome: 'Etiquetas', icone: 'etiqueta', fazer: escolhaNoMenu('etiquetas-edicao') }]
+        : [];
+  const origemNoMenu: ItemDoMenu[] = daArte
+    ? veOTrello && (foraDoTrello || lida?.trello)
+      ? [{ nome: foraDoTrello ? 'Fora do Trello' : 'Abrir no Trello', icone: 'quadro', href: lida?.trello ?? undefined, desligado: foraDoTrello || !lida?.trello, fazer: () => undefined }]
+      : []
+    : posicao
+      ? [{ nome: 'Abrir na Pauta', icone: 'edicao', href: hashDaPauta({ dia: posicao.dia }), mesmaAba: true, fazer: () => undefined }]
+      : [];
+  const apagarNoMenu: ItemDoMenu[] = podeApagar ? [{ nome: 'Apagar', icone: 'lixo', fazer: () => (setRecusa(''), setConfirmaApagar({ trello: false })) }] : [];
+  const itensDoMenu: ItemDoMenu[] = [etiquetasNoMenu, origemNoMenu, apagarNoMenu]
+    .filter((g) => g.length)
+    .flatMap((g, i) => g.map((it, j) => (i > 0 && j === 0 ? { ...it, separar: true } : it)));
 
   return (
     <DepoisDoPrimeiroDesenho.Provider value={pintouOCorpo}>
@@ -1373,7 +1396,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
           <div className="cu-cab-botoes">
             <BotaoDaConversa conversa={conversa} />
             {itensDoMenu.length > 0 && (
-              <button type="button" className="cu-botao-icone cu-mais-acoes" aria-haspopup="menu" aria-expanded={!!menuDoCard} aria-label="Mais ações" title="Mais ações" onPointerDown={() => (menuAbertoNoToque.current = !!menuDoCard)} onClick={(e) => {
+              <button ref={maisAcoes} type="button" className="cu-botao-icone cu-mais-acoes" aria-haspopup="menu" aria-expanded={!!menuDoCard} aria-label="Mais ações" title="Mais ações" onPointerDown={() => (menuAbertoNoToque.current = !!menuDoCard)} onClick={(e) => {
                 const r = e.currentTarget.getBoundingClientRect();
                 const estavaAberto = menuAbertoNoToque.current || !!menuDoCard;
                 menuAbertoNoToque.current = false;
@@ -1421,7 +1444,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
               <div className="cu-some">
                 <div>
                   <div className="cu-par">
-                    <dt id="pa-rotulo-campanhas">Campanhas</dt>
+                    <RotuloDaFicha id="pa-rotulo-campanhas" icone="megafone">Campanhas</RotuloDaFicha>
                     <dd className="campanhas-do-card" role="group" aria-labelledby="pa-rotulo-campanhas">
                       <EtiquetaDaCampanha modo="todas" campanhas={campanhasDoCard} tirar={podeCampanhas ? (c) => campanha(c, false) : undefined} />
                       {podeCampanhas && (
@@ -1453,20 +1476,20 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
             {daArte
               ? (podeMudar || card.designers.length > 0) && (
                   <div className="cu-par">
-                    <dt>Designers</dt>
+                    <RotuloDaFicha icone="pessoas">Designers</RotuloDaFicha>
                     <dd className="cu-pessoas">{designersDoCard}</dd>
                   </div>
                 )
               : editorDaFicha && (
                   <div className="cu-par">
-                    <dt>Editor</dt>
+                    <RotuloDaFicha icone="pessoa">Editor</RotuloDaFicha>
                     <dd className="cu-pessoas">{pessoa(editorDaFicha, 'Editor', undefined, ehVoce(editorDaFicha, voceEditor))}</dd>
                   </div>
                 )}
             {/* #441: PRAZO: o calendário e a data ("sem prazo" quando falta), a praça e as diárias (#225, para a arte e a
                 coordenação; #366: "sem escala", com os nomes no title) */}
             <div className="cu-par">
-              <dt>Prazo</dt>
+              <RotuloDaFicha icone="calendario">Prazo</RotuloDaFicha>
               <dd>
                 <p className="cu-linha cu-linha-prazo">
                   <PrazoDoCard c={card} hoje={hoje} definir={prazo.definir} convidar naFicha />
@@ -1599,6 +1622,16 @@ const diasEscritos = (dias: readonly string[]) => trechosDosDias(dias).map((t) =
  * grade única; fechada, o corpo vira a linha do resumo (o clique abre). A `acao` fica à vista mesmo fechada (o "Ver o
  * roteiro"). O corpo dobra (a altura que desliza); com o movimento reduzido, só troca.
  */
+/** #459 e #501: o rótulo da ficha da cabeça: o nome; no celular, só o ícone (o nome fica para o leitor de tela). */
+function RotuloDaFicha({ id, icone, children }: { id?: string; icone: NomeIcone; children: string }) {
+  return (
+    <dt id={id}>
+      <Icone nome={icone} tam={16} traco={1.8} />
+      <span className="cu-dt-nome">{children}</span>
+    </dt>
+  );
+}
+
 /** O resumo das Artes recolhidas: os nomes (#487: a arte renomeada no card ou no Trello não leva marca). */
 function ResumoDasArtes({ artes }: { artes: readonly ArteDoCard[] }) {
   return <>{artes.map((a) => a.nome).join(' · ') || 'sem a lista de artes'}</>;

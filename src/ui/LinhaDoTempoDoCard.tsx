@@ -302,6 +302,7 @@ export function TempoNoPe({ id, itens, aberta, alternar, pessoa }: { id: string;
     <div className={`cu-rotulo cu-pe-tempo${compacta ? ' compacta' : ''}`} ref={caixa}>
       <h3>
         <button type="button" id={`cu-rotulo-${id}`} aria-expanded={aberta} aria-controls={`cu-corpo-${id}`} onClick={alternar}>
+          <Icone nome="historico" tam={15} traco={1.8} />
           Linha do tempo
           <Icone nome="baixo" tam={13} traco={2} />
         </button>

@@ -1,6 +1,13 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
-import { Icone, type NomeIcone } from './icones';
+import {
+  Fragment,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { createPortal } from "react-dom";
+import { Icone, type NomeIcone } from "./icones";
 
 /** Um item do menu de contexto: o nome, o ícone e o que ele faz. */
 export interface ItemDoMenu {
@@ -15,6 +22,10 @@ export interface ItemDoMenu {
   desligado?: boolean;
   /** #441: o item que leva a outro lugar (o "Abrir no Trello"): o link, numa aba nova */
   href?: string;
+  /** #459: o link do app (o "Abrir na Pauta"), na mesma aba */
+  mesmaAba?: boolean;
+  /** #459: o fio (`.menu-sep`) antes do item, separando os grupos */
+  separar?: boolean;
 }
 
 /** A folga do menu até a borda da janela. */
@@ -25,59 +36,96 @@ const FOLGA = 8;
  * estar se mexendo), e sempre dentro da janela. O primeiro item recebe o foco; fecha no clique fora, no Esc, quando a
  * janela muda de tamanho e ao escolher um item.
  */
-export function MenuDeContexto({ x, y, rotulo, itens, fechar, alinhar = 'esquerda' }: { x: number; y: number; rotulo: string; itens: ItemDoMenu[]; fechar: () => void; /** #441: 'direita' põe a borda direita do menu no x (o menu "…" do card, embaixo do botão) */ alinhar?: 'esquerda' | 'direita' }) {
+export function MenuDeContexto({
+  x,
+  y,
+  rotulo,
+  itens,
+  fechar,
+  alinhar = "esquerda",
+}: {
+  x: number;
+  y: number;
+  rotulo: string;
+  itens: ItemDoMenu[];
+  fechar: () => void;
+  /** #441: 'direita' põe a borda direita do menu no x (o menu "…" do card, embaixo do botão) */ alinhar?:
+    | "esquerda"
+    | "direita";
+}) {
   const caixa = useRef<HTMLDivElement>(null);
   const [lugar, setLugar] = useState({ left: x, top: y });
   useLayoutEffect(() => {
     const e = caixa.current;
     if (!e) return;
     const { width, height } = e.getBoundingClientRect();
-    const esquerda = alinhar === 'direita' ? x - width : x;
-    setLugar({ left: Math.max(FOLGA, Math.min(esquerda, innerWidth - width - FOLGA)), top: Math.max(FOLGA, Math.min(y, innerHeight - height - FOLGA)) });
+    const esquerda = alinhar === "direita" ? x - width : x;
+    setLugar({
+      left: Math.max(FOLGA, Math.min(esquerda, innerWidth - width - FOLGA)),
+      top: Math.max(FOLGA, Math.min(y, innerHeight - height - FOLGA)),
+    });
     e.querySelector<HTMLElement>('[role^="menuitem"]:not(:disabled)')?.focus();
   }, [x, y, alinhar]);
   useEffect(() => {
-    const fora = (e: PointerEvent) => !caixa.current?.contains(e.target as Node) && fechar();
+    const fora = (e: PointerEvent) =>
+      !caixa.current?.contains(e.target as Node) && fechar();
     const tecla = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
+      if (e.key !== "Escape") return;
       e.stopPropagation();
       fechar();
     };
-    window.addEventListener('pointerdown', fora, true);
-    window.addEventListener('keydown', tecla, true);
-    window.addEventListener('resize', fechar);
+    window.addEventListener("pointerdown", fora, true);
+    window.addEventListener("keydown", tecla, true);
+    window.addEventListener("resize", fechar);
     return () => {
-      window.removeEventListener('pointerdown', fora, true);
-      window.removeEventListener('keydown', tecla, true);
-      window.removeEventListener('resize', fechar);
+      window.removeEventListener("pointerdown", fora, true);
+      window.removeEventListener("keydown", tecla, true);
+      window.removeEventListener("resize", fechar);
     };
   }, [fechar]);
   return createPortal(
-    <div ref={caixa} className="menu menu-de-contexto" role="menu" aria-label={rotulo} style={lugar} onContextMenu={(e) => e.preventDefault()}>
-      {itens.map((it) =>
-        it.href && !it.desligado ? (
-          <a key={it.nome} role="menuitem" className="menu-item" href={it.href} target="_blank" rel="noopener noreferrer" onClick={() => (fechar(), it.fazer())}>
-            <Icone nome={it.icone} tam={15} traco={1.9} />
-            <span className="menu-texto">{it.texto ?? it.nome}</span>
-          </a>
-        ) : (
-        <button
-          key={it.nome}
-          type="button"
-          role={it.marcado === undefined ? 'menuitem' : 'menuitemradio'}
-          aria-checked={it.marcado}
-          className={`menu-item${it.marcado ? ' marcado' : ''}`}
-          disabled={it.desligado}
-          onClick={() => {
-            fechar();
-            it.fazer();
-          }}
-        >
-          <Icone nome={it.icone} tam={15} traco={1.9} />
-          <span className="menu-texto">{it.texto ?? it.nome}</span>
-        </button>
-        ),
-      )}
+    <div
+      ref={caixa}
+      className="menu menu-de-contexto"
+      role="menu"
+      aria-label={rotulo}
+      style={lugar}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      {itens.map((it) => (
+        <Fragment key={it.nome}>
+          {it.separar && <div className="menu-sep" role="separator" />}
+          {it.href && !it.desligado ? (
+            <a
+              role="menuitem"
+              className="menu-item"
+              href={it.href}
+              {...(it.mesmaAba
+                ? {}
+                : { target: "_blank", rel: "noopener noreferrer" })}
+              onClick={() => (fechar(), it.fazer())}
+            >
+              <Icone nome={it.icone} tam={15} traco={1.9} />
+              <span className="menu-texto">{it.texto ?? it.nome}</span>
+            </a>
+          ) : (
+            <button
+              type="button"
+              role={it.marcado === undefined ? "menuitem" : "menuitemradio"}
+              aria-checked={it.marcado}
+              className={`menu-item${it.marcado ? " marcado" : ""}`}
+              disabled={it.desligado}
+              onClick={() => {
+                fechar();
+                it.fazer();
+              }}
+            >
+              <Icone nome={it.icone} tam={15} traco={1.9} />
+              <span className="menu-texto">{it.texto ?? it.nome}</span>
+            </button>
+          )}
+        </Fragment>
+      ))}
     </div>,
     document.body,
   );
