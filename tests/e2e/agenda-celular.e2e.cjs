@@ -691,7 +691,7 @@ async function criterio(navegador, url, conferir) {
       await p.waitForSelector('.secao-trello .sanfona');
       await p.waitForTimeout(1200);
       await p.evaluate(() => scrollTo(0, document.querySelector('.secao-trello').getBoundingClientRect().top + scrollY - 8));
-      const ativa = () => p.evaluate(() => document.querySelector('.abas-criterio [aria-selected="true"]')?.dataset.criterio);
+      const ativa = () => p.evaluate(() => document.querySelector('.abas-criterio [data-criterio][aria-selected="true"]')?.dataset.criterio);
       // o dia do card na sanfona (o aberto tem o card; o fechado, o minicard só de ver): ", hoje", ", ontem", ", amanhã"
       const colunaDe = async (id) => {
         const dia = await p.evaluate((id) => (document.querySelector(`.secao-trello .sem-data [data-card="${id}"]`) ? 'sem data' : (document.querySelector(`.secao-trello .sanfona [data-card="${id}"]`)?.closest('[data-coluna-dia]')?.dataset.colunaDia ?? null)), id);
@@ -726,7 +726,7 @@ async function criterio(navegador, url, conferir) {
       else conferir(resumos.length >= 3, rotulo(`o resumo conta até o novo (${resumos.length} resumos no caminho)`));
 
       // por entrada: a semana termina hoje, na última coluna; as setas do teclado trocam de aba
-      await p.focus('.abas-criterio [aria-selected="true"]');
+      await p.focus('.abas-criterio [data-criterio][aria-selected="true"]');
       await p.keyboard.press('ArrowLeft');
       await p.waitForTimeout(1100);
       const colunas = await p.$$eval('.secao-trello .sanfona-dia[data-coluna-dia]', (cs) => cs.map((c) => c.dataset.colunaDia));
