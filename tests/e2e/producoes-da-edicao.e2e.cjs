@@ -16,7 +16,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { checksVerdes, lugarDaLupa, itensDoMenuDoCard } = require('./coerencia.cjs');
+const { checksVerdes, lugarDaLupa, itensDoMenuDoCard, noMenuDoCard } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium, devices;
@@ -174,15 +174,14 @@ async function aEditora(navegador, url, api) {
   // #349: o balão da conversa inteiro, dentro da área que rola (não sai cortado em cima)
   const [balaoDaConversa, area] = await Promise.all([card.locator('.cu-conversa').boundingBox(), p.locator('.card-aberto-rolar').boundingBox()]);
   assert.ok(balaoDaConversa.y >= area.y + 2, `o balão da conversa inteiro (${JSON.stringify([balaoDaConversa, area])})`);
-  // #349: "Na pauta" (#439; no lugar de "Dia") e o ícone que leva à Pauta da edição, já no dia da claquete
-  const edicao = card.locator('.cu-secao[data-secao="edicao"]');
-  await edicao.locator('dt:text-is("Na pauta")').waitFor();
-  assert.equal(await edicao.locator('dt', { hasText: /^Dia$/ }).count(), 0, 'sem o "Dia"');
-  const irAPauta = edicao.getByRole('link', { name: /^Abrir a Pauta de / });
-  assert.equal(await irAPauta.getAttribute('href'), `#/pauta/dia/${ontem}`);
-  const [ic, bt] = await Promise.all([irAPauta.locator('svg').boundingBox(), irAPauta.boundingBox()]);
-  assert.ok(Math.abs(ic.x + ic.width / 2 - (bt.x + bt.width / 2)) <= 1 && Math.abs(ic.y + ic.height / 2 - (bt.y + bt.height / 2)) <= 1, 'o ícone no centro do botão');
-  await irAPauta.click();
+  // #459: o card do editor não tem a seção Edição: o "Abrir na Pauta" fica no menu "…", e leva à Pauta da edição, já no
+  // dia da claquete, na mesma aba
+  assert.equal(await card.locator('.cu-secao[data-secao="edicao"]').count(), 0, 'sem a seção Edição no card do editor');
+  const naPauta = (await itensDoMenuDoCard(card)).find((i) => i.nome === 'Abrir na Pauta');
+  assert.ok(naPauta, 'o "Abrir na Pauta" no menu do card');
+  assert.equal(naPauta.href, `#/pauta/dia/${ontem}`);
+  assert.notEqual(naPauta.alvo, '_blank', 'a Pauta na mesma aba');
+  await noMenuDoCard(card, 'Abrir na Pauta');
   await p.locator('.card-aberto-camada').waitFor({ state: 'detached' });
   await p.locator(`:is(.sanfona-dia.aberto, .sanfona-so-o-dia)[data-dia="${ontem}"]`).waitFor({ timeout: 15000 });
   assert.equal(await p.evaluate(() => location.hash), `#/pauta/dia/${ontem}`, 'a Pauta no dia da claquete');
