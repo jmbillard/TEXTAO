@@ -4,7 +4,7 @@
 
 .cu-texto-caixa { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-radius: 14px; background: var(--cartao, var(--papel)); box-shadow: 0 0 0 1px var(--regua); overflow: hidden; }
 .cu-texto-cabeca { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 14px 16px 8px; }
-.cu-texto-cabeca h3 { flex: 1 1 auto; margin: 0; font: 600 11px/1.4 var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tinta3); }
+.cu-texto-cabeca h3 { flex: 1 1 auto; display: flex; align-items: center; gap: 6px; margin: 0; font: 600 13px/1.4 var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta3); }
 .cu-texto-versoes button { padding: 5px 10px; font: 500 12.5px/1 var(--sans); font-variant-numeric: tabular-nums; }
 .cu-texto-sobre { margin: 0; padding: 0 16px 8px; font: 400 12.5px/1.4 var(--sans); color: var(--tinta3); overflow-wrap: anywhere; }
 .cu-texto-sobre b { font-weight: 600; color: var(--tinta2); }

@@ -26,19 +26,19 @@ describe('a função pelo papel', () => {
 });
 
 describe('a ordem das seções', () => {
-  it('#441: uma lista só, a Descrição no topo; o designer: Artes, Alterações, Edição, Caminhos, Anexos e Roteiro', () => {
-    expect(ORDEM.designer).toEqual(['descricao', 'artes', 'alteracoes', 'edicao', 'caminhos', 'anexos', 'roteiro']);
+  it('#501: a Descrição no topo; o designer: Design (as artes e as alterações juntas), Edição, Caminhos, Anexos e Roteiro', () => {
+    expect(ORDEM.designer).toEqual(['descricao', 'artes', 'edicao', 'caminhos', 'anexos', 'roteiro']);
   });
-  it('o editor: Edição, Caminhos e Roteiro primeiro; Artes, Alterações e Anexos depois', () => {
-    expect(ORDEM.editor).toEqual(['descricao', 'edicao', 'caminhos', 'roteiro', 'artes', 'alteracoes', 'anexos']);
+  it('#459: o editor: Roteiro, Caminhos, Design e Anexos (a edição vai na ficha da cabeça: o Editor e o Prazo)', () => {
+    expect(ORDEM.editor).toEqual(['descricao', 'roteiro', 'caminhos', 'artes', 'anexos']);
   });
 });
 
 describe('as seções abertas', () => {
   it('de início, as da função (os caminhos abertos também para o designer); a linha do tempo fechada', () => {
     // a Descrição (#253), no topo, começa aberta (com texto, aparece inteira); #441: o roteiro começa ao lado
-    expect([...secoesAbertas({}, 'designer')].sort()).toEqual(['alteracoes', 'anexos', 'artes', 'caminhos', 'descricao', 'texto-ao-lado']);
-    expect([...secoesAbertas({}, 'editor')].sort()).toEqual(['caminhos', 'descricao', 'edicao', 'roteiro', 'texto-ao-lado']);
+    expect([...secoesAbertas({}, 'designer')].sort()).toEqual(['anexos', 'artes', 'caminhos', 'descricao', 'texto-ao-lado']);
+    expect([...secoesAbertas({}, 'editor')].sort()).toEqual(['artes', 'caminhos', 'descricao', 'roteiro', 'texto-ao-lado']);
   });
   it('o que a pessoa abriu ou fechou vale por função, e as outras continuam como eram', () => {
     let pref: Record<string, unknown> = {};
@@ -51,8 +51,8 @@ describe('as seções abertas', () => {
     expect(secoesAbertas(pref, 'editor').has('tempo')).toBe(false);
   });
   it('o valor estragado vale como nenhum', () => {
-    expect([...secoesAbertas({ [CHAVE_DAS_SECOES]: 'x' }, 'editor')].sort()).toEqual(['caminhos', 'descricao', 'edicao', 'roteiro', 'texto-ao-lado']);
-    expect([...secoesAbertas({ [CHAVE_DAS_SECOES]: { editor: { edicao: 'sim' } } }, 'editor')].sort()).toEqual(['caminhos', 'descricao', 'edicao', 'roteiro', 'texto-ao-lado']);
+    expect([...secoesAbertas({ [CHAVE_DAS_SECOES]: 'x' }, 'editor')].sort()).toEqual(['artes', 'caminhos', 'descricao', 'roteiro', 'texto-ao-lado']);
+    expect([...secoesAbertas({ [CHAVE_DAS_SECOES]: { editor: { edicao: 'sim' } } }, 'editor')].sort()).toEqual(['artes', 'caminhos', 'descricao', 'roteiro', 'texto-ao-lado']);
   });
 });
 

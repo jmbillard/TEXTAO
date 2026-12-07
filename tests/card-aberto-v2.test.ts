@@ -46,6 +46,23 @@ describe('o arranjo do card', () => {
   });
 });
 
+describe('o roteiro de cada card (#459, #501)', () => {
+  it('o editor nunca tem o roteiro ao lado: uma coluna, e o roteiro abre ali mesmo', () => {
+    expect(arranjoDoCard({ texto: true, celular: false, textoAoLado: true, funcao: 'editor' })).toBe('uma');
+    expect(arranjoDoCard({ texto: true, celular: true, textoAoLado: true, funcao: 'editor' })).toBe('celular');
+  });
+  it('o editor: a Descrição, o Roteiro e as seções, numa coluna só', () => {
+    expect(colunasDoCorpo({ arranjo: 'uma', descricao: true, texto: true, funcao: 'editor' })).toEqual([['descricao', 'texto', 'secoes']]);
+    expect(colunasDoCorpo({ arranjo: 'celular', descricao: true, texto: true, funcao: 'editor' })).toEqual([['descricao', 'texto', 'secoes']]);
+  });
+  it('o designer: o Roteiro à esquerda e a Descrição no topo da coluna das seções; numa coluna, o Roteiro antes da Descrição', () => {
+    expect(colunasDoCorpo({ arranjo: 'duas', descricao: true, texto: true, funcao: 'designer' })).toEqual([['texto'], ['descricao', 'secoes']]);
+    expect(colunasDoCorpo({ arranjo: 'uma', descricao: true, texto: true, funcao: 'designer' })).toEqual([['texto', 'descricao', 'secoes']]);
+    expect(colunasDoCorpo({ arranjo: 'celular', descricao: true, texto: true, funcao: 'designer' })).toEqual([['texto', 'descricao', 'secoes']]);
+    expect(colunasDoCorpo({ arranjo: 'celular', descricao: true, texto: false, funcao: 'designer' })).toEqual([['descricao', 'secoes']]);
+  });
+});
+
 describe('a Descrição acima do texto do roteiro (#471)', () => {
   it('com descrição: logo acima do texto, aberto ao lado, recolhido e no celular', () => {
     expect(colunasDoCorpo({ arranjo: 'duas', descricao: true, texto: true })).toEqual([['descricao', 'texto'], ['secoes']]);

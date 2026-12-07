@@ -18,7 +18,7 @@ import './textoDoCard.css';
    roteiro" e as versões num `.segmento` (agora e as guardadas antes dela); embaixo da versão, quem mudou, o quê e
    quando. A versão antiga mostra a `FolhaComDiferencas` do "ver" da linha do tempo da revisão, com "o que mudou desde
    então" (sem o "restaurar": ele é da revisão). No pé, o redator e o "abrir a revisão". A rolagem fica num filho
-   interno, dentro do raio. No celular, o card põe a caixa dentro da seção "Texto do roteiro", que recolhe; recolhida, a
+   interno, dentro do raio. No celular, o card põe a caixa dentro da seção "Roteiro", que recolhe; recolhida, a
    linha dela é o mesmo pé (o `PeDoTexto`, #417). */
 
 /** Quantas versões guardadas o seletor mostra, além do "agora". */
@@ -33,7 +33,7 @@ export function sobreAVersao(v: { n: number; criadoEm: string; por: { nome: stri
 
 /**
  * O pé do texto: o redator (à esquerda) e o "abrir a revisão". O mesmo pé embaixo do texto e, no celular, na linha da
- * seção "Texto do roteiro" recolhida (#417): dá para ver quem escreveu e ir direto à revisão sem abrir a seção.
+ * seção "Roteiro" recolhida (#417): dá para ver quem escreveu e ir direto à revisão sem abrir a seção.
  * @param recolhida na linha da seção recolhida (sem o fio de cima e sem o recuo da caixa)
  */
 export function PeDoTexto({ pe, revisao, recolhida = false }: { pe?: ReactNode; revisao?: string; recolhida?: boolean }) {
@@ -129,13 +129,17 @@ export function TextoDoRoteiroNoCard({ producao, texto, titulo = true, pe, revis
               <div className="cu-rotulo cu-texto-rotulo">
                 <h3>
                   <button type="button" id="cu-rotulo-texto-ao-lado" aria-expanded="true" title="Encolher o roteiro: as seções numa coluna só" onClick={encolher}>
-                    Texto do roteiro
+                    <Icone nome="folha" tam={15} traco={1.8} />
+                    Roteiro
                     <Icone nome="baixo" tam={13} traco={2} />
                   </button>
                 </h3>
               </div>
             ) : (
-              <h3>Texto do roteiro</h3>
+              <h3>
+                <Icone nome="folha" tam={15} traco={1.8} />
+                Roteiro
+              </h3>
             ))}
           {antigas.length > 0 && (
             <div className="segmento cu-texto-versoes" role="radiogroup" aria-label="Versão do texto">

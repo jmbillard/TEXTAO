@@ -29,20 +29,22 @@ export function funcaoNoCard({ permissoes, area }: { permissoes: readonly string
   return funcaoDaArea(area);
 }
 
-/** As seções do card, na ordem (#441, o protótipo aprovado): uma lista só, a mesma nas duas colunas (a das seções, ao
-    lado do texto do roteiro), numa coluna e no celular; a ficha fica na cabeça. A Descrição (#253) no topo; depois, o
-    que importa para quem olha (o designer: Artes, Alterações; o editor: Edição, Caminhos, Roteiro) e o resto. */
+/** As seções do card, na ordem (#441; #459 e #501, os cards aprovados): uma lista só, a mesma nas duas colunas, numa
+    coluna e no celular; a ficha fica na cabeça. A Descrição (#253) no topo; depois, o que importa para quem olha. A
+    seção 'artes' é o Design (as artes e as alterações juntas; as 'alteracoes' ficam só na preferência guardada). O
+    editor não tem a seção Edição: o editor e o prazo de cada versão vão na ficha da cabeça. O 'roteiro' (a linha do
+    roteiro sem o texto no card) fica no lugar do Roteiro de cada um. */
 export const ORDEM: Record<FuncaoNoCard, readonly SecaoDoCard[]> = {
-  designer: ['descricao', 'artes', 'alteracoes', 'edicao', 'caminhos', 'anexos', 'roteiro'],
-  editor: ['descricao', 'edicao', 'caminhos', 'roteiro', 'artes', 'alteracoes', 'anexos'],
+  designer: ['descricao', 'artes', 'edicao', 'caminhos', 'anexos', 'roteiro'],
+  editor: ['descricao', 'roteiro', 'caminhos', 'artes', 'anexos'],
 };
 
 /** As abertas de início: as principais (a Descrição também: no topo, com texto, aparece inteira; vazia, é só o
     "+ descrição"); para o designer, também os anexos (na coluna estreita, #260). A linha do tempo começa sempre fechada
     (#349: mesmo para quem a abriu da outra vez). */
 const DE_INICIO: Record<FuncaoNoCard, readonly SecaoDoCard[]> = {
-  designer: ['descricao', 'artes', 'alteracoes', 'anexos', 'caminhos', 'texto-ao-lado'],
-  editor: ['descricao', 'edicao', 'caminhos', 'roteiro', 'texto-ao-lado'],
+  designer: ['descricao', 'artes', 'anexos', 'caminhos', 'texto-ao-lado'],
+  editor: ['descricao', 'roteiro', 'caminhos', 'artes', 'texto-ao-lado'],
 };
 
 type Escolhas = Partial<Record<FuncaoNoCard, Partial<Record<SecaoDoCard, boolean>>>>;

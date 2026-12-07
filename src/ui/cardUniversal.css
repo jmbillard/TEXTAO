@@ -94,11 +94,23 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cu-secao { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 12px 0; border-top: 1px solid var(--regua); }
 .cu-principal > .cu-secao:first-child { border-top: 0; padding-top: 4px; }
 .cu-rotulo { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 28px; }
-.cu-rotulo h3 { margin: 0; font: 600 11px/1.4 var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tinta3); }
+.cu-rotulo h3 { display: flex; align-items: center; gap: 6px; margin: 0; font: 600 13px/1.4 var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta3); }
 .cu-rotulo h3 button { display: inline-flex; align-items: center; gap: 4px; margin: 0 -4px; padding: 4px; border: 0; border-radius: 6px; background: none; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; white-space: nowrap; transition: background-color var(--rapido) var(--suave), color var(--rapido) var(--suave); }
 .cu-rotulo h3 button:hover { color: var(--tinta); background: var(--neutro); }
-.cu-rotulo h3 svg { transition: transform var(--medio) var(--suave); }
-.cu-rotulo h3 button[aria-expanded='false'] svg { transform: rotate(-90deg); }
+.cu-rotulo h3 svg { flex: none; }
+.cu-rotulo h3 svg:last-child { transition: transform var(--medio) var(--suave); }
+.cu-rotulo h3 button[aria-expanded='false'] svg:last-child { transform: rotate(-90deg); }
+/* #459: os rótulos de dentro de uma seção (os Designers, as Artes e as Alterações do Design): menores, sem ícone */
+.cu-sub-rotulo { display: flex; align-items: center; gap: 8px; margin: 10px 0 4px; font: 600 11px/1.4 var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tinta3); }
+.cu-corpo .cu-dobra > div > .cu-sub:first-child > .cu-sub-rotulo, .cu-corpo .cu-dobra > div > .cu-sub-rotulo:first-child { margin-top: 2px; }
+.cu-sub-rotulo .cu-contas, .cu-sub-rotulo .cu-conta { letter-spacing: 0; text-transform: none; font-weight: 400; }
+.cu-sub-pessoas { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-left: -3px; }
+.cu-sub-alteracoes { margin-top: 6px; }
+/* #459: recolhida, a pessoa no fim da linha (como no Roteiro): sem espaço, o texto encolhe primeiro (com reticências) */
+.cu-resumo-linha:has(> .cu-resumo-pe) { gap: 12px; }
+.cu-resumo-linha:has(> .cu-resumo-pe) > .cu-resumo { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cu-resumo-pe { display: inline-flex; align-items: center; flex: 0 0.001 auto; min-width: 0; margin-left: auto; }
+.cu-resumo-pe .cu-pessoas { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 4px; min-width: 0; }
 .cu-conta { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--tinta3); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .cu-conta b { font-weight: 600; color: var(--tinta2); }
 /* as artes que saíram do texto do roteiro (#255): o fundo tingido, sem unha; a pergunta em cada uma */
@@ -498,7 +510,7 @@ button.cu-titulo:hover { background: var(--neutro); }
 :root[data-theme='dark'] .cu-descricao-destaque { --tinge: 12%; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .cu-descricao-destaque { --tinge: 12%; } }
 .cu-descricao-cabeca { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
-.cu-descricao-cabeca h3 { margin: 0; font: 600 11px/1.4 var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tinta2); }
+.cu-descricao-cabeca h3 { display: flex; align-items: center; gap: 6px; margin: 0; font: 600 13px/1.4 var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta2); }
 .cu-descricao-editar { margin: -4px -8px -4px 0; color: var(--tinta2); }
 .cu-descricao-destaque .cu-descricao-texto { font: 450 16.5px/1.55 var(--sans); }
 .cu-descricao-destaque .cu-descricao-texto b, .cu-descricao-destaque .cu-descricao-texto strong { font-weight: 650; }

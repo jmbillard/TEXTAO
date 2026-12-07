@@ -1,14 +1,17 @@
 /* O card aberto v2 (#441, o protótipo aprovado): o arranjo pelo estado e a cabeça que encolhe ao rolar. Regras puras;
    o DOM fica em src/ui/cabecaDoCard.ts. */
 
+import type { FuncaoNoCard } from './secoesDoCard';
+
 /** O arranjo do card: duas colunas (o texto do roteiro à esquerda, as seções à direita), uma coluna (sem o roteiro ou
     com ele encolhido: as seções na largura do card) ou o celular (uma rolagem só). */
 export type ArranjoDoCard = 'duas' | 'uma' | 'celular';
 
-/** Duas colunas só com o texto do roteiro à vista; sem ele, ou encolhido (a preferência `texto-ao-lado`), uma. */
-export function arranjoDoCard({ texto, celular, textoAoLado }: { texto: boolean; celular: boolean; textoAoLado: boolean }): ArranjoDoCard {
+/** Duas colunas só com o texto do roteiro à vista; sem ele, ou encolhido (a preferência `texto-ao-lado`), uma. #459: o
+    card do editor é sempre uma coluna (o Roteiro abre ali mesmo, entre as seções). */
+export function arranjoDoCard({ texto, celular, textoAoLado, funcao = 'designer' }: { texto: boolean; celular: boolean; textoAoLado: boolean; funcao?: FuncaoNoCard }): ArranjoDoCard {
   if (celular) return 'celular';
-  return texto && textoAoLado ? 'duas' : 'uma';
+  return funcao === 'designer' && texto && textoAoLado ? 'duas' : 'uma';
 }
 
 /** As peças do corpo do card: a Descrição em destaque, o texto do roteiro (a caixa ou a seção recolhida) e as seções. */
@@ -19,10 +22,14 @@ export type PecaDoCorpo = 'descricao' | 'texto' | 'secoes';
  * roteiro, aberto (na coluna dele, à esquerda) ou recolhido (a linha no topo da coluna, no celular a seção no topo). Sem
  * descrição, nada vai acima (o "+ descrição" continua entre as seções); sem o texto, a Descrição abre as seções.
  */
-export function colunasDoCorpo({ arranjo, descricao, texto }: { arranjo: ArranjoDoCard; descricao: boolean; texto: boolean }): PecaDoCorpo[][] {
-  const acima: PecaDoCorpo[] = descricao ? ['descricao'] : [];
-  if (arranjo === 'duas' && texto) return [[...acima, 'texto'], ['secoes']];
-  return [[...acima, ...(texto ? (['texto'] as const) : []), 'secoes']];
+export function colunasDoCorpo({ arranjo, descricao, texto, funcao }: { arranjo: ArranjoDoCard; descricao: boolean; texto: boolean; funcao?: FuncaoNoCard }): PecaDoCorpo[][] {
+  const desc: PecaDoCorpo[] = descricao ? ['descricao'] : [];
+  const tex: PecaDoCorpo[] = texto ? ['texto'] : [];
+  /* #501: o card da designer abre pelo Roteiro (à esquerda; numa coluna, a linha no topo) e a Descrição abre a coluna
+     das seções. #459: o do editor, a Descrição e logo abaixo o Roteiro */
+  if (funcao === 'designer') return arranjo === 'duas' && texto ? [tex, [...desc, 'secoes']] : [[...tex, ...desc, 'secoes']];
+  if (arranjo === 'duas' && texto) return [[...desc, 'texto'], ['secoes']];
+  return [[...desc, ...tex, 'secoes']];
 }
 
 /** As peças da barra do texto do roteiro recolhido (#471) que somem quando a linha não cabe, na ordem em que somem: o selo
