@@ -71,6 +71,10 @@ A entrega está conferida quando:
   mais usam. Toda entrega que mexe no card aberto (`CardAberto`, `ProducaoAberta` e as seções) traz a captura
   **da designer e do editor**, lado a lado, no computador e no celular. O gestor confere as duas visões com
   cuidado e **manda as duas para o usuário** antes de fechar.
+- **as entregas grandes passam pela revisão termonuclear.** As que vão para o Opus (card, telas principais, servidor,
+  arquitetura): o gestor roda `revisao-termonuclear-qualidade` e `revisao-termonuclear` **em paralelo, em subagentes
+  novos**, sobre o diff da entrega (da partida do briefing até o HEAD). As duas só apontam; o gestor leva os achados ao
+  usuário e **nenhum vira ticket ou correção antes da aprovação dele**.
 - **as capturas mostradas ao usuário saem do branch atualizado**, depois do merge de todos os agentes, e nunca do
   branch de um agente só. Capturas de momentos diferentes confundem: uma com a Descrição embaixo, outra em cima
   (29/11/2026). Quando vários agentes mexem na mesma tela, o gestor espera todos e tira um jogo único.
