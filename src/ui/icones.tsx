@@ -69,8 +69,9 @@ const D = {
   // a aba Filmes (#156): a tira de filme, com os furos dos dois lados
   filme: 'M5 3.5h14a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19V5A1.5 1.5 0 0 1 5 3.5z M7.5 3.5v17 M16.5 3.5v17 M3.5 8h4 M3.5 12h4 M3.5 16h4 M16.5 8h4 M16.5 12h4 M16.5 16h4',
   // o lápis do apelido (#156)
-  // #459: o lápis único do app (o da edição dos caminhos dos cards aprovados): um só desenho para editar, sempre no traço 1,8
-  lapis: 'M4 20h4L19 9l-4-4L4 16z M13.5 6.5l4 4',
+  // #459: o lápis único do app (o da edição dos caminhos dos cards aprovados): um só desenho para editar, sempre no traço 1,8;
+  // o desenho dos protótipos, meia unidade para a direita e para cima, no centro do quadro (#298)
+  lapis: 'M4.5 19.5h4L19.5 8.5l-4-4L4.5 15.5z M14 6l4 4',
   // a campanha (#254): o megafone, a boca para a direita e o cabo embaixo
   megafone: 'M3.5 9.7v4a1 1 0 0 0 1 1H7l7.6 4.3a.6.6 0 0 0 .9-.5V4.9a.6.6 0 0 0-.9-.5L7 8.7H4.5a1 1 0 0 0-1 1z M7 14.7l1.2 4.4a.8.8 0 0 0 .8.6h1.2a.8.8 0 0 0 .8-1L10.1 16.4 M19 9.2a3.5 3.5 0 0 1 0 5',
   // as etiquetas do card (#237); a campanha é o megafone (#254)
