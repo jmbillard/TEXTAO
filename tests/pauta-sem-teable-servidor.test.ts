@@ -210,6 +210,32 @@ describe('"para escalar" na Pauta (#424)', () => {
     expect((await chefe('/api/pauta/escalar', { method: 'POST', body: JSON.stringify({ claquete: SHOW, dia: 'ontem', editor: 'Rui Teixeira' }) })).status).toBe(400);
   });
 
+  it('#515: a claquete sem data que veio de um roteiro é claquete na Pauta, publicada ou levada do "para escalar"', async () => {
+    const { db, chefe } = await subir();
+    const FESTIVAL = 'Festival Fict 2027 V2';
+    const MOSTRA = 'Mostra Fict 2027';
+    const ids = porProducoes(db, [FESTIVAL, MOSTRA], { perto: hoje });
+    // as duas Produções vieram de um roteiro (o Roteiro ligado a elas)
+    for (const [i, claquete] of [FESTIVAL, MOSTRA].entries()) {
+      const rot = `rotFict${i}`;
+      const meta = { claquete, titulo: '', programa: '', tipoPrograma: 'outro', dataExibicao: '', capitulo: null, edicao: '', praca: '', redator: '', editor: '', locutor: '', selo: '', duracaoAlvoSeg: null, duracaoModo: 'fechar', layout: 'padrao', status: 'rascunho' };
+      const doc = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'LOC: fala inventada' }] }] };
+      const agora = new Date().toISOString();
+      expect((await chefe(`/api/roteiros/${rot}`, { method: 'PUT', body: JSON.stringify({ roteiro: { id: rot, meta, doc, revisao: 1, criadoEm: agora, atualizadoEm: agora }, nArtes: 0 }) })).ok).toBe(true);
+      db.prepare('UPDATE producoes SET roteiro_id = ? WHERE id = ?').run(rot, ids[i]);
+    }
+    await chefe(`/api/montar-pauta?dia=${AMANHA}`, { method: 'PUT', body: JSON.stringify({ posicoes: [{ ...RASCUNHO[0], demandas: [{ id: 'd-1', texto: FESTIVAL }] }, RASCUNHO[1]] }) });
+    await chefe(`/api/montar-pauta/publicar?dia=${AMANHA}`, { method: 'POST' });
+    // a sem data que ainda não está no dia aparece no "para escalar"; a publicada, não
+    expect(((await (await chefe('/api/pauta/para-escalar')).json()) as ParaEscalar).claquetes.map((c) => c.claquete)).toEqual([MOSTRA]);
+    expect((await chefe('/api/pauta/escalar', { method: 'POST', body: JSON.stringify({ claquete: MOSTRA, dia: AMANHA, editor: 'Rui Teixeira' }) })).status).toBe(200);
+    const doChefe = (await (await chefe(`/api/pauta/dia?dia=${AMANHA}`)).json()) as Leitura;
+    expect(doChefe.linhas.map((l) => [l.editor, l.texto, l.tipo, !!l.noRascunho, l.producoes?.length])).toEqual([
+      ['Rui Teixeira', FESTIVAL, 'claquete', false, 1],
+      ['Rui Teixeira', MOSTRA, 'claquete', true, 1],
+    ]);
+  });
+
   it('no dia sem publicação, a claquete fica no rascunho', async () => {
     const { db, chefe } = await subir();
     porProducoes(db, [SHOW], { perto: hoje });

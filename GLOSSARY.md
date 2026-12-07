@@ -1947,7 +1947,9 @@ _Evitar_: coordenador (sozinho), coordenação, Produtor do design (é outro pap
 
 **Tarefa** (da pauta):
 A linha da pauta que não tem a forma de claquete (o nome da atração e a data), não é aviso nem **info**: o trabalho que
-ocupa o editor, como COMUNICAÇÃO, CALHAUS, PROJETO CALHAUS ou uma peça sem data. A **tarefa fixa** é a que se repete
+ocupa o editor, como COMUNICAÇÃO, CALHAUS, PROJETO CALHAUS ou uma peça sem data. O que veio de um roteiro nunca é
+tarefa (#515): a linha com o nome de uma claquete cuja Produção está ligada a um **Roteiro** é claquete, com ou sem data
+no nome ("Festival Fict 2027 V2"). A **tarefa fixa** é a que se repete
 toda semana na mesma posição. Saiu da Pauta e do Montar a pauta (ADR 0008): a que está no Teable fica lá, **de fora**,
 e publicar não a apaga.
 
