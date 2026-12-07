@@ -151,9 +151,11 @@ async function umaVisao(nav, s, [nomeDoTamanho, tamanho], [nomeDaVisao, email, r
   const nome = `${nomeDaVisao}-${nomeDoTamanho}`;
   const celular = tamanho.width < 600;
   const { ctx, p, painel, erros } = await abrir(nav, s, tamanho, email, rota);
-  // no celular, o texto começa recolhido; no computador, aberto ao lado
-  if (celular) {
-    await tocar(painel.locator('#cu-rotulo-texto'), true);
+  // no celular e no card do editor (#459, o Roteiro entre as seções), o texto começa recolhido; no computador, o da
+  // designer abre ao lado
+  const noLugar = celular || nomeDaVisao === 'edicao';
+  if (noLugar) {
+    await tocar(painel.locator('#cu-rotulo-texto'), celular);
     await painel.locator('.cu-texto-caixa').waitFor();
     await assentar(p);
   }
@@ -163,14 +165,14 @@ async function umaVisao(nav, s, [nomeDoTamanho, tamanho], [nomeDaVisao, email, r
   await conferir(painel, `${nome} aberto`);
   await capturar(p, `${nome}-aberto`);
   // recolhido
-  if (celular) await tocar(painel.locator('#cu-rotulo-texto'), true);
+  if (noLugar) await tocar(painel.locator('#cu-rotulo-texto'), celular);
   else await tocar(painel.locator('#cu-rotulo-texto-ao-lado'), false);
   await painel.locator('.cu-secao[data-secao="texto"].fechada').waitFor();
   await assentar(p);
   await conferir(painel, `${nome} recolhido`);
   await capturar(p, `${nome}-recolhido`);
   // volta como estava (a preferência é guardada por pessoa)
-  if (!celular) {
+  if (!noLugar) {
     await tocar(painel.locator('#cu-rotulo-texto'), false);
     await painel.locator('.cu-texto-caixa').waitFor();
   }

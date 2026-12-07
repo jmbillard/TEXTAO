@@ -167,7 +167,10 @@ async function noCard(navegador, s, { tema, celular }) {
         await campo.fill('SELO');
         await campo.press('Enter');
         await secao.locator('li.pa-arte[data-arte="SELO"]').waitFor({ timeout: 8000 });
-        await secao.locator('li.pa-arte[data-arte="SELO"] button.tirar-arte').click();
+        // #501: no toque, o lápis fica no lugar da lixeira, e a lixeira vai para dentro da edição
+        const selo = secao.locator('li.pa-arte[data-arte="SELO"]');
+        if (await selo.locator('.lapis-da-arte').count()) await selo.locator('.lapis-da-arte').click();
+        await selo.locator('button.tirar-arte[aria-label^="Apagar"]').click();
         await secao.locator('li.pa-arte[data-arte="SELO"]').waitFor({ state: 'detached', timeout: 8000 });
         assert.equal(await p.locator('.pa-falha, [role="alert"]').filter({ hasText: /permissão|atribui/ }).count(), 0, `${onde}: nenhuma recusa`);
       }
@@ -180,7 +183,8 @@ async function noCard(navegador, s, { tema, celular }) {
       await capturar(p, `03-card-${visao}-${nome}`);
       if (!SO_CAPTURAS) {
         assert.equal(await item.locator('button').count(), 0, `${onde}: só para ler`);
-        assert.equal(await secao.locator('.pa-nova-arte, button.tirar-arte').count(), 0, `${onde}: sem incluir nem apagar`);
+        // #459: as Alterações ficam dentro do Design, e o "+ alteração" delas continua do editor
+        assert.equal(await secao.evaluate((e) => [...e.querySelectorAll('.pa-nova-arte, button.tirar-arte')].filter((b) => !b.closest('.cu-sub-alteracoes')).length), 0, `${onde}: sem incluir nem apagar`);
       }
     }
     assert.deepEqual(erros, [], `${onde}: sem erros na página`);
