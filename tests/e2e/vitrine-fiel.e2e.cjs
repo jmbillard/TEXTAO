@@ -54,7 +54,8 @@ const medir = (p) =>
       for (const e of peca.querySelectorAll('*')) {
         if (e.closest('svg') && e.tagName !== 'svg') continue;
         const cs = getComputedStyle(e);
-        if (cs.display === 'none' || cs.position === 'fixed') continue;
+        // o invisível não vaza (a régua escondida que mede o caminho, recortada na caixa dela)
+        if (cs.display === 'none' || cs.position === 'fixed' || cs.visibility === 'hidden') continue;
         const b = e.getBoundingClientRect();
         if (!b.width || !b.height) continue;
         if (b.right > pr.right + 1 || b.left < pr.left - 1) {
@@ -89,7 +90,8 @@ const medir = (p) =>
         const cs = getComputedStyle(el);
         if (cs.display === 'none' || cs.visibility === 'hidden') continue;
         const txt = t.textContent;
-        const letra = /[\p{L}\p{N}]/u;
+        // o "_" junta as palavras (o nome de arquivo, o caminho): para o navegador, é uma palavra só, longa, que quebra onde precisar
+        const letra = /[\p{L}\p{N}_]/u;
         for (const m of txt.matchAll(/[\p{L}\p{N}]{3,8}/gu)) {
           if (letra.test(txt[m.index - 1] ?? '') || letra.test(txt[m.index + m[0].length] ?? '')) continue;
           const r = document.createRange();
