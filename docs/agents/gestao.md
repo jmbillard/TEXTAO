@@ -52,9 +52,9 @@ Cada briefing traz, nesta ordem:
    - n8n, Teable e Trello de verdade: só leitura;
    - issues: o subagente não comenta nem fecha.
 7. **Como trabalhar**: skill `tdd`; `npx tsc --noEmit -p .` e os testes do arquivo com frequência, `npx vitest run`
-   inteiro no fim; skill `code-review` desde o HEAD de partida; commit em pt-BR com o rodapé de autoria e push na
+   inteiro no fim; skill `code-review` desde o HEAD de partida; skill `deslop` no próprio diff antes de subir; commit em pt-BR com o rodapé de autoria e push na
    branch da sessão.
-8. **O relatório**: os SHAs, cada critério atendido, o número de testes, os achados da revisão, as decisões tomadas
+8. **O relatório**: os SHAs, cada critério atendido, o número de testes, os achados da revisão, o que a `deslop` tirou, as decisões tomadas
    por conta própria, as variáveis novas e as capturas de tela.
 
 ## Ao receber a entrega

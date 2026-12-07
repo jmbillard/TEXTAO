@@ -40,3 +40,6 @@ O fluxo do dia a dia: `/grill-with-docs` → `/to-spec` → `/to-tickets` → `/
 
 `grilling`, `domain-modeling`, `codebase-design`, `tdd`, `diagnosing-bugs`, `code-review`, `pr`, `prototype`,
 `research`, `wizard`, `writing-for-agents`.
+
+`deslop` (adaptada do Cursor, licença MIT, `cursor/plugins`): tira do diff da própria entrega o lixo de código
+gerado por IA; todo agente que muda código roda antes de subir.
