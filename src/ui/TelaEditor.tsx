@@ -2032,9 +2032,9 @@ function Estatisticas({ saida, complexidade, paginas, original }: { saida: Saida
     <footer className="estatisticas" aria-label="Números do roteiro">
       <span><b>{numero(total)}</b> {total === 1 ? 'palavra' : 'palavras'}</span>
       <span><b>{numero(locucao)}</b> na locução</span>
-      <span className="tempo" title="Locução e sonoras, no ritmo médio de leitura de chamada">≈ <b>{duracaoLegivel(saida.roteiro.duracaoEstimadaSeg)}</b> de leitura</span>
+      <span className="tempo">≈ <b>{duracaoLegivel(saida.roteiro.duracaoEstimadaSeg)}</b> de leitura</span>
       <span><b>{numero(caracteres)}</b> caracteres</span>
-      <span title="Artes a produzir"><b>{nArtes}</b> {nArtes === 1 ? 'arte' : 'artes'}</span>
+      <span><b>{nArtes}</b> {nArtes === 1 ? 'arte' : 'artes'}</span>
       {/* o card leva a maior complexidade das artes a produzir */}
       <span className={`cx-card n${complexidade}`} title="O card vai com a maior complexidade das artes"><span className="cx-pe"><FogoComTroca n={complexidade} /></span><b>{NOME_DA_COMPLEXIDADE[complexidade]}</b></span>
       <span title={paginas ? 'Páginas do arquivo que subiu' : `Estimativa, ${PALAVRAS_POR_PAGINA} palavras por página`}>

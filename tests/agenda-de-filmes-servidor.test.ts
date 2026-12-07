@@ -244,8 +244,9 @@ describe('o banco de filmes (#420)', () => {
   it('as pastas são as gravadas pelo PROMeiro (a tabela dos filmes), as que decidem a pasta do banco', async () => {
     const { db, lerOBanco } = await preparado();
     (db as { prepare: (s: string) => { run: (...a: unknown[]) => void } })
-      .prepare("INSERT OR REPLACE INTO filmes_pastas (filme, titulo, ano, projeto, saida, origem, em) VALUES ('recFilmeC', 'Fora da Janela', 2020, ?, ?, 'cadastro', ?)")
-      .run('X:\\EXEMPLO\\FILMES\\TITULOS\\_F_\\FORA DA JANELA (2020)', 'Y:\\EXEMPLO\\OUTPUT\\_F_\\FORA DA JANELA (2020)', new Date().toISOString());
+      // #518: o caminho à mão (o que não segue a regra) é o gravado
+      .prepare("INSERT OR REPLACE INTO filmes_pastas (filme, titulo, ano, projeto, saida, origem, em, projeto_a_mao, saida_a_mao) VALUES ('recFilmeC', 'Fora da Janela', 2020, '', '', 'à mão', ?, ?, ?)")
+      .run(new Date().toISOString(), 'X:\\EXEMPLO\\FILMES\\TITULOS\\_F_\\FORA DA JANELA (2020)', 'Y:\\EXEMPLO\\OUTPUT\\_F_\\FORA DA JANELA (2020)');
     const fora = (await lerOBanco()).corpo.filmes!.find((f) => f.id === 'recFilmeC')!;
     expect(fora.projeto.win).toBe('X:\\EXEMPLO\\FILMES\\TITULOS\\_F_\\FORA DA JANELA (2020)');
   });

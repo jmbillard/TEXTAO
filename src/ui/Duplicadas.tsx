@@ -246,7 +246,7 @@ export function ListaDeDuplicadas({ lista, falha, lendo, dias, mudarDias, renova
         {lista?.ligado && lista.lidoEm && (
           <p className="lido-dup">
             Lido da produção {quantoTempo(lista.lidoEm, agora)} · {lista.linhasLidas.toLocaleString('pt-BR')} {lista.linhasLidas === 1 ? 'linha' : 'linhas'}
-            <button type="button" className="botao-texto" onClick={renovar} disabled={lendo} title="Ler a produção da arte de novo">
+            <button type="button" className="botao-texto" onClick={renovar} disabled={lendo}>
               {lendo ? 'lendo…' : 'ler de novo'}
             </button>
           </p>
@@ -548,7 +548,7 @@ function DetalheDoCaso({ id, dias, celular, ignorar, apagar }: { id: string; dia
           const c = caso.cards.find((x) => x.id === sai);
           return (
             c && (
-              <button key={sai} type="button" className="botao perigo apagar-dup" onClick={() => setApagando(sai)} title="Apagar este card do Trello, com confirmação">
+              <button key={sai} type="button" className="botao perigo apagar-dup" onClick={() => setApagando(sai)}>
                 Apagar …{c.codigo}
               </button>
             )

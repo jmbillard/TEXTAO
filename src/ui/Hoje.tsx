@@ -527,7 +527,7 @@ const ESTADO_DA_PAUTA: Record<PautaDeAmanha['estado'], string> = { vazio: 'nada 
     cabeça da Pauta) e as páginas do Precisa de você (#276: as Pessoas, as Duplicadas, o Sistema). */
 function IrAoAtalho({ rotulo, descricao, ir }: { rotulo: string; descricao: string; ir: () => void }) {
   return (
-    <button type="button" className="botao hoje-ir-montar" aria-label={descricao} title={descricao} onClick={ir}>
+    <button type="button" className="botao hoje-ir-montar" aria-label={descricao} onClick={ir}>
       {rotulo} <span aria-hidden="true">→</span>
     </button>
   );

@@ -625,7 +625,7 @@ function PreviaAberta({
           title={
             !envioLigado
               ? `O envio está desligado: falta ${previa.envio?.faltando.join(", ")}`
-              : "Cria no Trello os cards dos filmes prontos de toda a prévia"
+              : undefined
           }
           onClick={() => void enviar()}
         >
@@ -944,7 +944,6 @@ export function Titulo({
         className="cf-titulo editavel"
         role="button"
         tabIndex={0}
-        title="Corrigir o título"
         onClick={editar}
         onKeyDown={(e) => e.key === "Enter" && editar()}
       >

@@ -12,7 +12,7 @@ import { BalaoDeInfo } from '../BalaoDeInfo';
 import { EscolhaNoBalao } from '../BalaoDeEscolha';
 import { BuscaNaLupa } from '../BuscaNaLupa';
 import { CaixaQueSobe } from '../CaixaQueSobe';
-import { BotaoDeCopiar } from '../CaminhosDaArte';
+import { BotaoDeCopiar, CaminhosDoFilme } from '../CaminhosDaArte';
 import { CampoDeCaminho, CaminhoEmPilulas } from '../CampoDeCaminho';
 import { CampoDoCadastro } from '../AgendaDeFilmes';
 import { Compartilhar, type Convite } from '../Compartilhar';
@@ -809,6 +809,14 @@ export const VITRINE: Record<string, NaVitrine> = {
   VersaoAberta: { grupo: 'card', sem: 'Precisa de uma versão guardada do roteiro e do editor de texto aberto.' },
   CaminhosDaArte: { grupo: 'card', sem: SERVIDOR('as pastas da atração no cadastro') },
   CaminhosDoCard: { grupo: 'card', sem: SERVIDOR('as pastas da atração no cadastro') },
+  CaminhosDoFilme: {
+    grupo: 'card',
+    variacoes: [
+      v('os dois automáticos', () => <CaminhosDoFilme projeto="\\\\servidor-ficticio\\FILMES\\_E_\\O EXEMPLO (2024)" saida="\\\\servidor-ficticio\\SAIDA\\_E_\\O EXEMPLO (2024)" mudar={nada} />),
+      v('o Projeto à mão (o lápis abre o "voltar ao automático")', () => <CaminhosDoFilme projeto="\\\\servidor-ficticio\\FILMES\\PASTA ANTIGA" saida="\\\\servidor-ficticio\\SAIDA\\_E_\\O EXEMPLO (2024)" aMao={{ projeto: true, saida: false }} mudar={nada} />),
+      v('sem a regra e sem caminho', () => <CaminhosDoFilme projeto="" saida="" />),
+    ],
+  },
   SubpastasEditaveis: { grupo: 'card', sem: SERVIDOR('as subpastas da atração no cadastro') },
   BasesDaEdicao: { grupo: 'card', sem: SERVIDOR('as bases da edição da praça') },
   SeletorDoOriginal: { grupo: 'card', sem: 'Precisa do arquivo original do roteiro (o .docx ou o .pdf).' },

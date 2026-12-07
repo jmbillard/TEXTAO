@@ -196,7 +196,7 @@ export function AbaDosCadastros({ podeMudar, busca, avisar, contou }: { podeMuda
                       <input type="email" aria-label={`E-mail de ${p.nome}`} value={editando.email} onChange={(e) => setEditando({ id: p.id, email: e.target.value })} onKeyDown={(e) => e.key === 'Escape' && setEditando(null)} autoFocus />
                     </form>
                   ) : pode ? (
-                    <button type="button" className="botao-texto cfg-cad-email-botao" title="Mudar o e-mail do login" onClick={() => setEditando({ id: p.id, email: p.email })}>
+                    <button type="button" className="botao-texto cfg-cad-email-botao" onClick={() => setEditando({ id: p.id, email: p.email })}>
                       {p.email || <span className="cfg-cad-sem">sem e-mail</span>}
                     </button>
                   ) : (

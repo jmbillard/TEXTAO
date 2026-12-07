@@ -699,6 +699,15 @@ Trello. O **pôster** é de um **filme só**: o card com vários filmes (a seman
 lista) fica sem filme e sem pôster; o card de filme não ganha o vínculo de outro card.
 _Evitar_: filme (para o card da sessão)
 
+**Caminhos do filme**:
+O Projeto e a Saída de um filme, os mesmos na ficha, no card e no que o Padeiro lê (#312, #518). O **automático** é a
+regra dos caminhos dos filmes (Configuração › Filmes, com os **tokens do caminho**) aplicada ao título e ao ano de
+agora: mudar o título muda o caminho na hora. O **à mão** é o que alguém escreve na ficha, cada caminho por si: vale até
+ser apagado e não muda com o título; apagá-lo (o campo vazio) volta ao automático. Só no PROMeiro: nada vai ao Teable, e
+o PROMeiro não cria nem renomeia pastas no servidor. A letra (`{letra}`) é a mesma da fórmula do cadastro dos filmes.
+Na migração, o caminho gravado igual à regra virou automático, e o diferente ficou à mão.
+_Evitar_: caminho gravado (o caminho não é mais gravado uma vez), caminho fixo
+
 **VT**:
 A peça exibida para acionistas, em reuniões e em eventos (#217). Reconhecido pela claquete, pela regra da praça **VTs**
 (#282, sem opção no Trello): começa com "VT" ou "RIO VT" ("VT Upfront 2027", "RIO VT Convenção"); o "vt" no meio de uma
@@ -747,9 +756,9 @@ _Evitar_: grade (a grade é a programação da emissora; a agenda é o recorte d
 
 **Banco de filmes**:
 O cadastro dos filmes inteiro, na tela: a terceira forma de ver da agenda de filmes ("por data · por sessão · banco",
-#420), também lembrada por pessoa. Os filmes ficam numa grade compacta, agrupados pela **pasta do caminho gravado** do
-filme (a pasta da letra, `…\_{letra}_\…`, do Projeto ou do Output; ADR 0011), não por uma letra recalculada do título:
-o filme fica onde o arquivo está. A pasta `#` aparece como **0–9**, e o filme sem caminho (ou com um caminho sem a pasta
+#420), também lembrada por pessoa. Os filmes ficam numa grade compacta, agrupados pela pasta dos **caminhos do filme**
+(a pasta da letra, `…\_{letra}_\…`, do Projeto ou do Output; ADR 0011), não por uma letra recalculada do título:
+o filme fica onde o arquivo está (#518: o automático segue o título; o à mão, a pasta escrita). A pasta `#` aparece como **0–9**, e o filme sem caminho (ou com um caminho sem a pasta
 da letra) fica em **Sem pasta**, no fim. Dentro da pasta, a ordem é pelo título sem o artigo, como a letra da pasta.
 Cada pasta recolhe. A lupa busca no banco inteiro (o título, o ano e a sessão), e o clique abre a mesma ficha da agenda,
 com as exibições de perto de hoje (as que a agenda lê) e o **ver todas**, que lê o histórico inteiro das exibições do

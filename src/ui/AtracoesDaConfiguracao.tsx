@@ -149,7 +149,7 @@ function PastasNaLinha({ a }: { a: AtracaoCadastro }) {
   return (
     <span className="cfg-atr-pastas">
       {pastas.map((p) => (
-        <span key={p.nome} className={`cfg-atr-pasta${p.ok ? '' : ' falta'}`} title={`${p.dica}: ${p.ok ? 'tem' : 'falta'}`}>
+        <span key={p.nome} className={`cfg-atr-pasta${p.ok ? '' : ' falta'}`}>
           <BolinhaDeEstado estado={p.ok ? 'ok' : 'falta'} />
           {p.nome}
         </span>

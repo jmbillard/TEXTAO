@@ -130,11 +130,15 @@ describe('o espelho dos caminhos dos filmes no Teable (#315)', () => {
     expect((await ana('/api/producoes/aberta?producao=p-novo')).status).toBe(200);
     await app.espelhoDosFilmes.ocioso();
     expect(doFilme(filmes, 'recNovo0001')).toMatchObject({ projeto_promeiro: '\\\\vfx-falso\\FILMES\\_V_\\A VOLTA DO TESTE (2025)', saida_promeiro: '\\\\out-falso\\FILMES\\_V_\\A VOLTA DO TESTE (2025)' });
-    // o título mudado pela ficha: a tabela dos filmes grava de novo, e o Teable recebe
+    // #518: o título mudado pela ficha muda o caminho automático, e o Teable recebe o novo
+    expect((await ana('/api/filmes/cadastro/recOutro01', { method: 'PATCH', body: JSON.stringify({ titulo: 'O OUTRO NOME' }) })).status).toBe(200);
+    await app.espelhoDosFilmes.ocioso();
+    expect(doFilme(filmes, 'recOutro01')).toMatchObject({ titulo: 'O OUTRO NOME', projeto_promeiro: '\\\\vfx-falso\\FILMES\\_O_\\O OUTRO NOME (2024)', saida_promeiro: '\\\\out-falso\\FILMES\\_O_\\O OUTRO NOME (2024)' });
+    // o caminho à mão (o do cadastro, diferente da regra) não muda com o título: nada vai ao Teable
     doFilme(filmes, 'recShrek01').projeto_promeiro = 'mexido no Teable';
     expect((await ana('/api/filmes/cadastro/recShrek01', { method: 'PATCH', body: JSON.stringify({ titulo: 'SHREK 2' }) })).status).toBe(200);
     await app.espelhoDosFilmes.ocioso();
-    expect(doFilme(filmes, 'recShrek01')).toMatchObject({ titulo: 'SHREK 2', projeto_promeiro: PROJETO, saida_promeiro: SAIDA });
+    expect(doFilme(filmes, 'recShrek01')).toMatchObject({ titulo: 'SHREK 2', projeto_promeiro: 'mexido no Teable', saida_promeiro: SAIDA });
   });
 
   it('com os campos já ligados na partida, o espelho inteiro vai depois do preenchimento', async () => {

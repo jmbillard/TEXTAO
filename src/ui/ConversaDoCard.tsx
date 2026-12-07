@@ -246,12 +246,12 @@ export function PainelDaConversa({ conversa, apagado, avisar }: { conversa: Conv
           (podeEditar || podeApagar) && editando !== c.id ? (
             <span className="conversa-acoes">
               {podeEditar && (
-                <button type="button" className="botao-texto" aria-label="Editar o comentário" title="Editar" onClick={() => setEditando(c.id)}>
+                <button type="button" className="botao-texto" aria-label="Editar o comentário" onClick={() => setEditando(c.id)}>
                   <Icone nome="lapis" tam={13} />
                 </button>
               )}
               {podeApagar && (
-                <button type="button" className="botao-texto" aria-label="Apagar o comentário" title="Apagar" onClick={() => (conversa.apagar(c), apagado(c))}>
+                <button type="button" className="botao-texto" aria-label="Apagar o comentário" onClick={() => (conversa.apagar(c), apagado(c))}>
                   <Icone nome="lixo" tam={13} traco={1.9} />
                 </button>
               )}

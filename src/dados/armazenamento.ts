@@ -1,6 +1,6 @@
 import { oQuePodeNoMontar, type OQuePodeNoMontar } from '../modelo/permissoesDoMontar';
 import type { CaminhosDaArte } from '../modelo/caminhosDaArte';
-import type { RegraDosCaminhosDosFilmes } from '../modelo/caminhosDoFilme';
+import type { CaminhosDoFilme, RegraDosCaminhosDosFilmes } from '../modelo/caminhosDoFilme';
 import type { CampoDoEspelho, LigacaoDoEspelho } from '../modelo/espelhoDosFilmes';
 import type { Comentario } from '../modelo/comentarios';
 import type { Diarias } from '../modelo/diarias';
@@ -1278,7 +1278,10 @@ const doFilme = (id: string) => `/api/filmes/cadastro/${encodeURIComponent(id)}`
 export const lerFichaDoFilme = (id: string) => pedir<{ filme: FilmeDoCadastro; historico: MudancaDoFilme[] }>(doFilme(id));
 export const lerCadastroDosFilmes = () => pedir<FilmeNaBusca[]>('/api/filmes/cadastro');
 export const mudarOFilmeDoCadastro = (id: string, campos: Partial<Record<CampoDoFilme, string | number | null>>) =>
-  pedir<{ filme: FilmeDoCadastro; antes: Partial<Record<CampoDoFilme, string | number | null>> }>(doFilme(id), { method: 'PATCH', body: JSON.stringify(campos) });
+  pedir<{ filme: FilmeDoCadastro; antes: Partial<Record<CampoDoFilme, string | number | null>>; pastas?: CaminhosDoFilme }>(doFilme(id), { method: 'PATCH', body: JSON.stringify(campos) });
+/** O caminho à mão do filme (#518): o vazio volta ao automático. `antes` é o à mão de antes ('' no automático). */
+export const mudarOCaminhoDoFilme = (id: string, caminhos: Partial<Record<'projeto' | 'saida', string>>) =>
+  pedir<{ pastas: CaminhosDoFilme; antes: Partial<Record<'projeto' | 'saida', string>> }>(`/api/filmes/pastas/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(caminhos) });
 export const trocarPosterDoFilme = (id: string, poster: { mime: string; dados: string }) => pedir<{ mudanca: string; aviso: string }>(`${doFilme(id)}/poster`, { method: 'PUT', body: JSON.stringify(poster) });
 export const desfazerPosterDoFilme = (id: string, mudanca: string) => pedir<{ mudanca: string; aviso: string }>(`${doFilme(id)}/poster/desfazer`, { method: 'POST', body: JSON.stringify({ mudanca }) });
 export const trocarFilmeDaExibicao = (exibicao: string, filme: string) =>

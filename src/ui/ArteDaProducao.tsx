@@ -57,7 +57,7 @@ export function ArteDaProducao({ arte: a, n, desde, fogo = true, rotulo, extra, 
     <li className={`pa-arte${toque ? ' toque' : ''}${a.feita ? ' marcada existe' : ''}${alteracao ? ' alteracao' : ''}${chip ? ' chip' : ''}${editando !== null ? ' editando' : ''}`} data-arte={a.nome}>
       {chip ? (
         // a pílula do Hoje (#269): a pílula inteira marca
-        <button type="button" className="arte-linha" disabled={!marcar} title={marcar ? (a.feita ? 'Feita · clique para voltar a fazer' : 'Clique: feita') : a.feita ? 'Feita' : undefined} aria-pressed={a.feita} onClick={marcar}>
+        <button type="button" className="arte-linha" disabled={!marcar} aria-pressed={a.feita} onClick={marcar}>
           <span className="b" data-marca={a.feita ? 'existe' : 'produzir'}>
             {bolinha}
           </span>
@@ -67,11 +67,11 @@ export function ArteDaProducao({ arte: a, n, desde, fogo = true, rotulo, extra, 
         // #339 (decidido pelo usuário): o número com a bolinha marca a arte como feita; o texto abre a edição ali mesmo
         <div className="arte-linha">
           {marcar ? (
-            <button type="button" className="b" data-marca={a.feita ? 'existe' : 'produzir'} aria-pressed={a.feita} aria-label={`Arte ${n}, ${nome}: ${a.feita ? 'feita' : 'marcar como feita'}`} title={a.feita ? 'Feita · clique para voltar a fazer' : 'Clique: feita'} onClick={marcar}>
+            <button type="button" className="b" data-marca={a.feita ? 'existe' : 'produzir'} aria-pressed={a.feita} aria-label={`Arte ${n}, ${nome}: ${a.feita ? 'feita' : 'marcar como feita'}`} onClick={marcar}>
               {bolinha}
             </button>
           ) : (
-            <span className="b" data-marca={a.feita ? 'existe' : 'produzir'} title={a.feita ? 'Feita' : undefined}>
+            <span className="b" data-marca={a.feita ? 'existe' : 'produzir'}>
               {bolinha}
             </span>
           )}
@@ -107,7 +107,7 @@ export function ArteDaProducao({ arte: a, n, desde, fogo = true, rotulo, extra, 
               {texto}
             </button>
           ) : renomear && !toque ? (
-            <button type="button" ref={textoRef} className="txt" title="Clique para mudar o texto da arte" aria-label={`Mudar o texto da arte ${n}: ${nome}`} onClick={() => setEditando(a.nome)}>
+            <button type="button" ref={textoRef} className="txt" aria-label={`Mudar o texto da arte ${n}: ${nome}`} onClick={() => setEditando(a.nome)}>
               {texto}
             </button>
           ) : (

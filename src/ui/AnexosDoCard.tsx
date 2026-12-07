@@ -103,7 +103,7 @@ export function AnexosDoCard({ anexos, subindo, anexar, tirar, tentarDeNovo, lis
               const tipo = tipoAceito(a.nome)?.tipo ?? 'documento';
               return (
                 <div className="cu-anexo" data-anexo={a.nome}>
-                  <a className="cu-anexo-abrir" href={a.caminho} target="_blank" rel="noopener" title={`Abrir ${a.nome}`}>
+                  <a className="cu-anexo-abrir" href={a.caminho} target="_blank" rel="noopener">
                     {tipo === 'imagem' ? (
                       <span className="cu-anexo-miniatura imagem">
                         <img src={a.caminho} alt="" loading="lazy" />

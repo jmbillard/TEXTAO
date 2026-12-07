@@ -115,11 +115,6 @@
 .ficha-filme-producao[data-etapa='produzindo'] b { color: var(--ultra-tinta); }
 .ficha-filme-producao[data-etapa='entregue'] b { color: var(--ok); }
 .ficha-filme-trello { margin-left: auto; }
-.ficha-filme-pastas { display: flex; flex-direction: column; gap: 8px; }
-.ficha-filme-caminho { display: grid; grid-template-columns: 70px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 10px 12px 10px 14px; border-radius: 12px; background: var(--cartao); box-shadow: 0 0 0 1px var(--regua); }
-.ficha-filme-caminho-rotulo { font: 600 11px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta3); }
-.ficha-filme-caminho code { min-width: 0; font: 500 12.5px/1.4 var(--mono); color: var(--tinta); overflow-wrap: anywhere; }
-.ficha-filme-vazio { font-size: 13px; color: var(--tinta3); }
 /* editar o filme pela ficha (#216): o Editar no topo, o título que edita ali mesmo (o TituloDoCard, na letra da
    ficha), o ano e o título original, o soltar do pôster embaixo da capa, a troca do filme da exibição e o histórico */
 .ficha-filme-acoes { display: inline-flex; align-items: center; gap: 6px; }
@@ -165,10 +160,11 @@
   .ficha-filme-editar { min-height: 44px; }
   .ficha-filme-campo input { height: 44px; }
   .ficha-filme-trocar { min-height: 44px; }
+  /* #518: os caminhos do filme na ficha: o lápis, o copiar e o "voltar ao automático" com 44 px de toque */
+  .caminhos-do-filme .cdc-acao { min-width: 44px; min-height: 44px; margin: -9px -6px; }
+  .caminhos-do-filme .cdc-voltar { min-height: 44px; margin-top: 0; }
   .ficha-filme-exibicoes li { grid-template-columns: minmax(0, 1fr); }
   .ficha-filme-sessao { justify-self: start; text-align: left; }
-  .ficha-filme-caminho { grid-template-columns: minmax(0, 1fr) auto; }
-  .ficha-filme-caminho-rotulo { grid-column: 1 / -1; }
 }
 /* no celular, a capa pequena ao lado do título; as exibições embaixo, na largura toda */
 @media (max-width: 600px) {

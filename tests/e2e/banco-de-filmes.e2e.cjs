@@ -247,14 +247,14 @@ async function noComputador(navegador, s) {
   await p.locator('.banco-pasta[data-pasta="C"] .hoje-bloco-cabeca').click();
   await p.waitForFunction(() => !document.querySelector('.banco-pasta .artes-dobra[data-dobrada]'));
 
-  // a ficha na janela: o CardAberto cresce do pôster, com as exibições, a Produção ligada e o "Copiar caminho"
+  // a ficha na janela: o CardAberto cresce do pôster, com as exibições, a Produção ligada e o copiar do caminho
   let painel = await abrirFicha(p, 'O Último Trem');
   assert.match(await painel.locator('.ficha-filme .rotulo').textContent(), /^Filme$/, 'do banco, sem a sessão no rótulo');
   const linhas = painel.locator('.ficha-filme-exibicoes li');
   assert.equal(await linhas.count(), 2);
   assert.match(await linhas.nth(0).textContent(), /hoje.*Sessão da Tarde.*Produzindo.*Rita Campos.*Trello/);
-  await painel.getByRole('button', { name: 'Copiar caminho' }).first().click();
-  await painel.getByText('Copiado').waitFor();
+  await painel.getByRole('button', { name: /Copiar o caminho do projeto/ }).click();
+  await painel.locator('.copiar-caminho-icone.copiado').waitFor();
   assert.match(await p.evaluate(() => navigator.clipboard.readText()), /\\_O_\\ULTIMO TREM|\\_O_\\O ULTIMO TREM/);
   await semUnha(p, 'computador, a ficha');
   assert.deepEqual(await checksVerdes(p), [], 'a ficha: nenhum check verde');

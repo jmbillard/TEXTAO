@@ -88,7 +88,7 @@ function ContasPorEtapa({ contagens, rotulo }: { contagens: ContagensDaCampanha;
   return (
     <ul className="prod-contas-recolhido camp-contas" aria-label={rotulo}>
       {ETAPAS_DA_CAMPANHA.map((k) => (
-        <li key={k} data-coluna={k} title={ROTULO_DA_COLUNA[k]}>
+        <li key={k} data-coluna={k}>
           <i aria-hidden="true" />
           <Conta n={contagens[k]} rotulo={`${ROTULO_DA_COLUNA[k]}: ${plural(contagens[k], 'produção', 'produções')}`} />
           <span className="camp-conta-nome" aria-hidden="true">
@@ -700,7 +700,7 @@ function LigarProducoes({ aberto, dentro, sugestoes, hoje, ligar, fechar }: { ab
           </label>
           <span className="camp-ligar-escolhidas" aria-live="polite">
             {n > 0 && [...escolhidas.values()].map((c) => (
-              <button key={c.id} type="button" className="camp-escolhida" title="Tirar da escolha" onClick={() => alternar(c)}>
+              <button key={c.id} type="button" className="camp-escolhida" onClick={() => alternar(c)}>
                 {c.claquete || 'Sem claquete'} <Icone nome="fechar" tam={9} traco={2.6} />
               </button>
             ))}

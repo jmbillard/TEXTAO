@@ -862,7 +862,7 @@ export function RodapeDaEscrita({ editor, escreve = true, comenta = true }: { ed
         <span>
           <b>{numero(c.locucao)}</b> na locução
         </span>
-        <span className="tempo" title="Locução e sonoras, no ritmo médio de leitura de chamada">
+        <span className="tempo">
           ≈ <b>{duracaoLegivel(c.segundos)}</b> de leitura
         </span>
         <span>

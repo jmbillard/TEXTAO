@@ -81,7 +81,7 @@ export function CartaoQueRecolhe({ n, palavras, extra, antes, className = '', ro
         aria-expanded={!recolhida}
         aria-controls={id}
         aria-keyshortcuts={atalho?.teclas}
-        title={`${recolhida ? 'Mostrar' : 'Recolher'} ${atalho ? `${atalho.oque} (${atalho.nome})` : rotulo.toLowerCase()}`}
+        title={atalho ? `${recolhida ? 'Mostrar' : 'Recolher'} ${atalho.oque} (${atalho.nome})` : undefined}
         onClick={alternar}
       >
         <b>
@@ -109,7 +109,7 @@ export function CartaoQueRecolhe({ n, palavras, extra, antes, className = '', ro
 export function CabecaQueRecolhe({ id, corpo, titulo, sub, n, rotuloDaConta, extra, recolhido, alternar, atalho }: { id: string; corpo: string; titulo: string; sub?: string; n?: number; rotuloDaConta?: string; extra?: ReactNode; recolhido: boolean; alternar: () => void; atalho?: { teclas: string; nome: string; oque: string } }) {
   const acao = `${recolhido ? 'Mostrar' : 'Recolher'} ${atalho ? `${atalho.oque} (${atalho.nome})` : titulo}`;
   return (
-    <header className="hoje-bloco-cabeca recolhe" data-recolhido={recolhido || undefined} onClick={alternar} title={acao}>
+    <header className="hoje-bloco-cabeca recolhe" data-recolhido={recolhido || undefined} onClick={alternar}>
       <button
         type="button"
         className="prod-grupo-chev"
