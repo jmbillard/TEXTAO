@@ -10,8 +10,8 @@
 //    marcadas (#487: sem o nome de antes riscado, nem da marca antiga); as seções à direita; a ficha na cabeça e a linha do tempo no pé (#441);
 // 2. a arte acesa: o mouse numa arte do card acende a marca no texto, e o contrário (o fundo tingido, sem faixa);
 //    clicar na marca leva até a arte, que pisca;
-// 3. as versões: a antiga mostra "o que mudou desde então", sem "restaurar"; embaixo do texto, o redator e o "abrir a
-//    revisão" (sem "N artes no texto"); o "Roteiro · Ver" sai da ficha;
+// 3. a versão: sempre e só a mais nova, sem o seletor de versões, e a linha dela curta ("v2 · hoje 09:30", #459);
+//    embaixo do texto, o redator e o "abrir a revisão" (sem "N artes no texto"); o "Roteiro · Ver" sai da ficha;
 // 4. o topo preso ao rolar; a Descrição em destaque; o "+" da subpasta no rótulo da saída;
 // 5. sem o roteiro ligado, uma coluna só, com as seções na largura toda (o rótulo em cima do conteúdo; #441).
 // Com CAPTURAS=<pasta>, guarda as capturas. Nomes, e-mails e ids fictícios.
@@ -144,7 +144,9 @@ async function noComputador(nav, s, tema, visao, email) {
   assert.deepEqual(await painel.locator('.cu-texto-caixa .texto u.arte').allInnerTexts(), ARTES, `${nome}: as artes marcadas no texto`);
   // #487: a marca antiga (artes_mudadas) não aparece mais, sem migração: nada riscado no texto do card
   assert.equal(await painel.locator('.cu-texto-caixa del, .cu-texto-caixa .arte-antes-no-texto').count(), 0, `${nome}: sem o nome de antes riscado`);
-  assert.match(await painel.locator('.cu-texto-sobre').innerText(), /^v2 · Lia Moraes exportou o texto · /, `${nome}: quem mudou, o quê e quando`);
+  // #459: a linha da versão curta, a versão e o quando (quem mudou e o quê ficam na revisão e na linha do tempo)
+  assert.match((await painel.locator('.cu-texto-sobre').innerText()).replace(/\s+/g, ' '), /^v2 · \S+ \d{2}:\d{2}( · .*)?$/, `${nome}: a linha curta da versão`);
+  assert.doesNotMatch(await painel.locator('.cu-texto-sobre').innerText(), /exportou|Lia Moraes/, `${nome}: sem quem mudou nem o quê`);
   // embaixo do texto: o redator e o "abrir a revisão", sem "N artes no texto"; o "Roteiro · Ver" sai da ficha
   assert.match((await painel.locator('.cu-texto-pe').innerText()).replace(/\s+/g, ' '), /Redator.*Bia.*abrir a revisão/i, `${nome}: o pé do texto`);
   assert.doesNotMatch(await painel.locator('.cu-texto-pe').innerText(), /artes no texto/i);
@@ -179,18 +181,10 @@ async function noComputador(nav, s, tema, visao, email) {
     await p.mouse.move(2, 2);
   }
 
-  // 3. a versão antiga: o que mudou desde então, sem restaurar; de volta ao agora
-  const versoes = painel.locator('.cu-texto-versoes [role="radio"]');
-  assert.deepEqual(await versoes.allInnerTexts(), ['agora', 'v1'], `${nome}: as versões`);
-  await versoes.filter({ hasText: 'v1' }).click();
-  await painel.locator('.cu-texto-rolar .comparar-folha-texto').waitFor();
-  assert.match(await painel.locator('.cu-texto-rolar .anotacao-folha').innerText(), /o que mudou desde então/);
-  assert.ok((await painel.locator('.cu-texto-rolar mark').count()) > 0, `${nome}: o que mudou marcado`);
-  assert.match(await painel.locator('.cu-texto-sobre').innerText(), /^v1 · /);
-  assert.equal(await painel.getByRole('button', { name: /restaurar/i }).count(), 0, `${nome}: sem "restaurar" no card`);
+  // 3. #459: sem o seletor de versões: sempre e só a mais nova (as de antes ficam na linha do tempo)
+  assert.equal(await painel.locator('.cu-texto-caixa [role="radiogroup"], .cu-texto-caixa .segmento').count(), 0, `${nome}: sem o seletor "agora / v1"`);
+  assert.equal(await painel.locator('.cu-texto-rolar .comparar-folha-texto').count(), 0, `${nome}: o texto de agora`);
   await capturar(p, `versao-${nome}`);
-  await versoes.filter({ hasText: 'agora' }).click();
-  await painel.locator('.cu-texto-caixa .texto').waitFor();
 
   // 4. o topo preso: rolada a coluna das seções até o fim, o título continua no alto (#441: a cabeça encolhe, mas fica)
   await p.setViewportSize({ width: 1440, height: 520 });
@@ -339,7 +333,7 @@ async function principal() {
         await noCelular(nav, s, tema, visao, email);
       }
     await semOTexto(nav, s);
-    console.log('ok: o texto do roteiro no card aberto (#408, a C do #409): à esquerda e, no celular, a seção que recolhe; a arte acesa nos dois sentidos; as versões sem restaurar; o redator e o "abrir a revisão"; o topo preso; a Descrição em destaque; sem o texto, os rótulos na linha de base');
+    console.log('ok: o texto do roteiro no card aberto (#408, a C do #409): à esquerda e, no celular, a seção que recolhe; a arte acesa nos dois sentidos; só a versão mais nova, com a linha curta; o redator e o "abrir a revisão"; o topo preso; a Descrição em destaque; sem o texto, os rótulos na linha de base');
   } catch (e) {
     falhou = true;
     console.error(e);

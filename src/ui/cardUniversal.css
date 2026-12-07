@@ -644,7 +644,6 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cu-corpo-do-card.uma > .cu-lado-rola > .cu-descricao-destaque:not(:first-child) { margin-top: 14px; }
 /* o "Texto do roteiro" da caixa é o rótulo de uma seção, com a setinha: encolhe o roteiro */
 .cu-texto-cabeca > .cu-texto-rotulo { flex: 1 1 auto; min-height: 0; padding: 0; }
-.cu-texto-cabeca > .cu-texto-versoes { margin-left: auto; }
 /* o texto encolhido: a duração ao lado do rótulo; o pé do texto embaixo */
 .cu-area .cu-secao[data-secao='texto'] > .cu-rotulo { justify-content: flex-start; gap: 10px; }
 .cu-rotulo > .cu-tempo-e-selo { font-size: 13px; letter-spacing: 0; text-transform: none; }

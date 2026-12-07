@@ -1,34 +1,23 @@
-import { Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { lerVersaoDoTextoDoCard, type TextoDoCard } from '../dados/armazenamento';
-import type { PedacoDaFolha } from '../modelo/diferencas';
+import { Suspense, useLayoutEffect, useRef, type ReactNode } from 'react';
+import type { TextoDoCard } from '../dados/armazenamento';
 import { SOMEM_NA_BARRA, somemNaBarra } from '../modelo/arranjoDoCard';
 import { diaEHoraDoPrazo, diaEscrito, hojeEmSaoPaulo, quandoEscrito } from '../modelo/prazo';
 import { seloCurto } from '../modelo/vocabularios';
-import { fraseDaVersao } from '../modelo/versoesDoTexto';
-import { exportar } from '../modelo/exportar';
-import type { Meta, NoJSON } from '../modelo/tipos';
-import { FolhaComDiferencas } from './Comparar';
-import { pedacosDaVersao } from './VersaoDoTexto';
+import type { NoJSON } from '../modelo/tipos';
 import { Icone } from './icones';
 import { TextoParaLer } from './telasSobDemanda';
 import './textoDoCard.css';
 
 /* O texto do roteiro no card aberto (#408, a C do #409): o texto da revisão, só para ler, com as artes marcadas (#487:
    sem o riscado do nome de antes, que saiu com a ponte de volta ao roteiro), no lugar da coluna da direita do card. No topo, "Texto do
-   roteiro" e as versões num `.segmento` (agora e as guardadas antes dela); embaixo da versão, quem mudou, o quê e
-   quando. A versão antiga mostra a `FolhaComDiferencas` do "ver" da linha do tempo da revisão, com "o que mudou desde
-   então" (sem o "restaurar": ele é da revisão). No pé, o redator e o "abrir a revisão". A rolagem fica num filho
+   roteiro"; embaixo, a linha curta da versão mais nova (#459: "v2 · qui 17:47", sem seletor de versões: as de antes
+   ficam na linha do tempo e na revisão). No pé, o redator e o "abrir a revisão". A rolagem fica num filho
    interno, dentro do raio. No celular, o card põe a caixa dentro da seção "Roteiro", que recolhe; recolhida, a
    linha dela é o mesmo pé (o `PeDoTexto`, #417). */
 
-/** Quantas versões guardadas o seletor mostra, além do "agora". */
-const VERSOES_NO_SELETOR = 3;
-
-const textoCorrido = (meta: Meta | undefined, doc: NoJSON | undefined) => (meta && doc ? exportar({ id: '', meta, doc, revisao: 1, criadoEm: '', atualizadoEm: '' }).texto.completo : '');
-
-/** A frase de uma versão no card: "v3 · Bia mudou … · hoje 09:30". */
-export function sobreAVersao(v: { n: number; criadoEm: string; por: { nome: string } | null; motivo: string }) {
-  return { n: `v${v.n}`, frase: fraseDaVersao(v, true), quando: quandoEscrito(v.criadoEm).curto };
+/** A versão no card, curta (#459): "v3" e "hoje 09:30". */
+export function sobreAVersao(v: { n: number; criadoEm: string }) {
+  return { n: `v${v.n}`, quando: quandoEscrito(v.criadoEm).curto };
 }
 
 /**
@@ -104,54 +93,38 @@ export function BarraDoTextoRecolhido({ texto, tempo, locutor, selo, pe, revisao
 }
 
 /**
- * A caixa do texto do roteiro no card.
- * @param titulo sem ele (o celular, dentro da seção que já diz), só as versões no topo
+ * A caixa do texto do roteiro no card. #459 e #501: sempre e só a versão mais nova (sem o seletor de versões: as de
+ * antes ficam na linha do tempo e na revisão); a linha da versão é curta, "v2 · qui 17:47 · 3''" (quem mudou e o quê
+ * ficam no "abrir a revisão" e na linha do tempo).
+ * @param titulo sem ele (o celular, dentro da seção que já diz), sem o topo
  * @param pe o que vai no pé, à esquerda (o redator)
  * @param revisao o endereço da revisão (o "abrir a revisão")
  * @param encolher #441: o título vira o rótulo que encolhe o roteiro (a setinha, como o da `Secao`): as seções numa
  *   coluna só
  * @param duracao #441: o tempo da chamada, no fim da linha da versão
  */
-export function TextoDoRoteiroNoCard({ producao, texto, titulo = true, pe, revisao, encolher, duracao }: { producao: string; texto: TextoDoCard; titulo?: boolean; pe?: ReactNode; revisao?: string; encolher?: () => void; duracao?: ReactNode }) {
-  const versoes = texto.versoes ?? [];
-  // as guardadas antes da mais nova (a mais nova é o "agora")
-  const antigas = versoes.slice(1, 1 + VERSOES_NO_SELETOR);
-  const [escolhida, setEscolhida] = useState<number | null>(null);
-  const vista = escolhida === null ? null : (versoes.find((v) => v.n === escolhida) ?? null);
-  const sobre = vista ?? versoes[0] ?? null;
-  const s = sobre && sobreAVersao(sobre);
+export function TextoDoRoteiroNoCard({ texto, titulo = true, pe, revisao, encolher, duracao }: { producao: string; texto: TextoDoCard; titulo?: boolean; pe?: ReactNode; revisao?: string; encolher?: () => void; duracao?: ReactNode }) {
+  const v = texto.versoes?.[0] ?? null;
+  const s = v && sobreAVersao(v);
   return (
-    <section className="cu-texto-caixa" aria-label="Texto do roteiro" data-versao={vista ? vista.n : 'agora'}>
-      {(titulo || antigas.length > 0) && (
+    <section className="cu-texto-caixa" aria-label="Texto do roteiro">
+      {titulo && (
         <div className="cu-texto-cabeca">
-          {titulo &&
-            (encolher ? (
-              <div className="cu-rotulo cu-texto-rotulo">
-                <h3>
-                  <button type="button" id="cu-rotulo-texto-ao-lado" aria-expanded="true" title="Encolher o roteiro: as seções numa coluna só" onClick={encolher}>
-                    <Icone nome="folha" tam={15} traco={1.8} />
-                    Roteiro
-                    <Icone nome="baixo" tam={13} traco={2} />
-                  </button>
-                </h3>
-              </div>
-            ) : (
+          {encolher ? (
+            <div className="cu-rotulo cu-texto-rotulo">
               <h3>
-                <Icone nome="folha" tam={15} traco={1.8} />
-                Roteiro
-              </h3>
-            ))}
-          {antigas.length > 0 && (
-            <div className="segmento cu-texto-versoes" role="radiogroup" aria-label="Versão do texto">
-              <button type="button" role="radio" aria-checked={!vista} title="O texto de agora" onClick={() => setEscolhida(null)}>
-                agora
-              </button>
-              {antigas.map((v) => (
-                <button key={v.n} type="button" role="radio" aria-checked={vista?.n === v.n} title={`A versão ${v.n}, com o que mudou desde então`} onClick={() => setEscolhida(v.n)}>
-                  v{v.n}
+                <button type="button" id="cu-rotulo-texto-ao-lado" aria-expanded="true" title="Encolher o roteiro: as seções numa coluna só" onClick={encolher}>
+                  <Icone nome="folha" tam={15} traco={1.8} />
+                  Roteiro
+                  <Icone nome="baixo" tam={13} traco={2} />
                 </button>
-              ))}
+              </h3>
             </div>
+          ) : (
+            <h3>
+              <Icone nome="folha" tam={15} traco={1.8} />
+              Roteiro
+            </h3>
           )}
         </div>
       )}
@@ -160,14 +133,14 @@ export function TextoDoRoteiroNoCard({ producao, texto, titulo = true, pe, revis
         <p className="cu-texto-sobre">
           {s && (
             <>
-              <b>{s.n}</b> · {s.frase} · {s.quando}
+              <b>{s.n}</b> · {s.quando}
             </>
           )}
           {s && duracao && ' · '}
           {duracao}
         </p>
       )}
-      <div className="cu-texto-rolar">{!texto.doc ? <p className="suave cu-texto-lendo">Lendo o texto…</p> : vista ? <VersaoNoCard producao={producao} n={vista.n} agora={textoCorrido(texto.meta, texto.doc)} /> : (
+      <div className="cu-texto-rolar">{!texto.doc ? <p className="suave cu-texto-lendo">Lendo o texto…</p> : (
           <Suspense fallback={<TextoEnquantoChega doc={texto.doc} />}>
             <TextoParaLer texto={texto} />
           </Suspense>
@@ -190,23 +163,4 @@ function TextoEnquantoChega({ doc }: { doc: NoJSON }) {
       </div>
     </div>
   );
-}
-
-/** Uma versão guardada: o texto dela com o que mudou desde então (a `FolhaComDiferencas` do "ver" da revisão). */
-function VersaoNoCard({ producao, n, agora }: { producao: string; n: number; agora: string }) {
-  const [pedacos, setPedacos] = useState<PedacoDaFolha[] | null>(null);
-  useEffect(() => {
-    let vivo = true;
-    setPedacos(null);
-    lerVersaoDoTextoDoCard(producao, n).then(
-      (v) => vivo && setPedacos(pedacosDaVersao(agora, v)),
-      () => vivo && setPedacos([]),
-    );
-    return () => {
-      vivo = false;
-    };
-  }, [producao, n, agora]);
-  if (pedacos === null) return <p className="suave cu-texto-lendo">Abrindo a versão…</p>;
-  const mudou = pedacos.some((p) => p.marcado);
-  return <FolhaComDiferencas pedacos={pedacos} rotulo={`O texto da versão ${n}`} anotacao={mudou ? 'o que mudou desde então' : 'igual ao texto de agora'} />;
 }
