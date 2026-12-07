@@ -86,6 +86,10 @@
 .lt.lt-na-caixa { flex: 1; min-height: 0; margin: 0; gap: 0; }
 .lt-topo { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 10px 14px 6px 12px; }
 .lt-topo .lt-faixa { margin: 0; }
+/* #459: na gaveta, as bolinhas, o seletor e o × numa linha só; sem espaço, as bolinhas que não cabem (as dos eventos mais
+   antigos, no fim da faixa) descem para a linha que não aparece */
+.lt-topo:has(> .lt-faixa) { flex-wrap: nowrap; }
+.lt-topo > .lt-faixa { flex: 1 1 auto; min-width: 0; height: 36px; overflow: hidden; }
 .lt-topo .lt-extra { margin-left: auto; }
 /* #498: o topo da linha do tempo aberta: o que já fica à esquerda, o Etapa · Data no meio e o × na ponta direita (cada
    um com margin-left: auto, o que deixa o seletor entre os dois); quebra a linha se faltar espaço */
