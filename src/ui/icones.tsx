@@ -68,7 +68,6 @@ const D = {
   quadro: 'M5 3.5h14a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19V5A1.5 1.5 0 0 1 5 3.5z M8.6 7.6v8.4 M15.4 7.6v4.6',
   // a aba Filmes (#156): a tira de filme, com os furos dos dois lados
   filme: 'M5 3.5h14a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19V5A1.5 1.5 0 0 1 5 3.5z M7.5 3.5v17 M16.5 3.5v17 M3.5 8h4 M3.5 12h4 M3.5 16h4 M16.5 8h4 M16.5 12h4 M16.5 16h4',
-  // o lápis do apelido (#156)
   // #459: o lápis único do app (o da edição dos caminhos dos cards aprovados): um só desenho para editar, sempre no traço 1,8;
   // o desenho dos protótipos, meia unidade para a direita e para cima, no centro do quadro (#298)
   lapis: 'M4.5 19.5h4L19.5 8.5l-4-4L4.5 15.5z M14 6l4 4',

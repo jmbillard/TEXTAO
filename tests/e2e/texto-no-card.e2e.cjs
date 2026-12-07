@@ -122,6 +122,16 @@ async function noComputador(nav, s, tema, visao, email) {
   const nome = `${visao}-computador-${tema}`;
   const { ctx, p, painel, erros } = await abrir(nav, s, { largura: 1440, tema, email });
   const card = painel.locator('.cu');
+  // #459: no card do editor, o Roteiro é uma seção entre as outras (logo depois da Descrição), recolhida de início; o
+  // da designer fica ao lado (#441)
+  if (visao === 'editor') {
+    const secao = painel.locator('.cu-lado-rola > .cu-secao[data-secao="texto"]');
+    await secao.waitFor();
+    assert.equal(await painel.locator('.cu-texto-col').count(), 0, `${nome}: o editor numa coluna só`);
+    assert.ok(await painel.locator('.cu-lado-rola').evaluate((c) => c.firstElementChild?.classList.contains('cu-descricao-destaque') && c.firstElementChild.nextElementSibling?.matches('.cu-secao[data-secao="texto"]')), `${nome}: a Descrição logo acima do Roteiro`);
+    assert.match(await secao.locator('.cu-rotulo h3').innerText(), /^Roteiro$/i, `${nome}: o rótulo "Roteiro"`);
+    if (await secao.evaluate((e) => e.classList.contains('fechada'))) await secao.locator('.cu-rotulo h3 button').click();
+  }
   await painel.locator('.cu-texto-caixa .texto u.arte').first().waitFor();
   assert.ok(await card.evaluate((e) => e.classList.contains('com-texto')), `${nome}: o arranjo do texto`);
   // 1. #441: o texto à esquerda e as seções à direita (1180 px), o fim do texto no corte da coluna das seções; a ficha
@@ -129,8 +139,8 @@ async function noComputador(nav, s, tema, visao, email) {
   const caixa = await p.locator('.card-aberto').boundingBox();
   assert.ok(Math.abs(caixa.width - 1180) <= 1, `${nome}: o card com o texto tem 1180 px (${caixa.width})`);
   const [texto, lado, ficha, pe] = await Promise.all(['.cu-texto-caixa', '.cu-lado-rola', '.cu-cab-ficha', '.cu-pe-tempo'].map((c) => painel.locator(c).boundingBox()));
-  assert.ok(texto.x + texto.width <= lado.x + 1 && Math.abs(texto.y + texto.height - (lado.y + lado.height)) <= 1, `${nome}: o texto à esquerda, no corte das seções (${JSON.stringify([texto, lado])})`);
-  assert.ok(ficha.y + ficha.height <= texto.y && pe.y >= texto.y + texto.height, `${nome}: a ficha na cabeça e a linha do tempo no pé`);
+  if (visao === 'designer') assert.ok(texto.x + texto.width <= lado.x + 1 && Math.abs(texto.y + texto.height - (lado.y + lado.height)) <= 1, `${nome}: o texto à esquerda, no corte das seções (${JSON.stringify([texto, lado])})`);
+  assert.ok(ficha.y + ficha.height <= texto.y && pe.y >= lado.y + lado.height - 1, `${nome}: a ficha na cabeça e a linha do tempo no pé`);
   assert.deepEqual(await painel.locator('.cu-texto-caixa .texto u.arte').allInnerTexts(), ARTES, `${nome}: as artes marcadas no texto`);
   // #487: a marca antiga (artes_mudadas) não aparece mais, sem migração: nada riscado no texto do card
   assert.equal(await painel.locator('.cu-texto-caixa del, .cu-texto-caixa .arte-antes-no-texto').count(), 0, `${nome}: sem o nome de antes riscado`);
@@ -142,9 +152,10 @@ async function noComputador(nav, s, tema, visao, email) {
   assert.equal(await painel.locator('.cu-anexo.roteiro').count(), 0, `${nome}: o roteiro não é anexo`);
   // a rolagem do texto fica dentro do raio (um filho interno)
   assert.equal(await painel.locator('.cu-texto-caixa').evaluate((e) => getComputedStyle(e).overflow), 'hidden');
-  assert.equal(await painel.locator('.cu-texto-rolar').evaluate((e) => getComputedStyle(e).overflowY), 'auto');
-  // 4. a Descrição em destaque, logo acima do texto do roteiro, na coluna dele (#471)
-  assert.ok(await painel.locator('.cu-texto-col').evaluate((c) => c.firstElementChild?.classList.contains('cu-descricao-destaque') && c.firstElementChild.nextElementSibling?.classList.contains('cu-texto-caixa')), `${nome}: a Descrição logo acima do texto`);
+  // #459: o Roteiro do editor rola junto com o card (não é uma área que rola)
+  assert.equal(await painel.locator('.cu-texto-rolar').evaluate((e) => getComputedStyle(e).overflowY), visao === 'editor' ? 'visible' : 'auto');
+  // 4. a Descrição em destaque: na designer, no topo da coluna das seções, ao lado do roteiro (#501)
+  if (visao === 'designer') assert.ok(await painel.locator('.cu-lado-rola').evaluate((c) => c.firstElementChild?.classList.contains('cu-descricao-destaque')) && (await painel.locator('.cu-texto-col > .cu-texto-caixa').count()) === 1, `${nome}: a Descrição no topo das seções, o texto sozinho na coluna dele`);
   assert.equal(await painel.locator('.cu-descricao-destaque .cu-descricao-texto').evaluate((e) => getComputedStyle(e).fontSize), '16.5px');
   await capturar(p, `texto-${nome}`);
 
@@ -181,13 +192,19 @@ async function noComputador(nav, s, tema, visao, email) {
   await versoes.filter({ hasText: 'agora' }).click();
   await painel.locator('.cu-texto-caixa .texto').waitFor();
 
-  // 4. o topo preso: rolada a coluna das seções até o fim, o título continua no alto (#441: a cabeça encolhe, mas fica) (#471: a Descrição foi para a coluna do texto; a das seções ficou mais curta)
+  // 4. o topo preso: rolada a coluna das seções até o fim, o título continua no alto (#441: a cabeça encolhe, mas fica)
   await p.setViewportSize({ width: 1440, height: 520 });
   // o clique numa marca do texto cala a cabeça por 900 ms (calarACabeca, arteAcesa.ts): a rolagem da pessoa só vale depois
   await p.waitForTimeout(1000);
   const rolar = painel.locator('.cu-lado-rola');
   const antes = await painel.locator('.cu-cabeca .cu-titulo-linha').first().boundingBox();
-  await rolar.evaluate((r) => (r.scrollTop = r.scrollHeight));
+  // #459: a cabeça anda com o gesto da pessoa (a roda sobre a coluna), não com a rolagem feita pelo programa
+  const meio = await rolar.boundingBox();
+  await p.mouse.move(meio.x + meio.width / 2, meio.y + Math.min(meio.height / 2, 100));
+  for (let i = 0; i < 30 && (await rolar.evaluate((r) => r.scrollTop + r.clientHeight < r.scrollHeight - 1)); i++) {
+    await p.mouse.wheel(0, 200);
+    await p.waitForTimeout(40);
+  }
   await p.waitForTimeout(200);
   assert.ok((await rolar.evaluate((r) => r.scrollTop)) > 50, `${nome}: o card rola`);
   const depois = await painel.locator('.cu-cabeca .cu-titulo-linha').first().boundingBox();
@@ -235,9 +252,11 @@ async function noCelular(nav, s, tema, visao, email) {
   const { ctx, p, painel, erros } = await abrir(nav, s, { largura: 390, tema, email });
   const secao = painel.locator('.cu-secao[data-secao="texto"]');
   await secao.waitFor();
-  // a Descrição no topo do card, logo acima da seção do texto (#471), e as outras depois
+  // a Descrição e o Roteiro no topo do card, e as outras depois: no do editor, a Descrição logo acima do Roteiro
+  // (#459); no da designer, o Roteiro abre o card e a Descrição vem logo abaixo (#501)
   const [doTexto, descricao] = await Promise.all([secao.boundingBox(), painel.locator('.cu-descricao-destaque').boundingBox()]);
-  assert.ok(descricao.y + descricao.height <= doTexto.y + 1, `${nome}: a Descrição logo acima do texto`);
+  if (visao === 'editor') assert.ok(descricao.y + descricao.height <= doTexto.y + 1, `${nome}: a Descrição logo acima do Roteiro`);
+  else assert.ok(doTexto.y + doTexto.height <= descricao.y + 1, `${nome}: o Roteiro logo acima da Descrição`);
   if (await secao.evaluate((e) => e.classList.contains('fechada'))) {
     await recolhida(secao, painel, nome);
     await capturar(p, `texto-recolhido-${nome}`);
