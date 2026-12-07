@@ -7,7 +7,12 @@
 .atracoes-busca .prod-busca-topo { position: relative; }
 /* cada linha: o ícone, o nome na serifa, as keys e a categoria; o texto longo quebra dentro da linha */
 .atracoes-busca .prod-achado-abrir.atracao-achado { grid-template-columns: 32px minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 0.8fr); padding: 8px 14px 8px 8px; }
-.atracao-achado-icone { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; color: var(--tinta3); background: color-mix(in srgb, var(--ultra) 9%, var(--cartao)); }
+.atracao-achado-icone { position: relative; display: block; width: 32px; height: 32px; border-radius: 8px; overflow: hidden; background: var(--neutro); }
+.atracao-achado-icone img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center; opacity: 0; transition: opacity 0.35s var(--suave); }
+.atracao-achado-icone img.carregou { opacity: 1; }
+.atracao-achado-icone .capa-sem-poster { padding: 4px; }
+.atracao-achado-icone .capa-sem-poster svg { left: 50%; top: 50%; transform: translate(-50%, -50%); }
+.atracao-achado-icone .capa-sem-poster-titulo { display: none; }
 .atracao-achado-nome { min-width: 0; font: 400 18px/1.2 var(--serifa); color: var(--tinta); overflow-wrap: anywhere; }
 .atracao-achado-keys { min-width: 0; font: 500 12px/1.35 var(--sans); color: var(--tinta2); overflow-wrap: anywhere; }
 .atracao-achado-categoria { min-width: 0; justify-self: end; text-align: right; font: 500 12px/1.35 var(--sans); color: var(--tinta3); overflow-wrap: anywhere; }

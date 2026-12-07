@@ -1076,6 +1076,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const doGrupo = (id) => lido.atracoes.find((a) => a.id === id);
       const r = await junta.juntar({ fica: doGrupo(corpo.fica), saem: ids.filter((id) => id !== corpo.fica).map(doGrupo), nome, por: eu.email, registro: registroDeCorrecoes });
       await depoisDeJuntar();
+      // a imagem da que sai vai para a que fica; se as duas têm, fica a da que fica (#516)
+      if (r.ok) for (const id of ids) if (id !== corpo.fica) imagensDasAtracoes.passar(id, corpo.fica);
       if (!r.ok) {
         console.warn(`[correcoes] ${eu.email} não juntou ${ids.join(', ')}: ${r.erro}`);
         const nao = r.naoDesfeito.length ? ` Não consegui desfazer: ${r.naoDesfeito.join('; ')}.` : ' O que tinha sido feito foi desfeito.';
@@ -5172,7 +5174,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         if (sub === 'keys') {
           if (!REC.test(keyId ?? '')) return json(res, 400, { erro: 'Identificador inválido.' });
           await cadastros.remover({ atracao: 'keyAtracao', redator: 'keyRedator', editor: 'keyEditor' }[singular], keyId);
-        } else await cadastros.remover(singular, id);
+        } else {
+          await cadastros.remover(singular, id);
+          // a atração removida leva a imagem dela (#516)
+          if (tipo === 'atracoes' && !sub) imagensDasAtracoes.apagar(id);
+        }
         console.log(`[cadastros] ${eu.email} removeu ${sub === 'keys' ? `a key ${keyId}` : `${singular} ${id}`}`);
         return json(res, 200, { ok: true });
       }

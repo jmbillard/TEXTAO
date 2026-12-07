@@ -12,6 +12,7 @@
 // na ficha (escolhida no seletor, solta na janela com o "Pode soltar", tirada e desfeita pela caixinha), guardada no
 // PROMeiro; no banco e na ficha, a capa quadrada (o cover centralizado de uma imagem deitada, gerada aqui, com a
 // original guardada inteira); sem imagem, a capa reserva.
+// #516: a linha do resultado da busca mostra a imagem da atração (a mesma capa, pequena); sem imagem, o ícone.
 // Com CAPTURAS=<pasta>, guarda as telas nos temas claro e escuro.
 //
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:banco-de-atracoes
@@ -359,6 +360,15 @@ async function noComputador(navegador, s) {
   await p.locator('.lupa-do-topo .busca input').fill('novela');
   await p.waitForTimeout(600);
   assert.deepEqual(await achados.locator('.atracao-achado-nome').allTextContents(), ['Dona da Casa', 'Flor de Sal', 'Vento Norte']);
+  // #516: a linha da busca mostra a imagem da atração (a mesma capa, em cover centralizado); sem imagem, o ícone
+  await achados.filter({ hasText: 'Vento Norte' }).locator('.atracao-achado-icone img.carregou').waitFor({ timeout: 10000 });
+  const doVento = await comoEstaACapa(achados.filter({ hasText: 'Vento Norte' }).locator('.atracao-achado-icone'));
+  assert.deepEqual([doVento.quadrada, doVento.cover, doVento.centro, doVento.reserva], [true, 'cover', '50% 50%', false], `a busca: a imagem da atração (${JSON.stringify(doVento)})`);
+  const daDona = await comoEstaACapa(achados.filter({ hasText: 'Dona da Casa' }).locator('.atracao-achado-icone'));
+  assert.deepEqual([daDona.quadrada, daDona.img, daDona.reserva], [true, false, true], 'a busca: sem imagem, o ícone');
+  assert.equal(await achados.filter({ hasText: 'Dona da Casa' }).locator('.atracao-achado-icone svg').count(), 1, 'a busca: o ícone');
+  assert.equal(await achados.filter({ hasText: 'Dona da Casa' }).locator('.atracao-achado-icone .capa-sem-poster-titulo').evaluate((e) => getComputedStyle(e).display), 'none', 'a busca: sem o nome na capa pequena');
+  await capturar(p, 'banco-atracoes-13-computador-busca-com-imagem');
   await p.locator('.lupa-do-topo .busca input').fill('prosa');
   await p.waitForTimeout(600);
   assert.deepEqual(await achados.locator('.atracao-achado-nome').allTextContents(), ['Café com Prosa'], 'pela key');

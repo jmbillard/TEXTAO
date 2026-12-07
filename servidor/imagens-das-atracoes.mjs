@@ -30,13 +30,14 @@ export function criarImagensDasAtracoes(db) {
     );
   `);
   const q = {
-    uma: db.prepare('SELECT mime, dados, em FROM atracoes_imagens WHERE atracao_id = ?'),
+    uma: db.prepare('SELECT mime, dados, por, em FROM atracoes_imagens WHERE atracao_id = ?'),
     quando: db.prepare('SELECT atracao_id, em FROM atracoes_imagens'),
     gravar: db.prepare('INSERT INTO atracoes_imagens (atracao_id, mime, dados, por, em) VALUES (?, ?, ?, ?, ?) ON CONFLICT (atracao_id) DO UPDATE SET mime = excluded.mime, dados = excluded.dados, por = excluded.por, em = excluded.em'),
     tirar: db.prepare('DELETE FROM atracoes_imagens WHERE atracao_id = ?'),
     anotar: db.prepare('INSERT INTO atracoes_imagens_mudancas (id, atracao_id, mime, dados, antes_em, por, em) VALUES (?, ?, ?, ?, ?, ?, ?)'),
     mudanca: db.prepare('SELECT id, atracao_id, mime, dados, antes_em FROM atracoes_imagens_mudancas WHERE id = ?'),
     esquecer: db.prepare('DELETE FROM atracoes_imagens_mudancas WHERE id = ?'),
+    tirarMudancas: db.prepare('DELETE FROM atracoes_imagens_mudancas WHERE atracao_id = ?'),
     velhas: db.prepare('DELETE FROM atracoes_imagens_mudancas WHERE em < ?'),
   };
 
@@ -62,6 +63,28 @@ export function criarImagensDasAtracoes(db) {
     nasAtracoes(atracoes) {
       const mapa = new Map(q.quando.all().map((l) => [l.atracao_id, l.em]));
       return (atracoes ?? []).map((a) => (mapa.has(a.id) ? { ...a, imagem: endereco(a.id, mapa.get(a.id)) } : a));
+    },
+    /** A atração saiu do cadastro (#516): a imagem e as mudanças guardadas dela saem juntas. @returns se havia imagem */
+    apagar(id) {
+      if (!id) return false;
+      const havia = q.tirar.run(id).changes > 0;
+      q.tirarMudancas.run(id);
+      return havia;
+    },
+    /**
+     * Juntar atrações (#117, #516): a imagem da que sai vai para a que fica; se as duas têm, fica a da que fica. A da
+     * que sai e as mudanças dela são apagadas. @returns se a imagem passou
+     */
+    passar(de, para) {
+      if (!de || !para || de === para) return false;
+      const dela = q.uma.get(de);
+      const passou = !!dela && !q.uma.get(para);
+      if (passou) {
+        q.gravar.run(para, dela.mime, Buffer.from(dela.dados), dela.por, dela.em);
+      }
+      q.tirar.run(de);
+      q.tirarMudancas.run(de);
+      return passou;
     },
     /**
      * Troca (ou põe) a imagem: { mime, dados (Buffer) }.

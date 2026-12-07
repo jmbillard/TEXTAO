@@ -7,7 +7,6 @@ import { emCampo } from './BuscaNaLupa';
 import { usePresenca } from './BuscaDasProducoes';
 import { CaixinhaDoDesfazer, useDesfazerAdiado } from './desfazer';
 import { CapaDoBanco, GradeDoBanco, ItemDoBanco } from './GradeDoBanco';
-import { Icone } from './icones';
 import { ListaDeAchados } from './ListaDeAchados';
 import { Vazio } from './pecas';
 import { plural } from './util';
@@ -103,13 +102,13 @@ export function BancoDeAtracoes({ busca, setBusca, avisar, celular }: { busca: s
   );
 }
 
-/** Uma linha da busca: o ícone da atração, o nome, as keys e a categoria. O clique abre a ficha, que cresce do ícone. */
+/** Uma linha da busca: a capa da atração (#516: a imagem dela, a mesma `CapaDoBanco` da grade; sem imagem, o ícone), o nome, as keys e a categoria. O clique abre a ficha, que cresce do ícone. */
 function AchadoDaAtracao({ x, abrir }: { x: AtracaoCadastro; abrir: (x: AtracaoCadastro, origem: HTMLElement | null) => void }) {
   const keys = linhaDaAtracao(x);
   return (
     <button type="button" className="prod-achado-abrir atracao-achado" aria-haspopup="dialog" onClick={(e) => abrir(x, e.currentTarget.querySelector<HTMLElement>('.atracao-achado-icone') ?? e.currentTarget)}>
       <span className="atracao-achado-icone" aria-hidden="true">
-        <Icone nome="atracao" tam={18} traco={1.6} />
+        <CapaDoBanco imagem={x.imagem} icone="atracao" nome={x.nome} />
       </span>
       <span className="atracao-achado-nome">{x.nome}</span>
       <span className="atracao-achado-keys">{keys}</span>
