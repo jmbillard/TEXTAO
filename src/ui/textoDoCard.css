@@ -7,6 +7,8 @@
 .cu-texto-cabeca h3 { flex: 1 1 auto; display: flex; align-items: center; gap: 6px; margin: 0; font: 600 13px/1.4 var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta3); }
 .cu-texto-sobre { margin: 0; padding: 0 16px 8px; font: 400 12.5px/1.4 var(--sans); color: var(--tinta3); overflow-wrap: anywhere; }
 .cu-texto-sobre b { font-weight: 600; color: var(--tinta2); }
+/* #459: sem o topo (o título fica na seção, e o seletor de versões saiu), a linha da versão abre a caixa, com o recuo de cima */
+@media (min-width: 601px) { .cu-texto-caixa > .cu-texto-sobre:first-child { padding-top: 14px; } }
 /* a área que rola fica dentro do raio: a rolagem num filho, com o recuo embaixo */
 .cu-texto-rolar { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 4px 22px 14px; scrollbar-width: thin; }
 .cu-texto-rolar .texto { min-height: 0; cursor: default; caret-color: transparent; }
