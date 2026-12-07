@@ -1140,6 +1140,11 @@ html[style*="--desfazer-alto"] .avisos { bottom: calc(max(24px, env(safe-area-in
 .fila-conta .fila-total { font-weight: 600; color: var(--tinta); font-variant-numeric: tabular-nums; }
 .fila-conta { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 4px; font-size: 13.5px; color: var(--tinta2); }
 .fila-conta span { display: inline-flex; align-items: center; gap: 7px; }
+/* #510: o título e as abas da forma de ver ("fila · banco", as do critério da Agenda), na mesma linha; o banco de atrações
+   tem o mesmo topo */
+.fila-titulo-linha { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-width: 0; }
+.fila-topo:has(.convite-compacto) .fila-titulo-linha { grid-area: titulo; }
+.fila-topo-vazia { margin-bottom: 6px; }
 .ponto { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
 .ponto.ok { background: var(--ok); } .ponto.revisar { background: var(--falta); } .ponto.erro { background: var(--perigo); }
 /* tem algo esperando (a mesma cor do estado "tem" das seções da Configuração) */
@@ -3100,6 +3105,8 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
   .conta-filtro { min-height: 44px; padding: 0 9px; }
   /* o "R revisar o próximo" é de teclado */
   .tecla-proximo { display: none; }
+  /* as abas da forma de ver a Fila (#510): o toque de 44px */
+  .fila-titulo-linha .abas-criterio button { min-height: 44px; min-width: 44px; }
 
   /* ---- o convite em duas linhas: o ícone, a frase e os formatos em cima; só o Escolher arquivos embaixo ---- */
   .fila-topo .convite-compacto { margin-top: 12px; }

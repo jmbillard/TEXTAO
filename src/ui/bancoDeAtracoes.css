@@ -1,0 +1,22 @@
+/* O banco de atrações da Fila (#510, BancoDeAtracoes.tsx): a grade é a do banco de filmes (gradeDoBanco.css); aqui, o
+   lugar na Fila e as linhas da busca. Nada de faixa na borda esquerda: o estado vai no texto. */
+.banco-atracoes { min-width: 0; }
+.banco-atracoes-falha, .banco-atracoes-lendo { color: var(--tinta2); font-size: 14px; }
+.banco-atracoes > .atracoes-busca { display: flex; flex-direction: column; gap: 10px; padding-bottom: 12px; animation: chegar-busca var(--dur) var(--suave) both; }
+.banco-atracoes > .atracoes-busca.saindo { animation: sair-busca var(--medio) var(--suave) both; pointer-events: none; }
+.atracoes-busca .prod-busca-topo { position: relative; }
+/* cada linha: o ícone, o nome na serifa, as keys e a categoria; o texto longo quebra dentro da linha */
+.atracoes-busca .prod-achado-abrir.atracao-achado { grid-template-columns: 32px minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 0.8fr); padding: 8px 14px 8px 8px; }
+.atracao-achado-icone { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; color: var(--tinta3); background: color-mix(in srgb, var(--ultra) 9%, var(--cartao)); }
+.atracao-achado-nome { min-width: 0; font: 400 18px/1.2 var(--serifa); color: var(--tinta); overflow-wrap: anywhere; }
+.atracao-achado-keys { min-width: 0; font: 500 12px/1.35 var(--sans); color: var(--tinta2); overflow-wrap: anywhere; }
+.atracao-achado-categoria { min-width: 0; justify-self: end; text-align: right; font: 500 12px/1.35 var(--sans); color: var(--tinta3); overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .atracoes-busca .prod-achado-abrir.atracao-achado { grid-template-columns: 32px minmax(0, 1fr) auto; gap: 2px 12px; min-height: 44px; }
+  .atracao-achado-icone { grid-row: span 2; }
+  .atracao-achado-keys { grid-column: 2; }
+  .atracao-achado-categoria { grid-column: 3; grid-row: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .banco-atracoes > .atracoes-busca, .banco-atracoes > .atracoes-busca.saindo { animation: none !important; }
+}

@@ -1250,6 +1250,12 @@ export const formaDaAgendaDeFilmes = (): FormaDaAgenda => formaDaAgenda(preferen
     aparelho. Devolve se ficou guardada. */
 export const lembrarFormaDaAgendaDeFilmes = (forma: FormaDaAgenda): Promise<boolean> => guardarPreferencia(CHAVE_DA_AGENDA_DE_FILMES, forma);
 
+/** A forma de ver a Fila (#510): a fila dos roteiros (sem escolha) ou o banco de atrações. */
+export const formaDaFilaLembrada = (): FormaDaFila => formaDaFila(preferencias());
+
+/** A pessoa trocou a forma de ver a Fila: vale na hora e o servidor guarda, por pessoa, para qualquer aparelho. */
+export const lembrarFormaDaFila = (forma: FormaDaFila): Promise<boolean> => guardarPreferencia(CHAVE_DA_FORMA_DA_FILA, forma);
+
 /** A agenda de filmes (#169): os filmes com exibição perto de hoje, com todas as exibições, o pôster e a Produção. */
 export const lerAgendaDeFilmes = () => pedir<AgendaDeFilmes>('/api/filmes/agenda');
 /** O banco de filmes (#420): o cadastro inteiro, no mesmo formato da agenda (o filme sem exibição perto de hoje vem sem
@@ -1592,6 +1598,7 @@ import { CHAVE_DO_AGRUPAMENTO_DO_TEMPO, agrupamentoDoTempoDe, type AgrupamentoDo
 import { CHAVE_DA_FOLHA, folhaDe, type FolhaDoRoteiro } from '../modelo/folhaDoRoteiro';
 import { CHAVE_DA_TEXTURA, texturaDe, type TexturaDoPapel } from '../modelo/texturaDoPapel';
 import { CHAVE_DO_ESTILO, estiloDe, type EstiloVisual } from '../modelo/estiloVisual';
+import { CHAVE_DA_FORMA_DA_FILA, formaDaFila, type FormaDaFila } from '../modelo/bancoDeAtracoes';
 import { CHAVE_DA_AGENDA_DE_FILMES, formaDaAgenda, type AgendaDeFilmes, type ExibicaoDoFilme, type FormaDaAgenda } from '../modelo/agendaDeFilmes';
 import type { CampoDoFilme, FilmeDoCadastro, FilmeNaBusca, MudancaDoFilme } from '../modelo/edicaoDoFilme';
 export type { SecaoDaDuplicada };

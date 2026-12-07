@@ -212,32 +212,38 @@ export function ResumoQueConta({ total, entregues, aEntregar = 0, criterio = 'ex
   );
 }
 
-/** As abas do critério da agenda: "exibição · entrada · entrega", em texto, com o risco à mão sob a ativa (como as abas
-    dos Cadastros). As setas do teclado trocam de aba. */
-export function AbasDoCriterio({ criterio, mudar }: { criterio: CriterioDaAgenda; mudar: (c: CriterioDaAgenda) => void }) {
+/** As abas de texto de uma tela (#510: a peça única do "exibição · entrada · entrega" da Agenda, do "por data · por
+    sessão · banco" dos Filmes e do "fila · banco" da Fila): o nome de cada opção em texto, com o rabisco à mão sob a
+    escolhida (como as abas dos Cadastros). As setas do teclado trocam de aba (a da esquerda volta), o Home vai à
+    primeira e o End à última. Cada botão leva o `data-<dado>` com a opção. */
+export function AbasDeTexto<T extends string>({ opcoes, nomes, atual, mudar, rotulo, dado }: { opcoes: readonly T[]; nomes: Record<T, string>; atual: T; mudar: (o: T) => void; rotulo: string; dado: string }) {
   const abas = useRef<HTMLSpanElement>(null);
   const tecla = (e: KeyboardEvent) => {
-    const passo = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : e.key === 'Home' ? -CRITERIOS.indexOf(criterio) : e.key === 'End' ? CRITERIOS.length - 1 - CRITERIOS.indexOf(criterio) : null;
+    const i = opcoes.indexOf(atual);
+    const passo = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : e.key === 'Home' ? -i : e.key === 'End' ? opcoes.length - 1 - i : null;
     if (passo === null) return;
     e.preventDefault();
-    const novo = CRITERIOS[(CRITERIOS.indexOf(criterio) + passo + CRITERIOS.length) % CRITERIOS.length];
-    mudar(novo);
-    abas.current?.querySelector<HTMLElement>(`[data-criterio="${novo}"]`)?.focus();
+    const nova = opcoes[(i + passo + opcoes.length) % opcoes.length];
+    mudar(nova);
+    abas.current?.querySelector<HTMLElement>(`[data-${dado}="${nova}"]`)?.focus();
   };
   return (
-    <span ref={abas} className="abas-criterio" role="tablist" aria-label="Organizar a agenda por" onKeyDown={tecla}>
-      {CRITERIOS.map((k) => (
-        <button key={k} type="button" role="tab" data-criterio={k} aria-selected={k === criterio} tabIndex={k === criterio ? 0 : -1} onClick={() => mudar(k)}>
+    <span ref={abas} className="abas-criterio" role="tablist" aria-label={rotulo} onKeyDown={tecla}>
+      {opcoes.map((k) => (
+        <button key={k} type="button" role="tab" {...{ [`data-${dado}`]: k }} aria-selected={k === atual} tabIndex={k === atual ? 0 : -1} onClick={() => mudar(k)}>
           <span className="rot">
-            {NOME_DO_CRITERIO[k]}
-            {k === criterio && (
-              <Rabisco />
-            )}
+            {nomes[k]}
+            {k === atual && <Rabisco />}
           </span>
         </button>
       ))}
     </span>
   );
+}
+
+/** As abas do critério da agenda: "exibição · entrada · entrega" (as `AbasDeTexto`). */
+export function AbasDoCriterio({ criterio, mudar }: { criterio: CriterioDaAgenda; mudar: (c: CriterioDaAgenda) => void }) {
+  return <AbasDeTexto opcoes={CRITERIOS} nomes={NOME_DO_CRITERIO} atual={criterio} mudar={mudar} rotulo="Organizar a agenda por" dado="criterio" />;
 }
 
 /** O maior período que o seletor escreve: a largura dele, fixa, para as setas nunca se mexerem. */
