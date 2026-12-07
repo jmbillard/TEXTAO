@@ -2382,8 +2382,10 @@ html.sem-ponteiros .ponteiros, html.sem-ponteiros .ponteiro { display: none !imp
 .fogo.n2, .fogo.n3 { color: var(--ultra); }
 .fogo.n3 { animation: fogo-pulsa 1.8s ease-in-out infinite; }
 .fogo .brasas { animation: fogo-brasas 2.4s ease-in-out infinite; }
+/* #459: as duas sombras em todos os quadros, sempre na cor do fogo (com uma lista mais curta, ou o `transparent` preto,
+   o navegador passava pelo preto e o brilho pulsava escuro) */
 @keyframes fogo-pulsa {
-  0%, 100% { filter: drop-shadow(0 0 1.5px color-mix(in srgb, var(--ultra) 55%, transparent)); }
+  0%, 100% { filter: drop-shadow(0 0 1.5px color-mix(in srgb, var(--ultra) 55%, transparent)) drop-shadow(0 0 0 color-mix(in srgb, var(--ultra) 0%, transparent)); }
   50% { filter: drop-shadow(0 0 5px color-mix(in srgb, var(--ultra) 85%, transparent)) drop-shadow(0 0 2px color-mix(in srgb, var(--ultra) 60%, transparent)); }
 }
 @keyframes fogo-brasas { 0%, 100% { opacity: 0.55; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-1px); } }
@@ -2416,9 +2418,8 @@ html.sem-ponteiros .ponteiros, html.sem-ponteiros .ponteiro { display: none !imp
 @keyframes fogo-sai { from { transform: none; opacity: 1; } to { transform: scale(var(--escala)); opacity: 0; } }
 @keyframes fogo-entra { from { transform: scale(var(--escala)); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes fogo-brilho {
-  0% { filter: drop-shadow(0 0 0 transparent) drop-shadow(0 0 0 transparent); }
-  20% { filter: drop-shadow(0 0 3px var(--ultra)) drop-shadow(0 0 7px color-mix(in srgb, var(--ultra) 60%, transparent)); }
-  100% { filter: drop-shadow(0 0 0 transparent) drop-shadow(0 0 0 transparent); }
+  0%, 100% { filter: drop-shadow(0 0 0 color-mix(in srgb, var(--ultra) 0%, transparent)) drop-shadow(0 0 0 color-mix(in srgb, var(--ultra) 0%, transparent)); }
+  20% { filter: drop-shadow(0 0 3px color-mix(in srgb, var(--ultra) 100%, transparent)) drop-shadow(0 0 7px color-mix(in srgb, var(--ultra) 60%, transparent)); }
 }
 @media (prefers-reduced-motion: reduce) {
   .cx > .entra, .cx-pe > .entra, .cx > .entra .fogo, .cx-pe > .entra .fogo { animation: none; }
