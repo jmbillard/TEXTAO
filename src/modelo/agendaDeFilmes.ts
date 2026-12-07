@@ -29,6 +29,8 @@ export interface FilmeDaAgenda {
   pasta: string;
   projeto: { win: string; mac: string };
   output: { win: string; mac: string };
+  /** #518: o Projeto e a Saída à mão (os outros seguem a regra, pelo título); sem ele, os dois automáticos */
+  aMao?: { projeto: boolean; saida: boolean };
   poster: string | null;
   exibicoes: ExibicaoDoFilme[];
 }
@@ -154,5 +156,3 @@ export function porSessao(filmes: readonly FilmeDaAgenda[], hoje: string): { ses
   return ordenadas.sort((a, b) => Number(a.sessao === SEM_SESSAO) - Number(b.sessao === SEM_SESSAO) || comparar(a.itens[0].exibicao.dia, b.itens[0].exibicao.dia) || comparar(a.sessao, b.sessao));
 }
 
-/** O caminho da pasta para o sistema da pessoa (o do Mac no Mac; senão, o do Windows), ou o outro quando falta. */
-export const caminhoNoSistema = (c: { win: string; mac: string }, mac: boolean): string => (mac ? c.mac || c.win : c.win || c.mac);

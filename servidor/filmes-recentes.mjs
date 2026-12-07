@@ -80,6 +80,8 @@ function fichaDoFilme(f, agora = new Date()) {
     pasta,
     projeto: { win: caminho(f.projeto_win), mac: caminho(f.projeto_mac) },
     output: { win: caminho(f.output_win), mac: caminho(f.output_mac) },
+    // #518: qual caminho é à mão (a tabela dos filmes do PROMeiro), para a ficha
+    ...(f.pastas_a_mao ? { aMao: f.pastas_a_mao } : {}),
   };
 }
 

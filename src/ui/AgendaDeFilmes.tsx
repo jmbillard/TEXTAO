@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAoMudar } from './aoVivo';
-import { armazenamento, desfazerPosterDoFilme, formaDaAgendaDeFilmes, lembrarFormaDaAgendaDeFilmes, lerAgendaDeFilmes, lerBancoDeFilmes, lerTodasAsExibicoes, lerCadastroDosFilmes, lerFichaDoFilme, mudarOFilmeDoCadastro, pode, posterDoFilme, trocarFilmeDaExibicao, trocarPosterDoFilme } from '../dados/armazenamento';
+import { armazenamento, desfazerPosterDoFilme, formaDaAgendaDeFilmes, lembrarFormaDaAgendaDeFilmes, lerAgendaDeFilmes, lerBancoDeFilmes, lerTodasAsExibicoes, lerCadastroDosFilmes, lerFichaDoFilme, mudarOCaminhoDoFilme, mudarOFilmeDoCadastro, pode, posterDoFilme, trocarFilmeDaExibicao, trocarPosterDoFilme } from '../dados/armazenamento';
 import { filmesParecidos, fraseDaMudanca, tituloComAno, type CampoDoFilme, type FilmeDoCadastro, type FilmeNaBusca, type MudancaDoFilme } from '../modelo/edicaoDoFilme';
-import { FORMAS_DA_AGENDA, buscarNaAgenda, caminhoNoSistema, porSessao, quandoPassa, semanaDosFilmes, type AgendaDeFilmes as Agenda, type ExibicaoDoFilme, type FilmeDaAgenda, type FormaDaAgenda, type QuandoPassa } from '../modelo/agendaDeFilmes';
+import type { CaminhosDoFilme as Caminhos } from '../modelo/caminhosDoFilme';
+import { FORMAS_DA_AGENDA, buscarNaAgenda, porSessao, quandoPassa, semanaDosFilmes, type AgendaDeFilmes as Agenda, type ExibicaoDoFilme, type FilmeDaAgenda, type FormaDaAgenda, type QuandoPassa } from '../modelo/agendaDeFilmes';
 import { ROTULO_DA_ETAPA } from '../modelo/pauta';
 import { PASTA_DOS_NUMEROS, SEM_PASTA, buscarNoBanco, exibicaoEmDestaque, pastasDoBanco } from '../modelo/bancoDeFilmes';
 import { MaisQueAbre } from './ArtesQueRecolhem';
@@ -24,7 +25,7 @@ import { relativoA } from './pecasDaPauta';
 import { AbasDeTexto, ItemQueAbre, Periodo, ResumoQueConta, TopoDoDia, VoltarParaHoje, useContagemDoPeriodo, type PalavrasDoResumo } from './topoDaAgenda';
 import { useTrocaDeSemana } from './trocaDeSemana';
 import { useGestoDaSemana } from './gestoDaSemana';
-import { BotaoDeCopiar } from './CaminhosDaArte';
+import { CaminhosDoFilme } from './CaminhosDaArte';
 import { dataCurtaComDia, dataPorExtenso, ehMac, plural } from './util';
 import { Vagas } from './vagas';
 import './agendaDeFilmes.css';
@@ -43,7 +44,7 @@ import './agendaDeFilmes.css';
    de altura fixa: todos os cards da fila do mesmo tamanho. O "inédito" é a etiqueta do app, a sessão é o título na
    serifa e, por sessão, a data vai na linha embaixo do título ("hoje · 22:30"). No card aberto, o pôster normal.
    O banco de filmes (#420) é a terceira forma ("por data · por sessão · banco"): o cadastro inteiro numa grade compacta,
-   uma seção por pasta do caminho gravado (modelo/bancoDeFilmes.ts) que recolhe (a GradeDoBanco, a mesma do banco de
+   uma seção por pasta do caminho do filme (modelo/bancoDeFilmes.ts) que recolhe (a GradeDoBanco, a mesma do banco de
    atrações da Fila, #510); a lupa
    busca no banco e o clique abre a mesma ficha, sem a exibição em destaque. */
 
@@ -305,7 +306,7 @@ export function AgendaDeFilmes({ avisar }: { avisar: (t: string) => void }) {
           ) : !pastas.length ? (
             <Vazio className="nada agenda-filmes-nada">nenhum filme no cadastro</Vazio>
           ) : (
-            // o banco de filmes (#420): uma seção por pasta do caminho gravado, que recolhe (a cabeça dos blocos do
+            // o banco de filmes (#420): uma seção por pasta do caminho do filme, que recolhe (a cabeça dos blocos do
             // Hoje e a Dobra), com a grade compacta dos pôsteres
             <GradeDoBanco
               key="banco"
@@ -486,18 +487,6 @@ function ProducaoDaExibicao({ e }: { e: ExibicaoDoFilme }) {
   );
 }
 
-/** Um caminho de pasta com o "Copiar caminho" (o do sistema da pessoa). */
-function Caminho({ rotulo, caminho, avisar }: { rotulo: string; caminho: string; avisar: (t: string) => void }) {
-  return (
-    <div className="ficha-filme-caminho">
-      <span className="ficha-filme-caminho-rotulo">{rotulo}</span>
-      {caminho ? <code title={caminho}>{caminho}</code> : <span className="ficha-filme-vazio">sem caminho no cadastro</span>}
-      {/* o mesmo copiar dos caminhos da arte (#202) */}
-      {caminho && <BotaoDeCopiar texto={caminho} aoCopiar={(ok) => avisar(ok ? `Caminho ${rotulo === 'Projeto' ? 'do projeto' : 'do output'} copiado` : 'Não consegui copiar o caminho.')} />}
-    </div>
-  );
-}
-
 /** O nome de cada campo na caixinha do desfazer. */
 const NOME_DO_CAMPO: Record<CampoDoFilme, string> = { titulo: 'Título', ano: 'Ano', tituloOriginal: 'Título original' };
 /** Os tipos de imagem que viram pôster (os mesmos que o servidor confere). */
@@ -590,23 +579,43 @@ function FichaDoFilme({ filme, exibicao, hoje, avisar, mudou, trocouAExibicao }:
     });
   };
 
-  // o título, o ano e o título original: o Teable recebe, a agenda acompanha
-  const aplicar = (f: FilmeDoCadastro) => {
-    mudou(f.id, { titulo: f.titulo, ano: f.ano });
+  // #518: os caminhos que o servidor devolveu (o do Mac do cadastro só fica com o mesmo caminho do Windows)
+  const comOsCaminhos = (p: Caminhos | undefined): Partial<FilmeDaAgenda> =>
+    p ? { projeto: p.projeto === filme.projeto.win ? filme.projeto : { win: p.projeto, mac: '' }, output: p.saida === filme.output.win ? filme.output : { win: p.saida, mac: '' }, aMao: { projeto: p.projetoAMao, saida: p.saidaAMao } } : {};
+  // o título, o ano e o título original: o Teable recebe, a agenda acompanha (#518: o caminho automático também)
+  const aplicar = ({ filme: f, pastas }: { filme: FilmeDoCadastro; pastas?: Caminhos }) => {
+    mudou(f.id, { titulo: f.titulo, ano: f.ano, ...comOsCaminhos(pastas) });
     reler();
   };
   const mudarCampo = async (campo: CampoDoFilme, valor: string) => {
     const r = await mudarOFilmeDoCadastro(filme.id, { [campo]: valor });
     if (!(campo in r.antes)) return;
-    aplicar(r.filme);
+    aplicar(r);
     const antes = r.antes[campo];
     const depois = r.filme[campo];
     oferecer(
       <>
         {NOME_DO_CAMPO[campo]} {depois === null || depois === '' ? 'tirado' : <>mudado para <b>{String(depois)}</b></>}
       </>,
-      async () => aplicar((await mudarOFilmeDoCadastro(filme.id, { [campo]: antes ?? '' })).filme),
+      async () => aplicar(await mudarOFilmeDoCadastro(filme.id, { [campo]: antes ?? '' })),
     );
+  };
+
+  // #518: o Projeto e a Saída à mão (só no PROMeiro); o vazio volta ao automático, com o desfazer
+  const mudarCaminho = async (qual: 'projeto' | 'saida', valor: string) => {
+    const nome = qual === 'projeto' ? 'Projeto' : 'Saída';
+    try {
+      const r = await mudarOCaminhoDoFilme(filme.id, { [qual]: valor });
+      mudou(filme.id, comOsCaminhos(r.pastas));
+      reler();
+      const antes = r.antes[qual] ?? '';
+      const aMao = r.pastas[qual === 'projeto' ? 'projetoAMao' : 'saidaAMao'];
+      oferecer(<>{nome} {aMao ? `${qual === 'projeto' ? 'posto' : 'posta'} à mão` : 'de volta ao automático'}</>, async () => {
+        mudou(filme.id, comOsCaminhos((await mudarOCaminhoDoFilme(filme.id, { [qual]: antes })).pastas));
+      });
+    } catch (e) {
+      avisar(`Não mudou o caminho: ${e instanceof Error ? e.message : 'o servidor não respondeu.'}`);
+    }
   };
 
   // o pôster: escolhido, colado ou solto na janela durante a edição
@@ -782,10 +791,13 @@ function FichaDoFilme({ filme, exibicao, hoje, avisar, mudou, trocouAExibicao }:
         </div>
       </div>
       <h3>Pastas</h3>
-      <div className="ficha-filme-pastas">
-        <Caminho rotulo="Projeto" caminho={caminhoNoSistema(filme.projeto, ehMac)} avisar={avisar} />
-        <Caminho rotulo="Output" caminho={caminhoNoSistema(filme.output, ehMac)} avisar={avisar} />
-      </div>
+      <CaminhosDoFilme
+        projeto={filme.projeto.win || filme.projeto.mac}
+        saida={filme.output.win || filme.output.mac}
+        aMao={filme.aMao}
+        mudar={podeEditar ? (q, v) => void mudarCaminho(q, v) : undefined}
+        contexto={{ atracao: filme.titulo, anoProducao: filme.ano, tipo: 'FILME' }}
+      />
       {historico.length > 0 && (
         <>
           <h3>Histórico</h3>

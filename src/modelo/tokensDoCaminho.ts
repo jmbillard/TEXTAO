@@ -66,7 +66,8 @@ export const nomeDePasta = (texto: string) =>
     .replace(/[^A-Z0-9]+/g, ' ')
     .trim();
 
-const ARTIGOS = ['O', 'A', 'OS', 'AS', 'UM', 'UMA', 'UNS', 'UMAS', 'THE', 'AN'];
+// os mesmos da fórmula da letra no cadastro dos filmes (#518: o "AN" não é artigo lá)
+const ARTIGOS = ['O', 'A', 'OS', 'AS', 'UM', 'UMA', 'UNS', 'UMAS', 'THE'];
 
 /** O nome de pasta sem o artigo da frente (o que a letra do Padeiro olha): "O ÚLTIMO TREM" → "ULTIMO TREM". */
 export function nomeSemArtigo(nome: string): string {
@@ -75,9 +76,33 @@ export function nomeSemArtigo(nome: string): string {
   return palavras.join(' ');
 }
 
-/** A letra do Padeiro (letterOf): a primeira letra do nome sem o artigo, ou # para números. */
+/** O nome como o campo "nome da pasta" do cadastro dos filmes no Teable o escreve: em maiúsculas, sem acento, os dois
+    pontos viram " - ", o & vira E, a pontuação que o Windows recusa (e o apóstrofo, a vírgula, o "!") sai, e o ponto
+    só fica antes de número. A outra pontuação fica (é ela que manda o "(500)" e o "¿" para a pasta #). */
+const nomeComoOCadastro = (nome: string) =>
+  String(nome ?? '')
+    .toUpperCase()
+    .replace(/[ÁÀÂÃÄ]/g, 'A')
+    .replace(/[ÉÈÊËẼ]/g, 'E')
+    .replace(/[ÍÌÎÏĨ]/g, 'I')
+    .replace(/[ÓÒÔÕÖ]/g, 'O')
+    .replace(/[ÚÙÛÜŨ]/g, 'U')
+    .replace(/Ç/g, 'C')
+    .replace(/Ñ/g, 'N')
+    .replace(/ *: */g, ' - ')
+    .replace(/&/g, 'E')
+    .replace(/[–—]/g, '-')
+    .replace(/[’'`´,!ªº]/g, '')
+    .replace(/[?*<>|/]|\.\.\./g, '')
+    .replace(/ +/g, ' ')
+    .replace(/\.(?![0-9])/g, '')
+    .trim();
+
+/** A letra da pasta dos filmes (#518): a mesma fórmula do campo da letra no cadastro dos filmes do Teable. O primeiro
+    caractere do nome da pasta sem o artigo da frente (O, A, OS, AS, UM, UMA, UNS, UMAS, THE, seguido de espaço), e #
+    para o que não é letra (número, parêntese, aspas, travessão). */
 export function letraDoNome(nome: string): string {
-  const c = nomeSemArtigo(nome).charAt(0);
+  const c = nomeComoOCadastro(nome).replace(/^(O|A|OS|AS|UM|UMA|UNS|UMAS|THE) /, '').charAt(0);
   return /[A-Z]/.test(c) ? c : '#';
 }
 
@@ -120,7 +145,7 @@ export function valoresDosTokens(ctx: ContextoDosTokens): Record<string, string 
     proximo_mes_num: dois(((m + 1) % 12) + 1),
     ano_proximo_mes: String(escolhido || d.getFullYear() + (m === 11 ? 1 : 0)),
     ano_producao: /^\d{4}$/.test(ano) ? ano : null,
-    letra: atracao ? letraDoNome(atracao) : null,
+    letra: atracao ? letraDoNome(ctx.atracao ?? '') : null,
     o_que_e: ctx.oQueE === undefined ? null : nomeDePasta(ctx.oQueE),
     tipo: tipo || null,
     categoria: tipo || null,

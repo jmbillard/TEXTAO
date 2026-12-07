@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SEM_SESSAO, buscarNaAgenda, caminhoNoSistema, formaDaAgenda, porData, porSessao, quandoPassa, recusaDaFormaDaAgenda, semanaDosFilmes, somarDias, type ExibicaoDoFilme, type FilmeDaAgenda } from '../src/modelo/agendaDeFilmes';
+import { SEM_SESSAO, buscarNaAgenda, formaDaAgenda, porData, porSessao, quandoPassa, recusaDaFormaDaAgenda, semanaDosFilmes, somarDias, type ExibicaoDoFilme, type FilmeDaAgenda } from '../src/modelo/agendaDeFilmes';
 
 /* A agenda de filmes da aba Filmes (#169): os filmes agrupados por data de exibição ou por sessão. Títulos inventados. */
 
@@ -43,12 +43,6 @@ describe('a agenda de filmes (#169)', () => {
     expect(formaDaAgenda({ 'filmes.agenda': 'outra' })).toBe('data');
     expect(recusaDaFormaDaAgenda('sessao')).toBeNull();
     expect(recusaDaFormaDaAgenda('quadro')).toMatch(/desconhecida/);
-  });
-
-  it('o caminho no sistema da pessoa, com o outro quando falta', () => {
-    expect(caminhoNoSistema({ win: 'P:\\X', mac: '/Volumes/P/X' }, true)).toBe('/Volumes/P/X');
-    expect(caminhoNoSistema({ win: 'P:\\X', mac: '' }, true)).toBe('P:\\X');
-    expect(caminhoNoSistema({ win: '', mac: '/Volumes/P/X' }, false)).toBe('/Volumes/P/X');
   });
 });
 
