@@ -5,6 +5,7 @@ import { createReadStream, existsSync, statSync } from 'node:fs';
 import { BACKUPS_DE_FABRICA, esvaziarYdocsParados, estadoDoBackup, limparHistoricos, tamanhosDoBanco } from './manutencao-do-banco.mjs';
 import { extname, join, normalize, resolve } from 'node:path';
 import { randomUUID, webcrypto } from 'node:crypto';
+import { memoDoTextoDasVersoes } from './texto-das-versoes.mjs';
 import { gzipSync } from 'node:zlib';
 import { WebSocketServer } from 'ws';
 import * as Y from 'yjs';
@@ -2400,8 +2401,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     // o roteiro como foi importado: é dele que sai o PDF do card (a revisão não entra no anexo)
     primeiraVersao: db.prepare('SELECT meta, doc FROM versoes WHERE roteiro_id = ? ORDER BY n ASC LIMIT 1'),
     novaVersao: db.prepare('INSERT INTO versoes (roteiro_id, n, criado_em, por_email, por_nome, motivo, meta, doc) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'),
-    // as últimas 200, com o texto, em ordem crescente (#401: a lista compara cada uma com a anterior)
-    versoesComTexto: db.prepare('SELECT * FROM (SELECT n, criado_em, por_email, por_nome, motivo, meta, doc FROM versoes WHERE roteiro_id = ? ORDER BY n DESC LIMIT 201) ORDER BY n ASC'),
+    // as últimas 200 (e a de antes delas), em ordem crescente (#401: a lista compara o texto de cada uma com o da anterior)
+    // (#506: sem o JSON: o texto de cada uma é lembrado, `textoDasVersoes`, e o JSON só é lido na primeira vez)
+    versoesParaALista: db.prepare('SELECT * FROM (SELECT n, criado_em, por_email, por_nome, motivo FROM versoes WHERE roteiro_id = ? ORDER BY n DESC LIMIT 201) ORDER BY n ASC'),
     versao: db.prepare('SELECT * FROM versoes WHERE roteiro_id = ? AND n = ?'),
     // o Enviar (#194): a cópia do último envio na fila, as fotos dos envios e o escrito que passa a enviado
     copiaDoEscrito: db.prepare('SELECT id, meta, doc FROM roteiros WHERE escrito_de = ? ORDER BY criado_em DESC LIMIT 1'),
@@ -3065,11 +3067,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   /** As versões guardadas do roteiro como a linha do tempo as lista, a mais nova primeiro (#401: sem a "editou o texto"
       igual à anterior; a 201ª, a mais antiga, só serve de comparação para a seguinte). */
   function versoesDaLista(id) {
-    const lidas = q.versoesComTexto.all(id).map((v) => ({ ...v, texto: textoGuardado(v.meta, v.doc) ?? `#${v.n}` }));
+    const lidas = q.versoesParaALista.all(id).map((v) => ({ ...v, texto: textoDasVersoes.marca(id, v, () => q.versao.get(id, v.n)) }));
     // #417: a cópia do Enviar de um escrito: a "criação" dela é o texto escrito no PROMeiro (a frase diz "criou o texto")
     const doEscrito = !!q.escritoDe.get(id)?.escrito_de;
     return semAsIguais(lidas).filter((v) => lidas.length <= 200 || v !== lidas[0]).reverse().map((v) => ({ n: v.n, criadoEm: v.criado_em, por: { nome: v.por_nome, email: v.por_email }, motivo: v.motivo, ...(doEscrito ? { doEscrito: true } : {}) }));
   }
+  /** #506: o texto de cada versão guardada, tirado uma vez só (a versão não muda): a marca dele, para comparar. */
+  const textoDasVersoes = memoDoTextoDasVersoes({ calcular: textoGuardado });
   /** O texto corrido de uma versão guardada (o JSON da meta e do doc), o mesmo que o "ver" compara; null se não lê. */
   function textoGuardado(meta, doc) {
     try {

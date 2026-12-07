@@ -2344,7 +2344,22 @@ export interface TextoDoCard {
   doc?: NoJSON;
   versoes?: Versao[];
 }
-export const lerTextoDoCard = (producao: string) => (armazenamento.tipo === 'servidor' ? pedir<TextoDoCard>(`/api/producoes/texto?producao=${encodeURIComponent(producao)}`) : Promise.resolve<TextoDoCard>({ roteiro: null }));
+export const lerTextoDoCard = (producao: string) =>
+  armazenamento.tipo === 'servidor'
+    ? pedir<TextoDoCard>(`/api/producoes/texto?producao=${encodeURIComponent(producao)}`).then((t) => (lembrarOTexto(producao, t), t))
+    : Promise.resolve<TextoDoCard>({ roteiro: null });
+/* #506: a memória do texto já lido, por Produção: o card aberto de novo mostra o texto na hora, sem voltar ao "Lendo o
+   texto…", e a leitura de sempre vale por cima quando chega. Só nesta aba e só os mais recentes (o texto de um roteiro
+   grande tem dezenas de KB). */
+const TEXTOS_LEMBRADOS = 30;
+const textosLidos = new Map<string, TextoDoCard>();
+function lembrarOTexto(producao: string, t: TextoDoCard) {
+  textosLidos.delete(producao);
+  textosLidos.set(producao, t);
+  if (textosLidos.size > TEXTOS_LEMBRADOS) textosLidos.delete(textosLidos.keys().next().value!);
+}
+/** O texto do card já lido nesta aba (o último que chegou), ou undefined. */
+export const textoDoCardLembrado = (producao: string): TextoDoCard | undefined => textosLidos.get(producao);
 /** Uma versão guardada do texto do card (#408): a meta e o documento daquela versão. */
 export const lerVersaoDoTextoDoCard = (producao: string, n: number) => pedir<ConteudoVersao>(`/api/producoes/texto?producao=${encodeURIComponent(producao)}&versao=${n}`);
 /** A Produção do card aberto. #441: `rapida` responde com o que o PROMeiro já sabe, sem esperar o checklist do Trello (o
