@@ -106,8 +106,9 @@ async function volta(b, url, { visao, ap, area, fonte, curto = false }) {
     const a = document.querySelector(s);
     if (!a) return null;
     const d = document.createElement('div');
-    // curto: só um pouco a mais que a vista (menos de 180 px para rolar)
+    // curto: só um pouco a mais que a vista (menos de 180 px para rolar): o conteúdo de antes sai de cena
     d.style.height = curto ? '0px' : '1600px';
+    if (curto) for (const f of a.children) f.style.display = 'none';
     a.appendChild(d);
     if (curto) d.style.height = `${Math.max(0, a.clientHeight - a.scrollHeight + 120)}px`;
     const r = a.getBoundingClientRect();

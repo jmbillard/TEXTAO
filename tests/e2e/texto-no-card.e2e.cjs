@@ -264,8 +264,9 @@ async function noCelular(nav, s, tema, visao, email) {
   }
   await secao.locator('.cu-dobra:not(.fechada) .texto u.arte').first().waitFor();
   // a linha do tempo fica no fim do card
-  const [texto, tempo] = await Promise.all([secao.boundingBox(), painel.locator('.cu-pe-tempo').boundingBox()]);
-  assert.ok(tempo.y > texto.y + texto.height, `${nome}: a linha do tempo depois (no pé)`);
+  // (no pé, fora da área que rola: o texto aberto passa da vista e rola por baixo dela)
+  const [rola, tempo] = await Promise.all([painel.locator('.cu-rola').boundingBox(), painel.locator('.cu-pe-tempo').boundingBox()]);
+  assert.ok(tempo.y >= rola.y + rola.height - 1 && (await secao.evaluate((e) => !e.closest('.cu-pe-tempo') && !document.querySelector('.cu-pe-tempo').closest('.cu-rola'))), `${nome}: a linha do tempo depois (no pé)`);
   await capturar(p, `texto-aberto-${nome}`);
   // tocar numa marca leva até a arte no card, que pisca
   await secao.locator('.texto u.arte', { hasText: 'OS 12 COZINHEIROS' }).tap();
