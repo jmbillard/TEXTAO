@@ -132,7 +132,8 @@ async function naRevisao(navegador, s, { tema, celular }) {
   const bolinha = sorteio.locator('button.b');
   assert.equal(await bolinha.getAttribute('aria-label'), 'Arte 4, SORTEIO 13 DE DEZEMBRO: marcar como feita', `${onde}: o que a bolinha faz`);
   assert.equal(await bolinha.getAttribute('aria-pressed'), 'false', `${onde}: a bolinha, por fazer`);
-  const texto = sorteio.locator('button.txt');
+  // #501: no toque, tocar no texto marca a arte, e quem muda o texto é o lápis
+  const texto = sorteio.locator(celular ? 'button.lapis-da-arte' : 'button.txt');
   assert.equal(await texto.getAttribute('aria-label'), 'Mudar o texto da arte 4: SORTEIO 13 DE DEZEMBRO', `${onde}: o que o texto faz`);
 
   // #377: outra pessoa na sala, com a revisão aberta ao mesmo tempo
@@ -295,7 +296,7 @@ async function noCard(navegador, s, { tema, celular }) {
         const primeira = visao === 'admin' ? 'ARTE FEITA NO TRELLO' : 'A PARTIR DO DIA 2 DE DEZEMBRO';
         const novo = visao === 'admin' ? 'ARTE ACERTADA NA LISTA' : 'A PARTIR DE 2/12';
         const li = secao.locator(`li.pa-arte[data-arte="${primeira}"]`);
-        await li.locator('button.txt').click();
+        await li.locator(celular ? 'button.lapis-da-arte' : 'button.txt').click();
         const campo = li.locator('input.pa-arte-campo');
         await campo.waitFor({ timeout: 3000 });
         await campo.fill(novo);
