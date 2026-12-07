@@ -47,3 +47,8 @@ gerado por IA; todo agente que muda código roda antes de subir.
 `revisao-termonuclear-qualidade` e `revisao-termonuclear` (adaptadas do Cursor, licença MIT, `cursor/plugins`,
 `thermos/skills/...`): as duas revisões rígidas do diff de uma entrega, uma de qualidade e manutenção, outra de bugs,
 quebras e segurança, com os riscos do PROMeiro. Só rodam quando alguém pede; apontam e não mudam código.
+
+`ajuste-de-ui` (adaptada da `impeccable`, licença Apache 2.0, `pbakaus/impeccable`; modificada por nós): avalia e refina a UI da
+ferramenta de trabalho com as regras de UI do PROMeiro. `auditar` e `criticar` só relatam (os achados vão ao gestor, que leva ao
+usuário antes de qualquer ticket); `acabamento`, `robustez`, `telas`, `textos`, `layout`, `simplificar` e `acalmar` só quando o
+usuário pedir, no escopo pedido, preservando o visual, os textos e o comportamento. Só roda quando alguém pede.
