@@ -474,7 +474,8 @@ const TOURS = [
   ['producoes', LIA, '#/designer/producoes', ['visoes', 'bloco', 'pegar', 'abrir', 'filtros']],
   ['producoes', RUI, '#/editor/producoes', ['visoes', 'bloco', 'abrir', 'filtros']],
   ['card', LIA, '#/designer/producoes', ['cabeca', 'texto', 'artes', 'conversa', 'etapa'], async (p) => (await fecharOTourDeAntes(p), p.locator('.prod-coluna[data-coluna="entrada"] .prod-card .prod-claquete').first().click())],
-  ['card', RUI, '#/editor/producoes', ['cabeca', 'texto', 'artes', 'conversa'], async (p) => (await fecharOTourDeAntes(p), p.locator('.prod-card .prod-claquete').first().click())],
+  // #459: no card do editor, o Roteiro começa recolhido: o passo do texto não aparece
+  ['card', RUI, '#/editor/producoes', ['cabeca', 'artes', 'conversa'], async (p) => (await fecharOTourDeAntes(p), p.locator('.prod-card .prod-claquete').first().click())],
   ['pauta', PAULA, `#/pauta/dia/${hoje}`, ['semana', 'minha', 'escalar', 'dia', 'montar']],
   ['pauta', RUI, `#/pauta/dia/${hoje}`, ['semana', 'minha', 'dia']],
   ['montar', PAULA, '#/pauta/montar', ['dias', 'claquetes', 'posicao', 'recado', 'publicar']],
