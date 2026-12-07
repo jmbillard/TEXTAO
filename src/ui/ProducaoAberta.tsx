@@ -497,6 +497,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
     }
   };
 
+  // a leitura que chegou sem o card (a Produção fora das Produções) não fica para sempre no "Lendo a Produção…"
+  const falha = erro || (lida && !card ? 'Essa Produção não está nas Produções.' : '');
   if (!card)
     return (
       <div className="pa cu" data-producao={producao}>
@@ -509,11 +511,11 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
             </div>
             <div className="cu-cab-id">
               <h2 id="prod-aberta-titulo" className="cu-titulo-lendo">
-                {erro ? 'Não deu para abrir' : 'Lendo a Produção…'}
+                {falha ? 'Não deu para abrir' : 'Lendo a Produção…'}
               </h2>
-              {erro && (
+              {falha && (
                 <p className="pa-falha" role="alert">
-                  {erro}
+                  {falha}
                 </p>
               )}
             </div>

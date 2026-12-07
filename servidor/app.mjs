@@ -8684,6 +8684,12 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       roteiro: roteiroDaAberta(producoes.roteiroDe(id)),
     };
   }
+  /** O card da campanha (o da tela, também o arquivado) como o card da tela: sem a marca de arquivada e a entrada. */
+  const semOQueEDaCampanha = (c) => {
+    if (!c) return null;
+    const { arquivada: _a, entradaEm: _e, ...card } = c;
+    return card;
+  };
   async function abertaNaTela(id, eu = null, medida = null) {
     // #499: cada leitura que vai à rede com o tempo dela (servidor/tempos.mjs), quando quem pede mede
     const medir = (trecho, promessa) => (medida ? medida.medir(trecho, promessa) : promessa);
@@ -8709,7 +8715,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     // da atração (a saída e o projeto, por enquanto só pelo cadastro) e as raízes (para o caminho sem atração), as
     // linhas da Pauta em que ela está (a Edição e editor) e as pessoas (o e-mail e o papel do balão de cada uma)
     const programas = programasLidos?.programas ?? [];
-    const naTela = comAsVersoes(producoes.umaNaTela(id, (claquete) => atracaoPelaClaquete(claquete, programas, pracas)));
+    const atracaoDaClaquete = (claquete) => atracaoPelaClaquete(claquete, programas, pracas);
+    // a arquivada (o card arquivado no Trello: o entregue da semana na Agenda da Fila) também abre, com o card dela: sem
+    // ele, o card aberto ficava para sempre no "Lendo a Produção…"
+    const naTela = comAsVersoes(producoes.umaNaTela(id, atracaoDaClaquete) ?? semOQueEDaCampanha(producoes.daCampanha(id, atracaoDaClaquete)));
     const daAtracao = naTela?.atracao ? cadastro.find((a) => nomeComparavel(a.nome) === nomeComparavel(naTela.atracao)) : null;
     // #441: as pastas e a pauta da Produção, também juntas
     const [pastas, pautaLida] = await Promise.all([medir('pastas', pastasDaProducao(id, daAtracao)), naTela ? medir('pauta', pautaDasProducoes([naTela])).catch((e) => ({ erro: e })) : null]);

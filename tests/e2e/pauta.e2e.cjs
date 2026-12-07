@@ -2152,6 +2152,39 @@ async function osDiasQuePassaram(navegador, url) {
   console.log('ok: a claquete provavelmente editada, nos dias que passaram (#207)');
 }
 
+/**
+ * O card abre pela Pauta (a ProducaoAberta só com o id da Produção, sem o card da tela): o título da claquete, nunca o
+ * "Lendo a Produção…" para sempre; também com a Produção arquivada (o card arquivado no Trello), que a leitura do card
+ * devolve sem estar nas Produções.
+ */
+async function abrirOCardPelaPauta(navegador, url, db) {
+  const claquete = `Show da Tarde ${diaMes(hoje)}`;
+  const abrirEConferir = async (oQue) => {
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 } }, '#/pauta');
+    await comFora(ctx);
+    await p.locator('.pauta-sanfona').waitFor();
+    const show = celula(p, 'Bruno Teixeira', hoje).locator('.pauta-claquete-botao', { hasText: claquete }).first();
+    await show.scrollIntoViewIfNeeded();
+    await show.click();
+    await painel(p).waitFor();
+    await painel(p).locator('.cu-titulo-lendo').waitFor({ state: 'detached', timeout: 10000 });
+    assert.match((await painel(p).locator('#prod-aberta-titulo').textContent()).replace(/\s+/g, ' '), new RegExp(claquete), `${oQue}: o card abre com a claquete`);
+    await p.keyboard.press('Escape');
+    await fechou(p);
+    assert.deepEqual(erros, [], `${oQue}: erros na página`);
+    await ctx.close();
+  };
+  await abrirEConferir('a Produção aberta');
+  const { id } = db.prepare('SELECT id FROM producoes WHERE claquete = ? AND praca = ?').get(claquete, 'G5');
+  db.prepare('UPDATE producoes SET arquivada = 1 WHERE id = ?').run(id);
+  try {
+    await abrirEConferir('a Produção arquivada');
+  } finally {
+    db.prepare('UPDATE producoes SET arquivada = 0 WHERE id = ?').run(id);
+  }
+  console.log('ok: o card abre pela Pauta, também o da Produção arquivada (sem o "Lendo a Produção…" para sempre)');
+}
+
 async function principal() {
   const { TEABLE_FALSO, teableFalso } = await import(join(RAIZ, 'tests', 'fixtures', 'teable-falso.mjs'));
   const { comTabelas } = await import(join(RAIZ, 'servidor', 'tabelas-do-teable.mjs'));
@@ -2214,6 +2247,8 @@ async function principal() {
     if (process.env.SO === 'campanha') return void (await aCampanha(navegador, s.url, s.api));
     // SO=passaram roda só a claquete provavelmente editada (#207)
     if (process.env.SO === 'passaram') return void (await osDiasQuePassaram(navegador, s.url));
+    // SO=abrir-o-card roda só o card aberto pela Pauta (também o da Produção arquivada)
+    if (process.env.SO === 'abrir-o-card') return void (await abrirOCardPelaPauta(navegador, s.url, s.db));
     // SO=universal roda só o card aberto universal (#233)
     if (process.env.SO === 'universal') return void (await oCardNaPauta(navegador, s.url, s.db));
     // SO=gesto roda só o gesto de lado que passa a semana (#230)
