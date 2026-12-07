@@ -861,7 +861,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
         {contador(feitas, artes.length)}
       </span>
     ) : undefined;
-  const secoes: Record<Exclude<SecaoDoCard, 'tempo' | 'texto' | 'texto-ao-lado'>, () => ReactNode> = {
+  /* #459: as Alterações (#234) ficam dentro do Design ('alteracoes' só na preferência guardada) */
+  const secoes: Record<Exclude<SecaoDoCard, 'alteracoes' | 'tempo' | 'texto' | 'texto-ao-lado'>, () => ReactNode> = {
     /* #459 e #501: o DESIGN, as artes e as alterações juntas (cada parte com o rótulo de dentro). No card do editor, os
        designers no topo (recolhido, no fim da linha) e a conta das artes no rótulo delas; no da designer, a conta à
        direita do rótulo do Design, aberto ou recolhido */
@@ -937,8 +938,6 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
         </div>
       </Secao>
     ),
-    // #459: as Alterações (#234) ficam dentro do Design
-    alteracoes: () => null,
     // os Anexos (#235): guardados pelo PROMeiro e espelhados nos anexos do card no Trello
     anexos: () => {
       const lista = lida?.anexos ?? [];
