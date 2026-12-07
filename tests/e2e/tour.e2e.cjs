@@ -90,23 +90,38 @@ async function subir({ trello: falso, acervo, filmes, cadastros, teable, pg, git
   };
   const servidor = createServer((req, res) => (comLia(req), app(req, res)));
   servidor.on('upgrade', (req, socket, head) => (comLia(req), app.upgrade(req, socket, head)));
-  const portaApi = await portaLivre();
-  await new Promise((ok) => servidor.listen(portaApi, ok));
+  // a porta que o sistema dá na hora: escolher antes e escutar depois deixa outra parte que roda junto pegar a mesma
+  await new Promise((ok) => servidor.listen(0, ok));
+  const portaApi = servidor.address().port;
 
   const { createServer: criarVite } = await import('vite');
   const react = (await import('@vitejs/plugin-react')).default;
-  const portaVite = await portaLivre();
-  const vite = await criarVite({
-    configFile: false,
-    root: RAIZ,
-    logLevel: 'silent',
-    cacheDir: join(pasta, 'vite'),
-    plugins: [react()],
-    // num worktree, o node_modules é um link para o do checkout principal: sem o caminho de verdade na lista, o Vite
-    // nega (403) os arquivos das fontes do @fontsource e a letra caía na serifa nas capturas (#241)
-    server: { port: portaVite, strictPort: true, fs: { allow: [RAIZ, realpathSync(join(RAIZ, 'node_modules'))] }, proxy: { '/api': { target: `http://localhost:${portaApi}`, ws: true } } },
-  });
-  await vite.listen();
+  const subirOVite = (portaVite) =>
+    criarVite({
+      configFile: false,
+      root: RAIZ,
+      logLevel: 'silent',
+      cacheDir: join(pasta, 'vite'),
+      plugins: [react()],
+      // num worktree, o node_modules é um link para o do checkout principal: sem o caminho de verdade na lista, o Vite
+      // nega (403) os arquivos das fontes do @fontsource e a letra caía na serifa nas capturas (#241)
+      server: { port: portaVite, strictPort: true, fs: { allow: [RAIZ, realpathSync(join(RAIZ, 'node_modules'))] }, proxy: { '/api': { target: `http://localhost:${portaApi}`, ws: true } } },
+    });
+  // o Vite só aceita a porta escolhida antes: se outro processo a pegou nesse meio-tempo (as partes do e2e:producoes
+  // sobem juntas), tenta outra
+  let vite;
+  let portaVite;
+  for (let tentativa = 1; ; tentativa++) {
+    portaVite = await portaLivre();
+    vite = await subirOVite(portaVite);
+    try {
+      await vite.listen();
+      break;
+    } catch (e) {
+      await vite.close();
+      if (tentativa >= 5 || !/already in use/.test(String(e))) throw e;
+    }
+  }
   const api = `http://localhost:${portaApi}/api`;
   return {
     url: `http://localhost:${portaVite}/`,
