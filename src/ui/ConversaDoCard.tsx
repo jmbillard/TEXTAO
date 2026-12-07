@@ -239,7 +239,7 @@ export function PainelDaConversa({ conversa, apagado, avisar }: { conversa: Conv
             <span className="conversa-acoes">
               {podeEditar && (
                 <button type="button" className="botao-texto" aria-label="Editar o comentário" title="Editar" onClick={() => setEditando(c.id)}>
-                  <Icone nome="lapis" tam={13} traco={1.9} />
+                  <Icone nome="lapis" tam={13} />
                 </button>
               )}
               {podeApagar && (

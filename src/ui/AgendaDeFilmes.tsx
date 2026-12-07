@@ -769,7 +769,7 @@ function FichaDoFilme({ filme, exibicao, hoje, avisar, mudou, trocouAExibicao }:
         <span className="ficha-filme-acoes">
           {podeEditar && (
             <BotaoQueSeExpande
-              icone={<Icone nome="lapis" tam={15} traco={2} />}
+              icone={<Icone nome="lapis" tam={15} />}
               texto={editando ? 'Terminar a edição' : 'Editar o filme'}
               lado="antes"
               className={`ficha-filme-editar${editando ? ' ligado' : ''}`}

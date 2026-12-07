@@ -40,7 +40,7 @@ import './pedidoAvulso.css';
 
 const OPCOES_DA_CLASSIFICACAO: readonly OpcaoDoSeletor<Classificacao>[] = [
   { id: 'nova', nome: ROTULO_DA_CLASSIFICACAO.nova, icone: <Icone nome="mais" tam={15} traco={2} />, dica: 'Arte nova: vai para as artes do pedido' },
-  { id: 'alteracao', nome: ROTULO_DA_CLASSIFICACAO.alteracao, icone: <Icone nome="lapis" tam={15} traco={2} />, dica: 'Alteração: vai para a lista Alterações' },
+  { id: 'alteracao', nome: ROTULO_DA_CLASSIFICACAO.alteracao, icone: <Icone nome="lapis" tam={15} />, dica: 'Alteração: vai para a lista Alterações' },
 ];
 /** Quanto a sugestão espera a pessoa parar de digitar. */
 const ESPERA_DA_SUGESTAO_MS = 250;

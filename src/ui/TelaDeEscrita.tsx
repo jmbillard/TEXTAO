@@ -535,7 +535,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
         {/* no envio (#197), o caminho para o texto de agora, para quem escreve no roteiro */}
         {envio?.escreve && abrirOEscrito && (
           <button type="button" className="botao-texto escrita-ao-vivo" onClick={() => abrirOEscrito(inicial.id)} title="Abre o roteiro como está agora, para escrever">
-            <Icone nome="lapis" tam={14} traco={2} /> <span className="escrita-ao-vivo-nome">O texto de agora</span>
+            <Icone nome="lapis" tam={14} /> <span className="escrita-ao-vivo-nome">O texto de agora</span>
           </button>
         )}
         {envio ? null : meu ? (

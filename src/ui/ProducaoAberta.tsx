@@ -811,7 +811,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
         <h3 id="cu-rotulo-descricao">Descrição</h3>
         {podeAlteracao && (
           <button type="button" className="botao-icone pequeno cu-descricao-editar" aria-label="Editar a descrição" title="Editar a descrição" onClick={(e) => e.currentTarget.closest('.cu-descricao-destaque')?.querySelector<HTMLElement>('.cu-descricao-texto')?.focus()}>
-            <Icone nome="lapis" tam={15} traco={2} />
+            <Icone nome="lapis" tam={15} />
           </button>
         )}
       </div>

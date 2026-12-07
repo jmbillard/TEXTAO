@@ -541,7 +541,7 @@ export function PaginaDaCampanha({ id, topo, voltar }: { id: string; topo: React
                   </span>
                   {voce?.podeMudar && (
                     <button type="button" className="camp-lapis" title="Renomear" aria-label={`Renomear ${pagina.campanha.nome}`} onClick={() => setRenomeando(true)}>
-                      <Icone nome="lapis" tam={15} traco={1.9} />
+                      <Icone nome="lapis" tam={15} />
                     </button>
                   )}
                 </h1>

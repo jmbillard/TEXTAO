@@ -331,7 +331,7 @@ export function ItemDaPauta({ linha, abrir, compacta = false, comProducao = true
       {/* com o mouse, o lápis do apelido aparece no canto do card, como na agenda */}
       {podeApelidar && (
         <button type="button" className="pauta-lapis" title={lapis} aria-label={`${lapis}: ${l.semVersao}`} onClick={() => abrir(linha, card.current, true)}>
-          <Icone nome="lapis" tam={12} traco={1.9} />
+          <Icone nome="lapis" tam={12} />
         </button>
       )}
       {menu && <MenuDeContexto x={menu.x} y={menu.y} rotulo={`A claquete ${l.semVersao}`} itens={[{ nome: lapis, icone: 'lapis', fazer: () => abrir(linha, card.current, true) }]} fechar={fecharMenu} />}

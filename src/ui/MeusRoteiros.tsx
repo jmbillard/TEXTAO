@@ -604,7 +604,7 @@ export function MeusRoteiros({ area, topo, aberto, roteiro, abrir, admin = false
               {/* o filtro discreto (#231): o que as abas de antes mostravam e nenhum estado diz */}
               {escrita && total > 0 && (
                 <button type="button" className="filtro-escritos" aria-pressed={soEscritos} title="Só os roteiros escritos no PROMeiro" onClick={() => setSoEscritos((v) => !v)}>
-                  <Icone nome="lapis" tam={13} traco={2} /> escritos no PROMeiro
+                  <Icone nome="lapis" tam={13} /> escritos no PROMeiro
                 </button>
               )}
               {total > 0 && <EscolhaDaExibicao atual={exibicao} escolher={escolher} />}
