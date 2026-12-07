@@ -651,6 +651,8 @@ export interface AtracaoCadastro {
   campos: Record<string, string>;
   /** as subpastas da saída (#249), o padrão do card; ausente sem nenhuma */
   subpastas?: SubpastaDaSaida[];
+  /** a imagem própria da atração (#514), guardada no PROMeiro: o endereço; ausente sem ela */
+  imagem?: string;
 }
 export interface RedatorCadastro {
   id: string;
@@ -754,6 +756,11 @@ export const mudarAtracao = (id: string, mudanca: { nome?: string; categoria?: s
 /** As subpastas da saída da atração (#249): a lista inteira (a vazia tira todas), de quem muda o Output. */
 export const mudarSubpastasDaAtracao = (id: string, subpastas: SubpastaDaSaida[]) =>
   pedir<{ id: string; subpastas: SubpastaDaSaida[] }>(`/api/cadastros/atracoes/${encodeURIComponent(id)}/subpastas`, { method: 'PUT', body: JSON.stringify({ subpastas }) });
+/** A imagem própria da atração (#514), no PROMeiro: trocar ({ mime, dados em base64 }), tirar e desfazer a mudança. */
+const daImagemDaAtracao = (id: string, acao = '') => `/api/cadastros/atracoes/${encodeURIComponent(id)}/imagem${acao ? `/${acao}` : ''}`;
+export const trocarImagemDaAtracao = (id: string, imagem: { mime: string; dados: string }) => pedir<{ mudanca: string; imagem: string | null }>(daImagemDaAtracao(id), { method: 'PUT', body: JSON.stringify(imagem) });
+export const tirarImagemDaAtracao = (id: string) => pedir<{ mudanca: string; imagem: null }>(daImagemDaAtracao(id, 'tirar'), { method: 'POST', body: '{}' });
+export const desfazerImagemDaAtracao = (id: string, mudanca: string) => pedir<{ imagem: string | null }>(daImagemDaAtracao(id, 'desfazer'), { method: 'POST', body: JSON.stringify({ mudanca }) });
 /** "Fica com" (#220): a key em conflito fica só nesta atração. */
 export const ficarComAKey = (key: string, atracao: string) =>
   pedir<{ key: string; ficou: string; sairam: string[] }>('/api/cadastros/atracoes/ficar-com', { method: 'POST', body: JSON.stringify({ key, atracao }) });
@@ -1250,6 +1257,13 @@ export const formaDaAgendaDeFilmes = (): FormaDaAgenda => formaDaAgenda(preferen
     aparelho. Devolve se ficou guardada. */
 export const lembrarFormaDaAgendaDeFilmes = (forma: FormaDaAgenda): Promise<boolean> => guardarPreferencia(CHAVE_DA_AGENDA_DE_FILMES, forma);
 
+/** Os grupos recolhidos de um banco em grade (#514: o de filmes e o de atrações); sem escolha, nenhum. */
+export const gruposRecolhidosDoBanco = (banco: BancoEmGrade): string[] => gruposRecolhidosDe(preferencias(), banco);
+
+/** A pessoa recolheu ou abriu um grupo do banco: vale na hora e o servidor guarda, por pessoa, para qualquer aparelho
+    (a lista dos outros bancos fica como estava). Devolve se ficou guardada. */
+export const lembrarGruposRecolhidosDoBanco = (banco: BancoEmGrade, grupos: readonly string[]): Promise<boolean> => guardarPreferencia(CHAVE_DOS_GRUPOS_RECOLHIDOS, comOsRecolhidos(preferencias(), banco, grupos));
+
 /** A forma de ver a Fila (#510): a fila dos roteiros (sem escolha) ou o banco de atrações. */
 export const formaDaFilaLembrada = (): FormaDaFila => formaDaFila(preferencias());
 
@@ -1599,6 +1613,7 @@ import { CHAVE_DA_FOLHA, folhaDe, type FolhaDoRoteiro } from '../modelo/folhaDoR
 import { CHAVE_DA_TEXTURA, texturaDe, type TexturaDoPapel } from '../modelo/texturaDoPapel';
 import { CHAVE_DO_ESTILO, estiloDe, type EstiloVisual } from '../modelo/estiloVisual';
 import { CHAVE_DA_FORMA_DA_FILA, formaDaFila, type FormaDaFila } from '../modelo/bancoDeAtracoes';
+import { CHAVE_DOS_GRUPOS_RECOLHIDOS, comOsRecolhidos, gruposRecolhidosDe, type BancoEmGrade } from '../modelo/gradeDoBanco';
 import { CHAVE_DA_AGENDA_DE_FILMES, formaDaAgenda, type AgendaDeFilmes, type ExibicaoDoFilme, type FormaDaAgenda } from '../modelo/agendaDeFilmes';
 import type { CampoDoFilme, FilmeDoCadastro, FilmeNaBusca, MudancaDoFilme } from '../modelo/edicaoDoFilme';
 export type { SecaoDaDuplicada };

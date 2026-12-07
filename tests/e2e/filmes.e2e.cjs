@@ -309,6 +309,13 @@ async function noComputador(navegador, s, video) {
   assert.match(await p.locator('.poster-filme', { hasText: 'A Casa de Vidro' }).locator('.capa-sem-poster').textContent(), /A Casa de Vidro/);
   assert.match(await p.locator('.poster-filme', { hasText: 'Noite Antiga' }).locator('.capa-sem-poster').textContent(), /Noite Antiga/);
   assert.equal(await p.locator('.poster-filme', { hasText: 'Corrida no Gelo' }).first().locator('img.carregou').count(), 1, 'o pôster guardado carrega');
+  // #514: a capa do filme é a CapaDoBanco (a mesma das atrações), na proporção de pôster (2:3), em cover centralizado
+  const capaDoPoster = await p.locator('.poster-filme', { hasText: 'Corrida no Gelo' }).first().locator('.poster-filme-capa').evaluate((c) => {
+    const r = c.getBoundingClientRect();
+    const cs = getComputedStyle(c.querySelector('img'));
+    return [Math.round((r.height / r.width) * 100) / 100, cs.objectFit, cs.objectPosition];
+  });
+  assert.deepEqual(capaDoPoster, [1.5, 'cover', '50% 50%'], '#514: o pôster em 2:3, em cover centralizado');
   assert.equal(await p.locator('.poster-filme', { hasText: 'Corrida no Gelo' }).first().locator('.etiqueta-inedito').count(), 1, 'o inédito na etiqueta do app (#264)');
   await capturar(p, 'filmes-01-computador');
 

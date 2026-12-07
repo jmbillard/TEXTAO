@@ -755,6 +755,16 @@ input.cfg-marca:focus-visible { outline: 2px solid var(--ultra); outline-offset:
 .cfg-ficha-atracao .rodape-ficha { display: flex; align-items: center; gap: 12px; }
 .cfg-ficha-atracao .rodape-ficha .espaco { flex: 1; }
 .cfg-atr-importar .trilha-cad { display: flex; align-items: center; gap: 6px; margin: 0 0 12px; }
+/* a imagem própria da atração (#514): a capa quadrada (a CapaDoBanco) e, para quem muda, a área tracejada ao lado */
+.cfg-atr-imagem { margin: 0; }
+.cfg-atr-imagem-linha { display: flex; align-items: flex-start; gap: 14px; min-width: 0; }
+.cfg-atr-imagem-capa { flex: none; display: block; width: 112px; padding: 0; border: 0; border-radius: 10px; background: none; }
+button.cfg-atr-imagem-capa { cursor: pointer; outline: 1.5px solid transparent; outline-offset: 2px; transition: outline-color var(--medio) var(--suave); }
+button.cfg-atr-imagem-capa:hover { outline-color: var(--regua-forte); }
+button.cfg-atr-imagem-capa:focus-visible, button.cfg-atr-imagem-capa.aberto { outline: 2px solid var(--ultra); outline-offset: 2px; }
+.cfg-atr-imagem-area { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.cfg-atr-imagem-soltar.cu-soltar { width: 100%; min-height: 112px; }
+.cfg-atr-imagem-botoes { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 
 @media (max-width: 1100px) {
   .cfg-tabela-atracoes { --colunas: minmax(0, 1fr) minmax(0, 1fr) auto; }
@@ -766,12 +776,14 @@ input.cfg-marca:focus-visible { outline: 2px solid var(--ultra); outline-offset:
   .cfg-ta-cabeca, .cfg-ta-linha { padding: 0 12px; column-gap: 8px; }
   .cfg-ta-linha { min-height: 48px; padding-top: 6px; padding-bottom: 6px; }
   .cfg-ficha-atracao { padding: 18px 16px 20px; }
+  .cfg-atr-imagem-capa { width: 96px; }
+  .cfg-atr-imagem-soltar.cu-soltar { min-height: 96px; }
   .cfg-atr-sem-topo span { display: none; }
   .cfg-atr-sem-topo b { flex: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cfg-ta-linha, .cfg-atr-sem-topo svg { transition: none; }
+  .cfg-ta-linha, .cfg-atr-sem-topo svg, button.cfg-atr-imagem-capa { transition: none; }
   .cfg-atr-sem-lista, .cfg-ta-linha.chegou { animation: none; }
 }
 

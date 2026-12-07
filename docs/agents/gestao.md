@@ -52,9 +52,9 @@ Cada briefing traz, nesta ordem:
    - n8n, Teable e Trello de verdade: só leitura;
    - issues: o subagente não comenta nem fecha.
 7. **Como trabalhar**: skill `tdd`; `npx tsc --noEmit -p .` e os testes do arquivo com frequência, `npx vitest run`
-   inteiro no fim; skill `code-review` desde o HEAD de partida; commit em pt-BR com o rodapé de autoria e push na
+   inteiro e `npm run lint` (oxlint, sai com 0) no fim; skill `code-review` desde o HEAD de partida; skill `deslop` no próprio diff antes de subir; commit em pt-BR com o rodapé de autoria e push na
    branch da sessão.
-8. **O relatório**: os SHAs, cada critério atendido, o número de testes, os achados da revisão, as decisões tomadas
+8. **O relatório**: os SHAs, cada critério atendido, o número de testes, os achados da revisão, o que a `deslop` tirou, as decisões tomadas
    por conta própria, as variáveis novas e as capturas de tela.
 
 ## Ao receber a entrega
@@ -62,7 +62,7 @@ Cada briefing traz, nesta ordem:
 A entrega está conferida quando:
 
 - **o repositório está limpo** e o remoto tem os commits (`git status`, `git ls-remote`);
-- **a suíte inteira e a checagem de tipos estão verdes**;
+- **a suíte inteira, a checagem de tipos e o `npm run lint` estão verdes**;
 - **o diff não tem dado real**: procure IDs do Trello (24 caracteres hexadecimais), IDs do Teable (`tbl…`, `fld…`,
   `rec…`), nomes de servidor e endereços de webhook;
 - **as capturas batem com o que o usuário aprovou**, quando há tela. Um desvio pequeno o gestor corrige e commita;
@@ -71,6 +71,10 @@ A entrega está conferida quando:
   mais usam. Toda entrega que mexe no card aberto (`CardAberto`, `ProducaoAberta` e as seções) traz a captura
   **da designer e do editor**, lado a lado, no computador e no celular. O gestor confere as duas visões com
   cuidado e **manda as duas para o usuário** antes de fechar.
+- **as entregas grandes passam pela revisão termonuclear.** As que vão para o Opus (card, telas principais, servidor,
+  arquitetura): o gestor roda `revisao-termonuclear-qualidade` e `revisao-termonuclear` **em paralelo, em subagentes
+  novos**, sobre o diff da entrega (da partida do briefing até o HEAD). As duas só apontam; o gestor leva os achados ao
+  usuário e **nenhum vira ticket ou correção antes da aprovação dele**.
 - **as capturas mostradas ao usuário saem do branch atualizado**, depois do merge de todos os agentes, e nunca do
   branch de um agente só. Capturas de momentos diferentes confundem: uma com a Descrição embaixo, outra em cima
   (29/11/2026). Quando vários agentes mexem na mesma tela, o gestor espera todos e tira um jogo único.

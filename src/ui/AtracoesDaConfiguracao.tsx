@@ -44,6 +44,7 @@ import type { ResumoDaPagina } from './ColunaDaConfiguracao';
 import { CaixinhaDoDesfazer, useDesfazerAdiado, type Desfazivel } from './desfazer';
 import { FichaNoCelular, ListaDoAcervo, SecaoAcervo } from './FichaDaAtracao';
 import { Icone } from './icones';
+import { ImagemDaAtracao } from './ImagemDaAtracao';
 import { AreaDeImportar, ConferenciaDaImportacao, HistoricoDasImportacoes, RegrasDaAtracaoNaFicha, ResultadoDaImportacaoNaTela } from './ImportarAcervo';
 import { BolinhaDeEstado, BotaoDeIncluir, NadaNaBusca, Vazio } from './pecas';
 import { CabecaDaPagina, casaComABusca, plural } from './pecasDaConfiguracao';
@@ -768,8 +769,11 @@ function FichaDaAtracao({
   const [historico, setHistorico] = useState<ImportacaoNoHistorico[] | null>(null);
   const [regras, setRegras] = useState<RegraDaAtracao[] | null>(null);
   const { escondidos, desfazer, comDesfazer } = useDesfazerAdiado();
-  // as subpastas da saída mudadas (#249): na hora, com a caixinha que põe a lista de antes
-  const [desfazerSubpastas, setDesfazerSubpastas] = useState<Desfazivel | null>(null);
+  // as subpastas da saída mudadas (#249) e a imagem trocada ou tirada (#514): na hora, com a caixinha que põe a de antes
+  const [desfazerNaHora, setDesfazerNaHora] = useState<Desfazivel | null>(null);
+  // a imagem da atração (#514): a nova vale na hora, e a releitura do cadastro a confirma
+  const [imagem, setImagem] = useState(a.imagem ?? null);
+  useEffect(() => setImagem(a.imagem ?? null), [a.imagem]);
   const fechar = useFecharCardAberto();
   useEffect(() => {
     let vivo = true;
@@ -832,7 +836,7 @@ function FichaDaAtracao({
     try {
       await mudarSubpastasDaAtracao(a.id, lista);
       await recarregar();
-      setDesfazerSubpastas(antes ? { id: Date.now(), texto: <>Subpastas da saída de <b>{a.nome}</b> gravadas.</>, desfazer: () => void gravarSubpastas(antes, null), fechar: () => setDesfazerSubpastas(null) } : null);
+      setDesfazerNaHora(antes ? { id: Date.now(), texto: <>Subpastas da saída de <b>{a.nome}</b> gravadas.</>, desfazer: () => void gravarSubpastas(antes, null), fechar: () => setDesfazerNaHora(null) } : null);
     } catch (e) {
       avisar(e instanceof Error ? e.message : 'Não consegui gravar as subpastas.');
     }
@@ -867,6 +871,19 @@ function FichaDaAtracao({
         </div>
         <FecharOCardAberto />
       </header>
+
+      <ImagemDaAtracao
+        id={a.id}
+        nome={a.nome}
+        imagem={imagem}
+        podeMudar={pode.mudar}
+        avisar={avisar}
+        mudou={(nova) => {
+          setImagem(nova);
+          void recarregar();
+        }}
+        oferecer={(texto, desfazerAImagem) => setDesfazerNaHora({ id: Date.now(), texto, desfazer: () => (setDesfazerNaHora(null), desfazerAImagem()), fechar: () => setDesfazerNaHora(null) })}
+      />
 
       <label className="campo-cad">
         <span>Nome</span>
@@ -974,7 +991,7 @@ function FichaDaAtracao({
           )}
         </div>
       )}
-      <CaixinhaDoDesfazer caixinha={desfazerSubpastas ?? desfazer} />
+      <CaixinhaDoDesfazer caixinha={desfazerNaHora ?? desfazer} />
     </div>
   );
 }

@@ -34,6 +34,7 @@ import { escolhasDoPedido, regrasDasDecisoes } from './importacao-do-acervo.mjs'
 import { criarImportacoes, criarTabelaDasImportacoes } from './importacoes.mjs';
 import { criarRegrasDaAtracao, criarTabelaDasRegras } from './regras-da-atracao.mjs';
 import { criarSubpastasDaSaida } from './subpastas-da-saida.mjs';
+import { criarImagensDasAtracoes } from './imagens-das-atracoes.mjs';
 import { criarPastasDosFilmes } from './pastas-dos-filmes.mjs';
 import { criarEspelhoDosFilmes } from './espelho-dos-filmes.mjs';
 import { CAMPOS_DO_ESPELHO, ligarOEspelho, nomesDoEspelho, textoDoProblemaDoEspelho } from '../src/modelo/espelhoDosFilmes.ts';
@@ -121,6 +122,7 @@ import { areaDaChaveDeExibicao, ehArea, ehAreaDosRoteiros, ehExibicao } from '..
 import { cicloDoRoteiro } from '../src/modelo/cicloDoRoteiro.ts';
 import { CHAVE_DA_AGENDA_DE_FILMES, recusaDaFormaDaAgenda } from '../src/modelo/agendaDeFilmes.ts';
 import { CHAVE_DA_FORMA_DA_FILA, recusaDaFormaDaFila } from '../src/modelo/bancoDeAtracoes.ts';
+import { CHAVE_DOS_GRUPOS_RECOLHIDOS, recusaDosGruposRecolhidos } from '../src/modelo/gradeDoBanco.ts';
 import { CHAVE_DA_LISTA_DE_ARTES, recusaDaListaDeArtes } from '../src/modelo/listaDeArtes.ts';
 import { CHAVE_DA_COLUNA, podeSalvarSecoes, recusaDaColuna, veSecoesDaPauta } from '../src/modelo/paginasDaConfiguracao.ts';
 import { oQuePodeNoMontar, recusaDaAcaoNoMontar, recusaDoDiaNoMontar, veOMotivoDaAusencia } from '../src/modelo/permissoesDoMontar.ts';
@@ -682,6 +684,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const regrasDaAtracao = criarRegrasDaAtracao(db);
   // as subpastas da saída de cada atração (#249): o padrão que o card mostra embaixo da saída da arte
   const subpastasDaSaida = criarSubpastasDaSaida(db);
+  const imagensDasAtracoes = criarImagensDasAtracoes(db);
   /** Os caminhos que o PROMeiro conhece fora do cadastro das atrações (#294), para o autocompletar: os digitados à mão
       nos cards e as pastas dos filmes. Só o que está gravado; sem a tabela, nada. */
   const caminhosDosCardsEDosFilmes = () => {
@@ -1073,6 +1076,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const doGrupo = (id) => lido.atracoes.find((a) => a.id === id);
       const r = await junta.juntar({ fica: doGrupo(corpo.fica), saem: ids.filter((id) => id !== corpo.fica).map(doGrupo), nome, por: eu.email, registro: registroDeCorrecoes });
       await depoisDeJuntar();
+      // a imagem da que sai vai para a que fica; se as duas têm, fica a da que fica (#516)
+      if (r.ok) for (const id of ids) if (id !== corpo.fica) imagensDasAtracoes.passar(id, corpo.fica);
       if (!r.ok) {
         console.warn(`[correcoes] ${eu.email} não juntou ${ids.join(', ')}: ${r.erro}`);
         const nao = r.naoDesfeito.length ? ` Não consegui desfazer: ${r.naoDesfeito.join('; ')}.` : ' O que tinha sido feito foi desfeito.';
@@ -5004,8 +5009,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         const cuida = pode(eu, 'cadastros');
         return json(res, 200, {
           ...lido,
-          // as subpastas da saída de cada atração (#249), só na que tem
-          ...(lido.atracoes ? { atracoes: subpastasDaSaida.nasAtracoes(lido.atracoes) } : {}),
+          // as subpastas da saída de cada atração (#249) e a imagem dela (#514), só na que tem
+          ...(lido.atracoes ? { atracoes: imagensDasAtracoes.nasAtracoes(subpastasDaSaida.nasAtracoes(lido.atracoes)) } : {}),
           podeApagar: pode(eu, 'apagar'),
           podeCuidar: cuida,
           podeCadastrar: pode(eu, 'cadastrar'),
@@ -5100,6 +5105,30 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         return json(res, 200, feito);
       }
       if (id && !REC.test(id)) return json(res, 400, { erro: 'Identificador inválido.' });
+      if (tipo === 'atracoes' && id && sub === 'imagem') {
+        // a imagem própria da atração (#514), no SQLite do PROMeiro (o Teable não tem o campo): GET …/imagem (de
+        // qualquer pessoa logada; sem ela, 404 e a tela mostra a capa reserva); quem cadastra troca (PUT …/imagem { mime,
+        // dados (base64) }), tira (POST …/imagem/tirar) e desfaz (POST …/imagem/desfazer { mudanca })
+        if (req.method === 'GET' && !keyId) {
+          const img = imagensDasAtracoes.imagem(id);
+          if (!img) return json(res, 404, { erro: 'Essa atração não tem imagem.' });
+          res.writeHead(200, { 'content-type': img.mime, 'content-length': img.dados.length, 'cache-control': 'private, max-age=86400' });
+          return res.end(img.dados);
+        }
+        const esperado = !keyId ? 'PUT' : ['tirar', 'desfazer'].includes(keyId) ? 'POST' : null;
+        if (!esperado || req.method !== esperado) return json(res, 405, { erro: 'Método não permitido.' });
+        if (!pode(eu, 'cadastrar')) return json(res, 403, { erro: 'Quem não tem a permissão de cadastrar não muda a imagem da atração.' });
+        const corpo = (await lerCorpo(req, !keyId ? 8 * 1024 * 1024 : 4096, !keyId ? 'Imagem' : 'Pedido')) ?? {};
+        const lido = await cadastros.ler();
+        if (!(lido.atracoes ?? []).some((a) => a.id === id)) return json(res, 404, { erro: 'Essa atração não está no cadastro.' });
+        const r = !keyId
+          ? imagensDasAtracoes.trocar(id, { mime: corpo.mime, dados: typeof corpo.dados === 'string' ? Buffer.from(corpo.dados, 'base64') : Buffer.alloc(0) }, eu.email)
+          : keyId === 'tirar'
+            ? imagensDasAtracoes.tirar(id, eu.email)
+            : imagensDasAtracoes.desfazer(id, corpo.mudanca, eu.email);
+        if (r.status === 200) console.log(`[cadastros] ${eu.email} ${!keyId ? 'trocou a imagem' : keyId === 'tirar' ? 'tirou a imagem' : 'desfez a mudança da imagem'} de ${id}`);
+        return json(res, r.status, r.corpo);
+      }
       if (tipo === 'atracoes' && id && sub === 'subpastas') {
         // as subpastas da saída da atração (#249): PUT { subpastas: [{ rotulo, caminho, solta? }] } (a vazia tira todas),
         // de quem muda o Output (o design e a edição, #220). No SQLite do PROMeiro: o Teable não tem o campo
@@ -5151,7 +5180,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         if (sub === 'keys') {
           if (!REC.test(keyId ?? '')) return json(res, 400, { erro: 'Identificador inválido.' });
           await cadastros.remover({ atracao: 'keyAtracao', redator: 'keyRedator', editor: 'keyEditor' }[singular], keyId);
-        } else await cadastros.remover(singular, id);
+        } else {
+          await cadastros.remover(singular, id);
+          // a atração removida leva a imagem dela (#516)
+          if (tipo === 'atracoes' && !sub) imagensDasAtracoes.apagar(id);
+        }
         console.log(`[cadastros] ${eu.email} removeu ${sub === 'keys' ? `a key ${keyId}` : `${singular} ${id}`}`);
         return json(res, 200, { ok: true });
       }
@@ -6262,6 +6295,12 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         if (chave === CHAVE_DA_FORMA_DA_FILA) {
           // a forma de ver a Fila (#510), de todo mundo: { 'fila.forma': 'fila' | 'banco' }
           const recusa = recusaDaFormaDaFila(valor);
+          if (recusa) return json(res, 400, { erro: recusa });
+          continue;
+        }
+        if (chave === CHAVE_DOS_GRUPOS_RECOLHIDOS) {
+          // os grupos recolhidos do banco em grade (#514), de todo mundo: { 'banco.recolhidos': { filmes: [...], atracoes: [...] } }
+          const recusa = recusaDosGruposRecolhidos(valor);
           if (recusa) return json(res, 400, { erro: recusa });
           continue;
         }
