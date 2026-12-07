@@ -314,7 +314,7 @@ No PROMeiro, o ajuste é a **versão nova** que substitui a anterior na fila: "S
 chamada já foi liberada para exibição?"; sim, a letra seguinte com a V1; não, a versão seguinte na mesma letra. A
 resposta e a letra e a versão da anterior ficam guardadas no roteiro, e o card aberto da agenda deixa corrigir a
 resposta (a letra e a versão são refeitas). O roteiro respondido "é v2" (o que atualiza o card que já estava na
-produção da arte) é a V2. A pergunta ("já está na produção: é uma v2?") olha primeiro as **Produções** do PROMeiro
+produção da arte) é a V2: ao mandar, a Produção do card passa para ele, como no "herdar" da Fila (#515). A pergunta ("já está na produção: é uma v2?") olha primeiro as **Produções** do PROMeiro
 (#355: a claquete pela chave e pela grafia comparável, nos últimos 3 meses, a mais nova primeiro), e o Teable só de
 reserva. Os roteiros de antes, com a versão e sem letra, valem como A. O card aberto da agenda sempre
 diz a letra (A sem letra) e a versão (V1 sem versão nova); o título e a claquete (no card, na agenda, nas Produções, na
@@ -1947,7 +1947,9 @@ _Evitar_: coordenador (sozinho), coordenação, Produtor do design (é outro pap
 
 **Tarefa** (da pauta):
 A linha da pauta que não tem a forma de claquete (o nome da atração e a data), não é aviso nem **info**: o trabalho que
-ocupa o editor, como COMUNICAÇÃO, CALHAUS, PROJETO CALHAUS ou uma peça sem data. A **tarefa fixa** é a que se repete
+ocupa o editor, como COMUNICAÇÃO, CALHAUS, PROJETO CALHAUS ou uma peça sem data. O que veio de um roteiro nunca é
+tarefa (#515): a linha com o nome de uma claquete cuja Produção está ligada a um **Roteiro** é claquete, com ou sem data
+no nome ("Festival Fict 2027 V2"). A **tarefa fixa** é a que se repete
 toda semana na mesma posição. Saiu da Pauta e do Montar a pauta (ADR 0008): a que está no Teable fica lá, **de fora**,
 e publicar não a apaga.
 
