@@ -675,6 +675,8 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cu-pe-tempo .cu-resumo .lt-item { pointer-events: none; }
 .cu-pe-tempo .cu-resumo-guardado { visibility: hidden; }
 .cu-pe-tempo .cu-resumo .lt-acao { padding-top: 0; padding-bottom: 0; align-self: center; }
+/* sem o respiro de cima e de baixo da linha do tempo: com ele, o pé passava dos 64 px e não alinhava com o pé da conversa */
+.cu-pe-tempo .cu-resumo .lt-quem { padding-block: 0; align-self: center; }
 .cu-pe-acoes { display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; margin-left: auto; }
 .cu-pe-acoes > .prod-acoes { flex-wrap: nowrap; }
 /* o pé recolhido sem espaço (e sempre no celular): a bolinha e o que fez, numa linha, com reticências no fim (a única

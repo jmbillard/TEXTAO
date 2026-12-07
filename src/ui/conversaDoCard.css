@@ -25,8 +25,15 @@
   background: var(--papel); color: var(--tinta); box-shadow: var(--sombra-menu); outline: none;
   animation: conversa-entra var(--medio) var(--suave);
 }
-@keyframes conversa-entra { from { opacity: 0; transform: translateX(16px); } }
-@media (prefers-reduced-motion: reduce) { .conversa-do-card { animation: none; } }
+/* A entrada (o esmaecer e os 16 px de deslize) é do painel ou do que vai dentro dele, conforme as variáveis: no card
+   expandido, o painel transparente deixava ver o véu e a página na faixa que era do card (a piscada); ali o fundo já
+   entra inteiro e só o conteúdo esmaece e desliza. As variáveis não reiniciam a animação ao alternar a tela cheia. */
+@keyframes conversa-entra { from { opacity: var(--conversa-entra-opacidade, 0); transform: translateX(var(--conversa-entra-x, 16px)); } }
+.conversa-do-card > :is(.conversa-cabeca, .conversa-lista, .conversa-pe) {
+  --conversa-entra-opacidade: var(--conversa-dentro-opacidade, 1); --conversa-entra-x: var(--conversa-dentro-x, 0px);
+  animation: conversa-entra var(--medio) var(--suave);
+}
+@media (prefers-reduced-motion: reduce) { .conversa-do-card, .conversa-do-card > * { animation: none; } }
 .conversa-cabeca { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: baseline; gap: 2px 10px; padding: 20px 22px 12px; }
 .conversa-cabeca h3 { margin: 0; font: 400 26px/1.1 var(--serifa); }
 .conversa-quantos { font-size: 13px; color: var(--tinta3); }

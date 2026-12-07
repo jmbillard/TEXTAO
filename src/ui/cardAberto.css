@@ -47,7 +47,11 @@
 @media (min-width: 1101px) {
   .card-aberto-camada.tela-cheia.com-lado > .card-aberto,
   .card-aberto-camada.tela-cheia.com-lado > .card-aberto:has(> .card-aberto-rolar > .cu > .cu-area) { right: 360px; }
-  .card-aberto-camada.tela-cheia.com-lado .conversa-do-card { left: auto; right: 0; top: 0; bottom: 0; }
+  .card-aberto-camada.tela-cheia.com-lado .conversa-do-card {
+    left: auto; right: 0; top: 0; bottom: 0;
+    /* a entrada sem o fundo transparente (conversaDoCard.css): só o conteúdo esmaece e desliza */
+    --conversa-entra-opacidade: 1; --conversa-entra-x: 0px; --conversa-dentro-opacidade: 0; --conversa-dentro-x: 16px;
+  }
 }
 
 @media (max-width: 600px) {
