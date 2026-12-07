@@ -536,3 +536,37 @@ export function tempoDoRoteiro({ alvo, modo, estimada }: { alvo?: number | null;
 }
 
 export const duracaoLegivel = (seg: number) => (seg < 60 ? `${seg}s` : `${Math.floor(seg / 60)}min${seg % 60 ? `${String(seg % 60).padStart(2, '0')}s` : ''}`);
+
+/**
+ * #459: o roteiro escrito numa coluna só, repartido em Vídeo e Áudio para ler (o card do editor), como os de duas colunas:
+ * cada trecho vai para a coluna do tipo dele (`colunaDoTipo`: a imagem e as indicações no vídeo, a fala e a locução no
+ * áudio), nos mesmos grupos da grade da folha e da tabela do .docx (`gruposDasColunas`); a locação fica na linha inteira.
+ * O texto sem tipo que ninguém confirmou (o palpite "texto": a indicação em caixa baixa, o "TÉC:") não é fala nem
+ * locução: vai para o vídeo, como a técnica no protótipo aprovado. O documento que já tem as colunas (as `linha`) volta
+ * como está; o parágrafo vazio sai, como na troca de layout.
+ */
+export function emVideoEAudio(doc: NoJSON): NoJSON {
+  const nos = doc.content ?? [];
+  if (nos.some((n) => n.type === 'linha')) return doc;
+  const celula = (ps: NoJSON[]): NoJSON => ({ type: 'celula', content: ps.length ? ps : [{ type: 'paragraph' }] });
+  const saida: NoJSON[] = [];
+  let corrida: NoJSON[] = [];
+  const fechar = () => {
+    const tipos = corrida.map((p): TipoDoTrecho => {
+      const { tipo, confirmado } = tipoDoTrecho(p);
+      // (a edição é só um tipo do vídeo, para a conta dos grupos: o parágrafo fica como está)
+      return tipo === 'texto' && !confirmado ? 'edicao' : tipo;
+    });
+    for (const g of gruposDasColunas(tipos))
+      saida.push(g.tipo === 'linha' ? corrida[g.trecho] : { type: 'linha', content: [celula(g.video.map((i) => corrida[i])), celula(g.audio.map((i) => corrida[i]))] });
+    corrida = [];
+  };
+  for (const n of nos) {
+    if (n.type !== 'paragraph') {
+      fechar();
+      saida.push(n);
+    } else if ((n.content ?? []).length) corrida.push(n);
+  }
+  fechar();
+  return saida.length ? { ...doc, content: saida } : doc;
+}

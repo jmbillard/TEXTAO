@@ -142,6 +142,18 @@ async function noComputador(nav, s, tema, visao, email) {
   if (visao === 'designer') assert.ok(texto.x + texto.width <= lado.x + 1 && Math.abs(texto.y + texto.height - (lado.y + lado.height)) <= 1, `${nome}: o texto à esquerda, no corte das seções (${JSON.stringify([texto, lado])})`);
   assert.ok(ficha.y + ficha.height <= texto.y && pe.y >= lado.y + lado.height - 1, `${nome}: a ficha na cabeça e a linha do tempo no pé`);
   assert.deepEqual(await painel.locator('.cu-texto-caixa .texto u.arte').allInnerTexts(), ARTES, `${nome}: as artes marcadas no texto`);
+  // #459: no card do editor, o roteiro numa coluna só vem repartido em Vídeo e Áudio (a indicação no vídeo, a locução no
+  // áudio); na designer, corrido como estava
+  const linhas = painel.locator('.cu-texto-caixa .texto .linha');
+  if (visao === 'editor') {
+    await linhas.first().waitFor();
+    const [video, audio] = await linhas.first().locator('.celula').allInnerTexts();
+    assert.match(video, /^TÉC: abre na cozinha/, `${nome}: a indicação no vídeo`);
+    assert.match(audio, /ESTREIA SÁBADO/, `${nome}: a locução no áudio`);
+    assert.doesNotMatch(video, /ESTREIA SÁBADO/, `${nome}: a locução fora do vídeo`);
+    const colunas = await linhas.first().evaluate((l) => [...l.children].map((c) => Math.round(c.getBoundingClientRect().left)));
+    assert.ok(colunas[1] > colunas[0] + 100, `${nome}: as duas colunas lado a lado (${colunas})`);
+  } else assert.equal(await linhas.count(), 0, `${nome}: na designer, o texto como está`);
   // #487: a marca antiga (artes_mudadas) não aparece mais, sem migração: nada riscado no texto do card
   assert.equal(await painel.locator('.cu-texto-caixa del, .cu-texto-caixa .arte-antes-no-texto').count(), 0, `${nome}: sem o nome de antes riscado`);
   // #459: a linha da versão curta, a versão e o quando (quem mudou e o quê ficam na revisão e na linha do tempo)
@@ -286,6 +298,8 @@ async function noCelular(nav, s, tema, visao, email) {
   // (no pé, fora da área que rola: o texto aberto passa da vista e rola por baixo dela)
   const [rola, tempo] = await Promise.all([painel.locator('.cu-rola').boundingBox(), painel.locator('.cu-pe-tempo').boundingBox()]);
   assert.ok(tempo.y >= rola.y + rola.height - 1 && (await secao.evaluate((e) => !e.closest('.cu-pe-tempo') && !document.querySelector('.cu-pe-tempo').closest('.cu-rola'))), `${nome}: a linha do tempo depois (no pé)`);
+  // #459: no celular, o roteiro numa coluna só continua corrido (sem as colunas Vídeo e Áudio)
+  assert.equal(await secao.locator('.texto .linha').count(), 0, `${nome}: no celular, o texto corrido`);
   await capturar(p, `texto-aberto-${nome}`);
   // tocar numa marca leva até a arte no card, que pisca
   await secao.locator('.texto u.arte', { hasText: 'OS 12 COZINHEIROS' }).tap();

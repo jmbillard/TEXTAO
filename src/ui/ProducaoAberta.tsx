@@ -1248,7 +1248,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
     prepararTroca(arranjo === 'duas');
     alternar('texto-ao-lado');
   };
-  const caixaDoTexto = texto && <TextoDoRoteiroNoCard producao={card.id} texto={texto} titulo={!roteiroNoLugar} encolher={roteiroNoLugar ? undefined : trocarORoteiro} duracao={duracao} revisao={hashDoRoteiro || undefined} pe={redatorDoTexto('texto')} />;
+  // #459: no card do editor (fora do celular, onde fica corrido), o roteiro numa coluna só vem em Vídeo e Áudio
+  const caixaDoTexto = texto && <TextoDoRoteiroNoCard producao={card.id} texto={texto} colunas={funcao === 'editor' && !celular} titulo={!roteiroNoLugar} encolher={roteiroNoLugar ? undefined : trocarORoteiro} duracao={duracao} revisao={hashDoRoteiro || undefined} pe={redatorDoTexto('texto')} />;
   /* #471: recolhido, a barra de uma linha só (a versão e o dia, o tempo, o locutor, o selo, o redator e o "abrir a
      revisão"), sem o nome do arquivo */
   const barraDoTexto = texto && <BarraDoTextoRecolhido texto={texto} tempo={tempoDaChamada} locutor={texto.meta?.locutor?.trim() || undefined} selo={selo || undefined} pe={redatorDoTexto('barra')} revisao={hashDoRoteiro || undefined} />;

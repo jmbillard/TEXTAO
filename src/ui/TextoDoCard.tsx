@@ -102,8 +102,9 @@ export function BarraDoTextoRecolhido({ texto, tempo, locutor, selo, pe, revisao
  * @param encolher #441: o título vira o rótulo que encolhe o roteiro (a setinha, como o da `Secao`): as seções numa
  *   coluna só
  * @param duracao #441: o tempo da chamada, no fim da linha da versão
+ * @param colunas #459: o roteiro numa coluna só vem repartido em Vídeo e Áudio, como os de duas colunas
  */
-export function TextoDoRoteiroNoCard({ texto, titulo = true, pe, revisao, encolher, duracao }: { producao: string; texto: TextoDoCard; titulo?: boolean; pe?: ReactNode; revisao?: string; encolher?: () => void; duracao?: ReactNode }) {
+export function TextoDoRoteiroNoCard({ texto, titulo = true, pe, revisao, encolher, duracao, colunas = false }: { producao: string; texto: TextoDoCard; titulo?: boolean; pe?: ReactNode; revisao?: string; encolher?: () => void; duracao?: ReactNode; colunas?: boolean }) {
   const v = texto.versoes?.[0] ?? null;
   const s = v && sobreAVersao(v);
   return (
@@ -142,7 +143,7 @@ export function TextoDoRoteiroNoCard({ texto, titulo = true, pe, revisao, encolh
       )}
       <div className="cu-texto-rolar">{!texto.doc ? <p className="suave cu-texto-lendo">Lendo o texto…</p> : (
           <Suspense fallback={<TextoEnquantoChega doc={texto.doc} />}>
-            <TextoParaLer texto={texto} />
+            <TextoParaLer texto={texto} colunas={colunas} />
           </Suspense>
         )}</div>
       <PeDoTexto pe={pe} revisao={revisao} />
