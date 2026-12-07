@@ -41,7 +41,7 @@ import {
 } from '../dados/armazenamento';
 import { BarraDoTextoRecolhido, TextoDoRoteiroNoCard } from './TextoDoCard';
 import { useArteAcesa } from './arteAcesa';
-import { useTelaDeCelular } from './faixa';
+import { useTelaDeCelular, useTelaDeitada } from './faixa';
 import { NomeDaClaquete, versoesDoCard } from './Apelido';
 import { CardAberto, ExpandirOCardAberto, FecharOCardAberto } from './CardAberto';
 import { CaixinhaDoDesfazer } from './desfazer';
@@ -314,6 +314,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   // (undefined: lendo; com o Roteiro ligado, o card já abre no arranjo do texto, na largura certa)
   const [textoLido, setTexto] = useState<TextoDoCard | null | undefined>(undefined);
   const celular = useTelaDeCelular();
+  const deitada = useTelaDeitada();
   const funcao: FuncaoNoCard = funcaoDeQuemUsa();
   const [abertas, setAbertas] = useState(() => secoesDoCardAbertas(funcao));
   /* #441: a cabeça que encolhe ao rolar, a troca animada do arranjo (o roteiro ao lado ou encolhido) e o menu "…" */
@@ -1235,9 +1236,10 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
       )}
     </span>
   );
-  const arranjo = arranjoDoCard({ texto: !!texto, celular, textoAoLado: abertas.has('texto-ao-lado'), funcao });
-  /** #459: o Roteiro que abre ali mesmo, entre as seções: no celular e, em toda tela, no card do editor */
-  const roteiroNoLugar = celular || funcao === 'editor';
+  // #459: deitado (baixo demais para o roteiro ao lado), uma coluna só
+  const arranjo = arranjoDoCard({ texto: !!texto, celular, textoAoLado: abertas.has('texto-ao-lado') && !deitada, funcao });
+  /** #459: o Roteiro que abre ali mesmo, entre as seções: no celular, deitado e, em toda tela, no card do editor */
+  const roteiroNoLugar = celular || deitada || funcao === 'editor';
   /** #441: encolher o roteiro (as seções numa coluna só) ou trazê-lo de volta ao lado, com a troca animada; a escolha fica
       guardada, como as seções lembradas */
   const trocarORoteiro = () => {

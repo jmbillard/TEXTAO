@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { ehCelular, TELA_DE_CELULAR } from './util';
+import { ehCelular, TELA_DE_CELULAR, TELA_DEITADA } from './util';
 
 /* A tela de celular (até 600px), acompanhando a largura. A faixa de dois dias da Agenda, que morava aqui, saiu com a
    sanfona da semana (#379). */
@@ -12,3 +12,12 @@ const assinarTela = (aviso: () => void) => {
 
 /** A tela é de celular, acompanhando a largura (girar o aparelho pode trocar). */
 export const useTelaDeCelular = () => useSyncExternalStore(assinarTela, ehCelular, () => false);
+
+const assinarDeitada = (aviso: () => void) => {
+  const m = typeof window !== 'undefined' ? window.matchMedia?.(TELA_DEITADA) : undefined;
+  m?.addEventListener('change', aviso);
+  return () => m?.removeEventListener('change', aviso);
+};
+const ehDeitada = () => typeof window !== 'undefined' && !!window.matchMedia?.(TELA_DEITADA).matches;
+/** #459: a tela deitada (larga e baixa, o celular girado), acompanhando o tamanho. */
+export const useTelaDeitada = () => useSyncExternalStore(assinarDeitada, ehDeitada, () => false);

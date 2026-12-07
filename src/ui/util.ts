@@ -146,6 +146,9 @@ export function trocarComTransicao(trocar: () => void) {
 
 /** A versão de celular: até 600px de largura (o mesmo corte das regras de tela em estilos.css). */
 export const TELA_DE_CELULAR = '(max-width: 600px)';
+/** #459: o celular deitado (e a janela baixa): larga, mas com até 500px de altura. O card aberto ocupa a tela toda, com a
+    ficha só com os ícones e o Roteiro que abre ali mesmo (o mesmo corte das regras do card em cardUniversal.css). */
+export const TELA_DEITADA = '(min-width: 601px) and (max-height: 500px)';
 /** A tela é de celular agora? O tour e o "Tour desta tela" leem uma vez, na entrada: girar o aparelho ou estreitar a
     janela depois não muda o que já foi decidido. A agenda acompanha a largura (useTelaDeCelular, em faixa.ts). */
 export const ehCelular = () => typeof window !== 'undefined' && !!window.matchMedia?.(TELA_DE_CELULAR).matches;

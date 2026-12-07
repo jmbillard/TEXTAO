@@ -57,3 +57,9 @@
   /* o card já ocupa a tela toda: sem o botão de tela cheia */
   .card-aberto-expandir { display: none; }
 }
+
+/* #459: deitado (o celular girado, a janela baixa), o card ocupa a tela toda, como no celular */
+@media (min-width: 601px) and (max-height: 500px) {
+  .card-aberto { left: 0; right: 0; top: 0; bottom: 0; width: 100vw; margin: 0; max-height: none; border-radius: 0; padding-block: 0; }
+  .card-aberto-expandir { display: none; }
+}
