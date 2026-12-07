@@ -3301,6 +3301,12 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       q.marcarEnvio.run(id, estado, r.card?.id ?? null, r.card?.url ?? null, null, JSON.stringify(r.avisos ?? []), new Date().toISOString(), eu.email, eu.nome);
       // #354: a Produção do card novo nasce agora, pelo card que o envio criou (o aviso dele só confirma)
       if (estado === 'enviado' && r.card?.id && r.card.nome && r.card.lista) producaoDoEnvio(r.card, r.praca);
+      // #515: a resposta "é v2" (o card que já existe recebe este roteiro): a Produção do card passa para ele, como no
+      // "herdar" da Fila, e a versão nova vai para a linha do tempo do card (#508)
+      if (r.v2 && r.card?.id) {
+        const de = producoes.passarORoteiroDoCard(r.card.id, id);
+        if (de) anotarAVersaoDoRoteiro(id, JSON.parse(q.um.get(de)?.meta ?? 'null'), JSON.parse(atual.meta), eu);
+      }
       // #322: o aviso do card novo chega antes de o envio terminar: a Produção dele ganha o Roteiro agora
       if (r.card?.id) producoes.ligarORoteiroDoCard(r.card.id);
       // #324: as artes e a quantidade do envio na Produção do card, na hora (sem ler de volta a coluna do Teable)

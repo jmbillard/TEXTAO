@@ -99,4 +99,24 @@ describe('#508: a versão do roteiro no card', () => {
     expect((await guardar(corrigirLiberacao(v2, true), 'DOIS')).ok).toBe(true);
     expect((await aberta()).eventos.length).toBe(antes);
   });
+
+  it('#515: a resposta "é v2" passa a Produção do card para o roteiro novo e anota a versão na linha do tempo do card', async () => {
+    const { chefe, id, db, base } = await preparado([]);
+    const p = await id();
+    const meta = { claquete: 'Festival Fict 2027 SP', titulo: '', programa: '', tipoPrograma: 'outro', dataExibicao: '2026-12-05', capitulo: null, edicao: '', praca: 'SP', redator: 'Bia Ficticia', editor: '', locutor: '', selo: '', duracaoAlvoSeg: null, duracaoModo: 'fechar', layout: 'padrao', status: 'rascunho' } as unknown as Meta;
+    const guardar = (rot: string, m: Meta, fala: string) => fetch(`${base}/api/roteiros/${rot}`, { method: 'PUT', body: JSON.stringify({ roteiro: { id: rot, meta: m, doc: doc(fala), revisao: 1, criadoEm: ha(1), atualizadoEm: new Date().toISOString() }, nArtes: 1 }), headers: { 'cf-access-authenticated-user-email': 'chefe@empresa.com', 'content-type': 'application/json' } });
+    // o roteiro que já estava no card (A V1)
+    expect((await guardar('rotVelho', meta, 'UM')).ok).toBe(true);
+    db.prepare('UPDATE producoes SET roteiro_id = ? WHERE id = ?').run('rotVelho', p);
+    // o roteiro novo, respondido na Fila como "é v2" do card que já estava na produção
+    const v2 = { ...meta, v2De: { card: CARD, url: `https://trello.com/c/${CARD}`, registro: 'recUm' } } as Meta;
+    expect((await guardar('rotNovo', v2, 'UM DOIS')).ok).toBe(true);
+    const envio = await chefe('/api/roteiros/rotNovo/trello', { artes: ['UM', 'DOIS'], texto: 'LOC: UM DOIS' });
+    expect(envio.status).toBe(200);
+    const roteiroDaProducao = () => (db.prepare('SELECT roteiro_id FROM producoes WHERE id = ?').get(p) as { roteiro_id: string }).roteiro_id;
+    expect(roteiroDaProducao()).toBe('rotNovo');
+    const aberta = (await (await chefe(`/api/producoes/aberta?producao=${p}`)).json()) as { eventos: Parameters<typeof linhaDoTempoDaProducaoAberta>[0]['eventos']; roteiro: { versao: number } };
+    expect(aberta.roteiro.versao).toBe(2);
+    expect(linhaDoTempoDaProducaoAberta(aberta).map((i) => i.texto)).toContain('Chefe Ficticio passou o roteiro para a V2');
+  });
 });

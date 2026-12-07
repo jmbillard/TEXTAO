@@ -70,6 +70,36 @@ describe('só as claquetes que casam com uma Produção', () => {
   });
 });
 
+describe('#515: o que veio de um roteiro é claquete, com ou sem data no nome', () => {
+  const doRoteiro = (claquete: string, praca = ''): ProducaoNaPauta => ({ ...producao(claquete, 'entrada', praca), roteiro: `rot-${claquete}` });
+
+  it('a claquete sem data (ano e versão no fim) que casa com uma Produção de um roteiro fica na Pauta como claquete', () => {
+    const ls = cruzar([linha('Festival Fict 2027 V2'), linha('Mostra Fict 2027 B'), linha('COMUNICAÇÃO')], [doRoteiro('Festival Fict 2027 V2'), doRoteiro('Mostra Fict 2027 B')]);
+    expect(ls.map((l) => [l.texto, l.tipo, l.producoes?.length ?? 0])).toEqual([
+      ['Festival Fict 2027 V2', 'claquete', 1],
+      ['Mostra Fict 2027 B', 'claquete', 1],
+      ['COMUNICAÇÃO', 'tarefa', 0],
+    ]);
+    const r = soAsQueCasam(ls);
+    expect(r.linhas.map((l) => l.texto)).toEqual(['Festival Fict 2027 V2', 'Mostra Fict 2027 B']);
+    expect(r.deFora.map((d) => [d.tipo, d.texto])).toEqual([['tarefa', 'COMUNICAÇÃO']]);
+  });
+
+  it('casa como a claquete com data: sem a praça e com as versões da chamada', () => {
+    const [l] = cruzar([linha('Festival Fict 2027 (A)')], [doRoteiro('Festival Fict 2027 SP', 'SP')]);
+    expect(l.tipo).toBe('claquete');
+    expect(l.semVersao).toBe('Festival Fict 2027');
+    expect(l.versoes.map((v) => v.codigo)).toEqual(['A']);
+    expect(l.producoes?.map((p) => p.praca)).toEqual(['SP']);
+  });
+
+  it('a tarefa que só casa com uma Produção sem roteiro continua tarefa', () => {
+    const [l] = cruzar([linha('Festival Fict 2027')], [producao('Festival Fict 2027')]);
+    expect(l.tipo).toBe('tarefa');
+    expect(l.producoes).toBeUndefined();
+  });
+});
+
 describe('a info do Montar a pauta', () => {
   it('a que o PROMeiro não leria como info ganha "OBS:" (não vira tarefa, que ficaria fora da Pauta); a que já é, fica', () => {
     expect(infoNoPadrao('  Cuidado   com o áudio ')).toBe('OBS: Cuidado com o áudio');
