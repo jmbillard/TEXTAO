@@ -5,7 +5,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const lerProducaoAberta = vi.fn((id: string, _o?: unknown) => Promise.resolve({ card: { id } }));
 const lerArtesDaAberta = vi.fn((_id: string) => Promise.resolve({ artesDoCard: [{ nome: 'GC', itens: ['GC'], feita: false, fogo: 1 }] }));
-vi.mock('../src/dados/armazenamento', () => ({ lerProducaoAberta: (id: string, o: unknown) => lerProducaoAberta(id, o as never), lerArtesDaAberta: (id: string) => lerArtesDaAberta(id) }));
+const armazenamento = { tipo: 'servidor' as 'servidor' | 'navegador' };
+vi.mock('../src/dados/armazenamento', () => ({ armazenamento, lerProducaoAberta: (id: string, o: unknown) => lerProducaoAberta(id, o as never), lerArtesDaAberta: (id: string) => lerArtesDaAberta(id) }));
 
 const { adiantarAProducao, adiantarNoCard, artesLeves, esquecerAAdiantada, esquecerAsAdiantadas, jaLida, leituraRapida, PAUSA_DO_MOUSE_MS } = await import('../src/ui/adiantarProducao');
 
@@ -61,6 +62,21 @@ describe('a leitura adiantada da Produção', () => {
     expect(lerProducaoAberta).toHaveBeenCalledTimes(1);
     card.onPointerDown({ target: {} as EventTarget });
     expect(lerProducaoAberta).toHaveBeenCalledTimes(1);
+  });
+
+  it('sem o servidor (os dados no navegador, o protótipo), o card não pede nada', () => {
+    vi.useFakeTimers();
+    armazenamento.tipo = 'navegador';
+    try {
+      const card = adiantarNoCard('prod-8');
+      card.onPointerDown({ target: {} as EventTarget });
+      card.onPointerEnter({ pointerType: 'mouse' });
+      vi.advanceTimersByTime(PAUSA_DO_MOUSE_MS * 2);
+      expect(lerProducaoAberta).not.toHaveBeenCalled();
+      expect(lerArtesDaAberta).not.toHaveBeenCalled();
+    } finally {
+      armazenamento.tipo = 'servidor';
+    }
   });
 
   it('#499: o toque também adianta a lista das artes leve; o card que abre pega a mesma, uma vez', async () => {

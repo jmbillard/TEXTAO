@@ -1,4 +1,4 @@
-import { lerArtesDaAberta, lerProducaoAberta, type ArtesDaAberta, type ProducaoAberta } from '../dados/armazenamento';
+import { armazenamento, lerArtesDaAberta, lerProducaoAberta, type ArtesDaAberta, type ProducaoAberta } from '../dados/armazenamento';
 
 /* A leitura rápida da Produção adiantada (#497): o dedo que desce no card (o pointerdown) ou o mouse que para sobre ele
    já pede a Produção, antes de o clique terminar. Quem abre o card (a tela e o próprio card aberto) pega a mesma
@@ -93,7 +93,8 @@ export function esquecerAsAdiantadas() {
   leves.limpar();
 }
 
-/** Os eventos do card da tela que adiantam a leitura: o dedo que desce e o mouse que para sobre ele.
+/** Os eventos do card da tela que adiantam a leitura: o dedo que desce e o mouse que para sobre ele. Sem o servidor
+    (os dados no navegador, o protótipo), não há o que ler: nada é pedido.
     @param vale o toque que abre o card (fora dos botões dele); sem ele, qualquer toque */
 export function adiantarNoCard(id: string, vale: (e: { target: EventTarget }) => boolean = () => true) {
   let espera: ReturnType<typeof setTimeout> | null = null;
@@ -104,11 +105,11 @@ export function adiantarNoCard(id: string, vale: (e: { target: EventTarget }) =>
   return {
     onPointerDown: (e: { target: EventTarget }) => {
       parar();
-      if (!vale(e)) return;
+      if (armazenamento.tipo !== 'servidor' || !vale(e)) return;
       void adiantarAProducao(id).catch(() => undefined);
     },
     onPointerEnter: (e: { pointerType: string }) => {
-      if (e.pointerType !== 'mouse') return;
+      if (armazenamento.tipo !== 'servidor' || e.pointerType !== 'mouse') return;
       parar();
       espera = setTimeout(() => void adiantarAProducao(id).catch(() => undefined), PAUSA_DO_MOUSE_MS);
     },
