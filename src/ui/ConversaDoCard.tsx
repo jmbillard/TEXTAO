@@ -5,6 +5,7 @@ import { apagarNoCard, comentarNoCard, comServidor, consumirConversa, conversaVi
 import { fiosDosComentarios } from '../modelo/comentarios';
 import { novosDesde, podeMexerNoComentario, type ComentarioDoCard } from '../modelo/comentariosDoCard';
 import { useLadoDoCardAberto } from './CardAberto';
+import { useTelaDeTablet } from './faixa';
 import { CaixaDeComentario, ItemDoFio } from './FioDoComentario';
 import { Icone } from './icones';
 import { BotaoDeVoltar } from './pecas';
@@ -12,11 +13,13 @@ import { BalaoDaPessoa, Bolinha } from './pecasDoCard';
 import { plural, semMovimento } from './util';
 import { Vagas } from './vagas';
 import './comentarios.css';
+import './caixaQueSobe.css';
 import './conversaDoCard.css';
 import { CLASSE_DO_MUDOU, TEXTO_DO_MUDOU } from '../modelo/arteNoTexto';
 
 /* A conversa do card aberto universal (#246; a alternativa C do protótipo): o balão do cabeçalho (o ícone, o número e
-   a etiqueta "N novos") abre o painel de conversa ao lado do card (360 px no computador; no tablet, a metade direita; no
+   a etiqueta "N novos") abre o painel de conversa ao lado do card (360 px no computador; no tablet e na janela estreita,
+   #459, a gaveta no topo do card, no formato da linha do tempo; no
    celular, a tela toda, com o voltar para o card). O fio é o da escrita (ItemDoFio e CaixaDeComentario): responder, a
    bolinha da pessoa com o balão do nome e da foto, a área de quem escreveu e quando, as menções com @. Cada pessoa edita
    ("editado") e apaga o próprio comentário a qualquer momento; o administrador também apaga o dos outros; o apagar tem
@@ -196,6 +199,11 @@ function BolinhaDoFio({ c }: { c: ComentarioDoCard }) {
  */
 export function PainelDaConversa({ conversa, apagado, avisar }: { conversa: Conversa; apagado: (c: ComentarioDoCard) => void; avisar: (t: string) => void }) {
   const { camada, mostrar } = useLadoDoCardAberto();
+  /* #459: na largura do tablet (também a janela estreita do computador), a Conversa é a gaveta, no formato da linha do
+     tempo (o mesmo cartão da `CaixaQueSobe`, com os mesmos recuos), dentro do card e presa no topo dele, em vez do painel
+     ao lado por cima de metade da tela */
+  const naGaveta = useTelaDeTablet();
+  const destino = naGaveta ? (camada?.querySelector<HTMLElement>(':scope > .card-aberto') ?? camada) : camada;
   const { aberto, lida, comentarios, destacados, fechar } = conversa;
   const [respondendo, setRespondendo] = useState<string | null>(null);
   const [editando, setEditando] = useState<string | null>(null);
@@ -212,7 +220,7 @@ export function PainelDaConversa({ conversa, apagado, avisar }: { conversa: Conv
     if (novo) novo.scrollIntoView({ block: 'nearest' });
     else if (l) l.scrollTop = l.scrollHeight;
   }, [aberto, !!lida]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!aberto || !camada) return null;
+  if (!aberto || !destino) return null;
   const eu = lida?.eu.toLowerCase() ?? '';
   const pessoas = lida?.pessoas ?? [];
   const fios = fiosDosComentarios(comentarios);
@@ -271,7 +279,7 @@ export function PainelDaConversa({ conversa, apagado, avisar }: { conversa: Conv
     );
   };
   return createPortal(
-    <aside className="conversa-do-card" aria-label="Conversa do card" onKeyDown={fecharComEsc}>
+    <aside className={`conversa-do-card${naGaveta ? ' na-gaveta cartao caixa-que-sobe-cartao' : ''}`} aria-label="Conversa do card" onKeyDown={fecharComEsc}>
       <header className="conversa-cabeca">
         <BotaoDeVoltar rotulo="Card" voltar={fechar} className="conversa-voltar" />
         <h3>Conversa</h3>
@@ -343,7 +351,7 @@ export function PainelDaConversa({ conversa, apagado, avisar }: { conversa: Conv
         )}
       </footer>
     </aside>,
-    camada,
+    destino,
   );
 }
 

@@ -140,7 +140,7 @@ const foto = async (p, nome) => { if (CAPTURAS) await p.screenshot({ path: join(
       await ctx.close();
       console.log('ok movimento reduzido');
     }
-    // o tablet: tela cheia sem a conversa; com ela, a conversa cobre a metade direita
+    // o tablet: tela cheia
     {
       const { ctx, p } = await abrirOCard(c, { width: 820, height: 1180 }, { deviceScaleFactor: 2 });
       await p.locator('.card-aberto .card-aberto-expandir').click();

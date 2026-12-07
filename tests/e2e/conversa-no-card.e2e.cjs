@@ -1,5 +1,7 @@
 // #466: no computador, a conversa do card v2 começa e termina onde o card começa e termina (±1 px), com a lista rolando
 // por dentro e o campo de comentar no pé. Claro e escuro. `NODE_PATH=$(npm root -g) npm run e2e:conversa-no-card`
+// #459: na janela estreita do computador (o corte do tablet, 601 a 1100 px), a conversa é a gaveta no formato da linha do
+// tempo: dentro do card, presa no topo, com os mesmos recuos de lado da gaveta da linha do tempo; o card não sai do lugar.
 // Com CAPTURAS=pasta, grava as capturas.
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
@@ -58,6 +60,46 @@ const CAPTURAS = process.env.CAPTURAS || '';
       await campo.fill('');
       if (CAPTURAS) { mkdirSync(CAPTURAS, { recursive: true }); await p.screenshot({ path: join(CAPTURAS, `conversa-${tela}-${esquema === 'light' ? 'claro' : 'escuro'}.png`) }); }
       console.log(`ok ${tela} ${esquema}`, JSON.stringify(m));
+      await ctx.close();
+    }
+    // #459: a janela estreita do computador: a gaveta, como a da linha do tempo (não o painel por cima da metade da tela)
+    for (const [w, h] of [[900, 800], [700, 800]])
+    for (const esquema of ['light', 'dark']) {
+      const nome = `${w}px ${esquema}`;
+      const { ctx, p } = await abrir(c.navegador, c.url, { viewport: { width: w, height: h }, colorScheme: esquema }, '#/designer/producoes', { email: LIA });
+      const sp = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
+      await p.locator('.prod-bloco').first().waitFor();
+      if (await sp.count()) await sp.click();
+      const festa = cardDe(p, 'Festa na Praça').locator('.prod-claquete');
+      await festa.scrollIntoViewIfNeeded();
+      await festa.click();
+      await p.getByRole('dialog').locator('.cu-area').waitFor();
+      await assentou(p);
+      const antes = await p.locator('.card-aberto').boundingBox();
+      // a gaveta da linha do tempo, para comparar
+      await p.locator('#cu-rotulo-tempo').click();
+      await p.locator('.cu-gaveta.aberta').waitFor();
+      await p.waitForTimeout(400);
+      const tempo = await p.locator('.cu-tempo-caixa').boundingBox();
+      await p.locator('#cu-rotulo-tempo').click();
+      await p.locator('.cu-gaveta:not(.aberta)').waitFor({ state: 'attached' });
+      await p.locator('.cu-conversa').click();
+      const conv = p.locator('.conversa-do-card');
+      await conv.waitFor();
+      await p.waitForTimeout(400);
+      const [caixa, card] = await Promise.all([conv.boundingBox(), p.locator('.card-aberto').boundingBox()]);
+      assert.ok(await conv.evaluate((e) => !!e.closest('.card-aberto')), `${nome}: a conversa dentro do card`);
+      assert.ok(Math.abs(caixa.x - tempo.x) <= 1 && Math.abs(caixa.width - tempo.width) <= 1, `${nome}: os mesmos recuos de lado da linha do tempo (${JSON.stringify([caixa, tempo])})`);
+      assert.ok(Math.abs(caixa.y - (card.y + 8)) <= 1 && caixa.y + caixa.height <= card.y + card.height, `${nome}: presa no topo do card, dentro dele (${JSON.stringify([caixa, card])})`);
+      assert.ok(Math.abs(card.x - antes.x) <= 1 && Math.abs(card.width - antes.width) <= 1, `${nome}: o card não sai do lugar`);
+      const [raioConv, raioTempo] = await Promise.all([conv.evaluate((e) => getComputedStyle(e).borderRadius), p.locator('.cu-tempo-caixa').evaluate((e) => getComputedStyle(e).borderRadius)]);
+      assert.equal(raioConv, raioTempo, `${nome}: o mesmo raio da gaveta da linha do tempo`);
+      assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${nome}: nada rola de lado`);
+      if (CAPTURAS) { mkdirSync(CAPTURAS, { recursive: true }); await p.screenshot({ path: join(CAPTURAS, `conversa-janela-${w}-${esquema === 'light' ? 'claro' : 'escuro'}.png`) }); }
+      // fecha no ×, e o card continua
+      await conv.getByRole('button', { name: 'Fechar a conversa' }).click();
+      await conv.waitFor({ state: 'detached' });
+      console.log(`ok janela estreita ${nome}`);
       await ctx.close();
     }
   } catch (e) { falhou = true; console.error(e); } finally { await c.descer(); }

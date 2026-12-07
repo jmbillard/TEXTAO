@@ -68,10 +68,13 @@
      a lista rola por dentro (o raio fica por fora) e o campo de comentar fica no pé */
   .card-aberto-camada:has(.cu-area) .conversa-do-card { top: 36px; bottom: 36px; max-height: none; overflow: hidden; }
 }
-/* no tablet: a metade direita, por cima do card */
+/* #459: no tablet e na janela estreita do computador (o mesmo corte, 601 a 1100 px): a gaveta, no formato da linha do
+   tempo (o cartão da `CaixaQueSobe`, caixaQueSobe.css: o fundo, o raio, a sombra e o fio no escuro), dentro do card e
+   presa no topo dele, com os mesmos recuos da gaveta da linha do tempo (20 px de lado, 8 px de vão), descendo de cima */
 @media (min-width: 601px) and (max-width: 1100px) {
-  .conversa-do-card { top: 0; right: 0; bottom: 0; width: 50vw; border-radius: 16px 0 0 16px; }
+  .conversa-do-card.na-gaveta { top: 8px; left: 20px; right: 20px; bottom: auto; z-index: 6; width: auto; max-height: calc(100% - 16px); transform-origin: top center; animation-name: conversa-desce; }
 }
+@keyframes conversa-desce { from { opacity: 0; transform: translateY(-12px) scale(0.985); } }
 /* no celular: a tela toda, com o voltar para o card */
 @media (max-width: 600px) {
   .conversa-do-card { inset: 0; width: 100vw; border-radius: 0; }

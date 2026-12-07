@@ -455,7 +455,8 @@ async function aConversa(navegador, url, db, api, chamadasAoTrello) {
   await lia.ctx.close();
   await edu.ctx.close();
 
-  // o tablet (a metade direita) e o celular (a tela toda, com o voltar para o card), no claro e no escuro
+  // o tablet (#459: a gaveta presa no topo do card, no formato da linha do tempo) e o celular (a tela toda, com o voltar
+  // para o card), no claro e no escuro
   for (const [tela, opcoes] of [['tablet', devices['iPad Mini']], ['celular', devices['iPhone 13']]])
     for (const tema of ['light', 'dark']) {
       const nome = `${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
@@ -473,7 +474,10 @@ async function aConversa(navegador, url, db, api, chamadasAoTrello) {
       await assentou(p);
       const caixa = await lado.boundingBox();
       const largura = p.viewportSize().width;
-      if (tela === 'tablet') assert.ok(Math.abs(caixa.x - largura / 2) <= 1 && Math.abs(caixa.x + caixa.width - largura) <= 1, `${nome}: a metade direita (${JSON.stringify(caixa)})`);
+      if (tela === 'tablet') {
+        const doCard = await p.locator('.card-aberto').boundingBox();
+        assert.ok(Math.abs(caixa.x - (doCard.x + 20)) <= 1 && Math.abs(caixa.x + caixa.width - (doCard.x + doCard.width - 20)) <= 1 && Math.abs(caixa.y - (doCard.y + 8)) <= 1, `${nome}: a gaveta no topo do card (${JSON.stringify([caixa, doCard])})`);
+      }
       else {
         assert.ok(caixa.x <= 1 && Math.abs(caixa.width - largura) <= 1, `${nome}: a tela toda (${JSON.stringify(caixa)})`);
         await semRolagemDeLado(p, `${nome}: a conversa`);
