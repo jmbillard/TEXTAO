@@ -314,7 +314,7 @@ No PROMeiro, o ajuste é a **versão nova** que substitui a anterior na fila: "S
 chamada já foi liberada para exibição?"; sim, a letra seguinte com a V1; não, a versão seguinte na mesma letra. A
 resposta e a letra e a versão da anterior ficam guardadas no roteiro, e o card aberto da agenda deixa corrigir a
 resposta (a letra e a versão são refeitas). O roteiro respondido "é v2" (o que atualiza o card que já estava na
-produção da arte) é a V2. A pergunta ("já está na produção: é uma v2?") olha primeiro as **Produções** do PROMeiro
+produção da arte) é a V2: ao mandar, a Produção do card passa para ele, como no "herdar" da Fila (#515). A pergunta ("já está na produção: é uma v2?") olha primeiro as **Produções** do PROMeiro
 (#355: a claquete pela chave e pela grafia comparável, nos últimos 3 meses, a mais nova primeiro), e o Teable só de
 reserva. Os roteiros de antes, com a versão e sem letra, valem como A. O card aberto da agenda sempre
 diz a letra (A sem letra) e a versão (V1 sem versão nova); o título e a claquete (no card, na agenda, nas Produções, na
