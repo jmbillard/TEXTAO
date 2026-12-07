@@ -2336,13 +2336,13 @@ export function marcarCardAberto(producao: string): void {
 export const lerAvisosDoHoje = () => (armazenamento.tipo === 'servidor' ? pedir<{ avisos: AvisoDoHoje[] }>('/api/inicio/avisos').then((r) => r.avisos ?? []) : Promise.resolve([] as AvisoDoHoje[]));
 /** O × do aviso (lembrado por pessoa); com `voltar`, o desfazer. */
 export const tirarAvisoDoHoje = (id: string, voltar = false) => pedir<{ ok: boolean }>('/api/inicio/avisos', { method: 'POST', body: JSON.stringify(voltar ? { id, voltar: true } : { id }) });
-/** O texto do roteiro no card aberto (#408, a C do #409): o documento de agora e as versões guardadas (a mais nova
-    primeiro; vazia para quem não as vê). */
+/** O texto do roteiro no card aberto (#408, a C do #409): o documento de agora e a versão guardada mais nova (#512: só
+    ela, a da linha curta do card; null sem nenhuma e para quem não as vê). */
 export interface TextoDoCard {
   roteiro: string | null;
   meta?: Meta;
   doc?: NoJSON;
-  versoes?: Versao[];
+  versao?: Versao | null;
 }
 export const lerTextoDoCard = (producao: string) =>
   armazenamento.tipo === 'servidor'
@@ -2360,8 +2360,6 @@ function lembrarOTexto(producao: string, t: TextoDoCard) {
 }
 /** O texto do card já lido nesta aba (o último que chegou), ou undefined. */
 export const textoDoCardLembrado = (producao: string): TextoDoCard | undefined => textosLidos.get(producao);
-/** Uma versão guardada do texto do card (#408): a meta e o documento daquela versão. */
-export const lerVersaoDoTextoDoCard = (producao: string, n: number) => pedir<ConteudoVersao>(`/api/producoes/texto?producao=${encodeURIComponent(producao)}&versao=${n}`);
 /** A Produção do card aberto. #441: `rapida` responde com o que o PROMeiro já sabe, sem esperar o checklist do Trello (o
     card aparece com as artes na hora; a leitura de sempre, logo depois, traz o que mudou lá). */
 export const lerProducaoAberta = (producao: string, { rapida = false }: { rapida?: boolean } = {}) => pedir<ProducaoAberta>(`/api/producoes/aberta?producao=${encodeURIComponent(producao)}${rapida ? '&sincronizar=0' : ''}`);

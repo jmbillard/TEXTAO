@@ -3,7 +3,7 @@
 // do título) e o "+" das Campanhas, no computador; e o Esc e o clique fora continuam fechando.
 // `NODE_PATH=$(npm root -g) npm run e2e:seletor-do-card`. Nomes e dados fictícios.
 const assert = require('node:assert/strict');
-const { montar, abrir, cardDe, assentou, LIA } = require('./producoes/comum.cjs');
+const { montar, abrir, cardDe, assentou, LIA, CHEFE } = require('./producoes/comum.cjs');
 
 (async () => {
   const c = await montar();
@@ -87,6 +87,43 @@ const { montar, abrir, cardDe, assentou, LIA } = require('./producoes/comum.cjs'
       console.log(`ok ${nome}`);
     }
     await ctx.close();
+    // #509: a EscolhaNoBalao (a pílula com a setinha), na Vitrine: o segundo clique na pílula fecha
+    {
+      const v = await abrir(c.navegador, c.url, { viewport: { width: 1440, height: 900 } }, '#/vitrine', { email: CHEFE });
+      await v.p.locator('.vitrine-cabeca').waitFor({ timeout: 30000 });
+      const pilula = v.p.locator('#peca-EscolhaNoBalao .escolha-no-balao:not(:disabled)').first();
+      const lista = v.p.locator('.escolha-no-balao-lista');
+      await pilula.scrollIntoViewIfNeeded();
+      await pilula.click();
+      await lista.waitFor();
+      await pilula.click();
+      await lista.waitFor({ state: 'detached', timeout: 3000 });
+      await v.p.waitForTimeout(400);
+      assert.equal(await lista.count(), 0, 'a EscolhaNoBalao: o segundo clique na pílula fecha, não reabre');
+      await v.ctx.close();
+      console.log('ok a EscolhaNoBalao');
+    }
+    // #509: no celular, o Status aberto pelo "…" fecha com o clique no "…"
+    {
+      const m = await abrir(c.navegador, c.url, { viewport: { width: 390, height: 800 } }, '#/designer/producoes', { email: LIA });
+      await m.p.locator('.prod-bloco').first().waitFor();
+      const sp = m.p.locator('.prod-bloco.recolhido[data-praca="SP"]');
+      if (await sp.count()) await sp.click();
+      await cardDe(m.p, 'Festa na Praça').locator('.prod-claquete').click();
+      const cel = m.p.getByRole('dialog');
+      await cel.locator('.cu-area').waitFor();
+      await assentou(m.p);
+      const mais = cel.locator('.cu-mais-acoes');
+      await mais.click();
+      await m.p.getByRole('menuitem', { name: 'Status' }).click();
+      await m.p.locator('.cfg-escolher').waitFor();
+      await mais.click();
+      await m.p.locator('.cfg-escolher').waitFor({ state: 'detached', timeout: 3000 });
+      await m.p.waitForTimeout(400);
+      assert.equal(await m.p.locator('.cfg-escolher').count(), 0, 'celular: o clique no "…" fecha o Status');
+      await m.ctx.close();
+      console.log('ok o Status pelo "…" no celular');
+    }
   } catch (e) { falhou = true; console.error(e); } finally { await c.descer(); }
   process.exit(falhou ? 1 : 0);
 })();
