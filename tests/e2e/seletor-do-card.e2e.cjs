@@ -51,6 +51,41 @@ const { montar, abrir, cardDe, assentou, LIA } = require('./producoes/comum.cjs'
       assert.equal(await card.count(), 1, `${nome}: o Esc fecha o seletor, não o card`);
       console.log(`ok ${nome}`);
     }
+    // #509: o balão de escolha (BalaoDeEscolha, no corpo da página): o Status ⌄ e o "+" do designer. O 2º clique no mesmo
+    // botão fecha (antes, o pointerdown fechava e o clique abria de novo); o teclado (Enter, espaço, Esc) segue igual.
+    const baloes = [
+      ['o Status', card.locator('.cu-status')],
+      ['o "+" do designer', card.locator('.cu-mais[aria-label="Atribuir um designer"]')],
+    ];
+    const balao = p.locator('.cfg-escolher');
+    for (const [nome, gatilho] of baloes) {
+      if (!(await gatilho.count())) throw new Error(`${nome}: sem o botão`);
+      await gatilho.scrollIntoViewIfNeeded();
+      await gatilho.click();
+      await balao.waitFor();
+      assert.equal(await gatilho.getAttribute('aria-expanded'), 'true', `${nome}: aberto`);
+      await gatilho.click();
+      await balao.waitFor({ state: 'detached', timeout: 3000 });
+      await p.waitForTimeout(400);
+      assert.equal(await balao.count(), 0, `${nome}: o segundo clique no botão fecha, não reabre`);
+      assert.equal(await gatilho.getAttribute('aria-expanded'), 'false', `${nome}: fechado`);
+      // pelo teclado: Enter abre, espaço fecha; o Esc fecha e o foco volta ao botão
+      await gatilho.focus();
+      await p.keyboard.press('Enter');
+      await balao.waitFor();
+      await gatilho.focus();
+      await p.keyboard.press('Space');
+      await balao.waitFor({ state: 'detached', timeout: 3000 });
+      await gatilho.focus();
+      await p.keyboard.press('Enter');
+      await balao.waitFor();
+      await p.keyboard.press('Escape');
+      await balao.waitFor({ state: 'detached', timeout: 3000 });
+      assert.equal(await card.count(), 1, `${nome}: o Esc fecha o balão, não o card`);
+      await p.waitForTimeout(200);
+      assert.equal(await gatilho.evaluate((b) => b === document.activeElement), true, `${nome}: o Esc devolve o foco ao botão`);
+      console.log(`ok ${nome}`);
+    }
     await ctx.close();
   } catch (e) { falhou = true; console.error(e); } finally { await c.descer(); }
   process.exit(falhou ? 1 : 0);
