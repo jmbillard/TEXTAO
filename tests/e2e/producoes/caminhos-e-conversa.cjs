@@ -296,7 +296,9 @@ async function osCaminhosEditaveis(navegador, url, db) {
         assert.ok(await naQuinaGeral(secao), `${nome}: os ícones na quina`);
         assert.equal(await secao.locator('.cdc-ajustado, .cda-so').count(), 0, `${nome}: nenhuma etiqueta`);
         const longa = await umaLinhaGeral(secao.locator('.cda-saida'));
-        assert.deepEqual(longa, { linhas: 1, comeca: true, ultima: 'FESTA NA PRACA' }, `${nome}: o caminho longo numa linha, com o "…" e a última parte`);
+        // (#459: no computador, o card do editor é uma coluna larga só, e o caminho cabe inteiro, sem o "…")
+        const inteiro = visao === 'editor' && tela === 'computador';
+        assert.deepEqual(longa, { linhas: 1, comeca: !inteiro, ultima: 'FESTA NA PRACA' }, `${nome}: o caminho longo numa linha, com o "…" e a última parte`);
         // os ícones centralizados nos botões
         const fora = await secao.evaluate((raiz) => [...raiz.querySelectorAll('.cdc-acao')].filter((b) => { const r = b.getBoundingClientRect(); const i = b.querySelector('svg').getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - (i.left + i.width / 2)) > 1 || Math.abs(r.top + r.height / 2 - (i.top + i.height / 2)) > 1; }).length);
         assert.equal(fora, 0, `${nome}: os ícones no centro dos botões`);

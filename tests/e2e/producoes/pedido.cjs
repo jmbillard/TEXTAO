@@ -473,8 +473,8 @@ async function oRascunhoDoPedido(navegador, url, db) {
     const card = o.p.getByRole('dialog');
     await card.locator(':is(.cu-colunas, .cu-corpo-do-card)').waitFor();
     await o.p.waitForLoadState('networkidle');
-    // a seção das alterações pode começar fechada (a escolha guardada)
-    const secao = card.locator(`.cu-secao[data-secao="${email === EDU ? 'alteracoes' : 'artes'}"]`);
+    // o Design (as artes e, #459, as alterações dentro) pode começar fechado (a escolha guardada)
+    const secao = card.locator('.cu-secao[data-secao="artes"]');
     if (await secao.evaluate((e) => e.classList.contains('fechada'))) await secao.locator('.cu-rotulo button').click();
     const mais = secao.getByRole('button', { name: botao, exact: true });
     await mais.scrollIntoViewIfNeeded();
@@ -576,7 +576,8 @@ async function asFotosDo289(navegador, url, db) {
           // o crescer do card (só as animações que acabam: o "guardando…" gira sem fim)
           await p.locator('.card-aberto').evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => null))));
           await p.waitForLoadState('networkidle');
-          const secao = card.locator(`.cu-secao[data-secao="${funcao === 'editor' ? 'alteracoes' : 'artes'}"]`);
+          // #459: as alterações dentro do Design
+          const secao = card.locator('.cu-secao[data-secao="artes"]');
           if (await secao.evaluate((e) => e.classList.contains('fechada'))) await secao.locator('.cu-rotulo button').click();
           await doisEOProximo(p, secao, funcao === 'editor' ? '+ alteração' : '+ arte', funcao === 'editor' ? [`ajuste ${++n}`, `ajuste ${++n}`] : [`abertura ${++n}`, `abertura ${++n}`]);
           await capturarOCardEm(p, join(PASTA, `${funcao}-card-${nome}.png`));

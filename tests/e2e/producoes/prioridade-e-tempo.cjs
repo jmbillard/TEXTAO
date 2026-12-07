@@ -318,7 +318,9 @@ async function aLinhaDoTempo(navegador, url, db) {
           // #441: sem espaço (e sempre no celular), só a bolinha e o que fez, cortado com "…" e inteiro no title (a única
           // exceção à regra de nada cortar); com espaço, quem fez à esquerda, o quando embaixo e a ação inteira
           const compacta = await secao.evaluate((e) => e.classList.contains('compacta'));
-          assert.equal(compacta, tela === 'celular', `${nome}: compacta só sem espaço`);
+          // (#459: no tablet, com o ícone no rótulo e os botões da etapa, o pé da designer fica compacto, como no protótipo
+          // aprovado; ali vale a medida)
+          if (tela !== 'tablet') assert.equal(compacta, tela === 'celular', `${nome}: compacta só sem espaço`);
           if (compacta) assert.equal(await resumo.getAttribute('data-dica'), 'criou o card pelo pedido avulso (arte nova)', `${nome}: compacta, a ação inteira no title`);
           else {
             assert.match(await resumo.locator('.lt-nome').innerText(), /^Lia Moraes$/, `${nome}: quem fez, à esquerda`);

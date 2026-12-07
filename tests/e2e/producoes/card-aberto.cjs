@@ -660,7 +660,7 @@ async function oJogoDeFotos(navegador, url, db, api, itensDe) {
 }
 
 /**
- * #301: a linha dos títulos das colunas das artes ("arte", "complexidade" e "IA"), alinhada às colunas, e a IA de cada
+ * #301: a linha dos títulos das colunas das artes ("arte", "cpx", #501, e "IA"), alinhada às colunas, e a IA de cada
  * arte desligada (o brilho parado, "uso de IA" no title e no aria-label), que não faz nada ao clicar; sem alterações, a
  * lista delas não tem títulos.
  */
@@ -668,8 +668,8 @@ async function asColunasDasArtes(painel, nome, chamadasAoTrello, db) {
   const secao = painel.locator('.cu-secao[data-secao="artes"]');
   const titulos = secao.locator('.pa-titulos');
   assert.equal(await titulos.count(), 1, `${nome}: a linha dos títulos das artes`);
-  assert.deepEqual((await titulos.locator('.pa-titulo').allInnerTexts()).map((t) => t.trim().toLowerCase()), ['arte', 'complexidade', 'ia'], `${nome}: os títulos das colunas`);
-  assert.equal(await painel.locator('.cu-secao[data-secao="alteracoes"] .pa-titulos').count(), 0, `${nome}: sem alterações, sem títulos`);
+  assert.deepEqual((await titulos.locator('.pa-titulo').allInnerTexts()).map((t) => t.trim().toLowerCase()), ['arte', 'cpx', 'ia'], `${nome}: os títulos das colunas`);
+  assert.equal(await painel.locator('.cu-sub-alteracoes .pa-titulos').count(), 0, `${nome}: sem alterações, sem títulos`);
   const ias = secao.locator('.pa-arte .pa-ia');
   assert.equal(await ias.count(), await secao.locator('.pa-arte').count(), `${nome}: a IA em cada arte`);
   for (const ia of await ias.all()) {
@@ -729,7 +729,8 @@ async function conferirOCard({ p, painel, nome, funcao, estado, celular }) {
   const unhas = await painel.evaluate((raiz) => [...raiz.querySelectorAll('*')].filter((e) => { const c = getComputedStyle(e); return parseFloat(c.borderLeftWidth) > 1 || /inset \d{2,}px 0/.test(c.boxShadow) || parseFloat(c.borderInlineStartWidth) > 1; }).map((e) => e.className));
   assert.deepEqual(unhas, [], `${nome}: nenhuma unha`);
   // #301: os títulos das colunas e a IA só para quem tem o fogo (a designer), um por lista com itens; dentro do card
-  const listas = await painel.locator('.cu-secao[data-secao="artes"], .cu-secao[data-secao="alteracoes"]').evaluateAll((l) => l.filter((s) => s.querySelector('.pa-arte')).length);
+  // (#459: as artes e as alterações, duas listas dentro do Design)
+  const listas = await painel.locator('.cu-secao[data-secao="artes"] ol.pa-artes').evaluateAll((l) => l.filter((s) => s.querySelector('.pa-arte')).length);
   assert.equal(await painel.locator('.pa-titulos').count(), funcao === 'designer' ? listas : 0, `${nome}: os títulos das colunas`);
   assert.equal(await painel.locator('.pa-ia').count(), funcao === 'designer' ? await painel.locator('.pa-arte').count() : 0, `${nome}: a IA em cada arte`);
   for (const t of await painel.locator('.pa-titulos').all()) {
@@ -738,7 +739,7 @@ async function conferirOCard({ p, painel, nome, funcao, estado, celular }) {
   }
   // #441: as seções numa coluna só (a da direita, ou a rolagem do celular), na ordem de cada função; Anexos em lista
   const ordem = await painel.locator(':is(.cu-lado-rola, .cu-rola) > .cu-secao[data-secao]').evaluateAll((l) => l.map((e) => e.dataset.secao));
-  assert.deepEqual(ordem.filter((s) => !['descricao', 'texto', 'edicao', 'roteiro'].includes(s)), funcao === 'designer' ? ['artes', 'alteracoes', 'caminhos', 'anexos'] : ['caminhos', 'artes', 'alteracoes', 'anexos'], `${nome}: a ordem das seções (${ordem})`);
+  assert.deepEqual(ordem.filter((s) => !['descricao', 'texto', 'edicao', 'roteiro'].includes(s)), funcao === 'designer' ? ['artes', 'caminhos', 'anexos'] : ['caminhos', 'artes', 'anexos'], `${nome}: a ordem das seções (${ordem})`);
   const anexos = painel.locator('.cu-secao[data-secao="anexos"]');
   if (!(await anexos.evaluate((e) => e.classList.contains('fechada')))) {
     assert.equal(await anexos.locator('.cu-anexos.lista').count(), 1, `${nome}: os anexos em lista`);
