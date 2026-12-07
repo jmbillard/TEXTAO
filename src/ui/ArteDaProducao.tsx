@@ -23,6 +23,9 @@ const NIVEL = { 1: 'BAIXA', 2: 'MÉDIA', 3: 'ALTA' } as const;
 export function ArteDaProducao({ arte: a, n, desde, fogo = true, rotulo, extra, aviso, alteracao = false, chip = false, marcar, renomear, subirFogo, apagar }: { arte: ArteDoCard; n: number; desde?: number; fogo?: boolean; chip?: boolean; rotulo?: string; extra?: ReactNode; /** #343: o aviso embaixo do nome ("pontuação sobrando") */ aviso?: string; alteracao?: boolean; marcar?: () => void; /** #339: o clique no texto abre o campo ali mesmo; o nome novo (já sem espaços sobrando) vem para cá */ renomear?: (nome: string) => void; subirFogo?: () => void; apagar?: () => void }) {
   const nome = rotulo ?? a.nome;
   const [editando, setEditando] = useState<string | null>(null);
+  /* #501: no toque (o celular e o tablet), tocar no item marca a arte; o lápis fica no lugar da lixeira e abre o campo, e a
+     lixeira vai para dentro da edição */
+  const [toque] = useState(() => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches && !chip);
   const textoRef = useRef<HTMLButtonElement>(null);
   const guardar = (valor: string, voltarOFoco = false) => {
     setEditando(null);
@@ -51,7 +54,7 @@ export function ArteDaProducao({ arte: a, n, desde, fogo = true, rotulo, extra, 
     </>
   );
   return (
-    <li className={`pa-arte${a.feita ? ' marcada existe' : ''}${alteracao ? ' alteracao' : ''}${chip ? ' chip' : ''}${editando !== null ? ' editando' : ''}`} data-arte={a.nome}>
+    <li className={`pa-arte${toque ? ' toque' : ''}${a.feita ? ' marcada existe' : ''}${alteracao ? ' alteracao' : ''}${chip ? ' chip' : ''}${editando !== null ? ' editando' : ''}`} data-arte={a.nome}>
       {chip ? (
         // a pílula do Hoje (#269): a pílula inteira marca
         <button type="button" className="arte-linha" disabled={!marcar} title={marcar ? (a.feita ? 'Feita · clique para voltar a fazer' : 'Clique: feita') : a.feita ? 'Feita' : undefined} aria-pressed={a.feita} onClick={marcar}>
@@ -99,7 +102,11 @@ export function ArteDaProducao({ arte: a, n, desde, fogo = true, rotulo, extra, 
                 }}
               />
             </span>
-          ) : renomear ? (
+          ) : toque && marcar ? (
+            <button type="button" className="txt" tabIndex={-1} aria-hidden="true" onClick={marcar}>
+              {texto}
+            </button>
+          ) : renomear && !toque ? (
             <button type="button" ref={textoRef} className="txt" title="Clique para mudar o texto da arte" aria-label={`Mudar o texto da arte ${n}: ${nome}`} onClick={() => setEditando(a.nome)}>
               {texto}
             </button>
@@ -120,10 +127,24 @@ export function ArteDaProducao({ arte: a, n, desde, fogo = true, rotulo, extra, 
           <IconeDaIa n={2} />
         </button>
       )}
-      {apagar && !chip && (
-        <button type="button" className="tirar-arte" aria-label={`Apagar ${nome}`} title="Apagar a arte" onClick={apagar}>
-          <Icone nome="lixo" tam={15} traco={1.7} />
+      {toque && editando !== null ? (
+        apagar && (
+          // a lixeira dentro da edição: o toque no campo não a solta (o blur guardaria antes)
+          <button type="button" className="tirar-arte" aria-label={`Apagar ${nome}`} title="Apagar a arte" onPointerDown={(e) => e.preventDefault()} onClick={() => (setEditando(null), apagar())}>
+            <Icone nome="lixo" tam={15} traco={1.7} />
+          </button>
+        )
+      ) : toque && renomear ? (
+        <button type="button" ref={textoRef} className="tirar-arte lapis-da-arte" aria-label={`Mudar o texto da arte ${n}: ${nome}`} title="Mudar o texto da arte" onClick={() => setEditando(a.nome)}>
+          <Icone nome="lapis" tam={15} />
         </button>
+      ) : (
+        apagar &&
+        !chip && (
+          <button type="button" className="tirar-arte" aria-label={`Apagar ${nome}`} title="Apagar a arte" onClick={apagar}>
+            <Icone nome="lixo" tam={15} traco={1.7} />
+          </button>
+        )
       )}
     </li>
   );
@@ -169,7 +190,8 @@ function TitulosDasArtes({ apagar, primeira }: { apagar: boolean; primeira: stri
       <div className="pa-titulos-linha">
         <span className="pa-titulo pa-titulo-arte">{primeira}</span>
         <span className="pa-titulo pa-titulo-cx" title="complexidade">
-          <span className="pa-titulo-texto">complexidade</span>
+          {/* #501: "CPX" (a complexidade inteira no title) */}
+          <span className="pa-titulo-texto">cpx</span>
           <span className="pa-titulo-icone">
             <Fogo n={2} escala={0.6} />
           </span>

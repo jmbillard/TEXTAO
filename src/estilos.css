@@ -1900,6 +1900,8 @@ input.key.editando { border-color: var(--ultra); color: var(--tinta); background
   opacity: 0; transition: opacity var(--rapido) var(--suave), color var(--rapido) var(--suave), background var(--rapido) var(--suave); }
 .artes.so-lista li:hover .tirar-arte, .tirar-arte:focus-visible { opacity: 1; }
 .tirar-arte:hover { color: var(--perigo); background: none; }
+/* #501: o lápis da arte (no toque, no lugar da lixeira) não fica vermelho */
+.tirar-arte.lapis-da-arte:hover { color: var(--tinta); }
 .artes.so-lista li.ativa { background: var(--neutro); }
 .artes.so-lista li.ativa .arte-linha { background: none; }
 /* o meu cursor divertido no meu mouse; botões, links e texto editável continuam com os cursores de sempre */
