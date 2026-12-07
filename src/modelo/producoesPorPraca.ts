@@ -119,9 +119,15 @@ export const BOTOES_DO_CARD: Record<ColunaDoBloco, readonly ColunaDoBloco[]> = {
 export const ARRASTA_PARA: Record<ColunaDoBloco, readonly ColunaDoBloco[]> = { entrada: ['produzindo', 'entregue'], produzindo: ['entregue', 'entrada'], entregue: ['entrada'] };
 
 const SO_O_DIA = /^\d{4}-\d{2}-\d{2}$/;
+/* #507: um formatador só (o `toLocaleDateString` com o fuso monta um a cada chamada, e o dia de cada card é lido várias
+   vezes por desenho da tela: a ordem, as divisórias por dia) */
+const DIA_EM_SAO_PAULO = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' });
 /** O dia do prazo (AAAA-MM-DD), em São Paulo quando o prazo é um instante. */
-export const diaDoPrazo = (prazo: string) =>
-  SO_O_DIA.test(prazo) ? prazo : new Date(prazo).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+export function diaDoPrazo(prazo: string) {
+  if (SO_O_DIA.test(prazo)) return prazo;
+  const d = new Date(prazo);
+  return Number.isNaN(d.getTime()) ? 'Invalid Date' : DIA_EM_SAO_PAULO.format(d);
+}
 
 /** A ordem dos cards: o dia do prazo (sem prazo, depois dos com prazo); no mesmo dia, a ALTA primeiro; depois a hora e
     a claquete. Os sem prazo seguem o dia da exibição (sem ela, no fim), só para a ordem: a exibição não é prazo. */

@@ -3071,7 +3071,22 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const lidas = q.versoesParaALista.all(id).map((v) => ({ ...v, texto: textoDasVersoes.marca(id, v, () => q.versao.get(id, v.n)) }));
     // #417: a cópia do Enviar de um escrito: a "criação" dela é o texto escrito no PROMeiro (a frase diz "criou o texto")
     const doEscrito = !!q.escritoDe.get(id)?.escrito_de;
-    return semAsIguais(lidas).filter((v) => lidas.length <= 200 || v !== lidas[0]).reverse().map((v) => ({ n: v.n, criadoEm: v.criado_em, por: { nome: v.por_nome, email: v.por_email }, motivo: v.motivo, ...(doEscrito ? { doEscrito: true } : {}) }));
+    return semAsIguais(lidas).filter((v) => lidas.length <= 200 || v !== lidas[0]).reverse().map((v) => versaoNaLista(v, doEscrito));
+  }
+  const versaoNaLista = (v, doEscrito) => ({ n: v.n, criadoEm: v.criado_em, por: { nome: v.por_nome, email: v.por_email }, motivo: v.motivo, ...(doEscrito ? { doEscrito: true } : {}) });
+  /** #512: só a primeira de `versoesDaLista` (a mais nova que a linha do tempo lista), para o texto do card: a mesma regra
+      (#401), mas o texto só é tirado das versões do fim até achar a que fica (em geral, a última e a de antes dela), e
+      não das 201. null sem nenhuma. */
+  function versaoMaisNovaDaLista(id) {
+    const lidas = q.versoesParaALista.all(id);
+    const marca = (v) => textoDasVersoes.marca(id, v, () => q.versao.get(id, v.n));
+    // a 201ª, a mais antiga, só serve de comparação (como na lista)
+    for (let i = lidas.length - 1; i >= (lidas.length > 200 ? 1 : 0); i--) {
+      const v = lidas[i];
+      if (i > 0 && v.motivo.trim() === 'edição' && marca(v) === marca(lidas[i - 1])) continue;
+      return versaoNaLista(v, !!q.escritoDe.get(id)?.escrito_de);
+    }
+    return null;
   }
   /** #506: o texto de cada versão guardada, tirado uma vez só (a versão não muda): a marca dele, para comparar. */
   const textoDasVersoes = memoDoTextoDasVersoes({ calcular: textoGuardado });
@@ -6994,9 +7009,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     }
     if (caminho === '/api/producoes/texto') {
       // #408 (a C do #409): o texto do roteiro no card aberto, só para ler: o documento de agora (o da sala, quando ela
-      // está aberta e preenchida), as versões guardadas (a mesma regra da linha do tempo da revisão) e as artes mudadas
-      // do card, sem tirar a marca de ninguém (o riscado do texto). Com `versao`, o texto daquela versão. Para quem lê o
-      // roteiro; a Produção sem roteiro ligado responde { roteiro: null }
+      // está aberta e preenchida) e a versão guardada mais nova (#512: só ela, a da linha curta do card, pela mesma regra
+      // da linha do tempo da revisão; a lista inteira fica em /api/roteiros/:id/versoes). Para quem lê o roteiro; a
+      // Produção sem roteiro ligado responde { roteiro: null }
       if (req.method !== 'GET') return json(res, 405, { erro: 'Método não permitido.' });
       const busca = new URL(req.url, 'http://x').searchParams;
       const id = (busca.get('producao') ?? '').trim().slice(0, 100);
@@ -7007,16 +7022,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const a = roteiro ? acesso(roteiro, eu) : null;
       if (!a?.linha) return json(res, 200, { roteiro: null });
       if (!a.ler) return json(res, 403, { erro: 'Você não tem acesso a este roteiro.' });
-      const veVersoes = veAsVersoes(a);
-      const n = busca.get('versao');
-      if (n) {
-        const v = veVersoes && /^\d{1,6}$/.test(n) ? q.versao.get(roteiro, Number(n)) : null;
-        return v ? json(res, 200, { n: v.n, criadoEm: v.criado_em, meta: JSON.parse(v.meta), doc: JSON.parse(v.doc) }) : json(res, 404, { erro: 'Versão não encontrada.' });
-      }
       const sala = salas.get(roteiro);
       const naSala = sala && salaPreenchida(sala.doc) ? { meta: { ...JSON.parse(a.linha.meta), ...sala.doc.getMap('meta').toJSON() }, doc: docDaSala(sala.doc) } : null;
-      const versoes = veVersoes ? versoesDaLista(roteiro) : [];
-      return json(res, 200, { roteiro, meta: naSala?.meta ?? JSON.parse(a.linha.meta), doc: naSala?.doc ?? JSON.parse(a.linha.doc), versoes });
+      const versao = veAsVersoes(a) ? versaoMaisNovaDaLista(roteiro) : null;
+      return json(res, 200, { roteiro, meta: naSala?.meta ?? JSON.parse(a.linha.meta), doc: naSala?.doc ?? JSON.parse(a.linha.doc), versao });
     }
     if (caminho === '/api/producoes/campanha') {
       // as campanhas pelo card aberto (#178), para o administrador, a coordenação, o designer e o redator: ligar { producao,

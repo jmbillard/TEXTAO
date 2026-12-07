@@ -48,7 +48,7 @@ export function PeDoTexto({ pe, revisao, recolhida = false }: { pe?: ReactNode; 
  */
 export function BarraDoTextoRecolhido({ texto, tempo, locutor, selo, pe, revisao }: { texto: TextoDoCard; tempo?: ReactNode; locutor?: string; selo?: string; pe?: ReactNode; revisao?: string }) {
   const barra = useRef<HTMLDivElement>(null);
-  const v = texto.versoes?.[0];
+  const v = texto.versao;
   const dia = v && !Number.isNaN(Date.parse(v.criadoEm)) ? diaEscrito(diaEHoraDoPrazo(v.criadoEm).dia, hojeEmSaoPaulo()) : '';
   const chave = `${v?.n}|${dia}|${locutor}|${selo}|${!!tempo}`;
   useLayoutEffect(() => {
@@ -105,7 +105,7 @@ export function BarraDoTextoRecolhido({ texto, tempo, locutor, selo, pe, revisao
  * @param colunas #459: o roteiro numa coluna só vem repartido em Vídeo e Áudio, como os de duas colunas
  */
 export function TextoDoRoteiroNoCard({ texto, titulo = true, pe, revisao, encolher, duracao, colunas = false }: { producao: string; texto: TextoDoCard; titulo?: boolean; pe?: ReactNode; revisao?: string; encolher?: () => void; duracao?: ReactNode; colunas?: boolean }) {
-  const v = texto.versoes?.[0] ?? null;
+  const v = texto.versao ?? null;
   const s = v && sobreAVersao(v);
   return (
     <section className="cu-texto-caixa" aria-label="Texto do roteiro">

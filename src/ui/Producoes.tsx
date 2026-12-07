@@ -34,7 +34,7 @@ import { adiantarAProducao, adiantarNoCard, jaLida } from './adiantarProducao';
 import { EtiquetaDeNovo, EtiquetaMudou } from './ConversaDoCard';
 import { useApagadas, useRelerQuandoMudar } from './apagarDoCard';
 import { PedidoAvulso, type PedidoDescartado, type PedidoSalvo } from './PedidoAvulso';
-import { rolarQuandoCouber, useFichaParaAVolta, type Volta } from './volta';
+import { guardarRolagens, refazerRolagens, rolarQuandoCouber, useFichaParaAVolta, type Rolagens, type Volta } from './volta';
 import { GrifoDaPrioridade } from './GrifoDaPrioridade';
 import type { ItemDoMenu } from './MenuDeContexto';
 import { Bolinha, PosterDoFilme } from './pecasDoCard';
@@ -251,6 +251,23 @@ export function lidaParaAbrir(id: string): ProducaoLida | null {
   void adiantarAProducao(id).catch(() => undefined);
   return jaLida(id);
 }
+
+/** #507: as Produções que estavam na tela, lembradas na aba (as da arte e as da edição): a tela que monta de novo (a
+    volta da revisão, ou outra tela e depois as Produções) começa com elas, sem o "Lendo as produções…", e a leitura
+    nova vale por cima, em segundo plano. Junto, as praças abertas e a rolagem de dentro da tela (as praças para o lado
+    e a coluna de cada uma), que a volta refaz. */
+interface TelaLembrada {
+  tela: TelaDeProducoes;
+  pauta: PautaDaEdicao | null;
+  abertas: readonly string[] | null;
+  /** quantas praças abertas cabem na largura (a medida da chegada) */
+  cabem: number | null;
+  rolagens: Rolagens;
+}
+const telasLembradas = new Map<boolean, TelaLembrada>();
+
+/** A mesma tela (a leitura nova sem nada mudado não redesenha as Produções). */
+const mesmaTela = (a: TelaDeProducoes | null, b: TelaDeProducoes) => !!a && JSON.stringify(a) === JSON.stringify(b);
 
 /** A frase da caixinha: o que a mudança fez. */
 function fraseDaMudanca(c: CardDaProducao, etapa: ColunaDoBloco) {
@@ -1018,7 +1035,11 @@ export function useEtapaDoCard({ designer, aplicar, reler }: { designer: string 
 }
 
 export function Producoes({ topo, edicao = false, volta = null }: Props) {
-  const [lidoDoServidor, setLido] = useState<TelaDeProducoes | null>(null);
+  // #507: a tela que já estava lida nesta aba (a tela começa com ela); na volta da revisão, também como estava (as praças
+  // abertas, a medida delas e a rolagem, sem a cascada da chegada)
+  const [lembrada] = useState(() => telasLembradas.get(edicao) ?? null);
+  const comoEstava = volta && lembrada;
+  const [lidoDoServidor, setLido] = useState<TelaDeProducoes | null>(lembrada?.tela ?? null);
   // #297: o card apagado no card aberto sai na hora (dos blocos e das contagens), antes da releitura
   const apagadas = useApagadas();
   const lido = useMemo(() => lidoDoServidor && semOsApagados(lidoDoServidor, apagadas), [lidoDoServidor, apagadas]);
@@ -1034,10 +1055,10 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   // os blocos recolhidos (#113), lembrados por pessoa; as praças abertas (#412: todas no computador; no celular, até 3), da aberta há mais tempo
   // para a mais nova, que valem depois do primeiro clique; e a Produção aberta (o card como estava ao abrir)
   const [recolhidosLembrados] = useState(blocosRecolhidos);
-  const [abertas, setAbertas] = useState<readonly string[] | null>(null);
+  const [abertas, setAbertas] = useState<readonly string[] | null>(comoEstava ? comoEstava.abertas : null);
   const [aberta, setAberta] = useState<{ card: CardDaProducao; origem: HTMLElement | null; inicial: ProducaoLida | null } | null>(null);
   // as Produções da edição (#236): a pauta lida e a claquete aberta (o card aberto da Pauta, que lê a Produção dela)
-  const [pauta, setPauta] = useState<PautaDaEdicao | null>(null);
+  const [pauta, setPauta] = useState<PautaDaEdicao | null>(lembrada?.pauta ?? null);
   const [naPauta, setNaPauta] = useState<ClaqueteNaTela | null>(null);
   const pautaAgora = useRef(pauta);
   pautaAgora.current = pauta;
@@ -1054,11 +1075,20 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   // a volta da tela do roteiro (#252, a regra do #228): o card aberto fica anunciado para a saída e, na volta, a
   // rolagem de antes e o card de novo (o da Produção, lido pelo id; na edição, a claquete na pauta lida)
   useFichaParaAVolta(aberta?.card.id ?? naPauta?.linha.id);
+  // #507: a rolagem de dentro da tela (as praças, as colunas), guardada enquanto a pessoa rola; a volta refaz a de antes
+  const rolagens = useRef<Rolagens>(comoEstava ? { ...comoEstava.rolagens } : {});
   const voltou = useRef(!volta?.ficha);
   useEffect(() => {
     if (voltou.current || !volta?.ficha || !lido || (edicao && !pauta)) return;
     voltou.current = true;
     const id = volta.ficha;
+    // #507: o card da tela lembrada abre logo depois de a tela aparecer, sem esperar a leitura da Produção
+    const daTela = lembrada && !edicao ? todosOsCards(lido).find((c) => c.id === id) : null;
+    if (daTela) {
+      // depois de a tela aparecer (o clique do voltar desenha tudo de uma vez, sem pintar no meio): o quadro primeiro
+      requestAnimationFrame(() => setTimeout(() => setAberta((a) => a ?? { card: daTela, origem: document.querySelector<HTMLElement>(`.prod-card[data-producao="${CSS.escape(id)}"]`), inicial: lidaParaAbrir(id) })));
+      return;
+    }
     rolarQuandoCouber(volta.rolagem, () => {
       const origem = document.querySelector<HTMLElement>(`.prod-card[data-producao="${CSS.escape(id)}"]`);
       if (edicao) {
@@ -1072,7 +1102,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
         () => {},
       );
     });
-  }, [volta, edicao, pauta, lido]);
+  }, [volta, edicao, pauta, lido, lembrada]);
   /* o aviso da conversa no topo (#246) leva ao card com a conversa aberta: a tela abre o card pedido (lido pelo id; o
      painel esmaece, sem o card de origem) assim que monta, e também quando o pedido chega com ela já aberta */
   useEffect(() => {
@@ -1187,7 +1217,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   const buscando = !!naBusca.termo;
   const area = useRef<HTMLDivElement>(null);
   // a primeira carga (#159): as colunas chegam em cascata curta; depois, cada bloco que abre só com a dele
-  const [chegando, setChegando] = useState(true);
+  const [chegando, setChegando] = useState(!comoEstava);
   useEffect(() => {
     if (!lido || !chegando) return;
     const t = setTimeout(() => setChegando(false), CHEGADA_MS);
@@ -1207,7 +1237,9 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
           if (!vivo) return;
           const porCima = mudancasNaHora.current.porCima(vez);
           if (!porCima) return;
-          setLido(porCima.reduce((t, c) => comOCard(t, c), d));
+          // #507: só o que mudou: a leitura igual à tela não redesenha nada
+          const nova = porCima.reduce((t, c) => comOCard(t, c), d);
+          setLido((t) => (mesmaTela(t, nova) ? t : nova));
           setErro('');
           setHoje(hojeEmSaoPaulo());
         },
@@ -1215,7 +1247,8 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
         (e) => vivo && primeira && setErro(e instanceof Error ? e.message : 'Não deu para ler as produções.'),
       );
     };
-    void ler(true);
+    // #507: com a tela lembrada à vista, a primeira leitura também é em segundo plano (o erro não apaga a tela)
+    void ler(!lembrada);
     reler.current = () => void ler(false);
     // como a agenda: a cada minuto com a aba à vista, e de novo quando a aba volta à vista ou ganha o foco
     const deNovo = () => {
@@ -1384,10 +1417,12 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   const blocos = porPraca ? blocosDasPracas : blocosDosGrupos(grupos);
   const caixaDosGrupos = useRef<HTMLDivElement>(null);
   const pagina = useRef<HTMLElement>(null);
+  // #507: a rolagem de dentro da tela, guardada para a volta
+  useEffect(() => (pagina.current ? guardarRolagens(pagina.current, rolagens.current) : undefined), []);
   /* #210: a tela abre com o que couber expandido. A medida é uma só, na chegada (antes de pintar): quantas praças abertas
      cabem na largura da área, com as outras fechadas ao lado (as larguras vêm do CSS: --bloco-min, --bloco-recolhido e o
      vão). No celular, uma embaixo da outra, o máximo. */
-  const [cabem, setCabem] = useState<number | null>(null);
+  const [cabem, setCabem] = useState<number | null>(comoEstava ? comoEstava.cabem : null);
   useLayoutEffect(() => {
     const el = area.current;
     if (cabem !== null || !el || !blocosDasPracas.length || buscando) return;
@@ -1398,6 +1433,18 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   });
   // até a medida, nenhuma praça: elas chegam já com o que cabe, sem abrir e fechar (nem deslizar a largura) na chegada
   const aVista = porPraca && cabem === null ? [] : blocos;
+  // #507: a tela lembrada (com a medida de antes, `cabem`) e, na volta, a rolagem de antes (a da página e a de dentro),
+  // refeita antes de a tela aparecer, com as praças já desenhadas
+  useEffect(() => {
+    if (lidoDoServidor) telasLembradas.set(edicao, { tela: lidoDoServidor, pauta, abertas, cabem, rolagens: rolagens.current });
+  }, [edicao, lidoDoServidor, pauta, abertas, cabem]);
+  const rolou = useRef(!comoEstava);
+  useLayoutEffect(() => {
+    if (rolou.current || !lido || (edicao && !pauta) || (porPraca && cabem === null)) return;
+    rolou.current = true;
+    window.scrollTo(0, volta?.rolagem ?? 0);
+    if (pagina.current) refazerRolagens(pagina.current, rolagens.current);
+  });
   // #419: os Filmes e os VTs (#282) abrem junto com as praças; só no corte (o máximo do celular, o lugar que sobra para
   // as recolhidas) ficam por último. #284: o que a pessoa abriu (com a ordem dela guardada) vale como as outras praças,
   // na ordem dela
