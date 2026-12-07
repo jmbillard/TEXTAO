@@ -65,3 +65,14 @@
   .cu-texto-rolar { overflow: visible; padding: 0 0 6px; }
   .cu-texto-revisao { min-height: 44px; display: inline-flex; align-items: center; }
 }
+
+/* #459 e #501: o Roteiro do card da designer sempre numa coluna (o vídeo e o áudio, um embaixo do outro); o do editor,
+   em duas colunas (Vídeo e Áudio) no computador, no tablet e no deitado, e numa coluna só no celular em pé */
+.cu[data-funcao='designer'] .cu-texto-rolar .texto .linha { grid-template-columns: minmax(0, 1fr); }
+.cu[data-funcao='designer'] .cu-texto-rolar .texto .celula:first-child { padding-right: 0; }
+.cu[data-funcao='designer'] .cu-texto-rolar .texto .celula:last-child { padding-left: 0; border-left: 0; }
+@media (max-width: 600px) {
+  .cu-texto-rolar .texto .linha { grid-template-columns: minmax(0, 1fr); }
+  .cu-texto-rolar .texto .celula:first-child { padding-right: 0; }
+  .cu-texto-rolar .texto .celula:last-child { padding-left: 0; border-left: 0; }
+}
