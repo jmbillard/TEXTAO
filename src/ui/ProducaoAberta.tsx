@@ -1420,7 +1420,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
               </TituloDoCard>
               <div className="cu-cab-atracao">
               <span className="cu-pessoa-lugar">
-                <button type="button" className={`cu-valor pa-valor${semAtracao ? ' vazio' : ''}${trocou === 'atracao' ? ' trocou' : ''}`} aria-label="Atração" aria-expanded={menu === 'atracao'} disabled={!podeNoCard || !lida} onClick={abrirMenu('atracao')}>
+                <button type="button" className={`cu-valor pa-valor${semAtracao ? ' vazio' : ''}${trocou === 'atracao' ? ' trocou' : ''}`} aria-label="Atração" title={card.atracao || undefined} aria-expanded={menu === 'atracao'} disabled={!podeNoCard || !lida} onClick={abrirMenu('atracao')}>
                   <span>{card.atracao || (podeNoCard ? 'ligar uma atração' : 'sem atração')}</span>
                   {podeNoCard && <Icone nome="baixo" tam={12} traco={2} />}
                 </button>

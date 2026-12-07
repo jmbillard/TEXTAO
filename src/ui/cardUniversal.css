@@ -50,7 +50,7 @@
 .cu-com-poster-texto { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px 12px; min-width: 0; }
 .cu-titulo-linha { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-height: 34px; }
 .cu-titulo-h { margin: 0; display: contents; }
-.cu-titulo, .cu-titulo-lendo { margin: 0 0 0 -6px; padding: 2px 6px; border: 0; border-radius: 8px; background: none; text-align: left; font: 600 22px/1.25 var(--mono); letter-spacing: -0.01em; color: var(--tinta); overflow-wrap: anywhere; }
+.cu-titulo, .cu-titulo-lendo { margin: 0 0 0 -6px; padding: 2px 6px; border: 0; border-radius: 8px; background: none; text-align: left; font: 600 22px/1.25 var(--mono); letter-spacing: -0.01em; color: var(--tinta); overflow-wrap: break-word; }
 .cu-titulo-lendo { grid-column: 1 / -1; color: var(--tinta3); }
 /* #254: o título só quebra quando não cabe. A largura é a que ele pede numa linha (max-content), até a da linha: sem
    ela, um motor que mede o botão pelo mínimo (o WebKit, com o overflow-wrap) quebrava "POR VOCE / 30/11" com espaço
@@ -67,6 +67,8 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cu-titulo .sufixo-versoes { color: var(--tinta3); font-weight: 500; }
 .cu-titulo-campo { flex: 1; min-width: 0; height: 36px; margin-left: -6px; padding: 0 6px; border: 1px solid var(--tinta3); border-radius: 8px; background: var(--cartao); color: var(--tinta); font: 600 22px/1.25 var(--mono); outline: none; }
 .cu-versao { padding: 1px 7px; border-radius: 6px; background: var(--neutro); font: 600 12px var(--mono); color: var(--tinta2); }
+/* #459: dentro do título, o selo é texto (inline, não inline-block): sem espaço antes, nunca vai sozinho para a linha de baixo */
+.cu-titulo > .cu-versao { display: inline; margin-left: 10px; padding: 2px 7px; vertical-align: 3px; font: 600 12px/1 var(--mono); letter-spacing: 0; }
 .cu-original { grid-column: 1 / -1; margin: 0; font-size: 12px; color: var(--tinta3); }
 .cu-original .botao-texto { font-size: 12px; }
 /* #260: o "·" vem antes de cada item, numa largura fixa; a linha começa 16px para a esquerda e esses 16px ficam cortados:
@@ -590,6 +592,9 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cu-cab-id > .cu-some { margin-top: 2px; }
 .cu-cab-atracao { position: relative; display: flex; min-width: 0; }
 .cu-cab-atracao .cu-pessoa-lugar { min-width: 0; max-width: 100%; }
+/* #459: a atração numa linha só, cortada com "…" (o nome inteiro na Dica) */
+.cu-cab-atracao .cu-valor { max-width: 100%; }
+.cu-cab-atracao .cu-valor > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* nada vaza: o nome longo quebra dentro do campo */
 .cu-area > .cu-cabeca .cu-valor { height: auto; min-height: 30px; max-width: calc(100% + 8px); text-align: left; }
 /* o Filme numa linha só: o rótulo e o campo lado a lado; o nome quebra como texto */

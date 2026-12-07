@@ -138,6 +138,13 @@ export function TituloDoCard({ alvo, claquete, apelido, podeMudar, versaoDoRotei
     }
   };
   const podeEditar = podeMudar && !!claquete.trim();
+  /* #459: o selo da versão do roteiro (só da V2 em diante) colado no fim do título, depois do "(PAH)": um span de texto
+     sem espaço antes, para a linha nunca quebrar entre os dois (o título quebra só entre as palavras) */
+  const selo = versaoDoRoteiro ? (
+    <span className="cu-versao pa-versao" title="A versão do roteiro (a V1 não aparece)">
+      {versaoDoRoteiro}
+    </span>
+  ) : null;
   return (
     <>
       <div className={`cu-titulo-linha${compacto ? ' compacto' : ''}`}>
@@ -174,9 +181,13 @@ export function TituloDoCard({ alvo, claquete, apelido, podeMudar, versaoDoRotei
             {podeEditar ? (
               <button type="button" className="cu-titulo" title={mudar ? `Clique para mudar o ${(rotulo ?? 'título').toLowerCase()}` : apelido ? `Claquete: ${claquete} · clique para mudar o apelido` : 'Clique para dar um apelido'} aria-describedby={`${id}-dica`} onClick={() => setEditando(apelido || claquete)}>
                 {children}
+                {selo}
               </button>
             ) : (
-              <span className="cu-titulo">{children}</span>
+              <span className="cu-titulo">
+                {children}
+                {selo}
+              </span>
             )}
           </h2>
         )}
@@ -185,11 +196,8 @@ export function TituloDoCard({ alvo, claquete, apelido, podeMudar, versaoDoRotei
             {mudar ? `Editar o ${(rotulo ?? 'título').toLowerCase()}` : apelido ? 'Editar o apelido' : 'Dar um apelido'}
           </span>
         )}
-        {versaoDoRoteiro && (
-          <span className="cu-versao pa-versao" title="A versão do roteiro (a V1 não aparece)">
-            {versaoDoRoteiro}
-          </span>
-        )}
+        {/* no campo de editar, o selo fica ao lado */}
+        {editando !== null && selo}
       </div>
       {apelido && editando === null && !compacto && (
         <p className="cu-original">
