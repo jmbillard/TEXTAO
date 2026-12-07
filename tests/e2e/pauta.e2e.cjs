@@ -1841,7 +1841,9 @@ async function oCardNaPauta(navegador, url, db) {
         assert.equal((await card.locator('.cda-base .cdc-texto').getAttribute('aria-label')).replace(/\s+/g, ''), `EDITRJ\\VARIEDADES\\SHOWDATARDE\\SHOWDATARDE${diaMes(hoje).replace('/', '-')}`, `${nome}: as bases`);
         assert.equal((await card.locator('.cda-saida .cdc-texto').getAttribute('aria-label')).replace(/\s+/g, ''), '\\\\arte-ficticia\\PROMO\\OUTPUT\\SHOWDATARDE');
         assert.equal(await card.locator('.cda-sistema').count(), 0, `${nome}: sem a troca Windows / Mac`);
-        assert.equal(await card.locator('.cu-secao[data-secao="artes"] .cx').count() > 0, funcao === 'designer', `${nome}: o fogo só para a arte`);
+        // #459: as colunas CPX e IA nos dois cards; no do editor, o fogo só para ler
+        assert.ok((await card.locator('.cu-secao[data-secao="artes"] .cx').count()) > 0, `${nome}: o fogo nos dois cards`);
+        assert.equal(await card.locator('.cu-secao[data-secao="artes"] .cx').first().isDisabled(), funcao === 'editor', `${nome}: o fogo só sobe na arte`);
         assert.equal((await itensDoMenuDoCard(card)).filter((i) => /Trello/.test(i.nome)).length, funcao === 'designer' ? 1 : 0, `${nome}: o Trello só para a arte (no menu "…")`);
         assert.equal(await card.getByRole('button', { name: 'Atribuir um designer' }).count(), funcao === 'designer' ? 1 : 0, `${nome}: o "+" dos designers`);
         assert.equal(await card.locator(':is(.cu-ficha, .cu-cab-atracao) .pa-valor').isDisabled(), funcao === 'editor', `${nome}: a atração só para ler`);

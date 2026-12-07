@@ -173,9 +173,16 @@ async function noComputador(nav, s, tema, visao, email) {
     assert.deepEqual(await design.locator('.cu-resumo-pe .cu-nome').allInnerTexts(), ['Dora', 'Lia'], `${nome}: os designers no fim da linha`);
     assert.equal(await design.locator('.cu-rotulo .cu-contas').count(), 0, `${nome}: a conta só no resumo`);
     await capturar(p, `design-recolhido-${nome}`);
-    if (estavaAberta) {
+    // #459 e #501: as colunas CPX e IA na lista das artes, nos dois cards (no do editor, o fogo só para ler)
+    await design.locator('#cu-rotulo-artes').click();
+    await painel.locator('.cu-secao[data-secao="artes"]:not(.fechada) .pa-titulos').waitFor();
+    assert.deepEqual((await design.locator('.pa-titulos .pa-titulo').allInnerTexts()).map((t) => t.trim().toLowerCase()), ['arte', 'cpx', 'ia'], `${nome}: os títulos das colunas das artes`);
+    assert.equal(await design.locator('.pa-arte .cx').count(), ARTES.length, `${nome}: o fogo em cada arte`);
+    assert.equal(await design.locator('.pa-arte .pa-ia').count(), ARTES.length, `${nome}: a IA em cada arte`);
+    assert.equal(await design.locator('.pa-arte .cx').first().isDisabled(), visao === 'editor', `${nome}: o fogo só sobe na designer`);
+    if (!estavaAberta) {
       await design.locator('#cu-rotulo-artes').click();
-      await painel.locator('.cu-secao[data-secao="artes"]:not(.fechada)').waitFor();
+      await painel.locator('.cu-secao.fechada[data-secao="artes"]').waitFor();
     }
   }
 

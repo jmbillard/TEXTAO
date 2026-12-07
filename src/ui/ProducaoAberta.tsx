@@ -893,10 +893,11 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
             Artes {contaDasArtes}
           </h4>
         )}
+        {/* #459 e #501: as colunas CPX e IA nos dois cards (no do editor, só para ler: o fogo não sobe) */}
         {!comAsArtes ? (
-          <ArtesLendo lista={card.artes.lista} fogo={daArte} apagar={podeNoCard && daArte} />
+          <ArtesLendo lista={card.artes.lista} fogo apagar={podeNoCard && daArte} />
         ) : artes.length || artesDoCard.apagada ? (
-          <ListaDasArtes n={artes.length} fogo={daArte} apagar={podeNoCard && daArte}>
+          <ListaDasArtes n={artes.length} fogo apagar={podeNoCard && daArte}>
             <Vagas itens={artes} chave={(a) => a.nome}>
               {(a) => {
                 const n = artes.findIndex((x) => x.nome === a.nome) + 1;
@@ -905,7 +906,6 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
                     arte={a}
                     n={n}
                     desde={desde.get(a.nome)}
-                    fogo={daArte}
                     marcar={podeMexer ? () => marcar(a) : undefined}
                     renomear={podeMexer ? (novo) => renomear(a.nome, novo) : undefined}
                     subirFogo={podeNoCard && daArte && card.etapa !== 'entregue' ? () => subirFogo(a) : undefined}
