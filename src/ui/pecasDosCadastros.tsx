@@ -156,7 +156,14 @@ export function MenuLigar({ atracoes, ligar, nova, cadastrar, fechar, dentro = f
   const CADASTRAR = lista.length;
   useEffect(() => {
     if (dentro) return; // dentro de um balão, quem fecha com o clique fora é o balão
-    const fora = (e: MouseEvent) => !caixa.current?.contains(e.target as Node) && fechar();
+    const fora = (e: MouseEvent) => {
+      if (caixa.current?.contains(e.target as Node)) return;
+      /* #459: no `SeletorFlutuante`, o toque no botão que o abriu (o do lado dele, com o `aria-expanded`) não conta como
+         fora: o clique nesse botão é que fecha. Senão, o mousedown fechava e o clique abria de novo */
+      const gatilho = e.target instanceof Element ? e.target.closest('[aria-expanded]') : null;
+      if (gatilho && caixa.current?.closest('.seletor-atracao')?.parentElement?.contains(gatilho)) return;
+      fechar();
+    };
     document.addEventListener('mousedown', fora);
     return () => document.removeEventListener('mousedown', fora);
   }, [fechar, dentro]);
