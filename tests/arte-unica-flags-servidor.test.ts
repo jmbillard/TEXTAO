@@ -302,11 +302,17 @@ describe('as flags da arte única (#364)', () => {
     expect(a.artesDoCard.every((x) => !x.mudou)).toBe(true);
   });
   it('6. o fogo acompanha o nome novo na lista e no Trello; o roteiro guarda o fogo pelo nome de origem (#487)', async () => {
-    const { aberta, avisar, trello, chefe, ROT, producao, db } = await preparado({ noTrello: 'PRIMEIRA', noTeable: 'PRIMEIRA', primeira: 'PRIMEIRA', aviso: true });
+    const { aberta, avisar, trello, chefe, como, ROT, producao, db } = await preparado({ noTrello: 'PRIMEIRA', noTeable: 'PRIMEIRA', primeira: 'PRIMEIRA', aviso: true });
     await aberta();
     expect((await chefe('/api/producoes/fogo', { method: 'POST', body: JSON.stringify({ producao, arte: 'PRIMEIRA', nivel: 3 }) })).status).toBe(200);
     const complexidade = () => JSON.parse(String(db.prepare('SELECT meta FROM roteiros WHERE id = ?').get(ROT).meta)).complexidade;
     expect(complexidade()).toEqual({ PRIMEIRA: 3 });
+    // #515: o editor vê o fogo, mas não muda: o servidor recusa, e o fogo fica
+    darPapel(db, EDU, 'editor', 'Edu Editor');
+    const doEditor = await como(EDU)('/api/producoes/fogo', { method: 'POST', body: JSON.stringify({ producao, arte: 'PRIMEIRA', nivel: 1 }) });
+    expect(doEditor.status).toBe(403);
+    expect(complexidade()).toEqual({ PRIMEIRA: 3 });
+    expect(((await aberta()) as AbertaComMarca).artesDoCard.find((x) => x.nome === 'PRIMEIRA')?.fogo).toBe(3);
     // da lista: o roteiro não muda; o card acha o fogo pelo nome de origem
     expect((await chefe('/api/producoes/renomear-arte', { method: 'POST', body: JSON.stringify({ producao, arte: 'PRIMEIRA', nome: 'SEGUNDA' }) })).status).toBe(200);
     expect(complexidade()).toEqual({ PRIMEIRA: 3 });

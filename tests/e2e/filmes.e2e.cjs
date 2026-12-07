@@ -6,14 +6,15 @@
 // pôsteres (parados, #304; o hover da agenda, a semana por data com as setas e o "voltar para hoje", #182, a busca na lupa,
 // por sessão, a escolha lembrada depois de recarregar), o filme sem
 // pôster e o de pôster quebrado (a capa com o título, nunca a imagem quebrada), o card aberto no centro que cresce do
-// pôster (as exibições, a Produção ligada, o "Copiar caminho") e o movimento reduzido. No celular, a página não rola
+// pôster (as exibições, a Produção ligada, o copiar do caminho) e o movimento reduzido. No celular, a página não rola
 // para o lado e os alvos têm 44px. O pôster na agenda (#264, #304): parado, sem moldura, com o raio do tema, os cards
 // do mesmo tamanho (o título em até duas linhas, o nome inteiro no title) e a etiqueta "inédito", sem a parede, a fita,
 // o rasgo, a tarja e a Bebas Neue; por sessão, a data na linha embaixo do título; o título "Agenda". A ficha do título
 // longo: o título uma vez só, com o ano, quebrando dentro da caixa.
 // Editar o filme pela ficha (#216): o título ali mesmo, o Editar com o ano, o título original, o pôster colado e o
 // arrastado (o "Pode soltar" da ficha, sem o da prévia), a troca do filme da exibição pela busca no cadastro, o
-// desfazer de cada um e o histórico, no computador e no celular; as escritas vão ao Teable falso.
+// desfazer de cada um e o histórico, no computador e no celular; as escritas vão ao Teable falso. Os caminhos do filme
+// (#518): o automático segue o título, o Projeto e a Saída à mão na ficha, e apagar volta ao automático.
 // Com CAPTURAS=<pasta>, guarda as telas nos temas claro e escuro, e um vídeo curto.
 //
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:filmes-agenda
@@ -497,7 +498,7 @@ async function noComputador(navegador, s, video) {
   await p.locator('.filmes-dias').waitFor();
   await p.waitForTimeout(300);
 
-  // o clique abre o card no centro, que cresce do pôster: as exibições, a Produção ligada e o "Copiar caminho"
+  // o clique abre o card no centro, que cresce do pôster: as exibições, a Produção ligada e o copiar do caminho
   const farol = p.locator('.filmes-dias .poster-filme', { hasText: 'Viagem ao Farol' }).first();
   const doPoster = await farol.locator('.poster-filme-capa').boundingBox();
   await farol.locator('.poster-filme-capa').click();
@@ -520,8 +521,8 @@ async function noComputador(navegador, s, video) {
   assert.equal(await linhas.count(), 2);
   assert.match(await linhas.nth(0).textContent(), /hoje.*Sessão da Tarde.*Produzindo.*Rita Campos.*Trello/);
   assert.match(await linhas.nth(1).textContent(), /01:40.*Corujão.*Sem card/);
-  await painel.getByRole('button', { name: 'Copiar caminho' }).first().click();
-  await painel.getByText('Copiado').waitFor();
+  await painel.getByRole('button', { name: /Copiar o caminho do projeto/ }).click();
+  await painel.locator('.copiar-caminho-icone.copiado').waitFor();
   assert.match(await p.evaluate(() => navigator.clipboard.readText()), /FILMES[\\/]VIAGEM AO FAROL \(2021\)$/);
   await semImagemQuebrada(p, 'o card aberto');
   await capturar(p, 'filmes-04-card-aberto');
@@ -920,6 +921,131 @@ async function aEdicaoDoFilme(navegador, s) {
   console.log('ok   editar o filme pela ficha (#216)');
 }
 
+/** #518: os caminhos do filme na ficha. O automático segue a regra pelo título (mudar o título muda o caminho na hora);
+    o Projeto e a Saída à mão, cada um por si, não mudam com o título; apagar (o vazio, ou o "voltar ao automático")
+    volta ao automático, com o desfazer. No computador e no celular, nos temas claro e escuro. */
+async function osCaminhosDoFilme(navegador, s) {
+  const REGRA = { projeto: 'R:\\FILMES\\_{letra}_\\{atracao} ({ano_producao})', saida: 'S:\\SAIDA\\_{letra}_\\{atracao} ({ano_producao})' };
+  const ctx = await navegador.newContext({ viewport: { width: 1440, height: 900 }, extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA } });
+  const regra = await ctx.request.put(`${s.url}api/filmes/regra-dos-caminhos`, { data: REGRA });
+  assert.equal(regra.status(), 200, 'a regra dos caminhos dos filmes');
+  const p = await ctx.newPage();
+  const erros = [];
+  p.on('pageerror', (e) => erros.push(String(e)));
+  await p.goto(`${s.url}#/filmes`);
+  const gelo = p.locator('.filmes-dias .poster-filme', { hasText: 'Corrida no Gelo' }).first();
+  await gelo.waitFor({ timeout: 15000 });
+  await gelo.locator('.poster-filme-capa').click();
+  const painel = p.locator('.card-aberto');
+  await painel.locator('.ficha-filme').waitFor();
+  await p.waitForTimeout(600);
+  const caminho = (qual) => painel.locator(`.caminhos-do-filme [data-caminho="${qual}"]`);
+  const texto = (qual) => caminho(qual).locator('.cdc-texto').getAttribute('aria-label');
+  const espera = async (qual, esperado, onde) => {
+    for (let i = 0; i < 50 && (await texto(qual).catch(() => null)) !== esperado; i++) await p.waitForTimeout(100);
+    assert.equal(await texto(qual), esperado, onde);
+  };
+  const lapis = (qual) => caminho(qual).getByRole('button', { name: `Editar o caminho: ${qual === 'projeto' ? 'Projeto' : 'Saída'} (neste filme)` });
+  const voltar = painel.getByRole('button', { name: 'voltar ao automático' });
+
+  // o filme gravado pelo cadastro antes da regra: os dois à mão (a pasta dele já existe); sem selo, só o "voltar"
+  await espera('projeto', 'P:\\FILMES\\CORRIDA NO GELO (2019)', 'o Projeto à mão (o do cadastro)');
+  await caminho('projeto').scrollIntoViewIfNeeded();
+  await lapis('projeto').click();
+  await voltar.waitFor();
+  assert.equal(await painel.locator('.caminhos-do-filme .etiqueta, .caminhos-do-filme .selo').count(), 0, 'sem selo de "à mão"');
+  await capturar(p, 'filmes-30-caminho-a-mao');
+  // o "voltar ao automático": a regra pelo título e pelo ano; o desfazer põe o à mão de volta
+  await voltar.click();
+  let c = await caixinhaCom(p, 'Projeto de volta ao automático');
+  await espera('projeto', 'R:\\FILMES\\_C_\\CORRIDA NO GELO (2019)', 'o Projeto automático');
+  await p.waitForTimeout(400);
+  await capturar(p, 'filmes-31-depois-de-apagar');
+  await c.getByRole('button', { name: 'Desfazer' }).click();
+  await espera('projeto', 'P:\\FILMES\\CORRIDA NO GELO (2019)', 'o desfazer põe o à mão de volta');
+  await p.locator('.desfazer').waitFor({ state: 'detached' });
+  // apagar o campo (o vazio) também volta ao automático; no automático, o lápis não oferece o "voltar"
+  await lapis('projeto').click();
+  const campo = caminho('projeto').getByRole('combobox');
+  await campo.fill('');
+  await campo.press('Enter');
+  await caixinhaCom(p, 'Projeto de volta ao automático');
+  await espera('projeto', 'R:\\FILMES\\_C_\\CORRIDA NO GELO (2019)', 'o campo vazio volta ao automático');
+  await lapis('projeto').click();
+  await caminho('projeto').getByRole('combobox').waitFor();
+  assert.equal(await voltar.count(), 0, 'o automático não tem o "voltar ao automático"');
+  await caminho('projeto').getByRole('combobox').press('Escape');
+
+  // o título muda: o Projeto automático acompanha na hora; a Saída à mão fica
+  await painel.locator('button.cu-titulo').click();
+  const titulo = painel.getByRole('textbox', { name: 'Título do filme' });
+  await titulo.fill('Corrida na Neve');
+  await titulo.press('Enter');
+  await caixinhaCom(p, 'Título mudado para');
+  await espera('projeto', 'R:\\FILMES\\_C_\\CORRIDA NA NEVE (2019)', 'o automático segue o título');
+  assert.equal(await texto('saida'), 'O:\\OUTPUT\\CORRIDA NO GELO (2019)', 'a Saída à mão não muda com o título');
+  await caminho('projeto').scrollIntoViewIfNeeded();
+  await p.waitForTimeout(400);
+  await capturar(p, 'filmes-32-automatico-segue-o-titulo');
+
+  // a Saída à mão, por si: o texto digitado vale; apagar volta à regra, já com o título novo
+  await lapis('saida').click();
+  const saida = caminho('saida').getByRole('combobox');
+  await saida.fill('S:\\OUTRA\\PASTA DE TESTE');
+  await saida.press('Enter');
+  await caixinhaCom(p, 'Saída posta à mão');
+  await espera('saida', 'S:\\OUTRA\\PASTA DE TESTE', 'a Saída à mão');
+  assert.equal(await texto('projeto'), 'R:\\FILMES\\_C_\\CORRIDA NA NEVE (2019)', 'o Projeto continua automático');
+  await lapis('saida').click();
+  await caminho('saida').getByRole('combobox').fill('');
+  await caminho('saida').getByRole('combobox').press('Enter');
+  await espera('saida', 'S:\\SAIDA\\_C_\\CORRIDA NA NEVE (2019)', 'a Saída apagada volta à regra, pelo título novo');
+
+  // o título de volta (para a próxima vez): o automático acompanha de novo
+  await painel.locator('button.cu-titulo').click();
+  await titulo.fill('Corrida no Gelo');
+  await titulo.press('Enter');
+  await espera('projeto', 'R:\\FILMES\\_C_\\CORRIDA NO GELO (2019)', 'o título de volta, o caminho de volta');
+  await painel.locator('.ficha-filme-historico', { hasText: 'mudou a saída: S:\\OUTRA\\PASTA DE TESTE → automático' }).waitFor();
+  assert.deepEqual(await checksVerdes(p), [], 'os caminhos do filme: nenhum check verde');
+  assert.deepEqual(erros, [], 'sem erros na página (os caminhos do filme)');
+  await ctx.close();
+
+  // no celular: os caminhos cabem (truncados no início, sem rolar para o lado), o automático e o à mão
+  const cel = await navegador.newContext({ ...devices['iPhone 13'], extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA } });
+  const q = await cel.newPage();
+  q.on('pageerror', (e) => erros.push(String(e)));
+  await q.goto(`${s.url}#/filmes`);
+  const noCel = q.locator('.filmes-dias .poster-filme', { hasText: 'Corrida no Gelo' }).first();
+  await noCel.waitFor({ timeout: 15000 });
+  await noCel.locator('.poster-filme-capa').tap();
+  const fichaCel = q.locator('.card-aberto .ficha-filme');
+  await fichaCel.waitFor();
+  await q.waitForTimeout(600);
+  const noCelular = (qual) => q.locator(`.card-aberto .caminhos-do-filme [data-caminho="${qual}"]`);
+  await noCelular('projeto').scrollIntoViewIfNeeded();
+  await semRolagemDeLado(q, 'celular, os caminhos do filme');
+  await capturar(q, 'filmes-33-celular-automatico');
+  await noCelular('saida').getByRole('button', { name: 'Editar o caminho: Saída (neste filme)' }).tap();
+  await noCelular('saida').getByRole('combobox').fill('S:\\OUTRA\\PASTA DE TESTE NO CELULAR COM UM NOME BEM COMPRIDO');
+  await noCelular('saida').getByRole('combobox').press('Enter');
+  await caixinhaCom(q, 'Saída posta à mão');
+  await semRolagemDeLado(q, 'celular, o caminho à mão longo');
+  await noCelular('saida').getByRole('button', { name: 'Editar o caminho: Saída (neste filme)' }).tap();
+  await q.getByRole('button', { name: 'voltar ao automático' }).waitFor();
+  await q.waitForTimeout(300);
+  await alvosDe44(q, 'celular, os caminhos do filme', '.caminhos-do-filme button');
+  await semRolagemDeLado(q, 'celular, o caminho à mão em edição');
+  await capturar(q, 'filmes-34-celular-a-mao');
+  await q.getByRole('button', { name: 'voltar ao automático' }).tap();
+  await caixinhaCom(q, 'Saída de volta ao automático');
+  await q.waitForTimeout(400);
+  await capturar(q, 'filmes-35-celular-depois-de-apagar');
+  assert.deepEqual(erros, [], 'sem erros na página (os caminhos do filme no celular)');
+  await cel.close();
+  console.log('ok   os caminhos do filme seguem o título, com o à mão na ficha (#518)');
+}
+
 (async () => {
   if (CAPTURAS) mkdirSync(CAPTURAS, { recursive: true });
   const pasta = mkdtempSync(join(tmpdir(), 'promeiro-e2e-agenda-de-filmes-'));
@@ -944,12 +1070,15 @@ async function aEdicaoDoFilme(navegador, s) {
     if (process.env.SO === 'editar') return void (await aEdicaoDoFilme(navegador, s));
     // SO=soltar roda só o mesmo destaque de soltar na Fila e nos Filmes (#419)
     if (process.env.SO === 'soltar') return void (await oMesmoAvisoDeSoltar(navegador, s));
+    // SO=caminhos roda só os caminhos do filme na ficha (#518)
+    if (process.env.SO === 'caminhos') return void (await osCaminhosDoFilme(navegador, s));
     await noComputador(navegador, s);
     await oMesmoAvisoDeSoltar(navegador, s);
     await oGestoDeLado(navegador, s);
     await noCelular(navegador, s);
     if (CAPTURAS) await gravarVideo(navegador, s);
     await aEdicaoDoFilme(navegador, s);
+    await osCaminhosDoFilme(navegador, s);
     console.log('ok: a aba Filmes (#169), no computador e no celular');
   } finally {
     await navegador.close();

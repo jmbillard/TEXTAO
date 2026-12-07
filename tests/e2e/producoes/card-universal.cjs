@@ -596,8 +596,10 @@ async function oCardUniversal(navegador, url, db, api, trelloFalso, chamadasAoTr
           assert.doesNotMatch(await painel.locator('.cda-projeto').innerText(), /\.aep/i, `${nome}: o projeto sem o .aep`);
         }
         assert.doesNotMatch(await painel.locator('.cda-base .cdc-texto').getAttribute('aria-label'), /\(A\)/, `${nome}: as bases sem o código das versões`);
-        // o fogo é de quem é da arte
-        assert.equal(await painel.locator('.cu-secao[data-secao="artes"] .cx').count() > 0, funcao === 'designer', `${nome}: o fogo só para a arte`);
+        // o fogo (#501, #515): ver é indiferente; mudar, só quem é da arte (o do editor, quando aparece, fica desabilitado)
+        const fogos = await painel.locator('.cu-secao[data-secao="artes"] .cx').evaluateAll((l) => l.map((b) => !b.disabled));
+        if (funcao === 'designer') assert.ok(fogos.length > 0 && fogos.every(Boolean), `${nome}: a arte muda o fogo`);
+        else assert.ok(!fogos.some(Boolean), `${nome}: o editor não muda o fogo`);
         // #408: o "abrir a revisão" no pé do texto (no celular, dentro da seção do texto, recolhida de início); sem o Roteiro.
         // #417: no celular, com a seção recolhida, o mesmo pé também está na linha dela (dois no DOM): basta um
         await painel.locator('.cu-texto-pe .cu-texto-revisao').first().waitFor({ state: 'attached' });

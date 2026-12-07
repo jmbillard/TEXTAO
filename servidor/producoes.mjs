@@ -2403,6 +2403,15 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
       const id = cardId ? q.daUltimaDoCard.get(String(cardId))?.id : null;
       return id ? ligarORoteiro(id, String(cardId)) : false;
     },
+    /** #515: a resposta "é v2": a Produção do card passa para o Roteiro novo, como no "herdar" da Fila (passarORoteiro).
+        @returns o Roteiro que ela tinha (null quando não tinha nenhum, ou já era este) */
+    passarORoteiroDoCard(cardId, roteiroId) {
+      const id = cardId ? q.daUltimaDoCard.get(String(cardId))?.id : null;
+      const de = id ? (q.doId.get(id)?.roteiro_id ?? null) : null;
+      if (!de || !roteiroId || de === String(roteiroId)) return null;
+      q.passarORoteiro.run(String(roteiroId), new Date().toISOString(), de);
+      return de;
+    },
     /** Marca (ou, com null, desmarca) o card fora do Trello (#297). @returns true quando mudou */
     marcarForaDoTrello(id, como) {
       const l = typeof id === 'string' && id ? q.doId.get(id) : null;

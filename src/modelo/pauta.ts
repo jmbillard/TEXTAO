@@ -633,7 +633,9 @@ const chaveSemVersao = (l: Pick<LinhaDaPauta, 'semVersao'>) => chaveDaClaquete(l
  * As claquetes da pauta com as Produções delas, pela chave da claquete, com a tolerância da busca do editor pela
  * pauta, nesta ordem: a chave exata; a chave sem a versão no fim; a chave sem a praça (dos dois lados: a pauta escreve
  * "Rede", a produção tem uma linha por praça). Vale a primeira tentativa que acha. Só as Produções que entraram perto
- * do dia da linha, e uma por praça (a que entrou por último). A tarefa e o aviso ficam como estão.
+ * do dia da linha, e uma por praça (a que entrou por último). O aviso fica como está; a tarefa também, a não ser que
+ * seja o nome de uma claquete que veio de um roteiro (#515: casa com uma Produção ligada a um Roteiro): essa é claquete,
+ * com ou sem data no nome.
  * @param semPraca a chave sem a praça escrita no fim (as praças da configuração)
  */
 export function cruzarComAProducao(linhas: readonly LinhaDaPauta[], producoes: readonly ProducaoNaPauta[], semPraca: (chave: string) => string): LinhaDaPauta[] {
@@ -657,7 +659,16 @@ export function cruzarComAProducao(linhas: readonly LinhaDaPauta[], producoes: r
     return [...porPraca.values()].sort((a, b) => a.praca.localeCompare(b.praca));
   };
   return linhas.map((l) => {
-    if (l.tipo !== 'claquete') return l;
+    if (l.tipo !== 'claquete' && l.tipo !== 'tarefa') return l;
+    // #515: a "tarefa" que é o nome de uma claquete que veio de um roteiro (com ou sem data no nome) é claquete
+    if (l.tipo === 'tarefa') {
+      const comoClaquete = { ...l, tipo: 'claquete' as const, ...lerVersoes(l.texto, l.dia) };
+      const cruzada = cruzar(comoClaquete);
+      return cruzada.producoes.some((p) => p.roteiro) ? cruzada : l;
+    }
+    return cruzar(l);
+  });
+  function cruzar<L extends LinhaDaPauta>(l: L): L & { chave: string; producoes: ProducaoNaPauta[] } {
     const exata = chaveDaClaquete(l.texto);
     const curta = chaveSemVersao(l);
     const tentativas: [Map<string, ProducaoNaPauta[]>, string][] = [
@@ -671,7 +682,7 @@ export function cruzarComAProducao(linhas: readonly LinhaDaPauta[], producoes: r
       if (achadas.length) break;
     }
     return { ...l, chave: semPraca(curta), producoes: achadas };
-  });
+  }
 }
 
 /* ---------- só as claquetes que casam com uma Produção (#199, ADR 0008) ---------- */

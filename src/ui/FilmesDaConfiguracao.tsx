@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { gravarRegraDosCaminhosDosFilmes, lerEspelhoDosFilmes, lerRegraDosCaminhosDosFilmes, ligarEspelhoDosFilmes, type EspelhoDosFilmes } from '../dados/armazenamento';
 import { CAMPOS_DO_ESPELHO, textoDoProblemaDoEspelho, type CampoDoEspelho } from '../modelo/espelhoDosFilmes';
 import { CampoDoCadastro } from './AgendaDeFilmes';
-import { pastasDoFilme, type RegraDosCaminhosDosFilmes } from '../modelo/caminhosDoFilme';
+import { caminhosAutomaticos, type RegraDosCaminhosDosFilmes } from '../modelo/caminhosDoFilme';
 import { CampoDaPasta } from './AtracoesDaConfiguracao';
 import { BotaoDeCopiar } from './CaminhosDaArte';
 import { PosteresDaPrevia } from './PosteresDaPrevia';
@@ -303,10 +303,10 @@ const OS_CAMINHOS: { id: keyof RegraDosCaminhosDosFilmes; nome: string; de: stri
 ];
 
 /**
- * Os caminhos dos filmes (#312): a regra do Projeto e da Saída de cada filme, com os tokens do caminho (#244), como o tipo
- * de projeto FILME do Padeiro. Cada filme guarda as pastas na tabela dos filmes do PROMeiro: os que já existiam ficaram
- * com as da ficha; o filme novo (e o que estava sem pasta) sai por esta regra. Os mesmos blocos da pasta na ficha da
- * atração: o exemplo resolvido, o copiar e o campo de caminho (grava ao sair do campo ou no Enter).
+ * Os caminhos dos filmes (#312, #518): a regra do Projeto e da Saída de cada filme, com os tokens do caminho (#244), como
+ * o tipo de projeto FILME do Padeiro. Vale para todos os filmes, pelo título e pelo ano de agora, menos o caminho posto à
+ * mão na ficha do filme. Os mesmos blocos da pasta na ficha da atração: o exemplo resolvido, o copiar e o campo de
+ * caminho (grava ao sair do campo ou no Enter).
  */
 function SecaoDosCaminhos({ podeMudar }: { podeMudar: boolean }) {
   const [regra, setRegra] = useState<RegraDosCaminhosDosFilmes | null>(null);
@@ -325,16 +325,16 @@ function SecaoDosCaminhos({ podeMudar }: { podeMudar: boolean }) {
       setFalha(e instanceof Error ? e.message : String(e));
     }
   };
-  const exemplo = regra ? pastasDoFilme(FILME_DE_EXEMPLO, regra, { preferirRegra: true }) : null;
+  const exemplo = regra ? caminhosAutomaticos(FILME_DE_EXEMPLO, regra) : null;
   const escritas = regra ? OS_CAMINHOS.filter((c) => regra[c.id]).length : 0;
   return (
     <section className="cfg-secao" aria-labelledby="cfg-caminhos-dos-filmes" data-secao="caminhos-dos-filmes">
       <TopoDaSecao
         id="cfg-caminhos-dos-filmes"
         titulo="Caminhos dos filmes"
-        ajuda="O Projeto e a Saída de cada filme, com os tokens, como o tipo FILME do Padeiro. Cada filme guarda as duas pastas na tabela dos filmes: os que já existiam ficaram com as da ficha; o filme novo sai por esta regra. O card do filme e o card da sessão ligada ao filme mostram essas pastas."
+        ajuda="O Projeto e a Saída de todos os filmes, com os tokens, como o tipo FILME do Padeiro: seguem o título e o ano de cada filme, e mudar o título muda o caminho. Só o caminho posto à mão na ficha do filme não segue a regra; apagá-lo volta a ela. O card do filme, o card da sessão ligada ao filme e o Padeiro usam esses caminhos. O PROMeiro não cria nem renomeia pastas no servidor."
         cor={falha ? 'falta' : escritas === 2 ? 'ok' : 'tem'}
-        resumo={!regra ? 'lendo' : escritas === 2 ? 'a regra do Projeto e da Saída' : escritas ? 'falta uma das pastas' : 'sem regra: os filmes novos ficam com as da ficha'}
+        resumo={!regra ? 'lendo' : escritas === 2 ? 'vale para todos os filmes sem caminho à mão' : escritas ? 'falta uma das pastas' : 'sem regra: só valem os caminhos à mão'}
         verTudo={null}
         alternarVerTudo={() => {}}
       />

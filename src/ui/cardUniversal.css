@@ -655,9 +655,9 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cu-area .cu-napauta dd { flex-wrap: wrap; row-gap: 0; white-space: normal; overflow-wrap: anywhere; }
 /* recolhida, a seção mostra o resumo na linha do rótulo; quebra como texto se não couber (o texto do roteiro fica como
    está, com o pé embaixo) */
-.cu-area .cu-secao.fechada:not([data-secao='texto']) { grid-template-columns: max-content minmax(0, 1fr); column-gap: 14px; align-items: baseline; }
+.cu-area .cu-secao.fechada:not([data-secao='texto']) { grid-template-columns: max-content minmax(0, 1fr); column-gap: 14px; align-items: start; }
 .cu-area .cu-secao.fechada:not([data-secao='texto']) > .cu-rotulo { justify-content: flex-start; gap: 10px; }
-.cu-area .cu-secao.fechada:not([data-secao='texto']) .cu-resumo { padding: 0; }
+.cu-area .cu-secao.fechada:not([data-secao='texto']) .cu-resumo { padding: 5px 0; line-height: 18px; }
 .cu-mais-n { margin-left: 4px; font-weight: 600; color: var(--tinta2); }
 
 /* ---------- a linha do tempo aberta (#465): sobe do pé por cima do corpo, a `CaixaQueSobe` (caixaQueSobe.css) ---------- */

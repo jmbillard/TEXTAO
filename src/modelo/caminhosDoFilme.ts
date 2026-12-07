@@ -1,11 +1,11 @@
-/* Os caminhos do filme (#312): o Projeto e a Saída de cada filme, os mesmos da ficha, gravados na tabela dos filmes do
-   PROMeiro. Saem de dois lugares:
-   - o **cadastro** (as pastas do filme no Teable, projeto_win e output_win, com a pasta "TÍTULO (ANO)" no último nível e
-     os tokens trocados como o tipo FILME do Padeiro): é o que a ficha mostra hoje;
-   - a **regra dos caminhos dos filmes**, escrita com os tokens dos caminhos (#244), como o tipo de projeto FILME do
-     Padeiro (`…\FILMES\TITULOS\_{letra}_\{atracao} ({ano_producao})`), guardada no PROMeiro.
-   Os filmes que já existiam são gravados uma vez pelo cadastro (a pasta deles já existe); o filme que chega depois sai
-   pela regra, quando há uma, e sem ela pelo cadastro. O gravado não muda com a regra: só o filme sem pasta ganha as dela.
+/* Os caminhos do filme (#312, #518): o Projeto e a Saída de cada filme, os mesmos na ficha, no card e no que o Padeiro lê.
+   - O **automático** é a **regra dos caminhos dos filmes**, escrita com os tokens dos caminhos (#244), como o tipo de
+     projeto FILME do Padeiro (`…\FILMES\TITULOS\_{letra}_\{atracao} ({ano_producao})`), aplicada ao título e ao ano de
+     agora: mudar o título muda o caminho. O PROMeiro não cria nem move pastas no servidor.
+   - O **à mão** (#518) vale sobre o automático, cada caminho por si, e não muda com o título; apagá-lo (o vazio) volta
+     ao automático. O igual ao automático é o automático.
+   - O **cadastro** (as pastas do filme no Teable, projeto_win e output_win, com a pasta "TÍTULO (ANO)" no último nível)
+     só entra na primeira gravação de cada filme: o que ele dá diferente da regra fica como à mão (a pasta já existe).
    Regra pura, sem rede; só sintaxe que o Node apaga (o servidor usa). */
 
 import { preencherTokens, temTokens } from './tokensDoCaminho.ts';
@@ -25,7 +25,7 @@ export interface FilmeDoCadastro {
   output_win?: unknown;
 }
 
-/** De onde vieram as pastas gravadas do filme. */
+/** De onde vieram as pastas do filme na primeira gravação. */
 export type OrigemDasPastas = 'cadastro' | 'regra' | 'sem regra';
 
 export interface PastasDoFilme {
@@ -70,7 +70,7 @@ function caminhoDaRegra(regra: string, f: FilmeDoCadastro, agora: Date): string 
 }
 
 /**
- * As pastas de um filme para gravar: pelo cadastro (as da ficha) ou pela regra. Com `preferirRegra` (o filme que chegou
+ * As pastas de um filme na primeira gravação: pelo cadastro (as da ficha) ou pela regra. Com `preferirRegra` (o filme que chegou
  * depois do preenchimento), a regra vale primeiro; sem ela, o cadastro. O que faltar num vem do outro.
  */
 export function pastasDoFilme(f: FilmeDoCadastro, regra: RegraDosCaminhosDosFilmes, { preferirRegra = false, agora = new Date() }: { preferirRegra?: boolean; agora?: Date } = {}): PastasDoFilme {
@@ -84,6 +84,32 @@ export function pastasDoFilme(f: FilmeDoCadastro, regra: RegraDosCaminhosDosFilm
   const doPrimeiro = !!(primeiro.projeto || primeiro.saida);
   const origem: OrigemDasPastas = doPrimeiro === preferirRegra ? 'regra' : 'cadastro';
   return { projeto, saida, origem };
+}
+
+/** Os caminhos automáticos do filme (#518): a regra aplicada ao título e ao ano dele; '' no que a regra não dá. */
+export function caminhosAutomaticos(f: FilmeDoCadastro, regra: RegraDosCaminhosDosFilmes, agora = new Date()): { projeto: string; saida: string } {
+  return { projeto: caminhoDaRegra(regra.projeto, f, agora), saida: caminhoDaRegra(regra.saida, f, agora) };
+}
+
+/** O caminho à mão que se guarda (#518): null é o automático (o vazio e o igual ao automático). */
+export function caminhoAMao(valor: unknown, automatico: string): string | null {
+  const t = typeof valor === 'string' ? valor.trim().slice(0, LIMITE).trim() : '';
+  return t && t !== automatico ? t : null;
+}
+
+/** Os caminhos de um filme como valem agora: o à mão, quando há, ou o automático; e qual dos dois é à mão. */
+export interface CaminhosDoFilme {
+  projeto: string;
+  saida: string;
+  projetoAMao: boolean;
+  saidaAMao: boolean;
+}
+
+/** Os caminhos que valem (#518): cada um à mão (com os tokens trocados pelo filme) ou, sem ele, o automático. */
+export function caminhosQueValem(f: FilmeDoCadastro & { projetoAMao?: string | null; saidaAMao?: string | null }, regra: RegraDosCaminhosDosFilmes, agora = new Date()): CaminhosDoFilme {
+  const auto = caminhosAutomaticos(f, regra, agora);
+  const aMao = (v: string | null | undefined) => (v ? preencherTokens(v, contextoDoFilme(f, agora)) : '');
+  return { projeto: aMao(f.projetoAMao) || auto.projeto, saida: aMao(f.saidaAMao) || auto.saida, projetoAMao: !!f.projetoAMao, saidaAMao: !!f.saidaAMao };
 }
 
 /** A regra lida do pedido ou do banco: os dois caminhos limpos (no máximo 400 caracteres); null quando não é uma regra. */
