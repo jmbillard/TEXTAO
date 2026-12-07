@@ -1010,7 +1010,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
       // #408: com o texto do roteiro no card, o "Roteiro · Ver" sai (o redator e o "abrir a revisão" ficam no pé do texto)
       if (texto) return null;
       const verORoteiro = hashDoRoteiro ? (
-        <a className="botao cu-ver-roteiro" href={hashDoRoteiro} title="Ver o roteiro" aria-label="Ver o roteiro">
+        <a className="botao cu-ver-roteiro" href={hashDoRoteiro} aria-label="Ver o roteiro">
           Ver
         </a>
       ) : null;
@@ -1272,7 +1272,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
         {caixaDoTexto}
       </Secao>
     ) : (
-      <Secao id="texto" titulo="Roteiro" icone="folha" dica="Abrir o roteiro ao lado" extra={barraDoTexto} aberta={false} alternar={trocarORoteiro}>
+      <Secao id="texto" titulo="Roteiro" icone="folha" extra={barraDoTexto} aberta={false} alternar={trocarORoteiro}>
         {null}
       </Secao>
     ));

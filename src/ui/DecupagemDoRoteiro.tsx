@@ -53,7 +53,7 @@ export function BlocosDaDecupagem({ editor, versao }: { editor: Editor | null; v
       <ol className="bdd-lista">
         {blocos.map((b, i) => (
           <li key={`${b.onde}-${i}`} className="bdd-item" style={{ '--ordem': Math.min(i, 10) } as React.CSSProperties}>
-            <button type="button" className="bdd-ir" title="Ir à linha no roteiro" onClick={() => irALinha(editor, b.onde)}>
+            <button type="button" className="bdd-ir" onClick={() => irALinha(editor, b.onde)}>
               <b className="bdd-bloco">{b.rotulo}</b>
               {b.observacao && <span className="bdd-obs">{b.observacao}</span>}
             </button>

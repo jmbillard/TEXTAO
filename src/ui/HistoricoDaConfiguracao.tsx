@@ -114,7 +114,7 @@ export function PaginaDoHistorico({ celular, avisar }: Props) {
                             type="button"
                             className="botao"
                             disabled={!e.voltar.pode || voltando !== null}
-                            title={e.voltar.pode ? 'Voltar aos valores de antes desta mudança' : e.voltar.motivo}
+                            title={e.voltar.pode ? undefined : e.voltar.motivo}
                             onClick={() => void voltarA(e)}
                           >
                             <Icone nome={e.voltar.pode ? 'desfazer' : 'cadeado'} tam={14} /> {voltando === e.id ? 'Voltando…' : 'Voltar'}

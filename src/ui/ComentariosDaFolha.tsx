@@ -476,7 +476,7 @@ function BalaoDoFio({ fio, estilo, aberto, novo, pessoas, resolve, abrir, fechar
       {/* a sugestão: aceitar e recusar à vista, também com o balão fechado, para quem escreve */}
       {sugestao && decide && decidir && (
         <div className="sugestao-decidir" onClick={(e) => e.stopPropagation()}>
-          <button type="button" className="botao primario sugestao-aceitar" disabled={semTrecho} title={semTrecho ? 'O trecho saiu do texto' : 'Troca o trecho pelo sugerido'} onClick={() => decidir('aceitar')}>
+          <button type="button" className="botao primario sugestao-aceitar" disabled={semTrecho} title={semTrecho ? 'O trecho saiu do texto' : undefined} onClick={() => decidir('aceitar')}>
             Aceitar
           </button>
           <button type="button" className="botao sugestao-recusar" onClick={() => decidir('recusar')}>

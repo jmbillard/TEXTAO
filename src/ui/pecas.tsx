@@ -84,7 +84,7 @@ export type Salvamento = 'salvo' | 'salvando' | 'erro';
  */
 export function MarcaDeSalvo({ marca, semConexao = false, className = '' }: { marca: Salvamento; semConexao?: boolean; className?: string }) {
   return (
-    <span className={`marca-de-salvo${className ? ` ${className}` : ''}`} data-salvamento={marca} role="status" aria-live="polite" title={marca === 'salvo' ? 'O roteiro está salvo' : semConexao ? 'Sem conexão: o que você escreveu vai quando ela voltar' : undefined}>
+    <span className={`marca-de-salvo${className ? ` ${className}` : ''}`} data-salvamento={marca} role="status" aria-live="polite" title={marca !== 'salvo' && semConexao ? 'Sem conexão: o que você escreveu vai quando ela voltar' : undefined}>
       <BolinhaDeEstado estado={marca === 'salvo' ? 'salvou' : marca === 'erro' ? 'arquivada' : 'salvando'} />
       {marca === 'salvo' ? 'salvo' : semConexao ? 'sem conexão' : marca === 'erro' ? 'não salvou' : 'salvando'}
     </span>
@@ -921,7 +921,7 @@ export function Claquete({ dados, mudar, comAtracao = false, cadastrarAtracao, b
               <span className="aspas">''</span>
             </span>
             {estimadaSeg != null && dados.duracaoAlvoSeg ? (
-              <span className={`estimada ${estimadaSeg > dados.duracaoAlvoSeg * 1.1 ? 'estourou' : ''}`} title="Leitura estimada da locução e das sonoras">
+              <span className={`estimada ${estimadaSeg > dados.duracaoAlvoSeg * 1.1 ? 'estourou' : ''}`}>
                 ≈ {estimadaSeg}'' lidos
               </span>
             ) : null}
@@ -1101,7 +1101,7 @@ export function PalpiteAMao({ sugestao, aceitar, recusar, comMotivo = true, esco
   const fora = escondido ? { tabIndex: -1, 'aria-hidden': true } : {};
   return (
     <span className="palpite" aria-hidden={escondido || undefined}>
-      <button type="button" className="sug" title={`Usar ${sugestao.nome} como redator`} onClick={() => aceitar(sugestao.nome)} {...fora}>
+      <button type="button" className="sug" onClick={() => aceitar(sugestao.nome)} {...fora}>
         {sugestao.nome}?
       </button>
       <button type="button" className="nao" aria-label={`Não é ${sugestao.nome}`} title={`Não é ${sugestao.nome}`} onClick={recusar} {...fora}>

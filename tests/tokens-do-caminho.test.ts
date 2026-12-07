@@ -29,6 +29,28 @@ describe('a letra (a pasta da letra dos filmes)', () => {
     // o artigo sozinho é o nome
     expect(letraDoNome('O')).toBe('O');
   });
+
+  // #518: a fórmula do campo da letra no cadastro dos filmes do Teable (títulos inventados)
+  it('a mesma letra da fórmula do cadastro: acentos, pontuação no começo e os artigos dela', () => {
+    expect(letraDoNome('Á Beira do Teste')).toBe('B');
+    expect(letraDoNome('Ébano Falso')).toBe('E');
+    expect(letraDoNome('Ônibus de Mentira')).toBe('O');
+    // o apóstrofo e os pontos saem antes do artigo: não sobra artigo para tirar
+    expect(letraDoNome("O'Teste")).toBe('O');
+    expect(letraDoNome('A.B.C. do Faz de Conta')).toBe('A');
+    expect(letraDoNome('...E o Teste Seguiu')).toBe('E');
+    // o "!", o "?" e as aspas simples saem; os parênteses, as aspas duplas, o "¿" e o travessão ficam e dão #
+    expect(letraDoNome('!Grito Falso')).toBe('G');
+    expect(letraDoNome('(Quinhentos) Dias Falsos')).toBe('#');
+    expect(letraDoNome('"Aspas" de Teste')).toBe('#');
+    expect(letraDoNome('¿Quem Testou?')).toBe('#');
+    expect(letraDoNome('— Travessão de Teste')).toBe('#');
+    expect(letraDoNome('12 Testes')).toBe('#');
+    // o AN não é artigo na fórmula
+    expect(letraDoNome('An Imaginary Test')).toBe('A');
+    expect(letraDoNome('Umas Férias Falsas')).toBe('F');
+    expect(letraDoNome('Ñandu Falso')).toBe('N');
+  });
 });
 
 describe('os tokens do Padeiro', () => {

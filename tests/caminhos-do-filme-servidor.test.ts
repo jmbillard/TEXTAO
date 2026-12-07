@@ -56,6 +56,8 @@ async function preparado({ sessaoNoCadastro = true } = {}) {
     },
   });
   const buscar = async (endereco: string, init: RequestInit = {}) => {
+    // #518: o que é do Teable (a edição da ficha) vai ao Teable de mentira
+    if (String(endereco).startsWith(TEABLE_FALSO.TEABLE_URL)) return teable(endereco, init);
     const url = new URL(endereco);
     pedidosAoTrello.push(`${init.method ?? 'GET'} ${url.pathname}`);
     const doCard = /^\/1\/cards\/([0-9a-f]{24})$/.exec(url.pathname);
@@ -81,7 +83,7 @@ async function preparado({ sessaoNoCadastro = true } = {}) {
   const base = `http://localhost:${(servidor.address() as { port: number }).port}`;
   const ana = (caminho: string, init: RequestInit = {}) => fetch(base + caminho, { ...init, headers: { 'cf-access-authenticated-user-email': 'ana@empresa.com', 'content-type': 'application/json', ...init.headers } });
   const abrir = async (id: string) => (await (await ana(`/api/producoes/aberta?producao=${id}`)).json()) as Aberta;
-  return { db, app, ana, abrir, sessao, filmes, pedidosAoTrello };
+  return { db, app, ana, abrir, sessao, filmes, pedidosAoTrello, teable };
 }
 
 describe('os caminhos do filme no card (#312)', () => {
@@ -106,17 +108,17 @@ describe('os caminhos do filme no card (#312)', () => {
     expect(aberta.pastas).toEqual({ saida: SAIDA, projeto: PROJETO, doFilme: true });
   });
 
-  it('cada filme da tabela tem as duas pastas gravadas: os que já existem, uma vez, pelo que a ficha mostra', async () => {
+  it('cada filme da tabela tem as duas pastas gravadas: os que já existem, uma vez, pelo que a ficha mostra (#518: sem regra, à mão)', async () => {
     const { db, app } = await preparado();
     await app.pastasDosFilmesProntas;
-    const linhas = db.prepare('SELECT filme, projeto, saida, origem FROM filmes_pastas ORDER BY filme').all();
+    const linhas = db.prepare('SELECT filme, projeto, saida, projeto_a_mao, saida_a_mao FROM filmes_pastas ORDER BY filme').all();
     expect(linhas).toEqual([
-      { filme: 'recOutro01', projeto: '', saida: '', origem: 'sem regra' },
-      { filme: 'recShrek01', projeto: PROJETO, saida: SAIDA, origem: 'cadastro' },
+      { filme: 'recOutro01', projeto: '', saida: '', projeto_a_mao: null, saida_a_mao: null },
+      { filme: 'recShrek01', projeto: PROJETO, saida: SAIDA, projeto_a_mao: PROJETO, saida_a_mao: SAIDA },
     ]);
   });
 
-  it('a regra dos caminhos dos filmes, com os tokens, vale para o filme sem as pastas e para o filme novo; o gravado não muda', async () => {
+  it('a regra dos caminhos dos filmes, com os tokens, vale para o filme sem caminho à mão e para o filme novo; o à mão não muda', async () => {
     const { db, app, ana, abrir, filmes, pedidosAoTrello } = await preparado();
     await app.pastasDosFilmesProntas;
     const regra = { projeto: '\\\\vfx-falso\\FILMES\\TITULOS\\_{letra}_\\{atracao} ({ano_producao})', saida: '\\\\out-falso\\ARTE RJ\\FILMES\\TITULOS\\_{letra}_\\{atracao} ({ano_producao})' };
@@ -127,15 +129,79 @@ describe('os caminhos do filme no card (#312)', () => {
     const r = await ana('/api/filmes/regra-dos-caminhos', { method: 'PUT', body: JSON.stringify(regra) });
     expect(r.status).toBe(200);
     expect((await (await ana('/api/filmes/regra-dos-caminhos')).json()).regra).toEqual(regra);
-    // o filme que estava sem pasta ganha as da regra; o Shrek fica como estava (a pasta já existe)
-    const outro = db.prepare("SELECT projeto, saida, origem FROM filmes_pastas WHERE filme = 'recOutro01'").get();
-    expect(outro).toEqual({ projeto: '\\\\vfx-falso\\FILMES\\TITULOS\\_F_\\O FILME NOVO (2024)', saida: '\\\\out-falso\\ARTE RJ\\FILMES\\TITULOS\\_F_\\O FILME NOVO (2024)', origem: 'regra' });
-    expect(db.prepare("SELECT origem FROM filmes_pastas WHERE filme = 'recShrek01'").get()).toEqual({ origem: 'cadastro' });
+    // o filme sem caminho à mão segue a regra; o Shrek fica com o à mão
+    const outro = db.prepare("SELECT projeto, saida, projeto_a_mao FROM filmes_pastas WHERE filme = 'recOutro01'").get();
+    expect(outro).toEqual({ projeto: '\\\\vfx-falso\\FILMES\\TITULOS\\_F_\\O FILME NOVO (2024)', saida: '\\\\out-falso\\ARTE RJ\\FILMES\\TITULOS\\_F_\\O FILME NOVO (2024)', projeto_a_mao: null });
+    expect(db.prepare("SELECT projeto_a_mao FROM filmes_pastas WHERE filme = 'recShrek01'").get()).toEqual({ projeto_a_mao: PROJETO });
     // o filme que entra no cadastro depois é gravado pela regra quando um card o pede
     filmes.push(registro('recNovo0001', { titulo: 'A VOLTA DO TESTE', ano_de_producao: 2025, projeto_win: '', output_win: '' }));
     db.prepare("UPDATE producoes SET filme_id = 'recNovo0001', filme_titulo = 'A VOLTA DO TESTE (2025)' WHERE id = 'p-shrek'").run();
     expect((await abrir('p-shrek')).pastas).toEqual({ saida: '\\\\out-falso\\ARTE RJ\\FILMES\\TITULOS\\_V_\\A VOLTA DO TESTE (2025)', projeto: '\\\\vfx-falso\\FILMES\\TITULOS\\_V_\\A VOLTA DO TESTE (2025)', doFilme: true });
     // nada foi ao Trello
     expect(pedidosAoTrello.filter((p) => !p.startsWith('GET'))).toEqual([]);
+  });
+});
+
+describe('os caminhos dos filmes seguem o título, com o à mão na ficha (#518)', () => {
+  const REGRA = { projeto: '\\\\vfx-falso\\FILMES\\TITULOS\\_{letra}_\\{atracao} ({ano_producao})', saida: '\\\\out-falso\\ARTE RJ\\FILMES\\TITULOS\\_{letra}_\\{atracao} ({ano_producao})' };
+  const pela = (letra: string, pasta: string) => ({ projeto: `\\\\vfx-falso\\FILMES\\TITULOS\\_${letra}_\\${pasta}`, saida: `\\\\out-falso\\ARTE RJ\\FILMES\\TITULOS\\_${letra}_\\${pasta}` });
+  type Banco = { filmes: { id: string; projeto: { win: string }; output: { win: string }; aMao?: { projeto: boolean; saida: boolean } }[] };
+
+  it('editar o título muda o automático na ficha, no card e no banco; o à mão não muda, e apagá-lo volta ao automático', async () => {
+    const { db, app, ana, abrir, teable, pedidosAoTrello } = await preparado();
+    await app.pastasDosFilmesProntas;
+    darPapel(db as never, 'ana@empresa.com', 'admin');
+    expect((await ana('/api/filmes/regra-dos-caminhos', { method: 'PUT', body: JSON.stringify(REGRA) })).status).toBe(200);
+    db.prepare("UPDATE producoes SET filme_id = 'recOutro01', filme_titulo = 'O FILME NOVO (2024)' WHERE id = 'p-shrek'").run();
+    const doBanco = async () => ((await (await ana('/api/filmes/banco')).json()) as Banco).filmes.find((f) => f.id === 'recOutro01')!;
+
+    // o título mudado pela ficha: o caminho automático acompanha na resposta, no card e no banco
+    const titulo = await ana('/api/filmes/cadastro/recOutro01', { method: 'PATCH', body: JSON.stringify({ titulo: 'A Nova Versão' }) });
+    expect(titulo.status).toBe(200);
+    const novo = pela('N', 'A NOVA VERSAO (2024)');
+    expect((await titulo.json()).pastas).toEqual({ ...novo, projetoAMao: false, saidaAMao: false });
+    expect((await abrir('p-shrek')).pastas).toEqual({ ...novo, doFilme: true });
+    expect(await doBanco()).toMatchObject({ projeto: { win: novo.projeto }, output: { win: novo.saida }, aMao: { projeto: false, saida: false } });
+
+    // o Projeto à mão, só ele; quem não tem a permissão de filmes não muda
+    const AMAO = 'P:\\FALSO\\PASTA FEITA A MAO';
+    darPapel(db as never, 'ana@empresa.com', 'convidado');
+    expect((await ana('/api/filmes/pastas/recOutro01', { method: 'PUT', body: JSON.stringify({ projeto: AMAO }) })).status).toBe(403);
+    darPapel(db as never, 'ana@empresa.com', 'admin');
+    const escritasAntes = teable.estado.pedidos.filter((p: string) => !p.startsWith('GET')).length;
+    const mao = await ana('/api/filmes/pastas/recOutro01', { method: 'PUT', body: JSON.stringify({ projeto: AMAO }) });
+    expect(mao.status).toBe(200);
+    expect(await mao.json()).toEqual({ pastas: { projeto: AMAO, saida: novo.saida, projetoAMao: true, saidaAMao: false }, antes: { projeto: '' } });
+    // nada vai ao Teable (o espelho do #315 está desligado)
+    expect(teable.estado.pedidos.filter((p: string) => !p.startsWith('GET')).length).toBe(escritasAntes);
+
+    // o título muda de novo: o à mão fica, a Saída segue o título
+    await ana('/api/filmes/cadastro/recOutro01', { method: 'PATCH', body: JSON.stringify({ titulo: 'Outro Título' }) });
+    const outro = pela('O', 'OUTRO TITULO (2024)');
+    expect((await abrir('p-shrek')).pastas).toEqual({ projeto: AMAO, saida: outro.saida, doFilme: true });
+    expect(await doBanco()).toMatchObject({ projeto: { win: AMAO }, output: { win: outro.saida }, aMao: { projeto: true, saida: false } });
+
+    // apagar o à mão (o vazio) volta ao automático; o histórico do filme guarda as duas mudanças
+    const apagado = await ana('/api/filmes/pastas/recOutro01', { method: 'PUT', body: JSON.stringify({ projeto: '' }) });
+    expect(await apagado.json()).toEqual({ pastas: { ...outro, projetoAMao: false, saidaAMao: false }, antes: { projeto: AMAO } });
+    expect((await abrir('p-shrek')).pastas).toEqual({ ...outro, doFilme: true });
+    const { historico } = (await (await ana('/api/filmes/cadastro/recOutro01')).json()) as { historico: { campo: string; antes: string; depois: string }[] };
+    expect(historico.filter((m) => m.campo === 'projeto').map((m) => [m.antes, m.depois])).toEqual([
+      ['P:\\FALSO\\PASTA FEITA A MAO', ''],
+      ['', 'P:\\FALSO\\PASTA FEITA A MAO'],
+    ]);
+    // o caminho igual ao automático é o automático
+    const igual = await ana('/api/filmes/pastas/recOutro01', { method: 'PUT', body: JSON.stringify({ saida: outro.saida }) });
+    expect((await igual.json()).pastas.saidaAMao).toBe(false);
+    expect(pedidosAoTrello.filter((p) => !p.startsWith('GET'))).toEqual([]);
+  });
+
+  it('o pedido sem o Projeto nem a Saída é recusado, e o filme fora do cadastro dá 404', async () => {
+    const { db, app, ana } = await preparado();
+    await app.pastasDosFilmesProntas;
+    darPapel(db as never, 'ana@empresa.com', 'admin');
+    expect((await ana('/api/filmes/pastas/recOutro01', { method: 'PUT', body: JSON.stringify({ projeto: 3 }) })).status).toBe(400);
+    expect((await ana('/api/filmes/pastas/recNaoExiste', { method: 'PUT', body: JSON.stringify({ projeto: 'P:\\X' }) })).status).toBe(404);
+    expect((await ana('/api/filmes/pastas/recOutro01')).status).toBe(405);
   });
 });

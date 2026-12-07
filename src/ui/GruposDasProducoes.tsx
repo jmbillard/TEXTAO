@@ -234,7 +234,6 @@ function Grupo({
       <header
         className="prod-grupo-topo recolhe"
         onClick={alternar}
-        title={recolhido ? `Mostrar ${g.nome}` : `Recolher ${g.nome}`}
       >
         <button
           type="button"

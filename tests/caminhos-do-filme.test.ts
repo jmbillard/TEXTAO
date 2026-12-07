@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { caminhoDaFicha, lerRegraDosFilmes, pastasDoFilme } from '../src/modelo/caminhosDoFilme';
+import { caminhoAMao, caminhoDaFicha, caminhosQueValem, lerRegraDosFilmes, pastasDoFilme } from '../src/modelo/caminhosDoFilme';
 import { caminhosDoCard, pastasQueValem } from '../src/modelo/caminhosDoCard';
 
 /* #312: os caminhos do filme (o Projeto e a Saída), pelo cadastro (os da ficha) ou pela regra com os tokens, como o
@@ -63,5 +63,21 @@ describe('o navegador segue as pastas que o servidor manda (#390)', () => {
   it('a Sessão da Tarde ligada ao filme: o servidor manda as dela, sem o "do filme", e o card mostra a saída dela', () => {
     const c = caminhosDoCard({ claquete: 'SESSAO DA TARDE 03/12', pastas: pastasQueValem({ atracao: 'Sessão da Tarde', pastas: daTarde }), raizes: { saida: '', projeto: '' }, sistema: 'win', contexto: { atracao: 'Sessão da Tarde', praca: 'SP' } });
     expect(c.saida.texto).toBe(daTarde.saida);
+  });
+});
+
+describe('o automático e o à mão (#518)', () => {
+  it('o automático segue o título e o ano; o à mão vale sobre ele, cada caminho por si', () => {
+    const auto = caminhosQueValem({ titulo: 'A Falsa Estreia', ano_de_producao: 2025 }, REGRA, AGORA);
+    expect(auto).toEqual({ projeto: '\\\\vfx-falso\\FILMES\\TITULOS\\_F_\\A FALSA ESTREIA (2025)', saida: '\\\\out-falso\\ARTE RJ\\FILMES\\TITULOS\\_F_\\A FALSA ESTREIA (2025)', projetoAMao: false, saidaAMao: false });
+    const mao = caminhosQueValem({ titulo: 'A Falsa Estreia', ano_de_producao: 2025, projetoAMao: 'P:\\A MAO' }, REGRA, AGORA);
+    expect(mao).toEqual({ ...auto, projeto: 'P:\\A MAO', projetoAMao: true });
+  });
+
+  it('o vazio e o igual ao automático são o automático', () => {
+    expect(caminhoAMao('  ', 'P:\\X')).toBeNull();
+    expect(caminhoAMao(' P:\\X ', 'P:\\X')).toBeNull();
+    expect(caminhoAMao('P:\\Y', 'P:\\X')).toBe('P:\\Y');
+    expect(caminhoAMao(3, 'P:\\X')).toBeNull();
   });
 });

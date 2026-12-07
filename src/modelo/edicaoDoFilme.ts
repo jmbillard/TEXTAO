@@ -5,8 +5,8 @@ import { nomeComparavel } from './ligarPeloNome.ts';
 
 /** Os campos do cadastro que a ficha muda. */
 export type CampoDoFilme = 'titulo' | 'ano' | 'tituloOriginal';
-/** O que entra no histórico: os campos, o pôster e o filme da exibição. */
-export type CampoDoHistorico = CampoDoFilme | 'poster' | 'exibicao';
+/** O que entra no histórico: os campos, o pôster, o filme da exibição e os caminhos à mão (#518). */
+export type CampoDoHistorico = CampoDoFilme | 'poster' | 'exibicao' | 'projeto' | 'saida';
 
 /** O filme como a ficha edita: `tituloOriginal` é null quando o cadastro não tem a coluna. */
 export interface FilmeDoCadastro {
@@ -60,13 +60,14 @@ export function anoDoFilme(valor: unknown, hoje = new Date()): { valor: number |
 }
 
 /** O nome que o histórico dá a cada campo. */
-const NOME_DO_CAMPO: Record<CampoDoHistorico, string> = { titulo: 'o título', ano: 'o ano', tituloOriginal: 'o título original', poster: 'o pôster', exibicao: 'o filme da exibição' };
+const NOME_DO_CAMPO: Record<CampoDoHistorico, string> = { titulo: 'o título', ano: 'o ano', tituloOriginal: 'o título original', poster: 'o pôster', exibicao: 'o filme da exibição', projeto: 'o projeto', saida: 'a saída' };
 
 /** A frase de uma mudança: "Ana mudou o ano: 2019 → 2018". O pôster só diz que pôs, trocou ou tirou. */
 export function fraseDaMudanca(m: Pick<MudancaDoFilme, 'campo' | 'antes' | 'depois' | 'porNome' | 'por'>): string {
   const quem = m.porNome || m.por || 'Alguém';
   if (m.campo === 'poster') return `${quem} ${!m.depois ? 'tirou' : m.antes ? 'trocou' : 'pôs'} ${NOME_DO_CAMPO.poster}`;
-  const vazio = (v: string) => v || 'vazio';
+  // #518: o caminho sem o à mão é o automático (o da regra)
+  const vazio = (v: string) => v || (m.campo === 'projeto' || m.campo === 'saida' ? 'automático' : 'vazio');
   return `${quem} mudou ${NOME_DO_CAMPO[m.campo]}: ${vazio(m.antes)} → ${vazio(m.depois)}`;
 }
 

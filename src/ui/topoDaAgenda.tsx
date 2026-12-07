@@ -212,8 +212,8 @@ export function ResumoQueConta({ total, entregues, aEntregar = 0, criterio = 'ex
   );
 }
 
-/** As abas de texto de uma tela (#510: a peça única do "exibição · entrada · entrega" da Agenda, do "por data · por
-    sessão · banco" dos Filmes e do "fila · banco" da Fila): o nome de cada opção em texto, com o rabisco à mão sob a
+/** As abas de texto de uma tela (#510: a peça única do "exibição · entrada · entrega" da Agenda (com o "banco" na da
+    Fila) e do "por data · por sessão · banco" dos Filmes): o nome de cada opção em texto, com o rabisco à mão sob a
     escolhida (como as abas dos Cadastros). As setas do teclado trocam de aba (a da esquerda volta), o Home vai à
     primeira e o End à última. Cada botão leva o `data-<dado>` com a opção. */
 export function AbasDeTexto<T extends string>({ opcoes, nomes, atual, mudar, rotulo, dado }: { opcoes: readonly T[]; nomes: Record<T, string>; atual: T; mudar: (o: T) => void; rotulo: string; dado: string }) {
@@ -241,9 +241,14 @@ export function AbasDeTexto<T extends string>({ opcoes, nomes, atual, mudar, rot
   );
 }
 
-/** As abas do critério da agenda: "exibição · entrada · entrega" (as `AbasDeTexto`). */
-export function AbasDoCriterio({ criterio, mudar }: { criterio: CriterioDaAgenda; mudar: (c: CriterioDaAgenda) => void }) {
-  return <AbasDeTexto opcoes={CRITERIOS} nomes={NOME_DO_CRITERIO} atual={criterio} mudar={mudar} rotulo="Organizar a agenda por" dado="criterio" />;
+const CRITERIOS_E_BANCO = [...CRITERIOS, 'banco'] as const;
+const NOMES_COM_BANCO = { ...NOME_DO_CRITERIO, banco: 'banco' };
+
+/** As abas do critério da agenda: "exibição · entrada · entrega" (as `AbasDeTexto`). Com o `banco` (#510, a Agenda da
+    Fila), o banco de atrações é mais uma aba, como o banco na agenda de filmes; escolher um critério fecha o banco. */
+export function AbasDoCriterio({ criterio, mudar, banco }: { criterio: CriterioDaAgenda; mudar: (c: CriterioDaAgenda) => void; banco?: { aberto: boolean; abrir: () => void } }) {
+  if (!banco) return <AbasDeTexto opcoes={CRITERIOS} nomes={NOME_DO_CRITERIO} atual={criterio} mudar={mudar} rotulo="Organizar a agenda por" dado="criterio" />;
+  return <AbasDeTexto opcoes={CRITERIOS_E_BANCO} nomes={NOMES_COM_BANCO} atual={banco.aberto ? 'banco' : criterio} mudar={(o) => (o === 'banco' ? banco.abrir() : mudar(o))} rotulo="Organizar a agenda por" dado="criterio" />;
 }
 
 /** O maior período que o seletor escreve: a largura dele, fixa, para as setas nunca se mexerem. */

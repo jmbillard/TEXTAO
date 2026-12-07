@@ -176,7 +176,7 @@ export function TituloDoCard({ alvo, claquete, apelido, podeMudar, versaoDoRotei
         ) : (
           <h2 id={id} className="cu-titulo-h">
             {podeEditar ? (
-              <button type="button" className="cu-titulo" title={mudar ? `Clique para mudar o ${(rotulo ?? 'título').toLowerCase()}` : apelido ? `Claquete: ${claquete} · clique para mudar o apelido` : 'Clique para dar um apelido'} aria-describedby={`${id}-dica`} onClick={() => setEditando(apelido || claquete)}>
+              <button type="button" className="cu-titulo" title={!mudar && apelido ? `Claquete: ${claquete}` : undefined} aria-describedby={`${id}-dica`} onClick={() => setEditando(apelido || claquete)}>
                 {children}
                 {selo}
               </button>

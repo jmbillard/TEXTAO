@@ -1,6 +1,6 @@
 import { oQuePodeNoMontar, type OQuePodeNoMontar } from '../modelo/permissoesDoMontar';
 import type { CaminhosDaArte } from '../modelo/caminhosDaArte';
-import type { RegraDosCaminhosDosFilmes } from '../modelo/caminhosDoFilme';
+import type { CaminhosDoFilme, RegraDosCaminhosDosFilmes } from '../modelo/caminhosDoFilme';
 import type { CampoDoEspelho, LigacaoDoEspelho } from '../modelo/espelhoDosFilmes';
 import type { Comentario } from '../modelo/comentarios';
 import type { Diarias } from '../modelo/diarias';
@@ -1264,12 +1264,6 @@ export const gruposRecolhidosDoBanco = (banco: BancoEmGrade): string[] => grupos
     (a lista dos outros bancos fica como estava). Devolve se ficou guardada. */
 export const lembrarGruposRecolhidosDoBanco = (banco: BancoEmGrade, grupos: readonly string[]): Promise<boolean> => guardarPreferencia(CHAVE_DOS_GRUPOS_RECOLHIDOS, comOsRecolhidos(preferencias(), banco, grupos));
 
-/** A forma de ver a Fila (#510): a fila dos roteiros (sem escolha) ou o banco de atrações. */
-export const formaDaFilaLembrada = (): FormaDaFila => formaDaFila(preferencias());
-
-/** A pessoa trocou a forma de ver a Fila: vale na hora e o servidor guarda, por pessoa, para qualquer aparelho. */
-export const lembrarFormaDaFila = (forma: FormaDaFila): Promise<boolean> => guardarPreferencia(CHAVE_DA_FORMA_DA_FILA, forma);
-
 /** A agenda de filmes (#169): os filmes com exibição perto de hoje, com todas as exibições, o pôster e a Produção. */
 export const lerAgendaDeFilmes = () => pedir<AgendaDeFilmes>('/api/filmes/agenda');
 /** O banco de filmes (#420): o cadastro inteiro, no mesmo formato da agenda (o filme sem exibição perto de hoje vem sem
@@ -1284,7 +1278,10 @@ const doFilme = (id: string) => `/api/filmes/cadastro/${encodeURIComponent(id)}`
 export const lerFichaDoFilme = (id: string) => pedir<{ filme: FilmeDoCadastro; historico: MudancaDoFilme[] }>(doFilme(id));
 export const lerCadastroDosFilmes = () => pedir<FilmeNaBusca[]>('/api/filmes/cadastro');
 export const mudarOFilmeDoCadastro = (id: string, campos: Partial<Record<CampoDoFilme, string | number | null>>) =>
-  pedir<{ filme: FilmeDoCadastro; antes: Partial<Record<CampoDoFilme, string | number | null>> }>(doFilme(id), { method: 'PATCH', body: JSON.stringify(campos) });
+  pedir<{ filme: FilmeDoCadastro; antes: Partial<Record<CampoDoFilme, string | number | null>>; pastas?: CaminhosDoFilme }>(doFilme(id), { method: 'PATCH', body: JSON.stringify(campos) });
+/** O caminho à mão do filme (#518): o vazio volta ao automático. `antes` é o à mão de antes ('' no automático). */
+export const mudarOCaminhoDoFilme = (id: string, caminhos: Partial<Record<'projeto' | 'saida', string>>) =>
+  pedir<{ pastas: CaminhosDoFilme; antes: Partial<Record<'projeto' | 'saida', string>> }>(`/api/filmes/pastas/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(caminhos) });
 export const trocarPosterDoFilme = (id: string, poster: { mime: string; dados: string }) => pedir<{ mudanca: string; aviso: string }>(`${doFilme(id)}/poster`, { method: 'PUT', body: JSON.stringify(poster) });
 export const desfazerPosterDoFilme = (id: string, mudanca: string) => pedir<{ mudanca: string; aviso: string }>(`${doFilme(id)}/poster/desfazer`, { method: 'POST', body: JSON.stringify({ mudanca }) });
 export const trocarFilmeDaExibicao = (exibicao: string, filme: string) =>
@@ -1612,7 +1609,6 @@ import { CHAVE_DO_AGRUPAMENTO_DO_TEMPO, agrupamentoDoTempoDe, type AgrupamentoDo
 import { CHAVE_DA_FOLHA, folhaDe, type FolhaDoRoteiro } from '../modelo/folhaDoRoteiro';
 import { CHAVE_DA_TEXTURA, texturaDe, type TexturaDoPapel } from '../modelo/texturaDoPapel';
 import { CHAVE_DO_ESTILO, estiloDe, type EstiloVisual } from '../modelo/estiloVisual';
-import { CHAVE_DA_FORMA_DA_FILA, formaDaFila, type FormaDaFila } from '../modelo/bancoDeAtracoes';
 import { CHAVE_DOS_GRUPOS_RECOLHIDOS, comOsRecolhidos, gruposRecolhidosDe, type BancoEmGrade } from '../modelo/gradeDoBanco';
 import { CHAVE_DA_AGENDA_DE_FILMES, formaDaAgenda, type AgendaDeFilmes, type ExibicaoDoFilme, type FormaDaAgenda } from '../modelo/agendaDeFilmes';
 import type { CampoDoFilme, FilmeDoCadastro, FilmeNaBusca, MudancaDoFilme } from '../modelo/edicaoDoFilme';

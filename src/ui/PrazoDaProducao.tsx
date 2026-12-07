@@ -344,7 +344,7 @@ export function PrazoDoCard({ c, hoje, definir, convidar = false, sugerir = fals
   if (!podeMudar) return <span className={classe}>{texto}</span>;
   return (
     <>
-      <button type="button" className={`${classe} definir`} aria-expanded={!!ancora} aria-haspopup="dialog" title="Mudar o prazo" onClick={abrir}>
+      <button type="button" className={`${classe} definir`} aria-expanded={!!ancora} aria-haspopup="dialog" onClick={abrir}>
         {texto}
       </button>
       {balao}

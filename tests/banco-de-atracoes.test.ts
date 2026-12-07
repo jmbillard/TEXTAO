@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { CHAVE_DA_FORMA_DA_FILA, FORMAS_DA_FILA, buscarNoBancoDeAtracoes, formaDaFila, gruposDoBanco, linhaDaAtracao, recusaDaFormaDaFila } from '../src/modelo/bancoDeAtracoes';
+import { buscarNoBancoDeAtracoes, gruposDoBanco, linhaDaAtracao } from '../src/modelo/bancoDeAtracoes';
 
-/* O banco de atrações (#510), na Fila: a forma de ver lembrada por pessoa, os grupos pela categoria (com "sem categoria"
+/* O banco de atrações (#510), na Agenda da Fila: os grupos pela categoria (com "sem categoria"
    no fim), a busca no banco inteiro e o dado secundário de cada atração. Nomes e keys inventados. */
 
 const atracao = (id: string, nome: string, categoria: string, ...keys: string[]) => ({ id, nome, categoria, keys: keys.map((key, i) => ({ id: `${id}k${i}`, key })) });
@@ -13,22 +13,6 @@ const BANCO = [
   atracao('a5', 'Vento Norte', 'Novela', 'VENTO'),
   atracao('a6', 'Bate-Papo', 'Talk show'),
 ];
-
-describe('a forma de ver a Fila (#510)', () => {
-  it('a fila sem escolha; o banco quando a pessoa escolheu', () => {
-    expect(FORMAS_DA_FILA).toEqual(['fila', 'banco']);
-    expect(formaDaFila({})).toBe('fila');
-    expect(formaDaFila({ [CHAVE_DA_FORMA_DA_FILA]: 'banco' })).toBe('banco');
-    expect(formaDaFila({ [CHAVE_DA_FORMA_DA_FILA]: 'quadro' })).toBe('fila');
-  });
-
-  it('o servidor recusa a forma desconhecida', () => {
-    expect(recusaDaFormaDaFila('banco')).toBeNull();
-    expect(recusaDaFormaDaFila('fila')).toBeNull();
-    expect(recusaDaFormaDaFila('quadro')).toMatch(/desconhecida/);
-    expect(recusaDaFormaDaFila(null)).toMatch(/desconhecida/);
-  });
-});
 
 describe('os grupos do banco (#510)', () => {
   it('pela categoria, na ordem das opções do campo, as de fora depois e "sem categoria" no fim', () => {
