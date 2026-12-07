@@ -9,3 +9,7 @@
 @media (prefers-reduced-motion: reduce) {
   .caixa-que-sobe { transition: none; transform: none; }
 }
+/* #459: no escuro, a gaveta (a linha do tempo e a conversa no toque) ganha o fio de 1 px da régua em volta: a sombra
+   some no fundo escuro e a borda separa a gaveta do card */
+:root[data-theme='dark'] .caixa-que-sobe-cartao.cartao { box-shadow: var(--sombra-menu), 0 0 0 1px var(--regua); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .caixa-que-sobe-cartao.cartao { box-shadow: var(--sombra-menu), 0 0 0 1px var(--regua); } }

@@ -8,6 +8,8 @@
 }
 
 .card-aberto-camada { position: fixed; inset: 0; z-index: 60; }
+/* #459: dentro da camada (o card e a conversa ao lado), o papel é o do card: no escuro, o tom mais quente */
+.card-aberto-camada { --papel: var(--papel-do-card); }
 .card-aberto-veu { position: absolute; inset: 0; background: var(--card-aberto-veu); }
 .card-aberto {
   position: absolute; left: 50%; top: 56px;

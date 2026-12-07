@@ -6,6 +6,8 @@
   color-scheme: light;
   --mesa: #f1efe9;
   --papel: #fffefb;
+  /* #459: o fundo do card aberto (o papel; no escuro, um tom mais quente que o da página) */
+  --papel-do-card: #fffefb;
   --cartao: #ffffff;
   --segmento-ativo: #ffffff;
   --tinta: #1a1916;
@@ -83,6 +85,7 @@
     color-scheme: dark;
     --mesa: #121110;
     --papel: #1b1a17;
+    --papel-do-card: #211f1c;
     --cartao: #211f1c;
     --segmento-ativo: #423e37;
     --tinta: #ece8df;
@@ -129,6 +132,7 @@
   color-scheme: dark;
   --mesa: #121110;
   --papel: #1b1a17;
+  --papel-do-card: #211f1c;
   --cartao: #211f1c;
   --segmento-ativo: #423e37;
   --tinta: #ece8df;
