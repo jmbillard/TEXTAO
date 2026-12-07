@@ -1,4 +1,6 @@
-import { useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { gruposRecolhidosDoBanco, lembrarGruposRecolhidosDoBanco } from '../dados/armazenamento';
+import type { BancoEmGrade } from '../modelo/gradeDoBanco';
 import { CabecaQueRecolhe, Dobra } from './ArtesQueRecolhem';
 import { Icone, type NomeIcone } from './icones';
 import './gradeDoBanco.css';
@@ -6,7 +8,13 @@ import './gradeDoBanco.css';
 /* O banco em grade (#420, #510): o cadastro inteiro numa grade compacta, um grupo por seção que recolhe (a
    CabecaQueRecolhe e a Dobra), cada item com a capa (a imagem, ou a capa reserva com o ícone e o nome), o nome em até
    duas linhas e a linha do dado secundário. A mesma peça no banco de filmes (as pastas do caminho gravado, os pôsteres)
-   e no banco de atrações da Fila (as categorias, a capa reserva com o ícone da atração). */
+   e no banco de atrações da Fila (as categorias, a imagem quadrada da atração ou a capa reserva com o ícone dela).
+   #514: os grupos recolhidos ficam lembrados, por pessoa (`lembrar`), e a proporção das capas é uma opção
+   (`proporcao`): a de pôster (2:3) para os filmes, a quadrada para as atrações. A imagem é cortada só na tela (o cover
+   centralizado); a original fica guardada. */
+
+/** A proporção das capas: a de pôster (2:3, os filmes) ou a quadrada (as atrações). */
+export type ProporcaoDaCapa = 'poster' | 'quadrada';
 
 /** Um grupo do banco: a chave, o nome na cabeça e os itens. */
 export interface GrupoDoBanco<T> {
@@ -17,23 +25,31 @@ export interface GrupoDoBanco<T> {
 
 /** As seções do banco, cada uma com a cabeça que recolhe (o mouse na cabeça toda, o teclado na seta) e a grade
     compacta. `dado` é o atributo do grupo no DOM (`data-pasta`, `data-categoria`); `contar` diz o número na cabeça
-    ("3 filmes"). Os grupos recolhidos ficam enquanto a tela está montada. */
-export function GradeDoBanco<T>({ grupos, idDoGrupo, chave, item, contar, dado = 'grupo', classe = '' }: { grupos: readonly GrupoDoBanco<T>[]; idDoGrupo: (chave: string) => string; chave: (x: T) => string; item: (x: T) => ReactNode; contar: (n: number) => string; dado?: string; classe?: string }) {
-  const [recolhidos, setRecolhidos] = useState<ReadonlySet<string>>(() => new Set());
-  const alternar = (k: string) =>
+    ("3 filmes"). Com `lembrar` (#514), os grupos recolhidos (pelo id do grupo) ficam guardados por pessoa e voltam ao
+    reabrir a tela; sem ele, só enquanto a tela está montada. `proporcao` é a das capas da grade. */
+export function GradeDoBanco<T>({ grupos, idDoGrupo, chave, item, contar, dado = 'grupo', classe = '', lembrar, proporcao = 'poster' }: { grupos: readonly GrupoDoBanco<T>[]; idDoGrupo: (chave: string) => string; chave: (x: T) => string; item: (x: T) => ReactNode; contar: (n: number) => string; dado?: string; classe?: string; lembrar?: BancoEmGrade; proporcao?: ProporcaoDaCapa }) {
+  const [recolhidos, setRecolhidos] = useState<ReadonlySet<string>>(() => new Set(lembrar ? gruposRecolhidosDoBanco(lembrar) : []));
+  // a pessoa mexeu: guarda a lista inteira (os grupos que sumiram do banco continuam lembrados, para quando voltarem)
+  const mexeu = useRef(false);
+  useEffect(() => {
+    if (lembrar && mexeu.current) void lembrarGruposRecolhidosDoBanco(lembrar, [...recolhidos]);
+  }, [lembrar, recolhidos]);
+  const alternar = (id: string) => {
+    mexeu.current = true;
     setRecolhidos((r) => {
       const n = new Set(r);
-      if (!n.delete(k)) n.add(k);
+      if (!n.delete(id)) n.add(id);
       return n;
     });
+  };
   return (
-    <div className={`banco-em-grade ${classe}`}>
+    <div className={`banco-em-grade ${classe}`} data-proporcao={proporcao}>
       {grupos.map((g) => {
         const id = idDoGrupo(g.chave);
-        const recolhido = recolhidos.has(g.chave);
+        const recolhido = recolhidos.has(id);
         return (
           <section key={g.chave} className="banco-pasta" {...{ [`data-${dado}`]: id }} aria-labelledby={`banco-pasta-${id}`}>
-            <CabecaQueRecolhe id={`banco-pasta-${id}`} corpo={`banco-pasta-corpo-${id}`} titulo={g.nome} n={g.itens.length} rotuloDaConta={contar(g.itens.length)} recolhido={recolhido} alternar={() => alternar(g.chave)} />
+            <CabecaQueRecolhe id={`banco-pasta-${id}`} corpo={`banco-pasta-corpo-${id}`} titulo={g.nome} n={g.itens.length} rotuloDaConta={contar(g.itens.length)} recolhido={recolhido} alternar={() => alternar(id)} />
             <Dobra dobrada={recolhido} id={`banco-pasta-corpo-${id}`}>
               <ul className="banco-grade">
                 {g.itens.map((x) => (
@@ -66,8 +82,26 @@ export function ItemDoBanco({ capa, nome, linha, rotulo, abrir, classe = '', cla
   );
 }
 
+/** A capa de um item do banco (#514): a imagem (o cover centralizado: a original fica guardada, o corte é só na tela),
+    ou, sem ela ou com ela quebrada, a `CapaReserva`. Dentro do `ItemDoBanco`, preenche a capa da grade; com
+    `proporcao`, é uma caixa sozinha nessa proporção (a ficha da atração). */
+export function CapaDoBanco({ imagem, icone, nome, sub, grande = false, proporcao }: { imagem?: string | null; icone: NomeIcone; nome: string; sub?: string; grande?: boolean; proporcao?: ProporcaoDaCapa }) {
+  // o endereço que carregou e o que quebrou: a imagem trocada (outro endereço) começa do zero, sem efeito que corra
+  // depois do onLoad da que já estava no cache
+  const [carregada, setCarregada] = useState<string | null>(null);
+  const [quebrada, setQuebrada] = useState<string | null>(null);
+  const capa = !imagem || quebrada === imagem ? <CapaReserva icone={icone} nome={nome} sub={sub} grande={grande} /> : <img key={imagem} className={carregada === imagem ? 'carregou' : ''} src={imagem} alt="" loading="lazy" decoding="async" onLoad={() => setCarregada(imagem)} onError={() => setQuebrada(imagem)} />;
+  if (!proporcao) return capa;
+  return (
+    <span className="capa-do-banco" data-proporcao={proporcao}>
+      {capa}
+    </span>
+  );
+}
+
 /** A capa reserva: o ícone, o nome e o dado pequeno sobre o papel tingido, com a cara de capa (o filme sem pôster, a
-    atração, que não tem imagem). Nunca a imagem quebrada. */
+    atração sem imagem). Nunca a imagem quebrada. Preenche a caixa onde está: a proporção é a dela (a da grade, na
+    `GradeDoBanco`, ou a da `CapaDoBanco` sozinha). */
 export function CapaReserva({ icone, nome, sub, grande = false }: { icone: NomeIcone; nome: string; sub?: string; grande?: boolean }) {
   return (
     <span className={`capa-sem-poster ${grande ? 'grande' : ''}`} aria-hidden="true">

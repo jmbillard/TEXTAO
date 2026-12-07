@@ -6,7 +6,7 @@ import { FichaDaAtracaoNoCard, useAtracoes } from './AtracoesDaConfiguracao';
 import { emCampo } from './BuscaNaLupa';
 import { usePresenca } from './BuscaDasProducoes';
 import { CaixinhaDoDesfazer, useDesfazerAdiado } from './desfazer';
-import { CapaReserva, GradeDoBanco, ItemDoBanco } from './GradeDoBanco';
+import { CapaDoBanco, GradeDoBanco, ItemDoBanco } from './GradeDoBanco';
 import { Icone } from './icones';
 import { ListaDeAchados } from './ListaDeAchados';
 import { Vazio } from './pecas';
@@ -15,7 +15,8 @@ import './bancoDeAtracoes.css';
 
 /* O banco de atrações (#510), a segunda forma de ver a Fila ("fila · banco"), no modelo do banco de filmes (#420): o
    cadastro inteiro das atrações na grade compacta (a GradeDoBanco), um grupo por categoria que recolhe, com "sem
-   categoria" no fim; cada atração com a capa reserva (o ícone e o nome: a atração não tem imagem), o nome e as keys.
+   categoria" no fim; cada atração com a capa quadrada (#514: a imagem dela, guardada no PROMeiro, ou a capa reserva
+   com o ícone e o nome), o nome e as keys. Os grupos recolhidos ficam lembrados por pessoa (#514).
    A lupa do topo busca no banco inteiro (o nome, a categoria e as keys), numa lista no lugar da grade (a
    ListaDeAchados); o clique abre a ficha da atração, a mesma da Configuração › Atrações, com as mesmas permissões. */
 
@@ -90,7 +91,9 @@ export function BancoDeAtracoes({ busca, setBusca, avisar, celular }: { busca: s
             idDoGrupo={idDaCategoria}
             chave={(x) => x.id}
             contar={(n) => plural(n, 'atração', 'atrações')}
-            item={(x) => <ItemDoBanco capa={<CapaReserva icone="atracao" nome={x.nome} />} nome={x.nome} linha={linhaDaAtracao(x)} rotulo={x.nome} abrir={(origem) => abrir(x, origem)} />}
+            lembrar="atracoes"
+            proporcao="quadrada"
+            item={(x) => <ItemDoBanco capa={<CapaDoBanco imagem={x.imagem} icone="atracao" nome={x.nome} />} nome={x.nome} linha={linhaDaAtracao(x)} rotulo={x.nome} abrir={(origem) => abrir(x, origem)} />}
           />
         )}
       </div>

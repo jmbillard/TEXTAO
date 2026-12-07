@@ -324,10 +324,23 @@ async function noComputador(navegador, s) {
   await p.locator('.filmes-busca').waitFor({ state: 'detached' });
   assert.equal(await p.locator('.banco-filmes').isVisible(), true);
 
+  // #514: a pasta recolhida fica lembrada por pessoa (a mesma GradeDoBanco do banco de atrações)
+  await p.locator('.banco-pasta[data-pasta="M"] .hoje-bloco-cabeca').click();
+  await p.locator('.banco-pasta[data-pasta="M"] .artes-dobra[data-dobrada]').waitFor({ state: 'attached' });
+  await p.waitForTimeout(400);
   // a escolha fica lembrada: recarregar volta ao banco
   await p.reload();
   await p.locator('.banco-pasta').first().waitFor({ timeout: 30000 });
   assert.equal(await p.getByRole('tab', { name: 'banco' }).getAttribute('aria-selected'), 'true');
+  await p.locator('.banco-pasta[data-pasta="M"] .artes-dobra[data-dobrada]').waitFor({ state: 'attached' });
+  assert.equal(await p.locator('.banco-pasta[data-pasta="M"] .hoje-bloco-cabeca button').getAttribute('aria-expanded'), 'false', '#514: a pasta recolhida volta recolhida');
+  assert.equal(await p.locator('.banco-pasta .artes-dobra[data-dobrada]').count(), 1, '#514: só a que a pessoa recolheu');
+  // #514: o pôster continua em pé (2:3): a proporção quadrada é só a das atrações
+  const proporcao = await p.locator('.banco-pasta[data-pasta="A"] .poster-filme-capa').first().evaluate((c) => c.getBoundingClientRect().height / c.getBoundingClientRect().width);
+  assert.ok(Math.abs(proporcao - 1.5) < 0.02, `o pôster em 2:3 (${proporcao})`);
+  await p.locator('.banco-pasta[data-pasta="M"] .hoje-bloco-cabeca').click();
+  await p.waitForFunction(() => !document.querySelector('.banco-pasta .artes-dobra[data-dobrada]'));
+  await p.waitForTimeout(400);
   assert.deepEqual(erros, [], 'sem erros na página (computador)');
   await ctx.close();
   console.log('ok   o banco de filmes no computador');

@@ -13,11 +13,12 @@ import './cardUniversal.css';
    janela (com o "Pode soltar" de sempre) ou escolhendo o arquivo na área tracejada (`cu-soltar`); trocar e tirar têm a
    caixinha do desfazer. */
 
-/** Os tipos de imagem que viram pôster (os mesmos que o servidor confere, os do pôster do filme). */
-const TIPOS_DO_POSTER = ['image/jpeg', 'image/png', 'image/webp'];
+/** Os tipos de imagem que viram pôster (os mesmos que o servidor confere, os do pôster do filme e os da imagem da
+    atração, #514). */
+export const TIPOS_DO_POSTER = ['image/jpeg', 'image/png', 'image/webp'];
 
 /** O arquivo em base64, sem o "data:…," da frente. */
-const emBase64 = (arquivo: File) =>
+export const emBase64 = (arquivo: File) =>
   new Promise<string>((ok, falhou) => {
     const leitor = new FileReader();
     leitor.onload = () => ok(String(leitor.result).replace(/^data:[^,]*,/, ''));

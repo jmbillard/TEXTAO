@@ -8,6 +8,10 @@
 // recolhem; a lupa do topo que busca no banco inteiro (o nome, a categoria e as keys); e a ficha da atração (a mesma da
 // Configuração › Atrações) no card aberto. No computador, no tablet e no celular: nada vaza, a página não rola de lado,
 // sem unha e sem check verde.
+// #514: os grupos recolhidos voltam recolhidos depois de recarregar (lembrados por pessoa); a imagem própria da atração
+// na ficha (escolhida no seletor, solta na janela com o "Pode soltar", tirada e desfeita pela caixinha), guardada no
+// PROMeiro; no banco e na ficha, a capa quadrada (o cover centralizado de uma imagem deitada, gerada aqui, com a
+// original guardada inteira); sem imagem, a capa reserva.
 // Com CAPTURAS=<pasta>, guarda as telas nos temas claro e escuro.
 //
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:banco-de-atracoes
@@ -146,6 +150,35 @@ const primeiraLinha = (p, id) =>
     return { n: linha.length, largura: Math.round(linha[0].getBoundingClientRect().width) };
   });
 
+/** Uma imagem PNG gerada no navegador (deitada ou em pé, com faixas nas pontas: o cover centralizado as corta). */
+const gerarImagem = (p, largura, altura) =>
+  p.evaluate(async ([l, a]) => {
+    const c = document.createElement('canvas');
+    c.width = l;
+    c.height = a;
+    const g = c.getContext('2d');
+    g.fillStyle = 'teal';
+    g.fillRect(0, 0, l, a);
+    g.fillStyle = 'tomato';
+    g.fillRect(0, 0, l / 8, a);
+    g.fillRect(l - l / 8, 0, l / 8, a);
+    g.fillStyle = 'gold';
+    g.beginPath();
+    g.arc(l / 2, a / 2, Math.min(l, a) / 3, 0, 2 * Math.PI);
+    g.fill();
+    return c.toDataURL('image/png').split(',')[1];
+  }, [largura, altura]).then((b64) => Buffer.from(b64, 'base64'));
+
+/** A capa de uma atração (no banco ou na ficha): quadrada? a imagem carregada, em cover centralizado, e o tamanho da
+    original. */
+const comoEstaACapa = (capa) =>
+  capa.evaluate((c) => {
+    const r = c.getBoundingClientRect();
+    const img = c.querySelector('img');
+    const cs = img && getComputedStyle(img);
+    return { quadrada: Math.abs(r.width - r.height) < 1.5, largura: Math.round(r.width), img: !!img, carregou: !!img?.classList.contains('carregou') && img.complete && img.naturalWidth > 0, cover: cs?.objectFit, centro: cs?.objectPosition, original: img ? [img.naturalWidth, img.naturalHeight] : null, reserva: !!c.querySelector('.capa-sem-poster') };
+  });
+
 /** A ficha de uma atração da grade: abre no card aberto e espera o nome. */
 async function abrirFicha(p, nome, tocar = false) {
   const capa = p.locator('.banco-grade .poster-filme', { hasText: nome }).first().locator('.poster-filme-capa');
@@ -214,9 +247,23 @@ async function noComputador(navegador, s) {
   await p.locator('.banco-pasta[data-categoria="sem"] .artes-dobra[data-dobrada]').waitFor({ state: 'attached' });
   await p.waitForTimeout(500);
   await capturar(p, 'banco-atracoes-02-recolhidos');
+  // #514: os recolhidos ficam lembrados por pessoa: recarregar volta com os dois recolhidos
+  await p.reload();
+  await p.locator('.banco-pasta').first().waitFor({ timeout: 30000 });
+  await p.locator('.banco-pasta[data-categoria="sem"] .artes-dobra[data-dobrada]').waitFor({ state: 'attached' });
+  assert.deepEqual(await p.locator('.banco-pasta:has(.artes-dobra[data-dobrada])').evaluateAll((ss) => ss.map((x) => x.dataset.categoria)), ['novela', 'sem'], '#514: os grupos recolhidos voltam recolhidos');
+  assert.equal(await cabeca.locator('button').getAttribute('aria-expanded'), 'false');
   await cabeca.click();
   await p.locator('.banco-pasta[data-categoria="sem"] .hoje-bloco-cabeca').click();
   await p.waitForFunction(() => !document.querySelector('.banco-pasta .artes-dobra[data-dobrada]'));
+  await p.waitForTimeout(400);
+  await p.reload();
+  await p.locator('.banco-pasta').first().waitFor({ timeout: 30000 });
+  await p.waitForTimeout(600);
+  assert.equal(await p.locator('.banco-pasta .artes-dobra[data-dobrada]').count(), 0, '#514: abertos de novo, voltam abertos');
+
+  // #514: a capa da atração é quadrada; sem imagem, a capa reserva
+  assert.deepEqual(await comoEstaACapa(p.locator('.banco-grade .poster-filme', { hasText: 'Flor de Sal' }).locator('.poster-filme-capa')).then((c) => [c.quadrada, c.img, c.reserva]), [true, false, true], 'sem imagem: a capa reserva, quadrada');
 
   // a ficha: a mesma da Configuração › Atrações, no card aberto, com as permissões de quem cadastra
   const painel = await abrirFicha(p, 'Flor de Sal');
@@ -227,7 +274,78 @@ async function noComputador(navegador, s) {
   await semUnha(p, 'computador, a ficha');
   assert.deepEqual(await checksVerdes(p), [], 'a ficha: nenhum check verde');
   await capturar(p, 'banco-atracoes-03-computador-ficha');
+
+  // #514: a imagem própria da atração, na ficha: sem ela, a capa reserva quadrada; quem cadastra clica e abre a área
+  const capaDaFicha = painel.locator('.cfg-atr-imagem-capa');
+  assert.equal(await capaDaFicha.evaluate((c) => c.tagName), 'BUTTON', 'quem cadastra muda a imagem');
+  assert.deepEqual(await comoEstaACapa(capaDaFicha).then((c) => [c.quadrada, c.reserva]), [true, true]);
+  await capaDaFicha.click();
+  await painel.locator('.cfg-atr-imagem-soltar').waitFor();
+  assert.match(await painel.locator('.cfg-atr-imagem-soltar').textContent(), /Pôr uma imagem.*cole/);
+  assert.equal(await painel.getByRole('button', { name: 'Tirar a imagem' }).count(), 0, 'sem imagem, nada para tirar');
+  await semUnha(p, 'computador, a área da imagem');
+  await capturar(p, 'banco-atracoes-10-computador-ficha-area');
+  // escolhe no seletor: uma imagem deitada (3:2), guardada inteira; na tela, o quadrado em cover centralizado
+  await painel.locator('.cfg-atr-imagem input[type=file]').setInputFiles({ name: 'flor.png', mimeType: 'image/png', buffer: await gerarImagem(p, 300, 200) });
+  await painel.locator('.cfg-atr-imagem-capa img.carregou').waitFor({ timeout: 10000 });
+  await p.locator('.desfazer', { hasText: 'Imagem posta em Flor de Sal' }).waitFor();
+  assert.equal(await painel.locator('.cfg-atr-imagem-soltar').count(), 0, 'a área fecha depois de pôr');
+  const naFicha = await comoEstaACapa(capaDaFicha);
+  assert.deepEqual([naFicha.quadrada, naFicha.cover, naFicha.centro, naFicha.original], [true, 'cover', '50% 50%', [300, 200]], `a ficha: o quadrado em cover centralizado, a original inteira (${JSON.stringify(naFicha)})`);
+  await p.waitForTimeout(500);
+  await capturar(p, 'banco-atracoes-11-computador-ficha-com-imagem');
   await fecharFicha(p);
+  // no banco, a capa quadrada com a imagem; as outras continuam com a capa reserva
+  const capaDaFlor = p.locator('.banco-grade .poster-filme', { hasText: 'Flor de Sal' }).locator('.poster-filme-capa');
+  await capaDaFlor.locator('img.carregou').waitFor({ timeout: 10000 });
+  const noBanco = await comoEstaACapa(capaDaFlor);
+  assert.deepEqual([noBanco.quadrada, noBanco.cover, noBanco.centro, noBanco.original, noBanco.reserva], [true, 'cover', '50% 50%', [300, 200], false], `o banco: a capa quadrada com a imagem (${JSON.stringify(noBanco)})`);
+  assert.ok(noBanco.largura >= 110 && noBanco.largura <= 140, `a capa compacta (${noBanco.largura} px)`);
+  assert.equal(await comoEstaACapa(p.locator('.banco-grade .poster-filme', { hasText: 'Vento Norte' }).locator('.poster-filme-capa')).then((c) => c.reserva), true);
+
+  // solta na janela (com o "Pode soltar"): uma imagem em pé, na ficha de outra atração
+  const vento = await abrirFicha(p, 'Vento Norte');
+  await vento.locator('.cfg-atr-imagem-capa').click();
+  await vento.locator('.cfg-atr-imagem-soltar').waitFor();
+  const emPe = (await gerarImagem(p, 200, 320)).toString('base64');
+  await p.evaluate((b64) => {
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    const dt = new DataTransfer();
+    dt.items.add(new File([bytes], 'vento.png', { type: 'image/png' }));
+    window.__arrasto = dt;
+    document.body.dispatchEvent(new DragEvent('dragenter', { bubbles: true, cancelable: true, dataTransfer: dt }));
+  }, emPe);
+  await p.locator('.soltar', { hasText: 'Vira a imagem da atração' }).waitFor();
+  await p.evaluate(() => document.body.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: window.__arrasto })));
+  await vento.locator('.cfg-atr-imagem-capa img.carregou').waitFor({ timeout: 10000 });
+  assert.equal(await p.locator('.soltar').count(), 0, 'o "Pode soltar" sai');
+  assert.deepEqual(await comoEstaACapa(vento.locator('.cfg-atr-imagem-capa')).then((c) => [c.quadrada, c.original]), [true, [200, 320]]);
+  await fecharFicha(p);
+
+  // tira, com a caixinha do desfazer: volta a capa reserva, e o desfazer a põe de volta
+  const fichaDaFlor = await abrirFicha(p, 'Flor de Sal');
+  await fichaDaFlor.locator('.cfg-atr-imagem-capa').click();
+  assert.match(await fichaDaFlor.locator('.cfg-atr-imagem-soltar').textContent(), /Trocar a imagem/);
+  await fichaDaFlor.getByRole('button', { name: 'Tirar a imagem' }).click();
+  await fichaDaFlor.locator('.cfg-atr-imagem-capa .capa-sem-poster').waitFor();
+  const caixinha = p.locator('.desfazer', { hasText: 'Imagem de Flor de Sal tirada' });
+  await caixinha.waitFor();
+  await caixinha.getByRole('button', { name: 'Desfazer' }).click();
+  await fichaDaFlor.locator('.cfg-atr-imagem-capa img.carregou').waitFor({ timeout: 10000 });
+  assert.deepEqual(await comoEstaACapa(fichaDaFlor.locator('.cfg-atr-imagem-capa')).then((c) => c.original), [300, 200], 'o desfazer volta a mesma imagem');
+  // o Esc fecha a área antes do card
+  await fichaDaFlor.locator('.cfg-atr-imagem-capa').click();
+  await fichaDaFlor.locator('.cfg-atr-imagem-soltar').waitFor();
+  await p.keyboard.press('Escape');
+  await fichaDaFlor.locator('.cfg-atr-imagem-soltar').waitFor({ state: 'detached' });
+  assert.equal(await p.locator('.card-aberto[role=dialog]').count(), 1, 'o Esc fechou só a área');
+  await fecharFicha(p);
+  await p.locator('.banco-grade .poster-filme', { hasText: 'Vento Norte' }).locator('img.carregou').waitFor({ timeout: 10000 });
+  await semRolagemDeLado(p, 'computador, o banco com imagens');
+  await nadaVaza(p, 'computador, o banco com imagens');
+  await semUnha(p, 'computador, o banco com imagens');
+  await p.waitForTimeout(400);
+  await capturar(p, 'banco-atracoes-12-computador-com-imagens');
 
   // a lupa do topo busca no banco inteiro: o nome, a categoria e as keys; o clique abre a ficha; o Esc limpa
   await p.locator('.lupa-do-topo .busca.lupa').click();
@@ -320,9 +438,22 @@ async function noCelular(navegador, s) {
   await p.locator('.banco-grade .poster-filme', { hasText: 'Os Delírios' }).scrollIntoViewIfNeeded();
   await nadaVaza(p, 'celular, o nome comprido');
   await capturar(p, 'banco-atracoes-07-celular-sem-categoria');
-  // a ficha no celular: só consulta, a tela toda
+  // #514: no celular, a capa quadrada também (com a imagem e a capa reserva)
+  await p.locator('.banco-grade .poster-filme', { hasText: 'Flor de Sal' }).scrollIntoViewIfNeeded();
+  await p.locator('.banco-grade .poster-filme', { hasText: 'Flor de Sal' }).locator('img.carregou').waitFor({ timeout: 10000 });
+  for (const nome of ['Flor de Sal', 'Dona da Casa']) {
+    const c = await comoEstaACapa(p.locator('.banco-grade .poster-filme', { hasText: nome }).locator('.poster-filme-capa'));
+    assert.ok(c.quadrada && (nome === 'Flor de Sal' ? c.carregou : c.reserva), `celular, ${nome}: ${JSON.stringify(c)}`);
+  }
+  await p.evaluate(() => scrollTo(0, 0));
+  await p.waitForTimeout(300);
+  await capturar(p, 'banco-atracoes-13-celular-com-imagens');
+  // a ficha no celular: só consulta, a tela toda; a imagem quadrada, sem a área de trocar
   const painel = await abrirFicha(p, 'Flor de Sal', true);
   assert.equal(await painel.getByRole('textbox').first().isDisabled(), true, 'no celular, só consulta');
+  assert.equal(await painel.locator('.cfg-atr-imagem-capa').evaluate((c) => c.tagName), 'SPAN', 'no celular, a imagem só se vê');
+  await painel.locator('.cfg-atr-imagem-capa img.carregou').waitFor({ timeout: 10000 });
+  assert.equal(await comoEstaACapa(painel.locator('.cfg-atr-imagem-capa')).then((c) => c.quadrada), true);
   const r = await painel.boundingBox();
   assert.ok(r.width >= 389, 'no celular, a ficha ocupa a tela toda');
   await semRolagemDeLado(p, 'celular, a ficha');

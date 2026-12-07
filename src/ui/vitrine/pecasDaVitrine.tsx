@@ -3,7 +3,8 @@ import type { ItemDoTempoComAcoes } from '../LinhaDoTempoDoCard';
 import type { PessoaDoCard } from '../pecasDoCard';
 import type { CriterioDaAgenda } from '../fila';
 import { ArteDaProducao, AvisoNaArte, ListaDasArtes } from '../ArteDaProducao';
-import { CapaReserva, GradeDoBanco, ItemDoBanco } from '../GradeDoBanco';
+import { CapaDoBanco, CapaReserva, GradeDoBanco, ItemDoBanco } from '../GradeDoBanco';
+import { ImagemDaAtracao } from '../ImagemDaAtracao';
 import { ArtesQueRecolhem, CabecaQueRecolhe, CartaoQueRecolhe, Dobra, MaisQueAbre } from '../ArtesQueRecolhem';
 import { BalaoAoPassar } from '../BalaoAoPassar';
 import { BalaoDaDica } from '../Dica';
@@ -184,6 +185,9 @@ const ESTADOS = ['entrada', 'produzindo', 'aprovacao', 'entregue', 'arquivada', 
 const GANCHO = 'É um gancho (comportamento), sem peça própria para ver: vale nas telas que o usam.';
 const FUNCAO = 'É uma função (texto ou conta), sem peça própria para ver: o resultado aparece nas telas que a usam.';
 const MOVIMENTO = 'É um movimento (a curva e o tempo), sem peça parada para ver: vale nas telas que o usam.';
+/** Uma imagem de exemplo, gerada aqui (deitada, 3:2: na capa quadrada, o cover centralizado corta as pontas). É uma
+    figura, não a interface: as cores são do desenho. */
+const IMAGEM_DE_EXEMPLO = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200"><rect width="300" height="200" fill="teal"/><circle cx="150" cy="100" r="62" fill="gold"/><rect x="0" y="0" width="40" height="200" fill="tomato"/><rect x="260" y="0" width="40" height="200" fill="tomato"/></svg>')}`;
 const SERVIDOR = (o: string) => `Lê ${o} no servidor ao montar: a vitrine com dados de mentira fica para depois.`;
 const PRIVADA = (onde: string) => `Não é exportada: mora dentro ${onde} e só aparece lá.`;
 
@@ -812,26 +816,47 @@ export const VITRINE: Record<string, NaVitrine> = {
   CapaDoFilme: { grupo: 'card', sem: SERVIDOR('o pôster do banco de filmes') },
   GradeDoBanco: {
     grupo: 'card',
-    nota: 'A grade do banco de filmes e do banco de atrações da Fila (#510): os grupos que recolhem e a capa reserva (a atração não tem imagem).',
+    nota: 'A grade do banco de filmes e do banco de atrações da Fila (#510): os grupos que recolhem (#514: lembrados por pessoa, com `lembrar`) e a capa (a `CapaDoBanco`: a imagem em cover centralizado, ou a `CapaReserva`). A proporção é uma opção (#514): quadrada para as atrações, a de pôster para os filmes.',
     variacoes: [
-      v('as atrações por categoria', () => (
+      v('as atrações por categoria (quadradas)', () => (
         <div style={{ width: 'min(600px, 100%)' }}>
         <GradeDoBanco
           dado="categoria"
+          proporcao="quadrada"
           grupos={[
-            { chave: 'novela', nome: 'Novela', itens: [{ id: 'a1', nome: 'Flor de Sal', keys: 'FLOR · FDS' }, { id: 'a2', nome: 'Vento Norte', keys: 'VENTO' }] },
-            { chave: 'sem', nome: 'sem categoria', itens: [{ id: 'a3', nome: 'Os Delírios de Uma Atração com o Nome Bem Comprido', keys: '' }] },
+            { chave: 'novela', nome: 'Novela', itens: [{ id: 'a1', nome: 'Flor de Sal', keys: 'FLOR · FDS', imagem: IMAGEM_DE_EXEMPLO }, { id: 'a2', nome: 'Vento Norte', keys: 'VENTO', imagem: undefined }] },
+            { chave: 'sem', nome: 'sem categoria', itens: [{ id: 'a3', nome: 'Os Delírios de Uma Atração com o Nome Bem Comprido', keys: '', imagem: undefined }] },
           ]}
           idDoGrupo={(c) => `vitrine-${c}`}
           chave={(x) => x.id}
           contar={(n) => (n === 1 ? '1 atração' : `${n} atrações`)}
-          item={(x) => <ItemDoBanco capa={<CapaReserva icone="atracao" nome={x.nome} />} nome={x.nome} linha={x.keys} rotulo={x.nome} abrir={() => {}} />}
+          item={(x) => <ItemDoBanco capa={<CapaDoBanco imagem={x.imagem} icone="atracao" nome={x.nome} />} nome={x.nome} linha={x.keys} rotulo={x.nome} abrir={() => {}} />}
+        />
+        </div>
+      ), { largo: true }),
+      v('os filmes por pasta (pôster)', () => (
+        <div style={{ width: 'min(600px, 100%)' }}>
+        <GradeDoBanco
+          dado="pasta"
+          grupos={[{ chave: 'f', nome: 'F', itens: [{ id: 'f1', nome: 'O Filme de Exemplo', ano: '1999' }, { id: 'f2', nome: 'Outro Filme', ano: '2004' }] }]}
+          idDoGrupo={(c) => `vitrine-${c}`}
+          chave={(x) => x.id}
+          contar={(n) => (n === 1 ? '1 filme' : `${n} filmes`)}
+          item={(x) => <ItemDoBanco capa={<CapaReserva icone="filme" nome={x.nome} sub={x.ano} />} nome={x.nome} linha={x.ano} rotulo={x.nome} abrir={() => {}} />}
         />
         </div>
       ), { largo: true }),
     ],
   },
   BancoDeAtracoes: { grupo: 'listas', sem: SERVIDOR('as atrações do cadastro (e abre a ficha delas)') },
+  ImagemDaAtracao: {
+    grupo: 'card',
+    nota: 'A imagem própria da atração na ficha (#514), guardada no PROMeiro: a capa quadrada; quem muda a atração clica e abre a área para colar, soltar ou escolher (trocar e tirar com o desfazer, que pede o servidor).',
+    variacoes: [
+      v('com a imagem, quem muda', () => <ImagemDaAtracao id="recVitrine1" nome="Flor de Sal" imagem={IMAGEM_DE_EXEMPLO} podeMudar mudou={() => {}} oferecer={() => {}} avisar={() => {}} />),
+      v('sem imagem, só consulta', () => <ImagemDaAtracao id="recVitrine2" nome="Vento Norte" podeMudar={false} mudou={() => {}} oferecer={() => {}} avisar={() => {}} />),
+    ],
+  },
   PedidoAvulso: { grupo: 'card', sem: 'Cria a Produção de verdade ao enviar: fica para a vitrine com o servidor de mentira.' },
   ListaDeAlteracoes: { grupo: 'card', sem: SERVIDOR('as alterações e as notas do card') },
   InformacoesDaRevisao: { grupo: 'card', sem: SERVIDOR('a Produção do roteiro em revisão') },

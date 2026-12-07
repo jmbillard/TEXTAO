@@ -6,7 +6,7 @@ import { FORMAS_DA_AGENDA, buscarNaAgenda, caminhoNoSistema, porSessao, quandoPa
 import { ROTULO_DA_ETAPA } from '../modelo/pauta';
 import { PASTA_DOS_NUMEROS, SEM_PASTA, buscarNoBanco, exibicaoEmDestaque, pastasDoBanco } from '../modelo/bancoDeFilmes';
 import { MaisQueAbre } from './ArtesQueRecolhem';
-import { CapaReserva, GradeDoBanco, ItemDoBanco } from './GradeDoBanco';
+import { CapaDoBanco, GradeDoBanco, ItemDoBanco } from './GradeDoBanco';
 import { eixoDaSemana, inicioDaSemana, isoLocal, periodoNaContagem, posicaoNaContagem, type DiaDaSemana } from './fila';
 import { emCampo } from './BuscaNaLupa';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
@@ -315,6 +315,7 @@ export function AgendaDeFilmes({ avisar }: { avisar: (t: string) => void }) {
               idDoGrupo={idDaPasta}
               chave={(f) => f.id}
               contar={(n) => plural(n, 'filme', 'filmes')}
+              lembrar="filmes"
               item={(f) => <PosterNaAgenda filme={f} exibicao={null} linha={f.ano !== null ? String(f.ano) : ''} hoje={hoje} abrir={(origem) => abrir({ filme: f, exibicao: null }, origem)} />}
             />
           )
@@ -421,11 +422,7 @@ function AchadoDoFilme({ x, hoje, abrir }: { x: { filme: FilmeDaAgenda; exibicao
 
 /** A capa do filme: o pôster ou, sem ele (ou se a imagem não vier), o título sobre o papel tingido. */
 export function CapaDoFilme({ filme, grande = false }: { filme: FilmeDaAgenda; grande?: boolean }) {
-  const [quebrou, setQuebrou] = useState(false);
-  const [carregou, setCarregou] = useState(false);
-  if (!filme.poster || quebrou)
-    return <CapaReserva icone="filme" nome={filme.titulo} sub={filme.ano !== null ? String(filme.ano) : undefined} grande={grande} />;
-  return <img className={carregou ? 'carregou' : ''} src={filme.poster} alt="" loading="lazy" decoding="async" onLoad={() => setCarregou(true)} onError={() => setQuebrou(true)} />;
+  return <CapaDoBanco imagem={filme.poster} icone="filme" nome={filme.titulo} sub={filme.ano !== null ? String(filme.ano) : undefined} grande={grande} />;
 }
 
 /** A data da exibição na linha do pôster, por sessão (#264, no lugar da tarja do lambe): "hoje · 22:30", "sex 27 ·
