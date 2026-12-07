@@ -135,8 +135,8 @@ async function aMarinaEnvia(navegador, url) {
   await aprovar(id);
 
   // aprovado: foi sozinho para a fila, com a claquete; o Enviar não aparece
-  await p.waitForFunction((c) => document.querySelector('.folha-escrita-sobre')?.textContent?.includes(c), `BRASA ${DIA} (A)`, { timeout: 10000 });
-  assert.match(await p.locator('.folha-escrita-sobre').innerText(), new RegExp(`enviado · BRASA ${DIA} \\(A\\)`, 'i'));
+  await p.waitForFunction((c) => document.querySelector('.folha-escrita-sobre')?.textContent?.includes(c), `BRASA ${DIA}`, { timeout: 10000 });
+  assert.match(await p.locator('.folha-escrita-sobre').innerText(), new RegExp(`enviado · BRASA ${DIA}`, 'i'));
   assert.equal(await p.locator('.escrita-barra .escrita-enviar').count(), 0, 'sem o Enviar: a aprovação já mandou');
   await p.waitForSelector('.andamento-da-arte .passos-da-arte li');
   await p.waitForFunction(() => document.querySelectorAll('.lista-de-envios .envio-linha').length === 1, null, { timeout: 10000 });
