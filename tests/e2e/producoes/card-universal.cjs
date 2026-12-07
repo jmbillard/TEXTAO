@@ -443,7 +443,7 @@ async function oCardUniversal(navegador, url, db, api, trelloFalso, chamadasAoTr
         assert.ok(comTexto, `${nome}: a Festa tem o texto do roteiro no card`);
         assert.deepEqual(primeiras.filter((x) => x !== 'descricao' && x !== 'edicao'), funcao === 'designer' ? ['artes', 'caminhos', 'anexos'] : ['caminhos', 'artes', 'anexos'], `${nome}: a coluna do card`);
         // #441: a ficha (Campanhas, Designers, PRAZO) na cabeça, por cima do corpo
-        const [ficha, corpo] = await Promise.all(['.cu-cab-ficha', '.cu-corpo-do-card'].map((c) => painel.locator(c).boundingBox()));
+        const [ficha, corpo] = await Promise.all(['.cu-cab-ficha', '.cu-corpo-do-card'].map(async (c) => (await painel.locator(c).waitFor(), painel.locator(c).boundingBox())));
         assert.ok(ficha.y + ficha.height <= corpo.y + 1, `${nome}: a ficha na cabeça (${JSON.stringify([ficha, corpo])})`);
         // #459: o card do editor é uma coluna só em toda tela (o Roteiro entre as seções)
         if (funcao === 'editor') assert.equal(await painel.locator('.cu-texto-col').count(), 0, `${nome}: o editor numa coluna só`);

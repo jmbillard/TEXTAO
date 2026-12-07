@@ -238,7 +238,10 @@ async function oPedidoAvulso(navegador, url, db, chamadasAoTrello, cardsCriados,
       await p.setViewportSize({ width: largura, height: altura });
       await assentou(p);
       for (const nome of [`Juntar a ${festa}`, 'Criar card novo']) {
-        const b = await painel.getByRole('button', { name: nome }).boundingBox();
+        // na troca de largura, o pedido se desenha de novo: o botão pode ainda não estar na tela
+        const botao = painel.getByRole('button', { name: nome });
+        await botao.waitFor();
+        const b = await botao.boundingBox();
         if (largura < 600) assert.ok(b.width > 300, `${nome} estica no celular (${b.width})`);
       }
       assert.deepEqual(await botoesDescentrados(p, '.pedido-pe'), [], `os botões do pedido com o texto no centro a ${largura}px`);
