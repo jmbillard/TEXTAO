@@ -263,12 +263,15 @@ function decorarFichas(state: EditorState): DecorationSet {
         if (ini > 0) decos.push(Decoration.inline(a, a + ini, { class: 'ficha-do-texto-pasta' }));
       }
     }
-    // o palpite de arte (#464): o tracejado que sugere sublinhar
-    for (const p of palpitesDoNo(no)) decos.push(Decoration.inline(pos + 1 + p.ini, pos + 1 + p.fim, { class: 'palpite-de-arte', title: 'Parece arte: clique ou Tab para sublinhar' }));
+    // o palpite de arte (#464): o tracejado que sugere sublinhar. A Dica (#502) vai direto no `data-dica`: um `title` na
+    // decoração seria trocado pela Dica e reposto pelo ProseMirror, sem fim, e a página trava
+    for (const p of palpitesDoNo(no)) decos.push(Decoration.inline(pos + 1 + p.ini, pos + 1 + p.fim, { class: 'palpite-de-arte', 'data-dica': DICA_DO_PALPITE, 'aria-description': DICA_DO_PALPITE }));
     return false;
   });
   return DecorationSet.create(state.doc, decos);
 }
+
+const DICA_DO_PALPITE = 'Parece arte: clique ou Tab para sublinhar';
 
 const chaveDasFichas = new PluginKey<DecorationSet>('fichasDaEscrita');
 

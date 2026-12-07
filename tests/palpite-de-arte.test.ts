@@ -3,6 +3,7 @@ import { Editor } from '@tiptap/core';
 import { extensoesDoRoteiro } from '../src/editor/extensoes';
 import { aceitarPalpiteDeArte, Escrita, palpiteDeArteEm, palpitesDoNo, recusarPalpiteDeArte } from '../src/editor/escrita';
 import { artesDoTexto, palpitesDeArte } from '../src/modelo/trecho';
+import { dicaDe, ligarATroca } from '../src/ui/Dica';
 import type { NoJSON } from '../src/modelo/tipos';
 
 /* O palpite de arte (#464): o trecho com LOGO, ASSINA, CARTELA… que parece arte e não foi sublinhado. Só sugere ao
@@ -131,5 +132,36 @@ describe('o palpite de arte no editor da escrita (#464)', () => {
       return true;
     });
     expect(palpites(f)).toEqual([]);
+  });
+});
+
+describe('o palpite de arte com a Dica ligada (#502)', () => {
+  it('a Dica vem pronta, sem title: a troca e o ProseMirror não brigam pelo atributo (a página travava)', async () => {
+    const onde = document.body.appendChild(document.createElement('div'));
+    const editor = new Editor({
+      element: onde,
+      extensions: [...extensoesDoRoteiro(), Escrita],
+      content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: '((Encerra Logo Programa))' }] }] },
+    });
+    criados.push(editor);
+    const desligar = ligarATroca(() => {}, () => {});
+    let mudancas = 0;
+    // no laço, as micro-tarefas não acabam e o teste não chega ao fim: passou de 100, a troca se desliga e o teste falha
+    const contar = new MutationObserver((ms) => {
+      mudancas += ms.length;
+      if (mudancas > 100) desligar();
+    });
+    contar.observe(onde, { subtree: true, attributes: true });
+    try {
+      await new Promise((r) => setTimeout(r, 50));
+      const palpite = onde.querySelector('.palpite-de-arte');
+      expect(palpite?.hasAttribute('title')).toBe(false);
+      expect(dicaDe(palpite)).toBe('Parece arte: clique ou Tab para sublinhar');
+      expect(mudancas).toBe(0);
+    } finally {
+      contar.disconnect();
+      desligar();
+      onde.remove();
+    }
   });
 });
