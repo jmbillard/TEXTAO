@@ -41,7 +41,7 @@ export const CHECKS_VERDES_CONHECIDOS: Record<string, ExcecaoDeArquivo> = {};
 export const SEM_LINHA_NO_CATALOGO: Record<string, { motivo: string; nomes: string[] }> = {
   'src/ui/AgendaDeFilmes.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['AgendaDeFilmes'] },
   'src/ui/Andamento.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['PaginaDoAndamento'] },
-  'src/ui/Apelido.tsx': { motivo: 'peça reaproveitável sem linha no catálogo: catalogar (e pôr na Vitrine)', nomes: ['MarcaDaLetraEVersao', 'SufixoDaClaquete'] },
+  'src/ui/Apelido.tsx': { motivo: 'peça reaproveitável sem linha no catálogo: catalogar (e pôr na Vitrine)', nomes: ['SufixoDaClaquete'] },
   'src/ui/AusenciasDaPauta.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['AusenciasDoDia'] },
   'src/ui/BalaoDeInfo.tsx': { motivo: 'peça reaproveitável sem linha no catálogo: catalogar (e pôr na Vitrine)', nomes: ['IconeDoBalao'] },
   'src/ui/BancoDaConfiguracao.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['EstadoDoBanco', 'TamanhosDoBancoNaTela'] },

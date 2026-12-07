@@ -72,7 +72,8 @@ async function semear(s) {
   const como = (email) => (caminho, init = {}) => fetch(`${s.api}${caminho}`, { ...init, headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': email, ...init.headers } });
   await s.app.releituraPronta;
   for (const email of [CHEFE, LIA, EDU]) await como(email)('/eu/tour', { method: 'POST' });
-  const meta = { claquete: CLAQUETE, titulo: 'Superchef', programa: '', tipoPrograma: 'outro', dataExibicao: mais(hoje, 3), capitulo: null, edicao: '', praca: 'SP', redator: 'Bia Nunes', editor: 'Eva Manhã', locutor: 'Rui Voz', selo: 'Verifique a classificação indicativa', duracaoAlvoSeg: 30, duracaoModo: 'fechar', layout: 'padrao', status: 'rascunho' };
+  // #508: a V2 do roteiro (a V1 não aparece na barra)
+  const meta = { claquete: CLAQUETE, titulo: 'Superchef', programa: '', tipoPrograma: 'outro', dataExibicao: mais(hoje, 3), capitulo: null, edicao: '', praca: 'SP', redator: 'Bia Nunes', editor: 'Eva Manhã', locutor: 'Rui Voz', selo: 'Verifique a classificação indicativa', duracaoAlvoSeg: 30, duracaoModo: 'fechar', layout: 'padrao', status: 'rascunho', versao: 2 };
   const guardar = async (fala, marco, quem) => {
     const r = await como(LIA)(`/roteiros/${ID}`, { method: 'PUT', body: JSON.stringify({ roteiro: { id: ID, meta, doc: doc(fala, quem), revisao: 1, criadoEm: sp(mais(hoje, -3), '15:48'), atualizadoEm: new Date().toISOString() }, nArtes: 4, marco }) });
     if (!r.ok) throw new Error(`roteiro: ${r.status} ${await r.text()}`);
@@ -198,7 +199,7 @@ async function umTamanho(nav, s, [nomeDoTamanho, tamanho]) {
   assert.ok(g2.barra.height <= 48, `${nome}: a barra recolhida tem a altura de uma linha (${g2.barra.height}px)`);
   assert.ok(g2.barra.sw <= g2.barra.cw + 1, `${nome}: nada vaza da barra recolhida`);
   assert.ok(!g2.barraTexto.includes(ARQUIVO) && !/\.docx/i.test(g2.barraTexto) && !/do arquivo/i.test(g2.barraTexto), `${nome}: sem o nome do arquivo (${g2.barraTexto})`);
-  assert.match(g2.barraTexto, /v\d/, `${nome}: a versão na barra`);
+  assert.match(g2.barraTexto, /V\d/, `${nome}: a versão na barra (#508: a do roteiro, V2)`);
   assert.match(g2.barraTexto, /abrir a revisão/, `${nome}: o "abrir a revisão" na barra`);
   // o selo some antes do locutor
   assert.ok(!g2.selo || g2.locutor, `${nome}: o selo some antes do locutor`);

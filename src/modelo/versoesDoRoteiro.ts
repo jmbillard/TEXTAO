@@ -13,6 +13,7 @@ import { codigoDasVersoes, dataDaVersao, lerVersoes, lerVersoesConhecidas, MESES
 import { claqueteNoPadrao } from './correcaoDeGrafia.ts';
 import { MARCA_TODAS, pracasRegistradas, semPracaNoFim, type Praca } from './pracas.ts';
 import { chaveDaClaqueteNoPadrao, lerDataDaClaquete } from './vocabularios.ts';
+import { letraEVersaoNoFimDoNome } from './letraEVersao.ts';
 
 /** A ordem das letras do padrão, a de exibição (M D P N A H, #280): as versões lidas vêm sempre nela. */
 const ORDEM = ORDEM_DAS_VERSOES;
@@ -222,7 +223,8 @@ const ehCodigoConhecido = (bruto: string) => {
  * O nome da claquete (do roteiro, da Produção, do apelido) como a tela mostra (#334): como está, sem só o código das
  * versões entre parênteses no fim (também antes da praça: "Show 27/11 (H) RJ" → "Show 27/11 RJ"), porque o sufixo das
  * versões que valem toma o lugar dele. A letra da chamada e a versão do roteiro ("D", "B V2"), as letras soltas, o ano
- * e o código que o PROMeiro não conhece ("(CCXP)") ficam no nome: não são versão. A linha da planilha tem a leitura
+ * e o código que o PROMeiro não conhece ("(CCXP)") ficam no nome: não são versão (#508: a tela tira a letra e a versão
+ * do roteiro com `nomeESeloNaTela` e as leva ao selo da versão). A linha da planilha tem a leitura
  * dela (`lerVersoes`).
  */
 export function nomeNaTela(nome: string): string {
@@ -237,6 +239,24 @@ export function nomeNaTela(nome: string): string {
   if (semPraca === texto) return texto;
   const antes = tirar(semPraca);
   return antes !== null ? `${antes}${texto.slice(semPraca.length)}` : texto;
+}
+
+/**
+ * O nome da claquete e o selo da versão como a tela mostra (#508): o nome de `nomeNaTela` sem a letra e a versão do
+ * roteiro escritas no fim dele ("VEM AI 2027 V2", "… B", "… B V2"; também antes da praça), que vão só no selo da versão.
+ * O selo é a letra e a versão guardadas no roteiro (`marca`, a de `marcaDaLetraEVersao`); sem elas (a A V1, ou o roteiro
+ * que entrou como novo), a que o nome dizia. É só a exibição: o nome guardado não muda.
+ * @param marca a letra e a versão guardadas ('' na A V1 e sem roteiro)
+ */
+export function nomeESeloNaTela(nome: string, marca = ''): { nome: string; selo: string } {
+  const texto = nomeNaTela(nome);
+  let lido = letraEVersaoNoFimDoNome(texto);
+  if (!lido) {
+    const semPraca = semPracaNoFim(texto);
+    const antes = semPraca !== texto ? letraEVersaoNoFimDoNome(semPraca) : null;
+    if (antes) lido = { nome: `${antes.nome}${texto.slice(semPraca.length)}`, marca: antes.marca };
+  }
+  return { nome: lido?.nome ?? texto, selo: marca || lido?.marca || '' };
 }
 
 /** O sufixo das versões: o código no padrão; '' sem versão. A leitura só pelo dia vai sem o "?" no fim (#240): a

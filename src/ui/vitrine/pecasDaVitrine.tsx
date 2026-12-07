@@ -37,6 +37,7 @@ import { IconeDaCampanha } from '../PosterDaCampanha';
 import { PrazoDoCard, Exibe } from '../PrazoDaProducao';
 import { CardDaTela } from '../Producoes';
 import { Riscado } from '../Riscado';
+import { NomeDaClaquete, SeloDaVersao } from '../Apelido';
 import { CaminhosDoTopo, SeletorDeArea } from '../SeletorDeArea';
 import { EscolhaDaTextura } from '../TexturaDoPapel';
 import { AbasDoCriterio, ItemQueAbre, NumeroQueConta, Periodo, ResumoQueConta, TopoDoDia, VoltarParaHoje } from '../topoDaAgenda';
@@ -800,6 +801,21 @@ export const VITRINE: Record<string, NaVitrine> = {
   SeletorDoOriginal: { grupo: 'card', sem: 'Precisa do arquivo original do roteiro (o .docx ou o .pdf).' },
   BlocosDaDecupagem: { grupo: 'card', sem: 'Precisa do texto de um roteiro de verdade, decupado.' },
   TituloDoCard: { grupo: 'card', sem: SERVIDOR('o apelido da claquete (e grava o novo)') },
+  SeloDaVersao: {
+    grupo: 'card',
+    variacoes: [
+      v('no nome (o nome dizia V2)', () => <NomeDaClaquete nome="FESTA FICTICIA 2027 V2" />),
+      v('a letra e a versão guardadas', () => <NomeDaClaquete nome="FESTA FICTICIA 2027" marca="B V2" />),
+      v('no título do card', () => (
+        <h2 className="cu-titulo-h">
+          <span className="cu-titulo">
+            FESTA FICTICIA 2027
+            <SeloDaVersao marca="V2" noTitulo />
+          </span>
+        </h2>
+      )),
+    ],
+  },
   CapaDoFilme: { grupo: 'card', sem: SERVIDOR('o pôster do banco de filmes') },
   PedidoAvulso: { grupo: 'card', sem: 'Cria a Produção de verdade ao enviar: fica para a vitrine com o servidor de mentira.' },
   ListaDeAlteracoes: { grupo: 'card', sem: SERVIDOR('as alterações e as notas do card') },

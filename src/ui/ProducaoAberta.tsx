@@ -85,7 +85,7 @@ import { useTrocaDoRoteiro } from './trocaDoRoteiro';
 import { MenuDeContexto, type ItemDoMenu } from './MenuDeContexto';
 import { FilmeDoCard } from './FilmeDoCard';
 import { edicaoMaisProxima, entradasDaEdicao, trechosDosDias, type EntradaDaEdicao } from '../modelo/entradasDaEdicao';
-import { type VersoesDaChamada } from '../modelo/versoesDoRoteiro';
+import { nomeESeloNaTela, type VersoesDaChamada } from '../modelo/versoesDoRoteiro';
 import { useCodigoDasVersoes } from './CodigoDasVersoes';
 import { diaComASemana, diaEscrito as diaRelativo } from '../modelo/prazo';
 import { tempoDoRoteiro } from '../modelo/trecho';
@@ -765,8 +765,9 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   const campanhasDoCard = card.campanhas ?? [];
   const paraLigar = campanhasParaLigar(lida?.todasAsCampanhas ?? [], campanhasDoCard);
   const linhasDaPauta = daPauta?.linhas ?? lida?.naPauta ?? [];
-  // a versão do roteiro só a partir da V2 ou de uma letra (a letra e a versão do roteiro; sem elas, a versão lida)
-  const versaoDoRoteiro = card.letraEVersao || ((lida?.roteiro?.versao ?? 1) >= 2 ? `V${lida!.roteiro!.versao}` : '');
+  // a versão do roteiro só a partir da V2 ou de uma letra (a letra e a versão do roteiro; sem elas, a versão lida; sem
+  // nenhuma, a que o nome diz no fim, #508): a mesma no selo do título e na linha curta do texto, nunca a conta das cópias
+  const versaoDoRoteiro = nomeESeloNaTela(apelido || card.claquete || '', card.letraEVersao || ((lida?.roteiro?.versao ?? 1) >= 2 ? `V${lida!.roteiro!.versao}` : '')).selo;
   const ler = lida?.ler ?? null;
   const hashDoRoteiro = ler?.escrito ? hashDoEnvio(ler.escrito) : ler?.roteiro ? hashDoRoteiroAnexado(ler.roteiro) : '';
   const semAtracao = !card.atracao;
@@ -1258,10 +1259,10 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
     alternar('texto-ao-lado');
   };
   // #459: no card do editor (fora do celular, onde fica corrido), o roteiro numa coluna só vem em Vídeo e Áudio
-  const caixaDoTexto = texto && <TextoDoRoteiroNoCard producao={card.id} texto={texto} colunas={funcao === 'editor' && !celular} titulo={!roteiroNoLugar} encolher={roteiroNoLugar ? undefined : trocarORoteiro} duracao={duracao} revisao={hashDoRoteiro || undefined} pe={redatorDoTexto('texto')} />;
+  const caixaDoTexto = texto && <TextoDoRoteiroNoCard producao={card.id} texto={texto} versaoDoRoteiro={versaoDoRoteiro} colunas={funcao === 'editor' && !celular} titulo={!roteiroNoLugar} encolher={roteiroNoLugar ? undefined : trocarORoteiro} duracao={duracao} revisao={hashDoRoteiro || undefined} pe={redatorDoTexto('texto')} />;
   /* #471: recolhido, a barra de uma linha só (a versão e o dia, o tempo, o locutor, o selo, o redator e o "abrir a
      revisão"), sem o nome do arquivo */
-  const barraDoTexto = texto && <BarraDoTextoRecolhido texto={texto} tempo={tempoDaChamada} locutor={texto.meta?.locutor?.trim() || undefined} selo={selo || undefined} pe={redatorDoTexto('barra')} revisao={hashDoRoteiro || undefined} />;
+  const barraDoTexto = texto && <BarraDoTextoRecolhido texto={texto} versaoDoRoteiro={versaoDoRoteiro} tempo={tempoDaChamada} locutor={texto.meta?.locutor?.trim() || undefined} selo={selo || undefined} pe={redatorDoTexto('barra')} revisao={hashDoRoteiro || undefined} />;
   /* o texto do roteiro como seção: no celular, a que recolhe no topo (#408); encolhido no computador, a linha recolhida
      no topo da coluna (o chevron traz o roteiro de volta ao lado) */
   const secaoDoTexto =
@@ -1429,7 +1430,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
               <TituloDoCard alvo={alvo} claquete={card.claquete} apelido={apelido} podeMudar={armazenamento.tipo === 'servidor'} versaoDoRoteiro={versaoDoRoteiro} editar={editarApelido}>
                 {/* a prioridade (#247): só o grifo no título, e o menu do clique direito */}
                 <GrifoDaPrioridade alvo={{ producoes: [card.id] }} alta={card.alta} praca={card.praca} traco={tracoDe(card.id)} nome={apelido || card.claquete || 'a Produção'}>
-                  {apelido || card.claquete ? <NomeDaClaquete nome={apelido || card.claquete} versoes={versoes} /> : 'Sem claquete'}
+                  {apelido || card.claquete ? <NomeDaClaquete nome={apelido || card.claquete} versoes={versoes} comSelo={false} /> : 'Sem claquete'}
                 </GrifoDaPrioridade>
               </TituloDoCard>
               <div className="cu-cab-atracao">

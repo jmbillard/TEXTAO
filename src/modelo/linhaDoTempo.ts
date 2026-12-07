@@ -363,6 +363,11 @@ function acaoDoEvento(e: EventoDaLinha, itens: string): QuemEAcao | null {
     case 'editada':
       // o estado da edição da claquete, mudado no card aberto (#233), com o dia da posição na Pauta
       return por(`${ACAO_DA_EDICAO[String(e.depois)] ?? 'mudou a edição'}${e.campo ? ` (a da Pauta de ${diaCurto(e.campo)})` : ''}`);
+    case 'versao-do-roteiro':
+      /* #508: a letra e a versão do roteiro que mudaram (o antes e o depois, "V1" no começo): a versão nova que ficou com
+         o card ou a resposta "já foi liberada para exibição?" corrigida */
+      if (e.campo === 'corrigida') return por(`corrigiu a versão do roteiro: ${e.antes ?? 'V1'} → ${e.depois ?? 'V1'}`);
+      return por(`passou o roteiro para a ${e.depois ?? 'V1'}`);
     case 'versao-montada':
       // a versão da claquete montada na Pauta (#407), uma por letra; o desfazer conta o que voltou
       if (e.desfez) return por(e.depois ? `devolveu a versão ${e.campo ?? ''} como montada` : `desfez a versão ${e.campo ?? ''} montada`);

@@ -2,10 +2,9 @@ import { apelidoDaProducao, apelidoDoRoteiro, versoesAMaoDaProducao, versoesAMao
 import type { CardDaProducao } from '../modelo/producoesPorPraca';
 import { semPracaNoFim } from '../modelo/pracas';
 import { naPauta } from '../modelo/vocabularios';
-import { nomeNaTela, versoesDaChamada, type VersoesDaChamada } from '../modelo/versoesDoRoteiro';
+import { nomeESeloNaTela, versoesDaChamada, type VersoesDaChamada } from '../modelo/versoesDoRoteiro';
 import type { Resumo } from '../dados/armazenamento';
 import { DE_ONDE, SufixoDasVersoes } from './CodigoDasVersoes';
-import { marcaDepoisDoNome } from '../modelo/letraEVersao';
 import './apelido.css';
 
 /* O nome da claquete com as versões que ela sabe (#120, #152), nas fichas, nos cards e no editor. O apelido é um por
@@ -34,29 +33,34 @@ export function versoesDoCard(c: Pick<CardDaProducao, 'id' | 'claquete' | 'exibe
 }
 
 /** O nome da claquete com o sufixo das versões que ela sabe (#152), colado no fim: o código uma vez só, no padrão, com a
-    dica do significado e de onde veio. Com a opção desligada, só o nome. */
-export function NomeDaClaquete({ nome, versoes, marca = '' }: { nome: string; versoes?: VersoesDaChamada; marca?: string }) {
+    dica do significado e de onde veio. Com a opção desligada, só o nome. Depois, o selo da versão (#508): a letra e a
+    versão do roteiro saem do texto do nome e vão só no selo.
+    @param marca a letra e a versão guardadas no roteiro ('' na A V1; sem elas, vale a que o nome diz)
+    @param comSelo sem ele, quem chama põe o selo (o título do card, que o leva no fim) */
+export function NomeDaClaquete({ nome, versoes, marca = '', comSelo = true }: { nome: string; versoes?: VersoesDaChamada; marca?: string; comSelo?: boolean }) {
+  const naTela = nomeESeloNaTela(nome, marca);
   return (
     <>
-      {nomeNaTela(nome)}
+      {naTela.nome}
       <SufixoDaClaquete versoes={versoes} />
-      <MarcaDaLetraEVersao marca={marca} nome={nome} />
+      {comSelo && <SeloDaVersao marca={naTela.selo} />}
     </>
   );
 }
 
-/** A letra e a versão do roteiro depois do nome (#156, #166): só o que não é o início ("B", "V2", "B V2"; nada na A
-    V1) e não de novo, se o nome já diz. É outra coisa que o código das versões da chamada, que vem antes.
-    @param marca a de `marcaDaLetraEVersao` ('' na A V1) */
-export function MarcaDaLetraEVersao({ marca, nome }: { marca: string; nome: string }) {
-  const mostrar = marcaDepoisDoNome(marca, nome);
-  if (!mostrar) return null;
-  return (
-    <span className="marca-letra-versao" title={`Letra e versão do roteiro: ${mostrar}`}>
-      {' '}
-      {mostrar}
+/** O selo da versão (#508): a letra e a versão do roteiro no fim do título e da claquete ("B", "V2", "B V2"), em todo
+    lugar onde eles aparecem; nada na A V1. Sempre aparece quando há o que dizer: a letra e a versão saem do texto do nome
+    (`nomeESeloNaTela`). É outra coisa que o código das versões da chamada, que vem antes, e que o selo da faixa etária.
+    @param marca a de `nomeESeloNaTela` ('' na A V1) */
+export function SeloDaVersao({ marca, noTitulo = false }: { marca: string; /** a medida do título do card (#459: a pastilha depois do "(PAH)") */ noTitulo?: boolean }) {
+  if (!marca) return null;
+  const selo = (
+    <span className={noTitulo ? 'selo-da-versao cu-versao pa-versao' : 'selo-da-versao no-nome'} title={`A versão do roteiro: ${marca} (a V1 não aparece)`}>
+      {marca}
     </span>
   );
+  // depois do nome, com o espaço do texto (o nome se lê "FESTA 12/12 V2" ao copiar); no título do card, colado (#459)
+  return noTitulo ? selo : <> {selo}</>;
 }
 
 /** Só o sufixo das versões que a claquete sabe (#152), para o nome que a tela já escreve (com o marca-texto, a

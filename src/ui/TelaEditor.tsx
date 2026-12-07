@@ -49,11 +49,11 @@ import { ehDoTour, enviarExemplo } from '../tour/exemplo';
 import { ajustarSelecao } from '../editor/selecao';
 import { gestoNaLista, SEGURAR_MS } from './gestoNaLista';
 import { enviadoNoTour, enviarNoTour } from '../tour/TourDaRevisao';
-import { MarcaDaLetraEVersao, planilhaDaClaquete, SufixoDaClaquete } from './Apelido';
+import { planilhaDaClaquete, SeloDaVersao, SufixoDaClaquete } from './Apelido';
 import { useColunaQueCabe } from './colunaQueCabe';
 import { letraEVersaoDoRoteiro, marcaDaLetraEVersao } from '../modelo/letraEVersao';
 import { apelidoDoRoteiro, useApelidos, versoesAMaoDoRoteiro } from '../dados/apelidos';
-import { nomeNaTela, versoesDaChamada, versoesDoRoteiro } from '../modelo/versoesDoRoteiro';
+import { nomeESeloNaTela, versoesDaChamada, versoesDoRoteiro } from '../modelo/versoesDoRoteiro';
 import { diaEmSaoPaulo } from '../modelo/pauta';
 import { cadeadoNaRevisao, versoesNaRevisao } from '../modelo/cadeado';
 import { CadeadoDoTexto } from './CadeadoDoTexto';
@@ -1319,14 +1319,16 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   // a claquete do topo: a regra da agenda (o nome de hoje na produção da arte; senão o guardado no padrão da casa)
   const nomeNoTopo = claqueteParaMostrar(meta, nomeNaProducao ? { claquete: nomeNaProducao } : null, inicial.id);
   // as versões que a claquete sabe (#152, #334): à mão, da planilha ou do roteiro, como o sufixo, uma vez só, se a
-  // pessoa liga; o código entre parênteses do nome sai, e o resto do nome (a letra, a versão do roteiro) fica
-  const claqueteNoTopo = nomeNaTela(nomeNoTopo) || meta.programa || 'Roteiro';
+  // pessoa liga; o código entre parênteses do nome sai, e a letra e a versão do roteiro escritas no fim dele também
+  // (#508): vão só no selo da versão (as guardadas; sem elas, as do nome)
+  const naTela = nomeESeloNaTela(nomeNoTopo, marcaDaLetraEVersao(letraEVersaoDoRoteiro(meta)));
+  const claqueteNoTopo = naTela.nome || meta.programa || 'Roteiro';
   const versoesNoTopo = versoesDaChamada({ lidas: versoesLidas, claquete: meta.claquete, planilha: planilhaDaClaquete(meta.claquete, inicial.planilha), apelido: apelidoDoRoteiro(inicial.id), mao: versoesAMaoDoRoteiro(inicial.id), dia: meta.dataExibicao ?? '' });
-  // o código das versões da chamada e, depois, a letra e a versão do roteiro (#166), só o que não é o início
+  // o código das versões da chamada e, depois, o selo da versão (#166, #508), só o que não é o início
   const sufixoNoTopo = nomeNoTopo ? (
     <>
       <SufixoDaClaquete versoes={versoesNoTopo} />
-      <MarcaDaLetraEVersao marca={marcaDaLetraEVersao(letraEVersaoDoRoteiro(meta))} nome={claqueteNoTopo} />
+      <SeloDaVersao marca={naTela.selo} />
     </>
   ) : null;
   // o título do topo (#240): como o do card aberto, o clique dá ou muda o apelido ali mesmo; com apelido, a claquete

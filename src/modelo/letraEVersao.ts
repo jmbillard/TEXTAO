@@ -34,13 +34,23 @@ export function proximaLetraEVersao(anterior: LetraEVersao, liberada: boolean): 
     "B V2" nas outras. */
 export const marcaDaLetraEVersao = ({ letra, versao }: LetraEVersao): string => [letra !== 'A' ? letra : '', versao > 1 ? `V${versao}` : ''].filter(Boolean).join(' ');
 
-/** A marca da letra e da versão para pôr depois do nome (#166): '' quando o nome já diz. A que tem a versão ("V2",
-    "B V2") vale em qualquer lugar do nome, como no #156; a letra sozinha, só no fim ("… B"), para não confundir com uma
-    palavra do nome. */
-export function marcaDepoisDoNome(marca: string, nome: string): string {
-  if (!marca) return '';
-  const padrao = `\\b${marca.replace(/ /g, '\\s+')}\\b`;
-  return new RegExp(/V\d/.test(marca) ? padrao : `${padrao}\\W*$`, 'i').test(nome) ? '' : marca;
+/** A letra e a versão escritas no fim do nome, com espaço, "_" ou "-" antes: "V2", "B V2" (a letra maiúscula). */
+const VERSAO_NO_FIM = /[\s_-]+(?:([B-Z])[\s_-]+)?[Vv]([1-9]\d{0,2})$/;
+/** Só a letra no fim ("… B"), maiúscula, da B em diante: a A não aparece. */
+const LETRA_NO_FIM = /\s+([B-Z])$/;
+
+/**
+ * A letra e a versão do roteiro escritas no fim do nome (#508): "VEM AI 2027 V2", "… B", "… B V2". Volta o nome sem
+ * elas e a marca no padrão ("V2", "B", "B V2"; '' na V1, que não aparece), ou null quando o nome não termina nelas. O
+ * nome sozinho ("V2") não perde nada.
+ */
+export function letraEVersaoNoFimDoNome(nome: string): { nome: string; marca: string } | null {
+  const texto = nome.trimEnd();
+  const v = VERSAO_NO_FIM.exec(texto);
+  if (v && texto.slice(0, v.index).trim()) return { nome: texto.slice(0, v.index), marca: marcaDaLetraEVersao({ letra: v[1] ?? 'A', versao: Number(v[2]) }) };
+  const l = LETRA_NO_FIM.exec(texto);
+  if (l && texto.slice(0, l.index).trim()) return { nome: texto.slice(0, l.index), marca: l[1] };
+  return null;
 }
 
 /** A letra e a versão de quem fica, guardadas na meta (#166), com a anterior e a resposta para corrigir depois. */

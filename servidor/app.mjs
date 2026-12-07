@@ -3099,7 +3099,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   }
 
   /**
-   * Guarda uma versão quando faz sentido: a primeira, a cada 5 min de edição, ou num marco (exportou, restaurou).
+   * Guarda uma versão quando faz sentido: a primeira, a cada 5 min de edição, ou num marco (exportou, restaurou). #508:
+   * a cópia do texto não é a versão do roteiro; exportar sem mudar o texto não guarda cópia.
    * #427: a primeira versão do Roteiro escrito no PROMeiro é a da primeira letra digitada ("começou", por quem
    * digitou), não a da criação vazia; e a primeira edição depois da reprovação fica guardada na hora ("corrigiu"), para
    * a linha do tempo contar a correção.
@@ -3112,9 +3113,27 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const reprovadoEm = ultima && escrito && !motivo ? aprovacao.paraCorrigirDesde(id) : null;
     const corrigiu = !!reprovadoEm && Date.parse(ultima.criado_em) <= Date.parse(reprovadoEm);
     if (ultima && !motivo && !corrigiu && Date.parse(agora) - Date.parse(ultima.criado_em) < INTERVALO_VERSAO_MS) return;
-    // #401: a edição que não muda o texto (a meta que o app preenche sozinho, a marca de uma arte) não vira versão
-    if (ultima && !motivo && textoGuardado(ultima.meta, ultima.doc) === textoGuardado(meta, doc)) return;
+    // #401: a edição que não muda o texto (a meta que o app preenche sozinho, a marca de uma arte) não vira versão.
+    // #508: exportar também não: a cópia só fica quando o texto mudou desde a última
+    if (ultima && (!motivo || motivo === 'exportou') && textoGuardado(ultima.meta, ultima.doc) === textoGuardado(meta, doc)) return;
     q.novaVersao.run(id, (ultima?.n ?? 0) + 1, agora, eu.email, eu.nome, motivo || (corrigiu ? 'corrigiu' : ultima ? 'edição' : escrito ? 'começou' : 'criação'), meta, doc);
+  }
+
+  /**
+   * #508: a versão do roteiro (a letra e a versão, `marcaDaLetraEVersao`) que mudou vai para a linha do tempo de cada
+   * Produção ligada a ele, com quem e quando: a versão nova que ficou com o card ('nova') ou a resposta "já foi liberada
+   * para exibição?" corrigida ('corrigida'). A V1 vai escrita. Fora de transação (o `doPROMeiro` abre a dele).
+   * @param roteiroId o roteiro que está ligado às Produções agora
+   */
+  function anotarAVersaoDoRoteiro(roteiroId, metaAntes, metaDepois, eu, campo = 'nova') {
+    try {
+      const antes = marcaDaLetraEVersao(letraEVersaoDaFoto(metaAntes)) || 'V1';
+      const depois = marcaDaLetraEVersao(letraEVersaoDaFoto(metaDepois)) || 'V1';
+      if (antes === depois) return;
+      for (const p of producoes.idsDoRoteiro(roteiroId)) producoes.doPROMeiro(p, [{ tipo: 'versao-do-roteiro', campo, antes, depois }], { email: eu.email, nome: eu.nome ?? eu.email });
+    } catch (e) {
+      console.warn(`[linha do tempo] não anotei a versão do roteiro ${roteiroId}: ${e instanceof Error ? e.message : e}`);
+    }
   }
 
   /**
@@ -3229,7 +3248,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // na Fila; o card e o Trello só mudam quando a revisão envia
       if (e && comCardHerdado(e)) {
         q.marcarEnvio.run(id, ENVIO_HERDADO, e.card_id, e.url, null, e.avisos, e.em, null, e.por_nome);
+        const antes = q.um.get(corpo.herdarDe);
         producoes.passarORoteiro(corpo.herdarDe, id);
+        // #508: a versão nova que ficou com o card, na linha do tempo dele
+        anotarAVersaoDoRoteiro(id, antes ? JSON.parse(antes.meta) : null, JSON.parse(q.um.get(id)?.meta ?? 'null'), eu);
         avisarFila('alterado', id, eu);
       } else if (e) q.marcarEnvio.run(id, e.estado, e.card_id, e.url, e.erro, e.avisos, e.em, null, e.por_nome);
       return json(res, 200, { herdado: !!e });
@@ -3709,6 +3731,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         db.exec('ROLLBACK');
         throw e;
       }
+      // #508: a versão nova que ficou com o card da anterior, na linha do tempo dele
+      if (anteriorLinha) anotarAVersaoDoRoteiro(novo, JSON.parse(anteriorLinha.meta ?? 'null'), nova.meta, eu);
       // a sala do escrito fica sabendo da claquete (quem está nela vê na hora; a guardada recebe para a próxima abertura)
       metaNoYdoc(id, metaDoEscrito);
       // #387: o escrito guarda o id real de cada marca de arte que ainda não tinha (o mesmo da cópia, pelo texto do trecho)
@@ -8008,6 +8032,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         else if (atual && !pelaSala && atual.meta !== meta && !salas.get(id)?.conexoes.size) metaNoYdoc(id, r.meta);
         versionar(id, eu, meta, doc, motivo, agora);
         db.exec('COMMIT');
+        // #508: a letra e a versão mudadas no roteiro que já está com o card (a resposta da liberação corrigida, a versão
+        // nova que ficou com ele), na linha do tempo do card
+        if (atual) {
+          const metaAntes = JSON.parse(atual.meta);
+          const corrigida = !!metaAntes?.substituiu && !!r.meta?.substituiu && metaAntes.substituiu.liberada !== r.meta.substituiu.liberada;
+          anotarAVersaoDoRoteiro(id, metaAntes, r.meta, eu, corrigida ? 'corrigida' : 'nova');
+        }
         // #281: o roteiro que ganhou uma atração recém-cadastrada fica anotado para o desfazer do cadastro
         if (atual) cadastrosDesfaziveis.roteiroMudou(id, JSON.parse(atual.meta)?.programa ?? '', r.meta?.programa ?? '');
       } catch (e) {
