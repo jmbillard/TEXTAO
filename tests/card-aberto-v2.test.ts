@@ -1,34 +1,52 @@
 import { describe, expect, it } from 'vitest';
-import { abreNoTopo, arranjoDoCard, colunasDoCorpo, encolheDepoisDaRolagem, recuoAoEncolher, somemNaBarra } from '../src/modelo/arranjoDoCard';
+import { arranjoDoCard, calcoDaOutra, colunasDoCorpo, passoDaCabeca, poucoParaRolar, somemNaBarra } from '../src/modelo/arranjoDoCard';
 import { edicaoMaisProxima, entradasDaEdicao } from '../src/modelo/entradasDaEdicao';
 import { comASecao, CHAVE_DAS_SECOES, secoesAbertas } from '../src/modelo/secoesDoCard';
 
 /* O card aberto v2 (#441, o protótipo aprovado): a cabeça que encolhe ao rolar, o arranjo pelo estado (duas colunas só
    com o roteiro à vista), o roteiro encolhido guardado como preferência e o resumo da Edição recolhida. */
 
-describe('a cabeça que encolhe', () => {
-  // a cabeça aberta tem 160 px e a encolhida, 96: o que some mede 64 px
-  const delta = 64;
-  it('a área que a pessoa rola decide: rolou o tanto que a cabeça encolhe, encolhe', () => {
-    expect(encolheDepoisDaRolagem({ rolagem: 64, delta })).toBe(true);
-    expect(encolheDepoisDaRolagem({ rolagem: 300, delta })).toBe(true);
+describe('a cabeça que encolhe com o gesto (#459: contínua, sem animação que recomeça)', () => {
+  // a cabeça aberta tem 160 px e a encolhida, 96: o que some mede 64 px (n)
+  const n = 64;
+  const base = { n, pouco: false, seco: false };
+  it('descendo, a cabeça encolhe o tanto que rolou e o calço da área cresce o mesmo tanto (o conteúdo anda 1:1)', () => {
+    expect(passoDaCabeca({ ...base, p: 0, calco: 0, ant: 0, st: 16 })).toEqual({ p: 0.25, calco: 16 });
+    expect(passoDaCabeca({ ...base, p: 0.25, calco: 16, ant: 16, st: 48 })).toEqual({ p: 0.75, calco: 48 });
   });
-  it('de volta para cima disso, abre (mesmo que a outra coluna continue rolada: só conta a que rolou)', () => {
-    expect(encolheDepoisDaRolagem({ rolagem: 63, delta })).toBe(false);
-    expect(encolheDepoisDaRolagem({ rolagem: 0, delta })).toBe(false);
+  it('encolhida de todo, continuar descendo não mexe em nada', () => {
+    expect(passoDaCabeca({ ...base, p: 1, calco: 64, ant: 200, st: 260 })).toEqual({ p: 1, calco: 64 });
   });
-  it('sem o que sumir (a cabeça do mesmo tamanho), nunca encolhe', () => {
-    expect(encolheDepoisDaRolagem({ rolagem: 500, delta: 0 })).toBe(false);
+  it('subindo, só abre quando o calço entra à vista, e pelo tanto que entrou', () => {
+    // rolada bem abaixo do calço: sobe a rolagem, a cabeça fica
+    expect(passoDaCabeca({ ...base, p: 1, calco: 64, ant: 300, st: 200 })).toEqual({ p: 1, calco: 64 });
+    // o calço (64) entra à vista com a rolagem em 48: abre 16 px
+    expect(passoDaCabeca({ ...base, p: 1, calco: 64, ant: 70, st: 48 })).toEqual({ p: 0.75, calco: 48 });
+    expect(passoDaCabeca({ ...base, p: 0.75, calco: 48, ant: 48, st: 0 })).toEqual({ p: 0, calco: 0 });
   });
-  it('ao encolher, cada área ganha em cima o recuo do tanto que já rolou, até o tanto que a cabeça encolhe: nada pula', () => {
-    expect(recuoAoEncolher(20, delta)).toBe(20);
-    expect(recuoAoEncolher(400, delta)).toBe(64);
-    expect(recuoAoEncolher(-5, delta)).toBe(0);
+  it('com pouco para rolar, a cabeça não encolhe', () => {
+    expect(passoDaCabeca({ ...base, pouco: true, p: 0, calco: 0, ant: 0, st: 40 })).toEqual({ p: 0, calco: 0 });
   });
-  it('o gesto para cima com todas as áreas no alto (abaixo do tanto que encolhe) abre a cabeça', () => {
-    expect(abreNoTopo([0, 10], delta)).toBe(true);
-    expect(abreNoTopo([0, 64], delta)).toBe(false);
-    expect(abreNoTopo([], delta)).toBe(true);
+  it('sem movimento (o reduzido), a cabeça troca de uma vez passando do limiar', () => {
+    expect(passoDaCabeca({ ...base, seco: true, p: 0, calco: 0, ant: 0, st: 10 })).toEqual({ p: 0, calco: 0 });
+    expect(passoDaCabeca({ ...base, seco: true, p: 0, calco: 0, ant: 10, st: 30 })).toEqual({ p: 1, calco: 30 });
+    expect(passoDaCabeca({ ...base, seco: true, p: 1, calco: 30, ant: 30, st: 20 })).toEqual({ p: 0, calco: 0 });
+  });
+  it('as outras áreas: paradas pelo calço; no começo, acompanham a cabeça (sem calço)', () => {
+    // a cabeça encolheu 10 px: a área rolada guarda 10 px a mais de calço (até a rolagem dela)
+    expect(calcoDaOutra({ d: 10, st: 100, calco: 20 })).toEqual({ calco: 30, noTopo: false });
+    expect(calcoDaOutra({ d: 10, st: 25, calco: 20 })).toEqual({ calco: 25, noTopo: false });
+    // no começo (a rolagem não passa do calço): sem calço, no alto
+    expect(calcoDaOutra({ d: 10, st: 20, calco: 20 })).toEqual({ calco: 0, noTopo: true });
+    // a cabeça abriu 10 px: o calço diminui o mesmo tanto
+    expect(calcoDaOutra({ d: -10, st: 100, calco: 30 })).toEqual({ calco: 20, noTopo: false });
+    expect(calcoDaOutra({ d: -10, st: 100, calco: 4 })).toEqual({ calco: 0, noTopo: false });
+  });
+  it('pouco para rolar: até 180 px, medido com a cabeça aberta', () => {
+    expect(poucoParaRolar({ altura: 700, calco: 0, visivel: 600, p: 0, n })).toBe(true);
+    expect(poucoParaRolar({ altura: 900, calco: 0, visivel: 600, p: 0, n })).toBe(false);
+    // encolhida, a área à vista cresceu n e o calço entrou na altura: a conta é a mesma da aberta
+    expect(poucoParaRolar({ altura: 964, calco: 64, visivel: 664, p: 1, n })).toBe(false);
   });
 });
 

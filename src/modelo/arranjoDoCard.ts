@@ -41,16 +41,42 @@ export type PecaQueSome = (typeof SOMEM_NA_BARRA)[number];
 /** As que somem quando as `n` primeiras não cabem. */
 export const somemNaBarra = (n: number): PecaQueSome[] => SOMEM_NA_BARRA.slice(0, Math.max(0, Math.min(n, SOMEM_NA_BARRA.length)));
 
+/* #459 (a spec 5.1): a cabeça que encolhe e abre com o gesto, quadro a quadro, sem animação que recomece. O progresso
+   `p` vai de 0 (aberta) a 1 (encolhida); `n` é o tanto que a cabeça encolhe. Cada área que rola tem em cima um calço,
+   do tamanho que a cabeça já encolheu enquanto ela rolava: o conteúdo anda junto com o gesto, sem parar nem pular. */
+
+/** Abaixo disso de rolagem, sem movimento (o reduzido), a cabeça fica aberta; acima, encolhida de uma vez. */
+export const LIMIAR_SECO = 24;
+/** Com até isso para rolar (medido com a cabeça aberta), a cabeça não encolhe. */
+export const POUCO_PARA_ROLAR = 180;
+
 /**
- * A cabeça depois de a pessoa rolar uma área: rolou o tanto que a cabeça encolhe (`delta`, a altura do que some),
- * encolhe; voltou para cima disso, abre. Só a área que rolou decide (a outra coluna rolada não prende a cabeça).
+ * Um passo da rolagem da área do gesto: de `ant` para `st`. Descendo, a cabeça encolhe o tanto que rolou e o calço
+ * cresce o mesmo tanto; subindo, a cabeça só abre quando o calço entra à vista, e o calço diminui o mesmo tanto.
  */
-export const encolheDepoisDaRolagem = ({ rolagem, delta }: { rolagem: number; delta: number }) => delta > 0 && rolagem >= delta;
+export function passoDaCabeca({ p, n, calco, ant, st, pouco, seco }: { p: number; n: number; calco: number; ant: number; st: number; pouco: boolean; seco: boolean }): { p: number; calco: number } {
+  const ds = st - ant;
+  if (n < 1 || !ds) return { p, calco };
+  if (ds > 0) {
+    if (p >= 1 || pouco) return { p, calco };
+    const dp = seco ? (st > LIMIAR_SECO ? 1 - p : 0) : Math.min(1 - p, ds / n);
+    return { p: p + dp, calco: Math.min(st, calco + dp * n) };
+  }
+  if (p > 0 && (st < calco || (seco && st <= LIMIAR_SECO))) {
+    const dp = seco ? p : Math.min(p, (calco - st) / n);
+    return { p: p - dp, calco: Math.max(0, calco - dp * n) };
+  }
+  return { p, calco };
+}
 
-/** O recuo em cima da área ao encolher: o tanto que ela já rolou, até o que a cabeça encolhe (o que está à vista fica
-    parado, nada pula). */
-export const recuoAoEncolher = (rolagem: number, delta: number) => Math.max(0, Math.min(rolagem, delta));
+/**
+ * O calço de uma área que não é a do gesto, quando a cabeça muda `d` px (positivo: encolheu): ela fica parada pelo
+ * calço; no começo (a rolagem não passa do calço) e com a cabeça encolhendo, acompanha a cabeça, sem calço e no alto.
+ */
+export function calcoDaOutra({ d, st, calco }: { d: number; st: number; calco: number }): { calco: number; noTopo: boolean } {
+  if (d > 0 && st - calco <= 1) return { calco: 0, noTopo: true };
+  return { calco: d > 0 ? Math.min(st, calco + d) : Math.max(0, calco + d), noTopo: false };
+}
 
-/** Encolhida, com todas as áreas no alto (abaixo do tanto que encolhe), o gesto para cima (a roda, o dedo) abre a
-    cabeça: no alto não há rolagem para avisar. */
-export const abreNoTopo = (rolagens: readonly number[], delta: number) => rolagens.every((r) => r < delta);
+/** Pouco para rolar (a cabeça não encolhe): o que a área tem a mais que a vista dela, medido com a cabeça aberta. */
+export const poucoParaRolar = ({ altura, calco, visivel, p, n }: { altura: number; calco: number; visivel: number; p: number; n: number }) => altura - calco - (visivel - p * n) <= POUCO_PARA_ROLAR;

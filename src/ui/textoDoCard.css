@@ -11,6 +11,9 @@
 /* a área que rola fica dentro do raio: a rolagem num filho, com o recuo embaixo */
 .cu-texto-rolar { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 4px 22px 14px; scrollbar-width: thin; }
 .cu-texto-rolar .texto { min-height: 0; cursor: default; caret-color: transparent; }
+/* #459: o Roteiro que abre ali mesmo (o do editor, o do celular) rola junto com o card: não é uma área que rola (senão a
+   roda e o dedo param nele, sem passar a rolagem adiante) */
+.cu-secao .cu-texto-rolar { overflow: visible; overflow-x: clip; overscroll-behavior: auto; }
 /* no computador, a letra um pouco menor que a da folha, para a coluna do card; no celular, a letra da revisão (#417) */
 @media (min-width: 601px) {
   .cu-texto-rolar .texto p { font-size: 14.5px; padding: 5px 0; }
