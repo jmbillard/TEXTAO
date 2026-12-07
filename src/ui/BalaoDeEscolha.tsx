@@ -13,11 +13,22 @@ import './configuracao.css';
    A busca acha sem caixa nem acento, cada palavra no nome ou na nota ("grinch 2018"). Na troca do filme da exibição
    (#216), o cadastro inteiro: só as primeiras `limite` à vista, e o vazio diz `vazio`. */
 
-/** Fecha o que está aberto ao tocar fora dele ou com o Esc. */
-export function useFecharFora(caixa: RefObject<HTMLElement | null>, aberto: boolean, fechar: () => void) {
+/** Fecha o que está aberto ao tocar fora dele ou com o Esc. Com `ancora` (o retângulo do botão que abriu), o toque nesse
+    botão não conta como fora (#509): é o clique dele que fecha; senão, o pointerdown fechava e o clique abria de novo. */
+export function useFecharFora(caixa: RefObject<HTMLElement | null>, aberto: boolean, fechar: () => void, ancora?: DOMRect | null) {
   useEffect(() => {
     if (!aberto) return;
-    const fora = (e: PointerEvent) => !caixa.current?.contains(e.target as Node) && fechar();
+    const fora = (e: PointerEvent) => {
+      if (caixa.current?.contains(e.target as Node)) return;
+      const gatilho = ancora && e.target instanceof Element ? e.target.closest('[aria-expanded="true"]') : null;
+      if (gatilho && ancora) {
+        const r = gatilho.getBoundingClientRect();
+        const x = ancora.left + ancora.width / 2;
+        const y = ancora.top + ancora.height / 2;
+        if (x >= r.left - 1 && x <= r.right + 1 && y >= r.top - 1 && y <= r.bottom + 1) return;
+      }
+      fechar();
+    };
     const tecla = (e: KeyboardEvent) => e.key === 'Escape' && fechar();
     window.addEventListener('pointerdown', fora, true);
     window.addEventListener('keydown', tecla);
@@ -25,7 +36,7 @@ export function useFecharFora(caixa: RefObject<HTMLElement | null>, aberto: bool
       window.removeEventListener('pointerdown', fora, true);
       window.removeEventListener('keydown', tecla);
     };
-  }, [caixa, aberto, fechar]);
+  }, [caixa, aberto, fechar, ancora]);
 }
 
 export interface OpcaoDoBalao {
@@ -88,7 +99,17 @@ export function BalaoDeEscolha({
 }) {
   const [busca, setBusca] = useState('');
   const caixa = useRef<HTMLDivElement>(null);
-  useFecharFora(caixa, true, fechar);
+  useFecharFora(caixa, true, fechar, ancora);
+  // #509: ao fechar, o foco (que a busca levou) volta ao botão que abriu, se ninguém o pôs em outro lugar
+  const abriuEm = useRef<Element | null>(typeof document === 'undefined' ? null : document.activeElement);
+  useEffect(
+    () => () => {
+      const botao = abriuEm.current;
+      const foco = document.activeElement;
+      if (botao instanceof HTMLElement && botao.isConnected && (!foco || foco === document.body)) botao.focus();
+    },
+    [],
+  );
   // pelo teclado (#343): sem a busca, o foco abre na opção escolhida (ou na primeira); as setas andam pelas opções e,
   // da busca, a seta para baixo desce para elas
   useEffect(() => {
@@ -210,7 +231,8 @@ export function EscolhaNoBalao({ valor, opcoes, escolher, rotulo, titulo, vazio 
         data-valor={atual?.id ?? ''}
         disabled={disabled}
         onClick={(e) => {
-          if (ancora || performance.now() - fechouEm.current < 250) return;
+          if (ancora) return fechar(); // #509: o clique no botão que abriu fecha (o pointerdown dele não fecha)
+          if (performance.now() - fechouEm.current < 250) return;
           setAncora(e.currentTarget.getBoundingClientRect());
         }}
       >
