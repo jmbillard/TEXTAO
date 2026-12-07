@@ -1051,11 +1051,12 @@ async function oDia(navegador, url, tema, teable, api, app) {
   assert.deepEqual(await unhas(p.locator('.pauta-sanfona')), [], 'o dia sem unha');
   await capturar(p, `07-dia-carla-${nome}`);
 
-  // a ficha da Festa: no card (#233), a Edição e editor: a Carla é você; e os avisos da posição
+  // a ficha da Festa: no card (#233), o editor na ficha da cabeça (#459: o card do editor não tem a seção Edição): a
+  // Carla é você; e os avisos da posição
   const festa = cardDe(coluna(p, 'Carla Duarte'), 'Festa da Vila');
   await festa.locator('.pauta-claquete-botao').click();
-  await abrirASecao(p, 'edicao');
-  await p.locator('.cu-secao[data-secao="edicao"] .cu-pessoa.voce', { hasText: 'Carla' }).waitFor();
+  await p.locator('.card-aberto .cu-cab-ficha .cu-pessoa.voce', { hasText: 'Carla' }).waitFor();
+  assert.equal(await p.locator('.card-aberto .cu-secao[data-secao="edicao"]').count(), 0, 'o card do editor sem a seção Edição');
   assert.match(await p.locator('.pauta-ficha-avisos').textContent(), /para a posição.*Redator vem acompanhar a edição/);
   await p.keyboard.press('Escape');
   await fechou(p);
@@ -1831,9 +1832,10 @@ async function oCardNaPauta(navegador, url, db) {
         await card.locator('.cu-corpo-do-card').waitFor();
         await card.locator('.cu-secao[data-secao="artes"] .pa-arte').first().waitFor({ state: 'attached' });
         assert.equal(await card.getAttribute('data-funcao'), funcao, `${nome}: a função pelo papel`);
-        // #441: as seções numa coluna só, na ordem de cada função (sem o Roteiro, que vai para o pé do texto)
+        // #441: as seções numa coluna só, na ordem de cada função (sem o Roteiro, que vai para o pé do texto); #459 e
+        // #501: o Design junta as artes e as alterações, e o card do editor não tem a Edição (o editor fica na ficha)
         const ordem = await card.locator(':is(.cu-lado-rola, .cu-rola) > .cu-secao[data-secao]').evaluateAll((l) => l.map((e) => e.dataset.secao).filter((s) => s !== 'texto' && s !== 'descricao'));
-        assert.deepEqual(ordem.slice(0, funcao === 'designer' ? 4 : 2), funcao === 'designer' ? ['artes', 'alteracoes', 'edicao', 'caminhos'] : ['edicao', 'caminhos'], `${nome}: a ordem das seções (${ordem})`);
+        assert.deepEqual(ordem.slice(0, funcao === 'designer' ? 4 : 2), funcao === 'designer' ? ['artes', 'edicao', 'caminhos', 'anexos'] : ['caminhos', 'artes'], `${nome}: a ordem das seções (${ordem})`);
         // o tempo e o selo do roteiro, à vista (#441: na linha da versão do texto; no celular, na linha do texto recolhido)
         assert.equal(await card.locator('.cu-corpo-do-card .cu-tempo-da-chamada').first().textContent(), "30''");
         assert.equal(await card.locator('.cu-corpo-do-card .cu-selo').first().textContent(), 'A14');
@@ -1843,9 +1845,11 @@ async function oCardNaPauta(navegador, url, db) {
         assert.equal((await card.locator('.cda-base .cdc-texto').getAttribute('aria-label')).replace(/\s+/g, ''), `EDITRJ\\VARIEDADES\\SHOWDATARDE\\SHOWDATARDE${diaMes(hoje).replace('/', '-')}`, `${nome}: as bases`);
         assert.equal((await card.locator('.cda-saida .cdc-texto').getAttribute('aria-label')).replace(/\s+/g, ''), '\\\\arte-ficticia\\PROMO\\OUTPUT\\SHOWDATARDE');
         assert.equal(await card.locator('.cda-sistema').count(), 0, `${nome}: sem a troca Windows / Mac`);
-        // #459: as colunas CPX e IA nos dois cards; no do editor, o fogo só para ler
+        // #459: as colunas CPX e IA nos dois cards; no do editor, o fogo só para ler (na arte, o Show da Tarde já foi
+        // entregue, e o fogo do entregue também não sobe)
         assert.ok((await card.locator('.cu-secao[data-secao="artes"] .cx').count()) > 0, `${nome}: o fogo nos dois cards`);
-        assert.equal(await card.locator('.cu-secao[data-secao="artes"] .cx').first().isDisabled(), funcao === 'editor', `${nome}: o fogo só sobe na arte`);
+        assert.equal((await card.locator('.cu-status').first().textContent()).trim(), funcao === 'editor' ? 'Entrada' : 'Entregue', `${nome}: a etapa de cada função`);
+        assert.equal(await card.locator('.cu-secao[data-secao="artes"] .cx').first().isDisabled(), true, `${nome}: o fogo não sobe no editor nem no entregue`);
         assert.equal((await itensDoMenuDoCard(card)).filter((i) => /Trello/.test(i.nome)).length, funcao === 'designer' ? 1 : 0, `${nome}: o Trello só para a arte (no menu "…")`);
         assert.equal(await card.getByRole('button', { name: 'Atribuir um designer' }).count(), funcao === 'designer' ? 1 : 0, `${nome}: o "+" dos designers`);
         assert.equal(await card.locator(':is(.cu-ficha, .cu-cab-atracao) .pa-valor').isDisabled(), funcao === 'editor', `${nome}: a atração só para ler`);
@@ -1871,14 +1875,14 @@ async function oCardNaPauta(navegador, url, db) {
         if (funcao === 'editor' && tela === 'computador') {
           await p.keyboard.press('Escape');
           await fechou(p);
-          // a claquete da própria Carla: ela mesma na Edição e editor, sem o próprio turno; o "Entregar"
+          // a claquete da própria Carla: ela mesma, o editor na ficha; o "Entregar"
           const festa = cardDe(celula(p, 'Carla Duarte', hoje), 'Festa da Vila');
           await festa.scrollIntoViewIfNeeded();
           await festa.locator('.pauta-claquete-botao').click();
           await card.locator('.cu-corpo-do-card').waitFor();
-          const edicao = card.locator('.cu-secao[data-secao="edicao"]');
-          await edicao.locator('.cu-pessoa.voce', { hasText: 'Carla' }).waitFor();
-          assert.equal(await edicao.locator('dt', { hasText: 'Turno' }).count(), 0, `${nome}: a editora não vê o próprio turno`);
+          // #459: o card do editor não tem a seção Edição (nem o turno dela): a Carla fica na ficha da cabeça
+          await card.locator('.cu-cab-ficha .cu-pessoa.voce', { hasText: 'Carla' }).waitFor();
+          assert.equal(await card.locator('.cu-secao[data-secao="edicao"]').count(), 0, `${nome}: sem a seção Edição`);
           // as etiquetas da edição (#237): a automática "Aguardando arte" (as artes da Produção não estão todas marcadas) e
           // a de pôr à mão, com o desfazer
           const daEdicao = card.locator('.cu-etiquetas-edicao');
