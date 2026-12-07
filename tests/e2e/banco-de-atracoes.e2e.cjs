@@ -1,9 +1,9 @@
-// Ponta a ponta do banco de atrações na Fila (#510), rodado à parte do vitest: `npm run e2e:banco-de-atracoes`.
+// Ponta a ponta do banco de atrações na Agenda da Fila (#510), rodado à parte do vitest: `npm run e2e:banco-de-atracoes`.
 //
 // Sobe o servidor e o Vite como os outros e2e (banco temporário, dados fictícios, nada sai para a rede), com as
-// atrações num Teable de mentira (o cadastro de verdade, `servidor/cadastros.mjs`, lendo de lá). Confere o banco como a
-// segunda forma de ver a Fila ("fila · banco", as mesmas abas da agenda de filmes, a escolha lembrada depois de
-// recarregar), a grade compacta agrupada pela categoria (na ordem das opções do campo, a de fora depois e "sem
+// atrações num Teable de mentira (o cadastro de verdade, `servidor/cadastros.mjs`, lendo de lá). Confere o banco como
+// mais uma aba da Agenda da Fila ("exibição · entrada · entrega · banco", como o banco na agenda de filmes: o título e a
+// contagem mudam, a escolha fica lembrada no navegador depois de recarregar; o cabeçalho da Fila fica sem aba), a grade compacta agrupada pela categoria (na ordem das opções do campo, a de fora depois e "sem
 // categoria" no fim; dentro, em ordem alfabética), cada atração com a capa reserva, o nome e as keys; os grupos que
 // recolhem; a lupa do topo que busca no banco inteiro (o nome, a categoria e as keys); e a ficha da atração (a mesma da
 // Configuração › Atrações) no card aberto. No computador, no tablet e no celular: nada vaza, a página não rola de lado,
@@ -70,15 +70,23 @@ async function teableDasAtracoes(url, init = {}) {
   return ok({ records: lista.map((r) => ({ id: r.id, fields: r.fields })) });
 }
 
-/* ---------- um roteiro na fila, para o topo dela ---------- */
+/* ---------- um roteiro na fila (o topo dela) e outro já no Trello (a Agenda, onde o banco mora) ---------- */
 const doc = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'LOC: TEXTO FICTÍCIO.' }] }] };
-async function porUmRoteiro(api) {
+async function porUmRoteiro(api, id, claquete) {
   const agora = new Date().toISOString();
   const d = new Date(Date.now() + 2 * 86_400_000);
   const data = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  const meta = { claquete: 'FLOR TEASER', titulo: 'FLOR TEASER', programa: 'Flor de Sal', tipoPrograma: 'novela', dataExibicao: data, capitulo: null, edicao: '', praca: 'RJ', redator: 'Redator Fictício', editor: 'Editora Fictícia', locutor: '', selo: '', duracaoAlvoSeg: 30, duracaoModo: 'fechar', layout: 'padrao', status: 'rascunho' };
-  const r = await fetch(`${api}/roteiros/banco510`, { method: 'PUT', headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': RUI }, body: JSON.stringify({ roteiro: { id: 'banco510', meta, doc, revisao: 1, criadoEm: agora, atualizadoEm: agora, publico: true }, nArtes: 1 }) });
+  const meta = { claquete, titulo: claquete, programa: 'Flor de Sal', tipoPrograma: 'novela', dataExibicao: data, capitulo: null, edicao: '', praca: 'RJ', redator: 'Redator Fictício', editor: 'Editora Fictícia', locutor: '', selo: '', duracaoAlvoSeg: 30, duracaoModo: 'fechar', layout: 'padrao', status: 'rascunho' };
+  const r = await fetch(`${api}/roteiros/${id}`, { method: 'PUT', headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': RUI }, body: JSON.stringify({ roteiro: { id, meta, doc, revisao: 1, criadoEm: agora, atualizadoEm: agora, publico: true }, nArtes: 1 }) });
   if (!r.ok) throw new Error(`semear o roteiro: ${r.status} ${await r.text()}`);
+}
+
+/** Abre o banco pela aba da Agenda e espera a grade. */
+async function abrirOBanco(p) {
+  const aba = p.locator('.secao-trello .abas-criterio [data-criterio="banco"]');
+  await aba.scrollIntoViewIfNeeded();
+  await aba.click();
+  await p.locator('.banco-na-agenda .banco-pasta').first().waitFor({ timeout: 15000 });
 }
 
 /* ---------- as conferências ---------- */
@@ -120,7 +128,7 @@ async function nadaVaza(p, onde) {
 /** Sem unha: nenhum item, cartão, linha ou bloco do banco ou da ficha com a faixa colorida na borda esquerda. */
 async function semUnha(p, onde) {
   const unhas = await p.evaluate(() =>
-    [...document.querySelectorAll('.banco-na-fila *, .card-aberto *')]
+    [...document.querySelectorAll('.banco-na-agenda *, .card-aberto *')]
       .filter((e) => {
         const cs = getComputedStyle(e);
         const borda = parseFloat(cs.borderLeftWidth) >= 3 && cs.borderLeftStyle !== 'none' && parseFloat(cs.borderRightWidth) < 1;
@@ -202,22 +210,28 @@ async function noComputador(navegador, s) {
   const erros = [];
   p.on('pageerror', (e) => erros.push(String(e)));
   await p.goto(`${s.url}#/designer`);
-  await p.locator('.fila-topo .abas-criterio').waitFor({ timeout: 30000 });
-  // o seletor da Fila: "fila · banco", a mesma peça das abas da agenda de filmes; sem escolha, a fila
-  assert.deepEqual(await p.locator('.fila-topo .abas-criterio [role=tab]').allTextContents(), ['fila', 'banco']);
-  assert.equal(await p.getByRole('tab', { name: 'fila' }).getAttribute('aria-selected'), 'true');
+  await p.locator('.secao-trello .abas-criterio').waitFor({ timeout: 30000 });
+  // o cabeçalho da Fila como antes da #510: o título, a contagem e o envio, sem aba
+  assert.equal(await p.locator('.fila-topo .abas-criterio').count(), 0, 'o cabeçalho da Fila sem aba');
+  assert.equal(await p.locator('.fila-topo h2').textContent(), 'Fila');
+  assert.match(await p.locator('.fila-topo .fila-total').textContent(), /1 roteiro na fila/);
+  // as abas da Agenda: o critério e o banco, como o banco na agenda de filmes; sem escolha, a exibição
+  assert.deepEqual(await p.locator('.secao-trello .abas-criterio [role=tab]').allTextContents(), ['exibição', 'entrada', 'entrega', 'banco']);
+  assert.equal(await p.getByRole('tab', { name: 'exibição' }).getAttribute('aria-selected'), 'true');
+  assert.equal(await p.locator('.secao-trello-topo h2').textContent(), 'Agenda');
   // o convite do tour ("primeira vez por aqui?") fecha no primeiro clique fora: sai antes
   const convite = p.getByRole('button', { name: 'Agora não' });
   if (await convite.count()) await convite.click();
   await p.waitForTimeout(400);
   await capturar(p, 'banco-atracoes-00-fila');
-  await p.getByRole('tab', { name: 'banco' }).click();
-  await p.locator('.banco-pasta').first().waitFor({ timeout: 15000 });
+  await abrirOBanco(p);
   await p.waitForTimeout(800);
   assert.equal(await p.getByRole('tab', { name: 'banco' }).getAttribute('aria-selected'), 'true');
-  assert.equal(await p.locator('.fila-topo h2').textContent(), 'Banco de atrações');
-  // a fila e a Agenda saem: o banco fica no lugar delas
-  assert.equal(await p.locator('.secao-trello').count(), 0, 'sem a Agenda no banco');
+  // escolhido o banco, o título e a contagem mudam; a semana sai e o banco fica no lugar dela; a fila fica
+  assert.equal(await p.locator('.banco-na-agenda .secao-trello-topo h2').textContent(), 'Banco de atrações');
+  assert.equal(await p.locator('.banco-na-agenda .secao-trello-conta').textContent(), '11 atrações');
+  assert.equal(await p.locator('.agenda-sanfona').count(), 0, 'sem a semana no banco');
+  assert.equal(await p.locator('.fila-topo h2').textContent(), 'Fila');
   // os grupos pela categoria: a ordem das opções do campo, a de fora (Talk show) depois e "sem categoria" no fim
   assert.deepEqual(await gruposNaTela(p), [['Novela', 3], ['Esporte', 2], ['Variedades', 3], ['Talk show', 1], ['sem categoria', 2]]);
   assert.deepEqual(await nomesDoGrupo(p, 'novela'), ['Dona da Casa', 'Flor de Sal', 'Vento Norte'], 'no grupo, em ordem alfabética');
@@ -354,6 +368,9 @@ async function noComputador(navegador, s) {
   const achados = p.locator('.atracoes-busca .prod-achado');
   await achados.first().waitFor();
   await p.waitForTimeout(700);
+  // a lupa busca no banco: a fila fica inteira, sem o "nada na fila"
+  assert.equal(await p.locator('.lista .nada-na-busca, .lista > .vazio').count(), 0, 'a busca do banco não filtra a fila');
+  assert.equal(await p.locator('.lista .ficha').count(), 1, 'a fila fica inteira');
   assert.match(await p.locator('.atracoes-busca h2').textContent(), /1 atração com.*arena/);
   assert.match(await p.locator('.atracoes-busca .prod-busca-dica').textContent(), /no banco inteiro/);
   assert.match(await achados.first().textContent(), /Arena Total.*ARENA.*Esporte/);
@@ -385,15 +402,18 @@ async function noComputador(navegador, s) {
   await p.locator('.atracoes-busca').waitFor({ state: 'detached' });
   assert.equal(await p.locator('.banco-de-atracoes').isVisible(), true);
 
-  // a escolha fica lembrada: recarregar volta ao banco; a fila volta pelas abas
+  // a escolha fica lembrada no navegador: recarregar volta ao banco; a semana volta pelas abas do critério
   await p.reload();
   await p.locator('.banco-pasta').first().waitFor({ timeout: 30000 });
   assert.equal(await p.getByRole('tab', { name: 'banco' }).getAttribute('aria-selected'), 'true');
-  await p.getByRole('tab', { name: 'fila' }).click();
-  await p.locator('.fila-topo h2', { hasText: /Fila/ }).waitFor();
+  await p.getByRole('tab', { name: 'entrada' }).click();
+  await p.locator('.agenda-sanfona').waitFor();
+  assert.equal(await p.locator('.secao-trello-topo h2').textContent(), 'Agenda');
+  assert.equal(await p.getByRole('tab', { name: 'entrada' }).getAttribute('aria-selected'), 'true');
   assert.equal(await p.locator('.banco-pasta').count(), 0);
-  // as setas do teclado trocam de aba
-  await p.getByRole('tab', { name: 'fila' }).focus();
+  // as setas do teclado trocam de aba: da entrega, a seta da direita vai ao banco
+  await p.getByRole('tab', { name: 'entrega' }).click();
+  await p.getByRole('tab', { name: 'entrega' }).focus();
   await p.keyboard.press('ArrowRight');
   await p.locator('.banco-pasta').first().waitFor();
   assert.deepEqual(erros, [], 'sem erros na página (computador)');
@@ -407,7 +427,8 @@ async function noTablet(navegador, s) {
   const erros = [];
   p.on('pageerror', (e) => erros.push(String(e)));
   await p.goto(`${s.url}#/designer`);
-  await p.locator('.banco-pasta').first().waitFor({ timeout: 30000 });
+  await p.locator('.secao-trello .abas-criterio').waitFor({ timeout: 30000 });
+  await abrirOBanco(p);
   await p.waitForTimeout(1000);
   await semRolagemDeLado(p, 'tablet, o banco');
   await nadaVaza(p, 'tablet, o banco');
@@ -428,22 +449,28 @@ async function noCelular(navegador, s) {
   const erros = [];
   p.on('pageerror', (e) => erros.push(String(e)));
   await p.goto(`${s.url}#/designer`);
-  await p.locator('.banco-pasta').first().waitFor({ timeout: 30000 });
+  await p.locator('.secao-trello .abas-criterio').waitFor({ timeout: 30000 });
+  assert.equal(await p.locator('.fila-topo .abas-criterio').count(), 0, 'celular: o cabeçalho da Fila sem aba');
+  await capturar(p, 'banco-atracoes-14-celular-fila');
+  await abrirOBanco(p);
   await p.waitForTimeout(1000);
   const linha = await primeiraLinha(p, 'novela');
   assert.equal(linha.n, 3, 'celular: 3 colunas');
   await semRolagemDeLado(p, 'celular, o banco');
   await nadaVaza(p, 'celular, o banco');
   await semUnha(p, 'celular, o banco');
-  // os alvos de toque: as abas e as cabeças dos grupos com 44px de altura
+  // os alvos de toque: as cabeças dos grupos com 44px de altura (as abas são as da Agenda, com a altura delas)
   const pequenos = await p.evaluate(() =>
-    [...document.querySelectorAll('.fila-topo .abas-criterio button, .banco-pasta .hoje-bloco-cabeca')]
+    [...document.querySelectorAll('.banco-pasta .hoje-bloco-cabeca')]
       .map((b) => ({ r: b.getBoundingClientRect(), t: b.textContent.trim().slice(0, 20) }))
       .filter(({ r }) => r.width > 0 && r.height < 44)
       .map(({ r, t }) => `${t} (${Math.round(r.width)}×${Math.round(r.height)})`),
   );
   assert.deepEqual(pequenos, [], 'celular: alvos menores que 44px');
   await capturar(p, 'banco-atracoes-06-celular');
+  await p.evaluate(() => scrollTo(0, document.querySelector('.banco-na-agenda').getBoundingClientRect().top + scrollY - 8));
+  await p.waitForTimeout(300);
+  await capturar(p, 'banco-atracoes-15-celular-banco-na-agenda');
   // o nome comprido quebra dentro da capa e do cartão
   await p.locator('.banco-grade .poster-filme', { hasText: 'Os Delírios' }).scrollIntoViewIfNeeded();
   await nadaVaza(p, 'celular, o nome comprido');
@@ -488,13 +515,15 @@ async function noCelular(navegador, s) {
   const { criarCadastros } = await import(join(RAIZ, 'servidor', 'cadastros.mjs'));
   const cadastros = (e, deps) => criarCadastros({ ...e, ...ENV }, { ...deps, buscar: teableDasAtracoes });
   const s = await subir({ cadastros, env: ENV });
-  await porUmRoteiro(s.api);
+  await porUmRoteiro(s.api, 'banco510', 'FLOR TEASER');
+  await porUmRoteiro(s.api, 'banco510b', 'FLOR CHAMADA');
+  s.db.prepare("INSERT INTO envios (roteiro_id, estado, card_id, em) VALUES (?, 'enviado', ?, ?)").run('banco510b', 'cartao510b', new Date().toISOString());
   const navegador = await chromium.launch();
   try {
     await noComputador(navegador, s);
     await noTablet(navegador, s);
     await noCelular(navegador, s);
-    console.log('ok: o banco de atrações na Fila (#510), no computador, no tablet e no celular');
+    console.log('ok: o banco de atrações na Agenda da Fila (#510), no computador, no tablet e no celular');
   } finally {
     await navegador.close();
     await s.descer();

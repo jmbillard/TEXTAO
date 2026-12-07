@@ -1,5 +1,5 @@
-/* O banco de atrações da Fila (#510, BancoDeAtracoes.tsx): a grade é a do banco de filmes (gradeDoBanco.css); aqui, o
-   lugar na Fila e as linhas da busca. Nada de faixa na borda esquerda: o estado vai no texto. */
+/* O banco de atrações na Agenda da Fila (#510, BancoDeAtracoes.tsx): a grade é a do banco de filmes (gradeDoBanco.css);
+   aqui, o lugar na Agenda e as linhas da busca. Nada de faixa na borda esquerda: o estado vai no texto. */
 .banco-atracoes { min-width: 0; }
 .banco-atracoes-falha, .banco-atracoes-lendo { color: var(--tinta2); font-size: 14px; }
 .banco-atracoes > .atracoes-busca { display: flex; flex-direction: column; gap: 10px; padding-bottom: 12px; animation: chegar-busca var(--dur) var(--suave) both; }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { buscarNoBancoDeAtracoes, gruposDoBanco, linhaDaAtracao } from '../modelo/bancoDeAtracoes';
 import { SEM_CATEGORIA } from '../modelo/atracoesDaConfiguracao';
 import type { AtracaoCadastro } from '../dados/armazenamento';
@@ -12,7 +12,7 @@ import { Vazio } from './pecas';
 import { plural } from './util';
 import './bancoDeAtracoes.css';
 
-/* O banco de atrações (#510), a segunda forma de ver a Fila ("fila · banco"), no modelo do banco de filmes (#420): o
+/* O banco de atrações (#510), uma aba da Agenda da Fila, no modelo do banco de filmes (#420): o
    cadastro inteiro das atrações na grade compacta (a GradeDoBanco), um grupo por categoria que recolhe, com "sem
    categoria" no fim; cada atração com a capa quadrada (#514: a imagem dela, guardada no PROMeiro, ou a capa reserva
    com o ícone e o nome), o nome e as keys. Os grupos recolhidos ficam lembrados por pessoa (#514).
@@ -30,7 +30,7 @@ const idDaCategoria = (c: string) =>
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-|-$/g, '') || 'categoria';
 
-export function BancoDeAtracoes({ busca, setBusca, avisar, celular }: { busca: string; setBusca: (b: string) => void; avisar: (t: string) => void; celular: boolean }) {
+export function BancoDeAtracoes({ busca, setBusca, avisar, celular, topo }: { busca: string; setBusca: (b: string) => void; avisar: (t: string) => void; celular: boolean; /** o topo de quem mostra o banco, com o total de atrações (null enquanto lê) */ topo: (total: number | null) => ReactNode }) {
   const a = useAtracoes(true);
   const { escondidos, desfazer, comDesfazer } = useDesfazerAdiado();
   const [aberta, setAberta] = useState<{ id: string; origem: HTMLElement | null } | null>(null);
@@ -53,6 +53,7 @@ export function BancoDeAtracoes({ busca, setBusca, avisar, celular }: { busca: s
 
   return (
     <div className="banco-atracoes">
+      {topo(a.dados ? atracoes.length : null)}
       {presenca.montado && (
         <ListaDeAchados
           classe="atracoes-busca"

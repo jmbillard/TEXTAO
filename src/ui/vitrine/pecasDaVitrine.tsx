@@ -400,7 +400,7 @@ export const VITRINE: Record<string, NaVitrine> = {
   },
   AbasDeTexto: {
     grupo: 'seletores',
-    nota: 'As abas de texto de uma tela: o critério da Agenda, a forma de ver da agenda de filmes e a da Fila (#510).',
+    nota: 'As abas de texto de uma tela: o critério da Agenda (na da Fila, com o banco de atrações, #510) e a forma de ver da agenda de filmes.',
     variacoes: [
       v('o critério da Agenda', () => <ComValor<CriterioDaAgenda> inicial="exibicao">{(c, m) => <AbasDoCriterio criterio={c} mudar={m} />}</ComValor>, { largo: true }),
       v('a forma de ver a Fila', () => <ComValor<'fila' | 'banco'> inicial="banco">{(f, m) => <AbasDeTexto opcoes={['fila', 'banco']} nomes={{ fila: 'fila', banco: 'banco' }} atual={f} mudar={m} rotulo="Ver a Fila" dado="forma" />}</ComValor>, { largo: true }),

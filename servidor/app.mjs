@@ -121,7 +121,6 @@ import { claquetesMexidas, DIAS_DA_CONTINUIDADE, historicoDaPauta, tirarDemanda 
 import { areaDaChaveDeExibicao, ehArea, ehAreaDosRoteiros, ehExibicao } from '../src/modelo/areas.ts';
 import { cicloDoRoteiro } from '../src/modelo/cicloDoRoteiro.ts';
 import { CHAVE_DA_AGENDA_DE_FILMES, recusaDaFormaDaAgenda } from '../src/modelo/agendaDeFilmes.ts';
-import { CHAVE_DA_FORMA_DA_FILA, recusaDaFormaDaFila } from '../src/modelo/bancoDeAtracoes.ts';
 import { CHAVE_DOS_GRUPOS_RECOLHIDOS, recusaDosGruposRecolhidos } from '../src/modelo/gradeDoBanco.ts';
 import { CHAVE_DA_LISTA_DE_ARTES, recusaDaListaDeArtes } from '../src/modelo/listaDeArtes.ts';
 import { CHAVE_DA_COLUNA, podeSalvarSecoes, recusaDaColuna, veSecoesDaPauta } from '../src/modelo/paginasDaConfiguracao.ts';
@@ -6289,12 +6288,6 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         if (chave === CHAVE_DA_AGENDA_DE_FILMES) {
           // a forma de ver a agenda de filmes (#169), de todo mundo: { 'filmes.agenda': 'data' | 'sessao' }
           const recusa = recusaDaFormaDaAgenda(valor);
-          if (recusa) return json(res, 400, { erro: recusa });
-          continue;
-        }
-        if (chave === CHAVE_DA_FORMA_DA_FILA) {
-          // a forma de ver a Fila (#510), de todo mundo: { 'fila.forma': 'fila' | 'banco' }
-          const recusa = recusaDaFormaDaFila(valor);
           if (recusa) return json(res, 400, { erro: recusa });
           continue;
         }

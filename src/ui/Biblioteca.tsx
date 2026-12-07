@@ -4,7 +4,7 @@ import { TourDestaTela } from '../tour/useTourDasTelas';
 import { Riscado } from './Riscado';
 import { useAoMudar } from './aoVivo';
 import type { Falha } from '../App';
-import { apagarAoSair, armazenamento, escolherMinhaCor, formaDaFilaLembrada, lembrarFormaDaFila, lembrarCodigoDasVersoes, mandarParaTrello, minhasAreasDeTrabalho, minhasPaginasDaConfiguracao, novidadesNoQuadro, papelDeQuemUsa, pode, roteiroDa, souAdministrador, temCadastros, temFilmes, temTrello, type Andamento, type Resumo, type TipoCadastro, versaoNova } from '../dados/armazenamento';
+import { apagarAoSair, armazenamento, escolherMinhaCor, lembrarCodigoDasVersoes, mandarParaTrello, minhasAreasDeTrabalho, minhasPaginasDaConfiguracao, novidadesNoQuadro, papelDeQuemUsa, pode, roteiroDa, souAdministrador, temCadastros, temFilmes, temTrello, type Andamento, type Resumo, type TipoCadastro, versaoNova } from '../dados/armazenamento';
 import { manutencaoDosCadastros } from './manutencaoDosCadastros';
 import { corDe, iniciais, nomesCurtos as nomes, PALETA, primeiroNome as primeiro, registrarCores } from '../dados/cores';
 import { ouvirFila, type Fila } from '../dados/eventos';
@@ -28,7 +28,7 @@ import { SanfonaDaSemana } from './SanfonaDaSemana';
 import { diaEscolhidoNaSanfona } from '../modelo/sanfona';
 import { contaDoDiaDaAgenda } from '../modelo/agendaNaSanfona';
 import { DesignerNoMinicard, DiaAbertoDaAgenda, type CardDaAgenda } from './AgendaNaSanfona';
-import { AbasDeTexto, AbasDoCriterio, ItemQueAbre, Periodo, ResumoQueConta, useContagemDoPeriodo, useFiltroDasPrioridades, VoltarParaHoje } from './topoDaAgenda';
+import { AbasDoCriterio, ItemQueAbre, Periodo, ResumoQueConta, useContagemDoPeriodo, useFiltroDasPrioridades, VoltarParaHoje, type PalavrasDoResumo } from './topoDaAgenda';
 import { useTrocaDeCriterio, useTrocaDeSemana } from './trocaDeSemana';
 import { Ponteiros, useMeuPonteiro, type PonteiroDeAlguem, type PosicaoPonteiro } from './ponteiros';
 import { avisarCursorMudou, CURSORES, Cursor, cursorNoMouse, escolherCursor, meuCursor, usarCursorNoMouse, usarVerPonteiros, verPonteiros } from './cursores';
@@ -56,7 +56,6 @@ import { dataCurtaComDia, ehCelular, plural, textoDaExibicao } from './util';
 import { CaixinhaDoDesfazer } from './desfazer';
 import { useCadastroDeAtracao } from './cadastroDeAtracao';
 import { BancoDeAtracoes } from './BancoDeAtracoes';
-import { FORMAS_DA_FILA, type FormaDaFila } from '../modelo/bancoDeAtracoes';
 import { ehDoTour } from '../tour/exemplo';
 import { CardResumido } from './CardResumido';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
@@ -901,30 +900,25 @@ const naFila = () => {};
 
 const CHAVE_CRITERIO = 'promeiro:criterio';
 
+/** As abas da Agenda da Fila: o critério ou, para quem vê o banco de atrações (#510), o banco. */
+type AbaDaAgenda = CriterioDaAgenda | 'banco';
+
+/** A aba da Agenda que a pessoa escolheu por último, guardada no navegador; sem escolha, a exibição. */
+function abaLembrada(): AbaDaAgenda {
+  try {
+    const c = localStorage.getItem(CHAVE_CRITERIO);
+    return c === 'banco' || CRITERIOS.includes(c as CriterioDaAgenda) ? (c as AbaDaAgenda) : 'exibicao';
+  } catch {
+    return 'exibicao';
+  }
+}
+
 /** Os roteiros já enviados: uma seção só, abaixo da revisão, com a semana de agenda a partir de ontem, sempre na forma
     reduzida (#285: o card só com a claquete; o resto, no card aberto).
     #379: a semana é a sanfona da semana (`SanfonaDaSemana`, a mesma peça da Pauta, #378); #455: na forma em colunas
     (no tablet e no computador, cada dia do seletor com a sua coluna logo abaixo, as 7 da mesma largura, cada uma rolando
     sozinha; no celular, o seletor e só o dia escolhido). O dia é o da Agenda (AgendaNaSanfona.tsx). */
-function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '' }: { /** o e-mail de quem olha (o "rev. você", #241) */ eu?: string; lista: Resumo[]; andamento: Record<string, Andamento>; abrir: (id: string) => void; tirar: (r: Resumo) => void; corrigir?: (r: Resumo) => ((liberada: boolean) => void) | undefined; /** a busca da lupa (#171): a agenda fica, e diz quando nada bate */ busca?: string }) {
-  // o critério da agenda (exibição, entrada ou entrega): a escolha fica no navegador
-  const [criterio, setCriterio] = useState<CriterioDaAgenda>(() => {
-    try {
-      const c = localStorage.getItem(CHAVE_CRITERIO);
-      return CRITERIOS.includes(c as CriterioDaAgenda) ? (c as CriterioDaAgenda) : 'exibicao';
-    } catch {
-      return 'exibicao';
-    }
-  });
-  const mudarCriterio = (c: CriterioDaAgenda) => {
-    if (c === criterio) return;
-    setCriterio(c);
-    try {
-      localStorage.setItem(CHAVE_CRITERIO, c);
-    } catch {
-      /* sem armazenamento: vale só nesta sessão */
-    }
-  };
+function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '', criterio, abas }: { /** o e-mail de quem olha (o "rev. você", #241) */ eu?: string; /** o critério da agenda (exibição, entrada ou entrega) e as abas dele */ criterio: CriterioDaAgenda; abas: React.ReactNode; lista: Resumo[]; andamento: Record<string, Andamento>; abrir: (id: string) => void; tirar: (r: Resumo) => void; corrigir?: (r: Resumo) => ((liberada: boolean) => void) | undefined; /** a busca da lupa (#171): a agenda fica, e diz quando nada bate */ busca?: string }) {
   const [deslocamento, setDeslocamento] = useState(0);
   const [verAnteriores, setVerAnteriores] = useState(false);
   // um card aberto por vez, no centro (CardAberto, #171): o Esc, o X e o véu fecham, e o foco volta ao card
@@ -992,7 +986,6 @@ function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '
       meuEmail={eu}
     />
   );
-  const abas = <AbasDoCriterio criterio={criterio} mudar={mudarCriterio} />;
   // a pílula das prioridades (#285), a mesma de "sem designer" e "meus cards" das Produções
   const pilulaDasPrioridades = (
     <PilulaDeFiltro ligado={filtro.ligado} n={s.comPrioridade} alternar={filtro.alternar}>
@@ -1109,30 +1102,70 @@ function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '
   );
 }
 
+/** As palavras da contagem do banco de atrações: "N atrações". */
+const PALAVRAS_DO_BANCO: PalavrasDoResumo = [
+  ['atração', 'atrações'],
+  ['', ''],
+];
+
+/** O banco de atrações na Agenda da Fila (#510), no modelo do banco de filmes: o topo da Agenda com o título "Banco de
+    atrações", as abas e a contagem; a grade no lugar da semana. A lupa do topo busca nele. */
+function BancoNaAgenda({ abas, ...banco }: { abas: React.ReactNode } & Omit<React.ComponentProps<typeof BancoDeAtracoes>, 'topo'>) {
+  const { celular } = banco;
+  return (
+    <section className="secao-trello encolhida banco-na-agenda" aria-label="Banco de atrações">
+      <BancoDeAtracoes
+        {...banco}
+        topo={(total) => {
+          const conta = total !== null && (
+            <span className="secao-trello-conta">
+              <ResumoQueConta total={total} entregues={0} palavras={PALAVRAS_DO_BANCO} />
+            </span>
+          );
+          return (
+            <div className="secao-trello-topo">
+              <h2>
+                <Icone nome="quadro" tam={22} traco={1.7} />
+                Banco de atrações
+              </h2>
+              <span className="linha-criterio">
+                {abas}
+                {!celular && conta}
+              </span>
+              {celular && conta}
+            </div>
+          );
+        }}
+      />
+    </section>
+  );
+}
+
 /** O que sai e o que entra na troca de semana da sanfona (e acompanha o gesto): os cards e o vazio dos dias. */
 const DA_SEMANA_NA_SANFONA = '.agenda-dia-aberto > li';
 
 /** As frases do convite ao lado do título: as de hoje, menos a que repetiria o título "Fila em dia". */
 
-/** Os nomes das formas de ver a Fila (#510): a fila dos roteiros e o banco de atrações. */
-const NOME_DA_FORMA_DA_FILA: Record<FormaDaFila, string> = { fila: 'fila', banco: 'banco' };
-
 export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, receberArquivos, criar, avisar, identidade, definirPerfil, novos, falhas, tirarFalha, chegou, lendo, cadastros, filmes, configuracao, correcoes, pauta, producoes, campanhas, roteiros: irAosRoteiros, buscaInicial = '', seletorDeArea, hoje }: Props) {
   const [roteiros, setRoteiros] = useState<Resumo[] | null>(null);
   const [busca, setBusca] = useBuscaDaTela(buscaInicial);
-  // o banco de atrações (#510): a segunda forma de ver a Fila ("fila · banco"), lembrada por pessoa, para quem vê a
-  // Configuração › Atrações (as mesmas permissões da ficha)
+  // a aba da Agenda: o critério (exibição, entrada ou entrega) ou o banco de atrações (#510, como o banco na agenda de
+  // filmes), para quem vê a Configuração › Atrações (as mesmas permissões da ficha); a escolha fica no navegador
   const verBanco = temCadastros() && minhasPaginasDaConfiguracao().some((p) => p.id === 'atracoes');
-  const [forma, setForma] = useState<FormaDaFila>(formaDaFilaLembrada);
-  const noBanco = verBanco && forma === 'banco';
+  const [abaDaAgenda, setAbaDaAgenda] = useState<AbaDaAgenda>(abaLembrada);
+  const criterio = abaDaAgenda === 'banco' ? 'exibicao' : abaDaAgenda;
   const celular = useTelaDeCelular();
-  const mudarForma = (f: FormaDaFila) => {
-    if (f === forma) return;
-    setForma(f);
-    setBusca('');
-    void lembrarFormaDaFila(f);
+  const mudarAbaDaAgenda = (a: AbaDaAgenda) => {
+    if (a === abaDaAgenda) return;
+    setAbaDaAgenda(a);
+    // a lupa troca de lugar: do banco para a fila e a agenda, e de volta
+    if (a === 'banco' || abaDaAgenda === 'banco') setBusca('');
+    try {
+      localStorage.setItem(CHAVE_CRITERIO, a);
+    } catch {
+      /* sem armazenamento: vale só nesta sessão */
+    }
   };
-  const abasDaFila = verBanco && <AbasDeTexto opcoes={FORMAS_DA_FILA} nomes={NOME_DA_FORMA_DA_FILA} atual={noBanco ? 'banco' : 'fila'} mudar={mudarForma} rotulo="Ver a Fila" dado="forma" />;
   // tirar da fila: some na hora, mas só é apagado depois de alguns segundos, para dar tempo de desfazer
   const [saindo, setSaindo] = useState<Resumo | null>(null);
   const [filtroEstado, setFiltroEstado] = useState<'prontos' | 'revisar' | null>(null);
@@ -1394,9 +1427,15 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
     else void carregar();
   };
 
-  const termo = semAcento(busca.trim());
   const aberto = (roteiros ?? []).some((r) => r.aberto);
   const todos = filaVisivel(roteiros, saindo?.id, apagados);
+  // durante o "desfazer" a fila já fica como vai ficar (sem trocar de tela de novo quando o prazo acaba)
+  const vazio = roteiros !== null && !todos.length && !falhas.length && !lendo;
+  // a Agenda aparece com algum roteiro no Trello; nela, o banco de atrações quando é a aba escolhida
+  const comAgenda = !vazio && !!roteiros && todos.some(noTrello);
+  const noBanco = comAgenda && verBanco && abaDaAgenda === 'banco';
+  // com o banco aberto, a lupa busca nele: a fila fica inteira
+  const termo = noBanco ? '' : semAcento(busca.trim());
   // a conta do topo e os filtros olham só o que ainda pede trabalho: o que foi ao ar ou já está no Trello fica de fora
   const pendente = new Set(pendentes(todos).map((r) => r.id));
   const nPendentes = pendente.size;
@@ -1416,11 +1455,10 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
   const enviados = todos.filter((r) => noTrello(r) && achado(r));
   proximoParaRevisar.current = proximoDaFila(visiveis, { email: eu }, noRoteiro)?.id ?? null;
   const porId = new Map(todos.map((r) => [r.id, r]));
-  // durante o "desfazer" a fila já fica como vai ficar (sem trocar de tela de novo quando o prazo acaba)
-  const vazio = roteiros !== null && !todos.length && !falhas.length && !lendo;
   // toda tela de lista ou agenda tem a lupa, no lugar de todas: a da barra do topo (#209). Ela busca na
-  // fila e na Agenda
-  const lupa = roteiros !== null && (todos.length > 0 || !!busca) && <BuscaDaTela valor={busca} mudar={setBusca} ativa={!aoFundo} />;
+  // fila e na Agenda, ou no banco de atrações aberto na Agenda
+  const lupa = roteiros !== null && (todos.length > 0 || !!busca) && (noBanco ? <BuscaDaTela valor={busca} mudar={setBusca} ativa={!aoFundo} dica="Buscar atração, key ou categoria" rotulo="Buscar no banco de atrações" /> : <BuscaDaTela valor={busca} mudar={setBusca} ativa={!aoFundo} />);
+  const abasDaAgenda = <AbasDoCriterio criterio={criterio} mudar={mudarAbaDaAgenda} banco={verBanco ? { aberto: noBanco, abrir: () => mudarAbaDaAgenda('banco') } : undefined} />;
   let ordem = 0;
 
   const ficha = (r: Resumo) => {
@@ -1538,23 +1576,8 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
           </section>
         )}
 
-        {noBanco ? (
-          // o banco de atrações (#510): no lugar da fila e da Agenda, com o mesmo topo (o título, as abas e a lupa)
-          <section className="lista banco-na-fila">
-            <div className="fila-topo">
-              <div className="fila-titulo">
-                <div className="fila-titulo-linha">
-                  <h2 className="titulo-serifa">Banco de atrações</h2>
-                  {abasDaFila}
-                </div>
-              </div>
-              <BuscaDaTela valor={busca} mudar={setBusca} ativa={!aoFundo} dica="Buscar atração, key ou categoria" rotulo="Buscar no banco de atrações" />
-            </div>
-            <BancoDeAtracoes busca={busca} setBusca={setBusca} avisar={avisar} celular={celular} />
-          </section>
-        ) : vazio ? (
+        {vazio ? (
           <div className="entra-suave">
-            {abasDaFila && <div className="fila-topo fila-topo-vazia"><div className="fila-titulo-linha">{abasDaFila}</div></div>}
             {pode('revisar') ? <ConviteDeArrastar
               frases={CONVITES_FILA_VAZIA}
               escolher={colando ? undefined : receberArquivos}
@@ -1568,10 +1591,7 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
                 <div className="fila-titulo">
                   {/* #267: o cabeçalho das telas ("Fila", como "Roteiros"), com a contagem no subtítulo; zerada, o "Fila em dia"
                       da festa */}
-                  <div className="fila-titulo-linha">
-                    <h2 className="titulo-serifa">{nPendentes || lendo ? 'Fila' : <TituloEmDia z={filaZerada} />}</h2>
-                    {abasDaFila}
-                  </div>
+                  <h2 className="titulo-serifa">{nPendentes || lendo ? 'Fila' : <TituloEmDia z={filaZerada} />}</h2>
                   <p className="fila-conta">
                     {nPendentes > 0 && <span className="fila-total">{plural(nPendentes, 'roteiro na fila', 'roteiros na fila')}</span>}
                     {nPendentes - paraRevisar > 0 && filtro('prontos', <><i className="ponto ok" />{plural(nPendentes - paraRevisar, 'pronto', 'prontos')}</>)}
@@ -1650,8 +1670,10 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
           )
         )}
       </main>
-      {!noBanco && !vazio && roteiros && (enviados.length > 0 || (!!termo && todos.some(noTrello))) && (
-        <NoTrello lista={enviados} busca={busca} eu={eu} andamento={andamento} abrir={abrir} tirar={tirar} corrigir={(r) => ((r.podeEditar || r.meu || aberto) && !ehDoTour(r.id) ? (liberada) => void corrigirALiberacao(r, liberada) : undefined)} />
+      {noBanco ? (
+        <BancoNaAgenda abas={abasDaAgenda} busca={busca} setBusca={setBusca} avisar={avisar} celular={celular} />
+      ) : (
+        comAgenda && <NoTrello lista={enviados} busca={busca} eu={eu} criterio={criterio} abas={abasDaAgenda} andamento={andamento} abrir={abrir} tirar={tirar} corrigir={(r) => ((r.podeEditar || r.meu || aberto) && !ehDoTour(r.id) ? (liberada) => void corrigirALiberacao(r, liberada) : undefined)} />
       )}
       <CaixinhaDoDesfazer caixinha={saindo && { id: saindo.id, texto: <><b>{saindo.meta.claquete || saindo.meta.titulo || 'Roteiro'}</b> saiu da fila.</>, desfazer, fechar: concluirSaida }} />
       <Ponteiros lista={Object.values(ponteiros)} />
