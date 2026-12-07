@@ -613,18 +613,27 @@ export const editorDaPauta = (claquete: string): string => naPauta(claquete).edi
 function fimDosNumerosDaAtracao(texto: string, extras: string[] = []): number {
   const n = normal(texto);
   const comeco = [n, semPracaNoComeco(n)];
-  const trechos = [...externos.flatMap((e) => [e.nome, ...e.chaves]), ...PROGRAMAS.flatMap((p) => [p.nome, ...p.pistas]), ...extras].map(normal);
   // vale o trecho mais longo que abre o texto; só os com número importam
-  const numeros = Math.max(
-    0,
-    ...trechos
-      .filter((t) => /\d/.test(t) && comeco.some((x) => x === t || x.startsWith(t + ' ')))
-      .map((t) => t.match(/\d+/g)!.length),
-  );
+  const numeros = Math.max(0, ...trechosComNumero(extras).filter((t) => comeco.some((x) => x === t.t || x.startsWith(t.t + ' '))).map((t) => t.numeros));
   if (!numeros) return 0;
   // os números do texto normalizado são os mesmos do original, na mesma ordem: o n-ésimo grupo de dígitos fecha o trecho
   const grupo = [...texto.matchAll(/\d+/g)][numeros - 1];
   return grupo ? grupo.index! + grupo[0].length : 0;
+}
+
+/* #507: os nomes e as keys das atrações com número, já normalizados, lembrados enquanto o vocabulário e os `extras` são
+   os mesmos. Normalizar a lista inteira a cada data lida era a maior parte da leitura das Produções no servidor (a
+   data de cada claquete é lida dezenas de vezes por card: o caminho, as versões, a planilha). */
+let trechosLembrados: { de: Externo[]; extras: string; trechos: { t: string; numeros: number }[] } | null = null;
+function trechosComNumero(extras: readonly string[]) {
+  const chave = extras.join('\u0000');
+  if (trechosLembrados?.de === externos && trechosLembrados.extras === chave) return trechosLembrados.trechos;
+  const trechos = [...externos.flatMap((e) => [e.nome, ...e.chaves]), ...PROGRAMAS.flatMap((p) => [p.nome, ...p.pistas]), ...extras]
+    .map(normal)
+    .filter((t) => /\d/.test(t))
+    .map((t) => ({ t, numeros: t.match(/\d+/g)!.length }));
+  trechosLembrados = { de: externos, extras: chave, trechos };
+  return trechos;
 }
 
 /** As atrações cujas keys abrem o texto, com a key mais longa que abre: as que empatam nela são as candidatas. */
