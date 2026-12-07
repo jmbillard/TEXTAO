@@ -807,7 +807,8 @@ function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corr
           abrir={abrirCard}
           extra={etapa && etapa !== 'caiu' && <BolinhaDeEstado key={etapa} estado={etapa} className="card-semana-sinal" />}
         />
-        {aberto && <ProducaoAberta producao={daProducao.id} origem={eu.current} hoje={hojeEmSaoPaulo()} fechar={fecharCard} editarApelido={pedidoDoLapis > 0} />}
+        {/* #513: o card que a tela já tem vai junto, e o card abre na hora, como nas Produções (a leitura só atualiza por cima) */}
+        {aberto && <ProducaoAberta producao={daProducao.id} card={daProducao} origem={eu.current} hoje={hojeEmSaoPaulo()} fechar={fecharCard} editarApelido={pedidoDoLapis > 0} />}
         {menuDoApelido}
         {tirar && (
           <button type="button" className="card-lixo" title="Tirar da fila (o card no Trello continua lá)" aria-label={`Tirar ${claquete} da fila`} onClick={tirar}>
