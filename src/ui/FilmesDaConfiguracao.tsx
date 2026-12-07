@@ -197,7 +197,7 @@ function SecaoDasSessoes({ estado, podeMudar, escolher, desfazer, busca }: Props
       </>
     );
     return podeMudar ? (
-      <button key={s.chave} type="button" className="cfg-sessao" data-chave={s.chave} title={`Trocar a etiqueta de ${s.sessao}`} onClick={(e) => escolher({ chave: s.chave, ancora: e.currentTarget.getBoundingClientRect() })}>
+      <button key={s.chave} type="button" className="cfg-sessao" data-chave={s.chave} onClick={(e) => escolher({ chave: s.chave, ancora: e.currentTarget.getBoundingClientRect() })}>
         {conteudo}
       </button>
     ) : (

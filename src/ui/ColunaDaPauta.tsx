@@ -100,7 +100,7 @@ export function ParaDistribuir({ dia, itens, tirar, destinos, mover, arraste: { 
       {!itens.length && <p className="coluna-dica">escolha as claquetes nas Produções (o + ou arrastando) e depois leve cada uma para um editor</p>}
       {itens.length > 0 && (
         <div className="coluna-distribuir-acao">
-          <button type="button" className="botao" disabled={!!porQueNao} title={porQueNao || 'Põe as claquetes nos editores escalados: quem pegou a atração nos últimos 14 dias, depois quem tem menos demandas, depois um sorteio. Nada é publicado.'} onClick={distribuir}>
+          <button type="button" className="botao" disabled={!!porQueNao} title={porQueNao || undefined} onClick={distribuir}>
             Distribuir
           </button>
           <span className="coluna-dica">{porQueNao || 'pela continuidade, pela carga e pelo sorteio; você confere e arrasta'}</span>

@@ -495,7 +495,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
       {/* na Folha, só a folha: o topo, a barra, as artes e o rodapé saem; fica o caminho de volta */}
       {naFolha && (
         <div className="sair-da-folha" role="toolbar" aria-label="Folha">
-          <button type="button" className="botao-texto" onClick={() => void baixarDocx()} title={`Baixa o .docx igual a esta folha, em ${visao === 'colunas' ? 'colunas' : 'texto'}`}>
+          <button type="button" className="botao-texto" onClick={() => void baixarDocx()}>
             <Icone nome="baixar" tam={14} traco={2} /> .docx
           </button>
           <button type="button" className="botao" onClick={alternarFolha}>
@@ -535,7 +535,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
         </span>
         {/* no envio (#197), o caminho para o texto de agora, para quem escreve no roteiro */}
         {envio?.escreve && abrirOEscrito && (
-          <button type="button" className="botao-texto escrita-ao-vivo" onClick={() => abrirOEscrito(inicial.id)} title="Abre o roteiro como está agora, para escrever">
+          <button type="button" className="botao-texto escrita-ao-vivo" onClick={() => abrirOEscrito(inicial.id)}>
             <Icone nome="lapis" tam={14} /> <span className="escrita-ao-vivo-nome">O texto de agora</span>
           </button>
         )}
@@ -573,7 +573,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
         )}
         {/* #425: o Mandar para aprovar, no lugar do Enviar (que volta depois de aprovado); espera o texto salvo */}
         {podeMandar && (
-          <button type="button" className="botao primario escrita-enviar escrita-mandar" disabled={!liberado || marca !== 'salvo' || !!aprovacao.agindo} data-falta={faltas.join(' ') || undefined} title={motivoDaFalta(faltas) || 'Manda o roteiro para quem aprova'} onClick={mandar}>
+          <button type="button" className="botao primario escrita-enviar escrita-mandar" disabled={!liberado || marca !== 'salvo' || !!aprovacao.agindo} data-falta={faltas.join(' ') || undefined} title={motivoDaFalta(faltas) || undefined} onClick={mandar}>
             <Icone nome="subir" tam={14} traco={2} />
             <span className="escrita-enviar-nome">{aprovacao.agindo === 'mandar' ? 'Mandando…' : 'Mandar para aprovar'}</span>
           </button>
@@ -652,7 +652,7 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
                 escolhida={vendo}
                 escolher={ver}
               />
-              <button type="button" className="botao-texto escrita-ver-docx" onClick={() => void baixarDocx()} title={`Baixa o .docx igual à Folha, em ${visao === 'colunas' ? 'colunas' : 'texto'}`}>
+              <button type="button" className="botao-texto escrita-ver-docx" onClick={() => void baixarDocx()}>
                 <Icone nome="baixar" tam={14} traco={2} /> .docx
               </button>
             </div>

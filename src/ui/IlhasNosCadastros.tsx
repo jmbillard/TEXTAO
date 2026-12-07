@@ -155,7 +155,7 @@ export function ListaDasIlhas({ estado, busca }: { estado: EstadoDasIlhas; busca
         <div key={i.id} className={`item-cad item-ilha ${recem === i.id ? 'chegou' : ''} ${mudando === i.id ? 'aberta' : ''}`}>
           <div className="nome">
             {dados.podeCadastrar ? (
-              <button type="button" className="botao-texto ilha-abrir" title="Mudar esta ilha" onClick={() => abrir(i)}>
+              <button type="button" className="botao-texto ilha-abrir" onClick={() => abrir(i)}>
                 {rotuloDaIlha(i)}
               </button>
             ) : (

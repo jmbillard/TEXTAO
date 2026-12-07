@@ -1183,7 +1183,7 @@ async function apelidoNaAgenda(navegador, url, api, conferir) {
     conferir((await ficha.getByRole('button', { name: /dar as versões|Editar as versões|^dar um apelido$/ }).count()) === 0, rotulo('nem "dar as versões" nem o link "dar um apelido"'));
     // #241: o apelido se dá no título do card aberto, como no card universal (o toque no título abre o campo)
     const titulo = ficha.locator('button.cu-titulo');
-    conferir((await titulo.getAttribute('data-dica')) === 'Clique para dar um apelido', rotulo('o título do card aberto dá o apelido'));
+    conferir((await titulo.getAttribute('data-dica')) === null, rotulo('o título do card aberto dá o apelido, sem dica que ensina o óbvio'));
     await titulo.tap();
     const campo = ficha.getByRole('textbox', { name: 'Apelido da claquete' });
     await campo.waitFor({ state: 'visible', timeout: 5000 });

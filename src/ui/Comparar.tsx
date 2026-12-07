@@ -219,8 +219,8 @@ export function Comparar({ id, voltar, revisar, avisar, buscar }: Props) {
             <h1>{daFila ? 'Versão nova do roteiro' : 'É o mesmo roteiro?'}</h1>
             {daFila && (
               <div className="segmento comparar-vista" role="radiogroup" aria-label="Ver os roteiros">
-                <button role="radio" aria-checked={vista === 'texto'} title="O texto dos dois, com as diferenças marcadas" onClick={() => setVista('texto')}>Diferenças</button>
-                <button role="radio" aria-checked={vista === 'original'} title="Os dois como chegaram" onClick={() => setVista('original')}>Originais</button>
+                <button role="radio" aria-checked={vista === 'texto'} onClick={() => setVista('texto')}>Diferenças</button>
+                <button role="radio" aria-checked={vista === 'original'} onClick={() => setVista('original')}>Originais</button>
               </div>
             )}
             </div>
@@ -376,7 +376,7 @@ function Lado({ titulo, gente, rotulo, artes, folha }: { titulo: React.ReactNode
       {(
         <ol className={`comparar-artes ${mudou.length ? '' : 'vazia'}`}>
           {mudou.map((a) => (
-            <li key={a.n} data-n={a.n} className={a.tipo} title={a.tipo === 'entrou' ? 'Arte nova' : a.tipo === 'saiu' ? 'Saiu no roteiro novo' : undefined}>
+            <li key={a.n} data-n={a.n} className={a.tipo}>
               {a.tipo === 'saiu' ? <Riscado>{a.texto}</Riscado> : a.texto}
             </li>
           ))}

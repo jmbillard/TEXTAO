@@ -580,7 +580,7 @@ function Ficha({ r, nova, ordem, prioridade, abrir, acoes, agora, eu, versao, pr
           {r.meta.praca && <span className="ficha-praca">{r.meta.praca}</span>}
           {r.meta.dataExibicao ? ` · ${textoDaExibicao(r.meta.claquete, r.meta.dataExibicao)}` : r.meta.dataAConfirmar ? ' · data a confirmar' : ' · sem data'}
           {/* o roteiro que saiu do Enviar da folha de escrita (#194) */}
-          {r.escritoDe && <span className="ficha-escrito" title="Escrito no PROMeiro: o último envio do roteiro">escrito no PROMeiro</span>}
+          {r.escritoDe && <span className="ficha-escrito">escrito no PROMeiro</span>}
         </span>
       </button>
       <span className="ficha-gente some">
@@ -1465,7 +1465,7 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
     </div>
   );
   const filtro = (id: 'prontos' | 'revisar', conteudo: React.ReactNode) => (
-    <button className="conta-filtro" aria-pressed={filtroEstado === id} onClick={() => setFiltroEstado((f) => (f === id ? null : id))} title={filtroEstado === id ? 'Mostrar todos' : 'Mostrar só estes'}>
+    <button className="conta-filtro" aria-pressed={filtroEstado === id} onClick={() => setFiltroEstado((f) => (f === id ? null : id))}>
       {conteudo}
     </button>
   );
@@ -1577,7 +1577,7 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
                     {nPendentes - paraRevisar > 0 && filtro('prontos', <><i className="ponto ok" />{plural(nPendentes - paraRevisar, 'pronto', 'prontos')}</>)}
                     {paraRevisar > 0 && filtro('revisar', <><i className="ponto revisar" />{paraRevisar} para revisar</>)}
                     {proximoParaRevisar.current && (
-                      <button type="button" className="tecla-proximo" onClick={() => proximoParaRevisar.current && abrir(proximoParaRevisar.current)} title="Abre o próximo roteiro para revisar">
+                      <button type="button" className="tecla-proximo" onClick={() => proximoParaRevisar.current && abrir(proximoParaRevisar.current)}>
                         <kbd>R</kbd> revisar o próximo
                       </button>
                     )}

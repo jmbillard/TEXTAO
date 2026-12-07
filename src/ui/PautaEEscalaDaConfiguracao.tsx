@@ -159,7 +159,7 @@ export function NomesQueAPautaNaoReconhece({ nomes, teable, ignorar }: { nomes: 
                   </span>
                   <span className="cfg-exc-acoes">
                     {teable ? (
-                      <a className="botao cfg-no-teable" href={teable} target="_blank" rel="noreferrer" title="Pôr o nome como key do editor, ou cadastrar o editor: na tabela dos editores do Teable">
+                      <a className="botao cfg-no-teable" href={teable} target="_blank" rel="noreferrer">
                         Abrir no Teable <Icone nome="seta" tam={12} />
                       </a>
                     ) : (

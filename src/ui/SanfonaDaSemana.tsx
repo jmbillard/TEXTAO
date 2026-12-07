@@ -192,7 +192,7 @@ function NoComputador(p: PropsDaSanfona) {
             {aberto ? (
               <div className="sanfona-cab largo">{cabeca}</div>
             ) : (
-              <div className={`sanfona-cab${largo ? ' largo' : ''} clicavel`} role="button" tabIndex={0} title={`Abrir ${rotuloDoDiaNaSanfona(dia, p.hoje, true)}`} onClick={abrir} onKeyDown={(e) => teclaQueAbre(e, abrir)}>
+              <div className={`sanfona-cab${largo ? ' largo' : ''} clicavel`} role="button" tabIndex={0} onClick={abrir} onKeyDown={(e) => teclaQueAbre(e, abrir)}>
                 {cabeca}
               </div>
             )}

@@ -306,7 +306,7 @@ function useChegando() {
 
 /** A alça da faixa do nome (#159): por ela a praça se arrasta no dedo; no mouse, a faixa toda. */
 const Alca = () => (
-  <span className="prod-alca" aria-hidden="true" title="Arraste para mudar a ordem das praças">
+  <span className="prod-alca" aria-hidden="true">
     ⠿
   </span>
 );
@@ -724,7 +724,7 @@ function BlocoRecolhido({ b, id, bloco }: { b: BlocoDaPraca; id: string; bloco: 
   const chegando = useChegando();
   const abre = !bloco.vazio;
   return (
-    <section className={`prod-bloco recolhido${bloco.levantado ? ' levantado' : ''}${chegando ? ' chegando' : ''}`} data-praca={b.praca} data-sem-opcao={b.semOpcao ? '' : undefined} data-vazio={bloco.vazio ? '' : undefined} aria-labelledby={id} onClick={abre ? bloco.alternar : undefined} title={abre ? `Mostrar ${b.semOpcao ? sigla : b.nome}` : undefined}>
+    <section className={`prod-bloco recolhido${bloco.levantado ? ' levantado' : ''}${chegando ? ' chegando' : ''}`} data-praca={b.praca} data-sem-opcao={b.semOpcao ? '' : undefined} data-vazio={bloco.vazio ? '' : undefined} aria-labelledby={id} onClick={abre ? bloco.alternar : undefined}>
       <div className="prod-recolhido" onPointerDown={bloco.ordenavel && abre ? bloco.arrastar : undefined}>
         {/* a alça fica no lugar também na vazia (sem arrastar), para as siglas da pilha ficarem na mesma linha */}
         {bloco.ordenavel && <Alca />}
@@ -865,7 +865,7 @@ function BlocoAberto({ b, hoje, acoes, solta, bloco, pedir }: PropsDoBloco) {
               <Conta n={b.colunas[k].length} rotulo={plural(b.colunas[k].length, 'card', 'cards')} />
               {/* o Pedido avulso (#211): o rascunho no card aberto, que cresce do botão */}
               {k === 'entrada' && pedir && (
-                <BotaoDeIncluir className="prod-pedir" title={dicaDoPedido} aria-label={bloco.tamanhos[k] === 'compacto' ? dicaDoPedido : undefined} onClick={(e) => pedir(b.praca, e.currentTarget)}>
+                <BotaoDeIncluir className="prod-pedir" title={bloco.tamanhos[k] === 'compacto' ? dicaDoPedido : undefined} aria-label={bloco.tamanhos[k] === 'compacto' ? dicaDoPedido : undefined} onClick={(e) => pedir(b.praca, e.currentTarget)}>
                   {/* #412: na coluna compacta, só o "+" (o nome no title e no aria-label) */}
                   {bloco.tamanhos[k] === 'compacto' ? '+' : '+ pedido'}
                 </BotaoDeIncluir>

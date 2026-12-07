@@ -55,7 +55,7 @@ export function usePrioridadeNaTela(alvo: AlvoDaPrioridade, alta: boolean): bool
 export function GrifoDaPrioridade({ alvo, alta: daTela, praca, traco, nome, depois, itens = [], children }: { alvo: AlvoDaPrioridade; alta: boolean; praca?: string | null; traco: number; nome: string; depois?: ReactNode; itens?: ItemDoMenu[]; children: ReactNode }) {
   const alta = usePrioridadeNaTela(alvo, daTela);
   // no Careta (#265), sem o grifo: a prioridade vira a etiqueta "Alta", logo depois do título
-  const etiqueta = useEstiloVisual() === 'careta' && alta ? <span className="etiqueta-prioridade" title={COM_PRIORIDADE}>Alta</span> : null;
+  const etiqueta = useEstiloVisual() === 'careta' && alta ? <span className="etiqueta-prioridade">Alta</span> : null;
   const podeMudar = armazenamento.tipo === 'servidor' && pode('producoes', praca || null);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const fecharMenu = useCallback(() => setMenu(null), []);

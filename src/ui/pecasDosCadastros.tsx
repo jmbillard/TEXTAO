@@ -699,7 +699,7 @@ export function AcervoNaLista({ atracao, trocar }: { atracao: AtracaoCadastro; t
       </span>
     );
   return (
-    <button type="button" className={`acervo-cad ${atracao.acervo}`} title="O acervo da atração: clique para trocar" onClick={() => setAberto(true)}>
+    <button type="button" className={`acervo-cad ${atracao.acervo}`} onClick={() => setAberto(true)}>
       {atracao.acervo === 'proprio' ? 'acervo próprio' : rotuloDoAcervo(atracao.acervo)}
     </button>
   );

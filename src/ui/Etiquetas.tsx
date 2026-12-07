@@ -16,7 +16,7 @@ export interface EtiquetaComTom extends EtiquetaNoCard {
 /** Uma etiqueta: a pílula no tom; a automática com o sinal. */
 export function EtiquetaDoCard({ e }: { e: EtiquetaComTom }) {
   return (
-    <span className={`prod-marcador etiqueta-do-card${e.automatica ? ' automatica' : ''}`} data-tom={e.tom ?? undefined} title={e.automatica ? `${e.nome}: automática, segue a regra (não se tira à mão)` : e.nome}>
+    <span className={`prod-marcador etiqueta-do-card${e.automatica ? ' automatica' : ''}`} data-tom={e.tom ?? undefined} title={e.automatica ? `${e.nome}: automática, segue a regra (não se tira à mão)` : undefined}>
       {e.automatica && <Icone nome="raio" tam={11} traco={2} />}
       {e.nome}
     </span>
