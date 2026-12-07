@@ -52,7 +52,7 @@ Cada briefing traz, nesta ordem:
    - n8n, Teable e Trello de verdade: só leitura;
    - issues: o subagente não comenta nem fecha.
 7. **Como trabalhar**: skill `tdd`; `npx tsc --noEmit -p .` e os testes do arquivo com frequência, `npx vitest run`
-   inteiro no fim; skill `code-review` desde o HEAD de partida; skill `deslop` no próprio diff antes de subir; commit em pt-BR com o rodapé de autoria e push na
+   inteiro e `npm run lint` (oxlint, sai com 0) no fim; skill `code-review` desde o HEAD de partida; skill `deslop` no próprio diff antes de subir; commit em pt-BR com o rodapé de autoria e push na
    branch da sessão.
 8. **O relatório**: os SHAs, cada critério atendido, o número de testes, os achados da revisão, o que a `deslop` tirou, as decisões tomadas
    por conta própria, as variáveis novas e as capturas de tela.
@@ -62,7 +62,7 @@ Cada briefing traz, nesta ordem:
 A entrega está conferida quando:
 
 - **o repositório está limpo** e o remoto tem os commits (`git status`, `git ls-remote`);
-- **a suíte inteira e a checagem de tipos estão verdes**;
+- **a suíte inteira, a checagem de tipos e o `npm run lint` estão verdes**;
 - **o diff não tem dado real**: procure IDs do Trello (24 caracteres hexadecimais), IDs do Teable (`tbl…`, `fld…`,
   `rec…`), nomes de servidor e endereços de webhook;
 - **as capturas batem com o que o usuário aprovou**, quando há tela. Um desvio pequeno o gestor corrige e commita;

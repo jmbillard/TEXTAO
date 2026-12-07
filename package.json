@@ -107,7 +107,8 @@
     "start": "node servidor/index.mjs",
     "corrigir-datas": "node --experimental-strip-types servidor/corrigir-datas.mjs",
     "prototipo": "node scripts/prototipo.mjs",
-    "e2e:prototipo": "node tests/e2e/prototipo-exemplo.e2e.cjs"
+    "e2e:prototipo": "node tests/e2e/prototipo-exemplo.e2e.cjs",
+    "lint": "oxlint"
   },
   "dependencies": {
     "@docx-editor.dev/core": "2.35.0",
@@ -145,16 +146,19 @@
     "yjs": "^13.6.33"
   },
   "devDependencies": {
+    "@nkzw/oxlint-config": "^4.1.1",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@types/ws": "^8.18.2",
     "@vitejs/plugin-react": "^6.3.0",
     "jsdom": "^31.0.1",
+    "oxlint": "^1.97.0",
     "pdfkit": "^0.15.2",
     "pg": "^8.23.1",
     "redis": "^4.7.1",
     "rollup-plugin-visualizer": "^7.3.0",
+    "tsrs": "^7.1.0-rc.1",
     "typescript": "^7.0.2",
     "vite": "^8.3.8",
     "vitest": "^5.1.1",
