@@ -1,6 +1,6 @@
 // @vitest-environment node
-/* #408 (a C do #409): o texto do roteiro no card aberto. A rota lê o documento de agora, as versões guardadas e a versão
-   pedida; sem roteiro ligado, { roteiro: null }. #487 (ADR 0014): as artes mudadas (o riscado) saíram; o legado
+/* #408 (a C do #409): o texto do roteiro no card aberto. A rota lê o documento de agora e a versão guardada mais nova
+   (#512: só ela; a lista inteira é a da revisão); sem roteiro ligado, { roteiro: null }. #487 (ADR 0014): as artes mudadas (o riscado) saíram; o legado
    guardado fica onde está e não é lido.
    Teable e Trello de mentira; nomes e ids inventados. */
 import { createServer } from 'node:http';
@@ -73,7 +73,7 @@ const marca = (t: string, id: string) => ({ type: 'text', text: t, marks: [{ typ
 const doc = (fala: string) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: `LOC: ${fala} ` }, marca('UM', 'a1')] }] });
 
 describe('o texto do roteiro no card aberto (#408)', () => {
-  it('o documento de agora, as versões (a mais nova primeiro) e a versão pedida; o riscado guardado (legado) não volta (#487)', async () => {
+  it('o documento de agora e só a versão mais nova (#512); o riscado guardado (legado) não volta (#487)', async () => {
     const { chefe, id, db, base } = await preparado([]);
     const p = await id();
     expect(await (await chefe(`/api/producoes/texto?producao=${p}`)).json()).toEqual({ roteiro: null });
@@ -85,14 +85,24 @@ describe('o texto do roteiro no card aberto (#408)', () => {
     const t = await (await chefe(`/api/producoes/texto?producao=${p}`)).json();
     expect(t.roteiro).toBe('rotFict');
     expect(JSON.stringify(t.doc)).toContain('SEGUNDA');
-    expect(t.versoes.map((v: { n: number; motivo: string }) => [v.n, v.motivo])).toEqual([[2, 'exportou'], [1, 'criação']]);
-    // #417: o roteiro subido (não escrito no PROMeiro): a primeira versão é de quem subiu
-    expect(fraseDaVersao(t.versoes[1])).toMatch(/ subiu o roteiro$/);
+    expect(t.versao).toEqual({ n: 2, criadoEm: expect.any(String), por: { nome: expect.any(String), email: 'chefe@empresa.com' }, motivo: 'exportou' });
+    expect(t.versoes).toBeUndefined();
+    // a lista inteira continua na rota da revisão; #417: o roteiro subido (não escrito no PROMeiro): a primeira versão é
+    // de quem subiu
+    const lista = await (await chefe('/api/roteiros/rotFict/versoes')).json();
+    expect(lista.map((v: { n: number; motivo: string }) => [v.n, v.motivo])).toEqual([[2, 'exportou'], [1, 'criação']]);
+    expect(t.versao).toEqual(lista[0]);
+    expect(fraseDaVersao(lista[1])).toMatch(/ subiu o roteiro$/);
     // #487: o legado (o riscado e a marca "mudou" guardados) para de aparecer, sem migração: os dados ficam
     expect(t.mudadas).toBeUndefined();
     expect(JSON.parse(db.prepare('SELECT artes_mudadas FROM producoes WHERE id = ?').get(p).artes_mudadas)).toHaveLength(1);
-    const v1 = await (await chefe(`/api/producoes/texto?producao=${p}&versao=1`)).json();
-    expect(JSON.stringify(v1.doc)).toContain('PRIMEIRA');
-    expect((await chefe(`/api/producoes/texto?producao=${p}&versao=9`)).status).toBe(404);
+    // #512 (a regra do #401): a "edição" guardada com o texto igual ao da anterior não é a mais nova da lista; o card
+    // mostra a mesma que a revisão põe no topo
+    const guardada = db.prepare('SELECT meta, doc FROM versoes WHERE roteiro_id = ? AND n = 2').get('rotFict');
+    db.prepare("INSERT INTO versoes (roteiro_id, n, criado_em, por_email, por_nome, motivo, meta, doc) VALUES ('rotFict', 3, ?, 'chefe@empresa.com', 'Chefe Ficticio', 'edição', ?, ?)").run(ha(0), guardada.meta, guardada.doc);
+    const depois = await (await chefe(`/api/producoes/texto?producao=${p}`)).json();
+    const listaDepois = await (await chefe('/api/roteiros/rotFict/versoes')).json();
+    expect(listaDepois.map((v: { n: number }) => v.n)).toEqual([2, 1]);
+    expect(depois.versao).toEqual(listaDepois[0]);
   });
 });

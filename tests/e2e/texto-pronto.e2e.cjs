@@ -3,8 +3,8 @@
 //
 // O roteiro grande (fictício, na forma do primeiro caso de V2 grande: 123 parágrafos, 60 artes, uma coluna só, 200
 // versões guardadas) no card do editor, com a seção Roteiro recolhida de início. Confere:
-// 1. o servidor: a lista das versões (que o texto do card manda) lembra o texto de cada versão; a segunda leitura não
-//    exporta as 200 de novo;
+// 1. o servidor: o texto do card manda só a versão mais nova (#512), e o primeiro pedido, com o servidor recém-iniciado,
+//    fica abaixo de 50 ms (não exporta as 200); a lista inteira continua na rota da revisão;
 // 2. o texto lido e montado com o card aberto e a seção recolhida: expandir mostra o texto, sem o "Lendo o texto…";
 // 3. reabrir o card mostra o texto na hora (a memória do que já foi lido), mesmo com a leitura nova demorando: nunca
 //    volta ao "Lendo o texto…".
@@ -83,18 +83,19 @@ async function semear(s) {
   return { como, producao: s.db.prepare('SELECT id FROM producoes WHERE claquete = ?').get(CLAQUETE).id };
 }
 
-/** 1. A lista das versões lembra o texto de cada uma: a segunda leitura não exporta as 200 de novo. */
-async function noServidor(como, producao) {
-  const ler = async () => {
-    const t0 = performance.now();
-    const r = await (await como(EDU)(`/producoes/texto?producao=${producao}`)).json();
-    return { ms: performance.now() - t0, r };
-  };
-  const primeira = await ler();
-  const depois = [await ler(), await ler(), await ler()].sort((a, b) => a.ms - b.ms)[1];
-  assert.equal(primeira.r.versoes.length, VERSOES, 'as versões na lista');
-  assert.deepEqual(depois.r, primeira.r, 'a lista lembrada é a mesma');
-  assert.ok(depois.ms < primeira.ms / 4, `a leitura de novo não exporta as ${VERSOES} versões (${Math.round(primeira.ms)} ms → ${Math.round(depois.ms)} ms)`);
+/** 1. O texto do card manda só a versão mais nova (#512): o primeiro pedido não exporta as 200 versões. */
+async function noServidor(s, como, producao) {
+  // o servidor recém-iniciado, já sem a carga do começo por perto (o texto de nenhuma versão foi tirado ainda)
+  await Promise.all([s.app.pessoasProntas, s.app.recuperacaoPronta, s.app.cardsDeFilmeProntos, s.app.pastasDosFilmesProntas].map((p) => Promise.resolve(p).catch(() => null)));
+  const t0 = performance.now();
+  const r = await (await como(EDU)(`/producoes/texto?producao=${producao}`)).json();
+  const ms = performance.now() - t0;
+  assert.ok(ms < 50, `o primeiro pedido do texto do card, com o servidor recém-iniciado, abaixo de 50 ms (${Math.round(ms)} ms)`);
+  assert.equal(r.versoes, undefined, 'sem a lista das versões');
+  const lista = await (await como(EDU)(`/roteiros/${ID}/versoes`)).json();
+  assert.equal(lista.length, VERSOES, 'a lista inteira, na rota da revisão');
+  assert.deepEqual(r.versao, lista[0], 'a versão do card é a mais nova da lista');
+  console.log(`o primeiro pedido do texto do card: ${Math.round(ms)} ms`);
 }
 
 /** O que a caixa do texto mostrou, quadro a quadro, até o texto aparecer (ou o tempo acabar). */
@@ -203,9 +204,9 @@ async function principal() {
   const nav = await chromium.launch();
   let falhou = false;
   try {
-    await noServidor(como, producao);
+    await noServidor(s, como, producao);
     await noCard(nav, s);
-    console.log(`ok: o texto do roteiro grande (${ARTES.length} artes, ${VERSOES} versões) pronto no card (#506): a lista das versões lembrada no servidor; montado com a seção recolhida; reaberto, na hora, sem o "Lendo o texto…"`);
+    console.log(`ok: o texto do roteiro grande (${ARTES.length} artes, ${VERSOES} versões) pronto no card (#506): só a versão mais nova, na hora, no servidor (#512); montado com a seção recolhida; reaberto, na hora, sem o "Lendo o texto…"`);
   } catch (e) {
     falhou = true;
     console.error(e);
