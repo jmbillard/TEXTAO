@@ -1,6 +1,8 @@
 // O card abre de toda tela que abre a ProducaoAberta: as Produções, o Hoje, a página da campanha e a Agenda da Fila (o
 // card compacto, com a Produção nas Produções, e o minicard da Produção arquivada, que só tem o id dela). Cada um mostra
-// a claquete no título em poucos segundos, nunca o "Lendo a Produção…" para sempre. A Pauta tem o passo dela no
+// a claquete no título em poucos segundos, nunca o "Lendo a Produção…" para sempre. O card compacto da Fila (#513) passa
+// o card que a tela já tem e abre na hora, como nas Produções: nem um instante de "Lendo a Produção…", mesmo com a
+// leitura da Produção demorando. A Pauta tem o passo dela no
 // pauta.e2e.cjs (SO=abrir-o-card), que o `npm run e2e:abrir-o-card` também roda.
 //
 //   NODE_PATH=$(npm root -g) npm run e2e:abrir-o-card
@@ -77,22 +79,38 @@ async function naFila() {
     prepararOResumo(amb.db);
     await fetch(`${amb.api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': LIA } });
     const { claquete } = amb.db.prepare("SELECT claquete FROM producoes WHERE id = 'prod-e2e-resumo'").get();
-    const abrirNaAgenda = async (seletor, onde) => {
+    const abrirNaAgenda = async (seletor, onde, { naHora = false } = {}) => {
       const { ctx, p, erros } = await contexto(navegador, 'about:blank', { viewport: { width: 1440, height: 900 } });
       await ctx.route('**/api/andamento', async (r) => r.fulfill({ json: await andamentoComOCard(r) }));
+      // #513: a leitura da Produção demora; o card que abre na hora não espera por ela
+      if (naHora)
+        await ctx.route(/\/api\/producoes\/aberta\?producao=prod-e2e-resumo/, async (r) => {
+          await new Promise((ok) => setTimeout(ok, 1500));
+          await r.continue();
+        });
       await p.goto(`${amb.url}#/designer`);
       await p.waitForSelector('.secao-trello .sanfona');
       await p.waitForTimeout(1200);
       await levarAteAAgenda(p);
       const card = p.locator('.secao-trello .sanfona [data-card="agdhoje2"]');
       await card.locator(seletor).waitFor({ timeout: 5000 });
+      // #513: anota se o "Lendo a Produção…" aparece em algum instante
+      if (naHora)
+        await p.evaluate(() => {
+          window.__lendo = false;
+          new MutationObserver(() => document.querySelector('.cu-titulo-lendo') && (window.__lendo = true)).observe(document.body, { childList: true, subtree: true });
+        });
       await card.locator(seletor).first().click();
+      if (naHora) {
+        await p.locator('.card-aberto #prod-aberta-titulo').waitFor({ timeout: 5000 });
+        assert.equal(await p.evaluate(() => window.__lendo), false, `${onde}: abre na hora, sem o "Lendo a Produção…"`);
+      }
       await abriuCom(p, claquete, onde);
       assert.deepEqual(erros, [], `${onde}: erros na página`);
       await ctx.close();
     };
     // o card compacto (a Produção nas Produções: o card dela vem no andamento)
-    await abrirNaAgenda('.prod-card', 'a Fila, o card compacto');
+    await abrirNaAgenda('.prod-card', 'a Fila, o card compacto', { naHora: true });
     // o minicard da Produção arquivada (o card arquivado no Trello): o andamento só tem o id dela, e a leitura do card
     // traz o card mesmo fora das Produções
     amb.db.prepare("UPDATE producoes SET arquivada = 1, etapa = 'entregue' WHERE id = 'prod-e2e-resumo'").run();

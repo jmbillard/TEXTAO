@@ -114,5 +114,4 @@ export const SEM_LINHA_NO_CATALOGO: Record<string, { motivo: string; nomes: stri
   'src/ui/pecasDosCadastros.tsx': { motivo: 'peça reaproveitável sem linha no catálogo: catalogar (e pôr na Vitrine)', nomes: ['LinhaDoTotal', 'Remover', 'AcervoNaLista'] },
   'src/ui/ponteiros.tsx': { motivo: 'peça reaproveitável sem linha no catálogo: catalogar (e pôr na Vitrine)', nomes: ['Ponteiros'] },
   'src/ui/setaCurva.tsx': { motivo: 'peça reaproveitável sem linha no catálogo: catalogar (e pôr na Vitrine)', nomes: ['SetaCurva', 'SetaCurvaEm'] },
-  'src/ui/topoDaAgenda.tsx': { motivo: 'peça reaproveitável sem linha no catálogo: catalogar (e pôr na Vitrine)', nomes: ['AbasDoCriterio'] },
 };

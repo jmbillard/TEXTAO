@@ -4,7 +4,7 @@ import { TourDestaTela } from '../tour/useTourDasTelas';
 import { Riscado } from './Riscado';
 import { useAoMudar } from './aoVivo';
 import type { Falha } from '../App';
-import { apagarAoSair, armazenamento, escolherMinhaCor, lembrarCodigoDasVersoes, mandarParaTrello, minhasAreasDeTrabalho, minhasPaginasDaConfiguracao, novidadesNoQuadro, papelDeQuemUsa, pode, roteiroDa, souAdministrador, temCadastros, temFilmes, temTrello, type Andamento, type Resumo, type TipoCadastro, versaoNova } from '../dados/armazenamento';
+import { apagarAoSair, armazenamento, escolherMinhaCor, formaDaFilaLembrada, lembrarFormaDaFila, lembrarCodigoDasVersoes, mandarParaTrello, minhasAreasDeTrabalho, minhasPaginasDaConfiguracao, novidadesNoQuadro, papelDeQuemUsa, pode, roteiroDa, souAdministrador, temCadastros, temFilmes, temTrello, type Andamento, type Resumo, type TipoCadastro, versaoNova } from '../dados/armazenamento';
 import { manutencaoDosCadastros } from './manutencaoDosCadastros';
 import { corDe, iniciais, nomesCurtos as nomes, PALETA, primeiroNome as primeiro, registrarCores } from '../dados/cores';
 import { ouvirFila, type Fila } from '../dados/eventos';
@@ -28,7 +28,7 @@ import { SanfonaDaSemana } from './SanfonaDaSemana';
 import { diaEscolhidoNaSanfona } from '../modelo/sanfona';
 import { contaDoDiaDaAgenda } from '../modelo/agendaNaSanfona';
 import { DesignerNoMinicard, DiaAbertoDaAgenda, type CardDaAgenda } from './AgendaNaSanfona';
-import { AbasDoCriterio, ItemQueAbre, Periodo, ResumoQueConta, useContagemDoPeriodo, useFiltroDasPrioridades, VoltarParaHoje } from './topoDaAgenda';
+import { AbasDeTexto, AbasDoCriterio, ItemQueAbre, Periodo, ResumoQueConta, useContagemDoPeriodo, useFiltroDasPrioridades, VoltarParaHoje } from './topoDaAgenda';
 import { useTrocaDeCriterio, useTrocaDeSemana } from './trocaDeSemana';
 import { Ponteiros, useMeuPonteiro, type PonteiroDeAlguem, type PosicaoPonteiro } from './ponteiros';
 import { avisarCursorMudou, CURSORES, Cursor, cursorNoMouse, escolherCursor, meuCursor, usarCursorNoMouse, usarVerPonteiros, verPonteiros } from './cursores';
@@ -55,6 +55,8 @@ import { redatoresConhecidos, semAcento } from '../modelo/vocabularios';
 import { dataCurtaComDia, ehCelular, plural, textoDaExibicao } from './util';
 import { CaixinhaDoDesfazer } from './desfazer';
 import { useCadastroDeAtracao } from './cadastroDeAtracao';
+import { BancoDeAtracoes } from './BancoDeAtracoes';
+import { FORMAS_DA_FILA, type FormaDaFila } from '../modelo/bancoDeAtracoes';
 import { ehDoTour } from '../tour/exemplo';
 import { CardResumido } from './CardResumido';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
@@ -808,7 +810,8 @@ function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corr
           abrir={abrirCard}
           extra={etapa && etapa !== 'caiu' && <BolinhaDeEstado key={etapa} estado={etapa} className="card-semana-sinal" />}
         />
-        {aberto && <ProducaoAberta producao={daProducao.id} origem={eu.current} hoje={hojeEmSaoPaulo()} fechar={fecharCard} editarApelido={pedidoDoLapis > 0} />}
+        {/* #513: o card que a tela já tem vai junto, e o card abre na hora, como nas Produções (a leitura só atualiza por cima) */}
+        {aberto && <ProducaoAberta producao={daProducao.id} card={daProducao} origem={eu.current} hoje={hojeEmSaoPaulo()} fechar={fecharCard} editarApelido={pedidoDoLapis > 0} />}
         {menuDoApelido}
         {tirar && (
           <button type="button" className="card-lixo" title="Tirar da fila (o card no Trello continua lá)" aria-label={`Tirar ${claquete} da fila`} onClick={tirar}>
@@ -1111,9 +1114,25 @@ const DA_SEMANA_NA_SANFONA = '.agenda-dia-aberto > li';
 
 /** As frases do convite ao lado do título: as de hoje, menos a que repetiria o título "Fila em dia". */
 
+/** Os nomes das formas de ver a Fila (#510): a fila dos roteiros e o banco de atrações. */
+const NOME_DA_FORMA_DA_FILA: Record<FormaDaFila, string> = { fila: 'fila', banco: 'banco' };
+
 export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, receberArquivos, criar, avisar, identidade, definirPerfil, novos, falhas, tirarFalha, chegou, lendo, cadastros, filmes, configuracao, correcoes, pauta, producoes, campanhas, roteiros: irAosRoteiros, buscaInicial = '', seletorDeArea, hoje }: Props) {
   const [roteiros, setRoteiros] = useState<Resumo[] | null>(null);
   const [busca, setBusca] = useBuscaDaTela(buscaInicial);
+  // o banco de atrações (#510): a segunda forma de ver a Fila ("fila · banco"), lembrada por pessoa, para quem vê a
+  // Configuração › Atrações (as mesmas permissões da ficha)
+  const verBanco = temCadastros() && minhasPaginasDaConfiguracao().some((p) => p.id === 'atracoes');
+  const [forma, setForma] = useState<FormaDaFila>(formaDaFilaLembrada);
+  const noBanco = verBanco && forma === 'banco';
+  const celular = useTelaDeCelular();
+  const mudarForma = (f: FormaDaFila) => {
+    if (f === forma) return;
+    setForma(f);
+    setBusca('');
+    void lembrarFormaDaFila(f);
+  };
+  const abasDaFila = verBanco && <AbasDeTexto opcoes={FORMAS_DA_FILA} nomes={NOME_DA_FORMA_DA_FILA} atual={noBanco ? 'banco' : 'fila'} mudar={mudarForma} rotulo="Ver a Fila" dado="forma" />;
   // tirar da fila: some na hora, mas só é apagado depois de alguns segundos, para dar tempo de desfazer
   const [saindo, setSaindo] = useState<Resumo | null>(null);
   const [filtroEstado, setFiltroEstado] = useState<'prontos' | 'revisar' | null>(null);
@@ -1519,8 +1538,23 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
           </section>
         )}
 
-        {vazio ? (
+        {noBanco ? (
+          // o banco de atrações (#510): no lugar da fila e da Agenda, com o mesmo topo (o título, as abas e a lupa)
+          <section className="lista banco-na-fila">
+            <div className="fila-topo">
+              <div className="fila-titulo">
+                <div className="fila-titulo-linha">
+                  <h2 className="titulo-serifa">Banco de atrações</h2>
+                  {abasDaFila}
+                </div>
+              </div>
+              <BuscaDaTela valor={busca} mudar={setBusca} ativa={!aoFundo} dica="Buscar atração, key ou categoria" rotulo="Buscar no banco de atrações" />
+            </div>
+            <BancoDeAtracoes busca={busca} setBusca={setBusca} avisar={avisar} celular={celular} />
+          </section>
+        ) : vazio ? (
           <div className="entra-suave">
+            {abasDaFila && <div className="fila-topo fila-topo-vazia"><div className="fila-titulo-linha">{abasDaFila}</div></div>}
             {pode('revisar') ? <ConviteDeArrastar
               frases={CONVITES_FILA_VAZIA}
               escolher={colando ? undefined : receberArquivos}
@@ -1534,7 +1568,10 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
                 <div className="fila-titulo">
                   {/* #267: o cabeçalho das telas ("Fila", como "Roteiros"), com a contagem no subtítulo; zerada, o "Fila em dia"
                       da festa */}
-                  <h2 className="titulo-serifa">{nPendentes || lendo ? 'Fila' : <TituloEmDia z={filaZerada} />}</h2>
+                  <div className="fila-titulo-linha">
+                    <h2 className="titulo-serifa">{nPendentes || lendo ? 'Fila' : <TituloEmDia z={filaZerada} />}</h2>
+                    {abasDaFila}
+                  </div>
                   <p className="fila-conta">
                     {nPendentes > 0 && <span className="fila-total">{plural(nPendentes, 'roteiro na fila', 'roteiros na fila')}</span>}
                     {nPendentes - paraRevisar > 0 && filtro('prontos', <><i className="ponto ok" />{plural(nPendentes - paraRevisar, 'pronto', 'prontos')}</>)}
@@ -1613,7 +1650,7 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
           )
         )}
       </main>
-      {!vazio && roteiros && (enviados.length > 0 || (!!termo && todos.some(noTrello))) && (
+      {!noBanco && !vazio && roteiros && (enviados.length > 0 || (!!termo && todos.some(noTrello))) && (
         <NoTrello lista={enviados} busca={busca} eu={eu} andamento={andamento} abrir={abrir} tirar={tirar} corrigir={(r) => ((r.podeEditar || r.meu || aberto) && !ehDoTour(r.id) ? (liberada) => void corrigirALiberacao(r, liberada) : undefined)} />
       )}
       <CaixinhaDoDesfazer caixinha={saindo && { id: saindo.id, texto: <><b>{saindo.meta.claquete || saindo.meta.titulo || 'Roteiro'}</b> saiu da fila.</>, desfazer, fechar: concluirSaida }} />

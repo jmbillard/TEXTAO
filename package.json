@@ -37,6 +37,7 @@
     "e2e:filmes": "node tests/e2e/filmes-celular.e2e.cjs",
     "e2e:filmes-agenda": "node tests/e2e/filmes.e2e.cjs",
     "e2e:banco-de-filmes": "node tests/e2e/banco-de-filmes.e2e.cjs",
+    "e2e:banco-de-atracoes": "node tests/e2e/banco-de-atracoes.e2e.cjs",
     "e2e:configuracao": "node tests/e2e/configuracao.e2e.cjs",
     "e2e:cadastros-sem-teable": "node tests/e2e/cadastros-sem-teable.e2e.cjs",
     "e2e:demonstracao": "node tests/e2e/demonstracao.e2e.cjs",

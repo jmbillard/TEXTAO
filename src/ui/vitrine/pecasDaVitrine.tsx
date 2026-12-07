@@ -3,6 +3,7 @@ import type { ItemDoTempoComAcoes } from '../LinhaDoTempoDoCard';
 import type { PessoaDoCard } from '../pecasDoCard';
 import type { CriterioDaAgenda } from '../fila';
 import { ArteDaProducao, AvisoNaArte, ListaDasArtes } from '../ArteDaProducao';
+import { CapaReserva, GradeDoBanco, ItemDoBanco } from '../GradeDoBanco';
 import { ArtesQueRecolhem, CabecaQueRecolhe, CartaoQueRecolhe, Dobra, MaisQueAbre } from '../ArtesQueRecolhem';
 import { BalaoAoPassar } from '../BalaoAoPassar';
 import { BalaoDaDica } from '../Dica';
@@ -40,7 +41,7 @@ import { Riscado } from '../Riscado';
 import { NomeDaClaquete, SeloDaVersao } from '../Apelido';
 import { CaminhosDoTopo, SeletorDeArea } from '../SeletorDeArea';
 import { EscolhaDaTextura } from '../TexturaDoPapel';
-import { AbasDoCriterio, ItemQueAbre, NumeroQueConta, Periodo, ResumoQueConta, TopoDoDia, VoltarParaHoje } from '../topoDaAgenda';
+import { AbasDeTexto, AbasDoCriterio, ItemQueAbre, NumeroQueConta, Periodo, ResumoQueConta, TopoDoDia, VoltarParaHoje } from '../topoDaAgenda';
 import { Vagas } from '../vagas';
 import { FraseAMao } from '../cena';
 import {
@@ -391,6 +392,14 @@ export const VITRINE: Record<string, NaVitrine> = {
     variacoes: [
       v('escolhido', () => <IconeDoSeletor escolhido><Icone nome="lista" tam={16} /></IconeDoSeletor>),
       v('não escolhido', () => <IconeDoSeletor escolhido={false}><Icone nome="quadro" tam={16} /></IconeDoSeletor>),
+    ],
+  },
+  AbasDeTexto: {
+    grupo: 'seletores',
+    nota: 'As abas de texto de uma tela: o critério da Agenda, a forma de ver da agenda de filmes e a da Fila (#510).',
+    variacoes: [
+      v('o critério da Agenda', () => <ComValor<CriterioDaAgenda> inicial="exibicao">{(c, m) => <AbasDoCriterio criterio={c} mudar={m} />}</ComValor>, { largo: true }),
+      v('a forma de ver a Fila', () => <ComValor<'fila' | 'banco'> inicial="banco">{(f, m) => <AbasDeTexto opcoes={['fila', 'banco']} nomes={{ fila: 'fila', banco: 'banco' }} atual={f} mudar={m} rotulo="Ver a Fila" dado="forma" />}</ComValor>, { largo: true }),
     ],
   },
   AbaComRabisco: {
@@ -817,6 +826,28 @@ export const VITRINE: Record<string, NaVitrine> = {
     ],
   },
   CapaDoFilme: { grupo: 'card', sem: SERVIDOR('o pôster do banco de filmes') },
+  GradeDoBanco: {
+    grupo: 'card',
+    nota: 'A grade do banco de filmes e do banco de atrações da Fila (#510): os grupos que recolhem e a capa reserva (a atração não tem imagem).',
+    variacoes: [
+      v('as atrações por categoria', () => (
+        <div style={{ width: 'min(600px, 100%)' }}>
+        <GradeDoBanco
+          dado="categoria"
+          grupos={[
+            { chave: 'novela', nome: 'Novela', itens: [{ id: 'a1', nome: 'Flor de Sal', keys: 'FLOR · FDS' }, { id: 'a2', nome: 'Vento Norte', keys: 'VENTO' }] },
+            { chave: 'sem', nome: 'sem categoria', itens: [{ id: 'a3', nome: 'Os Delírios de Uma Atração com o Nome Bem Comprido', keys: '' }] },
+          ]}
+          idDoGrupo={(c) => `vitrine-${c}`}
+          chave={(x) => x.id}
+          contar={(n) => (n === 1 ? '1 atração' : `${n} atrações`)}
+          item={(x) => <ItemDoBanco capa={<CapaReserva icone="atracao" nome={x.nome} />} nome={x.nome} linha={x.keys} rotulo={x.nome} abrir={() => {}} />}
+        />
+        </div>
+      ), { largo: true }),
+    ],
+  },
+  BancoDeAtracoes: { grupo: 'listas', sem: SERVIDOR('as atrações do cadastro (e abre a ficha delas)') },
   PedidoAvulso: { grupo: 'card', sem: 'Cria a Produção de verdade ao enviar: fica para a vitrine com o servidor de mentira.' },
   ListaDeAlteracoes: { grupo: 'card', sem: SERVIDOR('as alterações e as notas do card') },
   InformacoesDaRevisao: { grupo: 'card', sem: SERVIDOR('a Produção do roteiro em revisão') },

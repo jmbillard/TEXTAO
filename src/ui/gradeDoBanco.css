@@ -1,0 +1,48 @@
+/* O banco em grade (GradeDoBanco.tsx, #420, #510): o banco de filmes e o banco de atrações da Fila, com o pôster (ou a
+   capa reserva) de cada item. Nada de faixa na borda esquerda: o estado vai na bolinha, na etiqueta ou no fundo tingido. */
+
+/* uma seção por grupo (a pasta do caminho gravado do filme, a categoria da atração), com a cabeça que recolhe (a dos
+   blocos do Hoje, sem o cartão) e a grade compacta das capas (cerca de 115 px; 3 colunas no celular) */
+.banco-em-grade { display: flex; flex-direction: column; gap: 6px; }
+.banco-pasta .hoje-bloco-cabeca { padding: 10px 8px 8px; border-radius: 10px 10px 0 0; }
+.banco-pasta .hoje-bloco-cabeca[data-recolhido] { border-radius: 10px; }
+.banco-pasta .hoje-bloco-cabeca h2 { font-size: 26px; }
+.banco-grade { list-style: none; margin: 0; padding: 14px 8px 22px; display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 137px)); gap: 14px 12px; }
+.banco-grade > li { min-width: 0; }
+.banco-grade .poster-filme-capa { border-radius: 8px; }
+.banco-grade .poster-filme-titulo { font-size: 12px; margin-top: 6px; }
+.banco-grade .poster-filme-linha { font-size: 11px; }
+.banco-grade .capa-sem-poster { padding: 8px 7px; }
+.banco-grade .capa-sem-poster svg { left: 7px; top: 7px; }
+.banco-grade .capa-sem-poster-titulo { font-size: 14px; }
+@media (max-width: 600px) {
+  .banco-pasta .hoje-bloco-cabeca { padding: 10px 4px 8px; }
+  .banco-grade { padding: 12px 0 18px; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 8px; }
+}
+
+/* o pôster: o card fechado da agenda (borda fina, sem sombra; o hover só acende a borda) */
+/* #304: o pôster parado e sem moldura (o tema do papel e do muro saiu): nada de entrada, balanço ou sobe e desce, nem
+   no hover nem no foco. O pôster leva o raio do tema; o hover acende só o contorno dele (o outline, que não mexe em
+   nada) e o foco do teclado é o contorno no tom de destaque. Embaixo, o título e a linha numa área de altura fixa:
+   todos os cards da fila do mesmo tamanho, alinhados pelo topo. */
+.poster-filme { position: relative; display: flex; flex-direction: column; min-width: 0; cursor: pointer; }
+.poster-filme-capa { position: relative; display: block; width: 100%; aspect-ratio: 2 / 3; padding: 0; border: 0; border-radius: 10px; overflow: hidden; background: var(--neutro); cursor: pointer; outline: 1.5px solid transparent; outline-offset: 2px; transition: outline-color var(--medio) var(--suave); }
+.poster-filme:hover .poster-filme-capa { outline-color: var(--regua-forte); }
+.poster-filme-capa:focus-visible { outline: 2px solid var(--ultra); outline-offset: 3px; }
+.poster-filme-capa img { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.35s var(--suave); }
+.poster-filme-capa img.carregou { opacity: 1; }
+.poster-filme-titulo { flex: none; height: 2.5em; margin: 8px 2px 0; font: 600 13px/1.25 var(--sans); color: var(--tinta); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.poster-filme-linha { flex: none; height: 1.4em; margin: 1px 2px 0; font: 400 11.5px/1.4 var(--sans); color: var(--tinta3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* sem pôster: o título sobre o papel tingido, com a cara de capa (nunca a imagem quebrada) */
+.capa-sem-poster { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; padding: 12px 10px; text-align: left; color: var(--tinta2); background: linear-gradient(160deg, color-mix(in srgb, var(--ultra) 9%, var(--cartao)), color-mix(in srgb, var(--tinta) 6%, var(--cartao))); }
+.capa-sem-poster svg { position: absolute; left: 10px; top: 10px; color: var(--tinta3); }
+.capa-sem-poster-titulo { font: 400 17px/1.15 var(--serifa); color: var(--tinta); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+.capa-sem-poster-ano { font: 500 12px/1 var(--sans); color: var(--tinta3); }
+.capa-sem-poster.grande { padding: 18px 16px; }
+.capa-sem-poster.grande .capa-sem-poster-titulo { font-size: 24px; }
+.capa-sem-poster.grande svg { left: 16px; top: 16px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .poster-filme-capa img, .poster-filme-capa { transition: none; }
+}

@@ -1,11 +1,12 @@
-import { forwardRef, useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAoMudar } from './aoVivo';
 import { armazenamento, desfazerPosterDoFilme, formaDaAgendaDeFilmes, lembrarFormaDaAgendaDeFilmes, lerAgendaDeFilmes, lerBancoDeFilmes, lerTodasAsExibicoes, lerCadastroDosFilmes, lerFichaDoFilme, mudarOFilmeDoCadastro, pode, posterDoFilme, trocarFilmeDaExibicao, trocarPosterDoFilme } from '../dados/armazenamento';
 import { filmesParecidos, fraseDaMudanca, tituloComAno, type CampoDoFilme, type FilmeDoCadastro, type FilmeNaBusca, type MudancaDoFilme } from '../modelo/edicaoDoFilme';
 import { FORMAS_DA_AGENDA, buscarNaAgenda, caminhoNoSistema, porSessao, quandoPassa, semanaDosFilmes, type AgendaDeFilmes as Agenda, type ExibicaoDoFilme, type FilmeDaAgenda, type FormaDaAgenda, type QuandoPassa } from '../modelo/agendaDeFilmes';
 import { ROTULO_DA_ETAPA } from '../modelo/pauta';
 import { PASTA_DOS_NUMEROS, SEM_PASTA, buscarNoBanco, exibicaoEmDestaque, pastasDoBanco } from '../modelo/bancoDeFilmes';
-import { CabecaQueRecolhe, Dobra, MaisQueAbre } from './ArtesQueRecolhem';
+import { MaisQueAbre } from './ArtesQueRecolhem';
+import { CapaReserva, GradeDoBanco, ItemDoBanco } from './GradeDoBanco';
 import { eixoDaSemana, inicioDaSemana, isoLocal, periodoNaContagem, posicaoNaContagem, type DiaDaSemana } from './fila';
 import { emCampo } from './BuscaNaLupa';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
@@ -18,9 +19,9 @@ import { CaixinhaDoDesfazer, type Desfazivel } from './desfazer';
 import { TituloDoCard } from './pecasDoCard';
 import { Icone } from './icones';
 import { ListaDeAchados } from './ListaDeAchados';
-import { AvisoDeSoltar, BolinhaDeEstado, BotaoDoTrello, BotaoQueSeExpande, Rabisco, Vazio, useSeletorDeArquivos } from './pecas';
+import { AvisoDeSoltar, BolinhaDeEstado, BotaoDoTrello, BotaoQueSeExpande, Vazio, useSeletorDeArquivos } from './pecas';
 import { relativoA } from './pecasDaPauta';
-import { ItemQueAbre, Periodo, ResumoQueConta, TopoDoDia, VoltarParaHoje, useContagemDoPeriodo, type PalavrasDoResumo } from './topoDaAgenda';
+import { AbasDeTexto, ItemQueAbre, Periodo, ResumoQueConta, TopoDoDia, VoltarParaHoje, useContagemDoPeriodo, type PalavrasDoResumo } from './topoDaAgenda';
 import { useTrocaDeSemana } from './trocaDeSemana';
 import { useGestoDaSemana } from './gestoDaSemana';
 import { BotaoDeCopiar } from './CaminhosDaArte';
@@ -42,7 +43,8 @@ import './agendaDeFilmes.css';
    de altura fixa: todos os cards da fila do mesmo tamanho. O "inédito" é a etiqueta do app, a sessão é o título na
    serifa e, por sessão, a data vai na linha embaixo do título ("hoje · 22:30"). No card aberto, o pôster normal.
    O banco de filmes (#420) é a terceira forma ("por data · por sessão · banco"): o cadastro inteiro numa grade compacta,
-   uma seção por pasta do caminho gravado (modelo/bancoDeFilmes.ts) que recolhe (a CabecaQueRecolhe e a Dobra); a lupa
+   uma seção por pasta do caminho gravado (modelo/bancoDeFilmes.ts) que recolhe (a GradeDoBanco, a mesma do banco de
+   atrações da Fila, #510); a lupa
    busca no banco e o clique abre a mesma ficha, sem a exibição em destaque. */
 
 const NOME_DA_FORMA: Record<FormaDaAgenda, string> = { data: 'por data', sessao: 'por sessão', banco: 'banco' };
@@ -100,13 +102,6 @@ export function AgendaDeFilmes({ avisar }: { avisar: (t: string) => void }) {
     leuOBanco.current = true;
     lerBancoDeFilmes().then(setBanco, (e: Error) => ((leuOBanco.current = false), setFalhaDoBanco(e.message)));
   }, [noBanco]);
-  const [recolhidas, setRecolhidas] = useState<ReadonlySet<string>>(() => new Set());
-  const alternarPasta = (chave: string) =>
-    setRecolhidas((r) => {
-      const n = new Set(r);
-      if (!n.delete(chave)) n.add(chave);
-      return n;
-    });
   // ao vivo (#352): a Produção de um card de filme mudou (o aviso do Trello, outra pessoa, o Padeiro): a agenda (e o
   // banco, se já foi lido) relê, e o card aberto fica com o filme relido (a mesma exibição). Sem conseguir ler, fica o
   // que está à vista
@@ -215,7 +210,7 @@ export function AgendaDeFilmes({ avisar }: { avisar: (t: string) => void }) {
           {noBanco ? 'Banco de filmes' : 'Agenda'}
         </h2>
         <span className="linha-criterio">
-          <AbasDaForma forma={forma} mudar={mudar} />
+          <AbasDeTexto opcoes={FORMAS_DA_AGENDA} nomes={NOME_DA_FORMA} atual={forma} mudar={mudar} rotulo="Ver a agenda de filmes" dado="forma" />
           {noBanco ? (
             banco && (
               <span className="secao-trello-conta agenda-filmes-conta">
@@ -312,26 +307,16 @@ export function AgendaDeFilmes({ avisar }: { avisar: (t: string) => void }) {
           ) : (
             // o banco de filmes (#420): uma seção por pasta do caminho gravado, que recolhe (a cabeça dos blocos do
             // Hoje e a Dobra), com a grade compacta dos pôsteres
-            <div className="banco-filmes" key="banco">
-              {pastas.map((p) => {
-                const id = idDaPasta(p.chave);
-                const recolhida = recolhidas.has(p.chave);
-                return (
-                  <section key={p.chave} className="banco-pasta" data-pasta={id} aria-labelledby={`banco-pasta-${id}`}>
-                    <CabecaQueRecolhe id={`banco-pasta-${id}`} corpo={`banco-pasta-corpo-${id}`} titulo={p.nome} n={p.filmes.length} rotuloDaConta={plural(p.filmes.length, 'filme', 'filmes')} recolhido={recolhida} alternar={() => alternarPasta(p.chave)} />
-                    <Dobra dobrada={recolhida} id={`banco-pasta-corpo-${id}`}>
-                      <ul className="banco-grade">
-                        {p.filmes.map((f) => (
-                          <li key={f.id}>
-                            <PosterNaAgenda filme={f} exibicao={null} linha={f.ano !== null ? String(f.ano) : ''} hoje={hoje} abrir={(origem) => abrir({ filme: f, exibicao: null }, origem)} />
-                          </li>
-                        ))}
-                      </ul>
-                    </Dobra>
-                  </section>
-                );
-              })}
-            </div>
+            <GradeDoBanco
+              key="banco"
+              classe="banco-filmes"
+              dado="pasta"
+              grupos={pastas.map((p) => ({ chave: p.chave, nome: p.nome, itens: p.filmes }))}
+              idDoGrupo={idDaPasta}
+              chave={(f) => f.id}
+              contar={(n) => plural(n, 'filme', 'filmes')}
+              item={(f) => <PosterNaAgenda filme={f} exibicao={null} linha={f.ano !== null ? String(f.ano) : ''} hoje={hoje} abrir={(origem) => abrir({ filme: f, exibicao: null }, origem)} />}
+            />
           )
         ) : falha ? (
           <p className="agenda-filmes-falha">Não deu para ler a agenda de filmes: {falha}</p>
@@ -434,44 +419,12 @@ function AchadoDoFilme({ x, hoje, abrir }: { x: { filme: FilmeDaAgenda; exibicao
   );
 }
 
-/** As abas da forma de ver ("por data · por sessão"), iguais às do critério da Agenda. */
-function AbasDaForma({ forma, mudar }: { forma: FormaDaAgenda; mudar: (f: FormaDaAgenda) => void }) {
-  const abas = useRef<HTMLSpanElement>(null);
-  const tecla = (e: KeyboardEvent) => {
-    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-    e.preventDefault();
-    const nova = FORMAS_DA_AGENDA[(FORMAS_DA_AGENDA.indexOf(forma) + 1) % FORMAS_DA_AGENDA.length];
-    mudar(nova);
-    abas.current?.querySelector<HTMLElement>(`[data-forma="${nova}"]`)?.focus();
-  };
-  return (
-    <span ref={abas} className="abas-criterio" role="tablist" aria-label="Ver a agenda de filmes" onKeyDown={tecla}>
-      {FORMAS_DA_AGENDA.map((f) => (
-        <button key={f} type="button" role="tab" data-forma={f} aria-selected={f === forma} tabIndex={f === forma ? 0 : -1} onClick={() => mudar(f)}>
-          <span className="rot">
-            {NOME_DA_FORMA[f]}
-            {f === forma && (
-              <Rabisco />
-            )}
-          </span>
-        </button>
-      ))}
-    </span>
-  );
-}
-
 /** A capa do filme: o pôster ou, sem ele (ou se a imagem não vier), o título sobre o papel tingido. */
 export function CapaDoFilme({ filme, grande = false }: { filme: FilmeDaAgenda; grande?: boolean }) {
   const [quebrou, setQuebrou] = useState(false);
   const [carregou, setCarregou] = useState(false);
   if (!filme.poster || quebrou)
-    return (
-      <span className={`capa-sem-poster ${grande ? 'grande' : ''}`} aria-hidden="true">
-        <Icone nome="filme" tam={grande ? 22 : 16} traco={1.6} />
-        <span className="capa-sem-poster-titulo">{filme.titulo}</span>
-        {filme.ano !== null && <span className="capa-sem-poster-ano">{filme.ano}</span>}
-      </span>
-    );
+    return <CapaReserva icone="filme" nome={filme.titulo} sub={filme.ano !== null ? String(filme.ano) : undefined} grande={grande} />;
   return <img className={carregou ? 'carregou' : ''} src={filme.poster} alt="" loading="lazy" decoding="async" onLoad={() => setCarregou(true)} onError={() => setQuebrou(true)} />;
 }
 
@@ -483,36 +436,33 @@ export function dataDaExibicao(e: ExibicaoDoFilme, marca: DiaDaSemana['marca']):
   return [dia, e.hora].filter(Boolean).join(' · ');
 }
 
-/** O pôster na agenda: a capa do filme (o pôster, ou a capa reserva), parada (#304), e a etiqueta "inédito" do app.
-    É o botão que abre o card (o card cresce dele). */
-const CapaNaAgenda = forwardRef<HTMLButtonElement, { filme: FilmeDaAgenda; exibicao: ExibicaoDoFilme | null; rotulo: string; abrir: (origem: HTMLElement) => void }>(function CapaNaAgenda({ filme, exibicao, rotulo, abrir }, ref) {
-  return (
-    <button ref={ref} type="button" className="poster-filme-capa" aria-label={rotulo} title={rotulo} onClick={(e) => abrir(e.currentTarget)}>
-      <CapaDoFilme filme={filme} />
-      {exibicao?.inedito && <span className="etiqueta-inedito">inédito</span>}
-    </button>
-  );
-});
-
-/** Um pôster na agenda: a capa, o título embaixo e a linha: por data, a sessão e a hora; por sessão (`comData`), o
-    dia e a hora. O botão é a capa (o card aberto cresce dela); o clique no resto também abre. O que já passou fica
+/** Um pôster na agenda (o `ItemDoBanco`): a capa do filme (o pôster, ou a capa reserva), parada (#304), com a etiqueta
+    "inédito" do app; o título embaixo e a linha: por data, a sessão e a hora; por sessão (`comData`), o dia e a hora. A
+    capa é o botão que abre o card (o card aberto cresce dela); o clique no resto também abre. O que já passou fica
     esmaecido; o que passa hoje, em destaque (`quando`). #304: o título em até duas linhas, com o nome inteiro no
     `title`, e a linha sempre ocupando o lugar dela (vazia, um espaço): todos os cards da mesma altura. No banco de
     filmes (#420), o pôster é do filme, sem exibição (`exibicao` null): a linha é o ano, sem o "passou" nem o "inédito". */
 function PosterNaAgenda({ filme, exibicao, linha, comData = false, hoje, abrir }: { filme: FilmeDaAgenda; exibicao: ExibicaoDoFilme | null; linha?: string; comData?: boolean; hoje: string; abrir: (origem: HTMLElement | null) => void }) {
-  const capa = useRef<HTMLButtonElement>(null);
   const comAno = `${filme.titulo}${filme.ano !== null ? ` (${filme.ano})` : ''}`;
   const rotulo = exibicao ? `${comAno}, ${dataPorExtenso(exibicao.dia)}${exibicao.sessao ? `, ${exibicao.sessao}` : ''}` : comAno;
   const quando = exibicao ? quandoPassa(exibicao.dia, hoje) : undefined;
   const texto = comData && exibicao ? dataDaExibicao(exibicao, marcaDoDia(hoje, exibicao.dia)) : linha;
   return (
-    <div className={`poster-filme${quando ? ` ${quando}` : ''}`} data-quando={quando} onClick={(e: MouseEvent) => !(e.target as HTMLElement).closest('button') && capa.current?.click()}>
-      <CapaNaAgenda ref={capa} filme={filme} exibicao={exibicao} rotulo={rotulo} abrir={abrir} />
-      <span className="poster-filme-titulo" title={filme.titulo}>
-        {filme.titulo}
-      </span>
-      <span className={`poster-filme-linha${comData ? ' data' : ''}`}>{texto || '\u00a0'}</span>
-    </div>
+    <ItemDoBanco
+      capa={
+        <>
+          <CapaDoFilme filme={filme} />
+          {exibicao?.inedito && <span className="etiqueta-inedito">inédito</span>}
+        </>
+      }
+      nome={filme.titulo}
+      linha={texto}
+      rotulo={rotulo}
+      abrir={abrir}
+      classe={quando}
+      classeDaLinha={comData ? 'data' : ''}
+      dados={{ 'data-quando': quando }}
+    />
   );
 }
 
