@@ -37,6 +37,7 @@ import {
   mudarDescricaoDoCard,
   mudarFilmeDoCard,
   lerTextoDoCard,
+  textoDoCardLembrado,
   type TextoDoCard,
 } from '../dados/armazenamento';
 import { BarraDoTextoRecolhido, TextoDoRoteiroNoCard } from './TextoDoCard';
@@ -76,7 +77,7 @@ import { REGRA_DAS_BASES } from '../modelo/basesDaEdicao';
 import { ajusteCom, caminhosVazios, type QualCaminho, type SubpastaDaSaida } from '../modelo/caminhosDoCard';
 import { ondeVaiOTituloDoTexto } from '../modelo/exportar';
 import { AnexosDoCard } from './AnexosDoCard';
-import { DescricaoDoCard } from './telasSobDemanda';
+import { adiantarTela, DescricaoDoCard } from './telasSobDemanda';
 import { ORDEM, type FuncaoNoCard, type SecaoDoCard } from '../modelo/secoesDoCard';
 import { arranjoDoCard, colunasDoCorpo } from '../modelo/arranjoDoCard';
 import { useCabecaDoCard } from './cabecaDoCard';
@@ -163,6 +164,9 @@ const ETAPA_DA_EDICAO: Record<EstadoDaEdicao, ColunaDoBloco> = { entrada: 'entra
 const EDICAO_DA_ETAPA: Record<ColunaDoBloco, EstadoDaEdicao> = { entrada: 'entrada', produzindo: 'editando', entregue: 'editada' };
 const NOTA_DA_EDICAO: Record<EstadoDaEdicao, string> = { entrada: 'na pauta', editando: 'editando', editada: 'editada' };
 const FRASE_DA_EDICAO: Record<EstadoDaEdicao, string> = { entrada: 'de volta à Pauta', editando: 'editando', editada: 'marcada como editada' };
+
+/** O texto lido que o card mostra: o com roteiro e documento; null sem ele; undefined quando ainda não foi lido. */
+const textoQueVale = (t: TextoDoCard | undefined): TextoDoCard | null | undefined => (t === undefined ? undefined : t.roteiro && t.doc ? t : null);
 
 /** A largura do card aberto universal no computador (#441: a mesma com e sem o texto do roteiro). */
 const LARGURA = 1180;
@@ -312,7 +316,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   const [marcadas, setMarcadas] = useState<ReadonlyMap<string, EstadoDaEdicao>>(new Map());
   // #408 (a C do #409): o texto do roteiro ligado, à esquerda do card (no celular, a seção no topo); null sem ele
   // (undefined: lendo; com o Roteiro ligado, o card já abre no arranjo do texto, na largura certa)
-  const [textoLido, setTexto] = useState<TextoDoCard | null | undefined>(undefined);
+  // #506: o card aberto de novo começa com o texto já lido (a memória da aba), e a leitura de agora vale por cima
+  const [textoLido, setTexto] = useState<TextoDoCard | null | undefined>(() => textoQueVale(textoDoCardLembrado(producao)));
   const celular = useTelaDeCelular();
   const deitada = useTelaDeitada();
   const funcao: FuncaoNoCard = funcaoDeQuemUsa();
@@ -392,10 +397,12 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   }, [producao]);
   const lerOTexto = () =>
     lerTextoDoCard(producao).then(
-      (t) => setTexto(t.roteiro && t.doc ? t : null),
+      (t) => setTexto(textoQueVale(t)),
       () => setTexto((x) => x ?? null),
     );
   useEffect(() => {
+    // #506: o editor do texto desce junto com a leitura, com a seção ainda recolhida: abrir a seção não espera nada
+    adiantarTela('textoDoCard');
     void lerOTexto();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [producao, lida?.roteiro?.em, lida?.roteiro?.versao]);
