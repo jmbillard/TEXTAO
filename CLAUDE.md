@@ -28,6 +28,8 @@ respostas ficam com o gestor. Ao delegar ou conferir, siga `docs/agents/gestao.m
 As skills do Matt Pocock, traduzidas para pt-BR, ficam em `.claude/skills/` (veja `.claude/skills/README.md`).
 O fluxo do dia a dia: `/grill-with-docs` (interrogatório + glossário) → `/to-spec` → `/to-tickets` → `/implement`.
 
+Todo texto escrito (relatório, commit, issue, documento, texto de tela, briefing) passa pela `unslop`, como o código passa pela `deslop`.
+
 ### Rastreador de issues
 
 As issues e specs ficam nas Issues do GitHub (`jmbillard/TEXTAO`). Veja `docs/agents/issue-tracker.md`.

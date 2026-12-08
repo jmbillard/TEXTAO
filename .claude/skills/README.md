@@ -44,6 +44,9 @@ O fluxo do dia a dia: `/grill-with-docs` → `/to-spec` → `/to-tickets` → `/
 `deslop` (adaptada do Cursor, licença MIT, `cursor/plugins`): tira do diff da própria entrega o lixo de código
 gerado por IA; todo agente que muda código roda antes de subir.
 
+`unslop` (adaptada do Cursor, licença MIT, `cursor/plugins`): tira os vícios de escrita de IA de todo texto que o agente
+escreve (relatório, commit, issue, documento, texto de tela, briefing); roda sempre, como a `deslop` roda no código.
+
 `revisao-termonuclear-qualidade` e `revisao-termonuclear` (adaptadas do Cursor, licença MIT, `cursor/plugins`,
 `thermos/skills/...`): as duas revisões rígidas do diff de uma entrega, uma de qualidade e manutenção, outra de bugs,
 quebras e segurança, com os riscos do PROMeiro. Só rodam quando alguém pede; apontam e não mudam código.
