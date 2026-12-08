@@ -5,6 +5,7 @@ import { REGRA_DAS_BASES, baseDaEdicao, pastaDaEdicao } from '../modelo/basesDaE
 import { categoriaDaAtracao } from '../modelo/vocabularios';
 import { caminhosDoCard, caminhosVazios, partesQueCabem, pastasQueValem, pedacoConhecido, referenciasSobABase, subpastaDoTexto, type AjusteDosCaminhos, type ParteDoCaminho, type PastasDaAtracao, type QualCaminho, type SubpastaDaSaida, type SubpastaDoCard } from '../modelo/caminhosDoCard';
 import type { ContextoDosTokens } from '../modelo/tokensDoCaminho';
+import type { CaminhosDoFilme as CaminhosDeUmFilme, QualCaminhoDoFilme } from '../modelo/caminhosDoFilme';
 import { CampoDeCaminho } from './CampoDeCaminho';
 import { depoisDoClique } from './depoisDoClique';
 import { Icone, type NomeIcone } from './icones';
@@ -329,7 +330,7 @@ function CaminhoNumaLinha({ partes, sep, inteiro }: { partes: ParteDoCaminho[]; 
     em destaque, o pedaço que falta tracejado) e o copiar, só com o caminho inteiro. Com `editar` (#249), o "editar"
     abre o campo de caminho no lugar; com `ajustado`, a marca discreta e o "voltar ao da atração" (o "voltar ao do
     filme", com `de` 'filme', #304). */
-function CaminhoEmPartes({ tipo, rotulo, partes, texto, sistema, ordem, novo, semPasta, editar, ajustado = false, voltar, de, vazio = false, mais, onde = 'só neste card' }: { /** #408: o "+" logo depois do rótulo (a subpasta nova, na saída da arte) */ mais?: { nome: string; abrir: () => void }; /** #518: onde a edição vale, no nome do lápis */ onde?: string; tipo: 'base' | 'saida' | 'projeto'; rotulo: string; partes: ParteDoCaminho[]; texto: string; sistema: Sistema; ordem: number; novo: boolean; /** #294: sem regra (sem atração nem filme) e nada digitado: o campo vazio (aberto, com `editar`) */ vazio?: boolean; /** a atração ligada não tem esta pasta no cadastro: o aviso no lugar do caminho (#241) */ semPasta?: { de: OrigemDasPastas; pasta: string }; editar?: EditarOCaminho; ajustado?: boolean; voltar?: () => void; de?: OrigemDasPastas }) {
+function CaminhoEmPartes({ tipo, rotulo, partes, texto, sistema, ordem, novo, semPasta, editar, ajustado = false, voltar, de, vazio = false, mais, onde = 'só neste card', marca }: { /** #408: o "+" logo depois do rótulo (a subpasta nova, na saída da arte) */ mais?: { nome: string; abrir: () => void }; /** #518: o asterisco depois do rótulo, com o porquê na Dica */ marca?: string; /** #518: onde a edição vale, no nome do lápis */ onde?: string; tipo: 'base' | 'saida' | 'projeto'; rotulo: string; partes: ParteDoCaminho[]; texto: string; sistema: Sistema; ordem: number; novo: boolean; /** #294: sem regra (sem atração nem filme) e nada digitado: o campo vazio (aberto, com `editar`) */ vazio?: boolean; /** a atração ligada não tem esta pasta no cadastro: o aviso no lugar do caminho (#241) */ semPasta?: { de: OrigemDasPastas; pasta: string }; editar?: EditarOCaminho; ajustado?: boolean; voltar?: () => void; de?: OrigemDasPastas }) {
   const sep = sistema === 'mac' ? '/' : '\\';
   const [editando, setEditando] = useState(false);
   return (
@@ -339,6 +340,11 @@ function CaminhoEmPartes({ tipo, rotulo, partes, texto, sistema, ordem, novo, se
       <div className="cda-cabeca-do-caminho cdc-cabeca">
         <span className="cda-rotulo">
           {rotulo}
+          {marca && (
+            <span className="cdc-marca" title={marca} tabIndex={0}>
+              *
+            </span>
+          )}
           {mais && <AcaoDeIcone icone="mais" nome={mais.nome} onClick={mais.abrir} className="cdc-mais" tam={14} />}
         </span>
         {/* #260: o copiar sempre no mesmo lugar, em todos os caminhos; travado enquanto falta um pedaço (o tracejado) */}
@@ -567,40 +573,45 @@ export function CaminhosDoCard({ praca, atracao, categoria, claquete, pastas, ra
   );
 }
 
+const ROTULO_DO_CAMINHO_DO_FILME: Record<QualCaminhoDoFilme, string> = { projeto: 'Projeto', saida: 'Saída' };
+const SEM_PASTA_DO_FILME: Record<QualCaminhoDoFilme, string> = { projeto: 'pasta de projeto', saida: 'pasta de saída' };
+
 /**
  * Os caminhos do filme na ficha (#518): o Projeto e a Saída, no padrão dos caminhos do card (o rótulo, o caminho numa
  * linha, o lápis e o copiar). O automático segue a regra pelo título; com `mudar` (quem tem a permissão de filmes), o
- * lápis abre o campo de caminho: o que se grava fica à mão, e o vazio (ou o "voltar ao automático", só no caminho à
- * mão) volta ao automático. Nenhum selo: o "à mão" se vê pelo "voltar ao automático". Sem caminho, o aviso com o link
- * para a regra (Configuração › Filmes).
+ * lápis abre o campo de caminho com o à mão cru (os tokens como foram escritos; no automático, o caminho): o que se
+ * grava fica à mão, e o vazio (ou o "voltar ao automático", só no caminho à mão) volta ao automático. Nenhum selo: o
+ * "à mão" se vê pelo "voltar ao automático". A pasta mantida do título antigo leva o asterisco, com o porquê na Dica.
+ * Sem caminho, o aviso com o link para a regra (Configuração › Filmes). Com `toqueNoCelular`, os ícones e o "voltar"
+ * ganham 44 px de toque no celular, sem mudar a altura da linha.
  */
-export function CaminhosDoFilme({ projeto, saida, aMao = { projeto: false, saida: false }, mudar, contexto = {}, referencias = [] }: { projeto: string; saida: string; aMao?: { projeto: boolean; saida: boolean }; mudar?: (qual: 'projeto' | 'saida', valor: string) => void; contexto?: ContextoDosTokens; referencias?: readonly string[] }) {
-  const c = caminhosDoCard({ claquete: '', pastas: { projeto, saida, doFilme: true }, raizes: { saida: '', projeto: '' }, sistema: SISTEMA_DE_QUEM_VE, contexto });
-  const um = (qual: 'projeto' | 'saida', rotulo: string, ordem: number) => {
-    const caminho = qual === 'projeto' ? c.projeto : c.saida;
-    const valor = qual === 'projeto' ? projeto : saida;
+export function CaminhosDoFilme({ caminhos, mudar, contexto = {}, referencias = [], toqueNoCelular = false }: { caminhos: CaminhosDeUmFilme; mudar?: (qual: QualCaminhoDoFilme, valor: string) => void; contexto?: ContextoDosTokens; referencias?: readonly string[]; toqueNoCelular?: boolean }) {
+  const c = caminhosDoCard({ claquete: '', pastas: { projeto: caminhos.projeto.caminho, saida: caminhos.saida.caminho, doFilme: true }, raizes: { saida: '', projeto: '' }, sistema: SISTEMA_DE_QUEM_VE, contexto });
+  const um = (qual: QualCaminhoDoFilme, ordem: number) => {
+    const { caminho, aMao, tituloAntigo } = caminhos[qual];
     return (
       <CaminhoEmPartes
         tipo={qual}
-        rotulo={rotulo}
-        partes={caminho.partes}
-        texto={caminho.texto}
-        sistema={caminho.sistema}
+        rotulo={ROTULO_DO_CAMINHO_DO_FILME[qual]}
+        marca={tituloAntigo ? `Pasta mantida do título antigo: ${tituloAntigo}` : undefined}
+        partes={c[qual].partes}
+        texto={c[qual].texto}
+        sistema={c[qual].sistema}
         ordem={ordem}
         novo={false}
         onde="neste filme"
-        semPasta={valor ? undefined : { de: 'filme', pasta: qual === 'projeto' ? 'pasta de projeto' : 'pasta de saída' }}
-        editar={mudar ? { valor, gravar: (v) => mudar(qual, v), referencias, contexto } : undefined}
-        ajustado={aMao[qual]}
-        voltar={mudar && aMao[qual] ? () => mudar(qual, '') : undefined}
+        semPasta={caminho ? undefined : { de: 'filme', pasta: SEM_PASTA_DO_FILME[qual] }}
+        editar={mudar ? { valor: aMao ?? caminho, gravar: (v) => mudar(qual, v), referencias, contexto } : undefined}
+        ajustado={!!aMao}
+        voltar={mudar && aMao ? () => mudar(qual, '') : undefined}
         de="regra"
       />
     );
   };
   return (
-    <div className="caminhos-do-card caminhos-do-filme" aria-label="Caminhos do filme">
-      {um('projeto', 'Projeto', 0)}
-      {um('saida', 'Saída', 1)}
+    <div className={`caminhos-do-card caminhos-do-filme${toqueNoCelular ? ' cdc-toque-no-celular' : ''}`} aria-label="Caminhos do filme">
+      {um('projeto', 0)}
+      {um('saida', 1)}
     </div>
   );
 }

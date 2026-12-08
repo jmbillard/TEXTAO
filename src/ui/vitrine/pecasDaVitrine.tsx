@@ -812,9 +812,10 @@ export const VITRINE: Record<string, NaVitrine> = {
   CaminhosDoFilme: {
     grupo: 'card',
     variacoes: [
-      v('os dois automáticos', () => <CaminhosDoFilme projeto="\\\\servidor-ficticio\\FILMES\\_E_\\O EXEMPLO (2024)" saida="\\\\servidor-ficticio\\SAIDA\\_E_\\O EXEMPLO (2024)" mudar={nada} />),
-      v('o Projeto à mão (o lápis abre o "voltar ao automático")', () => <CaminhosDoFilme projeto="\\\\servidor-ficticio\\FILMES\\PASTA ANTIGA" saida="\\\\servidor-ficticio\\SAIDA\\_E_\\O EXEMPLO (2024)" aMao={{ projeto: true, saida: false }} mudar={nada} />),
-      v('sem a regra e sem caminho', () => <CaminhosDoFilme projeto="" saida="" />),
+      v('os dois automáticos', () => <CaminhosDoFilme caminhos={{ projeto: { caminho: '\\\\servidor-ficticio\\FILMES\\_E_\\O EXEMPLO (2024)', aMao: null }, saida: { caminho: '\\\\servidor-ficticio\\SAIDA\\_E_\\O EXEMPLO (2024)', aMao: null } }} mudar={nada} />),
+      v('o Projeto à mão (o lápis abre o "voltar ao automático")', () => <CaminhosDoFilme caminhos={{ projeto: { caminho: '\\\\servidor-ficticio\\FILMES\\PASTA ANTIGA', aMao: '\\\\servidor-ficticio\\FILMES\\PASTA ANTIGA' }, saida: { caminho: '\\\\servidor-ficticio\\SAIDA\\_E_\\O EXEMPLO (2024)', aMao: null } }} mudar={nada} />),
+      v('a pasta mantida do título antigo (o asterisco, com o porquê na Dica)', () => <CaminhosDoFilme caminhos={{ projeto: { caminho: '\\\\servidor-ficticio\\FILMES\\_E_\\O EXEMPLO ANTIGO (2024)', aMao: '\\\\servidor-ficticio\\FILMES\\_E_\\O EXEMPLO ANTIGO (2024)', tituloAntigo: 'O Exemplo Antigo (2024)' }, saida: { caminho: '\\\\servidor-ficticio\\SAIDA\\_E_\\O EXEMPLO ANTIGO (2024)', aMao: '\\\\servidor-ficticio\\SAIDA\\_E_\\O EXEMPLO ANTIGO (2024)', tituloAntigo: 'O Exemplo Antigo (2024)' } }} mudar={nada} />),
+      v('sem a regra e sem caminho', () => <CaminhosDoFilme caminhos={{ projeto: { caminho: '', aMao: null }, saida: { caminho: '', aMao: null } }} />),
     ],
   },
   SubpastasEditaveis: { grupo: 'card', sem: SERVIDOR('as subpastas da atração no cadastro') },

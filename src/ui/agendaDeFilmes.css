@@ -160,9 +160,6 @@
   .ficha-filme-editar { min-height: 44px; }
   .ficha-filme-campo input { height: 44px; }
   .ficha-filme-trocar { min-height: 44px; }
-  /* #518: os caminhos do filme na ficha: o lápis, o copiar e o "voltar ao automático" com 44 px de toque */
-  .caminhos-do-filme .cdc-acao { min-width: 44px; min-height: 44px; margin: -9px -6px; }
-  .caminhos-do-filme .cdc-voltar { min-height: 44px; margin-top: 0; }
   .ficha-filme-exibicoes li { grid-template-columns: minmax(0, 1fr); }
   .ficha-filme-sessao { justify-self: start; text-align: left; }
 }

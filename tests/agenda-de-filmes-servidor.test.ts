@@ -245,7 +245,7 @@ describe('o banco de filmes (#420)', () => {
     const { db, lerOBanco } = await preparado();
     (db as { prepare: (s: string) => { run: (...a: unknown[]) => void } })
       // #518: o caminho à mão (o que não segue a regra) é o gravado
-      .prepare("INSERT OR REPLACE INTO filmes_pastas (filme, titulo, ano, projeto, saida, origem, em, projeto_a_mao, saida_a_mao) VALUES ('recFilmeC', 'Fora da Janela', 2020, '', '', 'à mão', ?, ?, ?)")
+      .prepare("INSERT OR REPLACE INTO filmes_pastas (filme, titulo, ano, projeto, saida, em, projeto_a_mao, saida_a_mao) VALUES ('recFilmeC', 'Fora da Janela', 2020, '', '', ?, ?, ?)")
       .run(new Date().toISOString(), 'X:\\EXEMPLO\\FILMES\\TITULOS\\_F_\\FORA DA JANELA (2020)', 'Y:\\EXEMPLO\\OUTPUT\\_F_\\FORA DA JANELA (2020)');
     const fora = (await lerOBanco()).corpo.filmes!.find((f) => f.id === 'recFilmeC')!;
     expect(fora.projeto.win).toBe('X:\\EXEMPLO\\FILMES\\TITULOS\\_F_\\FORA DA JANELA (2020)');

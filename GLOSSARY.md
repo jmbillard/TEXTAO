@@ -704,8 +704,11 @@ O Projeto e a Saída de um filme, os mesmos na ficha, no card e no que o Padeiro
 regra dos caminhos dos filmes (Configuração › Filmes, com os **tokens do caminho**) aplicada ao título e ao ano de
 agora: mudar o título muda o caminho na hora. O **à mão** é o que alguém escreve na ficha, cada caminho por si: vale até
 ser apagado e não muda com o título; apagá-lo (o campo vazio) volta ao automático. Só no PROMeiro: nada vai ao Teable, e
-o PROMeiro não cria nem renomeia pastas no servidor. A letra (`{letra}`) é a mesma da fórmula do cadastro dos filmes.
-Na migração, o caminho gravado igual à regra virou automático, e o diferente ficou à mão.
+o PROMeiro não cria nem renomeia pastas no servidor. O à mão guarda o que foi escrito, com os tokens; a ficha mostra o
+caminho resolvido. A letra (`{letra}`) é a mesma do Padeiro (o "AN" é artigo, como lá).
+Na migração, o caminho gravado igual à regra virou automático, e o diferente ficou à mão. O filme cujo título tinha
+mudado direto no cadastro ficou com a pasta de antes, à mão, com um **asterisco** na ficha (a pasta mantida do título
+antigo) até alguém mexer no caminho.
 _Evitar_: caminho gravado (o caminho não é mais gravado uma vez), caminho fixo
 
 **VT**:

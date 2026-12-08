@@ -66,8 +66,9 @@ export const temPosterNoTeable = (poster) => lista(poster).length > 0;
 
 /** O que o cadastro diz do filme: o título, o ano, a pasta "TÍTULO (ANO)" e os caminhos com ela no último nível. Os
     caminhos com tokens (#244) saem resolvidos como o tipo FILME do Padeiro: o título no {atracao}, a letra dele e o ano
-    de produção. */
-function fichaDoFilme(f, agora = new Date()) {
+    de produção. Com `caminhos` (a linha já com os caminhos da tabela dos filmes do PROMeiro, #518), eles vão junto, para
+    a ficha. */
+export function fichaDoFilme(f, agora = new Date()) {
   const nomeDaPasta = String(f.nome_da_pasta ?? '');
   const base = nomeDaPasta.replace(/\s*\(\d{4}\)\s*$/, '');
   const ano = anoDe(f.ano_de_producao);
@@ -80,8 +81,7 @@ function fichaDoFilme(f, agora = new Date()) {
     pasta,
     projeto: { win: caminho(f.projeto_win), mac: caminho(f.projeto_mac) },
     output: { win: caminho(f.output_win), mac: caminho(f.output_mac) },
-    // #518: qual caminho é à mão (a tabela dos filmes do PROMeiro), para a ficha
-    ...(f.pastas_a_mao ? { aMao: f.pastas_a_mao } : {}),
+    ...(f.caminhos ? { caminhos: f.caminhos } : {}),
   };
 }
 

@@ -14,7 +14,8 @@
 // Editar o filme pela ficha (#216): o título ali mesmo, o Editar com o ano, o título original, o pôster colado e o
 // arrastado (o "Pode soltar" da ficha, sem o da prévia), a troca do filme da exibição pela busca no cadastro, o
 // desfazer de cada um e o histórico, no computador e no celular; as escritas vão ao Teable falso. Os caminhos do filme
-// (#518): o automático segue o título, o Projeto e a Saída à mão na ficha, e apagar volta ao automático.
+// (#518): o automático segue o título, o Projeto e a Saída à mão na ficha, apagar volta ao automático, e a pasta
+// mantida do título antigo leva o asterisco até alguém mexer no caminho.
 // Com CAPTURAS=<pasta>, guarda as telas nos temas claro e escuro, e um vídeo curto.
 //
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:filmes-agenda
@@ -950,6 +951,26 @@ async function osCaminhosDoFilme(navegador, s) {
 
   // o filme gravado pelo cadastro antes da regra: os dois à mão (a pasta dele já existe); sem selo, só o "voltar"
   await espera('projeto', 'P:\\FILMES\\CORRIDA NO GELO (2019)', 'o Projeto à mão (o do cadastro)');
+
+  // a pasta mantida do título antigo (a migração do #518): o asterisco depois do rótulo, com o porquê na Dica
+  const ANTIGO = 'Corrida no Gelo Velho (2019)';
+  assert.equal(s.db.prepare("UPDATE filmes_pastas SET projeto_titulo_antigo = ? WHERE filme = 'recGeloFic01'").run(ANTIGO).changes, 1, 'o Gelo na tabela dos filmes');
+  await p.reload();
+  await gelo.waitFor({ timeout: 15000 });
+  await gelo.locator('.poster-filme-capa').click();
+  await painel.locator('.ficha-filme').waitFor();
+  await espera('projeto', 'P:\\FILMES\\CORRIDA NO GELO (2019)', 'o Projeto mantido do título antigo');
+  const marca = caminho('projeto').locator('.cdc-marca');
+  await marca.waitFor();
+  assert.equal(await marca.getAttribute('data-dica'), `Pasta mantida do título antigo: ${ANTIGO}`, 'a Dica do asterisco');
+  assert.equal(await caminho('saida').locator('.cdc-marca').count(), 0, 'a Saída sem a marca');
+  await caminho('projeto').scrollIntoViewIfNeeded();
+  await p.waitForTimeout(400);
+  await capturar(p, 'filmes-29-pasta-do-titulo-antigo');
+  await marca.hover();
+  await p.locator('.dica-lugar .dica-texto', { hasText: 'Pasta mantida do título antigo' }).waitFor();
+  await capturar(p, 'filmes-29-pasta-do-titulo-antigo-dica');
+  await p.mouse.move(0, 0);
   await caminho('projeto').scrollIntoViewIfNeeded();
   await lapis('projeto').click();
   await voltar.waitFor();
@@ -959,6 +980,7 @@ async function osCaminhosDoFilme(navegador, s) {
   await voltar.click();
   let c = await caixinhaCom(p, 'Projeto de volta ao automático');
   await espera('projeto', 'R:\\FILMES\\_C_\\CORRIDA NO GELO (2019)', 'o Projeto automático');
+  assert.equal(await marca.count(), 0, 'mexer no caminho tira o asterisco');
   await p.waitForTimeout(400);
   await capturar(p, 'filmes-31-depois-de-apagar');
   await c.getByRole('button', { name: 'Desfazer' }).click();

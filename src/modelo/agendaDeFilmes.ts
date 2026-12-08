@@ -3,6 +3,8 @@
    (a preferência `filmes.agenda`): por data de exibição (os dias em colunas, de hoje em diante) e por sessão ou atração
    (uma faixa por sessão: Sessão da Tarde, Temperatura Máxima, Corujão…). Aqui só a regra, sem tela. */
 
+import type { CaminhosDoFilme } from './caminhosDoFilme';
+
 /** A Produção ligada pelo card da exibição, com a etapa. */
 export interface ProducaoDoFilme {
   id: string;
@@ -29,11 +31,16 @@ export interface FilmeDaAgenda {
   pasta: string;
   projeto: { win: string; mac: string };
   output: { win: string; mac: string };
-  /** #518: o Projeto e a Saída à mão (os outros seguem a regra, pelo título); sem ele, os dois automáticos */
-  aMao?: { projeto: boolean; saida: boolean };
+  /** #518: o Projeto e a Saída da tabela dos filmes do PROMeiro, com o à mão cru de cada um (o que a ficha edita);
+      sem ele, os dois automáticos */
+  caminhos?: CaminhosDoFilme;
   poster: string | null;
   exibicoes: ExibicaoDoFilme[];
 }
+
+/** Os caminhos do filme na ficha (#518): os da tabela dos filmes; sem eles, o Projeto e a Saída que vieram, sem à mão. */
+export const caminhosDaFicha = (f: Pick<FilmeDaAgenda, 'projeto' | 'output' | 'caminhos'>): CaminhosDoFilme =>
+  f.caminhos ?? { projeto: { caminho: f.projeto.win || f.projeto.mac, aMao: null }, saida: { caminho: f.output.win || f.output.mac, aMao: null } };
 
 export interface AgendaDeFilmes {
   hoje: string;
