@@ -223,6 +223,14 @@ a última vez que a pessoa abriu a conversa daquele card: o balão do cabeçalho
 bolinha da etapa), e a conversa abre sozinha. Fica só no PROMeiro: não vai ao Trello nem entra na linha do tempo.
 _Evitar_: chat, mensagens, comentários do Trello
 
+**Arquivo da conversa**:
+O arquivo que vai junto de um comentário da **conversa do card** (#526): por agora, a imagem colada (Ctrl+V), solta na
+conversa ou escolhida no clipe ao lado do campo (no celular, também a câmera), até 30 MB. Aparece em miniatura no
+comentário, e o texto fica opcional. O PROMeiro guarda no banco, como o **anexo** (entra no backup), com o tipo da
+conversa: não vai ao Trello e não entra nos anexos do card. Apagar o comentário apaga o arquivo, com o mesmo desfazer;
+o aviso da menção diz o que veio ("uma imagem").
+_Evitar_: anexo (é o do card), mídia
+
 **Bloco de decupagem**:
 Uma linha do Roteiro que aponta um trecho do bruto para a edição: o bloco e o timecode de entrada (HH:MM:SS:FF) e, se
 houver, o de saída e a observação (`BL 01 - 00:08:23:18 - 00:08:29:20`, `BL 03 - 00:03:39:26 no palco`). Vale "BL1",

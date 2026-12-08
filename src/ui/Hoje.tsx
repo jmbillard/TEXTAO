@@ -622,7 +622,10 @@ function AvisoNoHoje({ a, hoje, abrir, tirar }: { a: AvisoDoHoje; hoje: string; 
             <b>{a.quem.nome}</b> {oQueFez(a)}
             {quando && <span className="hoje-aviso-quando"> · {quando}</span>}
           </span>
-          <span className="hoje-aviso-frase">“{a.texto}”</span>
+          <span className="hoje-aviso-frase">
+            {a.texto && `“${a.texto}”`}
+            {a.arquivos && <span className="hoje-aviso-arquivos">{a.texto ? ` · ${a.arquivos}` : a.arquivos}</span>}
+          </span>
           <span className="prod-claquete">{a.claquete}</span>
         </span>
       </button>

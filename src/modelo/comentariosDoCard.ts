@@ -2,12 +2,15 @@
    o da escrita (o comentário e as respostas, src/modelo/comentarios.ts), sem âncora. Fica só no PROMeiro: nada vai ao
    Trello. Puro e compartilhado: o servidor confere com estas regras e o navegador mostra com elas. Só sintaxe que o Node
    apaga. */
+import type { ArquivoDaConversa } from './arquivosDaConversa.ts';
 import type { Comentario } from './comentarios.ts';
 
-/** O comentário da conversa: o do fio da escrita, com a marca de editado. */
+/** O comentário da conversa: o do fio da escrita, com a marca de editado e os arquivos. */
 export interface ComentarioDoCard extends Comentario {
   /** quando foi editado pela última vez (a marca "editado") */
   editadoEm?: string | null;
+  /** #526: o que foi junto (a imagem); o texto é opcional quando há arquivo */
+  arquivos?: ArquivoDaConversa[];
 }
 
 /**

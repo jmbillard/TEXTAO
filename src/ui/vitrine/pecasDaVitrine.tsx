@@ -17,6 +17,7 @@ import { CampoDeCaminho, CaminhoEmPilulas } from '../CampoDeCaminho';
 import { CampoDoCadastro } from '../AgendaDeFilmes';
 import { Compartilhar, type Convite } from '../Compartilhar';
 import { EtiquetaDeNovo, EtiquetaMudou } from '../ConversaDoCard';
+import { ArquivosDoComentario, ArquivosParaMandar } from '../ArquivosDaConversa';
 import { CaixinhaDoDesfazer } from '../desfazer';
 import { EscolhaDoEstilo } from '../EstiloVisual';
 import { EtiquetaDaCampanha } from '../EtiquetaDaCampanha';
@@ -910,6 +911,37 @@ export const VITRINE: Record<string, NaVitrine> = {
   FaixaDaAprovacao: { grupo: 'card', sem: SERVIDOR('a aprovação do roteiro (e grava a decisão)') },
   AvisoNoHoje: { grupo: 'avisos', sem: SERVIDOR('os avisos da pessoa (e tira com o desfazer)') },
   AnexosDoCard: { grupo: 'card', sem: SERVIDOR('os anexos do card (e guarda o que chega)') },
+  ArquivosDoComentario: {
+    grupo: 'card',
+    variacoes: [
+      v('uma imagem', () => (
+        <div style={{ width: 300 }}>
+          <ArquivosDoComentario arquivos={[{ id: 'v1', nome: 'referencia.png', mime: 'image/png', tamanho: 48_000, caminho: IMAGEM_DE_EXEMPLO }]} />
+        </div>
+      )),
+      v('várias', () => (
+        <div style={{ width: 300 }}>
+          <ArquivosDoComentario
+            arquivos={['a', 'b', 'c'].map((x) => ({ id: `v${x}`, nome: `print-${x}.png`, mime: 'image/png', tamanho: 48_000, caminho: IMAGEM_DE_EXEMPLO }))}
+          />
+        </div>
+      )),
+    ],
+  },
+  ArquivosParaMandar: {
+    grupo: 'card',
+    variacoes: [
+      v('uma pronta, uma subindo', () => (
+        <ArquivosParaMandar
+          lista={[
+            { chave: '1', nome: 'referencia.png', previa: IMAGEM_DE_EXEMPLO, arquivo: { id: 'v1', nome: 'referencia.png', mime: 'image/png', tamanho: 48_000, caminho: IMAGEM_DE_EXEMPLO } },
+            { chave: '2', nome: 'colada-08-12-14h05.png', previa: IMAGEM_DE_EXEMPLO },
+          ]}
+          tirar={() => {}}
+        />
+      )),
+    ],
+  },
   TextoDoRoteiroNoCard: { grupo: 'card', sem: 'Precisa do roteiro ligado ao card e do editor de texto.' },
   DescricaoDoCard: { grupo: 'card', sem: 'Precisa do editor de texto e grava a descrição do card.' },
   ColunaDaConfiguracao: { grupo: 'configuracao', sem: 'É a coluna da tela da Configuração inteira, com as páginas que a pessoa vê.' },

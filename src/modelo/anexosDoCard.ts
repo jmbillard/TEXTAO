@@ -49,7 +49,7 @@ export const tipoAceito = (nome: string): { mime: string; tipo: TipoDoAnexo } | 
 
 /** O começo do arquivo confere com o tipo? A imagem e o PDF são conferidos pela assinatura (o card abre os dois no
     navegador); os outros documentos são baixados, e passam. */
-function assinaturaConfere(mime: string, b: Uint8Array): boolean {
+export function assinaturaConfere(mime: string, b: Uint8Array): boolean {
   const comeca = (...bytes: number[]) => bytes.every((x, i) => b[i] === x);
   switch (mime) {
     case 'image/png':

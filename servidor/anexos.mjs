@@ -79,8 +79,11 @@ export function criarAnexos(db, { buscar = fetch, agora = () => Date.now() } = {
   db.exec('CREATE INDEX IF NOT EXISTS anexos_card ON anexos (tipo, card)');
   // os anexos do card aberto (#235, tipo 'card', chave: a Produção): quem incluiu, o anexo espelhado no card do Trello
   // (o id dele lá), o motivo do Trello que falhou e quando foi tirado (o desfazer devolve; some de vez depois de um dia)
-  for (const [coluna, tipo] of [['quem', 'TEXT'], ['trello', 'TEXT'], ['trello_falha', 'TEXT'], ['tirado_em', 'TEXT'], ['tamanho', 'INTEGER']])
+  // os arquivos da conversa do card (#526, tipo 'conversa', chave: a Produção; criarConversaDoCard cuida deles): o
+  // comentário a que o arquivo pertence (null enquanto o comentário não sai)
+  for (const [coluna, tipo] of [['quem', 'TEXT'], ['trello', 'TEXT'], ['trello_falha', 'TEXT'], ['tirado_em', 'TEXT'], ['tamanho', 'INTEGER'], ['comentario', 'TEXT']])
     if (!db.prepare('PRAGMA table_info(anexos)').all().some((c) => c.name === coluna)) db.exec(`ALTER TABLE anexos ADD COLUMN ${coluna} ${tipo}`);
+  db.exec('CREATE INDEX IF NOT EXISTS anexos_comentario ON anexos (tipo, comentario)');
   const q = {
     guardar: db.prepare('INSERT INTO anexos (id, tipo, chave, nome, mime, dados, origem, em, conferido_em, card) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'),
     pdf: db.prepare("SELECT nome, mime, dados FROM anexos WHERE id = ? AND tipo = 'roteiro'"),

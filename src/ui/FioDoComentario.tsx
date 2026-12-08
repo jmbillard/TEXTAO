@@ -15,8 +15,8 @@ import './comentarios.css';
 /** Um comentário (ou resposta) do fio: a bolinha com as iniciais na cor da pessoa, o nome, o papel e a hora, e o texto
     com as menções destacadas. As opções da conversa do card (#246): `avatar` (a bolinha que abre o balão da pessoa, no
     lugar da bolinha simples), `editado` (a marca depois da hora), `acoes` (editar e apagar, ao lado do nome) e
-    `editando` (a caixa de escrever no lugar do texto). */
-export function ItemDoFio({ c, pessoas, novo, avatar, editado, acoes, editando }: { c: Comentario; pessoas: Quem[]; novo?: boolean; avatar?: ReactNode; editado?: boolean; acoes?: ReactNode; editando?: ReactNode }) {
+    `editando` (a caixa de escrever no lugar do texto) e `anexo` (#526: os arquivos, embaixo do texto, que pode faltar). */
+export function ItemDoFio({ c, pessoas, novo, avatar, editado, acoes, editando, anexo }: { c: Comentario; pessoas: Quem[]; novo?: boolean; avatar?: ReactNode; editado?: boolean; acoes?: ReactNode; editando?: ReactNode; anexo?: ReactNode }) {
   return (
     <div className="comentario-item">
       {avatar ?? (
@@ -54,7 +54,7 @@ export function ItemDoFio({ c, pessoas, novo, avatar, editado, acoes, editando }
             )}
           </p>
         ) : (
-        <p className="comentario-texto">
+        c.texto && <p className="comentario-texto">
           {pedacosComMencoes(c.texto, pessoas).map((p, i) =>
             p.mencao ? (
               <span key={i} className="comentario-mencao">
@@ -66,6 +66,7 @@ export function ItemDoFio({ c, pessoas, novo, avatar, editado, acoes, editando }
           )}
         </p>
         )}
+        {anexo}
       </div>
     </div>
   );
@@ -105,6 +106,10 @@ export function CaixaDeComentario({
   avisar,
   inicial = '',
   mensagem,
+  antesDoCampo,
+  acimaDoCampo,
+  vazioVale = false,
+  esperando = false,
 }: {
   pessoas: Quem[];
   rotulo: string;
@@ -117,6 +122,13 @@ export function CaixaDeComentario({
   inicial?: string;
   /** #468: o estilo dos apps de mensagem: o campo de uma linha que cresce e o botão de enviar só com o ícone, à direita */
   mensagem?: boolean;
+  /** #526 (com `mensagem`): o que fica antes do campo (o clipe) e em cima dele (o que vai junto) */
+  antesDoCampo?: ReactNode;
+  acimaDoCampo?: ReactNode;
+  /** o texto vazio também vai (o comentário com arquivo) */
+  vazioVale?: boolean;
+  /** ainda não dá para enviar (o arquivo subindo) */
+  esperando?: boolean;
 }) {
   const [texto, setTexto] = useState(inicial);
   const [cursor, setCursor] = useState(inicial.length);
@@ -152,9 +164,10 @@ export function CaixaDeComentario({
     setEscolha(0);
     caixa.current?.focus();
   };
+  const podeMandar = (!!texto.trim() || vazioVale) && !enviando && !esperando;
   const mandar = () => {
     const t = texto.trim();
-    if (!t || enviando) return;
+    if (!podeMandar) return;
     setEnviando(true);
     enviar(t).then(
       () => {
@@ -191,7 +204,9 @@ export function CaixaDeComentario({
   };
   return (
     <div className={`caixa-de-comentario${mensagem ? ' mensagem' : ''}`} onClick={(e) => e.stopPropagation()}>
+      {acimaDoCampo}
       <div className="caixa-de-comentario-campo">
+      {antesDoCampo}
       <textarea
         ref={caixa}
         rows={1}
@@ -208,7 +223,7 @@ export function CaixaDeComentario({
         onKeyDown={tecla}
       />
       {mensagem && (
-        <button type="button" className="caixa-de-comentario-enviar" aria-label={rotulo} title={rotulo} disabled={!texto.trim() || enviando} onClick={mandar}>
+        <button type="button" className="caixa-de-comentario-enviar" aria-label={rotulo} title={rotulo} disabled={!podeMandar} onClick={mandar}>
           <Icone nome="enviar" tam={17} traco={1.9} />
         </button>
       )}
@@ -235,7 +250,7 @@ export function CaixaDeComentario({
       )}
       {!mensagem && (
         <div className="caixa-de-comentario-acoes">
-          <button type="button" className="botao" disabled={!texto.trim() || enviando} onClick={mandar}>
+          <button type="button" className="botao" disabled={!podeMandar} onClick={mandar}>
             {enviando ? 'Enviando…' : rotulo}
           </button>
           {cancelar && (

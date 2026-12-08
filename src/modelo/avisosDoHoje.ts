@@ -3,6 +3,7 @@
    `dispensados`, lembrado por pessoa no servidor), com desfazer. As regras sem tela, as mesmas no servidor e no
    navegador. Só sintaxe que o Node apaga. */
 import { ehAlteracao, semOPrefixo } from './alteracoes.ts';
+import { arquivosEscritos } from './arquivosDaConversa.ts';
 import { chaveDeArte } from './diferencas.ts';
 import { nomeComparavel } from './ligarPeloNome.ts';
 import { diaEHoraDoPrazo, diaEscrito, ehPrazo, horaCurta } from './prazo.ts';
@@ -27,6 +28,8 @@ export interface AvisoDoHoje {
   quando: string;
   /** o comentário, ou as alterações sem o prefixo ("CHROMA, SELO") */
   texto: string;
+  /** #526: o que veio junto do comentário ("uma imagem"); sem arquivo, não vem */
+  arquivos?: string;
   /** quantas alterações (a menção é 1) */
   n: number;
   producao: string;
@@ -41,6 +44,8 @@ export interface MencaoLida {
   autor: QuemAvisou;
   texto: string;
   quando: string;
+  /** #526: os arquivos do comentário */
+  arquivos?: readonly { nome: string; mime: string }[];
   /** o aviso ao designer do pedido avulso (#211), que chega junto com a alteração */
   doPedido?: boolean;
 }
@@ -105,7 +110,12 @@ export function avisosDoHoje({ mencoes, alteracoes, dispensados }: { mencoes: re
   }
   const dasAlteracoes = [...grupos.values()];
   const daAlteracao = (m: MencaoLida) => !!m.doPedido && dasAlteracoes.some((a) => a.producao === m.producao && mesmaPessoa(a.quem, m.autor) && Math.abs(Date.parse(a.quando) - Date.parse(m.quando)) <= JUNTO_MS);
-  const dasMencoes: AvisoDoHoje[] = mencoes.filter((m) => !daAlteracao(m)).map((m) => ({ id: `mencao:${m.comentario}`, tipo: 'mencao', quem: m.autor, quando: m.quando, texto: m.texto, n: 1, producao: m.producao, claquete: m.claquete }));
+  const dasMencoes: AvisoDoHoje[] = mencoes
+    .filter((m) => !daAlteracao(m))
+    .map((m) => {
+      const arquivos = arquivosEscritos(m.arquivos ?? []);
+      return { id: `mencao:${m.comentario}`, tipo: 'mencao', quem: m.autor, quando: m.quando, texto: m.texto, n: 1, producao: m.producao, claquete: m.claquete, ...(arquivos ? { arquivos } : {}) };
+    });
   const fora = new Set(dispensados);
   return [...dasMencoes, ...dasAlteracoes].filter((a) => !fora.has(a.id)).sort((a, b) => b.quando.localeCompare(a.quando));
 }

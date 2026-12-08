@@ -99,6 +99,8 @@ const D = {
   pessoa: 'M5 20a7 7 0 0 1 14 0 M12 4a4 4 0 1 0 0 8a4 4 0 1 0 0-8',
   // a foto da pessoa que ainda não veio (#233: o balão da pessoa no card aberto)
   camera: 'M4 8h3l2-3h6l2 3h3v11H4z M12 9.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7',
+  // o clipe da conversa do card (#526): mandar uma imagem junto do comentário
+  clipe: 'M20.5 11.5l-8.2 8.2a5.3 5.3 0 0 1-7.5-7.5l8.2-8.2a3.5 3.5 0 0 1 5 5l-8.2 8.2a1.8 1.8 0 0 1-2.5-2.5l7.5-7.5',
   chave: 'M14.5 4a5.5 5.5 0 1 0 0 11a5.5 5.5 0 1 0 0-11 M10.6 13.4L4 20 M7 17l2 2 M5 19l1.5 1.5',
   // os tipos do trecho na escrita (#190): a fala da locução, as aspas da sonora, o pino da locação, o relógio do timecode
   // e as linhas do texto sem tipo

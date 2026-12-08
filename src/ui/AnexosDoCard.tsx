@@ -23,55 +23,75 @@ function conviteDeSoltar(): string {
   return toque ? 'Escolher um arquivo: imagem, PDF ou documento' : `Cole uma imagem (${ehMac ? '⌘' : 'Ctrl'} + V) ou solte um documento aqui`;
 }
 
-/** O arquivo colado (Ctrl+V) ou solto na janela, enquanto `ativo`: devolve se há um arquivo sendo arrastado. */
-export function useAnexarNaJanela(ativo: boolean, anexar: (arquivos: File[]) => void) {
+/**
+ * O arquivo colado (Ctrl+V) ou solto na janela, enquanto `ativo`: devolve se há um arquivo sendo arrastado. Opções
+ * (#526, a conversa do card por cima do card): `primeiro` recebe antes dos outros que ouvem a janela, e eles não recebem;
+ * `campos` é a área cujos campos também recebem o colar, quando o que foi copiado não traz texto.
+ */
+export function useAnexarNaJanela(ativo: boolean, anexar: (arquivos: File[]) => void, { primeiro = false, campos }: { primeiro?: boolean; campos?: () => HTMLElement | null } = {}) {
   const [soltando, setSoltando] = useState(false);
   const agora = useRef(anexar);
   agora.current = anexar;
+  const areaDosCampos = useRef(campos);
+  areaDosCampos.current = campos;
   useEffect(() => {
     if (!ativo) return;
-    const emCampo = (alvo: EventTarget | null) => !!(alvo as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable="true"]');
+    const emCampo = (alvo: EventTarget | null) => {
+      const campo = (alvo as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable="true"]');
+      return !!campo && !areaDosCampos.current?.()?.contains(campo);
+    };
+    const so = (e: Event) => primeiro && e.stopPropagation();
     const colar = (e: ClipboardEvent) => {
       if (emCampo(e.target) || emCampo(document.activeElement)) return;
       const arquivos = [...(e.clipboardData?.files ?? [])];
       if (!arquivos.length) return;
+      // no campo, o texto copiado junto (a célula do Excel traz a imagem dela) vai para o campo
+      if ((e.target as HTMLElement | null)?.closest?.('input, textarea, [contenteditable="true"]') && e.clipboardData?.getData('text/plain')) return;
       e.preventDefault();
+      so(e);
       agora.current(arquivos);
     };
     let dentro = 0;
     const temArquivo = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files');
     const entrar = (e: DragEvent) => {
       if (!temArquivo(e)) return;
+      so(e);
       dentro++;
       setSoltando(true);
     };
-    const sair = () => {
+    const sair = (e: DragEvent) => {
+      if (!temArquivo(e)) return;
+      so(e);
       dentro = Math.max(0, dentro - 1);
       if (!dentro) setSoltando(false);
     };
-    const sobre = (e: DragEvent) => temArquivo(e) && e.preventDefault();
+    const sobre = (e: DragEvent) => {
+      if (!temArquivo(e)) return;
+      so(e);
+      e.preventDefault();
+    };
     const soltar = (e: DragEvent) => {
       if (!temArquivo(e)) return;
       e.preventDefault();
+      so(e);
       dentro = 0;
       setSoltando(false);
       const arquivos = [...(e.dataTransfer?.files ?? [])];
       if (arquivos.length) agora.current(arquivos);
     };
-    window.addEventListener('paste', colar);
-    window.addEventListener('dragenter', entrar);
-    window.addEventListener('dragleave', sair);
-    window.addEventListener('dragover', sobre);
-    window.addEventListener('drop', soltar);
+    const eventos = [
+      ['paste', colar],
+      ['dragenter', entrar],
+      ['dragleave', sair],
+      ['dragover', sobre],
+      ['drop', soltar],
+    ] as const;
+    for (const [nome, f] of eventos) window.addEventListener(nome, f as EventListener, primeiro);
     return () => {
-      window.removeEventListener('paste', colar);
-      window.removeEventListener('dragenter', entrar);
-      window.removeEventListener('dragleave', sair);
-      window.removeEventListener('dragover', sobre);
-      window.removeEventListener('drop', soltar);
+      for (const [nome, f] of eventos) window.removeEventListener(nome, f as EventListener, primeiro);
       setSoltando(false);
     };
-  }, [ativo]);
+  }, [ativo, primeiro]);
   return soltando;
 }
 

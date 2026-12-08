@@ -6,9 +6,12 @@ import { fiosDosComentarios } from '../modelo/comentarios';
 import { novosDesde, podeMexerNoComentario, type ComentarioDoCard } from '../modelo/comentariosDoCard';
 import { useLadoDoCardAberto } from './CardAberto';
 import { useTelaDeTablet } from './faixa';
+import { ACEITAR_NA_CONVERSA } from '../modelo/arquivosDaConversa';
+import { useAnexarNaJanela } from './AnexosDoCard';
+import { ArquivosDoComentario, ArquivosParaMandar, useArquivosParaMandar } from './ArquivosDaConversa';
 import { CaixaDeComentario, ItemDoFio } from './FioDoComentario';
 import { Icone } from './icones';
-import { BotaoDeVoltar } from './pecas';
+import { AvisoDeSoltar, BotaoDeVoltar, useSeletorDeArquivos } from './pecas';
 import { BalaoDaPessoa, Bolinha } from './pecasDoCard';
 import { plural, semMovimento } from './util';
 import { Vagas } from './vagas';
@@ -26,7 +29,10 @@ import { CLASSE_DO_MUDOU, TEXTO_DO_MUDOU } from '../modelo/arteNoTexto';
    a CaixinhaDoDesfazer do card (nada vai ao Trello).
    Os novos são os dos outros desde a última visita da pessoa ao card (por pessoa e por card). Com novidade, o balão dá
    uma sacudida ao abrir o card e a cada comentário novo que chega, e o painel abre sozinho; com o movimento reduzido, não
-   sacode. O aviso do topo (a menção) leva ao card com o painel aberto. */
+   sacode. O aviso do topo (a menção) leva ao card com o painel aberto.
+   #526: a imagem vai junto do comentário, pelo clipe ao lado do campo (no celular, a câmera também), pelo colar e pelo
+   soltar. Com a conversa aberta, o colar e o soltar são dela (não dos anexos do card); o colar no campo de comentar
+   também. A imagem aparece em miniatura no comentário, e o texto pode faltar. */
 
 /** O comentário mais recente da lista (até onde a pessoa viu). */
 const ultimoDe = (l: readonly ComentarioDoCard[]) => l.reduce<string | null>((m, c) => (!m || c.criadoEm > m ? c.criadoEm : m), null);
@@ -95,6 +101,7 @@ export function useConversa(producao: string, avisar: (t: string) => void) {
 
   const trocar = (f: (l: ComentarioDoCard[]) => ComentarioDoCard[]) => setLida((l) => l && { ...l, comentarios: f(l.comentarios) });
   return {
+    producao,
     lida,
     comentarios,
     novos: novos.length,
@@ -105,8 +112,8 @@ export function useConversa(producao: string, avisar: (t: string) => void) {
     fechar: () => setAberto(false),
     alternar: () => setAberto((a) => !a),
     sacudidas,
-    async comentar(texto: string, fio?: string) {
-      const c = await comentarNoCard(producao, texto, fio);
+    async comentar(texto: string, fio?: string, arquivos: readonly string[] = []) {
+      const c = await comentarNoCard(producao, texto, fio, arquivos);
       conhecidos.current.add(c.id);
       trocar((l) => [...l.filter((x) => x.id !== c.id), c]);
     },
@@ -208,6 +215,11 @@ export function PainelDaConversa({ conversa, apagado, avisar }: { conversa: Conv
   const [respondendo, setRespondendo] = useState<string | null>(null);
   const [editando, setEditando] = useState<string | null>(null);
   const lista = useRef<HTMLDivElement>(null);
+  const pe = useRef<HTMLElement>(null);
+  const paraMandar = useArquivosParaMandar(conversa.producao, avisar);
+  const recebe = aberto && !!lida?.escreve;
+  const seletor = useSeletorDeArquivos(recebe ? paraMandar.incluir : undefined, false, ACEITAR_NA_CONVERSA);
+  const soltando = useAnexarNaJanela(recebe, paraMandar.incluir, { primeiro: true, campos: () => pe.current });
   useEffect(() => {
     mostrar(aberto);
     return () => mostrar(false);
@@ -242,6 +254,7 @@ export function PainelDaConversa({ conversa, apagado, avisar }: { conversa: Conv
         pessoas={pessoas}
         avatar={<BolinhaDoFio c={c} />}
         editado={!!c.editadoEm}
+        anexo={c.arquivos?.length ? <ArquivosDoComentario arquivos={c.arquivos} /> : undefined}
         acoes={
           (podeEditar || podeApagar) && editando !== c.id ? (
             <span className="conversa-acoes">
@@ -265,6 +278,7 @@ export function PainelDaConversa({ conversa, apagado, avisar }: { conversa: Conv
               rotulo="Guardar"
               dica="O comentário…"
               inicial={c.texto}
+              vazioVale={!!c.arquivos?.length}
               foco
               enviar={async (t) => {
                 await conversa.editar(c.id, t);
@@ -342,14 +356,35 @@ export function PainelDaConversa({ conversa, apagado, avisar }: { conversa: Conv
           )}
         </Vagas>
       </div>
-      <footer className="conversa-pe">
+      <footer className="conversa-pe" ref={pe}>
         {lida?.escreve ? (
           // #266: a conversa abre com o foco no campo, para escrever direto
-          <CaixaDeComentario pessoas={pessoas} rotulo="Comentar" dica="Comentar… (@ para chamar alguém)" enviar={(t) => conversa.comentar(t)} avisar={avisar} foco mensagem />
+          <CaixaDeComentario
+            pessoas={pessoas}
+            rotulo="Comentar"
+            dica="Comentar… (@ chama alguém)"
+            enviar={async (t) => {
+              await conversa.comentar(t, undefined, paraMandar.ids);
+              paraMandar.limpar();
+            }}
+            avisar={avisar}
+            foco
+            mensagem
+            vazioVale={paraMandar.ids.length > 0}
+            esperando={paraMandar.subindo}
+            acimaDoCampo={<ArquivosParaMandar lista={paraMandar.lista} tirar={paraMandar.tirar} />}
+            antesDoCampo={
+              <button type="button" className="caixa-de-comentario-clipe" aria-label="Mandar uma imagem" title="Mandar uma imagem (ou cole, ou solte aqui)" onClick={seletor.abrir}>
+                <Icone nome="clipe" tam={18} traco={1.8} />
+              </button>
+            }
+          />
         ) : (
           lida && <p className="conversa-so-le">Você só lê a conversa.</p>
         )}
+        {seletor.elemento}
       </footer>
+      {soltando && createPortal(<AvisoDeSoltar texto="Vai para a conversa do card: imagem" />, document.body)}
     </aside>,
     destino,
   );

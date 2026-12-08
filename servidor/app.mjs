@@ -84,6 +84,7 @@ import { criarEtiquetas } from './etiquetas.mjs';
 import { automaticasDaArte, escolhasDaArte, etiquetaComparavel, etiquetasDaArte, recusaDaListaDaEdicao, tomDaCorDoTrello } from '../src/modelo/etiquetas.ts';
 import { ehAlteracao } from '../src/modelo/alteracoes.ts';
 import { LIMITE_DO_ANEXO, nomeDoAnexo, recusaDoAnexo, tamanhoEscrito, tipoAceito } from '../src/modelo/anexosDoCard.ts';
+import { ARQUIVOS_POR_COMENTARIO, LIMITE_DO_ARQUIVO_DA_CONVERSA, mimeNaConversa, recusaDoArquivoDaConversa, tipoNaConversa } from '../src/modelo/arquivosDaConversa.ts';
 import { criarClaquetes } from './claquetes.mjs';
 import { CHAVE_DO_CODIGO_DAS_VERSOES, recusaDoCodigoDasVersoes, versoesDaChamada } from '../src/modelo/versoesDoRoteiro.ts';
 import { criarAreas, deTodos, dosMeusRoteiros } from './areas.mjs';
@@ -594,6 +595,28 @@ const lerBinario = (req, limite) =>
     req.on('end', () => (total > limite ? erro(grandeDemais()) : ok(Buffer.concat(partes))));
     req.on('error', erro);
   });
+
+/**
+ * Recebe o arquivo do corpo (o nome em x-arquivo, até LIMITE_DO_ANEXO), conferido pela regra de quem recebe (o anexo do
+ * card, o arquivo da conversa): { nome, dados } ou a recusa { status, corpo }.
+ */
+async function lerArquivoDoCorpo(req, { recusar, grandeDemais }) {
+  let nome = '';
+  try {
+    nome = nomeDoAnexo(decodeURIComponent(String(req.headers['x-arquivo'] ?? '')));
+  } catch {
+    return { recusa: { status: 400, corpo: { erro: 'O nome do arquivo veio malformado.' } } };
+  }
+  let dados;
+  try {
+    dados = await lerBinario(req, LIMITE_DO_ANEXO);
+  } catch (e) {
+    if (e?.status === 413) return { recusa: { status: 413, corpo: { erro: grandeDemais(nome || 'O arquivo') } } };
+    throw e;
+  }
+  const recusa = recusar({ nome, tamanho: dados.length, inicio: dados.subarray(0, 1024) });
+  return recusa ? { recusa: { status: 400, corpo: { erro: recusa } } } : { nome, dados };
+}
 
 /**
  * Copia os metadados para o mapa "meta" do documento compartilhado do roteiro. Devolve false, sem mexer, quando o
@@ -6718,19 +6741,23 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (doAnexo && req.method === 'GET') {
       // o anexo do card aberto (#235): a imagem e o PDF abrem no navegador; os outros documentos, baixados. O tipo é o
       // da extensão (o PROMeiro conferiu ao guardar), sem o navegador adivinhar
-      const doCard = anexos.arquivoDoCard(doAnexo);
-      if (doCard) {
-        const ascii = doCard.nome.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
-        const abre = /^image\/|^application\/pdf$/.test(doCard.mime);
+      const servir = (a, abre, guardar = 'private, max-age=31536000, immutable') => {
+        const ascii = a.nome.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
         res.writeHead(200, {
-          'content-type': doCard.mime,
-          'content-length': doCard.dados.length,
-          'content-disposition': `${abre ? 'inline' : 'attachment'}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(doCard.nome)}`,
+          'content-type': a.mime,
+          'content-length': a.dados.length,
+          'content-disposition': `${abre ? 'inline' : 'attachment'}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(a.nome)}`,
           'x-content-type-options': 'nosniff',
-          'cache-control': 'private, max-age=31536000, immutable',
+          'cache-control': guardar,
         });
-        return res.end(doCard.dados);
-      }
+        return res.end(a.dados);
+      };
+      const doCard = anexos.arquivoDoCard(doAnexo);
+      if (doCard) return servir(doCard, /^image\/|^application\/pdf$/.test(doCard.mime));
+      // o arquivo da conversa do card (#526): a imagem abre na página; o resto, só para baixar. O do comentário apagado,
+      // não (a resposta não pode ficar guardada: o desfazer devolve)
+      const daConversa = conversaDoCard.arquivo(doAnexo);
+      if (daConversa) return servir(daConversa, tipoNaConversa(daConversa.mime) === 'imagem', 'private, no-cache');
       // o PDF do roteiro que foi ao card (#90), pelo endereço fixo que a produção da arte guarda; o id não muda
       const pdf = anexos.pdf(doAnexo);
       if (!pdf) return json(res, 404, { erro: 'Este PDF não está guardado no PROMeiro.' });
@@ -7214,24 +7241,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         return `O anexo ${a.nome} ficou só no PROMeiro: o Trello não recebeu (${motivo}).`;
       }
     };
-    /** Recebe o arquivo do corpo (o nome em x-arquivo), conferido pela regra dos anexos do card: { nome, dados } ou a recusa. */
-    const arquivoDoCorpo = async (req) => {
-      let nome = '';
-      try {
-        nome = nomeDoAnexo(decodeURIComponent(String(req.headers['x-arquivo'] ?? '')));
-      } catch {
-        return { recusa: { status: 400, corpo: { erro: 'O nome do arquivo veio malformado.' } } };
-      }
-      let dados;
-      try {
-        dados = await lerBinario(req, LIMITE_DO_ANEXO);
-      } catch (e) {
-        if (e?.status === 413) return { recusa: { status: 413, corpo: { erro: `${nome || 'O arquivo'} é grande demais: o anexo vai até ${tamanhoEscrito(LIMITE_DO_ANEXO)}.` } } };
-        throw e;
-      }
-      const recusa = recusaDoAnexo({ nome, tamanho: dados.length, inicio: dados.subarray(0, 1024) });
-      return recusa ? { recusa: { status: 400, corpo: { erro: recusa } } } : { nome, dados };
-    };
+    const arquivoDoCorpo = (req) => lerArquivoDoCorpo(req, { recusar: recusaDoAnexo, grandeDemais: (nome) => `${nome} é grande demais: o anexo vai até ${tamanhoEscrito(LIMITE_DO_ANEXO)}.` });
     const doPedido = /^\/api\/producoes\/pedido(?:\/(sugestoes|desfazer|rascunho|anexo|anexo\/tirar))?$/.exec(caminho);
     if (doPedido) {
       // o Pedido avulso na Entrada (#211), para quem tem a permissão "pedir arte" (na praça; o servidor confere):
@@ -7623,7 +7633,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       return json(res, 200, { lista: etiquetas.listaDaEdicao() });
     }
     // a conversa do card aberto universal (#246)
-    const daConversa = /^\/api\/producoes\/([^/]+)\/conversa(?:\/(visto)|\/([\w-]{6,80})\/(editar|apagar|voltar))?$/.exec(caminho);
+    const daConversa = /^\/api\/producoes\/([^/]+)\/conversa(?:\/(visto|arquivo)|\/([\w-]{6,80})\/(editar|apagar|voltar))?$/.exec(caminho);
     if (daConversa) return rotaDaConversa(req, res, eu, decodeURIComponent(daConversa[1]), daConversa[2] ?? daConversa[4], daConversa[3]);
     if (caminho === '/api/producoes/arte-em-duvida') {
       // "qual arte é esta?" (#347): a arte do texto mudada que não casou sozinha com nenhuma do card (duas ou mais
@@ -8141,7 +8151,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * A conversa do card aberto universal (#246): os comentários da Produção, para quem está logado (todos veem); comenta
    * quem tem a permissão de comentar. Fica só no PROMeiro: nada vai ao Trello.
    *   GET  …/conversa → { comentarios, ultimaVisita (a de quem pede, antes desta), pessoas (quem o @ acha), escreve, admin }
-   *   POST …/conversa { texto, fio? } comenta ou responde; avisa os citados (o aviso no topo). 201 { comentario }
+   *   POST …/conversa { texto, fio?, arquivos? } comenta ou responde; avisa os citados (o aviso no topo). 201 { comentario }.
+   *        Os `arquivos` são os ids do que a pessoa subiu antes (…/arquivo) para ele; com arquivo, o texto é opcional
+   *   POST …/conversa/arquivo (o arquivo no corpo, o nome em x-arquivo; #526): sobe o arquivo do próximo comentário,
+   *        conferido pela regra de src/modelo/arquivosDaConversa.ts. 201 { arquivo }
    *   POST …/conversa/<id>/editar { texto }: só quem escreveu, a qualquer momento (a marca "editado")
    *   POST …/conversa/<id>/apagar | voltar: quem escreveu e o administrador (o voltar é o desfazer)
    *   POST …/conversa/visto: a pessoa abriu a conversa; a visita fica marcada e os avisos dela no card somem
@@ -8156,6 +8169,14 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (n) void cache.publicar(FILA, { tipo: 'avisos', id: `card:${producao}`, por: eu.email }).catch(() => {});
       return json(res, 200, { vistos: n });
     }
+    if (acao === 'arquivo') {
+      if (!pode(eu, 'comentar')) return json(res, 403, { erro: 'Quem não tem a permissão de comentar só lê a conversa.' });
+      const recebido = await lerArquivoDoCorpo(req, { recusar: recusaDoArquivoDaConversa, grandeDemais: (nome) => `${nome} é grande demais: a conversa recebe até ${tamanhoEscrito(LIMITE_DO_ARQUIVO_DA_CONVERSA)} por arquivo.` });
+      if (recebido.recusa) return json(res, recebido.recusa.status, recebido.recusa.corpo);
+      const arquivo = conversaDoCard.guardarArquivo({ producao, nome: recebido.nome, mime: mimeNaConversa(recebido.nome), dados: recebido.dados, quem: eu.email, em: agora });
+      console.log(`[conversa] ${eu.email} subiu ${arquivo.nome} (${tamanhoEscrito(arquivo.tamanho)}) em ${producao}`);
+      return json(res, 201, { arquivo });
+    }
     if (cid) {
       const c = conversaDoCard.cru(producao, cid);
       if (!c) return json(res, 404, { erro: 'Esse comentário não existe mais.' });
@@ -8164,7 +8185,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         if (!podeMexerNoComentario({ acao: 'editar', autor, admin: false })) return json(res, 403, { erro: 'Só quem escreveu edita o comentário.' });
         if (c.apagado_em) return json(res, 404, { erro: 'Esse comentário não existe mais.' });
         const texto = textoDoComentario(((await lerCorpo(req, 64 * 1024, 'Comentário')) ?? {}).texto);
-        if (!texto) return json(res, 400, { erro: 'Escreva o comentário.' });
+        if (!texto && !conversaDoCard.um(producao, cid)?.arquivos.length) return json(res, 400, { erro: 'Escreva o comentário.' });
         if (texto !== c.texto) conversaDoCard.editar(cid, texto, agora);
       } else {
         if (!podeMexerNoComentario({ acao: 'apagar', autor, admin: administraDeVerdade(eu) })) return json(res, 403, { erro: 'Só quem escreveu e o administrador apagam o comentário.' });
@@ -8187,7 +8208,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (!pode(eu, 'comentar')) return json(res, 403, { erro: 'Quem não tem a permissão de comentar só lê a conversa.' });
     const corpo = (await lerCorpo(req, 64 * 1024, 'Comentário')) ?? {};
     const texto = textoDoComentario(corpo.texto);
-    if (!texto) return json(res, 400, { erro: 'Escreva o comentário.' });
+    const arquivos = Array.isArray(corpo.arquivos) ? [...new Set(corpo.arquivos.map(String))] : [];
+    if (arquivos.length > ARQUIVOS_POR_COMENTARIO) return json(res, 400, { erro: `Um comentário leva até ${ARQUIVOS_POR_COMENTARIO} arquivos.` });
+    if (arquivos.some((a) => !conversaDoCard.arquivoSolto(producao, a, eu.email))) return json(res, 400, { erro: 'Um dos arquivos não está mais aqui: mande de novo.' });
+    if (!texto && !arquivos.length) return json(res, 400, { erro: 'Escreva o comentário.' });
     let fio = null;
     if (corpo.fio) {
       const pai = conversaDoCard.cru(producao, String(corpo.fio));
@@ -8201,8 +8225,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const nome = designer?.nome || quem?.editor?.nome || pessoasCitaveis.find((p) => p.email === eu.email)?.nome || eu.nome || eu.email;
     const papel = areaDoComentario({ designer: !!designer, editor: !!quem?.editor || papelId === 'editor' || papelId === 'produtor-edicao', papel: await papelDe(eu.email) });
     const avisos = avisosDaConversa({ autor: eu.email, citadas: mencoesDoTexto(texto, pessoasCitaveis).map((p) => p.email) });
-    const comentario = conversaDoCard.criar({ producao, fio, autor: { email: eu.email, nome }, papel, texto, avisos, em: agora });
-    console.log(`[conversa] ${eu.email} ${fio ? 'respondeu' : 'comentou'} em ${producao}${avisos.length ? ` (avisos: ${avisos.length})` : ''}`);
+    const comentario = conversaDoCard.criar({ producao, fio, autor: { email: eu.email, nome }, papel, texto, arquivos, avisos, em: agora });
+    console.log(`[conversa] ${eu.email} ${fio ? 'respondeu' : 'comentou'} em ${producao}${arquivos.length ? ` (arquivos: ${arquivos.length})` : ''}${avisos.length ? ` (avisos: ${avisos.length})` : ''}`);
     avisarAConversa();
     return json(res, 201, { comentario });
   }
