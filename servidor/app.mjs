@@ -36,7 +36,7 @@ import { criarRegrasDaAtracao, criarTabelaDasRegras } from './regras-da-atracao.
 import { criarSubpastasDaSaida } from './subpastas-da-saida.mjs';
 import { criarImagensDasAtracoes } from './imagens-das-atracoes.mjs';
 import { criarPastasDosFilmes } from './pastas-dos-filmes.mjs';
-import { caminhoDaFicha } from '../src/modelo/caminhosDoFilme.ts';
+import { criarCaminhosDaFicha } from './caminhos-da-ficha-do-filme.mjs';
 import { criarEspelhoDosFilmes } from './espelho-dos-filmes.mjs';
 import { CAMPOS_DO_ESPELHO, ligarOEspelho, nomesDoEspelho, textoDoProblemaDoEspelho } from '../src/modelo/espelhoDosFilmes.ts';
 import { criarRedatorProvavel } from './redator.mjs';
@@ -690,7 +690,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const caminhosDosCardsEDosFilmes = () => {
     try {
       const digitados = caminhosDigitados(db.prepare('SELECT caminhos_a_mao FROM producoes WHERE caminhos_a_mao IS NOT NULL AND apagada IS NULL LIMIT 1000').all().map((l) => lerAjusteDosCaminhos(l.caminhos_a_mao)));
-      const filmes = db.prepare('SELECT projeto, saida FROM filmes_pastas LIMIT 2000').all().flatMap((l) => [l.projeto, l.saida]);
+      // #518: os caminhos que valem (os gravados são os da última sincronização com o espelho)
+      const filmes = pastasDosFilmes.todas().slice(0, 2000).flatMap((l) => [l.projeto, l.saida]);
       return [...digitados, ...filmes];
     } catch {
       return [];
@@ -704,8 +705,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const pastasDaProducao = async (id, daAtracao, producao = producoes.uma(id)) => {
     const filme = producao?.filmeId;
     if (pastasSaoDoFilme(producao, daAtracao)) {
-      const p = (await pastasDosFilmes.das([filme]))[filme];
-      return { saida: p?.saida ?? '', projeto: p?.projeto ?? '', doFilme: true };
+      // #518: pelo título e pelo ano do cadastro agora
+      const p = pastasDosFilmes.das([filme], await pastasDosFilmes.lerCadastro([filme]))[filme];
+      return { saida: p?.saida.caminho ?? '', projeto: p?.projeto.caminho ?? '', doFilme: true };
     }
     return daAtracao ? pastasDoCard(daAtracao) : null;
   };
@@ -770,27 +772,6 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       pastas do filme valem quando a Produção está ligada a um filme do cadastro e é o card do próprio filme (o da
       prévia), ou a atração tem o acervo "do filme", ou não tem atração no cadastro. */
   const pastasSaoDoFilme = (producao, daAtracao) => !!producao?.filmeId && (!!producao.daPrevia || !daAtracao || daAtracao.acervo === 'filme');
-  /** As linhas dos filmes recentes (a ficha da agenda e a lista do Padeiro) com os caminhos da tabela dos filmes
-      (#312, #518): os mesmos do card, pelo título e pelo ano que o cadastro tem agora. O do Mac do cadastro só fica
-      quando o caminho é o do cadastro; os outros vão só no Windows (o Mac sai dele, como no card). */
-  const comAsPastasGravadas = async (linhas) => {
-    const filmes = linhas.filmes ?? [];
-    const gravadas = await pastasDosFilmes.das(filmes.map((f) => f.__id), filmes);
-    const comElas = (f) => {
-      const g = gravadas[String(f.__id)];
-      if (!g || (!g.projeto && !g.saida)) return f;
-      const doCadastro = (win, qual) => caminhoDaFicha(win, f) === g[qual];
-      return {
-        ...f,
-        projeto_win: g.projeto,
-        output_win: g.saida,
-        ...(doCadastro(f.projeto_win, 'projeto') ? {} : { projeto_mac: '' }),
-        ...(doCadastro(f.output_win, 'saida') ? {} : { output_mac: '' }),
-        pastas_a_mao: { projeto: g.projetoAMao, saida: g.saidaAMao },
-      };
-    };
-    return { ...linhas, filmes: filmes.map(comElas) };
-  };
   /** As pastas da atração no card (#233), com as subpastas da saída dela (#249), só quando tem. */
   const pastasDoCard = (a) => {
     const subpastas = subpastasDaSaida.de(a.id);
@@ -932,6 +913,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     lerFilmes: async (ids) => (await trello.filmesParaAsPastas?.(ids)) ?? [],
     aoGravar: (linhas) => void espelhoDosFilmes.espelhar(linhas),
   });
+  // a ficha da agenda e a lista do Padeiro com os caminhos da tabela dos filmes, e o caminho à mão da ficha (#518)
+  const caminhosDaFicha = criarCaminhosDaFicha({ pastasDosFilmes, historicoDosFilmes, nomeDaPessoa: (email) => nomeDaPessoa(email), json, lerCorpo });
+  const { comAsPastasGravadas } = caminhosDaFicha;
 
   /* Os nomes conhecidos para o histórico (#78): o último quadro lido (as listas, os campos, as opções e as
      etiquetas) e os nomes dos quadros e das bases que o PROMeiro já leu. */
@@ -6762,7 +6746,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     if (caminho.startsWith('/api/filmes/previas')) return previas(req, res, caminho, eu);
     if (caminho === '/api/filmes/cadastro' || caminho.startsWith('/api/filmes/cadastro/') || caminho.startsWith('/api/filmes/exibicoes/')) return rotaDaEdicaoDoFilme(req, res, caminho, eu);
     const doFilme = /^\/api\/filmes\/pastas\/(rec[A-Za-z0-9]{6,32})$/.exec(caminho);
-    if (doFilme) return rotaDoCaminhoAMao(req, res, doFilme[1], eu);
+    if (doFilme) return caminhosDaFicha.rotaDoCaminhoAMao(req, res, doFilme[1], eu);
     if (caminho === '/api/filmes/regra-dos-caminhos') {
       // #312: a regra dos caminhos dos filmes (o Projeto e a Saída, com os tokens), na Configuração › Filmes. Ler é de
       // quem está logado; mudar, de quem tem a permissão de filmes. #518: o automático de todos os filmes acompanha
@@ -6798,7 +6782,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         const p = producoes.doAviso({ card });
         return p ? { id: p.id, etapa: p.etapa, designers: p.designers } : null;
       };
-      return json(res, 200, { hoje, filmes: (doBanco ? bancoDeFilmes : agendaDeFilmes)({ ...(await comAsPastasGravadas(linhas)), hoje, poster, producao }) });
+      return json(res, 200, { hoje, filmes: (doBanco ? bancoDeFilmes : agendaDeFilmes)({ ...comAsPastasGravadas(linhas), hoje, poster, producao }) });
     }
     if (caminho.startsWith('/api/filmes/todas-as-exibicoes/') && req.method === 'GET') {
       // o "ver todas" da ficha do filme (#420): o histórico inteiro das exibições de um filme, lido só quando a pessoa
@@ -8614,7 +8598,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const corpo = (await lerCorpo(req, 16 * 1024, 'Pedido').catch(() => null)) ?? {};
       const mudado = await edicao.mudar(id, corpo, quem);
       // #312, #518: o título ou o ano mudado pela ficha muda o caminho automático do filme na hora
-      const pastas = await pastasDosFilmes.refazer(id).catch((e) => console.warn(`[filmes] não regravei as pastas de ${id}: ${e instanceof Error ? e.message : e}`));
+      const pastas = await caminhosDaFicha.refazer(id).catch((e) => console.warn(`[filmes] não regravei as pastas de ${id}: ${e instanceof Error ? e.message : e}`));
       return json(res, 200, pastas ? { ...mudado, pastas } : mudado);
     } catch (e) {
       if (e instanceof RecusaDoFilme) return json(res, e.status, { erro: e.message });
@@ -8622,28 +8606,6 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       console.warn(`[filmes] a edição do filme falhou: ${e instanceof Error ? e.message : e}`);
       return json(res, 503, { erro: 'O PROMeiro não conseguiu ler o cadastro dos filmes agora.' });
     }
-  }
-
-  /**
-   * O caminho à mão do filme (#518), pela ficha: PUT /api/filmes/pastas/<filme> { projeto?, saida? } (o vazio volta ao
-   * automático), para quem tem a permissão `filmes`. Só no PROMeiro: nada vai ao Teable (o espelho do #315 segue as
-   * regras dele). Entra no histórico do filme. Responde { pastas: { projeto, saida, projetoAMao, saidaAMao }, antes }.
-   */
-  async function rotaDoCaminhoAMao(req, res, filme, eu) {
-    if (req.method !== 'PUT') return json(res, 405, { erro: 'Método não permitido.' });
-    if (!pode(eu, 'filmes')) return json(res, 403, { erro: 'Quem não tem a permissão de filmes não muda os caminhos dos filmes.' });
-    const corpo = await lerCorpo(req, 4096, 'Pedido').catch(() => null);
-    if (!corpo || typeof corpo !== 'object' || !['projeto', 'saida'].some((k) => typeof corpo[k] === 'string')) return json(res, 400, { erro: 'O pedido vai com o Projeto ou a Saída, em texto.' });
-    const r = await pastasDosFilmes.mudarAMao(filme, corpo);
-    if (!r) return json(res, 404, { erro: 'Esse filme não está no cadastro.' });
-    const quem = { email: eu.email, nome: nomeDaPessoa(eu.email) || eu.nome || '' };
-    const aMao = { projeto: r.caminhos.projetoAMao, saida: r.caminhos.saidaAMao };
-    for (const [campo, antes] of Object.entries(r.antes)) {
-      const depois = aMao[campo] ? r.caminhos[campo] : '';
-      if (antes !== depois) historicoDosFilmes.anotar({ filme, campo, antes, depois }, quem);
-    }
-    console.log(`[filmes] ${eu.email} mudou o caminho à mão do filme ${filme} (${Object.keys(r.antes).join(', ')})`);
-    return json(res, 200, { pastas: r.caminhos, antes: r.antes });
   }
 
   /** O caminho do pôster com login (o mesmo da prévia, #90), para a agenda de filmes (#169); null com o id torto. */
@@ -8685,8 +8647,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   /** As pastas do projeto dos filmes do cadastro ({ id: pasta }); {} com o Teable fora (os filmes ficam "sem pasta"). */
   const projetosDosFilmes = async (ids) => {
     try {
-      // #312: o projeto gravado na tabela dos filmes (o mesmo do card e da ficha)
-      return Object.fromEntries(Object.entries(await pastasDosFilmes.das(ids)).filter(([, p]) => p.projeto).map(([id, p]) => [id, p.projeto]));
+      // #312: o projeto da tabela dos filmes (o mesmo do card e da ficha), pelo título do cadastro agora (#518)
+      const pastas = pastasDosFilmes.das(ids, await pastasDosFilmes.lerCadastro(ids));
+      return Object.fromEntries(Object.entries(pastas).filter(([, p]) => p.projeto.caminho).map(([id, p]) => [id, p.projeto.caminho]));
     } catch (e) {
       console.warn(`[padeiro] não li as pastas dos filmes: ${e instanceof Error ? e.message : e}`);
       return {};
@@ -9073,7 +9036,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       }
       if (!linhas) return json(res, 503, { erro: 'O PROMeiro está sem as tabelas exibicoes e filmes do Teable.' });
       // #312: as pastas gravadas na tabela dos filmes, pelo mesmo campo de sempre (projeto e output)
-      const filmes = filmesRecentes({ ...(await comAsPastasGravadas(linhas)), hoje, poster: posterDoPadeiro });
+      const filmes = filmesRecentes({ ...comAsPastasGravadas(linhas), hoje, poster: posterDoPadeiro });
       return json(res, 200, { atualizado_em: horaDeBrasilia(), filmes });
     }
     if (caminho === '/api/padeiro/producoes' && req.method === 'GET') {

@@ -145,7 +145,14 @@ describe('os caminhos do filme no card (#312)', () => {
 describe('os caminhos dos filmes seguem o título, com o à mão na ficha (#518)', () => {
   const REGRA = { projeto: '\\\\vfx-falso\\FILMES\\TITULOS\\_{letra}_\\{atracao} ({ano_producao})', saida: '\\\\out-falso\\ARTE RJ\\FILMES\\TITULOS\\_{letra}_\\{atracao} ({ano_producao})' };
   const pela = (letra: string, pasta: string) => ({ projeto: `\\\\vfx-falso\\FILMES\\TITULOS\\_${letra}_\\${pasta}`, saida: `\\\\out-falso\\ARTE RJ\\FILMES\\TITULOS\\_${letra}_\\${pasta}` });
-  type Banco = { filmes: { id: string; projeto: { win: string }; output: { win: string }; aMao?: { projeto: boolean; saida: boolean } }[] };
+  type Caminho = { caminho: string; aMao: string | null };
+  type Banco = { filmes: { id: string; projeto: { win: string }; output: { win: string }; caminhos?: { projeto: Caminho; saida: Caminho } }[] };
+  /** Os caminhos da ficha no formato da agenda, como o PATCH e o PUT devolvem (o Mac sai do Windows). */
+  const naFicha = (projeto: string, saida: string, aMao: { projeto?: string; saida?: string } = {}) => ({
+    projeto: { win: projeto, mac: '' },
+    output: { win: saida, mac: '' },
+    caminhos: { projeto: { caminho: projeto, aMao: aMao.projeto ?? null }, saida: { caminho: saida, aMao: aMao.saida ?? null } },
+  });
 
   it('editar o título muda o automático na ficha, no card e no banco; o à mão não muda, e apagá-lo volta ao automático', async () => {
     const { db, app, ana, abrir, teable, pedidosAoTrello } = await preparado();
@@ -159,9 +166,9 @@ describe('os caminhos dos filmes seguem o título, com o à mão na ficha (#518)
     const titulo = await ana('/api/filmes/cadastro/recOutro01', { method: 'PATCH', body: JSON.stringify({ titulo: 'A Nova Versão' }) });
     expect(titulo.status).toBe(200);
     const novo = pela('N', 'A NOVA VERSAO (2024)');
-    expect((await titulo.json()).pastas).toEqual({ ...novo, projetoAMao: false, saidaAMao: false });
+    expect((await titulo.json()).pastas).toEqual(naFicha(novo.projeto, novo.saida));
     expect((await abrir('p-shrek')).pastas).toEqual({ ...novo, doFilme: true });
-    expect(await doBanco()).toMatchObject({ projeto: { win: novo.projeto }, output: { win: novo.saida }, aMao: { projeto: false, saida: false } });
+    expect(await doBanco()).toMatchObject({ projeto: { win: novo.projeto }, output: { win: novo.saida }, caminhos: { projeto: { aMao: null }, saida: { aMao: null } } });
 
     // o Projeto à mão, só ele; quem não tem a permissão de filmes não muda
     const AMAO = 'P:\\FALSO\\PASTA FEITA A MAO';
@@ -171,7 +178,7 @@ describe('os caminhos dos filmes seguem o título, com o à mão na ficha (#518)
     const escritasAntes = teable.estado.pedidos.filter((p: string) => !p.startsWith('GET')).length;
     const mao = await ana('/api/filmes/pastas/recOutro01', { method: 'PUT', body: JSON.stringify({ projeto: AMAO }) });
     expect(mao.status).toBe(200);
-    expect(await mao.json()).toEqual({ pastas: { projeto: AMAO, saida: novo.saida, projetoAMao: true, saidaAMao: false }, antes: { projeto: '' } });
+    expect(await mao.json()).toEqual({ pastas: naFicha(AMAO, novo.saida, { projeto: AMAO }), antes: { projeto: '' }, depois: { projeto: AMAO } });
     // nada vai ao Teable (o espelho do #315 está desligado)
     expect(teable.estado.pedidos.filter((p: string) => !p.startsWith('GET')).length).toBe(escritasAntes);
 
@@ -179,11 +186,11 @@ describe('os caminhos dos filmes seguem o título, com o à mão na ficha (#518)
     await ana('/api/filmes/cadastro/recOutro01', { method: 'PATCH', body: JSON.stringify({ titulo: 'Outro Título' }) });
     const outro = pela('O', 'OUTRO TITULO (2024)');
     expect((await abrir('p-shrek')).pastas).toEqual({ projeto: AMAO, saida: outro.saida, doFilme: true });
-    expect(await doBanco()).toMatchObject({ projeto: { win: AMAO }, output: { win: outro.saida }, aMao: { projeto: true, saida: false } });
+    expect(await doBanco()).toMatchObject({ projeto: { win: AMAO }, output: { win: outro.saida }, caminhos: { projeto: { aMao: AMAO }, saida: { aMao: null } } });
 
     // apagar o à mão (o vazio) volta ao automático; o histórico do filme guarda as duas mudanças
     const apagado = await ana('/api/filmes/pastas/recOutro01', { method: 'PUT', body: JSON.stringify({ projeto: '' }) });
-    expect(await apagado.json()).toEqual({ pastas: { ...outro, projetoAMao: false, saidaAMao: false }, antes: { projeto: AMAO } });
+    expect(await apagado.json()).toEqual({ pastas: naFicha(outro.projeto, outro.saida), antes: { projeto: AMAO }, depois: { projeto: '' } });
     expect((await abrir('p-shrek')).pastas).toEqual({ ...outro, doFilme: true });
     const { historico } = (await (await ana('/api/filmes/cadastro/recOutro01')).json()) as { historico: { campo: string; antes: string; depois: string }[] };
     expect(historico.filter((m) => m.campo === 'projeto').map((m) => [m.antes, m.depois])).toEqual([
@@ -192,8 +199,34 @@ describe('os caminhos dos filmes seguem o título, com o à mão na ficha (#518)
     ]);
     // o caminho igual ao automático é o automático
     const igual = await ana('/api/filmes/pastas/recOutro01', { method: 'PUT', body: JSON.stringify({ saida: outro.saida }) });
-    expect((await igual.json()).pastas.saidaAMao).toBe(false);
+    expect((await igual.json()).pastas.caminhos.saida.aMao).toBeNull();
     expect(pedidosAoTrello.filter((p) => !p.startsWith('GET'))).toEqual([]);
+  });
+
+  it('o à mão com tokens: o PUT guarda e devolve o cru para editar, mostra o resolvido, e gravar o mesmo não vira mudança', async () => {
+    const { db, app, ana } = await preparado();
+    await app.pastasDosFilmesProntas;
+    darPapel(db as never, 'ana@empresa.com', 'admin');
+    expect((await ana('/api/filmes/regra-dos-caminhos', { method: 'PUT', body: JSON.stringify(REGRA) })).status).toBe(200);
+    const CRU = 'P:\\FALSO\\_{letra}_\\{atracao}';
+    const RESOLVIDO = 'P:\\FALSO\\_F_\\O FILME NOVO';
+    const auto = pela('F', 'O FILME NOVO (2024)');
+    const pedir = async (projeto: string) => (await ana('/api/filmes/pastas/recOutro01', { method: 'PUT', body: JSON.stringify({ projeto }) })).json();
+    expect(await pedir(CRU)).toEqual({ pastas: { ...naFicha(RESOLVIDO, auto.saida, { projeto: CRU }) }, antes: { projeto: '' }, depois: { projeto: CRU } });
+    // o mesmo de novo (com espaços em volta): antes e depois iguais, e o histórico não ganha linha
+    expect(await pedir(` ${CRU} `)).toMatchObject({ antes: { projeto: CRU }, depois: { projeto: CRU } });
+    // a regra escrita à mão dá o automático: é o automático
+    expect(await pedir(REGRA.projeto)).toMatchObject({ pastas: { caminhos: { projeto: { caminho: auto.projeto, aMao: null } } }, antes: { projeto: CRU }, depois: { projeto: '' } });
+    const { historico } = (await (await ana('/api/filmes/cadastro/recOutro01')).json()) as { historico: { campo: string; antes: string; depois: string }[] };
+    expect(historico.filter((m) => m.campo === 'projeto').map((m) => [m.antes, m.depois])).toEqual([
+      [CRU, ''],
+      ['', CRU],
+    ]);
+    // a agenda leva o cru (o que o lápis edita) e o resolvido (o que se vê)
+    await pedir(CRU);
+    const banco = ((await (await ana('/api/filmes/banco')).json()) as Banco).filmes.find((f) => f.id === 'recOutro01')!;
+    expect(banco.caminhos!.projeto).toEqual({ caminho: RESOLVIDO, aMao: CRU });
+    expect(banco.projeto.win).toBe(RESOLVIDO);
   });
 
   it('o pedido sem o Projeto nem a Saída é recusado, e o filme fora do cadastro dá 404', async () => {

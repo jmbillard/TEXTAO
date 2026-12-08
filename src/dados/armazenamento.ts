@@ -1,6 +1,6 @@
 import { oQuePodeNoMontar, type OQuePodeNoMontar } from '../modelo/permissoesDoMontar';
 import type { CaminhosDaArte } from '../modelo/caminhosDaArte';
-import type { CaminhosDoFilme, RegraDosCaminhosDosFilmes } from '../modelo/caminhosDoFilme';
+import type { QualCaminhoDoFilme, RegraDosCaminhosDosFilmes } from '../modelo/caminhosDoFilme';
 import type { CampoDoEspelho, LigacaoDoEspelho } from '../modelo/espelhoDosFilmes';
 import type { Comentario } from '../modelo/comentarios';
 import type { Diarias } from '../modelo/diarias';
@@ -1278,10 +1278,13 @@ const doFilme = (id: string) => `/api/filmes/cadastro/${encodeURIComponent(id)}`
 export const lerFichaDoFilme = (id: string) => pedir<{ filme: FilmeDoCadastro; historico: MudancaDoFilme[] }>(doFilme(id));
 export const lerCadastroDosFilmes = () => pedir<FilmeNaBusca[]>('/api/filmes/cadastro');
 export const mudarOFilmeDoCadastro = (id: string, campos: Partial<Record<CampoDoFilme, string | number | null>>) =>
-  pedir<{ filme: FilmeDoCadastro; antes: Partial<Record<CampoDoFilme, string | number | null>>; pastas?: CaminhosDoFilme }>(doFilme(id), { method: 'PATCH', body: JSON.stringify(campos) });
-/** O caminho à mão do filme (#518): o vazio volta ao automático. `antes` é o à mão de antes ('' no automático). */
-export const mudarOCaminhoDoFilme = (id: string, caminhos: Partial<Record<'projeto' | 'saida', string>>) =>
-  pedir<{ pastas: CaminhosDoFilme; antes: Partial<Record<'projeto' | 'saida', string>> }>(`/api/filmes/pastas/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(caminhos) });
+  pedir<{ filme: FilmeDoCadastro; antes: Partial<Record<CampoDoFilme, string | number | null>>; pastas?: PastasDaFicha }>(doFilme(id), { method: 'PATCH', body: JSON.stringify(campos) });
+/** Os caminhos do filme que a ficha recebe depois de uma mudança, já no formato da agenda (#518). */
+export type PastasDaFicha = Pick<FilmeDaAgenda, 'projeto' | 'output' | 'caminhos'>;
+/** O caminho à mão do filme (#518), cru (com os tokens): o vazio volta ao automático. `antes` e `depois` são o à mão
+    cru de cada caminho pedido ('' no automático). */
+export const mudarOCaminhoDoFilme = (id: string, caminhos: Partial<Record<QualCaminhoDoFilme, string>>) =>
+  pedir<{ pastas: PastasDaFicha; antes: Partial<Record<QualCaminhoDoFilme, string>>; depois: Partial<Record<QualCaminhoDoFilme, string>> }>(`/api/filmes/pastas/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(caminhos) });
 export const trocarPosterDoFilme = (id: string, poster: { mime: string; dados: string }) => pedir<{ mudanca: string; aviso: string }>(`${doFilme(id)}/poster`, { method: 'PUT', body: JSON.stringify(poster) });
 export const desfazerPosterDoFilme = (id: string, mudanca: string) => pedir<{ mudanca: string; aviso: string }>(`${doFilme(id)}/poster/desfazer`, { method: 'POST', body: JSON.stringify({ mudanca }) });
 export const trocarFilmeDaExibicao = (exibicao: string, filme: string) =>
@@ -1610,7 +1613,7 @@ import { CHAVE_DA_FOLHA, folhaDe, type FolhaDoRoteiro } from '../modelo/folhaDoR
 import { CHAVE_DA_TEXTURA, texturaDe, type TexturaDoPapel } from '../modelo/texturaDoPapel';
 import { CHAVE_DO_ESTILO, estiloDe, type EstiloVisual } from '../modelo/estiloVisual';
 import { CHAVE_DOS_GRUPOS_RECOLHIDOS, comOsRecolhidos, gruposRecolhidosDe, type BancoEmGrade } from '../modelo/gradeDoBanco';
-import { CHAVE_DA_AGENDA_DE_FILMES, formaDaAgenda, type AgendaDeFilmes, type ExibicaoDoFilme, type FormaDaAgenda } from '../modelo/agendaDeFilmes';
+import { CHAVE_DA_AGENDA_DE_FILMES, formaDaAgenda, type AgendaDeFilmes, type ExibicaoDoFilme, type FilmeDaAgenda, type FormaDaAgenda } from '../modelo/agendaDeFilmes';
 import type { CampoDoFilme, FilmeDoCadastro, FilmeNaBusca, MudancaDoFilme } from '../modelo/edicaoDoFilme';
 export type { SecaoDaDuplicada };
 /** Um caso na lista: as linhas da produção da arte (cada uma de um card) com a mesma claquete, praça e versão. */

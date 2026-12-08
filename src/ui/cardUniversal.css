@@ -342,6 +342,15 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cdc-editando .campo-caminho { width: 100%; }
 .cdc-voltar { justify-self: start; margin-top: 6px; font-size: 12px; }
 .cdc-editando > .cdc-voltar { display: inline-block; }
+/* #518: o asterisco depois do rótulo (a pasta mantida do título antigo), com o porquê na Dica */
+.cdc-marca { font-size: 13px; line-height: 1; color: inherit; cursor: help; }
+.cdc-marca:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; border-radius: 2px; }
+/* #518: a opção `toqueNoCelular` dos caminhos do filme: o lápis, o copiar e o "voltar ao automático" com 44 px de
+   toque no celular; a margem negativa guarda a altura da linha */
+@media (max-width: 600px) {
+  .cdc-toque-no-celular .cdc-acao { min-width: 44px; min-height: 44px; margin: -9px -6px; }
+  .cdc-toque-no-celular .cdc-voltar { min-height: 44px; margin-top: 0; }
+}
 /* as subpastas da saída (#254): uma listinha, sem cartão e sem o caminho inteiro à vista: o ícone da pasta, o nome e os
    ícones fixos à direita (renomear, copiar, tirar) */
 .cdc-subpastas-bloco { display: grid; gap: 6px; padding-left: 14px; }

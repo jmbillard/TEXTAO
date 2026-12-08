@@ -1765,13 +1765,14 @@ export function criarTrello(env, deps = {}) {
 
   /**
    * Os filmes do cadastro com o que as pastas deles usam (#312, a tabela dos filmes do PROMeiro): o título, o ano, o
-   * nome da pasta e as pastas do Teable. `ids` null lê todos; [] sem a tabela filmes. Lança com o Postgres fora.
+   * nome da pasta e as pastas do Teable (Windows e Mac). `ids` null lê todos; [] sem a tabela filmes. Lança com o
+   * Postgres fora.
    */
   async function filmesParaAsPastas(ids) {
     if (!t.filmes || !consultar) return [];
     const pedidos = ids ? [...new Set(ids.filter(Boolean).map(String))] : null;
     if (pedidos && !pedidos.length) return [];
-    const colunas = '"__id", "titulo", "ano_de_producao", "nome_da_pasta", "projeto_win", "output_win"';
+    const colunas = '"__id", "titulo", "ano_de_producao", "nome_da_pasta", "projeto_win", "projeto_mac", "output_win", "output_mac"';
     const linhas = pedidos ? await sql(`SELECT ${colunas} FROM ${t.filmes} WHERE "__id" = ANY($1::text[])`, [pedidos]) : await sql(`SELECT ${colunas} FROM ${t.filmes}`);
     return pedidos ? linhas.filter((l) => pedidos.includes(String(l.__id))) : linhas;
   }

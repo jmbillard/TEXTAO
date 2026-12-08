@@ -91,25 +91,36 @@ export function caminhosAutomaticos(f: FilmeDoCadastro, regra: RegraDosCaminhosD
   return { projeto: caminhoDaRegra(regra.projeto, f, agora), saida: caminhoDaRegra(regra.saida, f, agora) };
 }
 
-/** O caminho à mão que se guarda (#518): null é o automático (o vazio e o igual ao automático). */
-export function caminhoAMao(valor: unknown, automatico: string): string | null {
+/** Os dois caminhos do filme. */
+export type QualCaminhoDoFilme = 'projeto' | 'saida';
+export const CAMINHOS_DO_FILME: readonly QualCaminhoDoFilme[] = ['projeto', 'saida'];
+
+/** O caminho à mão que se guarda (#518), cru (com os tokens): null é o automático (o vazio e o que, com os tokens
+    trocados pelo filme, dá o automático). */
+export function caminhoAMao(valor: unknown, automatico: string, f: FilmeDoCadastro, agora = new Date()): string | null {
   const t = typeof valor === 'string' ? valor.trim().slice(0, LIMITE).trim() : '';
-  return t && t !== automatico ? t : null;
+  return t && preencherTokens(t, contextoDoFilme(f, agora)) !== automatico ? t : null;
 }
 
-/** Os caminhos de um filme como valem agora: o à mão, quando há, ou o automático; e qual dos dois é à mão. */
-export interface CaminhosDoFilme {
-  projeto: string;
-  saida: string;
-  projetoAMao: boolean;
-  saidaAMao: boolean;
+/** Um caminho do filme como vale agora. */
+export interface CaminhoDoFilme {
+  /** o que vale, com os tokens trocados: o que se mostra e se copia */
+  caminho: string;
+  /** o à mão como foi gravado, com os tokens (o que o lápis edita); null no automático */
+  aMao: string | null;
+  /** a pasta mantida do título antigo (#518: o título mudou no cadastro antes da migração): o título de então */
+  tituloAntigo?: string | null;
 }
+export type CaminhosDoFilme = Record<QualCaminhoDoFilme, CaminhoDoFilme>;
 
 /** Os caminhos que valem (#518): cada um à mão (com os tokens trocados pelo filme) ou, sem ele, o automático. */
-export function caminhosQueValem(f: FilmeDoCadastro & { projetoAMao?: string | null; saidaAMao?: string | null }, regra: RegraDosCaminhosDosFilmes, agora = new Date()): CaminhosDoFilme {
+export function caminhosQueValem(f: FilmeDoCadastro, aMao: Partial<Record<QualCaminhoDoFilme, string | null>>, regra: RegraDosCaminhosDosFilmes, agora = new Date()): CaminhosDoFilme {
   const auto = caminhosAutomaticos(f, regra, agora);
-  const aMao = (v: string | null | undefined) => (v ? preencherTokens(v, contextoDoFilme(f, agora)) : '');
-  return { projeto: aMao(f.projetoAMao) || auto.projeto, saida: aMao(f.saidaAMao) || auto.saida, projetoAMao: !!f.projetoAMao, saidaAMao: !!f.saidaAMao };
+  const um = (k: QualCaminhoDoFilme): CaminhoDoFilme => {
+    const cru = aMao[k] || null;
+    return { caminho: cru ? preencherTokens(cru, contextoDoFilme(f, agora)) : auto[k], aMao: cru };
+  };
+  return { projeto: um('projeto'), saida: um('saida') };
 }
 
 /** A regra lida do pedido ou do banco: os dois caminhos limpos (no máximo 400 caracteres); null quando não é uma regra. */

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAoMudar } from './aoVivo';
-import { armazenamento, desfazerPosterDoFilme, formaDaAgendaDeFilmes, lembrarFormaDaAgendaDeFilmes, lerAgendaDeFilmes, lerBancoDeFilmes, lerTodasAsExibicoes, lerCadastroDosFilmes, lerFichaDoFilme, mudarOCaminhoDoFilme, mudarOFilmeDoCadastro, pode, posterDoFilme, trocarFilmeDaExibicao, trocarPosterDoFilme } from '../dados/armazenamento';
+import { armazenamento, desfazerPosterDoFilme, formaDaAgendaDeFilmes, lembrarFormaDaAgendaDeFilmes, lerAgendaDeFilmes, lerBancoDeFilmes, lerTodasAsExibicoes, lerCadastroDosFilmes, lerFichaDoFilme, mudarOCaminhoDoFilme, mudarOFilmeDoCadastro, pode, posterDoFilme, trocarFilmeDaExibicao, trocarPosterDoFilme, type PastasDaFicha } from '../dados/armazenamento';
 import { filmesParecidos, fraseDaMudanca, tituloComAno, type CampoDoFilme, type FilmeDoCadastro, type FilmeNaBusca, type MudancaDoFilme } from '../modelo/edicaoDoFilme';
-import type { CaminhosDoFilme as Caminhos } from '../modelo/caminhosDoFilme';
-import { FORMAS_DA_AGENDA, buscarNaAgenda, porSessao, quandoPassa, semanaDosFilmes, type AgendaDeFilmes as Agenda, type ExibicaoDoFilme, type FilmeDaAgenda, type FormaDaAgenda, type QuandoPassa } from '../modelo/agendaDeFilmes';
+import type { QualCaminhoDoFilme } from '../modelo/caminhosDoFilme';
+import { FORMAS_DA_AGENDA, buscarNaAgenda, caminhosDaFicha, porSessao, quandoPassa, semanaDosFilmes, type AgendaDeFilmes as Agenda, type ExibicaoDoFilme, type FilmeDaAgenda, type FormaDaAgenda, type QuandoPassa } from '../modelo/agendaDeFilmes';
 import { ROTULO_DA_ETAPA } from '../modelo/pauta';
 import { PASTA_DOS_NUMEROS, SEM_PASTA, buscarNoBanco, exibicaoEmDestaque, pastasDoBanco } from '../modelo/bancoDeFilmes';
 import { MaisQueAbre } from './ArtesQueRecolhem';
@@ -479,6 +479,8 @@ function ProducaoDaExibicao({ e }: { e: ExibicaoDoFilme }) {
 
 /** O nome de cada campo na caixinha do desfazer. */
 const NOME_DO_CAMPO: Record<CampoDoFilme, string> = { titulo: 'Título', ano: 'Ano', tituloOriginal: 'Título original' };
+const NOME_DO_CAMINHO: Record<QualCaminhoDoFilme, string> = { projeto: 'Projeto', saida: 'Saída' };
+const POSTO_A_MAO: Record<QualCaminhoDoFilme, string> = { projeto: 'Projeto posto à mão', saida: 'Saída posta à mão' };
 /** Os tipos de imagem que viram pôster (os mesmos que o servidor confere). */
 const TIPOS_DO_POSTER = ['image/jpeg', 'image/png', 'image/webp'];
 /** O pôster com a marca da troca: o endereço é o mesmo, e o navegador guardaria o de antes. */
@@ -569,12 +571,10 @@ function FichaDoFilme({ filme, exibicao, hoje, avisar, mudou, trocouAExibicao }:
     });
   };
 
-  // #518: os caminhos que o servidor devolveu (o do Mac do cadastro só fica com o mesmo caminho do Windows)
-  const comOsCaminhos = (p: Caminhos | undefined): Partial<FilmeDaAgenda> =>
-    p ? { projeto: p.projeto === filme.projeto.win ? filme.projeto : { win: p.projeto, mac: '' }, output: p.saida === filme.output.win ? filme.output : { win: p.saida, mac: '' }, aMao: { projeto: p.projetoAMao, saida: p.saidaAMao } } : {};
-  // o título, o ano e o título original: o Teable recebe, a agenda acompanha (#518: o caminho automático também)
-  const aplicar = ({ filme: f, pastas }: { filme: FilmeDoCadastro; pastas?: Caminhos }) => {
-    mudou(f.id, { titulo: f.titulo, ano: f.ano, ...comOsCaminhos(pastas) });
+  // o título, o ano e o título original: o Teable recebe, a agenda acompanha (#518: o caminho automático também, já
+  // no formato da agenda)
+  const aplicar = ({ filme: f, pastas }: { filme: FilmeDoCadastro; pastas?: PastasDaFicha }) => {
+    mudou(f.id, { titulo: f.titulo, ano: f.ano, ...pastas });
     reler();
   };
   const mudarCampo = async (campo: CampoDoFilme, valor: string) => {
@@ -592,16 +592,14 @@ function FichaDoFilme({ filme, exibicao, hoje, avisar, mudou, trocouAExibicao }:
   };
 
   // #518: o Projeto e a Saída à mão (só no PROMeiro); o vazio volta ao automático, com o desfazer
-  const mudarCaminho = async (qual: 'projeto' | 'saida', valor: string) => {
-    const nome = qual === 'projeto' ? 'Projeto' : 'Saída';
+  const mudarCaminho = async (qual: QualCaminhoDoFilme, valor: string) => {
     try {
       const r = await mudarOCaminhoDoFilme(filme.id, { [qual]: valor });
-      mudou(filme.id, comOsCaminhos(r.pastas));
+      mudou(filme.id, r.pastas);
       reler();
       const antes = r.antes[qual] ?? '';
-      const aMao = r.pastas[qual === 'projeto' ? 'projetoAMao' : 'saidaAMao'];
-      oferecer(<>{nome} {aMao ? `${qual === 'projeto' ? 'posto' : 'posta'} à mão` : 'de volta ao automático'}</>, async () => {
-        mudou(filme.id, comOsCaminhos((await mudarOCaminhoDoFilme(filme.id, { [qual]: antes })).pastas));
+      oferecer(r.depois[qual] ? POSTO_A_MAO[qual] : `${NOME_DO_CAMINHO[qual]} de volta ao automático`, async () => {
+        mudou(filme.id, (await mudarOCaminhoDoFilme(filme.id, { [qual]: antes })).pastas);
       });
     } catch (e) {
       avisar(`Não mudou o caminho: ${e instanceof Error ? e.message : 'o servidor não respondeu.'}`);
@@ -782,9 +780,8 @@ function FichaDoFilme({ filme, exibicao, hoje, avisar, mudou, trocouAExibicao }:
       </div>
       <h3>Pastas</h3>
       <CaminhosDoFilme
-        projeto={filme.projeto.win || filme.projeto.mac}
-        saida={filme.output.win || filme.output.mac}
-        aMao={filme.aMao}
+        caminhos={caminhosDaFicha(filme)}
+        toqueNoCelular
         mudar={podeEditar ? (q, v) => void mudarCaminho(q, v) : undefined}
         contexto={{ atracao: filme.titulo, anoProducao: filme.ano, tipo: 'FILME' }}
       />

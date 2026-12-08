@@ -67,17 +67,27 @@ describe('o navegador segue as pastas que o servidor manda (#390)', () => {
 });
 
 describe('o automático e o à mão (#518)', () => {
+  const ESTREIA = { titulo: 'A Falsa Estreia', ano_de_producao: 2025 };
   it('o automático segue o título e o ano; o à mão vale sobre ele, cada caminho por si', () => {
-    const auto = caminhosQueValem({ titulo: 'A Falsa Estreia', ano_de_producao: 2025 }, REGRA, AGORA);
-    expect(auto).toEqual({ projeto: '\\\\vfx-falso\\FILMES\\TITULOS\\_F_\\A FALSA ESTREIA (2025)', saida: '\\\\out-falso\\ARTE RJ\\FILMES\\TITULOS\\_F_\\A FALSA ESTREIA (2025)', projetoAMao: false, saidaAMao: false });
-    const mao = caminhosQueValem({ titulo: 'A Falsa Estreia', ano_de_producao: 2025, projetoAMao: 'P:\\A MAO' }, REGRA, AGORA);
-    expect(mao).toEqual({ ...auto, projeto: 'P:\\A MAO', projetoAMao: true });
+    const auto = caminhosQueValem(ESTREIA, {}, REGRA, AGORA);
+    expect(auto).toEqual({ projeto: { caminho: '\\\\vfx-falso\\FILMES\\TITULOS\\_F_\\A FALSA ESTREIA (2025)', aMao: null }, saida: { caminho: '\\\\out-falso\\ARTE RJ\\FILMES\\TITULOS\\_F_\\A FALSA ESTREIA (2025)', aMao: null } });
+    const mao = caminhosQueValem(ESTREIA, { projeto: 'P:\\A MAO' }, REGRA, AGORA);
+    expect(mao).toEqual({ ...auto, projeto: { caminho: 'P:\\A MAO', aMao: 'P:\\A MAO' } });
   });
 
-  it('o vazio e o igual ao automático são o automático', () => {
-    expect(caminhoAMao('  ', 'P:\\X')).toBeNull();
-    expect(caminhoAMao(' P:\\X ', 'P:\\X')).toBeNull();
-    expect(caminhoAMao('P:\\Y', 'P:\\X')).toBe('P:\\Y');
-    expect(caminhoAMao(3, 'P:\\X')).toBeNull();
+  it('o à mão com tokens: guarda o cru (o que o lápis edita) e mostra o resolvido pelo filme', () => {
+    const mao = caminhosQueValem(ESTREIA, { saida: 'S:\\MINHA\\{atracao}' }, REGRA, AGORA);
+    expect(mao.saida).toEqual({ caminho: 'S:\\MINHA\\A FALSA ESTREIA', aMao: 'S:\\MINHA\\{atracao}' });
+  });
+
+  it('o vazio e o igual ao automático são o automático, comparados com os tokens trocados', () => {
+    expect(caminhoAMao('  ', 'P:\\X', ESTREIA, AGORA)).toBeNull();
+    expect(caminhoAMao(' P:\\X ', 'P:\\X', ESTREIA, AGORA)).toBeNull();
+    expect(caminhoAMao('P:\\Y', 'P:\\X', ESTREIA, AGORA)).toBe('P:\\Y');
+    expect(caminhoAMao(3, 'P:\\X', ESTREIA, AGORA)).toBeNull();
+    // a regra escrita à mão dá o automático: é o automático; com tokens e outra pasta, fica cru
+    const auto = caminhosQueValem(ESTREIA, {}, REGRA, AGORA).projeto.caminho;
+    expect(caminhoAMao(REGRA.projeto, auto, ESTREIA, AGORA)).toBeNull();
+    expect(caminhoAMao('P:\\OUTRA\\{atracao}', auto, ESTREIA, AGORA)).toBe('P:\\OUTRA\\{atracao}');
   });
 });

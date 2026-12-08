@@ -66,8 +66,10 @@ export const nomeDePasta = (texto: string) =>
     .replace(/[^A-Z0-9]+/g, ' ')
     .trim();
 
-// os mesmos da fórmula da letra no cadastro dos filmes (#518: o "AN" não é artigo lá)
-const ARTIGOS = ['O', 'A', 'OS', 'AS', 'UM', 'UMA', 'UNS', 'UMAS', 'THE'];
+/* Os artigos da frente do nome: os mesmos do letterOf do Padeiro (extension/client/js/attractions.js), com o "AN". A
+   letra da pasta dos filmes tem de ser a mesma que o Padeiro calcula, senão os dois apontam pastas diferentes para o
+   mesmo filme (#518); a ordem do banco de filmes usa o mesmo nome sem o artigo. */
+const ARTIGOS = ['O', 'A', 'OS', 'AS', 'UM', 'UMA', 'UNS', 'UMAS', 'THE', 'AN'];
 
 /** O nome de pasta sem o artigo da frente (o que a letra do Padeiro olha): "O ÚLTIMO TREM" → "ULTIMO TREM". */
 export function nomeSemArtigo(nome: string): string {
@@ -76,33 +78,10 @@ export function nomeSemArtigo(nome: string): string {
   return palavras.join(' ');
 }
 
-/** O nome como o campo "nome da pasta" do cadastro dos filmes no Teable o escreve: em maiúsculas, sem acento, os dois
-    pontos viram " - ", o & vira E, a pontuação que o Windows recusa (e o apóstrofo, a vírgula, o "!") sai, e o ponto
-    só fica antes de número. A outra pontuação fica (é ela que manda o "(500)" e o "¿" para a pasta #). */
-const nomeComoOCadastro = (nome: string) =>
-  String(nome ?? '')
-    .toUpperCase()
-    .replace(/[ÁÀÂÃÄ]/g, 'A')
-    .replace(/[ÉÈÊËẼ]/g, 'E')
-    .replace(/[ÍÌÎÏĨ]/g, 'I')
-    .replace(/[ÓÒÔÕÖ]/g, 'O')
-    .replace(/[ÚÙÛÜŨ]/g, 'U')
-    .replace(/Ç/g, 'C')
-    .replace(/Ñ/g, 'N')
-    .replace(/ *: */g, ' - ')
-    .replace(/&/g, 'E')
-    .replace(/[–—]/g, '-')
-    .replace(/[’'`´,!ªº]/g, '')
-    .replace(/[?*<>|/]|\.\.\./g, '')
-    .replace(/ +/g, ' ')
-    .replace(/\.(?![0-9])/g, '')
-    .trim();
-
-/** A letra da pasta dos filmes (#518): a mesma fórmula do campo da letra no cadastro dos filmes do Teable. O primeiro
-    caractere do nome da pasta sem o artigo da frente (O, A, OS, AS, UM, UMA, UNS, UMAS, THE, seguido de espaço), e #
-    para o que não é letra (número, parêntese, aspas, travessão). */
+/** A letra do Padeiro (o letterOf): a primeira letra do nome de pasta sem o artigo, ou # para o que não é letra. O
+    apóstrofo vira espaço antes de tirar o artigo, como lá ("O'NEIL" → "O NEIL" → N). */
 export function letraDoNome(nome: string): string {
-  const c = nomeComoOCadastro(nome).replace(/^(O|A|OS|AS|UM|UMA|UNS|UMAS|THE) /, '').charAt(0);
+  const c = nomeSemArtigo(nome).charAt(0);
   return /[A-Z]/.test(c) ? c : '#';
 }
 
