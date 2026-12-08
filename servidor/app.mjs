@@ -3139,6 +3139,17 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   }
 
   /**
+   * O roteiro `para` fica no lugar do `de` nas Produções dele, e a versão nova vai para a linha do tempo delas (#508): o
+   * "herdar" da Fila, o reenvio (#338) e a resposta "é v2" (#515), que passa só a `producao` do card. Sem `de` (a
+   * Produção do card ainda sem roteiro, que o envio liga), só a versão.
+   */
+  function passarORoteiroComAVersao(de, para, eu, producao) {
+    const metaAntes = de ? JSON.parse(q.um.get(de)?.meta ?? 'null') : null;
+    if (de) producoes.passarORoteiro(de, para, producao);
+    anotarAVersaoDoRoteiro(para, metaAntes, JSON.parse(q.um.get(para)?.meta ?? 'null'), eu);
+  }
+
+  /**
    * #508: a versão do roteiro (a letra e a versão, `marcaDaLetraEVersao`) que mudou vai para a linha do tempo de cada
    * Produção ligada a ele, com quem e quando: a versão nova que ficou com o card ('nova') ou a resposta "já foi liberada
    * para exibição?" corrigida ('corrigida'). A V1 vai escrita. Fora de transação (o `doPROMeiro` abre a dele).
@@ -3267,10 +3278,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // na Fila; o card e o Trello só mudam quando a revisão envia
       if (e && comCardHerdado(e)) {
         q.marcarEnvio.run(id, ENVIO_HERDADO, e.card_id, e.url, null, e.avisos, e.em, null, e.por_nome);
-        const antes = q.um.get(corpo.herdarDe);
-        producoes.passarORoteiro(corpo.herdarDe, id);
         // #508: a versão nova que ficou com o card, na linha do tempo dele
-        anotarAVersaoDoRoteiro(id, antes ? JSON.parse(antes.meta) : null, JSON.parse(q.um.get(id)?.meta ?? 'null'), eu);
+        passarORoteiroComAVersao(corpo.herdarDe, id, eu);
         avisarFila('alterado', id, eu);
       } else if (e) q.marcarEnvio.run(id, e.estado, e.card_id, e.url, e.erro, e.avisos, e.em, null, e.por_nome);
       return json(res, 200, { herdado: !!e });
@@ -3314,14 +3323,12 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       q.marcarEnvio.run(id, estado, r.card?.id ?? null, r.card?.url ?? null, null, JSON.stringify(r.avisos ?? []), new Date().toISOString(), eu.email, eu.nome);
       // #354: a Produção do card novo nasce agora, pelo card que o envio criou (o aviso dele só confirma)
       if (estado === 'enviado' && r.card?.id && r.card.nome && r.card.lista) producaoDoEnvio(r.card, r.praca);
-      // #515: a resposta "é v2" (o card que já existe recebe este roteiro): a Produção do card passa para ele, como no
-      // "herdar" da Fila, e a versão nova vai para a linha do tempo do card (#508)
-      if (r.v2 && r.card?.id) {
-        const de = producoes.passarORoteiroDoCard(r.card.id, id);
-        if (de) anotarAVersaoDoRoteiro(id, JSON.parse(q.um.get(de)?.meta ?? 'null'), JSON.parse(atual.meta), eu);
-      }
+      // #515: a resposta "é v2" (o card que já existe recebe este roteiro): a Produção do card passa para ele (ou, sem
+      // roteiro, liga a ele logo abaixo), e a versão nova vai para a linha do tempo do card (#508)
+      const doCard = r.v2 && r.card?.id ? producoes.roteiroDoCard(r.card.id) : null;
       // #322: o aviso do card novo chega antes de o envio terminar: a Produção dele ganha o Roteiro agora
       if (r.card?.id) producoes.ligarORoteiroDoCard(r.card.id);
+      if (doCard && doCard.roteiro !== id) passarORoteiroComAVersao(doCard.roteiro, id, eu, doCard.producao);
       // #324: as artes e a quantidade do envio na Produção do card, na hora (sem ler de volta a coluna do Teable)
       if (r.card?.id && Array.isArray(r.artes) && producoes.artesDoEnvio(r.card.id, r.artes)) avisarAsTelas();
       // os membros que o card ganhou do card do filme (#282): os designers da Produção (pelo nome do cadastro do designer)
@@ -3742,8 +3749,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
           if (herdado && (comCardHerdado(herdado) || producoes.idsDoRoteiro(anteriorLinha.id).length)) q.marcarEnvio.run(novo, ENVIO_HERDADO, herdado.card_id, herdado.url, null, herdado.avisos, herdado.em, null, herdado.por_nome);
           else if (herdado) q.marcarEnvio.run(novo, herdado.estado, herdado.card_id, herdado.url, herdado.erro, herdado.avisos, herdado.em, null, herdado.por_nome);
           // #338: a Produção do card passa para a cópia nova na hora (a chave estrangeira soltaria o vínculo ao apagar).
-          // #347: só o vínculo: o card e o Trello não mudam no reenvio
-          producoes.passarORoteiro(anteriorLinha.id, novo);
+          // #347: só o vínculo: o card e o Trello não mudam no reenvio. #508: a versão nova, na linha do tempo do card
+          passarORoteiroComAVersao(anteriorLinha.id, novo, eu);
           const velha = q.um.get(anteriorLinha.id);
           q.gravarLapide.run(velha.id, String(JSON.parse(velha.meta)?.claquete ?? ''), eu.nome, eu.email, agora, velha.publico ? 1 : 0, JSON.stringify([velha.dono_email, ...q.compartilhadoCom.all(velha.id).map((c) => c.email)]));
           q.apagar.run(velha.id);
@@ -3756,8 +3763,6 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         db.exec('ROLLBACK');
         throw e;
       }
-      // #508: a versão nova que ficou com o card da anterior, na linha do tempo dele
-      if (anteriorLinha) anotarAVersaoDoRoteiro(novo, JSON.parse(anteriorLinha.meta ?? 'null'), nova.meta, eu);
       // a sala do escrito fica sabendo da claquete (quem está nela vê na hora; a guardada recebe para a próxima abertura)
       metaNoYdoc(id, metaDoEscrito);
       // #387: o escrito guarda o id real de cada marca de arte que ainda não tinha (o mesmo da cópia, pelo texto do trecho)

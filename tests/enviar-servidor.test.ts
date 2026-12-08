@@ -154,9 +154,14 @@ describe('o Enviar do Roteiro escrito no PROMeiro (#194)', () => {
   it('o reenvio pergunta da liberação: não liberada, a V2, que substitui a anterior e herda o card', async () => {
     const escrito = await ler(marina, 'escrito-envio-1');
     const corpo = { roteiro: { meta: { ...escrito.meta, ...conferida() }, doc: escrito.doc }, copia: 'envio-brasa-2', motivo: 'o trecho novo' };
+    // a Produção do card da anterior (#338), que passa para a nova com a versão na linha do tempo (#508, #515)
+    const agora = new Date().toISOString();
+    db.prepare("INSERT INTO producoes (id, claquete, etapa, card_id, roteiro_id, criada_em, atualizada_em) VALUES ('prodBrasa', 'BRASA 21/11', 'entrada', 'cardBrasa01', 'envio-brasa-1', ?, ?)").run(agora, agora);
     expect((await enviar(marina, 'escrito-envio-1', corpo)).status).toBe(400);
     const feito = await (await enviar(marina, 'escrito-envio-1', { ...corpo, liberada: false })).json();
     expect(feito).toMatchObject({ envio: { letra: 'A', versao: 2 }, cardHerdado: true, substituiu: 'envio-brasa-1' });
+    expect(db.prepare("SELECT roteiro_id FROM producoes WHERE id = 'prodBrasa'").get()).toEqual({ roteiro_id: 'envio-brasa-2' });
+    expect(db.prepare("SELECT antes, depois FROM eventos WHERE producao_id = 'prodBrasa' AND tipo = 'versao-do-roteiro'").all()).toEqual([{ antes: 'V1', depois: 'V2' }]);
 
     const naFila = (await fila()).filter((x) => x.escritoDe === 'escrito-envio-1');
     expect(naFila.map((x) => x.id)).toEqual(['envio-brasa-2']);

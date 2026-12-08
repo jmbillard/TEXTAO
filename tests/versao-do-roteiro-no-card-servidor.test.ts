@@ -30,11 +30,11 @@ afterEach(async () => {
   parar = null;
 });
 
-async function preparado(designers: string[]) {
+async function preparado(designers: string[], outras: ReturnType<typeof registro>[] = []) {
   const db = abrirBanco(':memory:');
   const teable = teableFalso(NOMES, {
     registros: {
-      ARTE_producao: [registro('recUm', { card_ID: CARD, claquete: 'Festival Fict 2027 SP', praca: 'SP', designers: JSON.stringify(designers), artes: 'UM | DOIS', data_entrada: ha(2), __last_modified_time: ha(2) })],
+      ARTE_producao: [registro('recUm', { card_ID: CARD, claquete: 'Festival Fict 2027 SP', praca: 'SP', designers: JSON.stringify(designers), artes: 'UM | DOIS', data_entrada: ha(2), __last_modified_time: ha(2) }), ...outras],
       exibicoes: [],
       designers: [
         registro('recChefe', { designer: 'Chefe Ficticio', email: 'chefe@empresa.com', designer_ID: 'membroChefe', status: 'ativo' }),
@@ -100,23 +100,38 @@ describe('#508: a versão do roteiro no card', () => {
     expect((await aberta()).eventos.length).toBe(antes);
   });
 
-  it('#515: a resposta "é v2" passa a Produção do card para o roteiro novo e anota a versão na linha do tempo do card', async () => {
-    const { chefe, id, db, base } = await preparado([]);
-    const p = await id();
+  /** O roteiro respondido na Fila como "é v2" do card que já estava na produção, mandado ao Trello. */
+  async function eV2(base: string, chefe: Awaited<ReturnType<typeof preparado>>['chefe'], comVelho: (rot: string) => void) {
     const meta = { claquete: 'Festival Fict 2027 SP', titulo: '', programa: '', tipoPrograma: 'outro', dataExibicao: '2026-12-05', capitulo: null, edicao: '', praca: 'SP', redator: 'Bia Ficticia', editor: '', locutor: '', selo: '', duracaoAlvoSeg: null, duracaoModo: 'fechar', layout: 'padrao', status: 'rascunho' } as unknown as Meta;
     const guardar = (rot: string, m: Meta, fala: string) => fetch(`${base}/api/roteiros/${rot}`, { method: 'PUT', body: JSON.stringify({ roteiro: { id: rot, meta: m, doc: doc(fala), revisao: 1, criadoEm: ha(1), atualizadoEm: new Date().toISOString() }, nArtes: 1 }), headers: { 'cf-access-authenticated-user-email': 'chefe@empresa.com', 'content-type': 'application/json' } });
     // o roteiro que já estava no card (A V1)
     expect((await guardar('rotVelho', meta, 'UM')).ok).toBe(true);
-    db.prepare('UPDATE producoes SET roteiro_id = ? WHERE id = ?').run('rotVelho', p);
-    // o roteiro novo, respondido na Fila como "é v2" do card que já estava na produção
+    comVelho('rotVelho');
     const v2 = { ...meta, v2De: { card: CARD, url: `https://trello.com/c/${CARD}`, registro: 'recUm' } } as Meta;
     expect((await guardar('rotNovo', v2, 'UM DOIS')).ok).toBe(true);
-    const envio = await chefe('/api/roteiros/rotNovo/trello', { artes: ['UM', 'DOIS'], texto: 'LOC: UM DOIS' });
-    expect(envio.status).toBe(200);
-    const roteiroDaProducao = () => (db.prepare('SELECT roteiro_id FROM producoes WHERE id = ?').get(p) as { roteiro_id: string }).roteiro_id;
-    expect(roteiroDaProducao()).toBe('rotNovo');
+    expect((await chefe('/api/roteiros/rotNovo/trello', { artes: ['UM', 'DOIS'], texto: 'LOC: UM DOIS' })).status).toBe(200);
+  }
+  const roteiroDa = (db: { prepare: (sql: string) => { get: (id: string) => unknown } }, p: string) => (db.prepare('SELECT roteiro_id FROM producoes WHERE id = ?').get(p) as { roteiro_id: string | null }).roteiro_id;
+
+  it('#515: a resposta "é v2" passa só a Produção do card para o roteiro novo e anota a versão na linha do tempo do card', async () => {
+    const OUTRO = 'c0ffee000000000000000002';
+    const { chefe, db, base } = await preparado([], [registro('recDois', { card_ID: OUTRO, claquete: 'Festival Fict 2027 RJ', praca: 'RJ', designers: '[]', artes: 'UM', data_entrada: ha(2), __last_modified_time: ha(2) })]);
+    const doCard = (card: string) => (db.prepare('SELECT id FROM producoes WHERE card_id = ?').get(card) as { id: string }).id;
+    const [p, outra] = [doCard(CARD), doCard(OUTRO)];
+    // as duas Produções (dois cards) são do roteiro de antes; o "é v2" é do card de SP
+    await eV2(base, chefe, (rot) => db.prepare('UPDATE producoes SET roteiro_id = ?').run(rot));
+    expect([roteiroDa(db, p), roteiroDa(db, outra)]).toEqual(['rotNovo', 'rotVelho']);
     const aberta = (await (await chefe(`/api/producoes/aberta?producao=${p}`)).json()) as { eventos: Parameters<typeof linhaDoTempoDaProducaoAberta>[0]['eventos']; roteiro: { versao: number } };
     expect(aberta.roteiro.versao).toBe(2);
+    expect(linhaDoTempoDaProducaoAberta(aberta).map((i) => i.texto)).toContain('Chefe Ficticio passou o roteiro para a V2');
+  });
+
+  it('#515: no "é v2" do card cuja Produção não tinha roteiro, ela liga ao roteiro novo e a versão vai para a linha do tempo', async () => {
+    const { chefe, id, db, base } = await preparado([]);
+    const p = await id();
+    await eV2(base, chefe, () => {});
+    expect(roteiroDa(db, p)).toBe('rotNovo');
+    const aberta = (await (await chefe(`/api/producoes/aberta?producao=${p}`)).json()) as { eventos: Parameters<typeof linhaDoTempoDaProducaoAberta>[0]['eventos'] };
     expect(linhaDoTempoDaProducaoAberta(aberta).map((i) => i.texto)).toContain('Chefe Ficticio passou o roteiro para a V2');
   });
 });

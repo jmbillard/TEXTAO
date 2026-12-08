@@ -695,6 +695,7 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     // as Produções do Roteiro (#338: a edição do texto chega na hora) e o reenvio que passa o Roteiro para a cópia nova
     idsDoRoteiro: db.prepare('SELECT id FROM producoes WHERE roteiro_id = ? AND arquivada = 0 AND apagada IS NULL'),
     passarORoteiro: db.prepare('UPDATE producoes SET roteiro_id = ?, atualizada_em = ? WHERE roteiro_id = ?'),
+    passarORoteiroDaProducao: db.prepare('UPDATE producoes SET roteiro_id = ?, atualizada_em = ? WHERE id = ? AND roteiro_id = ?'),
     mudarFogos: db.prepare('UPDATE producoes SET fogo_das_artes = ?, atualizada_em = ? WHERE id = ?'),
     comFogoParaPassar: db.prepare("SELECT id FROM producoes WHERE roteiro_id IS NOT NULL AND fogo_das_artes <> '{}'"),
     mudarArtesDoCard: db.prepare('UPDATE producoes SET artes_novas = ?, artes_apagadas = ?, atualizada_em = ? WHERE id = ?'),
@@ -1478,7 +1479,8 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
    * O desfazer (#112) é a mesma coisa, com `desfaz` (o id do evento da etapa desfeito) em cada evento novo; a entrega
    * que ele traz de volta é a de antes (a guardada), não a de agora.
    * As mudanças de uma vez têm o mesmo instante, sempre depois do último evento do PROMeiro na Produção (o desfazer
-   * acha a mudança pelo instante).
+   * acha a mudança pelo instante). Dentro da transação de quem chama (#515: o reenvio passa o roteiro e anota a versão
+   * na dele), vale como parte dela (o savepoint).
    * @param mudancas [{ tipo: 'etapa' | 'designer-entrou' | 'designer-saiu', antes, depois }]
    * @param quem { email, nome } (o nome do designer)
    */
@@ -1486,16 +1488,17 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     let em = new Date().toISOString();
     const ultimo = q.ultimoDoPROMeiro.get(id, ORIGEM_PROMEIRO)?.quando;
     if (ultimo && ultimo >= em) em = new Date(Date.parse(ultimo) + 1).toISOString();
-    db.exec('BEGIN');
+    db.exec('SAVEPOINT do_promeiro');
     try {
       for (const ev of mudancas) {
         q.anotarDoPROMeiro.run(randomUUID(), id, ev.tipo, ev.campo ?? null, ev.antes ?? null, ev.depois ?? null, quem.email, quem.nome, em, ORIGEM_PROMEIRO, desfaz, em);
         mudarAProducao(id, { ...ev, quando: em }, em, []);
         if (ev.tipo === 'etapa' && ev.depois === 'entregue' && !desfaz) q.entregueAgora.run(em, id);
       }
-      db.exec('COMMIT');
+      db.exec('RELEASE do_promeiro');
     } catch (e) {
-      db.exec('ROLLBACK');
+      db.exec('ROLLBACK TO do_promeiro');
+      db.exec('RELEASE do_promeiro');
       throw e;
     }
   }
@@ -2263,8 +2266,9 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     teableAcompanhou,
     /** As Produções do Roteiro (#338), as que não estão arquivadas nem apagadas. */
     idsDoRoteiro: (roteiroId) => (roteiroId ? q.idsDoRoteiro.all(String(roteiroId)).map((l) => String(l.id)) : []),
-    /** O reenvio (#338): as Produções do Roteiro de antes passam para a cópia nova, sem soltar o card. */
-    passarORoteiro: (de, para) => Number(q.passarORoteiro.run(String(para), new Date().toISOString(), String(de)).changes ?? 0),
+    /** O reenvio (#338): as Produções do Roteiro de antes passam para a cópia nova, sem soltar o card; com `producao`
+        (#515, o "é v2"), só ela. */
+    passarORoteiro: (de, para, producao) => Number((producao ? q.passarORoteiroDaProducao.run(String(para), new Date().toISOString(), String(producao), String(de)) : q.passarORoteiro.run(String(para), new Date().toISOString(), String(de))).changes ?? 0),
     /** Guarda o checklist do card como o PROMeiro o deixou (#255: o espelho do texto do roteiro). */
     guardarChecklistVisto: (id, visto) => void q.mudarChecklistVisto.run(JSON.stringify(visto), id),
     textoDe,
@@ -2403,14 +2407,10 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
       const id = cardId ? q.daUltimaDoCard.get(String(cardId))?.id : null;
       return id ? ligarORoteiro(id, String(cardId)) : false;
     },
-    /** #515: a resposta "é v2": a Produção do card passa para o Roteiro novo, como no "herdar" da Fila (passarORoteiro).
-        @returns o Roteiro que ela tinha (null quando não tinha nenhum, ou já era este) */
-    passarORoteiroDoCard(cardId, roteiroId) {
+    /** A Produção do card (a última que entrou) e o Roteiro dela (null sem nenhum); null sem Produção. */
+    roteiroDoCard(cardId) {
       const id = cardId ? q.daUltimaDoCard.get(String(cardId))?.id : null;
-      const de = id ? (q.doId.get(id)?.roteiro_id ?? null) : null;
-      if (!de || !roteiroId || de === String(roteiroId)) return null;
-      q.passarORoteiro.run(String(roteiroId), new Date().toISOString(), de);
-      return de;
+      return id ? { producao: id, roteiro: q.doId.get(id)?.roteiro_id ?? null } : null;
     },
     /** Marca (ou, com null, desmarca) o card fora do Trello (#297). @returns true quando mudou */
     marcarForaDoTrello(id, como) {
