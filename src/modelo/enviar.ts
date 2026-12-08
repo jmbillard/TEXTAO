@@ -11,7 +11,7 @@ import { claqueteComAsVersoes, versoesDoRoteiro } from './versoesDoRoteiro.ts';
 import type { Versao } from './pauta.ts';
 import { acharPrograma, claquetePadrao, dataDaClaquete, keyDaAtracao, lerDataDaClaquete } from './vocabularios';
 import { metaVazia, type Meta, type NoJSON, type Roteiro, type TipoEtiqueta } from './tipos';
-import { letraEVersaoDoRoteiro, marcaDaLetraEVersao, proximaLetraEVersao } from './letraEVersao';
+import { letraEVersaoDoRoteiro, letraEVersaoNaTela, proximaLetraEVersao } from './letraEVersao';
 
 /** A origem do roteiro da fila que saiu do Enviar: é o "escrito no PROMeiro" que a ficha da fila mostra. */
 export const ORIGEM_DO_ENVIO = 'escrito no PROMeiro';
@@ -242,8 +242,8 @@ export function roteiroDoEnvio(escrito: Pick<Roteiro, 'meta' | 'doc'>, conferida
     envio é a A V1. */
 export const letraEVersaoDoEnvio = (ultimo: Pick<Meta, 'letra' | 'versao' | 'v2De'> | null, liberada: boolean) => (ultimo ? proximaLetraEVersao(letraEVersaoDoRoteiro(ultimo), liberada) : { letra: 'A', versao: 1 });
 
-/** "A V1", "V2", "B": a marca do envio para o histórico (a A V1, por extenso). */
-export const marcaDoEnvio = (meta: Pick<Meta, 'letra' | 'versao' | 'v2De'>) => marcaDaLetraEVersao(letraEVersaoDoRoteiro(meta)) || 'V1';
+/** "V2", "B": a marca do envio para o histórico; a A V1 não aparece ('a primeira'). */
+export const marcaDoEnvio = (meta: Pick<Meta, 'letra' | 'versao' | 'v2De'>) => letraEVersaoNaTela(letraEVersaoDoRoteiro(meta));
 
 /* ---------- o andamento da arte ---------- */
 

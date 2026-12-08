@@ -8,6 +8,7 @@ import type { Etapa } from './producao.ts';
 import { diaEHoraDoPrazo, horaCurta } from './prazo.ts';
 import { nivelDaPrioridade } from './prioridade.ts';
 import { fraseDoAjuste } from './caminhosDoCard.ts';
+import { marcaNaTela, PRIMEIRA } from './letraEVersao.ts';
 import { acaoDoMotivo, juntarNoTempo } from './versoesDoTexto.ts';
 
 /** O evento como a linha do tempo lê (o que a rota devolve a qualquer pessoa: sem os ids do Trello). */
@@ -366,8 +367,8 @@ function acaoDoEvento(e: EventoDaLinha, itens: string): QuemEAcao | null {
     case 'versao-do-roteiro':
       /* #508: a letra e a versão do roteiro que mudaram (o antes e o depois, "V1" no começo): a versão nova que ficou com
          o card ou a resposta "já foi liberada para exibição?" corrigida */
-      if (e.campo === 'corrigida') return por(`corrigiu a versão do roteiro: ${e.antes ?? 'V1'} → ${e.depois ?? 'V1'}`);
-      return por(`passou o roteiro para a ${e.depois ?? 'V1'}`);
+      if (e.campo === 'corrigida') return por(`corrigiu a versão do roteiro: ${marcaNaTela(e.antes)} → ${marcaNaTela(e.depois)}`);
+      return por(`passou o roteiro para ${marcaNaTela(e.depois) === PRIMEIRA ? PRIMEIRA : `a ${marcaNaTela(e.depois)}`}`);
     case 'versao-montada':
       // a versão da claquete montada na Pauta (#407), uma por letra; o desfazer conta o que voltou
       if (e.desfez) return por(e.depois ? `devolveu a versão ${e.campo ?? ''} como montada` : `desfez a versão ${e.campo ?? ''} montada`);

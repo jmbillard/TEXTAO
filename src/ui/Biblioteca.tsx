@@ -698,7 +698,7 @@ function CorrigirLiberacao({ liberada, mudar }: { liberada: boolean; mudar: (lib
         <button type="button" role="radio" aria-checked={!liberada} title="Um ajuste antes de liberar: a versão seguinte, na mesma letra" onClick={() => liberada && mudar(false)}>
           Não
         </button>
-        <button type="button" role="radio" aria-checked={liberada} title="Um ajuste depois de liberada: a letra seguinte, de volta à V1" onClick={() => !liberada && mudar(true)}>
+        <button type="button" role="radio" aria-checked={liberada} title="Um ajuste depois de liberada: a letra seguinte, de volta ao início" onClick={() => !liberada && mudar(true)}>
           Sim
         </button>
       </div>

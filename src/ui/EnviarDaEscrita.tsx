@@ -6,7 +6,7 @@ import { diferencasDeTexto, type PedacoDaFolha } from '../modelo/diferencas';
 import { versoesDoRoteiro } from '../modelo/versoesDoRoteiro';
 import { editorDaPauta, programasConhecidos } from '../modelo/vocabularios';
 import { texto } from '../modelo/texto';
-import { letraEVersaoDoRoteiro, marcaDaLetraEVersao, proximaLetraEVersao } from '../modelo/letraEVersao';
+import { letraEVersaoDoRoteiro, letraEVersaoNaTela, proximaLetraEVersao } from '../modelo/letraEVersao';
 import type { Roteiro } from '../modelo/tipos';
 import { CardAberto, FecharOCardAberto, useFecharCardAberto } from './CardAberto';
 import { FolhaComDiferencas, PerguntaDaLiberacao } from './Comparar';
@@ -26,7 +26,6 @@ import './enviar.css';
    dos envios: cada um abre o texto como foi, com o que mudou desde o anterior (a folha da comparação). */
 
 const hojeIso = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
-const letraEVersaoEscrita = (l: { letra: string; versao: number }) => `${l.letra} V${l.versao}`;
 
 interface Props {
   /** o botão Enviar: o painel cresce dele e volta para ele */
@@ -122,7 +121,7 @@ function ConteudoDoEnviar({ escrito, ultimo, comentariosAbertos, sugestoesAberta
     <div className="enviar" onKeyDown={(e) => e.key === 'Enter' && (e.ctrlKey || e.metaKey) && (e.preventDefault(), pedirEnvio())}>
       <header className="enviar-cabeca">
         <div>
-          <p className="enviar-sobre">{ultimo ? `Reenviar · o último foi ${letraEVersaoEscrita(de!)}` : 'Enviar · o primeiro envio'}</p>
+          <p className="enviar-sobre">{ultimo ? `Reenviar · o último foi ${letraEVersaoNaTela(de!)}` : 'Enviar · o primeiro envio'}</p>
           <h2 id="enviar-titulo">{escrito.meta.titulo.trim() || 'Sem título'}</h2>
         </div>
         <FecharOCardAberto />
@@ -247,7 +246,7 @@ function ConteudoDoEnviar({ escrito, ultimo, comentariosAbertos, sugestoesAberta
           <PerguntaDaLiberacao anterior={{ letra: de.letra, versao: de.versao }} ocupado={enviando} responder={(liberada) => void mandar(liberada)} cancelar={() => setPerguntando(false)} />
         ) : (
           <>
-            <span className="enviar-marca">{de ? `a nova fica ${letraEVersaoEscrita(proximaLetraEVersao(de, false))} ou ${proximaLetraEVersao(de, true).letra}` : 'entra como a A V1'}</span>
+            <span className="enviar-marca">{de ? `a nova fica ${letraEVersaoNaTela(proximaLetraEVersao(de, false))} ou ${proximaLetraEVersao(de, true).letra}` : 'entra como a primeira'}</span>
             <button type="button" className="botao primario" disabled={trava || enviando} onClick={pedirEnvio} title={`Enviar (${atalho('Mod-Enter')})`}>
               {enviando ? 'Enviando…' : ultimo ? 'Enviar a versão nova' : 'Enviar para a fila'}
             </button>
@@ -321,7 +320,7 @@ export function EnviosDaEscrita({ id, vez, aoLer }: { id: string; vez: number; a
           <Vagas itens={lidos.envios} chave={(e) => String(e.n)} como="li">
             {(e) => (
               <button type="button" className="envio-linha" onClick={(ev) => setAberto({ envio: e, origem: ev.currentTarget })}>
-                <span className="envio-marca">{marcaDaLetraEVersao(letraEVersaoDoRoteiro({ letra: e.letra, versao: e.versao })) || 'V1'}</span>
+                <span className="envio-marca">{letraEVersaoNaTela(letraEVersaoDoRoteiro({ letra: e.letra, versao: e.versao }))}</span>
                 <span className="txt">
                   <b>{e.motivo || (anterior(e) ? 'versão nova' : 'primeiro envio')}</b>
                   <span>
@@ -352,7 +351,7 @@ function EnvioAberto({ id, envio, anterior, origem, fechar }: { id: string; envi
       vivo = false;
     };
   }, [id, envio, anterior]);
-  const marca = (e: EnvioDoEscrito) => marcaDaLetraEVersao(letraEVersaoDoRoteiro(e)) || 'V1';
+  const marca = (e: EnvioDoEscrito) => letraEVersaoNaTela(letraEVersaoDoRoteiro(e));
   const mudou = pedacos?.filter((p) => p.marcado).length ?? 0;
   return (
     <CardAberto origem={origem} titulo="envio-aberto-titulo" fechar={fechar}>

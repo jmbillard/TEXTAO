@@ -55,7 +55,7 @@ export function NomeDaClaquete({ nome, versoes, marca = '', comSelo = true }: { 
 export function SeloDaVersao({ marca, noTitulo = false }: { marca: string; /** a medida do título do card (#459: a pastilha depois do "(PAH)") */ noTitulo?: boolean }) {
   if (!marca) return null;
   const selo = (
-    <span className={noTitulo ? 'selo-da-versao cu-versao pa-versao' : 'selo-da-versao no-nome'} title={`A versão do roteiro: ${marca} (a V1 não aparece)`}>
+    <span className={noTitulo ? 'selo-da-versao cu-versao pa-versao' : 'selo-da-versao no-nome'} title={`A versão do roteiro: ${marca} (a A e a V1 não aparecem)`}>
       {marca}
     </span>
   );

@@ -34,6 +34,18 @@ export function proximaLetraEVersao(anterior: LetraEVersao, liberada: boolean): 
     "B V2" nas outras. */
 export const marcaDaLetraEVersao = ({ letra, versao }: LetraEVersao): string => [letra !== 'A' ? letra : '', versao > 1 ? `V${versao}` : ''].filter(Boolean).join(' ');
 
+export const PRIMEIRA = 'a primeira';
+
+/** A marca guardada ("V1", "A V1", "B V1") como vai para a tela: a A e a V1 nunca aparecem (regra de 08/12/2026), então
+    "A V1" e "V1" viram "a primeira" e "B V1" fica "B". Para as frases do histórico, que guardam a marca por extenso. */
+export function marcaNaTela(marca: string | null | undefined): string {
+  const limpa = (marca ?? '').trim().replace(/^A(?=\s|$)/, '').replace(/\s*V1$/, '').trim();
+  return limpa || PRIMEIRA;
+}
+
+/** A letra e a versão como vão para a tela: "V2", "B", "B V2"; a A V1 vira 'a primeira'. */
+export const letraEVersaoNaTela = (lv: LetraEVersao): string => marcaNaTela(marcaDaLetraEVersao(lv));
+
 /** A letra e a versão escritas no fim do nome, com espaço, "_" ou "-" antes: "V2", "B V2" (a letra maiúscula). */
 const VERSAO_NO_FIM = /[\s_-]+(?:([B-Z])[\s_-]+)?[Vv]([1-9]\d{0,2})$/;
 /** Só a letra no fim ("… B"), maiúscula, da B em diante: a A não aparece. */

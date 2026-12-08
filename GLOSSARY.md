@@ -316,9 +316,8 @@ resposta e a letra e a versão da anterior ficam guardadas no roteiro, e o card 
 resposta (a letra e a versão são refeitas). O roteiro respondido "é v2" (o que atualiza o card que já estava na
 produção da arte) é a V2: ao mandar, a Produção do card passa para ele, como no "herdar" da Fila (#515). A pergunta ("já está na produção: é uma v2?") olha primeiro as **Produções** do PROMeiro
 (#355: a claquete pela chave e pela grafia comparável, nos últimos 3 meses, a mais nova primeiro), e o Teable só de
-reserva. Os roteiros de antes, com a versão e sem letra, valem como A. O card aberto da agenda sempre
-diz a letra (A sem letra) e a versão (V1 sem versão nova); o título e a claquete (no card, na agenda, nas Produções, na
-Pauta, na Fila, na revisão e no editor) só mostram o que não é o início, no **selo da versão**, depois do nome e do
+reserva. Os roteiros de antes, com a versão e sem letra, valem como A. O título e a claquete (no card, na agenda, nas Produções, na
+Pauta, na Fila, na revisão e no editor) só mostram o que não é o início, e o card aberto também, no **selo da versão**, depois do nome e do
 código das versões: "B", "V2", "B V2"; nunca "A V1". Regra revista em 07/12/2026 (#508; a de antes, "não de novo se o
 nome já diz", saiu): o selo sempre aparece, e a letra e a versão escritas no fim do nome ("VEM AI 2027 V2", "… B",
 "… B V2") saem do texto do nome na tela e ficam só no selo ("VEM AI 2027" + V2). É só a exibição: o nome guardado não
@@ -329,6 +328,7 @@ só na linha do tempo da revisão, e o card mostra a versão do roteiro, a mesma
 nada na V1). Tudo que muda a versão do roteiro (a versão nova, a letra nova, a correção da resposta "já foi liberada?")
 aparece na linha do tempo do card, com quem e quando ("Lia passou o roteiro para a V2", "Lia corrigiu a versão do
 roteiro: V2 → B"). Não são as **versões da chamada** (o código "(AH)" no fim do nome).
+**Regra (08/12/2026): a letra A e a V1 nunca aparecem na tela**, em lugar nenhum (selo, card, histórico dos envios, linha do tempo, dicas, avisos): só a partir da segunda, "B", "V2", "B V2". O início se diz "a primeira" ("Lia corrigiu a versão do roteiro: a primeira → B"). Vale só para a letra da chamada e a versão do roteiro: o "(A)" do código das **versões da chamada** é "amanhã" e continua aparecendo.
 _Evitar_: revisão, histórico de versões (o que o editor guarda a cada mudança); "v3" da cópia do texto no card
 
 **Selo da versão** (#508):
@@ -774,7 +774,7 @@ _Evitar_: acervo (o acervo é o das artes entregues), tabela dos filmes (a do PR
 O cartão no Trello de uma claquete (ou de um filme), com o checklist das artes.
 
 **Praça**:
-Para quem é a claquete (G5, SP, RJ, INTER) e, por isso, para onde vai o card: cada praça tem a sua entrada, a sua
+Para quem é a claquete (G5, SP, RJ, IN) e, por isso, para onde vai o card: cada praça tem a sua entrada, a sua
 saída e a sua opção no campo Praça. O **G5** é a rede: o que entra nele é comum a todas as praças; a **RJ** é só do
 Rio e a **SP** só de São Paulo (a edição do G5 continua em EDIT RJ). A praça é dado, não código: cada uma diz como aparece no nome da claquete (termina
 em " SP"; começa com "RIO " e um separador) e como pode vir escrita (o **também lida como**: "REDE" é a G5). A ordem

@@ -358,8 +358,8 @@ function Folha({ inicial, voltar, rotuloDoVoltar, avisar, pessoa, topo, enviar, 
     const { claquete, programa, tipoPrograma, dataExibicao, editor: ed, letra, versao, status } = feito.escrito.meta;
     nucleo.receberMeta({ claquete, programa, tipoPrograma, dataExibicao, editor: ed, letra, versao, status });
     setVezDosEnvios((n) => n + 1);
-    const marca = marcaDaLetraEVersao(feito.envio) || 'V1';
-    avisar(feito.substituiu ? `${feito.envio.claquete} · ${marca} está na fila, no lugar do envio anterior${feito.cardHerdado ? ', com o card dele' : ''}.` : `${feito.envio.claquete} está na fila da arte.`);
+    const marca = marcaDaLetraEVersao(feito.envio);
+    avisar(feito.substituiu ? `${feito.envio.claquete}${marca ? ` · ${marca}` : ''} está na fila, no lugar do envio anterior${feito.cardHerdado ? ', com o card dele' : ''}.` : `${feito.envio.claquete} está na fila da arte.`);
   };
 
   // o título cresce com o texto, sem barra de rolagem

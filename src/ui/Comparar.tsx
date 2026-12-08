@@ -4,7 +4,7 @@ import { casoDaLeitura, LinkQuebrado, type CasoQuebrado } from './LinkQuebrado';
 import { diferencasDeArtes, diferencasDeTexto, mesmaPessoa, semelhanca, textoDeCadaLado, type ArteComparada, type PedacoDaFolha } from '../modelo/diferencas';
 import { exportar, pendencias } from '../modelo/exportar';
 import type { Meta, ProducaoCompleta, Roteiro } from '../modelo/tipos';
-import { letraEVersaoDoRoteiro, proximaLetraEVersao } from '../modelo/letraEVersao';
+import { letraEVersaoDoRoteiro, letraEVersaoNaTela, proximaLetraEVersao } from '../modelo/letraEVersao';
 import { Icone } from './icones';
 import { Riscado } from './Riscado';
 import { dataCurtaComDia, plural } from './util';
@@ -46,12 +46,9 @@ const ladoDoRoteiro = (r: Roteiro): LadoDeLa => {
 export const avisoDaSubstituicao = ({ herdadas, cardHerdado }: { herdadas: number; cardHerdado: boolean }) =>
   `Versão anterior substituída.${herdadas ? ` ${plural(herdadas, 'tipo de arte foi mantido', 'tipos de arte foram mantidos')}.` : ''}${cardHerdado ? ' O card no Trello continua o da versão anterior.' : ''}`;
 
-/** "B V1", "A V2": a letra e a versão inteiras, na dica da pergunta da liberação. */
-const letraEVersaoEscrita = (l: { letra: string; versao: number }) => `${l.letra} V${l.versao}`;
-
 /**
  * A pergunta de "Substituir a anterior" (#166), no aviso da ficha (no celular) e na comparação: "Essa chamada já foi
- * liberada para exibição?". Sim, a chamada vira a letra seguinte, de volta à V1; não, ganha a versão seguinte na mesma
+ * liberada para exibição?". Sim, a chamada vira a letra seguinte, de volta ao início; não, ganha a versão seguinte na mesma
  * letra. A dica de cada botão diz em que letra e versão a nova fica. A resposta se corrige depois, no detalhe do card.
  * @param anterior a meta da versão anterior (dá a letra e a versão de onde a nova parte)
  */
@@ -60,10 +57,10 @@ export function PerguntaDaLiberacao({ anterior, responder, cancelar, ocupado = f
   return (
     <span className="pergunta-liberacao" role="group" aria-label="Essa chamada já foi liberada para exibição?">
       <span className="pergunta-liberacao-texto">Essa chamada já foi liberada para exibição?</span>
-      <button type="button" className="botao" disabled={ocupado} title={`A nova fica ${letraEVersaoEscrita(proximaLetraEVersao(de, false))}: um ajuste antes de liberar`} onClick={() => responder(false)}>
+      <button type="button" className="botao" disabled={ocupado} title={`A nova fica ${letraEVersaoNaTela(proximaLetraEVersao(de, false))}: um ajuste antes de liberar`} onClick={() => responder(false)}>
         Não
       </button>
-      <button type="button" className="botao" disabled={ocupado} title={`A nova vira a letra ${proximaLetraEVersao(de, true).letra}, de volta à V1: um ajuste depois de liberada`} onClick={() => responder(true)}>
+      <button type="button" className="botao" disabled={ocupado} title={`A nova vira a letra ${proximaLetraEVersao(de, true).letra}, de volta ao início: um ajuste depois de liberada`} onClick={() => responder(true)}>
         Sim
       </button>
       <button type="button" className="botao-texto" disabled={ocupado} onClick={cancelar}>
