@@ -51,7 +51,7 @@ export const PRACAS_DE_FABRICA: readonly Praca[] = Object.freeze([
   { sigla: 'VTS', nome: 'VTs', padrao: false, regra: { onde: 'comeco', palavras: ['VT', 'RIO VT'] }, tambem: [], ...sem, semOpcao: true },
   { sigla: 'RJ', nome: 'Rio', padrao: false, regra: { onde: 'comeco', palavras: ['RIO'] }, tambem: [], ...sem },
   { sigla: 'SP', nome: 'São Paulo', padrao: false, regra: { onde: 'fim', palavras: ['SP'] }, tambem: [], ...sem },
-  { sigla: 'INTER', nome: 'Internacional', padrao: false, regra: { onde: 'fim', palavras: ['INTER', 'INTERNACIONAL'] }, tambem: ['INTERNACIONAL'], ...sem },
+  { sigla: 'IN', nome: 'Internacional', padrao: false, regra: { onde: 'fim', palavras: ['IN', 'INTER', 'INTERNACIONAL'] }, tambem: ['INTER', 'INTERNACIONAL'], ...sem },
 ] satisfies Praca[]);
 
 /** As praças que dizem a praça da claquete e têm opção no campo Praça do Trello: todas, menos as sem opção (#282). */
@@ -207,6 +207,9 @@ const pares = (v: string | undefined) =>
       .filter(([k, val]) => k && val),
   ) as Record<string, string>;
 
+/** A sigla que a praça de fábrica tinha antes (a Internacional era INTER): as variáveis já salvas com ela seguem valendo. */
+const SIGLA_ANTIGA: Record<string, string> = { IN: 'INTER' };
+
 /** As praças de fábrica com a entrada, a saída e a opção das variáveis de hoje: TRELLO_LISTA_<SIGLA>,
     TRELLO_SAIDA_<SIGLA> e TRELLO_PRACAS ("G5=opção,SP=opção"). */
 export function pracasDeFabrica(env: Ambiente = {}): Praca[] {
@@ -216,9 +219,9 @@ export function pracasDeFabrica(env: Ambiente = {}): Praca[] {
     regra: p.regra && { ...p.regra, palavras: [...p.regra.palavras] },
     tambem: [...p.tambem],
     // a praça sem opção no Trello (#282) não tem variável nem opção: as listas dela se escolhem na Configuração
-    entrada: p.semOpcao ? '' : String(env[`TRELLO_LISTA_${p.sigla}`] ?? '').trim(),
-    saida: p.semOpcao ? '' : String(env[`TRELLO_SAIDA_${p.sigla}`] ?? '').trim(),
-    opcao: p.semOpcao ? '' : (opcoes[p.sigla] ?? ''),
+    entrada: p.semOpcao ? '' : String(env[`TRELLO_LISTA_${p.sigla}`] ?? env[`TRELLO_LISTA_${SIGLA_ANTIGA[p.sigla]}`] ?? '').trim(),
+    saida: p.semOpcao ? '' : String(env[`TRELLO_SAIDA_${p.sigla}`] ?? env[`TRELLO_SAIDA_${SIGLA_ANTIGA[p.sigla]}`] ?? '').trim(),
+    opcao: p.semOpcao ? '' : (opcoes[p.sigla] ?? opcoes[SIGLA_ANTIGA[p.sigla]] ?? ''),
   }));
 }
 

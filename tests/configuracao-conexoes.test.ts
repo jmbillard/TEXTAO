@@ -26,7 +26,7 @@ const QUADROS: Record<string, { nome: string; listas: { id: string; name: string
       { id: 'lReserva', name: 'CAIXA GERAL', closed: false },
     ],
     campos: [
-      { id: 'cPraca', name: 'Praça', type: 'list', options: ['G5', 'SP', 'RJ', 'INTER'].map((t) => ({ id: `o${t}`, value: { text: t } })) },
+      { id: 'cPraca', name: 'Praça', type: 'list', options: ['G5', 'SP', 'RJ', 'IN'].map((t) => ({ id: `o${t}`, value: { text: t } })) },
       { id: 'cIA', name: 'Uso de IA', type: 'list', options: [] },
     ],
     etiquetas: [{ id: 'eFilme', name: 'FILME' }],
@@ -55,7 +55,7 @@ const PORTAINER = {
   TRELLO_LISTA_G5: 'lRJ',
   TRELLO_LISTA: 'lReserva',
   TRELLO_CAMPO_PRACA: 'cPraca',
-  TRELLO_PRACAS: 'G5=oG5,SP=oSP,RJ=oRJ,INTER=oINTER',
+  TRELLO_PRACAS: 'G5=oG5,SP=oSP,RJ=oRJ,IN=oIN',
   TRELLO_LISTA_FILMES: 'lFilmes',
   TRELLO_FILMES_ETIQUETAS: 'eFilme',
   TRELLO_CAMPOS_FILME: 'cIA',
@@ -229,10 +229,10 @@ describe('trocar o quadro do Trello', () => {
     expect(s.pracas.salvo.campoPraca).toBe('nPraca');
     expect(praca('SP')).toMatchObject({ entrada: 'nSP', opcao: 'nSP' });
     expect(praca('RJ')).toMatchObject({ entrada: 'nRJ', opcao: 'nRJ' });
-    // a G5 usava à mão a lista do RJ: no quadro novo, o nome não acha; vira exceção (e a INTER não tem opção)
+    // a G5 usava à mão a lista do RJ: no quadro novo, o nome não acha; vira exceção (e a IN não tem opção)
     expect(praca('G5')).toMatchObject({ entrada: '', opcao: 'nG5' });
     expect(s.pracas.estado.excecoes).toContainEqual(expect.objectContaining({ chave: 'G5.entrada', problema: 'nenhum' }));
-    expect(s.pracas.estado.excecoes).toContainEqual(expect.objectContaining({ chave: 'INTER.opcao', problema: 'nenhum' }));
+    expect(s.pracas.estado.excecoes).toContainEqual(expect.objectContaining({ chave: 'IN.opcao', problema: 'nenhum' }));
     // os filmes e o card também: a lista, a etiqueta e o campo copiado do filme (pelo nome que tinha)
     expect(s.filmes.salvo).toMatchObject({ lista: 'nFilmes', etiquetas: ['nFilme'] });
     expect(s.card.salvo.doFilme).toEqual(['nIA']);

@@ -141,7 +141,7 @@ async function oPedidoAvulso(navegador, url, db, chamadasAoTrello, cardsCriados,
     await painel.locator('.cu-pracas [role="radio"][aria-checked="true"]', { hasText: 'SP' }).waitFor();
     // #282: os Filmes e os VTs depois das praças, pelo nome; e nada do seletor cortado (a primeira opção inteira, dentro
     // do raio, dentro do card)
-    assert.deepEqual(await textos(painel.locator('.cu-pracas [role="radio"]')), ['G5', 'RJ', 'SP', 'INTER', 'Filmes', 'VTs']);
+    assert.deepEqual(await textos(painel.locator('.cu-pracas [role="radio"]')), ['G5', 'RJ', 'SP', 'IN', 'Filmes', 'VTs']);
     await p.locator('.card-aberto').evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).map((a) => a.finished)));
     const corte = await painel.locator('.cu-pracas').evaluate((seg) => {
       const s = seg.getBoundingClientRect();

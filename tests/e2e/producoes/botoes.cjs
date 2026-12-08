@@ -331,8 +331,8 @@ async function recolherEAbrir(navegador, url, chamadasAoTrello, db) {
   await p.reload();
   await p.locator('.prod-bloco').first().waitFor();
   chamadasAoTrello.splice(0);
-  // #284: o RJ e o INTER, sem Produção, ficam na pilha; a 1600 px cabem duas abertas (os Filmes por último)
-  assert.deepEqual(await recolhidos(p), ['RJ', 'INTER'], 'sem escolha, as que cabem abertas');
+  // #284: o RJ e o IN, sem Produção, ficam na pilha; a 1600 px cabem duas abertas (os Filmes por último)
+  assert.deepEqual(await recolhidos(p), ['RJ', 'IN'], 'sem escolha, as que cabem abertas');
   const g5 = await contas(p, 'G5');
   // (o recolher guarda os recolhidos e a ordem, cada um no seu pedido)
   const guardou = () => p.waitForRequest((r) => new URL(r.url()).pathname === '/api/eu/preferencias' && r.method() === 'PUT' && /producoes\.recolhidos/.test(r.postData() ?? ''));
@@ -340,8 +340,8 @@ async function recolherEAbrir(navegador, url, chamadasAoTrello, db) {
   // recolher o G5: vai para a pilha, com a sigla e as contagens; o SP fica com a largura
   let gravou = guardou();
   await p.getByRole('button', { name: 'Recolher o bloco G5' }).click();
-  assert.deepEqual(JSON.parse((await gravou).postData()), { 'producoes.recolhidos': ['G5', 'FILMES', 'VTS', 'RJ', 'INTER'] });
-  assert.deepEqual(await recolhidos(p), ['G5', 'RJ', 'INTER']);
+  assert.deepEqual(JSON.parse((await gravou).postData()), { 'producoes.recolhidos': ['G5', 'FILMES', 'VTS', 'RJ', 'IN'] });
+  assert.deepEqual(await recolhidos(p), ['G5', 'RJ', 'IN']);
   assert.deepEqual(await contasRecolhido(p, 'G5'), g5, 'o recolhido mostra a contagem de cada coluna');
   assert.deepEqual(await contasRecolhido(p, 'RJ'), [0, 0, 0]);
   assert.equal((await p.locator('.prod-bloco[data-praca="G5"] .prod-sigla').textContent()).trim(), 'G5');
@@ -359,21 +359,21 @@ async function recolherEAbrir(navegador, url, chamadasAoTrello, db) {
   // recolhido, abre porque há lugar (o servidor guardou: o recolher diz quem fica de fora quando falta lugar)
   await p.reload();
   await p.locator('.prod-bloco').first().waitFor();
-  assert.deepEqual(await recolhidos(p), ['RJ', 'INTER'], 'depois de recarregar, abre com o que cabe');
+  assert.deepEqual(await recolhidos(p), ['RJ', 'IN'], 'depois de recarregar, abre com o que cabe');
   assert.deepEqual(await p.locator('.prod-blocos > .prod-bloco').evaluateAll((bs) => bs.map((b) => b.dataset.praca)), ['SP', 'G5'], 'na ordem guardada');
   // a outra pessoa vê as de sempre
   const outra = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 } }, '#/designer/producoes', { email: RUI });
   await outra.p.locator('.prod-bloco').first().waitFor();
-  assert.deepEqual(await recolhidos(outra.p), ['RJ', 'INTER'], 'a outra pessoa vê as de sempre');
+  assert.deepEqual(await recolhidos(outra.p), ['RJ', 'IN'], 'a outra pessoa vê as de sempre');
   await outra.ctx.close();
   // no celular (outro aparelho), o recolhido é uma linha só, com a sigla e as contagens, na pilha em cima
   const cel = await abrir(navegador, url, { ...devices['iPhone 13'], colorScheme: 'dark' });
   await cel.p.locator('.prod-bloco').first().waitFor();
-  assert.deepEqual(await recolhidos(cel.p), ['RJ', 'INTER'], 'no celular, as com Produção abertas');
-  const linha = await cel.p.locator('.prod-bloco[data-praca="INTER"]').evaluate((b) => b.getBoundingClientRect().height);
+  assert.deepEqual(await recolhidos(cel.p), ['RJ', 'IN'], 'no celular, as com Produção abertas');
+  const linha = await cel.p.locator('.prod-bloco[data-praca="IN"]').evaluate((b) => b.getBoundingClientRect().height);
   assert.ok(linha < 80, `no celular, o recolhido é uma linha (${linha}px)`);
   await quieta(cel.p);
-  const toque = await cel.p.locator('.prod-bloco[data-praca="INTER"] .prod-mostrar').evaluate((b) => b.getBoundingClientRect().height);
+  const toque = await cel.p.locator('.prod-bloco[data-praca="IN"] .prod-mostrar').evaluate((b) => b.getBoundingClientRect().height);
   assert.ok(toque >= DEDO, `no celular, o botão de mostrar tem 44px (${toque})`);
   await semRolagemDeLado(cel.p, 'celular com os recolhidos');
   await capturar(cel.p, '14-producoes-celular-recolhidos');
@@ -395,9 +395,9 @@ async function recolherEAbrir(navegador, url, chamadasAoTrello, db) {
     await gravarMovimento(p);
     await p.locator('.prod-bloco[data-praca="RJ"]').click();
     const pedido = JSON.parse((await gravou).postData())['producoes.recolhidos'];
-    assert.ok(!pedido.includes('SP') && !pedido.includes('RJ'), `guardou só a INTER recolhida (${pedido}; ${await recolhidos(p)})`);
+    assert.ok(!pedido.includes('SP') && !pedido.includes('RJ'), `guardou só a IN recolhida (${pedido}; ${await recolhidos(p)})`);
     await quieta(p);
-    assert.deepEqual(await recolhidos(p), ['INTER'], '#412: abrir a quarta não fecha nenhuma');
+    assert.deepEqual(await recolhidos(p), ['IN'], '#412: abrir a quarta não fecha nenhuma');
     const abrindo = await movimento(p);
     assert.ok(abrindo.includes('deslize bloco RJ'), `a que abre desliza para o lugar (${abrindo})`);
     assert.equal(await p.locator('.prod-blocos > .prod-bloco').count(), 4, '#412: as quatro abertas, lado a lado');

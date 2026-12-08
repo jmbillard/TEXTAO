@@ -16,7 +16,7 @@ const FILMES = PRACAS_DE_FABRICA.find((p) => p.sigla === 'FILMES')!;
 
 describe('os Filmes e os VTs como praças sem opção no Trello (#282)', () => {
   it('de fábrica: os Filmes ("tem a etiqueta" FILMES) e os VTs ("começa com" VT ou RIO VT, antes do RJ), sem opção nem lista', () => {
-    expect(PRACAS_DE_FABRICA.map((p) => [p.sigla, p.semOpcao ?? false])).toEqual([['G5', false], ['FILMES', true], ['VTS', true], ['RJ', false], ['SP', false], ['INTER', false]]);
+    expect(PRACAS_DE_FABRICA.map((p) => [p.sigla, p.semOpcao ?? false])).toEqual([['G5', false], ['FILMES', true], ['VTS', true], ['RJ', false], ['SP', false], ['IN', false]]);
     expect(FILMES.regra).toEqual({ onde: 'etiqueta', palavras: ['FILMES', 'FILME'] });
     expect(VTS.regra).toEqual({ onde: 'comeco', palavras: ['VT', 'RIO VT'] });
     expect([FILMES, VTS].map((p) => [p.entrada, p.saida, p.opcao, p.padrao])).toEqual([['', '', '', false], ['', '', '', false]]);
@@ -29,7 +29,7 @@ describe('os Filmes e os VTs como praças sem opção no Trello (#282)', () => {
     expect(reconhecerPraca('VT Festa', PRACAS_DE_FABRICA)).toBe('G5');
     expect(reconhecerPraca('RIO VT Festa', PRACAS_DE_FABRICA)).toBe('RJ');
     expect(reconhecerPraca('VT Festa SP', PRACAS_DE_FABRICA)).toBe('SP');
-    expect(siglasDasPracas(PRACAS_DE_FABRICA)).toEqual(['G5', 'RJ', 'SP', 'INTER']);
+    expect(siglasDasPracas(PRACAS_DE_FABRICA)).toEqual(['G5', 'RJ', 'SP', 'IN']);
   });
 
   it('a regra no card: "começa com" a palavra inteira, também depois da praça; "tem a etiqueta", sem caixa nem acento', () => {
@@ -45,7 +45,7 @@ describe('os Filmes e os VTs como praças sem opção no Trello (#282)', () => {
 
   it('a ordem decide: com os VTs antes do RJ, "RIO VT …" é VT; com o RJ antes, fica no RJ', () => {
     expect(pracaSemOpcaoDoCard({ claquete: 'RIO VT Festa' }, PRACAS_DE_FABRICA)?.sigla).toBe('VTS');
-    const rjAntes = ['G5', 'RJ', 'FILMES', 'VTS', 'SP', 'INTER'].map((s) => PRACAS_DE_FABRICA.find((p) => p.sigla === s)!);
+    const rjAntes = ['G5', 'RJ', 'FILMES', 'VTS', 'SP', 'IN'].map((s) => PRACAS_DE_FABRICA.find((p) => p.sigla === s)!);
     expect(pracaSemOpcaoDoCard({ claquete: 'RIO VT Festa' }, rjAntes)).toBeNull();
     expect(pracaSemOpcaoDoCard({ claquete: 'VT Festa' }, rjAntes)?.sigla).toBe('VTS');
     // o "também lida como" da praça sem opção vale no fim da claquete, quando nenhuma regra bate
@@ -69,9 +69,9 @@ describe('os Filmes e os VTs como praças sem opção no Trello (#282)', () => {
 
   it('a coleção salva antes ganha os Filmes e os VTs antes da primeira praça do Trello com regra; a que já tem, fica', () => {
     const antigas: Praca[] = PRACAS_DE_FABRICA.filter((p) => !p.semOpcao).map((p) => ({ ...p }));
-    expect(comAsSemOpcaoDeFabrica(antigas).map((p) => p.sigla)).toEqual(['G5', 'FILMES', 'VTS', 'RJ', 'SP', 'INTER']);
+    expect(comAsSemOpcaoDeFabrica(antigas).map((p) => p.sigla)).toEqual(['G5', 'FILMES', 'VTS', 'RJ', 'SP', 'IN']);
     const jaTem = [...antigas, { ...VTS, sigla: 'EVENTOS' }];
-    expect(comAsSemOpcaoDeFabrica(jaTem).map((p) => p.sigla)).toEqual(['G5', 'RJ', 'SP', 'INTER', 'EVENTOS']);
+    expect(comAsSemOpcaoDeFabrica(jaTem).map((p) => p.sigla)).toEqual(['G5', 'RJ', 'SP', 'IN', 'EVENTOS']);
   });
 
   it('a salva sem opção: sem opção nem padrão; "tem a etiqueta" só nela', () => {
@@ -129,7 +129,7 @@ describe('o bloco de cada card', () => {
       ['VTS', true, 'VTs', 'VTs'],
       ['RJ', false, 'RJ', 'Rio'],
       ['SP', false, 'SP', 'São Paulo'],
-      ['INTER', false, 'INTER', 'Internacional'],
+      ['IN', false, 'IN', 'Internacional'],
     ]);
     const ids = Object.fromEntries(blocos.map((b) => [b.praca, COLUNAS_DO_BLOCO.flatMap((k) => b.colunas[k].map((c) => c.id))]));
     expect(ids).toMatchObject({ G5: ['Sessao'], SP: ['Show SP'], FILMES: ['Filme', 'Filme pego'], VTS: ['VT Upfront'] });
@@ -151,7 +151,7 @@ describe('o bloco de cada card', () => {
     expect(abertasNoComeco(siglas, [], 6, ['FILMES', 'VTS'])).toEqual(siglas);
     // no celular (até 3), as do Trello primeiro
     expect(abertasNoComeco(siglas, [], 3, ['FILMES', 'VTS'], 3)).toEqual(['G5', 'RJ', 'SP']);
-    expect(abertasNoComeco(siglas, ['RJ', 'SP', 'INTER'], 3, ['FILMES', 'VTS'])).toEqual(['G5', 'FILMES', 'VTS']);
+    expect(abertasNoComeco(siglas, ['RJ', 'SP', 'IN'], 3, ['FILMES', 'VTS'])).toEqual(['G5', 'FILMES', 'VTS']);
     // todas recolhidas: as do Trello primeiro
     expect(abertasNoComeco(siglas, siglas, 2, ['FILMES', 'VTS'])).toEqual(['G5', 'RJ']);
   });

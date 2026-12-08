@@ -44,7 +44,7 @@
 //
 // #159, o topo, as praças e o movimento: o logo, o seletor de área e o perfil ficam no mesmo lugar (no máximo 1 px) na
 // fila, nas Produções, nos Filmes e na Pauta, também no meio da troca de tela; sem o texto de explicação. No máximo 3
-// praças abertas (a G5, o RJ e o SP; o INTER fechado, com o nome na vertical): abrir a quarta fecha a aberta há mais
+// praças abertas (a G5, o RJ e o SP; o IN fechado, com o nome na vertical): abrir a quarta fecha a aberta há mais
 // tempo, com a largura deslizando. A Produzindo vazia é fina e se abre ao arrastar e ao "Produzir", deslizando. O Entregue
 // tem as divisórias por dia ("hoje", "ontem", "qua 25/11"). O contorno da coluna-alvo fica por cima do nome dela, e os
 // cantos ficam certos com a área rolando. As praças se arrumam arrastando (mouse e toque), as vizinhas deslizando, e a

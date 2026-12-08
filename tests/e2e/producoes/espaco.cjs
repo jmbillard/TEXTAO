@@ -19,7 +19,7 @@ async function produzindoComEspaco(navegador, url, db, api) {
   };
   for (const tema of ['light', 'dark']) {
     const nome = tema === 'dark' ? 'escuro' : 'claro';
-    await preferir(['G5', 'INTER']);
+    await preferir(['G5', 'IN']);
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1920, height: 1000 }, colorScheme: tema });
     await p.locator('.prod-bloco').first().waitFor();
     await quieta(p);
@@ -27,7 +27,7 @@ async function produzindoComEspaco(navegador, url, db, api) {
     await capturar(p, `30-producoes-1920-duas-pracas-${nome}`);
     await ctx.close();
     assert.deepEqual(erros, []);
-    await preferir(['INTER']);
+    await preferir(['IN']);
     const tres = await abrir(navegador, url, { viewport: { width: 1280, height: 1000 }, colorScheme: tema });
     await tres.p.locator('.prod-bloco').first().waitFor();
     await quieta(tres.p);

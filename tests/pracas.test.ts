@@ -7,6 +7,7 @@ import {
   comoAsPracasAparecem,
   normalizarPraca,
   pracaPadrao,
+  pracasDeFabrica,
   pracasDaConfiguracao,
   pracasParaONavegador,
   pracasRegistradas,
@@ -21,9 +22,9 @@ import {
 describe('reconhecer a praça na claquete, com as praças de fábrica', () => {
   const r = (claquete: string) => reconhecerPraca(claquete, PRACAS_DE_FABRICA);
 
-  it('o Rio começa por RIO e um separador; SP e INTER terminam com a sigla; o resto é a padrão (G5)', () => {
+  it('o Rio começa por RIO e um separador; SP e IN terminam com a sigla; o resto é a padrão (G5)', () => {
     expect(['Rio Fut 21/11', 'Rio(Vim De La)21/11-2', 'RIO SHOW 5/12', 'Rio_Show', 'rio-mira 21/11'].map(r)).toEqual(['RJ', 'RJ', 'RJ', 'RJ', 'RJ']);
-    expect(['Encontro 19/11 SP', 'Festa 2/12 sp', 'Chamada 3/12 INTER', 'Chamada 3/12 Internacional'].map(r)).toEqual(['SP', 'SP', 'INTER', 'INTER']);
+    expect(['Encontro 19/11 SP', 'Festa 2/12 sp', 'Chamada 3/12 IN', 'Chamada 3/12 Internacional'].map(r)).toEqual(['SP', 'SP', 'IN', 'IN']);
     expect(['Encontro 19/11', 'RIOS DO BRASIL 5/12', 'RIOGRANDENSE', 'RIO', 'FESTA_SP', 'FESTA 19/11 REDE', 'FESTA 19/11 MG'].map(r)).toEqual(['G5', 'G5', 'G5', 'G5', 'G5', 'G5', 'G5']);
   });
 });
@@ -48,7 +49,7 @@ describe('uma praça nova, a ordem e a padrão', () => {
   it('quando duas regras batem, vale a primeira na ordem', () => {
     expect(reconhecerPraca('RIO SHOW 5/12 SP', PRACAS_DE_FABRICA)).toBe('RJ');
     const de = (sigla: string) => PRACAS_DE_FABRICA.find((p) => p.sigla === sigla)!;
-    const spAntes = [de('G5'), de('SP'), de('RJ'), de('INTER')];
+    const spAntes = [de('G5'), de('SP'), de('RJ'), de('IN')];
     expect(reconhecerPraca('RIO SHOW 5/12 SP', spAntes)).toBe('SP');
   });
 
@@ -60,10 +61,25 @@ describe('uma praça nova, a ordem e a padrão', () => {
   });
 });
 
+describe('a Internacional é IN (a INTER de antes continua lida)', () => {
+  it('a sigla é de duas letras e a INTER escrita vira IN', () => {
+    expect(PRACAS_DE_FABRICA.map((p) => p.sigla).filter((s) => s.length > 2 && !['FILMES', 'VTS'].includes(s))).toEqual([]);
+    expect(normalizarPraca('INTER')).toBe('IN');
+    expect(normalizarPraca('Internacional')).toBe('IN');
+    expect(reconhecerPraca('FESTA 12/12 INTER', PRACAS_DE_FABRICA)).toBe('IN');
+    expect(reconhecerPraca('FESTA 12/12 IN', PRACAS_DE_FABRICA)).toBe('IN');
+  });
+  it('as variáveis salvas com INTER seguem valendo', () => {
+    const doIn = pracasDeFabrica({ TRELLO_LISTA_INTER: 'listaVelha', TRELLO_PRACAS: 'INTER=opVelha' }).find((p) => p.sigla === 'IN')!;
+    expect([doIn.entrada, doIn.opcao]).toEqual(['listaVelha', 'opVelha']);
+    expect(pracasDeFabrica({ TRELLO_LISTA_IN: 'listaNova', TRELLO_LISTA_INTER: 'listaVelha' }).find((p) => p.sigla === 'IN')!.entrada).toBe('listaNova');
+  });
+});
+
 describe('normalizar a praça lida (PGM:, nome do arquivo, opção do Trello)', () => {
-  it('com as de fábrica: SP e RJ ficam; INTER e INTERNACIONAL são INTER; REDE, MG, DF, PE e o resto são G5', () => {
-    expect(['SP', 'rj', 'INTER', 'Internacional', 'REDE', 'G5', 'MG', 'DF', 'PE', 'XX', ''].map((p) => normalizarPraca(p, PRACAS_DE_FABRICA))).toEqual([
-      'SP', 'RJ', 'INTER', 'INTER', 'G5', 'G5', 'G5', 'G5', 'G5', 'G5', 'G5',
+  it('com as de fábrica: SP e RJ ficam; IN e INTERNACIONAL são IN; REDE, MG, DF, PE e o resto são G5', () => {
+    expect(['SP', 'rj', 'IN', 'Internacional', 'REDE', 'G5', 'MG', 'DF', 'PE', 'XX', ''].map((p) => normalizarPraca(p, PRACAS_DE_FABRICA))).toEqual([
+      'SP', 'RJ', 'IN', 'IN', 'G5', 'G5', 'G5', 'G5', 'G5', 'G5', 'G5',
     ]);
   });
 
@@ -72,7 +88,7 @@ describe('normalizar a praça lida (PGM:, nome do arquivo, opção do Trello)', 
   });
 
   it('como as praças aparecem escritas: a sigla e o "também lida como" de cada uma', () => {
-    expect([...comoAsPracasAparecem(PRACAS_DE_FABRICA)].sort()).toEqual(['DF', 'G5', 'INTER', 'INTERNACIONAL', 'MG', 'PE', 'REDE', 'RJ', 'SP']);
+    expect([...comoAsPracasAparecem(PRACAS_DE_FABRICA)].sort()).toEqual(['DF', 'G5', 'IN', 'INTER', 'INTERNACIONAL', 'MG', 'PE', 'REDE', 'RJ', 'SP']);
   });
 });
 
@@ -97,7 +113,7 @@ describe('as praças da configuração', () => {
       ['VTS', false, '', '', ''],
       ['RJ', false, '', '', ''],
       ['SP', false, 'listaSP', 'saidaSP', 'opSP'],
-      ['INTER', false, '', '', ''],
+      ['IN', false, '', '', ''],
     ]);
   });
 
@@ -105,7 +121,7 @@ describe('as praças da configuração', () => {
     const salvas = [{ sigla: 'sp', regra: { onde: 'fim', palavras: ['sp'] }, entrada: 'l1' }, { sigla: 'G5', tambem: ['rede'] }];
     const pracas = pracasDaConfiguracao({ PRACAS: JSON.stringify(salvas), TRELLO_LISTA_SP: 'ignorada' });
     expect(pracas.map((p) => [p.sigla, p.padrao, p.entrada, p.tambem])).toEqual([['SP', true, 'l1', []], ['G5', false, '', ['REDE']]]);
-    expect(siglasDasPracas(pracasDaConfiguracao({ PRACAS: '{quebrado' }))).toEqual(['G5', 'RJ', 'SP', 'INTER']);
+    expect(siglasDasPracas(pracasDaConfiguracao({ PRACAS: '{quebrado' }))).toEqual(['G5', 'RJ', 'SP', 'IN']);
     expect(pracaPadrao(pracasDaConfiguracao({ PRACAS: '[]' })).sigla).toBe('G5');
   });
 });

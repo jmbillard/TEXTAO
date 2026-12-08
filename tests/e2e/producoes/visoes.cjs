@@ -82,7 +82,7 @@ async function asVisoes(navegador, url, db, api) {
     // 1. Kanban × Praça: os blocos de sempre (as praças, os filmes e os VTs); toda coluna vazia fina
     // (#284: as abertas lado a lado; as recolhidas na pilha, à esquerda, os Filmes e os VTs no fim)
     assert.deepEqual(await blocosDoKanban(p), ['G5', 'SP']);
-    assert.deepEqual(await p.locator('.prod-pilha > .prod-bloco').evaluateAll((bs) => bs.map((b) => b.dataset.praca)), ['RJ', 'INTER', 'FILMES', 'VTS']);
+    assert.deepEqual(await p.locator('.prod-pilha > .prod-bloco').evaluateAll((bs) => bs.map((b) => b.dataset.praca)), ['RJ', 'IN', 'FILMES', 'VTS']);
     await colunasCertas(p, 'Kanban por praça');
     // com os filmes e os VTs abertos, a área rola para o lado, sem nada cortado
     await abrirAsPracas(p, ['FILMES', 'VTS']);
@@ -210,7 +210,7 @@ async function asVisoes(navegador, url, db, api) {
     await p.locator('.prod-grupo[data-grupo="G5"]').waitFor();
     await quieta(p);
     // (#284: na ordem da pessoa: abrir os Filmes e os VTs no Kanban os levou para a frente)
-    assert.deepEqual(await p.locator('.prod-grupo').evaluateAll((gs) => gs.map((g) => g.dataset.grupo)), ['VTS', 'FILMES', 'G5', 'SP', 'RJ', 'INTER']);
+    assert.deepEqual(await p.locator('.prod-grupo').evaluateAll((gs) => gs.map((g) => g.dataset.grupo)), ['VTS', 'FILMES', 'G5', 'SP', 'RJ', 'IN']);
     assert.ok((await ordemNasLinhas(p)).every((o) => o.claqueteNoComeco && o.statusNoFim));
     await capturar(p, `76-lista-praca-${nome}`);
 

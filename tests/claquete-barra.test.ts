@@ -110,7 +110,7 @@ describe('claqueteComBarra: a data separada por espaço no fim do nome', () => {
     ['ESPORTE 15 3 SP', 'ESPORTE 15/3 SP'],
     ['DONA 27 11', 'DONA 27/11'],
     ['NOVELA 5 12-V2', 'NOVELA 5/12-V2'],
-    ['FESTA (AH) 3 12 INTER', 'FESTA (AH) 3/12 INTER'],
+    ['FESTA (AH) 3 12 IN', 'FESTA (AH) 3/12 IN'],
   ])('%s → %s', (antes, depois) => {
     expect(claqueteComBarra(antes)).toBe(depois);
   });

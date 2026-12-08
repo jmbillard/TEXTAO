@@ -34,7 +34,7 @@ describe('configuração: o salvo vale, senão o Portainer', () => {
 
   it('salvar uma variável que não está no Portainer também vale', () => {
     const config = criarConfiguracao(abrirBanco(':memory:'), PORTAINER);
-    expect(config.salvar({ TRELLO_LISTA_INTER: 'listaINTER' }).TRELLO_LISTA_INTER).toBe('listaINTER');
+    expect(config.salvar({ TRELLO_LISTA_IN: 'listaINTER' }).TRELLO_LISTA_IN).toBe('listaINTER');
   });
 
   it('salvo vazio vale como vazio; tirar o salvo (null) volta ao Portainer', () => {
@@ -61,13 +61,13 @@ describe('configuração: o histórico', () => {
   it('cada gravação entra no histórico: quem, quando e o antigo → o novo de cada variável; a mais nova primeiro', () => {
     const config = criarConfiguracao(abrirBanco(':memory:'), PORTAINER);
     config.salvar({ TRELLO_LISTA_SP: 'listaNovaSP' }, { por: 'chefe@empresa.com' });
-    config.salvar({ TRELLO_LISTA_SP: null, TRELLO_LISTA_INTER: 'listaINTER' }, { por: 'lia@empresa.com' });
+    config.salvar({ TRELLO_LISTA_SP: null, TRELLO_LISTA_IN: 'listaINTER' }, { por: 'lia@empresa.com' });
     const [segunda, primeira] = config.historico();
     expect(primeira).toMatchObject({ por: 'chefe@empresa.com', mudancas: [{ nome: 'TRELLO_LISTA_SP', antes: null, depois: 'listaNovaSP' }] });
     expect(segunda.por).toBe('lia@empresa.com');
     expect(segunda.mudancas).toEqual([
       { nome: 'TRELLO_LISTA_SP', antes: 'listaNovaSP', depois: null },
-      { nome: 'TRELLO_LISTA_INTER', antes: null, depois: 'listaINTER' },
+      { nome: 'TRELLO_LISTA_IN', antes: null, depois: 'listaINTER' },
     ]);
     expect(Date.parse(segunda.em)).toBeGreaterThanOrEqual(Date.parse(primeira.em));
     expect(config.entradaDoHistorico(primeira.id)).toEqual(primeira);
@@ -236,7 +236,7 @@ describe('as praças da configuração', () => {
   it('sem coleção salva, valem as de fábrica: o navegador as recebe no /api/eu, sem os ids do Trello', async () => {
     const { ana } = await comServidor(COM_PRACA);
     const eu = await ana('/api/eu').then((r) => r.json());
-    expect(eu.pracas.map((p: { sigla: string }) => p.sigla)).toEqual(['G5', 'FILMES', 'VTS', 'RJ', 'SP', 'INTER']);
+    expect(eu.pracas.map((p: { sigla: string }) => p.sigla)).toEqual(['G5', 'FILMES', 'VTS', 'RJ', 'SP', 'IN']);
     // #282: os Filmes e os VTs, praças sem opção no Trello
     expect(eu.pracas.filter((p: { semOpcao?: boolean }) => p.semOpcao).map((p: { sigla: string }) => p.sigla)).toEqual(['FILMES', 'VTS']);
     expect(eu.pracas.find((p: { sigla: string }) => p.sigla === 'RJ')).toMatchObject({ regra: { onde: 'comeco', palavras: ['RIO'] }, entrada: '', saida: '', opcao: '' });

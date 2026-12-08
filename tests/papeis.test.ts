@@ -135,7 +135,7 @@ describe('a praça fica na pessoa e limita só o que muda as coisas', () => {
     expect(pode(sp, 'producoes', 'SP')).toBe(true);
     expect(pode(sp, 'producoes', 'rj')).toBe(false);
     expect(recusaDaPraca(sp, 'producoes', 'RJ')).toBe('só para quem é do SP');
-    expect(recusaDaPraca({ ...sp, pracas: ['SP', 'RJ', 'INTER'] }, 'pauta', 'G5')).toBe('só para quem é de SP, RJ ou INTER');
+    expect(recusaDaPraca({ ...sp, pracas: ['SP', 'RJ', 'IN'] }, 'pauta', 'G5')).toBe('só para quem é de SP, RJ ou IN');
     // cadastrar não tem praça; ver nunca se limita
     expect(pode(sp, 'cadastrar', 'RJ')).toBe(true);
     expect(pode(sp, 'ver', 'RJ')).toBe(true);
@@ -561,7 +561,7 @@ describe('a claquete do Montar a pauta é da praça das Produções dela (#212)'
     expect(recusaDaClaquete(sp, ['SP'])).toBeNull();
     expect(recusaDaClaquete(sp, ['rj', 'sp'])).toBeNull();
     expect(recusaDaClaquete(sp, ['RJ'])).toBe('é do RJ: só para quem é do SP');
-    expect(recusaDaClaquete({ ...sp, pracas: ['SP', 'G5'] }, ['RJ', 'INTER'])).toBe('é de INTER e RJ: só para quem é de SP ou G5');
+    expect(recusaDaClaquete({ ...sp, pracas: ['SP', 'G5'] }, ['RJ', 'IN'])).toBe('é de IN e RJ: só para quem é de SP ou G5');
     expect(recusaDaClaquete(sp, [])).toBe('não tem praça: só para quem é de todas as praças');
     expect(recusaDaClaquete(sp, [''])).toBe('não tem praça: só para quem é de todas as praças');
     // todas as praças, ou sem a pauta (a rota já recusa), não é recusado aqui

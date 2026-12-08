@@ -60,7 +60,7 @@ async function filmar(navegador, url, db, api) {
     await p.mouse.up();
     await p.waitForTimeout(1300);
     // abrir a quarta praça: a mais antiga fecha, deslizando, e a sigla fica deitada no topo
-    await p.locator('.prod-bloco[data-praca="INTER"]').click();
+    await p.locator('.prod-bloco[data-praca="IN"]').click();
     await p.waitForTimeout(1300);
     await p.getByRole('button', { name: 'Recolher o bloco RJ' }).click();
     await p.waitForTimeout(1100);
@@ -118,7 +118,7 @@ async function asFotosDo282(navegador, url, db, app) {
     for (const tema of ['light', 'dark']) {
       const nome = `${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
       // as Produções, com os blocos dos Filmes e dos VTs abertos (as outras praças fechadas, menos a G5)
-      for (const email of [LIA, EDU]) await preferir({ 'producoes.recolhidos': ['RJ', 'SP', 'INTER'], 'producoes.ordem': [], 'producoes.filtros': { semDesigner: false, meus: false }, 'producoes.campanha': null, 'producoes.visao': { visualizacao: 'kanban', agrupamento: 'praca' } }, email);
+      for (const email of [LIA, EDU]) await preferir({ 'producoes.recolhidos': ['RJ', 'SP', 'IN'], 'producoes.ordem': [], 'producoes.filtros': { semDesigner: false, meus: false }, 'producoes.campanha': null, 'producoes.visao': { visualizacao: 'kanban', agrupamento: 'praca' } }, email);
       {
         try {
           db.prepare('DELETE FROM rascunhos_do_pedido').run();
@@ -271,7 +271,7 @@ async function asFotosDo283(navegador, url, db, api, chamadasAoTrello, app) {
   const ANDAMENTO_283 = { f283rot: { status: ['PRODUZINDO'], designers: ['Lia Moraes'], entregue: false, entrega: null, entrada: agoraIso, producao: 'f283-sessao' } };
 
   const preferir = (prefs, email = LIA) => fetch(`${url.replace(/\/$/, '')}/api/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': email, 'content-type': 'application/json' }, body: JSON.stringify(prefs) });
-  for (const email of [LIA, EDU]) await preferir({ 'producoes.recolhidos': ['RJ', 'SP', 'INTER', 'VTS'], 'producoes.ordem': [], 'producoes.filtros': { semDesigner: false, meus: false }, 'producoes.campanha': null, 'producoes.visao': { visualizacao: 'kanban', agrupamento: 'praca' } }, email);
+  for (const email of [LIA, EDU]) await preferir({ 'producoes.recolhidos': ['RJ', 'SP', 'IN', 'VTS'], 'producoes.ordem': [], 'producoes.filtros': { semDesigner: false, meus: false }, 'producoes.campanha': null, 'producoes.visao': { visualizacao: 'kanban', agrupamento: 'praca' } }, email);
   /** O topo do texto da primeira linha da claquete (o das maiúsculas) e o do pôster ao lado dela (px). */
   const alinhamento = (raiz, seletorDoTexto) =>
     raiz.evaluate((e, sel) => {

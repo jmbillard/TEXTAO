@@ -43,9 +43,9 @@ async function aPilhaEAsDivisorias(navegador, url, db, api) {
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 } });
     await p.locator('.prod-bloco').first().waitFor();
     await quieta(p);
-    // a pilha: as recolhidas numa coluna só, na ordem das praças, os Filmes e os VTs no fim; o RJ e o INTER (vazios) nela
+    // a pilha: as recolhidas numa coluna só, na ordem das praças, os Filmes e os VTs no fim; o RJ e o IN (vazios) nela
     assert.deepEqual(await abertas(p), ['G5', 'SP'], 'a 1600 px, as duas que cabem abertas');
-    assert.deepEqual(await pilha(p), ['RJ', 'INTER', 'FILMES', 'VTS'], 'a pilha na ordem das praças, os Filmes e os VTs no fim');
+    assert.deepEqual(await pilha(p), ['RJ', 'IN', 'FILMES', 'VTS'], 'a pilha na ordem das praças, os Filmes e os VTs no fim');
     const forma = await p.locator('.prod-blocos').evaluate((a) => {
       const pi = a.querySelector('.prod-pilha');
       const bs = [...pi.children].map((b) => b.getBoundingClientRect());
@@ -152,7 +152,7 @@ async function aPilhaEAsDivisorias(navegador, url, db, api) {
     const q = await medida;
     await quieta(p);
     assert.deepEqual(await abertas(p), ['FILMES', 'G5', 'SP'], 'a que abriu na primeira posição das abertas');
-    assert.deepEqual(await pilha(p), ['RJ', 'INTER', 'VTS'], 'e saiu da pilha');
+    assert.deepEqual(await pilha(p), ['RJ', 'IN', 'VTS'], 'e saiu da pilha');
     const filmes = deslizou(q, 'filmes', 'a praça que abre');
     assert.ok(Math.abs(filmes.de - antesDeAbrir) < 4, `a praça sai de onde estava na pilha (${filmes.de} · ${antesDeAbrir})`);
     const g5 = deslizou(q, 'g5', 'a aberta vizinha');
@@ -172,7 +172,7 @@ async function aPilhaEAsDivisorias(navegador, url, db, api) {
     await p.locator('.prod-bloco[data-praca="FILMES"] .prod-recolher').click();
     const qf = await fechando;
     await quieta(p);
-    assert.deepEqual(await pilha(p), ['RJ', 'INTER', 'FILMES', 'VTS'], 'fechada, volta ao lugar dela na pilha');
+    assert.deepEqual(await pilha(p), ['RJ', 'IN', 'FILMES', 'VTS'], 'fechada, volta ao lugar dela na pilha');
     await abrirAsPracas(p, ['SP']);
     await quieta(p);
     deslizou(qf, 'filmes', 'a praça que fecha');
@@ -282,12 +282,12 @@ async function asColunasDo412(navegador, url, db, api) {
   if (PASTA) mkdirSync(PASTA, { recursive: true });
   const foto = async (p, nome) => PASTA && (await quieta(p), await p.waitForTimeout(300), await p.screenshot({ path: join(PASTA, `${nome}.png`) }));
   const agoraIso = new Date().toISOString();
-  // o palco: Produções fictícias no RJ e no INTER (as praças sem nenhuma não abrem), e no Entregue do G5 uma claquete
+  // o palco: Produções fictícias no RJ e no IN (as praças sem nenhuma não abrem), e no Entregue do G5 uma claquete
   // longa, que antes quebrava em várias linhas
   const inserir = db.prepare('INSERT OR REPLACE INTO producoes (id, claquete, praca, etapa, designers, artes, atracao, entrada_em, entrega_em, criada_em, atualizada_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
   inserir.run('c412-rj', `RIO Manhã ${dm(3)}`, 'RJ', 'entrada', '[]', '["HOJE"]', 'Manhã no Rio', ha(1), null, agoraIso, agoraIso);
   inserir.run('c412-rj2', `RIO Tarde ${dm(2)}`, 'RJ', 'produzindo', '["Dora Lima"]', '["HOJE","AMANHÃ"]', 'Tarde no Rio', ha(2), null, agoraIso, agoraIso);
-  inserir.run('c412-inter', `INTER Jogo ${dm(4)}`, 'INTER', 'entrada', '[]', '["HOJE"]', 'Jogo Internacional', ha(1), null, agoraIso, agoraIso);
+  inserir.run('c412-inter', `IN Jogo ${dm(4)}`, 'IN', 'entrada', '[]', '["HOJE"]', 'Jogo Internacional', ha(1), null, agoraIso, agoraIso);
   inserir.run('c412-g5', `Viagem Curta ${dm(3)}`, 'G5', 'entrada', '[]', '["HOJE"]', 'Viagem Curta', ha(0), null, agoraIso, agoraIso);
   // #419: um VT (o filme vem do palco de sempre): os Filmes e os VTs abrem junto com as praças
   inserir.run('c412-vt', `VT Chamada ${dm(5)}`, 'G5', 'entrada', '[]', '["HOJE"]', null, ha(1), null, agoraIso, agoraIso);
@@ -323,7 +323,7 @@ async function asColunasDo412(navegador, url, db, api) {
       // todas as praças com Produção abertas, lado a lado, com a área rolando para o lado; #419: os Filmes e os VTs
       // junto com elas, na ordem da Configuração (sem esperar sobrar lugar), e nenhum na pilha
       const lado = await abertas(p);
-      assert.deepEqual(lado, ['G5', 'FILMES', 'VTS', 'RJ', 'SP', 'INTER'], `${tema}: todas as praças com Produção abertas, os Filmes e os VTs com elas (${lado})`);
+      assert.deepEqual(lado, ['G5', 'FILMES', 'VTS', 'RJ', 'SP', 'IN'], `${tema}: todas as praças com Produção abertas, os Filmes e os VTs com elas (${lado})`);
       assert.equal(await p.locator('.prod-pilha > .prod-bloco').count(), 0, `${tema}: nada na pilha`);
       // e continuam recolhíveis como qualquer bloco: o recolher manda para a pilha, e o clique nela abre de novo
       if (tema === 'dark') {
@@ -894,7 +894,7 @@ async function osTamanhosPorPracaDo457(navegador, url, db, api) {
   const INICIO = { entrada: 'medio', produzindo: 'completo', entregue: 'compacto' };
   // o global de antes do #457, com a Produzindo no médio; só as três praças abertas, a G5 e o SP lado a lado
   const GLOBAL = { entrada: 'medio', produzindo: 'medio', entregue: 'compacto' };
-  const limpo = { 'producoes.recolhidos': ['FILMES', 'VTS', 'INTER'], 'producoes.ordem': ['G5', 'SP', 'RJ', 'INTER', 'FILMES', 'VTS'], 'producoes.dias': {}, 'producoes.campanha': null, 'producoes.filtros': { semDesigner: false, meus: false }, 'producoes.visao': { visualizacao: 'kanban', agrupamento: 'praca' }, 'tema.estilo': 'classico', 'producoes.tamanhos': GLOBAL, 'producoes.tamanhosPorPraca': {} };
+  const limpo = { 'producoes.recolhidos': ['FILMES', 'VTS', 'IN'], 'producoes.ordem': ['G5', 'SP', 'RJ', 'IN', 'FILMES', 'VTS'], 'producoes.dias': {}, 'producoes.campanha': null, 'producoes.filtros': { semDesigner: false, meus: false }, 'producoes.visao': { visualizacao: 'kanban', agrupamento: 'praca' }, 'tema.estilo': 'classico', 'producoes.tamanhos': GLOBAL, 'producoes.tamanhosPorPraca': {} };
   const LARGURA = { compacto: 170, medio: 260, completo: 340 };
   /** A Produzindo de cada praça aberta: o tamanho, a largura, a da praça e como o card dela está (de uma linha, com a lista). */
   const produzindo = (p) =>

@@ -44,7 +44,7 @@ const PRACAS = [
   ['SP', (c) => `${c} SP`],
   ['G5', (c) => c],
   ['RJ', (c) => `RIO ${c}`],
-  ['INTER', (c) => `${c} INTER`],
+  ['IN', (c) => `${c} IN`],
   ['VTS', (c) => `VT ${c}`],
 ];
 /** A Produção com o roteiro (a do meio da praça de SP, para a tela ter de rolar até ela) e a que muda na revisão. */

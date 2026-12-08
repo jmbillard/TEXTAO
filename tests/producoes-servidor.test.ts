@@ -315,11 +315,11 @@ describe('a tela de produções: as Produções abertas por praça e etapa', () 
       ['VTS', 'VTs'],
       ['RJ', 'Rio'],
       ['SP', 'São Paulo'],
-      ['INTER', 'Internacional'],
+      ['IN', 'Internacional'],
     ]);
     expect(corpo.blocos.filter((b) => (b as { semOpcao?: boolean }).semOpcao).map((b) => b.praca)).toEqual(['FILMES', 'VTS']);
     // a praça sem nada também tem o bloco, com as colunas vazias
-    expect(daPraca(corpo, 'INTER').colunas).toEqual({ entrada: [], produzindo: [], entregue: [] });
+    expect(daPraca(corpo, 'IN').colunas).toEqual({ entrada: [], produzindo: [], entregue: [] });
   });
 
   it('cada Produção na coluna da etapa dela; a ordem é o prazo e, no mesmo prazo, a ALTA primeiro', async () => {
@@ -1026,16 +1026,16 @@ describe('a tela de produções: os blocos recolhidos, lembrados por pessoa', ()
     const db = abrirBanco(':memory:');
     let s = await comServidor({ db });
     expect(await lembradas(s, 'ana')).not.toHaveProperty(CHAVE);
-    const r = await recolher(s, 'ana', { [CHAVE]: ['RJ', 'INTER'] });
+    const r = await recolher(s, 'ana', { [CHAVE]: ['RJ', 'IN'] });
     expect(r.status).toBe(200);
-    expect((await r.json()).preferencias).toMatchObject({ [CHAVE]: ['RJ', 'INTER'] });
+    expect((await r.json()).preferencias).toMatchObject({ [CHAVE]: ['RJ', 'IN'] });
     // a outra pessoa continua com todos os blocos abertos, e recolhe os dela
     expect(await lembradas(s, 'chefe')).not.toHaveProperty(CHAVE);
     expect((await recolher(s, 'chefe', { [CHAVE]: ['SP'] })).status).toBe(200);
     // com o servidor de novo, no mesmo SQLite: em qualquer aparelho
     await parar?.();
     s = await comServidor({ db });
-    expect(await lembradas(s, 'ana')).toMatchObject({ [CHAVE]: ['RJ', 'INTER'] });
+    expect(await lembradas(s, 'ana')).toMatchObject({ [CHAVE]: ['RJ', 'IN'] });
     expect(await lembradas(s, 'chefe')).toMatchObject({ [CHAVE]: ['SP'] });
     // mostrar todos de novo: a lista vazia
     expect((await recolher(s, 'ana', { [CHAVE]: [] })).status).toBe(200);

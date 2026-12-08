@@ -444,7 +444,7 @@ async function filmesEVtsEFiltros(navegador, url, db, api) {
     assert.ok(alturas.length === 3 && alturas.every((h) => h >= DEDO), `no celular, as pílulas com 44px (${alturas})`);
     await semRolagemDeLado(cel.p, `celular ${nome}, com os filtros`);
     // (#284: as recolhidas na pilha, em cima; as com Produção abertas, até três, os VTs por último)
-    assert.deepEqual(await cel.p.locator('.prod-bloco').evaluateAll((bs) => bs.map((b) => b.dataset.praca)), ['RJ', 'INTER', 'VTS', 'G5', 'FILMES', 'SP']);
+    assert.deepEqual(await cel.p.locator('.prod-bloco').evaluateAll((bs) => bs.map((b) => b.dataset.praca)), ['RJ', 'IN', 'VTS', 'G5', 'FILMES', 'SP']);
     await capturar(cel.p, `53-producoes-celular-filtros-${nome}`);
     await pilula(cel.p, 'meus cards').click();
     await cel.p.waitForFunction(() => !document.querySelector('.prod-cards > .vaga-y.saindo'));

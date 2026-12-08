@@ -27,7 +27,7 @@ const QUADRO = {
     { id: 'lRJ', name: 'RIO ENTRADA', closed: false },
     { id: 'lFilmes', name: 'FILMES', closed: false },
   ],
-  campos: [{ id: 'cPraca', name: 'Praça', type: 'list', options: ['G5', 'SP', 'RJ', 'INTER'].map((t) => ({ id: `o${t}`, value: { text: t } })) }],
+  campos: [{ id: 'cPraca', name: 'Praça', type: 'list', options: ['G5', 'SP', 'RJ', 'IN'].map((t) => ({ id: `o${t}`, value: { text: t } })) }],
 };
 const PORTAINER = {
   CADASTRO_ADMINS: CHEFE,
@@ -40,7 +40,7 @@ const PORTAINER = {
   TRELLO_LISTA_G5: 'lRJ',
   TRELLO_SAIDA_SP: '',
   TRELLO_CAMPO_PRACA: 'cPraca',
-  TRELLO_PRACAS: 'G5=oG5,SP=oSP,RJ=oRJ,INTER=oINTER',
+  TRELLO_PRACAS: 'G5=oG5,SP=oSP,RJ=oRJ,IN=oIN',
   TRELLO_LISTA_FILMES: 'lFilmes',
   TEABLE_PG_URL: 'postgres://falso',
   TEABLE_PG_ESQUEMA: 'bseHoje',
@@ -150,8 +150,8 @@ describe('pode apagar do Portainer', () => {
     for (const nome of ['TRELLO_LISTA_SP', 'TRELLO_LISTA_RJ', 'TRELLO_LISTA_G5', 'TRELLO_PRACAS', 'TRELLO_CAMPO_PRACA']) {
       expect(l.podeApagar.find((v) => v.nome === nome)?.porque).toMatch(/Praças/);
     }
-    // a INTER não tem entrada: a reserva ainda vale para ela
-    expect(l.aindaNao.find((v) => v.nome === 'TRELLO_LISTA')?.porque).toMatch(/INTER/);
+    // a IN não tem entrada: a reserva ainda vale para ela
+    expect(l.aindaNao.find((v) => v.nome === 'TRELLO_LISTA')?.porque).toMatch(/IN/);
     expect(nomes(l.aindaNao)).toEqual(['TEABLE_ACERVO', 'TEABLE_PG_ESQUEMA', 'TRELLO_LISTA', 'TRELLO_LISTA_FILMES', 'TRELLO_QUADRO']);
   });
 });

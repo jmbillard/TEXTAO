@@ -73,7 +73,7 @@ describe('o prazo sugerido na carga da tela de produções', () => {
   it('a folga de cada entrega é contada uma vez por histórico, não uma vez por card: 600 cards com 4000 entregas cabem num instante', () => {
     // a tela de produções sugere o prazo de cada card aberto sem prazo com o mesmo histórico; antes, cada card refazia a
     // folga (o dia de São Paulo da entrega) das 4000 entregas, e a leitura da tela levava minutos
-    const pracas = ['SP', 'RJ', 'G5', 'INTER'];
+    const pracas = ['SP', 'RJ', 'G5', 'IN'];
     const historico = Array.from({ length: 4000 }, (_, i) => entrega((i % 9) + 1, { praca: pracas[i % 4], complexidade: ['BAIXA', 'MÉDIA', 'ALTA'][i % 3], artes: (i % 5) + 1 }));
     const cards = Array.from({ length: 600 }, (_, i) => ({ ...card, praca: pracas[i % 4], complexidade: ['BAIXA', 'MÉDIA', 'ALTA'][i % 3] }));
     const antes = performance.now();

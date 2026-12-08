@@ -90,7 +90,7 @@ async function blocosLadoALado(p, largura) {
   // #284: as abertas lado a lado; as recolhidas (as vazias) na pilha, à esquerda. #419: os Filmes abrem junto com as
   // praças, em qualquer largura (os VTs, sem Produção aqui, ficam na pilha como toda praça vazia)
   assert.deepEqual(m.blocos.map((b) => b.praca), ['G5', 'FILMES', 'SP']);
-  assert.deepEqual(m.pilha, ['RJ', 'INTER', 'VTS']);
+  assert.deepEqual(m.pilha, ['RJ', 'IN', 'VTS']);
   assert.equal(new Set(m.blocos.map((b) => b.top)).size, 1, `${largura}: os blocos ficam lado a lado`);
   for (let i = 1; i < m.blocos.length; i++) assert.ok(m.blocos[i].left >= m.blocos[i - 1].right, `${largura}: um bloco depois do outro`);
   // dentro do bloco, as três colunas lado a lado
@@ -226,26 +226,26 @@ async function noComputador(navegador, url, tema, chamadasAoTrello) {
   // sem o texto de explicação (#159)
   assert.equal(await p.locator('.prod-sub').count(), 0, 'sem o texto de explicação');
   assert.equal(await p.getByText(/Um bloco por praça/).count(), 0, 'sem o texto de explicação');
-  // no máximo 3 praças abertas: a quarta (o INTER) fechada, com a sigla no topo, menor (#284 reaberto: na vertical,
+  // no máximo 3 praças abertas: a quarta (o IN) fechada, com a sigla no topo, menor (#284 reaberto: na vertical,
   // lida de baixo para cima, no computador; o nome inteiro no leitor de tela) e o fundo da coluna vazia só no cabeçalho, sem o painel cinza até o pé. #217: com os blocos dos filmes e
   // dos VTs fechados ao lado, a 1440 px cabem duas abertas
-  // #284: o RJ e o INTER, sem Produção, ficam na pilha; a 1920 px cabem as três com card (os Filmes por último)
-  assert.deepEqual(await recolhidos(p), ['RJ', 'INTER'], 'sem escolha, as que cabem abertas');
+  // #284: o RJ e o IN, sem Produção, ficam na pilha; a 1920 px cabem as três com card (os Filmes por último)
+  assert.deepEqual(await recolhidos(p), ['RJ', 'IN'], 'sem escolha, as que cabem abertas');
   assert.deepEqual(await p.locator('.prod-bloco.recolhido[data-sem-opcao]').evaluateAll((bs) => bs.map((b) => b.dataset.praca)), ['VTS'], '#419: os Filmes (#282: praça sem opção no Trello) abrem junto com as praças, em qualquer largura; os VTs, sem Produção, na pilha (#284)');
-  const inter = await p.locator('.prod-bloco[data-praca="INTER"] h2').evaluate((h) => {
+  const inter = await p.locator('.prod-bloco[data-praca="IN"] h2').evaluate((h) => {
     const sigla = h.querySelector('.prod-sigla').getBoundingClientRect();
     const bloco = h.closest('.prod-bloco').getBoundingClientRect();
     return { modo: getComputedStyle(h).writingMode, deitada: sigla.width > sigla.height, dentro: sigla.left >= bloco.left && sigla.right <= bloco.right, noTopo: sigla.top - bloco.top < 140, tam: parseFloat(getComputedStyle(h.querySelector('.prod-sigla')).fontSize), leitor: h.textContent };
   });
-  assert.ok(inter.modo === 'vertical-rl' && !inter.deitada && inter.dentro && inter.noTopo && inter.tam < 28 && /INTER/.test(inter.leitor), `a praça fechada com a sigla na vertical no topo, menor (${JSON.stringify(inter)})`);
+  assert.ok(inter.modo === 'vertical-rl' && !inter.deitada && inter.dentro && inter.noTopo && inter.tam < 28 && /IN/.test(inter.leitor), `a praça fechada com a sigla na vertical no topo, menor (${JSON.stringify(inter)})`);
   {
     const vazias = await p.locator('.prod-bloco:not(.recolhido) .prod-coluna.fina').evaluateAll((cs) => cs.map((c) => ({ fundo: getComputedStyle(c).backgroundColor, alto: c.getBoundingClientRect().height, cabeca: c.querySelector('h3').getBoundingClientRect().height })));
     assert.ok(vazias.every((v) => v.fundo === 'rgba(0, 0, 0, 0)' && v.cabeca < v.alto), `a coluna vazia sem o painel cinza até o pé, só o cabeçalho pintado (${JSON.stringify(vazias)})`);
     // e a praça fechada tem a altura do que mostra, sem o cartão vazio até o pé
-    const fechada = await p.locator('.prod-bloco.recolhido[data-praca="INTER"]').evaluate((b) => ({ alto: b.getBoundingClientRect().height, area: b.parentElement.getBoundingClientRect().height }));
+    const fechada = await p.locator('.prod-bloco.recolhido[data-praca="IN"]').evaluate((b) => ({ alto: b.getBoundingClientRect().height, area: b.parentElement.getBoundingClientRect().height }));
     assert.ok(fechada.alto < fechada.area * 0.7, `a praça fechada na altura do que mostra (${JSON.stringify(fechada)})`);
   }
-  assert.deepEqual(await contasRecolhido(p, 'INTER'), [0, 0, 0], 'a fechada com o resumo das contagens');
+  assert.deepEqual(await contasRecolhido(p, 'IN'), [0, 0, 0], 'a fechada com o resumo das contagens');
   // a coluna vazia é fina (#239: toda, com e sem espaço); a com card, não
   const larguraDa = (praca, k) => coluna(p, praca, k).evaluate((c) => c.getBoundingClientRect().width);
   assert.ok((await larguraDa('SP', 'produzindo')) < 50, 'a Produzindo vazia é fina');
@@ -255,7 +255,7 @@ async function noComputador(navegador, url, tema, chamadasAoTrello) {
 
   // um bloco por praça (a que não tem nada também, na pilha), com as três colunas dentro dele
   // #282: os Filmes e os VTs são praças sem opção no Trello; #419: abertos com as praças, na ordem da Configuração
-  assert.deepEqual(await p.locator('.prod-bloco').evaluateAll((fs) => fs.map((f) => f.dataset.praca)), ['RJ', 'INTER', 'VTS', 'G5', 'FILMES', 'SP']);
+  assert.deepEqual(await p.locator('.prod-bloco').evaluateAll((fs) => fs.map((f) => f.dataset.praca)), ['RJ', 'IN', 'VTS', 'G5', 'FILMES', 'SP']);
   assert.deepEqual(await p.locator('.prod-bloco[data-praca="SP"] .prod-coluna').evaluateAll((cs) => cs.map((c) => c.dataset.coluna)), ['entrada', 'produzindo', 'entregue']);
   assert.deepEqual(await textos(p.locator('.prod-bloco[data-praca="SP"] .prod-coluna-nome')), ['Entrada', 'Produzindo', 'Entregue']);
   // no topo do bloco, a sigla, o nome e o total da praça
@@ -344,7 +344,7 @@ async function noTablet(navegador, url) {
   await p.locator('.prod-bloco').first().waitFor();
   await quieta(p);
   // #210: abre com o que cabe; #412: todas as praças com Produção abertas, com a área rolando para o lado
-  assert.deepEqual(await recolhidos(p), ['RJ', 'INTER'], 'tablet: todas as praças com Produção abertas');
+  assert.deepEqual(await recolhidos(p), ['RJ', 'IN'], 'tablet: todas as praças com Produção abertas');
   // #419: os Filmes abertos com a G5 e o SP
   await p.waitForFunction(() => document.querySelectorAll('.prod-bloco:not(.recolhido)').length === 3);
   await quieta(p);
@@ -371,17 +371,17 @@ async function noTablet(navegador, url) {
 async function oQueCabeEAGrade(navegador, url, api) {
   const preferir = (recolhidos) => fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify({ 'producoes.recolhidos': recolhidos, 'producoes.ordem': [] }) });
   // todas recolhidas (também os filmes e os VTs, #217): abre com as que cabem (a 1440 px, duas, com os fechados ao lado)
-  await preferir(['G5', 'FILMES', 'VTS', 'RJ', 'SP', 'INTER']);
+  await preferir(['G5', 'FILMES', 'VTS', 'RJ', 'SP', 'IN']);
   let a = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 } });
   await a.p.locator('.prod-bloco').first().waitFor();
-  // (#284: o RJ e o INTER, sem Produção, não abrem: ficam na pilha)
-  assert.deepEqual(await recolhidos(a.p), ['RJ', 'INTER'], 'todas recolhidas: a tela abre com o que cabe, nunca toda fechada');
+  // (#284: o RJ e o IN, sem Produção, não abrem: ficam na pilha)
+  assert.deepEqual(await recolhidos(a.p), ['RJ', 'IN'], 'todas recolhidas: a tela abre com o que cabe, nunca toda fechada');
   await a.ctx.close();
   // a 1440 px cabem duas; as não recolhidas (os Filmes e o SP) vêm primeiro
-  await preferir(['G5', 'INTER', 'VTS']);
+  await preferir(['G5', 'IN', 'VTS']);
   a = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 } });
   await a.p.locator('.prod-bloco').first().waitFor();
-  assert.deepEqual(await recolhidos(a.p), ['G5', 'RJ', 'INTER'], '1440 px: as duas que cabem, as não recolhidas primeiro');
+  assert.deepEqual(await recolhidos(a.p), ['G5', 'RJ', 'IN'], '1440 px: as duas que cabem, as não recolhidas primeiro');
   assert.deepEqual(await a.p.locator('.prod-blocos > .prod-bloco').evaluateAll((bs) => bs.map((b) => b.dataset.praca)), ['FILMES', 'SP'], '1440 px: abertas as não recolhidas');
   assert.ok(await a.p.locator('.prod-blocos').evaluate((x) => x.scrollWidth <= x.clientWidth + 1), '1440 px: o que abriu cabe, sem rolar para o lado');
   assert.deepEqual(a.erros, []);
@@ -569,7 +569,7 @@ async function arrumarAsPracas(navegador, url) {
     assert.ok(houve.includes('deslize bloco G5') && !houve.includes('deslize bloco SP'), `a vizinha desliza para abrir o espaço (${houve})`);
     await capturar(p, '21-producoes-arrumando');
   });
-  assert.deepEqual(JSON.parse((await gravou).postData()), { 'producoes.ordem': ['SP', 'G5', 'FILMES', 'VTS', 'RJ', 'INTER'] });
+  assert.deepEqual(JSON.parse((await gravou).postData()), { 'producoes.ordem': ['SP', 'G5', 'FILMES', 'VTS', 'RJ', 'IN'] });
   assert.equal(await p.locator('.prod-bloco.levantado').count(), 0, 'solta, ela assenta');
   assert.equal(await p.getByRole('dialog').count(), 0, 'o arrasto não abre nada');
   // Esc cancela: a ordem volta
@@ -586,7 +586,7 @@ async function arrumarAsPracas(navegador, url) {
   await quieta(p);
   const depois = await abertas(p);
   assert.ok(depois.length === 3 && depois.includes('FILMES') && depois[0] !== 'FILMES', `a recolhida arrastada abre onde ficou (${depois})`);
-  assert.deepEqual(await recolhidos(p), ['RJ', 'INTER'], 'e saiu da pilha');
+  assert.deepEqual(await recolhidos(p), ['RJ', 'IN'], 'e saiu da pilha');
   await p.reload();
   await p.locator('.prod-bloco').first().waitFor();
   await quieta(p);

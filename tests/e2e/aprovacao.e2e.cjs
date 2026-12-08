@@ -160,7 +160,7 @@ async function principal() {
     assert.equal(recusa.status, 409);
     assert.match((await recusa.json()).erro, /Falta a praça/);
     // a praça no seletor da claquete (as praças registradas), a qualquer momento: a Bia escolhe, e a Marina vê na hora
-    assert.deepEqual(await opcoesDoBalao(praca(bia.p)), ['G5', 'RJ', 'SP', 'INTER']);
+    assert.deepEqual(await opcoesDoBalao(praca(bia.p)), ['G5', 'RJ', 'SP', 'IN']);
     await escolherNoBalao(praca(bia.p), 'RJ');
     assert.equal(await valorDoBalao(praca(bia.p)), 'RJ');
     await marina.p.waitForFunction(() => document.querySelector('.folha-escrita-praca .escolha-no-balao-valor')?.textContent?.trim() === 'RJ', null, { timeout: 10000 });
@@ -393,8 +393,8 @@ async function principal() {
     await praca(celM.p).locator('.escolha-no-balao').tap();
     await celM.p.locator('.escolha-no-balao-lista').waitFor();
     await capturar(celM.p, '11c-escolher-a-praca-celular-escuro');
-    await celM.p.locator('.escolha-no-balao-lista li button', { hasText: 'INTER' }).tap();
-    await celM.p.waitForFunction(() => document.querySelector('.folha-escrita-praca .escolha-no-balao-valor')?.textContent?.trim() === 'INTER');
+    await celM.p.locator('.escolha-no-balao-lista li button', { hasText: 'IN' }).tap();
+    await celM.p.waitForFunction(() => document.querySelector('.folha-escrita-praca .escolha-no-balao-valor')?.textContent?.trim() === 'IN');
     await semRolagemDeLado(celM.p, 'a folha com a praça no celular');
     await salvou(celM.p);
     assert.equal((await como(MARINA)(`/roteiros-escritos/${id3}/aprovacao`, { method: 'POST', body: JSON.stringify({ acao: 'mandar' }) })).status, 200);

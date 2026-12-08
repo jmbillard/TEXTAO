@@ -15,23 +15,23 @@ import { TEABLE_FALSO, teableFalso } from './fixtures/teable-falso.mjs';
 
 const CHEFE = 'chefe@empresa.com';
 const ANA = 'ana@empresa.com';
-// o quadro de hoje: a G5 usa as listas do RJ (como no Portainer de verdade); INTER tem duas listas de saída
+// o quadro de hoje: a G5 usa as listas do RJ (como no Portainer de verdade); IN tem duas listas de saída
 const LISTAS = [
   { id: 'lSP', name: 'SP ENTRADA', closed: false },
   { id: 'lSPs', name: 'SP ENTREGUE', closed: false },
   { id: 'lSP2', name: 'PAULISTA CHEGADA', closed: false },
   { id: 'lRJ', name: 'RIO ENTRADA', closed: false },
   { id: 'lRJs', name: 'RIO ENTREGUE', closed: false },
-  { id: 'lIN', name: 'INTER ENTRADA', closed: false },
-  { id: 'lINs', name: 'INTER ENTREGUE', closed: false },
-  { id: 'lINs2', name: 'INTER ENTREGUE (2025)', closed: false },
+  { id: 'lIN', name: 'IN ENTRADA', closed: false },
+  { id: 'lINs', name: 'IN ENTREGUE', closed: false },
+  { id: 'lINs2', name: 'IN ENTREGUE (2025)', closed: false },
   { id: 'lVelha', name: 'ARQUIVO 2024', closed: true },
   // a praça que ainda não existe no PROMeiro (#73): as listas já estão no quadro
   { id: 'lMG', name: 'MG ENTRADA', closed: false },
   { id: 'lMGs', name: 'MG PRONTO', closed: false },
 ];
 const CAMPOS = [
-  { id: 'cPraca', name: 'Praça', type: 'list', options: ['G5', 'SP', 'RJ', 'INTER'].map((t) => ({ id: `o${t}`, value: { text: t } })) },
+  { id: 'cPraca', name: 'Praça', type: 'list', options: ['G5', 'SP', 'RJ', 'IN'].map((t) => ({ id: `o${t}`, value: { text: t } })) },
   { id: 'cProjeto', name: 'Projeto', type: 'text' },
 ];
 /** O Portainer de hoje: as listas e as opções das praças pelas variáveis de sempre. */
@@ -45,9 +45,9 @@ const PORTAINER = {
   TRELLO_SAIDA_RJ: 'lRJs',
   TRELLO_LISTA_SP: 'lSP',
   TRELLO_SAIDA_SP: 'lSPs',
-  TRELLO_LISTA_INTER: 'lIN',
+  TRELLO_LISTA_IN: 'lIN',
   TRELLO_CAMPO_PRACA: 'cPraca',
-  TRELLO_PRACAS: 'G5=oG5,SP=oSP,RJ=oRJ,INTER=oINTER',
+  TRELLO_PRACAS: 'G5=oG5,SP=oSP,RJ=oRJ,IN=oIN',
 };
 
 /** As claquetes da produção da arte (o Postgres do Teable), para a contagem do que muda de praça. */
@@ -172,13 +172,13 @@ describe('a seção Praças: o estado', () => {
       ['VTS', '', '', ''],
       ['RJ', 'lRJ', 'lRJs', 'oRJ'],
       ['SP', 'lSP', 'lSPs', 'oSP'],
-      ['INTER', 'lIN', '', 'oINTER'],
+      ['IN', 'lIN', '', 'oIN'],
     ]);
-    // só as exceções: a G5 à mão (dividida com o RJ) e a saída de INTER em dobro
+    // só as exceções: a G5 à mão (dividida com o RJ) e a saída de IN em dobro
     expect(s.estado.excecoes.map((l) => [l.chave, l.como, l.problema, l.divididaCom ?? '', l.candidatos.join(',')])).toEqual([
       ['G5.entrada', 'mao', '', 'RJ', ''],
       ['G5.saida', 'mao', '', 'RJ', ''],
-      ['INTER.saida', '', 'dobro', '', 'lINs,lINs2'],
+      ['IN.saida', '', 'dobro', '', 'lINs,lINs2'],
     ]);
     expect(s.estado.resumo).toBe('6 praças · 1 em dobro · 2 à mão');
     expect(app.modulos().env.PRACAS).toBeUndefined();
@@ -197,9 +197,9 @@ describe('a seção Praças: o estado', () => {
       ['VTS', '', '', ''],
       ['RJ', 'lRJ', 'lRJs', 'oRJ'],
       ['SP', 'lSP', 'lSPs', 'oSP'],
-      ['INTER', 'lIN', '', 'oINTER'],
+      ['IN', 'lIN', '', 'oIN'],
     ]);
-    expect(s.estado.excecoes.map((l) => `${l.chave}:${l.problema}`)).toEqual(['G5.entrada:nenhum', 'G5.saida:nenhum', 'INTER.saida:dobro']);
+    expect(s.estado.excecoes.map((l) => `${l.chave}:${l.problema}`)).toEqual(['G5.entrada:nenhum', 'G5.saida:nenhum', 'IN.saida:dobro']);
   });
 
   it('sem quadro (nem TRELLO_QUADRO, nem lista configurada), a seção diz o que falta', async () => {
@@ -224,18 +224,18 @@ describe('a seção Praças: só administradores', () => {
 });
 
 describe('a seção Praças: conferir e salvar', () => {
-  it('ligar à mão: escolher a saída de INTER e salvar; ela fica marcada como ligada à mão', async () => {
+  it('ligar à mão: escolher a saída de IN e salvar; ela fica marcada como ligada à mão', async () => {
     const { chefe } = await comServidor();
     const s = await lerSecao(chefe);
-    const nova = { ...mudar(s.proposta, 'INTER', { saida: 'lINs' }), aMao: [...s.proposta.aMao, 'INTER.saida'] };
+    const nova = { ...mudar(s.proposta, 'IN', { saida: 'lINs' }), aMao: [...s.proposta.aMao, 'IN.saida'] };
     const conferido = await (await chefe('/api/configuracao/conferir', { pracas: nova })).json();
     expect(conferido.ok).toBe(true);
-    expect(conferido.muda).toEqual([{ oque: 'INTER: saída', antes: '—', depois: 'INTER ENTREGUE (à mão)' }]);
+    expect(conferido.muda).toEqual([{ oque: 'IN: saída', antes: '—', depois: 'IN ENTREGUE (à mão)' }]);
     const r = await chefe('/api/configuracao/salvar', { pracas: nova });
     expect(r.status).toBe(200);
     const depois = await lerSecao(chefe);
     expect(depois.primeiraVez).toBe(false);
-    expect(depois.estado.excecoes.map((l) => `${l.chave}:${l.como}`)).toEqual(['G5.entrada:mao', 'G5.saida:mao', 'INTER.saida:mao']);
+    expect(depois.estado.excecoes.map((l) => `${l.chave}:${l.como}`)).toEqual(['G5.entrada:mao', 'G5.saida:mao', 'IN.saida:mao']);
     expect(depois.estado.resumo).toBe('6 praças · tudo ligado · 3 à mão');
   });
 
@@ -312,13 +312,13 @@ describe('a praça nova', () => {
     expect(conferido.itens).toContainEqual({ tipo: 'aviso', titulo: 'Claquetes recentes', detalhe: '2 das 5 claquetes dos últimos 90 dias mudam de praça: 2 de G5 para MG.' });
     expect(conferido.itens).toContainEqual({ tipo: 'ok', titulo: 'MG: opção no campo Praça', detalhe: 'não existe: o PROMeiro cria "MG" ao salvar.' });
     expect(conferido.muda).toEqual([
-      { oque: 'Praça nova MG', antes: '—', depois: 'termina em MG · depois de INTER' },
+      { oque: 'Praça nova MG', antes: '—', depois: 'termina em MG · depois de IN' },
       { oque: 'MG: entrada', antes: '—', depois: 'MG ENTRADA' },
       { oque: 'MG: saída', antes: '—', depois: 'MG PRONTO' },
-      { oque: 'Campo Praça', antes: 'G5, SP, RJ, INTER', depois: '+ MG' },
+      { oque: 'Campo Praça', antes: 'G5, SP, RJ, IN', depois: '+ MG' },
     ]);
     expect(falso.pedidos.filter((p) => !p.startsWith('GET'))).toEqual([]);
-    expect(falso.opcoesDoCampo()).toEqual(['oG5:G5', 'oSP:SP', 'oRJ:RJ', 'oINTER:INTER']);
+    expect(falso.opcoesDoCampo()).toEqual(['oG5:G5', 'oSP:SP', 'oRJ:RJ', 'oIN:IN']);
   });
 
   it('salvar MG: o PROMeiro cria a opção no campo Praça, e o próximo envio "… MG" vai para a entrada da MG com a opção MG', async () => {
@@ -327,9 +327,9 @@ describe('a praça nova', () => {
     const r = await chefe('/api/configuracao/salvar', { pracas: comNova(s.proposta) });
     expect(r.status).toBe(200);
     expect(falso.pedidos.filter((p) => p.startsWith('POST'))).toEqual(['POST /customField/cPraca/options']);
-    expect(falso.opcoesDoCampo()).toEqual(['oG5:G5', 'oSP:SP', 'oRJ:RJ', 'oINTER:INTER', 'oNova4:MG']);
+    expect(falso.opcoesDoCampo()).toEqual(['oG5:G5', 'oSP:SP', 'oRJ:RJ', 'oIN:IN', 'oNova4:MG']);
     const depois = await lerSecao(chefe);
-    expect(depois.salvo.pracas.map((p) => p.sigla)).toEqual(['G5', 'FILMES', 'VTS', 'RJ', 'SP', 'INTER', 'MG']);
+    expect(depois.salvo.pracas.map((p) => p.sigla)).toEqual(['G5', 'FILMES', 'VTS', 'RJ', 'SP', 'IN', 'MG']);
     expect(depois.estado.pracas.find((p) => p.sigla === 'MG')).toMatchObject({ entrada: { nome: 'MG ENTRADA', como: 'nome' }, saida: { nome: 'MG PRONTO' }, opcao: { id: 'oNova4', nome: 'MG' } });
     // o navegador recebe a praça nova: a claquete "… MG" é da MG (e a G5, que também lia MG, deixa de ser)
     const eu = await (await chefe('/api/eu')).json();
@@ -365,7 +365,7 @@ describe('a praça nova', () => {
     expect(r.status).toBe(502);
     expect((await r.json()).erro).toMatch(/nada foi salvo/);
     expect(app.modulos().env.PRACAS).toBeUndefined();
-    expect((await lerSecao(chefe)).salvo.pracas.map((p) => p.sigla)).toEqual(['G5', 'FILMES', 'VTS', 'RJ', 'SP', 'INTER']);
+    expect((await lerSecao(chefe)).salvo.pracas.map((p) => p.sigla)).toEqual(['G5', 'FILMES', 'VTS', 'RJ', 'SP', 'IN']);
     falso.falhas.criarOpcao = false;
     expect((await chefe('/api/configuracao/salvar', { pracas: comNova(s.proposta) })).status).toBe(200);
     expect((await lerSecao(chefe)).salvo.pracas.find((p) => p.sigla === 'MG')?.opcao).toBe('oNova4');
@@ -393,7 +393,7 @@ describe('as praças sem opção no Trello (#282: os Filmes, os VTs)', () => {
     const antes = falso.pedidos.length;
     expect((await chefe('/api/configuracao/salvar', { pracas: pedido })).status).toBe(200);
     expect(falso.pedidos.slice(antes).filter((p) => !p.startsWith('GET'))).toEqual([]);
-    expect(falso.opcoesDoCampo()).toEqual(['oG5:G5', 'oSP:SP', 'oRJ:RJ', 'oINTER:INTER']);
+    expect(falso.opcoesDoCampo()).toEqual(['oG5:G5', 'oSP:SP', 'oRJ:RJ', 'oIN:IN']);
     const depois = await lerSecao(chefe);
     expect(depois.salvo.pracas.find((p) => p.sigla === 'EVENTOS')).toMatchObject({ semOpcao: true, opcao: '', padrao: false });
     // "tem a etiqueta" e a padrão marcada não pegam na praça do Trello
@@ -418,7 +418,7 @@ describe('as praças sem opção no Trello (#282: os Filmes, os VTs)', () => {
     {
       const { chefe } = await comServidor(PORTAINER, [], db);
       const s = await lerSecao(chefe);
-      expect(s.salvo.pracas.map((p) => [p.sigla, !!p.semOpcao])).toEqual([['G5', false], ['FILMES', true], ['VTS', true], ['RJ', false], ['SP', false], ['INTER', false]]);
+      expect(s.salvo.pracas.map((p) => [p.sigla, !!p.semOpcao])).toEqual([['G5', false], ['FILMES', true], ['VTS', true], ['RJ', false], ['SP', false], ['IN', false]]);
       const historico = await (await chefe('/api/configuracao/historico')).json();
       const linhas = (historico.entradas ?? historico).flatMap((e: { linhas: { oque: string }[] }) => e.linhas.map((l) => l.oque));
       expect(linhas).toEqual(expect.arrayContaining(['Praça nova FILMES', 'Praça nova VTS']));
@@ -427,6 +427,6 @@ describe('as praças sem opção no Trello (#282: os Filmes, os VTs)', () => {
       await fecharOServidor();
     }
     const { chefe } = await comServidor(PORTAINER, [], db);
-    expect((await lerSecao(chefe)).salvo.pracas.map((p) => p.sigla)).toEqual(['G5', 'FILMES', 'RJ', 'SP', 'INTER']);
+    expect((await lerSecao(chefe)).salvo.pracas.map((p) => p.sigla)).toEqual(['G5', 'FILMES', 'RJ', 'SP', 'IN']);
   });
 });

@@ -372,8 +372,8 @@ async function principal() {
     // a praça no celular, a mesma da claquete do celular
     await celM.p.locator('.avisos .aviso').first().waitFor({ state: 'detached', timeout: 12000 }).catch(() => {});
     await praca(celM.p).locator('.escolha-no-balao').tap();
-    await celM.p.locator('.escolha-no-balao-lista li button', { hasText: 'INTER' }).tap();
-    await celM.p.waitForFunction(() => document.querySelector('.folha-escrita-praca .escolha-no-balao-valor')?.textContent?.trim() === 'INTER');
+    await celM.p.locator('.escolha-no-balao-lista li button', { hasText: 'IN' }).tap();
+    await celM.p.waitForFunction(() => document.querySelector('.folha-escrita-praca .escolha-no-balao-valor')?.textContent?.trim() === 'IN');
     await celM.p.waitForTimeout(500);
     const naFolhaDoCelular = await medidasDaPraca(praca(celM.p));
     await capturar(celM.p, 'praca-escolhida-celular');

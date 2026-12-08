@@ -22,7 +22,7 @@ const QUADRO = {
     { id: 'lRJ', name: 'RIO ENTRADA', closed: false },
     { id: 'lFilmes', name: 'FILMES', closed: false },
   ],
-  campos: [{ id: 'cPraca', name: 'Praça', type: 'list', options: ['G5', 'SP', 'RJ', 'INTER'].map((t) => ({ id: `o${t}`, value: { text: t } })) }],
+  campos: [{ id: 'cPraca', name: 'Praça', type: 'list', options: ['G5', 'SP', 'RJ', 'IN'].map((t) => ({ id: `o${t}`, value: { text: t } })) }],
   etiquetas: [{ id: 'eFilme', name: 'FILME' }],
 };
 const PORTAINER = {
@@ -34,7 +34,7 @@ const PORTAINER = {
   TRELLO_LISTA_RJ: 'lRJ',
   TRELLO_LISTA_G5: 'lRJ',
   TRELLO_CAMPO_PRACA: 'cPraca',
-  TRELLO_PRACAS: 'G5=oG5,SP=oSP,RJ=oRJ,INTER=oINTER',
+  TRELLO_PRACAS: 'G5=oG5,SP=oSP,RJ=oRJ,IN=oIN',
   TRELLO_LISTA_FILMES: 'lFilmes',
   TRELLO_FILMES_ETIQUETAS: 'eFilme',
   TEABLE_PG_ESQUEMA: 'bseHoje',

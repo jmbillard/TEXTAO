@@ -8,10 +8,10 @@ const M = PRACAS_ABERTAS_NO_CELULAR;
 
 describe('as praças abertas (#412: todas no computador; no celular, no máximo 3)', () => {
   it('#412: ao abrir a tela no computador, todas as não recolhidas, na ordem da tela, sem limite', () => {
-    expect(abertasNoComeco(['G5', 'RJ', 'SP', 'INTER'], [])).toEqual(['G5', 'RJ', 'SP', 'INTER']);
-    expect(abertasNoComeco(['G5', 'RJ', 'SP', 'INTER'], ['RJ'])).toEqual(['G5', 'SP', 'INTER']);
+    expect(abertasNoComeco(['G5', 'RJ', 'SP', 'IN'], [])).toEqual(['G5', 'RJ', 'SP', 'IN']);
+    expect(abertasNoComeco(['G5', 'RJ', 'SP', 'IN'], ['RJ'])).toEqual(['G5', 'SP', 'IN']);
     // mesmo sem lugar para todas: a área rola para o lado, como no Trello
-    expect(abertasNoComeco(['G5', 'RJ', 'SP', 'INTER', 'BH', 'DF'], ['RJ'], 2)).toEqual(['G5', 'SP', 'INTER', 'BH', 'DF']);
+    expect(abertasNoComeco(['G5', 'RJ', 'SP', 'IN', 'BH', 'DF'], ['RJ'], 2)).toEqual(['G5', 'SP', 'IN', 'BH', 'DF']);
   });
 
   it('#419: os Filmes e os VTs (as praças sem opção no Trello) abrem junto com as praças, mesmo sem lugar sobrando', () => {
@@ -29,15 +29,15 @@ describe('as praças abertas (#412: todas no computador; no celular, no máximo 
   });
 
   it('no celular, como antes: as não recolhidas, na ordem da tela, até 3', () => {
-    expect(abertasNoComeco(['G5', 'RJ', 'SP', 'INTER'], [], M, [], M)).toEqual(['G5', 'RJ', 'SP']);
-    expect(abertasNoComeco(['G5', 'RJ', 'SP', 'INTER'], ['RJ'], M, [], M)).toEqual(['G5', 'SP', 'INTER']);
-    expect(abertasNoComeco(['G5', 'RJ', 'SP', 'INTER'], ['G5', 'RJ', 'SP', 'INTER'], M, [], M)).toEqual(['G5', 'RJ', 'SP']);
+    expect(abertasNoComeco(['G5', 'RJ', 'SP', 'IN'], [], M, [], M)).toEqual(['G5', 'RJ', 'SP']);
+    expect(abertasNoComeco(['G5', 'RJ', 'SP', 'IN'], ['RJ'], M, [], M)).toEqual(['G5', 'SP', 'IN']);
+    expect(abertasNoComeco(['G5', 'RJ', 'SP', 'IN'], ['G5', 'RJ', 'SP', 'IN'], M, [], M)).toEqual(['G5', 'RJ', 'SP']);
   });
 
   it('#210: com lugar sobrando, as recolhidas também abrem, até o que couber (nunca tudo fechado)', () => {
     expect(abertasNoComeco(['G5', 'RJ'], ['G5', 'RJ'], 3)).toEqual(['G5', 'RJ']);
     // com lugar para 2: as não recolhidas primeiro, e a ordem da tela
-    expect(abertasNoComeco(['G5', 'RJ', 'SP', 'INTER'], ['G5', 'RJ', 'SP'], 2)).toEqual(['G5', 'INTER']);
+    expect(abertasNoComeco(['G5', 'RJ', 'SP', 'IN'], ['G5', 'RJ', 'SP'], 2)).toEqual(['G5', 'IN']);
     // sem lugar nem para uma, uma abre assim mesmo (a área rola para o lado)
     expect(abertasNoComeco(['G5', 'RJ'], ['G5', 'RJ'], 0)).toEqual(['G5']);
     expect(abertasNoComeco([], [], 3)).toEqual([]);
@@ -47,11 +47,11 @@ describe('as praças abertas (#412: todas no computador; no celular, no máximo 
     const card = { id: 'x' } as CardDaProducao;
     const bloco = (praca: string, n: number) => ({ praca, nome: praca, colunas: { entrada: [], produzindo: Array.from({ length: n }, () => card), entregue: [] } });
     // o SP recolhido pela pessoa, mas é lá que está o card dela: abre o SP e fecha as vazias
-    expect(abertasComOsMeus([bloco('G5', 0), bloco('RJ', 0), bloco('SP', 1), bloco('INTER', 0)], ['SP'], 2)).toEqual(['SP']);
+    expect(abertasComOsMeus([bloco('G5', 0), bloco('RJ', 0), bloco('SP', 1), bloco('IN', 0)], ['SP'], 2)).toEqual(['SP']);
     expect(abertasComOsMeus([bloco('G5', 1), bloco('RJ', 0), bloco('SP', 2)], ['G5', 'SP'], 3)).toEqual(['G5', 'SP']);
     // #412: mais praças com card do que cabem: todas, na ordem da tela; no celular, as primeiras 3
-    const quatro = [bloco('G5', 1), bloco('RJ', 1), bloco('SP', 1), bloco('INTER', 1)];
-    expect(abertasComOsMeus(quatro, [], 2)).toEqual(['G5', 'RJ', 'SP', 'INTER']);
+    const quatro = [bloco('G5', 1), bloco('RJ', 1), bloco('SP', 1), bloco('IN', 1)];
+    expect(abertasComOsMeus(quatro, [], 2)).toEqual(['G5', 'RJ', 'SP', 'IN']);
     expect(abertasComOsMeus(quatro, [], M, M)).toEqual(['G5', 'RJ', 'SP']);
     // nenhum card dela: as de sempre
     expect(abertasComOsMeus([bloco('G5', 0), bloco('RJ', 0), bloco('SP', 0)], ['G5'], 2)).toEqual(['RJ', 'SP']);
@@ -71,9 +71,9 @@ describe('as praças abertas (#412: todas no computador; no celular, no máximo 
   });
 
   it('#412: no computador, abrir mais uma não fecha nenhuma; no celular, abrir a quarta fecha a aberta há mais tempo', () => {
-    expect(abrirAPraca(['G5', 'RJ', 'SP'], 'INTER')).toEqual(['G5', 'RJ', 'SP', 'INTER']);
-    expect(abrirAPraca(['G5', 'RJ', 'SP', 'INTER', 'BH'], 'DF')).toEqual(['G5', 'RJ', 'SP', 'INTER', 'BH', 'DF']);
-    expect(abrirAPraca(['G5', 'RJ', 'SP'], 'INTER', M)).toEqual(['RJ', 'SP', 'INTER']);
+    expect(abrirAPraca(['G5', 'RJ', 'SP'], 'IN')).toEqual(['G5', 'RJ', 'SP', 'IN']);
+    expect(abrirAPraca(['G5', 'RJ', 'SP', 'IN', 'BH'], 'DF')).toEqual(['G5', 'RJ', 'SP', 'IN', 'BH', 'DF']);
+    expect(abrirAPraca(['G5', 'RJ', 'SP'], 'IN', M)).toEqual(['RJ', 'SP', 'IN']);
     expect(abrirAPraca(['G5', 'RJ'], 'SP', M)).toEqual(['G5', 'RJ', 'SP']);
     expect(abrirAPraca(['G5', 'RJ', 'SP'], 'G5', M)).toEqual(['RJ', 'SP', 'G5']);
   });
@@ -202,16 +202,16 @@ describe('o tamanho dos cards é por praça (#457; antes, o mesmo em todas, #440
 });
 
 describe('a ordem das praças', () => {
-  const blocos = ['G5', 'RJ', 'SP', 'INTER'].map((praca) => ({ praca }));
+  const blocos = ['G5', 'RJ', 'SP', 'IN'].map((praca) => ({ praca }));
   it('sem ordem, a da Configuração; com ela, a da pessoa, e a praça nova no fim', () => {
-    expect(naOrdem(blocos, []).map((b) => b.praca)).toEqual(['G5', 'RJ', 'SP', 'INTER']);
-    expect(naOrdem(blocos, ['SP', 'G5']).map((b) => b.praca)).toEqual(['SP', 'G5', 'RJ', 'INTER']);
-    expect(naOrdem(blocos, ['INTER', 'XX', 'SP', 'RJ', 'G5']).map((b) => b.praca)).toEqual(['INTER', 'SP', 'RJ', 'G5']);
+    expect(naOrdem(blocos, []).map((b) => b.praca)).toEqual(['G5', 'RJ', 'SP', 'IN']);
+    expect(naOrdem(blocos, ['SP', 'G5']).map((b) => b.praca)).toEqual(['SP', 'G5', 'RJ', 'IN']);
+    expect(naOrdem(blocos, ['IN', 'XX', 'SP', 'RJ', 'G5']).map((b) => b.praca)).toEqual(['IN', 'SP', 'RJ', 'G5']);
   });
 
   it('mover leva a praça para o lugar, com as outras na mesma ordem', () => {
-    expect(moverAPraca(['G5', 'RJ', 'SP', 'INTER'], 'SP', 0)).toEqual(['SP', 'G5', 'RJ', 'INTER']);
-    expect(moverAPraca(['G5', 'RJ', 'SP', 'INTER'], 'G5', 9)).toEqual(['RJ', 'SP', 'INTER', 'G5']);
+    expect(moverAPraca(['G5', 'RJ', 'SP', 'IN'], 'SP', 0)).toEqual(['SP', 'G5', 'RJ', 'IN']);
+    expect(moverAPraca(['G5', 'RJ', 'SP', 'IN'], 'G5', 9)).toEqual(['RJ', 'SP', 'IN', 'G5']);
     expect(moverAPraca(['G5', 'RJ', 'SP'], 'RJ', 1)).toEqual(['G5', 'RJ', 'SP']);
   });
 
@@ -237,9 +237,9 @@ describe('a pilha das recolhidas', () => {
   });
 
   it('abrir leva a praça para a frente; o arrasto das abertas guarda a ordem inteira', () => {
-    expect(naFrente(['G5', 'RJ', 'SP', 'INTER'], 'SP')).toEqual(['SP', 'G5', 'RJ', 'INTER']);
-    expect(naFrente(['G5', 'RJ'], 'INTER')).toEqual(['INTER', 'G5', 'RJ']);
-    expect(ordemComAsAbertas(['G5', 'RJ', 'SP', 'INTER'], ['SP', 'G5'])).toEqual(['SP', 'G5', 'RJ', 'INTER']);
+    expect(naFrente(['G5', 'RJ', 'SP', 'IN'], 'SP')).toEqual(['SP', 'G5', 'RJ', 'IN']);
+    expect(naFrente(['G5', 'RJ'], 'IN')).toEqual(['IN', 'G5', 'RJ']);
+    expect(ordemComAsAbertas(['G5', 'RJ', 'SP', 'IN'], ['SP', 'G5'])).toEqual(['SP', 'G5', 'RJ', 'IN']);
   });
 });
 

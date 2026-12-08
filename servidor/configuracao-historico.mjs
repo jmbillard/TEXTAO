@@ -14,7 +14,7 @@ import { VARIAVEIS_DO_CARD } from './configuracao-card.mjs';
 import { VARIAVEIS_DOS_FILMES, filmesSalvos } from './configuracao-filmes.mjs';
 
 /** As variáveis que cada seção lê (o LIGADO_A_MAO é das três seções do quadro). */
-const DAS_PRACAS = new Set(['PRACAS', 'TRELLO_CAMPO_PRACA', 'TRELLO_PRACAS', ...['SP', 'RJ', 'G5', 'INTER'].flatMap((p) => [`TRELLO_LISTA_${p}`, `TRELLO_SAIDA_${p}`])]);
+const DAS_PRACAS = new Set(['PRACAS', 'TRELLO_CAMPO_PRACA', 'TRELLO_PRACAS', ...['SP', 'RJ', 'G5', 'IN', 'INTER'].flatMap((p) => [`TRELLO_LISTA_${p}`, `TRELLO_SAIDA_${p}`])]);
 const DO_CARD = new Set(VARIAVEIS_DO_CARD);
 const DOS_FILMES = new Set(VARIAVEIS_DOS_FILMES);
 const DO_QUADRO = (n) => DAS_PRACAS.has(n) || DO_CARD.has(n) || DOS_FILMES.has(n) || n === 'LIGADO_A_MAO';

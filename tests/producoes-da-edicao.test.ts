@@ -66,7 +66,7 @@ describe('quais claquetes entram', () => {
   it('o Produtor da edição (e quem é de todas as praças) vê todas, agrupadas por praça na ordem da Configuração', () => {
     const linhas = [linha('sp', 'Show SP', { producoes: [producao('p-sp', 'SP')] }), linha('g5', 'Show G5'), linha('rj', 'RIO Show', { producoes: [producao('p-rj', 'RJ')] })];
     for (const t of [ler(linhas, { todas: true, minhasPracas: ['SP'] }), ler(linhas, { minhasPracas: null })]) {
-      expect(t.blocos.map((b) => b.praca)).toEqual(['G5', 'RJ', 'SP', 'INTER']);
+      expect(t.blocos.map((b) => b.praca)).toEqual(['G5', 'RJ', 'SP', 'IN']);
       expect(ids(t, 'RJ', 'entrada')).toEqual(['rj']);
     }
   });

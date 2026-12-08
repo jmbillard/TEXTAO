@@ -32,9 +32,9 @@ describe('as listas da praça', () => {
     lista('l2', 'SP Entregue'),
     lista('l3', 'RIO ENTRADA'),
     lista('l4', 'Rio · Pronto'),
-    lista('l5', 'INTER ENTRADA'),
-    lista('l6', 'INTER ENTREGUE'),
-    lista('l7', 'INTER ENTREGUE (2025)'),
+    lista('l5', 'IN ENTRADA'),
+    lista('l6', 'IN ENTREGUE'),
+    lista('l7', 'IN ENTREGUE (2025)'),
     lista('l8', 'ESPECIAL ENTRADA'),
     lista('l9', 'SP ENTRADA antiga', true),
     lista('l10', 'SAÍDA RIO'),
@@ -42,12 +42,12 @@ describe('as listas da praça', () => {
   it('a entrada: a sigla ou uma palavra da regra, e ENTRADA; só listas abertas', () => {
     expect(acharLista(listas, praca('SP'), 'entrada')).toEqual({ como: 'um', id: 'l1' });
     expect(acharLista(listas, praca('RJ'), 'entrada')).toEqual({ como: 'um', id: 'l3' });
-    expect(acharLista(listas, praca('INTER'), 'entrada')).toEqual({ como: 'um', id: 'l5' });
+    expect(acharLista(listas, praca('IN'), 'entrada')).toEqual({ como: 'um', id: 'l5' });
   });
   it('a saída: com SAÍDA, ENTREGUE ou PRONTO; duas viram dobro', () => {
     expect(acharLista(listas, praca('SP'), 'saida')).toEqual({ como: 'um', id: 'l2' });
     expect(acharLista(listas, praca('RJ'), 'saida')).toEqual({ como: 'dobro', ids: ['l4', 'l10'] });
-    expect(acharLista(listas, praca('INTER'), 'saida')).toEqual({ como: 'dobro', ids: ['l6', 'l7'] });
+    expect(acharLista(listas, praca('IN'), 'saida')).toEqual({ como: 'dobro', ids: ['l6', 'l7'] });
   });
   it('a palavra inteira: "ESPECIAL" não é SP; a G5 (sem regra) não acha lista com G5', () => {
     expect(acharLista([lista('x', 'ESPECIAL ENTRADA')], praca('SP'), 'entrada')).toEqual({ como: 'nenhum' });
@@ -72,7 +72,7 @@ describe('o campo, pelo nome e pelo tipo, e as opções', () => {
     const campo = campos[0];
     expect(acharOpcao(campo, praca('G5'))).toEqual({ como: 'um', id: 'o1' });
     expect(acharOpcao(campo, praca('RJ'))).toEqual({ como: 'um', id: 'o3' });
-    expect(acharOpcao(campo, praca('INTER'))).toEqual({ como: 'um', id: 'o4' });
+    expect(acharOpcao(campo, praca('IN'))).toEqual({ como: 'um', id: 'o4' });
     expect(acharOpcao(campo, praca('SP'))).toEqual({ como: 'dobro', ids: ['o2', 'o5'] });
     expect(acharOpcao(undefined, praca('SP'))).toEqual({ como: 'nenhum' });
   });
@@ -86,12 +86,12 @@ const QUADRO = {
     lista('lSPs', 'SP ENTREGUE'),
     lista('lRJ', 'RIO ENTRADA'),
     lista('lRJs', 'RIO ENTREGUE'),
-    lista('lIN', 'INTER ENTRADA'),
-    lista('lINs', 'INTER ENTREGUE'),
-    lista('lINs2', 'INTER ENTREGUE (2025)'),
+    lista('lIN', 'IN ENTRADA'),
+    lista('lINs', 'IN ENTREGUE'),
+    lista('lINs2', 'IN ENTREGUE (2025)'),
     lista('lVelha', 'SP ENTRADA 2024', true),
   ],
-  campos: [{ id: 'cPraca', nome: 'Praça', tipo: 'list', opcoes: [{ id: 'oG5', nome: 'G5' }, { id: 'oSP', nome: 'SP' }, { id: 'oRJ', nome: 'RJ' }, { id: 'oIN', nome: 'INTER' }] }],
+  campos: [{ id: 'cPraca', nome: 'Praça', tipo: 'list', opcoes: [{ id: 'oG5', nome: 'G5' }, { id: 'oSP', nome: 'SP' }, { id: 'oRJ', nome: 'RJ' }, { id: 'oIN', nome: 'IN' }] }],
 };
 /** As praças de fábrica com os ids dados (o que veio do Portainer ou foi salvo). */
 const comIds = (ids: Record<string, Partial<Record<'entrada' | 'saida' | 'opcao', string>>>) =>
@@ -106,7 +106,7 @@ describe('ligar pelo nome as praças', () => {
       ['G5', '', '', 'oG5'],
       ['RJ', 'lRJ', 'lRJs', 'oRJ'],
       ['SP', 'lSP', 'lSPs', 'oSP'],
-      ['INTER', 'lIN', '', 'oIN'],
+      ['IN', 'lIN', '', 'oIN'],
     ]);
     expect(r.aMao).toEqual([]);
   });
@@ -129,7 +129,7 @@ describe('ligar pelo nome as praças', () => {
 
 describe('o estado: só as exceções à mostra', () => {
   const salvo = {
-    pracas: comIds({ G5: { entrada: 'lRJ', saida: 'lRJs', opcao: 'oG5' }, RJ: { entrada: 'lRJ', saida: 'lRJs', opcao: 'oRJ' }, SP: { entrada: 'lVelha', saida: 'lSumiu', opcao: 'oSP' }, INTER: { entrada: 'lIN', opcao: 'oIN' } }),
+    pracas: comIds({ G5: { entrada: 'lRJ', saida: 'lRJs', opcao: 'oG5' }, RJ: { entrada: 'lRJ', saida: 'lRJs', opcao: 'oRJ' }, SP: { entrada: 'lVelha', saida: 'lSumiu', opcao: 'oSP' }, IN: { entrada: 'lIN', opcao: 'oIN' } }),
     campoPraca: 'cPraca',
     aMao: ['G5.entrada', 'G5.saida'],
   };
@@ -141,11 +141,11 @@ describe('o estado: só as exceções à mostra', () => {
     expect(ligacao(e, 'RJ.entrada')).toMatchObject({ como: 'nome', divididaCom: 'G5' });
     expect(ligacao(e, 'SP.entrada')).toMatchObject({ problema: 'arquivada', nome: 'SP ENTRADA 2024' });
     expect(ligacao(e, 'SP.saida')).toMatchObject({ problema: 'sumiu', nome: '' });
-    expect(ligacao(e, 'INTER.saida')).toMatchObject({ id: '', como: '', problema: 'dobro', candidatos: ['lINs', 'lINs2'] });
+    expect(ligacao(e, 'IN.saida')).toMatchObject({ id: '', como: '', problema: 'dobro', candidatos: ['lINs', 'lINs2'] });
   });
 
   it('as exceções: o problema e o ligado à mão; a linha de estado conta', () => {
-    expect(e.excecoes.map((l) => l.chave)).toEqual(['G5.entrada', 'G5.saida', 'SP.entrada', 'SP.saida', 'INTER.saida']);
+    expect(e.excecoes.map((l) => l.chave)).toEqual(['G5.entrada', 'G5.saida', 'SP.entrada', 'SP.saida', 'IN.saida']);
     expect(e.resumo).toBe('4 praças · 2 sumiram · 1 em dobro · 2 à mão');
     const tudo = estadoDasPracas(ligarPeloNome({ ...salvo, pracas: comIds({ G5: { entrada: 'lRJ', saida: 'lRJs' }, SP: { entrada: 'lSP' } }) }, { ...QUADRO, listas: QUADRO.listas.filter((l) => l.id !== 'lINs2') }, { primeiraVez: false }), QUADRO);
     expect(tudo.resumo).toBe('4 praças · tudo ligado · 2 à mão');
@@ -161,7 +161,7 @@ describe('o estado: só as exceções à mostra', () => {
 /* ---------- conferir antes de salvar ---------- */
 
 describe('conferir: o que não passa e o que muda', () => {
-  const antes = { pracas: comIds({ G5: { entrada: 'lRJ', saida: 'lRJs', opcao: 'oG5' }, RJ: { entrada: 'lRJ', saida: 'lRJs', opcao: 'oRJ' }, SP: { entrada: 'lSP', saida: 'lSPs', opcao: 'oSP' }, INTER: { entrada: 'lIN', saida: 'lINs', opcao: 'oIN' } }), campoPraca: 'cPraca', aMao: ['G5.entrada', 'G5.saida'] };
+  const antes = { pracas: comIds({ G5: { entrada: 'lRJ', saida: 'lRJs', opcao: 'oG5' }, RJ: { entrada: 'lRJ', saida: 'lRJs', opcao: 'oRJ' }, SP: { entrada: 'lSP', saida: 'lSPs', opcao: 'oSP' }, IN: { entrada: 'lIN', saida: 'lINs', opcao: 'oIN' } }), campoPraca: 'cPraca', aMao: ['G5.entrada', 'G5.saida'] };
   const com = (sigla: string, mudar: Record<string, unknown>) => ({ ...antes, pracas: antes.pracas.map((p) => (p.sigla === sigla ? { ...p, ...mudar } : p)) });
 
   it('sem mudança, confere e não muda nada', () => {
@@ -177,21 +177,21 @@ describe('conferir: o que não passa e o que muda', () => {
     const r = conferirPracas({ ...depois, aMao: [...antes.aMao, 'SP.entrada'] }, antes, QUADRO);
     expect(r.ok).toBe(true);
     expect(r.muda).toEqual([
-      { oque: 'Ordem', antes: 'G5, RJ, SP, INTER', depois: 'G5, SP, RJ, INTER' },
+      { oque: 'Ordem', antes: 'G5, RJ, SP, IN', depois: 'G5, SP, RJ, IN' },
       { oque: 'Praça padrão', antes: 'G5', depois: 'SP' },
       { oque: 'SP: regra', antes: 'termina em SP', depois: 'termina em SP ou PAULISTA' },
       { oque: 'SP: também lida como', antes: '—', depois: 'SAMPA' },
-      { oque: 'SP: entrada', antes: 'SP ENTRADA', depois: 'INTER ENTRADA (à mão)' },
+      { oque: 'SP: entrada', antes: 'SP ENTRADA', depois: 'IN ENTRADA (à mão)' },
     ]);
   });
 
   it('lista arquivada, lista e opção que sumiram, palavra de outra regra: erro, não salva', () => {
     const depois = { ...com('SP', { entrada: 'lVelha', saida: 'lNada', opcao: 'oNada' }) };
-    depois.pracas = depois.pracas.map((p) => (p.sigla === 'INTER' ? { ...p, regra: { onde: 'fim' as const, palavras: ['INTER', 'SP'] } } : p));
+    depois.pracas = depois.pracas.map((p) => (p.sigla === 'IN' ? { ...p, regra: { onde: 'fim' as const, palavras: ['IN', 'SP'] } } : p));
     const r = conferirPracas(depois, antes, QUADRO);
     expect(r.ok).toBe(false);
     expect(r.itens.filter((i) => i.tipo === 'erro').map((i) => `${i.titulo}: ${i.detalhe}`)).toEqual([
-      'INTER: termina em INTER ou SP: "SP" já é a regra de SP. Use outra palavra.',
+      'IN: termina em IN ou SP: "SP" já é a regra de SP. Use outra palavra.',
       'SP: entrada: "SP ENTRADA 2024" está arquivada no Trello.',
       'SP: saída: a lista não existe mais no quadro.',
       'SP: opção no campo Praça: a opção não existe mais no campo Praça.',
@@ -202,9 +202,9 @@ describe('conferir: o que não passa e o que muda', () => {
     const quadro = { ...QUADRO, campos: [...QUADRO.campos, { id: 'cTexto', nome: 'Praça', tipo: 'text', opcoes: [] }] };
     const r = conferirPracas({ ...antes, campoPraca: 'cTexto' }, antes, quadro);
     expect(r.itens.find((i) => i.tipo === 'erro')).toMatchObject({ titulo: 'Campo Praça', detalhe: '"Praça" não é um campo de lista.' });
-    const semSaida = conferirPracas(com('INTER', { saida: '' }), antes, QUADRO);
+    const semSaida = conferirPracas(com('IN', { saida: '' }), antes, QUADRO);
     expect(semSaida.ok).toBe(true);
-    expect(semSaida.itens.find((i) => i.tipo === 'aviso')).toMatchObject({ titulo: 'INTER: saída', detalhe: 'nada ligado: o card fica na entrada.' });
+    expect(semSaida.itens.find((i) => i.tipo === 'aviso')).toMatchObject({ titulo: 'IN: saída', detalhe: 'nada ligado: o card fica na entrada.' });
   });
 });
 
@@ -216,7 +216,7 @@ describe('desfazer o ligado à mão', () => {
       ['G5', '', ''],
       ['RJ', '', ''],
       ['SP', 'lSP', ''],
-      ['INTER', '', ''],
+      ['IN', '', ''],
     ]);
     expect(r.aMao).toEqual([]);
   });
@@ -231,7 +231,7 @@ describe('conferir: a praça que nunca é reconhecida', () => {
 });
 
 describe('a praça sem opção no Trello (#282: os Filmes, os VTs)', () => {
-  const ligadas = comIds({ G5: { entrada: 'lRJ', saida: 'lRJs', opcao: 'oG5' }, RJ: { entrada: 'lRJ', saida: 'lRJs', opcao: 'oRJ' }, SP: { entrada: 'lSP', saida: 'lSPs', opcao: 'oSP' }, INTER: { entrada: 'lIN', saida: 'lINs', opcao: 'oIN' } });
+  const ligadas = comIds({ G5: { entrada: 'lRJ', saida: 'lRJs', opcao: 'oG5' }, RJ: { entrada: 'lRJ', saida: 'lRJs', opcao: 'oRJ' }, SP: { entrada: 'lSP', saida: 'lSPs', opcao: 'oSP' }, IN: { entrada: 'lIN', saida: 'lINs', opcao: 'oIN' } });
   const semOpcao = TODAS_DE_FABRICA.filter((p) => p.semOpcao).map((p) => ({ ...p }));
   const antes = { pracas: ligadas, campoPraca: 'cPraca', aMao: ['G5.entrada', 'G5.saida'] };
   const comElas = { ...antes, pracas: [ligadas[0], ...semOpcao, ...ligadas.slice(1)] };

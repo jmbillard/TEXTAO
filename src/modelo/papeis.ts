@@ -306,7 +306,7 @@ export function recusaDaPraca(quem: { permissoes?: readonly string[]; pracas?: r
   return soParaQuemE(quem.pracas);
 }
 
-/** "só para quem é do SP", "só para quem é de SP, RJ ou INTER": as praças da pessoa, no motivo da recusa. */
+/** "só para quem é do SP", "só para quem é de SP, RJ ou IN": as praças da pessoa, no motivo da recusa. */
 const soParaQuemE = (pracas: readonly string[]) => `só para quem é ${pracas.length === 1 ? `do ${pracas[0]}` : `de ${pracas.slice(0, -1).join(', ')} ou ${pracas.at(-1)}`}`;
 
 /**
