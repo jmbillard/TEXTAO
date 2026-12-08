@@ -148,6 +148,29 @@ const capturas = (process.argv.find((a) => a.startsWith('--capturas=')) || '').s
         assert.deepEqual(r.prSoltos, [], 'classe pr- só dentro da peça nova');
         assert.equal(r.tema, 'light');
       }
+      // o alternador "marcar peças novas": desliga a marcação nos três aparelhos sem mexer no layout, e fica lembrado
+      const caixaDaNova = (f) => f.evaluate(() => { const r = document.querySelector('[data-peca-nova]').getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; });
+      const marcacao = (f) => f.evaluate(() => { const n = document.querySelector('[data-peca-nova]'); return [getComputedStyle(n).outlineColor, getComputedStyle(n.querySelector('.pr-peca-nova-selo')).visibility]; });
+      assert.equal(await p.getAttribute('[data-marcar]', 'aria-pressed'), 'true', 'ligado por padrão');
+      const comp = frames()[2];
+      const antes = await caixaDaNova(comp);
+      const corLigada = (await marcacao(comp))[0];
+      await p.click('#extras [data-marcar]');
+      await p.waitForTimeout(300);
+      for (const f of frames()) {
+        const [cor, selo] = await marcacao(f);
+        assert.equal(selo, 'hidden', 'o selo some');
+        assert.notEqual(cor, corLigada, 'o contorno some');
+      }
+      assert.deepEqual(await caixaDaNova(comp), antes, 'o layout não muda');
+      assert.equal(await p.getAttribute('[data-marcar]', 'aria-pressed'), 'false');
+      await p.reload();
+      await p.waitForFunction(() => [...document.querySelectorAll('iframe')].filter((x) => x.offsetParent).length === 3);
+      await p.waitForTimeout(500);
+      assert.equal((await marcacao(frames()[2]))[1], 'hidden', 'lembrado no navegador');
+      await p.click('#extras [data-marcar]');
+      await p.waitForTimeout(300);
+      assert.equal((await marcacao(frames()[2]))[1], 'visible', 'ligado de novo');
       // (c) a aba é estado local: troca só no aparelho clicado
       const [celular, , computador] = frames();
       await computador.click('.abas-cad [role="tab"][aria-label^="Meus"]');

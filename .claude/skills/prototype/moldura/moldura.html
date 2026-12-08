@@ -34,6 +34,9 @@ button, select { font: inherit; color: inherit; }
 .mb-grupo { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .seg { display: inline-flex; border: 1px solid var(--borda2); border-radius: 5px; overflow: hidden; flex: none; }
 .seg button { border: 0; background: none; padding: 3px 8px; cursor: pointer; color: var(--suave); white-space: nowrap; font-size: 11px; }
+.seg button.com-icone { display: inline-flex; align-items: center; gap: 6px; }
+.seg button.com-icone svg { flex: none; }
+.seg button.com-icone[aria-pressed='false'] .nome-marcar { display: none; }
 .seg button + button { border-left: 1px solid var(--borda2); }
 .seg button:hover { color: var(--texto); background: var(--painel2); }
 .seg button[aria-pressed='true'] { background: var(--ciano); color: var(--fundo); font-weight: 700; }
@@ -95,12 +98,13 @@ html.este .bancada { padding: 0; display: block; }
 </style>
 </head>
 <body>
-<header class="mb" id="barra" role="toolbar" aria-label="Moldura do protótipo" title="Atalhos: [ ] alternativas · T tema · 0 este aparelho · 1–3 celular, tablet, computador · 4 os três · Esc este aparelho">
+<header class="mb" id="barra" role="toolbar" aria-label="Moldura do protótipo" title="Atalhos: [ ] alternativas · T tema · N peças novas · 0 este aparelho · 1–3 celular, tablet, computador · 4 os três · Esc este aparelho">
   <div class="mb-nome"><span class="mb-selo">PROTÓTIPO</span><h1 id="nome"></h1></div>
   <div class="mb-grupo" id="grupo-alt" role="group" aria-label="Alternativas" hidden><div class="chips" id="alts"></div><span class="mb-alt-rot" id="alt-rot"></span></div>
   <button class="mb-mais" id="mais" aria-expanded="false" aria-controls="extras" aria-label="Tema e aparelho" title="Tema e aparelho">⋯</button>
   <div id="extras">
     <div class="mb-grupo" role="group" aria-label="Tema"><span class="seg" id="seg-tema"><button data-tema="claro">claro</button><button data-tema="escuro">escuro</button><button data-tema="ambos">ambos</button></span></div>
+    <div class="mb-grupo" role="group" aria-label="Peças novas"><span class="seg" id="seg-marcar"><button data-marcar class="com-icone"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3 2"/></svg><span class="nome-marcar">marcar peças novas</span></button></span></div>
     <div class="mb-grupo" role="group" aria-label="Aparelho"><span class="seg" id="seg-ap"><button data-foco="este" title="Tela cheia, na largura real desta janela">este aparelho</button><button data-foco="celular">celular</button><button data-foco="tablet">tablet</button><button data-foco="computador">computador</button><button data-foco="todos" class="op-todos">os três</button></span></div>
   </div>
 </header>
@@ -123,7 +127,7 @@ const estreita = matchMedia('(max-width: 760px)');
 const ESTE = { id: 'este', rot: 'Este aparelho' };
 // foco: 'este' (padrão: tela cheia, sem moldura), 'todos' (os três com moldura) ou o id de um aparelho
 const FOCOS = ['este', 'todos', 'celular', 'tablet', 'computador'];
-const M = { tela: TELAS[0].id, cena: null, alt: ALTS[0] ? ALTS[0].id : null, tema: 'claro', foco: 'este', captura: false };
+const M = { tela: TELAS[0].id, cena: null, alt: ALTS[0] ? ALTS[0].id : null, tema: 'claro', foco: 'este', marcar: true, captura: false };
 let temaUnico = 'claro'; // o último tema de um só (o "este aparelho" não tem "ambos")
 
 /* Num contexto restrito (iframe com sandbox, srcdoc, origem opaca, file:// no WebKit) history, storage e o acesso
@@ -132,7 +136,7 @@ function seguro(fn, alt) { try { return fn(); } catch (e) { return alt; } }
 let hashVivo = true; // vira false na primeira vez que o replaceState for recusado; daí em diante o hash não é mais tocado
 /* A escolha de aparelho e de tema também fica lembrada no navegador (só um conforto: o endereço manda). */
 const CHAVE = 'moldura-prototipo';
-function lembrar() { seguro(() => localStorage.setItem(CHAVE, JSON.stringify({ foco: M.foco, tema: M.tema }))); }
+function lembrar() { seguro(() => localStorage.setItem(CHAVE, JSON.stringify({ foco: M.foco, tema: M.tema, marcar: M.marcar }))); }
 function lembrado() { return seguro(() => JSON.parse(localStorage.getItem(CHAVE) || '{}'), {}) || {}; }
 let primeiraLeitura = true;
 function lerHash() {
@@ -142,6 +146,7 @@ function lerHash() {
     const l = lembrado();
     if (FOCOS.includes(l.foco)) M.foco = l.foco;
     if (['claro', 'escuro', 'ambos'].includes(l.tema)) M.tema = l.tema;
+    if (typeof l.marcar === 'boolean') M.marcar = l.marcar;
   }
   const cena = CENAS.find((c) => c.id === h.get('cena') || c.id === h.get('tela'));
   if (cena) { M.cena = cena.id; M.tela = cena.tela; }
@@ -189,6 +194,7 @@ function iniciar() {
     const d = b.dataset;
     if (d.alt) mudar({ alt: d.alt });
     else if (d.tema) mudar({ tema: d.tema });
+    else if (d.marcar !== undefined) mudar({ marcar: !M.marcar });
     else if (d.foco !== undefined) mudar({ foco: d.foco });
     else if (d.focarAp) mudar({ foco: d.focarAp });
   });
@@ -218,7 +224,7 @@ function mudar(o) {
   Object.assign(M, o);
   gravarHash();
   desenhar();
-  if (conteudo) enviar(null);
+  if (conteudo || 'marcar' in o) enviar(null);
 }
 function teclas(e) {
   if (e.target.closest('input, textarea, select, [contenteditable]') || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -226,6 +232,7 @@ function teclas(e) {
   if (k === ']' || k === '[') return passoAlt(k === ']' ? 1 : -1);
   if (k === 't' || k === 'T') { const o = ['claro', 'escuro', 'ambos']; return mudar({ tema: o[(o.indexOf(M.tema) + 1) % 3] }); }
   if (k >= '0' && k <= '4') return mudar({ foco: k === '0' ? 'este' : k === '4' ? 'todos' : APS[+k - 1].id });
+  if (k === 'n' || k === 'N') return mudar({ marcar: !M.marcar });
   if (k === 'Escape') return mudar({ foco: 'este' });
 }
 
@@ -241,7 +248,7 @@ function figura(ap, tema) {
     // tela cheia: um iframe do tamanho da janela (isola o CSS; os @media do app respondem à largura real)
     f.innerHTML = `<div class="vidro"><iframe title="Protótipo, tema ${tema}" loading="eager"></iframe></div>`;
     const ifr = f.querySelector('iframe');
-    ifr.srcdoc = conteudoCom({ tela: M.tela, cena: M.cena, alt: M.alt, tema, aparelho: estreita.matches ? 'celular' : 'computador', captura: M.captura, quem: k });
+    ifr.srcdoc = conteudoCom({ tela: M.tela, cena: M.cena, alt: M.alt, tema, aparelho: estreita.matches ? 'celular' : 'computador', captura: M.captura, marcar: M.marcar, quem: k });
     ifr.addEventListener('load', () => focarConteudo(ifr));
     document.getElementById('bancada').appendChild(f);
     figs[k] = { f, ifr, ap, tema };
@@ -254,7 +261,7 @@ function figura(ap, tema) {
   ifr.style.height = ap.h + 'px';
   // o srcdoc é escrito uma vez só, quando o aparelho aparece pela primeira vez: daí em diante tela e alternativa
   // chegam por mensagem e o app continua rodando (nada de recarregar o iframe)
-  ifr.srcdoc = conteudoCom({ tela: M.tela, cena: M.cena, alt: M.alt, tema, aparelho: ap.id, captura: M.captura, quem: k });
+  ifr.srcdoc = conteudoCom({ tela: M.tela, cena: M.cena, alt: M.alt, tema, aparelho: ap.id, captura: M.captura, marcar: M.marcar, quem: k });
   document.getElementById('bancada').appendChild(f);
   figs[k] = { f, ifr, ap, tema };
   return figs[k];
@@ -331,11 +338,12 @@ function rotular() {
   const altAtual = ALTS.find((a) => a.id === M.alt);
   document.getElementById('alt-rot').textContent = altAtual ? altAtual.rotulo : '';
   document.querySelectorAll('[data-tema]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.tema === M.tema));
+  document.querySelectorAll('[data-marcar]').forEach((b) => { b.setAttribute('aria-pressed', String(M.marcar)); b.title = M.marcar ? 'Marcando as peças novas (N): clique para esconder a marcação' : 'Marcar as peças novas (N): a marcação está escondida'; b.setAttribute('aria-label', 'Marcar as peças novas'); });
   document.querySelectorAll('[data-foco]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.foco === M.foco));
 }
 /* Sincronia: o aparelho clicado já trocou de tela sozinho (com a transição do app); a moldura só leva os outros
    junto, por mensagem, e eles trocam em silêncio (sem animar). Nada aqui recarrega um iframe. */
-function enviarPara(ifr, extra) { seguro(() => ifr.contentWindow && ifr.contentWindow.postMessage({ moldura: Object.assign({ tela: M.tela, alt: M.alt }, extra) }, '*')); }
+function enviarPara(ifr, extra) { seguro(() => ifr.contentWindow && ifr.contentWindow.postMessage({ moldura: Object.assign({ tela: M.tela, alt: M.alt, marcar: M.marcar }, extra) }, '*')); }
 function enviar(exceto, extra) { for (const k in figs) if (figs[k].ifr.contentWindow !== exceto) enviarPara(figs[k].ifr, extra); }
 function recado(e) {
   const d = e.data || {};
@@ -359,7 +367,7 @@ if (h0.has('cru')) {
   document.documentElement.style.visibility = 'hidden';
   addEventListener('DOMContentLoaded', () => {
     document.open();
-    document.write(conteudoCom({ tela: M.tela, cena: M.cena, alt: M.alt, tema: h0.get('tema') === 'escuro' ? 'escuro' : 'claro', aparelho: h0.get('aparelho') || null, captura: M.captura }));
+    document.write(conteudoCom({ tela: M.tela, cena: M.cena, alt: M.alt, tema: h0.get('tema') === 'escuro' ? 'escuro' : 'claro', aparelho: h0.get('aparelho') || null, captura: M.captura, marcar: M.marcar }));
     document.close();
   });
 } else {

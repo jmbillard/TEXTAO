@@ -1,4 +1,6 @@
-/* A marca da peça nova (#446): contorno tracejado inteiro em --ultra e o selo no canto, nos dois temas. Sem unha. */
+/* A marca da peça nova (#446); o alternador "marcar peças novas" da moldura a esconde (html[data-pecas-novas='off']) sem mexer no layout: contorno tracejado inteiro em --ultra e o selo no canto, nos dois temas. Sem unha. */
 .pr-peca-nova { position: relative; display: block; min-width: 0; outline: 1.5px dashed var(--ultra); outline-offset: 6px; border-radius: 4px; margin: 32px 0 20px; }
 span.pr-peca-nova { display: inline-block; }
 .pr-peca-nova-selo { position: absolute; top: -28px; left: -6px; max-width: calc(100% + 12px); padding: 1px 6px; border-radius: var(--raio-etiqueta); background: var(--ultra); color: var(--no-ultra); font: 500 11px/1.5 var(--mono); letter-spacing: 0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+html[data-pecas-novas='off'] .pr-peca-nova { outline-color: transparent; }
+html[data-pecas-novas='off'] .pr-peca-nova-selo { visibility: hidden; }

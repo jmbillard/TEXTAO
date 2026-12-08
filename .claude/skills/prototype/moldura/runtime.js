@@ -30,7 +30,7 @@
 (function () {
   function seguro(fn, alt) { try { return fn(); } catch (e) { return alt; } }
   var q = new URLSearchParams(seguro(function () { return location.search; }, ''));
-  var p = { tela: q.get('tela'), cena: q.get('cena'), alt: q.get('alt'), tema: q.get('tema') || 'claro', aparelho: q.get('aparelho'), captura: q.get('captura') === '1', quem: null };
+  var p = { tela: q.get('tela'), cena: q.get('cena'), alt: q.get('alt'), tema: q.get('tema') || 'claro', aparelho: q.get('aparelho'), captura: q.get('captura') === '1', quem: null, marcar: true };
   if (window.__MOLDURA__) Object.assign(p, window.__MOLDURA__);
   var dentro = seguro(function () { return window.parent !== window; }, false);
   function avisar(d) { if (dentro) seguro(function () { parent.postMessage(d, '*'); }); }
@@ -42,6 +42,8 @@
   function tema() {
     document.documentElement.dataset.theme = p.tema === 'escuro' ? 'dark' : 'light';
     document.documentElement.classList.toggle('captura', !!p.captura);
+    // a marcação das peças novas (#446) some sem mudar o layout: o CSS do protótipo olha este atributo
+    document.documentElement.dataset.pecasNovas = p.marcar === false ? 'off' : 'on';
   }
   function padroes() {
     var el = document.getElementById('manifesto');
@@ -215,6 +217,7 @@
     var d = e.data && e.data.moldura;
     if (!d) return;
     if (d.tema && d.tema !== p.tema) { p.tema = d.tema; tema(); }
+    if (typeof d.marcar === 'boolean' && d.marcar !== p.marcar) { p.marcar = d.marcar; tema(); }
     if (comecou) trocar(d, true);
   });
   window.Moldura = {
