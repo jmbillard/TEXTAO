@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { AnexoDoCard } from '../dados/armazenamento';
-import { ACEITAR_NO_SELETOR, tipoAceito } from '../modelo/anexosDoCard';
+import { ACEITAR_NO_SELETOR, extensao as extensaoDoNome, tipoAceito } from '../modelo/anexosDoCard';
 import { AvisoDeSoltar, BolinhaDeEstado, Vazio, useSeletorDeArquivos } from './pecas';
 import { Icone } from './icones';
 import { Vagas } from './vagas';
@@ -98,6 +98,19 @@ export function useAnexarNaJanela(ativo: boolean, anexar: (arquivos: File[]) => 
 /** "29/11 14:05", no fuso de Brasília (também o histórico do filme, #216). */
 export const quando = (iso: string) => new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '');
 
+/** O quadradinho do arquivo que não é imagem: o ícone do tipo (o PDF em vermelho, o áudio, o vídeo, o documento) e, com
+    `extensao`, a extensão embaixo do ícone. Nos anexos do card e no cartão do arquivo da conversa (#527). */
+export function MiniaturaDoArquivo({ nome, mime = '', tam, extensao = false }: { nome: string; mime?: string; tam: number; extensao?: boolean }) {
+  const tipo = tipoAceito(nome)?.tipo ?? 'documento';
+  const icone = /^audio\//.test(mime) ? 'sonoplastia' : /^video\//.test(mime) ? 'filme' : 'arquivo';
+  return (
+    <span className={`cu-anexo-miniatura ${tipo}`}>
+      <Icone nome={icone} tam={tam} />
+      {extensao && <b>{tipo === 'pdf' ? 'PDF' : extensaoDoNome(nome).toUpperCase()}</b>}
+    </span>
+  );
+}
+
 interface Props {
   anexos: AnexoDoCard[];
   /** os nomes dos que estão subindo agora */
@@ -129,10 +142,7 @@ export function AnexosDoCard({ anexos, subindo, anexar, tirar, tentarDeNovo, lis
                         <img src={a.caminho} alt="" loading="lazy" />
                       </span>
                     ) : (
-                      <span className={`cu-anexo-miniatura ${tipo}`}>
-                        <Icone nome="arquivo" tam={lista ? 16 : 30} />
-                        {!lista && <b>{tipo === 'pdf' ? 'PDF' : (/\.(\w+)$/.exec(a.nome)?.[1] ?? '').toUpperCase()}</b>}
-                      </span>
+                      <MiniaturaDoArquivo nome={a.nome} mime={a.mime} tam={lista ? 16 : 30} extensao={!lista} />
                     )}
                     <span className="cu-anexo-legenda">
                       <b>{a.nome}</b>

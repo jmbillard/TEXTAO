@@ -42,7 +42,7 @@ export const ACEITAR_NO_SELETOR = Object.keys(ACEITOS)
 export const TIPOS_ACEITOS_ESCRITOS = 'imagem (PNG, JPG, GIF ou WebP), PDF, Word, Excel, PowerPoint, texto ou ZIP';
 
 /** A extensão do nome, em minúsculas, sem o ponto ('' sem extensão). */
-const extensao = (nome: string) => /\.([a-z0-9]{1,8})$/i.exec(String(nome ?? '').trim())?.[1]?.toLowerCase() ?? '';
+export const extensao = (nome: string) => /\.([a-z0-9]{1,8})$/i.exec(String(nome ?? '').trim())?.[1]?.toLowerCase() ?? '';
 
 /** O tipo aceito pela extensão (o mime que o PROMeiro serve e como o card mostra), ou null. */
 export const tipoAceito = (nome: string): { mime: string; tipo: TipoDoAnexo } | null => ACEITOS[extensao(nome)] ?? null;

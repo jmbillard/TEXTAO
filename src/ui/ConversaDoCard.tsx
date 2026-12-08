@@ -33,7 +33,8 @@ import { CLASSE_DO_MUDOU, TEXTO_DO_MUDOU } from '../modelo/arteNoTexto';
    sacode. O aviso do topo (a menção) leva ao card com o painel aberto.
    #526: a imagem vai junto do comentário, pelo clipe ao lado do campo (no celular, a câmera também), pelo colar e pelo
    soltar. Com a conversa aberta, o colar e o soltar são dela (não dos anexos do card); o colar no campo de comentar
-   também. A imagem aparece em miniatura no comentário, e o texto pode faltar. */
+   também. A imagem aparece em miniatura no comentário, e o texto pode faltar. #527: qualquer arquivo entra; o que não é
+   imagem vira o cartão para baixar. */
 
 /** O comentário mais recente da lista (até onde a pessoa viu). */
 const ultimoDe = (l: readonly ComentarioDoCard[]) => l.reduce<string | null>((m, c) => (!m || c.criadoEm > m ? c.criadoEm : m), null);
@@ -381,7 +382,7 @@ export function PainelDaConversa({ conversa, apagado, avisar }: { conversa: Conv
                 esperando={paraMandar.subindo}
                 acimaDoCampo={<ArquivosParaMandar lista={paraMandar.lista} tirar={paraMandar.tirar} />}
                 antesDoCampo={
-                  <button type="button" className="caixa-de-comentario-clipe" aria-label="Mandar uma imagem" title="Mandar uma imagem (ou cole, ou solte aqui)" onClick={seletor.abrir}>
+                  <button type="button" className="caixa-de-comentario-clipe" aria-label="Mandar um arquivo" title="Mandar um arquivo (ou cole, ou solte aqui)" onClick={seletor.abrir}>
                     <Icone nome="clipe" tam={18} traco={1.8} />
                   </button>
                 }
@@ -391,7 +392,7 @@ export function PainelDaConversa({ conversa, apagado, avisar }: { conversa: Conv
             )}
             {seletor.elemento}
           </footer>
-          {soltando && createPortal(<AvisoDeSoltar texto="Vai para a conversa do card: imagem" />, document.body)}
+          {soltando && createPortal(<AvisoDeSoltar texto="Vai para a conversa do card" />, document.body)}
         </aside>,
         destino,
       )}

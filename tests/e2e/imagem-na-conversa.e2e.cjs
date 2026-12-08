@@ -5,6 +5,9 @@
 // #528: manda a solta também e abre a penúltima imagem em tela cheia. A seta do teclado passa para a seguinte e para na
 // última; a seta da tela volta. A imagem cabe na janela (no celular, em pé e deitado). O Esc fecha e devolve o foco à
 // miniatura, com a conversa no mesmo lugar; o toque fora da imagem também fecha.
+// #527: solta um PDF de nome longo, que espera em cima do campo no cartão pequeno, e manda: o cartão no comentário, com o
+// nome quebrado dentro dele, e o baixar entrega o nome original. O SVG mandado na conversa só baixa: o endereço dele não
+// roda nada na página.
 // `NODE_PATH=$(npm root -g) npm run -s e2e:imagem-na-conversa`; com CAPTURAS=pasta, grava as capturas.
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
@@ -45,6 +48,81 @@ const IMAGEM = `(async (cor) => {
   dt.items.add(new File([blob], 'image.png', { type: 'image/png' }));
   return dt;
 })`;
+
+/** Um arquivo qualquer (o nome, o tipo e o conteúdo em texto) como o `DataTransfer` do soltar. */
+const ARQUIVO = `((nome, tipo, conteudo) => {
+  const dt = new DataTransfer();
+  dt.items.add(new File([conteudo], nome, { type: tipo }));
+  return dt;
+})`;
+
+const PDF_LONGO = 'roteiro-da-chamada-especial-de-fim-de-ano-versao-final-revisada-pela-equipe-de-arte.pdf';
+
+/** Solta o arquivo na conversa e espera ele subir, em cima do campo. */
+async function soltarNaConversa(p, ...arquivo) {
+  const dt = await p.evaluateHandle(([fazer, ...a]) => eval(fazer)(...a), [ARQUIVO, ...arquivo]);
+  await p.locator('.conversa-lista').dispatchEvent('dragenter', { dataTransfer: dt });
+  await p.locator('.soltar').waitFor();
+  await p.locator('.conversa-lista').dispatchEvent('drop', { dataTransfer: dt });
+  await p.locator('.soltar').waitFor({ state: 'detached' });
+  await p.locator('.conversa-pe .conversa-para-mandar li.arquivo:not(.subindo)').waitFor();
+}
+
+/** Manda o que espera e devolve o cartão do arquivo no comentário novo. */
+async function mandarOArquivo(p, enviar) {
+  const cartoes = p.locator('.conversa-lista .conversa-arquivo');
+  const jaHavia = await cartoes.count();
+  await enviar.click();
+  await p.waitForFunction((n) => document.querySelectorAll('.conversa-lista .conversa-arquivo').length > n, jaHavia);
+  await p.locator('.conversa-pe .conversa-para-mandar').waitFor({ state: 'detached' });
+  return cartoes.last();
+}
+
+/** #527: o PDF de nome longo espera no cartão pequeno, vira o cartão no comentário e baixa com o nome original. */
+async function verOPdf(p, enviar, nome, tela, modo) {
+  await soltarNaConversa(p, PDF_LONGO, 'application/pdf', '%PDF-1.4\n%fictício\n');
+  const esperando = p.locator('.conversa-pe .conversa-para-mandar li.arquivo');
+  assert.match(await esperando.textContent(), /roteiro-da-chamada/, `${nome}: o PDF espera com o nome`);
+  assert.ok(await esperando.getByRole('button', { name: `Tirar ${PDF_LONGO}` }).isVisible(), `${nome}: o × do PDF que espera`);
+  const pe = await p.locator('.conversa-pe').boundingBox();
+  const caixa = await esperando.boundingBox();
+  assert.ok(caixa.x >= pe.x && caixa.x + caixa.width <= pe.x + pe.width + 0.5, `${nome}: o cartão que espera dentro do pé (${JSON.stringify([caixa, pe])})`);
+  if (CAPTURAS) await p.screenshot({ path: join(CAPTURAS, `pdf-esperando-${tela}-${modo}.png`) });
+  const cartao = await mandarOArquivo(p, enviar);
+  assert.match(await cartao.textContent(), /roteiro-da-chamada/, `${nome}: o cartão com o nome`);
+  assert.equal(await cartao.getAttribute('download'), PDF_LONGO, `${nome}: o baixar leva o nome original`);
+  assert.ok(await cartao.evaluate((a) => a.scrollWidth <= a.clientWidth + 1), `${nome}: o nome longo quebra dentro do cartão`);
+  const doCartao = await cartao.boundingBox();
+  const lista = await p.locator('.conversa-lista').boundingBox();
+  assert.ok(doCartao.x >= lista.x && doCartao.x + doCartao.width <= lista.x + lista.width + 0.5, `${nome}: o cartão dentro da conversa`);
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${nome}: nada rola de lado com o PDF`);
+  const [baixado] = await Promise.all([p.waitForEvent('download'), cartao.click()]);
+  assert.equal(baixado.suggestedFilename(), PDF_LONGO, `${nome}: o baixar entrega o nome original`);
+  await cartao.scrollIntoViewIfNeeded();
+  if (CAPTURAS) await p.screenshot({ path: join(CAPTURAS, `conversa-com-pdf-${tela}-${modo}.png`) });
+}
+
+/** #527: o SVG com script vai na conversa como arquivo; o endereço dele só baixa e não roda nada. */
+async function verOSvg(p, ctx, enviar, nome) {
+  await soltarNaConversa(p, 'desenho.svg', 'image/svg+xml', '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"><script>alert(2)</script></svg>');
+  const cartao = await mandarOArquivo(p, enviar);
+  const caminho = await cartao.getAttribute('href');
+  const cabecalhos = await p.evaluate(async (c) => Object.fromEntries((await fetch(c)).headers), caminho);
+  assert.equal(cabecalhos['content-type'], 'application/octet-stream', `${nome}: o SVG vai num tipo que não roda`);
+  assert.match(cabecalhos['content-disposition'], /^attachment/, `${nome}: o SVG só baixa`);
+  assert.equal(cabecalhos['x-content-type-options'], 'nosniff', `${nome}: sem o navegador adivinhar o tipo`);
+  const aba = await ctx.newPage();
+  let rodou = false;
+  aba.on('dialog', (d) => {
+    rodou = true;
+    return d.dismiss();
+  });
+  await aba.goto(new URL(caminho, p.url()).href).catch(() => {});
+  await aba.waitForTimeout(500);
+  assert.equal(rodou, false, `${nome}: abrir o endereço do SVG não roda o script`);
+  assert.notEqual(await aba.evaluate(() => document.contentType).catch(() => ''), 'image/svg+xml', `${nome}: o SVG não abre como página`);
+  await aba.close();
+}
 
 /** A imagem da tela cheia inteira dentro da janela. */
 async function cabeNaJanela(p, nome) {
@@ -137,7 +215,7 @@ async function verATelaCheia(p, enviar, nome, tela, modo) {
       const { ctx, p, erros } = await abrirAConversa(c, viewport, esquema, LIA);
       const pe = p.locator('.conversa-pe');
       const enviar = pe.getByRole('button', { name: 'Comentar' });
-      assert.ok(await pe.getByRole('button', { name: 'Mandar uma imagem' }).isVisible(), `${nome}: o clipe ao lado do campo`);
+      assert.ok(await pe.getByRole('button', { name: 'Mandar um arquivo' }).isVisible(), `${nome}: o clipe ao lado do campo`);
       // o Ctrl+V no campo de comentar
       await pe.locator('textarea').focus();
       await p.evaluate(async (fazer) => {
@@ -182,6 +260,8 @@ async function verATelaCheia(p, enviar, nome, tela, modo) {
       assert.equal(await p.locator('.cu-anexo.subindo').count(), 0, `${nome}: o solto na conversa não vai para os anexos do card`);
       if (CAPTURAS) await p.screenshot({ path: join(CAPTURAS, `imagem-esperando-${tela}-${modo}.png`) });
       await verATelaCheia(p, enviar, nome, tela, modo);
+      await verOPdf(p, enviar, nome, tela, modo);
+      if (tela === 'computador' && esquema === 'light') await verOSvg(p, ctx, enviar, nome);
       assert.deepEqual(erros, [], `${nome}: sem erro na página`);
       console.log(`ok ${nome}`);
       await ctx.close();

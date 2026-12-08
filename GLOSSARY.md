@@ -224,12 +224,13 @@ bolinha da etapa), e a conversa abre sozinha. Fica só no PROMeiro: não vai ao 
 _Evitar_: chat, mensagens, comentários do Trello
 
 **Arquivo da conversa**:
-O arquivo que vai junto de um comentário da **conversa do card** (#526): por agora, a imagem colada (Ctrl+V), solta na
-conversa ou escolhida no clipe ao lado do campo (no celular, também a câmera), até 30 MB. Aparece em miniatura no
-comentário, e o texto fica opcional. O toque na miniatura abre a imagem em tela cheia, com as setas para as outras
-imagens da conversa (#528). O PROMeiro guarda no banco, como o **anexo** (entra no backup), com o tipo da
-conversa: não vai ao Trello e não entra nos anexos do card. Apagar o comentário apaga o arquivo, com o mesmo desfazer;
-o aviso da menção diz o que veio ("uma imagem").
+O arquivo que vai junto de um comentário da **conversa do card** (#526, #527): qualquer arquivo até 30 MB, colado
+(Ctrl+V), solto na conversa ou escolhido no clipe ao lado do campo (no celular, também a câmera). O texto fica opcional.
+A imagem aparece em miniatura no comentário, e o toque nela abre a tela cheia, com as setas para as outras imagens da
+conversa (#528). O resto aparece num cartão com o nome e o tamanho, para baixar com o nome original. O SVG, o HTML, os
+scripts e o tipo desconhecido só baixam: nunca abrem na página. O PROMeiro guarda no banco, como o **anexo** (entra no
+backup), com o tipo da conversa: não vai ao Trello e não entra nos anexos do card. Apagar o comentário apaga o arquivo,
+com o mesmo desfazer; o aviso da menção diz o que veio ("uma imagem", "roteiro.pdf", "uma imagem e dois arquivos").
 _Evitar_: anexo (é o do card), mídia
 
 **Bloco de decupagem**:

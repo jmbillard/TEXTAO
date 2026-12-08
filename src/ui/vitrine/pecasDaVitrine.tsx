@@ -954,6 +954,16 @@ export const VITRINE: Record<string, NaVitrine> = {
           />
         </div>
       )),
+      v('um PDF de nome longo e um áudio', () => (
+        <div style={{ width: 300 }}>
+          <ArquivosDoComentario
+            arquivos={[
+              { id: 'vp', nome: 'roteiro-da-chamada-especial-de-fim-de-ano-versao-final-revisada.pdf', mime: 'application/pdf', tamanho: 1_250_000, caminho: '#' },
+              { id: 'va', nome: 'recado.m4a', mime: 'audio/mp4', tamanho: 420_000, caminho: '#' },
+            ]}
+          />
+        </div>
+      )),
     ],
   },
   ImagemEmTelaCheia: { grupo: 'card', variacoes: [v('a segunda de três', () => <TelaCheiaNaCaixa />, { largo: true })] },
@@ -963,11 +973,27 @@ export const VITRINE: Record<string, NaVitrine> = {
       v('uma pronta, uma subindo', () => (
         <ArquivosParaMandar
           lista={[
-            { chave: '1', nome: 'referencia.png', previa: IMAGEM_DE_EXEMPLO, arquivo: { id: 'v1', nome: 'referencia.png', mime: 'image/png', tamanho: 48_000, caminho: IMAGEM_DE_EXEMPLO } },
-            { chave: '2', nome: 'colada-08-12-14h05.png', previa: IMAGEM_DE_EXEMPLO },
+            { chave: '1', nome: 'referencia.png', tamanho: 48_000, previa: IMAGEM_DE_EXEMPLO, arquivo: { id: 'v1', nome: 'referencia.png', mime: 'image/png', tamanho: 48_000, caminho: IMAGEM_DE_EXEMPLO } },
+            { chave: '2', nome: 'colada-08-12-14h05.png', tamanho: 52_000, previa: IMAGEM_DE_EXEMPLO },
           ]}
           tirar={() => {}}
         />
+      )),
+      v('um PDF de nome longo', () => (
+        <div style={{ width: 320 }}>
+          <ArquivosParaMandar
+            lista={[
+              {
+                chave: '3',
+                nome: 'roteiro-da-chamada-especial-de-fim-de-ano-versao-final.pdf',
+                tamanho: 1_250_000,
+                previa: '',
+                arquivo: { id: 'v3', nome: 'roteiro-da-chamada-especial-de-fim-de-ano-versao-final.pdf', mime: 'application/pdf', tamanho: 1_250_000, caminho: '#' },
+              },
+            ]}
+            tirar={() => {}}
+          />
+        </div>
       )),
     ],
   },

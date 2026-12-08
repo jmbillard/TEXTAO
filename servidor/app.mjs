@@ -6754,8 +6754,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       };
       const doCard = anexos.arquivoDoCard(doAnexo);
       if (doCard) return servir(doCard, /^image\/|^application\/pdf$/.test(doCard.mime));
-      // o arquivo da conversa do card (#526): a imagem abre na página; o resto, só para baixar. O do comentário apagado,
-      // não (a resposta não pode ficar guardada: o desfazer devolve)
+      // o arquivo da conversa do card (#526): a imagem abre na página; o resto, só para baixar (#527: o SVG, o HTML e o
+      // tipo desconhecido foram guardados como application/octet-stream). O do comentário apagado, não (a resposta não
+      // pode ficar guardada: o desfazer devolve)
       const daConversa = conversaDoCard.arquivo(doAnexo);
       if (daConversa) return servir(daConversa, tipoNaConversa(daConversa.mime) === 'imagem', 'private, no-cache');
       // o PDF do roteiro que foi ao card (#90), pelo endereço fixo que a produção da arte guarda; o id não muda

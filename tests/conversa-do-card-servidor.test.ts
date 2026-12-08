@@ -209,17 +209,17 @@ describe('a imagem na conversa do card (#526)', () => {
     expect((await comentar(ana, url, { texto: 'de novo', arquivos: [a.id] })).status).toBe(400);
   });
 
-  it('recusa acima de 30 MB, o que não é imagem e a imagem de mentira, com o motivo', async () => {
+  it('recusa acima de 30 MB e o arquivo de mentira (a imagem e o PDF que não conferem), com o motivo', async () => {
     const { ana, url } = await preparado();
     const grande = await subir(ana, url, 'enorme.png', new Uint8Array(30 * 1024 * 1024 + 1));
     expect(grande.status).toBe(413);
     expect(((await grande.json()) as { erro: string }).erro).toMatch(/enorme\.png é grande demais: a conversa recebe até 30 MB/);
-    const pdf = await subir(ana, url, 'roteiro.pdf', Buffer.from('%PDF-1.4'));
-    expect(pdf.status).toBe(400);
-    expect(((await pdf.json()) as { erro: string }).erro).toMatch(/não é imagem/);
     const falsa = await subir(ana, url, 'falsa.png', Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'));
     expect(falsa.status).toBe(400);
     expect(((await falsa.json()) as { erro: string }).erro).toMatch(/não parece uma imagem/);
+    const pdfFalso = await subir(ana, url, 'falso.pdf', Buffer.from('não sou PDF'));
+    expect(pdfFalso.status).toBe(400);
+    expect(((await pdfFalso.json()) as { erro: string }).erro).toMatch(/não parece um PDF/);
   });
 
   it('quem não tem a permissão de comentar vê a imagem, mas não manda', async () => {
@@ -254,5 +254,74 @@ describe('a imagem na conversa do card (#526)', () => {
     expect((await comentar(ana, url, { texto: '@Edu Lopes olha o print', arquivos: [a.id] })).status).toBe(201);
     const { avisos } = (await (await edu('/api/inicio/avisos')).json()) as { avisos: { tipo: string; texto: string; arquivos?: string }[] };
     expect(avisos.find((x) => x.tipo === 'mencao')).toMatchObject({ texto: '@Edu Lopes olha o print', arquivos: 'uma imagem' });
+  });
+});
+
+/* Qualquer arquivo na conversa (#527): o que não é imagem vai como arquivo, para baixar com o nome original. O SVG, o
+   HTML e o tipo desconhecido vão num tipo que o navegador não roda; a assinatura só barra o tipo conhecido que não
+   confere. */
+describe('qualquer arquivo na conversa do card (#527)', () => {
+  type Arquivo = { id: string; nome: string; mime: string; tamanho: number; caminho: string };
+  const subir = (quem: (c: string, i?: RequestInit) => Promise<Response>, url: string, nome: string, dados: Uint8Array) =>
+    quem(`${url}/arquivo`, { method: 'POST', body: new Uint8Array(dados), headers: { 'content-type': 'application/octet-stream', 'x-arquivo': encodeURIComponent(nome) } });
+  const arquivoDe = async (r: Response) => ((await r.json()) as { arquivo: Arquivo }).arquivo;
+  const comentar = (quem: (c: string, i?: RequestInit) => Promise<Response>, url: string, corpo: Record<string, unknown>) => quem(url, { method: 'POST', body: JSON.stringify(corpo) });
+  // o docx é um ZIP: o começo PK basta (a assinatura do Office não é conferida)
+  const PDF = Buffer.from('%PDF-1.4\n%fictício\n');
+  const DOCX = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00, 0x06, 0x00]);
+  const DESCONHECIDO = Buffer.from([0x00, 0x13, 0x37, 0x42, 0x99]);
+  const SVG = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"><script>alert(2)</script></svg>');
+  const HTML = Buffer.from('<!doctype html><script>alert(1)</script>');
+
+  /** Manda o arquivo num comentário e lê de volta, como quem lê a conversa. */
+  async function mandarELer(nome: string, dados: Uint8Array) {
+    const { ana, edu, url, ler } = await preparado();
+    const r = await subir(ana, url, nome, dados);
+    expect(r.status).toBe(201);
+    const a = await arquivoDe(r);
+    expect((await comentar(ana, url, { arquivos: [a.id] })).status).toBe(201);
+    const [c] = (await ler(edu)).comentarios as (Comentario & { arquivos: Arquivo[] })[];
+    const lido = await edu(c.arquivos[0].caminho);
+    return { a, lidos: c.arquivos, lido };
+  }
+
+  it.each([
+    ['o PDF', 'roteiro.pdf', PDF, 'application/pdf'],
+    ['o arquivo do Office', 'orçamento final.docx', DOCX, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+    ['o tipo desconhecido', 'projeto.aep', DESCONHECIDO, 'application/octet-stream'],
+  ])('%s vira o arquivo do comentário e baixa com o nome original', async (_, nome, dados, mime) => {
+    const { a, lidos, lido } = await mandarELer(nome as string, dados as Uint8Array);
+    expect(a).toMatchObject({ nome, mime, tamanho: (dados as Uint8Array).length });
+    expect(lidos.map((x) => x.nome)).toEqual([nome]);
+    expect(lido.status).toBe(200);
+    expect(lido.headers.get('content-type')).toBe(mime);
+    expect(lido.headers.get('content-disposition')).toBe(`attachment; filename="${(nome as string).replace(/[^\x20-\x7e]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(nome as string)}`);
+    expect(Buffer.from(await lido.arrayBuffer()).equals(Buffer.from(dados as Uint8Array))).toBe(true);
+  });
+
+  it.each([
+    ['o SVG', 'desenho.svg', SVG],
+    ['o HTML', 'pagina.html', HTML],
+  ])('%s só baixa: num tipo que não roda, sem o navegador adivinhar', async (_, nome, dados) => {
+    const { a, lido } = await mandarELer(nome as string, dados as Uint8Array);
+    expect(a.mime).toBe('application/octet-stream');
+    expect(lido.status).toBe(200);
+    expect(lido.headers.get('content-type')).toBe('application/octet-stream');
+    expect(lido.headers.get('content-disposition')).toMatch(/^attachment; /);
+    expect(lido.headers.get('x-content-type-options')).toBe('nosniff');
+  });
+
+  it('o aviso da menção diz o nome do arquivo; com vários, as contas', async () => {
+    const { ana, edu, url } = await preparado();
+    const pdf = await arquivoDe(await subir(ana, url, 'roteiro.pdf', PDF));
+    expect((await comentar(ana, url, { texto: '@Edu Lopes o roteiro', arquivos: [pdf.id] })).status).toBe(201);
+    const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+    const varios = [await subir(ana, url, 'print.png', PNG), await subir(ana, url, 'a.pdf', PDF), await subir(ana, url, 'b.docx', DOCX)];
+    const ids = await Promise.all(varios.map(async (r) => (await arquivoDe(r)).id));
+    expect((await comentar(ana, url, { texto: '@Edu Lopes tudo junto', arquivos: ids })).status).toBe(201);
+    const { avisos } = (await (await edu('/api/inicio/avisos')).json()) as { avisos: { tipo: string; texto: string; arquivos?: string }[] };
+    const mencoes = avisos.filter((x) => x.tipo === 'mencao');
+    expect(mencoes.find((x) => x.texto === '@Edu Lopes o roteiro')).toMatchObject({ arquivos: 'roteiro.pdf' });
+    expect(mencoes.find((x) => x.texto === '@Edu Lopes tudo junto')).toMatchObject({ arquivos: 'uma imagem e dois arquivos' });
   });
 });
