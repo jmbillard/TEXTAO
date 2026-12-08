@@ -18,6 +18,7 @@ import { CampoDoCadastro } from '../AgendaDeFilmes';
 import { Compartilhar, type Convite } from '../Compartilhar';
 import { EtiquetaDeNovo, EtiquetaMudou } from '../ConversaDoCard';
 import { ArquivosDoComentario, ArquivosParaMandar } from '../ArquivosDaConversa';
+import { ImagemEmTelaCheia } from '../ImagemEmTelaCheia';
 import { CaixinhaDoDesfazer } from '../desfazer';
 import { EscolhaDoEstilo } from '../EstiloVisual';
 import { EtiquetaDaCampanha } from '../EtiquetaDaCampanha';
@@ -190,6 +191,33 @@ const MOVIMENTO = 'É um movimento (a curva e o tempo), sem peça parada para ve
 /** Uma imagem de exemplo, gerada aqui (deitada, 3:2: na capa quadrada, o cover centralizado corta as pontas). É uma
     figura, não a interface: as cores são do desenho. */
 const IMAGEM_DE_EXEMPLO = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200"><rect width="300" height="200" fill="teal"/><circle cx="150" cy="100" r="62" fill="gold"/><rect x="0" y="0" width="40" height="200" fill="tomato"/><rect x="260" y="0" width="40" height="200" fill="tomato"/></svg>')}`;
+/** As imagens fictícias da tela cheia: a mesma figura em três cores, deitada, em pé e deitada. */
+const IMAGENS_DA_TELA_CHEIA = [
+  ['print-a', 'teal', 300, 200],
+  ['print-b', 'slateblue', 200, 300],
+  ['print-c', 'darkorange', 300, 200],
+].map(([id, cor, l, a]) => ({
+  id: String(id),
+  nome: `${id}.png`,
+  caminho: `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${l}" height="${a}"><rect width="${l}" height="${a}" fill="${cor}"/><circle cx="${Number(l) / 2}" cy="${Number(a) / 2}" r="60" fill="gold"/></svg>`)}`,
+}));
+
+/** A tela cheia presa numa caixa da Vitrine (a `dentroDe`), aberta na segunda imagem; o fechar deixa o botão de reabrir. */
+function TelaCheiaNaCaixa() {
+  const [caixa, setCaixa] = useState<HTMLDivElement | null>(null);
+  const [aberta, setAberta] = useState(true);
+  return (
+    <div ref={setCaixa} style={{ position: 'relative', width: '100%', height: 380, overflow: 'hidden', borderRadius: 12 }}>
+      {!aberta && (
+        <button type="button" className="botao" style={{ margin: 16 }} onClick={() => setAberta(true)}>
+          Abrir a tela cheia
+        </button>
+      )}
+      {aberta && caixa && <ImagemEmTelaCheia imagens={IMAGENS_DA_TELA_CHEIA} aberta="print-b" dentroDe={caixa} fechar={() => setAberta(false)} />}
+    </div>
+  );
+}
+
 const SERVIDOR = (o: string) => `Lê ${o} no servidor ao montar: a vitrine com dados de mentira fica para depois.`;
 const PRIVADA = (onde: string) => `Não é exportada: mora dentro ${onde} e só aparece lá.`;
 
@@ -928,6 +956,7 @@ export const VITRINE: Record<string, NaVitrine> = {
       )),
     ],
   },
+  ImagemEmTelaCheia: { grupo: 'card', variacoes: [v('a segunda de três', () => <TelaCheiaNaCaixa />, { largo: true })] },
   ArquivosParaMandar: {
     grupo: 'card',
     variacoes: [

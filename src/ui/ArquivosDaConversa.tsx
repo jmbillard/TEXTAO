@@ -85,14 +85,28 @@ export function ArquivosParaMandar({ lista, tirar }: { lista: readonly ArquivoPa
   );
 }
 
-/** Os arquivos de um comentário: a imagem em miniatura (o clique abre numa aba nova); o resto, o nome e o tamanho. */
-export function ArquivosDoComentario({ arquivos }: { arquivos: readonly ArquivoDaConversa[] }) {
+/** Os arquivos de um comentário: a imagem em miniatura; o resto, o nome e o tamanho.
+    @param abrir abre a imagem em tela cheia (#528); sem ele, e com Ctrl ou o botão do meio, a imagem abre numa aba nova */
+export function ArquivosDoComentario({ arquivos, abrir }: { arquivos: readonly ArquivoDaConversa[]; abrir?: (id: string) => void }) {
   if (!arquivos.length) return null;
   return (
     <div className={`conversa-arquivos${arquivos.length > 1 ? ' varios' : ''}`}>
       {arquivos.map((a) =>
         tipoNaConversa(a.mime) === 'imagem' ? (
-          <a key={a.id} className="conversa-imagem" href={a.caminho} target="_blank" rel="noopener" title={a.nome}>
+          <a
+            key={a.id}
+            className="conversa-imagem"
+            href={a.caminho}
+            target="_blank"
+            rel="noopener"
+            title={a.nome}
+            data-arquivo={a.id}
+            onClick={(e) => {
+              if (!abrir || e.ctrlKey || e.metaKey || e.shiftKey) return;
+              e.preventDefault();
+              abrir(a.id);
+            }}
+          >
             <img src={a.caminho} alt={a.nome} loading="lazy" />
           </a>
         ) : (

@@ -57,3 +57,7 @@ export function arquivosEscritos(arquivos: readonly { mime: string; nome: string
   const conta = (n: number) => POR_EXTENSO[n] ?? String(n);
   return [imagens ? `${conta(imagens)} ${imagens === 1 ? 'imagem' : 'imagens'}` : '', ...outros].filter(Boolean).join(', ');
 }
+
+/** As imagens da conversa, na ordem dos comentários dados (a ordem da tela): as que a tela cheia passa com as setas (#528). */
+export const imagensDaConversa = (comentarios: readonly { arquivos?: readonly ArquivoDaConversa[] }[]): ArquivoDaConversa[] =>
+  comentarios.flatMap((c) => (c.arquivos ?? []).filter((a) => tipoNaConversa(a.mime) === 'imagem'));

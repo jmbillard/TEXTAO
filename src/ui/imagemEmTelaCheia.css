@@ -1,0 +1,45 @@
+/* A imagem em tela cheia (#528): a mesa quase opaca por cima de tudo, a barra do nome com o baixar e o fechar, e o palco
+   onde a imagem cabe inteira (presa no meio, sem vazar) com as setas dos lados. */
+.imagem-tela-cheia {
+  --folga-da-imagem: 72px;
+  position: fixed; inset: 0; z-index: 80; display: grid; grid-template-rows: auto minmax(0, 1fr);
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  background: color-mix(in srgb, var(--mesa) 94%, transparent); color: var(--tinta); outline: none;
+  overscroll-behavior: contain; animation: abrir-tela-cheia 0.18s ease-out; -webkit-tap-highlight-color: transparent;
+}
+.imagem-tela-cheia.na-caixa { position: absolute; z-index: 1; }
+@keyframes abrir-tela-cheia { from { opacity: 0; } }
+
+.imagem-tela-cheia-topo { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 12px 16px; }
+.imagem-tela-cheia-nome { flex: 1; min-width: 0; margin: 0; font-size: 14px; overflow-wrap: anywhere; }
+.imagem-tela-cheia-conta { margin-left: 10px; color: var(--tinta2); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.imagem-tela-cheia-botao {
+  display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%;
+  background: var(--papel); color: var(--tinta); box-shadow: var(--sombra-leve); cursor: pointer;
+  transition: background-color var(--rapido) var(--suave), opacity var(--rapido) var(--suave);
+}
+.imagem-tela-cheia-botao:hover { background: var(--neutro); }
+.imagem-tela-cheia-botao:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
+.imagem-tela-cheia-botao[aria-disabled='true'] { opacity: 0.35; cursor: default; }
+.imagem-tela-cheia-botao[aria-disabled='true']:hover { background: var(--papel); }
+
+/* a imagem presa no meio do palco, no tamanho dela ou menor, nunca maior que o palco (em pé e deitado) */
+.imagem-tela-cheia-palco { position: relative; min-height: 0; }
+.imagem-tela-cheia-palco img {
+  position: absolute; inset: 0; margin: auto; display: block;
+  max-width: calc(100% - 2 * var(--folga-da-imagem)); max-height: calc(100% - 24px);
+  border-radius: 8px; box-shadow: var(--sombra-folha); user-select: none;
+}
+.imagem-tela-cheia-seta { position: absolute; top: 50%; translate: 0 -50%; }
+.imagem-tela-cheia-seta.anterior { left: 16px; }
+.imagem-tela-cheia-seta.seguinte { right: 16px; }
+
+/* no celular, a imagem ocupa a largura e as setas ficam por cima dela, nos lados */
+@media (max-width: 600px), (max-height: 500px) {
+  .imagem-tela-cheia { --folga-da-imagem: 8px; }
+  .imagem-tela-cheia-topo { padding: 8px 8px 8px 16px; }
+  .imagem-tela-cheia-seta.anterior { left: 8px; }
+  .imagem-tela-cheia-seta.seguinte { right: 8px; }
+}
+@media (prefers-reduced-motion: reduce) { .imagem-tela-cheia { animation: none; } }

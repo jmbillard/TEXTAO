@@ -2,6 +2,9 @@
 // confere a miniatura no comentário (carregada do servidor), também na tela de quem já estava com a conversa aberta, sem
 // recarregar. Solta outra na conversa, com o "Pode soltar" dela, e ela espera em cima do campo. No computador e no celular
 // em pé, no claro e no escuro; nada vaza de lado.
+// #528: manda a solta também e abre a penúltima imagem em tela cheia. A seta do teclado passa para a seguinte e para na
+// última; a seta da tela volta. A imagem cabe na janela (no celular, em pé e deitado). O Esc fecha e devolve o foco à
+// miniatura, com a conversa no mesmo lugar; o toque fora da imagem também fecha.
 // `NODE_PATH=$(npm root -g) npm run -s e2e:imagem-na-conversa`; com CAPTURAS=pasta, grava as capturas.
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
@@ -20,7 +23,8 @@ async function abrirAConversa(c, viewport, colorScheme, email) {
   await festa.scrollIntoViewIfNeeded();
   await festa.click();
   await p.getByRole('dialog').locator('.cu-area').waitFor();
-  if (!(await p.locator('.conversa-do-card').count())) await p.locator('.cu-conversa').click();
+  // com novidade, a conversa abre sozinha depois da leitura: espera um pouco antes de abrir à mão (senão o clique fecha)
+  await p.locator('.conversa-do-card').waitFor({ timeout: 2000 }).catch(() => p.locator('.cu-conversa').click());
   await p.locator('.conversa-pe textarea').waitFor();
   await assentou(p);
   return aberto;
@@ -41,6 +45,83 @@ const IMAGEM = `(async (cor) => {
   dt.items.add(new File([blob], 'image.png', { type: 'image/png' }));
   return dt;
 })`;
+
+/** A imagem da tela cheia inteira dentro da janela. */
+async function cabeNaJanela(p, nome) {
+  const img = p.locator('.imagem-tela-cheia-palco img');
+  await p.waitForFunction(() => {
+    const i = document.querySelector('.imagem-tela-cheia-palco img');
+    return i && i.complete && i.naturalWidth > 0;
+  });
+  const r = await img.boundingBox();
+  const v = p.viewportSize();
+  assert.ok(r.width > 0 && r.x >= 0 && r.y >= 0 && r.x + r.width <= v.width + 0.5 && r.y + r.height <= v.height + 0.5, `${nome}: a imagem cabe na janela (${JSON.stringify([r, v])})`);
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${nome}: nada rola de lado na tela cheia`);
+}
+
+/** #528: manda a imagem que espera, abre a penúltima em tela cheia, passa, volta e fecha (Esc e toque fora). */
+async function verATelaCheia(p, enviar, nome, tela, modo) {
+  const miniaturas = p.locator('.conversa-lista .conversa-arquivos img');
+  const jaHavia = await miniaturas.count();
+  await enviar.click();
+  await p.waitForFunction((n) => {
+    const is = [...document.querySelectorAll('.conversa-lista .conversa-arquivos img')];
+    return is.length > n && is.every((i) => i.complete && i.naturalWidth > 0);
+  }, jaHavia);
+  const n = await miniaturas.count();
+  const penultima = miniaturas.nth(n - 2);
+  const caminhoDe = (img) => img.evaluate((i) => i.getAttribute('src'));
+  const [dela, daUltima] = [await caminhoDe(penultima), await caminhoDe(miniaturas.nth(n - 1))];
+  await penultima.scrollIntoViewIfNeeded();
+  const lista = p.locator('.conversa-lista');
+  const rolagem = await lista.evaluate((e) => e.scrollTop);
+  await penultima.click();
+  const cheia = p.locator('.imagem-tela-cheia');
+  await cheia.waitFor();
+  const naTela = () => caminhoDe(cheia.locator('.imagem-tela-cheia-palco img'));
+  assert.equal(await naTela(), dela, `${nome}: abre a imagem tocada`);
+  assert.ok(await p.evaluate(() => !!document.activeElement?.closest('.imagem-tela-cheia')), `${nome}: o foco vai para a tela cheia`);
+  await cabeNaJanela(p, nome);
+  const seguinte = cheia.getByRole('button', { name: 'Imagem seguinte' });
+  assert.equal(await seguinte.getAttribute('aria-disabled'), null, `${nome}: a seta da seguinte ligada`);
+  await p.keyboard.press('ArrowRight');
+  assert.equal(await naTela(), daUltima, `${nome}: a seta do teclado passa para a seguinte`);
+  assert.equal(await seguinte.getAttribute('aria-disabled'), 'true', `${nome}: na última, a seta da seguinte apagada`);
+  await p.keyboard.press('ArrowRight');
+  assert.equal(await naTela(), daUltima, `${nome}: para na última`);
+  assert.match(await cheia.textContent(), new RegExp(`${n} de ${n}`), `${nome}: o "N de N" na última`);
+  const baixar = cheia.getByRole('link', { name: /^Baixar/ });
+  assert.equal(await baixar.getAttribute('href'), daUltima, `${nome}: o baixar leva a imagem à vista`);
+  assert.notEqual(await baixar.getAttribute('download'), null, `${nome}: o baixar baixa`);
+  await cheia.getByRole('button', { name: 'Imagem anterior' }).click();
+  assert.equal(await naTela(), dela, `${nome}: a seta da tela volta para a anterior`);
+  await cabeNaJanela(p, nome);
+  if (CAPTURAS) await p.screenshot({ path: join(CAPTURAS, `tela-cheia-${tela}-${modo}.png`) });
+  await p.keyboard.press('Escape');
+  await cheia.waitFor({ state: 'detached' });
+  assert.ok(await p.locator('.conversa-do-card').isVisible(), `${nome}: o Esc fecha só a tela cheia, a conversa continua`);
+  assert.ok(await penultima.evaluate((i) => document.activeElement === i.closest('a')), `${nome}: o foco volta para a miniatura`);
+  assert.equal(await lista.evaluate((e) => e.scrollTop), rolagem, `${nome}: a conversa no mesmo lugar`);
+  // o celular deitado: a imagem continua cabendo (a conversa vira a gaveta, e a tela cheia fica aberta ao girar)
+  const emPe = p.viewportSize();
+  if (tela === 'celular') {
+    await penultima.click();
+    await cheia.waitFor();
+    await p.setViewportSize({ width: emPe.height, height: emPe.width });
+    await p.waitForTimeout(300);
+    assert.equal(await naTela(), dela, `${nome}: girar o celular não fecha a tela cheia`);
+    await cabeNaJanela(p, `${nome} deitado`);
+    if (CAPTURAS) await p.screenshot({ path: join(CAPTURAS, `tela-cheia-celular-deitado-${modo}.png`) });
+  } else {
+    await penultima.click();
+    await cheia.waitFor();
+  }
+  // o toque fora da imagem também fecha
+  await cheia.locator('.imagem-tela-cheia-palco').click({ position: { x: 4, y: 4 } });
+  await cheia.waitFor({ state: 'detached' });
+  assert.ok(await p.locator('.conversa-do-card').isVisible(), `${nome}: o toque fora fecha só a tela cheia`);
+  if (tela === 'celular') await p.setViewportSize(emPe);
+}
 
 (async () => {
   const c = await montar();
@@ -100,6 +181,7 @@ const IMAGEM = `(async (cor) => {
       await pe.locator('.conversa-para-mandar li:not(.subindo)').waitFor();
       assert.equal(await p.locator('.cu-anexo.subindo').count(), 0, `${nome}: o solto na conversa não vai para os anexos do card`);
       if (CAPTURAS) await p.screenshot({ path: join(CAPTURAS, `imagem-esperando-${tela}-${modo}.png`) });
+      await verATelaCheia(p, enviar, nome, tela, modo);
       assert.deepEqual(erros, [], `${nome}: sem erro na página`);
       console.log(`ok ${nome}`);
       await ctx.close();

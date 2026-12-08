@@ -6,9 +6,10 @@ import { fiosDosComentarios } from '../modelo/comentarios';
 import { novosDesde, podeMexerNoComentario, type ComentarioDoCard } from '../modelo/comentariosDoCard';
 import { useLadoDoCardAberto } from './CardAberto';
 import { useTelaDeTablet } from './faixa';
-import { ACEITAR_NA_CONVERSA } from '../modelo/arquivosDaConversa';
+import { ACEITAR_NA_CONVERSA, imagensDaConversa } from '../modelo/arquivosDaConversa';
 import { useAnexarNaJanela } from './AnexosDoCard';
 import { ArquivosDoComentario, ArquivosParaMandar, useArquivosParaMandar } from './ArquivosDaConversa';
+import { ImagemEmTelaCheia } from './ImagemEmTelaCheia';
 import { CaixaDeComentario, ItemDoFio } from './FioDoComentario';
 import { Icone } from './icones';
 import { AvisoDeSoltar, BotaoDeVoltar, useSeletorDeArquivos } from './pecas';
@@ -214,6 +215,9 @@ export function PainelDaConversa({ conversa, apagado, avisar }: { conversa: Conv
   const { aberto, lida, comentarios, destacados, fechar } = conversa;
   const [respondendo, setRespondendo] = useState<string | null>(null);
   const [editando, setEditando] = useState<string | null>(null);
+  // a imagem aberta em tela cheia (#528); ao fechar, o foco volta para a miniatura dela
+  const [vendo, setVendo] = useState<string | null>(null);
+  const fecharAImagem = useCallback(() => setVendo(null), []);
   const lista = useRef<HTMLDivElement>(null);
   const pe = useRef<HTMLElement>(null);
   const paraMandar = useArquivosParaMandar(conversa.producao, avisar);
@@ -236,6 +240,7 @@ export function PainelDaConversa({ conversa, apagado, avisar }: { conversa: Conv
   const eu = lida?.eu.toLowerCase() ?? '';
   const pessoas = lida?.pessoas ?? [];
   const fios = fiosDosComentarios(comentarios);
+  const imagens = imagensDaConversa(fios.flatMap((f): ComentarioDoCard[] => [f, ...f.respostas]));
   const nDestacados = destacados.size;
   const fecharComEsc = (e: React.KeyboardEvent) => {
     // o balão da pessoa (em outro lugar da página, pelo portal) trata o Esc dele
@@ -254,7 +259,7 @@ export function PainelDaConversa({ conversa, apagado, avisar }: { conversa: Conv
         pessoas={pessoas}
         avatar={<BolinhaDoFio c={c} />}
         editado={!!c.editadoEm}
-        anexo={c.arquivos?.length ? <ArquivosDoComentario arquivos={c.arquivos} /> : undefined}
+        anexo={c.arquivos?.length ? <ArquivosDoComentario arquivos={c.arquivos} abrir={setVendo} /> : undefined}
         acoes={
           (podeEditar || podeApagar) && editando !== c.id ? (
             <span className="conversa-acoes">
@@ -292,101 +297,107 @@ export function PainelDaConversa({ conversa, apagado, avisar }: { conversa: Conv
       />
     );
   };
-  return createPortal(
-    <aside className={`conversa-do-card${naGaveta ? ' na-gaveta cartao caixa-que-sobe-cartao' : ''}`} aria-label="Conversa do card" onKeyDown={fecharComEsc}>
-      <header className="conversa-cabeca">
-        <BotaoDeVoltar rotulo="Card" voltar={fechar} className="conversa-voltar" />
-        <h3>Conversa</h3>
-        <span className="conversa-quantos">{plural(comentarios.length, 'comentário', 'comentários')}</span>
-        <button type="button" className="card-aberto-fechar conversa-fechar" aria-label="Fechar a conversa" title="Fechar a conversa (Esc)" onClick={fechar}>
-          <Icone nome="fechar" tam={18} traco={1.8} />
-        </button>
-      </header>
-      <div className="conversa-lista" ref={lista}>
-        {lida && (
-          <p className={`conversa-desde${nDestacados ? ' tem' : ''}`}>
-            {nDestacados ? (
-              <>
-                <EtiquetaDeNovo texto={plural(nDestacados, 'novo', 'novos')} /> desde a sua última visita
-              </>
-            ) : conversa.visitaInicial ? (
-              'nada novo desde a sua última visita'
-            ) : comentarios.length ? (
-              'a primeira vez que você abre a conversa'
-            ) : (
-              'ninguém comentou ainda'
+  return (
+    <>
+      {createPortal(
+        <aside className={`conversa-do-card${naGaveta ? ' na-gaveta cartao caixa-que-sobe-cartao' : ''}`} aria-label="Conversa do card" onKeyDown={fecharComEsc}>
+          <header className="conversa-cabeca">
+            <BotaoDeVoltar rotulo="Card" voltar={fechar} className="conversa-voltar" />
+            <h3>Conversa</h3>
+            <span className="conversa-quantos">{plural(comentarios.length, 'comentário', 'comentários')}</span>
+            <button type="button" className="card-aberto-fechar conversa-fechar" aria-label="Fechar a conversa" title="Fechar a conversa (Esc)" onClick={fechar}>
+              <Icone nome="fechar" tam={18} traco={1.8} />
+            </button>
+          </header>
+          <div className="conversa-lista" ref={lista}>
+            {lida && (
+              <p className={`conversa-desde${nDestacados ? ' tem' : ''}`}>
+                {nDestacados ? (
+                  <>
+                    <EtiquetaDeNovo texto={plural(nDestacados, 'novo', 'novos')} /> desde a sua última visita
+                  </>
+                ) : conversa.visitaInicial ? (
+                  'nada novo desde a sua última visita'
+                ) : comentarios.length ? (
+                  'a primeira vez que você abre a conversa'
+                ) : (
+                  'ninguém comentou ainda'
+                )}
+              </p>
             )}
-          </p>
-        )}
-        {!lida && <p className="conversa-lendo">Lendo a conversa…</p>}
-        {/* o comentário que chega, o apagado e o que volta pelo desfazer abrem e fecham a vaga (#261) */}
-        <Vagas itens={fios} chave={(f) => f.id}>
-          {(f) => (
-          <article className={`conversa-fio${destacados.has(f.id) ? ' novo' : ''}`} data-comentario={f.id}>
-            {item(f)}
-            <Vagas itens={f.respostas} chave={(r) => r.id}>
-              {(r) => (
-                <div className={`conversa-resposta${destacados.has(r.id) ? ' novo' : ''}`} data-comentario={r.id}>
-                  {item(r)}
-                </div>
+            {!lida && <p className="conversa-lendo">Lendo a conversa…</p>}
+            {/* o comentário que chega, o apagado e o que volta pelo desfazer abrem e fecham a vaga (#261) */}
+            <Vagas itens={fios} chave={(f) => f.id}>
+              {(f) => (
+              <article className={`conversa-fio${destacados.has(f.id) ? ' novo' : ''}`} data-comentario={f.id}>
+                {item(f)}
+                <Vagas itens={f.respostas} chave={(r) => r.id}>
+                  {(r) => (
+                    <div className={`conversa-resposta${destacados.has(r.id) ? ' novo' : ''}`} data-comentario={r.id}>
+                      {item(r)}
+                    </div>
+                  )}
+                </Vagas>
+                {lida?.escreve &&
+                  (respondendo === f.id ? (
+                    <div className="conversa-responder-caixa">
+                      <CaixaDeComentario
+                        pessoas={pessoas}
+                        rotulo="Responder"
+                        dica="Responder… (@ para chamar alguém)"
+                        foco
+                        enviar={async (t) => {
+                          await conversa.comentar(t, f.id);
+                          setRespondendo(null);
+                        }}
+                        cancelar={() => setRespondendo(null)}
+                        avisar={avisar}
+                      />
+                    </div>
+                  ) : (
+                    <button type="button" className="botao-texto conversa-responder" onClick={() => setRespondendo(f.id)}>
+                      responder
+                    </button>
+                  ))}
+              </article>
               )}
             </Vagas>
-            {lida?.escreve &&
-              (respondendo === f.id ? (
-                <div className="conversa-responder-caixa">
-                  <CaixaDeComentario
-                    pessoas={pessoas}
-                    rotulo="Responder"
-                    dica="Responder… (@ para chamar alguém)"
-                    foco
-                    enviar={async (t) => {
-                      await conversa.comentar(t, f.id);
-                      setRespondendo(null);
-                    }}
-                    cancelar={() => setRespondendo(null)}
-                    avisar={avisar}
-                  />
-                </div>
-              ) : (
-                <button type="button" className="botao-texto conversa-responder" onClick={() => setRespondendo(f.id)}>
-                  responder
-                </button>
-              ))}
-          </article>
-          )}
-        </Vagas>
-      </div>
-      <footer className="conversa-pe" ref={pe}>
-        {lida?.escreve ? (
-          // #266: a conversa abre com o foco no campo, para escrever direto
-          <CaixaDeComentario
-            pessoas={pessoas}
-            rotulo="Comentar"
-            dica="Comentar… (@ chama alguém)"
-            enviar={async (t) => {
-              await conversa.comentar(t, undefined, paraMandar.ids);
-              paraMandar.limpar();
-            }}
-            avisar={avisar}
-            foco
-            mensagem
-            vazioVale={paraMandar.ids.length > 0}
-            esperando={paraMandar.subindo}
-            acimaDoCampo={<ArquivosParaMandar lista={paraMandar.lista} tirar={paraMandar.tirar} />}
-            antesDoCampo={
-              <button type="button" className="caixa-de-comentario-clipe" aria-label="Mandar uma imagem" title="Mandar uma imagem (ou cole, ou solte aqui)" onClick={seletor.abrir}>
-                <Icone nome="clipe" tam={18} traco={1.8} />
-              </button>
-            }
-          />
-        ) : (
-          lida && <p className="conversa-so-le">Você só lê a conversa.</p>
-        )}
-        {seletor.elemento}
-      </footer>
-      {soltando && createPortal(<AvisoDeSoltar texto="Vai para a conversa do card: imagem" />, document.body)}
-    </aside>,
-    destino,
+          </div>
+          <footer className="conversa-pe" ref={pe}>
+            {lida?.escreve ? (
+              // #266: a conversa abre com o foco no campo, para escrever direto
+              <CaixaDeComentario
+                pessoas={pessoas}
+                rotulo="Comentar"
+                dica="Comentar… (@ chama alguém)"
+                enviar={async (t) => {
+                  await conversa.comentar(t, undefined, paraMandar.ids);
+                  paraMandar.limpar();
+                }}
+                avisar={avisar}
+                foco
+                mensagem
+                vazioVale={paraMandar.ids.length > 0}
+                esperando={paraMandar.subindo}
+                acimaDoCampo={<ArquivosParaMandar lista={paraMandar.lista} tirar={paraMandar.tirar} />}
+                antesDoCampo={
+                  <button type="button" className="caixa-de-comentario-clipe" aria-label="Mandar uma imagem" title="Mandar uma imagem (ou cole, ou solte aqui)" onClick={seletor.abrir}>
+                    <Icone nome="clipe" tam={18} traco={1.8} />
+                  </button>
+                }
+              />
+            ) : (
+              lida && <p className="conversa-so-le">Você só lê a conversa.</p>
+            )}
+            {seletor.elemento}
+          </footer>
+          {soltando && createPortal(<AvisoDeSoltar texto="Vai para a conversa do card: imagem" />, document.body)}
+        </aside>,
+        destino,
+      )}
+      {/* fora do painel: a gaveta do tablet e o painel do computador trocam de lugar ao girar o celular, e a tela cheia fica */}
+      {vendo && <ImagemEmTelaCheia imagens={imagens} aberta={vendo} origem={() => lista.current?.querySelector<HTMLElement>(`[data-arquivo="${vendo}"]`)} fechar={fecharAImagem} />}
+    </>
   );
 }
 
