@@ -84,7 +84,7 @@ import { criarEtiquetas } from './etiquetas.mjs';
 import { automaticasDaArte, escolhasDaArte, etiquetaComparavel, etiquetasDaArte, recusaDaListaDaEdicao, tomDaCorDoTrello } from '../src/modelo/etiquetas.ts';
 import { ehAlteracao } from '../src/modelo/alteracoes.ts';
 import { LIMITE_DO_ANEXO, nomeDoAnexo, recusaDoAnexo, tamanhoEscrito, tipoAceito } from '../src/modelo/anexosDoCard.ts';
-import { ARQUIVOS_POR_COMENTARIO, LIMITE_DO_ARQUIVO_DA_CONVERSA, mimeNaConversa, recusaDoArquivoDaConversa, tipoNaConversa } from '../src/modelo/arquivosDaConversa.ts';
+import { ARQUIVOS_POR_COMENTARIO, LIMITE_DO_ARQUIVO_DA_CONVERSA, abreNaPagina, mimeNaConversa, recusaDoArquivoDaConversa } from '../src/modelo/arquivosDaConversa.ts';
 import { criarClaquetes } from './claquetes.mjs';
 import { CHAVE_DO_CODIGO_DAS_VERSOES, recusaDoCodigoDasVersoes, versoesDaChamada } from '../src/modelo/versoesDoRoteiro.ts';
 import { criarAreas, deTodos, dosMeusRoteiros } from './areas.mjs';
@@ -6754,11 +6754,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       };
       const doCard = anexos.arquivoDoCard(doAnexo);
       if (doCard) return servir(doCard, /^image\/|^application\/pdf$/.test(doCard.mime));
-      // o arquivo da conversa do card (#526): a imagem abre na página; o resto, só para baixar (#527: o SVG, o HTML e o
-      // tipo desconhecido foram guardados como application/octet-stream). O do comentário apagado, não (a resposta não
-      // pode ficar guardada: o desfazer devolve)
+      // o arquivo da conversa do card (#526): a imagem e o PDF abrem na página, como nos anexos do card; o resto, só para
+      // baixar (#527: o SVG, o HTML e o tipo desconhecido foram guardados como application/octet-stream). O do comentário
+      // apagado, não (a resposta não pode ficar guardada: o desfazer devolve)
       const daConversa = conversaDoCard.arquivo(doAnexo);
-      if (daConversa) return servir(daConversa, tipoNaConversa(daConversa.mime) === 'imagem', 'private, no-cache');
+      if (daConversa) return servir(daConversa, abreNaPagina(daConversa.mime), 'private, no-cache');
       // o PDF do roteiro que foi ao card (#90), pelo endereço fixo que a produção da arte guarda; o id não muda
       const pdf = anexos.pdf(doAnexo);
       if (!pdf) return json(res, 404, { erro: 'Este PDF não está guardado no PROMeiro.' });

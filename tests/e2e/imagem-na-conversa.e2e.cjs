@@ -6,7 +6,7 @@
 // última; a seta da tela volta. A imagem cabe na janela (no celular, em pé e deitado). O Esc fecha e devolve o foco à
 // miniatura, com a conversa no mesmo lugar; o toque fora da imagem também fecha.
 // #527: solta um PDF de nome longo, que espera em cima do campo no cartão pequeno, e manda: o cartão no comentário, com o
-// nome quebrado dentro dele, e o baixar entrega o nome original. O SVG mandado na conversa só baixa: o endereço dele não
+// nome quebrado dentro dele, e o PDF abre numa aba nova, como nos anexos do card. O SVG mandado na conversa só baixa: o endereço dele não
 // roda nada na página.
 // `NODE_PATH=$(npm root -g) npm run -s e2e:imagem-na-conversa`; com CAPTURAS=pasta, grava as capturas.
 const assert = require('node:assert/strict');
@@ -78,7 +78,7 @@ async function mandarOArquivo(p, enviar) {
   return cartoes.last();
 }
 
-/** #527: o PDF de nome longo espera no cartão pequeno, vira o cartão no comentário e baixa com o nome original. */
+/** #527: o PDF de nome longo espera no cartão pequeno, vira o cartão no comentário e abre numa aba nova. */
 async function verOPdf(p, enviar, nome, tela, modo) {
   await soltarNaConversa(p, PDF_LONGO, 'application/pdf', '%PDF-1.4\n%fictício\n');
   const esperando = p.locator('.conversa-pe .conversa-para-mandar li.arquivo');
@@ -90,14 +90,18 @@ async function verOPdf(p, enviar, nome, tela, modo) {
   if (CAPTURAS) await p.screenshot({ path: join(CAPTURAS, `pdf-esperando-${tela}-${modo}.png`) });
   const cartao = await mandarOArquivo(p, enviar);
   assert.match(await cartao.textContent(), /roteiro-da-chamada/, `${nome}: o cartão com o nome`);
-  assert.equal(await cartao.getAttribute('download'), PDF_LONGO, `${nome}: o baixar leva o nome original`);
+  assert.equal(await cartao.getAttribute('download'), null, `${nome}: o PDF não baixa`);
+  assert.equal(await cartao.getAttribute('target'), '_blank', `${nome}: o PDF abre numa aba nova, como nos anexos do card`);
   assert.ok(await cartao.evaluate((a) => a.scrollWidth <= a.clientWidth + 1), `${nome}: o nome longo quebra dentro do cartão`);
   const doCartao = await cartao.boundingBox();
   const lista = await p.locator('.conversa-lista').boundingBox();
   assert.ok(doCartao.x >= lista.x && doCartao.x + doCartao.width <= lista.x + lista.width + 0.5, `${nome}: o cartão dentro da conversa`);
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${nome}: nada rola de lado com o PDF`);
-  const [baixado] = await Promise.all([p.waitForEvent('download'), cartao.click()]);
-  assert.equal(baixado.suggestedFilename(), PDF_LONGO, `${nome}: o baixar entrega o nome original`);
+  const cabecalhos = await p.evaluate(async (c) => Object.fromEntries((await fetch(c)).headers), await cartao.getAttribute('href'));
+  assert.equal(cabecalhos['content-type'], 'application/pdf', `${nome}: o PDF vai como PDF`);
+  assert.match(cabecalhos['content-disposition'], /^inline; /, `${nome}: o PDF abre na página`);
+  assert.ok(cabecalhos['content-disposition'].includes(`filename="${PDF_LONGO}"`), `${nome}: com o nome original`);
+  assert.equal(cabecalhos['x-content-type-options'], 'nosniff', `${nome}: sem o navegador adivinhar o tipo`);
   await cartao.scrollIntoViewIfNeeded();
   if (CAPTURAS) await p.screenshot({ path: join(CAPTURAS, `conversa-com-pdf-${tela}-${modo}.png`) });
 }

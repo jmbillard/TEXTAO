@@ -25,6 +25,9 @@ export type TipoNaConversa = 'imagem' | 'arquivo';
 
 export const tipoNaConversa = (mime: string): TipoNaConversa => (/^image\/(png|jpeg|gif|webp)$/.test(mime) ? 'imagem' : 'arquivo');
 
+/** O que o servidor entrega para abrir na página, como nos anexos do card: a imagem e o PDF. O resto só baixa. */
+export const abreNaPagina = (mime: string): boolean => tipoNaConversa(mime) === 'imagem' || mime === 'application/pdf';
+
 /** O que o clipe oferece: qualquer arquivo (o accept vazio não filtra; no celular, a câmera continua no menu). */
 export const ACEITAR_NA_CONVERSA = '';
 

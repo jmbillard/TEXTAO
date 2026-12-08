@@ -257,7 +257,8 @@ describe('a imagem na conversa do card (#526)', () => {
   });
 });
 
-/* Qualquer arquivo na conversa (#527): o que não é imagem vai como arquivo, para baixar com o nome original. O SVG, o
+/* Qualquer arquivo na conversa (#527): o que não é imagem vai como arquivo. O PDF abre na página, como nos anexos do
+   card; o resto baixa com o nome original. O SVG, o
    HTML e o tipo desconhecido vão num tipo que o navegador não roda; a assinatura só barra o tipo conhecido que não
    confere. */
 describe('qualquer arquivo na conversa do card (#527)', () => {
@@ -285,8 +286,17 @@ describe('qualquer arquivo na conversa do card (#527)', () => {
     return { a, lidos: c.arquivos, lido };
   }
 
+  it('o PDF abre na página, como nos anexos do card, sem o navegador adivinhar o tipo', async () => {
+    const { a, lido } = await mandarELer('roteiro da chamada.pdf', PDF);
+    expect(a).toMatchObject({ mime: 'application/pdf', tamanho: PDF.length });
+    expect(lido.status).toBe(200);
+    expect(lido.headers.get('content-type')).toBe('application/pdf');
+    expect(lido.headers.get('content-disposition')).toBe(`inline; filename="roteiro da chamada.pdf"; filename*=UTF-8''${encodeURIComponent('roteiro da chamada.pdf')}`);
+    expect(lido.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(Buffer.from(await lido.arrayBuffer()).equals(PDF)).toBe(true);
+  });
+
   it.each([
-    ['o PDF', 'roteiro.pdf', PDF, 'application/pdf'],
     ['o arquivo do Office', 'orçamento final.docx', DOCX, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
     ['o tipo desconhecido', 'projeto.aep', DESCONHECIDO, 'application/octet-stream'],
   ])('%s vira o arquivo do comentário e baixa com o nome original', async (_, nome, dados, mime) => {
