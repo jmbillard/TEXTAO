@@ -83,7 +83,11 @@
   display: flex; align-items: center; gap: 8px; width: auto; max-width: min(100%, 240px); height: auto; min-height: 56px; box-sizing: border-box;
   padding: 6px 30px 6px 6px; transition: opacity var(--medio) var(--suave);
 }
-.conversa-para-mandar li.arquivo.subindo { opacity: .6; }
+.conversa-para-mandar li.arquivo.subindo, .conversa-para-mandar li.audio.subindo { opacity: .6; }
+/* #529: a mensagem de voz espera com o player, para ouvir antes de mandar; o × ao lado, no meio da altura */
+.conversa-para-mandar li.audio { width: min(100%, 320px); height: auto; padding-right: 30px; box-sizing: border-box; background: none; transition: opacity var(--medio) var(--suave); }
+.conversa-para-mandar li.audio .player-de-voz { max-width: none; }
+.conversa-para-mandar li.audio .conversa-para-mandar-tirar { top: 50%; right: 2px; transform: translateY(-50%); }
 .conversa-para-mandar li.arquivo .cu-anexo-miniatura { width: 28px; height: 28px; border-radius: 6px; background: var(--cartao); }
 .conversa-para-mandar-tirar {
   position: absolute; top: 3px; right: 3px; display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%;
@@ -95,6 +99,7 @@
 .conversa-imagem { display: block; width: fit-content; max-width: min(100%, 240px); border-radius: 10px; overflow: hidden; background: var(--neutro); line-height: 0; }
 .conversa-imagem img { display: block; max-width: 100%; max-height: 200px; object-fit: cover; }
 .conversa-arquivos.varios .conversa-imagem img { width: 96px; height: 96px; }
+.conversa-audio { width: 100%; max-width: 280px; min-width: 0; }
 .conversa-imagem:focus-visible, .conversa-arquivo:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
 /* #527: o arquivo que não é imagem, o cartão para baixar; o nome longo quebra dentro dele */
 .conversa-arquivo {

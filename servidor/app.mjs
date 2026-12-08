@@ -50,7 +50,7 @@ import { criarTempos, limiteDosTempos } from './tempos.mjs';
 import { criarMudancaDeArte } from './mudanca-de-arte.mjs';
 import { ESPERA_DO_TRELLO_MS, criarApagarDoCard } from './apagar-do-card.mjs';
 import { ENVIO_HERDADO, criarProducoes } from './producoes.mjs';
-import { ROTA_PUBLICA, criarAnexos, idDoCaminho, posterPublico } from './anexos.mjs';
+import { ROTA_PUBLICA, criarAnexos, idDoCaminho, pedacoPedido, posterPublico } from './anexos.mjs';
 import { RecusaDoFilme, criarEdicaoDoFilme, criarHistoricoDosFilmes } from './edicao-do-filme.mjs';
 import { LIMITE_DO_LOTE, POSTERES_POR_LOTE, ROTA_DOS_POSTERES, conferirPosteres, receberPosteres } from './posteres-da-previa.mjs';
 import { criarMudancas } from './mudancas.mjs';
@@ -84,7 +84,7 @@ import { criarEtiquetas } from './etiquetas.mjs';
 import { automaticasDaArte, escolhasDaArte, etiquetaComparavel, etiquetasDaArte, recusaDaListaDaEdicao, tomDaCorDoTrello } from '../src/modelo/etiquetas.ts';
 import { ehAlteracao } from '../src/modelo/alteracoes.ts';
 import { LIMITE_DO_ANEXO, nomeDoAnexo, recusaDoAnexo, tamanhoEscrito, tipoAceito } from '../src/modelo/anexosDoCard.ts';
-import { ARQUIVOS_POR_COMENTARIO, LIMITE_DO_ARQUIVO_DA_CONVERSA, abreNaPagina, mimeNaConversa, recusaDoArquivoDaConversa } from '../src/modelo/arquivosDaConversa.ts';
+import { ARQUIVOS_POR_COMENTARIO, LIMITE_DO_ARQUIVO_DA_CONVERSA, abreNaPagina, mimeNaConversa, recusaDaDuracao, recusaDoArquivoDaConversa } from '../src/modelo/arquivosDaConversa.ts';
 import { criarClaquetes } from './claquetes.mjs';
 import { CHAVE_DO_CODIGO_DAS_VERSOES, recusaDoCodigoDasVersoes, versoesDaChamada } from '../src/modelo/versoesDoRoteiro.ts';
 import { criarAreas, deTodos, dosMeusRoteiros } from './areas.mjs';
@@ -6740,23 +6740,34 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const doAnexo = idDoCaminho(caminho);
     if (doAnexo && req.method === 'GET') {
       // o anexo do card aberto (#235): a imagem e o PDF abrem no navegador; os outros documentos, baixados. O tipo é o
-      // da extensão (o PROMeiro conferiu ao guardar), sem o navegador adivinhar
+      // da extensão (o PROMeiro conferiu ao guardar), sem o navegador adivinhar. Serve por pedaços (o Range), que o
+      // player do áudio pede (#529)
       const servir = (a, abre, guardar = 'private, max-age=31536000, immutable') => {
         const ascii = a.nome.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
-        res.writeHead(200, {
+        const cabecalhos = {
           'content-type': a.mime,
-          'content-length': a.dados.length,
           'content-disposition': `${abre ? 'inline' : 'attachment'}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(a.nome)}`,
           'x-content-type-options': 'nosniff',
           'cache-control': guardar,
-        });
+          'accept-ranges': 'bytes',
+        };
+        const pedaco = pedacoPedido(req.headers.range, a.dados.length);
+        if (pedaco === 'fora') {
+          res.writeHead(416, { ...cabecalhos, 'content-range': `bytes */${a.dados.length}` });
+          return res.end();
+        }
+        if (pedaco) {
+          res.writeHead(206, { ...cabecalhos, 'content-length': pedaco.fim - pedaco.inicio + 1, 'content-range': `bytes ${pedaco.inicio}-${pedaco.fim}/${a.dados.length}` });
+          return res.end(a.dados.subarray(pedaco.inicio, pedaco.fim + 1));
+        }
+        res.writeHead(200, { ...cabecalhos, 'content-length': a.dados.length });
         return res.end(a.dados);
       };
       const doCard = anexos.arquivoDoCard(doAnexo);
       if (doCard) return servir(doCard, /^image\/|^application\/pdf$/.test(doCard.mime));
-      // o arquivo da conversa do card (#526): a imagem e o PDF abrem na página, como nos anexos do card; o resto, só para
-      // baixar (#527: o SVG, o HTML e o tipo desconhecido foram guardados como application/octet-stream). O do comentário
-      // apagado, não (a resposta não pode ficar guardada: o desfazer devolve)
+      // o arquivo da conversa do card (#526): a imagem e o PDF abrem na página, como nos anexos do card, e o áudio, para o
+      // player tocar (#529); o resto, só para baixar (#527: o SVG, o HTML e o tipo desconhecido foram guardados como
+      // application/octet-stream). O do comentário apagado, não (a resposta não pode ficar guardada: o desfazer devolve)
       const daConversa = conversaDoCard.arquivo(doAnexo);
       if (daConversa) return servir(daConversa, abreNaPagina(daConversa.mime), 'private, no-cache');
       // o PDF do roteiro que foi ao card (#90), pelo endereço fixo que a produção da arte guarda; o id não muda
@@ -8155,7 +8166,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    *   POST …/conversa { texto, fio?, arquivos? } comenta ou responde; avisa os citados (o aviso no topo). 201 { comentario }.
    *        Os `arquivos` são os ids do que a pessoa subiu antes (…/arquivo) para ele; com arquivo, o texto é opcional
    *   POST …/conversa/arquivo (o arquivo no corpo, o nome em x-arquivo; #526): sobe o arquivo do próximo comentário,
-   *        conferido pela regra de src/modelo/arquivosDaConversa.ts. 201 { arquivo }
+   *        conferido pela regra de src/modelo/arquivosDaConversa.ts. 201 { arquivo }. A mensagem de voz (#529) manda a
+   *        duração, em ms, em x-duracao
    *   POST …/conversa/<id>/editar { texto }: só quem escreveu, a qualquer momento (a marca "editado")
    *   POST …/conversa/<id>/apagar | voltar: quem escreveu e o administrador (o voltar é o desfazer)
    *   POST …/conversa/visto: a pessoa abriu a conversa; a visita fica marcada e os avisos dela no card somem
@@ -8174,7 +8186,12 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (!pode(eu, 'comentar')) return json(res, 403, { erro: 'Quem não tem a permissão de comentar só lê a conversa.' });
       const recebido = await lerArquivoDoCorpo(req, { recusar: recusaDoArquivoDaConversa, grandeDemais: (nome) => `${nome} é grande demais: a conversa recebe até ${tamanhoEscrito(LIMITE_DO_ARQUIVO_DA_CONVERSA)} por arquivo.` });
       if (recebido.recusa) return json(res, recebido.recusa.status, recebido.recusa.corpo);
-      const arquivo = conversaDoCard.guardarArquivo({ producao, nome: recebido.nome, mime: mimeNaConversa(recebido.nome), dados: recebido.dados, quem: eu.email, em: agora });
+      // a mensagem de voz (#529): a duração medida pelo navegador, em ms, no cabeçalho x-duracao
+      const comDuracao = req.headers['x-duracao'] !== undefined;
+      const duracao = comDuracao ? Math.round(Number(req.headers['x-duracao'])) : null;
+      const recusa = comDuracao ? recusaDaDuracao(recebido.nome, duracao) : null;
+      if (recusa) return json(res, 400, { erro: recusa });
+      const arquivo = conversaDoCard.guardarArquivo({ producao, nome: recebido.nome, mime: mimeNaConversa(recebido.nome), dados: recebido.dados, quem: eu.email, em: agora, duracao });
       console.log(`[conversa] ${eu.email} subiu ${arquivo.nome} (${tamanhoEscrito(arquivo.tamanho)}) em ${producao}`);
       return json(res, 201, { arquivo });
     }

@@ -1,0 +1,58 @@
+/* #529: a mensagem de voz. O player (o tocar, a barra e o tempo) no cartão da conversa, dentro da largura do fio; a
+   gravação em andamento em cima do campo, no fundo levemente tingido, com a bolinha que respira; o microfone é o botão
+   do clipe e, gravando, vira o parar tingido. */
+.player-de-voz {
+  display: flex; align-items: center; gap: 10px; width: 100%; max-width: 280px; min-width: 0; box-sizing: border-box; padding: 6px 12px 6px 6px;
+  border: 1px solid var(--regua); border-radius: 10px; background: var(--cartao);
+}
+.player-de-voz-tocar {
+  flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%;
+  background: var(--tinta); color: var(--papel); cursor: pointer; transition: opacity var(--rapido) var(--suave);
+}
+.player-de-voz-tocar:hover { opacity: .85; }
+.player-de-voz-tocar:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
+/* a barra: o que já tocou em --ultra, o resto na régua; a bolinha da posição só aparece tocando, no hover e no foco */
+.player-de-voz-barra {
+  --andou: 0%;
+  flex: 1; min-width: 0; height: 20px; margin: 0; padding: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
+}
+.player-de-voz-barra::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--ultra) var(--andou), var(--regua-forte) var(--andou)); }
+.player-de-voz-barra::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--ultra) var(--andou), var(--regua-forte) var(--andou)); }
+.player-de-voz-barra::-webkit-slider-thumb { width: 12px; height: 12px; margin-top: -4px; border: 0; border-radius: 50%; background: var(--ultra); -webkit-appearance: none; appearance: none; transform: scale(0); transition: transform var(--rapido) var(--suave); }
+.player-de-voz-barra::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: var(--ultra); transform: scale(0); transition: transform var(--rapido) var(--suave); }
+.player-de-voz.tocando .player-de-voz-barra::-webkit-slider-thumb, .player-de-voz-barra:hover::-webkit-slider-thumb, .player-de-voz-barra:focus-visible::-webkit-slider-thumb { transform: scale(1); }
+.player-de-voz.tocando .player-de-voz-barra::-moz-range-thumb, .player-de-voz-barra:hover::-moz-range-thumb, .player-de-voz-barra:focus-visible::-moz-range-thumb { transform: scale(1); }
+.player-de-voz-barra:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; border-radius: 4px; }
+.player-de-voz-tempo { flex: none; min-width: 3.2ch; font-size: 12px; text-align: right; color: var(--tinta3); font-variant-numeric: tabular-nums; }
+.player-de-voz audio { display: none; }
+
+.gravador-de-voz {
+  display: flex; align-items: center; gap: 8px; margin: 0 0 8px; padding: 8px 12px; border-radius: 10px;
+  background: var(--ultra-suave); color: var(--ultra-tinta); font-size: 13px;
+}
+.gravador-de-voz-rotulo { font-weight: 500; }
+.gravador-de-voz-tempo { margin-left: auto; font-variant-numeric: tabular-nums; }
+.gravador-de-voz-tempo span { opacity: .7; }
+.gravador-de-voz-aviso { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 8px; overflow-wrap: anywhere; }
+.gravador-de-voz-aviso .bolinha-estado { margin-top: 7px; }
+.gravador-de-voz-aviso > span { flex: 1; min-width: 0; }
+.gravador-de-voz-fechar {
+  flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin: -1px -6px 0 0; padding: 0; border: 0; border-radius: 50%;
+  background: none; color: inherit; cursor: pointer;
+}
+.gravador-de-voz-fechar:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
+.bolinha-estado.gravando { background: var(--ultra); animation: bolinha-respira 1.1s ease-in-out infinite; }
+.botao-do-gravador.gravando, .botao-do-gravador.gravando:hover { background: var(--ultra-suave); color: var(--ultra-tinta); }
+.botao-do-gravador:disabled { opacity: .5; cursor: default; }
+@media (prefers-reduced-motion: reduce) {
+  .gravador-de-voz-aviso { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 8px; overflow-wrap: anywhere; }
+.gravador-de-voz-aviso .bolinha-estado { margin-top: 7px; }
+.gravador-de-voz-aviso > span { flex: 1; min-width: 0; }
+.gravador-de-voz-fechar {
+  flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin: -1px -6px 0 0; padding: 0; border: 0; border-radius: 50%;
+  background: none; color: inherit; cursor: pointer;
+}
+.gravador-de-voz-fechar:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
+.bolinha-estado.gravando { animation: none; }
+  .player-de-voz-barra::-webkit-slider-thumb, .player-de-voz-barra::-moz-range-thumb { transition: none; }
+}

@@ -6,7 +6,8 @@
    Os arquivos do comentário (#526): na tabela `anexos` (criada por criarAnexos, antes desta), com o tipo 'conversa', a
    Produção na chave, quem mandou (o e-mail) e o comentário. O arquivo sobe antes do comentário (solto, sem comentário) e
    se liga a ele quando o comentário sai. O comentário apagado esconde os arquivos dele; depois de um dia, eles somem do
-   banco, como o arquivo que subiu e nunca virou comentário. */
+   banco, como o arquivo que subiu e nunca virou comentário. A mensagem de voz (#529) guarda a duração (em ms) na
+   coluna `duracao`. */
 import { randomUUID } from 'node:crypto';
 import { ROTA_DOS_ANEXOS } from './anexos.mjs';
 
@@ -68,11 +69,11 @@ export function criarConversaDoCard(db) {
        WHERE a.email = ? AND c.criado_em >= ? AND c.apagado_em IS NULL ORDER BY c.criado_em DESC`,
     ),
     // os avisos não vistos, só dos comentários que ainda estão à vista
-    guardarArquivo: db.prepare("INSERT INTO anexos (id, tipo, chave, nome, mime, dados, em, quem, tamanho) VALUES (?, 'conversa', ?, ?, ?, ?, ?, ?, ?)"),
+    guardarArquivo: db.prepare("INSERT INTO anexos (id, tipo, chave, nome, mime, dados, em, quem, tamanho, duracao) VALUES (?, 'conversa', ?, ?, ?, ?, ?, ?, ?, ?)"),
     arquivoSolto: db.prepare("SELECT id FROM anexos WHERE tipo = 'conversa' AND id = ? AND chave = ? AND quem = ? AND comentario IS NULL"),
     ligarArquivo: db.prepare("UPDATE anexos SET comentario = ? WHERE tipo = 'conversa' AND id = ?"),
-    arquivosDaProducao: db.prepare("SELECT id, nome, mime, tamanho, comentario FROM anexos WHERE tipo = 'conversa' AND chave = ? AND comentario IS NOT NULL ORDER BY em, rowid"),
-    arquivosDoComentario: db.prepare("SELECT id, nome, mime, tamanho, comentario FROM anexos WHERE tipo = 'conversa' AND comentario = ? ORDER BY em, rowid"),
+    arquivosDaProducao: db.prepare("SELECT id, nome, mime, tamanho, duracao, comentario FROM anexos WHERE tipo = 'conversa' AND chave = ? AND comentario IS NOT NULL ORDER BY em, rowid"),
+    arquivosDoComentario: db.prepare("SELECT id, nome, mime, tamanho, duracao, comentario FROM anexos WHERE tipo = 'conversa' AND comentario = ? ORDER BY em, rowid"),
     // o arquivo de um comentário à vista (nem ele nem o comentário de cima apagados), ou o solto, que ainda vai sair
     arquivo: db.prepare(
       `SELECT a.nome, a.mime, a.dados FROM anexos a LEFT JOIN conversa_do_card c ON c.id = a.comentario LEFT JOIN conversa_do_card pai ON pai.id = c.fio
@@ -87,7 +88,14 @@ export function criarConversaDoCard(db) {
        WHERE a.email = ? AND a.visto_em IS NULL AND c.apagado_em IS NULL GROUP BY a.producao ORDER BY ultimo DESC`,
     ),
   };
-  const arquivoParaFora = (a) => ({ id: a.id, nome: a.nome, mime: a.mime, tamanho: Number(a.tamanho ?? 0), caminho: `${ROTA_DOS_ANEXOS}/${a.id}/${encodeURIComponent(a.nome)}` });
+  const arquivoParaFora = (a) => ({
+    id: a.id,
+    nome: a.nome,
+    mime: a.mime,
+    tamanho: Number(a.tamanho ?? 0),
+    caminho: `${ROTA_DOS_ANEXOS}/${a.id}/${encodeURIComponent(a.nome)}`,
+    ...(a.duracao ? { duracao: Number(a.duracao) } : {}),
+  });
   const paraFora = (l, arquivos = q.arquivosDoComentario.all(l.id)) => ({
     id: l.id,
     fio: l.fio ?? null,
@@ -136,12 +144,12 @@ export function criarConversaDoCard(db) {
       q.esquecerArquivos.run(ontem, ontem, ontem);
       q.apagar.run(em, por.email, id);
     },
-    /** Guarda o arquivo que vai num comentário (ainda solto): o arquivo como a conversa mostra. */
-    guardarArquivo({ producao, nome, mime, dados, quem, em }) {
+    /** Guarda o arquivo que vai num comentário (ainda solto), com a duração da mensagem de voz: o arquivo como a conversa mostra. */
+    guardarArquivo({ producao, nome, mime, dados, quem, em, duracao = null }) {
       const id = randomUUID();
       const b = Buffer.from(dados);
-      q.guardarArquivo.run(id, producao, nome, mime, b, em, String(quem).toLowerCase(), b.length);
-      return arquivoParaFora({ id, nome, mime, tamanho: b.length });
+      q.guardarArquivo.run(id, producao, nome, mime, b, em, String(quem).toLowerCase(), b.length, duracao);
+      return arquivoParaFora({ id, nome, mime, tamanho: b.length, duracao });
     },
     /** O arquivo subiu por esta pessoa, nesta Produção, e ainda não está em nenhum comentário? */
     arquivoSolto: (producao, id, email) => !!q.arquivoSolto.get(String(id), producao, String(email).toLowerCase()),

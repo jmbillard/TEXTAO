@@ -1,9 +1,10 @@
-/* Os arquivos da conversa do card (#526, #527, a spec #525): o que vai junto do comentário, colado (Ctrl+V), solto na
-   conversa ou escolhido no clipe. O PROMeiro guarda no banco, como os anexos do card (a tabela `anexos`, com o tipo
-   'conversa': entra no backup), e nada vai ao Trello. Aqui, a regra pura do que entra (o limite, o tipo e a assinatura
-   conferidos pelo servidor) e o jeito de dizer o que veio (o aviso da menção). A conversa recebe qualquer arquivo: a
-   imagem ganha a miniatura; o resto, o cartão para baixar. Só sintaxe que o Node apaga (o servidor usa). */
-import { LIMITE_DO_ANEXO, assinaturaConfere, extensao, tamanhoEscrito, tipoAceito } from './anexosDoCard.ts';
+/* Os arquivos da conversa do card (#526, #527, #529, a spec #525): o que vai junto do comentário, colado (Ctrl+V),
+   solto na conversa, escolhido no clipe ou gravado no microfone (a mensagem de voz). O PROMeiro guarda no banco, como
+   os anexos do card (a tabela `anexos`, com o tipo 'conversa': entra no backup), e nada vai ao Trello. Aqui, a regra
+   pura do que entra (o limite, o tipo e a assinatura conferidos pelo servidor) e o jeito de dizer o que veio (o aviso
+   da menção). A conversa recebe qualquer arquivo: a imagem ganha a miniatura; o áudio, o player; o resto, o cartão. Só
+   sintaxe que o Node apaga (o servidor usa). */
+import { LIMITE_DO_ANEXO, assinaturaConfere, extensao, horaNoNome, tamanhoEscrito, tipoAceito } from './anexosDoCard.ts';
 
 /** O limite de cada arquivo: o mesmo do anexo do card. */
 export const LIMITE_DO_ARQUIVO_DA_CONVERSA = LIMITE_DO_ANEXO;
@@ -18,15 +19,71 @@ export interface ArquivoDaConversa {
   tamanho: number;
   /** /api/anexos/<id>/<nome> */
   caminho: string;
+  /** a mensagem de voz (#529): a duração, em milissegundos, que o navegador mediu ao gravar */
+  duracao?: number;
 }
 
-/** Como a conversa mostra: a imagem com a miniatura; o resto, o cartão com o nome. */
-export type TipoNaConversa = 'imagem' | 'arquivo';
+/** Como a conversa mostra: a imagem com a miniatura; o áudio com o player; o resto, o cartão com o nome. */
+export type TipoNaConversa = 'imagem' | 'audio' | 'arquivo';
 
-export const tipoNaConversa = (mime: string): TipoNaConversa => (/^image\/(png|jpeg|gif|webp)$/.test(mime) ? 'imagem' : 'arquivo');
+export function tipoNaConversa(mime: string): TipoNaConversa {
+  if (/^image\/(png|jpeg|gif|webp)$/.test(mime)) return 'imagem';
+  return mime.startsWith('audio/') ? 'audio' : 'arquivo';
+}
 
-/** O que o servidor entrega para abrir na página, como nos anexos do card: a imagem e o PDF. O resto só baixa. */
-export const abreNaPagina = (mime: string): boolean => tipoNaConversa(mime) === 'imagem' || mime === 'application/pdf';
+/** O que o servidor entrega para abrir na página: a imagem e o PDF, como nos anexos do card, e o áudio, que o player
+    toca. O resto só baixa. */
+export const abreNaPagina = (mime: string): boolean => tipoNaConversa(mime) !== 'arquivo' || mime === 'application/pdf';
+
+/** A mensagem de voz é o áudio com a duração (o gravado no microfone); o áudio do clipe é um arquivo. */
+export const ehVoz = (a: { mime: string; duracao?: number }): boolean => tipoNaConversa(a.mime) === 'audio' && !!a.duracao;
+
+/** O limite da mensagem de voz: a gravação para sozinha aqui. */
+export const LIMITE_DA_VOZ = 5 * 60_000;
+/** O que o servidor aceita além do limite: o relógio do navegador e o fim da gravação não batem no milissegundo. */
+const FOLGA_DA_VOZ = 5_000;
+
+/** A duração como o player e o aviso escrevem: "0:42", "4:05". */
+export function duracaoEscrita(ms: number): string {
+  const s = Math.max(0, Math.round(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+/** A recusa da duração que veio com o arquivo (#529), ou null quando ela vale: só o áudio leva, até o limite com folga. */
+export function recusaDaDuracao(nome: string, duracao: number): string | null {
+  if (tipoNaConversa(mimeNaConversa(nome)) !== 'audio') return 'Só o áudio leva a duração.';
+  if (!(Number.isFinite(duracao) && duracao > 0)) return 'A duração da mensagem de voz veio malformada.';
+  if (duracao > LIMITE_DA_VOZ + FOLGA_DA_VOZ) return `A mensagem de voz tem ${duracaoEscrita(duracao)}: a conversa recebe até ${duracaoEscrita(LIMITE_DA_VOZ)}.`;
+  return null;
+}
+
+/**
+ * Os formatos da gravação, na ordem de preferência: o mp4 com AAC, que todo navegador toca (o Safari do iPhone grava
+ * nele); o webm com Opus (o Chrome e o Firefox); o mp4 sem o codec dito (o Safari mais antigo) e o ogg. A extensão é a
+ * que dá o tipo de áudio no servidor (`mimeNaConversa`).
+ */
+const FORMATOS_DA_VOZ = [
+  { mime: 'audio/mp4;codecs=mp4a.40.2', extensao: 'm4a' },
+  { mime: 'audio/webm;codecs=opus', extensao: 'weba' },
+  { mime: 'audio/mp4', extensao: 'm4a' },
+  { mime: 'audio/ogg;codecs=opus', extensao: 'ogg' },
+] as const;
+
+export type FormatoDaVoz = (typeof FORMATOS_DA_VOZ)[number];
+
+/** O primeiro formato que o gravador do navegador oferece (`MediaRecorder.isTypeSupported`), ou null. */
+export const formatoDaVoz = (oferece: (mime: string) => boolean): FormatoDaVoz | null => FORMATOS_DA_VOZ.find((f) => oferece(f.mime)) ?? null;
+
+/** O aviso quando o microfone não abre, pelo nome do erro do `getUserMedia`: negado, ausente ou ocupado. */
+export function avisoDoMicrofone(erro: string): string {
+  if (erro === 'NotAllowedError' || erro === 'SecurityError') return 'Sem acesso ao microfone: libere o microfone para o PROMeiro nas permissões do navegador e toque de novo.';
+  if (erro === 'NotFoundError' || erro === 'OverconstrainedError') return 'Nenhum microfone encontrado neste aparelho.';
+  if (erro === 'NotReadableError') return 'O microfone está ocupado por outro aplicativo.';
+  return 'Não consegui abrir o microfone.';
+}
+
+/** O nome da mensagem de voz: "voz-29-11-14h05.m4a". */
+export const nomeDaVoz = (agora: Date, formato: FormatoDaVoz, fuso?: string): string => `voz-${horaNoNome(agora, fuso)}.${formato.extensao}`;
 
 /** O que o clipe oferece: qualquer arquivo (o accept vazio não filtra; no celular, a câmera continua no menu). */
 export const ACEITAR_NA_CONVERSA = '';
@@ -72,19 +129,22 @@ const UMA = ['', 'uma', 'duas', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oit
 const UM = ['', 'um', 'dois', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove', 'dez'];
 
 /**
- * O que veio junto do comentário, para o aviso da menção: "uma imagem", o nome do arquivo quando ele vem sozinho
- * ("roteiro.pdf"), ou as contas ("duas imagens", "uma imagem e dois arquivos"); '' sem arquivo.
+ * O que veio junto do comentário, para o aviso da menção: "uma imagem", "mensagem de voz, 0:42", o nome do arquivo
+ * quando ele vem sozinho ("roteiro.pdf"), ou as contas ("duas imagens", "uma imagem, uma mensagem de voz e dois
+ * arquivos"); '' sem arquivo.
  */
-export function arquivosEscritos(arquivos: readonly { mime: string; nome: string }[]): string {
+export function arquivosEscritos(arquivos: readonly { mime: string; nome: string; duracao?: number }[]): string {
   const imagens = arquivos.filter((a) => tipoNaConversa(a.mime) === 'imagem').length;
-  const outros = arquivos.length - imagens;
-  if (outros === 1 && !imagens) return arquivos[0].nome;
-  return [
+  const vozes = arquivos.filter(ehVoz);
+  const outros = arquivos.length - imagens - vozes.length;
+  if (arquivos.length === 1 && vozes.length) return `mensagem de voz, ${duracaoEscrita(vozes[0].duracao ?? 0)}`;
+  if (arquivos.length === 1 && outros) return arquivos[0].nome;
+  const partes = [
     imagens ? `${UMA[imagens] ?? imagens} ${imagens === 1 ? 'imagem' : 'imagens'}` : '',
+    vozes.length ? `${UMA[vozes.length] ?? vozes.length} ${vozes.length === 1 ? 'mensagem' : 'mensagens'} de voz` : '',
     outros ? `${UM[outros] ?? outros} ${outros === 1 ? 'arquivo' : 'arquivos'}` : '',
-  ]
-    .filter(Boolean)
-    .join(' e ');
+  ].filter(Boolean);
+  return partes.length > 1 ? `${partes.slice(0, -1).join(', ')} e ${partes.at(-1)}` : (partes[0] ?? '');
 }
 
 /** As imagens da conversa, na ordem dos comentários dados (a ordem da tela): as que a tela cheia passa com as setas (#528). */

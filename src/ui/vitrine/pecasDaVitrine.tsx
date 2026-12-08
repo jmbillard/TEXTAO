@@ -19,6 +19,7 @@ import { Compartilhar, type Convite } from '../Compartilhar';
 import { EtiquetaDeNovo, EtiquetaMudou } from '../ConversaDoCard';
 import { ArquivosDoComentario, ArquivosParaMandar } from '../ArquivosDaConversa';
 import { ImagemEmTelaCheia } from '../ImagemEmTelaCheia';
+import { BotaoDoGravador, GravadorDeVoz, PlayerDeVoz } from '../MensagemDeVoz';
 import { CaixinhaDoDesfazer } from '../desfazer';
 import { EscolhaDoEstilo } from '../EstiloVisual';
 import { EtiquetaDaCampanha } from '../EtiquetaDaCampanha';
@@ -191,6 +192,29 @@ const MOVIMENTO = 'É um movimento (a curva e o tempo), sem peça parada para ve
 /** Uma imagem de exemplo, gerada aqui (deitada, 3:2: na capa quadrada, o cover centralizado corta as pontas). É uma
     figura, não a interface: as cores são do desenho. */
 const IMAGEM_DE_EXEMPLO = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200"><rect width="300" height="200" fill="teal"/><circle cx="150" cy="100" r="62" fill="gold"/><rect x="0" y="0" width="40" height="200" fill="tomato"/><rect x="260" y="0" width="40" height="200" fill="tomato"/></svg>')}`;
+/** Um som fictício para o player tocar: 3 s de um tom de 440 Hz, num WAV de 8 bits a 8 kHz. */
+const SOM_DE_EXEMPLO = (() => {
+  const taxa = 8000;
+  const n = taxa * 3;
+  const b = new Uint8Array(44 + n);
+  const v = new DataView(b.buffer);
+  const texto = (i: number, t: string) => [...t].forEach((c, k) => v.setUint8(i + k, c.charCodeAt(0)));
+  texto(0, 'RIFF');
+  v.setUint32(4, 36 + n, true);
+  texto(8, 'WAVEfmt ');
+  v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true);
+  v.setUint16(22, 1, true);
+  v.setUint32(24, taxa, true);
+  v.setUint32(28, taxa, true);
+  v.setUint16(32, 1, true);
+  v.setUint16(34, 8, true);
+  texto(36, 'data');
+  v.setUint32(40, n, true);
+  for (let i = 0; i < n; i++) b[44 + i] = 128 + Math.round(40 * Math.sin((2 * Math.PI * 440 * i) / taxa));
+  return `data:audio/wav;base64,${btoa(String.fromCharCode(...b))}`;
+})();
+
 /** As imagens fictícias da tela cheia: a mesma figura em três cores, deitada, em pé e deitada. */
 const IMAGENS_DA_TELA_CHEIA = [
   ['print-a', 'teal', 300, 200],
@@ -954,12 +978,12 @@ export const VITRINE: Record<string, NaVitrine> = {
           />
         </div>
       )),
-      v('um PDF de nome longo e um áudio', () => (
+      v('um PDF de nome longo e uma mensagem de voz', () => (
         <div style={{ width: 300 }}>
           <ArquivosDoComentario
             arquivos={[
               { id: 'vp', nome: 'roteiro-da-chamada-especial-de-fim-de-ano-versao-final-revisada.pdf', mime: 'application/pdf', tamanho: 1_250_000, caminho: '#' },
-              { id: 'va', nome: 'recado.m4a', mime: 'audio/mp4', tamanho: 420_000, caminho: '#' },
+              { id: 'va', nome: 'voz-08-12-14h05.m4a', mime: 'audio/mp4', tamanho: 42_000, caminho: SOM_DE_EXEMPLO, duracao: 3_000 },
             ]}
           />
         </div>
@@ -967,6 +991,38 @@ export const VITRINE: Record<string, NaVitrine> = {
     ],
   },
   ImagemEmTelaCheia: { grupo: 'card', variacoes: [v('a segunda de três', () => <TelaCheiaNaCaixa />, { largo: true })] },
+  PlayerDeVoz: {
+    grupo: 'card',
+    variacoes: [
+      v('a mensagem de voz (toca o som de exemplo)', () => (
+        <div style={{ width: 300 }}>
+          <PlayerDeVoz src={SOM_DE_EXEMPLO} duracao={3_000} nome="voz-08-12-14h05.m4a" />
+        </div>
+      )),
+      v('o áudio do clipe, sem a duração gravada', () => (
+        <div style={{ width: 300 }}>
+          <PlayerDeVoz src={SOM_DE_EXEMPLO} nome="trilha.wav" />
+        </div>
+      )),
+    ],
+  },
+  GravadorDeVoz: {
+    grupo: 'card',
+    variacoes: [
+      v('gravando, com o microfone que vira o parar', () => (
+        <div style={{ width: 320 }}>
+          <GravadorDeVoz estado="gravando" tempo={42_000} />
+          <BotaoDoGravador estado="gravando" alternar={() => {}} />
+        </div>
+      )),
+      v('parado: só o microfone', () => <BotaoDoGravador estado="parado" alternar={() => {}} />),
+      v('o microfone negado', () => (
+        <div style={{ width: 320 }}>
+          <GravadorDeVoz estado="parado" tempo={0} aviso="Sem acesso ao microfone: libere o microfone para o PROMeiro nas permissões do navegador e toque de novo." fecharAviso={() => {}} />
+        </div>
+      )),
+    ],
+  },
   ArquivosParaMandar: {
     grupo: 'card',
     variacoes: [
@@ -978,6 +1034,23 @@ export const VITRINE: Record<string, NaVitrine> = {
           ]}
           tirar={() => {}}
         />
+      )),
+      v('a mensagem de voz, para ouvir antes de mandar', () => (
+        <div style={{ width: 320 }}>
+          <ArquivosParaMandar
+            lista={[
+              {
+                chave: '4',
+                nome: 'voz-08-12-14h05.m4a',
+                tamanho: 42_000,
+                previa: SOM_DE_EXEMPLO,
+                duracao: 3_000,
+                arquivo: { id: 'v4', nome: 'voz-08-12-14h05.m4a', mime: 'audio/mp4', tamanho: 42_000, caminho: SOM_DE_EXEMPLO, duracao: 3_000 },
+              },
+            ]}
+            tirar={() => {}}
+          />
+        </div>
       )),
       v('um PDF de nome longo', () => (
         <div style={{ width: 320 }}>

@@ -99,9 +99,14 @@ export function nomeDoAnexo(nome: string): string {
   return ext ? `${limpo.slice(0, 199 - ext.length)}.${ext}` : limpo.slice(0, 200);
 }
 
+/** O dia e a hora no nome do arquivo que nasce sem nome: "29-11-14h05". */
+export function horaNoNome(agora: Date, fuso = 'America/Sao_Paulo'): string {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('pt-BR', { timeZone: fuso, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(agora).map((x) => [x.type, x.value]));
+  return `${p.day}-${p.month}-${p.hour}h${p.minute}`;
+}
+
 /** O nome da imagem colada (a área de transferência chama todas de "image.png"): "colada-29-11-14h05.png". */
 export function nomeDaColada(nome: string, agora: Date, fuso = 'America/Sao_Paulo'): string {
   if (nome && !/^image\.\w+$/i.test(nome)) return nome;
-  const p = Object.fromEntries(new Intl.DateTimeFormat('pt-BR', { timeZone: fuso, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(agora).map((x) => [x.type, x.value]));
-  return `colada-${p.day}-${p.month}-${p.hour}h${p.minute}.${extensao(nome) || 'png'}`;
+  return `colada-${horaNoNome(agora, fuso)}.${extensao(nome) || 'png'}`;
 }

@@ -9,6 +9,7 @@ import { useTelaDeTablet } from './faixa';
 import { ACEITAR_NA_CONVERSA, imagensDaConversa } from '../modelo/arquivosDaConversa';
 import { useAnexarNaJanela } from './AnexosDoCard';
 import { ArquivosDoComentario, ArquivosParaMandar, useArquivosParaMandar } from './ArquivosDaConversa';
+import { BotaoDoGravador, GravadorDeVoz, useGravadorDeVoz } from './MensagemDeVoz';
 import { ImagemEmTelaCheia } from './ImagemEmTelaCheia';
 import { CaixaDeComentario, ItemDoFio } from './FioDoComentario';
 import { Icone } from './icones';
@@ -34,7 +35,8 @@ import { CLASSE_DO_MUDOU, TEXTO_DO_MUDOU } from '../modelo/arteNoTexto';
    #526: a imagem vai junto do comentário, pelo clipe ao lado do campo (no celular, a câmera também), pelo colar e pelo
    soltar. Com a conversa aberta, o colar e o soltar são dela (não dos anexos do card); o colar no campo de comentar
    também. A imagem aparece em miniatura no comentário, e o texto pode faltar. #527: qualquer arquivo entra; o que não é
-   imagem vira o cartão para baixar. */
+   imagem vira o cartão para baixar. #529: o microfone ao lado do clipe grava a mensagem de voz, que espera com o player
+   em cima do campo e vai como os outros arquivos. */
 
 /** O comentário mais recente da lista (até onde a pessoa viu). */
 const ultimoDe = (l: readonly ComentarioDoCard[]) => l.reduce<string | null>((m, c) => (!m || c.criadoEm > m ? c.criadoEm : m), null);
@@ -222,6 +224,8 @@ export function PainelDaConversa({ conversa, apagado, avisar }: { conversa: Conv
   const lista = useRef<HTMLDivElement>(null);
   const pe = useRef<HTMLElement>(null);
   const paraMandar = useArquivosParaMandar(conversa.producao, avisar);
+  // #529: a mensagem de voz gravada entra como os outros arquivos, com a duração
+  const gravador = useGravadorDeVoz((arquivo, duracao) => paraMandar.incluir([arquivo], duracao));
   const recebe = aberto && !!lida?.escreve;
   const seletor = useSeletorDeArquivos(recebe ? paraMandar.incluir : undefined, false, ACEITAR_NA_CONVERSA);
   const soltando = useAnexarNaJanela(recebe, paraMandar.incluir, { primeiro: true, campos: () => pe.current });
@@ -370,7 +374,7 @@ export function PainelDaConversa({ conversa, apagado, avisar }: { conversa: Conv
               <CaixaDeComentario
                 pessoas={pessoas}
                 rotulo="Comentar"
-                dica="Comentar… (@ chama alguém)"
+                dica="Comentar… (@ chama)"
                 enviar={async (t) => {
                   await conversa.comentar(t, undefined, paraMandar.ids);
                   paraMandar.limpar();
@@ -379,12 +383,20 @@ export function PainelDaConversa({ conversa, apagado, avisar }: { conversa: Conv
                 foco
                 mensagem
                 vazioVale={paraMandar.ids.length > 0}
-                esperando={paraMandar.subindo}
-                acimaDoCampo={<ArquivosParaMandar lista={paraMandar.lista} tirar={paraMandar.tirar} />}
+                esperando={paraMandar.subindo || gravador.estado !== 'parado'}
+                acimaDoCampo={
+                  <>
+                    <GravadorDeVoz estado={gravador.estado} tempo={gravador.tempo} aviso={gravador.aviso} fecharAviso={gravador.fecharAviso} />
+                    <ArquivosParaMandar lista={paraMandar.lista} tirar={paraMandar.tirar} />
+                  </>
+                }
                 antesDoCampo={
-                  <button type="button" className="caixa-de-comentario-clipe" aria-label="Mandar um arquivo" title="Mandar um arquivo (ou cole, ou solte aqui)" onClick={seletor.abrir}>
-                    <Icone nome="clipe" tam={18} traco={1.8} />
-                  </button>
+                  <>
+                    <button type="button" className="caixa-de-comentario-clipe" aria-label="Mandar um arquivo" title="Mandar um arquivo (ou cole, ou solte aqui)" onClick={seletor.abrir}>
+                      <Icone nome="clipe" tam={18} traco={1.8} />
+                    </button>
+                    <BotaoDoGravador estado={gravador.estado} alternar={gravador.alternar} />
+                  </>
                 }
               />
             ) : (

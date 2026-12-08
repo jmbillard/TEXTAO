@@ -18,12 +18,15 @@ export const PARTES_DO_CADEADO = {
 /** A folha com a ponta dobrada, a mesma do arquivo: a base dos ícones da textura do papel (#329). */
 const FOLHA = 'M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z M14 3v5h5';
 
+/** O microfone: o do locutor e o de gravar a mensagem de voz (#529). */
+const MICROFONE = 'M12 2.5a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V5.5a3 3 0 0 1 3-3z M5 10.5a7 7 0 0 0 14 0 M12 17.5v4';
+
 const D = {
   arte: 'M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z M6 15h8',
   // a edição: a tira de filme vazada em volta da agulha do playhead
   edicao:
     'M8.5 2.5h7v3L12 8.8 8.5 5.5z M12 8.8v12.7 M9.4 12.5H4A1.5 1.5 0 0 0 2.5 14v5A1.5 1.5 0 0 0 4 20.5h5.4 M14.6 12.5H20a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5h-5.4 M6.2 12.5v8 M17.8 12.5v8',
-  locutor: 'M12 2.5a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V5.5a3 3 0 0 1 3-3z M5 10.5a7 7 0 0 0 14 0 M12 17.5v4',
+  locutor: MICROFONE,
   sonoplastia: 'M9 18V5l12-2v13 M3 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0 M15 16a3 3 0 1 0 6 0a3 3 0 1 0 -6 0',
   cortavel: 'M3.5 6a3 3 0 1 0 6 0a3 3 0 1 0 -6 0 M3.5 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0 M20.5 4L8.6 15.9 M15 14.5L20.5 20 M8.6 8.1L12.5 12',
   producao: 'M3 7a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
@@ -101,6 +104,11 @@ const D = {
   camera: 'M4 8h3l2-3h6l2 3h3v11H4z M12 9.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7',
   // o clipe da conversa do card (#526): mandar uma imagem junto do comentário
   clipe: 'M20.5 11.5l-8.2 8.2a5.3 5.3 0 0 1-7.5-7.5l8.2-8.2a3.5 3.5 0 0 1 5 5l-8.2 8.2a1.8 1.8 0 0 1-2.5-2.5l7.5-7.5',
+  // a mensagem de voz (#529): gravar, parar a gravação, tocar e pausar
+  microfone: MICROFONE,
+  parar: 'M8 7h8a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z',
+  tocar: 'M7 5.5v13L17 12z',
+  pausa: 'M8.5 5.5v13 M15.5 5.5v13',
   chave: 'M14.5 4a5.5 5.5 0 1 0 0 11a5.5 5.5 0 1 0 0-11 M10.6 13.4L4 20 M7 17l2 2 M5 19l1.5 1.5',
   // os tipos do trecho na escrita (#190): a fala da locução, as aspas da sonora, o pino da locação, o relógio do timecode
   // e as linhas do texto sem tipo

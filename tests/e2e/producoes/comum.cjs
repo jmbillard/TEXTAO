@@ -403,7 +403,8 @@ async function segurar(p, l) {
  * Produções fictícias carregadas, e o navegador. Cada parte (um processo) monta o seu, com as suas portas. Devolve o
  * contexto que os passos recebem; `descer` fecha tudo.
  */
-async function montar() {
+/** @param o.args os argumentos do Chromium (#529: o microfone falso) */
+async function montar({ args = [] } = {}) {
   const { TEABLE_FALSO, teableFalso } = await import(join(RAIZ, 'tests', 'fixtures', 'teable-falso.mjs'));
   const { comTabelas } = await import(join(RAIZ, 'servidor', 'tabelas-do-teable.mjs'));
   // o cadastro de designers (fictício): a Lia, com o e-mail e o id do membro no Trello
@@ -525,7 +526,7 @@ async function montar() {
   assert.equal(carga.status, 200, 'a carga das Produções');
   await fetch(`${s.api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': LIA } });
   await fetch(`${s.api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': CHEFE } });
-  const navegador = await chromium.launch();
+  const navegador = await chromium.launch({ args });
   return {
     navegador,
     url: s.url,

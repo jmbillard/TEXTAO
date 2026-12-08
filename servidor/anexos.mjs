@@ -19,6 +19,18 @@ const CONFERIR_O_POSTER = 6 * 3600e3;
 const SEM_O_ARQUIVO = 3600e3;
 const SEM_RESPOSTA = 5 * 60e3;
 
+/**
+ * O pedaço do arquivo que o pedido quer (o cabeçalho Range, um pedaço só: o player do Safari só toca o áudio pedindo
+ * por pedaços, #529): { inicio, fim } (fim incluído), 'fora' quando não cabe no arquivo, ou null para o arquivo inteiro.
+ */
+export function pedacoPedido(range, tamanho) {
+  const m = /^bytes=(\d*)-(\d*)$/.exec(String(range ?? '').trim());
+  if (!m || (!m[1] && !m[2])) return null;
+  const inicio = m[1] ? Number(m[1]) : Math.max(0, tamanho - Number(m[2]));
+  const fim = m[1] && m[2] ? Math.min(Number(m[2]), tamanho - 1) : tamanho - 1;
+  return inicio > fim || inicio >= tamanho ? 'fora' : { inicio, fim };
+}
+
 /** O id do anexo no caminho do pedido (/api/anexos/<id>/<nome>), ou null. */
 export const idDoCaminho = (caminho) => DO_ANEXO.exec(String(caminho ?? ''))?.[1] ?? null;
 
@@ -81,7 +93,7 @@ export function criarAnexos(db, { buscar = fetch, agora = () => Date.now() } = {
   // (o id dele lá), o motivo do Trello que falhou e quando foi tirado (o desfazer devolve; some de vez depois de um dia)
   // os arquivos da conversa do card (#526, tipo 'conversa', chave: a Produção; criarConversaDoCard cuida deles): o
   // comentário a que o arquivo pertence (null enquanto o comentário não sai)
-  for (const [coluna, tipo] of [['quem', 'TEXT'], ['trello', 'TEXT'], ['trello_falha', 'TEXT'], ['tirado_em', 'TEXT'], ['tamanho', 'INTEGER'], ['comentario', 'TEXT']])
+  for (const [coluna, tipo] of [['quem', 'TEXT'], ['trello', 'TEXT'], ['trello_falha', 'TEXT'], ['tirado_em', 'TEXT'], ['tamanho', 'INTEGER'], ['comentario', 'TEXT'], ['duracao', 'INTEGER']])
     if (!db.prepare('PRAGMA table_info(anexos)').all().some((c) => c.name === coluna)) db.exec(`ALTER TABLE anexos ADD COLUMN ${coluna} ${tipo}`);
   db.exec('CREATE INDEX IF NOT EXISTS anexos_comentario ON anexos (tipo, comentario)');
   const q = {

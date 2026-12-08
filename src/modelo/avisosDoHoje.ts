@@ -45,7 +45,7 @@ export interface MencaoLida {
   texto: string;
   quando: string;
   /** #526: os arquivos do comentário */
-  arquivos?: readonly { nome: string; mime: string }[];
+  arquivos?: readonly { nome: string; mime: string; duracao?: number }[];
   /** o aviso ao designer do pedido avulso (#211), que chega junto com a alteração */
   doPedido?: boolean;
 }

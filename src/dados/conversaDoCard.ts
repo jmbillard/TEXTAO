@@ -33,9 +33,14 @@ export async function lerConversa(producao: string): Promise<ConversaLida> {
 /** Comenta (ou responde, com o `fio`); `arquivos`: os ids do que já subiu para o comentário (#526). */
 export const comentarNoCard = (producao: string, texto: string, fio?: string, arquivos: readonly string[] = []) =>
   pedir<{ comentario: ComentarioDoCard }>(base(producao), { method: 'POST', body: JSON.stringify({ texto, ...(fio ? { fio } : {}), ...(arquivos.length ? { arquivos } : {}) }) }).then((r) => r.comentario);
-/** Sobe o arquivo do próximo comentário (#526): o arquivo cru no corpo, o nome no cabeçalho, como o anexo do card. */
-export const subirArquivoDaConversa = (producao: string, arquivo: Blob, nome: string) =>
-  pedir<{ arquivo: ArquivoDaConversa }>(`${base(producao)}/arquivo`, { method: 'POST', body: arquivo, headers: { 'content-type': 'application/octet-stream', 'x-arquivo': encodeURIComponent(nome) } }).then((r) => r.arquivo);
+/** Sobe o arquivo do próximo comentário (#526): o arquivo cru no corpo, o nome no cabeçalho, como o anexo do card. A
+    mensagem de voz (#529) leva a `duracao`, em ms. */
+export const subirArquivoDaConversa = (producao: string, arquivo: Blob, nome: string, duracao?: number) =>
+  pedir<{ arquivo: ArquivoDaConversa }>(`${base(producao)}/arquivo`, {
+    method: 'POST',
+    body: arquivo,
+    headers: { 'content-type': 'application/octet-stream', 'x-arquivo': encodeURIComponent(nome), ...(duracao ? { 'x-duracao': String(Math.round(duracao)) } : {}) },
+  }).then((r) => r.arquivo);
 export const editarNoCard = (producao: string, id: string, texto: string) =>
   pedir<{ comentario: ComentarioDoCard }>(`${base(producao)}/${encodeURIComponent(id)}/editar`, { method: 'POST', body: JSON.stringify({ texto }) }).then((r) => r.comentario);
 /** Apagar (ou, com `voltar`, o desfazer do apagar). */

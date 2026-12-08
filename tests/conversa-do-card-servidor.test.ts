@@ -335,3 +335,74 @@ describe('qualquer arquivo na conversa do card (#527)', () => {
     expect(mencoes.find((x) => x.texto === '@Edu Lopes tudo junto')).toMatchObject({ arquivos: 'uma imagem e dois arquivos' });
   });
 });
+
+/* A mensagem de voz (#529): o áudio gravado no navegador sobe como os outros arquivos, com a duração em ms no cabeçalho
+   x-duracao, e volta com ela. O servidor aceita até 5 minutos, com uma folga, e entrega o áudio para tocar na página, por
+   pedaços (o player do Safari pede assim). */
+describe('a mensagem de voz na conversa do card (#529)', () => {
+  type Arquivo = { id: string; nome: string; mime: string; tamanho: number; caminho: string; duracao?: number };
+  type Quem = (c: string, i?: RequestInit) => Promise<Response>;
+  // o começo de um webm de mentira (a assinatura do áudio não é conferida)
+  const VOZ = Buffer.from([0x1a, 0x45, 0xdf, 0xa3, ...Array.from({ length: 60 }, (_, i) => i)]);
+  const subirVoz = (quem: Quem, url: string, nome: string, duracao: string | number, dados: Uint8Array = VOZ) =>
+    quem(`${url}/arquivo`, { method: 'POST', body: new Uint8Array(dados), headers: { 'content-type': 'application/octet-stream', 'x-arquivo': encodeURIComponent(nome), 'x-duracao': String(duracao) } });
+  const arquivoDe = async (r: Response) => ((await r.json()) as { arquivo: Arquivo }).arquivo;
+  const comentar = (quem: Quem, url: string, corpo: Record<string, unknown>) => quem(url, { method: 'POST', body: JSON.stringify(corpo) });
+
+  it('manda e lê a voz com a duração; o áudio toca na página, por pedaços, sem o navegador adivinhar o tipo', async () => {
+    const { ana, edu, url, ler } = await preparado();
+    const r = await subirVoz(ana, url, 'voz-08-12-14h05.weba', 42_300);
+    expect(r.status).toBe(201);
+    const a = await arquivoDe(r);
+    expect(a).toMatchObject({ nome: 'voz-08-12-14h05.weba', mime: 'audio/webm', tamanho: VOZ.length, duracao: 42_300 });
+    expect((await comentar(ana, url, { arquivos: [a.id] })).status).toBe(201);
+    const [c] = (await ler(edu)).comentarios as (Comentario & { arquivos: Arquivo[] })[];
+    expect(c.arquivos).toEqual([a]);
+    const lido = await edu(a.caminho);
+    expect(lido.status).toBe(200);
+    expect(lido.headers.get('content-type')).toBe('audio/webm');
+    expect(lido.headers.get('content-disposition')).toMatch(/^inline; /);
+    expect(lido.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(lido.headers.get('accept-ranges')).toBe('bytes');
+    expect(Buffer.from(await lido.arrayBuffer()).equals(VOZ)).toBe(true);
+    const pedaco = await edu(a.caminho, { headers: { range: 'bytes=4-9' } });
+    expect(pedaco.status).toBe(206);
+    expect(pedaco.headers.get('content-range')).toBe(`bytes 4-9/${VOZ.length}`);
+    expect(Buffer.from(await pedaco.arrayBuffer()).equals(VOZ.subarray(4, 10))).toBe(true);
+    const fim = await edu(a.caminho, { headers: { range: 'bytes=60-' } });
+    expect(fim.status).toBe(206);
+    expect(Buffer.from(await fim.arrayBuffer()).equals(VOZ.subarray(60))).toBe(true);
+    expect((await edu(a.caminho, { headers: { range: `bytes=${VOZ.length}-` } })).status).toBe(416);
+  });
+
+  it('a voz do Safari (m4a) vai como audio/mp4', async () => {
+    const { ana, url } = await preparado();
+    expect(await arquivoDe(await subirVoz(ana, url, 'voz-08-12-14h05.m4a', 9_000))).toMatchObject({ mime: 'audio/mp4', duracao: 9_000 });
+  });
+
+  it('aceita até 5 minutos com folga; recusa acima, a duração malformada e a duração em arquivo que não é áudio', async () => {
+    const { ana, url } = await preparado();
+    expect((await subirVoz(ana, url, 'voz.weba', 5 * 60_000 + 800)).status).toBe(201);
+    const longa = await subirVoz(ana, url, 'voz.weba', 6 * 60_000);
+    expect(longa.status).toBe(400);
+    expect(((await longa.json()) as { erro: string }).erro).toBe('A mensagem de voz tem 6:00: a conversa recebe até 5:00.');
+    for (const ruim of ['abc', '0', '-3']) expect((await subirVoz(ana, url, 'voz.weba', ruim)).status).toBe(400);
+    const pdf = await subirVoz(ana, url, 'roteiro.pdf', 1_000, Buffer.from('%PDF-1.4\n'));
+    expect(pdf.status).toBe(400);
+    expect(((await pdf.json()) as { erro: string }).erro).toBe('Só o áudio leva a duração.');
+  });
+
+  it('o aviso da menção diz "mensagem de voz, 0:42"; junto de outros, as contas', async () => {
+    const { ana, edu, url } = await preparado();
+    const voz = await arquivoDe(await subirVoz(ana, url, 'voz.weba', 42_300));
+    expect((await comentar(ana, url, { texto: '@Edu Lopes ouve aí', arquivos: [voz.id] })).status).toBe(201);
+    const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+    const imagem = await arquivoDe(await ana(`${url}/arquivo`, { method: 'POST', body: new Uint8Array(PNG), headers: { 'content-type': 'application/octet-stream', 'x-arquivo': 'print.png' } }));
+    const outra = await arquivoDe(await subirVoz(ana, url, 'voz.m4a', 3_000));
+    expect((await comentar(ana, url, { texto: '@Edu Lopes tudo junto', arquivos: [imagem.id, outra.id] })).status).toBe(201);
+    const { avisos } = (await (await edu('/api/inicio/avisos')).json()) as { avisos: { tipo: string; texto: string; arquivos?: string }[] };
+    const mencoes = avisos.filter((x) => x.tipo === 'mencao');
+    expect(mencoes.find((x) => x.texto === '@Edu Lopes ouve aí')).toMatchObject({ arquivos: 'mensagem de voz, 0:42' });
+    expect(mencoes.find((x) => x.texto === '@Edu Lopes tudo junto')).toMatchObject({ arquivos: 'uma imagem e uma mensagem de voz' });
+  });
+});

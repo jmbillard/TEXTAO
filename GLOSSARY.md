@@ -224,13 +224,16 @@ bolinha da etapa), e a conversa abre sozinha. Fica só no PROMeiro: não vai ao 
 _Evitar_: chat, mensagens, comentários do Trello
 
 **Arquivo da conversa**:
-O arquivo que vai junto de um comentário da **conversa do card** (#526, #527): qualquer arquivo até 30 MB, colado
+O arquivo que vai junto de um comentário da **conversa do card** (#526, #527, #529): qualquer arquivo até 30 MB, colado
 (Ctrl+V), solto na conversa ou escolhido no clipe ao lado do campo (no celular, também a câmera). O texto fica opcional.
 A imagem aparece em miniatura no comentário, e o toque nela abre a tela cheia, com as setas para as outras imagens da
-conversa (#528). O resto aparece num cartão com o nome e o tamanho. O PDF abre numa aba nova, como no anexo do card; o resto baixa
-com o nome original. O SVG, o HTML, os scripts e o tipo desconhecido só baixam: nunca abrem na página. O PROMeiro guarda no banco, como o **anexo** (entra no
-backup), com o tipo da conversa: não vai ao Trello e não entra nos anexos do card. Apagar o comentário apaga o arquivo,
-com o mesmo desfazer; o aviso da menção diz o que veio ("uma imagem", "roteiro.pdf", "uma imagem e dois arquivos").
+conversa (#528). O resto aparece num cartão com o nome e o tamanho. O PDF abre numa aba nova, como no anexo do card; o
+resto baixa com o nome original. O SVG, o HTML, os scripts e o tipo desconhecido só baixam: nunca abrem na página. O
+PROMeiro guarda no banco, como o **anexo** (entra no backup), com o tipo da conversa: não vai ao Trello e não entra nos
+anexos do card. Apagar o comentário apaga o arquivo, com o mesmo desfazer; o aviso da menção diz o que veio ("uma
+imagem", "roteiro.pdf", "mensagem de voz, 0:42", "uma imagem e dois arquivos"). A **mensagem de voz** (#529) é o áudio
+gravado no microfone ao lado do clipe, até 5 minutos, com a duração guardada junto; ela e todo áudio aparecem num
+player, que toca na página.
 _Evitar_: anexo (é o do card), mídia
 
 **Bloco de decupagem**:
