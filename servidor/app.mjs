@@ -21,7 +21,7 @@ import { criarRegistroDeCorrecoes, idsParaDesfazer } from './registro-de-correco
 import { casaComOTermo, termoDaBusca } from '../src/modelo/correcaoDeGrafia.ts';
 import { criarAtracoesParecidas, idsDoGrupo } from './atracoes-parecidas.mjs';
 import { criarJuntarAtracoes, TIPO_DAS_ATRACOES } from './juntar-atracoes.mjs';
-import { casaComAProducao, claquetesParaEscolher, codigoDasVersoes, colunasDoDia, cruzarComAProducao, linhaDaPauta, diaEmSaoPaulo, diaOuHoje, diasDaSemana, diaVizinho, ehChaveDaPauta, ehDaPessoa, recadoDoDia, ehFiltroDaPauta, filtrarAPauta, ordemDosEditores, PARA_ESCALAR_DIAS, paraEscalar, recusaDaPreferenciaDaPauta, resumoDaPauta, segundaDaSemana, soAsQueCasam, tipoDaLinha } from '../src/modelo/pauta.ts';
+import { casaComAProducao, claquetesParaEscolher, codigoDasVersoes, colunasDoDia, cruzarComAProducao, linhaDaPauta, diaEmSaoPaulo, diaOuHoje, diasDaSemana, diaVizinho, ehChaveDaPauta, ehDaPessoa, recadoDoDia, ehFiltroDaPauta, filtrarAPauta, ordemDosEditores, PARA_ESCALAR_DIAS, paraEscalar, recusaDaPreferenciaDaPauta, resumoDaPauta, segundaDaSemana, soAsQueCasam } from '../src/modelo/pauta.ts';
 import { criarConfiguracao } from './configuracao.mjs';
 import { criarDescoberta, envDosModulos, mesmasTabelas, tabelaNoPg } from './tabelas-do-teable.mjs';
 import { criarCache } from './cache.mjs';
@@ -1509,12 +1509,16 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   function semPracaDaPauta(chave) {
     return semPracaNoFim(chave, pracas, [MARCA_TODAS]);
   }
+  /** Estes textos como linhas da pauta do dia, pelo mesmo cruzamento da Pauta (com a claquete do roteiro, #515), na
+      ordem; null no texto que não é linha (o vazio). */
+  function cruzadasNoDia(textos, dia) {
+    const linhas = textos.map((t, i) => linhaDaPauta({ id: String(i), claquete: String(t ?? ''), data: dia }));
+    const porId = new Map(cruzarComAProducao(linhas.filter(Boolean), producoesPerto(dia), semPracaDaPauta).map((l) => [l.id, l]));
+    return textos.map((_, i) => porId.get(String(i)) ?? null);
+  }
   /** Quais destes textos são claquetes que casam com uma Produção no dia (#199), pelo mesmo cruzamento da Pauta. */
   function casamNoDia(textos, dia) {
-    const linhas = textos.map((t, i) => linhaDaPauta({ id: String(i), claquete: String(t ?? ''), data: dia }));
-    const cruzadas = cruzarComAProducao(linhas.filter(Boolean), producoesPerto(dia), semPracaDaPauta);
-    const casam = new Set(cruzadas.filter(casaComAProducao).map((l) => l.id));
-    return textos.map((_, i) => casam.has(String(i)));
+    return cruzadasNoDia(textos, dia).map((l) => !!l && casaComAProducao(l));
   }
   /**
    * As praças de cada claquete no dia (#212), as das Produções que casam com ela pelo mesmo cruzamento da Pauta (sem
@@ -4416,8 +4420,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     // amanhã: o rascunho do Montar e o que fica de fora (as claquetes sem Produção)
     const lido = escala.lerDia(amanha);
     const paraDistribuir = distribuicao.paraDistribuir(amanha);
-    const doRascunho = [...lido.posicoes.flatMap((p) => p.demandas.map((d) => d.texto)), ...paraDistribuir.map((d) => d.texto)].filter((t) => tipoDaLinha(t.trim(), false) === 'claquete');
-    const casam = casamNoDia(doRascunho, amanha);
+    // as claquetes do rascunho como a Pauta as lê: com data no nome, ou a claquete do roteiro (#515)
+    const demandas = [...lido.posicoes.flatMap((p) => p.demandas.map((d) => d.texto)), ...paraDistribuir.map((d) => d.texto)];
+    const cruzadas = cruzadasNoDia(demandas, amanha);
+    const claquetes = new Set(demandas.filter((_, i) => cruzadas[i]?.tipo === 'claquete'));
+    const semProducaoNoRascunho = demandas.filter((_, i) => cruzadas[i]?.tipo === 'claquete' && !casaComAProducao(cruzadas[i]));
     let deFora = [];
     try {
       const doTeable = await pauta.dia(amanha);
@@ -4425,7 +4432,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     } catch (e) {
       console.error('[inicio] a pauta de amanhã no Teable:', e instanceof Error ? e.message : e);
     }
-    const amanhaNaPauta = pautaDeAmanha({ dia: amanha, estado: lido.estado, posicoes: lido.posicoes, paraDistribuir, ausencias: ausencias.noPeriodo(amanha, amanha), semProducao: [...deFora, ...doRascunho.filter((_, i) => !casam[i])] });
+    const amanhaNaPauta = pautaDeAmanha({ dia: amanha, estado: lido.estado, posicoes: lido.posicoes, paraDistribuir, ausencias: ausencias.noPeriodo(amanha, amanha), ehClaquete: (texto) => claquetes.has(texto), semProducao: [...deFora, ...semProducaoNoRascunho] });
     return { edicao: { ...edicao, ...(erro ? { erro } : {}) }, amanha: amanhaNaPauta, ausencias: ausenciasQueChegaramNoHoje(eu, hoje) };
   }
 

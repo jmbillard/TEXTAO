@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { colunasDoDia, contaDoEditor, cruzarComAProducao, infoNoPadrao, linhaDaPauta, soAsQueCasam, tipoDaLinha, type LinhaDaPauta, type ProducaoNaPauta } from '../src/modelo/pauta';
+import { colunasDoDia, contaDoEditor, cruzarComAProducao, infoNoPadrao, linhaDaPauta, resumoDaPauta, soAsQueCasam, tipoDaLinha, type LinhaDaPauta, type ProducaoNaPauta } from '../src/modelo/pauta';
 
 /* Só as claquetes que casam com uma Produção (#199, ADR 0008): a Pauta mostra a claquete que casa (pela chave do
    cruzamento: exata, sem a versão, sem a praça), a info e o aviso; a tarefa e a claquete sem Produção ficam de fora,
@@ -97,6 +97,23 @@ describe('#515: o que veio de um roteiro é claquete, com ou sem data no nome', 
     const [l] = cruzar([linha('Festival Fict 2027')], [producao('Festival Fict 2027')]);
     expect(l.tipo).toBe('tarefa');
     expect(l.producoes).toBeUndefined();
+  });
+
+  it('a tarefa do rascunho que não vira claquete sai no cruzamento: não continua a info publicada nem conta no resumo', () => {
+    const doRascunho = (texto: string, editor?: string): LinhaDaPauta => ({ ...linha(texto, editor), noRascunho: true });
+    const ls = cruzar([linha('Festival Fict 2027'), linha('INFORMAÇÕES COM A ANA,'), doRascunho('COMUNICAÇÃO'), doRascunho('PROJETO CALHAUS', ''), doRascunho('Mostra Fict 2027 B')], [doRoteiro('Festival Fict 2027'), doRoteiro('Mostra Fict 2027 B')]);
+    expect(ls.map((l) => [l.texto, l.tipo])).toEqual([
+      ['Festival Fict 2027', 'claquete'],
+      ['INFORMAÇÕES COM A ANA,', 'info'],
+      ['Mostra Fict 2027 B', 'claquete'],
+    ]);
+    expect(soAsQueCasam(ls).linhas.map((l) => l.texto)).toEqual(['Festival Fict 2027', 'INFORMAÇÕES COM A ANA,', 'Mostra Fict 2027 B']);
+    expect(resumoDaPauta(ls, null).semEditor).toBe(0);
+  });
+
+  it('a tarefa publicada que não vira claquete fica, e continua a info de cima (a frase partida)', () => {
+    const ls = cruzar([linha('INFORMAÇÕES COM A ANA,'), linha('COMUNICAÇÃO')], []);
+    expect(soAsQueCasam(ls).linhas.map((l) => l.texto)).toEqual(['INFORMAÇÕES COM A ANA,', 'COMUNICAÇÃO']);
   });
 });
 

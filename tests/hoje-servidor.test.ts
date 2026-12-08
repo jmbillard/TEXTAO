@@ -609,13 +609,13 @@ describe('os blocos do Produtor da edição no Hoje (#275)', () => {
   const posicao = (id: string, claquete: string, editor: { id: string; title: string } | null, dia: string) =>
     registro(id, { claquete, key: claquete.toUpperCase(), editor, data: sp(dia, '00:00'), expediente_inicio: sp(dia, '09:00'), expediente_fim: sp(dia, '18:00'), anotacao: null, alterado_em: ha(0) });
 
-  async function doProdutor() {
+  async function doProdutor(outras: string[] = []) {
     const db = abrirBanco(':memory:');
     const nomes = { ...NOMES, EDICAO_producao: 'pauta_pg', editores: 'editores_pg', KEY_editores: 'kedi_pg' };
     const arte = (id: string, claquete: string) => registro(id, { card_ID: card(Number(id.slice(-1))), claquete, status: '["PRODUZINDO"]', designers: '["Dora Lima"]', artes: 'HOJE', data_entrada: ha(2), __last_modified_time: ha(2) });
     const teable = teableFalso(nomes, {
       registros: {
-        ARTE_producao: [arte('recA1', DO_TEO), arte('recA2', DO_RUI), arte('recA3', SOBROU), arte('recA4', NO_PRAZO), arte('recA5', AMANHA), arte('recA6', AMANHA_VAGA)],
+        ARTE_producao: [arte('recA1', DO_TEO), arte('recA2', DO_RUI), arte('recA3', SOBROU), arte('recA4', NO_PRAZO), arte('recA5', AMANHA), arte('recA6', AMANHA_VAGA), ...outras.map((c, i) => arte(`recB${i}`, c))],
         exibicoes: [],
         designers: [registro('recDesignerDora', { designer: 'Dora Lima', email: 'dora@empresa.com', designer_ID: 'membroDora', status: 'ativo' })],
         atracoes: [],
@@ -682,6 +682,18 @@ describe('os blocos do Produtor da edição no Hoje (#275)', () => {
     // quem marcou não recebe a própria ausência como chegada
     expect(((await (await bia('/api/inicio')).json()) as Edicao).ausencias).toEqual([]);
     expect(pedidosAoTrello.slice(antes)).toEqual([]);
+  });
+
+  it('#515: em Amanhã, a claquete sem data que veio de um roteiro conta como claquete, como na Pauta', async () => {
+    const MOSTRA = 'Mostra Fict 2027';
+    const { db, bia } = await doProdutor([MOSTRA]);
+    const em = new Date().toISOString();
+    db.prepare("INSERT INTO roteiros (id, dono_email, dono_nome, meta, doc, criado_em, atualizado_em) VALUES ('rotFict', 'ana@empresa.com', 'Ana', ?, '{}', ?, ?)").run(JSON.stringify({ claquete: MOSTRA }), em, em);
+    db.prepare('UPDATE producoes SET roteiro_id = ? WHERE claquete = ?').run('rotFict', MOSTRA);
+    const rascunho = [{ id: 'pos-1', turno: 'manha', editor: '', horario: '6h às 15h', demandas: [{ id: 'd-1', texto: MOSTRA }, { id: 'd-2', texto: 'COMUNICAÇÃO' }] }];
+    expect((await bia(`/api/montar-pauta?dia=${mais(1)}`, { method: 'PUT', body: JSON.stringify({ posicoes: rascunho }) })).status).toBe(200);
+    const h = (await (await bia('/api/inicio')).json()) as Edicao;
+    expect(h.amanha).toMatchObject({ claquetes: 1, semEditor: 1, semProducao: [SEM_PRODUCAO] });
   });
 
   it('o Editor, que não monta a pauta, não recebe os blocos da coordenação da edição', async () => {

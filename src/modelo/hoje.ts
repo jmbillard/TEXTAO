@@ -12,7 +12,7 @@ import type { TurnoDaEscala } from './escala.ts';
 import type { Area } from './areas.ts';
 import type { EstadoDoCiclo } from './cicloDoRoteiro.ts';
 import { ondeProduz } from './conectores.ts';
-import { tipoDaLinha, type Turno } from './pauta.ts';
+import type { Turno } from './pauta.ts';
 import type { Ausencia } from './ausencias.ts';
 import type { Permissao } from './papeis.ts';
 import { veOMotivoDaAusencia } from './permissoesDoMontar.ts';
@@ -551,9 +551,10 @@ export interface PautaDeAmanha {
  * demandas que são claquete, nas posições e no "para distribuir"; a info não conta), as sem editor (as da posição sem
  * ninguém e as do "para distribuir"), quantas pessoas estão fora no dia (uma vez cada) e as claquetes sem Produção (as
  * que a Pauta deixa de fora, uma vez cada, sem caixa nem acento).
+ * @param ehClaquete a demanda é claquete como a Pauta a lê, depois do cruzamento (a claquete do roteiro, #515)
  */
-export function pautaDeAmanha({ dia, estado, posicoes, paraDistribuir, ausencias, semProducao }: { dia: string; estado: PautaDeAmanha['estado']; posicoes: readonly { editor: string; demandas: readonly { texto: string }[] }[]; paraDistribuir: readonly { texto: string }[]; ausencias: readonly Pick<Ausencia, 'editor' | 'de' | 'ate'>[]; semProducao: readonly string[] }): PautaDeAmanha {
-  const claquetes = (l: readonly { texto: string }[]) => l.filter((d) => tipoDaLinha(d.texto.trim(), false) === 'claquete').length;
+export function pautaDeAmanha({ dia, estado, posicoes, paraDistribuir, ausencias, ehClaquete, semProducao }: { dia: string; estado: PautaDeAmanha['estado']; posicoes: readonly { editor: string; demandas: readonly { texto: string }[] }[]; paraDistribuir: readonly { texto: string }[]; ausencias: readonly Pick<Ausencia, 'editor' | 'de' | 'ate'>[]; ehClaquete: (texto: string) => boolean; semProducao: readonly string[] }): PautaDeAmanha {
+  const claquetes = (l: readonly { texto: string }[]) => l.filter((d) => ehClaquete(d.texto)).length;
   const fora = new Set(ausencias.filter((a) => a.de <= dia && dia <= a.ate).map((a) => nomeComparavel(a.editor)));
   const vistas = new Set<string>();
   return {

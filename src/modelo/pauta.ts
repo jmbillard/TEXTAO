@@ -52,7 +52,8 @@ export interface LinhaDaPauta {
   editando?: true;
   /** só na claquete (#237): as etiquetas da edição postas (os ids da lista) */
   etiquetas?: string[];
-  /** só na claquete (#424): está no rascunho do dia publicado e não na publicação (só quem monta a pauta vê) */
+  /** só na claquete (#424): está no rascunho do dia publicado e não na publicação (só quem monta a pauta vê); a tarefa
+      do rascunho que não vira claquete sai no cruzamento (aClaqueteDoRoteiro) */
   noRascunho?: true;
 }
 
@@ -167,7 +168,8 @@ export const diaVizinho = (dia: string, n: number) => somarDias(dia, n);
  * Claquete é a linha com a forma de claquete: o nome da atração e, depois dele, a data ("Terra 24/11-2",
  * "Fut(Copabr)6/12"), pela mesma leitura da data das claquetes do roteiro. Com a caixinha de anotação marcada, é
  * um aviso para o editor. Do resto, a instrução para o editor é info (#172, ehInfo); o trabalho (COMUNICAÇÃO,
- * CALHAUS, uma peça sem data) é tarefa.
+ * CALHAUS, uma peça sem data) é tarefa. É a leitura do texto só: a "tarefa" que é o nome de uma claquete que veio de
+ * um roteiro (sem data no nome) só vira claquete no cruzamento com a Produção (#515, aClaqueteDoRoteiro).
  */
 export function tipoDaLinha(texto: string, anotacao: unknown): TipoDaLinha {
   if (anotacao === true || anotacao === 'true' || anotacao === 1) return 'aviso';
@@ -633,9 +635,8 @@ const chaveSemVersao = (l: Pick<LinhaDaPauta, 'semVersao'>) => chaveDaClaquete(l
  * As claquetes da pauta com as Produções delas, pela chave da claquete, com a tolerância da busca do editor pela
  * pauta, nesta ordem: a chave exata; a chave sem a versão no fim; a chave sem a praça (dos dois lados: a pauta escreve
  * "Rede", a produção tem uma linha por praça). Vale a primeira tentativa que acha. Só as Produções que entraram perto
- * do dia da linha, e uma por praça (a que entrou por último). O aviso fica como está; a tarefa também, a não ser que
- * seja o nome de uma claquete que veio de um roteiro (#515: casa com uma Produção ligada a um Roteiro): essa é claquete,
- * com ou sem data no nome.
+ * do dia da linha, e uma por praça (a que entrou por último). Depois do cruzamento, a claquete do roteiro
+ * (aClaqueteDoRoteiro). O aviso e a info ficam como estão.
  * @param semPraca a chave sem a praça escrita no fim (as praças da configuração)
  */
 export function cruzarComAProducao(linhas: readonly LinhaDaPauta[], producoes: readonly ProducaoNaPauta[], semPraca: (chave: string) => string): LinhaDaPauta[] {
@@ -648,7 +649,6 @@ export function cruzarComAProducao(linhas: readonly LinhaDaPauta[], producoes: r
     juntar(exatas, chave, p);
     juntar(semAPraca, semPraca(chave), p);
   }
-  const perto = pertoDoDia;
   /** Uma por praça: a que entrou por último. */
   const umaPorPraca = (lista: ProducaoNaPauta[]) => {
     const porPraca = new Map<string, ProducaoNaPauta>();
@@ -658,17 +658,7 @@ export function cruzarComAProducao(linhas: readonly LinhaDaPauta[], producoes: r
     }
     return [...porPraca.values()].sort((a, b) => a.praca.localeCompare(b.praca));
   };
-  return linhas.map((l) => {
-    if (l.tipo !== 'claquete' && l.tipo !== 'tarefa') return l;
-    // #515: a "tarefa" que é o nome de uma claquete que veio de um roteiro (com ou sem data no nome) é claquete
-    if (l.tipo === 'tarefa') {
-      const comoClaquete = { ...l, tipo: 'claquete' as const, ...lerVersoes(l.texto, l.dia) };
-      const cruzada = cruzar(comoClaquete);
-      return cruzada.producoes.some((p) => p.roteiro) ? cruzada : l;
-    }
-    return cruzar(l);
-  });
-  function cruzar<L extends LinhaDaPauta>(l: L): L & { chave: string; producoes: ProducaoNaPauta[] } {
+  const cruzar = (l: LinhaDaPauta): LinhaDaPauta => {
     const exata = chaveDaClaquete(l.texto);
     const curta = chaveSemVersao(l);
     const tentativas: [Map<string, ProducaoNaPauta[]>, string][] = [
@@ -678,11 +668,30 @@ export function cruzarComAProducao(linhas: readonly LinhaDaPauta[], producoes: r
     ];
     let achadas: ProducaoNaPauta[] = [];
     for (const [mapa, chave] of tentativas) {
-      achadas = umaPorPraca((mapa.get(chave) ?? []).filter(perto(l.dia)));
+      achadas = umaPorPraca((mapa.get(chave) ?? []).filter(pertoDoDia(l.dia)));
       if (achadas.length) break;
     }
     return { ...l, chave: semPraca(curta), producoes: achadas };
-  }
+  };
+  return aClaqueteDoRoteiro(
+    linhas.map((l) => (l.tipo === 'claquete' ? cruzar(l) : l)),
+    cruzar,
+  );
+}
+
+/**
+ * A claquete do roteiro (#515), o passo depois do cruzamento: a "tarefa" que, lida como claquete (as versões da chamada
+ * como as de toda claquete), casa com uma Produção ligada a um Roteiro é claquete, com ou sem data no nome. A tarefa do
+ * rascunho (`noRascunho`) que não vira claquete sai aqui: do rascunho, a Pauta só mostra claquetes (#424), e a tarefa
+ * dele não chega à Pauta (nem à frase partida de soAsQueCasam, nem ao resumoDaPauta). A tarefa publicada fica como está.
+ */
+function aClaqueteDoRoteiro(linhas: readonly LinhaDaPauta[], cruzar: (l: LinhaDaPauta) => LinhaDaPauta): LinhaDaPauta[] {
+  return linhas.flatMap((l) => {
+    if (l.tipo !== 'tarefa') return [l];
+    const comoClaquete = cruzar({ ...l, tipo: 'claquete', ...lerVersoes(l.texto, l.dia) });
+    if (comoClaquete.producoes?.some((p) => p.roteiro)) return [comoClaquete];
+    return l.noRascunho ? [] : [l];
+  });
 }
 
 /* ---------- só as claquetes que casam com uma Produção (#199, ADR 0008) ---------- */

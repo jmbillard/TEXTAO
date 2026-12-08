@@ -236,6 +236,22 @@ describe('"para escalar" na Pauta (#424)', () => {
     ]);
   });
 
+  it('#515: a tarefa que está só no rascunho não aparece na Pauta, nem como continuação da info publicada', async () => {
+    const { db, chefe } = await subir();
+    porProducoes(db, [NOVELA], { perto: hoje });
+    const INFO = 'INFORMAÇÕES COM A ANA,';
+    const publicadas = [{ id: 'd-1', texto: `${NOVELA} (AH)` }, { id: 'd-2', texto: INFO }];
+    await chefe(`/api/montar-pauta?dia=${AMANHA}`, { method: 'PUT', body: JSON.stringify({ posicoes: [{ ...RASCUNHO[0], demandas: publicadas }, RASCUNHO[1]] }) });
+    await chefe(`/api/montar-pauta/publicar?dia=${AMANHA}`, { method: 'POST' });
+    const comATarefa = [{ ...RASCUNHO[0], demandas: [...publicadas, { id: 'd-3', texto: 'COMUNICAÇÃO' }] }, RASCUNHO[1]];
+    expect((await chefe(`/api/montar-pauta?dia=${AMANHA}`, { method: 'PUT', body: JSON.stringify({ posicoes: comATarefa }) })).status).toBe(200);
+    const doChefe = (await (await chefe(`/api/pauta/dia?dia=${AMANHA}`)).json()) as Leitura;
+    expect(doChefe.linhas.map((l) => [l.texto, l.tipo])).toEqual([
+      [`${NOVELA} (AH)`, 'claquete'],
+      [INFO, 'info'],
+    ]);
+  });
+
   it('no dia sem publicação, a claquete fica no rascunho', async () => {
     const { db, chefe } = await subir();
     porProducoes(db, [SHOW], { perto: hoje });

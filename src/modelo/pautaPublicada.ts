@@ -96,7 +96,7 @@ export function juntarAPublicada(doTeable: readonly LinhaDaPauta[], publicadas: 
  * As claquetes do rascunho de um dia publicado que a publicação não tem (#424: a levada do "para escalar", que grava só
  * no rascunho), como linhas da pauta marcadas `noRascunho`, com o editor e o horário da posição do rascunho. Só as
  * claquetes: a info e o aviso do rascunho ficam no Montar a pauta. A "tarefa" vai junto (#515): a claquete sem data
- * que veio de um roteiro só vira claquete no cruzamento com a Produção; a que não casa sai da tela, como toda tarefa.
+ * que veio de um roteiro só vira claquete no cruzamento com a Produção, e a que não vira sai lá (aClaqueteDoRoteiro).
  */
 export function linhasDoRascunho(publicado: DiaPublicado, rascunho: readonly PosicaoDaEscala[]): LinhaDaPauta[] {
   const publicadas = new Set(publicado.posicoes.flatMap((p) => p.demandas.map((d) => d.id)));

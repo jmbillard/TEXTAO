@@ -2,6 +2,7 @@
    caminhos do topo que cada papel usa no celular. Os cards do Designer: os Meus cards (os dele, ainda por entregar) e
    o que Chegou (a Entrada sem designer, nas praças em que ele pega). Claquetes e nomes inventados. */
 import { describe, expect, it } from 'vitest';
+import { tipoDaLinha } from '../src/modelo/pauta';
 import { alteracoesParaORedator, ausenciasQueChegaram, noArHoje, precisaDeVoce, edicaoDoDia, pautaDeAmanha, areaDoHoje, equipeDoDia, panoramaDoDia, blocosDoHoje, roteirosDoRedator, type RoteiroNoHoje, caminhosDoPapel, cardsDoHoje, cardsQueMudaram, comOCardNoHoje, comPrazoHoje, pautaDoEditor, quandoChegou, type MudancaDoCard } from '../src/modelo/hoje';
 import { PAPEIS_INICIAIS, permissoesDoPapel, type Permissao } from '../src/modelo/papeis';
 import type { CardDaProducao } from '../src/modelo/producoesPorPraca';
@@ -439,12 +440,14 @@ describe('Hoje na edição (#275): a arte atrasada do que a edição faz hoje e 
 
 describe('Amanhã (#275): a pauta de amanhã no Montar e as claquetes sem Produção', () => {
   const posicao = (editor: string, ...textos: string[]) => ({ editor, demandas: textos.map((texto) => ({ texto })) });
+  const ehClaquete = (texto: string) => tipoDaLinha(texto.trim(), false) === 'claquete';
   it('conta as claquetes do rascunho, as sem editor (a vaga e o "para distribuir") e quem está fora', () => {
     const p = pautaDeAmanha({
       dia: '2026-12-02',
       estado: 'rascunho',
       posicoes: [posicao('Téo Barreto', 'Cozinha de Vó 02/12 SP', 'TRANSFORMAR DA A B'), posicao('', 'Rio Verão 03/12 RJ'), posicao('Bruno Regis')],
       paraDistribuir: [{ texto: 'Show da Tarde 02/12 SP' }],
+      ehClaquete,
       ausencias: [
         { editor: 'Lia Moraes', de: '2026-12-02', ate: '2026-12-02' },
         { editor: 'lia moraes', de: '2026-11-30', ate: '2026-12-05' },
@@ -455,8 +458,14 @@ describe('Amanhã (#275): a pauta de amanhã no Montar e as claquetes sem Produ�
     expect(p).toEqual({ dia: '2026-12-02', estado: 'rascunho', claquetes: 3, semEditor: 2, ausencias: 1, semProducao: ['Feira do Livro 02/12 SP', 'Show Novo 02/12 RJ'] });
   });
 
+  it('conta como claquete o que a Pauta lê como claquete depois do cruzamento (#515: a do roteiro, sem data)', () => {
+    const doRoteiro = new Set(['Mostra Fict 2027']);
+    const p = pautaDeAmanha({ dia: '2026-12-02', estado: 'rascunho', posicoes: [posicao('', 'Mostra Fict 2027', 'COMUNICAÇÃO')], paraDistribuir: [], ausencias: [], ehClaquete: (t) => ehClaquete(t) || doRoteiro.has(t), semProducao: [] });
+    expect([p.claquetes, p.semEditor]).toEqual([1, 1]);
+  });
+
   it('o dia sem nada montado conta zero', () => {
-    expect(pautaDeAmanha({ dia: '2026-12-02', estado: 'vazio', posicoes: [], paraDistribuir: [], ausencias: [], semProducao: [] })).toEqual({ dia: '2026-12-02', estado: 'vazio', claquetes: 0, semEditor: 0, ausencias: 0, semProducao: [] });
+    expect(pautaDeAmanha({ dia: '2026-12-02', estado: 'vazio', posicoes: [], paraDistribuir: [], ausencias: [], ehClaquete, semProducao: [] })).toEqual({ dia: '2026-12-02', estado: 'vazio', claquetes: 0, semEditor: 0, ausencias: 0, semProducao: [] });
   });
 });
 
