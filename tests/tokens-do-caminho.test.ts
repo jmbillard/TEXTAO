@@ -30,26 +30,40 @@ describe('a letra (a pasta da letra dos filmes)', () => {
     expect(letraDoNome('O')).toBe('O');
   });
 
-  // #518: a fórmula do campo da letra no cadastro dos filmes do Teable (títulos inventados)
-  it('a mesma letra da fórmula do cadastro: acentos, pontuação no começo e os artigos dela', () => {
+  // #518: a letra é a do letterOf do Padeiro (extension/client/js/attractions.js), não a da fórmula do cadastro
+  // (títulos inventados)
+  it('a mesma letra do Padeiro: acentos, pontuação no começo e os artigos dele (com o AN)', () => {
     expect(letraDoNome('Á Beira do Teste')).toBe('B');
     expect(letraDoNome('Ébano Falso')).toBe('E');
     expect(letraDoNome('Ônibus de Mentira')).toBe('O');
-    // o apóstrofo e os pontos saem antes do artigo: não sobra artigo para tirar
-    expect(letraDoNome("O'Teste")).toBe('O');
-    expect(letraDoNome('A.B.C. do Faz de Conta')).toBe('A');
+    // o apóstrofo e os pontos viram espaço antes de tirar o artigo
+    expect(letraDoNome("O'Teste")).toBe('T');
+    expect(letraDoNome('A.B.C. do Faz de Conta')).toBe('B');
     expect(letraDoNome('...E o Teste Seguiu')).toBe('E');
-    // o "!", o "?" e as aspas simples saem; os parênteses, as aspas duplas, o "¿" e o travessão ficam e dão #
+    // a pontuação do começo sai: os parênteses, as aspas, o "¿" e o travessão não mandam para a pasta #
     expect(letraDoNome('!Grito Falso')).toBe('G');
-    expect(letraDoNome('(Quinhentos) Dias Falsos')).toBe('#');
-    expect(letraDoNome('"Aspas" de Teste')).toBe('#');
-    expect(letraDoNome('¿Quem Testou?')).toBe('#');
-    expect(letraDoNome('— Travessão de Teste')).toBe('#');
+    expect(letraDoNome('(Quinhentos) Dias Falsos')).toBe('Q');
+    expect(letraDoNome('"Aspas" de Teste')).toBe('A');
+    expect(letraDoNome('¿Quem Testou?')).toBe('Q');
+    expect(letraDoNome('— Travessão de Teste')).toBe('T');
     expect(letraDoNome('12 Testes')).toBe('#');
-    // o AN não é artigo na fórmula
-    expect(letraDoNome('An Imaginary Test')).toBe('A');
+    // o AN é artigo, como no Padeiro
+    expect(letraDoNome('An Imaginary Test')).toBe('I');
     expect(letraDoNome('Umas Férias Falsas')).toBe('F');
     expect(letraDoNome('Ñandu Falso')).toBe('N');
+  });
+
+  it('a letra do Padeiro e a do PROMeiro são a mesma em todos os casos (o letterOf copiado daqui, só leitura)', () => {
+    // o letterOf do Padeiro, como está em extension/client/js/attractions.js (o aepName e a lista de artigos dele)
+    const aepName = (t: string) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim();
+    const letterOf = (title: string) => {
+      const words = aepName(title).split(' ');
+      if (words.length > 1 && ['O', 'A', 'OS', 'AS', 'UM', 'UMA', 'UNS', 'UMAS', 'THE', 'AN'].indexOf(words[0]) >= 0) words.shift();
+      const c = (words[0] || '').charAt(0);
+      return /[A-Z]/.test(c) ? c : '#';
+    };
+    const titulos = ["O'Teste", 'An Imaginary Test', 'A.B.C. do Faz de Conta', '(Quinhentos) Dias Falsos', '¿Quem Testou?', 'Os Três Patetas', 'O', 'An', '300', 'D’Artagnan de Mentira', 'The Teste', 'Ãnimo Falso'];
+    for (const t of titulos) expect(letraDoNome(t), t).toBe(letterOf(t));
   });
 });
 

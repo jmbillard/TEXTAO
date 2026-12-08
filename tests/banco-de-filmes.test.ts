@@ -63,6 +63,13 @@ describe('as pastas do banco (#420)', () => {
     expect(pastas[1].filmes.map((f) => f.titulo)).toEqual(['Onda Alta', 'Os Outros Dias', 'O Último Trem']);
   });
 
+  // #518: a letra do {letra} voltou a ser a do Padeiro; a ordem do banco (o mesmo nome sem o artigo) é a de antes do
+  // #518, com o "AN" como artigo
+  it('a ordem dentro da pasta tira o AN, o O e o THE da frente, como antes do #518', () => {
+    const pastas = pastasDoBanco([filme('g1', 'Jardim Falso', 'I'), filme('g2', 'An Ilha Falsa', 'I'), filme('g3', 'Hotel de Teste', 'I'), filme('g4', 'The Inverno Falso', 'I'), filme('g5', "O'Ilhéu", 'I')]);
+    expect(pastas[0].filmes.map((f) => f.titulo)).toEqual(['Hotel de Teste', 'An Ilha Falsa', "O'Ilhéu", 'The Inverno Falso', 'Jardim Falso']);
+  });
+
   it('sem filmes, nenhuma pasta', () => {
     expect(pastasDoBanco([])).toEqual([]);
   });
