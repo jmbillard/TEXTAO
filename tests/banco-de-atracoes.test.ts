@@ -35,6 +35,13 @@ describe('a busca no banco (#510)', () => {
     expect(buscarNoBancoDeAtracoes(BANCO, 'zzz')).toEqual([]);
   });
 
+  it('como a do banco de filmes: todas as palavras, em qualquer ordem, mesmo em campos diferentes', () => {
+    expect(buscarNoBancoDeAtracoes(BANCO, 'sal flor').map((a) => a.nome)).toEqual(['Flor de Sal']);
+    expect(buscarNoBancoDeAtracoes(BANCO, 'norte novela').map((a) => a.nome)).toEqual(['Vento Norte']);
+    expect(buscarNoBancoDeAtracoes(BANCO, 'bate papo').map((a) => a.nome)).toEqual(['Bate-Papo']);
+    expect(buscarNoBancoDeAtracoes(BANCO, 'flor arena')).toEqual([]);
+  });
+
   it('sem termo, nada (a grade fica)', () => {
     expect(buscarNoBancoDeAtracoes(BANCO, '  ')).toEqual([]);
   });

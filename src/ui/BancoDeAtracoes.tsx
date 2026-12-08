@@ -1,13 +1,14 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useState, type ComponentProps, type ReactNode } from 'react';
 import { buscarNoBancoDeAtracoes, gruposDoBanco, linhaDaAtracao } from '../modelo/bancoDeAtracoes';
 import { SEM_CATEGORIA } from '../modelo/atracoesDaConfiguracao';
+import { semAcento } from '../modelo/vocabularios';
 import type { AtracaoCadastro } from '../dados/armazenamento';
-import { FichaDaAtracaoNoCard, useAtracoes } from './AtracoesDaConfiguracao';
-import { emCampo } from './BuscaNaLupa';
-import { usePresenca } from './BuscaDasProducoes';
+import { useAtracoes } from './AtracoesDaConfiguracao';
+import { FichaDaAtracaoNoCard } from './FichaDaAtracaoNoCard';
 import { CaixinhaDoDesfazer, useDesfazerAdiado } from './desfazer';
 import { CapaDoBanco, GradeDoBanco, ItemDoBanco } from './GradeDoBanco';
-import { ListaDeAchados } from './ListaDeAchados';
+import { ListaDeAchados, useBuscaNoLugar } from './ListaDeAchados';
+import { ResumoQueConta, TopoDaAgenda, type PalavrasDoResumo } from './topoDaAgenda';
 import { Vazio } from './pecas';
 import { plural } from './util';
 import './bancoDeAtracoes.css';
@@ -23,10 +24,7 @@ import './bancoDeAtracoes.css';
 const idDaCategoria = (c: string) =>
   c === SEM_CATEGORIA
     ? 'sem'
-    : c
-        .normalize('NFD')
-        .replace(/[̀-ͯ]/g, '')
-        .toLowerCase()
+    : semAcento(c)
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-|-$/g, '') || 'categoria';
 
@@ -39,17 +37,8 @@ export function BancoDeAtracoes({ busca, setBusca, avisar, celular, topo }: { bu
   const abrir = (x: AtracaoCadastro, origem: HTMLElement | null) => setAberta({ id: x.id, origem });
 
   // a busca: com o termo, os achados ficam no lugar da grade (e saem animando); o Esc fora do campo também limpa
-  const buscaAtiva = !!busca.trim();
-  const presenca = usePresenca(buscaAtiva);
+  const { presenca } = useBuscaNoLugar(busca, setBusca, !!aberta);
   const achados = buscarNoBancoDeAtracoes(atracoes, busca);
-  const limpar = useRef(setBusca);
-  limpar.current = setBusca;
-  useEffect(() => {
-    if (!buscaAtiva || aberta) return;
-    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && !emCampo(e) && limpar.current('');
-    window.addEventListener('keydown', tecla);
-    return () => window.removeEventListener('keydown', tecla);
-  }, [buscaAtiva, aberta]);
 
   return (
     <div className="banco-atracoes">
@@ -115,5 +104,21 @@ function AchadoDaAtracao({ x, abrir }: { x: AtracaoCadastro; abrir: (x: AtracaoC
       <span className="atracao-achado-keys">{keys}</span>
       <span className="atracao-achado-categoria">{x.categoria.trim() || SEM_CATEGORIA}</span>
     </button>
+  );
+}
+
+/** As palavras da contagem do banco de atrações: "N atrações". */
+const PALAVRAS_DO_BANCO: PalavrasDoResumo = [
+  ['atração', 'atrações'],
+  ['', ''],
+];
+
+/** O banco de atrações na Agenda da Fila (#510), no modelo do banco de filmes: o topo da Agenda (`TopoDaAgenda`) com o
+    título "Banco de atrações", as abas e a contagem; a grade no lugar da semana. A lupa do topo busca nele. */
+export function BancoNaAgenda({ abas, ...banco }: { abas: ReactNode } & Omit<ComponentProps<typeof BancoDeAtracoes>, 'topo'>) {
+  return (
+    <section className="secao-trello encolhida banco-na-agenda" aria-label="Banco de atrações">
+      <BancoDeAtracoes {...banco} topo={(total) => <TopoDaAgenda titulo="Banco de atrações" celular={banco.celular} abas={abas} conta={total !== null && <ResumoQueConta total={total} entregues={0} palavras={PALAVRAS_DO_BANCO} />} />} />
+    </section>
   );
 }

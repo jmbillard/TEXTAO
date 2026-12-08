@@ -1,4 +1,6 @@
-import { useRef, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { usePresenca } from './BuscaDasProducoes';
+import { emCampo } from './BuscaNaLupa';
 import { useDeslize } from './movimentoDasProducoes';
 import { Vazio } from './pecas';
 import { Vagas } from './vagas';
@@ -9,6 +11,25 @@ import { CASCATA_MS, NA_CASCATA } from './cena';
    #182): o topo com o que foi achado, a dica e o fio (que corre enquanto busca), o "nada" e as linhas. A lista chega e
    sai esmaecendo e subindo de leve, as linhas em cascata; ao refinar o termo, as que ficam deslizam para o lugar novo
    (o deslize da tela, #159) e as que chegam sobem. Cada tela dá as linhas dela (o botão que abre o card). */
+
+/**
+ * A busca que troca a tela pelos achados, no lugar (a agenda e o banco de filmes, #182; o banco de atrações, #510): com
+ * o termo, a lista dos achados fica no lugar da tela (`presenca.montado`) e sai animando (`presenca.saindo`); o Esc fora
+ * do campo limpa a busca, a não ser com um card `aberto` (o Esc dele só fecha o card).
+ */
+export function useBuscaNoLugar(busca: string, setBusca: (b: string) => void, aberto: boolean) {
+  const ativa = !!busca.trim();
+  const presenca = usePresenca(ativa);
+  const limpar = useRef(setBusca);
+  limpar.current = setBusca;
+  useEffect(() => {
+    if (!ativa || aberto) return;
+    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && !emCampo(e) && limpar.current('');
+    window.addEventListener('keydown', tecla);
+    return () => window.removeEventListener('keydown', tecla);
+  }, [ativa, aberto]);
+  return { ativa, presenca };
+}
 
 
 interface Props<T> {

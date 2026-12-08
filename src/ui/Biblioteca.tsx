@@ -19,7 +19,7 @@ import { SeloDaVersao, SufixoDaClaquete, versoesDoResumo } from './Apelido';
 import { useCodigoDasVersoes } from './CodigoDasVersoes';
 import { nomeESeloNaTela } from '../modelo/versoesDoRoteiro';
 import { apelidoDaProducao, apelidoDoRoteiro, relerApelidos, useApelidos } from '../dados/apelidos';
-import { agruparPorDia, artesParaMostrar, LER_ANDAMENTO_MS, claqueteParaMostrar, CRITERIOS, eixoDaSemana, filaVisivel, inicioDaSemana, isoLocal, montarSemana, mudancasDaSemana, noTrello, nomeDaEtiqueta, pedeRevisao, peDoCard, pendentes, periodoNaContagem, proximoParaRevisar as proximoDaFila, soAsPrioridades, type CardDaSemana, type CriterioDaAgenda, type EtapaDoCard, type GrupoDia, type PeDoCard } from './fila';
+import { agruparPorDia, artesParaMostrar, LER_ANDAMENTO_MS, claqueteParaMostrar, eixoDaSemana, filaVisivel, inicioDaSemana, isoLocal, montarSemana, mudancasDaSemana, noTrello, nomeDaEtiqueta, pedeRevisao, peDoCard, pendentes, periodoNaContagem, proximoParaRevisar as proximoDaFila, soAsPrioridades, type CardDaSemana, type CriterioDaAgenda, type EtapaDoCard, type GrupoDia, type PeDoCard } from './fila';
 import { diaDeBrasilia, hojeEmSaoPaulo } from '../modelo/prazo';
 import { ProducaoAberta } from './ProducaoAberta';
 import { CardDaTela } from './Producoes';
@@ -28,7 +28,8 @@ import { SanfonaDaSemana } from './SanfonaDaSemana';
 import { diaEscolhidoNaSanfona } from '../modelo/sanfona';
 import { contaDoDiaDaAgenda } from '../modelo/agendaNaSanfona';
 import { DesignerNoMinicard, DiaAbertoDaAgenda, type CardDaAgenda } from './AgendaNaSanfona';
-import { AbasDoCriterio, ItemQueAbre, Periodo, ResumoQueConta, useContagemDoPeriodo, useFiltroDasPrioridades, VoltarParaHoje, type PalavrasDoResumo } from './topoDaAgenda';
+import { AbasDoCriterio, ItemQueAbre, Periodo, ResumoQueConta, TopoDaAgenda, useContagemDoPeriodo, useFiltroDasPrioridades, VoltarParaHoje } from './topoDaAgenda';
+import { useAbaDaAgenda } from './useAbaDaAgenda';
 import { useTrocaDeCriterio, useTrocaDeSemana } from './trocaDeSemana';
 import { Ponteiros, useMeuPonteiro, type PonteiroDeAlguem, type PosicaoPonteiro } from './ponteiros';
 import { avisarCursorMudou, CURSORES, Cursor, cursorNoMouse, escolherCursor, meuCursor, usarCursorNoMouse, usarVerPonteiros, verPonteiros } from './cursores';
@@ -55,7 +56,7 @@ import { redatoresConhecidos, semAcento } from '../modelo/vocabularios';
 import { dataCurtaComDia, ehCelular, plural, textoDaExibicao } from './util';
 import { CaixinhaDoDesfazer } from './desfazer';
 import { useCadastroDeAtracao } from './cadastroDeAtracao';
-import { BancoDeAtracoes } from './BancoDeAtracoes';
+import { BancoNaAgenda } from './BancoDeAtracoes';
 import { ehDoTour } from '../tour/exemplo';
 import { CardResumido } from './CardResumido';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
@@ -898,21 +899,6 @@ function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corr
 /** O caminho "No Trello" na própria fila: aberto e sem ida (#168). */
 const naFila = () => {};
 
-const CHAVE_CRITERIO = 'promeiro:criterio';
-
-/** As abas da Agenda da Fila: o critério ou, para quem vê o banco de atrações (#510), o banco. */
-type AbaDaAgenda = CriterioDaAgenda | 'banco';
-
-/** A aba da Agenda que a pessoa escolheu por último, guardada no navegador; sem escolha, a exibição. */
-function abaLembrada(): AbaDaAgenda {
-  try {
-    const c = localStorage.getItem(CHAVE_CRITERIO);
-    return c === 'banco' || CRITERIOS.includes(c as CriterioDaAgenda) ? (c as AbaDaAgenda) : 'exibicao';
-  } catch {
-    return 'exibicao';
-  }
-}
-
 /** Os roteiros já enviados: uma seção só, abaixo da revisão, com a semana de agenda a partir de ontem, sempre na forma
     reduzida (#285: o card só com a claquete; o resto, no card aberto).
     #379: a semana é a sanfona da semana (`SanfonaDaSemana`, a mesma peça da Pauta, #378); #455: na forma em colunas
@@ -1005,12 +991,6 @@ function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '
       dias anteriores
     </button>
   );
-  const titulo = (
-    <h2>
-      <Icone nome="quadro" tam={22} traco={1.7} />
-      Agenda
-    </h2>
-  );
   const resumo = <ResumoQueConta total={s.total} entregues={s.entregues} aEntregar={s.aEntregar} criterio={criterio} />;
   // as setas e o período andam juntos: na agenda estreita, a linha quebra entre os links, nunca entre eles
   const setas = (
@@ -1025,46 +1005,41 @@ function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '
     </span>
   );
   // no celular: o título e as setas na primeira linha; as abas; o resumo, a pílula e o "voltar para hoje" (com o lugar
-  // guardado); os "dias anteriores" no pé
-  const topoDoCelular = (
-    <div className="secao-trello-topo">
-      {titulo}
-      <span className="semana-nav">{setas}</span>
-      <span className="linha-criterio">{abas}</span>
-      <span className="secao-trello-conta">
-        {resumo}
-        {pilulaDasPrioridades}
-        <VoltarParaHoje ver={troca.mostrada !== 0} sentido={troca.sentido} voltar={() => setDeslocamento(0)} />
-      </span>
-    </div>
-  );
-  // no computador: o "voltar para hoje" abre a vaga entre os links
-  const topoDoComputador = (
-    <div className="secao-trello-topo">
-      {titulo}
-      <span className="linha-criterio">
-        {abas}
-        <span className="secao-trello-conta">
+  // guardado); os "dias anteriores" no pé. No computador: o "voltar para hoje" abre a vaga entre os links
+  const topo = (
+    <TopoDaAgenda
+      titulo="Agenda"
+      celular={celular}
+      abas={abas}
+      conta={
+        <>
           {resumo}
           {pilulaDasPrioridades}
-        </span>
-      </span>
-      <span className="semana-nav">
-        <VoltarParaHoje ver={troca.mostrada !== 0} sentido={troca.sentido} voltar={() => setDeslocamento(0)} abreVaga />
-        {/* os dias anteriores podem acabar (a semana muda): o link fecha a vaga, como o "voltar para hoje"; o filtro das
-            prioridades troca de estalo (a `key`) */}
-        <ItemQueAbre key={doFiltro} ver={!!verDiasAnteriores} classe="ct-anteriores">
-          {verDiasAnteriores}
-        </ItemQueAbre>
-        {setas}
-      </span>
-    </div>
+          {celular && <VoltarParaHoje ver={troca.mostrada !== 0} sentido={troca.sentido} voltar={() => setDeslocamento(0)} />}
+        </>
+      }
+      nav={
+        celular ? (
+          setas
+        ) : (
+          <>
+            <VoltarParaHoje ver={troca.mostrada !== 0} sentido={troca.sentido} voltar={() => setDeslocamento(0)} abreVaga />
+            {/* os dias anteriores podem acabar (a semana muda): o link fecha a vaga, como o "voltar para hoje"; o filtro
+                das prioridades troca de estalo (a `key`) */}
+            <ItemQueAbre key={doFiltro} ver={!!verDiasAnteriores} classe="ct-anteriores">
+              {verDiasAnteriores}
+            </ItemQueAbre>
+            {setas}
+          </>
+        )
+      }
+    />
   );
   return (
     // a Agenda da fila fica sempre na forma reduzida (#285): o card só com a claquete, o designer e a bolinha da etapa;
     // o resto, no card aberto
     <section ref={secao} className={`secao-trello encolhida na-sanfona por-${criterio}`} aria-label="Agenda">
-      {celular ? topoDoCelular : topoDoComputador}
+      {topo}
       {/* a busca da lupa vale para a agenda (#171): sem nenhum card com o termo, a agenda fica e diz, à mão */}
       {!!busca.trim() && !lista.length && <NadaNaBusca termo={busca} onde="na agenda" className="nada-na-agenda" />}
       {/* #317: o filtro das prioridades sem nenhuma na semana: o aviso, no mesmo lugar, com o desligar */}
@@ -1102,45 +1077,6 @@ function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '
   );
 }
 
-/** As palavras da contagem do banco de atrações: "N atrações". */
-const PALAVRAS_DO_BANCO: PalavrasDoResumo = [
-  ['atração', 'atrações'],
-  ['', ''],
-];
-
-/** O banco de atrações na Agenda da Fila (#510), no modelo do banco de filmes: o topo da Agenda com o título "Banco de
-    atrações", as abas e a contagem; a grade no lugar da semana. A lupa do topo busca nele. */
-function BancoNaAgenda({ abas, ...banco }: { abas: React.ReactNode } & Omit<React.ComponentProps<typeof BancoDeAtracoes>, 'topo'>) {
-  const { celular } = banco;
-  return (
-    <section className="secao-trello encolhida banco-na-agenda" aria-label="Banco de atrações">
-      <BancoDeAtracoes
-        {...banco}
-        topo={(total) => {
-          const conta = total !== null && (
-            <span className="secao-trello-conta">
-              <ResumoQueConta total={total} entregues={0} palavras={PALAVRAS_DO_BANCO} />
-            </span>
-          );
-          return (
-            <div className="secao-trello-topo">
-              <h2>
-                <Icone nome="quadro" tam={22} traco={1.7} />
-                Banco de atrações
-              </h2>
-              <span className="linha-criterio">
-                {abas}
-                {!celular && conta}
-              </span>
-              {celular && conta}
-            </div>
-          );
-        }}
-      />
-    </section>
-  );
-}
-
 /** O que sai e o que entra na troca de semana da sanfona (e acompanha o gesto): os cards e o vazio dos dias. */
 const DA_SEMANA_NA_SANFONA = '.agenda-dia-aberto > li';
 
@@ -1149,23 +1085,9 @@ const DA_SEMANA_NA_SANFONA = '.agenda-dia-aberto > li';
 export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, receberArquivos, criar, avisar, identidade, definirPerfil, novos, falhas, tirarFalha, chegou, lendo, cadastros, filmes, configuracao, correcoes, pauta, producoes, campanhas, roteiros: irAosRoteiros, buscaInicial = '', seletorDeArea, hoje }: Props) {
   const [roteiros, setRoteiros] = useState<Resumo[] | null>(null);
   const [busca, setBusca] = useBuscaDaTela(buscaInicial);
-  // a aba da Agenda: o critério (exibição, entrada ou entrega) ou o banco de atrações (#510, como o banco na agenda de
-  // filmes), para quem vê a Configuração › Atrações (as mesmas permissões da ficha); a escolha fica no navegador
-  const verBanco = temCadastros() && minhasPaginasDaConfiguracao().some((p) => p.id === 'atracoes');
-  const [abaDaAgenda, setAbaDaAgenda] = useState<AbaDaAgenda>(abaLembrada);
-  const criterio = abaDaAgenda === 'banco' ? 'exibicao' : abaDaAgenda;
+  // a aba da Agenda: o critério ou, para quem vê a Configuração › Atrações, o banco de atrações (#510)
+  const aba = useAbaDaAgenda(temCadastros() && minhasPaginasDaConfiguracao().some((p) => p.id === 'atracoes'), () => setBusca(''));
   const celular = useTelaDeCelular();
-  const mudarAbaDaAgenda = (a: AbaDaAgenda) => {
-    if (a === abaDaAgenda) return;
-    setAbaDaAgenda(a);
-    // a lupa troca de lugar: do banco para a fila e a agenda, e de volta
-    if (a === 'banco' || abaDaAgenda === 'banco') setBusca('');
-    try {
-      localStorage.setItem(CHAVE_CRITERIO, a);
-    } catch {
-      /* sem armazenamento: vale só nesta sessão */
-    }
-  };
   // tirar da fila: some na hora, mas só é apagado depois de alguns segundos, para dar tempo de desfazer
   const [saindo, setSaindo] = useState<Resumo | null>(null);
   const [filtroEstado, setFiltroEstado] = useState<'prontos' | 'revisar' | null>(null);
@@ -1433,7 +1355,7 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
   const vazio = roteiros !== null && !todos.length && !falhas.length && !lendo;
   // a Agenda aparece com algum roteiro no Trello; nela, o banco de atrações quando é a aba escolhida
   const comAgenda = !vazio && !!roteiros && todos.some(noTrello);
-  const noBanco = comAgenda && verBanco && abaDaAgenda === 'banco';
+  const noBanco = comAgenda && aba.atual === 'banco';
   // com o banco aberto, a lupa busca nele: a fila fica inteira
   const termo = noBanco ? '' : semAcento(busca.trim());
   // a conta do topo e os filtros olham só o que ainda pede trabalho: o que foi ao ar ou já está no Trello fica de fora
@@ -1458,7 +1380,7 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
   // toda tela de lista ou agenda tem a lupa, no lugar de todas: a da barra do topo (#209). Ela busca na
   // fila e na Agenda, ou no banco de atrações aberto na Agenda
   const lupa = roteiros !== null && (todos.length > 0 || !!busca) && (noBanco ? <BuscaDaTela valor={busca} mudar={setBusca} ativa={!aoFundo} dica="Buscar atração, key ou categoria" rotulo="Buscar no banco de atrações" /> : <BuscaDaTela valor={busca} mudar={setBusca} ativa={!aoFundo} />);
-  const abasDaAgenda = <AbasDoCriterio criterio={criterio} mudar={mudarAbaDaAgenda} banco={verBanco ? { aberto: noBanco, abrir: () => mudarAbaDaAgenda('banco') } : undefined} />;
+  const abasDaAgenda = <AbasDoCriterio atual={aba.atual} opcoes={aba.opcoes} mudar={aba.mudar} />;
   let ordem = 0;
 
   const ficha = (r: Resumo) => {
@@ -1670,11 +1592,12 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
           )
         )}
       </main>
-      {noBanco ? (
-        <BancoNaAgenda abas={abasDaAgenda} busca={busca} setBusca={setBusca} avisar={avisar} celular={celular} />
-      ) : (
-        comAgenda && <NoTrello lista={enviados} busca={busca} eu={eu} criterio={criterio} abas={abasDaAgenda} andamento={andamento} abrir={abrir} tirar={tirar} corrigir={(r) => ((r.podeEditar || r.meu || aberto) && !ehDoTour(r.id) ? (liberada) => void corrigirALiberacao(r, liberada) : undefined)} />
-      )}
+      {comAgenda &&
+        (aba.atual === 'banco' ? (
+          <BancoNaAgenda abas={abasDaAgenda} busca={busca} setBusca={setBusca} avisar={avisar} celular={celular} />
+        ) : (
+          <NoTrello lista={enviados} busca={busca} eu={eu} criterio={aba.atual} abas={abasDaAgenda} andamento={andamento} abrir={abrir} tirar={tirar} corrigir={(r) => ((r.podeEditar || r.meu || aberto) && !ehDoTour(r.id) ? (liberada) => void corrigirALiberacao(r, liberada) : undefined)} />
+        ))}
       <CaixinhaDoDesfazer caixinha={saindo && { id: saindo.id, texto: <><b>{saindo.meta.claquete || saindo.meta.titulo || 'Roteiro'}</b> saiu da fila.</>, desfazer, fechar: concluirSaida }} />
       <Ponteiros lista={Object.values(ponteiros)} />
     </div>

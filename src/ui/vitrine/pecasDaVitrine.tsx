@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import type { ItemDoTempoComAcoes } from '../LinhaDoTempoDoCard';
 import type { PessoaDoCard } from '../pecasDoCard';
-import type { CriterioDaAgenda } from '../fila';
+import { CRITERIOS } from '../fila';
 import { ArteDaProducao, AvisoNaArte, ListaDasArtes } from '../ArteDaProducao';
 import { CapaDoBanco, CapaReserva, GradeDoBanco, ItemDoBanco } from '../GradeDoBanco';
 import { ImagemDaAtracao } from '../ImagemDaAtracao';
@@ -42,7 +42,7 @@ import { Riscado } from '../Riscado';
 import { NomeDaClaquete, SeloDaVersao } from '../Apelido';
 import { CaminhosDoTopo, SeletorDeArea } from '../SeletorDeArea';
 import { EscolhaDaTextura } from '../TexturaDoPapel';
-import { AbasDeTexto, AbasDoCriterio, ItemQueAbre, NumeroQueConta, Periodo, ResumoQueConta, TopoDoDia, VoltarParaHoje } from '../topoDaAgenda';
+import { AbasDeTexto, AbasDoCriterio, ItemQueAbre, NumeroQueConta, Periodo, ResumoQueConta, TopoDaAgenda, TopoDoDia, VoltarParaHoje, type AbaDaAgenda } from '../topoDaAgenda';
 import { Vagas } from '../vagas';
 import { FraseAMao } from '../cena';
 import {
@@ -344,7 +344,7 @@ export const VITRINE: Record<string, NaVitrine> = {
   Rabisco: {
     grupo: 'mao',
     nota: 'O rabisco não se desenha sozinho: quem usa dá o lugar (a classe). Aqui, no lugar de verdade: as abas do critério da agenda.',
-    variacoes: [v('nas abas do critério', () => <ComValor<CriterioDaAgenda> inicial="exibicao">{(c, m) => <AbasDoCriterio criterio={c} mudar={m} />}</ComValor>, { largo: true })],
+    variacoes: [v('nas abas do critério', () => <ComValor<AbaDaAgenda> inicial="exibicao">{(c, m) => <AbasDoCriterio atual={c} opcoes={CRITERIOS} mudar={m} />}</ComValor>, { largo: true })],
   },
   VoceAMao: { grupo: 'mao', variacoes: [v('o "você"', () => <span>Ana Exemplo <VoceAMao /></span>)] },
   RelativoAMao: { grupo: 'mao', variacoes: [v('hoje', () => <span>qui 4 <RelativoAMao rel="hoje" /></span>), v('amanhã', () => <span>sex 5 <RelativoAMao rel="amanhã" /></span>)] },
@@ -402,7 +402,7 @@ export const VITRINE: Record<string, NaVitrine> = {
     grupo: 'seletores',
     nota: 'As abas de texto de uma tela: o critério da Agenda (na da Fila, com o banco de atrações, #510) e a forma de ver da agenda de filmes.',
     variacoes: [
-      v('o critério da Agenda', () => <ComValor<CriterioDaAgenda> inicial="exibicao">{(c, m) => <AbasDoCriterio criterio={c} mudar={m} />}</ComValor>, { largo: true }),
+      v('o critério da Agenda', () => <ComValor<AbaDaAgenda> inicial="exibicao">{(c, m) => <AbasDoCriterio atual={c} opcoes={CRITERIOS} mudar={m} />}</ComValor>, { largo: true }),
       v('a forma de ver a Fila', () => <ComValor<'fila' | 'banco'> inicial="banco">{(f, m) => <AbasDeTexto opcoes={['fila', 'banco']} nomes={{ fila: 'fila', banco: 'banco' }} atual={f} mudar={m} rotulo="Ver a Fila" dado="forma" />}</ComValor>, { largo: true }),
     ],
   },
@@ -743,6 +743,14 @@ export const VITRINE: Record<string, NaVitrine> = {
   },
   NumeroQueConta: { grupo: 'listas', variacoes: [v('o número', () => <NumeroQueConta valor={7} um="card" varios="cards" />)] },
   ResumoQueConta: { grupo: 'listas', variacoes: [v('o resumo', () => <ResumoQueConta total={12} entregues={7} aEntregar={2} />, { largo: true })] },
+  TopoDaAgenda: {
+    grupo: 'listas',
+    nota: 'O topo da Agenda da Fila e do banco de atrações (#510): o título, as abas e a conta; a semana (o `nav`) só na Agenda.',
+    variacoes: [
+      v('a Agenda', () => <TopoDaAgenda titulo="Agenda" celular={false} abas={<AbasDoCriterio atual="exibicao" opcoes={CRITERIOS} mudar={() => {}} />} conta={<ResumoQueConta total={12} entregues={7} />} nav={<button type="button" className="botao-texto">dias anteriores</button>} />, { largo: true }),
+      v('o banco de atrações', () => <TopoDaAgenda titulo="Banco de atrações" celular={false} abas={<AbasDoCriterio atual="banco" opcoes={[...CRITERIOS, 'banco']} mudar={() => {}} />} conta={<ResumoQueConta total={48} entregues={0} palavras={[['atração', 'atrações'], ['', '']]} />} />, { largo: true }),
+    ],
+  },
   ItemQueAbre: {
     grupo: 'listas',
     variacoes: [

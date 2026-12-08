@@ -9,9 +9,7 @@ import { PASTA_DOS_NUMEROS, SEM_PASTA, buscarNoBanco, exibicaoEmDestaque, pastas
 import { MaisQueAbre } from './ArtesQueRecolhem';
 import { CapaDoBanco, GradeDoBanco, ItemDoBanco } from './GradeDoBanco';
 import { eixoDaSemana, inicioDaSemana, isoLocal, periodoNaContagem, posicaoNaContagem, type DiaDaSemana } from './fila';
-import { emCampo } from './BuscaNaLupa';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
-import { usePresenca } from './BuscaDasProducoes';
 import { CardAberto, FecharOCardAberto } from './CardAberto';
 import { createPortal } from 'react-dom';
 import { quando as quandoNoCard, useAnexarNaJanela } from './AnexosDoCard';
@@ -19,7 +17,7 @@ import { BalaoDeEscolha } from './BalaoDeEscolha';
 import { CaixinhaDoDesfazer, type Desfazivel } from './desfazer';
 import { TituloDoCard } from './pecasDoCard';
 import { Icone } from './icones';
-import { ListaDeAchados } from './ListaDeAchados';
+import { ListaDeAchados, useBuscaNoLugar } from './ListaDeAchados';
 import { AvisoDeSoltar, BolinhaDeEstado, BotaoDoTrello, BotaoQueSeExpande, Vazio, useSeletorDeArquivos } from './pecas';
 import { relativoA } from './pecasDaPauta';
 import { AbasDeTexto, ItemQueAbre, Periodo, ResumoQueConta, TopoDoDia, VoltarParaHoje, useContagemDoPeriodo, type PalavrasDoResumo } from './topoDaAgenda';
@@ -151,8 +149,7 @@ export function AgendaDeFilmes({ avisar }: { avisar: (t: string) => void }) {
 
   // a busca (#182): com o termo, os achados ficam no lugar da agenda (e saem animando); fechada, a agenda volta subindo
   const [busca, setBusca] = useBuscaDaTela();
-  const buscaAtiva = !!busca.trim();
-  const presenca = usePresenca(buscaAtiva);
+  const { ativa: buscaAtiva, presenca } = useBuscaNoLugar(busca, setBusca, !!aberto);
   const [voltando, setVoltando] = useState(false);
   const buscouAntes = useRef(false);
   useEffect(() => {
@@ -166,13 +163,6 @@ export function AgendaDeFilmes({ avisar }: { avisar: (t: string) => void }) {
     const t = setTimeout(() => setVoltando(false), VOLTA_MS);
     return () => clearTimeout(t);
   }, [presenca.montado]);
-  // com a busca aberta, o Esc fora do campo também limpa (o do card aberto só fecha o card)
-  useEffect(() => {
-    if (!buscaAtiva || aberto) return;
-    const tecla = (e: globalThis.KeyboardEvent) => e.key === 'Escape' && !emCampo(e) && setBusca('');
-    window.addEventListener('keydown', tecla);
-    return () => window.removeEventListener('keydown', tecla);
-  }, [buscaAtiva, aberto]);
 
   // a semana, como a Agenda: as setas pedem, e a semana na tela chega lá quando a anterior sai
   const hoje = agenda?.hoje ?? isoLocal(new Date());

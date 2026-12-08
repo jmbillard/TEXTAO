@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
-import { CRITERIOS, duracaoDoPeriodo, NOME_DO_CRITERIO, valorNaContagem, type CriterioDaAgenda, type DiaDaSemana, type EixoDoPeriodo, type PartesDoPeriodo } from './fila';
+import { duracaoDoPeriodo, NOME_DO_CRITERIO, valorNaContagem, type CriterioDaAgenda, type DiaDaSemana, type EixoDoPeriodo, type PartesDoPeriodo } from './fila';
 import { SEM_ESTALO, SUAVE } from './cena';
+import { Icone } from './icones';
 import { Rabisco } from './pecas';
 import { semMovimento } from './util';
 
@@ -241,14 +242,46 @@ export function AbasDeTexto<T extends string>({ opcoes, nomes, atual, mudar, rot
   );
 }
 
-const CRITERIOS_E_BANCO = [...CRITERIOS, 'banco'] as const;
-const NOMES_COM_BANCO = { ...NOME_DO_CRITERIO, banco: 'banco' };
+/** As abas da Agenda da Fila: o critério ou, para quem vê o banco de atrações (#510), o banco. */
+export type AbaDaAgenda = CriterioDaAgenda | 'banco';
+const NOME_DA_ABA: Record<AbaDaAgenda, string> = { ...NOME_DO_CRITERIO, banco: 'banco' };
 
-/** As abas do critério da agenda: "exibição · entrada · entrega" (as `AbasDeTexto`). Com o `banco` (#510, a Agenda da
-    Fila), o banco de atrações é mais uma aba, como o banco na agenda de filmes; escolher um critério fecha o banco. */
-export function AbasDoCriterio({ criterio, mudar, banco }: { criterio: CriterioDaAgenda; mudar: (c: CriterioDaAgenda) => void; banco?: { aberto: boolean; abrir: () => void } }) {
-  if (!banco) return <AbasDeTexto opcoes={CRITERIOS} nomes={NOME_DO_CRITERIO} atual={criterio} mudar={mudar} rotulo="Organizar a agenda por" dado="criterio" />;
-  return <AbasDeTexto opcoes={CRITERIOS_E_BANCO} nomes={NOMES_COM_BANCO} atual={banco.aberto ? 'banco' : criterio} mudar={(o) => (o === 'banco' ? banco.abrir() : mudar(o))} rotulo="Organizar a agenda por" dado="criterio" />;
+/** As abas do critério da agenda: "exibição · entrada · entrega" (as `AbasDeTexto`). Nas `opcoes` da Agenda da Fila, para
+    quem vê o banco de atrações (#510), o "banco" é mais uma aba, como o banco na agenda de filmes. */
+export function AbasDoCriterio({ atual, opcoes, mudar }: { atual: AbaDaAgenda; opcoes: readonly AbaDaAgenda[]; mudar: (a: AbaDaAgenda) => void }) {
+  return <AbasDeTexto opcoes={opcoes} nomes={NOME_DA_ABA} atual={atual} mudar={mudar} rotulo="Organizar a agenda por" dado="criterio" />;
+}
+
+/** O topo da seção da Agenda da Fila (`secao-trello-topo`): o título com o ícone do quadro, as abas e a conta; com o
+    `nav` (a semana: as setas, o "voltar para hoje"), no alto no celular e na ponta no computador. A Agenda e o banco de
+    atrações (#510) usam o mesmo, e cada um dá a sua conta. */
+export function TopoDaAgenda({ titulo, abas, conta, nav, celular }: { titulo: string; abas: ReactNode; conta: ReactNode; nav?: ReactNode; celular: boolean }) {
+  const cabeca = (
+    <h2>
+      <Icone nome="quadro" tam={22} traco={1.7} />
+      {titulo}
+    </h2>
+  );
+  const naConta = conta && <span className="secao-trello-conta">{conta}</span>;
+  if (celular)
+    return (
+      <div className="secao-trello-topo">
+        {cabeca}
+        {nav && <span className="semana-nav">{nav}</span>}
+        <span className="linha-criterio">{abas}</span>
+        {naConta}
+      </div>
+    );
+  return (
+    <div className="secao-trello-topo">
+      {cabeca}
+      <span className="linha-criterio">
+        {abas}
+        {naConta}
+      </span>
+      {nav && <span className="semana-nav">{nav}</span>}
+    </div>
+  );
 }
 
 /** O maior período que o seletor escreve: a largura dele, fixa, para as setas nunca se mexerem. */

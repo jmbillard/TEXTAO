@@ -55,9 +55,10 @@ export function pastasDoBanco(filmes: readonly FilmeDaAgenda[]): PastaDoBanco[] 
     .map(([chave, lista]) => ({ chave, nome: nomeDaPasta(chave), filmes: lista.sort(porTitulo) }));
 }
 
-/** As palavras do termo, do jeito de buscar. */
-const palavrasDe = (termo: string) => paraBuscar(termo).split(' ').filter(Boolean);
-const temTodas = (texto: string, palavras: string[]) => {
+/** As palavras do termo, do jeito de buscar (a busca dos bancos: a de filmes e a de atrações, #510). */
+export const palavrasDe = (termo: string) => paraBuscar(termo).split(' ').filter(Boolean);
+/** O texto tem todas as palavras, em qualquer ordem. */
+export const temTodas = (texto: string, palavras: string[]) => {
   const t = ` ${paraBuscar(texto)} `;
   return palavras.every((p) => t.includes(p));
 };

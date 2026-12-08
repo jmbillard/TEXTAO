@@ -4,6 +4,7 @@
    inteiro e o clique abre a ficha da atração. Regras puras. */
 
 import { gruposPorCategoria } from './atracoesDaConfiguracao.ts';
+import { palavrasDe, temTodas } from './bancoDeFilmes.ts';
 
 /** Uma atração como o banco lê (o cadastro tem mais). */
 export interface AtracaoNoBanco {
@@ -13,15 +14,13 @@ export interface AtracaoNoBanco {
   keys: readonly { id: string; key: string }[];
 }
 
-/** O texto como a busca compara: sem caixa e sem acento. */
-const comparavel = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-
-/** As atrações que a lupa acha no banco inteiro: o termo no nome, na categoria ou numa key (sem caixa e sem acento), em
-    ordem alfabética. Sem termo, nenhuma (a grade fica). */
+/** As atrações que a lupa acha no banco inteiro, como a busca do banco de filmes: todas as palavras do termo, em
+    qualquer ordem, no nome, na categoria ou nas keys (sem caixa e sem acento), em ordem alfabética. Sem termo, nenhuma
+    (a grade fica). */
 export function buscarNoBancoDeAtracoes<A extends AtracaoNoBanco>(atracoes: readonly A[], termo: string): A[] {
-  const q = comparavel(termo.trim());
-  if (!q) return [];
-  return atracoes.filter((a) => [a.nome, a.categoria ?? '', ...a.keys.map((k) => k.key)].some((t) => comparavel(t).includes(q))).sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR'));
+  const palavras = palavrasDe(termo);
+  if (!palavras.length) return [];
+  return atracoes.filter((a) => temTodas([a.nome, a.categoria ?? '', ...a.keys.map((k) => k.key)].join(' '), palavras)).sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR'));
 }
 
 /** Os grupos do banco: um por categoria, na ordem das opções do campo, com "sem categoria" no fim; cada grupo em ordem

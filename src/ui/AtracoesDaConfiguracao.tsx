@@ -205,7 +205,7 @@ interface Pode {
 export const podeNasAtracoes = (dados: Cadastros | null, celular: boolean): Pode => ({ mudar: !celular && poder('cadastrar'), apagar: !celular && !!dados?.podeApagar, acervo: !celular && poder('acervo'), pastas: celular ? [] : (dados?.minhasPastas ?? []) });
 
 /** Remove a atração pelo desfazer adiado: some na hora e só vai ao servidor no fim do prazo; depois, relê. */
-const removerComDesfazer = (a: EstadoDasAtracoes, x: AtracaoCadastro, comDesfazer: ReturnType<typeof useDesfazerAdiado>['comDesfazer'], avisar: (t: string) => void) =>
+export const removerComDesfazer = (a: EstadoDasAtracoes, x: AtracaoCadastro, comDesfazer: ReturnType<typeof useDesfazerAdiado>['comDesfazer'], avisar: (t: string) => void) =>
   comDesfazer(x.id, <><b>{x.nome}</b> removida.</>, async () => {
     try {
       await removerCadastro('atracoes', x.id);
@@ -216,11 +216,11 @@ const removerComDesfazer = (a: EstadoDasAtracoes, x: AtracaoCadastro, comDesfaze
   });
 
 /** O aviso da importação desfeita fora da tela do resultado. */
-const avisoDaImportacaoDesfeita = (atracao: string, feito: ImportacaoDesfeita) =>
+export const avisoDaImportacaoDesfeita = (atracao: string, feito: ImportacaoDesfeita) =>
   `Importação desfeita: o acervo de ${atracao} tem ${feito.depois}.` + (feito.naoVoltaram.length ? ` ${plural(feito.naoVoltaram.length, 'linha não voltou', 'linhas não voltaram')}: veja em Importações.` : '');
 
 /** Retoma a importação pelo histórico da ficha, com o aviso. */
-async function retomarComAviso(id: string, atracao: string, avisar: (t: string) => void) {
+export async function retomarComAviso(id: string, atracao: string, avisar: (t: string) => void) {
   try {
     const r = await retomarImportacao(id);
     avisar(`Importação retomada: o acervo de ${atracao} tem ${r.depois}.`);
@@ -555,8 +555,7 @@ export function PaginaDasAtracoes({ a, resumo, celular, avisar, inicio }: { a: E
                   setFicha(null);
                   removerComDesfazer(a, atracaoAberta, comDesfazer, avisar);
                 }}
-                importacao={importacao?.atracao === atracaoAberta.nome ? importacao : null}
-                importar={(arquivo) => void preverOCsv(atracaoAberta.nome, arquivo.name, () => arquivo.text())}
+                comImportacao={{ importacao: importacao?.atracao === atracaoAberta.nome ? importacao : null, importar: (arquivo) => void preverOCsv(atracaoAberta.nome, arquivo.name, () => arquivo.text()) }}
                 desfazerImportacao={(id) => desfazerAImportacao(id, atracaoAberta.nome)}
                 retomarImportacao={(id) => retomarAImportacao(id, atracaoAberta.nome)}
               />
@@ -724,8 +723,9 @@ export function CampoDaPasta({ nome, valor, salvar, contexto, referencias }: { n
   );
 }
 
-/** A ficha da atração, no card aberto: o nome, as keys, a categoria, as pastas por área e o acervo. */
-function FichaDaAtracao({
+/** A ficha da atração, no card aberto: o nome, as keys, a categoria, as pastas por área e o acervo; na página, com a
+    importação do CSV (`comImportacao`). Fora da página, a `FichaDaAtracaoNoCard`. */
+export function FichaDaAtracao({
   a,
   comOAcervo,
   dados,
@@ -737,8 +737,7 @@ function FichaDaAtracao({
   carregarTotais,
   conflitos,
   remover,
-  importacao,
-  importar,
+  comImportacao,
   desfazerImportacao: desfazerAImportacao,
   retomarImportacao: retomarAImportacao,
 }: {
@@ -755,8 +754,7 @@ function FichaDaAtracao({
   conflitos: ConflitoDeKey[];
   remover: () => void;
   /** a importação do CSV: só na página (a conferência toma o lugar dela); sem ela, a ficha não mostra a área de importar */
-  importacao?: Importacao | null;
-  importar?: (arquivo: File) => void;
+  comImportacao?: { importacao: Importacao | null; importar: (arquivo: File) => void };
   desfazerImportacao: (id: string) => Promise<void>;
   retomarImportacao: (id: string) => Promise<void>;
 }) {
@@ -956,7 +954,7 @@ function FichaDaAtracao({
       ) : (
         <SecaoAcervo acervo={acervo.acervo} falha={acervo.falha} ver={() => setVerAcervo(true)} />
       )}
-      {!celular && importar && acervo.acervo?.ligado && acervo.acervo.acervo === 'proprio' && <AreaDeImportar pode={pode.apagar} lendo={!!importacao?.lendo} falha={importacao?.falha ?? ''} abrir={importar} />}
+      {!celular && comImportacao && acervo.acervo?.ligado && acervo.acervo.acervo === 'proprio' && <AreaDeImportar pode={pode.apagar} lendo={!!comImportacao.importacao?.lendo} falha={comImportacao.importacao?.falha ?? ''} abrir={comImportacao.importar} />}
       {!celular && historico && <HistoricoDasImportacoes importacoes={historico} desfazer={desfazerAImportacao} retomar={retomarAImportacao} />}
       {pode.acervo && regras && (
         <RegrasDaAtracaoNaFicha
@@ -993,53 +991,6 @@ function FichaDaAtracao({
       )}
       <CaixinhaDoDesfazer caixinha={desfazerNaHora ?? desfazer} />
     </div>
-  );
-}
-
-/** A ficha da atração aberta fora da página (#510: o banco de atrações da Fila): a mesma ficha, no card aberto que
-    cresce de onde a pessoa clicou, com as mesmas permissões (`podeNasAtracoes`); remover tem o desfazer, e o histórico
-    das importações desfaz e retoma. Importar um CSV fica na Configuração › Atrações, onde a conferência toma a página. */
-export function FichaDaAtracaoNoCard({ a, id, origem, celular, avisar, fechar, comDesfazer }: { a: EstadoDasAtracoes; id: string; origem: HTMLElement | null; celular: boolean; avisar: (t: string) => void; fechar: () => void; comDesfazer: ReturnType<typeof useDesfazerAdiado>['comDesfazer'] }) {
-  const [releitura, setReleitura] = useState(0);
-  const { dados } = a;
-  const x = dados?.atracoes.find((y) => y.id === id) ?? null;
-  if (!dados || !x) return null;
-  const depois = () => {
-    setReleitura((n) => n + 1);
-    void a.carregarTotais();
-  };
-  return (
-    <CardAberto origem={origem} titulo="cfg-ficha-atracao-titulo" fechar={fechar}>
-      <FichaDaAtracao
-        key={x.id}
-        a={x}
-        comOAcervo={false}
-        dados={dados}
-        pode={podeNasAtracoes(dados, celular)}
-        celular={celular}
-        avisar={avisar}
-        releitura={releitura}
-        recarregar={() => a.carregar(true)}
-        carregarTotais={a.carregarTotais}
-        conflitos={dados.conflitos ?? conflitosDasKeys(dados.atracoes)}
-        remover={() => {
-          fechar();
-          removerComDesfazer(a, x, comDesfazer, avisar);
-        }}
-        desfazerImportacao={async (imp) => {
-          try {
-            avisar(avisoDaImportacaoDesfeita(x.nome, await desfazerImportacao(imp)));
-          } catch (e) {
-            avisar(e instanceof Error ? e.message : 'Não consegui desfazer a importação.');
-          }
-          depois();
-        }}
-        retomarImportacao={async (imp) => {
-          await retomarComAviso(imp, x.nome, avisar);
-          depois();
-        }}
-      />
-    </CardAberto>
   );
 }
 
