@@ -1126,6 +1126,8 @@ virou Produção nova em vez de ser juntado). Duas ações, no **card aberto** d
 - **Associar**: os dois cards continuam, ligados à mesma **Claquete** (o mesmo apelido). Cada pessoa escolhe, no
   perfil, uma vez para todas as claquetes, se vê os cards associados **lado a lado** (nas listas, um embaixo do outro
   com a ligação; no card aberto, um de cada vez, com o atalho para o outro) ou **separados**, como cards soltos.
+  Lado a lado, o arrasto entre as colunas das Produções leva os associados juntos (decisão do usuário, 09/12/2026);
+  separados, cada um vai sozinho. Soltar um card em cima de outro não junta nem associa.
 - **Juntar** (só na mesma praça): fica um card só. As artes do card novo entram nas **Artes do card** de destino (com quem fez e o
   estado), as Alterações, os anexos e os designers vão junto, a linha do tempo registra, e o card novo é arquivado
   no Trello com um comentário apontando para o de destino.
