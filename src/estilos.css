@@ -76,6 +76,8 @@
      o hover que mexe e o que abre um pouco, em --medio. O resto (as cenas, o que desliza longe) diz o tempo dele. */
   --rapido: 0.15s;
   --medio: 0.2s;
+  /* a duração da dobra (a `Dobra` e a lista das artes que recolhe): vale em toda a tela, não só dentro da lista das artes (#536) */
+  --dobra: 0.36s;
   /* o véu do tour da revisão sobre o resto da tela */
   --tour-veu: rgb(26 25 22 / 7%);
 }
@@ -982,7 +984,7 @@ html[style*="--desfazer-alto"] .avisos { bottom: calc(max(24px, env(safe-area-in
    o corpo dobra (as linhas da grade de 1fr a 0fr, a dobra do "Para revisar" do celular) e o cartão vira a pílula com o
    número, encolhendo até ela. Sem nada em cima dele (o "Para revisar"), ele vira pílula; com, só o corpo dobra. */
 .artes-que-recolhem {
-  --dobra: 0.36s; interpolate-size: allow-keywords; width: 100%; margin-left: auto;
+  interpolate-size: allow-keywords; width: 100%; margin-left: auto;
   transition: width var(--dobra) var(--suave), padding var(--dobra) var(--suave), border-radius var(--dobra) var(--suave), background-color var(--rapido) var(--suave);
 }
 .cab-que-recolhe { width: 100%; align-items: center; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: margin var(--dobra) var(--suave); }
@@ -1030,7 +1032,7 @@ html[style*="--desfazer-alto"] .avisos { bottom: calc(max(24px, env(safe-area-in
 .bloco-que-recolhe > .antes-do-bloco { padding: 14px 16px 4px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .artes-que-recolhem, .cab-que-recolhe, .cab-que-recolhe b, .cab-que-recolhe .chev svg, .artes-dobra, .artes-dobra[data-dobrada], .artes-que-recolhem[data-recolhida] .artes-dobra { transition: none; }
+  .artes-que-recolhem, .cab-que-recolhe, .cab-que-recolhe b, .cab-que-recolhe .chev svg, .artes-dobra, .artes-dobra[data-dobrada], .artes-que-recolhem[data-recolhida] .artes-dobra, .bloco-que-recolhe > .artes-dobra > div { transition: none; }
 }
 .artes { display: flex; flex-direction: column; list-style: none; margin: 0; padding: 0; }
 .artes li { display: flex; flex-wrap: wrap; align-items: center; gap: 11px; padding: 7px 6px; border-radius: 10px; min-width: 0; }
