@@ -381,7 +381,7 @@ mão na lista da revisão, no card aberto, no Hoje e na marca do texto do roteir
 **Entregue vale como pronto** (#382): o card entregue conta todas as artes como prontas, marcadas ou não, porque a
 equipe muitas vezes arrasta o card para Entregue sem marcar nada. A regra é só da leitura do PROMeiro: entregar não
 marca nada, nem aqui nem no checklist do card no Trello, e o card que sai de Entregue conta de novo o que foi de fato
-marcado. A contagem "N de M prontas" (e o "1/3 artes" curto) aparece só enquanto o card não foi entregue, um contador
+marcado. A exceção é o arrasto direto da **Entrada para a Entregue**, nas Produções (decisão do usuário, 09/12/2026): ele marca como feitas todas as artes pendentes, como marcar à mão (no PROMeiro e no checklist do card no Trello), e põe quem arrastou como designer se o card não tem nenhum. Se todas as artes já estavam feitas, o card só muda de coluna: não marca nada e não põe designer. A contagem "N de M prontas" (e o "1/3 artes" curto) aparece só enquanto o card não foi entregue, um contador
 só para o app todo (`contaAsProntas`): no card, na revisão, no Hoje, nas Produções e na Pauta ("Arte OK"). A
 **Arquivada** também vale como pronto, como a Entregue (#395). No card entregue, sem o contador, o "N no texto · M a
 produzir" fica no title do rótulo "Artes" (#395).

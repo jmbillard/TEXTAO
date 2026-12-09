@@ -51,6 +51,7 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 - [ ] As pessoas ficam no canto inferior esquerdo, com o "+" para adicionar designer.
 - [ ] A sua bolinha é a primeira da fila.
 - [ ] Um clique na sua bolinha tira você do card.
+- [ ] O card e a coluna têm uma largura máxima: na tela larga, não esticam.
 
 ## Card do filme
 
@@ -67,6 +68,8 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 - [ ] Quando a troca não é permitida, o card volta ao lugar com um aviso.
 - [ ] A troca feita pelo arrastar mostra o desfazer.
 - [ ] Durante o arrasto, o lugar de onde o card saiu fica indicado por uma marca discreta, menor que o card, até ele ser largado; aí a vaga fecha.
+- [ ] Com o card arrastado em cima de uma coluna recolhida, ela abre.
+- [ ] Largar na Entregue um card vindo direto da Entrada risca as artes pendentes e, se o card não tinha designer, põe a bolinha de quem arrastou. Se as artes já estavam todas feitas, só muda de coluna.
 
 ## Cards associados e juntados
 
@@ -80,6 +83,8 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 
 - [ ] Fica à esquerda, só com ícones.
 - [ ] Tem as seções LAYOUT (Lista ou Kanban), COLUNAS e FILTROS.
+- [ ] O seletor de COLUNAS tem só as opções Trello e PROMeiro.
+- [ ] Os filtros das praças acompanham as colunas escolhidas: ficam ligadas as praças que estão no layout; com todas no layout, todas ligadas.
 - [ ] As contagens ficam embaixo dos ícones.
 - [ ] Aberta, mostra os nomes, os ícones dos filtros e os separadores.
 - [ ] O topo fica alinhado com o topo das colunas.
