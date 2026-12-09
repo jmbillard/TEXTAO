@@ -12,6 +12,12 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 - [ ] A Entregue começa recolhida.
 - [ ] O asterisco ao lado do nome marca a coluna com um filtro diferente do geral.
 
+## Colunas por atração ou designer
+
+- [ ] Só ganha coluna a atração ou o designer que está em algum card.
+- [ ] Os cards sem atração ou sem designer ficam numa coluna só, "Sem atração" ou "Sem designer", que aparece só quando tem card.
+- [ ] Pôr no card uma atração ou um designer sem coluna faz a coluna aparecer na hora.
+
 ## Menu ⋮ da coluna
 
 - [ ] Tem o filtro de atrações da coluna.
