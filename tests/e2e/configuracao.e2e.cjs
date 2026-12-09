@@ -3457,7 +3457,7 @@ const rodar = (nome) => !process.env.SO || process.env.SO.split(',').includes(no
    computador antes, o cenário monta o mesmo palco: o que o do computador salva no fim (as exceções, o ligado à mão, as
    regras e a ordem). Na rodada inteira, o palco já está lá e nada é gravado de novo. */
 const PRACAS_DO_COMPUTADOR = [
-  { sigla: 'G5', nome: 'Rede (G5)', padrao: true, regra: null, tambem: ['REDE', 'MG', 'DF', 'PE'], entrada: 'lRJ', saida: 'lRJs', opcao: 'oG5' },
+  { sigla: 'G5', nome: 'G5', padrao: true, regra: null, tambem: ['REDE', 'MG', 'DF', 'PE'], entrada: 'lRJ', saida: 'lRJs', opcao: 'oG5' },
   { sigla: 'FILMES', nome: 'Filmes', padrao: false, regra: { onde: 'etiqueta', palavras: ['FILMES', 'FILME'] }, tambem: [], entrada: '', saida: '', opcao: '', semOpcao: true, filmes: true },
   { sigla: 'VTS', nome: 'VTs', padrao: false, regra: { onde: 'comeco', palavras: ['VT', 'RIO VT'] }, tambem: [], entrada: '', saida: '', opcao: '', semOpcao: true },
   { sigla: 'SP', nome: 'São Paulo', padrao: false, regra: { onde: 'fim', palavras: ['SP', 'PAULISTA'] }, tambem: [], entrada: 'lSP', saida: 'lSPs', opcao: 'oSP' },

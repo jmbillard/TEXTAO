@@ -227,7 +227,7 @@ describe('as praças da configuração', () => {
   const COM_PRACA = { ...ENV, TRELLO_LISTA_G5: 'listaRJ', TRELLO_CAMPO_PRACA: 'cPraca', TRELLO_PRACAS: 'G5=opG5,SP=opSP,RJ=opRJ' };
   /** As praças de fábrica com MG: "termina em MG", com a entrada e a opção dela; MG sai do "também lida como" da G5. */
   const COM_MG = [
-    { sigla: 'G5', nome: 'Rede', padrao: true, tambem: ['REDE', 'DF', 'PE'], entrada: 'listaRJ', opcao: 'opG5' },
+    { sigla: 'G5', nome: 'G5', padrao: true, tambem: ['REDE', 'DF', 'PE'], entrada: 'listaRJ', opcao: 'opG5' },
     { sigla: 'RJ', nome: 'Rio', regra: { onde: 'comeco', palavras: ['RIO'] }, entrada: 'listaRJ', opcao: 'opRJ' },
     { sigla: 'SP', nome: 'São Paulo', regra: { onde: 'fim', palavras: ['SP'] }, entrada: 'listaSP', opcao: 'opSP' },
     { sigla: 'MG', nome: 'Minas', regra: { onde: 'fim', palavras: ['MG'] }, entrada: 'listaMG', opcao: 'opMG' },

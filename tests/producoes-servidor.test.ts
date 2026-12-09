@@ -309,7 +309,7 @@ describe('a tela de produções: as Produções abertas por praça e etapa', () 
     expect(r.status).toBe(200);
     expect(corpo.entregueDias).toBe(7);
     expect(corpo.blocos.map((f) => [f.praca, f.nome])).toEqual([
-      ['G5', 'Rede (G5)'],
+      ['G5', 'G5'],
       // #282: os Filmes e os VTs são praças sem opção no Trello, na ordem das praças (os VTs antes do RJ)
       ['FILMES', 'Filmes'],
       ['VTS', 'VTs'],

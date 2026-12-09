@@ -46,7 +46,7 @@ const sem = { entrada: '', saida: '', opcao: '' };
     do Rio; os VTs antes do Rio: "RIO VT …" é VT). Os Filmes e os VTs (#282) são praças sem opção no Trello: só os
     blocos das Produções; os Filmes antes das regras da claquete, para o card da prévia nunca ir para uma praça. Valem enquanto nenhuma coleção de praças foi salva na Configuração. */
 export const PRACAS_DE_FABRICA: readonly Praca[] = Object.freeze([
-  { sigla: 'G5', nome: 'Rede (G5)', padrao: true, regra: null, tambem: ['REDE', 'MG', 'DF', 'PE'], ...sem },
+  { sigla: 'G5', nome: 'G5', padrao: true, regra: null, tambem: ['REDE', 'MG', 'DF', 'PE'], ...sem },
   { sigla: 'FILMES', nome: 'Filmes', padrao: false, regra: { onde: 'etiqueta', palavras: ['FILMES', 'FILME'] }, tambem: [], ...sem, semOpcao: true, filmes: true },
   { sigla: 'VTS', nome: 'VTs', padrao: false, regra: { onde: 'comeco', palavras: ['VT', 'RIO VT'] }, tambem: [], ...sem, semOpcao: true },
   { sigla: 'RJ', nome: 'Rio', padrao: false, regra: { onde: 'comeco', palavras: ['RIO'] }, tambem: [], ...sem },

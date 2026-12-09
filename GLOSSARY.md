@@ -790,7 +790,7 @@ O cartão no Trello de uma claquete (ou de um filme), com o checklist das artes.
 
 **Praça**:
 Para quem é a claquete (G5, SP, RJ, IN) e, por isso, para onde vai o card: cada praça tem a sua entrada, a sua
-saída e a sua opção no campo Praça. O **G5** é a rede: o que entra nele é comum a todas as praças; a **RJ** é só do
+saída e a sua opção no campo Praça. O **G5** é o comum a todas as praças (na tela, sempre "G5", nunca "Rede"); a **RJ** é só do
 Rio e a **SP** só de São Paulo (a edição do G5 continua em EDIT RJ). A praça é dado, não código: cada uma diz como aparece no nome da claquete (termina
 em " SP"; começa com "RIO " e um separador) e como pode vir escrita (o **também lida como**: "REDE" é a G5). A ordem
 das praças decide quando duas regras batem ("RIO SHOW SP" é do Rio) e uma é a **praça padrão**, a que vale quando

@@ -511,7 +511,7 @@ export const VITRINE: Record<string, NaVitrine> = {
     grupo: 'campos',
     variacoes: [
       v('as sugestões', () => <SugestoesEmBotoes rotulo="A praça" pergunta="De onde é a chamada?" opcoes={[{ valor: 'SP', nome: 'SP' }, { valor: 'RJ', nome: 'RJ', dica: 'Rio' }]} escolher={nada} />),
-      v('com a escolhida', () => <SugestoesEmBotoes rotulo="A praça" pergunta="De onde é a chamada?" opcoes={[{ valor: 'SP', nome: 'SP' }, { valor: 'RJ', nome: 'RJ', dica: 'Rio' }, { valor: 'G5', nome: 'Rede' }]} escolhida="RJ" escolher={nada} />),
+      v('com a escolhida', () => <SugestoesEmBotoes rotulo="A praça" pergunta="De onde é a chamada?" opcoes={[{ valor: 'SP', nome: 'SP' }, { valor: 'RJ', nome: 'RJ', dica: 'Rio' }, { valor: 'G5', nome: 'G5' }]} escolhida="RJ" escolher={nada} />),
     ],
   },
 

@@ -124,7 +124,7 @@ describe('o bloco de cada card', () => {
     const cards = [card('Show SP', { praca: 'SP' }), card('VT Upfront'), card('Filme', { daPrevia: true }), card('Filme pego', { daPrevia: true, designers: ['Dora'], etapa: 'produzindo' }), card('Sessao', { filme: true })];
     const blocos = blocosDasProducoes(cards, PRACAS_DE_FABRICA);
     expect(blocos.map((b) => [b.praca, b.semOpcao ?? false, siglaDoBloco(b), b.nome])).toEqual([
-      ['G5', false, 'G5', 'Rede (G5)'],
+      ['G5', false, 'G5', 'G5'],
       ['FILMES', true, 'Filmes', 'Filmes'],
       ['VTS', true, 'VTs', 'VTs'],
       ['RJ', false, 'RJ', 'Rio'],

@@ -54,7 +54,7 @@ async function conferir(b, s, reduzido) {
   const op = grupo.locator('.ligar-sug');
   await p.mouse.move(0, 0);
   await p.waitForTimeout(900);
-  const [bSP, bRJ, bRede] = [await bordas(op.nth(0)), await bordas(op.nth(1)), await bordas(op.nth(2))];
+  const [bSP, bRJ, bG5] = [await bordas(op.nth(0)), await bordas(op.nth(1)), await bordas(op.nth(2))];
   const perto = (a, b, msg) => assert.ok(Math.abs(a - b) < 6, `${msg}: ${a.toFixed(1)} ≠ ${b.toFixed(1)}`);
   // (0) um path só, contínuo, de ponta a ponta;
 // (a) parado, só a escolhida (RJ)
@@ -83,7 +83,7 @@ async function conferir(b, s, reduzido) {
   perto(parado.fim, bRJ.fim, 'parado: o fim sob o fim do RJ');
   assert.ok(parado.transform.every((t) => t === 'none'), 'parado, sem transform');
   let meioDaTroca = null;
-  // a troca: RJ → Rede (o hover), congelada no meio
+  // a troca: RJ → G5 (o hover), congelada no meio
   await op.nth(2).hover();
   await p.waitForTimeout(30);
   const durou = await grupo.evaluate((g) => {
@@ -104,16 +104,16 @@ async function conferir(b, s, reduzido) {
     assert.ok(meio.e - meio.s > 3, 'no meio, o trecho é visível');
     assert.equal(meio.n, 1, 'um path só, contínuo');
     const sobreVao = meio.ini < meio.bts[1][1] && meio.fim > meio.bts[2][0] - 1;
-    assert.ok(sobreVao, `no meio, o trecho visível atravessa o vão entre as opções (${meio.ini.toFixed(0)}–${meio.fim.toFixed(0)}, RJ até ${meio.bts[1][1].toFixed(0)}, Rede desde ${meio.bts[2][0].toFixed(0)})`);
-    assert.ok(meio.fim < meio.bts[2][1] - 2, 'no meio, a ponta da frente ainda não chegou ao fim da Rede');
+    assert.ok(sobreVao, `no meio, o trecho visível atravessa o vão entre as opções (${meio.ini.toFixed(0)}–${meio.fim.toFixed(0)}, RJ até ${meio.bts[1][1].toFixed(0)}, G5 desde ${meio.bts[2][0].toFixed(0)})`);
+    assert.ok(meio.fim < meio.bts[2][1] - 2, 'no meio, a ponta da frente ainda não chegou ao fim do G5');
     assert.ok(meio.s - parado.s < meio.e - parado.e, 'no meio, a ponta de trás segue atrás da da frente (o atraso leve)');
     await grupo.evaluate((g) => g.querySelectorAll('.sug-traco path').forEach((x) => x.getAnimations().forEach((a) => a.play())));
   }
   // (c) no fim, só a nova opção
   await p.waitForTimeout(900);
   const fim = await pontas(grupo);
-  perto(fim.ini, bRede.ini, 'no fim: o início sob o começo da Rede');
-  perto(fim.fim, bRede.fim, 'no fim: o fim sob o fim da Rede');
+  perto(fim.ini, bG5.ini, 'no fim: o início sob o começo do G5');
+  perto(fim.fim, bG5.fim, 'no fim: o fim sob o fim do G5');
   assert.ok(fim.transform.every((t) => t === 'none'), 'no fim, sem transform');
   if (meioDaTroca) assert.ok(meioDaTroca.e < fim.e - 1 && meioDaTroca.s > parado.s + 0.5 && meioDaTroca.s < fim.s - 1, 'no meio, as duas pontas ainda a caminho (nenhuma chegou)');
   // e de volta, para a esquerda: SP (a ponta da frente passa a ser o início)
