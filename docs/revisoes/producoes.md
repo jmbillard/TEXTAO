@@ -12,6 +12,7 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 ## Movimento
 
 - [ ] Toda mudança de estado anima, curta e sem enfeite: a coluna inteira e o subgrupo recolhendo e expandindo, a Dock abrindo e fechando, o card mudando de coluna, a coluna que aparece e a que some.
+- [ ] Na coluna e na lista, o card que entra abre a vaga, o que sai fecha a vaga, e o que muda de lugar (outra coluna, outra ordem) fecha a vaga de onde saiu e abre a vaga aonde chega. Os vizinhos deslizam, sem salto.
 - [ ] Com o movimento reduzido, tudo troca direto.
 
 ## Topo da coluna
