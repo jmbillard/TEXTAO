@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type ComponentProps, type ReactNode } from 'react';
+import { useTelaDeCelular } from '../faixa';
 import type { ItemDoTempoComAcoes } from '../LinhaDoTempoDoCard';
 import type { PessoaDoCard } from '../pecasDoCard';
 import { CRITERIOS } from '../fila';
@@ -131,6 +132,11 @@ const ITENS_DO_TEMPO: ItemDoTempoComAcoes[] = [
 const pessoaDe = (nome: string): PessoaDoCard => [ANA, BETO, CLARA].find((p) => p.nome === nome) ?? { nome, email: '', papel: '' };
 
 // ------------------------------------------------------------------ ajudantes das vitrines com estado
+/** O `TopoDaAgenda` com o arranjo da largura da tela, como na Agenda: o CSS do celular espera o arranjo do celular. */
+function TopoNaLargura(props: Omit<ComponentProps<typeof TopoDaAgenda>, 'celular'>) {
+  return <TopoDaAgenda {...props} celular={useTelaDeCelular()} />;
+}
+
 function ComAlternar({ children }: { children: (aberto: boolean, alternar: () => void) => ReactNode }) {
   const [aberto, setAberto] = useState(false);
   return <>{children(aberto, () => setAberto((v) => !v))}</>;
@@ -800,8 +806,8 @@ export const VITRINE: Record<string, NaVitrine> = {
     grupo: 'listas',
     nota: 'O topo da Agenda da Fila e do banco de atrações (#510): o título, as abas e a conta; a semana (o `nav`) só na Agenda.',
     variacoes: [
-      v('a Agenda', () => <TopoDaAgenda titulo="Agenda" celular={false} abas={<AbasDoCriterio atual="exibicao" opcoes={CRITERIOS} mudar={() => {}} />} conta={<ResumoQueConta total={12} entregues={7} />} nav={<button type="button" className="botao-texto">dias anteriores</button>} />, { largo: true }),
-      v('o banco de atrações', () => <TopoDaAgenda titulo="Banco de atrações" celular={false} abas={<AbasDoCriterio atual="banco" opcoes={[...CRITERIOS, 'banco']} mudar={() => {}} />} conta={<ResumoQueConta total={48} entregues={0} palavras={[['atração', 'atrações'], ['', '']]} />} />, { largo: true }),
+      v('a Agenda', () => <TopoNaLargura titulo="Agenda" abas={<AbasDoCriterio atual="exibicao" opcoes={CRITERIOS} mudar={() => {}} />} conta={<ResumoQueConta total={12} entregues={7} />} nav={<button type="button" className="botao-texto">dias anteriores</button>} />, { largo: true }),
+      v('o banco de atrações', () => <TopoNaLargura titulo="Banco de atrações" abas={<AbasDoCriterio atual="banco" opcoes={[...CRITERIOS, 'banco']} mudar={() => {}} />} conta={<ResumoQueConta total={48} entregues={0} palavras={[['atração', 'atrações'], ['', '']]} />} />, { largo: true }),
     ],
   },
   ItemQueAbre: {
