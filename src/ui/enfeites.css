@@ -54,7 +54,7 @@
 .enfeites .bola .tampa { fill: var(--fio); }
 .enfeites .bola .globo { stroke-width: 1.4; }
 .enfeites .bola .faixa { stroke-width: 1; }
-.enfeites .bola .brilho { stroke: var(--neve); stroke-width: 1.2; opacity: 0.85; }
+.enfeites .bola .reflexo { stroke: var(--neve); stroke-width: 1.2; opacity: 0.85; }
 .enfeites .bola .alvo, .enfeites .tacas .alvo { fill: transparent; stroke: none; pointer-events: all; }
 .enfeites .bola.balanca { animation: enfeite-balanca 1.9s cubic-bezier(0.3, 0.6, 0.35, 1); }
 @keyframes enfeite-balanca { 0% { transform: rotate(0); } 18% { transform: rotate(9deg); } 42% { transform: rotate(-6deg); } 66% { transform: rotate(3deg); } 84% { transform: rotate(-1deg); } 100% { transform: rotate(0); } }

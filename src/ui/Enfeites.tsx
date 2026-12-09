@@ -299,7 +299,7 @@ function bola(pai: Element, ax: number, ay: number, comp: number, raio: number, 
   const v = (r() - 0.5) * 2;
   s('path', { class: 'faixa', stroke: cor, d: `M${f(ax - raio * 0.93)} ${f(cy + 0.5)} Q ${f(ax)} ${f(cy + raio * 0.5 + v)} ${f(ax + raio * 0.93)} ${f(cy + 0.5)}` }, g);
   s('path', { class: 'faixa', stroke: cor, d: `M${f(ax - raio * 0.72)} ${f(cy + raio * 0.55)} Q ${f(ax)} ${f(cy + raio * 0.95)} ${f(ax + raio * 0.72)} ${f(cy + raio * 0.55)}`, opacity: 0.6 }, g);
-  s('path', { class: 'brilho', d: `M${f(ax - raio * 0.6)} ${f(cy - raio * 0.15)} Q ${f(ax - raio * 0.5)} ${f(cy - raio * 0.62)} ${f(ax - raio * 0.08)} ${f(cy - raio * 0.68)}` }, g);
+  s('path', { class: 'reflexo', d: `M${f(ax - raio * 0.6)} ${f(cy - raio * 0.15)} Q ${f(ax - raio * 0.5)} ${f(cy - raio * 0.62)} ${f(ax - raio * 0.08)} ${f(cy - raio * 0.68)}` }, g);
   const alvo = s('circle', { class: 'alvo', cx: f(ax), cy: f(cy), r: raio + 5 }, g);
   alvo.addEventListener('pointerenter', () => {
     g.classList.remove('balanca');

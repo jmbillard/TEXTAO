@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { enfeitesLigados, ligarEnfeites, temaDaData } from '../src/ui/regrasDosEnfeites';
 
@@ -78,5 +79,13 @@ describe('a escolha de desligar os enfeites (#310: ligados de fábrica)', () => 
     });
     expect(enfeitesLigados()).toBe(true);
     expect(() => ligarEnfeites(false)).not.toThrow();
+  });
+});
+
+describe('o reflexo da bola de Natal', () => {
+  it('não usa a classe `brilho`, que é a estrelinha do cursor de varinha e anima sem parar', () => {
+    const lerFonte = (caminho: string) => readFileSync(new URL(caminho, import.meta.url), 'utf8');
+    expect(lerFonte('../src/ui/Enfeites.tsx')).not.toMatch(/class:\s*'brilho'/);
+    expect(lerFonte('../src/ui/enfeites.css')).not.toMatch(/\.brilho\b/);
   });
 });
