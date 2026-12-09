@@ -5,6 +5,7 @@ import { ARQUIVOS_POR_COMENTARIO, abreNaPagina, mimeNaConversa, recusaDoArquivoD
 import { MiniaturaDoArquivo } from './AnexosDoCard';
 import { Icone } from './icones';
 import { PlayerDeVoz } from './MensagemDeVoz';
+import { BolinhaDeEstado } from './pecas';
 import './conversaDoCard.css';
 
 /* Os arquivos da conversa do card (#526, #527, #529): o que vai junto do comentário. O arquivo sobe assim que entra
@@ -110,10 +111,42 @@ export function ArquivosParaMandar({ lista, tirar }: { lista: readonly ArquivoPa
   );
 }
 
+/** O arquivo da conversa e os anexos do card (#530): o que já está no card e o pôr no card. */
+export interface ArquivosNoCard {
+  /** os arquivos da conversa que estão nos anexos do card (pelo id), com o motivo do Trello que não recebeu */
+  postos: ReadonlyMap<string, { trelloFalhou?: string }>;
+  /** os que estão indo agora */
+  pondo?: ReadonlySet<string>;
+  /** sem ele (quem não tem a permissão dos anexos do card), a ação não aparece; a marca, sim */
+  por?: (a: ArquivoDaConversa) => void;
+}
+
+/** A ação "pôr no card" (#530): fora do card, só o ícone, com o nome no `title`; no card, o ícone e "no card", sem ação
+    (pôr de novo não duplica). O Trello que não recebeu ganha a `BolinhaDeEstado` da falta: o "tentar de novo" fica nos
+    anexos do card. */
+function PorNoCard({ a, noCard }: { a: ArquivoDaConversa; noCard?: ArquivosNoCard }) {
+  const posto = noCard?.postos.get(a.id);
+  if (posto)
+    return (
+      <span className="conversa-no-card posto" title={posto.trelloFalhou ? `Está nos anexos do card, mas o Trello não recebeu (${posto.trelloFalhou})` : 'Está nos anexos do card'}>
+        {posto.trelloFalhou ? <BolinhaDeEstado estado="falta" /> : <Icone nome="noCard" tam={13} traco={1.9} />}
+        no card
+      </span>
+    );
+  if (!noCard?.por) return null;
+  const indo = !!noCard.pondo?.has(a.id);
+  return (
+    <button type="button" className="conversa-no-card" aria-label={`Pôr ${a.nome} no card`} title="Pôr no card" disabled={indo} aria-busy={indo || undefined} onClick={() => noCard.por?.(a)}>
+      <Icone nome="noCard" tam={14} traco={1.9} />
+    </button>
+  );
+}
+
 /** Os arquivos de um comentário: a imagem em miniatura; o áudio, o player; o resto, o cartão. O PDF abre numa aba nova,
-    como nos anexos do card; o resto baixa com o nome original.
+    como nos anexos do card; o resto baixa com o nome original. #530: cada um com o "pôr no card" (na miniatura, ao lado
+    do player e no cartão), ou a marca de que já está no card.
     @param abrir abre a imagem em tela cheia (#528); sem ele, e com Ctrl ou o botão do meio, a imagem abre numa aba nova */
-export function ArquivosDoComentario({ arquivos, abrir }: { arquivos: readonly ArquivoDaConversa[]; abrir?: (id: string) => void }) {
+export function ArquivosDoComentario({ arquivos, abrir, noCard }: { arquivos: readonly ArquivoDaConversa[]; abrir?: (id: string) => void; noCard?: ArquivosNoCard }) {
   if (!arquivos.length) return null;
   return (
     <div className={`conversa-arquivos${arquivos.length > 1 ? ' varios' : ''}`}>
@@ -121,39 +154,44 @@ export function ArquivosDoComentario({ arquivos, abrir }: { arquivos: readonly A
         tipoNaConversa(a.mime) === 'audio' ? (
           <div key={a.id} className="conversa-audio" data-arquivo={a.id}>
             <PlayerDeVoz src={a.caminho} duracao={a.duracao} nome={a.nome} />
+            <PorNoCard a={a} noCard={noCard} />
           </div>
         ) : tipoNaConversa(a.mime) === 'imagem' ? (
-          <a
-            key={a.id}
-            className="conversa-imagem"
-            href={a.caminho}
-            target="_blank"
-            rel="noopener"
-            title={a.nome}
-            data-arquivo={a.id}
-            onClick={(e) => {
-              if (!abrir || e.ctrlKey || e.metaKey || e.shiftKey) return;
-              e.preventDefault();
-              abrir(a.id);
-            }}
-          >
-            <img src={a.caminho} alt={a.nome} loading="lazy" />
-          </a>
+          <span key={a.id} className="conversa-imagem-caixa">
+            <a
+              className="conversa-imagem"
+              href={a.caminho}
+              target="_blank"
+              rel="noopener"
+              title={a.nome}
+              data-arquivo={a.id}
+              onClick={(e) => {
+                if (!abrir || e.ctrlKey || e.metaKey || e.shiftKey) return;
+                e.preventDefault();
+                abrir(a.id);
+              }}
+            >
+              <img src={a.caminho} alt={a.nome} loading="lazy" />
+            </a>
+            <PorNoCard a={a} noCard={noCard} />
+          </span>
         ) : (
-          <a
-            key={a.id}
-            className="conversa-arquivo"
-            href={a.caminho}
-            {...(abreNaPagina(a.mime) ? { target: '_blank', rel: 'noopener', title: `Abrir ${a.nome}` } : { download: a.nome, title: `Baixar ${a.nome}` })}
-            data-arquivo={a.id}
-          >
-            <MiniaturaDoArquivo nome={a.nome} mime={a.mime} tam={18} />
-            <span className="conversa-arquivo-nome">
-              <b>{a.nome}</b>
-              <span>{[tamanhoEscrito(a.tamanho), extensao(a.nome).toUpperCase()].filter(Boolean).join(' · ')}</span>
-            </span>
-            <Icone nome={abreNaPagina(a.mime) ? 'expandir' : 'baixar'} tam={16} traco={1.8} />
-          </a>
+          <div key={a.id} className="conversa-arquivo-cartao">
+            <a
+              className="conversa-arquivo"
+              href={a.caminho}
+              {...(abreNaPagina(a.mime) ? { target: '_blank', rel: 'noopener', title: `Abrir ${a.nome}` } : { download: a.nome, title: `Baixar ${a.nome}` })}
+              data-arquivo={a.id}
+            >
+              <MiniaturaDoArquivo nome={a.nome} mime={a.mime} tam={18} />
+              <span className="conversa-arquivo-nome">
+                <b>{a.nome}</b>
+                <span>{[tamanhoEscrito(a.tamanho), extensao(a.nome).toUpperCase()].filter(Boolean).join(' · ')}</span>
+              </span>
+              <Icone nome={abreNaPagina(a.mime) ? 'expandir' : 'baixar'} tam={16} traco={1.8} />
+            </a>
+            <PorNoCard a={a} noCard={noCard} />
+          </div>
         ),
       )}
     </div>

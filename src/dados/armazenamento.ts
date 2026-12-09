@@ -2238,6 +2238,8 @@ export interface AnexoDoCard {
   caminho: string;
   noTrello?: boolean;
   trelloFalhou?: string;
+  /** #530: o id do arquivo da conversa de onde o anexo veio (o "pôr no card") */
+  daConversa?: string;
 }
 /** O que as ações dos anexos respondem: o anexo, a Produção aberta de novo e o aviso do Trello que falhou. */
 export interface RespostaDoAnexo {
@@ -2252,6 +2254,9 @@ export const anexarNoCard = (producao: string, arquivo: File, nome = arquivo.nam
 /** Tirar o anexo (o espelho sai do Trello junto), devolver (o desfazer) ou tentar o Trello de novo (#235). */
 export const mudarAnexoDoCard = (producao: string, anexo: string, acao: 'tirar' | 'voltar' | 'trello') =>
   pedir<RespostaDoAnexo>(`/api/producoes/anexo/${acao}`, { method: 'POST', body: JSON.stringify({ producao, anexo }) });
+/** Pôr no card um arquivo da conversa (#530): a cópia vai aos anexos do card e ao Trello; pôr de novo não duplica. */
+export const porNoCardDaConversa = (producao: string, arquivo: string) =>
+  pedir<RespostaDoAnexo>('/api/producoes/anexo/da-conversa', { method: 'POST', body: JSON.stringify({ producao, arquivo }) });
 /** Uma arte no card aberto (#160): o nome, os itens do checklist dela, se está feita e o fogo (1 a 3, com ou sem Roteiro, #174). */
 export interface ArteDoCard {
   nome: string;

@@ -99,14 +99,37 @@
 .conversa-imagem { display: block; width: fit-content; max-width: min(100%, 240px); border-radius: 10px; overflow: hidden; background: var(--neutro); line-height: 0; }
 .conversa-imagem img { display: block; max-width: 100%; max-height: 200px; object-fit: cover; }
 .conversa-arquivos.varios .conversa-imagem img { width: 96px; height: 96px; }
-.conversa-audio { width: 100%; max-width: 280px; min-width: 0; }
+.conversa-audio { display: flex; align-items: center; gap: 6px; width: 100%; max-width: 320px; min-width: 0; }
+.conversa-audio > .player-de-voz { flex: 1; min-width: 0; max-width: 280px; }
 .conversa-imagem:focus-visible, .conversa-arquivo:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
-/* #527: o arquivo que não é imagem, o cartão para baixar; o nome longo quebra dentro dele */
-.conversa-arquivo {
-  display: flex; align-items: center; gap: 10px; width: 100%; max-width: 320px; box-sizing: border-box; padding: 8px 12px 8px 8px; border: 1px solid var(--regua);
-  border-radius: 10px; background: var(--cartao); color: var(--tinta3); text-decoration: none; transition: background var(--rapido) var(--suave);
+/* #530: a miniatura leva o "pôr no card" no canto de baixo, por cima da imagem */
+.conversa-imagem-caixa { position: relative; display: block; width: fit-content; max-width: min(100%, 240px); }
+.conversa-imagem-caixa .conversa-no-card { position: absolute; right: 6px; bottom: 6px; }
+/* #527: o arquivo que não é imagem, o cartão para baixar; o nome longo quebra dentro dele. #530: o cartão guarda o link
+   (o abrir e o baixar) e, na ponta, o "pôr no card" */
+.conversa-arquivo-cartao {
+  display: flex; align-items: center; width: 100%; max-width: 320px; min-width: 0; box-sizing: border-box; border: 1px solid var(--regua); border-radius: 10px;
+  background: var(--cartao); transition: background var(--rapido) var(--suave);
 }
-.conversa-arquivo:hover { background: var(--neutro); color: var(--tinta); }
+.conversa-arquivo-cartao:hover { background: var(--neutro); }
+.conversa-arquivo-cartao > .conversa-no-card { margin-right: 8px; }
+.conversa-arquivo {
+  display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; box-sizing: border-box; padding: 8px 12px 8px 8px; border-radius: 10px;
+  color: var(--tinta3); text-decoration: none;
+}
+.conversa-arquivo:hover { color: var(--tinta); }
+/* #530: o "pôr no card" (só o ícone) e a marca do que já está no card (o ícone e "no card"), no fundo do papel quase
+   opaco, para ler por cima da imagem */
+.conversa-no-card {
+  display: inline-flex; flex: none; align-items: center; gap: 4px; height: 26px; min-width: 26px; box-sizing: border-box; padding: 0 6px; border: 0;
+  border-radius: 13px; background: color-mix(in srgb, var(--papel) 90%, transparent); color: var(--tinta2); font: inherit; font-size: 11px;
+  font-weight: 500; line-height: 1; white-space: nowrap;
+}
+button.conversa-no-card { justify-content: center; padding: 0; width: 26px; cursor: pointer; transition: color var(--rapido) var(--suave), background var(--rapido) var(--suave); }
+button.conversa-no-card:hover { background: var(--ultra-suave); color: var(--ultra); }
+button.conversa-no-card:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
+button.conversa-no-card:disabled { opacity: .55; cursor: progress; }
+.conversa-no-card.posto { padding-right: 8px; background: color-mix(in srgb, var(--ultra-suave) 92%, transparent); color: var(--ultra); }
 .conversa-arquivo > svg { flex: none; }
 .conversa-arquivo .cu-anexo-miniatura, .conversa-para-mandar .cu-anexo-miniatura { flex: none; width: 36px; height: 36px; border-radius: 8px; }
 .conversa-arquivo-nome, .conversa-para-mandar-nome { flex: 1; min-width: 0; font-size: 12px; line-height: 1.3; color: var(--tinta3); overflow-wrap: anywhere; }

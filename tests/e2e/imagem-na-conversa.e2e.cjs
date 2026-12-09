@@ -8,11 +8,14 @@
 // #527: solta um PDF de nome longo, que espera em cima do campo no cartão pequeno, e manda: o cartão no comentário, com o
 // nome quebrado dentro dele, e o PDF abre numa aba nova, como nos anexos do card. O SVG mandado na conversa só baixa: o endereço dele não
 // roda nada na página.
+// #530: põe a imagem colada no card (a ação na miniatura, a marca "no card", o anexo na lista do card, tirar e pôr de
+// novo sem duplicar); quem não tem a permissão dos anexos do card (o editor) vê a marca, mas não a ação.
 // `NODE_PATH=$(npm root -g) npm run -s e2e:imagem-na-conversa`; com CAPTURAS=pasta, grava as capturas.
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
-const { montar, abrir, cardDe, assentou, LIA, CHEFE } = require('./producoes/comum.cjs');
+const { montar, abrir, cardDe, assentou, LIA, CHEFE, EDU } = require('./producoes/comum.cjs');
+const { porNoCard } = require('./producoes/por-no-card.cjs');
 const CAPTURAS = process.env.CAPTURAS || '';
 
 /** Abre o card da Festa na Praça com a conversa aberta. */
@@ -250,6 +253,7 @@ async function verATelaCheia(p, enviar, nome, tela, modo) {
         mkdirSync(CAPTURAS, { recursive: true });
         await p.screenshot({ path: join(CAPTURAS, `conversa-com-imagem-${tela}-${modo}.png`) });
       }
+      await porNoCard(p, () => p.locator('.conversa-lista .conversa-imagem-caixa').last(), nome, CAPTURAS ? (o) => p.screenshot({ path: join(CAPTURAS, `${o}-imagem-${tela}-${modo}.png`) }) : null);
       // o soltar na conversa: o "Pode soltar" dela; a imagem espera em cima do campo
       const dt = await p.evaluateHandle((fazer) => eval(fazer)('#c0392b'), IMAGEM);
       await p.locator('.conversa-lista').dispatchEvent('dragenter', { dataTransfer: dt });
@@ -270,6 +274,12 @@ async function verATelaCheia(p, enviar, nome, tela, modo) {
       console.log(`ok ${nome}`);
       await ctx.close();
     }
+    // #530: o editor não mexe nos anexos do card: vê a marca "no card" nas imagens postas, mas não a ação
+    const editor = await abrirAConversa(c, { width: 1440, height: 900 }, 'light', EDU);
+    await editor.p.locator('.conversa-lista .conversa-no-card.posto').first().waitFor();
+    assert.equal(await editor.p.locator('.conversa-lista').getByRole('button', { name: /no card$/ }).count(), 0, 'o editor não vê o "pôr no card"');
+    await editor.ctx.close();
+    console.log('ok o editor sem o "pôr no card"');
   } catch (e) {
     falhou = true;
     console.error(e);

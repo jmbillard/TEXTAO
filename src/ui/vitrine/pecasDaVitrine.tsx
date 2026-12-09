@@ -988,6 +988,18 @@ export const VITRINE: Record<string, NaVitrine> = {
           />
         </div>
       )),
+      v('com o pôr no card (#530): a imagem já no card, o PDF e a voz para pôr', () => (
+        <div style={{ width: 300 }}>
+          <ArquivosDoComentario
+            arquivos={[
+              { id: 'vn', nome: 'referencia.png', mime: 'image/png', tamanho: 48_000, caminho: IMAGEM_DE_EXEMPLO },
+              { id: 'vq', nome: 'regulamento-da-promocao.pdf', mime: 'application/pdf', tamanho: 830_000, caminho: '#' },
+              { id: 'vv', nome: 'voz-08-12-14h05.m4a', mime: 'audio/mp4', tamanho: 42_000, caminho: SOM_DE_EXEMPLO, duracao: 3_000 },
+            ]}
+            noCard={{ postos: new Map([['vn', {}]]), por: () => {} }}
+          />
+        </div>
+      )),
     ],
   },
   ImagemEmTelaCheia: { grupo: 'card', variacoes: [v('a segunda de três', () => <TelaCheiaNaCaixa />, { largo: true })] },

@@ -200,3 +200,94 @@ describe('os anexos do card aberto (#235)', () => {
     expect(r.status).toBe(404);
   });
 });
+
+/* Pôr no card um arquivo da conversa (#530): a cópia vai aos anexos do card, com quem pôs, e segue o espelho no Trello;
+   o arquivo continua na conversa. O anexo guarda de que arquivo veio: pôr de novo não duplica, tirar do card e pôr de
+   novo devolve o mesmo anexo, e apagar a mensagem não tira o anexo do card. */
+describe('pôr no card um arquivo da conversa (#530)', () => {
+  type Comentario = { id: string; arquivos: { id: string; nome: string; caminho: string }[] };
+  async function comArquivo(nome = 'referencia.png', dados = PNG) {
+    const preparo = await preparado();
+    const { ana, novela } = preparo;
+    const conversa = `/api/producoes/${encodeURIComponent(novela)}/conversa`;
+    const subiu = (await (await ana(`${conversa}/arquivo`, { method: 'POST', body: new Uint8Array(dados), headers: { 'content-type': 'application/octet-stream', 'x-arquivo': encodeURIComponent(nome) } })).json()) as { arquivo: { id: string } };
+    const { comentario } = (await (await ana(conversa, { method: 'POST', body: JSON.stringify({ texto: 'olha a referência', arquivos: [subiu.arquivo.id] }) })).json()) as { comentario: Comentario };
+    const porNoCard = (quem = ana, arquivo = comentario.arquivos[0].id) => quem('/api/producoes/anexo/da-conversa', { method: 'POST', body: JSON.stringify({ producao: novela, arquivo }) });
+    const lerAConversa = async () => ((await (await ana(conversa)).json()) as { comentarios: Comentario[] }).comentarios;
+    return { ...preparo, conversa, comentario, arquivo: comentario.arquivos[0], porNoCard, lerAConversa };
+  }
+
+  it('o arquivo vai aos anexos do card, com quem pôs, e ao Trello; continua na conversa', async () => {
+    const { porNoCard, aberta, escritas, arquivo, lerAConversa, ana } = await comArquivo();
+    const r = await porNoCard();
+    expect(r.status).toBe(200);
+    const corpo = (await r.json()) as { anexo: Anexo & { daConversa?: string }; aviso?: string };
+    expect(corpo.aviso).toBeUndefined();
+    expect(corpo.anexo).toMatchObject({ nome: 'referencia.png', mime: 'image/png', quem: 'Ana Souza', tamanho: PNG.length, noTrello: true, daConversa: arquivo.id });
+    expect(corpo.anexo.id).not.toBe(arquivo.id);
+    expect(escritas()).toEqual([{ metodo: 'POST', caminho: `/cards/${card(31)}/attachments`, arquivo: 'referencia.png' }]);
+    const a = await aberta();
+    expect(a.anexos).toMatchObject([{ nome: 'referencia.png', daConversa: arquivo.id }]);
+    expect(a.eventos.filter((e) => e.origem === 'PROMeiro').map((e) => [e.tipo, e.depois])).toContainEqual(['anexo-incluido', 'referencia.png']);
+    expect(Buffer.from(await (await ana(corpo.anexo.caminho)).arrayBuffer())).toEqual(PNG);
+    expect((await lerAConversa())[0].arquivos.map((x) => x.id)).toEqual([arquivo.id]);
+  });
+
+  it('pôr de novo não duplica: nem no PROMeiro, nem no Trello', async () => {
+    const { porNoCard, aberta, escritas } = await comArquivo();
+    const primeiro = ((await (await porNoCard()).json()) as { anexo: Anexo }).anexo;
+    const segundo = await porNoCard();
+    expect(segundo.status).toBe(200);
+    expect(((await segundo.json()) as { anexo: Anexo }).anexo.id).toBe(primeiro.id);
+    expect((await aberta()).anexos).toHaveLength(1);
+    expect(escritas().filter((p) => /\/attachments$/.test(p.caminho))).toHaveLength(1);
+  });
+
+  it('o Trello que falha: o anexo fica só no PROMeiro, com o motivo, e o "tentar de novo" espelha', async () => {
+    const { porNoCard, acao, aberta, trello } = await comArquivo('roteiro.pdf', PDF);
+    trello.estado.recusar = (p) => p.metodo === 'POST' && /\/attachments$/.test(p.caminho);
+    const corpo = (await (await porNoCard()).json()) as { anexo: Anexo; aviso?: string };
+    expect(corpo.anexo.trelloFalhou).toMatch(/Trello respondeu 400/);
+    expect(corpo.aviso).toMatch(/só no PROMeiro/);
+    // pôr de novo com o Trello ainda falhando não duplica nem tenta de novo: o "tentar de novo" é que tenta
+    expect(((await (await porNoCard()).json()) as { anexo: Anexo }).anexo.id).toBe(corpo.anexo.id);
+    trello.estado.recusar = null;
+    expect((await acao('trello', corpo.anexo.id)).status).toBe(200);
+    expect((await aberta()).anexos).toMatchObject([{ id: corpo.anexo.id, noTrello: true }]);
+  });
+
+  it('apagar a mensagem depois não tira o arquivo do card; o arquivo apagado não vai mais ao card', async () => {
+    const { porNoCard, aberta, ana, conversa, comentario } = await comArquivo();
+    const { anexo } = (await (await porNoCard()).json()) as { anexo: Anexo };
+    expect((await ana(`${conversa}/${comentario.id}/apagar`, { method: 'POST' })).status).toBe(200);
+    expect((await ana(comentario.arquivos[0].caminho)).status).toBe(404);
+    expect((await aberta()).anexos.map((a) => a.id)).toEqual([anexo.id]);
+    const f = await ana(anexo.caminho);
+    expect(f.status).toBe(200);
+    expect(Buffer.from(await f.arrayBuffer())).toEqual(PNG);
+    expect((await porNoCard()).status).toBe(404);
+  });
+
+  it('tirar do card e pôr de novo devolve o mesmo anexo (e o espelho), sem duplicar', async () => {
+    const { porNoCard, acao, aberta, escritas, arquivo } = await comArquivo();
+    const { anexo } = (await (await porNoCard()).json()) as { anexo: Anexo };
+    expect((await acao('tirar', anexo.id)).status).toBe(200);
+    expect((await aberta()).anexos).toEqual([]);
+    const r = await porNoCard();
+    expect(r.status).toBe(200);
+    expect(((await r.json()) as { anexo: Anexo }).anexo).toMatchObject({ id: anexo.id, noTrello: true });
+    expect((await aberta()).anexos).toMatchObject([{ id: anexo.id, daConversa: arquivo.id }]);
+    expect(escritas().map((p) => p.metodo)).toEqual(['POST', 'DELETE', 'POST']);
+  });
+
+  it('quem não tem a permissão dos anexos do card não põe; o arquivo de outra Produção também não vai', async () => {
+    const { db, porNoCard, aberta, escritas, novela, ana } = await comArquivo();
+    db.prepare("UPDATE producoes SET designers = '[]' WHERE id = ?").run(novela);
+    darPapel(db, 'ana@empresa.com', 'editor');
+    expect((await porNoCard()).status).toBe(403);
+    darPapel(db, 'ana@empresa.com', 'designer');
+    expect((await porNoCard(ana, '00000000-0000-0000-0000-000000000000')).status).toBe(404);
+    expect((await aberta()).anexos).toEqual([]);
+    expect(escritas()).toEqual([]);
+  });
+});

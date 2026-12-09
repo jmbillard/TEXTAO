@@ -229,8 +229,10 @@ O arquivo que vai junto de um comentário da **conversa do card** (#526, #527, #
 A imagem aparece em miniatura no comentário, e o toque nela abre a tela cheia, com as setas para as outras imagens da
 conversa (#528). O resto aparece num cartão com o nome e o tamanho. O PDF abre numa aba nova, como no anexo do card; o
 resto baixa com o nome original. O SVG, o HTML, os scripts e o tipo desconhecido só baixam: nunca abrem na página. O
-PROMeiro guarda no banco, como o **anexo** (entra no backup), com o tipo da conversa: não vai ao Trello e não entra nos
-anexos do card. Apagar o comentário apaga o arquivo, com o mesmo desfazer; o aviso da menção diz o que veio ("uma
+PROMeiro guarda no banco, como o **anexo** (entra no backup), com o tipo da conversa: sozinho, não vai ao Trello. O
+"pôr no card" (#530), de quem mexe nos anexos do card, copia o arquivo para os anexos do card, com quem pôs, e a cópia
+vai ao Trello como os outros; o anexo guarda de que arquivo veio, a mensagem mostra "no card" e pôr de novo não
+duplica. Apagar o comentário apaga o arquivo, com o mesmo desfazer (a cópia posta no card fica); o aviso da menção diz o que veio ("uma
 imagem", "roteiro.pdf", "mensagem de voz, 0:42", "uma imagem e dois arquivos"). A **mensagem de voz** (#529) é o áudio
 gravado no microfone ao lado do clipe, até 5 minutos, com a duração guardada junto; ela e todo áudio aparecem num
 player, que toca na página.

@@ -8,7 +8,7 @@ import { useLadoDoCardAberto } from './CardAberto';
 import { useTelaDeTablet } from './faixa';
 import { ACEITAR_NA_CONVERSA, imagensDaConversa } from '../modelo/arquivosDaConversa';
 import { useAnexarNaJanela } from './AnexosDoCard';
-import { ArquivosDoComentario, ArquivosParaMandar, useArquivosParaMandar } from './ArquivosDaConversa';
+import { ArquivosDoComentario, ArquivosParaMandar, useArquivosParaMandar, type ArquivosNoCard } from './ArquivosDaConversa';
 import { BotaoDoGravador, GravadorDeVoz, useGravadorDeVoz } from './MensagemDeVoz';
 import { ImagemEmTelaCheia } from './ImagemEmTelaCheia';
 import { CaixaDeComentario, ItemDoFio } from './FioDoComentario';
@@ -36,7 +36,8 @@ import { CLASSE_DO_MUDOU, TEXTO_DO_MUDOU } from '../modelo/arteNoTexto';
    soltar. Com a conversa aberta, o colar e o soltar são dela (não dos anexos do card); o colar no campo de comentar
    também. A imagem aparece em miniatura no comentário, e o texto pode faltar. #527: qualquer arquivo entra; o que não é
    imagem vira o cartão para baixar. #529: o microfone ao lado do clipe grava a mensagem de voz, que espera com o player
-   em cima do campo e vai como os outros arquivos. */
+   em cima do campo e vai como os outros arquivos. #530: cada arquivo do comentário tem o "pôr no card" (`noCard`), que
+   leva a cópia aos anexos do card; o que já está lá aparece marcado. */
 
 /** O comentário mais recente da lista (até onde a pessoa viu). */
 const ultimoDe = (l: readonly ComentarioDoCard[]) => l.reduce<string | null>((m, c) => (!m || c.criadoEm > m ? c.criadoEm : m), null);
@@ -206,9 +207,10 @@ function BolinhaDoFio({ c }: { c: ComentarioDoCard }) {
 /**
  * O painel de conversa, ao lado do card (no `CardAberto`, pela camada dele). O cabeçalho (o título, quantos, os novos e
  * o fechar; no celular, o voltar para o card), a linha dos novos desde a última visita, os fios e, embaixo, a caixa de
- * escrever (duas linhas e o botão de enviar com o ícone, #468).
+ * escrever (duas linhas e o botão de enviar com o ícone, #468). `noCard` (#530): o que já está nos anexos do card e o
+ * pôr no card de cada arquivo.
  */
-export function PainelDaConversa({ conversa, apagado, avisar }: { conversa: Conversa; apagado: (c: ComentarioDoCard) => void; avisar: (t: string) => void }) {
+export function PainelDaConversa({ conversa, apagado, avisar, noCard }: { conversa: Conversa; apagado: (c: ComentarioDoCard) => void; avisar: (t: string) => void; noCard?: ArquivosNoCard }) {
   const { camada, mostrar } = useLadoDoCardAberto();
   /* #459: na largura do tablet (também a janela estreita do computador), a Conversa é a gaveta, no formato da linha do
      tempo (o mesmo cartão da `CaixaQueSobe`, com os mesmos recuos), dentro do card e presa no topo dele, em vez do painel
@@ -264,7 +266,7 @@ export function PainelDaConversa({ conversa, apagado, avisar }: { conversa: Conv
         pessoas={pessoas}
         avatar={<BolinhaDoFio c={c} />}
         editado={!!c.editadoEm}
-        anexo={c.arquivos?.length ? <ArquivosDoComentario arquivos={c.arquivos} abrir={setVendo} /> : undefined}
+        anexo={c.arquivos?.length ? <ArquivosDoComentario arquivos={c.arquivos} abrir={setVendo} noCard={noCard} /> : undefined}
         acoes={
           (podeEditar || podeApagar) && editando !== c.id ? (
             <span className="conversa-acoes">

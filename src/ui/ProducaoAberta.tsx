@@ -28,6 +28,7 @@ import {
   secoesDoCardAbertas,
   anexarNoCard,
   mudarAnexoDoCard,
+  porNoCardDaConversa,
   type AnexoDoCard,
   type ArteDoCard,
   type ArteEmDuvida,
@@ -73,6 +74,7 @@ import { EtiquetasDoCard, type EtiquetaComTom } from './Etiquetas';
 import { automaticasDaArte, automaticasDaEdicao, etiquetaComparavel } from '../modelo/etiquetas';
 import { contaAsProntas, separarAsAlteracoes } from '../modelo/alteracoes';
 import { nomeDaColada, recusaDoAnexo } from '../modelo/anexosDoCard';
+import type { ArquivoDaConversa } from '../modelo/arquivosDaConversa';
 import { REGRA_DAS_BASES } from '../modelo/basesDaEdicao';
 import { ajusteCom, caminhosVazios, type QualCaminho, type SubpastaDaSaida } from '../modelo/caminhosDoCard';
 import { ondeVaiOTituloDoTexto } from '../modelo/exportar';
@@ -286,6 +288,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   const descricaoDeAntes = useRef<string | null>(null);
   // os anexos subindo agora (#235), pelo nome
   const [subindo, setSubindo] = useState<string[]>([]);
+  // #530: os arquivos da conversa indo agora para os anexos do card
+  const [pondo, setPondo] = useState<ReadonlySet<string>>(new Set());
   const [caminhosNovos, setCaminhosNovos] = useState(false);
   // as etiquetas (#237): as escolhas da arte (as do quadro, lidas uma vez) e as da edição mudadas aqui ("dia|claquete")
   const [escolhasDaArte, setEscolhasDaArte] = useState<{ nome: string; tom: number | null }[] | null>(null);
@@ -591,6 +595,20 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
     void agir('devolveu o anexo', () => mudarAnexoDoCard(card.id, a.id, 'voltar'), comAnexos((l) => [...l, a].sort((x, y) => x.em.localeCompare(y.em))));
   };
   const tentarOTrello = (a: AnexoDoCard) => void agir('mandou o anexo ao Trello', () => mudarAnexoDoCard(card.id, a.id, 'trello'));
+  // #530: o arquivo da conversa posto no card vira anexo (a mensagem marca o que já está nos anexos do card)
+  const porNoCard = (a: ArquivoDaConversa) => {
+    // como o anexo colado: a seção dos anexos abre, para o arquivo aparecer lá
+    setAbertas((x) => (x.has('anexos') ? x : new Set([...x, 'anexos'])));
+    setPondo((s) => new Set([...s, a.id]));
+    void agir('pôs o arquivo no card', () => porNoCardDaConversa(card.id, a.id)).finally(() =>
+      setPondo((s) => {
+        const sem = new Set(s);
+        sem.delete(a.id);
+        return sem;
+      }),
+    );
+  };
+  const postosNoCard = new Map((lida?.anexos ?? []).flatMap((a) => (a.daConversa ? [[a.daConversa, { trelloFalhou: a.trelloFalhou }] as const] : [])));
   const ligarAtracao = (nome: string) => {
     fecharMenu();
     if (nome === card.atracao) return;
@@ -1590,6 +1608,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
       <PainelDaConversa
         conversa={conversa}
         avisar={setRecusa}
+        noCard={{ postos: postosNoCard, pondo, por: podeNoCard ? porNoCard : undefined }}
         apagado={(c) =>
           setDesfazivel({
             texto: (

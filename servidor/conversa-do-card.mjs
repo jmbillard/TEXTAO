@@ -79,6 +79,11 @@ export function criarConversaDoCard(db) {
       `SELECT a.nome, a.mime, a.dados FROM anexos a LEFT JOIN conversa_do_card c ON c.id = a.comentario LEFT JOIN conversa_do_card pai ON pai.id = c.fio
        WHERE a.tipo = 'conversa' AND a.id = ? AND (a.comentario IS NULL OR (c.apagado_em IS NULL AND pai.apagado_em IS NULL))`,
     ),
+    // o arquivo de um comentário à vista desta Produção (o que vai ao card, #530)
+    arquivoDoComentario: db.prepare(
+      `SELECT a.id, a.nome, a.mime, a.dados FROM anexos a JOIN conversa_do_card c ON c.id = a.comentario LEFT JOIN conversa_do_card pai ON pai.id = c.fio
+       WHERE a.tipo = 'conversa' AND a.id = ? AND a.chave = ? AND c.apagado_em IS NULL AND pai.apagado_em IS NULL`,
+    ),
     esquecerArquivos: db.prepare(
       `DELETE FROM anexos WHERE tipo = 'conversa' AND ((comentario IS NULL AND em < ?)
        OR comentario IN (SELECT c.id FROM conversa_do_card c LEFT JOIN conversa_do_card pai ON pai.id = c.fio WHERE c.apagado_em < ? OR pai.apagado_em < ?))`,
@@ -157,6 +162,11 @@ export function criarConversaDoCard(db) {
     arquivo(id) {
       const l = q.arquivo.get(String(id ?? ''));
       return l ? { nome: l.nome, mime: l.mime, dados: Buffer.from(l.dados) } : null;
+    },
+    /** O arquivo de um comentário à vista desta Produção, com o conteúdo (o que vai ao card, #530); null se não há. */
+    arquivoDoComentario(producao, id) {
+      const l = q.arquivoDoComentario.get(String(id ?? ''), producao);
+      return l ? { id: l.id, nome: l.nome, mime: l.mime, dados: Buffer.from(l.dados) } : null;
     },
     voltar: (id) => void q.voltar.run(id),
     /** A última visita da pessoa à conversa do card (null: nunca abriu). */

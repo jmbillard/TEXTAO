@@ -4,11 +4,14 @@
 // página (inline, nosniff), com a duração gravada. O × descarta a gravação. Com o microfone negado, o aviso aparece ao
 // lado do microfone e o campo continua mandando texto. No computador e no celular em pé (o campo com o clipe, o
 // microfone e o enviar cabe em 390 px), no claro e no escuro; nada vaza de lado.
+// #530: põe a mensagem de voz no card (a ação ao lado do player, a marca "no card", o anexo na lista do card, tirar e
+// pôr de novo sem duplicar).
 // `NODE_PATH=$(npm root -g) npm run -s e2e:voz-na-conversa`; com CAPTURAS=pasta, grava as capturas.
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { montar, abrir, cardDe, assentou, LIA } = require('./producoes/comum.cjs');
+const { porNoCard } = require('./producoes/por-no-card.cjs');
 const CAPTURAS = process.env.CAPTURAS || '';
 const MICROFONE_FALSO = ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'];
 
@@ -150,6 +153,7 @@ async function tocar(player, nome) {
         if (capturar) await capturar('mensagem-com-player');
         await player.getByRole('button', { name: 'Pausar' }).click();
         assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${nome}: nada rola de lado com o player`);
+        await porNoCard(p, () => p.locator('.conversa-lista .conversa-audio').last(), nome, capturar && ((o) => capturar(`${o}-voz`)));
         assert.deepEqual(erros, [], `${nome}: sem erro na página`);
         await ctx.close();
 

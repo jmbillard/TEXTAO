@@ -7507,12 +7507,14 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const pessoasDaPauta = await pessoasDosCards();
       return json(res, 200, { ...naTela, editores, linhas: vistas, filtro, voce, fora, escala: daEscala.escala, turnos, pessoas: pessoasDaPauta, ...resumo });
     }
-    const doAnexoDoCard = /^\/api\/producoes\/anexo(?:\/(tirar|voltar|trello))?$/.exec(caminho);
+    const doAnexoDoCard = /^\/api\/producoes\/anexo(?:\/(tirar|voltar|trello|da-conversa))?$/.exec(caminho);
     if (doAnexoDoCard) {
       // os anexos do card aberto (#235): incluir (POST /api/producoes/anexo?producao=<id>, o arquivo no corpo e o nome em
       // x-arquivo), tirar, voltar (o desfazer) e tentar de novo o Trello ({ producao, anexo }). Quem mexe na Produção (na
       // praça). O PROMeiro guarda primeiro (no banco: entra no backup) e o card do Trello recebe a cópia nos anexos dele;
-      // o Trello que falha deixa o anexo só no PROMeiro, com o motivo. Responde { anexo?, aberta, aviso? }
+      // o Trello que falha deixa o anexo só no PROMeiro, com o motivo. #530: …/anexo/da-conversa { producao, arquivo } põe
+      // no card a cópia de um arquivo da conversa, ligada a ele: pôr de novo não duplica (o tirado volta). Responde
+      // { anexo?, aberta, aviso? }
       if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido.' });
       const o = doAnexoDoCard[1] ?? 'incluir';
       const corpo = o === 'incluir' ? { producao: new URL(req.url, 'http://x').searchParams.get('producao') ?? '' } : ((await lerCorpo(req, 4096, 'Pedido')) ?? {});
@@ -7538,6 +7540,21 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         producoes.doPROMeiro(p.id, [{ tipo: 'anexo-incluido', campo: novo.nome, antes: null, depois: novo.nome }], quem);
         aviso = await espelhar(novo);
         anexo = anexos.umDoCard(novo.id);
+      } else if (o === 'da-conversa') {
+        const arquivo = conversaDoCard.arquivoDoComentario(p.id, String(corpo.arquivo ?? ''));
+        if (!arquivo) return json(res, 404, { erro: 'Esse arquivo não está mais na conversa.' });
+        const ja = anexos.daConversaNoCard(p.id, arquivo.id);
+        if (ja?.tirado) {
+          anexos.voltarDoCard(ja.id);
+          producoes.doPROMeiro(p.id, [{ tipo: 'anexo-incluido', campo: ja.nome, antes: null, depois: ja.nome }], quem);
+          if (!ja.trello) aviso = await espelhar(ja);
+        } else if (!ja) {
+          const novo = anexos.guardarDoCard({ producao: p.id, card: p.cardId, nome: arquivo.nome, mime: arquivo.mime, dados: arquivo.dados, quem: quem.nome, daConversa: arquivo.id });
+          producoes.doPROMeiro(p.id, [{ tipo: 'anexo-incluido', campo: novo.nome, antes: null, depois: novo.nome }], quem);
+          console.log(`[conversa] ${eu.email} pôs ${arquivo.nome} no card de ${p.id}`);
+          aviso = await espelhar(novo);
+        }
+        anexo = anexos.daConversaNoCard(p.id, arquivo.id);
       } else {
         const a = anexos.umDoCard(String(corpo.anexo ?? ''));
         if (!a || a.producao !== p.id) return json(res, 404, { erro: 'Esse anexo não está nesta Produção.' });
