@@ -33,6 +33,7 @@
 .vitrine-ponto { color: var(--tinta3); }
 .vitrine-arquivo { display: inline-flex; align-items: baseline; gap: 6px; min-width: 0; color: var(--tinta3); font: 400 12.5px/1.4 var(--sans); overflow-wrap: anywhere; }
 .vitrine-arquivo svg { flex: none; align-self: center; }
+.vitrine-arquivo > span { min-width: 0; }
 .vitrine-texto { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; max-width: 880px; font: 400 14px/1.55 var(--sans); color: var(--tinta2); overflow-wrap: anywhere; }
 .vitrine-texto code, .vitrine-arquivo code, .vitrine-titulo code, .vitrine-sem code { font: 400 0.92em var(--mono); color: var(--tinta); background: var(--neutro); border-radius: 4px; padding: 0 4px; overflow-wrap: anywhere; }
 .vitrine-quando { color: var(--tinta3); }

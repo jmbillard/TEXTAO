@@ -222,7 +222,11 @@ function Peca({ p }: { p: PecaDaTela }) {
           </a>
         </h3>
         <p className="vitrine-arquivo">
-          <Icone nome="arquivo" tam={13} /> <TextoDoCatalogo texto={e.ondeMora} />
+          <Icone nome="arquivo" tam={13} />
+          {/* numa caixa só: soltos no flex, cada `code` vira um item e encolhe até uma coluna fina */}
+          <span>
+            <TextoDoCatalogo texto={e.ondeMora} />
+          </span>
         </p>
       </header>
       <div className="vitrine-texto" data-aberto={lerTudo || undefined}>
