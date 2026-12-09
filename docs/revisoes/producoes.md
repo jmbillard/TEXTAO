@@ -9,6 +9,11 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 - [ ] A tela usa os componentes da vitrine (`docs/componentes.md`) sempre que o propósito é o mesmo.
 - [ ] Toda peça que não bate com a vitrine foi aprovada pelo usuário antes de subir. Na aprovação ele decide se o componente existente muda ou se ganha uma variação nova.
 
+## Movimento
+
+- [ ] Toda mudança de estado anima, curta e sem enfeite: a coluna inteira e o subgrupo recolhendo e expandindo, a Dock abrindo e fechando, o card mudando de coluna, a coluna que aparece e a que some.
+- [ ] Com o movimento reduzido, tudo troca direto.
+
 ## Topo da coluna
 
 - [ ] A tela não mostra o título "Produções".
