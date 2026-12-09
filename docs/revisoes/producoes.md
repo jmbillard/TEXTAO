@@ -8,7 +8,7 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 
 - [ ] A tela usa os componentes da vitrine (`docs/componentes.md`) sempre que o propósito é o mesmo.
 - [ ] Toda peça que não bate com a vitrine foi aprovada pelo usuário antes de subir. Na aprovação ele decide se o componente existente muda ou se ganha uma variação nova.
-- [ ] As barras de rolagem (do quadro, das colunas, da Dock e do editor) têm a mesma aparência das do resto do app.
+- [ ] As barras de rolagem (do quadro, das colunas, da Dock e do editor) têm a mesma aparência das do resto do app e somem sempre que não há interação.
 
 ## Movimento
 
