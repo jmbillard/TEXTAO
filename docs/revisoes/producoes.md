@@ -4,6 +4,11 @@ Esta é a checklist de UI da tela Produções (spec #519, tickets #520, #521 e #
 
 A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada item antes de subir, e o gestor confere cada um pelas capturas. Quando o usuário mudar uma regra, o item muda no mesmo dia.
 
+## Componentes
+
+- [ ] A tela usa os componentes da vitrine (`docs/componentes.md`) sempre que o propósito é o mesmo.
+- [ ] Toda peça que não bate com a vitrine foi aprovada pelo usuário antes de subir. Na aprovação ele decide se o componente existente muda ou se ganha uma variação nova.
+
 ## Topo da coluna
 
 - [ ] A tela não mostra o título "Produções".
