@@ -1130,7 +1130,9 @@ virou Produção nova em vez de ser juntado). Duas ações, no **card aberto** d
   separados, cada um vai sozinho. Soltar um card em cima de outro não junta nem associa.
 - **Juntar** (só na mesma praça): fica um card só. As artes do card novo entram nas **Artes do card** de destino (com quem fez e o
   estado), as Alterações, os anexos e os designers vão junto, a linha do tempo registra, e o card novo é arquivado
-  no Trello com um comentário apontando para o de destino.
+  no Trello com um comentário apontando para o de destino. No PROMeiro, a Produção do card novo é **apagada**, não
+  arquivada, para não contar duas vezes nos dados da produção (decisão do usuário, 09/12/2026); o desfazer a devolve,
+  como no Apagar.
 As duas têm desfazer e a mesma permissão de atribuir arte na praça.
 _Evitar_: merge, mesclar, fundir
 

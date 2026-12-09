@@ -46,7 +46,7 @@ e as versões à mão do ano anterior.
    Produção nova, ou o de outra praça, como a sessão de um filme) se **associa** à mão à Claquete do outro: os dois cards continuam, ligados à mesma
    Claquete, com o mesmo apelido. Ver os cards associados **lado a lado** ou **separados** é preferência de cada
    pessoa, uma chave só para todas as claquetes. Quem quiser um card só **junta** (só na mesma praça, porque o card tem
-   uma praça): as artes passam para o outro card e o novo é arquivado no Trello. As duas ações ficam no card aberto e nas Duplicadas.
+   uma praça): as artes passam para o outro card, o novo é arquivado no Trello e, no PROMeiro, a Produção dele é apagada, para não contar duas vezes nos dados da produção. As duas ações ficam no card aberto e nas Duplicadas.
 
 ## Consequências
 

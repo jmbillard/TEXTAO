@@ -73,7 +73,7 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 - [ ] Para quem vê os associados lado a lado, os cards da mesma claquete ficam um embaixo do outro, com a ligação à vista, e se movem como um bloco: no arrasto, na marca do lugar de origem e nas vagas.
 - [ ] Para quem vê os associados separados, cada card arrasta sozinho.
 - [ ] Soltar um card em cima de outro só troca de coluna ou de ordem: juntar e associar ficam no card aberto e nas Duplicadas.
-- [ ] Juntar fecha a vaga do card que sai, e a contagem de artes do card de destino muda no lugar. O desfazer reabre a vaga.
+- [ ] Juntar fecha a vaga do card que sai, que some do quadro e das contagens, e a contagem de artes do card de destino muda no lugar. O desfazer reabre a vaga.
 - [ ] Associar dois cards lado a lado leva o segundo até o primeiro, fechando a vaga antiga e abrindo a nova. Desassociar faz o caminho de volta.
 
 ## Dock (computador e celular deitado)
