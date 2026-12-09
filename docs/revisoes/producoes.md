@@ -93,7 +93,7 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 
 ## Editor das colunas
 
-- [ ] Trello e PROMeiro aparecem marcadas como opções fixas, que não se editam, e ocupam bem menos espaço que as editáveis. Com uma delas escolhida, só os filtros mudam.
+- [ ] Trello e PROMeiro aparecem marcadas como opções fixas, que não se editam, e ocupam bem menos espaço que as editáveis. O editor não mexe nelas; com uma delas escolhida, o que muda são os filtros, na Dock.
 - [ ] A "opção nova" fica no topo, fechada, e só abre depois de clicar no controle que cria a opção.
 - [ ] Incluir um conjunto abre a vaga dele, e remover fecha a vaga; os vizinhos deslizam.
 
