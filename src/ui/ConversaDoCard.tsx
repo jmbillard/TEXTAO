@@ -376,7 +376,7 @@ export function PainelDaConversa({ conversa, apagado, avisar, noCard }: { conver
               <CaixaDeComentario
                 pessoas={pessoas}
                 rotulo="Comentar"
-                dica="Comentar… (@ chama)"
+                dica="Comentar…"
                 enviar={async (t) => {
                   await conversa.comentar(t, undefined, paraMandar.ids);
                   paraMandar.limpar();
