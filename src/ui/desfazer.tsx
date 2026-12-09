@@ -51,19 +51,20 @@ export function CaixinhaDoDesfazer({ caixinha, className = '', onde }: { caixinh
     return () => clearTimeout(t);
   }, [id, ocupado, prazo]);
   const mostrada = ultima.current;
-  // #489: o aviso solto do App (a dica) sobe acima da caixinha enquanto ela está na tela: a altura vai na variável
-  // `--desfazer-alto` da página (`.avisos` no estilos.css), medida com a caixinha, que no celular pode quebrar a frase
+  // #489: o aviso solto do App (a dica) sobe acima da caixinha enquanto ela está na tela: a altura (medida com a caixinha, que no celular
+  // pode quebrar a frase) vai na variável `--sobe-do-desfazer` da própria `.avisos`, não da raiz: assim só ela recalcula
   const [caixa, setCaixa] = useState<HTMLElement | null>(null);
   useEffect(() => {
     if (!caixa || onde !== undefined) return;
-    const raiz = document.documentElement;
-    const medir = () => raiz.style.setProperty('--desfazer-alto', `${caixa.offsetHeight}px`);
+    const avisos = document.querySelector<HTMLElement>('.avisos');
+    if (!avisos) return;
+    const medir = () => avisos.style.setProperty('--sobe-do-desfazer', `${caixa.offsetHeight + 10}px`);
     medir();
     const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(medir);
     ro?.observe(caixa);
     return () => {
       ro?.disconnect();
-      raiz.style.removeProperty('--desfazer-alto');
+      avisos.style.removeProperty('--sobe-do-desfazer');
     };
   }, [caixa, onde]);
   if (!mostrada || typeof document === 'undefined' || onde === null) return null;

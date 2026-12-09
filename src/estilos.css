@@ -269,15 +269,14 @@ a.card-existente:is(:hover, :focus-visible) b { text-decoration-line: underline;
 
 /* Avisos e soltar arquivo */
 /* o aviso solto: a mesma pílula preta da caixinha do desfazer (#171), no mesmo lugar, sem o botão */
-.avisos { position: fixed; left: 16px; right: 16px; bottom: max(24px, env(safe-area-inset-bottom, 0px)); display: flex; justify-content: center; pointer-events: none; z-index: 60; }
+.avisos { position: fixed; left: 16px; right: 16px; bottom: calc(max(24px, env(safe-area-inset-bottom, 0px)) + var(--sobe-do-desfazer, 0px)); display: flex; justify-content: center; pointer-events: none; z-index: 60; }
 .aviso {
   max-width: 560px; box-sizing: border-box; background: var(--tinta); color: var(--papel); padding: 10px 18px; border-radius: 12px;
   font: 500 13.5px/1.35 var(--sans); box-shadow: var(--sombra-menu); animation: surgir 0.25s var(--suave);
 }
-/* #489: com a caixinha do desfazer na tela, o aviso solto sobe e empilha acima dela, sem cobrir (a altura vem da
-   caixinha, em `--desfazer-alto`); sem a caixinha, desce de volta */
-html[style*="--desfazer-alto"] .avisos { bottom: calc(max(24px, env(safe-area-inset-bottom, 0px)) + var(--desfazer-alto) + 10px); }
-@media (max-width: 600px) { html[style*="--desfazer-alto"] .avisos { bottom: calc(max(16px, env(safe-area-inset-bottom, 0px)) + var(--desfazer-alto) + 10px); } }
+/* #489: com a caixinha do desfazer na tela, o aviso solto sobe e empilha acima dela, sem cobrir: a caixinha grava a altura
+   dela (mais 10px) em `--sobe-do-desfazer` na própria `.avisos`; sem a caixinha, a variável some e ele desce de volta */
+@media (max-width: 600px) { .avisos { bottom: calc(max(16px, env(safe-area-inset-bottom, 0px)) + var(--sobe-do-desfazer, 0px)); } }
 @keyframes subir { from { opacity: 0; transform: translateY(10px); } }
 .soltar {
   position: fixed; inset: 0; z-index: 70; background: color-mix(in srgb, var(--mesa) 86%, transparent);

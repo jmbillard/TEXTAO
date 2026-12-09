@@ -156,6 +156,9 @@ async function naRevisao(navegador, s, { tema, celular }) {
     assert.equal(await dica.count(), 1, `${onde}: a dica do cadeado ainda está na tela`);
     const [bd, bc] = [await dica.boundingBox(), await caixinha.boundingBox()];
     assert.ok(bd && bc && bd.y + bd.height <= bc.y, `${onde}: a dica fica acima da caixinha do desfazer, sem sobrepor`);
+    // #532: a altura mora na `.avisos`, nunca no `style` da raiz (que recalcularia a página inteira)
+    assert.match(await p.evaluate(() => document.querySelector('.avisos').style.getPropertyValue('--sobe-do-desfazer')), /^\d+px$/, `${onde}: a altura da caixinha na .avisos`);
+    assert.equal(await p.evaluate(() => /desfazer|sobe/.test(document.documentElement.getAttribute('style') ?? '')), false, `${onde}: a raiz sem a altura da caixinha`);
     await caixinha.locator('.desfazer-botao').click();
     await p.waitForFunction(() => /A FALA NOVA DEPOIS DA EXPORTAÇÃO/.test(document.querySelector('.corpo .texto')?.textContent ?? ''), null, { timeout: 8000 });
     // a restauração e o desfazer são marcos: entram na linha do tempo
