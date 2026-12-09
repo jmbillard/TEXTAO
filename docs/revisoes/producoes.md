@@ -66,6 +66,7 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 - [ ] No toque, um toque rápido abre o card, e deslizar sem segurar rola o quadro.
 - [ ] Quando a troca não é permitida, o card volta ao lugar com um aviso.
 - [ ] A troca feita pelo arrastar mostra o desfazer.
+- [ ] Durante o arrasto, o lugar de onde o card saiu fica indicado por uma marca discreta, menor que o card, até ele ser largado; aí a vaga fecha.
 
 ## Dock (computador e celular deitado)
 
