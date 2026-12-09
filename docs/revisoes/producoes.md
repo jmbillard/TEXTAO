@@ -68,6 +68,7 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 - [ ] No toque, um toque rápido abre o card, e deslizar sem segurar rola o quadro.
 - [ ] Quando a troca não é permitida, o card volta ao lugar com um aviso.
 - [ ] A troca feita pelo arrastar mostra o desfazer.
+- [ ] O realce da coluna aparece inteiro, sem corte no contorno.
 - [ ] Durante o arrasto, o lugar de onde o card saiu fica indicado por uma marca discreta, menor que o card, até ele ser largado; aí a vaga fecha.
 - [ ] Com o card arrastado em cima de uma coluna recolhida, ela abre.
 - [ ] Largar na Entregue um card vindo direto da Entrada risca as artes pendentes e, se o card não tinha designer, põe a bolinha de quem arrastou. Se as artes já estavam todas feitas, só muda de coluna.
@@ -86,7 +87,10 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 - [ ] Tem as seções LAYOUT (Lista ou Kanban), COLUNAS e FILTROS.
 - [ ] O seletor de COLUNAS tem só as opções Trello e PROMeiro.
 - [ ] Os filtros das praças acompanham as colunas escolhidas: ficam ligadas as praças que estão no layout; com todas no layout, todas ligadas.
-- [ ] As contagens ficam embaixo dos ícones.
+- [ ] As contagens ficam embaixo dos ícones, menos nos filtros.
+- [ ] Os filtros ligados (as praças e os demais) aparecem como pílulas pretas, na Dock aberta e na recolhida; na recolhida, sem a contagem dos cards.
+- [ ] Com um filtro ligado, a coluna que fica vazia some.
+- [ ] Quando os filtros não deixam nada à vista, um aviso diz isso no lugar do quadro.
 - [ ] Aberta, mostra os nomes, os ícones dos filtros e os separadores.
 - [ ] O topo fica alinhado com o topo das colunas.
 - [ ] O lápis de editar fica em cima do seletor de colunas, depois do texto.
