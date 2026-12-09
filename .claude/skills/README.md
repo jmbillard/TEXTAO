@@ -51,6 +51,9 @@ escreve (relatório, commit, issue, documento, texto de tela, briefing); roda se
 `thermos/skills/...`): as duas revisões rígidas do diff de uma entrega, uma de qualidade e manutenção, outra de bugs,
 quebras e segurança, com os riscos do PROMeiro. Só rodam quando alguém pede; apontam e não mudam código.
 
+`revisoes-de-prototipo` (nossa): a lista de revisões de UI de uma tela que passou por protótipo
+(`docs/revisoes/<tela>.md`), do registro de cada nota do usuário até a conferência da implementação item por item.
+
 `ajuste-de-ui` (adaptada da `impeccable`, licença Apache 2.0, `pbakaus/impeccable`; modificada por nós): avalia e refina a UI da
 ferramenta de trabalho com as regras de UI do PROMeiro. `auditar` e `criticar` só relatam (os achados vão ao gestor, que leva ao
 usuário antes de qualquer ticket); `acabamento`, `robustez`, `telas`, `textos`, `layout`, `simplificar` e `acalmar` só quando o

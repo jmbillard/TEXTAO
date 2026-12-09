@@ -45,9 +45,8 @@ Cada briefing traz, nesta ordem:
    reaproveitado (para não duplicar).
 4. **O que o usuário aprovou e recusou**, quando o ticket mexe em algo já discutido (tela, regra, texto), com as
    palavras dele. É o que mais se perde entre sessões.
-   Quando a tela passou por protótipo, a lista de revisões dela, em `docs/revisoes/<tela>.md`, vai inteira no
-   briefing. O agente confere a entrega item por item antes de subir (pedido do usuário, 09/12/2026: correções
-   feitas no protótipo voltavam a falhar na implementação).
+   Quando a tela passou por protótipo, a lista de revisões dela vai inteira no briefing: siga a skill
+   `revisoes-de-prototipo`.
 5. **A costura combinada** para os testes (a que a spec fixou) e o ambiente para conferir na tela quando há UI.
 6. **As cercas**:
    - o repositório é público: nenhum ID real, nome de pessoa ou endereço de webhook; o que é real vira variável de
@@ -68,9 +67,8 @@ A entrega está conferida quando:
 - **a suíte inteira, a checagem de tipos e o `npm run lint` estão verdes**;
 - **o diff não tem dado real**: procure IDs do Trello (24 caracteres hexadecimais), IDs do Teable (`tbl…`, `fld…`,
   `rec…`), nomes de servidor e endereços de webhook;
-- **a lista de revisões da tela passa inteira**, quando ela existe (`docs/revisoes/<tela>.md`): o gestor confere
-  item por item, pelas capturas, e um item que voltou a falhar volta para o subagente. Cada revisão nova que o
-  usuário faz num protótipo entra na lista no mesmo dia.
+- **a lista de revisões da tela passa inteira**, quando ela existe: item por item, pelas capturas (skill
+  `revisoes-de-prototipo`).
 - **as capturas batem com o que o usuário aprovou**, quando há tela. Um desvio pequeno o gestor corrige e commita;
   um grande volta para o subagente.
 - **o card tem atenção redobrada** (decisão do usuário, 29/11/2026): é a parte da UI que os designers e editores
