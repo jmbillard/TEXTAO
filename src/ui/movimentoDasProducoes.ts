@@ -13,6 +13,21 @@ const MAX_DESLIZANDO = 30;
 
 const animacoes = new WeakMap<Element, Animation>();
 
+type Caixa = Pick<DOMRect, 'left' | 'top' | 'right' | 'bottom'>;
+
+/**
+ * Se o deslize de `de` até `para` aparece na tela (#535): a caixa que cobre o caminho todo cruza a janela, com meia tela de
+ * folga em cada lado (a medida pode vir torta pelo deslize de quem está por fora, como o bloco que chega encolhido). O que
+ * fica longe troca direto, sem animação: animar centenas de cards fora da tela só custava o estilo, no meio do toque. Sem
+ * `de` (o que chegou agora), vale onde ele está.
+ */
+export function passaPelaTela(de: Caixa | undefined, para: Caixa, tela: { largura: number; altura: number }) {
+  const a = de ?? para;
+  const x = tela.largura / 2;
+  const y = tela.altura / 2;
+  return Math.max(a.right, para.right) > -x && Math.min(a.left, para.left) < tela.largura + x && Math.max(a.bottom, para.bottom) > -y && Math.min(a.top, para.top) < tela.altura + y;
+}
+
 /**
  * Deslize (FLIP) dos elementos da raiz que casam com o seletor, pelo atributo que os identifica (o card pela
  * data-producao, o bloco pela data-praca): quando a disposição muda, o que mudou de lugar desliza da posição antiga até
@@ -27,13 +42,18 @@ const animacoes = new WeakMap<Element, Animation>();
  * @param esmaecer com prefers-reduced-motion, o que mudou esmaece (padrão); sem ele, nada anima (a troca de visão, #223)
  * @param dentro o que desliza dentro de outro que também desliza (a claquete na posição do Montar, #261): o elemento
  *   desconta o deslize do de fora (pelo seletor e pelo atributo dele), para não andar em dobro
+ * @param semCorte o ancestral que corta o que passa da borda dele (a coluna das Produções): enquanto um item desliza
+ *   dentro dele, ganha a classe `sem-corte` e o item aparece no caminho todo. #535: era um `:has(.deslizando)` no CSS, e
+ *   cada card que começava ou acabava de deslizar recalculava o estilo da tela inteira
+ *
+ * #535: o que fica longe da tela (antes e depois) troca direto, sem animação; o que passa por ela desliza como sempre.
  */
 export function useDeslize(
   raiz: RefObject<HTMLElement | null>,
   seletor: string,
   atributo: string,
   disposicao: string,
-  { chegada = true, maximo = MAX_DESLIZANDO, atraso, esmaecer = true, dentro }: { chegada?: boolean; maximo?: number; atraso?: (e: HTMLElement) => number; esmaecer?: boolean; dentro?: { seletor: string; atributo: string } } = {},
+  { chegada = true, maximo = MAX_DESLIZANDO, atraso, esmaecer = true, dentro, semCorte }: { chegada?: boolean; maximo?: number; atraso?: (e: HTMLElement) => number; esmaecer?: boolean; dentro?: { seletor: string; atributo: string }; semCorte?: string } = {},
 ) {
   const ultima = useRef('');
   const fotografar = () => {
@@ -75,25 +95,34 @@ export function useDeslize(
       const i = fotos.reduce((melhor, r, j) => (distancia(r) < distancia(fotos[melhor]) ? j : melhor), 0);
       return fotos.splice(i, 1)[0];
     };
-    const mudancas = agora.flatMap((e): { e: HTMLElement; quadros: Keyframe[]; espera?: number }[] => {
+    type Mudanca = { e: HTMLElement; quadros: Keyframe[]; espera?: number; de?: DOMRect; para: DOMRect };
+    const mudancas = agora.flatMap((e): Mudanca[] => {
       const para = e.getBoundingClientRect();
       const de = deOnde(e, para);
       if (!de && !chegada) return [];
       const mudou = !de || Math.abs(de.left - para.left) > 0.5 || Math.abs(de.top - para.top) > 0.5;
-      if (parado) return mudou ? [{ e, quadros: [{ opacity: 0 }, { opacity: 1 }] }] : [];
-      if (!de) return [{ e, quadros: [{ opacity: 0, transform: 'translateY(6px) scale(0.98)' }, { opacity: 1, transform: 'none' }], espera: atraso?.(e) ?? 0 }];
+      if (parado) return mudou ? [{ e, quadros: [{ opacity: 0 }, { opacity: 1 }], de, para }] : [];
+      if (!de) return [{ e, quadros: [{ opacity: 0, transform: 'translateY(6px) scale(0.98)' }, { opacity: 1, transform: 'none' }], espera: atraso?.(e) ?? 0, para }];
       const fora = deslizeDeFora(e);
       const dx = de.left - para.left - fora.x;
       const dy = de.top - para.top - fora.y;
-      return Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5 ? [{ e, quadros: [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }] }] : [];
+      return Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5 ? [{ e, quadros: [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], de, para }] : [];
     });
     if (mudancas.length > maximo) return;
-    for (const { e, quadros, espera = 0 } of mudancas) {
+    // as leituras acabam aqui: daqui em diante só escrita, para não forçar o layout de novo
+    const tela = { largura: innerWidth, altura: innerHeight };
+    for (const { e, quadros, espera = 0, de, para } of mudancas) {
+      if (!passaPelaTela(de, para, tela)) continue;
       e.classList.add('deslizando');
+      const solto = semCorte ? e.parentElement?.closest(semCorte) : null;
+      solto?.classList.add('sem-corte');
       // quem espera a vez na cascata fica escondido até ela (o primeiro quadro vale antes de começar)
       const a = e.animate(quadros, { duration: DURACAO_DO_DESLIZE, easing: SUAVE, delay: espera, fill: espera ? 'backwards' : 'none' });
       animacoes.set(e, a);
-      const fim = () => animacoes.get(e) === a && e.classList.remove('deslizando');
+      const fim = () => {
+        if (animacoes.get(e) === a) e.classList.remove('deslizando');
+        if (solto && !solto.querySelector('.deslizando')) solto.classList.remove('sem-corte');
+      };
       a.onfinish = fim;
       a.oncancel = fim;
     }

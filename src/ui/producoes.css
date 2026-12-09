@@ -195,8 +195,9 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 .prod-coluna:not(.fina) { --fundo-da-coluna: color-mix(in srgb, var(--etapa) var(--tinta-da-etapa), var(--neutro)); }
 /* as colunas do bloco que chegou surgem em cascata (a classe da chegada sai logo: a praça arrastada não surge de novo) */
 .prod-bloco.chegando .prod-coluna { animation: surgir-coluna var(--dur) var(--suave) backwards; animation-delay: var(--atraso, 0ms); }
-/* o card que chega deslizando de outra coluna aparece no caminho todo, sem ser cortado pela coluna nova */
-.prod-coluna:has(.prod-card.deslizando) { overflow: visible; }
+/* o card que chega deslizando de outra coluna aparece no caminho todo, sem ser cortado pela coluna nova (a classe vem do
+   useDeslize, #535: um :has(.deslizando) aqui recalculava o estilo da tela inteira a cada card que começava ou acabava) */
+.prod-coluna.sem-corte { overflow: visible; }
 @keyframes surgir-coluna { from { opacity: 0; transform: translateY(8px); } }
 .prod-coluna.fina { padding: 0; }
 /* #267: a coluna vazia não é um painel cinza até o pé: o fundo fica só no cabeçalho (o nome e o zero); o resto da altura

@@ -125,6 +125,50 @@ Medido em 06/12/2026 com `npm run medir:telas`, as duas rodadas uma depois da ou
 As diferenças vão para os dois lados e ficam dentro da variação entre rodadas (as rodadas de uma mesma tela variam
 de 200 a 500 ms): a Dica não mudou a abertura das telas de forma que a medida veja. O custo certo é o pacote (+2,5 kB).
 
+## O deslize das Produções (#535)
+
+Trocar o agrupamento ou a visualização das Produções desliza cada card do lugar de antes para o novo (o `useDeslize` de
+`src/ui/movimentoDasProducoes.ts`, com `maximo: Infinity`). O trace mostrava a tarefa do toque com três leituras forçadas,
+cada uma recalculando o estilo da tela inteira (~5.700 elementos):
+
+1. a primeira leitura depois da troca: o estilo e o layout do quadro novo. Esse custo é da troca e aconteceria de qualquer
+   jeito antes de pintar;
+2. e 3. as seguintes (a segunda chamada do deslize e o `useRolagemDosBlocos`), forçadas pelo que o deslize escreveu.
+
+A conta de cada escrita, num card só (CPU 4x): pôr ou tirar a classe `deslizando` custava de 75 a 185 ms; o `animate` e o
+`position: relative`, de 2 a 5 ms. A causa era a regra `.prod-coluna:has(.prod-card.deslizando) { overflow: visible }`:
+com o `:has()`, cada card que começava ou acabava de deslizar recalculava o estilo da tela toda. Com 246 cards, o fim do
+deslize também travava (de novo, ao tirar a classe).
+
+O que mudou:
+
+- a coluna deixa de cortar pela classe `sem-corte`, que o `useDeslize` põe e tira (a opção `semCorte`), sem `:has()`;
+- o que fica longe da tela (o caminho todo a mais de meia tela da janela) troca direto, sem animação. No iPhone 13, a troca
+  para "por designer" anima 8 elementos em vez de 251; no computador, 93.
+
+As caixas ainda são lidas todas (a posição nova de um card que estava fora decide se ele entra na tela deslizando). Com o
+layout limpo, ler as 246 caixas custa 4 a 6 ms com a CPU 4x; o custo estava nas escritas, não nas leituras. Um
+`IntersectionObserver` não sabe aonde vai um card que estava fora, e o corte das colunas (`overflow: clip`) e a rolagem
+de cada praça o marcariam como fora: o card que sobe da borda de baixo da coluna pularia em vez de deslizar.
+
+Trace no Chromium (iPhone 13 emulado, CPU 4x, 246 cards, servidor de teste com o Vite), leituras forçadas com o
+`movimentoDasProducoes` na pilha, mediana de 3 rodadas alternadas:
+
+| Troca | Antes | Depois |
+| --- | ---: | ---: |
+| Agrupamento: praça → designer | 599 ms (3 recálculos da tela toda) | 236 ms (1) |
+| Agrupamento: designer → praça | 534 ms (3) | 242 ms (1) |
+| Visualização: kanban → lista | 238 ms | 209 ms |
+| Visualização: lista → kanban | 374 ms | 211 ms |
+
+O que sobra é a primeira leitura (o quadro novo); as outras viraram recálculos de 1 a 8 elementos (2 a 4 ms). Os quadros
+do deslize, parados nos mesmos instantes (0, 40, 90, 150 e 230 ms), saem iguais antes e depois no computador e no iPhone
+13 (só 1 px de arredondamento num quadro do celular).
+
+Anotado e não mexido: o `useDeslize` de `src/ui/vagas.tsx` (Pauta, Biblioteca, Gantt, Configuração) segue o mesmo
+desenho (lê todos, anima até 30) e não tem a regra do `:has()`; o `useRolagemDosBlocos` lê a rolagem e as caixas a cada
+renderização das Produções, no efeito, e força o layout se algo escreveu antes dele.
+
 ## As artes do card: o aviso do Trello e a abertura (#499)
 
 O usuário viu as artes adicionadas no Trello levarem uns 3 s para aparecer no card aberto, e a lista de artes demorar a

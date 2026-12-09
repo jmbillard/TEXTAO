@@ -1535,7 +1535,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
     '.vaga-y:not(.saindo) > .vaga-dentro > .prod-card',
     'data-producao',
     blocos.map((b) => (aberto(b.praca) ? COLUNAS_DO_BLOCO.map((k) => cardsVisiveis(b, k).map((c) => c.id).join(',')).join('/') : '')).join('|'),
-    { chegada: false, ...(refiltrou ? { maximo: Infinity } : {}) },
+    { chegada: false, semCorte: '.prod-coluna', ...(refiltrou ? { maximo: Infinity } : {}) },
   );
   // #223: na Lista, o mesmo: o card que muda de grupo ou de parte desliza; o que entra ou sai abre ou fecha a vaga
   useDeslize(
@@ -1547,7 +1547,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   );
   // #223, #239: trocar a visualização ou o agrupamento leva cada card do lugar de antes para o novo (o que não estava à
   // vista chega subindo); com o movimento reduzido, nada anima
-  useDeslize(pagina, '.prod-card[data-producao]', 'data-producao', `${escolha.visualizacao}/${escolha.agrupamento}`, { maximo: Infinity, esmaecer: false });
+  useDeslize(pagina, '.prod-card[data-producao]', 'data-producao', `${escolha.visualizacao}/${escolha.agrupamento}`, { maximo: Infinity, esmaecer: false, semCorte: '.prod-coluna' });
   // #285: a troca do filtro das prioridades é de estalo: os blocos remontam (a `key`) e o deslize dos cards que ficaram
   // não entra (depois dos deslizes acima, que já começaram neste quadro)
   const filtroAntes = useRef(doFiltro);
