@@ -4,7 +4,7 @@
 // 3. o atalho vai no chip ("Buscar [/]"); o balão fica dentro da janela, a 8 px das bordas;
 // 4. o foco do teclado abre; o Esc no × fecha a Dica e o card juntos;
 // 5. perto da borda de baixo, o balão vira para cima; o clique fecha e a Dica fica calada até o mouse sair;
-//    o aria da dica (nome ou descrição) segue o texto à vista, também quando a largura muda;
+//    o aria da dica (nome ou descrição) segue o texto à vista, também quando a largura muda e na tela aberta no celular;
 // 6. no celular, segurar o dedo num botão mostra a Dica e não dispara a ação; o toque normal dispara.
 // Nomes fictícios. Com CAPTURAS=pasta, grava as capturas.
 const assert = require('node:assert/strict');
@@ -38,6 +38,17 @@ const meio = async (l) => {
   const b = await l.boundingBox();
   return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
 };
+/** Os elementos cujo aria da dica não segue o texto à vista (com texto, a descrição; sem texto, o nome). A escolha
+    certa sai num lote quando o navegador fica ocioso (#533): espera o ócio antes de olhar. */
+const nomesCoerentes = (p) =>
+  p.evaluate(async () => {
+    await new Promise((ok) => requestIdleCallback(() => ok()));
+    return [...document.querySelectorAll('[data-dica-aria]')].filter((e) => {
+      const visto = e.innerText.trim();
+      const como = e.getAttribute('data-dica-aria');
+      return como === 'aria-label' ? !!visto : como === 'aria-description' ? !visto : false;
+    }).map((e) => `${e.className}: ${e.getAttribute('data-dica-aria')}`);
+  });
 const dentroDaJanela = (d, onde) => {
   assert.ok(d.caixa.left >= 8 - 0.5 && d.caixa.right <= d.janela.w - 8 + 0.5 && d.caixa.top >= 8 - 0.5 && d.caixa.bottom <= d.janela.h - 8 + 0.5, `${onde}: o balão dentro da janela, a 8 px das bordas (${JSON.stringify(d)})`);
 };
@@ -142,16 +153,10 @@ const dentroDaJanela = (d, onde) => {
       assert.deepEqual(await titlesNativos(p), [], 'nenhum title nativo no fim');
       // o leitor de tela, como era com o title: com texto à vista, a dica é a descrição; sem texto (o CSS que esconde o
       // texto numa largura menor), é o nome. A escolha acompanha a largura da janela.
-      const nomesCoerentes = () =>
-        p.evaluate(() => [...document.querySelectorAll('[data-dica-aria]')].filter((e) => {
-          const visto = e.innerText.trim();
-          const como = e.getAttribute('data-dica-aria');
-          return como === 'aria-label' ? !!visto : como === 'aria-description' ? !visto : false;
-        }).map((e) => `${e.className}: ${e.getAttribute('data-dica-aria')}`));
-      assert.deepEqual(await nomesCoerentes(), [], 'no computador, o aria da dica segue o texto à vista');
+      assert.deepEqual(await nomesCoerentes(p), [], 'no computador, o aria da dica segue o texto à vista');
       await p.setViewportSize({ width: 390, height: 844 });
       await p.waitForTimeout(600);
-      assert.deepEqual(await nomesCoerentes(), [], 'na largura do celular, também (o nome muda com o texto escondido)');
+      assert.deepEqual(await nomesCoerentes(p), [], 'na largura do celular, também (o nome muda com o texto escondido)');
       assert.deepEqual(erros, [], 'sem erro na página');
       await ctx.close();
       console.log('ok computador: o hover de ~400 ms, o vizinho na hora, o chip, a virada, o clique, o foco e o Esc');
@@ -163,6 +168,7 @@ const dentroDaJanela = (d, onde) => {
       await p.locator('.prod-bloco').first().waitFor();
       await assentou(p);
       assert.deepEqual(await titlesNativos(p), [], 'no celular, sem title nativo');
+      assert.deepEqual(await nomesCoerentes(p), [], 'aberta no celular, o aria da dica segue o texto que o CSS deixou à vista');
       const perfil = p.locator('.barra-topo .perfil-botao');
       const ponto = await meio(perfil);
       const cdp = await p.context().newCDPSession(p);

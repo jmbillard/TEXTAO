@@ -91,8 +91,22 @@ editor, e a aparência final mudaria); os Caminhos abertos depois do desenho (ap
 
 A Dica põe um `MutationObserver` no `body` (só o atributo `title` e os nós novos) e uma escuta em captura no documento.
 Para ser barata: o nó novo só é varrido (`querySelectorAll('[title]')`) quando tem filhos; o `title` que só repete o
-texto é medido com um `Range` só quando abriria a Dica (no hover, não na troca); a escolha do aria lê o `innerText`
-só do elemento que tem `title`; o `resize` refaz essa escolha com 250 ms de folga.
+texto é medido com um `Range` só quando abriria a Dica (no hover, não na troca); o `resize` refaz a escolha do aria
+com 250 ms de folga.
+
+#533: a escolha do aria lia o `innerText` de cada elemento novo no meio da montagem, e cada leitura forçava o estilo e
+o layout. Agora a troca escolhe pelo `textContent`, que não mede nada, e um lote acerta a escolha pelo texto à vista
+quando o navegador fica ocioso (`requestIdleCallback`; no Safari, depois do quadro seguinte): lê todos e depois escreve.
+O leitor de tela tem o nome na hora; só o texto que o CSS esconde (o celular) troca de descrição para nome no lote.
+Trace no Chromium (iPhone 13 emulado, CPU 4x, mediana de 3), leituras forçadas com a Dica na pilha:
+
+| Nas Produções (44 elementos com dica) | Antes | Depois |
+| --- | ---: | ---: |
+| Trocar para "por designer" | 7 (8 ms) | 0 |
+| Voltar para "por praça" | 18 (7 ms) | 0 |
+| Largar um card (computador) | 2 (0 ms) | 0 |
+
+Numa das rodadas, o lote achou o layout sujo no ócio e forçou um (2 eventos, 9 ms): um por lote, fora da montagem.
 
 Medido em 06/12/2026 com `npm run medir:telas`, as duas rodadas uma depois da outra, com a máquina quieta (load ~1,5):
 

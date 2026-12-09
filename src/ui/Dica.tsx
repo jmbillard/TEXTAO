@@ -38,24 +38,45 @@ function tirarADica(el: Element) {
 
 /** O texto que o elemento mostra (o `innerText` respeita o que o CSS escondeu; fora do navegador, o `textContent`). */
 const textoAVista = (el: Element) => {
-  const h = el as HTMLElement;
-  return (typeof h.innerText === 'string' ? h.innerText : (el.textContent ?? '')).trim();
+  const texto = (el as HTMLElement).innerText;
+  return (typeof texto === 'string' ? texto : (el.textContent ?? '')).trim();
 };
 
 /**
  * O texto da Dica para o leitor de tela, como o navegador fazia com o `title`: sem texto à vista, ele é o nome
  * (`aria-label`); com texto, é a descrição (`aria-description`); só repetindo o texto, nada. O `aria-label` que o app
  * já pôs fica. A escolha fica marcada em `data-dica-aria`, para acompanhar o title novo e a largura (o texto que o CSS
- * esconde no celular).
+ * esconde no celular). `texto` é o texto à vista, lido antes.
  */
-function porNoAria(el: Element, t: string) {
+function porNoAria(el: Element, t: string, texto: string) {
   const antes = el.getAttribute('data-dica-aria');
   if (!antes && (el.hasAttribute('aria-label') || el.hasAttribute('aria-labelledby'))) return;
-  const texto = textoAVista(el);
   const nome = texto ? (repeteOTexto(t, texto, false) ? 'nenhum' : 'aria-description') : 'aria-label';
   if (antes && antes !== nome) tirar(el, antes);
   if (nome !== 'nenhum') el.setAttribute(nome, t);
   if (antes !== nome) el.setAttribute('data-dica-aria', nome);
+}
+
+/* O `innerText` depende do CSS: lido no meio da montagem, força o estilo e o layout a cada elemento (#533). Na troca, a
+   escolha sai do `textContent`, que não mede nada; o texto à vista acerta a escolha depois, num lote que roda quando o
+   navegador fica ocioso (o quadro já desenhado, o layout pronto): lê todos e só depois escreve. Sem o
+   `requestIdleCallback` (o Safari), depois do quadro seguinte. */
+const aRever = new Set<Element>();
+let loteMarcado = false;
+
+function reverOLote() {
+  loteMarcado = false;
+  const lidos = [...aRever].filter((el) => el.isConnected && el.hasAttribute('data-dica-aria')).map((el) => [el, textoAVista(el)] as const);
+  aRever.clear();
+  lidos.forEach(([el, texto]) => porNoAria(el, el.getAttribute('data-dica') ?? '', texto));
+}
+
+function reverNoOcio(el: Element) {
+  aRever.add(el);
+  if (loteMarcado) return;
+  loteMarcado = true;
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(reverOLote);
+  else requestAnimationFrame(() => setTimeout(reverOLote, 0));
 }
 
 /** Tira o `title` e guarda em `data-dica`; o texto vai para o leitor de tela (`porNoAria`). */
@@ -65,12 +86,14 @@ function trocarTitle(el: Element) {
   tirar(el, 'title');
   if (!t.trim()) return tirarADica(el);
   el.setAttribute('data-dica', t);
-  porNoAria(el, t);
+  porNoAria(el, t, (el.textContent ?? '').trim());
+  if (el.hasAttribute('data-dica-aria')) reverNoOcio(el);
 }
 
 /** A largura mudou: o texto que o CSS esconde (ou mostra) muda o nome; refaz a escolha do aria de quem a Dica cuida. */
 export function reverOsNomes() {
-  document.querySelectorAll('[data-dica-aria]').forEach((el) => porNoAria(el, el.getAttribute('data-dica') ?? ''));
+  document.querySelectorAll('[data-dica-aria]').forEach((el) => aRever.add(el));
+  reverOLote();
 }
 
 /**
@@ -109,6 +132,7 @@ export function ligarATroca(mudou: (el: Element) => void, saiu: () => void): () 
   o.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['title'] });
   return () => {
     o.disconnect();
+    aRever.clear();
     Element.prototype.removeAttribute = ORIGINAL;
   };
 }

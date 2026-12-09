@@ -78,6 +78,8 @@ describe('a troca do title', () => {
     document.body.innerHTML = '';
   });
   const esperar = () => new Promise((r) => setTimeout(r, 0));
+  // sem o requestIdleCallback (o jsdom), o lote roda depois do quadro seguinte
+  const depoisDoLote = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 
   it('tira o title; o botão sem texto ganha o aria-label, o que tem texto ganha o aria-description, o aria-label do app fica', async () => {
     document.body.innerHTML = '<button id="a" title="Fechar"></button><button id="b" title="O título inteiro">O tít…</button><button id="c" aria-label="Apagar" title="Apagar a claquete"></button>';
@@ -110,6 +112,39 @@ describe('a troca do title', () => {
     botao.removeAttribute('title');
     expect(botao.hasAttribute('data-dica')).toBe(false);
     expect(botao.hasAttribute('aria-label')).toBe(false);
+  });
+
+  it('a montagem não lê o texto à vista; o lote lê todos antes de escrever e acerta o texto que o CSS esconde (#533)', async () => {
+    // o innerText do navegador respeita o CSS (aqui, a classe "escondido"); o jsdom não tem, então o teste o imita e anota as leituras
+    const diario: string[] = [];
+    const visto = (n: Node): string => (n instanceof HTMLElement && n.classList.contains('escondido') ? '' : n.nodeType === 3 ? (n.textContent ?? '') : [...n.childNodes].map(visto).join(''));
+    Object.defineProperty(HTMLElement.prototype, 'innerText', { configurable: true, get(this: HTMLElement) { diario.push(`ler ${this.id}`); return visto(this); } });
+    const setAttribute = Element.prototype.setAttribute;
+    Element.prototype.setAttribute = function (this: Element, nome: string, valor: string) {
+      if (nome.startsWith('aria-')) diario.push(`escrever ${this.id}`);
+      setAttribute.call(this, nome, valor);
+    };
+    try {
+      desligar = ligarATroca(() => {}, () => {});
+      const d = document.createElement('div');
+      d.innerHTML = '<button id="nova" title="Nova Produção"><i></i><span class="escondido">Nova</span></button><button id="outro" title="Fechar o card">Fechar</button>';
+      document.body.append(d);
+      await esperar();
+      const [nova, outro] = ['nova', 'outro'].map((id) => document.getElementById(id)!);
+      expect(diario.filter((l) => l.startsWith('ler'))).toEqual([]);
+      expect(dicaDe(nova)).toBe('Nova Produção');
+      diario.length = 0;
+      await depoisDoLote();
+      expect(nova.getAttribute('aria-label')).toBe('Nova Produção');
+      expect(nova.hasAttribute('aria-description')).toBe(false);
+      expect(outro.getAttribute('aria-description')).toBe('Fechar o card');
+      const primeiraEscrita = diario.findIndex((l) => l.startsWith('escrever'));
+      expect(diario.slice(0, primeiraEscrita).sort()).toEqual(['ler nova', 'ler outro']);
+      expect(diario.slice(primeiraEscrita).filter((l) => l.startsWith('ler'))).toEqual([]);
+    } finally {
+      delete (HTMLElement.prototype as { innerText?: string }).innerText;
+      Element.prototype.setAttribute = setAttribute;
+    }
   });
 
   it('dicaDe lê o title antes da troca (a peça fora do app)', () => {
