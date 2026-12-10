@@ -765,10 +765,25 @@ function CardLeve({ c, hoje, acoes, abrir, como: Tag = 'li', forma: { densidade 
       onClick={(e) => cliqueDeAbrir(e) && abrir(e.currentTarget)}
       {...adiantar}
       onKeyDown={(e) => {
-        if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+        if (e.target !== e.currentTarget) return;
+        if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
           abrir(e.currentTarget);
+          return;
         }
+        // ← e → com o card em foco (#402): a alternativa do teclado ao arrasto; o foco acompanha o card
+        if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || !acoes || acoes.indo || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+        const para = destinoPelaSeta(c.etapa, e.key === 'ArrowLeft' ? 'esquerda' : 'direita');
+        if (!para) return;
+        e.preventDefault();
+        acoes.fazer(para);
+        let vezes = 0;
+        const focar = () => {
+          const novo = document.querySelector<HTMLElement>(`.prod-card.leve[data-producao="${CSS.escape(c.id)}"][data-etapa="${para}"]`);
+          if (novo) novo.focus({ preventScroll: true });
+          else if (++vezes < 20) setTimeout(focar, 30);
+        };
+        setTimeout(focar, 0);
       }}
     >
       {linha ? (
@@ -2058,6 +2073,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
                 abrir={abrirAProducao}
                 pedir={pedir}
                 aviso={avisoDosFiltros || undefined}
+                buscando={buscando}
               />
             )}
             {edicao && !kanban && avisoDosFiltros}

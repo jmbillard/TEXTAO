@@ -4,10 +4,10 @@
 
 /* o quadro: os conjuntos lado a lado, da esquerda para a direita. A coluna (e o card) tem a largura máxima: na tela
    larga, não estica. O realce da coluna (o anel de 2 px) cabe inteiro: o quadro, que rola de lado, ganha 4 px de folga */
-.quadro { --vao: 14px; --vao-do-conjunto: 26px; --larg: 300px; --dobra: 280ms; display: flex; align-items: flex-start; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; padding: 4px 4px 10px; margin: -4px -4px 0; scrollbar-width: thin; scrollbar-color: transparent transparent; }
-@media (hover: hover) { .quadro:hover, .quadro:focus-within { scrollbar-color: var(--regua-forte) transparent; } }
-.quadro > .vaga-x { flex: none; }
-.quadro > .vaga-x + .vaga-x { margin-left: var(--vao-do-conjunto); }
+.quadro-grade { --vao: 14px; --vao-do-conjunto: 26px; --larg: 300px; --dobra: 280ms; display: flex; align-items: flex-start; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; padding: 4px 4px 10px; margin: -4px -4px 0; scrollbar-width: thin; scrollbar-color: transparent transparent; }
+@media (hover: hover) { .quadro-grade:hover, .quadro-grade:focus-within { scrollbar-color: var(--regua-forte) transparent; } }
+.quadro-grade > .vaga-x { flex: none; }
+.quadro-grade > .vaga-x + .vaga-x { margin-left: var(--vao-do-conjunto); }
 .quadro-conjunto { display: flex; align-items: flex-start; min-width: 0; }
 .quadro-conjunto > .vaga-x + .vaga-x { margin-left: var(--vao); }
 .quadro-coluna { --pad-da-coluna: 14px; display: flex; flex-direction: column; box-sizing: border-box; width: var(--larg); min-width: 0; padding: 14px var(--pad-da-coluna) 18px; border-radius: 16px; background: color-mix(in srgb, var(--tinta) 4%, var(--mesa)); transition: background-color var(--rapido) var(--suave), box-shadow var(--rapido) var(--suave); }
@@ -22,6 +22,8 @@
 .quadro-coluna-nome { display: inline-flex; align-items: center; gap: 8px; min-width: 0; padding: 2px 4px; margin: -2px 0; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background-color var(--rapido) var(--suave); }
 .quadro-coluna-nome:hover { background: var(--neutro); }
 .quadro-coluna-nome:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
+/* no toque, o nome no tamanho do dedo, sem crescer o topo (a sobra sai na margem negativa) */
+@media (pointer: coarse) { .quadro-coluna-nome { min-height: 44px; margin-block: -10px; } }
 .quadro-coluna-nome > svg, .quadro-coluna-origem { flex: none; color: var(--tinta3); }
 .quadro-coluna-origem { display: inline-grid; place-items: center; }
 .quadro-coluna-praca { flex: none; color: var(--tinta3); font: 600 12px var(--sans); letter-spacing: 0.02em; }
@@ -87,24 +89,24 @@
 .quadro-aviso { position: fixed; z-index: 70; width: 280px; max-width: calc(100vw - 24px); pointer-events: none; }
 .quadro-aviso > .dica-balao { position: relative; inset: auto; display: block; white-space: normal; overflow-wrap: anywhere; }
 .quadro-aviso-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-@media (pointer: coarse) { .quadro .prod-card { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; } }
+@media (pointer: coarse) { .quadro-grade .prod-card { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; } }
 
 /* no tablet e no celular deitado: as colunas mais justas (o quadro rola de lado); no celular em pé, tudo empilha */
 @media (max-width: 1000px) {
-  .quadro { --vao: 12px; --vao-do-conjunto: 20px; --larg: 272px; }
+  .quadro-grade { --vao: 12px; --vao-do-conjunto: 20px; --larg: 272px; }
   .quadro-coluna { --pad-da-coluna: 10px; padding: 12px 10px 14px; }
 }
 @media (max-width: 600px) and (orientation: portrait) {
-  .quadro { flex-direction: column; align-items: stretch; overflow-x: visible; }
-  .quadro > .vaga-y + .vaga-y, .quadro-conjunto > .vaga-y + .vaga-y { margin-top: 14px; }
+  .quadro-grade { flex-direction: column; align-items: stretch; overflow-x: visible; }
+  .quadro-grade > .vaga-y + .vaga-y, .quadro-conjunto > .vaga-y + .vaga-y { margin-top: 14px; }
   .quadro-conjunto { flex-direction: column; align-items: stretch; }
   .quadro-coluna { width: auto; }
 }
 @media (max-width: 600px) { .quadro-coluna-menu { width: 40px; height: 40px; } }
 
 /* a Lista: o mesmo quadro em linhas, as colunas uma embaixo da outra, na largura toda */
-.quadro-caixa[data-linhas] .quadro { flex-direction: column; align-items: stretch; overflow-x: visible; }
-.quadro-caixa[data-linhas] .quadro > .vaga-y + .vaga-y, .quadro-caixa[data-linhas] .quadro-conjunto > .vaga-y + .vaga-y { margin-top: 14px; }
+.quadro-caixa[data-linhas] .quadro-grade { flex-direction: column; align-items: stretch; overflow-x: visible; }
+.quadro-caixa[data-linhas] .quadro-grade > .vaga-y + .vaga-y, .quadro-caixa[data-linhas] .quadro-conjunto > .vaga-y + .vaga-y { margin-top: 14px; }
 .quadro-caixa[data-linhas] .quadro-conjunto { flex-direction: column; align-items: stretch; }
 .quadro-caixa[data-linhas] .quadro-coluna { width: auto; }
 .quadro-caixa[data-linhas] .quadro-cards > .vaga-y + .vaga-y { margin-top: 6px; }
@@ -120,7 +122,6 @@
 
 /* ---------- o card leve ---------- */
 .prod-card.leve { --fundo-do-card: var(--cartao); gap: 4px; padding: 14px 16px; border: 0; border-radius: 12px; background: var(--cartao); box-shadow: var(--sombra-leve); transition: box-shadow var(--rapido) var(--suave); }
-.prod-card.leve:hover { box-shadow: var(--sombra-colada); }
 .prod-card.leve.alta { --fundo-do-card: var(--falta-fundo); background: var(--fundo-do-card); }
 .prod-card.leve.seu { background: var(--fundo-do-card); }
 .prod-leve-pilulas { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; }
@@ -131,6 +132,10 @@
 .prod-leve-atracao { display: flex; align-items: flex-start; gap: 6px; min-width: 0; color: var(--tinta3); font: 400 13px/1.35 var(--sans); overflow-wrap: anywhere; }
 .prod-leve-atracao > svg { flex: none; margin-top: 2px; }
 .prod-leve-artes { --dobra: 280ms; }
+/* a dobra das artes sem a folga de lado (a do card aberto): no card leve, a lista fica dentro da largura do card */
+.prod-leve-artes > div { margin-inline: 0; padding-inline: 0; }
+/* a folga do pincel do grifo (#210) só à esquerda: à direita, a claquete fica dentro do título */
+.prod-leve-titulo > .prod-claquete:has(> .marca-texto, > .grifo-prioridade > .marca-texto) { margin-inline-end: 0; }
 .prod-leve-artes .prod-lista-artes { margin-top: 8px; }
 .prod-card.leve > .prod-leve-pe { display: flex; align-items: center; justify-content: flex-start; gap: 10px; min-width: 0; margin-top: 10px; min-height: 26px; }
 .prod-leve-prazo { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; min-width: 0; padding: 3px 8px 3px 6px; border-radius: 7px; background: var(--neutro); color: var(--tinta2); font-size: 12px; overflow-wrap: anywhere; }
@@ -141,7 +146,8 @@
 .prod-sair { position: relative; z-index: 1; display: inline-flex; padding: 0; border: 0; border-radius: 999px; background: none; cursor: pointer; }
 .prod-sair:hover > .cu-bolinha { box-shadow: 0 0 0 2px var(--fundo-do-card, var(--papel)), 0 0 0 4px var(--perigo); }
 .prod-sair:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
-@media (max-width: 600px) { .prod-card.leve .prod-pegar { width: 36px; height: 36px; } }
+/* no celular, o "+" no tamanho do dedo (o círculo tracejado de 30 px dentro, do producoes.css) */
+@media (max-width: 600px) { .prod-card.leve .prod-pegar { width: 44px; height: 44px; } }
 
 /* a barra das artes: o fio fino com o feito e a conta "2/3" ao lado; o botão abre a lista no card */
 .barra-das-artes { display: flex; align-items: center; gap: 10px; min-width: 0; margin-top: 10px; }

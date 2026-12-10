@@ -129,6 +129,15 @@ describe('os subgrupos', () => {
     expect(porDia([a, b, c], { sentido: 'cresc' }, HOJE).map((d) => d.dia)).toEqual(['2026-12-07', '2026-12-08']);
   });
 
+  it('o dia sem data: na Entrada e no Entregue, hoje (o que acabou de chegar); em Produzindo, o "sem data"', () => {
+    const entregue = card('e', { etapa: 'entregue' });
+    const entrada = card('n', { etapa: 'entrada' });
+    const produzindo = card('p', { etapa: 'produzindo' });
+    expect(porDia([entregue], {}, HOJE).map((d) => d.dia)).toEqual([HOJE]);
+    expect(porDia([entrada], {}, HOJE).map((d) => d.dia)).toEqual([HOJE]);
+    expect(porDia([produzindo], {}, HOJE).map((d) => d.dia)).toEqual([null]);
+  });
+
   it('o status: as etiquetas pelo nome, o "Sem status" no fim; o card com duas fica nas duas', () => {
     const a = card('a', { etiquetas: [{ nome: 'Em aprovação', automatica: false }] });
     const b = card('b');

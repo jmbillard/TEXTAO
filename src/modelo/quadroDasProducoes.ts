@@ -132,12 +132,14 @@ export interface SubgrupoNaColuna {
 }
 
 /** O subgrupo do dia: os cards de cada dia (o da data do card), os dias na ordem do sentido e, em cada dia, a ordem
-    livre da coluna. */
+    livre da coluna. Sem a data, na Entrada e no Entregue o card é de hoje (o que acabou de chegar, como nas divisórias
+    de antes, `diaNaColuna`); em Produzindo e no filme, o "sem data". */
 export function porDia(cards: readonly CardDaProducao[], ordem: OrdemDaColuna, hoje: string): SubgrupoNaColuna[] {
   const dias = new Map<string | null, CardDaProducao[]>();
   for (const c of naOrdemDaData(cards, ordem.sentido, hoje)) {
     const d = dataDoCard(c);
-    const dia = d ? diaDoPrazo(d) : null;
+    const semData = c.etapa === 'produzindo' || c.daPrevia || (c.filme && c.etapa !== 'entregue');
+    const dia = d ? diaDoPrazo(d) : semData ? null : hoje;
     dias.set(dia, [...(dias.get(dia) ?? []), c]);
   }
   return [...dias.entries()].map(([dia, lista]) => ({ id: dia ?? 'sem-data', nome: dia ?? 'sem data', dia, cards: naOrdemLivre(lista, ordem, hoje) }));

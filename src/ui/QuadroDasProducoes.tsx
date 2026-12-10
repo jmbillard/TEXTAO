@@ -10,7 +10,7 @@
    cair. Largado, muda de etapa (com a caixinha do desfazer de quem usa) ou de lugar na ordem livre; recusado, volta ao
    lugar com o aviso. A Lista é o mesmo quadro em linhas, uma coluna embaixo da outra. */
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { ROTULO_DA_COLUNA, type BlocoDaPraca, type CardDaProducao, type ColunaDoBloco } from '../modelo/producoesPorPraca';
+import { ROTULO_DA_COLUNA, diaRecolhidoDeInicio, type BlocoDaPraca, type CardDaProducao, type ColunaDoBloco } from '../modelo/producoesPorPraca';
 import { avaliarArrasto, colunasDoConjunto, comOCardAntes, conjuntosDaOpcao, emBlocosDosAssociados, mudarAOrdemDosConjuntos, naOrdemDosConjuntos, naOrdemLivre, ordenarPelaData, porDia, porStatus, type CardComAssociados, type ColunaDoQuadro, type ConjuntoDoQuadro, type EscolhaDoQuadro, type OrdemDaColuna, type OrdemDosCards, type ResultadoDoArrasto, type Sentido, type SubgrupoNaColuna } from '../modelo/quadroDasProducoes';
 import { diaEscrito } from '../modelo/prazo';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
@@ -59,6 +59,8 @@ export interface PropsDoQuadro {
   pedir?: (praca: string, el: HTMLElement) => void;
   /** o aviso dos filtros que escondem tudo, no lugar do quadro */
   aviso?: ReactNode;
+  /** na busca, a Entregue não começa recolhida: o achado fica à vista */
+  buscando?: boolean;
 }
 
 /** O lugar de uma coluna no quadro, pela chave "conjunto/coluna". */
@@ -330,9 +332,11 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
   // as colunas recolhidas (a Entregue começa recolhida), os subgrupos recolhidos e o filtro das atrações de cada coluna:
   // só nesta visita
   const [recolhidas, setRecolhidas] = useState<Readonly<Record<string, boolean>>>({});
-  const recolhida = (k: string, col: ColunaDoQuadro) => recolhidas[k] ?? col.id === 'entregue';
+  const recolhida = (k: string, col: ColunaDoQuadro) => recolhidas[k] ?? (col.id === 'entregue' && !p.buscando);
   const alternarColuna = (k: string, col: ColunaDoQuadro) => setRecolhidas((r) => ({ ...r, [k]: !recolhida(k, col) }));
-  const [subRecolhidos, setSubRecolhidos] = useState<ReadonlySet<string>>(new Set());
+  // os subgrupos que a pessoa recolheu ou abriu nesta visita; sem escolha, como começam (no Entregue, os dias de mais de
+  // uma semana recolhidos, #284; na busca, tudo aberto)
+  const [subEscolhidos, setSubEscolhidos] = useState<Readonly<Record<string, boolean>>>({});
   const [filtros, setFiltros] = useState<Readonly<Record<string, string[]>>>({});
 
   // o arrasto
@@ -383,6 +387,8 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
     const c = lugar && de ? achar(de, lugar.dataset.de!) : undefined;
     if (!lugar || !de || !c) return;
     const toque = e.pointerType === 'touch';
+    // no dedo, segurar o título é o menu da prioridade (o grifo): o card levanta segurando o resto dele
+    if (toque && alvo.closest('.grifo-prioridade')) return;
     const r = lugar.getBoundingClientRect();
     const x0 = e.clientX;
     const y0 = e.clientY;
@@ -514,7 +520,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
 
   // o deslize: as colunas que mudam de lugar (a alça, as que aparecem) e os cards que mudam de lugar na lista
   useDeslize(quadro, '.quadro-coluna:not([data-no-ar] .quadro-coluna)', 'data-alvo', vistos.map((x) => `${x.j.id}:${x.colunas.map((c) => c.id).join('+')}`).join(','), { chegada: false, esmaecer: false, maximo: Infinity });
-  useDeslize(quadro, '.quadro-cards > .vaga-y:not(.saindo) > .vaga-dentro > .quadro-lugar[data-de]', 'data-de', JSON.stringify([vistos.map((x) => x.colunas.map((c) => c.cards.map((y) => `${y.id}:${y.etapa}`))), p.ordem, escolha.subgrupo, filtros]), { chegada: false });
+  useDeslize(quadro, '.quadro-cards > .vaga-y:not(.saindo) > .vaga-dentro > .quadro-lugar[data-de]', 'data-de', JSON.stringify([vistos.map((x) => x.colunas.map((c) => c.cards.map((y) => `${y.id}:${y.etapa}`))), p.ordem, escolha.subgrupo, filtros]), { chegada: false, esmaecer: false });
 
   const sobre = noAr?.sobre ?? null;
   const aceita = sobre && ('etapa' in sobre.resultado || ('nada' in sobre.resultado && sobre.k === noAr!.de && !escolha.subgrupo));
@@ -549,7 +555,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
         <Vagas itens={subs} chave={(s) => s.id}>
           {(s) => {
             const ks = `${k}|${s.id}`;
-            const fechado = subRecolhidos.has(ks);
+            const fechado = subEscolhidos[ks] ?? (!p.buscando && col.etapa === 'entregue' && diaRecolhidoDeInicio('entregue', s.dia, hoje));
             const reais = s.cards.filter((c) => !ehChegada(c.id)).length;
             return (
               <div className="quadro-subgrupo" data-sub={s.id}>
@@ -559,13 +565,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
                   n={reais}
                   conta={plural(reais, 'card', 'cards')}
                   recolhida={fechado}
-                  alternar={() =>
-                    setSubRecolhidos((r) => {
-                      const n = new Set(r);
-                      if (!n.delete(ks)) n.add(ks);
-                      return n;
-                    })
-                  }
+                  alternar={() => setSubEscolhidos((r) => ({ ...r, [ks]: !fechado }))}
                 />
                 <Dobra dobrada={fechado}>
                   {cards(k, blocos(s.cards), sigla)}
@@ -595,7 +595,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
                 nome: j.nome,
                 posicao: pos + 1,
                 de: idsVistos.length,
-                pegar: (e) => alca.pegar({ id: j.id, ids: idsVistos, ...reordenar, atributo: 'data-conjunto', eixo, lista: quadro.current, rolar: eixo === 'x' ? '.quadro' : undefined })(e),
+                pegar: (e) => alca.pegar({ id: j.id, ids: idsVistos, ...reordenar, atributo: 'data-conjunto', eixo, lista: quadro.current, rolar: eixo === 'x' ? '.quadro-grade' : undefined })(e),
                 tecla: alca.tecla({ id: j.id, ids: idsVistos, ...reordenar, alca: `quadro:${k}` }),
               }}
             />
@@ -656,7 +656,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
       {p.aviso}
       <div
         ref={quadro}
-        className="quadro"
+        className="quadro-grade"
         data-arrasto={noAr ? '' : undefined}
         onPointerDown={comecar}
         onClickCapture={(e) => {
