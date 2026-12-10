@@ -115,7 +115,7 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 - [ ] Incluir um conjunto abre a vaga dele, e remover fecha a vaga; os vizinhos deslizam.
 - [ ] Cada coluna, ou grupo de colunas (as etapas Entrada, Produzindo e Entregue de uma praça), tem uma alça para arrastar e mudar a ordem; os vizinhos deslizam.
 - [ ] O "Agrupar por" tem só três opções: praça, designer e atração. Não tem Filmes (é agrupar por praça e escolher a praça Filmes) nem Etapa (é o "Separar em etapas").
-- [ ] O "Separar em etapas" aparece em todo conjunto, qualquer que seja o agrupar: cada coluna do conjunto vira três, Entrada, Produzindo e Entregue.
+- [ ] O "Separar em etapas" aparece em todo conjunto, qualquer que seja o agrupar: o conjunto vira três colunas, Entrada, Produzindo e Entregue, com todos os cards dele juntos (G5, RJ e SP separadas em etapas dão as três colunas com os cards das três praças). Para as etapas de cada praça, um conjunto por praça.
 - [ ] Cada coluna listada em COLUNAS, no conjunto, pode ganhar um nome; o quadro mostra esse nome no topo da coluna.
 
 ## Seletores
