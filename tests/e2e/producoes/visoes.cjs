@@ -64,7 +64,7 @@ async function asVisoes(navegador, url, db, api) {
     const nome = tema === 'dark' ? 'escuro' : 'claro';
     assert.equal((await preferir(limpo)).status, 200);
     const { ctx, p, erros, aoTrello } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 }, colorScheme: tema }, '#/designer/producoes', { vocab });
-    await p.locator('.prod-bloco').first().waitFor();
+    await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
     await quieta(p);
     // os dois seletores, independentes: a escolhida com o nome; as outras só com o ícone, o nome no title e no aria-label
     const seletor = (qual) =>
@@ -229,7 +229,7 @@ async function asVisoes(navegador, url, db, api) {
     assert.equal(await opcao(p, 'agrupamento', 'praca').getAttribute('aria-checked'), 'true');
     // de volta ao Kanban por praça
     await escolher(p, 'visualizacao', 'kanban', { visualizacao: 'kanban', agrupamento: 'praca' });
-    await p.locator('.prod-bloco').first().waitFor();
+    await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
     assert.equal(await p.locator('.prod-grupos').count(), 0);
     assert.deepEqual(aoTrello, []);
     assert.deepEqual(erros, []);
@@ -252,7 +252,7 @@ async function asVisoes(navegador, url, db, api) {
   assert.equal((await preferir(limpo)).status, 200);
   {
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 }, reducedMotion: 'reduce' }, '#/designer/producoes', { vocab });
-    await p.locator('.prod-bloco').first().waitFor();
+    await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
     await quieta(p);
     await gravarMovimento(p);
     await p.evaluate(() => {
@@ -284,7 +284,7 @@ async function asVisoes(navegador, url, db, api) {
       const nome = tema === 'dark' ? 'escuro' : 'claro';
       assert.equal((await preferir(limpo)).status, 200);
       const { ctx, p, erros } = await abrir(navegador, url, { ...devices[aparelho], colorScheme: tema }, '#/designer/producoes', { vocab });
-      await p.locator('.prod-bloco').first().waitFor();
+      await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
       await quieta(p);
       if (onde === 'celular') {
         const alturas = await p.locator('.prod-visoes [role="radio"]').evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().height));

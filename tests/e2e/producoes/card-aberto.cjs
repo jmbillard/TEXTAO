@@ -50,7 +50,7 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
         return animar.call(this, quadros, op);
       };
     });
-    await festa.locator('.prod-atracao').click();
+    await festa.locator('.prod-atracao, .prod-leve-atracao').first().click();
     const painel = p.getByRole('dialog');
     await painel.waitFor();
     // (no modo estrito do React o efeito roda duas vezes: vale a última animação, a que fica)
@@ -137,7 +137,7 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
     // a Novela: marcar, apagar, desfazer e "+ arte", com o checklist do card espelhando
     chamadasAoTrello.splice(0);
     const novela = cardDe(p, 'Novela Sinfonia');
-    await novela.locator('.prod-atracao').click();
+    await novela.locator('.prod-atracao, .prod-leve-atracao').first().click();
     await painel.locator('.pa-arte').first().waitFor();
     assert.deepEqual(await textos(painel.locator('.pa-arte .txt')), tema === 'light' ? ['HOJE', 'AMANHÃ'] : ['HOJE', 'AMANHÃ', 'VINHETA 5"']);
     // #174: a Novela não tem Roteiro, e toda arte tem o fogo do mesmo jeito (começa na vela)
@@ -248,7 +248,7 @@ async function filmarOCardAberto(navegador, url, db) {
   await p.waitForTimeout(1200);
   const painel = p.getByRole('dialog');
   // abrir a Festa (cresce do card), o fogo, a linha do tempo, fechar (volta para o card)
-  await cardDe(p, 'Festa na Praça').locator('.prod-atracao').click();
+  await cardDe(p, 'Festa na Praça').locator('.prod-atracao, .prod-leve-atracao').first().click();
   await p.waitForTimeout(900);
   await painel.locator('.pa-arte .cx').first().click();
   await p.waitForTimeout(900);
@@ -259,7 +259,7 @@ async function filmarOCardAberto(navegador, url, db) {
   await p.keyboard.press('Escape');
   await p.waitForTimeout(900);
   // a Novela: riscar, apagar, desfazer, voltar a fazer
-  await cardDe(p, 'Novela Sinfonia').locator('.prod-atracao').click();
+  await cardDe(p, 'Novela Sinfonia').locator('.prod-atracao, .prod-leve-atracao').first().click();
   await p.waitForTimeout(900);
   await painel.locator('.pa-arte', { hasText: 'AMANHÃ' }).locator('button.b').click();
   await p.waitForTimeout(1200);
@@ -624,7 +624,7 @@ async function oJogoDeFotos(navegador, url, db, api, itensDe) {
           const tocar = (l) => (celular ? l.tap() : l.click());
           // nada espera para sempre: a regra que falha diz onde
           p.setDefaultTimeout(15_000);
-          await p.locator('.prod-bloco').first().waitFor();
+          await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
           const sp = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
           if (await sp.count()) {
             await tocar(sp);

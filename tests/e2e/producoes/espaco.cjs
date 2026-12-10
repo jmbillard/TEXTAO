@@ -21,7 +21,7 @@ async function produzindoComEspaco(navegador, url, db, api) {
     const nome = tema === 'dark' ? 'escuro' : 'claro';
     await preferir(['G5', 'IN']);
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1920, height: 1000 }, colorScheme: tema });
-    await p.locator('.prod-bloco').first().waitFor();
+    await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
     await quieta(p);
     await certas(p, '1920 px, duas praças');
     await capturar(p, `30-producoes-1920-duas-pracas-${nome}`);
@@ -29,7 +29,7 @@ async function produzindoComEspaco(navegador, url, db, api) {
     assert.deepEqual(erros, []);
     await preferir(['IN']);
     const tres = await abrir(navegador, url, { viewport: { width: 1280, height: 1000 }, colorScheme: tema });
-    await tres.p.locator('.prod-bloco').first().waitFor();
+    await tres.p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
     await quieta(tres.p);
     await tres.p.locator('.prod-bloco[data-praca="SP"].recolhido').click().catch(() => {});
     await tres.p.waitForFunction(() => !document.querySelector('.prod-bloco[data-praca="SP"]').classList.contains('recolhido'));
@@ -60,7 +60,7 @@ async function filmarOAcabamento(navegador, url, api) {
     await p.locator('.prod-card').first().waitFor();
     await p.waitForTimeout(1000);
     for (const c of ['Festa na Praça', 'Show da Noite', 'Novela Sinfonia']) {
-      await cardDe(p, c).locator('.prod-atracao').hover();
+      await cardDe(p, c).locator('.prod-atracao, .prod-leve-atracao').first().hover();
       await p.waitForTimeout(500);
     }
     await p.mouse.move(700, 300);

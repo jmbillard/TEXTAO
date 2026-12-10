@@ -21,7 +21,7 @@ async function asCampanhas(navegador, url, chamadasAoTrello, db) {
     const painel = p.getByRole('dialog');
     if (tema === 'light') {
       assert.equal(await festa.locator('.campanha').count(), 0, 'sem campanha, sem etiqueta');
-      await festa.locator('.prod-atracao').click();
+      await festa.locator('.prod-atracao, .prod-leve-atracao').first().click();
       await painel.locator('.pa-arte').first().waitFor();
       // criar pela busca: "+ Nova campanha" com o nome buscado
       for (const [i, n] of ['Lançamento Domingo', 'AESP Verão', 'Chamadas de elenco'].entries()) {
@@ -65,7 +65,7 @@ async function asCampanhas(navegador, url, chamadasAoTrello, db) {
       await painel.getByRole('button', { name: 'Fechar a Produção' }).click();
       await painel.waitFor({ state: 'detached' });
       const novela = cardDe(p, 'Novela Sinfonia');
-      await novela.locator('.prod-atracao').click();
+      await novela.locator('.prod-atracao, .prod-leve-atracao').first().click();
       await painel.locator('.pa-arte').first().waitFor();
       await painel.getByRole('button', { name: 'Ligar a uma campanha' }).click();
       await painel.getByRole('textbox', { name: 'Buscar campanha' }).fill('aesp verao');
@@ -75,7 +75,7 @@ async function asCampanhas(navegador, url, chamadasAoTrello, db) {
       // a linha do tempo diz quem ligou e quem tirou
       await painel.getByRole('button', { name: 'Fechar a Produção' }).click();
       await painel.waitFor({ state: 'detached' });
-      await festa.locator('.prod-atracao').click();
+      await festa.locator('.prod-atracao, .prod-leve-atracao').first().click();
       await painel.locator('.pa-arte').first().waitFor();
       await abrirOTempo(painel);
       const frases = await frasesDoTempo(painel);
@@ -87,7 +87,7 @@ async function asCampanhas(navegador, url, chamadasAoTrello, db) {
       await festa.locator('.campanha-mais', { hasText: '+2' }).waitFor();
     } else {
       await festa.locator('.campanhas.compacta .campanha').first().waitFor();
-      await festa.locator('.prod-atracao').click();
+      await festa.locator('.prod-atracao, .prod-leve-atracao').first().click();
       await painel.locator('.campanhas-do-card .campanha').first().waitFor();
       await assentou(p);
       await capturar(p, `41-campanha-${nome}-card-aberto`);
@@ -113,7 +113,7 @@ async function asCampanhas(navegador, url, chamadasAoTrello, db) {
     await semRolagemDeLado(p, `campanhas no celular ${nome}`);
     await festa.scrollIntoViewIfNeeded();
     await capturar(p, `44-campanha-celular-${nome}`);
-    await festa.locator('.prod-atracao').tap();
+    await festa.locator('.prod-atracao, .prod-leve-atracao').first().tap();
     const painel = p.getByRole('dialog');
     await painel.locator('.campanhas-do-card .campanha').first().waitFor();
     await assentou(p);
@@ -126,13 +126,13 @@ async function asCampanhas(navegador, url, chamadasAoTrello, db) {
   // Desde os papéis (#203), quem chega no e2e é Designer (que liga campanhas): o Rui passa a Convidado com o OK aqui
   // (entra uma vez antes, para ter a linha dele)
   const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 } }, '#/designer/producoes', { email: RUI });
-  await p.locator('.prod-bloco').first().waitFor();
+  await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
   const papelDoRui = db.prepare('SELECT papel, ok_por, ok_em FROM usuarios WHERE email = ?').get(RUI);
   db.prepare("UPDATE usuarios SET papel = 'convidado', ok_por = 'e2e', ok_em = ? WHERE email = ?").run(new Date().toISOString(), RUI);
   await p.reload();
   const festa = cardDe(p, 'Festa na Praça');
   await festa.locator('.campanhas.compacta .campanha').waitFor();
-  await festa.locator('.prod-atracao').click();
+  await festa.locator('.prod-atracao, .prod-leve-atracao').first().click();
   const painel = p.getByRole('dialog');
   await painel.locator('.campanhas-do-card .campanha').first().waitFor();
   await painel.locator('.pa-arte').first().waitFor();

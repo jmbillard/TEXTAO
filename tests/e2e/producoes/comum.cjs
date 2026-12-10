@@ -378,7 +378,7 @@ async function capturarOCard(p, nome) {
 
 /** Abre as praças recolhidas (o que não cabe) e espera cada uma abrir. */
 async function abrirAsPracas(p, pracas, tocar = false) {
-  await p.locator('.prod-bloco').first().waitFor();
+  await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
   for (const praca of pracas) {
     const b = p.locator(`.prod-bloco.recolhido[data-praca="${praca}"]`);
     if (!(await b.count())) continue;

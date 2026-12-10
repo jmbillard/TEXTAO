@@ -24,7 +24,7 @@ async function osCaminhosEditaveis(navegador, url, db) {
   const abrirOsCaminhos = async (p, opcoes = {}) => {
     const festa = cardDe(p, 'Festa na Praça').locator('.prod-claquete');
     const sp = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
-    await p.locator('.prod-bloco').first().waitFor();
+    await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
     if (await sp.count()) await sp.click();
     await festa.scrollIntoViewIfNeeded();
     await (opcoes.tocar ? festa.tap() : festa.click());
@@ -332,7 +332,7 @@ async function aConversa(navegador, url, db, api, chamadasAoTrello) {
   const antesNoTrello = chamadasAoTrello.length;
   const unhas = (el) => el.evaluate((raiz) => [...raiz.querySelectorAll('*')].filter((e) => { const c = getComputedStyle(e); return parseFloat(c.borderLeftWidth) > 1 || /inset \d{2,}px 0/.test(c.boxShadow) || parseFloat(c.borderInlineStartWidth) > 1; }).map((e) => e.className));
   const abrirAFesta = async (p, tocar = (l) => l.click()) => {
-    await p.locator('.prod-bloco').first().waitFor();
+    await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
     const sp = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
     if (await sp.count()) {
       await tocar(sp);

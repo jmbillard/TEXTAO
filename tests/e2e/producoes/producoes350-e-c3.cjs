@@ -62,7 +62,7 @@ async function asProducoesDo350(navegador, url, db, api) {
         assert.equal((await visao('kanban', 'designer')).status, 200);
         const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema, deviceScaleFactor: 2 });
         p.setDefaultTimeout(15_000);
-        await p.locator('.prod-bloco').first().waitFor();
+        await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
         await quieta(p);
         await foto(p, `kanban-designer-${nome}`);
         await conferir(`${nome}, Kanban por designer`, async () => {
@@ -78,7 +78,7 @@ async function asProducoesDo350(navegador, url, db, api) {
           // o Kanban por praça: a carga na cabeça do bloco, a mesma peça da Lista
           assert.equal((await visao('kanban', 'praca')).status, 200);
           await p.reload();
-          await p.locator('.prod-bloco').first().waitFor();
+          await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
           await quieta(p);
           await foto(p, `kanban-praca-${nome}`);
           await conferir(`${nome}, Kanban por praça`, async () => {

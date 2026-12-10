@@ -299,7 +299,7 @@ async function semEscalaNoCard(navegador, url, api, db, festaId) {
       for (const tema of ['light', 'dark']) {
         const nome = `${funcao}-${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
         const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/designer/producoes', { email: funcao === 'designer' ? LIA : EDU });
-        await p.locator('.prod-bloco').first().waitFor();
+        await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
         const sp = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
         if (await sp.count()) {
           await (tela === 'celular' ? sp.tap() : sp.click());
@@ -349,7 +349,7 @@ async function semPontoNoCard(navegador, url, api) {
       for (const tema of ['light', 'dark']) {
         const nome = `${funcao}-${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
         const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/designer/producoes', { email: funcao === 'designer' ? LIA : EDU });
-        await p.locator('.prod-bloco').first().waitFor();
+        await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
         const sp = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
         if (await sp.count()) {
           await (tela === 'celular' ? sp.tap() : sp.click());
@@ -411,7 +411,7 @@ async function oCardUniversal(navegador, url, db, api, trelloFalso, chamadasAoTr
         const { ctx, p, erros, aoTrello } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/designer/producoes', { email: funcao === 'designer' ? LIA : EDU });
         const tocar = (l) => (celular || tela === 'tablet' ? l.tap() : l.click());
         const abrirAFesta = async () => {
-          await p.locator('.prod-bloco').first().waitFor();
+          await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
           // a praça SP recolhida (o que não cabe) abre antes
           const sp = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
           if (await sp.count()) {

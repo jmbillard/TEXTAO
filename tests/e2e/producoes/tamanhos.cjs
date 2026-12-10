@@ -41,7 +41,7 @@ async function aPilhaEAsDivisorias(navegador, url, db, api) {
   const abertas = (p) => p.locator('.prod-blocos > .prod-bloco').evaluateAll((bs) => bs.map((b) => b.dataset.praca));
   try {
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 } });
-    await p.locator('.prod-bloco').first().waitFor();
+    await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
     await quieta(p);
     // a pilha: as recolhidas numa coluna só, na ordem das praças, os Filmes e os VTs no fim; o RJ e o IN (vazios) nela
     assert.deepEqual(await abertas(p), ['G5', 'SP'], 'a 1600 px, as duas que cabem abertas');
@@ -132,7 +132,7 @@ async function aPilhaEAsDivisorias(navegador, url, db, api) {
       const lendo = medindo.catch(() => {});
       await lendo;
       await p.reload();
-      await p.locator('.prod-bloco').first().waitFor();
+      await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
       await p.waitForTimeout(600);
       const devagar = p.locator('.prod-bloco[data-praca="FILMES"]').click();
       await devagar;
@@ -162,7 +162,7 @@ async function aPilhaEAsDivisorias(navegador, url, db, api) {
     await foto(p, 'computador-claro-pracas-abertas');
     // lembrada por pessoa: depois de recarregar, a ordem e a aberta ficam
     await p.reload();
-    await p.locator('.prod-bloco').first().waitFor();
+    await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
     await quieta(p);
     // (#412: todas as que ela deixou abertas, na ordem dela)
     assert.deepEqual(await abertas(p), ['FILMES', 'G5', 'SP'], 'a ordem e as abertas lembradas');
@@ -202,13 +202,13 @@ async function aPilhaEAsDivisorias(navegador, url, db, api) {
     await foto(p, 'computador-claro-divisorias');
     // lembradas por pessoa
     await p.reload();
-    await p.locator('.prod-bloco').first().waitFor();
+    await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
     await quieta(p);
     assert.deepEqual(await dias('SP', 'entrada'), ['ontem (recolhida, 2)', prazo(-2)], 'a divisória recolhida lembrada');
     assert.deepEqual(await dias('G5', 'entregue'), ['ontem', prazo(-5)], 'a aberta pela pessoa lembrada');
     // a outra pessoa vê como começa
     const outra = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 } }, '#/designer/producoes', { email: EDU });
-    await outra.p.locator('.prod-bloco').first().waitFor();
+    await outra.p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
     await quieta(outra.p);
     assert.deepEqual(await outra.p.locator('.prod-bloco[data-praca="G5"] .prod-coluna[data-coluna="entregue"] .prod-dia[data-recolhido]').count(), 1, 'a outra pessoa vê o Entregue como começa');
     await outra.ctx.close();
@@ -231,7 +231,7 @@ async function aPilhaEAsDivisorias(navegador, url, db, api) {
           for (const tema of ['light', 'dark']) {
             const nome = `${funcao}-${aparelho}-${tema === 'dark' ? 'escuro' : 'claro'}`;
             const a = await abrir(navegador, url, { ...opcoes, colorScheme: tema, deviceScaleFactor: 2 }, '#/designer/producoes', { email });
-            await a.p.locator('.prod-bloco').first().waitFor();
+            await a.p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
             await quieta(a.p);
             if (aparelho === 'celular') await a.p.screenshot({ path: join(PASTA, `${nome}.png`), fullPage: true });
             else await foto(a.p, nome);
@@ -247,7 +247,7 @@ async function aPilhaEAsDivisorias(navegador, url, db, api) {
         for (const tema of ['light', 'dark']) {
           assert.equal((await preferir({ 'tema.estilo': e })).status, 200);
           const a = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 }, colorScheme: tema, deviceScaleFactor: 2 });
-          await a.p.locator('.prod-bloco').first().waitFor();
+          await a.p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
           await foto(a.p, `estilo-${e}-${tema === 'dark' ? 'escuro' : 'claro'}`);
           assert.deepEqual(await rolagemNosCantos(a.p), [], `${e}: nenhuma barra de rolagem sobre canto arredondado`);
           await a.ctx.close();

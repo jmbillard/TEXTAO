@@ -10,7 +10,7 @@ async function espacoEBusca(navegador, url, db, api, chamadasAoTrello) {
   db.prepare("UPDATE producoes SET etapa = 'entrada', designers = '[]' WHERE claquete LIKE 'Novela Sinfonia%'").run();
   await fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify({ 'producoes.recolhidos': [], 'producoes.ordem': [] }) });
   const { ctx, p, erros, aoTrello } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 }, colorScheme: 'light' });
-  await p.locator('.prod-bloco').first().waitFor();
+  await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
   await quieta(p);
   chamadasAoTrello.splice(0);
   const novela = cardDe(p, 'Novela Sinfonia');
@@ -26,7 +26,7 @@ async function espacoEBusca(navegador, url, db, api, chamadasAoTrello) {
 
   // com o foco no campo da busca, o espaço é do campo: nada muda
   await lupa.focus();
-  await novela.locator('.prod-atracao').hover();
+  await novela.locator('.prod-atracao, .prod-leve-atracao').first().hover();
   await p.keyboard.press(' ');
   await assentou(p);
   assert.equal(await coluna(p, 'G5', 'entrada').locator('.prod-card', { hasText: 'Novela Sinfonia' }).count(), 1, 'no campo de texto, o espaço não pega');
@@ -35,7 +35,7 @@ async function espacoEBusca(navegador, url, db, api, chamadasAoTrello) {
   await lupa.press('Escape');
 
   // o espaço sobre o card: o "Produzir", com o deslize para a Produzindo e a caixinha de desfazer
-  await novela.locator('.prod-atracao').hover();
+  await novela.locator('.prod-atracao, .prod-leve-atracao').first().hover();
   await gravarMovimento(p);
   await p.keyboard.press(' ');
   await coluna(p, 'G5', 'produzindo').locator('.prod-card', { hasText: 'Novela Sinfonia' }).waitFor();
@@ -50,7 +50,7 @@ async function espacoEBusca(navegador, url, db, api, chamadasAoTrello) {
   await capturar(p, '24-producoes-espaco-pegou');
   // de novo, no card que já é dela: nada
   await quieta(p);
-  await cardDe(p, 'Novela Sinfonia').locator('.prod-atracao').hover();
+  await cardDe(p, 'Novela Sinfonia').locator('.prod-atracao, .prod-leve-atracao').first().hover();
   await p.keyboard.press(' ');
   await assentou(p);
   assert.equal(await coluna(p, 'G5', 'produzindo').locator('.prod-card', { hasText: 'Novela Sinfonia' }).count(), 1);
@@ -137,7 +137,7 @@ async function espacoEBusca(navegador, url, db, api, chamadasAoTrello) {
 
   // no celular: a busca filtra a visualização e cabe sem rolar para o lado
   const cel = await abrir(navegador, url, { ...devices['iPhone 13'], colorScheme: 'dark' });
-  await cel.p.locator('.prod-bloco').first().waitFor();
+  await cel.p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
   const lugarNoCelular = await lugarDaLupa(cel.p);
   assert.ok(lugarNoCelular.ok, `celular: a lupa na barra do topo, à esquerda do avatar (${JSON.stringify(lugarNoCelular)})`);
   await cel.p.locator('.lupa-do-topo .busca.lupa').click();
@@ -370,7 +370,7 @@ async function filmesEVtsEFiltros(navegador, url, db, api) {
 
     // lembrado por pessoa: recarregada, a tela volta com o filtro
     await p.reload();
-    await p.locator('.prod-bloco').first().waitFor();
+    await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
     await pilula(p, 'sem designer').waitFor();
     assert.deepEqual([await ligado(p, 'sem designer'), await ligado(p, 'meus cards')], [true, false]);
     assert.equal(await cardDe(p, 'Novela Sinfonia').count(), 0, 'depois de recarregar, o filtro continua');

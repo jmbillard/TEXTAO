@@ -53,7 +53,7 @@ async function oPrazo(navegador, url, chamadasAoTrello, db) {
     assert.equal(await festa.locator('.prod-prazo, .prazo-exibe').count(), 0, 'sem prazo, nada no card');
     // sem prazo, define-se no card aberto, onde a exibição fica à parte
     const abrirOCard = async () => {
-      await festa.locator('.prod-atracao').click();
+      await festa.locator('.prod-atracao, .prod-leve-atracao').first().click();
       await p.locator('.card-aberto').waitFor();
       await calmo(p);
     };
@@ -181,7 +181,7 @@ async function oPrazoSugerido(navegador, url, chamadasAoTrello, db) {
   const inserir = db.prepare("INSERT INTO producoes (id, claquete, praca, etapa, artes, entrega_em, exibicao_em, arquivada, criada_em, atualizada_em) VALUES (?, ?, 'SP', 'entregue', '[]', ?, ?, 1, ?, ?)");
   for (const n of [1, 2, 3]) inserir.run(`historico-293-${n}`, `Antiga ${n}`, `${diaSP(-20 - n)}T15:00:00.000Z`, diaSP(-18 - n), em, em);
   const abrirAFesta = async (p, tocar) => {
-    await p.locator('.prod-bloco').first().waitFor();
+    await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
     const sp = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
     if (await sp.count()) {
       await tocar(sp);
@@ -276,7 +276,7 @@ async function oPrazoSugerido(navegador, url, chamadasAoTrello, db) {
   for (const tema of ['light', 'dark']) {
     const n = tema === 'dark' ? 'escuro' : 'claro';
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 900 }, colorScheme: tema });
-    await p.locator('.prod-bloco').first().waitFor();
+    await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
     const kanban = p.locator('.prod-visualizacao [data-visualizacao="kanban"]');
     if ((await kanban.getAttribute('aria-checked')) !== 'true') await kanban.click();
     const sp = p.locator('.prod-bloco.recolhido[data-praca="SP"]');

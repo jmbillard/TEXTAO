@@ -41,7 +41,7 @@ async function asVersoesAMaoSemRoteiro(navegador, url) {
   await show.waitFor();
   const nome = async () => (await show.locator('.prod-claquete').textContent()).replace(/\s+/g, ' ').trim();
   assert.equal(await nome(), `Show da Noite ${dm(3)} SP`, 'antes: sem código no nome');
-  await show.locator('.prod-atracao').click();
+  await show.locator('.prod-atracao, .prod-leve-atracao').first().click();
   const aberta = p.locator('.pa');
   await aberta.waitFor();
   const apelido = aberta.locator('.apelido-claquete');
@@ -60,7 +60,7 @@ async function asVersoesAMaoSemRoteiro(navegador, url) {
   await show.locator('.sufixo-versoes').waitFor();
   assert.equal(await nome(), `Show da Noite ${dm(3)} SP (PN)`, 'o card: o código no fim do nome');
   assert.match(await show.locator('.sufixo-versoes').getAttribute('data-dica'), /feitas à mão/, 'o card: a dica diz à mão');
-  await show.locator('.prod-atracao').click();
+  await show.locator('.prod-atracao, .prod-leve-atracao').first().click();
   await aberta.waitFor();
   await aberta.locator('#prod-aberta-titulo .sufixo-versoes').waitFor();
   assert.equal((await aberta.locator('#prod-aberta-titulo').textContent()).replace(/\s+/g, ' ').trim(), `Show da Noite ${dm(3)} SP (PN)`, 'a Produção aberta: o código no fim do nome');

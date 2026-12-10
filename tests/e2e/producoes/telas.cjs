@@ -218,7 +218,7 @@ async function noComputador(navegador, url, tema, chamadasAoTrello) {
   await p.locator('.barra-topo .topo-producoes').click();
   await p.locator('.prod-pagina').waitFor();
   await topoParado(p, naFila, `${largura}: da fila para as Produções, logo depois do clique`);
-  await p.locator('.prod-bloco').first().waitFor();
+  await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
   await topoParado(p, naFila, `${largura}: nas Produções`);
   await quieta(p);
   assert.equal(hash(p), '#/designer/producoes');
@@ -275,7 +275,7 @@ async function noComputador(navegador, url, tema, chamadasAoTrello) {
   assert.equal(await festa.locator('.marca-texto').count(), 1);
   assert.equal(await cardDe(p, 'Show da Noite').locator('.marca-texto').count(), 0);
   // o card: a atração (do Roteiro enviado), as artes, o prazo
-  assert.equal((await festa.locator('.prod-atracao').textContent()).trim(), 'Festa na Praça');
+  assert.equal((await festa.locator('.prod-atracao, .prod-leve-atracao').first().textContent()).trim(), 'Festa na Praça');
   assert.equal(await artesDoCard(festa), '1 arte');
   // #222: o prazo é só o definido; #217: sem ele, o card não mostra prazo nem a exibição (ficam no card aberto)
   assert.equal(await festa.locator('.prod-prazo, .prazo-exibe').count(), 0, 'sem prazo, nada de prazo nem de exibição no card');
@@ -341,7 +341,7 @@ async function noComputador(navegador, url, tema, chamadasAoTrello) {
 
 async function noTablet(navegador, url) {
   const { ctx, p, erros } = await abrir(navegador, url, { ...devices['iPad Mini'], colorScheme: 'light' });
-  await p.locator('.prod-bloco').first().waitFor();
+  await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
   await quieta(p);
   // #210: abre com o que cabe; #412: todas as praças com Produção abertas, com a área rolando para o lado
   assert.deepEqual(await recolhidos(p), ['RJ', 'IN'], 'tablet: todas as praças com Produção abertas');
@@ -373,14 +373,14 @@ async function oQueCabeEAGrade(navegador, url, api) {
   // todas recolhidas (também os filmes e os VTs, #217): abre com as que cabem (a 1440 px, duas, com os fechados ao lado)
   await preferir(['G5', 'FILMES', 'VTS', 'RJ', 'SP', 'IN']);
   let a = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 } });
-  await a.p.locator('.prod-bloco').first().waitFor();
+  await a.p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
   // (#284: o RJ e o IN, sem Produção, não abrem: ficam na pilha)
   assert.deepEqual(await recolhidos(a.p), ['RJ', 'IN'], 'todas recolhidas: a tela abre com o que cabe, nunca toda fechada');
   await a.ctx.close();
   // a 1440 px cabem duas; as não recolhidas (os Filmes e o SP) vêm primeiro
   await preferir(['G5', 'IN', 'VTS']);
   a = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 } });
-  await a.p.locator('.prod-bloco').first().waitFor();
+  await a.p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
   assert.deepEqual(await recolhidos(a.p), ['G5', 'RJ', 'IN'], '1440 px: as duas que cabem, as não recolhidas primeiro');
   assert.deepEqual(await a.p.locator('.prod-blocos > .prod-bloco').evaluateAll((bs) => bs.map((b) => b.dataset.praca)), ['FILMES', 'SP'], '1440 px: abertas as não recolhidas');
   assert.ok(await a.p.locator('.prod-blocos').evaluate((x) => x.scrollWidth <= x.clientWidth + 1), '1440 px: o que abriu cabe, sem rolar para o lado');
@@ -391,7 +391,7 @@ async function oQueCabeEAGrade(navegador, url, api) {
   for (const tema of ['light', 'dark']) {
     const nome = tema === 'dark' ? 'escuro' : 'claro';
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1920, height: 1000 }, colorScheme: tema });
-    await p.locator('.prod-bloco').first().waitFor();
+    await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
     for (const praca of ['G5', 'FILMES']) if (await p.locator(`.prod-bloco[data-praca="${praca}"] .prod-recolher`).count()) await p.locator(`.prod-bloco[data-praca="${praca}"] .prod-recolher`).click();
     await p.waitForFunction(() => document.querySelectorAll('.prod-bloco:not(.recolhido)').length === 1);
     await quieta(p);
@@ -410,7 +410,7 @@ async function oQueCabeEAGrade(navegador, url, api) {
 async function noCelular(navegador, url, tema, chamadasAoTrello) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   const { ctx, p, erros, aoTrello } = await abrir(navegador, url, { ...devices['iPhone 13'], colorScheme: tema });
-  await p.locator('.prod-bloco').first().waitFor();
+  await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
   assert.equal(await fundoEscuro(p), tema === 'dark');
   // as praças uma embaixo da outra, e as etapas de cada uma também
   const blocos = await p.locator('.prod-bloco').evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect()).map((r) => ({ top: r.top, bottom: r.bottom })));
@@ -444,7 +444,7 @@ async function entradaNoCelular(navegador, url) {
   assert.equal(await entrada.locator('.caminho-nome').isVisible(), false, 'no celular, só o ícone');
   await semRolagemDeLado(p, 'fila no celular');
   await entrada.tap();
-  await p.locator('.prod-bloco').first().waitFor();
+  await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
   assert.equal(hash(p), '#/designer/producoes');
   assert.deepEqual(erros, []);
   await ctx.close();
@@ -549,10 +549,10 @@ async function arrastarPracaNoDedo(p, praca, dx, dy, segurar = 0) {
  */
 async function arrumarAsPracas(navegador, url) {
   const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 }, colorScheme: 'light' });
-  await p.locator('.prod-bloco').first().waitFor();
+  await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
   assert.equal(await p.evaluate(async () => (await fetch('/api/eu/preferencias', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ 'producoes.ordem': [], 'producoes.recolhidos': ['FILMES', 'VTS'] }) })).status), 200);
   await p.reload();
-  await p.locator('.prod-bloco').first().waitFor();
+  await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
   await quieta(p);
   const abertas = (pg) => pg.locator('.prod-blocos > .prod-bloco').evaluateAll((bs) => bs.map((b) => b.dataset.praca));
   assert.deepEqual(await abertas(p), ['G5', 'SP']);
@@ -588,12 +588,12 @@ async function arrumarAsPracas(navegador, url) {
   assert.ok(depois.length === 3 && depois.includes('FILMES') && depois[0] !== 'FILMES', `a recolhida arrastada abre onde ficou (${depois})`);
   assert.deepEqual(await recolhidos(p), ['RJ', 'IN'], 'e saiu da pilha');
   await p.reload();
-  await p.locator('.prod-bloco').first().waitFor();
+  await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
   await quieta(p);
   // (#412: todas as que ela deixou abertas, na ordem dela, com a área rolando para o lado)
   assert.deepEqual(await abertas(p), depois, 'depois de recarregar, a ordem continua');
   const outra = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 } }, '#/designer/producoes', { email: RUI });
-  await outra.p.locator('.prod-bloco').first().waitFor();
+  await outra.p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
   assert.deepEqual(await abertas(outra.p), ['G5', 'FILMES', 'SP'], 'a outra pessoa, na ordem de fábrica (#419: os Filmes com as praças)');
   await outra.ctx.close();
   assert.deepEqual(erros, []);
@@ -601,7 +601,7 @@ async function arrumarAsPracas(navegador, url) {
 
   // no dedo (o tablet, no mesmo aparelho da pessoa): pela alça, a primeira recolhida com Produção sai da pilha e abre
   const tab = await abrir(navegador, url, { ...devices['iPad Mini'], colorScheme: 'dark' });
-  await tab.p.locator('.prod-bloco').first().waitFor();
+  await tab.p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
   await quieta(tab.p);
   // (#412: todas as praças com Produção abrem; a última aberta fica recolhida antes, para sair da pilha pela alça)
   const ultimaAberta = (await abertas(tab.p)).at(-1);
@@ -627,7 +627,7 @@ async function arrumarAsPracas(navegador, url) {
   await tab.ctx.close();
   // no celular, as praças uma embaixo da outra: pela alça, a última aberta sobe para o começo (a página rola sozinha)
   const cel = await abrir(navegador, url, { ...devices['iPhone 13'], colorScheme: 'light' });
-  await cel.p.locator('.prod-bloco').first().waitFor();
+  await cel.p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
   await quieta(cel.p);
   const noCel = await abertas(cel.p);
   const ultima = noCel.at(-1);
@@ -647,7 +647,7 @@ async function arrumarAsPracas(navegador, url) {
   await cel.ctx.close();
   // a ordem de fábrica de volta, pela rota
   const volta = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 } });
-  await volta.p.locator('.prod-bloco').first().waitFor();
+  await volta.p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
   assert.equal(await volta.p.evaluate(async () => (await fetch('/api/eu/preferencias', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ 'producoes.ordem': [], 'producoes.recolhidos': [] }) })).status), 200);
   await volta.ctx.close();
   console.log('ok: arrumar as praças arrastando: pela faixa do nome (mouse) e pela alça (dedo), as vizinhas deslizando, o Esc cancela, a recolhida arrastada abre (#284), a ordem guardada por pessoa');
@@ -660,7 +660,7 @@ async function divisoriasPorDia(navegador, url, db) {
   db.prepare("UPDATE producoes SET etapa = 'entregue', entrega_em = ? WHERE claquete LIKE 'Cozinha de Vó%'").run(ha(1));
   for (const [tema, opcoes] of [['claro', { viewport: { width: COMPUTADOR, height: 1000 }, colorScheme: 'light' }], ['escuro', { ...devices['iPhone 13'], colorScheme: 'dark' }]]) {
     const { ctx, p, erros } = await abrir(navegador, url, opcoes);
-    await p.locator('.prod-bloco').first().waitFor();
+    await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
     const dias = coluna(p, 'SP', 'entregue').locator('.prod-dia');
     assert.deepEqual(await textos(dias.locator('.prod-dia-nome')), ['hoje', 'ontem', prazo(-2)], `${tema}: as divisórias por dia`);
     // (#284: a divisória é um item da lista, e os cards do dia vêm depois dela)
