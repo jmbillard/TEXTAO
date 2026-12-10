@@ -48,6 +48,7 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 ## Card
 
 - [ ] No topo, uma pílula alongada só com a cor do status.
+- [ ] A etiqueta da praça aparece no card sempre que a coluna não é só daquela praça (por designer, por atração, etapas com praças juntas, Trello); na coluna de uma praça só, ou nas etapas de uma praça só, ela não aparece.
 - [ ] A claquete leva o grifo da prioridade.
 - [ ] O card prioritário tem o fundo diferente.
 - [ ] As artes aparecem numa barra de progresso com a conta "2/3".
