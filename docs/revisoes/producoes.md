@@ -105,7 +105,8 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 - [ ] A seção SUBGRUPO usa botões no estilo laranja.
 - [ ] Um toque no subgrupo escolhido desliga a separação: a coluna fica sem subgrupos, numa lista só.
 - [ ] Os filtros das praças acompanham as colunas escolhidas: ficam ligadas as praças que estão no layout; com todas no layout, todas ligadas.
-- [ ] As contagens ficam embaixo dos ícones, menos nos filtros.
+- [ ] Os seletores não mostram contagem; só os filtros mostram o número de cards.
+- [ ] No celular deitado, a Dock fica sempre recolhida.
 - [ ] Os filtros ligados (as praças e os demais) aparecem como pílulas pretas, na Dock aberta e na recolhida; na recolhida, sem a contagem dos cards.
 - [ ] Quando os filtros não deixam nada à vista, um aviso diz isso no lugar do quadro.
 - [ ] Aberta, mostra os nomes, os ícones dos filtros e os separadores.
@@ -132,10 +133,11 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 
 - [ ] Fica no topo do quadro, com as funções da Dock.
 - [ ] Fica presa no topo quando o quadro rola.
-- [ ] As contagens ficam embaixo dos ícones, menos nos filtros, que não mostram números.
+- [ ] Não há números: nem nos seletores nem nos filtros.
 - [ ] Um toque troca a escolha na hora, sem balão.
 - [ ] Os filtros ligam e desligam com um toque.
 
 ## Nesta fase
 
 - [ ] Nenhum controle novo: só o que já existe.
+- [ ] O filtro de Campanha sai das Produções (decisão de 10/12/2026).
