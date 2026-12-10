@@ -70,6 +70,7 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 - [ ] A troca feita pelo arrastar mostra o desfazer.
 - [ ] O realce da coluna aparece inteiro, sem corte no contorno.
 - [ ] Durante o arrasto, o lugar de onde o card saiu fica indicado por uma marca discreta, menor que o card, até ele ser largado; aí a vaga fecha.
+- [ ] Com o card arrastado sobre uma coluna, abre-se nela uma vaga do tamanho do card, no lugar onde ele vai cair, e os vizinhos deslizam para dar espaço; a vaga acompanha o card enquanto ele se move. Ao largar, o card ocupa essa vaga.
 - [ ] Com o card arrastado em cima de uma coluna recolhida, ela abre.
 - [ ] Largar na Entregue um card vindo direto da Entrada risca as artes pendentes e, se o card não tinha designer, põe a bolinha de quem arrastou. Se as artes já estavam todas feitas, só muda de coluna.
 
