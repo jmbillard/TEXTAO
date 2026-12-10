@@ -10,6 +10,7 @@ import { comANova, type Escolha, type EscolhaNoCard, type Nova } from './TrelloE
 import type { EscolhaNosFilmes } from './FilmesDaConfiguracao';
 import { mudancasNosTurnos } from './PautaEEscalaDaConfiguracao';
 import { podeMudarASecao, veASecao, veSecoesDaPauta } from '../modelo/paginasDaConfiguracao';
+import { codigosArrumados, oQueMudaNosCodigos, type CodigoDeVersao } from '../modelo/codigosDeVersao';
 
 /* O estado da Configuração (#218): o que o servidor mandou e os rascunhos de cada seção, que as páginas mostram e a
    barra "N mudanças" confere e salva juntos (as páginas mudaram, o fluxo de conferir antes de salvar não). Quem não é
@@ -50,17 +51,20 @@ export function useEstadoDaConfiguracao({ avisar, admin, permissoes, celular }: 
   const [rascunhoDePlantao, setRascunhoDePlantao] = useState<TurnoDaEscala[] | null>(null);
   // os horários do cartão da pauta no Teams (#135): o rascunho, como o dos turnos
   const [rascunhoTeams, setRascunhoTeams] = useState<HorarioDoCartao[] | null>(null);
+  // o universo dos códigos de versão (#442): o rascunho, como o dos turnos; só o admin muda
+  const [rascunhoVersoes, setRascunhoVersoes] = useState<CodigoDeVersao[] | null>(null);
 
   const fecharEscolha = useCallback(() => setEscolha(null), []);
   const fecharEscolhaCard = useCallback(() => setEscolhaCard(null), []);
   const fecharEscolhaFilmes = useCallback(() => setEscolhaFilmes(null), []);
   /** As seções como o servidor mandou: os rascunhos voltam à proposta. Só a Pauta e escala, para quem tem só a pauta. */
   const receber = useCallback((s: SecoesDaConfiguracao | SecoesDaPauta) => {
-    setDaPauta({ turnos: s.turnos, turnosDaArte: s.turnosDaArte, turnosDePlantao: s.turnosDePlantao, teams: s.teams });
+    setDaPauta({ turnos: s.turnos, turnosDaArte: s.turnosDaArte, turnosDePlantao: s.turnosDePlantao, teams: s.teams, versoes: s.versoes });
     setRascunhoTurnos(s.turnos.salvo);
     setRascunhoDaArte(s.turnosDaArte.salvo);
     setRascunhoDePlantao(s.turnosDePlantao.salvo);
     setRascunhoTeams(s.teams.horarios);
+    setRascunhoVersoes(s.versoes.salvo);
     if (!('pracas' in s)) return;
     setSecoes(s);
     setRascunho(s.pracas.proposta);
@@ -118,10 +122,16 @@ export function useEstadoDaConfiguracao({ avisar, admin, permissoes, celular }: 
     if (JSON.stringify(arrumados) === JSON.stringify(daPauta.teams.horarios)) return 0;
     return Math.max(1, oQueMudaNosHorarios(arrumados, daPauta.teams.horarios).length);
   }, [rascunhoTeams, daPauta]);
-  // no celular, só consulta; cada seção, pela sua permissão (#373)
-  const podeMudarSecao = { turnos: !celular && minhasSecoes.turnos, turnosDaArte: !celular && minhasSecoes.turnosDaArte, turnosDePlantao: !celular && minhasSecoes.turnosDePlantao, teams: !celular && minhasSecoes.teams };
-  const podeMudarTurnos = podeMudarSecao.turnos || podeMudarSecao.turnosDaArte || podeMudarSecao.turnosDePlantao || podeMudarSecao.teams;
-  const semTrello = mudouTurnos + mudouDaArte + mudouDePlantao + mudouTeams;
+  const mudouVersoes = useMemo(() => {
+    if (!rascunhoVersoes || !daPauta) return 0;
+    const arrumados = codigosArrumados(rascunhoVersoes);
+    if (JSON.stringify(arrumados) === JSON.stringify(daPauta.versoes.salvo)) return 0;
+    return Math.max(1, oQueMudaNosCodigos(arrumados, daPauta.versoes.salvo).length);
+  }, [rascunhoVersoes, daPauta]);
+  // no celular, só consulta; cada seção, pela sua permissão (#373); os códigos de versão, só o admin (#442)
+  const podeMudarSecao = { turnos: !celular && minhasSecoes.turnos, turnosDaArte: !celular && minhasSecoes.turnosDaArte, turnosDePlantao: !celular && minhasSecoes.turnosDePlantao, teams: !celular && minhasSecoes.teams, versoes: !celular && admin };
+  const podeMudarTurnos = podeMudarSecao.turnos || podeMudarSecao.turnosDaArte || podeMudarSecao.turnosDePlantao || podeMudarSecao.teams || podeMudarSecao.versoes;
+  const semTrello = mudouTurnos + mudouDaArte + mudouDePlantao + mudouTeams + mudouVersoes;
   const nMudancas = mudouPracas + mudouCard + mudouFilmes + semTrello;
   // no celular, só consulta: nada muda; com o Trello fora do ar (#79), Praças, Card e Filmes ficam travados
   const podeMudar = !celular && !!quadro && !secao?.foraDoAr;
@@ -189,6 +199,7 @@ export function useEstadoDaConfiguracao({ avisar, admin, permissoes, celular }: 
     ...(mudouDaArte && rascunhoDaArte ? { turnosDaArte: rascunhoDaArte } : {}),
     ...(mudouDePlantao && rascunhoDePlantao ? { turnosDePlantao: rascunhoDePlantao } : {}),
     ...(mudouTeams && rascunhoTeams ? { teams: rascunhoTeams } : {}),
+    ...(mudouVersoes && rascunhoVersoes ? { versoes: rascunhoVersoes } : {}),
   });
 
   const conferir = async () => {
@@ -229,6 +240,7 @@ export function useEstadoDaConfiguracao({ avisar, admin, permissoes, celular }: 
     setRascunhoDaArte(daPauta?.turnosDaArte.salvo ?? null);
     setRascunhoDePlantao(daPauta?.turnosDePlantao.salvo ?? null);
     setRascunhoTeams(daPauta?.teams.horarios ?? null);
+    setRascunhoVersoes(daPauta?.versoes.salvo ?? null);
     setEditando(null);
     setNova(null);
   };
@@ -293,6 +305,8 @@ export function useEstadoDaConfiguracao({ avisar, admin, permissoes, celular }: 
     setRascunhoDePlantao,
     rascunhoTeams,
     setRascunhoTeams,
+    rascunhoVersoes,
+    setRascunhoVersoes,
     podeMudar,
     podeMudarTurnos,
     podeMudarSecao,

@@ -3,19 +3,18 @@
 
    Na pauta da edição (#114), só o código de versão no fim da claquete muda: vai para o padrão, uma letra por versão,
    maiúscula, entre parênteses, no fim e na ordem de exibição (M D P N A H, #280: "(HA)" vai para "(AH)"). DIA vira
-   (D), MES e MÊS viram (M), MNT continua (MNT). O código é achado pela mesma leitura da pauta (lerVersoes): o que ela não reconhece não é corrigido, só apontado.
+   (D), MES e MÊS viram (M), MANUT vira (MNT) (#442), MNT e PRO continuam. O código é achado pela mesma leitura da pauta (lerVersoes): o que ela não reconhece não é corrigido, só apontado.
 
    Nas atrações (#116), as fichas que parecem ser a mesma atração vêm juntas num grupo, com o motivo; o administrador
    decide se são a mesma (juntar, #117) ou não ("não são a mesma", guardado no servidor). */
 import { lerVersoes } from './pauta.ts';
+import { OUTRAS_GRAFIAS } from './codigosDeVersao.ts';
 import { nomeComparavel, umaLetraDeDiferenca } from './ligarPeloNome.ts';
 
 /** A correção de uma claquete: a claquete no padrão, ou o código que a pauta não reconhece (só apontado). */
 export type PropostaDaClaquete = { tipo: 'corrigir'; de: string; para: string } | { tipo: 'nao-reconhecido'; de: string; codigo: string };
 
 const semAcento = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toUpperCase();
-/** Os códigos inteiros que viram uma letra só. */
-const UMA_LETRA: Record<string, string> = { DIA: 'D', MES: 'M' };
 
 /**
  * A claquete com o código de versão no padrão. null é "sem correção": sem código, já no padrão ou com um código que a
@@ -29,7 +28,7 @@ export function propostaDaClaquete(claquete: string): PropostaDaClaquete | null 
   if (!versoes.length) return null;
   if (versoes.some((v) => !v.conhecida)) return { tipo: 'nao-reconhecido', de, codigo: versoes.map((v) => v.codigo).join('') };
   const lido = semAcento(versoes.map((v) => v.codigo).join(''));
-  const codigo = UMA_LETRA[lido] ?? lido;
+  const codigo = OUTRAS_GRAFIAS[lido] ?? lido;
   const espaco = /^\s*/.exec(de.slice(semVersao.length))![0];
   const para = `${semVersao}${espaco}(${codigo})`;
   return para === de ? null : { tipo: 'corrigir', de, para };

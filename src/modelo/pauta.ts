@@ -14,6 +14,7 @@ import { nomeComparavel } from './ligarPeloNome.ts';
 import { contaAsProntas } from './alteracoes.ts';
 import type { Etapa } from './producao.ts';
 import { chaveDaClaquete, chaveDaClaqueteNoPadrao, lerDataDaClaquete } from './vocabularios.ts';
+import { codigosRegistrados, ehCodigoDeVersao, lerCodigoDeVersao, letraDoPadrao, ORDEM_DAS_VERSOES, significadoDe, type CodigoDeVersao } from './codigosDeVersao.ts';
 
 export type TipoDaLinha = 'claquete' | 'tarefa' | 'aviso' | 'info';
 
@@ -329,26 +330,16 @@ export function diaQueVaiAoAr(claquete: string, diaDaLinha: string): string | nu
   return dataDaVersao(claquete, diaDaLinha)?.toISOString().slice(0, 10) ?? null;
 }
 
-/** Uma combinação de letras, cada uma uma versão, sem repetir. */
-const LETRAS = /^(?!.*(.).*\1)[AHNPDM]{1,6}$/;
-const INTEIROS = new Set(['DIA', 'MES', 'MNT']);
-
 /** A ordem de exibição das versões (#280): M D P N A H, do mais longe ao mais perto. A única ordem do PROMeiro: a leitura,
     o padrão (o sufixo, a correção de grafia, o código à mão), a comparação e a dica saem nela, qualquer que seja a
-    ordem escrita. */
-export const ORDEM_DAS_VERSOES = ['M', 'D', 'P', 'N', 'A', 'H'] as const;
-/** A letra do padrão de um código (DIA é D, MES e MÊS são M); o resto como está, sem acento e em maiúsculas. */
-export const letraDoPadrao = (codigo: string): string => {
-  const c = semAcento(codigo);
-  return c === 'DIA' ? 'D' : c === 'MES' ? 'M' : c;
-};
+    ordem escrita. A letra do padrão: DIA é D, MES e MÊS são M, MANUT é MNT (#442). */
+export { ORDEM_DAS_VERSOES, letraDoPadrao };
 /** As versões na ordem de exibição (estável); o MNT e o código desconhecido ficam como estão. */
 export function versoesNaOrdem<V extends { codigo: string }>(versoes: readonly V[]): V[] {
   const posicao = (v: V) => (ORDEM_DAS_VERSOES as readonly string[]).indexOf(letraDoPadrao(v.codigo));
   if (versoes.some((v) => posicao(v) < 0)) return [...versoes];
   return [...versoes].sort((a, b) => posicao(a) - posicao(b));
 }
-const conhecido = (bruto: string) => LETRAS.test(semAcento(bruto)) || INTEIROS.has(semAcento(bruto));
 
 /**
  * A data da versão: a escrita na claquete (dia e mês), no ano que a deixa mais perto do dia da linha (a claquete de
@@ -370,28 +361,18 @@ export function dataDaVersao(claquete: string, diaDaLinha: string): Date | null 
   );
 }
 
-/** A etiqueta de uma letra ou de um código inteiro (já sem acento e em maiúsculas). */
-function rotuloDaVersao(codigo: string, data: Date | null): string {
+/** A etiqueta de um código no padrão: o significado do universo (#442); nas letras N, P, D e M com o de fábrica, a
+    etiqueta sai da data ("nesta sex", "dia 28", "em janeiro"). */
+function rotuloDaVersao(codigo: string, data: Date | null, universo: readonly CodigoDeVersao[]): string {
+  const { significado, doDia } = significadoDe(codigo, universo);
+  if (!doDia) return significado || codigo;
   const semana = data ? SEMANA_CURTA[data.getUTCDay()] : '…';
   // sábado e domingo: "neste", "próximo"
   const masculino = data ? data.getUTCDay() % 6 === 0 : false;
-  switch (codigo) {
-    case 'A':
-      return 'amanhã';
-    case 'H':
-      return 'hoje';
-    case 'N':
-      return `${masculino ? 'neste' : 'nesta'} ${semana}`;
-    case 'P':
-      return `${masculino ? 'próximo' : 'próxima'} ${semana}`;
-    case 'M':
-    case 'MES':
-      return `em ${data ? MESES[data.getUTCMonth()] : '…'}`;
-    case 'MNT':
-      return 'manutenção da grade';
-    default: // D e DIA
-      return `dia ${data ? data.getUTCDate() : '…'}`;
-  }
+  if (codigo === 'N') return `${masculino ? 'neste' : 'nesta'} ${semana}`;
+  if (codigo === 'P') return `${masculino ? 'próximo' : 'próxima'} ${semana}`;
+  if (codigo === 'M') return `em ${data ? MESES[data.getUTCMonth()] : '…'}`;
+  return `dia ${data ? data.getUTCDate() : '…'}`;
 }
 
 /**
@@ -408,7 +389,7 @@ function rotuloDaVersao(codigo: string, data: Date | null): string {
 /** Um ano plausível (19xx ou 20xx): entre parênteses no fim, é o ano da atração, não o código das versões. */
 const ANO = /^(?:19|20)\d{2}$/;
 
-export function lerVersoes(claquete: string, diaDaLinha: string): { versoes: Versao[]; semVersao: string } {
+export function lerVersoes(claquete: string, diaDaLinha: string, universo: readonly CodigoDeVersao[] = codigosRegistrados()): { versoes: Versao[]; semVersao: string } {
   const texto = claquete.trim();
   const data = lerDataDaClaquete(texto);
   const depoisDaData = (i: number) => !data || i >= data.fim;
@@ -417,24 +398,26 @@ export function lerVersoes(claquete: string, diaDaLinha: string): { versoes: Ver
   let achado: RegExpExecArray | null = null;
   if (entreParenteses) {
     if (entreParenteses[1] && !ANO.test(entreParenteses[1]) && depoisDaData(entreParenteses.index)) achado = entreParenteses;
-  } else if (solto && data && depoisDaData(solto.index) && conhecido(solto[1])) achado = solto;
+  } else if (solto && data && depoisDaData(solto.index) && ehCodigoDeVersao(solto[1], universo)) achado = solto;
   if (!achado) return { versoes: [], semVersao: texto };
   const bruto = achado[1];
   const semVersao = texto.slice(0, achado.index).trimEnd();
-  const codigo = semAcento(bruto);
-  if (!conhecido(bruto)) return { versoes: [{ codigo: bruto, rotulo: bruto, conhecida: false }], semVersao };
+  const lido = lerCodigoDeVersao(bruto, universo);
+  if (!lido) return { versoes: [{ codigo: bruto, rotulo: bruto, conhecida: false }], semVersao };
   const quando = dataDaVersao(texto, diaDaLinha);
-  if (INTEIROS.has(codigo)) return { versoes: [{ codigo: bruto, rotulo: rotuloDaVersao(codigo, quando), conhecida: true }], semVersao };
-  return { versoes: versoesNaOrdem([...bruto].map((letra) => ({ codigo: letra, rotulo: rotuloDaVersao(semAcento(letra), quando), conhecida: true }))), semVersao };
+  // o código inteiro (MNT, PRO, DIA) fica na grafia da claquete; as letras, cada uma como está escrita
+  if (lido.codigos.length === 1 && semAcento(bruto).length > 1) return { versoes: [{ codigo: bruto, rotulo: rotuloDaVersao(lido.codigos[0], quando, universo), conhecida: true }], semVersao };
+  return { versoes: versoesNaOrdem([...bruto].map((letra) => ({ codigo: letra, rotulo: rotuloDaVersao(semAcento(letra), quando, universo), conhecida: true }))), semVersao };
 }
 
 /**
- * A leitura das versões que valem como versão (#439): só o código que o PROMeiro conhece (M D P N A H, DIA, MÊS, MNT).
- * O que está entre parênteses e ele não conhece ("Fant(Making Maes)") é do título: fica no nome, e não há versão. A
- * leitura crua (`lerVersoes`) continua para a chave dos cruzamentos e para a correção de grafia.
+ * A leitura das versões que valem como versão (#439): só o código que está no universo dos códigos de versão (#442,
+ * a Configuração; de fábrica, M D P N A H, MNT e PRO, com as grafias DIA, MÊS e MANUT). O que está entre parênteses e
+ * não está nele ("Fant(Making Maes)", "(INST)") é nome: fica no nome, e não há versão. A leitura crua (`lerVersoes`)
+ * continua para a chave dos cruzamentos e para a correção de grafia.
  */
-export function lerVersoesConhecidas(claquete: string, diaDaLinha: string): { versoes: Versao[]; semVersao: string } {
-  const lida = lerVersoes(claquete, diaDaLinha);
+export function lerVersoesConhecidas(claquete: string, diaDaLinha: string, universo: readonly CodigoDeVersao[] = codigosRegistrados()): { versoes: Versao[]; semVersao: string } {
+  const lida = lerVersoes(claquete, diaDaLinha, universo);
   return soConhecidas(lida.versoes).length ? lida : { versoes: [], semVersao: claquete.trim() };
 }
 

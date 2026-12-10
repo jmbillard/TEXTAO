@@ -108,6 +108,7 @@ import { diasEscritos, ehDaArte, excecaoDoPedido, nomeDaExcecao, padraoDoPedido,
 import { diasQueSupervisiona, rodizioDoPedido, trocaDoPedido } from '../src/modelo/supervisaoDoPlantao.ts';
 import { ilhasOcupadas } from '../src/modelo/ilhas.ts';
 import { conferirTurnos, turnosArrumados, turnosDaConfiguracao, turnosDoDia } from '../src/modelo/turnos.ts';
+import { codigosArrumados, codigosDaConfiguracao, conferirCodigos, registrarCodigosDeVersao, VARIAVEL_DOS_CODIGOS } from '../src/modelo/codigosDeVersao.ts';
 import { CABECALHO_DA_CHAVE, criarPadeiros } from './padeiros.mjs';
 import { DIAS_ANTES, DIAS_ANTES_DA_AGENDA, DIAS_DEPOIS, agendaDeFilmes, bancoDeFilmes, exibicoesDoFilme, diaEmBrasilia, filmesRecentes, horaDeBrasilia, somarDias } from './filmes-recentes.mjs';
 import { DIAS_DO_TRELLO, criarIndiceDoBuscar, dasAtracoes, doTrello, montarIndice } from './indice-do-buscar.mjs';
@@ -894,6 +895,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const env = envDosModulos(valores, tabelas);
     // as praças da configuração (a coleção salva ou as de fábrica): o servidor passa estas a cada reconhecimento
     const g = { env, pracas: pracasDaConfiguracao(env), emCurso: 0, drenou: null };
+    // o universo dos códigos de versão (#442): a leitura das versões no servidor usa o da configuração de agora
+    registrarCodigosDeVersao(codigosDaConfiguracao(env));
     g.trello = fazer(fabricas.trello, env, { abrirPg: abrir, anexos, local: producoesLocais });
     g.acervo = fazer(fabricas.acervo, env, { abrirPg: abrir, trello: g.trello, buscar: buscarNoTeable });
     // #423: sem o Teable, o reconhecimento lê o cadastro do PROMeiro
@@ -5264,6 +5267,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       turnosDePlantao: { salvo: turnosDaConfiguracao(configuracao.valores(), 'plantao'), deFabrica: !salvos.has('TURNOS_DE_PLANTAO_DA_ARTE') },
       // o cartão da pauta no Teams (#135): os horários, o segredo que falta no Portainer e o último envio
       teams: { horarios: horariosDaConfiguracao(configuracao.valores()), deFabrica: !salvos.has('TEAMS_HORARIOS'), ...cartaoDoTeams.secao() },
+      // o universo dos códigos de versão (#442): todos da página leem; só o admin muda
+      versoes: { salvo: codigosDaConfiguracao(configuracao.valores()), deFabrica: !salvos.has(VARIAVEL_DOS_CODIGOS) },
     };
   }
 
@@ -5417,7 +5422,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     mudarConfiguracao(mudancas, { por: eu.email, voltouDe: entrada.id, quadro: lido?.quadro ?? null });
     console.log(`[configuração] ${eu.email} voltou à linha ${entrada.id} do histórico (${entrada.linhas.map((l) => l.oque).join(', ')})`);
     // as praças de agora vão junto: o navegador reconhece a praça da claquete com elas
-    return json(res, 200, { entradas: await historicoDaTela(eu), pracas: pracasParaONavegador(pracas) });
+    return json(res, 200, { entradas: await historicoDaTela(eu), pracas: pracasParaONavegador(pracas), codigosDeVersao: codigosDaConfiguracao(env) });
   }
 
   /**
@@ -5574,7 +5579,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (acao === '/trocar') return await trocarAConexao(res, eu, corpo);
       if (acao === '/voltar') return await voltarNoHistorico(res, eu, corpo);
       if (acao === '/virada') return mudarAVirada(res, eu, corpo);
-      if (corpo?.pracas === undefined && corpo?.card === undefined && corpo?.filmes === undefined && corpo?.turnos === undefined && corpo?.turnosDaArte === undefined && corpo?.turnosDePlantao === undefined && corpo?.teams === undefined) return json(res, 400, { erro: 'Nada veio para conferir.' });
+      if (corpo?.pracas === undefined && corpo?.card === undefined && corpo?.filmes === undefined && corpo?.turnos === undefined && corpo?.turnosDaArte === undefined && corpo?.turnosDePlantao === undefined && corpo?.teams === undefined && corpo?.versoes === undefined) return json(res, 400, { erro: 'Nada veio para conferir.' });
       // os turnos (#124): sem o Trello; vindo só eles, o quadro nem é lido
       if (corpo.turnos !== undefined && !Array.isArray(corpo.turnos)) return json(res, 400, { erro: 'Os turnos vieram incompletos.' });
       const turnosNovos = corpo.turnos === undefined ? null : turnosArrumados(corpo.turnos.slice(0, 20));
@@ -5593,14 +5598,19 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (corpo.teams !== undefined && !Array.isArray(corpo.teams)) return json(res, 400, { erro: 'Os horários do cartão vieram incompletos.' });
       const horariosNovos = corpo.teams === undefined ? null : horariosArrumados(corpo.teams.slice(0, 40));
       const dosHorarios = horariosNovos && conferirHorarios(horariosNovos, horariosDaConfiguracao(configuracao.valores()));
+      // o universo dos códigos de versão (#442): também sem o Trello
+      if (corpo.versoes !== undefined && !Array.isArray(corpo.versoes)) return json(res, 400, { erro: 'Os códigos de versão vieram incompletos.' });
+      const codigosNovos = corpo.versoes === undefined ? null : codigosArrumados(corpo.versoes.slice(0, 40));
+      const dosCodigos = codigosNovos && conferirCodigos(codigosNovos, codigosDaConfiguracao(configuracao.valores()));
+      const comOsCodigos = codigosNovos ? { [VARIAVEL_DOS_CODIGOS]: JSON.stringify(codigosNovos) } : {};
       const semTrello = corpo.pracas === undefined && corpo.card === undefined && corpo.filmes === undefined;
       if (semTrello) {
-        const partes = [dosTurnos, dosDaArte, dosDePlantao, dosHorarios].filter(Boolean);
+        const partes = [dosTurnos, dosDaArte, dosDePlantao, dosHorarios, dosCodigos].filter(Boolean);
         const conferencia = partes.length === 1 ? partes[0] : { ok: partes.every((c) => c.ok), itens: partes.flatMap((c) => c.itens), muda: partes.flatMap((c) => c.muda) };
         if (acao === '/conferir') return json(res, 200, conferencia);
         if (!conferencia.ok) return json(res, 422, { erro: 'A conferência não passou: nada foi salvo.', conferencia });
-        mudarConfiguracao({ ...comOsTurnos, ...(horariosNovos ? { TEAMS_HORARIOS: JSON.stringify(horariosNovos) } : {}) }, { por: eu.email });
-        console.log(`[configuração] ${eu.email} salvou ${[...nomesDosTurnos, horariosNovos && 'os horários do cartão do Teams'].filter(Boolean).join(' e ')}: ${conferencia.muda.map((m) => m.oque).join(', ') || 'sem mudança'}`);
+        mudarConfiguracao({ ...comOsTurnos, ...(horariosNovos ? { TEAMS_HORARIOS: JSON.stringify(horariosNovos) } : {}), ...comOsCodigos }, { por: eu.email });
+        console.log(`[configuração] ${eu.email} salvou ${[...nomesDosTurnos, horariosNovos && 'os horários do cartão do Teams', codigosNovos && 'os códigos de versão'].filter(Boolean).join(' e ')}: ${conferencia.muda.map((m) => m.oque).join(', ') || 'sem mudança'}`);
         return json(res, 200, soAPauta ? { ...secoesDaPauta(), parcial: true } : await lerAsSecoes());
       }
       const pracas = corpo.pracas === undefined ? null : secaoDoPedido(corpo);
@@ -5617,7 +5627,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // a praça dos filmes é uma das praças que vão valer: as do pedido, quando as praças mudam junto
       const sessoes = filmesNovos && (await sessoesDoCadastro(cadastros)).sessoes;
       const dosFilmes = filmesNovos && conferirSecaoDosFilmes(env, lido.quadro, filmesNovos, { pracas: pracas ? pracas.pracas : geracao.pracas, sessoes });
-      const partes = [daPraca, doCard?.conferencia, dosFilmes, dosTurnos, dosDaArte, dosDePlantao, dosHorarios].filter(Boolean);
+      const partes = [daPraca, doCard?.conferencia, dosFilmes, dosTurnos, dosDaArte, dosDePlantao, dosHorarios, dosCodigos].filter(Boolean);
       const conferencia = {
         ok: partes.every((c) => c.ok),
         itens: partes.flatMap((c) => c.itens),
@@ -5648,12 +5658,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
           ...(filmesNovos ? mudancasDosFilmes(filmesNovos) : {}),
           ...comOsTurnos,
           ...(horariosNovos ? { TEAMS_HORARIOS: JSON.stringify(horariosNovos) } : {}),
+          ...comOsCodigos,
           LIGADO_A_MAO: JSON.stringify(aMao),
         },
         { por: eu.email, quadro: lido.quadro },
       );
       const criadas = completa?.criadas.length ? ` (opção criada no Trello: ${completa.criadas.join(', ')})` : '';
-      console.log(`[configuração] ${eu.email} salvou ${[pracas && 'as praças', card && 'o card', filmesNovos && 'os filmes', ...nomesDosTurnos, horariosNovos && 'os horários do cartão do Teams'].filter(Boolean).join(' e ')}: ${conferencia.muda.map((m) => m.oque).join(', ') || 'sem mudança'}${criadas}`);
+      console.log(`[configuração] ${eu.email} salvou ${[pracas && 'as praças', card && 'o card', filmesNovos && 'os filmes', ...nomesDosTurnos, horariosNovos && 'os horários do cartão do Teams', codigosNovos && 'os códigos de versão'].filter(Boolean).join(' e ')}: ${conferencia.muda.map((m) => m.oque).join(', ') || 'sem mudança'}${criadas}`);
       return json(res, 200, await lerAsSecoes());
     } catch (e) {
       console.warn(`[configuração] ${e instanceof Error ? e.message : e}`);
@@ -6163,7 +6174,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         // os papéis do "ver como" (#276), só para o Administrador: cada um com tudo o que pode, para o seletor
         const verComo = eu.papel?.id === ADMIN ? { papeisParaVer: papeisParaVer(papeis.papeis()) } : {};
         // minhasPracas: as praças da pessoa (#203, null é todas); `pracas` são as da Configuração
-        return json(res, 200, { ...eu, minhasPracas: eu.pracas ?? null, trello: trello.ligado, conectores: conectoresDe(env), filmes: filmes.ligado, tour, toursDasTelas, pracas: pode(eu, 'ver') ? pracasParaONavegador(pracas) : [], admin, coordenacao: pode(eu, 'pauta'), ...(admin ? { novidades } : {}), ...verComo, ...dela, ...(acessoDaDemo ? { demo: await acessoDaDemo.estado(req) } : {}) });
+        return json(res, 200, { ...eu, minhasPracas: eu.pracas ?? null, trello: trello.ligado, conectores: conectoresDe(env), filmes: filmes.ligado, tour, toursDasTelas, pracas: pode(eu, 'ver') ? pracasParaONavegador(pracas) : [], codigosDeVersao: codigosDaConfiguracao(env), admin, coordenacao: pode(eu, 'pauta'), ...(admin ? { novidades } : {}), ...verComo, ...dela, ...(acessoDaDemo ? { demo: await acessoDaDemo.estado(req) } : {}) });
       }
       // sem login: o navegador pode se apresentar com o perfil local, se o modo de teste permitir; senão, a tela de
       // entrar da rede local (#213). Quem trouxe um JWT do Access que não conferiu fica com o aviso de sempre
