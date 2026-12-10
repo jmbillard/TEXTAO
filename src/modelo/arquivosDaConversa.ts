@@ -21,6 +21,10 @@ export interface ArquivoDaConversa {
   caminho: string;
   /** a mensagem de voz (#529): a duração, em milissegundos, que o navegador mediu ao gravar */
   duracao?: number;
+  /** a transcrição da mensagem de voz (#531), quando o n8n devolveu */
+  transcricao?: string;
+  /** a transcrição saiu para o n8n e ainda não voltou: a mensagem diz que está a caminho */
+  transcrevendo?: boolean;
 }
 
 /** Como a conversa mostra: a imagem com a miniatura; o áudio com o player; o resto, o cartão com o nome. */
@@ -125,19 +129,36 @@ export function recusaDoArquivoDaConversa({ nome, tamanho, inicio }: { nome: str
   return null;
 }
 
+/** Quantos caracteres do começo da transcrição o aviso da menção mostra. */
+const COMECO_DA_TRANSCRICAO = 90;
+
+/** O começo da transcrição para o aviso: o texto numa linha, cortado numa palavra inteira, com "…" quando sobra. */
+export function comecoDaTranscricao(texto: string, max = COMECO_DA_TRANSCRICAO): string {
+  const t = texto.replace(/\s+/g, ' ').trim();
+  if (t.length <= max) return t;
+  const ateOLimite = t.slice(0, max + 1);
+  const espaco = ateOLimite.lastIndexOf(' ');
+  const corte = espaco > 0 ? ateOLimite.slice(0, espaco) : t.slice(0, max);
+  return `${corte.replace(/[\s,;:.!?-]+$/, '')}…`;
+}
+
 const UMA = ['', 'uma', 'duas', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove', 'dez'];
 const UM = ['', 'um', 'dois', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove', 'dez'];
 
 /**
- * O que veio junto do comentário, para o aviso da menção: "uma imagem", "mensagem de voz, 0:42", o nome do arquivo
+ * O que veio junto do comentário, para o aviso da menção: "uma imagem", "mensagem de voz, 0:42" (a voz sozinha, com a
+ * transcrição, ganha o começo dela: `mensagem de voz, 0:42: “Oi Edu, ouve aí.”`, #531), o nome do arquivo
  * quando ele vem sozinho ("roteiro.pdf"), ou as contas ("duas imagens", "uma imagem, uma mensagem de voz e dois
  * arquivos"); '' sem arquivo.
  */
-export function arquivosEscritos(arquivos: readonly { mime: string; nome: string; duracao?: number }[]): string {
+export function arquivosEscritos(arquivos: readonly { mime: string; nome: string; duracao?: number; transcricao?: string }[]): string {
   const imagens = arquivos.filter((a) => tipoNaConversa(a.mime) === 'imagem').length;
   const vozes = arquivos.filter(ehVoz);
   const outros = arquivos.length - imagens - vozes.length;
-  if (arquivos.length === 1 && vozes.length) return `mensagem de voz, ${duracaoEscrita(vozes[0].duracao ?? 0)}`;
+  if (arquivos.length === 1 && vozes.length) {
+    const comeco = comecoDaTranscricao(vozes[0].transcricao ?? '');
+    return `mensagem de voz, ${duracaoEscrita(vozes[0].duracao ?? 0)}${comeco ? `: “${comeco}”` : ''}`;
+  }
   if (arquivos.length === 1 && outros) return arquivos[0].nome;
   const partes = [
     imagens ? `${UMA[imagens] ?? imagens} ${imagens === 1 ? 'imagem' : 'imagens'}` : '',

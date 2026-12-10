@@ -3,6 +3,7 @@ import { subirArquivoDaConversa } from '../dados/conversaDoCard';
 import { extensao, nomeDaColada, tamanhoEscrito } from '../modelo/anexosDoCard';
 import { ARQUIVOS_POR_COMENTARIO, abreNaPagina, mimeNaConversa, recusaDoArquivoDaConversa, tipoNaConversa, type ArquivoDaConversa } from '../modelo/arquivosDaConversa';
 import { MiniaturaDoArquivo } from './AnexosDoCard';
+import { Dobra } from './ArtesQueRecolhem';
 import { Icone } from './icones';
 import { PlayerDeVoz } from './MensagemDeVoz';
 import { BolinhaDeEstado } from './pecas';
@@ -142,6 +143,30 @@ function PorNoCard({ a, noCard }: { a: ArquivoDaConversa; noCard?: ArquivosNoCar
   );
 }
 
+/**
+ * A transcrição da mensagem de voz (#531), embaixo do player: "Transcrição a caminho…" enquanto o n8n não devolveu, e o
+ * texto quando volta, sem recarregar a conversa. Os dois são `Dobra`: um fecha e o outro abre, no lugar, sem salto.
+ * Sem o fluxo (ou com ele fora), o arquivo vem sem nada disso e o bloco nem existe; a que estava a caminho e não veio
+ * recolhe a linha e fica sem erro.
+ */
+function TranscricaoDaVoz({ a }: { a: ArquivoDaConversa }) {
+  const texto = a.transcricao ?? '';
+  const aCaminho = !!a.transcrevendo && !texto;
+  const jaMostrou = useRef(false);
+  if (texto || aCaminho) jaMostrou.current = true;
+  if (!jaMostrou.current) return null;
+  return (
+    <div className="conversa-transcricao" data-transcricao={a.id}>
+      <Dobra dobrada={!aCaminho}>
+        <p className="conversa-transcricao-caminho">Transcrição a caminho…</p>
+      </Dobra>
+      <Dobra dobrada={!texto}>
+        <p className="conversa-transcricao-texto">{texto}</p>
+      </Dobra>
+    </div>
+  );
+}
+
 /** Os arquivos de um comentário: a imagem em miniatura; o áudio, o player; o resto, o cartão. O PDF abre numa aba nova,
     como nos anexos do card; o resto baixa com o nome original. #530: cada um com o "pôr no card" (na miniatura, ao lado
     do player e no cartão), ou a marca de que já está no card.
@@ -152,9 +177,12 @@ export function ArquivosDoComentario({ arquivos, abrir, noCard }: { arquivos: re
     <div className={`conversa-arquivos${arquivos.length > 1 ? ' varios' : ''}`}>
       {arquivos.map((a) =>
         tipoNaConversa(a.mime) === 'audio' ? (
-          <div key={a.id} className="conversa-audio" data-arquivo={a.id}>
-            <PlayerDeVoz src={a.caminho} duracao={a.duracao} nome={a.nome} />
-            <PorNoCard a={a} noCard={noCard} />
+          <div key={a.id} className="conversa-voz">
+            <div className="conversa-audio" data-arquivo={a.id}>
+              <PlayerDeVoz src={a.caminho} duracao={a.duracao} nome={a.nome} />
+              <PorNoCard a={a} noCard={noCard} />
+            </div>
+            <TranscricaoDaVoz a={a} />
           </div>
         ) : tipoNaConversa(a.mime) === 'imagem' ? (
           <span key={a.id} className="conversa-imagem-caixa">

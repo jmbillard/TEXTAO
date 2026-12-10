@@ -2095,6 +2095,58 @@ async function secaoTurnos(navegador, url, app, tema) {
   console.log(`ok: turnos ${nome}: os de fábrica → horário no padrão, turno novo, tirar e subir → conferir e salvar, vale na hora`);
 }
 
+/* ---------- os códigos de versão (#442) ---------- */
+
+const CODIGOS = '.cfg-secao[aria-labelledby="cfg-versoes"]';
+const linhasDosCodigos = (p) =>
+  p.locator(`${CODIGOS} .cfg-turno`).evaluateAll((ls) => ls.filter((l) => !l.closest('.saindo')).map((l) => [...l.querySelectorAll('input')].map((i) => i.value).join(' | ') || l.textContent.trim()));
+
+async function secaoCodigos(navegador, url, app, tema) {
+  const nome = tema === 'dark' ? 'escuro' : 'claro';
+  await app.mudarConfiguracao({ CODIGOS_DE_VERSAO: null }).antigaFechada;
+  pedidosAoTrello.length = 0;
+  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '#/configuracao/edicao' });
+  const codigos = p.locator(CODIGOS);
+  await codigos.waitFor();
+  // sem nada salvo: os de fábrica, M D P N A H, MNT e PRO, sem as setas da ordem
+  assert.equal(await resumo(p, CODIGOS), '8 códigos · os de fábrica');
+  assert.deepEqual((await linhasDosCodigos(p)).slice(-2), ['MNT | manutenção da grade', 'PRO | prólogo']);
+  assert.equal(await codigos.locator('.cfg-turno-ordem').count(), 0, 'os códigos não têm ordem');
+  await codigos.scrollIntoViewIfNeeded();
+  await capturar(p, `36c-codigos-de-fabrica-${nome}`);
+
+  // um código novo (escrito em minúsculas, vira maiúsculas) e o MNT tirado
+  await codigos.getByRole('button', { name: '+ Novo código' }).click();
+  const novo = codigos.locator('.cfg-turno.novo');
+  await novo.getByLabel('Código', { exact: true }).fill('esp');
+  await novo.getByLabel('O que quer dizer de ESP').fill('especial');
+  await codigos.getByRole('button', { name: 'Tirar MNT' }).click();
+  assert.deepEqual((await linhasDosCodigos(p)).slice(-2), ['PRO | prólogo', 'ESP | especial']);
+  assert.equal(await barra(p), '2 mudanças');
+  await semRolagemDeLado(p, `códigos ${nome}`);
+  await capturar(p, `36d-codigos-rascunho-${nome}`);
+
+  // conferir: o que muda e o aviso do código que sai; salvar vale na hora (o /api/eu manda o universo novo)
+  await p.locator('.cfg-barra-salvar').click();
+  const dialogo = p.locator('.cfg-modal');
+  await dialogo.locator('h2', { hasText: 'Tudo confere' }).waitFor();
+  assert.deepEqual(await linhasDoQueMuda(dialogo), ['Códigos de versão · ESP | — | especial', 'Códigos de versão · MNT | manutenção da grade | —']);
+  assert.match(await dialogo.locator('.cfg-checks li.aviso').textContent(), /MNT sai do universo/);
+  await capturar(p, `36e-codigos-conferir-${nome}`);
+  await dialogo.locator('.botao.primario', { hasText: 'Salvar' }).click();
+  await p.locator('.aviso', { hasText: 'Salvo. Já vale.' }).waitFor();
+  assert.equal(await barra(p), '');
+  assert.equal(await resumo(p, CODIGOS), '8 códigos');
+  assert.deepEqual(JSON.parse(app.modulos().env.CODIGOS_DE_VERSAO).map((c) => c.codigo), ['M', 'D', 'P', 'N', 'A', 'H', 'PRO', 'ESP']);
+  const eu = await p.evaluate(() => fetch('/api/eu').then((r) => r.json()));
+  assert.ok(eu.codigosDeVersao.some((c) => c.codigo === 'ESP'), 'o /api/eu manda o universo novo');
+  assert.equal(pedidosAoTrello.filter((x) => !x.startsWith('GET')).length, 0, 'os códigos não escrevem no Trello');
+  assert.deepEqual(erros, [], `códigos ${nome}: erros na página`);
+  await ctx.close();
+  await app.mudarConfiguracao({ CODIGOS_DE_VERSAO: null }).antigaFechada;
+  console.log(`ok: códigos de versão ${nome}: os de fábrica → código novo e tirado → conferir e salvar, vale na hora`);
+}
+
 /* ---------- os turnos da arte (#175) ---------- */
 
 const ARTE = '.cfg-secao[aria-labelledby="cfg-turnos-arte"]';
@@ -3558,6 +3610,7 @@ async function principal() {
     if (rodar('filmesNoCelular')) for (const tema of ['light', 'dark']) await filmesNoCelular(navegador, s.url, tema);
     if (rodar('posteresDaPrevia')) for (const tema of ['light', 'dark']) await posteresDaPrevia(navegador, s.url, s.app, tema);
     if (rodar('secaoTurnos')) for (const tema of ['light', 'dark']) await secaoTurnos(navegador, s.url, s.app, tema);
+    if (rodar('secaoCodigos')) for (const tema of ['light', 'dark']) await secaoCodigos(navegador, s.url, s.app, tema);
     if (rodar('secaoTurnosDaArte')) for (const tema of ['light', 'dark']) await secaoTurnosDaArte(navegador, s.url, s.app, tema);
     if (rodar('turnosAlinhados')) for (const tema of ['light', 'dark']) await turnosAlinhados(navegador, s.url, s.app, tema);
     if (rodar('conexoes')) for (const tema of ['light', 'dark']) await conexoes(navegador, s.url, s.app, teable, tema);

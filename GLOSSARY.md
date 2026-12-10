@@ -65,10 +65,10 @@ keys na cabeça pela mais longa primeiro, e o que sobra sem key não vira atraç
 
 O complemento é parte do nome e diferencia as peças. `Domingao(dp Fut) 6/12` e `Domingao 6/12` são duas claquetes, com
 duas Produções, da mesma atração. O mesmo vale para `Fant(Interpol)` e `Gala 6/12 (Making Maes)`. O complemento só deixa
-de ser nome quando é um código de versão conhecido, como `(AH)`, ou quando parece um, feito só de letras soltas das
-versões (`(A/H)`, `(AH DP)`, `(DIA / P)`): aí ele é o código das **versões da chamada** e sai do nome, da chave dos
-cruzamentos e do caminho das pastas. Palavra e abreviação (`(Trailer)`, `(INST)`, `(Making Maes)`) são complemento
-(#448).
+de ser nome quando é um código do **universo dos códigos de versão** (#442), como `(AH)`, ou quando parece um, feito
+só de letras soltas e grafias desse universo (`(A/H)`, `(AH DP)`, `(DIA / P)`): aí ele é o código das **versões da
+chamada** e sai do nome, da chave dos cruzamentos e do caminho das pastas. Palavra e abreviação fora do universo
+(`(Trailer)`, `(INST)`, `(GERAL)`, `(PIL)`, `(TEASER)`, `(Dai)`, `(Making Maes)`) são complemento (#448).
 _Evitar_: subtítulo, versão (para o complemento)
 
 **Apelido** (da claquete):
@@ -80,9 +80,9 @@ Produção que já existe e a letra nova usam o apelido que já existe; o roteir
 (a do ano seguinte), nasce sem apelido.
 Dado por qualquer pessoa logada. Vale só dentro do PROMeiro: o Trello e o Teable continuam com a claquete original,
 que aparece ao passar o mouse e na ficha, com "voltar ao original". As versões ficam no apelido como dado, com a
-origem: as feitas à mão (as versões à mão e, sem elas, o código digitado no fim do nome do apelido, que conta como à
-mão) valem sobre tudo; sem elas, as da **planilha da edição** (o código da claquete na linha da pauta) e, sem a
-planilha, as **versões lidas** do roteiro (#334). O código no nome da claquete não conta. "Voltar ao inicial" tira as
+origem: as da **planilha da edição** (o código da claquete na linha da pauta) valem sobre tudo, porque a pauta manda
+(#442); sem elas, as feitas à mão (as versões à mão e, sem elas, o código digitado no fim do nome do apelido, que conta
+como à mão) e, sem nada disso, as **versões lidas** do roteiro (#334). O código no apelido não vence a pauta. O código no nome da claquete não conta. "Voltar ao inicial" tira as
 feitas à mão. Editar as versões à mão ("dar as versões") está escondido em todas as telas até a coordenação esclarecer o
 assunto; as já guardadas continuam valendo. No card da agenda, o apelido se dá pelo **lápis** ao lado da claquete (com
 o mouse; no celular, sempre, no card aberto) e pelo menu do clique direito, sem o link de texto. O apelido pode ter
@@ -240,9 +240,11 @@ PROMeiro guarda no banco, como o **anexo** (entra no backup), com o tipo da conv
 "pôr no card" (#530), de quem mexe nos anexos do card, copia o arquivo para os anexos do card, com quem pôs, e a cópia
 vai ao Trello como os outros; o anexo guarda de que arquivo veio, a mensagem mostra "no card" e pôr de novo não
 duplica. Apagar o comentário apaga o arquivo, com o mesmo desfazer (a cópia posta no card fica); o aviso da menção diz o que veio ("uma
-imagem", "roteiro.pdf", "mensagem de voz, 0:42", "uma imagem e dois arquivos"). A **mensagem de voz** (#529) é o áudio
+imagem", "roteiro.pdf", "mensagem de voz, 0:42: “Oi, tudo bem…”", "uma imagem e dois arquivos"). A **mensagem de voz** (#529) é o áudio
 gravado no microfone ao lado do clipe, até 5 minutos, com a duração guardada junto; ela e todo áudio aparecem num
-player, que toca na página.
+player, que toca na página. A **transcrição** (#531) é o texto da mensagem de voz: o PROMeiro manda o áudio a um fluxo
+do n8n (`N8N_VOZ_TRANSCREVER`) e grava o que volta junto do arquivo; aparece embaixo do player ("Transcrição a
+caminho…" até chegar) e o aviso da menção mostra o começo dela. Sem o fluxo, ou com o n8n fora, a voz fica sem ela.
 _Evitar_: anexo (é o do card), mídia
 
 **Bloco de decupagem**:
@@ -2146,9 +2148,10 @@ semana>, D dia X, M em <mês> (AH = amanhã e hoje). O PROMeiro as lê, mostra, 
 inteiros. O prólogo é uma versão da edição: a claquete mantém o "(Prólogo)" no nome, como complemento, e a pauta traz
 o código (`Terra(Prólogo)3/12 (PRO)`). O dia da semana, o número e o mês saem da data da claquete; sem ela, do dia da linha. O padrão, para onde a
 **correção de grafia** leva as outras grafias, é uma letra por versão, maiúscula, na ordem de exibição, entre parênteses ("(DP)", "(M)"), e
-(MNT). A claquete sempre sabe as versões dela (as do **apelido**, #334): as feitas à mão (o código digitado no apelido
-conta como à mão), senão as da **planilha da edição** (o código da claquete na linha da pauta com a mesma chave,
-"(DIA)", "(MÊS)", "NAH" depois da data, pela leitura da pauta), senão as do roteiro. O nome da claquete (o do arquivo
+(MNT). MANUT é outra grafia do MNT: a correção de grafia a leva para (MNT). A claquete sempre sabe as versões dela (as do **apelido**, #334): as da
+**planilha da edição** (o código da claquete na linha da pauta com a mesma chave, "(DIA)", "(MÊS)", "NAH" depois
+da data, pela leitura da pauta), senão as feitas à mão (o código digitado no apelido conta como à mão), senão as do
+roteiro (#442: o código no apelido não vence mais a pauta). O nome da claquete (o do arquivo
 que entrou na Fila) nunca dá versão da chamada: "(AH)", "CCXP", "(2027)", "D" ou "B" no nome não viram código. A ordem
 (#439, decisão do usuário): a pauta da edição manda; no máximo, o texto do roteiro preenche quando a pauta não traz o
 código (a chamada de tempo: hoje, amanhã, em janeiro, quarta); o título, nunca. Em todo o PROMeiro (a pauta, a montagem e o dia publicado, a agenda, a tela de produções, a revisão e o
@@ -2162,7 +2165,7 @@ só o nome. Nunca há etiqueta separada embaixo do nome. O que está entre parê
 ir à rota do Padeiro; sem a pauta e sem a chamada no texto, a claquete fica sem versão. Ele é **complemento** (veja
 Estrutura da claquete, #448): fica na chave dos cruzamentos ("Gala 6/12 (Making Maes)" não cruza com "Gala 6/12"), no
 caminho das pastas e fora da **correção de grafia**, que só aponta como código não reconhecido o que parece código
-(as letras soltas, "(A/H)"). A claquete guardada e o que vai ao Trello e ao Teable continuam como estão, e a rota da
+(as letras soltas e as grafias do universo, "(A/H)"). A claquete guardada e o que vai ao Trello e ao Teable continuam como estão, e a rota da
 Produção do Padeiro manda o código como dado.
 As **versões lidas** do roteiro saem das artes marcadas na revisão que dizem quando o programa vai ao ar ("NESTA
 QUARTA" é N, "AMANHÃ, 22H30" é A, "DIA 28" é D, "EM JANEIRO" é M), na ordem de exibição, com o dia da semana conferido
@@ -2175,6 +2178,13 @@ Trocar o código (de (A) para (H)), virar a **letra da chamada** (B, C) e subir 
 coisas diferentes: as letras do código "servem para diferenciar as versões das chamadas" (um produtor da edição, em
 27/11/2026); a letra da chamada e a versão do roteiro contam os ajustes, depois e antes de liberar para exibição. Na
 tela, o código vem primeiro, colado no nome, e a letra e a versão depois ("… (AH) B V2").
+**O universo dos códigos de versão** (#442, ADR 0016, decisão do usuário: "a pauta manda, mas escolhe desse universo de
+possibilidades pré-setados"): a lista dos códigos que valem, cada um com o que quer dizer, fica na Configuração ›
+Edição (seção Códigos de versão). Todos da página leem; só o admin cria, muda e tira, e a mudança entra no histórico.
+Os de fábrica são M, D, P, N, A, H, MNT e PRO. A pauta e o texto do roteiro só produzem versões do universo: o que está
+fora dele é nome, nunca versão. As seis letras do dia combinam entre si; o código criado pelo admin é inteiro, mesmo
+com uma letra só. DIA, MÊS e MANUT valem enquanto o D, o M e o MNT estão no universo. Nas letras N, P, D e M, o
+significado de fábrica sai da data ("nesta sex", "dia 28"); mudado, vale o texto escrito.
 _Evitar_: tipo da chamada; "sufixo" sozinho (é o sufixo das versões, só na tela); "referência de dia" (descartado:
 confunde com o dia em que a chamada vai ao ar)
 

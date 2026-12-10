@@ -38,7 +38,7 @@ import {
 import { BotaoDeVoltar, BotaoDoTrello, Claquete, EscolhaDeNome, MarcaDeSalvo, MenuDeOpcoes, PalpiteAMao, SugestoesEmBotoes, TextoDaClaquete, tracoDe, useSaida, type PalpiteNoCampo } from './pecas';
 import { estadoDoRedator, paragrafosDoDoc, recusarPalpite, sugeridosDoMenu } from '../modelo/redator';
 import { useTelaDeCelular } from './faixa';
-import { Icone, Selo, type NomeIcone } from './icones';
+import { Icone, LogoDoTrello, Selo, type NomeIcone } from './icones';
 import { Riscado } from './Riscado';
 import { useCamadaDeRiscos, useDesdeDaMarca } from './riscos';
 import { Fogo, FogoComTroca } from './fogo';
@@ -1432,7 +1432,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
       {perguntaProducao && (
         <section className="cartao trello-lado pergunta-producao" aria-label="Já na produção da arte">
           <a className="card-existente" href={perguntaProducao.url} target="_blank" rel="noreferrer" title="Já está no Trello">
-            <Icone nome="quadro" tam={15} traco={2.2} />
+            <LogoDoTrello tam={15} />
             <b>{perguntaProducao.claquete}</b>
             {perguntaProducao.entrada && <small>{dataCurtaComDia(new Date(perguntaProducao.entrada).toLocaleDateString('sv', { timeZone: 'America/Sao_Paulo' }))}</small>}
           </a>
@@ -1442,7 +1442,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
       {/* #436: só com o Trello configurado (falta a lista); sem o conector, nada fala dele */}
       {comServidor && temConector('trello') && !temTrello() && !leitura && (
         <section className="cartao trello-lado desligado" aria-label="Trello">
-          <small><Icone nome="quadro" tam={13} /> O envio está desligado neste servidor: faltam TRELLO_KEY, TRELLO_TOKEN e TRELLO_LISTA nas variáveis do stack.</small>
+          <small><LogoDoTrello tam={13} /> O envio está desligado neste servidor: faltam TRELLO_KEY, TRELLO_TOKEN e TRELLO_LISTA nas variáveis do stack.</small>
         </section>
       )}
     </>
@@ -1683,7 +1683,7 @@ function Folha({ topo, inicial, voltar, rotuloDoVoltar, abrir, comparar, avisar,
   const botaoPrincipal = botao.visivel ? (
     <div className="acao-principal">
       <button className={`botao primario ${botao.erro ? 'erro' : ''}`} disabled={botao.travado} title={botao.dica} onClick={() => void acaoPrincipal()}>
-        {botao.icone === 'quadro' && <Icone nome="quadro" tam={15} traco={2.2} />}
+        {botao.icone === 'trello' && <LogoDoTrello tam={15} />}
         {botao.rotulo}
         {botao.icone === 'seta' ? <Icone nome="seta" tam={14} traco={2.2} /> : null}
       </button>

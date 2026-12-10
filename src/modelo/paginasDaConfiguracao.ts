@@ -32,7 +32,7 @@ export const PAGINAS_DA_CONFIGURACAO: readonly PaginaDaConfiguracao[] = [
   { id: 'edicao', nome: 'Edição', icone: 'edicao', quem: 'quem tem pauta ou escala', permissoes: ['pauta', 'ilhas', 'escala-edicao', 'escala-arte'] },
   { id: 'arte', nome: 'Arte', icone: 'arte', quem: 'quem tem pauta ou escala', permissoes: ['pauta', 'ilhas', 'escala-edicao', 'escala-arte'] },
   { id: 'filmes', nome: 'Filmes', icone: 'filme', quem: 'só o admin', permissoes: ['configuracao'] },
-  { id: 'trello', nome: 'Trello e praças', icone: 'quadro', quem: 'só o admin', permissoes: ['configuracao'] },
+  { id: 'trello', nome: 'Trello e praças', icone: 'trello', quem: 'só o admin', permissoes: ['configuracao'] },
   { id: 'teams', nome: 'Teams', icone: 'fala', quem: 'quem tem a pauta, os filmes ou a escala da arte', permissoes: ['configuracao', 'pauta', 'escala-arte', 'filmes'] },
   { id: 'sistema', nome: 'Sistema', icone: 'ajustes', quem: 'só o admin', permissoes: ['configuracao'], noPe: true },
 ];

@@ -30,8 +30,8 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 
 ## Colunas por atração ou designer
 
-- [ ] Só ganha coluna a atração ou o designer que está em algum card.
-- [ ] Os cards sem atração ou sem designer ficam numa coluna só, "Sem atração" ou "Sem designer", que aparece só quando tem card.
+- [ ] Coluna sem card não aparece, em qualquer agrupar e com ou sem filtro. A exceção são as colunas de etapa (Entrada, Produzindo e Entregue), que aparecem sempre, mesmo vazias, para receber o card arrastado.
+- [ ] Todo agrupar tem a coluna dos cards que não têm aquela propriedade ("Sem designer", "Sem atração", "Sem praça"), e ela segue a mesma regra: some quando fica vazia.
 - [ ] Pôr no card uma atração ou um designer sem coluna faz a coluna aparecer na hora.
 
 ## Menu ⋮ da coluna
@@ -98,10 +98,9 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 - [ ] Os filtros das praças acompanham as colunas escolhidas: ficam ligadas as praças que estão no layout; com todas no layout, todas ligadas.
 - [ ] As contagens ficam embaixo dos ícones, menos nos filtros.
 - [ ] Os filtros ligados (as praças e os demais) aparecem como pílulas pretas, na Dock aberta e na recolhida; na recolhida, sem a contagem dos cards.
-- [ ] Com um filtro ligado, a coluna que fica vazia some.
 - [ ] Quando os filtros não deixam nada à vista, um aviso diz isso no lugar do quadro.
 - [ ] Aberta, mostra os nomes, os ícones dos filtros e os separadores.
-- [ ] Aberta, não tem título em cima; só o botão de recolher.
+- [ ] Aberta, não tem título em cima; só o botão de recolher, que não cobre nada da Dock, nem no hover nem com a dica à vista.
 - [ ] Recolhida, tem os mesmos separadores entre as seções que a aberta.
 - [ ] O topo fica alinhado com o topo das colunas.
 - [ ] O lápis de editar fica em cima do seletor de colunas, depois do texto.
@@ -120,6 +119,7 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
   - "Separadas": três colunas, Entrada, Produzindo e Entregue, com todos os cards do conjunto juntos (G5, RJ e SP dão as três colunas com os cards das três praças);
   - "Separadas por praça" (ou designer, ou atração): três grupos, Entrada, Produzindo e Entregue, e dentro de cada um uma coluna por praça; a alça move o grupo da etapa inteiro.
 - [ ] Para ver as etapas de cada praça, a pessoa cria um conjunto por praça, com as etapas "Separadas".
+- [ ] O nome da opção de colunas (as que a pessoa cria e a Designers) pode ser mudado no editor; Trello e PROMeiro não.
 - [ ] Cada coluna listada em COLUNAS, no conjunto, pode ganhar um nome; o quadro mostra esse nome no topo da coluna.
 
 ## Seletores

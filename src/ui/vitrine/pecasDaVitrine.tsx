@@ -30,7 +30,7 @@ import { Fogo, FogoComTroca, IconeDaIa } from '../fogo';
 import { GrifoDaPrioridade } from '../GrifoDaPrioridade';
 import { BlocoDoHoje } from '../Hoje';
 import { IconeDoSeletor, SeletorComIcones } from '../IconeDoSeletor';
-import { Icone, NOMES_DOS_ICONES } from '../icones';
+import { Icone, LogoDoTrello, NOMES_DOS_ICONES } from '../icones';
 import { LinhaDoTempoDoCard } from '../LinhaDoTempoDoCard';
 import { ListaDeAchados } from '../ListaDeAchados';
 import { MenuDeContexto } from '../MenuDeContexto';
@@ -266,6 +266,21 @@ export const VITRINE: Record<string, NaVitrine> = {
           ))}
         </ul>
       ), { largo: true }),
+    ],
+  },
+  LogoDoTrello: {
+    grupo: 'fundamentos',
+    variacoes: [
+      v('nos tamanhos do app (12, 15, 17 e 22 px)', () => (
+        <span style={{ display: 'inline-flex', gap: 12, alignItems: 'center' }}>
+          {[12, 15, 17, 22].map((t) => <LogoDoTrello key={t} tam={t} />)}
+        </span>
+      )),
+      v('desligado (num botão)', () => (
+        <button type="button" className="botao" disabled>
+          <LogoDoTrello tam={15} /> Enviar
+        </button>
+      )),
     ],
   },
 
@@ -992,6 +1007,14 @@ export const VITRINE: Record<string, NaVitrine> = {
               { id: 'va', nome: 'voz-08-12-14h05.m4a', mime: 'audio/mp4', tamanho: 42_000, caminho: SOM_DE_EXEMPLO, duracao: 3_000 },
             ]}
           />
+        </div>
+      )),
+      v('a mensagem de voz com a transcrição (#531), e outra com ela a caminho', () => (
+        <div style={{ width: 300, display: 'grid', gap: 12 }}>
+          <ArquivosDoComentario
+            arquivos={[{ id: 'vt', nome: 'voz-08-12-14h05.m4a', mime: 'audio/mp4', tamanho: 42_000, caminho: SOM_DE_EXEMPLO, duracao: 3_000, transcricao: 'Oi Edu, preciso que você confira o chroma da abertura e me diga se o selo ficou no lugar certo.' }]}
+          />
+          <ArquivosDoComentario arquivos={[{ id: 'vc', nome: 'voz-08-12-14h06.m4a', mime: 'audio/mp4', tamanho: 42_000, caminho: SOM_DE_EXEMPLO, duracao: 3_000, transcrevendo: true }]} />
         </div>
       )),
       v('com o pôr no card (#530): a imagem já no card, o PDF e a voz para pôr', () => (

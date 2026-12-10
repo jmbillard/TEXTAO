@@ -3,9 +3,11 @@
 
    A cabeça é o que fica fora do parêntese, no início ("Fant", "S.Tarde 4/12", "Domingao"): é nela que a key vale. O
    complemento vem entre parênteses ("Interpol", "dp Fut", "Quem Ama/F1"): é parte do nome, diferencia as peças e só
-   sugere a atração. O parêntese só deixa de ser nome quando é o código das versões: o conhecido ("(AH)") ou o que
-   parece código, as letras soltas das versões escritas fora do padrão ("(A/H)", "(AH DP)"). */
+   sugere a atração. O parêntese só deixa de ser nome quando é o código das versões: o do universo dos códigos de versão
+   (#442, "(AH)") ou o que parece código, as letras e as grafias do universo escritas fora do padrão ("(A/H)",
+   "(AH DP)"). */
 import { lerVersoes, type Versao } from './pauta.ts';
+import { codigosRegistrados, letraDoPadrao, letrasDoUniverso, type CodigoDeVersao } from './codigosDeVersao.ts';
 import { pracasRegistradas, semPracaNoComeco, type Praca } from './pracas.ts';
 
 const semAcento = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '');
@@ -18,27 +20,28 @@ const comparavel = (t: string) =>
 
 /** Um ano plausível (19xx ou 20xx) entre parênteses: o ano da atração, não complemento. */
 const ANO = /^(?:19|20)\d{2}$/;
-/** Uma parte do código: letras das versões (A H N P D M) ou um código inteiro (DIA, MÊS, MNT e PRO, o prólogo). */
-const PARTE_DO_CODIGO = /^(?:[AHNPDM]+|DIA|MES|MNT|PRO)$/;
-
 /**
- * O que está entre parênteses parece o código das versões? Só quando é feito de letras soltas das versões (A H N P D M)
- * ou de DIA, MÊS, MNT e PRO, em qualquer caixa, com barra, espaço, mais, vírgula, traço ou barra vertical entre elas ("A/H",
- * "DIA / P", "AH DP", "aa"). Palavra e abreviação ("Making Maes", "Trailer", "INST") não parecem: são complemento.
+ * O que está entre parênteses parece o código das versões? Só quando cada parte é do universo dos códigos de versão
+ * (#442): letras soltas do dia que estão nele ("A/H", "aa"), um código inteiro dele ("MNT", "PRO") ou uma grafia de um
+ * deles ("DIA", "MÊS", "Manut"), em qualquer caixa, com barra, espaço, mais, vírgula, traço ou barra vertical entre as
+ * partes ("DIA / P", "AH DP"). Palavra e abreviação fora do universo ("Making Maes", "Trailer", "INST") não parecem:
+ * são complemento.
  */
-export function pareceCodigo(bruto: string): boolean {
-  const partes = semAcento(bruto).toUpperCase().split(/[\s/+|,;-]+/).filter(Boolean);
-  return partes.length > 0 && partes.every((p) => PARTE_DO_CODIGO.test(p));
+export function pareceCodigo(bruto: string, universo: readonly CodigoDeVersao[] = codigosRegistrados()): boolean {
+  const letras = new Set(letrasDoUniverso(universo));
+  const codigos = new Set(universo.map((u) => u.codigo));
+  const partes = String(bruto ?? '').split(/[\s/+|,;-]+/).filter(Boolean).map(letraDoPadrao);
+  return partes.length > 0 && partes.every((p) => codigos.has(p) || [...p].every((l) => letras.has(l)));
 }
 
 /**
- * O código das versões no fim da claquete, na leitura da pauta (`lerVersoes`), só quando ele é código: o conhecido ou o
- * que parece código (`pareceCodigo`, que fica cru, conhecida: false). O parêntese que não parece código é complemento:
- * fica no nome, e não há versão ("Gala 6/12 (Making Maes)").
+ * O código das versões no fim da claquete, na leitura da pauta (`lerVersoes`, pelo universo), só quando ele é código:
+ * o do universo ou o que parece código (`pareceCodigo`, que fica cru, conhecida: false). O parêntese que não parece
+ * código é complemento: fica no nome, e não há versão ("Gala 6/12 (Making Maes)").
  */
-export function lerOCodigoNoFim(claquete: string, diaDaLinha: string): { versoes: Versao[]; semVersao: string } {
-  const lida = lerVersoes(claquete, diaDaLinha);
-  if (lida.versoes.every((v) => v.conhecida) || pareceCodigo(lida.versoes.map((v) => v.codigo).join(''))) return lida;
+export function lerOCodigoNoFim(claquete: string, diaDaLinha: string, universo: readonly CodigoDeVersao[] = codigosRegistrados()): { versoes: Versao[]; semVersao: string } {
+  const lida = lerVersoes(claquete, diaDaLinha, universo);
+  if (lida.versoes.every((v) => v.conhecida) || pareceCodigo(lida.versoes.map((v) => v.codigo).join(''), universo)) return lida;
   return { versoes: [], semVersao: claquete.trim() };
 }
 

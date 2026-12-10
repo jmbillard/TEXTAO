@@ -52,13 +52,26 @@ describe('estruturaDaClaquete: a cabeça fora do parêntese e o complemento dent
   });
 });
 
-describe('pareceCodigo: só as letras soltas das versões parecem código', () => {
+describe('pareceCodigo: só as letras soltas e as grafias do universo (#442) parecem código', () => {
   it('as letras e os códigos inteiros, com barra, espaço, mais ou traço no meio', () => {
-    for (const bruto of ['A/H', 'DIA / P', 'P/N', 'MES | DIA', 'AH DP', 'PNAHDP', 'N/A/H', 'NAH+DP', 'aa', 'MM', 'H', 'PRO']) expect(pareceCodigo(bruto), bruto).toBe(true);
+    for (const bruto of ['A/H', 'DIA / P', 'P/N', 'MES | DIA', 'AH DP', 'PNAHDP', 'N/A/H', 'NAH+DP', 'aa', 'MM', 'H', 'PRO', 'Manut', 'MNT/H']) expect(pareceCodigo(bruto), bruto).toBe(true);
   });
 
-  it('palavras e abreviações não parecem código: são complemento', () => {
-    for (const bruto of ['Making Maes', 'Interpol', 'Trailer', 'INST', 'Manut', 'Hoje', 'XYZ', 'dp Fut', 'Quem Ama/F1', '']) expect(pareceCodigo(bruto), bruto).toBe(false);
+  it('palavras e abreviações fora do universo não parecem código: são complemento', () => {
+    for (const bruto of ['Making Maes', 'Interpol', 'Trailer', 'INST', 'PIL', 'GERAL', 'Hoje', 'XYZ', 'dp Fut', 'Quem Ama/F1', '']) expect(pareceCodigo(bruto), bruto).toBe(false);
+  });
+
+  it('segue o universo da Configuração: o código criado pelo admin parece código, e a letra tirada deixa de parecer', () => {
+    const universo = [
+      { id: 'a', codigo: 'A', significado: 'amanhã' },
+      { id: 'h', codigo: 'H', significado: 'hoje' },
+      { id: 'inst', codigo: 'INST', significado: 'institucional' },
+    ];
+    expect(pareceCodigo('INST / A', universo)).toBe(true);
+    expect(pareceCodigo('A/H', universo)).toBe(true);
+    expect(pareceCodigo('DIA / P', universo)).toBe(false);
+    expect(lerOCodigoNoFim('Gala 6/12 (INST)', '', universo).semVersao).toBe('Gala 6/12');
+    expect(lerOCodigoNoFim('Gala 6/12 (INST)', '').semVersao).toBe('Gala 6/12 (INST)');
   });
 });
 

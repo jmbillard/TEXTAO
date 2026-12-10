@@ -5,8 +5,8 @@ import { chaveDaClaquete, chaveDaClaqueteNoPadrao, claqueteDoArquivo, dataDaClaq
 
 /* #334: o PROMeiro para de adivinhar pelo nome do arquivo que entra na Fila (a claquete). Do nome saem só a data, a
    letra da chamada e a versão do roteiro ("D", "B V2": versionamento, nunca a versão da chamada D). As versões da
-   chamada (M D P N A H) vêm, nesta ordem: à mão no apelido (o código digitado nele conta como à mão), a planilha da
-   edição (a claquete da linha da pauta) e as artes do roteiro. Planilha e roteiro discordando, o aviso discreto.
+   chamada (M D P N A H) vêm, nesta ordem (#442): a planilha da edição (a claquete da linha da pauta), à mão no apelido
+   (o código digitado nele conta como à mão) e as artes do roteiro. Planilha e roteiro discordando, o aviso discreto.
    Claquetes, planilhas e artes fictícias; 1/12/2026 é uma terça, 3/12 uma quinta. */
 
 const DIA = '2026-12-03';
@@ -87,15 +87,17 @@ describe('as versões da planilha da edição', () => {
   });
 });
 
-describe('à mão continua por cima', () => {
-  it('as versões à mão valem sobre a planilha e o roteiro', () => {
+describe('a pauta manda sobre o feito à mão (#442)', () => {
+  it('a planilha vale sobre as versões à mão; sem ela, as à mão valem sobre o roteiro', () => {
     const v = versoesDaChamada({ lidas: lidas(['AMANHÃ'], 'CCXP 3/12'), claquete: 'CCXP 3/12', planilha: 'CCXP 3/12 (H)', apelido: '', mao: 'N', dia: DIA });
-    expect([codigo(v), v.de]).toEqual(['N', 'mao']);
+    expect([codigo(v), v.de]).toEqual(['H', 'planilha']);
+    const semPlanilha = versoesDaChamada({ lidas: lidas(['AMANHÃ'], 'CCXP 3/12'), claquete: 'CCXP 3/12', apelido: '', mao: 'N', dia: DIA });
+    expect([codigo(semPlanilha), semPlanilha.de]).toEqual(['N', 'mao']);
   });
 
-  it('o código digitado no apelido conta como à mão: vale sobre a planilha', () => {
+  it('o código digitado no apelido não vence a planilha', () => {
     const v = versoesDaChamada({ lidas: [], claquete: 'CCXP 3/12', planilha: 'CCXP 3/12 (H)', apelido: 'A CCXP 3/12 (AH)', dia: DIA });
-    expect([codigo(v), v.de]).toEqual(['AH', 'apelido']);
+    expect([codigo(v), v.de]).toEqual(['H', 'planilha']);
   });
 
   it('o apelido sem código não decide: vale a planilha', () => {

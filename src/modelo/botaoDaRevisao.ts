@@ -95,8 +95,8 @@ export interface BotaoPrincipal<T extends NaFila = NaFila> {
   dica: string | undefined;
   travado: boolean;
   acao: AcaoPrincipal;
-  /** o quadro, quando manda; a seta, quando vai ao próximo */
-  icone: 'quadro' | 'seta';
+  /** o logo do Trello, quando manda; a seta, quando vai ao próximo */
+  icone: 'trello' | 'seta';
   /** o envio deu erro: o botão fica no tom do erro */
   erro: boolean;
   /** o botão manda este roteiro (a seta da fila, então, pula sem mandar) */
@@ -138,7 +138,7 @@ export function decidirOBotao<T extends NaFila>(e: EstadoDaRevisao<T>): BotaoPri
     dica,
     travado: !e.liberado || estado === 'enviando' || perguntaProducao,
     acao,
-    icone: vaiMandar ? 'quadro' : 'seta',
+    icone: vaiMandar ? 'trello' : 'seta',
     erro: estado === 'erro',
     vaiMandar,
     noTrello,

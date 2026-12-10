@@ -23,6 +23,10 @@
 .cfg-turno-h small { grid-column: 3; grid-row: 2; min-height: 13px; line-height: 13px; font: 400 11px/13px var(--sans); color: var(--tinta3); }
 .cfg-turno-h small.erro { color: var(--falta); font-weight: 600; }
 .no-celular .cfg-turno { grid-template-columns: minmax(0, 1fr) auto; }
+/* os códigos de versão (#442): sem as setas da ordem; o código estreito, o que quer dizer largo, e sem a nota embaixo */
+.cfg-turnos.sem-ordem .cfg-turno { grid-template-columns: minmax(0, 0.45fr) minmax(0, 1.55fr) auto; padding: 8px 12px; }
+.cfg-turnos.sem-ordem .cfg-turno-h .entrada-cad { grid-column: 2; font-family: var(--sans); }
+.cfg-turnos.sem-ordem .cfg-turno-nome.entrada-cad { font-family: var(--mono); }
 .cfg-turno:not(:has(.entrada-cad)) { padding: 8px 12px; }
 @media (max-width: 640px) {
   /* no celular estreito com o campo (o tablet em pé), as setas sobem para uma faixa própria */

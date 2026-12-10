@@ -5,6 +5,7 @@ import { Icone } from './icones';
 import { Vagas } from './vagas';
 import { DOS_TURNOS, oQueMudaNosTurnos, turnosArrumados, type QualTurno } from '../modelo/turnos';
 import type { TurnoDaEscala } from '../modelo/escala';
+import type { CodigoDeVersao } from '../modelo/codigosDeVersao';
 import { ListaDosTurnos } from './TurnosDaConfiguracao';
 import { SecaoDaEscalaDaArte } from './EscalaDaArteDaConfiguracao';
 import { EstadoDoCartao, ListaDosHorarios } from './CartaoDoTeamsDaConfiguracao';
@@ -18,7 +19,7 @@ import type { EstadoDaConfiguracao } from './estadoDaConfiguracao';
 import './configuracao.css';
 
 /* As páginas Edição e Arte da Configuração (#368, eram a Pauta e escala do #218): na Edição, os turnos da edição, as
-   ilhas, as etiquetas e o cartão do Teams; na Arte, os turnos da arte e a escala da arte. */
+   ilhas, as etiquetas, o cartão do Teams e os códigos de versão (#442); na Arte, os turnos da arte e a escala da arte. */
 
 const AJUDA_DOS_TURNOS: Record<QualTurno, string> = {
   edicao:
@@ -55,6 +56,34 @@ export function SecaoDosTurnos({ qual, secao, rascunho, podeMudar, mudar }: { qu
       />
       <div className="cfg-secao-corpo">
         <ListaDosTurnos qual={qual} turnos={rascunho} podeMudar={podeMudar} mudar={mudar} />
+      </div>
+    </section>
+  );
+}
+
+const AJUDA_DOS_CODIGOS =
+  'Os códigos das versões da chamada que o PROMeiro aceita, cada um com o que quer dizer. A pauta da edição manda, mas só vale o código que está nesta lista: o que não está nela fica no nome da claquete e não é versão. As letras M, D, P, N, A e H combinam entre si (AH, PNAH); os outros códigos são inteiros. Só o admin muda; sem nada salvo, valem os de fábrica.';
+
+/** Os códigos de versão (#442) na lista dos turnos (ListaDosTurnos com qual="versoes"): o código no lugar do nome, o
+    que quer dizer no lugar do horário. */
+const comoLinhas = (codigos: readonly CodigoDeVersao[]): TurnoDaEscala[] => codigos.map((c) => ({ id: c.id, nome: c.codigo, horario: c.significado }));
+const deLinhas = (linhas: readonly TurnoDaEscala[]): CodigoDeVersao[] => linhas.map((l) => ({ id: l.id, codigo: l.nome, significado: l.horario }));
+
+/** O universo dos códigos de versão (#442): todos da página leem; só o admin muda. */
+function SecaoDosCodigos({ secao, rascunho, podeMudar, mudar }: { secao: { salvo: CodigoDeVersao[]; deFabrica: boolean }; rascunho: CodigoDeVersao[]; podeMudar: boolean; mudar: (c: CodigoDeVersao[]) => void }) {
+  return (
+    <section className="cfg-secao" aria-labelledby="cfg-versoes" data-secao="versoes">
+      <TopoDaSecao
+        id="cfg-versoes"
+        titulo="Códigos de versão"
+        ajuda={AJUDA_DOS_CODIGOS}
+        cor="ok"
+        resumo={`${plural(secao.salvo.length, 'código', 'códigos')}${secao.deFabrica ? ' · os de fábrica' : ''}`}
+        verTudo={null}
+        alternarVerTudo={() => {}}
+      />
+      <div className="cfg-secao-corpo">
+        <ListaDosTurnos qual="versoes" turnos={comoLinhas(rascunho)} podeMudar={podeMudar} mudar={(linhas) => mudar(deLinhas(linhas))} />
       </div>
     </section>
   );
@@ -195,10 +224,11 @@ export function PaginaDaEdicao({ e, ilhas, resumo, celular, nomesNovos, avisar =
   const veIlhas = !ilhas.dados || ilhas.dados.ilhas.some((i) => casaComABusca(busca, rotuloDaIlha(i), i.nome, i.tipo)) || casaComABusca(busca, 'ilhas');
   const veTeams = e.veSecao.teams && !!e.rascunhoTeams && (casaComABusca(busca, 'cartão do teams') || e.rascunhoTeams.some((h) => casaComABusca(busca, h.hora)));
   const veGrafia = !!grafia && casaComABusca(busca, 'correção de grafia claquete versão atrações parecidas');
+  const veCodigos = !!p && !!e.rascunhoVersoes && (casaComABusca(busca, 'códigos de versão') || e.rascunhoVersoes.some((c) => casaComABusca(busca, c.codigo, c.significado)));
   return (
     <>
       <CabecaDaPagina titulo="Edição" quem="quem tem pauta ou escala" resumo={resumo} celular={celular} />
-      <BuscaDaTela valor={busca} mudar={setBusca} ativa dica="Buscar turno, ilha, etiqueta ou horário" rotulo="Buscar na Edição" />
+      <BuscaDaTela valor={busca} mudar={setBusca} ativa dica="Buscar turno, ilha, etiqueta, horário ou código" rotulo="Buscar na Edição" />
       {nomesNovos && !busca && <NomesQueAPautaNaoReconhece nomes={nomesNovos.nomes} teable={nomesNovos.teable} ignorar={celular ? undefined : nomesNovos.ignorar} />}
       {turnos && !p ? (
         <p className="cfg-lendo">Lendo…</p>
@@ -225,6 +255,7 @@ export function PaginaDaEdicao({ e, ilhas, resumo, celular, nomesNovos, avisar =
               </div>
             </section>
           )}
+          {veCodigos && p && e.rascunhoVersoes && <SecaoDosCodigos secao={p.versoes} rascunho={e.rascunhoVersoes} podeMudar={e.podeMudarSecao.versoes} mudar={e.setRascunhoVersoes} />}
           {/* a Correção de grafia (#267): a página ao lado, de quem tem a manutenção */}
           {veGrafia && (
             <SecaoCurta
@@ -242,7 +273,7 @@ export function PaginaDaEdicao({ e, ilhas, resumo, celular, nomesNovos, avisar =
               {null}
             </SecaoCurta>
           )}
-          {busca && !veEdicao && !veIlhas && !veTeams && !veGrafia && <NadaNaBusca termo={busca} onde="na Edição" />}
+          {busca && !veEdicao && !veIlhas && !veTeams && !veCodigos && !veGrafia && <NadaNaBusca termo={busca} onde="na Edição" />}
         </div>
       )}
     </>

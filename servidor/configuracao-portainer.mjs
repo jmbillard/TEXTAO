@@ -12,7 +12,7 @@ import { VARIAVEIS_DOS_FILMES } from './configuracao-filmes.mjs';
 const SEGREDOS = ['TEABLE_TOKEN', 'TEABLE_PG_URL', 'TRELLO_KEY', 'TRELLO_TOKEN', 'TRELLO_SEGREDO', 'STIRLING_CHAVE', 'TUNNEL_TOKEN', 'GITHUB_TOKEN', 'POSTER_PUBLICO_TOKEN', 'EDICAO_FOTO_TOKEN', 'FILMES_PREVIA_TOKEN', 'PRODUCOES_API_TOKEN', 'ESCALA_DA_ARTE_API_TOKEN'];
 const INFRAESTRUTURA = [
   'ACCESS_TEAM_DOMAIN', 'ACCESS_AUD', 'ACESSO', 'PROMEIRO_URL', 'PORTA', 'BACKUPS', 'BACKUP_FORA', 'REDE_TEABLE', 'REDE_N8N',
-  'REDIS_URL', 'COMPOSE_PROFILES', 'TEABLE_URL', 'TEABLE_LINK', 'STIRLING_URL', 'N8N_FILMES_LER', 'FILMES_PASTA',
+  'REDIS_URL', 'COMPOSE_PROFILES', 'TEABLE_URL', 'TEABLE_LINK', 'STIRLING_URL', 'N8N_FILMES_LER', 'N8N_VOZ_TRANSCREVER', 'FILMES_PASTA',
   // o Andamento (#92, #242): o repositório lido no GitHub
   'GITHUB_REPO',
   // os servidores das pastas das atrações (#432): máquinas de verdade, nunca no código
@@ -53,7 +53,7 @@ const DAS_PRACAS = new Set(['TRELLO_PRACAS', 'TRELLO_CAMPO_PRACA', ...PRACAS_DE_
 const DO_CARD = new Set(VARIAVEIS_DO_CARD);
 const DOS_FILMES = new Set(VARIAVEIS_DOS_FILMES);
 const DA_TABELA = new Map(TABELAS_DO_TEABLE.filter((t) => t.variavel).map((t) => [t.variavel, t.nome]));
-const secaoDa = (nome) => (DO_CARD.has(nome) ? 'Card' : DOS_FILMES.has(nome) || /^TEABLE_FILMES_CAMPO_/.test(nome) ? 'Filmes' : nome === 'ADMINISTRADORES' ? 'Pessoas' : nome === 'DUPLICADAS_SO_OLHAR' ? 'Duplicadas (Cadastros)' : nome === 'TEAMS_HORARIOS' ? 'Cartão do Teams' : nome === 'TURNOS' ? 'Turnos da edição' : nome === 'TURNOS_DA_ARTE' ? 'Turnos da arte' : nome === 'TURNOS_DE_PLANTAO_DA_ARTE' ? 'Turnos de plantão' : nome === 'PAUTA_NO_TEABLE' ? 'Pauta no Teable' : 'Conexões');
+const secaoDa = (nome) => (DO_CARD.has(nome) ? 'Card' : DOS_FILMES.has(nome) || /^TEABLE_FILMES_CAMPO_/.test(nome) ? 'Filmes' : nome === 'ADMINISTRADORES' ? 'Pessoas' : nome === 'DUPLICADAS_SO_OLHAR' ? 'Duplicadas (Cadastros)' : nome === 'TEAMS_HORARIOS' ? 'Cartão do Teams' : nome === 'TURNOS' ? 'Turnos da edição' : nome === 'TURNOS_DA_ARTE' ? 'Turnos da arte' : nome === 'TURNOS_DE_PLANTAO_DA_ARTE' ? 'Turnos de plantão' : nome === 'CODIGOS_DE_VERSAO' ? 'Códigos de versão' : nome === 'PAUTA_NO_TEABLE' ? 'Pauta no Teable' : 'Conexões');
 /** Por que a salvável ainda não pode sair (o salvo ainda não existe): o que a guarda na tela. */
 const semValor = (nome) =>
   nome === 'TRELLO_QUADRO' || nome === 'TEABLE_PG_ESQUEMA'

@@ -78,6 +78,7 @@ import { estadoPelasVersoes } from '../src/modelo/transformacoes.ts';
 import { ORDEM_DAS_VERSOES } from '../src/modelo/pauta.ts';
 import { NOTA_MAXIMA, criarNotasDasAlteracoes } from './notas-das-alteracoes.mjs';
 import { criarConversaDoCard } from './conversa-do-card.mjs';
+import { criarTranscricaoDaVoz } from './transcricao-da-voz.mjs';
 import { criarAvisosDoHoje } from './avisos-do-hoje.mjs';
 import { criarCardsAbertos } from './cards-abertos.mjs';
 import { areaDoComentario, avisosDaConversa, podeMexerNoComentario } from '../src/modelo/comentariosDoCard.ts';
@@ -108,6 +109,7 @@ import { diasEscritos, ehDaArte, excecaoDoPedido, nomeDaExcecao, padraoDoPedido,
 import { diasQueSupervisiona, rodizioDoPedido, trocaDoPedido } from '../src/modelo/supervisaoDoPlantao.ts';
 import { ilhasOcupadas } from '../src/modelo/ilhas.ts';
 import { conferirTurnos, turnosArrumados, turnosDaConfiguracao, turnosDoDia } from '../src/modelo/turnos.ts';
+import { codigosArrumados, codigosDaConfiguracao, conferirCodigos, registrarCodigosDeVersao, VARIAVEL_DOS_CODIGOS } from '../src/modelo/codigosDeVersao.ts';
 import { CABECALHO_DA_CHAVE, criarPadeiros } from './padeiros.mjs';
 import { DIAS_ANTES, DIAS_ANTES_DA_AGENDA, DIAS_DEPOIS, agendaDeFilmes, bancoDeFilmes, exibicoesDoFilme, diaEmBrasilia, filmesRecentes, horaDeBrasilia, somarDias } from './filmes-recentes.mjs';
 import { DIAS_DO_TRELLO, criarIndiceDoBuscar, dasAtracoes, doTrello, montarIndice } from './indice-do-buscar.mjs';
@@ -678,10 +680,11 @@ const DIAS_DA_CONTAGEM = 90;
  * @param esperaDoAviso quanto esperar, na subida, antes de conferir o webhook do quadro (#87): o Trello confere o
  *   endereço com um HEAD ao registrar, e o servidor precisa já estar ouvindo
  * @param recuperacao os limites da recuperação do que faltou (#88): { porPagina, paginas, dias }; os testes trocam
+ * @param buscarNoN8n o fetch da transcrição da mensagem de voz (#531, N8N_VOZ_TRANSCREVER); os testes trocam pelo n8n falso
  * @param buscarNoTeams o fetch do cartão da pauta no Teams (#135); relogio () => o instante de agora, para os horários
  *   dele: os testes trocam pelo Teams falso e por um relógio parado
  */
-export function criarApp({ db, env: portainer = process.env, estaticos = null, cache = criarCache(portainer), configuracao = criarConfiguracao(db, portainer), abrirPg: abrir = abrirPg, buscarNoTeable = fetch, buscarNoGitHub = fetch, agendar = (f, ms) => setInterval(f, ms), esperaDoAviso = 5000, recuperacao: limitesDaRecuperacao = {}, buscarNoTeams = fetch, relogio = () => new Date(), backup = null, teste = process.env.NODE_ENV === 'test', esperaDoApagar = ESPERA_DO_TRELLO_MS, demo = null, sessoes: sessoesDeFora = null, tempos: temposDeFora = null, esperaDaConferencia = teste ? 0 : ESPERA_DA_CONFERENCIA_MS, releituraDaVelha = teste ? 50 : RELEITURA_DA_VELHA_MS, ...modulos }) {
+export function criarApp({ db, env: portainer = process.env, estaticos = null, cache = criarCache(portainer), configuracao = criarConfiguracao(db, portainer), abrirPg: abrir = abrirPg, buscarNoTeable = fetch, buscarNoGitHub = fetch, agendar = (f, ms) => setInterval(f, ms), esperaDoAviso = 5000, recuperacao: limitesDaRecuperacao = {}, buscarNoTeams = fetch, buscarNoN8n = fetch, relogio = () => new Date(), backup = null, teste = process.env.NODE_ENV === 'test', esperaDoApagar = ESPERA_DO_TRELLO_MS, demo = null, sessoes: sessoesDeFora = null, tempos: temposDeFora = null, esperaDaConferencia = teste ? 0 : ESPERA_DA_CONFERENCIA_MS, releituraDaVelha = teste ? 50 : RELEITURA_DA_VELHA_MS, ...modulos }) {
   // #499: o tempo de cada trecho das leituras lentas no log (servidor/tempos.mjs, o PROMEIRO_TEMPOS); nos testes, só com
   // o PROMEIRO_TEMPOS posto
   const tempos = temposDeFora ?? criarTempos({ limite: teste && !portainer.PROMEIRO_TEMPOS ? Infinity : limiteDosTempos(portainer) });
@@ -881,6 +884,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const env = envDosModulos(valores, tabelas);
     // as praças da configuração (a coleção salva ou as de fábrica): o servidor passa estas a cada reconhecimento
     const g = { env, pracas: pracasDaConfiguracao(env), emCurso: 0, drenou: null };
+    // o universo dos códigos de versão (#442): a leitura das versões no servidor usa o da configuração de agora
+    registrarCodigosDeVersao(codigosDaConfiguracao(env));
     g.trello = fazer(fabricas.trello, env, { abrirPg: abrir, anexos, local: producoesLocais });
     g.acervo = fazer(fabricas.acervo, env, { abrirPg: abrir, trello: g.trello, buscar: buscarNoTeable });
     // #423: sem o Teable, o reconhecimento lê o cadastro do PROMeiro
@@ -1180,6 +1185,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const notasDasAlteracoes = criarNotasDasAlteracoes(db);
   // a conversa do card aberto universal (#246): os comentários da Produção, só no PROMeiro
   const conversaDoCard = criarConversaDoCard(db);
+  // a transcrição da mensagem de voz (#531): o áudio vai ao fluxo do n8n (N8N_VOZ_TRANSCREVER) e o texto volta para a mensagem
+  const transcricaoDaVoz = criarTranscricaoDaVoz({ env: portainer, conversa: conversaDoCard, buscar: buscarNoN8n });
   // os Avisos do Hoje (#270): os tirados no × de cada pessoa
   const avisosTirados = criarAvisosDoHoje(db);
   // a marca "mudou" do Hoje (#271): quando cada pessoa abriu cada card
@@ -5249,6 +5256,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       turnosDePlantao: { salvo: turnosDaConfiguracao(configuracao.valores(), 'plantao'), deFabrica: !salvos.has('TURNOS_DE_PLANTAO_DA_ARTE') },
       // o cartão da pauta no Teams (#135): os horários, o segredo que falta no Portainer e o último envio
       teams: { horarios: horariosDaConfiguracao(configuracao.valores()), deFabrica: !salvos.has('TEAMS_HORARIOS'), ...cartaoDoTeams.secao() },
+      // o universo dos códigos de versão (#442): todos da página leem; só o admin muda
+      versoes: { salvo: codigosDaConfiguracao(configuracao.valores()), deFabrica: !salvos.has(VARIAVEL_DOS_CODIGOS) },
     };
   }
 
@@ -5402,7 +5411,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     mudarConfiguracao(mudancas, { por: eu.email, voltouDe: entrada.id, quadro: lido?.quadro ?? null });
     console.log(`[configuração] ${eu.email} voltou à linha ${entrada.id} do histórico (${entrada.linhas.map((l) => l.oque).join(', ')})`);
     // as praças de agora vão junto: o navegador reconhece a praça da claquete com elas
-    return json(res, 200, { entradas: await historicoDaTela(eu), pracas: pracasParaONavegador(pracas) });
+    return json(res, 200, { entradas: await historicoDaTela(eu), pracas: pracasParaONavegador(pracas), codigosDeVersao: codigosDaConfiguracao(env) });
   }
 
   /**
@@ -5559,7 +5568,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (acao === '/trocar') return await trocarAConexao(res, eu, corpo);
       if (acao === '/voltar') return await voltarNoHistorico(res, eu, corpo);
       if (acao === '/virada') return mudarAVirada(res, eu, corpo);
-      if (corpo?.pracas === undefined && corpo?.card === undefined && corpo?.filmes === undefined && corpo?.turnos === undefined && corpo?.turnosDaArte === undefined && corpo?.turnosDePlantao === undefined && corpo?.teams === undefined) return json(res, 400, { erro: 'Nada veio para conferir.' });
+      if (corpo?.pracas === undefined && corpo?.card === undefined && corpo?.filmes === undefined && corpo?.turnos === undefined && corpo?.turnosDaArte === undefined && corpo?.turnosDePlantao === undefined && corpo?.teams === undefined && corpo?.versoes === undefined) return json(res, 400, { erro: 'Nada veio para conferir.' });
       // os turnos (#124): sem o Trello; vindo só eles, o quadro nem é lido
       if (corpo.turnos !== undefined && !Array.isArray(corpo.turnos)) return json(res, 400, { erro: 'Os turnos vieram incompletos.' });
       const turnosNovos = corpo.turnos === undefined ? null : turnosArrumados(corpo.turnos.slice(0, 20));
@@ -5578,14 +5587,19 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (corpo.teams !== undefined && !Array.isArray(corpo.teams)) return json(res, 400, { erro: 'Os horários do cartão vieram incompletos.' });
       const horariosNovos = corpo.teams === undefined ? null : horariosArrumados(corpo.teams.slice(0, 40));
       const dosHorarios = horariosNovos && conferirHorarios(horariosNovos, horariosDaConfiguracao(configuracao.valores()));
+      // o universo dos códigos de versão (#442): também sem o Trello
+      if (corpo.versoes !== undefined && !Array.isArray(corpo.versoes)) return json(res, 400, { erro: 'Os códigos de versão vieram incompletos.' });
+      const codigosNovos = corpo.versoes === undefined ? null : codigosArrumados(corpo.versoes.slice(0, 40));
+      const dosCodigos = codigosNovos && conferirCodigos(codigosNovos, codigosDaConfiguracao(configuracao.valores()));
+      const comOsCodigos = codigosNovos ? { [VARIAVEL_DOS_CODIGOS]: JSON.stringify(codigosNovos) } : {};
       const semTrello = corpo.pracas === undefined && corpo.card === undefined && corpo.filmes === undefined;
       if (semTrello) {
-        const partes = [dosTurnos, dosDaArte, dosDePlantao, dosHorarios].filter(Boolean);
+        const partes = [dosTurnos, dosDaArte, dosDePlantao, dosHorarios, dosCodigos].filter(Boolean);
         const conferencia = partes.length === 1 ? partes[0] : { ok: partes.every((c) => c.ok), itens: partes.flatMap((c) => c.itens), muda: partes.flatMap((c) => c.muda) };
         if (acao === '/conferir') return json(res, 200, conferencia);
         if (!conferencia.ok) return json(res, 422, { erro: 'A conferência não passou: nada foi salvo.', conferencia });
-        mudarConfiguracao({ ...comOsTurnos, ...(horariosNovos ? { TEAMS_HORARIOS: JSON.stringify(horariosNovos) } : {}) }, { por: eu.email });
-        console.log(`[configuração] ${eu.email} salvou ${[...nomesDosTurnos, horariosNovos && 'os horários do cartão do Teams'].filter(Boolean).join(' e ')}: ${conferencia.muda.map((m) => m.oque).join(', ') || 'sem mudança'}`);
+        mudarConfiguracao({ ...comOsTurnos, ...(horariosNovos ? { TEAMS_HORARIOS: JSON.stringify(horariosNovos) } : {}), ...comOsCodigos }, { por: eu.email });
+        console.log(`[configuração] ${eu.email} salvou ${[...nomesDosTurnos, horariosNovos && 'os horários do cartão do Teams', codigosNovos && 'os códigos de versão'].filter(Boolean).join(' e ')}: ${conferencia.muda.map((m) => m.oque).join(', ') || 'sem mudança'}`);
         return json(res, 200, soAPauta ? { ...secoesDaPauta(), parcial: true } : await lerAsSecoes());
       }
       const pracas = corpo.pracas === undefined ? null : secaoDoPedido(corpo);
@@ -5602,7 +5616,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // a praça dos filmes é uma das praças que vão valer: as do pedido, quando as praças mudam junto
       const sessoes = filmesNovos && (await sessoesDoCadastro(cadastros)).sessoes;
       const dosFilmes = filmesNovos && conferirSecaoDosFilmes(env, lido.quadro, filmesNovos, { pracas: pracas ? pracas.pracas : geracao.pracas, sessoes });
-      const partes = [daPraca, doCard?.conferencia, dosFilmes, dosTurnos, dosDaArte, dosDePlantao, dosHorarios].filter(Boolean);
+      const partes = [daPraca, doCard?.conferencia, dosFilmes, dosTurnos, dosDaArte, dosDePlantao, dosHorarios, dosCodigos].filter(Boolean);
       const conferencia = {
         ok: partes.every((c) => c.ok),
         itens: partes.flatMap((c) => c.itens),
@@ -5633,12 +5647,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
           ...(filmesNovos ? mudancasDosFilmes(filmesNovos) : {}),
           ...comOsTurnos,
           ...(horariosNovos ? { TEAMS_HORARIOS: JSON.stringify(horariosNovos) } : {}),
+          ...comOsCodigos,
           LIGADO_A_MAO: JSON.stringify(aMao),
         },
         { por: eu.email, quadro: lido.quadro },
       );
       const criadas = completa?.criadas.length ? ` (opção criada no Trello: ${completa.criadas.join(', ')})` : '';
-      console.log(`[configuração] ${eu.email} salvou ${[pracas && 'as praças', card && 'o card', filmesNovos && 'os filmes', ...nomesDosTurnos, horariosNovos && 'os horários do cartão do Teams'].filter(Boolean).join(' e ')}: ${conferencia.muda.map((m) => m.oque).join(', ') || 'sem mudança'}${criadas}`);
+      console.log(`[configuração] ${eu.email} salvou ${[pracas && 'as praças', card && 'o card', filmesNovos && 'os filmes', ...nomesDosTurnos, horariosNovos && 'os horários do cartão do Teams', codigosNovos && 'os códigos de versão'].filter(Boolean).join(' e ')}: ${conferencia.muda.map((m) => m.oque).join(', ') || 'sem mudança'}${criadas}`);
       return json(res, 200, await lerAsSecoes());
     } catch (e) {
       console.warn(`[configuração] ${e instanceof Error ? e.message : e}`);
@@ -6148,7 +6163,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         // os papéis do "ver como" (#276), só para o Administrador: cada um com tudo o que pode, para o seletor
         const verComo = eu.papel?.id === ADMIN ? { papeisParaVer: papeisParaVer(papeis.papeis()) } : {};
         // minhasPracas: as praças da pessoa (#203, null é todas); `pracas` são as da Configuração
-        return json(res, 200, { ...eu, minhasPracas: eu.pracas ?? null, trello: trello.ligado, conectores: conectoresDe(env), filmes: filmes.ligado, tour, toursDasTelas, pracas: pode(eu, 'ver') ? pracasParaONavegador(pracas) : [], admin, coordenacao: pode(eu, 'pauta'), ...(admin ? { novidades } : {}), ...verComo, ...dela, ...(acessoDaDemo ? { demo: await acessoDaDemo.estado(req) } : {}) });
+        return json(res, 200, { ...eu, minhasPracas: eu.pracas ?? null, trello: trello.ligado, conectores: conectoresDe(env), filmes: filmes.ligado, tour, toursDasTelas, pracas: pode(eu, 'ver') ? pracasParaONavegador(pracas) : [], codigosDeVersao: codigosDaConfiguracao(env), admin, coordenacao: pode(eu, 'pauta'), ...(admin ? { novidades } : {}), ...verComo, ...dela, ...(acessoDaDemo ? { demo: await acessoDaDemo.estado(req) } : {}) });
       }
       // sem login: o navegador pode se apresentar com o perfil local, se o modo de teste permitir; senão, a tela de
       // entrar da rede local (#213). Quem trouxe um JWT do Access que não conferiu fica com o aviso de sempre
@@ -8173,7 +8188,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    *        Os `arquivos` são os ids do que a pessoa subiu antes (…/arquivo) para ele; com arquivo, o texto é opcional
    *   POST …/conversa/arquivo (o arquivo no corpo, o nome em x-arquivo; #526): sobe o arquivo do próximo comentário,
    *        conferido pela regra de src/modelo/arquivosDaConversa.ts. 201 { arquivo }. A mensagem de voz (#529) manda a
-   *        duração, em ms, em x-duracao
+   *        duração, em ms, em x-duracao.
+   *        Com N8N_VOZ_TRANSCREVER, a voz também vai ao n8n e o texto volta para a mensagem (#531)
    *   POST …/conversa/<id>/editar { texto }: só quem escreveu, a qualquer momento (a marca "editado")
    *   POST …/conversa/<id>/apagar | voltar: quem escreveu e o administrador (o voltar é o desfazer)
    *   POST …/conversa/visto: a pessoa abriu a conversa; a visita fica marcada e os avisos dela no card somem
@@ -8199,6 +8215,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (recusa) return json(res, 400, { erro: recusa });
       const arquivo = conversaDoCard.guardarArquivo({ producao, nome: recebido.nome, mime: mimeNaConversa(recebido.nome), dados: recebido.dados, quem: eu.email, em: agora, duracao });
       console.log(`[conversa] ${eu.email} subiu ${arquivo.nome} (${tamanhoEscrito(arquivo.tamanho)}) em ${producao}`);
+      // a transcrição (#531) segue sozinha: a resposta não espera o n8n, e o aviso ao vivo manda a conversa se reler
+      if (comDuracao && transcricaoDaVoz.ligada()) void transcricaoDaVoz.pedir({ id: arquivo.id, nome: arquivo.nome, mime: arquivo.mime, duracao, dados: recebido.dados }, avisarAConversa);
       return json(res, 201, { arquivo });
     }
     if (cid) {

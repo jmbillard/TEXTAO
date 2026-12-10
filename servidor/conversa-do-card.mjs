@@ -7,7 +7,7 @@
    Produção na chave, quem mandou (o e-mail) e o comentário. O arquivo sobe antes do comentário (solto, sem comentário) e
    se liga a ele quando o comentário sai. O comentário apagado esconde os arquivos dele; depois de um dia, eles somem do
    banco, como o arquivo que subiu e nunca virou comentário. A mensagem de voz (#529) guarda a duração (em ms) na
-   coluna `duracao`. */
+   coluna `duracao`; a transcrição (#531) fica em `transcricao`, e `transcrevendo` marca a que está a caminho. */
 import { randomUUID } from 'node:crypto';
 import { ROTA_DOS_ANEXOS } from './anexos.mjs';
 
@@ -72,8 +72,8 @@ export function criarConversaDoCard(db) {
     guardarArquivo: db.prepare("INSERT INTO anexos (id, tipo, chave, nome, mime, dados, em, quem, tamanho, duracao) VALUES (?, 'conversa', ?, ?, ?, ?, ?, ?, ?, ?)"),
     arquivoSolto: db.prepare("SELECT id FROM anexos WHERE tipo = 'conversa' AND id = ? AND chave = ? AND quem = ? AND comentario IS NULL"),
     ligarArquivo: db.prepare("UPDATE anexos SET comentario = ? WHERE tipo = 'conversa' AND id = ?"),
-    arquivosDaProducao: db.prepare("SELECT id, nome, mime, tamanho, duracao, comentario FROM anexos WHERE tipo = 'conversa' AND chave = ? AND comentario IS NOT NULL ORDER BY em, rowid"),
-    arquivosDoComentario: db.prepare("SELECT id, nome, mime, tamanho, duracao, comentario FROM anexos WHERE tipo = 'conversa' AND comentario = ? ORDER BY em, rowid"),
+    arquivosDaProducao: db.prepare("SELECT id, nome, mime, tamanho, duracao, transcricao, transcrevendo, comentario FROM anexos WHERE tipo = 'conversa' AND chave = ? AND comentario IS NOT NULL ORDER BY em, rowid"),
+    arquivosDoComentario: db.prepare("SELECT id, nome, mime, tamanho, duracao, transcricao, transcrevendo, comentario FROM anexos WHERE tipo = 'conversa' AND comentario = ? ORDER BY em, rowid"),
     // o arquivo de um comentário à vista (nem ele nem o comentário de cima apagados), ou o solto, que ainda vai sair
     arquivo: db.prepare(
       `SELECT a.nome, a.mime, a.dados FROM anexos a LEFT JOIN conversa_do_card c ON c.id = a.comentario LEFT JOIN conversa_do_card pai ON pai.id = c.fio
@@ -84,6 +84,10 @@ export function criarConversaDoCard(db) {
       `SELECT a.id, a.nome, a.mime, a.dados FROM anexos a JOIN conversa_do_card c ON c.id = a.comentario LEFT JOIN conversa_do_card pai ON pai.id = c.fio
        WHERE a.tipo = 'conversa' AND a.id = ? AND a.chave = ? AND c.apagado_em IS NULL AND pai.apagado_em IS NULL`,
     ),
+    transcrevendo: db.prepare("UPDATE anexos SET transcrevendo = 1, transcricao = NULL WHERE tipo = 'conversa' AND id = ?"),
+    transcrita: db.prepare("UPDATE anexos SET transcrevendo = 0, transcricao = ? WHERE tipo = 'conversa' AND id = ?"),
+    semTranscricao: db.prepare("UPDATE anexos SET transcrevendo = 0 WHERE tipo = 'conversa' AND id = ?"),
+    esquecerTranscricoes: db.prepare("UPDATE anexos SET transcrevendo = 0 WHERE tipo = 'conversa' AND transcrevendo = 1"),
     esquecerArquivos: db.prepare(
       `DELETE FROM anexos WHERE tipo = 'conversa' AND ((comentario IS NULL AND em < ?)
        OR comentario IN (SELECT c.id FROM conversa_do_card c LEFT JOIN conversa_do_card pai ON pai.id = c.fio WHERE c.apagado_em < ? OR pai.apagado_em < ?))`,
@@ -100,6 +104,7 @@ export function criarConversaDoCard(db) {
     tamanho: Number(a.tamanho ?? 0),
     caminho: `${ROTA_DOS_ANEXOS}/${a.id}/${encodeURIComponent(a.nome)}`,
     ...(a.duracao ? { duracao: Number(a.duracao) } : {}),
+    ...(a.transcricao ? { transcricao: a.transcricao } : a.transcrevendo ? { transcrevendo: true } : {}),
   });
   const paraFora = (l, arquivos = q.arquivosDoComentario.all(l.id)) => ({
     id: l.id,
@@ -113,6 +118,8 @@ export function criarConversaDoCard(db) {
     resolvido: null,
     arquivos: arquivos.map(arquivoParaFora),
   });
+  // a transcrição que estava a caminho quando o servidor parou não volta mais: a voz fica sem ela
+  q.esquecerTranscricoes.run();
   /** O comentário (apagado ou não) da Produção, como está no banco. */
   const cru = (producao, id) => q.um.get(id, producao) ?? null;
   return {
@@ -156,6 +163,12 @@ export function criarConversaDoCard(db) {
       q.guardarArquivo.run(id, producao, nome, mime, b, em, String(quem).toLowerCase(), b.length, duracao);
       return arquivoParaFora({ id, nome, mime, tamanho: b.length, duracao });
     },
+    /** A transcrição da mensagem de voz (#531) saiu para o n8n: o arquivo mostra "a caminho" até ela voltar. */
+    transcrevendo: (id) => void q.transcrevendo.run(id),
+    /** O texto voltou: fica gravado junto do arquivo. */
+    transcrita: (id, texto) => void q.transcrita.run(texto, id),
+    /** O n8n falhou ou não devolveu texto: a voz fica sem transcrição. */
+    semTranscricao: (id) => void q.semTranscricao.run(id),
     /** O arquivo subiu por esta pessoa, nesta Produção, e ainda não está em nenhum comentário? */
     arquivoSolto: (producao, id, email) => !!q.arquivoSolto.get(String(id), producao, String(email).toLowerCase()),
     /** O arquivo para abrir (o do comentário apagado não abre); null se não existe. */

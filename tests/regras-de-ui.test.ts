@@ -5,7 +5,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { acharChecksVerdes, acharCoresSoltas, acharUnhas, componentesExportados, nomesDoCatalogo, semComentarios, type Achado } from '../src/modelo/checagemDeUi';
+import { acharChecksVerdes, acharCoresSoltas, acharImagensEmPorcentagem, acharUnhas, caixasComProporcao, componentesExportados, nomesDoCatalogo, semComentarios, type Achado } from '../src/modelo/checagemDeUi';
 import { CHECKS_VERDES_CONHECIDOS, CORES_SOLTAS_CONHECIDAS, SEM_LINHA_NO_CATALOGO, UNHAS_CONHECIDAS, type ExcecaoDeArquivo } from './ui-excecoes';
 
 const RAIZ = join(__dirname, '..');
@@ -38,6 +38,15 @@ describe('as regras de UI (#447)', () => {
   it('nenhum check verde: o ícone certo (ou o ✓) na cor de sucesso', () => {
     const achados = arquivos.flatMap((f) => acharChecksVerdes(f.nome, f.conteudo));
     expect(novos(achados, CHECKS_VERDES_CONHECIDOS), 'o estado vai na BolinhaDeEstado').toEqual([]);
+  });
+
+  it('nenhuma imagem com width/height em % dentro de caixa com aspect-ratio, fora do position: absolute (#537)', () => {
+    const caixas = new Set(arquivos.filter((f) => f.nome.endsWith('.css')).flatMap((f) => caixasComProporcao(f.conteudo)));
+    const achados = arquivos.filter((f) => f.nome.endsWith('.css')).flatMap((f) => acharImagensEmPorcentagem(f.nome, f.conteudo, caixas));
+    expect(
+      achados.map((a) => `${a.arquivo}:${a.linha} ${a.trecho}`),
+      'no WebKit (o Safari do iPhone), cada imagem assim trava a rolagem ao carregar: ponha position: absolute; inset: 0 na imagem (a caixa com position: relative)',
+    ).toEqual([]);
   });
 
   it('nenhum componente novo em src/ui sem linha no catálogo (docs/componentes.md)', () => {
@@ -116,6 +125,26 @@ export function Exemplo() {
     expect(exportados).toEqual(['BolinhaDeEstado', 'PecaNovaDois', 'PecaNova']);
     expect(exportados.filter((n) => !catalogo.has(n)).sort()).toEqual(['PecaNova', 'PecaNovaDois']);
     expect(catalogo.has('botao')).toBe(true);
+  });
+
+  it('acusa a imagem em % dentro da caixa com aspect-ratio, e deixa passar a absoluta e a da caixa em px (#537)', () => {
+    const css = `
+.capa { position: relative; aspect-ratio: 2 / 3; }
+.grade[data-x='1'] .quadro, .outra { aspect-ratio: 1 / 1; }
+.icone { width: 32px; height: 32px; }
+.capa img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.lista .quadro > img.carregou { width: 100%; height: 100%; }
+.capa img.solta { position: absolute; inset: 0; width: 100%; height: 100%; }
+.icone img { width: 100%; height: 100%; }
+.capa img.so-largura { width: 100%; }
+.sem-proporcao { aspect-ratio: auto; }
+.sem-proporcao img { width: 100%; height: 100%; }
+`;
+    const caixas = new Set(caixasComProporcao(css));
+    expect([...caixas].sort()).toEqual(['capa', 'outra', 'quadro']);
+    expect(acharImagensEmPorcentagem('src/ui/exemplo.css', css, caixas).map((a) => a.linha)).toEqual([5, 6]);
+    // a caixa pode estar em outro arquivo
+    expect(acharImagensEmPorcentagem('src/ui/outro.css', '.capa img { width: 100%; height: 100%; }', caixas)).toHaveLength(1);
   });
 
   it('o leitor tira os comentários sem mexer nas linhas nem nos textos', () => {
