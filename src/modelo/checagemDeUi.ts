@@ -1,11 +1,12 @@
 /* A checagem das regras de UI (#447): lê o CSS e o TSX de `src/ui` e acusa o que o `CLAUDE.md` proíbe, sem tela:
    - cor solta (hex, rgb, hsl... literal) fora da definição dos tokens;
    - "unha" (borda colorida grossa na esquerda do item);
-   - check verde (o ícone check com a cor de sucesso).
+   - check verde (o ícone check com a cor de sucesso);
+   - imagem com width/height em % dentro de caixa com aspect-ratio (#537: no WebKit, trava a rolagem).
    A lista de exceções conhecidas mora em `tests/ui-excecoes.ts`: o que já existe e quebra a regra fica lá, com o
    motivo, e a checagem só falha com coisa nova. Aqui só a leitura, sem arquivo. */
 
-export type TipoDeAchado = 'cor-solta' | 'unha' | 'check-verde';
+export type TipoDeAchado = 'cor-solta' | 'unha' | 'check-verde' | 'imagem-em-porcentagem';
 
 export interface Achado {
   tipo: TipoDeAchado;
@@ -130,6 +131,40 @@ export function acharChecksVerdes(arquivo: string, conteudo: string): Achado[] {
     for (const m of texto.matchAll(/<Icone\b[^>]*?nome=(?:\{)?['"]certo['"][^>]*>/g)) if (corVerde.test(m[0]) || /(?:color|stroke|fill)['"]?\s*[:=]\s*\{?['"`]?(?:green|lime)/i.test(m[0]) || /var\(\s*--ok\b/.test(m[0])) achados.push({ tipo: 'check-verde', arquivo, linha: linhaDe(m.index ?? 0), trecho: m[0].slice(0, 60) });
   }
   return achados;
+}
+
+/** As regras de um CSS sem comentários: cada seletor (separado por vírgula), o corpo e a linha onde a regra começa. */
+function regrasDoCss(conteudo: string): { seletores: string[]; corpo: string; linha: number }[] {
+  const texto = semComentarios(conteudo, true);
+  return [...texto.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => {
+    const inicio = (m.index ?? 0) + m[1].length - m[1].trimStart().length;
+    return { seletores: m[1].split(',').map((x) => x.trim()), corpo: m[2], linha: texto.slice(0, inicio).split('\n').length };
+  });
+}
+
+/** As classes da última parte do seletor: em `.grade[data-x] .capa:hover`, a `capa`. */
+const classesDoFim = (seletor: string) => [...(seletor.split(/[\s>+~]+/).pop() ?? '').replace(/\[[^\]]*\]|::?[\w-]+(?:\([^)]*\))?/g, '').matchAll(/\.([\w-]+)/g)].map((m) => m[1]);
+
+/** As classes das caixas com `aspect-ratio` (a altura sai da largura), de todas as regras do CSS. */
+export function caixasComProporcao(conteudo: string): string[] {
+  return regrasDoCss(conteudo)
+    .filter((r) => /(?:^|[;\s])aspect-ratio\s*:\s*(?!auto\b)[\d.]/.test(r.corpo))
+    .flatMap((r) => r.seletores.flatMap(classesDoFim));
+}
+
+/** #537: a imagem com `width: 100%; height: 100%` dentro de uma caixa com `aspect-ratio` faz o WebKit (o Safari do
+    iPhone) travar a rolagem a cada imagem que carrega. Com `position: absolute; inset: 0`, os 100% passam a se medir pela
+    caixa e a trava some. `caixas`: as de `caixasComProporcao`, de todos os arquivos. */
+export function acharImagensEmPorcentagem(arquivo: string, conteudo: string, caixas: Set<string>): Achado[] {
+  return regrasDoCss(conteudo)
+    .filter((r) => /(?:^|[;\s])width\s*:\s*100%/.test(r.corpo) && /(?:^|[;\s])height\s*:\s*100%/.test(r.corpo) && !/position\s*:\s*absolute/.test(r.corpo))
+    .flatMap((r) => {
+      const seletor = r.seletores.find((x) => {
+        const partes = x.split(/[\s>+~]+/);
+        return /^img\b/.test(partes[partes.length - 1]) && partes.length > 1 && classesDoFim(partes.slice(0, -1).join(' ')).some((c) => caixas.has(c));
+      });
+      return seletor ? [{ tipo: 'imagem-em-porcentagem' as const, arquivo, linha: r.linha, trecho: seletor.slice(0, 60) }] : [];
+    });
 }
 
 /** Os componentes exportados de um arquivo `.tsx` (as funções e constantes que começam com maiúscula e são JSX). */

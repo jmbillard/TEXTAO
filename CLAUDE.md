@@ -10,6 +10,12 @@ muda código ou dados vai para um **subagente** novo, um ticket por vez na ordem
 completo; o gestor confere o que voltou antes de seguir e continua livre para a conversa. Consultas rápidas e
 respostas ficam com o gestor. Ao delegar ou conferir, siga `docs/agents/gestao.md`.
 
+## n8n e Teable
+
+Os agentes sempre têm acesso ao n8n e ao Teable de verdade, pelos segredos de rede do ambiente. Ler pode sempre, sem
+pedir. Criar ou mudar (um fluxo, uma tabela, um campo, um registro) só com a autorização do usuário para aquilo. Veja
+as cercas em `docs/agents/gestao.md`.
+
 ## Regras de UI
 
 - Nada de "unha": nenhum item, cartão, linha ou bloco leva faixa colorida na borda esquerda (`border-left` grosso, `box-shadow: inset Npx 0 0`, `border-inline-start`); o estado vai numa bolinha ou etiqueta, no fundo levemente tingido ou no texto.
