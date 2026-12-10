@@ -9,7 +9,7 @@
    filtros no botão quadrado (sem a contagem). Abrir e fechar anima a largura; com o movimento reduzido, troca direto.
    A faixa do celular em pé tem as mesmas seções, só com os ícones (também na escolhida) e sem números; um toque troca
    na hora. */
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
 import { Icone, type NomeIcone } from './icones';
 import { PilulaDeFiltro } from './pecas';
@@ -55,18 +55,33 @@ export interface PropsDaDock<V extends string, C extends string, S extends strin
   children: ReactNode;
 }
 
-/** A Dock aberta ou recolhida, por aparelho (só uma comodidade de quem vê; sem o armazenamento, aberta). No celular
-    deitado e no tablet ela começa recolhida: aberta, come a altura de um e a largura que a Lista do outro precisa. */
+/** A Dock aberta ou recolhida, por aparelho (só uma comodidade de quem vê; sem o armazenamento, aberta). No tablet
+    ela começa recolhida e a pessoa abre: aberta, come a largura que a Lista precisa. No celular deitado ela fica sempre
+    recolhida (aberta, come a altura que sobra), sem abrir e sem ler nem gravar a escolha guardada. */
 const CHAVE = 'promeiro:producoes.dock';
 const COMECA_RECOLHIDA = '(max-height: 500px), (max-width: 1024px)';
+const CELULAR_DEITADO = '(min-width: 601px) and (max-height: 500px)';
+const casa = (consulta: string) => typeof matchMedia === 'function' && matchMedia(consulta).matches;
+function useNoCelularDeitado() {
+  const [sim, setSim] = useState(() => casa(CELULAR_DEITADO));
+  useEffect(() => {
+    if (typeof matchMedia !== 'function') return;
+    const m = matchMedia(CELULAR_DEITADO);
+    const mudou = () => setSim(m.matches);
+    m.addEventListener('change', mudou);
+    return () => m.removeEventListener('change', mudou);
+  }, []);
+  return sim;
+}
 function abertaDeInicio() {
+  if (casa(CELULAR_DEITADO)) return false;
   try {
     const lembrada = localStorage.getItem(CHAVE);
     if (lembrada) return lembrada === 'aberta';
   } catch {
     // sem o armazenamento: o começo de sempre
   }
-  return !(typeof matchMedia === 'function' && matchMedia(COMECA_RECOLHIDA).matches);
+  return !casa(COMECA_RECOLHIDA);
 }
 function lembrar(aberta: boolean) {
   try {
@@ -83,7 +98,12 @@ export function DockDasProducoes<V extends string, C extends string, S extends s
     setAberta(sim);
     if (!comeca) lembrar(sim);
   };
-  const forma = emPe ? 'faixa' : aberta ? 'aberta' : 'recolhida';
+  const deitado = useNoCelularDeitado() && !comeca;
+  // ao sair do celular deitado, a Dock volta ao que a pessoa guardou
+  useEffect(() => {
+    if (!deitado && !comeca) setAberta(abertaDeInicio());
+  }, [deitado, comeca]);
+  const forma = emPe ? 'faixa' : aberta && !deitado ? 'aberta' : 'recolhida';
   const larga = forma === 'aberta';
   const seletor = <T extends string>(rotulo: string, dado: string, e: Escolha<T>) => <SeletorComIcones rotulo={rotulo} dado={dado} className={`dock-${dado}`} opcoes={e.opcoes} escolhida={e.escolhida} escolher={e.escolher} soIcone={!larga} dePe={forma === 'recolhida'} />;
   const doSubgrupo = <SeletorComIcones rotulo="Subgrupo" dado="subgrupo" className="dock-subgrupo" laranja opcoes={subgrupo.opcoes} escolhida={subgrupo.escolhida} escolher={subgrupo.escolher} desligar={() => subgrupo.escolher(null)} soIcone={!larga} dePe={forma === 'recolhida'} />;
@@ -142,7 +162,7 @@ export function DockDasProducoes<V extends string, C extends string, S extends s
     </>
   ) : (
     <>
-      {forma === 'recolhida' && (
+      {forma === 'recolhida' && !deitado && (
         <>
           <button type="button" className="botao-icone dock-abrir" aria-label="Abrir a Dock" title="Abrir a Dock" onClick={() => mudar(true)}>
             <Icone nome="direita" tam={17} traco={1.9} />

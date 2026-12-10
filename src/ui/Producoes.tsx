@@ -5,14 +5,14 @@ import { lembrarAOrdemDosCards, lembrarOQuadro, lerEscolhasDaArte, ordemDosCards
 import { podarAOrdemDosCards, type EscolhaDoQuadro, type OpcaoDasColunas, type OrdemDosCards, type Subgrupo } from '../modelo/quadroDasProducoes';
 import { QuadroDasProducoes } from './QuadroDasProducoes';
 import { etiquetaComparavel } from '../modelo/etiquetas';
-import { blocosRecolhidos, campanhaDoFiltro, filtrosDasProducoes, lembrarFiltroDaCampanha, lembrarFiltrosDasProducoes, lembrarVisaoDasProducoes, visaoDasProducoes, lerCampanhas, lerProducaoAberta, type ProducaoAberta as ProducaoLida, desfazerEtapaDaProducao, lembrarOrdemDasPracas, lembrarRecolhidos, diasLembrados, lembrarOsDias, tamanhosDasPracas, lembrarOsTamanhos, lerProducoesPorPraca, mudarEtapaDaProducao, mudarDesignerDaProducao, ordemDasPracas, armazenamento, lerPautaDaEdicao, minhasPracasNoPapel, mudarEdicaoDaClaquete, pode, desfazerOPedido, lerORascunhoDoPedido, guardarORascunhoDoPedido, type RascunhoDoPedidoLido } from '../dados/armazenamento';
+import { blocosRecolhidos, filtrosDasProducoes, lembrarFiltrosDasProducoes, lembrarVisaoDasProducoes, visaoDasProducoes, lerProducaoAberta, type ProducaoAberta as ProducaoLida, desfazerEtapaDaProducao, lembrarOrdemDasPracas, lembrarRecolhidos, diasLembrados, lembrarOsDias, tamanhosDasPracas, lembrarOsTamanhos, lerProducoesPorPraca, mudarEtapaDaProducao, mudarDesignerDaProducao, ordemDasPracas, armazenamento, lerPautaDaEdicao, minhasPracasNoPapel, mudarEdicaoDaClaquete, pode, desfazerOPedido, lerORascunhoDoPedido, guardarORascunhoDoPedido, type RascunhoDoPedidoLido } from '../dados/armazenamento';
 import { podeMexerNaArte } from '../modelo/papeis';
 import { EDICAO_DA_COLUNA, contaDasMinhas, semanasDaEdicao, soAsMinhas, telaDaEdicao } from '../modelo/producoesDaEdicao';
 import { pracasRegistradas } from '../modelo/pracas';
 import type { LinhaDaPauta } from '../modelo/pauta';
 import type { EscalaNaPauta } from '../modelo/escalaNaPauta';
 import { ClaqueteAberta, versoesDaClaqueteNaPauta, type ClaqueteNaTela } from './pecasDaPauta';
-import { ARRASTA_PARA, BOTOES_DO_CARD, COLUNAS_DO_BLOCO, NOME_DO_TAMANHO, PRACAS_ABERTAS_NO_CELULAR, ROTULO_DA_COLUNA, TAMANHOS_DE_INICIO, larguraDasColunas, larguraDaPraca, girarNaPraca, tamanhosDaPraca, proximoTamanho, abertasComOsMeus, abertasNoComeco, quantasCabem, abrirAPraca, blocoDoCard, blocoVazio, comOCard, semOsApagados, siglaDoBloco, diasDaColuna, diaRecolhido, lembrarODia, SECAO_EM_APROVACAO, naFrente, naOrdem, naOrdemDaPilha, ordemComAsAbertas, nomeDoFiltro, soDaCampanha, type CardDaProducao, type BlocoDaPraca, type ColunaDoBloco, type TamanhoDoCard, type TamanhosDasColunas, type TamanhosDasPracas, type TelaDeProducoes } from '../modelo/producoesPorPraca';
+import { ARRASTA_PARA, BOTOES_DO_CARD, COLUNAS_DO_BLOCO, NOME_DO_TAMANHO, PRACAS_ABERTAS_NO_CELULAR, ROTULO_DA_COLUNA, TAMANHOS_DE_INICIO, larguraDasColunas, larguraDaPraca, girarNaPraca, tamanhosDaPraca, proximoTamanho, abertasComOsMeus, abertasNoComeco, quantasCabem, abrirAPraca, blocoDoCard, blocoVazio, comOCard, semOsApagados, siglaDoBloco, diasDaColuna, diaRecolhido, lembrarODia, SECAO_EM_APROVACAO, naFrente, naOrdem, naOrdemDaPilha, ordemComAsAbertas, type CardDaProducao, type BlocoDaPraca, type ColunaDoBloco, type TamanhoDoCard, type TamanhosDasColunas, type TamanhosDasPracas, type TelaDeProducoes } from '../modelo/producoesPorPraca';
 import { criarMudancasNaHora } from '../modelo/mudancasNaHora';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { contaDasPrioridades, contasDosFiltros, filtrosQueEscondemTudo, fraseDoFiltroQueEsconde, soAsPrioridadesDaTela, soComOsFiltros, type FiltrosDasProducoes } from '../modelo/filmesEVts';
@@ -21,7 +21,6 @@ import { categoriaDaAtracao } from '../modelo/vocabularios';
 import { CargaNaBarra, GruposDasProducoes } from './GruposDasProducoes';
 import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
 import { Vagas } from './vagas';
-import type { CampanhaDoCard } from '../modelo/campanhas';
 import { LER_ANDAMENTO_MS } from './fila';
 import { Icone } from './icones';
 import { useFiltroDasPrioridades } from './topoDaAgenda';
@@ -32,7 +31,6 @@ import { CaixinhaDoDesfazer } from './desfazer';
 import { diaEscrito, hojeEmSaoPaulo, prazoEscrito } from '../modelo/prazo';
 import { PrazoDoCardNaTela, PrazoNaTela, temPrazoAVista, useDefinirPrazo } from './PrazoDaProducao';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
-import { CampanhaDoFiltro, EscolherCampanha } from './FiltroDaCampanha';
 import { DockDasProducoes } from './DockDasProducoes';
 import { ProducaoAberta } from './ProducaoAberta';
 import { adiantarAProducao, adiantarNoCard, jaLida } from './adiantarProducao';
@@ -96,10 +94,6 @@ import { CASCATA_MS } from './cena';
    lupa do topo busca no histórico todo, também os entregues antigos (src/ui/BuscaDasProducoes.tsx). #350: na
    visualização escolhida (o Kanban e a Lista, em qualquer agrupamento): as mesmas praças, colunas e grupos, só com os
    cards que batem, e as entregues antigas na coluna Entregue (src/modelo/buscaDasProducoes.ts); o Esc limpa.
-   #179: o filtro por campanha. O botão "Campanha" na ponta da linha do título escolhe a (a etiqueta do card abre a página dela, #171)
-   campanha, e as praças de sempre mostram só as Produções dela, com as contagens acompanhando; o nome fica ao lado do
-   título ("só" e a etiqueta), e o × dele ou o Esc tiram o filtro. Os cards que saem esmaecem, os que ficam deslizam
-   (o FLIP) e os que chegam vêm em cascata, de coluna em coluna. A escolha fica lembrada por pessoa.
    #210: com espaço, os cards de uma coluna ficam em grade; cada praça rola sozinha (a área só rola para o lado), e o
    nome preso da coluna mantém a quina redonda com os cards passando por baixo; a tela abre com o que couber expandido;
    o prazo é o escolhido no card aberto ou o dia da claquete (nunca a exibição) e, sem ele, nada; o "Entregar" e o
@@ -618,7 +612,7 @@ function CardDeAntes({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { 
             identidade
           )}
           {/* a etiqueta da campanha (#178): a primeira ligada e "+N" das outras; sempre montada, para a que chega carimbar.
-              O clique abre a página da campanha, como em todas as telas (#171); o filtro é o botão "Campanha" do topo */}
+             O clique abre a página da campanha, como em todas as telas (#171) */}
           {!linha && !item && <EtiquetaDaCampanha campanhas={c.campanhas} />}
           {/* as artes do item (#269), no lugar da conta */}
           {listaDeArtes}
@@ -1351,27 +1345,9 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   // a busca no histórico (#161): com o termo, a lista dos achados fica no lugar dos blocos (e sai animando)
   const [busca, setBusca] = useBuscaDaTela();
   const buscaAtiva = !!busca.trim();
-  /* o filtro por campanha (#179), lembrado por pessoa. Escolhida a campanha, o filtro vale na hora: os cards de fora
-     fecham a vaga e os que ficam deslizam (#217, como os outros filtros); `refiltrou` é o instante em que vale, com o
-     deslize de todos */
-  const [filtro, setFiltro] = useState<CampanhaDoCard | null>(campanhaDoFiltro);
+  // o instante em que um filtro vale, com o deslize de todos os cards (#217, como na Fila)
   const [refiltrou, setRefiltrou] = useState(false);
-  const filtroAgora = useRef(filtro);
-  filtroAgora.current = filtro;
-  const aplicarOFiltro = useCallback((c: CampanhaDoCard | null) => {
-    setFiltro(c);
-    setRefiltrou(true);
-    void lembrarFiltroDaCampanha(c);
-  }, []);
-  /** Filtrar pela campanha (ou tirar o filtro, null). */
-  const filtrar = useCallback(
-    (c: CampanhaDoCard | null) => {
-      if ((c?.id ?? null) === (filtroAgora.current?.id ?? null)) return;
-      aplicarOFiltro(c);
-    },
-    [aplicarOFiltro],
-  );
-  // os filtros "sem designer" e "meus cards" (#217), lembrados por pessoa; valem na tela inteira, juntos com a campanha
+  // os filtros "sem designer" e "meus cards" (#217), lembrados por pessoa; valem na tela inteira
   const [filtros, setFiltros] = useState<FiltrosDasProducoes>(filtrosDasProducoes);
   // as praças abertas de antes do "meus cards" (#266), para voltar a elas ao desligar
   const antesDosMeus = useRef<readonly string[] | null>(null);
@@ -1422,15 +1398,6 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
     const t = setTimeout(() => setRefiltrou(false), CHEGADA_MS);
     return () => clearTimeout(t);
   }, [refiltrou]);
-  // a campanha lembrada que foi apagada (a página da campanha, #180) não filtra mais
-  useEffect(() => {
-    const lembrada = filtroAgora.current;
-    if (!lembrada) return;
-    lerCampanhas().then(
-      (l) => !l.some((c) => c.id === lembrada.id) && filtroAgora.current?.id === lembrada.id && aplicarOFiltro(null),
-      () => {},
-    );
-  }, [aplicarOFiltro]);
   // a busca (#161, #350): o termo que vale (quando a pessoa para de digitar) e as achadas no histórico do servidor; na
   // edição (#236), nas claquetes lidas, sem o servidor
   const naBusca = useBuscaNoHistorico(busca, !!edicao);
@@ -1642,14 +1609,11 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
     void lembrarAOrdemDosCards(podarAOrdemDosCards(o, new Set(lido ? todosOsCards(lido).map((c) => c.id) : [])));
   };
   const filmes = pracasRegistradas().find((x) => x.filmes)?.sigla ?? null;
-  // o filtro por campanha (#179): as praças de sempre, só com as Produções dela; o nome, o das etiquetas (a renomeada)
   // #350: na busca, a tela só com os cards que batem (e as entregues antigas que o servidor achou), antes dos filtros
   const lidoNaBusca = lido && buscando ? telaNaBusca(lido, (c) => bateNoCardDaTela(c, naBusca.termo), naBusca.achadas) : lido;
-  const daCampanha = lidoNaBusca && soDaCampanha(lidoNaBusca, filtro?.id ?? null);
-  const filtroVisto = filtro && { id: filtro.id, nome: nomeDoFiltro(filtro, lido) };
-  // os filtros "sem designer" e "meus cards" (#217) sobre o da campanha; o número de cada um conta o que ele mostra
+  // os filtros "sem designer" e "meus cards" (#217); o número de cada um conta o que ele mostra
   // na edição (#236), só o "meus cards": as claquetes do próprio editor na pauta
-  const filtrada = daCampanha && (edicao ? soAsMinhas(daCampanha, filtros.meus ? editor : null) : soComOsFiltros(daCampanha, filtros, designer));
+  const filtrada = lidoNaBusca && (edicao ? soAsMinhas(lidoNaBusca, filtros.meus ? editor : null) : soComOsFiltros(lidoNaBusca, filtros, designer));
   // o filtro das prioridades (#285), o mesmo da Agenda da fila: a pílula "prioridades N" conta as de prioridade do que
   // os outros filtros deixaram; ligado, só elas, de estalo (sem vaga nem deslize: a troca remonta os blocos, pela `key`).
   // Não fica lembrado; sem prioridade à vista, continua ligado, com o aviso (#317)
@@ -1668,7 +1632,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
     if (filtros.meus || (!edicao && filtros.semDesigner)) mudarOsFiltros({ semDesigner: edicao ? filtros.semDesigner : false, meus: false });
   };
   const avisoDosFiltros = escondem && <NadaNoFiltro className="prod-nada-no-filtro" frase={fraseDoFiltroQueEsconde(escondem)} varios={Object.values(escondem).filter(Boolean).length > 1} desligar={desligarOsFiltros} />;
-  const contas = daCampanha && (edicao ? { semDesigner: 0, meus: contaDasMinhas(daCampanha, editor) } : contasDosFiltros(daCampanha, designer));
+  const contas = lidoNaBusca && (edicao ? { semDesigner: 0, meus: contaDasMinhas(lidoNaBusca, editor) } : contasDosFiltros(lidoNaBusca, designer));
   const blocosDasPracas = vista ? naOrdem(vista.blocos, ordem) : [];
   const pracas = blocosDasPracas.map((b) => b.praca);
   // a praça sem nenhuma Produção (#284) não abre: fica na pilha das recolhidas e não ocupa o lugar de uma aberta
@@ -1866,14 +1830,6 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
     window.addEventListener('keydown', tecla);
     return () => window.removeEventListener('keydown', tecla);
   }, []);
-  // com o filtro por campanha (#179), o Esc fora de um campo tira o filtro (com a busca aberta, o Esc é dela; com a
-  // Produção aberta, só fecha ela)
-  useEffect(() => {
-    if (!filtro || buscaAtiva || algumAberto) return;
-    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && !emCampo(e) && filtrar(null);
-    window.addEventListener('keydown', tecla);
-    return () => window.removeEventListener('keydown', tecla);
-  }, [filtro, buscaAtiva, algumAberto, filtrar]);
   // com a busca aberta, o Esc fora do campo também limpa (o do campo já limpa, e o da Produção aberta só fecha ela)
   useEffect(() => {
     if (!buscaAtiva || algumAberto) return;
@@ -1932,11 +1888,9 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
       {topo}
       <main ref={pagina} className="prod-pagina">
         <div className="prod-cabeca">
-          {/* o título e, com o filtro por campanha (#179), "só" e a etiqueta da campanha, com o × que tira */}
           <div className="prod-titulo">
             {/* #520: nas Produções da arte, o título fica só para o leitor de tela */}
             <h1 className={edicao ? undefined : 'prod-titulo-leitor'}>Produções</h1>
-            <CampanhaDoFiltro filtro={filtroVisto} tirar={() => filtrar(null)} />
           </div>
           {lido && (
             <span className="prod-ferramentas">
@@ -1970,7 +1924,6 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
                   )}
                 </>
               )}
-              <EscolherCampanha filtro={filtroVisto} filtrar={filtrar} />
               <BuscaDaTela valor={busca} mudar={setBusca} ativa={!algumAberto} dica="Buscar claquete, atração ou pessoa" rotulo="Buscar nas produções" />
             </span>
           )}

@@ -75,7 +75,6 @@ export const SEM_LINHA_NO_CATALOGO: Record<string, { motivo: string; nomes: stri
   'src/ui/Filmes.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['Filmes', 'AvisoDoPreparo', 'Titulo', 'Circulo'] },
   'src/ui/FilmesCelular.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['EntradaDoCelular'] },
   'src/ui/FilmesDaConfiguracao.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['SecaoDosFilmes', 'PaginaDosFilmes', 'EscolherNosFilmes'] },
-  'src/ui/FiltroDaCampanha.tsx': { motivo: 'peça reaproveitável sem linha no catálogo: catalogar (e pôr na Vitrine)', nomes: ['EscolherCampanha', 'CampanhaDoFiltro'] },
   'src/ui/HistoricoDaConfiguracao.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['PaginaDoHistorico'] },
   'src/ui/Hoje.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['Hoje'] },
   'src/ui/IlhasNosCadastros.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['ListaDasIlhas'] },

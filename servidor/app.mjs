@@ -136,7 +136,7 @@ import { producaoDaLinha as producaoDaClaqueteDaPauta } from '../src/modelo/prod
 import { DIAS_DOS_AVISOS, alteracoesParaAvisar, avisosDoHoje } from '../src/modelo/avisosDoHoje.ts';
 import { CHAVE_DOS_DIAS_DA_AGENDA, recusaDosDiasDaAgenda } from '../src/modelo/agendaNaSanfona.ts';
 import { CHAVE_DA_ORDEM_DOS_CARDS, CHAVE_DO_QUADRO, recusaDaOrdemDosCards, recusaDoQuadro } from '../src/modelo/quadroDasProducoes.ts';
-import { CHAVE_DA_ORDEM, CHAVE_DAS_COMPACTAS, CHAVE_DOS_TAMANHOS, CHAVE_DOS_TAMANHOS_POR_PRACA, CHAVE_DO_FILTRO, CHAVE_DOS_DIAS, CHAVE_DOS_RECOLHIDOS, DIAS_DO_ENTREGUE, blocosDasProducoes, diaDoPrazo, recusaDaOrdem, recusaDasCompactas, recusaDosTamanhos, recusaDosTamanhosPorPraca, recusaDoFiltro, recusaDosDias, recusaDosRecolhidos } from '../src/modelo/producoesPorPraca.ts';
+import { CHAVE_DA_ORDEM, CHAVE_DAS_COMPACTAS, CHAVE_DOS_TAMANHOS, CHAVE_DOS_TAMANHOS_POR_PRACA, CHAVE_DOS_DIAS, CHAVE_DOS_RECOLHIDOS, DIAS_DO_ENTREGUE, blocosDasProducoes, diaDoPrazo, recusaDaOrdem, recusaDasCompactas, recusaDosTamanhos, recusaDosTamanhosPorPraca, recusaDosDias, recusaDosRecolhidos } from '../src/modelo/producoesPorPraca.ts';
 import { SEM_LIGACAO, criarEtapaDaProducao } from './etapa-da-producao.mjs';
 import { NOME_DA_ARTE, criarCardDaProducao } from './card-da-producao.mjs';
 import { chaveDoRascunho, criarPedidoAvulso } from './pedido-avulso.mjs';
@@ -6298,8 +6298,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // roteiros (#103): { 'exibicao.redator': 'quadro' }, ou a visão e os arranjos da Pauta da edição (#98), que é de
       // todo mundo: { 'pauta.visao': 'dia' }, ou os blocos recolhidos da tela de produções (#113), também de todo mundo:
       // { 'producoes.recolhidos': ['RJ'] }, a ordem das praças arrumada arrastando (#159): { 'producoes.ordem': ['SP', 'RJ'] },
-      // a forma de ver a agenda de filmes (#169): { 'filmes.agenda': 'sessao' }, e a campanha que filtra a tela de
-      // produções (#179): { 'producoes.campanha': { id, nome } } (null tira), e a lista das artes recolhida ao lado do
+      // a forma de ver a agenda de filmes (#169): { 'filmes.agenda': 'sessao' }, e a lista das artes recolhida ao lado do
       // texto: { 'artes.recolhida': true }.
       // Cada chave é conferida aqui; uma ruim recusa o pedido inteiro
       if (req.method !== 'PUT') return json(res, 405, { erro: 'Método não permitido.' });
@@ -6341,12 +6340,6 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
           // a lista das artes ao lado do texto recolhida (a da folha de escrita e a da revisão), de todo mundo:
           // { 'artes.recolhida': true | false }
           const recusa = recusaDaListaDeArtes(valor);
-          if (recusa) return json(res, 400, { erro: recusa });
-          continue;
-        }
-        if (chave === CHAVE_DO_FILTRO) {
-          // a campanha que filtra a tela de produções (#179), de todo mundo: { 'producoes.campanha': { id, nome } | null }
-          const recusa = recusaDoFiltro(valor);
           if (recusa) return json(res, 400, { erro: recusa });
           continue;
         }

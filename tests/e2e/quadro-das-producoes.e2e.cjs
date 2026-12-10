@@ -479,11 +479,32 @@ async function aDock(m) {
     await pronto(p);
     assert.equal(await dock(p).getAttribute('data-forma'), 'recolhida');
     assert.equal(await p.locator('.dock-faixa').count(), 0);
+    assert.equal(await dock(p).getByRole('button', { name: 'Abrir a Dock' }).count(), 0, 'sem o botão de abrir, que não faria nada');
     await capturar(p, 'celular-deitado');
+    // sempre recolhida: nem a escolha "aberta" guardada abre, e a Dock não grava nada
+    await ctx.addInitScript(() => localStorage.setItem('promeiro:producoes.dock', 'aberta'));
+    await p.reload();
+    await pronto(p);
+    assert.equal(await dock(p).getAttribute('data-forma'), 'recolhida', 'a escolha guardada não abre a Dock no celular deitado');
+    assert.equal(await dock(p).getByRole('button', { name: 'Abrir a Dock' }).count(), 0);
+    await dock(p).getByRole('button', { name: 'prioridades' }).tap();
+    await dock(p).getByRole('button', { name: 'prioridades' }).tap();
+    assert.equal(await p.evaluate(() => localStorage.getItem('promeiro:producoes.dock')), 'aberta', 'a escolha guardada fica como estava');
+    await capturar(p, 'celular-deitado-recolhida');
     assert.deepEqual(erros, []);
     await ctx.close();
   }
-  ok('o celular deitado: a Dock, recolhida de início; com o movimento reduzido, troca direto');
+  // o tablet continua como estava: começa recolhido e abre pelo botão
+  {
+    const { ctx, p, erros } = await abrir(m.navegador, m.url, { viewport: { width: 1024, height: 768 }, isMobile: true, hasTouch: true }, undefined, { colunas: null });
+    await pronto(p);
+    assert.equal(await dock(p).getAttribute('data-forma'), 'recolhida');
+    await dock(p).getByRole('button', { name: 'Abrir a Dock' }).tap();
+    await p.waitForFunction(() => document.querySelector('aside.dock-das-producoes').getBoundingClientRect().width > 240);
+    assert.deepEqual(erros, []);
+    await ctx.close();
+  }
+  ok('o celular deitado: a Dock sempre recolhida, sem o botão de abrir e sem ler nem gravar a escolha; o tablet abre pelo botão');
 
   // o celular em pé: a faixa no topo do quadro, presa ao rolar, só com os ícones e sem números; um toque troca na hora
   for (const tema of ['light', 'dark']) {

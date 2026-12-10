@@ -1207,13 +1207,6 @@ export const tamanhosDasPracas = (): TamanhosDasPracas => tamanhosDasPracasDe(pr
 /** A pessoa girou o tamanho dos cards de uma coluna de uma praça: vale na hora, só nela, e o servidor guarda, por pessoa. */
 export const lembrarOsTamanhos = (tamanhos: TamanhosDasPracas): Promise<boolean> => guardarPreferencia(CHAVE_DOS_TAMANHOS_POR_PRACA, { ...tamanhos.pracas });
 
-/** A campanha que filtra a tela de produções (#179); sem escolha, nenhuma. */
-export const campanhaDoFiltro = (): CampanhaDoCard | null => filtroDe(preferencias());
-
-/** A pessoa filtrou por uma campanha (ou tirou o filtro, null): como os recolhidos, vale na hora e o servidor guarda, por
-    pessoa, para qualquer aparelho. Devolve se ficou guardada. */
-export const lembrarFiltroDaCampanha = (c: CampanhaDoCard | null): Promise<boolean> => guardarPreferencia(CHAVE_DO_FILTRO, c && { id: c.id, nome: c.nome });
-
 /** Os filtros "sem designer" e "meus cards" da tela de produções (#217); sem escolha, nenhum. */
 export const filtrosDasProducoes = (): FiltrosDasProducoes => filtrosDe(preferencias());
 
@@ -1615,7 +1608,7 @@ import type { HorarioDoCartao } from '../modelo/horariosDoCartao';
 import type { Ilha } from '../modelo/ilhas';
 import type { AplicacaoDaCorrecao, Desfeitas, GrupoDaPauta, JuncaoDeAtracoes, PaginaDaCorrecao, PaginaDasAtracoes, PaginaDoRegistro } from '../modelo/correcaoDeGrafia';
 import { CHAVE_DA_ORDEM_DOS_CARDS, CHAVE_DO_QUADRO, ordemDosCardsDe, quadroDe, type EscolhaDoQuadro, type OrdemDosCards } from '../modelo/quadroDasProducoes';
-import { CHAVE_DA_ORDEM, CHAVE_DOS_TAMANHOS_POR_PRACA, CHAVE_DO_FILTRO, CHAVE_DOS_DIAS, CHAVE_DOS_RECOLHIDOS, tamanhosDasPracasDe, diasDe, filtroDe, ordemDe, recolhidosDe, type TamanhosDasPracas, type CardDaProducao, type TelaDeProducoes } from '../modelo/producoesPorPraca';
+import { CHAVE_DA_ORDEM, CHAVE_DOS_TAMANHOS_POR_PRACA, CHAVE_DOS_DIAS, CHAVE_DOS_RECOLHIDOS, tamanhosDasPracasDe, diasDe, ordemDe, recolhidosDe, type TamanhosDasPracas, type CardDaProducao, type TelaDeProducoes } from '../modelo/producoesPorPraca';
 import type { CampanhaDoCard, CampanhaNaLista, ContagensDaCampanha } from '../modelo/campanhas';
 import { CHAVE_DOS_FILTROS, filtrosDe, type FiltrosDasProducoes } from '../modelo/filmesEVts';
 import { CHAVE_DA_VISAO, visaoDe, type EscolhaDaVisao } from '../modelo/visoesDasProducoes';

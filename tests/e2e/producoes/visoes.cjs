@@ -23,7 +23,7 @@ async function asVisoes(navegador, url, db, api) {
   db.prepare("UPDATE producoes SET etapa = 'entregue', designers = ?, entrega_em = ? WHERE claquete LIKE 'Jogo Final%'").run(JSON.stringify(['Dora Lima']), ha(1));
   db.prepare('DELETE FROM campanhas_producoes').run();
   const preferir = (prefs) => fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify(prefs) });
-  const limpo = { 'producoes.campanha': null, 'producoes.filtros': { semDesigner: false, meus: false }, 'producoes.visao': { visualizacao: 'kanban', agrupamento: 'praca' } };
+  const limpo = { 'producoes.filtros': { semDesigner: false, meus: false }, 'producoes.visao': { visualizacao: 'kanban', agrupamento: 'praca' } };
   const guardou = (p) => p.waitForResponse((r) => new URL(r.url()).pathname === '/api/eu/preferencias' && r.request().method() === 'PUT' && r.ok() && /producoes\.visao/.test(r.request().postData() ?? ''));
   const opcao = visualizacao;
   const pilula = filtroDaTela;
@@ -188,7 +188,7 @@ async function oAvisoDosFiltros(navegador, url, db, api) {
   db.prepare("UPDATE producoes SET designers = '[]', etapa = 'entrada' WHERE claquete LIKE 'Festa na Praça%'").run();
   db.prepare("UPDATE producoes SET entrega_em = ? WHERE claquete LIKE 'Jogo Final%'").run(ha(1));
   const preferir = (prefs) => fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify(prefs) });
-  const limpo = { 'producoes.recolhidos': [], 'producoes.ordem': [], 'producoes.dias': {}, 'producoes.campanha': null, 'producoes.filtros': { semDesigner: false, meus: false }, 'producoes.visao': { visualizacao: 'kanban', agrupamento: 'praca' }, 'tema.estilo': 'classico' };
+  const limpo = { 'producoes.recolhidos': [], 'producoes.ordem': [], 'producoes.dias': {}, 'producoes.filtros': { semDesigner: false, meus: false }, 'producoes.visao': { visualizacao: 'kanban', agrupamento: 'praca' }, 'tema.estilo': 'classico' };
   const pilula = filtroDaTela;
   const aviso = (p) => p.locator('.nada-no-filtro');
   const cardsAVista = (p) => p.locator('.prod-card').count();

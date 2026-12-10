@@ -27,8 +27,6 @@ module.exports = {
     await F.arrastarEDesfazer(c.navegador, c.url, c.chamadasAoTrello, c.trelloFalso);
   },
   campanhas: (c, F) => F.asCampanhas(c.navegador, c.url, c.chamadasAoTrello, c.db),
-  // o filtro por campanha (#179) e o vídeo dele
-  filtro: (c, F) => F.oFiltroDaCampanha(c.navegador, c.url, c.chamadasAoTrello, c.db, c.api),
   // o card aberto universal (#233)
   universal: async (c, F) => {
     await F.oCardUniversal(c.navegador, c.url, c.db, c.api, c.trelloFalso, c.chamadasAoTrello);

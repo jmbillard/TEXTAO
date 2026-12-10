@@ -56,10 +56,6 @@
 // acento, e acha também o entregue de 5 dias atrás, que os blocos não mostram, com o dia da entrega; a lista chega em
 // cascata e sai esmaecendo, e os blocos voltam; um clique abre a Produção. No celular, a lupa toma a linha do título.
 //
-// #179, o filtro por campanha: pelo botão "Campanha" (a busca sem acento; a etiqueta do card abre a página, #171); as praças de sempre
-// só com as Produções da campanha, e as contagens acompanham; o nome ao lado do título; o Esc e o × tiram; lembrado por
-// pessoa; a campanha renomeada mostra o nome novo e a apagada não filtra mais. No celular, o botão tem 44px.
-//
 // #223, as visões: o seletor Lista · Por designer · Por atração e o do layout (empilhado · raias), com a opção que não
 // está escolhida só no ícone; a escolha lembrada por pessoa. Por designer, o Sem designer primeiro (as Produções e os
 // filmes sem designer à parte), a Produção de dois designers uma vez só (no primeiro, "com" o outro) e os VTs no fim; Por

@@ -159,7 +159,7 @@ async function oFiltroDasPrioridades(navegador, url, db, api) {
   db.prepare("UPDATE producoes SET prioridade = 'ALTA' WHERE claquete LIKE 'Festa na Praça%'").run();
   db.prepare("UPDATE producoes SET etapa = 'entrada', designers = '[]' WHERE claquete LIKE 'Festa na Praça%' OR claquete LIKE 'Show da Noite%'").run();
   const preferir = (prefs) => fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify(prefs) });
-  const limpo = { 'producoes.recolhidos': [], 'producoes.ordem': [], 'producoes.campanha': null, 'producoes.filtros': { semDesigner: false, meus: false } };
+  const limpo = { 'producoes.recolhidos': [], 'producoes.ordem': [], 'producoes.filtros': { semDesigner: false, meus: false } };
   const pilula = filtroDaTela;
   const prio = (p) => pilula(p, 'prioridades');
   const numero = async (p) => (await prio(p).locator('b').textContent()).trim();
@@ -266,7 +266,7 @@ async function filmesEVtsEFiltros(navegador, url, db, api) {
   db.prepare("UPDATE producoes SET etapa = 'produzindo', designers = ? WHERE claquete LIKE 'Novela Sinfonia%'").run(JSON.stringify(['Dora Lima', 'Enzo Prado']));
   db.prepare('DELETE FROM campanhas_producoes').run();
   const preferir = (prefs) => fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify(prefs) });
-  const limpo = { 'producoes.recolhidos': [], 'producoes.ordem': [], 'producoes.campanha': null, 'producoes.filtros': { semDesigner: false, meus: false } };
+  const limpo = { 'producoes.recolhidos': [], 'producoes.ordem': [], 'producoes.filtros': { semDesigner: false, meus: false } };
   assert.equal((await preferir(limpo)).status, 200);
   const pilula = filtroDaTela;
   const ligado = async (p, nome) => (await pilula(p, nome).getAttribute('aria-pressed')) === 'true';
