@@ -30,7 +30,7 @@ import { Fogo, FogoComTroca, IconeDaIa } from '../fogo';
 import { GrifoDaPrioridade } from '../GrifoDaPrioridade';
 import { BlocoDoHoje } from '../Hoje';
 import { IconeDoSeletor, SeletorComIcones } from '../IconeDoSeletor';
-import { Icone, NOMES_DOS_ICONES } from '../icones';
+import { Icone, LogoDoTrello, NOMES_DOS_ICONES } from '../icones';
 import { LinhaDoTempoDoCard } from '../LinhaDoTempoDoCard';
 import { ListaDeAchados } from '../ListaDeAchados';
 import { MenuDeContexto } from '../MenuDeContexto';
@@ -266,6 +266,21 @@ export const VITRINE: Record<string, NaVitrine> = {
           ))}
         </ul>
       ), { largo: true }),
+    ],
+  },
+  LogoDoTrello: {
+    grupo: 'fundamentos',
+    variacoes: [
+      v('nos tamanhos do app (12, 15, 17 e 22 px)', () => (
+        <span style={{ display: 'inline-flex', gap: 12, alignItems: 'center' }}>
+          {[12, 15, 17, 22].map((t) => <LogoDoTrello key={t} tam={t} />)}
+        </span>
+      )),
+      v('desligado (num botão)', () => (
+        <button type="button" className="botao" disabled>
+          <LogoDoTrello tam={15} /> Enviar
+        </button>
+      )),
     ],
   },
 

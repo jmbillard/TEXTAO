@@ -23,7 +23,7 @@ import { opcoesDaPergunta } from "../filmes/perguntas";
 import { useTelaDeCelular } from "./faixa";
 import { EntradaDoCelular } from "./FilmesCelular";
 import { SequenciaDeFilmes } from "./SequenciaDeFilmes";
-import { Icone } from "./icones";
+import { Icone, LogoDoTrello } from "./icones";
 import { LinkQuebrado } from "./LinkQuebrado";
 import { AvisoDeSoltar, BolinhaDeEstado, ConviteCompacto, Duvida, Marca, RABISCOS, Riscado } from "./pecas";
 import { AgendaDeFilmes } from "./AgendaDeFilmes";
@@ -629,7 +629,7 @@ function PreviaAberta({
           }
           onClick={() => void enviar()}
         >
-          <Icone nome="quadro" tam={15} traco={2.2} />
+          <LogoDoTrello tam={15} />
           {mandando || algumEnviando ? "Mandando…" : "Enviar"}
         </button>
       </div>
@@ -1004,11 +1004,11 @@ function MarcaDoFilme({
         title="Abrir no Trello"
         aria-label="Abrir no Trello"
       >
-        <Icone nome="quadro" tam={12} traco={2.4} />
+        <LogoDoTrello tam={12} />
       </a>
     ) : (
       <span className="ficha-marca trello" aria-label="Já tem card">
-        <Icone nome="quadro" tam={12} traco={2.4} />
+        <LogoDoTrello tam={12} />
       </span>
     );
   if (c.marca === "atencao")

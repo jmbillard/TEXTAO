@@ -42,7 +42,7 @@ import { sair, type Identidade } from '../dados/identidade';
 import type { Pessoa } from '../modelo/tipos';
 import { avisoDaSubstituicao, PerguntaDaLiberacao } from './Comparar';
 import { hashDaVitrine, podeVerAVitrine } from '../modelo/vitrine';
-import { Icone } from './icones';
+import { Icone, LogoDoTrello } from './icones';
 import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
 import { emCampo } from './BuscaNaLupa';
 import { BuscaDaTela, LupaDoTopo, useBuscaDaTela } from './BuscaDaTela';
@@ -456,7 +456,7 @@ function AvisoTrello({ r, mandar }: { r: Resumo; mandar?: () => Promise<void> })
   if (e?.estado === 'enviando')
     return (
       <span className="pendencia trello-indo">
-        <Icone nome="quadro" tam={12} /> Mandando para o Trello…
+        <LogoDoTrello tam={12} /> Mandando para o Trello…
       </span>
     );
   if (e?.estado === 'erro')
@@ -641,7 +641,7 @@ function Ficha({ r, nova, ordem, prioridade, abrir, acoes, agora, eu, versao, pr
         <span className="ficha-producao some">
           <span className="rotulo-gente">já no Trello</span>
           <a className="card-existente" href={np.url} target="_blank" rel="noreferrer" title={np.status.length ? np.status.map(nomeDaEtiqueta).join(', ') : undefined}>
-            <Icone nome="quadro" tam={14} traco={2.2} />
+            <LogoDoTrello tam={14} />
             <b>{np.claquete}</b>
             {np.entrada && <small>{dataCurtaComDia(new Date(np.entrada).toLocaleDateString('sv', { timeZone: 'America/Sao_Paulo' }))}</small>}
           </a>
