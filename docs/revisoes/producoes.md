@@ -108,6 +108,7 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 
 ## Editor das colunas
 
+- [ ] Na opção PROMeiro, cada praça (a Filmes também) fica numa coluna só enquanto todos os cards dela estão na Entrada; quando algum card da praça está em Produzindo ou Entregue, ela se separa sozinha nas três colunas de etapa, e volta a uma coluna quando isso deixa de valer. A troca anima.
 - [ ] Trello e PROMeiro aparecem marcadas como opções fixas, que não se editam, e ocupam bem menos espaço que as editáveis. O editor não mexe nelas; com uma delas escolhida, o que muda são os filtros, na Dock.
 - [ ] A "opção nova" fica no topo, fechada, e só abre depois de clicar no controle que cria a opção.
 - [ ] Só a parte da edição rola: o cabeçalho fica fixo e o botão de fechar fica sempre à vista.
