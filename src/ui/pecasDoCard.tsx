@@ -8,6 +8,7 @@ import { chaveDeArte } from '../modelo/diferencas';
 import { ArteDaProducao, ListaDasArtes } from './ArteDaProducao';
 import { BalaoDeEscolha, EscolhaNoBalao } from './BalaoDeEscolha';
 import { BalaoDaNota } from './FioDoComentario';
+import { CapaReserva } from './GradeDoBanco';
 import { Icone } from './icones';
 import { BotaoDeIncluir, Vazio } from './pecas';
 import { Riscado } from './Riscado';
@@ -89,10 +90,17 @@ export function BalaoDaPessoa({ p, ancora, tirar, trocar, fechar }: { p: PessoaD
 
 /** O pôster pequeno do filme (#223, #283): o mesmo no card da lista, no card aberto e no card resumido, à esquerda da
     claquete e alinhado pelo topo do texto dela. Só no card com um filme só; sem a imagem (o pedido falha), some, e a
-    claquete fica com a largura inteira. */
-export function PosterDoFilme({ src }: { src: string }) {
+    claquete fica com a largura inteira. Com `reserva` (#522, o card do filme no quadro), em vez de sumir mostra a capa
+    reserva do app, o ícone do filme sobre o papel tingido: nunca o quadrado vazio nem a imagem quebrada. */
+export function PosterDoFilme({ src, reserva = false }: { src?: string | null; reserva?: boolean }) {
   const [falhou, setFalhou] = useState(false);
-  return falhou ? null : <img className="prod-poster" src={src} alt="" loading="lazy" onError={() => setFalhou(true)} />;
+  if (src && !falhou) return <img className="prod-poster" src={src} alt="" loading="lazy" onError={() => setFalhou(true)} />;
+  if (!reserva) return null;
+  return (
+    <span className="prod-poster reserva" aria-hidden="true">
+      <CapaReserva icone="filme" nome="" />
+    </span>
+  );
 }
 
 /** O cabeçalho do card aberto e do resumido com o pôster do filme (#283): o pôster à esquerda, o título e a linha da

@@ -15,6 +15,8 @@
 // - o celular em pé: as colunas empilhadas, sem rolar para o lado; na Lista, a linha compacta do card;
 // - no dedo: o toque rápido abre o card, o dedo que desliza rola a página sem levantar o card, e segurar 400 ms levanta o
 //   card, que muda de coluna;
+// - o card do filme (#522): "Título (ano)" com o ano do cadastro, o pôster pequeno ao lado do título (a imagem, ou a capa
+//   reserva sem imagem), e na Lista do celular o pôster pequeno ou nenhum;
 // - na Lista, arrastar de um grupo para outro muda a etapa;
 // - no teclado, ← e → no card mudam a etapa e o foco fica no card; um clique na divisória do dia recolhe o subgrupo.
 // Com CAPTURAS=pasta, as capturas (claro e escuro, computador e celular em pé). Nenhum pedido ao Trello de verdade.
@@ -360,9 +362,83 @@ async function asSetasEOSubgrupo(m) {
   await ctx.close();
 }
 
+/** #522: o card do filme: "Título (ano)", o pôster ao lado e, sem imagem, a capa reserva. Os filmes e o cadastro são fictícios. */
+async function oCardDoFilme(m) {
+  const agoraIso = new Date().toISOString();
+  const ctxPoster = await m.navegador.newContext({ viewport: { width: 400, height: 500 } });
+  const pp = await ctxPoster.newPage();
+  await pp.setContent('<div id="poster" style="width:260px;height:380px;display:grid;place-items:end center;padding-bottom:40px;box-sizing:border-box;background:linear-gradient(160deg,#f4b740,#d9480f 55%,#3b1d5a);font:800 34px/1 system-ui,sans-serif;color:#fff;text-align:center">O GRANDE<br>FICTÍCIO</div>');
+  const dados = await pp.locator('#poster').screenshot();
+  await ctxPoster.close();
+  // o pôster do Filme da Tarde (guardado no PROMeiro); o Filme Sem Capa, ligado a outro filme do cadastro, não tem imagem
+  m.db.prepare("INSERT OR REPLACE INTO anexos (id, tipo, chave, nome, mime, dados, origem, em, conferido_em) VALUES ('poster-522', 'poster', 'recFilmeE2e', 'recFilmeE2e.png', 'image/png', ?, 'previa', ?, ?)").run(dados, agoraIso, agoraIso);
+  const base = m.db.prepare("SELECT praca FROM producoes WHERE id = (SELECT id FROM producoes WHERE filme_id = 'recFilmeE2e' LIMIT 1)").get();
+  m.db.prepare('INSERT OR REPLACE INTO producoes (id, claquete, praca, etapa, designers, artes, card_id, filme_id, filme_titulo, atracao, criada_em, atualizada_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run('f522-sem-capa', 'Filme Sem Capa 20/12', base.praca, 'entrada', '[]', '[]', null, 'recFilmeSemCapa', 'Filme Sem Capa', null, agoraIso, agoraIso);
+  m.db.prepare('UPDATE producoes SET card_de_filme = 1 WHERE id = ?').run('f522-sem-capa');
+  const cadastro = [{ id: 'recFilmeE2e', titulo: 'Filme da Tarde', ano: 2001 }, { id: 'recFilmeSemCapa', titulo: 'Filme Sem Capa', ano: null }];
+  try {
+    for (const tema of ['light', 'dark']) {
+      const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...COMPUTADOR, colorScheme: tema }, undefined, { colunas: null });
+      await ctx.route((u) => u.pathname === '/api/filmes/cadastro', (r) => r.fulfill({ json: cadastro }));
+      await p.reload();
+      await pronto(p);
+      const filmes = coluna(p, 'promeiro:filmes/entrada');
+      const comImagem = cardEm(filmes, 'Filme da Tarde');
+      const semImagem = cardEm(filmes, 'Filme Sem Capa');
+      await comImagem.locator('.prod-leve-titulo', { hasText: 'Filme da Tarde (2001)' }).waitFor();
+      assert.equal(await semImagem.locator('.prod-leve-titulo').innerText(), 'Filme Sem Capa', 'sem o ano no cadastro, só o título');
+      await p.waitForFunction(() => [...document.querySelectorAll('.prod-card.leve img.prod-poster')].every((i) => i.complete));
+      for (const [nome, card] of [['com a imagem', comImagem], ['sem a imagem', semImagem]]) {
+        const geo = await card.evaluate((e) => {
+          const poster = e.querySelector('.prod-poster');
+          const titulo = e.querySelector('.prod-claquete-texto');
+          const a = poster.getBoundingClientRect();
+          const t = titulo.getBoundingClientRect();
+          const c = e.getBoundingClientRect();
+          return { w: a.width, h: a.height, noTitulo: a.right <= t.left + 0.5, dentro: a.left >= c.left && a.right <= c.right, img: poster.tagName === 'IMG' ? poster.naturalWidth : 0, svg: poster.querySelectorAll('svg').length, pegar: e.querySelectorAll('.prod-pegar').length };
+        });
+        assert.ok(geo.w >= 40 && geo.h >= 60, `${nome}: o pôster pequeno (${geo.w}x${geo.h})`);
+        assert.ok(geo.noTitulo && geo.dentro, `${nome}: o pôster ao lado do título, dentro do card`);
+        assert.equal(geo.pegar, 1, `${nome}: o "+" como em qualquer card`);
+        if (nome === 'com a imagem') assert.ok(geo.img > 0, 'a imagem do pôster carregou');
+        else assert.equal(geo.svg, 1, 'a capa reserva com o ícone do filme, no lugar do quadrado vazio');
+      }
+      assert.equal(await comImagem.locator('.prod-poster.reserva').count(), 0, 'com a imagem, sem a capa reserva');
+      assert.equal(await semImagem.locator('img.prod-poster').count(), 0, 'sem a imagem, sem a imagem quebrada');
+      await capturar(p, `filme-no-card-${tema}`);
+      if (tema === 'light') {
+        // o card que não é do filme não ganha o pôster nem a capa reserva
+        assert.equal(await cardEm(coluna(p, 'promeiro:pracas/entrada'), 'Show da Noite').locator('.prod-poster').count(), 0);
+      }
+      assert.deepEqual(erros, []);
+      await ctx.close();
+    }
+    // a Lista no celular em pé: a linha leva o pôster pequeno, ou nenhum
+    const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...CELULAR, colorScheme: 'light' }, undefined, { colunas: null });
+    await ctx.route((u) => u.pathname === '/api/filmes/cadastro', (r) => r.fulfill({ json: cadastro }));
+    await p.reload();
+    await pronto(p);
+    await p.getByRole('radio', { name: 'Lista' }).tap();
+    await assentou(p);
+    const linha = p.locator('.prod-card.leve[data-densidade="linha"]', { hasText: 'Filme da Tarde' });
+    await linha.locator('img.prod-poster').waitFor();
+    assert.ok((await linha.locator('img.prod-poster').boundingBox()).height <= 44, 'o pôster pequeno na linha');
+    assert.equal(await p.locator('.prod-card.leve[data-densidade="linha"]', { hasText: 'Filme Sem Capa' }).locator('.prod-poster').count(), 0, 'sem imagem, nenhum pôster na linha');
+    await capturar(p, 'filme-na-lista-celular');
+    await p.getByRole('radio', { name: 'Kanban' }).tap();
+    assert.deepEqual(erros, []);
+    await ctx.close();
+  } finally {
+    m.db.prepare("DELETE FROM producoes WHERE id = 'f522-sem-capa'").run();
+    m.db.prepare("DELETE FROM anexos WHERE id = 'poster-522'").run();
+  }
+  ok('o card do filme: "Título (ano)", o pôster ao lado, a capa reserva sem imagem; na Lista do celular, pequeno ou nenhum');
+}
+
 (async () => {
   const m = await montar();
   try {
+    await oCardDoFilme(m);
     await noComputador(m);
     await noCelular(m);
     await noDedo(m);

@@ -149,6 +149,11 @@
 /* no celular, o "+" no tamanho do dedo (o círculo tracejado de 30 px dentro, do producoes.css) */
 @media (max-width: 600px) { .prod-card.leve .prod-pegar { width: 44px; height: 44px; } }
 
+/* o pôster do filme no card do quadro (#522): pequeno, ao lado do título e da atração, no tamanho do protótipo aprovado */
+.prod-card.leve:not([data-densidade='linha']) .prod-identidade { gap: 12px; }
+.prod-card.leve:not([data-densidade='linha']) .prod-poster { width: 46px; height: 69px; border-radius: 6px; }
+.prod-card.leve .prod-identidade > .prod-leve-cabeca { flex: 1 1 auto; min-width: 0; }
+
 /* a barra das artes: o fio fino com o feito e a conta "2/3" ao lado; o botão abre a lista no card */
 .barra-das-artes { display: flex; align-items: center; gap: 10px; min-width: 0; margin-top: 10px; }
 .barra-das-artes-trilho { flex: 1 1 auto; min-width: 28px; height: 4px; border-radius: 999px; background: var(--neutro); overflow: hidden; }

@@ -767,6 +767,7 @@ export const VITRINE: Record<string, NaVitrine> = {
     grupo: 'card',
     variacoes: [
       v('o pôster', () => <PosterDoFilme src={POSTER} />),
+      v('a capa reserva (sem imagem)', () => <PosterDoFilme reserva />),
       v('ao lado do título', () => <ComPosterDoFilme poster={POSTER}><strong>Filme de Exemplo</strong></ComPosterDoFilme>),
     ],
   },

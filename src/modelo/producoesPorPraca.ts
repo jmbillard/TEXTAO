@@ -60,6 +60,9 @@ export interface CardDaProducao {
   daPrevia?: boolean;
   /** o mini-pôster do filme (#223), o caminho com login; ausente sem filme do cadastro */
   poster?: string;
+  /** o filme ligado pelo cadastro (#522): o id (a tela lê o ano do cadastro por ele) e o título; ausentes sem ele */
+  filmeId?: string;
+  filmeTitulo?: string;
   entregaEm: string | null;
   /** o instante em que entrou na Entrada (#284: a divisória da Entrada); ausente quando a tela não sabe */
   entradaEm?: string | null;
