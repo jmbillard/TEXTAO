@@ -115,6 +115,8 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 - [ ] Incluir um conjunto abre a vaga dele, e remover fecha a vaga; os vizinhos deslizam.
 - [ ] Cada coluna, ou grupo de colunas (as etapas Entrada, Produzindo e Entregue de uma praça), tem uma alça para arrastar e mudar a ordem; os vizinhos deslizam.
 - [ ] Uma praça tem o controle que a separa em três colunas de etapa (Entrada, Produzindo e Entregue) e que as junta de volta.
+- [ ] O "Agrupar por" não tem a opção Filmes: as colunas de filmes saem de agrupar por praça e escolher a praça Filmes.
+- [ ] Cada coluna listada em COLUNAS, no conjunto, pode ganhar um nome; o quadro mostra esse nome no topo da coluna.
 
 ## Seletores
 
