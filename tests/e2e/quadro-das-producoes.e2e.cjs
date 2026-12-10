@@ -16,7 +16,11 @@
 // - no dedo: o toque rápido abre o card, o dedo que desliza rola a página sem levantar o card, e segurar 400 ms levanta o
 //   card, que muda de coluna;
 // - na Lista, arrastar de um grupo para outro muda a etapa;
-// - no teclado, ← e → no card mudam a etapa e o foco fica no card; um clique na divisória do dia recolhe o subgrupo.
+// - no teclado, ← e → no card mudam a etapa e o foco fica no card; um clique na divisória do dia recolhe o subgrupo;
+// - #521, a Dock: aberta, as quatro seções sem título, o topo com o das colunas, o recolher sem cobrir nada; o toque no
+//   subgrupo escolhido desliga; as praças desligadas até não sobrar nada dão o aviso; recolher desliza a largura, com os
+//   mesmos separadores e os filtros sem a contagem, e fica lembrada; no celular deitado, recolhida; no celular em pé, a
+//   faixa presa no topo, só com os ícones e sem números, que troca com um toque.
 // Com CAPTURAS=pasta, as capturas (claro e escuro, computador e celular em pé). Nenhum pedido ao Trello de verdade.
 const assert = require('node:assert/strict');
 const { join } = require('node:path');
@@ -48,6 +52,8 @@ const pronto = async (p) => {
 
 /** Arrasta com o mouse o card até o ponto (o meio do alvo, ou um pouco acima do card `antes`). */
 async function arrastar(p, card, ate) {
+  // (#521: com a Dock ao lado, o quadro rola de lado na tela de 1440: o card à vista antes de pegar)
+  await card.locator('.prod-leve-titulo').scrollIntoViewIfNeeded();
   const b = await card.locator('.prod-leve-titulo').boundingBox();
   await p.mouse.move(b.x + 10, b.y + b.height / 2);
   await p.mouse.down();
@@ -174,6 +180,8 @@ async function noComputador(m) {
     // a recusa: o filme na Praças volta, com o aviso
     // (o aviso fecha sozinho em 5 s: a espera começa antes de largar)
     const avisou = p.locator('.quadro-aviso[role="alert"]').waitFor({ timeout: 60000 });
+    // (se o arrasto falhar antes, o erro dele é o que conta)
+    avisou.catch(() => {});
     await arrastar(p, cardEm(coluna(p, 'promeiro:filmes/entrada'), 'Filme da Tarde'), meioDe(coluna(p, 'promeiro:pracas/entrada')));
     await avisou;
     await cardEm(coluna(p, 'promeiro:filmes/entrada'), 'Filme da Tarde').waitFor();
@@ -360,10 +368,161 @@ async function asSetasEOSubgrupo(m) {
   await ctx.close();
 }
 
+/* ---------- #521: a Dock (computador e celular deitado) e a faixa (celular em pé) ---------- */
+const dock = (p) => p.locator('aside.dock-das-producoes');
+const rotulos = (p) => dock(p).locator('.dock-rotulo').evaluateAll((es) => es.map((e) => e.firstChild.textContent.trim()));
+const ligadosDoSubgrupo = (p) => p.locator('.dock-subgrupo [role="radio"][aria-checked="true"]').count();
+
+async function aDock(m) {
+  for (const tema of ['light', 'dark']) {
+    const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...COMPUTADOR, colorScheme: tema }, undefined, { colunas: null });
+    await pronto(p);
+    // aberta: as quatro seções, sem título; o recolher no fim da linha do LAYOUT; as COLUNAS só Trello e PROMeiro
+    assert.equal(await dock(p).getAttribute('data-forma'), 'aberta');
+    assert.deepEqual(await rotulos(p), ['Layout', 'Colunas', 'Subgrupo', 'Filtros']);
+    assert.equal(await dock(p).locator(':is(h1, h2, h3)').count(), 0, 'sem título');
+    assert.deepEqual(await dock(p).locator('.dock-colunas [role="radio"]').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label'))), ['Trello', 'PROMeiro']);
+    // o ícone do PROMeiro com as cores dele também no escuro (o fundo da marca, não o da tinta do tema)
+    assert.equal(await dock(p).locator('.dock-colunas .marca-icone-fundo').evaluate((r) => getComputedStyle(r).fill), 'rgb(23, 22, 20)');
+    // o recolher não cobre nada: fica na linha do rótulo, acima do seletor, e a dica abre em cima
+    const recolher = dock(p).getByRole('button', { name: 'Recolher a Dock' });
+    const [caixaDoRecolher, layout] = await Promise.all([recolher.boundingBox(), dock(p).locator('.dock-visualizacao').boundingBox()]);
+    assert.ok(caixaDoRecolher.y + caixaDoRecolher.height <= layout.y + 1, 'o recolher acima do seletor do LAYOUT');
+    assert.equal(await recolher.getAttribute('data-dica-lado'), 'cima', 'a dica do recolher abre em cima');
+    // o topo da Dock na altura do topo das colunas
+    const [topoDaDock, topoDaColuna] = await Promise.all([dock(p).boundingBox(), p.locator('.quadro-coluna').first().boundingBox()]);
+    assert.ok(Math.abs(topoDaDock.y - topoDaColuna.y) <= 1, `o topo da Dock (${topoDaDock.y}) com o das colunas (${topoDaColuna.y})`);
+    // a contagem dos filtros fica na aberta; a Filmes com o ícone do filme, sem as letras
+    assert.equal(await dock(p).locator('[aria-label="Filtrar as produções"] .cfg-filtro b').count(), 3, 'a contagem dos filtros na aberta');
+    const filmes = dock(p).locator('.dock-pracas .cfg-filtro').filter({ has: p.locator('.dock-so-leitor') });
+    assert.equal(await filmes.count(), 1, 'a Filmes com o ícone');
+    assert.equal(await filmes.evaluate((b) => [...b.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim()), '', 'sem as letras à vista');
+    if (tema === 'dark') {
+      await capturar(p, 'dock-aberta-escuro');
+      assert.deepEqual(erros, []);
+      await ctx.close();
+      continue;
+    }
+    await capturar(p, 'dock-aberta-claro');
+
+    // o subgrupo: um toque no escolhido desliga (nenhum ligado, a coluna sem subgrupos); outro toque liga de novo
+    // (o subgrupo fica lembrado: a volta de antes pode tê-lo deixado desligado)
+    if (!(await ligadosDoSubgrupo(p))) await dock(p).locator('.dock-subgrupo [data-subgrupo="dia"]').click();
+    await p.locator('.quadro-subgrupo').first().waitFor();
+    assert.equal(await ligadosDoSubgrupo(p), 1);
+    await dock(p).locator('.dock-subgrupo [role="radio"][aria-checked="true"]').click();
+    await assentou(p);
+    assert.equal(await ligadosDoSubgrupo(p), 0, 'o toque no escolhido desliga');
+    assert.equal(await p.locator('.quadro-subgrupo').count(), 0, 'sem subgrupos');
+    await capturar(p, 'dock-subgrupo-desligado');
+    await dock(p).locator('.dock-subgrupo [data-subgrupo="dia"]').click();
+    await p.locator('.quadro-subgrupo').first().waitFor();
+    ok('a Dock aberta: as quatro seções, sem título, o topo com o das colunas; o toque no subgrupo escolhido desliga');
+
+    // as praças desligadas até não sobrar nada: o aviso no lugar do quadro; o desligar liga tudo de novo
+    const ligada = dock(p).locator('.dock-pracas .cfg-filtro[aria-pressed="true"]');
+    const n = await ligada.count();
+    assert.ok(n > 1, 'com todas as praças no layout, todas ligadas');
+    while (await ligada.count()) await ligada.first().click();
+    const aviso = p.locator('.quadro-caixa .nada-no-filtro');
+    await aviso.waitFor();
+    assert.match(await aviso.innerText(), /^nenhum card nas praças ligadas/);
+    await capturar(p, 'dock-nada-a-vista');
+    await aviso.getByRole('button').click();
+    await aviso.waitFor({ state: 'detached' });
+    assert.equal(await ligada.count(), n, 'o desligar liga as praças de novo');
+    ok('as praças da Dock: sem nada à vista, o aviso no lugar do quadro, com o desligar');
+
+    // recolher: a largura desliza; recolhida, os mesmos separadores e os filtros sem a contagem; fica lembrada
+    await recolher.click();
+    assert.ok(await dock(p).evaluate((d) => d.getAnimations().some((a) => a.transitionProperty === 'width')), 'a largura desliza');
+    await p.waitForFunction(() => document.querySelector('aside.dock-das-producoes').getBoundingClientRect().width < 60);
+    assert.equal(await dock(p).getAttribute('data-forma'), 'recolhida');
+    assert.equal(await dock(p).locator('.dock-fio:not(.dock-fio-curto)').count(), 4, 'o fio depois do abrir e entre as quatro seções');
+    assert.equal(await dock(p).locator('.seletor-com-icones-nome').count(), 0, 'só os ícones');
+    const prio = dock(p).getByRole('button', { name: 'prioridades' });
+    await prio.click();
+    assert.equal(await prio.getAttribute('aria-pressed'), 'true');
+    assert.equal(await dock(p).locator('.cfg-filtro b').count(), 0, 'recolhida, sem a contagem');
+    await p.mouse.move(800, 600);
+    await p.waitForTimeout(200);
+    const [fundo, tinta] = await prio.evaluate((b) => [getComputedStyle(b).backgroundColor, getComputedStyle(document.body).color]);
+    assert.equal(fundo, tinta, 'o filtro ligado é a pílula preta (a tinta)');
+    await capturar(p, 'dock-recolhida');
+    await prio.click();
+    await p.reload();
+    await pronto(p);
+    assert.equal(await dock(p).getAttribute('data-forma'), 'recolhida', 'recolhida, fica lembrada');
+    await dock(p).getByRole('button', { name: 'Abrir a Dock' }).click();
+    await p.waitForFunction(() => document.querySelector('aside.dock-das-producoes').getBoundingClientRect().width > 240);
+    ok('recolher e abrir a Dock: a largura desliza, os mesmos separadores, os filtros sem a contagem, lembrada');
+    assert.deepEqual(erros, []);
+    await ctx.close();
+  }
+
+  // com o movimento reduzido, a Dock troca direto
+  {
+    const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...COMPUTADOR, reducedMotion: 'reduce' }, undefined, { colunas: null });
+    await pronto(p);
+    await dock(p).getByRole('button', { name: 'Recolher a Dock' }).click();
+    assert.equal(await dock(p).evaluate((d) => d.getAnimations({ subtree: true }).filter((a) => Number(a.effect?.getTiming().duration) > 1).length), 0, 'nada anima');
+    await dock(p).getByRole('button', { name: 'Abrir a Dock' }).click();
+    assert.deepEqual(erros, []);
+    await ctx.close();
+  }
+
+  // o celular deitado: a Dock, começando recolhida
+  {
+    const { ctx, p, erros } = await abrir(m.navegador, m.url, { viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true }, undefined, { colunas: null });
+    await pronto(p);
+    assert.equal(await dock(p).getAttribute('data-forma'), 'recolhida');
+    assert.equal(await p.locator('.dock-faixa').count(), 0);
+    await capturar(p, 'celular-deitado');
+    assert.deepEqual(erros, []);
+    await ctx.close();
+  }
+  ok('o celular deitado: a Dock, recolhida de início; com o movimento reduzido, troca direto');
+
+  // o celular em pé: a faixa no topo do quadro, presa ao rolar, só com os ícones e sem números; um toque troca na hora
+  for (const tema of ['light', 'dark']) {
+    const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...CELULAR, colorScheme: tema }, undefined, { colunas: null });
+    await pronto(p);
+    const faixa = p.locator('.dock-faixa');
+    assert.equal(await dock(p).count(), 0, 'sem a Dock');
+    assert.equal(await faixa.locator('.seletor-com-icones-nome').count(), 0, 'só os ícones, também na escolhida');
+    assert.equal(await faixa.locator('.cfg-filtro b').count(), 0, 'os filtros sem números');
+    const alturas = await faixa.locator(':is([role="radio"], .cfg-filtro)').evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().height));
+    assert.ok(alturas.every((h) => h >= 43.99), `no tamanho do dedo (${alturas})`);
+    assert.ok((await faixa.boundingBox()).y < (await p.locator('.quadro-caixa').boundingBox()).y, 'no topo do quadro');
+    await capturar(p, `celular-faixa-${tema}`);
+    await p.evaluate(() => scrollTo(0, 700));
+    await p.waitForFunction(() => Math.abs(document.querySelector('.dock-faixa-caixa').getBoundingClientRect().top - 8) <= 1);
+    if (tema === 'light') {
+      // um toque troca na hora, sem balão
+      await faixa.getByRole('radio', { name: 'Lista' }).tap();
+      await p.locator('.quadro-caixa[data-linhas]').waitFor();
+      assert.equal(await faixa.getByRole('radio', { name: 'Lista' }).getAttribute('aria-checked'), 'true');
+      assert.equal(await p.locator('.dica-lugar').count(), 0, 'sem balão');
+      await faixa.getByRole('radio', { name: 'Kanban' }).tap();
+      await p.locator('.quadro-caixa:not([data-linhas])').waitFor();
+      // os filtros ligam e desligam com um toque
+      const prio = faixa.getByRole('button', { name: 'prioridades' });
+      await prio.tap();
+      assert.equal(await prio.getAttribute('aria-pressed'), 'true');
+      await prio.tap();
+      assert.equal(await prio.getAttribute('aria-pressed'), 'false');
+    }
+    assert.deepEqual(erros, []);
+    await ctx.close();
+  }
+  ok('o celular em pé: a faixa no topo do quadro, presa ao rolar, só os ícones, sem números; o toque troca na hora');
+}
+
 (async () => {
   const m = await montar();
   try {
     await noComputador(m);
+    await aDock(m);
     await noCelular(m);
     await noDedo(m);
     await naListaEntreGrupos(m);

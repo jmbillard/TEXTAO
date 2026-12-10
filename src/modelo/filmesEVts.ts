@@ -69,20 +69,22 @@ export function soAsPrioridadesDaTela<T extends TelaDeProducoes>(tela: T, ligado
 /** Os filtros ligados de uma tela: "sem designer" e "meus cards" (os que valem de fato) e as prioridades. */
 export interface FiltrosLigados extends FiltrosDasProducoes {
   prioridades: boolean;
+  /** #521: alguma praça desligada nos filtros da Dock */
+  pracas?: boolean;
 }
 
 /** Os filtros ligados que escondem todos os cards da tela; null quando nenhum está ligado ou algum card ficou à vista
     (o filtro que esconde só parte não pede aviso: as contagens já mostram o que sobrou). */
 export function filtrosQueEscondemTudo(tela: TelaDeProducoes, ligados: FiltrosLigados): FiltrosLigados | null {
-  if (!ligados.semDesigner && !ligados.meus && !ligados.prioridades) return null;
+  if (!ligados.semDesigner && !ligados.meus && !ligados.prioridades && !ligados.pracas) return null;
   return cardsDaTela(tela).length ? null : ligados;
 }
 
 /** A linha curta do aviso, de estado: o que os filtros ligados não acharam ("nenhum card seu", "nenhuma prioridade",
     "nenhuma prioridade sua nem sem designer"). Sem nenhum ligado, vazia. */
-export function fraseDoFiltroQueEsconde({ semDesigner, meus, prioridades }: FiltrosLigados): string {
-  if (!semDesigner && !meus && !prioridades) return '';
-  const de = `${meus ? (prioridades ? ' sua' : ' seu') : ''}${semDesigner ? `${meus ? ' nem' : ''} sem designer` : ''}`;
+export function fraseDoFiltroQueEsconde({ semDesigner, meus, prioridades, pracas }: FiltrosLigados): string {
+  if (!semDesigner && !meus && !prioridades && !pracas) return '';
+  const de = `${meus ? (prioridades ? ' sua' : ' seu') : ''}${semDesigner ? `${meus ? ' nem' : ''} sem designer` : ''}${pracas ? ' nas praças ligadas' : ''}`;
   return `${prioridades ? 'nenhuma prioridade' : 'nenhum card'}${de}`;
 }
 

@@ -103,13 +103,15 @@ export function BolinhaDeAviso({ rotulo, className = '' }: { rotulo?: string; cl
 /**
  * A pílula de filtro (#219, #217): o nome e o número pequeno; ligada, preta (`aria-pressed`). Um clique liga e desliga.
  * A mesma nos filtros das Pessoas (por papel, por praça) e nos das Produções ("sem designer", "meus cards").
+ * #521: com `quadrado` (o nome do filtro), o botão quadrado da Dock recolhida e da faixa do celular: só o ícone ou a
+ * sigla, sem o número e sem o ×, com o nome no title e no aria-label; ligado, preto como a pílula.
  * @param n o número (quantos o filtro mostra); null sem número
  */
-export function PilulaDeFiltro({ ligado, n = null, alternar, children }: { ligado: boolean; n?: number | null; alternar: () => void; children: React.ReactNode }) {
+export function PilulaDeFiltro({ ligado, n = null, alternar, quadrado, children }: { ligado: boolean; n?: number | null; alternar: () => void; quadrado?: string; children: React.ReactNode }) {
   return (
-    <button type="button" className="cfg-filtro" aria-pressed={ligado} onClick={alternar}>
+    <button type="button" className={quadrado ? 'cfg-filtro quadrado' : 'cfg-filtro'} aria-pressed={ligado} onClick={alternar} {...(quadrado ? { 'aria-label': quadrado, title: quadrado } : {})}>
       {children}
-      {n !== null && <b>{n}</b>}
+      {n !== null && !quadrado && <b>{n}</b>}
     </button>
   );
 }

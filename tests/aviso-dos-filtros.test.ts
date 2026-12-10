@@ -50,6 +50,13 @@ describe('quando os filtros escondem tudo', () => {
   it('sem filtro ligado, a tela vazia não é culpa de filtro: nenhum aviso', () => {
     expect(filtrosQueEscondemTudo(tela(0), NENHUM)).toBeNull();
   });
+
+  it('#521: as praças desligadas na Dock também contam: sem card nas ligadas, o aviso', () => {
+    expect(filtrosQueEscondemTudo(tela(0), { ...NENHUM, pracas: true })).toEqual({ ...NENHUM, pracas: true });
+    expect(filtrosQueEscondemTudo(tela(1), { ...NENHUM, pracas: true })).toBeNull();
+    expect(fraseDoFiltroQueEsconde({ ...NENHUM, pracas: true })).toBe('nenhum card nas praças ligadas');
+    expect(fraseDoFiltroQueEsconde({ ...NENHUM, meus: true, pracas: true })).toBe('nenhum card seu nas praças ligadas');
+  });
 });
 
 let caixa: HTMLDivElement;

@@ -197,7 +197,7 @@ function Lugar({ aberta }: { aberta: Aberta }) {
     const b = caixa.current;
     if (!b) return;
     const r = aberta.alvo.getBoundingClientRect();
-    setOnde(lugarDaDica(r, { largura: b.offsetWidth, altura: b.offsetHeight }, { largura: document.documentElement.clientWidth, altura: innerHeight }, aberta.como));
+    setOnde(lugarDaDica(r, { largura: b.offsetWidth, altura: b.offsetHeight }, { largura: document.documentElement.clientWidth, altura: innerHeight }, aberta.como, (aberta.alvo.dataset.dicaLado as LadoDaDica | undefined) || undefined));
   }, [aberta]);
   return createPortal(
     <div className="dica-lugar" ref={caixa} style={{ top: onde?.top ?? 0, left: onde?.left ?? 0, visibility: onde ? 'visible' : 'hidden' }} data-lado={onde?.lado ?? 'baixo'} data-como={aberta.como} aria-hidden="true">

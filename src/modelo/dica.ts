@@ -40,14 +40,16 @@ const limitar = (v: number, de: number, ate: number) => Math.max(de, Math.min(v,
  * Onde o balão fica: embaixo do alvo (no toque, em cima, porque o dedo cobre o que fica embaixo dele), centrado nele;
  * vira para o outro lado quando não cabe, e nunca chega a menos de `MARGEM` das bordas da janela. A setinha aponta para
  * o meio do alvo, presa fora do canto arredondado.
+ * @param prefere o lado que o botão pede (#521, o `data-dica-lado`: o recolher da Dock, que não cobre o seletor embaixo);
+ *   vale quando cabe
  */
-export function lugarDaDica(alvo: CaixaDoAlvo, balao: { largura: number; altura: number }, janela: { largura: number; altura: number }, como: ComoAbriu): LugarDaDica {
+export function lugarDaDica(alvo: CaixaDoAlvo, balao: { largura: number; altura: number }, janela: { largura: number; altura: number }, como: ComoAbriu, prefere?: LadoDaDica): LugarDaDica {
   const { largura: w, altura: h } = balao;
   const cabeEmbaixo = alvo.bottom + VAO + h <= janela.altura - MARGEM;
   const cabeEmCima = alvo.top - VAO - h >= MARGEM;
   let lado: LadoDaDica;
   if (!cabeEmbaixo && !cabeEmCima) lado = janela.altura - alvo.bottom >= alvo.top ? 'baixo' : 'cima';
-  else if (como === 'toque') lado = cabeEmCima ? 'cima' : 'baixo';
+  else if (prefere === 'cima' || (como === 'toque' && prefere !== 'baixo')) lado = cabeEmCima ? 'cima' : 'baixo';
   else lado = cabeEmbaixo ? 'baixo' : 'cima';
   const top = limitar(lado === 'baixo' ? alvo.bottom + VAO : alvo.top - VAO - h, MARGEM, janela.altura - MARGEM - h);
   const centro = alvo.left + alvo.width / 2;

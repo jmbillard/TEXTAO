@@ -26,15 +26,19 @@ export interface OpcaoDoSeletor<T extends string> {
  * O seletor com ícones (a regra do CLAUDE.md): o segmento em que a opção que não está escolhida mostra só o ícone, com o
  * nome no title e no aria-label, e a escolhida mostra o ícone e o nome, que entra esmaecendo. O ícone é o
  * `IconeDoSeletor`. Uma peça só: o Texto · Colunas · Folha da escrita (#231) e a visão e o layout das Produções (#223).
+ * As variações (#521, a Dock das Produções): `laranja`, os botões soltos no tom da --ultra, sem o trilho; `desligar`, o
+ * toque na escolhida desliga a escolha (nenhuma marcada, `escolhida` null); `soIcone`, a escolhida também só com o ícone
+ * (a faixa do celular em pé, a exceção aprovada, e a Dock recolhida); `dePe`, uma opção embaixo da outra.
  * @param dado o nome do atributo data- que leva o id de cada opção (padrão: data-opcao)
  */
-export function SeletorComIcones<T extends string>({ opcoes, escolhida, escolher, rotulo, className = '', dado = 'opcao' }: { opcoes: readonly OpcaoDoSeletor<T>[]; escolhida: T; escolher: (id: T) => void; rotulo: string; className?: string; dado?: string }) {
+export function SeletorComIcones<T extends string>({ opcoes, escolhida, escolher, rotulo, className = '', dado = 'opcao', laranja = false, desligar, soIcone = false, dePe = false }: { opcoes: readonly OpcaoDoSeletor<T>[]; escolhida: T | null; escolher: (id: T) => void; rotulo: string; className?: string; dado?: string; laranja?: boolean; desligar?: () => void; soIcone?: boolean; dePe?: boolean }) {
+  const classes = [laranja ? 'laranja' : 'segmento', 'seletor-com-icones', soIcone && 'so-icone', dePe && 'de-pe', className].filter(Boolean).join(' ');
   return (
-    <div className={`segmento seletor-com-icones${className ? ` ${className}` : ''}`} role="radiogroup" aria-label={rotulo}>
+    <div className={classes} role="radiogroup" aria-label={rotulo}>
       {opcoes.map((o) => (
-        <button key={o.id} type="button" role="radio" {...{ [`data-${dado}`]: o.id }} aria-checked={escolhida === o.id} aria-label={o.nome} title={o.dica ?? o.nome} onClick={() => escolher(o.id)}>
+        <button key={o.id} type="button" role="radio" {...{ [`data-${dado}`]: o.id }} aria-checked={escolhida === o.id} aria-label={o.nome} title={o.dica ?? o.nome} onClick={() => (desligar && escolhida === o.id ? desligar() : escolher(o.id))}>
           <IconeDoSeletor escolhido={escolhida === o.id}>{o.icone}</IconeDoSeletor>
-          <span className="seletor-com-icones-nome">{o.nome}</span>
+          {!soIcone && <span className="seletor-com-icones-nome">{o.nome}</span>}
         </button>
       ))}
     </div>

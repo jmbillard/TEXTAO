@@ -298,7 +298,8 @@ const atracoesDe = (cards: readonly CardDaProducao[]) => {
   return [...n.entries()].sort((a, b) => a[0].localeCompare(b[0], 'pt-BR')).map(([id, x]) => ({ id, n: x }));
 };
 
-function useNoCelularEmPe() {
+/** O celular em pé (a pilha das colunas e, #521, a faixa no lugar da Dock). */
+export function useNoCelularEmPe() {
   const [sim, setSim] = useState(() => typeof matchMedia === 'function' && matchMedia(NO_CELULAR_EM_PE).matches);
   useEffect(() => {
     if (typeof matchMedia !== 'function') return;

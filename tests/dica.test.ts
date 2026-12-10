@@ -28,6 +28,11 @@ describe('o lugar da Dica', () => {
     expect(lugarDaDica(alvo(200, 10), BALAO, JANELA, 'toque').lado).toBe('baixo');
   });
 
+  it('#521: o lado pedido pelo botão (data-dica-lado) vale quando cabe; sem lugar, vira', () => {
+    expect(lugarDaDica(alvo(200, 100), BALAO, JANELA, 'mouse', 'cima').lado).toBe('cima');
+    expect(lugarDaDica(alvo(200, 10), BALAO, JANELA, 'mouse', 'cima').lado).toBe('baixo');
+  });
+
   it('não cabe de nenhum lado: fica do lado que tem mais espaço, sem sair da janela', () => {
     const l = lugarDaDica(alvo(200, 20, 32, 740), { largura: 120, altura: 60 }, JANELA, 'mouse');
     expect(l.top).toBeGreaterThanOrEqual(MARGEM);

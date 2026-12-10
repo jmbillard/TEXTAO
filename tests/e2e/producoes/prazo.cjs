@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
-const { CAPTURAS, COMPUTADOR, DIA, EDU, LIA, abrir, assentou, calmo, capturarOCardEm, card, cardDe, coluna, devices, dm, ladoALado, nomeDoDia, semRolagemDeLado, textos } = require('./comum.cjs');
+const { visualizacao, CAPTURAS, COMPUTADOR, DIA, EDU, LIA, abrir, assentou, calmo, capturarOCardEm, card, cardDe, coluna, devices, dm, ladoALado, nomeDoDia, semRolagemDeLado, textos } = require('./comum.cjs');
 
 /**
  * #222, o prazo da Produção: o deadline de verdade, com dia e hora, separado da exibição. #217: no card, o prazo só
@@ -277,7 +277,7 @@ async function oPrazoSugerido(navegador, url, chamadasAoTrello, db) {
     const n = tema === 'dark' ? 'escuro' : 'claro';
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 900 }, colorScheme: tema });
     await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
-    const kanban = p.locator('.prod-visualizacao [data-visualizacao="kanban"]');
+    const kanban = visualizacao(p, 'kanban');
     if ((await kanban.getAttribute('aria-checked')) !== 'true') await kanban.click();
     const sp = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
     if (await sp.count()) {

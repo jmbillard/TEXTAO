@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { checksVerdes, rolagemNosCantos } = require('../coerencia.cjs');
-const { CAPTURAS, CHEFE, COMPUTADOR, LIA, abrir, abrirAsPracas, assentou, cardDe, coluna, devices, ladoALado } = require('./comum.cjs');
+const { visualizacao, CAPTURAS, CHEFE, COMPUTADOR, LIA, abrir, abrirAsPracas, assentou, cardDe, coluna, devices, ladoALado } = require('./comum.cjs');
 
 /**
  * #246, a conversa do card aberto universal: a designer (a Lia) e o editor (o Edu) conversam no mesmo card. O balão do
@@ -175,7 +175,7 @@ async function aAtracaoPorCima(navegador, url, db, api) {
     if (!ANTES) db.prepare('DELETE FROM rascunhos_do_pedido').run();
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 }, colorScheme: tema, deviceScaleFactor: 2 });
     await abrirAsPracas(p, ['SP']);
-    const kanban = p.locator('.prod-visualizacao [data-visualizacao="kanban"]');
+    const kanban = visualizacao(p, 'kanban');
     if ((await kanban.getAttribute('aria-checked')) !== 'true') await kanban.click();
     await p.waitForLoadState('networkidle');
     await coluna(p, 'SP', 'entrada').getByRole('button', { name: '+ pedido' }).click();

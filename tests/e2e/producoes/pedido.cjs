@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { botoesDescentrados } = require('../coerencia.cjs');
-const { CHEFE, COMPUTADOR, EDU, LIA, PDF_DE_MENTIRA, abrir, assentou, capturar, capturarOCardEm, card, cardDe, coluna, devices, dm, ladoALado, leiturasDaLista, semRolagemDeLado, textos } = require('./comum.cjs');
+const { visualizacao, CHEFE, COMPUTADOR, EDU, LIA, PDF_DE_MENTIRA, abrir, assentou, capturar, capturarOCardEm, card, cardDe, coluna, devices, dm, ladoALado, leiturasDaLista, semRolagemDeLado, textos } = require('./comum.cjs');
 
 /* ---------- #296: o botão principal que estica centra o texto ---------- */
 /**
@@ -25,7 +25,7 @@ async function asFotosDo296(navegador, url, db) {
     const { ctx, p } = await abrir(navegador, url, { ...opcoes, colorScheme: tema });
     p.setDefaultTimeout(20_000);
     await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
-    const kanban = p.locator('.prod-visualizacao [data-visualizacao="kanban"]');
+    const kanban = visualizacao(p, 'kanban');
     if (await kanban.count() && (await kanban.getAttribute('aria-checked')) !== 'true') await kanban.click();
     const sp = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
     if (await sp.count()) await sp.click();
@@ -107,7 +107,7 @@ async function oPedidoAvulso(navegador, url, db, chamadasAoTrello, cardsCriados,
   const abrirOSP = async (p) => {
     await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
     // o Kanban, onde a Entrada tem o "+ pedido"
-    const kanban = p.locator('.prod-visualizacao [data-visualizacao="kanban"]');
+    const kanban = visualizacao(p, 'kanban');
     if ((await kanban.getAttribute('aria-checked')) !== 'true') await kanban.click();
     const sp = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
     if (await sp.count()) {
@@ -334,7 +334,7 @@ async function oRascunhoDoPedido(navegador, url, db) {
   const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 } });
   const abrirOSP = async () => {
     await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
-    const kanban = p.locator('.prod-visualizacao [data-visualizacao="kanban"]');
+    const kanban = visualizacao(p, 'kanban');
     if ((await kanban.getAttribute('aria-checked')) !== 'true') await kanban.click();
     const sp = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
     if (await sp.count()) {
@@ -539,7 +539,7 @@ async function asFotosDo289(navegador, url, db) {
         {
           const { ctx, p } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/designer/producoes', { email });
           await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
-          const kanban = p.locator('.prod-visualizacao [data-visualizacao="kanban"]');
+          const kanban = visualizacao(p, 'kanban');
           if (tela === 'computador' && (await kanban.count()) && (await kanban.getAttribute('aria-checked')) !== 'true') await kanban.click();
           // um pedido que tenha ficado de outra captura sai (o rascunho por pessoa)
           try {

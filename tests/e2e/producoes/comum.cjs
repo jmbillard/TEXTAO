@@ -180,6 +180,13 @@ async function abrirOTempo(painel, tocar = false) {
     "quando|frase"; na tela, o nome e a ação ficam em colunas), também as dos grupos recolhidos. */
 const frasesDoTempo = (painel) => painel.locator('.cu-tempo-caixa .lt-lista .lt-item').evaluateAll((is) => is.filter((i) => !i.closest('.saindo')).map((i) => i.dataset.card.split('|').slice(1).join('|')));
 
+/* #521: os controles da tela da arte moram na Dock (a faixa, no celular em pé). O filtro é a pílula com o nome na Dock
+   aberta e o botão quadrado (o nome no aria-label) na recolhida e na faixa; na edição, a pílula do topo. */
+const FILTROS = '[aria-label="Filtrar as produções"] .cfg-filtro';
+const filtrosDaTela = (p) => p.locator(FILTROS);
+const filtroDaTela = (p, nome) => p.locator(FILTROS, { hasText: nome }).or(p.locator(`${FILTROS}[aria-label="${nome}"]`));
+const visualizacao = (p, id) => p.locator(`.dock-visualizacao [role="radio"][data-visualizacao="${id}"]`);
+
 // (#520: sem o que está saindo, a cópia que fecha a vaga de onde o card saiu)
 const cardDe = (p, claquete) => p.locator('.prod-card:not(.saindo .prod-card)', { has: p.locator('.prod-claquete', { hasText: claquete }) });
 
@@ -618,4 +625,4 @@ async function capturarOCardEm(p, caminho) {
   await p.setViewportSize({ width, height: antes });
 }
 
-module.exports = { aVista, montar, DEDO, RAIZ, chromium, devices, LIA, COMPUTADOR, RUI, CHEFE, EDU, CAPTURAS, VIDEO, GRAVACOES, VOCAB, DIA, agora, dm, ha, SEMANA, prazo, card, ANEXOS_NO_TRELLO, SHORT_LINKS, linha, PROJETOS, ARTE, abrir, nomeDoDia, semRolagemDeLado, capturar, textos, hash, coluna, claquetes, contas, abrirOTempo, frasesDoTempo, cardDe, medidasDosBlocos, passamDaBorda, versoesNosCards, gravarMovimento, movimento, quieta, assentou, escrito, designersDe, artesDoCard, INDO, mudarNoCard, ehLeituraDoChecklist, ehLeituraDaLista, leiturasDaLista, semAsLeituras, arrastar, calmo, recolhidos, contasRecolhido, ordemNaTela, PDF_DE_MENTIRA, PARAGRAFO, DOC_DA_FESTA, capturarOCard, abrirAsPracas, segurar, ladoALado, capturarOCardEm, chromium, devices };
+module.exports = { filtrosDaTela, filtroDaTela, visualizacao, aVista, montar, DEDO, RAIZ, chromium, devices, LIA, COMPUTADOR, RUI, CHEFE, EDU, CAPTURAS, VIDEO, GRAVACOES, VOCAB, DIA, agora, dm, ha, SEMANA, prazo, card, ANEXOS_NO_TRELLO, SHORT_LINKS, linha, PROJETOS, ARTE, abrir, nomeDoDia, semRolagemDeLado, capturar, textos, hash, coluna, claquetes, contas, abrirOTempo, frasesDoTempo, cardDe, medidasDosBlocos, passamDaBorda, versoesNosCards, gravarMovimento, movimento, quieta, assentou, escrito, designersDe, artesDoCard, INDO, mudarNoCard, ehLeituraDoChecklist, ehLeituraDaLista, leiturasDaLista, semAsLeituras, arrastar, calmo, recolhidos, contasRecolhido, ordemNaTela, PDF_DE_MENTIRA, PARAGRAFO, DOC_DA_FESTA, capturarOCard, abrirAsPracas, segurar, ladoALado, capturarOCardEm, chromium, devices };

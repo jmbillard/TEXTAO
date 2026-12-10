@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const { join } = require('node:path');
 const { letraAMao, textosInclinados, checksVerdes, movimentoDaVaga, rolagemNosCantos, vagaSemSalto } = require('../coerencia.cjs');
-const { CAPTURAS, EDU, GRAVACOES, LIA, abrir, abrirOTempo, assentou, capturar, capturarOCard, cardDe, devices, ehLeituraDoChecklist, frasesDoTempo, semRolagemDeLado, textos } = require('./comum.cjs');
+const { filtrosDaTela, CAPTURAS, EDU, GRAVACOES, LIA, abrir, abrirOTempo, assentou, capturar, capturarOCard, cardDe, devices, ehLeituraDoChecklist, frasesDoTempo, semRolagemDeLado, textos } = require('./comum.cjs');
 
 /**
  * #249, os caminhos do card editáveis, só neste card; #254, os ícones no canto, a subpasta por /nome + Enter e nada que
@@ -461,9 +461,9 @@ async function aConversa(navegador, url, db, api, chamadasAoTrello) {
     for (const tema of ['light', 'dark']) {
       const nome = `${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
       const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/designer/producoes', { email: LIA });
-      // #307: as ferramentas da cabeça (as pílulas do #285 e a Campanha) quebram dentro da página, sem rolar de lado
+      // #307: as ferramentas (#521: a faixa da Dock e a Campanha) quebram dentro da página, sem rolar de lado
       // (no aparelho de toque, a página larga demais alarga a janela, o innerWidth junto: a régua é a largura do aparelho)
-      await p.locator('.prod-filtros:not(.prod-pracas-do-quadro) .cfg-filtro').last().waitFor();
+      await filtrosDaTela(p).last().waitFor();
       if (CAPTURAS) await p.screenshot({ path: join(CAPTURAS, `307-cabeca-${nome}.png`) });
       const larga = await p.evaluate(() => document.documentElement.scrollWidth);
       assert.ok(larga <= p.viewportSize().width + 1, `${nome}: as Produções da designer sem rolar de lado (${larga}px numa tela de ${p.viewportSize().width}px)`);

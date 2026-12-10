@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { checksVerdes } = require('../coerencia.cjs');
-const { COMPUTADOR, DEDO, LIA, abrir, assentou, capturar, cardDe, coluna, devices, dm, gravarMovimento, ha, movimento, passamDaBorda, quieta, semRolagemDeLado } = require('./comum.cjs');
+const { COMPUTADOR, DEDO, LIA, filtroDaTela, filtrosDaTela, visualizacao, abrir, assentou, capturar, cardDe, coluna, devices, dm, gravarMovimento, ha, movimento, passamDaBorda, quieta, semRolagemDeLado } = require('./comum.cjs');
 
 /* ---------- #223, #239, #520: a visualização (Lista ou Kanban) do quadro ---------- */
 /**
@@ -25,14 +25,14 @@ async function asVisoes(navegador, url, db, api) {
   const preferir = (prefs) => fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify(prefs) });
   const limpo = { 'producoes.campanha': null, 'producoes.filtros': { semDesigner: false, meus: false }, 'producoes.visao': { visualizacao: 'kanban', agrupamento: 'praca' } };
   const guardou = (p) => p.waitForResponse((r) => new URL(r.url()).pathname === '/api/eu/preferencias' && r.request().method() === 'PUT' && r.ok() && /producoes\.visao/.test(r.request().postData() ?? ''));
-  const opcao = (p, id) => p.locator(`.prod-visoes .prod-visualizacao [role="radio"][data-visualizacao="${id}"]`);
-  const pilula = (p, nome) => p.locator('.prod-filtros:not(.prod-pracas-do-quadro) .cfg-filtro', { hasText: nome });
+  const opcao = visualizacao;
+  const pilula = filtroDaTela;
   const lista = (p) => p.locator('.quadro-caixa[data-linhas]');
   const semUnha = (p) =>
     p.locator('.quadro-coluna, .quadro-caixa[data-linhas] .prod-card').evaluateAll((es) => es.every((e) => parseFloat(getComputedStyle(e).borderLeftWidth) <= 1 && ![...getComputedStyle(e).boxShadow.matchAll(/(-?[\d.]+)px -?[\d.]+px[^,]*inset|inset[^,]*?(-?[\d.]+)px/g)].some((m) => Math.abs(parseFloat(m[1] ?? m[2])) > 1)));
-  // os seletores do topo: a escolhida com o nome; as outras só com o ícone, o nome no title e no aria-label
+  // os seletores da Dock aberta: a escolhida com o nome; as outras só com o ícone, o nome no title e no aria-label
   const seletor = (p, classe, dado) =>
-    p.locator(`.prod-visoes .${classe} [role="radio"]`).evaluateAll((bs, q) => bs.map((b) => ({ id: b.dataset[q], marcada: b.getAttribute('aria-checked') === 'true', nome: b.getAttribute('aria-label'), title: !!b.dataset.dica, nomeAVista: b.querySelector('.seletor-com-icones-nome').getBoundingClientRect().width > 0, icone: !!b.querySelector('.icone-do-seletor svg') })), dado);
+    p.locator(`.dock-das-producoes .${classe} [role="radio"]`).evaluateAll((bs, q) => bs.map((b) => ({ id: b.dataset[q], marcada: b.getAttribute('aria-checked') === 'true', nome: b.getAttribute('aria-label'), title: !!b.dataset.dica, nomeAVista: b.querySelector('.seletor-com-icones-nome').getBoundingClientRect().width > 0, icone: !!b.querySelector('.icone-do-seletor svg') })), dado);
 
   for (const tema of ['light', 'dark']) {
     const nome = tema === 'dark' ? 'escuro' : 'claro';
@@ -40,15 +40,15 @@ async function asVisoes(navegador, url, db, api) {
     const { ctx, p, erros, aoTrello } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 }, colorScheme: tema });
     await p.locator('.quadro-coluna').first().waitFor();
     await quieta(p);
-    assert.deepEqual(await seletor(p, 'prod-visualizacao', 'visualizacao'), [
+    assert.deepEqual(await seletor(p, 'dock-visualizacao', 'visualizacao'), [
       { id: 'lista', marcada: false, nome: 'Lista', title: true, nomeAVista: false, icone: true },
       { id: 'kanban', marcada: true, nome: 'Kanban', title: true, nomeAVista: true, icone: true },
     ]);
-    assert.deepEqual(await seletor(p, 'prod-opcao-das-colunas', 'colunas'), [
+    assert.deepEqual(await seletor(p, 'dock-colunas', 'colunas'), [
       { id: 'trello', marcada: true, nome: 'Trello', title: true, nomeAVista: true, icone: true },
       { id: 'promeiro', marcada: false, nome: 'PROMeiro', title: true, nomeAVista: false, icone: true },
     ]);
-    assert.equal(await p.locator('.prod-visoes .prod-agrupamento').count(), 0, '#520: sem o agrupamento na tela da arte');
+    assert.equal(await p.locator('.prod-agrupamento').count(), 0, '#520: sem o agrupamento na tela da arte');
     assert.ok(await semUnha(p));
     await capturar(p, `70-kanban-${nome}`);
 
@@ -110,7 +110,7 @@ async function asVisoes(navegador, url, db, api) {
       window.__animadas = [];
       // o que se mexe: com o movimento reduzido, o app põe toda transição em 0,01 ms (estilos.css), que não se vê
       const seVe = (e) => getComputedStyle(e.target).transitionDuration.split(',').some((d) => parseFloat(d) * (d.trim().endsWith('ms') ? 1 : 1000) > 1);
-      document.addEventListener('animationstart', (e) => e.target.closest?.('.quadro-caixa, .prod-visoes') && window.__animadas.push(e.animationName), true);
+      document.addEventListener('animationstart', (e) => e.target.closest?.('.com-dock') && window.__animadas.push(e.animationName), true);
       document.addEventListener('transitionrun', (e) => e.target.closest?.('.quadro-caixa') && seVe(e) && window.__animadas.push(`transição ${e.propertyName} ${e.target.className}`), true);
     });
     await opcao(p, 'lista').click();
@@ -136,8 +136,9 @@ async function asVisoes(navegador, url, db, api) {
       await p.locator('.quadro-coluna').first().waitFor();
       await quieta(p);
       if (onde === 'celular') {
-        const alturas = await p.locator('.prod-visoes [role="radio"]').evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().height));
-        assert.ok(alturas.every((h) => h >= DEDO), `no celular, os seletores no tamanho do dedo (${alturas})`);
+        // #521: na faixa, os seletores e os filtros no tamanho do dedo
+        const alturas = await p.locator('.dock-faixa :is([role="radio"], .cfg-filtro)').evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().height));
+        assert.ok(alturas.length && alturas.every((h) => h >= DEDO), `no celular, os seletores no tamanho do dedo (${alturas})`);
       }
       for (const visualizacao of ['kanban', 'lista']) {
         if ((await opcao(p, visualizacao).getAttribute('aria-checked')) !== 'true') await opcao(p, visualizacao).click();
@@ -188,7 +189,7 @@ async function oAvisoDosFiltros(navegador, url, db, api) {
   db.prepare("UPDATE producoes SET entrega_em = ? WHERE claquete LIKE 'Jogo Final%'").run(ha(1));
   const preferir = (prefs) => fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify(prefs) });
   const limpo = { 'producoes.recolhidos': [], 'producoes.ordem': [], 'producoes.dias': {}, 'producoes.campanha': null, 'producoes.filtros': { semDesigner: false, meus: false }, 'producoes.visao': { visualizacao: 'kanban', agrupamento: 'praca' }, 'tema.estilo': 'classico' };
-  const pilula = (p, nome) => p.locator('.prod-filtros:not(.prod-pracas-do-quadro) .cfg-filtro', { hasText: nome });
+  const pilula = filtroDaTela;
   const aviso = (p) => p.locator('.nada-no-filtro');
   const cardsAVista = (p) => p.locator('.prod-card').count();
   // PARTES_317=producoes,pilulas escolhe as partes (para repetir só uma)
@@ -214,7 +215,7 @@ async function oAvisoDosFiltros(navegador, url, db, api) {
           assert.equal(await aviso(p).count(), 0, `${nome}: com o filtro parcial, nenhum aviso`);
         }
         await foto(p, `designer-${nome}-filtro-parcial`);
-        await foto(p, `designer-${nome}-pilulas`, p.locator('.prod-cabeca'));
+        await foto(p, `designer-${nome}-pilulas`, p.locator('.dock-das-producoes, .dock-faixa-caixa'));
         await pilula(p, 'sem designer').click();
         await quieta(p);
         // "meus cards" sem nenhum card da Lia: o aviso, no lugar das praças abertas
@@ -255,10 +256,10 @@ async function oAvisoDosFiltros(navegador, url, db, api) {
           await foto(p, `designer-${nome}-dois-filtros`);
           await aviso(p).getByRole('button', { name: 'desligar os filtros' }).click();
           await aviso(p).waitFor({ state: 'detached' });
-          assert.deepEqual(await p.locator('.prod-filtros:not(.prod-pracas-do-quadro) .cfg-filtro').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-pressed'))), ['false', 'false', 'false'], `${nome}: um toque desliga todos`);
+          assert.deepEqual(await filtrosDaTela(p).evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-pressed'))), ['false', 'false', 'false'], `${nome}: um toque desliga todos`);
           await cardDe(p, 'Festa na Praça').waitFor();
           // na Lista, o mesmo aviso no lugar dos grupos
-          await p.locator('.prod-visualizacao [data-visualizacao="lista"]').click();
+          await visualizacao(p, 'lista').click();
           await quieta(p);
           await pilula(p, 'meus cards').click();
           await aviso(p).waitFor();
@@ -269,18 +270,18 @@ async function oAvisoDosFiltros(navegador, url, db, api) {
           await aviso(p).getByRole('button', { name: 'desligar o filtro' }).click();
           await aviso(p).waitFor({ state: 'detached' });
           await cardDe(p, 'Festa na Praça').waitFor();
-          await p.locator('.prod-visualizacao [data-visualizacao="kanban"]').click();
+          await visualizacao(p, 'kanban').click();
         } else {
           await pilula(p, 'meus cards').click();
           await quieta(p);
-          await p.locator('.prod-visualizacao [data-visualizacao="lista"]').click();
+          await visualizacao(p, 'lista').click();
           await quieta(p);
           await pilula(p, 'meus cards').click();
           await quieta(p);
           await p.waitForTimeout(500);
           await foto(p, `designer-${nome}-lista-meus-cards`);
           await pilula(p, 'meus cards').click();
-          await p.locator('.prod-visualizacao [data-visualizacao="kanban"]').click();
+          await visualizacao(p, 'kanban').click();
         }
         assert.deepEqual(erros, []);
         await ctx.close();
@@ -291,10 +292,10 @@ async function oAvisoDosFiltros(navegador, url, db, api) {
         assert.equal((await preferir({ ...limpo, 'tema.estilo': estilo, 'producoes.filtros': { semDesigner: true, meus: false } })).status, 200);
         const { ctx, p } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 700 }, colorScheme: tema, deviceScaleFactor: 2 });
         await cardDe(p, 'Festa na Praça').waitFor();
-        await foto(p, `pilulas-${estilo}-${tema === 'dark' ? 'escuro' : 'claro'}`, p.locator('.prod-filtros'));
+        await foto(p, `pilulas-${estilo}-${tema === 'dark' ? 'escuro' : 'claro'}`, p.locator('.dock-das-producoes'));
         if (!ANTES) {
           // ligada × desligada, de longe: o fundo e o texto da ligada contrastam com os da desligada
-          const [ligada, desligada] = await p.locator('.prod-filtros:not(.prod-pracas-do-quadro) .cfg-filtro').evaluateAll((bs) => bs.slice(0, 2).map((b) => { const c = getComputedStyle(b); return { fundo: c.backgroundColor, texto: c.color, prensada: b.getAttribute('aria-pressed') }; }));
+          const [ligada, desligada] = await filtrosDaTela(p).evaluateAll((bs) => bs.slice(0, 2).map((b) => { const c = getComputedStyle(b); return { fundo: c.backgroundColor, texto: c.color, prensada: b.getAttribute('aria-pressed') }; }));
           assert.ok(ligada.prensada === 'true' && desligada.prensada === 'false' && ligada.fundo !== desligada.fundo && ligada.texto !== desligada.texto, `${estilo} ${tema}: a ligada se distingue (${JSON.stringify([ligada, desligada])})`);
         }
         await ctx.close();

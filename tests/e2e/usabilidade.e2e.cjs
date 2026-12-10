@@ -296,7 +296,8 @@ const dentroDoModal = (p) => p.evaluate(() => !!document.activeElement?.closest(
       const { ctx, p } = await abrir(b, s, LIA, { largura: 390, altura: 844, celular: true, hash: '#/designer/producoes' });
       await p.locator('.prod-card').first().waitFor();
       // o "meus cards" fica lembrado da volta de antes: liga só se estiver desligado
-      const meus = p.locator('button.cfg-filtro', { hasText: 'meus cards' });
+      // (#521: no celular em pé, o filtro é o botão quadrado da faixa, com o nome no aria-label)
+      const meus = p.locator('button.cfg-filtro[aria-label="meus cards"]');
       if ((await meus.getAttribute('aria-pressed')) !== 'true') await meus.click();
       const cartao = p.locator('.prod-card', { hasText: 'Cozinha de Vó' });
       await cartao.waitFor();

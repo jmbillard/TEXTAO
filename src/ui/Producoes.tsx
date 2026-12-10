@@ -33,6 +33,7 @@ import { diaEscrito, hojeEmSaoPaulo, prazoEscrito } from '../modelo/prazo';
 import { PrazoDoCardNaTela, PrazoNaTela, temPrazoAVista, useDefinirPrazo } from './PrazoDaProducao';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
 import { CampanhaDoFiltro, EscolherCampanha } from './FiltroDaCampanha';
+import { DockDasProducoes } from './DockDasProducoes';
 import { ProducaoAberta } from './ProducaoAberta';
 import { adiantarAProducao, adiantarNoCard, jaLida } from './adiantarProducao';
 import { EtiquetaDeNovo, EtiquetaMudou } from './ConversaDoCard';
@@ -133,12 +134,12 @@ const OPCOES_DA_VISUALIZACAO: readonly OpcaoDoSeletor<Visualizacao>[] = [
   { id: 'lista', nome: 'Lista', icone: <Icone nome="lista" tam={14} traco={2} />, dica: 'Lista: as linhas, em grupos' },
   { id: 'kanban', nome: 'Kanban', icone: <Icone nome="quadro" tam={14} traco={2} />, dica: 'Kanban: as colunas Entrada, Produzindo e Entregue' },
 ];
-/** #520: as opções das COLUNAS do quadro (o controle provisório do topo, até a Dock do #521) e o subgrupo. */
+/** #520, #521: as opções das COLUNAS do quadro e o subgrupo, na Dock. */
 const OPCOES_DAS_COLUNAS: readonly OpcaoDoSeletor<OpcaoDasColunas>[] = [
   { id: 'trello', nome: 'Trello', icone: <Icone nome="trello" tam={14} />, dica: 'Colunas do Trello: uma praça em cada, nas três etapas' },
   { id: 'promeiro', nome: 'PROMeiro', icone: <Marca icone />, dica: 'Colunas do PROMeiro: os Filmes e as Praças, com as etapas automáticas' },
 ];
-const OPCOES_DO_SUBGRUPO: readonly OpcaoDoSeletor<'dia' | 'status'>[] = [
+const OPCOES_DO_SUBGRUPO: readonly OpcaoDoSeletor<NonNullable<Subgrupo>>[] = [
   { id: 'dia', nome: 'Dia', icone: <Icone nome="calendario" tam={14} traco={2} />, dica: 'Subgrupo do dia (um toque no escolhido desliga)' },
   { id: 'status', nome: 'Status', icone: <Icone nome="etiqueta" tam={14} traco={2} />, dica: 'Subgrupo do status (um toque no escolhido desliga)' },
 ];
@@ -1651,9 +1652,12 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   const vista = filtrada && soAsPrioridadesDaTela(filtrada, prioridades.ligado);
   // #317: os filtros ligados que escondem todas as Produções (os que valem de fato: na edição, só o "meus cards"; ele,
   // só com a pessoa ligada). No lugar das praças abertas, o aviso com o desligar: um toque desliga todos os ligados
-  const escondem = vista && filtrosQueEscondemTudo(vista, { semDesigner: !edicao && filtros.semDesigner, meus: filtros.meus && !!(edicao ? editor : designer), prioridades: prioridades.ligado });
+  // #521: as praças desligadas na Dock também filtram (e contam para o aviso)
+  const vistaNasPracas = vista && pracasDesligadas.size ? { ...vista, blocos: vista.blocos.filter((b) => !pracasDesligadas.has(b.praca)) } : vista;
+  const escondem = vistaNasPracas && filtrosQueEscondemTudo(vistaNasPracas, { semDesigner: !edicao && filtros.semDesigner, meus: filtros.meus && !!(edicao ? editor : designer), prioridades: prioridades.ligado, pracas: pracasDesligadas.size > 0 });
   const desligarOsFiltros = () => {
     prioridades.desligar();
+    setPracasDesligadas(new Set());
     if (filtros.meus || (!edicao && filtros.semDesigner)) mudarOsFiltros({ semDesigner: edicao ? filtros.semDesigner : false, meus: false });
   };
   const avisoDosFiltros = escondem && <NadaNoFiltro className="prod-nada-no-filtro" frase={fraseDoFiltroQueEsconde(escondem)} varios={Object.values(escondem).filter(Boolean).length > 1} desligar={desligarOsFiltros} />;
@@ -1929,66 +1933,35 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
           </div>
           {lido && (
             <span className="prod-ferramentas">
-              {/* a visão e o layout (#223): a opção que não está escolhida mostra só o ícone */}
-              <span className="prod-visoes">
-                <SeletorComIcones className="prod-visualizacao" rotulo="Visualização" dado="visualizacao" opcoes={OPCOES_DA_VISUALIZACAO} escolhida={escolha.visualizacao} escolher={(visualizacao) => escolher({ visualizacao })} />
-                {edicao ? (
-                  <SeletorComIcones className="prod-agrupamento" rotulo="Agrupamento" dado="agrupamento" opcoes={OPCOES_DO_AGRUPAMENTO_NA_EDICAO} escolhida={escolha.agrupamento} escolher={(agrupamento) => escolher({ agrupamento })} />
-                ) : (
-                  <>
-                    {/* #520: o controle provisório (até a Dock, #521): as colunas Trello ou PROMeiro e o subgrupo (um toque
-                        no escolhido desliga) */}
-                    <SeletorComIcones className="prod-opcao-das-colunas" rotulo="Colunas" dado="colunas" opcoes={OPCOES_DAS_COLUNAS} escolhida={quadroEscolhido.colunas} escolher={(colunas) => mudarOQuadro({ ...quadroEscolhido, colunas })} />
-                    <SeletorComIcones className="prod-opcao-do-subgrupo" rotulo="Subgrupo" dado="subgrupo" opcoes={OPCOES_DO_SUBGRUPO} escolhida={(quadroEscolhido.subgrupo ?? '') as 'dia'} escolher={(x) => mudarOQuadro({ ...quadroEscolhido, subgrupo: (x === quadroEscolhido.subgrupo ? null : x) as Subgrupo })} />
-                  </>
-                )}
-              </span>
-              {/* os filtros da tela inteira (#217): a pílula dos filtros, a mesma das Pessoas; "meus cards" só para quem
-                  está ligado a um designer */}
-              {contas && (
-                <span className="prod-filtros" role="group" aria-label="Filtrar as produções">
-                  {!edicao && (
-                    <PilulaDeFiltro ligado={filtros.semDesigner} n={contas.semDesigner} alternar={() => alternarFiltro('semDesigner')}>
-                      sem designer
-                    </PilulaDeFiltro>
+              {/* na edição, a visão, o agrupamento e os filtros ficam aqui; na arte, na Dock (#521) */}
+              {edicao && (
+                <>
+                  {/* a visão e o layout (#223): a opção que não está escolhida mostra só o ícone */}
+                  <span className="prod-visoes">
+                    <SeletorComIcones className="prod-visualizacao" rotulo="Visualização" dado="visualizacao" opcoes={OPCOES_DA_VISUALIZACAO} escolhida={escolha.visualizacao} escolher={(visualizacao) => escolher({ visualizacao })} />
+                    <SeletorComIcones className="prod-agrupamento" rotulo="Agrupamento" dado="agrupamento" opcoes={OPCOES_DO_AGRUPAMENTO_NA_EDICAO} escolhida={escolha.agrupamento} escolher={(agrupamento) => escolher({ agrupamento })} />
+                  </span>
+                  {/* os filtros (#217): a pílula dos filtros, a mesma das Pessoas; "meus cards" só para quem tem a pessoa ligada */}
+                  {contas && (
+                    <span className="prod-filtros" role="group" aria-label="Filtrar as produções">
+                      {editor && (
+                        <PilulaDeFiltro ligado={filtros.meus} n={contas.meus} alternar={() => alternarFiltro('meus')}>
+                          meus cards
+                        </PilulaDeFiltro>
+                      )}
+                      {/* #285: as prioridades, a mesma pílula (e o mesmo filtro) da Agenda da fila */}
+                      <PilulaDeFiltro ligado={prioridades.ligado} n={nPrioridades} alternar={prioridades.alternar}>
+                        prioridades
+                      </PilulaDeFiltro>
+                    </span>
                   )}
-                  {(edicao ? editor : designer) && (
-                    <PilulaDeFiltro ligado={filtros.meus} n={contas.meus} alternar={() => alternarFiltro('meus')}>
-                      meus cards
-                    </PilulaDeFiltro>
+                  {/* o Pedido avulso (#211) na Lista, onde não há a coluna Entrada; no Kanban, o "+ pedido" fica na Entrada de cada bloco */}
+                  {pedir && !kanban && (
+                    <button type="button" className="botao prod-pedir-topo" onClick={(e) => pedir('', e.currentTarget)}>
+                      + pedido
+                    </button>
                   )}
-                  {/* #285: as prioridades, a mesma pílula (e o mesmo filtro) da Agenda da fila */}
-                  <PilulaDeFiltro ligado={prioridades.ligado} n={nPrioridades} alternar={prioridades.alternar}>
-                    prioridades
-                  </PilulaDeFiltro>
-                </span>
-              )}
-              {/* #520: as praças do quadro, ligadas e desligadas (o controle provisório, até a Dock) */}
-              {!edicao && vista && vista.blocos.length > 1 && (
-                <span className="prod-filtros prod-pracas-do-quadro" role="group" aria-label="As praças do quadro">
-                  {naOrdem(vista.blocos, ordem).map((b) => (
-                    <PilulaDeFiltro
-                      key={b.praca}
-                      ligado={!pracasDesligadas.has(b.praca)}
-                      n={COLUNAS_DO_BLOCO.reduce((n, k) => n + b.colunas[k].length, 0)}
-                      alternar={() =>
-                        setPracasDesligadas((d) => {
-                          const n = new Set(d);
-                          if (!n.delete(b.praca)) n.add(b.praca);
-                          return n;
-                        })
-                      }
-                    >
-                      {b.semOpcao ? b.nome : b.praca}
-                    </PilulaDeFiltro>
-                  ))}
-                </span>
-              )}
-              {/* o Pedido avulso (#211) na Lista, onde não há a coluna Entrada; no Kanban, o "+ pedido" fica na Entrada de cada bloco */}
-              {pedir && !kanban && edicao && (
-                <button type="button" className="botao prod-pedir-topo" onClick={(e) => pedir('', e.currentTarget)}>
-                  + pedido
-                </button>
+                </>
               )}
               <EscolherCampanha filtro={filtroVisto} filtrar={filtrar} />
               <BuscaDaTela valor={busca} mudar={setBusca} ativa={!algumAberto} dica="Buscar claquete, atração ou pessoa" rotulo="Buscar nas produções" />
@@ -2056,25 +2029,45 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
                 />
               </div>
             )}
-            {!edicao && vista && (
-              <QuadroDasProducoes
-                key={doFiltro}
-                blocos={vista.blocos.filter((b) => !pracasDesligadas.has(b.praca))}
-                filmes={filmes}
-                hoje={hoje}
-                escolha={quadroEscolhido}
-                mudarEscolha={mudarOQuadro}
-                ordem={ordemDosCards}
-                mudarOrdem={mudarAOrdemDosCards}
-                linhas={!kanban}
-                card={cardDoQuadro}
-                recusaDeMudar={recusaDeMudar}
-                mudar={(c, para) => etapa.mudar(c, para, { arrasto: true })}
-                abrir={abrirAProducao}
-                pedir={pedir}
-                aviso={avisoDosFiltros || undefined}
-                buscando={buscando}
-              />
+            {!edicao && vista && vistaNasPracas && contas && (
+              <DockDasProducoes
+                layout={{ opcoes: OPCOES_DA_VISUALIZACAO, escolhida: escolha.visualizacao, escolher: (visualizacao) => escolher({ visualizacao }) }}
+                colunas={{ opcoes: OPCOES_DAS_COLUNAS, escolhida: quadroEscolhido.colunas, escolher: (colunas) => mudarOQuadro({ ...quadroEscolhido, colunas }) }}
+                subgrupo={{ opcoes: OPCOES_DO_SUBGRUPO, escolhida: quadroEscolhido.subgrupo, escolher: (subgrupo) => mudarOQuadro({ ...quadroEscolhido, subgrupo }) }}
+                filtros={[
+                  { id: 'semDesigner', nome: 'sem designer', icone: 'pessoas', n: contas.semDesigner, ligado: filtros.semDesigner, alternar: () => alternarFiltro('semDesigner') },
+                  ...(designer ? [{ id: 'meus', nome: 'meus cards', icone: 'estrela' as const, n: contas.meus, ligado: filtros.meus, alternar: () => alternarFiltro('meus') }] : []),
+                  { id: 'prioridades', nome: 'prioridades', icone: 'sirene', n: nPrioridades, ligado: prioridades.ligado, alternar: prioridades.alternar },
+                ]}
+                pracas={{
+                  opcoes: naOrdem(vista.blocos, ordem).map((b) => ({ id: b.praca, sigla: b.semOpcao ? b.nome : b.praca, nome: b.nome, n: COLUNAS_DO_BLOCO.reduce((n, k) => n + b.colunas[k].length, 0), ligada: !pracasDesligadas.has(b.praca), ...(b.praca === filmes ? { icone: 'filme' as const } : {}) })),
+                  alternar: (praca) =>
+                    setPracasDesligadas((d) => {
+                      const n = new Set(d);
+                      if (!n.delete(praca)) n.add(praca);
+                      return n;
+                    }),
+                }}
+              >
+                <QuadroDasProducoes
+                  key={doFiltro}
+                  blocos={vistaNasPracas.blocos}
+                  filmes={filmes}
+                  hoje={hoje}
+                  escolha={quadroEscolhido}
+                  mudarEscolha={mudarOQuadro}
+                  ordem={ordemDosCards}
+                  mudarOrdem={mudarAOrdemDosCards}
+                  linhas={!kanban}
+                  card={cardDoQuadro}
+                  recusaDeMudar={recusaDeMudar}
+                  mudar={(c, para) => etapa.mudar(c, para, { arrasto: true })}
+                  abrir={abrirAProducao}
+                  pedir={pedir}
+                  aviso={avisoDosFiltros || undefined}
+                  buscando={buscando}
+                />
+              </DockDasProducoes>
             )}
             {edicao && !kanban && avisoDosFiltros}
             {edicao && !kanban && (

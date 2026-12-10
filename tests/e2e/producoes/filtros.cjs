@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const { join } = require('node:path');
 const { letraAMao, textosInclinados, checksVerdes, lugarDaLupa, movimentoDaVaga, rolagemNosCantos, vagaSemSalto } = require('../coerencia.cjs');
-const { COMPUTADOR, DEDO, GRAVACOES, INDO, LIA, RUI, abrir, abrirAsPracas, assentou, capturar, card, cardDe, claquetes, coluna, contas, designersDe, devices, dm, mudarNoCard, passamDaBorda, quieta, semAsLeituras, semRolagemDeLado, textos } = require('./comum.cjs');
+const { filtroDaTela, filtrosDaTela, COMPUTADOR, DEDO, GRAVACOES, INDO, LIA, RUI, abrir, abrirAsPracas, assentou, capturar, card, cardDe, claquetes, coluna, contas, designersDe, devices, dm, mudarNoCard, passamDaBorda, quieta, semAsLeituras, semRolagemDeLado, textos } = require('./comum.cjs');
 
 /** O espaço pega o card e a busca no histórico (#161). */
 async function espacoEBusca(navegador, url, db, api, chamadasAoTrello) {
@@ -160,7 +160,7 @@ async function oFiltroDasPrioridades(navegador, url, db, api) {
   db.prepare("UPDATE producoes SET etapa = 'entrada', designers = '[]' WHERE claquete LIKE 'Festa na Praça%' OR claquete LIKE 'Show da Noite%'").run();
   const preferir = (prefs) => fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify(prefs) });
   const limpo = { 'producoes.recolhidos': [], 'producoes.ordem': [], 'producoes.campanha': null, 'producoes.filtros': { semDesigner: false, meus: false } };
-  const pilula = (p, nome) => p.locator('.prod-filtros:not(.prod-pracas-do-quadro) .cfg-filtro', { hasText: nome });
+  const pilula = filtroDaTela;
   const prio = (p) => pilula(p, 'prioridades');
   const numero = async (p) => (await prio(p).locator('b').textContent()).trim();
   const aVista = (p) => p.evaluate(() => [...document.querySelectorAll('.quadro-grade .vaga-y:not(.saindo) .prod-card .prod-claquete-texto')].map((e) => e.textContent.replace(/\s+/g, ' ').trim().replace(/ \d.*$/, '')));
@@ -190,7 +190,7 @@ async function oFiltroDasPrioridades(navegador, url, db, api) {
     await prio(p).waitFor();
     assert.equal(await numero(p), '1');
     assert.equal(await prio(p).getAttribute('aria-pressed'), 'false');
-    assert.deepEqual(await p.locator('.prod-filtros:not(.prod-pracas-do-quadro) .cfg-filtro').evaluateAll((bs) => bs.map((b) => b.firstChild.textContent.trim())), ['sem designer', 'meus cards', 'prioridades'], 'na ponta, depois de "sem designer" e "meus cards"');
+    assert.deepEqual(await filtrosDaTela(p).evaluateAll((bs) => bs.map((b) => [...b.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim())), ['sem designer', 'meus cards', 'prioridades'], 'na ponta, depois de "sem designer" e "meus cards"');
     // ligar: só a de prioridade, de estalo
     const antes = await aVista(p);
     assert.ok(antes.length > 1 && antes.includes('Festa na Praça'), `abre com todos (${antes})`);
@@ -198,7 +198,7 @@ async function oFiltroDasPrioridades(navegador, url, db, api) {
     await prio(p).click();
     assert.ok(await deEstalo(p), 'ligar troca os cards de estalo: nenhuma vaga fechando nem card deslizando');
     assert.equal(await prio(p).getAttribute('aria-pressed'), 'true');
-    assert.equal(await prio(p).locator('svg').count(), 0, 'sem risco');
+    assert.equal(await prio(p).locator('svg').count(), 1, 'só o ícone do filtro (#521), sem risco');
     assert.deepEqual(await aVista(p), ['Festa na Praça'], 'ligado, só a de prioridade');
     assert.deepEqual(await contas(p, 'SP'), [1, 0, 0], 'as contagens acompanham');
     await capturar(p, `60-producoes-prioridades-${nome}`);
@@ -216,7 +216,7 @@ async function oFiltroDasPrioridades(navegador, url, db, api) {
     assert.deepEqual(await aVista(p), ['Festa na Praça']);
     await pilula(p, 'sem designer').click();
     await pilula(p, 'meus cards').click();
-    await p.waitForFunction(() => [...document.querySelectorAll('.prod-filtros:not(.prod-pracas-do-quadro) .cfg-filtro')].find((b) => /prioridades/.test(b.textContent))?.querySelector('b')?.textContent === '0');
+    await p.waitForFunction(() => [...document.querySelectorAll('[aria-label="Filtrar as produções"] .cfg-filtro')].find((b) => /prioridades/.test(b.textContent))?.querySelector('b')?.textContent === '0');
     // #317: sem prioridade à vista, o número vai a zero e o filtro continua ligado, com o aviso dos filtros
     assert.equal(await prio(p).getAttribute('aria-pressed'), 'true', 'sem prioridade à vista, continua ligado');
     await p.locator('.nada-no-filtro', { hasText: 'nenhuma prioridade sua' }).waitFor();
@@ -268,7 +268,7 @@ async function filmesEVtsEFiltros(navegador, url, db, api) {
   const preferir = (prefs) => fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify(prefs) });
   const limpo = { 'producoes.recolhidos': [], 'producoes.ordem': [], 'producoes.campanha': null, 'producoes.filtros': { semDesigner: false, meus: false } };
   assert.equal((await preferir(limpo)).status, 200);
-  const pilula = (p, nome) => p.locator('.prod-filtros:not(.prod-pracas-do-quadro) .cfg-filtro', { hasText: nome });
+  const pilula = filtroDaTela;
   const ligado = async (p, nome) => (await pilula(p, nome).getAttribute('aria-pressed')) === 'true';
   const numero = async (p, nome) => Number(await pilula(p, nome).locator('b').textContent());
   const guardou = (p) => p.waitForResponse((r) => new URL(r.url()).pathname === '/api/eu/preferencias' && r.request().method() === 'PUT' && r.ok());
@@ -296,8 +296,8 @@ async function filmesEVtsEFiltros(navegador, url, db, api) {
     assert.ok(await p.locator('.quadro-conjunto:is([data-conjunto="trello:FILMES"], [data-conjunto="trello:VTS"]) :is(.quadro-coluna, .prod-card)').evaluateAll((es) => es.every((e) => parseFloat(getComputedStyle(e).borderLeftWidth) <= 1 && ![...getComputedStyle(e).boxShadow.matchAll(/(-?[\d.]+)px -?[\d.]+px[^,]*inset|inset[^,]*?(-?[\d.]+)px/g)].some((m) => Math.abs(parseFloat(m[1] ?? m[2])) > 1))), 'nada de unha (a borda esquerda grossa ou a sombra de dentro para o lado)');
     await capturar(p, `50-producoes-filmes-e-vts-${nome}`);
 
-    // os filtros: na ponta da linha do título, ao lado do da campanha, com o número de cada um
-    assert.ok(await p.locator('.prod-ferramentas > .prod-filtros + .prod-escolher-campanha').count(), 'os filtros ao lado do da campanha');
+    // os filtros: na Dock (#521), com o número de cada um
+    assert.equal(await p.locator('.dock-das-producoes [aria-label="Filtrar as produções"]').count(), 1, 'os filtros na Dock');
     assert.deepEqual([await ligado(p, 'sem designer'), await ligado(p, 'meus cards')], [false, false]);
     // sem designer: a Festa, o Show, a Cozinha, o filme e o VT Upfront; meus: o VT do Rio (com a Dora e a Lia)
     assert.deepEqual([await numero(p, 'sem designer'), await numero(p, 'meus cards')], [5, 1]);
@@ -422,7 +422,7 @@ async function filmesEVtsEFiltros(navegador, url, db, api) {
     assert.equal((await preferir(limpo)).status, 200);
     const cel = await abrir(navegador, url, { ...devices['iPhone 13'], colorScheme: tema });
     await cardDe(cel.p, 'Festa na Praça').waitFor();
-    const alturas = await cel.p.locator('.prod-filtros:not(.prod-pracas-do-quadro) .cfg-filtro').evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().height));
+    const alturas = await filtrosDaTela(cel.p).evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().height));
     assert.ok(alturas.length === 3 && alturas.every((h) => h >= DEDO), `no celular, as pílulas com 44px (${alturas})`);
     await semRolagemDeLado(cel.p, `celular ${nome}, com os filtros`);
     const empilhados = await cel.p.locator('.quadro-conjunto').evaluateAll((js) => js.map((j) => [j.dataset.conjunto.replace('trello:', ''), j.getBoundingClientRect().top]));

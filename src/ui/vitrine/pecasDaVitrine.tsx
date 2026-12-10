@@ -44,6 +44,7 @@ import { PrazoDoCard, Exibe } from '../PrazoDaProducao';
 import { CardDaTela } from '../Producoes';
 import { BarraDasArtes } from '../BarraDasArtes';
 import { MenuDaColuna, OrdenarPelaData, QuadroDasProducoes } from '../QuadroDasProducoes';
+import { DockDasProducoes } from '../DockDasProducoes';
 import { QUADRO_DE_FABRICA, type EscolhaDoQuadro, type OrdemDosCards, type Sentido } from '../../modelo/quadroDasProducoes';
 import type { BlocoDaPraca, CardDaProducao } from '../../modelo/producoesPorPraca';
 import { Riscado } from '../Riscado';
@@ -168,6 +169,45 @@ function MenuNaVitrine() {
   const [ligado, setLigado] = useState(true);
   const [marcadas, setMarcadas] = useState<string[] | undefined>(undefined);
   return <MenuDaColuna nome="Entrada" separar={{ ligado, mudar: setLigado }} ordenar={nada} atracoes={[{ id: 'Festa na Praça', n: 1 }, { id: 'Show da Noite', n: 2 }]} marcadas={marcadas} filtrar={(ids) => setMarcadas(ids ?? undefined)} />;
+}
+/** A Dock das Produções (#521) com dados fictícios: as escolhas e os filtros mudam só na vitrine. */
+function DockNaVitrine({ comeca }: { comeca: 'aberta' | 'recolhida' | 'faixa' }) {
+  const [layout, setLayout] = useState<'lista' | 'kanban'>('kanban');
+  const [colunas, setColunas] = useState<'trello' | 'promeiro'>('promeiro');
+  const [subgrupo, setSubgrupo] = useState<'dia' | 'status' | null>('dia');
+  const [ligados, setLigados] = useState<ReadonlySet<string>>(new Set(['prioridades']));
+  const [desligadas, setDesligadas] = useState<ReadonlySet<string>>(new Set());
+  const alternar = (set: (f: (s: ReadonlySet<string>) => ReadonlySet<string>) => void, id: string) =>
+    set((s) => {
+      const n = new Set(s);
+      if (!n.delete(id)) n.add(id);
+      return n;
+    });
+  return (
+    <DockDasProducoes
+      comeca={comeca}
+      layout={{ opcoes: [{ id: 'lista', nome: 'Lista', icone: <Icone nome="lista" tam={14} traco={2} /> }, { id: 'kanban', nome: 'Kanban', icone: <Icone nome="quadro" tam={14} traco={2} /> }], escolhida: layout, escolher: setLayout }}
+      colunas={{ opcoes: [{ id: 'trello', nome: 'Trello', icone: <Icone nome="trello" tam={14} /> }, { id: 'promeiro', nome: 'PROMeiro', icone: <Marca icone /> }], escolhida: colunas, escolher: setColunas }}
+      subgrupo={{ opcoes: [{ id: 'dia', nome: 'Dia', icone: <Icone nome="calendario" tam={14} traco={2} /> }, { id: 'status', nome: 'Status', icone: <Icone nome="etiqueta" tam={14} traco={2} /> }], escolhida: subgrupo, escolher: setSubgrupo }}
+      filtros={(
+        [
+          ['semDesigner', 'sem designer', 'pessoas', 4],
+          ['meus', 'meus cards', 'estrela', 2],
+          ['prioridades', 'prioridades', 'sirene', 1],
+        ] as const
+      ).map(([id, nome, icone, n]) => ({ id, nome, icone, n, ligado: ligados.has(id), alternar: () => alternar(setLigados, id) }))}
+      pracas={{
+        opcoes: [
+          { id: 'FILMES', sigla: 'Filmes', nome: 'Filmes', n: 1, icone: 'filme' as const, ligada: !desligadas.has('FILMES') },
+          { id: 'SP', sigla: 'SP', nome: 'São Paulo', n: 3, ligada: !desligadas.has('SP') },
+          { id: 'RJ', sigla: 'RJ', nome: 'Rio de Janeiro', n: 2, ligada: !desligadas.has('RJ') },
+        ],
+        alternar: (id) => alternar(setDesligadas, id),
+      }}
+    >
+      {null}
+    </DockDasProducoes>
+  );
 }
 function BarraNaVitrine({ feitas, total }: { feitas: number; total: number }) {
   const [aberta, setAberta] = useState(false);
@@ -750,6 +790,11 @@ export const VITRINE: Record<string, NaVitrine> = {
       v('Trello, sem subgrupo', () => <QuadroNaVitrine inicial={{ ...QUADRO_DE_FABRICA, colunas: 'trello', subgrupo: null }} />, { largo: true }),
       v('a Lista', () => <QuadroNaVitrine linhas />, { largo: true }),
     ],
+  },
+  DockDasProducoes: {
+    grupo: 'card',
+    nota: 'Os controles do quadro das Produções: as escolhas e os filtros mudam só na vitrine.',
+    variacoes: [v('aberta', () => <DockNaVitrine comeca="aberta" />), v('recolhida', () => <DockNaVitrine comeca="recolhida" />), v('a faixa do celular em pé', () => <DockNaVitrine comeca="faixa" />)],
   },
   MenuDaColuna: { grupo: 'card', variacoes: [v('o ⋮ da Entrada', () => <MenuNaVitrine />)] },
   OrdenarPelaData: { grupo: 'card', variacoes: [v('a ordem pela data', () => <OrdenarNaVitrine />)] },

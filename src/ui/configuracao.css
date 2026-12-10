@@ -544,6 +544,12 @@ button.cfg-ilha:hover { background: color-mix(in srgb, var(--ultra) 14%, var(--n
 .cfg-filtro[aria-pressed='true'] { font-weight: 600; }
 .cfg-filtro[aria-pressed='true']::after { content: '×'; margin-left: -1px; font: 500 1.15em/1 var(--sans); opacity: 0.85; }
 .cfg-filtro:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
+/* #521: o botão quadrado da Dock das Produções (a PilulaDeFiltro com `quadrado`): só o ícone ou a sigla, sem o número e
+   sem o ×; ligado, preto como a pílula */
+.cfg-filtro.quadrado { justify-content: center; width: 38px; height: 34px; padding: 0; border-color: transparent; background: transparent; color: var(--tinta3); }
+.cfg-filtro.quadrado:hover { background: var(--neutro); border-color: transparent; color: var(--tinta); }
+.cfg-filtro.quadrado[aria-pressed='true'] { background: var(--tinta); border-color: var(--tinta); color: var(--papel); }
+.cfg-filtro.quadrado[aria-pressed='true']::after { content: none; }
 .cfg-filtros-praca .cfg-filtro { height: 28px; font-size: 12.5px; padding: 0 11px; }
 
 /* a tabela densa: uma grade só para o cabeçalho e as linhas (as linhas nas vagas animadas) */
