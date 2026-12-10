@@ -26,3 +26,6 @@
 .cfg-etiqueta-auto { font: 500 12px/1 var(--sans); color: var(--tinta3); }
 .cfg-etiquetas-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 10px; }
 @media (max-width: 600px) { .cfg-etiqueta-tom { width: 32px; height: 32px; } .cfg-etiqueta-nome { height: 44px; } }
+/* a pílula só de cor (#520): no topo do card das Produções, alongada; sem o tom, no cinza da régua */
+.etiqueta-do-card.so-cor { display: block; width: 34px; height: 6px; padding: 0; border-radius: 999px; background: var(--regua-forte); }
+.etiqueta-do-card.so-cor[data-tom] { background: var(--tom); }

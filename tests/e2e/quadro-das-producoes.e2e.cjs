@@ -1,0 +1,233 @@
+// Ponta a ponta do quadro das Produções (#520), rodado à parte do vitest: `npm run e2e:quadro-das-producoes`.
+//
+// A montagem é a da bateria das Produções (tests/e2e/producoes/comum.cjs): banco temporário, o Teable e o Trello
+// falsos, as Produções fictícias. Quem abre é a Lia, designer. Confere:
+// - a opção PROMeiro (a de fábrica): a coluna Filmes e a Praças, separada sozinha em Entrada, Produzindo e Entregue
+//   (há card em Produzindo), com a Entregue recolhida, a etiqueta da praça no card e sem o título "Produções";
+// - o menu ⋮: desligar "Separar em etapas automaticamente" junta a Praças numa coluna só, e ligar separa de novo; o
+//   filtro de atrações da coluna põe o asterisco;
+// - arrastar dentro da coluna (sem subgrupo): a ordem nova fica e volta depois de recarregar;
+// - arrastar entre colunas: a Cozinha (sem card) vai para Produzindo sem ir ao Trello; a Festa, da Entrada direto para a
+//   Entregue, risca a arte pendente, ganha a bolinha da Lia e o Trello falso recebe o checklist; o desfazer aparece;
+// - a troca recusada: o filme largado na Praças volta, com o aviso;
+// - a opção Trello: uma coluna por praça, sem a etiqueta da praça no card;
+// - a Lista: as colunas uma embaixo da outra;
+// - o celular em pé: as colunas empilhadas, sem rolar para o lado; na Lista, a linha compacta do card.
+// Com CAPTURAS=pasta, as capturas (claro e escuro, computador e celular em pé). Nenhum pedido ao Trello de verdade.
+const assert = require('node:assert/strict');
+const { join } = require('node:path');
+const { mkdirSync } = require('node:fs');
+const { montar, abrir, assentou } = require('./producoes/comum.cjs');
+
+const CAPTURAS = process.env.CAPTURAS || '';
+const COMPUTADOR = { viewport: { width: 1440, height: 900 } };
+const CELULAR = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
+
+const ok = (t) => console.log(`ok - ${t}`);
+const capturar = async (p, nome) => {
+  if (!CAPTURAS) return;
+  mkdirSync(CAPTURAS, { recursive: true });
+  await assentou(p);
+  await p.screenshot({ path: join(CAPTURAS, `${nome}.png`), fullPage: true });
+};
+
+const coluna = (p, alvo) => p.locator(`.quadro-coluna[data-alvo="${alvo}"]`);
+const cardEm = (l, texto) => l.locator('.prod-card.leve', { hasText: texto });
+const titulos = (l) => l.locator('.prod-card.leve .prod-leve-titulo').evaluateAll((es) => es.filter((e) => !e.closest('.saindo')).map((e) => e.textContent.replace(/\s+/g, ' ').trim()));
+const alvos = (p) => p.locator('.quadro-coluna').evaluateAll((cs) => cs.filter((c) => !c.closest('.saindo')).map((c) => c.dataset.alvo));
+/** Espera as colunas à vista ficarem `n` no conjunto (a troca anima). */
+const colunasNoConjunto = (p, conjunto, n) => p.waitForFunction(([j, n]) => [...document.querySelectorAll('.quadro-coluna')].filter((c) => !c.closest('.saindo') && c.dataset.alvo.startsWith(`${j}/`)).length === n, [conjunto, n]);
+const pronto = async (p) => {
+  await p.locator('.quadro .quadro-coluna').first().waitFor({ timeout: 20000 });
+  await assentou(p);
+};
+
+/** Arrasta com o mouse o card até o ponto (o meio do alvo, ou um pouco acima do card `antes`). */
+async function arrastar(p, card, ate) {
+  const b = await card.locator('.prod-leve-titulo').boundingBox();
+  await p.mouse.move(b.x + 10, b.y + b.height / 2);
+  await p.mouse.down();
+  await p.mouse.move(b.x + 24, b.y + b.height / 2 + 6, { steps: 3 });
+  await assentou(p);
+  const c = await ate();
+  await p.mouse.move(c.x, c.y, { steps: 10 });
+  await p.waitForTimeout(120);
+  await p.mouse.move(c.x + 1, c.y + 1, { steps: 2 });
+  // larga depois que a coluna embaixo marcou o alvo (como quem vê a marca antes de soltar)
+  await p.waitForFunction(({ x, y }) => document.elementFromPoint(x, y)?.closest('[data-alvo]')?.hasAttribute('data-sobre'), { x: c.x + 1, y: c.y + 1 });
+  await assentou(p);
+  await p.mouse.up();
+  await assentou(p);
+}
+const meioDe = (l) => async () => {
+  const b = await l.boundingBox();
+  return { x: b.x + b.width / 2, y: b.y + Math.min(b.height / 2, 80) };
+};
+const acimaDe = (l) => async () => {
+  const b = await l.boundingBox();
+  return { x: b.x + b.width / 2, y: b.y + 6 };
+};
+
+async function noComputador(m) {
+  for (const tema of ['light', 'dark']) {
+    const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...COMPUTADOR, colorScheme: tema });
+    await pronto(p);
+    if (tema === 'dark') {
+      await capturar(p, `computador-${tema}`);
+      assert.deepEqual(erros, []);
+      await ctx.close();
+      continue;
+    }
+    // PROMeiro: a Filmes e a Praças separada nas três etapas, a Entregue recolhida
+    assert.equal(await p.getByRole('radio', { name: 'PROMeiro' }).getAttribute('aria-checked'), 'true');
+    assert.deepEqual(await alvos(p), ['promeiro:filmes/entrada', 'promeiro:pracas/entrada', 'promeiro:pracas/produzindo', 'promeiro:pracas/entregue']);
+    assert.equal(await coluna(p, 'promeiro:pracas/entregue').getAttribute('data-recolhida'), 'true');
+    assert.equal(await coluna(p, 'promeiro:pracas/entrada').locator('.quadro-coluna-origem').count(), 1, 'o ícone da coluna de origem');
+    assert.equal(await p.locator('h1.prod-titulo-leitor').evaluate((h) => h.getBoundingClientRect().height <= 1), true, 'sem o título à vista');
+    // o card leve: a pílula, a claquete, a barra das artes, a etiqueta da praça (as praças misturadas)
+    const festa = cardEm(coluna(p, 'promeiro:pracas/entrada'), 'Festa na Praça');
+    assert.ok(await cardEm(coluna(p, 'promeiro:pracas/produzindo'), 'Novela Sinfonia').locator('.prod-leve-pilulas .etiqueta-do-card.so-cor').count(), 'a pílula do status');
+    assert.match(await cardEm(coluna(p, 'promeiro:pracas/produzindo'), 'Novela Sinfonia').locator('.prod-leve-titulo').textContent(), /\(AH\)/);
+    assert.match(await festa.locator('.barra-das-artes-conta, .prod-leve-conta').first().textContent(), /0\/1/);
+    assert.ok(await festa.locator('.prod-leve-sigla').count(), 'a etiqueta da praça');
+    await festa.locator('.barra-das-artes-botao').click();
+    await festa.locator('.prod-leve-artes .arte-do-card, .prod-leve-artes li').first().waitFor();
+    await festa.locator('.barra-das-artes-botao').click();
+    ok('PROMeiro: a Filmes e a Praças nas três etapas, a Entregue recolhida, o card leve com a barra das artes');
+    await capturar(p, `computador-${tema}`);
+
+    // o ⋮: desligar as etapas automáticas junta a Praças numa coluna só; ligar separa de novo
+    await coluna(p, 'promeiro:pracas/entrada').getByRole('button', { name: 'Opções de Entrada' }).click();
+    const separar = p.getByRole('switch', { name: /Separar em etapas automaticamente/ });
+    await separar.click();
+    await p.keyboard.press('Escape');
+    await colunasNoConjunto(p, 'promeiro:pracas', 1);
+    await assentou(p);
+    const juntas = await alvos(p);
+    assert.equal(juntas.filter((a) => a.startsWith('promeiro:pracas/')).length, 1, `a Praças numa coluna só: ${juntas}`);
+    await capturar(p, 'computador-pracas-juntas');
+    await p.getByRole('button', { name: 'Opções de Praças' }).click();
+    await p.getByRole('switch', { name: /Separar em etapas automaticamente/ }).click();
+    await p.keyboard.press('Escape');
+    await assentou(p);
+    assert.deepEqual(await alvos(p), ['promeiro:filmes/entrada', 'promeiro:pracas/entrada', 'promeiro:pracas/produzindo', 'promeiro:pracas/entregue']);
+    ok('o ⋮: "Separar em etapas automaticamente" junta e separa a Praças');
+
+    // o filtro de atrações da coluna: o asterisco
+    await coluna(p, 'promeiro:pracas/entrada').getByRole('button', { name: 'Opções de Entrada' }).click();
+    await p.locator('.quadro-menu-da-coluna').getByText('Festa na Praça', { exact: true }).click();
+    await p.keyboard.press('Escape');
+    await assentou(p);
+    assert.equal(await coluna(p, 'promeiro:pracas/entrada').locator('.quadro-coluna-asterisco').count(), 1, 'o asterisco');
+    await p.waitForFunction(() => !document.querySelector('.quadro .saindo'));
+    assert.deepEqual((await titulos(coluna(p, 'promeiro:pracas/entrada'))).filter((x) => x.includes('Festa')), [], 'a Festa na Praça desmarcada sai da coluna');
+    await coluna(p, 'promeiro:pracas/entrada').getByRole('button', { name: 'Opções de Entrada' }).click();
+    await p.getByRole('button', { name: 'Todas as atrações' }).click();
+    await p.keyboard.press('Escape');
+    await assentou(p);
+    assert.equal(await coluna(p, 'promeiro:pracas/entrada').locator('.quadro-coluna-asterisco').count(), 0);
+    ok('o ⋮: o filtro de atrações da coluna marca o asterisco, e "Todas as atrações" tira');
+
+    // sem subgrupo, arrastar dentro da coluna muda a ordem, guardada
+    await p.getByRole('radio', { name: 'Dia' }).click();
+    await assentou(p);
+    assert.equal(await p.locator('.quadro-subgrupo').count(), 0, 'sem subgrupo');
+    const entrada = coluna(p, 'promeiro:pracas/entrada');
+    const antes = await titulos(entrada);
+    const ultimo = antes[antes.length - 1];
+    await arrastar(p, cardEm(entrada, ultimo.split(' ').slice(0, 2).join(' ')), acimaDe(entrada.locator('.prod-card.leve').first()));
+    const depois = await titulos(entrada);
+    assert.equal(depois[0], ultimo, `o último foi para o topo: ${depois}`);
+    await p.reload();
+    await pronto(p);
+    assert.deepEqual(await titulos(coluna(p, 'promeiro:pracas/entrada')), depois, 'a ordem volta depois de recarregar');
+    ok('arrastar dentro da coluna: a ordem nova fica guardada');
+
+    // entre colunas: a Cozinha (sem card) vai para Produzindo, sem o Trello
+    const chamadas = m.chamadasAoTrello.length;
+    await arrastar(p, cardEm(coluna(p, 'promeiro:pracas/entrada'), 'Cozinha de Vó'), meioDe(coluna(p, 'promeiro:pracas/produzindo')));
+    await cardEm(coluna(p, 'promeiro:pracas/produzindo'), 'Cozinha de Vó').waitFor();
+    await p.locator('.desfazer').first().waitFor();
+    assert.equal(m.chamadasAoTrello.length, chamadas, 'a sem card não vai ao Trello');
+    ok('arrastar entre colunas: a sem card vai para Produzindo, com o desfazer');
+
+    // da Entrada direto para a Entregue (recolhida: abre com o card em cima): risca a arte e põe a bolinha da Lia
+    await arrastar(p, cardEm(coluna(p, 'promeiro:pracas/entrada'), 'Festa na Praça'), async () => {
+      const alvo = await meioDe(coluna(p, 'promeiro:pracas/entregue'))();
+      await p.mouse.move(alvo.x, alvo.y, { steps: 6 });
+      await p.waitForTimeout(500);
+      await assentou(p);
+      return meioDe(coluna(p, 'promeiro:pracas/entregue'))();
+    });
+    const entregue = cardEm(coluna(p, 'promeiro:pracas/entregue'), 'Festa na Praça');
+    await entregue.waitFor();
+    await p.waitForFunction(() => [...document.querySelectorAll('.quadro-coluna[data-alvo="promeiro:pracas/entregue"] .prod-card.leve')].some((c) => c.textContent.includes('Festa') && /1\/1/.test(c.textContent)));
+    assert.equal(await entregue.locator('.prod-sair').count(), 1, 'a bolinha da Lia, a primeira');
+    assert.ok(m.chamadasAoTrello.some((u) => /checkItem/.test(String(u))), 'o checklist no Trello falso');
+    await capturar(p, 'computador-entregue-pelo-arrasto');
+    ok('da Entrada para a Entregue: a arte riscada, a bolinha da Lia, o checklist no Trello falso');
+
+    // a recusa: o filme na Praças volta, com o aviso
+    // (o aviso fecha sozinho em 5 s: a espera começa antes de largar)
+    const avisou = p.locator('.quadro-aviso[role="alert"]').waitFor({ timeout: 60000 });
+    await arrastar(p, cardEm(coluna(p, 'promeiro:filmes/entrada'), 'Filme da Tarde'), meioDe(coluna(p, 'promeiro:pracas/entrada')));
+    await avisou;
+    await cardEm(coluna(p, 'promeiro:filmes/entrada'), 'Filme da Tarde').waitFor();
+    await capturar(p, 'computador-aviso-do-arrasto');
+    ok('a troca recusada: o card volta ao lugar com o aviso');
+
+    // a opção Trello: uma coluna por praça, sem a etiqueta da praça no card
+    await p.getByRole('radio', { name: 'Trello' }).click();
+    await assentou(p);
+    const doTrello = await alvos(p);
+    assert.ok(doTrello.every((a) => a.startsWith('trello:')) && new Set(doTrello.map((a) => a.split('/')[0])).size > 1, `uma praça por conjunto: ${doTrello}`);
+    assert.equal(await p.locator('.quadro-conjunto[data-etapas="separadas"] .prod-leve-sigla').count(), 0, 'sem a etiqueta da praça na coluna da praça');
+    await capturar(p, 'computador-trello');
+    await p.getByRole('radio', { name: 'PROMeiro' }).click();
+    ok('a opção Trello: uma praça por conjunto, sem a etiqueta da praça');
+
+    // a Lista: as colunas uma embaixo da outra
+    await p.getByRole('radio', { name: 'Lista' }).click();
+    await assentou(p);
+    await p.locator('.quadro-caixa[data-linhas]').waitFor();
+    const tops = await p.locator('.quadro-coluna').evaluateAll((cs) => cs.filter((c) => !c.closest('.saindo')).map((c) => { const r = c.getBoundingClientRect(); return { alvo: c.dataset.alvo, top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left) }; }));
+    for (let i = 1; i < tops.length; i++) assert.ok(tops[i].top >= tops[i - 1].bottom - 1, `a Lista empilha os grupos: ${JSON.stringify(tops)}`);
+    await capturar(p, 'computador-lista');
+    await p.getByRole('radio', { name: 'Kanban' }).click();
+    ok('a Lista: o quadro em linhas, um grupo embaixo do outro');
+    assert.deepEqual(erros, []);
+    await ctx.close();
+  }
+}
+
+async function noCelular(m) {
+  for (const tema of ['light', 'dark']) {
+    const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...CELULAR, colorScheme: tema });
+    await pronto(p);
+    const caixas = await p.locator('.quadro-coluna').evaluateAll((cs) => cs.map((c) => c.getBoundingClientRect()));
+    for (let i = 1; i < caixas.length; i++) assert.ok(caixas[i].top >= caixas[i - 1].bottom - 1, 'as colunas empilhadas');
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'sem rolar para o lado');
+    await capturar(p, `celular-${tema}`);
+    await p.getByRole('radio', { name: 'Lista' }).tap();
+    await assentou(p);
+    assert.ok(await p.locator('.prod-card.leve[data-densidade="linha"]').count(), 'a linha compacta na Lista');
+    await capturar(p, `celular-lista-${tema}`);
+    await p.getByRole('radio', { name: 'Kanban' }).tap();
+    assert.deepEqual(erros, []);
+    await ctx.close();
+  }
+  ok('o celular em pé: as colunas empilhadas, sem rolar para o lado; na Lista, a linha compacta');
+}
+
+(async () => {
+  const m = await montar();
+  try {
+    await noComputador(m);
+    await noCelular(m);
+  } finally {
+    await m.descer();
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

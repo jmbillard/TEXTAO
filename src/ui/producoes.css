@@ -257,7 +257,6 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 .prod-cards > .vaga-y:has(> .vaga-dentro > .prod-dia) { grid-column: 1 / -1; }
 .prod-cards > .vaga-y:not(:first-child) > .vaga-dentro > .prod-dia { padding-top: 4px; }
 .prod-dia-nome { display: flex; align-items: center; gap: 8px; margin: 2px 2px 0 4px; font: 600 11px var(--sans); color: var(--tinta3); }
-.prod-dia-nome::after { content: ''; flex: 1; height: 1px; background: currentColor; } /* #408: o fio na cor do texto da data */
 .prod-dia-botao { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; height: 24px; margin: 0; padding: 0 6px 0 2px; border: 0; border-radius: 7px; background: none; color: inherit; font: inherit; cursor: pointer; transition: background-color var(--rapido) var(--suave), color var(--rapido) var(--suave); }
 .prod-dia-botao > span { overflow: hidden; overflow: clip visible; text-overflow: ellipsis; white-space: nowrap; } /* #348: corta só de lado */
 .prod-dia-botao:hover { background: color-mix(in srgb, var(--tinta) 6%, transparent); color: var(--tinta); }
@@ -735,7 +734,8 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
   .prod-cabeca { gap: 8px; }
   .prod-titulo { flex-wrap: wrap; gap: 4px 10px; }
   .prod-campanha-botao { width: 44px; height: 44px; padding: 0; justify-content: center; border-radius: 12px; }
-  .prod-campanha-botao > span, .prod-campanha-botao svg { display: none; }
+  .prod-campanha-botao > span:not(.prod-campanha-icone), .prod-campanha-botao > svg { display: none; }
+  .prod-campanha-botao .prod-campanha-icone { margin-right: 0; }
   .prod-campanha-bolinhas, .prod-campanha-icone { margin-right: 5px; }
   /* #217: os filtros no tamanho do dedo; sem lugar ao lado do título, as ferramentas descem para a linha de baixo */
   .prod-cabeca { flex-wrap: wrap; row-gap: 6px; }

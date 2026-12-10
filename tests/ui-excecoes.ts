@@ -58,7 +58,7 @@ export const SEM_LINHA_NO_CATALOGO: Record<string, { motivo: string; nomes: stri
   'src/ui/CartaoDoTeamsDaConfiguracao.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['EstadoDoCartao', 'ListaDosHorarios'] },
   'src/ui/CodigoDasVersoes.tsx': { motivo: 'peça reaproveitável sem linha no catálogo: catalogar (e pôr na Vitrine)', nomes: ['SufixoDasVersoes', 'NomeComVersoes'] },
   'src/ui/ColarDaPlanilha.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['ColarDaPlanilha'] },
-  'src/ui/ColunaDaPauta.tsx': { motivo: 'peça reaproveitável sem linha no catálogo: catalogar (e pôr na Vitrine)', nomes: ['EscolherDestino', 'ParaDistribuir', 'SemEscala', 'DeForaDoDia', 'SoParaLer', 'Alca'] },
+  'src/ui/ColunaDaPauta.tsx': { motivo: 'peça reaproveitável sem linha no catálogo: catalogar (e pôr na Vitrine)', nomes: ['EscolherDestino', 'ParaDistribuir', 'SemEscala', 'DeForaDoDia', 'SoParaLer'] },
   'src/ui/Comemoracao.tsx': { motivo: 'peça reaproveitável sem linha no catálogo: catalogar (e pôr na Vitrine)', nomes: ['Comemoracao'] },
   'src/ui/ComentariosDaFolha.tsx': { motivo: 'peça reaproveitável sem linha no catálogo: catalogar (e pôr na Vitrine)', nomes: ['ComentariosDaFolha'] },
   'src/ui/Comparar.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['Comparar'] },

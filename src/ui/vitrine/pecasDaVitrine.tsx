@@ -42,6 +42,10 @@ import { Chips, SeletorDeAtracao } from '../pecasDosCadastros';
 import { IconeDaCampanha } from '../PosterDaCampanha';
 import { PrazoDoCard, Exibe } from '../PrazoDaProducao';
 import { CardDaTela } from '../Producoes';
+import { BarraDasArtes } from '../BarraDasArtes';
+import { MenuDaColuna, OrdenarPelaData, QuadroDasProducoes } from '../QuadroDasProducoes';
+import { QUADRO_DE_FABRICA, type EscolhaDoQuadro, type OrdemDosCards, type Sentido } from '../../modelo/quadroDasProducoes';
+import type { BlocoDaPraca, CardDaProducao } from '../../modelo/producoesPorPraca';
 import { Riscado } from '../Riscado';
 import { NomeDaClaquete, SeloDaVersao } from '../Apelido';
 import { CaminhosDoTopo, SeletorDeArea } from '../SeletorDeArea';
@@ -123,6 +127,52 @@ export type NaVitrine = { grupo: IdDoGrupo; nota?: string } & ({ variacoes: Vari
 
 // ------------------------------------------------------------------ os dados fictícios
 import { nada, HOJE, ANA, BETO, CLARA, POSTER, card } from './dadosFicticios';
+
+/** O quadro das Produções (#520) com dados fictícios: a escolha, a ordem e as etapas mudam só na vitrine. */
+const CARDS_DO_QUADRO: CardDaProducao[] = [
+  card({ id: 'q1', etapa: 'entrada', designers: [], claquete: 'Show da Noite 05/12 SP', artes: { aProduzir: 2, entregues: 0 } }),
+  card({ id: 'q2', etapa: 'entrada', designers: [], alta: true, claquete: 'Festa na Praça 06/12 RJ', atracao: 'Festa na Praça', praca: 'RJ', artes: { aProduzir: 1, entregues: 0 } }),
+  card({ id: 'q3', etapa: 'produzindo', etiquetas: [{ nome: 'Aguardando material', automatica: false }], designers: [ANA.nome, CLARA.nome] }),
+  card({ id: 'q4', etapa: 'entregue', claquete: 'Jogo Final 03/12 SP', atracao: 'Jogo Final', entregaEm: '2026-12-03T18:00:00-03:00', artes: { aProduzir: 2, entregues: 2 } }),
+  card({ id: 'q5', etapa: 'entrada', claquete: 'Filme da Tarde 07/12', atracao: 'Filme da Tarde', praca: 'FILMES', semCard: true, designers: [], artes: { aProduzir: 0, entregues: 0 } }),
+];
+const blocosDoQuadro = (cards: CardDaProducao[]): BlocoDaPraca[] =>
+  ['SP', 'RJ', 'FILMES'].map((praca) => ({ praca, nome: praca, colunas: { entrada: cards.filter((c) => c.praca === praca && c.etapa === 'entrada'), produzindo: cards.filter((c) => c.praca === praca && c.etapa === 'produzindo'), entregue: cards.filter((c) => c.praca === praca && c.etapa === 'entregue') } }));
+function QuadroNaVitrine({ linhas = false, inicial = QUADRO_DE_FABRICA }: { linhas?: boolean; inicial?: EscolhaDoQuadro }) {
+  const [cards, setCards] = useState(CARDS_DO_QUADRO);
+  const [escolha, setEscolha] = useState(inicial);
+  const [ordem, setOrdem] = useState<OrdemDosCards>({});
+  return (
+    <QuadroDasProducoes
+      blocos={blocosDoQuadro(cards)}
+      filmes="FILMES"
+      hoje={HOJE}
+      escolha={escolha}
+      mudarEscolha={setEscolha}
+      ordem={ordem}
+      mudarOrdem={setOrdem}
+      linhas={linhas}
+      card={(c, o) => <CardDaTela c={c} hoje={HOJE} acoes={null} abrir={nada} como="div" forma={{ forma: 'leve', ...o }} />}
+      recusaDeMudar={() => null}
+      mudar={(c, etapa) => setCards((l) => l.map((x) => (x.id === c.id ? { ...x, etapa } : x)))}
+      abrir={nada}
+      pedir={nada}
+    />
+  );
+}
+function OrdenarNaVitrine() {
+  const [s, setS] = useState<Sentido>('decresc');
+  return <OrdenarPelaData rotulo="Ordenar a Entrada pela data" sentido={s} ordenar={setS} />;
+}
+function MenuNaVitrine() {
+  const [ligado, setLigado] = useState(true);
+  const [marcadas, setMarcadas] = useState<string[] | undefined>(undefined);
+  return <MenuDaColuna nome="Entrada" separar={{ ligado, mudar: setLigado }} ordenar={nada} atracoes={[{ id: 'Festa na Praça', n: 1 }, { id: 'Show da Noite', n: 2 }]} marcadas={marcadas} filtrar={(ids) => setMarcadas(ids ?? undefined)} />;
+}
+function BarraNaVitrine({ feitas, total }: { feitas: number; total: number }) {
+  const [aberta, setAberta] = useState(false);
+  return <BarraDasArtes feitas={feitas} total={total} nomes={['HOJE', 'AMANHÃ', 'DOMINGO']} aberta={aberta} alternar={() => setAberta((a) => !a)} />;
+}
 
 const ITENS_DO_TEMPO: ItemDoTempoComAcoes[] = [
   { quando: '2026-12-04T10:20:00-03:00', texto: 'Ana Exemplo marcou a arte HOJE', quem: ANA.nome, acao: 'marcou a arte HOJE', doPROMeiro: true, etapa: 'produzindo' },
@@ -682,10 +732,28 @@ export const VITRINE: Record<string, NaVitrine> = {
       v('Entregue', () => <ul className="vitrine-lista-de-cards"><CardDaTela c={card({ etapa: 'entregue', entregaEm: '2026-12-03T18:00:00-03:00', artes: { aProduzir: 3, entregues: 3 } })} hoje={HOJE} acoes={null} abrir={nada} /></ul>),
       v('a linha', () => <ul className="vitrine-lista-de-cards"><CardDaTela c={card({})} hoje={HOJE} acoes={null} abrir={nada} forma={{ forma: 'linha' }} /></ul>, { largo: true }),
       v('o item do Hoje', () => <ul className="vitrine-lista-de-cards"><CardDaTela c={card({})} hoje={HOJE} acoes={null} abrir={nada} forma={{ forma: 'item' }} /></ul>, { largo: true }),
+      v('leve (o quadro, #520)', () => <ul className="vitrine-lista-de-cards"><CardDaTela c={card({ alta: true, etiquetas: [{ nome: 'Aguardando material', automatica: false }] })} hoje={HOJE} acoes={null} abrir={nada} forma={{ forma: 'leve', sigla: true, densidade: 'card' }} /></ul>),
+      v('leve, a linha da Lista no celular', () => <ul className="vitrine-lista-de-cards"><CardDaTela c={card({})} hoje={HOJE} acoes={null} abrir={nada} forma={{ forma: 'leve', sigla: true, densidade: 'linha' }} /></ul>, { largo: true }),
     ],
   },
   GenteDoCard: { grupo: 'card', dentro: 'CardDaTela', nota: PRIVADA('do card das Produções') },
   ArtesDoCard: { grupo: 'card', dentro: 'CardDaTela', nota: PRIVADA('do card das Produções') },
+  BarraDasArtes: {
+    grupo: 'card',
+    variacoes: [v('nenhuma feita', () => <BarraNaVitrine feitas={0} total={3} />), v('2 de 3', () => <BarraNaVitrine feitas={2} total={3} />), v('todas', () => <BarraNaVitrine feitas={3} total={3} />)],
+  },
+  QuadroDasProducoes: {
+    grupo: 'card',
+    nota: 'O quadro das Produções com dados fictícios: arrastar muda a etapa só na vitrine.',
+    variacoes: [
+      v('PROMeiro', () => <QuadroNaVitrine />, { largo: true }),
+      v('Trello, sem subgrupo', () => <QuadroNaVitrine inicial={{ ...QUADRO_DE_FABRICA, colunas: 'trello', subgrupo: null }} />, { largo: true }),
+      v('a Lista', () => <QuadroNaVitrine linhas />, { largo: true }),
+    ],
+  },
+  MenuDaColuna: { grupo: 'card', variacoes: [v('o ⋮ da Entrada', () => <MenuNaVitrine />)] },
+  OrdenarPelaData: { grupo: 'card', variacoes: [v('a ordem pela data', () => <OrdenarNaVitrine />)] },
+  MarcaDoLugar: { grupo: 'card', dentro: 'QuadroDasProducoes' },
   SecaoEmAprovacao: { grupo: 'card', sem: PRIVADA('das colunas das Produções') },
   PessoaNoCard: {
     grupo: 'card',

@@ -45,6 +45,14 @@
   --ok-fundo: #e4efe7;
   /* o azul do Trello (#240): o botão do Trello, em todo o app */
   --trello: #0c66e4;
+  /* a marca do PROMeiro em tamanho de ícone (#520, a `Marca` com `icone`): as cores do favicon, as mesmas nos dois temas */
+  --marca-fundo: #171614;
+  --marca-ripa-1: #1fa64a;
+  --marca-ripa-2: #f5d400;
+  --marca-ripa-3: #19a3e6;
+  --marca-ripa-4: #e5262b;
+  --marca-ripa-5: #ffffff;
+  --marca-letra: #fffefb;
   --trello-fundo: #e9f2ff;
   /* #443: a cor da IA (os níveis 2 e 3 do ícone): o azul que o app já tem, o do Trello (em cada tema e estilo) */
   --ia: var(--trello);
@@ -900,6 +908,15 @@ a.card-existente:is(:hover, :focus-visible) b { text-decoration-line: underline;
    PROMeiro: só o que a Arte precisa
    ========================================================= */
 .logo-app { font: 500 19px/1 var(--sans); letter-spacing: -0.02em; color: var(--ultra); white-space: nowrap; margin: 0 6px 0 2px; }
+/* a marca em tamanho de ícone (#520): as cores do favicon nos dois temas */
+.marca-icone { display: block; flex: none; border-radius: 22%; overflow: hidden; }
+.marca-icone-fundo { fill: var(--marca-fundo); }
+.marca-icone-ripa-1 { fill: var(--marca-ripa-1); }
+.marca-icone-ripa-2 { fill: var(--marca-ripa-2); }
+.marca-icone-ripa-3 { fill: var(--marca-ripa-3); }
+.marca-icone-ripa-4 { fill: var(--marca-ripa-4); }
+.marca-icone-ripa-5 { fill: var(--marca-ripa-5); }
+.marca-icone-p { fill: var(--marca-letra); font: 800 17px var(--sans); }
 .logo-app b { font-weight: 800; color: var(--tinta); letter-spacing: -0.01em; }
 
 .passos { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--tinta3); }

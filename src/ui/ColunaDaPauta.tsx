@@ -65,12 +65,32 @@ export interface Arraste {
   sobre: string;
 }
 
-/** A alça de arrastar: no dedo, é por ela que se arrasta (não rola a página). */
-export const Alca = () => (
-  <span className="arrasto-alca" aria-hidden="true">
-    ⠿
-  </span>
-);
+/** A alça da ordem (#520): o botão do topo das colunas do quadro das Produções, que arrasta (o `useOrdemPelaAlca`) e
+    muda um lugar pelas setas, com o foco à vista. */
+export interface AlcaDaOrdem {
+  id: string;
+  nome: string;
+  posicao: number;
+  de: number;
+  pegar: (e: React.PointerEvent<HTMLElement>) => void;
+  tecla: (e: React.KeyboardEvent<HTMLElement>) => void;
+}
+
+/** A alça de arrastar, uma só no app: no dedo, é por ela que se arrasta (não rola a página). Com `ordem` (#520), é o
+    botão da alça da ordem, no topo das colunas do quadro das Produções. */
+export function Alca({ ordem }: { ordem?: AlcaDaOrdem } = {}) {
+  if (!ordem)
+    return (
+      <span className="arrasto-alca" aria-hidden="true">
+        ⠿
+      </span>
+    );
+  return (
+    <button type="button" className="arrasto-alca alca-da-ordem" data-alca={ordem.id} title={`Arrastar ${ordem.nome} para mudar a ordem (ou as setas)`} aria-label={`Mudar a ordem de ${ordem.nome} (posição ${ordem.posicao} de ${ordem.de}; as setas mudam um lugar)`} onPointerDown={ordem.pegar} onKeyDown={ordem.tecla}>
+      ⠿
+    </button>
+  );
+}
 
 interface PropsDoParaDistribuir {
   dia: string;

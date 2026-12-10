@@ -573,12 +573,30 @@ export function TituloQueSeEscreve({ frases }: { frases: string[] }) {
   );
 }
 
-/** A marca do app. */
-export const Marca = () => (
-  <span className="logo-app" aria-label="PROMeiro">
-    <b>PROM</b>eiro
-  </span>
-);
+/** A marca do app. Com `icone` (#520), o símbolo do favicon (a ripa da claquete e o P) no tamanho de um ícone, nas cores
+    dele nos dois temas: a opção PROMeiro das colunas das Produções. */
+export function Marca({ icone = false, tam = 14 }: { icone?: boolean; tam?: number } = {}) {
+  if (icone)
+    return (
+      <svg className="marca-icone" width={tam} height={tam} viewBox="0 0 32 32" aria-hidden="true">
+        {/* a ripa inclinada passa da borda: o raio do próprio svg (o CSS da .marca-icone) corta */}
+        <rect width="32" height="32" rx="8" className="marca-icone-fundo" />
+        <g transform="skewX(-25)">
+          {[6, 11, 16, 21, 26].map((x, i) => (
+            <rect key={x} x={x} y="0" width="5" height="8" className={`marca-icone-ripa-${i + 1}`} />
+          ))}
+        </g>
+        <text x="16" y="27" textAnchor="middle" className="marca-icone-p">
+          P
+        </text>
+      </svg>
+    );
+  return (
+    <span className="logo-app" aria-label="PROMeiro">
+      <b>PROM</b>eiro
+    </span>
+  );
+}
 
 /** O logo na barra do topo (#269): leva ao Hoje, a tela inicial. No Natal, com as bolas penduradas (#319). */
 export function MarcaDoTopo({ hoje }: { hoje?: () => void }) {

@@ -1,0 +1,697 @@
+/* O quadro das Produções (#520, spec #519): os conjuntos da opção escolhida, da esquerda para a direita, cada um com as
+   colunas dele (src/modelo/quadroDasProducoes.ts). Trello: um conjunto por praça, nas três etapas, e os Filmes numa
+   coluna só. PROMeiro: a Filmes e as Praças, com as etapas automáticas (inteira enquanto todos estão na Entrada).
+   O topo de cada coluna: a alça (a ordem dos conjuntos, por pessoa), o ícone da coluna de origem, a bolinha da etapa, o
+   nome (o clique recolhe; a Entregue começa recolhida), a contagem em cinza, o asterisco do filtro da coluna, o
+   "+ pedido" e o menu ⋮ (o "Separar em etapas automaticamente", a ordem pela data e o filtro das atrações). Dentro, os
+   subgrupos (o dia ou o status, que recolhem) ou, sem eles, a ordem livre da pessoa.
+   O arrasto: o card sobe (no mouse, ao mover; no toque, depois de segurar 400 ms), o lugar de onde saiu fica com a marca
+   baixa, a coluna embaixo se tinge (aceita) ou fica no tom do perigo (recusa), e a vaga de chegada abre onde ele vai
+   cair. Largado, muda de etapa (com a caixinha do desfazer de quem usa) ou de lugar na ordem livre; recusado, volta ao
+   lugar com o aviso. A Lista é o mesmo quadro em linhas, uma coluna embaixo da outra. */
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { ROTULO_DA_COLUNA, type BlocoDaPraca, type CardDaProducao, type ColunaDoBloco } from '../modelo/producoesPorPraca';
+import { avaliarArrasto, colunasDoConjunto, comOCardAntes, conjuntosDaOpcao, emBlocosDosAssociados, mudarAOrdemDosConjuntos, naOrdemDosConjuntos, naOrdemLivre, ordenarPelaData, porDia, porStatus, type CardComAssociados, type ColunaDoQuadro, type ConjuntoDoQuadro, type EscolhaDoQuadro, type OrdemDaColuna, type OrdemDosCards, type ResultadoDoArrasto, type Sentido, type SubgrupoNaColuna } from '../modelo/quadroDasProducoes';
+import { diaEscrito } from '../modelo/prazo';
+import { BalaoDeEscolha } from './BalaoDeEscolha';
+import { Dobra } from './ArtesQueRecolhem';
+import { Alca } from './ColunaDaPauta';
+import { BalaoDaDica } from './Dica';
+import { SeletorComIcones } from './IconeDoSeletor';
+import { Icone } from './icones';
+import { useDeslize } from './movimentoDasProducoes';
+import { useOrdemPelaAlca } from './ordemPelaAlca';
+import { BolinhaDeEstado, DivisoriaRecolhivel, Interruptor, Vazio } from './pecas';
+import { plural, semMovimento } from './util';
+import { DURACAO_VAGA, Vagas } from './vagas';
+import { SUAVE } from './cena';
+import './quadroDasProducoes.css';
+
+/** No toque, quanto segurar até o card subir (ms). */
+const TOQUE_LONGO = 400;
+/** Quanto o card no ar fica sobre a coluna recolhida antes de ela abrir (ms). */
+const ABRE_NO_ARRASTO = 350;
+const SEM_ATRACAO = 'sem atração';
+const NO_CELULAR_EM_PE = '(max-width: 600px) and (orientation: portrait)';
+
+export interface PropsDoQuadro {
+  /** os blocos à vista (com os filtros, a campanha e a busca) */
+  blocos: readonly BlocoDaPraca[];
+  /** a sigla da praça dos filmes (a da Configuração), null sem ela */
+  filmes: string | null;
+  hoje: string;
+  escolha: EscolhaDoQuadro;
+  mudarEscolha: (e: EscolhaDoQuadro, guardar: boolean) => void;
+  ordem: OrdemDosCards;
+  mudarOrdem: (o: OrdemDosCards) => void;
+  /** a Lista: as mesmas colunas, uma embaixo da outra, com o card em linha */
+  linhas?: boolean;
+  /** quem vê os associados lado a lado: o associado embaixo do primeiro, um bloco só */
+  ladoALado?: boolean;
+  /** o card (o `CardDaTela` leve), com a praça à vista ou não e a densidade */
+  card: (c: CardDaProducao, o: { sigla: boolean; densidade: 'card' | 'linha' }) => ReactNode;
+  /** por que a pessoa não muda a etapa deste card (null: muda) */
+  recusaDeMudar: (c: CardDaProducao) => string | null;
+  /** muda a etapa (o arrasto aceito), com a caixinha do desfazer de quem usa */
+  mudar: (c: CardDaProducao, etapa: ColunaDoBloco) => void;
+  abrir: (c: CardDaProducao, el: HTMLElement) => void;
+  /** o "+ pedido" no topo da Entrada (a praça do conjunto, '' nas Praças juntas) */
+  pedir?: (praca: string, el: HTMLElement) => void;
+  /** o aviso dos filtros que escondem tudo, no lugar do quadro */
+  aviso?: ReactNode;
+}
+
+/** O lugar de uma coluna no quadro, pela chave "conjunto/coluna". */
+interface Lugar {
+  j: ConjuntoDoQuadro;
+  col: ColunaDoQuadro;
+}
+
+interface NoAr {
+  c: CardComAssociados;
+  toque: boolean;
+  /** a chave da coluna de onde saiu */
+  de: string;
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+  largura: number;
+  /** a coluna embaixo e, sem subgrupo, o card antes do qual ele cai (null: no fim) */
+  sobre: { k: string; resultado: ResultadoDoArrasto; antes: string | null } | null;
+}
+
+const CHEGADA = '^';
+const ehChegada = (id: string) => id.endsWith(CHEGADA);
+
+/** As chaves das vagas de uma lista: a do card fica a mesma quando ele muda de lugar (desliza até o lugar novo), e o
+    card largado na vaga de chegada fica com a chave dela (a vaga que abriu é a dele; não fecha e abre de novo). */
+function useChavesDaLista(ids: readonly string[]) {
+  const antes = useRef<ReadonlyMap<string, string>>(new Map());
+  const chave = new Map<string, string>();
+  for (const id of ids) {
+    if (ehChegada(id)) {
+      chave.set(id, `${antes.current.get(id.slice(0, -1)) ?? id.slice(0, -1)}${CHEGADA}`);
+      continue;
+    }
+    const caiu = ids.includes(`${id}${CHEGADA}`) ? undefined : antes.current.get(`${id}${CHEGADA}`);
+    chave.set(id, caiu ?? antes.current.get(id) ?? id);
+  }
+  useLayoutEffect(() => {
+    antes.current = chave;
+  });
+  return ids.map((id) => chave.get(id)!);
+}
+
+/** A marca do lugar (#520, das Vagas): com o card no ar, o lugar de onde ele saiu fica baixo, só com o traço tracejado;
+    a vaga de chegada é o espaço do card onde ele vai cair (a cópia dele, invisível, dá a altura). A troca anima a
+    altura; com o movimento reduzido, direto. */
+export function MarcaDoLugar({ estado, de, children }: { estado: '' | 'marca' | 'chegada'; /** o id do card do lugar */ de: string; children: ReactNode }) {
+  const caixa = useRef<HTMLDivElement>(null);
+  const antes = useRef(estado);
+  const altura = antes.current !== estado ? caixa.current?.offsetHeight : undefined;
+  useLayoutEffect(() => {
+    antes.current = estado;
+    const el = caixa.current;
+    if (!el || altura === undefined || semMovimento()) return;
+    el.style.overflow = 'hidden';
+    const a = el.animate([{ height: `${altura}px` }, { height: `${el.offsetHeight}px` }], { duration: DURACAO_VAGA, easing: SUAVE });
+    a.onfinish = a.oncancel = () => (el.style.overflow = '');
+  }, [estado]);
+  return (
+    <div ref={caixa} className="quadro-lugar" data-de={estado === 'chegada' ? undefined : de} data-marca={estado === 'marca' || undefined} data-chegada={estado === 'chegada' || undefined}>
+      {estado === 'marca' && <span className="quadro-marca-do-lugar" aria-hidden="true" />}
+      <div className="quadro-lugar-dentro" hidden={estado === 'marca' || undefined} aria-hidden={estado === 'chegada' || undefined} inert={estado === 'chegada' || undefined}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** A ligação dos associados (#520): lado a lado, o card associado fica embaixo do primeiro, ligado pelo fio curto e por
+    "mesma claquete"; os dois são um lugar só (uma vaga, um arrasto, uma marca). */
+export function LigacaoDosAssociados({ children }: { children: ReactNode }) {
+  return (
+    <div className="quadro-associado">
+      <span className="quadro-ligacao">
+        <span className="quadro-ligacao-fio" aria-hidden="true" />
+        mesma claquete
+      </span>
+      {children}
+    </div>
+  );
+}
+
+/** A marca do alvo (#520): a coluna embaixo do card no ar se tinge (aceita) ou fica no tom do perigo (recusa); a
+    recolhida abre depois de um instante. O atributo vai no próprio elemento, que o CSS tinge. */
+export function MarcaDoAlvo({ k, estado, abrir }: { k: string; estado: 'aceita' | 'recusa' | 'nada'; abrir: () => void }) {
+  const abrirAgora = useRef(abrir);
+  abrirAgora.current = abrir;
+  useEffect(() => {
+    const col = document.querySelector<HTMLElement>(`[data-alvo="${CSS.escape(k)}"]`);
+    col?.setAttribute('data-sobre', estado);
+    const t = col?.hasAttribute('data-recolhida') ? setTimeout(() => abrirAgora.current(), ABRE_NO_ARRASTO) : undefined;
+    return () => {
+      clearTimeout(t);
+      col?.removeAttribute('data-sobre');
+    };
+  }, [k, estado]);
+  return null;
+}
+
+/** O aviso do arrasto recusado (#520, a `BalaoDaDica` aberta pelo código): perto do lugar do card, some sozinho. */
+function AvisoDoArrasto({ texto, x, y, fechar }: { texto: string; x: number; y: number; fechar: () => void }) {
+  useEffect(() => {
+    const t = setTimeout(fechar, 5000);
+    return () => clearTimeout(t);
+  }, [texto, fechar]);
+  return (
+    <div className="quadro-aviso" role="alert" style={{ left: Math.max(12, Math.min(x, innerWidth - 292)), top: y }}>
+      <BalaoDaDica texto={texto} lado="baixo" />
+      <span className="quadro-aviso-leitor">{texto}</span>
+    </div>
+  );
+}
+
+/** Ordenar pela data (#520): a ação do menu ⋮ que põe os cards da coluna na ordem da data uma vez (a ordem continua
+    livre), crescente ou decrescente. */
+export function OrdenarPelaData({ sentido, ordenar, rotulo }: { sentido?: Sentido; ordenar: (s: Sentido) => void; rotulo: string }) {
+  return (
+    <SeletorComIcones
+      className="quadro-ordenar"
+      rotulo={rotulo}
+      dado="sentido"
+      opcoes={[
+        { id: 'decresc', nome: 'Decrescente', icone: <Icone nome="baixo" tam={14} traco={2} />, dica: 'Decrescente: o mais perto de hoje primeiro' },
+        { id: 'cresc', nome: 'Crescente', icone: <Icone nome="baixo" tam={14} traco={2} style={{ transform: 'rotate(180deg)' }} />, dica: 'Crescente: o mais longe primeiro' },
+      ]}
+      escolhida={sentido ?? 'decresc'}
+      escolher={ordenar}
+    />
+  );
+}
+
+/** O que a coluna oferece no menu ⋮. */
+interface MenuDaColunaProps {
+  nome: string;
+  /** o "Separar em etapas automaticamente" (só nas automáticas: as colunas do PROMeiro) */
+  separar?: { ligado: boolean; mudar: (ligado: boolean) => void };
+  sentido?: Sentido;
+  ordenar: (s: Sentido) => void;
+  atracoes: { id: string; n: number }[];
+  /** as atrações marcadas; ausente, todas */
+  marcadas?: string[];
+  filtrar: (ids: string[] | null) => void;
+}
+
+/** O menu ⋮ da coluna (#520, substitui o botão do tamanho): o `BalaoDeEscolha` do app com o "Separar em etapas
+    automaticamente" (o `Interruptor`), a ordem pela data e as atrações da coluna para marcar e desmarcar; no pé, "Todas
+    as atrações". */
+export function MenuDaColuna({ nome, separar, sentido, ordenar, atracoes, marcadas, filtrar }: MenuDaColunaProps) {
+  const [ancora, setAncora] = useState<DOMRect | null>(null);
+  const todas = atracoes.map((a) => a.id);
+  const agora = marcadas ?? todas;
+  const alternar = (id: string) => {
+    const nova = agora.includes(id) ? agora.filter((x) => x !== id) : [...agora, id];
+    filtrar(todas.every((x) => nova.includes(x)) ? null : todas.filter((x) => nova.includes(x)));
+  };
+  const dica = `Opções de ${nome}`;
+  return (
+    <>
+      <button type="button" className="quadro-coluna-menu" data-filtrada={marcadas ? '' : undefined} aria-expanded={!!ancora} title={dica} aria-label={dica} onClick={(e) => setAncora(ancora ? null : e.currentTarget.getBoundingClientRect())}>
+        <Icone nome="reticencias" tam={17} traco={2.6} />
+      </button>
+      {ancora && (
+        <BalaoDeEscolha
+          titulo={nome}
+          ancora={ancora}
+          opcoes={atracoes.map((a) => ({ id: a.id, nome: a.id, nota: String(a.n), desligada: false }))}
+          candidatos={[]}
+          atuais={agora}
+          escolher={alternar}
+          fechar={() => setAncora(null)}
+          varios
+          busca={atracoes.length > 8}
+          largura={272}
+          className="quadro-menu-da-coluna"
+          vazio="nenhuma atração com esse nome"
+          antes={
+            <div className="quadro-menu-topo">
+              {separar && (
+                <Interruptor className="quadro-menu-separar" ligado={separar.ligado} mudar={separar.mudar}>
+                  Separar em etapas automaticamente
+                </Interruptor>
+              )}
+              <span className="quadro-menu-rotulo">Ordenar pela data</span>
+              <OrdenarPelaData
+                rotulo={`Ordenar ${nome} pela data`}
+                sentido={sentido}
+                ordenar={(s) => {
+                  setAncora(null);
+                  ordenar(s);
+                }}
+              />
+              <span className="quadro-menu-rotulo">Atrações</span>
+            </div>
+          }
+          pe={
+            <div className="quadro-menu-pe">
+              <button type="button" className="botao-texto" disabled={!marcadas} onClick={() => filtrar(null)}>
+                Todas as atrações
+              </button>
+            </div>
+          }
+        />
+      )}
+    </>
+  );
+}
+
+/** Os cards de uma lista, cada um no lugar dele: com o card no ar, a marca de onde ele saiu; a vaga de chegada; lado a
+    lado, os associados embaixo do primeiro. */
+function ListaDeCards({ k, lista, sigla, densidade, card, marca }: { k: string; lista: CardComAssociados[]; sigla: boolean; densidade: 'card' | 'linha'; card: PropsDoQuadro['card']; marca: (k: string, id: string) => boolean }) {
+  const chaves = useChavesDaLista(lista.map((c) => c.id));
+  return (
+    <ul className="quadro-cards">
+      <Vagas como="li" itens={lista.map((c, i) => ({ c, k: chaves[i] }))} chave={(x) => x.k}>
+        {(x) => {
+          const chegada = ehChegada(x.c.id);
+          return (
+            <MarcaDoLugar estado={chegada ? 'chegada' : marca(k, x.c.id) ? 'marca' : ''} de={x.c.id}>
+              {[x.c, ...(x.c.associados ?? [])].map((c, i) => {
+                const este = card(chegada ? { ...c, id: c.id.slice(0, -CHEGADA.length) } : c, { sigla, densidade });
+                return i === 0 ? <div key={c.id}>{este}</div> : <LigacaoDosAssociados key={c.id}>{este}</LigacaoDosAssociados>;
+              })}
+            </MarcaDoLugar>
+          );
+        }}
+      </Vagas>
+    </ul>
+  );
+}
+
+const atracoesDe = (cards: readonly CardDaProducao[]) => {
+  const n = new Map<string, number>();
+  for (const c of cards) n.set(c.atracao || SEM_ATRACAO, (n.get(c.atracao || SEM_ATRACAO) ?? 0) + 1);
+  return [...n.entries()].sort((a, b) => a[0].localeCompare(b[0], 'pt-BR')).map(([id, x]) => ({ id, n: x }));
+};
+
+function useNoCelularEmPe() {
+  const [sim, setSim] = useState(() => typeof matchMedia === 'function' && matchMedia(NO_CELULAR_EM_PE).matches);
+  useEffect(() => {
+    if (typeof matchMedia !== 'function') return;
+    const m = matchMedia(NO_CELULAR_EM_PE);
+    const mudou = () => setSim(m.matches);
+    m.addEventListener('change', mudou);
+    return () => m.removeEventListener('change', mudou);
+  }, []);
+  return sim;
+}
+
+export function QuadroDasProducoes(p: PropsDoQuadro) {
+  const { escolha, hoje, linhas = false, ladoALado = true } = p;
+  const quadro = useRef<HTMLDivElement>(null);
+  const emPe = useNoCelularEmPe();
+  const densidade = linhas && emPe ? 'linha' : 'card';
+  const eixo = linhas || emPe ? 'y' : 'x';
+  const opcao = escolha.colunas;
+  const todos = conjuntosDaOpcao(opcao, p.blocos, p.filmes);
+  const ordemDosConjuntos = naOrdemDosConjuntos(
+    todos.map((j) => j.id),
+    escolha.ordem[opcao],
+  );
+  const conjuntos = ordemDosConjuntos.map((id) => todos.find((j) => j.id === id)!);
+  const cardsDe = (j: ConjuntoDoQuadro) => {
+    const vistos = new Map<string, CardDaProducao>();
+    for (const b of p.blocos) if (j.blocos.includes(b.praca)) for (const c of [...b.colunas.entrada, ...b.colunas.produzindo, ...b.colunas.entregue]) vistos.set(c.id, c);
+    return [...vistos.values()];
+  };
+
+  // as colunas recolhidas (a Entregue começa recolhida), os subgrupos recolhidos e o filtro das atrações de cada coluna:
+  // só nesta visita
+  const [recolhidas, setRecolhidas] = useState<Readonly<Record<string, boolean>>>({});
+  const recolhida = (k: string, col: ColunaDoQuadro) => recolhidas[k] ?? col.id === 'entregue';
+  const alternarColuna = (k: string, col: ColunaDoQuadro) => setRecolhidas((r) => ({ ...r, [k]: !recolhida(k, col) }));
+  const [subRecolhidos, setSubRecolhidos] = useState<ReadonlySet<string>>(new Set());
+  const [filtros, setFiltros] = useState<Readonly<Record<string, string[]>>>({});
+
+  // o arrasto
+  const [noAr, setNoAr] = useState<NoAr | null>(null);
+  const [aviso, setAviso] = useState<{ texto: string; x: number; y: number } | null>(null);
+  const [volta, setVolta] = useState<{ c: CardDaProducao; de: { x: number; y: number }; para: { x: number; y: number }; largura: number } | null>(null);
+  const [marcaQueFecha, setMarcaQueFecha] = useState<string | null>(null);
+  const arrastou = useRef(false);
+  const lugares = useRef(new Map<string, Lugar>());
+  const listas = useRef(new Map<string, string[]>());
+  lugares.current = new Map();
+  listas.current = new Map();
+  const agora = useRef(p);
+  agora.current = p;
+
+  const ordemDe = (k: string): OrdemDaColuna => p.ordem[k] ?? {};
+  const mudarOrdemDe = (k: string, o: OrdemDaColuna) => p.mudarOrdem({ ...p.ordem, [k]: o });
+  const mudarEscolha = (mudanca: Partial<EscolhaDoQuadro>, guardar = true) => p.mudarEscolha({ ...escolha, ...mudanca }, guardar);
+
+  // a coluna e o lugar embaixo do ponteiro
+  const embaixo = (x: number, y: number, c: CardDaProducao) => {
+    const col = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-alvo]');
+    const k = col?.dataset.alvo;
+    if (!col || !k) return null;
+    const lista = [...col.querySelectorAll<HTMLElement>('.quadro-lugar[data-de]')].filter((el) => el.dataset.de !== c.id);
+    const depois = lista.find((el) => {
+      const r = el.getBoundingClientRect();
+      return r.top + r.height / 2 > y;
+    });
+    return { k, antes: depois?.dataset.de ?? null };
+  };
+  const resultadoDe = (c: CardDaProducao, de: string, em: { k: string }): ResultadoDoArrasto => {
+    const origem = lugares.current.get(de);
+    const destino = lugares.current.get(em.k);
+    if (!origem || !destino) return { nada: true };
+    const r = avaliarArrasto(c, { conjunto: origem.j, coluna: origem.col.id }, { conjunto: destino.j, coluna: destino.col.id });
+    if ('etapa' in r) return agora.current.recusaDeMudar(c) ? { recusa: agora.current.recusaDeMudar(c)! } : r;
+    return r;
+  };
+
+  const comecar = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 || noAr) return;
+    const alvo = e.target as HTMLElement;
+    if (alvo.closest('button, a, input, [role="button"]') && !alvo.closest('.barra-das-artes-botao')) return;
+    const lugar = alvo.closest<HTMLElement>('.quadro-lugar[data-de]');
+    const colEl = lugar?.closest<HTMLElement>('[data-alvo]');
+    const de = colEl?.dataset.alvo;
+    const c = lugar && de ? achar(de, lugar.dataset.de!) : undefined;
+    if (!lugar || !de || !c) return;
+    const toque = e.pointerType === 'touch';
+    const r = lugar.getBoundingClientRect();
+    const x0 = e.clientX;
+    const y0 = e.clientY;
+    let subiu = false;
+    let ultimo = { x: x0, y: y0 };
+    const travaToque = (ev: TouchEvent) => ev.preventDefault();
+    const subir = () => {
+      subiu = true;
+      document.documentElement.classList.add(toque ? 'quadro-arrastando-toque' : 'quadro-arrastando');
+      getSelection()?.removeAllRanges();
+    };
+    const atualizar = () => {
+      const em = embaixo(ultimo.x, ultimo.y, c);
+      setNoAr({ c, toque, de, x: ultimo.x, y: ultimo.y, dx: x0 - r.left, dy: y0 - r.top, largura: r.width, sobre: em && { k: em.k, antes: em.antes, resultado: resultadoDe(c, de, em) } });
+    };
+    const segurou = toque
+      ? setTimeout(() => {
+          subir();
+          addEventListener('touchmove', travaToque, { passive: false });
+          navigator.vibrate?.(8);
+          atualizar();
+        }, TOQUE_LONGO)
+      : undefined;
+    // perto da borda, o quadro rola de lado e a página, de pé
+    const rolar = setInterval(() => {
+      if (!subiu) return;
+      const q = quadro.current;
+      const caixa = q?.getBoundingClientRect();
+      const antesX = q?.scrollLeft;
+      const antesY = scrollY;
+      if (q && caixa) {
+        if (ultimo.x > caixa.right - 48) q.scrollLeft += 18;
+        else if (ultimo.x < caixa.left + 48) q.scrollLeft -= 18;
+      }
+      if (ultimo.y > innerHeight - 40) scrollBy(0, 18);
+      else if (ultimo.y < 40) scrollBy(0, -18);
+      if (q?.scrollLeft !== antesX || scrollY !== antesY) atualizar();
+    }, 30);
+    const largar = () => {
+      clearTimeout(segurou);
+      clearInterval(rolar);
+      removeEventListener('touchmove', travaToque);
+      removeEventListener('pointermove', mover);
+      removeEventListener('pointerup', soltar);
+      removeEventListener('pointercancel', soltar);
+      document.documentElement.classList.remove('quadro-arrastando', 'quadro-arrastando-toque');
+      setNoAr(null);
+    };
+    const mover = (ev: PointerEvent) => {
+      if (ev.pointerId !== e.pointerId) return;
+      if (toque && !subiu) {
+        // o dedo andou antes de segurar: é a rolagem
+        if (Math.hypot(ev.clientX - x0, ev.clientY - y0) > 10) largar();
+        return;
+      }
+      if (!subiu && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 6) return;
+      if (!subiu) subir();
+      ultimo = { x: ev.clientX, y: ev.clientY };
+      atualizar();
+    };
+    const soltar = (ev: PointerEvent) => {
+      if (ev.pointerId !== e.pointerId) return;
+      const em = subiu ? embaixo(ev.clientX, ev.clientY, c) : null;
+      const onde = subiu ? (quadro.current?.querySelector<HTMLElement>(`.quadro-lugar[data-de="${CSS.escape(c.id)}"]`)?.getBoundingClientRect() ?? r) : r;
+      largar();
+      if (!subiu) return;
+      arrastou.current = true;
+      setTimeout(() => (arrastou.current = false), toque ? 400 : 0);
+      const resultado: ResultadoDoArrasto = em ? resultadoDe(c, de, em) : { nada: true };
+      const semSubgrupo = !agora.current.escolha.subgrupo;
+      if (em && 'nada' in resultado && em.k === de && semSubgrupo) {
+        // a ordem livre da coluna: o card cai na vaga de chegada
+        mudarOrdemDe(de, { ...ordemDe(de), livre: comOCardAntes(listas.current.get(de) ?? [], c.id, em.antes) });
+        return;
+      }
+      if (em && 'etapa' in resultado) {
+        for (const x of [c, ...(c.associados ?? [])]) agora.current.mudar(x, resultado.etapa);
+        if (semSubgrupo) mudarOrdemDe(em.k, { ...ordemDe(em.k), livre: comOCardAntes(listas.current.get(em.k) ?? [], c.id, em.antes) });
+        setMarcaQueFecha(`${de}|${c.id}`);
+        setTimeout(() => setMarcaQueFecha((m) => (m === `${de}|${c.id}` ? null : m)), DURACAO_VAGA + 60);
+        setAviso(null);
+        return;
+      }
+      // recusado (ou sem mudança): o card volta ao lugar; a recusa diz por quê
+      setVolta({ c, de: { x: ev.clientX - (x0 - r.left), y: ev.clientY - (y0 - r.top) }, para: { x: onde.left, y: onde.top }, largura: r.width });
+      setTimeout(() => setVolta(null), DURACAO_VAGA + 40);
+      if ('recusa' in resultado) setAviso({ texto: resultado.recusa, x: onde.left, y: onde.bottom + 8 });
+    };
+    addEventListener('pointermove', mover);
+    addEventListener('pointerup', soltar);
+    addEventListener('pointercancel', soltar);
+  };
+  const achar = (k: string, id: string): CardComAssociados | undefined => {
+    const l = lugares.current.get(k);
+    if (!l) return undefined;
+    for (const c of emBlocosDosAssociados(l.col.cards, ladoALado)) if (c.id === id) return c;
+    return undefined;
+  };
+
+  // o espaço com o mouse sobre o card abre o card (num campo, num botão ou com um diálogo aberto, não)
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key !== ' ' || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t?.closest?.('input, textarea, select, [contenteditable="true"], button, a, [role="dialog"]')) return;
+      const sob = [...(quadro.current?.querySelectorAll<HTMLElement>('.prod-card:hover') ?? [])].pop();
+      const lugar = sob?.closest<HTMLElement>('.quadro-lugar[data-de]');
+      const k = lugar?.closest<HTMLElement>('[data-alvo]')?.dataset.alvo;
+      const c = sob && k ? achar(k, sob.dataset.producao ?? '') : undefined;
+      if (!sob || !c) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      agora.current.abrir(c, sob);
+    };
+    addEventListener('keydown', tecla, true);
+    return () => removeEventListener('keydown', tecla, true);
+  });
+
+  /* ---------- as colunas à vista ---------- */
+  const conjuntoNoAr = noAr ? noAr.de.slice(0, noAr.de.lastIndexOf('/')) : null;
+  const colunasDe = (j: ConjuntoDoQuadro) => colunasDoConjunto(j, cardsDe(j), { semSeparar: escolha.semSeparar.includes(j.id), noAr: conjuntoNoAr === j.id });
+  const vistos = p.aviso ? [] : conjuntos.map((j) => ({ j, colunas: colunasDe(j) })).filter((x) => x.colunas.length);
+  const idsVistos = vistos.map((x) => x.j.id);
+  const alca = useOrdemPelaAlca();
+  const reordenar = {
+    mudar: (ids: string[]) => mudarEscolha({ ordem: { ...escolha.ordem, [opcao]: mudarAOrdemDosConjuntos(ordemDosConjuntos, ids) } }, false),
+    guardar: (ids: string[]) => mudarEscolha({ ordem: { ...escolha.ordem, [opcao]: mudarAOrdemDosConjuntos(ordemDosConjuntos, ids) } }, true),
+  };
+
+  // o deslize: as colunas que mudam de lugar (a alça, as que aparecem) e os cards que mudam de lugar na lista
+  useDeslize(quadro, '.quadro-coluna:not([data-no-ar] .quadro-coluna)', 'data-alvo', vistos.map((x) => `${x.j.id}:${x.colunas.map((c) => c.id).join('+')}`).join(','), { chegada: false, esmaecer: false, maximo: Infinity });
+  useDeslize(quadro, '.quadro-cards > .vaga-y:not(.saindo) > .vaga-dentro > .quadro-lugar[data-de]', 'data-de', JSON.stringify([vistos.map((x) => x.colunas.map((c) => c.cards.map((y) => `${y.id}:${y.etapa}`))), p.ordem, escolha.subgrupo, filtros]), { chegada: false });
+
+  const sobre = noAr?.sobre ?? null;
+  const aceita = sobre && ('etapa' in sobre.resultado || ('nada' in sobre.resultado && sobre.k === noAr!.de && !escolha.subgrupo));
+
+  const marcaEm = (k: string, id: string) => (noAr?.de === k && noAr.c.id === id) || marcaQueFecha === `${k}|${id}`;
+  const cards = (k: string, lista: CardComAssociados[], sigla: boolean) => <ListaDeCards k={k} lista={lista} sigla={sigla} densidade={densidade} card={p.card} marca={marcaEm} />;
+
+  const coluna = (j: ConjuntoDoQuadro, col: ColunaDoQuadro, nColunas: number) => {
+    const k = `${j.id}/${col.id}`;
+    lugares.current.set(k, { j, col });
+    const marcadas = filtros[k];
+    const doFiltro = marcadas ? col.cards.filter((c) => marcadas.includes(c.atracao || SEM_ATRACAO)) : col.cards;
+    const ordem = ordemDe(k);
+    // a vaga de chegada: a cópia do card no ar, já na etapa nova, onde ele vai cair
+    const chegaAqui = noAr && sobre && aceita && sobre.k === k ? { ...noAr.c, id: `${noAr.c.id}${CHEGADA}`, etapa: 'etapa' in sobre.resultado ? sobre.resultado.etapa : noAr.c.etapa } : null;
+    const livre = naOrdemLivre(doFiltro, ordem, hoje);
+    listas.current.set(
+      k,
+      livre.map((c) => c.id),
+    );
+    const sigla = j.blocos.length > 1;
+    const blocos = (cards: CardDaProducao[]) => emBlocosDosAssociados(cards, ladoALado);
+    let corpo: ReactNode;
+    if (!escolha.subgrupo) {
+      const ids = livre.map((c) => c.id);
+      const naTela = chegaAqui ? comOCardAntes(ids, chegaAqui.id, sobre!.antes).map((id) => (id === chegaAqui.id ? chegaAqui : livre.find((c) => c.id === id)!)) : livre;
+      corpo = naTela.length ? cards(k, blocos(naTela), sigla) : null;
+    } else {
+      const comChegada = chegaAqui ? [...doFiltro, chegaAqui] : doFiltro;
+      const subs: SubgrupoNaColuna[] = escolha.subgrupo === 'dia' ? porDia(comChegada, ordem, hoje) : porStatus(comChegada, ordem, hoje);
+      corpo = (
+        <Vagas itens={subs} chave={(s) => s.id}>
+          {(s) => {
+            const ks = `${k}|${s.id}`;
+            const fechado = subRecolhidos.has(ks);
+            const reais = s.cards.filter((c) => !ehChegada(c.id)).length;
+            return (
+              <div className="quadro-subgrupo" data-sub={s.id}>
+                <DivisoriaRecolhivel
+                  nome={s.dia ? diaEscrito(s.dia, hoje) : s.nome}
+                  mao={s.dia === hoje ? 'mao hoje' : ''}
+                  n={reais}
+                  conta={plural(reais, 'card', 'cards')}
+                  recolhida={fechado}
+                  alternar={() =>
+                    setSubRecolhidos((r) => {
+                      const n = new Set(r);
+                      if (!n.delete(ks)) n.add(ks);
+                      return n;
+                    })
+                  }
+                />
+                <Dobra dobrada={fechado}>
+                  {cards(k, blocos(s.cards), sigla)}
+                </Dobra>
+              </div>
+            );
+          }}
+        </Vagas>
+      );
+    }
+    const n = col.cards.length;
+    const fechada = recolhida(k, col);
+    const etapa = col.etapa;
+    const nome = col.inteira ? j.nome : etapa ? ROTULO_DA_COLUNA[etapa] : j.nome;
+    const origem = j.etapas === 'automatica' && !col.inteira ? { nome: j.nome, icone: j.filmes ? ('filme' as const) : ('pino' as const) } : null;
+    const icone = col.inteira || col.id === 'filmes' ? (j.filmes ? 'filme' : j.etapas === 'automatica' ? 'pino' : null) : null;
+    const daPraca = j.etapas === 'separadas' ? j.blocos[0] : null;
+    const pos = idsVistos.indexOf(j.id);
+    const pedirAqui = p.pedir && (etapa === 'entrada') && !j.filmes ? p.pedir : undefined;
+    return (
+      <section key={k} className="quadro-coluna" data-alvo={k} data-coluna={col.id} data-recolhida={fechada || undefined} aria-label={`${daPraca ? `${daPraca} · ` : ''}${nome}`}>
+        <h3 className="quadro-coluna-topo">
+          {idsVistos.length > 1 && (
+            <Alca
+              ordem={{
+                id: `quadro:${k}`,
+                nome: j.nome,
+                posicao: pos + 1,
+                de: idsVistos.length,
+                pegar: (e) => alca.pegar({ id: j.id, ids: idsVistos, ...reordenar, atributo: 'data-conjunto', eixo, lista: quadro.current, rolar: eixo === 'x' ? '.quadro' : undefined })(e),
+                tecla: alca.tecla({ id: j.id, ids: idsVistos, ...reordenar, alca: `quadro:${k}` }),
+              }}
+            />
+          )}
+          <button type="button" className="quadro-coluna-nome" aria-expanded={!fechada} title={`${fechada ? 'Mostrar' : 'Recolher'} os cards de ${nome}`} onClick={() => alternarColuna(k, col)}>
+            {origem && (
+              <span className="quadro-coluna-origem" title={origem.nome} aria-label={origem.nome} role="img">
+                <Icone nome={origem.icone} tam={14} traco={2} />
+              </span>
+            )}
+            {daPraca && <span className="quadro-coluna-praca">{daPraca}</span>}
+            {icone ? <Icone nome={icone} tam={15} traco={2} /> : etapa && <BolinhaDeEstado estado={etapa} />}
+            <span className="quadro-coluna-texto">{nome}</span>
+            <span className="quadro-coluna-n" aria-label={plural(n, 'card', 'cards')}>
+              {n}
+            </span>
+          </button>
+          {marcadas && (
+            <span className="quadro-coluna-asterisco" title={`Só ${plural(marcadas.length, 'atração', 'atrações')}: ${marcadas.join(', ')}`} aria-label={`Filtro da coluna: ${marcadas.join(', ')}`}>
+              *
+            </span>
+          )}
+          <span className="quadro-coluna-canto">
+            {pedirAqui && (
+              <button type="button" className="botao-texto quadro-pedir" onClick={(e) => pedirAqui(j.blocos.length === 1 ? j.blocos[0] : '', e.currentTarget)}>
+                + pedido
+              </button>
+            )}
+            <MenuDaColuna
+              nome={nome}
+              separar={j.etapas === 'automatica' ? { ligado: !escolha.semSeparar.includes(j.id), mudar: (ligado) => mudarEscolha({ semSeparar: ligado ? escolha.semSeparar.filter((x) => x !== j.id) : [...escolha.semSeparar, j.id] }) } : undefined}
+              sentido={ordem.sentido}
+              ordenar={(s) => mudarOrdemDe(k, ordenarPelaData(doFiltro, s, hoje))}
+              atracoes={atracoesDe(col.cards)}
+              marcadas={marcadas}
+              filtrar={(ids) =>
+                setFiltros((f) => {
+                  const n = { ...f };
+                  if (ids) n[k] = ids;
+                  else delete n[k];
+                  return n;
+                })
+              }
+            />
+          </span>
+        </h3>
+        <Dobra dobrada={fechada} className="quadro-coluna-corpo">
+          <div className="quadro-coluna-dentro">{corpo ?? (nColunas > 0 && <Vazio pequeno className="quadro-nada">{marcadas ? 'nada nesta atração' : 'nada aqui'}</Vazio>)}</div>
+        </Dobra>
+        {sobre?.k === k && <MarcaDoAlvo k={k} estado={'recusa' in sobre.resultado ? 'recusa' : aceita ? 'aceita' : 'nada'} abrir={() => setRecolhidas((r) => ({ ...r, [k]: false }))} />}
+      </section>
+    );
+  };
+
+  const fantasma = noAr && { c: noAr.c, toque: noAr.toque, x: noAr.x - noAr.dx, y: noAr.y - noAr.dy, largura: noAr.largura };
+  return (
+    <section className="quadro-caixa" data-linhas={linhas || undefined} aria-label="O quadro das produções">
+      {p.aviso}
+      <div
+        ref={quadro}
+        className="quadro"
+        data-arrasto={noAr ? '' : undefined}
+        onPointerDown={comecar}
+        onClickCapture={(e) => {
+          if (!arrastou.current) return;
+          e.stopPropagation();
+          e.preventDefault();
+        }}
+      >
+        <Vagas eixo={eixo} como="div" itens={vistos} chave={(x) => x.j.id}>
+          {({ j, colunas }) => (
+            <div className="quadro-conjunto" data-conjunto={j.id} data-etapas={j.etapas} aria-label={j.nome} role="group">
+              <Vagas eixo={eixo} como="div" itens={colunas} chave={(c) => `${j.id}/${c.id}`}>
+                {(c) => coluna(j, c, colunas.length)}
+              </Vagas>
+            </div>
+          )}
+        </Vagas>
+      </div>
+      {fantasma && (
+        <div className="quadro-fantasma" data-toque={fantasma.toque || undefined} style={{ left: fantasma.x, top: fantasma.y, width: fantasma.largura }} aria-hidden="true">
+          {p.card(fantasma.c, { sigla: true, densidade })}
+          {sobre && 'recusa' in sobre.resultado && (
+            <span className="quadro-fantasma-nao">
+              <Icone nome="atencao" tam={13} traco={2} />
+              não solta aqui
+            </span>
+          )}
+        </div>
+      )}
+      {volta && (
+        <div className="quadro-fantasma quadro-fantasma-volta" style={{ left: volta.para.x, top: volta.para.y, width: volta.largura, ['--de-x' as string]: `${volta.de.x - volta.para.x}px`, ['--de-y' as string]: `${volta.de.y - volta.para.y}px` }} aria-hidden="true">
+          {p.card(volta.c, { sigla: true, densidade })}
+        </div>
+      )}
+      {aviso && <AvisoDoArrasto texto={aviso.texto} x={aviso.x} y={aviso.y} fechar={() => setAviso(null)} />}
+    </section>
+  );
+}

@@ -19,6 +19,7 @@ import './ui/conversaDoCard.css';
 import './ui/imagemEmTelaCheia.css';
 import './ui/mensagemDeVoz.css';
 import './ui/producoes.css';
+import './ui/quadroDasProducoes.css';
 import './ui/balaoAoPassar.css';
 import './ui/dica.css';
 import './ui/cardUniversal.css';

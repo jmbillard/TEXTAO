@@ -13,8 +13,10 @@ export interface EtiquetaComTom extends EtiquetaNoCard {
   tom?: number | null;
 }
 
-/** Uma etiqueta: a pílula no tom; a automática com o sinal. */
-export function EtiquetaDoCard({ e }: { e: EtiquetaComTom }) {
+/** Uma etiqueta: a pílula no tom; a automática com o sinal. Com `soCor` (#520, o topo do card das Produções), a pílula
+    alongada só com a cor, o nome no title. */
+export function EtiquetaDoCard({ e, soCor = false }: { e: EtiquetaComTom; soCor?: boolean }) {
+  if (soCor) return <span className="etiqueta-do-card so-cor" data-tom={e.tom ?? undefined} title={e.nome} role="img" aria-label={e.nome} />;
   return (
     <span className={`prod-marcador etiqueta-do-card${e.automatica ? ' automatica' : ''}`} data-tom={e.tom ?? undefined} title={e.automatica ? `${e.nome}: automática, segue a regra (não se tira à mão)` : undefined}>
       {e.automatica && <Icone nome="raio" tam={11} traco={2} />}
