@@ -1042,6 +1042,19 @@ card continua com quem tem a permissão: os designers do card, o prazo, a priori
 servidor confere em cada rota.
 _Evitar_: dono do card, responsável
 
+**Designer da arte**:
+Quem foi posto numa arte do card (decisão do usuário, 10/12/2026). Uma arte pode ter várias pessoas, e quem tem uma arte
+é designer do card: entra sozinho nas bolinhas do card, vê o card no **Meus cards** e no **Chegou** (quem já era
+designer do card não recebe de novo) e aparece na coluna dele nas Produções. Tirar a última arte da pessoa não a tira
+do card; tirar a pessoa do card tira dela as artes. A arte sem ninguém vale para todos os designers do card, então o
+"sem designer" e o Panorama continuam contando pelo card, e a barra e a conta "2/3" são do card inteiro em todo lugar.
+As permissões são as do **Designer do card**; põe e tira o designer da arte quem atribui arte (nas praças dele) e o
+designer do card, no card aberto. O arrasto direto da Entrada para a Entregue não mexe nas artes. No Trello, a
+primeira pessoa da arte é o membro do item do checklist (o checklist avançado; o item aceita um membro só); se ela sai,
+a próxima vai para o item. O PROMeiro lê de volta quem foi posto no item pelo Trello; quem não tem cadastro de designer
+fica só no Trello.
+_Evitar_: responsável pela arte, dono da arte
+
 **Convidado**:
 O papel de quem não tem outro, como quem entra pela primeira vez. Sem o **OK**, vê só a tela de espera (com o nome dele,
 o aviso de que o pedido chegou ao administrador e a musiquinha de espera), que troca sozinha quando o acesso chega; com
