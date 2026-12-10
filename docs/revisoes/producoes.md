@@ -112,7 +112,7 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 ## Lista
 
 - [ ] A Lista rola até o fim, como o quadro.
-- [ ] Os grupos da Lista seguem a ordem das colunas do Kanban.
+- [ ] Os grupos da Lista seguem a ordem das colunas do Kanban, e o topo de cada grupo tem a mesma alça para mudar a ordem; a ordem mudada na Lista vale também no Kanban (as três etapas de uma coluna separada se movem juntas). Os vizinhos deslizam.
 - [ ] O título dos grupos usa a fonte do título das colunas.
 - [ ] As linhas não repetem a propriedade do agrupamento.
 
