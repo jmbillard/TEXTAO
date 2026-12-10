@@ -86,7 +86,8 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 
 - [ ] Fica à esquerda, só com ícones.
 - [ ] Tem as seções LAYOUT (Lista ou Kanban), COLUNAS e FILTROS.
-- [ ] O seletor de COLUNAS tem só as opções Trello e PROMeiro.
+- [ ] O seletor de COLUNAS tem só as opções Trello e PROMeiro; nunca mais de três opções.
+- [ ] As outras opções de colunas (Pessoas e as que a pessoa cria no editor) aparecem na seção COLUNAS, fora do seletor, como botões laranja, no estilo que os filtros tinham na Dock recolhida. Um toque num deles escolhe essa opção; a opção recém-criada aparece ali na hora.
 - [ ] Os filtros das praças acompanham as colunas escolhidas: ficam ligadas as praças que estão no layout; com todas no layout, todas ligadas.
 - [ ] As contagens ficam embaixo dos ícones, menos nos filtros.
 - [ ] Os filtros ligados (as praças e os demais) aparecem como pílulas pretas, na Dock aberta e na recolhida; na recolhida, sem a contagem dos cards.
