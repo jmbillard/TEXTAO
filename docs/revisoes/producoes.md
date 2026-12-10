@@ -69,6 +69,7 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 - [ ] Quando a troca não é permitida, o card volta ao lugar com um aviso.
 - [ ] A troca feita pelo arrastar mostra o desfazer.
 - [ ] O realce da coluna aparece inteiro, sem corte no contorno.
+- [ ] A sombra do card aparece inteira, sem corte, também depois de ele mudar de coluna e voltar.
 - [ ] Durante o arrasto, o lugar de onde o card saiu fica indicado por uma marca discreta, menor que o card, até ele ser largado; aí a vaga fecha.
 - [ ] Com o card arrastado sobre uma coluna, abre-se nela uma vaga do tamanho do card, no lugar onde ele vai cair, e os vizinhos deslizam para dar espaço; a vaga acompanha o card enquanto ele se move. Ao largar, o card ocupa essa vaga.
 - [ ] Com o card arrastado em cima de uma coluna recolhida, ela abre.
@@ -86,14 +87,16 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 
 - [ ] Fica à esquerda, só com ícones.
 - [ ] Tem as seções LAYOUT (Lista ou Kanban), COLUNAS e FILTROS.
-- [ ] O seletor de COLUNAS tem só as opções Trello e PROMeiro; nunca mais de três opções.
-- [ ] As outras opções de colunas (Pessoas e as que a pessoa cria no editor) aparecem na seção COLUNAS, fora do seletor, como botões laranja, no estilo que os filtros tinham na Dock recolhida. Um toque num deles escolhe essa opção; a opção recém-criada aparece ali na hora.
+- [ ] Na seção COLUNAS, todas as opções (Trello, PROMeiro, Designers e as que a pessoa cria no editor) são botões no estilo laranja, sem seletor. Um toque num deles escolhe essa opção; a opção recém-criada aparece ali na hora.
+- [ ] A opção de colunas por designer se chama "Designers".
+- [ ] A seção SUBGRUPO usa os mesmos botões no estilo laranja das colunas.
 - [ ] Os filtros das praças acompanham as colunas escolhidas: ficam ligadas as praças que estão no layout; com todas no layout, todas ligadas.
 - [ ] As contagens ficam embaixo dos ícones, menos nos filtros.
 - [ ] Os filtros ligados (as praças e os demais) aparecem como pílulas pretas, na Dock aberta e na recolhida; na recolhida, sem a contagem dos cards.
 - [ ] Com um filtro ligado, a coluna que fica vazia some.
 - [ ] Quando os filtros não deixam nada à vista, um aviso diz isso no lugar do quadro.
 - [ ] Aberta, mostra os nomes, os ícones dos filtros e os separadores.
+- [ ] Recolhida, tem os mesmos separadores entre as seções que a aberta.
 - [ ] O topo fica alinhado com o topo das colunas.
 - [ ] O lápis de editar fica em cima do seletor de colunas, depois do texto.
 - [ ] Só a Dock aberta do computador edita.
@@ -104,6 +107,8 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 - [ ] A "opção nova" fica no topo, fechada, e só abre depois de clicar no controle que cria a opção.
 - [ ] Só a parte da edição rola: o cabeçalho fica fixo e o botão de fechar fica sempre à vista.
 - [ ] Incluir um conjunto abre a vaga dele, e remover fecha a vaga; os vizinhos deslizam.
+- [ ] Cada coluna, ou grupo de colunas (as etapas Entrada, Produzindo e Entregue de uma praça), tem uma alça para arrastar e mudar a ordem; os vizinhos deslizam.
+- [ ] Uma praça tem o controle que a separa em três colunas de etapa (Entrada, Produzindo e Entregue) e que as junta de volta.
 
 ## Seletores
 
