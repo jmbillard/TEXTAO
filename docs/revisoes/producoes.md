@@ -10,6 +10,12 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 - [ ] Toda peça que não bate com a vitrine foi aprovada pelo usuário antes de subir. Na aprovação ele decide se o componente existente muda ou se ganha uma variação nova.
 - [ ] O que é do Trello (a opção de colunas Trello e o "Abrir no Trello") usa o logo de verdade do Trello; o ícone de linha do quadro fica para o que não é do Trello, como o layout Kanban (#538).
 - [ ] As barras de rolagem (do quadro, das colunas e da Dock) têm a mesma aparência das do resto do app e somem sempre que não há interação.
+- [ ] Decisões do usuário sobre as peças do protótipo (10/12/2026):
+  - **Mudam a peça do app:** o Kanban das Produções passa a ser o quadro dos conjuntos; o `CardDaTela` das Produções passa a ser o card leve; o `NomeDaClaquete` leva a regra sem A e sem V1; o `ArtesDoCard` abre pela barra das artes, em qualquer etapa; o `GenteDoCard` põe a sua bolinha primeiro e o clique nela tira você do card; a `DivisoriaRecolhivel` perde o fio em todo o app; os `GruposDasProducoes` saem e a Lista passa a ser o quadro em linhas.
+  - **Variações de peças que existem:** coluna dos Filmes, coluna com etapas e coluna da etapa (da coluna do Kanban); topo da coluna, com o asterisco do filtro e o ícone da coluna de origem (da `CabecaQueRecolhe`); alça da ordem (da alça do `useArrastar`, uma alça só no app); marca do lugar e vaga de chegada (das `Vagas`); aviso do arrasto (da `BalaoDaDica`, aberto pelo código); pílula do status (da `EtiquetaDoCard`, só cor); pôster com a capa reserva (do `PosterDoFilme`); botões laranja do SUBGRUPO e escolha só com ícone na faixa do celular (do `SeletorComIcones`); botão quadrado da Dock (da `PilulaDeFiltro`); botão de recolher (do `botao-icone`); linha do card na Lista do celular (densidade do card leve).
+  - **Peças novas, entram no catálogo:** Dock (aberta, recolhida e faixa do celular); menu ⋮ da coluna, que substitui o `BotaoDoTamanho` (o botão do tamanho sai); ordenar pela data (ação, dentro do ⋮); barra das artes; ligação dos associados; marca do alvo; ícone das opções de colunas (a marca do PROMeiro em tamanho de ícone pode ir para a `Marca` como opção).
+  - **Não entra:** o card aberto simplificado do protótipo; o card abre no `ProducaoAberta`.
+  - **Exceção aprovada:** na faixa do celular, os seletores mostram só o ícone, também na opção escolhida.
 
 ## Movimento
 
