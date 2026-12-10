@@ -455,7 +455,7 @@ describe('a transcrição da mensagem de voz (#531)', () => {
     const voz = await arquivoDe(await subirVoz(ana, url));
     await ate(() => n8n.pedidos.length > 0);
     expect(n8n.pedidos).toHaveLength(1);
-    expect(n8n.pedidos[0]).toMatchObject({ endereco: FLUXO, metodo: 'POST', nomeDoAudio: 'voz-08-12-14h05.weba', tipoDoAudio: 'audio/webm', campos: { nome: 'voz-08-12-14h05.weba', mime: 'audio/webm', duracao_ms: '42300' } });
+    expect(n8n.pedidos[0]).toMatchObject({ endereco: FLUXO, metodo: 'POST', nomeDoAudio: 'voz-08-12-14h05.webm', tipoDoAudio: 'audio/webm', campos: { nome: 'voz-08-12-14h05.weba', mime: 'audio/webm', duracao_ms: '42300' } });
     expect([...n8n.pedidos[0].audio]).toEqual([...VOZ]);
     expect((await comentar(ana, url, { texto: '@Edu Lopes ouve aí', arquivos: [voz.id] })).status).toBe(201);
     const pronto = await ateTerminar(ana, url);
@@ -463,6 +463,16 @@ describe('a transcrição da mensagem de voz (#531)', () => {
     expect(pronto.transcrevendo).toBeUndefined();
     const { avisos } = (await (await edu('/api/inicio/avisos')).json()) as { avisos: { tipo: string; arquivos?: string }[] };
     expect(avisos.find((x) => x.tipo === 'mencao')?.arquivos).toBe('mensagem de voz, 0:42: “Oi Edu, preciso que você confira o chroma da abertura.”');
+  });
+
+  it('o Whisper não aceita .weba: o áudio vai com a extensão .webm, e o nome guardado continua o da mensagem', async () => {
+    const n8n = n8nFalso(() => Response.json({ texto: 'ok' }));
+    const { ana, url } = await preparado({ env: { N8N_VOZ_TRANSCREVER: FLUXO }, buscarNoN8n: n8n.buscar });
+    const voz = await arquivoDe(await subirVoz(ana, url, 'voz-08-12-14h05.weba'));
+    await ate(() => n8n.pedidos.length > 0);
+    expect(n8n.pedidos[0].nomeDoAudio).toBe('voz-08-12-14h05.webm');
+    expect(n8n.pedidos[0].campos.nome).toBe('voz-08-12-14h05.weba');
+    expect(voz.nome).toBe('voz-08-12-14h05.weba');
   });
 
   it('enquanto o texto não volta, a mensagem diz que a transcrição está a caminho; ao voltar, vira o texto', async () => {
