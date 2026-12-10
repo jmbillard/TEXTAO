@@ -26,7 +26,13 @@ async function passaPelaVaga(p, estado, item, texto, acao) {
 }
 
 /** Espera a contagem das artes do card (a linha ou o rótulo da lista, #402). */
-const esperarAsArtes = (c, texto) => c.locator(`.prod-lista-artes ul[aria-label="${texto}"]`).or(c.locator('.prod-artes', { hasText: texto })).waitFor();
+const esperarAsArtes = (c, texto) =>
+  c
+    .locator(`.prod-lista-artes ul[aria-label="${texto}"]`)
+    .or(c.locator('.prod-artes', { hasText: texto }))
+    // #520: no card leve, a conta da barra ("1/2")
+    .or(c.locator('.barra-das-artes-conta', { hasText: new RegExp(`^${texto.replace(/ artes?$/, '')}$`) }))
+    .waitFor();
 
 async function oCardAberto(navegador, url, chamadasAoTrello, db) {
   // #222: a Lia define o prazo como Produtora do design (o Designer não tem a permissão do prazo)
@@ -84,7 +90,7 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
       await painel.getByRole('textbox', { name: 'Buscar atração' }).fill('dom');
       await painel.getByRole('option', { name: 'Domingo Show' }).click();
       await painel.locator('.pa-valor', { hasText: 'Domingo Show' }).waitFor();
-      await festa.locator('.prod-atracao', { hasText: 'Domingo Show' }).waitFor();
+      await festa.locator('.prod-atracao, .prod-leve-atracao', { hasText: 'Domingo Show' }).waitFor();
       // o prazo (#222): o balão do prazo (o mesmo do card), o quinto dia, às 18h; #293: com o histórico, o balão abre
       // pelo calendário ao lado da sugestão, que fica no topo da lista (os dias são os botões com o dia no valor)
       await painel.getByRole('button', { name: /^(sem prazo|definir o prazo|Escolher o prazo)$/ }).click();

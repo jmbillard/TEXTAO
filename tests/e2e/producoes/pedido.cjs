@@ -300,7 +300,7 @@ async function oPedidoAvulso(navegador, url, db, chamadasAoTrello, cardsCriados,
     assert.deepEqual(leiturasDaLista(chamadasAoTrello), ['/lists/entradaG5/cards'], 'a reaberta lê a entrada uma vez');
     chamadasAoTrello.splice(0);
     await juntou.getByRole('button', { name: 'Desfazer' }).click();
-    await coluna(p, 'G5', 'entregue').locator('.prod-card', { hasText: 'Jogo Final' }).waitFor();
+    await coluna(p, 'G5', 'entregue').locator('.prod-card', { hasText: 'Jogo Final' }).waitFor({ state: 'attached' });
     await p.waitForLoadState('networkidle');
     assert.deepEqual(doCard(), [`PUT /cards/${card(5)} ?idList=saidaG5&pos=bottom`], 'desfeito o pedido, volta em 2º à saída');
     assert.deepEqual(erros, []);

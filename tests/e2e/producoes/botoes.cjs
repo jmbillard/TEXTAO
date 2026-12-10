@@ -1,34 +1,30 @@
 // Os botões, o arrastar e desfazer e o recolher.
 const assert = require('node:assert/strict');
 const { itensDoMenuDoCard } = require('../coerencia.cjs');
-const { COMPUTADOR, DEDO, EDU, INDO, LIA, RUI, abrir, abrirAsPracas, arrastar, artesDoCard, assentou, calmo, capturar, capturarOCard, card, cardDe, claquetes, coluna, contas, contasRecolhido, designersDe, devices, dm, frasesDoTempo, gravarMovimento, ha, leiturasDaLista, medidasDosBlocos, movimento, mudarNoCard, quieta, recolhidos, semAsLeituras, semRolagemDeLado, textos } = require('./comum.cjs');
+const { COMPUTADOR, DEDO, EDU, aVista, INDO, LIA, RUI, abrir, arrastar, artesDoCard, assentou, calmo, capturar, capturarOCard, card, cardDe, claquetes, coluna, contas, designersDe, devices, dm, frasesDoTempo, gravarMovimento, leiturasDaLista, movimento, mudarNoCard, quieta, recolhidos, semAsLeituras, semRolagemDeLado, textos } = require('./comum.cjs');
 
 async function osBotoes(navegador, url, chamadasAoTrello) {
   const { ctx, p, erros, aoTrello } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 }, colorScheme: 'light' });
   await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
   assert.equal(await p.locator('.prod-sem-ligacao').count(), 0, 'a Lia está ligada a um designer');
-  // #402: no computador, sem as setas nem o "Produzir" (o card muda arrastando e com ← e →): o "+" pega da Entrada e
-  // entra junto em Produzindo; no Entregue, nada (as setas do celular ficam em noCelular)
-  assert.equal(await p.locator('.prod-blocos .prod-mudar').count(), 0, 'no computador, sem as setas');
+  // #402: sem as setas nem o "Produzir" (o card muda arrastando e com ← e →; #520: também no celular, segurando o dedo):
+  // o "+" pega da Entrada e entra junto em Produzindo; no Entregue, nada
+  assert.equal(await p.locator('.quadro-grade .prod-mudar').count(), 0, 'sem as setas');
   assert.deepEqual(await coluna(p, 'SP', 'entrada').locator('.prod-pegar').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label').replace(/ \d.*$/, ''))), ['Pegar Festa na Praça', 'Pegar Show da Noite', 'Pegar Cozinha de Vó']);
   assert.deepEqual(await coluna(p, 'G5', 'produzindo').locator('.prod-pegar').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label').replace(/ \d.*$/, ''))), ['Entrar junto em Novela Sinfonia']);
   assert.equal(await coluna(p, 'G5', 'entregue').locator('.prod-pegar').count(), 0, 'no Entregue, sem o "+"');
 
-  // "Produzir": o card vai para Produzindo com a Lia; no Trello, a Lia entra no card (o card fica na lista). A Produzindo,
-  // fina, se abre deslizando (#159), e o card desliza para ela
-  const produzindoSP = coluna(p, 'SP', 'produzindo');
-  assert.ok((await produzindoSP.evaluate((c) => c.getBoundingClientRect().width)) < 50, 'a Produzindo do SP, vazia, é fina');
+  // "Produzir": o card vai para Produzindo com a Lia; no Trello, a Lia entra no card (o card fica na lista). O card
+  // desliza para a Produzindo (#159; #520: a coluna vazia tem a largura das outras, nada se abre)
   await gravarMovimento(p);
   await mudarNoCard(p, cardDe(p, 'Festa na Praça'), 'produzindo');
   await assentou(p);
-  const aberta = await produzindoSP.evaluate((c) => c.getBoundingClientRect().width);
   const abrindo = await movimento(p);
-  assert.ok(abrindo.includes('transição grid-template-columns prod-colunas') && aberta > 100, `com o Produzir, a Produzindo se abre deslizando (${abrindo} → ${aberta}px)`);
   assert.ok(abrindo.some((m) => m.startsWith('deslize card Festa na Praça')), `o card desliza para a Produzindo (${abrindo})`);
   await coluna(p, 'SP', 'produzindo').locator('.prod-card', { hasText: 'Festa na Praça' }).waitFor();
   assert.deepEqual(await contas(p, 'SP'), [2, 1, 0]);
-  assert.equal(await designersDe(cardDe(p, 'Festa na Praça')), 'Lia Moraes');
   await p.waitForFunction((s) => !document.querySelector(s), INDO);
+  assert.equal(await designersDe(cardDe(p, 'Festa na Praça')), 'Lia Moraes');
   assert.deepEqual(chamadasAoTrello.splice(0), [`POST /cards/${card(2)}/idMembers ?value=membroLia`]);
   await capturar(p, '04-producoes-produzir');
 
@@ -61,7 +57,7 @@ async function osBotoes(navegador, url, chamadasAoTrello) {
   const caixinhaDaVolta = p.locator('.desfazer', { hasText: 'Jogo Final' });
   await caixinhaDaVolta.waitFor();
   await caixinhaDaVolta.getByRole('button', { name: 'Desfazer' }).click();
-  await coluna(p, 'G5', 'entregue').locator('.prod-card', { hasText: 'Jogo Final' }).waitFor();
+  await coluna(p, 'G5', 'entregue').locator('.prod-card', { hasText: 'Jogo Final' }).waitFor({ state: 'attached' });
   await p.waitForFunction((s) => !document.querySelector(s), INDO);
   assert.deepEqual(leiturasDaLista(chamadasAoTrello), ['/lists/saidaG5/cards'], 'o desfazer da volta lê a saída uma vez');
   assert.deepEqual(semAsLeituras(chamadasAoTrello.splice(0)), [`PUT /cards/${card(5)} ?idList=saidaG5&pos=bottom`]);
@@ -86,18 +82,20 @@ async function osBotoes(navegador, url, chamadasAoTrello) {
   // #382: "Entregar" com arte faltando entrega sem aviso (Entregue vale como pronto): o card vai para Entregue e, no
   // Trello, só para a saída da praça; o checklist do card não é marcado
   const festaNoSP = cardDe(p, 'Festa na Praça');
-  // #402: em Produzindo, a lista das artes (a contagem no rótulo dela)
-  assert.equal(await festaNoSP.locator('.prod-lista-artes ul').getAttribute('aria-label'), '1 arte');
+  // #402: em Produzindo, a contagem das artes (#520: a conta da barra das artes)
+  assert.equal(await artesDoCard(festaNoSP), '0/1 artes');
   await mudarNoCard(p, festaNoSP, 'entregue');
-  await coluna(p, 'SP', 'entregue').locator('.prod-card', { hasText: 'Festa na Praça' }).waitFor();
+  await coluna(p, 'SP', 'entregue').locator('.prod-card', { hasText: 'Festa na Praça' }).waitFor({ state: 'attached' });
   await p.waitForFunction((s) => !document.querySelector(s), INDO);
   assert.equal(await p.locator('[aria-label="Arte faltando no checklist"]').count(), 0, 'nenhum aviso de arte faltando');
-  // o card entregue não mostra a contagem (#402: numa linha só, sem as artes)
-  assert.equal(await cardDe(p, 'Festa na Praça').locator('.prod-artes, .prod-lista-artes').count(), 0);
+  // #520 (a lista de revisões: a barra das artes em qualquer etapa): o card leve entregue mostra a barra, cheia (o
+  // Entregue vale como pronto)
+  assert.equal(await artesDoCard(cardDe(p, 'Festa na Praça')), '1/1 artes');
   // #348: o card vai em 2º na saída do SP (entre o 1º, na pos 16384, e o 2º, na 32768), com as posições lidas uma vez
   assert.deepEqual(leiturasDaLista(chamadasAoTrello), ['/lists/saidaSP/cards'], 'o Entregar lê a saída uma vez');
   assert.deepEqual(semAsLeituras(chamadasAoTrello.splice(0)), [`PUT /cards/${card(2)} ?idList=saidaSP&pos=24576`]);
   // #382: o card aberto da entregue, sem a contagem das artes, na visão da designer e na do editor
+  await aVista(p, cardDe(p, 'Festa na Praça'));
   await cardDe(p, 'Festa na Praça').locator('.prod-claquete').click();
   const abertaDaFesta = p.getByRole('dialog');
   await abertaDaFesta.locator('.cu-secao, section').first().waitFor();
@@ -113,7 +111,7 @@ async function osBotoes(navegador, url, chamadasAoTrello) {
   ]) {
     const outro = await abrir(navegador, url, opcoes, '#/designer/producoes', { email });
     await outro.p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
-    await abrirAsPracas(outro.p, ['SP'], quem.includes('celular'));
+    await aVista(outro.p, cardDe(outro.p, 'Festa na Praça'), quem.includes('celular'));
     await cardDe(outro.p, 'Festa na Praça').locator('.prod-claquete').click();
     await outro.p.getByRole('dialog').locator('.cu-secao, section').first().waitFor();
     await assentou(outro.p);
@@ -124,7 +122,7 @@ async function osBotoes(navegador, url, chamadasAoTrello) {
   assert.deepEqual(chamadasAoTrello.splice(0).filter((c) => !c.startsWith('GET ')), [], 'abrir o card não escreve no Trello');
   // a sem card, sem a lista de artes: entregue direto, sem aviso, só no PROMeiro
   await mudarNoCard(p, cardDe(p, 'Cozinha de Vó'), 'entregue');
-  await coluna(p, 'SP', 'entregue').locator('.prod-card', { hasText: 'Cozinha de Vó' }).waitFor();
+  await coluna(p, 'SP', 'entregue').locator('.prod-card', { hasText: 'Cozinha de Vó' }).waitFor({ state: 'attached' });
   await p.waitForFunction((s) => !document.querySelector(s), INDO);
   assert.deepEqual(chamadasAoTrello, [], 'a entrega sem card não vai ao Trello');
   assert.deepEqual(await contas(p, 'SP'), [1, 0, 2]);
@@ -138,13 +136,13 @@ async function osBotoes(navegador, url, chamadasAoTrello) {
   assert.deepEqual(aoTrello, [], 'nenhum pedido ao Trello pelo navegador');
   assert.deepEqual(erros, []);
   await ctx.close();
-  console.log('ok: Entregar: sem aviso de arte faltando e sem a contagem no entregue (#382), o card na saída da praça, a sem card só no PROMeiro');
+  console.log('ok: Entregar: sem aviso de arte faltando e a barra cheia no entregue (#382, #520), o card na saída da praça, a sem card só no PROMeiro');
 
-  // no celular, os botões no tamanho do dedo
+  // no celular, os botões no tamanho do dedo (#520: sem as setas, o "+" do card)
   const cel = await abrir(navegador, url, { ...devices['iPhone 13'], colorScheme: 'dark' });
   await cel.p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
   await quieta(cel.p);
-  const alturas = await cel.p.locator('.prod-mudar').evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().height));
+  const alturas = await cel.p.locator('.prod-pegar').evaluateAll((bs) => bs.filter((b) => b.checkVisibility()).map((b) => b.getBoundingClientRect().height));
   assert.ok(alturas.length > 0 && alturas.every((h) => h >= DEDO), `no celular, os botões têm 44px (${alturas})`);
   await semRolagemDeLado(cel.p, 'celular com os botões');
   await capturar(cel.p, '06-producoes-celular-botoes');
@@ -168,31 +166,20 @@ async function arrastarEDesfazer(navegador, url, chamadasAoTrello, trelloFalso) 
   await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
   chamadasAoTrello.splice(0);
   const novela = () => cardDe(p, 'Novela Sinfonia');
-  assert.equal(await novela().getAttribute('draggable'), 'true', 'no computador, o card se arrasta');
   assert.deepEqual(await contas(p, 'G5'), [2, 0, 1]);
 
-  // arrastar da Entrada para Produzindo é pegar: no ar, só as colunas do bloco dele para onde ele pode ir ficam marcadas.
-  // A Produzindo, fina, se abre ao começar o arrasto (#159), e o contorno da coluna-alvo fica por cima do nome dela
+  // arrastar da Entrada para Produzindo é pegar: no ar, a coluna sob o ponteiro fica marcada (#520: a que aceita,
+  // tingida com o contorno; só ela)
   const produzindoG5 = coluna(p, 'G5', 'produzindo');
-  assert.ok(await produzindoG5.evaluate((c) => c.classList.contains('fina') && c.getBoundingClientRect().width < 50), 'a Produzindo vazia, fina');
   await arrastar(p, novela(), produzindoG5, async () => {
-    assert.ok(await produzindoG5.evaluate((c) => !c.classList.contains('fina') && c.getBoundingClientRect().width > 100), 'com o card no ar, a Produzindo se abre');
-    const contorno = await produzindoG5.evaluate((c) => {
-      const depois = getComputedStyle(c, '::after');
-      const h3 = getComputedStyle(c.querySelector('h3'));
-      return { sombra: depois.boxShadow, camada: Number(depois.zIndex) >= Number(h3.zIndex), cobre: depois.position === 'absolute' && depois.top === '0px' };
-    });
-    assert.ok(/inset/.test(contorno.sombra) && contorno.camada && contorno.cobre, `o contorno da coluna-alvo por cima do nome, sem corte (${JSON.stringify(contorno)})`);
-    const marcadas = await p.locator('.prod-coluna.aceita').evaluateAll((cs) => cs.map((c) => `${c.closest('.prod-bloco').dataset.praca} ${c.dataset.coluna}${c.classList.contains('sobre') ? ' (sobre)' : ''}`));
-    assert.deepEqual(marcadas, ['G5 produzindo (sobre)', 'G5 entregue']);
+    assert.deepEqual(await p.locator('.quadro-coluna[data-sobre]').evaluateAll((cs) => cs.map((c) => `${c.dataset.alvo} ${c.dataset.sobre}`)), ['trello:G5/produzindo aceita']);
     await capturar(p, '10-producoes-arrastando');
   });
   await coluna(p, 'G5', 'produzindo').locator('.prod-card', { hasText: 'Novela Sinfonia' }).waitFor();
   await calmo(p);
-  assert.equal(await designersDe(novela()), 'Dora Lima, Enzo Prado, Lia Moraes');
+  assert.equal(await designersDe(novela()), 'Lia Moraes, Dora Lima, Enzo Prado'); // (#520: a sua bolinha primeiro)
   assert.deepEqual(chamadasAoTrello.splice(0), [`POST /cards/${card(4)}/idMembers ?value=membroLia`]);
-  assert.equal(await p.locator('.prod-coluna.aceita').count(), 0, 'solto, nenhuma coluna fica marcada');
-  // soltar fora não deixa a Produzindo aberta: vazia de novo (depois do desfazer), ela se recolhe
+  assert.equal(await p.locator('.quadro-coluna[data-sobre]').count(), 0, 'solto, nenhuma coluna fica marcada');
   // a caixinha de desfazer
   const caixinha = p.locator('.desfazer');
   await caixinha.waitFor();
@@ -218,11 +205,12 @@ async function arrastarEDesfazer(navegador, url, chamadasAoTrello, trelloFalso) 
   assert.ok(await novela().evaluate((c) => c.classList.contains('seu')), 'o card que a Lia pegou é o dela');
   assert.equal(await p.locator('.prod-card .voce-a-mao').count(), 0, 'o card não leva o "você"');
   // #402: com três designers, só as bolinhas (sem os nomes); a dela diz "você" na dica
-  assert.ok((await novela().locator('.prod-bolinhas .cu-bolinha').evaluateAll((bs) => bs.map((b) => b.dataset.dica))).includes('Lia Moraes (você)'), 'a bolinha da Lia diz "você"');
+  // (#520: a sua bolinha vem primeiro, e o clique nela tira você do card)
+  assert.match(await novela().locator('.prod-bolinhas > :first-child.prod-sair').getAttribute('data-dica'), /^Lia Moraes \(você\)/, 'a bolinha da Lia, primeiro, diz "você"');
   assert.equal(await p.locator('.prod-card:not(.seu) .prod-nome-seu').count(), 0, 'o card dos outros sem a cor');
-  const fundos = await novela().evaluate((c) => [getComputedStyle(c).backgroundColor, getComputedStyle(c.closest('.prod-coluna').querySelector('.prod-card:not(.seu)') ?? document.body).backgroundColor]);
+  const fundos = await novela().evaluate((c) => [getComputedStyle(c).backgroundColor, getComputedStyle(c.closest('.quadro-coluna').querySelector('.prod-card:not(.seu)') ?? document.body).backgroundColor]);
   assert.notEqual(fundos[0], fundos[1], 'o seu card tem o fundo tingido');
-  assert.equal(await p.locator('.prod-card.seu').count(), await p.locator('.prod-card', { has: p.locator('.cu-bolinha[data-dica="Lia Moraes (você)"]') }).count(), 'só os cards da Lia');
+  assert.equal(await p.locator('.prod-card.seu').count(), await p.locator('.prod-card', { has: p.locator('.prod-sair') }).count(), 'só os cards da Lia');
   await capturar(p, '11-producoes-desfazer');
   // "Desfazer": o card volta para a Entrada, e no Trello a Lia sai do card
   await caixinha.getByRole('button', { name: 'Desfazer' }).click();
@@ -234,29 +222,31 @@ async function arrastarEDesfazer(navegador, url, chamadasAoTrello, trelloFalso) 
   await p.reload();
   await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
   assert.deepEqual(await contas(p, 'G5'), [2, 0, 1], 'o desfeito fica depois de recarregar');
-  assert.ok(await produzindoG5.evaluate((c) => c.classList.contains('fina')), 'vazia de novo, a Produzindo se recolhe');
 
-  // soltar no bloco de outra praça não muda nada
+  // soltar na coluna de outra praça não muda nada (#520: a coluna recusa, e o card volta com o aviso)
   await arrastar(p, novela(), coluna(p, 'SP', 'produzindo'), async () => {
-    assert.equal(await coluna(p, 'SP', 'produzindo').evaluate((c) => c.classList.contains('aceita')), false);
+    assert.equal(await coluna(p, 'SP', 'produzindo').getAttribute('data-sobre'), 'recusa');
   });
+  await p.locator('.quadro-aviso[role="alert"]').waitFor();
   await assentou(p);
   assert.deepEqual(await contas(p, 'G5'), [2, 0, 1]);
-  assert.deepEqual(chamadasAoTrello, [], 'soltar fora do bloco não vai ao Trello');
+  assert.deepEqual(chamadasAoTrello, [], 'soltar na outra praça não vai ao Trello');
 
-  // arrastar da Entrada para Entregue, com arte faltando: entrega sem aviso (#382), e nada é marcado no checklist
+  // arrastar da Entrada para Entregue, com arte faltando: entrega sem aviso (#382); #520 (a lista de revisões): direto da
+  // Entrada, as artes pendentes ficam riscadas (o checklist marcado no Trello)
   await arrastar(p, novela(), coluna(p, 'G5', 'entregue'));
-  await coluna(p, 'G5', 'entregue').locator('.prod-card', { hasText: 'Novela Sinfonia' }).waitFor();
+  await coluna(p, 'G5', 'entregue').locator('.prod-card', { hasText: 'Novela Sinfonia' }).waitFor({ state: 'attached' });
   await calmo(p);
   assert.equal(await p.locator('[aria-label="Arte faltando no checklist"]').count(), 0, 'nenhum aviso de arte faltando');
   // #348: a saída do G5 está vazia: o card vai para o fim
-  assert.deepEqual(semAsLeituras(chamadasAoTrello.splice(0)), [`PUT /cards/${card(4)} ?idList=saidaG5&pos=bottom`]);
+  assert.deepEqual(semAsLeituras(chamadasAoTrello.splice(0)).sort(), [`PUT /cards/${card(4)} ?idList=saidaG5&pos=bottom`, `PUT /cards/${card(4)}/checkItem/item2 ?state=complete`, `PUT /cards/${card(4)}/checkItem/item3 ?state=complete`].sort());
   assert.match(await caixinha.locator('.desfazer-texto').textContent(), /Novela Sinfonia .* foi entregue/);
-  // desfazer a entrega: o card volta para a entrada da praça (#362: em 2º), sem desmarcar nada
+  // desfazer a entrega: o card volta para a entrada da praça (#362: em 2º), e as artes riscadas pelo arrasto voltam a
+  // pendentes
   await caixinha.getByRole('button', { name: 'Desfazer' }).click();
   await coluna(p, 'G5', 'entrada').locator('.prod-card', { hasText: 'Novela Sinfonia' }).waitFor();
   await calmo(p);
-  assert.deepEqual(semAsLeituras(chamadasAoTrello.splice(0)), [`PUT /cards/${card(4)} ?idList=entradaG5&pos=6144`]);
+  assert.deepEqual(semAsLeituras(chamadasAoTrello.splice(0)).sort(), [`PUT /cards/${card(4)} ?idList=entradaG5&pos=6144`, `PUT /cards/${card(4)}/checkItem/item2 ?state=incomplete`, `PUT /cards/${card(4)}/checkItem/item3 ?state=incomplete`].sort());
 
   // o Trello recusa o desfazer: o card volta para onde a mudança o deixou, e a tela diz o motivo
   const jogo = () => cardDe(p, 'Jogo Final');
@@ -273,7 +263,7 @@ async function arrastarEDesfazer(navegador, url, chamadasAoTrello, trelloFalso) 
   assert.match(await recusa.textContent(), /Não desfez Jogo Final.*Trello recusou/s);
   await calmo(p);
   assert.deepEqual(await claquetes(p, 'G5', 'produzindo'), [`Jogo Final ${dm(0)}`]);
-  assert.equal(await designersDe(jogo()), 'Dora Lima, Lia Moraes');
+  assert.equal(await designersDe(jogo()), 'Lia Moraes, Dora Lima');
   await recusa.locator('button').click();
   chamadasAoTrello.splice(0);
 
@@ -297,121 +287,88 @@ async function arrastarEDesfazer(navegador, url, chamadasAoTrello, trelloFalso) 
   assert.deepEqual(aoTrello, [], 'nenhum pedido ao Trello pelo navegador');
   assert.deepEqual(erros, []);
   await ctx.close();
-  console.log('ok: arrastar: pegar e entregar da Entrada (sem aviso, #382), só as colunas do bloco; desfazer na hora (também depois de recarregar), e a recusa do Trello desfeita na tela');
+  console.log('ok: arrastar: pegar e entregar da Entrada (sem aviso, #382; as artes riscadas, #520), só na praça do card; desfazer na hora (também depois de recarregar), e a recusa do Trello desfeita na tela');
 
-  // no celular, o card não se arrasta: os botões, e a caixinha de desfazer com 44px
+  // no celular, a caixinha de desfazer com 44px (#520: o card muda pelo "+" ou segurando o dedo, que o e2e do quadro
+  // confere; aqui, o "+" pega a Novela)
   const cel = await abrir(navegador, url, { ...devices['iPhone 13'], colorScheme: 'dark' });
   await cel.p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
-  assert.deepEqual(await cel.p.locator('.prod-card').evaluateAll((cs) => cs.filter((c) => c.draggable).length), 0, 'no celular, nenhum card se arrasta');
-  await cardDe(cel.p, 'Jogo Final').locator('.prod-mudar.voltar').tap();
-  await coluna(cel.p, 'G5', 'entrada').locator('.prod-card', { hasText: 'Jogo Final' }).waitFor();
+  await cardDe(cel.p, 'Novela Sinfonia').locator('.prod-pegar').tap();
+  await coluna(cel.p, 'G5', 'produzindo').locator('.prod-card', { hasText: 'Novela Sinfonia' }).waitFor();
   const caixa = cel.p.locator('.desfazer');
   await caixa.waitFor();
-  assert.match(await caixa.textContent(), /Jogo Final .* voltou para a Entrada/);
+  assert.match(await caixa.textContent(), /Produzindo Novela Sinfonia/);
   await quieta(cel.p);
   const alturas = await caixa.locator('button').evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().height));
   assert.ok(alturas.length === 2 && alturas.every((h) => h >= DEDO), `no celular, os botões da caixinha têm 44px (${alturas})`);
   await semRolagemDeLado(cel.p, 'celular com a caixinha de desfazer');
   await capturar(cel.p, '12-producoes-celular-desfazer');
   await caixa.getByRole('button', { name: 'Desfazer' }).tap();
-  await coluna(cel.p, 'G5', 'produzindo').locator('.prod-card', { hasText: 'Jogo Final' }).waitFor();
+  await coluna(cel.p, 'G5', 'entrada').locator('.prod-card', { hasText: 'Novela Sinfonia' }).waitFor();
   await calmo(cel.p);
-  assert.deepEqual(chamadasAoTrello.splice(0), [`DELETE /cards/${card(5)}/idMembers/membroLia`, `POST /cards/${card(5)}/idMembers ?value=membroLia`]);
+  assert.deepEqual(chamadasAoTrello.splice(0), [`POST /cards/${card(4)}/idMembers ?value=membroLia`, `DELETE /cards/${card(4)}/idMembers/membroLia`]);
   assert.deepEqual(cel.erros, []);
   await cel.ctx.close();
-  console.log('ok: celular: sem arrastar, a mudança pelos botões e a caixinha de desfazer com 44px');
+  console.log('ok: celular: a mudança pelo "+" e a caixinha de desfazer com 44px');
 }
 
-async function recolherEAbrir(navegador, url, chamadasAoTrello, db) {
+async function recolherEAbrir(navegador, url, chamadasAoTrello) {
   const { ctx, p, erros, aoTrello } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 }, colorScheme: 'light' });
   await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
-  // #419: os Filmes e os VTs abrem com as praças; aqui a pessoa já os recolheu (a pilha e o "abre com o que cabe" são
-  // os deste cenário)
-  assert.equal(await p.evaluate(async () => (await fetch('/api/eu/preferencias', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ 'producoes.recolhidos': ['FILMES', 'VTS'] }) })).status), 200);
-  await p.reload();
-  await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
   chamadasAoTrello.splice(0);
-  // #284: o RJ e o IN, sem Produção, ficam na pilha; a 1600 px cabem duas abertas (os Filmes por último)
-  assert.deepEqual(await recolhidos(p), ['RJ', 'IN'], 'sem escolha, as que cabem abertas');
+  // #520 (no lugar da pilha das praças recolhidas, #284): um clique no nome recolhe os cards da coluna, com a contagem à
+  // vista, e outro mostra de novo; a Entregue começa recolhida
+  const entradaG5 = coluna(p, 'G5', 'entrada');
   const g5 = await contas(p, 'G5');
-  // (o recolher guarda os recolhidos e a ordem, cada um no seu pedido)
-  const guardou = () => p.waitForRequest((r) => new URL(r.url()).pathname === '/api/eu/preferencias' && r.method() === 'PUT' && /producoes\.recolhidos/.test(r.postData() ?? ''));
-
-  // recolher o G5: vai para a pilha, com a sigla e as contagens; o SP fica com a largura
-  let gravou = guardou();
-  await p.getByRole('button', { name: 'Recolher o bloco G5' }).click();
-  assert.deepEqual(JSON.parse((await gravou).postData()), { 'producoes.recolhidos': ['G5', 'FILMES', 'VTS', 'RJ', 'IN'] });
-  assert.deepEqual(await recolhidos(p), ['G5', 'RJ', 'IN']);
-  assert.deepEqual(await contasRecolhido(p, 'G5'), g5, 'o recolhido mostra a contagem de cada coluna');
-  assert.deepEqual(await contasRecolhido(p, 'RJ'), [0, 0, 0]);
-  assert.equal((await p.locator('.prod-bloco[data-praca="G5"] .prod-sigla').textContent()).trim(), 'G5');
-  assert.equal(await p.locator('.prod-bloco[data-praca="G5"] .prod-card').count(), 0, 'o recolhido não mostra os cards');
-  await quieta(p);
-  const m = await medidasDosBlocos(p);
-  const naPilha = await p.locator('.prod-pilha > .prod-bloco').evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().width));
-  assert.ok(naPilha.every((w) => w < 100), `o recolhido é uma coluna estreita (${naPilha}px)`);
-  assert.ok(m.rolaDeLado <= 1, `com a pilha, os blocos cabem sem rolar para o lado (${m.rolaDeLado}px)`);
-  // #454: a praça tem a largura das suas colunas e não estica; a sobra fica à direita
-  assert.ok(m.blocos.at(-1).right <= m.area.right + 1 && m.blocos.at(-1).width > 300, `o aberto fica com a largura das colunas, sem esticar (${m.blocos.at(-1).width}px)`);
+  assert.equal(await coluna(p, 'G5', 'entregue').getAttribute('data-recolhida'), 'true', 'a Entregue começa recolhida');
+  assert.equal(await entradaG5.getAttribute('data-recolhida'), null);
+  await entradaG5.locator('.quadro-coluna-nome').click();
+  await assentou(p);
+  assert.equal(await entradaG5.getAttribute('data-recolhida'), 'true', 'o clique no nome recolhe a coluna');
+  assert.equal(await entradaG5.locator('.quadro-coluna-nome').getAttribute('aria-expanded'), 'false');
+  await cardDe(p, 'Novela Sinfonia').waitFor({ state: 'hidden' }); // recolhida, sem os cards à vista
+  assert.deepEqual(await contas(p, 'G5'), g5, 'a recolhida continua com a contagem');
   await capturar(p, '13-producoes-recolhidos');
-
-  // recarregada (#210): a tela abre com o que cabe, e a 1600 px cabem duas; o SP (o não recolhido) vem primeiro e o G5,
-  // recolhido, abre porque há lugar (o servidor guardou: o recolher diz quem fica de fora quando falta lugar)
+  await entradaG5.locator('.quadro-coluna-nome').click();
+  await assentou(p);
+  assert.equal(await entradaG5.getAttribute('data-recolhida'), null, 'outro clique mostra de novo');
+  assert.ok(await cardDe(p, 'Novela Sinfonia').isVisible());
+  // #520 (a lista de revisões): com o card arrastado por cima, a coluna recolhida abre
+  const entregueG5 = coluna(p, 'G5', 'entregue');
+  const novela = cardDe(p, 'Novela Sinfonia');
+  const pega = await novela.locator('.prod-claquete').boundingBox();
+  await novela.locator('.prod-claquete').hover();
+  await p.mouse.down();
+  await p.mouse.move(pega.x + pega.width / 2 + 12, pega.y + pega.height / 2 + 4, { steps: 2 });
+  const alvo = await entregueG5.locator('.quadro-coluna-topo').boundingBox();
+  await p.mouse.move(alvo.x + alvo.width / 2, alvo.y + alvo.height / 2, { steps: 8 });
+  await p.waitForFunction(() => !document.querySelector('.quadro-coluna[data-alvo="trello:G5/entregue"]').hasAttribute('data-recolhida'));
+  // de volta ao lugar de onde saiu, solto: nada muda
+  await p.mouse.move(pega.x + pega.width / 2, pega.y + pega.height / 2, { steps: 8 });
+  await p.mouse.up();
+  await assentou(p);
+  assert.equal(await novela.getAttribute('data-etapa'), 'entrada', 'solto no lugar, o card fica na Entrada');
+  assert.deepEqual(chamadasAoTrello, [], 'recolher e abrir não vão ao Trello');
+  // não fica guardado: recarregada, cada coluna como começa
   await p.reload();
-  await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
-  assert.deepEqual(await recolhidos(p), ['RJ', 'IN'], 'depois de recarregar, abre com o que cabe');
-  assert.deepEqual(await p.locator('.prod-blocos > .prod-bloco').evaluateAll((bs) => bs.map((b) => b.dataset.praca)), ['SP', 'G5'], 'na ordem guardada');
-  // a outra pessoa vê as de sempre
-  const outra = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 } }, '#/designer/producoes', { email: RUI });
-  await outra.p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
-  assert.deepEqual(await recolhidos(outra.p), ['RJ', 'IN'], 'a outra pessoa vê as de sempre');
-  await outra.ctx.close();
-  // no celular (outro aparelho), o recolhido é uma linha só, com a sigla e as contagens, na pilha em cima
+  await p.locator('.quadro-conjunto[data-conjunto="trello:G5"]').waitFor();
+  await assentou(p);
+  assert.equal(await coluna(p, 'G5', 'entregue').getAttribute('data-recolhida'), 'true', 'recarregada, a Entregue recolhida de novo');
+  // no celular, o nome da coluna no tamanho do dedo
   const cel = await abrir(navegador, url, { ...devices['iPhone 13'], colorScheme: 'dark' });
-  await cel.p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
-  assert.deepEqual(await recolhidos(cel.p), ['RJ', 'IN'], 'no celular, as com Produção abertas');
-  const linha = await cel.p.locator('.prod-bloco[data-praca="IN"]').evaluate((b) => b.getBoundingClientRect().height);
-  assert.ok(linha < 80, `no celular, o recolhido é uma linha (${linha}px)`);
+  await cel.p.locator('.quadro-coluna').first().waitFor();
   await quieta(cel.p);
-  const toque = await cel.p.locator('.prod-bloco[data-praca="IN"] .prod-mostrar').evaluate((b) => b.getBoundingClientRect().height);
-  assert.ok(toque >= DEDO, `no celular, o botão de mostrar tem 44px (${toque})`);
-  await semRolagemDeLado(cel.p, 'celular com os recolhidos');
+  const toque = await cel.p.locator('.quadro-coluna-nome').evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().height));
+  assert.ok(toque.every((h) => h >= DEDO), `no celular, o nome da coluna tem 44px (${toque})`);
+  await coluna(cel.p, 'G5', 'entregue').locator('.quadro-coluna-nome').tap();
+  await cel.p.waitForFunction(() => !document.querySelector('.quadro-coluna[data-alvo="trello:G5/entregue"]').hasAttribute('data-recolhida'));
+  await semRolagemDeLado(cel.p, 'celular com a coluna aberta');
   await capturar(cel.p, '14-producoes-celular-recolhidos');
   assert.deepEqual(cel.erros, []);
   await cel.ctx.close();
-
-  // #159, no máximo 3 abertas; #412: no computador, sem o limite: com o RJ com uma Produção (fictícia), abrir a quarta
-  // não fecha nenhuma, e ela desliza para o lugar
-  const agoraIso = new Date().toISOString();
-  db.prepare('INSERT OR REPLACE INTO producoes (id, claquete, praca, etapa, designers, artes, entrada_em, criada_em, atualizada_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run('f284-rj', `RIO Manhã ${dm(3)}`, 'RJ', 'entrada', '[]', '["HOJE"]', ha(1), agoraIso, agoraIso);
-  try {
-    await p.reload();
-    await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
-    await quieta(p);
-    await abrirAsPracas(p, ['FILMES']);
-    await quieta(p);
-    assert.deepEqual(await p.locator('.prod-blocos > .prod-bloco').evaluateAll((bs) => bs.map((b) => b.dataset.praca)), ['FILMES', 'SP', 'G5'], 'a que abriu vem primeiro');
-    gravou = guardou();
-    await gravarMovimento(p);
-    await p.locator('.prod-bloco[data-praca="RJ"]').click();
-    const pedido = JSON.parse((await gravou).postData())['producoes.recolhidos'];
-    assert.ok(!pedido.includes('SP') && !pedido.includes('RJ'), `guardou só a IN recolhida (${pedido}; ${await recolhidos(p)})`);
-    await quieta(p);
-    assert.deepEqual(await recolhidos(p), ['IN'], '#412: abrir a quarta não fecha nenhuma');
-    const abrindo = await movimento(p);
-    assert.ok(abrindo.includes('deslize bloco RJ'), `a que abre desliza para o lugar (${abrindo})`);
-    assert.equal(await p.locator('.prod-blocos > .prod-bloco').count(), 4, '#412: as quatro abertas, lado a lado');
-    await capturar(p, '13b-producoes-quatro-abertas');
-  } finally {
-    db.prepare("DELETE FROM producoes WHERE id = 'f284-rj'").run();
-  }
-  await p.reload();
-  await p.locator('.prod-bloco[data-praca="G5"]:not(.recolhido)').waitFor();
-  await assentou(p);
-  console.log('ok: recolher: a pilha com a sigla e as contagens, guardada por pessoa (recarregar, outro aparelho); #412: abrir a quarta não fecha nenhuma');
+  console.log('ok: recolher a coluna (#520): o clique no nome recolhe e mostra, a contagem fica, o card arrastado por cima abre, recarregada volta como começa; no celular, o toque');
 
   // abrir a Produção (#160: o card aberto no centro): a linha do tempo (fechada, num link), as artes e o link do card
-  const novela = cardDe(p, 'Novela Sinfonia');
   await novela.locator('.prod-atracao, .prod-leve-atracao').first().click();
   const painel = p.getByRole('dialog');
   await painel.locator('.pa-arte').first().waitFor();
@@ -443,9 +400,8 @@ async function recolherEAbrir(navegador, url, chamadasAoTrello, db) {
   await painel.locator('.pa-arte').first().waitFor();
   await p.mouse.click(40, 500);
   await painel.waitFor({ state: 'detached' });
-  // a sem card: sem o link (#284: o SP, que a quarta fechou, abre de novo)
-  await abrirAsPracas(p, ['SP']);
-  await quieta(p);
+  // a sem card: sem o link (#520: ela está na Entregue, recolhida: abre a coluna)
+  await aVista(p, cardDe(p, 'Cozinha de Vó'));
   await cardDe(p, 'Cozinha de Vó').locator('.prod-claquete').click();
   await painel.locator(':is(.cu-colunas, .cu-corpo-do-card)').waitFor();
   assert.ok(!(await itensDoMenuDoCard(painel)).some((i) => /Trello/.test(i.nome)), 'a sem card: sem o Trello no menu');
@@ -508,7 +464,7 @@ async function artesFeitas(navegador, url, db) {
 const passos = [
   ['osBotoes', (c) => osBotoes(c.navegador, c.url, c.chamadasAoTrello)],
   ['arrastarEDesfazer', (c) => arrastarEDesfazer(c.navegador, c.url, c.chamadasAoTrello, c.trelloFalso)],
-  ['recolherEAbrir', (c) => recolherEAbrir(c.navegador, c.url, c.chamadasAoTrello, c.db)],
+  ['recolherEAbrir', (c) => recolherEAbrir(c.navegador, c.url, c.chamadasAoTrello)],
   ['artesFeitas', (c) => artesFeitas(c.navegador, c.url, c.db)],
 ];
 

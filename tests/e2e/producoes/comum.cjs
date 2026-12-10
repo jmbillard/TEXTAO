@@ -106,9 +106,19 @@ const ARTE = [
   linha('recProdE2e7', { card_ID: card(7), claquete: `RIO Show ${dm(2)}`, status: '["PRODUZINDO"]', designers: '["Dora Lima"]', arquivado: true, data_entrada: ha(2) }),
 ];
 
-async function abrir(navegador, url, opcoes, hash = '#/designer/producoes', { relogio = false, email = LIA, vocab = VOCAB } = {}) {
+/* #520: a bateria olha o quadro na opção Trello (uma praça por conjunto, nas três etapas), a mais perto dos blocos de
+   antes; o subgrupo do dia, o de fábrica. `colunas: null` deixa a escolha da pessoa (a de fábrica é a PROMeiro). */
+const QUADRO_DO_TRELLO = { colunas: 'trello', subgrupo: 'dia', ordem: {}, semSeparar: [] };
+/** O endereço da API do servidor montado (o `montar` deste processo). */
+let apiMontada = '';
+
+async function abrir(navegador, url, opcoes, hash = '#/designer/producoes', { relogio = false, email = LIA, vocab = VOCAB, colunas = 'trello' } = {}) {
   const ctx = await navegador.newContext({ extraHTTPHeaders: { 'cf-access-authenticated-user-email': email }, ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}), ...opcoes });
   await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(email), url }]);
+  if (colunas === 'trello' && apiMontada) {
+    const r = await fetch(`${apiMontada}/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': email, 'content-type': 'application/json' }, body: JSON.stringify({ 'producoes.quadro': QUADRO_DO_TRELLO }) });
+    assert.equal(r.status, 200, 'o quadro na opção Trello');
+  }
   // vocab null: o vocabulário de verdade do servidor (#281: a atração cadastrada entra nele)
   if (vocab) await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: vocab }));
   await ctx.route((u) => u.pathname === '/api/eu/tour', (r) => r.fulfill({ json: { ok: true } }));
@@ -148,7 +158,8 @@ const textos = async (l) => (await l.allTextContents()).map((t) => t.replace(/\s
 
 const hash = (p) => new URL(p.url()).hash;
 
-const coluna = (p, praca, k) => p.locator(`.prod-bloco[data-praca="${praca}"] .prod-coluna[data-coluna="${k}"]`);
+/** A coluna da etapa `k` da praça no quadro (a opção Trello: o conjunto `trello:<praça>`). */
+const coluna = (p, praca, k) => p.locator(`.quadro-coluna[data-alvo="trello:${praca}/${k}"]`);
 
 /** As claquetes da coluna, só o nome (sem o sufixo das versões, #152, que versoesNosCards confere). */
 const claquetes = (p, praca, k) =>
@@ -156,7 +167,7 @@ const claquetes = (p, praca, k) =>
     .locator('.prod-claquete')
     .evaluateAll((es) => es.map((e) => [...e.querySelectorAll('.prod-claquete-texto')].map((t) => [...t.childNodes].filter((n) => !n.classList?.contains('sufixo-versoes')).map((n) => n.textContent).join('')).join('').replace(/\s+/g, ' ').trim()));
 
-const contas = async (p, praca) => Promise.all(['entrada', 'produzindo', 'entregue'].map(async (k) => Number(await coluna(p, praca, k).locator('h3 .prod-conta').textContent())));
+const contas = async (p, praca) => Promise.all(['entrada', 'produzindo', 'entregue'].map(async (k) => Number(await coluna(p, praca, k).locator('.quadro-coluna-n').textContent())));
 
 /** Abre a linha do tempo do card aberto (#349: ela vem sempre recolhida), e espera os itens. */
 async function abrirOTempo(painel, tocar = false) {
@@ -169,7 +180,8 @@ async function abrirOTempo(painel, tocar = false) {
     "quando|frase"; na tela, o nome e a ação ficam em colunas), também as dos grupos recolhidos. */
 const frasesDoTempo = (painel) => painel.locator('.cu-tempo-caixa .lt-lista .lt-item').evaluateAll((is) => is.filter((i) => !i.closest('.saindo')).map((i) => i.dataset.card.split('|').slice(1).join('|')));
 
-const cardDe = (p, claquete) => p.locator('.prod-card', { has: p.locator('.prod-claquete', { hasText: claquete }) });
+// (#520: sem o que está saindo, a cópia que fecha a vaga de onde o card saiu)
+const cardDe = (p, claquete) => p.locator('.prod-card:not(.saindo .prod-card)', { has: p.locator('.prod-claquete', { hasText: claquete }) });
 
 /** Onde estão os blocos e a área deles (em px da janela), e quanto a área rola. */
 const medidasDosBlocos = (p) =>
@@ -235,7 +247,12 @@ const gravarMovimento = (p) =>
     window.__movimento = [];
     if (window.__gravando) return;
     window.__gravando = true;
-    const nome = (e) => (e.dataset?.producao ? `card ${e.querySelector('.prod-claquete-texto')?.textContent.trim()}` : e.dataset?.praca !== undefined && e.classList.contains('prod-bloco') ? `bloco ${e.dataset.praca}` : e.className);
+    // (#520: no quadro, quem desliza é o lugar do card, o `.quadro-lugar` em volta dele)
+    const doCard = (e) => (e.classList?.contains('quadro-lugar') ? (e.querySelector('.prod-card') ?? e) : e);
+    const nome = (x) => {
+      const e = doCard(x);
+      return e.dataset?.producao ? `card ${e.querySelector('.prod-claquete-texto')?.textContent.trim()}` : e.dataset?.praca !== undefined && e.classList.contains('prod-bloco') ? `bloco ${e.dataset.praca}` : e.className;
+    };
     document.addEventListener('transitionrun', (ev) => window.__movimento.push(`transição ${ev.propertyName} ${nome(ev.target)}`), true);
     const animar = Element.prototype.animate;
     Element.prototype.animate = function (...args) {
@@ -273,20 +290,37 @@ const escrito = (u, metodo) => {
   return `${metodo} ${url.pathname.replace(/^\/1/, '')}${consulta ? ` ?${consulta}` : ''}`;
 };
 
-/** Os designers do card: na linha, os nomes; no card da C3 (#402), as bolinhas (o nome de cada uma). */
+/** Os designers do card: na linha, os nomes; no card da C3 (#402), as bolinhas (o nome de cada uma; a sua, #520, no
+    botão de sair). */
 const designersDe = async (c) => {
   if (await c.locator('.prod-designers').count()) return (await c.locator('.prod-designers').textContent()).trim();
-  return (await c.locator('.prod-bolinhas .cu-bolinha').evaluateAll((bs) => bs.flatMap((b) => (b.classList.contains('prod-bolinha-resto') ? b.dataset.dica.split(', ') : [b.getAttribute('aria-label').replace(/ \(você\)$/, '')])))).join(', ');
+  return (await c.locator('.prod-bolinhas .cu-bolinha').evaluateAll((bs) => bs.flatMap((b) => (b.classList.contains('prod-bolinha-resto') ? b.dataset.dica.split(', ') : [(b.getAttribute('aria-label') ?? b.closest('.prod-sair')?.dataset.dica ?? '').replace(/ \(você\).*$/, '')])))).join(', ');
 };
 
 /** A contagem das artes do card: a linha ("3 artes") ou, em Produzindo (#402), o rótulo da lista das artes. */
-const artesDoCard = async (c) => ((await c.locator('.prod-lista-artes ul').count()) ? c.locator('.prod-lista-artes ul').getAttribute('aria-label') : (await c.locator('.prod-artes').textContent()).trim());
+/** A contagem das artes do card: no card leve (#520), a conta da barra ("1/2") como "1/2 artes". */
+const artesDoCard = async (c) => {
+  if (await c.locator('.barra-das-artes-conta').count()) return `${(await c.locator('.barra-das-artes-conta').first().textContent()).trim()} artes`;
+  return (await c.locator('.prod-lista-artes ul').count()) ? c.locator('.prod-lista-artes ul').getAttribute('aria-label') : (await c.locator('.prod-artes').textContent()).trim();
+};
 
 const INDO = '.prod-mudar:disabled, .prod-pegar:disabled, .prod-card[aria-busy="true"]';
+
+/** #520: o card na coluna recolhida (a Entregue começa assim) fica à vista: abre a coluna (`tocar`: com o dedo). */
+async function aVista(p, c, tocar = false) {
+  if (await c.isVisible()) return;
+  const recolhida = p.locator('.quadro-coluna[data-recolhida]', { has: c });
+  if (!(await recolhida.count())) return;
+  const nome = recolhida.locator('.quadro-coluna-nome');
+  await (tocar ? nome.tap() : nome.click());
+  await c.waitFor();
+  await assentou(p);
+}
 
 /** #402: mudar a etapa do card como a tela deixa: com as setas (o celular, a Lista), o botão; sem elas (o computador), o
     "+" pega da Entrada para Produzindo, e as outras vão com ← e → no card em foco. */
 async function mudarNoCard(p, c, para) {
+  await aVista(p, c);
   // sem o destino, o do botão único: da Entrada, Produzindo; do Entregue, a volta para a Entrada
   para ??= { entrada: 'produzindo', entregue: 'entrada' }[await c.getAttribute('data-etapa')];
   if (await c.locator('.prod-mudar').count()) return c.locator(`.prod-mudar.${{ produzindo: 'produzir', entregue: 'entregar', entrada: 'voltar' }[para]}`).click();
@@ -316,8 +350,13 @@ async function arrastar(p, cardLoc, destino, antes = async () => {}) {
   // o card sai do lugar e a Produzindo vazia se abre (#159): o destino é medido depois que ela se abriu
   await p.mouse.move(pega.x + pega.width / 2 + 12, pega.y + pega.height / 2 + 4, { steps: 2 });
   await assentou(p);
+  // #520: o destino fora da vista (o quadro rola de lado) vem para a vista, com o card no ar
+  await destino.evaluate((e) => e.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
+  await assentou(p);
   const caixa = await destino.boundingBox();
   await p.mouse.move(caixa.x + caixa.width / 2, caixa.y + Math.min(caixa.height / 2, 60), { steps: 8 });
+  // #520: o quadro marca a coluna sob o ponteiro (aceita ou recusa); soltar antes disso soltava no lugar de antes
+  await destino.and(p.locator('[data-sobre]')).waitFor({ timeout: 3000 }).catch(() => {});
   await antes();
   await p.mouse.up();
 }
@@ -528,6 +567,7 @@ async function montar({ args = [], env: envAMais = {}, n8n } = {}) {
   await fetch(`${s.api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': LIA } });
   await fetch(`${s.api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': CHEFE } });
   const navegador = await chromium.launch({ args });
+  apiMontada = s.api;
   return {
     navegador,
     url: s.url,
@@ -578,4 +618,4 @@ async function capturarOCardEm(p, caminho) {
   await p.setViewportSize({ width, height: antes });
 }
 
-module.exports = { montar, DEDO, RAIZ, chromium, devices, LIA, COMPUTADOR, RUI, CHEFE, EDU, CAPTURAS, VIDEO, GRAVACOES, VOCAB, DIA, agora, dm, ha, SEMANA, prazo, card, ANEXOS_NO_TRELLO, SHORT_LINKS, linha, PROJETOS, ARTE, abrir, nomeDoDia, semRolagemDeLado, capturar, textos, hash, coluna, claquetes, contas, abrirOTempo, frasesDoTempo, cardDe, medidasDosBlocos, passamDaBorda, versoesNosCards, gravarMovimento, movimento, quieta, assentou, escrito, designersDe, artesDoCard, INDO, mudarNoCard, ehLeituraDoChecklist, ehLeituraDaLista, leiturasDaLista, semAsLeituras, arrastar, calmo, recolhidos, contasRecolhido, ordemNaTela, PDF_DE_MENTIRA, PARAGRAFO, DOC_DA_FESTA, capturarOCard, abrirAsPracas, segurar, ladoALado, capturarOCardEm, chromium, devices };
+module.exports = { aVista, montar, DEDO, RAIZ, chromium, devices, LIA, COMPUTADOR, RUI, CHEFE, EDU, CAPTURAS, VIDEO, GRAVACOES, VOCAB, DIA, agora, dm, ha, SEMANA, prazo, card, ANEXOS_NO_TRELLO, SHORT_LINKS, linha, PROJETOS, ARTE, abrir, nomeDoDia, semRolagemDeLado, capturar, textos, hash, coluna, claquetes, contas, abrirOTempo, frasesDoTempo, cardDe, medidasDosBlocos, passamDaBorda, versoesNosCards, gravarMovimento, movimento, quieta, assentou, escrito, designersDe, artesDoCard, INDO, mudarNoCard, ehLeituraDoChecklist, ehLeituraDaLista, leiturasDaLista, semAsLeituras, arrastar, calmo, recolhidos, contasRecolhido, ordemNaTela, PDF_DE_MENTIRA, PARAGRAFO, DOC_DA_FESTA, capturarOCard, abrirAsPracas, segurar, ladoALado, capturarOCardEm, chromium, devices };

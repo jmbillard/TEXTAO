@@ -19,7 +19,7 @@ module.exports = {
   recolher: async (c, F) => {
     await F.osBotoes(c.navegador, c.url, c.chamadasAoTrello);
     await F.arrastarEDesfazer(c.navegador, c.url, c.chamadasAoTrello, c.trelloFalso);
-    await F.recolherEAbrir(c.navegador, c.url, c.chamadasAoTrello, c.db);
+    await F.recolherEAbrir(c.navegador, c.url, c.chamadasAoTrello);
   },
   // os botões da etapa e o arrastar (o Entregar e o card em 2º na saída do Trello, #348)
   botoes: async (c, F) => {
@@ -57,17 +57,15 @@ module.exports = {
   prioridades: (c, F) => F.oFiltroDasPrioridades(c.navegador, c.url, c.db, c.api),
   // o aviso dos filtros que escondem tudo (#317), com as capturas em CAPTURAS_317
   aviso: (c, F) => F.oAvisoDosFiltros(c.navegador, c.url, c.db, c.api),
-  // a pilha das recolhidas e as divisórias recolhíveis (#284), com as capturas em CAPTURAS_284
-  pilha: (c, F) => F.aPilhaEAsDivisorias(c.navegador, c.url, c.db, c.api),
   // o arrumar as praças (#159)
   arrumar: (c, F) => F.arrumarAsPracas(c.navegador, c.url),
-  // as visões por designer e por atração (#223)
+  // a visualização do quadro, Lista ou Kanban (#223, #520)
   visoes: (c, F) => F.asVisoes(c.navegador, c.url, c.db, c.api),
   // o cadastrar no ligar da claquete (#281)
   claquete: (c, F) => F.oCadastrarNaClaquete(c.navegador, c.url, c.db, c.api),
   // a lista de atrações por cima e o cadastrar do card (#281)
   atracao: (c, F) => F.aAtracaoPorCima(c.navegador, c.url, c.db, c.api),
-  // a cabeça do Kanban, a Lista, o nome longo e os Filmes e os VTs por designer (#350)
+  // o designer de nome longo no quadro (#350)
   producoes350: (c, F) => F.asProducoesDo350(c.navegador, c.url, c.db, c.api),
   // o espaço e a busca (#161; #350: na visualização escolhida)
   busca: (c, F) => F.espacoEBusca(c.navegador, c.url, c.db, c.api, c.chamadasAoTrello),
@@ -84,16 +82,6 @@ module.exports = {
   pedido: (c, F) => F.oPedidoAvulso(c.navegador, c.url, c.db, c.chamadasAoTrello, c.cardsCriados, c.itensDe),
   // o jogo único das capturas do card aberto (#260), nas pastas de FOTOS (ou de CAPTURAS)
   fotos: (c, F) => F.oJogoDeFotos(c.navegador, c.url, c.db, c.api, c.itensDe),
-  // as praças todas abertas e as colunas grandes e compactas (#412), com as capturas em CAPTURAS_412
-  colunas412: (c, F) => F.asColunasDo412(c.navegador, c.url, c.db, c.api),
-  // os três tamanhos de card e o título curto numa linha (#440), com as capturas em CAPTURAS_440
-  tamanhos440: (c, F) => F.osTamanhosDo440(c.navegador, c.url, c.db, c.api),
-  // a troca de tamanho das colunas quadro a quadro (#452), com as capturas em CAPTURAS_452
-  troca452: (c, F) => F.aTrocaDeTamanhoDo452(c.navegador, c.url, c.db, c.api),
-  // as larguras das colunas e das praças (#454), com as capturas em CAPTURAS_454
-  largura454: (c, F) => F.aLarguraFixaDoTamanhoDo454(c.navegador, c.url, c.db, c.api),
-  // o tamanho dos cards por praça (#457), com as capturas em CAPTURAS_457
-  praca457: (c, F) => F.osTamanhosPorPracaDo457(c.navegador, c.url, c.db, c.api),
   // as Produções na C3 (#402), com as capturas em CAPTURAS_402
   c3: (c, F) => F.aC3(c.navegador, c.url, c.db, c.api, c.chamadasAoTrello),
   // o card aberto (#160) e o vídeo dele

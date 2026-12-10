@@ -57,11 +57,21 @@ async function aPrioridadeAMao(navegador, url, db, naPrioridade) {
     const caminhoDoIcone = await menu.getByRole('menuitemradio', { name: 'Com prioridade' }).locator('svg path').getAttribute('d');
     assert.match(caminhoDoIcone ?? '', /^M7 18v-5a5 5 0 0 1 10 0v5/, 'menu: a sirene no "Com prioridade"');
     await capturarAJanela(p, 'prioridade-producoes-menu');
+    // a largura do grifo lida na hora em que ele entra (com a máquina carregada, a leitura depois do waitFor chegava com a
+    // passada já no fim)
+    await titulo.evaluate((t) => {
+      new MutationObserver((_, o) => {
+        const g = t.querySelector('.marca-texto.passando');
+        if (!g) return;
+        window.__comecoDoGrifo = parseFloat(getComputedStyle(g).backgroundSize);
+        o.disconnect();
+      }).observe(t, { subtree: true, childList: true, attributes: true });
+    });
     await menu.getByRole('menuitemradio', { name: 'Com prioridade' }).click();
     // a passada: o marca-texto aparece estreito e se desenha da esquerda para a direita até a largura toda
     const grifo = titulo.locator('.marca-texto.passando');
     await grifo.waitFor();
-    const comeco = await larguraDoGrifo(grifo);
+    const comeco = await p.evaluate(() => window.__comecoDoGrifo);
     assert.ok(comeco < 60, `ligar: a passada começa estreita (${comeco}%)`);
     await p.waitForFunction((e) => parseFloat(getComputedStyle(e).backgroundSize) >= 99.9, await grifo.elementHandle(), { timeout: 3000 });
     await p.locator('.desfazer', { hasText: 'Com prioridade' }).waitFor();

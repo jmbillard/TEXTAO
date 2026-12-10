@@ -12,7 +12,11 @@
 // - a troca recusada: o filme largado na Praças volta, com o aviso;
 // - a opção Trello: uma coluna por praça, sem a etiqueta da praça no card;
 // - a Lista: as colunas uma embaixo da outra;
-// - o celular em pé: as colunas empilhadas, sem rolar para o lado; na Lista, a linha compacta do card.
+// - o celular em pé: as colunas empilhadas, sem rolar para o lado; na Lista, a linha compacta do card;
+// - no dedo: o toque rápido abre o card, o dedo que desliza rola a página sem levantar o card, e segurar 400 ms levanta o
+//   card, que muda de coluna;
+// - na Lista, arrastar de um grupo para outro muda a etapa;
+// - no teclado, ← e → no card mudam a etapa e o foco fica no card; um clique na divisória do dia recolhe o subgrupo.
 // Com CAPTURAS=pasta, as capturas (claro e escuro, computador e celular em pé). Nenhum pedido ao Trello de verdade.
 const assert = require('node:assert/strict');
 const { join } = require('node:path');
@@ -38,7 +42,7 @@ const alvos = (p) => p.locator('.quadro-coluna').evaluateAll((cs) => cs.filter((
 /** Espera as colunas à vista ficarem `n` no conjunto (a troca anima). */
 const colunasNoConjunto = (p, conjunto, n) => p.waitForFunction(([j, n]) => [...document.querySelectorAll('.quadro-coluna')].filter((c) => !c.closest('.saindo') && c.dataset.alvo.startsWith(`${j}/`)).length === n, [conjunto, n]);
 const pronto = async (p) => {
-  await p.locator('.quadro .quadro-coluna').first().waitFor({ timeout: 20000 });
+  await p.locator('.quadro-grade .quadro-coluna').first().waitFor({ timeout: 20000 });
   await assentou(p);
 };
 
@@ -70,7 +74,7 @@ const acimaDe = (l) => async () => {
 
 async function noComputador(m) {
   for (const tema of ['light', 'dark']) {
-    const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...COMPUTADOR, colorScheme: tema });
+    const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...COMPUTADOR, colorScheme: tema }, undefined, { colunas: null });
     await pronto(p);
     if (tema === 'dark') {
       await capturar(p, `computador-${tema}`);
@@ -119,7 +123,7 @@ async function noComputador(m) {
     await p.keyboard.press('Escape');
     await assentou(p);
     assert.equal(await coluna(p, 'promeiro:pracas/entrada').locator('.quadro-coluna-asterisco').count(), 1, 'o asterisco');
-    await p.waitForFunction(() => !document.querySelector('.quadro .saindo'));
+    await p.waitForFunction(() => !document.querySelector('.quadro-grade .saindo'));
     assert.deepEqual((await titulos(coluna(p, 'promeiro:pracas/entrada'))).filter((x) => x.includes('Festa')), [], 'a Festa na Praça desmarcada sai da coluna');
     await coluna(p, 'promeiro:pracas/entrada').getByRole('button', { name: 'Opções de Entrada' }).click();
     await p.getByRole('button', { name: 'Todas as atrações' }).click();
@@ -202,7 +206,7 @@ async function noComputador(m) {
 
 async function noCelular(m) {
   for (const tema of ['light', 'dark']) {
-    const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...CELULAR, colorScheme: tema });
+    const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...CELULAR, colorScheme: tema }, undefined, { colunas: null });
     await pronto(p);
     const caixas = await p.locator('.quadro-coluna').evaluateAll((cs) => cs.map((c) => c.getBoundingClientRect()));
     for (let i = 1; i < caixas.length; i++) assert.ok(caixas[i].top >= caixas[i - 1].bottom - 1, 'as colunas empilhadas');
@@ -219,11 +223,151 @@ async function noCelular(m) {
   ok('o celular em pé: as colunas empilhadas, sem rolar para o lado; na Lista, a linha compacta');
 }
 
+/** O dedo pelo CDP: encosta em (x, y), espera `segurar` ms, anda até (x2, y2) em passos e, com `antes` (o que olhar com o
+    dedo ainda na tela), solta. */
+async function dedo(p, { x, y }, { segurar = 0, ate, antes } = {}) {
+  const cdp = await p.context().newCDPSession(p);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+  if (segurar) await p.waitForTimeout(segurar);
+  if (ate) {
+    for (let i = 1; i <= 12; i++) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + ((ate.x - x) * i) / 12, y: y + ((ate.y - y) * i) / 12 }] });
+      await p.waitForTimeout(16);
+    }
+  }
+  if (antes) await antes();
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await cdp.detach();
+}
+const meioDoTexto = async (l) => {
+  const b = await l.boundingBox();
+  return { x: b.x + Math.min(b.width / 2, 40), y: b.y + b.height / 2 };
+};
+/** A Cozinha de Vó (sem card no Trello: a troca não vai ao Trello) de volta na Entrada de SP, antes de abrir a tela. */
+const cozinhaNaEntrada = (m) => m.db.prepare("UPDATE producoes SET etapa = 'entrada' WHERE claquete LIKE 'Cozinha de Vó%'").run();
+/** A Entrada e a Produzindo de SP (na opção Trello) e o card da Cozinha de Vó na Entrada. */
+async function umaEntradaComCard(p) {
+  const entrada = coluna(p, 'trello:SP/entrada');
+  const nome = 'Cozinha de Vó';
+  const card = naColuna(entrada, nome);
+  await card.waitFor();
+  return { entrada, produzindo: coluna(p, 'trello:SP/produzindo'), nome, card };
+}
+const naColuna = (col, nome) => col.locator('.prod-card.leve').filter({ has: col.page().locator('.prod-leve-titulo', { hasText: nome }) });
+
+async function noDedo(m) {
+  cozinhaNaEntrada(m);
+  const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...CELULAR, colorScheme: 'light' });
+  await pronto(p);
+  const { entrada, produzindo, nome, card } = await umaEntradaComCard(p);
+  await card.scrollIntoViewIfNeeded();
+  await assentou(p);
+  // o toque rápido abre o card
+  await dedo(p, await meioDoTexto(card.locator('.prod-leve-atracao')));
+  await p.getByRole('dialog').waitFor();
+  assert.equal(await p.evaluate(() => document.documentElement.classList.contains('quadro-arrastando-toque')), false, 'o toque rápido não levanta o card');
+  await p.keyboard.press('Escape');
+  await p.getByRole('dialog').waitFor({ state: 'detached' });
+  await assentou(p);
+  ok('no dedo: o toque rápido abre o card');
+  // o dedo que desliza rola a página, sem levantar o card
+  await card.scrollIntoViewIfNeeded();
+  await assentou(p);
+  const antes = await p.evaluate(() => scrollY);
+  const de = await meioDoTexto(card.locator('.prod-leve-atracao'));
+  await dedo(p, de, { ate: { x: de.x, y: de.y - 200 }, antes: async () => assert.equal(await p.evaluate(() => document.documentElement.classList.contains('quadro-arrastando-toque')), false, 'deslizar não levanta') });
+  await p.waitForFunction((a) => scrollY > a + 50, antes);
+  assert.equal(await p.getByRole('dialog').count(), 0, 'deslizar não abre o card');
+  assert.equal(await naColuna(entrada, nome).count(), 1, 'o card fica na Entrada');
+  ok('no dedo: deslizar rola a página, sem levantar nem abrir o card');
+  // segurar 400 ms levanta o card, que vai para Produzindo (pela atração: segurar o título é o menu da prioridade)
+  await card.scrollIntoViewIfNeeded();
+  await assentou(p);
+  const ponto = await meioDoTexto(naColuna(entrada, nome).locator('.prod-leve-atracao'));
+  const alvo = await produzindo.boundingBox();
+  assert.ok(alvo.y + 40 < 844 - 40, 'a Produzindo à vista');
+  await dedo(p, ponto, {
+    segurar: 550,
+    ate: { x: alvo.x + alvo.width / 2, y: alvo.y + 40 },
+    antes: async () => {
+      assert.equal(await p.evaluate(() => document.documentElement.classList.contains('quadro-arrastando-toque')), true, 'segurar levanta o card');
+      await p.waitForFunction(() => document.querySelector('.quadro-coluna[data-sobre]')?.dataset.alvo?.endsWith('/produzindo'));
+    },
+  });
+  await naColuna(produzindo, nome).waitFor();
+  await assentou(p);
+  assert.equal(await p.getByRole('dialog').count(), 0, 'o arrasto não abre o card');
+  await capturar(p, 'celular-arrastou-no-dedo');
+  ok('no dedo: segurar 400 ms levanta o card, que muda de coluna');
+  assert.deepEqual(erros, []);
+  await ctx.close();
+}
+
+async function naListaEntreGrupos(m) {
+  cozinhaNaEntrada(m);
+  const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...COMPUTADOR, colorScheme: 'light' });
+  await pronto(p);
+  await p.getByRole('radio', { name: 'Lista' }).click();
+  await p.locator('.quadro-caixa[data-linhas]').waitFor();
+  await assentou(p);
+  const { entrada, produzindo, nome } = await umaEntradaComCard(p);
+  await naColuna(entrada, nome).scrollIntoViewIfNeeded();
+  await arrastar(p, naColuna(entrada, nome), meioDe(produzindo));
+  await naColuna(produzindo, nome).waitFor();
+  assert.equal(await naColuna(entrada, nome).count(), 0, 'saiu do grupo da Entrada');
+  await capturar(p, 'computador-lista-entre-grupos');
+  await p.getByRole('radio', { name: 'Kanban' }).click();
+  await assentou(p);
+  ok('na Lista: arrastar de um grupo para o outro muda a etapa');
+  assert.deepEqual(erros, []);
+  await ctx.close();
+}
+
+async function asSetasEOSubgrupo(m) {
+  cozinhaNaEntrada(m);
+  const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...COMPUTADOR, colorScheme: 'light' });
+  await pronto(p);
+  const { entrada, produzindo, nome } = await umaEntradaComCard(p);
+  await naColuna(entrada, nome).focus();
+  await p.keyboard.press('ArrowRight');
+  await naColuna(produzindo, nome).waitFor();
+  await p.waitForFunction((n) => document.activeElement?.closest('.prod-card.leve')?.textContent.includes(n.split(' ')[0]) && document.activeElement.closest('[data-alvo]')?.dataset.alvo.endsWith('/produzindo'), nome);
+  await assentou(p);
+  await p.keyboard.press('ArrowLeft');
+  await naColuna(entrada, nome).waitFor();
+  await p.waitForFunction(() => document.activeElement?.closest('[data-alvo]')?.dataset.alvo.endsWith('/entrada'));
+  await assentou(p);
+  ok('no teclado: → e ← no card mudam a etapa, com o foco no card');
+  // o subgrupo do dia: um clique na divisória recolhe, outro mostra
+  const id = await entrada.locator('.quadro-subgrupo').filter({ has: p.locator('.prod-card.leve') }).first().getAttribute('data-sub');
+  const sub = entrada.locator(`.quadro-subgrupo[data-sub="${id}"]`);
+  const n = await sub.locator('.prod-card.leve').count();
+  // (o recolhido fecha a dobra: os cards ficam cortados nela)
+  const visiveis = () => sub.evaluate((s) => {
+    const d = s.querySelector(':scope > .artes-dobra')?.getBoundingClientRect();
+    return [...s.querySelectorAll('.prod-card.leve')].filter((c) => { const r = c.getBoundingClientRect(); return c.checkVisibility() && d && r.top < d.bottom - 1; }).length;
+  });
+  await sub.locator('.prod-dia-botao').click();
+  await assentou(p);
+  assert.equal(await sub.locator('.prod-dia-botao').getAttribute('aria-expanded'), 'false');
+  assert.equal(await visiveis(), 0, 'o subgrupo recolhido esconde os cards');
+  await sub.locator('.prod-dia-botao').click();
+  await assentou(p);
+  assert.equal(await sub.locator('.prod-dia-botao').getAttribute('aria-expanded'), 'true');
+  assert.equal(await visiveis(), n, 'e mostra de novo');
+  ok('o subgrupo do dia: um clique recolhe, outro mostra');
+  assert.deepEqual(erros, []);
+  await ctx.close();
+}
+
 (async () => {
   const m = await montar();
   try {
     await noComputador(m);
     await noCelular(m);
+    await noDedo(m);
+    await naListaEntreGrupos(m);
+    await asSetasEOSubgrupo(m);
   } finally {
     await m.descer();
   }

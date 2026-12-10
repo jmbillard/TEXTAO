@@ -6,6 +6,21 @@ const { checksVerdes } = require('../coerencia.cjs');
 const { CHEFE, COMPUTADOR, DEDO, LIA, RUI, VIDEO, VOCAB, abrir, abrirAsPracas, abrirOTempo, assentou, calmo, capturar, cardDe, claquetes, contas, devices, frasesDoTempo, ladoALado, semAsLeituras, semRolagemDeLado, textos } = require('./comum.cjs');
 
 /* ---------- #178: as campanhas ---------- */
+/** #520: o card leve não leva a etiqueta da campanha: a campanha do card se confere pelo filtro do topo (o botão
+    "Campanha"). Filtra pela campanha, diz quais das claquetes ficam à vista e tira o filtro (o Esc fora do campo). */
+async function naCampanha(p, campanha, claquetes) {
+  await p.getByRole('button', { name: /^(Campanha|Trocar a campanha|Filtrar por uma campanha)$/ }).first().click();
+  await p.getByRole('textbox', { name: 'Buscar campanha' }).fill(campanha);
+  await p.getByRole('option', { name: campanha, exact: true }).click();
+  await p.locator('.prod-filtro .campanha', { hasText: campanha }).waitFor();
+  await assentou(p);
+  const vistas = [];
+  for (const c of claquetes) if (await cardDe(p, c).locator('.prod-claquete').isVisible()) vistas.push(c);
+  await p.locator('body').click({ position: { x: 5, y: 5 } });
+  await p.keyboard.press('Escape');
+  await p.locator('.prod-filtro .campanha').waitFor({ state: 'detached' });
+  return vistas;
+}
 /** O "+N" e a etiqueta no card de Produções, ligar e criar pelo card aberto, tirar com a caixinha de desfazer, a linha
     do tempo, e quem não tem o papel só vê. Nada vai ao Trello. Sem "unha": o tom vai na bolinha e no fundo. */
 async function asCampanhas(navegador, url, chamadasAoTrello, db) {
@@ -20,7 +35,6 @@ async function asCampanhas(navegador, url, chamadasAoTrello, db) {
     chamadasAoTrello.splice(0);
     const painel = p.getByRole('dialog');
     if (tema === 'light') {
-      assert.equal(await festa.locator('.campanha').count(), 0, 'sem campanha, sem etiqueta');
       await festa.locator('.prod-atracao, .prod-leve-atracao').first().click();
       await painel.locator('.pa-arte').first().waitFor();
       // criar pela busca: "+ Nova campanha" com o nome buscado
@@ -29,18 +43,8 @@ async function asCampanhas(navegador, url, chamadasAoTrello, db) {
         await painel.getByRole('textbox', { name: 'Buscar campanha' }).fill(n);
         await painel.getByRole('button', { name: '+ Nova campanha' }).click();
         await painel.locator('.campanhas-do-card .campanha', { hasText: n }).waitFor();
-        if (i === 0) {
-          // a etiqueta chega carimbada no card da lista
-          await festa.locator('.campanhas.compacta .campanha.chegou', { hasText: n }).waitFor();
-          await assentou(p);
-          await capturar(p, `40-campanha-${nome}-carimbo`);
-        }
       }
       assert.deepEqual(await textos(painel.locator('.campanhas-do-card .campanha-nome')), ['Lançamento Domingo', 'AESP Verão', 'Chamadas de elenco']);
-      // no card: a primeira e "+2", com as outras no título
-      assert.deepEqual(await textos(festa.locator('.campanhas.compacta .campanha-nome')), ['Lançamento Domingo']);
-      assert.equal((await festa.locator('.campanha-mais').textContent()).trim(), '+2');
-      assert.equal(await festa.locator('.campanha-mais').getAttribute('data-dica'), 'AESP Verão · Chamadas de elenco');
       await assentou(p);
       await capturar(p, `41-campanha-${nome}-card-aberto`);
       // tirar: a vaga fecha e a caixinha de desfazer abre; "Desfazer" liga de novo
@@ -56,22 +60,22 @@ async function asCampanhas(navegador, url, chamadasAoTrello, db) {
       await p.waitForFunction(() => window.__fechou === true);
       await painel.locator('.campanhas-do-card .campanha', { hasText: 'AESP Verão' }).waitFor({ state: 'detached' });
       await p.locator('.desfazer', { hasText: 'Tirou da campanha AESP Verão' }).waitFor();
-      await festa.locator('.campanha-mais', { hasText: '+1' }).waitFor();
       await capturar(p, `42-campanha-${nome}-tirou`);
       await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
       await painel.locator('.campanhas-do-card .campanha', { hasText: 'AESP Verão' }).waitFor();
-      await festa.locator('.campanha-mais', { hasText: '+2' }).waitFor();
       // ligar uma que já existe, pela busca (sem acento), na Novela
       await painel.getByRole('button', { name: 'Fechar a Produção' }).click();
       await painel.waitFor({ state: 'detached' });
+      // #520: no filtro do topo, a Festa está nas três (a tirada e desfeita voltou)
+      for (const c of ['Lançamento Domingo', 'AESP Verão', 'Chamadas de elenco']) assert.deepEqual(await naCampanha(p, c, ['Festa na Praça', 'Novela Sinfonia']), ['Festa na Praça'], `a Festa na campanha ${c}`);
       const novela = cardDe(p, 'Novela Sinfonia');
       await novela.locator('.prod-atracao, .prod-leve-atracao').first().click();
       await painel.locator('.pa-arte').first().waitFor();
       await painel.getByRole('button', { name: 'Ligar a uma campanha' }).click();
       await painel.getByRole('textbox', { name: 'Buscar campanha' }).fill('aesp verao');
       await painel.getByRole('option', { name: 'AESP Verão' }).click();
-      await novela.locator('.campanhas.compacta .campanha', { hasText: 'AESP Verão' }).waitFor();
-      assert.equal(await novela.locator('.campanha-mais').count(), 0, 'com uma campanha, sem "+N"');
+      await painel.locator('.campanhas-do-card .campanha', { hasText: 'AESP Verão' }).waitFor();
+      assert.equal(await painel.locator('.campanhas-do-card .campanha').count(), 1, 'a Novela numa campanha só');
       // a linha do tempo diz quem ligou e quem tirou
       await painel.getByRole('button', { name: 'Fechar a Produção' }).click();
       await painel.waitFor({ state: 'detached' });
@@ -84,9 +88,10 @@ async function asCampanhas(navegador, url, chamadasAoTrello, db) {
       await painel.waitFor({ state: 'detached' });
       // depois de recarregar, continua
       await p.reload();
-      await festa.locator('.campanha-mais', { hasText: '+2' }).waitFor();
+      await festa.waitFor();
+      assert.deepEqual(await naCampanha(p, 'AESP Verão', ['Festa na Praça', 'Novela Sinfonia']), ['Festa na Praça', 'Novela Sinfonia'], 'depois de recarregar, a Festa e a Novela na AESP Verão');
     } else {
-      await festa.locator('.campanhas.compacta .campanha').first().waitFor();
+      await festa.waitFor();
       await festa.locator('.prod-atracao, .prod-leve-atracao').first().click();
       await painel.locator('.campanhas-do-card .campanha').first().waitFor();
       await assentou(p);
@@ -94,8 +99,8 @@ async function asCampanhas(navegador, url, chamadasAoTrello, db) {
       await painel.getByRole('button', { name: 'Fechar a Produção' }).click();
       await painel.waitFor({ state: 'detached' });
     }
-    // sem "unha": nada de faixa na borda esquerda
-    const unha = await p.locator('.campanha').first().evaluate((e) => { const c = getComputedStyle(e); return { borda: parseFloat(c.borderLeftWidth), sombra: c.boxShadow }; });
+    // sem "unha": nada de faixa na borda esquerda (#520: o card leve, sem a etiqueta da campanha)
+    const unha = await festa.evaluate((e) => { const c = getComputedStyle(e); return { borda: parseFloat(c.borderLeftWidth), sombra: c.boxShadow }; });
     assert.ok(unha.borda === 0 && !/inset/.test(unha.sombra), `a etiqueta não tem unha (${JSON.stringify(unha)})`);
     await semRolagemDeLado(p, `campanhas ${nome}`);
     await capturar(p, `43-campanha-${nome}-producoes`);
@@ -109,7 +114,7 @@ async function asCampanhas(navegador, url, chamadasAoTrello, db) {
     const nome = tema === 'dark' ? 'escuro' : 'claro';
     const { ctx, p, erros } = await abrir(navegador, url, { ...devices['iPhone 13'], colorScheme: tema });
     const festa = cardDe(p, 'Festa na Praça');
-    await festa.locator('.campanhas.compacta .campanha').waitFor();
+    await festa.waitFor();
     await semRolagemDeLado(p, `campanhas no celular ${nome}`);
     await festa.scrollIntoViewIfNeeded();
     await capturar(p, `44-campanha-celular-${nome}`);
@@ -131,7 +136,7 @@ async function asCampanhas(navegador, url, chamadasAoTrello, db) {
   db.prepare("UPDATE usuarios SET papel = 'convidado', ok_por = 'e2e', ok_em = ? WHERE email = ?").run(new Date().toISOString(), RUI);
   await p.reload();
   const festa = cardDe(p, 'Festa na Praça');
-  await festa.locator('.campanhas.compacta .campanha').waitFor();
+  await festa.waitFor();
   await festa.locator('.prod-atracao, .prod-leve-atracao').first().click();
   const painel = p.getByRole('dialog');
   await painel.locator('.campanhas-do-card .campanha').first().waitFor();
@@ -147,7 +152,7 @@ async function asCampanhas(navegador, url, chamadasAoTrello, db) {
     await p.locator('.prod-na-busca .prod-busca-topo', { hasText: termo }).waitFor();
     await cardDe(p, 'Festa na Praça').waitFor();
     // #350: na visualização escolhida, só os cards que batem
-    await p.waitForFunction(() => [...document.querySelectorAll('.prod-blocos .prod-card .prod-claquete')].every((e) => e.textContent.startsWith('Festa na Praça')));
+    await p.waitForFunction(() => [...document.querySelectorAll('.quadro-grade .prod-card .prod-claquete')].every((e) => e.textContent.startsWith('Festa na Praça')));
   }
   await capturar(p, '46-campanha-busca');
   await lupa.press('Escape');
@@ -177,7 +182,7 @@ async function oFiltroDaCampanha(navegador, url, chamadasAoTrello, db, api) {
   await ligar('Festa na Praça', 'Lançamento Domingo');
   await ligar('Novela Sinfonia', 'Lançamento Domingo');
   await ligar('Show da Noite', 'AESP Verão');
-  const pracasDe = (p) => p.locator('.prod-blocos > .prod-bloco').evaluateAll((bs) => bs.map((b) => b.dataset.praca));
+  const pracasDe = (p) => p.locator('.quadro-conjunto').evaluateAll((bs) => bs.filter((b) => !b.closest('.saindo')).map((b) => b.dataset.conjunto.replace('trello:', '')));
   const todas = async (p) => Object.fromEntries(await Promise.all(['SP', 'G5'].map(async (pr) => [pr, await Promise.all(['entrada', 'produzindo', 'entregue'].map((k) => claquetes(p, pr, k)))])));
   const filtroNoTopo = (p) => p.locator('.prod-cabeca .prod-filtro .campanha');
   for (const tema of ['light', 'dark']) {
@@ -224,21 +229,13 @@ async function oFiltroDaCampanha(navegador, url, chamadasAoTrello, db, api) {
       assert.equal(await filtroNoTopo(outra.p).count(), 0, 'a outra pessoa não filtra');
       await outra.ctx.close();
       // o Esc tira o filtro: tudo volta, com as contagens
-      await p.locator('.prod-titulo h1').click();
+      await p.locator('body').click({ position: { x: 5, y: 5 } });
       await p.keyboard.press('Escape');
       await cardDe(p, 'Show da Noite').waitFor();
       await filtroNoTopo(p).waitFor({ state: 'detached' });
       assert.deepEqual(await todas(p), antes, 'sem o filtro, as praças completas');
       assert.deepEqual(await contas(p, 'SP'), contasAntes, 'e as contagens de antes');
-      // #171: o clique na etiqueta do card abre a página da campanha, como em todas as telas: não filtra nem abre a
-      // Produção; o filtro é o botão "Campanha" do topo
-      const id = db.prepare("SELECT id FROM campanhas WHERE nome = 'AESP Verão'").get().id;
-      await cardDe(p, 'Show da Noite').getByRole('button', { name: 'Abrir a campanha AESP Verão' }).click();
-      await p.waitForFunction((x) => location.hash.endsWith(`/${encodeURIComponent(x)}`), id);
-      assert.equal(await p.getByRole('dialog').count(), 0, 'o clique na etiqueta não abre a Produção');
-      await p.goBack();
-      await cardDe(p, 'Festa na Praça').waitFor();
-      assert.equal(await filtroNoTopo(p).count(), 0, 'a etiqueta não filtra');
+      // (#520: o card leve não tem a etiqueta da campanha; o clique nela, #171, fica nas telas que a mostram)
       await p.getByRole('button', { name: 'Campanha', exact: true }).click();
       await p.getByRole('textbox', { name: 'Buscar campanha' }).fill('aesp');
       await p.getByRole('option', { name: 'AESP Verão' }).click();
