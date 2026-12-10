@@ -10,6 +10,14 @@ import { ehDemonstracao } from './demonstracao.mjs';
 
 /** O fluxo tem esse tempo para devolver o texto (o áudio mais longo é de 5 minutos). */
 const ESPERA_DO_FLUXO_MS = 120_000;
+/** Extensões que o Whisper recusa ("Invalid file format"), trocadas pela irmã que ele aceita: o Chrome grava .weba. */
+const EXTENSAO_QUE_O_WHISPER_ACEITA = { weba: 'webm', opus: 'ogg' };
+
+/** O nome do arquivo que segue no `audio`, com a extensão que o Whisper lê; o campo `nome` leva o original. */
+export function nomeParaOWhisper(nome) {
+  return String(nome).replace(/\.(\w+)$/, (todo, ext) => (EXTENSAO_QUE_O_WHISPER_ACEITA[ext.toLowerCase()] ? `.${EXTENSAO_QUE_O_WHISPER_ACEITA[ext.toLowerCase()]}` : todo));
+}
+
 /** O texto guardado vai até aqui. */
 const MAXIMO_DO_TEXTO = 20_000;
 
@@ -23,7 +31,7 @@ export function criarTranscricaoDaVoz({ env, conversa, buscar = fetch, espera = 
 
   async function transcrever({ nome, mime, duracao, dados }) {
     const form = new FormData();
-    form.append('audio', new Blob([dados], { type: mime }), nome);
+    form.append('audio', new Blob([dados], { type: mime }), nomeParaOWhisper(nome));
     form.append('nome', nome);
     form.append('mime', mime);
     form.append('duracao_ms', String(duracao));
