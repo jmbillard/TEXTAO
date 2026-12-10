@@ -5,8 +5,8 @@
 // Confere, no navegador:
 // 1. o topo: no computador largo, todos os caminhos com o nome à vista, porque cabem (#305: só o do aberto quando não
 //    cabem); no celular, cada ícone com 44 px;
-// 2. "meus cards" abre a praça em que está o card da Lia (o SP, que ela deixou recolhido), e o card do pedido avulso
-//    nasce com o bloco dele aberto;
+// 2. "meus cards", na Dock, deixa só o card da Lia à vista (o resto volta ao desligar), e o card do pedido avulso
+//    nasce à vista no quadro;
 // 3. entregar à vista: o pé do card aberto fica preso embaixo, o "Entregar assim mesmo" aparece nele com o foco, e o
 //    aviso não se repete no card do quadro atrás;
 // 4. o teclado: o Tab fica preso no card aberto; na folha de escrita, o Esc solta o texto e o Tab sai dele;
@@ -97,8 +97,6 @@ async function montar() {
   await s.app.releituraPronta;
   s.db.prepare('DELETE FROM producoes').run();
   assert.equal((await fetch(`${s.api}/producoes/recarregar`, { method: 'POST', headers: h(CHEFE) })).status, 200, 'a carga das Produções');
-  // a Lia deixou o SP recolhido: é lá que está o card dela
-  assert.equal((await fetch(`${s.api}/eu/preferencias`, { method: 'PUT', headers: h(LIA), body: JSON.stringify({ 'producoes.recolhidos': ['SP'] }) })).status, 200);
   return s;
 }
 
@@ -115,6 +113,9 @@ async function abrir(b, s, email, { largura = 1440, altura = 900, celular = fals
   return { ctx, p, erros };
 }
 const ok = (t) => console.log(`  ✓ ${t}`);
+// o filtro "meus cards" na Dock (aberta, com o nome) ou na faixa do celular (só o ícone, o nome no aria-label)
+const FILTROS = '[aria-label="Filtrar as produções"] .cfg-filtro';
+const meusCards = (p) => p.locator(FILTROS, { hasText: 'meus cards' }).or(p.locator(`${FILTROS}[aria-label="meus cards"]`));
 const dentroDoModal = (p) => p.evaluate(() => !!document.activeElement?.closest('[aria-modal="true"]'));
 
 (async () => {
@@ -152,14 +153,15 @@ const dentroDoModal = (p) => p.evaluate(() => !!document.activeElement?.closest(
     {
       const { ctx, p } = await abrir(b, s, LIA, { hash: '#/designer/producoes' });
       await p.locator('.prod-card').first().waitFor();
-      assert.equal(await p.locator('.prod-bloco.recolhido[data-praca="SP"]').count(), 1, 'o SP começa recolhido');
-      await p.locator('button.cfg-filtro', { hasText: 'meus cards' }).click();
-      await p.locator('.prod-bloco:not(.recolhido)[data-praca="SP"]').waitFor({ timeout: 3000 });
-      assert.ok(await p.locator('.prod-card', { hasText: 'Cozinha de Vó' }).isVisible(), 'o card dela à vista');
-      ok('2. "meus cards" abre o SP, onde está o card da Lia');
-      await p.locator('button.cfg-filtro', { hasText: 'meus cards' }).click();
-      await p.locator('.prod-bloco.recolhido[data-praca="SP"]').waitFor({ timeout: 3000 });
-      ok('2. desligado, o SP volta a ficar como ela deixou');
+      const meus = meusCards(p);
+      assert.ok(await p.locator('.prod-card', { hasText: 'Show da Noite' }).first().isVisible(), 'o card de outra pessoa à vista no começo');
+      await meus.click();
+      await p.locator('.prod-card', { hasText: 'Show da Noite' }).first().waitFor({ state: 'detached', timeout: 3000 });
+      assert.ok(await p.locator('.prod-card', { hasText: 'Cozinha de Vó' }).first().isVisible(), 'o card dela à vista');
+      ok('2. "meus cards" deixa só o card da Lia à vista');
+      await meus.click();
+      await p.locator('.prod-card', { hasText: 'Show da Noite' }).first().waitFor({ timeout: 3000 });
+      ok('2. desligado, os outros cards voltam');
       // o atalho: o "?" abre o painel com a seção das Produções (9)
       await p.locator('body').click({ position: { x: 5, y: 600 } });
       await p.keyboard.press('?');
@@ -167,7 +169,7 @@ const dentroDoModal = (p) => p.evaluate(() => !!document.activeElement?.closest(
       await p.keyboard.press('Escape');
       ok('9. o "?" abre o painel de atalhos das Produções');
       // o pedido avulso nasce à vista
-      await p.locator('.prod-bloco[data-praca="G5"] button.prod-pedir, button.prod-pedir-topo').first().click();
+      await p.locator('button.quadro-pedir').first().click();
       await p.getByLabel('A claquete do pedido').click();
       const falta = p.locator('section.card-aberto .pedido-botoes .pedido-falta');
       await falta.waitFor();
@@ -182,8 +184,8 @@ const dentroDoModal = (p) => p.evaluate(() => !!document.activeElement?.closest(
       await p.locator('button.pedido-criar').click();
       await p.locator('section.card-aberto').waitFor({ state: 'detached', timeout: 5000 });
       await p.locator('.prod-card', { hasText: 'Vinheta Natal' }).waitFor({ timeout: 4000 });
-      assert.ok(await p.locator('.prod-bloco:not(.recolhido)[data-praca="SP"]').count(), 'o SP abriu');
-      ok('2. o card do pedido avulso nasce com o bloco dele aberto');
+      assert.ok(await p.locator('.prod-card', { hasText: 'Vinheta Natal' }).first().isVisible(), 'o card do pedido à vista');
+      ok('2. o card do pedido avulso nasce à vista no quadro');
       await ctx.close();
     }
 
@@ -191,7 +193,7 @@ const dentroDoModal = (p) => p.evaluate(() => !!document.activeElement?.closest(
     {
       const { ctx, p } = await abrir(b, s, LIA, { hash: '#/designer/producoes' });
       await p.locator('.prod-card').first().waitFor();
-      await p.locator('button.cfg-filtro', { hasText: 'meus cards' }).click();
+      await meusCards(p).click();
       const cartao = p.locator('.prod-card', { hasText: 'Cozinha de Vó' });
       await cartao.waitFor();
       await cartao.locator('.prod-claquete, b, strong').first().click();
@@ -297,7 +299,7 @@ const dentroDoModal = (p) => p.evaluate(() => !!document.activeElement?.closest(
       await p.locator('.prod-card').first().waitFor();
       // o "meus cards" fica lembrado da volta de antes: liga só se estiver desligado
       // (#521: no celular em pé, o filtro é o botão quadrado da faixa, com o nome no aria-label)
-      const meus = p.locator('button.cfg-filtro[aria-label="meus cards"]');
+      const meus = meusCards(p);
       if ((await meus.getAttribute('aria-pressed')) !== 'true') await meus.click();
       const cartao = p.locator('.prod-card', { hasText: 'Cozinha de Vó' });
       await cartao.waitFor();

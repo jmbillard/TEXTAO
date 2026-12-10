@@ -239,7 +239,7 @@ async function pelaEtiqueta(navegador, url, ids) {
   try {
     // no card da tela, a etiqueta filtra (#179); no card aberto, ela leva à página da campanha
     const cozinha = p.locator('.prod-card', { has: p.locator('.prod-claquete', { hasText: 'Cozinha de Vó' }) });
-    await cozinha.locator('.prod-atracao').click();
+    await cozinha.locator('.prod-atracao, .prod-leve-atracao').first().click();
     await p.locator('.card-aberto[role="dialog"]').waitFor();
     await p.locator('.card-aberto').getByRole('button', { name: 'Abrir a campanha AESP Verão' }).click();
     await p.locator('.camp-titulo-nome', { hasText: 'AESP Verão' }).waitFor();
