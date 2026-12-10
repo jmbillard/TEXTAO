@@ -11,6 +11,7 @@ import type { Ausencia, EscaladaNoDia, PainelDasAusencias } from '../modelo/ause
 import type { ConflitoDeKey, PastaDaArea } from '../modelo/atracoesDaConfiguracao';
 import { chaveDaClaquete, naPauta, redatoresDoCadastro, registrarVocabulario, type VocabularioExterno } from '../modelo/vocabularios';
 import { registrarPracas } from '../modelo/pracas';
+import { registrarCodigosDeVersao, type CodigoDeVersao } from '../modelo/codigosDeVersao';
 import { TODAS, ehPermissao, pode as podeNoPapel, recusaDaClaquete, recusaDaPraca, type Permissao } from '../modelo/papeis';
 import { CABECALHO_DO_VER_COMO, PARAMETRO_DO_VER_COMO, permissoesVistas, type PapelParaVer } from '../modelo/verComo';
 import { areaDeEntrada, areasDaPessoa, chaveDaExibicao, ehArea, exibicaoDaArea, type Area, type AreaDosRoteiros, type Exibicao } from '../modelo/areas';
@@ -1549,12 +1550,14 @@ export async function conectar(perfil: Pessoa | null): Promise<Conexao> {
     const r = await fetch('/api/eu', { credentials: 'same-origin', headers: cabecalhos, signal: controle.signal });
     clearTimeout(prazo);
     if (!r.ok || !(r.headers.get('content-type') ?? '').includes('json')) throw new Error('sem servidor');
-    const d = (await r.json()) as { email: string | null; nome?: string; origem?: Origem; perfilLocal?: boolean; entrar?: boolean; trello?: boolean; filmes?: boolean; tour?: { revisao: string | null }; toursDasTelas?: unknown[]; pracas?: unknown[]; admin?: boolean; coordenacao?: boolean; novidades?: number; areas?: unknown[]; area?: unknown; preferencias?: Record<string, unknown>; papel?: { id: string; nome: string }; permissoes?: unknown[]; minhasPracas?: unknown[] | null; papeisParaVer?: PapelParaVer[] };
+    const d = (await r.json()) as { email: string | null; nome?: string; origem?: Origem; perfilLocal?: boolean; entrar?: boolean; trello?: boolean; filmes?: boolean; tour?: { revisao: string | null }; toursDasTelas?: unknown[]; pracas?: unknown[]; codigosDeVersao?: unknown[]; admin?: boolean; coordenacao?: boolean; novidades?: number; areas?: unknown[]; area?: unknown; preferencias?: Record<string, unknown>; papel?: { id: string; nome: string }; permissoes?: unknown[]; minhasPracas?: unknown[] | null; papeisParaVer?: PapelParaVer[] };
     const demo = registrarDemonstracao((d as { demo?: unknown }).demo);
     if (d.email) {
       armazenamento = doServidor;
       // as praças da Configuração, antes de qualquer roteiro ser lido (até aqui, e sem servidor, valem as de fábrica)
       registrarPracas(d.pracas);
+      // o universo dos códigos de versão (#442), antes de qualquer versão ser lida
+      registrarCodigosDeVersao(d.codigosDeVersao);
       trelloLigado = !!d.trello;
       conectores = conectoresLidos((d as { conectores?: unknown }).conectores);
       filmesLigado = !!d.filmes;
@@ -1879,6 +1882,8 @@ export interface SecoesDaConfiguracao {
   turnosDePlantao: { salvo: TurnoDaEscala[]; deFabrica: boolean };
   /** o cartão da pauta no Teams (#135): os horários, o segredo que falta no Portainer e o último envio */
   teams: CartaoDoTeamsDaConfiguracao;
+  /** o universo dos códigos de versão (#442): os salvos, ou os de fábrica; só o admin muda */
+  versoes: { salvo: CodigoDeVersao[]; deFabrica: boolean };
   /** a chave da virada (#134): publicar grava a pauta no Teable; `tabela`: a tabela da pauta foi achada na base */
   virada?: ViradaDaPauta;
   /** o aviso do Trello (#386): ligado ou não, e o que falta para o webhook (vazio: nada falta) */
@@ -1898,7 +1903,7 @@ export interface CopiaDosCadastros {
   erro: string;
 }
 /** O que quem tem só a pauta recebe da Configuração (#218): a Pauta e escala, sem o que é do Trello. */
-export type SecoesDaPauta = Pick<SecoesDaConfiguracao, 'turnos' | 'turnosDaArte' | 'turnosDePlantao' | 'teams'> & { parcial?: true };
+export type SecoesDaPauta = Pick<SecoesDaConfiguracao, 'turnos' | 'turnosDaArte' | 'turnosDePlantao' | 'teams' | 'versoes'> & { parcial?: true };
 /** Os backups de uma pasta: quantos, o tamanho somado e o dia do último (AAAA-MM-DD). */
 export interface BackupsDaPasta {
   quantos: number;
@@ -1940,6 +1945,7 @@ export interface MudancasDaConfiguracao {
   turnosDaArte?: TurnoDaEscala[];
   turnosDePlantao?: TurnoDaEscala[];
   teams?: HorarioDoCartao[];
+  versoes?: CodigoDeVersao[];
 }
 export const lerConfiguracao = () => pedir<SecoesDaConfiguracao | (SecoesDaPauta & { parcial: true })>('/api/configuracao');
 /** Os quadros do Trello e as bases do Teable que os tokens enxergam (para trocar, em Conexões). */
@@ -2115,9 +2121,10 @@ export interface EntradaDoHistorico {
 export const lerHistoricoDaConfiguracao = () => pedir<{ entradas: EntradaDoHistorico[] }>('/api/configuracao/historico').then((r) => r.entradas);
 /** Volta a uma linha do histórico (vale na hora); devolve o histórico de novo. */
 export async function voltarNoHistorico(id: number): Promise<EntradaDoHistorico[]> {
-  const r = await pedir<{ entradas: EntradaDoHistorico[]; pracas?: unknown[] }>('/api/configuracao/voltar', { method: 'POST', body: JSON.stringify({ id }) });
-  // as praças de antes valem na hora também neste navegador
+  const r = await pedir<{ entradas: EntradaDoHistorico[]; pracas?: unknown[]; codigosDeVersao?: unknown[] }>('/api/configuracao/voltar', { method: 'POST', body: JSON.stringify({ id }) });
+  // as praças e os códigos de versão de antes valem na hora também neste navegador
   if (r.pracas) registrarPracas(r.pracas);
+  if (r.codigosDeVersao) registrarCodigosDeVersao(r.codigosDeVersao);
   return r.entradas;
 }
 /** Uma variável na página "Pode apagar do Portainer" (#79), com o porquê. */
@@ -2622,11 +2629,12 @@ export async function salvarConfiguracao(m: MudancasDaConfiguracao): Promise<{ s
   const r = await fetch('/api/configuracao/salvar', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', ...cabecalhos }, body: JSON.stringify(m) });
   const corpo = (await r.json().catch(() => null)) as (Partial<SecoesDaConfiguracao> & { parcial?: true; conferencia?: ConferenciaDasPracas; erro?: string }) | null;
   // quem tem só a pauta (#218) recebe de volta só a Pauta e escala
-  if (r.ok && corpo?.parcial && corpo.turnos && corpo.turnosDaArte && corpo.turnosDePlantao && corpo.teams) return { secoes: { turnos: corpo.turnos, turnosDaArte: corpo.turnosDaArte, turnosDePlantao: corpo.turnosDePlantao, teams: corpo.teams, parcial: true } };
-  if (r.ok && corpo?.pracas && corpo.card && corpo.filmes && corpo.conexoes && corpo.turnos && corpo.turnosDaArte && corpo.turnosDePlantao && corpo.teams) {
+  if (r.ok && corpo?.parcial && corpo.turnos && corpo.turnosDaArte && corpo.turnosDePlantao && corpo.teams && corpo.versoes) return { secoes: { turnos: corpo.turnos, turnosDaArte: corpo.turnosDaArte, turnosDePlantao: corpo.turnosDePlantao, teams: corpo.teams, versoes: corpo.versoes, parcial: true } };
+  if (r.ok && corpo?.pracas && corpo.card && corpo.filmes && corpo.conexoes && corpo.turnos && corpo.turnosDaArte && corpo.turnosDePlantao && corpo.teams && corpo.versoes) {
     // as regras novas valem na hora também neste navegador
     registrarPracas(corpo.pracas.salvo.pracas);
-    return { secoes: { pracas: corpo.pracas, card: corpo.card, filmes: corpo.filmes, conexoes: corpo.conexoes, turnos: corpo.turnos, turnosDaArte: corpo.turnosDaArte, turnosDePlantao: corpo.turnosDePlantao, teams: corpo.teams, virada: corpo.virada, banco: corpo.banco, plantao: corpo.plantao } };
+    registrarCodigosDeVersao(corpo.versoes.salvo);
+    return { secoes: { pracas: corpo.pracas, card: corpo.card, filmes: corpo.filmes, conexoes: corpo.conexoes, turnos: corpo.turnos, turnosDaArte: corpo.turnosDaArte, turnosDePlantao: corpo.turnosDePlantao, teams: corpo.teams, versoes: corpo.versoes, virada: corpo.virada, banco: corpo.banco, plantao: corpo.plantao } };
   }
   if (corpo?.conferencia) return { conferencia: corpo.conferencia };
   throw new Error(corpo?.erro ?? `O servidor não respondeu (${r.status}).`);

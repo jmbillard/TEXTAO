@@ -295,7 +295,8 @@ export function PaginaDaCorrecaoDeGrafia({ celular }: Props) {
               A pauta inteira, lida do Teable. O padrão das versões é uma letra
               por versão, maiúscula, entre parênteses, no fim da claquete: (A)
               amanhã, (H) hoje, (N) nesta, (P) próxima, (D) dia, (M) mês, e
-              (MNT) manutenção da grade. Só o código muda; o resto da claquete
+              os códigos inteiros, como (MNT) e (PRO). Os códigos que valem estão
+              na Configuração › Edição. Só o código muda; o resto da claquete
               fica como está.
               {podeAplicar &&
                 " Marque as que quer e aplique: o PROMeiro grava no Teable e guarda o valor antigo, para desfazer."}

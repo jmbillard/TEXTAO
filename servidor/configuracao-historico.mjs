@@ -9,6 +9,7 @@ import { pracasDaConfiguracao } from '../src/modelo/pracas.ts';
 import { administradoresSalvos } from '../src/modelo/pessoas.ts';
 import { oQueMudaNosTurnos, turnosDaConfiguracao } from '../src/modelo/turnos.ts';
 import { horariosDaConfiguracao, oQueMudaNosHorarios } from '../src/modelo/horariosDoCartao.ts';
+import { codigosDaConfiguracao, oQueMudaNosCodigos, VARIAVEL_DOS_CODIGOS } from '../src/modelo/codigosDeVersao.ts';
 import { pracasSalvas } from './configuracao-pracas.mjs';
 import { VARIAVEIS_DO_CARD } from './configuracao-card.mjs';
 import { VARIAVEIS_DOS_FILMES, filmesSalvos } from './configuracao-filmes.mjs';
@@ -70,6 +71,7 @@ export function descreverMudanca(antes, depois, nomes, { quadro = null, nomeDaPe
   if (s.turnosDaArte) linhas.push(...prefixar('Turnos da arte', oQueMudaNosTurnos(turnosDaConfiguracao(depois, 'arte'), turnosDaConfiguracao(antes, 'arte'))));
   if (s.turnosDePlantao) linhas.push(...prefixar('Turnos de plantão', oQueMudaNosTurnos(turnosDaConfiguracao(depois, 'plantao'), turnosDaConfiguracao(antes, 'plantao'))));
   if (s.teams) linhas.push(...prefixar('Cartão do Teams', oQueMudaNosHorarios(horariosDaConfiguracao(depois), horariosDaConfiguracao(antes))));
+  if (s.versoes) linhas.push(...prefixar('Códigos de versão', oQueMudaNosCodigos(codigosDaConfiguracao(depois), codigosDaConfiguracao(antes))));
   if (s.pessoas) {
     const a = administradoresSalvos(antes);
     const d = administradoresSalvos(depois);
@@ -83,7 +85,7 @@ export function descreverMudanca(antes, depois, nomes, { quadro = null, nomeDaPe
     return id ? (q.listas.find((l) => l.id === id)?.nome ?? q.campos.find((c) => c.id === id)?.nome ?? id) : '—';
   };
   for (const n of nomes)
-    if (!DO_QUADRO(n) && n !== 'ADMINISTRADORES' && n !== 'TURNOS' && n !== 'TURNOS_DA_ARTE' && n !== 'TURNOS_DE_PLANTAO_DA_ARTE' && n !== 'TEAMS_HORARIOS' && limpo(antes[n]) !== limpo(depois[n])) linhas.push({ oque: ROTULOS[n] ?? n, antes: (CHAVES[n] ?? valor)(antes[n]), depois: (CHAVES[n] ?? valor)(depois[n]) });
+    if (!DO_QUADRO(n) && n !== 'ADMINISTRADORES' && n !== 'TURNOS' && n !== 'TURNOS_DA_ARTE' && n !== 'TURNOS_DE_PLANTAO_DA_ARTE' && n !== 'TEAMS_HORARIOS' && n !== VARIAVEL_DOS_CODIGOS && limpo(antes[n]) !== limpo(depois[n])) linhas.push({ oque: ROTULOS[n] ?? n, antes: (CHAVES[n] ?? valor)(antes[n]), depois: (CHAVES[n] ?? valor)(depois[n]) });
   // nada mudou no que vale (o valor do Portainer passou a ser guardado na tela, ou só a marca do ligado à mão)
   if (!linhas.length) linhas.push({ oque: 'Guardado na tela', antes: 'Portainer', depois: 'os mesmos valores' });
   return linhas;
@@ -102,6 +104,7 @@ export function secoesDe(nomes) {
     turnosDaArte: nomes.includes('TURNOS_DA_ARTE'),
     turnosDePlantao: nomes.includes('TURNOS_DE_PLANTAO_DA_ARTE'),
     teams: nomes.includes('TEAMS_HORARIOS'),
+    versoes: nomes.includes(VARIAVEL_DOS_CODIGOS),
   };
 }
 

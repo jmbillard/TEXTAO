@@ -20,9 +20,9 @@ describe('versoesDaChamada: o valor inicial', () => {
     expect(v).toEqual({ lista: [expect.objectContaining({ codigo: 'H' })], de: 'planilha' });
   });
 
-  it('o código digitado no apelido vem antes do da planilha', () => {
+  it('a pauta manda (#442): o código digitado no apelido não vence o da planilha', () => {
     const v = versoesDaChamada({ lidas: [], claquete: 'Show Fictício 27/11', planilha: 'Show Fictício 27/11 (H)', apelido: 'A estreia 27/11 (N)', dia: DIA });
-    expect([codigo(v), v.de]).toEqual(['N', 'apelido']);
+    expect([codigo(v), v.de]).toEqual(['H', 'planilha']);
   });
 
   it('pelo roteiro: o nome sem código fica com as versões lidas das artes, sem aviso', () => {
@@ -35,7 +35,7 @@ describe('versoesDaChamada: o valor inicial', () => {
   });
 });
 
-describe('versoesDaChamada: o que foi feito à mão vence', () => {
+describe('versoesDaChamada: sem a pauta, o que foi feito à mão vence', () => {
   it('vale sobre o código do nome e sobre o roteiro, com as etiquetas pela data da claquete', () => {
     const v = versoesDaChamada({ lidas: lidas(['AMANHÃ'], 'Show Fictício 27/11 (H)'), claquete: 'Show Fictício 27/11 (H)', apelido: 'Outro 27/11 (D)', mao: 'PN', dia: DIA });
     expect([codigo(v), v.de]).toEqual(['PN', 'mao']);
@@ -80,8 +80,9 @@ describe('nomeComOSufixo: o código colado no fim do nome, uma vez só, no padr�
     expect(nomeComOSufixo('CHAMADA_CODIGO_27/11 (ha)', versoes('CHAMADA_CODIGO_27/11 (ha)'), true)).toBe('CHAMADA_CODIGO_27/11 (AH)');
     // a letra solta no nome fica (#334: pode ser a letra da chamada); o sufixo vem depois
     expect(nomeComOSufixo('Show 27/11 AH', versoes('Show 27/11 AH'), true)).toBe('Show 27/11 AH (AH)');
-    // as versões à mão trocam o código do nome, que não aparece duas vezes
-    expect(nomeComOSufixo('Show 27/11 (H)', versoes('Show 27/11 (H)', [], 'AH'), true)).toBe('Show 27/11 (AH)');
+    // sem a linha da pauta, as versões à mão trocam o código do nome, que não aparece duas vezes
+    const aMao = versoesDaChamada({ lidas: [], claquete: 'Show 27/11 (H)', apelido: '', mao: 'AH', dia: DIA }).lista;
+    expect(nomeComOSufixo('Show 27/11 (H)', aMao, true)).toBe('Show 27/11 (AH)');
   });
 
   it('o código antes da praça no fim também sai do nome; o sufixo vai depois da praça', () => {

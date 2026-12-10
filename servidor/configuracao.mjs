@@ -35,6 +35,9 @@ export const SALVAVEIS = new Set([
   // ela, os do n8n. Os endereços do Power Automate, um por cartão, ficam à parte (servidor/webhooks-do-teams.mjs, #388):
   // não entram aqui, para nunca irem ao histórico
   'TEAMS_HORARIOS',
+  // o universo dos códigos de versão (#442), em JSON (id, código, significado); sem ela, os de fábrica (M D P N A H, MNT
+  // e PRO)
+  'CODIGOS_DE_VERSAO',
   // a chave da virada (#134): '1' liga a gravação da pauta publicada no Teable; sem valor (o padrão), desligada. Só o
   // administrador liga, na Configuração (servidor/pauta-no-teable.mjs)
   'PAUTA_NO_TEABLE',

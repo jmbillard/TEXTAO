@@ -14,6 +14,7 @@ import { claqueteNoPadrao } from './correcaoDeGrafia.ts';
 import { MARCA_TODAS, pracasRegistradas, semPracaNoFim, type Praca } from './pracas.ts';
 import { chaveDaClaqueteNoPadrao, lerDataDaClaquete } from './vocabularios.ts';
 import { letraEVersaoNoFimDoNome } from './letraEVersao.ts';
+import { codigosRegistrados, lerCodigoDeVersao, letrasDoUniverso, significadoDe, type CodigoDeVersao } from './codigosDeVersao.ts';
 
 /** A ordem das letras do padrão, a de exibição (M D P N A H, #280): as versões lidas vêm sempre nela. */
 const ORDEM = ORDEM_DAS_VERSOES;
@@ -77,19 +78,27 @@ function lerNaArte(letra: Letra, arte: string, diaDaClaquete: number | null): st
  * @param artes os textos das artes da revisão (as do envio)
  * @param hoje AAAA-MM-DD: só escolhe o ano da data da claquete
  */
-export function versoesDoRoteiro(artes: readonly string[], claquete: string, hoje: string): Versao[] {
+export function versoesDoRoteiro(artes: readonly string[], claquete: string, hoje: string, universo: readonly CodigoDeVersao[] = codigosRegistrados()): Versao[] {
   const data = lerDataDaClaquete(claquete) ? dataDaVersao(claquete, hoje) : null;
   const diaDaClaquete = data ? data.getUTCDay() : null;
   const textos = artes.map(comparavel);
-  const escritas = ORDEM.flatMap((letra): Versao[] => {
+  // #442: o texto só escolhe as letras que estão no universo dos códigos
+  const doUniverso = new Set(letrasDoUniverso(universo));
+  // o significado mudado na Configuração vale no lugar da etiqueta do texto
+  const comOSignificado = (v: Versao): Versao => {
+    const s = significadoDe(v.codigo, universo);
+    return s.doDia || !s.significado ? v : { ...v, rotulo: s.significado };
+  };
+  const escritas = ORDEM.filter((letra) => doUniverso.has(letra)).flatMap((letra): Versao[] => {
     for (const t of textos) {
       const rotulo = lerNaArte(letra, t, diaDaClaquete);
-      if (rotulo) return [{ codigo: letra, rotulo, conhecida: true }];
+      if (rotulo) return [comOSignificado({ codigo: letra, rotulo, conhecida: true })];
     }
     return [];
   });
   // o dia sozinho só vale quando o roteiro não escreveu "nesta" nem "próxima"
-  const soODia = data && !escritas.some((v) => v.codigo === 'N' || v.codigo === 'P') ? soODiaDaSemana(textos, data, hoje) : null;
+  const lido = data && !escritas.some((v) => v.codigo === 'N' || v.codigo === 'P') ? soODiaDaSemana(textos, data, hoje) : null;
+  const soODia = lido && doUniverso.has(lido.codigo) ? comOSignificado(lido) : null;
   return soODia ? ORDEM.flatMap((letra) => escritas.filter((v) => v.codigo === letra).concat(soODia.codigo === letra ? [soODia] : [])) : escritas;
 }
 
@@ -141,12 +150,12 @@ export interface VersoesDaChamada {
 }
 
 /**
- * As versões que a claquete sabe (#152, #334), nesta ordem: as feitas à mão no apelido (as versões à mão e, sem elas, o
- * código digitado no fim do nome do apelido); senão, as da planilha da edição (o código da claquete na linha da pauta,
- * pela leitura da pauta, `lerVersoes`); senão, as lidas das artes do roteiro. O código no nome da claquete não conta
+ * As versões que a claquete sabe (#152, #334, #442), nesta ordem: as da planilha da edição (o código da claquete na
+ * linha da pauta, pela leitura da pauta: a pauta manda); senão, as feitas à mão no apelido (as versões à mão e, sem
+ * elas, o código digitado no fim do nome do apelido); senão, as lidas das artes do roteiro. O código no nome da claquete não conta
  * (#334, #439: o título nunca): do nome saem só a data, a letra da chamada e a versão do roteiro ("D", "B V2"), nunca
- * as versões M D P N A H, nem o ano, nem o que o PROMeiro não conhece ("CCXP"). Da planilha e do apelido, só o código
- * conhecido: o "(Making Maes)" da pauta é do título, e sem ele nem a chamada no texto, fica sem versão (#439). O
+ * as versões M D P N A H, nem o ano, nem o que o PROMeiro não conhece ("CCXP"). Da planilha, do apelido e do feito à
+ * mão, só o código do universo (#442): o "(Making Maes)" da pauta é do título, e sem ele nem a chamada no texto, fica sem versão (#439). O
  * roteiro que diz outra versão não gera aviso (#406): a arte
  * que chegou numa versão (a (D)) é aproveitada e transformada na outra (a (H)), e vale a da planilha, a mais nova.
  * @param lidas as versões lidas do roteiro (vazia sem roteiro)
@@ -157,16 +166,17 @@ export interface VersoesDaChamada {
  */
 export function versoesDaChamada({ lidas, claquete, apelido, planilha = '', mao = '', dia }: { lidas: readonly Versao[]; claquete: string; apelido: string; planilha?: string; mao?: string; dia: string }): VersoesDaChamada {
   const nome = lerVersoes(claquete, '').semVersao;
-  const aMao = mao ? lerVersoes(`${nome} (${mao})`, dia).versoes : [];
+  const aMao = mao ? soConhecidas(lerVersoes(`${nome} (${mao})`, dia).versoes) : [];
   // #439: o que está entre parênteses e o PROMeiro não conhece ("Fant(Making Maes)") é do título, não é versão
   const doApelido = apelido.trim() ? lerVersoesConhecidas(apelido, dia).versoes : [];
   const daPlanilha = planilha.trim() ? lerVersoesConhecidas(planilha, dia).versoes : [];
-  const [lista, de]: [Versao[], FonteDasVersoes | null] = aMao.length
-    ? [aMao, 'mao']
-    : doApelido.length
-      ? [doApelido, 'apelido']
-      : daPlanilha.length
-        ? [daPlanilha, 'planilha']
+  // #442: a pauta manda; o que foi feito à mão no apelido só vale sem o código na pauta
+  const [lista, de]: [Versao[], FonteDasVersoes | null] = daPlanilha.length
+    ? [daPlanilha, 'planilha']
+    : aMao.length
+      ? [aMao, 'mao']
+      : doApelido.length
+        ? [doApelido, 'apelido']
         : lidas.length
           ? [[...lidas], 'roteiro']
           : [[], null];
@@ -176,17 +186,15 @@ export function versoesDaChamada({ lidas, claquete, apelido, planilha = '', mao 
 /**
  * O código das versões digitado à mão no apelido (#152), no padrão em que fica guardado: maiúsculas, sem parênteses, uma
  * letra por versão na ordem de exibição ("pnah" → "PNAH", "ha" → "AH", #280), DIA vira D, MÊS vira M, MNT fica
- * inteiro. O vazio ('' ou "()") tira as versões à mão (volta ao valor inicial). O código que o PROMeiro não conhece é recusado.
+ * inteiro. O vazio ('' ou "()") tira as versões à mão (volta ao valor inicial). O código fora do universo (#442) é recusado.
  */
-export function codigoAMao(texto: unknown): { codigo: string } | { recusa: string } {
-  const recusa = { recusa: 'Código das versões desconhecido: use A, H, N, P, D e M (uma vez cada), DIA, MÊS ou MNT.' };
+export function codigoAMao(texto: unknown, universo: readonly CodigoDeVersao[] = codigosRegistrados()): { codigo: string } | { recusa: string } {
+  const recusa = { recusa: `Código das versões desconhecido: use ${universo.map((c) => c.codigo).join(', ')} (as letras do dia uma vez cada).` };
   if (typeof texto !== 'string') return recusa;
   const limpo = texto.trim().replace(/^\(\s*/, '').replace(/\s*\)$/, '').trim();
   if (!limpo) return { codigo: '' };
-  if (limpo.length > 6) return recusa;
-  const { versoes } = lerVersoes(`(${limpo})`, '');
-  if (!versoes.length || versoes.some((v) => !v.conhecida)) return recusa;
-  return { codigo: codigoDasVersoes(versoes).slice(1, -1) };
+  const lido = lerCodigoDeVersao(limpo, universo);
+  return lido ? { codigo: lido.padrao } : recusa;
 }
 
 /**
