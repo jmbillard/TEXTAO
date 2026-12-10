@@ -100,6 +100,32 @@ async function acimaDoTeclado(p, nome) {
   return m;
 }
 
+/** #547: o que está escrito no campo (o texto, o cursor) e o arquivo que espera para ir junto continuam depois de girar
+    o aparelho, em pé, deitado e em pé de novo; o campo é o mesmo, não um criado de novo. */
+async function rascunhoAoGirar(p, aparelho, deitado, campo) {
+  const texto = 'Um rascunho que não pode sumir';
+  const cursor = 11;
+  await campo.fill(texto);
+  await campo.evaluate((el, k) => el.setSelectionRange(k, k), cursor);
+  await p.locator('.conversa-pe input[type="file"]').setInputFiles({ name: 'rascunho.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%fictício\n') });
+  await p.locator('.conversa-pe .conversa-para-mandar li.arquivo:not(.subindo)').waitFor();
+  await campo.evaluate((el) => (el.dataset.mesmo = 'sim'));
+  const conferir = async (onde) => {
+    const m = await campo.evaluate((el) => ({ valor: el.value, cursor: el.selectionStart, fim: el.selectionEnd, mesmo: el.dataset.mesmo }));
+    assert.equal(m.valor, texto, `${aparelho} ${onde}: o texto do campo continua`);
+    assert.deepEqual([m.cursor, m.fim], [cursor, cursor], `${aparelho} ${onde}: o cursor continua`);
+    assert.equal(m.mesmo, 'sim', `${aparelho} ${onde}: o campo é o mesmo, não um criado de novo`);
+    assert.equal(await p.locator('.conversa-pe .conversa-para-mandar li.arquivo').count(), 1, `${aparelho} ${onde}: o arquivo espera para ir junto`);
+    assert.match(await p.locator('.conversa-pe .conversa-para-mandar').textContent(), /rascunho\.pdf/, `${aparelho} ${onde}: o arquivo é o mesmo`);
+  };
+  await p.setViewportSize(devices[deitado].viewport);
+  await assentou(p);
+  await conferir('deitado');
+  await p.setViewportSize(devices[aparelho].viewport);
+  await assentou(p);
+  await conferir('em pé de novo');
+}
+
 (async () => {
   const c = await montar();
   let falhou = false;
@@ -153,6 +179,7 @@ async function acimaDoTeclado(p, nome) {
       // gira o aparelho com o teclado aberto
       // (girar troca o painel pela gaveta do tablet e o campo nasce de novo, sem o foco: a pessoa toca nele)
       await p.setViewportSize(devices[deitado].viewport);
+      await assentou(p);
       await teclado(p, 0);
       await campo.tap();
       await teclado(p, pxDeitado);
@@ -163,6 +190,7 @@ async function acimaDoTeclado(p, nome) {
       await campo.tap();
       await teclado(p, px);
       await acimaDoTeclado(p, `${aparelho} em pé de novo`);
+      await rascunhoAoGirar(p, aparelho, deitado, campo);
       assert.deepEqual(erros, [], `${aparelho}: sem erro na página`);
       await ctx.close();
       console.log(`ok ${aparelho}`);

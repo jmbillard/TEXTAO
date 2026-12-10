@@ -263,7 +263,7 @@ export function PainelDaConversa({ conversa, apagado, avisar, noCard }: { conver
   const [vendo, setVendo] = useState<string | null>(null);
   const fecharAImagem = useCallback(() => setVendo(null), []);
   const lista = useRef<HTMLDivElement | null>(null);
-  // a lista também como estado: girar o celular troca a gaveta pelo painel, e a lista nasce de novo em outro lugar
+  // a lista também como estado, para o `useFundoDaListaParado` seguir a lista
   const [elLista, setElLista] = useState<HTMLDivElement | null>(null);
   const pegarLista = useCallback((el: HTMLDivElement | null) => {
     lista.current = el;
@@ -284,7 +284,7 @@ export function PainelDaConversa({ conversa, apagado, avisar, noCard }: { conver
      do campo continua logo acima dele quando a lista encolhe (o teclado que abre, o campo que cresce) */
   useTecladoNaTela(aberto);
   useFundoDaListaParado(elLista, aberto && !!lida);
-  // ao abrir (e quando a lista nasce de novo, ao girar), o primeiro novo à vista (ou o fim da conversa)
+  // ao abrir, o primeiro novo à vista (ou o fim da conversa)
   useLayoutEffect(() => {
     if (!aberto || !lida) return;
     const l = elLista;
@@ -292,7 +292,30 @@ export function PainelDaConversa({ conversa, apagado, avisar, noCard }: { conver
     if (novo) novo.scrollIntoView({ block: 'nearest' });
     else if (l) l.scrollTop = l.scrollHeight;
   }, [aberto, !!lida, elLista]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!aberto || !destino) return null;
+  /* #547: girar o celular troca a gaveta pelo painel, e um portal que muda de destino recria tudo (o campo perde o texto e
+     o cursor). O painel fica num ponto só, que muda de lugar na página: o campo é o mesmo, e o foco volta a ele. */
+  const [ponto] = useState(() => Object.assign(document.createElement('div'), { className: 'conversa-ponto' }));
+  const [preso, setPreso] = useState(false);
+  useLayoutEffect(() => {
+    if (!aberto || !destino) return;
+    const comFoco = ponto.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
+    // mudar de lugar zera a rolagem da lista: o fim segue no fim, o resto fica onde estava
+    const l = lista.current;
+    const noFim = !!l && l.scrollHeight - l.clientHeight - l.scrollTop <= 2;
+    const rolada = l?.scrollTop ?? 0;
+    destino.append(ponto);
+    if (l) l.scrollTop = noFim ? l.scrollHeight : rolada;
+    comFoco?.focus({ preventScroll: true });
+    setPreso(true);
+  }, [aberto, destino, ponto]);
+  useLayoutEffect(
+    () => () => {
+      ponto.remove();
+      setPreso(false);
+    },
+    [aberto, ponto],
+  );
+  if (!aberto || !destino || !preso) return null;
   const eu = lida?.eu.toLowerCase() ?? '';
   const pessoas = lida?.pessoas ?? [];
   const fios = fiosDosComentarios(comentarios);
@@ -457,7 +480,7 @@ export function PainelDaConversa({ conversa, apagado, avisar, noCard }: { conver
           </footer>
           {soltando && createPortal(<AvisoDeSoltar texto="Vai para a conversa do card" />, document.body)}
         </aside>,
-        destino,
+        ponto,
       )}
       {/* fora do painel: a gaveta do tablet e o painel do computador trocam de lugar ao girar o celular, e a tela cheia fica */}
       {vendo && <ImagemEmTelaCheia imagens={imagens} aberta={vendo} origem={() => lista.current?.querySelector<HTMLElement>(`[data-arquivo="${vendo}"]`)} fechar={fecharAImagem} />}
