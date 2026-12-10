@@ -26,7 +26,7 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 - [ ] O asterisco ao lado do nome marca a coluna com um filtro diferente do geral.
 - [ ] O topo de cada coluna tem uma alça para arrastar e mudar a ordem; a coluna separada em etapas muda de lugar com as três colunas juntas. Os vizinhos deslizam. A ordem fica guardada por pessoa e vale também na Lista.
 - [ ] O topo das colunas fica sempre alinhado com o topo da Dock, também quando a praça está separada em etapas.
-- [ ] Na coluna separada nas três etapas, o topo de cada coluna de etapa diz de qual coluna ela é (Praças ou Filmes), antes do título com o ícone; não há rótulo acima das colunas.
+- [ ] Na coluna separada nas três etapas, o topo de cada coluna de etapa mostra só o ícone da coluna de origem (o de filme na Filmes, o dos filtros de praça na Praças), sem o nome, antes do título; não há rótulo acima das colunas.
 - [ ] A coluna Filmes usa o ícone de filme, e a coluna Praças usa o ícone dos filtros de praça. No filtro de praça da Dock, a Filmes aparece com o ícone de filme no lugar das letras FI.
 
 ## Colunas que aparecem
