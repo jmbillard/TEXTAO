@@ -42,6 +42,7 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 
 ## Subgrupos
 
+- [ ] Sem subgrupo, o card se arrasta para qualquer lugar da coluna, e essa ordem fica guardada por pessoa (vale também na Lista). No ⋮, a ordem pela data volta a ordenar por data; mover um card à mão volta para a ordem livre.
 - [ ] O subgrupo de dia tem o texto discreto, sem linha, e fica igual em todas as colunas.
 - [ ] Um clique recolhe o subgrupo.
 
@@ -96,6 +97,7 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 - [ ] A seção COLUNAS tem só as opções Trello e PROMeiro, no seletor padrão do app (o mesmo do LAYOUT), sem editor.
 - [ ] O ícone do PROMeiro mantém as cores dele no modo escuro.
 - [ ] A seção SUBGRUPO usa botões no estilo laranja.
+- [ ] Um toque no subgrupo escolhido desliga a separação: a coluna fica sem subgrupos, numa lista só.
 - [ ] Os filtros das praças acompanham as colunas escolhidas: ficam ligadas as praças que estão no layout; com todas no layout, todas ligadas.
 - [ ] As contagens ficam embaixo dos ícones, menos nos filtros.
 - [ ] Os filtros ligados (as praças e os demais) aparecem como pílulas pretas, na Dock aberta e na recolhida; na recolhida, sem a contagem dos cards.
