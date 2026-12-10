@@ -1205,7 +1205,8 @@ Com ou sem: **não existe MÉDIA** (ela só servia aos filmes do começo do mês
 com MÉDIA continua lá e se lê como "sem prioridade", também na linha do tempo). Tem uma cara só em todo o app: o
 **grifo** (o marca-texto) na claquete, onde quer que ela apareça (a Fila, a agenda e o card resumido, as Produções, a
 Pauta, o card aberto, a revisão, as buscas), sem texto nem pílula. Vem da **lista da prioridade que chega por e-mail**:
-o fluxo **PROMO: PRIORIDADE** do n8n grava cada lista na tabela prioridade (uma por dia, a claquete já exibida sai), e
+o fluxo **PROMO: PRIORIDADE** do n8n lê a lista da planilha anexada ao e-mail (o .xlsx, desde 10/12/2026) ou, sem
+anexo, da tabela no corpo, e grava cada lista na tabela prioridade (uma por dia, a claquete já exibida sai), e
 o PROMeiro lê dali pela chave da claquete; nas Produções, pela coluna da produção da arte que a lista preenche. O
 **ajuste à mão**: o clique direito no título (no toque, segurar o dedo) abre "Com prioridade" / "Sem prioridade", para
 quem tem "Atribuir arte e mudar a prioridade" (na praça; o servidor confere), com a caixinha do desfazer e a frase na
