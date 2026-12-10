@@ -158,7 +158,7 @@ describe('o projeto do Padeiro: o que o fluxo do n8n gravava', () => {
     expect(registros.projetos[0].fields).toMatchObject({ atracao: 'Os Pequenos Rastros', tipo: 'FILME', filme_ano: '2021' });
   });
 
-  it('a atração nova sem card: entra no cadastro com a categoria, o acervo próprio, as pastas e a key', async () => {
+  it('a atração nova sem card: entra no cadastro com a categoria, o acervo próprio e as pastas, sem key', async () => {
     const { enviar, ligada, registros, trello } = await preparado();
     const chave = await ligada();
     const pasta = `${SERVIDOR}/LA NA MINHA VILA/2026`;
@@ -167,9 +167,36 @@ describe('o projeto do Padeiro: o que o fluxo do n8n gravava', () => {
     const nova = registros.atracoes.find((a) => a.fields.atracao === 'LA NA MINHA VILA')!;
     // a categoria como já está no banco; o caminho de rede com a barra invertida
     expect(nova.fields).toMatchObject({ categoria: 'PROGRAMAS', acervo: 'próprio', projeto: '\\\\servidor-falso\\VFX\\PROGRAMAS\\LA NA MINHA VILA\\2026', output: '\\\\servidor-falso\\OUTPUT\\PROGRAMAS\\LA NA MINHA VILA' });
-    expect(registros.KEY_atracoes.find((k) => k.fields.key === 'LA NA MINHA VILA')?.fields.atracoes).toEqual([{ id: nova.id }]);
+    // #546: nenhuma key nasce com a atração
+    expect(registros.KEY_atracoes).toHaveLength(1);
     expect(registros.projetos).toHaveLength(1);
     expect(trello.pedidos).toEqual([]);
+  });
+
+  it('#546: o tipo sem categoria igual deixa a atração sem categoria, e nenhuma opção nova nasce', async () => {
+    const { enviar, ligada, registros } = await preparado();
+    const chave = await ligada();
+    await enviar(chave, envio({ atracao: { nome: 'Festival Novo', tipo: 'SHOWS', nova: true, pasta: `${SERVIDOR}/FESTIVAL NOVO/2026` } }));
+    const nova = registros.atracoes.find((a) => a.fields.atracao === 'Festival Novo')!;
+    expect(nova.fields).not.toHaveProperty('categoria');
+    expect(registros.KEY_atracoes).toHaveLength(1);
+    expect(JSON.stringify(registros.atracoes)).not.toContain('SHOWS');
+  });
+
+  it('#546: o tipo com categoria igual (sem caixa, acento, espaço nem símbolo) liga à categoria que já existe', async () => {
+    const { enviar, ligada, registros } = await preparado();
+    const chave = await ligada();
+    await enviar(chave, envio({ atracao: { nome: 'Festival Novo', tipo: '  prógramas ', nova: true, pasta: `${SERVIDOR}/FESTIVAL NOVO/2026` } }));
+    expect(registros.atracoes.find((a) => a.fields.atracao === 'Festival Novo')?.fields.categoria).toBe('PROGRAMAS');
+  });
+
+  it('#546: a atração que já existe só é ligada ao card, sem mexer na key nem na categoria', async () => {
+    const { enviar, ligada, registros } = await preparado();
+    const chave = await ligada();
+    const antes = JSON.stringify([registros.atracoes, registros.KEY_atracoes]);
+    await enviar(chave, envio({ atracao: { nome: 'Show da Noite', tipo: 'SHOWS', nova: true }, card: { id: card(2), claquete: 'Show da Noite 20/12 SP' } }));
+    expect(JSON.stringify([registros.atracoes, registros.KEY_atracoes])).toBe(antes);
+    expect(registros.ARTE_producao.find((l) => l.id === 'recPr2')?.fields.atracao).toEqual([{ id: 'recAtrShow' }]);
   });
 
   it('a atração nova num quadro: a pasta da atração é sem o quadro', async () => {

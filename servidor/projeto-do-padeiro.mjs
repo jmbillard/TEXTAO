@@ -6,8 +6,8 @@
  * 0. o registro do projeto: todo envio que se entende grava uma linha na tabela `projetos` (o `.aep`, a atração, o
  *    tipo, as pastas, o ano do filme, o login e a sigla do designer, o momento, o card, a versão e a hora em que chegou);
  * 1. a atração nova (só no `criado`, com `atracao.nova`): a mesma pelo nome (sem acentos, símbolos nem caixa) ou pela
- *    pasta já cadastrada não é criada de novo (`atracaoJaExistia`); senão entra no cadastro das atrações, com a key do
- *    nome (`atracaoCadastrada`);
+ *    pasta já cadastrada não é criada de novo (`atracaoJaExistia`); senão entra no cadastro das atrações, sem key e só com a
+ *    categoria que já existe e bate com o tipo (`atracaoCadastrada`, #546);
  * 2. o card da atração nova: o link `atracao` da linha do card na produção da arte (ARTE_producao) fica com ela em
  *    primeiro, e as que ele já tinha depois (`cardLigado`);
  * 3. o designer no card: o da chave do Padeiro (não o login nem a sigla do envio) entra no card, só se ainda não está
