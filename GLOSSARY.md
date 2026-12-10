@@ -656,13 +656,17 @@ O começo da claquete que aponta a atração (`CLINICA`, `PREMIO 2026`), na tabe
 uma atração só (#220): a mesma key em duas é um **conflito**, avisado no topo da página Atrações da Configuração com o
 "fica com…" (a key sai das outras). Até alguém resolver, o PROMeiro não escolhe pela key: a claquete pergunta qual das
 atrações é. As keys e os apelidos das pessoas (redatores, editores, designers) ficam só no Teable: o PROMeiro só lê.
+A key vem de quem cadastra pela tela (o "Cadastrar «nome»" e a Configuração); a atração nova do **projeto do Padeiro**
+nasce sem key (decisão do usuário, 10/12/2026, a mesma regra do fluxo do n8n).
 _Evitar_: padrão, apelido
 
 **Categoria da atração**:
 O gênero da atração (Novela, Esporte, Filme, Variedades…), a coluna `categoria` da tabela de atrações do Teable, lida e
 mudada na ficha da atração (Configuração › Atrações), com o filtro por categoria e o grupo "sem categoria". Entra no
 caminho da **base da edição**: sem ela, o caminho aparece com "CATEGORIA?" marcado e não se copia. Não é o **acervo da
-atração** (dentro de uma categoria há os três acervos).
+atração** (dentro de uma categoria há os três acervos). A atração nova do projeto do Padeiro leva a categoria que já
+existe e bate com o tipo do envio (sem caixa, acentos, espaços nem símbolos: "  séries " liga a SERIES); sem categoria
+igual, fica sem categoria e nenhuma opção nova nasce. A atração que já existe não muda de categoria.
 _Evitar_: tipo da atração, gênero (no código)
 
 **Base da edição**:
