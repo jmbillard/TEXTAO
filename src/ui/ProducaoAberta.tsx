@@ -1321,7 +1321,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
         : [];
   const origemNoMenu: ItemDoMenu[] = daArte
     ? veOTrello && (foraDoTrello || lida?.trello)
-      ? [{ nome: foraDoTrello ? 'Fora do Trello' : 'Abrir no Trello', icone: 'quadro', href: lida?.trello ?? undefined, desligado: foraDoTrello || !lida?.trello, fazer: () => undefined }]
+      ? [{ nome: foraDoTrello ? 'Fora do Trello' : 'Abrir no Trello', icone: 'trello', href: lida?.trello ?? undefined, desligado: foraDoTrello || !lida?.trello, fazer: () => undefined }]
       : []
     : posicao
       ? [{ nome: 'Abrir na Pauta', icone: 'edicao', href: hashDaPauta({ dia: posicao.dia }), mesmaAba: true, fazer: () => undefined }]

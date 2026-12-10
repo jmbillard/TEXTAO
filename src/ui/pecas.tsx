@@ -6,7 +6,7 @@ import { IconeDoSeletor } from './IconeDoSeletor';
 import { atracoesDaKeyEmConflito, claquetePadrao, seloCurto, programasConhecidos, semAcento } from '../modelo/vocabularios';
 import { pracasRegistradas, siglasDasPracas } from '../modelo/pracas';
 import { atalho, dataCurtaComDia, dataPorExtenso, ehMac, semMovimento, textoDaExibicao } from './util';
-import { Icone } from './icones';
+import { Icone, LogoDoTrello } from './icones';
 import { RABISCO } from './cena';
 import { useEstiloVisual } from './EstiloVisual';
 import { BolasDoLogo } from './Enfeites';
@@ -141,7 +141,7 @@ export function BotaoQueSeExpande({ icone, texto, lado = 'depois', className = '
   );
 }
 /**
- * O botão do Trello (#240), o mesmo em todo o PROMeiro: só o ícone do quadro na cor do Trello (`--trello`), que abre
+ * O botão do Trello (#240), o mesmo em todo o PROMeiro: só o logo do Trello (`LogoDoTrello`, #538), que abre
  * "Abrir no Trello" no hover e no foco (o `BotaoQueSeExpande`, com `href`); no toque, o texto fica à vista. Sem `href`
  * (o card que entrou pelo upload antigo, sem link), o ícone fica parado, com o porquê no `title`.
  * @param pequeno o ícone menor, para as linhas e os cards densos
@@ -152,7 +152,7 @@ export function BotaoDoTrello({ href, texto = 'Abrir no Trello', title, pequeno 
   const link = fora ? undefined : href;
   return (
     <BotaoQueSeExpande
-      icone={<Icone nome="quadro" tam={pequeno ? 14 : 16} traco={pequeno ? 2.2 : 1.9} />}
+      icone={<LogoDoTrello tam={pequeno ? 14 : 16} />}
       texto={fora ? 'Fora do Trello' : texto}
       href={link}
       lado={lado}

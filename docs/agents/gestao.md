@@ -51,7 +51,11 @@ Cada briefing traz, nesta ordem:
 6. **As cercas**:
    - o repositório é público: nenhum ID real, nome de pessoa ou endereço de webhook; o que é real vira variável de
      ambiente vazia em `stack.env.exemplo` e `docker-compose.yml`;
-   - n8n, Teable e Trello de verdade: só leitura;
+   - n8n e Teable de verdade: ler pode sempre, sem pedir, quando o trabalho precisar; criar ou mudar um fluxo, uma
+     tabela, um campo ou um registro só com a autorização do usuário para aquilo (decisão do usuário, 10/12/2026). As
+     chaves vêm nos segredos de rede do ambiente da sessão, e o proxy as injeta. Nenhuma chave, endereço ou ID entra no
+     repositório;
+   - Trello de verdade: só com a autorização do usuário, até para ler;
    - issues: o subagente não comenta nem fecha.
 7. **Como trabalhar**: skill `tdd`; `npx tsc --noEmit -p .` e os testes do arquivo com frequência, `npx vitest run`
    inteiro e `npm run lint` (oxlint, sai com 0) no fim; skill `code-review` desde o HEAD de partida; skill `deslop` no próprio diff e `unslop` nos textos da entrega (commit, relatório, documentos) antes de subir; commit em pt-BR com o rodapé de autoria e push na

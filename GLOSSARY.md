@@ -234,9 +234,11 @@ PROMeiro guarda no banco, como o **anexo** (entra no backup), com o tipo da conv
 "pôr no card" (#530), de quem mexe nos anexos do card, copia o arquivo para os anexos do card, com quem pôs, e a cópia
 vai ao Trello como os outros; o anexo guarda de que arquivo veio, a mensagem mostra "no card" e pôr de novo não
 duplica. Apagar o comentário apaga o arquivo, com o mesmo desfazer (a cópia posta no card fica); o aviso da menção diz o que veio ("uma
-imagem", "roteiro.pdf", "mensagem de voz, 0:42", "uma imagem e dois arquivos"). A **mensagem de voz** (#529) é o áudio
+imagem", "roteiro.pdf", "mensagem de voz, 0:42: “Oi, tudo bem…”", "uma imagem e dois arquivos"). A **mensagem de voz** (#529) é o áudio
 gravado no microfone ao lado do clipe, até 5 minutos, com a duração guardada junto; ela e todo áudio aparecem num
-player, que toca na página.
+player, que toca na página. A **transcrição** (#531) é o texto da mensagem de voz: o PROMeiro manda o áudio a um fluxo
+do n8n (`N8N_VOZ_TRANSCREVER`) e grava o que volta junto do arquivo; aparece embaixo do player ("Transcrição a
+caminho…" até chegar) e o aviso da menção mostra o começo dela. Sem o fluxo, ou com o n8n fora, a voz fica sem ela.
 _Evitar_: anexo (é o do card), mídia
 
 **Bloco de decupagem**:

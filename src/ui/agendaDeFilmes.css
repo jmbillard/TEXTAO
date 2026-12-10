@@ -45,7 +45,7 @@
 .filmes-busca .prod-busca-topo { position: relative; }
 .filmes-busca .prod-achado-abrir.filme-achado { grid-template-columns: 40px minmax(0, 1.6fr) minmax(0, 1fr) 110px; padding: 8px 14px 8px 8px; }
 .filme-achado-capa { position: relative; display: block; width: 40px; aspect-ratio: 2 / 3; border-radius: 5px; overflow: hidden; background: var(--neutro); }
-.filme-achado-capa img { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.35s var(--suave); }
+.filme-achado-capa img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.35s var(--suave); }
 .filme-achado-capa img.carregou { opacity: 1; }
 .filme-achado-capa .capa-sem-poster { padding: 4px; }
 .filme-achado-capa .capa-sem-poster svg { left: 50%; top: 50%; transform: translate(-50%, -50%); }
@@ -80,7 +80,7 @@
 .faixa-sessao ul { list-style: none; margin: 0; padding: 8px; display: grid; grid-auto-flow: column; grid-auto-columns: 158px; gap: 14px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-inline: 8px; border-radius: 14px; background: color-mix(in srgb, var(--tinta) 3.5%, var(--mesa)); scrollbar-width: thin; }
 .faixa-sessao li { scroll-snap-align: start; }
 
-.ficha-filme-capa img { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.35s var(--suave); }
+.ficha-filme-capa img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.35s var(--suave); }
 .ficha-filme-capa img.carregou { opacity: 1; }
 .poster-filme-rel { font: 500 11.5px/1 var(--sans); color: var(--ultra); }
 

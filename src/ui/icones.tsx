@@ -58,7 +58,6 @@ const D = {
   arquivo: 'M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z M14 3v5h5',
   copiar: 'M9.5 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9.5a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1z M5.5 15H4.5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1',
   imprimir: 'M6 9V3h12v6 M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2 M6 14h12v7H6z',
-  // o quadro do Trello: duas colunas, a da esquerda mais comprida
   // as exibições de "meus roteiros" (#103): por dia, quadro e por estado
   calendario: 'M4.5 6.25h15v14h-15z M4.5 10.75h15 M8.5 3.75v4 M15.5 3.75v4',
   // a escala da semana do Gantt da campanha (#256): o calendário com as linhas da semana
@@ -68,6 +67,8 @@ const D = {
   'tamanho-medio': 'M4.5 4.5h15v6h-15z M4.5 13.5h15v6h-15z',
   'tamanho-completo': 'M4.5 3.5h15v17h-15z M8 8h8 M8 11.5h8 M8 15h5',
   lista: 'M9 6h11 M9 12h11 M9 18h11 M4.5 6h.01 M4.5 12h.01 M4.5 18h.01',
+  // o quadro de colunas que não é do Trello (o Kanban, #538): duas colunas, a da esquerda mais comprida; o do Trello é o
+  // `LogoDoTrello`
   quadro: 'M5 3.5h14a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19V5A1.5 1.5 0 0 1 5 3.5z M8.6 7.6v8.4 M15.4 7.6v4.6',
   // a aba Filmes (#156): a tira de filme, com os furos dos dois lados
   filme: 'M5 3.5h14a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19V5A1.5 1.5 0 0 1 5 3.5z M7.5 3.5v17 M16.5 3.5v17 M3.5 8h4 M3.5 12h4 M3.5 16h4 M16.5 8h4 M16.5 12h4 M16.5 16h4',
@@ -143,18 +144,37 @@ const D = {
   mao: 'M10.3 10.5V5a1.5 1.5 0 0 1 3 0V9.5 M13.3 9V7.5a1.5 1.5 0 0 1 3 0v3 M16.3 9.5a1.5 1.5 0 0 1 3 0v4.5a6.5 6.5 0 0 1-6.5 6.5h-.6a6 6 0 0 1-4.7-2.3L4.9 14.5a1.5 1.5 0 0 1 2.3-1.9L10.3 15',
 } as const;
 
-export type NomeIcone = keyof typeof D;
+/** Os ícones de traço. */
+export type NomeDoTraco = keyof typeof D;
+/** Os ícones de traço e o logo do Trello (#538), que o `Icone` desenha pelo nome `trello`. */
+export type NomeIcone = NomeDoTraco | 'trello';
 
-/** Todos os ícones da biblioteca, para quem confere a biblioteca inteira (o desenho no centro do quadro, #298). */
-export const NOMES_DOS_ICONES = Object.keys(D) as NomeIcone[];
+/** Todos os ícones de traço da biblioteca, para quem confere a biblioteca inteira (o desenho no centro do quadro, #298). */
+export const NOMES_DOS_ICONES = Object.keys(D) as NomeDoTraco[];
 
 /** O traço de um ícone, para quem desenha o próprio <svg> (os Cadastros). */
-export const caminhoDoIcone = (nome: NomeIcone): string => D[nome];
+export const caminhoDoIcone = (nome: NomeDoTraco): string => D[nome];
 
 /** #459: os ícones de traço fixo (o lápis é um só no app inteiro: o mesmo desenho e o mesmo traço em todo lugar). */
 const TRACO_FIXO: Partial<Record<NomeIcone, number>> = { lapis: 1.8 };
 
+/**
+ * O logo do Trello (#538): o quadrado na cor do Trello (`--trello`) com as duas listas, a da esquerda mais comprida, no
+ * fundo do Trello (`--trello-fundo`). Só no que é do Trello (abrir o card, mandar, a conexão); o quadro de colunas que não
+ * é do Trello é o ícone `quadro`. Dentro de um botão desligado, o quadrado fica na cor do texto dele.
+ */
+export function LogoDoTrello({ tam = 16, style }: { tam?: number; style?: CSSProperties }) {
+  return (
+    <svg className="logo-do-trello" width={tam} height={tam} viewBox="0 0 24 24" aria-hidden="true" style={style}>
+      <rect className="logo-do-trello-fundo" x="2.5" y="2.5" width="19" height="19" rx="4" />
+      <rect className="logo-do-trello-lista" x="6" y="6" width="5" height="11.5" rx="1.2" />
+      <rect className="logo-do-trello-lista" x="13" y="6" width="5" height="7" rx="1.2" />
+    </svg>
+  );
+}
+
 export function Icone({ nome, tam = 16, traco = 1.9, style }: { nome: NomeIcone; tam?: number; traco?: number; style?: CSSProperties }) {
+  if (nome === 'trello') return <LogoDoTrello tam={tam} style={style} />;
   return (
     <svg width={tam} height={tam} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={TRACO_FIXO[nome] ?? traco} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={style}>
       <path d={D[nome]} />

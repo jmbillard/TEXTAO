@@ -3815,6 +3815,12 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .botao-que-se-expande:is(:hover, :focus-visible):not(:disabled) .botao-que-se-expande-texto { grid-template-columns: 1fr; opacity: 1; }
 @media (hover: none) { .botao-que-se-expande .botao-que-se-expande-texto { grid-template-columns: 1fr; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .botao-que-se-expande-texto { transition: none !important; } }
+/* o logo do Trello (LogoDoTrello, #538): o quadrado no azul do Trello com as listas no fundo do Trello; desligado, o
+   quadrado na cor do texto do botão (o cinza dele), sem o azul */
+.logo-do-trello { flex: none; }
+.logo-do-trello-fundo { fill: var(--trello); }
+.logo-do-trello-lista { fill: var(--trello-fundo); }
+:disabled .logo-do-trello-fundo, [aria-disabled='true'] .logo-do-trello-fundo { fill: currentColor; }
 /* o botão do Trello (#240): a mesma peça em todo o app, no azul do Trello */
 .botao-do-trello { height: 34px; padding: 0 9px; border: 0; border-radius: 10px; background: none; color: var(--trello); font: 500 13px var(--sans); text-decoration: none; cursor: pointer; transition: background-color var(--rapido) var(--suave); }
 .botao-do-trello:is(:hover, :focus-visible):not(:disabled) { background: var(--trello-fundo); outline: none; }

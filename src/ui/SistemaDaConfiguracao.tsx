@@ -9,7 +9,7 @@ import { CargaDasProducoes, resumoDaCarga } from './CargaDasProducoes';
 import type { AvisoDoTrelloNoSistema, ContagemDasProducoes, CopiaDosCadastros } from '../dados/armazenamento';
 import { SenhaDaRede } from './SenhaDaRede';
 import { EstadoDoBanco, TamanhosDoBancoNaTela, resumoDoBanco } from './BancoDaConfiguracao';
-import { Icone } from './icones';
+import { Icone, LogoDoTrello } from './icones';
 import { lidoHa, resumoDoAndamento, useAndamento } from './Andamento';
 import { lerHistoricoDaConfiguracao, lerListaDoPortainer, type EntradaDoHistorico, type ListaDoPortainer } from '../dados/armazenamento';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
@@ -86,7 +86,7 @@ export function SecaoDasConexoes({ conexoes, aberta, alternar, podeMudar, trocar
           {tem.trello && (
             <div className="cfg-con-l">
               <span className="cfg-con-ico" aria-hidden>
-                <Icone nome="quadro" tam={15} />
+                <LogoDoTrello tam={15} />
               </span>
               <span className="cfg-con-texto">
                 <b>Quadro do Trello</b>

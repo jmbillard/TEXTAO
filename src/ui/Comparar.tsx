@@ -5,7 +5,7 @@ import { diferencasDeArtes, diferencasDeTexto, mesmaPessoa, semelhanca, textoDeC
 import { exportar, pendencias } from '../modelo/exportar';
 import type { Meta, ProducaoCompleta, Roteiro } from '../modelo/tipos';
 import { letraEVersaoDoRoteiro, letraEVersaoNaTela, proximaLetraEVersao } from '../modelo/letraEVersao';
-import { Icone } from './icones';
+import { Icone, LogoDoTrello } from './icones';
 import { Riscado } from './Riscado';
 import { dataCurtaComDia, plural } from './util';
 import { VisorPdf } from './VisorPdf';
@@ -260,7 +260,7 @@ export function Comparar({ id, voltar, revisar, avisar, buscar }: Props) {
                 titulo={
                   np ? (
                     <a className="card-existente" href={np.url} target="_blank" rel="noreferrer">
-                      <Icone nome="quadro" tam={15} traco={2.2} />
+                      <LogoDoTrello tam={15} />
                       <b>{np.claquete}</b>
                       {np.entrada && <small>{diaDe(np.entrada)}</small>}
                     </a>

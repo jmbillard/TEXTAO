@@ -31,7 +31,7 @@ afterEach(async () => {
   parar = null;
 });
 
-async function preparado() {
+async function preparado({ env = {}, buscarNoN8n }: { env?: Record<string, string>; buscarNoN8n?: typeof fetch } = {}) {
   const pedidosAoTrello: string[] = [];
   const buscar = async (endereco: string, init: RequestInit = {}) => {
     pedidosAoTrello.push(`${init.method ?? 'GET'} ${new URL(endereco).pathname}`);
@@ -46,7 +46,7 @@ async function preparado() {
       atracoes: [],
     },
   });
-  const app = criarApp({ db, env: ENV, buscarNoTeable: teable, abrirPg: teable.abrirPg, cadastros: (env: Record<string, string>) => criarCadastros(env, { buscar: teable }), trello: (env: unknown, deps: Record<string, unknown>) => criarTrello(env, { ...deps, buscar }) });
+  const app = criarApp({ db, env: { ...ENV, ...env }, ...(buscarNoN8n ? { buscarNoN8n } : {}), buscarNoTeable: teable, abrirPg: teable.abrirPg, cadastros: (env: Record<string, string>) => criarCadastros(env, { buscar: teable }), trello: (env: unknown, deps: Record<string, unknown>) => criarTrello(env, { ...deps, buscar }) });
   const servidor = createServer(app);
   await new Promise<void>((ok) => servidor.listen(0, ok));
   parar = async () => {
@@ -404,5 +404,116 @@ describe('a mensagem de voz na conversa do card (#529)', () => {
     const mencoes = avisos.filter((x) => x.tipo === 'mencao');
     expect(mencoes.find((x) => x.texto === '@Edu Lopes ouve aí')).toMatchObject({ arquivos: 'mensagem de voz, 0:42' });
     expect(mencoes.find((x) => x.texto === '@Edu Lopes tudo junto')).toMatchObject({ arquivos: 'uma imagem e uma mensagem de voz' });
+  });
+});
+
+/* A transcrição da mensagem de voz (#531): depois que a voz sobe, o PROMeiro manda o áudio ao fluxo do n8n (o endereço vem
+   de N8N_VOZ_TRANSCREVER) e grava o texto que volta junto da mensagem. Aqui o n8n é falso: guarda o que recebeu e responde
+   o que o teste manda. Sem o fluxo, ou com o n8n fora, a voz fica sem transcrição e sem erro. */
+describe('a transcrição da mensagem de voz (#531)', () => {
+  type Quem = (c: string, i?: RequestInit) => Promise<Response>;
+  type Arquivo = { id: string; nome: string; transcricao?: string; transcrevendo?: boolean; duracao?: number };
+  const FLUXO = 'http://n8n.falso/webhook/transcrever';
+  const VOZ = Buffer.from([0x1a, 0x45, 0xdf, 0xa3, ...Array.from({ length: 60 }, (_, i) => i)]);
+  const subirVoz = (quem: Quem, url: string, nome = 'voz-08-12-14h05.weba', duracao = 42_300) =>
+    quem(`${url}/arquivo`, { method: 'POST', body: new Uint8Array(VOZ), headers: { 'content-type': 'application/octet-stream', 'x-arquivo': encodeURIComponent(nome), 'x-duracao': String(duracao) } });
+  const arquivoDe = async (r: Response) => ((await r.json()) as { arquivo: Arquivo }).arquivo;
+  const comentar = (quem: Quem, url: string, corpo: Record<string, unknown>) => quem(url, { method: 'POST', body: JSON.stringify(corpo) });
+  const lidos = async (quem: Quem, url: string) => ((await (await quem(url)).json()) as { comentarios: { arquivos: Arquivo[] }[] }).comentarios.flatMap((c) => c.arquivos);
+  /** Espera (até 1 s) a condição valer. */
+  const ate = async (cond: () => boolean | Promise<boolean>) => {
+    for (let i = 0; i < 100 && !(await cond()); i++) await new Promise((ok) => setTimeout(ok, 10));
+  };
+  /** Espera a voz sair do "a caminho" (com texto ou sem). */
+  const ateTerminar = async (quem: Quem, url: string) => {
+    await ate(async () => (await lidos(quem, url))[0]?.transcrevendo !== true);
+    return (await lidos(quem, url))[0];
+  };
+
+  /** O n8n falso: anota os pedidos (o endereço, o áudio e os campos) e responde com `responder`. */
+  function n8nFalso(responder: () => Response | Promise<Response>) {
+    const pedidos: { endereco: string; metodo: string; audio: Uint8Array; campos: Record<string, string>; nomeDoAudio: string; tipoDoAudio: string }[] = [];
+    const buscar = async (endereco: string, init: RequestInit = {}) => {
+      const form = init.body as FormData;
+      const audio = form.get('audio') as File;
+      pedidos.push({
+        endereco,
+        metodo: init.method ?? 'GET',
+        audio: new Uint8Array(await audio.arrayBuffer()),
+        nomeDoAudio: audio.name,
+        tipoDoAudio: audio.type,
+        campos: Object.fromEntries([...form.entries()].filter(([, v]) => typeof v === 'string').map(([k, v]) => [k, String(v)])),
+      });
+      return responder();
+    };
+    return { buscar: buscar as unknown as typeof fetch, pedidos };
+  }
+
+  it('o áudio vai ao fluxo, o texto volta e é gravado junto da mensagem; o aviso da menção mostra o começo dele', async () => {
+    const n8n = n8nFalso(() => Response.json({ texto: '  Oi Edu, preciso que você confira o chroma da abertura.  ' }));
+    const { ana, edu, url } = await preparado({ env: { N8N_VOZ_TRANSCREVER: FLUXO }, buscarNoN8n: n8n.buscar });
+    const voz = await arquivoDe(await subirVoz(ana, url));
+    await ate(() => n8n.pedidos.length > 0);
+    expect(n8n.pedidos).toHaveLength(1);
+    expect(n8n.pedidos[0]).toMatchObject({ endereco: FLUXO, metodo: 'POST', nomeDoAudio: 'voz-08-12-14h05.weba', tipoDoAudio: 'audio/webm', campos: { nome: 'voz-08-12-14h05.weba', mime: 'audio/webm', duracao_ms: '42300' } });
+    expect([...n8n.pedidos[0].audio]).toEqual([...VOZ]);
+    expect((await comentar(ana, url, { texto: '@Edu Lopes ouve aí', arquivos: [voz.id] })).status).toBe(201);
+    const pronto = await ateTerminar(ana, url);
+    expect(pronto).toMatchObject({ id: voz.id, transcricao: 'Oi Edu, preciso que você confira o chroma da abertura.' });
+    expect(pronto.transcrevendo).toBeUndefined();
+    const { avisos } = (await (await edu('/api/inicio/avisos')).json()) as { avisos: { tipo: string; arquivos?: string }[] };
+    expect(avisos.find((x) => x.tipo === 'mencao')?.arquivos).toBe('mensagem de voz, 0:42: “Oi Edu, preciso que você confira o chroma da abertura.”');
+  });
+
+  it('enquanto o texto não volta, a mensagem diz que a transcrição está a caminho; ao voltar, vira o texto', async () => {
+    let soltar: (r: Response) => void = () => {};
+    const n8n = n8nFalso(() => new Promise<Response>((ok) => (soltar = ok)));
+    const { ana, url } = await preparado({ env: { N8N_VOZ_TRANSCREVER: FLUXO }, buscarNoN8n: n8n.buscar });
+    const voz = await arquivoDe(await subirVoz(ana, url));
+    expect((await comentar(ana, url, { texto: '', arquivos: [voz.id] })).status).toBe(201);
+    await ate(() => n8n.pedidos.length > 0);
+    const [a] = await lidos(ana, url);
+    expect(a).toMatchObject({ id: voz.id, transcrevendo: true });
+    expect(a.transcricao).toBeUndefined();
+    soltar(Response.json({ texto: 'Já vai.' }));
+    expect(await ateTerminar(ana, url)).toMatchObject({ transcricao: 'Já vai.' });
+  });
+
+  it('sem o fluxo configurado, a voz funciona sem transcrição e sem o "a caminho"', async () => {
+    const n8n = n8nFalso(() => Response.json({ texto: 'não devia chamar' }));
+    const { ana, url } = await preparado({ buscarNoN8n: n8n.buscar });
+    const voz = await arquivoDe(await subirVoz(ana, url));
+    expect((await comentar(ana, url, { texto: 'oi', arquivos: [voz.id] })).status).toBe(201);
+    await new Promise((ok) => setTimeout(ok, 50));
+    expect(n8n.pedidos).toHaveLength(0);
+    const [lido] = await lidos(ana, url);
+    expect(lido).toMatchObject({ id: voz.id, duracao: 42_300 });
+    expect(lido.transcricao).toBeUndefined();
+    expect(lido.transcrevendo).toBeUndefined();
+  });
+
+  it.each([
+    ['o n8n responde com erro', () => new Response('quebrou', { status: 500 })],
+    ['o n8n responde com lixo', () => new Response('<html>oi</html>', { status: 200 })],
+    ['o n8n responde sem texto', () => Response.json({ texto: '   ' })],
+    ['o n8n está fora', () => Promise.reject(new Error('ECONNREFUSED'))],
+  ])('com falha (%s), a mensagem de voz fica sem transcrição e sem erro', async (_motivo, responder) => {
+    const n8n = n8nFalso(responder as () => Response | Promise<Response>);
+    const { ana, url } = await preparado({ env: { N8N_VOZ_TRANSCREVER: FLUXO }, buscarNoN8n: n8n.buscar });
+    const voz = await arquivoDe(await subirVoz(ana, url));
+    expect((await comentar(ana, url, { texto: '', arquivos: [voz.id] })).status).toBe(201);
+    await ate(() => n8n.pedidos.length > 0);
+    const lido = await ateTerminar(ana, url);
+    expect(lido).toMatchObject({ id: voz.id, duracao: 42_300 });
+    expect(lido.transcricao).toBeUndefined();
+    expect(lido.transcrevendo).toBeUndefined();
+  });
+
+  it('só a mensagem de voz é transcrita: o áudio do clipe (sem duração) não vai ao n8n', async () => {
+    const n8n = n8nFalso(() => Response.json({ texto: 'x' }));
+    const { ana, url } = await preparado({ env: { N8N_VOZ_TRANSCREVER: FLUXO }, buscarNoN8n: n8n.buscar });
+    await ana(`${url}/arquivo`, { method: 'POST', body: new Uint8Array(VOZ), headers: { 'content-type': 'application/octet-stream', 'x-arquivo': 'trilha.mp3' } });
+    await new Promise((ok) => setTimeout(ok, 50));
+    expect(n8n.pedidos).toHaveLength(0);
   });
 });

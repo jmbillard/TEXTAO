@@ -31,7 +31,7 @@ describe('o botão principal da revisão', () => {
       dica: 'Cria o card com as artes, os campos e o PDF · complexidade Média (Ctrl+Enter)',
       travado: false,
       acao: 'mandar',
-      icone: 'quadro',
+      icone: 'trello',
     });
   });
 
@@ -51,7 +51,7 @@ describe('o botão principal da revisão', () => {
       dica: 'Põe as artes novas no card que já existe · complexidade Média (Ctrl+Enter)',
       travado: false,
       acao: 'mandar',
-      icone: 'quadro',
+      icone: 'trello',
     });
   });
 
@@ -61,7 +61,7 @@ describe('o botão principal da revisão', () => {
       dica: 'Leva as artes desta versão ao card que já existe · complexidade Média (Ctrl+Enter)',
       travado: false,
       acao: 'mandar',
-      icone: 'quadro',
+      icone: 'trello',
     });
   });
 
@@ -72,7 +72,7 @@ describe('o botão principal da revisão', () => {
       dica: 'Cria o card com as artes, os campos e o PDF · complexidade Média (Ctrl+Enter)',
       travado: true,
       acao: 'nada',
-      icone: 'quadro',
+      icone: 'trello',
     });
   });
 
@@ -82,7 +82,7 @@ describe('o botão principal da revisão', () => {
       dica: 'o servidor não respondeu',
       travado: false,
       acao: 'mandar',
-      icone: 'quadro',
+      icone: 'trello',
       erro: true,
     });
     expect(decidirOBotao(revisao({ envio: { estado: 'erro' } })).dica).toBeUndefined();
@@ -129,7 +129,7 @@ describe('a pergunta da produção', () => {
       dica: 'Antes, compare com o que já está no Trello e decida',
       travado: true,
       acao: 'comparar',
-      icone: 'quadro',
+      icone: 'trello',
       perguntaProducao: true,
     });
   });
@@ -184,7 +184,7 @@ describe('sem o Trello (ADR 0013: o PROMeiro primeiro, conectores opcionais)', (
       dica: 'Leva as artes desta versão ao card que já existe · complexidade Média (Ctrl+Enter)',
       travado: false,
       acao: 'mandar',
-      icone: 'quadro',
+      icone: 'trello',
     });
   });
 
@@ -206,7 +206,7 @@ describe('o exemplo do tour', () => {
       dica: 'Cria o card com as artes, os campos e o PDF · complexidade Média (Ctrl+Enter)',
       travado: false,
       acao: 'tour',
-      icone: 'quadro',
+      icone: 'trello',
     });
   });
 

@@ -25,7 +25,7 @@ import {
   type FilmeNaSequencia,
 } from '../filmes/sequencia';
 import { anotacao, AvisoDoPreparo, Circulo, Presentes, taoVendo, Titulo, usePreviaAberta } from './Filmes';
-import { Icone } from './icones';
+import { Icone, LogoDoTrello } from './icones';
 import { LinkQuebrado } from './LinkQuebrado';
 import { BolinhaDeEstado, BotaoDoTrello } from './pecas';
 import { semMovimento } from './util';
@@ -394,7 +394,7 @@ function TelaFinal({
           {prontos(fim.prontos)} · {fim.pergunta} com pergunta
         </h2>
         <p className="sf-trello">
-          <Icone nome="quadro" tam={15} traco={2.2} />
+          <LogoDoTrello tam={15} />
           {fim.trello ? `${fim.trello} já no Trello` : 'nenhum no Trello ainda'}
         </p>
         {fim.pendencias.length > 0 && (
@@ -452,7 +452,7 @@ function TelaFinal({
           fim.pergunta > 0 && <p className="sf-dica">Os com pergunta ficam para o próximo envio.</p>
         )}
         <button className="botao primario" disabled={!ligado || !fim.prontos || indo} onClick={() => void enviar()}>
-          <Icone nome="quadro" tam={17} traco={2.2} />
+          <LogoDoTrello tam={17} />
           {indo ? 'Mandando…' : fim.prontos ? `Enviar ${prontos(fim.prontos)}` : 'Enviar'}
         </button>
       </div>
@@ -475,7 +475,7 @@ function MarcaDoCard({ s }: { s: FilmeNaSequencia }) {
   if (c.marca === 'trello')
     return (
       <span className="ficha-marca trello" aria-label="Já tem card">
-        <Icone nome="quadro" tam={12} traco={2.4} />
+        <LogoDoTrello tam={12} />
       </span>
     );
   return (
