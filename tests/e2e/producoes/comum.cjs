@@ -164,7 +164,7 @@ const coluna = (p, praca, k) => p.locator(`.quadro-coluna[data-alvo="trello:${pr
 /** As claquetes da coluna, só o nome (sem o sufixo das versões, #152, que versoesNosCards confere). */
 const claquetes = (p, praca, k) =>
   coluna(p, praca, k)
-    .locator('.prod-claquete')
+    .locator('.prod-claquete:not(.saindo .prod-claquete)')
     .evaluateAll((es) => es.map((e) => [...e.querySelectorAll('.prod-claquete-texto')].map((t) => [...t.childNodes].filter((n) => !n.classList?.contains('sufixo-versoes')).map((n) => n.textContent).join('')).join('').replace(/\s+/g, ' ').trim()));
 
 const contas = async (p, praca) => Promise.all(['entrada', 'produzindo', 'entregue'].map(async (k) => Number(await coluna(p, praca, k).locator('.quadro-coluna-n').textContent())));
