@@ -1436,19 +1436,19 @@ async function asVersoesDaClaquete(navegador, url, db) {
 }
 
 /**
- * As entregas por versão do card do editor (#504, #459): a Festa da Vila com as versões N, A e H (à mão) tem no pé os
+ * As entregas por versão do card do editor (#504, #459): a Novela Sol, sem código na pauta, com as versões N, A e H (à mão: com o código na pauta, a pauta manda, #442) tem no pé os
  * botões da N e da A e, no menu "…", o grupo Entregas só com a H, separado do "Abrir na Pauta" pelo fio. Entregue a N,
  * a A e a H sobem para os botões e o grupo some; a Lia (designer) não vê nenhuma entrega. Computador e celular, claro e
  * escuro; nada vaza.
  */
 async function asEntregasDoCard(navegador, url, db) {
-  const festa = `Festa da Vila(Prologo)${diaMes(mais(hoje, 2))}`;
-  const prod = db.prepare('SELECT id FROM producoes WHERE claquete = ?').get(festa);
-  assert.ok(prod, 'a Produção da Festa da Vila');
+  const novela = `Novela Sol ${diaMes(mais(hoje, 1))}`;
+  const prod = db.prepare('SELECT id FROM producoes WHERE claquete = ?').get(novela);
+  assert.ok(prod, 'a Produção da Novela Sol');
   db.prepare("INSERT INTO usuarios (email, nome, visto_em, papel, papel_por, papel_em) VALUES (?, 'Carla Duarte', '', 'editor', 'teste', ?) ON CONFLICT (email) DO UPDATE SET papel = 'editor'").run(CARLA, new Date().toISOString());
   const limpar = () => {
     db.prepare('DELETE FROM versoes_montadas WHERE producao = ?').run(prod.id);
-    db.prepare('DELETE FROM editadas WHERE claquete LIKE ?').run('FESTA DA VILA%');
+    db.prepare('DELETE FROM editadas WHERE claquete LIKE ?').run('NOVELA SOL%');
   };
   limpar();
   const guardar = (p, versoes) => p.evaluate(async ([id, v]) => (await fetch('/api/apelidos', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ producao: id, versoes: v }) })).status, [prod.id, versoes]);
@@ -1468,7 +1468,7 @@ async function asEntregasDoCard(navegador, url, db) {
       assert.equal(await guardar(p, 'NAH'), 200, 'as versões N, A e H à mão');
       await p.reload();
       await p.locator('.pauta-sanfona').waitFor();
-      const item = cardDe(celula(p, 'Carla Duarte', hoje), 'Festa da Vila');
+      const item = cardDe(celula(p, 'Ana Ribeiro', hoje), novela);
       await item.locator('.versoes-da-claquete').waitFor();
       await item.locator('.pauta-claquete-botao').click();
       const card = painel(p).locator('.cu');
@@ -1520,7 +1520,7 @@ async function asEntregasDoCard(navegador, url, db) {
     {
       const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 } });
       await p.locator('.pauta-sanfona').waitFor();
-      const item = cardDe(celula(p, 'Carla Duarte', hoje), 'Festa da Vila');
+      const item = cardDe(celula(p, 'Ana Ribeiro', hoje), novela);
       await item.locator('.pauta-claquete-botao').click();
       const card = painel(p).locator('.cu');
       await card.locator('.cu-corpo-do-card').waitFor();
