@@ -24,6 +24,7 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 - [ ] Um clique no nome recolhe os cards da coluna, e outro clique mostra de novo.
 - [ ] A Entregue começa recolhida.
 - [ ] O asterisco ao lado do nome marca a coluna com um filtro diferente do geral.
+- [ ] O topo de cada coluna tem uma alça para arrastar e mudar a ordem: a coluna de um designer, de uma praça ou de uma atração, e o grupo das três etapas de uma praça, que muda de lugar inteiro. Os vizinhos deslizam, e a ordem nova é a mesma do editor das colunas.
 - [ ] O topo das colunas fica sempre alinhado com o topo da Dock, também quando a praça está separada em etapas.
 - [ ] Na praça separada nas três etapas, as duas letras da praça ficam dentro do topo de cada coluna, antes do título com o ícone; não há rótulo da praça acima das colunas.
 
@@ -100,6 +101,7 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 - [ ] Com um filtro ligado, a coluna que fica vazia some.
 - [ ] Quando os filtros não deixam nada à vista, um aviso diz isso no lugar do quadro.
 - [ ] Aberta, mostra os nomes, os ícones dos filtros e os separadores.
+- [ ] Aberta, não tem título em cima; só o botão de recolher.
 - [ ] Recolhida, tem os mesmos separadores entre as seções que a aberta.
 - [ ] O topo fica alinhado com o topo das colunas.
 - [ ] O lápis de editar fica em cima do seletor de colunas, depois do texto.
