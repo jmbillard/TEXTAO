@@ -167,3 +167,8 @@
 
 /* #520: o título "Produções" só para o leitor de tela (a tela não o mostra) */
 .prod-titulo-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* o controle provisório do topo (até a Dock, #521): com as praças, as ferramentas quebram a linha em vez de passar da
+   largura da página */
+.prod-ferramentas:has(.prod-pracas-do-quadro) { flex: 1 1 auto; min-width: 0; flex-wrap: wrap; justify-content: flex-start; row-gap: 8px; }
+.prod-filtros.prod-pracas-do-quadro { flex-wrap: wrap; row-gap: 8px; }
