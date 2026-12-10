@@ -63,6 +63,7 @@ import { membroDoTokenDaConfiguracao } from '../src/modelo/autoriaDoTrello.ts';
 import { ehSessaoDaTarde } from './exibicao.mjs';
 // a chave da claquete é a do navegador (a mesma da "versão nova" na fila): o módulo é lido pelo Node sem os tipos
 import { chaveDaClaquete, registrarVocabulario } from '../src/modelo/vocabularios.ts';
+import { atracaoPelaEstrutura } from '../src/modelo/estruturaDaClaquete.ts';
 import { MARCA_TODAS, pracaDaSigla, pracaPadrao, pracasDaConfiguracao, pracasDoTrello, pracasParaONavegador, pracasRegistradas, semPracaNoComeco, semPracaNoFim, siglasDasPracas } from '../src/modelo/pracas.ts';
 import { acertarNArtesUmaVez, artesComOEstado, artesParaOCardDoTexto, contarArtes, espalhadasDoTexto, foraDoCardDoTexto, fogoNoNivel, itensDoTexto, semAsIguais, textoDaVersao, textoDoRoteiro, versoesLidas } from './artes.mjs';
 import { completarAsPracasSemOpcao, conferirSecaoPracas, criarOpcoesDasNovas, lerOQuadro, lerQuadro, lerSecaoPracas, mudancasDaSecao, pracasSalvas, secaoDoPedido } from './configuracao-pracas.mjs';
@@ -428,24 +429,13 @@ async function identificar(req, env, { teste = false, sessoes = null } = {}) {
 const semAcentoMin = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
 /**
- * A atração que a claquete reconhece pelas keys dos cadastros, com a regra do navegador (`acharPrograma`): a key mais
- * longa no começo (também depois da praça escrita na frente, "RIO"); sem key, o nome da atração (8 letras ou mais) no meio.
+ * A atração que a claquete reconhece pelas keys dos cadastros, com a regra do navegador (`acharPrograma`): a estrutura
+ * da claquete (#448), a key mais longa no começo da cabeça, fora do parêntese (também depois da praça escrita na frente,
+ * "RIO"); sem key, o nome da atração (8 letras ou mais) na cabeça. O que só está dentro do parêntese não decide.
  * @param programas [{ nome, chaves }]  @returns o nome, ou '' se nenhuma reconhece
  */
 export function atracaoPelaClaquete(claquete, programas, pracas = pracasRegistradas()) {
-  const n = semAcentoMin(claquete);
-  if (!n) return '';
-  const comeco = [n, semPracaNoComeco(n, pracas)];
-  let melhor = null;
-  for (const p of programas)
-    for (const c of (p.chaves ?? []).map(semAcentoMin).filter(Boolean))
-      if (comeco.some((x) => x === c || x.startsWith(c + ' ')) && (!melhor || c.length > melhor.tam)) melhor = { nome: p.nome, tam: c.length };
-  if (melhor) return melhor.nome;
-  for (const p of programas) {
-    const nome = semAcentoMin(p.nome);
-    if (nome.length >= 8 && ` ${n} `.includes(` ${nome} `) && (!melhor || nome.length > melhor.tam)) melhor = { nome: p.nome, tam: nome.length };
-  }
-  return melhor?.nome ?? '';
+  return atracaoPelaEstrutura(String(claquete ?? ''), programas, pracas).naCabeca[0] ?? '';
 }
 
 /**
@@ -485,13 +475,12 @@ const AMOSTRA_RECONHECIDAS = 20;
  * @returns {{ keys: object[], reconhecidas: { total: number, amostra: string[] } }}
  */
 export function semCadastro(claquetes, programas, ignoradas = new Set(), pracas = pracasRegistradas()) {
-  const lista = programas.map((p) => ({ nome: p.nome, n: semAcentoMin(p.nome), chaves: (p.chaves ?? []).map(semAcentoMin).filter(Boolean) }));
-  // compara a claquete inteira e também a key dela (sem a praça na frente: "Rio Fut(...)" → FUT)
+  const lista = programas.map((p) => ({ chaves: (p.chaves ?? []).map(semAcentoMin).filter(Boolean) }));
+  // a regra do navegador (a cabeça da claquete, #448) e também a key dela (sem a praça na frente: "Rio Fut(...)" → FUT)
   const reconhece = (claquete) => {
-    const n = semAcentoMin(claquete);
+    if (atracaoPelaClaquete(claquete, programas, pracas)) return true;
     const k = semAcentoMin(chaveDaAtracao(claquete, pracas));
-    const comeca = (x, c) => !!x && (x === c || x.startsWith(c + ' '));
-    return lista.some((p) => p.chaves.some((c) => comeca(n, c) || comeca(k, c)) || (p.n.length >= 8 && ` ${n} `.includes(` ${p.n} `)));
+    return !!k && lista.some((p) => p.chaves.some((c) => k === c || k.startsWith(c + ' ')));
   };
   const grupos = new Map();
   const reconhecidas = new Map();

@@ -64,9 +64,9 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
   const instancia = instanciaDasPaginas();
   const paginas = paginasQueVe(permissoes, instancia);
   // o Andamento (#242), o Histórico e o Portainer (#330) moram no Sistema: a coluna marca o Sistema
-  // #437: sem o GitHub, o Andamento não existe (o endereço dele leva ao Sistema); na demonstração, que ignora as
-  // variáveis do stack, o "Pode apagar do Portainer" também não
-  const noAndamento = pagina === 'andamento' && admin && temConector('github');
+  // #437, #448: na demonstração, que ignora as variáveis do stack, o Andamento sem o GitHub não existe (o endereço dele
+  // leva ao Sistema), e o "Pode apagar do Portainer" também não; no PROMeiro de verdade, ele fica com o aviso do que falta
+  const noAndamento = pagina === 'andamento' && admin && (temConector('github') || !ehDemonstracao());
   const doSistema = (pagina === 'historico' || (pagina === 'portainer' && !ehDemonstracao())) && admin ? pagina : null;
   // a Correção de grafia (#267) mora ao lado da Edição: a coluna marca a Edição (ou a primeira que a pessoa vê)
   const naGrafia = pagina === 'grafia' && pode('manutencao');

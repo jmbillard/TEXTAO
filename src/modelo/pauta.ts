@@ -14,6 +14,7 @@ import { nomeComparavel } from './ligarPeloNome.ts';
 import { contaAsProntas } from './alteracoes.ts';
 import type { Etapa } from './producao.ts';
 import { chaveDaClaquete, chaveDaClaqueteNoPadrao, lerDataDaClaquete } from './vocabularios.ts';
+import { lerOCodigoNoFim } from './estruturaDaClaquete.ts';
 
 export type TipoDaLinha = 'claquete' | 'tarefa' | 'aviso' | 'info';
 
@@ -289,7 +290,8 @@ export function linhaDaPauta(b: LinhaBruta): LinhaDaPauta | null {
   const tipo = tipoDaLinha(texto, b.anotacao);
   // a claquete mostra qualquer código (o desconhecido, cru); a tarefa sem data ("ESPECIAL (MES)"), só o conhecido; o
   // aviso é um recado, não tem versão
-  const lidas = tipo === 'aviso' || tipo === 'info' ? null : lerVersoes(texto, dia);
+  // #448: o parêntese que não parece código é complemento, parte do nome ("Gala 6/12 (Making Maes)")
+  const lidas = tipo === 'aviso' || tipo === 'info' ? null : lerOCodigoNoFim(texto, dia);
   const { versoes, semVersao } = lidas && (tipo === 'claquete' || lidas.versoes.every((v) => v.conhecida)) ? lidas : { versoes: [], semVersao: texto };
   return {
     id: String(b.id ?? ''),
@@ -431,7 +433,7 @@ export function lerVersoes(claquete: string, diaDaLinha: string): { versoes: Ver
 /**
  * A leitura das versões que valem como versão (#439): só o código que o PROMeiro conhece (M D P N A H, DIA, MÊS, MNT).
  * O que está entre parênteses e ele não conhece ("Fant(Making Maes)") é do título: fica no nome, e não há versão. A
- * leitura crua (`lerVersoes`) continua para a chave dos cruzamentos e para a correção de grafia.
+ * leitura crua (`lerVersoes`) fica para quem separa o complemento do código que parece código (`lerOCodigoNoFim`, #448).
  */
 export function lerVersoesConhecidas(claquete: string, diaDaLinha: string): { versoes: Versao[]; semVersao: string } {
   const lida = lerVersoes(claquete, diaDaLinha);

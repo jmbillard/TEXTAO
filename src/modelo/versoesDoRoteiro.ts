@@ -14,6 +14,7 @@ import { claqueteNoPadrao } from './correcaoDeGrafia.ts';
 import { MARCA_TODAS, pracasRegistradas, semPracaNoFim, type Praca } from './pracas.ts';
 import { chaveDaClaqueteNoPadrao, lerDataDaClaquete } from './vocabularios.ts';
 import { letraEVersaoNoFimDoNome } from './letraEVersao.ts';
+import { lerOCodigoNoFim } from './estruturaDaClaquete.ts';
 
 /** A ordem das letras do padrão, a de exibição (M D P N A H, #280): as versões lidas vêm sempre nela. */
 const ORDEM = ORDEM_DAS_VERSOES;
@@ -106,25 +107,27 @@ function soODiaDaSemana(textos: readonly string[], data: Date, hoje: string): Ve
   return { codigo: letra, rotulo: rotuloDaSemana(letra, dia), conhecida: true, aConferir: true };
 }
 
-/** A claquete com outro código de versão, no padrão (entre parênteses, no fim): o resto dela fica como está. */
+/** A claquete com outro código de versão, no padrão (entre parênteses, no fim): o resto dela fica como está, com o
+    complemento (#448: "Fant(Interpol)" vira "Fant(Interpol) (AH)"). */
 export function claqueteComAsVersoes(claquete: string, codigo: string): string {
   const texto = claqueteNoPadrao(claquete.trim());
-  const { versoes, semVersao } = lerVersoes(texto, '');
+  const { versoes, semVersao } = lerOCodigoNoFim(texto, '');
   const espaco = versoes.length ? /^\s*/.exec(texto.slice(semVersao.length))![0] : ' ';
   return `${semVersao}${espaco}(${codigo})`;
 }
 
 /**
  * O nome da claquete no padrão, sem o código das versões e sem a praça no fim (a mesma chave que a pauta e as Produções
- * usam para cruzar, `chaveDaClaqueteNoPadrao`): junta as grafias e os códigos do mesmo nome. Acha a linha da planilha
- * da edição (#334) e liga a letra nova à anterior (ADR 0015). Não é a chave do apelido: o apelido mora no id da
- * Claquete (ADR 0015), nunca no nome.
+ * usam para cruzar, `chaveDaClaqueteNoPadrao`): junta as grafias e os códigos do mesmo nome. O complemento entre
+ * parênteses fica na chave (#448: "Gala 6/12 (Making Maes)" não é "Gala 6/12"); só o código sai (`lerOCodigoNoFim`).
+ * Acha a linha da planilha da edição (#334) e liga a letra nova à anterior (ADR 0015). Não é a chave do apelido: o
+ * apelido mora no id da Claquete (ADR 0015), nunca no nome.
  * @param pracas as praças da configuração (a do fim sai da chave)
  */
 export function chaveSemAsVersoes(claquete: string, pracas: readonly Praca[] = pracasRegistradas()): string {
   const texto = claqueteNoPadrao(claquete.trim());
   if (!texto) return '';
-  return semPracaNoFim(chaveDaClaqueteNoPadrao(lerVersoes(texto, '').semVersao), pracas, [MARCA_TODAS]);
+  return semPracaNoFim(chaveDaClaqueteNoPadrao(lerOCodigoNoFim(texto, '').semVersao), pracas, [MARCA_TODAS]);
 }
 
 /** De onde vieram as versões da claquete (#121, #152, #334): à mão no apelido (as versões à mão ou o código digitado
@@ -201,14 +204,15 @@ export function nomeComOSufixo(nome: string, versoes: readonly Versao[], mostrar
 }
 
 /** O nome sem o código das versões no fim, também quando a praça vem depois dele ("Show 27/11 (H) RJ" → "Show 27/11
-    RJ"): o sufixo vai depois de tudo, e o código não aparece duas vezes. Sem código, o nome como está. */
+    RJ"): o sufixo vai depois de tudo, e o código não aparece duas vezes. Sem código, o nome como está; o complemento
+    entre parênteses fica (#448: o caminho da pasta de "Gala 6/12 (Making Maes)" leva o parêntese). */
 export function nomeSemOCodigo(nome: string): string {
   const texto = nome.trim();
-  const direto = lerVersoes(texto, '');
+  const direto = lerOCodigoNoFim(texto, '');
   if (direto.versoes.length) return direto.semVersao;
   const semPraca = semPracaNoFim(texto);
   if (semPraca === texto) return texto;
-  const antes = lerVersoes(semPraca, '');
+  const antes = lerOCodigoNoFim(semPraca, '');
   return antes.versoes.length ? `${antes.semVersao}${texto.slice(semPraca.length)}` : texto;
 }
 

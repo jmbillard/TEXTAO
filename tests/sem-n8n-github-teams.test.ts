@@ -1,5 +1,6 @@
 /* Sem conector, nada fala dele (#437, no rastro do #436 e do ADR 0013): vale também para o n8n, o GitHub (o Andamento)
-   e o Teams. Sem eles, somem a frase do n8n no Montar a pauta, o Andamento do Sistema (com o aviso do que falta) e a
+   e o Teams. Sem eles, somem a frase do n8n no Montar a pauta, o Andamento do Sistema (só na demonstração, #448: no
+   PROMeiro de verdade ele fica, com o aviso do que falta) e a
    página Teams da Configuração, com o Cartão do Teams da Edição. Com eles, e com o servidor que não diz nada, as telas
    ficam como sempre. Valores inventados. */
 import { createElement } from 'react';
@@ -83,8 +84,14 @@ describe('o Andamento no Sistema', () => {
     expect(secoesDoSistema(secoes()).andamento).toBe(true);
   });
 
-  it('sem o GitHub, a seção sai, e com ela o aviso do que falta', () => {
-    expect(secoesDoSistema(secoes({ ...TODOS_OS_CONECTORES, github: false })).andamento).toBe(false);
+  it('sem o GitHub, no PROMeiro de verdade, a seção fica, com o aviso do que falta (#448)', () => {
+    expect(secoesDoSistema(secoes({ ...TODOS_OS_CONECTORES, github: false })).andamento).toBe(true);
+    expect(secoesDoSistema(secoes({ ...TODOS_OS_CONECTORES, github: false }), { demonstracao: false }).andamento).toBe(true);
+  });
+
+  it('sem o GitHub, na demonstração, a seção sai (#448); com ele, fica', () => {
+    expect(secoesDoSistema(secoes({ ...TODOS_OS_CONECTORES, github: false }), { demonstracao: true }).andamento).toBe(false);
+    expect(secoesDoSistema(secoes(TODOS_OS_CONECTORES), { demonstracao: true }).andamento).toBe(true);
   });
 });
 

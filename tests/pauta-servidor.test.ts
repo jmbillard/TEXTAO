@@ -164,7 +164,8 @@ describe('a Semana da pauta da edição', () => {
           linha('recV1', 'Show da Tarde 4/12 Dp', 'Beto Tarde', '2026-11-27', ['14:00', '22:53']),
           linha('recV2', 'Festival 3/1 (MÊS)', 'Ana Manhã', '2026-11-27', ['06:00', '15:00']),
           linha('recV3', 'Especial de Verão (MES)', 'Ana Manhã', '2026-11-27', ['06:00', '15:00']),
-          linha('recV4', 'Show da Tarde 28/11 (XYZ)', 'Beto Tarde', '2026-11-27', ['14:00', '22:53']),
+          linha('recV4', 'Show da Tarde 28/11 (A/H)', 'Beto Tarde', '2026-11-27', ['14:00', '22:53']),
+          linha('recV7', 'Show da Tarde 28/11 (Making Of)', 'Beto Tarde', '2026-11-27', ['14:00', '22:53']),
           linha('recV5', 'CALHAUS (VER LISTA)', null, '2026-11-27', ['08:00', '17:00']),
           linha('recV6', 'TROCAR A GRADE (AH)', 'Carla Noite', '2026-11-27', ['22:00', '06:00'], { anotacao: true }),
         ],
@@ -181,8 +182,11 @@ describe('a Semana da pauta da edição', () => {
     // a tarefa (com ou sem código) fica de fora (#199): as versões dela estão no teste do modelo (pauta-versoes)
     expect(por('recV3')).toBeUndefined();
     expect(por('recV5')).toBeUndefined();
-    // o desconhecido vem cru na claquete; o aviso não ganha versão desconhecida nem versão nenhuma
-    expect(por('recV4')).toMatchObject({ semVersao: 'Show da Tarde 28/11', versoes: [{ codigo: 'XYZ', rotulo: 'XYZ', conhecida: false }] });
+    // o desconhecido que parece código vem cru na claquete; o aviso não ganha versão desconhecida nem versão nenhuma
+    expect(por('recV4')).toMatchObject({ semVersao: 'Show da Tarde 28/11', versoes: [{ codigo: 'A/H', rotulo: 'A/H', conhecida: false }] });
+    // o que não parece código é complemento, parte do nome (#448): é outra claquete, que não cruza com a Produção
+    // "Show da Tarde 28/11" e fica fora da Pauta (ADR 0008)
+    expect(por('recV7')).toBeUndefined();
     expect(por('recV6')).toMatchObject({ tipo: 'aviso', semVersao: 'TROCAR A GRADE (AH)', versoes: [] });
     // sem código, a linha inteira
     expect(por('recP5')).toMatchObject({ semVersao: 'Novela Sol 24/11-2', versoes: [] });

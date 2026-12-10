@@ -87,7 +87,9 @@ const PAUTA = [
   // o aviso é um recado: não é corrigido
   linha('Trocar a grade (ah)', 'Carla Duarte', '2026-11-27', true),
   // o código desconhecido
-  linha('Show Extra 28/11 (XYZ)', 'Bruno Teixeira', '2026-11-27'),
+  linha('Show Extra 28/11 (A/H)', 'Bruno Teixeira', '2026-11-27'),
+  // #448: o parêntese que não parece código é complemento, parte do nome: não é apontado
+  linha('Show Extra 28/11 (Making Of)', 'Bruno Teixeira', '2026-11-27'),
 ];
 
 async function abrir(navegador, url, opcoes, { email = LIA, hash = '#/configuracao/grafia' } = {}) {
@@ -167,8 +169,8 @@ async function noComputador(navegador, url, teable, tema) {
   // os códigos desconhecidos, à parte, sem correção
   const naoReconhecido = grupo(p, 'nao-reconhecido');
   assert.equal((await naoReconhecido.locator('h2').textContent()).trim(), 'Não reconhecido');
-  assert.deepEqual(await textos(naoReconhecido.locator('.cor-tabela tbody tr .cor-de-para')), ['Show Extra 28/11 (XYZ)']);
-  assert.deepEqual(await textos(naoReconhecido.locator('mark.cor-desconhecido')), ['(XYZ)']);
+  assert.deepEqual(await textos(naoReconhecido.locator('.cor-tabela tbody tr .cor-de-para')), ['Show Extra 28/11 (A/H)']);
+  assert.deepEqual(await textos(naoReconhecido.locator('mark.cor-desconhecido')), ['(A/H)']);
   assert.equal(await naoReconhecido.locator('.cor-seta').count(), 0);
   // nem a tarefa, nem o aviso, nem o que já está no padrão
   for (const texto of ['CALHAUS', 'Trocar a grade', 'Novela Sol 28/11', 'Grade da Noite', 'Quem Ama']) assert.equal(await p.locator('.cor-tabela', { hasText: texto }).count(), 0, texto);
@@ -336,7 +338,7 @@ async function aBusca(navegador, url, opcoes, sufixo) {
   const corrigir = grupo(p, 'corrigir');
   await corrigir.locator('.cor-conta', { hasText: /^1$/ }).waitFor();
   assert.deepEqual(await textos(corrigir.locator('.cor-tabela tbody tr .cor-de-para')), ['Jogo Final 4/12 Dp → Jogo Final 4/12 (DP)']);
-  assert.deepEqual(await textos(grupo(p, 'nao-reconhecido').locator('.cor-tabela tbody tr .cor-de-para')), ['Show Extra 28/11 (XYZ)']);
+  assert.deepEqual(await textos(grupo(p, 'nao-reconhecido').locator('.cor-tabela tbody tr .cor-de-para')), ['Show Extra 28/11 (A/H)']);
   assert.equal((await p.locator(nadaNasAtracoes).textContent()).trim(), 'nada com “bruno” nas Atrações');
   assert.equal(await p.locator(nadaNasAtracoes).evaluate((e) => !!e.closest('.vaga-y')), true, 'o vazio dentro da vaga');
   assert.equal((await atracoes.locator('.cor-conta').textContent()).trim(), '0');

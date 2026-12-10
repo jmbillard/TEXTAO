@@ -3,7 +3,7 @@ import type { Meta } from '../modelo/tipos';
 import { claquetePadrao } from '../modelo/vocabularios';
 import { apelidoDoRoteiro } from '../dados/apelidos';
 import { dataPorExtenso } from './util';
-import { diaDeBrasilia } from '../modelo/prazo';
+import { diaDeBrasilia, diaEHoraDoPrazo } from '../modelo/prazo';
 import { filaDaRevisao } from '../modelo/botaoDaRevisao';
 
 /**
@@ -143,11 +143,8 @@ export type CriterioDaAgenda = 'exibicao' | 'entrada' | 'entrega';
 export const CRITERIOS: CriterioDaAgenda[] = ['exibicao', 'entrada', 'entrega'];
 export const NOME_DO_CRITERIO: Record<CriterioDaAgenda, string> = { exibicao: 'exibição', entrada: 'entrada', entrega: 'entrega' };
 
-/** O dia (local) de um instante ISO; vazio se não for uma data. */
-const diaDoInstante = (s: string | null | undefined) => {
-  const t = s ? Date.parse(s) : NaN;
-  return Number.isNaN(t) ? '' : isoLocal(new Date(t));
-};
+/** O dia de um instante ISO em Brasília, em qualquer aparelho (#448, como o "hoje" do #437); vazio se não for uma data. */
+const diaDoInstante = (s: string | null | undefined) => (s && !Number.isNaN(Date.parse(s)) ? diaEHoraDoPrazo(s).dia : '');
 
 /** Quando o card entrou na produção da arte: a data_entrada da ARTE_producao; sem ela, a hora do envio pelo PROMeiro.
     O card que já estava lá (duplicado) não entrou pelo envio: sem a data_entrada, não se sabe. */
@@ -279,9 +276,10 @@ function diaCurto(iso: string, agora: Date): string {
   const d = dataDoIso(iso);
   return `${DIAS_CURTOS[d.getDay()]} ${d.getDate()}`;
 }
+/** A hora de um instante ISO em Brasília (#448), como o pé do card escreve: "9h05", "22h30". */
 const horaDoInstante = (s: string) => {
-  const d = new Date(s);
-  return `${d.getHours()}h${String(d.getMinutes()).padStart(2, '0')}`;
+  const [h, m] = diaEHoraDoPrazo(s).hora.split(':');
+  return `${Number(h)}h${m}`;
 };
 
 export function peDoCard(c: Pick<CardDaSemana, 'r' | 'andamento' | 'entrada'>, criterio: CriterioDaAgenda, agora = diaDeBrasilia()): PeDoCard | null {

@@ -893,18 +893,18 @@ describe('No Trello: a outra data no pé do card', () => {
     return { r, andamento: { status: [], designers: [], entregue: false, entrega: null, ...a }, entrada: '2026-11-24T21:59:00Z' };
   };
 
-  it('por exibição, quando entrou; por entrada, a hora e quando vai ao ar', async () => {
+  it('por exibição, quando entrou; por entrada, a hora (a de Brasília, #448) e quando vai ao ar', async () => {
     const { peDoCard } = await import('../src/ui/fila');
     expect(peDoCard(card('2026-11-29'), 'exibicao', agora)).toEqual({ hora: '', rotulo: 'entrou', dia: 'ontem', depoisDoAr: false });
-    expect(peDoCard(card('2026-11-29'), 'entrada', agora)).toEqual({ hora: '21h59', rotulo: 'ao ar', dia: 'dom 29', depoisDoAr: false });
-    expect(peDoCard(card(''), 'entrada', agora)).toEqual({ hora: '21h59', rotulo: 'sem exibição', dia: '', depoisDoAr: false });
+    expect(peDoCard(card('2026-11-29'), 'entrada', agora)).toEqual({ hora: '18h59', rotulo: 'ao ar', dia: 'dom 29', depoisDoAr: false });
+    expect(peDoCard(card(''), 'entrada', agora)).toEqual({ hora: '18h59', rotulo: 'sem exibição', dia: '', depoisDoAr: false });
     expect(peDoCard({ ...card('2026-11-29'), entrada: '' }, 'exibicao', agora)).toBeNull();
   });
 
   it('por entrega, o que saiu: a hora e quando vai ao ar, com "depois do ar" quando saiu tarde; o que não saiu, quando entrou', async () => {
     const { peDoCard } = await import('../src/ui/fila');
-    expect(peDoCard(card('2026-12-01', { entrega: '2026-11-24T22:09:00Z' }), 'entrega', agora)).toEqual({ hora: '22h09', rotulo: 'ao ar', dia: 'ter 1', depoisDoAr: false });
-    expect(peDoCard(card('2026-11-23', { entrega: '2026-11-24T09:30:00Z' }), 'entrega', agora)).toEqual({ hora: '9h30', rotulo: 'ao ar', dia: 'seg 23', depoisDoAr: true });
+    expect(peDoCard(card('2026-12-01', { entrega: '2026-11-24T22:09:00Z' }), 'entrega', agora)).toEqual({ hora: '19h09', rotulo: 'ao ar', dia: 'ter 1', depoisDoAr: false });
+    expect(peDoCard(card('2026-11-23', { entrega: '2026-11-24T09:30:00Z' }), 'entrega', agora)).toEqual({ hora: '6h30', rotulo: 'ao ar', dia: 'seg 23', depoisDoAr: true });
     expect(peDoCard(card('2026-11-26'), 'entrega', agora)).toEqual({ hora: '', rotulo: 'entrou', dia: 'ontem', depoisDoAr: false });
   });
 });

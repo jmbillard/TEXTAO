@@ -50,8 +50,8 @@ dois (nem pelo endereço, que leva ao Hoje), e a página Filmes da Configuraçã
 
 **O n8n, o GitHub e o Teams (#437).** A mesma peça (`conectores`) diz também o n8n (o endereço da leitura dos filmes
 ou o token da foto da planilha), o GitHub (o token e o repositório do Andamento) e o Teams. Sem o n8n, o Montar a pauta
-não fala da foto da planilha que ninguém manda; sem o GitHub, o Andamento sai do Sistema (a seção e a página, com o
-aviso do que falta); sem o Teams, saem a página Teams da Configuração e o Cartão do Teams da Edição. O Teams não tem
+não fala da foto da planilha que ninguém manda; sem o GitHub, o Andamento fica no Sistema com o aviso do que falta, e
+só a demonstração, que ignora as variáveis do stack, o tira (a seção e a página; #448, decisão do usuário); sem o Teams, saem a página Teams da Configuração e o Cartão do Teams da Edição. O Teams não tem
 variável: os endereços ficam na Configuração › Teams (#388), e é nela que ele se liga, então a página existe em toda
 instância de verdade e só a demonstração, que ignora os conectores, fica sem. Pelo mesmo motivo (ela ignora as
 variáveis do stack), a demonstração não mostra o "Pode apagar do Portainer" nem diz onde a chave-mestra mora.

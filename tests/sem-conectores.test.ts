@@ -102,8 +102,8 @@ describe('as seções do Sistema', () => {
     expect(secoesDoSistema(secoes({ virada, avisoDoTrello: AVISO_SEM_WEBHOOK }))).toEqual({ conexoes: true, virada: true, aviso: true, carga: true, andamento: true });
   });
 
-  it('sem conectores, saem as Conexões, a Pauta no Teable, o Aviso do Trello e a carga do Teable', () => {
-    expect(secoesDoSistema(secoes({ conexoes: conexoes({ conectores: SEM_CONECTORES }), virada, avisoDoTrello: AVISO_SEM_WEBHOOK }))).toEqual({ conexoes: false, virada: false, aviso: false, carga: false, andamento: false });
+  it('sem conectores, saem as Conexões, a Pauta no Teable, o Aviso do Trello e a carga do Teable; o Andamento fica com o aviso (#448)', () => {
+    expect(secoesDoSistema(secoes({ conexoes: conexoes({ conectores: SEM_CONECTORES }), virada, avisoDoTrello: AVISO_SEM_WEBHOOK }))).toEqual({ conexoes: false, virada: false, aviso: false, carga: false, andamento: true });
   });
 
   it('só com o Trello: as Conexões e o Aviso dele; o que é do Teable sai', () => {

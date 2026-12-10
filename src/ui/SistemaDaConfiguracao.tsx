@@ -294,11 +294,12 @@ export function errosDoSistema(s: SecoesDaConfiguracao): string[] {
 
 /** As seções do Sistema que são de um conector (#436, ADR 0013): cada uma só existe com o conector dela configurado.
     As Conexões, com um dos dois; a Pauta no Teable e a carga das Produções (que vem do Teable), com o Teable; o Aviso
-    do Trello, com o Trello; o Andamento (#437), que é lido do GitHub, com o GitHub (sem ele, sai com o aviso do que
-    falta). O resto do Sistema é do PROMeiro e não depende disso. */
-export function secoesDoSistema(s: SecoesDaConfiguracao): { conexoes: boolean; virada: boolean; aviso: boolean; carga: boolean; andamento: boolean } {
+    do Trello, com o Trello. O Andamento, que é lido do GitHub, sai sem ele só na demonstração (#437, #448), que ignora
+    as variáveis do stack; no PROMeiro de verdade, fica com o aviso do que falta. O resto do Sistema é do PROMeiro e não
+    depende disso. */
+export function secoesDoSistema(s: SecoesDaConfiguracao, { demonstracao = false } = {}): { conexoes: boolean; virada: boolean; aviso: boolean; carga: boolean; andamento: boolean } {
   const tem = conectoresLidos(s.conexoes.conectores);
-  return { conexoes: tem.trello || tem.teable, virada: !!s.virada && tem.teable, aviso: !!s.avisoDoTrello && tem.trello, carga: tem.teable, andamento: tem.github };
+  return { conexoes: tem.trello || tem.teable, virada: !!s.virada && tem.teable, aviso: !!s.avisoDoTrello && tem.trello, carga: tem.teable, andamento: tem.github || !demonstracao };
 }
 
 /** A cópia dos cadastros (#432), o resumo: em dia, esperando o Teable, ou presa. */
@@ -517,7 +518,7 @@ export function PaginaDoSistema({ e, resumo, celular, historico, portainer, anda
   const { secoes } = e;
   const ve = (...t: string[]) => casaComABusca(busca, ...t);
   // #436: as seções de um conector só existem com ele configurado
-  const tem = secoes ? secoesDoSistema(secoes) : null;
+  const tem = secoes ? secoesDoSistema(secoes, { demonstracao: ehDemonstracao() }) : null;
   const vistas = secoes && tem
     ? {
         conexoes: tem.conexoes && ve('conexões quadro do trello base do teable tabelas', secoes.conexoes.quadro?.nome ?? '', secoes.conexoes.base?.nome ?? '', ...secoes.conexoes.tabelas.map((t) => t.nome)),

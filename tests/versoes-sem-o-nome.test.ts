@@ -121,7 +121,8 @@ describe('a chave dos cruzamentos não muda (#334 trava o que já batia)', () =>
     ['CHEF(FUT)3/11 (AH)', 'CHEF FUT 3 11', 'CHEF FUT 3 11', 'CHEF FUT 3 11'],
     ['CHEF(FUT)3/11', 'CHEF FUT 3 11', 'CHEF FUT 3 11', 'CHEF FUT 3 11'],
     ['Chef(Fut)3/11 AH', 'CHEF FUT 3 11 AH', 'CHEF FUT 3 11 AH', 'CHEF FUT 3 11'],
-    ['CCXP 3/12 (CCXP)', 'CCXP 3 12 CCXP', 'CCXP 3 12 CCXP', 'CCXP 3 12'],
+    // #448: o parêntese que não é código é complemento e fica na chave
+    ['CCXP 3/12 (CCXP)', 'CCXP 3 12 CCXP', 'CCXP 3 12 CCXP', 'CCXP 3 12 CCXP'],
     ['CCXP 2026 VT2 3/12', 'CCXP 2026 VT2 3 12', 'CCXP 2026 VT2 3 12', 'CCXP 2026 VT2 3 12'],
     ['CCXP(AH) 3/12', 'CCXP 3 12', 'CCXP 3 12', 'CCXP 3 12'],
     ['VEM AI (2027)', 'VEM AI 2027', 'VEM AI 2027', 'VEM AI 2027'],

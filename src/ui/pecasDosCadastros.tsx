@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { acentuar } from '../modelo/acento';
 import { atualizarVocabulario, lerCadastros, sugerirLigacao, temCadastros, zerarAcervo, type AcervoDaAtracao, type AtracaoCadastro, type KeyCadastro, type KeySemCadastro } from '../dados/armazenamento';
-import { acharPrograma, atracoesDaKeyEmConflito, categoriaDaAtracao, keysDaAtracao, quantasAtracoes, semAcento } from '../modelo/vocabularios';
+import { acharPrograma, atracoesDaKeyEmConflito, atracoesSugeridasPorDentro, categoriaDaAtracao, keysDaAtracao, quantasAtracoes, semAcento } from '../modelo/vocabularios';
 import { atracaoNaBusca, categoriaSugerida, sugeridasPelaClaquete } from '../modelo/ligarAtracao';
 import { cadastroDaBusca } from '../modelo/cadastroNaBusca';
 import { semPracaNoComeco, semPracaNoFim } from '../modelo/pracas';
@@ -96,11 +96,12 @@ export interface OpcoesDoCadastro {
 
 /**
  * As atrações que a claquete sugere no "ligar uma atração" (#351), na ordem: a leitura da claquete que o app já faz (a
- * key no começo, as do conflito de key, a do nome antes da data) e as que têm uma key escrita na claquete.
+ * key no começo, as do conflito de key, a do nome antes da data), as achadas só dentro do complemento (#448: sem nada
+ * na cabeça, elas vêm primeiro) e as que têm uma key escrita na claquete.
  */
 function sugeridasDaClaquete(claquete: string, atracoes: readonly string[]): string[] {
   if (!claquete.trim()) return [];
-  const lidas = [acharPrograma(claquete)?.nome ?? '', ...atracoesDaKeyEmConflito(claquete), atracaoSugerida(claquete, atracoes)].filter(Boolean);
+  const lidas = [acharPrograma(claquete)?.nome ?? '', ...atracoesDaKeyEmConflito(claquete), atracaoSugerida(claquete, atracoes), ...atracoesSugeridasPorDentro(claquete)].filter(Boolean);
   return sugeridasPelaClaquete(claquete, atracoes, keysDaAtracao, lidas);
 }
 

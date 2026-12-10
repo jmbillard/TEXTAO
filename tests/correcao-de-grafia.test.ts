@@ -104,9 +104,13 @@ describe('propostaDaClaquete: só o código de versão muda', () => {
 });
 
 describe('propostaDaClaquete: o código desconhecido não é corrigido', () => {
-  it('fica sem correção e é apontado como não reconhecido, cru', () => {
-    expect(propostaDaClaquete('Show da Tarde 28/11 (XYZ)')).toEqual({ tipo: 'nao-reconhecido', de: 'Show da Tarde 28/11 (XYZ)', codigo: 'XYZ' });
+  it('fica sem correção e é apontado como não reconhecido, cru, quando parece código (#448: as letras soltas)', () => {
+    expect(propostaDaClaquete('Show da Tarde 28/11 (A/H)')).toEqual({ tipo: 'nao-reconhecido', de: 'Show da Tarde 28/11 (A/H)', codigo: 'A/H' });
     expect(propostaDaClaquete('Show da Tarde 28/11 (aa)')).toEqual({ tipo: 'nao-reconhecido', de: 'Show da Tarde 28/11 (aa)', codigo: 'aa' });
+  });
+
+  it('o parêntese que não parece código é complemento (#448): nem corrigido, nem apontado', () => {
+    expect(propostaDaClaquete('Show da Tarde 28/11 (XYZ)')).toBeNull();
   });
 });
 

@@ -43,7 +43,7 @@ const PAUTA = () => [
   linha('recOk3', 'Quem Ama 20/11 SP', 'Carla Noite', '2026-11-19'),
   linha('recOk4', 'COMUNICAÇÃO', 'Carla Noite', '2026-11-19'),
   // os códigos desconhecidos
-  linha('recX1', 'Show Extra 28/11 (XYZ)', 'Beto Tarde', '2026-11-27'),
+  linha('recX1', 'Show Extra 28/11 (A/H)', 'Beto Tarde', '2026-11-27'),
   // a tarefa e o aviso não ganham código desconhecido; o aviso é um recado, nem é corrigido
   linha('recT1', 'CALHAUS (VER LISTA)', null, '2026-11-27'),
   linha('recT2', 'TROCAR A GRADE (ah)', 'Carla Noite', '2026-11-27', { anotacao: true }),
@@ -93,7 +93,7 @@ describe('as propostas da pauta da edição', () => {
     const { chefe } = await comServidor();
     const p = await pagina(await chefe('/api/correcoes/pauta?grupo=nao-reconhecido'));
     expect(p.grupo).toBe('nao-reconhecido');
-    expect(p.propostas).toEqual([{ id: 'recX1', dia: '2026-11-27', editor: 'Beto Tarde', de: 'Show Extra 28/11 (XYZ)', codigo: 'XYZ', mudouEm: null }]);
+    expect(p.propostas).toEqual([{ id: 'recX1', dia: '2026-11-27', editor: 'Beto Tarde', de: 'Show Extra 28/11 (A/H)', codigo: 'A/H', mudouEm: null }]);
   });
 
   it('o resumo diz quantas propostas há em cada grupo; o aviso não é corrigido', async () => {

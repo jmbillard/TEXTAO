@@ -49,9 +49,13 @@ A claquete tem duas partes de nome, mais os dados:
   e a corrida de F1.
 - Depois vêm a data, a letra da chamada, a versão do roteiro, o código das **versões da chamada** e a praça.
 
-O reconhecimento da atração segue a prioridade de fora para dentro. Vale a key da cabeça. Sem key na cabeça, o
-PROMeiro procura dentro do complemento, e assim por diante. O que acha lá dentro é só **sugerido**: a claquete fica sem
-atração, com a de dentro em primeiro na escolha, até alguém confirmar.
+O reconhecimento da atração segue a prioridade de fora para dentro. Vale a key da cabeça, mesmo quando uma key mais
+longa atravessaria o parêntese (`Fut(Brasileirao)` é do Futebol, pela key FUT). Sem key na cabeça, vale o nome da
+atração escrito nela. Sem nada na cabeça, o PROMeiro procura dentro do complemento, e assim por diante. O que acha lá
+dentro é só **sugerido**: a claquete fica sem atração, com a de dentro em primeiro na escolha, até alguém confirmar. A
+key que começa na cabeça e entra no parêntese (`Falas(Negras)`, key FALAS NEGRAS) também só é sugerida, antes das de
+dentro. A praça escrita na frente não é cabeça: em `Rio Fut(Brasileirao)` a cabeça é `Fut`, e em `Rio(Chef)Manut`,
+em que a cabeça é só a praça, o primeiro parêntese vale como cabeça (#448).
 
 A cabeça pode trazer **mais de uma atração**. Como o nome do arquivo não aceita barra, elas vêm separadas por espaço,
 traço ou underline (`Tempo Nostra`, `Tempo-Nostra`, `Tempo_Nostra`; a barra só aparece no que é digitado). `Tempo/Nostra` chama as duas novelas do Vale a Pena
@@ -61,7 +65,10 @@ keys na cabeça pela mais longa primeiro, e o que sobra sem key não vira atraç
 
 O complemento é parte do nome e diferencia as peças. `Domingao(dp Fut) 6/12` e `Domingao 6/12` são duas claquetes, com
 duas Produções, da mesma atração. O mesmo vale para `Fant(Interpol)` e `Gala 6/12 (Making Maes)`. O complemento só deixa
-de ser nome quando é um código de versão conhecido, como `(AH)`: aí ele é o código das **versões da chamada**.
+de ser nome quando é um código de versão conhecido, como `(AH)`, ou quando parece um, feito só de letras soltas das
+versões (`(A/H)`, `(AH DP)`, `(DIA / P)`): aí ele é o código das **versões da chamada** e sai do nome, da chave dos
+cruzamentos e do caminho das pastas. Palavra e abreviação (`(Trailer)`, `(INST)`, `(Making Maes)`) são complemento
+(#448).
 _Evitar_: subtítulo, versão (para o complemento)
 
 **Apelido** (da claquete):
@@ -662,7 +669,7 @@ AVID fica em outro servidor), pela regra `EDIT RJ / CATEGORIA / ATRAÇÃO /
 CLAQUETE` (#220), escrita com os **tokens do caminho** (#244): `{edit}\{categoria}\{atracao}\{claquete}`. A praça da
 claquete decide EDIT SP (a SP) ou EDIT RJ (as outras); a categoria e a atração saem como o Padeiro escreve as pastas (em
 maiúsculas, sem acento); a claquete, sem o que o Windows recusa (a barra da data vira hífen) e sem o **código das
-versões** (#233: igual em todo lugar).
+versões** (#233: igual em todo lugar), mas com o complemento (#448: `GALA 6-12 (MAKING MAES)`).
 O PROMeiro mostra o caminho certo para copiar, em "Bases da edição", na
 **card aberto universal** ("Bases · EDIT RJ": o editor põe, o designer pega) e um exemplo na ficha da atração, com a troca
 EDIT RJ / EDIT SP; não cria pastas, e as antigas ficam como estão. Das **pastas por área** da atração, é a da edição, e o design
@@ -846,7 +853,7 @@ issue de cada etapa (a da etapa 1 é a #243): o item marcado no GitHub é um cri
 quando todos os critérios dela estão marcados, nunca pelos tickets. Um ticket **apoia o critério N** quando o corpo
 dele diz isso. O servidor lê o GitHub com um token só de leitura (GITHUB_TOKEN, segredo do Portainer) e guarda a
 resposta alguns minutos ("Ler de novo" vai ao GitHub); sem token ou com o GitHub fora, a página diz isso e mostra a
-última leitura guardada. No celular, só consulta.
+última leitura guardada. Na demonstração, sem o GitHub, o Andamento não aparece (#448). No celular, só consulta.
 _Evitar_: dashboard, roadmap
 
 **Fora do ar** (na Configuração):
@@ -2152,10 +2159,11 @@ dizer e de onde veio ficam na dica ao passar o mouse ("amanhã e hoje, das artes
 desliga o sufixo no menu do perfil ("Mostrar o código das versões", lembrada por pessoa, começa ligada); desligado,
 só o nome. Nunca há etiqueta separada embaixo do nome. O que está entre parênteses e o PROMeiro não conhece
 ("Fant(Making Maes)") é do título, não é versão (#439): fica no nome, como está, sem sufixo, sem a Versão do card e sem
-ir à rota do Padeiro; sem a pauta e sem a chamada no texto, a claquete fica sem versão (a chave dos cruzamentos e a
-**correção de grafia**, que o aponta como código não reconhecido, continuam lendo como antes). Só a tela
-muda; a claquete guardada, a chave e o que vai ao Trello e ao Teable continuam como estão, e a rota da Produção do
-Padeiro manda o código como dado.
+ir à rota do Padeiro; sem a pauta e sem a chamada no texto, a claquete fica sem versão. Ele é **complemento** (veja
+Estrutura da claquete, #448): fica na chave dos cruzamentos ("Gala 6/12 (Making Maes)" não cruza com "Gala 6/12"), no
+caminho das pastas e fora da **correção de grafia**, que só aponta como código não reconhecido o que parece código
+(as letras soltas, "(A/H)"). A claquete guardada e o que vai ao Trello e ao Teable continuam como estão, e a rota da
+Produção do Padeiro manda o código como dado.
 As **versões lidas** do roteiro saem das artes marcadas na revisão que dizem quando o programa vai ao ar ("NESTA
 QUARTA" é N, "AMANHÃ, 22H30" é A, "DIA 28" é D, "EM JANEIRO" é M), na ordem de exibição, com o dia da semana conferido
 pela data da claquete. Só o dia ("SÁBADO, 22H") é N se a data da claquete cai nos próximos 7 dias e P se cai depois,

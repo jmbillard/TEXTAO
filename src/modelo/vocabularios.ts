@@ -2,6 +2,7 @@ import { texto } from './texto.ts';
 import type { TipoPrograma } from './tipos';
 import type { RedatorVocab } from './redator';
 import { MARCA_TODAS, alternativa, palavrasDoFim, pracasRegistradas, reconhecerPraca, semPracaNoComeco, semPracaNoFim, type Praca } from './pracas.ts';
+import { atracaoPelaEstrutura, estruturaDaClaquete, type AtracaoComKeys, type AtracaoLida } from './estruturaDaClaquete.ts';
 
 /* Vocabulários padrão. Servem de sugestão nos campos do cabeçalho e de
    dicionário para o importador reconhecer o programa pelo texto ou pelo nome do arquivo. */
@@ -636,45 +637,44 @@ function trechosComNumero(extras: readonly string[]) {
   return trechos;
 }
 
-/** As atrações cujas keys abrem o texto, com a key mais longa que abre: as que empatam nela são as candidatas. */
-function pelaKeyDoComeco(texto: string): { candidatas: ProgramaVocab[]; n: string } {
-  // A claquete começa pela chave ("QUEM AMA 12/3 REDE"); chaves curtas ("CASA", "VT") não valem no meio de uma frase.
-  const n = normal(texto.replace(/^\s*PGM\s*:/i, ''));
-  // a key no começo da claquete decide: o que vem nos parênteses é detalhe ("CHEF(QUEM AMA)17-11" é do Chef,
-  // numa chamada que fala de Quem Ama); só sem key no começo vale procurar o nome no meio do texto
-  // a praça do Rio vem na frente ("Rio Fut(Brasileirao)21/11"): a key vale também depois dela
-  const comeco = [n, semPracaNoComeco(n)];
-  let tam = 0;
-  let candidatas: ProgramaVocab[] = [];
-  for (const e of externos)
-    for (const c of e.chaves)
-      if (comeco.some((x) => x === c || x.startsWith(c + ' '))) {
-        if (c.length > tam) (tam = c.length), (candidatas = [e.p]);
-        else if (c.length === tam && !candidatas.includes(e.p)) candidatas.push(e.p);
-      }
-  return { candidatas, n };
+/* as atrações da casa como a estrutura da claquete as lê (o nome e as keys), refeitas quando o vocabulário muda */
+let comKeys: { de: Externo[]; lista: AtracaoComKeys[] } | null = null;
+function atracoesComKeys(): AtracaoComKeys[] {
+  if (comKeys?.de !== externos) comKeys = { de: externos, lista: externos.map((e) => ({ nome: e.p.nome, chaves: e.chaves })) };
+  return comKeys.lista;
 }
 
-/** A key única (#220): as atrações em conflito pela key que abre o texto (a mesma key em duas ou mais); [] quando a
+/** A atração pela estrutura da claquete (#448, GLOSSARY "Estrutura da claquete"): a key da cabeça, fora do parêntese;
+    sem ela, o nome escrito na cabeça; sem nada na cabeça, as de dentro do complemento, só sugeridas. O "PGM:" na
+    frente não conta. */
+const atracaoLida = (texto: string): AtracaoLida => atracaoPelaEstrutura(texto.replace(/^\s*PGM\s*:/i, ''), atracoesComKeys());
+
+/** A key única (#220): as atrações em conflito pela key que abre a cabeça (a mesma key em duas ou mais); [] quando a
     key decide sozinha (ou nenhuma abre). Até o conflito ser resolvido na Configuração, o PROMeiro pergunta qual é. */
 export const atracoesDaKeyEmConflito = (texto: string): string[] => {
-  const { candidatas } = pelaKeyDoComeco(texto);
-  return candidatas.length > 1 ? candidatas.map((p) => p.nome) : [];
+  const { naCabeca } = atracaoLida(texto);
+  return naCabeca.length > 1 ? naCabeca : [];
 };
 
+/** As atrações achadas só dentro do complemento (#448): a claquete fica sem atração, e elas vêm primeiro na escolha,
+    até alguém confirmar. [] quando a cabeça já diz a atração. */
+export const atracoesSugeridasPorDentro = (texto: string): string[] => atracaoLida(texto).sugeridas;
+
+/**
+ * A atração que o texto (a claquete, o nome do arquivo, uma linha do roteiro) diz, pela estrutura da claquete: a key da
+ * cabeça (a mais longa; "CHEF(QUEM AMA)17-11" é do Chef, numa chamada que fala de Quem Ama), também depois da praça do
+ * Rio na frente; sem key, o nome da atração escrito na cabeça; sem nenhum dos dois, as pistas da lista embutida na cabeça.
+ * A key em duas atrações (#220) não decide: null, e o PROMeiro pergunta qual é. O que só aparece dentro do parêntese
+ * não decide (`atracoesSugeridasPorDentro`).
+ */
 export function acharPrograma(texto: string): ProgramaVocab | null {
-  const { candidatas, n } = pelaKeyDoComeco(texto);
-  // a key em duas atrações (#220) não decide: o PROMeiro pergunta qual é
-  if (candidatas.length > 1) return null;
-  if (candidatas.length) return candidatas[0];
+  const { naCabeca } = atracaoLida(texto);
+  if (naCabeca.length > 1) return null;
+  if (naCabeca.length) return externos.find((e) => e.p.nome === naCabeca[0])?.p ?? null;
+  const cabeca = semAcento(estruturaDaClaquete(texto).cabeca);
   let melhor: { p: ProgramaVocab; tam: number } | null = null;
-  for (const e of externos) {
-    if (e.nome.length >= 8 && ` ${n} `.includes(` ${e.nome} `) && (!melhor || e.nome.length > melhor.tam))
-      melhor = { p: e.p, tam: e.nome.length };
-  }
-  const t = semAcento(texto);
   for (const p of PROGRAMAS)
     for (const pista of p.pistas)
-      if (t.includes(pista) && (!melhor || pista.length > melhor.tam)) melhor = { p, tam: pista.length };
+      if (cabeca.includes(pista) && (!melhor || pista.length > melhor.tam)) melhor = { p, tam: pista.length };
   return melhor?.p ?? null;
 }

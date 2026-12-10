@@ -3,14 +3,16 @@
 
    Na pauta da edição (#114), só o código de versão no fim da claquete muda: vai para o padrão, uma letra por versão,
    maiúscula, entre parênteses, no fim e na ordem de exibição (M D P N A H, #280: "(HA)" vai para "(AH)"). DIA vira
-   (D), MES e MÊS viram (M), MNT continua (MNT). O código é achado pela mesma leitura da pauta (lerVersoes): o que ela não reconhece não é corrigido, só apontado.
+   (D), MES e MÊS viram (M), MNT continua (MNT). O código é achado pela mesma leitura da pauta (lerVersoes): o que ela
+   não reconhece não é corrigido, só apontado, e só quando parece código (#448: as letras soltas, "(A/H)"); o parêntese
+   que não parece ("Gala 6/12 (Making Maes)") é complemento, parte do nome, e não é apontado.
 
    Nas atrações (#116), as fichas que parecem ser a mesma atração vêm juntas num grupo, com o motivo; o administrador
    decide se são a mesma (juntar, #117) ou não ("não são a mesma", guardado no servidor). */
-import { lerVersoes } from './pauta.ts';
+import { lerOCodigoNoFim } from './estruturaDaClaquete.ts';
 import { nomeComparavel, umaLetraDeDiferenca } from './ligarPeloNome.ts';
 
-/** A correção de uma claquete: a claquete no padrão, ou o código que a pauta não reconhece (só apontado). */
+/** A correção de uma claquete: a claquete no padrão, ou o código que a pauta não reconhece e parece código (só apontado). */
 export type PropostaDaClaquete = { tipo: 'corrigir'; de: string; para: string } | { tipo: 'nao-reconhecido'; de: string; codigo: string };
 
 const semAcento = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toUpperCase();
@@ -25,7 +27,7 @@ const UMA_LETRA: Record<string, string> = { DIA: 'D', MES: 'M' };
 export function propostaDaClaquete(claquete: string): PropostaDaClaquete | null {
   const de = claquete.trim();
   // o dia da linha só muda o rótulo das versões, não o código
-  const { versoes, semVersao } = lerVersoes(de, '');
+  const { versoes, semVersao } = lerOCodigoNoFim(de, '');
   if (!versoes.length) return null;
   if (versoes.some((v) => !v.conhecida)) return { tipo: 'nao-reconhecido', de, codigo: versoes.map((v) => v.codigo).join('') };
   const lido = semAcento(versoes.map((v) => v.codigo).join(''));

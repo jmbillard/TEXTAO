@@ -6,7 +6,9 @@ que a arte entrega, que a contagem do dia conta e que a ficha abre. Decisão do 
 claquetes**, e só das que casam com uma **Produção**.
 
 - **Casar** é o cruzamento que a Pauta já fazia (`cruzarComAProducao`): a chave exata, depois sem a versão no fim,
-  depois sem a praça, só com as Produções que entraram perto do dia. A claquete que não acha nenhuma não aparece.
+  depois sem a praça, só com as Produções que entraram perto do dia. A claquete que não acha nenhuma não aparece. O
+  parêntese que não é código de versão é complemento, parte do nome (#448, GLOSSARY "Estrutura da claquete"): "Gala
+  6/12 (Making Maes)" não casa com a Produção "Gala 6/12".
 - **A tarefa sai** da Semana, do Dia, da Minha pauta, da contagem e do Montar a pauta. A **info** continua presa à
   claquete de antes, no balão; a info da claquete que não casa sai com ela; a do começo da posição, ou depois de uma
   tarefa, fica na posição, como antes. O **aviso** continua na posição e o **recado do dia** continua.
