@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react';
 /* O teclado do celular (#198): o redator escreve com ele aberto, e o que fica no pé da tela (a barra de tipos, a folha de
    baixo do comentário) sobe para ficar acima dele. O teclado não muda a janela (o layout), só o visualViewport: a
    diferença entre os dois é o que ele cobre. A altura vai para o `--teclado` da página (e `data-teclado="aberto"`), para o
-   CSS de quem fica no pé usar. */
+   CSS de quem fica no pé usar. No iPhone, o foco num campo pode empurrar a parte visível para cima: o quanto vai para o
+   `--topo-visivel`, e a altura dela para o `--altura-visivel`. */
 
 /** Abaixo disto, é a barra do navegador que some ou volta ao rolar, não o teclado. */
 const MINIMO = 80;
@@ -32,6 +33,7 @@ export function useTecladoNaTela(ativo: boolean): number {
       setAltura(a);
       raiz.style.setProperty('--teclado', `${a}px`);
       raiz.style.setProperty('--altura-visivel', `${Math.round(vv.height)}px`);
+      raiz.style.setProperty('--topo-visivel', `${Math.round(vv.offsetTop)}px`);
       if (a) raiz.dataset.teclado = 'aberto';
       else delete raiz.dataset.teclado;
     };
@@ -43,6 +45,7 @@ export function useTecladoNaTela(ativo: boolean): number {
       vv.removeEventListener('scroll', medir);
       raiz.style.removeProperty('--teclado');
       raiz.style.removeProperty('--altura-visivel');
+      raiz.style.removeProperty('--topo-visivel');
       delete raiz.dataset.teclado;
       setAltura(0);
     };

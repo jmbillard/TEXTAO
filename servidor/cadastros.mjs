@@ -350,10 +350,11 @@ export function criarCadastros(env, { buscar = fetch, vocabulario = null, local 
 
     /**
      * A atração nova do projeto criado no Padeiro (#144), como o fluxo "PROMO - PROJETO" do n8n cadastrava: a mesma
-     * pelo nome (sem acentos, símbolos nem caixa) ou pela pasta do projeto não é criada de novo; senão entra com a
-     * categoria (a que já existe com o mesmo nome, ou o tipo em maiúsculas), o acervo próprio, as pastas (os campos
-     * `projeto` e `output`, que as fórmulas dos caminhos leem) e a key do nome, quando ela não é de outra atração.
-     * Sem a conferência da grafia parecida: o designer já criou a pasta com esse nome.
+     * pelo nome (sem acentos, símbolos nem caixa) ou pela pasta do projeto só é ligada ao card, sem mexer na key nem
+     * na categoria dela; senão entra com o acervo próprio, as pastas (os campos `projeto` e `output`, que as fórmulas
+     * dos caminhos leem) e a categoria que já existe e bate com o tipo (sem caixa, acentos, espaços nem símbolos). Sem
+     * categoria igual, fica sem categoria: nenhuma opção nova nasce. Nasce sem key (a mesma regra do fluxo do n8n,
+     * decisão de 10/12/2026). Sem a conferência da grafia parecida: o designer já criou a pasta com esse nome.
      * @returns { atracao: { id, nome }, existia }
      */
     async atracaoDoProjeto({ nome, tipo = '', pasta = '', output = '' }) {
@@ -366,17 +367,14 @@ export function criarCadastros(env, { buscar = fetch, vocabulario = null, local 
       const existente = atual.atracoes.find((a) => chaveDoNome(a.nome) === chaveDoNome(nome)) ?? (chave ? atual.atracoes.find((a) => pastasDe(a).some((p) => chaveDaPasta(p) === chave)) : null);
       if (existente) return { atracao: { id: existente.id, nome: existente.nome }, existia: true };
       const tipoLimpo = nomeLimpo(tipo, 40);
-      const categoria = tipoLimpo ? (atual.categorias.find((c) => chaveDoNome(c) === chaveDoNome(tipoLimpo)) ?? tipoLimpo.toUpperCase()) : '';
+      const categoria = tipoLimpo ? (atual.categorias.find((c) => chaveDoNome(c) === chaveDoNome(tipoLimpo)) ?? '') : '';
       const fields = { [campoAtracao]: nome };
       if (categoria) fields[campoCategoria] = categoria;
       if (temAcervo) fields.acervo = OPCOES_DO_ACERVO.proprio;
       if (pasta) fields.projeto = String(pasta).slice(0, 500);
       if (output) fields.output = String(output).slice(0, 500);
       const rec = await criar(t.atracoes, fields);
-      const key = normalizarKey(nome);
-      const keyLivre = key && !atual.atracoes.some((a) => a.keys.some((k) => k.key === key));
-      if (keyLivre) await criar(t.keysAtracoes, { key, [campoKeyLink]: [{ id: rec.id }] });
-      await depois(keyLivre ? [{ nome, chaves: [key] }] : []);
+      await depois([]);
       return { atracao: { id: rec.id, nome }, existia: false };
     },
 
