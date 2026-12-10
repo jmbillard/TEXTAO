@@ -49,6 +49,7 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 - [ ] A claquete leva o grifo da prioridade.
 - [ ] O card prioritário tem o fundo diferente.
 - [ ] As artes aparecem numa barra de progresso com a conta "2/3".
+- [ ] Um clique (ou toque) na barra de progresso mostra a lista das artes dentro do card, sem abrir o card; outro clique esconde. A lista abre e fecha com animação e não fica guardada: ao recarregar, o card volta fechado.
 - [ ] O prazo aparece só quando existe.
 - [ ] O ícone separa o prazo da atração, sem pontinho.
 - [ ] As pessoas ficam no canto inferior esquerdo, com o "+" para adicionar designer.
