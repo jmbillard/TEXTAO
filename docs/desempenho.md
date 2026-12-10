@@ -223,6 +223,40 @@ O aviso: no e2e ao vivo (`e2e:ao-vivo`, sem latência no Trello de mentira), os 
 como antes (o primeiro em ~1,2 s, contado depois dos três avisos); a diferença de verdade é em produção, onde o "mudou"
 deixa de esperar a leitura do card no Trello e a escrita no Teable.
 
+## O pôster em % e a rolagem no Safari (#537)
+
+No protótipo das Produções, o pôster com `width: 100%; height: 100%` numa caixa com `aspect-ratio` travava a rolagem
+no WebKitGTK (o motor do Safari) por segundos. O app tinha o mesmo padrão em quatro imagens: o pôster da grade do banco
+(`.poster-filme-capa img`), a `CapaDoBanco` sozinha (`.capa-do-banco img`), o pôster da busca dos filmes
+(`.filme-achado-capa img`) e o da ficha do filme (`.ficha-filme-capa img`).
+
+No app, a trava é menor que no protótipo, mas existe e passa dos 50 ms. Ela só acontece quando o pôster `loading="lazy"`
+carrega durante a rolagem: com todos já carregados, o gesto custa o mesmo que sem imagem. Com a imagem solta na caixa
+(`position: absolute; inset: 0`, mantidos os 100%), a trava some e o desenho fica igual.
+
+Medido no WebKitGTK 2.52.6 (MiniBrowser pelo WebKitWebDriver, no Xvfb), janela de 447 × 844, servidor de teste com o Vite
+e 150 filmes fictícios com pôster PNG de 300 × 450. Cada gesto é uma roda de 700 px pelo WebDriver; a conta é o maior
+intervalo entre dois `requestAnimationFrame` no 1,5 s depois do gesto. Mediana e pior de 10 gestos (20 na última rodada
+de depois):
+
+| Onde | Antes | Depois |
+| --- | ---: | ---: |
+| Grade do banco (3 colunas, pôster de 133 px) | 107 ms (pior 164) | 20 a 23 ms (pior 27 a 63, um gesto só acima de 50) |
+| Busca dos filmes (lista, pôster de 40 px) | 69 a 71 ms (pior 76) | 25 a 27 ms (pior 37) |
+| Grade sem nenhuma imagem (o piso) | 18 ms (pior 38) | não muda |
+
+Outras variantes na grade, para comparar: tamanho fixo em px na imagem, 23 ms; `position: absolute` com `width/height:
+auto` e `min-*: 100%`, 22 ms. Na busca, a caixa com altura fixa em px e a imagem em % ficaram no meio (36 a 40 ms): o %
+custa algo mesmo com a caixa em px, mas abaixo dos 50 ms. Por isso as imagens em caixa de tamanho fixo
+(`.atracao-achado-icone`, `.camp-icone`, `.cu-anexo-miniatura`, `.conversa-para-mandar`) ficaram como estavam: cada
+lista delas tem poucas imagens à vista, e a caixa em px não travou.
+
+O `tests/regras-de-ui.test.ts` barra o padrão: imagem com `width` e `height` em 100% sob uma classe que tem
+`aspect-ratio`, sem `position: absolute` na mesma regra. As capturas de antes e depois (Chromium e WebKitGTK, claro e
+escuro) saem iguais; só os pixels da borda arredondada do pôster mudam, até 6 de 255 em cada canal.
+
+O WebKitGTK não é um iPhone: a confirmação final é no aparelho.
+
 ## Gargalos anotados (não mexidos)
 
 - O que resta no card aberto: o quadro das Produções redesenha inteiro ao abrir o card (o estado do card aberto mora na
