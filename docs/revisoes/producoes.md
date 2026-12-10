@@ -23,6 +23,8 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 - [ ] Um clique no nome recolhe os cards da coluna, e outro clique mostra de novo.
 - [ ] A Entregue começa recolhida.
 - [ ] O asterisco ao lado do nome marca a coluna com um filtro diferente do geral.
+- [ ] O topo das colunas fica sempre alinhado com o topo da Dock, também quando a praça está separada em etapas.
+- [ ] Na praça separada nas três etapas, as duas letras da praça ficam dentro do topo de cada coluna, antes do título com o ícone; não há rótulo da praça acima das colunas.
 
 ## Colunas por atração ou designer
 
