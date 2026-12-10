@@ -132,3 +132,15 @@ export function versoesDoPedidoDaEdicao(daClaquete: readonly string[], desfazer?
   const mudaram = desfazer.mudaram ?? [];
   return daClaquete.filter((v) => mudaram.includes(v));
 }
+
+/** Quantos botões de entrega o card do editor mostra no pé (#504). */
+export const BOTOES_DE_ENTREGA = 2;
+
+/**
+ * As entregas por versão do card do editor (#459, #504): só as versões ainda por entregar (a montada sai), na ordem da
+ * claquete. As primeiras viram botões; as demais vão para o grupo Entregas do menu "…".
+ */
+export function entregasDoCard(versoes: readonly Pick<VersaoNaPauta, 'letra' | 'montada'>[], max = BOTOES_DE_ENTREGA): { botoes: LetraDaVersao[]; menu: LetraDaVersao[] } {
+  const faltam = versoes.filter((v) => !v.montada).map((v) => v.letra);
+  return { botoes: faltam.slice(0, max), menu: faltam.slice(max) };
+}

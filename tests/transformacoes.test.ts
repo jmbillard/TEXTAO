@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { artesPorVersao, estadoPelasVersoes, letrasDaClaquete, producaoDaLinha, versoesDoPedidoDaEdicao, versoesNaPauta } from '../src/modelo/transformacoes';
+import { artesPorVersao, entregasDoCard, estadoPelasVersoes, letrasDaClaquete, producaoDaLinha, versoesDoPedidoDaEdicao, versoesNaPauta } from '../src/modelo/transformacoes';
 import type { Versao } from '../src/modelo/pauta';
 
 /* As transformações (#407): uma Produção, várias versões. A claquete da Pauta mostra as letras das versões (do roteiro
@@ -142,5 +142,25 @@ describe('as versões que o pedido da edição leva (#418)', () => {
   });
   it('sem a resposta (o mudaram), o desfazer não mexe em nenhuma: nunca desmarca todas', () => {
     expect(versoesDoPedidoDaEdicao(['A', 'H'], { mudaram: undefined })).toEqual([]);
+  });
+});
+
+describe('as entregas por versão do card do editor (#504)', () => {
+  const vs = (...l: [string, boolean][]) => l.map(([letra, montada]) => ({ letra: letra as 'N', montada }));
+  it('até 2 versões a entregar: todas em botões e nada no menu', () => {
+    expect(entregasDoCard(vs(['N', false], ['H', false]))).toEqual({ botoes: ['N', 'H'], menu: [] });
+    expect(entregasDoCard(vs(['H', false]))).toEqual({ botoes: ['H'], menu: [] });
+  });
+  it('mais de 2: as 2 primeiras em botões e as demais no menu "…"', () => {
+    expect(entregasDoCard(vs(['N', false], ['A', false], ['H', false]))).toEqual({ botoes: ['N', 'A'], menu: ['H'] });
+    expect(entregasDoCard(vs(['M', false], ['D', false], ['N', false], ['A', false]))).toEqual({ botoes: ['M', 'D'], menu: ['N', 'A'] });
+  });
+  it('a entregue (montada) some, e a próxima sobe para o botão', () => {
+    expect(entregasDoCard(vs(['N', true], ['A', false], ['H', false]))).toEqual({ botoes: ['A', 'H'], menu: [] });
+    expect(entregasDoCard(vs(['M', true], ['D', false], ['N', false], ['A', false]))).toEqual({ botoes: ['D', 'N'], menu: ['A'] });
+  });
+  it('sem versões, ou com todas entregues, nada a entregar', () => {
+    expect(entregasDoCard([])).toEqual({ botoes: [], menu: [] });
+    expect(entregasDoCard(vs(['N', true], ['H', true]))).toEqual({ botoes: [], menu: [] });
   });
 });

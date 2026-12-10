@@ -1384,13 +1384,15 @@ async function asVersoesDaClaquete(navegador, url, db) {
       await item.locator('.pauta-claquete-botao').click();
       const card = painel(p).locator('.cu');
       await card.locator('.cu-corpo-do-card').waitFor();
-      await card.getByRole('button', { name: 'Entregar', exact: true }).click();
-      await p.locator('.desfazer', { hasText: 'como editada' }).waitFor();
+      // #504: com versões, o pé tem o Entregar de cada versão por entregar (a A já está montada: só a H)
+      assert.deepEqual(await card.locator('.cu-pe .cu-entregar-versao').evaluateAll((l) => l.map((e) => e.dataset.versao)), ['H'], 'só a versão que falta tem o botão');
+      await card.getByRole('button', { name: 'Entregar H' }).click();
+      await p.locator('.desfazer', { hasText: 'Montada a versão H' }).waitFor();
       await card.getByRole('button', { name: 'Desmarcar editada' }).waitFor();
       await p.waitForTimeout(500);
-      assert.deepEqual(db.prepare('SELECT versao FROM versoes_montadas WHERE producao = ? ORDER BY versao').all(prod.id).map((r) => r.versao), ['A', 'H'], 'o Entregar monta a H');
-      await p.locator('.desfazer', { hasText: 'como editada' }).getByRole('button', { name: 'Desfazer' }).click();
-      await card.getByRole('button', { name: 'Entregar', exact: true }).waitFor();
+      assert.deepEqual(db.prepare('SELECT versao FROM versoes_montadas WHERE producao = ? ORDER BY versao').all(prod.id).map((r) => r.versao), ['A', 'H'], 'o Entregar da H monta a H');
+      await p.locator('.desfazer', { hasText: 'Montada a versão H' }).getByRole('button', { name: 'Desfazer' }).click();
+      await card.getByRole('button', { name: 'Entregar H' }).waitFor();
       await p.waitForTimeout(500);
       assert.deepEqual(db.prepare('SELECT versao FROM versoes_montadas WHERE producao = ?').all(prod.id).map((r) => r.versao), ['A'], 'o desfazer tira só a H; a A já estava montada');
       // a linha do tempo: a H montada e o desfazer dela; a A, uma vez só
@@ -1431,6 +1433,108 @@ async function asVersoesDaClaquete(navegador, url, db) {
     db.prepare('UPDATE producoes SET artes_novas = ?, artes_marcadas = ? WHERE id = ?').run(prod.artes_novas, prod.artes_marcadas, prod.id);
   }
   console.log('ok: as versões da claquete na Pauta (#407): as letras com a edição e a arte, o toque, o desfazer e a editada com todas montadas');
+}
+
+/**
+ * As entregas por versão do card do editor (#504, #459): a Festa da Vila com as versões N, A e H (à mão) tem no pé os
+ * botões da N e da A e, no menu "…", o grupo Entregas só com a H, separado do "Abrir na Pauta" pelo fio. Entregue a N,
+ * a A e a H sobem para os botões e o grupo some; a Lia (designer) não vê nenhuma entrega. Computador e celular, claro e
+ * escuro; nada vaza.
+ */
+async function asEntregasDoCard(navegador, url, db) {
+  const festa = `Festa da Vila(Prologo)${diaMes(mais(hoje, 2))}`;
+  const prod = db.prepare('SELECT id FROM producoes WHERE claquete = ?').get(festa);
+  assert.ok(prod, 'a Produção da Festa da Vila');
+  db.prepare("INSERT INTO usuarios (email, nome, visto_em, papel, papel_por, papel_em) VALUES (?, 'Carla Duarte', '', 'editor', 'teste', ?) ON CONFLICT (email) DO UPDATE SET papel = 'editor'").run(CARLA, new Date().toISOString());
+  const limpar = () => {
+    db.prepare('DELETE FROM versoes_montadas WHERE producao = ?').run(prod.id);
+    db.prepare('DELETE FROM editadas WHERE claquete LIKE ?').run('FESTA DA VILA%');
+  };
+  limpar();
+  const guardar = (p, versoes) => p.evaluate(async ([id, v]) => (await fetch('/api/apelidos', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ producao: id, versoes: v }) })).status, [prod.id, versoes]);
+  const botoes = (card) => card.locator('.cu-pe .vaga-x:not(.saindo) .cu-entregar-versao').evaluateAll((l) => l.map((e) => e.dataset.versao));
+  const menuDoCard = async (card) => {
+    await card.locator('.cu-mais-acoes').click();
+    const menu = card.page().getByRole('menu', { name: 'Mais ações do card' });
+    await menu.waitFor();
+    return menu;
+  };
+  const itens = (menu) => menu.locator('.menu-item, .menu-sep').evaluateAll((l) => l.map((e) => (e.classList.contains('menu-sep') ? '---' : e.textContent.trim())));
+  try {
+    const tela = async (nome, opcoes, tema) => {
+      const rotulo = `${nome}-${tema === 'dark' ? 'escuro' : 'claro'}`;
+      const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/pauta', null, CARLA);
+      await p.locator('.pauta-sanfona').waitFor();
+      assert.equal(await guardar(p, 'NAH'), 200, 'as versões N, A e H à mão');
+      await p.reload();
+      await p.locator('.pauta-sanfona').waitFor();
+      const item = cardDe(celula(p, 'Carla Duarte', hoje), 'Festa da Vila');
+      await item.locator('.versoes-da-claquete').waitFor();
+      await item.locator('.pauta-claquete-botao').click();
+      const card = painel(p).locator('.cu');
+      await card.locator('.cu-corpo-do-card').waitFor();
+      // até 2 botões, e a H no menu "…", no grupo Entregas, separado do "Abrir na Pauta" pelo fio
+      assert.deepEqual(await botoes(card), ['N', 'A'], `${rotulo}: os dois primeiros em botões`);
+      assert.equal(await card.getByRole('button', { name: 'Entregar', exact: true }).count(), 0, `${rotulo}: sem o Entregar de todas`);
+      let menu = await menuDoCard(card);
+      const noMenu = await itens(menu);
+      assert.equal(noMenu.filter((t) => /^Entregar/.test(t)).length, 1, `${rotulo}: uma só entrega no menu`);
+      assert.match(noMenu[noMenu.findIndex((t) => /^Entregar/.test(t))], /^Entregar H/);
+      const doFio = noMenu.findIndex((t, i) => t === '---' && /Abrir na Pauta/.test(noMenu[i + 1]));
+      assert.ok(doFio > noMenu.findIndex((t) => /^Entregar/.test(t)), `${rotulo}: o fio separa as Entregas do "Abrir na Pauta": ${noMenu.join(' | ')}`);
+      assert.equal(await menu.getByRole('menuitem', { name: /^Entregar H/ }).count(), 1);
+      assert.deepEqual(await unhas(card), [], `${rotulo}: sem unha`);
+      assert.deepEqual(await checksVerdes(p), [], `${rotulo}: sem check verde`);
+      await capturar(p, `entregas-1-tres-versoes-${rotulo}`, false);
+      await p.keyboard.press('Escape');
+      await menu.waitFor({ state: 'detached' });
+      // entrega a N: a A e a H sobem para os botões, e o grupo some do menu
+      await card.getByRole('button', { name: /^Entregar N/ }).click();
+      await p.locator('.desfazer', { hasText: 'Montada a versão N' }).waitFor();
+      await p.waitForFunction(() => [...document.querySelectorAll('.cu-pe .vaga-x:not(.saindo) .cu-entregar-versao')].map((e) => e.dataset.versao).join() === 'A,H');
+      await p.waitForTimeout(450);
+      assert.deepEqual(await botoes(card), ['A', 'H'], `${rotulo}: a próxima sobe para o botão`);
+      assert.equal(await card.locator('.cu-pe .vaga-x.saindo').count(), 0, `${rotulo}: a vaga da entregue fechou`);
+      assert.deepEqual(db.prepare('SELECT versao FROM versoes_montadas WHERE producao = ?').all(prod.id).map((r) => r.versao), ['N'], `${rotulo}: só a N montada`);
+      menu = await menuDoCard(card);
+      assert.deepEqual((await itens(menu)).filter((t) => /^Entregar/.test(t)), [], `${rotulo}: sem entregas no menu`);
+      await capturar(p, `entregas-2-duas-versoes-${rotulo}`, false);
+      await p.keyboard.press('Escape');
+      await menu.waitFor({ state: 'detached' });
+      // nada vaza do pé
+      const vaza = await card.evaluate((c) => {
+        const r = c.getBoundingClientRect();
+        return [...c.querySelectorAll('.cu-pe .botao')].some((e) => e.getBoundingClientRect().right > r.right + 0.5);
+      });
+      assert.equal(vaza, false, `${rotulo}: os botões não vazam do pé`);
+      await semRolagemDeLado(p, rotulo);
+      assert.deepEqual(erros, []);
+      await ctx.close();
+      limpar();
+    };
+    for (const tema of ['light', 'dark']) await tela('computador', { viewport: { width: 1440, height: 1000 } }, tema);
+    const { deviceScaleFactor, ...iphone } = devices['iPhone 13'];
+    for (const tema of ['light', 'dark']) await tela('celular', iphone, tema);
+
+    // a Lia (designer) não entrega pela edição
+    {
+      const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 } });
+      await p.locator('.pauta-sanfona').waitFor();
+      const item = cardDe(celula(p, 'Carla Duarte', hoje), 'Festa da Vila');
+      await item.locator('.pauta-claquete-botao').click();
+      const card = painel(p).locator('.cu');
+      await card.locator('.cu-corpo-do-card').waitFor();
+      assert.equal(await card.locator('.cu-entregar-edicao').count(), 0, 'a designer sem entrega da edição');
+      assert.deepEqual(erros, []);
+      await ctx.close();
+    }
+  } finally {
+    limpar();
+    const { ctx, p } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 } }, '#/pauta', null, CARLA);
+    await guardar(p, '');
+    await ctx.close();
+  }
+  console.log('ok: as entregas por versão do card do editor (#504): até 2 botões no pé, as demais no grupo Entregas do "…", a entregue sai e a próxima sobe');
 }
 
 /**
@@ -1910,22 +2014,24 @@ async function oCardNaPauta(navegador, url, db) {
           await capturarOCard(p, `${n++}-pauta-editando-${nome}`);
           await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
           await card.locator('.cu-status', { hasText: 'Entrada' }).waitFor();
-          const entregar = card.getByRole('button', { name: 'Entregar', exact: true });
-          await entregar.click();
-          await p.locator('.desfazer', { hasText: 'como editada' }).waitFor();
+          // #504: a Festa tem as versões A e H: o pé tem o Entregar de cada uma, e com as duas montadas a claquete fica editada
+          await card.getByRole('button', { name: /^Entregar A/ }).click();
+          await p.locator('.desfazer', { hasText: 'Montada a versão A' }).waitFor();
+          await card.getByRole('button', { name: /^Entregar H/ }).click();
+          await p.locator('.desfazer', { hasText: 'Montada a versão H' }).waitFor();
           await card.getByRole('button', { name: 'Desmarcar editada' }).waitFor();
           await card.locator('.cu-status', { hasText: 'Entregue' }).waitFor();
           await capturarOCard(p, `${n++}-pauta-entregar-${nome}`);
-          // o desfazer desmarca; marcar de novo fica
+          // o desfazer desmarca a H; entregar de novo fica
           await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
-          await card.getByRole('button', { name: 'Entregar', exact: true }).waitFor();
-          await card.getByRole('button', { name: 'Entregar', exact: true }).click();
+          await card.getByRole('button', { name: /^Entregar H/ }).waitFor();
+          await card.getByRole('button', { name: /^Entregar H/ }).click();
           await card.getByRole('button', { name: 'Desmarcar editada' }).waitFor();
           await p.waitForTimeout(400);
           await p.keyboard.press('Escape');
           await fechou(p);
           // a Pauta: "editada" (a marca), no lugar do "provavelmente editada" (a estimativa); a Festa tem as versões A e
-          // H, e o "Entregar" do card monta as duas (#407)
+          // H, e o "Entregar" de cada uma no card monta as duas (#407, #504)
           await festa.locator('.pauta-reaparicao[data-reaparicao="editada-a-mao"]', { hasText: /^editada$/ }).waitFor();
           await p.reload();
           await festa.locator('.pauta-reaparicao[data-reaparicao="editada-a-mao"]').waitFor();
@@ -1934,7 +2040,7 @@ async function oCardNaPauta(navegador, url, db) {
           // desmarca, para os outros passos
           await festa.locator('.pauta-claquete-botao').click();
           await card.getByRole('button', { name: 'Desmarcar editada' }).click();
-          await card.getByRole('button', { name: 'Entregar', exact: true }).waitFor();
+          await card.getByRole('button', { name: /^Entregar A/ }).waitFor();
           await p.waitForTimeout(400);
           // o "Desmarcar editada" desmarca as duas versões (#407)
           await p.keyboard.press('Escape');
@@ -2249,6 +2355,8 @@ async function principal() {
     if (process.env.SO === 'edicao439') return void (await aEdicaoDo439(navegador, s.url, s.db));
     // SO=versoes roda só as versões da claquete (#407)
     if (process.env.SO === 'versoes') return void (await asVersoesDaClaquete(navegador, s.url, s.db));
+    // SO=entregas roda só as entregas por versão do card do editor (#504)
+    if (process.env.SO === 'entregas') return void (await asEntregasDoCard(navegador, s.url, s.db));
     // SO=campanha roda só a etiqueta da campanha (#181)
     if (process.env.SO === 'campanha') return void (await aCampanha(navegador, s.url, s.api));
     // SO=passaram roda só a claquete provavelmente editada (#207)
@@ -2290,6 +2398,7 @@ async function principal() {
     await asVersoesAMaoSemRoteiro(navegador, s.url, s.db);
     await aTransformacaoSemAviso(navegador, s.url, s.db);
     await asVersoesDaClaquete(navegador, s.url, s.db);
+    await asEntregasDoCard(navegador, s.url, s.db);
     await oMovimento(navegador, s.url);
     await osContadores(navegador, s.url);
     await oGestoDeLado(navegador, s.url);

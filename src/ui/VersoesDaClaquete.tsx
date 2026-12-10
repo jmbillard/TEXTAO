@@ -37,11 +37,21 @@ export interface PropsDasVersoes {
   podeMarcar: boolean;
 }
 
-/** As versões da claquete, cada uma com a edição e a arte; quem pode marca com um toque na letra (#407). */
-export function VersoesDaClaquete({ versoes, rotulos, estado, faltam, producao, dia, claquete, nome, podeMarcar }: PropsDasVersoes) {
+/**
+ * Marcar e desmarcar a versão montada (#407), com a caixinha do desfazer: a Pauta (o toque na letra) e o card do editor
+ * (o botão Entregar da versão, #504) usam o mesmo caminho. `OndeMarcar.letras` são todas as versões da claquete; o `onde`
+ * vai em cada toque porque o card só o sabe depois da leitura (o hook fica antes dela).
+ */
+export interface OndeMarcar {
+  producao: string;
+  dia: string;
+  claquete: string;
+  nome: string;
+  letras: readonly string[];
+}
+export function useMarcarVersao() {
   const [caixinha, setCaixinha] = useState<{ id: number; texto: ReactNode; desfazer?: () => void } | null>(null);
-  const letras = versoes.map((v) => v.letra);
-  const enviar = async (letra: string, montada: boolean, edicao?: string): Promise<string | null> => {
+  const enviar = async ({ producao, dia, claquete, nome, letras }: OndeMarcar, letra: string, montada: boolean, edicao?: string): Promise<string | null> => {
     mudarNaTela(producao, letra, montada);
     try {
       const r = await marcarVersaoMontada({ producao, versao: letra, montada, dia, claquete, versoes: letras, ...(edicao ? { edicao } : {}) });
@@ -53,9 +63,10 @@ export function VersoesDaClaquete({ versoes, rotulos, estado, faltam, producao, 
       return null;
     }
   };
-  const tocar = async (v: VersaoNaPauta) => {
+  const tocar = async (v: Pick<VersaoNaPauta, 'letra' | 'montada'>, onde: OndeMarcar) => {
+    const { nome } = onde;
     const montada = !v.montada;
-    const edicaoAntes = await enviar(v.letra, montada);
+    const edicaoAntes = await enviar(onde, v.letra, montada);
     if (edicaoAntes === null) return;
     setCaixinha({
       id: Date.now(),
@@ -66,11 +77,18 @@ export function VersoesDaClaquete({ versoes, rotulos, estado, faltam, producao, 
       ),
       desfazer: () => {
         setCaixinha(null);
-        void enviar(v.letra, v.montada, edicaoAntes);
+        void enviar(onde, v.letra, v.montada, edicaoAntes);
       },
     });
   };
   const desfazivel: Desfazivel | null = caixinha && { id: caixinha.id, texto: caixinha.texto, desfazer: caixinha.desfazer ?? (() => setCaixinha(null)), fechar: () => setCaixinha(null) };
+  return { tocar, desfazivel };
+}
+
+/** As versões da claquete, cada uma com a edição e a arte; quem pode marca com um toque na letra (#407). */
+export function VersoesDaClaquete({ versoes, rotulos, estado, faltam, producao, dia, claquete, nome, podeMarcar }: PropsDasVersoes) {
+  const { tocar, desfazivel } = useMarcarVersao();
+  const onde: OndeMarcar = { producao, dia, claquete, nome, letras: versoes.map((v) => v.letra) };
   return (
     <div className="versoes-da-claquete" role="group" aria-label={`As versões de ${nome}`} data-estado={estado}>
       {versoes.map((v) => {
@@ -82,7 +100,7 @@ export function VersoesDaClaquete({ versoes, rotulos, estado, faltam, producao, 
           </>
         );
         return podeMarcar ? (
-          <button key={v.letra} type="button" className="versao-da-claquete" data-montada={v.montada} data-arte={v.arte ?? 'sem-ligacao'} aria-pressed={v.montada} aria-label={`${dica}. ${v.montada ? 'Desmarcar' : 'Marcar como montada'}`} title={dica} onClick={() => void tocar(v)}>
+          <button key={v.letra} type="button" className="versao-da-claquete" data-montada={v.montada} data-arte={v.arte ?? 'sem-ligacao'} aria-pressed={v.montada} aria-label={`${dica}. ${v.montada ? 'Desmarcar' : 'Marcar como montada'}`} title={dica} onClick={() => void tocar(v, onde)}>
             {conteudo}
           </button>
         ) : (
