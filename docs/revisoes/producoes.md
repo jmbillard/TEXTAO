@@ -9,7 +9,7 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 - [ ] A tela usa os componentes da vitrine (`docs/componentes.md`) sempre que o propósito é o mesmo.
 - [ ] Toda peça que não bate com a vitrine foi aprovada pelo usuário antes de subir. Na aprovação ele decide se o componente existente muda ou se ganha uma variação nova.
 - [ ] O que é do Trello (a opção de colunas Trello e o "Abrir no Trello") usa o logo de verdade do Trello; o ícone de linha do quadro fica para o que não é do Trello, como o layout Kanban (#538).
-- [ ] As barras de rolagem (do quadro, das colunas, da Dock e do editor) têm a mesma aparência das do resto do app e somem sempre que não há interação.
+- [ ] As barras de rolagem (do quadro, das colunas e da Dock) têm a mesma aparência das do resto do app e somem sempre que não há interação.
 
 ## Movimento
 
@@ -24,20 +24,19 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 - [ ] Um clique no nome recolhe os cards da coluna, e outro clique mostra de novo.
 - [ ] A Entregue começa recolhida.
 - [ ] O asterisco ao lado do nome marca a coluna com um filtro diferente do geral.
-- [ ] O topo de cada coluna tem uma alça para arrastar e mudar a ordem: a coluna de um designer, de uma praça ou de uma atração, e o grupo das três etapas de uma praça, que muda de lugar inteiro. Os vizinhos deslizam, e a ordem nova é a mesma do editor das colunas.
+- [ ] O topo da coluna de cada praça (a Filmes também) tem uma alça para arrastar e mudar a ordem; a praça separada em etapas muda de lugar com as três colunas juntas. Os vizinhos deslizam. A ordem fica guardada por pessoa e vale também na Lista.
 - [ ] O topo das colunas fica sempre alinhado com o topo da Dock, também quando a praça está separada em etapas.
 - [ ] Na praça separada nas três etapas, as duas letras da praça ficam dentro do topo de cada coluna, antes do título com o ícone; não há rótulo da praça acima das colunas.
 
-## Colunas por atração ou designer
+## Colunas que aparecem
 
-- [ ] Coluna sem card não aparece, em qualquer agrupar e com ou sem filtro. A exceção são as colunas de etapa (Entrada, Produzindo e Entregue), que aparecem sempre, mesmo vazias, para receber o card arrastado.
-- [ ] Todo agrupar tem a coluna dos cards que não têm aquela propriedade ("Sem designer", "Sem atração", "Sem praça"), e ela segue a mesma regra: some quando fica vazia.
-- [ ] Pôr no card uma atração ou um designer sem coluna faz a coluna aparecer na hora.
+- [ ] Coluna sem card não aparece, com ou sem filtro. A exceção são as colunas de etapa (Entrada, Produzindo e Entregue) da praça separada, que aparecem sempre, mesmo vazias, para receber o card arrastado.
 
 ## Menu ⋮ da coluna
 
 - [ ] Tem o filtro de atrações da coluna.
 - [ ] Com o subgrupo de dia, tem a ordem por data, crescente ou decrescente.
+- [ ] Na opção PROMeiro, o menu da coluna da praça (a Filmes também) tem a opção "Separar em etapas automaticamente", ligada de início. Ligada, a praça fica numa coluna só enquanto todos os cards dela estão na Entrada e se separa sozinha nas três colunas de etapa quando algum card está em Produzindo ou Entregue; volta a uma coluna quando isso deixa de valer. Desligada, a praça fica numa coluna só. A troca anima.
 - [ ] Funciona igual no computador e no celular.
 
 ## Subgrupos
@@ -48,7 +47,7 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 ## Card
 
 - [ ] No topo, uma pílula alongada só com a cor do status.
-- [ ] A etiqueta da praça aparece no card sempre que a coluna não é só daquela praça (por designer, por atração, etapas com praças juntas, Trello); na coluna de uma praça só, ou nas etapas de uma praça só, ela não aparece.
+- [ ] A etiqueta da praça aparece no card sempre que a coluna não é só daquela praça; na coluna de uma praça só, ou nas etapas de uma praça só, ela não aparece.
 - [ ] A claquete leva o grifo da prioridade.
 - [ ] O card prioritário tem o fundo diferente.
 - [ ] As artes aparecem numa barra de progresso com a conta "2/3".
@@ -93,8 +92,7 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 
 - [ ] Fica à esquerda, só com ícones.
 - [ ] Tem as seções LAYOUT (Lista ou Kanban), COLUNAS e FILTROS.
-- [ ] Na seção COLUNAS, todas as opções (Trello, PROMeiro, Designers e as que a pessoa cria no editor) são botões no estilo laranja, sem seletor. Um toque num deles escolhe essa opção; a opção recém-criada aparece ali na hora.
-- [ ] A opção de colunas por designer se chama "Designers".
+- [ ] A seção COLUNAS tem só as opções Trello e PROMeiro, como botões no estilo laranja, sem seletor e sem editor. Um toque escolhe a opção.
 - [ ] A seção SUBGRUPO usa os mesmos botões no estilo laranja das colunas.
 - [ ] Os filtros das praças acompanham as colunas escolhidas: ficam ligadas as praças que estão no layout; com todas no layout, todas ligadas.
 - [ ] As contagens ficam embaixo dos ícones, menos nos filtros.
@@ -104,25 +102,6 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 - [ ] Aberta, não tem título em cima; só o botão de recolher, que não cobre nada da Dock, nem no hover nem com a dica à vista.
 - [ ] Recolhida, tem os mesmos separadores entre as seções que a aberta.
 - [ ] O topo fica alinhado com o topo das colunas.
-- [ ] O lápis de editar fica em cima do seletor de colunas, depois do texto.
-- [ ] Só a Dock aberta do computador edita.
-
-## Editor das colunas
-
-- [ ] Na opção PROMeiro, cada praça (a Filmes também) fica numa coluna só enquanto todos os cards dela estão na Entrada; quando algum card da praça está em Produzindo ou Entregue, ela se separa sozinha nas três colunas de etapa, e volta a uma coluna quando isso deixa de valer. A troca anima.
-- [ ] Trello e PROMeiro aparecem marcadas como opções fixas, que não se editam, e ocupam bem menos espaço que as editáveis. O editor não mexe nelas; com uma delas escolhida, o que muda são os filtros, na Dock.
-- [ ] A "opção nova" fica no topo, fechada, e só abre depois de clicar no controle que cria a opção.
-- [ ] Só a parte da edição rola: o cabeçalho fica fixo e o botão de fechar fica sempre à vista.
-- [ ] Incluir um conjunto abre a vaga dele, e remover fecha a vaga; os vizinhos deslizam.
-- [ ] Cada coluna, ou grupo de colunas (as etapas Entrada, Produzindo e Entregue de uma praça), tem uma alça para arrastar e mudar a ordem; os vizinhos deslizam.
-- [ ] O "Agrupar por" tem só três opções: praça, designer e atração. Não tem Filmes (é agrupar por praça e escolher a praça Filmes) nem Etapa (é o "Separar em etapas").
-- [ ] Todo conjunto, qualquer que seja o agrupar, tem a linha ETAPAS com um seletor de três opções:
-  - "Juntas": uma coluna por praça (ou designer, ou atração), com as etapas misturadas;
-  - "Separadas": três colunas, Entrada, Produzindo e Entregue, com todos os cards do conjunto juntos (G5, RJ e SP dão as três colunas com os cards das três praças);
-  - "Separadas por praça" (ou designer, ou atração): três grupos, Entrada, Produzindo e Entregue, e dentro de cada um uma coluna por praça; a alça move o grupo da etapa inteiro.
-- [ ] Para ver as etapas de cada praça, a pessoa cria um conjunto por praça, com as etapas "Separadas".
-- [ ] O nome da opção de colunas (as que a pessoa cria e a Designers) pode ser mudado no editor; Trello e PROMeiro não.
-- [ ] Cada coluna listada em COLUNAS, no conjunto, pode ganhar um nome; o quadro mostra esse nome no topo da coluna.
 
 ## Seletores
 
@@ -131,6 +110,8 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 
 ## Lista
 
+- [ ] A Lista rola até o fim, como o quadro.
+- [ ] Os grupos da Lista seguem a ordem das colunas do Kanban.
 - [ ] O título dos grupos usa a fonte do título das colunas.
 - [ ] As linhas não repetem a propriedade do agrupamento.
 
@@ -140,7 +121,6 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 - [ ] Fica presa no topo quando o quadro rola.
 - [ ] As contagens ficam embaixo dos ícones.
 - [ ] Um toque troca a escolha na hora, sem balão.
-- [ ] Numa escolha de três ou mais opções, o toque passa para a próxima.
 - [ ] Os filtros ligam e desligam com um toque.
 
 ## Nesta fase
