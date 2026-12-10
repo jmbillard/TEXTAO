@@ -81,6 +81,9 @@ services:
       # ---- n8n: a aba Filmes (a leitura da prévia por IA; vazia, a aba fica desligada) ----
       - N8N_FILMES_LER=${N8N_FILMES_LER:-}
 
+      # ---- n8n: a transcrição da mensagem de voz da conversa do card (vazia, a voz fica sem transcrição) ----
+      - N8N_VOZ_TRANSCREVER=${N8N_VOZ_TRANSCREVER:-}
+
       # ---- GitHub: o Andamento do projeto (opcional; o token é segredo, só leitura) ----
       - GITHUB_TOKEN=${GITHUB_TOKEN:-}
       - GITHUB_REPO=${GITHUB_REPO:-}

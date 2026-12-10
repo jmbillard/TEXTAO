@@ -994,6 +994,14 @@ export const VITRINE: Record<string, NaVitrine> = {
           />
         </div>
       )),
+      v('a mensagem de voz com a transcrição (#531), e outra com ela a caminho', () => (
+        <div style={{ width: 300, display: 'grid', gap: 12 }}>
+          <ArquivosDoComentario
+            arquivos={[{ id: 'vt', nome: 'voz-08-12-14h05.m4a', mime: 'audio/mp4', tamanho: 42_000, caminho: SOM_DE_EXEMPLO, duracao: 3_000, transcricao: 'Oi Edu, preciso que você confira o chroma da abertura e me diga se o selo ficou no lugar certo.' }]}
+          />
+          <ArquivosDoComentario arquivos={[{ id: 'vc', nome: 'voz-08-12-14h06.m4a', mime: 'audio/mp4', tamanho: 42_000, caminho: SOM_DE_EXEMPLO, duracao: 3_000, transcrevendo: true }]} />
+        </div>
+      )),
       v('com o pôr no card (#530): a imagem já no card, o PDF e a voz para pôr', () => (
         <div style={{ width: 300 }}>
           <ArquivosDoComentario

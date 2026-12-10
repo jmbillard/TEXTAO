@@ -94,7 +94,7 @@ export function criarAnexos(db, { buscar = fetch, agora = () => Date.now() } = {
   // os arquivos da conversa do card (#526, tipo 'conversa', chave: a Produção; criarConversaDoCard cuida deles): o
   // comentário a que o arquivo pertence (null enquanto o comentário não sai). O anexo do card posto da conversa (#530)
   // guarda em `origem` o id do arquivo da conversa: é por ela que a mensagem marca o arquivo e o pôr de novo não duplica
-  for (const [coluna, tipo] of [['quem', 'TEXT'], ['trello', 'TEXT'], ['trello_falha', 'TEXT'], ['tirado_em', 'TEXT'], ['tamanho', 'INTEGER'], ['comentario', 'TEXT'], ['duracao', 'INTEGER']])
+  for (const [coluna, tipo] of [['quem', 'TEXT'], ['trello', 'TEXT'], ['trello_falha', 'TEXT'], ['tirado_em', 'TEXT'], ['tamanho', 'INTEGER'], ['comentario', 'TEXT'], ['duracao', 'INTEGER'], ['transcricao', 'TEXT'], ['transcrevendo', 'INTEGER']])
     if (!db.prepare('PRAGMA table_info(anexos)').all().some((c) => c.name === coluna)) db.exec(`ALTER TABLE anexos ADD COLUMN ${coluna} ${tipo}`);
   db.exec('CREATE INDEX IF NOT EXISTS anexos_comentario ON anexos (tipo, comentario)');
   const q = {

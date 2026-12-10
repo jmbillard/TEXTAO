@@ -77,6 +77,7 @@ import { estadoPelasVersoes } from '../src/modelo/transformacoes.ts';
 import { ORDEM_DAS_VERSOES } from '../src/modelo/pauta.ts';
 import { NOTA_MAXIMA, criarNotasDasAlteracoes } from './notas-das-alteracoes.mjs';
 import { criarConversaDoCard } from './conversa-do-card.mjs';
+import { criarTranscricaoDaVoz } from './transcricao-da-voz.mjs';
 import { criarAvisosDoHoje } from './avisos-do-hoje.mjs';
 import { criarCardsAbertos } from './cards-abertos.mjs';
 import { areaDoComentario, avisosDaConversa, podeMexerNoComentario } from '../src/modelo/comentariosDoCard.ts';
@@ -689,10 +690,11 @@ const DIAS_DA_CONTAGEM = 90;
  * @param esperaDoAviso quanto esperar, na subida, antes de conferir o webhook do quadro (#87): o Trello confere o
  *   endereço com um HEAD ao registrar, e o servidor precisa já estar ouvindo
  * @param recuperacao os limites da recuperação do que faltou (#88): { porPagina, paginas, dias }; os testes trocam
+ * @param buscarNoN8n o fetch da transcrição da mensagem de voz (#531, N8N_VOZ_TRANSCREVER); os testes trocam pelo n8n falso
  * @param buscarNoTeams o fetch do cartão da pauta no Teams (#135); relogio () => o instante de agora, para os horários
  *   dele: os testes trocam pelo Teams falso e por um relógio parado
  */
-export function criarApp({ db, env: portainer = process.env, estaticos = null, cache = criarCache(portainer), configuracao = criarConfiguracao(db, portainer), abrirPg: abrir = abrirPg, buscarNoTeable = fetch, buscarNoGitHub = fetch, agendar = (f, ms) => setInterval(f, ms), esperaDoAviso = 5000, recuperacao: limitesDaRecuperacao = {}, buscarNoTeams = fetch, relogio = () => new Date(), backup = null, teste = process.env.NODE_ENV === 'test', esperaDoApagar = ESPERA_DO_TRELLO_MS, demo = null, sessoes: sessoesDeFora = null, tempos: temposDeFora = null, esperaDaConferencia = teste ? 0 : ESPERA_DA_CONFERENCIA_MS, releituraDaVelha = teste ? 50 : RELEITURA_DA_VELHA_MS, ...modulos }) {
+export function criarApp({ db, env: portainer = process.env, estaticos = null, cache = criarCache(portainer), configuracao = criarConfiguracao(db, portainer), abrirPg: abrir = abrirPg, buscarNoTeable = fetch, buscarNoGitHub = fetch, agendar = (f, ms) => setInterval(f, ms), esperaDoAviso = 5000, recuperacao: limitesDaRecuperacao = {}, buscarNoTeams = fetch, buscarNoN8n = fetch, relogio = () => new Date(), backup = null, teste = process.env.NODE_ENV === 'test', esperaDoApagar = ESPERA_DO_TRELLO_MS, demo = null, sessoes: sessoesDeFora = null, tempos: temposDeFora = null, esperaDaConferencia = teste ? 0 : ESPERA_DA_CONFERENCIA_MS, releituraDaVelha = teste ? 50 : RELEITURA_DA_VELHA_MS, ...modulos }) {
   // #499: o tempo de cada trecho das leituras lentas no log (servidor/tempos.mjs, o PROMEIRO_TEMPOS); nos testes, só com
   // o PROMEIRO_TEMPOS posto
   const tempos = temposDeFora ?? criarTempos({ limite: teste && !portainer.PROMEIRO_TEMPOS ? Infinity : limiteDosTempos(portainer) });
@@ -1191,6 +1193,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const notasDasAlteracoes = criarNotasDasAlteracoes(db);
   // a conversa do card aberto universal (#246): os comentários da Produção, só no PROMeiro
   const conversaDoCard = criarConversaDoCard(db);
+  // a transcrição da mensagem de voz (#531): o áudio vai ao fluxo do n8n (N8N_VOZ_TRANSCREVER) e o texto volta para a mensagem
+  const transcricaoDaVoz = criarTranscricaoDaVoz({ env: portainer, conversa: conversaDoCard, buscar: buscarNoN8n });
   // os Avisos do Hoje (#270): os tirados no × de cada pessoa
   const avisosTirados = criarAvisosDoHoje(db);
   // a marca "mudou" do Hoje (#271): quando cada pessoa abriu cada card
@@ -8184,7 +8188,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    *        Os `arquivos` são os ids do que a pessoa subiu antes (…/arquivo) para ele; com arquivo, o texto é opcional
    *   POST …/conversa/arquivo (o arquivo no corpo, o nome em x-arquivo; #526): sobe o arquivo do próximo comentário,
    *        conferido pela regra de src/modelo/arquivosDaConversa.ts. 201 { arquivo }. A mensagem de voz (#529) manda a
-   *        duração, em ms, em x-duracao
+   *        duração, em ms, em x-duracao.
+   *        Com N8N_VOZ_TRANSCREVER, a voz também vai ao n8n e o texto volta para a mensagem (#531)
    *   POST …/conversa/<id>/editar { texto }: só quem escreveu, a qualquer momento (a marca "editado")
    *   POST …/conversa/<id>/apagar | voltar: quem escreveu e o administrador (o voltar é o desfazer)
    *   POST …/conversa/visto: a pessoa abriu a conversa; a visita fica marcada e os avisos dela no card somem
@@ -8210,6 +8215,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (recusa) return json(res, 400, { erro: recusa });
       const arquivo = conversaDoCard.guardarArquivo({ producao, nome: recebido.nome, mime: mimeNaConversa(recebido.nome), dados: recebido.dados, quem: eu.email, em: agora, duracao });
       console.log(`[conversa] ${eu.email} subiu ${arquivo.nome} (${tamanhoEscrito(arquivo.tamanho)}) em ${producao}`);
+      // a transcrição (#531) segue sozinha: a resposta não espera o n8n, e o aviso ao vivo manda a conversa se reler
+      if (comDuracao && transcricaoDaVoz.ligada()) void transcricaoDaVoz.pedir({ id: arquivo.id, nome: arquivo.nome, mime: arquivo.mime, duracao, dados: recebido.dados }, avisarAConversa);
       return json(res, 201, { arquivo });
     }
     if (cid) {

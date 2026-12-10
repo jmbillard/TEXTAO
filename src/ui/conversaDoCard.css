@@ -99,6 +99,13 @@
 .conversa-imagem { display: block; width: fit-content; max-width: min(100%, 240px); border-radius: 10px; overflow: hidden; background: var(--neutro); line-height: 0; }
 .conversa-imagem img { display: block; max-width: 100%; max-height: 200px; object-fit: cover; }
 .conversa-arquivos.varios .conversa-imagem img { width: 96px; height: 96px; }
+.conversa-voz { display: flex; flex-direction: column; width: 100%; max-width: 320px; min-width: 0; }
+/* #531: a transcrição embaixo do player, na largura dele; o texto longo quebra dentro da caixa. As duas linhas (a caminho e
+   o texto) dobram, uma fecha enquanto a outra abre */
+.conversa-transcricao .artes-dobra > div { margin-inline: 0; padding-inline: 0; }
+.conversa-transcricao p { margin: 0; padding-top: 6px; font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
+.conversa-transcricao-caminho { color: var(--tinta3); }
+.conversa-transcricao-texto { color: var(--tinta2); white-space: pre-wrap; }
 .conversa-audio { display: flex; align-items: center; gap: 6px; width: 100%; max-width: 320px; min-width: 0; }
 .conversa-audio > .player-de-voz { flex: 1; min-width: 0; max-width: 280px; }
 .conversa-imagem:focus-visible, .conversa-arquivo:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }

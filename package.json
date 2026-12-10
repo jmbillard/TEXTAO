@@ -26,6 +26,7 @@
     "e2e:conversa-no-card": "node tests/e2e/conversa-no-card.e2e.cjs",
     "e2e:imagem-na-conversa": "node tests/e2e/imagem-na-conversa.e2e.cjs",
     "e2e:voz-na-conversa": "node tests/e2e/voz-na-conversa.e2e.cjs",
+    "e2e:transcricao-da-voz": "node tests/e2e/transcricao-da-voz.e2e.cjs",
     "e2e:descricao-acima-do-roteiro": "node tests/e2e/descricao-acima-do-roteiro.e2e.cjs",
     "e2e:sem-arquivo-no-card": "node tests/e2e/sem-arquivo-no-card.e2e.cjs",
     "e2e:cadeado": "node tests/e2e/cadeado.e2e.cjs",
