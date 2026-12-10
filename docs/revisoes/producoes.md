@@ -116,6 +116,7 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 - [ ] Os grupos da Lista seguem a ordem das colunas do Kanban, e o topo de cada grupo tem a mesma alça para mudar a ordem; a ordem mudada na Lista vale também no Kanban (as três etapas de uma coluna separada se movem juntas). Os vizinhos deslizam.
 - [ ] Na Lista, a linha de um card se arrasta de um grupo para outro, com o mesmo efeito de levar o card de uma coluna para outra no Kanban e os mesmos avisos. A linha abre a vaga no grupo de destino, fecha a vaga de onde saiu, e os vizinhos deslizam.
 - [ ] A Lista tem os mesmos subgrupos do Kanban (o escolhido na Dock, que recolhem igual) e tudo o que a coluna tem: o menu ⋮ do grupo com as mesmas opções (etapas automáticas, ordem, filtros), o "+ pedido", os cards associados e juntados, os filtros da Dock e a etiqueta da praça.
+- [ ] No celular, a linha da Lista é mais compacta que o card do Kanban: menos altura, o pôster pequeno ou nenhum, e só o que ajuda a decidir naquela hora. As possibilidades continuam as mesmas (abrir, arrastar, os associados).
 - [ ] O título dos grupos usa a fonte do título das colunas.
 - [ ] As linhas não repetem a propriedade do agrupamento.
 
