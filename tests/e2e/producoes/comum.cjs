@@ -403,8 +403,9 @@ async function segurar(p, l) {
  * Produções fictícias carregadas, e o navegador. Cada parte (um processo) monta o seu, com as suas portas. Devolve o
  * contexto que os passos recebem; `descer` fecha tudo.
  */
-/** @param o.args os argumentos do Chromium (#529: o microfone falso) */
-async function montar({ args = [] } = {}) {
+/** @param o.args os argumentos do Chromium (#529: o microfone falso)
+ *  @param o.env variáveis a mais do servidor; o.n8n o fetch do n8n falso (#531, a transcrição da voz) */
+async function montar({ args = [], env: envAMais = {}, n8n } = {}) {
   const { TEABLE_FALSO, teableFalso } = await import(join(RAIZ, 'tests', 'fixtures', 'teable-falso.mjs'));
   const { comTabelas } = await import(join(RAIZ, 'servidor', 'tabelas-do-teable.mjs'));
   // o cadastro de designers (fictício): a Lia, com o e-mail e o id do membro no Trello
@@ -505,7 +506,7 @@ async function montar({ args = [] } = {}) {
   // "releitura a cada minuto" conferida aqui é a da tela, pelo relógio do navegador
   // o aviso do Trello desligado de propósito (#375: ligado por padrão): os passos conferem que o servidor não pede nada
   // ao Trello, e as Produções vêm do Teable falso
-  const s = await subir({ agendar: () => ({ unref() {} }), teable, pg: teable.abrirPg, trello, cadastros: (env, o) => criarCadastros(env, { ...o, buscar: teable }), env: { TRELLO_AVISO: '0', CADASTRO_ADMINS: CHEFE, ...TEABLE_FALSO, ...PG, ...listas, TRELLO_KEY: 'chave-falsa', TRELLO_TOKEN: 'token-falso', TRELLO_QUADRO: 'quadroE2e', ...CADASTRO_DAS_ATRACOES } });
+  const s = await subir({ n8n, agendar: () => ({ unref() {} }), teable, pg: teable.abrirPg, trello, cadastros: (env, o) => criarCadastros(env, { ...o, buscar: teable }), env: { TRELLO_AVISO: '0', CADASTRO_ADMINS: CHEFE, ...TEABLE_FALSO, ...PG, ...listas, TRELLO_KEY: 'chave-falsa', TRELLO_TOKEN: 'token-falso', TRELLO_QUADRO: 'quadroE2e', ...CADASTRO_DAS_ATRACOES, ...envAMais } });
   await s.app.pessoasProntas;
   // o Roteiro (fictício) enviado para o card da Festa diz a atração
   const em = new Date().toISOString();
