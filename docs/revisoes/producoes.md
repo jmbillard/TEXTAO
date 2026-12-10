@@ -24,9 +24,9 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 - [ ] Um clique no nome recolhe os cards da coluna, e outro clique mostra de novo.
 - [ ] A Entregue começa recolhida.
 - [ ] O asterisco ao lado do nome marca a coluna com um filtro diferente do geral.
-- [ ] O topo da coluna de cada praça (a Filmes também) tem uma alça para arrastar e mudar a ordem; a praça separada em etapas muda de lugar com as três colunas juntas. Os vizinhos deslizam. A ordem fica guardada por pessoa e vale também na Lista.
+- [ ] O topo de cada coluna tem uma alça para arrastar e mudar a ordem; a coluna separada em etapas muda de lugar com as três colunas juntas. Os vizinhos deslizam. A ordem fica guardada por pessoa e vale também na Lista.
 - [ ] O topo das colunas fica sempre alinhado com o topo da Dock, também quando a praça está separada em etapas.
-- [ ] Na praça separada nas três etapas, as duas letras da praça ficam dentro do topo de cada coluna, antes do título com o ícone; não há rótulo da praça acima das colunas.
+- [ ] Na coluna separada nas três etapas, o topo de cada coluna de etapa diz de qual coluna ela é (Praças ou Filmes), antes do título com o ícone; não há rótulo acima das colunas.
 
 ## Colunas que aparecem
 
@@ -36,7 +36,7 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 
 - [ ] Tem o filtro de atrações da coluna.
 - [ ] Com o subgrupo de dia, tem a ordem por data, crescente ou decrescente.
-- [ ] Na opção PROMeiro, o menu da coluna da praça (a Filmes também) tem a opção "Separar em etapas automaticamente", ligada de início. Ligada, a praça fica numa coluna só enquanto todos os cards dela estão na Entrada e se separa sozinha nas três colunas de etapa quando algum card está em Produzindo ou Entregue; volta a uma coluna quando isso deixa de valer. Desligada, a praça fica numa coluna só. A troca anima.
+- [ ] Na opção PROMeiro, as praças ficam juntas numa coluna só, com a etiqueta da praça no card; a Filmes fica na coluna dela. O menu ⋮ das duas tem a opção "Separar em etapas automaticamente", ligada de início. Ligada, a coluna fica inteira enquanto todos os cards dela estão na Entrada e se separa sozinha em Entrada, Produzindo e Entregue (as praças misturadas) quando algum card está em Produzindo ou Entregue; volta a uma coluna quando isso deixa de valer. Desligada, fica numa coluna só. A troca anima.
 - [ ] Funciona igual no computador e no celular.
 
 ## Subgrupos
