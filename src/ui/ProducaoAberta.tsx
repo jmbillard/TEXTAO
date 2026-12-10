@@ -2,7 +2,7 @@ import { createContext, Fragment, Suspense, useContext, useEffect, useRef, useSt
 import { useAoMudar } from './aoVivo';
 import { apelidoDaProducao, useApelidos } from '../dados/apelidos';
 import type { AlvoDoApelido, ArtesDaAberta } from '../dados/armazenamento';
-import { versoesDoPedidoDaEdicao } from '../modelo/transformacoes';
+import { entregasDoCard, estadoPelasVersoes, versoesDoPedidoDaEdicao, type VersaoNaPauta } from '../modelo/transformacoes';
 import { CaminhosDoCard } from './CaminhosDaArte';
 import { artesLeves, esquecerAAdiantada, leituraRapida } from './adiantarProducao';
 import {
@@ -47,6 +47,7 @@ import { useTelaDeCelular, useTelaDeitada } from './faixa';
 import { NomeDaClaquete, versoesDoCard } from './Apelido';
 import { CardAberto, ExpandirOCardAberto, FecharOCardAberto } from './CardAberto';
 import { CaixinhaDoDesfazer } from './desfazer';
+import { useMarcarVersao } from './VersoesDaClaquete';
 import { comUsarADoRoteiro, textoDoDesfazer, useArtesDoCard } from './artesDoCard';
 import { BotaoDaConversa, PainelDaConversa, useConversa } from './ConversaDoCard';
 import { apagarOCard } from './apagarDoCard';
@@ -145,7 +146,7 @@ interface Props {
   fechar: () => void;
   /** da Pauta: as linhas da claquete (sem elas, as que a leitura achou) e o que mais a edição sabe (a ilha dividida, a
       estimativa dos dias que passaram, os avisos) */
-  daPauta?: { linhas: LinhaDoCardNaPauta[]; extra?: ReactNode; voce?: string | null; posicao?: { dia: string; claquete: string; versoes?: readonly string[] }; mudou?: () => void };
+  daPauta?: { linhas: LinhaDoCardNaPauta[]; extra?: ReactNode; voce?: string | null; posicao?: { dia: string; claquete: string; versoes?: readonly string[]; /** #504: as versões da claquete com a edição (montada ou não), de onde saem as entregas por versão */ entregas?: readonly VersaoNaPauta[]; rotulos?: Partial<Record<string, string>> }; mudou?: () => void };
   /** da Pauta, com uma Produção por praça: a troca de praça na linha do cabeçalho */
   pracas?: { atual: string; opcoes: { id: string; praca: string }[]; trocar: (id: string) => void };
   /** o apelido da claquete da Pauta (com ou sem roteiro); sem ele, o da Produção */
@@ -318,6 +319,20 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   }, [confirmando]);
   // o estado da edição mudado aqui, antes de a leitura voltar ("dia|claquete" → estado)
   const [marcadas, setMarcadas] = useState<ReadonlyMap<string, EstadoDaEdicao>>(new Map());
+  /* #504: entregar ou desfazer uma versão muda a edição da posição pelas versões; a marca feita na tela (o Entregar de
+     todas, o estado do cabeçalho) cede ao que as versões dizem quando elas mudam */
+  const posicaoDaPauta = daPauta?.posicao;
+  const montadasDaPosicao = (posicaoDaPauta?.entregas ?? []).filter((v) => v.montada).map((v) => v.letra).join();
+  useEffect(() => {
+    if (!posicaoDaPauta) return;
+    const chave = `${posicaoDaPauta.dia}|${posicaoDaPauta.claquete}`;
+    setMarcadas((m) => {
+      if (!m.has(chave)) return m;
+      const n = new Map(m);
+      n.delete(chave);
+      return n;
+    });
+  }, [montadasDaPosicao, posicaoDaPauta?.dia, posicaoDaPauta?.claquete]);
   // #408 (a C do #409): o texto do roteiro ligado, à esquerda do card (no celular, a seção no topo); null sem ele
   // (undefined: lendo; com o Roteiro ligado, o card já abre no arranjo do texto, na largura certa)
   // #506: o card aberto de novo começa com o texto já lido (a memória da aba), e a leitura de agora vale por cima
@@ -508,6 +523,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
     }
   };
 
+  const entregaDaVersao = useMarcarVersao();
   // a leitura que chegou sem o card (a Produção fora das Produções) não fica para sempre no "Lendo a Produção…"
   const falha = erro || (lida && !card ? 'Essa Produção não está nas Produções.' : '');
   if (!card)
@@ -1089,11 +1105,20 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   const posicao = daPauta?.posicao
     ? linhasDaPauta.find((l) => l.dia === daPauta.posicao!.dia && l.claquete === daPauta.posicao!.claquete)
     : ([...linhasDaPauta].filter((l) => l.dia <= hoje).sort((a, b) => b.dia.localeCompare(a.dia))[0] ?? linhasDaPauta[0]);
-  const edicaoAgora: EstadoDaEdicao = posicao ? (marcadas.get(`${posicao.dia}|${posicao.claquete}`) ?? posicao.edicao ?? 'entrada') : 'entrada';
+  const versoesDaClaquete = daPauta?.posicao?.entregas ?? [];
+  // com versões, a edição da posição é a que as versões montadas dizem (#407): a Pauta relê depois de cada entrega
+  const edicaoDaPosicao: EstadoDaEdicao = versoesDaClaquete.length ? estadoPelasVersoes(posicao?.edicao ?? 'entrada', versoesDaClaquete).estado : (posicao?.edicao ?? 'entrada');
+  const edicaoAgora: EstadoDaEdicao = posicao ? (marcadas.get(`${posicao.dia}|${posicao.claquete}`) ?? edicaoDaPosicao) : 'entrada';
   const editadaAgora = edicaoAgora === 'editada';
   /** #459: o editor da ficha do card do editor: o da posição da Pauta (a aberta, ou a mais recente até hoje) */
   const editorDaFicha = posicao?.editor || linhasDaPauta.find((l) => l.editor)?.editor || '';
   const podeEditada = !daArte && !!posicao && armazenamento.tipo === 'servidor' && pode('editar');
+  /* #504: a claquete com versões a entregar tem o botão Entregar de cada versão (no máximo 2 no pé) e as demais no grupo
+     Entregas do menu "…"; a versão entregue sai e a próxima escorrega para o lugar. Sem versões, o Entregar é um só. */
+  const entregasPorVersao = podeEditada && posicao ? entregasDoCard(versoesDaClaquete) : { botoes: [], menu: [] };
+  const entregarAVersao = (letra: string) =>
+    void entregaDaVersao.tocar({ letra: letra as VersaoNaPauta['letra'], montada: false }, { producao: card.id, dia: posicao?.dia ?? '', claquete: posicao?.claquete ?? '', nome: apelido || card.claquete || 'o card', letras: versoesDaClaquete.map((v) => v.letra) });
+  const rotuloDaVersao = (letra: string) => daPauta?.posicao?.rotulos?.[letra];
   const mudarAEdicao = (l: LinhaDoCardNaPauta, estado: EstadoDaEdicao, desfazendo = false, mudaram?: readonly string[]) => {
     const chave = `${l.dia}|${l.claquete}`;
     const antes = marcadas.get(chave) ?? l.edicao ?? 'entrada';
@@ -1321,13 +1346,14 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
         : [];
   const origemNoMenu: ItemDoMenu[] = daArte
     ? veOTrello && (foraDoTrello || lida?.trello)
-      ? [{ nome: foraDoTrello ? 'Fora do Trello' : 'Abrir no Trello', icone: 'trello', href: lida?.trello ?? undefined, desligado: foraDoTrello || !lida?.trello, fazer: () => undefined }]
+      ? [{ nome: foraDoTrello ? 'Fora do Trello' : 'Abrir no Trello', icone: 'quadro', href: lida?.trello ?? undefined, desligado: foraDoTrello || !lida?.trello, fazer: () => undefined }]
       : []
     : posicao
       ? [{ nome: 'Abrir na Pauta', icone: 'edicao', href: hashDaPauta({ dia: posicao.dia }), mesmaAba: true, fazer: () => undefined }]
       : [];
+  const entregasNoMenu: ItemDoMenu[] = entregasPorVersao.menu.map((letra) => ({ nome: nomeDaEntrega(letra, rotuloDaVersao(letra)), icone: 'seta', fazer: () => entregarAVersao(letra) }));
   const apagarNoMenu: ItemDoMenu[] = podeApagar ? [{ nome: 'Apagar', icone: 'lixo', fazer: () => (setRecusa(''), setConfirmaApagar({ trello: false })) }] : [];
-  const itensDoMenu: ItemDoMenu[] = [etiquetasNoMenu, origemNoMenu, apagarNoMenu]
+  const itensDoMenu: ItemDoMenu[] = [etiquetasNoMenu, entregasNoMenu, origemNoMenu, apagarNoMenu]
     .filter((g) => g.length)
     .flatMap((g, i) => g.map((it, j) => (i > 0 && j === 0 ? { ...it, separar: true } : it)));
 
@@ -1597,9 +1623,19 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
             {/* o Entregar e o Voltar da arte são da arte; quem é da edição tem o "Entregar" da edição */}
             {daArte && etapa}
             {podeEditada && posicao && (
-              <button type="button" className={`botao cu-entregar-edicao${editadaAgora ? '' : ' primario'}`} aria-pressed={editadaAgora} onClick={() => mudarAEdicao(posicao, editadaAgora ? 'entrada' : 'editada')}>
-                {editadaAgora ? 'Desmarcar editada' : 'Entregar'}
-              </button>
+              <Vagas eixo="x" itens={entregasPorVersao.botoes.length ? entregasPorVersao.botoes : ['tudo']} chave={(k) => k}>
+                {(k) =>
+                  k === 'tudo' ? (
+                    <button type="button" className={`botao cu-entregar-edicao${editadaAgora ? '' : ' primario'}`} aria-pressed={editadaAgora} onClick={() => mudarAEdicao(posicao, editadaAgora ? 'entrada' : 'editada')}>
+                      {editadaAgora ? 'Desmarcar editada' : 'Entregar'}
+                    </button>
+                  ) : (
+                    <button type="button" className={`botao cu-entregar-edicao cu-entregar-versao${k === entregasPorVersao.botoes.at(-1) ? ' primario' : ''}`} data-versao={k} title={nomeDaEntrega(k, rotuloDaVersao(k))} aria-label={nomeDaEntrega(k, rotuloDaVersao(k))} onClick={() => entregarAVersao(k)}>
+                      Entregar {k}
+                    </button>
+                  )
+                }
+              </Vagas>
             )}
           </span>
         </footer>
@@ -1621,11 +1657,14 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
           })
         }
       />
-      <CaixinhaDoDesfazer caixinha={cadastro.caixinha ?? prazo.desfazivel ?? (desfazivel && { id: desfazivel.vez, texto: desfazivel.texto, desfazer: () => (desfazivel.comentario ? (setDesfazivel(null), conversa.voltar(desfazivel.comentario)) : desfazivel.anexo ? voltarAnexo(desfazivel.anexo) : desfazivel.etiquetaArte ? mudarAEtiquetaDaArte(desfazivel.etiquetaArte.nome, !desfazivel.etiquetaArte.poe, true) : desfazivel.etiquetaEdicao ? mudarAEtiquetaDaEdicao(desfazivel.etiquetaEdicao.linha, desfazivel.etiquetaEdicao.id, !desfazivel.etiquetaEdicao.poe, true) : desfazivel.edicao ? mudarAEdicao(desfazivel.edicao.linha, desfazivel.edicao.antes, true, desfazivel.edicao.mudaram) : desfazivel.etapa ? desfazerAEtapa() : desfazivel.caminho ? mudarCaminho(desfazivel.caminho.qual, desfazivel.caminho.antes, true) : desfazivel.descricao !== undefined ? salvarDescricao(desfazivel.descricao, true) : desfazivel.novaCampanha ? desfazerANova(desfazivel.novaCampanha) : desfazivel.campanha && campanha(desfazivel.campanha, true)), fechar: () => ((descricaoDeAntes.current = null), setDesfazivel(null)) }) ?? (artesDoCard.desfazivel && { id: artesDoCard.desfazivel.vez, texto: textoDoDesfazer(artesDoCard.desfazivel), desfazer: () => void artesDoCard.desfazer(), fechar: () => ((descricaoDeAntes.current = null), artesDoCard.esquecerDesfazer()) })} />
+      <CaixinhaDoDesfazer caixinha={cadastro.caixinha ?? prazo.desfazivel ?? (desfazivel && { id: desfazivel.vez, texto: desfazivel.texto, desfazer: () => (desfazivel.comentario ? (setDesfazivel(null), conversa.voltar(desfazivel.comentario)) : desfazivel.anexo ? voltarAnexo(desfazivel.anexo) : desfazivel.etiquetaArte ? mudarAEtiquetaDaArte(desfazivel.etiquetaArte.nome, !desfazivel.etiquetaArte.poe, true) : desfazivel.etiquetaEdicao ? mudarAEtiquetaDaEdicao(desfazivel.etiquetaEdicao.linha, desfazivel.etiquetaEdicao.id, !desfazivel.etiquetaEdicao.poe, true) : desfazivel.edicao ? mudarAEdicao(desfazivel.edicao.linha, desfazivel.edicao.antes, true, desfazivel.edicao.mudaram) : desfazivel.etapa ? desfazerAEtapa() : desfazivel.caminho ? mudarCaminho(desfazivel.caminho.qual, desfazivel.caminho.antes, true) : desfazivel.descricao !== undefined ? salvarDescricao(desfazivel.descricao, true) : desfazivel.novaCampanha ? desfazerANova(desfazivel.novaCampanha) : desfazivel.campanha && campanha(desfazivel.campanha, true)), fechar: () => ((descricaoDeAntes.current = null), setDesfazivel(null)) }) ?? (artesDoCard.desfazivel && { id: artesDoCard.desfazivel.vez, texto: textoDoDesfazer(artesDoCard.desfazivel), desfazer: () => void artesDoCard.desfazer(), fechar: () => ((descricaoDeAntes.current = null), artesDoCard.esquecerDesfazer()) }) ?? entregaDaVersao.desfazivel} />
     </div>
     </DepoisDoPrimeiroDesenho.Provider>
   );
 }
+
+/** O nome da entrega de uma versão (#504): "Entregar H (hoje)", no botão (title) e no item do menu "…". */
+const nomeDaEntrega = (letra: string, rotulo?: string) => `Entregar ${letra}${rotulo ? ` (${rotulo})` : ''}`;
 
 /** Só para a lista das seções ter a chave certa. */
 const SecaoNaOrdem = ({ children }: { children: ReactNode }) => <>{children}</>;

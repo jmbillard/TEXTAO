@@ -252,13 +252,13 @@ export function AbasDoCriterio({ atual, opcoes, mudar }: { atual: AbaDaAgenda; o
   return <AbasDeTexto opcoes={opcoes} nomes={NOME_DA_ABA} atual={atual} mudar={mudar} rotulo="Organizar a agenda por" dado="criterio" />;
 }
 
-/** O topo da seção da Agenda da Fila (`secao-trello-topo`): o título com o ícone do quadro, as abas e a conta; com o
+/** O topo da seção da Agenda da Fila (`secao-trello-topo`): o título com o ícone da Fila (#538), as abas e a conta; com o
     `nav` (a semana: as setas, o "voltar para hoje"), no alto no celular e na ponta no computador. A Agenda e o banco de
     atrações (#510) usam o mesmo, e cada um dá a sua conta. */
 export function TopoDaAgenda({ titulo, abas, conta, nav, celular }: { titulo: string; abas: ReactNode; conta: ReactNode; nav?: ReactNode; celular: boolean }) {
   const cabeca = (
     <h2>
-      <Icone nome="quadro" tam={22} traco={1.7} />
+      <Icone nome="fila" tam={22} traco={1.7} />
       {titulo}
     </h2>
   );

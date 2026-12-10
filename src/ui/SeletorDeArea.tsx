@@ -346,7 +346,7 @@ export function CaminhosDoTopo({ hoje, agenda, producoes, producoesEm = '#/desig
   const caminhos: Caminho[] = [
     // o Hoje (#269), a tela inicial: o primeiro, com o calendário
     ...(hoje ? [{ id: 'hoje' as const, href: '#/', nome: 'Hoje', icone: 'calendario' as const, ir: hoje }] : []),
-    ...(agenda ? [{ id: 'agenda' as const, href: '#/designer', nome: 'Fila', icone: 'quadro' as const, ir: agenda }] : []),
+    ...(agenda ? [{ id: 'agenda' as const, href: '#/designer', nome: 'Fila', icone: 'fila' as const, ir: agenda }] : []),
     ...(producoes ? [{ id: 'producoes' as const, href: producoesEm, nome: 'Produções', icone: 'colunas' as const, ir: producoes }] : []),
     // a ordem (#238), uma regra só para todas as áreas: Fila, Produções, Filmes, Campanhas, Roteiros e Pauta
     ...(filmes ? [{ id: 'filmes' as const, href: '#/filmes', nome: 'Filmes', icone: 'filme' as const, ir: filmes }] : []),

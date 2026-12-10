@@ -455,6 +455,7 @@ export function ClaqueteAberta({ aberta, linhas: todas, hoje, voce, fechar, rele
       </CardAberto>
     );
   if (!inicial) return null;
+  const transformacoes = transformacoesDaLinha(daPauta);
   const extra = (
     <>
       {/* a estimativa dos dias que passaram (#207): provavelmente editada ou voltou na pauta de outro dia */}
@@ -487,7 +488,7 @@ export function ClaqueteAberta({ aberta, linhas: todas, hoje, voce, fechar, rele
       alvoDoApelido={{ producao: escolhida }}
       versoes={versoesDaClaqueteNaPauta(daPauta)}
       editarApelido={aberta.peloLapis}
-      daPauta={{ linhas: (linhas.length ? linhas : [daPauta]).map((l) => ({ dia: l.dia, editor: l.editor ?? '', claquete: l.texto, turno: l.turno ?? null, ...(l.editada ? { edicao: 'editada' as const } : l.editando ? { edicao: 'editando' as const } : {}), ...(l.etiquetas ? { etiquetas: l.etiquetas } : {}) })), extra, voce: voce ?? null, posicao: { dia: daPauta.dia, claquete: daPauta.texto, versoes: transformacoesDaLinha(daPauta)?.versoes.map((v) => v.letra) ?? [] }, mudou: reler }}
+      daPauta={{ linhas: (linhas.length ? linhas : [daPauta]).map((l) => ({ dia: l.dia, editor: l.editor ?? '', claquete: l.texto, turno: l.turno ?? null, ...(l.editada ? { edicao: 'editada' as const } : l.editando ? { edicao: 'editando' as const } : {}), ...(l.etiquetas ? { etiquetas: l.etiquetas } : {}) })), extra, voce: voce ?? null, posicao: { dia: daPauta.dia, claquete: daPauta.texto, versoes: transformacoes?.versoes.map((v) => v.letra) ?? [], entregas: transformacoes?.versoes ?? [], rotulos: transformacoes?.rotulos }, mudou: reler }}
       pracas={producoes.length > 1 ? { atual: escolhida, opcoes: producoes.map((p) => ({ id: p.id, praca: p.praca })), trocar: setEscolhida } : undefined}
     />
   );

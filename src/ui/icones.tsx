@@ -66,6 +66,9 @@ const D = {
   'tamanho-compacto': 'M4 8h16 M4 12h16 M4 16h16',
   'tamanho-medio': 'M4.5 4.5h15v6h-15z M4.5 13.5h15v6h-15z',
   'tamanho-completo': 'M4.5 3.5h15v17h-15z M8 8h8 M8 11.5h8 M8 15h5',
+  // a Fila (#538): o primeiro da fila, a linha inteira, e os que esperam a vez, com o ponto; não lembra o Trello nem o
+  // Kanban, e o primeiro sem o ponto a separa da `lista` (o layout Lista das Produções)
+  fila: 'M4.5 7h15 M9 12h10.5 M9 17h10.5 M4.5 12h.01 M4.5 17h.01',
   lista: 'M9 6h11 M9 12h11 M9 18h11 M4.5 6h.01 M4.5 12h.01 M4.5 18h.01',
   // o quadro de colunas que não é do Trello (o Kanban, #538): duas colunas, a da esquerda mais comprida; o do Trello é o
   // `LogoDoTrello`

@@ -367,7 +367,7 @@ export function Perfil({ identidade, definirPerfil, cadastros, filmes, configura
           )}
           {filmes && (
             <button type="button" className="perfil-link" onClick={filmes}>
-              <Icone nome="quadro" tam={16} /> Filmes <small>as prévias de filmes</small>
+              <Icone nome="filme" tam={16} /> Filmes <small>as prévias de filmes</small>
             </button>
           )}
           {/* Cadastros e Configuração saem da navegação (#105): ficam aqui, fora das áreas de trabalho */}
