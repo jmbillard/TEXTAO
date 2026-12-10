@@ -89,6 +89,7 @@ export function useArtesDoCard(producao: string, { lida, card, voce, avisar, aoR
       incluir: comAviso(nucleo.incluir),
       incluirAlteracao: comAviso(nucleo.incluirAlteracao),
       subirFogo: comAviso(nucleo.subirFogo),
+      designerDaArte: comAviso(nucleo.designerDaArte),
       desfazer: comAviso(nucleo.desfazer),
       esquecerDesfazer: nucleo.esquecerDesfazer,
       receber: nucleo.receber,

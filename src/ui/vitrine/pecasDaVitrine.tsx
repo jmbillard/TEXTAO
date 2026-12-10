@@ -4,6 +4,7 @@ import type { ItemDoTempoComAcoes } from '../LinhaDoTempoDoCard';
 import type { PessoaDoCard } from '../pecasDoCard';
 import { CRITERIOS } from '../fila';
 import { ArteDaProducao, AvisoNaArte, ListaDasArtes } from '../ArteDaProducao';
+import { BolinhasDaArte } from '../BolinhasDaArte';
 import { CapaDoBanco, CapaReserva, GradeDoBanco, ItemDoBanco } from '../GradeDoBanco';
 import { ImagemDaAtracao } from '../ImagemDaAtracao';
 import { ArtesQueRecolhem, CabecaQueRecolhe, CartaoQueRecolhe, Dobra, MaisQueAbre } from '../ArtesQueRecolhem';
@@ -280,6 +281,48 @@ function VagasQueAbrem() {
 }
 
 const v = (nome: string, Peca: () => ReactNode, extra: Partial<Variacao> = {}): Variacao => ({ nome, Peca, ...extra });
+
+/** #541: as artes com as bolinhas dos designers (a BolinhasDaArte), que põem e tiram de verdade só na vitrine. */
+function BolinhasNaVitrine({ inicial, so = false }: { inicial: Record<string, string[]>; so?: boolean }) {
+  const [pessoas, setPessoas] = useState(inicial);
+  const [aberto, setAberto] = useState<{ arte: string; ancora: DOMRect } | null>(null);
+  const DUDA = 'Duda Rascunho';
+  const nomes = Object.keys(inicial);
+  return (
+    <ListaDasArtes n={nomes.length} fogo>
+      {nomes.map((nome, i) => (
+        <ArteDaProducao
+          key={nome}
+          arte={{ nome, itens: [nome], feita: false, fogo: 1 }}
+          n={i + 1}
+          marcar={nada}
+          subirFogo={nada}
+          pessoas={
+            <BolinhasDaArte
+              arte={nome}
+              designers={pessoas[nome]}
+              pessoaDe={pessoaDe}
+              voce={ANA.nome}
+              escolha={
+                so
+                  ? undefined
+                  : {
+                      doCard: [ANA.nome, BETO.nome],
+                      ativos: [ANA.nome, BETO.nome, CLARA.nome, DUDA],
+                      aberto: aberto?.arte === nome,
+                      ancora: aberto?.ancora ?? null,
+                      alternar: (ancora) => setAberto((a) => (a?.arte === nome ? null : { arte: nome, ancora })),
+                      fechar: () => setAberto(null),
+                      mudar: (quem, entra) => setPessoas((p) => ({ ...p, [nome]: entra ? [...p[nome], quem] : p[nome].filter((x) => x !== quem) })),
+                    }
+              }
+            />
+          }
+        />
+      ))}
+    </ListaDasArtes>
+  );
+}
 const ESTADOS = ['entrada', 'produzindo', 'aprovacao', 'entregue', 'arquivada', 'ok', 'falta', 'escrevendo', 'salvando'];
 
 const GANCHO = 'É um gancho (comportamento), sem peça própria para ver: vale nas telas que o usam.';
@@ -833,6 +876,14 @@ export const VITRINE: Record<string, NaVitrine> = {
           <ArteDaProducao arte={{ nome: 'AMANHÃ', itens: [], feita: false, fogo: 3 }} n={1} marcar={nada} subirFogo={nada} />
         </ListaDasArtes>
       ), { largo: true }),
+    ],
+  },
+  BolinhasDaArte: {
+    grupo: 'card',
+    nota: 'Os designers da arte (#541): pôr e tirar mudam só na vitrine.',
+    variacoes: [
+      v('quem põe e tira', () => <BolinhasNaVitrine inicial={{ HOJE: [], AMANHÃ: [ANA.nome], SÁBADO: [ANA.nome, BETO.nome, CLARA.nome], ESTREIA: [ANA.nome, BETO.nome, CLARA.nome, 'Duda Rascunho'] }} />, { largo: true }),
+      v('só para ver', () => <BolinhasNaVitrine so inicial={{ HOJE: [], SÁBADO: [ANA.nome, BETO.nome] }} />, { largo: true }),
     ],
   },
   ArtesQueRecolhem: {

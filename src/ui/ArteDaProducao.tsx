@@ -16,11 +16,12 @@ import './producoes.css';
    desligado por enquanto (o estado parado do botão de ícone, sem clique e sem guardar nada). #487 (ADR 0014): a arte
    renomeada no card ou no Trello não leva mais marca nenhuma (nada volta ao roteiro). #339: fora da pílula, o
    número com a bolinha marca (`marcar`) e o clique no texto abre o campo ali mesmo (`renomear`: Enter ou sair guarda,
-   Esc desiste), pelo mouse, pelo teclado e pelo leitor de tela; a pílula do Hoje marca inteira. */
+   Esc desiste), pelo mouse, pelo teclado e pelo leitor de tela; a pílula do Hoje marca inteira. #541: `pessoas`, as
+   bolinhas dos designers da arte (a `BolinhasDaArte`), no fim da linha, antes do fogo. */
 
 const NIVEL = { 1: 'BAIXA', 2: 'MÉDIA', 3: 'ALTA' } as const;
 
-export function ArteDaProducao({ arte: a, n, desde, fogo = true, rotulo, extra, aviso, alteracao = false, chip = false, marcar, renomear, subirFogo, apagar }: { arte: ArteDoCard; n: number; desde?: number; fogo?: boolean; chip?: boolean; rotulo?: string; extra?: ReactNode; /** #343: o aviso embaixo do nome ("pontuação sobrando") */ aviso?: string; alteracao?: boolean; marcar?: () => void; /** #339: o clique no texto abre o campo ali mesmo; o nome novo (já sem espaços sobrando) vem para cá */ renomear?: (nome: string) => void; subirFogo?: () => void; apagar?: () => void }) {
+export function ArteDaProducao({ arte: a, n, desde, fogo = true, rotulo, extra, pessoas, aviso, alteracao = false, chip = false, marcar, renomear, subirFogo, apagar }: { arte: ArteDoCard; n: number; desde?: number; fogo?: boolean; chip?: boolean; rotulo?: string; extra?: ReactNode; pessoas?: ReactNode; /** #343: o aviso embaixo do nome ("pontuação sobrando") */ aviso?: string; alteracao?: boolean; marcar?: () => void; /** #339: o clique no texto abre o campo ali mesmo; o nome novo (já sem espaços sobrando) vem para cá */ renomear?: (nome: string) => void; subirFogo?: () => void; apagar?: () => void }) {
   const nome = rotulo ?? a.nome;
   const [editando, setEditando] = useState<string | null>(null);
   /* #501: no toque (o celular e o tablet), tocar no item marca a arte; o lápis fica no lugar da lixeira e abre o campo, e a
@@ -113,6 +114,7 @@ export function ArteDaProducao({ arte: a, n, desde, fogo = true, rotulo, extra, 
           ) : (
             <span className="txt">{texto}</span>
           )}
+          {pessoas}
         </div>
       )}
       {extra}

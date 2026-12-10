@@ -270,6 +270,16 @@ describe('o eco (#390, #397, #399): o mesmo evento no mesmo minuto, pelo PROMeir
     expect(linhaDoTempoDoCard(outros).map((i) => i.texto)).toEqual(['Ana atribuiu Rafael', 'Rafael pegou', 'Rafael pegou']);
   });
 
+  it('o designer da arte (#541): quem pôs, quem pegou, quem saiu e quem tirou', () => {
+    const eventos = [
+      ev('designer-da-arte', new Date(2026, 11, 3, 10, 2).toISOString(), { campo: 'HOJE', depois: 'Rafael', quem: 'Ana' }),
+      ev('designer-da-arte', new Date(2026, 11, 3, 10, 3).toISOString(), { campo: 'SÁBADO', depois: 'Rafael', quem: 'Rafael' }),
+      ev('designer-da-arte', new Date(2026, 11, 3, 10, 4).toISOString(), { campo: 'HOJE', antes: 'Rafael', quem: 'Ana' }),
+      ev('designer-da-arte', new Date(2026, 11, 3, 10, 5).toISOString(), { campo: 'SÁBADO', antes: 'Rafael', quem: 'Rafael' }),
+    ];
+    expect(linhaDoTempoDoCard(eventos).map((i) => i.texto)).toEqual(['Rafael saiu da arte SÁBADO', 'Ana tirou Rafael da arte HOJE', 'Rafael pegou a arte SÁBADO', 'Ana pôs Rafael na arte HOJE']);
+  });
+
   const no = (s: number) => new Date(2026, 11, 3, 10, 2, s).toISOString();
   const voltou = (s: number, e: Partial<EventoDaLinha> = {}) => ev('campo', no(s), { campo: 'caminhos', antes: '{"saida":"/x"}', depois: null, quem: 'Lia', origem: 'PROMeiro', ...e });
 

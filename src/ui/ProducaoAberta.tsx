@@ -58,6 +58,7 @@ import { campanhasParaLigar, type CampanhaDoCard } from '../modelo/campanhas';
 import { MenuLigar, SeletorDeAtracao, SeletorFlutuante, atracaoSugerida } from './pecasDosCadastros';
 import { useCadastroDeAtracao } from './cadastroDeAtracao';
 import { ArteDaProducao, ListaDasArtes } from './ArteDaProducao';
+import { BolinhasDaArte } from './BolinhasDaArte';
 import { linhaDoTempoDaProducaoAberta } from '../modelo/linhaDoTempo';
 import { LinhaDoTempoDoCard, TempoNoPe } from './LinhaDoTempoDoCard';
 import { CaixaQueSobe } from './CaixaQueSobe';
@@ -217,7 +218,7 @@ const TROCA_MS = 450;
 const CAMINHOS_NOVOS_MS = 1600;
 
 /** O balão aberto: a atração, o "+" dos designers, a campanha ou o balão de uma pessoa (o nome). */
-type Menu = 'status' | 'etiquetas-arte' | 'etiquetas-edicao' | 'atracao' | 'atracao-convite' | 'designer' | 'campanha' | 'filme' | `pessoa:${string}` | null;
+type Menu = 'status' | 'etiquetas-arte' | 'etiquetas-edicao' | 'atracao' | 'atracao-convite' | 'designer' | 'campanha' | 'filme' | `pessoa:${string}` | `arte:${string}` | null;
 /** O que a caixinha de desfazer do card aberto oferece agora (o tirar da campanha, o anexo…); o das artes (apagar,
     renomear, apontar, a alteração pronta) mora nas Artes do card (#479). */
 interface Desfazivel {
@@ -242,6 +243,17 @@ interface Desfazivel {
   caminho?: { qual: QualCaminho; antes: string | SubpastaDaSaida[] | null };
   /** a Descrição salva (#253): o desfazer põe o texto de antes de começar a escrever */
   descricao?: string;
+  /** #541: a pessoa tirada do card: o desfazer a devolve ao card e às artes que ela tinha */
+  designer?: { nome: string; artes: string[] };
+}
+
+/** O texto da caixinha de quem saiu do card (#541): "Tirou X do card e de 2 artes". */
+function textoDeTirarDoCard(nome: string, artes: number) {
+  return (
+    <>
+      Tirou <b>{nome}</b> do card{artes ? ` e de ${artes === 1 ? '1 arte' : `${artes} artes`}` : ''}
+    </>
+  );
 }
 /** Uma pessoa do card: o nome, o e-mail (a cor) e o papel. */
 
@@ -734,12 +746,25 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
       return r;
     });
   };
-  const designer = (nome: string, entra: boolean) => {
+  /** Atribuir (`entra`) ou tirar um designer do card. #541: tirar a pessoa tira dela as artes; a caixinha desfaz, e a
+      volta (`deVolta`) a devolve às artes que ela tinha. */
+  const designer = (nome: string, entra: boolean, deVolta: readonly string[] = []) => {
     fecharMenu();
     const designers = entra ? [...card.designers, nome] : card.designers.filter((d) => d !== nome);
     mudou({ ...card, designers });
-    void agir(entra ? `atribuiu ${nome}` : `tirou ${nome}`, () => mudarDesignerDaProducao(card.id, nome, entra)).then((ok) => !ok && mudou(card));
+    if (!entra) {
+      const deles = todasAsArtes.filter((a) => (a.designers ?? []).some((d) => nomeComparavel(d) === nomeComparavel(nome))).map((a) => a.nome);
+      setDesfazivel({ texto: textoDeTirarDoCard(nome, deles.length), designer: { nome, artes: deles }, vez: Date.now() });
+    }
+    void agir(entra ? `atribuiu ${nome}` : `tirou ${nome}`, () => mudarDesignerDaProducao(card.id, nome, entra, deVolta)).then((ok) => {
+      if (ok) return;
+      mudou(card);
+      if (!entra) setDesfazivel(null);
+    });
   };
+  /** #541: pôr (`entra`) ou tirar uma pessoa de uma arte; quem entra e não estava no card chega às bolinhas do card com
+      a resposta. */
+  const designerNaArte = (arte: string, nome: string, entra: boolean) => void artesDoCard.designerDaArte(arte, nome, entra);
 
   /** #441: o Filme da sessão (o do banco, o digitado ou nenhum): muda na hora; só no PROMeiro. */
   const mudarOFilme = (f: { id?: string; titulo: string } | null) =>
@@ -780,6 +805,33 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   const pessoa = (nome: string, papel: string, tirar?: () => void, voceAqui = false, onde = '') => {
     const m: Menu = `pessoa:${papel}:${nome}${onde ? `:${onde}` : ''}`;
     return <PessoaNoCard p={pessoaDe(nome, papel)} voce={voceAqui} tirar={tirar && podeMudar ? () => tirar() : undefined} aberto={menu === m} alternar={() => (menu === m ? fecharMenu() : (setMenu(m), setAncora(null)))} fechar={fecharMenu} />;
+  };
+
+  /** #541: as bolinhas dos designers da arte, para todos; quem mexe no card, na visão da arte, põe e tira pelo balão (um
+      balão por vez, como os outros). */
+  const bolinhasDaArte = (a: ArteDoCard) => {
+    const m: Menu = `arte:${a.nome}`;
+    return (
+      <BolinhasDaArte
+        arte={a.nome}
+        designers={a.designers ?? []}
+        pessoaDe={(nome) => pessoaDe(nome, 'Designer')}
+        voce={voce}
+        escolha={
+          podeNoCard && daArte
+            ? {
+                doCard: card.designers,
+                ativos: lida?.designersAtivos ?? [],
+                aberto: menu === m,
+                ancora,
+                alternar: (r) => (menu === m ? fecharMenu() : (setMenu(m), setAncora(r))),
+                fechar: fecharMenu,
+                mudar: (nome, entra) => designerNaArte(a.nome, nome, entra),
+              }
+            : undefined
+        }
+      />
+    );
   };
 
   const alvo: AlvoDoApelido = alvoDoApelido ?? { producao: card.id };
@@ -954,6 +1006,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
                     renomear={podeMexer ? (novo) => renomear(a.nome, novo) : undefined}
                     subirFogo={podeNoCard && daArte && card.etapa !== 'entregue' ? () => subirFogo(a) : undefined}
                     apagar={podeNoCard && daArte ? () => apagar(a) : undefined}
+                    pessoas={bolinhasDaArte(a)}
                   />
                 );
               }}
@@ -1657,7 +1710,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
           })
         }
       />
-      <CaixinhaDoDesfazer caixinha={cadastro.caixinha ?? prazo.desfazivel ?? (desfazivel && { id: desfazivel.vez, texto: desfazivel.texto, desfazer: () => (desfazivel.comentario ? (setDesfazivel(null), conversa.voltar(desfazivel.comentario)) : desfazivel.anexo ? voltarAnexo(desfazivel.anexo) : desfazivel.etiquetaArte ? mudarAEtiquetaDaArte(desfazivel.etiquetaArte.nome, !desfazivel.etiquetaArte.poe, true) : desfazivel.etiquetaEdicao ? mudarAEtiquetaDaEdicao(desfazivel.etiquetaEdicao.linha, desfazivel.etiquetaEdicao.id, !desfazivel.etiquetaEdicao.poe, true) : desfazivel.edicao ? mudarAEdicao(desfazivel.edicao.linha, desfazivel.edicao.antes, true, desfazivel.edicao.mudaram) : desfazivel.etapa ? desfazerAEtapa() : desfazivel.caminho ? mudarCaminho(desfazivel.caminho.qual, desfazivel.caminho.antes, true) : desfazivel.descricao !== undefined ? salvarDescricao(desfazivel.descricao, true) : desfazivel.novaCampanha ? desfazerANova(desfazivel.novaCampanha) : desfazivel.campanha && campanha(desfazivel.campanha, true)), fechar: () => ((descricaoDeAntes.current = null), setDesfazivel(null)) }) ?? (artesDoCard.desfazivel && { id: artesDoCard.desfazivel.vez, texto: textoDoDesfazer(artesDoCard.desfazivel), desfazer: () => void artesDoCard.desfazer(), fechar: () => ((descricaoDeAntes.current = null), artesDoCard.esquecerDesfazer()) }) ?? entregaDaVersao.desfazivel} />
+      <CaixinhaDoDesfazer caixinha={cadastro.caixinha ?? prazo.desfazivel ?? (desfazivel && { id: desfazivel.vez, texto: desfazivel.texto, desfazer: () => (desfazivel.comentario ? (setDesfazivel(null), conversa.voltar(desfazivel.comentario)) : desfazivel.anexo ? voltarAnexo(desfazivel.anexo) : desfazivel.etiquetaArte ? mudarAEtiquetaDaArte(desfazivel.etiquetaArte.nome, !desfazivel.etiquetaArte.poe, true) : desfazivel.etiquetaEdicao ? mudarAEtiquetaDaEdicao(desfazivel.etiquetaEdicao.linha, desfazivel.etiquetaEdicao.id, !desfazivel.etiquetaEdicao.poe, true) : desfazivel.edicao ? mudarAEdicao(desfazivel.edicao.linha, desfazivel.edicao.antes, true, desfazivel.edicao.mudaram) : desfazivel.etapa ? desfazerAEtapa() : desfazivel.caminho ? mudarCaminho(desfazivel.caminho.qual, desfazivel.caminho.antes, true) : desfazivel.descricao !== undefined ? salvarDescricao(desfazivel.descricao, true) : desfazivel.novaCampanha ? desfazerANova(desfazivel.novaCampanha) : desfazivel.designer ? (setDesfazivel(null), designer(desfazivel.designer.nome, true, desfazivel.designer.artes)) : desfazivel.campanha && campanha(desfazivel.campanha, true)), fechar: () => ((descricaoDeAntes.current = null), setDesfazivel(null)) }) ?? (artesDoCard.desfazivel && { id: artesDoCard.desfazivel.vez, texto: textoDoDesfazer(artesDoCard.desfazivel), desfazer: () => void artesDoCard.desfazer(), fechar: () => ((descricaoDeAntes.current = null), artesDoCard.esquecerDesfazer()) }) ?? entregaDaVersao.desfazivel} />
     </div>
     </DepoisDoPrimeiroDesenho.Provider>
   );

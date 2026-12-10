@@ -16,7 +16,11 @@
  *   Roteiro, a do filme e a da claquete. O card do Trello não tem o campo da atração: ela vai ao link `atracao` da
  *   linha do card na produção da arte do Teable (#173), não ao Trello;
  * - o designer: atribuir ou tirar qualquer designer ativo do cadastro. No Trello, o membro dele entra no card ou sai.
- *   A etapa não muda (o Produzir e o "Voltar para a Entrada" continuam sendo os botões da etapa);
+ *   A etapa não muda (o Produzir e o "Voltar para a Entrada" continuam sendo os botões da etapa). Tirar a pessoa do card
+ *   tira dela as artes (#541); o desfazer do tirar devolve a pessoa com as artes que ela tinha (`artes`);
+ * - o designer da arte (#541): pôr ou tirar uma pessoa de uma arte. Quem entra numa arte e não estava no card entra no
+ *   card também (o designer-entrou e o membro no Trello); tirar a última arte não tira do card. Só no PROMeiro: o membro
+ *   do item do checklist é de outro ticket;
  * - as artes: marcar e desmarcar (como a janela do After), apagar (todos os itens da arte saem do checklist) e o
  *   desfazer do apagar (os itens voltam, com as marcas de antes), e incluir uma arte nova. No Trello, o checklist do card
  *   espelha: o item marcado ou desmarcado, apagado ou posto de novo. O item que o checklist não tem fica de fora, sem
@@ -216,7 +220,7 @@ export function criarCardDaProducao({ producoes }) {
    * não muda.
    * @param ctx.designers os designers ativos do cadastro: [{ nome, membro }]
    */
-  async function designer({ producao, designer: nome, entra }, ctx) {
+  async function designer({ producao, designer: nome, entra, artes = [] }, ctx) {
     const { p, recusa } = daTela(producao, ctx.designer);
     if (recusa) return recusa;
     if (typeof nome !== 'string' || !nome.trim() || typeof entra !== 'boolean') return { status: 400, corpo: { erro: 'Falta o designer e se ele entra (true) ou sai (false).' } };
@@ -230,7 +234,39 @@ export function criarCardDaProducao({ producoes }) {
       const erro = ctx.designer.nome && nomeComparavel(ctx.designer.nome) === nomeComparavel(quem) ? SEM_MEMBRO : `O cadastro de ${quem} não tem o id do membro no Trello, e esta Produção tem card. Peça a um administrador do PROMeiro para completar o cadastro (Configuração · Pessoas).`;
       return { status: 403, corpo: { erro } };
     }
+    // o desfazer do tirar (#541): a pessoa volta às artes que tinha, as que ainda estão na Produção
+    if (mudancas.length && entra && Array.isArray(artes)) {
+      const naProducao = producoes.naJanela(p.id)?.artes ?? [];
+      for (const pedida of artes.slice(0, 200)) {
+        const a = typeof pedida === 'string' ? naProducao.find((x) => chaveDeArte(x.nome) === chaveDeArte(pedida)) : null;
+        if (a) mudancas.push({ tipo: 'designer-da-arte', campo: a.nome, antes: null, depois: quem });
+      }
+    }
     return gravar(p, mudancas, [passoDoMembro(p, entra, doCadastro?.membro, ctx.trello)], ctx);
+  }
+
+  /**
+   * Pôr (`entra`) ou tirar uma pessoa de uma arte (#541). Quem entra e não estava no card entra também como designer do
+   * card (com o membro no Trello, como o atribuir); quem sai da arte continua no card.
+   * @param ctx.designers os designers ativos do cadastro: [{ nome, membro }]
+   */
+  async function designerDaArte({ producao, arte: pedida, designer: nome, entra }, ctx) {
+    const { p, recusa } = daTela(producao, ctx.designer);
+    if (recusa) return recusa;
+    if (typeof pedida !== 'string' || !chaveDeArte(pedida) || typeof nome !== 'string' || !nome.trim() || typeof entra !== 'boolean') return { status: 400, corpo: { erro: 'Falta a arte, o designer e se ele entra (true) ou sai (false).' } };
+    const a = (producoes.naJanela(p.id)?.artes ?? []).find((x) => chaveDeArte(x.nome) === chaveDeArte(pedida));
+    if (!a) return { status: 404, corpo: { erro: 'Essa arte não está na Produção.' } };
+    const mesma = (x) => nomeComparavel(x) === nomeComparavel(nome);
+    const naArte = (producoes.designersDasArtes(p.id)[chaveDeArte(a.nome)] ?? []).find(mesma);
+    const doCadastro = (ctx.designers ?? []).find((d) => mesma(d.nome));
+    if (entra && !doCadastro) return { status: 404, corpo: { erro: `${nome.trim()} não está entre os designers ativos do cadastro.` } };
+    if (entra === !!naArte) return gravar(p, [], [], ctx);
+    if (!entra) return gravar(p, [{ tipo: 'designer-da-arte', campo: a.nome, antes: naArte, depois: null }], [], ctx);
+    const quem = doCadastro.nome;
+    const noCard = p.designers.some(mesma);
+    if (!noCard && p.cardId && !doCadastro.membro) return { status: 403, corpo: { erro: `O cadastro de ${quem} não tem o id do membro no Trello, e esta Produção tem card. Peça a um administrador do PROMeiro para completar o cadastro (Configuração · Pessoas).` } };
+    const mudancas = [...(noCard ? [] : [{ tipo: 'designer-entrou', antes: null, depois: quem }]), { tipo: 'designer-da-arte', campo: a.nome, antes: null, depois: quem }];
+    return gravar(p, mudancas, noCard ? [] : [passoDoMembro(p, true, doCadastro.membro, ctx.trello)], ctx);
   }
 
   /**
@@ -307,5 +343,5 @@ export function criarCardDaProducao({ producoes }) {
     });
   }
 
-  return { prazo, caminhos, descricao, filme, atracao, designer, arte };
+  return { prazo, caminhos, descricao, filme, atracao, designer, designerDaArte, arte };
 }

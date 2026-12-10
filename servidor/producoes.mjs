@@ -35,6 +35,7 @@ import { autoriaDosEventos } from '../src/modelo/autoriaDoTrello.ts';
 import { ignorarCard } from '../src/modelo/ignorarCard.ts';
 import { normalizarPraca, pracasRegistradas, reconhecerPraca } from '../src/modelo/pracas.ts';
 import { nomeComparavel } from '../src/modelo/ligarPeloNome.ts';
+import { porNaArte, tirarDaArte, tirarDoCard } from '../src/modelo/designerDaArte.ts';
 import { bateNosCampos, palavrasDaBusca } from '../src/modelo/buscaDasProducoes.ts';
 import { separarPessoas } from '../src/modelo/pessoas.ts';
 import { eventosDaReleitura, nivelDaComplexidade } from '../src/modelo/eventosDoTeable.ts';
@@ -171,6 +172,9 @@ export function criarTabelaDasProducoes(db) {
   // o fogo das artes da Produção sem Roteiro (#174): as marcas de complexidade { chave da arte: 2 | 3 } em JSON, como as
   // da meta do Roteiro (a BAIXA não é guardada); quando um Roteiro é ligado, passam para ele (e a coluna se esvazia)
   if (!tem('producoes', 'fogo_das_artes')) db.exec(`ALTER TABLE producoes ADD COLUMN fogo_das_artes TEXT NOT NULL DEFAULT '{}'`);
+  // #541: os designers da arte, quem foi posto em cada arte do card ({ chave da arte: [nomes] } em JSON); a arte sem
+  // ninguém não entra
+  if (!tem('producoes', 'designers_das_artes')) db.exec(`ALTER TABLE producoes ADD COLUMN designers_das_artes TEXT NOT NULL DEFAULT '{}'`);
   // os cards de filme (#239): a Produção que o PROMeiro criou do card de filme do Trello (1), que ele mantém em dia
   // pelo card enquanto ela não tem o registro da produção da arte (a carga do Teable adota a que tiver)
   if (!tem('producoes', 'card_de_filme')) db.exec('ALTER TABLE producoes ADD COLUMN card_de_filme INTEGER NOT NULL DEFAULT 0');
@@ -300,6 +304,20 @@ function fogosDaLinha(l) {
     return {};
   }
 }
+
+/** Os designers da arte guardados na Produção (#541): { chave da arte: [nomes] }; {} sem nenhum ou ilegível. */
+function designersDasArtesDaLinha(l) {
+  try {
+    const d = JSON.parse(l?.designers_das_artes ?? '{}');
+    if (!d || typeof d !== 'object' || Array.isArray(d)) return {};
+    return Object.fromEntries(Object.entries(d).filter(([, v]) => Array.isArray(v) && v.length).map(([k, v]) => [k, v.map(String)]));
+  } catch {
+    return {};
+  }
+}
+
+/** O designer da arte posto ou tirado no card aberto (#541): `campo` é a arte; `depois`, quem entrou; `antes`, quem saiu. */
+const DO_DESIGNER_DA_ARTE = 'designer-da-arte';
 
 /** As famílias de evento: o atrasado só não muda a Produção diante de um mais novo da mesma família. */
 const DA_ETAPA = ['criada', 'etapa', 'arquivada', 'desarquivada'];
@@ -667,7 +685,7 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     ultimoDoFogo: db.prepare(`SELECT MAX(quando) AS quando FROM eventos WHERE producao_id = ? AND tipo = '${DO_FOGO}' AND campo = ?`),
     // o evento mais novo de todos: a recuperação lê o quadro desde ele
     ultimoDeTodos: db.prepare('SELECT MAX(quando) AS quando FROM eventos'),
-    daProducao: db.prepare('SELECT designers, artes, artes_marcadas, artes_novas, artes_apagadas, artes_renomeadas, checklist_visto FROM producoes WHERE id = ?'),
+    daProducao: db.prepare('SELECT designers, artes, artes_marcadas, artes_novas, artes_apagadas, artes_renomeadas, checklist_visto, designers_das_artes FROM producoes WHERE id = ?'),
     // #255: as artes renomeadas (o checklist do card ou o texto do roteiro) e o checklist do card como estava na última leitura
     mudarRenomeadas: db.prepare('UPDATE producoes SET artes_renomeadas = ?, artes_novas = ?, artes_marcadas = ?, atualizada_em = ? WHERE id = ?'),
     mudarChecklistVisto: db.prepare('UPDATE producoes SET checklist_visto = ? WHERE id = ?'),
@@ -709,6 +727,7 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     ultimaApagada: db.prepare("SELECT id FROM eventos WHERE producao_id = ? AND tipo = 'arte-apagada' AND antes = ? ORDER BY quando DESC, anotado_em DESC LIMIT 1"),
     roteiroDaProducao: db.prepare('SELECT r.meta, r.doc, r.criado_em, r.n_artes FROM producoes p JOIN roteiros r ON r.id = p.roteiro_id WHERE p.id = ?'),
     mudarDesigners: db.prepare('UPDATE producoes SET designers = ?, atualizada_em = ? WHERE id = ?'),
+    mudarDesignersDasArtes: db.prepare('UPDATE producoes SET designers_das_artes = ?, atualizada_em = ? WHERE id = ?'),
     mudarArtesMarcadas: db.prepare('UPDATE producoes SET artes_marcadas = ?, atualizada_em = ? WHERE id = ?'),
     mudarPraca: db.prepare('UPDATE producoes SET praca = ?, atualizada_em = ? WHERE id = ?'),
     // #354: a Produção já tem o "criada" (o envio ou o aviso do card): o outro só confirma
@@ -935,6 +954,13 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
       delete o[k];
       q.mudarOrigens.run(JSON.stringify(o), id);
     }
+    // #541: os designers da arte também
+    const d = designersDasArtesDaLinha(q.doId.get(id));
+    if (d[k] && k !== kp) {
+      d[kp] = d[k];
+      delete d[k];
+      q.mudarDesignersDasArtes.run(JSON.stringify(d), em, id);
+    }
   }
 
   /** O filme do evento "campo: filme" (#441): { id (null no digitado), titulo }, ou null. */
@@ -952,7 +978,21 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
   function mudarAProducao(id, ev, em, pracas) {
     const atual = () => q.daProducao.get(id) ?? {};
     if (['etapa', 'arquivada', 'desarquivada'].includes(ev.tipo)) q.mudarEtapa.run(ev.depois, ev.depois === 'arquivada' ? 1 : 0, ev.depois, ev.quando, em, id);
-    else if (DO_DESIGNER.includes(ev.tipo)) q.mudarDesigners.run(comOuSem(atual().designers, ev.depois ?? ev.antes, ev.tipo === 'designer-entrou'), em, id);
+    else if (DO_DESIGNER.includes(ev.tipo)) {
+      q.mudarDesigners.run(comOuSem(atual().designers, ev.depois ?? ev.antes, ev.tipo === 'designer-entrou'), em, id);
+      // #541: tirar a pessoa do card tira dela as artes (venha de onde vier: o card aberto, a etapa, o Trello)
+      if (ev.tipo === 'designer-saiu' && ev.antes) {
+        const r = tirarDoCard(designersDasArtesDaLinha(atual()), String(ev.antes));
+        if (r.de.length) q.mudarDesignersDasArtes.run(JSON.stringify(r.artes), em, id);
+      }
+    } else if (ev.tipo === DO_DESIGNER_DA_ARTE && ev.campo) {
+      const artes = designersDasArtesDaLinha(atual());
+      const k = chaveDeArte(String(ev.campo));
+      const lista = ev.depois ? porNaArte(artes[k] ?? [], String(ev.depois)) : tirarDaArte(artes[k] ?? [], String(ev.antes ?? ''));
+      if (lista.length) artes[k] = lista;
+      else delete artes[k];
+      q.mudarDesignersDasArtes.run(JSON.stringify(artes), em, id);
+    }
     else if (DA_ARTE.includes(ev.tipo)) q.mudarArtesMarcadas.run(comOuSem(atual().artes_marcadas, ev.depois ?? ev.antes, ev.tipo === 'arte-marcada'), em, id);
     else if (DAS_ARTES_DO_CARD.includes(ev.tipo)) {
       // #160: a apagada que foi incluída no card sai das incluídas; a da produção da arte entra nas apagadas. A que
@@ -2256,6 +2296,8 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     checklistVisto,
     mudancaDeArte,
     origensDasArtes,
+    /** Os designers da arte da Produção (#541): { chave da arte: [nomes] }. */
+    designersDasArtes: (id) => designersDasArtesDaLinha(q.doId.get(id)),
     nomeDoAutorNoTrello,
     fogoComONome,
     artesEmDuvida,

@@ -2703,9 +2703,12 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   function artesDaCopia(id, j) {
     const fogo = j ? fogoDasArtes(j) : () => null;
     const origens = producoes.origensDasArtes(id) ?? {};
+    // #541: os designers de cada arte
+    const designers = producoes.designersDasArtes(id);
     return (j?.artes ?? []).map((a) => {
       const origem = origemDaArte(a.itens ?? [a.nome], origens);
-      return { nome: a.nome, itens: a.itens, feita: a.feita, fogo: fogo(a, origem), ...(origem ? { origem } : {}) };
+      const deles = designers[chaveDeArte(a.nome)];
+      return { nome: a.nome, itens: a.itens, feita: a.feita, fogo: fogo(a, origem), ...(origem ? { origem } : {}), ...(deles?.length ? { designers: deles } : {}) };
     });
   }
   /** Copia os metadados para o documento compartilhado do roteiro (na memória, se a sala estiver aberta, ou no banco). */
@@ -7374,11 +7377,12 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       console.log(`[pedido] ${eu.email} ${corpo.acao === 'juntar' ? 'juntou um pedido a' : 'criou pelo pedido'} ${r.corpo.producao?.claquete ?? id}${r.corpo.aviso ? ` (${r.corpo.aviso})` : ''}`);
       return json(res, r.status, { ...r.corpo, producao: id ? aTela(id) : null, aberta: id ? await abertaNaTela(id, eu) : null });
     }
-    const doCardAberto = /^\/api\/producoes\/(atracao|designer|arte|fogo)$/.exec(caminho);
+    const doCardAberto = /^\/api\/producoes\/(atracao|designer|designer-da-arte|arte|fogo)$/.exec(caminho);
     if (doCardAberto) {
       // o card aberto (#160), para quem está ligado a um designer: a atração { producao,
       // atracao ('' desliga) }, o designer { producao, designer, entra }, a arte { producao, arte, acao (marcar,
-      // desmarcar, apagar, voltar, incluir) } e o fogo { producao, arte, nivel? }. Escreve no Trello (o membro,
+      // desmarcar, apagar, voltar, incluir) }, o fogo { producao, arte, nivel? } e o designer da arte (#541) { producao,
+      // arte, designer, entra }. Escreve no Trello (o membro,
       // o checklist; a única leitura é a do checklist do card que muda), grava os eventos; só a atração vai ao Teable (#173,
       // o link da linha do card na produção da arte). Responde
       // { feito, producao (o card da tela), aberta (como /api/producoes/aberta) }
@@ -7387,7 +7391,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // a atração, os designers e as artes são de quem mexe nas Produções (#233: o editor vê o card só para ler); quem
       // edita chamadas inclui alteração (#234), e só isso
       // #364, #395: o designer do card mexe nas artes, no fogo e na atração do card dele, mesmo sem a permissão de
-      // atribuir arte; os designers do card continuam pedindo a permissão
+      // atribuir arte; os designers do card continuam pedindo a permissão. #541: o designer da arte é como as artes
       const doCard = !pode(eu, 'producoes') && doCardAberto[1] !== 'designer' ? designerDoCard(eu, corpo.producao) : null;
       const soAlteracao = !doCard && !pode(eu, 'producoes') && pode(eu, 'editar') && doCardAberto[1] === 'arte';
       if (!pode(eu, 'producoes') && !soAlteracao && !doCard) return json(res, 403, { erro: 'Mexer no card da Produção é de quem atribui arte: o seu papel só vê.' });
@@ -7407,6 +7411,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       let r;
       if (o === 'atracao') r = await ligarAtracaoNaProducao(corpo, eu, ctx);
       else if (o === 'designer') r = await cardDaProducao.designer(corpo, { ...ctx, designers: pessoas.designersAtivos() });
+      else if (o === 'designer-da-arte') r = await cardDaProducao.designerDaArte(corpo, { ...ctx, designers: pessoas.designersAtivos() });
       else if (o === 'arte') r = await cardDaProducao.arte(corpo, ctx);
       else r = fogoNaTela(corpo, ctx);
       if (r.status !== 200) return json(res, r.status, r.corpo);

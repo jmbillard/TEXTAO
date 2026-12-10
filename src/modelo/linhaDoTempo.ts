@@ -297,6 +297,13 @@ function acaoDoEvento(e: EventoDaLinha, itens: string): QuemEAcao | null {
       return quem && nomeIgual(quem, e.depois) ? por('pegou') : quem ? por(`atribuiu ${e.depois ?? 'alguém'}`) : semQuem(`${e.depois ?? 'alguém'} entrou`);
     case 'designer-saiu':
       return quem && nomeIgual(quem, e.antes) ? por('saiu') : quem ? por(`tirou ${e.antes ?? 'alguém'}`) : semQuem(`${e.antes ?? 'alguém'} saiu`);
+    case 'designer-da-arte': {
+      // #541: a pessoa posta numa arte (ou tirada dela); quem se pôs a si mesmo "pegou" a arte
+      const pessoa = e.depois ?? e.antes ?? 'alguém';
+      const arte = e.campo ?? '';
+      if (quem && nomeIgual(quem, pessoa)) return por(e.depois ? `pegou a arte ${arte}` : `saiu da arte ${arte}`);
+      return quem ? por(e.depois ? `pôs ${pessoa} na arte ${arte}` : `tirou ${pessoa} da arte ${arte}`) : semQuem(e.depois ? `${pessoa} entrou na arte ${arte}` : `${pessoa} saiu da arte ${arte}`);
+    }
     case 'etapa':
       return e.depois === 'entregue' ? por('entregou') : comQuem(daEtapa(e.antes, e.depois));
     case 'arquivada':

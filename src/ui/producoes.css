@@ -440,6 +440,16 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 .pa-artes .arte-linha { gap: 12px; padding: 8px 4px; cursor: pointer; }
 .pa-artes .arte-linha:disabled, .pa-artes div.arte-linha { cursor: default; }
 .pa-artes .arte-linha:hover { background: none; }
+/* #541: as bolinhas dos designers da arte (a BolinhasDaArte), no fim da linha, antes do fogo: lado a lado, sem
+   sobrepor; o botão (de quem põe e tira) ganha o fundo no hover e com o balão aberto. A margem negativa no bloco deixa a
+   linha da altura de sempre */
+.pa-bolinhas-da-arte { flex: none; display: inline-flex; align-items: center; min-width: 28px; min-height: 28px; margin-block: -6px; padding: 2px; border: 0; border-radius: 16px; background: none; color: var(--tinta2); }
+button.pa-bolinhas-da-arte { cursor: pointer; }
+button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true'] { background: var(--neutro); color: var(--tinta); }
+.pa-bolinhas { display: inline-flex; align-items: center; justify-content: center; gap: 2px; min-width: 24px; --vaga-gap: 2px; }
+.pa-bolinhas .cu-bolinha { width: 24px; height: 24px; font-size: 9.5px; }
+.pa-bolinhas .pa-bolinha-resto, :root[data-theme='dark'] .pa-bolinhas .pa-bolinha-resto { background: var(--neutro); color: var(--tinta2); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .pa-bolinhas .pa-bolinha-resto { background: var(--neutro); color: var(--tinta2); } }
 /* #339: fora da pílula, a bolinha marca (o botão) e o texto edita (o botão do texto, que vira o campo ali mesmo) */
 .pa-artes button.b { border: 0; margin: 0; cursor: pointer; }
 .pa-artes span.b[data-marca] { cursor: default; }

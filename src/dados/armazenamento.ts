@@ -2276,6 +2276,8 @@ export interface ArteDoCard {
   /** #487 (ADR 0014): o nome de origem, o nome da arte no roteiro (a cópia do card é mexida quando o nome é outro); sem
       ele, a arte não tem vínculo com o roteiro (a de fora do texto, a alteração, o card sem roteiro) */
   origem?: string;
+  /** #541: os designers da arte, quem foi posto nela (sem ninguém, vale para todos os designers do card) */
+  designers?: string[];
 }
 /** A dica de leitura (#487, regra 2): a arte do roteiro (o nome dele) que tem outro nome na cópia do card. */
 export type { DicaNoCard };
@@ -2482,8 +2484,11 @@ export const mudarPrioridade = (alvo: AlvoDaPrioridade, com: boolean) =>
   pedir<{ alta: boolean; feito: { producoes: string[]; trello: string[] }; aviso?: string }>('/api/prioridade', { method: 'POST', body: JSON.stringify({ ...alvo, com }) });
 /** A atração (#160): o nome no cadastro, ou '' para desligar. */
 export const mudarAtracaoDaProducao = (producao: string, atracao: string) => noCardAberto('atracao', { producao, atracao });
-/** Atribuir (entra) ou tirar um designer (#160): o membro dele entra ou sai do card no Trello. */
-export const mudarDesignerDaProducao = (producao: string, designer: string, entra: boolean) => noCardAberto('designer', { producao, designer, entra });
+/** Atribuir (entra) ou tirar um designer (#160): o membro dele entra ou sai do card no Trello. #541: `artes`, no
+    desfazer do tirar, as artes a que a pessoa volta. */
+export const mudarDesignerDaProducao = (producao: string, designer: string, entra: boolean, artes: readonly string[] = []) => noCardAberto('designer', { producao, designer, entra, ...(artes.length ? { artes } : {}) });
+/** Pôr (`entra`) ou tirar uma pessoa de uma arte (#541): quem entra e não estava no card entra nele também. */
+export const mudarDesignerDaArte = (producao: string, arte: string, designer: string, entra: boolean) => noCardAberto('designer-da-arte', { producao, arte, designer, entra });
 /** Marcar, desmarcar, apagar, voltar (o desfazer do apagar) ou incluir uma arte (#160): o checklist do card espelha. */
 export const mudarArteDaProducao = (producao: string, arte: string, acao: 'marcar' | 'desmarcar' | 'apagar' | 'voltar' | 'incluir') => noCardAberto('arte', { producao, arte, acao });
 /** Ligar a Produção a uma campanha (`liga`) ou tirar dela (#178): só no PROMeiro, nada vai ao Trello. */

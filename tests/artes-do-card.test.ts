@@ -90,6 +90,26 @@ describe('Artes do card', () => {
     expect(servidor.ler().artes[0].fogo).toBe(1);
   });
 
+  it('o designer da arte (#541): pôr e tirar mudam a arte na hora; a recusa volta ao que era', async () => {
+    const servidor = adaptadorEmMemoria({ artes: [arte('GC')] });
+    const artes = criarArtesDoCard(servidor);
+    artes.receber(aberta([arte('GC')]));
+    servidor.segurar();
+    const indo = artes.designerDaArte('GC', 'Ana Exemplo', true);
+    expect(artes.ler().artes?.[0].designers).toEqual(['Ana Exemplo']);
+    expect(servidor.pedidos).toEqual([{ tipo: 'designer', arte: 'GC', designer: 'Ana Exemplo', entra: true }]);
+    await servidor.soltar();
+    await indo;
+    await artes.designerDaArte('GC', 'Duda Rascunho', true);
+    expect(servidor.ler().artes[0].designers).toEqual(['Ana Exemplo', 'Duda Rascunho']);
+    servidor.recusar('sem permissão.');
+    expect(await artes.designerDaArte('GC', 'Ana Exemplo', false)).toEqual({ ok: false, aviso: 'Não tirou Ana Exemplo da arte: sem permissão.' });
+    expect(artes.ler().artes?.[0].designers).toEqual(['Ana Exemplo', 'Duda Rascunho']);
+    await artes.designerDaArte('GC', 'Ana Exemplo', false);
+    await artes.designerDaArte('GC', 'Duda Rascunho', false);
+    expect(artes.ler().artes?.[0]).not.toHaveProperty('designers');
+  });
+
   describe('o desfazer', () => {
     afterEach(() => vi.useRealTimers());
 
