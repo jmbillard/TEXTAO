@@ -42,7 +42,7 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 
 ## Subgrupos
 
-- [ ] Sem subgrupo, o card se arrasta para qualquer lugar da coluna, e essa ordem fica guardada por pessoa (vale também na Lista). No ⋮, a ordem pela data volta a ordenar por data; mover um card à mão volta para a ordem livre.
+- [ ] Sem subgrupo, o card se arrasta para qualquer lugar da coluna, e essa ordem fica guardada por pessoa (vale também na Lista). No ⋮, "ordem pela data" (crescente ou decrescente) reordena a coluna por data uma vez e a ordem continua livre: dá para mover os cards de novo em seguida.
 - [ ] O subgrupo de dia tem o texto discreto, sem linha, e fica igual em todas as colunas.
 - [ ] Um clique recolhe o subgrupo.
 
