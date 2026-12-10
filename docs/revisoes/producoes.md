@@ -94,7 +94,7 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 - [ ] Fica à esquerda, só com ícones.
 - [ ] Tem as seções LAYOUT (Lista ou Kanban), COLUNAS e FILTROS.
 - [ ] A seção COLUNAS tem só as opções Trello e PROMeiro, no seletor padrão do app (o mesmo do LAYOUT), sem editor.
-- [ ] A seção SUBGRUPO usa os mesmos botões no estilo laranja das colunas.
+- [ ] A seção SUBGRUPO usa botões no estilo laranja.
 - [ ] Os filtros das praças acompanham as colunas escolhidas: ficam ligadas as praças que estão no layout; com todas no layout, todas ligadas.
 - [ ] As contagens ficam embaixo dos ícones, menos nos filtros.
 - [ ] Os filtros ligados (as praças e os demais) aparecem como pílulas pretas, na Dock aberta e na recolhida; na recolhida, sem a contagem dos cards.
