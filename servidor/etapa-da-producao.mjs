@@ -11,7 +11,9 @@
  *
  * Entregar (#111) move o card para a saída da praça (a da Configuração), sem conferir as artes: Entregue vale como
  * pronto (#382), só na leitura (as artes marcadas e o checklist do card não mudam). Quem entrega não entra no card nem
- * nos designers.
+ * nos designers. A exceção é o arrasto do quadro (#520): o card largado na Entregue direto da Entrada risca as artes
+ * pendentes (aqui e no checklist do card, como espelho) e, sem designer, põe quem arrastou no card. O desfazer devolve
+ * as duas coisas.
  *
  * Depois, a Produção do PROMeiro muda na hora, com os eventos (a etapa, o designer que entrou ou saiu), quem, quando
  * e a origem PROMeiro. Nada vai ao Teable: a produção da arte continua com o n8n, que sincroniza a partir do Trello.
@@ -39,7 +41,7 @@
 import { nomeComparavel } from '../src/modelo/ligarPeloNome.ts';
 import { pracaDasListas } from '../src/modelo/pracas.ts';
 import { chaveDeArte } from '../src/modelo/diferencas.ts';
-import { ORIGEM_PADEIRO, ORIGEM_PROMEIRO } from './producoes.mjs';
+import { ORIGEM_PADEIRO, ORIGEM_PROMEIRO, artesFeitas } from './producoes.mjs';
 
 /** As etapas para onde a tela leva, e de onde cada uma sai. */
 const DE_ONDE = { produzindo: ['entrada'], entrada: ['produzindo', 'entregue'], entregue: ['entrada', 'produzindo'] };
@@ -57,17 +59,26 @@ const motivo = (e) => (e instanceof Error ? e.message : String(e));
  * resposta traz o aviso.
  * @returns '' ou o aviso
  */
-export async function desmarcarOChecklistDaEntrega(p, trello, desmarcar) {
+export const desmarcarOChecklistDaEntrega = (p, trello, desmarcar) => checklistDaEntrega(p, trello, desmarcar, false);
+
+/** Marca (ou desmarca) no checklist do card os itens das artes, como espelho. @returns '' ou o aviso */
+async function checklistDaEntrega(p, trello, nomes, feito) {
   if (!p.cardId || !trello?.itensDoCard || !trello?.marcarItemDoCard) return '';
   try {
     const itens = await trello.itensDoCard(p.cardId);
-    const voltam = new Set(desmarcar.map(chaveDeArte));
-    for (const i of itens.filter((x) => x.feito && voltam.has(chaveDeArte(x.nome)))) await trello.marcarItemDoCard(p.cardId, i.id, false);
+    const mudam = new Set(nomes.map(chaveDeArte));
+    for (const i of itens.filter((x) => !!x.feito !== feito && mudam.has(chaveDeArte(x.nome)))) await trello.marcarItemDoCard(p.cardId, i.id, feito);
     return '';
   } catch (e) {
-    console.warn(`[producoes] não desmarquei o checklist do card de ${p.claquete}: ${motivo(e)}`);
-    return `O desfazer foi feito, mas o checklist do card no Trello não foi desmarcado: ${motivo(e)}.`;
+    console.warn(`[producoes] não ${feito ? 'marquei' : 'desmarquei'} o checklist do card de ${p.claquete}: ${motivo(e)}`);
+    return feito ? `O card foi entregue, mas o checklist do card no Trello não foi marcado: ${motivo(e)}.` : `O desfazer foi feito, mas o checklist do card no Trello não foi desmarcado: ${motivo(e)}.`;
   }
+}
+
+/** Os itens das artes ainda não feitas (#520: o arrasto da Entrada direto para a Entregue os risca). */
+function itensPendentes(p) {
+  const marcadas = new Set(p.artesMarcadas.map(chaveDeArte));
+  return artesFeitas({ artes: p.artes, artesMarcadas: p.artesMarcadas }).filter((a) => !a.feita).flatMap((a) => a.itens.filter((i) => !marcadas.has(chaveDeArte(i))));
 }
 
 /** O passo que põe o membro no card (`entra`) ou o tira, e o contrário ao desfazer. */
@@ -123,8 +134,9 @@ export function criarEtapaDaProducao({ producoes }) {
   /**
    * @param designer { nome, membro } de quem clicou (null sem a ligação)
    * @param aTela (id) => o card como a tela mostra
+   * @param arrasto true quando vem do arrasto do quadro (#520): da Entrada para a Entregue, risca as artes pendentes
    */
-  async function mudar({ producao: id, etapa }, { trello, pracas, email, designer, aTela }) {
+  async function mudar({ producao: id, etapa, arrasto = false }, { trello, pracas, email, designer, aTela }) {
     if (!designer) return { status: 403, corpo: { erro: SEM_LIGACAO } };
     if (!Object.hasOwn(DE_ONDE, etapa)) return { status: 400, corpo: { erro: 'A etapa precisa ser produzindo, entrada ou entregue.' } };
     const p = typeof id === 'string' && id ? producoes.uma(id) : null;
@@ -132,23 +144,30 @@ export function criarEtapaDaProducao({ producoes }) {
     if (!DE_ONDE[etapa].includes(p.etapa)) return { status: 409, corpo: { erro: `Essa Produção já está ${ROTULO[p.etapa] ?? p.etapa}. A tela foi lida de novo.`, producao: aTela(p.id) } };
 
     const ehDesigner = p.designers.some((d) => nomeComparavel(d) === nomeComparavel(designer.nome));
+    // #382: Entregue vale como pronto só na leitura (`artesFeitas`): entregar não marca nada. O arrasto da Entrada direto
+    // para a Entregue (#520) risca as pendentes e, sem designer, põe quem arrastou
+    const riscar = arrasto === true && p.etapa === 'entrada' && etapa === 'entregue' ? itensPendentes(p) : [];
+    const entra = (etapa === 'produzindo' && !ehDesigner) || (riscar.length > 0 && !p.designers.length);
     const feito = { antes: p.etapa, depois: etapa, semCard: !p.cardId, trello: [] };
     if (p.cardId) {
-      // entregar só move o card: não precisa do membro de quem clicou
-      if (!designer.membro && etapa !== 'entregue') return { status: 403, corpo: { erro: SEM_MEMBRO } };
+      // entregar só move o card: não precisa do membro de quem clicou, a não ser que ele entre no card
+      if (!designer.membro && (etapa !== 'entregue' || entra)) return { status: 403, corpo: { erro: SEM_MEMBRO } };
       if (!trello?.config?.chave || !trello?.config?.token) return { status: 503, corpo: { erro: 'O Trello não está configurado: nada mudou.' } };
-      const r = await executar(p, passosDaMudanca(p, etapa, { trello, pracas, membro: designer.membro }));
+      const passos = passosDaMudanca(p, etapa, { trello, pracas, membro: designer.membro });
+      if (etapa === 'entregue' && entra) passos.push(passoDoMembro(p, true, designer.membro, trello));
+      const r = await executar(p, passos);
       if (r.erro) return { status: 502, corpo: { erro: r.erro } };
       feito.trello = r.feito;
     }
     const mudancas = [{ tipo: 'etapa', antes: p.etapa, depois: etapa }];
-    if (etapa === 'produzindo' && !ehDesigner) mudancas.push({ tipo: 'designer-entrou', antes: null, depois: designer.nome });
+    if (entra) mudancas.push({ tipo: 'designer-entrou', antes: null, depois: designer.nome });
     if (etapa === 'entrada' && ehDesigner) mudancas.push({ tipo: 'designer-saiu', antes: p.designers.find((d) => nomeComparavel(d) === nomeComparavel(designer.nome)), depois: null });
-    // #382: Entregue vale como pronto só na leitura (`artesFeitas`): entregar não marca nada, aqui nem no checklist do card
-    producoes.doPROMeiro(p.id, mudancas, { email, nome: designer.nome });
+    const aviso = riscar.length ? await checklistDaEntrega(p, trello, riscar, true) : '';
+    producoes.doPROMeiro(p.id, [...mudancas, ...riscar.map((x) => ({ tipo: 'arte-marcada', antes: null, depois: x }))], { email, nome: designer.nome });
     const designerMudou = mudancas[1];
     if (designerMudou) feito.designer = designerMudou.tipo === 'designer-entrou' ? { entrou: designer.nome } : { saiu: designer.nome };
-    return { status: 200, corpo: { feito, producao: aTela(p.id) } };
+    if (riscar.length) feito.artesMarcadas = riscar;
+    return { status: 200, corpo: { feito, producao: aTela(p.id), ...(aviso ? { aviso } : {}) } };
   }
 
   /**
@@ -174,8 +193,8 @@ export function criarEtapaDaProducao({ producoes }) {
     const ehDesigner = (nome) => p.designers.some((d) => nomeComparavel(d) === nomeComparavel(nome));
     if (entrou && ehDesigner(entrou.depois)) mudancas.push({ tipo: 'designer-saiu', antes: entrou.depois, depois: null });
     if (saiu && !ehDesigner(saiu.antes)) mudancas.push({ tipo: 'designer-entrou', antes: null, depois: saiu.antes });
-    // #255: o desfazer da entrega devolve as marcas que ela pôs (só as entregas de antes do #382 marcavam; o "Voltar
-    // para a Entrada" não desmarca nada)
+    // #255: o desfazer da entrega devolve as marcas que ela pôs (as entregas de antes do #382 e o arrasto da Entrada
+    // direto para a Entregue, #520, marcam; o "Voltar para a Entrada" não desmarca nada)
     const marcadasNaEntrega = u.depois === 'entregue' ? u.junto.filter((m) => m.tipo === 'arte-marcada').map((m) => m.depois) : [];
 
     const feito = { antes: p.etapa, depois: u.antes, semCard: !p.cardId, trello: [] };

@@ -135,6 +135,7 @@ import { DIAS_DOS_PROXIMOS, alteracoesParaORedator, ausenciasQueChegaram, blocos
 import { producaoDaLinha as producaoDaClaqueteDaPauta } from '../src/modelo/producoesDaEdicao.ts';
 import { DIAS_DOS_AVISOS, alteracoesParaAvisar, avisosDoHoje } from '../src/modelo/avisosDoHoje.ts';
 import { CHAVE_DOS_DIAS_DA_AGENDA, recusaDosDiasDaAgenda } from '../src/modelo/agendaNaSanfona.ts';
+import { CHAVE_DA_ORDEM_DOS_CARDS, CHAVE_DO_QUADRO, recusaDaOrdemDosCards, recusaDoQuadro } from '../src/modelo/quadroDasProducoes.ts';
 import { CHAVE_DA_ORDEM, CHAVE_DAS_COMPACTAS, CHAVE_DOS_TAMANHOS, CHAVE_DOS_TAMANHOS_POR_PRACA, CHAVE_DO_FILTRO, CHAVE_DOS_DIAS, CHAVE_DOS_RECOLHIDOS, DIAS_DO_ENTREGUE, blocosDasProducoes, diaDoPrazo, recusaDaOrdem, recusaDasCompactas, recusaDosTamanhos, recusaDosTamanhosPorPraca, recusaDoFiltro, recusaDosDias, recusaDosRecolhidos } from '../src/modelo/producoesPorPraca.ts';
 import { SEM_LIGACAO, criarEtapaDaProducao } from './etapa-da-producao.mjs';
 import { NOME_DA_ARTE, criarCardDaProducao } from './card-da-producao.mjs';
@@ -6440,6 +6441,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
           if (recusa) return json(res, 400, { erro: recusa });
           continue;
         }
+        if (chave === CHAVE_DO_QUADRO || chave === CHAVE_DA_ORDEM_DOS_CARDS) {
+          // o quadro das Produções (#520), por pessoa: a opção das colunas, o subgrupo, a ordem dos conjuntos e as etapas
+          // automáticas desligadas; e a ordem livre dos cards de cada coluna
+          const recusa = chave === CHAVE_DO_QUADRO ? recusaDoQuadro(valor) : recusaDaOrdemDosCards(valor);
+          if (recusa) return json(res, 400, { erro: recusa });
+          continue;
+        }
         if (chave === CHAVE_DOS_RECOLHIDOS || chave === CHAVE_DA_ORDEM) {
           const recusa = chave === CHAVE_DA_ORDEM ? recusaDaOrdem(valor) : recusaDosRecolhidos(valor);
           if (recusa) return json(res, 400, { erro: recusa });
@@ -7057,7 +7065,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (naPraca) return json(res, 403, { erro: naPraca });
       const programas = (await vocabulario.ler().catch(() => null))?.programas ?? [];
       const aTela = (id) => comAsVersoes(producoes.umaNaTela(id, (claquete) => atracaoPelaClaquete(claquete, programas, pracas)));
-      const r = await etapaDaProducao.mudar({ producao: corpo.producao, etapa: corpo.etapa }, { trello, pracas, email: eu.email, designer: pessoas.designerDoEmail(eu.email), aTela });
+      const r = await etapaDaProducao.mudar({ producao: corpo.producao, etapa: corpo.etapa, arrasto: corpo.arrasto === true }, { trello, pracas, email: eu.email, designer: pessoas.designerDoEmail(eu.email), aTela });
       // as automáticas da arte (#237): a Entregue tira o "Em aprovação"
       if (r.status === 200 && r.corpo.feito) await sincronizarAutomaticas(String(corpo.producao));
       return json(res, r.status, r.corpo);

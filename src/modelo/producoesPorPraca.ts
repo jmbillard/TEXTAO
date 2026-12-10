@@ -83,6 +83,9 @@ export interface CardDaProducao {
   foraDoTrello?: boolean;
   /** as etiquetas da arte (#237): as do Trello, as postas no PROMeiro e as automáticas */
   etiquetas?: { nome: string; automatica: boolean }[];
+  /** #520: o card ao qual este foi associado (ADR 0015), o id do primeiro; ausente no card sem associado. Lado a lado,
+      o quadro mostra o associado embaixo do primeiro, ligados */
+  associadoA?: string;
 }
 
 export interface BlocoDaPraca {

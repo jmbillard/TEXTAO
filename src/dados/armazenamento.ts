@@ -1185,6 +1185,14 @@ export const ordemDasPracas = (): string[] => ordemDe(preferencias());
 /** A pessoa arrumou as praças: como os recolhidos, vale na hora e o servidor guarda, por pessoa, para qualquer aparelho. */
 export const lembrarOrdemDasPracas = (pracas: readonly string[]): Promise<boolean> => guardarPreferencia(CHAVE_DA_ORDEM, [...pracas]);
 
+/** O quadro das Produções (#520): a opção das colunas, o subgrupo, a ordem dos conjuntos e as etapas automáticas
+    desligadas, por pessoa; sem escolha, o de fábrica. */
+export const quadroLembrado = (): EscolhaDoQuadro => quadroDe(preferencias());
+export const lembrarOQuadro = (q: EscolhaDoQuadro): Promise<boolean> => guardarPreferencia(CHAVE_DO_QUADRO, q);
+/** A ordem livre dos cards de cada coluna do quadro (#520), por pessoa. */
+export const ordemDosCardsLembrada = (): OrdemDosCards => ordemDosCardsDe(preferencias());
+export const lembrarAOrdemDosCards = (o: OrdemDosCards): Promise<boolean> => guardarPreferencia(CHAVE_DA_ORDEM_DOS_CARDS, o);
+
 /** As divisórias por dia das Produções que a pessoa recolheu ou abriu (#284); sem escolha, como cada uma começa. */
 export const diasLembrados = (): Record<string, boolean> => diasDe(preferencias());
 
@@ -1606,6 +1614,7 @@ import type { DeOndeRepetir } from '../modelo/repetir';
 import type { HorarioDoCartao } from '../modelo/horariosDoCartao';
 import type { Ilha } from '../modelo/ilhas';
 import type { AplicacaoDaCorrecao, Desfeitas, GrupoDaPauta, JuncaoDeAtracoes, PaginaDaCorrecao, PaginaDasAtracoes, PaginaDoRegistro } from '../modelo/correcaoDeGrafia';
+import { CHAVE_DA_ORDEM_DOS_CARDS, CHAVE_DO_QUADRO, ordemDosCardsDe, quadroDe, type EscolhaDoQuadro, type OrdemDosCards } from '../modelo/quadroDasProducoes';
 import { CHAVE_DA_ORDEM, CHAVE_DOS_TAMANHOS_POR_PRACA, CHAVE_DO_FILTRO, CHAVE_DOS_DIAS, CHAVE_DOS_RECOLHIDOS, tamanhosDasPracasDe, diasDe, filtroDe, ordemDe, recolhidosDe, type TamanhosDasPracas, type CardDaProducao, type TelaDeProducoes } from '../modelo/producoesPorPraca';
 import type { CampanhaDoCard, CampanhaNaLista, ContagensDaCampanha } from '../modelo/campanhas';
 import { CHAVE_DOS_FILTROS, filtrosDe, type FiltrosDasProducoes } from '../modelo/filmesEVts';
@@ -2161,10 +2170,11 @@ export const buscarProducoes = (termo: string, pagina = 0, sinal?: AbortSignal) 
   pedir<{ cards: CardDaProducao[]; total: number; pagina: number; mais: boolean }>(`/api/producoes/busca?q=${encodeURIComponent(termo)}&pagina=${pagina}`, sinal ? { signal: sinal } : undefined);
 /** Pegar, voltar para a Entrada (#110) ou entregar (#111, sem conferir as artes: Entregue vale como pronto, #382): o que
     foi feito e a Produção como a tela mostra agora. O erro traz o motivo. */
-export const mudarEtapaDaProducao = (producao: string, etapa: 'produzindo' | 'entrada' | 'entregue') =>
-  pedir<{ feito?: { antes: string; depois: string; semCard: boolean }; producao: CardDaProducao | null }>('/api/producoes/etapa', {
+export const mudarEtapaDaProducao = (producao: string, etapa: 'produzindo' | 'entrada' | 'entregue', { arrasto = false }: { arrasto?: boolean } = {}) =>
+  pedir<{ feito?: { antes: string; depois: string; semCard: boolean }; producao: CardDaProducao | null; aviso?: string }>('/api/producoes/etapa', {
     method: 'POST',
-    body: JSON.stringify({ producao, etapa }),
+    // #520: o arrasto do quadro da Entrada direto para a Entregue risca as artes pendentes
+    body: JSON.stringify({ producao, etapa, ...(arrasto ? { arrasto: true } : {}) }),
   });
 /** Desfazer (#112) a última mudança da etapa da pessoa naquele card: o que foi feito e a Produção como a tela mostra
     agora. Se a etapa mudou depois (outra pessoa, o Trello) ou já foi desfeita, o erro diz. */

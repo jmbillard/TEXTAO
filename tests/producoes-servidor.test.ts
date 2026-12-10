@@ -544,7 +544,8 @@ describe('a tela de produções: pegar, voltar para a Entrada e entregar', () =>
   function trelloFalso() {
     const pedidos: Pedido[] = [];
     // listas: os cards (id e pos) de cada lista, para o GET /lists/{id}/cards (#348)
-    const estado = { recusar: null as null | ((p: Pedido) => boolean), listas: {} as Record<string, { id: string; pos: number }[]> };
+    // checklists (#520): os itens do checklist de cada card, para o GET /cards/{id}/checklists
+    const estado = { recusar: null as null | ((p: Pedido) => boolean), listas: {} as Record<string, { id: string; pos: number }[]>, checklists: {} as Record<string, { id: string; name: string; state: string }[]> };
     const buscar = async (endereco: string, init: RequestInit = {}) => {
       const url = new URL(endereco);
       const consulta = Object.fromEntries([...url.searchParams].filter(([k]) => k !== 'key' && k !== 'token'));
@@ -553,6 +554,8 @@ describe('a tela de produções: pegar, voltar para a Entrada e entregar', () =>
       if (estado.recusar?.(p)) return new Response('invalid value for idMembers', { status: 400 });
       const daLista = /^\/lists\/([^/]+)\/cards$/.exec(p.caminho);
       if (p.metodo === 'GET' && daLista) return Response.json(estado.listas[daLista[1]] ?? []);
+      const doChecklist = /^\/cards\/([^/]+)\/checklists$/.exec(p.caminho);
+      if (p.metodo === 'GET' && doChecklist) return Response.json([{ id: 'lista1', checkItems: estado.checklists[doChecklist[1]] ?? [] }]);
       return Response.json({});
     };
     return { pedidos, estado, buscar };
@@ -769,6 +772,54 @@ describe('a tela de produções: pegar, voltar para a Entrada e entregar', () =>
     expect(await daClaquete('Novela Sinfonia')).toMatchObject({ etapa: 'entregue' });
     // #382: Entregue vale como pronto só na leitura; nenhuma marca é gravada
     expect(resumo(await linhaDoTempo(id))).toEqual([['etapa', 'produzindo', 'entregue', 'Ana Souza', 'PROMeiro']]);
+  });
+
+  it('o arrasto da Entrada direto para a Entregue (#520): risca as artes pendentes, aqui e no checklist, e põe quem arrastou no card sem designer', async () => {
+    const { idDe, mudar, desfazer, marcar, daClaquete, linhaDoTempo, trello, db } = await preparado();
+    const id = await idDe('Show da Noite');
+    db.prepare('UPDATE producoes SET artes = ? WHERE id = ?').run(JSON.stringify(['HOJE', 'AMANHÃ']), id);
+    marcar(id, ['HOJE']);
+    trello.estado.checklists[card(21)] = [
+      { id: 'item1', name: 'HOJE', state: 'complete' },
+      { id: 'item2', name: 'AMANHÃ', state: 'incomplete' },
+    ];
+    const r = await mudar(id, 'entregue', undefined, { arrasto: true });
+    expect(r.status).toBe(200);
+    expect(await r.json()).toMatchObject({ feito: { antes: 'entrada', depois: 'entregue', designer: { entrou: 'Ana Souza' }, artesMarcadas: ['AMANHÃ'] } });
+    expect(trello.pedidos.filter((p) => p.metodo !== 'GET')).toEqual([
+      { metodo: 'PUT', caminho: `/cards/${card(21)}`, consulta: { idList: 'saidaSP', pos: 'bottom' } },
+      { metodo: 'POST', caminho: `/cards/${card(21)}/idMembers`, consulta: { value: 'membroAna' } },
+      { metodo: 'PUT', caminho: `/cards/${card(21)}/checkItem/item2`, consulta: { state: 'complete' } },
+    ]);
+    expect(await daClaquete('Show da Noite')).toMatchObject({ etapa: 'entregue', designers: ['Ana Souza'] });
+    expect(resumo(await linhaDoTempo(id)).map((e) => e.slice(0, 3))).toEqual([
+      ['etapa', 'entrada', 'entregue'],
+      ['designer-entrou', null, 'Ana Souza'],
+      ['arte-marcada', null, 'AMANHÃ'],
+    ]);
+    // o desfazer devolve tudo: a etapa, o designer e a marca
+    trello.pedidos.length = 0;
+    trello.estado.checklists[card(21)][1].state = 'complete';
+    expect((await desfazer(id)).status).toBe(200);
+    expect(trello.pedidos.filter((p) => p.metodo !== 'GET').map((p) => [p.metodo, p.caminho])).toEqual([
+      ['PUT', `/cards/${card(21)}`],
+      ['DELETE', `/cards/${card(21)}/idMembers/membroAna`],
+      ['PUT', `/cards/${card(21)}/checkItem/item2`],
+    ]);
+    expect(await daClaquete('Show da Noite')).toMatchObject({ etapa: 'entrada', designers: [] });
+  });
+
+  it('o arrasto da Entrada para a Entregue com as artes todas feitas, ou o Entregar sem arrasto, só muda de coluna', async () => {
+    const { idDe, mudar, marcar, linhaDoTempo, db } = await preparado();
+    const id = await idDe('Show da Noite');
+    db.prepare('UPDATE producoes SET artes = ? WHERE id = ?').run(JSON.stringify(['HOJE']), id);
+    marcar(id, ['HOJE']);
+    expect((await mudar(id, 'entregue', undefined, { arrasto: true })).status).toBe(200);
+    expect(resumo(await linhaDoTempo(id)).map((e) => e[0])).toEqual(['etapa']);
+    const cozinha = await idDe('Cozinha de Vó');
+    db.prepare('UPDATE producoes SET artes = ? WHERE id = ?').run(JSON.stringify(['HOJE']), cozinha);
+    expect((await mudar(cozinha, 'entregue')).status).toBe(200);
+    expect(resumo(await linhaDoTempo(cozinha)).map((e) => e[0])).toEqual(['etapa']);
   });
 
   it('a volta de Entregue (#382): a contagem mostra de novo só o que foi de fato marcado', async () => {
@@ -1078,6 +1129,35 @@ describe('a tela de produções: a ordem das praças, lembrada por pessoa', () =
       expect((await r.json()).erro).toBe('Ordem das praças inválida: mande a lista das siglas das praças.');
     }
     expect(await lembradas(s, 'ana')).not.toHaveProperty(CHAVE);
+  });
+});
+
+/* O quadro das Produções (#520): a opção das colunas, o subgrupo, a ordem dos conjuntos, as etapas automáticas e a ordem
+   livre dos cards ficam nas preferências de cada pessoa, como a ordem das praças. */
+describe('a tela de produções: o quadro e a ordem dos cards, lembrados por pessoa', () => {
+  type Servidor = Awaited<ReturnType<typeof comServidor>>;
+  const lembradas = async (s: Servidor, quem: 'ana' | 'chefe') => ((await (await s[quem]('/api/eu')).json()) as { preferencias: Record<string, unknown> }).preferencias;
+  const guardar = (s: Servidor, quem: 'ana' | 'chefe', corpo: unknown) => s[quem]('/api/eu/preferencias', { method: 'PUT', body: JSON.stringify(corpo) });
+  const quadro = { colunas: 'trello', subgrupo: null, ordem: { trello: ['trello:RJ', 'trello:SP'] }, semSeparar: ['promeiro:filmes'] };
+  const ordem = { 'promeiro:pracas/entrada': { livre: ['c2', 'c1'], sentido: 'cresc' } };
+
+  it('grava e lê o quadro e a ordem dos cards de cada pessoa', async () => {
+    const s = await comServidor();
+    expect((await guardar(s, 'ana', { 'producoes.quadro': quadro, 'producoes.ordemDosCards': ordem })).status).toBe(200);
+    expect(await lembradas(s, 'ana')).toMatchObject({ 'producoes.quadro': quadro, 'producoes.ordemDosCards': ordem });
+    expect(await lembradas(s, 'chefe')).not.toHaveProperty('producoes.quadro');
+  });
+
+  it('recusa o quadro e a ordem fora do formato', async () => {
+    const s = await comServidor();
+    for (const valor of [null, { ...quadro, colunas: 'planilha' }, { ...quadro, subgrupo: 'designer' }, { ...quadro, semSeparar: 'x' }]) {
+      expect((await guardar(s, 'ana', { 'producoes.quadro': valor })).status).toBe(400);
+    }
+    for (const valor of [[], { a: { sentido: 'lado' } }, { a: { livre: [1] } }]) {
+      expect((await guardar(s, 'ana', { 'producoes.ordemDosCards': valor })).status).toBe(400);
+    }
+    expect(await lembradas(s, 'ana')).not.toHaveProperty('producoes.quadro');
+    expect(await lembradas(s, 'ana')).not.toHaveProperty('producoes.ordemDosCards');
   });
 });
 
