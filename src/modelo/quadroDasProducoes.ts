@@ -6,6 +6,7 @@
    reordena uma vez), os subgrupos (o dia e o status), as regras do arrasto e as preferências da pessoa (a opção, o
    subgrupo, a ordem dos conjuntos, as etapas automáticas desligadas e a ordem dos cards). A tela só desenha. */
 import { ARRASTA_PARA, ROTULO_DA_COLUNA, diaDoPrazo, type BlocoDaPraca, type CardDaProducao, type ColunaDoBloco } from './producoesPorPraca.ts';
+import { ehCardDeFilme } from './filmeNoCard.ts';
 
 export const OPCOES_DAS_COLUNAS = ['trello', 'promeiro'] as const;
 export type OpcaoDasColunas = (typeof OPCOES_DAS_COLUNAS)[number];
@@ -76,7 +77,7 @@ export interface OrdemDaColuna {
 /** O instante de cada card na coluna dele: a Entrada pela entrada, a Produzindo pelo prazo (sem ele, a exibição), a
     Entregue pela entrega; o card de filme, pela exibição. */
 export function dataDoCard(c: CardDaProducao): string | null {
-  if (c.daPrevia || (c.filme && c.etapa !== 'entregue')) return c.exibe ? `${c.exibe}T12:00:00-03:00` : null;
+  if (ehCardDeFilme(c)) return c.exibe ? `${c.exibe}T12:00:00-03:00` : null;
   if (c.etapa === 'entrada') return c.entradaEm ?? (c.exibe ? `${c.exibe}T12:00:00-03:00` : null);
   if (c.etapa === 'produzindo') return c.prazo ?? (c.exibe ? `${c.exibe}T12:00:00-03:00` : null);
   return c.entregaEm;
@@ -138,7 +139,7 @@ export function porDia(cards: readonly CardDaProducao[], ordem: OrdemDaColuna, h
   const dias = new Map<string | null, CardDaProducao[]>();
   for (const c of naOrdemDaData(cards, ordem.sentido, hoje)) {
     const d = dataDoCard(c);
-    const semData = c.etapa === 'produzindo' || c.daPrevia || (c.filme && c.etapa !== 'entregue');
+    const semData = c.etapa === 'produzindo' || ehCardDeFilme(c);
     const dia = d ? diaDoPrazo(d) : semData ? null : hoje;
     dias.set(dia, [...(dias.get(dia) ?? []), c]);
   }

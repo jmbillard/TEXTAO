@@ -286,7 +286,7 @@ async function filmesEVtsEFiltros(navegador, url, db, api) {
     assert.equal(await contaDosFilmes(p), 1);
     assert.deepEqual(await contas(p, 'VTS'), [1, 1, 0]);
     assert.deepEqual(await textos(p.locator('.quadro-conjunto[data-conjunto="trello:VTS"] .quadro-coluna-texto')), ['Entrada', 'Produzindo', 'Entregue']);
-    assert.deepEqual(await claquetes(p, 'FILMES', 'filmes'), [`Filme da Tarde ${dm(4)}`]);
+    assert.deepEqual(await claquetes(p, 'FILMES', 'filmes'), ['Filme da Tarde'], '#522: o título do filme, sem a data');
     assert.deepEqual(await claquetes(p, 'VTS', 'entrada'), [`VT Upfront ${dm(6)}`]);
     assert.deepEqual(await claquetes(p, 'VTS', 'produzindo'), [`RIO VT Convenção ${dm(5)}`]);
     // o card num bloco só: nem o filme nem os VTs se repetem na praça

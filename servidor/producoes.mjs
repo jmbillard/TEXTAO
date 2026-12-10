@@ -2117,7 +2117,9 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
         ...(etiquetasDaLinha(l).length ? { etiquetasDoTrello: etiquetasDaLinha(l) } : {}),
         ...(l.card_de_filme ? { daPrevia: true } : {}),
         // o mini-pôster do filme (#223): o caminho com login, o mesmo da agenda de filmes; sem pôster, a tela esconde
-        ...(/^rec[A-Za-z0-9]{6,32}$/.test(String(l.filme_id ?? '')) ? { poster: `/api/filmes/poster/${l.filme_id}` } : {}),
+        ...(/^rec[A-Za-z0-9]{6,32}$/.test(String(l.filme_id ?? '')) ? { poster: `/api/filmes/poster/${l.filme_id}`, filmeId: l.filme_id } : {}),
+        // o título do filme ligado (#522): o card do filme o escreve com o ano, que a tela lê do cadastro pelo filmeId
+        ...(String(l.filme_titulo ?? '').trim() ? { filmeTitulo: String(l.filme_titulo).trim() } : {}),
         entregaEm: l.entrega_em ?? null,
         // o dia em que entrou na Entrada (#284: a divisória da Entrada); sem a entrada da produção da arte, a criação
         entradaEm: l.entrada_em ?? l.criada_em ?? null,

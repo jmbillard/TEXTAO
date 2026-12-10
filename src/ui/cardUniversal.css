@@ -46,6 +46,11 @@
 /* #283: o pôster pequeno do filme (a peça `PosterDoFilme`, a mesma da lista), à esquerda do título e da linha da praça,
    alinhado pelo topo do texto da claquete (a folga do botão do título e a meia entrelinha dele); sem pôster, nada disso */
 .prod-poster { flex: none; width: 26px; height: 38px; margin-top: var(--topo-do-texto, 0px); border-radius: 3px; object-fit: cover; background: var(--neutro); box-shadow: 0 0 0 1px rgb(0 0 0 / 8%); }
+/* a capa reserva no lugar do pôster (#522, o card do filme no quadro): só o ícone, no meio, sobre o papel tingido */
+.prod-poster.reserva { position: relative; display: block; overflow: hidden; }
+.prod-poster.reserva .capa-sem-poster { padding: 4px; }
+.prod-poster.reserva .capa-sem-poster svg { left: 50%; top: 50%; transform: translate(-50%, -50%); }
+.prod-poster.reserva .capa-sem-poster-titulo, .prod-poster.reserva .capa-sem-poster-ano { display: none; }
 .cu-com-poster { grid-column: 1 / -1; display: flex; align-items: flex-start; gap: 12px; min-width: 0; --topo-do-texto: 8px; }
 .cu-com-poster-texto { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px 12px; min-width: 0; }
 .cu-titulo-linha { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-height: 34px; }

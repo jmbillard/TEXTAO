@@ -176,7 +176,7 @@ async function noComputador(navegador, url, tema, chamadasAoTrello) {
   // as sem card ficam na praça delas, marcadas; o filme sem designer, no conjunto dos filmes (#217)
   assert.equal(await cardDe(p, 'Cozinha de Vó').locator('.prod-sem-card').count(), 1);
   assert.equal(await festa.locator('.prod-sem-card').count(), 0);
-  assert.deepEqual(await claquetes(p, 'FILMES', 'filmes'), [`Filme da Tarde ${dm(4)}`], 'o filme sem designer no conjunto dos filmes');
+  assert.deepEqual(await claquetes(p, 'FILMES', 'filmes'), ['Filme da Tarde'], 'o filme sem designer no conjunto dos filmes (#522: o título do filme, sem a data)');
   assert.equal(await p.locator('.quadro-conjunto:not([data-conjunto="trello:FILMES"])').locator('.prod-card', { hasText: 'Filme da Tarde' }).count(), 0, 'o filme não se repete na praça');
 
   await semRolagemDeLado(p, `computador ${nome}`);

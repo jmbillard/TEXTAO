@@ -344,7 +344,7 @@ async function asFotosDo283(navegador, url, db, api, chamadasAoTrello, app) {
             await p.locator('.quadro-conjunto[data-conjunto="trello:FILMES"]').waitFor();
           }
           await quieta(p);
-          await p.waitForFunction(() => [...document.querySelectorAll('.prod-poster')].every((i) => i.complete));
+          await p.waitForFunction(() => [...document.querySelectorAll('img.prod-poster')].every((i) => i.complete));
           const sessao = p.locator('.prod-card[data-producao="f283-sessao"]');
           const previa = p.locator('.prod-card[data-producao="f283-previa"]');
           const semana = p.locator('.prod-card[data-producao="f283-semana"]');

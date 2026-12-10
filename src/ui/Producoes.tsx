@@ -43,6 +43,8 @@ import { guardarRolagens, refazerRolagens, rolarQuandoCouber, useFichaParaAVolta
 import { GrifoDaPrioridade } from './GrifoDaPrioridade';
 import type { ItemDoMenu } from './MenuDeContexto';
 import { Bolinha, PosterDoFilme } from './pecasDoCard';
+import { useAnoDoFilme } from './useAnoDoFilme';
+import { ehCardDeFilme, tituloDoFilmeNoCard } from '../modelo/filmeNoCard';
 import { Riscado } from './Riscado';
 import { artesAVista, bolinhasDosDesigners, destinoPelaSeta, maisDoCard, secaoDaColuna } from '../modelo/cardDasProducoes';
 import { EM_APROVACAO } from '../modelo/etiquetas';
@@ -725,11 +727,16 @@ function CardLeve({ c, hoje, acoes, abrir, como: Tag = 'li', forma: { densidade 
   const lista = c.artes.lista ?? [];
   const linha = densidade === 'linha';
   const nome = apelido || c.claquete;
+  // o card do filme (#522): o título do filme com o ano, "Título (ano)", no lugar da claquete; o ano vem do cadastro
+  // (só o de um filme só: o card da semana, com vários filmes, fica sem pôster e sem capa reserva)
+  const doFilme = ehCardDeFilme(c) && !!c.filme;
+  const ano = useAnoDoFilme(doFilme ? c.filmeId : undefined);
+  const tituloDoFilme = doFilme && !apelido && c.filmeTitulo ? tituloDoFilmeNoCard(c.filmeTitulo, ano) : '';
   const claquete = (
     <span className="prod-claquete">
-      <GrifoDaPrioridade alvo={{ producoes: [c.id] }} alta={c.alta} praca={c.praca} traco={tracoDe(c.id)} nome={nome || 'a Produção'}>
-        <span className="prod-claquete-texto" title={apelido ? `Claquete: ${c.claquete}` : undefined}>
-          {nome ? <NomeDaClaquete nome={nome} versoes={versoes} marca={c.letraEVersao} /> : 'Sem claquete'}
+      <GrifoDaPrioridade alvo={{ producoes: [c.id] }} alta={c.alta} praca={c.praca} traco={tracoDe(c.id)} nome={tituloDoFilme || nome || 'a Produção'}>
+        <span className="prod-claquete-texto" title={apelido || tituloDoFilme ? `Claquete: ${c.claquete}` : undefined}>
+          {tituloDoFilme || (nome ? <NomeDaClaquete nome={nome} versoes={versoes} marca={c.letraEVersao} /> : 'Sem claquete')}
         </span>
       </GrifoDaPrioridade>
     </span>
@@ -819,9 +826,9 @@ function CardLeve({ c, hoje, acoes, abrir, como: Tag = 'li', forma: { densidade 
               ))}
             </span>
           )}
-          {c.poster ? (
+          {c.poster || doFilme ? (
             <span className="prod-identidade">
-              <PosterDoFilme key={c.poster} src={c.poster} />
+              <PosterDoFilme key={c.poster ?? 'reserva'} src={c.poster} reserva={doFilme} />
               {cabeca}
             </span>
           ) : (
