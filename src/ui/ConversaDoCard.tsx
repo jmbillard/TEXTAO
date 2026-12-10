@@ -6,6 +6,7 @@ import { fiosDosComentarios } from '../modelo/comentarios';
 import { novosDesde, podeMexerNoComentario, type ComentarioDoCard } from '../modelo/comentariosDoCard';
 import { useLadoDoCardAberto } from './CardAberto';
 import { useTelaDeTablet } from './faixa';
+import { useTecladoNaTela } from './tecladoNaTela';
 import { ACEITAR_NA_CONVERSA, imagensDaConversa } from '../modelo/arquivosDaConversa';
 import { useAnexarNaJanela } from './AnexosDoCard';
 import { ArquivosDoComentario, ArquivosParaMandar, useArquivosParaMandar, type ArquivosNoCard } from './ArquivosDaConversa';
@@ -204,6 +205,44 @@ function BolinhaDoFio({ c }: { c: ComentarioDoCard }) {
   );
 }
 
+/** O pé da lista parado no lugar: quando ela encolhe ou cresce (o teclado, o campo que cresce, o girar), o que estava
+    logo acima do campo continua logo acima dele; no fim, a conversa segue no fim, também com o comentário que chega. */
+function useFundoDaListaParado(l: HTMLElement | null, ativo: boolean) {
+  useEffect(() => {
+    if (!ativo || !l) return;
+    const ehOFim = () => l.scrollHeight - l.clientHeight - l.scrollTop <= 2;
+    let noFim = ehOFim();
+    let altura = l.clientHeight;
+    let antes = l.scrollTop;
+    // sai do fim só quem rola para cima: a lista que cresce e se ajusta sozinha empurra para baixo
+    const rolou = () => {
+      if (l.scrollTop < antes || ehOFim()) noFim = ehOFim();
+      antes = l.scrollTop;
+    };
+    const mudou = () => {
+      if (noFim) l.scrollTop = l.scrollHeight;
+      else l.scrollTop += altura - l.clientHeight;
+      antes = l.scrollTop;
+      altura = l.clientHeight;
+    };
+    const medir = new ResizeObserver(mudou);
+    const acompanhar = () => {
+      medir.disconnect();
+      medir.observe(l);
+      for (const filho of l.children) medir.observe(filho);
+    };
+    const filhos = new MutationObserver(acompanhar);
+    acompanhar();
+    filhos.observe(l, { childList: true });
+    l.addEventListener('scroll', rolou, { passive: true });
+    return () => {
+      l.removeEventListener('scroll', rolou);
+      filhos.disconnect();
+      medir.disconnect();
+    };
+  }, [l, ativo]);
+}
+
 /**
  * O painel de conversa, ao lado do card (no `CardAberto`, pela camada dele). O cabeçalho (o título, quantos, os novos e
  * o fechar; no celular, o voltar para o card), a linha dos novos desde a última visita, os fios e, embaixo, a caixa de
@@ -223,7 +262,13 @@ export function PainelDaConversa({ conversa, apagado, avisar, noCard }: { conver
   // a imagem aberta em tela cheia (#528); ao fechar, o foco volta para a miniatura dela
   const [vendo, setVendo] = useState<string | null>(null);
   const fecharAImagem = useCallback(() => setVendo(null), []);
-  const lista = useRef<HTMLDivElement>(null);
+  const lista = useRef<HTMLDivElement | null>(null);
+  // a lista também como estado: girar o celular troca a gaveta pelo painel, e a lista nasce de novo em outro lugar
+  const [elLista, setElLista] = useState<HTMLDivElement | null>(null);
+  const pegarLista = useCallback((el: HTMLDivElement | null) => {
+    lista.current = el;
+    setElLista(el);
+  }, []);
   const pe = useRef<HTMLElement>(null);
   const paraMandar = useArquivosParaMandar(conversa.producao, avisar);
   // #529: a mensagem de voz gravada entra como os outros arquivos, com a duração
@@ -235,14 +280,18 @@ export function PainelDaConversa({ conversa, apagado, avisar, noCard }: { conver
     mostrar(aberto);
     return () => mostrar(false);
   }, [aberto, mostrar]);
-  // ao abrir, o primeiro novo à vista (ou o fim da conversa)
+  /* o teclado do celular: a conversa fica na parte da tela que ele deixa (conversaDoCard.css), e o que estava logo acima
+     do campo continua logo acima dele quando a lista encolhe (o teclado que abre, o campo que cresce) */
+  useTecladoNaTela(aberto);
+  useFundoDaListaParado(elLista, aberto && !!lida);
+  // ao abrir (e quando a lista nasce de novo, ao girar), o primeiro novo à vista (ou o fim da conversa)
   useLayoutEffect(() => {
     if (!aberto || !lida) return;
-    const l = lista.current;
+    const l = elLista;
     const novo = l?.querySelector<HTMLElement>('.conversa-fio.novo, .conversa-resposta.novo');
     if (novo) novo.scrollIntoView({ block: 'nearest' });
     else if (l) l.scrollTop = l.scrollHeight;
-  }, [aberto, !!lida]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [aberto, !!lida, elLista]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!aberto || !destino) return null;
   const eu = lida?.eu.toLowerCase() ?? '';
   const pessoas = lida?.pessoas ?? [];
@@ -316,7 +365,7 @@ export function PainelDaConversa({ conversa, apagado, avisar, noCard }: { conver
               <Icone nome="fechar" tam={18} traco={1.8} />
             </button>
           </header>
-          <div className="conversa-lista" ref={lista}>
+          <div className="conversa-lista" ref={pegarLista}>
             {lida && (
               <p className={`conversa-desde${nDestacados ? ' tem' : ''}`}>
                 {nDestacados ? (

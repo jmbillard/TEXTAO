@@ -167,5 +167,24 @@ button.conversa-no-card:disabled { opacity: .55; cursor: progress; }
   .conversa-voltar { display: inline-flex; grid-column: 1 / -1; justify-self: start; min-height: 44px; }
   .conversa-fechar { display: none; }
   .conversa-lista { padding: 4px 16px 12px; }
-  .conversa-pe { padding: 10px 16px calc(14px + env(safe-area-inset-bottom)); padding-bottom: calc(14px + var(--teclado, 0px)); }
+  .conversa-pe { padding: 10px 16px calc(14px + env(safe-area-inset-bottom)); }
+  :root[data-teclado] .conversa-pe { padding-bottom: 10px; }
 }
+/* O teclado do celular (o --teclado, o --topo-visivel e o --altura-visivel de useTecladoNaTela): ele cobre o pé da tela
+   sem mudar a janela, e a conversa vai para a parte que ele deixa, com o campo e a barra dele logo acima do teclado. No
+   celular deitado e no tablet, a gaveta vira a tela toda enquanto o teclado está aberto: dentro do card não sobrava lugar
+   para a lista. Vai e volta deslizando, junto com o teclado. */
+.conversa-do-card { transition: top var(--medio) var(--suave), bottom var(--medio) var(--suave), max-height var(--medio) var(--suave); }
+@media (max-width: 1100px) {
+  :root[data-teclado] .conversa-do-card {
+    position: fixed; inset: auto 0 var(--teclado) 0; top: var(--topo-visivel, 0px); z-index: 61;
+    width: auto; max-height: none; border-radius: 0; box-shadow: none; container-type: size;
+  }
+}
+/* com o teclado no celular deitado, a parte que sobra é baixa: o cabeçalho sai e a lista fica com o lugar (fechando o
+   teclado, ele volta) */
+@container (max-height: 260px) { .conversa-cabeca { display: none; } }
+@media (min-width: 1101px) {
+  :root[data-teclado] .card-aberto-camada .conversa-do-card { top: calc(var(--topo-visivel, 0px) + 8px); bottom: calc(var(--teclado) + 8px); max-height: none; }
+}
+@media (prefers-reduced-motion: reduce) { .conversa-do-card { transition: none; } }
