@@ -12,6 +12,7 @@ import { BalaoAoPassar } from '../BalaoAoPassar';
 import { BalaoDaDica } from '../Dica';
 import { BalaoDeInfo } from '../BalaoDeInfo';
 import { EscolhaNoBalao } from '../BalaoDeEscolha';
+import { OPCOES_DO_ICONE, SeloDaPraca } from '../SeloDaPraca';
 import { BuscaNaLupa } from '../BuscaNaLupa';
 import { CaixaQueSobe } from '../CaixaQueSobe';
 import { BotaoDeCopiar, CaminhosDoFilme } from '../CaminhosDaArte';
@@ -537,6 +538,14 @@ export const VITRINE: Record<string, NaVitrine> = {
   NumeroCirculado: { grupo: 'estado', variacoes: [v('um número', () => <NumeroCirculado>3</NumeroCirculado>), v('outro traço', () => <NumeroCirculado traco={2}>12</NumeroCirculado>)] },
   Conta: { grupo: 'estado', variacoes: [v('a conta', () => <Conta n={4} rotulo="4 cards" />)] },
   EtiquetaDeNovo: { grupo: 'estado', variacoes: [v('novo', () => <EtiquetaDeNovo texto="novo" />)] },
+  SeloDaPraca: {
+    grupo: 'estado',
+    nota: 'O ícone e as duas letras da praça (#560), escolhidos na Configuração. A sigla fica só como chave.',
+    variacoes: [
+      v('no card leve', () => <SeloDaPraca praca={{ nome: 'Filmes', letras: 'FI', icone: 'filme' }} />),
+      v('solta (a linha do card)', () => <SeloDaPraca praca={{ nome: 'Internacional', letras: 'IN', icone: 'megafone' }} forma="solta" className="cu-praca" tam={12} />),
+    ],
+  },
   EtiquetaMudou: { grupo: 'estado', variacoes: [v('mudou', () => <EtiquetaMudou />)] },
   EtiquetaDoCard: {
     grupo: 'estado',
@@ -682,6 +691,7 @@ export const VITRINE: Record<string, NaVitrine> = {
       )),
       v('vazio', () => <EscolhaNoBalao rotulo="Categoria" valor="" escolher={nada} opcoes={[{ id: 'a', nome: 'Variedades' }]} />),
       v('desligado', () => <EscolhaNoBalao rotulo="Praça" valor="sp" escolher={nada} opcoes={[{ id: 'sp', nome: 'SP' }]} disabled />),
+      v('grade de ícones', () => <ComValor inicial="megafone">{(e, m) => <EscolhaNoBalao grade rotulo="Ícone de Internacional" titulo="Ícone" subtitulo="Internacional" valor={e} escolher={m} opcoes={OPCOES_DO_ICONE} largura={260} />}</ComValor>),
     ],
   },
   BalaoAoPassar: { grupo: 'baloes', variacoes: [v('ao passar o mouse', () => <BalaoAoPassar botao={<Icone nome="olho" tam={16} />} rotulo="Quem viu" balao={<p>Ana Exemplo e Beto Fictício viram.</p>} />)] },

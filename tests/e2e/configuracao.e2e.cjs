@@ -324,10 +324,12 @@ async function noComputador(navegador, url, app, tema) {
   assert.equal(await resumo(p), '6 praças · tudo ligado');
   assert.equal(await p.locator(`${PRACAS} .cfg-exc:not(.saindo .cfg-exc)`).count(), 0);
   assert.deepEqual(await ordem(p), ['G5', 'FILMES', 'VTS', 'RJ', 'SP', 'IN']);
-  assert.deepEqual(await textos(regra(p, 'G5').locator('.cfg-regra > *')), ['quando a claquete não diz', 'também REDE MG DF PE', 'FESTA 3/11 → G5']);
-  // #282: os Filmes e os VTs, praças sem opção no Trello, com a regra delas e a marca; os VTs antes do RJ
-  assert.deepEqual(await textos(regra(p, 'FILMES').locator('.cfg-regra > *')), ['tem a etiqueta FILMES ou FILME', 'FESTA 3/11 + FILMES → FILMES']);
-  assert.deepEqual(await textos(regra(p, 'VTS').locator('.cfg-regra > *')), ['começa com VT ou RIO VT', 'VT FESTA 3/11 → VTS']);
+  assert.deepEqual(await textos(regra(p, 'G5').locator('.cfg-regra > *')), ['G5', 'quando a claquete não diz', 'também REDE MG DF PE', 'FESTA 3/11 → G5']);
+  // #282: os Filmes e os VTs, praças sem opção no Trello, com a regra delas e a marca; os VTs antes do RJ. #560: o nome
+  // antes da regra, e o selo e o exemplo com as letras
+  assert.deepEqual(await textos(regra(p, 'FILMES').locator('.cfg-regra > *')), ['Filmes', 'tem a etiqueta FILMES ou FILME', 'FESTA 3/11 + FILMES → FI']);
+  assert.deepEqual(await textos(regra(p, 'VTS').locator('.cfg-regra > *')), ['VTs', 'começa com VT ou RIO VT', 'VT FESTA 3/11 → VT']);
+  assert.deepEqual(await textos(p.locator(`${PRACAS} .cfg-praca .cfg-sigla`)), ['G5', 'FI', 'VT', 'RJ', 'SP', 'IN']);
   assert.deepEqual(await textos(p.locator('.cfg-praca .cfg-marca.sem-opcao')), ['sem opção no Trello', 'sem opção no Trello']);
   // nada sobreposto na ponta da linha: o "padrão" e o "regra" da G5 lado a lado (ou um embaixo do outro), em toda largura
   for (const largura of [1440, 1100, 900]) {
@@ -339,8 +341,9 @@ async function noComputador(navegador, url, app, tema) {
     assert.ok(caixas.every((c) => c.r <= linha + 0.5), `a ${largura} px, nada passa da linha`);
   }
   await p.setViewportSize({ width: 1440, height: 1000 });
-  assert.deepEqual(await textos(regra(p, 'RJ').locator('.cfg-regra > *')), ['começa com RIO', 'RIO FESTA 3/11 → RJ']);
-  assert.deepEqual(await textos(regra(p, 'IN').locator('.cfg-regra > *')), ['termina em IN ou INTER ou INTERNACIONAL', 'também INTER INTERNACIONAL', 'FESTA 3/11 IN → IN']);
+  assert.deepEqual(await textos(regra(p, 'RJ').locator('.cfg-regra > *')), ['Rio', 'começa com RIO', 'RIO FESTA 3/11 → RJ']);
+  // #560: a IN vem do campo Praça do card no Trello, sem o "também" nem o exemplo da claquete
+  assert.deepEqual(await textos(regra(p, 'IN').locator('.cfg-regra > *')), ['Internacional', 'a praça do campo Praça do card no Trello']);
   assert.equal(await regra(p, 'G5').locator('.cfg-marca.padrao').count(), 1);
   assert.equal(await barra(p), '');
   await semRolagemDeLado(p, `computador ${nome}, tudo ligado`);
@@ -403,9 +406,10 @@ async function noComputador(navegador, url, app, tema) {
   await semRolagemDeLado(p, `computador ${nome}, regras editadas`);
   await capturar(p, `05-regras-editadas-${nome}`);
 
-  // conferir com erro: IN também termina em SP, que já é de SP. Nada é salvo
+  // conferir com erro: IN passa a terminar em SP, que já é de SP. Nada é salvo
   await regra(p, 'SP').locator('.cfg-editor .botao', { hasText: 'Pronto' }).click();
   await regra(p, 'IN').locator('.cfg-ed.regra').click();
+  await regra(p, 'IN').locator('.cfg-editor [role="radio"]', { hasText: 'termina em' }).click();
   await regra(p, 'IN').locator('.cfg-editor').getByLabel('Palavras da regra').fill('IN SP');
   await p.locator('.cfg-barra-salvar').click();
   const dialogo = p.locator('.cfg-modal');
@@ -416,7 +420,8 @@ async function noComputador(navegador, url, app, tema) {
   await dialogo.locator('.botao', { hasText: 'Voltar' }).click();
   const eu0 = await p.evaluate(() => fetch('/api/eu').then((r) => r.json()));
   assert.deepEqual(eu0.pracas.map((x) => x.sigla), ['G5', 'FILMES', 'VTS', 'RJ', 'SP', 'IN'], 'nada foi salvo');
-  await regra(p, 'IN').locator('.cfg-editor').getByLabel('Palavras da regra').fill('IN INTER INTERNACIONAL');
+  await regra(p, 'IN').locator('.cfg-editor [role="radio"]', { hasText: 'pelo campo do card' }).click();
+  assert.match(await regra(p, 'IN').locator('.cfg-explica').textContent(), /A claquete não diz a praça/);
   await regra(p, 'IN').locator('.cfg-editor .botao', { hasText: 'Pronto' }).click();
   assert.equal(await barra(p), '3 mudanças');
 
@@ -946,6 +951,87 @@ async function filmesNoCelular(navegador, url, tema) {
   assert.deepEqual(erros, [], `filmes no celular ${nome}: erros na página`);
   await ctx.close();
   console.log(`ok: filmes no celular ${nome}: a linha de estado, a praça, as sessões agrupadas e a leitura, só consulta`);
+}
+
+/** #560, claro e escuro: o nome, o ícone e as duas letras de SP, editados no editor da praça (as letras repetidas
+    avisam, o "no card" mostra o selo), conferidos e salvos; o selo do card leve das Produções muda junto. A IN mostra
+    que vem do campo Praça do card. No celular (390 px), a lista e o card, só consulta. */
+async function seloDaPraca(navegador, url, app, tema) {
+  const nome = tema === 'dark' ? 'escuro' : 'claro';
+  await recomecar(app, { excecoes: false });
+  const agora = new Date().toISOString();
+  bancoDoE2e.prepare("DELETE FROM producoes WHERE id = 'e2eSelo'").run();
+  bancoDoE2e.prepare("INSERT INTO producoes (id, claquete, praca, etapa, designers, entrada_em, criada_em, atualizada_em) VALUES ('e2eSelo', 'SELO INVENTADO 3/12 SP', 'SP', 'entrada', '[]', ?, ?, ?)").run(agora, agora, agora);
+  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '#/configuracao/trello' });
+  await p.locator('.cfg-praca').first().waitFor();
+  await capturar(p, `60-pracas-${nome}`);
+  // o nome abre o editor: a identidade numa linha em cima da regra
+  await regra(p, 'SP').locator('.cfg-nome-da-praca').click();
+  const editor = regra(p, 'SP').locator('.cfg-editor');
+  await editor.waitFor();
+  await editor.getByLabel('Nome da praça SP').fill('Sampa');
+  // o ícone: a pílula abre a grade; a escolhida no fundo tingido, sem check
+  await editor.locator('.escolha-no-balao').click();
+  const grade = p.locator('.escolha-no-balao-grade');
+  await grade.waitFor();
+  assert.equal(await grade.locator('[aria-checked="true"]').getAttribute('aria-label'), 'Pino');
+  await grade.getByRole('radio', { name: 'Sol' }).click();
+  assert.equal(await grade.count(), 0);
+  assert.equal((await editor.locator('.escolha-no-balao-valor').textContent()).trim(), 'Sol');
+  // as letras: duas, sem repetir
+  const letras = editor.getByLabel('As duas letras de Sampa');
+  await letras.fill('rj');
+  assert.equal((await editor.locator('.cfg-letras-aviso').textContent()).trim(), 'Rio já usa RJ');
+  await letras.fill('s');
+  assert.equal((await editor.locator('.cfg-letras-aviso').textContent()).trim(), 'são duas letras');
+  await letras.fill('sa');
+  assert.equal(await editor.locator('.cfg-letras-aviso').count(), 0);
+  assert.equal(await letras.inputValue(), 'SA');
+  // o "no card" e o quadrado da linha mostram o selo novo
+  const noCard = editor.locator('.cfg-no-card .selo-da-praca');
+  assert.equal((await noCard.textContent()).trim(), 'SA');
+  assert.equal(await noCard.getAttribute('data-dica'), 'Praça Sampa');
+  assert.equal((await regra(p, 'SP').locator('.cfg-sigla').textContent()).trim(), 'SA');
+  await semRolagemDeLado(p, `selo ${nome}, editor aberto`);
+  await capturar(p, `61-editor-aberto-${nome}`);
+  // a IN: no editor, a regra "pelo campo do card"
+  await editor.locator('.botao', { hasText: 'Pronto' }).click();
+  await regra(p, 'IN').locator('.cfg-ed.regra').click();
+  assert.equal(await regra(p, 'IN').locator('.cfg-editor [role="radio"][aria-checked="true"]').textContent(), 'pelo campo do card');
+  await capturar(p, `62-linha-da-in-${nome}`);
+  await regra(p, 'IN').locator('.cfg-editor .botao', { hasText: 'Pronto' }).click();
+  // conferir e salvar
+  await p.locator('.cfg-barra-salvar').click();
+  const dialogo = p.locator('.cfg-modal');
+  await dialogo.locator('h2', { hasText: 'Tudo confere' }).waitFor();
+  assert.deepEqual(await linhasDoQueMuda(dialogo), ['SP: nome | São Paulo | Sampa', 'SP: letras | SP | SA', 'SP: ícone | pino | sol']);
+  await dialogo.locator('.botao.primario', { hasText: 'Salvar' }).click();
+  await p.locator('.aviso', { hasText: 'Salvo. Já vale.' }).waitFor();
+  const eu = await p.evaluate(() => fetch('/api/eu').then((r) => r.json()));
+  assert.deepEqual(eu.pracas.find((x) => x.sigla === 'SP'), { ...eu.pracas.find((x) => x.sigla === 'SP'), sigla: 'SP', nome: 'Sampa', letras: 'SA', icone: 'sol' });
+  // o selo do card leve das Produções: o sol e SA, com o nome no title
+  await p.goto(`${url}#/designer/producoes`);
+  const selo = p.locator('.prod-card.leve', { hasText: 'SELO INVENTADO' }).locator('.prod-leve-sigla');
+  await selo.waitFor();
+  assert.equal((await selo.textContent()).trim(), 'SA');
+  assert.equal(await selo.getAttribute('data-dica'), 'Praça Sampa');
+  await capturar(p, `63-card-com-o-selo-${nome}`, false);
+  // no celular (390 px): a lista só de consulta e o card
+  await p.setViewportSize({ width: 390, height: 844 });
+  await selo.waitFor();
+  await capturar(p, `64-card-com-o-selo-390-${nome}`, false);
+  await p.goto(`${url}#/configuracao/trello`);
+  await p.reload();
+  await p.locator('.cfg-praca').first().waitFor();
+  assert.equal(await p.locator('.cfg-praca .cfg-editor:visible').count(), 0);
+  assert.deepEqual(await textos(regra(p, 'IN').locator('.cfg-regra > *')), ['Internacional', 'a praça do campo Praça do card no Trello']);
+  await semRolagemDeLado(p, `selo ${nome}, 390 px`);
+  await capturar(p, `65-pracas-390-${nome}`);
+  assert.deepEqual(erros, [], `selo ${nome}: erros na página`);
+  await ctx.close();
+  bancoDoE2e.prepare("DELETE FROM producoes WHERE id = 'e2eSelo'").run();
+  await recomecar(app, { excecoes: false });
+  console.log(`ok: selo da praça ${nome}: o nome, o ícone e as letras de SP (as repetidas avisam), salvos, e o selo do card leve muda; a IN pelo campo do card; no celular, só consulta`);
 }
 
 async function semSerAdministrador(navegador, url) {
@@ -3603,6 +3689,7 @@ async function principal() {
   const navegador = await chromium.launch();
   try {
     if (rodar('noComputador')) for (const tema of esquemasDaRodada()) await noComputador(navegador, s.url, s.app, tema);
+    if (rodar('seloDaPraca')) for (const tema of esquemasDaRodada()) await seloDaPraca(navegador, s.url, s.app, tema);
     if (rodar('semSerAdministrador')) await semSerAdministrador(navegador, s.url);
     if (rodar('noCelular')) await comPalco('noCelular', 'noComputador', s.app);
     if (rodar('noCelular')) for (const tema of esquemasDaRodada()) await noCelular(navegador, s.url, tema);

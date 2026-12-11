@@ -24,6 +24,7 @@ import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
 import { Vagas } from './vagas';
 import { LER_ANDAMENTO_MS } from './fila';
 import { Icone } from './icones';
+import { SeloDaPraca } from './SeloDaPraca';
 import { useFiltroDasPrioridades } from './topoDaAgenda';
 import { BolinhaDeEstado, BotaoDeIncluir, BotaoQueSeExpande, Conta, DivisoriaRecolhivel, Marca, NadaNoFiltro, PilulaDeFiltro, tracoDe, Vazio } from './pecas';
 // a contagem que pula (#159) mora nas peças (#223); a página da campanha a pega daqui, como antes
@@ -746,12 +747,7 @@ function CardLeve({ c, hoje, acoes, abrir, como: Tag = 'li', forma: { densidade 
       </GrifoDaPrioridade>
     </span>
   );
-  const daPraca = sigla && c.praca && (
-    <span className="prod-leve-sigla" title={`Praça ${c.praca}`}>
-      <Icone nome="pino" tam={linha ? 10 : 11} traco={2} />
-      {c.praca}
-    </span>
-  );
+  const daPraca = sigla && c.praca && <SeloDaPraca praca={c.praca} className="prod-leve-sigla" tam={linha ? 10 : 11} />;
   const voceDesigner = voce?.papel === 'designer' ? voce.nome : null;
   const cabeca = (
     <span className="prod-leve-cabeca">
@@ -2021,7 +2017,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
                   { id: 'prioridades', nome: 'prioridades', icone: 'sirene', n: nPrioridades, ligado: prioridades.ligado, alternar: prioridades.alternar },
                 ]}
                 pracas={{
-                  opcoes: naOrdem(vista.blocos, ordem).map((b) => ({ id: b.praca, sigla: b.semOpcao ? b.nome : b.praca, nome: b.nome, n: COLUNAS_DO_BLOCO.reduce((n, k) => n + b.colunas[k].length, 0), ligada: !pracasDesligadas.has(b.praca), ...(b.praca === filmes ? { icone: 'filme' as const } : {}) })),
+                  opcoes: naOrdem(vista.blocos, ordem).map((b) => ({ id: b.praca, sigla: siglaDoBloco(b), nome: b.nome, n: COLUNAS_DO_BLOCO.reduce((n, k) => n + b.colunas[k].length, 0), ligada: !pracasDesligadas.has(b.praca), ...(b.praca === filmes ? { icone: 'filme' as const } : {}) })),
                   alternar: (praca) =>
                     setPracasDesligadas((d) => {
                       const n = new Set(d);

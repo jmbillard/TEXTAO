@@ -95,6 +95,9 @@ export interface BlocoDaPraca {
   /** a sigla da praça (também a da praça sem opção no Trello, #282: FILMES, VTS), que vale nos recolhidos e na ordem */
   praca: string;
   nome: string;
+  /** #560: as duas letras do selo da praça (no título, ao lado do nome); ausente no bloco de uma praça que a Configuração
+      não tem mais */
+  letras?: string;
   /** o bloco de uma praça sem opção no Trello (#282: os Filmes, os VTs); ausente nas outras */
   semOpcao?: true;
   /** o título do bloco do Kanban por grupo (#239): o nome do designer, da categoria; ausente na praça */
@@ -162,9 +165,9 @@ export function blocoDoCard(c: Pick<CardDaProducao, 'claquete' | 'praca' | 'etiq
   return pracaSemOpcaoDoCard(c, pracas)?.sigla ?? c.praca;
 }
 
-/** O que o bloco mostra como sigla: o título do grupo; a da praça ("—" sem praça); o nome, na praça sem opção no
-    Trello ("Filmes", "VTs"), que não tem nome à parte. */
-export const siglaDoBloco = (b: Pick<BlocoDaPraca, 'praca' | 'nome' | 'semOpcao' | 'titulo'>) => b.titulo ?? (b.semOpcao ? b.nome : b.praca || '—');
+/** O que o bloco mostra como sigla: o título do grupo; as letras da praça (#560; a sigla na praça que a Configuração não
+    tem mais, "—" sem praça); o nome, na praça sem opção no Trello ("Filmes", "VTs"), que não tem nome à parte. */
+export const siglaDoBloco = (b: Pick<BlocoDaPraca, 'praca' | 'nome' | 'semOpcao' | 'titulo' | 'letras'>) => b.titulo ?? (b.semOpcao ? b.nome : b.letras || b.praca || '—');
 
 /**
  * Os blocos da tela: um por praça, na ordem das praças (também a praça sem nenhuma Produção, e as sem opção no Trello,
@@ -173,7 +176,7 @@ export const siglaDoBloco = (b: Pick<BlocoDaPraca, 'praca' | 'nome' | 'semOpcao'
  * e os entregues antigos.
  */
 export function blocosDasProducoes(cards: readonly CardDaProducao[], pracas: readonly Praca[]): BlocoDaPraca[] {
-  const blocos = new Map<string, BlocoDaPraca>(pracas.map((p) => [p.sigla, { praca: p.sigla, nome: p.nome, ...(p.semOpcao ? { semOpcao: true as const } : {}), colunas: vazias() }]));
+  const blocos = new Map<string, BlocoDaPraca>(pracas.map((p) => [p.sigla, { praca: p.sigla, nome: p.nome, letras: p.letras, ...(p.semOpcao ? { semOpcao: true as const } : {}), colunas: vazias() }]));
   for (const c of cards) {
     if (!COLUNAS_DO_BLOCO.includes(c.etapa)) continue;
     const chave = blocoDoCard(c, pracas);

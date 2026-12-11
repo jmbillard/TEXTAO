@@ -276,7 +276,7 @@ describe('a seção Praças: conferir e salvar', () => {
 /* ---------- a praça nova (#73) ---------- */
 
 /** MG: termina em MG; as listas MG ENTRADA e MG PRONTO, ligadas pelo nome; a opção, o PROMeiro cria ao salvar. */
-const MG: Praca = { sigla: 'MG', nome: 'Minas', padrao: false, regra: { onde: 'fim', palavras: ['MG'] }, tambem: [], entrada: 'lMG', saida: 'lMGs', opcao: '' };
+const MG: Praca = { sigla: 'MG', nome: 'Minas', letras: 'MG', icone: 'pino', padrao: false, regra: { onde: 'fim', palavras: ['MG'] }, tambem: [], entrada: 'lMG', saida: 'lMGs', opcao: '' };
 const comNova = (c: LigacoesDasPracas, p: Praca = MG): LigacoesDasPracas => ({ ...c, pracas: [...c.pracas, p] });
 interface Conferencia {
   ok: boolean;
