@@ -38,7 +38,7 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
   // #222: a Lia define o prazo como Produtora do design (o Designer não tem a permissão do prazo)
   db.prepare("UPDATE usuarios SET papel = 'produtor' WHERE email = ?").run(LIA);
   // o palco: a Festa e a Novela com as artes de sempre, sem prazo mudado, sem atração escolhida, sem designer
-  db.prepare("UPDATE producoes SET etapa = 'produzindo', designers = '[]', artes_marcadas = '[]', artes_apagadas = '[]', artes_novas = '[]', fogo_das_artes = '{}', atracao = NULL, prazo_em = NULL WHERE claquete LIKE 'Festa na Praça%' OR claquete LIKE 'Novela Sinfonia%'").run();
+  db.prepare("UPDATE producoes SET etapa = 'produzindo', designers = '[]', artes_marcadas = '[]', artes_apagadas = '[]', artes_novas = '[]', fogo_das_artes = '{}', ia_das_artes = '{}', atracao = NULL, prazo_em = NULL WHERE claquete LIKE 'Festa na Praça%' OR claquete LIKE 'Novela Sinfonia%'").run();
   for (const tema of ['light', 'dark']) {
     const nome = tema === 'dark' ? 'escuro' : 'claro';
     const { ctx, p, erros, aoTrello } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 }, colorScheme: tema });
@@ -156,7 +156,7 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
     // #174: a Novela não tem Roteiro, e toda arte tem o fogo do mesmo jeito (começa na vela)
     const fogos = () => painel.locator('.pa-arte').evaluateAll((l) => l.map((e) => e.querySelector('.cx .fogo')?.getAttribute('class') ?? 'sem fogo'));
     assert.deepEqual(await fogos(), tema === 'light' ? ['fogo n1', 'fogo n1'] : ['fogo n1', 'fogo n2', 'fogo n1'], `${nome}: o fogo em todas as artes da Novela, sem Roteiro`);
-    await asColunasDasArtes(painel, nome, chamadasAoTrello, db);
+    await asColunasDasArtes(painel, nome, chamadasAoTrello, db, () => novela.locator('.prod-atracao, .prod-leve-atracao').first().click());
     if (tema === 'light') {
       await painel.locator('.pa-arte', { hasText: 'HOJE' }).locator('button.b').click();
       await painel.locator('.pa-arte.marcada .riscado-mao').waitFor();
@@ -311,7 +311,7 @@ async function aRevisaoInformativa(navegador, url, db, api, chamadasAoTrello, it
   const P = (...partes) => ({ type: 'paragraph', content: partes.map((x) => (typeof x === 'string' ? { type: 'text', text: x } : { type: 'text', text: x.a, marks: [{ type: 'arte', attrs: { id: x.id, subtipo: '', sugerido: false } }] })) });
   const doc = { type: 'doc', content: [P('LOC: A FESTA ESTÁ CHEGANDO.'), P({ a: 'HOJE', id: 'f1' }), P('LOC: NA PRAÇA, COM A BANDA.'), P({ a: 'SÁBADO, DEPOIS DO JORNAL', id: 'f2' })] };
   const dia = new Date(agora + 3 * DIA).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
-  const meta = { claquete: `Festa na Praça ${dm(3)} SP`, titulo: 'Festa na Praça', programa: 'Festa na Praça', tipoPrograma: 'shows', dataExibicao: dia, capitulo: null, edicao: '', praca: 'SP', redator: 'Rita Sousa', editor: 'Edu Lopes', locutor: 'Locutor Fictício', selo: 'A12', duracaoAlvoSeg: 30, duracaoModo: 'max', layout: 'padrao', status: 'rascunho' };
+  const meta = { claquete: `Festa na Praça ${dm(3)} SP`, titulo: 'Festa na Praça', programa: 'Festa na Praça', tipoPrograma: 'shows', dataExibicao: dia, capitulo: null, edicao: '', praca: 'SP', redator: 'Rita Sousa', editor: 'Edu Lopes', locutor: 'Locutor Fictício', selo: 'A12', duracaoAlvoSeg: 30, duracaoModo: 'max', layout: 'padrao', status: 'rascunho', usoDeIa: { HOJE: 3 } };
   // veio da redação (o escrito de onde saiu) e do Word (o original, para o Marcações | Original no canto da folha)
   // a Lia (a designer, ligada ao cadastro) revisa o roteiro dela
   db.prepare('UPDATE roteiros SET meta = ?, doc = ?, escrito_de = ?, dono_email = ?, dono_nome = ?, ydoc = NULL WHERE id = ?').run(JSON.stringify(meta), JSON.stringify(doc), 'escrito-ficticio-e2e', LIA, 'Lia Moraes', ID);
@@ -406,6 +406,12 @@ async function aRevisaoInformativa(navegador, url, db, api, chamadasAoTrello, it
       assert.deepEqual([...(await letraAMao(p)), ...(await textosInclinados(p))], [], `${onde} (${tema}): nada de check verde · sem letra à mão nem texto torto (#262)`);
       assert.deepEqual(await rolagemNosCantos(p), [], `#254, a barra fora do canto: ${`${onde} (${tema}): nada de check verde`}`);
       await semRolagemDeLado(p, `${onde} (${tema})`);
+      // #548: o uso de IA da arte (o do Roteiro) na revisão, com o número, só para ler
+      const iaNaRevisao = p.locator('.pa-arte', { hasText: 'HOJE' }).first().locator('.pa-ia');
+      assert.equal(await iaNaRevisao.getAttribute('aria-label'), 'uso de IA: 3 de 4', `${onde} (${tema}): o uso de IA na revisão`);
+      assert.ok(await iaNaRevisao.isDisabled(), `${onde} (${tema}): na revisão, a IA só para ler`);
+      assert.equal(await iaNaRevisao.locator('svg.ia.n3').count(), 1, `${onde} (${tema}): a estrela do nível 3`);
+      assert.equal(await iaNaRevisao.evaluate((b) => getComputedStyle(b.querySelector('svg')).opacity), '1', `${onde} (${tema}): sem clique, o nível na cor`);
       if (!celular) {
         // o canto da folha (#279): o cadeado (só o ícone), o Coluna | Página e o Marcações | Original, com ícones (a não
         // escolhida só com o ícone), todos na mesma altura e no mesmo centro
@@ -673,11 +679,11 @@ async function oJogoDeFotos(navegador, url, db, api, itensDe) {
 }
 
 /**
- * #301: a linha dos títulos das colunas das artes ("arte", "cpx", #501, e "IA"), alinhada às colunas, e a IA de cada
- * arte desligada (o brilho parado, "uso de IA" no title e no aria-label), que não faz nada ao clicar; sem alterações, a
- * lista delas não tem títulos.
+ * #301: a linha dos títulos das colunas das artes ("arte", "cpx", #501, e "IA"), alinhada às colunas; sem alterações, a
+ * lista delas não tem títulos. #548: a IA de cada arte com o número do nível; o clique sobe um nível (do 4 volta a sem
+ * IA), fica na Produção sem Roteiro, não chama o Trello e volta igual depois de recarregar (`abrirDeNovo` reabre o card).
  */
-async function asColunasDasArtes(painel, nome, chamadasAoTrello, db) {
+async function asColunasDasArtes(painel, nome, chamadasAoTrello, db, abrirDeNovo) {
   const secao = painel.locator('.cu-secao[data-secao="artes"]');
   const titulos = secao.locator('.pa-titulos');
   assert.equal(await titulos.count(), 1, `${nome}: a linha dos títulos das artes`);
@@ -686,11 +692,15 @@ async function asColunasDasArtes(painel, nome, chamadasAoTrello, db) {
   const ias = secao.locator('.pa-arte .pa-ia');
   assert.equal(await ias.count(), await secao.locator('.pa-arte').count(), `${nome}: a IA em cada arte`);
   for (const ia of await ias.all()) {
-    assert.ok(await ia.isDisabled(), `${nome}: a IA desligada`);
-    assert.equal(await ia.getAttribute('data-dica'), 'uso de IA');
-    assert.equal(await ia.getAttribute('aria-label'), 'uso de IA');
-    assert.equal(await ia.locator('svg').count(), 1, `${nome}: o brilho na IA`);
+    assert.ok(!(await ia.isDisabled()), `${nome}: a designer muda a IA`);
+    assert.equal(await ia.getAttribute('data-dica'), 'Uso de IA: sem IA');
+    assert.equal(await ia.getAttribute('aria-label'), 'uso de IA: 0 de 4');
+    assert.equal(await ia.locator('svg.ia.n0').count(), 1, `${nome}: sem IA, o brilho apagado`);
+    assert.equal((await ia.locator('.numero-do-nivel').innerText()).trim(), '0', `${nome}: o número do nível da IA`);
   }
+  // o número do fogo ao lado dele (a arte sem marcação é BAIXA, 1), e o nível no aria-label
+  const fogos = await secao.locator('.pa-arte .cx').evaluateAll((l) => l.map((b) => [b.getAttribute('aria-label'), b.querySelector('.numero-do-nivel')?.textContent]));
+  assert.ok(fogos.every(([rotulo, numero]) => rotulo === `complexidade: ${numero} de 3`), `${nome}: o número do fogo (${JSON.stringify(fogos)})`);
   // alinhados às colunas: o "arte" no começo da bolinha; #441: na grade, o "complexidade" e o "IA" centrados sobre o fogo e
   // o brilho.
   // A medida espera o fim do movimento do card (#307): o card que ainda cresce do card da lista (a escala) desalinhava
@@ -704,15 +714,13 @@ async function asColunasDasArtes(painel, nome, chamadasAoTrello, db) {
   // os títulos não se encostam: o texto do "complexidade" termina antes do "IA" e começa depois do "arte"
   const [txtArte, txtCx, txtIa] = await titulos.locator('.pa-titulo').evaluateAll((l) => l.map((e) => { const r = document.createRange(); r.selectNodeContents(e); const c = r.getBoundingClientRect(); return { x: c.left, fim: c.right }; }));
   assert.ok(txtArte.fim < txtCx.x && txtCx.fim < txtIa.x, `${nome}: os títulos sem encostar (${JSON.stringify([txtArte, txtCx, txtIa])})`);
-  // o brilho no centro do botão: a tinta (o getBBox do desenho, na tela), não só a caixa do svg (o #298)
-  const centro = await secao.locator('.pa-arte .pa-ia').first().evaluate((bt) => {
-    const svg = bt.querySelector('svg');
-    const caixa = svg.getBBox();
-    const m = svg.getScreenCTM();
+  // o brilho e o número dentro do botão, lado a lado, na mesma altura (#548)
+  const dentro = await secao.locator('.pa-arte .pa-ia').first().evaluate((bt) => {
     const r = bt.getBoundingClientRect();
-    return { dx: m.a * (caixa.x + caixa.width / 2) + m.e - (r.left + r.width / 2), dy: m.d * (caixa.y + caixa.height / 2) + m.f - (r.top + r.height / 2) };
+    const [s, n] = [bt.querySelector('svg'), bt.querySelector('.numero-do-nivel')].map((e) => e.getBoundingClientRect());
+    return { cabe: [s, n].every((c) => c.left >= r.left - 0.5 && c.right <= r.right + 0.5 && c.top >= r.top - 0.5 && c.bottom <= r.bottom + 0.5), lado: n.left >= s.right - 0.5 };
   });
-  assert.ok(Math.abs(centro.dx) <= 0.5 && Math.abs(centro.dy) <= 0.5, `${nome}: o brilho no centro do botão (${JSON.stringify(centro)})`);
+  assert.deepEqual(dentro, { cabe: true, lado: true }, `${nome}: o brilho e o número no botão`);
   // #441: na grade, os títulos sempre por extenso (a coluna tem a largura do maior entre o título e o ícone), com o nome
   // no title
   const estreito = await titulos.evaluate(async (t) => {
@@ -724,13 +732,37 @@ async function asColunasDasArtes(painel, nome, chamadasAoTrello, db) {
     return r;
   });
   assert.deepEqual(estreito, { textos: [true, true], icones: [false, false], titles: ['complexidade', 'uso de IA'] }, `${nome}: os títulos por extenso`);
-  // o clique na IA não faz nada: nada vai ao Trello e nada muda na Produção
-  const antes = db.prepare("SELECT artes, artes_marcadas, fogo_das_artes FROM producoes WHERE claquete LIKE 'Novela Sinfonia%'").get();
+  // #548: o clique sobe um nível, com a troca animada; fica na Produção (a Novela não tem Roteiro) e não vai ao Trello
+  // (o card leva o maior nível só no envio e na versão nova)
+  const iaDaNovela = () => JSON.parse(db.prepare("SELECT ia_das_artes FROM producoes WHERE claquete LIKE 'Novela Sinfonia%'").get().ia_das_artes);
   const chamadas = chamadasAoTrello.length;
-  await ias.first().click({ force: true });
+  const primeira = () => secao.locator('.pa-arte').first().locator('.pa-ia');
+  const chave = (await secao.locator('.pa-arte').first().getAttribute('data-arte')).toUpperCase();
+  await primeira().click();
+  await primeira().locator('.entra svg.ia.n1').waitFor();
+  assert.equal(await primeira().getAttribute('aria-label'), 'uso de IA: 1 de 4');
+  assert.equal((await primeira().locator('.numero-do-nivel').innerText()).trim(), '1', `${nome}: o número muda com o clique`);
+  await primeira().click();
+  await painel.page().waitForFunction(() => document.querySelector('[role="dialog"] .pa-arte .pa-ia')?.getAttribute('aria-label') === 'uso de IA: 2 de 4');
   await painel.page().waitForTimeout(300);
-  assert.equal(chamadasAoTrello.length, chamadas, `${nome}: a IA não chama o Trello`);
-  assert.deepEqual(db.prepare("SELECT artes, artes_marcadas, fogo_das_artes FROM producoes WHERE claquete LIKE 'Novela Sinfonia%'").get(), antes, `${nome}: a IA não guarda nada`);
+  assert.deepEqual(iaDaNovela(), { [chave]: 2 }, `${nome}: o uso de IA da Novela fica na Produção`);
+  assert.equal(chamadasAoTrello.length, chamadas, `${nome}: o clique na IA não chama o Trello`);
+  // recarregar: o nível volta igual
+  const p = painel.page();
+  const antesDeRecarregar = chamadasAoTrello.length;
+  await p.reload();
+  await abrirDeNovo();
+  await primeira().waitFor();
+  chamadasAoTrello.splice(antesDeRecarregar);
+  assert.equal(await primeira().getAttribute('aria-label'), 'uso de IA: 2 de 4', `${nome}: o uso de IA depois de recarregar`);
+  assert.equal(await primeira().locator('svg.ia.n2').count(), 1);
+  // até o 4 e, depois dele, de volta a sem IA (nada fica guardado)
+  for (const n of [3, 4, 0]) {
+    await primeira().click();
+    await p.waitForFunction((r) => document.querySelector('[role="dialog"] .pa-arte .pa-ia')?.getAttribute('aria-label') === r, `uso de IA: ${n} de 4`);
+  }
+  await p.waitForTimeout(300);
+  assert.deepEqual(iaDaNovela(), {}, `${nome}: depois do 4, sem IA`);
 }
 
 /** As regras do card numa captura (#260). */

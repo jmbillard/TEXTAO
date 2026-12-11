@@ -111,6 +111,13 @@ describe('versão nova de um roteiro', () => {
     expect(r.meta.complexidade).toEqual({ DOMINGO: 3 });
   });
 
+  it('substituir (#548): as artes que continuam herdam o uso de IA; a marca da nova vale mais', () => {
+    const anterior = roteiro('a', [['HOJE', ''], ['DOMINGO', ''], ['SAIU', '']], { usoDeIa: { HOJE: 2, DOMINGO: 4, SAIU: 1 } });
+    const nova = roteiro('n', [['Hoje', ''], ['Domingo', '']], { usoDeIa: { DOMINGO: 3 }, substitui: 'a' });
+    const { roteiro: r } = substituirVersao(nova, anterior);
+    expect(r.meta.usoDeIa).toEqual({ DOMINGO: 3, HOJE: 2 });
+  });
+
   it('substituir: a marca que a nova já tem vale mais que a da anterior', () => {
     const anterior = roteiro('a', [['HOJE', ''], ['DOMINGO', '']], { naoProduzir: ['HOJE'], complexidade: { DOMINGO: 3 } });
     const nova = roteiro('n', [['HOJE', ''], ['DOMINGO', '']], { jaExiste: ['HOJE'], complexidade: { DOMINGO: 2 }, substitui: 'a' });
@@ -122,7 +129,7 @@ describe('versão nova de um roteiro', () => {
 
   it('substituir: sem marcas na anterior, a nova fica sem marcas', () => {
     const { roteiro: r } = substituirVersao(roteiro('n', [['HOJE', '']], { substitui: 'a' }), roteiro('a', [['HOJE', '']]));
-    expect([r.meta.jaExiste, r.meta.naoProduzir, r.meta.produzir, r.meta.complexidade]).toEqual([undefined, undefined, undefined, undefined]);
+    expect([r.meta.jaExiste, r.meta.naoProduzir, r.meta.produzir, r.meta.complexidade, r.meta.usoDeIa]).toEqual([undefined, undefined, undefined, undefined, undefined]);
   });
 
   it('a versão do roteiro (#156): V1 sem nada, V2 na resposta "é v2", a guardada valendo sobre as duas', () => {

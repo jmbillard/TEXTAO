@@ -57,22 +57,22 @@ describe('artes únicas', () => {
 });
 
 describe('as artes que vão ao Trello', () => {
-  it('cada arte uma vez, com o estado dela (já existe, complexidade); a que não vai ser produzida fica de fora', () => {
-    const r = roteiro(['IZA', 'HOJE', 'IZA', 'DOMINGO', 'HOJE', 'IZA'], { jaExiste: ['DOMINGO'], naoProduzir: ['HOJE'], complexidade: { IZA: 3 } });
+  it('cada arte uma vez, com o estado dela (já existe, complexidade, uso de IA); a que não vai ser produzida fica de fora', () => {
+    const r = roteiro(['IZA', 'HOJE', 'IZA', 'DOMINGO', 'HOJE', 'IZA'], { jaExiste: ['DOMINGO'], naoProduzir: ['HOJE'], complexidade: { IZA: 3 }, usoDeIa: { IZA: 2 } });
     expect(artesDoEnvio(exportar(r), r.meta)).toEqual([
-      { texto: 'IZA', tipo: '', tipos: [], existe: false, complexidade: 3 },
-      { texto: 'DOMINGO', tipo: '', tipos: [], existe: true, complexidade: 1 },
+      { texto: 'IZA', tipo: '', tipos: [], existe: false, complexidade: 3, usoDeIa: 2 },
+      { texto: 'DOMINGO', tipo: '', tipos: [], existe: true, complexidade: 1, usoDeIa: 0 },
     ]);
   });
 
   it('a do acervo da atração repetida vai uma vez, como já existe', () => {
     const r = roteiro(['IZA', 'Iza', 'IZA.'], { jaExistem: [{ arte: 'IZA', chave: 'IZA', tipo: 'CRT', claquete: 'X' }] });
-    expect(artesDoEnvio(exportar(r), r.meta)).toEqual([{ texto: 'IZA', tipo: '', tipos: [], existe: true, complexidade: 1 }]);
+    expect(artesDoEnvio(exportar(r), r.meta)).toEqual([{ texto: 'IZA', tipo: '', tipos: [], existe: true, complexidade: 1, usoDeIa: 0 }]);
   });
 
   it('os tipos somados das repetidas vão em siglas', () => {
     const r = roteiro([['HOJE', 'rodape'], ['hoje', 'cartao']]);
-    expect(artesDoEnvio(exportar(r), r.meta)).toEqual([{ texto: 'HOJE', tipo: 'RDP, CRT', tipos: ['RDP', 'CRT'], existe: false, complexidade: 1 }]);
+    expect(artesDoEnvio(exportar(r), r.meta)).toEqual([{ texto: 'HOJE', tipo: 'RDP, CRT', tipos: ['RDP', 'CRT'], existe: false, complexidade: 1, usoDeIa: 0 }]);
   });
 });
 

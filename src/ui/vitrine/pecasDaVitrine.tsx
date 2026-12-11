@@ -28,6 +28,7 @@ import { EtiquetaDaCampanha } from '../EtiquetaDaCampanha';
 import { EtiquetaDoCard, EtiquetasDoCard } from '../Etiquetas';
 import { Presentes } from '../Filmes';
 import { Fogo, FogoComTroca, IconeDaIa } from '../fogo';
+import { proximoUsoDeIa, type UsoDeIa } from '../../modelo/usoDeIa';
 import { GrifoDaPrioridade } from '../GrifoDaPrioridade';
 import { BlocoDoHoje } from '../Hoje';
 import { IconeDoSeletor, SeletorComIcones } from '../IconeDoSeletor';
@@ -862,18 +863,20 @@ export const VITRINE: Record<string, NaVitrine> = {
   ArteDaProducao: {
     grupo: 'card',
     variacoes: [
-      v('a fazer', () => <ul className="vitrine-lista-de-artes"><ArteDaProducao arte={{ nome: 'AMANHÃ', itens: ['AMANHÃ'], feita: false, fogo: 2 }} n={0} marcar={nada} subirFogo={nada} /></ul>),
-      v('feita', () => <ul className="vitrine-lista-de-artes"><ArteDaProducao arte={{ nome: 'HOJE', itens: ['HOJE'], feita: true, fogo: 1 }} n={1} marcar={nada} subirFogo={nada} /></ul>),
-      v('com aviso', () => <ul className="vitrine-lista-de-artes"><ArteDaProducao arte={{ nome: 'DOMINGO 22H.', itens: [], feita: false, fogo: 3 }} n={2} aviso="pontuação sobrando" marcar={nada} /></ul>),
+      v('a fazer', () => <ListaDasArtes n={1} fogo><ArteDaProducao arte={{ nome: 'AMANHÃ', itens: ['AMANHÃ'], feita: false, fogo: 2 }} n={0} marcar={nada} subirFogo={nada} /></ListaDasArtes>),
+      v('feita', () => <ListaDasArtes n={1} fogo><ArteDaProducao arte={{ nome: 'HOJE', itens: ['HOJE'], feita: true, fogo: 1 }} n={1} marcar={nada} subirFogo={nada} /></ListaDasArtes>),
+      v('com aviso', () => <ListaDasArtes n={1} fogo><ArteDaProducao arte={{ nome: 'DOMINGO 22H.', itens: [], feita: false, fogo: 3 }} n={2} aviso="pontuação sobrando" marcar={nada} /></ListaDasArtes>),
+      v('o uso de IA (clique)', () => <ComValor<UsoDeIa> inicial={0}>{(ia, m) => <ListaDasArtes n={1} fogo><ArteDaProducao arte={{ nome: 'SÁBADO', itens: ['SÁBADO'], feita: false, fogo: 2, ia }} n={3} marcar={nada} subirFogo={nada} subirIa={() => m(proximoUsoDeIa(ia))} /></ListaDasArtes>}</ComValor>),
     ],
   },
   ListaDasArtes: {
     grupo: 'card',
     variacoes: [
       v('a lista', () => (
-        <ListaDasArtes n={2} fogo>
+        <ListaDasArtes n={3} fogo>
           <ArteDaProducao arte={{ nome: 'HOJE', itens: [], feita: true, fogo: 1 }} n={0} marcar={nada} subirFogo={nada} />
-          <ArteDaProducao arte={{ nome: 'AMANHÃ', itens: [], feita: false, fogo: 3 }} n={1} marcar={nada} subirFogo={nada} />
+          <ArteDaProducao arte={{ nome: 'AMANHÃ', itens: [], feita: false, fogo: 3, ia: 2 }} n={1} marcar={nada} subirFogo={nada} />
+          <ArteDaProducao arte={{ nome: 'SÁBADO', itens: [], feita: false, fogo: 2, ia: 4 }} n={2} marcar={nada} subirFogo={nada} />
         </ListaDasArtes>
       ), { largo: true }),
     ],
@@ -1037,7 +1040,7 @@ export const VITRINE: Record<string, NaVitrine> = {
       v('com a troca (clique)', () => <ComValor<1 | 2 | 3> inicial={1}>{(n, m) => <button type="button" className="botao-texto" onClick={() => m(((n % 3) + 1) as 1 | 2 | 3)}><FogoComTroca n={n} /></button>}</ComValor>),
     ],
   },
-  IconeDaIa: { grupo: 'fogo', variacoes: [v('nível 1', () => <IconeDaIa n={1} />), v('nível 2', () => <IconeDaIa n={2} />), v('nível 3', () => <IconeDaIa n={3} />)] },
+  IconeDaIa: { grupo: 'fogo', variacoes: [v('sem IA', () => <IconeDaIa n={0} />), v('nível 1', () => <IconeDaIa n={1} />), v('nível 2', () => <IconeDaIa n={2} />), v('nível 3', () => <IconeDaIa n={3} />), v('nível 4', () => <IconeDaIa n={4} />)] },
 
   // ---------------------------------------------------------------- sem vitrine ainda: peças que leem o servidor ou o editor
   CardAberto: { grupo: 'card', sem: SERVIDOR('a Produção do card clicado (e cresce dele)') },

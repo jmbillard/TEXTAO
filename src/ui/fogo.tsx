@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Complexidade } from '../modelo/exportar';
+import type { UsoDeIa } from '../modelo/usoDeIa';
 import { BRILHO } from './icones';
-import { acabarTroca, comecarFogo, DURACAO_BRILHO, trocarFogo } from './trocaDoFogo';
+import { acabarTroca, comecarFogo, DURACAO_BRILHO, razaoDoFogo, trocarNivel, type RazaoDaTroca } from './trocaDoFogo';
 
 /*
   A complexidade da arte desenhada: o fogo cresce com o nível, em traço à mão nos tokens do app (#443: um desenho por
@@ -60,21 +61,28 @@ const estrela = (x: number, y: number, r: number) => {
   return `M${k(x)} ${k(y - r)}L${k(x + m)} ${k(y - m)}L${k(x + r)} ${k(y)}L${k(x + m)} ${k(y + m)}L${k(x)} ${k(y + r)}L${k(x - m)} ${k(y + m)}L${k(x - r)} ${k(y)}L${k(x - m)} ${k(y - m)}z`;
 };
 
-const IA: Record<Complexidade, { estrela: string; estrelinhas?: string[] }> = {
-  1: { estrela: estrela(12, 11.8, 4.6) },
-  2: { estrela: BRILHO },
-  3: { estrela: estrela(10.6, 10.6, 10), estrelinhas: [estrela(20.4, 19.6, 2.4), estrela(20.8, 2.6, 1.8), estrela(2.4, 21, 1.6)] },
+/** O brilho do #301 (a estrela grande e a pequena), o mesmo desenho do nível 2, para o sem IA (apagado). */
+const BRILHO_APAGADO = [estrela(10, 12, 7.5), estrela(19, 5, 3)];
+
+const IA: Record<UsoDeIa, { estrelas: string[]; cheia?: string; estrelinhas?: string[] }> = {
+  0: { estrelas: BRILHO_APAGADO },
+  1: { estrelas: [estrela(12, 11.8, 4.6)] },
+  2: { estrelas: [BRILHO] },
+  3: { estrelas: [estrela(10.6, 10.6, 10)], estrelinhas: [estrela(20.4, 19.6, 2.4), estrela(20.8, 2.6, 1.8), estrela(2.4, 21, 1.6)] },
+  4: { estrelas: [estrela(12, 12, 8.8)], cheia: estrela(12, 12, 8.8), estrelinhas: [estrela(2.6, 2.8, 1.7), estrela(21.4, 2.8, 1.7), estrela(21.4, 21.2, 1.7), estrela(2.6, 21.2, 1.7)] },
 };
 
 /**
-  O uso de IA de uma arte, em três níveis (#443), como o fogo: a estrelinha neutra (como a vela), o brilho de agora e a
-  estrela grande com as estrelinhas em volta, que piscam (o único movimento). Os níveis 2 e 3 na cor da IA (`--ia`).
+  O uso de IA de uma arte (#443, #548), como o fogo: sem IA, o brilho apagado no cinza; nível 1, a estrelinha; 2, o
+  brilho de agora; 3, a estrela grande com as estrelinhas em volta, que piscam; 4, a estrela grande cheia com uma
+  estrelinha em cada canto, e o brilho em volta pulsa. Do 1 ao 4 na cor da IA (`--ia`).
 */
-export function IconeDaIa({ n, tam = 15, traco = 1.7 }: { n: Complexidade; tam?: number; traco?: number }) {
+export function IconeDaIa({ n, tam = 15, traco = 1.7 }: { n: UsoDeIa; tam?: number; traco?: number }) {
   const ia = IA[n];
   return (
     <svg className={`ia n${n}`} width={tam} height={tam} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={traco} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d={ia.estrela} />
+      {ia.cheia && <path className="cheia" d={ia.cheia} stroke="none" />}
+      {ia.estrelas.map((d) => <path key={d} d={d} />)}
       {ia.estrelinhas && (
         <g className="estrelinhas">
           {ia.estrelinhas.map((d) => <path key={d} d={d} />)}
@@ -85,13 +93,13 @@ export function IconeDaIa({ n, tam = 15, traco = 1.7 }: { n: Complexidade; tam?:
 }
 
 /**
-  O fogo que troca de nível com transição: o desenho velho e o novo, sobrepostos no mesmo lugar, numa troca cruzada a
-  partir do chão, com um brilho curto só no que entra. Quem usa põe as camadas numa grade de uma célula só.
+  O ícone de níveis que troca com transição: o desenho velho e o novo, sobrepostos no mesmo lugar, numa troca cruzada,
+  com um brilho curto só no que entra. Quem usa põe as camadas numa grade de uma célula só.
 */
-export function FogoComTroca({ n }: { n: Complexidade }) {
+function ComTroca<N extends number>({ n, razao, desenho }: { n: N; razao: RazaoDaTroca<N>; desenho: (n: N) => ReactNode }) {
   const [estado, setEstado] = useState(() => comecarFogo(n));
   // o nível mudou: a troca começa já neste desenho, sem um quadro do nível novo parado antes dela
-  const atual = n === estado.n ? estado : trocarFogo(estado, n);
+  const atual = n === estado.n ? estado : trocarNivel(estado, n, razao);
   if (atual !== estado) setEstado(atual);
   const trocando = atual.camadas.length > 1;
   useEffect(() => {
@@ -107,9 +115,32 @@ export function FogoComTroca({ n }: { n: Complexidade }) {
           className={c.papel === 'fica' ? undefined : c.papel}
           style={c.papel === 'fica' ? undefined : ({ '--escala': c.escala } as CSSProperties)}
         >
-          <Fogo n={c.n} />
+          {desenho(c.n)}
         </span>
       ))}
     </>
+  );
+}
+
+/** O fogo que troca de nível: a troca cruzada a partir do chão, cada desenho no tamanho aparente do outro. */
+export function FogoComTroca({ n }: { n: Complexidade }) {
+  return <ComTroca n={n} razao={razaoDoFogo} desenho={(k) => <Fogo n={k} />} />;
+}
+
+const razaoDaIa: RazaoDaTroca<UsoDeIa> = () => 0.7;
+/** A estrelinha que troca de nível (#548): o velho encolhe e some, o novo cresce do centro. */
+export function IaComTroca({ n }: { n: UsoDeIa }) {
+  return <ComTroca n={n} razao={razaoDaIa} desenho={(k) => <IconeDaIa n={k} />} />;
+}
+
+/**
+  O número do nível ao lado do ícone (#548), pequeno, na cor do ícone; o número novo entra junto com a troca do desenho.
+  `de` é o ícone ("fogo" ou "ia"), para a cor de cada nível.
+*/
+export function NumeroDoNivel({ n, de }: { n: number; de: 'fogo' | 'ia' }) {
+  return (
+    <span key={n} className={`numero-do-nivel do-${de} nivel-${n}`} aria-hidden="true">
+      {n}
+    </span>
   );
 }

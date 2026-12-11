@@ -618,6 +618,15 @@ janela do After), o **fogo** é essa complexidade, em toda arte, com ou sem rote
 sem roteiro, fica na própria Produção, e passa para o Roteiro quando ele for ligado (o que o Roteiro já marcou vale).
 _Evitar_: dificuldade, peso
 
+**Uso de IA da arte**:
+Quanto da arte foi feito com IA, de 0 a 4: 0 é sem IA (a não marcada); de 1 a 4, as faixas do campo do Trello e do
+`uso_IA` do Teable (05% - 20%, 25% - 45%, 50% - 75%, 80% - 100%). Segue a complexidade (#548): qualquer um do card
+marca, no card aberto ou na janela do After, e o clique sobe um nível (depois do 4, volta a sem IA); com Roteiro ligado,
+fica nele; sem roteiro, fica na Produção e passa para o Roteiro quando ele for ligado. O card leva o maior nível das
+artes ao Trello e à produção da arte só no envio e na versão nova, e a arte entra no acervo com o dela. Na tela, a
+**estrelinha** com o número do nível ao lado.
+_Evitar_: porcentagem de IA, nível de IA
+
 **Não produzir (✕)**:
 A arte que sai do checklist sem dizer que existe.
 

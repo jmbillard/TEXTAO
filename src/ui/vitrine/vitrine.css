@@ -65,7 +65,7 @@
 .vitrine-fila code { font: 400 12px var(--mono); color: var(--tinta2); }
 .vitrine-abas { gap: 14px; }
 .vitrine-ancora { position: relative; display: inline-block; }
-.vitrine-lista-de-cards, .vitrine-lista-de-artes, .vitrine-vagas { list-style: none; margin: 0; padding: 0; width: 100%; }
+.vitrine-lista-de-cards, .vitrine-vagas { list-style: none; margin: 0; padding: 0; width: 100%; }
 .vitrine-lista-de-cards { max-width: 340px; }
 .vitrine-variacao[data-largo] .vitrine-lista-de-cards { max-width: 720px; }
 .vitrine-vagas { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; }

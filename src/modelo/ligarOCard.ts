@@ -1,7 +1,8 @@
-/* A seção Card da Configuração (#74): os campos que o card leva no Trello (prioridade, complexidade, redator, editor,
-   projeto, output, BOT, entrada), as opções que dependem de um campo (ALTA e MÉDIA da prioridade; BAIXA, MÉDIA e ALTA
-   da complexidade, em ordem) e a lista do VT, todos ligados pelo nome. Um campo só liga com o tipo certo; a opção é
-   sempre do campo dela: trocar o campo limpa as opções que não são do campo novo, e o nome liga de novo as que acha.
+/* A seção Card da Configuração (#74): os campos que o card leva no Trello (prioridade, complexidade, uso de IA, redator,
+   editor, projeto, output, BOT, entrada), as opções que dependem de um campo (ALTA e MÉDIA da prioridade; BAIXA, MÉDIA e
+   ALTA da complexidade e as quatro faixas do uso de IA, em ordem) e a lista do VT, todos ligados pelo nome. Um campo só
+   liga com o tipo certo; a opção é sempre do campo dela: trocar o campo limpa as opções que não são do campo novo, e o
+   nome liga de novo as que acha.
    Do mesmo jeito que as praças (ligarPeloNome.ts): o mesmo módulo serve ao servidor e ao navegador. */
 import { casar, nomeComparavel, resumoDasLigacoes, type Achado, type ItemDaConferencia, type Ligacao, type Mudanca, type Problema, type QuadroLido } from './ligarPeloNome.ts';
 
@@ -22,6 +23,12 @@ export const ITENS_DO_CARD: readonly ItemDoCard[] = [
   { chave: 'complexidade.BAIXA', o: 'opcao', rotulo: 'Complexidade BAIXA', nome: 'BAIXA', de: 'complexidade' },
   { chave: 'complexidade.MEDIA', o: 'opcao', rotulo: 'Complexidade MÉDIA', nome: 'MÉDIA', de: 'complexidade' },
   { chave: 'complexidade.ALTA', o: 'opcao', rotulo: 'Complexidade ALTA', nome: 'ALTA', de: 'complexidade' },
+  // #548: o uso de IA e as quatro faixas, do nível 1 (a menor) ao 4
+  { chave: 'usoDeIa', o: 'campo', rotulo: 'Uso de IA', nome: 'Uso de I.A.', tipo: 'list', variavel: 'TRELLO_CAMPO_USO_DE_IA' },
+  { chave: 'usoDeIa.1', o: 'opcao', rotulo: 'Uso de IA 05% - 20%', nome: '05% - 20%', de: 'usoDeIa' },
+  { chave: 'usoDeIa.2', o: 'opcao', rotulo: 'Uso de IA 25% - 45%', nome: '25% - 45%', de: 'usoDeIa' },
+  { chave: 'usoDeIa.3', o: 'opcao', rotulo: 'Uso de IA 50% - 75%', nome: '50% - 75%', de: 'usoDeIa' },
+  { chave: 'usoDeIa.4', o: 'opcao', rotulo: 'Uso de IA 80% - 100%', nome: '80% - 100%', de: 'usoDeIa' },
   { chave: 'redator', o: 'campo', rotulo: 'Redator', nome: 'Redator', tipo: 'list', variavel: 'TRELLO_CAMPO_REDATOR' },
   { chave: 'editor', o: 'campo', rotulo: 'Editor', nome: 'Editor', tipo: 'list', variavel: 'TRELLO_CAMPO_EDITOR' },
   { chave: 'projeto', o: 'campo', rotulo: 'Projeto', nome: 'Projeto', tipo: 'text', variavel: 'TRELLO_CAMPO_PROJETO' },
@@ -33,6 +40,8 @@ export const ITENS_DO_CARD: readonly ItemDoCard[] = [
 const ITEM = new Map(ITENS_DO_CARD.map((i) => [i.chave, i]));
 /** As opções da complexidade, na ordem de TRELLO_COMPLEXIDADE_OPCOES (o nível 1 é a primeira). */
 const ORDEM_DA_COMPLEXIDADE = ['complexidade.BAIXA', 'complexidade.MEDIA', 'complexidade.ALTA'];
+/** As opções do uso de IA, na ordem de TRELLO_USO_DE_IA_OPCOES (o nível 1 é a primeira). */
+const ORDEM_DO_USO_DE_IA = ['usoDeIa.1', 'usoDeIa.2', 'usoDeIa.3', 'usoDeIa.4'];
 
 /** A chave do ligado à mão (em LIGADO_A_MAO, junto com as das praças): "card.prioridade.ALTA". */
 export const chaveDoCard = (chave: string) => `card.${chave}`;
@@ -58,9 +67,11 @@ const listaDoTexto = (v: unknown) =>
 export function cardDaConfiguracao(env: Record<string, string | undefined>): LigacoesDoCard {
   const ids: Record<string, string> = {};
   const complexidades = listaDoTexto(env.TRELLO_COMPLEXIDADE_OPCOES);
+  const usosDeIa = listaDoTexto(env.TRELLO_USO_DE_IA_OPCOES);
   for (const i of ITENS_DO_CARD) {
     if (i.o !== 'opcao') ids[i.chave] = limpo(env[i.variavel]);
     else if (i.de === 'prioridade') ids[i.chave] = limpo(i.chave === 'prioridade.ALTA' ? env.TRELLO_PRIORIDADE_ALTA : env.TRELLO_PRIORIDADE_MEDIA);
+    else if (i.de === 'usoDeIa') ids[i.chave] = usosDeIa[ORDEM_DO_USO_DE_IA.indexOf(i.chave)] ?? '';
     else ids[i.chave] = complexidades[ORDEM_DA_COMPLEXIDADE.indexOf(i.chave)] ?? '';
   }
   let aMao: unknown = [];
@@ -85,6 +96,8 @@ export function mudancasDoCard(c: LigacoesDoCard): Record<string, string> {
   m.TRELLO_PRIORIDADE_MEDIA = c.ids['prioridade.MEDIA'] ?? '';
   const cx = ORDEM_DA_COMPLEXIDADE.map((k) => c.ids[k] ?? '');
   m.TRELLO_COMPLEXIDADE_OPCOES = cx.some(Boolean) ? cx.join(',') : '';
+  const ia = ORDEM_DO_USO_DE_IA.map((k) => c.ids[k] ?? '');
+  m.TRELLO_USO_DE_IA_OPCOES = ia.some(Boolean) ? ia.join(',') : '';
   m.TRELLO_CAMPOS_FILME = c.doFilme.join(',');
   return m;
 }
@@ -221,6 +234,11 @@ const SEM_NADA: Record<string, string> = {
   'complexidade.BAIXA': 'nada ligado: o card de complexidade BAIXA vai sem ela.',
   'complexidade.MEDIA': 'nada ligado: o card de complexidade MÉDIA vai sem ela.',
   'complexidade.ALTA': 'nada ligado: o card de complexidade ALTA vai sem ela.',
+  usoDeIa: 'nada ligado: o card vai sem o uso de IA.',
+  'usoDeIa.1': 'nada ligado: o card com uso de IA de 05% a 20% vai sem ele.',
+  'usoDeIa.2': 'nada ligado: o card com uso de IA de 25% a 45% vai sem ele.',
+  'usoDeIa.3': 'nada ligado: o card com uso de IA de 50% a 75% vai sem ele.',
+  'usoDeIa.4': 'nada ligado: o card com uso de IA de 80% a 100% vai sem ele.',
   redator: 'nada ligado: o card vai sem o redator.',
   editor: 'nada ligado: o card vai sem o editor.',
   projeto: 'nada ligado: o card vai sem o projeto.',
@@ -285,7 +303,7 @@ export function conferirCard(novo: LigacoesDoCard, antes: LigacoesDoCard, quadro
       itens.push({ tipo: 'erro', titulo: 'Copiados do filme', detalhe: 'um dos campos não existe mais no quadro.' });
     }
   if (camposOk) itens.push({ tipo: 'ok', titulo: 'Campos do card', detalhe: 'todos existem e têm o tipo certo' });
-  if (opcoesOk) itens.push({ tipo: 'ok', titulo: 'Opções da prioridade e da complexidade', detalhe: 'cada uma é do seu campo' });
+  if (opcoesOk) itens.push({ tipo: 'ok', titulo: 'Opções da prioridade, da complexidade e do uso de IA', detalhe: 'cada uma é do seu campo' });
   return { ok: !itens.some((i) => i.tipo === 'erro'), itens, muda: oQueMudaNoCard(novo, antes, quadro) };
 }
 

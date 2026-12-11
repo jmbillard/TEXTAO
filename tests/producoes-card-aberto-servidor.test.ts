@@ -89,7 +89,7 @@ afterEach(async () => {
 
 type Card = { id: string; claquete: string; atracao: string; prazo: string | null; prazoSugerido?: string; criadaPor?: string; designers: string[]; artes: { aProduzir: number | null; entregues: number } };
 type Evento = { tipo: string; campo?: string; antes: string | null; depois: string | null; quem: string | null; origem?: string; desfez?: boolean };
-type ArteDoCard = { nome: string; itens: string[]; feita: boolean; fogo: number | null };
+type ArteDoCard = { nome: string; itens: string[]; feita: boolean; fogo: number | null; ia?: number };
 type Linha = { fogo_das_artes: string };
 type Banco = { prepare: (sql: string) => { run: (...a: unknown[]) => unknown; get: (...a: unknown[]) => unknown; all: (...a: unknown[]) => unknown[] } };
 type Aberta = { eventos: Evento[]; artesDoCard: ArteDoCard[]; designersAtivos: string[]; atracoes: string[]; roteiro: { versao: number; em: string } | null };
@@ -130,9 +130,9 @@ describe('o card aberto da tela de produções (#160)', () => {
     const { aberta, novela, trello } = await preparado();
     const a = await aberta(novela);
     expect(a.artesDoCard).toEqual([
-      { nome: 'HOJE', itens: ['HOJE (RDP)', 'HOJE (CRT)'], feita: false, fogo: 1 },
-      { nome: 'AMANHÃ', itens: ['AMANHÃ'], feita: false, fogo: 1 },
-      { nome: 'DOMINGO', itens: ['DOMINGO'], feita: false, fogo: 1 },
+      { nome: 'HOJE', itens: ['HOJE (RDP)', 'HOJE (CRT)'], feita: false, fogo: 1, ia: 0 },
+      { nome: 'AMANHÃ', itens: ['AMANHÃ'], feita: false, fogo: 1, ia: 0 },
+      { nome: 'DOMINGO', itens: ['DOMINGO'], feita: false, fogo: 1, ia: 0 },
     ]);
     expect(a.designersAtivos).toEqual(['Ana Souza', 'Caio Prates', 'Duda Reis']);
     expect(a.atracoes).toEqual(['Novela das Nove', 'Show da Noite']);
@@ -701,6 +701,67 @@ describe('o fogo das artes com ou sem Roteiro (#174)', () => {
     expect(fogosDa(db, novela)).toEqual({});
   });
 
+});
+
+describe('o uso de IA das artes, pelo caminho do fogo (#548)', () => {
+  const roteiro = (db: Banco, id: string, meta: Record<string, unknown>) => {
+    const agora = new Date().toISOString();
+    db.prepare('INSERT INTO roteiros (id, dono_email, dono_nome, meta, doc, criado_em, atualizado_em) VALUES (?, ?, ?, ?, ?, ?, ?)').run(id, 'ana@empresa.com', 'Ana', JSON.stringify(meta), '{}', agora, agora);
+  };
+  const metaDe = (db: Banco, id: string) => JSON.parse((db.prepare('SELECT meta FROM roteiros WHERE id = ?').get(id) as { meta: string }).meta);
+  const iasDa = (db: Banco, id: string) => JSON.parse((db.prepare('SELECT ia_das_artes FROM producoes WHERE id = ?').get(id) as { ia_das_artes: string }).ia_das_artes);
+  const ias = (a: Aberta) => a.artesDoCard.map((x) => [x.nome, x.ia]);
+
+  it('sem Roteiro: começa sem IA; o clique sobe até o 4 e volta a sem IA, guardado na Produção, com o evento; o `nivel` leva direto', async () => {
+    const { db, pedir, novela, aberta } = await preparado();
+    expect(ias(await aberta(novela))).toEqual([['HOJE', 0], ['AMANHÃ', 0], ['DOMINGO', 0]]);
+    const r = await pedir('ia', { producao: novela, arte: 'AMANHÃ' });
+    expect(r.status).toBe(200);
+    const corpo = await r.json();
+    expect(ias(corpo.aberta)).toEqual([['HOJE', 0], ['AMANHÃ', 1], ['DOMINGO', 0]]);
+    expect(corpo.aberta.eventos.at(-1)).toMatchObject({ tipo: 'ia', campo: 'AMANHÃ', antes: '0', depois: '1', origem: 'PROMeiro' });
+    expect(iasDa(db, novela)).toEqual({ [chaveDeArte('AMANHÃ')]: 1 });
+    for (const n of [2, 3, 4]) {
+      await pedir('ia', { producao: novela, arte: 'AMANHÃ' });
+      expect(ias(await aberta(novela))[1]).toEqual(['AMANHÃ', n]);
+    }
+    await pedir('ia', { producao: novela, arte: 'AMANHÃ' });
+    // a sem IA não é guardada
+    expect(iasDa(db, novela)).toEqual({});
+    expect((await (await pedir('ia', { producao: novela, arte: 'HOJE', nivel: 4 })).json()).aberta.artesDoCard[0].ia).toBe(4);
+    expect(iasDa(db, novela)).toEqual({ HOJE: 4 });
+    expect((await pedir('ia', { producao: novela, arte: 'HOJE', nivel: 5 })).status).toBe(400);
+    // o fogo não mudou
+    expect((await aberta(novela)).artesDoCard.map((x) => x.fogo)).toEqual([1, 1, 1]);
+  });
+
+  it('com Roteiro: fica na meta dele; o da Produção passa para o Roteiro ligado depois, sem pisar no que ele já marcou', async () => {
+    const { db, pedir, novela, aberta } = await preparado();
+    await pedir('ia', { producao: novela, arte: 'HOJE', nivel: 2 });
+    await pedir('ia', { producao: novela, arte: 'AMANHÃ', nivel: 4 });
+    roteiro(db, 'rotNovela', { claquete: 'Novela Sinfonia 20/12 SP', usoDeIa: { [chaveDeArte('AMANHÃ')]: 1 } });
+    db.prepare('UPDATE producoes SET roteiro_id = ? WHERE id = ?').run('rotNovela', novela);
+    expect(ias(await aberta(novela))).toEqual([['HOJE', 2], ['AMANHÃ', 1], ['DOMINGO', 0]]);
+    expect(metaDe(db, 'rotNovela').usoDeIa).toEqual({ HOJE: 2, [chaveDeArte('AMANHÃ')]: 1 });
+    expect(iasDa(db, novela)).toEqual({});
+    await pedir('ia', { producao: novela, arte: 'DOMINGO' });
+    expect(metaDe(db, 'rotNovela').usoDeIa).toEqual({ HOJE: 2, [chaveDeArte('AMANHÃ')]: 1, DOMINGO: 1 });
+    // o fogo do Roteiro não é tocado
+    expect(metaDe(db, 'rotNovela').complexidade).toBeUndefined();
+  });
+
+  it('com as permissões do fogo: quem não é do card, não; a designer do card, sim; a Entregue, não muda', async () => {
+    const r = await preparado();
+    darPapel(r.db, 'ana@empresa.com', 'redator');
+    darPapel(r.db, 'caio@empresa.com', 'redator');
+    const caio = (caminho: string, init: RequestInit = {}) => r.ana(caminho, { ...init, headers: { ...init.headers, 'cf-access-authenticated-user-email': 'caio@empresa.com' } });
+    expect((await r.pedir('ia', { producao: r.novela, arte: 'HOJE' }, caio)).status).toBe(403);
+    expect((await r.pedir('ia', { producao: r.novela, arte: 'HOJE' })).status).toBe(200);
+    r.db.prepare("UPDATE producoes SET etapa = 'entregue' WHERE id = ?").run(r.novela);
+    const entregue = await r.pedir('ia', { producao: r.novela, arte: 'HOJE' });
+    expect(entregue.status).toBe(409);
+    expect((await entregue.json()).erro).toMatch(/uso de IA/);
+  });
 });
 
 describe('#395: o designer do card mexe em tudo o que é do card, mesmo sem a permissão de atribuir arte', () => {

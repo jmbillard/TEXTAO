@@ -1,7 +1,8 @@
 import { useRef, useState, type ReactNode } from 'react';
 import type { ArteDoCard } from '../dados/armazenamento';
 import { Riscado } from './Riscado';
-import { Fogo, FogoComTroca, IconeDaIa } from './fogo';
+import { NOME_DO_USO_DE_IA } from '../modelo/usoDeIa';
+import { Fogo, FogoComTroca, IaComTroca, IconeDaIa, NumeroDoNivel } from './fogo';
 import { Icone } from './icones';
 import { BolinhaDeEstado } from './pecas';
 import './producoes.css';
@@ -12,8 +13,8 @@ import './producoes.css';
    `apagar`, nada é clicável. Sem `fogo` (o card aberto universal para quem não é da arte, #233), sem o fogo. A alteração
    (#234): `alteracao` (a bolinha da falta), o `rotulo` sem o prefixo e o balão da nota no `extra`. Vai dentro
    da `ol.artes.so-lista.pa-artes`. Com `chip` (#269), a pílula dos blocos do Hoje: a bolinha numerada e o nome, lado a lado
-   com as outras (sem o fogo nem o apagar, que ficam no card aberto). A IA (#301) anda com o fogo: o brilho de cada arte,
-   desligado por enquanto (o estado parado do botão de ícone, sem clique e sem guardar nada). #487 (ADR 0014): a arte
+   com as outras (sem o fogo nem o apagar, que ficam no card aberto). A IA (#301, #548) anda com o fogo: a estrelinha de cada
+   arte sobe com `subirIa`, e cada ícone tem o número do nível ao lado. #487 (ADR 0014): a arte
    renomeada no card ou no Trello não leva mais marca nenhuma (nada volta ao roteiro). #339: fora da pílula, o
    número com a bolinha marca (`marcar`) e o clique no texto abre o campo ali mesmo (`renomear`: Enter ou sair guarda,
    Esc desiste), pelo mouse, pelo teclado e pelo leitor de tela; a pílula do Hoje marca inteira. #541: `pessoas`, as
@@ -21,8 +22,9 @@ import './producoes.css';
 
 const NIVEL = { 1: 'BAIXA', 2: 'MÉDIA', 3: 'ALTA' } as const;
 
-export function ArteDaProducao({ arte: a, n, desde, fogo = true, rotulo, extra, pessoas, aviso, alteracao = false, chip = false, marcar, renomear, subirFogo, apagar }: { arte: ArteDoCard; n: number; desde?: number; fogo?: boolean; chip?: boolean; rotulo?: string; extra?: ReactNode; pessoas?: ReactNode; /** #343: o aviso embaixo do nome ("pontuação sobrando") */ aviso?: string; alteracao?: boolean; marcar?: () => void; /** #339: o clique no texto abre o campo ali mesmo; o nome novo (já sem espaços sobrando) vem para cá */ renomear?: (nome: string) => void; subirFogo?: () => void; apagar?: () => void }) {
+export function ArteDaProducao({ arte: a, n, desde, fogo = true, rotulo, extra, pessoas, aviso, alteracao = false, chip = false, marcar, renomear, subirFogo, subirIa, apagar }: { arte: ArteDoCard; n: number; desde?: number; fogo?: boolean; chip?: boolean; rotulo?: string; extra?: ReactNode; pessoas?: ReactNode; /** #343: o aviso embaixo do nome ("pontuação sobrando") */ aviso?: string; alteracao?: boolean; marcar?: () => void; /** #339: o clique no texto abre o campo ali mesmo; o nome novo (já sem espaços sobrando) vem para cá */ renomear?: (nome: string) => void; subirFogo?: () => void; /** #548: sobe o uso de IA (do 4 volta a sem IA); sem ele, o nível sem clique */ subirIa?: () => void; apagar?: () => void }) {
   const nome = rotulo ?? a.nome;
+  const ia = a.ia ?? 0;
   const [editando, setEditando] = useState<string | null>(null);
   /* #501: no toque (o celular e o tablet), tocar no item marca a arte; o lápis fica no lugar da lixeira e abre o campo, e a
      lixeira vai para dentro da edição */
@@ -119,14 +121,20 @@ export function ArteDaProducao({ arte: a, n, desde, fogo = true, rotulo, extra, 
       )}
       {extra}
       {fogo && !chip && (
-      <button type="button" className="cx" disabled={!subirFogo} aria-label={`Complexidade ${NIVEL[a.fogo]}`} title={`Complexidade: ${NIVEL[a.fogo]}`} onClick={subirFogo}>
-        <FogoComTroca n={a.fogo} />
+      <button type="button" className="cx com-nivel" disabled={!subirFogo} aria-label={`complexidade: ${a.fogo} de 3`} title={`Complexidade: ${NIVEL[a.fogo]}`} onClick={subirFogo}>
+        <span className="cx-pe">
+          <FogoComTroca n={a.fogo} />
+        </span>
+        <NumeroDoNivel n={a.fogo} de="fogo" />
       </button>
       )}
-      {/* #443: a IA em níveis (IconeDaIa); desligada (#301), sem o dado do nível: o brilho, no cinza do botão parado */}
+      {/* #548: o uso de IA, de 0 (sem IA) a 4, com o número; quem não muda vê o nível, sem clique */}
       {fogo && !chip && (
-        <button type="button" className="pa-ia" disabled aria-label="uso de IA" title="uso de IA">
-          <IconeDaIa n={2} />
+        <button type="button" className="pa-ia" disabled={!subirIa} aria-label={`uso de IA: ${ia} de 4`} title={`Uso de IA: ${NOME_DO_USO_DE_IA[ia]}`} onClick={subirIa}>
+          <span className="pa-ia-pe">
+            <IaComTroca n={ia} />
+          </span>
+          <NumeroDoNivel n={ia} de="ia" />
         </button>
       )}
       {toque && editando !== null ? (
