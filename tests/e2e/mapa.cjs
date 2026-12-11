@@ -1,0 +1,213 @@
+// O mapa de tela para baterias (#557, a proposta em docs/testes/levantamento-e2e.md). Diz, para cada tela, os arquivos
+// que a desenham e as baterias `e2e:*` que a visitam, e escolhe, a partir dos arquivos mexidos, as baterias da rodada
+// curta (`npm run e2e:mexidas`). O `tests/mapa-e2e.test.ts` confere o mapa: quem renomear ou apagar uma bateria, ou criar
+// um arquivo em `src/ui`, vê a falha ali e acerta este arquivo no mesmo commit.
+const { readdirSync, readFileSync } = require('node:fs');
+const { join, resolve } = require('node:path');
+
+const RAIZ = resolve(__dirname, '../..');
+const PASTA_UI = 'src/ui';
+const arquivosDaUi = readdirSync(join(RAIZ, PASTA_UI)).map((n) => `${PASTA_UI}/${n}`);
+
+/** Os arquivos de `src/ui` pelo nome sem extensão, sem distinguir maiúscula: `ui('Hoje')` dá `Hoje.tsx` e `hoje.css`. */
+function ui(...nomes) {
+  return nomes.flatMap((nome) => {
+    const achados = arquivosDaUi.filter((a) => a.slice(PASTA_UI.length + 1).replace(/\.[^.]+$/, '').toLowerCase() === nome.toLowerCase());
+    if (!achados.length) throw new Error(`mapa.cjs: nenhum arquivo de ${PASTA_UI} chamado "${nome}"`);
+    return achados;
+  });
+}
+
+/**
+ * Cada tela: `fontes` (arquivos, ou pastas terminadas em `/`) e `baterias` (o nome depois de `e2e:` no package.json).
+ * Um arquivo pode estar em mais de uma tela; uma bateria também.
+ */
+const TELAS = {
+  hoje: {
+    fontes: ui('Hoje', 'EscalaNoHoje', 'FilaZerada', 'filaZerada', 'Comemoracao', 'regrasDaComemoracao', 'SemanaDaEscala', 'semanaDaEscala'),
+    baterias: ['inicio', 'hoje-do-editor', 'hoje-do-redator', 'hoje-do-produtor-do-design', 'hoje-escala', 'hoje-do-produtor-da-edicao', 'hoje-do-administrador', 'usabilidade'],
+  },
+  producoes: {
+    fontes: ui(
+      'Producoes', 'QuadroDasProducoes', 'DockDasProducoes', 'GruposDasProducoes', 'BuscaDasProducoes', 'CargaDasProducoes', 'CardResumido', 'ArteDaProducao',
+      'PrazoDaProducao', 'adiantarProducao', 'movimentoDasProducoes', 'FilmeDoCard', 'cardUniversal', 'GrifoDaPrioridade', 'passadaDoGrifo', 'trocaDoFogo', 'fogo',
+      'PedidoAvulso', 'ordemPelaAlca', 'arrastar', 'Etiquetas', 'etiquetasQueCabem', 'EtiquetaDaCampanha',
+    ),
+    baterias: ['producoes', 'quadro-das-producoes', 'producoes-da-edicao', 'cards-de-filme', 'busca-do-card', 'nascimento-da-producao', 'ver-como', 'usabilidade', 'cadastros-sem-teable', 'enfeites', 'apagar-do-card'],
+  },
+  card: {
+    fontes: ui(
+      'ProducaoAberta', 'CardAberto', 'ConversaDoCard', 'TextoDoCard', 'DescricaoDoCard', 'AnexosDoCard', 'ArquivosDaConversa', 'MensagemDeVoz', 'ImagemEmTelaCheia',
+      'LinhaDoTempoDoCard', 'FichaDaAtracaoNoCard', 'VersoesDaClaquete', 'CodigoDasVersoes', 'pecasDoCard', 'cabecaDoCard', 'artesDoCard', 'apagarDoCard', 'useDicasNoCard',
+      'Dica', 'TextoParaLer', 'BarraDasArtes', 'BolinhasDaArte', 'CaminhosDaArte', 'CampoDeCaminho', 'ArtesQueRecolhem', 'arteAcesa', 'semRolagemLateral', 'Riscado', 'riscos',
+    ),
+    baterias: [
+      'abrir-o-card', 'texto-no-card', 'texto-pronto', 'volta-da-revisao', 'rolagem-do-card', 'cabeca-elastico', 'texto-largo', 'card-tela-cheia', 'conversa-no-card',
+      'imagem-na-conversa', 'voz-na-conversa', 'conversa-com-teclado', 'transcricao-da-voz', 'descricao-acima-do-roteiro', 'sem-arquivo-no-card', 'dica', 'designer-do-card',
+      'designer-da-arte', 'seletor-do-card', 'arte-do-trello', 'apagar-do-card', 'fora-do-texto', 'sem-rolagem-lateral', 'botoes-de-icone', 'raio-e-risco', 'ficha', 'lista-reescreve',
+    ],
+  },
+  revisao: {
+    fontes: ui(
+      'TelaEditor', 'InformacoesDaRevisao', 'Comparar', 'LadoALado', 'Minimapa', 'MinimapaDoRoteiro', 'CadeadoDoTexto', 'VersaoDoTexto', 'ListaDeAchados', 'LinhaDoTempo',
+      'redatorDaRevisao', 'sugestoesDaRevisao', 'trocaDoRoteiro', 'trocaDaFolha', 'versoesMontadas', 'VisorDocx', 'VisorOriginal', 'VisorPdf', 'DecupagemDoRoteiro', 'LinkQuebrado',
+      'linkQuebrado', 'aoVivo', 'salaAoVivo', 'Cena', 'AprovacaoDoRoteiro', 'Compartilhar', 'DiaVazio',
+    ).concat(['src/tour/']),
+    baterias: [
+      'tour', 'ao-vivo', 'editor', 'claquete-sem-sobrepor', 'cadeado', 'faixa-de-leitura', 'proximo', 'visor', 'minimapa', 'troca-do-original', 'revisao-no-topo', 'historico',
+      'lista-reescreve', 'revisao-do-bbb', 'linha-do-tempo-da-escrita', 'sugestoes-risco', 'volta-da-revisao', 'fora-do-texto', 'designer-do-card', 'roteiro-pela-pauta',
+    ],
+  },
+  escrita: {
+    fontes: ui(
+      'TelaDeEscrita', 'EscritaNaFolha', 'FolhasA4', 'MeusRoteiros', 'ComecarDeFora', 'EnviarDaEscrita', 'ComentariosDaFolha', 'FioDoComentario', 'AprovacaoDoRoteiro', 'ColarDaPlanilha',
+      'TexturaDoPapel', 'aprovacao', 'comentarios', 'enviar', 'escrita', 'exportarDocx', 'descartarRoteiro', 'roteiroAberto', 'editorDoRoteiro', 'lateralDoRoteiro', 'areas', 'SeletorDeArea', 'colunaQueCabe', 'ColunaDaPauta',
+    ).concat(['src/editor/']),
+    baterias: [
+      'folha-alinhada', 'enviar', 'roteiros', 'artes-recolher', 'escrever', 'escrever-celular', 'comecar', 'escrever-juntos', 'colunas', 'comentarios', 'sugestoes', 'aprovacao',
+      'textura', 'perfil', 'areas', 'hoje-do-redator', 'nascimento-da-producao', 'linha-do-tempo-da-escrita',
+    ],
+  },
+  fila: {
+    fontes: ui('AgendaNaSanfona', 'topoDaAgenda', 'useAbaDaAgenda', 'fila', 'BancoDeAtracoes', 'BancoDaConfiguracao', 'sanfona', 'andamento', 'Andamento', 'agendaNaSanfona', 'buscaDoCardNaTela', 'ImportarAcervo'),
+    baterias: ['agenda', 'banco-de-atracoes', 'filmes-agenda', 'busca-do-card', 'tour', 'enviar', 'sugestoes', 'areas'],
+  },
+  pauta: {
+    fontes: ui(
+      'Pauta', 'PautaNaSanfona', 'ColunaDaPauta', 'MesaDaPauta', 'AusenciasDaPauta', 'ParaEscalarNaPauta', 'pecasDaPauta', 'trocaDaPauta', 'trocaDeSemana', 'SanfonaDaSemana',
+      'ConferirPauta', 'JuntosNoDia', 'gestoDaSemana',
+    ),
+    baterias: ['pauta', 'pauta-sem-teable', 'roteiro-pela-pauta', 'nascimento-da-producao', 'producoes-da-edicao', 'areas', 'temas'],
+  },
+  'montar-a-pauta': {
+    fontes: ui('MontarPauta'),
+    baterias: ['montar-pauta', 'montar-pauta-juntos', 'pauta-sem-teable', 'hoje-do-produtor-da-edicao'],
+  },
+  campanhas: {
+    fontes: ui('Campanhas', 'GanttDaCampanha', 'PosterDaCampanha', 'PosteresDaPrevia'),
+    baterias: ['campanhas', 'gantt', 'pauta', 'temas'],
+  },
+  filmes: {
+    fontes: ui('Filmes', 'FilmesCelular', 'SequenciaDeFilmes', 'AgendaDeFilmes', 'GradeDoBanco', 'FilmesDaConfiguracao', 'useAnoDoFilme', 'musicaDeEspera').concat(['src/filmes/']),
+    baterias: ['filmes', 'filmes-agenda', 'banco-de-filmes', 'cards-de-filme', 'areas'],
+  },
+  configuracao: {
+    fontes: ui(
+      'Configuracao', 'AtracoesDaConfiguracao', 'CartaoDoTeamsDaConfiguracao', 'ColunaDaConfiguracao', 'EscalaDaArteDaConfiguracao', 'EtiquetasDaConfiguracao', 'HistoricoDaConfiguracao',
+      'PapeisDaConfiguracao', 'PautaEEscalaDaConfiguracao', 'PessoasDaConfiguracao', 'PortainerDaConfiguracao', 'SistemaDaConfiguracao', 'TeamsDaConfiguracao', 'TrelloEPracasDaConfiguracao',
+      'TurnosDaConfiguracao', 'ViradaDaConfiguracao', 'estadoDaConfiguracao', 'FichaDaAtracao', 'ImagemDaAtracao', 'cadastroDeAtracao', 'Cadastros', 'CadastrosDaEquipe', 'Padeiros',
+      'Duplicadas', 'IlhasNosCadastros', 'CampoDaIlha', 'pecasDosCadastros', 'pecasDaConfiguracao', 'manutencaoDosCadastros', 'CorrecaoDeGrafia', 'SenhaDaRede', 'ProtecaoDaTela', 'TelaDeEspera', 'correcoes',
+    ),
+    baterias: ['configuracao', 'cadastros-sem-teable', 'ficha', 'entrar', 'duplicadas', 'padeiros', 'correcoes', 'hoje-do-administrador', 'raio-e-risco', 'ver-como', 'montar-pauta'],
+  },
+  vitrine: {
+    fontes: ['src/ui/vitrine/'].concat(ui('Vitrine')),
+    baterias: ['vitrine-fiel', 'menus-sem-sombra', 'sugestoes-risco', 'sem-sublinhado', 'seletor-do-card'],
+  },
+  'topo-e-perfil': {
+    fontes: ui('BuscaDaTela', 'BuscaNaLupa', 'Apelido', 'EstiloVisual', 'tema', 'Atalhos'),
+    baterias: ['busca-no-topo', 'perfil', 'textura', 'temas'],
+  },
+  enfeites: {
+    fontes: ui('Enfeites', 'regrasDosEnfeites'),
+    baterias: ['enfeites'],
+  },
+  prototipo: {
+    fontes: ['scripts/prototipo.mjs', 'prototipos/'],
+    baterias: ['prototipo'],
+  },
+};
+
+/**
+ * As baterias que passam por muitas telas e não pertencem a uma só: ficam fora da rodada curta e só rodam na completa.
+ * (`temas`, `busca-no-topo`, `sem-sublinhado` e `producoes` também passam por muitas, mas estão numa tela e rodam com ela.)
+ */
+const TRANSVERSAIS = ['demonstracao', 'tour-das-telas'];
+
+/** Entradas `e2e:*` do `package.json` que não são baterias de tela. */
+const NAO_SAO_BATERIA = ['tudo', 'mexidas'];
+
+/**
+ * O desenho e a lógica comuns de `src/ui`, que valem para todas as telas: mexer num deles leva à rodada completa.
+ * Tudo o que está em `src/` fora de `src/ui` (o modelo, os dados, o `estilos.css`), no `servidor/` e nos arquivos de
+ * montagem também leva à completa, sem precisar de lista.
+ */
+const COMUNS = ui(
+  'BalaoAoPassar', 'BalaoDeEscolha', 'BalaoDeInfo', 'BalaoLigar', 'Biblioteca', 'CaixaQueSobe', 'IconeDoSeletor', 'MenuDeContexto', 'cursores', 'depoisDoClique', 'desfazer', 'faixa', 'gestoNaLista',
+  'icones', 'pecas', 'ponteiros', 'setaCurva', 'tecladoNaTela', 'telasSobDemanda', 'topoQueVolta', 'util', 'vagas', 'volta',
+);
+
+/** As ajudas do `tests/e2e/` que toda bateria usa: mexer num delas leva à rodada completa. O `chegar.cjs` começa pelo `abrir-o-card`. */
+const AJUDAS = ['chegar.cjs', 'variantes.cjs', 'coerencia.cjs', 'aprovado.cjs', 'docx-inventado.cjs', 'tours-das-telas.cjs'];
+const PRIMEIRA_DA_AJUDA = { 'chegar.cjs': 'abrir-o-card' };
+
+/** Os arquivos de bateria que nenhum script do `package.json` roda (o levantamento os chama de órfãos). */
+const ORFAOS = ['cadastros-complementos', 'data-fim-de-semana', 'linha-do-tempo-sobe', 'rubrica-da-revisao', 'troca-da-folha'];
+/** O que não pode mudar o resultado de uma bateria: os órfãos, documentos, vitest, configurações e as ferramentas do próprio e2e. */
+const SEM_EFEITO = new RegExp(`^tests/e2e/(${ORFAOS.join('|')})\\.e2e\\.cjs$|` + /^(docs\/|\.claude\/|\.github\/|scripts\/(?!prototipo\.mjs)|tests\/(?!e2e\/)|tests\/e2e\/(mapa|orquestrador|tudo|mexidas|itens)\.cjs$|package(-lock)?\.json$|oxlint\.config\.ts$|tsconfig\.json$|Dockerfile|docker-compose|stack\.env|LICENSE|COMMERCIAL)|\.md$/.source);
+
+/** As baterias do `package.json`, com o arquivo de cada uma: `{ nome: 'tests/e2e/x.e2e.cjs' }`. */
+function bateriasDoPackage() {
+  const { scripts } = JSON.parse(readFileSync(join(RAIZ, 'package.json'), 'utf8'));
+  const baterias = {};
+  for (const [chave, comando] of Object.entries(scripts)) {
+    if (!chave.startsWith('e2e:') || NAO_SAO_BATERIA.includes(chave.slice(4))) continue;
+    baterias[chave.slice(4)] = (comando.match(/tests\/e2e\/[\w./-]+\.cjs/) ?? [''])[0];
+  }
+  return baterias;
+}
+
+const ehVisual = (arquivo) => /\.css$/.test(arquivo) || (/^src\/.*\.tsx$/.test(arquivo)) || /^(src\/fontes|public)\//.test(arquivo);
+const dentro = (arquivo, fonte) => (fonte.endsWith('/') ? arquivo.startsWith(fonte) : arquivo === fonte);
+
+/**
+ * A rodada curta para um diff.
+ * @param {string[]} arquivos os caminhos mexidos, relativos à raiz do repositório
+ * @returns {{ baterias: string[], completa: boolean, visual: boolean, primeira?: string, porArquivo: Record<string, string>, ignorados: string[] }}
+ *   `porArquivo` diz por que cada arquivo pesou (a tela, a bateria, ou o motivo da completa).
+ */
+function escolher(arquivos, { baterias: doPackage = bateriasDoPackage() } = {}) {
+  const todas = Object.keys(doPackage);
+  const escolhidas = new Set();
+  const porArquivo = {};
+  const ignorados = [];
+  let completa = false;
+  let primeira;
+  let visual = false;
+  const arquivoDeBateria = (arquivo) => todas.find((n) => doPackage[n] === arquivo || (arquivo.startsWith(`tests/e2e/${n}/`) && doPackage[n].endsWith(`/${n}.e2e.cjs`)));
+
+  for (const arquivo of arquivos) {
+    if (ehVisual(arquivo)) visual = true;
+    const ajuda = AJUDAS.find((a) => arquivo === `tests/e2e/${a}`);
+    if (ajuda) {
+      completa = true;
+      primeira = primeira ?? PRIMEIRA_DA_AJUDA[ajuda];
+      porArquivo[arquivo] = 'ajuda de todas as baterias';
+      continue;
+    }
+    const propria = arquivoDeBateria(arquivo);
+    if (propria) {
+      escolhidas.add(propria);
+      porArquivo[arquivo] = `a própria bateria ${propria}`;
+      continue;
+    }
+    const telas = Object.entries(TELAS).filter(([, t]) => t.fontes.some((f) => dentro(arquivo, f)));
+    if (telas.length) {
+      for (const [, t] of telas) t.baterias.forEach((b) => escolhidas.add(b));
+      porArquivo[arquivo] = `tela ${telas.map(([n]) => n).join(', ')}`;
+      continue;
+    }
+    if (SEM_EFEITO.test(arquivo)) {
+      ignorados.push(arquivo);
+      continue;
+    }
+    completa = true;
+    porArquivo[arquivo] = COMUNS.includes(arquivo) ? 'peça comum de src/ui' : 'fora do mapa das telas (modelo, dados, servidor, montagem)';
+  }
+
+  const lista = completa ? todas : todas.filter((n) => escolhidas.has(n));
+  if (primeira && lista.includes(primeira)) lista.splice(lista.indexOf(primeira), 1);
+  return { baterias: primeira ? [primeira, ...lista] : lista, completa, visual, primeira, porArquivo, ignorados };
+}
+
+module.exports = { ORFAOS, TELAS, TRANSVERSAIS, NAO_SAO_BATERIA, COMUNS, AJUDAS, SEM_EFEITO, bateriasDoPackage, escolher, RAIZ, arquivosDaUi };

@@ -60,6 +60,21 @@ Cada briefing traz, nesta ordem:
 7. **Como trabalhar**: skill `tdd`; `npx tsc --noEmit -p .` e os testes do arquivo com frequência, `npx vitest run`
    inteiro e `npm run lint` (oxlint, sai com 0) no fim; skill `code-review` desde o HEAD de partida; skill `deslop` no próprio diff e `unslop` nos textos da entrega (commit, relatório, documentos) antes de subir; commit em pt-BR com o rodapé de autoria e push na
    branch da sessão.
+   Os testes e2e, com o Playwright (`NODE_PATH=$(npm root -g)` na frente):
+   - durante o trabalho, `npm run e2e:mexidas <sha do início do ticket>`: roda só as baterias das telas mexidas, no
+     modo de conferência. Não rode a bateria inteira à mão. Antes de commitar, `-- --escolher` mostra o que ele
+     escolheu e por quê;
+   - antes do push, `npm run e2e:tudo`: todas as baterias, com a tabela de tempos no fim, que vai no relatório. O
+     `e2e:mexidas` já vira rodada completa quando o diff mexe em modelo, servidor ou ajuda compartilhada de
+     `tests/e2e/`;
+   - mudança visual (CSS, `.tsx`, fontes): as capturas do modo visual das telas mexidas (`E2E_MODO=visual` ou
+     `CAPTURAS=pasta`);
+   - nome de bateria que não existe mais ou componente novo em `src/ui`: acerte o `tests/e2e/mapa.cjs` no mesmo
+     commit (o `tests/mapa-e2e.test.ts` falha até acertar);
+   - na máquina cheia: `node_modules` ligado por link ao do repositório principal, não `npm ci`; nunca apague
+     `/tmp/promeiro-e2e-*` com glob, que derruba a rodada de outro agente (apague só a pasta que você criou);
+   - timeout sob carga não é falha de conteúdo: repita a bateria sozinha antes de concluir. A falha que se repete
+     sozinha é do app ou do teste.
 8. **O relatório**: os SHAs, cada critério atendido, o número de testes, os achados da revisão, o que a `deslop` e a `unslop` tiraram, as decisões tomadas
    por conta própria, as variáveis novas e as capturas de tela.
 
@@ -69,6 +84,8 @@ A entrega está conferida quando:
 
 - **o repositório está limpo** e o remoto tem os commits (`git status`, `git ls-remote`);
 - **a suíte inteira, a checagem de tipos e o `npm run lint` estão verdes**;
+- **o `npm run e2e:tudo` está verde no branch atualizado**, com a tabela de tempos no relatório. "Passou" só vale
+  com a saída de quem rodou: o gestor não aceita "deve passar", nem uma bateria que o relatório não mostra rodada;
 - **o diff não tem dado real**: procure IDs do Trello (24 caracteres hexadecimais), IDs do Teable (`tbl…`, `fld…`,
   `rec…`), nomes de servidor e endereços de webhook;
 - **a lista de revisões da tela passa inteira**, quando ela existe: item por item, pelas capturas (skill
@@ -77,7 +94,8 @@ A entrega está conferida quando:
   um grande volta para o subagente.
 - **o card tem atenção redobrada** (decisão do usuário, 29/11/2026): é a parte da UI que os designers e editores
   mais usam. Toda entrega que mexe no card aberto (`CardAberto`, `ProducaoAberta` e as seções) traz a captura
-  **da designer e do editor**, lado a lado, no computador e no celular. O gestor confere as duas visões com
+  **da designer e do editor**, lado a lado, no computador e no celular. As capturas saem do modo visual
+  das baterias do card (`CAPTURAS=pasta`), não de um script à parte. O gestor confere as duas visões com
   cuidado e **manda as duas para o usuário** antes de fechar.
 - **as entregas grandes passam pela revisão termonuclear.** As que vão para o Opus (card, telas principais, servidor,
   arquitetura): o gestor roda `revisao-termonuclear-qualidade` e `revisao-termonuclear` **em paralelo, em subagentes
