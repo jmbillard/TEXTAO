@@ -1,6 +1,7 @@
 import { artesNaClaquete } from '../modelo/pauta';
 import { createContext, Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as PointerDoReact, type ReactNode } from 'react';
 import { apelidoDaProducao, useApelidos } from '../dados/apelidos';
+import { ehDemonstracao } from '../dados/demonstracao';
 import { lembrarAOrdemDosCards, lembrarOQuadro, lerEscolhasDaArte, ordemDosCardsLembrada, quadroLembrado } from '../dados/armazenamento';
 import { podarAOrdemDosCards, type EscolhaDoQuadro, type OpcaoDasColunas, type OrdemDosCards, type Subgrupo } from '../modelo/quadroDasProducoes';
 import { QuadroDasProducoes } from './QuadroDasProducoes';
@@ -135,6 +136,9 @@ const OPCOES_DAS_COLUNAS: readonly OpcaoDoSeletor<OpcaoDasColunas>[] = [
   { id: 'trello', nome: 'Trello', icone: <Icone nome="trello" tam={14} />, dica: 'Colunas do Trello: uma praça em cada, nas três etapas' },
   { id: 'promeiro', nome: 'PROMeiro', icone: <Marca icone />, dica: 'Colunas do PROMeiro: os Filmes e as Praças, com as etapas automáticas' },
 ];
+/** Na demonstração, sem conector, nada fala do Trello (#436): a mesma opção com o nome da praça. */
+const opcoesDasColunas = (): readonly OpcaoDoSeletor<OpcaoDasColunas>[] =>
+  ehDemonstracao() ? [{ id: 'trello', nome: 'Praças', icone: <Icone nome="pino" tam={14} traco={2} />, dica: 'Colunas por praça: uma praça em cada, nas três etapas' }, OPCOES_DAS_COLUNAS[1]] : OPCOES_DAS_COLUNAS;
 const OPCOES_DO_SUBGRUPO: readonly OpcaoDoSeletor<NonNullable<Subgrupo>>[] = [
   { id: 'dia', nome: 'Dia', icone: <Icone nome="calendario" tam={14} traco={2} />, dica: 'Subgrupo do dia (um toque no escolhido desliga)' },
   { id: 'status', nome: 'Status', icone: <Icone nome="etiqueta" tam={14} traco={2} />, dica: 'Subgrupo do status (um toque no escolhido desliga)' },
@@ -1292,6 +1296,8 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   // #507: a rolagem de dentro da tela (as praças, as colunas), guardada enquanto a pessoa rola; a volta refaz a de antes
   const rolagens = useRef<Rolagens>(comoEstava ? { ...comoEstava.rolagens } : {});
   const voltou = useRef(!volta?.ficha);
+  // o quadro abre a coluna e o subgrupo do card de antes e rola até ele (uma vez só)
+  const [revelar, setRevelar] = useState(edicao ? undefined : volta?.ficha);
   useEffect(() => {
     if (voltou.current || !volta?.ficha || !lido || (edicao && !pauta)) return;
     voltou.current = true;
@@ -1669,9 +1675,12 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   }, [edicao, lidoDoServidor, pauta, abertas, cabem]);
   const rolou = useRef(!comoEstava);
   useLayoutEffect(() => {
-    if (rolou.current || !lido || (edicao && !pauta) || (porPraca && cabem === null)) return;
+    // só a edição, com os blocos das praças, espera a medida das praças abertas (o quadro não mede)
+    if (rolou.current || !lido || (edicao && !pauta) || (edicao && porPraca && cabem === null)) return;
     rolou.current = true;
     window.scrollTo(0, volta?.rolagem ?? 0);
+    // o quadro acaba de abrir as colunas (a altura da página cresce depois): rola de novo assim que a página couber
+    if (volta?.rolagem) rolarQuandoCouber(volta.rolagem);
     if (pagina.current) refazerRolagens(pagina.current, rolagens.current);
   });
   // #419: os Filmes e os VTs (#282) abrem junto com as praças; só no corte (o máximo do celular, o lugar que sobra para
@@ -1992,7 +2001,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
             {!edicao && vista && vistaNasPracas && contas && (
               <DockDasProducoes
                 layout={{ opcoes: OPCOES_DA_VISUALIZACAO, escolhida: escolha.visualizacao, escolher: (visualizacao) => escolher({ visualizacao }) }}
-                colunas={{ opcoes: OPCOES_DAS_COLUNAS, escolhida: quadroEscolhido.colunas, escolher: (colunas) => mudarOQuadro({ ...quadroEscolhido, colunas }) }}
+                colunas={{ opcoes: opcoesDasColunas(), escolhida: quadroEscolhido.colunas, escolher: (colunas) => mudarOQuadro({ ...quadroEscolhido, colunas }) }}
                 subgrupo={{ opcoes: OPCOES_DO_SUBGRUPO, escolhida: quadroEscolhido.subgrupo, escolher: (subgrupo) => mudarOQuadro({ ...quadroEscolhido, subgrupo }) }}
                 filtros={[
                   { id: 'semDesigner', nome: 'sem designer', icone: 'pessoas', n: contas.semDesigner, ligado: filtros.semDesigner, alternar: () => alternarFiltro('semDesigner') },
@@ -2026,6 +2035,8 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
                   pedir={pedir}
                   aviso={avisoDosFiltros || undefined}
                   buscando={buscando}
+                  revelar={revelar}
+                  aoRevelar={() => setRevelar(undefined)}
                 />
               </DockDasProducoes>
             )}

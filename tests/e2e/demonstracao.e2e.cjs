@@ -473,7 +473,7 @@ const TOURS = [
   ['revisao', TEO, '#/designer', ['claquete', 'artes', 'proximo', 'salvo'], async (p) => (await fecharOTourDeAntes(p), p.locator('.ficha-acoes .botao').first().click())],
   ['producoes', LIA, '#/designer/producoes', ['visoes', 'bloco', 'pegar', 'abrir', 'filtros']],
   ['producoes', RUI, '#/editor/producoes', ['visoes', 'bloco', 'abrir', 'filtros']],
-  ['card', LIA, '#/designer/producoes', ['cabeca', 'texto', 'artes', 'conversa', 'etapa'], async (p) => (await fecharOTourDeAntes(p), p.locator('.quadro-coluna[data-coluna="entrada"] .prod-card .prod-claquete').first().click())],
+  ['card', LIA, '#/designer/producoes', ['cabeca', 'texto', 'artes', 'conversa', 'etapa'], async (p) => (await fecharOTourDeAntes(p), p.locator('.quadro-coluna[data-coluna="entrada"] .prod-card', { hasText: 'PRIMEIRA PAGINA' }).locator('.prod-claquete').first().click())],
   // #459: no card do editor, o Roteiro começa recolhido: o passo do texto não aparece
   ['card', RUI, '#/editor/producoes', ['cabeca', 'artes', 'conversa'], async (p) => (await fecharOTourDeAntes(p), p.locator('.prod-card .prod-claquete').first().click())],
   ['pauta', PAULA, `#/pauta/dia/${hoje}`, ['semana', 'minha', 'escalar', 'dia', 'montar']],
@@ -484,10 +484,11 @@ const TOURS = [
 ];
 
 /** Todos os passos de todas as telas: cada âncora está na tela para alguém, e o tour de cada pessoa é o do papel dela. */
-async function osPassosDeCadaTela(navegador, url) {
+async function osPassosDeCadaTela(navegador, url, soDe = null) {
   const visto = new Map();
   let cat = null;
   for (const [tela, quem, hash, esperados, antes] of TOURS) {
+    if (soDe && !soDe.includes(tela)) continue;
     const onde = `${tela} · ${quem.split('@')[0]}`;
     const { ctx, p, erros } = await abrir(navegador, url, hash, quem, { comTour: true });
     if (antes) await antes(p);
@@ -498,6 +499,7 @@ async function osPassosDeCadaTela(navegador, url) {
     assert.deepEqual(erros, [], onde);
     await ctx.close();
   }
+  if (soDe) return;
   const todos = Object.entries(cat).filter(([tela]) => !TELAS_FORA_DA_DEMO.includes(tela)).flatMap(([tela, passos]) => passos.map((x) => `${tela}/${x.id}`));
   assert.deepEqual(todos.filter((x) => !visto.has(x)), [], 'todo passo do catálogo apareceu na tela para alguém (a âncora existe)');
   assert.deepEqual(Object.keys(cat).sort(), [...TELAS_COM_TOUR].sort(), 'as telas com tour');
@@ -792,6 +794,12 @@ async function principal() {
     if (process.env.SO === 'varredura') {
       const telas = await nadaDeConectorNemDeNomeReal(navegador, vite.url);
       console.log(`ok: a varredura de ${telas} telas (computador e celular)`);
+      return;
+    }
+    // SO=tours-producoes: só os tours das Produções e do card, para conferir depressa
+    if (process.env.SO === 'tours-producoes') {
+      await osPassosDeCadaTela(navegador, vite.url, ['producoes', 'card']);
+      console.log('ok: os tours das Produções e do card');
       return;
     }
     const admin = await abrir(navegador, vite.url, '', BENTO);

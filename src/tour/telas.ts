@@ -94,11 +94,11 @@ export const TOURS_DAS_TELAS: Record<TelaDoTour, TourDaTela> = {
   producoes: {
     nome: 'Produções',
     passos: [
-      { id: 'visoes', etapa: 'ver', texto: 'Veja em lista ou em kanban, e agrupe do jeito que ajudar.', ancora: '.prod-cabeca .prod-visoes' },
-      { id: 'bloco', etapa: 'o bloco', texto: 'Cada bloco junta as Produções de um grupo, etapa por etapa.', ancora: '.prod-bloco:not(.recolhido) .prod-bloco-topo' },
-      { id: 'pegar', etapa: 'pegar', texto: 'Pegue este card: clique no + e ele vai para o Produzindo, no seu nome.', ancora: '.prod-coluna[data-coluna="entrada"] .prod-card .prod-pegar', pode: 'producoes' },
-      { id: 'abrir', etapa: 'o card', texto: 'Clique no card para abrir: o texto, as artes e a conversa estão lá dentro.', ancora: '.prod-bloco:not(.recolhido) .prod-card' },
-      { id: 'filtros', etapa: 'filtrar', texto: 'Os filtros de um clique, com a conta de cada um.', ancora: '.prod-cabeca .prod-filtros' },
+      { id: 'visoes', etapa: 'ver', texto: 'Veja em lista ou em kanban, e agrupe do jeito que ajudar.', ancora: '.com-dock [role="radiogroup"][aria-label="Layout"], .prod-cabeca .prod-visoes' },
+      { id: 'bloco', etapa: 'o bloco', texto: 'Cada bloco junta as Produções de um grupo, etapa por etapa.', ancora: '.quadro-conjunto, .prod-bloco:not(.recolhido) .prod-bloco-topo' },
+      { id: 'pegar', etapa: 'pegar', texto: 'Pegue este card: clique no + e ele vai para o Produzindo, no seu nome.', ancora: '.quadro-coluna[data-coluna="entrada"] .prod-card .prod-pegar, .prod-coluna[data-coluna="entrada"] .prod-card .prod-pegar', pode: 'producoes' },
+      { id: 'abrir', etapa: 'o card', texto: 'Clique no card para abrir: o texto, as artes e a conversa estão lá dentro.', ancora: '.quadro-coluna:not([data-recolhida]) .prod-card, .prod-bloco:not(.recolhido) .prod-card' },
+      { id: 'filtros', etapa: 'filtrar', texto: 'Os filtros de um clique, com a conta de cada um.', ancora: '.com-dock [role="group"][aria-label="Filtrar as produções"], .prod-cabeca .prod-filtros' },
     ],
   },
   card: {

@@ -12,8 +12,12 @@ async function abrirOCardDoQuadro(p, texto, { timeout = 30000, clicar = true } =
   if (!(await c.isVisible())) {
     // o quadro (a Entregue recolhida) ou, na tela da edição, que ainda tem os blocos, a praça recolhida
     const coluna = c.locator('xpath=ancestor::section[contains(@class,"quadro-coluna")]');
-    if (await coluna.count()) await coluna.locator('.quadro-coluna-nome').click();
-    else await c.locator('xpath=ancestor::*[contains(@class,"prod-bloco") and contains(@class,"recolhido")]').click();
+    if (await coluna.count()) {
+      if (await coluna.getAttribute('data-recolhida') !== null) await coluna.locator('.quadro-coluna-nome').click();
+      // o subgrupo do dia recolhido (na Entregue, os dias de mais de dois dias atrás começam assim)
+      const dia = c.locator('xpath=ancestor::div[contains(@class,"quadro-subgrupo")]/div[contains(@class,"prod-dia")][@data-recolhido]');
+      if (await dia.count()) await dia.locator('.prod-dia-botao').click();
+    } else await c.locator('xpath=ancestor::*[contains(@class,"prod-bloco") and contains(@class,"recolhido")]').click();
     await c.waitFor({ state: 'visible', timeout });
   }
   await c.scrollIntoViewIfNeeded();

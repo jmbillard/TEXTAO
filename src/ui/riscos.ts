@@ -132,8 +132,9 @@ function medirFonte(fonte: string) {
   return metricas.get(fonte) ?? null;
 }
 
-/** Desenha na camada os riscos dos trechos. A origem é o canto da própria camada (posta em left 0, top 0 do bloco). */
-export function desenharRiscos(svg: SVGSVGElement, trechos: TrechoRiscado[], agora = performance.now()) {
+/** O desenho dos riscos dos trechos, só lendo a tela (as medidas); quem escreve na camada é a fila (`fila`). A origem é
+ *  o canto da própria camada (posta em left 0, top 0 do bloco). */
+function calcularRiscos(svg: SVGSVGElement, trechos: TrechoRiscado[], agora: number): string {
   const o = svg.getBoundingClientRect();
   const escala = escalaDe(svg.parentElement);
   const paths: string[] = [];
@@ -157,9 +158,30 @@ export function desenharRiscos(svg: SVGSVGElement, trechos: TrechoRiscado[], ago
           : `<path pathLength="1" d="${r.d}"/>`,
       );
   }
-  const html = paths.join('');
-  if (svg.innerHTML !== html) svg.innerHTML = html;
+  return paths.join('');
 }
+
+/** Os desenhos pedidos juntos (centenas de cards com arte feita, no quadro das Produções): medem todos e só depois
+ *  escrevem, num só passo. Escrever entre uma medida e outra refaz o layout da tela inteira a cada risco (com 400 cards,
+ *  um minuto). Os da montagem saem antes de a tela pintar; os do tamanho e do tema, no próximo quadro. */
+function fila(agendar: (f: () => void) => void) {
+  const pedidos = new Map<SVGSVGElement, () => TrechoRiscado[]>();
+  const descarregar = () => {
+    const agora = performance.now();
+    const feitos = [...pedidos].filter(([svg]) => svg.isConnected).map(([svg, trechos]) => [svg, calcularRiscos(svg, trechos(), agora)] as const);
+    pedidos.clear();
+    for (const [svg, html] of feitos) if (svg.innerHTML !== html) svg.innerHTML = html;
+  };
+  return {
+    pedir(svg: SVGSVGElement, trechos: () => TrechoRiscado[]) {
+      if (!pedidos.size) agendar(descarregar);
+      pedidos.set(svg, trechos);
+    },
+    tirar: (svg: SVGSVGElement) => void pedidos.delete(svg),
+  };
+}
+const naMontagem = fila(queueMicrotask);
+const noProximoQuadro = fila((f) => void requestAnimationFrame(f));
 
 /** O bloco mais perto (o ResizeObserver não vê elementos em linha). */
 function blocoDe(el: Element | null): Element | null {
@@ -173,13 +195,11 @@ function blocoDe(el: Element | null): Element | null {
 export function useCamadaDeRiscos(svg: React.RefObject<SVGSVGElement | null>, trechos: () => TrechoRiscado[], assinatura: string): () => void {
   const obter = useRef(trechos);
   obter.current = trechos;
-  const quadro = useRef(0);
   const redesenhar = useCallback(() => {
-    cancelAnimationFrame(quadro.current);
-    quadro.current = requestAnimationFrame(() => svg.current && desenharRiscos(svg.current, obter.current()));
+    if (svg.current) noProximoQuadro.pedir(svg.current, () => obter.current());
   }, [svg]);
   useLayoutEffect(() => {
-    if (svg.current) desenharRiscos(svg.current, obter.current());
+    if (svg.current) naMontagem.pedir(svg.current, () => obter.current());
   }, [svg, assinatura]);
   useEffect(() => {
     const camada = svg.current;
@@ -194,7 +214,7 @@ export function useCamadaDeRiscos(svg: React.RefObject<SVGSVGElement | null>, tr
     tema?.observe(document.documentElement, { attributes: true, attributeFilter: ['data-estilo'] });
     return () => {
       vivo = false;
-      cancelAnimationFrame(quadro.current);
+      noProximoQuadro.tirar(camada);
       ro?.disconnect();
       tema?.disconnect();
     };
