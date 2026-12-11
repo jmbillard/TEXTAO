@@ -5,7 +5,7 @@
 // `NODE_PATH=$(npm root -g) npm run -s e2e:sem-rolagem-lateral`
 const assert = require('node:assert/strict');
 const { montar, abrir, devices, LIA } = require('./producoes/comum.cjs');
-const { abrirOCardDoQuadro } = require('./card-do-quadro.cjs');
+const { abrirCard } = require('./chegar.cjs');
 const { dedoDeLado } = require('./coerencia.cjs');
 
 const TELAS = [['o Hoje', '#/'], ['a Fila', '#/designer'], ['as Produções', '#/designer/producoes'], ['a Pauta', '#/pauta'], ['as Campanhas', '#/campanhas'], ['os Roteiros', '#/roteiros'], ['a revisão', '#/editor']];
@@ -82,7 +82,7 @@ async function semLado(p, onde) {
             assert.ok((await faixa.evaluate((e) => e.scrollLeft)) > 0, `${largura}: a faixa da Dock ainda rola de lado`);
             await faixa.evaluate((e) => { e.scrollLeft = 0; });
           }
-          await abrirOCardDoQuadro(p, 'Festa na Praça');
+          await abrirCard(p, { claquete: 'Festa na Praça' });
           await p.getByRole('dialog').locator('.cu-area').waitFor();
           await p.waitForTimeout(900);
           await conferir('o card aberto');
