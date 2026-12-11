@@ -807,6 +807,12 @@ async function principal() {
       console.log('ok: os tours das Produções e do card');
       return;
     }
+    // SO=tours:revisao,escrita: só os tours das telas que a lista diz
+    if (process.env.SO?.startsWith('tours:')) {
+      await osPassosDeCadaTela(navegador, vite.url, process.env.SO.slice('tours:'.length).split(','));
+      console.log(`ok: os tours de ${process.env.SO.slice('tours:'.length)}`);
+      return;
+    }
     const admin = await abrir(navegador, vite.url, '', BENTO);
     const partida = await retrato(admin.pedir);
     await admin.ctx.close();

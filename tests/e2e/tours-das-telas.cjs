@@ -42,6 +42,21 @@ const medidas = (p, ancora) =>
     };
   }, ancora);
 
+/** Espera o "n/total" do tour ficar o mesmo por um tempo: os passos de âncora tardia (a sala respondeu, a lista chegou) já entraram. */
+async function totalAssentado(p, parado = 1500) {
+  let ultimo = '';
+  let desde = Date.now();
+  for (let i = 0; i < 80; i++) {
+    const agora = await p.locator('.tour-prog').innerText();
+    if (agora !== ultimo) {
+      ultimo = agora;
+      desde = Date.now();
+    }
+    if (Date.now() - desde >= parado) return;
+    await p.waitForTimeout(150);
+  }
+}
+
 /**
  * Anda pelo tour que está aberto, do passo em que ele está até o fim, conferindo em cada passo: a âncora existe e está
  * à vista, dentro do laço; o balão cabe na tela; nada vaza; sem unha nem check verde.
@@ -54,6 +69,8 @@ async function andarPeloTour(p, passosDoCatalogo, onde, { capturar = null, andar
   const ids = [];
   for (let n = 0; n < 12; n++) {
     const id = await passoNaTela(p);
+    // a tela terminou de carregar? o passo de âncora tardia entra na lista adiante do primeiro: o total para de crescer
+    if (n === 0) await totalAssentado(p);
     assert.ok(!ids.includes(id), `${onde}: o passo ${id} não se repete`);
     ids.push(id);
     const doCatalogo = passosDoCatalogo.find((x) => x.id === id);

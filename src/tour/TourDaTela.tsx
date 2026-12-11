@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { anterior, proximo, pular, type Tour } from './passos';
-import { passosNaTela, type PassoDaTela } from './telas';
+import { MAXIMO_DE_PASSOS, passosNaTela, type PassoDaTela } from './telas';
 import { QuadroDoTour, medir, mesmo, type Geometria } from './QuadroDoTour';
 
 /* O tour de uma tela (#434), na tela: o `QuadroDoTour` (o mesmo desenho do tour da revisão) apontando, um por vez, os
@@ -23,6 +23,8 @@ interface Props {
 const ESPERA_DA_TELA_MS = 6000;
 /** Os passos na tela têm de ficar os mesmos por este tempo para o tour começar (a tela parou de se montar). */
 const TELA_PARADA_MS = 800;
+/** Depois de o tour começar, o passo cuja âncora chega tarde (o texto que só abre quando a sala responde) ainda entra por este tempo, desde que esteja à frente do passo em que a pessoa está. */
+const CHEGADA_TARDIA_MS = 10000;
 /** O alvo sumiu por este tempo (a pessoa fez a ação do passo): o tour segue. */
 const ALVO_SUMIU_MS = 700;
 
@@ -77,6 +79,26 @@ export function TourDaTela({ nome, passos, aoMostrar, sair }: Props) {
     return () => window.clearInterval(t);
   }, [passos]);
 
+  // o passo que a âncora dele só chega depois (a tela terminou de carregar com o tour já aberto) entra no lugar dele,
+  // se ainda está à frente: o passo que a pessoa já passou não volta
+  const atual = useRef<string | null>(null);
+  useEffect(() => {
+    if (!lista) return;
+    const desde = performance.now();
+    const t = window.setInterval(() => {
+      if (performance.now() - desde > CHEGADA_TARDIA_MS) return window.clearInterval(t);
+      setLista((l) => {
+        if (!l || l.length >= MAXIMO_DE_PASSOS) return l;
+        const ordem = (p: PassoDaTela) => passos.findIndex((x) => x.id === p.id);
+        const daVez = passos.findIndex((x) => x.id === atual.current);
+        const novos = passos.filter((p, n) => n > daVez && !l.some((x) => x.id === p.id) && !!alvoDe(p));
+        if (!novos.length) return l;
+        return [...l, ...novos].sort((a, b) => ordem(a) - ordem(b)).slice(0, MAXIMO_DE_PASSOS);
+      });
+    }, 200);
+    return () => window.clearInterval(t);
+  }, [lista === null, passos]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const mudar = useRef((_t: Tour) => {});
   mudar.current = (t: Tour) => {
     if (t.fase === 'fora') return sairRef.current(t.como);
@@ -85,6 +107,7 @@ export function TourDaTela({ nome, passos, aoMostrar, sair }: Props) {
   const i = tour.fase === 'passo' ? tour.i : 0;
   const passo = lista?.[i] ?? null;
   const total = lista?.length ?? 0;
+  atual.current = passo?.id ?? null;
 
   // acompanha o alvo do passo na tela; só redesenha quando algo mudou
   useLayoutEffect(() => {
