@@ -18,8 +18,6 @@ const passamDaLargura = () => {
   for (const e of document.querySelectorAll('body *')) {
     const r = e.getBoundingClientRect();
     if (!r.width || !r.height || r.right <= L + 0.5) continue;
-    // a lista das artes do card aberto tem o recuo e a largura consertados à parte (a conferência dela entra com esse conserto)
-    if (e.closest('.cu-artes')) continue;
     // a cópia escondida que mede o caminho (`visibility: hidden`) não aparece
     if (getComputedStyle(e).visibility === 'hidden') continue;
     let a = e.parentElement;
