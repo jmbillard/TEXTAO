@@ -43,7 +43,7 @@ import { GrifoDaPrioridade } from './GrifoDaPrioridade';
 import type { ItemDoMenu } from './MenuDeContexto';
 import { Bolinha, PosterDoFilme } from './pecasDoCard';
 import { useAnoDoFilme } from './useAnoDoFilme';
-import { ehCardDeFilme, tituloDoFilmeNoCard } from '../modelo/filmeNoCard';
+import { ehCardDeFilme, naColunaDosFilmes, tituloDoFilmeNoCard } from '../modelo/filmeNoCard';
 import { Riscado } from './Riscado';
 import { artesAVista, bolinhasDosDesigners, destinoPelaSeta, maisDoCard, secaoDaColuna } from '../modelo/cardDasProducoes';
 import { EM_APROVACAO } from '../modelo/etiquetas';
@@ -59,7 +59,9 @@ import { telaNaBusca } from '../modelo/buscaDasProducoes';
 import { bateNoCardDaTela } from './buscaDoCardNaTela';
 import { useDeslize, useReordenar, useRolagemDosBlocos, useTrocaDeTamanho } from './movimentoDasProducoes';
 import { plural } from './util';
-import { NomeDaClaquete, versoesDoCard } from './Apelido';
+import { NomeDaClaquete, SeloDaVersao, versoesDoCard } from './Apelido';
+import { ArteDaProducao, ListaDasArtes } from './ArteDaProducao';
+import { nomeESeloNaTela } from '../modelo/versoesDoRoteiro';
 import './producoes.css';
 import { CASCATA_MS } from './cena';
 
@@ -728,13 +730,18 @@ function CardLeve({ c, hoje, acoes, abrir, como: Tag = 'li', forma: { densidade 
   // o card do filme (#522): o título do filme com o ano, "Título (ano)", no lugar da claquete; o ano vem do cadastro
   // (só o de um filme só: o card da semana, com vários filmes, fica sem pôster e sem capa reserva)
   const doFilme = ehCardDeFilme(c) && !!c.filme;
-  const ano = useAnoDoFilme(doFilme ? c.filmeId : undefined);
-  const tituloDoFilme = doFilme && !apelido && c.filmeTitulo ? tituloDoFilmeNoCard(c.filmeTitulo, ano) : '';
+  // o título do filme só no card de filme (o da coluna Filmes): o card da sessão de filme, ligado ao filme pelo anexo,
+  // fica com o título dele
+  const tituloComOFilme = doFilme && naColunaDosFilmes(c);
+  const ano = useAnoDoFilme(tituloComOFilme ? c.filmeId : undefined);
+  const tituloDoFilme = tituloComOFilme && !apelido && c.filmeTitulo ? tituloDoFilmeNoCard(c.filmeTitulo, ano) : '';
+  // o selo da letra e da versão fica fora do grifo da prioridade
+  const selo = !tituloDoFilme && nome ? nomeESeloNaTela(nome, c.letraEVersao).selo : '';
   const claquete = (
     <span className="prod-claquete">
-      <GrifoDaPrioridade alvo={{ producoes: [c.id] }} alta={c.alta} praca={c.praca} traco={tracoDe(c.id)} nome={tituloDoFilme || nome || 'a Produção'}>
+      <GrifoDaPrioridade alvo={{ producoes: [c.id] }} alta={c.alta} praca={c.praca} traco={tracoDe(c.id)} nome={tituloDoFilme || nome || 'a Produção'} depois={<SeloDaVersao marca={selo} />}>
         <span className="prod-claquete-texto" title={apelido || tituloDoFilme ? `Claquete: ${c.claquete}` : undefined}>
-          {tituloDoFilme || (nome ? <NomeDaClaquete nome={nome} versoes={versoes} marca={c.letraEVersao} /> : 'Sem claquete')}
+          {tituloDoFilme || (nome ? <NomeDaClaquete nome={nome} versoes={versoes} marca={c.letraEVersao} comSelo={false} /> : 'Sem claquete')}
         </span>
       </GrifoDaPrioridade>
     </span>
@@ -835,7 +842,12 @@ function CardLeve({ c, hoje, acoes, abrir, como: Tag = 'li', forma: { densidade 
           {total > 0 && <BarraDasArtes feitas={feitas} total={total} nomes={lista.map((a) => a.nome)} alternar={lista.length ? () => setVerArtes((v) => !v) : undefined} aberta={verArtes} />}
           {lista.length > 0 && (
             <Dobra dobrada={!verArtes} className="prod-leve-artes">
-              <ArtesDoCard lista={lista} rotulo={`Artes de ${nome || 'a Produção'}`} />
+              {/* a lista do protótipo aprovado (#519): a do card aberto, numerada, só para ler e sem o fogo */}
+              <ListaDasArtes n={lista.length} fogo={false}>
+                {lista.map((a, i) => (
+                  <ArteDaProducao key={`${i}:${a.nome}`} arte={{ nome: a.nome, itens: [a.nome], feita: a.feita, fogo: 1 }} n={i + 1} fogo={false} />
+                ))}
+              </ListaDasArtes>
             </Dobra>
           )}
           <span className="prod-pe prod-leve-pe">

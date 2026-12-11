@@ -128,7 +128,9 @@
 .prod-leve-cabeca { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .prod-leve-titulo { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .prod-leve-titulo > .prod-claquete { flex: 1 1 auto; min-width: 0; font-size: 13.5px; line-height: 1.35; overflow-wrap: anywhere; }
-.prod-leve-sigla { flex: none; display: inline-flex; align-items: center; gap: 2px; padding: 0 5px 0 3px; border-radius: var(--raio-etiqueta); background: var(--neutro); color: var(--tinta3); font: 600 10.5px/17px var(--sans); letter-spacing: 0.02em; }
+/* a etiqueta da praça e o trilho da barra: a tinta sobre o fundo do card, que aparece em qualquer tema e esquema (também
+   no fundo do card prioritário) */
+.prod-leve-sigla { flex: none; display: inline-flex; align-items: center; gap: 2px; padding: 0 5px 0 3px; border-radius: var(--raio-etiqueta); background: color-mix(in srgb, var(--tinta) 14%, transparent); color: var(--tinta2); font: 600 10.5px/17px var(--sans); letter-spacing: 0.02em; }
 .prod-leve-atracao { display: flex; align-items: flex-start; gap: 6px; min-width: 0; color: var(--tinta3); font: 400 13px/1.35 var(--sans); overflow-wrap: anywhere; }
 .prod-leve-atracao > svg { flex: none; margin-top: 2px; }
 .prod-leve-artes { --dobra: 280ms; }
@@ -136,7 +138,9 @@
 .prod-leve-artes > div { margin-inline: 0; padding-inline: 0; }
 /* a folga do pincel do grifo (#210) só à esquerda: à direita, a claquete fica dentro do título */
 .prod-leve-titulo > .prod-claquete:has(> .marca-texto, > .grifo-prioridade > .marca-texto) { margin-inline-end: 0; }
-.prod-leve-artes .prod-lista-artes { margin-top: 8px; }
+.prod-leve-artes ol.pa-artes { margin: 8px 0 0; }
+/* só para ler: no toque, o nome inteiro quebra a linha (o corte numa linha é do item que abre o campo do lápis) */
+.prod-leve-artes .pa-artes li.toque .txt b { white-space: normal; overflow-wrap: anywhere; }
 .prod-card.leve > .prod-leve-pe { display: flex; align-items: center; justify-content: flex-start; gap: 10px; min-width: 0; margin-top: 10px; min-height: 26px; }
 .prod-leve-prazo { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; min-width: 0; padding: 3px 8px 3px 6px; border-radius: 7px; background: var(--neutro); color: var(--tinta2); font-size: 12px; overflow-wrap: anywhere; }
 .prod-leve-prazo > svg { flex: none; color: var(--tinta3); }
@@ -156,7 +160,7 @@
 
 /* a barra das artes: o fio fino com o feito e a conta "2/3" ao lado; o botão abre a lista no card */
 .barra-das-artes { display: flex; align-items: center; gap: 10px; min-width: 0; margin-top: 10px; }
-.barra-das-artes-trilho { flex: 1 1 auto; min-width: 28px; height: 4px; border-radius: 999px; background: var(--neutro); overflow: hidden; }
+.barra-das-artes-trilho { flex: 1 1 auto; min-width: 28px; height: 4px; border-radius: 999px; background: color-mix(in srgb, var(--tinta) 20%, transparent); overflow: hidden; }
 .barra-das-artes-feito { display: block; height: 100%; border-radius: 999px; background: var(--ultra); transition: width var(--medio) var(--suave); }
 .barra-das-artes-feito[data-cheia] { background: var(--ok); }
 .barra-das-artes-conta { flex: none; color: var(--tinta3); font: 500 11.5px var(--sans); font-variant-numeric: tabular-nums; }

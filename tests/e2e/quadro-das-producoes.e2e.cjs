@@ -23,6 +23,9 @@
 //   subgrupo escolhido desliga; as praças desligadas até não sobrar nada dão o aviso; recolher desliza a largura, com os
 //   mesmos separadores e os filtros sem a contagem, e fica lembrada; no celular deitado, recolhida; no celular em pé, a
 //   faixa presa no topo, só com os ícones e sem números, que troca com um toque.
+// - o card leve de perto (a resposta da API ajustada): o trilho da barra e a etiqueta da praça aparecem sobre o fundo
+//   do card, no claro e no escuro; o selo da letra (o B) fica fora do grifo; a lista das artes é a numerada do protótipo,
+//   com todas as artes; o card da sessão de filme fica com o título dele, e o card de filme com o do filme.
 // Com CAPTURAS=pasta, as capturas (claro e escuro, computador e celular em pé). Nenhum pedido ao Trello de verdade.
 const assert = require('node:assert/strict');
 const { join } = require('node:path');
@@ -638,10 +641,87 @@ async function oCardDoFilme(m) {
   ok('o card do filme: "Título (ano)", o pôster ao lado, a capa reserva sem imagem; na Lista do celular, pequeno ou nenhum');
 }
 
+/** O contraste entre a cor (que pode ter transparência) sobre o fundo do card e o próprio fundo. */
+const contrasteNoCard = (el) => {
+  const card = el.closest('.prod-card');
+  const ler = (cor) => {
+    const n = cor.match(/[\d.]+/g).map(Number);
+    if (cor.startsWith('color(')) return { r: n[0] * 255, g: n[1] * 255, b: n[2] * 255, a: n[3] ?? 1 };
+    return { r: n[0], g: n[1], b: n[2], a: n[3] ?? 1 };
+  };
+  const fundo = ler(getComputedStyle(card).backgroundColor);
+  const cor = ler(getComputedStyle(el).backgroundColor);
+  const junto = ['r', 'g', 'b'].map((k) => cor[k] * cor.a + fundo[k] * (1 - cor.a));
+  const lum = (rgb) => rgb.map((v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const [a, b] = [lum(junto), lum([fundo.r, fundo.g, fundo.b])].sort((x, y) => y - x);
+  return (a + 0.05) / (b + 0.05);
+};
+
+/** O card leve de perto, com a resposta da API ajustada (dados fictícios): a Festa ganha a letra B e oito artes; a
+    Cozinha de Vó vira o card de uma sessão de filme, ligado ao filme pelo anexo (sem a etiqueta dos filmes). */
+async function oCardLeveDePerto(m) {
+  const ARTES = ['Chamada da estreia', 'Vinheta de abertura', 'Cartela do patrocínio', 'Assinatura curta', 'Selo da temporada', 'Cartão do intervalo', 'Abertura longa', 'Encerramento'];
+  const ajustar = (j) => {
+    for (const b of j.blocos ?? j)
+      for (const k of ['entrada', 'produzindo', 'entregue'])
+        for (const c of b.colunas?.[k] ?? []) {
+          if (c.claquete.startsWith('Festa na Praça')) Object.assign(c, { letraEVersao: 'B', artes: { aProduzir: ARTES.length, entregues: 2, lista: ARTES.map((nome, i) => ({ nome, feita: i < 2 })) } });
+          if (c.claquete.startsWith('Cozinha de Vó')) Object.assign(c, { claquete: 'Sessão Fictícia 14/12', atracao: 'Sessão Fictícia', filme: true, filmeId: 'recFilmeE2e', filmeTitulo: 'Filme da Tarde' });
+        }
+    return j;
+  };
+  const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...COMPUTADOR, colorScheme: 'light' }, undefined, { colunas: null });
+  await ctx.route((u) => u.pathname === '/api/producoes/por-praca', async (r) => {
+    const res = await r.fetch();
+    await r.fulfill({ response: res, json: ajustar(await res.json()) });
+  });
+  await p.reload();
+  await pronto(p);
+  const entrada = coluna(p, 'promeiro:pracas/entrada');
+  const festa = cardEm(entrada, 'Festa na Praça');
+  const show = cardEm(entrada, 'Show da Noite');
+  // o trilho da barra e a etiqueta da praça aparecem sobre o fundo do card (o comum e o prioritário), no claro e no escuro
+  for (const tema of ['light', 'dark']) {
+    await p.emulateMedia({ colorScheme: tema });
+    for (const [nome, card] of [['comum', show], ['prioritário', festa]]) {
+      const trilho = await card.locator('.barra-das-artes-trilho').evaluate(contrasteNoCard);
+      const sigla = await card.locator('.prod-leve-sigla').evaluate(contrasteNoCard);
+      assert.ok(trilho >= 1.4, `${tema}, card ${nome}: o trilho da barra aparece (contraste ${trilho.toFixed(2)})`);
+      assert.ok(sigla >= 1.3, `${tema}, card ${nome}: a etiqueta da praça aparece (contraste ${sigla.toFixed(2)})`);
+    }
+  }
+  await p.emulateMedia({ colorScheme: 'light' });
+  ok('o trilho da barra e a etiqueta da praça aparecem sobre o card, no claro e no escuro');
+  // o selo da letra fica fora do grifo da prioridade
+  await festa.locator('.selo-da-versao', { hasText: 'B' }).waitFor();
+  assert.equal(await festa.locator('.marca-texto').count(), 1, 'a Festa tem o grifo');
+  assert.equal(await festa.locator('.marca-texto .selo-da-versao').count(), 0, 'o B fora do grifo');
+  ok('o selo da letra fica fora do grifo');
+  // a lista das artes: a numerada do protótipo, com todas as artes, sem o "+N"
+  await festa.locator('.barra-das-artes-botao').click();
+  const itens = festa.locator('.prod-leve-artes ol.pa-artes > li.pa-arte');
+  await itens.first().waitFor();
+  assert.equal(await itens.count(), ARTES.length, 'todas as artes na lista');
+  assert.deepEqual(await itens.locator('.b .num').allTextContents(), ARTES.map((_, i) => String(i + 1)), 'cada arte com o número na bolinha');
+  assert.equal(await itens.locator('.cx, .pa-ia').count(), 0, 'sem o fogo nem a IA');
+  assert.equal(await festa.locator('.prod-leve-artes .riscado-mao').count(), 2, 'as feitas riscadas');
+  assert.equal(await festa.locator('.prod-mais-artes').count(), 0, 'sem o "+N artes"');
+  ok('a lista das artes do card é a numerada do protótipo, com todas as artes');
+  // a sessão de filme fica com o título dela; o card de filme, com o do filme
+  const sessao = cardEm(entrada, 'Sessão Fictícia');
+  await sessao.waitFor();
+  assert.match(await sessao.locator('.prod-leve-titulo').innerText(), /^Sessão Fictícia 14\/12/);
+  assert.match(await cardEm(coluna(p, 'promeiro:filmes/entrada'), 'Filme da Tarde').locator('.prod-leve-titulo').innerText(), /^Filme da Tarde/);
+  ok('a sessão de filme fica com o título dela, e o card de filme com o do filme');
+  assert.deepEqual(erros, []);
+  await ctx.close();
+}
+
 (async () => {
   const m = await montar();
   try {
     await oCardDoFilme(m);
+    await oCardLeveDePerto(m);
     await noComputador(m);
     await aDock(m);
     await noCelular(m);
