@@ -155,9 +155,9 @@ describe('a Produção como a janela do After mostra', () => {
     expect(corpo.producao).toMatchObject({ praca: 'SP', etapa: 'entrada', claquete: 'Show da Noite 20/12 SP', versao: '(AH)', pronto: true, estado: 'pronto para abrir', designers: [], comVoce: false });
     // HOJE, de dois tipos, é uma arte só; sem complexidade marcada no editor, a arte é BAIXA
     expect(corpo.producao!.artes).toEqual([
-      { nome: 'HOJE', fogo: 3, feita: false, marcada: null },
-      { nome: 'AMANHÃ', fogo: 1, feita: false, marcada: null },
-      { nome: 'DOMINGO', fogo: 2, feita: false, marcada: null },
+      { nome: 'HOJE', fogo: 3, ia: 0, feita: false, marcada: null },
+      { nome: 'AMANHÃ', fogo: 1, ia: 0, feita: false, marcada: null },
+      { nome: 'DOMINGO', fogo: 2, ia: 0, feita: false, marcada: null },
     ]);
     expect(corpo.producao!.contagem).toEqual({ feitas: 0, total: 3 });
     // nada lido do Trello
@@ -263,8 +263,8 @@ describe('marcar a arte feita pela janela do After', () => {
     expect(r.status).toBe(200);
     expect(r.corpo.feito).toEqual({ eventos: ['arte-marcada'] });
     expect(r.corpo.producao!.artes).toEqual([
-      { nome: 'LETTERING', fogo: 1, feita: true, marcada: { por: 'Ana Souza', em: feitaEm } },
-      { nome: 'CARTÃO', fogo: 1, feita: false, marcada: null },
+      { nome: 'LETTERING', fogo: 1, ia: 0, feita: true, marcada: { por: 'Ana Souza', em: feitaEm } },
+      { nome: 'CARTÃO', fogo: 1, ia: 0, feita: false, marcada: null },
     ]);
     expect(r.corpo.producao!.contagem).toEqual({ feitas: 1, total: 2 });
     expect(resumo(await linhaDoTempo(festa))).toEqual([['arte-marcada', null, 'LETTERING', 'Ana Souza', 'Padeiro']]);

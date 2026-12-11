@@ -90,6 +90,45 @@ describe('Artes do card', () => {
     expect(servidor.ler().artes[0].fogo).toBe(1);
   });
 
+  it('o uso de IA (#548) sobe na hora, de sem IA a 4, e do 4 volta a sem IA', async () => {
+    const servidor = adaptadorEmMemoria({ artes: [arte('GC')] });
+    const artes = criarArtesDoCard(servidor);
+    artes.receber(aberta([arte('GC')]));
+    servidor.segurar();
+    const indo = artes.subirIa('GC');
+    expect(artes.ler().artes?.[0].ia).toBe(1);
+    expect(servidor.pedidos).toEqual([{ tipo: 'ia', arte: 'GC' }]);
+    await servidor.soltar();
+    await indo;
+    for (const n of [2, 3, 4]) {
+      await artes.subirIa('GC');
+      expect(artes.ler().artes?.[0].ia).toBe(n);
+    }
+    await artes.subirIa('GC');
+    expect(artes.ler().artes?.[0].ia).toBe(0);
+    expect(servidor.ler().artes[0].ia).toBe(0);
+  });
+
+  it('o designer da arte (#541): pôr e tirar mudam a arte na hora; a recusa volta ao que era', async () => {
+    const servidor = adaptadorEmMemoria({ artes: [arte('GC')] });
+    const artes = criarArtesDoCard(servidor);
+    artes.receber(aberta([arte('GC')]));
+    servidor.segurar();
+    const indo = artes.designerDaArte('GC', 'Ana Exemplo', true);
+    expect(artes.ler().artes?.[0].designers).toEqual(['Ana Exemplo']);
+    expect(servidor.pedidos).toEqual([{ tipo: 'designer', arte: 'GC', designer: 'Ana Exemplo', entra: true }]);
+    await servidor.soltar();
+    await indo;
+    await artes.designerDaArte('GC', 'Duda Rascunho', true);
+    expect(servidor.ler().artes[0].designers).toEqual(['Ana Exemplo', 'Duda Rascunho']);
+    servidor.recusar('sem permissão.');
+    expect(await artes.designerDaArte('GC', 'Ana Exemplo', false)).toEqual({ ok: false, aviso: 'Não tirou Ana Exemplo da arte: sem permissão.' });
+    expect(artes.ler().artes?.[0].designers).toEqual(['Ana Exemplo', 'Duda Rascunho']);
+    await artes.designerDaArte('GC', 'Ana Exemplo', false);
+    await artes.designerDaArte('GC', 'Duda Rascunho', false);
+    expect(artes.ler().artes?.[0]).not.toHaveProperty('designers');
+  });
+
   describe('o desfazer', () => {
     afterEach(() => vi.useRealTimers());
 

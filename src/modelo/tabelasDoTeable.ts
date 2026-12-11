@@ -50,7 +50,7 @@ export const TABELAS_DO_TEABLE: readonly TabelaDoPROMeiro[] = [
     titulo: 'Produção da arte',
     variavel: 'TEABLE_ARTE_PRODUCAO',
     // trello.mjs (o registro do envio e a versão nova)
-    api: ['claquete', 'artes_quantidade', 'artes', 'artes_existentes', 'doc', 'redator', 'card_ID', 'data_entrada', 'texto', 'atracao', 'editor', 'key', 'filme', 'praca', 'prioridade', 'workflow', 'urgencia', 'complexidade'],
+    api: ['claquete', 'artes_quantidade', 'artes', 'artes_existentes', 'doc', 'redator', 'card_ID', 'data_entrada', 'texto', 'atracao', 'editor', 'key', 'filme', 'praca', 'prioridade', 'workflow', 'urgencia', 'complexidade', 'uso_IA'],
     // trello.mjs (andamento, duplicadas, já entrou hoje, a carga das Produções), acervo.mjs, redator.mjs. Os designers
     // não estão aqui: vêm do campo de lista ou de link que a descoberta acha (colunasDosDesigners, #176)
     pg: ['card_ID', 'claquete', 'key', 'status', 'data_entrada', 'artes_quantidade', 'artes', 'texto', 'doc', 'redator', 'editor', 'entregue', 'data_entrega', 'praca', 'arquivado', 'filme', 'atracao', 'complexidade'],
@@ -62,7 +62,7 @@ export const TABELAS_DO_TEABLE: readonly TabelaDoPROMeiro[] = [
     titulo: 'Acervo',
     variavel: 'TEABLE_ACERVO',
     // acervo.mjs (gravar, tipar, renomear), importacao-do-acervo
-    api: ['arte', 'tipo', 'complexidade', 'atracao', 'claquete', 'filme', 'caminho'],
+    api: ['arte', 'tipo', 'complexidade', 'uso_IA', 'atracao', 'claquete', 'filme', 'caminho'],
     // acervo.mjs, filmes.mjs (as artes do filme)
     pg: ['arte', 'tipo', 'atracao', 'claquete', 'filme', 'caminho'],
   },

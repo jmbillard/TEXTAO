@@ -23,6 +23,7 @@ const { createHmac } = require('node:crypto');
 const { mkdirSync, readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
+const { abrirOCardDoQuadro } = require('./card-do-quadro.cjs');
 const { aprovadoNoBanco } = require('./aprovado.cjs');
 const { checksVerdes } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
@@ -74,13 +75,8 @@ async function entrar(navegador, url, email, hash, opcoes = {}) {
 }
 async function nasProducoes(navegador, url, email, hash, opcoes) {
   const e = await entrar(navegador, url, email, hash, opcoes);
-  await e.p.locator('.prod-bloco').first().waitFor({ timeout: 15000 });
+  await e.p.locator('.prod-card').first().waitFor({ timeout: 15000 });
   await e.p.waitForTimeout(700);
-  const recolhido = e.p.locator('.prod-bloco.recolhido[data-praca="SP"]');
-  if (await recolhido.count()) {
-    await recolhido.click();
-    await e.p.waitForTimeout(700);
-  }
   return e;
 }
 const capturar = async (p, nome) => {
@@ -90,7 +86,7 @@ const capturar = async (p, nome) => {
   await p.screenshot({ path: join(CAPTURAS, `${nome}.png`) });
 };
 async function abrirCard(p, texto) {
-  await p.locator('.vaga-y:not(.saindo) .prod-card', { has: p.locator('.prod-claquete-texto', { hasText: texto }) }).first().click();
+  await abrirOCardDoQuadro(p, texto);
   const dialogo = p.getByRole('dialog');
   await dialogo.locator('.cu-corpo-do-card').waitFor();
   await p.waitForTimeout(500);

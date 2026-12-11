@@ -4,6 +4,7 @@ import type { ItemDoTempoComAcoes } from '../LinhaDoTempoDoCard';
 import type { PessoaDoCard } from '../pecasDoCard';
 import { CRITERIOS } from '../fila';
 import { ArteDaProducao, AvisoNaArte, ListaDasArtes } from '../ArteDaProducao';
+import { BolinhasDaArte } from '../BolinhasDaArte';
 import { CapaDoBanco, CapaReserva, GradeDoBanco, ItemDoBanco } from '../GradeDoBanco';
 import { ImagemDaAtracao } from '../ImagemDaAtracao';
 import { ArtesQueRecolhem, CabecaQueRecolhe, CartaoQueRecolhe, Dobra, MaisQueAbre } from '../ArtesQueRecolhem';
@@ -27,6 +28,7 @@ import { EtiquetaDaCampanha } from '../EtiquetaDaCampanha';
 import { EtiquetaDoCard, EtiquetasDoCard } from '../Etiquetas';
 import { Presentes } from '../Filmes';
 import { Fogo, FogoComTroca, IconeDaIa } from '../fogo';
+import { proximoUsoDeIa, type UsoDeIa } from '../../modelo/usoDeIa';
 import { GrifoDaPrioridade } from '../GrifoDaPrioridade';
 import { BlocoDoHoje } from '../Hoje';
 import { IconeDoSeletor, SeletorComIcones } from '../IconeDoSeletor';
@@ -280,6 +282,48 @@ function VagasQueAbrem() {
 }
 
 const v = (nome: string, Peca: () => ReactNode, extra: Partial<Variacao> = {}): Variacao => ({ nome, Peca, ...extra });
+
+/** #541: as artes com as bolinhas dos designers (a BolinhasDaArte), que põem e tiram de verdade só na vitrine. */
+function BolinhasNaVitrine({ inicial, so = false }: { inicial: Record<string, string[]>; so?: boolean }) {
+  const [pessoas, setPessoas] = useState(inicial);
+  const [aberto, setAberto] = useState<{ arte: string; ancora: DOMRect } | null>(null);
+  const DUDA = 'Duda Rascunho';
+  const nomes = Object.keys(inicial);
+  return (
+    <ListaDasArtes n={nomes.length} fogo>
+      {nomes.map((nome, i) => (
+        <ArteDaProducao
+          key={nome}
+          arte={{ nome, itens: [nome], feita: false, fogo: 1 }}
+          n={i + 1}
+          marcar={nada}
+          subirFogo={nada}
+          pessoas={
+            <BolinhasDaArte
+              arte={nome}
+              designers={pessoas[nome]}
+              pessoaDe={pessoaDe}
+              voce={ANA.nome}
+              escolha={
+                so
+                  ? undefined
+                  : {
+                      doCard: [ANA.nome, BETO.nome],
+                      ativos: [ANA.nome, BETO.nome, CLARA.nome, DUDA],
+                      aberto: aberto?.arte === nome,
+                      ancora: aberto?.ancora ?? null,
+                      alternar: (ancora) => setAberto((a) => (a?.arte === nome ? null : { arte: nome, ancora })),
+                      fechar: () => setAberto(null),
+                      mudar: (quem, entra) => setPessoas((p) => ({ ...p, [nome]: entra ? [...p[nome], quem] : p[nome].filter((x) => x !== quem) })),
+                    }
+              }
+            />
+          }
+        />
+      ))}
+    </ListaDasArtes>
+  );
+}
 const ESTADOS = ['entrada', 'produzindo', 'aprovacao', 'entregue', 'arquivada', 'ok', 'falta', 'escrevendo', 'salvando'];
 
 const GANCHO = 'É um gancho (comportamento), sem peça própria para ver: vale nas telas que o usam.';
@@ -819,20 +863,30 @@ export const VITRINE: Record<string, NaVitrine> = {
   ArteDaProducao: {
     grupo: 'card',
     variacoes: [
-      v('a fazer', () => <ul className="vitrine-lista-de-artes"><ArteDaProducao arte={{ nome: 'AMANHÃ', itens: ['AMANHÃ'], feita: false, fogo: 2 }} n={0} marcar={nada} subirFogo={nada} /></ul>),
-      v('feita', () => <ul className="vitrine-lista-de-artes"><ArteDaProducao arte={{ nome: 'HOJE', itens: ['HOJE'], feita: true, fogo: 1 }} n={1} marcar={nada} subirFogo={nada} /></ul>),
-      v('com aviso', () => <ul className="vitrine-lista-de-artes"><ArteDaProducao arte={{ nome: 'DOMINGO 22H.', itens: [], feita: false, fogo: 3 }} n={2} aviso="pontuação sobrando" marcar={nada} /></ul>),
+      v('a fazer', () => <ListaDasArtes n={1} fogo><ArteDaProducao arte={{ nome: 'AMANHÃ', itens: ['AMANHÃ'], feita: false, fogo: 2 }} n={0} marcar={nada} subirFogo={nada} /></ListaDasArtes>),
+      v('feita', () => <ListaDasArtes n={1} fogo><ArteDaProducao arte={{ nome: 'HOJE', itens: ['HOJE'], feita: true, fogo: 1 }} n={1} marcar={nada} subirFogo={nada} /></ListaDasArtes>),
+      v('com aviso', () => <ListaDasArtes n={1} fogo><ArteDaProducao arte={{ nome: 'DOMINGO 22H.', itens: [], feita: false, fogo: 3 }} n={2} aviso="pontuação sobrando" marcar={nada} /></ListaDasArtes>),
+      v('o uso de IA (clique)', () => <ComValor<UsoDeIa> inicial={0}>{(ia, m) => <ListaDasArtes n={1} fogo><ArteDaProducao arte={{ nome: 'SÁBADO', itens: ['SÁBADO'], feita: false, fogo: 2, ia }} n={3} marcar={nada} subirFogo={nada} subirIa={() => m(proximoUsoDeIa(ia))} /></ListaDasArtes>}</ComValor>),
     ],
   },
   ListaDasArtes: {
     grupo: 'card',
     variacoes: [
       v('a lista', () => (
-        <ListaDasArtes n={2} fogo>
+        <ListaDasArtes n={3} fogo>
           <ArteDaProducao arte={{ nome: 'HOJE', itens: [], feita: true, fogo: 1 }} n={0} marcar={nada} subirFogo={nada} />
-          <ArteDaProducao arte={{ nome: 'AMANHÃ', itens: [], feita: false, fogo: 3 }} n={1} marcar={nada} subirFogo={nada} />
+          <ArteDaProducao arte={{ nome: 'AMANHÃ', itens: [], feita: false, fogo: 3, ia: 2 }} n={1} marcar={nada} subirFogo={nada} />
+          <ArteDaProducao arte={{ nome: 'SÁBADO', itens: [], feita: false, fogo: 2, ia: 4 }} n={2} marcar={nada} subirFogo={nada} />
         </ListaDasArtes>
       ), { largo: true }),
+    ],
+  },
+  BolinhasDaArte: {
+    grupo: 'card',
+    nota: 'Os designers da arte (#541): pôr e tirar mudam só na vitrine.',
+    variacoes: [
+      v('quem põe e tira', () => <BolinhasNaVitrine inicial={{ HOJE: [], AMANHÃ: [ANA.nome], SÁBADO: [ANA.nome, BETO.nome, CLARA.nome], ESTREIA: [ANA.nome, BETO.nome, CLARA.nome, 'Duda Rascunho'] }} />, { largo: true }),
+      v('só para ver', () => <BolinhasNaVitrine so inicial={{ HOJE: [], SÁBADO: [ANA.nome, BETO.nome] }} />, { largo: true }),
     ],
   },
   ArtesQueRecolhem: {
@@ -986,7 +1040,7 @@ export const VITRINE: Record<string, NaVitrine> = {
       v('com a troca (clique)', () => <ComValor<1 | 2 | 3> inicial={1}>{(n, m) => <button type="button" className="botao-texto" onClick={() => m(((n % 3) + 1) as 1 | 2 | 3)}><FogoComTroca n={n} /></button>}</ComValor>),
     ],
   },
-  IconeDaIa: { grupo: 'fogo', variacoes: [v('nível 1', () => <IconeDaIa n={1} />), v('nível 2', () => <IconeDaIa n={2} />), v('nível 3', () => <IconeDaIa n={3} />)] },
+  IconeDaIa: { grupo: 'fogo', variacoes: [v('sem IA', () => <IconeDaIa n={0} />), v('nível 1', () => <IconeDaIa n={1} />), v('nível 2', () => <IconeDaIa n={2} />), v('nível 3', () => <IconeDaIa n={3} />), v('nível 4', () => <IconeDaIa n={4} />)] },
 
   // ---------------------------------------------------------------- sem vitrine ainda: peças que leem o servidor ou o editor
   CardAberto: { grupo: 'card', sem: SERVIDOR('a Produção do card clicado (e cresce dele)') },

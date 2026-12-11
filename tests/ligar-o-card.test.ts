@@ -24,7 +24,7 @@ const QUADRO: QuadroLido = {
     campo('cOut', 'Output', 'text'),
     campo('cBot', 'BOT', 'checkbox'),
     campo('cEnt', 'Entrada', 'date'),
-    campo('cIA', 'Uso de IA', 'checkbox'),
+    campo('cIA', 'USO DE I.A.', 'list', [{ id: 'ia4', nome: '80% - 100%' }, { id: 'ia3', nome: '50% - 75%' }, { id: 'ia2', nome: '25% - 45%' }, { id: 'ia1', nome: '05% - 20%' }]),
   ],
 };
 const vazio = (): LigacoesDoCard => cardDaConfiguracao({});
@@ -47,6 +47,11 @@ describe('ligar o card pelo nome e pelo tipo', () => {
       output: 'cOut',
       bot: 'cBot',
       entrada: 'cEnt',
+      usoDeIa: 'cIA',
+      'usoDeIa.1': 'ia1',
+      'usoDeIa.2': 'ia2',
+      'usoDeIa.3': 'ia3',
+      'usoDeIa.4': 'ia4',
       vt: 'lVT',
     });
     expect(c.aMao).toEqual([]);
@@ -118,7 +123,7 @@ describe('a primeira vez, com o Portainer', () => {
     expect(c.aMao).toEqual(['card.prioridade.ALTA']);
     const e = estadoDoCard(c, QUADRO);
     expect(e.excecoes.map((l) => `${l.chave}:${l.nome}`)).toEqual(['card.prioridade.ALTA:Baixa']);
-    expect(e.doFilme.map((l) => l.nome)).toEqual(['Complexidade', 'Uso de IA']);
+    expect(e.doFilme.map((l) => l.nome)).toEqual(['Complexidade', 'USO DE I.A.']);
     expect(e.resumo).toBe('tudo ligado · 1 à mão');
   });
 

@@ -324,10 +324,10 @@ async function aprovar(navegador, url) {
 
 async function pegarNaEntrada(navegador, url, claquete) {
   const { ctx, p, erros } = await abrir(navegador, url, '#/designer/producoes', TEO);
-  const daColuna = (coluna) => p.locator(`.prod-coluna[data-coluna="${coluna}"] .prod-card`, { has: p.locator('.prod-claquete', { hasText: claquete }) });
+  const daColuna = (coluna) => p.locator(`.quadro-coluna[data-coluna="${coluna}"] .prod-card`, { has: p.locator('.prod-claquete', { hasText: claquete }) });
   const card = daColuna('entrada');
   await card.waitFor({ timeout: 20000 });
-  assert.match(await card.innerText(), /2 artes/, 'as duas artes marcadas');
+  assert.match(await card.locator('.barra-das-artes-conta').first().innerText(), /\/2$/, 'as duas artes marcadas');
   await etiquetaNoTopo(p, 'as Produções');
   await card.scrollIntoViewIfNeeded();
   await card.hover();
@@ -473,7 +473,7 @@ const TOURS = [
   ['revisao', TEO, '#/designer', ['claquete', 'artes', 'proximo', 'salvo'], async (p) => (await fecharOTourDeAntes(p), p.locator('.ficha-acoes .botao').first().click())],
   ['producoes', LIA, '#/designer/producoes', ['visoes', 'bloco', 'pegar', 'abrir', 'filtros']],
   ['producoes', RUI, '#/editor/producoes', ['visoes', 'bloco', 'abrir', 'filtros']],
-  ['card', LIA, '#/designer/producoes', ['cabeca', 'texto', 'artes', 'conversa', 'etapa'], async (p) => (await fecharOTourDeAntes(p), p.locator('.prod-coluna[data-coluna="entrada"] .prod-card .prod-claquete').first().click())],
+  ['card', LIA, '#/designer/producoes', ['cabeca', 'texto', 'artes', 'conversa', 'etapa'], async (p) => (await fecharOTourDeAntes(p), p.locator('.quadro-coluna[data-coluna="entrada"] .prod-card .prod-claquete').first().click())],
   // #459: no card do editor, o Roteiro começa recolhido: o passo do texto não aparece
   ['card', RUI, '#/editor/producoes', ['cabeca', 'artes', 'conversa'], async (p) => (await fecharOTourDeAntes(p), p.locator('.prod-card .prod-claquete').first().click())],
   ['pauta', PAULA, `#/pauta/dia/${hoje}`, ['semana', 'minha', 'escalar', 'dia', 'montar']],

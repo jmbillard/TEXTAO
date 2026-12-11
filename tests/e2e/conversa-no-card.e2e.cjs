@@ -6,7 +6,7 @@
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
-const { montar, abrir, cardDe, assentou, LIA } = require('./producoes/comum.cjs');
+const { montar, abrir, atracaoDe, assentou, LIA } = require('./producoes/comum.cjs');
 const CAPTURAS = process.env.CAPTURAS || '';
 
 (async () => {
@@ -16,12 +16,8 @@ const CAPTURAS = process.env.CAPTURAS || '';
     for (const [tela, viewport] of [['computador', { width: 1440, height: 900 }], ['celular', { width: 390, height: 844 }]])
     for (const esquema of ['light', 'dark']) {
       const { ctx, p } = await abrir(c.navegador, c.url, { viewport, colorScheme: esquema }, '#/designer/producoes', { email: LIA });
-      const sp = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
-      await p.locator('.prod-bloco').first().waitFor();
-      if (await sp.count()) await sp.click();
-      const festa = cardDe(p, 'Festa na Praça').locator('.prod-claquete');
-      await festa.scrollIntoViewIfNeeded();
-      await festa.click();
+      await p.locator('.quadro-coluna').first().waitFor();
+      await atracaoDe(p, 'Festa na Praça').click();
       await p.getByRole('dialog').locator('.cu-area').waitFor();
       await p.locator('.cu-conversa').click();
       await p.locator('.conversa-do-card').waitFor();
@@ -67,12 +63,8 @@ const CAPTURAS = process.env.CAPTURAS || '';
     for (const esquema of ['light', 'dark']) {
       const nome = `${w}px ${esquema}`;
       const { ctx, p } = await abrir(c.navegador, c.url, { viewport: { width: w, height: h }, colorScheme: esquema }, '#/designer/producoes', { email: LIA });
-      const sp = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
-      await p.locator('.prod-bloco').first().waitFor();
-      if (await sp.count()) await sp.click();
-      const festa = cardDe(p, 'Festa na Praça').locator('.prod-claquete');
-      await festa.scrollIntoViewIfNeeded();
-      await festa.click();
+      await p.locator('.quadro-coluna').first().waitFor();
+      await atracaoDe(p, 'Festa na Praça').click();
       await p.getByRole('dialog').locator('.cu-area').waitFor();
       await assentou(p);
       const antes = await p.locator('.card-aberto').boundingBox();

@@ -88,7 +88,7 @@ function roteiroNoCard(db: Banco, id: string, n: number, meta: Record<string, un
   db.prepare("INSERT INTO envios (roteiro_id, estado, card_id, em) VALUES (?, 'ok', ?, ?)").run(id, card(n), em);
 }
 
-type ArteDaJanela = { nome: string; fogo: number | null; feita: boolean };
+type ArteDaJanela = { nome: string; fogo: number | null; ia?: number; feita: boolean };
 type ProducaoDaJanela = { id: string; etapa: string; designers: string[]; comVoce: boolean; artes: ArteDaJanela[] };
 type Resposta = { producao?: ProducaoDaJanela; repetido?: boolean; erro?: string; estado?: string; feito?: { eventos: string[]; trello: string[] } };
 type EventoDaLinha = { tipo: string; campo?: string; antes: string | null; depois: string | null; quem: string | null; quando: string; origem?: string; desfez?: boolean };
@@ -248,6 +248,39 @@ describe('o fogo da arte pela janela do After', () => {
     expect(atrasado.corpo.producao!.artes.find((a) => a.nome === 'AMANHÃ')!.fogo).toBe(2);
     expect(metaDoShow().complexidade[chaveDeArte('AMANHÃ')]).toBe(2);
     expect(await linhaDoTempo(show)).toHaveLength(2);
+  });
+});
+
+describe('o uso de IA da arte pela janela do After (#548), pelo caminho do fogo', () => {
+  it('sobe um nível (0 a 4 e volta a sem IA) no Roteiro ligado; o `nivel` leva direto; a janela mostra o novo; o fogo não muda', async () => {
+    const { agir, idDe, metaDoShow, linhaDoTempo, resumo } = await preparado();
+    const show = idDe('Show da Noite');
+    const iaDe = (r: { corpo: Resposta }, nome: string) => r.corpo.producao!.artes.find((a) => a.nome === nome)!.ia;
+    const r1 = await agir('ia', { producao: show, arte: 'AMANHÃ' });
+    expect(r1.status).toBe(200);
+    expect(r1.corpo.feito).toEqual({ eventos: ['ia'], trello: [] });
+    expect(iaDe(r1, 'AMANHÃ')).toBe(1);
+    expect(iaDe(r1, 'HOJE')).toBe(0);
+    expect(iaDe(await agir('ia', { producao: show, arte: 'AMANHÃ', nivel: 4 }), 'AMANHÃ')).toBe(4);
+    expect(iaDe(await agir('ia', { producao: show, arte: 'AMANHÃ' }), 'AMANHÃ')).toBe(0);
+    expect(metaDoShow().usoDeIa).toBeUndefined();
+    expect(metaDoShow().complexidade).toEqual({ HOJE: 3, DOMINGO: 2 });
+    expect(resumo(await linhaDoTempo(show)).filter((e) => e[0] === 'ia')).toEqual([
+      ['ia', '0', '1', 'Ana Souza', 'Padeiro'],
+      ['ia', '1', '4', 'Ana Souza', 'Padeiro'],
+      ['ia', '4', '0', 'Ana Souza', 'Padeiro'],
+    ]);
+    expect((await agir('ia', { producao: show, arte: 'AMANHÃ', nivel: 5 })).status).toBe(400);
+  });
+
+  it('sem Roteiro ligado: guardado na Produção; a Entregue não muda (409)', async () => {
+    const { agir, idDe, db } = await preparado();
+    const festa = idDe('Festa na Praça');
+    expect((await agir('ia', { producao: festa, arte: 'LETTERING', nivel: 3 })).corpo.producao!.artes.find((a) => a.nome === 'LETTERING')!.ia).toBe(3);
+    expect(JSON.parse((db.prepare('SELECT ia_das_artes FROM producoes WHERE id = ?').get(festa) as { ia_das_artes: string }).ia_das_artes)).toEqual({ LETTERING: 3 });
+    const entregue = await agir('ia', { producao: idDe('Jogo Final'), arte: 'PLACAR' });
+    expect(entregue.status).toBe(409);
+    expect(entregue.corpo.erro).toMatch(/uso de IA/);
   });
 });
 

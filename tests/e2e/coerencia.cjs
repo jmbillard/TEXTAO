@@ -447,6 +447,9 @@ async function textoCortadoNosBotoes(p, raiz = null) {
       const erros = [];
       for (let n = andar.nextNode(); n; n = andar.nextNode()) {
         if (!n.nodeValue.trim() || !n.parentElement || !aVista(n.parentElement)) continue;
+        // o texto só para o leitor de tela (a caixa de 1 px, recortada: `.dock-so-leitor`) não é de ver
+        const dono = n.parentElement.getBoundingClientRect();
+        if (dono.width <= 1 && dono.height <= 1) continue;
         const faixa = document.createRange();
         faixa.selectNodeContents(n);
         const t = faixa.getBoundingClientRect();

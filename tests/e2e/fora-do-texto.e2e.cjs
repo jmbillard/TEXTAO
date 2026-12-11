@@ -17,6 +17,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
+const { abrirOCardDoQuadro } = require('./card-do-quadro.cjs');
 const { checksVerdes } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
@@ -215,14 +216,9 @@ async function principal() {
         const nome = `${onde}-${tema === 'dark' ? 'escuro' : 'claro'}`;
         for (const [quem, email, hash] of [['designer', DORA, '#/designer/producoes'], ['editor', CARLA, '#/editor/producoes']]) {
           const { ctx, p, erros } = await entrar(navegador, s.url, email, hash, { ...opcoes, colorScheme: tema });
-          await p.locator('.prod-bloco').first().waitFor({ timeout: 15000 });
+          await p.locator('.prod-card').first().waitFor({ timeout: 15000 });
           await p.waitForTimeout(700);
-          const recolhido = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
-          if (await recolhido.count()) {
-            await recolhido.click();
-            await p.waitForTimeout(700);
-          }
-          await p.locator('.vaga-y:not(.saindo) .prod-card', { has: p.locator('.prod-claquete-texto', { hasText: 'Show da Tarde' }) }).first().click();
+          await abrirOCardDoQuadro(p, 'Show da Tarde');
           const card = p.getByRole('dialog');
           await card.locator('.cu-corpo-do-card').waitFor();
           await p.waitForTimeout(500);
@@ -303,14 +299,9 @@ async function principal() {
           const nome = `${onde}-${tema === 'dark' ? 'escuro' : 'claro'}`;
           for (const [quem, email, hash] of [['designer', DORA, '#/designer/producoes'], ['editor', CARLA, '#/editor/producoes']]) {
             const { ctx, p, erros } = await entrar(navegador, s.url, email, hash, { ...opcoes, colorScheme: tema });
-            await p.locator('.prod-bloco').first().waitFor({ timeout: 15000 });
+            await p.locator('.prod-card').first().waitFor({ timeout: 15000 });
             await p.waitForTimeout(700);
-            const recolhido = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
-            if (await recolhido.count()) {
-              await recolhido.click();
-              await p.waitForTimeout(700);
-            }
-            await p.locator('.vaga-y:not(.saindo) .prod-card', { has: p.locator('.prod-claquete-texto', { hasText: 'Sessao Ficticia' }) }).first().click();
+            await abrirOCardDoQuadro(p, 'Sessao Ficticia');
             const card = p.getByRole('dialog');
             await card.locator('.cu-corpo-do-card').waitFor();
             await p.waitForTimeout(500);

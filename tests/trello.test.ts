@@ -1089,6 +1089,72 @@ describe('complexidade da arte na versão nova (V2): recalcula a do card quando 
   });
 });
 
+describe('o uso de IA da arte (#548): o card leva o maior das artes a produzir, como a complexidade', () => {
+  /* o campo do uso de IA e as quatro opções (do nível 1 ao 4), inventados */
+  const COM_IA = { ...ENV, TRELLO_CAMPO_USO_DE_IA: 'cUsoDeIa', TRELLO_USO_DE_IA_OPCOES: 'opIa1, opIa2, opIa3, opIa4' };
+  const registro = (pedidos: Pedido[]) =>
+    (pedidos.find((p) => p.url.pathname === '/api/table/tblProducao/record')!.corpo as { records: { fields: Record<string, unknown> }[] }).records[0].fields;
+  const enviar = async (env: Record<string, string>, artes: unknown[]) => {
+    const { buscar, pedidos } = falsos();
+    await criarTrello(env, { buscar, ...banco() }).enviar({ meta, doc: DOC, artes, original });
+    return pedidos;
+  };
+
+  it('o maior vai no campo do card e no uso_IA da produção da arte; a que já existe não conta', async () => {
+    const pedidos = await enviar(COM_IA, [{ texto: 'A GRANDE FESTA', usoDeIa: 2 }, { texto: 'SÁBADO', usoDeIa: 3 }, { texto: 'HOJE', existe: true, usoDeIa: 4 }, { texto: 'DOMINGO' }]);
+    expect(campoPut(pedidos, 'cUsoDeIa')).toEqual({ idValue: 'opIa3' });
+    expect(registro(pedidos).uso_IA).toBe(3);
+  });
+
+  it('sem IA, nem o campo do card nem a coluna são escritos', async () => {
+    const pedidos = await enviar(COM_IA, [{ texto: 'A GRANDE FESTA' }, 'SÁBADO']);
+    expect(campoPut(pedidos, 'cUsoDeIa')).toBeUndefined();
+    expect(registro(pedidos)).not.toHaveProperty('uso_IA');
+  });
+
+  it('sem o campo configurado, a produção da arte é gravada com o número do mesmo jeito', async () => {
+    const pedidos = await enviar(ENV, [{ texto: 'A GRANDE FESTA', usoDeIa: 4 }]);
+    expect(campoPut(pedidos, 'cUsoDeIa')).toBeUndefined();
+    expect(registro(pedidos).uso_IA).toBe(4);
+  });
+});
+
+describe('o uso de IA na versão nova (V2, #548): só é escrito quando o maior muda', () => {
+  const COM_IA = { ...ENV, TRELLO_CAMPO_USO_DE_IA: 'cUsoDeIa', TRELLO_USO_DE_IA_OPCOES: 'opIa1, opIa2, opIa3, opIa4' };
+  const v2De = { card: 'cardVelho', url: 'https://trello.com/c/cardVelho', registro: 'recP1' };
+  const enviarV2 = async (atual: number | null, artes: unknown[]) => {
+    const { buscar, pedidos } = falsos();
+    const buscarComCard = async (endereco: string, init: RequestInit = {}) => {
+      const u = new URL(endereco);
+      if ((init.method ?? 'GET') === 'GET' && u.pathname.endsWith('/cards/cardVelho')) return { ok: true, status: 200, json: async () => ({ id: 'cardVelho', shortUrl: 'https://trello.com/c/VELHO' }), text: async () => '' };
+      if ((init.method ?? 'GET') === 'GET' && u.pathname.endsWith('/cards/cardVelho/checklists'))
+        return { ok: true, status: 200, json: async () => [{ id: 'chkVelho', name: 'ARTES PRODUZIDAS', checkItems: [{ name: 'A GRANDE FESTA' }] }], text: async () => '' };
+      return buscar(endereco, init);
+    };
+    const consultar = async (sql: string, params: unknown[] = []) =>
+      sql.includes('"uso_IA"') && ['recP1', 'cardVelho'].includes(String(params[0])) ? [{ id: 'recP1', complexidade: 1, uso_IA: atual }] : [];
+    await criarTrello(COM_IA, { buscar: buscarComCard, consultar }).enviar({ meta: { ...meta, v2De }, doc: DOC, artes, texto: 'texto novo', original });
+    const patch = pedidos.find((p) => p.metodo === 'PATCH' && p.url.host === 'teable:3000');
+    const puts = pedidos.filter((p) => p.metodo === 'PUT' && p.url.pathname.endsWith('/cards/cardVelho/customField/cUsoDeIa/item')).map((p) => p.corpo);
+    return { puts, campos: (patch?.corpo as { record: { fields: Record<string, unknown> } } | undefined)?.record.fields };
+  };
+
+  it('o maior que sobe vai ao card e à coluna', async () => {
+    const { puts, campos } = await enviarV2(null, [{ texto: 'A GRANDE FESTA', usoDeIa: 1 }, { texto: 'SÁBADO', usoDeIa: 4 }]);
+    expect(puts).toEqual([{ idValue: 'opIa4' }]);
+    expect(campos).toMatchObject({ uso_IA: 4 });
+  });
+
+  it('o que fica igual não é escrito; o que vai a sem IA limpa o campo e a coluna', async () => {
+    const igual = await enviarV2(2, [{ texto: 'A GRANDE FESTA', usoDeIa: 2 }]);
+    expect(igual.puts).toEqual([]);
+    expect(igual.campos).not.toHaveProperty('uso_IA');
+    const semIa = await enviarV2(3, [{ texto: 'A GRANDE FESTA' }]);
+    expect(semIa.puts).toEqual([{ idValue: '', value: '' }]);
+    expect(semIa.campos).toMatchObject({ uso_IA: null });
+  });
+});
+
 describe('a conferência da produção da arte', () => {
   it('acusa a produção da arte que parou (a base escolhida não é a em que o n8n grava)', async () => {
     const colunas = ['card_ID', 'claquete', 'key', 'status', 'data_entrada', 'artes_quantidade', 'artes', 'texto', 'doc', 'redator', 'editor', 'designers', 'entregue', 'data_entrega', 'praca', 'arquivado', 'filme', 'atracao', 'complexidade'];

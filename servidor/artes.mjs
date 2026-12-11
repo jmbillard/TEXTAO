@@ -90,7 +90,7 @@ export function espalhadasDoTexto(meta, doc) {
 }
 
 /** As artes que o envio leva ao card (#426: o aprovado, sem a revisão na frente), como a revisão as manda ao Trello:
-    { texto, tipo, tipos, existe, complexidade }. */
+    { texto, tipo, tipos, existe, complexidade, usoDeIa }. */
 export function artesParaOCardDoTexto(meta, doc) {
   const roteiro = { id: '', meta: { ...metaVazia(), ...meta }, doc, revisao: 1, criadoEm: '', atualizadoEm: '' };
   return artesDoEnvio(exportar(roteiro), roteiro.meta);

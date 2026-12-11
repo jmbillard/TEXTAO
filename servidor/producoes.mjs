@@ -35,6 +35,7 @@ import { autoriaDosEventos } from '../src/modelo/autoriaDoTrello.ts';
 import { ignorarCard } from '../src/modelo/ignorarCard.ts';
 import { normalizarPraca, pracasRegistradas, reconhecerPraca } from '../src/modelo/pracas.ts';
 import { nomeComparavel } from '../src/modelo/ligarPeloNome.ts';
+import { porNaArte, tirarDaArte, tirarDoCard } from '../src/modelo/designerDaArte.ts';
 import { bateNosCampos, palavrasDaBusca } from '../src/modelo/buscaDasProducoes.ts';
 import { separarPessoas } from '../src/modelo/pessoas.ts';
 import { eventosDaReleitura, nivelDaComplexidade } from '../src/modelo/eventosDoTeable.ts';
@@ -49,6 +50,7 @@ import { prazoSugerido } from '../src/modelo/prazoSugerido.ts';
 import { diaNoAr } from './api-das-producoes.mjs';
 import { letraEVersaoDoRoteiro, marcaDaLetraEVersao } from '../src/modelo/letraEVersao.ts';
 import { fogoNoNivel } from './artes.mjs';
+import { nivelDeUsoDeIa, usoDeIaNoNivel } from '../src/modelo/usoDeIa.ts';
 import { ehAlta, lerAjuste, prioridadeQueVale } from '../src/modelo/prioridade.ts';
 import { lerAjusteDosCaminhos } from '../src/modelo/caminhosDoCard.ts';
 import { ehAlteracao } from '../src/modelo/alteracoes.ts';
@@ -171,6 +173,12 @@ export function criarTabelaDasProducoes(db) {
   // o fogo das artes da Produção sem Roteiro (#174): as marcas de complexidade { chave da arte: 2 | 3 } em JSON, como as
   // da meta do Roteiro (a BAIXA não é guardada); quando um Roteiro é ligado, passam para ele (e a coluna se esvazia)
   if (!tem('producoes', 'fogo_das_artes')) db.exec(`ALTER TABLE producoes ADD COLUMN fogo_das_artes TEXT NOT NULL DEFAULT '{}'`);
+  // #548: o uso de IA das artes da Produção sem Roteiro, como o fogo: { chave da arte: 1 a 4 } em JSON (a sem IA não é
+  // guardada); passa para o Roteiro quando ele for ligado
+  if (!tem('producoes', 'ia_das_artes')) db.exec(`ALTER TABLE producoes ADD COLUMN ia_das_artes TEXT NOT NULL DEFAULT '{}'`);
+  // #541: os designers da arte, quem foi posto em cada arte do card ({ chave da arte: [nomes] } em JSON); a arte sem
+  // ninguém não entra
+  if (!tem('producoes', 'designers_das_artes')) db.exec(`ALTER TABLE producoes ADD COLUMN designers_das_artes TEXT NOT NULL DEFAULT '{}'`);
   // os cards de filme (#239): a Produção que o PROMeiro criou do card de filme do Trello (1), que ele mantém em dia
   // pelo card enquanto ela não tem o registro da produção da arte (a carga do Teable adota a que tiver)
   if (!tem('producoes', 'card_de_filme')) db.exec('ALTER TABLE producoes ADD COLUMN card_de_filme INTEGER NOT NULL DEFAULT 0');
@@ -291,15 +299,39 @@ const etiquetasDaLinha = (l) => {
   }
 };
 
-/** O fogo guardado na Produção (#174): as marcas { chave da arte: 2 | 3 }; {} sem nenhuma ou ilegível. */
-function fogosDaLinha(l) {
+/**
+ * As marcas de cada arte que a Produção sem Roteiro guarda, até o Roteiro ser ligado: o fogo (#174, { chave: 2 | 3 }; a
+ * BAIXA não é guardada) e o uso de IA (#548, { chave: 1 a 4 }; a sem IA não é guardada). `noNivel` é a regra do clique.
+ */
+const MARCAS_DA_ARTE = {
+  fogo: { coluna: 'fogo_das_artes', vale: (n) => n === 2 || n === 3, noNivel: fogoNoNivel },
+  ia: { coluna: 'ia_das_artes', vale: (n) => nivelDeUsoDeIa(n) === n && n > 0, noNivel: usoDeIaNoNivel },
+};
+
+/** As marcas guardadas na Produção (`marca`: 'fogo' ou 'ia'); {} sem nenhuma ou ilegível. */
+function marcasDaLinha(l, marca) {
+  const { coluna, vale } = MARCAS_DA_ARTE[marca];
   try {
-    const f = JSON.parse(l?.fogo_das_artes ?? '{}');
-    return f && typeof f === 'object' && !Array.isArray(f) ? Object.fromEntries(Object.entries(f).filter(([, n]) => n === 2 || n === 3)) : {};
+    const f = JSON.parse(l?.[coluna] ?? '{}');
+    return f && typeof f === 'object' && !Array.isArray(f) ? Object.fromEntries(Object.entries(f).filter(([, n]) => vale(n))) : {};
   } catch {
     return {};
   }
 }
+
+/** Os designers da arte guardados na Produção (#541): { chave da arte: [nomes] }; {} sem nenhum ou ilegível. */
+function designersDasArtesDaLinha(l) {
+  try {
+    const d = JSON.parse(l?.designers_das_artes ?? '{}');
+    if (!d || typeof d !== 'object' || Array.isArray(d)) return {};
+    return Object.fromEntries(Object.entries(d).filter(([, v]) => Array.isArray(v) && v.length).map(([k, v]) => [k, v.map(String)]));
+  } catch {
+    return {};
+  }
+}
+
+/** O designer da arte posto ou tirado no card aberto (#541): `campo` é a arte; `depois`, quem entrou; `antes`, quem saiu. */
+const DO_DESIGNER_DA_ARTE = 'designer-da-arte';
 
 /** As famílias de evento: o atrasado só não muda a Produção diante de um mais novo da mesma família. */
 const DA_ETAPA = ['criada', 'etapa', 'arquivada', 'desarquivada'];
@@ -308,6 +340,8 @@ const DA_ARTE = ['arte-marcada', 'arte-desmarcada'];
 /** O fogo da arte mudado pela janela do After (#147): `campo` é a arte; antes e depois, o nível (1, 2 ou 3). A família
     é a mesma arte. */
 const DO_FOGO = 'fogo';
+/** O uso de IA da arte mudado (#548), como o fogo: `campo` é a arte; antes e depois, o nível (0 a 4). */
+const DO_USO_DE_IA = 'ia';
 /** O que o desfazer da janela do After (#147) olha: a etapa e os designers. */
 const DO_DESFAZER = [...DA_ETAPA, ...DO_DESIGNER];
 
@@ -664,10 +698,10 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     ultimoDaEtapa: db.prepare(`SELECT MAX(quando) AS quando FROM eventos WHERE producao_id = ? AND tipo IN (${DA_ETAPA.map(() => '?').join(', ')})`),
     ultimoDoItem: db.prepare('SELECT MAX(quando) AS quando FROM eventos WHERE producao_id = ? AND tipo IN (?, ?) AND COALESCE(depois, antes) = ?'),
     ultimoDoCampo: db.prepare("SELECT MAX(quando) AS quando FROM eventos WHERE producao_id = ? AND tipo = 'campo' AND campo = ?"),
-    ultimoDoFogo: db.prepare(`SELECT MAX(quando) AS quando FROM eventos WHERE producao_id = ? AND tipo = '${DO_FOGO}' AND campo = ?`),
+    ultimoDaMarca: db.prepare('SELECT MAX(quando) AS quando FROM eventos WHERE producao_id = ? AND tipo = ? AND campo = ?'),
     // o evento mais novo de todos: a recuperação lê o quadro desde ele
     ultimoDeTodos: db.prepare('SELECT MAX(quando) AS quando FROM eventos'),
-    daProducao: db.prepare('SELECT designers, artes, artes_marcadas, artes_novas, artes_apagadas, artes_renomeadas, checklist_visto FROM producoes WHERE id = ?'),
+    daProducao: db.prepare('SELECT designers, artes, artes_marcadas, artes_novas, artes_apagadas, artes_renomeadas, checklist_visto, designers_das_artes FROM producoes WHERE id = ?'),
     // #255: as artes renomeadas (o checklist do card ou o texto do roteiro) e o checklist do card como estava na última leitura
     mudarRenomeadas: db.prepare('UPDATE producoes SET artes_renomeadas = ?, artes_novas = ?, artes_marcadas = ?, atualizada_em = ? WHERE id = ?'),
     mudarChecklistVisto: db.prepare('UPDATE producoes SET checklist_visto = ? WHERE id = ?'),
@@ -697,7 +731,8 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     passarORoteiro: db.prepare('UPDATE producoes SET roteiro_id = ?, atualizada_em = ? WHERE roteiro_id = ?'),
     passarORoteiroDaProducao: db.prepare('UPDATE producoes SET roteiro_id = ?, atualizada_em = ? WHERE id = ? AND roteiro_id = ?'),
     mudarFogos: db.prepare('UPDATE producoes SET fogo_das_artes = ?, atualizada_em = ? WHERE id = ?'),
-    comFogoParaPassar: db.prepare("SELECT id FROM producoes WHERE roteiro_id IS NOT NULL AND fogo_das_artes <> '{}'"),
+    mudarIas: db.prepare('UPDATE producoes SET ia_das_artes = ?, atualizada_em = ? WHERE id = ?'),
+    comFogoParaPassar: db.prepare("SELECT id FROM producoes WHERE roteiro_id IS NOT NULL AND (fogo_das_artes <> '{}' OR ia_das_artes <> '{}')"),
     mudarArtesDoCard: db.prepare('UPDATE producoes SET artes_novas = ?, artes_apagadas = ?, atualizada_em = ? WHERE id = ?'),
     mudarAtracao: db.prepare('UPDATE producoes SET atracao = ?, atualizada_em = ? WHERE id = ?'),
     mudarPrazo: db.prepare('UPDATE producoes SET prazo_em = ?, atualizada_em = ? WHERE id = ?'),
@@ -709,6 +744,7 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     ultimaApagada: db.prepare("SELECT id FROM eventos WHERE producao_id = ? AND tipo = 'arte-apagada' AND antes = ? ORDER BY quando DESC, anotado_em DESC LIMIT 1"),
     roteiroDaProducao: db.prepare('SELECT r.meta, r.doc, r.criado_em, r.n_artes FROM producoes p JOIN roteiros r ON r.id = p.roteiro_id WHERE p.id = ?'),
     mudarDesigners: db.prepare('UPDATE producoes SET designers = ?, atualizada_em = ? WHERE id = ?'),
+    mudarDesignersDasArtes: db.prepare('UPDATE producoes SET designers_das_artes = ?, atualizada_em = ? WHERE id = ?'),
     mudarArtesMarcadas: db.prepare('UPDATE producoes SET artes_marcadas = ?, atualizada_em = ? WHERE id = ?'),
     mudarPraca: db.prepare('UPDATE producoes SET praca = ?, atualizada_em = ? WHERE id = ?'),
     // #354: a Produção já tem o "criada" (o envio ou o aviso do card): o outro só confirma
@@ -901,7 +937,7 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     if (ev.tipo === 'campo') return q.ultimoDoCampo.get(id, ev.campo)?.quando ?? null;
     if (ev.tipo === 'etiqueta') return q.ultimoDaEtiquetaInteiro.get(id, ev.campo)?.quando ?? null;
     if (ev.tipo === 'fora-do-trello') return null;
-    if (ev.tipo === DO_FOGO) return q.ultimoDoFogo.get(id, ev.campo)?.quando ?? null;
+    if (ev.tipo === DO_FOGO || ev.tipo === DO_USO_DE_IA) return q.ultimoDaMarca.get(id, ev.tipo, ev.campo)?.quando ?? null;
     return q.ultimoDaEtapa.get(id, ...DA_ETAPA)?.quando ?? null;
   }
 
@@ -935,6 +971,13 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
       delete o[k];
       q.mudarOrigens.run(JSON.stringify(o), id);
     }
+    // #541: os designers da arte também
+    const d = designersDasArtesDaLinha(q.doId.get(id));
+    if (d[k] && k !== kp) {
+      d[kp] = d[k];
+      delete d[k];
+      q.mudarDesignersDasArtes.run(JSON.stringify(d), em, id);
+    }
   }
 
   /** O filme do evento "campo: filme" (#441): { id (null no digitado), titulo }, ou null. */
@@ -952,7 +995,21 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
   function mudarAProducao(id, ev, em, pracas) {
     const atual = () => q.daProducao.get(id) ?? {};
     if (['etapa', 'arquivada', 'desarquivada'].includes(ev.tipo)) q.mudarEtapa.run(ev.depois, ev.depois === 'arquivada' ? 1 : 0, ev.depois, ev.quando, em, id);
-    else if (DO_DESIGNER.includes(ev.tipo)) q.mudarDesigners.run(comOuSem(atual().designers, ev.depois ?? ev.antes, ev.tipo === 'designer-entrou'), em, id);
+    else if (DO_DESIGNER.includes(ev.tipo)) {
+      q.mudarDesigners.run(comOuSem(atual().designers, ev.depois ?? ev.antes, ev.tipo === 'designer-entrou'), em, id);
+      // #541: tirar a pessoa do card tira dela as artes (venha de onde vier: o card aberto, a etapa, o Trello)
+      if (ev.tipo === 'designer-saiu' && ev.antes) {
+        const r = tirarDoCard(designersDasArtesDaLinha(atual()), String(ev.antes));
+        if (r.de.length) q.mudarDesignersDasArtes.run(JSON.stringify(r.artes), em, id);
+      }
+    } else if (ev.tipo === DO_DESIGNER_DA_ARTE && ev.campo) {
+      const artes = designersDasArtesDaLinha(atual());
+      const k = chaveDeArte(String(ev.campo));
+      const lista = ev.depois ? porNaArte(artes[k] ?? [], String(ev.depois)) : tirarDaArte(artes[k] ?? [], String(ev.antes ?? ''));
+      if (lista.length) artes[k] = lista;
+      else delete artes[k];
+      q.mudarDesignersDasArtes.run(JSON.stringify(artes), em, id);
+    }
     else if (DA_ARTE.includes(ev.tipo)) q.mudarArtesMarcadas.run(comOuSem(atual().artes_marcadas, ev.depois ?? ev.antes, ev.tipo === 'arte-marcada'), em, id);
     else if (DAS_ARTES_DO_CARD.includes(ev.tipo)) {
       // #160: a apagada que foi incluída no card sai das incluídas; a da produção da arte entra nas apagadas. A que
@@ -1384,17 +1441,21 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     }
   }
 
-  /** O fogo guardado na Produção sem Roteiro (#174) acompanha o nome novo da arte (#364): a marca passa para a chave nova. */
+  /** O fogo e o uso de IA guardados na Produção sem Roteiro (#174, #548) acompanham o nome novo da arte (#364): a marca
+      passa para a chave nova. */
   function fogoComONome(id, antes, depois) {
     const l = q.doId.get(id);
     if (!l) return;
     // os irmãos de vários tipos guardam o fogo pelo nome sem o tipo (o da linha da arte)
     const r = renomeioNoTexto({ antes: String(antes), depois: String(depois) });
     const [ka, kd] = [chaveDeArte(r.antes), chaveDeArte(r.depois)];
-    const fogos = fogosDaLinha(l);
-    if (!ka || !kd || ka === kd || !(ka in fogos)) return;
-    const { [ka]: nivel, ...resto } = fogos;
-    q.mudarFogos.run(JSON.stringify(kd in resto ? resto : { ...resto, [kd]: nivel }), new Date().toISOString(), id);
+    if (!ka || !kd || ka === kd) return;
+    for (const marca of Object.keys(MARCAS_DA_ARTE)) {
+      const marcas = marcasDaLinha(l, marca);
+      if (!(ka in marcas)) continue;
+      const { [ka]: nivel, ...resto } = marcas;
+      gravarMarcas(id, marca, kd in resto ? resto : { ...resto, [kd]: nivel });
+    }
   }
 
   /** As dúvidas guardadas (#347), como estão na coluna. */
@@ -1536,7 +1597,8 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
    * nela (#174: as marcas { chave: 2 | 3 } da Produção sem Roteiro, ou as que ainda não passaram para ele) e as artes de
    * `artesFeitas`, cada feita com quem a marcou por último e quando (null quando o PROMeiro não sabe: a marcada antes
    * dos eventos). null sem a Produção ou arquivada.
-   * @returns { producao, meta, fogos, artes: [{ nome, itens, feita, marcada: { por, em } | null }] } | null
+   * O uso de IA guardado nela (#548) vem em `ias`, como o fogo.
+   * @returns { producao, meta, fogos, ias, artes: [{ nome, itens, feita, marcada: { por, em } | null }] } | null
    */
   function naJanela(id) {
     const l = typeof id === 'string' && id ? q.doId.get(id) : null;
@@ -1555,7 +1617,7 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
       const vezes = a.feita ? [a.nome, ...a.itens].map((x) => ultima.get(chaveDeArte(x))).filter(Boolean) : [];
       return { ...a, marcada: vezes.sort((x, y) => (x.em < y.em ? 1 : -1))[0] ?? null };
     });
-    return { producao: p, meta, fogos: fogosDaLinha(l), artes };
+    return { producao: p, meta, fogos: marcasDaLinha(l, 'fogo'), ias: marcasDaLinha(l, 'ia'), artes };
   }
 
   /**
@@ -1574,29 +1636,33 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     return r;
   }
 
+  const gravarMarcas = (id, marca, marcas) => (marca === 'ia' ? q.mudarIas : q.mudarFogos).run(JSON.stringify(marcas ?? {}), new Date().toISOString(), id);
+
   /**
-   * O fogo de uma arte da Produção sem Roteiro (#174), guardado nela, pela regra do Roteiro (fogoNoNivel): com `nivel`,
-   * fica nesse nível; sem ele, sobe um. Com `gravar: false` (a ação atrasada), só diz o que seria.
-   * @returns { antes, depois } (1, 2 ou 3), ou null sem a Produção
+   * O fogo (#174) ou o uso de IA (#548, `marca: 'ia'`) de uma arte da Produção sem Roteiro, guardado nela, pela regra
+   * do Roteiro: com `nivel`, fica nesse nível; sem ele, sobe um. Com `gravar: false` (a ação atrasada), só diz o que
+   * seria.
+   * @returns { antes, depois } (os níveis), ou null sem a Produção
    */
-  function fogoNaProducao(id, chave, { nivel = null, gravar = true } = {}) {
+  function fogoNaProducao(id, chave, { nivel = null, gravar = true, marca = 'fogo' } = {}) {
     const l = q.doId.get(id);
     if (!l) return null;
-    const { marcas, antes, depois } = fogoNoNivel(fogosDaLinha(l), chave, nivel);
-    if (gravar) q.mudarFogos.run(JSON.stringify(marcas ?? {}), new Date().toISOString(), id);
+    const { marcas, antes, depois } = MARCAS_DA_ARTE[marca].noNivel(marcasDaLinha(l, marca), chave, nivel);
+    if (gravar) gravarMarcas(id, marca, marcas);
     return { antes, depois };
   }
 
-  /** Esvazia o fogo guardado na Produção (#174): o fogo passou para o Roteiro ligado, ou a arte mudou nele. Só a
-      arte `chave`, quando dada. */
-  function soltarFogos(id, chave = null) {
+  /** Esvazia o fogo (ou o uso de IA, `marca: 'ia'`) guardado na Produção (#174): passou para o Roteiro ligado, ou a arte
+      mudou nele. Só a arte `chave`, quando dada. */
+  function soltarFogos(id, chave = null, marca = 'fogo') {
     const l = q.doId.get(id);
     if (!l) return;
-    const resto = chave === null ? {} : Object.fromEntries(Object.entries(fogosDaLinha(l)).filter(([k]) => k !== chave));
-    if (JSON.stringify(resto) !== JSON.stringify(fogosDaLinha(l))) q.mudarFogos.run(JSON.stringify(resto), new Date().toISOString(), id);
+    const atuais = marcasDaLinha(l, marca);
+    const resto = chave === null ? {} : Object.fromEntries(Object.entries(atuais).filter(([k]) => k !== chave));
+    if (JSON.stringify(resto) !== JSON.stringify(atuais)) gravarMarcas(id, marca, resto);
   }
 
-  /** As Produções com Roteiro ligado que ainda guardam fogo (#174): o fogo delas ainda tem de passar para o Roteiro. */
+  /** As Produções com Roteiro ligado que ainda guardam fogo ou uso de IA (#174, #548): ainda têm de passar para ele. */
   const comFogoParaPassar = () => q.comFogoParaPassar.all().map((l) => l.id);
 
   /**
@@ -2256,6 +2322,8 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     checklistVisto,
     mudancaDeArte,
     origensDasArtes,
+    /** Os designers da arte da Produção (#541): { chave da arte: [nomes] }. */
+    designersDasArtes: (id) => designersDasArtesDaLinha(q.doId.get(id)),
     nomeDoAutorNoTrello,
     fogoComONome,
     artesEmDuvida,

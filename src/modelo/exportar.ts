@@ -3,6 +3,7 @@ import { nomesDosTipos, normalizarSubtipo, siglaDoTipo, tiposDaArte, SCHEMA_VERS
 import { chaveDeArte } from './diferencas';
 import { contaAsProntas } from './alteracoes';
 import { enderecosNoTexto } from './marcaDaArte';
+import { usoDeIaDaArte } from './usoDeIa';
 
 /* Do documento do editor para o contrato de saída (JSON canônico).
    Função pura: o mesmo roteiro sempre gera a mesma saída, com os mesmos IDs. */
@@ -453,7 +454,7 @@ export function artesUnicas(artes: ArteSaida[]): ArteUnica[] {
 }
 
 /** O que vai ao Trello: cada arte uma vez, menos as que não vão ser produzidas (✕). A que já existe (✓, ou do acervo)
-    vai marcada (fora do checklist, na linha JÁ EXISTEM); cada uma leva a sua complexidade. */
+    vai marcada (fora do checklist, na linha JÁ EXISTEM); cada uma leva a sua complexidade e o seu uso de IA. */
 /**
  * As artes fora do texto da revisão sem Produção (#372): as incluídas pelo "+ arte" (`meta.artesForaDoTexto`) que o texto
  * não marca (pela chave). Marcada no texto depois, a arte vale como a do texto.
@@ -465,7 +466,7 @@ export function artesForaDoTextoDaRevisao(saida: Saida, meta: Pick<Meta, 'artesF
 
 /** As artes que vão ao card no envio (#372): as do texto (`artesDoEnvio`) e, depois, as fora do texto da revisão. */
 export function artesParaOCard(saida: Saida, meta: Meta) {
-  const fora = artesForaDoTextoDaRevisao(saida, meta).map((texto) => ({ texto, tipo: '', tipos: [] as string[], existe: false, complexidade: complexidadeDaArte(meta, chaveDeArte(texto)) }));
+  const fora = artesForaDoTextoDaRevisao(saida, meta).map((texto) => ({ texto, tipo: '', tipos: [] as string[], existe: false, complexidade: complexidadeDaArte(meta, chaveDeArte(texto)), usoDeIa: usoDeIaDaArte(meta, chaveDeArte(texto)) }));
   return [...artesDoEnvio(saida, meta), ...fora];
 }
 
@@ -477,7 +478,7 @@ export function artesDoEnvio(saida: Saida, meta: Meta) {
     .map((a) => {
       const k = chaveDeArte(a.texto);
       const tipos = a.subtipos.map(siglaDoTipo);
-      return { texto: a.texto, tipo: tipos.join(', '), tipos, existe: jaExiste.has(k), complexidade: complexidadeDaArte(meta, k) };
+      return { texto: a.texto, tipo: tipos.join(', '), tipos, existe: jaExiste.has(k), complexidade: complexidadeDaArte(meta, k), usoDeIa: usoDeIaDaArte(meta, k) };
     });
 }
 

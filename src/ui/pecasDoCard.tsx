@@ -263,7 +263,7 @@ export const CAMPO_DA_ALTERACAO: CampoDoMaisArte = { rotulo: 'O texto da altera�
  * mesma no card aberto e na revisão (#240).
  * @param antes quantas artes do pedido vêm antes (a numeração continua delas)
  */
-export function ListaDeAlteracoes({ alteracoes, antes, desde, fogo, notas, marcar, subirFogo, apagar, incluir, escreverNota, avisar }: {
+export function ListaDeAlteracoes({ alteracoes, antes, desde, fogo, notas, marcar, subirFogo, subirIa, apagar, incluir, escreverNota, avisar }: {
   alteracoes: readonly ArteDoCard[];
   antes: number;
   desde: ReadonlyMap<string, number>;
@@ -271,6 +271,7 @@ export function ListaDeAlteracoes({ alteracoes, antes, desde, fogo, notas, marca
   notas: Record<string, Comentario[]>;
   marcar?: (a: ArteDoCard) => void;
   subirFogo?: (a: ArteDoCard) => void;
+  subirIa?: (a: ArteDoCard) => void;
   apagar?: (a: ArteDoCard) => void;
   /** sem ele, sem o "+ alteração" (quem só olha) */
   incluir?: (texto: string) => void;
@@ -299,6 +300,7 @@ export function ListaDeAlteracoes({ alteracoes, antes, desde, fogo, notas, marca
                     fogo={fogo}
                     marcar={marcar ? () => marcar(a) : undefined}
                     subirFogo={subirFogo ? () => subirFogo(a) : undefined}
+                    subirIa={subirIa ? () => subirIa(a) : undefined}
                     apagar={apagar ? () => apagar(a) : undefined}
                     extra={
                       <button

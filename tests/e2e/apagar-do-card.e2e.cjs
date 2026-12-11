@@ -20,6 +20,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync, readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
+const { abrirOCardDoQuadro } = require('./card-do-quadro.cjs');
 const { checksVerdes, itensDoMenuDoCard, noMenuDoCard } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
@@ -60,18 +61,9 @@ async function entrar(navegador, url, email, hash, opcoes = {}) {
   const erros = [];
   p.on('pageerror', (e) => erros.push(String(e)));
   await p.goto(`${url}${hash}`);
-  await p.locator('.prod-bloco').first().waitFor({ timeout: 15000 });
+  await p.locator('.prod-card').first().waitFor({ timeout: 15000 });
   await p.waitForTimeout(700);
-  await abrirOSP(p);
   return { ctx, p, erros };
-}
-/** O SP pode começar recolhido (no máximo 3 praças abertas): abre. */
-async function abrirOSP(p) {
-  const recolhido = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
-  if (await recolhido.count()) {
-    await recolhido.click();
-    await p.waitForTimeout(700);
-  }
 }
 const capturar = async (p, nome) => {
   if (!CAPTURAS) return;
@@ -79,10 +71,12 @@ const capturar = async (p, nome) => {
   await p.waitForTimeout(450);
   await p.screenshot({ path: join(CAPTURAS, `${nome}.png`) });
 };
-const naColuna = (p, coluna) => p.evaluate((coluna) => [...document.querySelectorAll(`.prod-bloco[data-praca="SP"] .prod-coluna[data-coluna="${coluna}"] .vaga-y:not(.saindo) .prod-claquete-texto`)].map((e) => e.textContent.trim()), coluna);
-const cardDe = (p, texto) => p.locator('.vaga-y:not(.saindo) .prod-card', { has: p.locator('.prod-claquete-texto', { hasText: texto }) }).first();
+/** Os títulos dos cards da coluna da etapa (a das praças, na PROMeiro), sem a etiqueta da praça e sem a cópia que está saindo da vaga. */
+const naColuna = (p, etapa) => p.evaluate((etapa) => [...document.querySelectorAll(`.quadro-coluna[data-alvo="promeiro:pracas/${etapa}"] .prod-leve-titulo`)].filter((e) => !e.closest('.saindo')).map((e) => { const t = e.cloneNode(true); t.querySelector('.prod-leve-sigla')?.remove(); return t.textContent.replace(/\s+/g, ' ').trim(); }), etapa);
+const noQuadro = (p, texto) => p.waitForFunction((t) => [...document.querySelectorAll('.quadro-coluna .prod-leve-titulo')].some((e) => !e.closest('.saindo') && e.textContent.includes(t)), texto);
+const forado = (p, texto) => p.waitForFunction((t) => ![...document.querySelectorAll('.quadro-coluna .prod-leve-titulo')].some((e) => !e.closest('.saindo') && e.textContent.includes(t)), texto);
 async function abrirCard(p, texto) {
-  await cardDe(p, texto).click();
+  await abrirOCardDoQuadro(p, texto);
   const dialogo = p.getByRole('dialog');
   await dialogo.locator('.cu-corpo-do-card').waitFor();
   await p.waitForTimeout(500);
@@ -169,7 +163,7 @@ async function asCapturas(navegador, url) {
 /** O apagar de verdade: só no PROMeiro com o desfazer, e com o Trello depois do prazo. */
 async function oApagar(navegador, s, trello) {
   const { ctx, p, erros } = await entrar(navegador, s.url, DORA, '#/designer/producoes');
-  const contagem = () => p.locator('.prod-bloco[data-praca="SP"] .prod-coluna[data-coluna="entrada"]').first().innerText();
+  const contagem = () => p.locator('.quadro-coluna[data-alvo="promeiro:pracas/entrada"] .quadro-coluna-n').innerText();
   assert.deepEqual((await naColuna(p, 'entrada')).sort(), [NOVELA, SHOW].sort());
   const antes = await contagem();
   // só no PROMeiro: sai na hora, com a caixinha; o desfazer devolve igual
@@ -178,12 +172,12 @@ async function oApagar(navegador, s, trello) {
   await dialogo.locator('.cu-apagar-sim').click();
   await p.locator('.card-aberto-camada').waitFor({ state: 'detached' });
   await p.locator('.desfazer', { hasText: 'Apagou' }).waitFor();
-  await p.waitForFunction((t) => ![...document.querySelectorAll('.prod-coluna .vaga-y:not(.saindo) .prod-claquete-texto')].some((e) => e.textContent.includes(t)), 'Show da Tarde');
+  await forado(p, 'Show da Tarde');
   assert.deepEqual(await naColuna(p, 'entrada'), [NOVELA]);
   assert.notEqual(await contagem(), antes, 'a contagem acompanha');
   await capturar(p, 'designer-computador-claro-apagado');
   await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
-  await p.waitForFunction((t) => [...document.querySelectorAll('.prod-coluna .vaga-y:not(.saindo) .prod-claquete-texto')].some((e) => e.textContent.includes(t)), 'Show da Tarde');
+  await noQuadro(p, 'Show da Tarde');
   await p.waitForTimeout(600);
   assert.equal(await contagem(), antes, 'o desfazer devolve igual');
   assert.deepEqual(trello.apagados, [], 'nada sai do Trello');
@@ -204,9 +198,8 @@ async function oApagar(navegador, s, trello) {
   assert.equal(registro.registro[0].estado, 'feito');
   await p.locator('.desfazer').getByRole('button', { name: 'Fechar' }).click();
   await p.reload();
-  await p.locator('.prod-bloco').first().waitFor();
+  await p.locator('.prod-card').first().waitFor();
   await p.waitForTimeout(700);
-  await abrirOSP(p);
   assert.deepEqual(await naColuna(p, 'entrada'), [NOVELA], 'o apagado não volta');
   assert.deepEqual(erros, []);
   await ctx.close();

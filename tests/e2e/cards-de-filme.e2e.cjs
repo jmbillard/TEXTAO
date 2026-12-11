@@ -90,8 +90,17 @@ const REGISTROS = {
   ],
 };
 
-const coluna = (p, praca, k) => p.locator(`.prod-bloco[data-praca="${praca}"] .prod-coluna[data-coluna="${k}"]`);
-const claquetes = (p, praca, k) => coluna(p, praca, k).locator('.prod-claquete').evaluateAll((es) => es.map((e) => e.textContent.replace(/\s+/g, ' ').trim()));
+// #520: o quadro de fábrica (a PROMeiro): os Filmes num conjunto e as praças noutro, cada um com as suas etapas
+// #522: o card ligado a um filme mostra "Título (ano)" no lugar da claquete (também o da sessão: a atração diz quem é)
+const TELA_ESPACIAL = 'FILME ESPACIAL (2022)';
+const TELA_MAGO = 'DOUTOR MAGO NO MULTIVERSO (2022)';
+const coluna = (p, praca, k) => p.locator(`.quadro-coluna[data-alvo="promeiro:${praca === 'FILMES' ? 'filmes' : 'pracas'}/${k}"]`);
+const atracoes = (p, praca, k) => coluna(p, praca, k).locator('.prod-card:not(.saindo .prod-card) .prod-leve-atracao').allInnerTexts().then((ts) => ts.map((t) => t.trim()));
+const cardDoFilme = (p, texto) => p.locator('.quadro-conjunto[data-conjunto="promeiro:filmes"] .prod-card:not(.saindo .prod-card)', { has: p.locator('.prod-claquete', { hasText: texto }) });
+const claquetes = (p, praca, k) =>
+  coluna(p, praca, k)
+    .locator('.prod-claquete:not(.saindo .prod-claquete)')
+    .evaluateAll((es) => es.map((e) => [...e.querySelectorAll('.prod-claquete-texto')].map((t) => [...t.childNodes].filter((n) => !n.classList?.contains('sufixo-versoes')).map((n) => n.textContent).join('')).join('').replace(/\s+/g, ' ').trim()));
 const cardDe = (p, texto) => p.locator('.prod-card', { has: p.locator('.prod-claquete', { hasText: texto }) });
 const capturar = async (p, nome) => {
   if (!CAPTURAS) return;
@@ -159,10 +168,10 @@ async function osCaminhosDoFilme(navegador, s) {
           const celular = tela === 'celular';
           const { ctx, p, erros } = await abrir(navegador, s.url, { ...opcoes, colorScheme: tema }, funcao === 'designer' ? LIA : EDU);
           const tocar = (l) => (celular ? l.tap() : l.click());
-          await p.locator(`.prod-bloco[data-praca="${praca}"]`).waitFor();
-          const recolhido = p.locator(`.prod-bloco.recolhido[data-praca="${praca}"]`);
-          if (await recolhido.count()) await tocar(recolhido);
-          const alvo = cardDe(p, claquete).locator('.prod-claquete');
+          await p.locator('.prod-card').first().waitFor();
+          // o card ligado a um filme mostra o título do filme (#522): o do filme, no conjunto dos Filmes; o da sessão, pela atração
+          const doCard = praca === 'FILMES' ? cardDoFilme(p, pedaco.replace(/ \(\d+\)$/, '')) : p.locator('.quadro-conjunto[data-conjunto="promeiro:pracas"] .prod-card:not(.saindo .prod-card)', { has: p.locator('.prod-leve-atracao', { hasText: daAtracao }) });
+          const alvo = doCard.locator('.prod-leve-atracao').first();
           await alvo.scrollIntoViewIfNeeded();
           await tocar(alvo);
           const painel = p.getByRole('dialog');
@@ -277,20 +286,17 @@ async function principal() {
       const nome = tema === 'dark' ? 'escuro' : 'claro';
       const { ctx, p, erros } = await abrir(navegador, s.url, { viewport: { width: 1920, height: 1000 }, colorScheme: tema });
       // #282: os cards de filme no bloco dos Filmes (a praça sem opção no Trello), com ou sem designer
-      await p.locator('.prod-bloco[data-praca="FILMES"]').waitFor();
-      const filmes = p.locator('.prod-bloco.recolhido[data-praca="FILMES"]');
-      if (await filmes.count()) await filmes.click();
-      await p.locator('.prod-bloco[data-praca="FILMES"]:not(.recolhido)').waitFor();
-      await cardDe(p, 'FILME ESPACIAL').waitFor();
+      await coluna(p, 'FILMES', 'produzindo').waitFor();
+      await cardDoFilme(p, 'FILME ESPACIAL').waitFor();
       // o card de filme com designer em produção: nos Filmes, em Produzindo, uma vez só (não na praça do campo)
-      assert.deepEqual(await claquetes(p, 'FILMES', 'produzindo'), [ESPACIAL]);
-      // na praça SP, só o card da sessão (o do IBMS, #312), não o card de filme
-      assert.deepEqual((await claquetes(p, 'SP', 'produzindo')).sort(), [SESSAO_ESPACIAL, SESSAO_DA_TARDE].sort());
-      assert.equal(await cardDe(p, 'FILME ESPACIAL').count(), 1);
+      assert.deepEqual((await claquetes(p, 'FILMES', 'produzindo')).map((t) => t.toUpperCase()), [TELA_ESPACIAL]);
+      // na praça SP, só o card da sessão (o do IBMS, #312), não o card de filme: as atrações das sessões
+      assert.deepEqual((await atracoes(p, 'SP', 'produzindo')).sort(), ['Cinema Especial', 'Sessão da Tarde'].sort());
+      assert.equal(await cardDoFilme(p, 'FILME ESPACIAL').count(), 1);
       // #402: o designer na bolinha (o nome inteiro na dica)
-      assert.equal(await cardDe(p, 'FILME ESPACIAL').locator('.prod-bolinhas .cu-bolinha').getAttribute('aria-label'), 'Caio Prates');
+      assert.equal(await cardDoFilme(p, 'FILME ESPACIAL').locator('.prod-bolinhas .cu-bolinha').getAttribute('aria-label'), 'Caio Prates');
       // o legado sem designer: também nos Filmes, na Entrada
-      assert.deepEqual(await claquetes(p, 'FILMES', 'entrada'), [MAGO]);
+      assert.deepEqual((await claquetes(p, 'FILMES', 'entrada')).map((t) => t.toUpperCase()), [TELA_MAGO]);
       // o separador e o IGNORAR não aparecem
       assert.equal(await cardDe(p, 'SUPERCINE').count(), 0);
       assert.equal(await p.locator('.prod-claquete').evaluateAll((es) => es.filter((e) => e.textContent.trim() === 'CINEMA ESPECIAL').length), 0);
@@ -305,21 +311,18 @@ async function principal() {
     // para a praça), em Produzindo
     {
       const { ctx, p, erros } = await abrir(navegador, s.url, { viewport: { width: 1920, height: 1000 }, colorScheme: 'light' });
-      await p.locator('.prod-bloco[data-praca="FILMES"]').waitFor();
-      const filmes = p.locator('.prod-bloco.recolhido[data-praca="FILMES"]');
-      if (await filmes.count()) await filmes.click();
-      await cardDe(p, 'FILME ESPACIAL').waitFor();
+      await coluna(p, 'FILMES', 'produzindo').waitFor();
+      await cardDoFilme(p, 'FILME ESPACIAL').waitFor();
       // #402: no computador, o "+" do card pega (o "Produzir" saiu)
-      await cardDe(p, 'DOUTOR MAGO').getByRole('button', { name: /^Pegar/ }).click();
+      await cardDoFilme(p, 'DOUTOR MAGO').getByRole('button', { name: /^Pegar/ }).click();
       await coluna(p, 'FILMES', 'produzindo').locator('.prod-claquete', { hasText: 'DOUTOR MAGO' }).waitFor();
       assert.ok(escritas.includes(`POST /cards/${idDoCard(3)}/idMembers`), 'a Lia entrou no card do Trello');
       // a próxima leitura do Trello não desfaz
       await s.app.lerOsCardsDeFilme();
       await p.reload();
-      await p.locator('.prod-bloco[data-praca="FILMES"]').waitFor();
-      if (await filmes.count()) await filmes.click();
+      await coluna(p, 'FILMES', 'produzindo').waitFor();
       await coluna(p, 'FILMES', 'produzindo').locator('.prod-claquete', { hasText: 'DOUTOR MAGO' }).waitFor();
-      assert.ok(await cardDe(p, 'DOUTOR MAGO').locator('.cu-bolinha[data-dica="Lia Moraes (você)"]').count(), 'a bolinha da Lia no card');
+      assert.ok(await cardDoFilme(p, 'DOUTOR MAGO').locator('.prod-sair[data-dica^="Lia Moraes (você)"]').count(), 'a bolinha da Lia no card (a sua, a que sai do card)');
       await capturar(p, '02-cards-de-filme-pegou');
       assert.deepEqual(erros, []);
       await ctx.close();
@@ -328,7 +331,7 @@ async function principal() {
     // no celular
     {
       const { ctx, p, erros } = await abrir(navegador, s.url, { ...devices['iPhone 13'], colorScheme: 'dark' });
-      await cardDe(p, 'FILME ESPACIAL').waitFor();
+      await cardDoFilme(p, 'FILME ESPACIAL').waitFor();
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'no celular, sem rolar para o lado');
       await capturar(p, '03-cards-de-filme-celular');
       assert.deepEqual(erros, []);

@@ -7,7 +7,7 @@
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
-const { montar, abrir, cardDe, assentou, LIA, CHEFE } = require('./producoes/comum.cjs');
+const { montar, abrir, atracaoDe, assentou, LIA, CHEFE } = require('./producoes/comum.cjs');
 const CAPTURAS = process.env.CAPTURAS || '';
 const MICROFONE_FALSO = ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'];
 const FLUXO = 'http://n8n.falso/webhook/transcrever';
@@ -30,12 +30,8 @@ function n8nFalso() {
 async function abrirAConversa(c, viewport, colorScheme) {
   const aberto = await abrir(c.navegador, c.url, { viewport, colorScheme, permissions: ['microphone'] }, '#/designer/producoes', { email: LIA });
   const { p } = aberto;
-  const sp = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
-  await p.locator('.prod-bloco').first().waitFor();
-  if (await sp.count()) await sp.click();
-  const festa = cardDe(p, 'Festa na Praça').locator('.prod-claquete');
-  await festa.scrollIntoViewIfNeeded();
-  await festa.click();
+  await p.locator('.quadro-coluna').first().waitFor();
+  await atracaoDe(p, 'Festa na Praça').click();
   await p.getByRole('dialog').locator('.cu-area').waitFor();
   await p.locator('.conversa-do-card').waitFor({ timeout: 2000 }).catch(() => p.locator('.cu-conversa').click());
   await p.locator('.conversa-pe textarea').waitFor();

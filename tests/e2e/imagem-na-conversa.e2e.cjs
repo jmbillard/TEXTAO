@@ -14,7 +14,7 @@
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
-const { montar, abrir, cardDe, assentou, LIA, CHEFE, EDU } = require('./producoes/comum.cjs');
+const { montar, abrir, atracaoDe, assentou, LIA, CHEFE, EDU } = require('./producoes/comum.cjs');
 const { porNoCard } = require('./producoes/por-no-card.cjs');
 const CAPTURAS = process.env.CAPTURAS || '';
 
@@ -22,12 +22,8 @@ const CAPTURAS = process.env.CAPTURAS || '';
 async function abrirAConversa(c, viewport, colorScheme, email) {
   const aberto = await abrir(c.navegador, c.url, { viewport, colorScheme }, '#/designer/producoes', { email });
   const { p } = aberto;
-  const sp = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
-  await p.locator('.prod-bloco').first().waitFor();
-  if (await sp.count()) await sp.click();
-  const festa = cardDe(p, 'Festa na Praça').locator('.prod-claquete');
-  await festa.scrollIntoViewIfNeeded();
-  await festa.click();
+  await p.locator('.quadro-coluna').first().waitFor();
+  await atracaoDe(p, 'Festa na Praça').click();
   await p.getByRole('dialog').locator('.cu-area').waitFor();
   // com novidade, a conversa abre sozinha depois da leitura: espera um pouco antes de abrir à mão (senão o clique fecha)
   await p.locator('.conversa-do-card').waitFor({ timeout: 2000 }).catch(() => p.locator('.cu-conversa').click());

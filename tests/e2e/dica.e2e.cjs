@@ -10,7 +10,7 @@
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
-const { montar, abrir, cardDe, assentou, LIA } = require('./producoes/comum.cjs');
+const { montar, abrir, atracaoDe, assentou, LIA } = require('./producoes/comum.cjs');
 
 const CAPTURAS = process.env.CAPTURAS || '';
 if (CAPTURAS) mkdirSync(CAPTURAS, { recursive: true });
@@ -60,7 +60,7 @@ const dentroDaJanela = (d, onde) => {
     // ---------------------------------------------------------------- o computador
     {
       const { ctx, p, erros } = await abrir(c.navegador, c.url, { viewport: { width: 1440, height: 900 } });
-      await p.locator('.prod-bloco').first().waitFor();
+      await p.locator('.quadro-coluna').first().waitFor();
       await assentou(p);
       assert.deepEqual(await titlesNativos(p), [], 'as Produções sem title nativo');
       const perfil = p.locator('.barra-topo .perfil-botao');
@@ -128,11 +128,7 @@ const dentroDaJanela = (d, onde) => {
       await p.evaluate(() => document.getElementById('dica-no-pe')?.remove());
 
       // o card aberto: nenhum title nativo; o foco do teclado no × abre; o Esc fecha a Dica e o card
-      const sp = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
-      if (await sp.count()) await sp.click();
-      const festa = cardDe(p, 'Festa na Praça').locator('.prod-claquete');
-      await festa.scrollIntoViewIfNeeded();
-      await festa.click();
+      await atracaoDe(p, 'Festa na Praça').click();
       await p.getByRole('dialog').locator('.cu-area').waitFor();
       await assentou(p);
       assert.deepEqual(await titlesNativos(p), [], 'o card aberto sem title nativo');
@@ -165,7 +161,7 @@ const dentroDaJanela = (d, onde) => {
     // ---------------------------------------------------------------- o celular
     {
       const { ctx, p, erros } = await abrir(c.navegador, c.url, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-      await p.locator('.prod-bloco').first().waitFor();
+      await p.locator('.quadro-coluna').first().waitFor();
       await assentou(p);
       assert.deepEqual(await titlesNativos(p), [], 'no celular, sem title nativo');
       assert.deepEqual(await nomesCoerentes(p), [], 'aberta no celular, o aria da dica segue o texto que o CSS deixou à vista');

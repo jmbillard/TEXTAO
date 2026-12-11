@@ -10,6 +10,7 @@ import { nivelDaPrioridade } from './prioridade.ts';
 import { fraseDoAjuste } from './caminhosDoCard.ts';
 import { marcaNaTela, PRIMEIRA } from './letraEVersao.ts';
 import { acaoDoMotivo, juntarNoTempo } from './versoesDoTexto.ts';
+import { nivelDeUsoDeIa, NOME_DO_USO_DE_IA } from './usoDeIa.ts';
 
 /** O evento como a linha do tempo lê (o que a rota devolve a qualquer pessoa: sem os ids do Trello). */
 export interface EventoDaLinha {
@@ -297,6 +298,13 @@ function acaoDoEvento(e: EventoDaLinha, itens: string): QuemEAcao | null {
       return quem && nomeIgual(quem, e.depois) ? por('pegou') : quem ? por(`atribuiu ${e.depois ?? 'alguém'}`) : semQuem(`${e.depois ?? 'alguém'} entrou`);
     case 'designer-saiu':
       return quem && nomeIgual(quem, e.antes) ? por('saiu') : quem ? por(`tirou ${e.antes ?? 'alguém'}`) : semQuem(`${e.antes ?? 'alguém'} saiu`);
+    case 'designer-da-arte': {
+      // #541: a pessoa posta numa arte (ou tirada dela); quem se pôs a si mesmo "pegou" a arte
+      const pessoa = e.depois ?? e.antes ?? 'alguém';
+      const arte = e.campo ?? '';
+      if (quem && nomeIgual(quem, pessoa)) return por(e.depois ? `pegou a arte ${arte}` : `saiu da arte ${arte}`);
+      return quem ? por(e.depois ? `pôs ${pessoa} na arte ${arte}` : `tirou ${pessoa} da arte ${arte}`) : semQuem(e.depois ? `${pessoa} entrou na arte ${arte}` : `${pessoa} saiu da arte ${arte}`);
+    }
     case 'etapa':
       return e.depois === 'entregue' ? por('entregou') : comQuem(daEtapa(e.antes, e.depois));
     case 'arquivada':
@@ -375,6 +383,11 @@ function acaoDoEvento(e: EventoDaLinha, itens: string): QuemEAcao | null {
       return por(e.depois ? `montou a versão ${e.campo ?? ''}` : `desmarcou a versão ${e.campo ?? ''} montada`);
     case 'fogo':
       return por(`mudou o fogo de ${e.campo ?? 'uma arte'} para ${NIVEL_DO_FOGO[String(e.depois)] ?? e.depois}`);
+    case 'ia': {
+      // #548: o uso de IA da arte, pelo nome da faixa do campo do Trello
+      const n = nivelDeUsoDeIa(e.depois);
+      return por(n ? `mudou o uso de IA de ${e.campo ?? 'uma arte'} para ${NOME_DO_USO_DE_IA[n]}` : `tirou o uso de IA de ${e.campo ?? 'uma arte'}`);
+    }
     case 'campo':
       if (e.campo === 'prazo') return por(e.depois ? `${e.antes ? 'mudou o prazo para' : 'definiu o prazo:'} ${prazoCurto(e.depois)}` : 'tirou o prazo');
       if (e.campo === 'atracao') return por(e.depois ? `ligou a atração ${e.depois}` : 'desligou a atração');

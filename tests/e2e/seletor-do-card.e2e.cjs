@@ -3,17 +3,15 @@
 // do título) e o "+" das Campanhas, no computador; e o Esc e o clique fora continuam fechando.
 // `NODE_PATH=$(npm root -g) npm run e2e:seletor-do-card`. Nomes e dados fictícios.
 const assert = require('node:assert/strict');
-const { montar, abrir, cardDe, assentou, LIA, CHEFE } = require('./producoes/comum.cjs');
+const { montar, abrir, atracaoDe, assentou, LIA, CHEFE } = require('./producoes/comum.cjs');
 
 (async () => {
   const c = await montar();
   let falhou = false;
   try {
     const { ctx, p } = await abrir(c.navegador, c.url, { viewport: { width: 1440, height: 900 } }, '#/designer/producoes', { email: LIA });
-    const sp = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
-    await p.locator('.prod-bloco').first().waitFor();
-    if (await sp.count()) await sp.click();
-    const festa = cardDe(p, 'Festa na Praça').locator('.prod-claquete');
+    await p.locator('.quadro-coluna').first().waitFor();
+    const festa = atracaoDe(p, 'Festa na Praça');
     await festa.scrollIntoViewIfNeeded();
     await festa.click();
     const card = p.getByRole('dialog');
@@ -106,10 +104,8 @@ const { montar, abrir, cardDe, assentou, LIA, CHEFE } = require('./producoes/com
     // #509: no celular, o Status aberto pelo "…" fecha com o clique no "…"
     {
       const m = await abrir(c.navegador, c.url, { viewport: { width: 390, height: 800 } }, '#/designer/producoes', { email: LIA });
-      await m.p.locator('.prod-bloco').first().waitFor();
-      const sp = m.p.locator('.prod-bloco.recolhido[data-praca="SP"]');
-      if (await sp.count()) await sp.click();
-      await cardDe(m.p, 'Festa na Praça').locator('.prod-claquete').click();
+      await m.p.locator('.quadro-coluna').first().waitFor();
+      await atracaoDe(m.p, 'Festa na Praça').click();
       const cel = m.p.getByRole('dialog');
       await cel.locator('.cu-area').waitFor();
       await assentou(m.p);

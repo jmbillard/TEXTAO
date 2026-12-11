@@ -11,6 +11,7 @@
 const assert = require('node:assert/strict');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
+const { abrirOCardDoQuadro } = require('./card-do-quadro.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium;
@@ -97,9 +98,7 @@ async function volta(b, url, { visao, ap, area, fonte, curto = false }) {
   const erros = [];
   p.on('pageerror', (e) => erros.push(String(e)));
   await p.goto(`${url}#/designer/producoes`);
-  const c = p.locator('.prod-card', { hasText: CLAQUETE }).first();
-  await c.waitFor({ timeout: 30000 });
-  await c.click();
+  await abrirOCardDoQuadro(p, CLAQUETE);
   await p.getByRole('dialog').locator('.cu').waitFor();
   await p.waitForTimeout(900);
   const caixa = await p.evaluate(([s, curto]) => {
