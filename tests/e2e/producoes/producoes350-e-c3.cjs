@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { semCheckVerde } = require('../coerencia.cjs');
-const { COMPUTADOR, DEDO, EDU, INDO, LIA, abrir, arrastar, assentou, card, cardDe, coluna, devices, dm, ha, passamDaBorda, quieta, semRolagemDeLado, textos } = require('./comum.cjs');
+const { COMPUTADOR, DEDO, EDU, INDO, LIA, abrir, arrastar, assentou, card, cardDe, coluna, conjuntoDaPraca, devices, dm, ha, passamDaBorda, quieta, semRolagemDeLado, textos } = require('./comum.cjs');
 const { esquemasDaRodada, variantes, esquemaDe, ESTILOS } = require('../variantes.cjs');
 
 /**
@@ -56,7 +56,7 @@ async function asProducoesDo350(navegador, url, db, api) {
           assert.match(await festa.locator('.prod-bolinhas .cu-bolinha').first().evaluate((b) => b.dataset.dica ?? b.getAttribute('aria-label') ?? ''), new RegExp(LONGO), 'o nome inteiro na dica da bolinha');
           assert.deepEqual(await passamDaBorda(p), [], 'nada passa da borda do card');
           assert.equal(await coluna(p, 'VTS', 'produzindo').locator('.prod-card', { hasText: 'VT Upfront Enzo' }).count(), 1, 'o VT na Produzindo dos VTs');
-          assert.equal(await p.locator('.quadro-coluna[data-alvo="trello:FILMES/filmes"] .prod-card', { hasText: 'Filme da Tarde' }).count(), 1, 'o filme na coluna dos Filmes');
+          assert.equal(await p.locator('.quadro-conjunto[data-conjunto="promeiro:filmes"] .prod-card', { hasText: 'Filme da Tarde' }).count(), 1, 'o filme na coluna dos Filmes');
           await semRolagemDeLado(p, nome);
         });
         assert.deepEqual(erros, [], `${nome}: sem erro na página`);
@@ -103,8 +103,8 @@ async function aC3(navegador, url, db, api, chamadasAoTrello) {
   inserir.run('c3-muitos', `Cozinha Nova ${dm(-1)}`, 'G5', 'entregue', JSON.stringify(['Dora Lima', 'Enzo Prado', 'Caio Prates', 'Lia Moraes']), JSON.stringify(['NOVO HORÁRIO']), JSON.stringify(['NOVO HORÁRIO']), null, ha(3), ha(0), null, agoraIso, agoraIso);
   const limpo = { 'producoes.filtros': { semDesigner: false, meus: false }, 'producoes.visao': { visualizacao: 'kanban', agrupamento: 'praca' }, 'tema.estilo': 'classico' };
   for (const email of [LIA, EDU]) assert.equal((await fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': email, 'content-type': 'application/json' }, body: JSON.stringify(limpo) })).status, 200, 'as preferências limpas');
-  /** O quadro na opção Trello com o subgrupo pedido (o `abrir` põe o do dia). */
-  const comSubgrupo = (email, subgrupo) => fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': email, 'content-type': 'application/json' }, body: JSON.stringify({ 'producoes.quadro': { colunas: 'trello', subgrupo, ordem: {}, semSeparar: [] } }) });
+  /** O quadro com o subgrupo pedido (o de fábrica é o do dia). */
+  const comSubgrupo = (email, subgrupo) => fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': email, 'content-type': 'application/json' }, body: JSON.stringify({ 'producoes.quadro': { subgrupo, ordem: {}, semSeparar: [] } }) });
 
   /** Todo texto do quadro contra o fundo de verdade atrás dele (a tela fotografada sem as letras; o fundo é a mediana da
       caixa): devolve o que fica abaixo de 4,5:1. */
@@ -185,7 +185,7 @@ async function aC3(navegador, url, db, api, chamadasAoTrello) {
   const abrirAEntregue = async (p, praca) => {
     const col = coluna(p, praca, 'entregue');
     if ((await col.getAttribute('data-recolhida')) === 'true') await col.locator('.quadro-coluna-nome').click();
-    await p.waitForFunction((s) => document.querySelector(s)?.dataset.recolhida === undefined, `.quadro-coluna[data-alvo="trello:${praca}/entregue"]`);
+    await p.waitForFunction((s) => document.querySelector(s)?.dataset.recolhida === undefined, `.quadro-coluna[data-alvo="${conjuntoDaPraca(praca)}/entregue"]`);
     await assentou(p);
   };
   try {
@@ -268,7 +268,7 @@ async function aC3(navegador, url, db, api, chamadasAoTrello) {
     // ---------- "Em aprovação": um subgrupo do status na Produzindo ----------
     assert.equal((await comSubgrupo(LIA, 'status')).status, 200);
     {
-      const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 } }, '#/designer/producoes', { colunas: null });
+      const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 } }, '#/designer/producoes');
       await cardDe(p, 'Show Final').waitFor();
       await quieta(p);
       const subgrupos = await coluna(p, 'G5', 'produzindo').locator('.quadro-subgrupo').evaluateAll((ss) => ss.map((x) => [x.querySelector('.prod-dia-botao')?.textContent.replace(/\s+/g, ' ').trim(), [...x.querySelectorAll('.prod-claquete-texto')].map((t) => t.textContent.trim().split(' ').slice(0, 2).join(' '))]));

@@ -3,7 +3,7 @@ import { conferirConfiguracao, lerConfiguracao, lerPessoas, mudarPessoas, salvar
 import { desfazerAMao, estadoDasPracas, oQueMuda, pracasNovas, type ConferenciaDasPracas, type LigacoesDasPracas } from '../modelo/ligarPeloNome';
 import { desfazerAMaoDoCard, estadoDoCard, ligarAMaoNoCard, oQueMudaNoCard, type LigacoesDoCard } from '../modelo/ligarOCard';
 import { desfazerAMaoDosFilmes, estadoDosFilmes, ligarAMaoNosFilmes, oQueMudaNosFilmes, type LigacoesDosFilmes } from '../modelo/ligarOsFilmes';
-import type { Praca } from '../modelo/pracas';
+import { letrasDeFabrica, type Praca } from '../modelo/pracas';
 import type { TurnoDaEscala } from '../modelo/escala';
 import { horariosArrumados, oQueMudaNosHorarios, type HorarioDoCartao } from '../modelo/horariosDoCartao';
 import { comANova, type Escolha, type EscolhaNoCard, type Nova } from './TrelloEPracasDaConfiguracao';
@@ -152,6 +152,9 @@ export function useEstadoDaConfiguracao({ avisar, admin, permissoes, celular }: 
     const n = { ...nova, ...m };
     if (m.sigla !== undefined && n.palavrasSeguem) n.palavras = n.sigla;
     if (m.palavras !== undefined) n.palavrasSeguem = false;
+    // #560: as letras do selo seguem a sigla até alguém mexer nelas
+    if (m.sigla !== undefined && n.letrasSeguem) n.letras = letrasDeFabrica(n.sigla);
+    if (m.letras !== undefined) n.letrasSeguem = false;
     const deOutra = (sigla: string) => !!rascunho?.pracas.some((p) => p.sigla === sigla);
     if (m.sigla !== undefined && m.sigla !== nova.sigla && !deOutra(nova.sigla) && !deOutra(n.sigla))
       setRascunho((r) => r && { ...r, aMao: r.aMao.map((k) => (nova.sigla && k.startsWith(`${nova.sigla}.`) ? `${n.sigla}${k.slice(nova.sigla.length)}` : k)) });

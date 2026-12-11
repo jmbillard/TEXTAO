@@ -107,22 +107,18 @@ const ARTE = [
   linha('recProdE2e7', { card_ID: card(7), claquete: `RIO Show ${dm(2)}`, status: '["PRODUZINDO"]', designers: '["Dora Lima"]', arquivado: true, data_entrada: ha(2) }),
 ];
 
-/* #520: a bateria olha o quadro na opção Trello (uma praça por conjunto, nas três etapas), a mais perto dos blocos de
-   antes; o subgrupo do dia, o de fábrica. `colunas: null` deixa a escolha da pessoa (a de fábrica é a PROMeiro). */
-const QUADRO_DO_TRELLO = { colunas: 'trello', subgrupo: 'dia', ordem: {}, semSeparar: [] };
 /** O endereço da API do servidor montado (o `montar` deste processo). */
 let apiMontada = '';
 
-/** Abre a tela pelo helper (`chegar.cjs`; `ondeChegar` é o nome da tabela TELAS, ou um endereço `#/…` fora dela), com o vocabulário fictício e o quadro na opção Trello; `leituras` junta as
+/** Abre a tela pelo helper (`chegar.cjs`; `ondeChegar` é o nome da tabela TELAS, ou um endereço `#/…` fora dela), com o vocabulário fictício; `leituras` junta as
     leituras das Produções (a releitura a cada minuto). */
-async function abrir(navegador, url, opcoes, ondeChegar = 'producoes', { relogio = false, email = LIA, vocab = VOCAB, colunas = 'trello' } = {}) {
+async function abrir(navegador, url, opcoes, ondeChegar = 'producoes', { relogio = false, email = LIA, vocab = VOCAB } = {}) {
   const leituras = [];
   const tela = await abrirTela(navegador, { url, api: apiMontada }, ondeChegar || '#', {
     pessoa: email,
     contexto: opcoes,
     // vocab null: o vocabulário de verdade do servidor (#281: a atração cadastrada entra nele)
     vocab,
-    preferencias: colunas === 'trello' && apiMontada ? { 'producoes.quadro': QUADRO_DO_TRELLO } : undefined,
     async antes({ p }) {
       if (relogio) await p.clock.install();
       p.on('request', (r) => new URL(r.url()).pathname === '/api/producoes/por-praca' && leituras.push(r.url()));
@@ -150,16 +146,51 @@ const textos = async (l) => (await l.allTextContents()).map((t) => t.replace(/\s
 
 const hash = (p) => new URL(p.url()).hash;
 
-/** A coluna da etapa `k` da praça no quadro (a opção Trello: o conjunto `trello:<praça>`). */
-const coluna = (p, praca, k) => p.locator(`.quadro-coluna[data-alvo="trello:${praca}/${k}"]`);
+/** O conjunto do quadro onde a praça mora: a Filmes, ou as Praças (todas as outras juntas, cada card com a sigla da praça). */
+const conjuntoDaPraca = (praca) => (praca === 'FILMES' ? 'promeiro:filmes' : 'promeiro:pracas');
 
-/** As claquetes da coluna, só o nome (sem o sufixo das versões, #152, que versoesNosCards confere). */
+/** A coluna da etapa `k` do conjunto da praça no quadro (`promeiro:filmes/<etapa>` ou `promeiro:pracas/<etapa>`). */
+const coluna = (p, praca, k) => p.locator(`.quadro-coluna[data-alvo="${conjuntoDaPraca(praca)}/${k}"]`);
+
+/** O que separa os cards da praça dentro da coluna: nas Praças, a sigla dela no card; os VTs (praça sem opção, com o card
+    na praça de origem, G5 ou RJ) pela claquete "VT ..."; os Filmes têm a coluna só deles. */
+const DOS_VTS = /^\s*(RIO\s+)?VT\b/;
+const daPraca = (p, praca) => {
+  if (praca === 'FILMES') return {};
+  const vt = p.locator('.prod-claquete', { hasText: DOS_VTS });
+  if (praca === 'VTS') return { has: vt };
+  return { has: p.locator('.prod-leve-sigla', { hasText: new RegExp(`^\\s*${praca}\\s*$`) }), hasNot: vt };
+};
+
+/** Os cards da praça na coluna `k`. */
+const cardsDaPraca = (p, praca, k) => coluna(p, praca, k).locator('.prod-card:not(.saindo .prod-card)').filter(daPraca(p, praca));
+
+/** As claquetes da praça na coluna, só o nome (sem o sufixo das versões, #152, que versoesNosCards confere). */
 const claquetes = (p, praca, k) =>
-  coluna(p, praca, k)
-    .locator('.prod-claquete:not(.saindo .prod-claquete)')
+  cardsDaPraca(p, praca, k)
+    .locator('.prod-claquete')
     .evaluateAll((es) => es.map((e) => [...e.querySelectorAll('.prod-claquete-texto')].map((t) => [...t.childNodes].filter((n) => !n.classList?.contains('sufixo-versoes')).map((n) => n.textContent).join('')).join('').replace(/\s+/g, ' ').trim()));
 
-const contas = async (p, praca) => Promise.all(['entrada', 'produzindo', 'entregue'].map(async (k) => Number(await coluna(p, praca, k).locator('.quadro-coluna-n').textContent())));
+/** O "+ pedido" da Entrada onde a praça mora (nas Praças, o botão não leva a praça do card: a pessoa escolhe a dela no
+    seletor do pedido): clica e, no pedido novo, deixa a praça escolhida. Devolve o painel. */
+async function pedirNaPraca(p, praca, { escolher = true } = {}) {
+  await coluna(p, praca, 'entrada').getByRole('button', { name: '+ pedido' }).click();
+  const painel = p.getByRole('dialog');
+  await painel.locator('.pedido-avulso .cu-pracas').waitFor();
+  const dela = painel.locator('.cu-pracas [role="radio"]').filter({ hasText: new RegExp(`^\\s*${praca}\\s*$`) });
+  if (escolher && (await dela.getAttribute('aria-checked')) !== 'true') await dela.click();
+  return painel;
+}
+
+/** As divisórias por dia da coluna que têm card da praça (o nome do dia, e "recolhida, N" quando está recolhida). */
+const diasDaPraca = (p, praca, k) =>
+  coluna(p, praca, k)
+    .locator('.quadro-subgrupo')
+    .filter(daPraca(p, praca))
+    .locator('.prod-dia')
+    .evaluateAll((ds) => ds.map((d) => `${d.querySelector('.prod-dia-botao > span').textContent}${d.hasAttribute('data-recolhido') ? ` (recolhida, ${d.querySelector('.prod-conta')?.textContent})` : ''}`));
+
+const contas = async (p, praca) => Promise.all(['entrada', 'produzindo', 'entregue'].map((k) => cardsDaPraca(p, praca, k).count()));
 
 /** Abre a linha do tempo do card aberto (#349: ela vem sempre recolhida), e espera os itens. */
 async function abrirOTempo(painel, tocar = false) {
@@ -207,10 +238,12 @@ const passamDaBorda = (p) =>
     cs.flatMap((c) => {
       const r = c.getBoundingClientRect();
       // (o nome do botão que se expande, #239, fica recortado de propósito até o hover)
-      // (#412: o título de uma linha corta o que passa dele com as reticências, de propósito: conta só a caixa dele)
+      // (#412: o título de uma linha corta o que passa dele com as reticências, de propósito: conta só a caixa dele; o da
+      // linha da Lista, na densidade `linha`, também, com a sigla da praça ao lado)
+      const deLinha = (e) => e.classList.contains('numa-linha') || (c.dataset.densidade === 'linha' && e.classList.contains('prod-claquete'));
       return [...c.querySelectorAll('*')].filter((e) => !e.closest('.botao-que-se-expande-texto') && !e.parentElement.closest('.numa-linha')).filter((e) => {
         const q = e.getBoundingClientRect();
-        return q.width > 0 && (q.left < r.left - 0.5 || q.right > r.right + 0.5 || (e.scrollWidth > e.clientWidth + 1 && !e.classList.contains('numa-linha')));
+        return q.width > 0 && (q.left < r.left - 0.5 || q.right > r.right + 0.5 || (e.scrollWidth > e.clientWidth + 1 && !deLinha(e)));
       }).map((e) => `${c.querySelector('.prod-claquete').textContent} · ${e.className} ${JSON.stringify([r.left, r.right, e.getBoundingClientRect().left, e.getBoundingClientRect().right, e.scrollWidth, e.clientWidth])}`);
     }),
   );
@@ -601,4 +634,4 @@ async function capturarOCardEm(p, caminho) {
   await p.setViewportSize({ width, height: antes });
 }
 
-module.exports = { filtrosDaTela, filtroDaTela, visualizacao, aVista, montar, DEDO, RAIZ, chromium, devices, LIA, COMPUTADOR, RUI, CHEFE, EDU, CAPTURAS, VIDEO, GRAVACOES, VOCAB, DIA, agora, dm, ha, SEMANA, prazo, card, ANEXOS_NO_TRELLO, SHORT_LINKS, linha, PROJETOS, ARTE, abrir, nomeDoDia, semRolagemDeLado, capturar, textos, hash, coluna, claquetes, contas, abrirOTempo, frasesDoTempo, cardDe, medidasDosBlocos, passamDaBorda, versoesNosCards, gravarMovimento, movimento, quieta, assentou, escrito, designersDe, artesDoCard, INDO, mudarNoCard, ehLeituraDoChecklist, ehLeituraDaLista, leiturasDaLista, semAsLeituras, arrastar, calmo, recolhidos, contasRecolhido, ordemNaTela, PDF_DE_MENTIRA, PARAGRAFO, DOC_DA_FESTA, capturarOCard, abrirAsPracas, segurar, ladoALado, capturarOCardEm, chromium, devices };
+module.exports = { filtrosDaTela, filtroDaTela, visualizacao, aVista, montar, DEDO, RAIZ, chromium, devices, LIA, COMPUTADOR, RUI, CHEFE, EDU, CAPTURAS, VIDEO, GRAVACOES, VOCAB, DIA, agora, dm, ha, SEMANA, prazo, card, ANEXOS_NO_TRELLO, SHORT_LINKS, linha, PROJETOS, ARTE, abrir, nomeDoDia, semRolagemDeLado, capturar, textos, hash, coluna, cardsDaPraca, conjuntoDaPraca, claquetes, contas, daPraca, diasDaPraca, pedirNaPraca, abrirOTempo, frasesDoTempo, cardDe, medidasDosBlocos, passamDaBorda, versoesNosCards, gravarMovimento, movimento, quieta, assentou, escrito, designersDe, artesDoCard, INDO, mudarNoCard, ehLeituraDoChecklist, ehLeituraDaLista, leiturasDaLista, semAsLeituras, arrastar, calmo, recolhidos, contasRecolhido, ordemNaTela, PDF_DE_MENTIRA, PARAGRAFO, DOC_DA_FESTA, capturarOCard, abrirAsPracas, segurar, ladoALado, capturarOCardEm, chromium, devices };

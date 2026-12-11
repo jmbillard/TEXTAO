@@ -7,6 +7,7 @@ import { hojeEmSaoPaulo } from '../modelo/prazo';
 import { CardAberto, FecharOCardAberto } from './CardAberto';
 import { EtiquetaDaCampanha } from './EtiquetaDaCampanha';
 import { Icone } from './icones';
+import { SeloDaPraca } from './SeloDaPraca';
 import { BolinhaDeEstado, BotaoDoTrello, BotaoQueSeExpande, Vazio } from './pecas';
 import { ComPosterDoFilme, PessoaNoCard, TituloDoCard } from './pecasDoCard';
 import { ConteudoDaProducao, Secao } from './ProducaoAberta';
@@ -160,7 +161,7 @@ function CabecaDoCard({ c, titulo, nome, claquete, apelido, marca, podeApelidar,
         </div>
         {extra}
         <p className="cu-linha">
-          {r.meta.praca && <span className="cu-praca">{r.meta.praca}</span>}
+          {r.meta.praca && <SeloDaPraca praca={r.meta.praca} forma="solta" className="cu-praca" tam={12} />}
           {datas.entrou && (
             <span className="cr-data">
               entrou <b>{datas.entrou}</b>

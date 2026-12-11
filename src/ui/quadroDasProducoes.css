@@ -26,7 +26,6 @@
 @media (pointer: coarse) { .quadro-coluna-nome { min-height: 44px; margin-block: -10px; } }
 .quadro-coluna-nome > svg, .quadro-coluna-origem { flex: none; color: var(--tinta3); }
 .quadro-coluna-origem { display: inline-grid; place-items: center; }
-.quadro-coluna-praca { flex: none; color: var(--tinta3); font: 600 12px var(--sans); letter-spacing: 0.02em; }
 .quadro-coluna-texto { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .quadro-coluna-n { flex: none; color: var(--tinta3); font-weight: 500; font-variant-numeric: tabular-nums; }
 .quadro-coluna[data-recolhida] .quadro-coluna-texto { color: var(--tinta2); }
@@ -128,9 +127,7 @@
 .prod-leve-cabeca { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .prod-leve-titulo { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .prod-leve-titulo > .prod-claquete { flex: 1 1 auto; min-width: 0; font-size: 13.5px; line-height: 1.35; overflow-wrap: anywhere; }
-/* a etiqueta da praça e o trilho da barra: a tinta sobre o fundo do card, que aparece em qualquer tema e esquema (também
-   no fundo do card prioritário) */
-.prod-leve-sigla { flex: none; display: inline-flex; align-items: center; gap: 2px; padding: 0 5px 0 3px; border-radius: var(--raio-etiqueta); background: color-mix(in srgb, var(--tinta) 14%, transparent); color: var(--tinta2); font: 600 10.5px/17px var(--sans); letter-spacing: 0.02em; }
+/* a etiqueta da praça é o `SeloDaPraca` (seloDaPraca.css) */
 .prod-leve-atracao { display: flex; align-items: flex-start; gap: 6px; min-width: 0; color: var(--tinta3); font: 400 13px/1.35 var(--sans); overflow-wrap: anywhere; }
 .prod-leve-atracao > svg { flex: none; margin-top: 2px; }
 .prod-leve-artes { --dobra: 280ms; }

@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
-const { visualizacao, CAPTURAS, COMPUTADOR, DIA, EDU, LIA, abrir, assentou, calmo, capturarOCardEm, card, cardDe, coluna, devices, dm, ladoALado, nomeDoDia, semRolagemDeLado, textos } = require('./comum.cjs');
+const { visualizacao, CAPTURAS, COMPUTADOR, DIA, EDU, LIA, abrir, assentou, calmo, capturarOCardEm, card, cardDe, coluna, devices, dm, ladoALado, nomeDoDia, semRolagemDeLado, textos, pedirNaPraca } = require('./comum.cjs');
 const { esquemasDaRodada, temasDaRodada } = require('../variantes.cjs');
 
 /**
@@ -286,9 +286,7 @@ async function oPrazoSugerido(navegador, url, chamadasAoTrello, db) {
       await p.locator('.prod-bloco:not(.recolhido)[data-praca="SP"]').waitFor();
     }
     await p.waitForLoadState('networkidle');
-    await coluna(p, 'SP', 'entrada').getByRole('button', { name: '+ pedido' }).click();
-    const painel = p.getByRole('dialog');
-    await painel.locator('.pedido-avulso').waitFor();
+    const painel = await pedirNaPraca(p, 'SP');
     await painel.locator('.cu-pracas [role="radio"][aria-checked="true"]', { hasText: 'SP' }).waitFor();
     await painel.getByRole('textbox', { name: 'A claquete do pedido' }).fill(`ESTREIA DA SEMANA ${dm(6)} SP`);
     await painel.getByRole('button', { name: '+ arte' }).click();

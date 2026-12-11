@@ -8,7 +8,7 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 
 - [ ] A tela usa os componentes da vitrine (`docs/componentes.md`) sempre que o propósito é o mesmo.
 - [ ] Toda peça que não bate com a vitrine foi aprovada pelo usuário antes de subir. Na aprovação ele decide se o componente existente muda ou se ganha uma variação nova.
-- [ ] O que é do Trello (a opção de colunas Trello e o "Abrir no Trello") usa o logo de verdade do Trello; o ícone de linha do quadro fica para o que não é do Trello, como o layout Kanban (#538).
+- [ ] O que é do Trello (o "Abrir no Trello") usa o logo de verdade do Trello; o ícone de linha do quadro fica para o que não é do Trello, como o layout Kanban (#538).
 - [ ] As barras de rolagem (do quadro, das colunas e da Dock) têm a mesma aparência das do resto do app e somem sempre que não há interação.
 - [ ] Decisões do usuário sobre as peças do protótipo (10/12/2026):
   - **Mudam a peça do app:** o Kanban das Produções passa a ser o quadro dos conjuntos; o `CardDaTela` das Produções passa a ser o card leve; o `NomeDaClaquete` leva a regra sem A e sem V1; o `ArtesDoCard` abre pela barra das artes, em qualquer etapa; o `GenteDoCard` põe a sua bolinha primeiro e o clique nela tira você do card; a `DivisoriaRecolhivel` perde o fio em todo o app; os `GruposDasProducoes` saem e a Lista passa a ser o quadro em linhas.
@@ -38,7 +38,7 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 
 ## Colunas que aparecem
 
-- [ ] Coluna sem card não aparece, com ou sem filtro. A exceção são as colunas de etapa (Entrada, Produzindo e Entregue) da praça separada, que aparecem sempre, mesmo vazias, para receber o card arrastado.
+- [ ] Coluna sem card não aparece, com ou sem filtro. A exceção são as colunas de etapa (Entrada, Produzindo e Entregue) do conjunto separado em etapas, que aparecem sempre, mesmo vazias, para receber o card arrastado.
 
 ## Menu ⋮ da coluna
 
@@ -101,12 +101,11 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 ## Dock (computador e celular deitado)
 
 - [ ] Fica à esquerda, só com ícones.
-- [ ] Tem as seções LAYOUT (Lista ou Kanban), COLUNAS e FILTROS.
-- [ ] A seção COLUNAS tem só as opções Trello e PROMeiro, no seletor padrão do app (o mesmo do LAYOUT), sem editor.
-- [ ] O ícone do PROMeiro mantém as cores dele no modo escuro.
+- [ ] Tem as seções LAYOUT (Lista ou Kanban), SUBGRUPO e FILTROS.
+- [ ] Não tem seletor de colunas: o quadro é sempre o do PROMeiro (a coluna Filmes e a Praças, com as etapas automáticas), na Dock aberta, na recolhida e na faixa do celular em pé. O layout Trello (uma praça em cada coluna, nas três etapas) saiu a pedido do usuário (11/12/2026); quem o tinha guardado vê o PROMeiro, sem erro.
 - [ ] A seção SUBGRUPO usa botões no estilo laranja.
 - [ ] Um toque no subgrupo escolhido desliga a separação: a coluna fica sem subgrupos, numa lista só.
-- [ ] Os filtros das praças acompanham as colunas escolhidas: ficam ligadas as praças que estão no layout; com todas no layout, todas ligadas.
+- [ ] Os filtros das praças acompanham o quadro: ficam ligadas as praças que estão nele; com todas no quadro, todas ligadas.
 - [ ] Os seletores não mostram contagem; só os filtros mostram o número de cards.
 - [ ] No celular deitado, a Dock fica sempre recolhida.
 - [ ] Os filtros ligados (as praças e os demais) aparecem como pílulas pretas, na Dock aberta e na recolhida; na recolhida, sem a contagem dos cards.

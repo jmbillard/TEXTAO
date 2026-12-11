@@ -343,7 +343,7 @@ async function asFotosDo283(navegador, url, db, api, chamadasAoTrello, app) {
           const filmes = p.locator('.prod-bloco.recolhido[data-praca="FILMES"]');
           if (await filmes.count()) {
             await filmes.click();
-            await p.locator('.quadro-conjunto[data-conjunto="trello:FILMES"]').waitFor();
+            await p.locator('.quadro-conjunto[data-conjunto="promeiro:filmes"]').waitFor();
           }
           await quieta(p);
           await p.waitForFunction(() => [...document.querySelectorAll('img.prod-poster')].every((i) => i.complete));

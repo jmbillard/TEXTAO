@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { botoesDescentrados } = require('../coerencia.cjs');
-const { visualizacao, CHEFE, COMPUTADOR, EDU, LIA, PDF_DE_MENTIRA, abrir, assentou, capturar, capturarOCardEm, card, cardDe, coluna, devices, dm, ladoALado, leiturasDaLista, semRolagemDeLado, textos } = require('./comum.cjs');
+const { visualizacao, CHEFE, COMPUTADOR, EDU, LIA, PDF_DE_MENTIRA, abrir, assentou, capturar, capturarOCardEm, card, cardDe, coluna, devices, dm, ladoALado, leiturasDaLista, semRolagemDeLado, textos, pedirNaPraca } = require('./comum.cjs');
 const { esquemasDaRodada } = require('../variantes.cjs');
 
 /* ---------- #296: o botão principal que estica centra o texto ---------- */
@@ -30,11 +30,8 @@ async function asFotosDo296(navegador, url, db) {
     if (await kanban.count() && (await kanban.getAttribute('aria-checked')) !== 'true') await kanban.click();
     const sp = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
     if (await sp.count()) await sp.click();
-    const mais = coluna(p, 'SP', 'entrada').getByRole('button', { name: '+ pedido' });
-    await mais.scrollIntoViewIfNeeded();
-    await mais.click();
-    const painel = p.getByRole('dialog');
-    await painel.locator('.pedido-avulso').waitFor();
+    await coluna(p, 'SP', 'entrada').getByRole('button', { name: '+ pedido' }).scrollIntoViewIfNeeded();
+    const painel = await pedirNaPraca(p, 'SP');
     await p.locator('.card-aberto').evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).map((a) => a.finished)));
     await painel.getByRole('textbox', { name: 'A claquete do pedido' }).fill(festa.toUpperCase());
     await painel.getByRole('button', { name: '+ arte' }).click();
@@ -120,7 +117,7 @@ async function oPedidoAvulso(navegador, url, db, chamadasAoTrello, cardsCriados,
   const abrirOPedido = async (p) => {
     // a tela relida depois do pedido anterior não troca o botão no meio do clique
     await p.waitForLoadState('networkidle');
-    await coluna(p, 'SP', 'entrada').getByRole('button', { name: '+ pedido' }).click();
+    await pedirNaPraca(p, 'SP');
     const painel = p.getByRole('dialog');
     await painel.locator('.pedido-avulso .cu-pracas, .pedido-avulso .cu-praca').first().waitFor();
     await p.locator('.card-aberto').evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).map((a) => a.finished)));
@@ -135,10 +132,8 @@ async function oPedidoAvulso(navegador, url, db, chamadasAoTrello, cardsCriados,
     await abrirOSP(p);
     const antes = chamadasAoTrello.length;
     // 1. o pedido novo: o rascunho cresce do "+ pedido" da Entrada do SP
-    await coluna(p, 'SP', 'entrada').getByRole('button', { name: '+ pedido' }).click();
-    const painel = p.getByRole('dialog');
-    await painel.locator('.pedido-avulso').waitFor();
-    // a praça: a do bloco (a Lia pede em todas: a troca de praça do card, com o SP escolhido)
+    const painel = await pedirNaPraca(p, 'SP');
+    // a praça: nas Praças a pessoa escolhe a dela (a Lia pede em todas: a troca de praça do card, com o SP escolhido)
     await painel.locator('.cu-pracas [role="radio"][aria-checked="true"]', { hasText: 'SP' }).waitFor();
     // #282: os Filmes e os VTs depois das praças, pelo nome; e nada do seletor cortado (a primeira opção inteira, dentro
     // do raio, dentro do card)
@@ -358,8 +353,7 @@ async function oRascunhoDoPedido(navegador, url, db) {
   /** Espera o rascunho ser guardado (o instante depois da última mudança). */
   const guardado = () => p.waitForResponse((r) => r.url().endsWith('/api/producoes/pedido/rascunho') && r.request().method() === 'PUT');
   await abrirOSP();
-  await coluna(p, 'SP', 'entrada').getByRole('button', { name: '+ pedido' }).click();
-  await painel.locator('.pedido-avulso .cu-pracas').waitFor();
+  await pedirNaPraca(p, 'SP');
   // a cabeça: a praça, o "Arte nova | Alteração" (sem rótulo) e o prazo; sem a linha "O pedido"
   assert.equal(await painel.locator('.cu-cabeca .cu-linha .pedido-classificacao').count(), 1, 'a classificação na cabeça, na linha da praça e do prazo');
   assert.equal(await painel.locator('#pedido-classificacao, [data-secao="pedido-classificacao"]').count(), 0, 'sem a linha "O pedido"');
@@ -457,8 +451,7 @@ async function oRascunhoDoPedido(navegador, url, db) {
   assert.equal(db.prepare('SELECT count(*) AS n FROM rascunhos_do_pedido').get().n, 0, 'o rascunho sumiu');
   await p.reload();
   await abrirOSP();
-  await coluna(p, 'SP', 'entrada').getByRole('button', { name: '+ pedido' }).click();
-  await painel.locator('.pedido-avulso .cu-pracas').waitFor();
+  await pedirNaPraca(p, 'SP');
   assert.equal(await claquete.inputValue(), '', 'o pedido novo começa vazio');
   await p.keyboard.press('Escape');
   await painel.waitFor({ state: 'detached' });

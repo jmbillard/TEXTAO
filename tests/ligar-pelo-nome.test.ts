@@ -198,6 +198,21 @@ describe('conferir: o que não passa e o que muda', () => {
     ]);
   });
 
+  it('#560: as letras repetidas (ou que não são duas) são recusadas; o nome, as letras e o ícone entram no que muda', () => {
+    const repetidas = com('SP', { letras: 'RJ' });
+    const r = conferirPracas(repetidas, antes, QUADRO);
+    expect(r.ok).toBe(false);
+    expect(r.itens.filter((i) => i.tipo === 'erro').map((i) => `${i.titulo}: ${i.detalhe}`)).toEqual(['SP: letras RJ: Rio já usa RJ. Use outras.']);
+    expect(conferirPracas(com('SP', { letras: 'S' }), antes, QUADRO).itens.find((i) => i.tipo === 'erro')?.detalhe).toBe('são duas letras. Use outras.');
+    const certo = conferirPracas(com('SP', { nome: 'Sampa', letras: 'SA', icone: 'sol' }), antes, QUADRO);
+    expect(certo.ok).toBe(true);
+    expect(certo.muda).toEqual([
+      { oque: 'SP: nome', antes: 'São Paulo', depois: 'Sampa' },
+      { oque: 'SP: letras', antes: 'SP', depois: 'SA' },
+      { oque: 'SP: ícone', antes: 'pino', depois: 'sol', icone: true },
+    ]);
+  });
+
   it('o campo Praça precisa ser um campo de lista; vazio é só aviso', () => {
     const quadro = { ...QUADRO, campos: [...QUADRO.campos, { id: 'cTexto', nome: 'Praça', tipo: 'text', opcoes: [] }] };
     const r = conferirPracas({ ...antes, campoPraca: 'cTexto' }, antes, quadro);

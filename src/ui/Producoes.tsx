@@ -1,9 +1,8 @@
 import { artesNaClaquete } from '../modelo/pauta';
 import { createContext, Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as PointerDoReact, type ReactNode } from 'react';
 import { apelidoDaProducao, useApelidos } from '../dados/apelidos';
-import { ehDemonstracao } from '../dados/demonstracao';
 import { lembrarAOrdemDosCards, lembrarOQuadro, lerEscolhasDaArte, ordemDosCardsLembrada, quadroLembrado } from '../dados/armazenamento';
-import { podarAOrdemDosCards, type EscolhaDoQuadro, type OpcaoDasColunas, type OrdemDosCards, type Subgrupo } from '../modelo/quadroDasProducoes';
+import { podarAOrdemDosCards, type EscolhaDoQuadro, type OrdemDosCards, type Subgrupo } from '../modelo/quadroDasProducoes';
 import { QuadroDasProducoes } from './QuadroDasProducoes';
 import { etiquetaComparavel } from '../modelo/etiquetas';
 import { blocosRecolhidos, filtrosDasProducoes, lembrarFiltrosDasProducoes, lembrarVisaoDasProducoes, visaoDasProducoes, lerProducaoAberta, type ProducaoAberta as ProducaoLida, desfazerEtapaDaProducao, lembrarOrdemDasPracas, lembrarRecolhidos, diasLembrados, lembrarOsDias, tamanhosDasPracas, lembrarOsTamanhos, lerProducoesPorPraca, mudarEtapaDaProducao, mudarDesignerDaProducao, ordemDasPracas, armazenamento, lerPautaDaEdicao, minhasPracasNoPapel, mudarEdicaoDaClaquete, pode, desfazerOPedido, lerORascunhoDoPedido, guardarORascunhoDoPedido, type RascunhoDoPedidoLido } from '../dados/armazenamento';
@@ -24,8 +23,9 @@ import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
 import { Vagas } from './vagas';
 import { LER_ANDAMENTO_MS } from './fila';
 import { Icone } from './icones';
+import { SeloDaPraca } from './SeloDaPraca';
 import { useFiltroDasPrioridades } from './topoDaAgenda';
-import { BolinhaDeEstado, BotaoDeIncluir, BotaoQueSeExpande, Conta, DivisoriaRecolhivel, Marca, NadaNoFiltro, PilulaDeFiltro, tracoDe, Vazio } from './pecas';
+import { BolinhaDeEstado, BotaoDeIncluir, BotaoQueSeExpande, Conta, DivisoriaRecolhivel, NadaNoFiltro, PilulaDeFiltro, tracoDe, Vazio } from './pecas';
 // a contagem que pula (#159) mora nas peças (#223); a página da campanha a pega daqui, como antes
 export { Conta };
 import { CaixinhaDoDesfazer } from './desfazer';
@@ -134,14 +134,7 @@ const OPCOES_DA_VISUALIZACAO: readonly OpcaoDoSeletor<Visualizacao>[] = [
   { id: 'lista', nome: 'Lista', icone: <Icone nome="lista" tam={14} traco={2} />, dica: 'Lista: as linhas, em grupos' },
   { id: 'kanban', nome: 'Kanban', icone: <Icone nome="quadro" tam={14} traco={2} />, dica: 'Kanban: as colunas Entrada, Produzindo e Entregue' },
 ];
-/** #520, #521: as opções das COLUNAS do quadro e o subgrupo, na Dock. */
-const OPCOES_DAS_COLUNAS: readonly OpcaoDoSeletor<OpcaoDasColunas>[] = [
-  { id: 'trello', nome: 'Trello', icone: <Icone nome="trello" tam={14} />, dica: 'Colunas do Trello: uma praça em cada, nas três etapas' },
-  { id: 'promeiro', nome: 'PROMeiro', icone: <Marca icone />, dica: 'Colunas do PROMeiro: os Filmes e as Praças, com as etapas automáticas' },
-];
-/** Na demonstração, sem conector, nada fala do Trello (#436): a mesma opção com o nome da praça. */
-const opcoesDasColunas = (): readonly OpcaoDoSeletor<OpcaoDasColunas>[] =>
-  ehDemonstracao() ? [{ id: 'trello', nome: 'Praças', icone: <Icone nome="pino" tam={14} traco={2} />, dica: 'Colunas por praça: uma praça em cada, nas três etapas' }, OPCOES_DAS_COLUNAS[1]] : OPCOES_DAS_COLUNAS;
+/** #520, #521: as opções do subgrupo, na Dock. */
 const OPCOES_DO_SUBGRUPO: readonly OpcaoDoSeletor<NonNullable<Subgrupo>>[] = [
   { id: 'dia', nome: 'Dia', icone: <Icone nome="calendario" tam={14} traco={2} />, dica: 'Subgrupo do dia (um toque no escolhido desliga)' },
   { id: 'status', nome: 'Status', icone: <Icone nome="etiqueta" tam={14} traco={2} />, dica: 'Subgrupo do status (um toque no escolhido desliga)' },
@@ -747,12 +740,7 @@ function CardLeve({ c, hoje, acoes, abrir, como: Tag = 'li', forma: { densidade 
       </GrifoDaPrioridade>
     </span>
   );
-  const daPraca = sigla && c.praca && (
-    <span className="prod-leve-sigla" title={`Praça ${c.praca}`}>
-      <Icone nome="pino" tam={linha ? 10 : 11} traco={2} />
-      {c.praca}
-    </span>
-  );
+  const daPraca = sigla && c.praca && <SeloDaPraca praca={c.praca} className="prod-leve-sigla" tam={linha ? 10 : 11} />;
   const voceDesigner = voce?.papel === 'designer' ? voce.nome : null;
   const designerPeloNome = (n: string) => ({ nome: n, email: pessoas.find((p) => nomeComparavel(p.nome) === nomeComparavel(n))?.email ?? '', papel: 'Designer' });
   const cabeca = (
@@ -2028,7 +2016,6 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
             {!edicao && vista && vistaNasPracas && contas && (
               <DockDasProducoes
                 layout={{ opcoes: OPCOES_DA_VISUALIZACAO, escolhida: escolha.visualizacao, escolher: (visualizacao) => escolher({ visualizacao }) }}
-                colunas={{ opcoes: opcoesDasColunas(), escolhida: quadroEscolhido.colunas, escolher: (colunas) => mudarOQuadro({ ...quadroEscolhido, colunas }) }}
                 subgrupo={{ opcoes: OPCOES_DO_SUBGRUPO, escolhida: quadroEscolhido.subgrupo, escolher: (subgrupo) => mudarOQuadro({ ...quadroEscolhido, subgrupo }) }}
                 filtros={[
                   { id: 'semDesigner', nome: 'sem designer', icone: 'pessoas', n: contas.semDesigner, ligado: filtros.semDesigner, alternar: () => alternarFiltro('semDesigner') },
@@ -2036,7 +2023,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
                   { id: 'prioridades', nome: 'prioridades', icone: 'sirene', n: nPrioridades, ligado: prioridades.ligado, alternar: prioridades.alternar },
                 ]}
                 pracas={{
-                  opcoes: naOrdem(vista.blocos, ordem).map((b) => ({ id: b.praca, sigla: b.semOpcao ? b.nome : b.praca, nome: b.nome, n: COLUNAS_DO_BLOCO.reduce((n, k) => n + b.colunas[k].length, 0), ligada: !pracasDesligadas.has(b.praca), ...(b.praca === filmes ? { icone: 'filme' as const } : {}) })),
+                  opcoes: naOrdem(vista.blocos, ordem).map((b) => ({ id: b.praca, sigla: siglaDoBloco(b), nome: b.nome, n: COLUNAS_DO_BLOCO.reduce((n, k) => n + b.colunas[k].length, 0), ligada: !pracasDesligadas.has(b.praca), ...(b.praca === filmes ? { icone: 'filme' as const } : {}) })),
                   alternar: (praca) =>
                     setPracasDesligadas((d) => {
                       const n = new Set(d);

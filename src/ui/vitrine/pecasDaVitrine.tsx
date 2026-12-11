@@ -12,6 +12,7 @@ import { BalaoAoPassar } from '../BalaoAoPassar';
 import { BalaoDaDica } from '../Dica';
 import { BalaoDeInfo } from '../BalaoDeInfo';
 import { EscolhaNoBalao } from '../BalaoDeEscolha';
+import { OPCOES_DO_ICONE, SeloDaPraca } from '../SeloDaPraca';
 import { BuscaNaLupa } from '../BuscaNaLupa';
 import { CaixaQueSobe } from '../CaixaQueSobe';
 import { BotaoDeCopiar, CaminhosDoFilme } from '../CaminhosDaArte';
@@ -177,7 +178,6 @@ function MenuNaVitrine() {
 /** A Dock das Produções (#521) com dados fictícios: as escolhas e os filtros mudam só na vitrine. */
 function DockNaVitrine({ comeca }: { comeca: 'aberta' | 'recolhida' | 'faixa' }) {
   const [layout, setLayout] = useState<'lista' | 'kanban'>('kanban');
-  const [colunas, setColunas] = useState<'trello' | 'promeiro'>('promeiro');
   const [subgrupo, setSubgrupo] = useState<'dia' | 'status' | null>('dia');
   const [ligados, setLigados] = useState<ReadonlySet<string>>(new Set(['prioridades']));
   const [desligadas, setDesligadas] = useState<ReadonlySet<string>>(new Set());
@@ -191,7 +191,6 @@ function DockNaVitrine({ comeca }: { comeca: 'aberta' | 'recolhida' | 'faixa' })
     <DockDasProducoes
       comeca={comeca}
       layout={{ opcoes: [{ id: 'lista', nome: 'Lista', icone: <Icone nome="lista" tam={14} traco={2} /> }, { id: 'kanban', nome: 'Kanban', icone: <Icone nome="quadro" tam={14} traco={2} /> }], escolhida: layout, escolher: setLayout }}
-      colunas={{ opcoes: [{ id: 'trello', nome: 'Trello', icone: <Icone nome="trello" tam={14} /> }, { id: 'promeiro', nome: 'PROMeiro', icone: <Marca icone /> }], escolhida: colunas, escolher: setColunas }}
       subgrupo={{ opcoes: [{ id: 'dia', nome: 'Dia', icone: <Icone nome="calendario" tam={14} traco={2} /> }, { id: 'status', nome: 'Status', icone: <Icone nome="etiqueta" tam={14} traco={2} /> }], escolhida: subgrupo, escolher: setSubgrupo }}
       filtros={(
         [
@@ -579,6 +578,14 @@ export const VITRINE: Record<string, NaVitrine> = {
   NumeroCirculado: { grupo: 'estado', variacoes: [v('um número', () => <NumeroCirculado>3</NumeroCirculado>), v('outro traço', () => <NumeroCirculado traco={2}>12</NumeroCirculado>)] },
   Conta: { grupo: 'estado', variacoes: [v('a conta', () => <Conta n={4} rotulo="4 cards" />)] },
   EtiquetaDeNovo: { grupo: 'estado', variacoes: [v('novo', () => <EtiquetaDeNovo texto="novo" />)] },
+  SeloDaPraca: {
+    grupo: 'estado',
+    nota: 'O ícone e as duas letras da praça (#560), escolhidos na Configuração. A sigla fica só como chave.',
+    variacoes: [
+      v('no card leve', () => <SeloDaPraca praca={{ nome: 'Filmes', letras: 'FI', icone: 'filme' }} />),
+      v('solta (a linha do card)', () => <SeloDaPraca praca={{ nome: 'Internacional', letras: 'IN', icone: 'megafone' }} forma="solta" className="cu-praca" tam={12} />),
+    ],
+  },
   EtiquetaMudou: { grupo: 'estado', variacoes: [v('mudou', () => <EtiquetaMudou />)] },
   EtiquetaDoCard: {
     grupo: 'estado',
@@ -724,6 +731,7 @@ export const VITRINE: Record<string, NaVitrine> = {
       )),
       v('vazio', () => <EscolhaNoBalao rotulo="Categoria" valor="" escolher={nada} opcoes={[{ id: 'a', nome: 'Variedades' }]} />),
       v('desligado', () => <EscolhaNoBalao rotulo="Praça" valor="sp" escolher={nada} opcoes={[{ id: 'sp', nome: 'SP' }]} disabled />),
+      v('grade de ícones', () => <ComValor inicial="megafone">{(e, m) => <EscolhaNoBalao grade rotulo="Ícone de Internacional" titulo="Ícone" subtitulo="Internacional" valor={e} escolher={m} opcoes={OPCOES_DO_ICONE} largura={260} />}</ComValor>),
     ],
   },
   BalaoAoPassar: { grupo: 'baloes', variacoes: [v('ao passar o mouse', () => <BalaoAoPassar botao={<Icone nome="olho" tam={16} />} rotulo="Quem viu" balao={<p>Ana Exemplo e Beto Fictício viram.</p>} />)] },
@@ -872,8 +880,8 @@ export const VITRINE: Record<string, NaVitrine> = {
     grupo: 'card',
     nota: 'O quadro das Produções com dados fictícios: arrastar muda a etapa só na vitrine.',
     variacoes: [
-      v('PROMeiro', () => <QuadroNaVitrine />, { largo: true }),
-      v('Trello, sem subgrupo', () => <QuadroNaVitrine inicial={{ ...QUADRO_DE_FABRICA, colunas: 'trello', subgrupo: null }} />, { largo: true }),
+      v('Padrão', () => <QuadroNaVitrine />, { largo: true }),
+      v('Sem subgrupo', () => <QuadroNaVitrine inicial={{ ...QUADRO_DE_FABRICA, subgrupo: null }} />, { largo: true }),
       v('a Lista', () => <QuadroNaVitrine linhas />, { largo: true }),
     ],
   },

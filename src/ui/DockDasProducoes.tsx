@@ -1,6 +1,6 @@
 /* A Dock das Produções (#521, spec #519): os controles do quadro numa barra à esquerda, no computador e no celular
    deitado, e numa faixa presa no topo do quadro, no celular em pé. As seções, nesta ordem:
-   - LAYOUT: Lista ou Kanban; COLUNAS: Trello ou PROMeiro (os dois no `SeletorComIcones` do app);
+   - LAYOUT: Lista ou Kanban (no `SeletorComIcones` do app);
    - SUBGRUPO: o dia ou o status, nos botões laranja (o `SeletorComIcones` laranja); um toque no escolhido desliga;
    - FILTROS: "sem designer", "meus cards", "prioridades" e as praças (a Filmes com o ícone do filme), na
      `PilulaDeFiltro`; ligado, a pílula preta.
@@ -43,9 +43,8 @@ interface Escolha<T extends string> {
   escolher: (id: T) => void;
 }
 
-export interface PropsDaDock<V extends string, C extends string, S extends string> {
+export interface PropsDaDock<V extends string, S extends string> {
   layout: Escolha<V>;
-  colunas: Escolha<C>;
   /** escolhida null: sem subgrupo, a coluna numa lista só */
   subgrupo: { opcoes: readonly OpcaoDoSeletor<S>[]; escolhida: S | null; escolher: (s: S | null) => void };
   filtros: readonly FiltroDaDock[];
@@ -91,7 +90,7 @@ function lembrar(aberta: boolean) {
   }
 }
 
-export function DockDasProducoes<V extends string, C extends string, S extends string>({ layout, colunas, subgrupo, filtros, pracas, comeca, children }: PropsDaDock<V, C, S>) {
+export function DockDasProducoes<V extends string, S extends string>({ layout, subgrupo, filtros, pracas, comeca, children }: PropsDaDock<V, S>) {
   const emPe = useNoCelularEmPe() || comeca === 'faixa';
   const [aberta, setAberta] = useState(() => (comeca ? comeca === 'aberta' : abertaDeInicio()));
   const mudar = (sim: boolean) => {
@@ -119,10 +118,6 @@ export function DockDasProducoes<V extends string, C extends string, S extends s
           </button>
         </span>
         {seletor('Layout', 'visualizacao', layout)}
-      </div>
-      <div className="dock-secao">
-        <span className="dock-rotulo">Colunas</span>
-        {seletor('Colunas', 'colunas', colunas)}
       </div>
       <div className="dock-secao">
         <span className="dock-rotulo">Subgrupo</span>
@@ -171,8 +166,6 @@ export function DockDasProducoes<V extends string, C extends string, S extends s
         </>
       )}
       {seletor('Layout', 'visualizacao', layout)}
-      <span className="dock-fio" />
-      {seletor('Colunas', 'colunas', colunas)}
       <span className="dock-fio" />
       {doSubgrupo}
       <span className="dock-fio" />

@@ -22,7 +22,7 @@ async function produzindoComEspaco(navegador, url, db) {
     assert.equal(new Set(cs.map((c) => c.w)).size, 1, `${onde}: todas as colunas com a mesma largura, com e sem card (${JSON.stringify(cs)})`);
     for (const c of cs.filter((x) => x.recolhida)) assert.ok(c.h < 80, `${onde}: ${c.coluna}, a recolhida só com o topo (${c.h} px)`);
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${onde}: a página não rola para o lado`);
-    assert.ok(await p.locator('.quadro-grade').evaluate((q) => q.scrollWidth > q.clientWidth), `${onde}: o quadro rola de lado dentro dele`);
+    assert.ok(await p.locator('.quadro-grade').evaluate((q) => ['auto', 'scroll'].includes(getComputedStyle(q).overflowX)), `${onde}: o quadro rola de lado dentro dele (com poucas colunas, só se faltar espaço)`);
   };
   for (const tema of esquemasDaRodada()) {
     const nome = tema === 'dark' ? 'escuro' : 'claro';
