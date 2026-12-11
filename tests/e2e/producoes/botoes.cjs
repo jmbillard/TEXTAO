@@ -452,7 +452,7 @@ async function artesFeitas(navegador, url, db) {
   const show = cardDe(p, 'Show da Noite');
   await show.waitFor();
   assert.equal(await artesDoCard(show), '1/3 artes');
-  const borda = await show.evaluate((el) => [el, el.querySelector('.prod-artes, .prod-lista-artes')].map((x) => getComputedStyle(x).borderLeftWidth));
+  const borda = await show.evaluate((el) => [el, el.querySelector('.prod-artes, .prod-lista-artes, .prod-leve-artes .pa-artes')].map((x) => getComputedStyle(x).borderLeftWidth));
   assert.ok(borda.every((w) => parseFloat(w) <= 1), `sem faixa na borda esquerda (${borda.join(', ')})`);
   await capturar(p, '17-producoes-artes-feitas');
   assert.deepEqual(erros, []);

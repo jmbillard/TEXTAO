@@ -199,17 +199,15 @@ async function aC3(navegador, url, db, api, chamadasAoTrello) {
       assert.deepEqual(await contrasteDoQuadro(p), [], `computador ${tema}: todo texto a 4,5:1 ou mais`);
       const novela = cardDe(p, 'Novela Sinfonia');
       assert.ok(await novela.evaluate((c) => !!(c.querySelector('.prod-leve-pilulas').compareDocumentPosition(c.querySelector('.prod-claquete')) & Node.DOCUMENT_POSITION_FOLLOWING)), 'as pílulas do status antes da claquete');
-      // as artes: a barra "2/8" abre a lista, sem abrir o card: até 5, as feitas riscadas, e o "+3 artes" abre o resto
+      // as artes: a barra "2/8" abre a lista, sem abrir o card: a lista numerada do protótipo (#519), com todas as artes e
+      // as feitas riscadas
       assert.equal((await novela.locator('.barra-das-artes-conta').textContent()).trim(), '2/8', 'a barra das artes');
       await novela.locator('.barra-das-artes-botao').click();
       await assentou(p);
-      assert.equal(await novela.locator('.prod-leve-artes li').count(), 5, 'até 5 artes à vista');
-      assert.equal(await novela.locator('.prod-leve-artes li.feita .riscado-mao').count(), 2, 'as feitas riscadas à mão');
-      await novela.getByRole('button', { name: '+3 artes' }).click();
-      assert.equal(await novela.locator('.prod-leve-artes li').count(), 8, 'o "+3 artes" abre a lista toda');
-      assert.equal(await p.locator('[role="dialog"]').count(), 0, 'a barra e o "+N" não abrem o card');
-      await novela.getByRole('button', { name: 'menos' }).click();
-      assert.equal(await novela.locator('.prod-leve-artes li').count(), 5, 'e "menos" fecha');
+      assert.equal(await novela.locator('.prod-leve-artes li.pa-arte').count(), 8, 'todas as artes à vista');
+      assert.equal(await novela.locator('.prod-leve-artes li.marcada .riscado-mao').count(), 2, 'as feitas riscadas à mão');
+      assert.equal(await novela.locator('.prod-mais-artes').count(), 0, 'sem o "+N artes"');
+      assert.equal(await p.locator('[role="dialog"]').count(), 0, 'a barra não abre o card');
       await novela.locator('.barra-das-artes-botao').click();
       await assentou(p);
       // as bolinhas: as iniciais na cor de cada um, sobrepostas, que se afastam no hover; com 4, 2 e o "+2"

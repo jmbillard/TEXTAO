@@ -138,9 +138,12 @@
 .prod-leve-artes > div { margin-inline: 0; padding-inline: 0; }
 /* a folga do pincel do grifo (#210) só à esquerda: à direita, a claquete fica dentro do título */
 .prod-leve-titulo > .prod-claquete:has(> .marca-texto, > .grifo-prioridade > .marca-texto) { margin-inline-end: 0; }
-.prod-leve-artes ol.pa-artes { margin: 8px 0 0; }
+/* dentro da largura do card, sem a folga de lado do card aberto */
+.prod-leve-artes ol.cu-artes.artes.so-lista.pa-artes { margin: 8px 0 0; }
 /* só para ler: no toque, o nome inteiro quebra a linha (o corte numa linha é do item que abre o campo do lápis) */
 .prod-leve-artes .pa-artes li.toque .txt b { white-space: normal; overflow-wrap: anywhere; }
+/* nada se toca na lista do card leve: sem a área de toque da bolinha */
+.prod-leve-artes .artes.so-lista .b::after { content: none; }
 .prod-card.leve > .prod-leve-pe { display: flex; align-items: center; justify-content: flex-start; gap: 10px; min-width: 0; margin-top: 10px; min-height: 26px; }
 .prod-leve-prazo { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; min-width: 0; padding: 3px 8px 3px 6px; border-radius: 7px; background: var(--neutro); color: var(--tinta2); font-size: 12px; overflow-wrap: anywhere; }
 .prod-leve-prazo > svg { flex: none; color: var(--tinta3); }
