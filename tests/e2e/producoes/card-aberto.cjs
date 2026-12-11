@@ -104,6 +104,13 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
       await painel.getByRole('button', { name: 'Atribuir um designer' }).click();
       await p.locator('.cu-balao-designer li button', { hasText: 'Caio Prates' }).click();
       await painel.locator('.cu-pessoa', { hasText: 'Caio' }).waitFor();
+      // 10/12: o balão fica aberto, com a bolinha da pessoa (sem caixa de marcar) e o escolhido tingido; outro toque tira
+      const caio = p.locator('.cu-balao-designer li button', { hasText: 'Caio Prates' });
+      await caio.and(p.locator('[aria-pressed="true"].escolhida')).waitFor({ timeout: 3000 });
+      assert.equal(await p.locator('.cu-balao-designer .cfg-marcar').count(), 0, 'sem caixa de marcar no balão do +');
+      assert.ok(await caio.locator('.cu-bolinha').count(), 'a bolinha da pessoa na linha');
+      await p.keyboard.press('Escape');
+      await p.locator('.cu-balao-designer').waitFor({ state: 'detached' });
       await assentou(p);
       await capturar(p, `20-card-aberto-${nome}-campos`);
       // #233: o clique no designer abre o balão da pessoa, com o "Tirar da Produção"

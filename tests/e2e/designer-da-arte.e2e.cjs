@@ -138,6 +138,18 @@ async function rodada(navegador, s, { tema, celular }) {
   assert.deepEqual(await bolinhasDe(painel, 'HOJE'), [], `${onde}: sem bolinha`);
   await capturar(p, `01-card-${nome}`);
 
+  // o "+" dos designers do topo: o mesmo balão, com a bolinha de cada pessoa e a Lia (do card) no fundo tingido
+  await painel.getByRole('button', { name: 'Atribuir um designer' }).click();
+  const baloDoMais = p.locator('.cu-balao-designer');
+  await baloDoMais.waitFor({ timeout: 3000 });
+  assert.equal(await baloDoMais.locator('.cfg-marcar').count(), 0, `${onde}: o "+" sem caixa de marcar`);
+  await baloDoMais.locator('button[data-valor="Lia Moraes"][aria-pressed="true"].escolhida').waitFor({ timeout: 3000 });
+  assert.equal(await baloDoMais.locator('button[data-valor="Rui Costa"]').getAttribute('aria-pressed'), 'false', `${onde}: o Rui fora do card`);
+  assert.equal(await baloDoMais.locator('li button .cfg-pessoa .cu-bolinha').count(), 4, `${onde}: uma bolinha por designer`);
+  await capturar(p, `03-balao-do-mais-${nome}`);
+  await p.keyboard.press('Escape');
+  await baloDoMais.waitFor({ state: 'detached', timeout: 3000 });
+
   // 1. o balão, e o Rui (fora do card) entra na arte e no card
   await mais.click();
   const balao = p.locator('.pa-balao-da-arte');
@@ -146,8 +158,15 @@ async function rodada(navegador, s, { tema, celular }) {
   assert.equal(opcoes[0], 'Lia Moraes', `${onde}: os do card primeiro (${opcoes.join(', ')})`);
   assert.match(await balao.locator('button[data-valor="Rui Costa"]').innerText(), /entra no card/, `${onde}: a nota "entra no card"`);
   assert.match(await balao.locator('button[data-valor="Paula Reis"]').innerText(), /você/, `${onde}: a nota "você"`);
+  // #541 (10/12): a bolinha da pessoa no lugar da caixa de marcar; o escolhido no fundo tingido, e o toque põe e tira
+  assert.equal(await balao.locator('.cfg-marcar').count(), 0, `${onde}: sem caixa de marcar`);
+  assert.equal(await balao.locator('li button .cfg-pessoa .cu-bolinha').count(), opcoes.length, `${onde}: uma bolinha por pessoa`);
+  assert.equal(await balao.locator('button[data-valor="Rui Costa"]').getAttribute('aria-pressed'), 'false', `${onde}: o Rui não está na arte`);
   await capturar(p, `02-balao-${nome}`);
   await alternarNaArte(p, painel, 'HOJE', 'Rui Costa');
+  await balao.locator('button[data-valor="Rui Costa"][aria-pressed="true"].escolhida').waitFor({ timeout: 3000 });
+  assert.notEqual(await balao.locator('button[data-valor="Rui Costa"]').evaluate((b) => getComputedStyle(b).backgroundColor), await balao.locator('button[data-valor="Gui Modelo"]').evaluate((b) => getComputedStyle(b).backgroundColor), `${onde}: o escolhido tem o fundo tingido`);
+  assert.equal(await balao.locator('button[data-valor="Rui Costa"]').evaluate((b) => getComputedStyle(b).borderLeftWidth), '0px', `${onde}: sem faixa na borda`);
   await esperarBolinhas(p, painel, 'HOJE', ['RC'], onde);
   await esperarNoCard(p, painel, 'Rui Costa', true, onde);
 

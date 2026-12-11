@@ -70,7 +70,7 @@ import { Vagas } from './vagas';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { BolinhaDeEstado, BotaoDeIncluir, Interruptor, RelativoAMao, tracoDe, Vazio } from './pecas';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
-import { ArtesEmDuvida, ArtesForaDoCard, ComPosterDoFilme, ListaDeAlteracoes, MaisArte, PessoaNoCard, TituloDoCard, type PessoaDoCard } from './pecasDoCard';
+import { Bolinha, ArtesEmDuvida, ArtesForaDoCard, ComPosterDoFilme, ListaDeAlteracoes, MaisArte, PessoaNoCard, TituloDoCard, type PessoaDoCard } from './pecasDoCard';
 import { GrifoDaPrioridade } from './GrifoDaPrioridade';
 import { EtiquetasDoCard, type EtiquetaComTom } from './Etiquetas';
 import { automaticasDaArte, automaticasDaEdicao, etiquetaComparavel } from '../modelo/etiquetas';
@@ -748,8 +748,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   };
   /** Atribuir (`entra`) ou tirar um designer do card. #541: tirar a pessoa tira dela as artes; a caixinha desfaz, e a
       volta (`deVolta`) a devolve às artes que ela tinha. */
-  const designer = (nome: string, entra: boolean, deVolta: readonly string[] = []) => {
-    fecharMenu();
+  const designer = (nome: string, entra: boolean, deVolta: readonly string[] = [], manterOBalao = false) => {
+    if (!manterOBalao) fecharMenu();
     const designers = entra ? [...card.designers, nome] : card.designers.filter((d) => d !== nome);
     mudou({ ...card, designers });
     if (!entra) {
@@ -840,7 +840,6 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   const feitas = artes.filter((a) => a.feita).length;
   // a alteração é também de quem edita (#234): o servidor confere
   const podeAlteracao = armazenamento.tipo === 'servidor' && (podeNoCard || pode('editar'));
-  const livres = (lida?.designersAtivos ?? []).filter((d) => !card.designers.some((x) => nomeComparavel(x) === nomeComparavel(d)));
   // #408: com o designer que nenhum evento pôs (o da carga do Teable)
   // #487: o aviso "o roteiro mudou esta arte para X" leva o "usar a do roteiro" para quem mexe nas artes
   const itensDoTempo = lida ? comUsarADoRoteiro(linhaDoTempoDaProducaoAberta(lida, card), artes, podeMexer ? (nome) => void artesDoCard.usarADoRoteiro(nome) : null) : [];
@@ -939,12 +938,16 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
         <BalaoDeEscolha
           className="cu-balao-designer"
           titulo="Atribuir um designer"
+          varios
+          busca={false}
           largura={300}
           ancora={ancora}
-          opcoes={livres.map((d) => ({ id: d, nome: d, nota: ehVoce(d, voce) ? 'você' : '', desligada: false }))}
+          emOrdem
+          opcoes={[...(lida?.designersAtivos ?? []), ...card.designers.filter((d) => !(lida?.designersAtivos ?? []).some((x) => nomeComparavel(x) === nomeComparavel(d)))].map((d) => ({ id: d, nome: d, nota: ehVoce(d, voce) ? 'você' : '', desligada: false }))}
           candidatos={[]}
-          atuais={[]}
-          escolher={(d) => designer(d, true)}
+          atuais={card.designers}
+          escolher={(d) => designer(d, !card.designers.some((x) => nomeComparavel(x) === nomeComparavel(d)), [], true)}
+          pessoa={(d) => <Bolinha p={pessoaDe(d, 'Designer')} />}
           fechar={fecharMenu}
         />
       )}

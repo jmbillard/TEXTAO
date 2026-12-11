@@ -11,7 +11,8 @@ import './configuracao.css';
    balão da pessoa (`semLista`). O prazo usa as opções: sem a busca, o nome dela ao lado
    do título (`subtitulo`), o que vem antes das opções (`antes`: as horas) e o pé (`pe`: tirar o prazo, a exibição).
    A busca acha sem caixa nem acento, cada palavra no nome ou na nota ("grinch 2018"). Na troca do filme da exibição
-   (#216), o cadastro inteiro: só as primeiras `limite` à vista, e o vazio diz `vazio`. */
+   (#216), o cadastro inteiro: só as primeiras `limite` à vista, e o vazio diz `vazio`. Com `pessoa` (os designers do card
+   e da arte), cada linha mostra a bolinha da pessoa e o escolhido fica no fundo tingido, no lugar da caixa. */
 
 /** Fecha o que está aberto ao tocar fora dele ou com o Esc. Com `ancora` (o retângulo do botão que abriu), o toque nesse
     botão fecha e engole o clique que vem dele (#509): senão, o pointerdown fechava e o clique abria de novo. Vale para
@@ -81,6 +82,7 @@ export function BalaoDeEscolha({
   limite,
   vazio = 'ninguém com esse nome',
   teclado = false,
+  pessoa,
 }: {
   titulo: string;
   ancora: DOMRect;
@@ -109,6 +111,9 @@ export function BalaoDeEscolha({
   vazio?: string;
   /** o teclado (#343): o foco abre na escolhida e as setas andam pelas opções (o `EscolhaNoBalao`, no lugar do select) */
   teclado?: boolean;
+  /** a bolinha de quem a opção é (a `Bolinha` do card), no lugar da caixa de marcar do `varios`; quem está escolhido
+      fica no fundo levemente tingido, sem check */
+  pessoa?: (nome: string) => ReactNode;
 }) {
   const [busca, setBusca] = useState('');
   const caixa = useRef<HTMLDivElement>(null);
@@ -172,8 +177,13 @@ export function BalaoDeEscolha({
       <ul hidden={semLista}>
         {vistas.map((o) => (
           <li key={o.id}>
-            <button type="button" data-valor={o.id} disabled={o.desligada} aria-current={(!varios && atual.has(o.id)) || undefined} aria-pressed={varios ? atual.has(o.id) : undefined} onClick={() => escolher(o.id)}>
-              {varios && (
+            <button type="button" data-valor={o.id} disabled={o.desligada} className={pessoa && varios && atual.has(o.id) ? 'escolhida' : undefined} aria-current={(!varios && atual.has(o.id)) || undefined} aria-pressed={varios ? atual.has(o.id) : undefined} onClick={() => escolher(o.id)}>
+              {pessoa && (
+                <span className="cfg-pessoa" aria-hidden>
+                  {pessoa(o.nome)}
+                </span>
+              )}
+              {varios && !pessoa && (
                 <span className="cfg-marcar" aria-hidden>
                   {atual.has(o.id) && <Icone nome="certo" tam={12} traco={2.6} />}
                 </span>
