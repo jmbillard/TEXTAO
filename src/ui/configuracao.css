@@ -121,6 +121,11 @@ button.cfg-ed:hover { border-color: var(--ultra); border-style: solid; }
 .cfg-escolher li .nota { font: 500 12px var(--sans); color: var(--producao); white-space: nowrap; }
 .cfg-marcar { width: 18px; height: 18px; border-radius: 5px; border: 1.5px solid var(--regua-forte); display: grid; place-items: center; flex: none; color: var(--no-ultra); }
 .cfg-escolher li button[aria-pressed='true'] .cfg-marcar { background: var(--ultra); border-color: var(--ultra); }
+.cfg-escolher li button { transition: background-color var(--rapido) var(--suave); }
+.cfg-escolher li button.escolhida, .cfg-escolher li button.escolhida:hover:not(:disabled) { background: var(--ultra-suave); }
+.cfg-pessoa { flex: none; display: inline-flex; }
+.cfg-pessoa .cu-bolinha { width: 26px; height: 26px; font-size: 10px; }
+@media (prefers-reduced-motion: reduce) { .cfg-escolher li button { transition: none; } }
 .cfg-escolher-vazio { padding: 10px; font-size: 13px; color: var(--tinta3); }
 .cfg-escolher-mais { padding: 8px 10px 4px; font-size: 12px; color: var(--tinta3); }
 

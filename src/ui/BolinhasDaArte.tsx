@@ -62,6 +62,7 @@ export function BolinhasDaArte({ arte, designers, pessoaDe, voce = null, escolha
           opcoes={opcoesDaArte(escolha.doCard, escolha.ativos, voce)}
           candidatos={[]}
           atuais={[...designers]}
+          pessoa={(nome) => <Bolinha p={pessoaDe(nome)} />}
           escolher={(nome) => escolha.mudar(nome, !designers.some((d) => nomeComparavel(d) === nomeComparavel(nome)))}
           fechar={escolha.fechar}
         />
