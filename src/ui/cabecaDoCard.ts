@@ -28,6 +28,9 @@ export const AREAS_QUE_ROLAM = '.cu-lado-rola, .cu-rola, .cu-texto-col .cu-texto
 const FORA_DO_GESTO = '.cu-gaveta, [role="menu"], [role="dialog"]:not(.card-aberto), .balao-de-escolha, .seletor-atracao';
 /** O teto do pôster: no celular e no resto. */
 const TETO_DO_POSTER = { celular: 104, resto: 150 };
+/** A folga do elástico do iOS (px): perto da ponta, depois dele, a rolagem ainda é a volta; e, depois de uma subida, a
+    descida só encolhe a cabeça passando dela. */
+const FOLGA = 8;
 
 let quietoAte = 0;
 /** A rolagem que vem a seguir é do programa: por esse tempo, ela não abre nem encolhe a cabeça. */
@@ -85,7 +88,7 @@ function limpar(cab: HTMLElement, els: readonly HTMLElement[]) {
  */
 export function useCabecaDoCard(area: RefObject<HTMLElement | null>, pronto: boolean, chave = '') {
   const [encolhida, setEncolhida] = useState(false);
-  const agora = useRef({ p: 0, ph1: 0, ph2: 0, formas: null as Formas | null, gesto: null as HTMLElement | null, ultimas: new WeakMap<HTMLElement, number>() });
+  const agora = useRef({ p: 0, ph1: 0, ph2: 0, formas: null as Formas | null, gesto: null as HTMLElement | null, ultimas: new WeakMap<HTMLElement, number>(), elastico: new WeakMap<HTMLElement, 'topo' | 'fim'>(), subiu: false, descida: 0 });
 
   /** A cabeça no progresso p (sem mexer nos calços). */
   const pintar = useCallback(
@@ -250,13 +253,35 @@ export function useCabecaDoCard(area: RefObject<HTMLElement | null>, pronto: boo
     const rolou = (e: Event) => {
       const el = e.target;
       if (!(el instanceof HTMLElement) || !el.matches(AREAS_QUE_ROLAM)) return;
-      const st = el.scrollTop;
+      const max = Math.max(0, el.scrollHeight - el.clientHeight);
+      const bruto = el.scrollTop;
+      const st = Math.min(max, Math.max(0, bruto));
       const ant = m.ultimas.get(el) ?? st;
       m.ultimas.set(el, st);
+      // o elástico do iOS (a rolagem passa de 0 ou do máximo e volta) não é gesto da pessoa: nem a ida nem a volta mexem
+      // na cabeça, até a rolagem sair da folga perto da ponta
+      if (bruto !== st) {
+        m.elastico.set(el, bruto < 0 ? 'topo' : 'fim');
+        return;
+      }
+      const ponta = m.elastico.get(el);
+      if (ponta) {
+        if (ponta === 'topo' ? st <= FOLGA : st >= max - FOLGA) return;
+        m.elastico.delete(el);
+      }
       // a rolagem que não veio do gesto da pessoa nesta área não mexe na cabeça
       if (m.gesto && m.gesto.isConnected && el !== m.gesto) return;
       const f = m.formas;
       if (!f || f.n < 1 || calada()) return;
+      // depois de uma subida, a descida só encolhe a cabeça passando da folga (o movimento pequeno não a faz alternar)
+      if (st < ant) {
+        m.subiu = true;
+        m.descida = 0;
+      } else if (m.subiu) {
+        m.descida += st - ant;
+        if (m.descida < FOLGA) return;
+        m.subiu = false;
+      }
       const calco = calcoDe(el);
       const pouco = poucoParaRolar({ altura: el.scrollHeight, calco, visivel: el.clientHeight, p: m.p, n: f.n });
       const r = passoDaCabeca({ p: m.p, n: f.n, calco, ant, st, pouco, seco: semMovimento() });
