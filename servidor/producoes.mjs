@@ -450,7 +450,7 @@ export function andamentoDaProducao(l) {
 }
 
 /** O que o card da tela de produções (#109) lê da Produção, com a atração do Roteiro ligado. */
-export const DA_TELA = `SELECT p.id, p.claquete, p.praca, p.etapa, p.complexidade, p.marcador, p.designers, p.artes, p.artes_marcadas, p.artes_novas, p.artes_apagadas, p.artes_renomeadas, p.artes_quantidade, p.prioridade, p.prioridade_a_mao, p.entrada_em, p.criada_em, p.entrega_em, p.exibicao_em, p.prazo_em, p.atracao, p.card_id, p.fora_do_trello, p.filme_id, p.filme_titulo, p.card_de_filme, p.etiquetas_trello, r.meta AS roteiro_meta,
+export const DA_TELA = `SELECT p.id, p.claquete, p.praca, p.etapa, p.complexidade, p.marcador, p.designers, p.artes, p.artes_marcadas, p.artes_novas, p.artes_apagadas, p.artes_renomeadas, p.artes_quantidade, p.designers_das_artes, p.prioridade, p.prioridade_a_mao, p.entrada_em, p.criada_em, p.entrega_em, p.exibicao_em, p.prazo_em, p.atracao, p.card_id, p.fora_do_trello, p.filme_id, p.filme_titulo, p.card_de_filme, p.etiquetas_trello, r.meta AS roteiro_meta,
   -- o primeiro envio do card ou do Roteiro: as duas buscas separadas, cada uma no índice dela (com o OR, o SQLite lia os
   -- envios todos para cada Produção, e a tela de produções levava meio segundo só nisso)
   COALESCE((SELECT x.por_email FROM (SELECT e.por_email, e.em FROM envios e WHERE e.card_id = p.card_id UNION ALL SELECT e.por_email, e.em FROM envios e WHERE e.roteiro_id = p.roteiro_id) x ORDER BY x.em LIMIT 1),
@@ -2135,10 +2135,15 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
   }
 
   /** As artes do card da tela: a contagem (#146) e, #402, a lista (o nome e se está feita, pela mesma regra), só com
-      artes. */
+      artes. Na lista, os designers de cada arte (#541), os mesmos do card aberto. */
   function artesDoCard(l) {
     const feitas = artesFeitas({ artes: artesQueValem(l), artesMarcadas: lista(l.artes_marcadas), etapa: l.etapa });
-    return { aProduzir: artesAProduzir(l), entregues: feitas.filter((a) => a.feita).length, ...(feitas.length ? { lista: feitas.map((a) => ({ nome: a.nome, feita: a.feita })) } : {}) };
+    const designers = designersDasArtesDaLinha(l);
+    const daArte = (a) => {
+      const deles = designers[chaveDeArte(a.nome)];
+      return { nome: a.nome, feita: a.feita, ...(deles ? { designers: deles } : {}) };
+    };
+    return { aProduzir: artesAProduzir(l), entregues: feitas.filter((a) => a.feita).length, ...(feitas.length ? { lista: feitas.map(daArte) } : {}) };
   }
 
   function paraATela(atracaoDaClaquete) {

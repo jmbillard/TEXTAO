@@ -33,7 +33,8 @@ export interface CardDaProducao {
   designers: string[];
   /** as artes a produzir (sem repetir; null sem a lista) e as já marcadas no checklist */
   artes: { aProduzir: number | null; entregues: number; /** #402: a lista (o nome e se está feita, pela mesma regra da
-      contagem), que o card mostra com limite; ausente sem artes ou fora da tela das Produções */ lista?: { nome: string; feita: boolean }[] };
+      contagem), que o card mostra com limite; ausente sem artes ou fora da tela das Produções. #541: os designers da
+      arte, só na que tem */ lista?: { nome: string; feita: boolean; designers?: string[] }[] };
   /** a prioridade ALTA da produção da arte (o marca-texto) */
   alta: boolean;
   /** o prazo (#222): o deadline que alguém definiu, o instante ISO com dia e hora; null sem prazo. Nem a exibição nem a

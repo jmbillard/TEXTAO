@@ -66,6 +66,7 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 - [ ] As pessoas ficam no canto inferior esquerdo, com o "+" para adicionar designer.
 - [ ] A sua bolinha é a primeira da fila.
 - [ ] Um clique na sua bolinha tira você do card.
+- [ ] O "+" do card põe só você e some quando você já está no card. Aparece também no Entregue: ali ele põe você como designer e o card continua no Entregue, sem mudar de etapa nem de arte (decisão de 11/12/2026).
 - [ ] O card e a coluna têm uma largura máxima: na tela larga, não esticam.
 
 ## Card do filme
