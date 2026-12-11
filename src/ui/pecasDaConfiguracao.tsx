@@ -4,6 +4,7 @@ import { temConector, type ForaDoAr } from '../dados/armazenamento';
 import { FLUXOS_DO_N8N, nomeComparavel, type ConferenciaDasPracas } from '../modelo/ligarPeloNome';
 import { useFecharFora } from './BalaoDeEscolha';
 import { Icone } from './icones';
+import { ICONES_DA_PRACA, iconeDoSelo } from './SeloDaPraca';
 import { BolinhaDeEstado } from './pecas';
 import { Vagas } from './vagas';
 import type { ResumoDaPagina } from './ColunaDaConfiguracao';
@@ -202,11 +203,11 @@ export function DialogoDeConferir({
                   {r.muda.map((m, k) => (
                     <tr key={k}>
                       <th scope="row">{m.oque}</th>
-                      <td className="antes"><Riscado className="apagado">{m.antes}</Riscado></td>
+                      <td className="antes">{m.icone ? <IconeQueMuda id={m.antes} /> : <Riscado className="apagado">{m.antes}</Riscado>}</td>
                       <td className="seta" aria-hidden>
                         <Icone nome="seta" tam={14} />
                       </td>
-                      <td className="depois">{m.depois}</td>
+                      <td className="depois">{m.icone ? <IconeQueMuda id={m.depois} /> : m.depois}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -274,5 +275,15 @@ export function SecaoCurta({ id, titulo, ajuda, cor, resumo, acao, children }: {
       </header>
       <div className="cfg-secao-corpo">{children}</div>
     </section>
+  );
+}
+
+/** #560: o ícone da praça no "o que muda": o desenho, com o nome na dica e no leitor de tela. */
+function IconeQueMuda({ id }: { id: string }) {
+  const nome = ICONES_DA_PRACA.find(([i]) => i === id)?.[1] ?? id;
+  return (
+    <span className="cfg-muda-icone" role="img" title={nome} aria-label={nome}>
+      <Icone nome={iconeDoSelo(id)} tam={16} />
+    </span>
   );
 }

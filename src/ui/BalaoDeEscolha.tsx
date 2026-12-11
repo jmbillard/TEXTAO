@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { Icone } from './icones';
+import { Icone, type NomeIcone } from './icones';
 import { semAcento } from '../modelo/vocabularios';
 import { Vazio } from './pecas';
 import './configuracao.css';
@@ -209,12 +209,30 @@ export function BalaoDeEscolha({
   );
 }
 
-/** Uma opção da `EscolhaNoBalao`: o valor, o nome e, se quiser, a nota (o grupo, o horário) e o desligada. */
+/** Uma opção da `EscolhaNoBalao`: o valor, o nome e, se quiser, a nota (o grupo, o horário) e o desligada; na `grade`,
+    o ícone. */
 export interface OpcaoDaEscolha {
   id: string;
   nome: string;
   nota?: string;
   desligada?: boolean;
+  icone?: NomeIcone;
+}
+
+/** A grade de ícones da `EscolhaNoBalao` (#560): um botão por opção, só o ícone (o nome no `title` e no rótulo); a
+    escolhida no fundo levemente tingido, sem check. O foco abre na escolhida. */
+function GradeDeIcones({ opcoes, valor, rotulo, escolher }: { opcoes: readonly OpcaoDaEscolha[]; valor: string; rotulo: string; escolher: (id: string) => void }) {
+  const grade = useRef<HTMLDivElement>(null);
+  useEffect(() => grade.current?.querySelector<HTMLButtonElement>('[aria-checked="true"]')?.focus(), []);
+  return (
+    <div className="escolha-no-balao-grade" role="radiogroup" aria-label={rotulo} ref={grade}>
+      {opcoes.map((o) => (
+        <button key={o.id} type="button" role="radio" aria-checked={o.id === valor} aria-label={o.nome} title={o.nome} data-valor={o.id} onClick={() => escolher(o.id)}>
+          {o.icone && <Icone nome={o.icone} tam={18} traco={1.9} />}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 /**
@@ -227,8 +245,10 @@ export interface OpcaoDaEscolha {
  * @param fixo a pílula diz sempre `vazio` (a escolha que age e não guarda, como o "Mover para…")
  * @param icone no lugar da pílula, só o ícone (o "⇄" do Mover para… do Montar a pauta), sem a setinha
  * @param dados os `data-*` da caixa, para o estado que a peça de fora desenha (a praça que pede atenção, #435)
+ * @param grade as opções são ícones (o ícone da praça, #560): a pílula mostra o ícone e o nome da escolhida, e o balão,
+ *   a grade dos ícones (`subtitulo` ao lado do título)
  */
-export function EscolhaNoBalao({ valor, opcoes, escolher, rotulo, titulo, vazio = 'Escolha…', fixo = false, icone, disabled = false, className = '', largura = 280, emOrdem = true, dados }: { valor: string; opcoes: readonly OpcaoDaEscolha[]; escolher: (id: string) => void; rotulo: string; titulo?: string; vazio?: string; fixo?: boolean; icone?: ReactNode; disabled?: boolean; className?: string; largura?: number; emOrdem?: boolean; dados?: Record<`data-${string}`, string> }) {
+export function EscolhaNoBalao({ valor, opcoes, escolher, rotulo, titulo, vazio = 'Escolha…', fixo = false, icone, disabled = false, className = '', largura = 280, emOrdem = true, dados, grade, subtitulo }: { valor: string; opcoes: readonly OpcaoDaEscolha[]; escolher: (id: string) => void; rotulo: string; titulo?: string; vazio?: string; fixo?: boolean; icone?: ReactNode; disabled?: boolean; className?: string; largura?: number; emOrdem?: boolean; dados?: Record<`data-${string}`, string>; grade?: boolean; subtitulo?: string }) {
   const [ancora, setAncora] = useState<DOMRect | null>(null);
   const fechouEm = useRef(0);
   const botao = useRef<HTMLButtonElement>(null);
@@ -261,12 +281,40 @@ export function EscolhaNoBalao({ valor, opcoes, escolher, rotulo, titulo, vazio 
       >
         {icone ?? (
           <>
+            {grade && atual?.icone && <Icone nome={atual.icone} tam={15} traco={2} />}
             <span className="escolha-no-balao-valor">{atual?.nome ?? vazio}</span>
             <Icone nome="baixo" tam={11} />
           </>
         )}
       </button>
-      {ancora && (
+      {ancora && grade && (
+        <BalaoDeEscolha
+          titulo={titulo ?? rotulo}
+          subtitulo={subtitulo}
+          ancora={ancora}
+          opcoes={[]}
+          candidatos={[]}
+          atuais={[]}
+          escolher={() => {}}
+          fechar={fechar}
+          busca={false}
+          semLista
+          largura={Math.min(largura, window.innerWidth - 24)}
+          className="escolha-no-balao-lista"
+          antes={
+            <GradeDeIcones
+              opcoes={opcoes}
+              valor={atual?.id ?? ''}
+              rotulo={rotulo}
+              escolher={(id) => {
+                fechar();
+                escolher(id);
+              }}
+            />
+          }
+        />
+      )}
+      {ancora && !grade && (
         <BalaoDeEscolha
           titulo={titulo ?? rotulo}
           ancora={ancora}

@@ -8,11 +8,11 @@ async function osBotoes(navegador, url, chamadasAoTrello) {
   await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
   assert.equal(await p.locator('.prod-sem-ligacao').count(), 0, 'a Lia está ligada a um designer');
   // #402: sem as setas nem o "Produzir" (o card muda arrastando e com ← e →; #520: também no celular, segurando o dedo):
-  // o "+" pega da Entrada e entra junto em Produzindo; no Entregue, nada
+  // o "+" pega da Entrada e entra junto em Produzindo e no Entregue
   assert.equal(await p.locator('.quadro-grade .prod-mudar').count(), 0, 'sem as setas');
   assert.deepEqual(await coluna(p, 'SP', 'entrada').locator('.prod-pegar').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label').replace(/ \d.*$/, ''))), ['Pegar Festa na Praça', 'Pegar Show da Noite', 'Pegar Cozinha de Vó']);
   assert.deepEqual(await coluna(p, 'G5', 'produzindo').locator('.prod-pegar').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label').replace(/ \d.*$/, ''))), ['Entrar junto em Novela Sinfonia']);
-  assert.equal(await coluna(p, 'G5', 'entregue').locator('.prod-pegar').count(), 0, 'no Entregue, sem o "+"');
+  assert.deepEqual(await coluna(p, 'G5', 'entregue').locator('.prod-pegar').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label').replace(/ \d.*$/, ''))), ['Entrar junto em Jogo Final', 'Entrar junto em Jogo Antigo']);
 
   // "Produzir": o card vai para Produzindo com a Lia; no Trello, a Lia entra no card (o card fica na lista). O card
   // desliza para a Produzindo (#159; #520: a coluna vazia tem a largura das outras, nada se abre)

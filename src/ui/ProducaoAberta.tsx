@@ -66,6 +66,7 @@ import { ROTULO_DA_COLUNA, type CardDaProducao, type ColunaDoBloco } from '../mo
 import { PrazoDoCard, useDefinirPrazo } from './PrazoDaProducao';
 import { useDesdeDaMarca } from './riscos';
 import { Icone, type NomeIcone } from './icones';
+import { SeloDaPraca } from './SeloDaPraca';
 import { Vagas } from './vagas';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { BolinhaDeEstado, BotaoDeIncluir, Interruptor, RelativoAMao, tracoDe, Vazio } from './pecas';
@@ -1620,7 +1621,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
                       ))}
                     </span>
                   ) : (
-                    <span className="cu-praca">{card.praca || 'sem praça'}</span>
+                    card.praca ? <SeloDaPraca praca={card.praca} forma="solta" className="cu-praca" tam={12} /> : <span className="cu-praca">sem praça</span>
                   )}
                   {(daArte || pode('pauta')) && lida?.diarias && diariasEscritas(lida.diarias) && (
                     <span className="cu-diarias" title={tituloDoSemEscala(lida.diarias.semEscala)}>
