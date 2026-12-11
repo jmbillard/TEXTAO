@@ -504,10 +504,17 @@ async function versoesEApelido(navegador, url, api) {
   assert.equal(await p.locator('.codigo-versoes').count(), 0, 'nenhuma etiqueta separada');
   await semRolagemDeLado(p, 'Galaxy S24, com as versões da planilha');
 
-  // as versões à mão guardadas pela rota, como antes: o topo mostra o código delas, na ordem de exibição (#280: escrito
-  // "AHN", sai "NAH"); a claquete da ficha continua a original
+  // as versões à mão guardadas pela rota, na ordem de exibição (#280: escrito "AHN", sai "NAH")
   const deu = await fetch(`${api}/apelidos`, { method: 'PUT', headers: h, body: JSON.stringify({ roteiro: id, versoes: `AH${letra}` }) });
   assert.ok(deu.ok, 'as versões à mão pela rota');
+  assert.deepEqual((await (await fetch(`${api}/apelidos`, { headers: h })).json()).map((a) => a.versoes), [`${letra}AH`], 'as versões à mão guardadas na ordem de exibição');
+  // #442: a pauta manda; com o código na planilha, o topo continua com o dela
+  await p.reload();
+  await p.waitForFunction(() => document.querySelector('.topo .trilha')?.innerText?.trim().endsWith('(A)'), null, { timeout: 5000 });
+  assert.ok(!(await topo()).includes(`(${letra}AH)`), 'com a planilha, as versões à mão não vão ao topo');
+  // sem a linha na planilha, as versões à mão valem: o topo mostra o código delas; a claquete da ficha continua a original
+  const daPlanilha = VOCAB.pauta;
+  VOCAB.pauta = [];
   await p.reload();
   await p.waitForFunction((c) => document.querySelector('.topo .trilha')?.textContent?.includes(c), `(${letra}AH)`, { timeout: 5000 });
   assert.equal(await p.locator('.claquete .campo-c.nome input').inputValue(), claquete, 'a claquete da ficha continua a original');
@@ -532,7 +539,8 @@ async function versoesEApelido(navegador, url, api) {
   await p.waitForFunction(() => !document.querySelector('.topo .trilha')?.textContent?.includes('A FINAL'), null, { timeout: 5000 });
   assert.deepEqual((await (await fetch(`${api}/apelidos`, { headers: h })).json()).filter((a) => a.apelido), [], 'o vazio tira o apelido do servidor (as versões à mão ficam)');
 
-  // as versões à mão voltam ao inicial (pela rota): o código da planilha vale de novo
+  // as versões à mão voltam ao inicial (pela rota), com a linha de volta na planilha: o código dela vale de novo
+  VOCAB.pauta = daPlanilha;
   assert.ok((await fetch(`${api}/apelidos`, { method: 'PUT', headers: h, body: JSON.stringify({ roteiro: id, versoes: '' }) })).ok, 'as versões voltam ao inicial');
   await p.reload();
   await p.waitForFunction(() => document.querySelector('.topo .trilha')?.innerText?.trim().endsWith('(A)'), null, { timeout: 5000 });

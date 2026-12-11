@@ -12,6 +12,7 @@
 const assert = require('node:assert/strict');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
+const { abrirCard } = require('./chegar.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium;
@@ -130,10 +131,8 @@ async function noCard(nav, s) {
   p.on('pageerror', (e) => erros.push(String(e)));
   await p.goto(`${s.url}#/designer/producoes`);
   const abrir = async (recolhida = true) => {
-    const c = p.locator('.prod-card', { hasText: 'GRANDE FICT' }).first();
-    await c.waitFor({ timeout: 30000 });
-    await c.click();
-    const secao = p.getByRole('dialog').locator('.cu-secao[data-secao="texto"]');
+    const painel = await abrirCard(p, { claquete: 'GRANDE FICT' });
+    const secao = painel.locator('.cu-secao[data-secao="texto"]');
     await secao.waitFor();
     assert.equal(await secao.evaluate((e) => e.classList.contains('fechada')), recolhida, recolhida ? 'o Roteiro recolhido (o de início no card do editor)' : 'o Roteiro aberto, como ficou');
     return secao;

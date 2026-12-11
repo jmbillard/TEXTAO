@@ -513,7 +513,8 @@ async function principal() {
     }
     const t0 = Date.now();
     await a.p.reload();
-    await cardDaTela.waitFor();
+    // no quadro, a coluna Entregue começa recolhida (#520): o card está lá, fora da vista
+    await cardDaTela.waitFor({ state: 'attached' });
     const primeiroCard = Date.now() - t0;
     await a.p.waitForTimeout(1200);
     if (cdp) await cdp.send('Page.stopScreencast');

@@ -29,6 +29,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { bolasCortadas } = require('./coerencia.cjs');
+const { abrirCard } = require('./chegar.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium;
@@ -628,11 +629,7 @@ async function aVolta(navegador, s, email = LIA) {
     assert.match(await card.innerText(), new RegExp(CLAQUETE.replace(/[/]/g, '.')), `${origem}: o mesmo card aberto de novo`);
     await capturar(p, `08-volta-${origem}`);
   };
-  await peloCard('producoes', '#/designer/producoes', 'Produções', async () => {
-    const c = p.locator('.prod-card', { hasText: 'VC NO REALITY' }).first();
-    await c.waitFor({ timeout: 20000 });
-    await c.click();
-  });
+  await peloCard('producoes', '#/designer/producoes', 'Produções', () => abrirCard(p, { claquete: 'VC NO REALITY' }));
   if (email === LIA) await peloCard('hoje', '#/', 'Hoje', async () => {
     const c = p.locator('.hoje-bloco .prod-card', { hasText: 'VC NO REALITY' }).first();
     await c.waitFor({ timeout: 20000 });

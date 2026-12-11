@@ -15,6 +15,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
+const { abrirCard } = require('./chegar.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium;
@@ -110,9 +111,7 @@ async function abrir(nav, s, tamanho) {
   const erros = [];
   p.on('pageerror', (e) => erros.push(String(e)));
   await p.goto(`${s.url}#/designer/producoes`);
-  const c = p.locator('.prod-card', { hasText: 'SUPERCHEF' }).first();
-  await c.waitFor({ timeout: 30000 });
-  await c.click();
+  await abrirCard(p, { claquete: 'SUPERCHEF' });
   const painel = p.getByRole('dialog');
   await painel.locator('.cu-pe-tempo').waitFor();
   await painel.locator('.cu-texto-caixa, .cu-secao[data-secao="texto"]').first().waitFor();

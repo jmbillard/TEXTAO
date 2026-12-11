@@ -20,6 +20,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { checksVerdes, rolagemNosCantos, escolherNoBalao } = require('./coerencia.cjs');
+const { abrirCard } = require('./chegar.cjs');
 
 let chromium;
 try {
@@ -188,10 +189,7 @@ const ESCRITA = ['aprovou o roteiro', 'reenviou para aprovação', 'corrigiu o t
 
 async function noCard(navegador, url, claquete, { nome, largura, altura, tema }) {
   const { ctx, p, erros } = await abrir(navegador, url, '#/designer/producoes', LIA, { viewport: { width: largura, height: altura }, colorScheme: tema });
-  const card = p.locator('.prod-card', { hasText: claquete }).first();
-  await card.waitFor({ timeout: 30000 });
-  await card.scrollIntoViewIfNeeded();
-  await card.locator('.prod-claquete').first().click();
+  await abrirCard(p, { claquete });
   const painel = p.getByRole('dialog');
   // #441: a linha do tempo no pé do card; aberta, a caixa dela
   const botao = painel.getByRole('button', { name: 'Linha do tempo', exact: true });

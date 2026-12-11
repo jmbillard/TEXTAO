@@ -17,6 +17,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
+const chegar = require('./chegar.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium;
@@ -184,9 +185,7 @@ async function abrirCard(nav, s, { largura, tema = 'claro', email = LIA }) {
   const erros = [];
   p.on('pageerror', (e) => erros.push(String(e)));
   await p.goto(`${s.url}#/designer/producoes`);
-  const c = p.locator('.prod-card', { hasText: 'MARATONA' }).first();
-  await c.waitFor({ timeout: 30000 });
-  await c.click();
+  await chegar.abrirCard(p, { claquete: 'MARATONA' });
   const painel = p.getByRole('dialog');
   await painel.locator('.cu').waitFor();
   if (celular) {
