@@ -195,6 +195,7 @@ A medida dessas 33 é o tempo até a falha. Em 27 delas, a falha vem no primeiro
 - **Verde, estimado.** Para as 33 que falham, estimei a rodada verde pelo tamanho do arquivo: a mediana das que passam é 0,135 s por linha de código, e a estimativa é o maior entre o tempo medido e as linhas vezes 0,135. Dá 8.443 s, uns 141 min. É uma estimativa grosseira: o tempo de uma bateria depende mais de quantos contextos ela abre que do número de linhas.
 - **O escuro.** Os contextos no escuro somaram 2.771 s nas baterias medidas, contados pela pré-carga. Na mediana das que passam e repetem no escuro, o escuro é 33 % do tempo.
 - **O custo fixo.** Do começo do processo ao fim do primeiro contexto, menos um contexto típico, a mediana é 6 s por bateria: o servidor, o Vite com o cache vazio na pasta temporária e a primeira compilação das telas.
+- **Como rodar:** `npm run e2e:tudo` roda todas as baterias com 3 ao mesmo tempo, cada uma com a pasta temporária dela, e imprime a tabela com o tempo, o ok e a linha do erro de cada uma. `E2E_SO=conversa` filtra por nome (vários, separados por vírgula), `E2E_JUNTAS=n` muda quantas rodam juntas e `E2E_ECO=1` repete a saída de cada bateria. O orquestrador é o `tests/e2e/orquestrador.cjs`, o mesmo do `e2e:producoes`.
 
 ## As repetições
 

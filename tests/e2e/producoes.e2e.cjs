@@ -79,11 +79,9 @@
 //
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:producoes
 // Com CAPTURAS=pasta, grava as capturas de cada tela (densidade 2). Com VIDEO=pasta, grava o vídeo do movimento (#159).
-const { spawn } = require('node:child_process');
 const { cpus } = require('node:os');
 const { PARTES, carregar, todasAsFuncoes, parteDoPasso } = require('./producoes/partes.cjs');
-
-const segundos = (ms) => `${(ms / 1000).toFixed(1).replace('.', ',')} s`;
+const { orquestrar, segundos } = require('./orquestrador.cjs');
 
 /** Roda `passos` (lista de [nome, função]) num servidor montado só para eles. */
 async function rodar(rotulo, passos) {
@@ -114,55 +112,16 @@ function passosDaParte(parte) {
 }
 
 /** A rodada inteira: cada parte num processo (no máximo `PARALELO` ao mesmo tempo). */
-async function orquestrar() {
+async function rodarTodas() {
   const alvo = process.env.DESDE ? [parteDoPasso(process.env.DESDE)] : PARTES;
   if (alvo.includes(undefined)) {
     console.error(`DESDE=${process.env.DESDE}: nenhum passo com esse nome. Os passos: ${PARTES.flatMap((p) => carregar(p).passos.map(([n]) => n)).join(', ')}`);
     process.exit(2);
   }
   const limite = Math.max(1, Number(process.env.PARALELO) || cpus().length - 1);
-  const inicio = Date.now();
-  const resultados = [];
-  const fila = [...alvo];
-  const filhos = new Set();
-  const rodarUma = (parte) =>
-    new Promise((fim) => {
-      const ini = Date.now();
-      const filho = spawn(process.execPath, [__filename], { env: { ...process.env, PARTE: parte }, stdio: ['ignore', 'pipe', 'pipe'] });
-      filhos.add(filho);
-      let oks = 0;
-      const linhas = (fluxo, saida) => {
-        let resto = '';
-        fluxo.on('data', (d) => {
-          const partes = (resto + d).split('\n');
-          resto = partes.pop();
-          for (const l of partes) {
-            if (/^ok\b/.test(l)) oks++;
-            saida(`[${parte}] ${l}`);
-          }
-        });
-        fluxo.on('end', () => resto && saida(`[${parte}] ${resto}`));
-      };
-      linhas(filho.stdout, console.log);
-      linhas(filho.stderr, console.error);
-      filho.on('close', (codigo) => {
-        filhos.delete(filho);
-        resultados.push({ parte, oks, codigo, ms: Date.now() - ini });
-        console.log(`[${parte}] ${codigo === 0 ? 'terminou' : `FALHOU (saída ${codigo})`} em ${segundos(Date.now() - ini)}, ${oks} ok`);
-        fim();
-      });
-    });
-  const trabalhador = async () => {
-    for (let parte = fila.shift(); parte; parte = fila.shift()) await rodarUma(parte);
-  };
-  process.on('SIGINT', () => { for (const f of filhos) f.kill('SIGINT'); });
-  await Promise.all(Array.from({ length: Math.min(limite, alvo.length) }, trabalhador));
-  const total = resultados.reduce((s, r) => s + r.oks, 0);
-  const ruins = resultados.filter((r) => r.codigo !== 0);
-  console.log(`\n${'parte'.padEnd(16)}${'tempo'.padStart(10)}${'ok'.padStart(5)}`);
-  for (const r of resultados.sort((a, b) => b.ms - a.ms)) console.log(`${r.parte.padEnd(16)}${segundos(r.ms).padStart(10)}${String(r.oks).padStart(5)}${r.codigo === 0 ? '' : '  FALHOU'}`);
-  console.log(`${'total'.padEnd(16)}${segundos(Date.now() - inicio).padStart(10)}${String(total).padStart(5)}  (${Math.min(limite, alvo.length)} ao mesmo tempo)`);
-  if (ruins.length) console.error(`\nFalharam: ${ruins.map((r) => r.parte).join(', ')}. Para repetir uma: PARTE=${ruins[0].parte} (e DESDE=passo).`);
+  const itens = alvo.map((parte) => ({ nome: parte, comando: process.execPath, args: [__filename], env: { PARTE: parte } }));
+  const { ruins } = await orquestrar(itens, { limite, rotulo: 'parte' });
+  if (ruins.length) console.error(`\nFalharam: ${ruins.map((r) => r.nome).join(', ')}. Para repetir uma: PARTE=${ruins[0].nome} (e DESDE=passo).`);
   process.exit(ruins.length ? 1 : 0);
 }
 
@@ -183,4 +142,4 @@ if (SO) {
     process.exit(2);
   }
   void rodar(PARTE, passosDaParte(PARTE));
-} else void orquestrar();
+} else void rodarTodas();
