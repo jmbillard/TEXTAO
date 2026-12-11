@@ -86,7 +86,7 @@ export const TOURS_DAS_TELAS: Record<TelaDoTour, TourDaTela> = {
     nome: 'Revisão',
     passos: [
       { id: 'claquete', etapa: 'a claquete', texto: 'A claquete já vem preenchida. Confira a data, as pessoas e a praça.', ancora: '.lado .claquete' },
-      { id: 'artes', etapa: 'as artes', texto: 'As artes do roteiro, uma por linha. O fogo é a complexidade de cada uma.', ancora: '.lado .artes-da-revisao' },
+      { id: 'artes', etapa: 'as artes', texto: 'As artes do roteiro, uma por linha. O fogo é a complexidade de cada uma.', ancora: '.lado .artes-que-recolhem[aria-label="Artes"]' },
       { id: 'proximo', etapa: 'o próximo', texto: 'Quantos ainda faltam revisar. A seta pula para o próximo.', ancora: '.folha .nav-folha' },
       { id: 'salvo', etapa: 'salvo', texto: 'Nada se perde: o que você muda é salvo sozinho.', ancora: '.topo .marca-de-salvo' },
     ],
