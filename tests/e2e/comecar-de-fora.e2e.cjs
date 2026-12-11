@@ -14,6 +14,7 @@
 // Com CAPTURAS=pasta, grava as capturas (densidade 2) e um vídeo curto (o .docx inventado solto na lista).
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:comecar
 const assert = require('node:assert/strict');
+const { paresDaRodada } = require('./variantes.cjs');
 const { mkdirSync, readdirSync, renameSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
@@ -284,7 +285,7 @@ async function noEscuroSemMovimento(navegador, url, id) {
 }
 
 async function noCelular(navegador, url, id) {
-  for (const [tema, sufixo] of [['light', 'claro'], ['dark', 'escuro']]) {
+  for (const [tema, sufixo] of paresDaRodada()) {
     const { ctx, p, erros } = await entrar(navegador, url, '#/redator', MARINA, { ...devices['iPhone 13'], colorScheme: tema });
     await p.waitForSelector('.roteiros-escritos .abrir-roteiro');
     await semRolagemDeLado(p, `a lista no celular (${sufixo})`);

@@ -11,6 +11,7 @@
 //
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:cadeado
 const assert = require('node:assert/strict');
+const { temasDaRodada } = require('./variantes.cjs');
 const { mkdirSync, renameSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
@@ -221,8 +222,7 @@ async function principal() {
   const s = await subir({ env: { ACESSO: 'privado' } });
   const navegador = await chromium.launch();
   try {
-    await noComputador(navegador, s, 'claro');
-    await noComputador(navegador, s, 'escuro');
+    for (const tema of temasDaRodada()) await noComputador(navegador, s, tema);
     await noCelular(navegador, s);
     console.log('ok: o cadeado da revisão (travado por padrão, destravar e digitar, a sala ao vivo, travado ao voltar), no claro e no escuro');
   } finally {

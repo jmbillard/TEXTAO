@@ -14,6 +14,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
+const { temasDaRodada } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium;
@@ -192,7 +193,7 @@ async function principal() {
   const nav = await chromium.launch();
   let falhou = false;
   try {
-    for (const t of TAMANHOS) for (const tema of ['claro', 'escuro']) await umTamanho(nav, s, t, tema);
+    for (const t of TAMANHOS) for (const tema of temasDaRodada()) await umTamanho(nav, s, t, tema);
     console.log('ok: a linha do tempo sobe do pé por cima do card, sem empurrar; rola por dentro; fecha no rótulo, fora e no Esc em camadas (computador, tablet e celular; claro e escuro)');
   } catch (e) {
     falhou = true;

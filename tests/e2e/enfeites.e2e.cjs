@@ -23,6 +23,7 @@
 const assert = require('node:assert/strict');
 const { montar } = require('./inicio.cjs');
 const { bolasCortadas } = require('./coerencia.cjs');
+const { variantes, esquemasDaRodada, ESTILOS } = require('./variantes.cjs');
 
 let chromium;
 try {
@@ -209,7 +210,7 @@ async function rodar() {
       }
       // #343: a revisão do roteiro, com a barra do roteiro (presa no alto, com o fundo dela) logo embaixo da barra do
       // topo: as bolas inteiras, sem corte e sem nada por cima, no claro e no escuro, e sem cobrir os controles
-      for (const tema of ['light', 'dark']) {
+      for (const tema of esquemasDaRodada()) {
         await p.emulateMedia({ colorScheme: tema });
         await p.goto(`${s.url}#/r/roteiro-hoje-0`);
         await p.locator('.pagina.editor > .topo').waitFor({ timeout: 30000 });
@@ -219,14 +220,14 @@ async function rodar() {
         assert.deepEqual(await cobertos(p), [], `a revisão ${onde}, ${tema}: nada coberto`);
       }
       await p.emulateMedia({ colorScheme: null });
-      ok(`a revisão ${onde}: as bolas do logo inteiras, por cima da barra do roteiro, no claro e no escuro`);
+      ok(`a revisão ${onde}: as bolas do logo inteiras, por cima da barra do roteiro, nos temas da rodada`);
       assert.deepEqual(erros, []);
       await ctx.close();
     }
 
     /* ---------- 2. as bolas do logo, sem o gorro, nos 5 estilos ---------- */
     const h = { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' };
-    for (const estilo of ['classico', 'gradientes', 'careta', 'retro', 'cyber']) {
+    for (const { estilo } of variantes({ estilos: ESTILOS })) {
       assert.equal((await fetch(`${s.api}/eu/preferencias`, { method: 'PUT', headers: h, body: JSON.stringify({ 'tema.estilo': estilo }) })).status, 200);
       const { ctx, p, erros } = await abrir(b, s, { quando: NATAL, hash: '#/designer' });
       await p.locator('.bib-marca .bolas-do-logo .bola').first().waitFor();
@@ -248,7 +249,7 @@ async function rodar() {
       await ctx.close();
     }
     assert.equal((await fetch(`${s.api}/eu/preferencias`, { method: 'PUT', headers: h, body: JSON.stringify({ 'tema.estilo': 'classico' }) })).status, 200);
-    ok('nos 5 estilos: as bolas no logo, sem o gorro; o Hoje com a neve e uma bola em cada ponto preso; nada coberto');
+    ok('nos estilos da rodada: as bolas no logo, sem o gorro; o Hoje com a neve e uma bola em cada ponto preso; nada coberto');
 
     /* ---------- 2b. o movimento reduzido: a neve parada ---------- */
     {

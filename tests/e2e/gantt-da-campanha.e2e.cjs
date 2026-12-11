@@ -20,6 +20,7 @@ const { mkdirSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { tmpdir } = require('node:os');
 const { subir } = require('./tour.e2e.cjs');
+const { variantes, esquemaDe } = require('./variantes.cjs');
 const { checksVerdes, ehPedidoAoTrello, lugarDaLupa, rolagemNosCantos, sobreposicoes } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
@@ -249,11 +250,11 @@ async function noComputador(navegador, url, id) {
 
 /** As capturas dos outros temas e do celular, cada agrupamento, com as mesmas regras de UI. */
 async function nosOutros(navegador, url, id) {
-  const casos = [
-    ['computador', 'dark', { viewport: { width: 1440, height: 900 } }],
-    ['celular', 'light', devices['iPhone 13']],
-    ['celular', 'dark', devices['iPhone 13']],
-  ];
+  const APARELHOS = { computador: { viewport: { width: 1440, height: 900 } }, celular: devices['iPhone 13'] };
+  // o computador claro é o do `noComputador`; o celular claro fica nos dois modos, o escuro e o computador escuro só no visual
+  const casos = variantes({ temas: ['claro', 'escuro'], aparelhos: ['computador', 'celular'], sempre: { aparelhos: ['celular'] } })
+    .filter((v) => !(v.aparelho === 'computador' && v.tema === 'claro'))
+    .map((v) => [v.aparelho, esquemaDe(v.tema), APARELHOS[v.aparelho]]);
   for (const [onde, tema, opcoes] of casos) {
     const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, `#/campanhas/${id}`);
     const nome = tema === 'dark' ? 'escuro' : 'claro';

@@ -78,6 +78,7 @@ const { mkdirSync, mkdtempSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
+const { esquemasDaRodada, variantes, ESTILOS } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium, devices;
@@ -881,19 +882,22 @@ async function pacoteDePosteres() {
   for (const [rec, , , cor] of filmes) zip.file(`posteres/${rec}.png`, pngDe(cor));
   return zip.generateAsync({ type: 'nodebuffer' });
 }
+const RESUMO_DOS_POSTERES_NOVOS = '3 pôsteres no pacote · nenhum filme tem pôster no PROMeiro ainda · 1 linha ficou de fora';
+const RESUMO_DOS_POSTERES_QUE_TROCAM = '3 pôsteres no pacote · 3 filmes já têm pôster no PROMeiro, que vão ser trocados · 1 linha ficou de fora';
+let posteresJaGravados = false;
 async function posteresDaPrevia(navegador, url, app, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '#/configuracao/filmes' });
   const bloco = p.locator(`${PREVIA} .cfg-posteres`);
   await bloco.waitFor();
-  // o mesmo filme já com pôster no PROMeiro (no tema escuro, o claro já gravou os três): a prévia diz que troca
+  // o mesmo filme já com pôster no PROMeiro (numa segunda volta, a primeira já gravou os três): a prévia diz que troca
   await bloco.locator('input[type="file"]').setInputFiles({ name: 'pacote-posteres.zip', mimeType: 'application/zip', buffer: await pacoteDePosteres() });
   await bloco.locator('.cfg-posteres-grade li').first().waitFor();
   assert.equal(await bloco.locator('.cfg-posteres-grade li').count(), 3);
   // as miniaturas abrem (o endereço de cada imagem continua valendo depois do modo estrito do React)
   await p.waitForFunction(() => [...document.querySelectorAll('.cfg-posteres-grade img')].every((i) => i.complete && i.naturalWidth > 0));
   const resumo = (await bloco.locator('.cfg-posteres-resumo .cfg-teams-estado').textContent()).trim();
-  assert.equal(resumo, tema === 'dark' ? '3 pôsteres no pacote · 3 filmes já têm pôster no PROMeiro, que vão ser trocados · 1 linha ficou de fora' : '3 pôsteres no pacote · nenhum filme tem pôster no PROMeiro ainda · 1 linha ficou de fora');
+  assert.equal(resumo, posteresJaGravados ? RESUMO_DOS_POSTERES_QUE_TROCAM : RESUMO_DOS_POSTERES_NOVOS);
   // a busca do pacote (a BuscaNaLupa de todas as listas)
   await bloco.getByLabel('Buscar filme no pacote').fill('ceu');
   assert.deepEqual(await textos(bloco.locator('.cfg-posteres-nome')), ['O Céu Azul']);
@@ -910,6 +914,13 @@ async function posteresDaPrevia(navegador, url, app, tema) {
     return { status: r.status, tipo: r.headers.get('content-type') };
   });
   assert.deepEqual(servido, { status: 200, tipo: 'image/png' });
+  // o mesmo pacote de novo, com os três já gravados: a prévia diz que troca (na conferência, que tem uma volta só, é aqui que se vê)
+  if (!posteresJaGravados) {
+    posteresJaGravados = true;
+    await bloco.locator('input[type="file"]').setInputFiles({ name: 'pacote-posteres.zip', mimeType: 'application/zip', buffer: await pacoteDePosteres() });
+    await bloco.locator('.cfg-posteres-resumo .cfg-teams-estado', { hasText: 'já têm pôster no PROMeiro' }).waitFor();
+    assert.equal((await bloco.locator('.cfg-posteres-resumo .cfg-teams-estado').textContent()).trim(), RESUMO_DOS_POSTERES_QUE_TROCAM);
+  }
   assert.deepEqual(erros, [], `pôsteres ${nome}: erros na página`);
   await ctx.close();
   console.log(`ok: pôsteres ${nome}: o pacote aberto com a prévia (o que troca, o que ficou de fora, a busca) → gravar → servido pelo PROMeiro`);
@@ -1527,8 +1538,9 @@ const lembrarOEstilo = async (api, estilo) => {
 
 async function cabecaDosPapeis(navegador, { url, api }) {
   const vistas = [];
-  for (const largura of [1024, 1280, 1600]) for (const tema of ['light', 'dark']) vistas.push({ largura, tema, estilo: 'classico' });
-  for (const estilo of ['gradientes', 'careta', 'retro', 'cyber']) for (const tema of ['light', 'dark']) vistas.push({ largura: 1280, tema, estilo });
+  for (const largura of [1024, 1280, 1600]) for (const tema of esquemasDaRodada()) vistas.push({ largura, tema, estilo: 'classico' });
+  // os outros estilos só no visual: na conferência a rodada tem só o Clássico
+  for (const v of variantes({ temas: ['claro', 'escuro'], estilos: ESTILOS })) if (v.estilo !== 'classico') vistas.push({ largura: 1280, tema: v.tema === 'escuro' ? 'dark' : 'light', estilo: v.estilo });
   for (const { largura, tema, estilo } of vistas) {
     const nome = `${largura}-${estilo}-${tema === 'dark' ? 'escuro' : 'claro'}`;
     await lembrarOEstilo(api, estilo);
@@ -2629,37 +2641,40 @@ async function atracoes(navegador, url, tema) {
     await p.locator('.lupa-do-topo input').press('Escape');
     await p.locator('.cfg-ta-linha[data-atracao="Dona da Casa"]').waitFor();
 
-    // a key sem atração no contexto (#232): a key abre o card com onde ela aparece; ligar (claro) ou ignorar (escuro)
-    // ali mesmo, com a caixinha do desfazer
+    // a key sem atração no contexto (#232): a key abre o card com onde ela aparece; ligar ou ignorar ali mesmo, com a
+    // caixinha do desfazer. A primeira volta faz as duas coisas (liga a JOGO, ignora a BAILE); a segunda, com a carga nova,
+    // só a BAILE, que a carga devolve (a JOGO já ficou ligada no Teable)
     await p.locator('.cfg-atr-sem-topo').click();
-    const keySem = tema === 'dark' ? 'BAILE' : 'JOGO';
-    const linhaSem = p.locator(`.sem-cad[data-key="${keySem}"]`);
-    await linhaSem.waitFor();
-    assert.equal(await linhaSem.locator('.ligar-key').textContent(), 'Ligar…', 'o "Ligar…" escrito no lugar do ícone');
-    assert.equal(await linhaSem.locator('svg .curva').count(), 0);
-    await linhaSem.locator('.abrir-key').click();
-    const cardKey = p.locator('.card-aberto .cfg-card-key');
-    await cardKey.waitFor();
-    await p.waitForTimeout(350);
-    assert.equal((await cardKey.locator('h2').textContent()).trim(), keySem);
-    assert.ok((await textos(cardKey.locator('.cfg-key-onde code'))).some((c) => c.toUpperCase().startsWith(keySem)), 'onde a key aparece');
-    await capturar(p, `95b-key-no-contexto-${nome}`);
-    if (tema === 'dark') {
-      await cardKey.locator('.botao-texto.perigo', { hasText: `Ignorar ${keySem}` }).click();
-      await p.locator('.desfazer', { hasText: `${keySem} ignorada` }).waitFor();
-    } else {
-      await cardKey.locator('.menu-ligar input').fill('arena');
-      await cardKey.locator('.menu-ligar li', { hasText: 'Arena Domingo' }).click();
-      await p.locator('.desfazer', { hasText: `${keySem} agora é de Arena Domingo` }).waitFor();
+    const keysSemAtracao = tema === 'dark' ? [['BAILE', 'ignorar']] : [['JOGO', 'ligar'], ['BAILE', 'ignorar']];
+    for (const [volta, [keySem, acao]] of keysSemAtracao.entries()) {
+      const linhaSem = p.locator(`.sem-cad[data-key="${keySem}"]`);
+      await linhaSem.waitFor();
+      assert.equal(await linhaSem.locator('.ligar-key').textContent(), 'Ligar…', 'o "Ligar…" escrito no lugar do ícone');
+      assert.equal(await linhaSem.locator('svg .curva').count(), 0);
+      await linhaSem.locator('.abrir-key').click();
+      const cardKey = p.locator('.card-aberto .cfg-card-key');
+      await cardKey.waitFor();
+      await p.waitForTimeout(350);
+      assert.equal((await cardKey.locator('h2').textContent()).trim(), keySem);
+      assert.ok((await textos(cardKey.locator('.cfg-key-onde code'))).some((c) => c.toUpperCase().startsWith(keySem)), 'onde a key aparece');
+      await capturar(p, `95b${volta ? volta + 1 : ''}-key-no-contexto-${nome}`);
+      if (acao === 'ignorar') {
+        await cardKey.locator('.botao-texto.perigo', { hasText: `Ignorar ${keySem}` }).click();
+        await p.locator('.desfazer', { hasText: `${keySem} ignorada` }).waitFor();
+      } else {
+        await cardKey.locator('.menu-ligar input').fill('arena');
+        await cardKey.locator('.menu-ligar li', { hasText: 'Arena Domingo' }).click();
+        await p.locator('.desfazer', { hasText: `${keySem} agora é de Arena Domingo` }).waitFor();
+      }
+      await cardKey.waitFor({ state: 'detached' });
+      await linhaSem.waitFor({ state: 'detached' });
+      // o × da caixinha conclui na hora (sem ele, no fim do prazo)
+      await p.locator('.desfazer .desfazer-fechar').click();
+      if (acao === 'ligar') await p.waitForFunction(() => true).then(async () => {
+        for (let i = 0; i < 40 && !KEYS_DAS_ATRACOES.some((k) => k.fields.key === 'JOGO'); i++) await p.waitForTimeout(100);
+        assert.deepEqual(KEYS_DAS_ATRACOES.filter((k) => k.fields.key === 'JOGO').map((k) => k.fields.atracoes[0].id), ['recArena'], 'a key ligada no Teable');
+      });
     }
-    await cardKey.waitFor({ state: 'detached' });
-    await linhaSem.waitFor({ state: 'detached' });
-    // o × da caixinha conclui na hora (sem ele, no fim do prazo)
-    await p.locator('.desfazer .desfazer-fechar').click();
-    if (tema !== 'dark') await p.waitForFunction(() => true).then(async () => {
-      for (let i = 0; i < 40 && !KEYS_DAS_ATRACOES.some((k) => k.fields.key === 'JOGO'); i++) await p.waitForTimeout(100);
-      assert.deepEqual(KEYS_DAS_ATRACOES.filter((k) => k.fields.key === 'JOGO').map((k) => k.fields.atracoes[0].id), ['recArena'], 'a key ligada no Teable');
-    });
 
     // "fica com": a key sai da outra atração (o registro da key), com a caixinha do desfazer
     await conflito.locator('.cfg-conflito-acoes .botao', { hasText: 'A Dona do Sítio' }).click();
@@ -3588,10 +3603,10 @@ async function principal() {
   for (const email of [LIA, OUTRA]) await fetch(`${s.api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': email } });
   const navegador = await chromium.launch();
   try {
-    if (rodar('noComputador')) for (const tema of ['light', 'dark']) await noComputador(navegador, s.url, s.app, tema);
+    if (rodar('noComputador')) for (const tema of esquemasDaRodada()) await noComputador(navegador, s.url, s.app, tema);
     if (rodar('semSerAdministrador')) await semSerAdministrador(navegador, s.url);
     if (rodar('noCelular')) await comPalco('noCelular', 'noComputador', s.app);
-    if (rodar('noCelular')) for (const tema of ['light', 'dark']) await noCelular(navegador, s.url, tema);
+    if (rodar('noCelular')) for (const tema of esquemasDaRodada()) await noCelular(navegador, s.url, tema);
     if (pedidosAoTrello.length) assert.deepEqual([...new Set(pedidosAoTrello.map((x) => x.split(' ')[0]))], ['GET'], 'só leitura no Trello');
     // a praça nova: roteiros na fila, um deles de Minas (hoje lido como G5)
     for (const [id, claquete] of [
@@ -3603,48 +3618,48 @@ async function principal() {
         headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' },
         body: JSON.stringify({ roteiro: { meta: { claquete }, doc: { type: 'doc', content: [{ type: 'paragraph' }] } }, nArtes: 0 }),
       });
-    if (rodar('novaPraca')) for (const tema of ['light', 'dark']) await novaPraca(navegador, s.url, s.app, tema);
-    if (rodar('novaSemOpcao')) for (const tema of ['light', 'dark']) await novaSemOpcao(navegador, s.url, s.app, tema);
-    if (rodar('secaoCard')) for (const tema of ['light', 'dark']) await secaoCard(navegador, s.url, s.app, tema);
+    if (rodar('novaPraca')) for (const tema of esquemasDaRodada()) await novaPraca(navegador, s.url, s.app, tema);
+    if (rodar('novaSemOpcao')) for (const tema of esquemasDaRodada()) await novaSemOpcao(navegador, s.url, s.app, tema);
+    if (rodar('secaoCard')) for (const tema of esquemasDaRodada()) await secaoCard(navegador, s.url, s.app, tema);
     if (rodar('cardNoCelular')) await comPalco('cardNoCelular', 'secaoCard', s.app);
-    if (rodar('cardNoCelular')) for (const tema of ['light', 'dark']) await cardNoCelular(navegador, s.url, tema);
-    if (rodar('secaoFilmes')) for (const tema of ['light', 'dark']) await secaoFilmes(navegador, s.url, s.app, tema);
-    if (rodar('espelhoDosFilmes')) for (const tema of ['light', 'dark']) await espelhoDosFilmes(navegador, s.url, s.app, tema);
+    if (rodar('cardNoCelular')) for (const tema of esquemasDaRodada()) await cardNoCelular(navegador, s.url, tema);
+    if (rodar('secaoFilmes')) for (const tema of esquemasDaRodada()) await secaoFilmes(navegador, s.url, s.app, tema);
+    if (rodar('espelhoDosFilmes')) for (const tema of esquemasDaRodada()) await espelhoDosFilmes(navegador, s.url, s.app, tema);
     if (rodar('filmesNoCelular')) await comPalco('filmesNoCelular', 'secaoFilmes', s.app);
-    if (rodar('filmesNoCelular')) for (const tema of ['light', 'dark']) await filmesNoCelular(navegador, s.url, tema);
-    if (rodar('posteresDaPrevia')) for (const tema of ['light', 'dark']) await posteresDaPrevia(navegador, s.url, s.app, tema);
-    if (rodar('secaoTurnos')) for (const tema of ['light', 'dark']) await secaoTurnos(navegador, s.url, s.app, tema);
-    if (rodar('secaoCodigos')) for (const tema of ['light', 'dark']) await secaoCodigos(navegador, s.url, s.app, tema);
-    if (rodar('secaoTurnosDaArte')) for (const tema of ['light', 'dark']) await secaoTurnosDaArte(navegador, s.url, s.app, tema);
-    if (rodar('turnosAlinhados')) for (const tema of ['light', 'dark']) await turnosAlinhados(navegador, s.url, s.app, tema);
-    if (rodar('conexoes')) for (const tema of ['light', 'dark']) await conexoes(navegador, s.url, s.app, teable, tema);
-    if (rodar('pessoas')) for (const tema of ['light', 'dark']) await pessoas(navegador, s.url, s.app, tema);
-    if (rodar('pessoasNoCelular')) for (const tema of ['light', 'dark']) await pessoasNoCelular(navegador, s.url, s.app, tema);
-    if (rodar('papeis')) for (const tema of ['light', 'dark']) await papeis(navegador, s.url, tema);
+    if (rodar('filmesNoCelular')) for (const tema of esquemasDaRodada()) await filmesNoCelular(navegador, s.url, tema);
+    if (rodar('posteresDaPrevia')) for (const tema of esquemasDaRodada()) await posteresDaPrevia(navegador, s.url, s.app, tema);
+    if (rodar('secaoTurnos')) for (const tema of esquemasDaRodada()) await secaoTurnos(navegador, s.url, s.app, tema);
+    if (rodar('secaoCodigos')) for (const tema of esquemasDaRodada()) await secaoCodigos(navegador, s.url, s.app, tema);
+    if (rodar('secaoTurnosDaArte')) for (const tema of esquemasDaRodada()) await secaoTurnosDaArte(navegador, s.url, s.app, tema);
+    if (rodar('turnosAlinhados')) for (const tema of esquemasDaRodada()) await turnosAlinhados(navegador, s.url, s.app, tema);
+    if (rodar('conexoes')) for (const tema of esquemasDaRodada()) await conexoes(navegador, s.url, s.app, teable, tema);
+    if (rodar('pessoas')) for (const tema of esquemasDaRodada()) await pessoas(navegador, s.url, s.app, tema);
+    if (rodar('pessoasNoCelular')) for (const tema of esquemasDaRodada()) await pessoasNoCelular(navegador, s.url, s.app, tema);
+    if (rodar('papeis')) for (const tema of esquemasDaRodada()) await papeis(navegador, s.url, tema);
     if (rodar('cabecaDosPapeis')) await cabecaDosPapeis(navegador, s);
-    if (rodar('espera')) for (const tema of ['light', 'dark']) for (const celular of [false, true]) await espera(navegador, s.url, tema, celular);
-    if (rodar('historico')) for (const tema of ['light', 'dark']) await historico(navegador, s.url, s.app, teable, tema);
-    if (rodar('historicoNoCelular')) for (const tema of ['light', 'dark']) await historicoNoCelular(navegador, s.url, s.app, teable, tema);
-    if (rodar('foraDoAr')) for (const tema of ['light', 'dark']) await foraDoAr(navegador, s.url, s.app, teable, tema);
-    if (rodar('foraDoArNoCelular')) for (const tema of ['light', 'dark']) await foraDoArNoCelular(navegador, s.url, s.app, teable, tema);
-    if (rodar('portainer')) for (const tema of ['light', 'dark']) await portainer(navegador, s.url, s.app, teable, tema);
-    if (rodar('portainerNoCelular')) for (const tema of ['light', 'dark']) await portainerNoCelular(navegador, s.url, s.app, teable, tema);
-    if (rodar('bancoEBackup')) for (const tema of ['light', 'dark']) await bancoEBackup(navegador, s.url, s, backup, tema);
-    if (rodar('bancoEBackup')) for (const tema of ['light', 'dark']) await bancoEBackup(navegador, s.url, s, backup, tema, true);
+    if (rodar('espera')) for (const tema of esquemasDaRodada()) for (const celular of [false, true]) await espera(navegador, s.url, tema, celular);
+    if (rodar('historico')) for (const tema of esquemasDaRodada()) await historico(navegador, s.url, s.app, teable, tema);
+    if (rodar('historicoNoCelular')) for (const tema of esquemasDaRodada()) await historicoNoCelular(navegador, s.url, s.app, teable, tema);
+    if (rodar('foraDoAr')) for (const tema of esquemasDaRodada()) await foraDoAr(navegador, s.url, s.app, teable, tema);
+    if (rodar('foraDoArNoCelular')) for (const tema of esquemasDaRodada()) await foraDoArNoCelular(navegador, s.url, s.app, teable, tema);
+    if (rodar('portainer')) for (const tema of esquemasDaRodada()) await portainer(navegador, s.url, s.app, teable, tema);
+    if (rodar('portainerNoCelular')) for (const tema of esquemasDaRodada()) await portainerNoCelular(navegador, s.url, s.app, teable, tema);
+    if (rodar('bancoEBackup')) for (const tema of esquemasDaRodada()) await bancoEBackup(navegador, s.url, s, backup, tema);
+    if (rodar('bancoEBackup')) for (const tema of esquemasDaRodada()) await bancoEBackup(navegador, s.url, s, backup, tema, true);
     if (rodar('atracoes'))
-      for (const tema of ['light', 'dark']) {
+      for (const tema of esquemasDaRodada()) {
         // o PROMeiro é a fonte do cadastro (#432, bfabea2): o que o tema de antes mudou fica nele; a rodada nova começa de uma carga nova do Teable de mentira
-        if (tema === 'dark') for (const t of ['cadastro_registros', 'cadastro_cargas', 'cadastro_fila', 'cadastro_varreduras']) s.db.exec(`DELETE FROM ${t}`);
+        if (tema === 'dark') for (const t of ['cadastro_registros', 'cadastro_cargas', 'cadastro_fila', 'cadastro_varreduras', 'keys_ignoradas']) s.db.exec(`DELETE FROM ${t}`);
         await atracoes(navegador, s.url, tema);
       }
-    if (rodar('transicoes')) for (const tema of ['light', 'dark']) await transicoes(navegador, s.url, tema);
-    if (rodar('paginasPorAssunto')) for (const tema of ['light', 'dark']) await paginasPorAssunto(navegador, s.url, tema);
-    if (rodar('escalaDaArte')) for (const tema of ['light', 'dark']) await escalaDaArte(navegador, s.url, tema);
-    if (rodar('semPonto')) for (const tema of ['light', 'dark']) await semPonto(navegador, s.url, tema);
-    if (rodar('fazPlantao')) for (const tema of ['light', 'dark']) await fazPlantao(navegador, s.url, tema);
-    if (rodar('andamento')) for (const tema of ['light', 'dark']) await andamento(navegador, s.url, github, tema);
-    if (rodar('teamsNaConfiguracao')) for (const tema of ['light', 'dark']) await teamsNaConfiguracao(navegador, s.url, teams, tema);
-    if (rodar('misturaDoRedator')) for (const tema of ['light', 'dark']) await misturaDoRedator(navegador, s, tema);
+    if (rodar('transicoes')) for (const tema of esquemasDaRodada()) await transicoes(navegador, s.url, tema);
+    if (rodar('paginasPorAssunto')) for (const tema of esquemasDaRodada()) await paginasPorAssunto(navegador, s.url, tema);
+    if (rodar('escalaDaArte')) for (const tema of esquemasDaRodada()) await escalaDaArte(navegador, s.url, tema);
+    if (rodar('semPonto')) for (const tema of esquemasDaRodada()) await semPonto(navegador, s.url, tema);
+    if (rodar('fazPlantao')) for (const tema of esquemasDaRodada()) await fazPlantao(navegador, s.url, tema);
+    if (rodar('andamento')) for (const tema of esquemasDaRodada()) await andamento(navegador, s.url, github, tema);
+    if (rodar('teamsNaConfiguracao')) for (const tema of esquemasDaRodada()) await teamsNaConfiguracao(navegador, s.url, teams, tema);
+    if (rodar('misturaDoRedator')) for (const tema of esquemasDaRodada()) await misturaDoRedator(navegador, s, tema);
   } finally {
     await navegador.close();
     await s.descer();

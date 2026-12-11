@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
 
-const { variantes, temasDaRodada, esquemasDaRodada, modo, ESTILOS } = createRequire(import.meta.url)('./e2e/variantes.cjs');
+const { variantes, temasDaRodada, esquemasDaRodada, paresDaRodada, modo, ESTILOS } = createRequire(import.meta.url)('./e2e/variantes.cjs');
 
 const pedido = { temas: ['claro', 'escuro'], aparelhos: ['computador', 'celular'], estilos: ESTILOS };
 
@@ -40,5 +40,7 @@ describe('variantes das baterias e2e (#553)', () => {
     expect(esquemasDaRodada({})).toEqual(['light']);
     expect(temasDaRodada({ E2E_MODO: 'visual' })).toEqual(['claro', 'escuro']);
     expect(esquemasDaRodada({ CAPTURAS: 'pasta' })).toEqual(['light', 'dark']);
+    expect(paresDaRodada({})).toEqual([['light', 'claro']]);
+    expect(paresDaRodada({ E2E_MODO: 'visual' })).toEqual([['light', 'claro'], ['dark', 'escuro']]);
   });
 });

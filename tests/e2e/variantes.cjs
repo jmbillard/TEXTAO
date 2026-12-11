@@ -40,6 +40,10 @@ function variantes({ temas = ['claro'], aparelhos = ['computador'], estilos = ['
  * no visual. `esquemasDaRodada` são os mesmos com o nome do Playwright (`colorScheme`): `['light']` ou `['light', 'dark']`.
  */
 const temasDaRodada = (ambiente = process.env) => variantes({ temas: ['claro', 'escuro'] }, ambiente).map((v) => v.tema);
-const esquemasDaRodada = (ambiente = process.env) => temasDaRodada(ambiente).map((t) => (t === 'escuro' ? 'dark' : 'light'));
+const esquemaDe = (tema) => (tema === 'escuro' ? 'dark' : 'light');
+const esquemasDaRodada = (ambiente = process.env) => temasDaRodada(ambiente).map(esquemaDe);
 
-module.exports = { variantes, temasDaRodada, esquemasDaRodada, modo, visual, ESTILOS };
+/** Os pares `[esquema, nome]` da rodada, para o laço `for (const [tema, sufixo] of …)`: `[['light', 'claro']]` ou, no visual, também `['dark', 'escuro']`. */
+const paresDaRodada = (ambiente = process.env) => temasDaRodada(ambiente).map((t) => [esquemaDe(t), t]);
+
+module.exports = { variantes, temasDaRodada, esquemasDaRodada, esquemaDe, paresDaRodada, modo, visual, ESTILOS };

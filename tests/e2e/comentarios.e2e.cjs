@@ -14,6 +14,7 @@
 // NODE_PATH=$(npm root -g) npm run e2e:comentarios
 // Com CAPTURAS=pasta, grava as capturas (densidade 2) e o vídeo do Davi.
 const assert = require('node:assert/strict');
+const { paresDaRodada } = require('./variantes.cjs');
 const { mkdirSync, renameSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
@@ -262,7 +263,7 @@ async function principal() {
     await fechar(marina);
 
     // no celular (claro e escuro): o balão é uma folha de baixo
-    for (const [tema, sufixo] of [['light', 'claro'], ['dark', 'escuro']]) {
+    for (const [tema, sufixo] of paresDaRodada()) {
       const cel = await entrar(navegador, s.url, `#/roteiros/${ID}`, DAVI, { ...devices['iPhone 13'], colorScheme: tema });
       await liberada(cel.p);
       await cel.p.waitForSelector('.texto-escrita .comentario-trecho');

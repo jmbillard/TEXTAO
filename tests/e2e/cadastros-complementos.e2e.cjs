@@ -13,6 +13,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
+const { esquemasDaRodada } = require('./variantes.cjs');
 const { escolherNoBalao, valorDoBalao, opcoesDoBalao, checksVerdes } = require('./coerencia.cjs');
 
 let chromium;
@@ -146,9 +147,9 @@ async function sistema(navegador, s, tema, celular) {
     assert.equal(r.status, 200, await r.text());
     const lido = await (await fetch(`${s.api}/cadastros`, { headers: { 'cf-access-authenticated-user-email': LIA } })).json();
     assert.deepEqual(lido.atracoes[0].caminhos, { projeto_win: '\\\\srv-vfx-ficticio\\VFX\\SHOWS\\SHOW INVENTADO\\{ano}', output_win: '\\\\srv-vfx-ficticio\\EDIT_IN_PLACE\\SHOWS\\SHOW INVENTADO' });
-    for (const celular of [false, true]) for (const tema of ['light', 'dark']) await designers(navegador, s, tema, celular);
-    for (const celular of [false, true]) for (const tema of ['light', 'dark']) await atracao(navegador, s, tema, celular);
-    for (const celular of [false, true]) for (const tema of ['light', 'dark']) await sistema(navegador, s, tema, celular);
+    for (const celular of [false, true]) for (const tema of esquemasDaRodada()) await designers(navegador, s, tema, celular);
+    for (const celular of [false, true]) for (const tema of esquemasDaRodada()) await atracao(navegador, s, tema, celular);
+    for (const celular of [false, true]) for (const tema of esquemasDaRodada()) await sistema(navegador, s, tema, celular);
   } finally {
     await navegador.close();
     await s.descer();

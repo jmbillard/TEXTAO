@@ -18,6 +18,7 @@
 // NODE_PATH=$(npm root -g) npm run e2e:aprovacao
 // Com CAPTURAS=pasta, grava as capturas (densidade 2).
 const assert = require('node:assert/strict');
+const { esquemasDaRodada } = require('./variantes.cjs');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
@@ -358,7 +359,7 @@ async function principal() {
     await salvou(escreve2.p);
     await escreve2.ctx.close();
     assert.equal((await como(MARINA)(`/roteiros-escritos/${id2}/aprovacao`, { method: 'POST', body: JSON.stringify({ acao: 'mandar' }) })).status, 200);
-    for (const tema of ['dark', 'light']) {
+    for (const tema of esquemasDaRodada()) {
       const cel = await abrir(navegador, s.url, '#/', LIA, { ...devices['iPhone 13'], colorScheme: tema });
       await cel.p.waitForSelector(`.hoje-bloco[data-bloco="aprovar"] .hoje-roteiro[data-roteiro="${id2}"]`);
       await semRolagemDeLado(cel.p, `o Para aprovar no celular (${tema})`);

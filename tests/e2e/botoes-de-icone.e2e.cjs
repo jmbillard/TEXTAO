@@ -12,6 +12,7 @@
 //
 // Com CAPTURAS=<pasta>, guarda as capturas de perto (densidade 2) de cada botão e uma do card por estilo; o prefixo das
 // capturas vem de PREFIXO (padrão "depois"). Com SO=classico,cyber, só esses estilos.
+// Na conferência, só o Clássico no claro (nos dois aparelhos); os 5 estilos nos dois temas ficam no modo visual (#553).
 //
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:botoes-de-icone
 process.env.TZ = 'America/Sao_Paulo';
@@ -20,6 +21,7 @@ const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { semearAgenda, aparelho, levarAteAAgenda, ANDAMENTO_DO_RESUMO, prepararOResumo } = require('./agenda-celular.e2e.cjs');
 const cadeado = require('./cadeado.e2e.cjs');
+const { variantes } = require('./variantes.cjs');
 
 let chromium;
 try {
@@ -204,12 +206,14 @@ async function principal() {
     prepararOResumo(amb.db);
     await cadeado.semear(amb.api, 'botoes-cadeado');
     await fetch(`${amb.api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': LIA } });
-    for (const estilo of ESTILOS) {
-      await lembrar(amb.api, estilo);
-      for (const modo of MODOS) {
-        for (const celular of [false, true]) await naAgenda(navegador, amb, estilo, modo, celular, conferir);
-        await naRevisao(navegador, amb, estilo, modo, conferir);
-      }
+    // a conferência mede o Clássico no claro, nos dois aparelhos; o visual, os 5 estilos nos dois temas
+    const aparelhos = ['computador', 'celular'];
+    let lembrado = null;
+    for (const { estilo, tema: modo, aparelho } of variantes({ temas: MODOS, aparelhos, estilos: ESTILOS, sempre: { aparelhos } })) {
+      if (estilo !== lembrado) await lembrar(amb.api, estilo);
+      lembrado = estilo;
+      await naAgenda(navegador, amb, estilo, modo, aparelho === 'celular', conferir);
+      if (aparelho === 'computador') await naRevisao(navegador, amb, estilo, modo, conferir);
     }
   } catch (e) {
     conferir(false, e instanceof Error ? e.stack ?? e.message : String(e));

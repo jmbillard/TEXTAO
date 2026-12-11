@@ -4,11 +4,11 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { checksVerdes } = require('../coerencia.cjs');
 const { COMPUTADOR, DEDO, EDU, INDO, LIA, abrir, arrastar, assentou, card, cardDe, coluna, devices, dm, ha, passamDaBorda, quieta, semRolagemDeLado, textos } = require('./comum.cjs');
-const { esquemasDaRodada } = require('../variantes.cjs');
+const { esquemasDaRodada, variantes, esquemaDe, ESTILOS } = require('../variantes.cjs');
 
 /**
  * #350 no quadro (#520): o designer de nome longo não vaza nem empurra a tela, nos 5 estilos, claro e escuro, no
- * computador e no celular; o nome inteiro fica na dica da bolinha; o filme e o VT, com o designer, nas colunas deles. (A
+ * computador e no celular (a conferência roda o Clássico no claro, nos dois aparelhos; o visual, tudo); o nome inteiro fica na dica da bolinha; o filme e o VT, com o designer, nas colunas deles. (A
  * carga na cabeça do bloco, os títulos da Lista e o agrupamento por designer saíram com o quadro.) Com CAPTURAS_350=pasta,
  * as capturas (com ANTES=1, as do código de antes, sem conferir).
  */
@@ -39,10 +39,11 @@ async function asProducoesDo350(navegador, url, db, api) {
     ['celular', { ...devices['iPhone 13'] }],
   ];
   const estilo = (e) => preferir({ 'tema.estilo': e });
-  for (const e of ['classico', 'gradientes', 'careta', 'retro', 'cyber'])
-    for (const [tela, opcoes] of TELAS)
-      for (const tema of esquemasDaRodada()) {
-        const nome = `${e}-${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
+  // o nome longo no celular é conferência: os dois aparelhos ficam nos dois modos; os estilos e o escuro, só no visual
+  for (const { estilo: e, aparelho: tela, tema: nomeDoTema } of variantes({ temas: ['claro', 'escuro'], aparelhos: TELAS.map(([t]) => t), estilos: ESTILOS, sempre: { aparelhos: TELAS.map(([t]) => t) } })) {
+        const opcoes = TELAS.find(([t]) => t === tela)[1];
+        const tema = esquemaDe(nomeDoTema);
+        const nome = `${e}-${tela}-${nomeDoTema}`;
         assert.equal((await estilo(e)).status, 200);
         const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema, deviceScaleFactor: 2 });
         p.setDefaultTimeout(15_000);

@@ -4,7 +4,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { checksVerdes } = require('../coerencia.cjs');
 const { COMPUTADOR, DEDO, LIA, filtroDaTela, filtrosDaTela, visualizacao, abrir, assentou, capturar, cardDe, coluna, devices, dm, gravarMovimento, ha, movimento, passamDaBorda, quieta, semRolagemDeLado } = require('./comum.cjs');
-const { esquemasDaRodada } = require('../variantes.cjs');
+const { esquemasDaRodada, variantes, esquemaDe, ESTILOS } = require('../variantes.cjs');
 
 /* ---------- #223, #239, #520: a visualização (Lista ou Kanban) do quadro ---------- */
 /**
@@ -287,13 +287,13 @@ async function oAvisoDosFiltros(navegador, url, db, api) {
         assert.deepEqual(erros, []);
         await ctx.close();
       }
-    // ---------- a pílula ligada × desligada nos 5 estilos, claro e escuro ----------
-    if (parte('pilulas')) for (const estilo of ['classico', 'gradientes', 'careta', 'retro', 'cyber'])
-      for (const tema of esquemasDaRodada()) {
+    // ---------- a pílula ligada × desligada nos 5 estilos, claro e escuro (na conferência, o Clássico no claro) ----------
+    if (parte('pilulas')) for (const { estilo, tema: nomeDoTema } of variantes({ temas: ['claro', 'escuro'], estilos: ESTILOS })) {
+        const tema = esquemaDe(nomeDoTema);
         assert.equal((await preferir({ ...limpo, 'tema.estilo': estilo, 'producoes.filtros': { semDesigner: true, meus: false } })).status, 200);
         const { ctx, p } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 700 }, colorScheme: tema, deviceScaleFactor: 2 });
         await cardDe(p, 'Festa na Praça').waitFor();
-        await foto(p, `pilulas-${estilo}-${tema === 'dark' ? 'escuro' : 'claro'}`, p.locator('.dock-das-producoes'));
+        await foto(p, `pilulas-${estilo}-${nomeDoTema}`, p.locator('.dock-das-producoes'));
         if (!ANTES) {
           // ligada × desligada, de longe: o fundo e o texto da ligada contrastam com os da desligada
           const [ligada, desligada] = await filtrosDaTela(p).evaluateAll((bs) => bs.slice(0, 2).map((b) => { const c = getComputedStyle(b); return { fundo: c.backgroundColor, texto: c.color, prensada: b.getAttribute('aria-pressed') }; }));
