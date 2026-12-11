@@ -9,6 +9,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
+const { temasDaRodada } = require('./variantes.cjs');
 
 let chromium;
 try {
@@ -85,7 +86,7 @@ async function principal() {
   try {
     if (CAPTURAS) mkdirSync(CAPTURAS, { recursive: true });
     for (const celular of [false, true]) {
-      for (const tema of ['claro', 'escuro']) {
+      for (const tema of temasDaRodada()) {
         const onde = `${celular ? 'celular' : 'computador'}, ${tema}`;
         const id = `claquete-sem-sobrepor-${celular ? 'cel' : 'pc'}-${tema}`;
         await semear(s.api, id);

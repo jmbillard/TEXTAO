@@ -31,6 +31,7 @@ const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { abrirTela, abrirCard, fecharCard } = require('./chegar.cjs');
 const { itensDoMenuDoCard, letraAMao, textosInclinados, checksVerdes, rolagemNosCantos, ehPedidoAoTrello, lugarDaLupa, gestoDeLado, gestoVertical, centroDe, dedoDeLado, movimentoDaVaga, vagaSemSalto } = require('./coerencia.cjs');
+const { esquemasDaRodada } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium, devices;
@@ -572,7 +573,7 @@ async function noComputador(navegador, url, tema) {
  * tracejado, com "espiando · clique para fixar"; fecha ao sair, ao ir ao dia fixo e com o Esc; o clique fixa.
  */
 async function aEspiada(navegador, url) {
-  for (const tema of ['light', 'dark']) {
+  for (const tema of esquemasDaRodada()) {
     const nome = tema === 'dark' ? 'escuro' : 'claro';
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, 'pauta', null, CARLA, AS_15_30);
     await comFora(ctx);
@@ -640,7 +641,7 @@ async function aEspiada(navegador, url) {
  */
 async function noTablet(navegador, url) {
   for (const largura of [820, 1024, 1180]) {
-    for (const tema of ['light', 'dark']) {
+    for (const tema of esquemasDaRodada()) {
       const nome = `tablet-${largura}-${tema === 'dark' ? 'escuro' : 'claro'}`;
       const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: largura, height: 900 }, colorScheme: tema, hasTouch: true }, 'pauta', null, CARLA, AS_15_30);
       await comFora(ctx);
@@ -778,7 +779,7 @@ async function aAlturaEOVazio(navegador, url) {
     ['computador', { viewport: { width: 1440, height: 800 } }],
     ['tablet', { viewport: { width: 1024, height: 700 }, hasTouch: true }],
   ]) {
-    for (const tema of ['light', 'dark']) {
+    for (const tema of esquemasDaRodada()) {
       const nome = `${onde}-${tema === 'dark' ? 'escuro' : 'claro'}`;
       const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, 'pauta', null, CARLA, AS_15_30);
       await comFora(ctx);
@@ -890,7 +891,7 @@ async function aInfoNoBalao(navegador, url) {
     ['computador', { viewport: { width: 1440, height: 1000 } }],
     ['celular', { ...devices['iPhone 13'] }],
   ]) {
-    for (const tema of ['light', 'dark']) {
+    for (const tema of esquemasDaRodada()) {
       const nome = `${onde}-${tema === 'dark' ? 'escuro' : 'claro'}`;
       const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, { tela: 'pauta-da-semana', id: DEPOIS });
       await p.locator(`${DIA_ABERTO}[data-coluna-dia="${DEPOIS}"]`).waitFor();
@@ -1374,9 +1375,9 @@ async function asVersoesDaClaquete(navegador, url, db) {
       await ctx.close();
       limpar();
     };
-    for (const tema of ['light', 'dark']) await tela('computador', { viewport: { width: 1440, height: 1000 } }, tema);
+    for (const tema of esquemasDaRodada()) await tela('computador', { viewport: { width: 1440, height: 1000 } }, tema);
     const { deviceScaleFactor, ...iphone } = devices['iPhone 13'];
-    for (const tema of ['light', 'dark']) await tela('celular', iphone, tema);
+    for (const tema of esquemasDaRodada()) await tela('celular', iphone, tema);
 
     // #418: o desfazer do "Entregar" do card devolve cada letra como estava: a A, montada antes, continua montada
     {
@@ -1517,9 +1518,9 @@ async function asEntregasDoCard(navegador, url, db) {
       await ctx.close();
       limpar();
     };
-    for (const tema of ['light', 'dark']) await tela('computador', { viewport: { width: 1440, height: 1000 } }, tema);
+    for (const tema of esquemasDaRodada()) await tela('computador', { viewport: { width: 1440, height: 1000 } }, tema);
     const { deviceScaleFactor, ...iphone } = devices['iPhone 13'];
-    for (const tema of ['light', 'dark']) await tela('celular', iphone, tema);
+    for (const tema of esquemasDaRodada()) await tela('celular', iphone, tema);
 
     // a Lia (designer) não entrega pela edição
     {
@@ -1817,7 +1818,7 @@ async function aCampanha(navegador, url, api) {
   await como('/producoes/campanha', { producao: g5.id, nova: 'AESP Verão' });
   await como('/producoes/campanha', { producao: spp.id, campanha: lanc.id, liga: true });
   try {
-    for (const tema of ['light', 'dark']) {
+    for (const tema of esquemasDaRodada()) {
       const nome = tema === 'dark' ? 'escuro' : 'claro';
       const { p, ctx, erros, aoTrello } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema });
       await p.locator('.pauta-sanfona').waitFor();
@@ -1928,7 +1929,7 @@ async function oCardNaPauta(navegador, url, db) {
   let n = 70;
   for (const [funcao, quem] of [['designer', DORA], ['editor', CARLA]])
     for (const [tela, opcoes] of TELAS)
-      for (const tema of ['light', 'dark']) {
+      for (const tema of esquemasDaRodada()) {
         const nome = `${funcao}-${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
         const toque = tela !== 'computador';
         const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, 'pauta', null, quem);
@@ -2094,7 +2095,7 @@ async function aEdicaoDo439(navegador, url, db) {
   ];
   for (const [funcao, quem] of [['designer', DORA], ['editor', CARLA]])
     for (const [tela, opcoes] of TELAS)
-      for (const tema of ['light', 'dark']) {
+      for (const tema of esquemasDaRodada()) {
         const nome = `${funcao}-${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
         const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, 'pauta', null, quem);
         await p.locator('.pauta-sanfona').waitFor();
@@ -2251,9 +2252,9 @@ async function osDiasQuePassaram(navegador, url) {
     assert.deepEqual(erros, []);
     await ctx.close();
   };
-  for (const tema of ['light', 'dark']) await tela('computador', { viewport: { width: 1440, height: 1000 } }, tema);
+  for (const tema of esquemasDaRodada()) await tela('computador', { viewport: { width: 1440, height: 1000 } }, tema);
   const { deviceScaleFactor, ...iphone } = devices['iPhone 13'];
-  for (const tema of ['light', 'dark']) await tela('celular', iphone, tema);
+  for (const tema of esquemasDaRodada()) await tela('celular', iphone, tema);
 
   // o movimento: a marca entra esmaecendo; com o movimento reduzido, nada anima
   for (const reduzido of [false, true]) {
@@ -2352,7 +2353,7 @@ async function principal() {
   try {
     // SO=olhar: só as capturas da sanfona, para olhar (OLHAR=pasta)
     if (process.env.SO === 'olhar') {
-      for (const [w, h] of [[1440, 1000], [1024, 900], [390, 844]]) for (const tema of ['light', 'dark']) {
+      for (const [w, h] of [[1440, 1000], [1024, 900], [390, 844]]) for (const tema of esquemasDaRodada()) {
         const { ctx, p } = await abrir(navegador, s.url, { viewport: { width: w, height: h }, colorScheme: tema }, 'pauta', null, CARLA, AS_15_30);
         await comFora(ctx);
         await p.reload();
@@ -2387,24 +2388,24 @@ async function principal() {
     if (process.env.SO === 'sanfona') {
       await aEspiada(navegador, s.url);
       await noTablet(navegador, s.url);
-      for (const tema of ['light', 'dark']) await noCelular(navegador, s.url, tema);
+      for (const tema of esquemasDaRodada()) await noCelular(navegador, s.url, tema);
       await aAlturaEOVazio(navegador, s.url);
       return;
     }
     // SO=dia roda só o dia da Carla
     if (process.env.SO === 'dia') {
-      for (const tema of ['light', 'dark']) await oDia(navegador, s.url, tema, teable, s.api, s.app);
+      for (const tema of esquemasDaRodada()) await oDia(navegador, s.url, tema, teable, s.api, s.app);
       return;
     }
     await oSobrouPorPerfil(navegador, s.url, s.api);
     await aInfoNoBalao(navegador, s.url);
-    for (const tema of ['light', 'dark']) await noComputador(navegador, s.url, tema);
+    for (const tema of esquemasDaRodada()) await noComputador(navegador, s.url, tema);
     await aEspiada(navegador, s.url);
     await noTablet(navegador, s.url);
-    for (const tema of ['light', 'dark']) await noCelular(navegador, s.url, tema);
+    for (const tema of esquemasDaRodada()) await noCelular(navegador, s.url, tema);
     await aAlturaEOVazio(navegador, s.url);
     await entradaNoCelular(navegador, s.url);
-    for (const tema of ['light', 'dark']) await oDia(navegador, s.url, tema, teable, s.api, s.app);
+    for (const tema of esquemasDaRodada()) await oDia(navegador, s.url, tema, teable, s.api, s.app);
     await oResumoEACopia(navegador, s.url, teable);
     await oCodigoDasVersoes(navegador, s.url);
     await asVersoesAMaoSemRoteiro(navegador, s.url, s.db);

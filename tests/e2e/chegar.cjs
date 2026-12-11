@@ -88,6 +88,8 @@ const assentou = (p) =>
 /**
  * Um contexto novo do navegador, já na tela e pronto para conferir.
  *
+ * `{ tema, aparelho, estilo }` é uma variante do `variantes.cjs` (`abrirTela(…, { ...v, pessoa })`).
+ *
  * `tela` é um nome da tabela TELAS (espera o sinal de pronta e as animações) ou um endereço `#/…` fora dela (só vai até
  * ele; quem chama espera o que precisa). `contexto` são opções do Playwright por cima do aparelho e do tema; `vocab`, o
  * vocabulário servido no lugar do do servidor; `antes({ ctx, p })` roda antes de ir ao endereço (um relógio, uma rota).
@@ -96,12 +98,14 @@ const assentou = (p) =>
  * Devolve `{ nome, p, ctx, erros, pedidosAoTrello, fechar }`; o `fechar()` confere que a página não teve erro nem pediu
  * nada ao Trello (`fechar({ conferir: false })` só fecha).
  */
-async function abrirTela(navegador, servidor, tela, { pessoa = LIA, tour = true, tema = 'claro', aparelho = 'computador', id, preferencias, vocab, contexto = {}, antes } = {}) {
+async function abrirTela(navegador, servidor, tela, { pessoa = LIA, tour = true, tema = 'claro', aparelho = 'computador', estilo, id, preferencias, vocab, contexto = {}, antes } = {}) {
   const daTabela = TELAS[tela] ?? PAGINAS[tela];
   assert.ok(daTabela || tela.startsWith('#'), `abrirTela: "${tela}" não está nas tabelas TELAS e PAGINAS nem é um endereço #/…`);
   assert.ok(APARELHOS[aparelho], `abrirTela: o aparelho "${aparelho}" não está na tabela APARELHOS`);
-  if (preferencias) {
-    const r = await fetch(`${servidor.api}/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': pessoa, 'content-type': 'application/json' }, body: JSON.stringify(preferencias) });
+  // o estilo da variante (variantes.cjs) vai como preferência da pessoa, como a tela de Perfil grava
+  const gravar = estilo ? { 'tema.estilo': estilo, ...preferencias } : preferencias;
+  if (gravar) {
+    const r = await fetch(`${servidor.api}/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': pessoa, 'content-type': 'application/json' }, body: JSON.stringify(gravar) });
     assert.equal(r.status, 200, `abrirTela: as preferências de ${pessoa}`);
   }
   // o tour já visto: nas telas da tabela, gravado no servidor para a pessoa (sem isso, a Fila mostra o convite do tour)

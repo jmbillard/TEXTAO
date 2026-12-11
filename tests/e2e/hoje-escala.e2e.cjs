@@ -31,6 +31,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { checksVerdes, letraAMao, lugarDaLupa, riscosRetos, rolagemNosCantos, sobreposicoes, textosInclinados } = require('./coerencia.cjs');
+const { ESTILOS, temasDaRodada, variantes } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium;
@@ -197,7 +198,7 @@ async function coerente(p, onde) {
 /** As capturas de uma pessoa: o bloco e a escala da equipe aberta, no computador e no celular, claro e escuro. */
 async function capturasDe(b, s, email, visao) {
   for (const celular of [false, true])
-    for (const modo of ['claro', 'escuro']) {
+    for (const modo of temasDaRodada()) {
       const { ctx, p, erros } = await abrir(b, s, email, { celular, modo });
       const onde = `${visao} no ${celular ? 'celular' : 'computador'} ${modo}`;
       await capturar(p, `hoje-escala-${visao}-${celular ? 'celular' : 'computador'}-${modo}-bloco`);
@@ -379,19 +380,17 @@ async function rodar() {
           assert.deepEqual(erros, []);
           await ctx.close();
         }
-    for (const estilo of ['classico', 'gradientes', 'careta', 'retro', 'cyber']) {
+    for (const { estilo, tema: modo } of variantes({ temas: ['claro', 'escuro'], estilos: ESTILOS })) {
       assert.equal((await como(NINA)('/eu/preferencias', { method: 'PUT', body: JSON.stringify({ 'tema.estilo': estilo }) })).status, 200);
-      for (const modo of ['claro', 'escuro']) {
-        const { ctx, p, erros } = await abrir(b, s, NINA, { modo });
-        assert.equal(await p.evaluate(() => document.documentElement.getAttribute('data-estilo')), estilo === 'classico' ? null : estilo);
-        await coerente(p, `o Hoje da Nina no ${estilo} ${modo}`);
-        if (estilo !== 'classico' && modo === 'claro') await capturar(p, `hoje-escala-designer-computador-claro-${estilo}-bloco`);
-        await abrirAEquipe(p);
-        await coerente(p, `a escala da equipe no ${estilo} ${modo}`);
-        if (estilo !== 'classico' && modo === 'claro') await capturar(p, `hoje-escala-designer-computador-claro-${estilo}-equipe`, false);
-        assert.deepEqual(erros, []);
-        await ctx.close();
-      }
+      const { ctx, p, erros } = await abrir(b, s, NINA, { modo });
+      assert.equal(await p.evaluate(() => document.documentElement.getAttribute('data-estilo')), estilo === 'classico' ? null : estilo);
+      await coerente(p, `o Hoje da Nina no ${estilo} ${modo}`);
+      if (estilo !== 'classico' && modo === 'claro') await capturar(p, `hoje-escala-designer-computador-claro-${estilo}-bloco`);
+      await abrirAEquipe(p);
+      await coerente(p, `a escala da equipe no ${estilo} ${modo}`);
+      if (estilo !== 'classico' && modo === 'claro') await capturar(p, `hoje-escala-designer-computador-claro-${estilo}-equipe`, false);
+      assert.deepEqual(erros, []);
+      await ctx.close();
     }
     assert.equal((await como(NINA)('/eu/preferencias', { method: 'PUT', body: JSON.stringify({ 'tema.estilo': 'classico' }) })).status, 200);
     ok('os 5 estilos, no claro e no escuro, e o celular: as checagens de coerência e nada vaza');

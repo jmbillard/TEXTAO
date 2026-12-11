@@ -19,6 +19,7 @@ const { join } = require('node:path');
 const JSZip = require('jszip');
 const { subir } = require('./tour.e2e.cjs');
 const { checksVerdes } = require('./coerencia.cjs');
+const { esquemasDaRodada } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium;
@@ -556,7 +557,7 @@ async function descartar(navegador, s, como) {
   console.log('ok: o em branco some sozinho ao sair; o que tem título fica');
 
   // no celular (claro e escuro): o menu do roteiro cabe e descarta
-  for (const tema of ['light', 'dark']) {
+  for (const tema of esquemasDaRodada()) {
     const c = await abrirComo(tema, { width: 390, height: 800 });
     await c.p.goto(`${s.url}#/roteiros/descartar-folha-1`);
     await liberada(c.p);

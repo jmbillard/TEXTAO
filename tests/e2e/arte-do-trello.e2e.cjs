@@ -26,6 +26,7 @@ const { subir } = require('./tour.e2e.cjs');
 const { abrirTela, abrirCard } = require('./chegar.cjs');
 const { aprovadoNoBanco } = require('./aprovado.cjs');
 const { checksVerdes } = require('./coerencia.cjs');
+const { esquemasDaRodada } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium, devices;
@@ -237,7 +238,7 @@ async function principal() {
   try {
     // o card aberto: a designer e o editor, no computador e no celular, no claro e no escuro, com a arte renomeada no card
     for (const [onde, opcoes] of [['computador', {}], ['celular', devices['iPhone 13']]])
-      for (const tema of ['light', 'dark']) {
+      for (const tema of esquemasDaRodada()) {
         const nome = `${onde}-${tema === 'dark' ? 'escuro' : 'claro'}`;
         for (const [quem, email, hash] of [['designer', DORA, 'producoes'], ['editor', CARLA, 'producoes-da-edicao']]) {
           const { ctx, p, erros } = await nasProducoes(navegador, s, email, hash, { ...opcoes, colorScheme: tema });
@@ -307,7 +308,7 @@ async function principal() {
       assert.deepEqual(await p.locator('.texto .dica-no-card').evaluateAll((ds) => ds.map((d) => d.textContent)), ['no card: AO VIVO HOJE NA TV', 'no card: PAREDAO AO VIVO']);
       assert.equal(await p.locator('.texto del').count(), 0, '#487: nada riscado');
       assert.deepEqual(artesDoTexto(await textoDo(ROT)), ['AO VIVO HOJE', 'PAREDAO'], '#487: a lista da revisão não reescreve o texto');
-      for (const tema of ['light', 'dark']) {
+      for (const tema of esquemasDaRodada()) {
         await p.emulateMedia({ colorScheme: tema });
         await coerente(p, `a revisão ${tema}`);
         await capturar(p, `revisao-designer-computador-${tema === 'dark' ? 'escuro' : 'claro'}-dica-no-card`);
@@ -352,7 +353,7 @@ async function principal() {
       assert.deepEqual(await p.locator('.texto-escrita .dica-no-card').evaluateAll((ds) => ds.map((d) => d.textContent)), ['no card: AO VIVO HOJE NA TV', 'no card: PAREDAO AO VIVO']);
       assert.equal(await p.locator('.balao-sugestao').count(), 0, '#487: sem sugestão ao redator');
       assert.deepEqual(await p.locator('.texto-escrita u.arte').evaluateAll((us) => us.map((u) => u.textContent)), ['AO VIVO HOJE', 'PAREDAO'], 'o escrito com os nomes dele');
-      for (const tema of ['light', 'dark']) {
+      for (const tema of esquemasDaRodada()) {
         await p.emulateMedia({ colorScheme: tema });
         await coerente(p, `o escrito com a dica ${tema}`);
         await capturar(p, `escrito-redator-computador-${tema === 'dark' ? 'escuro' : 'claro'}-dica-no-card`);

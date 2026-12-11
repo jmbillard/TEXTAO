@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const { join } = require('node:path');
 const { letraAMao, textosInclinados, checksVerdes, movimentoDaVaga, rolagemNosCantos, vagaSemSalto } = require('../coerencia.cjs');
 const { filtrosDaTela, CAPTURAS, EDU, GRAVACOES, LIA, abrir, abrirOTempo, assentou, capturar, capturarOCard, cardDe, devices, ehLeituraDoChecklist, frasesDoTempo, semRolagemDeLado, textos } = require('./comum.cjs');
+const { esquemasDaRodada } = require('../variantes.cjs');
 
 /**
  * #249, os caminhos do card editáveis, só neste card; #254, os ícones no canto, a subpasta por /nome + Enter e nada que
@@ -286,7 +287,7 @@ async function osCaminhosEditaveis(navegador, url, db) {
   }
   for (const visao of ['designer', 'editor'])
     for (const [tela, base] of [['computador', { viewport: { width: 1440, height: 1000 } }], ['celular', devices['iPhone 13']]])
-      for (const tema of ['light', 'dark']) {
+      for (const tema of esquemasDaRodada()) {
         const nome = `${visao}-${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
         const { ctx, p, erros } = await abrir(navegador, url, { ...base, colorScheme: tema }, '#/designer/producoes', { email: visao === 'designer' ? LIA : EDU });
         const { secao } = await abrirOsCaminhos(p, { tocar: tela === 'celular' });
@@ -458,7 +459,7 @@ async function aConversa(navegador, url, db, api, chamadasAoTrello) {
   // o tablet (#459: a gaveta presa no topo do card, no formato da linha do tempo) e o celular (a tela toda, com o voltar
   // para o card), no claro e no escuro
   for (const [tela, opcoes] of [['tablet', devices['iPad Mini']], ['celular', devices['iPhone 13']]])
-    for (const tema of ['light', 'dark']) {
+    for (const tema of esquemasDaRodada()) {
       const nome = `${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
       const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/designer/producoes', { email: LIA });
       // #307: as ferramentas (#521: a faixa da Dock e a Campanha) quebram dentro da página, sem rolar de lado

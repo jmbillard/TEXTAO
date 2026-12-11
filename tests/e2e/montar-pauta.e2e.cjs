@@ -86,6 +86,7 @@
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:montar-pauta
 // Com CAPTURAS=pasta, grava as capturas (densidade 2).
 const assert = require('node:assert/strict');
+const { esquemasDaRodada } = require('./variantes.cjs');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
@@ -447,7 +448,7 @@ const letras = (p, seletor) => p.locator(seletor).evaluateAll((els) => els.map((
     escuro (com CAPTURAS, `332-montar-…`). */
 async function lateralEInter(navegador, url) {
   for (const [onde, opcoes] of [['computador', { viewport: { width: 1440, height: 900 } }], ['celular', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }]]) {
-    for (const tema of ['light', 'dark']) {
+    for (const tema of esquemasDaRodada()) {
       const { ctx, p, erros } = await abrir(navegador, url, BIA, `#/pauta/montar/${amanha}`, { ...opcoes, colorScheme: tema });
       await p.locator('.montar-celula').first().waitFor();
       await p.getByRole('region', { name: 'Claquetes das Produções' }).locator('.coluna-producao').first().waitFor();
@@ -728,7 +729,7 @@ const sobreposicoes = (p) =>
 async function capturasDasClaquetes(navegador, url) {
   if (!CAPTURAS) return;
   for (const [onde, opcoes] of [['computador', {}], ['celular', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }]]) {
-    for (const tema of ['light', 'dark']) {
+    for (const tema of esquemasDaRodada()) {
       const { ctx, p, erros } = await abrir(navegador, url, BIA, `#/pauta/montar/${amanha}`, { ...opcoes, colorScheme: tema });
       await p.getByRole('region', { name: 'Claquetes das Produções' }).locator('.coluna-producao').first().waitFor();
       const deFora = p.getByRole('region', { name: 'De fora da Pauta' });

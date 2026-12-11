@@ -28,6 +28,7 @@ const assert = require('node:assert/strict');
 const { join } = require('node:path');
 const { mkdirSync } = require('node:fs');
 const { montar, abrir, assentou } = require('./producoes/comum.cjs');
+const { esquemasDaRodada } = require('./variantes.cjs');
 
 const CAPTURAS = process.env.CAPTURAS || '';
 const COMPUTADOR = { viewport: { width: 1440, height: 900 } };
@@ -81,7 +82,7 @@ const acimaDe = (l) => async () => {
 };
 
 async function noComputador(m) {
-  for (const tema of ['light', 'dark']) {
+  for (const tema of esquemasDaRodada()) {
     const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...COMPUTADOR, colorScheme: tema }, undefined, { colunas: null });
     await pronto(p);
     if (tema === 'dark') {
@@ -215,7 +216,7 @@ async function noComputador(m) {
 }
 
 async function noCelular(m) {
-  for (const tema of ['light', 'dark']) {
+  for (const tema of esquemasDaRodada()) {
     const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...CELULAR, colorScheme: tema }, undefined, { colunas: null });
     await pronto(p);
     const caixas = await p.locator('.quadro-coluna').evaluateAll((cs) => cs.map((c) => c.getBoundingClientRect()));
@@ -376,7 +377,7 @@ const rotulos = (p) => dock(p).locator('.dock-rotulo').evaluateAll((es) => es.ma
 const ligadosDoSubgrupo = (p) => p.locator('.dock-subgrupo [role="radio"][aria-checked="true"]').count();
 
 async function aDock(m) {
-  for (const tema of ['light', 'dark']) {
+  for (const tema of esquemasDaRodada()) {
     const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...COMPUTADOR, colorScheme: tema }, undefined, { colunas: null });
     await pronto(p);
     // aberta: as quatro seções, sem título; o recolher no fim da linha do LAYOUT; as COLUNAS só Trello e PROMeiro
@@ -507,7 +508,7 @@ async function aDock(m) {
   ok('o celular deitado: a Dock sempre recolhida, sem o botão de abrir e sem ler nem gravar a escolha; o tablet abre pelo botão');
 
   // o celular em pé: a faixa no topo do quadro, presa ao rolar, só com os ícones e sem números; um toque troca na hora
-  for (const tema of ['light', 'dark']) {
+  for (const tema of esquemasDaRodada()) {
     const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...CELULAR, colorScheme: tema }, undefined, { colunas: null });
     await pronto(p);
     const faixa = p.locator('.dock-faixa');
@@ -579,7 +580,7 @@ async function oCardDoFilme(m) {
   m.db.prepare('UPDATE producoes SET card_de_filme = 1 WHERE id = ?').run('f522-sem-capa');
   const cadastro = [{ id: 'recFilmeE2e', titulo: 'Filme da Tarde', ano: 2001 }, { id: 'recFilmeSemCapa', titulo: 'Filme Sem Capa', ano: null }];
   try {
-    for (const tema of ['light', 'dark']) {
+    for (const tema of esquemasDaRodada()) {
       const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...COMPUTADOR, colorScheme: tema }, undefined, { colunas: null });
       await ctx.route((u) => u.pathname === '/api/filmes/cadastro', (r) => r.fulfill({ json: cadastro }));
       await p.reload();

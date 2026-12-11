@@ -21,6 +21,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
+const { esquemasDaRodada } = require('./variantes.cjs');
 
 let chromium, devices;
 try {
@@ -618,9 +619,9 @@ async function principal() {
   const s = await subir({ trello: { env: ENV_TRELLO, buscar, consultar }, acervo, env: { TRELLO_AVISO: '0', CADASTRO_ADMINS: LIA } });
   const navegador = await chromium.launch();
   try {
-    for (const tema of ['light', 'dark']) await noComputador(navegador, s.url, tema);
+    for (const tema of esquemasDaRodada()) await noComputador(navegador, s.url, tema);
     await semSerAdministrador(navegador, s.url);
-    for (const tema of ['light', 'dark']) await noCelular(navegador, s.url, tema);
+    for (const tema of esquemasDaRodada()) await noCelular(navegador, s.url, tema);
     assert.deepEqual(pedidosAoTrello, [], 'nada lido no Trello (ADR 0006)');
     await apagarNoComputador(navegador, s.url);
   } finally {

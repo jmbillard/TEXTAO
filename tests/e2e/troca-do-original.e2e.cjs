@@ -15,6 +15,7 @@ const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { movimentoDaVaga, vagaSemSalto, rolagemNosCantos } = require('./coerencia.cjs');
+const { temasDaRodada } = require('./variantes.cjs');
 
 let chromium;
 try {
@@ -93,7 +94,7 @@ async function principal() {
     await semear(amb.api);
     for (const estilo of ESTILOS) {
       await fetch(`${amb.api}/eu/preferencias`, { method: 'PUT', headers: h, body: JSON.stringify({ 'tema.estilo': estilo }) });
-      for (const modo of ['claro', 'escuro']) {
+      for (const modo of temasDaRodada()) {
         const nome = `${estilo} ${modo}`;
         const ctx = await navegador.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: modo === 'escuro' ? 'dark' : 'light', locale: 'pt-BR', extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA } });
         await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: { programas: [], redatores: [], editores: [], pauta: [] } }));

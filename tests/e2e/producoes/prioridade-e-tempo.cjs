@@ -4,6 +4,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { checksVerdes, rolagemNosCantos } = require('../coerencia.cjs');
 const { CAPTURAS, COMPUTADOR, DIA, EDU, LIA, VIDEO, abrir, abrirAsPracas, abrirOTempo, agora, assentou, capturar, capturarOCardEm, card, cardDe, devices, ladoALado, segurar, semRolagemDeLado } = require('./comum.cjs');
+const { esquemasDaRodada, temasDaRodada } = require('../variantes.cjs');
 
 /* ---------- #247: a prioridade à mão ---------- */
 /** O menu da prioridade (o clique direito no título): os dois itens, com o que vale marcado. */
@@ -304,7 +305,7 @@ async function aLinhaDoTempo(navegador, url, db) {
   };
   for (const [funcao, email] of [['designer', LIA], ['editor', EDU]])
     for (const [tela, opcoes] of TELAS)
-      for (const tema of ['light', 'dark']) {
+      for (const tema of esquemasDaRodada()) {
         const nome = `${funcao}-${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
         const primeira = funcao === 'designer' && tela === 'computador' && tema === 'light';
         const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema, ...(PASTA ? { deviceScaleFactor: 2 } : {}) }, '#/designer/producoes', { email });
@@ -431,7 +432,7 @@ async function aLinhaDoTempo(navegador, url, db) {
         }
         await ctx.close();
       }
-  if (PASTA) for (const estado of ['recolhida', 'aberta']) for (const tela of ['computador', 'tablet', 'celular']) for (const tema of ['claro', 'escuro']) await ladoALado(navegador, PASTA, `${tela}-${tema}-${estado}`, [`designer-${tela}-${tema}-${estado}`, `editor-${tela}-${tema}-${estado}`]);
+  if (PASTA) for (const estado of ['recolhida', 'aberta']) for (const tela of ['computador', 'tablet', 'celular']) for (const tema of temasDaRodada()) await ladoALado(navegador, PASTA, `${tela}-${tema}-${estado}`, [`designer-${tela}-${tema}-${estado}`, `editor-${tela}-${tema}-${estado}`]);
   if (!ANTES) console.log('ok: a linha do tempo do card aberto (#295, #403): recolhida de início com só a última ação; aberta, a conta, a faixa de quem mexeu, os grupos por etapa e por data (lembrado), o filtro por pessoa e a dobra da automação; designer e editor, computador e celular, claro e escuro');
 }
 

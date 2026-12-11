@@ -15,6 +15,7 @@ const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { trelloFalso, semearRoteiro, aparelho } = require('./editor-celular.e2e.cjs');
 const { rolagemNosCantos, checksVerdes } = require('./coerencia.cjs');
+const { esquemasDaRodada } = require('./variantes.cjs');
 
 let chromium;
 try {
@@ -330,7 +331,7 @@ async function principal() {
   try {
     const { id: curto } = await semearRoteiro(s.api, 'minimapacurto1');
     const longo = await semearLongo(s.api, 'minimapalongo1');
-    for (const tema of ['light', 'dark']) await noComputador(navegador, s.url, s.api, tema, curto, longo);
+    for (const tema of esquemasDaRodada()) await noComputador(navegador, s.url, s.api, tema, curto, longo);
     await escolherAFolha(s.api, 'unica');
     await naTelaMedia(navegador, s.url, longo);
     await noCelular(navegador, s.url, longo);

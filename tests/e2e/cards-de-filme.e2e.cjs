@@ -22,6 +22,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
+const { esquemasDaRodada } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium, devices;
@@ -163,7 +164,7 @@ async function osCaminhosDoFilme(navegador, s) {
   for (const [qual, claquete, praca, daAtracao, pedaco, pastas, de] of CARDS_DO_FILME)
     for (const funcao of ['designer', 'editor'])
       for (const [tela, opcoes] of TELAS)
-        for (const tema of ['light', 'dark']) {
+        for (const tema of esquemasDaRodada()) {
           const nome = `${qual}-${funcao}-${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
           const celular = tela === 'celular';
           const { ctx, p, erros } = await abrir(navegador, s.url, { ...opcoes, colorScheme: tema }, funcao === 'designer' ? LIA : EDU);
@@ -282,7 +283,7 @@ async function principal() {
   const navegador = await chromium.launch();
   let falhou = false;
   try {
-    for (const tema of ['light', 'dark']) {
+    for (const tema of esquemasDaRodada()) {
       const nome = tema === 'dark' ? 'escuro' : 'claro';
       const { ctx, p, erros } = await abrir(navegador, s.url, { viewport: { width: 1920, height: 1000 }, colorScheme: tema });
       // #282: os cards de filme no bloco dos Filmes (a praça sem opção no Trello), com ou sem designer

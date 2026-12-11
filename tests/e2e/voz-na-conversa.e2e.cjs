@@ -13,6 +13,7 @@ const { join } = require('node:path');
 const { montar, abrir, assentou, LIA } = require('./producoes/comum.cjs');
 const { abrirCard } = require('./chegar.cjs');
 const { porNoCard } = require('./producoes/por-no-card.cjs');
+const { esquemasDaRodada } = require('./variantes.cjs');
 const CAPTURAS = process.env.CAPTURAS || '';
 const MICROFONE_FALSO = ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'];
 
@@ -104,7 +105,7 @@ async function tocar(player, nome) {
   let falhou = false;
   try {
     for (const [tela, viewport] of [['computador', { width: 1440, height: 900 }], ['celular', { width: 390, height: 844 }]])
-      for (const esquema of ['light', 'dark']) {
+      for (const esquema of esquemasDaRodada()) {
         const nome = `${tela} ${esquema}`;
         const modo = esquema === 'light' ? 'claro' : 'escuro';
         const capturar = CAPTURAS

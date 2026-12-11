@@ -18,6 +18,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const chegar = require('./chegar.cjs');
+const { temasDaRodada } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium;
@@ -235,7 +236,7 @@ async function principal() {
       assert.ok(revisao.pagina <= 0, `${lugar}: a revisão não rola de lado (referência)`);
       assert.deepEqual(revisao.etiquetas, [], `${lugar}: na revisão, nenhuma etiqueta passa da borda do texto`);
       for (const [visao, email] of [['designer', LIA], ['editor', EDU]])
-        for (const tema of ['claro', 'escuro']) {
+        for (const tema of temasDaRodada()) {
           const nome = `${visao}-${lugar}-${tema}`;
           const { ctx, p, painel, erros } = await abrirCard(nav, s, { largura, tema, email });
           // as capturas antes das medidas: quando falha, mostram o que falhou

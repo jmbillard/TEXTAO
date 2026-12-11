@@ -343,6 +343,14 @@ for (const v of variantes({ temas: ['claro', 'escuro'], aparelhos: ['computador'
 
 No modo de conferência, `variantes` devolve só o claro, o Clássico e os aparelhos de `sempre` (sem `sempre`, o primeiro da lista). No visual, devolve todas as combinações. Os laços `for (const tema of ['light', 'dark'])` de hoje viram essa chamada; a bateria não lê `CAPTURAS` nem `E2E_MODO` por conta própria.
 
+### O que já está feito (#553)
+
+- `tests/e2e/variantes.cjs` tem o `variantes`, o `modo` e, para a bateria que só repete o tema, o `temasDaRodada()` (`claro`, `escuro`) e o `esquemasDaRodada()` (`light`, `dark`, o nome do Playwright). `E2E_MODO=visual` ou `CAPTURAS=pasta` liga o visual; `E2E_MODO=conferencia` desliga, mesmo com `CAPTURAS`. Qualquer outro valor de `E2E_MODO` dá erro. O teste é o `tests/variantes-e2e.test.ts`.
+- O `abrirTela` aceita `estilo` (grava `tema.estilo` nas preferências da pessoa) e o `{ tema, aparelho, estilo }` de uma variante inteiro: `abrirTela(navegador, servidor, 'hoje', { ...v, pessoa })`.
+- Os laços só de tema (`['light', 'dark']`, `['claro', 'escuro']`) de 56 arquivos, entre eles as 15 partes do `producoes/`, a Pauta, a Agenda, o Montar a pauta, a ficha, os cadastros e a conversa do card, passaram a usar `temasDaRodada()` ou `esquemasDaRodada()`. Na conferência rodam só no claro; no visual, nos dois. Onde o laço também varia o aparelho (`for celular of [false, true]`), os dois aparelhos ficam nos dois modos.
+- O Hoje (as 7 baterias: `inicio`, `hoje-do-editor`, `hoje-do-redator`, `hoje-do-produtor-do-design`, `hoje-escala`, `hoje-do-produtor-da-edicao`, `hoje-do-administrador`): o laço dos 5 estilos por tema virou `variantes({ temas, estilos: ESTILOS })`, e os do celular em claro e escuro, `variantes({ temas, aparelhos: ['celular'] })`. Na conferência o Hoje roda no claro e no Clássico, no computador e no celular; o visual roda os 5 estilos nos dois temas.
+- Fica para os próximos lotes: o `configuracao` (as seções dependem uma da outra: o `secaoCard` espera a praça que o `novaPraca` criou na volta do escuro; é preciso separar o palco de cada seção antes de cortar a volta), o `cadastros-complementos` e o `linha-do-tempo-sobe` (sem script no `package.json`), os laços de estilo de `producoes/atracao-por-cima.cjs`, `visoes.cjs` e `producoes350-e-c3.cjs`, o `enfeites`, o `botoes-de-icone`, o `revisao-do-bbb`, e as baterias que existem para conferir o tema (`temas`, `raio-e-risco`, `vitrine-fiel`, `menus-sem-sombra`, `textura-do-papel`, `perfil-seletores`), que ficam nos dois temas de propósito.
+
 ### Quando roda cada um
 
 O modo visual roda quando a mudança mexe no que se vê: `src/**/*.css`, `src/ui/**`, `src/estilosNaOrdem.ts`, as fontes, ou quando o ticket pede capturas. Fora isso, a conferência basta.

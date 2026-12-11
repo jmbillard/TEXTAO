@@ -44,6 +44,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { escolherNoBalao } = require('./coerencia.cjs');
 const { subir } = require('./tour.e2e.cjs');
+const { esquemasDaRodada } = require('./variantes.cjs');
 
 let chromium, devices;
 try {
@@ -862,18 +863,18 @@ async function principal() {
   const s = await subir({ acervo: await acervoFalso(), env: { CADASTRO_ADMINS: LIA } });
   const navegador = await chromium.launch();
   try {
-    for (const tema of ['light', 'dark']) await noComputador(navegador, s.url, tema);
+    for (const tema of esquemasDaRodada()) await noComputador(navegador, s.url, tema);
     await semSerAdministrador(navegador, s.url);
-    for (const tema of ['light', 'dark']) await noCelular(navegador, s.url, tema);
+    for (const tema of esquemasDaRodada()) await noCelular(navegador, s.url, tema);
     // a importação muda o acervo de mentira: depois das telas que contam as 24
     await importarNoComputador(navegador, s.url, 'light');
     await soltarNoComputador(navegador, s.url, 'dark');
-    for (const tema of ['light', 'dark']) await avisosNoComputador(navegador, s.url, tema);
+    for (const tema of esquemasDaRodada()) await avisosNoComputador(navegador, s.url, tema);
     await decidirNoComputador(navegador, s.url, 'dark', { gravar: false });
     await decidirNoComputador(navegador, s.url, 'light', { gravar: true });
     await lembrarNoComputador(navegador, s.url, 'light', { apagar: false });
     await lembrarNoComputador(navegador, s.url, 'dark', { apagar: true });
-    for (const tema of ['light', 'dark']) await desfazerNoComputador(navegador, s.url, tema);
+    for (const tema of esquemasDaRodada()) await desfazerNoComputador(navegador, s.url, tema);
   } finally {
     await navegador.close();
     await s.descer();

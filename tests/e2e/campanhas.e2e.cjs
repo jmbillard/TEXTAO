@@ -18,6 +18,7 @@ const { mkdirSync, readdirSync, renameSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { letraAMao, textosInclinados, checksVerdes, ehPedidoAoTrello, lugarDaLupa } = require('./coerencia.cjs');
+const { esquemasDaRodada } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium, devices;
@@ -291,7 +292,7 @@ async function osPapeis(navegador, url, ids) {
 }
 
 async function noCelularEEscuro(navegador, url, ids) {
-  for (const tema of ['light', 'dark']) {
+  for (const tema of esquemasDaRodada()) {
     const { ctx, p, erros } = await abrir(navegador, url, { ...devices['iPhone 13'], colorScheme: tema }, '#/campanhas');
     try {
       await p.locator('.camp-cartao').first().waitFor();

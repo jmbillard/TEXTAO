@@ -2,6 +2,7 @@
 const assert = require('node:assert/strict');
 const { itensDoMenuDoCard, letraAMao, textosInclinados, checksVerdes, rolagemNosCantos } = require('../coerencia.cjs');
 const { CHEFE, COMPUTADOR, EDU, LIA, PDF_DE_MENTIRA, abrir, abrirOTempo, capturarOCard, cardDe, devices, semAsLeituras, semRolagemDeLado, textos } = require('./comum.cjs');
+const { esquemasDaRodada } = require('../variantes.cjs');
 
 /** A mudança a caminho: o botão desligado ou, sem os botões (#402), o card ocupado. */
 /** O anexo já guardado no card aberto (o que ainda está subindo, o "guardando…", fica de fora: #411). */
@@ -296,7 +297,7 @@ async function semEscalaNoCard(navegador, url, api, db, festaId) {
   assert.equal((await padrao({ turno: null, dias: [] })).status, 200, 'a Lia sem escala');
   for (const funcao of ['designer', 'editor'])
     for (const [tela, opcoes] of [['computador', { viewport: { width: 1440, height: 900 } }], ['celular', devices['iPhone 13']]])
-      for (const tema of ['light', 'dark']) {
+      for (const tema of esquemasDaRodada()) {
         const nome = `${funcao}-${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
         const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/designer/producoes', { email: funcao === 'designer' ? LIA : EDU });
         await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
@@ -346,7 +347,7 @@ async function semPontoNoCard(navegador, url, api) {
   const esperadas = 1 + (24 - agoraEmHoras >= 12 ? 1 : 0) + (agoraEmHoras >= 12 ? 1 : 0);
   for (const funcao of ['designer', 'editor'])
     for (const [tela, opcoes] of [['computador', { viewport: { width: 1440, height: 900 } }], ['celular', devices['iPhone 13']]])
-      for (const tema of ['light', 'dark']) {
+      for (const tema of esquemasDaRodada()) {
         const nome = `${funcao}-${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
         const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/designer/producoes', { email: funcao === 'designer' ? LIA : EDU });
         await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
@@ -405,7 +406,7 @@ async function oCardUniversal(navegador, url, db, api, trelloFalso, chamadasAoTr
   let n = 80;
   for (const funcao of ['designer', 'editor'])
     for (const [tela, opcoes] of TELAS)
-      for (const tema of ['light', 'dark']) {
+      for (const tema of esquemasDaRodada()) {
         const nome = `${funcao}-${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
         const celular = tela === 'celular';
         const { ctx, p, erros, aoTrello } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/designer/producoes', { email: funcao === 'designer' ? LIA : EDU });
