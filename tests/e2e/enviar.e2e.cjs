@@ -20,6 +20,7 @@ const { mkdirSync, readdirSync, renameSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { checksVerdes, escolherNoBalao } = require('./coerencia.cjs');
+const { esquemasDaRodada } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium, devices;
@@ -193,7 +194,7 @@ async function aMarinaReenvia({ p, ctx }) {
 }
 
 async function noCelular(navegador, url, id) {
-  for (const tema of ['light', 'dark']) {
+  for (const tema of esquemasDaRodada()) {
     const { ctx, p, erros } = await entrar(navegador, url, `#/roteiros/${id}`, MARINA, { ...devices['iPhone 13'], colorScheme: tema });
     await p.waitForSelector('.folha-escrita .texto-escrita p');
     await p.waitForSelector('.andamento-da-arte .passos-da-arte li, .lista-de-envios .envio-linha');

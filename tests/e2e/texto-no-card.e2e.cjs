@@ -22,6 +22,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { abrirCard } = require('./chegar.cjs');
+const { temasDaRodada } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium;
@@ -327,7 +328,7 @@ async function noCelular(nav, s, tema, visao, email) {
 async function semOTexto(nav, s) {
   const producao = s.db.prepare('SELECT id FROM producoes WHERE claquete = ?').get(CLAQUETE).id;
   s.db.prepare('UPDATE producoes SET roteiro_id = NULL WHERE id = ?').run(producao);
-  for (const tema of ['claro', 'escuro']) {
+  for (const tema of temasDaRodada()) {
     const { ctx, p, painel } = await abrir(nav, s, { largura: 1440, tema, email: LIA });
     await painel.locator('.cu-secao[data-secao="artes"] .pa-arte').first().waitFor();
     assert.ok(!(await painel.locator('.cu').evaluate((e) => e.classList.contains('com-texto'))), 'sem o texto, o arranjo de antes');
@@ -371,7 +372,7 @@ async function principal() {
   let falhou = false;
   try {
     for (const [visao, email] of [['designer', LIA], ['editor', EDU]])
-      for (const tema of ['claro', 'escuro']) {
+      for (const tema of temasDaRodada()) {
         await noComputador(nav, s, tema, visao, email);
         await noCelular(nav, s, tema, visao, email);
       }

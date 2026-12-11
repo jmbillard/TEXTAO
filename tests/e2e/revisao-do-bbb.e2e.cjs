@@ -29,6 +29,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { bolasCortadas } = require('./coerencia.cjs');
+const { temasDaRodada } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium;
@@ -690,11 +691,11 @@ async function principal() {
   const navegador = await chromium.launch();
   let falhou = false;
   try {
-    if (!process.env.SO_VOLTA) for (const celular of (process.env.SO_CELULAR ? [true] : [false, true])) for (const tema of ['claro', 'escuro']) {
+    if (!process.env.SO_VOLTA) for (const celular of (process.env.SO_CELULAR ? [true] : [false, true])) for (const tema of temasDaRodada()) {
       await naRevisao(navegador, s, { tema, celular });
       if (CAPTURAS) await oTempoDoEditor(navegador, s, { tema, celular });
     }
-    if (!process.env.SO_VOLTA && !SO_CAPTURAS) for (const celular of [false, true]) for (const tema of ['claro', 'escuro']) await semProducao(navegador, s, { tema, celular });
+    if (!process.env.SO_VOLTA && !SO_CAPTURAS) for (const celular of [false, true]) for (const tema of temasDaRodada()) await semProducao(navegador, s, { tema, celular });
     if (!process.env.SO_CELULAR && !process.env.SO_VOLTA) await nosEstilos(navegador, s);
     if (!process.env.SO_CELULAR && !SO_CAPTURAS) for (const email of [LIA, CHEFE]) await aVolta(navegador, s, email);
   } catch (e) {

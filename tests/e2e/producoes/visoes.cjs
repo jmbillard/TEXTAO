@@ -4,6 +4,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { checksVerdes } = require('../coerencia.cjs');
 const { COMPUTADOR, DEDO, LIA, filtroDaTela, filtrosDaTela, visualizacao, abrir, assentou, capturar, cardDe, coluna, devices, dm, gravarMovimento, ha, movimento, passamDaBorda, quieta, semRolagemDeLado } = require('./comum.cjs');
+const { esquemasDaRodada } = require('../variantes.cjs');
 
 /* ---------- #223, #239, #520: a visualização (Lista ou Kanban) do quadro ---------- */
 /**
@@ -34,7 +35,7 @@ async function asVisoes(navegador, url, db, api) {
   const seletor = (p, classe, dado) =>
     p.locator(`.dock-das-producoes .${classe} [role="radio"]`).evaluateAll((bs, q) => bs.map((b) => ({ id: b.dataset[q], marcada: b.getAttribute('aria-checked') === 'true', nome: b.getAttribute('aria-label'), title: !!b.dataset.dica, nomeAVista: b.querySelector('.seletor-com-icones-nome').getBoundingClientRect().width > 0, icone: !!b.querySelector('.icone-do-seletor svg') })), dado);
 
-  for (const tema of ['light', 'dark']) {
+  for (const tema of esquemasDaRodada()) {
     const nome = tema === 'dark' ? 'escuro' : 'claro';
     assert.equal((await preferir(limpo)).status, 200);
     const { ctx, p, erros, aoTrello } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 }, colorScheme: tema });
@@ -129,7 +130,7 @@ async function asVisoes(navegador, url, db, api) {
   // no tablet e no celular, claro e escuro: o Kanban e a Lista sem rolar a página para o lado, nada passando da borda;
   // no celular, os seletores no tamanho do dedo
   for (const [aparelho, onde] of [['iPad Mini', 'tablet'], ['iPhone 13', 'celular']]) {
-    for (const tema of ['light', 'dark']) {
+    for (const tema of esquemasDaRodada()) {
       const nome = tema === 'dark' ? 'escuro' : 'claro';
       assert.equal((await preferir(limpo)).status, 200);
       const { ctx, p, erros } = await abrir(navegador, url, { ...devices[aparelho], colorScheme: tema });
@@ -197,7 +198,7 @@ async function oAvisoDosFiltros(navegador, url, db, api) {
   try {
     // ---------- no computador e no celular, claro e escuro: o Kanban e a Lista ----------
     if (parte('producoes')) for (const [onde, opcoes] of [['computador', { viewport: { width: COMPUTADOR, height: 1000 } }], ['celular', devices['iPhone 13']]])
-      for (const tema of ['light', 'dark']) {
+      for (const tema of esquemasDaRodada()) {
         const nome = `${onde}-${tema === 'dark' ? 'escuro' : 'claro'}`;
         assert.equal((await preferir(limpo)).status, 200);
         const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema, deviceScaleFactor: 2 });
@@ -288,7 +289,7 @@ async function oAvisoDosFiltros(navegador, url, db, api) {
       }
     // ---------- a pílula ligada × desligada nos 5 estilos, claro e escuro ----------
     if (parte('pilulas')) for (const estilo of ['classico', 'gradientes', 'careta', 'retro', 'cyber'])
-      for (const tema of ['light', 'dark']) {
+      for (const tema of esquemasDaRodada()) {
         assert.equal((await preferir({ ...limpo, 'tema.estilo': estilo, 'producoes.filtros': { semDesigner: true, meus: false } })).status, 200);
         const { ctx, p } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 700 }, colorScheme: tema, deviceScaleFactor: 2 });
         await cardDe(p, 'Festa na Praça').waitFor();

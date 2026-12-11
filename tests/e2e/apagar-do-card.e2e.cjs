@@ -22,6 +22,7 @@ const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { abrirCard } = require('./chegar.cjs');
 const { checksVerdes, itensDoMenuDoCard, noMenuDoCard } = require('./coerencia.cjs');
+const { esquemasDaRodada } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium, devices;
@@ -112,7 +113,7 @@ async function coerente(p, onde) {
 /** As capturas: a designer e o editor, o mesmo card, no computador e no celular, no claro e no escuro. */
 async function asCapturas(navegador, url) {
   for (const [onde, opcoes] of [['computador', {}], ['celular', devices['iPhone 13']]])
-    for (const tema of ['light', 'dark']) {
+    for (const tema of esquemasDaRodada()) {
       const nome = `${onde}-${tema === 'dark' ? 'escuro' : 'claro'}`;
       for (const [quem, email, hash] of [['designer', DORA, '#/designer/producoes'], ['editor', CARLA, '#/editor/producoes']]) {
         if (ANTES && (quem === 'editor' || nome !== 'computador-claro')) continue;

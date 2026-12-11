@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { visualizacao, CAPTURAS, COMPUTADOR, DIA, EDU, LIA, abrir, assentou, calmo, capturarOCardEm, card, cardDe, coluna, devices, dm, ladoALado, nomeDoDia, semRolagemDeLado, textos } = require('./comum.cjs');
+const { esquemasDaRodada, temasDaRodada } = require('../variantes.cjs');
 
 /**
  * #222, o prazo da Produção: o deadline de verdade, com dia e hora, separado da exibição. #217: no card, o prazo só
@@ -43,7 +44,7 @@ async function oPrazo(navegador, url, chamadasAoTrello, db) {
     await ctx.close();
   }
   db.prepare("UPDATE usuarios SET papel = 'produtor' WHERE email = ?").run(LIA);
-  for (const tema of ['light', 'dark']) {
+  for (const tema of esquemasDaRodada()) {
     const nome = tema === 'dark' ? 'escuro' : 'claro';
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 }, colorScheme: tema });
     const festa = cardDe(p, 'Festa na Praça');
@@ -201,7 +202,7 @@ async function oPrazoSugerido(navegador, url, chamadasAoTrello, db) {
   ];
   for (const funcao of ['designer', 'editor'])
     for (const [tela, opcoes] of TELAS)
-      for (const tema of ['light', 'dark']) {
+      for (const tema of esquemasDaRodada()) {
         const nome = `${funcao}-${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
         const celular = tela === 'celular';
         const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/designer/producoes', { email: funcao === 'designer' ? LIA : EDU });
@@ -269,11 +270,11 @@ async function oPrazoSugerido(navegador, url, chamadasAoTrello, db) {
       }
   if (PASTA)
     for (const tela of ['computador', 'celular'])
-      for (const tema of ['claro', 'escuro']) await ladoALado(navegador, PASTA, `${tela}-${tema}-sugestao`, [`designer-${tela}-${tema}-sugestao`, `editor-${tela}-${tema}-sugestao`]);
+      for (const tema of temasDaRodada()) await ladoALado(navegador, PASTA, `${tela}-${tema}-sugestao`, [`designer-${tela}-${tema}-sugestao`, `editor-${tela}-${tema}-sugestao`]);
 
   // o Pedido avulso: a exibição da claquete escrita pela pessoa sugere o prazo, pela mesma peça
   db.prepare('DELETE FROM rascunhos_do_pedido').run();
-  for (const tema of ['light', 'dark']) {
+  for (const tema of esquemasDaRodada()) {
     const n = tema === 'dark' ? 'escuro' : 'claro';
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 900 }, colorScheme: tema });
     await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
@@ -310,7 +311,7 @@ async function oPrazoSugerido(navegador, url, chamadasAoTrello, db) {
   // os Meus cards do Hoje: a Lia na Festa, a sugestão no item, pela mesma peça
   db.prepare("UPDATE producoes SET designers = '[\"Lia Moraes\"]', etapa = 'produzindo' WHERE claquete LIKE 'Festa na Praça%'").run();
   for (const [tela, opcoes] of TELAS)
-    for (const tema of ['light', 'dark']) {
+    for (const tema of esquemasDaRodada()) {
       const n = `${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
       const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/');
       const item = p.locator('.hoje-lista .prod-card', { has: p.locator('.prod-claquete', { hasText: 'Festa na Praça' }) });

@@ -22,6 +22,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
+const { temasDaRodada } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium;
@@ -374,7 +375,7 @@ async function principal() {
   let falhou = false;
   try {
     for (const celular of process.env.SO_CELULAR ? [true] : [false, true])
-      for (const tema of ['claro', 'escuro']) {
+      for (const tema of temasDaRodada()) {
         await naRevisao(navegador, s, { tema, celular });
         await noCard(navegador, s, { tema, celular });
       }

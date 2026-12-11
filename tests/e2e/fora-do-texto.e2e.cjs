@@ -19,6 +19,7 @@ const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { abrirCard } = require('./chegar.cjs');
 const { checksVerdes } = require('./coerencia.cjs');
+const { esquemasDaRodada } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium, devices;
@@ -192,7 +193,7 @@ async function principal() {
       assert.equal(await p.locator('.artes-da-revisao [data-parte="alteracoes"] li.pa-arte >> visible=true').count(), 0, 'não é alteração');
       await nova.scrollIntoViewIfNeeded();
       await p.mouse.move(5, 5);
-      for (const tema of ['light', 'dark']) {
+      for (const tema of esquemasDaRodada()) {
         await p.emulateMedia({ colorScheme: tema });
         await coerente(p, `a revisão ${tema}`);
         await capturar(p, `revisao-designer-computador-${tema === 'dark' ? 'escuro' : 'claro'}`);
@@ -212,7 +213,7 @@ async function principal() {
 
     // o card aberto: a designer e o editor, no computador e no celular, no claro e no escuro
     for (const [onde, opcoes] of [['computador', {}], ['celular', devices['iPhone 13']]])
-      for (const tema of ['light', 'dark']) {
+      for (const tema of esquemasDaRodada()) {
         const nome = `${onde}-${tema === 'dark' ? 'escuro' : 'claro'}`;
         for (const [quem, email, hash] of [['designer', DORA, '#/designer/producoes'], ['editor', CARLA, '#/editor/producoes']]) {
           const { ctx, p, erros } = await entrar(navegador, s.url, email, hash, { ...opcoes, colorScheme: tema });
@@ -283,7 +284,7 @@ async function principal() {
         await confereOForaDoCard('a revisão', lateral);
         await lateral.scrollIntoViewIfNeeded();
         await p.mouse.move(5, 5);
-        for (const tema of ['light', 'dark']) {
+        for (const tema of esquemasDaRodada()) {
           await p.emulateMedia({ colorScheme: tema });
           await coerente(p, `a revisão do acervo ${tema}`);
           await capturar(p, `391-revisao-designer-computador-${tema === 'dark' ? 'escuro' : 'claro'}`);
@@ -295,7 +296,7 @@ async function principal() {
         await ctx.close();
       }
       for (const [onde, opcoes] of [['computador', {}], ['celular', devices['iPhone 13']]])
-        for (const tema of ['light', 'dark']) {
+        for (const tema of esquemasDaRodada()) {
           const nome = `${onde}-${tema === 'dark' ? 'escuro' : 'claro'}`;
           for (const [quem, email, hash] of [['designer', DORA, '#/designer/producoes'], ['editor', CARLA, '#/editor/producoes']]) {
             const { ctx, p, erros } = await entrar(navegador, s.url, email, hash, { ...opcoes, colorScheme: tema });
@@ -360,7 +361,7 @@ async function principal() {
       assert.deepEqual(guardada, [PROPOSTA], 'guardada no roteiro');
       await li.scrollIntoViewIfNeeded();
       await p.mouse.move(5, 5);
-      for (const tema of ['light', 'dark']) {
+      for (const tema of esquemasDaRodada()) {
         await p.emulateMedia({ colorScheme: tema });
         await coerente(p, `a revisão sem Produção ${tema}`);
         await capturar(p, `revisao-sem-producao-computador-${tema === 'dark' ? 'escuro' : 'claro'}`);

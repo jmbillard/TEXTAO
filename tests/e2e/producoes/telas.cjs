@@ -2,6 +2,7 @@
 const assert = require('node:assert/strict');
 const { join } = require('node:path');
 const { CAPTURAS, CHEFE, COMPUTADOR, RUI, VIDEO, VOCAB, abrir, artesDoCard, assentou, capturar, cardDe, claquetes, coluna, contas, designersDe, devices, dm, gravarMovimento, ha, hash, movimento, passamDaBorda, prazo, quieta, semRolagemDeLado, textos, versoesNosCards } = require('./comum.cjs');
+const { esquemasDaRodada } = require('../variantes.cjs');
 
 /** A largura da janela da página (o tablet e o celular não têm viewport fixo nas opções). */
 const innerWidthDe = (p) => p.viewportSize().width;
@@ -494,9 +495,9 @@ async function divisoriasPorDia(navegador, url, db) {
 
 /** Os passos desta parte, na ordem da bateria (o nome é o do DESDE=). */
 const passos = [
-  ['noComputador', async (c) => { for (const tema of ['light', 'dark']) await noComputador(c.navegador, c.url, tema, c.chamadasAoTrello); }],
+  ['noComputador', async (c) => { for (const tema of esquemasDaRodada()) await noComputador(c.navegador, c.url, tema, c.chamadasAoTrello); }],
   ['noTablet', (c) => noTablet(c.navegador, c.url)],
-  ['noCelular', async (c) => { for (const tema of ['light', 'dark']) await noCelular(c.navegador, c.url, tema, c.chamadasAoTrello); }],
+  ['noCelular', async (c) => { for (const tema of esquemasDaRodada()) await noCelular(c.navegador, c.url, tema, c.chamadasAoTrello); }],
   ['entradaNoCelular', (c) => entradaNoCelular(c.navegador, c.url)],
   ['topoEntreAsTelas', (c) => topoEntreAsTelas(c.navegador, c.url)],
   ['arrumarAsPracas', (c) => arrumarAsPracas(c.navegador, c.url)],

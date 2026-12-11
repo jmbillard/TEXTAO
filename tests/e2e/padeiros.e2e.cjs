@@ -16,6 +16,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { escolherNoBalao, valorDoBalao, opcoesDoBalao } = require('./coerencia.cjs');
 const { subir } = require('./tour.e2e.cjs');
+const { esquemasDaRodada } = require('./variantes.cjs');
 
 let chromium, devices;
 try {
@@ -263,7 +264,7 @@ async function principal() {
   }
   const navegador = await chromium.launch();
   try {
-    for (const tema of ['light', 'dark']) await noComputador(navegador, s, tema, chaves);
+    for (const tema of esquemasDaRodada()) await noComputador(navegador, s, tema, chaves);
     console.log('ok: a aba Padeiros: o número de pendentes, a lista, a sugestão pela sigla, a busca, claro e escuro');
     await semSerAdministrador(navegador, s);
     console.log('ok: quem não é administrador não vê a aba (e a rota recusa)');

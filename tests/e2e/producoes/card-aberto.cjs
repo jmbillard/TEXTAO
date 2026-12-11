@@ -4,6 +4,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { letraAMao, textosInclinados, checksVerdes, riscosRetos, rolagemNosCantos, sobreposicoes } = require('../coerencia.cjs');
 const { CAPTURAS, COMPUTADOR, DEDO, DIA, EDU, LIA, PDF_DE_MENTIRA, VIDEO, VOCAB, abrir, abrirOTempo, agora, assentou, calmo, capturar, capturarOCardEm, card, cardDe, devices, dm, frasesDoTempo, ladoALado, nomeDoDia, semRolagemDeLado, textos } = require('./comum.cjs');
+const { esquemasDaRodada, temasDaRodada } = require('../variantes.cjs');
 
 /**
  * A vaga do item passa pelo `estado` (`saindo` ou `entrando`) durante a `acao` (#307). O estado dura o tempo da
@@ -39,7 +40,7 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
   db.prepare("UPDATE usuarios SET papel = 'produtor' WHERE email = ?").run(LIA);
   // o palco: a Festa e a Novela com as artes de sempre, sem prazo mudado, sem atração escolhida, sem designer
   db.prepare("UPDATE producoes SET etapa = 'produzindo', designers = '[]', artes_marcadas = '[]', artes_apagadas = '[]', artes_novas = '[]', fogo_das_artes = '{}', ia_das_artes = '{}', atracao = NULL, prazo_em = NULL WHERE claquete LIKE 'Festa na Praça%' OR claquete LIKE 'Novela Sinfonia%'").run();
-  for (const tema of ['light', 'dark']) {
+  for (const tema of esquemasDaRodada()) {
     const nome = tema === 'dark' ? 'escuro' : 'claro';
     const { ctx, p, erros, aoTrello } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 }, colorScheme: tema });
     const festa = cardDe(p, 'Festa na Praça');
@@ -215,7 +216,7 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
     await ctx.close();
   }
   // o celular: a tela toda, claro e escuro
-  for (const tema of ['light', 'dark']) {
+  for (const tema of esquemasDaRodada()) {
     const nome = tema === 'dark' ? 'escuro' : 'claro';
     const cel = await abrir(navegador, url, { ...devices['iPhone 13'], colorScheme: tema });
     await cardDe(cel.p, 'Festa na Praça').locator('.prod-claquete').tap();
@@ -332,7 +333,7 @@ async function aRevisaoInformativa(navegador, url, db, api, chamadasAoTrello, it
     { onde: 'a claquete', filhos: '.claquete .nome-e-depois' },
   ];
   for (const [onde, opcoes] of [['computador', { viewport: { width: COMPUTADOR, height: 1000 } }], ['celular', { ...devices['iPhone 13'], deviceScaleFactor: undefined }]]) {
-    for (const tema of ['light', 'dark']) {
+    for (const tema of esquemasDaRodada()) {
       const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, `#/r/${ID}`, { email: LIA });
       // a Festa na lista de prioridade (a lista é do Postgres do Teable, que este teste não tem): o andamento diz
       await ctx.route('**/api/andamento', async (r) => {
@@ -636,7 +637,7 @@ async function oJogoDeFotos(navegador, url, db, api, itensDe) {
     await estados[estado]();
     for (const funcao of ['designer', 'editor'])
       for (const [tela, opcoes] of TELAS)
-        for (const tema of ['light', 'dark']) {
+        for (const tema of esquemasDaRodada()) {
           const nome = `${funcao}-${tela}-${tema === 'dark' ? 'escuro' : 'claro'}-${estado}`;
           const celular = tela === 'celular';
           const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/designer/producoes', { email: funcao === 'designer' ? LIA : EDU });
@@ -672,7 +673,7 @@ async function oJogoDeFotos(navegador, url, db, api, itensDe) {
   if (PASTA)
     for (const estado of ['completo', 'minimo'])
       for (const tela of ['computador', 'celular'])
-        for (const tema of ['claro', 'escuro'])
+        for (const tema of temasDaRodada())
           await ladoALado(navegador, PASTA, `${tela}-${tema}-${estado}`, [`designer-${tela}-${tema}-${estado}`, `editor-${tela}-${tema}-${estado}`]);
   assert.deepEqual(falhas, [], 'as regras do card em todas as capturas');
   console.log(`ok: o jogo único das capturas do card (${tirou.size}${PASTA ? `, e os lados a lados, em ${PASTA}` : ''})`);

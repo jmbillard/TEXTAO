@@ -8,6 +8,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { montar, abrir, assentou, LIA } = require('./producoes/comum.cjs');
 const { abrirCard } = require('./chegar.cjs');
+const { esquemasDaRodada } = require('./variantes.cjs');
 const CAPTURAS = process.env.CAPTURAS || '';
 
 (async () => {
@@ -15,7 +16,7 @@ const CAPTURAS = process.env.CAPTURAS || '';
   let falhou = false;
   try {
     for (const [tela, viewport] of [['computador', { width: 1440, height: 900 }], ['celular', { width: 390, height: 844 }]])
-    for (const esquema of ['light', 'dark']) {
+    for (const esquema of esquemasDaRodada()) {
       const { ctx, p } = await abrir(c.navegador, c.url, { viewport, colorScheme: esquema }, '#/designer/producoes', { email: LIA });
       await p.locator('.quadro-coluna').first().waitFor();
       await abrirCard(p, { claquete: 'Festa na Praça' });
@@ -61,7 +62,7 @@ const CAPTURAS = process.env.CAPTURAS || '';
     }
     // #459: a janela estreita do computador: a gaveta, como a da linha do tempo (não o painel por cima da metade da tela)
     for (const [w, h] of [[900, 800], [700, 800]])
-    for (const esquema of ['light', 'dark']) {
+    for (const esquema of esquemasDaRodada()) {
       const nome = `${w}px ${esquema}`;
       const { ctx, p } = await abrir(c.navegador, c.url, { viewport: { width: w, height: h }, colorScheme: esquema }, '#/designer/producoes', { email: LIA });
       await p.locator('.quadro-coluna').first().waitFor();

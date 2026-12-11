@@ -13,6 +13,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { checksVerdes } = require('./coerencia.cjs');
+const { temasDaRodada } = require('./variantes.cjs');
 
 let chromium, devices;
 try {
@@ -112,7 +113,7 @@ async function principal() {
   assert.equal(r.status, 200, 'o admin define a senha');
   const navegador = await chromium.launch();
   try {
-    for (const tema of ['claro', 'escuro']) {
+    for (const tema of temasDaRodada()) {
       await naTelaDeEntrar(navegador, s, tema, false);
       await naTelaDeEntrar(navegador, s, tema, true);
       await naConfiguracao(navegador, s, tema);

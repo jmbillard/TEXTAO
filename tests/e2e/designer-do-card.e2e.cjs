@@ -17,6 +17,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { abrirCard } = require('./chegar.cjs');
+const { temasDaRodada } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium;
@@ -231,7 +232,7 @@ async function principal() {
   let falhou = false;
   try {
     for (const celular of [false, true])
-      for (const tema of ['claro', 'escuro']) {
+      for (const tema of temasDaRodada()) {
         await naRevisao(navegador, s, { tema, celular });
         await noCard(navegador, s, { tema, celular });
         await entregue(navegador, s, { tema, celular });

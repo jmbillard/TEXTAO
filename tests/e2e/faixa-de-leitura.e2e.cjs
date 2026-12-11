@@ -10,6 +10,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { semear, abrir } = require('./cadeado.e2e.cjs');
+const { temasDaRodada } = require('./variantes.cjs');
 
 let chromium, devices;
 try {
@@ -61,7 +62,7 @@ async function principal() {
     await fetch(`${s.api}/eu`, { headers: h(LIA) });
     const { deviceScaleFactor, ...iphone } = devices['iPhone 13']; // eslint-disable-line no-unused-vars
     const nomes = [];
-    for (const tema of ['claro', 'escuro']) {
+    for (const tema of temasDaRodada()) {
       nomes.push(await conferir(navegador, s, id, `computador-${tema}`, { colorScheme: tema === 'escuro' ? 'dark' : 'light' }));
       nomes.push(await conferir(navegador, s, id, `celular-${tema}`, { ...iphone, colorScheme: tema === 'escuro' ? 'dark' : 'light' }));
     }

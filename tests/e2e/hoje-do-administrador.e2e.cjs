@@ -29,6 +29,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { checksVerdes, letraAMao, lugarDaLupa, riscosRetos, rolagemNosCantos, sobreposicoes, textosInclinados } = require('./coerencia.cjs');
+const { ESTILOS, temasDaRodada, variantes } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium;
@@ -173,7 +174,7 @@ async function coerente(p, onde) {
 /** As capturas de uma visão (o papel do "ver como", ou a de sempre) no computador e no celular, claro e escuro. */
 async function capturasDe(b, s, nome, { email = CHEFE, papel = null } = {}) {
   for (const celular of [false, true])
-    for (const modo of ['claro', 'escuro']) {
+    for (const modo of temasDaRodada()) {
       const { ctx, p, erros } = await abrir(b, s, { celular, modo, email });
       if (papel) await verComo(p, papel);
       if (!SO_ANTES) await coerente(p, `${nome} no ${celular ? 'celular' : 'computador'} ${modo}`);
@@ -386,16 +387,14 @@ async function rodar() {
         assert.deepEqual(erros, []);
         await ctx.close();
       }
-    for (const estilo of ['classico', 'gradientes', 'careta', 'retro', 'cyber']) {
+    for (const { estilo, tema: modo } of variantes({ temas: ['claro', 'escuro'], estilos: ESTILOS })) {
       assert.equal((await como(CHEFE)('/eu/preferencias', { method: 'PUT', body: JSON.stringify({ 'tema.estilo': estilo }) })).status, 200);
-      for (const modo of ['claro', 'escuro']) {
-        const { ctx, p, erros } = await abrir(b, s, { modo });
-        assert.equal(await p.evaluate(() => document.documentElement.getAttribute('data-estilo')), estilo === 'classico' ? null : estilo);
-        await coerente(p, `o Hoje da Administradora no ${estilo} ${modo}`);
-        if (estilo !== 'classico' && modo === 'claro') await capturar(p, `hoje-administrador-computador-claro-${estilo}`);
-        assert.deepEqual(erros, []);
-        await ctx.close();
-      }
+      const { ctx, p, erros } = await abrir(b, s, { modo });
+      assert.equal(await p.evaluate(() => document.documentElement.getAttribute('data-estilo')), estilo === 'classico' ? null : estilo);
+      await coerente(p, `o Hoje da Administradora no ${estilo} ${modo}`);
+      if (estilo !== 'classico' && modo === 'claro') await capturar(p, `hoje-administrador-computador-claro-${estilo}`);
+      assert.deepEqual(erros, []);
+      await ctx.close();
     }
     assert.equal((await como(CHEFE)('/eu/preferencias', { method: 'PUT', body: JSON.stringify({ 'tema.estilo': 'classico' }) })).status, 200);
     ok('os 5 estilos, no claro e no escuro, e o celular: as checagens de coerência e nada vaza');

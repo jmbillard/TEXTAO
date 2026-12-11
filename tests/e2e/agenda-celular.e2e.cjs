@@ -21,6 +21,7 @@ const { mkdirSync, writeFileSync } = require('node:fs');
 const CAPTURAS_317 = process.env.CAPTURAS_317 || '';
 const { subir, contexto } = require('./tour.e2e.cjs');
 const { letraAMao, textosInclinados, checksVerdes, rolagemNosCantos, lugarDaLupa, gestoDeLado, gestoVertical, centroDe } = require('./coerencia.cjs');
+const { esquemasDaRodada } = require('./variantes.cjs');
 
 let chromium, devices;
 try {
@@ -404,7 +405,7 @@ async function capturasDaSanfona(navegador, url) {
   if (!CAPTURAS) return;
   mkdirSync(CAPTURAS, { recursive: true });
   for (const [nome, opcoes] of [['computador', { viewport: { width: 1440, height: 900 } }], ['tablet', { viewport: { width: 1024, height: 800 }, hasTouch: true }], ['celular', aparelho('iPhone 13')]]) {
-    for (const tema of ['light', 'dark']) {
+    for (const tema of esquemasDaRodada()) {
       const { ctx, p } = await abrirAAgenda(navegador, url, { ...opcoes, colorScheme: tema });
       try {
         await p.screenshot({ path: `${CAPTURAS}/agenda-${nome}-${tema === 'dark' ? 'escuro' : 'claro'}${CAPTURAS_SUFIXO}.png` });
@@ -865,7 +866,7 @@ async function filtroDasPrioridades(navegador, url, conferir) {
       conferir(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), rotulo('com o aviso, a página não rola para o lado'));
       if (CAPTURAS_317) {
         mkdirSync(CAPTURAS_317, { recursive: true });
-        for (const tema of ['light', 'dark']) {
+        for (const tema of esquemasDaRodada()) {
           await p.emulateMedia({ colorScheme: tema });
           await p.waitForTimeout(300);
           await p.evaluate(() => scrollTo(0, document.querySelector('.secao-trello').getBoundingClientRect().top + scrollY - 8));
@@ -1293,7 +1294,7 @@ async function apelidoPeloLapis(navegador, url, conferir) {
  */
 async function apelidoNoCardDaProducao(navegador, url, conferir) {
   for (const nome of ['computador', 'iPhone 13']) {
-    for (const tema of ['light', 'dark']) {
+    for (const tema of esquemasDaRodada()) {
       const celular = nome !== 'computador';
       const sufixo = `${celular ? 'celular' : 'computador'}-${tema === 'dark' ? 'escuro' : 'claro'}`;
       const rotulo = (t) => `apelido no card da Produção, ${nome}, ${tema === 'dark' ? 'escuro' : 'claro'}: ${t}`;

@@ -4,6 +4,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { checksVerdes } = require('../coerencia.cjs');
 const { COMPUTADOR, DEDO, EDU, INDO, LIA, abrir, arrastar, assentou, card, cardDe, coluna, devices, dm, ha, passamDaBorda, quieta, semRolagemDeLado, textos } = require('./comum.cjs');
+const { esquemasDaRodada } = require('../variantes.cjs');
 
 /**
  * #350 no quadro (#520): o designer de nome longo não vaza nem empurra a tela, nos 5 estilos, claro e escuro, no
@@ -40,7 +41,7 @@ async function asProducoesDo350(navegador, url, db, api) {
   const estilo = (e) => preferir({ 'tema.estilo': e });
   for (const e of ['classico', 'gradientes', 'careta', 'retro', 'cyber'])
     for (const [tela, opcoes] of TELAS)
-      for (const tema of ['light', 'dark']) {
+      for (const tema of esquemasDaRodada()) {
         const nome = `${e}-${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
         assert.equal((await estilo(e)).status, 200);
         const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema, deviceScaleFactor: 2 });
@@ -187,7 +188,7 @@ async function aC3(navegador, url, db, api, chamadasAoTrello) {
     await assentou(p);
   };
   try {
-    for (const tema of ['light', 'dark']) {
+    for (const tema of esquemasDaRodada()) {
       const t = tema === 'light' ? 'claro' : 'escuro';
       // ---------- o computador ----------
       const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 }, colorScheme: tema });

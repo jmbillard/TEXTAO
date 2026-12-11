@@ -4,6 +4,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { checksVerdes, rolagemNosCantos } = require('../coerencia.cjs');
 const { CAPTURAS, CHEFE, COMPUTADOR, LIA, PARAGRAFO, VOCAB, abrir, abrirAsPracas, assentou, capturar, cardDe, devices, dm, ha, ladoALado, versoesNosCards } = require('./comum.cjs');
+const { esquemasDaRodada } = require('../variantes.cjs');
 
 /**
  * "Mostrar o código das versões" desligado (#152), de outra pessoa (a escolha é de cada um, guardada pela rota das
@@ -100,7 +101,7 @@ async function oCadastrarNaClaquete(navegador, url, db, api) {
   const foto = async (p, nome) => PASTA && (await p.waitForTimeout(250), await p.screenshot({ path: join(PASTA, `${nome}.png`) }));
 
   // 1. a revisão do editor: o "cadastrar" da claquete
-  for (const tema of ['light', 'dark']) {
+  for (const tema of esquemasDaRodada()) {
     const sufixo = tema === 'dark' ? 'escuro' : 'claro';
     const novo = `Quadrilha da Serra ${tema === 'dark' ? 'Noite' : 'Dia'}`;
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 900 }, colorScheme: tema, deviceScaleFactor: 2 }, '#/editor/r/roteiro-quadrilha-e2e', { vocab: null });
@@ -242,7 +243,7 @@ async function oLigarDaAtracao(navegador, url, db, api) {
   const falhas = [];
   for (const funcao of ['designer', 'editor'])
     for (const [tela, opcoesDaTela] of TELAS)
-      for (const tema of ['light', 'dark']) {
+      for (const tema of esquemasDaRodada()) {
         await visao(funcao);
         db.prepare("UPDATE producoes SET atracao = NULL WHERE id = 'p351-bbb'").run();
         const nome = `depois-${funcao}-${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
