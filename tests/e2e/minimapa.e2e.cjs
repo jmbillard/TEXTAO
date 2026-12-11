@@ -14,7 +14,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { trelloFalso, semearRoteiro, aparelho } = require('./editor-celular.e2e.cjs');
-const { rolagemNosCantos, checksVerdes } = require('./coerencia.cjs');
+const { rolagemNosCantos, semCheckVerde } = require('./coerencia.cjs');
 const { esquemasDaRodada } = require('./variantes.cjs');
 
 let chromium;
@@ -155,7 +155,7 @@ async function noComputador(navegador, url, api, tema, curto, longo) {
     assert.ok(folha.width <= 761, `${nome}: a folha não fica mais larga que antes (${folha.width})`);
     assert.equal((await mapa.innerText()).trim(), '', `${nome}: sem texto explicativo`);
     assert.deepEqual(await rolagemNosCantos(p), [], `${nome}: nenhuma barra de rolagem sobre canto arredondado`);
-    assert.deepEqual(await checksVerdes(p), [], `${nome}: nenhum check verde`);
+    await semCheckVerde(p, `${nome}`);
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${nome}: nada rola para o lado`);
     const unha = await mapa.evaluate((e) => [e, ...e.querySelectorAll('*')].some((x) => parseFloat(getComputedStyle(x).borderLeftWidth) > 1));
     assert.equal(unha, false, `${nome}: sem unha`);

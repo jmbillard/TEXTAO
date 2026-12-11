@@ -21,7 +21,7 @@ const { paresDaRodada } = require('./variantes.cjs');
 const { mkdirSync, readdirSync, renameSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { checksVerdes } = require('./coerencia.cjs');
+const { semCheckVerde, semUnha, semRolagemDeLado } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium, devices;
@@ -70,20 +70,7 @@ async function entrar(navegador, url, hash, email, opcoes = {}) {
   await p.goto(`${url}${hash}`);
   return { ctx, p, erros };
 }
-const semRolagemDeLado = async (p, onde) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${onde}: a página não rola para o lado`);
-const semCheckVerde = async (p, onde) => assert.deepEqual(await checksVerdes(p), [], `${onde}: nada de ✓ verde`);
 /** Nenhum item com faixa colorida na borda esquerda (a "unha"). */
-async function semUnha(p, onde) {
-  const unhas = await p.evaluate(() =>
-    [...document.querySelectorAll('.folha-escrita *, .escrita-lado *, .menu *, .popover *, .estatisticas *')].filter((e) => {
-      const c = getComputedStyle(e);
-      const borda = parseFloat(c.borderLeftWidth) >= 3 && c.borderLeftStyle !== 'none' && c.borderLeftColor !== c.borderTopColor;
-      const sombra = /inset\s+([3-9]|\d{2,})px\s+0/.test(c.boxShadow);
-      return borda || sombra;
-    }).map((e) => e.className),
-  );
-  assert.deepEqual(unhas, [], `${onde}: nada de unha`);
-}
 const capturar = async (p, nome) => {
   if (!CAPTURAS) return;
   mkdirSync(CAPTURAS, { recursive: true });
@@ -252,7 +239,7 @@ async function aMarinaEscreve(navegador, url) {
 
   await salvou(p);
   await semCheckVerde(p, 'a folha');
-  await semUnha(p, 'a folha');
+  await semUnha(p, 'a folha', '.folha-escrita *, .escrita-lado *, .menu *, .popover *, .estatisticas *');
   await p.evaluate(() => scrollTo(0, 0));
   await capturar(p, '07-folha-claro');
 
@@ -282,7 +269,7 @@ async function noEscuroSemMovimento(navegador, url, id) {
   await p.keyboard.type('/');
   await p.waitForSelector('.menu-da-barra');
   await semCheckVerde(p, 'o menu no escuro');
-  await semUnha(p, 'o menu no escuro');
+  await semUnha(p, 'o menu no escuro', '.folha-escrita *, .escrita-lado *, .menu *, .popover *, .estatisticas *');
   await capturar(p, '08-barra-escuro');
   await p.keyboard.press('Escape');
   await p.keyboard.press('Backspace');

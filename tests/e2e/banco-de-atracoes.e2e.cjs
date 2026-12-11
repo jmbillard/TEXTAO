@@ -20,7 +20,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { checksVerdes, lugarDaLupa, rolagemNosCantos } = require('./coerencia.cjs');
+const { rolagemNosCantos, semCheckVerde } = require('./coerencia.cjs');
 
 let chromium, devices;
 try {
@@ -246,10 +246,8 @@ async function noComputador(navegador, s) {
   await semRolagemDeLado(p, 'computador, o banco');
   await nadaVaza(p, 'computador, o banco');
   await semUnha(p, 'computador, o banco');
-  assert.deepEqual(await checksVerdes(p), [], 'o banco: nenhum check verde');
+  await semCheckVerde(p, 'o banco');
   assert.deepEqual(await rolagemNosCantos(p), [], 'o banco: nenhuma rolagem no canto');
-  const lugar = await lugarDaLupa(p);
-  assert.ok(lugar.ok, `o banco: a lupa na barra do topo (${JSON.stringify(lugar)})`);
   await capturar(p, 'banco-atracoes-01-computador');
 
   // os grupos recolhem: a cabeça toda (o mouse) e a seta (o teclado, com o aria-expanded)
@@ -287,7 +285,7 @@ async function noComputador(navegador, s) {
   assert.equal(await painel.getByRole('textbox').first().isDisabled(), false, 'quem cadastra muda o nome');
   assert.equal(await painel.locator('.keys-ficha').textContent().then((t) => /FLOR/.test(t) && /FDS/.test(t)), true);
   await semUnha(p, 'computador, a ficha');
-  assert.deepEqual(await checksVerdes(p), [], 'a ficha: nenhum check verde');
+  await semCheckVerde(p, 'a ficha');
   await capturar(p, 'banco-atracoes-03-computador-ficha');
 
   // #514: a imagem própria da atração, na ficha: sem ela, a capa reserva quadrada; quem cadastra clica e abre a área

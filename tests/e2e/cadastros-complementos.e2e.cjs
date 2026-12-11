@@ -14,7 +14,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { esquemasDaRodada } = require('./variantes.cjs');
-const { escolherNoBalao, valorDoBalao, opcoesDoBalao, checksVerdes } = require('./coerencia.cjs');
+const { escolherNoBalao, valorDoBalao, opcoesDoBalao, semCheckVerde } = require('./coerencia.cjs');
 
 let chromium;
 try {
@@ -90,7 +90,7 @@ async function designers(navegador, s, tema, celular) {
   }
   assert.equal(await valorDoBalao(linha.locator('.c-membro')), 'Téo Reis');
   assert.equal(await semRolagemDeLado(p), true, 'rolagem de lado');
-  assert.deepEqual(await checksVerdes(p), [], 'check verde');
+  await semCheckVerde(p, 'a tela');
   await p.waitForTimeout(800);
   await capturar(p, `02-designers-com-trello-${nome}`);
   assert.deepEqual(erros, [], `designers ${nome}: erros na página`);

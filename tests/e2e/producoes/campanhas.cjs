@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
-const { checksVerdes } = require('../coerencia.cjs');
+const { semCheckVerde } = require('../coerencia.cjs');
 const { COMPUTADOR, LIA, RUI, abrir, abrirAsPracas, abrirOTempo, assentou, calmo, capturar, cardDe, devices, frasesDoTempo, ladoALado, semAsLeituras, semRolagemDeLado, textos } = require('./comum.cjs');
 const { esquemasDaRodada } = require('../variantes.cjs');
 
@@ -251,7 +251,7 @@ async function oBalaoDaCampanha(navegador, url, db, api) {
         assert.deepEqual(ligadas(), [campanha], `${nome}: a buscada vira a nova, ligada`);
         await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
         await painel.locator('.campanhas-do-card .campanha', { hasText: campanha }).waitFor({ state: 'detached' });
-        assert.deepEqual(await checksVerdes(p), [], `${nome}: nenhum check verde`);
+        await semCheckVerde(p, `${nome}`);
         assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${nome}: nada rola para o lado`);
         assert.deepEqual(erros, [], `${nome}: sem erro na página`);
         await ctx.close();

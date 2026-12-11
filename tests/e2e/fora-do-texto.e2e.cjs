@@ -18,7 +18,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { abrirTela, abrirCard } = require('./chegar.cjs');
-const { checksVerdes } = require('./coerencia.cjs');
+const { semCheckVerde, semUnha, semRolagemDeLado } = require('./coerencia.cjs');
 const { esquemasDaRodada } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
@@ -87,15 +87,9 @@ const capturar = async (p, nome) => {
   await p.screenshot({ path: join(CAPTURAS, `${nome}.png`) });
 };
 async function coerente(p, onde) {
-  assert.deepEqual(await checksVerdes(p), [], `${onde}: nada de ✓ verde`);
-  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${onde}: a página não rola para o lado`);
-  const unhas = await p.evaluate(() =>
-    [...document.querySelectorAll('body *')].filter((e) => {
-      const c = getComputedStyle(e);
-      return (parseFloat(c.borderLeftWidth) >= 3 && c.borderLeftStyle !== 'none' && c.borderLeftColor !== c.borderTopColor) || /inset\s+([3-9]|\d{2,})px\s+0/.test(c.boxShadow);
-    }).map((e) => e.className),
-  );
-  assert.deepEqual(unhas, [], `${onde}: nada de unha`);
+  await semCheckVerde(p, `${onde}`);
+  await semRolagemDeLado(p, onde);
+  await semUnha(p, onde);
 }
 /** #414: a arte fora do texto aparece como as outras: sem a etiqueta "fora do texto", sem outra etiqueta e sem riscado. */
 async function semMarca(li, onde) {

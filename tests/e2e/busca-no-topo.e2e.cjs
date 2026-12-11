@@ -2,8 +2,10 @@
 //
 // A ronda pelas telas, no computador, no tablet (escuro) e no celular: a lupa fica na barra do topo do app, à esquerda do perfil, e no
 // mesmo lugar (x e y, no máximo 1 px) na fila (com a Agenda), nas Produções, nas Campanhas e na página de uma
-// campanha, nos Roteiros, na Pauta da edição, no Montar a pauta, nos Cadastros e na Configuração (as Pessoas). A tela
-// sem busca (a fila vazia) não mostra a lupa, mas guarda o lugar dela. Em cada tela, o "/" abre a lupa do topo, o texto
+// campanha, nos Roteiros, na Pauta da edição, no Montar a pauta, nos Cadastros e na Configuração (as Pessoas, o banco de
+// atrações, a Edição, a Arte, a Correção de grafia e o Sistema). É o lugar único dessa conferência (#558): as outras
+// baterias não chamam o `lugarDaLupa`. A tela sem busca (a fila vazia, os Filmes sem nenhum filme) não mostra a lupa,
+// mas guarda o lugar dela. Em cada tela, o "/" abre a lupa do topo, o texto
 // chega à tela (o resultado aparece nela, como antes) e o Esc limpa. No celular, a lupa aberta cobre a barra.
 //
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:busca-no-topo
@@ -53,6 +55,8 @@ const TELAS = [
   { nome: 'campanhas', hash: '#/campanhas', pronta: '.prod-cabeca', busca: 'aurora' },
   { nome: 'campanha', hash: null, pronta: '.camp-cabeca', busca: 'teaser' },
   { nome: 'roteiros', hash: '#/roteiros', pronta: '.fila-topo', busca: 'nada' },
+  // a agenda de filmes (#182) e o banco de filmes: sem nenhum filme a tela não tem busca (`vazia`) e guarda o lugar da lupa
+  { nome: 'filmes', hash: '#/filmes', pronta: '.filmes-inicio, .agenda-filmes, .filmes-dias', vazia: true },
   // as áreas do Redator e do Editor (#238): a lupa também, no mesmo lugar
   { nome: 'redator', hash: '#/redator', pronta: '.meus-roteiros .fila-topo', busca: 'nada' },
   { nome: 'editor', hash: '#/editor', pronta: '.meus-roteiros .fila-topo', busca: 'nada' },
@@ -65,6 +69,8 @@ const TELAS = [
   // as outras páginas da Configuração (#218): a lupa busca na página aberta
   { nome: 'configuracao-edicao', hash: '#/configuracao/edicao', pronta: '.cfg-secao[data-secao="turnos"]', busca: 'manhã' },
   { nome: 'configuracao-arte', hash: '#/configuracao/arte', pronta: '.cfg-secao[data-secao="turnos-arte"]', busca: 'manhã' },
+  // a Correção de grafia (#277): a lupa busca nas tabelas dela
+  { nome: 'configuracao-grafia', hash: '#/configuracao/grafia', pronta: '.cor-secao[data-grupo="corrigir"]', busca: 'aurora' },
   { nome: 'configuracao-sistema', hash: '#/configuracao/sistema', pronta: '.cfg-secao[data-secao="historico"]', busca: 'banco' },
 ];
 
@@ -93,6 +99,12 @@ async function ronda(navegador, url, idCampanha, opcoes, sufixo) {
     for (const t of TELAS) {
       await p.goto(`${url}${t.hash ?? `#/campanhas/${idCampanha}`}`);
       await p.locator(t.pronta).first().waitFor();
+      if (t.vazia) {
+        const guardado = await lugarDaLupa(p, { semBusca: true });
+        assert.ok(guardado.ok, `${sufixo}, ${t.nome}: sem a lupa, com o lugar guardado (${JSON.stringify(guardado)})`);
+        lugares[t.nome] = guardado;
+        continue;
+      }
       await p.locator('.lupa-do-topo .busca.lupa').waitFor();
       const lugar = await lugarDaLupa(p);
       assert.ok(lugar.ok, `${sufixo}, ${t.nome}: a lupa na barra do topo, à esquerda do perfil (${JSON.stringify(lugar)})`);

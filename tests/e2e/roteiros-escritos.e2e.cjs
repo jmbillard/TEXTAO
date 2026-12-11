@@ -27,7 +27,7 @@ const { paresDaRodada } = require('./variantes.cjs');
 const { mkdirSync, readdirSync, renameSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { checksVerdes, lugarDaLupa } = require('./coerencia.cjs');
+const { semCheckVerde, semUnha, semRolagemDeLado } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium, devices;
@@ -80,20 +80,7 @@ async function entrar(navegador, url, hash, email, opcoes = {}) {
   await p.goto(`${url}${hash}`);
   return { ctx, p, erros };
 }
-const semRolagemDeLado = async (p, onde) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${onde}: a página não rola para o lado`);
-const semCheckVerde = async (p, onde) => assert.deepEqual(await checksVerdes(p), [], `${onde}: nada de ✓ verde`);
 /** Nenhum item com faixa colorida na borda esquerda (a "unha"). */
-async function semUnha(p, onde) {
-  const unhas = await p.evaluate(() =>
-    [...document.querySelectorAll('.folha-escrita *, .roteiros-escritos *, .escrita-so-lendo, .folha-escrita')].filter((e) => {
-      const c = getComputedStyle(e);
-      const borda = parseFloat(c.borderLeftWidth) >= 3 && c.borderLeftStyle !== 'none' && c.borderLeftColor !== c.borderTopColor;
-      const sombra = /inset\s+([3-9]|\d{2,})px\s+0/.test(c.boxShadow);
-      return borda || sombra;
-    }).map((e) => e.className),
-  );
-  assert.deepEqual(unhas, [], `${onde}: nada de unha`);
-}
 const capturar = async (p, nome) => {
   if (!CAPTURAS) return;
   mkdirSync(CAPTURAS, { recursive: true });
@@ -109,8 +96,6 @@ async function oDaMarina(navegador, url) {
   assert.equal((await p.locator('.meus-roteiros h2').innerText()).trim(), 'Roteiros');
   // a redatora não vê os de todos: só os dela, sem a barra de abas (#231)
   assert.equal(await p.locator('.abas-roteiros').count(), 0, 'sem a aba Todos, nenhuma barra de abas');
-  const lupa = await lugarDaLupa(p);
-  assert.ok(lupa.ok, `a lupa na barra do topo, à esquerda do perfil: ${lupa.motivo}`);
   assert.ok(await p.locator('.caminhos-do-topo a.topo-roteiros[aria-current="page"]').count(), 'no Redator, "Roteiros" é o caminho da tela');
   await capturar(p, '01-roteiros-vazio-claro');
 
@@ -141,7 +126,7 @@ async function oDaMarina(navegador, url) {
   });
   assert.equal(cor, verde, 'a marca de salvo é a bolinha verde (--ok), desde o #345');
   await semCheckVerde(p, 'a folha');
-  await semUnha(p, 'a folha');
+  await semUnha(p, 'a folha', '.folha-escrita *, .roteiros-escritos *, .escrita-so-lendo, .folha-escrita');
   await capturar(p, '02-folha-claro');
   const id = /#\/roteiros\/([\w-]+)$/.exec(p.url())[1];
 
@@ -168,7 +153,7 @@ async function oDaMarina(navegador, url) {
   await p.keyboard.press('Escape');
   await capturar(p, '03-meus-claro');
   await semCheckVerde(p, 'a lista');
-  await semUnha(p, 'a lista');
+  await semUnha(p, 'a lista', '.folha-escrita *, .roteiros-escritos *, .escrita-so-lendo, .folha-escrita');
   assert.deepEqual(erros, []);
 
   // o vídeo do Novo roteiro
@@ -223,7 +208,7 @@ async function oDoDavi(navegador, url, id) {
   await p.keyboard.type('POR CIMA');
   assert.ok(!(await p.locator('.texto-escrita').innerText()).includes('POR CIMA'), 'o texto não aceita digitar');
   await semCheckVerde(p, 'só lendo');
-  await semUnha(p, 'só lendo');
+  await semUnha(p, 'só lendo', '.folha-escrita *, .roteiros-escritos *, .escrita-so-lendo, .folha-escrita');
   await p.evaluate(() => scrollTo(0, 0));
   await capturar(p, '06-so-lendo-escuro');
   assert.equal(p.url().endsWith(`#/roteiros/${id}`), true);
@@ -283,8 +268,6 @@ async function noCelular(navegador, url, id) {
     const { ctx, p, erros } = await entrar(navegador, url, '#/redator', MARINA, { ...devices['iPhone 13'], colorScheme: tema, ...video });
     await p.waitForSelector('.roteiros-escritos .ficha');
     await semRolagemDeLado(p, `a lista no celular (${sufixo})`);
-    const lupa = await lugarDaLupa(p);
-    assert.ok(lupa.ok, `a lupa no celular: ${lupa.motivo}`);
     await capturar(p, `07-roteiros-celular-${sufixo}`);
     if (tema === paresDaRodada().at(-1)[0]) {
       // o Novo roteiro no celular (na última volta: no escuro no visual, no claro na conferência): a folha com o cursor, salva sozinha

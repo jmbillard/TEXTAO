@@ -72,7 +72,7 @@
 //
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:configuracao
 // Com CAPTURAS=pasta, grava as capturas de cada tela (densidade 2).
-const { movimentoDaVaga, rolagemNosCantos, vagaSemSalto } = require('./coerencia.cjs');
+const { movimentoDaVaga, rolagemNosCantos, vagaSemSalto, semRolagemDeLado } = require('./coerencia.cjs');
 const assert = require('node:assert/strict');
 const { mkdirSync, mkdtempSync } = require('node:fs');
 const { tmpdir } = require('node:os');
@@ -273,7 +273,6 @@ async function abrir(navegador, url, opcoes, { email = LIA, hash = '#/configurac
   await p.goto(`${url}${hash}`);
   return { ctx, p, erros };
 }
-const semRolagemDeLado = async (p, onde) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${onde}: a página não rola para o lado`);
 const fundoEscuro = (p) =>
   p.evaluate(() => {
     const [r, g, b] = getComputedStyle(document.body).backgroundColor.match(/\d+/g).map(Number);

@@ -25,7 +25,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { itensDoMenuDoCard, checksVerdes, letraAMao, lugarDaLupa, riscosRetos, rolagemNosCantos, sobreposicoes, textosInclinados } = require('./coerencia.cjs');
+const { itensDoMenuDoCard, letraAMao, riscosRetos, rolagemNosCantos, sobreposicoes, textosInclinados, semCheckVerde, semUnha, semRolagemDeLado } = require('./coerencia.cjs');
 const { ESTILOS, temasDaRodada, variantes } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
@@ -144,19 +144,13 @@ const claquetes = (p, bloco) => p.locator(`.hoje-bloco[data-bloco="${bloco}"] .p
 const item = (p, bloco, inicio) => p.locator(`.hoje-bloco[data-bloco="${bloco}"] .vaga-y:not(.saindo) .prod-card`, { has: p.locator('.prod-claquete', { hasText: inicio }) }).first();
 async function coerente(p, onde) {
   await quieta(p);
-  assert.deepEqual(await checksVerdes(p), [], `${onde}: nada de check verde`);
+  await semCheckVerde(p, `${onde}`);
   assert.deepEqual(await riscosRetos(p), [], `${onde}: nenhum risco reto`);
   assert.deepEqual(await letraAMao(p), [], `${onde}: nada de letra à mão`);
   assert.deepEqual(await textosInclinados(p), [], `${onde}: nenhum texto inclinado`);
   assert.deepEqual(await rolagemNosCantos(p), [], `${onde}: nenhuma barra sobre canto arredondado`);
-  assert.equal(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false, `${onde}: nada vaza para o lado`);
-  const unhas = await p.evaluate(() =>
-    [...document.querySelectorAll('.hoje-pagina *')].filter((e) => {
-      const c = getComputedStyle(e);
-      return (parseFloat(c.borderLeftWidth) >= 3 && c.borderLeftStyle !== 'none' && c.borderLeftColor !== c.borderTopColor) || /inset\s+([3-9]|\d{2,})px\s+0/.test(c.boxShadow);
-    }).map((e) => e.className),
-  );
-  assert.deepEqual(unhas, [], `${onde}: nada de unha`);
+  await semRolagemDeLado(p, onde);
+  await semUnha(p, onde, '.hoje-pagina *');
   const regras = [
     { onde: 'a mesa', filhos: '.hoje-mesa' },
     { onde: 'o bloco', itens: '.prod-card', bloco: '.hoje-bloco:not([data-recolhido])' },
@@ -211,7 +205,6 @@ async function rodar() {
       const copiado = await p.evaluate(() => navigator.clipboard.readText());
       assert.equal(copiado, SAIDA, `a saída da arte: ${copiado}`);
       ok(`a arte pronta com o copiar da saída da arte (${copiado})`);
-      assert.ok((await lugarDaLupa(p)).ok, 'a lupa no lugar de todas');
       await coerente(p, 'só a pauta');
       await capturar(p, 'hoje-editor-com-pauta-computador-claro');
       assert.deepEqual(erros, []);

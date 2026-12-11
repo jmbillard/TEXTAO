@@ -8,6 +8,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('../tour.e2e.cjs');
 const { abrirTela, cardDe: cardNaTela, assentou } = require('../chegar.cjs');
+const { semRolagemDeLado } = require('../coerencia.cjs');
 
 /** Os 44 px de toque, com a folga do arredondamento do subpixel (#335: a pílula media 43.99998 px, que é 44 na tela). */
 const DEDO = 44 - 0.01;
@@ -137,8 +138,6 @@ const nomeDoDia = (dia) => dia.locator('.n').evaluate((n) => {
   for (const m of c.querySelectorAll('.cfg-escolher-marca')) m.remove();
   return c.textContent.trim();
 });
-
-const semRolagemDeLado = async (p, onde) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${onde}: a página não rola para o lado`);
 
 const capturar = async (p, nome) => {
   if (!CAPTURAS) return;

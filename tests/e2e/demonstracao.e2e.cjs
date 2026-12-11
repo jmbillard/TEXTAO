@@ -30,7 +30,7 @@ const { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, existsSync }
 const net = require('node:net');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
-const { checksVerdes, rolagemNosCantos, escolherNoBalao } = require('./coerencia.cjs');
+const { rolagemNosCantos, escolherNoBalao, semCheckVerde, semRolagemDeLado } = require('./coerencia.cjs');
 const { abrirTela } = require('./chegar.cjs');
 const { andarPeloTour, catalogo, passoNaTela, reabrirPeloInterrogacao, semTour } = require('./tours-das-telas.cjs');
 
@@ -173,10 +173,10 @@ const unhas = (p, seletor) =>
       .map((e) => e.className),
   seletor);
 async function regrasDeUI(p, onde, seletor) {
-  assert.deepEqual(await checksVerdes(p), [], `${onde}: sem check verde`);
+  await semCheckVerde(p, `${onde}`);
   assert.deepEqual(await rolagemNosCantos(p), [], `${onde}: a barra fora do canto`);
   assert.deepEqual(await unhas(p, seletor), [], `${onde}: sem unha`);
-  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${onde}: a página não rola para o lado`);
+  await semRolagemDeLado(p, onde);
 }
 /** A etiqueta "demonstração" no topo, à vista. */
 async function etiquetaNoTopo(p, onde) {

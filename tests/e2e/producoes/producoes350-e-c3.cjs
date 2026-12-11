@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
-const { checksVerdes } = require('../coerencia.cjs');
+const { semCheckVerde } = require('../coerencia.cjs');
 const { COMPUTADOR, DEDO, EDU, INDO, LIA, abrir, arrastar, assentou, card, cardDe, coluna, devices, dm, ha, passamDaBorda, quieta, semRolagemDeLado, textos } = require('./comum.cjs');
 const { esquemasDaRodada, variantes, esquemaDe, ESTILOS } = require('../variantes.cjs');
 
@@ -173,7 +173,7 @@ async function aC3(navegador, url, db, api, chamadasAoTrello) {
     assert.deepEqual(await passamDaBorda(p), [], `${onde}: nada vaza do card`);
     const unhas = await p.locator('.quadro-grade').evaluate((raiz) => [...raiz.querySelectorAll('*')].filter((e) => { const c = getComputedStyle(e); return parseFloat(c.borderLeftWidth) > 1.5 || /inset \d{2,}px 0/.test(c.boxShadow) || parseFloat(c.borderInlineStartWidth) > 1.5; }).map((e) => e.className));
     assert.deepEqual(unhas, [], `${onde}: nada de unha`);
-    assert.deepEqual(await checksVerdes(p), [], `${onde}: nada de check verde`);
+    await semCheckVerde(p, `${onde}`);
     await semRolagemDeLado(p, onde);
   };
   const lia = (c) => c.designers.includes('Lia Moraes');

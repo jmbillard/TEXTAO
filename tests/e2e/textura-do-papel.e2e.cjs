@@ -14,7 +14,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { checksVerdes, letraAMao, textosInclinados } = require('./coerencia.cjs');
+const { letraAMao, textosInclinados, semCheckVerde } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium, devices;
@@ -78,7 +78,7 @@ async function capturar(p, nome) {
   await p.screenshot({ path: join(CAPTURAS, `${nome}.png`) });
 }
 async function sobrio(p, onde) {
-  assert.deepEqual(await checksVerdes(p), [], `${onde}: nada de check verde`);
+  await semCheckVerde(p, `${onde}`);
   assert.deepEqual([...(await letraAMao(p)), ...(await textosInclinados(p))], [], `${onde}: sem letra à mão nem texto torto`);
 }
 

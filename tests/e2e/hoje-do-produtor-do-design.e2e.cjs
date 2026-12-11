@@ -29,7 +29,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { checksVerdes, letraAMao, lugarDaLupa, movimentoDaVaga, riscosRetos, rolagemNosCantos, sobreposicoes, textosInclinados, vagaSemSalto } = require('./coerencia.cjs');
+const { letraAMao, movimentoDaVaga, riscosRetos, rolagemNosCantos, sobreposicoes, textosInclinados, vagaSemSalto, semCheckVerde, semUnha, semRolagemDeLado } = require('./coerencia.cjs');
 const { ESTILOS, temasDaRodada, variantes } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
@@ -165,19 +165,13 @@ const curtas = (p) => p.locator('.hoje-bloco[data-bloco="panorama"] .vaga-y:not(
 const pessoas = (p) => p.locator('.hoje-bloco[data-bloco="equipe"] .vaga-y:not(.saindo) .hoje-pessoa').evaluateAll((ls) => ls.map((l) => l.innerText.replace(/\s+/g, ' ').trim()));
 async function coerente(p, onde) {
   await quieta(p);
-  assert.deepEqual(await checksVerdes(p), [], `${onde}: nada de check verde`);
+  await semCheckVerde(p, `${onde}`);
   assert.deepEqual(await riscosRetos(p), [], `${onde}: nenhum risco reto`);
   assert.deepEqual(await letraAMao(p), [], `${onde}: nada de letra à mão`);
   assert.deepEqual(await textosInclinados(p), [], `${onde}: nenhum texto inclinado`);
   assert.deepEqual(await rolagemNosCantos(p), [], `${onde}: nenhuma barra sobre canto arredondado`);
-  assert.equal(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false, `${onde}: nada vaza para o lado`);
-  const unhas = await p.evaluate(() =>
-    [...document.querySelectorAll('.hoje-pagina *')].filter((e) => {
-      const c = getComputedStyle(e);
-      return (parseFloat(c.borderLeftWidth) >= 3 && c.borderLeftStyle !== 'none' && c.borderLeftColor !== c.borderTopColor) || /inset\s+([3-9]|\d{2,})px\s+0/.test(c.boxShadow);
-    }).map((e) => e.className),
-  );
-  assert.deepEqual(unhas, [], `${onde}: nada de unha`);
+  await semRolagemDeLado(p, onde);
+  await semUnha(p, onde, '.hoje-pagina *');
   const regras = [
     { onde: 'a mesa', filhos: '.hoje-mesa' },
     { onde: 'o bloco', itens: '.prod-card, .hoje-curta, .hoje-pessoa, .hoje-numero', bloco: '.hoje-bloco:not([data-recolhido])' },
@@ -281,7 +275,6 @@ async function rodar() {
       ok('o Produzir leva o card aos Meus cards; o desfazer devolve');
 
       /* ---------- 6. a busca na lupa do topo ---------- */
-      assert.ok((await lugarDaLupa(p)).ok, 'a lupa no lugar de todas');
       await p.keyboard.press('/');
       await p.keyboard.type('duda');
       await p.waitForFunction(() => document.querySelectorAll('.hoje-bloco[data-bloco="equipe"] .vaga-y:not(.saindo) .hoje-pessoa').length === 1);

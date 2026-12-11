@@ -18,7 +18,7 @@ const { paresDaRodada } = require('./variantes.cjs');
 const { mkdirSync, readdirSync, renameSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { checksVerdes } = require('./coerencia.cjs');
+const { semCheckVerde, semUnha, semRolagemDeLado } = require('./coerencia.cjs');
 const { docxInventado, NOME_DO_INVENTADO } = require('./docx-inventado.cjs');
 const RAIZ = join(__dirname, '..', '..');
 const FIXTURES = join(RAIZ, 'tests', 'fixtures');
@@ -80,19 +80,6 @@ async function entrar(navegador, url, hash, email, opcoes = {}) {
   p.on('pageerror', (e) => erros.push(String(e)));
   await p.goto(`${url}${hash}`);
   return { ctx, p, erros };
-}
-const semRolagemDeLado = async (p, onde) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${onde}: a página não rola para o lado`);
-const semCheckVerde = async (p, onde) => assert.deepEqual(await checksVerdes(p), [], `${onde}: nada de ✓ verde`);
-async function semUnha(p, onde) {
-  const unhas = await p.evaluate(() =>
-    [...document.querySelectorAll('.folha-escrita *, .escrita-lado *, .roteiros-acoes *, .aviso-meus, .soltar *, .comecar-na-folha *')].filter((e) => {
-      const c = getComputedStyle(e);
-      const borda = parseFloat(c.borderLeftWidth) >= 3 && c.borderLeftStyle !== 'none' && c.borderLeftColor !== c.borderTopColor;
-      const sombra = /inset\s+([3-9]|\d{2,})px\s+0/.test(c.boxShadow);
-      return borda || sombra;
-    }).map((e) => e.className),
-  );
-  assert.deepEqual(unhas, [], `${onde}: nada de unha`);
 }
 const capturar = async (p, nome) => {
   if (!CAPTURAS) return;
@@ -204,7 +191,7 @@ async function doInventado(navegador, url) {
   await soltar(p, NOME_DO_INVENTADO, base64, true);
   await p.waitForSelector('.soltar');
   assert.match(await p.locator('.soltar').innerText(), /começa sendo escrito/);
-  await semUnha(p, 'o soltar');
+  await semUnha(p, 'o soltar', '.folha-escrita *, .escrita-lado *, .roteiros-acoes *, .aviso-meus, .soltar *, .comecar-na-folha *');
   await capturar(p, '02-soltar-claro');
   await p.evaluate(() => document.querySelector('main').dispatchEvent(new DragEvent('dragleave', { bubbles: true })));
   await p.waitForSelector('.soltar', { state: 'detached' });
@@ -217,7 +204,7 @@ async function doInventado(navegador, url) {
   assert.equal(await p.locator('.texto-escrita u.arte').first().innerText(), 'DESAFIO DA BRASA');
   await p.waitForFunction(() => document.querySelector('.escrita-salvo')?.dataset.salvamento === 'salvo');
   await semCheckVerde(p, 'a folha aberta do .docx');
-  await semUnha(p, 'a folha aberta do .docx');
+  await semUnha(p, 'a folha aberta do .docx', '.folha-escrita *, .escrita-lado *, .roteiros-acoes *, .aviso-meus, .soltar *, .comecar-na-folha *');
   await capturar(p, '03-aberto-do-docx-claro');
 
   // o Ctrl+V na lista, fora dos campos: o texto do Word começa um roteiro
@@ -236,7 +223,7 @@ async function doInventado(navegador, url) {
   await p.waitForURL(/#\/roteiros\/[\w-]+$/);
   await p.waitForSelector('.folha-escrita:not(.chegando) .comecar-na-folha');
   assert.match(await p.locator('.comecar-na-folha').innerText(), /abrir um \.docx, RTF ou PDF[\s\S]*colar o texto do Word/);
-  await semUnha(p, 'a folha vazia');
+  await semUnha(p, 'a folha vazia', '.folha-escrita *, .escrita-lado *, .roteiros-acoes *, .aviso-meus, .soltar *, .comecar-na-folha *');
   await capturar(p, '04-folha-vazia-claro');
   await p.waitForFunction(() => document.activeElement?.closest('.texto-escrita') !== null);
   await colar(p, COLADO_DO_WORD, COLADO_TEXTO);
@@ -275,7 +262,7 @@ async function noEscuroSemMovimento(navegador, url, id) {
   await p.waitForSelector('.folha-escrita:not(.chegando) .comecar-na-folha');
   const anim = await p.locator('.comecar-na-folha').evaluate((e) => getComputedStyle(e).animationName);
   assert.equal(anim, 'none', 'com o movimento reduzido, o convite não anima');
-  await semUnha(p, 'a folha vazia no escuro');
+  await semUnha(p, 'a folha vazia no escuro', '.folha-escrita *, .escrita-lado *, .roteiros-acoes *, .aviso-meus, .soltar *, .comecar-na-folha *');
   await capturar(p, '07-folha-vazia-escuro');
   await p.goto(`${url}#/roteiros/${id}`);
   await p.waitForSelector('.folha-escrita:not(.chegando) .tipo-na-margem');

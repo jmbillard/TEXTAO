@@ -16,10 +16,11 @@ const { abrirTela, abrirCard, fecharCard, TELAS } = require('./chegar.cjs');
 // as telas cujo passo mora em outra bateria, com o servidor e os dados dela
 const EM_OUTRA_BATERIA = { pauta: 'pauta.e2e.cjs (SO=abrir-o-card)', 'producoes-da-edicao': 'pauta.e2e.cjs (SO=abrir-o-card), que tem a pauta da edição' };
 
-/** Abre a tela, abre o card, fecha o card e confere que a página não teve erro. */
+/** Abre a tela, abre o card, fecha o card e confere que a página não teve erro nem rolou para o lado. */
 async function abrirEFechar(navegador, servidor, tela, alvo, opcoes) {
   const t = await abrirTela(navegador, servidor, tela, opcoes);
   await abrirCard(t, alvo);
+  await t.semRolagemDeLado();
   await fecharCard(t);
   await t.fechar();
 }

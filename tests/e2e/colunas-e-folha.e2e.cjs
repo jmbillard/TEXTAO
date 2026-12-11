@@ -18,7 +18,7 @@ const { mkdirSync, readFileSync, renameSync } = require('node:fs');
 const { join } = require('node:path');
 const JSZip = require('jszip');
 const { subir } = require('./tour.e2e.cjs');
-const { checksVerdes } = require('./coerencia.cjs');
+const { semCheckVerde, semUnha } = require('./coerencia.cjs');
 const { esquemasDaRodada } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
@@ -138,18 +138,6 @@ async function trecho(p, comando, texto) {
     await p.keyboard.press('Enter');
   }
   await p.keyboard.type(texto, { delay: 6 });
-}
-async function semUnha(p, onde) {
-  const unhas = await p.evaluate(() =>
-    [...document.querySelectorAll('.folha-escrita *, .escrita-barra *, .folha-escrita, .sair-da-folha *')].filter((e) => {
-      if (e.closest('.collaboration-cursor__caret')) return false;
-      const c = getComputedStyle(e);
-      const borda = parseFloat(c.borderLeftWidth) >= 3 && c.borderLeftStyle !== 'none' && c.borderLeftColor !== c.borderTopColor;
-      const sombra = /inset\s+([3-9]|\d{2,})px\s+0/.test(c.boxShadow);
-      return borda || sombra;
-    }).map((e) => e.className),
-  );
-  assert.deepEqual(unhas, [], `${onde}: nada de unha`);
 }
 const capturar = async (p, nome, inteira = false) => {
   if (!CAPTURAS) return;
@@ -307,7 +295,7 @@ async function principal() {
     await bia.p.click('.escrita-ver [data-ver="colunas"]');
     await bia.p.waitForFunction(() => document.querySelectorAll('.texto-escrita > p[data-coluna]').length === 9);
     await semUnha(bia.p, 'as colunas (escuro)');
-    assert.deepEqual(await checksVerdes(bia.p), []);
+    await semCheckVerde(bia.p, 'a folha');
     await capturar(bia.p, '03-colunas-escuro');
 
     // a Bia comenta um trecho (#192): na folha, o grifo; na Folha, vira um pontinho
@@ -359,7 +347,7 @@ async function principal() {
       return { fundo: getComputedStyle(el).backgroundColor, ponto: ponto.content, largura: ponto.width, baloes: [...document.querySelectorAll('.balao-comentario')].filter((b) => b.getBoundingClientRect().height > 0).length };
     });
     assert.deepEqual(comentario, { fundo: 'rgba(0, 0, 0, 0)', ponto: '""', largura: '6px', baloes: 0 }, 'na Folha, o comentário é um pontinho');
-    await semUnha(marina.p, 'a Folha em colunas');
+    await semUnha(marina.p, 'a Folha em colunas', '.folha-escrita *, .escrita-barra *, .folha-escrita, .sair-da-folha *');
     await capturar(marina.p, '04-folha-colunas-claro', true);
     // o "/" continua na Folha
     await marina.p.keyboard.press('Enter');
@@ -413,7 +401,7 @@ async function principal() {
     await bia.p.click('.escrita-ver [data-ver="folha"]');
     await bia.p.waitForSelector('.pagina-escrita.modo-folha');
     await capturar(bia.p, '07-folha-texto-escuro', true);
-    assert.deepEqual(await checksVerdes(bia.p), []);
+    await semCheckVerde(bia.p, 'a folha');
 
     assert.deepEqual(marina.erros, []);
     assert.deepEqual(bia.erros, []);
@@ -518,7 +506,7 @@ async function descartar(navegador, s, como) {
   await b.p.locator('.escrita-descartar').waitFor();
   assert.match(await b.p.locator('.escrita-descartar').innerText(), /Descartar o roteiro/);
   await semUnha(b.p, 'o menu do roteiro (escuro)');
-  assert.deepEqual(await checksVerdes(b.p), []);
+  await semCheckVerde(b.p, 'a folha');
   await capturar(b.p, '13-descartar-menu-escuro');
   await b.p.click('.escrita-descartar');
   await caixinha(b.p).waitFor();

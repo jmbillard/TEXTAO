@@ -21,7 +21,7 @@ const { join } = require('node:path');
 const { tmpdir } = require('node:os');
 const { subir } = require('./tour.e2e.cjs');
 const { variantes, esquemaDe } = require('./variantes.cjs');
-const { checksVerdes, ehPedidoAoTrello, lugarDaLupa, rolagemNosCantos, sobreposicoes } = require('./coerencia.cjs');
+const { ehPedidoAoTrello, rolagemNosCantos, sobreposicoes, semCheckVerde, semRolagemDeLado } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium, devices;
@@ -89,7 +89,6 @@ const capturar = async (p, nome) => {
   await solta.evaluate((e) => e.remove());
 };
 const linhaDe = (p, texto) => p.locator('.gantt-peca', { has: p.locator('.gantt-claq', { hasText: texto }) });
-const semRolagemDeLado = async (p, onde) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${onde}: a página não rola para o lado`);
 /** As regras de UI do CLAUDE.md na página: sem unha, sem check verde, sem barra sobre o canto, nada sobreposto. */
 async function regrasDeUI(p, onde) {
   const unhas = await p.evaluate(() =>
@@ -99,7 +98,7 @@ async function regrasDeUI(p, onde) {
     }).length,
   );
   assert.equal(unhas, 0, `${onde}: nada de unha`);
-  assert.deepEqual(await checksVerdes(p), [], `${onde}: nenhum check verde`);
+  await semCheckVerde(p, `${onde}`);
   assert.deepEqual(await rolagemNosCantos(p), [], `${onde}: nenhuma barra de rolagem sobre canto arredondado`);
   const ruins = await sobreposicoes(p, [
     { onde: 'os números', filhos: '.camp-numeros' },
@@ -148,7 +147,6 @@ async function noComputador(navegador, url, id) {
     assert.deepEqual(await p.locator('.gantt-grupo b').allTextContents(), ['G5', 'SP']);
     await regrasDeUI(p, 'por praça');
     await p.locator('.lupa-do-topo').waitFor();
-    assert.ok((await lugarDaLupa(p)).ok, 'a lupa no lugar de todas');
     await capturar(p, 'computador-praca-claro');
 
     // #267: trocar o agrupamento desliza as peças do lugar de antes para o novo (o deslize das Vagas), sem trocar de estalo

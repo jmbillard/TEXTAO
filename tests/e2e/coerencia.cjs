@@ -11,6 +11,9 @@
 //   intermediários, sem o vizinho pular; com o movimento reduzido, nada anima.
 // - o PROMeiro sóbrio (#262): nenhum texto na letra à mão (a Caveat, ou qualquer cursiva) e nenhum texto inclinado.
 // - o texto inteiro nos botões (#348): nenhuma letra com a descida (g, j, p, q, y) ou o topo cortados pela caixa visível.
+// - o lugar único (#558): a unha, o check verde e o "nada vaza para o lado" na tela (`semUnha`, `semCheckVerde`,
+//   `semRolagemDeLado`) moram aqui, uma cópia só, e as baterias as chamam; rodam em todo modo.
+const assert = require('node:assert/strict');
 
 /** Os ✓ à vista pintados em --ok (o ícone "certo" ou o caractere), com a classe de onde estão. Vazio é o certo. */
 async function checksVerdes(p) {
@@ -31,6 +34,38 @@ async function checksVerdes(p) {
     for (let n = andar.nextNode(); n; n = andar.nextNode()) if (/[✓✔]/.test(n.nodeValue) && n.parentElement) texto.push(n.parentElement);
     return [...icones, ...texto].filter((e) => aVista(e) && getComputedStyle(e).color === ok).map((e) => `${e.parentElement?.className || e.tagName}`);
   });
+}
+
+/** Nenhum check verde na tela (#558): o `checksVerdes` com o aviso, para a bateria chamar numa linha. */
+async function semCheckVerde(p, onde) {
+  assert.deepEqual(await checksVerdes(p), [], `${onde}: nada de check verde`);
+}
+
+/**
+ * Nenhuma unha (#558): nenhum elemento de `seletor` (o corpo todo, por padrão) leva faixa colorida na borda esquerda (`border-left` de 3 px ou mais com cor
+ * diferente da do topo) nem `box-shadow: inset Npx 0`. A unha de um estilo montado no JavaScript, que o vitest não lê,
+ * só esta conferência pega.
+ */
+async function semUnha(p, onde, seletor = 'body *') {
+  const unhas = await p.evaluate(
+    (seletor) =>
+      [...document.querySelectorAll(seletor)]
+        .filter((e) => {
+          if (e.closest('.collaboration-cursor__caret')) return false;
+          const c = getComputedStyle(e);
+          const borda = parseFloat(c.borderLeftWidth) >= 3 && c.borderLeftStyle !== 'none' && c.borderLeftColor !== c.borderTopColor;
+          const sombra = /inset\s+([3-9]|\d{2,})px\s+0/.test(c.boxShadow);
+          return borda || sombra;
+        })
+        .map((e) => e.className),
+    seletor,
+  );
+  assert.deepEqual(unhas, [], `${onde}: nada de unha`);
+}
+
+/** Nada vaza para o lado (#558): a página não rola na horizontal. */
+async function semRolagemDeLado(p, onde) {
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${onde}: a página não rola para o lado`);
 }
 
 /**
@@ -551,7 +586,7 @@ async function sublinhadosParados(p) {
   }, EXCECOES_DO_SUBLINHADO);
 }
 
-module.exports = { sublinhadosParados, EXCECOES_DO_SUBLINHADO, textoCortadoNosBotoes, bolasCortadas, botoesDescentrados, escolherNoBalao, valorDoBalao, opcoesDoBalao, letraAMao, textosInclinados, movimentoDaVaga, vagaSemSalto, rolagemNosCantos, checksVerdes, lugarDaLupa, foraDoLugar, sobreposicoes, riscosRetos, ehPedidoAoTrello, pedidosAoTrello, gestoDeLado, gestoVertical, centroDe, dedoDeLado };
+module.exports = { semCheckVerde, semUnha, semRolagemDeLado, sublinhadosParados, EXCECOES_DO_SUBLINHADO, textoCortadoNosBotoes, bolasCortadas, botoesDescentrados, escolherNoBalao, valorDoBalao, opcoesDoBalao, letraAMao, textosInclinados, movimentoDaVaga, vagaSemSalto, rolagemNosCantos, checksVerdes, lugarDaLupa, foraDoLugar, sobreposicoes, riscosRetos, ehPedidoAoTrello, pedidosAoTrello, gestoDeLado, gestoVertical, centroDe, dedoDeLado };
 
 /**
  * #441: os itens do menu "…" do card aberto (Abrir no Trello, Apagar): abre, lê e fecha no Esc (o card fica aberto).

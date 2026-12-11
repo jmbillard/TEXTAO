@@ -36,7 +36,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { checksVerdes, letraAMao, lugarDaLupa, movimentoDaVaga, riscosRetos, rolagemNosCantos, sobreposicoes, textosInclinados, vagaSemSalto } = require('./coerencia.cjs');
+const { letraAMao, movimentoDaVaga, riscosRetos, rolagemNosCantos, sobreposicoes, textosInclinados, vagaSemSalto, semCheckVerde } = require('./coerencia.cjs');
 const { variantes, ESTILOS } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
@@ -174,7 +174,7 @@ const doCard = async (p, bloco, inicio) => {
 const vazaDeLado = (p) => p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
 async function coerente(p, onde) {
   await quieta(p);
-  assert.deepEqual(await checksVerdes(p), [], `${onde}: nada de check verde`);
+  await semCheckVerde(p, `${onde}`);
   assert.deepEqual(await riscosRetos(p), [], `${onde}: nenhum risco reto`);
   assert.deepEqual(await letraAMao(p), [], `${onde}: nada de letra à mão`);
   assert.deepEqual(await textosInclinados(p), [], `${onde}: nenhum texto inclinado`);
@@ -220,7 +220,6 @@ async function rodar() {
       assert.equal(await p.locator('.hoje-avisos').evaluate((e) => getComputedStyle(e).display), 'none', 'sem avisos, a coluna não ocupa lugar (#270)');
       assert.equal(await p.locator('.prod-mudou').count(), 0, 'o card que a Lia nunca abriu não tem a marca "mudou" (#271)');
       ok('Meus cards com o card da Lia, Chegou com os dois sem designer, o resumo e a Fila');
-      assert.deepEqual(await lugarDaLupa(p).then((l) => (l.ok ? [] : [l.motivo])), [], 'a lupa no lugar de todas');
       await coerente(p, 'o Hoje');
       ok('as checagens do coerencia.cjs no Hoje');
       await p.locator('.hoje-bloco[data-bloco="fila"]').getByRole('button', { name: 'Revisar' }).click();

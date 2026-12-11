@@ -19,7 +19,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { checksVerdes, rolagemNosCantos, escolherNoBalao } = require('./coerencia.cjs');
+const { rolagemNosCantos, escolherNoBalao, semCheckVerde, semRolagemDeLado } = require('./coerencia.cjs');
 const { abrirTela, abrirCard } = require('./chegar.cjs');
 
 let chromium;
@@ -76,11 +76,11 @@ const vazando = (p) =>
       .map((i) => i.dataset.card),
   );
 async function regrasDeUI(p, onde) {
-  assert.deepEqual(await checksVerdes(p), [], `${onde}: sem check verde`);
+  await semCheckVerde(p, `${onde}`);
   assert.deepEqual(await rolagemNosCantos(p), [], `${onde}: a barra fora do canto`);
   assert.deepEqual(await unhas(p, '.lt, .lt *'), [], `${onde}: sem unha`);
   assert.deepEqual(await vazando(p), [], `${onde}: nada vaza da linha do tempo`);
-  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${onde}: a página não rola para o lado`);
+  await semRolagemDeLado(p, onde);
 }
 
 /** As versões guardadas do escrito, como a rota lista (a mais nova primeiro). */

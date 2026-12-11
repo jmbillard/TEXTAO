@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
-const { checksVerdes } = require('../coerencia.cjs');
+const { semCheckVerde, semUnha } = require('../coerencia.cjs');
 const { COMPUTADOR, DEDO, LIA, filtroDaTela, filtrosDaTela, visualizacao, abrir, assentou, capturar, cardDe, coluna, devices, dm, gravarMovimento, ha, movimento, passamDaBorda, quieta, semRolagemDeLado } = require('./comum.cjs');
 const { esquemasDaRodada, variantes, esquemaDe, ESTILOS } = require('../variantes.cjs');
 
@@ -237,7 +237,7 @@ async function oAvisoDosFiltros(navegador, url, db, api) {
           });
           assert.ok(forma.noQuadro && forma.dentro, `${nome}: o aviso no lugar do quadro (${JSON.stringify(forma)})`);
           await semRolagemDeLado(p, `${nome}, com o aviso`);
-          assert.deepEqual(await checksVerdes(p), [], `${nome}: nada de check verde`);
+          await semCheckVerde(p, `${nome}`);
           // o desligar: tudo de novo, na hora, e o filtro desligado
           await aviso(p).getByRole('button', { name: 'desligar o filtro' }).click();
           await aviso(p).waitFor({ state: 'detached' });

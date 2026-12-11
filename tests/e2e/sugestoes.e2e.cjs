@@ -19,7 +19,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync, readdirSync, renameSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { checksVerdes, escolherNoBalao } = require('./coerencia.cjs');
+const { escolherNoBalao, semCheckVerde, semUnha, semRolagemDeLado } = require('./coerencia.cjs');
 const { esquemasDaRodada } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
@@ -77,19 +77,6 @@ async function entrar(navegador, url, hash, email, opcoes = {}) {
   p.on('pageerror', (e) => erros.push(String(e)));
   await p.goto(`${url}${hash}`);
   return { ctx, p, erros };
-}
-const semRolagemDeLado = async (p, onde) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${onde}: a página não rola para o lado`);
-const semCheckVerde = async (p, onde) => assert.deepEqual(await checksVerdes(p), [], `${onde}: nada de ✓ verde`);
-async function semUnha(p, onde) {
-  const unhas = await p.evaluate(() =>
-    [...document.querySelectorAll('.folha-escrita *, .comentarios-da-folha *, .corpo *, .cadeado-do-texto')].filter((e) => {
-      const c = getComputedStyle(e);
-      const borda = parseFloat(c.borderLeftWidth) >= 3 && c.borderLeftStyle !== 'none' && c.borderLeftColor !== c.borderTopColor;
-      const sombra = /inset\s+([3-9]|\d{2,})px\s+0/.test(c.boxShadow);
-      return borda || sombra;
-    }).map((e) => e.className),
-  );
-  assert.deepEqual(unhas, [], `${onde}: nada de unha`);
 }
 const capturar = async (p, nome) => {
   if (!CAPTURAS) return;
@@ -194,7 +181,7 @@ async function corrigir(p, i, n, apagar, digitar) {
     await davi.p.waitForSelector('.avisos .aviso', { timeout: 8000 });
     assert.match(await davi.p.locator('.avisos .aviso').innerText(), /vai como sugestão para Marina Teles/);
     assert.match(await davi.p.locator('.corpo .texto p').first().innerText(), /OITO CHURRASQUEIROS NA BRASA/, 'a cópia na fila guarda a correção');
-    await semUnha(davi.p, 'a revisão com o cadeado aberto');
+    await semUnha(davi.p, 'a revisão com o cadeado aberto', '.folha-escrita *, .comentarios-da-folha *, .corpo *, .cadeado-do-texto');
     await capturar(davi.p, '01-designer-corrige-na-revisao-escuro');
     console.log('✔ o designer corrige com o cadeado aberto: a cópia guarda, e ele sabe que vai como sugestão');
 
@@ -217,7 +204,7 @@ async function corrigir(p, i, n, apagar, digitar) {
     assert.match(await balao.innerText(), /Davi Rocha[\s\S]*agora|Davi Rocha[\s\S]*min/i, 'o balão traz quem sugeriu e a hora');
     assert.match(await balao.locator('.sugestao-troca').innerText(), /CHURASQUEIROS\s*→\s*CHURRASQUEIROS/);
     assert.equal(await balao.locator('.bolinha-aviso').count(), 1, 'a bolinha de aviso no balão');
-    await semUnha(m.p, 'a folha com a sugestão');
+    await semUnha(m.p, 'a folha com a sugestão', '.folha-escrita *, .comentarios-da-folha *, .corpo *, .cadeado-do-texto');
     await semCheckVerde(m.p, 'a folha com a sugestão');
     await capturar(m.p, '03-sugestao-na-folha-claro');
 

@@ -22,7 +22,7 @@ const { mkdirSync, renameSync } = require('node:fs');
 const { join } = require('node:path');
 const { esquemasDaRodada } = require('./variantes.cjs');
 const { subir } = require('./tour.e2e.cjs');
-const { checksVerdes } = require('./coerencia.cjs');
+const { semCheckVerde, semUnha, semRolagemDeLado } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium, devices;
@@ -98,20 +98,6 @@ const capturar = async (p, nome) => {
 };
 const liberada = (p) => p.waitForSelector('.folha-escrita:not(.chegando) .texto-escrita', { timeout: 15000 });
 const salvou = (p) => p.waitForSelector('.escrita-salvo[data-salvamento="salvo"]', { timeout: 8000 });
-const semRolagemDeLado = async (p, onde) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${onde}: a página não rola para o lado`);
-const semCheckVerde = async (p, onde) => assert.deepEqual(await checksVerdes(p), [], `${onde}: nada de ✓ verde`);
-async function semUnha(p, onde) {
-  const unhas = await p.evaluate(() =>
-    [...document.querySelectorAll('.folha-escrita *, .escrita-barra *, .barra-do-polegar, .barra-do-polegar *, .menu *, .balao-comentario *')].filter((e) => {
-      if (e.closest('.collaboration-cursor__caret')) return false;
-      const c = getComputedStyle(e);
-      const borda = parseFloat(c.borderLeftWidth) >= 3 && c.borderLeftStyle !== 'none' && c.borderLeftColor !== c.borderTopColor;
-      const sombra = /inset\s+([3-9]|\d{2,})px\s+0/.test(c.boxShadow);
-      return borda || sombra;
-    }).map((e) => e.className),
-  );
-  assert.deepEqual(unhas, [], `${onde}: nada de unha`);
-}
 /** Os botões à vista no topo da folha, no convite e na barra com menos de 44 px de altura ou de largura. */
 const alvosPequenos = (p) =>
   p.evaluate(() =>

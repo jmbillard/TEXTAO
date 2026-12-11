@@ -16,7 +16,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { checksVerdes, lugarDaLupa, itensDoMenuDoCard, noMenuDoCard } = require('./coerencia.cjs');
+const { itensDoMenuDoCard, noMenuDoCard, semCheckVerde, semUnha, semRolagemDeLado } = require('./coerencia.cjs');
 const { esquemasDaRodada } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
@@ -74,15 +74,9 @@ const pracas = (p) => p.evaluate(() => [...document.querySelectorAll('.prod-bloc
 const naColuna = (p, praca, coluna) => p.evaluate(([praca, coluna]) => [...document.querySelectorAll(`.prod-bloco[data-praca="${praca}"] .prod-coluna[data-coluna="${coluna}"] .vaga-y:not(.saindo) .prod-claquete-texto`)].map((e) => e.textContent.trim()), [praca, coluna]);
 const cardDe = (p, texto) => p.locator('.vaga-y:not(.saindo) .prod-card', { has: p.locator('.prod-claquete-texto', { hasText: texto }) }).first();
 async function coerente(p, onde) {
-  assert.deepEqual(await checksVerdes(p), [], `${onde}: nada de ✓ verde`);
-  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${onde}: a página não rola para o lado`);
-  const unhas = await p.evaluate(() =>
-    [...document.querySelectorAll('.prod-pagina *, .card-aberto *')].filter((e) => {
-      const c = getComputedStyle(e);
-      return (parseFloat(c.borderLeftWidth) >= 3 && c.borderLeftStyle !== 'none' && c.borderLeftColor !== c.borderTopColor) || /inset\s+([3-9]|\d{2,})px\s+0/.test(c.boxShadow);
-    }).map((e) => e.className),
-  );
-  assert.deepEqual(unhas, [], `${onde}: nada de unha`);
+  await semCheckVerde(p, `${onde}`);
+  await semRolagemDeLado(p, onde);
+  await semUnha(p, onde, '.prod-pagina *, .card-aberto *');
 }
 const estadoNaPauta = async (api, claquete) => {
   const r = await (await fetch(`${api}/pauta/semana?inicio=${hoje}`, { headers: { 'cf-access-authenticated-user-email': CHEFE } })).json();
@@ -95,7 +89,6 @@ async function aEditora(navegador, url, api) {
   // o menu da área de editor (#236, #238, #269): o Hoje, Produções, Roteiros e Pauta, sem a bolinha (#335) (sem a permissão "pauta", sem o Montar)
   assert.deepEqual(await caminhos(p), ['topo-hoje', 'topo-producoes', 'topo-roteiros', 'topo-pauta']);
   assert.equal(await p.locator('.caminhos-do-topo a[aria-current="page"]').getAttribute('href'), '#/editor/producoes');
-  assert.ok((await lugarDaLupa(p)).ok, 'a lupa no lugar de todas');
   // só a praça dela, com as claquetes de todos os editores do SP
   assert.deepEqual(await pracas(p), ['SP']);
   assert.deepEqual(await naColuna(p, 'SP', 'entrada'), [SHOW, NOVELA].map((c) => c.replace(/ SP$/, ' SP')).sort());

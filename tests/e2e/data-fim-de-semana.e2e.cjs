@@ -11,7 +11,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir, contexto } = require('./tour.e2e.cjs');
 const { docxInventado } = require('./docx-inventado.cjs');
-const { checksVerdes } = require('./coerencia.cjs');
+const { semCheckVerde } = require('./coerencia.cjs');
 
 let chromium;
 try {
@@ -80,7 +80,7 @@ async function main() {
     await p.waitForFunction(() => !document.querySelector('.ficha.lendo'), null, { timeout: 15000 });
     const texto = await ficha.innerText();
     conferir(texto.includes(`${dd(sabado)}/${String(mes).padStart(2, '0')} a `) && texto.includes(`${dd(domingo)}/${String(mes).padStart(2, '0')}`), `a Fila mostra o período a partir do dia ${sabado.getDate()} (veio "${texto.replace(/\s+/g, ' ')}")`);
-    assert.deepEqual(await checksVerdes(p), [], 'a Fila: nada de ✓ verde');
+    await semCheckVerde(p, 'a Fila: nada de ✓ verde');
     // a claquete entra na ficha letra a letra: a captura espera ela inteira
     await p.waitForFunction((c) => [...document.querySelectorAll('.ficha')].some((f) => f.innerText.replace(/\s+/g, '').includes(c)), CLAQUETE.replace(/\s+/g, ''), { timeout: 10000 }).catch(() => {});
     await capturar(p, '405-fila-claro');

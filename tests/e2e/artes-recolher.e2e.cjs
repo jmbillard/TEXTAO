@@ -22,7 +22,7 @@ const { paresDaRodada } = require('./variantes.cjs');
 const { mkdirSync, readdirSync, renameSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { letraAMao, textosInclinados, checksVerdes } = require('./coerencia.cjs');
+const { letraAMao, textosInclinados, semCheckVerde, semUnha, semRolagemDeLado } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium, devices;
@@ -72,23 +72,11 @@ async function entrar(navegador, url, hash, email, opcoes = {}) {
   await p.goto(`${url}${hash}`);
   return { ctx, p, erros };
 }
-const semRolagemDeLado = async (p, onde) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${onde}: a página não rola para o lado`);
-const semCheckVerde = async (p, onde) => {
-  assert.deepEqual(await checksVerdes(p), [], `${onde}: nada de ✓ verde`);
+const coerente = async (p, onde) => {
+  await semCheckVerde(p, onde);
   assert.deepEqual([...(await letraAMao(p)), ...(await textosInclinados(p))], [], `${onde}: sem letra à mão nem texto torto (#262)`);
 };
 /** Nenhum item com faixa colorida na borda esquerda (a "unha"). */
-async function semUnha(p, onde) {
-  const unhas = await p.evaluate(() =>
-    [...document.querySelectorAll('.artes-que-recolhem, .artes-que-recolhem *, .menu *, .popover *')].filter((e) => {
-      const c = getComputedStyle(e);
-      const borda = parseFloat(c.borderLeftWidth) >= 3 && c.borderLeftStyle !== 'none' && c.borderLeftColor !== c.borderTopColor;
-      const sombra = /inset\s+([3-9]|\d{2,})px\s+0/.test(c.boxShadow);
-      return borda || sombra;
-    }).map((e) => e.className),
-  );
-  assert.deepEqual(unhas, [], `${onde}: nada de unha`);
-}
 const capturar = async (p, nome, espera = 500) => {
   if (!CAPTURAS) return;
   mkdirSync(CAPTURAS, { recursive: true });
@@ -141,7 +129,7 @@ async function recolherNaFolha(navegador, s) {
   assert.equal(aberta.recolhida, false, 'sem escolha, a lista fica aberta');
   assert.equal(aberta.expandida, 'true');
   assert.equal(aberta.numero, '2 artes');
-  await semUnha(p, 'a lista aberta');
+  await semUnha(p, 'a lista aberta', '.artes-que-recolhem, .artes-que-recolhem *, .menu *, .popover *');
   await capturar(p, '01-folha-lista-aberta');
 
   // o clique no cabeçalho recolhe: sobra a pílula, e a folha ganha a largura
@@ -158,8 +146,8 @@ async function recolherNaFolha(navegador, s) {
   assert.equal(recolhida.numero, '2 artes', 'com o número das artes');
   assert.ok(recolhida.folha > aberta.folha + 100, `a folha ganhou o espaço (${aberta.folha} → ${recolhida.folha})`);
   assert.equal(await p.locator('.artes-da-escrita .artes-dobra[inert]').count(), 1, 'o corpo recolhido sai do Tab e do leitor de tela');
-  await semUnha(p, 'a pílula');
-  await semCheckVerde(p, 'a pílula');
+  await semUnha(p, 'a pílula', '.artes-que-recolhem, .artes-que-recolhem *, .menu *, .popover *');
+  await coerente(p, 'a pílula');
   await capturar(p, '03-folha-lista-recolhida');
   // a escolha ficou guardada no servidor, para a pessoa
   await p.waitForFunction(() => true);
@@ -244,8 +232,8 @@ async function perguntaQualDosDois(p) {
   assert.match(opcoes[2], /arte/);
   assert.match(opcoes[3], /Comentário sobre o texto/);
   assert.match(await p.locator('.menu-do-comentario').innerText(), /Recado para…/i);
-  await semUnha(p, 'a escolha do /comentario');
-  await semCheckVerde(p, 'a escolha do /comentario');
+  await semUnha(p, 'a escolha do /comentario', '.artes-que-recolhem, .artes-que-recolhem *, .menu *, .popover *');
+  await coerente(p, 'a escolha do /comentario');
   await capturar(p, '05-comentario-escolha');
   await p.keyboard.press('Enter');
   await p.waitForSelector('.menu-do-comentario', { state: 'detached' });
@@ -333,8 +321,8 @@ async function recolherNaRevisao(navegador, s) {
   assert.notEqual(recolhida.raio, '999px', 'não vira pílula');
   const coluna = await p.locator('.lado .claquete').evaluate((c) => Math.round(c.getBoundingClientRect().width));
   assert.ok(Math.abs(recolhida.largura - coluna) <= 1, `na largura da coluna (${recolhida.largura} e ${coluna})`);
-  await semUnha(p, 'a recolhida da revisão');
-  await semCheckVerde(p, 'a recolhida da revisão');
+  await semUnha(p, 'a recolhida da revisão', '.artes-que-recolhem, .artes-que-recolhem *, .menu *, .popover *');
+  await coerente(p, 'a recolhida da revisão');
   await capturar(p, '07-revisao-recolhida');
   // abre pela cabeça
   await p.click('.lado .bloco-que-recolhe > .hoje-bloco-cabeca');
@@ -392,8 +380,8 @@ async function noEscuroSemMovimento(navegador, s, id) {
   await p.click('.artes-da-escrita .cab-que-recolhe');
   await p.waitForTimeout(60);
   assert.ok((await comoEsta(p)).corpo > 40, 'com o movimento reduzido, abre direto');
-  await semUnha(p, 'no escuro');
-  await semCheckVerde(p, 'no escuro');
+  await semUnha(p, 'no escuro', '.artes-que-recolhem, .artes-que-recolhem *, .menu *, .popover *');
+  await coerente(p, 'no escuro');
   await capturar(p, '09-escuro-aberta', 200);
   await p.click('.artes-da-escrita .cab-que-recolhe');
   await p.waitForTimeout(60);

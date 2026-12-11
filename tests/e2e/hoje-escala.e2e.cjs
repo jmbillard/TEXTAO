@@ -30,7 +30,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { checksVerdes, letraAMao, lugarDaLupa, riscosRetos, rolagemNosCantos, sobreposicoes, textosInclinados } = require('./coerencia.cjs');
+const { letraAMao, riscosRetos, rolagemNosCantos, sobreposicoes, textosInclinados, semCheckVerde, semUnha, semRolagemDeLado } = require('./coerencia.cjs');
 const { ESTILOS, temasDaRodada, variantes } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
@@ -167,19 +167,13 @@ async function abrirAEquipe(p) {
 }
 async function coerente(p, onde) {
   await quieta(p);
-  assert.deepEqual(await checksVerdes(p), [], `${onde}: nada de check verde`);
+  await semCheckVerde(p, `${onde}`);
   assert.deepEqual(await riscosRetos(p), [], `${onde}: nenhum risco reto`);
   assert.deepEqual(await letraAMao(p), [], `${onde}: nada de letra à mão`);
   assert.deepEqual(await textosInclinados(p), [], `${onde}: nenhum texto inclinado`);
   assert.deepEqual(await rolagemNosCantos(p), [], `${onde}: nenhuma barra sobre canto arredondado`);
-  assert.equal(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false, `${onde}: nada vaza para o lado`);
-  const unhas = await p.evaluate(() =>
-    [...document.querySelectorAll('.hoje-pagina *, .card-aberto *')].filter((e) => {
-      const c = getComputedStyle(e);
-      return (parseFloat(c.borderLeftWidth) >= 3 && c.borderLeftStyle !== 'none' && c.borderLeftColor !== c.borderTopColor) || /inset\s+([3-9]|\d{2,})px\s+0/.test(c.boxShadow);
-    }).map((e) => e.className),
-  );
-  assert.deepEqual(unhas, [], `${onde}: nada de unha`);
+  await semRolagemDeLado(p, onde);
+  await semUnha(p, onde, '.hoje-pagina *, .card-aberto *');
   // a grade da equipe cabe no painel, sem rolar de lado
   const larga = await p.evaluate(() => [...document.querySelectorAll('.hoje-escala-aberta .cfg-arte-grade')].some((g) => g.scrollWidth > g.clientWidth + 1));
   assert.equal(larga, false, `${onde}: a semana da equipe cabe no painel`);
@@ -304,7 +298,6 @@ async function rodar() {
       await p.locator('.card-aberto').focus();
       await p.keyboard.press('Escape');
       await p.locator('.hoje-escala-aberta').waitFor({ state: 'detached' });
-      assert.ok((await lugarDaLupa(p)).ok, 'a lupa do topo no lugar de todas');
       ok('o Esc fecha a escala da equipe e o Hoje volta');
       assert.deepEqual(erros, []);
       await ctx.close();

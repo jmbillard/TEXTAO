@@ -1,7 +1,7 @@
 // A busca e os filtros.
 const assert = require('node:assert/strict');
 const { join } = require('node:path');
-const { letraAMao, textosInclinados, checksVerdes, lugarDaLupa, movimentoDaVaga, rolagemNosCantos, vagaSemSalto } = require('../coerencia.cjs');
+const { letraAMao, textosInclinados, lugarDaLupa, movimentoDaVaga, rolagemNosCantos, vagaSemSalto, semCheckVerde } = require('../coerencia.cjs');
 const { filtroDaTela, filtrosDaTela, COMPUTADOR, DEDO, GRAVACOES, INDO, LIA, RUI, abrir, abrirAsPracas, assentou, capturar, card, cardDe, claquetes, coluna, contas, designersDe, devices, dm, mudarNoCard, passamDaBorda, quieta, semAsLeituras, semRolagemDeLado, textos } = require('./comum.cjs');
 const { esquemasDaRodada } = require('../variantes.cjs');
 
@@ -19,7 +19,7 @@ async function espacoEBusca(navegador, url, db, api, chamadasAoTrello) {
   {
     const lugar = await lugarDaLupa(p);
     assert.ok(lugar.ok, `Produções: a lupa na barra do topo, à esquerda do perfil (${JSON.stringify(lugar)})`);
-    assert.deepEqual(await checksVerdes(p), [], 'Produções: nenhum check verde de estado');
+    await semCheckVerde(p, 'Produções');
     assert.deepEqual([...(await letraAMao(p)), ...(await textosInclinados(p))], [], 'Produções: nenhum check verde de estado · sem letra à mão nem texto torto (#262)');
     assert.deepEqual(await rolagemNosCantos(p), [], `#254, a barra fora do canto: ${'Produções: nenhum check verde de estado'}`);
   }

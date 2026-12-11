@@ -14,7 +14,7 @@
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
-const { escolherNoBalao, valorDoBalao, opcoesDoBalao } = require('./coerencia.cjs');
+const { escolherNoBalao, valorDoBalao, opcoesDoBalao, semRolagemDeLado } = require('./coerencia.cjs');
 const { subir } = require('./tour.e2e.cjs');
 const { esquemasDaRodada } = require('./variantes.cjs');
 
@@ -60,7 +60,6 @@ async function abrir(navegador, url, opcoes, { email = LIA, admin = true } = {})
   await p.waitForSelector('.abas-cad', { state: 'attached' });
   return { ctx, p, erros };
 }
-const semRolagemDeLado = async (p, onde) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${onde}: a página não rola para o lado`);
 const fundoEscuro = (p) =>
   p.evaluate(() => {
     const [r, g, b] = getComputedStyle(document.body).backgroundColor.match(/\d+/g).map(Number);

@@ -18,7 +18,7 @@ const { paresDaRodada } = require('./variantes.cjs');
 const { mkdirSync, renameSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { checksVerdes } = require('./coerencia.cjs');
+const { semCheckVerde, semUnha, semRolagemDeLado } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium, devices;
@@ -72,20 +72,6 @@ const capturar = async (p, nome) => {
   await p.waitForTimeout(450);
   await p.screenshot({ path: join(CAPTURAS, `${nome}.png`) });
 };
-const semCheckVerde = async (p, onde) => assert.deepEqual(await checksVerdes(p), [], `${onde}: nada de ✓ verde`);
-async function semUnha(p, onde) {
-  const unhas = await p.evaluate(() =>
-    [...document.querySelectorAll('.folha-escrita *, .escrita-barra *, .roteiros-escritos *')].filter((e) => {
-      if (e.closest('.collaboration-cursor__caret')) return false;
-      const c = getComputedStyle(e);
-      const borda = parseFloat(c.borderLeftWidth) >= 3 && c.borderLeftStyle !== 'none' && c.borderLeftColor !== c.borderTopColor;
-      const sombra = /inset\s+([3-9]|\d{2,})px\s+0/.test(c.boxShadow);
-      return borda || sombra;
-    }).map((e) => e.className),
-  );
-  assert.deepEqual(unhas, [], `${onde}: nada de unha`);
-}
-const semRolagemDeLado = async (p, onde) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${onde}: a página não rola para o lado`);
 
 /** Seleciona o trecho no texto, como a pessoa faria com o mouse. */
 async function selecionar(p, trecho) {
@@ -170,14 +156,14 @@ async function principal() {
     const alturaDavi = await alturaDoBalao(davi.p);
     assert.ok(alturaDavi.diferenca < 4 && alturaDavi.aDireita, `o balão na margem, à altura do trecho: ${JSON.stringify(alturaDavi)}`);
     await semCheckVerde(davi.p, 'o balão no escuro');
-    await semUnha(davi.p, 'o balão no escuro');
+    await semUnha(davi.p, 'o balão no escuro', '.folha-escrita *, .escrita-barra *, .roteiros-escritos *');
     await capturar(davi.p, '02-balao-escuro');
     console.log('ok: quem só lê seleciona e comenta (Ctrl+Alt+M), com o @ que acha a pessoa; o balão na margem, à altura do trecho');
 
     // na lista da Marina, ao vivo: a bolinha no caminho "Roteiros" e no roteiro
     await marina.p.waitForSelector('.caminhos-do-topo .topo-roteiros .caminho-aviso', { timeout: 8000 });
     await marina.p.waitForSelector('.roteiros-escritos .ficha .bolinha-aviso', { timeout: 8000 });
-    await semUnha(marina.p, 'a lista com o aviso');
+    await semUnha(marina.p, 'a lista com o aviso', '.folha-escrita *, .escrita-barra *, .roteiros-escritos *');
     await capturar(marina.p, '03-aviso-na-lista-claro');
     // ela abre: o balão com a bolinha; na lista e no topo, o aviso some
     await marina.p.click('.roteiros-escritos .ficha:has(.bolinha-aviso)');
@@ -200,7 +186,7 @@ async function principal() {
     assert.match(await marina.p.locator('.balao-comentario.ativo').innerText(), /Marina Teles[\s\S]*redação · agora há pouco[\s\S]*Deixo por ora/);
     await davi.p.locator('.balao-comentario .comentario-texto', { hasText: 'Deixo por ora' }).waitFor({ timeout: 8000 });
     await semCheckVerde(marina.p, 'o balão aberto');
-    await semUnha(marina.p, 'o balão aberto');
+    await semUnha(marina.p, 'o balão aberto', '.folha-escrita *, .escrita-barra *, .roteiros-escritos *');
     await capturar(marina.p, '05-responder-claro');
     console.log('ok: responder no balão, ao vivo no outro navegador');
 

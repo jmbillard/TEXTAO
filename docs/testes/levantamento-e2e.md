@@ -155,7 +155,7 @@ Os ajudantes comuns:
 | Arquivo | O que tem | Quem usa |
 | --- | --- | --- |
 | `tour.e2e.cjs` | o `subir()`: o servidor com banco temporário, o Vite, os falsos do Trello, Teable, GitHub, Teams e n8n; e o `contexto()` | 82 arquivos |
-| `coerencia.cjs` | as conferências de coerência: check verde, lupa no lugar, sobreposição, risco reto, rolagem nos cantos, vagas, letra à mão, texto inclinado, sublinhado parado, menu do card | 66 arquivos |
+| `coerencia.cjs` | as conferências de coerência: check verde, unha e nada vaza para o lado (`semCheckVerde`, `semUnha`, `semRolagemDeLado`, #558), lupa no lugar, sobreposição, risco reto, rolagem nos cantos, vagas, letra à mão, texto inclinado, sublinhado parado, menu do card | 66 arquivos |
 | `producoes/comum.cjs` | o `montar()` das Produções fictícias e o `abrir()`, `cardDe()`, `coluna()` e `abrirAsPracas()` | as 16 partes e mais 10 baterias do card |
 | `producoes/partes.cjs`, `producoes/atalhos.cjs` | a lista das partes e os atalhos do `SO=` | `producoes.e2e.cjs` |
 | `producoes/por-no-card.cjs` | o "pôr no card" de um arquivo da conversa | `imagem-na-conversa`, `voz-na-conversa` |
@@ -236,6 +236,14 @@ Proposta: a conferência na tela fica só na varredura do modo visual (o `temas`
 52 arquivos conferem à mão que nada vaza para o lado, 83 juntam os erros da página (`pageerror`), 66 põem o cookie `e2e-email` e 72 ligam a densidade 2 com `CAPTURAS`. Não é conferência repetida (cada uma confere na sua tela), é código repetido.
 
 Proposta: tudo isso entra no helper único de chegar à tela (abaixo): ele junta os erros da página e o confere no fim, e o "nada vaza" vira uma opção da conferência dele. Perde-se: nada.
+
+### O que já está feito (#558)
+
+Os casos 4, 5 e 6 foram para um lugar só. Nenhuma conferência saiu nem afrouxou: o que mudou foi onde ela mora.
+
+- **A lupa (caso 4).** O `busca-no-topo` passou a ter 18 telas (entraram a Correção de grafia e os Filmes; os Filmes sem nenhum filme não têm busca e guardam o lugar da lupa, como a fila vazia). As baterias da agenda, dos bancos de atrações e de filmes, das Campanhas, da campanha (Gantt), dos Filmes, da Correção de grafia, do Hoje (as sete), do Montar a pauta, da Pauta (as duas), das Produções da edição e dos Roteiros deixaram de chamar o `lugarDaLupa`. Fica no `coerencia.cjs` só a função, usada pelo `busca-no-topo`.
+- **A unha e o check verde (caso 5).** O `semCheckVerde` e o `semUnha` moram no `coerencia.cjs`; as cópias locais da unha com o mesmo critério (borda esquerda de 3 px ou mais com cor diferente da do topo, ou `inset` de 3 px ou mais) saíram das baterias e cada uma passa o seletor da tela dela. O `temas` ganhou a unha, ao lado do check verde que já tinha. **Não sai da conferência**: a proposta pedia a unha e o check verde só no modo visual, e isso ficou de fora porque afrouxaria a rodada de conferência; fica como decisão do gestor (é uma linha em cada função). Ficaram locais, com o critério próprio, as unhas que medem outra coisa (`cadeado`, `entrar`, `campanhas`, os dois bancos, `cards-de-filme`, `pauta`, as do card das Produções e as que contam `borderLeftWidth` direto).
+- **O nada vaza e os erros (caso 6).** O `semRolagemDeLado` mora no `coerencia.cjs` (23 cópias idênticas saíram), e o `abrirTela` devolve `semRolagemDeLado()` para a bateria que chega pelo helper. Os erros da página e o cookie `e2e-email` já estavam no `chegar.cjs` desde o #550; as baterias que montam o contexto à mão (a maioria) seguem com o seu `pageerror` e o seu cookie, a migrar quando cada uma passar a chegar pelo helper. Ficaram locais os `semRolagemDeLado` estritos (sem a folga de 1 px) do `banco-de-atracoes`, `banco-de-filmes`, `editor-celular`, `filmes-celular` e `filmes`.
 
 ### 7. As baterias do card com a mesma Produção
 

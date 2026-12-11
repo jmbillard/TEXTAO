@@ -42,7 +42,7 @@
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
-const { escolherNoBalao } = require('./coerencia.cjs');
+const { escolherNoBalao, semRolagemDeLado } = require('./coerencia.cjs');
 const { subir } = require('./tour.e2e.cjs');
 const { esquemasDaRodada } = require('./variantes.cjs');
 
@@ -240,8 +240,6 @@ async function abrir(navegador, url, opcoes, { admin = true, email = LIA } = {})
   return { ctx, p, erros };
 }
 
-const semRolagemDeLado = async (p, onde) =>
-  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${onde}: a página não rola para o lado`);
 /** O fundo da página é escuro? (o tema segue o sistema) */
 const fundoEscuro = (p) =>
   p.evaluate(() => {

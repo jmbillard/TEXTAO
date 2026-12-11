@@ -21,7 +21,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { checksVerdes, letraAMao, riscosRetos, rolagemNosCantos, textoCortadoNosBotoes, textosInclinados } = require('./coerencia.cjs');
+const { semCheckVerde, semUnha, letraAMao, riscosRetos, rolagemNosCantos, textoCortadoNosBotoes, textosInclinados, semRolagemDeLado } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium;
@@ -372,7 +372,8 @@ async function coerente(p, onde, estilo) {
   // as capturas de antes do #265 só fotografam
   if (ANTES) return;
   assert.equal(await estiloNaRaiz(p), estilo === 'classico' ? null : estilo, `${onde}: o tema na raiz`);
-  assert.deepEqual(await checksVerdes(p), [], `${onde}: nada de check verde`);
+  await semCheckVerde(p, onde);
+  await semUnha(p, onde);
   assert.deepEqual(await riscosRetos(p), [], `${onde}: nenhum risco reto`);
   assert.deepEqual(await letraAMao(p), [], `${onde}: nada de letra à mão`);
   assert.deepEqual(await textosInclinados(p), [], `${onde}: nenhum texto inclinado`);
@@ -381,7 +382,7 @@ async function coerente(p, onde, estilo) {
   // a barra do topo legível: o logo, o caminho da área (a barra, o nome e a setinha), os caminhos, a lupa e o perfil
   // (com o card aberto, o véu cobre a barra: ela é conferida na tela de trás)
   if ((await p.locator('.barra-topo').count()) && !(await p.locator('.card-aberto-camada').count())) assert.deepEqual(await contrasteDoTopo(p), [], `${onde}: o contraste da barra do topo`);
-  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${onde}: a página não rola para o lado`);
+  await semRolagemDeLado(p, onde);
   if (estilo === 'careta') assert.deepEqual(await ilustracoes(p), [], `${onde}: no Careta, nenhuma ilustração`);
   if (estilo === 'cyber') assert.deepEqual(await rolagemNasQuinas(p), [], `${onde}: nenhuma barra de rolagem na quina cortada`);
 }

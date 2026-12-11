@@ -16,7 +16,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync, renameSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { checksVerdes } = require('./coerencia.cjs');
+const { semCheckVerde, semUnha } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium;
@@ -98,18 +98,6 @@ const noFimDo = async (p, n) => {
     alvo.closest('.texto-escrita').focus();
   }, n);
 };
-async function semUnha(p, onde) {
-  const unhas = await p.evaluate(() =>
-    [...document.querySelectorAll('.folha-escrita *, .escrita-barra *, .folha-escrita')].filter((e) => {
-      if (e.closest('.collaboration-cursor__caret')) return false; // o cursor do colega é a barra fina do texto, não um item
-      const c = getComputedStyle(e);
-      const borda = parseFloat(c.borderLeftWidth) >= 3 && c.borderLeftStyle !== 'none' && c.borderLeftColor !== c.borderTopColor;
-      const sombra = /inset\s+([3-9]|\d{2,})px\s+0/.test(c.boxShadow);
-      return borda || sombra;
-    }).map((e) => e.className),
-  );
-  assert.deepEqual(unhas, [], `${onde}: nada de unha`);
-}
 const capturar = async (p, nome) => {
   if (!CAPTURAS) return;
   mkdirSync(CAPTURAS, { recursive: true });
@@ -180,8 +168,8 @@ async function principal() {
     await bia.p.locator('.collaboration-cursor__label', { hasText: 'Marina Teles' }).waitFor();
     await Promise.all([salvou(marina.p), salvou(bia.p)]);
     for (const [quem, onde] of [[marina, 'a folha da Marina (claro)'], [bia, 'a folha da Bia (escuro)']]) {
-      assert.deepEqual(await checksVerdes(quem.p), [], `${onde}: nada de ✓ verde`);
-      await semUnha(quem.p, onde);
+      await semCheckVerde(quem.p, `${onde}`);
+      await semUnha(quem.p, onde, '.folha-escrita *, .escrita-barra *, .folha-escrita');
     }
     await capturar(marina.p, '01-juntas-marina-claro');
     await capturar(bia.p, '02-juntas-bia-escuro');

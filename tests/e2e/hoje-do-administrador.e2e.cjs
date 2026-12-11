@@ -28,7 +28,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { checksVerdes, letraAMao, lugarDaLupa, riscosRetos, rolagemNosCantos, sobreposicoes, textosInclinados } = require('./coerencia.cjs');
+const { letraAMao, riscosRetos, rolagemNosCantos, sobreposicoes, textosInclinados, semCheckVerde, semUnha, semRolagemDeLado } = require('./coerencia.cjs');
 const { ESTILOS, temasDaRodada, variantes } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
@@ -150,19 +150,13 @@ async function verComo(p, nome) {
 
 async function coerente(p, onde) {
   await quieta(p);
-  assert.deepEqual(await checksVerdes(p), [], `${onde}: nada de check verde`);
+  await semCheckVerde(p, `${onde}`);
   assert.deepEqual(await riscosRetos(p), [], `${onde}: nenhum risco reto`);
   assert.deepEqual(await letraAMao(p), [], `${onde}: nada de letra à mão`);
   assert.deepEqual(await textosInclinados(p), [], `${onde}: nenhum texto inclinado`);
   assert.deepEqual(await rolagemNosCantos(p), [], `${onde}: nenhuma barra sobre canto arredondado`);
-  assert.equal(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false, `${onde}: nada vaza para o lado`);
-  const unhas = await p.evaluate(() =>
-    [...document.querySelectorAll('.hoje-pagina *, .areas-menu *')].filter((e) => {
-      const c = getComputedStyle(e);
-      return (parseFloat(c.borderLeftWidth) >= 3 && c.borderLeftStyle !== 'none' && c.borderLeftColor !== c.borderTopColor) || /inset\s+([3-9]|\d{2,})px\s+0/.test(c.boxShadow);
-    }).map((e) => e.className),
-  );
-  assert.deepEqual(unhas, [], `${onde}: nada de unha`);
+  await semRolagemDeLado(p, onde);
+  await semUnha(p, onde, '.hoje-pagina *, .areas-menu *');
   const regras = [
     { onde: 'a mesa', filhos: '.hoje-mesa' },
     { onde: 'o bloco', itens: '.prod-card, .hoje-curta, .hoje-pessoa, .hoje-numero', bloco: '.hoje-bloco:not([data-recolhido])' },
@@ -217,7 +211,6 @@ async function rodar() {
       await capturar(p, 'hoje-administrador-computador-claro-inteira');
 
       // a busca na lupa do topo filtra o Precisa de você
-      assert.ok((await lugarDaLupa(p)).ok, 'a lupa no lugar de todas');
       await p.keyboard.press('/');
       await p.keyboard.type('caio');
       await p.waitForFunction(() => document.querySelectorAll('.hoje-bloco[data-bloco="precisa"] .vaga-y:not(.saindo) .hoje-resumo-item').length === 1);

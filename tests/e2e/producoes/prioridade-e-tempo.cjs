@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
-const { checksVerdes, rolagemNosCantos } = require('../coerencia.cjs');
+const { rolagemNosCantos, semCheckVerde } = require('../coerencia.cjs');
 const { CAPTURAS, COMPUTADOR, DIA, EDU, LIA, VIDEO, abrir, abrirAsPracas, abrirOTempo, agora, assentou, capturar, capturarOCardEm, card, cardDe, devices, ladoALado, segurar, semRolagemDeLado } = require('./comum.cjs');
 const { esquemasDaRodada, temasDaRodada } = require('../variantes.cjs');
 
@@ -385,7 +385,7 @@ async function aLinhaDoTempo(navegador, url, db) {
           await assentou(p);
           // nada vaza, sem unha, sem check verde
           assert.deepEqual(await rolagemNosCantos(p), [], `${nome}: nenhuma barra de rolagem sobre canto arredondado`);
-          assert.deepEqual(await checksVerdes(p), [], `${nome}: nenhum check verde`);
+          await semCheckVerde(p, `${nome}`);
           assert.deepEqual(await unhasEm(painel), [], `${nome}: nenhuma unha`);
           const vazam = await secao.evaluate((s) => { const r = s.getBoundingClientRect(); return [...s.querySelectorAll('.lt *')].filter((e) => { const b = e.getBoundingClientRect(); return b.width && (b.right > r.right + 1 || b.left < r.left - 1); }).map((e) => e.className); });
           assert.deepEqual(vazam, [], `${nome}: nada vaza da linha do tempo`);

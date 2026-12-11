@@ -19,7 +19,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync, readdirSync, renameSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { checksVerdes, escolherNoBalao } = require('./coerencia.cjs');
+const { escolherNoBalao, semCheckVerde, semUnha, semRolagemDeLado } = require('./coerencia.cjs');
 const { esquemasDaRodada } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
@@ -72,19 +72,6 @@ async function entrar(navegador, url, hash, email, opcoes = {}) {
   p.on('pageerror', (e) => erros.push(String(e)));
   await p.goto(`${url}${hash}`);
   return { ctx, p, erros };
-}
-const semRolagemDeLado = async (p, onde) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${onde}: a página não rola para o lado`);
-const semCheckVerde = async (p, onde) => assert.deepEqual(await checksVerdes(p), [], `${onde}: nada de ✓ verde`);
-async function semUnha(p, onde) {
-  const unhas = await p.evaluate(() =>
-    [...document.querySelectorAll('.enviar *, .escrita-lado *, .envio-aberto *')].filter((e) => {
-      const c = getComputedStyle(e);
-      const borda = parseFloat(c.borderLeftWidth) >= 3 && c.borderLeftStyle !== 'none' && c.borderLeftColor !== c.borderTopColor;
-      const sombra = /inset\s+([3-9]|\d{2,})px\s+0/.test(c.boxShadow);
-      return borda || sombra;
-    }).map((e) => e.className),
-  );
-  assert.deepEqual(unhas, [], `${onde}: nada de unha`);
 }
 const capturar = async (p, nome) => {
   if (!CAPTURAS) return;
@@ -141,7 +128,7 @@ async function aMarinaEnvia(navegador, url) {
   assert.equal(await p.locator('.escrita-barra .escrita-enviar').count(), 0, 'sem o Enviar: a aprovação já mandou');
   await p.waitForSelector('.andamento-da-arte .passos-da-arte li');
   await p.waitForFunction(() => document.querySelectorAll('.lista-de-envios .envio-linha').length === 1, null, { timeout: 10000 });
-  await semUnha(p, 'ao lado da folha enviada');
+  await semUnha(p, 'ao lado da folha enviada', '.enviar *, .escrita-lado *, .envio-aberto *');
   await capturar(p, '03-folha-enviada');
   assert.deepEqual(erros, []);
   return { id, ctx, p };
@@ -184,7 +171,7 @@ async function aMarinaReenvia({ p, ctx }) {
   await p.locator('.lista-de-envios .envio-linha').first().click();
   await p.waitForSelector('.envio-aberto .comparar-texto mark.entrou');
   assert.match(await p.locator('.envio-aberto mark.entrou').first().innerText(), /PUDIM DA CIDA/);
-  await semUnha(p, 'o envio aberto');
+  await semUnha(p, 'o envio aberto', '.enviar *, .escrita-lado *, .envio-aberto *');
   await capturar(p, '07-historico-do-envio');
   await p.keyboard.press('Escape');
   await p.waitForSelector('.card-aberto', { state: 'detached' });

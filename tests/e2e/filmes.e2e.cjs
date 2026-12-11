@@ -25,7 +25,7 @@ const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const zlib = require('node:zlib');
 const { subir } = require('./tour.e2e.cjs');
-const { letraAMao, textosInclinados, checksVerdes, lugarDaLupa, gestoDeLado, gestoVertical, centroDe, dedoDeLado } = require('./coerencia.cjs');
+const { letraAMao, textosInclinados, gestoDeLado, gestoVertical, centroDe, dedoDeLado, semCheckVerde } = require('./coerencia.cjs');
 
 let chromium, devices;
 try {
@@ -342,9 +342,7 @@ async function noComputador(navegador, s, video) {
   // a busca (#182): a lupa acha pelo sessão, sem acento, em outras semanas também, e mostra como a busca de Produções
   // a coerência entre as telas (#171): a lupa no lugar de todas e nenhum check verde de estado
   {
-    const lugar = await lugarDaLupa(p);
-    assert.ok(lugar.ok, `a agenda de filmes: a lupa na barra do topo, à esquerda do perfil (${JSON.stringify(lugar)})`);
-    assert.deepEqual(await checksVerdes(p), [], 'a agenda de filmes: nenhum check verde de estado');
+    await semCheckVerde(p, 'a agenda de filmes');
     assert.deepEqual([...(await letraAMao(p)), ...(await textosInclinados(p))], [], 'a agenda de filmes: nenhum check verde de estado · sem letra à mão nem texto torto (#262)');
   }
   await p.locator('.lupa-do-topo .busca.lupa').click();
@@ -895,7 +893,7 @@ async function aEdicaoDoFilme(navegador, s) {
   assert.match(await painel.locator('.ficha-filme-historico').textContent(), /mudou o título original: Ice Race → Race on Ice/);
   await painel.locator('.ficha-filme-historico').scrollIntoViewIfNeeded();
   await capturar(p, 'filmes-24-historico');
-  assert.deepEqual(await checksVerdes(p), [], 'a ficha em edição: nenhum check verde');
+  await semCheckVerde(p, 'a ficha em edição');
   assert.deepEqual([...(await letraAMao(p)), ...(await textosInclinados(p))], [], 'a ficha em edição: nenhum check verde · sem letra à mão nem texto torto (#262)');
   // o título original volta, para a próxima vez
   await original.fill('Ice Race');
@@ -1032,7 +1030,7 @@ async function osCaminhosDoFilme(navegador, s) {
   await titulo.press('Enter');
   await espera('projeto', 'R:\\FILMES\\_C_\\CORRIDA NO GELO (2019)', 'o título de volta, o caminho de volta');
   await painel.locator('.ficha-filme-historico', { hasText: 'mudou a saída: S:\\OUTRA\\PASTA DE TESTE → automático' }).waitFor();
-  assert.deepEqual(await checksVerdes(p), [], 'os caminhos do filme: nenhum check verde');
+  await semCheckVerde(p, 'os caminhos do filme');
   assert.deepEqual(erros, [], 'sem erros na página (os caminhos do filme)');
   await ctx.close();
 

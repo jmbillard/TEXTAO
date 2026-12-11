@@ -13,7 +13,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { checksVerdes } = require('./coerencia.cjs');
+const { semCheckVerde } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium, devices;
@@ -148,7 +148,7 @@ async function principal() {
             const escolhida = await p.getByRole('radiogroup', { name: sel.rotulo, exact: true }).locator('[aria-checked="true"]').getAttribute('aria-label');
             assert.equal(escolhida, sel.fabrica, `${sufixo}: ${sel.rotulo}, "${sel.fabrica}" de fábrica`);
           }
-          assert.deepEqual(await checksVerdes(p), [], `${sufixo}: nada de check verde`);
+          await semCheckVerde(p, `${sufixo}`);
         }
         await capturar(p, `${ANTES ? 'antes' : 'depois'}-perfil-${sufixo}`);
 

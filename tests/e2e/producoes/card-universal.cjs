@@ -1,6 +1,6 @@
 // O card aberto universal: anexos, descrição, roteiro, atração e prazo (#233).
 const assert = require('node:assert/strict');
-const { itensDoMenuDoCard, letraAMao, textosInclinados, checksVerdes, rolagemNosCantos } = require('../coerencia.cjs');
+const { itensDoMenuDoCard, letraAMao, textosInclinados, rolagemNosCantos, semCheckVerde } = require('../coerencia.cjs');
 const { CHEFE, COMPUTADOR, EDU, LIA, PDF_DE_MENTIRA, abrir, abrirOTempo, capturarOCard, cardDe, devices, semAsLeituras, semRolagemDeLado, textos } = require('./comum.cjs');
 const { esquemasDaRodada } = require('../variantes.cjs');
 
@@ -712,7 +712,7 @@ async function oCardUniversal(navegador, url, db, api, trelloFalso, chamadasAoTr
         assert.deepEqual(await unhas(painel), [], `${nome}: nada de unha`);
         // #255: nenhum texto explicativo no lugar da lista vazia: sem alteração, só o "+ alteração"
         assert.doesNotMatch(await painel.innerText(), /nenhuma altera/i, `${nome}: sem o "nenhuma alteração"`);
-        assert.deepEqual(await checksVerdes(p), [], `${nome}: nada de check verde`);
+        await semCheckVerde(p, `${nome}`);
         assert.deepEqual([...(await letraAMao(p)), ...(await textosInclinados(p))], [], `${nome}: nada de check verde · sem letra à mão nem texto torto (#262)`);
         assert.deepEqual(await rolagemNosCantos(p), [], `#254, a barra fora do canto: ${`${nome}: nada de check verde`}`);
         await capturarOCard(p, `${n++}-producoes-${nome}`);

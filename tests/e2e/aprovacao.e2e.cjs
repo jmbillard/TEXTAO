@@ -22,7 +22,7 @@ const { esquemasDaRodada } = require('./variantes.cjs');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { checksVerdes, escolherNoBalao, valorDoBalao, opcoesDoBalao } = require('./coerencia.cjs');
+const { escolherNoBalao, valorDoBalao, opcoesDoBalao, semCheckVerde, semUnha, semRolagemDeLado } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium;
@@ -89,22 +89,6 @@ async function selecionar(p, trecho) {
   }, trecho);
   await p.waitForTimeout(80);
 }
-async function semUnha(p, onde) {
-  const unhas = await p.evaluate(() =>
-    [...document.querySelectorAll('body *')].filter((e) => {
-      if (e.closest('.collaboration-cursor__caret')) return false;
-      const c = getComputedStyle(e);
-      const borda = parseFloat(c.borderLeftWidth) >= 3 && c.borderLeftStyle !== 'none' && c.borderLeftColor !== c.borderTopColor;
-      const sombra = /inset\s+([3-9]|\d{2,})px\s+0/.test(c.boxShadow);
-      return borda || sombra;
-    }).map((e) => e.className),
-  );
-  assert.deepEqual(unhas, [], `${onde}: nada de unha`);
-}
-async function semCheckVerde(p, onde) {
-  assert.deepEqual(await checksVerdes(p), [], `${onde}: nada de ✓ verde`);
-}
-const semRolagemDeLado = async (p, onde) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${onde}: a página não rola para o lado`);
 const capturar = async (p, nome, opcoes = {}) => {
   if (!CAPTURAS) return;
   mkdirSync(CAPTURAS, { recursive: true });

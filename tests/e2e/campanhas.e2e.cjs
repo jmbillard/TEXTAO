@@ -17,7 +17,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync, readdirSync, renameSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { letraAMao, textosInclinados, checksVerdes, ehPedidoAoTrello, lugarDaLupa } = require('./coerencia.cjs');
+const { letraAMao, textosInclinados, ehPedidoAoTrello, semCheckVerde, semRolagemDeLado } = require('./coerencia.cjs');
 const { esquemasDaRodada } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
@@ -81,7 +81,6 @@ const capturar = async (p, nome) => {
 };
 const textos = async (l) => (await l.allTextContents()).map((t) => t.replace(/\s+/g, ' ').trim());
 const hashDe = (p) => decodeURIComponent(new URL(p.url()).hash);
-const semRolagemDeLado = async (p, onde) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${onde}: a página não rola para o lado`);
 const contas = (p, onde) => p.locator(`${onde} .camp-contas li`).evaluateAll((ls) => ls.map((l) => [l.dataset.coluna, Number(l.querySelector('.prod-conta').textContent)]));
 /** Nada de "unha" (faixa na borda esquerda) nos cartões, nos cards e nas linhas. */
 async function semUnha(p, onde) {
@@ -106,9 +105,7 @@ async function naLista(navegador, url, ids) {
     await capturar(p, '01-lista-claro');
     // a coerência entre as telas (#171): a lupa no lugar de todas e nenhum check verde de estado
     {
-      const lugar = await lugarDaLupa(p);
-      assert.ok(lugar.ok, `as Campanhas: a lupa na barra do topo, à esquerda do perfil (${JSON.stringify(lugar)})`);
-      assert.deepEqual(await checksVerdes(p), [], 'as Campanhas: nenhum check verde de estado');
+      await semCheckVerde(p, 'as Campanhas');
       assert.deepEqual([...(await letraAMao(p)), ...(await textosInclinados(p))], [], 'as Campanhas: nenhum check verde de estado · sem letra à mão nem texto torto (#262)');
     }
     // a lupa: "/" abre; filtra sem caixa nem acento; Esc limpa
