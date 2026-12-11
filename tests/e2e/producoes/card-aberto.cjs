@@ -714,6 +714,20 @@ async function asColunasDasArtes(painel, nome, chamadasAoTrello, db, abrirDeNovo
   // os títulos não se encostam: o texto do "complexidade" termina antes do "IA" e começa depois do "arte"
   const [txtArte, txtCx, txtIa] = await titulos.locator('.pa-titulo').evaluateAll((l) => l.map((e) => { const r = document.createRange(); r.selectNodeContents(e); const c = r.getBoundingClientRect(); return { x: c.left, fim: c.right }; }));
   assert.ok(txtArte.fim < txtCx.x && txtCx.fim < txtIa.x, `${nome}: os títulos sem encostar (${JSON.stringify([txtArte, txtCx, txtIa])})`);
+  // no celular: a linha cabe na largura do card (nada passa da borda nem rola para o lado) e a primeira começa no x do "+ arte"
+  if (painel.page().viewportSize().width <= 600) {
+    const cel = await painel.evaluate((c) => {
+      const caixa = c.getBoundingClientRect();
+      const sec = c.querySelector('.cu-secao[data-secao="artes"]');
+      const mais = [...sec.querySelectorAll('button')].find((b) => /^\s*\+\s*arte\s*$/.test(b.textContent));
+      const linhas = [...sec.querySelectorAll('.pa-arte')];
+      const fora = linhas.flatMap((l) => [l, ...l.querySelectorAll('.b, .txt, .cx, .pa-ia, .tirar-arte')]).filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.left < caixa.left - 0.5 || r.right > caixa.right + 0.5); }).length;
+      const rolar = [c, ...c.querySelectorAll('*')].filter((e) => e.scrollWidth > e.clientWidth + 1 && ['auto', 'scroll'].includes(getComputedStyle(e).overflowX)).length;
+      return { fora, rolar, bolinha: linhas[0].querySelector('.b').getBoundingClientRect().left, mais: mais.getBoundingClientRect().left, doc: document.documentElement.scrollWidth - innerWidth };
+    });
+    assert.ok(cel.fora === 0 && cel.rolar === 0 && cel.doc <= 0, `${nome}: a linha da arte cabe no card, sem rolar para o lado (${JSON.stringify(cel)})`);
+    assert.ok(Math.abs(cel.bolinha - cel.mais) <= 1, `${nome}: a primeira linha começa no x do "+ arte" (${JSON.stringify(cel)})`);
+  }
   // o brilho e o número dentro do botão, lado a lado, na mesma altura (#548)
   const dentro = await secao.locator('.pa-arte .pa-ia').first().evaluate((bt) => {
     const r = bt.getBoundingClientRect();
@@ -721,6 +735,9 @@ async function asColunasDasArtes(painel, nome, chamadasAoTrello, db, abrirDeNovo
     return { cabe: [s, n].every((c) => c.left >= r.left - 0.5 && c.right <= r.right + 0.5 && c.top >= r.top - 0.5 && c.bottom <= r.bottom + 0.5), lado: n.left >= s.right - 0.5 };
   });
   assert.deepEqual(dentro, { cabe: true, lado: true }, `${nome}: o brilho e o número no botão`);
+  // os números do fogo e da IA na mesma altura: o centro vertical de um a até 1 px do outro, em cada arte
+  const centros = await secao.locator('.pa-arte').evaluateAll((l) => l.map((a) => ['.cx .numero-do-nivel', '.pa-ia .numero-do-nivel'].map((s) => { const r = a.querySelector(s).getBoundingClientRect(); return r.top + r.height / 2; })));
+  assert.ok(centros.length > 0 && centros.every(([f, i]) => Math.abs(f - i) <= 1), `${nome}: o número do fogo e o da IA na mesma altura (${JSON.stringify(centros)})`);
   // #441: na grade, os títulos sempre por extenso (a coluna tem a largura do maior entre o título e o ícone), com o nome
   // no title
   const estreito = await titulos.evaluate(async (t) => {
