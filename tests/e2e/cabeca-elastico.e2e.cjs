@@ -6,12 +6,13 @@
 // de rolagem na ordem do elástico (não é um iPhone de verdade). A cabeça só muda por rolagem de verdade da pessoa: o
 // elástico (acima do máximo, abaixo de 0 e o trecho de volta) não abre nem encolhe nada, e uma subida pequena depois
 // do fim não abre a cabeça. Rolar para cima de verdade, a partir do fim, abre; no topo, a cabeça fica inteira.
-// Mesmos dados e servidor do e2e:rolagem-do-card; nomes, e-mails e ids fictícios.
+// Mesmos dados e servidor da parte `rolagem-do-card` do e2e:card-texto; nomes, e-mails e ids fictícios.
 const assert = require('node:assert/strict');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { abrirTela, abrirCard } = require('./chegar.cjs');
-const { semear, ARTE, DESIGNERS, VOCAB, CLAQUETE, LIA, CHEFE, TAM } = require('./rolagem-do-card.e2e.cjs');
+const { ARTE, DESIGNERS, VOCAB, CLAQUETE, LIA, CHEFE } = require('./card-texto/comum.cjs');
+const { semear, TAM } = require('./card-texto/rolagem-do-card.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium;

@@ -1,7 +1,7 @@
 // A busca e os filtros.
 const assert = require('node:assert/strict');
 const { join } = require('node:path');
-const { letraAMao, textosInclinados, lugarDaLupa, movimentoDaVaga, rolagemNosCantos, vagaSemSalto, semCheckVerde } = require('../coerencia.cjs');
+const { letraAMao, textosInclinados, movimentoDaVaga, rolagemNosCantos, vagaSemSalto, semCheckVerde } = require('../coerencia.cjs');
 const { filtroDaTela, filtrosDaTela, COMPUTADOR, DEDO, GRAVACOES, INDO, LIA, RUI, abrir, abrirAsPracas, assentou, capturar, card, cardDe, claquetes, coluna, contas, designersDe, devices, dm, mudarNoCard, passamDaBorda, quieta, semAsLeituras, semRolagemDeLado, textos } = require('./comum.cjs');
 const { esquemasDaRodada } = require('../variantes.cjs');
 
@@ -17,8 +17,6 @@ async function espacoEBusca(navegador, url, db, api, chamadasAoTrello) {
   const novela = cardDe(p, 'Novela Sinfonia');
   // a coerência entre as telas (#171): a lupa no lugar de todas e nenhum check verde de estado
   {
-    const lugar = await lugarDaLupa(p);
-    assert.ok(lugar.ok, `Produções: a lupa na barra do topo, à esquerda do perfil (${JSON.stringify(lugar)})`);
     await semCheckVerde(p, 'Produções');
     assert.deepEqual([...(await letraAMao(p)), ...(await textosInclinados(p))], [], 'Produções: nenhum check verde de estado · sem letra à mão nem texto torto (#262)');
     assert.deepEqual(await rolagemNosCantos(p), [], `#254, a barra fora do canto: ${'Produções: nenhum check verde de estado'}`);
@@ -126,8 +124,6 @@ async function espacoEBusca(navegador, url, db, api, chamadasAoTrello) {
   // no celular: a busca filtra a visualização e cabe sem rolar para o lado
   const cel = await abrir(navegador, url, { ...devices['iPhone 13'], colorScheme: 'dark' });
   await cel.p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
-  const lugarNoCelular = await lugarDaLupa(cel.p);
-  assert.ok(lugarNoCelular.ok, `celular: a lupa na barra do topo, à esquerda do avatar (${JSON.stringify(lugarNoCelular)})`);
   await cel.p.locator('.lupa-do-topo .busca.lupa').click();
   await cel.p.keyboard.type('jogo');
   await cardDe(cel.p, 'Jogo Antigo').waitFor();

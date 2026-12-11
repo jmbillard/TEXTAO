@@ -73,7 +73,7 @@
 //   NODE_PATH=$(npm root -g) npm run e2e:producoes
 // Com PARALELO=n, quantas partes ao mesmo tempo (o padrão é o número de processadores menos um, para a máquina respirar; PARALELO=1 é a fila de antes).
 // Com PARTE=nome, só aquela parte. Com SO=nome, só um pedaço, num servidor só: o nome de um passo (o mesmo do DESDE=) ou
-// um dos atalhos de `producoes/atalhos.cjs` (SO=botoes, SO=recolher, SO=c3…). Com DESDE=passo, a parte que tem o passo
+// um dos atalhos de `producoes/atalhos.cjs` (SO=botoes, SO=recolher, SO=c3…). O passo `cards-de-filme` (o último da parte `filmes`, #556) sobe o servidor dele, com o Trello falso dos filmes. Com DESDE=passo, a parte que tem o passo
 // roda a partir dele (para repetir depois de uma falha). Cada parte e cada passo terminam com o tempo que levaram.
 // Cada parte arruma o próprio palco: um passo não pode depender do que outra parte deixou no banco.
 //
@@ -83,10 +83,10 @@ const { cpus } = require('node:os');
 const { PARTES, carregar, todasAsFuncoes, parteDoPasso } = require('./producoes/partes.cjs');
 const { orquestrar, segundos } = require('./orquestrador.cjs');
 
-/** Roda `passos` (lista de [nome, função]) num servidor montado só para eles. */
+/** Roda `passos` (lista de [nome, função, opções]) num servidor montado só para eles; o passo com `servidorProprio` sobe o dele. */
 async function rodar(rotulo, passos) {
   const { montar } = require('./producoes/comum.cjs');
-  const c = await montar();
+  const c = passos.every(([, , opcoes]) => opcoes?.servidorProprio) ? { descer: async () => {} } : await montar();
   let falhou = false;
   try {
     for (const [nome, executar] of passos) {
@@ -135,7 +135,7 @@ if (SO) {
     console.error(`SO=${SO}: não conheço. Os atalhos: ${Object.keys(atalhos).join(', ')}; ou o nome de um passo.`);
     process.exit(2);
   }
-  void rodar(SO, [[SO, executar]]);
+  void rodar(SO, [[SO, executar, passo?.[2]]]);
 } else if (PARTE) {
   if (!PARTES.includes(PARTE)) {
     console.error(`PARTE=${PARTE}: não conheço. As partes: ${PARTES.join(', ')}.`);

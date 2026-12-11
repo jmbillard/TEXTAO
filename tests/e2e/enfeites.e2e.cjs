@@ -1,6 +1,6 @@
 // Ponta a ponta dos enfeites de fim de ano (#310, #319), rodado à parte do vitest: `npm run e2e:enfeites`.
 //
-// Sobe o servidor e o Vite com os dados do e2e do Hoje (inicio.cjs: o Teable e o Trello de mentira, pessoas fictícias)
+// Sobe o servidor e o Vite com os dados do e2e do Hoje (hoje/designer.cjs: o Teable e o Trello de mentira, pessoas fictícias)
 // e fixa o relógio do navegador (`page.clock`). Confere, no navegador:
 // 1. 10/12, sem nada guardado (ligados de fábrica), no computador e no celular: sem o gorro e sem o varal do alto da
 //    barra do topo; o Hoje com o varal da cabeça (as lâmpadas piscando cada uma no seu tempo, com o brilho, e uma bola
@@ -21,7 +21,7 @@
 // Nomes e e-mails fictícios. Precisa do Playwright com o Chromium, instalado globalmente:
 // NODE_PATH=$(npm root -g) npm run e2e:enfeites
 const assert = require('node:assert/strict');
-const { montar } = require('./inicio.cjs');
+const { montar } = require('./hoje/designer.cjs');
 const { bolasCortadas } = require('./coerencia.cjs');
 const { variantes, esquemasDaRodada, ESTILOS } = require('./variantes.cjs');
 
