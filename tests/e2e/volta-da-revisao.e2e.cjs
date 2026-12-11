@@ -16,7 +16,7 @@
 const assert = require('node:assert/strict');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { abrirOCardDoQuadro } = require('./card-do-quadro.cjs');
+const { abrirCard, cardDe } = require('./chegar.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium;
@@ -180,11 +180,11 @@ async function aVolta(nav, s, { alvo, antiga, muda }) {
   await card.waitFor({ state: 'attached', timeout: 60000 });
   console.log(`as Produções na tela, da primeira vez: ${Date.now() - t0} ms`);
   // a tela rolada até o card (o do meio da praça) e o card aberto
-  await abrirOCardDoQuadro(p, claqueteDe(ALVO), { clicar: false });
+  await cardDe(p, { claquete: claqueteDe(ALVO) }).first().scrollIntoViewIfNeeded();
   await p.evaluate(() => window.scrollBy(0, 120));
   const rolagem = await rolagensDe(p, alvo);
   assert.ok(rolagem.pagina > 300, `a página rolada até o card (${rolagem.pagina} px)`);
-  await abrirOCardDoQuadro(p, claqueteDe(ALVO), { timeout: 5000 });
+  await abrirCard(p, { claquete: claqueteDe(ALVO) });
   const dialogo = p.getByRole('dialog');
   const revisao = dialogo.getByRole('link', { name: 'abrir a revisão' }).first();
   await revisao.waitFor({ timeout: 20000 });
@@ -230,7 +230,8 @@ async function aVolta(nav, s, { alvo, antiga, muda }) {
   await p.keyboard.press('Escape');
   await dialogo.waitFor({ state: 'detached', timeout: 10000 });
   const claqueteAntiga = claqueteDe(ANTIGA);
-  const cardAntigo = await abrirOCardDoQuadro(p, claqueteAntiga, { timeout: 20000 });
+  await abrirCard(p, { claquete: claqueteAntiga });
+  const cardAntigo = cardDe(p, { claquete: claqueteAntiga }).first();
   await dialogo.getByRole('link', { name: 'abrir a revisão' }).first().click();
   await p.locator('article.folha .texto').waitFor({ timeout: 30000 });
   await p.locator('.topo .aberto-voltar').click();

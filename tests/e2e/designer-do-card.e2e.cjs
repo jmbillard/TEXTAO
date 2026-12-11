@@ -16,7 +16,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { abrirOCardDoQuadro } = require('./card-do-quadro.cjs');
+const { abrirCard } = require('./chegar.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium;
@@ -129,7 +129,7 @@ async function naRevisao(navegador, s, { tema, celular }) {
 
 /** Abre o card de uma claquete nas Produções. */
 async function abrirOCard(p, claquete) {
-  await abrirOCardDoQuadro(p, claquete);
+  await abrirCard(p, { claquete });
   const painel = p.getByRole('dialog');
   await painel.locator('.cu-secao[data-secao="artes"] .pa-arte').first().waitFor({ state: 'attached', timeout: 20000 });
   await p.waitForTimeout(700);

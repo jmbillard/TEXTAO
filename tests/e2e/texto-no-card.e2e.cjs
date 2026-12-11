@@ -21,7 +21,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { abrirOCardDoQuadro } = require('./card-do-quadro.cjs');
+const { abrirCard } = require('./chegar.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium;
@@ -106,7 +106,7 @@ async function abrir(nav, s, { largura, tema, email }) {
   const erros = [];
   p.on('pageerror', (e) => erros.push(String(e)));
   await p.goto(`${s.url}#/designer/producoes`);
-  await abrirOCardDoQuadro(p, 'SUPERCHEF');
+  await abrirCard(p, { claquete: 'SUPERCHEF' });
   const painel = p.getByRole('dialog');
   await painel.locator('.cu').waitFor();
   await p.locator('.card-aberto').evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))));

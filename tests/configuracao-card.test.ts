@@ -32,6 +32,7 @@ const CAMPOS = [
   { id: 'cOut', name: 'Output', type: 'text' },
   { id: 'cBot', name: 'BOT', type: 'checkbox' },
   { id: 'cEnt', name: 'Entrada', type: 'date' },
+  { id: 'cIA', name: 'USO DE I.A.', type: 'list', options: ops(['ia4', '80% - 100%'], ['ia3', '50% - 75%'], ['ia2', '25% - 45%'], ['ia1', '05% - 20%']) },
 ];
 /** O Portainer de hoje: a prioridade ALTA é a de 2025 (a primeira), a complexidade nas três opções. */
 const PORTAINER = {

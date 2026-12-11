@@ -569,6 +569,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   const apontar = (duvida: ArteEmDuvida, arte: string) => void artesDoCard.apontar(duvida, arte);
   const renomear = (antes: string, depois: string) => void artesDoCard.renomear(antes, depois);
   const subirFogo = (a: ArteDoCard) => void artesDoCard.subirFogo(a.nome);
+  const subirIa = (a: ArteDoCard) => void artesDoCard.subirIa(a.nome);
   const incluir = (nome: string) => void artesDoCard.incluir(nome);
   /* as alterações (#234): incluir (quem atribui arte e quem edita), marcar pronta com o desfazer, e a nota no balão de
      comentário da escrita */
@@ -1008,6 +1009,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
                     marcar={podeMexer ? () => marcar(a) : undefined}
                     renomear={podeMexer ? (novo) => renomear(a.nome, novo) : undefined}
                     subirFogo={podeNoCard && daArte && card.etapa !== 'entregue' ? () => subirFogo(a) : undefined}
+                    subirIa={podeNoCard && daArte && card.etapa !== 'entregue' ? () => subirIa(a) : undefined}
                     apagar={podeNoCard && daArte ? () => apagar(a) : undefined}
                     pessoas={bolinhasDaArte(a)}
                   />
@@ -1033,6 +1035,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
             notas={lida?.notas ?? {}}
             marcar={podeMexer ? (a) => marcarAAlteracao(a) : undefined}
             subirFogo={podeNoCard && daArte && card.etapa !== 'entregue' ? subirFogo : undefined}
+            subirIa={podeNoCard && daArte && card.etapa !== 'entregue' ? subirIa : undefined}
             apagar={podeNoCard && daArte ? apagar : undefined}
             incluir={podeAlteracao ? incluirAAlteracao : undefined}
             escreverNota={podeAlteracao ? escreverANota : undefined}

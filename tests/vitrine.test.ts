@@ -18,7 +18,7 @@ describe('o catálogo lido (#445)', () => {
     expect(bolinha).toMatchObject({ id: 'BolinhaDeEstado', secao: 'Estado, marcas e toque à mão', ondeMora: '`pecas.tsx`' });
     expect(bolinha?.oQueE).toMatch(/pontinho da etapa/);
     const fogo = entradas.find((e) => e.id === 'Fogo');
-    expect(fogo?.nomes).toEqual(['Fogo', 'FogoComTroca']);
+    expect(fogo?.nomes).toEqual(['Fogo', 'FogoComTroca', 'NumeroDoNivel']);
     // a tabela dos temas visuais não é de peças (é a pele por tema)
     expect(entradas.every((e) => e.secao !== 'Os temas visuais (#265)')).toBe(true);
     // o botão do CSS: o id sem o ponto

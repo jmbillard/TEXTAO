@@ -39,9 +39,9 @@ export function herdarTipos(novo: NoJSON, anterior: NoJSON): { doc: NoJSON; herd
   return { doc: copiar(novo), herdadas };
 }
 
-type Marcas = Pick<Meta, 'jaExiste' | 'naoProduzir' | 'produzir' | 'complexidade' | 'artesForaDoTexto'>;
+type Marcas = Pick<Meta, 'jaExiste' | 'naoProduzir' | 'produzir' | 'complexidade' | 'usoDeIa' | 'artesForaDoTexto'>;
 
-/** As marcas da revisão (já existe, não produzir, produzir e a complexidade), pela chave da arte: as da anterior passam
+/** As marcas da revisão (já existe, não produzir, produzir, a complexidade e o uso de IA), pela chave da arte: as da anterior passam
  *  para as artes que continuam na nova, menos onde a nova já tem a sua. */
 function herdarMarcas(nova: Roteiro, anterior: Roteiro): Marcas {
   const chaves = new Set(exportar(nova).artes.map((a) => chaveDeArte(a.texto)));
@@ -54,11 +54,14 @@ function herdarMarcas(nova: Roteiro, anterior: Roteiro): Marcas {
   };
   const complexidade = { ...n.complexidade };
   for (const [k, v] of Object.entries(a.complexidade ?? {})) if (chaves.has(k) && !(k in complexidade)) complexidade[k] = v;
+  const usoDeIa = { ...n.usoDeIa };
+  for (const [k, v] of Object.entries(a.usoDeIa ?? {})) if (chaves.has(k) && !(k in usoDeIa)) usoDeIa[k] = v;
   return {
     jaExiste: juntar(n.jaExiste, a.jaExiste),
     naoProduzir: juntar(n.naoProduzir, a.naoProduzir),
     produzir: juntar(n.produzir, a.produzir),
     complexidade: Object.keys(complexidade).length ? complexidade : undefined,
+    usoDeIa: Object.keys(usoDeIa).length ? usoDeIa : undefined,
     // #372: as artes fora do texto incluídas na revisão da anterior (antes do card) continuam na nova
     artesForaDoTexto: (() => {
       const todas = [...(n.artesForaDoTexto ?? []), ...(a.artesForaDoTexto ?? [])];

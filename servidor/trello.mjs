@@ -20,6 +20,7 @@ import { CAMPO_DOS_DESIGNERS } from '../src/modelo/tabelasDoTeable.ts';
 import { ignorarCard, ignorarExibicao } from '../src/modelo/ignorarCard.ts';
 import { cardsAnexados, variosFilmes } from '../src/modelo/filmeDoCard.ts';
 import { diaEmSaoPaulo } from '../src/modelo/pauta.ts';
+import { MAIOR_USO_DE_IA, nivelDeUsoDeIa, usoDeIaDoCard } from '../src/modelo/usoDeIa.ts';
 
 /** A linha da produção da arte que não veio de um card ignorado (#214): o nome do card é a claquete. */
 const daProducao = (l) => !ignorarCard({ claquete: l?.claquete });
@@ -134,12 +135,16 @@ export function configDoTrello(env) {
       bot: env.TRELLO_CAMPO_BOT || '',
       entrada: env.TRELLO_CAMPO_ENTRADA || '',
       complexidade: nomeLimpoPg(env.TRELLO_CAMPO_COMPLEXIDADE),
+      // #548: o campo do uso de IA (de lista)
+      usoDeIa: nomeLimpoPg(env.TRELLO_CAMPO_USO_DE_IA),
       // campos copiados do card do filme (complexidade, uso de IA)
       doFilme: String(env.TRELLO_CAMPOS_FILME || '').split(',').map((s) => s.trim()).filter(Boolean),
     },
     prioridadeAlta: env.TRELLO_PRIORIDADE_ALTA || '',
     // as opções do campo Complexidade, na ordem BAIXA, MÉDIA, ALTA (o nível 1 é a primeira)
     complexidades: String(env.TRELLO_COMPLEXIDADE_OPCOES || '').split(',').map((s) => s.trim()),
+    // #548: as opções do campo do uso de IA, do nível 1 (a menor faixa) ao 4 (a maior)
+    usosDeIa: String(env.TRELLO_USO_DE_IA_OPCOES || '').split(',').map((s) => s.trim()),
     // os cards de filme da prévia (aba Filmes), como o fluxo CARDS do n8n: a lista dos filmes, as etiquetas (todas
     // ou por sessão, "SUPERCINE=id"), a opção da praça e a prioridade MÉDIA do inédito. A praça é a sigla de uma das
     // praças (a Configuração, #75: o card leva a opção dela no campo Praça) ou, como no Portainer de hoje, o id da opção
@@ -356,6 +361,14 @@ export function criarTrello(env, deps = {}) {
     if (!copiaComplexidadeDoFilme) return 0;
     const item = (doFilme?.customFieldItems ?? []).find((i) => i.idCustomField === c.campos.complexidade);
     return item?.idValue ? c.complexidades.slice(0, 3).indexOf(item.idValue) + 1 : 0;
+  };
+  /** #548: a opção do uso de IA de um nível (1 a 4) no campo do card; '' sem IA, sem o campo ou sem a opção. */
+  const opcaoDoUsoDeIa = (nivel) => (nivel && c.campos.usoDeIa ? (c.usosDeIa[nivel - 1] ?? '') : '');
+  /** O uso de IA do card do filme (0 a 4), quando a sessão copia o campo dele (TRELLO_CAMPOS_FILME); senão, 0. */
+  const usoDeIaDoFilme = (doFilme) => {
+    if (!c.campos.usoDeIa || !c.campos.doFilme.includes(c.campos.usoDeIa)) return 0;
+    const item = (doFilme?.customFieldItems ?? []).find((i) => i.idCustomField === c.campos.usoDeIa);
+    return item?.idValue ? c.usosDeIa.slice(0, MAIOR_USO_DE_IA).indexOf(item.idValue) + 1 : 0;
   };
 
   /**
@@ -698,8 +711,8 @@ export function criarTrello(env, deps = {}) {
     };
 
     const listaDeArtes = (r.artes ?? [])
-      .map((a) => (typeof a === 'string' ? { texto: a, tipo: '' } : { texto: String(a?.texto ?? ''), tipo: String(a?.tipo ?? ''), tipos: a?.tipos, existe: !!a?.existe, complexidade: a?.complexidade }))
-      .map((a) => ({ texto: a.texto.trim(), tipo: a.tipo.trim(), tipos: Array.isArray(a.tipos) ? a.tipos.map((t) => String(t).trim()).filter(Boolean) : [], existe: !!a.existe, complexidade: nivelDeComplexidade(a.complexidade) }))
+      .map((a) => (typeof a === 'string' ? { texto: a, tipo: '' } : { texto: String(a?.texto ?? ''), tipo: String(a?.tipo ?? ''), tipos: a?.tipos, existe: !!a?.existe, complexidade: a?.complexidade, usoDeIa: a?.usoDeIa }))
+      .map((a) => ({ texto: a.texto.trim(), tipo: a.tipo.trim(), tipos: Array.isArray(a.tipos) ? a.tipos.map((t) => String(t).trim()).filter(Boolean) : [], existe: !!a.existe, complexidade: nivelDeComplexidade(a.complexidade), usoDeIa: nivelDeUsoDeIa(a.usoDeIa) }))
       .filter((a) => a.texto);
     // a que já existe no acervo da atração vai no PDF (sublinhada, como no roteiro), mas não no checklist nem na conta
     const artes = itensDoChecklist(listaDeArtes);
@@ -731,6 +744,8 @@ export function criarTrello(env, deps = {}) {
     // o card do filme é lido antes dos campos: a complexidade do card é a maior entre a dele e a da revisão
     const doFilme = filme ? await tentar('ler o card do filme', () => trello('GET', `/cards/${filme.card}`, { consulta: { fields: 'id,idMembers', members: 'true', member_fields: 'fullName', customFieldItems: 'true' } })) : null;
     const complexidade = Math.max(complexidadeDoCard(listaDeArtes), nivelDoFilme(doFilme));
+    // #548: o uso de IA do card, como a complexidade: o maior das artes a produzir e o do card do filme
+    const usoDeIa = Math.max(usoDeIaDoCard(listaDeArtes), usoDeIaDoFilme(doFilme));
 
     // o card é o que importa: sem ele, o envio falhou (a checklist que falhar vira aviso)
     const card = await criarCard({ lista, nome: claquete, desc: descricaoDoCard(artes, existentes), checklist: { nome: CHECKLIST_DAS_ARTES, itens: artes } }, avisos);
@@ -746,6 +761,7 @@ export function criarTrello(env, deps = {}) {
       output && tentar('preencher o output', () => campo(card.id, c.campos.output, { value: { text: output } })),
       // sem o campo ou sem a opção do nível, o card sai sem ele (a produção da arte grava o número do mesmo jeito)
       opcaoDaComplexidade && tentar('preencher a complexidade', () => campo(card.id, c.campos.complexidade, { idValue: opcaoDaComplexidade })),
+      opcaoDoUsoDeIa(usoDeIa) && tentar('preencher o uso de IA', () => campo(card.id, c.campos.usoDeIa, { idValue: opcaoDoUsoDeIa(usoDeIa) })),
     ]);
 
     if (filme)
@@ -759,6 +775,7 @@ export function criarTrello(env, deps = {}) {
           if (!c.campos.doFilme.includes(item.idCustomField)) continue;
           // a complexidade já foi ao card, a maior entre a do filme e a da revisão: o card fica igual à produção da arte
           if (opcaoDaComplexidade && item.idCustomField === c.campos.complexidade) continue;
+          if (opcaoDoUsoDeIa(usoDeIa) && item.idCustomField === c.campos.usoDeIa) continue;
           const corpo = item.idValue ? { idValue: item.idValue } : item.value && Object.keys(item.value).length ? { value: item.value } : null;
           if (corpo) await campo(card.id, item.idCustomField, corpo);
         }
@@ -798,6 +815,8 @@ export function criarTrello(env, deps = {}) {
         workflow: r.endereco || c.endereco || 'PROMeiro',
         urgencia: 1,
         complexidade,
+        // #548: sem IA, a coluna fica vazia
+        ...(usoDeIa ? { uso_IA: usoDeIa } : {}),
       }),
     );
 
@@ -847,6 +866,7 @@ export function criarTrello(env, deps = {}) {
     ]);
     const nivel = [1, 2, 3].includes(Number(linha?.complexidade)) ? Number(linha.complexidade) : 0;
     const opcaoDaComplexidade = nivel && c.campos.complexidade ? c.complexidades[nivel - 1] : '';
+    const opcaoDaIa = opcaoDoUsoDeIa(nivelDeUsoDeIa(linha?.uso_IA));
     const entrada = linha?.data_entrada ? new Date(linha.data_entrada) : null;
     await Promise.all([
       tentar('marcar o BOT', () => campo(card.id, c.campos.bot, { value: { checked: 'true' } })),
@@ -857,6 +877,7 @@ export function criarTrello(env, deps = {}) {
       atracao?.projeto && tentar('preencher o projeto', () => campo(card.id, c.campos.projeto, { value: { text: atracao.projeto } })),
       atracao?.output && tentar('preencher o output', () => campo(card.id, c.campos.output, { value: { text: atracao.output } })),
       opcaoDaComplexidade && tentar('preencher a complexidade', () => campo(card.id, c.campos.complexidade, { idValue: opcaoDaComplexidade })),
+      opcaoDaIa && tentar('preencher o uso de IA', () => campo(card.id, c.campos.usoDeIa, { idValue: opcaoDaIa })),
       entrada && !Number.isNaN(entrada.getTime()) && tentar('marcar a data de entrada', () => campo(card.id, c.campos.entrada, { value: { date: entrada.toISOString() } })),
     ]);
     return { id: card.id, url: card.url, avisos };
@@ -927,7 +948,7 @@ export function criarTrello(env, deps = {}) {
   }
 
   /** As colunas da produção da arte que o envio grava: o card recriado (#68) as leva da cópia. */
-  const COLUNAS_DO_ENVIO = ['claquete', 'artes_quantidade', 'artes', 'artes_existentes', 'redator', 'data_entrada', 'texto', 'atracao', 'editor', 'key', 'praca', 'prioridade', 'workflow', 'urgencia', 'complexidade'];
+  const COLUNAS_DO_ENVIO = ['claquete', 'artes_quantidade', 'artes', 'artes_existentes', 'redator', 'data_entrada', 'texto', 'atracao', 'editor', 'key', 'praca', 'prioridade', 'workflow', 'urgencia', 'complexidade', 'uso_IA'];
 
   /**
    * A linha da produção da arte do card recriado (#68), pelo caminho do envio (a API do Teable), com as colunas que o
@@ -1003,19 +1024,26 @@ export function criarTrello(env, deps = {}) {
       if (filme) doFilme = await tentar('ler o card do filme', () => trello('GET', `/cards/${filme.card}`, { consulta: { fields: 'id', customFieldItems: 'true' } }));
     }
     const complexidade = Math.max(complexidadeDoCard(listaDeArtes), nivelDoFilme(doFilme));
+    // #548: o uso de IA do card, pela mesma regra (o card do filme só conta quando já foi lido pela complexidade)
+    const usoDeIa = Math.max(usoDeIaDoCard(listaDeArtes), usoDeIaDoFilme(doFilme));
     if (c.teable.producao)
       await tentar('atualizar a produção da arte', async () => {
         const registro = r.v2De.registro;
         if (!registro) return;
         // a leitura que falha vira aviso: as artes e o texto vão do mesmo jeito, só sem a complexidade
         const [linha] =
-          (await tentar('ler a complexidade da produção da arte', () => sql(`SELECT "__id" AS id, "complexidade" FROM ${t.producao} WHERE "__id" = $1 LIMIT 1`, [registro]))) ?? [];
+          (await tentar('ler a complexidade da produção da arte', () => sql(`SELECT p."__id" AS id, p."complexidade", to_jsonb(p)->>'uso_IA' AS "uso_IA" FROM ${t.producao} p WHERE p."__id" = $1 LIMIT 1`, [registro]))) ?? [];
         // a complexidade só é escrita quando muda em relação à da produção da arte (sem a linha lida, não há com o que
         // comparar, e nada de complexidade é escrito)
         const mudou = !!linha && Number(linha.complexidade) !== complexidade;
         const opcao = mudou && c.campos.complexidade ? c.complexidades[complexidade - 1] : '';
         if (opcao) await tentar('atualizar a complexidade', () => campo(id, c.campos.complexidade, { idValue: opcao }));
-        await teableAtualizar(c.teable.producao, registro, { artes: artes.join(' | '), artes_quantidade: artes.length, texto: String(r.texto ?? '').replaceAll('\u0000', ''), ...(mudou ? { complexidade } : {}) });
+        // #548: o uso de IA também, só quando muda (o sem IA esvazia o campo do card e a coluna)
+        const mudouAIa = !!linha && nivelDeUsoDeIa(linha.uso_IA) !== usoDeIa;
+        // o sem IA limpa o campo do card, como a prioridade tirada
+        const corpoDaIa = usoDeIa ? (opcaoDoUsoDeIa(usoDeIa) ? { idValue: opcaoDoUsoDeIa(usoDeIa) } : null) : { idValue: '', value: '' };
+        if (mudouAIa && c.campos.usoDeIa && corpoDaIa) await tentar('atualizar o uso de IA', () => campo(id, c.campos.usoDeIa, corpoDaIa));
+        await teableAtualizar(c.teable.producao, registro, { artes: artes.join(' | '), artes_quantidade: artes.length, texto: String(r.texto ?? '').replaceAll('\u0000', ''), ...(mudou ? { complexidade } : {}), ...(mudouAIa ? { uso_IA: usoDeIa || null } : {}) });
       });
     // #324: as artes do roteiro novo (as mesmas da coluna da produção da arte), para a Produção na hora
     return { card: { id: card.id, url: card.shortUrl || card.url || `https://trello.com/c/${card.id}` }, avisos, v2: true, novas: novas.length, artes };

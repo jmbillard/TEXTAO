@@ -37,8 +37,14 @@ describe('o fogo em três níveis', () => {
   });
 });
 
-describe('a IA em três níveis', () => {
-  it('nível 1: a estrelinha neutra, uma só', () => {
+describe('a IA em quatro níveis e o sem IA (#548)', () => {
+  it('sem IA: o brilho apagado (a estrela grande e a pequena), sem estrelinhas', () => {
+    const s = html(createElement(IconeDaIa, { n: 0 }));
+    expect(s.classList.contains('n0')).toBe(true);
+    expect(s.querySelectorAll('path')).toHaveLength(2);
+    expect(s.querySelector('.estrelinhas')).toBeNull();
+  });
+  it('nível 1: a estrelinha, uma só', () => {
     const s = html(createElement(IconeDaIa, { n: 1 }));
     expect(s.classList.contains('ia')).toBe(true);
     expect(s.classList.contains('n1')).toBe(true);
@@ -53,6 +59,11 @@ describe('a IA em três níveis', () => {
   it('nível 3: a estrela grande e três estrelinhas em volta (as que piscam)', () => {
     const s = html(createElement(IconeDaIa, { n: 3 }));
     expect(s.querySelectorAll('.estrelinhas path')).toHaveLength(3);
+  });
+  it('nível 4: a estrela grande cheia e uma estrelinha em cada canto', () => {
+    const s = html(createElement(IconeDaIa, { n: 4 }));
+    expect(s.querySelectorAll('.cheia')).toHaveLength(1);
+    expect(s.querySelectorAll('.estrelinhas path')).toHaveLength(4);
   });
   it('no tamanho pedido', () => {
     expect(html(createElement(IconeDaIa, { n: 2, tam: 13 })).getAttribute('width')).toBe('13');

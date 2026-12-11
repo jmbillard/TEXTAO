@@ -3,6 +3,7 @@ import type { CaminhosDaArte } from '../modelo/caminhosDaArte';
 import type { QualCaminhoDoFilme, RegraDosCaminhosDosFilmes } from '../modelo/caminhosDoFilme';
 import type { CampoDoEspelho, LigacaoDoEspelho } from '../modelo/espelhoDosFilmes';
 import type { Comentario } from '../modelo/comentarios';
+import type { UsoDeIa } from '../modelo/usoDeIa';
 import type { Diarias } from '../modelo/diarias';
 import type { EtiquetaDaEdicao } from '../modelo/etiquetas';
 import type { AjusteDosCaminhos, PastasDaAtracao, QualCaminho, SubpastaDaSaida } from '../modelo/caminhosDoCard';
@@ -2273,6 +2274,8 @@ export interface ArteDoCard {
   itens: string[];
   feita: boolean;
   fogo: 1 | 2 | 3;
+  /** #548: o uso de IA da arte (0, sem IA, a 4); sem ele, sem IA */
+  ia?: UsoDeIa;
   /** #487 (ADR 0014): o nome de origem, o nome da arte no roteiro (a cópia do card é mexida quando o nome é outro); sem
       ele, a arte não tem vínculo com o roteiro (a de fora do texto, a alteração, o card sem roteiro) */
   origem?: string;
@@ -2529,6 +2532,8 @@ export const escreverNotaDaAlteracao = (producao: string, arte: string, texto: s
   pedir<{ ok: true; aberta: ProducaoAberta | null }>('/api/producoes/nota', { method: 'POST', body: JSON.stringify({ producao, arte, texto }) });
 /** Subir o fogo de uma arte (#160): no Roteiro ligado ou, sem ele, na Produção (#174). */
 export const subirFogoDaProducao = (producao: string, arte: string) => noCardAberto('fogo', { producao, arte });
+/** Subir o uso de IA de uma arte (#548): o mesmo caminho do fogo; depois do 4, volta a sem IA. */
+export const subirIaDaProducao = (producao: string, arte: string) => noCardAberto('ia', { producao, arte });
 /** O pedido da pauta com o filtro pessoal (#99), quando há. */
 const comFiltro = (busca: Record<string, string>, filtro: FiltroDaPauta | null) => {
   const q = new URLSearchParams(Object.entries({ ...busca, ...(filtro ? { filtro } : {}) }).filter(([, v]) => v)).toString();

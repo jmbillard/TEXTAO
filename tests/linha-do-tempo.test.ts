@@ -134,6 +134,13 @@ describe('a linha do tempo do card aberto (#160)', () => {
     ]);
     expect(itens.map((i) => i.texto).reverse()).toEqual(['Ana marcou HOJE (RDP), HOJE (CRT)', 'Ana apagou AMANHÃ', 'Ana devolveu AMANHÃ ao checklist', 'Ana incluiu VINHETA', 'Ana mudou o fogo de HOJE para alta']);
   });
+  it('o uso de IA da arte (#548): o nível novo, pelo nome do campo do Trello; o sem IA tira', () => {
+    const itens = linhaDoTempoDoCard([
+      ev('ia', '2026-11-26T16:04:00Z', { campo: 'HOJE', antes: '0', depois: '3', quem: 'Ana' }),
+      ev('ia', '2026-11-26T16:05:00Z', { campo: 'AMANHÃ', antes: '4', depois: '0', quem: 'Ana' }),
+    ]);
+    expect(itens.map((i) => i.texto).reverse()).toEqual(['Ana mudou o uso de IA de HOJE para 50% - 75%', 'Ana tirou o uso de IA de AMANHÃ']);
+  });
   it('o que o aviso do Trello traz (#322): o card apagado lá, o nome mudado, a etiqueta posta e tirada', () => {
     const itens = linhaDoTempoDoCard([
       ev('campo', '2026-11-26T14:00:00Z', { campo: 'claquete', antes: 'Show 20/11 SP', depois: 'Show 21/11 SP', quem: 'Designer Um' }),

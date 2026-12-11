@@ -23,7 +23,7 @@ const { createHmac } = require('node:crypto');
 const { mkdirSync, readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { abrirOCardDoQuadro } = require('./card-do-quadro.cjs');
+const { abrirCard } = require('./chegar.cjs');
 const { aprovadoNoBanco } = require('./aprovado.cjs');
 const { checksVerdes } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
@@ -85,8 +85,8 @@ const capturar = async (p, nome) => {
   await p.waitForTimeout(450);
   await p.screenshot({ path: join(CAPTURAS, `${nome}.png`) });
 };
-async function abrirCard(p, texto) {
-  await abrirOCardDoQuadro(p, texto);
+async function abrirOCard(p, texto) {
+  await abrirCard(p, { claquete: texto });
   const dialogo = p.getByRole('dialog');
   await dialogo.locator('.cu-corpo-do-card').waitFor();
   await p.waitForTimeout(500);
@@ -241,7 +241,7 @@ async function principal() {
         const nome = `${onde}-${tema === 'dark' ? 'escuro' : 'claro'}`;
         for (const [quem, email, hash] of [['designer', DORA, '#/designer/producoes'], ['editor', CARLA, '#/editor/producoes']]) {
           const { ctx, p, erros } = await nasProducoes(navegador, s.url, email, hash, { ...opcoes, colorScheme: tema });
-          const card = await abrirCard(p, 'Show da Tarde');
+          const card = await abrirOCard(p, 'Show da Tarde');
           // o editor começa com as Artes recolhidas: o resumo é só a conta (#459: sem os nomes das artes)
           const recolhida = card.locator('.cu-secao.fechada[data-secao="artes"]');
           if (await recolhida.count()) {
@@ -330,7 +330,7 @@ async function principal() {
     // #487: renomear no card a arte que só está no card: a caixinha de sempre, sem o "só no card"
     {
       const { ctx, p, erros } = await nasProducoes(navegador, s.url, DORA, '#/designer/producoes', { colorScheme: 'light' });
-      const card = await abrirCard(p, 'Show da Tarde');
+      const card = await abrirOCard(p, 'Show da Tarde');
       await card.locator('.pa-arte[data-arte="VINHETA EXTRA"] button.txt').click();
       await p.keyboard.press('ControlOrMeta+A');
       await p.keyboard.type('VINHETA DO SHOW');
@@ -373,7 +373,7 @@ async function principal() {
       assert.ok(a.eventos.some((e) => e.tipo === 'arte-mantida' && e.antes === 'AO VIVO AGORA' && e.depois === 'AO VIVO HOJE NA TV'), 'a linha do tempo conta');
       for (const [onde, opcoes] of [['computador', {}], ['celular', devices['iPhone 13']]]) {
         const { ctx, p, erros } = await nasProducoes(navegador, s.url, DORA, '#/designer/producoes', { ...opcoes, colorScheme: 'light' });
-        const card = await abrirCard(p, 'Show da Tarde');
+        const card = await abrirOCard(p, 'Show da Tarde');
         await card.locator('.cu-pe-tempo h3 button').click();
         const item = p.locator('.cu-tempo-item', { hasText: 'o roteiro mudou esta arte para AO VIVO AGORA' }).first();
         await item.waitFor({ timeout: 10000 });

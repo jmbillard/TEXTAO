@@ -3,6 +3,7 @@ import { comOPrefixo } from '../modelo/alteracoes';
 import { ehMexida } from '../modelo/copiaDasArtes';
 import { podeMexerNaArte } from '../modelo/papeis';
 import { porNaArte, tirarDaArte } from '../modelo/designerDaArte';
+import { proximoUsoDeIa } from '../modelo/usoDeIa';
 
 /* As Artes do card (#479, a spec #478): o núcleo da Mudança de arte no navegador, sem React. As telas que mostram as
    artes de um card (o card aberto, a lateral da revisão e o Hoje) só pedem e desenham: o núcleo muda a lista na
@@ -20,6 +21,8 @@ export type PedidoDasArtes =
   | { tipo: 'renomear'; antes: string; depois: string; desfazendo: boolean }
   | { tipo: 'apontar'; duvida: ArteEmDuvida; arte: string; desfazendo: boolean }
   | { tipo: 'fogo'; arte: string }
+  /** #548: o uso de IA sobe um nível (do 4 volta a sem IA) */
+  | { tipo: 'ia'; arte: string }
   /** #541: pôr (`entra`) ou tirar uma pessoa da arte */
   | { tipo: 'designer'; arte: string; designer: string; entra: boolean };
 
@@ -91,6 +94,8 @@ export interface ArtesDoCard {
   incluir(nome: string): Promise<Resultado>;
   incluirAlteracao(texto: string): Promise<Resultado>;
   subirFogo(nome: string): Promise<Resultado>;
+  /** #548: o uso de IA da arte sobe um nível; do 4 volta a sem IA */
+  subirIa(nome: string): Promise<Resultado>;
   /** #541: pôr (`entra`) ou tirar uma pessoa da arte */
   designerDaArte(nome: string, designer: string, entra: boolean): Promise<Resultado>;
   /** desfaz a última mudança desfazível (devolver a arte apagada, o nome de antes, a pergunta, a alteração) */
@@ -126,6 +131,7 @@ export function quemPodeNasArtes({ podeAtribuir, voce = null, designers = [] }: 
 }
 
 const proximoFogo = (f: ArteDoCard['fogo']): ArteDoCard['fogo'] => (f === 3 ? 1 : ((f + 1) as 2 | 3));
+const proximaIa = (a: ArteDoCard): ArteDoCard => ({ ...a, ia: proximoUsoDeIa(a.ia ?? 0) });
 const nova = (nome: string): ArteDoCard => ({ nome, itens: [nome], feita: false, fogo: 1 });
 /** A arte com a pessoa posta ou tirada (#541); a que fica sem ninguém fica sem a lista. */
 const comDesigner = (a: ArteDoCard, designer: string, entra: boolean): ArteDoCard => {
@@ -292,6 +298,7 @@ export function criarArtesDoCard(adaptador: AdaptadorDasArtes, { agora = Date.no
       return so(await agir('incluiu a alteração', { tipo: 'alteracao', texto: t }, comArtes((l) => [...l, nova(comOPrefixo(t))])));
     },
     subirFogo: (nome) => agir('mudou o fogo', { tipo: 'fogo', arte: nome }, comArtes((l) => l.map((x) => (x.nome === nome ? { ...x, fogo: proximoFogo(x.fogo) } : x)))).then(so),
+    subirIa: (nome) => agir('mudou o uso de IA', { tipo: 'ia', arte: nome }, comArtes((l) => l.map((x) => (x.nome === nome ? proximaIa(x) : x)))).then(so),
     designerDaArte: (nome, designer, entra) =>
       agir(entra ? `pôs ${designer} na arte` : `tirou ${designer} da arte`, { tipo: 'designer', arte: nome, designer, entra }, comArtes((l) => l.map((x) => (x.nome === nome ? comDesigner(x, designer, entra) : x)))).then(so),
     async desfazer() {
@@ -376,6 +383,11 @@ export function adaptadorEmMemoria(inicial: { artes?: readonly ArteDoCard[]; emD
       case 'fogo': {
         const i = achar(p.arte);
         artes = artes.map((a, j) => (j === i ? { ...a, fogo: proximoFogo(a.fogo) } : a));
+        return;
+      }
+      case 'ia': {
+        const i = achar(p.arte);
+        artes = artes.map((a, j) => (j === i ? proximaIa(a) : a));
         return;
       }
       case 'designer': {

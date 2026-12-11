@@ -49,16 +49,18 @@
 .dock-sigla { font: 700 10.5px/1 var(--sans); letter-spacing: 0; }
 
 /* a faixa do celular em pé: no topo do quadro, presa ao rolar; a caixa tem o raio e corta, e a faixa, dentro dela, rola
-   de lado sem a barra. Tudo no tamanho do dedo */
+   de lado sem a barra. Tudo no tamanho do dedo, com a forma do seletor padrão: o trilho com o recuo de 3 px e as opções
+   todas do mesmo tamanho (44 x 44, raio de 8), a escolhida preenchendo a altura do trilho. Cola no topo da área visível
+   (top: 0, sem raio em cima), para nenhum card aparecer acima dela. */
 .com-dock[data-forma='faixa'] { display: block; }
-.dock-faixa-caixa { position: sticky; top: 8px; z-index: 20; margin: 0 0 14px; border-radius: 14px; background: var(--papel); box-shadow: var(--sombra-leve); overflow: hidden; }
+.dock-faixa-caixa { position: sticky; top: 0; z-index: 20; margin: 0 0 14px; border-radius: 0 0 14px 14px; background: var(--papel); box-shadow: var(--sombra-leve); overflow: hidden; }
 .dock-faixa { display: flex; align-items: center; gap: 4px; padding: 6px 8px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
 .dock-faixa::-webkit-scrollbar { display: none; }
 .dock-faixa > * { flex: none; }
 .dock-faixa .dock-fio { width: 1px; height: 26px; margin: 0 4px; }
 .dock-faixa .dock-fio-curto { height: 16px; margin: 0 2px; }
 .dock-faixa .dock-quadrados { flex-direction: row; }
-.dock-faixa .seletor-com-icones button { height: 44px; min-width: 44px; }
-.dock-faixa .cfg-filtro.quadrado { width: 44px; height: 44px; }
+.dock-faixa .seletor-com-icones button { flex: none; box-sizing: border-box; width: 44px; min-width: 44px; height: 44px; padding: 0; justify-content: center; border-radius: 8px; }
+.dock-faixa .cfg-filtro.quadrado { width: 44px; height: 44px; border-radius: 8px; }
 /* só os ícones, um pouco maiores que na aberta */
 :is(.dock-das-producoes[data-forma='recolhida'], .dock-faixa) .seletor-com-icones svg { width: 17px; height: 17px; }

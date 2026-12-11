@@ -518,8 +518,31 @@ async function aDock(m) {
     assert.ok(alturas.every((h) => h >= 43.99), `no tamanho do dedo (${alturas})`);
     assert.ok((await faixa.boundingBox()).y < (await p.locator('.quadro-caixa').boundingBox()).y, 'no topo do quadro');
     await capturar(p, `celular-faixa-${tema}`);
+    // a forma do seletor padrão: a escolhida preenche a altura do trilho (menos o recuo), como nas outras telas, e as opções
+    // de um seletor têm a mesma largura; o laranja e os filtros quadrados na mesma altura e no mesmo raio
+    const medidas = await faixa.locator('.seletor-com-icones').evaluateAll((gs) =>
+      gs.map((g) => {
+        const bs = [...g.querySelectorAll('[role="radio"]')].map((b) => b.getBoundingClientRect());
+        const trilho = g.getBoundingClientRect();
+        return { laranja: g.classList.contains('laranja'), larguras: bs.map((r) => r.width), alturas: bs.map((r) => r.height), trilho: trilho.height };
+      }));
+    for (const m of medidas) {
+      assert.ok(Math.max(...m.alturas) - Math.min(...m.alturas) < 1, `a escolhida com a altura das outras (${m.alturas})`);
+      assert.ok(Math.max(...m.larguras) - Math.min(...m.larguras) < 1, `as opções com a mesma largura (${m.larguras})`);
+      if (!m.laranja) assert.ok(Math.abs(m.trilho - m.alturas[0] - 6) < 1, `a escolhida preenche o trilho (${m.trilho} / ${m.alturas[0]})`);
+    }
+    const forma = await faixa.locator(':is([role="radio"], .cfg-filtro.quadrado)').evaluateAll((bs) => bs.map((b) => [b.getBoundingClientRect().height, getComputedStyle(b).borderTopLeftRadius]));
+    assert.ok(forma.every(([h, r]) => Math.abs(h - forma[0][0]) < 1 && r === forma[0][1]), `os botões com a mesma altura e o mesmo raio (${JSON.stringify(forma)})`);
     await p.evaluate(() => scrollTo(0, 700));
-    await p.waitForFunction(() => Math.abs(document.querySelector('.dock-faixa-caixa').getBoundingClientRect().top - 8) <= 1);
+    await p.waitForFunction(() => Math.abs(document.querySelector('.dock-faixa-caixa').getBoundingClientRect().top) <= 1);
+    // presa rolada, a faixa encosta no topo e nenhum card aparece entre o topo e ela
+    const entre = await p.evaluate(() => {
+      const topo = document.querySelector('.dock-faixa-caixa').getBoundingClientRect().top;
+      const cards = [...document.querySelectorAll('.prod-card')].map((c) => c.getBoundingClientRect());
+      return { topo, aparecem: cards.filter((r) => r.bottom > 0 && r.top < topo && r.height > 0).length };
+    });
+    assert.ok(entre.topo <= 1, `a faixa encosta no topo (${entre.topo})`);
+    assert.equal(entre.aparecem, 0, 'nenhum card entre o topo e a faixa');
     if (tema === 'light') {
       // um toque troca na hora, sem balão
       await faixa.getByRole('radio', { name: 'Lista' }).tap();
