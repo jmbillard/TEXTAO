@@ -16,7 +16,8 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { abrirCard } = require('./chegar.cjs');
+const { abrirTela, abrirCard } = require('./chegar.cjs');
+const { temasDaRodada } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium;
@@ -60,19 +61,14 @@ async function roteiroNovo(s, id) {
   s.db.prepare("UPDATE producoes SET roteiro_id = ?, etapa = 'produzindo', artes = ?, artes_renomeadas = '{}', artes_novas = '[]', artes_apagadas = '[]', artes_mudadas = '[]', fora_do_texto = '[]', texto_visto = NULL, artes_em_duvida = ? WHERE claquete = ?").run(id, JSON.stringify(ARTES_DO_CARD), JSON.stringify(DUVIDA), CLAQUETE);
 }
 
-async function abrir(navegador, s, { tema, celular, email, hash }) {
-  const ctx = await navegador.newContext({
-    ...(celular ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : { viewport: { width: 1440, height: 900 }, deviceScaleFactor: CAPTURAS ? 2 : 1 }),
-    colorScheme: tema === 'escuro' ? 'dark' : 'light',
-    extraHTTPHeaders: { 'cf-access-authenticated-user-email': email },
+async function abrir(navegador, s, { tema, celular, email, tela, id }) {
+  return abrirTela(navegador, s, tela, {
+    pessoa: email,
+    id,
+    tema,
+    vocab: VOCAB,
+    contexto: celular ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : { viewport: { width: 1440, height: 900 }, deviceScaleFactor: CAPTURAS ? 2 : 1 },
   });
-  await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(email), url: s.url }]);
-  await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: VOCAB }));
-  const p = await ctx.newPage();
-  const erros = [];
-  p.on('pageerror', (e) => erros.push(String(e)));
-  await p.goto(`${s.url}${hash}`);
-  return { ctx, p, erros };
 }
 
 const capturar = async (p, nome, alvo = null) => {
@@ -115,7 +111,7 @@ async function naRevisao(navegador, s, { tema, celular }) {
   const nome = `${celular ? 'celular' : 'computador'}-${tema}`;
   const id = `roteiro-dc-${nome}`;
   await roteiroNovo(s, id);
-  const { ctx, p, erros } = await abrir(navegador, s, { tema, celular, email: LIA, hash: `#/r/${id}` });
+  const { ctx, p, erros } = await abrir(navegador, s, { tema, celular, email: LIA, tela: 'revisao', id });
   await p.waitForSelector('.texto u.arte[data-id="b2"]', { timeout: 45000 });
   const artes = p.locator('.artes-da-revisao');
   await artes.locator('li.pa-arte').first().waitFor({ timeout: 30000 });
@@ -143,7 +139,7 @@ async function noCard(navegador, s, { tema, celular }) {
     // a pergunta de novo para cada visão (a designer a responde)
     await roteiroNovo(s, `roteiro-dc-card-${visao}-${nome}`);
     const onde = `card (${visao}), ${celular ? 'celular' : 'computador'}, ${tema}`;
-    const { ctx, p, erros } = await abrir(navegador, s, { tema, celular, email, hash: '#/designer/producoes' });
+    const { ctx, p, erros } = await abrir(navegador, s, { tema, celular, email, tela: 'producoes' });
     const painel = await abrirOCard(p, CLAQUETE);
     const secao = painel.locator('.cu-secao[data-secao="artes"]');
     // o editor vê as Artes recolhidas ao lado: abre para a captura
@@ -197,7 +193,7 @@ async function entregue(navegador, s, { tema, celular }) {
   await roteiroNovo(s, `roteiro-dc-entregue-${nome}`);
   s.db.prepare("UPDATE producoes SET etapa = 'entregue', entrega_em = ?, artes_em_duvida = '[]' WHERE claquete = ?").run(new Date().toISOString(), CLAQUETE);
   const onde = `card entregue, ${celular ? 'celular' : 'computador'}, ${tema}`;
-  const { ctx, p, erros } = await abrir(navegador, s, { tema, celular, email: LIA, hash: '#/designer/producoes' });
+  const { ctx, p, erros } = await abrir(navegador, s, { tema, celular, email: LIA, tela: 'producoes' });
   const painel = await abrirOCard(p, CLAQUETE);
   const rotulo = painel.locator('#cu-rotulo-artes');
   await capturar(p, `04-entregue-designer-${nome}`, painel.locator('.cu-secao[data-secao="artes"]'));
@@ -231,7 +227,7 @@ async function principal() {
   let falhou = false;
   try {
     for (const celular of [false, true])
-      for (const tema of ['claro', 'escuro']) {
+      for (const tema of temasDaRodada()) {
         await naRevisao(navegador, s, { tema, celular });
         await noCard(navegador, s, { tema, celular });
         await entregue(navegador, s, { tema, celular });

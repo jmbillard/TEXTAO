@@ -10,6 +10,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('../tour.e2e.cjs');
+const { esquemasDaRodada } = require('../variantes.cjs');
 
 let chromium;
 try {
@@ -142,9 +143,9 @@ async function principal() {
   const s = await subir({ env: { CADASTRO_ADMINS: LIA } });
   const navegador = await chromium.launch();
   try {
-    for (const tema of ['light', 'dark']) await noComputador(navegador, s, tema);
-    for (const tema of ['light', 'dark']) await pegar(navegador, s, tema);
-    for (const tema of ['light', 'dark']) await noCelular(navegador, s, tema);
+    for (const tema of esquemasDaRodada()) await noComputador(navegador, s, tema);
+    for (const tema of esquemasDaRodada()) await pegar(navegador, s, tema);
+    for (const tema of esquemasDaRodada()) await noCelular(navegador, s, tema);
   } finally {
     await navegador.close();
     await s.descer();

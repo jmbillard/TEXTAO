@@ -23,9 +23,10 @@ const { createHmac } = require('node:crypto');
 const { mkdirSync, readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { abrirCard } = require('./chegar.cjs');
+const { abrirTela, abrirCard } = require('./chegar.cjs');
 const { aprovadoNoBanco } = require('./aprovado.cjs');
 const { checksVerdes } = require('./coerencia.cjs');
+const { esquemasDaRodada } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium, devices;
@@ -62,19 +63,19 @@ const ARTE = [{ id: 'recArShow', fields: { card_ID: CARD, claquete: SHOW, status
 const P = (...partes) => ({ type: 'paragraph', content: partes.map((x) => (typeof x === 'string' ? { type: 'text', text: x } : { type: 'text', text: x[0], marks: [{ type: 'arte', attrs: { id: x[1], subtipo: '', sugerido: false } }] })) });
 const DOC = { type: 'doc', content: [P('LOC: HOJE TEM O SHOW, '), P(['AO VIVO HOJE', 'a1']), P('LOC: E NO FIM, O '), P(['PAREDAO', 'a2']), P('LOC: NÃO PERCA.')] };
 
-async function entrar(navegador, url, email, hash, opcoes = {}) {
-  const ctx = await navegador.newContext({ viewport: { width: 1440, height: 900 }, extraHTTPHeaders: { 'cf-access-authenticated-user-email': email }, ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}), ...opcoes });
-  await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(email), url }]);
-  await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: VOCAB }));
-  const p = await ctx.newPage();
-  const erros = [];
-  p.on('pageerror', (e) => erros.push(String(e)));
-  if (process.env.DEPURAR) p.on('console', (m) => m.type() === 'error' && console.log('[navegador]', m.text().slice(0, 600)));
-  await p.goto(`${url}${hash}`);
-  return { ctx, p, erros };
+async function entrar(navegador, servidor, email, tela, { id, ...opcoes } = {}) {
+  return abrirTela(navegador, servidor, tela, {
+    pessoa: email,
+    id,
+    vocab: VOCAB,
+    contexto: opcoes,
+    async antes({ p }) {
+      if (process.env.DEPURAR) p.on('console', (m) => m.type() === 'error' && console.log('[navegador]', m.text().slice(0, 600)));
+    },
+  });
 }
-async function nasProducoes(navegador, url, email, hash, opcoes) {
-  const e = await entrar(navegador, url, email, hash, opcoes);
+async function nasProducoes(navegador, servidor, email, tela, opcoes) {
+  const e = await entrar(navegador, servidor, email, tela, opcoes);
   await e.p.locator('.prod-card').first().waitFor({ timeout: 15000 });
   await e.p.waitForTimeout(700);
   return e;
@@ -237,10 +238,10 @@ async function principal() {
   try {
     // o card aberto: a designer e o editor, no computador e no celular, no claro e no escuro, com a arte renomeada no card
     for (const [onde, opcoes] of [['computador', {}], ['celular', devices['iPhone 13']]])
-      for (const tema of ['light', 'dark']) {
+      for (const tema of esquemasDaRodada()) {
         const nome = `${onde}-${tema === 'dark' ? 'escuro' : 'claro'}`;
-        for (const [quem, email, hash] of [['designer', DORA, '#/designer/producoes'], ['editor', CARLA, '#/editor/producoes']]) {
-          const { ctx, p, erros } = await nasProducoes(navegador, s.url, email, hash, { ...opcoes, colorScheme: tema });
+        for (const [quem, email, hash] of [['designer', DORA, 'producoes'], ['editor', CARLA, 'producoes-da-edicao']]) {
+          const { ctx, p, erros } = await nasProducoes(navegador, s, email, hash, { ...opcoes, colorScheme: tema });
           const card = await abrirOCard(p, 'Show da Tarde');
           // o editor começa com as Artes recolhidas: o resumo é só a conta (#459: sem os nomes das artes)
           const recolhida = card.locator('.cu-secao.fechada[data-secao="artes"]');
@@ -263,7 +264,7 @@ async function principal() {
 
     // o Hoje da Dora (a designer do card): a pílula com o nome do card, sem a marca na arte
     {
-      const { ctx, p, erros } = await entrar(navegador, s.url, DORA, '#/', { colorScheme: 'light' });
+      const { ctx, p, erros } = await entrar(navegador, s, DORA, 'hoje', { colorScheme: 'light' });
       const chip = p.locator('.hoje-artes .pa-arte[data-arte="AO VIVO HOJE NA TV"]').first();
       await chip.waitFor({ timeout: 15000 });
       // a marca "mudou" do card do Hoje (#271) fica; é a mesma peça de sempre
@@ -281,7 +282,7 @@ async function principal() {
 
     // a Carla (o editor, que não é do card) abre a revisão: a dica, e nada riscado
     {
-      const { ctx, p, erros } = await entrar(navegador, s.url, CARLA, `#/r/${ROT}`, { colorScheme: 'light' });
+      const { ctx, p, erros } = await entrar(navegador, s, CARLA, 'revisao', { id: ROT, colorScheme: 'light' });
       const dica = p.locator('.texto .dica-no-card').first();
       await dica.waitFor({ timeout: 15000 });
       assert.equal(await dica.innerText(), 'no card: AO VIVO HOJE NA TV');
@@ -294,7 +295,7 @@ async function principal() {
     console.log('ok: a revisão do editor, com a dica "no card"');
     // a Dora abre a revisão: a dica; renomear na lista da revisão muda o card e não o texto
     {
-      const { ctx, p, erros } = await entrar(navegador, s.url, DORA, `#/r/${ROT}`, { colorScheme: 'light' });
+      const { ctx, p, erros } = await entrar(navegador, s, DORA, 'revisao', { id: ROT, colorScheme: 'light' });
       await p.locator('.texto .dica-no-card').first().waitFor({ timeout: 15000 });
       assert.equal(await p.locator('.pa-arte-mudou').count(), 0, '#487: sem marca "mudou" na lista das artes');
       const paredao = p.locator('.pa-arte[data-arte="PAREDAO"] button.txt >> visible=true').first();
@@ -307,7 +308,7 @@ async function principal() {
       assert.deepEqual(await p.locator('.texto .dica-no-card').evaluateAll((ds) => ds.map((d) => d.textContent)), ['no card: AO VIVO HOJE NA TV', 'no card: PAREDAO AO VIVO']);
       assert.equal(await p.locator('.texto del').count(), 0, '#487: nada riscado');
       assert.deepEqual(artesDoTexto(await textoDo(ROT)), ['AO VIVO HOJE', 'PAREDAO'], '#487: a lista da revisão não reescreve o texto');
-      for (const tema of ['light', 'dark']) {
+      for (const tema of esquemasDaRodada()) {
         await p.emulateMedia({ colorScheme: tema });
         await coerente(p, `a revisão ${tema}`);
         await capturar(p, `revisao-designer-computador-${tema === 'dark' ? 'escuro' : 'claro'}-dica-no-card`);
@@ -316,7 +317,7 @@ async function principal() {
       await ctx.close();
     }
     if (CAPTURAS) {
-      const { ctx, p } = await entrar(navegador, s.url, DORA, `#/r/${ROT}`, { ...devices['iPhone 13'], colorScheme: 'light' });
+      const { ctx, p } = await entrar(navegador, s, DORA, 'revisao', { id: ROT, ...devices['iPhone 13'], colorScheme: 'light' });
       const dica = p.locator('.texto .dica-no-card').first();
       await dica.waitFor({ timeout: 15000 });
       await dica.scrollIntoViewIfNeeded();
@@ -329,7 +330,7 @@ async function principal() {
 
     // #487: renomear no card a arte que só está no card: a caixinha de sempre, sem o "só no card"
     {
-      const { ctx, p, erros } = await nasProducoes(navegador, s.url, DORA, '#/designer/producoes', { colorScheme: 'light' });
+      const { ctx, p, erros } = await nasProducoes(navegador, s, DORA, 'producoes', { colorScheme: 'light' });
       const card = await abrirOCard(p, 'Show da Tarde');
       await card.locator('.pa-arte[data-arte="VINHETA EXTRA"] button.txt').click();
       await p.keyboard.press('ControlOrMeta+A');
@@ -347,12 +348,12 @@ async function principal() {
 
     // #487: o escrito da Chefe não recebe sugestão do card nem do Trello; a dica "no card" aparece na escrita
     {
-      const { ctx, p, erros } = await entrar(navegador, s.url, CHEFE, `#/roteiros/${ESC}`, { colorScheme: 'light' });
+      const { ctx, p, erros } = await entrar(navegador, s, CHEFE, 'roteiro', { id: ESC, colorScheme: 'light' });
       await p.locator('.texto-escrita .dica-no-card').first().waitFor({ timeout: 20000 });
       assert.deepEqual(await p.locator('.texto-escrita .dica-no-card').evaluateAll((ds) => ds.map((d) => d.textContent)), ['no card: AO VIVO HOJE NA TV', 'no card: PAREDAO AO VIVO']);
       assert.equal(await p.locator('.balao-sugestao').count(), 0, '#487: sem sugestão ao redator');
       assert.deepEqual(await p.locator('.texto-escrita u.arte').evaluateAll((us) => us.map((u) => u.textContent)), ['AO VIVO HOJE', 'PAREDAO'], 'o escrito com os nomes dele');
-      for (const tema of ['light', 'dark']) {
+      for (const tema of esquemasDaRodada()) {
         await p.emulateMedia({ colorScheme: tema });
         await coerente(p, `o escrito com a dica ${tema}`);
         await capturar(p, `escrito-redator-computador-${tema === 'dark' ? 'escuro' : 'claro'}-dica-no-card`);
@@ -372,7 +373,7 @@ async function principal() {
       assert.equal(a.artesDoCard[0].nome, 'AO VIVO HOJE NA TV', 'a mexida fica com o nome do card');
       assert.ok(a.eventos.some((e) => e.tipo === 'arte-mantida' && e.antes === 'AO VIVO AGORA' && e.depois === 'AO VIVO HOJE NA TV'), 'a linha do tempo conta');
       for (const [onde, opcoes] of [['computador', {}], ['celular', devices['iPhone 13']]]) {
-        const { ctx, p, erros } = await nasProducoes(navegador, s.url, DORA, '#/designer/producoes', { ...opcoes, colorScheme: 'light' });
+        const { ctx, p, erros } = await nasProducoes(navegador, s, DORA, 'producoes', { ...opcoes, colorScheme: 'light' });
         const card = await abrirOCard(p, 'Show da Tarde');
         await card.locator('.cu-pe-tempo h3 button').click();
         const item = p.locator('.cu-tempo-item', { hasText: 'o roteiro mudou esta arte para AO VIVO AGORA' }).first();

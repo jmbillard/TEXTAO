@@ -17,6 +17,7 @@
 // Com CAPTURAS=pasta, grava as capturas (densidade 2) e o vídeo da escrita (computador, claro).
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) PARTE=escrever npm run e2e:escrita
 const assert = require('node:assert/strict');
+const { paresDaRodada } = require('../variantes.cjs');
 const { mkdirSync, readdirSync, renameSync } = require('node:fs');
 const { join } = require('node:path');
 const { checksVerdes } = require('../coerencia.cjs');
@@ -281,7 +282,7 @@ async function noEscuroSemMovimento(navegador, url, id) {
 }
 
 async function noCelular(navegador, url, id) {
-  for (const [tema, sufixo] of [['light', 'claro'], ['dark', 'escuro']]) {
+  for (const [tema, sufixo] of paresDaRodada()) {
     const { ctx, p, erros } = await entrar(navegador, url, `#/roteiros/${id}`, MARINA, { ...devices['iPhone 13'], colorScheme: tema });
     await p.waitForSelector('.folha-escrita .texto-escrita p');
     await semRolagemDeLado(p, `a folha no celular (${sufixo})`);

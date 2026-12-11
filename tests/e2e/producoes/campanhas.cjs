@@ -4,6 +4,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { checksVerdes } = require('../coerencia.cjs');
 const { COMPUTADOR, LIA, RUI, abrir, abrirAsPracas, abrirOTempo, assentou, calmo, capturar, cardDe, devices, frasesDoTempo, ladoALado, semAsLeituras, semRolagemDeLado, textos } = require('./comum.cjs');
+const { esquemasDaRodada } = require('../variantes.cjs');
 
 /* ---------- #178: as campanhas ---------- */
 /** O "+N" e a etiqueta no card de Produções, ligar e criar pelo card aberto, tirar com a caixinha de desfazer, a linha
@@ -11,7 +12,7 @@ const { COMPUTADOR, LIA, RUI, abrir, abrirAsPracas, abrirOTempo, assentou, calmo
 async function asCampanhas(navegador, url, chamadasAoTrello, db) {
   db.prepare('DELETE FROM campanhas_producoes').run();
   db.prepare('DELETE FROM campanhas').run();
-  for (const tema of ['light', 'dark']) {
+  for (const tema of esquemasDaRodada()) {
     const nome = tema === 'dark' ? 'escuro' : 'claro';
     const { ctx, p, erros, aoTrello } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 }, colorScheme: tema });
     const festa = cardDe(p, 'Festa na Praça');
@@ -95,7 +96,7 @@ async function asCampanhas(navegador, url, chamadasAoTrello, db) {
     await ctx.close();
   }
   // no celular: a etiqueta no card e no card aberto (a tela toda), sem rolar para o lado
-  for (const tema of ['light', 'dark']) {
+  for (const tema of esquemasDaRodada()) {
     const nome = tema === 'dark' ? 'escuro' : 'claro';
     const { ctx, p, erros } = await abrir(navegador, url, { ...devices['iPhone 13'], colorScheme: tema });
     const festa = cardDe(p, 'Festa na Praça');
@@ -189,7 +190,7 @@ async function oBalaoDaCampanha(navegador, url, db, api) {
   ];
   for (const funcao of ['designer', 'editor'])
     for (const [tela, opcoes] of TELAS)
-      for (const tema of ['light', 'dark']) {
+      for (const tema of esquemasDaRodada()) {
         await visao(funcao);
         const nome = `${prefixo}-${funcao}-${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
         const celular = tela === 'celular';

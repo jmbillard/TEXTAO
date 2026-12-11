@@ -37,6 +37,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { checksVerdes, letraAMao, lugarDaLupa, movimentoDaVaga, riscosRetos, rolagemNosCantos, sobreposicoes, textosInclinados, vagaSemSalto } = require('./coerencia.cjs');
+const { variantes, ESTILOS } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium;
@@ -412,25 +413,23 @@ async function rodar() {
     }
 
     /* ---------- 7. os 5 estilos, no claro e no escuro ---------- */
-    for (const estilo of ['classico', 'gradientes', 'careta', 'retro', 'cyber']) {
+    for (const { estilo, tema: modo } of variantes({ temas: ['claro', 'escuro'], estilos: ESTILOS })) {
       assert.equal((await fetch(`${s.api}/eu/preferencias`, { method: 'PUT', headers: h(LIA), body: JSON.stringify({ 'tema.estilo': estilo }) })).status, 200);
-      for (const modo of ['claro', 'escuro']) {
-        const { ctx, p, erros } = await abrir(b, s, { modo });
-        await noBloco(p, 'meus').first().waitFor();
-        await p.waitForTimeout(300);
-        assert.equal(await p.evaluate(() => document.documentElement.getAttribute('data-estilo')), estilo === 'classico' ? null : estilo);
-        await coerente(p, `o Hoje no ${estilo} ${modo}`);
-        if (estilo === 'classico' && modo === 'escuro') await capturar(p, 'hoje-designer-computador-escuro');
-        if (estilo !== 'classico' && modo === 'claro') await capturar(p, `hoje-designer-computador-claro-${estilo}`);
-        assert.deepEqual(erros, []);
-        await ctx.close();
-      }
+      const { ctx, p, erros } = await abrir(b, s, { modo });
+      await noBloco(p, 'meus').first().waitFor();
+      await p.waitForTimeout(300);
+      assert.equal(await p.evaluate(() => document.documentElement.getAttribute('data-estilo')), estilo === 'classico' ? null : estilo);
+      await coerente(p, `o Hoje no ${estilo} ${modo}`);
+      if (estilo === 'classico' && modo === 'escuro') await capturar(p, 'hoje-designer-computador-escuro');
+      if (estilo !== 'classico' && modo === 'claro') await capturar(p, `hoje-designer-computador-claro-${estilo}`);
+      assert.deepEqual(erros, []);
+      await ctx.close();
     }
     assert.equal((await fetch(`${s.api}/eu/preferencias`, { method: 'PUT', headers: h(LIA), body: JSON.stringify({ 'tema.estilo': 'classico' }) })).status, 200);
     ok('os 5 estilos, no claro e no escuro: as checagens de coerência e nada vaza');
 
     /* ---------- 8. o celular ---------- */
-    for (const modo of ['claro', 'escuro']) {
+    for (const { tema: modo } of variantes({ temas: ['claro', 'escuro'], aparelhos: ['celular'] })) {
       const { ctx, p, erros } = await abrir(b, s, { celular: true, modo });
       await noBloco(p, 'meus').first().waitFor();
       await capturar(p, `hoje-designer-celular-${modo}`);
@@ -555,20 +554,18 @@ async function rodar() {
       // a marca de novo, para as checagens nos 5 estilos, no claro e no escuro, e no celular
       await new Promise((ok) => setTimeout(ok, 20));
       assert.equal((await fetch(`${s.api}/producoes/arte`, { method: 'POST', headers: h(DORA), body: JSON.stringify({ producao: cozinhaId, arte: 'DOMINGO', acao: 'marcar' }) })).status, 200);
-      for (const estilo of ['classico', 'gradientes', 'careta', 'retro', 'cyber']) {
+      for (const { estilo, tema: modo } of variantes({ temas: ['claro', 'escuro'], estilos: ESTILOS })) {
         assert.equal((await fetch(`${s.api}/eu/preferencias`, { method: 'PUT', headers: h(LIA), body: JSON.stringify({ 'tema.estilo': estilo }) })).status, 200);
-        for (const modo of ['claro', 'escuro']) {
-          const { ctx, p, erros } = await abrir(b, s, { modo });
-          await p.locator('.hoje-bloco[data-bloco="meus"] .prod-mudou').waitFor();
-          await coerente(p, `o Hoje com a marca no ${estilo} ${modo}`);
-          if (estilo === 'classico' && modo === 'escuro') await capturar(p, 'mudou-computador-escuro');
-          if (estilo !== 'classico' && modo === 'claro') await capturar(p, `mudou-computador-claro-${estilo}`);
-          assert.deepEqual(erros, []);
-          await ctx.close();
-        }
+        const { ctx, p, erros } = await abrir(b, s, { modo });
+        await p.locator('.hoje-bloco[data-bloco="meus"] .prod-mudou').waitFor();
+        await coerente(p, `o Hoje com a marca no ${estilo} ${modo}`);
+        if (estilo === 'classico' && modo === 'escuro') await capturar(p, 'mudou-computador-escuro');
+        if (estilo !== 'classico' && modo === 'claro') await capturar(p, `mudou-computador-claro-${estilo}`);
+        assert.deepEqual(erros, []);
+        await ctx.close();
       }
       assert.equal((await fetch(`${s.api}/eu/preferencias`, { method: 'PUT', headers: h(LIA), body: JSON.stringify({ 'tema.estilo': 'classico' }) })).status, 200);
-      for (const modo of ['claro', 'escuro']) {
+      for (const { tema: modo } of variantes({ temas: ['claro', 'escuro'], aparelhos: ['celular'] })) {
         const { ctx, p, erros } = await abrir(b, s, { celular: true, modo });
         await p.locator('.hoje-bloco[data-bloco="meus"] .prod-mudou').waitFor();
         await coerente(p, `o Hoje com a marca no celular ${modo}`);

@@ -17,6 +17,7 @@
     "e2e:escrita": "node tests/e2e/escrita.e2e.cjs",
     "e2e:fila": "node tests/e2e/fila.e2e.cjs",
     "e2e:cadastros": "node tests/e2e/cadastros.e2e.cjs",
+    "e2e:mexidas": "node tests/e2e/mexidas.cjs",
     "e2e:tour": "node tests/e2e/tour.e2e.cjs",
     "e2e:folha-alinhada": "node tests/e2e/folha-alinhada.e2e.cjs",
     "e2e:volta-da-revisao": "node tests/e2e/volta-da-revisao.e2e.cjs",

@@ -23,6 +23,7 @@
 // escuro).
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) PARTE=roteiros npm run e2e:escrita
 const assert = require('node:assert/strict');
+const { paresDaRodada } = require('../variantes.cjs');
 const { mkdirSync, readdirSync, renameSync } = require('node:fs');
 const { join } = require('node:path');
 const { checksVerdes, lugarDaLupa } = require('../coerencia.cjs');
@@ -215,7 +216,8 @@ async function asAbasDaLia(navegador, url) {
   // um roteiro da Lia: Meus conta só ele; Todos traz também o da Marina, com o "de quem"
   const r = await fetch(`${url.replace(/\/$/, '')}/api/roteiros-escritos`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify({ id: 'da-lia-1', titulo: 'Recado da administração' }) });
   assert.equal(r.status, 201);
-  for (const [tema, sufixo, opcoes] of [['light', 'claro', { viewport: { width: 1280, height: 800 } }], ['dark', 'escuro', devices['iPhone 13']]]) {
+  // o computador no claro e o celular no escuro (no visual); na conferência, o celular também no claro
+  for (const [tema, sufixo, opcoes] of [['light', 'claro', { viewport: { width: 1280, height: 800 } }], [...paresDaRodada().at(-1), devices['iPhone 13']]]) {
     const { ctx, p, erros } = await entrar(navegador, url, '#/roteiros', LIA, { ...opcoes, colorScheme: tema });
     await p.waitForSelector('.abas-roteiros [role="tab"]');
     const abas = () => p.locator('.abas-roteiros [role="tab"]').evaluateAll((as) => as.map((a) => ({ classe: a.className, ativa: a.getAttribute('aria-selected') === 'true', texto: a.textContent.trim(), dica: a.getAttribute('data-dica'), total: Number(a.querySelector('b, sup')?.textContent) })));
@@ -257,7 +259,7 @@ async function aDaBia(navegador, url, id) {
 }
 
 async function noCelular(navegador, url, id) {
-  for (const [tema, sufixo] of [['light', 'claro'], ['dark', 'escuro']]) {
+  for (const [tema, sufixo] of paresDaRodada()) {
     const video = CAPTURAS && tema === 'dark' ? { recordVideo: { dir: join(CAPTURAS, 'video'), size: { width: 390, height: 844 } } } : {};
     const { ctx, p, erros } = await entrar(navegador, url, '#/redator', MARINA, { ...devices['iPhone 13'], colorScheme: tema, ...video });
     await p.waitForSelector('.roteiros-escritos .ficha');
@@ -265,8 +267,8 @@ async function noCelular(navegador, url, id) {
     const lupa = await lugarDaLupa(p);
     assert.ok(lupa.ok, `a lupa no celular: ${lupa.motivo}`);
     await capturar(p, `07-roteiros-celular-${sufixo}`);
-    if (tema === 'dark') {
-      // o Novo roteiro no celular, no escuro: a folha com o cursor, salva sozinha
+    if (tema === paresDaRodada().at(-1)[0]) {
+      // o Novo roteiro no celular (na última volta: no escuro no visual, no claro na conferência): a folha com o cursor, salva sozinha
       await p.click('.novo-roteiro');
       await p.waitForFunction(() => document.activeElement?.closest('.texto-escrita') !== null);
       await p.keyboard.type('LOC: a brasa no celular.', { delay: 20 });

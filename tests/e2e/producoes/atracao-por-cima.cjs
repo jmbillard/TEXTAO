@@ -4,6 +4,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { checksVerdes, rolagemNosCantos } = require('../coerencia.cjs');
 const { visualizacao, CAPTURAS, CHEFE, COMPUTADOR, LIA, abrir, abrirAsPracas, assentou, cardDe, coluna, devices, ladoALado } = require('./comum.cjs');
+const { esquemasDaRodada, variantes, esquemaDe, ESTILOS } = require('../variantes.cjs');
 
 /**
  * #246, a conversa do card aberto universal: a designer (a Lia) e o editor (o Edu) conversam no mesmo card. O balão do
@@ -57,7 +58,7 @@ async function aAtracaoPorCima(navegador, url, db, api) {
   const falhas = [];
   for (const funcao of ['designer', 'editor'])
     for (const [tela, opcoes] of TELAS)
-      for (const tema of ['light', 'dark']) {
+      for (const tema of esquemasDaRodada()) {
         await visao(funcao);
         const nome = `${ANTES ? 'antes' : 'depois'}-${funcao}-${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
         const celular = tela === 'celular';
@@ -143,34 +144,34 @@ async function aAtracaoPorCima(navegador, url, db, api) {
   // os cinco estilos, claro e escuro: a lista por cima com o "Cadastrar «nome»", sem vazar e sem rolagem no canto
   if (!ANTES) {
     const estilo = (e) => fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify({ 'tema.estilo': e }) });
-    for (const e of ['classico', 'gradientes', 'careta', 'retro', 'cyber'])
-      for (const tema of ['light', 'dark']) {
-        const nome = `depois-estilo-${e}-${tema === 'dark' ? 'escuro' : 'claro'}`;
-        assert.equal((await estilo(e)).status, 200, `${nome}: o estilo guardado`);
-        const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 900 }, colorScheme: tema, deviceScaleFactor: 2 });
-        await abrirAsPracas(p, ['SP']);
-        await cardDe(p, 'Festa na Praça').locator('.prod-claquete').click();
-        const painel = p.getByRole('dialog');
-        await painel.locator(':is(.cu-ficha, .cu-cab-atracao) .pa-valor:not([disabled])').first().waitFor();
-        await parar(p);
-        await painel.locator(':is(.cu-ficha, .cu-cab-atracao) .pa-valor').first().click();
-        await p.locator('.menu-ligar input').fill('Arraial dos Estilos');
-        await p.getByRole('option', { name: 'Cadastrar «Arraial dos Estilos»' }).waitFor();
-        await parar(p);
-        await foto(p, nome);
-        try {
-          await dentro(p, nome);
-          assert.deepEqual((await rolagemNosCantos(p)).filter((x) => !x.startsWith('div.prod-colunas')), [], `${nome}: nenhuma barra de rolagem sobre canto arredondado`);
-        } catch (err) {
-          falhas.push(err.message);
-        }
-        assert.deepEqual(erros, [], `${nome}: sem erro na página`);
-        await ctx.close();
+    for (const { estilo: e, tema: temaDaRodada } of variantes({ temas: ['claro', 'escuro'], estilos: ESTILOS })) {
+      const tema = esquemaDe(temaDaRodada);
+      const nome = `depois-estilo-${e}-${temaDaRodada}`;
+      assert.equal((await estilo(e)).status, 200, `${nome}: o estilo guardado`);
+      const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 900 }, colorScheme: tema, deviceScaleFactor: 2 });
+      await abrirAsPracas(p, ['SP']);
+      await cardDe(p, 'Festa na Praça').locator('.prod-claquete').click();
+      const painel = p.getByRole('dialog');
+      await painel.locator(':is(.cu-ficha, .cu-cab-atracao) .pa-valor:not([disabled])').first().waitFor();
+      await parar(p);
+      await painel.locator(':is(.cu-ficha, .cu-cab-atracao) .pa-valor').first().click();
+      await p.locator('.menu-ligar input').fill('Arraial dos Estilos');
+      await p.getByRole('option', { name: 'Cadastrar «Arraial dos Estilos»' }).waitFor();
+      await parar(p);
+      await foto(p, nome);
+      try {
+        await dentro(p, nome);
+        assert.deepEqual((await rolagemNosCantos(p)).filter((x) => !x.startsWith('div.prod-colunas')), [], `${nome}: nenhuma barra de rolagem sobre canto arredondado`);
+      } catch (err) {
+        falhas.push(err.message);
       }
+      assert.deepEqual(erros, [], `${nome}: sem erro na página`);
+      await ctx.close();
+    }
     await estilo('classico');
   }
   // o Pedido avulso: o mesmo seletor, por cima, e o mesmo cadastrar (a atração nova sugere a claquete)
-  for (const tema of ['light', 'dark']) {
+  for (const tema of esquemasDaRodada()) {
     const nome = `${ANTES ? 'antes' : 'depois'}-pedido-avulso-${tema === 'dark' ? 'escuro' : 'claro'}`;
     if (!ANTES) db.prepare('DELETE FROM rascunhos_do_pedido').run();
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 }, colorScheme: tema, deviceScaleFactor: 2 });

@@ -10,7 +10,7 @@
 const assert = require('node:assert/strict');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { abrirCard } = require('./chegar.cjs');
+const { abrirTela, abrirCard } = require('./chegar.cjs');
 const { ARTE, DESIGNERS, VOCAB, CLAQUETE, LIA, CHEFE } = require('./card-texto/comum.cjs');
 const { semear, TAM } = require('./card-texto/rolagem-do-card.cjs');
 const RAIZ = join(__dirname, '..', '..');
@@ -24,16 +24,11 @@ try {
 }
 
 /** Uma volta no celular: estica a área até `alcance` px de rolagem, desce rápido até o fim e faz o elástico. */
-async function volta(b, url, alcance) {
+async function volta(b, servidor, alcance) {
   const [w, h] = TAM.celular;
-  const ctx = await b.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true, deviceScaleFactor: 1, extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA } });
-  await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(LIA), url }]);
-  await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: VOCAB }));
-  const p = await ctx.newPage();
-  const erros = [];
-  p.on('pageerror', (e) => erros.push(String(e)));
-  await p.goto(`${url}#/designer/producoes`);
-  await abrirCard(p, { claquete: CLAQUETE });
+  const tela = await abrirTela(b, servidor, 'producoes', { pessoa: LIA, vocab: VOCAB, contexto: { viewport: { width: w, height: h }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 } });
+  const { ctx, p, erros } = tela;
+  await abrirCard(tela, { claquete: CLAQUETE });
   await p.getByRole('dialog').locator('.cu').waitFor();
   await p.waitForTimeout(900);
   const r = await p.evaluate(async ([alcance]) => {
@@ -135,7 +130,7 @@ async function principal() {
     // o alcance: curto (a cabeça quase não encolhe), médio (encolhe só um pouco) e longo (encolhe de todo)
     for (const alcance of [260, 320, 400, 1600]) {
       const nome = `celular/alcance ${alcance}`;
-      const r = await volta(b, s.url, alcance);
+      const r = await volta(b, s, alcance);
       try {
         assert.deepEqual(r.erros, [], `${nome}: sem erro na página`);
         assert.ok(r.n > 0, `${nome}: a cabeça tem o que encolher`);

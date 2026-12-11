@@ -4,6 +4,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { cardsDeFilme } = require('./cards-de-filme.cjs');
 const { ANEXOS_NO_TRELLO, CHEFE, COMPUTADOR, EDU, LIA, SHORT_LINKS, VIDEO, VOCAB, abrir, agora, capturarOCardEm, card, cardDe, coluna, devices, dm, ladoALado, mudarNoCard, quieta } = require('./comum.cjs');
+const { esquemasDaRodada } = require('../variantes.cjs');
 
 /**
  * O vídeo do movimento (#159), com VIDEO=pasta: a primeira carga (as colunas em cascata), o hover do card, o Produzir (a
@@ -116,7 +117,7 @@ async function asFotosDo282(navegador, url, db, app) {
   ];
   const blocosSemOpcao = ANTES ? ['+filmes', '+vts'] : ['FILMES', 'VTS'];
   for (const [tela, opcoes] of TELAS)
-    for (const tema of ['light', 'dark']) {
+    for (const tema of esquemasDaRodada()) {
       const nome = `${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
       // as Produções, com os blocos dos Filmes e dos VTs abertos (as outras praças fechadas, menos a G5)
       for (const email of [LIA, EDU]) await preferir({ 'producoes.recolhidos': ['RJ', 'SP', 'IN'], 'producoes.ordem': [], 'producoes.filtros': { semDesigner: false, meus: false }, 'producoes.visao': { visualizacao: 'kanban', agrupamento: 'praca' } }, email);
@@ -304,7 +305,7 @@ async function asFotosDo283(navegador, url, db, api, chamadasAoTrello, app) {
   ];
   const trelloAntes = chamadasAoTrello.length;
   for (const [tela, opcoes] of TELAS)
-    for (const tema of ['light', 'dark']) {
+    for (const tema of esquemasDaRodada()) {
       const nome = `${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
       for (const [funcao, email] of [['designer', LIA], ['editor', EDU]]) {
         // o card aberto da sessão: o pôster do filme anexado, ao lado da claquete
@@ -431,7 +432,7 @@ async function asFotosDo294(navegador, url, db) {
     db.prepare("UPDATE producoes SET atracao = ?, caminhos_a_mao = ? WHERE claquete LIKE 'Novela Sinfonia%'").run(atracao, aMao);
     for (const [funcao, email] of [['designer', LIA], ['editor', EDU]])
       for (const [tela, opcoes] of TELAS)
-        for (const tema of ['light', 'dark']) {
+        for (const tema of esquemasDaRodada()) {
           const nome = `${PREFIXO}-${estado}-${funcao}-${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
           db.prepare("UPDATE producoes SET atracao = ?, caminhos_a_mao = ? WHERE claquete LIKE 'Novela Sinfonia%'").run(atracao, aMao);
           const { ctx, p } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/designer/producoes', { email });

@@ -4,7 +4,7 @@
 // Sobe o servidor e o Vite como os outros e2e (banco e pasta temporários, portas livres, nada sai para a rede), com o
 // Teable falso e a Produção fictícia do linha-do-tempo-sobe ("SUPERCHEF 5/12 SP", com o roteiro ligado, o locutor e o
 // selo). No computador, no tablet e no celular, na visão do editor (#459: a Descrição e logo abaixo o Roteiro; no card da
-// designer, #501, o Roteiro abre o card e a Descrição abre a coluna das seções, conferido no e2e:texto-no-card):
+// designer, #501, o Roteiro abre o card e a Descrição abre a coluna das seções, conferido na parte texto-no-card):
 // 1. com descrição: a Descrição fica logo acima do texto do roteiro, aberto e recolhido; o texto longo quebra dentro da
 //    caixa (nada vaza); sem unha;
 // 2. recolhido, a barra do texto do roteiro tem a altura de uma linha (nada quebra) e não mostra o nome do arquivo; o
@@ -14,7 +14,7 @@
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
-const { abrirCard } = require('../chegar.cjs');
+const { abrirTela, abrirCard } = require('../chegar.cjs');
 
 let chromium;
 try {
@@ -55,14 +55,9 @@ const TAMANHOS = [
 
 async function abrir(nav, s, tamanho) {
   const celular = tamanho.width < 600;
-  const ctx = await nav.newContext({ viewport: tamanho, isMobile: celular, hasTouch: celular, deviceScaleFactor: CAPTURAS ? 2 : 1, extraHTTPHeaders: { 'cf-access-authenticated-user-email': EDU } });
-  await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(EDU), url: s.url }]);
-  await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: VOCAB }));
-  const p = await ctx.newPage();
-  const erros = [];
-  p.on('pageerror', (e) => erros.push(String(e)));
-  await p.goto(`${s.url}#/designer/producoes`);
-  await abrirCard(p, { claquete: 'SUPERCHEF' });
+  const tela = await abrirTela(nav, s, 'producoes', { pessoa: EDU, aparelho: celular ? 'celular' : 'computador', vocab: VOCAB, contexto: { viewport: tamanho, deviceScaleFactor: CAPTURAS ? 2 : 1 } });
+  const { ctx, p, erros } = tela;
+  await abrirCard(tela, { claquete: 'SUPERCHEF' });
   const painel = p.getByRole('dialog');
   await painel.locator('.cu-pe-tempo').waitFor();
   await painel.locator('.cu-texto-caixa, .cu-secao[data-secao="texto"]').first().waitFor();

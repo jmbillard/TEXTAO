@@ -29,6 +29,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { lugarDaLupa, foraDoLugar, movimentoDaVaga, vagaSemSalto } = require('./coerencia.cjs');
+const { esquemasDaRodada } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium, devices;
@@ -528,11 +529,11 @@ async function principal() {
   const navegador = await chromium.launch();
   let falhou = false;
   try {
-    for (const tema of ['light', 'dark']) await noComputador(navegador, s.url, teable, tema);
+    for (const tema of esquemasDaRodada()) await noComputador(navegador, s.url, teable, tema);
     await naoSaoAMesma(navegador, s.url, teable);
     await asPaginas(navegador, s.url);
     await semSerAdministrador(navegador, s.url, s.api, teable);
-    for (const tema of ['light', 'dark']) await noCelular(navegador, s.url, tema);
+    for (const tema of esquemasDaRodada()) await noCelular(navegador, s.url, tema);
     await aBusca(navegador, s.url, { viewport: { width: 1440, height: 1000 }, colorScheme: 'light' }, 'computador');
     const { deviceScaleFactor, ...iphone } = devices['iPhone 13'];
     await aBusca(navegador, s.url, { ...iphone, colorScheme: 'light' }, 'celular');

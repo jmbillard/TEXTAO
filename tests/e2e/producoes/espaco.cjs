@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { COMPUTADOR, LIA, VIDEO, VOCAB, abrir, capturar, cardDe, quieta } = require('./comum.cjs');
+const { esquemasDaRodada } = require('../variantes.cjs');
 
 /**
  * #239 no quadro (#520): a coluna fina sai com a pilha; no quadro, toda coluna tem a mesma largura, com e sem card, e o
@@ -23,7 +24,7 @@ async function produzindoComEspaco(navegador, url, db) {
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${onde}: a página não rola para o lado`);
     assert.ok(await p.locator('.quadro-grade').evaluate((q) => q.scrollWidth > q.clientWidth), `${onde}: o quadro rola de lado dentro dele`);
   };
-  for (const tema of ['light', 'dark']) {
+  for (const tema of esquemasDaRodada()) {
     const nome = tema === 'dark' ? 'escuro' : 'claro';
     for (const largura of [1920, 1280]) {
       const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: largura, height: 1000 }, colorScheme: tema });
@@ -45,7 +46,7 @@ async function filmarOAcabamento(navegador, url, api) {
   mkdirSync(VIDEO, { recursive: true });
   const { renameSync } = require('node:fs');
   await fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify({ 'producoes.recolhidos': [], 'producoes.ordem': [] }) });
-  for (const tema of ['light', 'dark']) {
+  for (const tema of esquemasDaRodada()) {
     const ctx = await navegador.newContext({ extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA }, viewport: { width: COMPUTADOR, height: 560 }, recordVideo: { dir: VIDEO, size: { width: COMPUTADOR, height: 560 } }, colorScheme: tema });
     await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(LIA), url }]);
     await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: VOCAB }));

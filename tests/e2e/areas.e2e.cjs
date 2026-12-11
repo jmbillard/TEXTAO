@@ -51,6 +51,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { ehPedidoAoTrello, sobreposicoes } = require('./coerencia.cjs');
+const { esquemasDaRodada } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium, devices;
@@ -693,7 +694,7 @@ async function faixaDosEstados(navegador, url) {
   ];
   for (const area of ['redator', 'editor'])
     for (const [onde, opcoes] of tamanhos)
-      for (const tema of ['light', 'dark']) {
+      for (const tema of esquemasDaRodada()) {
         const sufixo = `${area}, ${onde}, ${tema === 'light' ? 'claro' : 'escuro'}`;
         const { ctx, p, erros } = await entrar(navegador, url, `#/${area}`, QUEM[area], { ...opcoes, colorScheme: tema });
         await p.locator('.meus-roteiros .exibir').waitFor();
@@ -729,7 +730,7 @@ async function faixaDosEstados(navegador, url) {
 
 async function caminhosDoTopo(navegador, url) {
   for (const [onde, opcoes] of [['computador', { viewport: { width: 1440, height: 900 } }], ['celular', { ...devices['iPhone 13'] }]])
-    for (const tema of ['light', 'dark']) {
+    for (const tema of esquemasDaRodada()) {
       const estado = { pendente: true };
       const { ctx, p, erros } = await comFilmes(navegador, url, { ...opcoes, colorScheme: tema }, estado);
       const nav = p.locator('.barra-topo nav.caminhos-do-topo');

@@ -20,7 +20,8 @@
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
-const { abrirCard } = require('../chegar.cjs');
+const { abrirTela, abrirCard } = require('../chegar.cjs');
+const { temasDaRodada } = require('../variantes.cjs');
 
 let chromium;
 try {
@@ -50,14 +51,9 @@ const semear = (s) =>
 
 async function abrir(nav, s, { largura, tema, email }) {
   const celular = largura < 600;
-  const ctx = await nav.newContext({ viewport: { width: largura, height: celular ? 844 : 900 }, isMobile: celular, hasTouch: celular, deviceScaleFactor: CAPTURAS ? 2 : 1, colorScheme: tema === 'escuro' ? 'dark' : 'light', extraHTTPHeaders: { 'cf-access-authenticated-user-email': email } });
-  await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(email), url: s.url }]);
-  await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: VOCAB }));
-  const p = await ctx.newPage();
-  const erros = [];
-  p.on('pageerror', (e) => erros.push(String(e)));
-  await p.goto(`${s.url}#/designer/producoes`);
-  await abrirCard(p, { claquete: 'SUPERCHEF' });
+  const tela = await abrirTela(nav, s, 'producoes', { pessoa: email, tema, aparelho: celular ? 'celular' : 'computador', vocab: VOCAB, contexto: { viewport: { width: largura, height: celular ? 844 : 900 }, deviceScaleFactor: CAPTURAS ? 2 : 1 } });
+  const { ctx, p, erros } = tela;
+  await abrirCard(tela, { claquete: 'SUPERCHEF' });
   const painel = p.getByRole('dialog');
   await painel.locator('.cu').waitFor();
   await p.locator('.card-aberto').evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))));
@@ -278,7 +274,7 @@ async function noCelular(nav, s, tema, visao, email) {
 async function semOTexto(nav, s) {
   const producao = s.db.prepare('SELECT id FROM producoes WHERE claquete = ?').get(CLAQUETE).id;
   s.db.prepare('UPDATE producoes SET roteiro_id = NULL WHERE id = ?').run(producao);
-  for (const tema of ['claro', 'escuro']) {
+  for (const tema of temasDaRodada()) {
     const { ctx, p, painel } = await abrir(nav, s, { largura: 1440, tema, email: LIA });
     await painel.locator('.cu-secao[data-secao="artes"] .pa-arte').first().waitFor();
     assert.ok(!(await painel.locator('.cu').evaluate((e) => e.classList.contains('com-texto'))), 'sem o texto, o arranjo de antes');
@@ -316,7 +312,7 @@ async function principal() {
   let falhou = false;
   try {
     for (const [visao, email] of [['designer', LIA], ['editor', EDU]])
-      for (const tema of ['claro', 'escuro']) {
+      for (const tema of temasDaRodada()) {
         await noComputador(nav, s, tema, visao, email);
         await noCelular(nav, s, tema, visao, email);
       }

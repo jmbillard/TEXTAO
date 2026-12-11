@@ -6,7 +6,10 @@
 @media (max-width: 600px), (pointer: coarse) and (max-height: 500px) {
   html, body, #root, .pagina { overflow-x: clip; overscroll-behavior-x: none; }
   /* as camadas que rolam na vertical: o `overflow-y: auto` sozinho já deixa o x em `auto`; aqui ele trava */
-  .card-aberto-rolar, .cu-rola, .cu-lado-rola, .cu-texto-rolar, .cu-descricao, .conversa-lista, .sf-corpo, .perfil-painel-rolar,
-  .prod-grupos, .prod-pilha, .pagina.campanhas .prod-pagina, .card-celular, .comparar.lightbox, .dock-conteudo { overflow-x: hidden; overscroll-behavior-x: none; }
+  .card-aberto-rolar, .cu-rola, .cu-lado-rola, .cu-texto-rolar, .cu-descricao, .conversa-lista, .perfil-painel-rolar,
+  .prod-grupos, .prod-pilha, .pagina.campanhas .prod-pagina, .comparar.lightbox, .dock-conteudo { overflow-x: hidden; overscroll-behavior-x: none; }
+  /* o card da sequência de filmes e a tela final moram dentro da faixa que passa os filmes: o gesto de lado sobre eles
+     segue para a faixa, então eles travam o x sem segurar o encadeamento */
+  .card-celular, .sf-corpo { overflow-x: hidden; }
   .conversa-lista, .cu-rola { touch-action: pan-y; }
 }

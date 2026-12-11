@@ -9,6 +9,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { montar, abrir, assentou, LIA, CHEFE } = require('../producoes/comum.cjs');
 const { abrirCard } = require('../chegar.cjs');
+const { esquemasDaRodada } = require('../variantes.cjs');
 const CAPTURAS = process.env.CAPTURAS || '';
 const MICROFONE_FALSO = ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'];
 const FLUXO = 'http://n8n.falso/webhook/transcrever';
@@ -29,9 +30,8 @@ function n8nFalso() {
 }
 
 async function abrirAConversa(c, viewport, colorScheme) {
-  const aberto = await abrir(c.navegador, c.url, { viewport, colorScheme, permissions: ['microphone'] }, '#/designer/producoes', { email: LIA });
+  const aberto = await abrir(c.navegador, c.url, { viewport, colorScheme, permissions: ['microphone'] }, 'producoes', { email: LIA });
   const { p } = aberto;
-  await p.locator('.quadro-coluna').first().waitFor();
   await abrirCard(p, { claquete: 'Festa na Praça' });
   await p.getByRole('dialog').locator('.cu-area').waitFor();
   await p.locator('.conversa-do-card').waitFor({ timeout: 2000 }).catch(() => p.locator('.cu-conversa').click());
@@ -67,7 +67,7 @@ async function principal() {
   let falhou = false;
   try {
     for (const [tela, viewport] of [['computador', { width: 1440, height: 900 }], ['celular', { width: 390, height: 844 }]])
-      for (const esquema of ['light', 'dark']) {
+      for (const esquema of esquemasDaRodada()) {
         const nome = `${tela} ${esquema}`;
         const modo = esquema === 'light' ? 'claro' : 'escuro';
         const { ctx, p, erros } = await abrirAConversa(c, viewport, esquema);
@@ -150,9 +150,9 @@ async function principal() {
       n8n.estado.soltar();
       const cm = await fetch(`${c.api}/producoes/${encodeURIComponent(id)}/conversa`, { method: 'POST', headers: { ...h, 'content-type': 'application/json' }, body: JSON.stringify({ texto: '@Lia Moraes ouve esta', arquivos: [arquivo.id] }) });
       assert.equal(cm.status, 201);
-      for (const esquema of ['light', 'dark']) {
+      for (const esquema of esquemasDaRodada()) {
         const modo = esquema === 'light' ? 'claro' : 'escuro';
-        const { ctx, p, erros } = await abrir(c.navegador, c.url, { viewport: { width: 1440, height: 900 }, colorScheme: esquema }, '#/', { email: LIA });
+        const { ctx, p, erros } = await abrir(c.navegador, c.url, { viewport: { width: 1440, height: 900 }, colorScheme: esquema }, 'hoje', { email: LIA });
         const aviso = p.locator('.hoje-aviso[data-tipo="mencao"]', { hasText: 'ouve esta' });
         await aviso.waitFor();
         await assentou(p);

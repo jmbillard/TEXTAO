@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const { join } = require('node:path');
 const { letraAMao, textosInclinados, checksVerdes, lugarDaLupa, movimentoDaVaga, rolagemNosCantos, vagaSemSalto } = require('../coerencia.cjs');
 const { filtroDaTela, filtrosDaTela, COMPUTADOR, DEDO, GRAVACOES, INDO, LIA, RUI, abrir, abrirAsPracas, assentou, capturar, card, cardDe, claquetes, coluna, contas, designersDe, devices, dm, mudarNoCard, passamDaBorda, quieta, semAsLeituras, semRolagemDeLado, textos } = require('./comum.cjs');
+const { esquemasDaRodada } = require('../variantes.cjs');
 
 /** O espaço pega o card e a busca no histórico (#161). */
 async function espacoEBusca(navegador, url, db, api, chamadasAoTrello) {
@@ -178,7 +179,7 @@ async function oFiltroDasPrioridades(navegador, url, db, api) {
     await p.waitForFunction(() => window.__trocas.length >= 40);
     return (await p.evaluate(() => window.__trocas)).every((n) => n === 0);
   };
-  for (const tema of ['light', 'dark']) {
+  for (const tema of esquemasDaRodada()) {
     const nome = tema === 'dark' ? 'escuro' : 'claro';
     assert.equal((await preferir(limpo)).status, 200);
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1920, height: 1000 }, colorScheme: tema });
@@ -237,7 +238,7 @@ async function oFiltroDasPrioridades(navegador, url, db, api) {
     await ctx.close();
   }
   // no celular: no tamanho do dedo, sem rolar para o lado
-  for (const tema of ['light', 'dark']) {
+  for (const tema of esquemasDaRodada()) {
     const nome = tema === 'dark' ? 'escuro' : 'claro';
     assert.equal((await preferir(limpo)).status, 200);
     const cel = await abrir(navegador, url, { ...devices['iPhone 13'], colorScheme: tema });
@@ -273,7 +274,7 @@ async function filmesEVtsEFiltros(navegador, url, db, api) {
   const numero = async (p, nome) => Number(await pilula(p, nome).locator('b').textContent());
   const guardou = (p) => p.waitForResponse((r) => new URL(r.url()).pathname === '/api/eu/preferencias' && r.request().method() === 'PUT' && r.ok());
   const contaDosFilmes = async (p) => Number(await coluna(p, 'FILMES', 'filmes').locator('.quadro-coluna-n').textContent());
-  for (const tema of ['light', 'dark']) {
+  for (const tema of esquemasDaRodada()) {
     const nome = tema === 'dark' ? 'escuro' : 'claro';
     assert.equal((await preferir(limpo)).status, 200);
     const { ctx, p, erros, aoTrello } = await abrir(navegador, url, { viewport: { width: 1920, height: 1000 }, colorScheme: tema });
@@ -416,7 +417,7 @@ async function filmesEVtsEFiltros(navegador, url, db, api) {
 
   // no celular: as pílulas no tamanho do dedo, sem rolar para o lado; os conjuntos um embaixo do outro (#520: o celular
   // em pé empilha as colunas), na ordem da Configuração
-  for (const tema of ['light', 'dark']) {
+  for (const tema of esquemasDaRodada()) {
     const nome = tema === 'dark' ? 'escuro' : 'claro';
     // (cada volta do zero: o filtro que a volta de antes desligou não pode chegar ligado)
     assert.equal((await preferir(limpo)).status, 200);

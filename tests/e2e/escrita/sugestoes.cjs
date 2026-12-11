@@ -19,6 +19,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync, readdirSync, renameSync } = require('node:fs');
 const { join } = require('node:path');
 const { checksVerdes, escolherNoBalao } = require('../coerencia.cjs');
+const { esquemasDaRodada } = require('../variantes.cjs');
 
 const { LIA, MARINA, subirEscrita } = require('./comum.cjs');
 let chromium, devices;
@@ -232,7 +233,7 @@ async function principal() {
     console.log('✔ a sugestão seguinte chega ao vivo');
 
     // no celular, claro e escuro: o balão é a folha de baixo, sem rolar para o lado
-    for (const tema of ['light', 'dark']) {
+    for (const tema of esquemasDaRodada()) {
       const c = await entrar(navegador, s.url, `#/roteiros/${marina.id}`, MARINA, { ...devices['iPhone 13'], colorScheme: tema });
       await c.p.waitForSelector('.texto-escrita .sugestao-inserido', { timeout: 20000 });
       await c.p.locator('.texto-escrita .sugestao-inserido').tap();

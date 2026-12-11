@@ -32,6 +32,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { checksVerdes, letraAMao, lugarDaLupa, riscosRetos, rolagemNosCantos, sobreposicoes, textosInclinados } = require('./coerencia.cjs');
+const { ESTILOS, temasDaRodada, variantes } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium;
@@ -194,7 +195,7 @@ async function coerente(p, onde) {
 /** As capturas do Rui no computador e no celular, claro e escuro. */
 async function capturasDe(b, s, nome) {
   for (const celular of [false, true])
-    for (const modo of ['claro', 'escuro']) {
+    for (const modo of temasDaRodada()) {
       const { ctx, p, erros } = await abrir(b, s, { celular, modo });
       if (!SO_ANTES) await coerente(p, `${nome} no ${celular ? 'celular' : 'computador'} ${modo}`);
       await capturar(p, `${nome}-${celular ? 'celular' : 'computador'}-${modo}`);
@@ -293,18 +294,18 @@ async function rodar() {
       await ctx.close();
     }
     /* ---------- 6b. só com a Escala da edição (#380): as Ausências, sem Hoje na edição nem Amanhã ---------- */
-    for (const celular of [false, true])
-      for (const modo of ['claro', 'escuro']) {
-        const { ctx, p, erros } = await abrir(b, s, { email: EDU, celular, modo });
-        assert.deepEqual(await p.locator('.hoje-bloco').evaluateAll((bs) => bs.map((e) => e.dataset.bloco).filter((x) => x !== 'avisos')), ['ausencias']);
-        const ausencias = await texto(vivos(p, 'ausencias', '.hoje-ausencia'));
-        assert.equal(ausencias.length, 2);
-        assert.match(ausencias.find((a) => a.includes('Lia')), /^LM Lia Moraes folga · amanhã “consulta médica” marcada por Bia Nunes/);
-        await coerente(p, `o Hoje da Escala da edição no ${celular ? 'celular' : 'computador'} ${modo}`);
-        await capturar(p, `hoje-escala-da-edicao-${celular ? 'celular' : 'computador'}-${modo}`);
-        assert.deepEqual(erros, []);
-        await ctx.close();
-      }
+    for (const { aparelho, tema: modo } of variantes({ temas: ['claro', 'escuro'], aparelhos: ['computador', 'celular'], sempre: { aparelhos: ['computador', 'celular'] } })) {
+      const celular = aparelho === 'celular';
+      const { ctx, p, erros } = await abrir(b, s, { email: EDU, celular, modo });
+      assert.deepEqual(await p.locator('.hoje-bloco').evaluateAll((bs) => bs.map((e) => e.dataset.bloco).filter((x) => x !== 'avisos')), ['ausencias']);
+      const ausencias = await texto(vivos(p, 'ausencias', '.hoje-ausencia'));
+      assert.equal(ausencias.length, 2);
+      assert.match(ausencias.find((a) => a.includes('Lia')), /^LM Lia Moraes folga · amanhã “consulta médica” marcada por Bia Nunes/);
+      await coerente(p, `o Hoje da Escala da edição no ${aparelho} ${modo}`);
+      await capturar(p, `hoje-escala-da-edicao-${aparelho}-${modo}`);
+      assert.deepEqual(erros, []);
+      await ctx.close();
+    }
     ok('só com a Escala da edição: as Ausências que chegaram (com o motivo), sem Hoje na edição nem Amanhã (#380)');
 
     /* ---------- 7. as capturas, o celular e os 5 estilos ---------- */
@@ -316,16 +317,14 @@ async function rodar() {
         assert.deepEqual(erros, []);
         await ctx.close();
       }
-    for (const estilo of ['classico', 'gradientes', 'careta', 'retro', 'cyber']) {
+    for (const { estilo, tema: modo } of variantes({ temas: ['claro', 'escuro'], estilos: ESTILOS })) {
       assert.equal((await como(RUI)('/eu/preferencias', { method: 'PUT', body: JSON.stringify({ 'tema.estilo': estilo }) })).status, 200);
-      for (const modo of ['claro', 'escuro']) {
-        const { ctx, p, erros } = await abrir(b, s, { modo });
-        assert.equal(await p.evaluate(() => document.documentElement.getAttribute('data-estilo')), estilo === 'classico' ? null : estilo);
-        await coerente(p, `o Hoje do Produtor da edição no ${estilo} ${modo}`);
-        if (estilo !== 'classico' && modo === 'claro') await capturar(p, `hoje-produtor-da-edicao-computador-claro-${estilo}`);
-        assert.deepEqual(erros, []);
-        await ctx.close();
-      }
+      const { ctx, p, erros } = await abrir(b, s, { modo });
+      assert.equal(await p.evaluate(() => document.documentElement.getAttribute('data-estilo')), estilo === 'classico' ? null : estilo);
+      await coerente(p, `o Hoje do Produtor da edição no ${estilo} ${modo}`);
+      if (estilo !== 'classico' && modo === 'claro') await capturar(p, `hoje-produtor-da-edicao-computador-claro-${estilo}`);
+      assert.deepEqual(erros, []);
+      await ctx.close();
     }
     assert.equal((await como(RUI)('/eu/preferencias', { method: 'PUT', body: JSON.stringify({ 'tema.estilo': 'classico' }) })).status, 200);
     ok('os 5 estilos, no claro e no escuro, e o celular: as checagens de coerência e nada vaza');

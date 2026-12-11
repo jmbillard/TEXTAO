@@ -112,11 +112,11 @@ const QUADRO_DO_TRELLO = { colunas: 'trello', subgrupo: 'dia', ordem: {}, semSep
 /** O endereço da API do servidor montado (o `montar` deste processo). */
 let apiMontada = '';
 
-/** Abre a tela pelo helper (`chegar.cjs`), com o vocabulário fictício e o quadro na opção Trello; `leituras` junta as
+/** Abre a tela pelo helper (`chegar.cjs`; `ondeChegar` é o nome da tabela TELAS, ou um endereço `#/…` fora dela), com o vocabulário fictício e o quadro na opção Trello; `leituras` junta as
     leituras das Produções (a releitura a cada minuto). */
-async function abrir(navegador, url, opcoes, hash = '#/designer/producoes', { relogio = false, email = LIA, vocab = VOCAB, colunas = 'trello' } = {}) {
+async function abrir(navegador, url, opcoes, ondeChegar = 'producoes', { relogio = false, email = LIA, vocab = VOCAB, colunas = 'trello' } = {}) {
   const leituras = [];
-  const tela = await abrirTela(navegador, { url, api: apiMontada }, hash || '#', {
+  const tela = await abrirTela(navegador, { url, api: apiMontada }, ondeChegar || '#', {
     pessoa: email,
     contexto: opcoes,
     // vocab null: o vocabulário de verdade do servidor (#281: a atração cadastrada entra nele)

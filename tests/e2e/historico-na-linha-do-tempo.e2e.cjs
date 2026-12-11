@@ -16,6 +16,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync, readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
+const { temasDaRodada } = require('./variantes.cjs');
 
 let chromium;
 try {
@@ -197,7 +198,7 @@ async function naRevisao(navegador, s, { tema, celular }) {
   const navegador = await chromium.launch();
   let falhou = false;
   try {
-    for (const tema of ['claro', 'escuro']) for (const celular of process.env.SO_CELULAR ? [true] : [false, true]) await naRevisao(navegador, s, { tema, celular });
+    for (const tema of temasDaRodada()) for (const celular of process.env.SO_CELULAR ? [true] : [false, true]) await naRevisao(navegador, s, { tema, celular });
   } catch (e) {
     falhou = true;
     console.error(e);

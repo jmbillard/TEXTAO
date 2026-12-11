@@ -20,6 +20,7 @@
 const assert = require('node:assert/strict');
 const { mkdirSync, renameSync } = require('node:fs');
 const { join } = require('node:path');
+const { esquemasDaRodada } = require('../variantes.cjs');
 const { checksVerdes } = require('../coerencia.cjs');
 
 const { LIA, MARINA, subirEscrita } = require('./comum.cjs');
@@ -340,12 +341,13 @@ async function principal() {
   for (const email of [LIA, MARINA, DAVI]) await como(email)('/eu/tour', { method: 'POST' });
   const navegador = await chromium.launch();
   try {
+    // os dois aparelhos ficam nos dois modos; o escuro de cada um, só no visual
     const rodadas = [
       { aparelho: 'iPhone 13', tema: 'light', sufixo: 'iphone-claro', video: 'escrever-celular-iphone-claro' },
       { aparelho: 'Pixel 7', tema: 'dark', sufixo: 'android-escuro' },
       { aparelho: 'iPhone 13', tema: 'dark', sufixo: 'iphone-escuro' },
       { aparelho: 'Pixel 7', tema: 'light', sufixo: 'android-claro' },
-    ];
+    ].filter((r) => esquemasDaRodada().includes(r.tema));
     for (const r of rodadas) {
       const id = await aMarinaEscreve(navegador, s, como, r);
       console.log(`✔ ${r.sufixo}: o convite, a barra acima do teclado, os tipos, o "/", a Arte, o Comentar, as colunas empilhadas e a aprovação`);

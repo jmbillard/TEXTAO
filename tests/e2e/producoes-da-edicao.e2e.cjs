@@ -17,6 +17,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { checksVerdes, lugarDaLupa, itensDoMenuDoCard, noMenuDoCard } = require('./coerencia.cjs');
+const { esquemasDaRodada } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium, devices;
@@ -263,7 +264,7 @@ async function aProdutora(navegador, url) {
 
 async function asCapturas(navegador, url) {
   for (const [onde, opcoes] of [['computador', {}], ['celular', devices['iPhone 13']]])
-    for (const tema of ['light', 'dark']) {
+    for (const tema of esquemasDaRodada()) {
       if (onde === 'computador' && tema === 'light') continue;
       const nome = `${onde}-${tema === 'dark' ? 'escuro' : 'claro'}`;
       for (const [quem, email] of [['editora', CARLA], ['produtora', PAULA]]) {
@@ -314,7 +315,7 @@ async function asFotosDo302(navegador, url, db, api) {
   await fetch(`${api}/pauta/editada`, { method: 'POST', headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': CARLA }, body: JSON.stringify({ dia: hoje, claquete: NOVELA, estado: 'editando' }) });
   for (const [funcao, email, hash] of [['designer', DORA, '#/designer/producoes'], ['editor', CARLA, '#/editor/producoes']])
     for (const [tela, opcoes] of [['computador', { viewport: { width: 1440, height: 900 } }], ['celular', devices['iPhone 13']]])
-      for (const tema of ['light', 'dark']) {
+      for (const tema of esquemasDaRodada()) {
         const nome = `${funcao}-${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
         const celular = tela === 'celular';
         const ctx = await navegador.newContext({ extraHTTPHeaders: { 'cf-access-authenticated-user-email': email }, deviceScaleFactor: 2, ...opcoes, colorScheme: tema });

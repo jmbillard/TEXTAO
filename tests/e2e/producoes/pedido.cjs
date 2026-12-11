@@ -4,6 +4,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { botoesDescentrados } = require('../coerencia.cjs');
 const { visualizacao, CHEFE, COMPUTADOR, EDU, LIA, PDF_DE_MENTIRA, abrir, assentou, capturar, capturarOCardEm, card, cardDe, coluna, devices, dm, ladoALado, leiturasDaLista, semRolagemDeLado, textos } = require('./comum.cjs');
+const { esquemasDaRodada } = require('../variantes.cjs');
 
 /* ---------- #296: o botão principal que estica centra o texto ---------- */
 /**
@@ -20,7 +21,7 @@ async function asFotosDo296(navegador, url, db) {
   db.prepare("UPDATE usuarios SET papel = 'designer', pracas = NULL WHERE email = ?").run(LIA);
   const festa = `Festa na Praça ${dm(3)} SP`;
   const TELAS = [['celular', devices['iPhone 13']], ['computador', { viewport: { width: 1440, height: 900 } }]];
-  for (const [tela, opcoes] of TELAS) for (const tema of ['light', 'dark']) {
+  for (const [tela, opcoes] of TELAS) for (const tema of esquemasDaRodada()) {
     db.prepare('DELETE FROM rascunhos_do_pedido').run();
     const { ctx, p } = await abrir(navegador, url, { ...opcoes, colorScheme: tema });
     p.setDefaultTimeout(20_000);
@@ -128,7 +129,7 @@ async function oPedidoAvulso(navegador, url, db, chamadasAoTrello, cardsCriados,
   };
   // o rascunho guardado (#289) de um passo (o fechado no Esc) não passa para o seguinte
   const semRascunho = () => db.prepare('DELETE FROM rascunhos_do_pedido').run();
-  for (const tema of ['light', 'dark']) {
+  for (const tema of esquemasDaRodada()) {
     semRascunho();
     const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 }, colorScheme: tema });
     await abrirOSP(p);
@@ -533,7 +534,7 @@ async function asFotosDo289(navegador, url, db) {
   let n = 0;
   for (const [funcao, email] of [['designer', LIA], ['editor', EDU]])
     for (const [tela, opcoes] of TELAS)
-      for (const tema of ['light', 'dark']) {
+      for (const tema of esquemasDaRodada()) {
         const nome = `${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
         // o Pedido avulso
         {

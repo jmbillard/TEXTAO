@@ -17,6 +17,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
+const { abrirTela } = require('./chegar.cjs');
 const { checksVerdes, rolagemNosCantos, escolherNoBalao } = require('./coerencia.cjs');
 
 let chromium;
@@ -55,18 +56,18 @@ async function prepararTudo(api) {
   assert.equal((await chefe('/roteiros-escritos', { method: 'POST', body: JSON.stringify({ id: ID, titulo: `Show da Tarde ${diaMes(mais(hoje, 1))}` }) })).status, 201);
 }
 
-async function abrir(navegador, url, hash, opcoes = {}, { relogio = true } = {}) {
-  const ctx = await navegador.newContext({ extraHTTPHeaders: { 'cf-access-authenticated-user-email': CHEFE }, viewport: { width: 1440, height: 1000 }, colorScheme: 'dark', ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}), ...opcoes });
-  await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(CHEFE), url }]);
-  await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: VOCAB }));
-  await ctx.route((u) => u.pathname === '/api/eu/tour', (r) => r.fulfill({ json: { ok: true } }));
-  const p = await ctx.newPage();
-  const erros = [];
-  p.on('pageerror', (e) => erros.push(String(e)));
-  // o relógio a partir do meio-dia de hoje: da meia-noite às 6h, o dia da pauta ainda é o de ontem
-  if (relogio) await p.clock.setSystemTime(new Date(sp(hoje, '12:00')));
-  await p.goto(`${url}${hash}`);
-  return { ctx, p, erros };
+async function abrir(navegador, servidor, tela, { id, relogio = true } = {}) {
+  return abrirTela(navegador, servidor, tela, {
+    pessoa: CHEFE,
+    id,
+    tema: 'escuro',
+    vocab: VOCAB,
+    contexto: { viewport: { width: 1440, height: 1000 } },
+    // o relógio a partir do meio-dia de hoje: da meia-noite às 6h, o dia da pauta ainda é o de ontem
+    async antes({ p }) {
+      if (relogio) await p.clock.setSystemTime(new Date(sp(hoje, '12:00')));
+    },
+  });
 }
 const capturar = async (p, nome, fullPage = false) => {
   if (!CAPTURAS) return;
@@ -91,9 +92,10 @@ async function regrasDeUI(p, onde, seletor) {
   await semRolagemDeLado(p, onde);
 }
 
-async function aprovarNaPagina(navegador, url, api) {
+async function aprovarNaPagina(navegador, servidor) {
+  const { api } = servidor;
   // a sala do roteiro (o WebSocket) com o relógio de verdade
-  const { ctx, p, erros } = await abrir(navegador, url, `#/roteiros/${ID}`, {}, { relogio: false });
+  const { ctx, p, erros } = await abrir(navegador, servidor, 'roteiro', { id: ID, relogio: false });
   await p.waitForSelector('.folha-escrita:not(.chegando)', { timeout: 15000 });
   // a Chefe escreve na folha (a sala guarda o texto): a arte na frase (Ctrl+U no selecionado) e um trecho de arte
   await p.waitForFunction(() => document.activeElement?.closest('.texto-escrita') !== null);
@@ -130,8 +132,8 @@ async function aprovarNaPagina(navegador, url, api) {
   return fila.meta.claquete;
 }
 
-async function naEntrada(navegador, url, claquete) {
-  const { ctx, p, erros } = await abrir(navegador, url, '#/designer/producoes');
+async function naEntrada(navegador, servidor, claquete) {
+  const { ctx, p, erros } = await abrir(navegador, servidor, 'producoes');
   const card = p.locator('.quadro-coluna[data-coluna="entrada"] .prod-card', { has: p.locator('.prod-claquete', { hasText: claquete }) });
   await card.waitFor({ timeout: 15000 });
   assert.match(await card.locator('.barra-das-artes-conta').first().innerText(), /\/2$/, 'as duas artes marcadas');
@@ -142,8 +144,8 @@ async function naEntrada(navegador, url, claquete) {
   await ctx.close();
 }
 
-async function naPauta(navegador, url, claquete) {
-  const { ctx, p, erros } = await abrir(navegador, url, `#/pauta/dia/${hoje}`);
+async function naPauta(navegador, servidor, claquete) {
+  const { ctx, p, erros } = await abrir(navegador, servidor, 'pauta-do-dia', { id: hoje });
   await p.locator('.pauta-sanfona').waitFor();
   const lista = p.locator('.pauta-para-escalar');
   await lista.waitFor();
@@ -182,11 +184,11 @@ async function principal() {
   const navegador = await chromium.launch();
   let falhou = false;
   try {
-    const claquete = await aprovarNaPagina(navegador, s.url, s.api);
+    const claquete = await aprovarNaPagina(navegador, s);
     console.log(`ok: aprovado na página, ${claquete} foi sozinho para a fila, sem o Enviar`);
-    await naEntrada(navegador, s.url, claquete);
+    await naEntrada(navegador, s, claquete);
     console.log('ok: a Produção nasceu na Entrada, com as duas artes, sem o Trello');
-    await naPauta(navegador, s.url, claquete);
+    await naPauta(navegador, s, claquete);
     console.log('ok: no "para escalar" da Pauta, e arrastada para a Elis: a Pauta montada');
   } catch (e) {
     falhou = true;

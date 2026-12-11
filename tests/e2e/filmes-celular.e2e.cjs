@@ -29,6 +29,7 @@ const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const zlib = require('node:zlib');
 const { subir } = require('./tour.e2e.cjs');
+const { assentou } = require('./chegar.cjs');
 
 let chromium, devices;
 try {
@@ -489,6 +490,8 @@ async function naSequencia(p) {
   assert.deepEqual(titulos, SEQUENCIA_A, 'a ordem: as sessões próprias por data');
   // a imagem de cima está ampliada no pôster do Kong, com o contorno à mão
   await p.waitForFunction(() => [...document.querySelectorAll('.sequencia-imagem img')].every((i) => i.complete && i.naturalWidth > 0), null, { timeout: 15000 });
+  // a sequência entra animada: mede depois de ela assentar
+  await assentou(p);
   const parado = await imagemAgora(p);
   assert.ok(parado.zoom > 1.5, `a imagem amplia o pôster (zoom ${parado.zoom})`);
   assert.equal(await p.locator('.sequencia-imagem .camada').first().locator('.contorno').count(), 1, 'o contorno no pôster atual');

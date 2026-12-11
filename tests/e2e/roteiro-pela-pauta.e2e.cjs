@@ -27,6 +27,7 @@ const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { aprovadoNoBanco } = require('./aprovado.cjs');
 const { checksVerdes, rolagemNosCantos } = require('./coerencia.cjs');
+const { esquemasDaRodada } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium, devices;
@@ -542,13 +543,13 @@ async function principal() {
   const navegador = await chromium.launch();
   let falhou = false;
   try {
-    for (const tema of ['light', 'dark']) await aEdicaoPelaPauta(navegador, s.url, s.api, tema);
+    for (const tema of esquemasDaRodada()) await aEdicaoPelaPauta(navegador, s.url, s.api, tema);
     await aAutoraPelaPauta(navegador, s.url);
     await peloCardDasProducoes(navegador, s.url);
-    for (const tema of ['light', 'dark']) await noCelular(navegador, s.url, tema);
-    for (const tema of ['light', 'dark']) await oAnexadoPelaPauta(navegador, s.url, tema);
+    for (const tema of esquemasDaRodada()) await noCelular(navegador, s.url, tema);
+    for (const tema of esquemasDaRodada()) await oAnexadoPelaPauta(navegador, s.url, tema);
     await oAnexadoPeloLink(navegador, s.url);
-    for (const tema of ['light', 'dark']) await oAnexadoNoCelular(navegador, s.url, tema);
+    for (const tema of esquemasDaRodada()) await oAnexadoNoCelular(navegador, s.url, tema);
   } catch (e) {
     falhou = true;
     console.error(e);

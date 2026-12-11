@@ -62,7 +62,7 @@ async function semLado(p, onde) {
   try {
     for (const largura of [390, 360]) {
       const aparelho = { ...devices['iPhone 13'], viewport: { width: largura, height: 780 } };
-      const { ctx, p, erros } = await abrir(c.navegador, c.url, { ...aparelho, colorScheme: 'light' }, '#/', { email: LIA });
+      const { ctx, p, erros } = await abrir(c.navegador, c.url, { ...aparelho, colorScheme: 'light' }, 'hoje', { email: LIA });
       await p.waitForTimeout(1200);
       const conferir = async (onde) => {
         achados[`${largura} ${onde}`] = await p.evaluate(passamDaLargura);
@@ -111,7 +111,7 @@ async function semLado(p, onde) {
     // o celular deitado: o quadro das Produções ainda rola de lado, e a página não
     {
       const deitado = { ...devices['iPhone 13 landscape'], colorScheme: 'light' };
-      const { ctx, p } = await abrir(c.navegador, c.url, deitado, '#/designer/producoes', { email: LIA });
+      const { ctx, p } = await abrir(c.navegador, c.url, deitado, 'producoes', { email: LIA });
       await p.locator('.quadro-grade').first().waitFor();
       await p.waitForTimeout(900);
       const grade = p.locator('.quadro-grade').first();
