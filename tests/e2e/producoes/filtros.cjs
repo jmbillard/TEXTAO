@@ -65,7 +65,7 @@ async function espacoEBusca(navegador, url, db, api, chamadasAoTrello) {
   assert.match(await topo.locator('h2').textContent(), /1 produção com/);
   assert.match(await topo.textContent(), /também as entregues há mais tempo · Esc limpa/);
   assert.equal(await designersDe(cardDe(p, 'Jogo Antigo')), 'Enzo Prado');
-  assert.ok(await p.locator('.quadro-conjunto[data-conjunto="trello:G5"]').isVisible(), 'a praça com o achado fica aberta');
+  assert.ok(await p.locator('.quadro-conjunto[data-conjunto="promeiro:pracas"]').isVisible(), 'a praça com o achado fica aberta');
   await semRolagemDeLado(p, 'a busca');
   await capturar(p, '25-producoes-busca');
   console.log(`ok: #350: o tempo da busca no Kanban (do teclado ao card na tela): ${tempoDaBusca} ms`);
@@ -269,28 +269,28 @@ async function filmesEVtsEFiltros(navegador, url, db, api) {
   const ligado = async (p, nome) => (await pilula(p, nome).getAttribute('aria-pressed')) === 'true';
   const numero = async (p, nome) => Number(await pilula(p, nome).locator('b').textContent());
   const guardou = (p) => p.waitForResponse((r) => new URL(r.url()).pathname === '/api/eu/preferencias' && r.request().method() === 'PUT' && r.ok());
-  const contaDosFilmes = async (p) => Number(await coluna(p, 'FILMES', 'filmes').locator('.quadro-coluna-n').textContent());
+  const contaDosFilmes = async (p) => (await contas(p, 'FILMES')).reduce((a, b) => a + b, 0);
   for (const tema of esquemasDaRodada()) {
     const nome = tema === 'dark' ? 'escuro' : 'claro';
     assert.equal((await preferir(limpo)).status, 200);
     const { ctx, p, erros, aoTrello } = await abrir(navegador, url, { viewport: { width: 1920, height: 1000 }, colorScheme: tema });
     await cardDe(p, 'Festa na Praça').waitFor();
-    // #419: os Filmes e os VTs aparecem junto com as praças, lado a lado, na ordem da Configuração (#520: no quadro, na
-    // opção Trello, um conjunto por praça); os VTs com as colunas das praças, os Filmes com a coluna deles
+    // #419: os Filmes aparecem ao lado das praças (#520: no quadro, a coluna Filmes e a das Praças, onde os VTs ficam
+    // com as colunas das outras praças e a sigla no card)
     await quieta(p);
-    const conjuntos = await p.locator('.quadro-conjunto').evaluateAll((js) => js.filter((j) => !j.closest('.saindo')).map((j) => j.dataset.conjunto.replace('trello:', '')));
-    assert.deepEqual(conjuntos.filter((j) => ['G5', 'FILMES', 'VTS', 'SP'].includes(j)), ['G5', 'FILMES', 'VTS', 'SP'], `lado a lado com as praças, na ordem da Configuração (${conjuntos})`);
+    const conjuntos = await p.locator('.quadro-conjunto').evaluateAll((js) => js.filter((j) => !j.closest('.saindo')).map((j) => j.dataset.conjunto));
+    assert.deepEqual(conjuntos, ['promeiro:filmes', 'promeiro:pracas'], `a Filmes ao lado das Praças (${conjuntos})`);
     assert.equal(await contaDosFilmes(p), 1);
     assert.deepEqual(await contas(p, 'VTS'), [1, 1, 0]);
-    assert.deepEqual(await textos(p.locator('.quadro-conjunto[data-conjunto="trello:VTS"] .quadro-coluna-texto')), ['Entrada', 'Produzindo', 'Entregue']);
-    assert.deepEqual(await claquetes(p, 'FILMES', 'filmes'), ['Filme da Tarde'], '#522: o título do filme, sem a data');
+    assert.deepEqual(await textos(p.locator('.quadro-conjunto[data-conjunto="promeiro:pracas"] .quadro-coluna-texto')), ['Entrada', 'Produzindo', 'Entregue']);
+    assert.deepEqual(await claquetes(p, 'FILMES', 'entrada'), ['Filme da Tarde'], '#522: o título do filme, sem a data');
     assert.deepEqual(await claquetes(p, 'VTS', 'entrada'), [`VT Upfront ${dm(6)}`]);
     assert.deepEqual(await claquetes(p, 'VTS', 'produzindo'), [`RIO VT Convenção ${dm(5)}`]);
     // o card num bloco só: nem o filme nem os VTs se repetem na praça
     for (const c of ['Filme da Tarde', 'VT Upfront', 'RIO VT Convenção']) assert.equal(await cardDe(p, c).count(), 1, `${c} uma vez só`);
     // a mesma grade das praças: com espaço, os cards de uma coluna lado a lado; nada passa da borda; nada de unha
     assert.deepEqual(await passamDaBorda(p), [], 'nos blocos novos, nada passa da borda do card');
-    assert.ok(await p.locator('.quadro-conjunto:is([data-conjunto="trello:FILMES"], [data-conjunto="trello:VTS"]) :is(.quadro-coluna, .prod-card)').evaluateAll((es) => es.every((e) => parseFloat(getComputedStyle(e).borderLeftWidth) <= 1 && ![...getComputedStyle(e).boxShadow.matchAll(/(-?[\d.]+)px -?[\d.]+px[^,]*inset|inset[^,]*?(-?[\d.]+)px/g)].some((m) => Math.abs(parseFloat(m[1] ?? m[2])) > 1))), 'nada de unha (a borda esquerda grossa ou a sombra de dentro para o lado)');
+    assert.ok(await p.locator('.quadro-conjunto:is([data-conjunto="promeiro:filmes"], [data-conjunto="promeiro:pracas"]) :is(.quadro-coluna, .prod-card)').evaluateAll((es) => es.every((e) => parseFloat(getComputedStyle(e).borderLeftWidth) <= 1 && ![...getComputedStyle(e).boxShadow.matchAll(/(-?[\d.]+)px -?[\d.]+px[^,]*inset|inset[^,]*?(-?[\d.]+)px/g)].some((m) => Math.abs(parseFloat(m[1] ?? m[2])) > 1))), 'nada de unha (a borda esquerda grossa ou a sombra de dentro para o lado)');
     await capturar(p, `50-producoes-filmes-e-vts-${nome}`);
 
     // os filtros: na Dock (#521), com o número de cada um
@@ -305,7 +305,7 @@ async function filmesEVtsEFiltros(navegador, url, db, api) {
       // #261, as vagas: o que sai com o filtro fecha o espaço aos poucos (o primeiro dia da Entrada do SP, que sai
       // inteiro), e o de baixo, na mesma coluna, sobe sem pular
       await p.evaluate(() => {
-        const subs = [...document.querySelectorAll('.quadro-coluna[data-alvo="trello:SP/entrada"] .quadro-subgrupo')];
+        const subs = [...document.querySelectorAll('.quadro-coluna[data-alvo="promeiro:pracas/entrada"] .quadro-subgrupo')];
         subs[0].setAttribute('data-medir', 'sai');
         subs[1]?.setAttribute('data-medir', 'vizinho');
       });
@@ -321,7 +321,7 @@ async function filmesEVtsEFiltros(navegador, url, db, api) {
     assert.deepEqual(JSON.parse((await gravou).request().postData()), { 'producoes.filtros': { semDesigner: false, meus: true } });
     await p.waitForFunction(() => !document.querySelector('.quadro-coluna .vaga-y.saindo'));
     assert.equal(await ligado(p, 'meus cards'), true);
-    assert.deepEqual(await p.locator('.quadro-grade .prod-card').evaluateAll((cs) => cs.filter((c) => c.checkVisibility() && !c.closest('.saindo')).map((c) => c.closest('.quadro-conjunto').dataset.conjunto)), ['trello:VTS']);
+    assert.deepEqual(await p.locator('.quadro-grade .prod-card').evaluateAll((cs) => cs.filter((c) => c.checkVisibility() && !c.closest('.saindo')).map((c) => c.closest('.quadro-conjunto').dataset.conjunto)), ['promeiro:pracas']);
     assert.deepEqual(await claquetes(p, 'VTS', 'produzindo'), [`RIO VT Convenção ${dm(5)}`]);
     // #266: com "meus cards", o SP (sem card da Lia) fica vazio; as contagens acompanham
     assert.deepEqual(await contas(p, 'SP'), [0, 0, 0], 'as contagens acompanham');
@@ -342,6 +342,8 @@ async function filmesEVtsEFiltros(navegador, url, db, api) {
     // só "sem designer": a Novela (da Dora e do Enzo) e o VT do Rio saem
     await pilula(p, 'meus cards').click();
     await p.waitForFunction(() => !document.querySelector('.quadro-coluna .vaga-y.saindo'));
+    await p.locator('.prod-card', { hasText: 'RIO VT Convenção' }).waitFor({ state: 'detached' });
+    await quieta(p);
     assert.deepEqual(await contas(p, 'VTS'), [1, 0, 0]);
     assert.equal(await cardDe(p, 'Novela Sinfonia').count(), 0);
     await quieta(p);
@@ -378,12 +380,12 @@ async function filmesEVtsEFiltros(navegador, url, db, api) {
     await abrirAsPracas(p, ['FILMES']);
     await quieta(p);
     await mudarNoCard(p, cardDe(p, 'Filme da Tarde'));
-    await coluna(p, 'FILMES', 'filmes').locator('.prod-card[data-etapa="produzindo"]', { hasText: 'Filme da Tarde' }).waitFor();
+    await coluna(p, 'FILMES', 'produzindo').locator('.prod-card[data-etapa="produzindo"]', { hasText: 'Filme da Tarde' }).waitFor();
     await p.waitForFunction((s) => !document.querySelector(s), INDO);
     assert.equal(await contaDosFilmes(p), 1, 'pego, o filme fica na coluna dos Filmes, em Produzindo');
     assert.equal(await coluna(p, 'G5', 'produzindo').locator('.prod-card', { hasText: 'Filme da Tarde' }).count(), 0, 'e não vai para a praça');
     await mudarNoCard(p, cardDe(p, 'Filme da Tarde'), 'entrada');
-    await coluna(p, 'FILMES', 'filmes').locator('.prod-card[data-etapa="entrada"]', { hasText: 'Filme da Tarde' }).waitFor();
+    await coluna(p, 'FILMES', 'entrada').locator('.prod-card[data-etapa="entrada"]', { hasText: 'Filme da Tarde' }).waitFor();
     await p.waitForFunction((s) => !document.querySelector(s), INDO);
     assert.deepEqual(erros, []);
     await ctx.close();
@@ -422,9 +424,9 @@ async function filmesEVtsEFiltros(navegador, url, db, api) {
     const alturas = await filtrosDaTela(cel.p).evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().height));
     assert.ok(alturas.length === 3 && alturas.every((h) => h >= DEDO), `no celular, as pílulas com 44px (${alturas})`);
     await semRolagemDeLado(cel.p, `celular ${nome}, com os filtros`);
-    const empilhados = await cel.p.locator('.quadro-conjunto').evaluateAll((js) => js.map((j) => [j.dataset.conjunto.replace('trello:', ''), j.getBoundingClientRect().top]));
+    const empilhados = await cel.p.locator('.quadro-conjunto').evaluateAll((js) => js.map((j) => [j.dataset.conjunto, j.getBoundingClientRect().top]));
     assert.ok(empilhados.every(([, y], i) => i === 0 || y > empilhados[i - 1][1]), `no celular, os conjuntos um embaixo do outro (${JSON.stringify(empilhados)})`);
-    assert.deepEqual(empilhados.map(([j]) => j).filter((j) => ['G5', 'FILMES', 'VTS', 'SP'].includes(j)), ['G5', 'FILMES', 'VTS', 'SP']);
+    assert.deepEqual(empilhados.map(([j]) => j), ['promeiro:filmes', 'promeiro:pracas']);
     await capturar(cel.p, `53-producoes-celular-filtros-${nome}`);
     await pilula(cel.p, 'meus cards').click();
     await cel.p.waitForFunction(() => !document.querySelector('.quadro-coluna .vaga-y.saindo'));

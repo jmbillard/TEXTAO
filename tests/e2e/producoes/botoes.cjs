@@ -1,7 +1,7 @@
 // Os botões, o arrastar e desfazer e o recolher.
 const assert = require('node:assert/strict');
 const { itensDoMenuDoCard } = require('../coerencia.cjs');
-const { COMPUTADOR, DEDO, EDU, aVista, INDO, LIA, RUI, abrir, arrastar, artesDoCard, assentou, calmo, capturar, capturarOCard, card, cardDe, claquetes, coluna, contas, designersDe, devices, dm, frasesDoTempo, gravarMovimento, leiturasDaLista, movimento, mudarNoCard, quieta, recolhidos, semAsLeituras, semRolagemDeLado, textos } = require('./comum.cjs');
+const { COMPUTADOR, DEDO, EDU, aVista, INDO, LIA, RUI, abrir, arrastar, artesDoCard, assentou, calmo, capturar, capturarOCard, card, cardDe, claquetes, coluna, contas, designersDe, diasDaPraca, devices, dm, frasesDoTempo, gravarMovimento, leiturasDaLista, movimento, mudarNoCard, quieta, recolhidos, semAsLeituras, semRolagemDeLado, textos } = require('./comum.cjs');
 
 async function osBotoes(navegador, url, chamadasAoTrello) {
   const { ctx, p, erros, aoTrello } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 }, colorScheme: 'light' });
@@ -127,7 +127,7 @@ async function osBotoes(navegador, url, chamadasAoTrello) {
   assert.deepEqual(chamadasAoTrello, [], 'a entrega sem card não vai ao Trello');
   assert.deepEqual(await contas(p, 'SP'), [1, 0, 2]);
   // as divisórias por dia: as duas, entregues hoje
-  assert.deepEqual(await textos(coluna(p, 'SP', 'entregue').locator('.prod-dia-nome')), ['hoje']);
+  assert.deepEqual(await diasDaPraca(p, 'SP', 'entregue'), ['hoje']);
   await capturar(p, '09-producoes-entregues');
   // recarregada, as duas ficam no Entregue
   await p.reload();
@@ -172,7 +172,7 @@ async function arrastarEDesfazer(navegador, url, chamadasAoTrello, trelloFalso) 
   // tingida com o contorno; só ela)
   const produzindoG5 = coluna(p, 'G5', 'produzindo');
   await arrastar(p, novela(), produzindoG5, async () => {
-    assert.deepEqual(await p.locator('.quadro-coluna[data-sobre]').evaluateAll((cs) => cs.map((c) => `${c.dataset.alvo} ${c.dataset.sobre}`)), ['trello:G5/produzindo aceita']);
+    assert.deepEqual(await p.locator('.quadro-coluna[data-sobre]').evaluateAll((cs) => cs.map((c) => `${c.dataset.alvo} ${c.dataset.sobre}`)), ['promeiro:pracas/produzindo aceita']);
     await capturar(p, '10-producoes-arrastando');
   });
   await coluna(p, 'G5', 'produzindo').locator('.prod-card', { hasText: 'Novela Sinfonia' }).waitFor();
@@ -223,9 +223,9 @@ async function arrastarEDesfazer(navegador, url, chamadasAoTrello, trelloFalso) 
   await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
   assert.deepEqual(await contas(p, 'G5'), [2, 0, 1], 'o desfeito fica depois de recarregar');
 
-  // soltar na coluna de outra praça não muda nada (#520: a coluna recusa, e o card volta com o aviso)
-  await arrastar(p, novela(), coluna(p, 'SP', 'produzindo'), async () => {
-    assert.equal(await coluna(p, 'SP', 'produzindo').getAttribute('data-sobre'), 'recusa');
+  // soltar na coluna de outro conjunto (a dos Filmes) não muda nada (#520: a coluna recusa, e o card volta com o aviso)
+  await arrastar(p, novela(), coluna(p, 'FILMES', 'entrada'), async () => {
+    assert.equal(await coluna(p, 'FILMES', 'entrada').getAttribute('data-sobre'), 'recusa');
   });
   await p.locator('.quadro-aviso[role="alert"]').waitFor();
   await assentou(p);
@@ -342,7 +342,7 @@ async function recolherEAbrir(navegador, url, chamadasAoTrello) {
   await p.mouse.move(pega.x + pega.width / 2 + 12, pega.y + pega.height / 2 + 4, { steps: 2 });
   const alvo = await entregueG5.locator('.quadro-coluna-topo').boundingBox();
   await p.mouse.move(alvo.x + alvo.width / 2, alvo.y + alvo.height / 2, { steps: 8 });
-  await p.waitForFunction(() => !document.querySelector('.quadro-coluna[data-alvo="trello:G5/entregue"]').hasAttribute('data-recolhida'));
+  await p.waitForFunction(() => !document.querySelector('.quadro-coluna[data-alvo="promeiro:pracas/entregue"]').hasAttribute('data-recolhida'));
   // de volta ao lugar de onde saiu, solto: nada muda
   await p.mouse.move(pega.x + pega.width / 2, pega.y + pega.height / 2, { steps: 8 });
   await p.mouse.up();
@@ -351,7 +351,7 @@ async function recolherEAbrir(navegador, url, chamadasAoTrello) {
   assert.deepEqual(chamadasAoTrello, [], 'recolher e abrir não vão ao Trello');
   // não fica guardado: recarregada, cada coluna como começa
   await p.reload();
-  await p.locator('.quadro-conjunto[data-conjunto="trello:G5"]').waitFor();
+  await p.locator('.quadro-conjunto[data-conjunto="promeiro:pracas"]').waitFor();
   await assentou(p);
   assert.equal(await coluna(p, 'G5', 'entregue').getAttribute('data-recolhida'), 'true', 'recarregada, a Entregue recolhida de novo');
   // no celular, o nome da coluna no tamanho do dedo
@@ -361,7 +361,7 @@ async function recolherEAbrir(navegador, url, chamadasAoTrello) {
   const toque = await cel.p.locator('.quadro-coluna-nome').evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().height));
   assert.ok(toque.every((h) => h >= DEDO), `no celular, o nome da coluna tem 44px (${toque})`);
   await coluna(cel.p, 'G5', 'entregue').locator('.quadro-coluna-nome').tap();
-  await cel.p.waitForFunction(() => !document.querySelector('.quadro-coluna[data-alvo="trello:G5/entregue"]').hasAttribute('data-recolhida'));
+  await cel.p.waitForFunction(() => !document.querySelector('.quadro-coluna[data-alvo="promeiro:pracas/entregue"]').hasAttribute('data-recolhida'));
   await semRolagemDeLado(cel.p, 'celular com a coluna aberta');
   await capturar(cel.p, '14-producoes-celular-recolhidos');
   assert.deepEqual(cel.erros, []);

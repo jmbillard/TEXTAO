@@ -175,7 +175,6 @@ function MenuNaVitrine() {
 /** A Dock das Produções (#521) com dados fictícios: as escolhas e os filtros mudam só na vitrine. */
 function DockNaVitrine({ comeca }: { comeca: 'aberta' | 'recolhida' | 'faixa' }) {
   const [layout, setLayout] = useState<'lista' | 'kanban'>('kanban');
-  const [colunas, setColunas] = useState<'trello' | 'promeiro'>('promeiro');
   const [subgrupo, setSubgrupo] = useState<'dia' | 'status' | null>('dia');
   const [ligados, setLigados] = useState<ReadonlySet<string>>(new Set(['prioridades']));
   const [desligadas, setDesligadas] = useState<ReadonlySet<string>>(new Set());
@@ -189,7 +188,6 @@ function DockNaVitrine({ comeca }: { comeca: 'aberta' | 'recolhida' | 'faixa' })
     <DockDasProducoes
       comeca={comeca}
       layout={{ opcoes: [{ id: 'lista', nome: 'Lista', icone: <Icone nome="lista" tam={14} traco={2} /> }, { id: 'kanban', nome: 'Kanban', icone: <Icone nome="quadro" tam={14} traco={2} /> }], escolhida: layout, escolher: setLayout }}
-      colunas={{ opcoes: [{ id: 'trello', nome: 'Trello', icone: <Icone nome="trello" tam={14} /> }, { id: 'promeiro', nome: 'PROMeiro', icone: <Marca icone /> }], escolhida: colunas, escolher: setColunas }}
       subgrupo={{ opcoes: [{ id: 'dia', nome: 'Dia', icone: <Icone nome="calendario" tam={14} traco={2} /> }, { id: 'status', nome: 'Status', icone: <Icone nome="etiqueta" tam={14} traco={2} /> }], escolhida: subgrupo, escolher: setSubgrupo }}
       filtros={(
         [
@@ -830,8 +828,8 @@ export const VITRINE: Record<string, NaVitrine> = {
     grupo: 'card',
     nota: 'O quadro das Produções com dados fictícios: arrastar muda a etapa só na vitrine.',
     variacoes: [
-      v('PROMeiro', () => <QuadroNaVitrine />, { largo: true }),
-      v('Trello, sem subgrupo', () => <QuadroNaVitrine inicial={{ ...QUADRO_DE_FABRICA, colunas: 'trello', subgrupo: null }} />, { largo: true }),
+      v('Padrão', () => <QuadroNaVitrine />, { largo: true }),
+      v('Sem subgrupo', () => <QuadroNaVitrine inicial={{ ...QUADRO_DE_FABRICA, subgrupo: null }} />, { largo: true }),
       v('a Lista', () => <QuadroNaVitrine linhas />, { largo: true }),
     ],
   },

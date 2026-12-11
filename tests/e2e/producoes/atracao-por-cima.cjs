@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { rolagemNosCantos, semCheckVerde } = require('../coerencia.cjs');
-const { visualizacao, CAPTURAS, CHEFE, COMPUTADOR, LIA, abrir, abrirAsPracas, assentou, cardDe, coluna, devices, ladoALado } = require('./comum.cjs');
+const { visualizacao, CAPTURAS, CHEFE, COMPUTADOR, LIA, abrir, abrirAsPracas, assentou, cardDe, coluna, devices, ladoALado, pedirNaPraca } = require('./comum.cjs');
 const { esquemasDaRodada, variantes, esquemaDe, ESTILOS } = require('../variantes.cjs');
 
 /**
@@ -179,9 +179,7 @@ async function aAtracaoPorCima(navegador, url, db, api) {
     const kanban = visualizacao(p, 'kanban');
     if ((await kanban.getAttribute('aria-checked')) !== 'true') await kanban.click();
     await p.waitForLoadState('networkidle');
-    await coluna(p, 'SP', 'entrada').getByRole('button', { name: '+ pedido' }).click();
-    const painel = p.getByRole('dialog');
-    await painel.locator('.pedido-avulso .cu-pracas').waitFor();
+    const painel = await pedirNaPraca(p, 'SP');
     await parar(p);
     await p.waitForLoadState('networkidle');
     const antes = await lugares(painel);

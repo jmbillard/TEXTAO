@@ -10,7 +10,7 @@
 // - arrastar entre colunas: a Cozinha (sem card) vai para Produzindo sem ir ao Trello; a Festa, da Entrada direto para a
 //   Entregue, risca a arte pendente, ganha a bolinha da Lia e o Trello falso recebe o checklist; o desfazer aparece;
 // - a troca recusada: o filme largado na Praças volta, com o aviso;
-// - a opção Trello: uma coluna por praça, sem a etiqueta da praça no card;
+// - sem o layout Trello: a Dock sem o seletor das colunas e o quadro sempre com as colunas do PROMeiro;
 // - a Lista: as colunas uma embaixo da outra;
 // - o celular em pé: as colunas empilhadas, sem rolar para o lado; na Lista, a linha compacta do card;
 // - no dedo: o toque rápido abre o card, o dedo que desliza rola a página sem levantar o card, e segurar 400 ms levanta o
@@ -19,7 +19,7 @@
 //   reserva sem imagem), e na Lista do celular o pôster pequeno ou nenhum;
 // - na Lista, arrastar de um grupo para outro muda a etapa;
 // - no teclado, ← e → no card mudam a etapa e o foco fica no card; um clique na divisória do dia recolhe o subgrupo;
-// - #521, a Dock: aberta, as quatro seções sem título, o topo com o das colunas, o recolher sem cobrir nada; o toque no
+// - #521, a Dock: aberta, as três seções sem título, o topo com o das colunas, o recolher sem cobrir nada; o toque no
 //   subgrupo escolhido desliga; as praças desligadas até não sobrar nada dão o aviso; recolher desliza a largura, com os
 //   mesmos separadores e os filtros sem a contagem, e fica lembrada; no celular deitado, recolhida; no celular em pé, a
 //   faixa presa no topo, só com os ícones e sem números, que troca com um toque.
@@ -86,7 +86,7 @@ const acimaDe = (l) => async () => {
 
 async function noComputador(m) {
   for (const tema of esquemasDaRodada()) {
-    const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...COMPUTADOR, colorScheme: tema }, undefined, { colunas: null });
+    const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...COMPUTADOR, colorScheme: tema });
     await pronto(p);
     if (tema === 'dark') {
       await capturar(p, `computador-${tema}`);
@@ -95,7 +95,6 @@ async function noComputador(m) {
       continue;
     }
     // PROMeiro: a Filmes e a Praças separada nas três etapas, a Entregue recolhida
-    assert.equal(await p.getByRole('radio', { name: 'PROMeiro' }).getAttribute('aria-checked'), 'true');
     assert.deepEqual(await alvos(p), ['promeiro:filmes/entrada', 'promeiro:pracas/entrada', 'promeiro:pracas/produzindo', 'promeiro:pracas/entregue']);
     assert.equal(await coluna(p, 'promeiro:pracas/entregue').getAttribute('data-recolhida'), 'true');
     assert.equal(await coluna(p, 'promeiro:pracas/entrada').locator('.quadro-coluna-origem').count(), 1, 'o ícone da coluna de origem');
@@ -194,15 +193,12 @@ async function noComputador(m) {
     await capturar(p, 'computador-aviso-do-arrasto');
     ok('a troca recusada: o card volta ao lugar com o aviso');
 
-    // a opção Trello: uma coluna por praça, sem a etiqueta da praça no card
-    await p.getByRole('radio', { name: 'Trello' }).click();
-    await assentou(p);
-    const doTrello = await alvos(p);
-    assert.ok(doTrello.every((a) => a.startsWith('trello:')) && new Set(doTrello.map((a) => a.split('/')[0])).size > 1, `uma praça por conjunto: ${doTrello}`);
-    assert.equal(await p.locator('.quadro-conjunto[data-etapas="separadas"] .prod-leve-sigla').count(), 0, 'sem a etiqueta da praça na coluna da praça');
-    await capturar(p, 'computador-trello');
-    await p.getByRole('radio', { name: 'PROMeiro' }).click();
-    ok('a opção Trello: uma praça por conjunto, sem a etiqueta da praça');
+    // sem o layout Trello: a Dock não tem o seletor das colunas, e o quadro é sempre o do PROMeiro (a Filmes e as Praças)
+    assert.equal(await p.getByRole('radio', { name: 'Trello' }).count(), 0, 'sem a opção Trello');
+    assert.equal(await p.locator('.dock-colunas').count(), 0, 'sem o seletor das colunas');
+    assert.ok((await alvos(p)).every((a) => a.startsWith('promeiro:')), `só as colunas do PROMeiro: ${await alvos(p)}`);
+    assert.equal(await p.locator('.quadro-conjunto[data-conjunto^="trello:"]').count(), 0, 'nenhuma praça por conjunto');
+    ok('sem o layout Trello: o quadro só com as colunas do PROMeiro e sem o seletor das colunas');
 
     // a Lista: as colunas uma embaixo da outra
     await p.getByRole('radio', { name: 'Lista' }).click();
@@ -220,7 +216,7 @@ async function noComputador(m) {
 
 async function noCelular(m) {
   for (const tema of esquemasDaRodada()) {
-    const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...CELULAR, colorScheme: tema }, undefined, { colunas: null });
+    const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...CELULAR, colorScheme: tema });
     await pronto(p);
     const caixas = await p.locator('.quadro-coluna').evaluateAll((cs) => cs.map((c) => c.getBoundingClientRect()));
     for (let i = 1; i < caixas.length; i++) assert.ok(caixas[i].top >= caixas[i - 1].bottom - 1, 'as colunas empilhadas');
@@ -259,13 +255,13 @@ const meioDoTexto = async (l) => {
 };
 /** A Cozinha de Vó (sem card no Trello: a troca não vai ao Trello) de volta na Entrada de SP, antes de abrir a tela. */
 const cozinhaNaEntrada = (m) => m.db.prepare("UPDATE producoes SET etapa = 'entrada' WHERE claquete LIKE 'Cozinha de Vó%'").run();
-/** A Entrada e a Produzindo de SP (na opção Trello) e o card da Cozinha de Vó na Entrada. */
+/** A Entrada e a Produzindo das Praças e o card da Cozinha de Vó (de SP) na Entrada. */
 async function umaEntradaComCard(p) {
-  const entrada = coluna(p, 'trello:SP/entrada');
+  const entrada = coluna(p, 'promeiro:pracas/entrada');
   const nome = 'Cozinha de Vó';
   const card = naColuna(entrada, nome);
   await card.waitFor();
-  return { entrada, produzindo: coluna(p, 'trello:SP/produzindo'), nome, card };
+  return { entrada, produzindo: coluna(p, 'promeiro:pracas/produzindo'), nome, card };
 }
 const naColuna = (col, nome) => col.locator('.prod-card.leve').filter({ has: col.page().locator('.prod-leve-titulo', { hasText: nome }) });
 
@@ -328,6 +324,7 @@ async function naListaEntreGrupos(m) {
   await naColuna(entrada, nome).scrollIntoViewIfNeeded();
   await arrastar(p, naColuna(entrada, nome), meioDe(produzindo));
   await naColuna(produzindo, nome).waitFor();
+  await naColuna(entrada, nome).waitFor({ state: 'detached' });
   assert.equal(await naColuna(entrada, nome).count(), 0, 'saiu do grupo da Entrada');
   await capturar(p, 'computador-lista-entre-grupos');
   await p.getByRole('radio', { name: 'Kanban' }).click();
@@ -381,15 +378,13 @@ const ligadosDoSubgrupo = (p) => p.locator('.dock-subgrupo [role="radio"][aria-c
 
 async function aDock(m) {
   for (const tema of esquemasDaRodada()) {
-    const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...COMPUTADOR, colorScheme: tema }, undefined, { colunas: null });
+    const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...COMPUTADOR, colorScheme: tema });
     await pronto(p);
-    // aberta: as quatro seções, sem título; o recolher no fim da linha do LAYOUT; as COLUNAS só Trello e PROMeiro
+    // aberta: as três seções, sem título e sem o seletor das colunas; o recolher no fim da linha do LAYOUT
     assert.equal(await dock(p).getAttribute('data-forma'), 'aberta');
-    assert.deepEqual(await rotulos(p), ['Layout', 'Colunas', 'Subgrupo', 'Filtros']);
+    assert.deepEqual(await rotulos(p), ['Layout', 'Subgrupo', 'Filtros']);
     assert.equal(await dock(p).locator(':is(h1, h2, h3)').count(), 0, 'sem título');
-    assert.deepEqual(await dock(p).locator('.dock-colunas [role="radio"]').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label'))), ['Trello', 'PROMeiro']);
-    // o ícone do PROMeiro com as cores dele também no escuro (o fundo da marca, não o da tinta do tema)
-    assert.equal(await dock(p).locator('.dock-colunas .marca-icone-fundo').evaluate((r) => getComputedStyle(r).fill), 'rgb(23, 22, 20)');
+    assert.equal(await dock(p).locator('.dock-colunas').count(), 0, 'sem o seletor das colunas');
     // o recolher não cobre nada: fica na linha do rótulo, acima do seletor, e a dica abre em cima
     const recolher = dock(p).getByRole('button', { name: 'Recolher a Dock' });
     const [caixaDoRecolher, layout] = await Promise.all([recolher.boundingBox(), dock(p).locator('.dock-visualizacao').boundingBox()]);
@@ -423,7 +418,7 @@ async function aDock(m) {
     await capturar(p, 'dock-subgrupo-desligado');
     await dock(p).locator('.dock-subgrupo [data-subgrupo="dia"]').click();
     await p.locator('.quadro-subgrupo').first().waitFor();
-    ok('a Dock aberta: as quatro seções, sem título, o topo com o das colunas; o toque no subgrupo escolhido desliga');
+    ok('a Dock aberta: as três seções (sem o seletor das colunas), sem título, o topo com o das colunas; o toque no subgrupo escolhido desliga');
 
     // as praças desligadas até não sobrar nada: o aviso no lugar do quadro; o desligar liga tudo de novo
     const ligada = dock(p).locator('.dock-pracas .cfg-filtro[aria-pressed="true"]');
@@ -444,7 +439,7 @@ async function aDock(m) {
     assert.ok(await dock(p).evaluate((d) => d.getAnimations().some((a) => a.transitionProperty === 'width')), 'a largura desliza');
     await p.waitForFunction(() => document.querySelector('aside.dock-das-producoes').getBoundingClientRect().width < 60);
     assert.equal(await dock(p).getAttribute('data-forma'), 'recolhida');
-    assert.equal(await dock(p).locator('.dock-fio:not(.dock-fio-curto)').count(), 4, 'o fio depois do abrir e entre as quatro seções');
+    assert.equal(await dock(p).locator('.dock-fio:not(.dock-fio-curto)').count(), 3, 'o fio depois do abrir e entre as três seções');
     assert.equal(await dock(p).locator('.seletor-com-icones-nome').count(), 0, 'só os ícones');
     const prio = dock(p).getByRole('button', { name: 'prioridades' });
     await prio.click();
@@ -468,7 +463,7 @@ async function aDock(m) {
 
   // com o movimento reduzido, a Dock troca direto
   {
-    const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...COMPUTADOR, reducedMotion: 'reduce' }, undefined, { colunas: null });
+    const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...COMPUTADOR, reducedMotion: 'reduce' });
     await pronto(p);
     await dock(p).getByRole('button', { name: 'Recolher a Dock' }).click();
     assert.equal(await dock(p).evaluate((d) => d.getAnimations({ subtree: true }).filter((a) => Number(a.effect?.getTiming().duration) > 1).length), 0, 'nada anima');
@@ -479,7 +474,7 @@ async function aDock(m) {
 
   // o celular deitado: a Dock, começando recolhida
   {
-    const { ctx, p, erros } = await abrir(m.navegador, m.url, { viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true }, undefined, { colunas: null });
+    const { ctx, p, erros } = await abrir(m.navegador, m.url, { viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true });
     await pronto(p);
     assert.equal(await dock(p).getAttribute('data-forma'), 'recolhida');
     assert.equal(await p.locator('.dock-faixa').count(), 0);
@@ -500,7 +495,7 @@ async function aDock(m) {
   }
   // o tablet continua como estava: começa recolhido e abre pelo botão
   {
-    const { ctx, p, erros } = await abrir(m.navegador, m.url, { viewport: { width: 1024, height: 768 }, isMobile: true, hasTouch: true }, undefined, { colunas: null });
+    const { ctx, p, erros } = await abrir(m.navegador, m.url, { viewport: { width: 1024, height: 768 }, isMobile: true, hasTouch: true });
     await pronto(p);
     assert.equal(await dock(p).getAttribute('data-forma'), 'recolhida');
     await dock(p).getByRole('button', { name: 'Abrir a Dock' }).tap();
@@ -512,7 +507,7 @@ async function aDock(m) {
 
   // o celular em pé: a faixa no topo do quadro, presa ao rolar, só com os ícones e sem números; um toque troca na hora
   for (const tema of esquemasDaRodada()) {
-    const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...CELULAR, colorScheme: tema }, undefined, { colunas: null });
+    const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...CELULAR, colorScheme: tema });
     await pronto(p);
     const faixa = p.locator('.dock-faixa');
     assert.equal(await dock(p).count(), 0, 'sem a Dock');
@@ -584,7 +579,7 @@ async function oCardDoFilme(m) {
   const cadastro = [{ id: 'recFilmeE2e', titulo: 'Filme da Tarde', ano: 2001 }, { id: 'recFilmeSemCapa', titulo: 'Filme Sem Capa', ano: null }];
   try {
     for (const tema of esquemasDaRodada()) {
-      const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...COMPUTADOR, colorScheme: tema }, undefined, { colunas: null });
+      const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...COMPUTADOR, colorScheme: tema });
       await ctx.route((u) => u.pathname === '/api/filmes/cadastro', (r) => r.fulfill({ json: cadastro }));
       await p.reload();
       await pronto(p);
@@ -620,7 +615,7 @@ async function oCardDoFilme(m) {
       await ctx.close();
     }
     // a Lista no celular em pé: a linha leva o pôster pequeno, ou nenhum
-    const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...CELULAR, colorScheme: 'light' }, undefined, { colunas: null });
+    const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...CELULAR, colorScheme: 'light' });
     await ctx.route((u) => u.pathname === '/api/filmes/cadastro', (r) => r.fulfill({ json: cadastro }));
     await p.reload();
     await pronto(p);
@@ -670,7 +665,7 @@ async function oCardLeveDePerto(m) {
         }
     return j;
   };
-  const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...COMPUTADOR, colorScheme: 'light' }, undefined, { colunas: null });
+  const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...COMPUTADOR, colorScheme: 'light' });
   await ctx.route((u) => u.pathname === '/api/producoes/por-praca', async (r) => {
     const res = await r.fetch();
     await r.fulfill({ response: res, json: ajustar(await res.json()) });

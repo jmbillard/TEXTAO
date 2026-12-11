@@ -1,6 +1,6 @@
-/* O quadro das Produções (#520, spec #519): os conjuntos da opção escolhida, da esquerda para a direita, cada um com as
-   colunas dele (src/modelo/quadroDasProducoes.ts). Trello: um conjunto por praça, nas três etapas, e os Filmes numa
-   coluna só. PROMeiro: a Filmes e as Praças, com as etapas automáticas (inteira enquanto todos estão na Entrada).
+/* O quadro das Produções (#520, spec #519): os conjuntos, da esquerda para a direita, cada um com as colunas dele
+   (src/modelo/quadroDasProducoes.ts): a Filmes e as Praças, com as etapas automáticas (inteira enquanto todos estão na
+   Entrada).
    O topo de cada coluna: a alça (a ordem dos conjuntos, por pessoa), o ícone da coluna de origem, a bolinha da etapa, o
    nome (o clique recolhe; a Entregue começa recolhida), a contagem em cinza, o asterisco do filtro da coluna, o
    "+ pedido" e o menu ⋮ (o "Separar em etapas automaticamente", a ordem pela data e o filtro das atrações). Dentro, os
@@ -11,7 +11,7 @@
    lugar com o aviso. A Lista é o mesmo quadro em linhas, uma coluna embaixo da outra. */
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ROTULO_DA_COLUNA, diaRecolhidoDeInicio, type BlocoDaPraca, type CardDaProducao, type ColunaDoBloco } from '../modelo/producoesPorPraca';
-import { avaliarArrasto, colunasDoConjunto, comOCardAntes, conjuntosDaOpcao, emBlocosDosAssociados, mudarAOrdemDosConjuntos, naOrdemDosConjuntos, naOrdemLivre, ordenarPelaData, porDia, porStatus, type CardComAssociados, type ColunaDoQuadro, type ConjuntoDoQuadro, type EscolhaDoQuadro, type OrdemDaColuna, type OrdemDosCards, type ResultadoDoArrasto, type Sentido, type SubgrupoNaColuna } from '../modelo/quadroDasProducoes';
+import { avaliarArrasto, colunasDoConjunto, comOCardAntes, conjuntosDoQuadro, emBlocosDosAssociados, mudarAOrdemDosConjuntos, naOrdemDosConjuntos, naOrdemLivre, ordenarPelaData, porDia, porStatus, type CardComAssociados, type ColunaDoQuadro, type ConjuntoDoQuadro, type EscolhaDoQuadro, type OrdemDaColuna, type OrdemDosCards, type ResultadoDoArrasto, type Sentido, type SubgrupoNaColuna } from '../modelo/quadroDasProducoes';
 import { diaEscrito } from '../modelo/prazo';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
 import { Dobra } from './ArtesQueRecolhem';
@@ -321,11 +321,10 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
   const emPe = useNoCelularEmPe();
   const densidade = linhas && emPe ? 'linha' : 'card';
   const eixo = linhas || emPe ? 'y' : 'x';
-  const opcao = escolha.colunas;
-  const todos = conjuntosDaOpcao(opcao, p.blocos, p.filmes);
+  const todos = conjuntosDoQuadro(p.blocos, p.filmes);
   const ordemDosConjuntos = naOrdemDosConjuntos(
     todos.map((j) => j.id),
-    escolha.ordem[opcao],
+    escolha.ordem.promeiro,
   );
   const conjuntos = ordemDosConjuntos.map((id) => todos.find((j) => j.id === id)!);
   const cardsDe = (j: ConjuntoDoQuadro) => {
@@ -514,13 +513,13 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
 
   /* ---------- as colunas à vista ---------- */
   const conjuntoNoAr = noAr ? noAr.de.slice(0, noAr.de.lastIndexOf('/')) : null;
-  const colunasDe = (j: ConjuntoDoQuadro) => colunasDoConjunto(j, cardsDe(j), { semSeparar: escolha.semSeparar.includes(j.id), noAr: conjuntoNoAr === j.id });
+  const colunasDe = (j: ConjuntoDoQuadro) => colunasDoConjunto(cardsDe(j), { semSeparar: escolha.semSeparar.includes(j.id), noAr: conjuntoNoAr === j.id });
   const vistos = p.aviso ? [] : conjuntos.map((j) => ({ j, colunas: colunasDe(j) })).filter((x) => x.colunas.length);
   const idsVistos = vistos.map((x) => x.j.id);
   const alca = useOrdemPelaAlca();
   const reordenar = {
-    mudar: (ids: string[]) => mudarEscolha({ ordem: { ...escolha.ordem, [opcao]: mudarAOrdemDosConjuntos(ordemDosConjuntos, ids) } }, false),
-    guardar: (ids: string[]) => mudarEscolha({ ordem: { ...escolha.ordem, [opcao]: mudarAOrdemDosConjuntos(ordemDosConjuntos, ids) } }, true),
+    mudar: (ids: string[]) => mudarEscolha({ ordem: { promeiro: mudarAOrdemDosConjuntos(ordemDosConjuntos, ids) } }, false),
+    guardar: (ids: string[]) => mudarEscolha({ ordem: { promeiro: mudarAOrdemDosConjuntos(ordemDosConjuntos, ids) } }, true),
   };
 
   // a volta da revisão: o card de antes à vista, mesmo na coluna ou no subgrupo que voltaram recolhidos (os começos
@@ -607,14 +606,13 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
     const n = col.cards.length;
     const fechada = recolhida(k, col);
     const etapa = col.etapa;
-    const nome = col.inteira ? j.nome : etapa ? ROTULO_DA_COLUNA[etapa] : j.nome;
-    const origem = j.etapas === 'automatica' && !col.inteira ? { nome: j.nome, icone: j.filmes ? ('filme' as const) : ('pino' as const) } : null;
-    const icone = col.inteira || col.id === 'filmes' ? (j.filmes ? 'filme' : j.etapas === 'automatica' ? 'pino' : null) : null;
-    const daPraca = j.etapas === 'separadas' ? j.blocos[0] : null;
+    const nome = col.inteira ? j.nome : ROTULO_DA_COLUNA[etapa];
+    const origem = !col.inteira ? { nome: j.nome, icone: j.filmes ? ('filme' as const) : ('pino' as const) } : null;
+    const icone = col.inteira ? (j.filmes ? 'filme' : 'pino') : null;
     const pos = idsVistos.indexOf(j.id);
     const pedirAqui = p.pedir && (etapa === 'entrada') && !j.filmes ? p.pedir : undefined;
     return (
-      <section key={k} className="quadro-coluna" data-alvo={k} data-coluna={col.id} data-recolhida={fechada || undefined} aria-label={`${daPraca ? `${daPraca} · ` : ''}${nome}`}>
+      <section key={k} className="quadro-coluna" data-alvo={k} data-coluna={col.id} data-recolhida={fechada || undefined} aria-label={nome}>
         <h3 className="quadro-coluna-topo">
           {idsVistos.length > 1 && (
             <Alca
@@ -634,8 +632,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
                 <Icone nome={origem.icone} tam={14} traco={2} />
               </span>
             )}
-            {daPraca && <span className="quadro-coluna-praca">{daPraca}</span>}
-            {icone ? <Icone nome={icone} tam={15} traco={2} /> : etapa && <BolinhaDeEstado estado={etapa} />}
+            {icone ? <Icone nome={icone} tam={15} traco={2} /> : <BolinhaDeEstado estado={etapa} />}
             <span className="quadro-coluna-texto">{nome}</span>
             <span className="quadro-coluna-n" aria-label={plural(n, 'card', 'cards')}>
               {n}
@@ -654,7 +651,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
             )}
             <MenuDaColuna
               nome={nome}
-              separar={j.etapas === 'automatica' ? { ligado: !escolha.semSeparar.includes(j.id), mudar: (ligado) => mudarEscolha({ semSeparar: ligado ? escolha.semSeparar.filter((x) => x !== j.id) : [...escolha.semSeparar, j.id] }) } : undefined}
+              separar={{ ligado: !escolha.semSeparar.includes(j.id), mudar: (ligado) => mudarEscolha({ semSeparar: ligado ? escolha.semSeparar.filter((x) => x !== j.id) : [...escolha.semSeparar, j.id] }) }}
               sentido={ordem.sentido}
               ordenar={(s) => mudarOrdemDe(k, ordenarPelaData(doFiltro, s, hoje))}
               atracoes={atracoesDe(col.cards)}
@@ -695,7 +692,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
       >
         <Vagas eixo={eixo} como="div" itens={vistos} chave={(x) => x.j.id}>
           {({ j, colunas }) => (
-            <div className="quadro-conjunto" data-conjunto={j.id} data-etapas={j.etapas} aria-label={j.nome} role="group">
+            <div className="quadro-conjunto" data-conjunto={j.id} aria-label={j.nome} role="group">
               <Vagas eixo={eixo} como="div" itens={colunas} chave={(c) => `${j.id}/${c.id}`}>
                 {(c) => coluna(j, c, colunas.length)}
               </Vagas>

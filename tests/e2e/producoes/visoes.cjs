@@ -45,10 +45,7 @@ async function asVisoes(navegador, url, db, api) {
       { id: 'lista', marcada: false, nome: 'Lista', title: true, nomeAVista: false, icone: true },
       { id: 'kanban', marcada: true, nome: 'Kanban', title: true, nomeAVista: true, icone: true },
     ]);
-    assert.deepEqual(await seletor(p, 'dock-colunas', 'colunas'), [
-      { id: 'trello', marcada: true, nome: 'Trello', title: true, nomeAVista: true, icone: true },
-      { id: 'promeiro', marcada: false, nome: 'PROMeiro', title: true, nomeAVista: false, icone: true },
-    ]);
+    assert.equal(await p.locator('.dock-colunas').count(), 0, 'sem o seletor das colunas');
     assert.equal(await p.locator('.prod-agrupamento').count(), 0, '#520: sem o agrupamento na tela da arte');
     assert.ok(await semUnha(p));
     await capturar(p, `70-kanban-${nome}`);
