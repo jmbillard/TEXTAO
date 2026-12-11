@@ -17,11 +17,17 @@
 // Com CAPTURAS=pasta, grava as capturas (densidade 2) das Produções e do card aberto (designer e editor), no computador
 // e no celular, em cada combinação. Com ANTES=1, só o Clássico e sem mexer no tema (as capturas de antes do #265, para
 // comparar com as de depois). Com SO=retro,cyber, só esses temas.
+//
+// #554: além das telas, a volta tem o raio e o risco de cada estilo (o `raio-e-risco.cjs`, no mesmo contexto da
+// combinação) e, no modo visual (`E2E_MODO=visual npm run e2e:temas`, ou com CAPTURAS), o Hoje de cada papel nas 10
+// combinações (`hoje/estilos.cjs`). Com PARTE=topo,telas,raio,hoje (ou hoje-editor…), só essas partes.
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { checksVerdes, letraAMao, riscosRetos, rolagemNosCantos, textoCortadoNosBotoes, textosInclinados } = require('./coerencia.cjs');
+const { visual } = require('./variantes.cjs');
+const { PARTES: PARTES_DO_HOJE } = require('./hoje/partes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium;
@@ -845,25 +851,61 @@ async function escolhaLembrada(b, s) {
 
 module.exports = { montar, lembrar, abrir, quieta, LIA, BRUNO, RITA, CHEFE, ROTEIRO };
 
+/**
+ * As partes da rodada (#554), com `PARTE=raio,hoje`: `topo` (o menu do topo nas larguras e no celular), `telas` (as telas
+ * principais, o perfil e a escolha lembrada), `raio` (o raio e o risco de cada estilo, o `raio-e-risco.cjs`) e `hoje`
+ * (o Hoje de cada papel nas 10 combinações, o `hoje/estilos.cjs`; `hoje-editor`, `hoje-escala`… só um papel). Sem
+ * `PARTE`, rodam as três primeiras e, no modo visual (`E2E_MODO=visual` ou `CAPTURAS`), também o `hoje`. O antigo
+ * `SO_TOPO=1` é `PARTE=topo`.
+ */
+function partesPedidas() {
+  const pedidas = (process.env.PARTE ?? (SO_TOPO ? 'topo' : '')).split(',').map((x) => x.trim()).filter(Boolean);
+  const nomesDoHoje = PARTES_DO_HOJE.map((x) => `hoje-${x.nome}`);
+  const conhecidas = ['topo', 'telas', 'raio', 'hoje', ...nomesDoHoje];
+  const erradas = pedidas.filter((x) => !conhecidas.includes(x));
+  if (erradas.length) {
+    console.error(`PARTE=${erradas.join(',')}: não conheço. As partes: ${conhecidas.join(', ')}.`);
+    process.exit(2);
+  }
+  const todas = pedidas.length ? pedidas : ['topo', 'telas', 'raio', ...(visual() ? ['hoje'] : [])];
+  return {
+    volta: (nome) => todas.includes(nome),
+    hoje: PARTES_DO_HOJE.filter((x) => todas.includes('hoje') || todas.includes(`hoje-${x.nome}`)),
+  };
+}
+
 if (require.main === module) (async () => {
-  const s = await montar();
-  const b = await chromium.launch();
+  const partes = partesPedidas();
+  const { raioERisco } = require('./raio-e-risco.cjs');
+  const volta = ['topo', 'telas', 'raio'].some(partes.volta);
+  const s = volta ? await montar() : null;
+  const b = volta ? await chromium.launch() : null;
   let falhou = false;
   try {
-    for (const estilo of ESTILOS) for (const modo of MODOS) {
-      if (!ANTES) for (const e of [LIA, BRUNO, RITA, CHEFE]) await lembrar(s, e, estilo);
-      await topoNasLarguras(b, s, estilo, modo);
-      await topoNoCelular(b, s, estilo, modo);
-      if (!SO_TOPO) await umaCombinacao(b, s, estilo, modo);
+    if (volta)
+      for (const estilo of ESTILOS) for (const modo of MODOS) {
+        if (!ANTES) for (const e of [LIA, BRUNO, RITA, CHEFE]) await lembrar(s, e, estilo);
+        if (partes.volta('topo')) {
+          await topoNasLarguras(b, s, estilo, modo);
+          await topoNoCelular(b, s, estilo, modo);
+        }
+        if (partes.volta('telas')) await umaCombinacao(b, s, estilo, modo);
+        if (partes.volta('raio') && !ANTES) await raioERisco(b, s, estilo, modo);
+      }
+    if (partes.volta('telas') && !ANTES) await escolhaLembrada(b, s);
+    // o Hoje de cada papel: cada parte monta o palco dela e passa pelas 10 combinações (`estilos.cjs`)
+    for (const parte of partes.hoje) {
+      const ini = Date.now();
+      await require(`./hoje/${parte.arquivo}`).rodar({ soOsEstilos: true });
+      console.log(`  ✓ o Hoje (${parte.papel}) nas 10 combinações de estilo e tema (${((Date.now() - ini) / 1000).toFixed(1).replace('.', ',')} s)`);
     }
-    if (!ANTES && !SO_TOPO) await escolhaLembrada(b, s);
     console.log('e2e temas: ok');
   } catch (e) {
     falhou = true;
     console.error(e);
   } finally {
-    await b.close();
-    await s.descer();
+    await b?.close();
+    await s?.descer();
   }
   process.exit(falhou ? 1 : 0);
 })();

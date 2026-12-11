@@ -21,7 +21,7 @@ Rode as que a área tocada pede e leia o resultado, não só o código de saída
 
 - `npx vitest run tests/regras-de-ui.test.ts`: cor solta fora dos tokens, unha, check verde, componente em `src/ui` sem linha no catálogo. As exceções antigas ficam em `tests/ui-excecoes.ts`, com o motivo; só coisa nova falha. Não mexa nessa lista para fazer passar.
 - `npx vitest run`: inclui o contraste dos tokens e a Vitrine.
-- e2e de coerência: `e2e:temas` (check verde, risco reto, letra à mão, rolagem sobre canto, vazamento da página, nos 10 temas), `e2e:sem-sublinhado`, `e2e:botoes-de-icone`, `e2e:raio-e-risco`, `e2e:menus-sem-sombra`, `e2e:vitrine-fiel`, `e2e:busca-no-topo`, `e2e:demonstracao` (sem conector, nenhum nome real).
+- e2e de coerência: `e2e:temas` (check verde, risco reto, letra à mão, rolagem sobre canto, vazamento da página e o raio e o risco, nos 10 temas; com `E2E_MODO=visual`, também o Hoje de cada papel), `e2e:sem-sublinhado`, `e2e:botoes-de-icone`, `e2e:menus-sem-sombra`, `e2e:vitrine-fiel`, `e2e:busca-no-topo`, `e2e:demonstracao` (sem conector, nenhum nome real).
 - Celular: `e2e:agenda`, `e2e:editor`, `e2e:filmes`, `e2e:escrever-celular`. Computador, por área: `e2e:producoes`, `e2e:pauta`, `e2e:campanhas`, `e2e:configuracao` e os demais do `package.json`.
 
 A checagem automática prova só o que ela mede. Hierarquia, ritmo e clareza do texto, só a captura mostra: olhe-a.

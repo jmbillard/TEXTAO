@@ -1,5 +1,5 @@
 // Ponta a ponta dos blocos do Produtor do design no Hoje (#274), rodado à parte do vitest:
-// `npm run e2e:hoje-do-produtor-do-design`.
+// `PARTE=produtor-do-design npm run e2e:hoje` (a parte `produtor-do-design` do `e2e:hoje`).
 //
 // Sobe o servidor e o Vite como os outros e2e (banco temporário, nada sai para a rede), com o Teable e o Trello de
 // mentira e pessoas fictícias. A Vera é a Produtora do design; a Nina e a Duda, designers. Pela escala da arte, a Vera
@@ -18,26 +18,27 @@
 // 5. o Produzir, ao lado do Atribuir, leva o card aos Meus cards; o desfazer devolve;
 // 6. a busca na lupa do topo filtra o Panorama e a equipe;
 // 7. as checagens do coerencia.cjs (nada de check verde, risco reto, letra à mão, unha, barra sobre canto arredondado,
-//    nada sai do bloco) e nada vaza, nos 5 estilos, no claro e no escuro, e no celular.
+//    nada sai do bloco) e nada vaza, no Clássico claro e no celular (os 5 estilos, no claro e no escuro, rodam na volta do `e2e:temas` no modo visual, pelo `estilos.cjs`).
 //
 // Nomes e e-mails fictícios. Precisa do Playwright com o Chromium, instalado globalmente:
-// NODE_PATH=$(npm root -g) npm run e2e:hoje-do-produtor-do-design
+// NODE_PATH=$(npm root -g) PARTE=produtor-do-design npm run e2e:hoje
 // Com CAPTURAS=pasta, grava as capturas (densidade 2): o computador e o celular, claro e escuro, o balão do Atribuir e
 // uma por estilo no computador claro. Com SO=antes, só as capturas da tela como ela está (para o antes e depois de
 // outra versão do código), sem as conferências.
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
-const { subir } = require('./tour.e2e.cjs');
-const { checksVerdes, letraAMao, lugarDaLupa, movimentoDaVaga, riscosRetos, rolagemNosCantos, sobreposicoes, textosInclinados, vagaSemSalto } = require('./coerencia.cjs');
-const { ESTILOS, temasDaRodada, variantes } = require('./variantes.cjs');
-const RAIZ = join(__dirname, '..', '..');
+const { subir } = require('../tour.e2e.cjs');
+const { checksVerdes, letraAMao, lugarDaLupa, movimentoDaVaga, riscosRetos, rolagemNosCantos, sobreposicoes, textosInclinados, vagaSemSalto } = require('../coerencia.cjs');
+const { temasDaRodada } = require('../variantes.cjs');
+const { percorrerOsEstilos } = require('./estilos.cjs');
+const RAIZ = join(__dirname, '..', '..', '..');
 
 let chromium;
 try {
   ({ chromium } = require('playwright'));
 } catch {
-  console.error('Playwright não encontrado. Com ele instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:hoje-do-produtor-do-design');
+  console.error('Playwright não encontrado. Com ele instalado globalmente: NODE_PATH=$(npm root -g) PARTE=produtor-do-design npm run e2e:hoje');
   process.exit(2);
 }
 
@@ -200,10 +201,27 @@ async function capturasDe(b, s, nome) {
     }
 }
 
-async function rodar() {
+/** Os estilos do Hoje de Produtor do design: as 10 combinações (`completa`, na volta do `e2e:temas`) ou só o Clássico no claro. */
+const estilos = (b, s, como, completa) =>
+  percorrerOsEstilos({
+    completa,
+    como,
+    email: VERA,
+    abrir: (modo) => abrir(b, s, { modo }),
+    conferir: async (p, { estilo, tema }) => {
+      await coerente(p, `o Hoje da Produtora do design no ${estilo} ${tema}`);
+      if (estilo !== 'classico' && tema === 'claro') await capturar(p, `hoje-produtora-do-design-computador-claro-${estilo}`);
+    },
+  });
+
+async function rodar({ soOsEstilos = false } = {}) {
   const { s, como } = await montar();
   const b = await chromium.launch();
   try {
+    if (soOsEstilos) {
+      await estilos(b, s, como, true);
+      return;
+    }
     if (SO_ANTES) {
       await capturasDe(b, s, 'hoje-produtora-do-design');
       console.log('ok: as capturas de antes em', CAPTURAS);
@@ -307,7 +325,7 @@ async function rodar() {
       await ctx.close();
     }
 
-    /* ---------- 8. as capturas, o celular e os 5 estilos ---------- */
+    /* ---------- 8. as capturas, o celular e o Clássico ---------- */
     if (CAPTURAS) await capturasDe(b, s, 'hoje-produtora-do-design');
     else
       for (const celular of [false, true]) {
@@ -316,30 +334,24 @@ async function rodar() {
         assert.deepEqual(erros, []);
         await ctx.close();
       }
-    for (const { estilo, tema: modo } of variantes({ temas: ['claro', 'escuro'], estilos: ESTILOS })) {
-      assert.equal((await como(VERA)('/eu/preferencias', { method: 'PUT', body: JSON.stringify({ 'tema.estilo': estilo }) })).status, 200);
-      const { ctx, p, erros } = await abrir(b, s, { modo });
-      assert.equal(await p.evaluate(() => document.documentElement.getAttribute('data-estilo')), estilo === 'classico' ? null : estilo);
-      await coerente(p, `o Hoje da Produtora do design no ${estilo} ${modo}`);
-      if (estilo !== 'classico' && modo === 'claro') await capturar(p, `hoje-produtora-do-design-computador-claro-${estilo}`);
-      assert.deepEqual(erros, []);
-      await ctx.close();
-    }
-    assert.equal((await como(VERA)('/eu/preferencias', { method: 'PUT', body: JSON.stringify({ 'tema.estilo': 'classico' }) })).status, 200);
-    ok('os 5 estilos, no claro e no escuro, e o celular: as checagens de coerência e nada vaza');
+    await estilos(b, s, como, false);
+    ok('o Clássico claro, no computador e no celular: as checagens de coerência e nada vaza');
   } finally {
     await b.close();
     await s.descer();
   }
 }
 
-rodar().then(
-  () => {
-    console.log('ok: os blocos do Produtor do design no Hoje (#274)');
-    process.exit(0);
-  },
-  (e) => {
-    console.error(e);
-    process.exit(1);
-  },
-);
+module.exports = { rodar };
+
+if (require.main === module)
+  rodar().then(
+    () => {
+      console.log('ok: os blocos do Produtor do design no Hoje (#274)');
+      process.exit(0);
+    },
+    (e) => {
+      console.error(e);
+      process.exit(1);
+    },
+  );

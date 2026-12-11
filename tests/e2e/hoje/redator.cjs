@@ -1,4 +1,4 @@
-// Ponta a ponta dos blocos do Redator no Hoje (#273), rodado à parte do vitest: `npm run e2e:hoje-do-redator`.
+// Ponta a ponta dos blocos do Redator no Hoje (#273), rodado à parte do vitest: `PARTE=redator npm run e2e:hoje` (a parte `redator` do `e2e:hoje`).
 //
 // Sobe o servidor e o Vite como os outros e2e (banco temporário, nada sai para a rede), com o Teable de mentira e
 // pessoas fictícias. A Lúcia (Redatora) está escrevendo a Noite de Prêmios; o Clube do Riso, já enviado, voltou para ela
@@ -14,26 +14,27 @@
 // 5. o clique no que voltou abre o escrito; ver os comentários tira o comentário do Voltou para você;
 // 6. a busca na lupa do topo filtra os blocos (e abre o ciclo recolhido com o que achou);
 // 7. as checagens do coerencia.cjs (nada de check verde, risco reto, letra à mão, barra sobre canto arredondado, nada
-//    sai do bloco) e nada vaza, nos 5 estilos, no claro e no escuro, e no celular.
+//    sai do bloco) e nada vaza, no Clássico claro e no celular (os 5 estilos, no claro e no escuro, rodam na volta do `e2e:temas` no modo visual, pelo `estilos.cjs`).
 //
 // Nomes, e-mails e claquetes fictícios. Precisa do Playwright com o Chromium, instalado globalmente:
-// NODE_PATH=$(npm root -g) npm run e2e:hoje-do-redator
+// NODE_PATH=$(npm root -g) PARTE=redator npm run e2e:hoje
 // Com CAPTURAS=pasta, grava as capturas (densidade 2): o Hoje da redatora (com o ciclo recolhido e aberto), no computador
 // e no celular, claro e escuro, e uma por estilo no computador claro. Com SO=antes, só as capturas da tela como ela está
 // (para o antes e depois de outra versão do código), sem as conferências.
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
-const { subir } = require('./tour.e2e.cjs');
-const { checksVerdes, letraAMao, lugarDaLupa, riscosRetos, rolagemNosCantos, sobreposicoes, textosInclinados } = require('./coerencia.cjs');
-const { ESTILOS, temasDaRodada, variantes } = require('./variantes.cjs');
-const RAIZ = join(__dirname, '..', '..');
+const { subir } = require('../tour.e2e.cjs');
+const { checksVerdes, letraAMao, lugarDaLupa, riscosRetos, rolagemNosCantos, sobreposicoes, textosInclinados } = require('../coerencia.cjs');
+const { temasDaRodada } = require('../variantes.cjs');
+const { percorrerOsEstilos } = require('./estilos.cjs');
+const RAIZ = join(__dirname, '..', '..', '..');
 
 let chromium;
 try {
   ({ chromium } = require('playwright'));
 } catch {
-  console.error('Playwright não encontrado. Com ele instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:hoje-do-redator');
+  console.error('Playwright não encontrado. Com ele instalado globalmente: NODE_PATH=$(npm root -g) PARTE=redator npm run e2e:hoje');
   process.exit(2);
 }
 
@@ -179,11 +180,30 @@ async function capturasDe(b, s, nome) {
     }
 }
 
-async function rodar() {
+/** Os estilos do Hoje de redator: as 10 combinações (`completa`, na volta do `e2e:temas`) ou só o Clássico no claro. */
+const estilos = (b, s, como, completa) =>
+  percorrerOsEstilos({
+    completa,
+    como,
+    email: LUCIA,
+    abrir: (modo) => abrir(b, s, LUCIA, { modo }),
+    conferir: async (p, { estilo, tema }) => {
+      await p.locator('.hoje-bloco[data-bloco="ciclo"] .hoje-bloco-cabeca').click();
+      await p.waitForFunction(() => !document.querySelector('.hoje-bloco[data-bloco="ciclo"]')?.hasAttribute('data-recolhido'));
+      await coerente(p, `o Hoje do redator no ${estilo} ${tema}`);
+      if (estilo !== 'classico' && tema === 'claro') await capturar(p, `hoje-redator-computador-claro-${estilo}`);
+    },
+  });
+
+async function rodar({ soOsEstilos = false } = {}) {
   const { s, como } = await montar();
   await voltarOClube(s, como);
   const b = await chromium.launch();
   try {
+    if (soOsEstilos) {
+      await estilos(b, s, como, true);
+      return;
+    }
     if (SO_ANTES) {
       await capturasDe(b, s, 'hoje-redator');
       console.log('ok: as capturas de antes em', CAPTURAS);
@@ -275,7 +295,7 @@ async function rodar() {
     // o roteiro novo em branco (sem título e sem texto) não entra nas listas
     s.db.prepare("DELETE FROM roteiros WHERE dono_email = ? AND escrito = 'sendo-escrito' AND id <> 'esc-premios'").run(LUCIA);
 
-    /* ---------- 7. as capturas e os 5 estilos ---------- */
+    /* ---------- 7. as capturas, o celular e o Clássico ---------- */
     if (CAPTURAS) await capturasDe(b, s, 'hoje-redator');
     else
       for (const celular of [false, true]) {
@@ -284,32 +304,24 @@ async function rodar() {
         assert.deepEqual(erros, []);
         await ctx.close();
       }
-    for (const { estilo, tema: modo } of variantes({ temas: ['claro', 'escuro'], estilos: ESTILOS })) {
-      assert.equal((await como(LUCIA)('/eu/preferencias', { method: 'PUT', body: JSON.stringify({ 'tema.estilo': estilo }) })).status, 200);
-      const { ctx, p, erros } = await abrir(b, s, LUCIA, { modo });
-      assert.equal(await p.evaluate(() => document.documentElement.getAttribute('data-estilo')), estilo === 'classico' ? null : estilo);
-      await p.locator('.hoje-bloco[data-bloco="ciclo"] .hoje-bloco-cabeca').click();
-      await p.waitForFunction(() => !document.querySelector('.hoje-bloco[data-bloco="ciclo"]')?.hasAttribute('data-recolhido'));
-      await coerente(p, `o Hoje do redator no ${estilo} ${modo}`);
-      if (estilo !== 'classico' && modo === 'claro') await capturar(p, `hoje-redator-computador-claro-${estilo}`);
-      assert.deepEqual(erros, []);
-      await ctx.close();
-    }
-    assert.equal((await como(LUCIA)('/eu/preferencias', { method: 'PUT', body: JSON.stringify({ 'tema.estilo': 'classico' }) })).status, 200);
-    ok('os 5 estilos, no claro e no escuro, e o celular: as checagens de coerência e nada vaza');
+    await estilos(b, s, como, false);
+    ok('o Clássico claro, no computador e no celular: as checagens de coerência e nada vaza');
   } finally {
     await b.close();
     await s.descer();
   }
 }
 
-rodar().then(
-  () => {
-    console.log('ok: os blocos do Redator no Hoje (#273)');
-    process.exit(0);
-  },
-  (e) => {
-    console.error(e);
-    process.exit(1);
-  },
-);
+module.exports = { rodar };
+
+if (require.main === module)
+  rodar().then(
+    () => {
+      console.log('ok: os blocos do Redator no Hoje (#273)');
+      process.exit(0);
+    },
+    (e) => {
+      console.error(e);
+      process.exit(1);
+    },
+  );

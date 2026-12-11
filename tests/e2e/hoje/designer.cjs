@@ -1,4 +1,4 @@
-// Ponta a ponta do Hoje, a tela inicial (#269), rodado à parte do vitest: `npm run e2e:inicio`.
+// Ponta a ponta do Hoje, a tela inicial (#269), rodado à parte do vitest: `PARTE=designer npm run e2e:hoje` (a parte `designer` do `e2e:hoje`).
 //
 // Sobe o servidor e o Vite como os outros e2e (banco temporário, nada sai para a rede), com o Teable e o Trello de
 // mentira e pessoas fictícias: a Lia (Designer), com um card dela (Cozinha de Vó) e dois que chegaram sem designer.
@@ -13,7 +13,8 @@
 // 5. o clique no card abre o card aberto universal das Produções;
 // 6. a busca na lupa do topo, no lugar de todas;
 // 7. as checagens do coerencia.cjs (nada de check verde, nem risco reto, nem letra à mão, nem barra sobre canto
-//    arredondado) e nada vaza da página, nos 5 estilos, no claro e no escuro;
+//    arredondado) e nada vaza da página, no Clássico claro (os 5 estilos, no claro e no escuro, rodam na volta do
+//    `e2e:temas` no modo visual, pelo `estilos.cjs`);
 // 8. o celular: o topo só com os caminhos da designer, sem rolar de lado; os Avisos primeiro e os blocos um embaixo
 //    do outro;
 // 9. os Avisos (#270): a alteração pedida e a menção chegam (a menção ao vivo, abrindo a vaga), com quem, quando e o
@@ -29,22 +30,23 @@
 //    celular, no claro e no escuro.
 //
 // Nomes e e-mails fictícios. Precisa do Playwright com o Chromium, instalado globalmente:
-// NODE_PATH=$(npm root -g) npm run e2e:inicio
+// NODE_PATH=$(npm root -g) PARTE=designer npm run e2e:hoje
 // Com CAPTURAS=pasta, grava as capturas do Hoje (densidade 2): o computador e o celular, claro e escuro, no Clássico, e
 // uma por estilo no computador claro; e o topo do celular. As do "mudou" (#271) saem com o nome `mudou-…`.
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
-const { subir } = require('./tour.e2e.cjs');
-const { checksVerdes, letraAMao, lugarDaLupa, movimentoDaVaga, riscosRetos, rolagemNosCantos, sobreposicoes, textosInclinados, vagaSemSalto } = require('./coerencia.cjs');
-const { variantes, ESTILOS } = require('./variantes.cjs');
-const RAIZ = join(__dirname, '..', '..');
+const { subir } = require('../tour.e2e.cjs');
+const { checksVerdes, letraAMao, lugarDaLupa, movimentoDaVaga, riscosRetos, rolagemNosCantos, sobreposicoes, textosInclinados, vagaSemSalto } = require('../coerencia.cjs');
+const { variantes } = require('../variantes.cjs');
+const { percorrerOsEstilos } = require('./estilos.cjs');
+const RAIZ = join(__dirname, '..', '..', '..');
 
 let chromium;
 try {
   ({ chromium } = require('playwright'));
 } catch {
-  console.error('Playwright não encontrado. Com ele instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:inicio');
+  console.error('Playwright não encontrado. Com ele instalado globalmente: NODE_PATH=$(npm root -g) PARTE=designer npm run e2e:hoje');
   process.exit(2);
 }
 
@@ -190,10 +192,75 @@ async function coerente(p, onde) {
   assert.deepEqual(await sobreposicoes(p, regras), [], `${onde}: nada se sobrepõe nem sai do bloco`);
 }
 
-async function rodar() {
+const comoDe = (s) => (email) => (caminho, init = {}) => fetch(`${s.api}${caminho}`, { ...init, headers: { ...h(email), ...init.headers } });
+
+/** Os estilos do Hoje da Lia: as 10 combinações (`completa`, na volta do `e2e:temas`) ou só o Clássico no claro. */
+const estilos = (b, s, completa) =>
+  percorrerOsEstilos({
+    completa,
+    como: comoDe(s),
+    email: LIA,
+    abrir: async (modo) => {
+      const o = await abrir(b, s, { modo });
+      await noBloco(o.p, 'meus').first().waitFor();
+      await o.p.waitForTimeout(300);
+      return o;
+    },
+    conferir: async (p, { estilo, tema }) => {
+      await coerente(p, `o Hoje no ${estilo} ${tema}`);
+      if (estilo === 'classico' && tema === 'escuro') await capturar(p, 'hoje-designer-computador-escuro');
+      if (estilo !== 'classico' && tema === 'claro') await capturar(p, `hoje-designer-computador-claro-${estilo}`);
+    },
+  });
+
+/** O mesmo com a marca "mudou" (#271) no card da Lia, que a Dora acaba de marcar. */
+const estilosDaMarca = (b, s, completa) =>
+  percorrerOsEstilos({
+    completa,
+    como: comoDe(s),
+    email: LIA,
+    abrir: async (modo) => {
+      const o = await abrir(b, s, { modo });
+      await o.p.locator('.hoje-bloco[data-bloco="meus"] .prod-mudou').waitFor();
+      return o;
+    },
+    conferir: async (p, { estilo, tema }) => {
+      await coerente(p, `o Hoje com a marca no ${estilo} ${tema}`);
+      if (estilo === 'classico' && tema === 'escuro') await capturar(p, 'mudou-computador-escuro');
+      if (estilo !== 'classico' && tema === 'claro') await capturar(p, `mudou-computador-claro-${estilo}`);
+    },
+  });
+
+/** A Lia abre o card da Cozinha e fecha: a "última vez que ela o abriu", a partir da qual o que a Dora muda ganha a marca. */
+async function abrirACozinha(b, s) {
+  const { ctx, p } = await abrir(b, s);
+  await noBloco(p, 'meus').first().waitFor();
+  await p.locator('.hoje-bloco[data-bloco="meus"] .prod-card .prod-atracao').first().click();
+  await p.locator('[role="dialog"] .cu-cabeca').waitFor();
+  await p.keyboard.press('Escape');
+  await p.locator('[role="dialog"]').waitFor({ state: 'detached' });
+  await p.waitForTimeout(600);
+  await ctx.close();
+}
+
+/** A Dora marca uma arte da Cozinha: o card da Lia ganha a marca "mudou". */
+async function marcarParaALia(s) {
+  const cozinhaId = s.db.prepare('SELECT id FROM producoes WHERE claquete LIKE ?').get('Cozinha de Vó%').id;
+  await new Promise((ok) => setTimeout(ok, 20));
+  assert.equal((await fetch(`${s.api}/producoes/arte`, { method: 'POST', headers: h(DORA), body: JSON.stringify({ producao: cozinhaId, arte: 'DOMINGO', acao: 'marcar' }) })).status, 200);
+}
+
+async function rodar({ soOsEstilos = false } = {}) {
   const s = await montar();
   const b = await chromium.launch();
   try {
+    if (soOsEstilos) {
+      await estilos(b, s, true);
+      await abrirACozinha(b, s);
+      await marcarParaALia(s);
+      await estilosDaMarca(b, s, true);
+      return;
+    }
     /* ---------- 1. a entrada, o topo e os links antigos ---------- */
     {
       const { ctx, p, erros } = await abrir(b, s);
@@ -413,20 +480,8 @@ async function rodar() {
     }
 
     /* ---------- 7. os 5 estilos, no claro e no escuro ---------- */
-    for (const { estilo, tema: modo } of variantes({ temas: ['claro', 'escuro'], estilos: ESTILOS })) {
-      assert.equal((await fetch(`${s.api}/eu/preferencias`, { method: 'PUT', headers: h(LIA), body: JSON.stringify({ 'tema.estilo': estilo }) })).status, 200);
-      const { ctx, p, erros } = await abrir(b, s, { modo });
-      await noBloco(p, 'meus').first().waitFor();
-      await p.waitForTimeout(300);
-      assert.equal(await p.evaluate(() => document.documentElement.getAttribute('data-estilo')), estilo === 'classico' ? null : estilo);
-      await coerente(p, `o Hoje no ${estilo} ${modo}`);
-      if (estilo === 'classico' && modo === 'escuro') await capturar(p, 'hoje-designer-computador-escuro');
-      if (estilo !== 'classico' && modo === 'claro') await capturar(p, `hoje-designer-computador-claro-${estilo}`);
-      assert.deepEqual(erros, []);
-      await ctx.close();
-    }
-    assert.equal((await fetch(`${s.api}/eu/preferencias`, { method: 'PUT', headers: h(LIA), body: JSON.stringify({ 'tema.estilo': 'classico' }) })).status, 200);
-    ok('os 5 estilos, no claro e no escuro: as checagens de coerência e nada vaza');
+    await estilos(b, s, false);
+    ok('o Clássico claro: as checagens de coerência e nada vaza');
 
     /* ---------- 8. o celular ---------- */
     for (const { tema: modo } of variantes({ temas: ['claro', 'escuro'], aparelhos: ['celular'] })) {
@@ -551,20 +606,9 @@ async function rodar() {
       await ctx.close();
     }
     {
-      // a marca de novo, para as checagens nos 5 estilos, no claro e no escuro, e no celular
-      await new Promise((ok) => setTimeout(ok, 20));
-      assert.equal((await fetch(`${s.api}/producoes/arte`, { method: 'POST', headers: h(DORA), body: JSON.stringify({ producao: cozinhaId, arte: 'DOMINGO', acao: 'marcar' }) })).status, 200);
-      for (const { estilo, tema: modo } of variantes({ temas: ['claro', 'escuro'], estilos: ESTILOS })) {
-        assert.equal((await fetch(`${s.api}/eu/preferencias`, { method: 'PUT', headers: h(LIA), body: JSON.stringify({ 'tema.estilo': estilo }) })).status, 200);
-        const { ctx, p, erros } = await abrir(b, s, { modo });
-        await p.locator('.hoje-bloco[data-bloco="meus"] .prod-mudou').waitFor();
-        await coerente(p, `o Hoje com a marca no ${estilo} ${modo}`);
-        if (estilo === 'classico' && modo === 'escuro') await capturar(p, 'mudou-computador-escuro');
-        if (estilo !== 'classico' && modo === 'claro') await capturar(p, `mudou-computador-claro-${estilo}`);
-        assert.deepEqual(erros, []);
-        await ctx.close();
-      }
-      assert.equal((await fetch(`${s.api}/eu/preferencias`, { method: 'PUT', headers: h(LIA), body: JSON.stringify({ 'tema.estilo': 'classico' }) })).status, 200);
+      // a marca de novo, para as checagens de coerência no Clássico claro e no celular
+      await marcarParaALia(s);
+      await estilosDaMarca(b, s, false);
       for (const { tema: modo } of variantes({ temas: ['claro', 'escuro'], aparelhos: ['celular'] })) {
         const { ctx, p, erros } = await abrir(b, s, { celular: true, modo });
         await p.locator('.hoje-bloco[data-bloco="meus"] .prod-mudou').waitFor();
@@ -573,7 +617,7 @@ async function rodar() {
         assert.deepEqual(erros, []);
         await ctx.close();
       }
-      ok('a marca nos 5 estilos, no claro e no escuro, e no celular: as checagens de coerência e nada vaza');
+      ok('a marca no Clássico claro e no celular: as checagens de coerência e nada vaza');
     }
     /* ---------- 11. todo bloco recolhe (#333) ---------- */
     {
@@ -648,9 +692,12 @@ async function rodar() {
   }
 }
 
-module.exports = { montar, abrir };
+module.exports = { montar, abrir, rodar };
 if (require.main === module)
-  rodar().catch((e) => {
-    console.error(e);
-    process.exit(1);
-  });
+  rodar().then(
+    () => process.exit(0),
+    (e) => {
+      console.error(e);
+      process.exit(1);
+    },
+  );
