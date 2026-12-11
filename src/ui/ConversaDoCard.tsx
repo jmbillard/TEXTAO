@@ -205,6 +205,8 @@ function BolinhaDoFio({ c }: { c: ComentarioDoCard }) {
   );
 }
 
+const GESTOS = ['wheel', 'touchmove', 'keydown', 'pointerdown'] as const;
+
 /** O pé da lista parado no lugar: quando ela encolhe ou cresce (o teclado, o campo que cresce, o girar), o que estava
     logo acima do campo continua logo acima dele; no fim, a conversa segue no fim, também com o comentário que chega. */
 function useFundoDaListaParado(l: HTMLElement | null, ativo: boolean) {
@@ -213,16 +215,19 @@ function useFundoDaListaParado(l: HTMLElement | null, ativo: boolean) {
     const ehOFim = () => l.scrollHeight - l.clientHeight - l.scrollTop <= 2;
     let noFim = ehOFim();
     let altura = l.clientHeight;
-    let antes = l.scrollTop;
-    // sai do fim só quem rola para cima: a lista que cresce e se ajusta sozinha empurra para baixo
+    /* sai do fim só quem rola para cima com a roda, o dedo, o teclado ou a barra: a rolagem que o navegador ajusta
+       sozinho (o texto que quebra de outro jeito ao girar, a lista que muda de lugar) não tira a conversa do fim */
+    let pessoaAte = 0;
+    const mexeu = () => {
+      pessoaAte = performance.now() + 800;
+    };
     const rolou = () => {
-      if (l.scrollTop < antes || ehOFim()) noFim = ehOFim();
-      antes = l.scrollTop;
+      if (ehOFim()) noFim = true;
+      else if (performance.now() < pessoaAte) noFim = false;
     };
     const mudou = () => {
       if (noFim) l.scrollTop = l.scrollHeight;
       else l.scrollTop += altura - l.clientHeight;
-      antes = l.scrollTop;
       altura = l.clientHeight;
     };
     const medir = new ResizeObserver(mudou);
@@ -235,8 +240,10 @@ function useFundoDaListaParado(l: HTMLElement | null, ativo: boolean) {
     acompanhar();
     filhos.observe(l, { childList: true });
     l.addEventListener('scroll', rolou, { passive: true });
+    for (const tipo of GESTOS) l.addEventListener(tipo, mexeu, { passive: true });
     return () => {
       l.removeEventListener('scroll', rolou);
+      for (const tipo of GESTOS) l.removeEventListener(tipo, mexeu);
       filhos.disconnect();
       medir.disconnect();
     };
