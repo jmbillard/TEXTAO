@@ -3,7 +3,7 @@
    o que Chegou (a Entrada sem designer, nas praças em que ele pega). Claquetes e nomes inventados. */
 import { describe, expect, it } from 'vitest';
 import { tipoDaLinha } from '../src/modelo/pauta';
-import { alteracoesParaORedator, ausenciasQueChegaram, noArHoje, precisaDeVoce, edicaoDoDia, pautaDeAmanha, areaDoHoje, equipeDoDia, panoramaDoDia, blocosDoHoje, roteirosDoRedator, type RoteiroNoHoje, caminhosDoPapel, cardsDoHoje, cardsQueMudaram, comOCardNoHoje, comPrazoHoje, pautaDoEditor, quandoChegou, type MudancaDoCard } from '../src/modelo/hoje';
+import { alteracoesParaORedator, ausenciasQueChegaram, noArHoje, precisaDeVoce, edicaoDoDia, pautaDeAmanha, areaDoHoje, equipeDoDia, panoramaDoDia, blocosDoHoje, arranjoDoHoje, roteirosDoRedator, type RoteiroNoHoje, caminhosDoPapel, cardsDoHoje, cardsQueMudaram, comOCardNoHoje, comPrazoHoje, pautaDoEditor, quandoChegou, type MudancaDoCard } from '../src/modelo/hoje';
 import { PAPEIS_INICIAIS, permissoesDoPapel, type Permissao } from '../src/modelo/papeis';
 import type { CardDaProducao } from '../src/modelo/producoesPorPraca';
 
@@ -20,6 +20,15 @@ describe('os blocos do Hoje, pelas permissões', () => {
     expect(blocosDoHoje(['ver', 'producoes', 'escala-arte']).colunas).toEqual([['meus'], ['panorama', 'equipe', 'semdesigner']]);
     // a escala da arte sem atribuir arte não dá os blocos da coordenação do design (sem bloco de trabalho, o No ar hoje)
     expect(blocosDoHoje(['ver', 'escala-arte']).colunas).toEqual([['noar'], []]);
+  });
+
+  it('a vista do designer é a linha de cabeças (#561); as outras continuam na mesa', () => {
+    expect(arranjoDoHoje(blocosDoHoje(doPapel('designer')))).toBe('cabecas');
+    // sem a Fila (quem não revisa), também
+    expect(arranjoDoHoje(blocosDoHoje(['ver', 'producoes']))).toBe('cabecas');
+    for (const papel of ['produtor', 'editor', 'redator']) expect(arranjoDoHoje(blocosDoHoje(doPapel(papel))), papel).toBe('mesa');
+    // quem desenha e edita junta os blocos dos dois: a mesa
+    expect(arranjoDoHoje(blocosDoHoje(['ver', 'producoes', 'editar']))).toBe('mesa');
   });
 
   it('quem não atribui arte não vê os blocos do Designer nem a Fila; os Avisos são de todos', () => {

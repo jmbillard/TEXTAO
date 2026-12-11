@@ -207,7 +207,7 @@ async function trocarDeArea(navegador, url) {
   // recarregar na raiz (#269): o PROMeiro abre no Hoje, a tela inicial de todos (o "abrir na última área" saiu)
   await p.goto(url);
   await p.locator('.pagina.hoje .hoje-cabeca h1').waitFor();
-  assert.equal(await p.locator('.hoje-mesa').count(), 1, 'a mesa do Hoje');
+  assert.equal(await p.locator('.hoje-mesa, .hoje-arranjo').count(), 1, 'a mesa do Hoje (ou a linha de cabeças do designer, #561)');
   assert.equal(hashDe(p), '');
   assert.equal(await p.locator('.caminhos-do-topo a[aria-current="page"]').getAttribute('aria-label'), 'Hoje');
   console.log('ok: a raiz abre no Hoje, também depois de usar outra área');

@@ -294,3 +294,103 @@
    do item); o resumo da cabeça em --falta, como as atrasadas */
 .hoje-precisa-nomes { font: 400 12px/1.35 var(--sans); color: var(--tinta2); overflow-wrap: anywhere; min-width: 0; }
 .hoje-resumo-precisa .ct-num { color: var(--falta); }
+
+/* A linha de cabeças (#561, a vista do designer): o Chegou e as Demandas à esquerda, os Avisos e a Fila à direita, sem
+   cartão, numa grade comum. Um intervalo só entre os grupos e entre as pilhas; as cabeças na mesma altura, com o mesmo
+   fio embaixo, e o mesmo recuo por dentro (a setinha, o título dos grupos sem setinha, a bolinha do item e a do aviso na
+   mesma coluna). Abaixo de 900 px, uma coluna só, na ordem do DOM: Chegou, Demandas, Avisos, Fila. */
+.hoje-arranjo { --intervalo: 32px; --recuo: 18px; display: grid; grid-template-columns: minmax(0, 1fr) clamp(300px, 28%, 400px); gap: var(--intervalo); align-items: start; min-width: 0; margin-top: calc(var(--intervalo) - 22px); }
+/* sem nada no lado (sem avisos e sem a Fila), a pilha principal toma a largura toda */
+.hoje-arranjo:has(> .hoje-pilha-lado:empty) { grid-template-columns: minmax(0, 1fr); }
+.hoje-arranjo:has(> .hoje-pilha-lado:empty) > .hoje-pilha-lado { display: none; }
+.hoje-pilha { display: flex; flex-direction: column; gap: var(--intervalo); min-width: 0; }
+.hoje-pilha > * { min-width: 0; }
+/* no lado, os Avisos abrem e fecham a vaga deles: o intervalo até a Fila vai dentro da vaga, para nada pular */
+.hoje-pilha-lado { gap: 0; }
+.hoje-pilha-lado > .vaga-y > .vaga-dentro > .hoje-grupo { margin-bottom: var(--intervalo); }
+
+.hoje-grupo { display: flex; flex-direction: column; min-width: 0; }
+/* a letra dos títulos da tela, uma só (a do "Avisos · 4"), no lugar da serifa grande; a cabeça que recolhe e o título
+   sem setinha na mesma altura */
+.hoje-grupo > .hoje-bloco-cabeca, .hoje-grupo-titulo { box-sizing: border-box; min-height: 49px; }
+.hoje-grupo > .hoje-bloco-cabeca { padding-inline: var(--recuo); }
+.hoje-grupo > .hoje-bloco-cabeca h2, .hoje-grupo-titulo { font: 600 15px/1.5 var(--sans); letter-spacing: 0; color: var(--tinta2); }
+.hoje-grupo-titulo { display: flex; align-items: center; margin: 0; padding-inline: var(--recuo); border-bottom: 1px solid var(--regua); overflow-wrap: anywhere; }
+/* o corpo: a caixa (o cartão dos blocos do Hoje), solto no fundo ou no recuo da cabeça */
+.hoje-grupo-corpo.caixa { margin: 12px 0 2px; min-width: 0; overflow: clip; border: 1px solid var(--regua); border-radius: 14px; background: var(--cartao); box-shadow: var(--sombra-folha); }
+.hoje-grupo-corpo.recuado { margin: 6px var(--recuo) 0; min-width: 0; }
+.hoje-grupo-corpo.recuado > .vazio-a-mao, .hoje-grupo-corpo.recuado > .vaga-y .vazio-a-mao { margin: 0; padding: 8px 0; }
+/* a dobra do grupo: sem o recuo da dobra das artes, para a caixa e a grade irem de ponta a ponta */
+.hoje-grupo > .artes-dobra > div { margin-inline: 0; padding-inline: 0; }
+
+/* a grade dos cards no fundo da tela: a largura mínima do card das Produções (lá ela vem da página) */
+.grade-de-cards { --card-min: 236px; padding: 12px 0 2px; }
+.grade-de-cards .vazio-a-mao, .grade-de-cards .nada-na-busca { grid-column: 1 / -1; padding-inline: var(--recuo); }
+
+/* o aviso curto: a bolinha de quem, "Fulano citou você · 9h58 em Claquete" e, embaixo, o que disse numa linha só,
+   cortado; o × na ponta */
+.aviso-curto { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 10px; min-width: 0; padding: 8px 0; }
+.aviso-curto > .cu-bolinha { width: 24px; height: 24px; font-size: 10px; margin-top: 1px; }
+.aviso-curto > .hoje-aviso-tirar { margin-top: -3px; }
+.aviso-curto-abre { display: flex; flex-direction: column; gap: 1px; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.aviso-curto-abre:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; border-radius: 4px; }
+.aviso-curto-quem { font: 400 12.5px/1.4 var(--sans); color: var(--tinta3); overflow-wrap: anywhere; }
+.aviso-curto-quem b { font-weight: 600; color: var(--tinta2); }
+.aviso-curto-frase { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 400 13px/1.45 var(--sans); color: var(--tinta); }
+.aviso-curto-abre:hover .aviso-curto-frase { color: var(--ultra-tinta, var(--ultra)); }
+
+/* a linha do que é só para saber (a Fila) */
+.linha-para-saber { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 36px; padding: 4px 0; color: var(--tinta3); }
+.linha-para-saber > svg { flex: none; }
+.linha-para-saber-texto { flex: 1; min-width: 0; font: 400 13.5px/1.45 var(--sans); color: var(--tinta2); overflow-wrap: anywhere; }
+.linha-para-saber-texto .ct-num { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--tinta); }
+
+/* a data do título que abre a Sua semana: a letra da data do Hoje, o turno e a setinha que vira */
+.data-da-sua-semana { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 0 6px; padding: 2px 0; font: 400 15px var(--sans); letter-spacing: 0; color: var(--tinta3); text-align: left; }
+.data-da-sua-semana:hover, .data-da-sua-semana[aria-expanded='true'] { color: var(--tinta2); }
+.data-da-sua-semana-turno { font-variant-numeric: tabular-nums; }
+.data-da-sua-semana > svg { align-self: center; transition: transform var(--medio) var(--suave); }
+.data-da-sua-semana[aria-expanded='true'] > svg { transform: rotate(180deg); }
+
+/* a Sua semana: os 7 dias lado a lado, iguais; fechada, todos empilhados no lugar de hoje, e abrindo cada um desliza até
+   a sua coluna. Fechada, não ocupa o intervalo da página: começa colada no título */
+.hoje-pagina > .sua-semana-dobra { margin-top: -22px; }
+.sua-semana { padding: 12px 0 4px; }
+.sua-semana ol { --gap: 6px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--gap); max-width: 620px; margin: 0 0 8px; padding: 0; list-style: none; }
+.sua-semana li { --i: 0; position: relative; z-index: calc(7 - var(--i)); display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; padding: 8px 2px 9px; border: 1px solid var(--regua); border-radius: 10px; background: var(--cartao); font: 400 12px/1.3 var(--sans); color: var(--tinta2); text-align: center; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; transition: transform var(--dobra) var(--suave); }
+.sua-semana li:nth-child(2) { --i: 1; }
+.sua-semana li:nth-child(3) { --i: 2; }
+.sua-semana li:nth-child(4) { --i: 3; }
+.sua-semana li:nth-child(5) { --i: 4; }
+.sua-semana li:nth-child(6) { --i: 5; }
+.sua-semana li:nth-child(7) { --i: 6; }
+.sua-semana-dobra[data-dobrada] .sua-semana li { transform: translateX(calc(var(--i) * (-100% - var(--gap)))); }
+/* fechando, a faixa some no tempo da dobra (não no rápido), para os dias voltarem à data à vista */
+.sua-semana-dobra[data-dobrada] { transition: grid-template-rows var(--dobra) var(--suave), opacity var(--dobra) var(--suave), visibility 0s var(--dobra); }
+.sua-semana li[data-hoje] { border-color: color-mix(in srgb, var(--ultra) 35%, var(--regua)); background: color-mix(in srgb, var(--ultra-suave) 70%, var(--cartao)); }
+.sua-semana li[data-folga] { color: var(--tinta3); }
+.sua-semana-dia { font-size: 11px; color: var(--tinta3); }
+.sua-semana li[data-hoje] .sua-semana-dia { color: var(--ultra-tinta, var(--ultra)); font-weight: 600; }
+.sua-semana-num { font: 400 20px/1.15 var(--serifa); color: var(--tinta); }
+.sua-semana li[data-folga] .sua-semana-num { color: var(--tinta3); }
+.sua-semana-plantao { font-size: 10px; color: var(--tinta3); }
+@media (prefers-reduced-motion: reduce) {
+  .sua-semana li, .sua-semana-dobra[data-dobrada], .data-da-sua-semana > svg { transition: none; }
+}
+
+@media (max-width: 900px) {
+  .hoje-arranjo { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 700px) {
+  .hoje-arranjo { --intervalo: 24px; --recuo: 16px; margin-top: calc(var(--intervalo) - 16px); }
+  .hoje-pagina > .sua-semana-dobra { margin-top: -16px; }
+  /* com os enfeites e sem o resumo, o vão do varal e da contagem embaixo do título (Enfeites.tsx) */
+  .pagina.hoje:has(> .enfeites) .hoje-cabeca:not(:has(.hoje-resumo)) { padding-bottom: 20px; }
+  .sua-semana ol { --gap: 4px; }
+  /* no celular, a palavra não cabe no dia: o plantão fica no fundo tingido, e a palavra só para o leitor de tela */
+  .sua-semana li[data-plantao]:not([data-hoje]) { background: var(--neutro); }
+  .sua-semana-plantao { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* o × no tamanho do dedo */
+  .aviso-curto > .botao-icone.pequeno { width: 40px; height: 40px; margin: -8px -8px 0 0; }
+  .linha-para-saber .botao-texto { min-height: 44px; }
+}

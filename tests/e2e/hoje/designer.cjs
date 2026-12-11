@@ -5,26 +5,31 @@
 // Confere, no navegador:
 // 1. a Lia abre o PROMeiro e cai no Hoje: o "Hoje" é o primeiro caminho do topo, marcado; os links antigos (a Fila em
 //    #/designer, as Produções) continuam, e o logo leva de volta ao Hoje;
-// 2. Meus cards e Chegou: o Produzir leva o card do Chegou para os Meus cards (a vaga fecha num e abre no outro), com a
-//    caixinha do desfazer; o desfazer devolve;
-// 3. marcar a arte pelo Hoje (fica marcada ao recarregar) e copiar a saída da arte;
-// 4. o Entregue: com arte faltando, entrega sem aviso (#382: Entregue vale como pronto) e tira o card dos Meus cards; o
-//    desfazer devolve;
+//    a linha de cabeças da designer (#561): o Chegou e as Demandas à esquerda, a Fila à direita, os títulos com a
+//    contagem no texto, sem o resumo da cabeça; sem escala, a data sem o turno e sem abrir;
+// 2. Demandas e Chegou: o Produzir leva o card do Chegou às Demandas (a vaga fecha num e abre no outro), com a caixinha
+//    do desfazer; o desfazer devolve;
+// 3. marcar a arte pelo card aberto do Hoje (fica marcada ao recarregar, e a conta do card das Demandas acompanha) e
+//    copiar a saída da arte no card aberto;
+// 4. o Entregue, no card aberto (o card das Demandas não tem os botões da etapa): com arte faltando, entrega sem aviso
+//    (#382: Entregue vale como pronto) e tira o card das Demandas; o desfazer devolve;
 // 5. o clique no card abre o card aberto universal das Produções;
 // 6. a busca na lupa do topo, no lugar de todas;
 // 7. as checagens do coerencia.cjs (nada de check verde, nem risco reto, nem letra à mão, nem barra sobre canto
 //    arredondado) e nada vaza da página, no Clássico claro (os 5 estilos, no claro e no escuro, rodam na volta do
 //    `e2e:temas` no modo visual, pelo `estilos.cjs`);
-// 8. o celular: o topo só com os caminhos da designer, sem rolar de lado; os Avisos primeiro e os blocos um embaixo
-//    do outro;
+// 8. o celular: o topo só com os caminhos da designer, sem rolar de lado; uma coluna só, na ordem Chegou, Demandas,
+//    Avisos e Fila, e nada rola para o lado a 390 px;
 // 9. os Avisos (#270): a alteração pedida e a menção chegam (a menção ao vivo, abrindo a vaga), com quem, quando e o
 //    card; o aviso fica mesmo com o card na tela e depois de a conversa ser vista; o clique leva ao card (a menção, com a
 //    conversa aberta); o × tira com a caixinha do desfazer, o desfazer devolve, e o tirado continua fora ao recarregar;
-//    sem avisos, o bloco fecha a vaga e, no celular, some.
+//    sem avisos, o grupo fecha a vaga e, no celular, some. Na linha de cabeças (#561), o aviso curto: o primeiro nome, o
+//    que fez, quando e em qual card, e a frase numa linha só, cortada; os quatro títulos na mesma altura no computador.
 // 10. a marca "mudou" (#271): o card que outra pessoa mudou depois da última vez que a Lia o abriu ganha a etiqueta
 //    (a mesma do "novo"), que continua ao recarregar; abrir o card (pela claquete ou pelo aviso) a tira, e ela não volta
 //    ao recarregar; as checagens de coerência com a marca, nos 5 estilos, no claro e no escuro, e no celular.
-// 11. todo bloco recolhe (#333): a cabeça (o mouse) e a seta (Enter e espaço, com o aria-expanded) recolhem e abrem;
+// 11. o Chegou e as Demandas recolhem (#333; #561: os Avisos e a Fila, só para saber, ficam sem a setinha): a cabeça
+//    (o mouse) e a seta (Enter e espaço, com o aria-expanded) recolhem e abrem;
 //    recolhido, fica a cabeça com a contagem; a escolha fica lembrada ao recarregar, por pessoa neste navegador; a
 //    busca abre todos e mostra o que achou; as checagens de coerência com os blocos recolhidos, no computador e no
 //    celular, no claro e no escuro.
@@ -165,13 +170,13 @@ async function capturar(p, nome, inteira = true) {
   await p.waitForTimeout(400);
   await p.screenshot({ path: join(CAPTURAS, `${nome}.png`), fullPage: inteira });
 }
-const noBloco = (p, bloco) => p.locator(`.hoje-bloco[data-bloco="${bloco}"] .prod-card`);
+const noBloco = (p, bloco) => p.locator(`[data-bloco="${bloco}"] .prod-card`);
 const claquetes = (p, bloco) => noBloco(p, bloco).evaluateAll((cs) => cs.filter((c) => !c.closest('.saindo')).map((c) => c.querySelector('.prod-claquete')?.textContent?.trim() ?? ''));
 /** O seletor do card do bloco, pelo começo da claquete (o `data-producao` dele). */
 const doCard = async (p, bloco, inicio) => {
-  const id = await p.locator(`.hoje-bloco[data-bloco="${bloco}"] .prod-card`).evaluateAll((cs, inicio) => cs.find((c) => c.querySelector('.prod-claquete')?.textContent?.trim().startsWith(inicio))?.dataset.producao, inicio);
+  const id = await p.locator(`[data-bloco="${bloco}"] .prod-card`).evaluateAll((cs, inicio) => cs.find((c) => c.querySelector('.prod-claquete')?.textContent?.trim().startsWith(inicio))?.dataset.producao, inicio);
   assert.ok(id, `${inicio} em ${bloco}`);
-  return `.hoje-bloco[data-bloco="${bloco}"] .prod-card[data-producao="${id}"]`;
+  return `[data-bloco="${bloco}"] .prod-card[data-producao="${id}"]`;
 };
 const vazaDeLado = (p) => p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
 async function coerente(p, onde) {
@@ -183,13 +188,25 @@ async function coerente(p, onde) {
   assert.deepEqual(await rolagemNosCantos(p), [], `${onde}: nenhuma barra sobre canto arredondado`);
   assert.equal(await vazaDeLado(p), false, `${onde}: nada vaza para o lado`);
   const regras = [
-    { onde: 'a mesa', filhos: '.hoje-mesa' },
-    // o bloco recolhido (#333) guarda os itens dobrados dentro dele: só os blocos abertos
-    { onde: 'o bloco', itens: '.prod-card', bloco: '.hoje-bloco:not([data-recolhido])' },
+    { onde: 'o arranjo', filhos: '.hoje-arranjo' },
+    { onde: 'a pilha', filhos: '.hoje-pilha' },
+    // o grupo recolhido (#333) guarda os itens dobrados dentro dele: só os grupos abertos
+    { onde: 'a caixa', itens: '.prod-card', bloco: '.hoje-grupo:not([data-recolhido]) .hoje-grupo-corpo.caixa' },
+    { onde: 'a grade', itens: '.prod-card.leve', bloco: '.hoje-grupo:not([data-recolhido]) .grade-de-cards' },
     { onde: 'o item', filhos: '.prod-card.item', exceto: 'bolinha-estado' },
-    { onde: 'as artes', itens: '.pa-arte.chip', bloco: '.prod-card.item' },
+    { onde: 'o aviso', filhos: '.aviso-curto' },
+    { onde: 'a Fila', filhos: '.linha-para-saber' },
   ];
   assert.deepEqual(await sobreposicoes(p, regras), [], `${onde}: nada se sobrepõe nem sai do bloco`);
+}
+
+/** Os títulos dos grupos da linha de cabeças (#561), na ordem da tela. */
+const titulos = (p) => p.locator('.hoje-grupo').evaluateAll((gs) => gs.filter((g) => !g.closest('.saindo')).map((g) => g.querySelector(':scope > .hoje-bloco-cabeca h2, :scope > .hoje-grupo-titulo').textContent.trim()));
+/** Abre o card das Demandas pela atração (o card leve abre no clique fora dos botões). */
+async function abrirDasDemandas(p, inicio = 'Cozinha de Vó') {
+  await p.locator(`${await doCard(p, 'meus', inicio)} .prod-leve-atracao`).click();
+  await p.locator('[role="dialog"] .cu-cabeca').waitFor();
+  return p.locator('[role="dialog"]');
 }
 
 const comoDe = (s) => (email) => (caminho, init = {}) => fetch(`${s.api}${caminho}`, { ...init, headers: { ...h(email), ...init.headers } });
@@ -221,7 +238,7 @@ const estilosDaMarca = (b, s, completa) =>
     email: LIA,
     abrir: async (modo) => {
       const o = await abrir(b, s, { modo });
-      await o.p.locator('.hoje-bloco[data-bloco="meus"] .prod-mudou').waitFor();
+      await o.p.locator('[data-bloco="meus"] .prod-mudou').waitFor();
       return o;
     },
     conferir: async (p, { estilo, tema }) => {
@@ -235,8 +252,7 @@ const estilosDaMarca = (b, s, completa) =>
 async function abrirACozinha(b, s) {
   const { ctx, p } = await abrir(b, s);
   await noBloco(p, 'meus').first().waitFor();
-  await p.locator('.hoje-bloco[data-bloco="meus"] .prod-card .prod-atracao').first().click();
-  await p.locator('[role="dialog"] .cu-cabeca').waitFor();
+  await abrirDasDemandas(p);
   await p.keyboard.press('Escape');
   await p.locator('[role="dialog"]').waitFor({ state: 'detached' });
   await p.waitForTimeout(600);
@@ -264,7 +280,7 @@ async function rodar({ soOsEstilos = false } = {}) {
     /* ---------- 1. a entrada, o topo e os links antigos ---------- */
     {
       const { ctx, p, erros } = await abrir(b, s);
-      await p.locator('.hoje-mesa').waitFor();
+      await p.locator('.hoje-arranjo').waitFor();
       await noBloco(p, 'meus').first().waitFor();
       assert.equal(await p.locator('.caminhos-do-topo > a').first().getAttribute('aria-label'), 'Hoje', 'o Hoje é o primeiro caminho');
       assert.equal(await p.locator('.caminhos-do-topo > a[aria-current="page"]').getAttribute('aria-label'), 'Hoje', 'marcado no Hoje');
@@ -272,24 +288,38 @@ async function rodar({ soOsEstilos = false } = {}) {
       ok('a designer abre o PROMeiro e cai no Hoje, com o "Hoje" primeiro no topo e marcado');
       await p.goto(`${s.url}#/designer`);
       await p.locator('.caminhos-do-topo > a[aria-current="page"][aria-label="Fila"]').waitFor();
-      assert.equal(await p.locator('.hoje-mesa').count(), 0);
+      assert.equal(await p.locator('.hoje-arranjo').count(), 0);
       await p.goto(`${s.url}#/designer/producoes`);
       await p.locator('.prod-pagina').waitFor();
       ok('os links antigos continuam: a Fila (#/designer) e as Produções');
       await p.locator('.barra-topo .marca-hoje').click();
-      await p.locator('.hoje-mesa').waitFor();
+      await p.locator('.hoje-arranjo').waitFor();
       assert.equal(new URL(p.url()).hash, '#/');
       ok('o logo leva ao Hoje');
       assert.deepEqual(await claquetes(p, 'meus'), [`Cozinha de Vó ${dm(0)} SP`]);
       assert.deepEqual((await claquetes(p, 'chegou')).sort(), [`Rio Verão ${dm(3)} SP`, `Show da Noite ${dm(1)} SP`].sort());
-      assert.match(await p.locator('.hoje-resumo').innerText(), /1 card seu.*1 com prazo hoje/s);
-      assert.match(await p.locator('.hoje-bloco[data-bloco="fila"]').innerText(), /2 roteiros para revisar · o mais antigo chegou /);
-      assert.equal(await p.locator('.hoje-avisos').evaluate((e) => getComputedStyle(e).display), 'none', 'sem avisos, a coluna não ocupa lugar (#270)');
+      assert.equal(await p.locator('.hoje-resumo').count(), 0, 'sem o resumo da cabeça (#561)');
+      assert.match(await p.locator('[data-bloco="fila"]').innerText(), /2 roteiros para revisar · o mais antigo chegou /);
+      assert.equal(await p.locator('[data-bloco="avisos"]').count(), 0, 'sem avisos, nada dos Avisos (#270)');
       assert.equal(await p.locator('.prod-mudou').count(), 0, 'o card que a Lia nunca abriu não tem a marca "mudou" (#271)');
-      ok('Meus cards com o card da Lia, Chegou com os dois sem designer, o resumo e a Fila');
+      ok('Demandas com o card da Lia, Chegou com os dois sem designer e a Fila, sem o resumo da cabeça');
+      // #561: a linha de cabeças: o Chegou e as Demandas à esquerda, a Fila à direita; as Demandas no card leve, com a praça
+      assert.deepEqual(await titulos(p), ['Chegou · 2', 'Demandas · 1', 'Fila']);
+      const lados = await p.evaluate(() => Object.fromEntries(['chegou', 'meus', 'fila'].map((id) => [id, document.querySelector(`[data-bloco="${id}"]`).closest('.hoje-pilha').classList.contains('hoje-pilha-lado') ? 'lado' : 'principal'])));
+      assert.deepEqual(lados, { chegou: 'principal', meus: 'principal', fila: 'lado' });
+      assert.equal(await p.locator('[data-bloco="meus"] .grade-de-cards .prod-card.leve .prod-leve-sigla').innerText(), 'SP', 'o card leve com a praça');
+      assert.equal(await p.locator('[data-bloco="meus"] .prod-mudar').count(), 0, 'nas Demandas, sem os botões da etapa');
+      assert.equal(await p.locator('[data-bloco="chegou"] .hoje-grupo-corpo.caixa .prod-card.item').count(), 2, 'o Chegou na caixa');
+      assert.equal(await p.locator('[data-bloco="fila"] .linha-para-saber .botao-texto').innerText(), 'Revisar');
+      ok('a linha de cabeças (#561): o Chegou na caixa e as Demandas no card leve à esquerda, a Fila numa linha à direita, a contagem no título');
+      // sem escala, a data sem o turno e sem abrir
+      assert.equal(await p.locator('.data-da-sua-semana').count(), 0);
+      assert.equal(await p.locator('#hoje-sua-semana').count(), 0);
+      assert.match(await p.locator('.hoje-cabeca h1 small').innerText(), /^\S+, \d{1,2} de \S+$/);
+      ok('sem escala, a data aparece sem o turno e sem abrir a semana');
       await coerente(p, 'o Hoje');
       ok('as checagens do coerencia.cjs no Hoje');
-      await p.locator('.hoje-bloco[data-bloco="fila"]').getByRole('button', { name: 'Revisar' }).click();
+      await p.locator('[data-bloco="fila"]').getByRole('button', { name: 'Revisar' }).click();
       await p.locator('.caminhos-do-topo > a[aria-current="page"][aria-label="Fila"]').waitFor();
       ok('o Revisar da Fila leva à Fila');
       assert.deepEqual(erros, []);
@@ -303,26 +333,55 @@ async function rodar({ soOsEstilos = false } = {}) {
       const alt = await fetch(`${s.api}/producoes/arte`, { method: 'POST', headers: h(DORA), body: JSON.stringify({ producao: cozinhaId, arte: 'trocar 21h por 22h na arte HOJE', acao: 'incluir', alteracao: true }) });
       assert.equal(alt.status, 200);
       const { ctx, p, erros } = await abrir(b, s);
-      const avisos = '.hoje-bloco[data-bloco="avisos"]';
-      await p.locator(`${avisos} .hoje-aviso[data-tipo="alteracao"]`).waitFor();
+      const avisos = '[data-bloco="avisos"]';
+      await p.locator(`${avisos} .aviso-curto[data-tipo="alteracao"]`).waitFor();
       await quieta(p);
       const medida = await movimentoDaVaga(p, {
-        item: `${avisos} .hoje-aviso[data-tipo="mencao"]`,
-        vizinho: `${avisos} .hoje-aviso[data-tipo="alteracao"]`,
+        item: `${avisos} .aviso-curto[data-tipo="mencao"]`,
+        vizinho: `${avisos} .aviso-curto[data-tipo="alteracao"]`,
         acao: async () => assert.equal((await fetch(`${s.api}/producoes/${cozinhaId}/conversa`, { method: 'POST', headers: h(DORA), body: JSON.stringify({ texto: '@Lia o bloco 2 entra antes do intervalo?' }) })).status, 201),
         ms: 2500,
       });
       assert.deepEqual(vagaSemSalto(medida), [], 'a menção chega ao vivo, abrindo a vaga');
-      const textos = await p.locator(`${avisos} .hoje-aviso`).evaluateAll((as) => as.map((a) => a.innerText.replace(/\s+/g, ' ').trim()));
+      const textos = await p.locator(`${avisos} .aviso-curto`).evaluateAll((as) => as.map((a) => a.innerText.replace(/\s+/g, ' ').trim()));
       assert.equal(textos.length, 2);
-      assert.match(textos[0], /^DL Dora Lima citou você · \d{1,2}h\d{0,2} “@Lia o bloco 2 entra antes do intervalo\?” Cozinha de Vó/);
-      assert.match(textos[1], /^DL Dora Lima pediu uma alteração · \d{1,2}h\d{0,2} “TROCAR 21H POR 22H NA ARTE HOJE” Cozinha de Vó/);
-      assert.match(await p.locator(`${avisos} .prod-conta`).innerText(), /2/);
+      assert.match(textos[0], /^DL Dora citou você · \d{1,2}h\d{0,2} em Cozinha de Vó \S+ SP “@Lia o bloco 2 entra antes do intervalo\?”$/);
+      assert.match(textos[1], /^DL Dora pediu uma alteração · \d{1,2}h\d{0,2} em Cozinha de Vó \S+ SP “TROCAR 21H POR 22H NA ARTE HOJE”$/);
+      assert.deepEqual(await titulos(p), ['Chegou · 2', 'Demandas · 1', 'Avisos · 2', 'Fila']);
       ok('a alteração pedida e a menção (ao vivo, abrindo a vaga) chegam como aviso, com quem, quando e o card');
+      // #561: a frase numa linha só, cortada no fim
+      const frase = await p.locator(`${avisos} .aviso-curto[data-tipo="mencao"] .aviso-curto-frase`).evaluate((e) => ({ linhas: Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)), corta: getComputedStyle(e).textOverflow, quebra: getComputedStyle(e).whiteSpace }));
+      assert.deepEqual(frase, { linhas: 1, corta: 'ellipsis', quebra: 'nowrap' });
+      ok('o aviso curto: a frase numa linha só, cortada');
+      // #561: os quatro títulos na mesma letra e na mesma altura; o Chegou e os Avisos na mesma linha; o mesmo recuo
+      const cabecas = await p.evaluate(() =>
+        ['chegou', 'meus', 'avisos', 'fila'].map((id) => {
+          const g = document.querySelector(`[data-bloco="${id}"]`);
+          const cab = g.querySelector(':scope > .hoje-bloco-cabeca, :scope > .hoje-grupo-titulo');
+          const h2 = g.querySelector(':scope > .hoje-bloco-cabeca h2, :scope > .hoje-grupo-titulo');
+          const r = cab.getBoundingClientRect();
+          // o recuo: a setinha da cabeça que recolhe, ou o texto do título sem setinha
+          const primeiro = g.querySelector(':scope > .hoje-bloco-cabeca .prod-grupo-chev svg') ?? h2;
+          const x = primeiro.getBoundingClientRect().left + (primeiro === h2 ? parseFloat(getComputedStyle(h2).paddingLeft) : 0);
+          const f = getComputedStyle(h2);
+          return { id, topo: Math.round(r.top), altura: Math.round(r.height), recuo: Math.round(x - g.getBoundingClientRect().left), letra: `${f.fontWeight} ${f.fontSize} ${f.fontFamily}` };
+        }),
+      );
+      const [chegouCab, , avisosCab] = cabecas;
+      assert.ok(cabecas.every((c) => Math.abs(c.altura - cabecas[0].altura) <= 1), `as cabeças na mesma altura: ${JSON.stringify(cabecas)}`);
+      assert.ok(Math.abs(chegouCab.topo - avisosCab.topo) <= 1, `o Chegou e os Avisos na mesma linha: ${JSON.stringify(cabecas)}`);
+      assert.equal(new Set(cabecas.map((c) => c.letra)).size, 1, `a mesma letra: ${JSON.stringify(cabecas)}`);
+      assert.ok(cabecas.every((c) => Math.abs(c.recuo - cabecas[0].recuo) <= 1), `o mesmo recuo: ${JSON.stringify(cabecas)}`);
+      const intervalos = await p.evaluate(() => {
+        const r = (id) => document.querySelector(`[data-bloco="${id}"]`).getBoundingClientRect();
+        return { esquerda: Math.round(r('meus').top - r('chegou').bottom), direita: Math.round(r('fila').top - r('avisos').bottom), colunas: Math.round(r('avisos').left - r('chegou').right) };
+      });
+      assert.ok(Math.abs(intervalos.esquerda - intervalos.direita) <= 1 && Math.abs(intervalos.esquerda - intervalos.colunas) <= 1, `o mesmo intervalo entre os grupos e as colunas: ${JSON.stringify(intervalos)}`);
+      ok('os quatro títulos na mesma letra e na mesma altura, o Chegou e os Avisos na mesma linha, o mesmo recuo e o mesmo intervalo');
       await coerente(p, 'o Hoje com avisos');
       await capturar(p, 'hoje-designer-computador-claro');
       // o clique na menção leva ao card, com a conversa aberta; o aviso fica (o card está na tela e a conversa foi vista)
-      await p.locator(`${avisos} .hoje-aviso[data-tipo="mencao"] .hoje-aviso-abre`).click();
+      await p.locator(`${avisos} .aviso-curto[data-tipo="mencao"] .aviso-curto-abre`).click();
       await p.locator('[role="dialog"] .cu-cabeca').waitFor();
       assert.match(await p.locator('[role="dialog"]').innerText(), /Cozinha de Vó/);
       await p.locator('.conversa-do-card').waitFor();
@@ -331,11 +390,11 @@ async function rodar({ soOsEstilos = false } = {}) {
       await p.keyboard.press('Escape');
       await p.locator('[role="dialog"]').waitFor({ state: 'detached' });
       await p.reload();
-      await p.locator(`${avisos} .hoje-aviso`).nth(1).waitFor();
-      assert.equal(await p.locator(`${avisos} .hoje-aviso`).count(), 2);
-      assert.equal(await noBloco(p, 'meus').count(), 1, 'o card dos avisos está na tela, nos Meus cards');
+      await p.locator(`${avisos} .aviso-curto`).nth(1).waitFor();
+      assert.equal(await p.locator(`${avisos} .aviso-curto`).count(), 2);
+      assert.equal(await noBloco(p, 'meus').count(), 1, 'o card dos avisos está na tela, nas Demandas');
       ok('o aviso fica mesmo com o card na tela e a conversa vista');
-      await p.locator(`${avisos} .hoje-aviso[data-tipo="alteracao"] .hoje-aviso-abre`).click();
+      await p.locator(`${avisos} .aviso-curto[data-tipo="alteracao"] .aviso-curto-abre`).click();
       await p.locator('[role="dialog"] .cu-cabeca').waitFor();
       assert.match(await p.locator('[role="dialog"]').innerText(), /Cozinha de Vó/);
       await p.keyboard.press('Escape');
@@ -350,106 +409,123 @@ async function rodar({ soOsEstilos = false } = {}) {
       const { ctx, p, erros } = await abrir(b, s);
       await noBloco(p, 'chegou').first().waitFor();
       const show = await doCard(p, 'chegou', 'Show da Noite');
-      const medida = await movimentoDaVaga(p, { item: show, vizinho: '.hoje-bloco[data-bloco="chegou"] .vaga-y:last-child', acao: () => p.locator(show).getByRole('button', { name: 'Produzir' }).click() });
+      const showId = await p.locator(show).getAttribute('data-producao');
+      const naDemanda = `[data-bloco="meus"] .vaga-y:not(.saindo) .prod-card[data-producao="${showId}"]`;
+      const medida = await movimentoDaVaga(p, { item: show, vizinho: '[data-bloco="chegou"] .vaga-y:last-child', acao: () => p.locator(show).getByRole('button', { name: 'Produzir' }).click() });
       assert.deepEqual(vagaSemSalto(medida), [], 'a vaga do Chegou fecha aos poucos');
-      await p.waitForFunction(() => [...document.querySelectorAll('.hoje-bloco[data-bloco="meus"] .prod-claquete')].some((e) => e.textContent.includes('Show da Noite')));
+      await p.locator(naDemanda).waitFor();
       assert.match(await p.locator('.desfazer').innerText(), /Produzindo Show da Noite/);
-      ok('o Produzir leva o card do Chegou aos Meus cards (a vaga fecha num e abre no outro), com a caixinha do desfazer');
+      assert.deepEqual(await titulos(p), ['Chegou · 1', 'Demandas · 2', 'Avisos · 2', 'Fila']);
+      ok('o Produzir leva o card do Chegou às Demandas (a vaga fecha num e abre no outro), com a caixinha do desfazer');
       await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
-      await p.waitForFunction(() => [...document.querySelectorAll('.hoje-bloco[data-bloco="chegou"] .vaga-y:not(.saindo) .prod-claquete')].some((e) => e.textContent.includes('Show da Noite')));
+      await p.waitForFunction(() => [...document.querySelectorAll('[data-bloco="chegou"] .vaga-y:not(.saindo) .prod-claquete')].some((e) => e.textContent.includes('Show da Noite')));
       await p.waitForTimeout(400);
       assert.deepEqual(await claquetes(p, 'meus'), [`Cozinha de Vó ${dm(0)} SP`]);
       ok('o desfazer devolve o card ao Chegou');
+      // #561: as Demandas abrem a vaga do card que chega
+      await quieta(p);
+      const abre = await movimentoDaVaga(p, { item: naDemanda, acao: () => p.locator(show).getByRole('button', { name: 'Produzir' }).click() });
+      assert.deepEqual(vagaSemSalto(abre), [], 'as Demandas abrem a vaga do card que chega');
+      ok('as Demandas abrem a vaga do card que chega do Chegou');
+      await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
+      await p.waitForFunction(() => [...document.querySelectorAll('[data-bloco="chegou"] .vaga-y:not(.saindo) .prod-claquete')].some((e) => e.textContent.includes('Show da Noite')));
+      await p.waitForTimeout(600);
       assert.deepEqual(erros, []);
       await ctx.close();
     }
 
-    /* ---------- 3. marcar a arte e copiar a saída ---------- */
+    /* ---------- 3. marcar a arte e copiar a saída, no card aberto ---------- */
     {
       const { ctx, p, erros } = await abrir(b, s);
-      const cozinha = p.locator('.hoje-bloco[data-bloco="meus"] .prod-card').first();
-      await cozinha.locator('.pa-arte.chip').first().waitFor();
-      assert.deepEqual(await cozinha.locator('.pa-arte.chip').evaluateAll((as) => as.map((a) => a.dataset.arte)), ['HOJE', 'AMANHÃ', 'DOMINGO', 'ALTERAÇÃO: TROCAR 21H POR 22H NA ARTE HOJE'], 'as artes e a alteração pedida pela Dora (#270)');
-      await cozinha.locator('.pa-arte.chip[data-arte="HOJE"] .arte-linha').click();
-      await p.waitForFunction(() => document.querySelector('.hoje-bloco[data-bloco="meus"] .pa-arte.chip[data-arte="HOJE"]')?.classList.contains('marcada'));
-      // a marca vale no servidor: ao recarregar, a arte continua marcada (e o card aberto não abriu)
-      assert.equal(await p.locator('[role="dialog"]').count(), 0, 'marcar a arte não abre o card');
+      await noBloco(p, 'meus').first().waitFor();
+      const conta = () => p.locator(`[data-bloco="meus"] .prod-card .barra-das-artes-conta`).first().innerText();
+      assert.match(await conta(), /^0\/4$/, 'as artes e a alteração pedida pela Dora (#270), nenhuma feita');
+      const dialogo = await abrirDasDemandas(p);
+      assert.deepEqual(await dialogo.locator('li.pa-arte').evaluateAll((as) => as.map((a) => a.dataset.arte)), ['HOJE', 'AMANHÃ', 'DOMINGO', 'ALTERAÇÃO: TROCAR 21H POR 22H NA ARTE HOJE'], 'as artes e a alteração pedida pela Dora (#270)');
+      await dialogo.locator('li.pa-arte[data-arte="HOJE"] [aria-pressed]').first().click();
+      await dialogo.locator('li.pa-arte.marcada[data-arte="HOJE"]').waitFor();
+      // a conta do card das Demandas, atrás do card aberto, acompanha
+      await p.waitForFunction(() => /^1\//.test(document.querySelector('[data-bloco="meus"] .prod-card .barra-das-artes-conta')?.textContent ?? ''));
+      ok('marcar a arte no card aberto do Hoje: a conta do card das Demandas acompanha');
+      await dialogo.getByRole('button', { name: /^Copiar o caminho da saída da arte/ }).first().click();
+      assert.equal(await p.evaluate(() => navigator.clipboard.readText()), SAIDA);
+      ok('copiar a saída da arte, no card aberto, copia o caminho da pasta de saída');
+      await p.keyboard.press('Escape');
+      await dialogo.waitFor({ state: 'detached' });
       await p.waitForTimeout(600);
       await p.reload();
-      await p.locator('.hoje-bloco[data-bloco="meus"] .pa-arte.chip[data-arte="HOJE"].marcada').waitFor();
-      ok('marcar a arte pelo Hoje (riscada, e continua marcada ao recarregar)');
-      await p.locator('.hoje-bloco[data-bloco="meus"] .copiar-caminho-icone').click();
-      assert.equal(await p.evaluate(() => navigator.clipboard.readText()), SAIDA);
-      ok('copiar a saída da arte copia o caminho da pasta de saída');
+      await noBloco(p, 'meus').first().waitFor();
+      await p.waitForFunction(() => /^1\//.test(document.querySelector('[data-bloco="meus"] .prod-card .barra-das-artes-conta')?.textContent ?? ''));
+      const deNovo = await abrirDasDemandas(p);
+      await deNovo.locator('li.pa-arte.marcada[data-arte="HOJE"]').waitFor();
+      ok('a arte continua marcada ao recarregar');
+      await p.keyboard.press('Escape');
+      await deNovo.waitFor({ state: 'detached' });
       assert.deepEqual(erros, []);
       await ctx.close();
     }
 
-    /* ---------- 3b. as Artes do card no Hoje (#481): a recusa volta atrás e o card aberto divide a lista ---------- */
+    /* ---------- 3b. as Artes do card no Hoje (#481): a recusa volta atrás e o card das Demandas acompanha o card aberto ---------- */
     {
       const { ctx, p, erros } = await abrir(b, s);
-      const chip = (arte) => `.hoje-bloco[data-bloco="meus"] .pa-arte.chip[data-arte="${arte}"]`;
-      const marcada = (sel) => p.evaluate((x) => !!document.querySelector(x)?.classList.contains('marcada'), sel);
-      await p.locator(chip('AMANHÃ')).waitFor();
+      await noBloco(p, 'meus').first().waitFor();
+      const dialogo = await abrirDasDemandas(p);
+      const arte = (nome) => dialogo.locator(`li.pa-arte[data-arte="${nome}"]`);
+      const marcada = (nome) => arte(nome).evaluate((e) => e.classList.contains('marcada'));
+      await arte('AMANHÃ').waitFor();
       // a recusa: a arte volta a desmarcada, com o aviso pronto
       await p.route('**/api/producoes/arte', (r) => r.fulfill({ status: 409, json: { erro: 'o Trello caiu.' } }));
-      await p.locator(`${chip('AMANHÃ')} .arte-linha`).click();
-      await p.locator('.prod-recusa', { hasText: 'Não marcou a arte: o Trello caiu.' }).waitFor();
-      assert.equal(await marcada(chip('AMANHÃ')), false, 'a recusa volta a arte ao que era');
+      await arte('AMANHÃ').locator('[aria-pressed]').first().click();
+      await p.getByText('Não marcou a arte: o Trello caiu.').first().waitFor();
+      assert.equal(await marcada('AMANHÃ'), false, 'a recusa volta a arte ao que era');
       await p.unroute('**/api/producoes/arte');
-      ok('a recusa do marcar pelo Hoje volta a arte ao que era, com o aviso "Não marcou a arte: …"');
-      // o que se marca no Hoje está no card aberto; o que se marca no card aberto aparece no Hoje, atrás dele, na hora
-      await p.locator(`${chip('AMANHÃ')} .arte-linha`).click();
-      await p.waitForFunction((x) => document.querySelector(x)?.classList.contains('marcada'), chip('AMANHÃ'));
-      await p.locator('.hoje-bloco[data-bloco="meus"] .prod-card').first().locator('.prod-atracao').click();
-      const dialogo = p.locator('[role="dialog"]');
+      ok('a recusa do marcar no card aberto do Hoje volta a arte ao que era, com o aviso "Não marcou a arte: …"');
+      // o que se marca no card aberto aparece no card das Demandas, atrás dele, na hora
+      await arte('AMANHÃ').locator('[aria-pressed]').first().click();
       await dialogo.locator('li.pa-arte.marcada[data-arte="AMANHÃ"]').waitFor();
+      await p.waitForFunction(() => /^2\//.test(document.querySelector('[data-bloco="meus"] .prod-card .barra-das-artes-conta')?.textContent ?? ''));
       await capturar(p, 'hoje-481-card-aberto-designer-computador-claro', false);
       if (CAPTURAS) {
         const cel = await abrir(b, s, { celular: true });
-        await cel.p.locator(chip('AMANHÃ')).first().waitFor();
-        await cel.p.locator('.hoje-bloco[data-bloco="meus"] .prod-card').first().locator('.prod-atracao').click();
-        await cel.p.locator('[role="dialog"] li.pa-arte.marcada[data-arte="AMANHÃ"]').waitFor();
+        await noBloco(cel.p, 'meus').first().waitFor();
+        const dCel = await abrirDasDemandas(cel.p);
+        await dCel.locator('li.pa-arte.marcada[data-arte="AMANHÃ"]').waitFor();
         await capturar(cel.p, 'hoje-481-card-aberto-designer-celular-claro', false);
         await cel.ctx.close();
       }
-      await dialogo.locator('li.pa-arte[data-arte="DOMINGO"] [aria-pressed]').first().click();
-      await p.waitForFunction((x) => document.querySelector(x)?.classList.contains('marcada'), chip('DOMINGO'));
-      ok('o card aberto do Hoje divide as artes com o item: o marcado de um aparece no outro');
+      ok('o card aberto do Hoje divide as artes com o card das Demandas: o marcado aparece na conta dele');
+      // volta como estava, para as partes de baixo
+      await arte('AMANHÃ').locator('[aria-pressed]').first().click();
+      await p.waitForFunction(() => /^1\//.test(document.querySelector('[data-bloco="meus"] .prod-card .barra-das-artes-conta')?.textContent ?? ''));
       await p.keyboard.press('Escape');
       await dialogo.waitFor({ state: 'detached' });
-      // volta como estava, para as partes de baixo
-      for (const arte of ['AMANHÃ', 'DOMINGO']) {
-        await p.locator(`${chip(arte)} .arte-linha`).click();
-        await p.waitForFunction((x) => !document.querySelector(x)?.classList.contains('marcada'), chip(arte));
-      }
       await p.waitForTimeout(600);
-      await p.reload();
-      await p.locator(chip('DOMINGO')).waitFor();
-      assert.equal(await marcada(chip('AMANHÃ')) || (await marcada(chip('DOMINGO'))), false, 'desmarcadas no servidor');
       assert.deepEqual(erros, []);
       await ctx.close();
     }
 
-    /* ---------- 4. o Entregue, sem aviso de arte faltando (#382), e o desfazer ---------- */
+    /* ---------- 4. o Entregue, no card aberto, sem aviso de arte faltando (#382), e o desfazer ---------- */
     {
       const { ctx, p, erros } = await abrir(b, s);
       await noBloco(p, 'meus').first().waitFor();
       const cozinha = await doCard(p, 'meus', 'Cozinha de Vó');
-      assert.equal(await p.locator(cozinha).locator('.prod-mudar.voltar').count(), 0, 'no Hoje, o card seu só se entrega');
+      assert.equal(await p.locator(cozinha).locator('.prod-mudar').count(), 0, 'no card das Demandas, sem os botões da etapa: entrega-se no card aberto');
+      const dialogo = await abrirDasDemandas(p);
       // #382: com arte faltando, entrega sem aviso: Entregue vale como pronto
-      assert.ok((await p.locator(cozinha).locator('.hoje-artes .pa-arte:not(.marcada)').count()) > 0, 'com arte faltando');
-      const medida = await movimentoDaVaga(p, { item: cozinha, acao: () => p.locator(cozinha).locator('.prod-mudar.entregar').click(), ms: 1200 });
-      assert.deepEqual(vagaSemSalto(medida), [], 'a vaga dos Meus cards fecha aos poucos');
+      assert.ok((await dialogo.locator('li.pa-arte:not(.marcada)').count()) > 0, 'com arte faltando');
+      const medida = await movimentoDaVaga(p, { item: cozinha, acao: () => dialogo.locator('.prod-mudar.entregar').click(), ms: 1200 });
+      assert.deepEqual(vagaSemSalto(medida), [], 'a vaga das Demandas fecha aos poucos');
       assert.equal(await p.locator('[aria-label="Arte faltando no checklist"]').count(), 0, 'nenhum aviso de arte faltando');
       await p.locator('.desfazer').waitFor();
       assert.match(await p.locator('.desfazer').innerText(), /foi entregue/);
       assert.deepEqual(await claquetes(p, 'meus'), []);
+      await p.keyboard.press('Escape');
+      await dialogo.waitFor({ state: 'detached' });
       await capturar(p, 'hoje-382-entregue-sem-aviso');
-      ok('o Entregar com arte faltando entrega sem aviso (#382) e tira o card dos Meus cards, com a caixinha do desfazer');
+      ok('o Entregar no card aberto, com arte faltando, entrega sem aviso (#382) e tira o card das Demandas, com a caixinha do desfazer');
       await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
-      await p.waitForFunction(() => [...document.querySelectorAll('.hoje-bloco[data-bloco="meus"] .vaga-y:not(.saindo) .prod-claquete')].some((e) => e.textContent.includes('Cozinha de Vó')));
-      ok('o desfazer devolve o card aos Meus cards');
+      await p.waitForFunction(() => [...document.querySelectorAll('[data-bloco="meus"] .vaga-y:not(.saindo) .prod-claquete')].some((e) => e.textContent.includes('Cozinha de Vó')));
+      ok('o desfazer devolve o card às Demandas');
       assert.deepEqual(erros, []);
       await ctx.close();
     }
@@ -457,23 +533,21 @@ async function rodar({ soOsEstilos = false } = {}) {
     /* ---------- 5. o card aberto e 6. a busca ---------- */
     {
       const { ctx, p, erros } = await abrir(b, s);
-      const cozinha = p.locator('.hoje-bloco[data-bloco="meus"] .prod-card').first();
-      await cozinha.waitFor();
-      await cozinha.locator('.prod-atracao').click();
-      await p.locator('[role="dialog"] .cu-cabeca').waitFor();
-      assert.match(await p.locator('[role="dialog"]').innerText(), /Cozinha de Vó/);
+      await noBloco(p, 'meus').first().waitFor();
+      const dialogo = await abrirDasDemandas(p);
+      assert.match(await dialogo.innerText(), /Cozinha de Vó/);
       ok('o clique no card abre o card aberto universal das Produções');
       await p.keyboard.press('Escape');
       await p.locator('[role="dialog"]').waitFor({ state: 'detached' });
       await p.keyboard.press('/');
       await p.keyboard.type('rio');
-      await p.waitForFunction(() => document.querySelectorAll('.hoje-bloco[data-bloco="chegou"] .vaga-y:not(.saindo) .prod-card').length === 1);
+      await p.waitForFunction(() => document.querySelectorAll('[data-bloco="chegou"] .vaga-y:not(.saindo) .prod-card').length === 1);
       await p.waitForTimeout(400);
       assert.deepEqual(await claquetes(p, 'chegou'), [`Rio Verão ${dm(3)} SP`]);
-      // (o vazio dos Meus cards entra pela vaga, no tempo dele: sob carga, os 400 ms de cima às vezes não bastavam)
-      await p.locator('.hoje-bloco[data-bloco="meus"]', { hasText: 'nada com “rio”' }).waitFor({ timeout: 10_000 });
-      assert.match(await p.locator('.hoje-bloco[data-bloco="meus"]').innerText(), /nada com “rio”/);
-      ok('a busca na lupa do topo filtra os blocos');
+      // (o vazio das Demandas entra pela vaga, no tempo dele: sob carga, os 400 ms de cima às vezes não bastavam)
+      await p.locator('[data-bloco="meus"]', { hasText: 'nada com “rio”' }).waitFor({ timeout: 10_000 });
+      assert.match(await p.locator('[data-bloco="meus"]').innerText(), /nada com “rio”/);
+      ok('a busca na lupa do topo filtra os grupos');
       assert.deepEqual(erros, []);
       await ctx.close();
     }
@@ -499,19 +573,21 @@ async function rodar({ soOsEstilos = false } = {}) {
         return { rola: nav.scrollWidth > nav.clientWidth + 1, perfil: perfil.right <= innerWidth };
       });
       assert.deepEqual(topo, { rola: false, perfil: true }, 'o topo cabe sem rolar de lado');
-      const ordem = await p.locator('.hoje-bloco').evaluateAll((bs) => bs.map((b) => [b.dataset.bloco, Math.round(b.getBoundingClientRect().top)]));
-      assert.deepEqual(ordem.map(([b]) => b), ['avisos', 'meus', 'chegou', 'fila']);
+      const ordem = await p.locator('.hoje-grupo').evaluateAll((bs) => bs.map((b) => [b.dataset.bloco, Math.round(b.getBoundingClientRect().top)]));
+      assert.deepEqual(ordem.map(([b]) => b), ['chegou', 'meus', 'avisos', 'fila']);
       assert.ok(ordem.every(([, y], i) => i === 0 || y > ordem[i - 1][1]), 'um embaixo do outro');
+      // #561: nada rola para o lado a 390 px
+      assert.deepEqual(await p.evaluate(() => [innerWidth, document.documentElement.scrollWidth]), [390, 390], 'nada rola para o lado a 390 px');
       await coerente(p, `o Hoje no celular ${modo}`);
-      ok(`no celular (${modo}), o topo enxuto sem rolar de lado, os Avisos primeiro e os blocos um embaixo do outro`);
+      ok(`no celular (${modo}), o topo enxuto sem rolar de lado e uma coluna só: Chegou, Demandas, Avisos e Fila, nada rola para o lado a 390 px`);
       assert.deepEqual(erros, []);
       await ctx.close();
     }
     /* ---------- 9b. o × dos Avisos, com o desfazer, lembrado ao recarregar ---------- */
     {
       const { ctx, p, erros } = await abrir(b, s);
-      const avisos = '.hoje-bloco[data-bloco="avisos"]';
-      const alteracao = `${avisos} .hoje-aviso[data-tipo="alteracao"]`;
+      const avisos = '[data-bloco="avisos"]';
+      const alteracao = `${avisos} .aviso-curto[data-tipo="alteracao"]`;
       await p.locator(alteracao).waitFor();
       await quieta(p);
       const medida = await movimentoDaVaga(p, { item: alteracao, acao: () => p.locator(`${alteracao} .hoje-aviso-tirar`).click() });
@@ -525,15 +601,15 @@ async function rodar({ soOsEstilos = false } = {}) {
       await p.locator('.desfazer .desfazer-fechar').click();
       await p.waitForTimeout(400);
       await p.reload();
-      await p.locator(`${avisos} .hoje-aviso[data-tipo="mencao"]`).waitFor();
+      await p.locator(`${avisos} .aviso-curto[data-tipo="mencao"]`).waitFor();
       assert.equal(await p.locator(alteracao).count(), 0, 'o aviso tirado continua fora ao recarregar');
       ok('a escolha fica lembrada: o aviso tirado não volta ao recarregar');
       // o último aviso: o bloco inteiro fecha a vaga, e a Fila sobe sem pular
       await quieta(p);
-      const ultimo = await movimentoDaVaga(p, { item: avisos, vizinho: '.hoje-bloco[data-bloco="fila"]', acao: () => p.locator(`${avisos} .hoje-aviso-tirar`).click(), ms: 900 });
-      assert.deepEqual(vagaSemSalto(ultimo), [], 'o bloco dos Avisos fecha a vaga e a Fila sobe aos poucos');
-      assert.equal(await p.locator('.hoje-avisos').evaluate((e) => getComputedStyle(e).display), 'none', 'sem avisos, a coluna não ocupa lugar');
-      ok('sem avisos, o bloco fecha a vaga e a coluna não ocupa lugar');
+      const ultimo = await movimentoDaVaga(p, { item: avisos, vizinho: '[data-bloco="fila"]', acao: () => p.locator(`${avisos} .hoje-aviso-tirar`).click(), ms: 900 });
+      assert.deepEqual(vagaSemSalto(ultimo), [], 'o grupo dos Avisos fecha a vaga e a Fila sobe aos poucos');
+      await p.locator(avisos).waitFor({ state: 'detached' });
+      ok('sem avisos, o grupo fecha a vaga e a Fila sobe');
       await p.locator('.desfazer .desfazer-fechar').click();
       await p.waitForTimeout(400);
       assert.deepEqual(erros, []);
@@ -543,16 +619,15 @@ async function rodar({ soOsEstilos = false } = {}) {
       const { ctx, p, erros } = await abrir(b, s, { celular: true });
       await noBloco(p, 'meus').first().waitFor();
       await p.waitForTimeout(600);
-      const ordem = await p.locator('.hoje-bloco').evaluateAll((bs) => bs.map((b) => b.dataset.bloco));
-      assert.deepEqual(ordem, ['meus', 'chegou', 'fila']);
-      assert.equal(await p.locator('.hoje-avisos').evaluate((e) => getComputedStyle(e).display), 'none');
-      ok('no celular, sem avisos, a coluna some e os blocos vêm primeiro');
+      const ordem = await p.locator('.hoje-grupo').evaluateAll((bs) => bs.map((b) => b.dataset.bloco));
+      assert.deepEqual(ordem, ['chegou', 'meus', 'fila']);
+      ok('no celular, sem avisos, o grupo some e a Fila vem logo depois das Demandas');
       assert.deepEqual(erros, []);
       await ctx.close();
     }
     /* ---------- 10. a marca "mudou" (#271) ---------- */
     {
-      const mudou = (p) => p.locator('.hoje-bloco .prod-card').evaluateAll((cs) => cs.filter((c) => c.querySelector('.vaga-x:not(.saindo) .prod-mudou')).map((c) => c.querySelector('.prod-claquete')?.textContent?.trim() ?? ''));
+      const mudou = (p) => p.locator('[data-bloco] .prod-card').evaluateAll((cs) => cs.filter((c) => c.querySelector('.vaga-x:not(.saindo) .prod-mudou')).map((c) => c.querySelector('.prod-claquete')?.textContent?.trim() ?? ''));
       const doraMuda = async (corpo) => assert.equal((await fetch(`${s.api}/producoes/arte`, { method: 'POST', headers: h(DORA), body: JSON.stringify({ producao: cozinhaId, ...corpo }) })).status, 200);
       const { ctx, p, erros } = await abrir(b, s);
       await noBloco(p, 'meus').first().waitFor();
@@ -562,22 +637,21 @@ async function rodar({ soOsEstilos = false } = {}) {
       await p.waitForTimeout(20);
       await doraMuda({ arte: 'AMANHÃ', acao: 'marcar' });
       await p.reload();
-      await p.locator('.hoje-bloco[data-bloco="meus"] .prod-mudou').waitFor();
+      await p.locator('[data-bloco="meus"] .prod-mudou').waitFor();
       assert.deepEqual(await mudou(p), [`Cozinha de Vó ${dm(0)} SP`]);
-      assert.equal(await p.locator('.hoje-bloco[data-bloco="meus"] .prod-mudou').innerText(), 'mudou');
-      assert.equal(await p.locator('.hoje-bloco[data-bloco="meus"] .prod-mudou').getAttribute('class'), 'cu-conversa-novos prod-pedido-novo prod-mudou', 'a etiqueta dos novos, a mesma do "novo"');
+      assert.equal(await p.locator('[data-bloco="meus"] .prod-mudou').innerText(), 'mudou');
+      assert.equal(await p.locator('[data-bloco="meus"] .prod-mudou').getAttribute('class'), 'cu-conversa-novos prod-pedido-novo prod-mudou', 'a etiqueta dos novos, a mesma do "novo"');
       ok('o card que a Dora mudou depois da última abertura ganha a marca "mudou" (a etiqueta dos novos)');
       await coerente(p, 'o Hoje com a marca');
       await capturar(p, 'mudou-computador-claro');
       await p.reload();
-      await p.locator('.hoje-bloco[data-bloco="meus"] .prod-mudou').waitFor();
+      await p.locator('[data-bloco="meus"] .prod-mudou').waitFor();
       ok('a marca continua ao recarregar');
       // abrir pela claquete tira a marca; fechar e recarregar não a traz de volta
-      await p.locator('.hoje-bloco[data-bloco="meus"] .prod-card .prod-atracao').first().click();
-      await p.locator('[role="dialog"] .cu-cabeca').waitFor();
+      await abrirDasDemandas(p);
       await p.keyboard.press('Escape');
       await p.locator('[role="dialog"]').waitFor({ state: 'detached' });
-      await p.waitForFunction(() => !document.querySelector('.hoje-bloco .vaga-x:not(.saindo) .prod-mudou'));
+      await p.waitForFunction(() => !document.querySelector('[data-bloco] .vaga-x:not(.saindo) .prod-mudou'));
       await p.waitForTimeout(600);
       assert.deepEqual(await mudou(p), [], 'abrir o card tira a marca');
       await p.reload();
@@ -589,15 +663,15 @@ async function rodar({ soOsEstilos = false } = {}) {
       await p.waitForTimeout(20);
       await doraMuda({ arte: 'trocar o selo', acao: 'incluir', alteracao: true });
       await p.reload();
-      await p.locator('.hoje-bloco[data-bloco="meus"] .prod-mudou').waitFor();
-      await p.locator('.hoje-bloco[data-bloco="avisos"] .hoje-aviso[data-tipo="alteracao"] .hoje-aviso-abre').click();
+      await p.locator('[data-bloco="meus"] .prod-mudou').waitFor();
+      await p.locator('[data-bloco="avisos"] .aviso-curto[data-tipo="alteracao"] .aviso-curto-abre').click();
       await p.locator('[role="dialog"] .cu-cabeca').waitFor();
       await p.keyboard.press('Escape');
       await p.locator('[role="dialog"]').waitFor({ state: 'detached' });
       await p.waitForTimeout(600);
       assert.deepEqual(await mudou(p), [], 'abrir pelo aviso tira a marca');
       await p.reload();
-      await p.locator('.hoje-bloco[data-bloco="avisos"] .hoje-aviso').first().waitFor();
+      await p.locator('[data-bloco="avisos"] .aviso-curto').first().waitFor();
       await p.waitForTimeout(600);
       assert.deepEqual(await mudou(p), [], 'e ela não volta ao recarregar');
       ok('abrir o card pelo aviso tira a marca, e ela não volta ao recarregar');
@@ -610,7 +684,7 @@ async function rodar({ soOsEstilos = false } = {}) {
       await estilosDaMarca(b, s, false);
       for (const { tema: modo } of variantes({ temas: ['claro', 'escuro'], aparelhos: ['celular'] })) {
         const { ctx, p, erros } = await abrir(b, s, { celular: true, modo });
-        await p.locator('.hoje-bloco[data-bloco="meus"] .prod-mudou').waitFor();
+        await p.locator('[data-bloco="meus"] .prod-mudou').waitFor();
         await coerente(p, `o Hoje com a marca no celular ${modo}`);
         await capturar(p, `mudou-celular-${modo}`);
         assert.deepEqual(erros, []);
@@ -618,55 +692,48 @@ async function rodar({ soOsEstilos = false } = {}) {
       }
       ok('a marca no Clássico claro e no celular: as checagens de coerência e nada vaza');
     }
-    /* ---------- 11. todo bloco recolhe (#333) ---------- */
+    /* ---------- 11. o Chegou e as Demandas recolhem (#333); os Avisos e a Fila, só para saber, sem a setinha (#561) ---------- */
     {
       const { ctx, p, erros } = await abrir(b, s);
       await noBloco(p, 'meus').first().waitFor();
-      await p.locator('.hoje-bloco[data-bloco="avisos"]').waitFor();
-      const ids = await p.locator('.hoje-bloco').evaluateAll((bs) => bs.map((b) => b.dataset.bloco));
-      assert.ok(['meus', 'chegou', 'avisos', 'fila'].every((id) => ids.includes(id)), `os blocos da Lia: ${ids}`);
-      const setas = await p.locator('.hoje-bloco').evaluateAll((bs) => bs.map((b) => [b.dataset.bloco, b.querySelector(':scope > .hoje-bloco-cabeca > .prod-grupo-chev')?.getAttribute('aria-expanded') ?? null]));
-      assert.deepEqual(setas, ids.map((id) => [id, 'true']), 'todo bloco com a seta, aberto de início');
-      const recolhido = (id) => p.locator(`.hoje-bloco[data-bloco="${id}"]`).evaluate((b) => b.hasAttribute('data-recolhido'));
-      const seta = (id) => p.locator(`.hoje-bloco[data-bloco="${id}"] .prod-grupo-chev`);
+      await p.locator('[data-bloco="avisos"]').waitFor();
+      const ids = await p.locator('.hoje-grupo').evaluateAll((bs) => bs.map((b) => b.dataset.bloco));
+      assert.deepEqual(ids, ['chegou', 'meus', 'avisos', 'fila'], 'os grupos da Lia');
+      const setas = await p.locator('.hoje-grupo').evaluateAll((bs) => bs.map((b) => [b.dataset.bloco, b.querySelector(':scope > .hoje-bloco-cabeca > .prod-grupo-chev')?.getAttribute('aria-expanded') ?? null]));
+      assert.deepEqual(setas, [['chegou', 'true'], ['meus', 'true'], ['avisos', null], ['fila', null]], 'o Chegou e as Demandas com a seta, abertos de início; os Avisos e a Fila sem ela');
+      const recolhido = (id) => p.locator(`[data-bloco="${id}"]`).evaluate((b) => b.hasAttribute('data-recolhido'));
+      const seta = (id) => p.locator(`[data-bloco="${id}"] .prod-grupo-chev`);
       // o mouse: o clique na cabeça
-      await p.locator('.hoje-bloco[data-bloco="meus"] .hoje-bloco-cabeca h2').click();
-      await p.waitForFunction(() => document.querySelector('.hoje-bloco[data-bloco="meus"]')?.hasAttribute('data-recolhido'));
+      await p.locator('[data-bloco="meus"] .hoje-bloco-cabeca h2').click();
+      await p.waitForFunction(() => document.querySelector('[data-bloco="meus"]')?.hasAttribute('data-recolhido'));
       assert.equal(await seta('meus').getAttribute('aria-expanded'), 'false');
-      assert.match(await p.locator('.hoje-bloco[data-bloco="meus"] .hoje-bloco-cabeca').innerText(), /Meus cards\s+1/, 'recolhido, a cabeça com a contagem');
-      ok('o clique na cabeça recolhe os Meus cards, que ficam com a contagem');
+      assert.equal(await p.locator('[data-bloco="meus"] .hoje-bloco-cabeca').innerText(), 'Demandas · 1', 'recolhido, a cabeça com a contagem');
+      ok('o clique na cabeça recolhe as Demandas, que ficam com a contagem');
       // o teclado: a seta com Enter e espaço
       await seta('chegou').focus();
       await p.keyboard.press('Enter');
-      await p.waitForFunction(() => document.querySelector('.hoje-bloco[data-bloco="chegou"]')?.hasAttribute('data-recolhido'));
+      await p.waitForFunction(() => document.querySelector('[data-bloco="chegou"]')?.hasAttribute('data-recolhido'));
       await p.keyboard.press('Space');
-      await p.waitForFunction(() => !document.querySelector('.hoje-bloco[data-bloco="chegou"]')?.hasAttribute('data-recolhido'));
+      await p.waitForFunction(() => !document.querySelector('[data-bloco="chegou"]')?.hasAttribute('data-recolhido'));
       await p.keyboard.press('Enter');
-      await p.waitForFunction(() => document.querySelector('.hoje-bloco[data-bloco="chegou"]')?.hasAttribute('data-recolhido'));
+      await p.waitForFunction(() => document.querySelector('[data-bloco="chegou"]')?.hasAttribute('data-recolhido'));
       assert.equal(await seta('chegou').getAttribute('aria-expanded'), 'false');
       ok('pelo teclado, a seta recolhe e abre (Enter e espaço), com o aria-expanded');
-      // a coluna da direita também: os Avisos e a Fila
-      for (const id of ['avisos', 'fila']) {
-        await seta(id).click();
-        await p.waitForFunction((id) => document.querySelector(`.hoje-bloco[data-bloco="${id}"]`)?.hasAttribute('data-recolhido'), id);
-      }
-      assert.match(await p.locator('.hoje-bloco[data-bloco="avisos"] .hoje-bloco-cabeca').innerText(), /Avisos\s+\d+/);
-      ok('os Avisos e a Fila recolhem também');
-      await coerente(p, 'o Hoje com os blocos recolhidos');
+      await coerente(p, 'o Hoje com os grupos recolhidos');
       // lembrado ao recarregar, por pessoa
       await p.reload();
-      await p.locator('.hoje-bloco[data-bloco="avisos"]').waitFor();
+      await p.locator('[data-bloco="avisos"]').waitFor();
       await p.waitForTimeout(400);
-      for (const id of ['meus', 'chegou', 'avisos', 'fila']) assert.equal(await recolhido(id), true, `${id} lembrado recolhido`);
-      assert.deepEqual(JSON.parse(await p.evaluate(() => localStorage.getItem('promeiro.hoje.recolhidos:lia.moraes@exemplo.com'))), { meus: true, chegou: true, avisos: true, fila: true });
+      for (const id of ['meus', 'chegou']) assert.equal(await recolhido(id), true, `${id} lembrado recolhido`);
+      assert.deepEqual(JSON.parse(await p.evaluate(() => localStorage.getItem('promeiro.hoje.recolhidos:lia.moraes@exemplo.com'))), { meus: true, chegou: true });
       ok('a escolha fica lembrada ao recarregar, por pessoa neste navegador');
       // a busca abre todos e mostra o que achou
       await p.keyboard.press('/');
       await p.keyboard.type('Cozinha');
-      await p.waitForFunction(() => !document.querySelector('.hoje-bloco[data-recolhido]'));
+      await p.waitForFunction(() => !document.querySelector('[data-bloco][data-recolhido]'));
       await p.keyboard.press('Escape');
-      await p.waitForFunction(() => document.querySelector('.hoje-bloco[data-bloco="meus"]')?.hasAttribute('data-recolhido'));
-      ok('a busca abre todos os blocos; sem ela, voltam a recolher');
+      await p.waitForFunction(() => document.querySelector('[data-bloco="meus"]')?.hasAttribute('data-recolhido'));
+      ok('a busca abre todos os grupos; sem ela, voltam a recolher');
       await capturar(p, 'recolhidos-computador-claro');
       assert.deepEqual(erros, []);
       await ctx.close();
@@ -674,15 +741,15 @@ async function rodar({ soOsEstilos = false } = {}) {
         const lugar = celular ? 'celular' : 'computador';
         const o = await abrir(b, s, { celular, modo });
         await noBloco(o.p, 'chegou').first().waitFor({ state: 'attached' });
-        await o.p.evaluate(() => localStorage.setItem('promeiro.hoje.recolhidos:lia.moraes@exemplo.com', JSON.stringify({ meus: true, avisos: true })));
+        await o.p.evaluate(() => localStorage.setItem('promeiro.hoje.recolhidos:lia.moraes@exemplo.com', JSON.stringify({ meus: true })));
         await o.p.reload();
-        await o.p.locator('.hoje-bloco[data-bloco="meus"][data-recolhido]').waitFor();
-        await coerente(o.p, `o Hoje com blocos recolhidos no ${lugar} ${modo}`);
+        await o.p.locator('[data-bloco="meus"][data-recolhido]').waitFor();
+        await coerente(o.p, `o Hoje com grupos recolhidos no ${lugar} ${modo}`);
         await capturar(o.p, `recolhidos-${lugar}-${modo}`);
         assert.deepEqual(o.erros, []);
         await o.ctx.close();
       }
-      ok('as checagens de coerência com os blocos recolhidos, no computador e no celular, no claro e no escuro');
+      ok('as checagens de coerência com os grupos recolhidos, no computador e no celular, no claro e no escuro');
     }
     console.log('\nTudo certo no Hoje.');
   } finally {

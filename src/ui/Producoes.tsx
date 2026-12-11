@@ -712,7 +712,7 @@ function CardDeAntes({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { 
     artes, que mostra a lista ali mesmo; no pé, as pessoas (a sua primeiro; o clique nela tira você) com o "+", e o
     prazo, só quando existe. O prioritário tem o fundo diferente. Na densidade `linha` (a Lista no celular em pé), uma
     linha baixa: a claquete, a praça, a atração cortada, as bolinhas pequenas e a conta das artes. */
-function CardLeve({ c, hoje, acoes, abrir, como: Tag = 'li', forma: { densidade = 'card', sigla = false, tomDe } }: { c: CardDaProducao; hoje: string; acoes: Acoes | null; abrir: (el: HTMLElement) => void; como?: 'li' | 'div'; forma: FormaDoCard }) {
+function CardLeve({ c, hoje, acoes, abrir, como: Tag = 'li', forma: { densidade = 'card', sigla = false, tomDe, mudou } }: { c: CardDaProducao; hoje: string; acoes: Acoes | null; abrir: (el: HTMLElement) => void; como?: 'li' | 'div'; forma: FormaDoCard }) {
   useApelidos();
   const apelido = apelidoDaProducao(c.producao ?? c.id);
   const versoes = versoesDoCard(c);
@@ -760,6 +760,12 @@ function CardLeve({ c, hoje, acoes, abrir, como: Tag = 'li', forma: { densidade 
         {daPraca}
       </span>
       {c.pedidoNovo && c.etapa === 'entrada' && <EtiquetaDeNovo className="prod-pedido-novo" texto="novo" titulo="Pedido avulso que acabou de chegar" />}
+      {/* a marca "mudou" (#271), nas Demandas do Hoje (#561): a do card de antes, no lugar do "novo" */}
+      {mudou !== undefined && (
+        <Vagas eixo="x" itens={mudou ? ['mudou'] : []} chave={(k) => k}>
+          {() => <EtiquetaMudou className="prod-pedido-novo" titulo="Mudou desde a última vez que você abriu o card" />}
+        </Vagas>
+      )}
       <span className="prod-leve-atracao">
         <Icone nome="atracao" tam={13} traco={1.9} />
         <span>{c.atracao || 'sem atração'}</span>

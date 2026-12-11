@@ -153,10 +153,10 @@ async function principal() {
       for (const esquema of esquemasDaRodada()) {
         const modo = esquema === 'light' ? 'claro' : 'escuro';
         const { ctx, p, erros } = await abrir(c.navegador, c.url, { viewport: { width: 1440, height: 900 }, colorScheme: esquema }, 'hoje', { email: LIA });
-        const aviso = p.locator('.hoje-aviso[data-tipo="mencao"]', { hasText: 'ouve esta' });
+        const aviso = p.locator('.hoje-aviso[data-tipo="mencao"], .aviso-curto[data-tipo="mencao"]', { hasText: 'ouve esta' });
         await aviso.waitFor();
         await assentou(p);
-        const frase = (await aviso.locator('.hoje-aviso-frase').textContent()).replace(/\s+/g, ' ').trim();
+        const frase = (await aviso.locator('.hoje-aviso-frase, .aviso-curto-frase').textContent()).replace(/\s+/g, ' ').trim();
         assert.match(frase, /mensagem de voz, 0:42: “Oi Lia, preciso que você confira o chroma da abertura/, `hoje ${modo}: o aviso mostra o começo da transcrição (${frase})`);
         assert.ok(!frase.includes('produção.'), `hoje ${modo}: só o começo, não o texto inteiro`);
         if (CAPTURAS) {

@@ -3,7 +3,7 @@ import { useApagadas, useRelerQuandoMudar } from './apagarDoCard';
 import { armazenamento, temConector, lerAvisosDoHoje, lerHoje, lerProducaoAberta, marcarCardAberto, meuEmail, mudarDesignerDaProducao, permissoesDeQuemUsa, tirarAvisoDoHoje, type ArteDoCard, type ExtrasDoCardNoHoje, type LeituraDoHoje, type PautaDoEditorNoHoje, type ProducaoAberta as ProducaoLida } from '../dados/armazenamento';
 import { ouvirComentarios } from '../dados/comentarios';
 import { pedirConversa } from '../dados/conversaDoCard';
-import { alternarBlocoRecolhido, blocoRecolhido, blocosDoHoje, chaveDosBlocosRecolhidos, comOCardNoHoje, lerBlocosRecolhidos, type BlocosRecolhidos, type DestinoDoPrecisa, type ItemQuePrecisa, comPrazoHoje, foraHoje, quandoChegou, quandoDoRoteiro, type AtrasadaNaEdicao, type AtrasadaNoPanorama, type AusenciaMarcada, type OndeMora, type PautaDeAmanha, type CardsDoHoje, type DiaDaPessoa, type IdDoBloco, type PessoaDaEquipe, type RoteiroNoHoje } from '../modelo/hoje';
+import { alternarBlocoRecolhido, arranjoDoHoje, blocoRecolhido, blocosDoHoje, chaveDosBlocosRecolhidos, comOCardNoHoje, lerBlocosRecolhidos, type BlocosRecolhidos, type DestinoDoPrecisa, type ItemQuePrecisa, comPrazoHoje, foraHoje, quandoChegou, quandoDoRoteiro, type AtrasadaNaEdicao, type AtrasadaNoPanorama, type AusenciaMarcada, type OndeMora, type PautaDeAmanha, type CardsDoHoje, type DiaDaPessoa, type IdDoBloco, type PessoaDaEquipe, type RoteiroNoHoje } from '../modelo/hoje';
 import { CICLO, type EstadoDoCiclo } from '../modelo/cicloDoRoteiro';
 import { fraseDaIda, type ParaAprovar } from '../modelo/aprovacao';
 import { oQueFez, quandoDoAviso, type AvisoDoHoje } from '../modelo/avisosDoHoje';
@@ -47,6 +47,9 @@ import { Enfeites, useEnfeite } from './Enfeites';
 import { RecadoDoDia } from './MesaDaPauta';
 import { turnoEscrito } from './pecasDaPauta';
 import { BlocoDaMinhaEscala, EscalaDaEquipeAberta } from './EscalaNoHoje';
+import { ArranjoDoHoje, GradeDeCards, GrupoDoHoje, LinhaParaSaber } from './GrupoDoHoje';
+import { DataDaSuaSemana, SuaSemana } from './SuaSemana';
+import { maisDoCard } from '../modelo/cardDasProducoes';
 import type { EquipeDaEscala } from '../modelo/minhaEscala';
 import './areas.css';
 import './hoje.css';
@@ -55,7 +58,10 @@ import './hoje.css';
    escolhidos pelas permissões (src/modelo/hoje.ts): duas colunas de trabalho e, à direita, os Avisos (#270) e a Fila; no
    celular, os Avisos primeiro, as colunas e a Fila no fim. Os blocos do Designer: Meus cards (as artes, o prazo, marcar
    a arte, copiar a saída e o Entregue) e Chegou (o Produzir), com as mesmas peças das Produções: o `CardDaTela` na forma
-   `item`, o `useEtapaDoCard` (a mudança na hora e a caixinha do desfazer), o card aberto universal e as Vagas. Os do
+   `item`, o `useEtapaDoCard` (a mudança na hora e a caixinha do desfazer), o card aberto universal e as Vagas. Na vista
+   do designer (#561, `arranjoDoHoje`), a mesa vira a linha de cabeças (`GrupoDoHoje`): o Chegou na caixa, as Demandas
+   (os Meus cards como o card leve das Produções, numa grade direto no fundo), e ao lado os Avisos curtos e a Fila numa
+   linha; a data do título abre a `SuaSemana` no lugar da Minha escala. Os do
    Editor (#272): o Recado do dia (o `RecadoDoDia` da Pauta), a Minha pauta (o hoje dele: a pauta do dia junto com as
    Produções com o nome dele no card, com o turno e a ilha) e os Próximos dias, os itens no mesmo `CardDaTela`, com a
    etapa da arte escrita como na Pauta e, na arte pronta, o copiar da saída da arte. Os do Redator (#273): Escrevendo (o
@@ -294,8 +300,8 @@ function comOCardNaPauta(p: PautaDoEditorNoHoje | null, c: CardDaProducao): Paut
   return { ...p, hoje: p.hoje.map((i) => (i.card.id === c.id ? { ...i, card: c } : i)), proximos: p.proximos.map((i) => (i.card.id === c.id ? { ...i, card: c } : i)) };
 }
 
-/** A Fila no Hoje: quantos roteiros esperam a revisão e há quanto o mais antigo chegou, com o Revisar. */
-function FilaNoHoje({ irParaAFila }: { irParaAFila: () => void }) {
+/** Quantos roteiros esperam a revisão e quando chegou o mais antigo, lidos ao abrir e a cada minuto com a aba à vista. */
+function useFila() {
   const [fila, setFila] = useState<{ n: number; maisAntigo: string | null } | null>(null);
   useEffect(() => {
     let vivo = true;
@@ -316,6 +322,12 @@ function FilaNoHoje({ irParaAFila }: { irParaAFila: () => void }) {
       clearInterval(t);
     };
   }, []);
+  return fila;
+}
+
+/** A Fila no Hoje: quantos roteiros esperam a revisão e há quanto o mais antigo chegou, com o Revisar. */
+function FilaNoHoje({ irParaAFila }: { irParaAFila: () => void }) {
+  const fila = useFila();
   return (
     <BlocoDoHoje id="fila" titulo="Fila" n={fila?.n} rotulo={fila ? `${fila.n} na fila` : undefined}>
       {!fila ? null : fila.n ? (
@@ -332,6 +344,23 @@ function FilaNoHoje({ irParaAFila }: { irParaAFila: () => void }) {
         <Vazio pequeno>nada na fila</Vazio>
       )}
     </BlocoDoHoje>
+  );
+}
+
+/** A Fila na linha de cabeças (#561): uma linha só, com o Revisar. */
+function FilaParaSaber({ irParaAFila }: { irParaAFila: () => void }) {
+  const fila = useFila();
+  return (
+    <GrupoDoHoje id="fila" titulo="Fila" corpo="recuado">
+      {!fila ? null : fila.n ? (
+        <LinhaParaSaber icone="fila" acao={{ rotulo: 'Revisar', fazer: irParaAFila }}>
+          <NumeroQueConta valor={fila.n} um="roteiro para revisar" varios="roteiros para revisar" />
+          {fila.maisAntigo && <> · o mais antigo chegou {haQuantoTempo(fila.maisAntigo)}</>}
+        </LinhaParaSaber>
+      ) : (
+        <Vazio pequeno>nada na fila</Vazio>
+      )}
+    </GrupoDoHoje>
   );
 }
 
@@ -610,9 +639,34 @@ function useAvisosDoHoje() {
   return { avisos, recusa, recusar: setRecusa, limparRecusa: () => setRecusa(''), tirar: (a: AvisoDoHoje) => mudar(a, false), voltar: (a: AvisoDoHoje) => mudar(a, true) };
 }
 
-/** Um aviso: a bolinha de quem, "Fulano citou você · 9h58", o que disse e o card. O clique leva ao card; o × tira. */
-function AvisoNoHoje({ a, hoje, abrir, tirar }: { a: AvisoDoHoje; hoje: string; abrir: (origem: HTMLElement) => void; tirar: () => void }) {
+/** Um aviso: a bolinha de quem, "Fulano citou você · 9h58", o que disse e o card. O clique leva ao card; o × tira. Com
+    `curto` (#561, a linha de cabeças): o primeiro nome, o que fez, quando e em qual card numa linha e, embaixo, o que
+    disse numa linha só, cortado. */
+function AvisoNoHoje({ a, hoje, abrir, tirar, curto = false }: { a: AvisoDoHoje; hoje: string; abrir: (origem: HTMLElement) => void; tirar: () => void; curto?: boolean }) {
   const quando = quandoDoAviso(a.quando, hoje);
+  const oTirar = (
+    <button type="button" className="botao-icone pequeno hoje-aviso-tirar" aria-label={`Tirar o aviso de ${a.quem.nome}`} title="Tirar o aviso" onClick={tirar}>
+      <Icone nome="fechar" tam={curto ? 13 : 14} traco={2} />
+    </button>
+  );
+  if (curto)
+    return (
+      <div className="aviso-curto" data-aviso={a.id} data-tipo={a.tipo}>
+        <Bolinha p={{ nome: a.quem.nome, email: a.quem.email, papel: '' }} />
+        <button type="button" className="aviso-curto-abre" title={a.texto || undefined} onClick={(e) => abrir(e.currentTarget.closest<HTMLElement>('.aviso-curto') ?? e.currentTarget)}>
+          <span className="aviso-curto-quem">
+            <b>{a.quem.nome.split(' ')[0]}</b> {oQueFez(a)}
+            {quando && ` · ${quando}`}
+            {a.claquete && ` em ${a.claquete}`}
+          </span>
+          <span className="aviso-curto-frase">
+            {a.texto && `“${a.texto}”`}
+            {a.arquivos && (a.texto ? ` · ${a.arquivos}` : a.arquivos)}
+          </span>
+        </button>
+        {oTirar}
+      </div>
+    );
   return (
     <div className="hoje-aviso" data-aviso={a.id} data-tipo={a.tipo}>
       <button type="button" className="hoje-aviso-abre" onClick={(e) => abrir(e.currentTarget.closest<HTMLElement>('.hoje-aviso') ?? e.currentTarget)}>
@@ -629,9 +683,7 @@ function AvisoNoHoje({ a, hoje, abrir, tirar }: { a: AvisoDoHoje; hoje: string; 
           <span className="prod-claquete">{a.claquete}</span>
         </span>
       </button>
-      <button type="button" className="botao-icone pequeno hoje-aviso-tirar" aria-label={`Tirar o aviso de ${a.quem.nome}`} title="Tirar o aviso" onClick={tirar}>
-        <Icone nome="fechar" tam={14} traco={2} />
-      </button>
+      {oTirar}
     </div>
   );
 }
@@ -646,6 +698,8 @@ export interface RoteirosNoHoje {
 export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRoteiros, montar, irAoQuePrecisa }: { topo: ReactNode; /** a volta da tela do roteiro aberta pelo card (#228, #252): a rolagem e o card aberto de novo */ volta?: Volta | null; irParaAFila: () => void; roteiros?: RoteirosNoHoje; /** o Montar a pauta no dia (#275, #286): só para quem monta a pauta; sem ele, nenhum atalho */ montar?: (dia: string) => void; /** as páginas do Precisa de você (#276): as Pessoas, as Duplicadas, o Sistema */ irAoQuePrecisa?: (destino: DestinoDoPrecisa) => void }) {
   const permissoes = permissoesDeQuemUsa();
   const blocos = blocosDoHoje(permissoes);
+  // #561: a vista do designer é a linha de cabeças; as outras, a mesa de blocos
+  const cabecas = arranjoDoHoje(blocos) === 'cabecas';
   const doTrabalho = [...blocos.colunas[0], ...blocos.colunas[1]];
   const temOsDoDesigner = doTrabalho.some((b) => b === 'meus' || b === 'chegou' || b === 'semdesigner');
   // os do Produtor do design (#274): o Panorama, A equipe hoje e o Sem designer
@@ -680,6 +734,8 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
   const [busca, setBusca] = useBuscaDaTela();
   // a escala da equipe (#320), por cima do Hoje: de onde abriu e em que equipe
   const [escalaAberta, setEscalaAberta] = useState<{ origem: HTMLElement; equipe: EquipeDaEscala } | null>(null);
+  // a Sua semana (#561), que abre pela data do título
+  const [semanaAberta, setSemanaAberta] = useState(false);
   const avisos = useAvisosDoHoje();
   const enfeite = useEnfeite();
   // a caixinha do × do aviso e do Atribuir (#274); a das outras ações (a etapa, o prazo) vem dos hooks delas
@@ -758,6 +814,13 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
   const prazo = useDefinirPrazo(aplicar);
   // no Hoje, o card seu só se entrega (a volta para a Entrada fica nas Produções e no card aberto)
   const acoes = (c: CardDaProducao, noCardAberto = false) => (designer ? etapa.acoes(c, { para: noCardAberto ? undefined : (e) => e.filter((x) => x !== 'entrada') }) : null);
+  /** As ações do card das Demandas (#561), as do card leve das Produções: sem os botões da etapa (entrega-se no card
+      aberto), com o "+" e o clique na sua bolinha que tira você. */
+  const acoesDaDemanda = (c: CardDaProducao) => {
+    if (!designer) return null;
+    const mais = maisDoCard({ etapa: c.etapa, designers: c.designers, voce: designer, mexe: true });
+    return { ...etapa.acoes(c), arrastar: null, botoes: false, mais, juntar: () => etapa.juntar(c), sair: () => etapa.sair(c) };
+  };
 
   /** A resposta do último pedido das artes de um card (#481): as artes ficam nos extras (o item que volta à tela) e o
       card, no bloco certo. */
@@ -789,7 +852,7 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
     voltou.current = true;
     const id = volta.ficha;
     rolarQuandoCouber(volta.rolagem, () => {
-      const origem = document.querySelector<HTMLElement>(`.hoje-bloco .prod-card[data-producao="${CSS.escape(id)}"]`);
+      const origem = document.querySelector<HTMLElement>(`[data-bloco] .prod-card[data-producao="${CSS.escape(id)}"]`);
       tirarAMarca(id);
       void lerProducaoAberta(id, { rapida: true }).then(
         (l) => l.card && setAberta({ card: l.card, origem, inicial: l }),
@@ -800,7 +863,7 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
   // o card aberto volta para o card da tela: o que mudou de bloco (o Produzir no card aberto) é outro elemento, achado de novo
   useLayoutEffect(() => {
     if (!aberta || aberta.origem?.isConnected) return;
-    const el = document.querySelector<HTMLElement>(`.hoje-bloco .prod-card[data-producao="${CSS.escape(aberta.card.id)}"]`);
+    const el = document.querySelector<HTMLElement>(`[data-bloco] .prod-card[data-producao="${CSS.escape(aberta.card.id)}"]`);
     if (el) setAberta((a) => a && { ...a, origem: el });
   });
   /** O clique no aviso leva ao card (o card aberto universal, crescendo do aviso); a menção abre a conversa junto. */
@@ -1021,6 +1084,21 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
     />
   );
 
+  const listaDoChegou = (
+    <ul className="hoje-lista">
+      <Vagas itens={chegou} chave={(c) => c.id} como="li" vazio={!lido ? null : buscando ? <NadaNaBusca termo={busca} /> : <Vazio pequeno>nada sem designer</Vazio>}>
+        {(c) => item(c, false)}
+      </Vagas>
+    </ul>
+  );
+  // os Avisos (#270): o grupo abre a vaga dele quando chega o primeiro e fecha quando sai o último
+  const todosOsAvisos = avisos.avisos ?? [];
+  const osAvisos = (curto: boolean) => (
+    <Vagas itens={todosOsAvisos.filter((a) => casaOAviso(a, busca))} chave={(a) => a.id} como={curto ? undefined : 'li'} vazio={buscando ? <NadaNaBusca termo={busca} /> : null}>
+      {(a) => <AvisoNoHoje a={a} hoje={hoje} curto={curto} abrir={(origem) => abrirDoAviso(a, origem)} tirar={() => tirarOAviso(a)} />}
+    </Vagas>
+  );
+
   const bloco = (id: IdDoBloco): ReactNode => {
     if (id === 'aprovar')
       return (
@@ -1239,11 +1317,7 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
     if (id === 'chegou')
       return (
         <BlocoDoHoje key={id} id={id} titulo="Chegou" sub="Entrada" n={chegou.length} rotulo={`${chegou.length} na Entrada`}>
-          <ul className="hoje-lista">
-            <Vagas itens={chegou} chave={(c) => c.id} como="li" vazio={!lido ? null : buscando ? <NadaNaBusca termo={busca} /> : <Vazio pequeno>nada sem designer</Vazio>}>
-              {(c) => item(c, false)}
-            </Vagas>
-          </ul>
+          {listaDoChegou}
         </BlocoDoHoje>
       );
     if (id === 'semdesigner')
@@ -1299,22 +1373,50 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
     if (id === 'escala') return lido?.escala ? <BlocoDaMinhaEscala key={id} escala={lido.escala} abrir={(origem, equipe) => setEscalaAberta({ origem, equipe })} /> : null;
     // os Avisos (#270): o bloco abre a vaga dele quando chega o primeiro e fecha quando sai o último (no celular, vêm
     // antes dos blocos e somem quando não há nenhum)
-    const todos = avisos.avisos ?? [];
-    const lista = todos.filter((a) => casaOAviso(a, busca));
     return (
-      <Vagas key={id} itens={todos.length ? [id] : []} chave={(k) => k}>
+      <Vagas key={id} itens={todosOsAvisos.length ? [id] : []} chave={(k) => k}>
         {() => (
-          <BlocoDoHoje id={id} titulo="Avisos" n={todos.length} rotulo={`${todos.length} ${todos.length === 1 ? 'aviso' : 'avisos'}`}>
-            <ul className="hoje-lista">
-              <Vagas itens={lista} chave={(a) => a.id} como="li" vazio={buscando ? <NadaNaBusca termo={busca} /> : null}>
-                {(a) => <AvisoNoHoje a={a} hoje={hoje} abrir={(origem) => abrirDoAviso(a, origem)} tirar={() => tirarOAviso(a)} />}
-              </Vagas>
-            </ul>
+          <BlocoDoHoje id={id} titulo="Avisos" n={todosOsAvisos.length} rotulo={`${todosOsAvisos.length} ${todosOsAvisos.length === 1 ? 'aviso' : 'avisos'}`}>
+            <ul className="hoje-lista">{osAvisos(false)}</ul>
           </BlocoDoHoje>
         )}
       </Vagas>
     );
   };
+
+  /* a linha de cabeças (#561): o Chegou e as Demandas à esquerda, os Avisos e a Fila à direita */
+  const demanda = (c: CardDaProducao) => <CardDaTela como="div" c={c} hoje={hoje} acoes={acoesDaDemanda(c)} abrir={(el) => abrir(c, el)} forma={{ forma: 'leve', sigla: true, mudou: mudou.has(c.id) && aberta?.card.id !== c.id }} />;
+  const linhaDeCabecas = cabecas && (
+    <ArranjoDoHoje
+      principal={
+        <>
+          <GrupoDoHoje id="chegou" titulo={`Chegou · ${chegou.length}`} recolhe={recolheDoBloco('chegou')} corpo="caixa">
+            {listaDoChegou}
+          </GrupoDoHoje>
+          <GrupoDoHoje id="meus" titulo={`Demandas · ${meus.length}`} recolhe={recolheDoBloco('meus')} corpo="solto">
+            <GradeDeCards rotulo="Demandas">
+              <Vagas itens={meus} chave={(c) => c.id} como="li" vazio={!lido ? null : buscando ? <NadaNaBusca termo={busca} /> : <Vazio pequeno>nenhum card seu</Vazio>}>
+                {demanda}
+              </Vagas>
+            </GradeDeCards>
+          </GrupoDoHoje>
+        </>
+      }
+      lado={
+        <>
+          <Vagas itens={todosOsAvisos.length ? ['avisos'] : []} chave={(k) => k}>
+            {() => (
+              <GrupoDoHoje id="avisos" titulo={`Avisos · ${todosOsAvisos.length}`} corpo="recuado">
+                {osAvisos(true)}
+              </GrupoDoHoje>
+            )}
+          </Vagas>
+          {blocos.lateral.includes('fila') && <FilaParaSaber irParaAFila={irParaAFila} />}
+        </>
+      }
+    />
+  );
+  const minhaSemana = cabecas ? (lido?.escala?.minhas[0] ?? null) : null;
 
   return (
     <VoceNasProducoes.Provider value={designer ? { nome: designer, papel: 'designer' } : null}>
@@ -1324,9 +1426,10 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
           <main className="hoje-pagina">
             <div className="hoje-cabeca">
               <h1>
-                Hoje <small>{dataPorExtenso(hoje)}</small>
+                Hoje {minhaSemana ? <DataDaSuaSemana data={dataPorExtenso(hoje)} dia={minhaSemana.dias.find((d) => d.dia === hoje) ?? null} aberta={semanaAberta} alternar={() => setSemanaAberta((a) => !a)} /> : <small>{dataPorExtenso(hoje)}</small>}
               </h1>
-              {temBlocos && lido && (
+              {/* #561: na linha de cabeças, sem o resumo */}
+              {temBlocos && lido && !cabecas && (
                 <p className="hoje-resumo">
                   {temOsDoDesigner && (
                     <>
@@ -1399,6 +1502,7 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
               )}
               <BuscaDaTela valor={busca} mudar={setBusca} ativa={!aberta && !escalaAberta} dica="Buscar claquete, atração ou pessoa" rotulo="Buscar no Hoje" />
             </div>
+            {minhaSemana && <SuaSemana dias={minhaSemana.dias} hoje={hoje} aberta={semanaAberta} abrirAEscala={(origem) => setEscalaAberta({ origem, equipe: minhaSemana.equipe })} />}
             {erro && (
               <p className="hoje-falha" role="alert">
                 {erro}
@@ -1422,15 +1526,17 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
                 </button>
               </p>
             )}
-            {/* todo bloco da mesa recolhe (#333) */}
-            <RecolheDoHoje.Provider value={recolheDoBloco}>
-              <div className="hoje-mesa">
-                <div className="hoje-avisos">{blocos.lateral.filter((b) => b === 'avisos').map(bloco)}</div>
-                <div className="hoje-coluna">{blocos.colunas[0].map(bloco)}</div>
-                <div className="hoje-coluna">{blocos.colunas[1].map(bloco)}</div>
-                <div className="hoje-lateral">{blocos.lateral.filter((b) => b !== 'avisos').map(bloco)}</div>
-              </div>
-            </RecolheDoHoje.Provider>
+            {linhaDeCabecas || (
+              // todo bloco da mesa recolhe (#333)
+              <RecolheDoHoje.Provider value={recolheDoBloco}>
+                <div className="hoje-mesa">
+                  <div className="hoje-avisos">{blocos.lateral.filter((b) => b === 'avisos').map(bloco)}</div>
+                  <div className="hoje-coluna">{blocos.colunas[0].map(bloco)}</div>
+                  <div className="hoje-coluna">{blocos.colunas[1].map(bloco)}</div>
+                  <div className="hoje-lateral">{blocos.lateral.filter((b) => b !== 'avisos').map(bloco)}</div>
+                </div>
+              </RecolheDoHoje.Provider>
+            )}
             {cardAberto && aberta && (
               <ProducaoAberta
                 producao={cardAberto.id}

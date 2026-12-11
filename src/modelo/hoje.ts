@@ -70,6 +70,16 @@ export function blocosDoHoje(permissoes: readonly Permissao[]): BlocosDoHoje {
   };
 }
 
+/**
+ * O arranjo da tela (#561). A vista do designer, a de quem só tem os Meus cards e o Chegou como blocos de trabalho, é a
+ * linha de cabeças: o Chegou e as Demandas à esquerda, os Avisos e a Fila à direita, e a Sua semana na data do título.
+ * As outras vistas continuam na mesa de blocos.
+ */
+export function arranjoDoHoje(blocos: BlocosDoHoje): 'cabecas' | 'mesa' {
+  const doTrabalho = [...blocos.colunas[0], ...blocos.colunas[1]];
+  return doTrabalho.length === 2 && doTrabalho.includes('meus') && doTrabalho.includes('chegou') ? 'cabecas' : 'mesa';
+}
+
 /** Todos os blocos do Hoje, para conferir o que veio guardado. */
 const TODOS_OS_BLOCOS: readonly IdDoBloco[] = ['precisa', 'noar', 'meus', 'chegou', 'panorama', 'equipe', 'semdesigner', 'recado', 'pauta', 'edicao', 'amanha', 'ausencias', 'proximos', 'escrevendo', 'voltou', 'ciclo', 'aprovar', 'avisos', 'escala', 'fila'];
 

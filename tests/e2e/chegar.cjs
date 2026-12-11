@@ -41,7 +41,7 @@ const TELAS = {
   producoes: { rotulo: 'Produções', endereco: () => '#/designer/producoes', casa: /^#\/designer\/producoes\b/, pronta: '.quadro-coluna', card: CARD_DO_QUADRO, claquete: '.prod-claquete', alvo: '.prod-atracao, .prod-leve-atracao' },
   // a tela da edição ainda tem os blocos das praças
   'producoes-da-edicao': { rotulo: 'Produções da edição', endereco: () => '#/editor/producoes', casa: /^#\/editor\/producoes\b/, pronta: '.prod-bloco', card: CARD_DO_QUADRO, claquete: '.prod-claquete', alvo: '.prod-atracao, .prod-leve-atracao' },
-  hoje: { rotulo: 'Hoje', endereco: () => '#/', casa: /^#?\/?$/, pronta: '.hoje-bloco', card: '.hoje-lista .prod-card', claquete: '.prod-claquete', alvo: '.prod-atracao' },
+  hoje: { rotulo: 'Hoje', endereco: () => '#/', casa: /^#?\/?$/, pronta: '.hoje-bloco, .hoje-grupo', card: '.hoje-lista .prod-card, .grade-de-cards .prod-card', claquete: '.prod-claquete', alvo: '.prod-atracao, .prod-leve-atracao' },
   // a Agenda da Fila: o card compacto (a Produção nas Produções) ou o minicard (a Produção arquivada)
   agenda: { rotulo: 'Agenda da Fila', endereco: () => '#/designer', casa: /^#\/designer\/?$/, pronta: '.secao-trello .sanfona', card: '.secao-trello .sanfona [data-card]', claquete: null, alvo: '.prod-card, .card-semana-abrir' },
   campanha: { rotulo: 'página da campanha', endereco: (id) => `#/campanhas/${id}`, casa: /^#\/campanhas\/[^/]+/, pronta: '.camp-numeros', card: '.gantt-peca', claquete: '.gantt-claq', alvo: '.gantt-barra' },

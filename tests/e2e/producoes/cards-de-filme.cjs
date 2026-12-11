@@ -232,21 +232,31 @@ async function osCaminhosDoFilme(navegador, s) {
           assert.deepEqual(erros, []);
           await ctx.close();
         }
-  // o Hoje da Lia: o card da sessão copia a saída do filme
+  // o Hoje da Lia: nas Demandas (#561), o copiar da saída mora no card aberto; o da sessão traz a saída do filme (no
+  // celular, o caminho vem encurtado no começo: confere o fim)
+  const fimDaPasta = (c) => c.split('\\').pop();
   for (const [tela, opcoes] of TELAS) {
     const { ctx, p, erros } = await abrir(navegador, s.url, { ...opcoes, colorScheme: 'light' }, LIA, '#/');
-    const copiar = p.getByRole('button', { name: 'Copiar a saída da arte' });
-    await p.locator('.prod-claquete, .hoje-card, [data-bloco]').first().waitFor().catch(() => {});
+    const cards = p.locator('[data-bloco="meus"] .prod-card');
+    await cards.first().waitFor();
     await p.waitForTimeout(800);
-    const copiados = await copiar.evaluateAll((es) => es.map((e) => e.getAttribute('data-dica') ?? ''));
-    confere(copiados.some((t) => t.endsWith(PASTAS_DO_ESPACIAL.saida)), `hoje-${tela}: o copiar da saída do filme no card da sessão (${copiados})`);
-    // #390: o card da Sessão da Tarde copia a saída dela, não a do filme
-    confere(copiados.some((t) => t.includes(PASTAS_DA_TARDE.saida)), `hoje-${tela}: o copiar da saída da Sessão da Tarde (${copiados})`);
+    const saidas = [];
+    for (let i = 0; i < (await cards.count()); i++) {
+      await cards.nth(i).locator('.prod-leve-atracao').click();
+      const dialogo = p.locator('[role="dialog"]');
+      await dialogo.locator('[data-caminho="saida"]').first().waitFor();
+      saidas.push((await caminhoNoCard(dialogo, 'saida'))?.texto ?? '');
+      await p.keyboard.press('Escape');
+      await dialogo.waitFor({ state: 'detached' });
+    }
+    confere(saidas.some((t) => t.endsWith(fimDaPasta(PASTAS_DO_ESPACIAL.saida))), `hoje-${tela}: a saída do filme no card da sessão, aberto das Demandas (${saidas})`);
+    // #390: o card da Sessão da Tarde traz a saída dela, não a do filme
+    confere(saidas.some((t) => t.endsWith(fimDaPasta(PASTAS_DA_TARDE.saida))), `hoje-${tela}: a saída da Sessão da Tarde (${saidas})`);
     if (CAPTURAS) await p.screenshot({ path: join(CAPTURAS, `${ANTES ? 'antes' : 'depois'}-hoje-designer-${tela}-claro.png`), fullPage: tela !== 'celular' });
     assert.deepEqual(erros, []);
     await ctx.close();
   }
-  console.log('ok: #312, #390: os caminhos do filme no card do filme e no card da sessão de acervo do filme, os da atração na Sessão da Tarde (designer e editor), a atração da sessão, e o copiar da saída no Hoje');
+  console.log('ok: #312, #390: os caminhos do filme no card do filme e no card da sessão de acervo do filme, os da atração na Sessão da Tarde (designer e editor), a atração da sessão, e a saída no card aberto das Demandas do Hoje');
 }
 async function principal() {
   const { TEABLE_FALSO, teableFalso } = await import(join(RAIZ, 'tests', 'fixtures', 'teable-falso.mjs'));

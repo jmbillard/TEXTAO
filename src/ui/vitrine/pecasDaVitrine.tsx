@@ -31,6 +31,8 @@ import { Fogo, FogoComTroca, IconeDaIa } from '../fogo';
 import { proximoUsoDeIa, type UsoDeIa } from '../../modelo/usoDeIa';
 import { GrifoDaPrioridade } from '../GrifoDaPrioridade';
 import { BlocoDoHoje } from '../Hoje';
+import { ArranjoDoHoje, GradeDeCards, GrupoDoHoje, LinhaParaSaber } from '../GrupoDoHoje';
+import { DataDaSuaSemana, SuaSemana } from '../SuaSemana';
 import { IconeDoSeletor, SeletorComIcones } from '../IconeDoSeletor';
 import { Icone, LogoDoTrello, NOMES_DOS_ICONES } from '../icones';
 import { LinhaDoTempoDoCard } from '../LinhaDoTempoDoCard';
@@ -233,6 +235,46 @@ function ComAlternar({ children }: { children: (aberto: boolean, alternar: () =>
   const [aberto, setAberto] = useState(false);
   return <>{children(aberto, () => setAberto((v) => !v))}</>;
 }
+/** A linha de cabeças do Hoje (#561) com dados fictícios: o Chegou na caixa, as Demandas soltas, e ao lado a Fila. */
+function LinhaDeCabecas() {
+  const [recolhido, setRecolhido] = useState(false);
+  return (
+    <ArranjoDoHoje
+      principal={
+        <>
+          <GrupoDoHoje id="chegou" titulo="Chegou · 1" corpo="caixa" recolhe={{ recolhido, alternar: () => setRecolhido((r) => !r) }}>
+            <ul className="hoje-lista"><CardDaTela c={card({ id: 'v-c', etapa: 'entrada', designers: [] })} hoje={HOJE} acoes={null} abrir={nada} forma={{ forma: 'item' }} /></ul>
+          </GrupoDoHoje>
+          <GrupoDoHoje id="meus" titulo="Demandas · 1" corpo="solto">
+            <GradeDeCards rotulo="Demandas"><CardDaTela c={card({ id: 'v-d' })} hoje={HOJE} acoes={null} abrir={nada} forma={{ forma: 'leve', sigla: true }} /></GradeDeCards>
+          </GrupoDoHoje>
+        </>
+      }
+      lado={
+        <GrupoDoHoje id="fila" titulo="Fila" corpo="recuado">
+          <LinhaParaSaber icone="fila" acao={{ rotulo: 'Revisar', fazer: nada }}>3 artes para revisar</LinhaParaSaber>
+        </GrupoDoHoje>
+      }
+    />
+  );
+}
+
+/** Os 7 dias fictícios da Sua semana, a partir de hoje: o plantão no sábado e a folga no domingo. */
+const DIAS_DA_SEMANA_FICTICIA = ['2026-12-04', '2026-12-05', '2026-12-06', '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10'].map((dia, i) =>
+  i === 2 ? { dia, estado: 'folga' as const, motivo: '' } : { dia, estado: 'trabalha' as const, turno: 'Tarde', inicio: i === 1 ? '10:00' : '14:00', fim: i === 1 ? '19:00' : '23:00', ilha: '', marca: '', plantao: i === 1 },
+);
+
+/** A data do título que abre a Sua semana, com dados fictícios. */
+function DataQueAbre({ inicial }: { inicial: boolean }) {
+  const [aberta, setAberta] = useState(inicial);
+  return (
+    <div className="vitrine-sua-semana">
+      <DataDaSuaSemana data="sexta, 4 de dezembro" dia={DIAS_DA_SEMANA_FICTICIA[0]} aberta={aberta} alternar={() => setAberta((a) => !a)} />
+      <SuaSemana dias={DIAS_DA_SEMANA_FICTICIA} hoje={HOJE} aberta={aberta} abrirAEscala={nada} />
+    </div>
+  );
+}
+
 function ComValor<T>({ inicial, children }: { inicial: T; children: (v: T, mudar: (v: T) => void) => ReactNode }) {
   const [v, setV] = useState(inicial);
   return <>{children(v, setV)}</>;
@@ -1013,6 +1055,37 @@ export const VITRINE: Record<string, NaVitrine> = {
     variacoes: [
       v('o bloco', () => <BlocoDoHoje id="meus" titulo="Meus cards" sub="o que está com você" n={2}><p className="suave">Show da Noite · Festa na Praça</p></BlocoDoHoje>, { largo: true }),
       v('recolhido', () => <ComValor inicial={true}>{(r, m) => <BlocoDoHoje id="chegou" titulo="Chegou" n={5} recolhe={{ recolhido: r, alternar: () => m(!r) }}><p className="suave">Cinco cards sem designer.</p></BlocoDoHoje>}</ComValor>, { largo: true }),
+    ],
+  },
+  GrupoDoHoje: {
+    grupo: 'listas',
+    variacoes: [
+      v('a linha de cabeças', () => <LinhaDeCabecas />, { largo: true }),
+      v('recolhido', () => <ComValor inicial={true}>{(r, m) => <GrupoDoHoje id="chegou" titulo="Chegou · 5" corpo="caixa" recolhe={{ recolhido: r, alternar: () => m(!r) }}><p className="suave">Cinco cards sem designer.</p></GrupoDoHoje>}</ComValor>, { largo: true }),
+    ],
+  },
+  GradeDeCards: {
+    grupo: 'listas',
+    variacoes: [
+      v('os cards leves', () => (
+        <GradeDeCards rotulo="Demandas">
+          {[card({ id: 'v-1' }), card({ id: 'v-2', claquete: 'Festa na Praça 06/12 RJ', atracao: 'Festa na Praça', praca: 'RJ' })].map((c) => (
+            <CardDaTela key={c.id} c={c} hoje={HOJE} acoes={null} abrir={nada} forma={{ forma: 'leve', sigla: true }} />
+          ))}
+        </GradeDeCards>
+      ), { largo: true }),
+    ],
+  },
+  LinhaParaSaber: {
+    grupo: 'listas',
+    variacoes: [v('a Fila', () => <LinhaParaSaber icone="fila" acao={{ rotulo: 'Revisar', fazer: nada }}>3 artes para revisar</LinhaParaSaber>, { largo: true }), v('sem ação', () => <LinhaParaSaber icone="fila">nada na fila</LinhaParaSaber>, { largo: true })],
+  },
+  DataDaSuaSemana: {
+    grupo: 'listas',
+    variacoes: [
+      v('a data que abre a semana', () => <DataQueAbre inicial={false} />, { largo: true }),
+      v('a semana aberta', () => <DataQueAbre inicial={true} />, { largo: true }),
+      v('hoje fora da escala', () => <DataDaSuaSemana data="sexta, 4 de dezembro" dia={null} aberta={false} alternar={nada} />),
     ],
   },
   RetratoDaPauta: { grupo: 'listas', variacoes: [v('o retrato', () => <RetratoDaPauta nome="Show da Noite" />), v('no ar', () => <RetratoDaPauta nome="Festa na Praça" noAr />)] },

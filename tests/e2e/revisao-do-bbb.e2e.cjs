@@ -612,7 +612,7 @@ async function aVolta(navegador, s, email = LIA) {
   };
   await peloCard('producoes', '#/designer/producoes', 'Produções', () => abrirCard(p, { claquete: 'VC NO REALITY' }));
   if (email === LIA) await peloCard('hoje', '#/', 'Hoje', async () => {
-    const c = p.locator('.hoje-bloco .prod-card', { hasText: 'VC NO REALITY' }).first();
+    const c = p.locator('[data-bloco] .prod-card', { hasText: 'VC NO REALITY' }).first();
     await c.waitFor({ timeout: 20000 });
     // o toque na linha do nome (as pílulas das artes marcam a arte)
     await c.click({ position: { x: 300, y: 20 } });

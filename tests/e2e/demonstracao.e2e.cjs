@@ -252,7 +252,7 @@ async function aEntrada(navegador, url) {
   await capturar(p, '02-entrada-pessoas-escuro');
   await p.locator('.espera-pessoa', { hasText: 'Marina Lobo' }).click();
   await etiquetaNoTopo(p, 'o Hoje da Marina');
-  await p.waitForSelector('.hoje-bloco');
+  await p.waitForSelector('.hoje-bloco, .hoje-grupo');
   assert.match(await p.locator('.perfil-botao').innerText(), /Marina|ML/);
   // o perfil: a pessoa fictícia e o trocar de pessoa
   await p.click('.perfil-botao');
@@ -267,7 +267,7 @@ async function aEntrada(navegador, url) {
   // no celular, a etiqueta continua no topo
   const cel = await abrir(navegador, url, '', MARINA, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   await etiquetaNoTopo(cel.p, 'o celular');
-  await cel.p.waitForSelector('.hoje-bloco');
+  await cel.p.waitForSelector('.hoje-bloco, .hoje-grupo');
   assert.ok(await cel.p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'o celular não rola para o lado');
   await capturar(cel.p, '04-hoje-celular-escuro');
   assert.deepEqual(cel.erros, []);
@@ -392,7 +392,7 @@ async function recomecar(navegador, url, partida) {
   await capturar(p, '10-recomecar-confirmar-escuro');
   await secao.locator('[data-demo="confirmar"]').click();
   // volta sozinho ao Hoje, já com os dados de partida, e o Bento continua dentro
-  await p.waitForSelector('.hoje, .hoje-bloco, .pagina .barra-topo .etiqueta-da-demo', { timeout: 60000 });
+  await p.waitForSelector('.hoje, .hoje-bloco, .hoje-grupo, .pagina .barra-topo .etiqueta-da-demo', { timeout: 60000 });
   await p.waitForFunction(() => location.hash === '#/' || location.hash === '', null, { timeout: 60000 });
   await etiquetaNoTopo(p, 'depois de recomeçar');
   // #434: o recomeçar zerou os tours vistos (o Bento tinha todos): o do Hoje começa sozinho de novo
@@ -426,7 +426,7 @@ async function oTourComecaPulaENaoVolta(navegador, url) {
   await p.keyboard.press('Escape');
   await semTour(p);
   await p.reload();
-  await p.waitForSelector('.hoje-bloco');
+  await p.waitForSelector('.hoje-bloco, .hoje-grupo');
   await p.waitForTimeout(2500);
   assert.equal(await p.locator('.tour-balao').count(), 0, 'pulado, o tour do Hoje não volta sozinho');
   // outra tela, outra primeira visita: o tour dos Roteiros começa; o "pular tour" pula
@@ -439,7 +439,7 @@ async function oTourComecaPulaENaoVolta(navegador, url) {
   await p.click('.caminhos-do-topo .topo-pauta');
   assert.equal(await passoNaTela(p), 'semana', 'a Pauta, na primeira visita');
   await p.click('.caminhos-do-topo .topo-hoje');
-  await p.waitForSelector('.hoje-bloco');
+  await p.waitForSelector('.hoje-bloco, .hoje-grupo');
   await p.waitForTimeout(2000);
   assert.equal(await p.locator('.tour-balao').count(), 0, 'de volta ao Hoje, nenhum tour: o dele já foi visto');
   // o "?" do Hoje reabre o tour, do primeiro passo; as setas andam e voltam, e o Terminar fecha
@@ -704,7 +704,7 @@ async function oTourDestaTelaUmBotaoSo(navegador, url) {
   await fila.ctx.close();
   // no menu do perfil, no computador: o tour do Hoje
   const pc = await abrir(navegador, url, '', TEO);
-  await pc.p.waitForSelector('.hoje-bloco');
+  await pc.p.waitForSelector('.hoje-bloco, .hoje-grupo');
   await pc.p.click('.perfil-botao');
   await pc.p.locator('.perfil-painel [data-tour="desta-tela"]').click();
   assert.equal(await passoNaTela(pc.p), 'dia', 'no computador, o menu do perfil reabre o tour do Hoje');
@@ -738,7 +738,7 @@ async function oTourDestaTelaUmBotaoSo(navegador, url) {
     Configuração), e o endereço dela leva ao Hoje. */
 async function osFilmesNaoAparecem(navegador, url) {
   const { ctx, p, erros } = await abrir(navegador, url, '#/filmes', BENTO);
-  await p.waitForSelector('.hoje-bloco', { timeout: 20000 });
+  await p.waitForSelector('.hoje-bloco, .hoje-grupo', { timeout: 20000 });
   await p.waitForFunction(() => location.hash === '#/' || location.hash === '');
   assert.equal(await p.locator('.agenda-filmes-falha').count(), 0, 'sem o "Não deu para ler a agenda"');
   assert.equal(await p.locator('.caminhos-do-topo a[href="#/filmes"]').count(), 0, 'sem o caminho dos Filmes no topo');

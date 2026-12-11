@@ -432,6 +432,8 @@ na tela de espera. "Hoje" é o primeiro caminho do topo, com o calendário, e o 
 direita, os **Avisos** (#270) e a **Fila** (quantos roteiros esperam a revisão, com o Revisar). No celular, uma coluna
 só: os Avisos primeiro, os blocos e a Fila no fim, e o topo mostra só os caminhos que o papel usa (os outros ficam no
 computador). Os do Designer (de quem atribui arte): **Meus cards** e **Chegou**. A lupa do topo busca nos blocos.
+Na vista do designer (#561), a mesa vira a **linha de cabeças**: o Chegou em cima, as **Demandas** embaixo, e à direita
+os Avisos e a Fila em uma linha cada, sem caixa; a data do título abre a **Sua semana**.
 _Evitar_: início, dashboard, painel, tela inicial (como nome da tela)
 
 **Precisa de você** (no Hoje):
@@ -483,9 +485,15 @@ O bloco das Produções em que a pessoa é designer, ainda por entregar, pelo pr
 toque), o prazo, o copiar da saída da arte e o **Entregar**, com a caixinha do desfazer de sempre. Entregue, o card sai
 do bloco. Não confundir com o filtro **meus cards** das Produções (a mesma ideia, numa tela de todos os cards).
 
+**Demandas** (no Hoje):
+Os seus cards no Hoje do designer (#561), no lugar dos Meus cards: as Produções em que a pessoa é designer, ainda por
+entregar, como o card leve das Produções, numa grade direto no fundo da tela. Sem o Entregar no card: marcar as artes,
+copiar a saída e entregar ficam no card aberto. O Produzir do Chegou traz o card para as Demandas.
+_Evitar_: tarefas, pendências
+
 **Chegou** (no Hoje):
 O bloco da Entrada sem designer, nas praças em que a pessoa pega, pelo prazo, com quando cada card chegou e o
-**Produzir**: o card vai para os Meus cards, com o desfazer.
+**Produzir**: o card vai para os Meus cards, com o desfazer. Na vista do designer, para as **Demandas**.
 
 **Minha pauta** (no Hoje):
 O bloco do Editor (#272) com o **hoje do editor**: a **união** das claquetes dele na pauta do dia (na ordem da pauta)
@@ -524,6 +532,11 @@ com o **Montar**, e as **claquetes sem Produção** (as de fora no Teable e as d
 Os atalhos do Montar só aparecem para quem monta a pauta (#286). **Ausências** (que chegaram): as ausências marcadas
 por outra pessoa nos últimos 7 dias, que ainda valem, com o motivo, o período, a observação e quem marcou. As regras são
 `edicaoDoDia`, `pautaDeAmanha` e `ausenciasQueChegaram` (`src/modelo/hoje.ts`).
+
+**Sua semana** (no Hoje):
+Os 7 dias da escala da pessoa a partir de hoje (#561), que abrem pela data do título do Hoje do designer ("sexta, 4 de
+dezembro · 14h–23h"): o turno, a folga e o plantão de cada dia, hoje em destaque, e o **Escala da equipe**. No lugar
+da Minha escala na vista do designer. Sem escala, a data aparece sem o turno e não abre.
 
 **Minha escala** (no Hoje):
 O bloco de quem é da arte ou da edição (#320): os **21 dias** da pessoa a partir de hoje (#323), agrupados por semana de

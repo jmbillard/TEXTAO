@@ -146,7 +146,7 @@ async function abrir(b, s, { celular = false, modo = 'claro', email = VERA } = {
   p.on('pageerror', (e) => erros.push(String(e)));
   await p.goto(`${s.url}#/`);
   await p.locator('.hoje-cabeca h1').waitFor({ timeout: 15000 });
-  await p.locator('.hoje-bloco[data-bloco="meus"] .prod-card').first().waitFor({ timeout: 15000 });
+  await p.locator('[data-bloco="meus"] .prod-card').first().waitFor({ timeout: 15000 });
   if (!SO_ANTES && email === VERA) await p.locator('.hoje-bloco[data-bloco="equipe"] .hoje-pessoa').first().waitFor({ timeout: 15000 });
   await p.waitForTimeout(900);
   return { ctx, p, erros };
@@ -311,9 +311,9 @@ async function rodar({ soOsEstilos = false } = {}) {
     /* ---------- 7. o designer sem a escala da arte continua com o Chegou ---------- */
     {
       const { ctx, p, erros } = await abrir(b, s, { email: NINA });
-      await p.locator('.hoje-bloco[data-bloco="chegou"]').waitFor();
+      await p.locator('.hoje-grupo[data-bloco="chegou"]').waitFor();
       assert.equal(await p.locator('.hoje-bloco[data-bloco="panorama"], .hoje-bloco[data-bloco="equipe"], .hoje-bloco[data-bloco="semdesigner"]').count(), 0);
-      ok('a designer (sem a escala da arte) continua com Meus cards e Chegou');
+      ok('a designer (sem a escala da arte) continua com Chegou e Demandas, na linha de cabeças');
       assert.deepEqual(erros, []);
       await ctx.close();
     }

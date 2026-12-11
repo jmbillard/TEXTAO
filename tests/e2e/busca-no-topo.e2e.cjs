@@ -48,7 +48,7 @@ const ORDEM_DOS_CAMINHOS = ['topo-hoje', 'topo-agenda', 'topo-producoes', 'topo-
 /** As telas da ronda: o endereço, o que mostra que a tela chegou e o texto que a lupa busca nela. */
 const TELAS = [
   // o Hoje (#269), a tela inicial
-  { nome: 'hoje', hash: '#/', pronta: '.hoje-mesa', busca: 'cozinha' },
+  { nome: 'hoje', hash: '#/', pronta: '.hoje-mesa, .hoje-arranjo', busca: 'cozinha' },
   // a fila pelo endereço da Designer: a ronda passa pelas áreas do Redator e do Editor, e a área fica lembrada
   { nome: 'fila', hash: '#/designer', pronta: '.fila-topo', busca: 'domingo' },
   { nome: 'producoes', hash: '#/designer/producoes', pronta: '.prod-cabeca', busca: 'cozinha' },

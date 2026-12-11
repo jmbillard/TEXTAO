@@ -256,13 +256,15 @@ async function principal() {
       }
     console.log('ok: o card com a arte renomeada, sem marca, para a designer e o editor');
 
-    // o Hoje da Dora (a designer do card): a pílula com o nome do card, sem a marca na arte
+    // o Hoje da Dora (a designer do card): nas Demandas (#561), a barra das artes abre a lista com o nome do card, sem a
+    // marca na arte
     {
       const { ctx, p, erros } = await entrar(navegador, s, DORA, 'hoje', { colorScheme: 'light' });
-      const chip = p.locator('.hoje-artes .pa-arte[data-arte="AO VIVO HOJE NA TV"]').first();
+      await p.locator('[data-bloco="meus"] .prod-card .barra-das-artes-botao').first().click({ timeout: 15000 });
+      const chip = p.locator('[data-bloco="meus"] .pa-arte[data-arte="AO VIVO HOJE NA TV"]').first();
       await chip.waitFor({ timeout: 15000 });
       // a marca "mudou" do card do Hoje (#271) fica; é a mesma peça de sempre
-      const doCard = p.locator('.hoje-bloco .prod-card .prod-identidade .prod-mudou');
+      const doCard = p.locator('[data-bloco="meus"] .prod-card .prod-mudou');
       if (await doCard.count()) {
         assert.equal(await doCard.first().getAttribute('class'), 'cu-conversa-novos prod-pedido-novo prod-mudou');
         await mesmaDoHoje(doCard.first(), 'o Hoje');

@@ -339,7 +339,7 @@ async function asFotosDo302(navegador, url, db, api) {
         console.log(nome, 'pé:', JSON.stringify(await card.locator('.cu-pe button').evaluateAll((l) => l.map((b) => [b.textContent.trim(), b.dataset.dica, b.getAttribute('aria-label')]))));
         await p.keyboard.press('Escape');
         await p.goto(`${url}#/`);
-        await p.locator('.hoje-bloco').first().waitFor({ timeout: 15000 }).catch(() => {});
+        await p.locator('.hoje-bloco, .hoje-grupo').first().waitFor({ timeout: 15000 }).catch(() => {});
         await p.waitForTimeout(900);
         await p.screenshot({ path: join(PASTA, `hoje-${nome}.png`), fullPage: true });
         await ctx.close();

@@ -24,7 +24,7 @@ function ui(...nomes) {
  */
 const TELAS = {
   hoje: {
-    fontes: ui('Hoje', 'EscalaNoHoje', 'FilaZerada', 'filaZerada', 'Comemoracao', 'regrasDaComemoracao', 'SemanaDaEscala', 'semanaDaEscala'),
+    fontes: ui('Hoje', 'GrupoDoHoje', 'SuaSemana', 'EscalaNoHoje', 'FilaZerada', 'filaZerada', 'Comemoracao', 'regrasDaComemoracao', 'SemanaDaEscala', 'semanaDaEscala'),
     baterias: ['hoje', 'usabilidade'],
   },
   producoes: {

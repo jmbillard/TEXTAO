@@ -65,7 +65,7 @@ const cobertos = (p) =>
   p.evaluate(() => {
     const R = (e) => e.getBoundingClientRect();
     const pecas = [...document.querySelectorAll('.enfeites :is(.lampada, .bola, .tacas, .contagem-mao, .floco)')].map((e) => ({ e, r: R(e) })).filter((x) => x.r.width > 0);
-    const controles = [...document.querySelectorAll('.barra-topo :is(a, button, input), .barra-topo .lupa-do-topo, .barra-topo .perfil, .hoje-cabeca h1, .hoje-resumo > *, .hoje-bloco')]
+    const controles = [...document.querySelectorAll('.barra-topo :is(a, button, input), .barra-topo .lupa-do-topo, .barra-topo .perfil, .hoje-cabeca h1, .hoje-resumo > *, .hoje-bloco, .hoje-grupo')]
       .filter((e) => !e.closest('.bib-marca'))
       .map((e) => ({ e, r: R(e) }))
       .filter((x) => x.r.width > 0 && x.r.height > 0);
@@ -102,7 +102,7 @@ const pecasQueSairam = (p) =>
 const neve = (p) =>
   p.evaluate(() => {
     const flocos = [...document.querySelectorAll('.enfeites .floco')];
-    const mesa = document.querySelector('.hoje-mesa')?.getBoundingClientRect();
+    const mesa = document.querySelector('.hoje-mesa, .hoje-arranjo')?.getBoundingClientRect();
     const barra = document.querySelector('.barra-topo')?.getBoundingClientRect();
     const fora = flocos.filter((fl) => {
       const r = fl.getBoundingClientRect();
@@ -177,7 +177,7 @@ async function rodar() {
     for (const celular of [false, true]) {
       const onde = celular ? 'no celular' : 'no computador';
       const { ctx, p, erros } = await abrir(b, s, { quando: NATAL, celular });
-      await p.locator('.hoje-mesa').waitFor();
+      await p.locator('.hoje-mesa, .hoje-arranjo').waitFor();
       await desenhada(p, '.lampada');
       assert.equal(await p.locator('.pagina.hoje > .enfeites').getAttribute('data-tema'), 'natal');
       assert.equal(await p.evaluate(() => localStorage.getItem('promeiro.enfeites')), null, 'nada guardado');
@@ -238,7 +238,7 @@ async function rodar() {
       assert.deepEqual(await cobertos(p), [], `${estilo}: nada coberto`);
       // o Hoje no estilo: a neve nas margens e uma bola em cada ponto preso, sem cobrir nada
       await p.goto(`${s.url}#/`);
-      await p.locator('.hoje-mesa').waitFor();
+      await p.locator('.hoje-mesa, .hoje-arranjo').waitFor();
       await desenhada(p, '.floco');
       const flocos = await neve(p);
       assert.ok(flocos.n >= 4 && flocos.fora === 0, `${estilo}: a neve nas margens do Hoje (${flocos.n}, ${flocos.fora} fora)`);
@@ -254,7 +254,7 @@ async function rodar() {
     /* ---------- 2b. o movimento reduzido: a neve parada ---------- */
     {
       const { ctx, p, erros } = await abrir(b, s, { quando: NATAL, reduzido: true });
-      await p.locator('.hoje-mesa').waitFor();
+      await p.locator('.hoje-mesa, .hoje-arranjo').waitFor();
       await desenhada(p, '.floco');
       const parados = await p.evaluate(() => [...document.querySelectorAll('.enfeites .floco')].map((fl) => [getComputedStyle(fl).animationName, getComputedStyle(fl).opacity]));
       assert.ok(parados.length >= 4 && parados.every(([a, o]) => a === 'none' && Number(o) > 0), `a neve parada e à vista: ${JSON.stringify(parados.slice(0, 3))}`);
@@ -267,7 +267,7 @@ async function rodar() {
     for (const celular of [false, true]) {
       const onde = celular ? 'no celular' : 'no computador';
       const { ctx, p, erros } = await abrir(b, s, { quando: DIA_31, celular });
-      await p.locator('.hoje-mesa').waitFor();
+      await p.locator('.hoje-mesa, .hoje-arranjo').waitFor();
       await desenhada(p, '.contagem-mao');
       assert.equal(await p.locator('.pagina.hoje > .enfeites').getAttribute('data-tema'), 'ano-novo');
       assert.equal((await p.locator('.enfeites .contagem-mao').innerText()).trim(), 'faltam 2h00 para 2027');
@@ -281,7 +281,7 @@ async function rodar() {
       await p.waitForTimeout(600);
       assert.equal(await p.locator('.enfeites').count(), 0, `o dia 31 na Fila ${onde}: nada`);
       await p.locator('.caminhos-do-topo > a[aria-label="Hoje"]').click();
-      await p.locator('.hoje-mesa').waitFor();
+      await p.locator('.hoje-mesa, .hoje-arranjo').waitFor();
       assert.equal(new URL(p.url()).hash, '#/');
       ok(`a Fila ${onde} sem nada no Ano Novo; o clique no "Hoje" do menu leva ao Hoje`);
       assert.deepEqual(erros, []);
@@ -291,7 +291,7 @@ async function rodar() {
     /* ---------- 4. o dia 1º: o ano novo ---------- */
     {
       const { ctx, p, erros } = await abrir(b, s, { quando: DIA_1 });
-      await p.locator('.hoje-mesa').waitFor();
+      await p.locator('.hoje-mesa, .hoje-arranjo').waitFor();
       await desenhada(p, '.contagem-mao');
       assert.equal((await p.locator('.enfeites .contagem-mao').innerText()).trim(), '2027!');
       assert.deepEqual(await pecasQueSairam(p), [], 'o dia 1º no Hoje: nada do que saiu');
@@ -309,7 +309,7 @@ async function rodar() {
     /* ---------- 5. o perfil desliga, e fica desligado ao recarregar ---------- */
     {
       const { ctx, p, erros } = await abrir(b, s, { quando: NATAL });
-      await p.locator('.hoje-mesa').waitFor();
+      await p.locator('.hoje-mesa, .hoje-arranjo').waitFor();
       await desenhada(p, '.lampada');
       await p.locator('.barra-topo .perfil-botao').click();
       const escolha = p.getByRole('radiogroup', { name: 'Enfeites' });
@@ -320,7 +320,7 @@ async function rodar() {
       assert.equal(await p.locator('.enfeites').count(), 0, 'nem a cabeça nem as bolas do logo');
       ok('o perfil do Hoje desliga: os enfeites somem na hora, também as bolas do logo');
       await p.reload();
-      await p.locator('.hoje-mesa').waitFor();
+      await p.locator('.hoje-mesa, .hoje-arranjo').waitFor();
       await p.waitForTimeout(800);
       assert.equal(await p.locator('.enfeites').count(), 0, 'desligados depois de recarregar');
       assert.equal(await p.evaluate(() => localStorage.getItem('promeiro.enfeites')), 'desligados');
