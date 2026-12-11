@@ -62,6 +62,7 @@ import { useDeslize, useReordenar, useRolagemDosBlocos, useTrocaDeTamanho } from
 import { plural } from './util';
 import { NomeDaClaquete, SeloDaVersao, versoesDoCard } from './Apelido';
 import { ArteDaProducao, ListaDasArtes } from './ArteDaProducao';
+import { BolinhasDaArte } from './BolinhasDaArte';
 import { nomeESeloNaTela } from '../modelo/versoesDoRoteiro';
 import './producoes.css';
 import { CASCATA_MS } from './cena';
@@ -749,6 +750,7 @@ function CardLeve({ c, hoje, acoes, abrir, como: Tag = 'li', forma: { densidade 
   );
   const daPraca = sigla && c.praca && <SeloDaPraca praca={c.praca} className="prod-leve-sigla" tam={linha ? 10 : 11} />;
   const voceDesigner = voce?.papel === 'designer' ? voce.nome : null;
+  const designerPeloNome = (n: string) => ({ nome: n, email: pessoas.find((p) => nomeComparavel(p.nome) === nomeComparavel(n))?.email ?? '', papel: 'Designer' });
   const cabeca = (
     <span className="prod-leve-cabeca">
       <span className="prod-leve-titulo">
@@ -808,7 +810,7 @@ function CardLeve({ c, hoje, acoes, abrir, como: Tag = 'li', forma: { densidade 
           {c.designers.length > 0 && (
             <span className="prod-bolinhas prod-leve-gente">
               {c.designers.slice(0, 2).map((n) => (
-                <Bolinha key={n} p={{ nome: n, email: pessoas.find((p) => nomeComparavel(p.nome) === nomeComparavel(n))?.email ?? '', papel: 'Designer' }} dica={n} />
+                <Bolinha key={n} p={designerPeloNome(n)} dica={n} />
               ))}
             </span>
           )}
@@ -838,10 +840,17 @@ function CardLeve({ c, hoje, acoes, abrir, como: Tag = 'li', forma: { densidade 
           {total > 0 && <BarraDasArtes feitas={feitas} total={total} nomes={lista.map((a) => a.nome)} alternar={lista.length ? () => setVerArtes((v) => !v) : undefined} aberta={verArtes} />}
           {lista.length > 0 && (
             <Dobra dobrada={!verArtes} className="prod-leve-artes">
-              {/* a lista do protótipo aprovado (#519): a do card aberto, numerada, só para ler e sem o fogo */}
+              {/* a lista do protótipo aprovado (#519): a do card aberto, numerada, só para ler e sem o fogo; #541: as bolinhas
+                  dos designers de cada arte, como no card aberto para quem só vê (sem o balão) */}
               <ListaDasArtes n={lista.length} fogo={false}>
                 {lista.map((a, i) => (
-                  <ArteDaProducao key={`${i}:${a.nome}`} arte={{ nome: a.nome, itens: [a.nome], feita: a.feita, fogo: 1 }} n={i + 1} fogo={false} />
+                  <ArteDaProducao
+                    key={`${i}:${a.nome}`}
+                    arte={{ nome: a.nome, itens: [a.nome], feita: a.feita, fogo: 1 }}
+                    n={i + 1}
+                    fogo={false}
+                    pessoas={<BolinhasDaArte arte={a.nome} designers={a.designers ?? []} pessoaDe={designerPeloNome} voce={voceDesigner} />}
+                  />
                 ))}
               </ListaDasArtes>
             </Dobra>

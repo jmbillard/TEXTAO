@@ -25,7 +25,9 @@
 //   faixa presa no topo, só com os ícones e sem números, que troca com um toque.
 // - o card leve de perto (a resposta da API ajustada): o trilho da barra e a etiqueta da praça aparecem sobre o fundo
 //   do card, no claro e no escuro; o selo da letra (o B) fica fora do grifo; a lista das artes é a numerada do protótipo,
-//   com todas as artes; o card da sessão de filme fica com o título dele, e o card de filme com o do filme.
+//   com todas as artes, e a bolinha do designer em cada arte que tem (só para ler); o "+" no Entregue para quem não está
+//   no card põe a pessoa, o card fica no Entregue e o "+" some; o card da sessão de filme fica com o título dele, e o
+//   card de filme com o do filme.
 // Com CAPTURAS=pasta, as capturas (claro e escuro, computador e celular em pé). Nenhum pedido ao Trello de verdade.
 const assert = require('node:assert/strict');
 const { join } = require('node:path');
@@ -661,11 +663,13 @@ const contrasteNoCard = (el) => {
     Cozinha de Vó vira o card de uma sessão de filme, ligado ao filme pelo anexo (sem a etiqueta dos filmes). */
 async function oCardLeveDePerto(m) {
   const ARTES = ['Chamada da estreia', 'Vinheta de abertura', 'Cartela do patrocínio', 'Assinatura curta', 'Selo da temporada', 'Cartão do intervalo', 'Abertura longa', 'Encerramento'];
+  // #541: os designers de algumas artes (a resposta da API traz na lista); as outras ficam sem
+  const DA_ARTE = { 0: ['Lia Moraes'], 2: ['Dora Lima', 'Lia Moraes'] };
   const ajustar = (j) => {
     for (const b of j.blocos ?? j)
       for (const k of ['entrada', 'produzindo', 'entregue'])
         for (const c of b.colunas?.[k] ?? []) {
-          if (c.claquete.startsWith('Festa na Praça')) Object.assign(c, { letraEVersao: 'B', artes: { aProduzir: ARTES.length, entregues: 2, lista: ARTES.map((nome, i) => ({ nome, feita: i < 2 })) } });
+          if (c.claquete.startsWith('Festa na Praça')) Object.assign(c, { letraEVersao: 'B', artes: { aProduzir: ARTES.length, entregues: 2, lista: ARTES.map((nome, i) => ({ nome, feita: i < 2, ...(DA_ARTE[i] ? { designers: DA_ARTE[i] } : {}) })) } });
           if (c.claquete.startsWith('Cozinha de Vó')) Object.assign(c, { claquete: 'Sessão Fictícia 14/12', atracao: 'Sessão Fictícia', filme: true, filmeId: 'recFilmeE2e', filmeTitulo: 'Filme da Tarde' });
         }
     return j;
@@ -707,6 +711,46 @@ async function oCardLeveDePerto(m) {
   assert.equal(await festa.locator('.prod-leve-artes .riscado-mao').count(), 2, 'as feitas riscadas');
   assert.equal(await festa.locator('.prod-mais-artes').count(), 0, 'sem o "+N artes"');
   ok('a lista das artes do card é a numerada do protótipo, com todas as artes');
+  // #541: a bolinha do designer em cada arte que tem, só para ler (sem o botão do balão); a arte sem ninguém fica sem
+  const comDesigner = itens.filter({ has: p.locator('.pa-bolinhas-da-arte') });
+  assert.deepEqual(await comDesigner.evaluateAll((ls) => ls.map((l) => l.dataset.arte)), [ARTES[0], ARTES[2]], 'a bolinha só nas artes com designer');
+  assert.deepEqual(await comDesigner.locator('.cu-bolinha').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label'))), ['Lia Moraes (você)', 'Dora Lima', 'Lia Moraes (você)'], 'as bolinhas de cada arte, com o nome na dica');
+  assert.equal(await festa.locator('.prod-leve-artes button.pa-bolinhas-da-arte').count(), 0, 'sem o balão: só para ler');
+  ok('cada arte com designer mostra a bolinha dele, só para ler');
+  for (const tema of ['light', 'dark']) {
+    await p.emulateMedia({ colorScheme: tema });
+    await capturar(p, `card-leve-lista-computador-${tema === 'light' ? 'claro' : 'escuro'}`);
+  }
+  await p.emulateMedia({ colorScheme: 'light' });
+  // o "+" no Entregue: para quem não está no card, põe você e o card fica no Entregue; para quem está, some
+  const entregue = coluna(p, 'promeiro:pracas/entregue');
+  await entregue.locator('.quadro-coluna-nome').click();
+  const jogo = cardEm(entregue, 'Jogo Final');
+  await jogo.waitFor();
+  await jogo.scrollIntoViewIfNeeded();
+  await assentou(p);
+  const mais = jogo.getByRole('button', { name: /^Entrar junto em Jogo Final/ });
+  assert.equal(await mais.count(), 1, 'o "+" no Entregue para quem não está no card');
+  for (const tema of ['light', 'dark']) {
+    await p.emulateMedia({ colorScheme: tema });
+    await capturar(p, `card-leve-entregue-computador-${tema === 'light' ? 'claro' : 'escuro'}`);
+  }
+  await p.emulateMedia({ colorScheme: 'light' });
+  await mais.click();
+  await jogo.locator('.prod-sair').waitFor();
+  await p.waitForFunction(() => !document.querySelector('.prod-pegar:disabled, .prod-card[aria-busy="true"]'));
+  assert.equal(await jogo.getByRole('button', { name: /^Entrar junto em Jogo Final/ }).count(), 0, 'o "+" some para quem já está');
+  assert.equal(await jogo.getAttribute('data-etapa'), 'entregue', 'o card fica no Entregue');
+  await p.reload();
+  await pronto(p);
+  await p.locator('.quadro-coluna[data-alvo="promeiro:pracas/entregue"] .quadro-coluna-nome').click();
+  const relido = cardEm(coluna(p, 'promeiro:pracas/entregue'), 'Jogo Final');
+  await relido.locator('.prod-sair').waitFor();
+  assert.equal(await relido.locator('.prod-pegar').count(), 0, 'depois de reler, sem o "+"');
+  // a Lia sai pela bolinha (as outras partes contam com o Jogo Final só da Dora), e o "+" volta
+  await relido.locator('.prod-sair').click();
+  await relido.getByRole('button', { name: /^Entrar junto em Jogo Final/ }).waitFor();
+  ok('o "+" no Entregue põe você no card, que fica no Entregue; com você no card, some');
   // a sessão de filme fica com o título dela; o card de filme, com o do filme
   const sessao = cardEm(entrada, 'Sessão Fictícia');
   await sessao.waitFor();
@@ -715,6 +759,25 @@ async function oCardLeveDePerto(m) {
   ok('a sessão de filme fica com o título dela, e o card de filme com o do filme');
   assert.deepEqual(erros, []);
   await ctx.close();
+  if (!CAPTURAS) return;
+  // as capturas no celular em pé (390): a lista aberta e o card no Entregue
+  const cel = await abrir(m.navegador, m.url, { ...CELULAR, colorScheme: 'light' }, undefined, { colunas: null });
+  await cel.ctx.route((u) => u.pathname === '/api/producoes/por-praca', async (r) => {
+    const res = await r.fetch();
+    await r.fulfill({ response: res, json: ajustar(await res.json()) });
+  });
+  await cel.p.reload();
+  await pronto(cel.p);
+  const festaNoCelular = cardEm(coluna(cel.p, 'promeiro:pracas/entrada'), 'Festa na Praça');
+  await festaNoCelular.locator('.barra-das-artes-botao').tap();
+  await festaNoCelular.locator('.prod-leve-artes .pa-bolinhas-da-arte').first().waitFor();
+  await coluna(cel.p, 'promeiro:pracas/entregue').locator('.quadro-coluna-nome').tap();
+  await cardEm(coluna(cel.p, 'promeiro:pracas/entregue'), 'Jogo Final').waitFor();
+  for (const tema of ['light', 'dark']) {
+    await cel.p.emulateMedia({ colorScheme: tema });
+    await capturar(cel.p, `card-leve-celular-${tema === 'light' ? 'claro' : 'escuro'}`);
+  }
+  await cel.ctx.close();
 }
 
 (async () => {
