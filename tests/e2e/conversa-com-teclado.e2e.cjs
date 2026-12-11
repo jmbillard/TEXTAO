@@ -2,7 +2,9 @@
 // enviar) ficam logo acima do teclado, e a última mensagem logo acima do campo. Ao abrir a conversa (o campo já vem com
 // o foco), ao tocar no campo depois de fechar o teclado e ao girar o aparelho. No iPhone e no Pixel emulados pelo
 // Chromium; o teclado é imitado pelo visualViewport, que encolhe pelo que ele cobre (e, no iPhone, a página pode ser
-// empurrada para cima: o offsetTop). Nada disso é um iPhone de verdade.
+// empurrada para cima: o offsetTop). No iPhone, a barra de preenchimento (a chave, o cartão, o local) fica acima das
+// teclas, fora do visualViewport, e ela e o teclado são translúcidos: a página aparece por trás deles. A conversa cobre
+// essa faixa toda, sem deixar ver o card de trás. Nada disso é um iPhone de verdade.
 // `NODE_PATH=$(npm root -g) npm run -s e2e:conversa-com-teclado`; com CAPTURAS=pasta, grava as capturas.
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
@@ -10,8 +12,11 @@ const { join } = require('node:path');
 const { montar, abrir, assentou, devices, LIA } = require('./producoes/comum.cjs');
 const { abrirCard } = require('./chegar.cjs');
 const CAPTURAS = process.env.CAPTURAS || '';
+// a altura da barra de preenchimento do iPhone acima das teclas
+const BARRA = 52;
 
-/** O teclado imitado: window.__teclado(px, empurrou) encolhe o visualViewport pelo que ele cobre; 0 fecha. */
+/** O teclado imitado: window.__teclado(px, empurrou, barra) encolhe o visualViewport pelo que ele cobre (as teclas e a
+    barra de preenchimento acima delas); 0 fecha. */
 function imitarTeclado() {
   const vv = new EventTarget();
   let coberto = 0;
@@ -26,14 +31,16 @@ function imitarTeclado() {
     scale: { get: () => 1 },
   });
   Object.defineProperty(window, 'visualViewport', { value: vv, configurable: true });
-  // o desenho do teclado, para as capturas (não recebe toque)
+  // o desenho do teclado, translúcido como o do iPhone, para as capturas (não recebe toque); a barra de preenchimento
+  // só tem as pílulas, o resto dela deixa ver a página
   const desenho = document.createElement('div');
-  desenho.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:2147483647;pointer-events:none;background:#8e8e93e6;color:#fff;font:600 15px system-ui;display:grid;place-items:center';
-  desenho.textContent = 'teclado';
-  window.__teclado = (px, emp = 0) => {
-    coberto = px;
+  desenho.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:2147483647;pointer-events:none;display:grid;grid-template-rows:auto 1fr;color:#fff;font:600 15px system-ui';
+  desenho.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;padding:0 8px"><span style="padding:8px 18px;border-radius:20px;background:#3a3a3cd9">chave · cartão · local</span><span style="padding:8px 12px;border-radius:20px;background:#3a3a3cd9">⌄</span></div><div style="display:grid;place-items:center;background:#8e8e9399">teclado</div>';
+  window.__teclado = (px, emp = 0, barra = 0) => {
+    coberto = px ? px + barra : 0;
     empurrou = px ? emp : 0;
-    desenho.style.height = `${px}px`;
+    desenho.style.height = `${coberto}px`;
+    desenho.firstChild.style.height = `${barra}px`;
     if (px && !desenho.isConnected) document.documentElement.append(desenho);
     if (!px) desenho.remove();
     vv.dispatchEvent(new Event('resize'));
@@ -57,9 +64,28 @@ async function abrirAConversa(c, aparelho) {
 }
 
 /** Abre o teclado imitado e espera o painel assentar. */
-async function teclado(p, px, empurrou = 0) {
-  await p.evaluate(([a, b]) => window.__teclado(a, b), [px, empurrou]);
+async function teclado(p, px, empurrou = 0, barra = 0) {
+  await p.evaluate(([a, b, c]) => window.__teclado(a, b, c), [px, empurrou, barra]);
   await assentou(p);
+}
+
+/** Da parte de cima da parte visível até o pé da janela (atrás da barra de preenchimento e do teclado translúcidos),
+    tudo é da conversa, de fundo opaco: o card de trás não aparece em lugar nenhum. */
+async function cobreAteOTeclado(p, nome) {
+  const m = await p.evaluate(() => {
+    const vv = window.visualViewport;
+    const painel = document.querySelector('.conversa-do-card');
+    const vazou = [];
+    for (let y = Math.ceil(vv.offsetTop) + 1; y < innerHeight; y += 6) {
+      for (const x of [2, innerWidth / 2, innerWidth - 2]) {
+        const el = document.elementFromPoint(x, y);
+        if (!painel.contains(el)) vazou.push(`${Math.round(x)},${y}: ${el?.className || el?.tagName}`);
+      }
+    }
+    return { vazou: vazou.slice(0, 4), quantos: vazou.length, fundo: getComputedStyle(painel).backgroundColor, topo: vv.offsetTop, pe: vv.offsetTop + vv.height, janela: innerHeight };
+  });
+  assert.equal(m.quantos, 0, `${nome}: a conversa cobre até o pé, o card de trás não aparece (${JSON.stringify(m)})`);
+  assert.doesNotMatch(m.fundo, /rgba\(.*, 0(\.\d+)?\)|transparent/, `${nome}: o fundo da conversa é opaco (${m.fundo})`);
 }
 
 /** O campo, o clipe, o microfone e o enviar na parte que o teclado deixa, colados no teclado; a última mensagem logo
@@ -157,36 +183,63 @@ async function rascunhoAoGirar(p, aparelho, deitado, campo) {
       await teclado(p, px);
       if (capturar) await capturar('teclado-ao-abrir');
       await acimaDoTeclado(p, `${aparelho} com o teclado ao abrir`);
+      await cobreAteOTeclado(p, `${aparelho} com o teclado ao abrir`);
+      // a barra de preenchimento acima das teclas, fora do visualViewport
+      await teclado(p, px, 0, BARRA);
+      if (capturar) await capturar('teclado-com-a-barra');
+      await acimaDoTeclado(p, `${aparelho} com a barra de preenchimento`);
+      await cobreAteOTeclado(p, `${aparelho} com a barra de preenchimento`);
       // o que se digita fica à vista
       await campo.fill('Uma linha\noutra linha\ne mais uma, para crescer o campo');
       await assentou(p);
       await acimaDoTeclado(p, `${aparelho} digitando`);
       // o iPhone empurra a página para cima ao focar: a conversa acompanha a parte visível
       if (aparelho.startsWith('iPhone')) {
-        await teclado(p, px, 120);
+        await teclado(p, px, 120, BARRA);
         await acimaDoTeclado(p, `${aparelho} com a página empurrada`);
+        await cobreAteOTeclado(p, `${aparelho} com a página empurrada`);
       }
       // fecha o teclado: o pé volta para o fundo da tela; tocar no campo abre de novo
       await teclado(p, 0);
       const fechado = await acimaDoTeclado(p, `${aparelho} sem teclado de novo`);
       assert.ok(Math.abs(fechado.fundo - (await p.evaluate(() => innerHeight))) < 1, `${aparelho}: sem teclado, a tela toda`);
       await campo.tap();
-      await teclado(p, px);
+      await teclado(p, px, 0, BARRA);
       await acimaDoTeclado(p, `${aparelho} tocando no campo`);
+      await cobreAteOTeclado(p, `${aparelho} tocando no campo`);
       // gira o aparelho com o teclado aberto
       // (girar troca o painel pela gaveta do tablet e o campo nasce de novo, sem o foco: a pessoa toca nele)
       await p.setViewportSize(devices[deitado].viewport);
       await assentou(p);
       await teclado(p, 0);
       await campo.tap();
-      await teclado(p, pxDeitado);
+      // deitado, a barra entra no lugar de parte das teclas: sobra a mesma altura para a conversa
+      await teclado(p, pxDeitado - BARRA, 0, BARRA);
       if (capturar) await capturar('teclado-deitado');
       await acimaDoTeclado(p, `${aparelho} deitado`);
+      await cobreAteOTeclado(p, `${aparelho} deitado`);
       await p.setViewportSize(devices[aparelho].viewport);
       await teclado(p, 0);
       await campo.tap();
-      await teclado(p, px);
+      await teclado(p, px, 0, BARRA);
       await acimaDoTeclado(p, `${aparelho} em pé de novo`);
+      await cobreAteOTeclado(p, `${aparelho} em pé de novo`);
+      // quem rola para cima lê o que passou: fechar o teclado não leva a conversa de volta ao fim (rolando mais que o
+      // tanto que a lista cresce, senão ela chega ao fim só por crescer)
+      const lista = p.locator('.conversa-lista');
+      const falta = () => lista.evaluate((l) => l.scrollHeight - l.clientHeight - l.scrollTop);
+      await lista.hover();
+      await p.mouse.wheel(0, -450);
+      await p.waitForFunction(() => {
+        const l = document.querySelector('.conversa-lista');
+        return l.scrollHeight - l.clientHeight - l.scrollTop > 400;
+      });
+      const lendo = await falta();
+      await teclado(p, 0);
+      const depois = await falta();
+      assert.ok(depois >= lendo - 2, `${aparelho}: rolou para cima e continua onde estava ao fechar o teclado (${lendo} → ${depois})`);
+      await campo.tap();
+      await teclado(p, px, 0, BARRA);
       await rascunhoAoGirar(p, aparelho, deitado, campo);
       assert.deepEqual(erros, [], `${aparelho}: sem erro na página`);
       await ctx.close();
