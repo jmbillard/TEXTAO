@@ -273,7 +273,12 @@ export function pracaSalva(v: unknown): Praca | null {
   const palavras = textos(r?.palavras);
   const semOpcao = o.semOpcao === true;
   // "tem a etiqueta" é só da praça sem opção no Trello (#282); "pelo campo do card", só da praça do Trello (#560)
-  const onde = r?.onde === 'fim' || r?.onde === 'comeco' || (r?.onde === 'etiqueta' && semOpcao) || (r?.onde === 'campo' && !semOpcao) ? r.onde : null;
+  const lida = r?.onde === 'fim' || r?.onde === 'comeco' || (r?.onde === 'etiqueta' && semOpcao) || (r?.onde === 'campo' && !semOpcao) ? r.onde : null;
+  // #560: a Internacional salva antes, com a regra pela claquete, passa a vir do campo do card; as palavras dela seguem
+  // no "também lida como", que lê a opção do Trello
+  const internacionalAntiga = !semOpcao && (sigla === 'IN' || sigla === SIGLA_ANTIGA.IN) && (lida === 'fim' || lida === 'comeco');
+  const onde = internacionalAntiga ? 'campo' : lida;
+  const tambem = textos(o.tambem);
   // #560: o JSON salvo antes das letras e do ícone fica com os de fábrica da sigla
   const letras = letrasDoTexto(String(o.letras ?? ''));
   const icone = String(o.icone ?? '').trim();
@@ -282,9 +287,10 @@ export function pracaSalva(v: unknown): Praca | null {
     nome: String(o.nome ?? '').trim() || sigla,
     letras: letras.length === 2 ? letras : letrasDeFabrica(sigla),
     icone: /^[a-z][a-z0-9-]{0,40}$/.test(icone) ? icone : iconeDeFabrica(sigla),
-    padrao: o.padrao === true && !semOpcao,
+    // a praça que vem do campo do card não é a padrão: o card sem o campo cairia nela mesma
+    padrao: o.padrao === true && !semOpcao && onde !== 'campo',
     regra: onde === 'campo' ? { onde, palavras: [] } : onde && palavras.length ? { onde, palavras } : null,
-    tambem: textos(o.tambem),
+    tambem: internacionalAntiga ? [...tambem, ...palavras.filter((w) => !tambem.includes(w))] : tambem,
     entrada: String(o.entrada ?? '').trim(),
     saida: String(o.saida ?? '').trim(),
     opcao: semOpcao ? '' : String(o.opcao ?? '').trim(),
@@ -308,7 +314,15 @@ export function pracasDaConfiguracao(env: Ambiente = {}): Praca[] {
   const lidas = (Array.isArray(salvas) ? salvas : []).map(pracaSalva).filter((p): p is Praca => !!p);
   const unicas = lidas.filter((p, i) => lidas.findIndex((o) => o.sigla === p.sigla) === i);
   if (!unicas.some((p) => !p.semOpcao)) return pracasDeFabrica(env);
-  const padrao = unicas.find((p) => p.padrao) ?? unicas.find((p) => !p.semOpcao)!;
+  // #560: a padrão salva que deixou de valer (a praça "pelo campo do card") volta à de fábrica
+  const perdeuAPadrao = !unicas.some((p) => p.padrao) && (salvas as { padrao?: unknown }[]).some((s) => s?.padrao === true);
+  const daFabrica = PRACAS_DE_FABRICA.find((p) => p.padrao)!.sigla;
+  const podeSerPadrao = (p: Praca) => !p.semOpcao && p.regra?.onde !== 'campo';
+  const padrao =
+    unicas.find((p) => p.padrao) ??
+    (perdeuAPadrao ? unicas.find((p) => p.sigla === daFabrica && podeSerPadrao(p)) : undefined) ??
+    unicas.find(podeSerPadrao) ??
+    unicas.find((p) => !p.semOpcao)!;
   const filmes = pracaDosFilmesSalva(unicas);
   return unicas.map((p) => {
     const { filmes: _marca, ...semAMarca } = p;

@@ -97,6 +97,36 @@ describe('a praça "pelo campo do card" (#560)', () => {
     ]) });
     expect(lidas.map((p) => p.regra)).toEqual([null, { onde: 'campo', palavras: [] }, null]);
   });
+  it('a IN (ou a INTER) salva antes com a regra pela claquete é lida "pelo campo do card"; as palavras vão para o "também"', () => {
+    const lidas = pracasDaConfiguracao({ PRACAS: JSON.stringify([
+      { sigla: 'G5', padrao: true },
+      { sigla: 'IN', regra: { onde: 'fim', palavras: ['IN', 'INTERNACIONAL'] }, tambem: ['INTER'] },
+      { sigla: 'INTER', regra: { onde: 'comeco', palavras: ['INTER'] } },
+      { sigla: 'SP', regra: { onde: 'fim', palavras: ['SP'] } },
+    ]) });
+    expect(lidas.map((p) => [p.sigla, p.regra, p.tambem])).toEqual([
+      ['G5', null, []],
+      ['IN', { onde: 'campo', palavras: [] }, ['INTER', 'IN', 'INTERNACIONAL']],
+      ['INTER', { onde: 'campo', palavras: [] }, ['INTER']],
+      ['SP', { onde: 'fim', palavras: ['SP'] }, []],
+    ]);
+    expect(reconhecerPraca('FESTA 12/12 IN', lidas)).toBe('G5');
+    expect(normalizarPraca('Internacional', lidas)).toBe('IN');
+  });
+  it('a praça "pelo campo do card" não é a padrão: a padrão salva nela volta à de fábrica (G5)', () => {
+    const lidas = pracasDaConfiguracao({ PRACAS: JSON.stringify([
+      { sigla: 'SP', regra: { onde: 'fim', palavras: ['SP'] } },
+      { sigla: 'G5' },
+      { sigla: 'IN', padrao: true, regra: { onde: 'fim', palavras: ['IN'] } },
+    ]) });
+    expect(lidas.filter((p) => p.padrao).map((p) => p.sigla)).toEqual(['G5']);
+    // sem a G5, a primeira que pode ser padrão
+    const semG5 = pracasDaConfiguracao({ PRACAS: JSON.stringify([
+      { sigla: 'IN', padrao: true, regra: { onde: 'campo', palavras: [] } },
+      { sigla: 'SP', regra: { onde: 'fim', palavras: ['SP'] } },
+    ]) });
+    expect(semG5.filter((p) => p.padrao).map((p) => p.sigla)).toEqual(['SP']);
+  });
 });
 
 describe('as letras e o ícone do selo (#560)', () => {

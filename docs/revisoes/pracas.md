@@ -15,6 +15,12 @@ Esta é a checklist de UI das praças editáveis na Configuração (issue #560),
   pino). Nenhuma migração de dados.
 - [x] A praça internacional vem só do campo Praça do card no Trello: a regra "pelo campo do card". A claquete que
   termina em INTER ou INTERNACIONAL não decide mais nada. O card sem o campo preenchido fica na praça padrão.
+- [x] A IN (ou a INTER) já salva com a regra pela claquete ("termina em" ou "começa com") é lida "pelo campo do card".
+  O que está guardado não muda; ao salvar de novo, já sai certo. As palavras da regra antiga passam ao "também lida
+  como".
+- [x] A praça "pelo campo do card" não pode ser a padrão: o editor dela não tem o "tornar padrão", e a padrão não
+  oferece "pelo campo do card". Se um JSON antigo marcou essa praça como padrão, a padrão volta à de fábrica (G5).
+- [x] No "o que muda", o ícone aparece desenhado (o de antes → o de depois), com o nome no `title` e no `aria-label`.
 
 ## Linha da praça
 

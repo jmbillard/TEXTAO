@@ -209,7 +209,7 @@ describe('conferir: o que não passa e o que muda', () => {
     expect(certo.muda).toEqual([
       { oque: 'SP: nome', antes: 'São Paulo', depois: 'Sampa' },
       { oque: 'SP: letras', antes: 'SP', depois: 'SA' },
-      { oque: 'SP: ícone', antes: 'pino', depois: 'sol' },
+      { oque: 'SP: ícone', antes: 'pino', depois: 'sol', icone: true },
     ]);
   });
 

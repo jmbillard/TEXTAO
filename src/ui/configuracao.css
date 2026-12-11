@@ -88,6 +88,7 @@ button.cfg-ed:hover { border-color: var(--ultra); border-style: solid; }
 .cfg-editor-onde { display: inline-flex; background: var(--neutro); border-radius: 9px; padding: 3px; }
 .cfg-editor-onde button { border: 0; background: none; font: 500 12.5px var(--sans); color: var(--tinta2); padding: 5px 10px; border-radius: 7px; cursor: pointer; }
 .cfg-editor-onde button[aria-checked='true'] { background: var(--segmento-ativo); color: var(--tinta); box-shadow: var(--sombra-leve); }
+.cfg-editor-onde button:disabled { cursor: default; opacity: 0.5; }
 .cfg-editor-campo { display: flex; flex-direction: column; gap: 3px; font: 500 11.5px var(--sans); color: var(--tinta3); }
 .cfg-editor-campo input { height: 32px; border-radius: 8px; border: 1px solid var(--regua-forte); background: var(--papel); color: var(--tinta); font: 600 12.5px var(--mono); padding: 0 9px; width: 180px; text-transform: uppercase; }
 .cfg-editor-campo input::placeholder { text-transform: none; font-family: var(--sans); font-weight: 400; }
@@ -162,6 +163,7 @@ h3.cfg-modal-rotulo { margin: 22px 0 6px; }
 .cfg-muda .antes { color: var(--tinta3); }
 .cfg-muda .seta { color: var(--ultra); width: 22px; }
 .cfg-muda .depois { color: var(--tinta); font-weight: 500; }
+.cfg-muda-icone { display: inline-flex; vertical-align: -3px; }
 .cfg-modal footer { position: sticky; bottom: 0; display: flex; align-items: center; gap: 10px; padding: 14px 26px; border-top: 1px solid var(--regua); background: var(--papel); }
 .cfg-modal footer .espaco { flex: 1; }
 

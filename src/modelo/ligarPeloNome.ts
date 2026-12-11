@@ -257,6 +257,8 @@ export interface Mudanca {
   oque: string;
   antes: string;
   depois: string;
+  /** #560: antes e depois são ícones (o id do `Icone`): a conferência mostra o desenho */
+  icone?: true;
 }
 /** As claquetes recentes que mudariam de praça com as regras novas. */
 export interface ClaquetesQueMudam {
@@ -457,7 +459,7 @@ export function oQueMuda(novo: LigacoesDasPracas, antes: LigacoesDasPracas, quad
     // #560: o nome, as letras e o ícone do selo
     if (a.nome !== p.nome) muda.push({ oque: `${p.sigla}: nome`, antes: a.nome, depois: p.nome });
     if (a.letras !== p.letras) muda.push({ oque: `${p.sigla}: letras`, antes: a.letras, depois: p.letras });
-    if (a.icone !== p.icone) muda.push({ oque: `${p.sigla}: ícone`, antes: a.icone, depois: p.icone });
+    if (a.icone !== p.icone) muda.push({ oque: `${p.sigla}: ícone`, antes: a.icone, depois: p.icone, icone: true });
     for (const ponta of pontasDa(p))
       if (a[ponta] !== p[ponta])
         muda.push({ oque: `${p.sigla}: ${NOME_DA_PONTA[ponta]}`, antes: nomeDe(ponta, a[ponta], antes), depois: nomeDe(ponta, p[ponta], novo) + mao(novo, chaveDa(p.sigla, ponta)) });

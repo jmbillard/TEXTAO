@@ -842,7 +842,8 @@ Configuração e nos títulos das Produções. São outra coisa que a **sigla**,
 pessoas e no n8n, que não muda: a FILMES tem as letras FI. Duas praças não têm as mesmas letras. O nome, o ícone e as
 letras se editam na Configuração; quem não escolheu fica com os de fábrica.
 A regra **pelo campo do card** (#560, a praça internacional): a claquete não diz a praça, que vem só da opção do campo
-Praça do card no Trello. O card sem a opção fica na praça padrão. Só a praça do Trello tem essa regra.
+Praça do card no Trello. O card sem a opção fica na praça padrão. Só a praça do Trello tem essa regra, e essa praça
+não pode ser a padrão. A IN salva antes com a regra pela claquete é lida assim.
 _Evitar_: região, emissora; bloco a mais (os Filmes e os VTs são praças)
 
 **Configuração**:

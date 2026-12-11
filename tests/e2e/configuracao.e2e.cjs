@@ -406,23 +406,24 @@ async function noComputador(navegador, url, app, tema) {
   await semRolagemDeLado(p, `computador ${nome}, regras editadas`);
   await capturar(p, `05-regras-editadas-${nome}`);
 
-  // conferir com erro: IN passa a terminar em SP, que já é de SP. Nada é salvo
+  // conferir com erro: RJ passa a terminar em SP, que já é de SP. Nada é salvo (#560: a IN não serve, a regra pela
+  // claquete dela é lida "pelo campo do card")
   await regra(p, 'SP').locator('.cfg-editor .botao', { hasText: 'Pronto' }).click();
-  await regra(p, 'IN').locator('.cfg-ed.regra').click();
-  await regra(p, 'IN').locator('.cfg-editor [role="radio"]', { hasText: 'termina em' }).click();
-  await regra(p, 'IN').locator('.cfg-editor').getByLabel('Palavras da regra').fill('IN SP');
+  await regra(p, 'RJ').locator('.cfg-ed.regra').click();
+  await regra(p, 'RJ').locator('.cfg-editor [role="radio"]', { hasText: 'termina em' }).click();
+  await regra(p, 'RJ').locator('.cfg-editor').getByLabel('Palavras da regra').fill('RIO SP');
   await p.locator('.cfg-barra-salvar').click();
   const dialogo = p.locator('.cfg-modal');
   await dialogo.locator('h2', { hasText: 'Não dá para salvar' }).waitFor();
-  assert.deepEqual(await textos(dialogo.locator('.cfg-checks li.erro')), ['IN: termina em IN ou SP"SP" já é a regra de SP. Use outra palavra.']);
+  assert.deepEqual(await textos(dialogo.locator('.cfg-checks li.erro')), ['RJ: termina em RIO ou SP"SP" já é a regra de SP. Use outra palavra.']);
   assert.equal(await dialogo.locator('.botao.primario').isDisabled(), true);
   await capturar(p, `06-conferir-erro-${nome}`);
   await dialogo.locator('.botao', { hasText: 'Voltar' }).click();
   const eu0 = await p.evaluate(() => fetch('/api/eu').then((r) => r.json()));
   assert.deepEqual(eu0.pracas.map((x) => x.sigla), ['G5', 'FILMES', 'VTS', 'RJ', 'SP', 'IN'], 'nada foi salvo');
-  await regra(p, 'IN').locator('.cfg-editor [role="radio"]', { hasText: 'pelo campo do card' }).click();
-  assert.match(await regra(p, 'IN').locator('.cfg-explica').textContent(), /A claquete não diz a praça/);
-  await regra(p, 'IN').locator('.cfg-editor .botao', { hasText: 'Pronto' }).click();
+  await regra(p, 'RJ').locator('.cfg-editor [role="radio"]', { hasText: 'começa com' }).click();
+  await regra(p, 'RJ').locator('.cfg-editor').getByLabel('Palavras da regra').fill('RIO');
+  await regra(p, 'RJ').locator('.cfg-editor .botao', { hasText: 'Pronto' }).click();
   assert.equal(await barra(p), '3 mudanças');
 
   // conferir certo: o que muda; salvar vale na hora
@@ -998,13 +999,27 @@ async function seloDaPraca(navegador, url, app, tema) {
   await editor.locator('.botao', { hasText: 'Pronto' }).click();
   await regra(p, 'IN').locator('.cfg-ed.regra').click();
   assert.equal(await regra(p, 'IN').locator('.cfg-editor [role="radio"][aria-checked="true"]').textContent(), 'pelo campo do card');
+  assert.match(await regra(p, 'IN').locator('.cfg-explica').textContent(), /A claquete não diz a praça/);
+  // a praça "pelo campo do card" não vira padrão: sem o "tornar padrão"
+  assert.equal(await regra(p, 'IN').locator('.cfg-editor .botao-texto', { hasText: 'tornar padrão' }).count(), 0);
   await capturar(p, `62-linha-da-in-${nome}`);
   await regra(p, 'IN').locator('.cfg-editor .botao', { hasText: 'Pronto' }).click();
+  // e a padrão (G5) não pode vir do campo do card
+  await regra(p, 'G5').locator('.cfg-nome-da-praca').click();
+  const doCampo = regra(p, 'G5').locator('.cfg-editor [role="radio"]', { hasText: 'pelo campo do card' });
+  assert.equal(await doCampo.isDisabled(), true);
+  assert.equal(await doCampo.getAttribute('data-dica'), 'A praça padrão não vem do campo do card');
+  await capturar(p, `66-padrao-sem-o-campo-${nome}`);
+  await regra(p, 'G5').locator('.cfg-editor .botao', { hasText: 'Pronto' }).click();
   // conferir e salvar
   await p.locator('.cfg-barra-salvar').click();
   const dialogo = p.locator('.cfg-modal');
   await dialogo.locator('h2', { hasText: 'Tudo confere' }).waitFor();
-  assert.deepEqual(await linhasDoQueMuda(dialogo), ['SP: nome | São Paulo | Sampa', 'SP: letras | SP | SA', 'SP: ícone | pino | sol']);
+  assert.deepEqual(await linhasDoQueMuda(dialogo), ['SP: nome | São Paulo | Sampa', 'SP: letras | SP | SA', 'SP: ícone']);
+  // o ícone vai pelo desenho, com o nome na dica e no leitor de tela
+  const icones = dialogo.locator('.cfg-muda tr', { hasText: 'SP: ícone' }).locator('.cfg-muda-icone');
+  assert.deepEqual(await icones.evaluateAll((is) => is.map((i) => [i.getAttribute('aria-label'), i.dataset.dica, i.querySelectorAll('svg').length])), [['Pino', 'Pino', 1], ['Sol', 'Sol', 1]]);
+  await capturar(p, `67-o-que-muda-com-o-icone-${nome}`);
   await dialogo.locator('.botao.primario', { hasText: 'Salvar' }).click();
   await p.locator('.aviso', { hasText: 'Salvo. Já vale.' }).waitFor();
   const eu = await p.evaluate(() => fetch('/api/eu').then((r) => r.json()));
@@ -1027,11 +1042,21 @@ async function seloDaPraca(navegador, url, app, tema) {
   assert.deepEqual(await textos(regra(p, 'IN').locator('.cfg-regra > *')), ['Internacional', 'a praça do campo Praça do card no Trello']);
   await semRolagemDeLado(p, `selo ${nome}, 390 px`);
   await capturar(p, `65-pracas-390-${nome}`);
+  // a IN salva antes com a regra pela claquete, e como padrão: lida "pelo campo do card", e a padrão volta à G5
+  const salvas = JSON.parse(app.modulos().env.PRACAS).map((x) => ({ ...x, padrao: x.sigla === 'IN', ...(x.sigla === 'IN' ? { regra: { onde: 'fim', palavras: ['IN'] } } : {}) }));
+  await app.mudarConfiguracao({ PRACAS: JSON.stringify(salvas) }).antigaFechada;
+  await p.setViewportSize({ width: 1440, height: 1000 });
+  await p.reload();
+  await p.locator('.cfg-praca').first().waitFor();
+  assert.deepEqual(await textos(regra(p, 'IN').locator('.cfg-regra > *')), ['Internacional', 'a praça do campo Praça do card no Trello']);
+  assert.equal(await regra(p, 'IN').locator('.cfg-marca.padrao').count(), 0);
+  assert.equal(await regra(p, 'G5').locator('.cfg-marca.padrao').count(), 1);
+  await capturar(p, `68-in-salva-antes-${nome}`);
   assert.deepEqual(erros, [], `selo ${nome}: erros na página`);
   await ctx.close();
   bancoDoE2e.prepare("DELETE FROM producoes WHERE id = 'e2eSelo'").run();
   await recomecar(app, { excecoes: false });
-  console.log(`ok: selo da praça ${nome}: o nome, o ícone e as letras de SP (as repetidas avisam), salvos, e o selo do card leve muda; a IN pelo campo do card; no celular, só consulta`);
+  console.log(`ok: selo da praça ${nome}: o nome, o ícone e as letras de SP (as repetidas avisam), salvos, e o selo do card leve muda; a IN pelo campo do card, sem virar padrão (a salva antes pela claquete é lida assim); o ícone no que muda pelo desenho; no celular, só consulta`);
 }
 
 async function semSerAdministrador(navegador, url) {

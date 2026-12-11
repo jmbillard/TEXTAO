@@ -519,6 +519,9 @@ function EditorDaRegra({ praca, todas, mudar, tornarPadrao, fechar }: { praca: P
             type="button"
             role="radio"
             aria-checked={onde === v}
+            // #560: a padrão não vem do campo do card (o card sem o campo cairia nela mesma)
+            disabled={v === 'campo' && praca.padrao}
+            title={v === 'campo' && praca.padrao ? 'A praça padrão não vem do campo do card' : undefined}
             onClick={() => {
               setOnde(v);
               aplicar(v, palavras || praca.sigla);
@@ -557,7 +560,7 @@ function EditorDaRegra({ praca, todas, mudar, tornarPadrao, fechar }: { praca: P
         />
       </label>
       <span className="espaco" />
-      {!praca.padrao && !praca.semOpcao && (
+      {!praca.padrao && !praca.semOpcao && praca.regra?.onde !== 'campo' && (
         <button type="button" className="botao-texto" onClick={tornarPadrao}>
           tornar padrão
         </button>
