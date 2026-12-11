@@ -10,7 +10,8 @@
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
-const { montar, abrir, atracaoDe, assentou, LIA } = require('./producoes/comum.cjs');
+const { montar, abrir, assentou, LIA } = require('./producoes/comum.cjs');
+const { abrirCard } = require('./chegar.cjs');
 
 const CAPTURAS = process.env.CAPTURAS || '';
 if (CAPTURAS) mkdirSync(CAPTURAS, { recursive: true });
@@ -128,7 +129,7 @@ const dentroDaJanela = (d, onde) => {
       await p.evaluate(() => document.getElementById('dica-no-pe')?.remove());
 
       // o card aberto: nenhum title nativo; o foco do teclado no × abre; o Esc fecha a Dica e o card
-      await atracaoDe(p, 'Festa na Praça').click();
+      await abrirCard(p, { claquete: 'Festa na Praça' });
       await p.getByRole('dialog').locator('.cu-area').waitFor();
       await assentou(p);
       assert.deepEqual(await titlesNativos(p), [], 'o card aberto sem title nativo');

@@ -17,7 +17,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { abrirOCardDoQuadro } = require('./card-do-quadro.cjs');
+const { abrirCard } = require('./chegar.cjs');
 const { checksVerdes } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
@@ -218,7 +218,7 @@ async function principal() {
           const { ctx, p, erros } = await entrar(navegador, s.url, email, hash, { ...opcoes, colorScheme: tema });
           await p.locator('.prod-card').first().waitFor({ timeout: 15000 });
           await p.waitForTimeout(700);
-          await abrirOCardDoQuadro(p, 'Show da Tarde');
+          await abrirCard(p, { claquete: 'Show da Tarde' });
           const card = p.getByRole('dialog');
           await card.locator('.cu-corpo-do-card').waitFor();
           await p.waitForTimeout(500);
@@ -301,7 +301,7 @@ async function principal() {
             const { ctx, p, erros } = await entrar(navegador, s.url, email, hash, { ...opcoes, colorScheme: tema });
             await p.locator('.prod-card').first().waitFor({ timeout: 15000 });
             await p.waitForTimeout(700);
-            await abrirOCardDoQuadro(p, 'Sessao Ficticia');
+            await abrirCard(p, { claquete: 'Sessao Ficticia' });
             const card = p.getByRole('dialog');
             await card.locator('.cu-corpo-do-card').waitFor();
             await p.waitForTimeout(500);

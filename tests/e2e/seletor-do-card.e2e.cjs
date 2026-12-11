@@ -3,7 +3,8 @@
 // do título) e o "+" das Campanhas, no computador; e o Esc e o clique fora continuam fechando.
 // `NODE_PATH=$(npm root -g) npm run e2e:seletor-do-card`. Nomes e dados fictícios.
 const assert = require('node:assert/strict');
-const { montar, abrir, atracaoDe, assentou, LIA, CHEFE } = require('./producoes/comum.cjs');
+const { montar, abrir, assentou, LIA, CHEFE } = require('./producoes/comum.cjs');
+const { abrirCard } = require('./chegar.cjs');
 
 (async () => {
   const c = await montar();
@@ -11,9 +12,7 @@ const { montar, abrir, atracaoDe, assentou, LIA, CHEFE } = require('./producoes/
   try {
     const { ctx, p } = await abrir(c.navegador, c.url, { viewport: { width: 1440, height: 900 } }, '#/designer/producoes', { email: LIA });
     await p.locator('.quadro-coluna').first().waitFor();
-    const festa = atracaoDe(p, 'Festa na Praça');
-    await festa.scrollIntoViewIfNeeded();
-    await festa.click();
+    await abrirCard(p, { claquete: 'Festa na Praça' });
     const card = p.getByRole('dialog');
     await card.locator('.cu-area').waitFor();
     await assentou(p);
@@ -105,7 +104,7 @@ const { montar, abrir, atracaoDe, assentou, LIA, CHEFE } = require('./producoes/
     {
       const m = await abrir(c.navegador, c.url, { viewport: { width: 390, height: 800 } }, '#/designer/producoes', { email: LIA });
       await m.p.locator('.quadro-coluna').first().waitFor();
-      await atracaoDe(m.p, 'Festa na Praça').click();
+      await abrirCard(m.p, { claquete: 'Festa na Praça' });
       const cel = m.p.getByRole('dialog');
       await cel.locator('.cu-area').waitFor();
       await assentou(m.p);

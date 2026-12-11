@@ -7,7 +7,8 @@
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
-const { montar, abrir, atracaoDe, assentou, devices, LIA } = require('./producoes/comum.cjs');
+const { montar, abrir, assentou, devices, LIA } = require('./producoes/comum.cjs');
+const { abrirCard } = require('./chegar.cjs');
 const CAPTURAS = process.env.CAPTURAS || '';
 
 /** O teclado imitado: window.__teclado(px, empurrou) encolhe o visualViewport pelo que ele cobre; 0 fecha. */
@@ -47,7 +48,7 @@ async function abrirAConversa(c, aparelho) {
   await ctx.addInitScript(imitarTeclado);
   await p.reload();
   await p.locator('.quadro-coluna').first().waitFor();
-  await atracaoDe(p, 'Festa na Praça').click();
+  await abrirCard(p, { claquete: 'Festa na Praça' });
   await p.getByRole('dialog').locator('.cu-area').waitFor();
   await p.locator('.conversa-do-card').waitFor({ timeout: 2000 }).catch(() => p.locator('.cu-conversa').click());
   await p.locator('.conversa-pe textarea').waitFor();

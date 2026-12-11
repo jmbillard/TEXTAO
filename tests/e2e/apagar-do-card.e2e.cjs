@@ -20,7 +20,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync, readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { abrirOCardDoQuadro } = require('./card-do-quadro.cjs');
+const { abrirCard } = require('./chegar.cjs');
 const { checksVerdes, itensDoMenuDoCard, noMenuDoCard } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
@@ -75,8 +75,8 @@ const capturar = async (p, nome) => {
 const naColuna = (p, etapa) => p.evaluate((etapa) => [...document.querySelectorAll(`.quadro-coluna[data-alvo="promeiro:pracas/${etapa}"] .prod-leve-titulo`)].filter((e) => !e.closest('.saindo')).map((e) => { const t = e.cloneNode(true); t.querySelector('.prod-leve-sigla')?.remove(); return t.textContent.replace(/\s+/g, ' ').trim(); }), etapa);
 const noQuadro = (p, texto) => p.waitForFunction((t) => [...document.querySelectorAll('.quadro-coluna .prod-leve-titulo')].some((e) => !e.closest('.saindo') && e.textContent.includes(t)), texto);
 const forado = (p, texto) => p.waitForFunction((t) => ![...document.querySelectorAll('.quadro-coluna .prod-leve-titulo')].some((e) => !e.closest('.saindo') && e.textContent.includes(t)), texto);
-async function abrirCard(p, texto) {
-  await abrirOCardDoQuadro(p, texto);
+async function abrirOCard(p, texto) {
+  await abrirCard(p, { claquete: texto });
   const dialogo = p.getByRole('dialog');
   await dialogo.locator('.cu-corpo-do-card').waitFor();
   await p.waitForTimeout(500);
@@ -117,7 +117,7 @@ async function asCapturas(navegador, url) {
       for (const [quem, email, hash] of [['designer', DORA, '#/designer/producoes'], ['editor', CARLA, '#/editor/producoes']]) {
         if (ANTES && (quem === 'editor' || nome !== 'computador-claro')) continue;
         const { ctx, p, erros } = await entrar(navegador, url, email, hash, { ...opcoes, colorScheme: tema });
-        const show = await abrirCard(p, 'Show da Tarde');
+        const show = await abrirOCard(p, 'Show da Tarde');
         if (!ANTES) {
           await coerente(p, `${quem} ${nome}, o card`);
           // #441: o Apagar mora no menu "…" do card
@@ -135,7 +135,7 @@ async function asCapturas(navegador, url) {
           await show.locator('.cu-mais-acoes').waitFor();
         }
         await fecharCard(p);
-        const novela = await abrirCard(p, 'Novela Sinfonia');
+        const novela = await abrirOCard(p, 'Novela Sinfonia');
         if (!ANTES && quem === 'designer') {
           // #441: no menu "…", o item "Fora do Trello", parado e sem link
           const fora = (await itensDoMenuDoCard(novela)).find((i) => /Trello/.test(i.nome));
@@ -167,7 +167,7 @@ async function oApagar(navegador, s, trello) {
   assert.deepEqual((await naColuna(p, 'entrada')).sort(), [NOVELA, SHOW].sort());
   const antes = await contagem();
   // só no PROMeiro: sai na hora, com a caixinha; o desfazer devolve igual
-  let dialogo = await abrirCard(p, 'Show da Tarde');
+  let dialogo = await abrirOCard(p, 'Show da Tarde');
   await noMenuDoCard(dialogo, 'Apagar');
   await dialogo.locator('.cu-apagar-sim').click();
   await p.locator('.card-aberto-camada').waitFor({ state: 'detached' });
@@ -183,7 +183,7 @@ async function oApagar(navegador, s, trello) {
   assert.deepEqual(trello.apagados, [], 'nada sai do Trello');
 
   // com o Trello: só depois do prazo, pelo Apagar das Duplicadas (a cópia no Registro)
-  dialogo = await abrirCard(p, 'Show da Tarde');
+  dialogo = await abrirOCard(p, 'Show da Tarde');
   await noMenuDoCard(dialogo, 'Apagar');
   await dialogo.getByRole('switch', { name: /também no Trello/ }).click();
   assert.equal(await dialogo.getByRole('switch').getAttribute('aria-checked'), 'true');
