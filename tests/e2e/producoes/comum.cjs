@@ -190,6 +190,9 @@ const visualizacao = (p, id) => p.locator(`.dock-visualizacao [role="radio"][dat
 // (#520: sem o que está saindo, a cópia que fecha a vaga de onde o card saiu)
 const cardDe = (p, claquete) => p.locator('.prod-card:not(.saindo .prod-card)', { has: p.locator('.prod-claquete', { hasText: claquete }) });
 
+/** A atração do card (o que se clica para abrir o card), no card leve do quadro. */
+const atracaoDe = (p, claquete) => cardDe(p, claquete).locator('.prod-atracao, .prod-leve-atracao').first();
+
 /** Onde estão os blocos e a área deles (em px da janela), e quanto a área rola. */
 const medidasDosBlocos = (p) =>
   p.locator('.prod-blocos').evaluate((a) => {
@@ -625,4 +628,4 @@ async function capturarOCardEm(p, caminho) {
   await p.setViewportSize({ width, height: antes });
 }
 
-module.exports = { filtrosDaTela, filtroDaTela, visualizacao, aVista, montar, DEDO, RAIZ, chromium, devices, LIA, COMPUTADOR, RUI, CHEFE, EDU, CAPTURAS, VIDEO, GRAVACOES, VOCAB, DIA, agora, dm, ha, SEMANA, prazo, card, ANEXOS_NO_TRELLO, SHORT_LINKS, linha, PROJETOS, ARTE, abrir, nomeDoDia, semRolagemDeLado, capturar, textos, hash, coluna, claquetes, contas, abrirOTempo, frasesDoTempo, cardDe, medidasDosBlocos, passamDaBorda, versoesNosCards, gravarMovimento, movimento, quieta, assentou, escrito, designersDe, artesDoCard, INDO, mudarNoCard, ehLeituraDoChecklist, ehLeituraDaLista, leiturasDaLista, semAsLeituras, arrastar, calmo, recolhidos, contasRecolhido, ordemNaTela, PDF_DE_MENTIRA, PARAGRAFO, DOC_DA_FESTA, capturarOCard, abrirAsPracas, segurar, ladoALado, capturarOCardEm, chromium, devices };
+module.exports = { filtrosDaTela, filtroDaTela, visualizacao, aVista, montar, DEDO, RAIZ, chromium, devices, LIA, COMPUTADOR, RUI, CHEFE, EDU, CAPTURAS, VIDEO, GRAVACOES, VOCAB, DIA, agora, dm, ha, SEMANA, prazo, card, ANEXOS_NO_TRELLO, SHORT_LINKS, linha, PROJETOS, ARTE, abrir, nomeDoDia, semRolagemDeLado, capturar, textos, hash, coluna, claquetes, contas, abrirOTempo, frasesDoTempo, cardDe, atracaoDe, medidasDosBlocos, passamDaBorda, versoesNosCards, gravarMovimento, movimento, quieta, assentou, escrito, designersDe, artesDoCard, INDO, mudarNoCard, ehLeituraDoChecklist, ehLeituraDaLista, leiturasDaLista, semAsLeituras, arrastar, calmo, recolhidos, contasRecolhido, ordemNaTela, PDF_DE_MENTIRA, PARAGRAFO, DOC_DA_FESTA, capturarOCard, abrirAsPracas, segurar, ladoALado, capturarOCardEm, chromium, devices };

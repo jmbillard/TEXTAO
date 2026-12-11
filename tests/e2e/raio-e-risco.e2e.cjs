@@ -44,7 +44,8 @@ const arredondados = (p) =>
         const cp = getComputedStyle(e, ps);
         if (cp.content !== 'none' && cp.display !== 'none' && raio(cp)) fora.push(`${nome(e)}${ps}`);
       }
-      if (e.tagName === 'rect' && parseFloat(c.rx) > 0) fora.push(`rect com rx em ${nome(e.closest('[class]') ?? e)}`);
+      // o logo do Trello e o do PROMeiro (as opções das Colunas, na Dock) são marcas, com os cantos delas
+      if (e.tagName === 'rect' && parseFloat(c.rx) > 0 && !e.closest('.logo-do-trello, .marca-icone')) fora.push(`rect com rx em ${nome(e.closest('[class]') ?? e)}`);
     }
     return fora;
   });
@@ -82,7 +83,7 @@ async function umEstilo(b, s, estilo, modo) {
     await quieta(p);
     conferirRisco(await riscoDe(p, '.caminhos-do-topo > a.aberto'), estilo, `${nome}: o topo nas Produções`);
     if (estilo === 'retro') {
-      const n = await contar(p, ['.prod-coluna', '.prod-card', '.botao, button']);
+      const n = await contar(p, ['.quadro-coluna', '.prod-card', '.botao, button']);
       for (const [k, v] of Object.entries(n)) assert.ok(v > 0, `${nome}: ${k} à vista nas Produções`);
       assert.deepEqual(await arredondados(p), [], `${nome}: nas Produções, nada arredondado`);
       // o card aberto: o painel e os botões
@@ -93,8 +94,8 @@ async function umEstilo(b, s, estilo, modo) {
       assert.deepEqual(await arredondados(p), [], `${nome}: no card aberto, nada arredondado`);
     }
     if (estilo === 'classico') {
-      // o raio continua nos outros estilos: a coluna das Produções (o fundo no ::before do título) segue redonda
-      const r = await p.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.prod-coluna h3'), '::before').borderTopLeftRadius) || parseFloat(getComputedStyle(document.querySelector('.prod-coluna')).borderTopLeftRadius));
+      // o raio continua nos outros estilos: a coluna do quadro das Produções segue redonda
+      const r = await p.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.quadro-coluna')).borderTopLeftRadius));
       assert.ok(r > 0, `${nome}: no Clássico, a coluna das Produções continua redonda`);
     }
     assert.deepEqual(erros, [], `${nome}: as Produções sem erro na página`);

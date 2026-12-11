@@ -7,7 +7,7 @@
 //
 //   NODE_PATH=$(npm root -g) npm run e2e:abrir-o-card
 const assert = require('node:assert/strict');
-const { montar, abrir, cardDe, LIA, COMPUTADOR } = require('./producoes/comum.cjs');
+const { montar, abrir, atracaoDe, LIA, COMPUTADOR } = require('./producoes/comum.cjs');
 const { subir, contexto } = require('./tour.e2e.cjs');
 const { semearAgenda, prepararOResumo, andamentoComOCard, levarAteAAgenda } = require('./agenda-celular.e2e.cjs');
 
@@ -36,9 +36,9 @@ async function nasTelasDasProducoes() {
     // as Produções
     {
       const { ctx, p, erros } = await abrir(m.navegador, m.url, { viewport });
-      const c = cardDe(p, 'Festa na Praça');
-      await c.waitFor();
-      await c.locator('.prod-atracao').click();
+      const atracao = atracaoDe(p, 'Festa na Praça');
+      await atracao.waitFor();
+      await atracao.click();
       await abriuCom(p, festa.claquete, 'as Produções');
       assert.deepEqual(erros, [], 'as Produções: erros na página');
       await ctx.close();

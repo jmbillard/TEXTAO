@@ -132,9 +132,9 @@ async function aprovarNaPagina(navegador, url, api) {
 
 async function naEntrada(navegador, url, claquete) {
   const { ctx, p, erros } = await abrir(navegador, url, '#/designer/producoes');
-  const card = p.locator('.prod-coluna[data-coluna="entrada"] .prod-card', { has: p.locator('.prod-claquete', { hasText: claquete }) });
+  const card = p.locator('.quadro-coluna[data-coluna="entrada"] .prod-card', { has: p.locator('.prod-claquete', { hasText: claquete }) });
   await card.waitFor({ timeout: 15000 });
-  assert.match(await card.innerText(), /2 artes/, 'as duas artes marcadas');
+  assert.match(await card.locator('.barra-das-artes-conta').first().innerText(), /\/2$/, 'as duas artes marcadas');
   await regrasDeUI(p, 'a Entrada', '.prod-card, .prod-card *');
   await card.scrollIntoViewIfNeeded();
   await capturar(p, '03-na-entrada-escuro');
