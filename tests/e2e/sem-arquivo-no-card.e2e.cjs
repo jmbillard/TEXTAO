@@ -12,6 +12,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
+const { abrirTela, abrirCard } = require('./chegar.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium;
@@ -100,22 +101,15 @@ const TAMANHOS = [
   ['celular', { width: 390, height: 844 }],
 ];
 const VISOES = [
-  ['design', LIA, 'designer'],
-  ['edicao', EDU, 'designer'],
+  ['design', LIA],
+  ['edicao', EDU],
 ];
 
-async function abrir(nav, s, tamanho, email, rota) {
+async function abrir(nav, s, tamanho, email) {
   const celular = tamanho.width < 600;
-  const ctx = await nav.newContext({ viewport: tamanho, isMobile: celular, hasTouch: celular, deviceScaleFactor: CAPTURAS ? 2 : 1, extraHTTPHeaders: { 'cf-access-authenticated-user-email': email } });
-  await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(email), url: s.url }]);
-  await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: VOCAB }));
-  const p = await ctx.newPage();
-  const erros = [];
-  p.on('pageerror', (e) => erros.push(String(e)));
-  await p.goto(`${s.url}#/${rota}/producoes`);
-  const c = p.locator('.prod-card', { hasText: 'SUPERCHEF' }).first();
-  await c.waitFor({ timeout: 30000 });
-  await c.click();
+  const tela = await abrirTela(nav, s, 'producoes', { pessoa: email, aparelho: celular ? 'celular' : 'computador', vocab: VOCAB, contexto: { viewport: tamanho, deviceScaleFactor: CAPTURAS ? 2 : 1 } });
+  const { ctx, p, erros } = tela;
+  await abrirCard(tela, { claquete: 'SUPERCHEF' });
   const painel = p.getByRole('dialog');
   await painel.locator('.cu-pe-tempo').waitFor();
   await painel.locator('.cu-texto-caixa, .cu-secao[data-secao="texto"]').first().waitFor();
@@ -148,10 +142,10 @@ async function conferir(painel, nome) {
   assert.match(texto, /V\d/, `${nome}: a versão continua à vista (#508: a do roteiro, V2)`);
 }
 
-async function umaVisao(nav, s, [nomeDoTamanho, tamanho], [nomeDaVisao, email, rota]) {
+async function umaVisao(nav, s, [nomeDoTamanho, tamanho], [nomeDaVisao, email]) {
   const nome = `${nomeDaVisao}-${nomeDoTamanho}`;
   const celular = tamanho.width < 600;
-  const { ctx, p, painel, erros } = await abrir(nav, s, tamanho, email, rota);
+  const { ctx, p, painel, erros } = await abrir(nav, s, tamanho, email);
   // no celular e no card do editor (#459, o Roteiro entre as seções), o texto começa recolhido; no computador, o da
   // designer abre ao lado
   const noLugar = celular || nomeDaVisao === 'edicao';

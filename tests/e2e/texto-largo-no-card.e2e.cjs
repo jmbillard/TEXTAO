@@ -17,6 +17,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
+const chegar = require('./chegar.cjs');
 const { temasDaRodada } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
@@ -178,16 +179,9 @@ const letra = (p, raiz) =>
 
 async function abrirCard(nav, s, { largura, tema = 'claro', email = LIA }) {
   const celular = largura < 600;
-  const ctx = await nav.newContext({ viewport: { width: largura, height: celular ? 844 : 900 }, isMobile: celular, hasTouch: celular, deviceScaleFactor: CAPTURAS ? 2 : 1, colorScheme: tema === 'escuro' ? 'dark' : 'light', extraHTTPHeaders: { 'cf-access-authenticated-user-email': email } });
-  await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(email), url: s.url }]);
-  await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: VOCAB }));
-  const p = await ctx.newPage();
-  const erros = [];
-  p.on('pageerror', (e) => erros.push(String(e)));
-  await p.goto(`${s.url}#/designer/producoes`);
-  const c = p.locator('.prod-card', { hasText: 'MARATONA' }).first();
-  await c.waitFor({ timeout: 30000 });
-  await c.click();
+  const tela = await chegar.abrirTela(nav, s, 'producoes', { pessoa: email, tema, aparelho: celular ? 'celular' : 'computador', vocab: VOCAB, contexto: { viewport: { width: largura, height: celular ? 844 : 900 }, deviceScaleFactor: CAPTURAS ? 2 : 1 } });
+  const { ctx, p, erros } = tela;
+  await chegar.abrirCard(tela, { claquete: 'MARATONA' });
   const painel = p.getByRole('dialog');
   await painel.locator('.cu').waitFor();
   if (celular) {

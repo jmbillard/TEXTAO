@@ -29,6 +29,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { bolasCortadas } = require('./coerencia.cjs');
+const { abrirTela, abrirCard } = require('./chegar.cjs');
 const { temasDaRodada } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
@@ -119,18 +120,11 @@ async function roteiroNovo(s, id) {
   s.db.prepare('UPDATE producoes SET roteiro_id = ? WHERE claquete = ?').run(id, CLAQUETE);
 }
 
+/** O contexto do aparelho: o celular em pé (390 x 844) ou o computador (1440 x 900). */
+const tamanhoDe = (celular) => (celular ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : { viewport: { width: 1440, height: 900 }, deviceScaleFactor: CAPTURAS ? 2 : 1 });
+
 async function abrir(navegador, s, { tema, celular, id, email = LIA }) {
-  const ctx = await navegador.newContext({
-    ...(celular ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : { viewport: { width: 1440, height: 900 }, deviceScaleFactor: CAPTURAS ? 2 : 1 }),
-    colorScheme: tema === 'escuro' ? 'dark' : 'light',
-    extraHTTPHeaders: { 'cf-access-authenticated-user-email': email },
-  });
-  await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(email), url: s.url }]);
-  await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: VOCAB }));
-  const p = await ctx.newPage();
-  const erros = [];
-  p.on('pageerror', (e) => erros.push(String(e)));
-  await p.goto(`${s.url}#/r/${id}`);
+  const { ctx, p, erros } = await abrirTela(navegador, s, 'revisao', { pessoa: email, id, tema, vocab: VOCAB, contexto: tamanhoDe(celular) });
   await p.waitForSelector('.texto u.arte[data-id="b9"]', { timeout: 45000 });
   await p.locator('.info-da-revisao .ir-status').waitFor({ timeout: 30000 });
   await p.waitForFunction(() => /Produzindo/i.test(document.querySelector('.ir-status')?.textContent ?? ''), null, { timeout: 15000 });
@@ -258,15 +252,7 @@ async function semProducao(navegador, s, { tema, celular }) {
   const r = await fetch(`${s.api}/roteiros/${id}`, { method: 'PUT', headers: { 'content-type': 'application/json', 'cf-access-authenticated-user-email': LIA }, body: JSON.stringify({ roteiro: { id, meta, doc: DOC, revisao: 1, criadoEm: new Date().toISOString(), atualizadoEm: new Date().toISOString() }, nArtes: 9 }) });
   assert.ok(r.ok, `o roteiro sem card: ${r.status}`);
   await recolherOTempo(s);
-  const ctx = await navegador.newContext({
-    ...(celular ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : { viewport: { width: 1440, height: 900 }, deviceScaleFactor: CAPTURAS ? 2 : 1 }),
-    colorScheme: tema === 'escuro' ? 'dark' : 'light',
-    extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA },
-  });
-  await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(LIA), url: s.url }]);
-  await ctx.route('**/api/vocabulario', (rr) => rr.fulfill({ json: VOCAB }));
-  const p = await ctx.newPage();
-  await p.goto(`${s.url}#/r/${id}`);
+  const { ctx, p } = await abrirTela(navegador, s, 'revisao', { pessoa: LIA, id, tema, vocab: VOCAB, contexto: tamanhoDe(celular) });
   await p.waitForSelector('.texto u.arte[data-id="b9"]', { timeout: 45000 });
   await p.waitForFunction(() => /Na revisão/i.test(document.querySelector('.ir-status')?.textContent ?? ''), null, { timeout: 15000 });
   const info = p.locator('.info-da-revisao');
@@ -601,12 +587,7 @@ async function nosEstilos(navegador, s) {
 async function aVolta(navegador, s, email = LIA) {
   const id = `${ID}-volta`;
   await roteiroNovo(s, id);
-  const ctx = await navegador.newContext({ viewport: { width: 1440, height: 900 }, extraHTTPHeaders: { 'cf-access-authenticated-user-email': email } });
-  await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(email), url: s.url }]);
-  await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: VOCAB }));
-  const p = await ctx.newPage();
-  const erros = [];
-  p.on('pageerror', (e) => erros.push(String(e)));
+  const { ctx, p, erros } = await abrirTela(navegador, s, 'producoes', { pessoa: email, vocab: VOCAB });
   const peloCard = async (origem, hash, rotulo, abrirOCard) => {
     await p.goto(`${s.url}${hash}`);
     await p.reload();
@@ -629,11 +610,7 @@ async function aVolta(navegador, s, email = LIA) {
     assert.match(await card.innerText(), new RegExp(CLAQUETE.replace(/[/]/g, '.')), `${origem}: o mesmo card aberto de novo`);
     await capturar(p, `08-volta-${origem}`);
   };
-  await peloCard('producoes', '#/designer/producoes', 'Produções', async () => {
-    const c = p.locator('.prod-card', { hasText: 'VC NO REALITY' }).first();
-    await c.waitFor({ timeout: 20000 });
-    await c.click();
-  });
+  await peloCard('producoes', '#/designer/producoes', 'Produções', () => abrirCard(p, { claquete: 'VC NO REALITY' }));
   if (email === LIA) await peloCard('hoje', '#/', 'Hoje', async () => {
     const c = p.locator('.hoje-bloco .prod-card', { hasText: 'VC NO REALITY' }).first();
     await c.waitFor({ timeout: 20000 });

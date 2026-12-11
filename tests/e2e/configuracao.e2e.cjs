@@ -132,6 +132,8 @@ const CAMPOS = [
   { id: 'cBot', name: 'BOT', type: 'checkbox' },
   { id: 'cEnt', name: 'Entrada', type: 'date' },
   { id: 'cIA', name: 'Uso de IA', type: 'checkbox' },
+  // #548: o uso de IA do card, um campo de lista com as quatro faixas
+  { id: 'cUsoIa', name: 'Uso de I.A.', type: 'list', options: opcoes(['ia1', '05% - 20%', 'green'], ['ia2', '25% - 45%', 'yellow'], ['ia3', '50% - 75%', 'orange'], ['ia4', '80% - 100%', 'red']) },
 ];
 // as etiquetas do quadro (#75): a de todo card de filme e a de cada sessão; a do Domingo Maior não tem o nome dele
 const ETIQUETAS = [
@@ -161,6 +163,8 @@ const CARD_DO_PORTAINER = {
   TRELLO_PRIORIDADE_MEDIA: 'pMedia',
   TRELLO_CAMPO_COMPLEXIDADE: 'cCx',
   TRELLO_COMPLEXIDADE_OPCOES: 'xBaixa,xMedia,xAlta',
+  TRELLO_CAMPO_USO_DE_IA: 'cUsoIa',
+  TRELLO_USO_DE_IA_OPCOES: 'ia1,ia2,ia3,ia4',
   TRELLO_CAMPO_REDATOR: 'cRed',
   TRELLO_CAMPO_EDITOR: 'cEd',
   TRELLO_CAMPO_PROJETO: 'cProjeto',

@@ -7,7 +7,8 @@
 // (a) a aba escolhida (`AbaComRabisco`) tem a cor `--ultra` e o rabisco dela, o traço fino de 2,2 px na mesma cor;
 // (b) o rabisco da `FraseAMao` é fino e na cor `--ultra`;
 // (c) a etiqueta dos novos e a "mudou" têm o fundo `--tinta` e a letra `--papel`, como na regra do app;
-// (d) nenhum elemento de nenhuma peça passa da caixa do cartão (nada vaza) e a página não rola para o lado;
+// (d) nenhum elemento de nenhuma peça passa da caixa do cartão (nada vaza; numa área que rola de lado, conta a parte à
+//     vista) e a página não rola para o lado;
 // (f) nenhum texto colapsa numa coluna fina (uma ou duas letras por linha, como o título do convite compacto quando
 //     a largura da peça some): texto de 8 letras ou mais em 4 linhas ou mais e com mais de uma linha a cada 3 letras;
 // (g) nenhuma palavra curta (3 a 8 letras) quebra no meio dentro de uma peça: "QUI" e "hoje" uma letra por linha é o
@@ -58,7 +59,17 @@ const medir = (p) =>
         if (cs.display === 'none' || cs.position === 'fixed' || cs.visibility === 'hidden') continue;
         const b = e.getBoundingClientRect();
         if (!b.width || !b.height) continue;
-        if (b.right > pr.right + 1 || b.left < pr.left - 1) {
+        // o que mora numa área que rola de lado (o quadro, a faixa da Dock) aparece só até a borda dela: conta o pedaço
+        // à vista; a própria área que rola continua conferida como qualquer elemento
+        let { left, right } = b;
+        for (let a = e.parentElement; a && a !== peca; a = a.parentElement) {
+          if (getComputedStyle(a).overflowX === 'visible') continue;
+          const ab = a.getBoundingClientRect();
+          left = Math.max(left, ab.left);
+          right = Math.min(right, ab.right);
+        }
+        if (right <= left) continue;
+        if (right > pr.right + 1 || left < pr.left - 1) {
           vazam.push(`${peca.id} <${e.tagName.toLowerCase()}.${String(e.className).slice(0, 30)}>`);
           break;
         }

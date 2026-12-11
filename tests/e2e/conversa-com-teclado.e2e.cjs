@@ -50,7 +50,7 @@ function imitarTeclado() {
 
 async function abrirAConversa(c, aparelho) {
   const { isMobile, hasTouch, viewport, deviceScaleFactor, userAgent } = devices[aparelho];
-  const aberto = await abrir(c.navegador, c.url, { isMobile, hasTouch, viewport, deviceScaleFactor: CAPTURAS ? 2 : deviceScaleFactor, userAgent }, '#/designer/producoes', { email: LIA });
+  const aberto = await abrir(c.navegador, c.url, { isMobile, hasTouch, viewport, deviceScaleFactor: CAPTURAS ? 2 : deviceScaleFactor, userAgent }, 'producoes', { email: LIA });
   const { p, ctx } = aberto;
   await ctx.addInitScript(imitarTeclado);
   await p.reload();

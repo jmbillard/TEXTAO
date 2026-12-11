@@ -10,8 +10,7 @@ const { abrirCard } = require('./chegar.cjs');
   const c = await montar();
   let falhou = false;
   try {
-    const { ctx, p } = await abrir(c.navegador, c.url, { viewport: { width: 1440, height: 900 } }, '#/designer/producoes', { email: LIA });
-    await p.locator('.quadro-coluna').first().waitFor();
+    const { ctx, p } = await abrir(c.navegador, c.url, { viewport: { width: 1440, height: 900 } }, 'producoes', { email: LIA });
     await abrirCard(p, { claquete: 'Festa na Praça' });
     const card = p.getByRole('dialog');
     await card.locator('.cu-area').waitFor();
@@ -86,8 +85,7 @@ const { abrirCard } = require('./chegar.cjs');
     await ctx.close();
     // #509: a EscolhaNoBalao (a pílula com a setinha), na Vitrine: o segundo clique na pílula fecha
     {
-      const v = await abrir(c.navegador, c.url, { viewport: { width: 1440, height: 900 } }, '#/vitrine', { email: CHEFE });
-      await v.p.locator('.vitrine-cabeca').waitFor({ timeout: 30000 });
+      const v = await abrir(c.navegador, c.url, { viewport: { width: 1440, height: 900 } }, 'vitrine', { email: CHEFE });
       const pilula = v.p.locator('#peca-EscolhaNoBalao .escolha-no-balao:not(:disabled)').first();
       const lista = v.p.locator('.escolha-no-balao-lista');
       await pilula.scrollIntoViewIfNeeded();
@@ -102,8 +100,7 @@ const { abrirCard } = require('./chegar.cjs');
     }
     // #509: no celular, o Status aberto pelo "…" fecha com o clique no "…"
     {
-      const m = await abrir(c.navegador, c.url, { viewport: { width: 390, height: 800 } }, '#/designer/producoes', { email: LIA });
-      await m.p.locator('.quadro-coluna').first().waitFor();
+      const m = await abrir(c.navegador, c.url, { viewport: { width: 390, height: 800 } }, 'producoes', { email: LIA });
       await abrirCard(m.p, { claquete: 'Festa na Praça' });
       const cel = m.p.getByRole('dialog');
       await cel.locator('.cu-area').waitFor();

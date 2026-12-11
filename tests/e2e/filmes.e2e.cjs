@@ -235,8 +235,11 @@ async function alvosDe44(p, onde, seletor) {
   assert.deepEqual(pequenos, [], `${onde}: alvos menores que 44px`);
 }
 
-/** Nenhuma imagem quebrada na página: toda <img> à vista carregou, e o pôster que não veio virou a capa com o título. */
+/** Nenhuma imagem quebrada na página: toda <img> da agenda e do card carregou, e o pôster que não veio virou a capa com o título. */
 async function semImagemQuebrada(p, onde) {
+  // o pôster é carregado só perto da vista (loading="lazy"): o que está na semana fora da tela, ao lado, nunca chegaria;
+  // pede todos agora, para conferir cada um
+  await p.evaluate(() => document.querySelectorAll('.agenda-filmes img[loading="lazy"], .card-aberto img[loading="lazy"]').forEach((i) => (i.loading = 'eager')));
   await p.waitForFunction(() => [...document.querySelectorAll('.agenda-filmes img, .card-aberto img')].every((i) => i.complete), null, { timeout: 10000 });
   const quebradas = await p.evaluate(() => [...document.querySelectorAll('.agenda-filmes img, .card-aberto img')].filter((i) => !i.naturalWidth).length);
   assert.equal(quebradas, 0, `${onde}: imagem quebrada`);

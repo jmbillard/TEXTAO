@@ -16,7 +16,7 @@
 const assert = require('node:assert/strict');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { abrirCard, cardDe } = require('./chegar.cjs');
+const { abrirTela, abrirCard, cardDe } = require('./chegar.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium;
@@ -160,22 +160,21 @@ const aVista = (p, alvo) =>
 
 /** 2, 3 e 4. A ida e a volta pela revisão. */
 async function aVolta(nav, s, { alvo, antiga, muda }) {
-  const ctx = await nav.newContext({ viewport: { width: 1440, height: 900 }, extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA } });
-  await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(LIA), url: s.url }]);
-  await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: VOCAB }));
   // a releitura das Produções, segurada à vontade (o servidor ocupado), e contada
   let segurar = 0;
   let lidas = 0;
-  await ctx.route((u) => u.pathname === '/api/producoes/por-praca', async (r) => {
-    if (segurar) await new Promise((ok) => setTimeout(ok, segurar));
-    await r.continue().catch(() => {});
-    lidas++;
-  });
-  const p = await ctx.newPage();
-  const erros = [];
-  p.on('pageerror', (e) => erros.push(String(e)));
   let t0 = Date.now();
-  await p.goto(`${s.url}#/designer/producoes`);
+  const tela = await abrirTela(nav, s, 'producoes', {
+    vocab: VOCAB,
+    async antes({ ctx }) {
+      await ctx.route((u) => u.pathname === '/api/producoes/por-praca', async (r) => {
+        if (segurar) await new Promise((ok) => setTimeout(ok, segurar));
+        await r.continue().catch(() => {});
+        lidas++;
+      });
+    },
+  });
+  const { ctx, p, erros } = tela;
   const card = p.locator(`.prod-card[data-producao="${alvo}"]`);
   await card.waitFor({ state: 'attached', timeout: 60000 });
   console.log(`as Produções na tela, da primeira vez: ${Date.now() - t0} ms`);

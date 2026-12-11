@@ -19,7 +19,7 @@ const MICROFONE_FALSO = ['--use-fake-ui-for-media-stream', '--use-fake-device-fo
 
 /** Abre o card da Festa na Praça com a conversa aberta. `negar`: o navegador recusa o microfone. */
 async function abrirAConversa(c, viewport, colorScheme, { negar = false } = {}) {
-  const aberto = await abrir(c.navegador, c.url, { viewport, colorScheme, ...(negar ? {} : { permissions: ['microphone'] }) }, '#/designer/producoes', { email: LIA });
+  const aberto = await abrir(c.navegador, c.url, { viewport, colorScheme, ...(negar ? {} : { permissions: ['microphone'] }) }, 'producoes', { email: LIA });
   const { p, ctx } = aberto;
   if (negar) {
     await ctx.addInitScript(() => {

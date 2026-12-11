@@ -12,6 +12,7 @@
 const assert = require('node:assert/strict');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
+const { abrirTela, abrirCard } = require('./chegar.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium;
@@ -114,26 +115,24 @@ const quadros = (p, limite = 15000) =>
   }, limite);
 
 async function noCard(nav, s) {
-  const ctx = await nav.newContext({ viewport: { width: 1440, height: 900 }, extraHTTPHeaders: { 'cf-access-authenticated-user-email': EDU } });
-  await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(EDU), url: s.url }]);
-  await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: VOCAB }));
   // a leitura do texto, segurada à vontade: no reabrir, ela demora (o servidor ocupado)
   let segurar = 0;
   let lidos = 0;
-  await ctx.route('**/api/producoes/texto*', async (r) => {
-    if (segurar) await new Promise((ok) => setTimeout(ok, segurar));
-    await r.continue();
-    lidos++;
+  const tela = await abrirTela(nav, s, 'producoes', {
+    pessoa: EDU,
+    vocab: VOCAB,
+    async antes({ ctx }) {
+      await ctx.route('**/api/producoes/texto*', async (r) => {
+        if (segurar) await new Promise((ok) => setTimeout(ok, segurar));
+        await r.continue();
+        lidos++;
+      });
+    },
   });
-  const p = await ctx.newPage();
-  const erros = [];
-  p.on('pageerror', (e) => erros.push(String(e)));
-  await p.goto(`${s.url}#/designer/producoes`);
+  const { ctx, p, erros } = tela;
   const abrir = async (recolhida = true) => {
-    const c = p.locator('.prod-card', { hasText: 'GRANDE FICT' }).first();
-    await c.waitFor({ timeout: 30000 });
-    await c.click();
-    const secao = p.getByRole('dialog').locator('.cu-secao[data-secao="texto"]');
+    const painel = await abrirCard(tela, { claquete: 'GRANDE FICT' });
+    const secao = painel.locator('.cu-secao[data-secao="texto"]');
     await secao.waitFor();
     assert.equal(await secao.evaluate((e) => e.classList.contains('fechada')), recolhida, recolhida ? 'o Roteiro recolhido (o de início no card do editor)' : 'o Roteiro aberto, como ficou');
     return secao;

@@ -48,6 +48,19 @@ const TELAS = {
   pauta: { rotulo: 'Pauta', endereco: () => '#/pauta', casa: /^#\/pauta\b/, pronta: '.pauta-sanfona', card: '.pauta-claquete-botao', claquete: null, alvo: null },
 };
 
+/* As páginas a que só se chega (não abrem a ProducaoAberta): o mesmo que a tabela TELAS, sem o card. */
+const PAGINAS = {
+  // a Fila (os roteiros para revisar; a Agenda dela é a tela `agenda`, que depende do Trello)
+  fila: { rotulo: 'Fila', endereco: () => '#/designer', pronta: '.pagina' },
+  vitrine: { rotulo: 'Vitrine', endereco: () => '#/vitrine', pronta: '.vitrine-cabeca' },
+  // a revisão de um roteiro (o `id` dele) e o roteiro aberto na escrita
+  revisao: { rotulo: 'revisão', endereco: (id) => `#/r/${id}`, pronta: '.corpo .texto' },
+  'revisao-do-editor': { rotulo: 'revisão do editor', endereco: (id) => `#/editor/r/${id}`, pronta: '.corpo .texto' },
+  'pauta-da-semana': { rotulo: 'Pauta da semana', endereco: (dia) => `#/pauta/semana/${dia}`, pronta: '.pauta-sanfona' },
+  'pauta-do-dia': { rotulo: 'Pauta do dia', endereco: (dia) => `#/pauta/dia/${dia}`, pronta: '.pauta-sanfona' },
+  roteiro: { rotulo: 'roteiro na escrita', endereco: (id) => `#/roteiros/${id}`, pronta: '.texto-escrita' },
+};
+
 /** Espera um seletor e, se ele não vem, diz a tela, o seletor e o tempo. */
 async function esperar(local, { estado = 'visible', timeout, onde, oQue }) {
   try {
@@ -80,12 +93,14 @@ const assentou = (p) =>
  * `tela` é um nome da tabela TELAS (espera o sinal de pronta e as animações) ou um endereço `#/…` fora dela (só vai até
  * ele; quem chama espera o que precisa). `contexto` são opções do Playwright por cima do aparelho e do tema; `vocab`, o
  * vocabulário servido no lugar do do servidor; `antes({ ctx, p })` roda antes de ir ao endereço (um relógio, uma rota).
+ * `pessoa: null` abre sem o cabeçalho do Access nem o cookie (a demonstração entra pela rota, com a senha); `tour: false`
+ * não grava o tour visto nem finge a rota dele (quem confere o tour). `tela` também pode ser um nome de PAGINAS.
  * Devolve `{ nome, p, ctx, erros, pedidosAoTrello, fechar }`; o `fechar()` confere que a página não teve erro nem pediu
  * nada ao Trello (`fechar({ conferir: false })` só fecha).
  */
-async function abrirTela(navegador, servidor, tela, { pessoa = LIA, tema = 'claro', aparelho = 'computador', estilo, id, preferencias, vocab, contexto = {}, antes } = {}) {
-  const daTabela = TELAS[tela];
-  assert.ok(daTabela || tela.startsWith('#'), `abrirTela: "${tela}" não está na tabela TELAS nem é um endereço #/…`);
+async function abrirTela(navegador, servidor, tela, { pessoa = LIA, tour = true, tema = 'claro', aparelho = 'computador', estilo, id, preferencias, vocab, contexto = {}, antes } = {}) {
+  const daTabela = TELAS[tela] ?? PAGINAS[tela];
+  assert.ok(daTabela || tela.startsWith('#'), `abrirTela: "${tela}" não está nas tabelas TELAS e PAGINAS nem é um endereço #/…`);
   assert.ok(APARELHOS[aparelho], `abrirTela: o aparelho "${aparelho}" não está na tabela APARELHOS`);
   // o estilo da variante (variantes.cjs) vai como preferência da pessoa, como a tela de Perfil grava
   const gravar = estilo ? { 'tema.estilo': estilo, ...preferencias } : preferencias;
@@ -94,12 +109,12 @@ async function abrirTela(navegador, servidor, tela, { pessoa = LIA, tema = 'clar
     assert.equal(r.status, 200, `abrirTela: as preferências de ${pessoa}`);
   }
   // o tour já visto: nas telas da tabela, gravado no servidor para a pessoa (sem isso, a Fila mostra o convite do tour)
-  if (daTabela) await fetch(`${servidor.api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': pessoa } });
-  const ctx = await navegador.newContext({ extraHTTPHeaders: { 'cf-access-authenticated-user-email': pessoa }, ...APARELHOS[aparelho], ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}), colorScheme: TEMAS[tema], ...contexto });
-  await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(pessoa), url: servidor.url }]);
+  if (daTabela && pessoa && tour) await fetch(`${servidor.api}/eu/tour`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': pessoa } });
+  const ctx = await navegador.newContext({ ...(pessoa ? { extraHTTPHeaders: { 'cf-access-authenticated-user-email': pessoa } } : {}), ...APARELHOS[aparelho], ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}), colorScheme: TEMAS[tema], ...contexto });
+  if (pessoa) await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(pessoa), url: servidor.url }]);
   if (vocab) await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: vocab }));
   // e a página não grava o tour de novo
-  await ctx.route((u) => u.pathname === '/api/eu/tour', (r) => r.fulfill({ json: { ok: true } }));
+  if (tour) await ctx.route((u) => u.pathname === '/api/eu/tour', (r) => r.fulfill({ json: { ok: true } }));
   const p = await ctx.newPage();
   const erros = [];
   const pedidosAoTrello = [];
@@ -122,7 +137,7 @@ async function abrirTela(navegador, servidor, tela, { pessoa = LIA, tema = 'clar
     async fechar({ conferir = true } = {}) {
       await ctx.close();
       if (!conferir) return;
-      const onde = TELAS[nome]?.rotulo ?? tela;
+      const onde = (TELAS[nome] ?? PAGINAS[nome])?.rotulo ?? tela;
       assert.deepEqual(erros, [], `${onde}: erros na página`);
       assert.deepEqual(pedidosAoTrello, [], `${onde}: a página pediu ao Trello`);
     },
@@ -199,4 +214,4 @@ async function fecharCard(telaOuPagina) {
   await esperar(p.locator('.card-aberto-camada'), { estado: 'detached', timeout: 5000, onde: TELAS[nome].rotulo, oQue: 'o card não fechou' });
 }
 
-module.exports = { abrirTela, abrirCard, fecharCard, cardDe, assentou, TELAS, APARELHOS };
+module.exports = { abrirTela, abrirCard, fecharCard, cardDe, assentou, TELAS, PAGINAS, APARELHOS };
