@@ -278,7 +278,10 @@ async function principal() {
   process.exit(falhou ? 1 : 0);
 }
 
-principal().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+module.exports = { semear, ARTE, DESIGNERS, VOCAB, CLAQUETE, LIA, CHEFE, TAM };
+
+if (require.main === module)
+  principal().catch((e) => {
+    console.error(e);
+    process.exit(1);
+  });
