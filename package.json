@@ -12,6 +12,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "e2e:tudo": "node tests/e2e/tudo.cjs",
+    "e2e:mexidas": "node tests/e2e/mexidas.cjs",
     "e2e:tour": "node tests/e2e/tour.e2e.cjs",
     "e2e:folha-alinhada": "node tests/e2e/folha-alinhada.e2e.cjs",
     "e2e:texto-no-card": "node tests/e2e/texto-no-card.e2e.cjs",

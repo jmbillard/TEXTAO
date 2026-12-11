@@ -400,6 +400,26 @@ As baterias de cada tela saem da tabela deste documento (a coluna "Telas") e do 
 - `npm run e2e:mexidas`: lê `git diff --name-only` desde o ponto de partida do ticket, acha as telas pelo mapa e roda as baterias delas no modo de conferência, 3 ao mesmo tempo (o orquestrador do `e2e:producoes`, tirado para um módulo comum). Se o diff mexe no visual, roda as mesmas no modo visual. Se mexe no helper `chegar.cjs`, começa pelo `abrir-o-card`.
 - `npm run e2e:tudo`: todas as baterias no modo de conferência, 3 ao mesmo tempo, com a tabela de tempos no fim, como o `e2e:producoes` já faz. É a rodada antes do push.
 
+### O que já está feito (#557)
+
+O `mapa.cjs`, o teste dele e o `e2e:mexidas` existem. O que a proposta deixou em aberto ficou assim:
+
+- **O mapa.** `tests/e2e/mapa.cjs` tem a tabela `TELAS` (hoje, producoes, card, revisao, escrita, fila, pauta, montar-a-pauta, campanhas, filmes, configuracao, vitrine, topo-e-perfil, enfeites, prototipo). Cada tela diz as `fontes` (arquivos de `src/ui`, ou pastas terminadas em `/`, como `src/tour/`) e as `baterias`. O `ui('Hoje')` acha `Hoje.tsx` e `hoje.css` pelo nome sem extensão. Um arquivo e uma bateria podem estar em mais de uma tela. `demonstracao` e `tour-das-telas` passam por quase tudo e só rodam na completa (`TRANSVERSAIS`).
+- **O que leva à completa.** Os arquivos de `COMUNS` (balões, ícones, `util`, `vagas`…), qualquer arquivo de `src/` fora de `src/ui`, o `servidor/`, o `index.html` e as ajudas de `tests/e2e/` (`chegar.cjs`, `variantes.cjs`, `coerencia.cjs`, `aprovado.cjs`, `docx-inventado.cjs`, `tours-das-telas.cjs`). Mexeu no `chegar.cjs`: o `abrir-o-card` roda primeiro, sozinho, e a rodada só segue se ele passar. Documentos, vitest, `package.json`, as ferramentas do próprio e2e e os cinco arquivos órfãos não pedem bateria nenhuma. Arquivo que o mapa não conhece vai para a completa: na dúvida, roda mais.
+- **O modo visual.** Roda se o diff tem um `.css`, um `.tsx` de `src/`, fontes ou `public/`. Lógica pura (um `.ts` de `src/modelo`) fica só na conferência.
+- **O teste.** `tests/mapa-e2e.test.ts`, no `npx vitest run`: toda bateria do mapa existe no `package.json`; toda bateria do `package.json` está numa tela ou nas `TRANSVERSAIS`; toda fonte existe; todo arquivo de `src/ui` está numa tela ou em `COMUNS`; todo `.cjs` de `tests/e2e/` é bateria, ajuda, ferramenta ou órfão declarado. Quem renomear ou apagar uma bateria, ou criar um componente, vê a falha e acerta o `mapa.cjs` no mesmo commit.
+
+Como rodar (com `NODE_PATH=$(npm root -g)` na frente, como as outras):
+
+```sh
+npm run e2e:mexidas                      # o que mudou desde o HEAD (commits novos entram pelo ponto de partida, abaixo)
+npm run e2e:mexidas -- <sha>             # desde o ponto de partida do ticket (o mesmo que E2E_DESDE=<sha>)
+npm run e2e:mexidas -- <sha> --escolher  # só mostra as baterias escolhidas e por quê, sem rodar
+E2E_JUNTAS=3 E2E_ECO=1 npm run e2e:mexidas   # como no e2e:tudo
+```
+
+O `e2e:mexidas` junta os commits desde o ponto de partida, o que está na árvore de trabalho e os arquivos novos sem commit. Sem argumento, só vê o que ainda não foi commitado: depois de commitar, passe o SHA de partida. A saída lista, por motivo, os arquivos que pesaram, as baterias escolhidas e, por modo, a tabela de tempos do orquestrador. O `e2e:tudo` e o `e2e:mexidas` montam os itens pelo mesmo `tests/e2e/itens.cjs`.
+
 ### Onde isso entra no `docs/agents/gestao.md`
 
 Sem editar o arquivo agora, a proposta é acrescentar, depois da aprovação:
