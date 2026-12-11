@@ -524,7 +524,7 @@ async function novaPraca(navegador, url, app, tema) {
   assert.deepEqual(CAMPOS[0].options.map((o) => o.value.text), ['G5', 'SP', 'RJ', 'IN', 'MG']);
   assert.equal(await p.locator('.cfg-praca.nova').count(), 0);
   assert.deepEqual(await ordem(p), ['G5', 'FILMES', 'VTS', 'RJ', 'SP', 'IN', 'MG']);
-  assert.deepEqual(await textos(regra(p, 'MG').locator('.cfg-regra > *')), ['termina em MG', 'FESTA 3/11 MG → MG']);
+  assert.deepEqual(await textos(regra(p, 'MG').locator('.cfg-regra > *')), ['Minas', 'termina em MG', 'FESTA 3/11 MG → MG']);
   assert.equal(await resumo(p), '7 praças · tudo ligado');
   // o aviso do n8n continua na tela depois de salvar
   assert.deepEqual(await textos(p.locator('.cfg-n8n strong')), ['O n8n ainda não conhece MG']);
@@ -1098,7 +1098,7 @@ async function novaSemOpcao(navegador, url, app, tema) {
   await linha.getByRole('radio', { name: 'tem a etiqueta' }).click();
   await linha.getByLabel('Etiquetas da regra').fill('EVENTO');
   await linha.getByLabel('Nome da praça nova').fill('Eventos');
-  assert.deepEqual(await textos(linha.locator('.cfg-exemplo')), ['FESTA 3/11 + EVENTO → EVENTOS']);
+  assert.deepEqual(await textos(linha.locator('.cfg-exemplo')), ['FESTA 3/11 + EVENTO → EV']);
   assert.equal(await p.locator('.cfg-n8n').count(), 0, 'o n8n não muda: nada de aviso');
   await semRolagemDeLado(p, `computador ${nome}, praça sem opção`);
   await capturar(p, `15-nova-sem-opcao-${nome}`);
@@ -1114,7 +1114,7 @@ async function novaSemOpcao(navegador, url, app, tema) {
   assert.deepEqual(pedidosAoTrello.filter((x) => !x.startsWith('GET')), [], 'nada vai ao Trello: nenhuma opção, nenhuma lista');
   assert.deepEqual(await textos(regra(p, 'EVENTOS').locator('.cfg-marca.sem-opcao')), ['sem opção no Trello']);
   const eu = await p.evaluate(() => fetch('/api/eu').then((r) => r.json()));
-  assert.deepEqual(eu.pracas.find((x) => x.sigla === 'EVENTOS'), { sigla: 'EVENTOS', nome: 'Eventos', padrao: false, regra: { onde: 'etiqueta', palavras: ['EVENTO'] }, tambem: [], entrada: '', saida: '', opcao: '', semOpcao: true });
+  assert.deepEqual(eu.pracas.find((x) => x.sigla === 'EVENTOS'), { sigla: 'EVENTOS', nome: 'Eventos', letras: 'EV', icone: 'pino', padrao: false, regra: { onde: 'etiqueta', palavras: ['EVENTO'] }, tambem: [], entrada: '', saida: '', opcao: '', semOpcao: true });
   assert.deepEqual(erros, [], `praça sem opção ${nome}: erros na página`);
   await ctx.close();
   await app.mudarConfiguracao({ PRACAS: antes }).antigaFechada;
@@ -3643,7 +3643,7 @@ const PRACAS_DO_COMPUTADOR = [
   { sigla: 'VTS', nome: 'VTs', padrao: false, regra: { onde: 'comeco', palavras: ['VT', 'RIO VT'] }, tambem: [], entrada: '', saida: '', opcao: '', semOpcao: true },
   { sigla: 'SP', nome: 'São Paulo', padrao: false, regra: { onde: 'fim', palavras: ['SP', 'PAULISTA'] }, tambem: [], entrada: 'lSP', saida: 'lSPs', opcao: 'oSP' },
   { sigla: 'RJ', nome: 'Rio', padrao: false, regra: { onde: 'comeco', palavras: ['RIO'] }, tambem: [], entrada: 'lRJ', saida: 'lRJs', opcao: 'oRJ' },
-  { sigla: 'IN', nome: 'Internacional', padrao: false, regra: { onde: 'fim', palavras: ['IN', 'INTERNACIONAL'] }, tambem: ['INTERNACIONAL'], entrada: 'lIN', saida: 'lINs', opcao: 'oIN' },
+  { sigla: 'IN', nome: 'Internacional', padrao: false, regra: { onde: 'campo', palavras: [] }, tambem: ['INTER', 'INTERNACIONAL'], entrada: 'lIN', saida: 'lINs', opcao: 'oIN' },
 ];
 const PALCOS = {
   /** o fim do noComputador: a G5 nas listas do RJ e a saída de IN, à mão; a regra de SP e a ordem mudadas */
@@ -3714,10 +3714,11 @@ async function principal() {
   const navegador = await chromium.launch();
   try {
     if (rodar('noComputador')) for (const tema of esquemasDaRodada()) await noComputador(navegador, s.url, s.app, tema);
-    if (rodar('seloDaPraca')) for (const tema of esquemasDaRodada()) await seloDaPraca(navegador, s.url, s.app, tema);
     if (rodar('semSerAdministrador')) await semSerAdministrador(navegador, s.url);
     if (rodar('noCelular')) await comPalco('noCelular', 'noComputador', s.app);
     if (rodar('noCelular')) for (const tema of esquemasDaRodada()) await noCelular(navegador, s.url, tema);
+    // #560: depois do celular, que segue de onde o computador parou (o selo recomeça as praças)
+    if (rodar('seloDaPraca')) for (const tema of esquemasDaRodada()) await seloDaPraca(navegador, s.url, s.app, tema);
     if (pedidosAoTrello.length) assert.deepEqual([...new Set(pedidosAoTrello.map((x) => x.split(' ')[0]))], ['GET'], 'só leitura no Trello');
     // a praça nova: roteiros na fila, um deles de Minas (hoje lido como G5)
     for (const [id, claquete] of [

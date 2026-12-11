@@ -438,11 +438,14 @@ function Editavel({ podeMudar, abrir, classe, children }: { podeMudar: boolean; 
 
 /** A regra como a linha mostra: as palavras na claquete ou, na regra pelo campo do card (#560), de onde a praça vem. */
 function TextoDaRegra({ regra }: { regra: RegraDaPraca | null }) {
+  // sem o Trello nesta instância (a demonstração, #436), o texto não cita o conector
   if (regra?.onde === 'campo')
-    return (
+    return temConector('trello') ? (
       <span className="cfg-do-campo">
         <Icone nome="trello" tam={13} /> a praça do campo Praça do card no Trello
       </span>
+    ) : (
+      <span className="cfg-do-campo">a praça do campo Praça do card</span>
     );
   if (!regra) return <>sem regra</>;
   return (
@@ -532,7 +535,7 @@ function EditorDaRegra({ praca, todas, mudar, tornarPadrao, fechar }: { praca: P
           </button>
         ))}
       </div>
-      {onde === 'campo' && <p className="cfg-explica">A claquete não diz a praça. Vale a opção do campo Praça do card no Trello; o card sem ela fica na padrão.</p>}
+      {onde === 'campo' && <p className="cfg-explica">A claquete não diz a praça. Vale a opção do campo Praça do card{temConector('trello') ? ' no Trello' : ''}; o card sem ela fica na padrão.</p>}
       {onde !== 'nenhuma' && onde !== 'campo' && (
         <label className="cfg-editor-campo">
           <span>{onde === 'etiqueta' ? 'etiquetas' : 'palavras'}</span>
