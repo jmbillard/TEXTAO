@@ -61,7 +61,6 @@ const dentroDaJanela = (d, onde) => {
     // ---------------------------------------------------------------- o computador
     {
       const { ctx, p, erros } = await abrir(c.navegador, c.url, { viewport: { width: 1440, height: 900 } });
-      await p.locator('.quadro-coluna').first().waitFor();
       await assentou(p);
       assert.deepEqual(await titlesNativos(p), [], 'as Produções sem title nativo');
       const perfil = p.locator('.barra-topo .perfil-botao');
@@ -162,7 +161,6 @@ const dentroDaJanela = (d, onde) => {
     // ---------------------------------------------------------------- o celular
     {
       const { ctx, p, erros } = await abrir(c.navegador, c.url, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-      await p.locator('.quadro-coluna').first().waitFor();
       await assentou(p);
       assert.deepEqual(await titlesNativos(p), [], 'no celular, sem title nativo');
       assert.deepEqual(await nomesCoerentes(p), [], 'aberta no celular, o aria da dica segue o texto que o CSS deixou à vista');

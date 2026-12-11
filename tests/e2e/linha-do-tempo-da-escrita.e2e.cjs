@@ -20,7 +20,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { checksVerdes, rolagemNosCantos, escolherNoBalao } = require('./coerencia.cjs');
-const { abrirCard } = require('./chegar.cjs');
+const { abrirTela, abrirCard } = require('./chegar.cjs');
 
 let chromium;
 try {
@@ -46,16 +46,8 @@ const diaMes = (iso) => `${Number(iso.slice(8))}/${Number(iso.slice(5, 7))}`;
 const pedir = (api, email) => (caminho, init = {}) => fetch(`${api}${caminho}`, { ...init, headers: { 'cf-access-authenticated-user-email': email, 'content-type': 'application/json', ...init.headers } });
 const mandar = (quem, acao, extra = {}) => quem(`/roteiros-escritos/${ID}/aprovacao`, { method: 'POST', body: JSON.stringify({ acao, ...extra }) });
 
-async function abrir(navegador, url, hash, email, opcoes = {}) {
-  const ctx = await navegador.newContext({ extraHTTPHeaders: { 'cf-access-authenticated-user-email': email }, viewport: { width: 1440, height: 1000 }, colorScheme: 'dark', ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}), ...opcoes });
-  await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(email), url }]);
-  await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: VOCAB }));
-  await ctx.route((u) => u.pathname === '/api/eu/tour', (r) => r.fulfill({ json: { ok: true } }));
-  const p = await ctx.newPage();
-  const erros = [];
-  p.on('pageerror', (e) => erros.push(String(e)));
-  await p.goto(`${url}${hash}`);
-  return { ctx, p, erros };
+async function abrir(navegador, servidor, tela, email, { id, ...opcoes } = {}) {
+  return abrirTela(navegador, servidor, tela, { pessoa: email, id, tema: 'escuro', vocab: VOCAB, contexto: { viewport: { width: 1440, height: 1000 }, ...opcoes } });
 }
 const capturar = async (alvo, nome) => {
   if (!CAPTURAS) return;
@@ -102,13 +94,14 @@ const esperarVersoes = async (api, esperado, onde) => {
 };
 
 /** A Marina escreve, a Lia reprova, a Marina corrige e a Lia aprova na faixa. Devolve a cópia da fila. */
-async function escreverEAprovar(navegador, url, api) {
+async function escreverEAprovar(navegador, servidor) {
+  const { api } = servidor;
   const marina = pedir(api, MARINA);
   const lia = pedir(api, LIA);
   assert.equal((await marina('/roteiros-escritos', { method: 'POST', body: JSON.stringify({ id: ID, titulo: `Show da Tarde ${diaMes(mais(hoje, 1))}` }) })).status, 201);
   assert.deepEqual(await versoesDe(api), [], 'criado vazio, o roteiro não tem versão nenhuma');
 
-  const { ctx, p, erros } = await abrir(navegador, url, `#/roteiros/${ID}`, MARINA);
+  const { ctx, p, erros } = await abrir(navegador, servidor, 'roteiro', MARINA, { id: ID });
   await p.waitForSelector('.folha-escrita:not(.chegando)', { timeout: 15000 });
   await p.waitForFunction(() => document.activeElement?.closest('.texto-escrita') !== null);
   assert.deepEqual(await versoesDe(api), [], 'aberto e ainda sem letra, continua sem versão');
@@ -145,7 +138,7 @@ async function escreverEAprovar(navegador, url, api) {
   await ctx.close();
 
   // a Lia aprova na faixa da página
-  const daLia = await abrir(navegador, url, `#/roteiros/${ID}`, LIA);
+  const daLia = await abrir(navegador, servidor, 'roteiro', LIA, { id: ID });
   await daLia.p.waitForSelector('.folha-escrita:not(.chegando)', { timeout: 15000 });
   await daLia.p.click('.escrita-aprovar');
   await daLia.p.waitForSelector('.escrita-aprovacao[data-aprovacao="aprovado"]', { timeout: 10000 });
@@ -187,8 +180,8 @@ async function abrirOsGrupos(raiz) {
 
 const ESCRITA = ['aprovou o roteiro', 'reenviou para aprovação', 'corrigiu o texto', `reprovou o roteiro, com 1 comentário: ${MOTIVO}`, 'mandou para aprovação', 'começou o texto'];
 
-async function noCard(navegador, url, claquete, { nome, largura, altura, tema }) {
-  const { ctx, p, erros } = await abrir(navegador, url, '#/designer/producoes', LIA, { viewport: { width: largura, height: altura }, colorScheme: tema });
+async function noCard(navegador, servidor, claquete, { nome, largura, altura, tema }) {
+  const { ctx, p, erros } = await abrir(navegador, servidor, 'producoes', LIA, { viewport: { width: largura, height: altura }, colorScheme: tema });
   await abrirCard(p, { claquete });
   const painel = p.getByRole('dialog');
   // #441: a linha do tempo no pé do card; aberta, a caixa dela
@@ -219,8 +212,8 @@ async function noCard(navegador, url, claquete, { nome, largura, altura, tema })
   await ctx.close();
 }
 
-async function naRevisao(navegador, url, fila, { nome, largura, altura, tema }) {
-  const { ctx, p, erros } = await abrir(navegador, url, `#/r/${fila.id}`, LIA, { viewport: { width: largura, height: altura }, colorScheme: tema });
+async function naRevisao(navegador, servidor, fila, { nome, largura, altura, tema }) {
+  const { ctx, p, erros } = await abrir(navegador, servidor, 'revisao', LIA, { id: fila.id, viewport: { width: largura, height: altura }, colorScheme: tema });
   const info = p.locator('.info-da-revisao');
   await info.waitFor({ timeout: 45000 });
   if (await info.locator('.cu-secao.fechada').count()) await info.locator('.cu-secao.fechada .cu-rotulo button').first().click();
@@ -248,7 +241,7 @@ async function principal() {
   const navegador = await chromium.launch();
   let falhou = false;
   try {
-    const fila = await escreverEAprovar(navegador, s.url, s.api);
+    const fila = await escreverEAprovar(navegador, s);
     const claquete = fila.meta.claquete;
     console.log(`ok: criado vazio sem versão; a primeira letra gravou; reprovado, corrigido e aprovado: ${claquete}`);
     await produzirEEditar(s.api, claquete);
@@ -260,9 +253,9 @@ async function principal() {
       { nome: 'celular-escuro', largura: 390, altura: ALTO, tema: 'dark' },
       ...(CAPTURAS ? [{ nome: 'computador-claro', largura: 1440, altura: 1400, tema: 'light' }, { nome: 'celular-claro', largura: 390, altura: ALTO, tema: 'light' }] : []),
     ];
-    for (const t of telas) await noCard(navegador, s.url, claquete, t);
+    for (const t of telas) await noCard(navegador, s, claquete, t);
     console.log('ok: o card aberto mostra a linha inteira, da primeira letra à editada, com "Escrita e aprovação" antes da Entrada');
-    await naRevisao(navegador, s.url, fila, { nome: 'computador-escuro', largura: 1440, altura: CAPTURAS ? 2100 : 1000, tema: 'dark' });
+    await naRevisao(navegador, s, fila, { nome: 'computador-escuro', largura: 1440, altura: CAPTURAS ? 2100 : 1000, tema: 'dark' });
     console.log('ok: a revisão mostra o mesmo grupo');
   } catch (e) {
     falhou = true;

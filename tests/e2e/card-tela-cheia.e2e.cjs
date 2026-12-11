@@ -15,8 +15,7 @@ const CAPTURAS = process.env.CAPTURAS || '';
 if (CAPTURAS) mkdirSync(CAPTURAS, { recursive: true });
 
 const abrirOCard = async (c, viewport, opcoes = {}) => {
-  const { ctx, p } = await abrir(c.navegador, c.url, { viewport, ...opcoes }, '#/designer/producoes', { email: LIA });
-  await p.locator('.quadro-coluna').first().waitFor();
+  const { ctx, p } = await abrir(c.navegador, c.url, { viewport, ...opcoes }, 'producoes', { email: LIA });
   await abrirCard(p, { claquete: 'Festa na Praça' });
   await p.getByRole('dialog').locator('.cu-area').waitFor();
   await assentou(p);

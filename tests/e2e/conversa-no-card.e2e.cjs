@@ -16,8 +16,7 @@ const CAPTURAS = process.env.CAPTURAS || '';
   try {
     for (const [tela, viewport] of [['computador', { width: 1440, height: 900 }], ['celular', { width: 390, height: 844 }]])
     for (const esquema of ['light', 'dark']) {
-      const { ctx, p } = await abrir(c.navegador, c.url, { viewport, colorScheme: esquema }, '#/designer/producoes', { email: LIA });
-      await p.locator('.quadro-coluna').first().waitFor();
+      const { ctx, p } = await abrir(c.navegador, c.url, { viewport, colorScheme: esquema }, 'producoes', { email: LIA });
       await abrirCard(p, { claquete: 'Festa na Praça' });
       await p.getByRole('dialog').locator('.cu-area').waitFor();
       await p.locator('.cu-conversa').click();
@@ -63,8 +62,7 @@ const CAPTURAS = process.env.CAPTURAS || '';
     for (const [w, h] of [[900, 800], [700, 800]])
     for (const esquema of ['light', 'dark']) {
       const nome = `${w}px ${esquema}`;
-      const { ctx, p } = await abrir(c.navegador, c.url, { viewport: { width: w, height: h }, colorScheme: esquema }, '#/designer/producoes', { email: LIA });
-      await p.locator('.quadro-coluna').first().waitFor();
+      const { ctx, p } = await abrir(c.navegador, c.url, { viewport: { width: w, height: h }, colorScheme: esquema }, 'producoes', { email: LIA });
       await abrirCard(p, { claquete: 'Festa na Praça' });
       await p.getByRole('dialog').locator('.cu-area').waitFor();
       await assentou(p);

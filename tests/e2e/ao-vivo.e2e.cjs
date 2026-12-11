@@ -13,6 +13,7 @@ const { createHmac } = require('node:crypto');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
+const { abrirTela } = require('./chegar.cjs');
 
 let chromium;
 try {
@@ -116,29 +117,22 @@ const doCard = (id, nome) => ({
   shortLink: id.slice(0, 8),
 });
 
-async function abrir(navegador, url, hash, email = LIA, opcoes = {}) {
-  const ctx = await navegador.newContext({
-    viewport: { width: 1600, height: 950 },
-    extraHTTPHeaders: { 'cf-access-authenticated-user-email': email },
-    ...opcoes,
-  });
-  await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(email), url }]);
-  await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: VOCAB }));
-  await ctx.route(
-    (u) => u.pathname === '/api/eu/tour',
-    (r) => r.fulfill({ json: { ok: true } }),
-  );
-  const p = await ctx.newPage();
-  const erros = [];
-  p.on('pageerror', (e) => erros.push(String(e)));
+async function abrir(navegador, servidor, tela, email = LIA, { id, ...opcoes } = {}) {
   // quantas vezes cada tela leu o que mostra (a releitura ao vivo não vira uma rajada)
   const leituras = [];
-  p.on('request', (r) => {
-    const u = new URL(r.url());
-    if (u.pathname.startsWith('/api/') && r.method() === 'GET') leituras.push(u.pathname);
+  const t = await abrirTela(navegador, servidor, tela, {
+    pessoa: email,
+    id,
+    vocab: VOCAB,
+    contexto: { viewport: { width: 1600, height: 950 }, ...opcoes },
+    async antes({ p }) {
+      p.on('request', (r) => {
+        const u = new URL(r.url());
+        if (u.pathname.startsWith('/api/') && r.method() === 'GET') leituras.push(u.pathname);
+      });
+    },
   });
-  await p.goto(`${url}${hash}`);
-  return { ctx, p, erros, leituras };
+  return { ctx: t.ctx, p: t.p, erros: t.erros, leituras };
 }
 
 /** Espera `cond` (no navegador) virar verdade e devolve em quantos ms; falha depois de `prazo`. */
@@ -299,13 +293,13 @@ async function principal() {
   let falhou = false;
   try {
     // A: a Lia nas Produções, com o card aberto, a página rolada e a Descrição sendo escrita
-    const a = await abrir(navegador, s.url, '#/designer/producoes');
+    const a = await abrir(navegador, s, 'producoes');
     const cardDaTela = a.p.locator(`.prod-card[data-producao="${producao.id}"]`);
     await cardDaTela.waitFor();
     // B: a chefe na revisão do roteiro do card; C: a Lia no Hoje; D: a chefe na Fila
-    const b = await abrir(navegador, s.url, `#/editor/r/${ROTEIRO}`, CHEFE);
-    const c = await abrir(navegador, s.url, '#/', LIA);
-    const d = await abrir(navegador, s.url, '#/designer', CHEFE);
+    const b = await abrir(navegador, s, 'revisao-do-editor', CHEFE, { id: ROTEIRO });
+    const c = await abrir(navegador, s, 'hoje', LIA);
+    const d = await abrir(navegador, s, 'fila', CHEFE);
     await b.p.locator('li.pa-arte[data-arte="HOJE"]').first().waitFor({ timeout: 15000 });
     await d.p.getByText(SHOW).first().waitFor({ timeout: 15000 });
     await c.p.waitForTimeout(1500);

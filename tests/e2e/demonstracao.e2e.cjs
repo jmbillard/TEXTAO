@@ -31,6 +31,7 @@ const net = require('node:net');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { checksVerdes, rolagemNosCantos, escolherNoBalao } = require('./coerencia.cjs');
+const { abrirTela } = require('./chegar.cjs');
 const { andarPeloTour, catalogo, passoNaTela, reabrirPeloInterrogacao, semTour } = require('./tours-das-telas.cjs');
 
 let chromium;
@@ -189,16 +190,20 @@ async function etiquetaNoTopo(p, onde) {
 /** Um navegador novo; com `quem`, já dentro da demonstração como a pessoa (pela rota, com a senha). Com `comTour`, a
     pessoa entra como está (o tour da tela começa na primeira visita); sem ele, com os tours das telas já vistos. */
 async function abrir(navegador, url, hash, quem, { comTour = false, ...opcoes } = {}) {
-  const ctx = await navegador.newContext({ viewport: { width: 1440, height: 1000 }, colorScheme: 'dark', timezoneId: FUSO, locale: 'pt-BR', ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}), ...opcoes });
-  if (quem) {
-    const r = await ctx.request.post(`${url}api/demo/entrar`, { data: { senha: SENHA, pessoa: quem } });
-    assert.equal(r.status(), 200, `entrar como ${quem}`);
-    if (!comTour) assert.equal((await ctx.request.post(`${url}api/eu/tour`, { data: { telas: TELAS_COM_TOUR } })).status(), 200, `os tours vistos de ${quem}`);
-  }
-  const p = await ctx.newPage();
-  const erros = [];
-  p.on('pageerror', (e) => erros.push(String(e)));
-  await p.goto(`${url}${hash}`);
+  const tela = await abrirTela(navegador, { url }, hash || '#', {
+    // sem o cabeçalho do Access nem o tour já visto do helper: a pessoa entra pela rota, com a senha
+    pessoa: null,
+    tour: false,
+    tema: 'escuro',
+    contexto: { viewport: { width: 1440, height: 1000 }, timezoneId: FUSO, locale: 'pt-BR', ...opcoes },
+    async antes({ ctx }) {
+      if (!quem) return;
+      const r = await ctx.request.post(`${url}api/demo/entrar`, { data: { senha: SENHA, pessoa: quem } });
+      assert.equal(r.status(), 200, `entrar como ${quem}`);
+      if (!comTour) assert.equal((await ctx.request.post(`${url}api/eu/tour`, { data: { telas: TELAS_COM_TOUR } })).status(), 200, `os tours vistos de ${quem}`);
+    },
+  });
+  const { ctx, p, erros } = tela;
   const pedir = async (caminho, corpo) => {
     const r = corpo === undefined ? await ctx.request.get(`${url}api${caminho}`) : await ctx.request.post(`${url}api${caminho}`, { data: corpo });
     return { status: r.status(), corpo: await r.json().catch(() => null) };

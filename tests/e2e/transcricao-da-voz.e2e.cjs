@@ -29,9 +29,8 @@ function n8nFalso() {
 }
 
 async function abrirAConversa(c, viewport, colorScheme) {
-  const aberto = await abrir(c.navegador, c.url, { viewport, colorScheme, permissions: ['microphone'] }, '#/designer/producoes', { email: LIA });
+  const aberto = await abrir(c.navegador, c.url, { viewport, colorScheme, permissions: ['microphone'] }, 'producoes', { email: LIA });
   const { p } = aberto;
-  await p.locator('.quadro-coluna').first().waitFor();
   await abrirCard(p, { claquete: 'Festa na Praça' });
   await p.getByRole('dialog').locator('.cu-area').waitFor();
   await p.locator('.conversa-do-card').waitFor({ timeout: 2000 }).catch(() => p.locator('.cu-conversa').click());
@@ -152,7 +151,7 @@ const altura = (l) => l.evaluate((e) => e.getBoundingClientRect().height);
       assert.equal(cm.status, 201);
       for (const esquema of ['light', 'dark']) {
         const modo = esquema === 'light' ? 'claro' : 'escuro';
-        const { ctx, p, erros } = await abrir(c.navegador, c.url, { viewport: { width: 1440, height: 900 }, colorScheme: esquema }, '#/', { email: LIA });
+        const { ctx, p, erros } = await abrir(c.navegador, c.url, { viewport: { width: 1440, height: 900 }, colorScheme: esquema }, 'hoje', { email: LIA });
         const aviso = p.locator('.hoje-aviso[data-tipo="mencao"]', { hasText: 'ouve esta' });
         await aviso.waitFor();
         await assentou(p);

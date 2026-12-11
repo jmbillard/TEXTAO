@@ -17,7 +17,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { abrirCard } = require('./chegar.cjs');
+const { abrirTela, abrirCard } = require('./chegar.cjs');
 const { checksVerdes } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
@@ -68,16 +68,16 @@ const P = (...partes) => ({ type: 'paragraph', content: partes.map((x) => (typeo
 const DOC = { type: 'doc', content: [P('LOC: HOJE TEM O SHOW, '), P(['AO VIVO HOJE', 'a1']), P('LOC: E NO FIM, O '), P(['PAREDAO', 'a2']), P('LOC: APONTE O CELULAR PARA O QR CODE.')] };
 const DOC_ACERVO = { type: 'doc', content: [P('LOC: É '), P([DO_ACERVO[0], 'b1']), P('LOC: '), P([DO_ACERVO[1], 'b2']), P('LOC: NA '), P([DO_ACERVO[2], 'b3'])] };
 
-async function entrar(navegador, url, email, hash, opcoes = {}) {
-  const ctx = await navegador.newContext({ viewport: { width: 1440, height: 900 }, extraHTTPHeaders: { 'cf-access-authenticated-user-email': email }, ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}), ...opcoes });
-  await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(email), url }]);
-  await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: VOCAB }));
-  const p = await ctx.newPage();
-  const erros = [];
-  p.on('pageerror', (e) => erros.push(String(e)));
-  if (process.env.DEPURAR) p.on('console', (m) => m.type() === 'error' && console.log('[navegador]', m.text().slice(0, 600)));
-  await p.goto(`${url}${hash}`);
-  return { ctx, p, erros };
+async function entrar(navegador, servidor, email, tela, { id, ...opcoes } = {}) {
+  return abrirTela(navegador, servidor, tela, {
+    pessoa: email,
+    id,
+    vocab: VOCAB,
+    contexto: opcoes,
+    async antes({ p }) {
+      if (process.env.DEPURAR) p.on('console', (m) => m.type() === 'error' && console.log('[navegador]', m.text().slice(0, 600)));
+    },
+  });
 }
 const capturar = async (p, nome) => {
   if (!CAPTURAS) return;
@@ -175,7 +175,7 @@ async function principal() {
   try {
     // a revisão com a Produção: a Dora inclui pelo "+ arte" da lista
     {
-      const { ctx, p, erros } = await entrar(navegador, s.url, DORA, `#/r/${ROT}`, { colorScheme: 'light' });
+      const { ctx, p, erros } = await entrar(navegador, s, DORA, 'revisao', { id: ROT, colorScheme: 'light' });
       const pedido = p.locator('.artes-da-revisao [data-parte="pedido"] >> visible=true').first();
       await pedido.locator('li.pa-arte[data-arte="PAREDAO"]').waitFor({ timeout: 30000 });
       await p.waitForTimeout(600);
@@ -214,8 +214,8 @@ async function principal() {
     for (const [onde, opcoes] of [['computador', {}], ['celular', devices['iPhone 13']]])
       for (const tema of ['light', 'dark']) {
         const nome = `${onde}-${tema === 'dark' ? 'escuro' : 'claro'}`;
-        for (const [quem, email, hash] of [['designer', DORA, '#/designer/producoes'], ['editor', CARLA, '#/editor/producoes']]) {
-          const { ctx, p, erros } = await entrar(navegador, s.url, email, hash, { ...opcoes, colorScheme: tema });
+        for (const [quem, email, hash] of [['designer', DORA, 'producoes'], ['editor', CARLA, 'producoes-da-edicao']]) {
+          const { ctx, p, erros } = await entrar(navegador, s, email, hash, { ...opcoes, colorScheme: tema });
           await p.locator('.prod-card').first().waitFor({ timeout: 15000 });
           await p.waitForTimeout(700);
           await abrirCard(p, { claquete: 'Show da Tarde' });
@@ -277,7 +277,7 @@ async function principal() {
       const lida = await (await chefe(`/producoes/aberta?producao=${s.db.prepare('SELECT id FROM producoes WHERE card_id = ?').get(CARD_ACERVO).id}`)).json();
       assert.deepEqual(lida.roteiro.artesDoTexto, { noTexto: 3, aProduzir: 0, jaExistem: DO_ACERVO.map((texto, i) => ({ texto, deOnde: 'acervo', origem: { claquete: ORIGEM, ...(i ? {} : { entregue: ENTREGUE }) } })), naoProduzir: [] }, 'o servidor diz o que ficou fora do card');
       {
-        const { ctx, p, erros } = await entrar(navegador, s.url, DORA, `#/r/${ROT_ACERVO}`, { colorScheme: 'light' });
+        const { ctx, p, erros } = await entrar(navegador, s, DORA, 'revisao', { id: ROT_ACERVO, colorScheme: 'light' });
         const lateral = p.locator('.artes-da-revisao >> visible=true').first();
         await lateral.waitFor({ timeout: 30000 });
         await confereOForaDoCard('a revisão', lateral);
@@ -297,8 +297,8 @@ async function principal() {
       for (const [onde, opcoes] of [['computador', {}], ['celular', devices['iPhone 13']]])
         for (const tema of ['light', 'dark']) {
           const nome = `${onde}-${tema === 'dark' ? 'escuro' : 'claro'}`;
-          for (const [quem, email, hash] of [['designer', DORA, '#/designer/producoes'], ['editor', CARLA, '#/editor/producoes']]) {
-            const { ctx, p, erros } = await entrar(navegador, s.url, email, hash, { ...opcoes, colorScheme: tema });
+          for (const [quem, email, hash] of [['designer', DORA, 'producoes'], ['editor', CARLA, 'producoes-da-edicao']]) {
+            const { ctx, p, erros } = await entrar(navegador, s, email, hash, { ...opcoes, colorScheme: tema });
             await p.locator('.prod-card').first().waitFor({ timeout: 15000 });
             await p.waitForTimeout(700);
             await abrirCard(p, { claquete: 'Sessao Ficticia' });
@@ -338,7 +338,7 @@ async function principal() {
 
     // a revisão sem Produção: a arte fica guardada e vai junto no envio que cria o card
     {
-      const { ctx, p, erros } = await entrar(navegador, s.url, CHEFE, `#/r/${ROT_SEM}`, { colorScheme: 'light' });
+      const { ctx, p, erros } = await entrar(navegador, s, CHEFE, 'revisao', { id: ROT_SEM, colorScheme: 'light' });
       await p.locator('.texto u.arte[data-id="a2"]').waitFor({ timeout: 30000 });
       await p.waitForTimeout(800);
       await capturar(p, 'revisao-sem-producao-computador-claro-antes');

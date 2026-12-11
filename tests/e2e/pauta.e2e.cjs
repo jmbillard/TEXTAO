@@ -176,25 +176,29 @@ const ARTE = [
   { id: 'recArteE2e2', fields: { card_ID: CARD_SP, claquete: `Show da Tarde ${diaMes(hoje)} SP`, status: '["PRODUZINDO"]', entregue: false, arquivado: false, designers: '["Enzo Prado"]', artes: 'HOJE', praca: null, filme: null, data_entrada: sp(mais(hoje, -2), '10:00') } },
 ];
 
-async function abrir(navegador, url, opcoes, hash = '#/pauta', agora = null, quem = LIA, relogio = null) {
-  const ctx = await navegador.newContext({ extraHTTPHeaders: { 'cf-access-authenticated-user-email': quem }, ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}), ...opcoes });
-  await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(quem), url }]);
-  await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: VOCAB }));
-  await ctx.route((u) => u.pathname === '/api/eu/tour', (r) => r.fulfill({ json: { ok: true } }));
-  const p = await ctx.newPage();
-  const erros = [];
-  const aoTrello = [];
-  p.on('pageerror', (e) => erros.push(String(e)));
-  p.on('request', (r) => ehPedidoAoTrello(r.url()) && aoTrello.push(r.url()));
-  // o relógio do navegador parado (os timers andam): o "agora" do Dia
-  if (agora) await p.clock.setFixedTime(agora);
-  // sem um relógio pedido, o relógio andando a partir do meio-dia de hoje: da meia-noite às 6h, o dia da pauta ainda é o
-  // de ontem, e o e2e não depende da hora em que roda
-  else if (!relogio) await p.clock.setSystemTime(new Date(sp(hoje, '12:00')));
-  // o relógio do navegador nas mãos do teste, a partir de `relogio`: o minuto da releitura passa na hora (#99)
-  if (relogio) await p.clock.install({ time: relogio });
-  await p.goto(`${url}${hash}`);
-  return { ctx, p, erros, aoTrello };
+/** O endereço da API do servidor desta bateria (o `subir` do processo): o `abrirTela` grava o tour por ele. */
+let apiDaPauta = '';
+
+/** Abre a tela pelo helper (`chegar.cjs`): `onde` é o nome da tela (ou `{ tela, id }`, para a Pauta de um dia ou de uma
+    semana); `agora` para o relógio do navegador parado e `relogio` para o relógio nas mãos do teste. */
+async function abrir(navegador, url, opcoes, onde = 'pauta', agora = null, quem = LIA, relogio = null) {
+  const { tela, id } = typeof onde === 'string' ? { tela: onde || '#' } : onde;
+  const t = await abrirTela(navegador, { url, api: apiDaPauta }, tela, {
+    pessoa: quem,
+    id,
+    vocab: VOCAB,
+    contexto: opcoes,
+    async antes({ p }) {
+      // o relógio do navegador parado (os timers andam): o "agora" do Dia
+      if (agora) await p.clock.setFixedTime(agora);
+      // sem um relógio pedido, o relógio andando a partir do meio-dia de hoje: da meia-noite às 6h, o dia da pauta ainda é o
+      // de ontem, e o e2e não depende da hora em que roda
+      else if (!relogio) await p.clock.setSystemTime(new Date(sp(hoje, '12:00')));
+      // o relógio do navegador nas mãos do teste, a partir de `relogio`: o minuto da releitura passa na hora (#99)
+      if (relogio) await p.clock.install({ time: relogio });
+    },
+  });
+  return { ctx: t.ctx, p: t.p, erros: t.erros, aoTrello: t.pedidosAoTrello };
 }
 const fundoEscuro = (p) =>
   p.evaluate(() => {
@@ -570,7 +574,7 @@ async function noComputador(navegador, url, tema) {
 async function aEspiada(navegador, url) {
   for (const tema of ['light', 'dark']) {
     const nome = tema === 'dark' ? 'escuro' : 'claro';
-    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, '#/pauta', null, CARLA, AS_15_30);
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, 'pauta', null, CARLA, AS_15_30);
     await comFora(ctx);
     await p.locator('.pauta-sanfona').waitFor();
     const outro = diasDe(segunda).find((d) => d !== hoje);
@@ -638,7 +642,7 @@ async function noTablet(navegador, url) {
   for (const largura of [820, 1024, 1180]) {
     for (const tema of ['light', 'dark']) {
       const nome = `tablet-${largura}-${tema === 'dark' ? 'escuro' : 'claro'}`;
-      const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: largura, height: 900 }, colorScheme: tema, hasTouch: true }, '#/pauta', null, CARLA, AS_15_30);
+      const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: largura, height: 900 }, colorScheme: tema, hasTouch: true }, 'pauta', null, CARLA, AS_15_30);
       await comFora(ctx);
       await p.locator('.pauta-sanfona.sanfona-tablet').waitFor();
       for (const dia of [hoje, diasDe(segunda).find((d) => d !== hoje)]) {
@@ -706,7 +710,7 @@ async function noTablet(navegador, url) {
 async function noCelular(navegador, url, tema) {
   const { deviceScaleFactor, ...opcoes } = devices['iPhone 13'];
   const nome = `celular-${tema === 'dark' ? 'escuro' : 'claro'}`;
-  const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/pauta', null, CARLA, AS_15_30);
+  const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, 'pauta', null, CARLA, AS_15_30);
   await comFora(ctx);
   assert.equal(await fundoEscuro(p), tema === 'dark');
   await p.locator('.pauta-sanfona.sanfona-celular').waitFor();
@@ -776,7 +780,7 @@ async function aAlturaEOVazio(navegador, url) {
   ]) {
     for (const tema of ['light', 'dark']) {
       const nome = `${onde}-${tema === 'dark' ? 'escuro' : 'claro'}`;
-      const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/pauta', null, CARLA, AS_15_30);
+      const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, 'pauta', null, CARLA, AS_15_30);
       await comFora(ctx);
       await p.locator(`${DIA_ABERTO} .pauta-cartao-turno`).first().waitFor();
       await p.waitForTimeout(500);
@@ -813,7 +817,7 @@ async function aAlturaEOVazio(navegador, url) {
   // no celular, a página rola (a coluna não)
   {
     const { deviceScaleFactor, ...iphone } = devices['iPhone 13'];
-    const { ctx, p, erros } = await abrir(navegador, url, iphone, '#/pauta', null, CARLA, AS_15_30);
+    const { ctx, p, erros } = await abrir(navegador, url, iphone, 'pauta', null, CARLA, AS_15_30);
     await p.locator('.pauta-sanfona.sanfona-celular').waitFor();
     assert.equal(await p.locator('.sanfona-rolo').count(), 0, 'celular: a página rola');
     assert.deepEqual(erros, []);
@@ -821,7 +825,7 @@ async function aAlturaEOVazio(navegador, url) {
   }
 
   // o dia vazio: no que passou, sem texto; em hoje e nos que vêm, "nada ainda"
-  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 900 } }, `#/pauta/semana/${anterior}`, null, CARLA);
+  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 900 } }, { tela: 'pauta-da-semana', id: anterior }, null, CARLA);
   await p.locator(`.sanfona-dia[data-dia="${anterior}"]`).waitFor();
   await p.waitForTimeout(500);
   // um dia da semana anterior sem nada (sem a Conta no cabeçalho)
@@ -855,7 +859,7 @@ async function oSobrouPorPerfil(navegador, url, api) {
   assert.equal(marcar.status, 200, 'a coordenação marcada');
   const ve = {};
   for (const [quem, email] of [['coordenação', COORD], ['editora', CARLA], ['designer', DORA], ['sem perfil', LIA]]) {
-    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 } }, '#/pauta', null, email);
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 } }, 'pauta', null, email);
     await p.locator(`${DIA_ABERTO} .pauta-cartao-turno`).first().waitFor();
     const sobrou = coluna(p, 'sem editor');
     ve[quem] = (await sobrou.count()) ? await textos(sobrou.locator('.pauta-texto')) : null;
@@ -888,7 +892,7 @@ async function aInfoNoBalao(navegador, url) {
   ]) {
     for (const tema of ['light', 'dark']) {
       const nome = `${onde}-${tema === 'dark' ? 'escuro' : 'claro'}`;
-      const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, `#/pauta/semana/${DEPOIS}`);
+      const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, { tela: 'pauta-da-semana', id: DEPOIS });
       await p.locator(`${DIA_ABERTO}[data-coluna-dia="${DEPOIS}"]`).waitFor();
       const otto = celula(p, 'Otto Lemos', DEPOIS);
       // a instrução não é item da lista nem "tarefa"
@@ -997,7 +1001,7 @@ async function naInter(p, seletores, onde) {
 
 async function oDia(navegador, url, tema, teable, api, app) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
-  const { ctx, p, erros, aoTrello } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, '#/pauta', null, CARLA, AS_15_30);
+  const { ctx, p, erros, aoTrello } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, 'pauta', null, CARLA, AS_15_30);
   await p.locator('.pauta-sanfona').waitFor();
 
   // o "Minha pauta" de hoje no alto, sem a data (ela fica só na sanfona)
@@ -1103,7 +1107,7 @@ async function oDia(navegador, url, tema, teable, api, app) {
 async function oResumoEACopia(navegador, url, teable) {
   const tela = { viewport: { width: 1440, height: 1000 }, colorScheme: 'light' };
   // a Carla: sem resumo; a releitura a cada minuto relê a pauta
-  let { ctx, p, erros } = await abrir(navegador, url, tela, '#/pauta', null, CARLA, AS_15_30);
+  let { ctx, p, erros } = await abrir(navegador, url, tela, 'pauta', null, CARLA, AS_15_30);
   await p.locator('.pauta-sanfona').waitFor();
   assert.equal(await p.locator('.pauta-resumo').count(), 0);
   // o filtro "Só as minhas" saiu (#162): o "Minha pauta" está no alto
@@ -1117,7 +1121,7 @@ async function oResumoEACopia(navegador, url, teable) {
 
   // a Dora, designer: sem "Com arte minha" (#156), no computador e no celular
   for (const [onde, opcoes] of [['computador', tela], ['celular', devices['iPhone 13']]]) {
-    ({ ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: 'light' }, '#/pauta', null, DORA));
+    ({ ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: 'light' }, 'pauta', null, DORA));
     await p.locator('.pagina.pauta .pauta-texto').first().waitFor();
     assert.equal(await p.getByText('Com arte minha').count(), 0, `nada de "Com arte minha" (${onde})`);
     assert.deepEqual(erros, [], 'a Dora: erros na página');
@@ -1125,7 +1129,7 @@ async function oResumoEACopia(navegador, url, teable) {
   }
 
   // o administrador vê o resumo discreto: as linhas sem editor, as claquetes sem card e a última alteração
-  ({ ctx, p, erros } = await abrir(navegador, url, { ...tela, colorScheme: 'dark' }, '#/pauta', null, CHEFE));
+  ({ ctx, p, erros } = await abrir(navegador, url, { ...tela, colorScheme: 'dark' }, 'pauta', null, CHEFE));
   await p.locator('.pauta-sanfona').waitFor();
   const resumo = (await p.locator('.pauta-resumo').textContent()).replace(/\s+/g, ' ');
   // da pauta inteira, com o que ficou fora da tela (#199): sem editor, a CALHAUS e a Sessão Extra
@@ -1189,11 +1193,11 @@ async function oCodigoDasVersoes(navegador, url) {
   await p.reload();
   await p.locator('.pauta-sanfona').waitFor();
   assert.deepEqual(await nomesComVersoes(daCarla), [festa], 'desligada depois de recarregar');
-  const outro = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 } }, `#/pauta/dia/${segunda}`, null, RUI);
+  const outro = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 } }, { tela: 'pauta-do-dia', id: segunda }, null, RUI);
   await outro.p.locator('.pauta-sanfona').waitFor();
   assert.deepEqual(await nomesComVersoes(celula(outro.p, 'Carla Duarte', segunda)), [festa], 'desligada em outro navegador');
   await outro.ctx.close();
-  const daLia = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 } }, `#/pauta/dia/${segunda}`);
+  const daLia = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 } }, { tela: 'pauta-do-dia', id: segunda });
   await daLia.p.locator('.pauta-sanfona').waitFor();
   assert.deepEqual(await nomesComVersoes(celula(daLia.p, 'Carla Duarte', segunda)), [`${festa} (AH)`], 'a da Lia continua ligada');
   await daLia.ctx.close();
@@ -1322,7 +1326,7 @@ async function asVersoesDaClaquete(navegador, url, db) {
   try {
     const tela = async (nome, opcoes, tema) => {
       const rotulo = `${nome}-${tema === 'dark' ? 'escuro' : 'claro'}`;
-      const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/pauta', null, CARLA);
+      const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, 'pauta', null, CARLA);
       await p.locator('.pauta-sanfona').waitFor();
       const item = cardDe(celula(p, 'Carla Duarte', hoje), 'Festa da Vila');
       await item.locator('.versoes-da-claquete').waitFor();
@@ -1376,7 +1380,7 @@ async function asVersoesDaClaquete(navegador, url, db) {
 
     // #418: o desfazer do "Entregar" do card devolve cada letra como estava: a A, montada antes, continua montada
     {
-      const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 } }, '#/pauta', null, CARLA);
+      const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 } }, 'pauta', null, CARLA);
       await p.locator('.pauta-sanfona').waitFor();
       const item = cardDe(celula(p, 'Carla Duarte', hoje), 'Festa da Vila');
       await item.locator('.versoes-da-claquete').waitFor();
@@ -1464,7 +1468,7 @@ async function asEntregasDoCard(navegador, url, db) {
   try {
     const tela = async (nome, opcoes, tema) => {
       const rotulo = `${nome}-${tema === 'dark' ? 'escuro' : 'claro'}`;
-      const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/pauta', null, CARLA);
+      const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, 'pauta', null, CARLA);
       await p.locator('.pauta-sanfona').waitFor();
       assert.equal(await guardar(p, 'NAH'), 200, 'as versões N, A e H à mão');
       await p.reload();
@@ -1531,7 +1535,7 @@ async function asEntregasDoCard(navegador, url, db) {
     }
   } finally {
     limpar();
-    const { ctx, p } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 } }, '#/pauta', null, CARLA);
+    const { ctx, p } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 } }, 'pauta', null, CARLA);
     await guardar(p, '');
     await ctx.close();
   }
@@ -1545,7 +1549,7 @@ async function asEntregasDoCard(navegador, url, db) {
 async function oMovimento(navegador, url) {
   const VIDEO = process.env.VIDEO || '';
   const tela = { viewport: { width: 1440, height: 900 }, ...(VIDEO ? { recordVideo: { dir: VIDEO, size: { width: 1440, height: 900 } } } : {}) };
-  const { ctx, p, erros } = await abrir(navegador, url, tela, '#/pauta', null, CARLA);
+  const { ctx, p, erros } = await abrir(navegador, url, tela, 'pauta', null, CARLA);
   await p.locator('.pauta-sanfona').waitFor();
   const devagar = (ms) => (VIDEO ? p.waitForTimeout(ms) : Promise.resolve());
   await devagar(900);
@@ -1614,7 +1618,7 @@ async function oMovimento(navegador, url) {
   await ctx.close();
 
   // o movimento reduzido: a ficha e a troca só esmaecem (só a opacidade anima)
-  const reduzido = await abrir(navegador, url, { viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' }, '#/pauta', null, CARLA);
+  const reduzido = await abrir(navegador, url, { viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' }, 'pauta', null, CARLA);
   const q = reduzido.p;
   await q.locator('.pauta-sanfona').waitFor();
   await cardDe(celula(q, 'Bruno Teixeira', hoje), `Show da Tarde ${diaMes(hoje)}`).first().locator('.pauta-claquete-botao').click();
@@ -1643,7 +1647,7 @@ async function oGestoDeLado(navegador, url) {
   };
   {
     // a sanfona cabe na tela (#378: nada rola de lado), e o gesto é da semana
-    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1600, height: 1000 } }, '#/pauta', null, CARLA);
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1600, height: 1000 } }, 'pauta', null, CARLA);
     await p.locator('.pauta-sanfona').waitFor();
     await p.waitForTimeout(600);
     const ponto = await centroDe(p, '.pauta-sanfona');
@@ -1663,7 +1667,7 @@ async function oGestoDeLado(navegador, url) {
   }
   {
     // no celular, o dedo fora da grade passa a semana
-    const { ctx, p, erros } = await abrir(navegador, url, { ...devices['iPhone 13'] }, '#/pauta', null, CARLA);
+    const { ctx, p, erros } = await abrir(navegador, url, { ...devices['iPhone 13'] }, 'pauta', null, CARLA);
     await p.locator('.pauta-sanfona').waitFor();
     await p.waitForTimeout(600);
     const c = await centroDe(p, '.pauta-cabeca h1');
@@ -1722,7 +1726,7 @@ async function quadrosDaTroca(p, agir, alvo, parado = 400) {
 async function osContadores(navegador, url) {
   const VIDEO = process.env.VIDEO || '';
   const tela = { viewport: { width: 1440, height: 900 }, colorScheme: 'light', ...(VIDEO ? { recordVideo: { dir: join(VIDEO, 'contadores'), size: { width: 1440, height: 900 } } } : {}) };
-  const { ctx, p, erros } = await abrir(navegador, url, tela, '#/pauta', null, CHEFE);
+  const { ctx, p, erros } = await abrir(navegador, url, tela, 'pauta', null, CHEFE);
   await p.locator('.pauta-sanfona').waitFor();
   await p.locator('.pauta-resumo').waitFor();
   const devagar = (ms) => (VIDEO ? p.waitForTimeout(ms) : Promise.resolve());
@@ -1778,7 +1782,7 @@ async function osContadores(navegador, url) {
   await ctx.close();
 
   // o movimento reduzido: nada conta (o período e os números trocam de uma vez) e só esmaece
-  const reduzido = await abrir(navegador, url, { viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' }, '#/pauta', null, CHEFE);
+  const reduzido = await abrir(navegador, url, { viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' }, 'pauta', null, CHEFE);
   const q = reduzido.p;
   await q.locator('.pauta-resumo').waitFor();
   const troca = await quadrosDaTroca(q, () => q.getByRole('button', { name: 'Semana anterior' }).click(), periodoDaSemana(anterior));
@@ -1858,7 +1862,7 @@ async function aCampanha(navegador, url, api) {
     }
     // no celular: o Dia, com a etiqueta no card, sem a página rolar para o lado
     const { deviceScaleFactor, ...iphone } = devices['iPhone 13'];
-    const { p, ctx, erros } = await abrir(navegador, url, { ...iphone, colorScheme: 'light' }, `#/pauta/dia/${hoje}`);
+    const { p, ctx, erros } = await abrir(navegador, url, { ...iphone, colorScheme: 'light' }, { tela: 'pauta-do-dia', id: hoje });
     await p.locator('.pauta-sanfona').waitFor();
     const noCelular = cardDe(coluna(p, 'Bruno Teixeira'), `Show da Tarde ${diaMes(hoje)}`).first();
     await noCelular.scrollIntoViewIfNeeded();
@@ -1927,7 +1931,7 @@ async function oCardNaPauta(navegador, url, db) {
       for (const tema of ['light', 'dark']) {
         const nome = `${funcao}-${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
         const toque = tela !== 'computador';
-        const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/pauta', null, quem);
+        const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, 'pauta', null, quem);
         const tocar = (l) => (toque ? l.tap() : l.click());
         await p.locator('.pauta-sanfona').waitFor();
         const show = celula(p, 'Bruno Teixeira', hoje).locator('.pauta-claquete-botao', { hasText: `Show da Tarde ${diaMes(hoje)}` }).first();
@@ -2052,7 +2056,7 @@ async function oCardNaPauta(navegador, url, db) {
         await ctx.close();
       }
   // com o movimento reduzido, nada anima
-  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' }, '#/pauta', null, DORA);
+  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' }, 'pauta', null, DORA);
   await p.locator('.pauta-sanfona').waitFor();
   await celula(p, 'Bruno Teixeira', hoje).locator('.pauta-claquete-botao', { hasText: `Show da Tarde ${diaMes(hoje)}` }).first().click();
   await painel(p).locator('.cda-saida').waitFor();
@@ -2092,7 +2096,7 @@ async function aEdicaoDo439(navegador, url, db) {
     for (const [tela, opcoes] of TELAS)
       for (const tema of ['light', 'dark']) {
         const nome = `${funcao}-${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
-        const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/pauta', null, quem);
+        const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, 'pauta', null, quem);
         await p.locator('.pauta-sanfona').waitFor();
         const gala = celula(p, 'Ana Ribeiro', hoje).locator('.pauta-claquete-botao', { hasText: 'Gala' }).first();
         await gala.scrollIntoViewIfNeeded();
@@ -2198,7 +2202,7 @@ async function osDiasQuePassaram(navegador, url) {
   const tela = async (rotulo, opcoes, tema) => {
     const nome = `${rotulo}-${tema === 'dark' ? 'escuro' : 'claro'}`;
     const celular = rotulo === 'celular';
-    const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, `#/pauta/dia/${ANTEONTEM}`);
+    const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, { tela: 'pauta-do-dia', id: ANTEONTEM });
     await p.locator('.pauta-sanfona').waitFor();
     const daAna = coluna(p, 'Ana Ribeiro');
     // a estimativa chega com os dias seguintes lidos
@@ -2253,7 +2257,7 @@ async function osDiasQuePassaram(navegador, url) {
 
   // o movimento: a marca entra esmaecendo; com o movimento reduzido, nada anima
   for (const reduzido of [false, true]) {
-    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, ...(reduzido ? { reducedMotion: 'reduce' } : {}) }, `#/pauta/dia/${ANTEONTEM}`);
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, ...(reduzido ? { reducedMotion: 'reduce' } : {}) }, { tela: 'pauta-do-dia', id: ANTEONTEM });
     await p.locator('.pauta-sanfona').waitFor();
     const m = marca(cardDe(coluna(p, 'Ana Ribeiro'), 'Chamada Editada'));
     await m.waitFor();
@@ -2328,6 +2332,7 @@ async function principal() {
   const env = { TRELLO_AVISO: '0', CADASTRO_ADMINS: CHEFE, ...TEABLE_FALSO, ...PG, EDICAO_FOTO_TOKEN: TOKEN_DA_FOTO };
   const cadastros = criarCadastros({ ...env, TEABLE_EDITORES: 'tblFalso_bseFalso_editores', TEABLE_KEY_EDITORES: 'tblFalso_bseFalso_KEY_editores', TEABLE_CADASTRO: 'tblFalso_bseFalso_atracoes' }, { buscar: teable });
   const s = await subir({ teable, pg: teable.abrirPg, trello, cadastros, env });
+  apiDaPauta = s.api;
   // a carga das Produções depois da subida, como antes: começar do zero (#375: o recarregar só roda com o PROMeiro
   // vazio; a carga da subida pode ter vindo antes de tudo estar pronto)
   await s.app.releituraPronta;
@@ -2348,7 +2353,7 @@ async function principal() {
     // SO=olhar: só as capturas da sanfona, para olhar (OLHAR=pasta)
     if (process.env.SO === 'olhar') {
       for (const [w, h] of [[1440, 1000], [1024, 900], [390, 844]]) for (const tema of ['light', 'dark']) {
-        const { ctx, p } = await abrir(navegador, s.url, { viewport: { width: w, height: h }, colorScheme: tema }, '#/pauta', null, CARLA, AS_15_30);
+        const { ctx, p } = await abrir(navegador, s.url, { viewport: { width: w, height: h }, colorScheme: tema }, 'pauta', null, CARLA, AS_15_30);
         await comFora(ctx);
         await p.reload();
         await p.locator('.pauta-sanfona').waitFor();

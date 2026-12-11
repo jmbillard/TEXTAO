@@ -11,7 +11,7 @@
 const assert = require('node:assert/strict');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { abrirCard } = require('./chegar.cjs');
+const { abrirTela, abrirCard } = require('./chegar.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium;
@@ -87,18 +87,13 @@ const SEL = { lado: '.cu-lado-rola', texto: '.cu-texto-col .cu-texto-rolar', rol
 const EMAIL = { designer: LIA, editor: EDU };
 
 /** Uma volta: abre o card, estica a área com um bloco no fim (para ter o que rolar), desce e sobe, e mede. */
-async function volta(b, url, { visao, ap, area, fonte, curto = false }) {
+async function volta(b, servidor, { visao, ap, area, fonte, curto = false }) {
   const [w, h] = TAM[ap];
   const email = EMAIL[visao];
   const toque = fonte === 'dedo';
-  const ctx = await b.newContext({ viewport: { width: w, height: h }, isMobile: ap === 'celular', hasTouch: toque || w < 1000, deviceScaleFactor: 1, extraHTTPHeaders: { 'cf-access-authenticated-user-email': email } });
-  await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(email), url }]);
-  await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: VOCAB }));
-  const p = await ctx.newPage();
-  const erros = [];
-  p.on('pageerror', (e) => erros.push(String(e)));
-  await p.goto(`${url}#/designer/producoes`);
-  await abrirCard(p, { claquete: CLAQUETE });
+  const tela = await abrirTela(b, servidor, 'producoes', { pessoa: email, vocab: VOCAB, contexto: { viewport: { width: w, height: h }, isMobile: ap === 'celular', hasTouch: toque || w < 1000, deviceScaleFactor: 1 } });
+  const { ctx, p, erros } = tela;
+  await abrirCard(tela, { claquete: CLAQUETE });
   await p.getByRole('dialog').locator('.cu').waitFor();
   await p.waitForTimeout(900);
   const caixa = await p.evaluate(([s, curto]) => {
@@ -243,7 +238,7 @@ async function principal() {
     ];
     for (const v of voltas) {
       const nome = `${v.visao}/${v.ap}/${v.area}/${v.fonte}`;
-      const r = await volta(b, s.url, v);
+      const r = await volta(b, s, v);
       try {
         assert.deepEqual(r.erros, [], `${nome}: sem erro na página`);
         assert.ok(r.desce.rolou > 0, `${nome}: a área rolou`);
@@ -262,7 +257,7 @@ async function principal() {
       }
     }
     // pouco para rolar (até 180 px): a cabeça fica
-    const curto = await volta(b, s.url, { visao: 'designer', ap: 'computador', area: 'lado', fonte: 'roda', curto: true });
+    const curto = await volta(b, s, { visao: 'designer', ap: 'computador', area: 'lado', fonte: 'roda', curto: true });
     try {
       assert.equal(curto.desce.pMax, 0, 'com pouco para rolar, a cabeça não encolhe');
       console.log('ok pouco para rolar');

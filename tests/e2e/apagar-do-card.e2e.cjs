@@ -20,7 +20,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync, readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { abrirCard } = require('./chegar.cjs');
+const { abrirTela, abrirCard } = require('./chegar.cjs');
 const { checksVerdes, itensDoMenuDoCard, noMenuDoCard } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
@@ -53,17 +53,10 @@ const PAUTA = [naPauta('recPtShow', SHOW), naPauta('recPtNovela', NOVELA)];
 const arte = (id, n, claquete) => ({ id, fields: { card_ID: card(n), claquete, status: '["ENTRADA"]', entregue: false, arquivado: false, designers: null, artes: 'VINHETA | HOJE', praca: 'SP', filme: null, data_entrada: sp(mais(hoje, -1), '10:00') } });
 const ARTE = [arte('recArShow', 1, SHOW), arte('recArNovela', 2, NOVELA)];
 
-async function entrar(navegador, url, email, hash, opcoes = {}) {
-  const ctx = await navegador.newContext({ viewport: { width: 1440, height: 900 }, extraHTTPHeaders: { 'cf-access-authenticated-user-email': email }, ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}), ...opcoes });
-  await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(email), url }]);
-  await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: VOCAB }));
-  const p = await ctx.newPage();
-  const erros = [];
-  p.on('pageerror', (e) => erros.push(String(e)));
-  await p.goto(`${url}${hash}`);
-  await p.locator('.prod-card').first().waitFor({ timeout: 15000 });
-  await p.waitForTimeout(700);
-  return { ctx, p, erros };
+async function entrar(navegador, servidor, email, tela, opcoes = {}) {
+  const t = await abrirTela(navegador, servidor, tela, { pessoa: email, vocab: VOCAB, contexto: opcoes });
+  await t.p.locator('.prod-card').first().waitFor({ timeout: 15000 });
+  return t;
 }
 const capturar = async (p, nome) => {
   if (!CAPTURAS) return;
@@ -110,13 +103,13 @@ async function coerente(p, onde) {
 }
 
 /** As capturas: a designer e o editor, o mesmo card, no computador e no celular, no claro e no escuro. */
-async function asCapturas(navegador, url) {
+async function asCapturas(navegador, servidor) {
   for (const [onde, opcoes] of [['computador', {}], ['celular', devices['iPhone 13']]])
     for (const tema of ['light', 'dark']) {
       const nome = `${onde}-${tema === 'dark' ? 'escuro' : 'claro'}`;
-      for (const [quem, email, hash] of [['designer', DORA, '#/designer/producoes'], ['editor', CARLA, '#/editor/producoes']]) {
+      for (const [quem, email, hash] of [['designer', DORA, 'producoes'], ['editor', CARLA, 'producoes-da-edicao']]) {
         if (ANTES && (quem === 'editor' || nome !== 'computador-claro')) continue;
-        const { ctx, p, erros } = await entrar(navegador, url, email, hash, { ...opcoes, colorScheme: tema });
+        const { ctx, p, erros } = await entrar(navegador, servidor, email, hash, { ...opcoes, colorScheme: tema });
         const show = await abrirOCard(p, 'Show da Tarde');
         if (!ANTES) {
           await coerente(p, `${quem} ${nome}, o card`);
@@ -162,7 +155,7 @@ async function asCapturas(navegador, url) {
 
 /** O apagar de verdade: só no PROMeiro com o desfazer, e com o Trello depois do prazo. */
 async function oApagar(navegador, s, trello) {
-  const { ctx, p, erros } = await entrar(navegador, s.url, DORA, '#/designer/producoes');
+  const { ctx, p, erros } = await entrar(navegador, s, DORA, 'producoes');
   const contagem = () => p.locator('.quadro-coluna[data-alvo="promeiro:pracas/entrada"] .quadro-coluna-n').innerText();
   assert.deepEqual((await naColuna(p, 'entrada')).sort(), [NOVELA, SHOW].sort());
   const antes = await contagem();
@@ -271,7 +264,7 @@ async function principal() {
   const navegador = await chromium.launch();
   let falhou = false;
   try {
-    await asCapturas(navegador, s.url);
+    await asCapturas(navegador, s);
     if (!ANTES) {
       await ladoALado(navegador);
       await oApagar(navegador, s, estado);
