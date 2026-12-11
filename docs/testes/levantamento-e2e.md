@@ -197,6 +197,28 @@ A medida dessas 33 é o tempo até a falha. Em 27 delas, a falha vem no primeiro
 - **O custo fixo.** Do começo do processo ao fim do primeiro contexto, menos um contexto típico, a mediana é 6 s por bateria: o servidor, o Vite com o cache vazio na pasta temporária e a primeira compilação das telas.
 - **Como rodar:** `npm run e2e:tudo` roda todas as baterias com 3 ao mesmo tempo, cada uma com a pasta temporária dela, e imprime a tabela com o tempo, o ok e a linha do erro de cada uma. `E2E_SO=conversa` filtra por nome (vários, separados por vírgula), `E2E_JUNTAS=n` muda quantas rodam juntas e `E2E_ECO=1` repete a saída de cada bateria. O orquestrador é o `tests/e2e/orquestrador.cjs`, o mesmo do `e2e:producoes`.
 
+## As baterias em partes
+
+O `tests/e2e/em-partes.cjs` é o que as baterias juntas têm em comum com as Produções (#456). Cada bateria tem um arquivo de entrada (`card-texto.e2e.cjs`, `conversa.e2e.cjs`, `escrita.e2e.cjs`, `fila.e2e.cjs`, `cadastros.e2e.cjs`) e uma pasta com um arquivo por parte, que exporta `rodar()`.
+
+- Sem nada, cada parte roda num processo, com o servidor e o Vite dela, no máximo `PARALELO=n` ao mesmo tempo (o padrão é o número de processadores menos um), e no fim sai a tabela com o tempo e o ok de cada uma. Dentro do `e2e:tudo`, a bateria roda uma parte de cada vez (`PARALELO=1`), como o `producoes`.
+- `PARTE=nome` roda só aquela parte, no processo atual: `PARTE=escrever-celular npm run e2e:escrita`. Cada parte é uma das baterias de antes, inteira, com o mesmo nome; as partes de `card-texto`, `conversa` e `escrita` ficam em `tests/e2e/<bateria>/<parte>.cjs`.
+- O que sai do `package.json`: `e2e:texto-no-card`, `texto-pronto`, `texto-largo`, `descricao-acima-do-roteiro`, `sem-arquivo-no-card`, `rolagem-do-card`, `conversa-no-card`, `imagem-na-conversa`, `voz-na-conversa`, `conversa-com-teclado`, `transcricao-da-voz`, `escrever`, `escrever-celular`, `comecar`, `escrever-juntos`, `colunas`, `comentarios`, `sugestoes`, `aprovacao`, `enviar`, `artes-recolher`, `roteiros`, `textura`, `perfil`, `cards-de-filme` e `cadastros-sem-teable`. Entram `e2e:card-texto`, `e2e:conversa`, `e2e:escrita`, `e2e:fila` e `e2e:cadastros`. O `e2e:tudo` acha todos pelo `package.json`, e o `E2E_SO=escrita` filtra a bateria.
+- O orquestrador passou a contar também as linhas que começam com `✔`, não só com `ok`: várias baterias contam o que passou assim, e o `e2e:tudo` mostrava 0 para elas.
+
+Antes e depois, rodadas com a máquina disputada (carga média de 12 a 20):
+
+| Bateria | Antes (ok, s somados) | Depois (ok, s) |
+| --- | --- | --- |
+| `card-texto` | 11 ok (5 das 7 falhavam), 565 s | 16 ok, 415 s |
+| `conversa` | 19 ok na rodada, 22 com a `transcricao-da-voz` sozinha, 382 s | 19 ok na rodada, 22 com ela sozinha, 369 s |
+| `escrita` | 87 ok, 703 s | 87 ok (72 na rodada, mais `comecar` e `troca-da-folha` sozinhas), 603 s |
+| `fila` | 10 ok, 32 s | 10 ok, 30 s |
+| `cadastros` | 18 ok, 95 s | 18 ok, 109 s |
+| `producoes` | 48 ok, 1.592 s | 50 ok, 1.591 s |
+
+A soma dos tempos quase não muda: cada parte ainda sobe o servidor dela. O ganho é de manutenção: a Produção do texto do card e o cadastro da escrita deixaram de ter uma cópia por bateria, e o `PARTE=` roda uma parte sem a bateria inteira. O `package.json` perdeu 26 scripts e ganhou 5.
+
 ## As repetições
 
 Cada caso diz o que se repete, a proposta e o que se perde. "Nada" quer dizer que outra bateria, ou a parte que fica, continua conferindo a mesma coisa na mesma tela.
@@ -243,11 +265,15 @@ Proposta: tudo isso entra no helper único de chegar à tela (abaixo): ele junta
 
 Proposta: juntar em `e2e:card-texto`, em partes como a das Produções; o `sem-arquivo-no-card` vira uma conferência dentro do `texto-no-card`. Perde-se: nada; o que muda é o número de servidores e de Vites frios.
 
+**Feito (#556).** O `e2e:card-texto` tem sete partes em `tests/e2e/card-texto/`: `texto-no-card`, `texto-pronto`, `texto-largo`, `descricao-acima-do-roteiro`, `sem-arquivo-no-card`, `rolagem-do-card` e `linha-do-tempo-sobe`. A Produção "SUPERCHEF 5/12 SP" (a lista de artes, os designers, os eventos e o `semear` do roteiro) mora no `card-texto/comum.cjs`, e as partes só dizem as versões que guardam. O `sem-arquivo-no-card` ficou como parte própria, e não como passo do `texto-no-card`: ele semeia versões que vieram de arquivo, e o `texto-no-card` confere a linha da versão com outras versões, então os dois não cabem no mesmo roteiro. Cinco partes (`texto-pronto`, `texto-largo`, `descricao-acima-do-roteiro`, `sem-arquivo-no-card` e `linha-do-tempo-sobe`) falhavam antes, porque clicavam no meio do card do quadro e o painel não abria; passaram a abrir pelo `abrirCard`.
+
 ### 8. As baterias da conversa do card
 
 `conversa-no-card`, `imagem-na-conversa`, `voz-na-conversa`, `conversa-com-teclado` e `transcricao-da-voz` usam o `montar()` das Produções e abrem o mesmo card, cada uma com o seu servidor. A parte `caminhos-e-conversa` das Produções também confere a conversa.
 
 Proposta: juntar as cinco em `e2e:conversa`, em partes. Conferir se o passo `aConversa` da parte `caminhos-e-conversa` repete o `conversa-no-card` (os dois medem a conversa dentro do card) e, se repetir, ficar só com um. Perde-se: nada.
+
+**Feito (#556).** O `e2e:conversa` tem cinco partes em `tests/e2e/conversa/`: `conversa-no-card`, `imagem-na-conversa`, `voz-na-conversa`, `conversa-com-teclado` e `transcricao-da-voz`; cada uma sobe o `montar()` das Produções com as opções que precisa (o microfone falso, o n8n falso). O `aConversa` não repete o `conversa-no-card`: um confere o painel ao lado do card, de 360 px, a menção com @, a resposta e o aviso do Edu; o outro, a gaveta por dentro do card, no mesmo topo e no mesmo pé, o campo de uma linha e as janelas estreitas do computador. Os dois ficam.
 
 ### 9. A escrita com os mesmos cadastros
 
@@ -255,15 +281,21 @@ Proposta: juntar as cinco em `e2e:conversa`, em partes. Conferir se o passo `aCo
 
 Proposta: uma montagem só (`escrita/comum.cjs`), como a `producoes/comum.cjs`, e as treze como partes de `e2e:escrita`. As conferências continuam todas. Perde-se: nada.
 
+**Feito (#556).** O `e2e:escrita` tem 14 partes em `tests/e2e/escrita/` (as treze e a `troca-da-folha`, que era órfã). O `escrita/comum.cjs` tem o que era igual nas treze cópias: as variáveis do cadastro, a leitura do Teable falso (que só responde a leituras) e o `subirEscrita(tabelas)`. As tabelas de pessoas ficam em cada parte, porque cada uma tem as suas (a Marina e o Davi, a Bia da coordenação, o Júlio). As partes mantêm os nomes dos scripts de antes: `PARTE=escrever-celular`, `PARTE=comecar`, `PARTE=colunas`, `PARTE=roteiros`, `PARTE=textura`, `PARTE=perfil` e assim por diante.
+
 ### 10. Os filmes nas Produções
 
 O `cards-de-filme` (#239) confere os cards de filme nas Produções, nos blocos de antes (`.prod-bloco[data-praca="FILMES"]`). A parte `filmes` das Produções confere os filmes e o pôster no card, já no quadro.
 
 Proposta: levar ao `filmes` das Produções o que o `cards-de-filme` tem e ele não tem (o card lido da lista dos filmes no Trello falso e gravado como Produção, o legado sem designer) e apagar o `cards-de-filme`. Perde-se: nada, depois da passagem; antes dela, a leitura do Trello dos filmes.
 
+**Feito (#556), em parte.** O `cards-de-filme` virou o passo `cards-de-filme` da parte `filmes` das Produções (`producoes/cards-de-filme.cjs`), e o script `e2e:cards-de-filme` saiu. Ele não foi fundido nos dados do `producoes/comum.cjs`: o Trello falso dos filmes (a lista, o separador, o IGNORAR, a sessão ligada ao filme) mudaria a contagem de cards das outras 15 partes. Por isso o passo sobe o servidor dele (`servidorProprio` na lista de passos), e a parte `filmes` roda os dois. Rodar só ele: `SO=cards-de-filme npm run e2e:producoes`.
+
 ### 11. Os órfãos
 
 Os cinco arquivos sem script não rodam. Proposta: o `linha-do-tempo-sobe` entra no `e2e:card-texto` (caso 7); o `rubrica-da-revisao` e o `data-fim-de-semana` entram numa bateria da Fila; o `troca-da-folha` entra na da escrita (caso 9); o `cadastros-complementos` entra junto do `cadastros-sem-teable`. Cada um precisa de uma rodada verde antes; o que estiver velho demais para valer a pena se apaga, com o que perde escrito no ticket.
+
+**Feito (#556).** Os cinco rodaram verdes (o `linha-do-tempo-sobe` depois de abrir o card pelo `abrirCard`) e entraram: `linha-do-tempo-sobe` no `e2e:card-texto`, `troca-da-folha` no `e2e:escrita`, `rubrica-da-revisao` e `data-fim-de-semana` no novo `e2e:fila` e `cadastros-complementos` com o `cadastros-sem-teable` no novo `e2e:cadastros` (partes `sem-teable` e `complementos`). Nenhum foi apagado.
 
 ### 12. As baterias de duas pessoas
 
@@ -405,7 +437,7 @@ Cada fatia entra verde: a suíte e2e não fica pior do que estava antes dela.
 4. **Os modos de conferência e visual.** O `variantes.cjs`, o `E2E_MODO` e o `CAPTURAS` ligando o visual; o `abrirTela` recebe a variante. Migrar os laços de tema, aparelho e estilo em lotes que entram verdes: o Hoje (7), o card (pelo `producoes/comum.cjs`), a escrita, a Pauta, o resto. Bloqueado por: 1. Bloqueia: 5, 8.
 5. **O Hoje numa bateria e os estilos no `temas`.** Os casos 2 e 3: o `e2e:hoje` em partes, o Hoje de cada papel na volta do `temas`, o `raio-e-risco` como conferência do `temas`, os laços de estilo das outras só no modo visual. Bloqueado por: 3 e 4.
 6. **O orquestrador comum e o `e2e:tudo`.** Tirar o orquestrador do `producoes.e2e.cjs` para um módulo comum e criar o `e2e:tudo`, 3 ao mesmo tempo, com a tabela de tempos. Entra verde porque só soma um comando; as baterias continuam as mesmas. Bloqueado por: nada (rende mais depois do 2). Bloqueia: 7, 8.
-7. **Juntar as baterias com a mesma montagem.** Os casos 7, 8, 9, 10 e 11: `e2e:card-texto`, `e2e:conversa`, `e2e:escrita` em partes; o `sem-arquivo-no-card` dentro do `texto-no-card`; o `cards-de-filme` levado à parte `filmes`; os órfãos ligados ou apagados. Cada junção é uma fatia verde. Bloqueado por: 2 e 6.
+7. **Juntar as baterias com a mesma montagem.** Os casos 7, 8, 9, 10 e 11: `e2e:card-texto`, `e2e:conversa`, `e2e:escrita` em partes; o `sem-arquivo-no-card` dentro do `texto-no-card`; o `cards-de-filme` levado à parte `filmes`; os órfãos ligados ou apagados. Cada junção é uma fatia verde. Bloqueado por: 2 e 6. Entregue no #556: veja a seção "As baterias em partes".
 8. **O mapa de tela para baterias e o `e2e:mexidas`.** O `mapa.cjs`, o teste do mapa no vitest e o comando da rodada curta, com o modo visual quando o diff mexe no visual. Bloqueado por: 4 e 6. Bloqueia: 10.
 9. **A coerência num lugar só.** Os casos 4, 5 e 6: o `busca-no-topo` com todas as telas e as outras sem o `lugarDaLupa`; a unha e o check verde só na varredura do modo visual; o "nada vaza" e os erros da página dentro do helper. Bloqueado por: 1 e 4.
 10. **O `gestao.md` e o briefing.** Acrescentar as três linhas da seção "Onde isso entra no `docs/agents/gestao.md`". Bloqueado por: 8.

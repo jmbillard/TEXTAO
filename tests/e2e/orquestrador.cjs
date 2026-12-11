@@ -39,7 +39,7 @@ async function orquestrar(itens, { limite, eco = true, rotulo = 'item', sufixo =
           const partes = (resto + d).split('\n');
           resto = partes.pop();
           for (const l of partes) {
-            if (/^(\[[^\]]+\] )?ok\b/.test(l)) oks++;
+            if (/^(\[[^\]]+\] )?(ok\b|✔)/.test(l)) oks++;
             if (eco) escrever(`[${item.nome}] ${l}`);
           }
         });

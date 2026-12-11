@@ -2,6 +2,7 @@
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
+const { cardsDeFilme } = require('./cards-de-filme.cjs');
 const { ANEXOS_NO_TRELLO, CHEFE, COMPUTADOR, EDU, LIA, SHORT_LINKS, VIDEO, VOCAB, abrir, agora, capturarOCardEm, card, cardDe, coluna, devices, dm, ladoALado, mudarNoCard, quieta } = require('./comum.cjs');
 
 /**
@@ -472,6 +473,8 @@ async function asFotosDo294(navegador, url, db) {
 const passos = [
   ['filmar', (c) => filmar(c.navegador, c.url, c.db, c.api)],
   ['asFotosDo283', (c) => asFotosDo283(c.navegador, c.url, c.db, c.api, c.chamadasAoTrello, c.app)],
+  // #239: os cards de filme lidos do Trello falso dos filmes (a lista, o legado sem designer, o "Produzir" espelhado); sobe o servidor dele
+  ['cards-de-filme', () => cardsDeFilme(), { servidorProprio: true }],
 ];
 
 module.exports = { passos, funcoes: { filmar, asFotosDo282, fusoEmOutroDia, asFotosDo283, asFotosDo294 } };

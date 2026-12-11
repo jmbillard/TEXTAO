@@ -23,7 +23,9 @@ if (!nomes.length) {
 }
 
 // A mais pesada primeiro, para a cauda da rodada não esperar por ela.
-const PRIMEIRAS = ['producoes', 'menus-sem-sombra', 'configuracao', 'lista-reescreve', 'pauta'];
+const PRIMEIRAS = ['producoes', 'escrita', 'card-texto', 'menus-sem-sombra', 'configuracao', 'lista-reescreve', 'pauta'];
+// As baterias em partes (#456, #556): cada uma já roda as partes dela em processos, `PARALELO` ao mesmo tempo.
+const EM_PARTES = new Set(['producoes', 'card-texto', 'conversa', 'escrita', 'fila', 'cadastros']);
 nomes.sort((a, b) => (PRIMEIRAS.includes(b) ? 1 : 0) - (PRIMEIRAS.includes(a) ? 1 : 0) || PRIMEIRAS.indexOf(a) - PRIMEIRAS.indexOf(b));
 
 const limite = Math.max(1, Number(process.env.E2E_JUNTAS) || 3);
@@ -33,8 +35,8 @@ const itens = nomes.map((nome) => {
     nome,
     comando: `npm run --silent e2e:${nome}`,
     shell: true,
-    // O `e2e:producoes` já roda as partes dele em paralelo; dentro do `tudo` ele vai uma de cada vez, para não somar processos.
-    env: { ...(nome === 'producoes' ? { PARALELO: '1' } : {}) },
+    // As baterias em partes rodam as partes em paralelo; dentro do `tudo` elas vão uma de cada vez, para não somar processos.
+    env: { ...(EM_PARTES.has(nome) ? { PARALELO: '1' } : {}) },
     antes() {
       pasta = mkdtempSync(join(tmpdir(), `tudo-e2e-${nome}-`));
       this.env.TMPDIR = pasta;
