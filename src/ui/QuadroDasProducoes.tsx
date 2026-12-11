@@ -61,6 +61,10 @@ export interface PropsDoQuadro {
   aviso?: ReactNode;
   /** na busca, a Entregue não começa recolhida: o achado fica à vista */
   buscando?: boolean;
+  /** a volta da revisão: o card que estava aberto (o id) fica à vista, com a coluna e o subgrupo dele abertos e a tela rolada até ele */
+  revelar?: string;
+  /** o card já foi revelado (a volta não repete na próxima desenhada) */
+  aoRevelar?: () => void;
 }
 
 /** O lugar de uma coluna no quadro, pela chave "conjunto/coluna". */
@@ -519,6 +523,29 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
     guardar: (ids: string[]) => mudarEscolha({ ordem: { ...escolha.ordem, [opcao]: mudarAOrdemDosConjuntos(ordemDosConjuntos, ids) } }, true),
   };
 
+  // a volta da revisão: o card de antes à vista, mesmo na coluna ou no subgrupo que voltaram recolhidos (os começos
+  // recolhidos: a Entregue e os dias antigos dela). A tela rola até ele depois da dobra, se ele não estiver na janela
+  const revelando = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(revelando.current), []);
+  useLayoutEffect(() => {
+    if (!p.revelar) return;
+    const card = quadro.current?.querySelector<HTMLElement>(`.prod-card[data-producao="${CSS.escape(p.revelar)}"]`);
+    if (!card) return;
+    p.aoRevelar?.();
+    const coluna = card.closest<HTMLElement>('.quadro-coluna');
+    const subgrupo = card.closest<HTMLElement>('.quadro-subgrupo');
+    const k = coluna?.dataset.alvo;
+    if (!k) return;
+    const colunaRecolhida = coluna.hasAttribute('data-recolhida');
+    const dia = subgrupo?.querySelector('.prod-dia[data-recolhido]') ? subgrupo.dataset.sub : undefined;
+    if (colunaRecolhida) setRecolhidas((r) => ({ ...r, [k]: false }));
+    if (dia) setSubEscolhidos((r) => ({ ...r, [`${k}|${dia}`]: false }));
+    if (!colunaRecolhida && !dia) return;
+    revelando.current = setTimeout(() => {
+      const r = card.getBoundingClientRect();
+      if (r.top < 0 || r.bottom > innerHeight) card.scrollIntoView({ block: 'center' });
+    }, 400);
+  });
   // o deslize: as colunas que mudam de lugar (a alça, as que aparecem) e os cards que mudam de lugar na lista
   useDeslize(quadro, '.quadro-coluna:not([data-no-ar] .quadro-coluna)', 'data-alvo', vistos.map((x) => `${x.j.id}:${x.colunas.map((c) => c.id).join('+')}`).join(','), { chegada: false, esmaecer: false, maximo: Infinity });
   useDeslize(quadro, '.quadro-cards > .vaga-y:not(.saindo) > .vaga-dentro > .quadro-lugar[data-de]', 'data-de', JSON.stringify([vistos.map((x) => x.colunas.map((c) => c.cards.map((y) => `${y.id}:${y.etapa}`))), p.ordem, escolha.subgrupo, filtros]), { chegada: false, esmaecer: false });

@@ -277,33 +277,39 @@ Hoje há 49 funções `abrir()` em 49 arquivos, com cerca de 40 assinaturas dife
 
 ### A interface
 
-Um módulo, `tests/e2e/chegar.cjs`, com duas funções e uma tabela:
+Um módulo, `tests/e2e/chegar.cjs` (#550), com três funções e duas tabelas:
 
 ```js
-const { abrirTela, abrirCard } = require('./chegar.cjs');
+const { abrirTela, abrirCard, fecharCard } = require('./chegar.cjs');
 
 // Um contexto novo, já na tela, pronta para conferir.
 const tela = await abrirTela(navegador, servidor, 'producoes', {
   pessoa: LIA,            // o e-mail; padrão: a Lia
   tema: 'claro',          // 'claro' | 'escuro'; padrão: 'claro'
   aparelho: 'computador', // 'computador' | 'largo' | 'tablet' | 'celular' | 'deitado'
-  id,                     // para as telas de um item: 'campanha', 'roteiro', 'revisao'
+  id,                     // para as telas de um item: a 'campanha'
   preferencias,           // o que a pessoa guardou (o quadro, o estilo), gravado pela API antes de abrir
+  vocab,                  // o vocabulário servido no lugar do do servidor
+  contexto,               // opções do Playwright por cima do aparelho e do tema (reducedMotion, timezoneId…)
+  antes,                  // async ({ ctx, p }) antes de ir ao endereço: um relógio, uma rota
 });
-// tela = { p, ctx, erros, pedidosAoTrello, fechar() }
+// tela = { nome, p, ctx, erros, pedidosAoTrello, fechar() }
 
 // O card de uma Produção, aberto nessa tela: espera sair o "Lendo a Produção…" e a claquete no título.
-const painel = await abrirCard(tela, { claquete: 'Festa na Praça' }); // ou { producao: id }
+const painel = await abrirCard(tela, { claquete: 'Festa na Praça' }); // ou { producao: id }; a claquete pode ser RegExp
+await fecharCard(tela);
+await tela.fechar(); // fecha o contexto e confere que não houve erro na página nem pedido ao Trello
 ```
 
-- `abrirTela` esconde: o cabeçalho e o cookie da pessoa; o tamanho de cada aparelho (uma tabela `APARELHOS` só, com o iPhone 13 do Playwright no celular); a densidade 2 quando há `CAPTURAS`; o tour visto; o endereço de cada tela; a espera pelo sinal de pronta de cada tela; e a espera das animações. Junta os erros da página e os pedidos ao Trello, e o `fechar()` confere que não houve nenhum (com uma opção para a bateria que espera algum).
-- `abrirCard` sabe, para cada tela que abre a `ProducaoAberta` (as Produções, as Produções da edição, o Hoje, a Fila e a Agenda, a página da campanha, a Pauta), onde está o card daquela Produção e onde clicar. Devolve o painel já aberto. Fecha no `tela.fechar()` ou num `fecharCard(tela)`.
-- Erros: quando a tela não fica pronta ou o card não abre, a mensagem diz a tela, o seletor esperado e o tempo ("Produções: não ficou pronta em 15 s (esperava .quadro-coluna)"). Hoje cada bateria estoura com o seletor dela, e não dá para saber de cara se o problema é a tela ou o teste.
-- A tabela `TELAS` (nome, endereço, sinal de pronta e onde está o card) é o único lugar a mudar quando o desenho de uma tela muda. No caso do #520, seria uma linha.
+- `abrirTela` esconde: o cabeçalho e o cookie da pessoa; o tamanho de cada aparelho (uma tabela `APARELHOS` só, com o iPhone 13 do Playwright no celular e o iPad Mini no tablet); a densidade 2 quando há `CAPTURAS`; o tour visto; o endereço de cada tela; a espera pelo sinal de pronta de cada tela; e a espera das animações (o `assentou`, que mora aqui e o `producoes/comum.cjs` reexporta). Junta os erros da página e os pedidos ao Trello, e o `fechar()` confere que não houve nenhum (`fechar({ conferir: false })` só fecha, para a bateria que espera algum).
+- No lugar do nome, `abrirTela` aceita um endereço `#/…` fora da tabela: monta o contexto do mesmo jeito e só vai até lá, sem esperar sinal nenhum. É o caminho do `abrir()` do `producoes/comum.cjs`, que recebe o endereço de cada parte, e das baterias até a migração (#551).
+- `abrirCard` sabe, para cada tela que abre a `ProducaoAberta` (as Produções, as Produções da edição, o Hoje, a Agenda da Fila, a página da campanha, a Pauta), onde está o card daquela Produção, como abrir a coluna ou o bloco recolhido em que ele está e onde clicar. Devolve o painel já aberto. Recebe a tela do `abrirTela` ou a página aberta de outro jeito (a tela sai do endereço dela). O `cardDe(tela, alvo)` devolve o card sem abrir: o `cardDe` do `producoes/comum.cjs` é ele, na tela das Produções.
+- Erros: quando a tela não fica pronta ou o card não abre, a mensagem diz a tela, o seletor esperado e o tempo ("Produções: não ficou pronta (esperava .quadro-coluna) em 30 s"). Antes, cada bateria estourava com o seletor dela, e não dava para saber de cara se o problema era a tela ou o teste.
+- A tabela `TELAS` (nome, endereço, sinal de pronta, onde está o card e onde clicar) é o único lugar a mudar quando o desenho de uma tela muda. No caso do #520, seria uma linha. As telas: `producoes`, `producoes-da-edicao`, `hoje`, `agenda`, `campanha` e `pauta`.
 
 ### Onde mora e como se testa
 
-Em `tests/e2e/chegar.cjs`, ao lado do `coerencia.cjs`. A costura é o servidor que o `subir()` ou o `montar()` devolvem (`{ url, api }`): o helper não sobe servidor nem semeia dados, só chega. O teste dele é o `e2e:abrir-o-card`, que já confere o card abrindo de toda tela: ele passa a percorrer a tabela `TELAS` e chamar `abrirCard` em cada uma, e roda primeiro sempre que o helper ou uma tela da tabela muda.
+Em `tests/e2e/chegar.cjs`, ao lado do `coerencia.cjs`. A costura é o servidor que o `subir()` ou o `montar()` devolvem (`{ url, api }`): o helper não sobe servidor nem semeia dados, só chega. O teste dele é o `e2e:abrir-o-card`, que percorre a tabela `TELAS` e chama `abrirCard` em cada uma; falha se uma tela da tabela ficar sem passo. A Pauta e as Produções da edição, que leem a pauta da edição, têm o passo no `pauta.e2e.cjs` (`SO=abrir-o-card`), que o `e2e:abrir-o-card` também roda. Ele roda primeiro sempre que o helper ou uma tela da tabela muda.
 
 Pelo teste da exclusão: apagar o `chegar.cjs` devolveria essa complexidade a cerca de 60 arquivos, então o módulo fica.
 
@@ -312,6 +318,7 @@ Pelo teste da exclusão: apagar o `chegar.cjs` devolveria essa complexidade a ce
 - Todas as que definem um `abrir()` ou `entrar()` próprio (o `abrir()` delas some, ou vira uma linha que chama o `abrirTela`): `ao-vivo`, `apagar-do-card`, `aprovacao`, `areas`, `arte-do-trello`, `artes-recolher`, `busca-do-card`, `busca-no-topo`, `cadastros-sem-teable`, `cadeado`, `campanhas`, `cards-de-filme`, `colunas`, `comecar`, `comentarios`, `configuracao`, `correcoes`, `demonstracao`, `descricao-acima-do-roteiro`, `designer-do-card`, `duplicadas`, `enfeites`, `enviar`, `escrever`, `escrever-celular`, `escrever-juntos`, `ficha`, `folha-alinhada`, `fora-do-texto`, `gantt`, `historico`, `hoje-do-administrador`, `hoje-do-editor`, `hoje-do-produtor-da-edicao`, `hoje-do-produtor-do-design`, `hoje-do-redator`, `hoje-escala`, `inicio`, `linha-do-tempo-da-escrita`, `lista-reescreve`, `minimapa`, `montar-pauta`, `montar-pauta-juntos`, `nascimento-da-producao`, `padeiros`, `pauta`, `pauta-sem-teable`, `perfil`, `producoes-da-edicao`, `revisao-do-bbb`, `revisao-no-topo`, `roteiro-pela-pauta`, `roteiros`, `sem-arquivo-no-card`, `sugestoes`, `temas`, `texto-no-card`, `textura`, `usabilidade`, e os órfãos `cadastros-complementos`, `linha-do-tempo-sobe` e `troca-da-folha` (59 baterias e 3 órfãos).
 - Todas as que abrem o card: `abrir-o-card`, `agenda`, `ao-vivo`, `apagar-do-card`, `arte-do-trello`, `banco-de-atracoes`, `banco-de-filmes`, `botoes-de-icone`, `campanhas`, `card-tela-cheia`, `cards-de-filme`, `configuracao`, `conversa-com-teclado`, `conversa-no-card`, `demonstracao`, `descricao-acima-do-roteiro`, `designer-do-card`, `dica`, `editor`, `enviar`, `ficha`, `filmes-agenda`, `fora-do-texto`, `gantt`, `hoje-do-editor`, `hoje-escala`, `imagem-na-conversa`, `inicio`, `linha-do-tempo-da-escrita`, `lista-reescreve`, `nascimento-da-producao`, `pauta`, `producoes-da-edicao`, `raio-e-risco`, `revisao-do-bbb`, `rolagem-do-card`, `roteiro-pela-pauta`, `sem-arquivo-no-card`, `seletor-do-card`, `temas`, `texto-largo`, `texto-no-card`, `texto-pronto`, `transcricao-da-voz`, `usabilidade`, `volta-da-revisao`, `voz-na-conversa` (47 baterias).
 - As partes das Produções, pelo `producoes/comum.cjs`, cujo `abrir()` e `cardDe()` passam a chamar o helper.
+- Já no #550: o `abrir()` e o `cardDe()` do `producoes/comum.cjs` chamam o helper; o `card-do-quadro.cjs` e o `atracaoDe` saíram, e as 15 baterias que os usavam abrem o card pelo `abrirCard`. O caminho até a tela delas continua o próprio, até o #551.
 
 ## Conferência e capturas
 

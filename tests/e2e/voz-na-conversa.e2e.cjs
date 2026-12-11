@@ -10,7 +10,8 @@
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
-const { montar, abrir, atracaoDe, assentou, LIA } = require('./producoes/comum.cjs');
+const { montar, abrir, assentou, LIA } = require('./producoes/comum.cjs');
+const { abrirCard } = require('./chegar.cjs');
 const { porNoCard } = require('./producoes/por-no-card.cjs');
 const CAPTURAS = process.env.CAPTURAS || '';
 const MICROFONE_FALSO = ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'];
@@ -26,7 +27,7 @@ async function abrirAConversa(c, viewport, colorScheme, { negar = false } = {}) 
     await p.reload();
   }
   await p.locator('.quadro-coluna').first().waitFor();
-  await atracaoDe(p, 'Festa na Praça').click();
+  await abrirCard(p, { claquete: 'Festa na Praça' });
   await p.getByRole('dialog').locator('.cu-area').waitFor();
   await p.locator('.conversa-do-card').waitFor({ timeout: 2000 }).catch(() => p.locator('.cu-conversa').click());
   await p.locator('.conversa-pe textarea').waitFor();

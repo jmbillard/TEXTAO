@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('../tour.e2e.cjs');
-const { ehPedidoAoTrello } = require('../coerencia.cjs');
+const { abrirTela, cardDe: cardNaTela, assentou } = require('../chegar.cjs');
 
 /** Os 44 px de toque, com a folga do arredondamento do subpixel (#335: a pílula media 43.99998 px, que é 44 na tela). */
 const DEDO = 44 - 0.01;
@@ -112,29 +112,22 @@ const QUADRO_DO_TRELLO = { colunas: 'trello', subgrupo: 'dia', ordem: {}, semSep
 /** O endereço da API do servidor montado (o `montar` deste processo). */
 let apiMontada = '';
 
+/** Abre a tela pelo helper (`chegar.cjs`), com o vocabulário fictício e o quadro na opção Trello; `leituras` junta as
+    leituras das Produções (a releitura a cada minuto). */
 async function abrir(navegador, url, opcoes, hash = '#/designer/producoes', { relogio = false, email = LIA, vocab = VOCAB, colunas = 'trello' } = {}) {
-  const ctx = await navegador.newContext({ extraHTTPHeaders: { 'cf-access-authenticated-user-email': email }, ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}), ...opcoes });
-  await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(email), url }]);
-  if (colunas === 'trello' && apiMontada) {
-    const r = await fetch(`${apiMontada}/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': email, 'content-type': 'application/json' }, body: JSON.stringify({ 'producoes.quadro': QUADRO_DO_TRELLO }) });
-    assert.equal(r.status, 200, 'o quadro na opção Trello');
-  }
-  // vocab null: o vocabulário de verdade do servidor (#281: a atração cadastrada entra nele)
-  if (vocab) await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: vocab }));
-  await ctx.route((u) => u.pathname === '/api/eu/tour', (r) => r.fulfill({ json: { ok: true } }));
-  const p = await ctx.newPage();
-  if (relogio) await p.clock.install();
-  const erros = [];
-  const aoTrello = [];
   const leituras = [];
-  p.on('pageerror', (e) => erros.push(String(e)));
-  p.on('request', (r) => {
-    // o pedido ao Trello é pelo endereço dele (o módulo TrelloEPracasDaConfiguracao.tsx, do Vite, não conta)
-    if (ehPedidoAoTrello(r.url())) aoTrello.push(r.url());
-    if (new URL(r.url()).pathname === '/api/producoes/por-praca') leituras.push(r.url());
+  const tela = await abrirTela(navegador, { url, api: apiMontada }, hash || '#', {
+    pessoa: email,
+    contexto: opcoes,
+    // vocab null: o vocabulário de verdade do servidor (#281: a atração cadastrada entra nele)
+    vocab,
+    preferencias: colunas === 'trello' && apiMontada ? { 'producoes.quadro': QUADRO_DO_TRELLO } : undefined,
+    async antes({ p }) {
+      if (relogio) await p.clock.install();
+      p.on('request', (r) => new URL(r.url()).pathname === '/api/producoes/por-praca' && leituras.push(r.url()));
+    },
   });
-  await p.goto(`${url}${hash}`);
-  return { ctx, p, erros, aoTrello, leituras };
+  return { ctx: tela.ctx, p: tela.p, erros: tela.erros, aoTrello: tela.pedidosAoTrello, leituras };
 }
 
 /** O nome do dia no balão do prazo, sem a marca ao lado (#293: o "plantão" no sábado e no domingo): é o que o card
@@ -187,11 +180,8 @@ const filtrosDaTela = (p) => p.locator(FILTROS);
 const filtroDaTela = (p, nome) => p.locator(FILTROS, { hasText: nome }).or(p.locator(`${FILTROS}[aria-label="${nome}"]`));
 const visualizacao = (p, id) => p.locator(`.dock-visualizacao [role="radio"][data-visualizacao="${id}"]`);
 
-// (#520: sem o que está saindo, a cópia que fecha a vaga de onde o card saiu)
-const cardDe = (p, claquete) => p.locator('.prod-card:not(.saindo .prod-card)', { has: p.locator('.prod-claquete', { hasText: claquete }) });
-
-/** A atração do card (o que se clica para abrir o card), no card leve do quadro. */
-const atracaoDe = (p, claquete) => cardDe(p, claquete).locator('.prod-atracao, .prod-leve-atracao').first();
+/** O card da claquete, como no quadro das Produções (o mesmo seletor em toda tela que tem o card das Produções). */
+const cardDe = (p, claquete) => cardNaTela({ nome: 'producoes', p }, { claquete });
 
 /** Onde estão os blocos e a área deles (em px da janela), e quanto a área rola. */
 const medidasDosBlocos = (p) =>
@@ -276,22 +266,6 @@ const movimento = (p) => p.evaluate(() => window.__movimento);
 /** Espera o movimento da tela parar (#159): as animações que têm fim. */
 // o trilho do tempo da caixinha do desfazer (8 s) não conta: esperar por ele fecharia a caixinha
 const quieta = (p) => p.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity && !a.effect?.target?.classList?.contains('desfazer-trilho')).map((a) => a.finished.catch(() => {}))));
-
-/**
- * Espera a tela assentar depois de uma ação (#456): dois quadros (a ação vira estilo e a transição começa) e, enquanto
- * houver animação ou transição com fim (as que não acabam nunca e o trilho do desfazer ficam de fora), espera por ela.
- * Troca a espera fixa de "um tempo que parecia bastar".
- */
-const assentou = (p) =>
-  p.evaluate(async () => {
-    const quadros = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
-    const correndo = () => document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity && a.playState === 'running' && !a.effect?.target?.classList?.contains('desfazer-trilho'));
-    await quadros();
-    for (let i = 0; i < 20 && correndo().length; i++) {
-      await Promise.all(correndo().map((a) => a.finished.catch(() => {})));
-      await quadros();
-    }
-  });
 
 /** O que o servidor escreveu no Trello: "MÉTODO /caminho ?consulta" (sem a chave e o token). */
 const escrito = (u, metodo) => {
@@ -628,4 +602,4 @@ async function capturarOCardEm(p, caminho) {
   await p.setViewportSize({ width, height: antes });
 }
 
-module.exports = { filtrosDaTela, filtroDaTela, visualizacao, aVista, montar, DEDO, RAIZ, chromium, devices, LIA, COMPUTADOR, RUI, CHEFE, EDU, CAPTURAS, VIDEO, GRAVACOES, VOCAB, DIA, agora, dm, ha, SEMANA, prazo, card, ANEXOS_NO_TRELLO, SHORT_LINKS, linha, PROJETOS, ARTE, abrir, nomeDoDia, semRolagemDeLado, capturar, textos, hash, coluna, claquetes, contas, abrirOTempo, frasesDoTempo, cardDe, atracaoDe, medidasDosBlocos, passamDaBorda, versoesNosCards, gravarMovimento, movimento, quieta, assentou, escrito, designersDe, artesDoCard, INDO, mudarNoCard, ehLeituraDoChecklist, ehLeituraDaLista, leiturasDaLista, semAsLeituras, arrastar, calmo, recolhidos, contasRecolhido, ordemNaTela, PDF_DE_MENTIRA, PARAGRAFO, DOC_DA_FESTA, capturarOCard, abrirAsPracas, segurar, ladoALado, capturarOCardEm, chromium, devices };
+module.exports = { filtrosDaTela, filtroDaTela, visualizacao, aVista, montar, DEDO, RAIZ, chromium, devices, LIA, COMPUTADOR, RUI, CHEFE, EDU, CAPTURAS, VIDEO, GRAVACOES, VOCAB, DIA, agora, dm, ha, SEMANA, prazo, card, ANEXOS_NO_TRELLO, SHORT_LINKS, linha, PROJETOS, ARTE, abrir, nomeDoDia, semRolagemDeLado, capturar, textos, hash, coluna, claquetes, contas, abrirOTempo, frasesDoTempo, cardDe, medidasDosBlocos, passamDaBorda, versoesNosCards, gravarMovimento, movimento, quieta, assentou, escrito, designersDe, artesDoCard, INDO, mudarNoCard, ehLeituraDoChecklist, ehLeituraDaLista, leiturasDaLista, semAsLeituras, arrastar, calmo, recolhidos, contasRecolhido, ordemNaTela, PDF_DE_MENTIRA, PARAGRAFO, DOC_DA_FESTA, capturarOCard, abrirAsPracas, segurar, ladoALado, capturarOCardEm, chromium, devices };

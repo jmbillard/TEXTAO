@@ -10,7 +10,7 @@
 const assert = require('node:assert/strict');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { abrirOCardDoQuadro } = require('./card-do-quadro.cjs');
+const { abrirCard } = require('./chegar.cjs');
 const { semear, ARTE, DESIGNERS, VOCAB, CLAQUETE, LIA, CHEFE, TAM } = require('./rolagem-do-card.e2e.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
@@ -32,7 +32,7 @@ async function volta(b, url, alcance) {
   const erros = [];
   p.on('pageerror', (e) => erros.push(String(e)));
   await p.goto(`${url}#/designer/producoes`);
-  await abrirOCardDoQuadro(p, CLAQUETE);
+  await abrirCard(p, { claquete: CLAQUETE });
   await p.getByRole('dialog').locator('.cu').waitFor();
   await p.waitForTimeout(900);
   const r = await p.evaluate(async ([alcance]) => {

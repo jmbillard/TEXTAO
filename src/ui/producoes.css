@@ -478,17 +478,13 @@ button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true
 .pa-artes li.toque:not(.editando) .txt b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pa-artes li.toque button.txt { cursor: pointer; }
 /* a apagada sai para o lado enquanto a vaga fecha; a que volta (o desfazer) e a incluída chegam com o fundo tingido */
-/* #548: o fogo e a IA de cada arte com o número do nível ao lado. Quem não muda vê o nível na cor, sem clique */
-.pa-artes .cx.com-nivel { width: auto; min-width: 26px; display: inline-flex; align-items: flex-end; justify-content: center; gap: 2px; }
-.pa-artes .cx.com-nivel .cx-pe { display: grid; justify-items: center; align-items: end; width: 24px; height: 24px; }
-.pa-artes .cx.com-nivel .numero-do-nivel { margin-bottom: 3px; }
+/* #548: o fogo e a IA de cada arte com o número do nível ao lado. Quem não muda vê o nível na cor, sem clique.
+   O número fica centrado na altura do ícone (o centro do fogo e o da estrelinha caem no centro da linha), nos dois botões */
+.pa-artes .cx.com-nivel { width: auto; min-width: 26px; display: inline-flex; align-items: center; justify-content: center; gap: 2px; }
+.pa-artes .cx.com-nivel .cx-pe { display: grid; justify-items: center; align-items: center; width: 24px; height: 24px; }
+.pa-artes .cx.com-nivel .numero-do-nivel, .pa-artes .pa-ia .numero-do-nivel { align-self: center; margin: 0; }
 .pa-artes .cx.com-nivel:hover .numero-do-nivel.do-fogo.nivel-1 { color: var(--tinta2); }
 .pa-artes li.marcada .cx .numero-do-nivel { opacity: 0.45; }
-/* no celular, o fogo sobe 10px do chão do botão de 44px (estilos.css): o número sobe junto, na mesma linha */
-@media (max-width: 600px) {
-  .pa-artes .cx.com-nivel .cx-pe, .pa-artes .cx.com-nivel .numero-do-nivel { align-self: end; }
-  .pa-artes .cx.com-nivel .numero-do-nivel { margin-bottom: 13px; }
-}
 .pa-artes .pa-ia { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 2px; min-width: 28px; height: 28px; padding: 0 2px; border: 0; border-radius: 8px; background: none; color: var(--tinta3); cursor: pointer; }
 .pa-artes .pa-ia:disabled { cursor: default; }
 .pa-artes .pa-ia:not(:disabled):hover .ia.n0 { opacity: 0.8; }
@@ -576,6 +572,13 @@ button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true
 @media (max-width: 600px) {
   .artes.so-lista.pa-artes { margin: 0 -16px; }
   .artes.so-lista.pa-artes li.pa-arte { padding: 0 10px 0 16px; }
+  /* a grade no celular: a linha vai de borda a borda do card (a seção tem 16px de recuo), a bolinha no x do "+ arte",
+     o nome encolhe com reticências e o fogo, a IA e os números ficam à vista, sem vazar */
+  .pa-artes-grade { margin: 0 -16px; grid-template-columns: 13px minmax(0, 1fr) auto auto auto 12px; column-gap: 2px; max-width: 100vw; }
+  .pa-artes-grade > .cu-artes.artes.so-lista.pa-artes { margin: 0; }
+  .pa-artes-grade .pa-titulo-arte { min-width: 0; }
+  .pa-artes-grade li.pa-arte > .arte-linha { overflow: hidden; }
+  .pa-artes-grade li.pa-arte .txt { min-width: 0; overflow: hidden; }
   .pa-topo h2 { font-size: 19px; }
   .pa-campo.direita .menu { left: 0; right: auto; }
 }

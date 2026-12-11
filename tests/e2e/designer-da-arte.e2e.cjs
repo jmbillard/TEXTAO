@@ -132,9 +132,9 @@ async function rodada(navegador, s, { tema, celular }) {
   const painel = await abrirOCard(p);
   const secao = painel.locator('.cu-secao[data-secao="artes"]');
 
-  // a arte sem ninguém: só o "+"
+  // a arte sem ninguém: só o ícone das pessoas
   const mais = linha(painel, 'HOJE').locator('button.pa-bolinhas-da-arte');
-  assert.equal(await mais.getAttribute('aria-label'), 'Pôr um designer em HOJE', `${onde}: o "+" da arte sem ninguém`);
+  assert.equal(await mais.getAttribute('aria-label'), 'Pôr designer nesta arte', `${onde}: o ícone das pessoas na arte sem ninguém`);
   assert.deepEqual(await bolinhasDe(painel, 'HOJE'), [], `${onde}: sem bolinha`);
   await capturar(p, `01-card-${nome}`);
 

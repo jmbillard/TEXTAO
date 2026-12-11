@@ -9,16 +9,15 @@
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
-const { montar, abrir, atracaoDe, assentou, LIA } = require('./producoes/comum.cjs');
+const { montar, abrir, assentou, LIA } = require('./producoes/comum.cjs');
+const { abrirCard } = require('./chegar.cjs');
 const CAPTURAS = process.env.CAPTURAS || '';
 if (CAPTURAS) mkdirSync(CAPTURAS, { recursive: true });
 
 const abrirOCard = async (c, viewport, opcoes = {}) => {
   const { ctx, p } = await abrir(c.navegador, c.url, { viewport, ...opcoes }, '#/designer/producoes', { email: LIA });
   await p.locator('.quadro-coluna').first().waitFor();
-  const festa = atracaoDe(p, 'Festa na Praça');
-  await festa.scrollIntoViewIfNeeded();
-  await festa.click();
+  await abrirCard(p, { claquete: 'Festa na Praça' });
   await p.getByRole('dialog').locator('.cu-area').waitFor();
   await assentou(p);
   return { ctx, p };
@@ -89,7 +88,7 @@ const foto = async (p, nome) => { if (CAPTURAS) await p.screenshot({ path: join(
       await assentou(p);
       await p.keyboard.press('Escape');
       await p.locator('.card-aberto').waitFor({ state: 'detached' });
-      await atracaoDe(p, 'Festa na Praça').click();
+      await abrirCard(p, { claquete: 'Festa na Praça' });
       await p.getByRole('dialog').locator('.cu-area').waitFor();
       await assentou(p);
       const reaberto = await caixa(p, '.card-aberto');

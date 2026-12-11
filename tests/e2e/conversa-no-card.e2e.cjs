@@ -6,7 +6,8 @@
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
-const { montar, abrir, atracaoDe, assentou, LIA } = require('./producoes/comum.cjs');
+const { montar, abrir, assentou, LIA } = require('./producoes/comum.cjs');
+const { abrirCard } = require('./chegar.cjs');
 const CAPTURAS = process.env.CAPTURAS || '';
 
 (async () => {
@@ -17,7 +18,7 @@ const CAPTURAS = process.env.CAPTURAS || '';
     for (const esquema of ['light', 'dark']) {
       const { ctx, p } = await abrir(c.navegador, c.url, { viewport, colorScheme: esquema }, '#/designer/producoes', { email: LIA });
       await p.locator('.quadro-coluna').first().waitFor();
-      await atracaoDe(p, 'Festa na Praça').click();
+      await abrirCard(p, { claquete: 'Festa na Praça' });
       await p.getByRole('dialog').locator('.cu-area').waitFor();
       await p.locator('.cu-conversa').click();
       await p.locator('.conversa-do-card').waitFor();
@@ -64,7 +65,7 @@ const CAPTURAS = process.env.CAPTURAS || '';
       const nome = `${w}px ${esquema}`;
       const { ctx, p } = await abrir(c.navegador, c.url, { viewport: { width: w, height: h }, colorScheme: esquema }, '#/designer/producoes', { email: LIA });
       await p.locator('.quadro-coluna').first().waitFor();
-      await atracaoDe(p, 'Festa na Praça').click();
+      await abrirCard(p, { claquete: 'Festa na Praça' });
       await p.getByRole('dialog').locator('.cu-area').waitFor();
       await assentou(p);
       const antes = await p.locator('.card-aberto').boundingBox();

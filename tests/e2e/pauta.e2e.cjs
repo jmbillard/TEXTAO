@@ -29,6 +29,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
+const { abrirTela, abrirCard, fecharCard } = require('./chegar.cjs');
 const { itensDoMenuDoCard, letraAMao, textosInclinados, checksVerdes, rolagemNosCantos, ehPedidoAoTrello, lugarDaLupa, gestoDeLado, gestoVertical, centroDe, dedoDeLado, movimentoDaVaga, vagaSemSalto } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
@@ -2269,32 +2270,38 @@ async function osDiasQuePassaram(navegador, url) {
  * "Lendo a Produção…" para sempre; também com a Produção arquivada (o card arquivado no Trello), que a leitura do card
  * devolve sem estar nas Produções.
  */
-async function abrirOCardPelaPauta(navegador, url, db) {
+/** O card abre pela Pauta e pelas Produções da edição, pelo helper (`chegar.cjs`): o Show da Tarde da G5 (o da SP tem
+    o nome mais longo). */
+async function abrirOCardPelaPauta(navegador, servidor, db) {
   const claquete = `Show da Tarde ${diaMes(hoje)}`;
-  const abrirEConferir = async (oQue) => {
-    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 } }, '#/pauta');
-    await comFora(ctx);
-    await p.locator('.pauta-sanfona').waitFor();
-    const show = celula(p, 'Bruno Teixeira', hoje).locator('.pauta-claquete-botao', { hasText: claquete }).first();
-    await show.scrollIntoViewIfNeeded();
-    await show.click();
-    await painel(p).waitFor();
-    await painel(p).locator('.cu-titulo-lendo').waitFor({ state: 'detached', timeout: 10000 });
-    assert.match((await painel(p).locator('#prod-aberta-titulo').textContent()).replace(/\s+/g, ' '), new RegExp(claquete), `${oQue}: o card abre com a claquete`);
-    await p.keyboard.press('Escape');
-    await fechou(p);
-    assert.deepEqual(erros, [], `${oQue}: erros na página`);
-    await ctx.close();
+  const abrirEConferir = async () => {
+    const tela = await abrirTela(navegador, servidor, 'pauta', {
+      vocab: VOCAB,
+      async antes({ ctx, p }) {
+        await p.clock.setSystemTime(new Date(sp(hoje, '12:00')));
+        await comFora(ctx);
+      },
+    });
+    await abrirCard(tela, { claquete: new RegExp(`${claquete}(?! SP)`) });
+    await fecharCard(tela);
+    await tela.fechar();
   };
-  await abrirEConferir('a Produção aberta');
+  await abrirEConferir();
+  // as Produções da edição moram aqui: são lidas da pauta da edição, que este servidor tem
+  {
+    const tela = await abrirTela(navegador, servidor, 'producoes-da-edicao', { pessoa: CARLA, vocab: VOCAB });
+    await abrirCard(tela, { claquete: new RegExp(`${claquete}(?! SP)`) });
+    await fecharCard(tela);
+    await tela.fechar();
+  }
   const { id } = db.prepare('SELECT id FROM producoes WHERE claquete = ? AND praca = ?').get(claquete, 'G5');
   db.prepare('UPDATE producoes SET arquivada = 1 WHERE id = ?').run(id);
   try {
-    await abrirEConferir('a Produção arquivada');
+    await abrirEConferir();
   } finally {
     db.prepare('UPDATE producoes SET arquivada = 0 WHERE id = ?').run(id);
   }
-  console.log('ok: o card abre pela Pauta, também o da Produção arquivada (sem o "Lendo a Produção…" para sempre)');
+  console.log('ok: o card abre pela Pauta, também o da Produção arquivada (sem o "Lendo a Produção…" para sempre), e pelas Produções da edição');
 }
 
 async function principal() {
@@ -2361,8 +2368,8 @@ async function principal() {
     if (process.env.SO === 'campanha') return void (await aCampanha(navegador, s.url, s.api));
     // SO=passaram roda só a claquete provavelmente editada (#207)
     if (process.env.SO === 'passaram') return void (await osDiasQuePassaram(navegador, s.url));
-    // SO=abrir-o-card roda só o card aberto pela Pauta (também o da Produção arquivada)
-    if (process.env.SO === 'abrir-o-card') return void (await abrirOCardPelaPauta(navegador, s.url, s.db));
+    // SO=abrir-o-card roda só o card aberto pela Pauta (também o da Produção arquivada) e pelas Produções da edição
+    if (process.env.SO === 'abrir-o-card') return void (await abrirOCardPelaPauta(navegador, s, s.db));
     // SO=universal roda só o card aberto universal (#233)
     if (process.env.SO === 'universal') return void (await oCardNaPauta(navegador, s.url, s.db));
     // SO=gesto roda só o gesto de lado que passa a semana (#230)

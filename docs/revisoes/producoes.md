@@ -34,6 +34,7 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 - [ ] O topo das colunas fica sempre alinhado com o topo da Dock, também quando a praça está separada em etapas.
 - [ ] Na coluna separada nas três etapas, o topo de cada coluna de etapa mostra só o ícone da coluna de origem (o de filme na Filmes, o dos filtros de praça na Praças), sem o nome, antes do título; não há rótulo acima das colunas.
 - [ ] A coluna Filmes usa o ícone de filme, e a coluna Praças usa o ícone dos filtros de praça. No filtro de praça da Dock, a Filmes aparece com o ícone de filme no lugar das letras FI.
+- [ ] As colunas do quadro têm o mesmo fundo neutro, sem tinta por etapa; a etapa aparece só na bolinha ao lado do nome (decisão do usuário, 11/12/2026). O `e2e:temas` confere.
 
 ## Colunas que aparecem
 
