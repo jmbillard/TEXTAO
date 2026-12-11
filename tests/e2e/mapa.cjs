@@ -25,7 +25,7 @@ function ui(...nomes) {
 const TELAS = {
   hoje: {
     fontes: ui('Hoje', 'EscalaNoHoje', 'FilaZerada', 'filaZerada', 'Comemoracao', 'regrasDaComemoracao', 'SemanaDaEscala', 'semanaDaEscala'),
-    baterias: ['inicio', 'hoje-do-editor', 'hoje-do-redator', 'hoje-do-produtor-do-design', 'hoje-escala', 'hoje-do-produtor-da-edicao', 'hoje-do-administrador', 'usabilidade'],
+    baterias: ['hoje', 'usabilidade'],
   },
   producoes: {
     fontes: ui(
@@ -43,8 +43,9 @@ const TELAS = {
     ),
     baterias: [
       'abrir-o-card', 'texto-no-card', 'texto-pronto', 'volta-da-revisao', 'rolagem-do-card', 'cabeca-elastico', 'texto-largo', 'card-tela-cheia', 'conversa-no-card',
-      'imagem-na-conversa', 'voz-na-conversa', 'conversa-com-teclado', 'transcricao-da-voz', 'descricao-acima-do-roteiro', 'sem-arquivo-no-card', 'dica', 'designer-do-card',
-      'designer-da-arte', 'seletor-do-card', 'arte-do-trello', 'apagar-do-card', 'fora-do-texto', 'sem-rolagem-lateral', 'botoes-de-icone', 'raio-e-risco', 'ficha', 'lista-reescreve',
+      'imagem-na-conversa', 'voz-na-conversa', 'conversa-com-teclado', 'transcricao-da-voz', 'descricao-acima-do-roteiro', 'sem-arquivo-no-card', 'dica',
+      'designer-do-card', 'designer-da-arte', 'seletor-do-card', 'arte-do-trello', 'apagar-do-card', 'fora-do-texto', 'sem-rolagem-lateral', 'botoes-de-icone',
+      'temas', 'ficha', 'lista-reescreve',
     ],
   },
   revisao: {
@@ -64,8 +65,8 @@ const TELAS = {
       'TexturaDoPapel', 'aprovacao', 'comentarios', 'enviar', 'escrita', 'exportarDocx', 'descartarRoteiro', 'roteiroAberto', 'editorDoRoteiro', 'lateralDoRoteiro', 'areas', 'SeletorDeArea', 'colunaQueCabe', 'ColunaDaPauta',
     ).concat(['src/editor/']),
     baterias: [
-      'folha-alinhada', 'enviar', 'roteiros', 'artes-recolher', 'escrever', 'escrever-celular', 'comecar', 'escrever-juntos', 'colunas', 'comentarios', 'sugestoes', 'aprovacao',
-      'textura', 'perfil', 'areas', 'hoje-do-redator', 'nascimento-da-producao', 'linha-do-tempo-da-escrita',
+      'folha-alinhada', 'enviar', 'roteiros', 'artes-recolher', 'escrever', 'escrever-celular', 'comecar', 'escrever-juntos', 'colunas', 'comentarios', 'sugestoes',
+      'aprovacao', 'textura', 'perfil', 'areas', 'hoje', 'nascimento-da-producao', 'linha-do-tempo-da-escrita',
     ],
   },
   fila: {
@@ -81,7 +82,7 @@ const TELAS = {
   },
   'montar-a-pauta': {
     fontes: ui('MontarPauta'),
-    baterias: ['montar-pauta', 'montar-pauta-juntos', 'pauta-sem-teable', 'hoje-do-produtor-da-edicao'],
+    baterias: ['montar-pauta', 'montar-pauta-juntos', 'pauta-sem-teable', 'hoje'],
   },
   campanhas: {
     fontes: ui('Campanhas', 'GanttDaCampanha', 'PosterDaCampanha', 'PosteresDaPrevia'),
@@ -98,7 +99,7 @@ const TELAS = {
       'TurnosDaConfiguracao', 'ViradaDaConfiguracao', 'estadoDaConfiguracao', 'FichaDaAtracao', 'ImagemDaAtracao', 'cadastroDeAtracao', 'Cadastros', 'CadastrosDaEquipe', 'Padeiros',
       'Duplicadas', 'IlhasNosCadastros', 'CampoDaIlha', 'pecasDosCadastros', 'pecasDaConfiguracao', 'manutencaoDosCadastros', 'CorrecaoDeGrafia', 'SenhaDaRede', 'ProtecaoDaTela', 'TelaDeEspera', 'correcoes',
     ),
-    baterias: ['configuracao', 'cadastros-sem-teable', 'ficha', 'entrar', 'duplicadas', 'padeiros', 'correcoes', 'hoje-do-administrador', 'raio-e-risco', 'ver-como', 'montar-pauta'],
+    baterias: ['configuracao', 'cadastros-sem-teable', 'ficha', 'entrar', 'duplicadas', 'padeiros', 'correcoes', 'hoje', 'temas', 'ver-como', 'montar-pauta'],
   },
   vitrine: {
     fontes: ['src/ui/vitrine/'].concat(ui('Vitrine')),
@@ -140,6 +141,9 @@ const COMUNS = ui(
 /** As ajudas do `tests/e2e/` que toda bateria usa: mexer num delas leva à rodada completa. O `chegar.cjs` começa pelo `abrir-o-card`. */
 const AJUDAS = ['chegar.cjs', 'variantes.cjs', 'coerencia.cjs', 'aprovado.cjs', 'docx-inventado.cjs', 'tours-das-telas.cjs'];
 const PRIMEIRA_DA_AJUDA = { 'chegar.cjs': 'abrir-o-card' };
+
+/** Os arquivos que são só de uma bateria (a conferência que ela chama): mexeu neles, roda a bateria. */
+const MODULOS_DE_BATERIA = { 'raio-e-risco.cjs': 'temas' };
 
 /** Os arquivos de bateria que nenhum script do `package.json` roda (o levantamento os chama de órfãos). */
 const ORFAOS = ['cadastros-complementos', 'data-fim-de-semana', 'linha-do-tempo-sobe', 'rubrica-da-revisao', 'troca-da-folha'];
@@ -185,7 +189,7 @@ function escolher(arquivos, { baterias: doPackage = bateriasDoPackage() } = {}) 
       porArquivo[arquivo] = 'ajuda de todas as baterias';
       continue;
     }
-    const propria = arquivoDeBateria(arquivo);
+    const propria = arquivoDeBateria(arquivo) ?? todas.find((n) => n === MODULOS_DE_BATERIA[arquivo.replace('tests/e2e/', '')]);
     if (propria) {
       escolhidas.add(propria);
       porArquivo[arquivo] = `a própria bateria ${propria}`;
@@ -210,4 +214,4 @@ function escolher(arquivos, { baterias: doPackage = bateriasDoPackage() } = {}) 
   return { baterias: primeira ? [primeira, ...lista] : lista, completa, visual, primeira, porArquivo, ignorados };
 }
 
-module.exports = { ORFAOS, TELAS, TRANSVERSAIS, NAO_SAO_BATERIA, COMUNS, AJUDAS, SEM_EFEITO, bateriasDoPackage, escolher, RAIZ, arquivosDaUi };
+module.exports = { MODULOS_DE_BATERIA, ORFAOS, TELAS, TRANSVERSAIS, NAO_SAO_BATERIA, COMUNS, AJUDAS, SEM_EFEITO, bateriasDoPackage, escolher, RAIZ, arquivosDaUi };
