@@ -538,7 +538,8 @@ por outra pessoa nos últimos 7 dias, que ainda valem, com o motivo, o período,
 A escala de 21 dias da pessoa numa tabela (#561, hoje-colunas), que abre pela data do título do Hoje do designer
 ("sexta, 4 de dezembro · 14h–23h"): de ontem em diante (hoje é sempre o segundo dia), uma linha por pessoa, a sua
 primeiro e a da equipe embaixo, recolhida de início. O plantão e a folga em destaque; o filtro "só folgas e plantões"
-deixa só eles. No tablet cabem 14 dias e no celular 7, com as setas. Ontem vem da escala da equipe (a Minha escala
+deixa só eles. Montada como a Agenda (a pastilha do dia e a coluna de cada dia); quantos dias cabem por tela sai da
+largura (14 no computador, 7 no tablet e no celular), com as setas. Ontem vem da escala da equipe (a Minha escala
 começa hoje). Embaixo, os **próximos plantões** (com a supervisão), as **próximas folgas** e as **férias** nos dias da
 Minha escala, e o **Escala da equipe**. No lugar da Minha escala na vista do designer. Sem escala, a data aparece sem o turno e não abre.
 
@@ -1509,6 +1510,13 @@ editando é Produzindo, editada é Entregue (os últimos 3 dias). "Produzir", "�
 Por atração; a lupa busca nas claquetes lidas. O clique abre o card aberto universal, no ponto de vista do editor. A
 regra é `telaDaEdicao` (`src/modelo/producoesDaEdicao.ts`).
 _Evitar_: quadro, kanban, board (o quadro é do Trello); faixa da praça (o nome de antes do #119); "ao ar" como prazo
+
+**Subgrupo** (de uma coluna das Produções):
+O que divide os cards dentro de uma coluna da tela de produções do designer: o **dia**, o **status** ou a **etapa**;
+sem subgrupo, a coluna é uma lista só, na ordem que a pessoa deixou. Cada coluna tem o dela, escolhido no menu ⋮ da
+coluna e lembrado por pessoa (pedido de 12/12/2026; antes era um só para a tela toda, na Dock, e essa escolha antiga
+vale em toda coluna que ainda não tem a dela). A etapa só existe com o "Separar em etapas automaticamente" desligado
+(a coluna inteira, com as três etapas juntas); ligado, as etapas já são colunas e a coluna volta ao subgrupo padrão.
 
 **Campanha**:
 Um conjunto de **Produções** com um nome ("Lançamento Avenida Carona"), para ver junto as peças de um mesmo esforço

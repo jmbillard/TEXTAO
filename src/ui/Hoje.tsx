@@ -42,7 +42,7 @@ import { Vagas } from './vagas';
 import { useDesdeDaMarca } from './riscos';
 import { rolarQuandoCouber, useFichaParaAVolta, type Volta } from './volta';
 import { LER_ANDAMENTO_MS } from './fila';
-import { dataPorExtenso, haQuantoTempo, semMovimento } from './util';
+import { dataPorExtenso, haQuantoTempo, plural, semMovimento } from './util';
 import { Enfeites, useEnfeite } from './Enfeites';
 import { RecadoDoDia } from './MesaDaPauta';
 import { turnoEscrito } from './pecasDaPauta';
@@ -1324,7 +1324,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
   const emColunas = colunas && (
     <ArranjoDoHoje
       demandas={
-        <GrupoDoHoje id="meus" icone="colunas" titulo={`Demandas · ${meus.length}`} recolhe={recolheDoBloco('meus')} corpo="solto">
+        <GrupoDoHoje id="meus" icone="colunas" titulo="Demandas" n={meus.length} rotulo={plural(meus.length, 'card seu', 'cards seus')} recolhe={recolheDoBloco('meus')} corpo="solto">
           <GradeDeCards rotulo="Demandas">
             <Vagas itens={meus} chave={(c) => c.id} como="li" vazio={!lido ? null : buscando ? <NadaNaBusca termo={busca} /> : <Vazio pequeno>nenhum card seu</Vazio>}>
               {demanda}
@@ -1333,14 +1333,14 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
         </GrupoDoHoje>
       }
       chegou={
-        <GrupoDoHoje id="chegou" icone="baixar" titulo={`Chegou · ${chegou.length}`} recolhe={recolheDoBloco('chegou')} corpo="caixa">
+        <GrupoDoHoje id="chegou" icone="baixar" titulo="Chegou" n={chegou.length} rotulo={plural(chegou.length, 'card sem designer', 'cards sem designer')} recolhe={recolheDoBloco('chegou')} corpo="caixa">
           {listaDoChegou}
         </GrupoDoHoje>
       }
       lado={
         <Vagas itens={todosOsAvisos.length ? ['avisos'] : []} chave={(k) => k}>
           {() => (
-            <GrupoDoHoje id="avisos" icone="sirene" titulo={`Avisos · ${todosOsAvisos.length}`} corpo="recuado">
+            <GrupoDoHoje id="avisos" icone="comentario" titulo="Avisos" n={todosOsAvisos.length} rotulo={plural(todosOsAvisos.length, 'aviso', 'avisos')} corpo="recuado">
               {osAvisos(true)}
             </GrupoDoHoje>
           )}

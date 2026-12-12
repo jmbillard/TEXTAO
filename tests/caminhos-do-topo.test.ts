@@ -234,7 +234,7 @@ describe('os caminhos do topo', () => {
   it('#305: todos os nomes quando cabem (data-nomes="todos"), senão só o do aberto; com todos à vista, sem a dica', () => {
     const css = readFileSync(join(__dirname, '..', 'src', 'ui', 'areas.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
     // o nome abre (a coluna vai a 1fr) no aberto e, quando cabem (a medida da barra), em todos; nenhum ponto de quebra
-    const abrem = [...css.matchAll(/([^{}]*)\{[^{}]*grid-template-columns: 1fr;[^{}]*opacity: 1;/g)].map((m) => m[1].trim()).filter((sel) => sel.includes('.caminho-nome'));
+    const abrem = [...css.matchAll(/([^{}]*)\{[^{}]*grid-template-columns: 1fr;[^{}]*opacity: 1;/g)].flatMap((m) => m[1].split(',').map((sel) => sel.trim())).filter((sel) => sel.includes('.caminho-nome'));
     expect(abrem).toEqual(['.caminhos-do-topo > a.aberto .caminho-nome', ".caminhos-do-topo[data-nomes='todos'] > a .caminho-nome"]);
     // a dica com o nome: só para quem está só com o ícone (o aberto e, com todos à vista, todos ficam sem ela, fora o aviso
     // e a Fila com o número, cuja dica diz o que espera)

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { CabecaQueRecolhe, Dobra } from './ArtesQueRecolhem';
 import type { NomeIcone } from './icones';
+import { Conta } from './pecas';
 import { TituloDaAgenda } from './topoDaAgenda';
 
 /* O Hoje do designer em colunas (hoje-colunas, o protótipo aprovado da vista do designer, depois da linha de cabeças
@@ -27,29 +28,32 @@ export function ArranjoDoHoje({ demandas, chegou, lado }: { demandas: ReactNode;
 type Recolhe = { recolhido: boolean; alternar: () => void };
 
 /**
- * Um grupo do arranjo: o título com o ícone, o da Agenda (`TituloDaAgenda`), com a contagem no texto ("Chegou · 2"), e o
- * corpo. Com
- * `recolhe`, a cabeça é a `CabecaQueRecolhe` (a setinha) e o corpo dobra na `Dobra`; sem ela, o título fica na mesma
- * altura, com o mesmo fio embaixo. O corpo: `caixa` (a lista no cartão dos blocos do Hoje), `solto` (direto no fundo,
- * na largura toda: a `GradeDeCards`) ou `recuado` (o que é só para saber, no recuo da cabeça, em letra menor).
+ * Um grupo do arranjo: o título com o ícone, o da Agenda (`TituloDaAgenda`), com a `Conta` ao lado (`n`, e o `rotulo`
+ * dela para o leitor de tela), e o corpo. Com `recolhe`, a cabeça é a `CabecaQueRecolhe` (a setinha) e o corpo dobra na
+ * `Dobra`; sem ela, a mesma cabeça sem a setinha, na mesma altura e com o mesmo fio embaixo. O corpo: `caixa` (a lista
+ * no cartão dos blocos do Hoje), `solto` (direto no fundo, na largura toda: a `GradeDeCards`) ou `recuado` (o que é só
+ * para saber, no recuo da cabeça, em letra menor).
  */
-export function GrupoDoHoje({ id, titulo, icone, recolhe, corpo, children }: { id: string; titulo: string; icone: NomeIcone; recolhe?: Recolhe; corpo: 'caixa' | 'solto' | 'recuado'; children: ReactNode }) {
+export function GrupoDoHoje({ id, titulo, n, rotulo, icone, recolhe, corpo, children }: { id: string; titulo: string; n: number; rotulo: string; icone: NomeIcone; recolhe?: Recolhe; corpo: 'caixa' | 'solto' | 'recuado'; children: ReactNode }) {
   const idDoTitulo = `hoje-grupo-${id}`;
   const dentro = <div className={`hoje-grupo-corpo ${corpo}`}>{children}</div>;
   return (
     <section className="hoje-grupo" data-bloco={id} data-recolhido={recolhe?.recolhido || undefined} aria-labelledby={idDoTitulo}>
       {recolhe ? (
         <>
-          <CabecaQueRecolhe id={idDoTitulo} corpo={`${idDoTitulo}-corpo`} titulo={titulo} icone={icone} recolhido={recolhe.recolhido} alternar={recolhe.alternar} />
+          <CabecaQueRecolhe id={idDoTitulo} corpo={`${idDoTitulo}-corpo`} titulo={titulo} icone={icone} n={n} rotuloDaConta={rotulo} recolhido={recolhe.recolhido} alternar={recolhe.alternar} />
           <Dobra id={`${idDoTitulo}-corpo`} dobrada={recolhe.recolhido}>
             {dentro}
           </Dobra>
         </>
       ) : (
         <>
-          <TituloDaAgenda id={idDoTitulo} className="hoje-grupo-titulo" icone={icone}>
-            {titulo}
-          </TituloDaAgenda>
+          <header className="hoje-bloco-cabeca">
+            <TituloDaAgenda id={idDoTitulo} icone={icone}>
+              {titulo}
+            </TituloDaAgenda>
+            <Conta n={n} rotulo={rotulo} />
+          </header>
           {dentro}
         </>
       )}

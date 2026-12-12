@@ -3,21 +3,22 @@
    Entrada).
    O topo de cada coluna: a alça (a ordem dos conjuntos, por pessoa), o ícone da coluna de origem, a bolinha da etapa, o
    nome (o clique recolhe; a Entregue começa recolhida), a contagem em cinza, o asterisco do filtro da coluna, o
-   "+ pedido" e o menu ⋮ (o "Separar em etapas automaticamente", a ordem pela data e o filtro das atrações). Dentro, os
-   subgrupos (o dia ou o status, que recolhem) ou, sem eles, a ordem livre da pessoa.
+   "+ pedido" e o menu ⋮ (o "Separar em etapas automaticamente", o subgrupo da coluna, a ordem pela data e o filtro das
+   atrações). Dentro, os subgrupos (o dia, o status ou, sem as etapas automáticas, a etapa; todos recolhem) ou, sem
+   eles, a ordem livre da pessoa.
    O arrasto: o card sobe (no mouse, ao mover; no toque, depois de segurar 400 ms), o lugar de onde saiu fica com a marca
    baixa, a coluna embaixo se tinge (aceita) ou fica no tom do perigo (recusa), e a vaga de chegada abre onde ele vai
    cair. Largado, muda de etapa (com a caixinha do desfazer de quem usa) ou de lugar na ordem livre; recusado, volta ao
    lugar com o aviso. A Lista é o mesmo quadro em linhas, uma coluna embaixo da outra. */
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ROTULO_DA_COLUNA, diaRecolhidoDeInicio, type BlocoDaPraca, type CardDaProducao, type ColunaDoBloco } from '../modelo/producoesPorPraca';
-import { avaliarArrasto, colunasDoConjunto, comOCardAntes, conjuntosDoQuadro, emBlocosDosAssociados, mudarAOrdemDosConjuntos, naOrdemDosConjuntos, naOrdemLivre, ordenarPelaData, porDia, porStatus, type CardComAssociados, type ColunaDoQuadro, type ConjuntoDoQuadro, type EscolhaDoQuadro, type OrdemDaColuna, type OrdemDosCards, type ResultadoDoArrasto, type Sentido, type SubgrupoNaColuna } from '../modelo/quadroDasProducoes';
+import { avaliarArrasto, colunasDoConjunto, comOCardAntes, conjuntosDoQuadro, emBlocosDosAssociados, escolherOSubgrupo, mudarAOrdemDosConjuntos, mudarOSeparar, naOrdemDosConjuntos, naOrdemLivre, ordenarPelaData, porDia, porEtapa, porStatus, subgrupoDaColuna, subgruposDoMenu, type CardComAssociados, type ColunaDoQuadro, type ConjuntoDoQuadro, type EscolhaDoQuadro, type OrdemDaColuna, type OrdemDosCards, type ResultadoDoArrasto, type Sentido, type Subgrupo, type SubgrupoNaColuna } from '../modelo/quadroDasProducoes';
 import { diaEscrito } from '../modelo/prazo';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
 import { Dobra } from './ArtesQueRecolhem';
 import { Alca } from './ColunaDaPauta';
 import { BalaoDaDica } from './Dica';
-import { SeletorComIcones } from './IconeDoSeletor';
+import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
 import { Icone } from './icones';
 import { useDeslize } from './movimentoDasProducoes';
 import { useOrdemPelaAlca } from './ordemPelaAlca';
@@ -179,6 +180,14 @@ function AvisoDoArrasto({ texto, x, y, fechar }: { texto: string; x: number; y: 
   );
 }
 
+/* A seta do crescente vira na caixa em volta dela: no próprio ícone, o pulinho do escolhido (que anima o transform) a
+   desvirava enquanto durava. */
+const SETA_QUE_SOBE = (
+  <span className="quadro-ordenar-sobe">
+    <Icone nome="baixo" tam={14} traco={2} />
+  </span>
+);
+
 /** Ordenar pela data (#520): a ação do menu ⋮ que põe os cards da coluna na ordem da data uma vez (a ordem continua
     livre), crescente ou decrescente. */
 export function OrdenarPelaData({ sentido, ordenar, rotulo }: { sentido?: Sentido; ordenar: (s: Sentido) => void; rotulo: string }) {
@@ -189,7 +198,7 @@ export function OrdenarPelaData({ sentido, ordenar, rotulo }: { sentido?: Sentid
       dado="sentido"
       opcoes={[
         { id: 'decresc', nome: 'Decrescente', icone: <Icone nome="baixo" tam={14} traco={2} />, dica: 'Decrescente: o mais perto de hoje primeiro' },
-        { id: 'cresc', nome: 'Crescente', icone: <Icone nome="baixo" tam={14} traco={2} style={{ transform: 'rotate(180deg)' }} />, dica: 'Crescente: o mais longe primeiro' },
+        { id: 'cresc', nome: 'Crescente', icone: SETA_QUE_SOBE, dica: 'Crescente: o mais longe primeiro' },
       ]}
       escolhida={sentido ?? 'decresc'}
       escolher={ordenar}
@@ -197,11 +206,20 @@ export function OrdenarPelaData({ sentido, ordenar, rotulo }: { sentido?: Sentid
   );
 }
 
+type SubgrupoDoMenu = NonNullable<Subgrupo>;
+const OPCOES_DO_SUBGRUPO: readonly OpcaoDoSeletor<SubgrupoDoMenu>[] = [
+  { id: 'dia', nome: 'Dia', icone: <Icone nome="calendario" tam={14} traco={2} />, dica: 'Subgrupo do dia (um toque no escolhido desliga)' },
+  { id: 'status', nome: 'Status', icone: <Icone nome="etiqueta" tam={14} traco={2} />, dica: 'Subgrupo do status (um toque no escolhido desliga)' },
+  { id: 'etapa', nome: 'Etapa', icone: <Icone nome="etapas" tam={14} traco={2} />, dica: 'Subgrupo da etapa (um toque no escolhido desliga)' },
+];
+
 /** O que a coluna oferece no menu ⋮. */
 interface MenuDaColunaProps {
   nome: string;
   /** o "Separar em etapas automaticamente" (só nas automáticas: as colunas do PROMeiro) */
   separar?: { ligado: boolean; mudar: (ligado: boolean) => void };
+  /** o subgrupo desta coluna: as opções (a Etapa só sem as etapas automáticas) e a escolhida (null: nenhum) */
+  subgrupo?: { opcoes: readonly SubgrupoDoMenu[]; escolhida: Subgrupo; escolher: (s: Subgrupo) => void };
   sentido?: Sentido;
   ordenar: (s: Sentido) => void;
   atracoes: { id: string; n: number }[];
@@ -211,9 +229,9 @@ interface MenuDaColunaProps {
 }
 
 /** O menu ⋮ da coluna (#520, substitui o botão do tamanho): o `BalaoDeEscolha` do app com o "Separar em etapas
-    automaticamente" (o `Interruptor`), a ordem pela data e as atrações da coluna para marcar e desmarcar; no pé, "Todas
-    as atrações". */
-export function MenuDaColuna({ nome, separar, sentido, ordenar, atracoes, marcadas, filtrar }: MenuDaColunaProps) {
+    automaticamente" (o `Interruptor`), o subgrupo da coluna (o `SeletorComIcones`; um toque no escolhido desliga), a
+    ordem pela data e as atrações da coluna para marcar e desmarcar; no pé, "Todas as atrações". */
+export function MenuDaColuna({ nome, separar, subgrupo, sentido, ordenar, atracoes, marcadas, filtrar }: MenuDaColunaProps) {
   const [ancora, setAncora] = useState<DOMRect | null>(null);
   const todas = atracoes.map((a) => a.id);
   const agora = marcadas ?? todas;
@@ -247,6 +265,20 @@ export function MenuDaColuna({ nome, separar, sentido, ordenar, atracoes, marcad
                 <Interruptor className="quadro-menu-separar" ligado={separar.ligado} mudar={separar.mudar}>
                   Separar em etapas automaticamente
                 </Interruptor>
+              )}
+              {subgrupo && (
+                <>
+                  <span className="quadro-menu-rotulo">Subgrupo</span>
+                  <SeletorComIcones
+                    className="quadro-menu-subgrupo"
+                    rotulo={`Subgrupo de ${nome}`}
+                    dado="subgrupo"
+                    opcoes={OPCOES_DO_SUBGRUPO.filter((o) => subgrupo.opcoes.includes(o.id))}
+                    escolhida={subgrupo.escolhida}
+                    escolher={subgrupo.escolher}
+                    desligar={() => subgrupo.escolher(null)}
+                  />
+                </>
               )}
               <span className="quadro-menu-rotulo">Ordenar pela data</span>
               <OrdenarPelaData
@@ -462,7 +494,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
       arrastou.current = true;
       setTimeout(() => (arrastou.current = false), toque ? 400 : 0);
       const resultado: ResultadoDoArrasto = em ? resultadoDe(c, de, em) : { nada: true };
-      const semSubgrupo = !agora.current.escolha.subgrupo;
+      const semSubgrupo = !subgrupoEm(em?.k ?? de);
       if (em && 'nada' in resultado && em.k === de && semSubgrupo) {
         // a ordem livre da coluna: o card cai na vaga de chegada
         mudarOrdemDe(de, { ...ordemDe(de), livre: comOCardAntes(listas.current.get(de) ?? [], c.id, em.antes) });
@@ -485,6 +517,8 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
     addEventListener('pointerup', soltar);
     addEventListener('pointercancel', soltar);
   };
+  // o subgrupo da coluna pela chave "conjunto/coluna"
+  const subgrupoEm = (k: string): Subgrupo => subgrupoDaColuna(agora.current.escolha, k.slice(0, k.lastIndexOf('/')), k.slice(k.lastIndexOf('/') + 1) as ColunaDoBloco);
   const achar = (k: string, id: string): CardComAssociados | undefined => {
     const l = lugares.current.get(k);
     if (!l) return undefined;
@@ -547,10 +581,10 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
   });
   // o deslize: as colunas que mudam de lugar (a alça, as que aparecem) e os cards que mudam de lugar na lista
   useDeslize(quadro, '.quadro-coluna:not([data-no-ar] .quadro-coluna)', 'data-alvo', vistos.map((x) => `${x.j.id}:${x.colunas.map((c) => c.id).join('+')}`).join(','), { chegada: false, esmaecer: false, maximo: Infinity });
-  useDeslize(quadro, '.quadro-cards > .vaga-y:not(.saindo) > .vaga-dentro > .quadro-lugar[data-de]', 'data-de', JSON.stringify([vistos.map((x) => x.colunas.map((c) => c.cards.map((y) => `${y.id}:${y.etapa}`))), p.ordem, escolha.subgrupo, filtros]), { chegada: false, esmaecer: false });
+  useDeslize(quadro, '.quadro-cards > .vaga-y:not(.saindo) > .vaga-dentro > .quadro-lugar[data-de]', 'data-de', JSON.stringify([vistos.map((x) => x.colunas.map((c) => c.cards.map((y) => `${y.id}:${y.etapa}`))), p.ordem, escolha.subgrupo, escolha.subgrupos, escolha.semSeparar, filtros]), { chegada: false, esmaecer: false });
 
   const sobre = noAr?.sobre ?? null;
-  const aceita = sobre && ('etapa' in sobre.resultado || ('nada' in sobre.resultado && sobre.k === noAr!.de && !escolha.subgrupo));
+  const aceita = sobre && ('etapa' in sobre.resultado || ('nada' in sobre.resultado && sobre.k === noAr!.de && !subgrupoEm(sobre.k)));
 
   const marcaEm = (k: string, id: string) => (noAr?.de === k && noAr.c.id === id) || marcaQueFecha === `${k}|${id}`;
   const cards = (k: string, lista: CardComAssociados[], sigla: boolean) => <ListaDeCards k={k} lista={lista} sigla={sigla} densidade={densidade} card={p.card} marca={marcaEm} />;
@@ -570,14 +604,16 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
     );
     const sigla = j.blocos.length > 1;
     const blocos = (cards: CardDaProducao[]) => emBlocosDosAssociados(cards, ladoALado);
+    const subgrupo = subgrupoDaColuna(escolha, j.id, col.id);
     let corpo: ReactNode;
-    if (!escolha.subgrupo) {
+    if (!subgrupo) {
       const ids = livre.map((c) => c.id);
       const naTela = chegaAqui ? comOCardAntes(ids, chegaAqui.id, sobre!.antes).map((id) => (id === chegaAqui.id ? chegaAqui : livre.find((c) => c.id === id)!)) : livre;
       corpo = naTela.length ? cards(k, blocos(naTela), sigla) : null;
     } else {
       const comChegada = chegaAqui ? [...doFiltro, chegaAqui] : doFiltro;
-      const subs: SubgrupoNaColuna[] = escolha.subgrupo === 'dia' ? porDia(comChegada, ordem, hoje) : porStatus(comChegada, ordem, hoje);
+      const porSubgrupo = { dia: porDia, status: porStatus, etapa: porEtapa }[subgrupo];
+      const subs: SubgrupoNaColuna[] = porSubgrupo(comChegada, ordem, hoje);
       corpo = (
         <Vagas itens={subs} chave={(s) => s.id}>
           {(s) => {
@@ -612,7 +648,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
     const pos = idsVistos.indexOf(j.id);
     const pedirAqui = p.pedir && (etapa === 'entrada') && !j.filmes ? p.pedir : undefined;
     return (
-      <section key={k} className="quadro-coluna" data-alvo={k} data-coluna={col.id} data-recolhida={fechada || undefined} aria-label={nome}>
+      <section key={k} className="quadro-coluna" data-alvo={k} data-coluna={col.id} data-subgrupo={subgrupo ?? undefined} data-recolhida={fechada || undefined} aria-label={nome}>
         <h3 className="quadro-coluna-topo">
           {idsVistos.length > 1 && (
             <Alca
@@ -651,7 +687,8 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
             )}
             <MenuDaColuna
               nome={nome}
-              separar={{ ligado: !escolha.semSeparar.includes(j.id), mudar: (ligado) => mudarEscolha({ semSeparar: ligado ? escolha.semSeparar.filter((x) => x !== j.id) : [...escolha.semSeparar, j.id] }) }}
+              separar={{ ligado: !escolha.semSeparar.includes(j.id), mudar: (ligado) => p.mudarEscolha(mudarOSeparar(escolha, j.id, ligado), true) }}
+              subgrupo={{ opcoes: subgruposDoMenu(escolha, j.id), escolhida: subgrupo, escolher: (s) => p.mudarEscolha(escolherOSubgrupo(escolha, j.id, col.id, s), true) }}
               sentido={ordem.sentido}
               ordenar={(s) => mudarOrdemDe(k, ordenarPelaData(doFiltro, s, hoje))}
               atracoes={atracoesDe(col.cards)}

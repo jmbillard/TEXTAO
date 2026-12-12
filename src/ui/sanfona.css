@@ -80,8 +80,6 @@
 .sanfona-celula.cabeca:not(.marcada):hover { background: var(--sanfona-pilha); }
 .sanfona-celula.cabeca .prod-conta { margin-top: 0; }
 .sanfona-celula.cabeca .sanfona-num { font-size: 16px; }
-/* a pastilha empilhada, para a coluna estreita (a grade da Sua semana do Hoje) */
-.sanfona-celula.cabeca.empilhada { flex-direction: column; gap: 0; padding: 4px 2px 5px; }
 .sanfona-dia.em-coluna > .sanfona-aberto { position: relative; flex: 1 1 auto; overflow: clip; }
 .sanfona-dia.em-coluna > .sanfona-aberto::after {
   content: ''; position: absolute; left: 6px; right: 6px; top: 6px; height: 10px; pointer-events: none;

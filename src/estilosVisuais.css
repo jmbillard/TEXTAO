@@ -746,8 +746,8 @@
   box-shadow: inset 0 0 0 1px var(--regua-forte);
 }
 /* sem as animações extras: o pulinho do ícone escolhido, o círculo à caneta que se escreve */
-:root[data-estilo='careta'] .icone-do-seletor[data-escolhido] { animation: none; }
-:root[data-estilo='careta'] .icone-do-seletor[data-escolhido] > * { animation: none; }
+:root[data-estilo='careta'] .icone-do-seletor[data-pula] { animation: none; }
+:root[data-estilo='careta'] .icone-do-seletor[data-pula] svg { animation: none; }
 :root[data-estilo='careta'] .numero-circulado { border-radius: 4px; padding: 0 5px; background: var(--neutro); color: var(--tinta); font-weight: 700; }
 :root[data-estilo='careta'] .numero-circulado svg { display: none; }
 /* sem a claquete preta: o cartão neutro */

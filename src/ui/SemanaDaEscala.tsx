@@ -135,12 +135,34 @@ function LinhaDaGrade({ l, hoje }: { l: LinhaDaSemana; hoje: string }) {
  * @param linhas as linhas; null enquanto lê
  * @param equipe a primeira linha (você) fica sempre à vista e, depois do divisor, as outras abrem e fecham a vaga
  *   delas pela `DivisoriaRecolhivel`
- * @param pastilhas o cabeçalho dos dias na pastilha da Agenda (a `CabecaDoDia`, empilhada), hoje marcado
+ * @param pastilhas a grade nas colunas da Agenda: o cabeçalho dos dias na `CabecaDoDia` (`deitadas`; no celular, a célula
+ *   do seletor, `empilhadas`), hoje marcado, e o fundo arredondado de cada dia atrás das linhas (hoje tingido)
  */
-export function GradeDaEscala({ dias, hoje, linhas, rotulo, quem, vazio, equipe, pastilhas = false }: { dias: readonly string[]; hoje: string; linhas: LinhaDaSemana[] | null; rotulo: string; quem: string; vazio: ReactNode; equipe?: { nome: string; aberta: boolean; alternar: () => void }; pastilhas?: boolean }) {
+export function GradeDaEscala({ dias, hoje, linhas, rotulo, quem, vazio, equipe, pastilhas }: { dias: readonly string[]; hoje: string; linhas: LinhaDaSemana[] | null; rotulo: string; quem: string; vazio: ReactNode; equipe?: { nome: string; aberta: boolean; alternar: () => void }; pastilhas?: 'deitadas' | 'empilhadas' }) {
   const [primeira, ...resto] = linhas ?? [];
+  const corpo = !linhas ? (
+    <p className="cfg-lendo">Lendo…</p>
+  ) : !linhas.length ? (
+    vazio
+  ) : equipe ? (
+    <>
+      <LinhaDaGrade l={primeira} hoje={hoje} />
+      {resto.length > 0 && (
+        <div className="cfg-arte-linha cfg-arte-divisor" role="row">
+          <span role="cell">
+            <DivisoriaRecolhivel nome={equipe.nome} n={resto.length} conta={`${resto.length} ${resto.length === 1 ? 'pessoa' : 'pessoas'}`} recolhida={!equipe.aberta} alternar={equipe.alternar} />
+          </span>
+        </div>
+      )}
+      <Vagas itens={equipe.aberta ? resto : []} chave={(l) => l.chave}>
+        {(l) => <LinhaDaGrade l={l} hoje={hoje} />}
+      </Vagas>
+    </>
+  ) : (
+    linhas.map((l) => <LinhaDaGrade key={l.chave} l={l} hoje={hoje} />)
+  );
   return (
-    <div className="cfg-arte-grade" role="table" aria-label={rotulo} style={{ '--dias': dias.length } as CSSProperties}>
+    <div className={`cfg-arte-grade${pastilhas ? ' em-colunas' : ''}`} role="table" aria-label={rotulo} style={{ '--dias': dias.length } as CSSProperties}>
       <div className="cfg-arte-linha cabeca" role="row">
         <span role="columnheader" className="cfg-arte-quem">
           {quem}
@@ -149,7 +171,7 @@ export function GradeDaEscala({ dias, hoje, linhas, rotulo, quem, vazio, equipe,
           pastilhas ? (
             <span key={d} role="columnheader" className="cfg-arte-dia pastilha" data-dia={d}>
               <span className="desliza">
-                <CabecaDoDia dia={d} hoje={hoje} marcada={d === hoje} empilhada />
+                <CabecaDoDia dia={d} hoje={hoje} marcada={d === hoje} empilhada={pastilhas === 'empilhadas'} />
               </span>
             </span>
           ) : (
@@ -157,26 +179,19 @@ export function GradeDaEscala({ dias, hoje, linhas, rotulo, quem, vazio, equipe,
           ),
         )}
       </div>
-      {!linhas ? (
-        <p className="cfg-lendo">Lendo…</p>
-      ) : !linhas.length ? (
-        vazio
-      ) : equipe ? (
-        <>
-          <LinhaDaGrade l={primeira} hoje={hoje} />
-          {resto.length > 0 && (
-            <div className="cfg-arte-linha cfg-arte-divisor" role="row">
-              <span role="cell">
-                <DivisoriaRecolhivel nome={equipe.nome} n={resto.length} conta={`${resto.length} ${resto.length === 1 ? 'pessoa' : 'pessoas'}`} recolhida={!equipe.aberta} alternar={equipe.alternar} />
-              </span>
-            </div>
-          )}
-          <Vagas itens={equipe.aberta ? resto : []} chave={(l) => l.chave}>
-            {(l) => <LinhaDaGrade l={l} hoje={hoje} />}
-          </Vagas>
-        </>
+      {pastilhas ? (
+        // as colunas da Agenda: cada dia com o fundo arredondado dele (hoje tingido, com o fio), atrás das linhas
+        <div className="cfg-arte-corpo">
+          <div className="cfg-arte-fundos" aria-hidden="true">
+            <span />
+            {dias.map((d) => (
+              <span key={d} className={`cfg-arte-fundo${d === hoje ? ' hoje' : ''}`} />
+            ))}
+          </div>
+          {corpo}
+        </div>
       ) : (
-        linhas.map((l) => <LinhaDaGrade key={l.chave} l={l} hoje={hoje} />)
+        corpo
       )}
     </div>
   );

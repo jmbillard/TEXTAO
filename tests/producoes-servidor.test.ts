@@ -1138,7 +1138,7 @@ describe('a tela de produções: o quadro e a ordem dos cards, lembrados por pes
   type Servidor = Awaited<ReturnType<typeof comServidor>>;
   const lembradas = async (s: Servidor, quem: 'ana' | 'chefe') => ((await (await s[quem]('/api/eu')).json()) as { preferencias: Record<string, unknown> }).preferencias;
   const guardar = (s: Servidor, quem: 'ana' | 'chefe', corpo: unknown) => s[quem]('/api/eu/preferencias', { method: 'PUT', body: JSON.stringify(corpo) });
-  const quadro = { subgrupo: null, ordem: { promeiro: ['promeiro:pracas', 'promeiro:filmes'] }, semSeparar: ['promeiro:filmes'] };
+  const quadro = { subgrupo: null, subgrupos: { 'promeiro:filmes/entrada': 'etapa' }, ordem: { promeiro: ['promeiro:pracas', 'promeiro:filmes'] }, semSeparar: ['promeiro:filmes'] };
   const ordem = { 'promeiro:pracas/entrada': { livre: ['c2', 'c1'], sentido: 'cresc' } };
 
   it('grava e lê o quadro e a ordem dos cards de cada pessoa', async () => {
@@ -1157,7 +1157,7 @@ describe('a tela de produções: o quadro e a ordem dos cards, lembrados por pes
 
   it('recusa o quadro e a ordem fora do formato', async () => {
     const s = await comServidor();
-    for (const valor of [null, { ...quadro, subgrupo: 'designer' }, { ...quadro, semSeparar: 'x' }]) {
+    for (const valor of [null, { ...quadro, subgrupo: 'designer' }, { ...quadro, subgrupos: { x: 'designer' } }, { ...quadro, semSeparar: 'x' }]) {
       expect((await guardar(s, 'ana', { 'producoes.quadro': valor })).status).toBe(400);
     }
     for (const valor of [[], { a: { sentido: 'lado' } }, { a: { livre: [1] } }]) {

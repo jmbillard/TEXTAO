@@ -1,6 +1,6 @@
 # Relatar: auditar e criticar
 
-Só relatam. Nenhum arquivo do app muda; o relatório vai ao gestor, que o leva ao usuário antes de qualquer ticket. Cada achado leva ID (`F1`, `F2`…), severidade, lugar (arquivo e linha, ou tela, tema, modo e tamanho), o que está errado, por que importa e a correção concreta. Um achado por defeito: sem agrupar para encurtar. Poucos P3: uma cauda longa enterra o que importa. Não dê a mesma nota a tudo.
+Só relatam. Nenhum arquivo do app muda; o relatório sai em `achados.json` + capturas + `relatorio.html` (veja a `SKILL.md`) e vai ao gestor, que o leva ao usuário antes de qualquer ticket. Cada achado leva ID (`F1`, `F2`…), severidade, lugar (arquivo e linha, ou tela, tema, modo e tamanho), o que está errado, por que importa e a correção concreta. Um achado por defeito: sem agrupar para encurtar. Poucos P3: uma cauda longa enterra o que importa. Não dê a mesma nota a tudo.
 
 Severidade: **P0** bloqueia a tarefa; **P1** dificulta muito ou quebra acessibilidade (contraste, teclado, nome); **P2** incômodo com contorno; **P3** acabamento.
 

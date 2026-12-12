@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { letraAMao, textosInclinados, riscosRetos, rolagemNosCantos, sobreposicoes, semCheckVerde } = require('../coerencia.cjs');
-const { CAPTURAS, COMPUTADOR, DEDO, DIA, EDU, LIA, PDF_DE_MENTIRA, VIDEO, VOCAB, abrir, abrirOTempo, agora, assentou, calmo, capturar, capturarOCardEm, card, cardDe, devices, dm, frasesDoTempo, ladoALado, nomeDoDia, semRolagemDeLado, textos } = require('./comum.cjs');
+const { montar, CAPTURAS, COMPUTADOR, DEDO, DIA, EDU, LIA, PDF_DE_MENTIRA, VIDEO, VOCAB, abrir, abrirOTempo, agora, assentou, calmo, capturar, capturarOCardEm, card, cardDe, devices, dm, frasesDoTempo, ladoALado, nomeDoDia, semRolagemDeLado, textos } = require('./comum.cjs');
 const { esquemasDaRodada, temasDaRodada } = require('../variantes.cjs');
 
 /**
@@ -85,6 +85,29 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
     await painel.locator('.pa-arte .cx').first().waitFor();
     // a linha do tempo começa fechada
     assert.equal(await painel.getByRole('button', { name: 'Linha do tempo', exact: true }).getAttribute('aria-expanded'), 'false', 'a linha do tempo começa fechada');
+    // 12/12: os títulos que abrem e fecham as seções (ícone, texto e setinha) na cor de destaque, 4,5:1 sobre o fundo do card
+    const contrasteDosTitulos = await painel.locator('.cu-rotulo h3 button[aria-expanded]').evaluateAll((botoes) => {
+      const ler = (c) => c.match(/[\d.]+/g).slice(0, 3).map(Number);
+      const lum = (rgb) => rgb.map((v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0);
+      const fundo = ler(getComputedStyle(document.querySelector('.card-aberto')).backgroundColor);
+      const ultra = getComputedStyle(document.documentElement).getPropertyValue('--ultra').trim();
+      return botoes.map((b) => {
+        const cor = getComputedStyle(b).color;
+        const [x, y] = [lum(ler(cor)), lum(fundo)].sort((m, n) => n - m);
+        return { nome: b.textContent.trim(), cor, ratio: (x + 0.05) / (y + 0.05), ultra };
+      });
+    });
+    assert.ok(contrasteDosTitulos.length >= 3, `${nome}: os títulos das seções estão na tela`);
+    for (const t of contrasteDosTitulos) assert.ok(t.ratio >= 4.5, `${nome}: o título "${t.nome}" na cor de destaque com 4,5:1 (deu ${t.ratio.toFixed(2)}, ${t.cor})`);
+    assert.equal(new Set(contrasteDosTitulos.map((t) => t.cor)).size, 1, `${nome}: todos os títulos na mesma cor`);
+    const tituloCaminhos = painel.getByRole('button', { name: 'Caminhos', exact: true });
+    await tituloCaminhos.focus();
+    await p.keyboard.press('Shift+Tab');
+    await p.keyboard.press('Tab');
+    assert.equal(await tituloCaminhos.evaluate((b) => getComputedStyle(b).textDecorationLine), 'underline', `${nome}: o título sublinha no foco do teclado`);
+    await p.mouse.move(0, 0);
+    await p.evaluate(() => document.activeElement?.blur());
+    assert.equal(await tituloCaminhos.evaluate((b) => getComputedStyle(b).textDecorationLine), 'none', `${nome}: sem sublinhado parado`);
     if (tema === 'light') {
       // a atração: a busca do cadastro
       await painel.getByRole('button', { name: 'Atração' }).click();
@@ -875,12 +898,81 @@ async function conferirOCard({ p, painel, nome, funcao, estado, celular }) {
   }
 }
 
+/**
+ * Renomear o card aberto pelo título: o Enter guarda o apelido (a tela muda na hora, o pedido vai ao servidor, fica
+ * depois de recarregar e vale no quadro), o Esc desiste e o clicar fora guarda. Com o acesso privado, e o roteiro da
+ * Festa de outra pessoa: o servidor devolvia a lista sem o apelido de quem não lê o roteiro, e o nome nunca mudava.
+ */
+async function oTituloDoCardAberto(navegador, url, db) {
+  db.prepare("UPDATE usuarios SET papel = 'produtor' WHERE email = ?").run(LIA);
+  db.prepare("UPDATE roteiros SET dono_email = 'outra.pessoa@exemplo.com', publico = 0 WHERE id IN (SELECT roteiro_id FROM producoes WHERE claquete LIKE 'Festa na Praça%')").run();
+  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 } });
+  const festa = cardDe(p, 'Festa na Praça');
+  await festa.waitFor();
+  await calmo(p);
+  const gravacoes = [];
+  p.on('request', (r) => r.method() !== 'GET' && /apelido/i.test(r.url()) && gravacoes.push(r.postData()));
+  const abrirOCard = async () => {
+    await festa.locator('.prod-atracao, .prod-leve-atracao').first().click();
+    const painel = p.getByRole('dialog');
+    await painel.waitFor();
+    return painel;
+  };
+  const campo = (painel) => painel.getByRole('textbox', { name: 'Apelido da claquete' });
+  let painel = await abrirOCard();
+  // Esc: desiste, o nome fica
+  await painel.locator('button.cu-titulo').click();
+  await campo(painel).fill('NOME QUE DESISTE');
+  await campo(painel).press('Escape');
+  await painel.locator('#prod-aberta-titulo').waitFor();
+  assert.ok(!(await painel.locator('#prod-aberta-titulo').textContent()).includes('NOME QUE DESISTE'), 'o Esc desiste do nome');
+  assert.equal(gravacoes.length, 0, 'o Esc não manda pedido');
+  // Enter: guarda
+  await painel.locator('button.cu-titulo').click();
+  await campo(painel).fill('A FESTA RENOMEADA');
+  await campo(painel).press('Enter');
+  await painel.locator('#prod-aberta-titulo', { hasText: 'A FESTA RENOMEADA' }).waitFor({ timeout: 5000 });
+  assert.equal(gravacoes.length, 1, 'o Enter manda um pedido ao servidor');
+  assert.equal(await campo(painel).count(), 0, 'o campo se fecha');
+  await p.getByRole('button', { name: /fechar/i }).first().click().catch(() => p.keyboard.press('Escape'));
+  await painel.waitFor({ state: 'detached' });
+  await cardDe(p, 'A FESTA RENOMEADA').waitFor({ timeout: 5000 });
+  // depois de recarregar, continua
+  await p.reload();
+  await cardDe(p, 'A FESTA RENOMEADA').waitFor({ timeout: 15000 });
+  // clicar fora guarda
+  painel = await (async () => {
+    await cardDe(p, 'A FESTA RENOMEADA').locator('.prod-atracao, .prod-leve-atracao').first().click();
+    const d = p.getByRole('dialog');
+    await d.waitFor();
+    return d;
+  })();
+  await painel.locator('button.cu-titulo').click();
+  await campo(painel).fill('A FESTA DE FORA');
+  await painel.locator('.cu-sobre').click({ position: { x: 2, y: 2 } });
+  await painel.locator('#prod-aberta-titulo', { hasText: 'A FESTA DE FORA' }).waitFor({ timeout: 5000 });
+  assert.deepEqual(erros, [], 'erros na página');
+  await ctx.close();
+}
+
 /** Os passos desta parte, na ordem da bateria (o nome é o do DESDE=). */
 const passos = [
   ['oCardAberto', (c) => oCardAberto(c.navegador, c.url, c.chamadasAoTrello, c.db)],
+  [
+    'oTituloDoCardAberto',
+    async () => {
+      const c = await montar({ env: { ACESSO: 'privado' } });
+      try {
+        await oTituloDoCardAberto(c.navegador, c.url, c.db);
+      } finally {
+        await c.descer();
+      }
+    },
+    { servidorProprio: true },
+  ],
   ['filmarOCardAberto', (c) => filmarOCardAberto(c.navegador, c.url, c.db)],
   // #457: com o `itensDe`, também o checklist e o texto (oChecklistEOTexto), não só no SO=revisao
   ['aRevisaoInformativa', (c) => aRevisaoInformativa(c.navegador, c.url, c.db, c.api, c.chamadasAoTrello, c.itensDe)],
 ];
 
-module.exports = { passos, funcoes: { passaPelaVaga, oCardAberto, filmarOCardAberto, aRevisaoInformativa, oChecklistEOTexto, oJogoDeFotos, asColunasDasArtes, conferirOCard } };
+module.exports = { passos, funcoes: { passaPelaVaga, oCardAberto, oTituloDoCardAberto, filmarOCardAberto, aRevisaoInformativa, oChecklistEOTexto, oJogoDeFotos, asColunasDasArtes, conferirOCard } };

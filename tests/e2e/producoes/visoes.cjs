@@ -58,7 +58,7 @@ async function asVisoes(navegador, url, db, api) {
     await lista(p).waitFor();
     await quieta(p);
     if (tema === 'light') assert.ok((await movimento(p)).some((x) => x.startsWith('deslize')), 'trocar a visualização leva os cards para o lugar novo');
-    assert.equal(await opcao(p, 'lista').locator('.icone-do-seletor[data-escolhido]').count(), 1, 'o ícone escolhido dá o pulinho');
+    assert.equal(await opcao(p, 'lista').locator('.icone-do-seletor[data-pula]').count(), 1, 'o ícone escolhido dá o pulinho');
     assert.ok(await semUnha(p));
     assert.deepEqual(await passamDaBorda(p), [], 'na Lista, nada passa da borda do card');
     await capturar(p, `76-lista-${nome}`);
