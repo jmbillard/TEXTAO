@@ -36,6 +36,9 @@ export const UNHAS_CONHECIDAS: Record<string, ExcecaoDeArquivo> = {
 /** Check verde: nenhum hoje. */
 export const CHECKS_VERDES_CONHECIDOS: Record<string, ExcecaoDeArquivo> = {};
 
+/** O `Rabisco` fora da barra do topo: nenhum hoje (as abas de dentro da página ficaram sóbrias). */
+export const RABISCOS_FORA_DO_TOPO_CONHECIDOS: Record<string, ExcecaoDeArquivo> = {};
+
 /** Componentes exportados de `src/ui` que não têm linha no catálogo, por arquivo. Telas e seções de tela não são peças
     reaproveitadas; as peças sem linha estão marcadas e devem entrar no catálogo (e na Vitrine). */
 export const SEM_LINHA_NO_CATALOGO: Record<string, { motivo: string; nomes: string[] }> = {

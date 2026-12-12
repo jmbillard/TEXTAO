@@ -1442,7 +1442,7 @@ async function pessoas(navegador, url, app, tema) {
   await capturar(p, `50-pessoas-pontinho-${nome}`);
   await item.click();
 
-  // as abas da página (#219): a AbaComRabisco com o ícone; a fechada mostra só o ícone, com o nome no title
+  // as abas da página (#219): a AbaDaLista com o ícone; a fechada mostra só o ícone, com o nome no title
   const abas = p.locator('.cfg-abas-da-pagina [role="tab"]');
   await abas.first().waitFor();
   assert.deepEqual(await abas.evaluateAll((as) => as.map((a) => [a.getAttribute('aria-selected'), a.querySelector('.rot') ? 'nome' : a.getAttribute('data-dica')])), [['true', 'nome'], ['false', 'Papéis'], ['false', 'Cadastros']]);
@@ -1948,7 +1948,7 @@ async function pessoasNoCelular(navegador, url, app, tema) {
   assert.equal(await linhaNaTabela(p, OTAVIO).locator('.c-email-junto').isVisible(), true);
   await semRolagemDeLado(p, `pessoas no celular ${nome}`);
   await capturar(p, `72-pessoas-celular-${nome}`);
-  // os papéis, um por vez: as abas com o rabisco escolhem qual
+  // os papéis, um por vez: as abas escolhem qual
   await p.locator('.cfg-abas-da-pagina [role="tab"][data-dica="Papéis"]').tap();
   await p.locator(`${PAPEIS} .cfg-papel`).waitFor();
   await p.locator(`${PAPEIS} [role="tab"]`, { hasText: 'Produtor da edição' }).tap();

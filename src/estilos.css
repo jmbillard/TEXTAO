@@ -1577,15 +1577,16 @@ a.card-existente:is(:hover, :focus-visible) b { text-decoration-line: underline;
 .busca.lupa.cad-busca.aberta { width: min(300px, 100%); }
 
 .abas-cad { display: flex; align-items: center; gap: 2px; }
-.abas-cad button { position: relative; border: 0; background: none; color: var(--tinta3); display: inline-flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; font: 500 15px var(--sans); cursor: pointer; transition: color var(--rapido) var(--suave); }
+/* a aba de dentro da página (`AbaDaLista`): sóbria, sem rabisco e sem laranja; a escolhida na cor do texto e no peso */
+.abas-cad button { position: relative; border: 0; background: none; color: var(--tinta2); display: inline-flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; font: 500 15px var(--sans); cursor: pointer; transition: color var(--rapido) var(--suave); }
 .abas-cad button:hover { color: var(--tinta); }
 .abas-cad button:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
-.abas-cad .rot { position: relative; display: inline-block; color: var(--tinta); font-weight: 600; }
-.abas-cad .rot b { font: 600 12px var(--mono); color: var(--ultra); margin-left: 3px; }
-.abas-cad sup { font: 600 10.5px var(--mono); color: var(--tinta3); margin-left: -4px; align-self: flex-start; margin-top: 2px; }
-.abas-cad button[aria-selected='true'] { color: var(--ultra); }
-.abas-cad .sub { position: absolute; left: -4px; top: calc(100% + 1px); width: calc(100% + 10px); height: 8px; overflow: visible; }
-.abas-cad .sub path, .caminho-nome .sub path { fill: none; stroke: var(--ultra); stroke-width: 2.2; stroke-linecap: round; vector-effect: non-scaling-stroke; stroke-dasharray: 1; animation: rabiscar-aba 0.5s 0.05s var(--suave) both; }
+.abas-cad button[aria-selected='true'] { color: var(--tinta); }
+.abas-cad .rot { display: inline-block; font-weight: 600; animation: aba-nome-entra var(--medio) var(--suave) both; }
+.abas-cad .rot b { font: 600 12px var(--mono); margin-left: 3px; }
+.abas-cad sup { font: 600 10.5px var(--mono); margin-left: -4px; align-self: flex-start; margin-top: 2px; }
+@keyframes aba-nome-entra { from { opacity: 0; transform: translateX(-3px); } }
+.caminho-nome .sub path { fill: none; stroke: var(--ultra); stroke-width: 2.2; stroke-linecap: round; vector-effect: non-scaling-stroke; stroke-dasharray: 1; animation: rabiscar-aba 0.5s 0.05s var(--suave) both; }
 @keyframes rabiscar-aba { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 
 /* as ilhas repetidas de antes da regra (#165): o fundo tingido, a etiqueta e o juntar com conferência */
@@ -1751,7 +1752,7 @@ input.key.editando { border-color: var(--ultra); color: var(--tinta); background
 .folha-rascunho.assentando .seta-form, .folha-rascunho.assentando .nota, .folha-rascunho.assentando .ibeam-cad { opacity: 0; transition: opacity 0.25s var(--suave); animation: none; }
 .folha-rascunho.assentando .digitando { background: transparent; transition: background 0.4s var(--suave); }
 @media (prefers-reduced-motion: reduce) {
-  .item-cad.rascunho, .folha-rascunho::before, .seta-form path, .item-cad.rascunho .nota, .abas-cad .sub path, .ibeam-cad, .item-cad.chegou { animation: none; }
+  .item-cad.rascunho, .folha-rascunho::before, .seta-form path, .item-cad.rascunho .nota, .abas-cad .rot, .ibeam-cad, .item-cad.chegou { animation: none; }
 }
 
 /* ---------- a comemoração de uma lista que zerou (ui/Comemoracao.tsx): o Sem cadastro zerado ----------
@@ -1965,14 +1966,11 @@ h2.titulo-da-agenda svg { flex: none; align-self: center; color: var(--tinta3); 
    dos Cadastros), ao lado do resumo */
 .linha-criterio { display: inline-flex; align-items: baseline; gap: 16px; min-width: 0; }
 .abas-criterio { display: inline-flex; align-items: baseline; gap: 2px; margin-left: 4px; }
-.abas-criterio button { position: relative; border: 0; background: none; padding: 4px 8px; border-radius: 8px; font: 500 14px var(--sans); color: var(--tinta3); white-space: nowrap; cursor: pointer; transition: color var(--rapido) var(--suave); }
+/* sóbrias como a `AbaDaLista`: sem rabisco e sem laranja; a escolhida na cor do texto e no peso */
+.abas-criterio button { position: relative; border: 0; background: none; padding: 4px 8px; border-radius: 8px; font: 500 14px var(--sans); color: var(--tinta2); white-space: nowrap; cursor: pointer; transition: color var(--rapido) var(--suave); }
 .abas-criterio button:hover { color: var(--tinta); }
 .abas-criterio button:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
-.abas-criterio button[aria-selected='true'] { color: var(--ultra); font-weight: 600; }
-.abas-criterio .rot { position: relative; display: inline-block; }
-.abas-criterio .sub { position: absolute; left: -4px; top: calc(100% + 1px); width: calc(100% + 8px); height: 8px; overflow: visible; pointer-events: none; }
-.abas-criterio .sub path { fill: none; stroke: var(--ultra); stroke-width: 2.2; stroke-linecap: round; vector-effect: non-scaling-stroke; stroke-dasharray: 1; animation: rabiscar-aba 0.5s 0.05s var(--suave) both; }
-@media (prefers-reduced-motion: reduce) { .abas-criterio .sub path { animation: none; stroke-dasharray: none; } }
+.abas-criterio button[aria-selected='true'] { color: var(--tinta); font-weight: 600; }
 
 /* o topo que conta, no celular e no computador (ui/topoDaAgenda.tsx): algarismos de largura fixa (nada em volta se mexe
    quando os números contam); os itens que aparecem ou somem abrem ou fecham a vaga de lado (a largura e a opacidade
@@ -3881,6 +3879,12 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
    botões laranja soltos, sem o trilho, no tom da --ultra (a escolhida no fundo mais tingido) */
 .seletor-com-icones.so-icone button, .seletor-com-icones.so-icone button[aria-checked='true'] { justify-content: center; min-width: 34px; padding: 0; gap: 0; }
 .seletor-com-icones.de-pe { flex-direction: column; align-items: center; }
+.seletor-com-icones.laranja { display: flex; flex-wrap: wrap; gap: 4px; }
+.seletor-com-icones.laranja.de-pe { flex-wrap: nowrap; }
+.seletor-com-icones.laranja button { height: 30px; min-width: 34px; justify-content: center; padding: 0 8px; border: 0; border-radius: 8px; background: color-mix(in srgb, var(--ultra) 6%, transparent); color: var(--ultra-tinta); font: 500 13px var(--sans); cursor: pointer; transition: background-color var(--rapido) var(--suave); }
+.seletor-com-icones.laranja button:hover { background: color-mix(in srgb, var(--ultra) 11%, transparent); }
+.seletor-com-icones.laranja button[aria-checked='true'] { background: color-mix(in srgb, var(--ultra) 16%, transparent); font-weight: 600; }
+.seletor-com-icones.laranja button:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
 .icone-do-seletor { display: inline-flex; flex: none; }
 .icone-do-seletor svg { transform-origin: 50% 60%; }
 .icone-do-seletor[data-pula] svg { animation: icone-escolhido 0.55s var(--suave); }

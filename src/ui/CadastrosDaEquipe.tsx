@@ -21,12 +21,12 @@ import { EscolhaNoBalao } from './BalaoDeEscolha';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { CaixinhaDoDesfazer, useDesfazerAdiado, type Desfazivel } from './desfazer';
 import { Icone, type NomeIcone } from './icones';
-import { AbaComRabisco, BotaoDeIncluir, Interruptor, NadaNaBusca, Vazio } from './pecas';
+import { AbaDaLista, BotaoDeIncluir, Interruptor, NadaNaBusca, Vazio } from './pecas';
 import { ChipKey, NovaKey, Remover } from './pecasDosCadastros';
 import { Vagas } from './vagas';
 
 /* A aba Cadastros da página Pessoas e papéis (#423, ADR 0013): os designers, os editores e os redatores vivem no
-   cadastro do PROMeiro, sem depender do Teable (que, conectado, recebe a cópia). O seletor (a AbaComRabisco) troca a
+   cadastro do PROMeiro, sem depender do Teable (que, conectado, recebe a cópia). O seletor (a AbaDaLista) troca a
    lista; cada linha tem o nome, o e-mail do login (que liga a pessoa ao cadastro: é ele que deixa o designer pegar um
    card) e, nos editores e redatores, as keys (as mesmas peças das atrações: ChipKey e NovaKey). O designer tem o
    ativo (o Interruptor). Remover some na hora com a caixinha do desfazer; o resto vale na hora, com o desfazer do que
@@ -137,7 +137,7 @@ export function AbaDosCadastros({ podeMudar, busca, avisar, contou }: { podeMuda
       <div className="cfg-lista-topo">
         <div className="abas-cad cfg-cad-tipos" role="tablist" aria-label="Designers, editores e redatores">
           {TIPOS.map((t) => (
-            <AbaComRabisco key={t.id} nome={t.nome} icone={<Icone nome={t.icone} tam={16} />} aba={{ ativa: tipo === t.id, total: dados ? pessoasDo(dados, t.id).length : 0, abrir: () => (setTipo(t.id), setNovo(null), setEditando(null)) }} />
+            <AbaDaLista key={t.id} nome={t.nome} icone={<Icone nome={t.icone} tam={16} />} aba={{ ativa: tipo === t.id, total: dados ? pessoasDo(dados, t.id).length : 0, abrir: () => (setTipo(t.id), setNovo(null), setEditando(null)) }} />
           ))}
         </div>
         {pode && !novo && (

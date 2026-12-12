@@ -61,7 +61,7 @@ import { AbasDeTexto, AbasDoCriterio, ItemQueAbre, NumeroQueConta, Periodo, Resu
 import { Vagas } from '../vagas';
 import { FraseAMao } from '../cena';
 import {
-  AbaComRabisco,
+  AbaDaLista,
   AteDoPeriodo,
   BolinhaDeAviso,
   BolinhaDeEstado,
@@ -638,8 +638,8 @@ export const VITRINE: Record<string, NaVitrine> = {
   // ---------------------------------------------------------------- à mão
   Rabisco: {
     grupo: 'mao',
-    nota: 'O rabisco não se desenha sozinho: quem usa dá o lugar (a classe). Aqui, no lugar de verdade: as abas do critério da agenda.',
-    variacoes: [v('nas abas do critério', () => <ComValor<AbaDaAgenda> inicial="exibicao">{(c, m) => <AbasDoCriterio atual={c} opcoes={CRITERIOS} mudar={m} />}</ComValor>, { largo: true })],
+    nota: 'O rabisco não se desenha sozinho: quem usa dá o lugar (a classe). Aqui, no único lugar dele: o caminho aberto do topo.',
+    variacoes: [v('no caminho aberto do topo', () => <ComValor<'hoje' | 'producoes'> inicial="producoes">{(a, m) => <CaminhosDoTopo atual={a} hoje={() => m('hoje')} producoes={() => m('producoes')} pauta={nada} />}</ComValor>, { largo: true })],
   },
   VoceAMao: { grupo: 'mao', variacoes: [v('o "você"', () => <span>Ana Exemplo <VoceAMao /></span>)] },
   RelativoAMao: { grupo: 'mao', variacoes: [v('hoje', () => <span>qui 4 <RelativoAMao rel="hoje" /></span>), v('amanhã', () => <span>sex 5 <RelativoAMao rel="amanhã" /></span>)] },
@@ -702,15 +702,15 @@ export const VITRINE: Record<string, NaVitrine> = {
       v('a forma de ver a Fila', () => <ComValor<'fila' | 'banco'> inicial="banco">{(f, m) => <AbasDeTexto opcoes={['fila', 'banco']} nomes={{ fila: 'fila', banco: 'banco' }} atual={f} mudar={m} rotulo="Ver a Fila" dado="forma" />}</ComValor>, { largo: true }),
     ],
   },
-  AbaComRabisco: {
+  AbaDaLista: {
     grupo: 'seletores',
     variacoes: [
       v('as abas', () => (
         <ComValor inicial="meus">
           {(a, m) => (
             <div className="abas-cad vitrine-abas" role="tablist">
-              <AbaComRabisco nome="Meus" icone={<Icone nome="pessoa" tam={16} />} aba={{ ativa: a === 'meus', total: 3, abrir: () => m('meus') }} />
-              <AbaComRabisco nome="Todos" icone={<Icone nome="pessoas" tam={16} />} aba={{ ativa: a === 'todos', total: 12, abrir: () => m('todos') }} />
+              <AbaDaLista nome="Meus" icone={<Icone nome="pessoa" tam={16} />} aba={{ ativa: a === 'meus', total: 3, abrir: () => m('meus') }} />
+              <AbaDaLista nome="Todos" icone={<Icone nome="pessoas" tam={16} />} aba={{ ativa: a === 'todos', total: 12, abrir: () => m('todos') }} />
             </div>
           )}
         </ComValor>

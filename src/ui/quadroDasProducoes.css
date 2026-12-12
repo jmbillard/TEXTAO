@@ -3,8 +3,10 @@
 .quadro-caixa { display: flex; flex-direction: column; box-sizing: border-box; width: 100%; min-width: 0; padding-bottom: 24px; }
 
 /* o quadro: os conjuntos lado a lado, da esquerda para a direita. A coluna (e o card) tem a largura máxima: na tela
-   larga, não estica. O realce da coluna (o anel de 2 px) cabe inteiro: o quadro, que rola de lado, ganha 4 px de folga */
-.quadro-grade { --vao: 14px; --vao-do-conjunto: 26px; --larg: 300px; --dobra: 280ms; display: flex; align-items: flex-start; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; padding: 4px 4px 10px; margin: -4px -4px 0; scrollbar-width: thin; scrollbar-color: transparent transparent; }
+   larga, não estica. Na mais estreita, a coluna aperta até a mínima para todas caberem inteiras (o `--larg`, medido no
+   QuadroDasProducoes); nem assim cabendo, o quadro rola de lado. O realce da coluna (o anel de 2 px) cabe inteiro: o
+   quadro ganha 4 px de folga */
+.quadro-grade { --vao: 14px; --vao-do-conjunto: 26px; --larg-max: 300px; --larg-min: 264px; --larg: var(--larg-max); --dobra: 280ms; display: flex; align-items: flex-start; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; padding: 4px 4px 10px; margin: -4px -4px 0; scrollbar-width: thin; scrollbar-color: transparent transparent; }
 @media (hover: hover) { .quadro-grade:hover, .quadro-grade:focus-within { scrollbar-color: var(--regua-forte) transparent; } }
 /* o quadro mais largo que a tela: a borda do lado que ainda tem coluna esmaece, para avisar que há mais (auditoria, S3) */
 .quadro-grade[data-mais-a-direita] { -webkit-mask-image: linear-gradient(to right, black calc(100% - 56px), transparent); mask-image: linear-gradient(to right, black calc(100% - 56px), transparent); }
@@ -51,9 +53,11 @@
 .quadro-coluna-menu[data-filtrada] { color: var(--ultra-tinta); }
 .quadro-menu-topo { display: flex; flex-direction: column; gap: 7px; padding: 2px 8px 2px; }
 .quadro-menu-separar { font-size: 13px; padding: 2px 0 8px; border-bottom: 1px solid var(--regua); }
-/* o seletor do subgrupo só na largura das opções; todas no mesmo recuo (a escolhida só soma o nome) */
-.quadro-menu-subgrupo { align-self: flex-start; }
-.quadro-menu-subgrupo button, .quadro-menu-subgrupo button[aria-checked='true'] { padding: 0 10px; gap: 6px; font-size: 13px; }
+/* o subgrupo e a ordem pela data lado a lado (quebram em duas linhas se faltar largura), cada um só na largura das opções; todas no mesmo recuo (a escolhida só soma o nome) */
+.quadro-menu-pares { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 7px 16px; min-width: 0; }
+.quadro-menu-par { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.quadro-menu-par .seletor-com-icones { align-self: flex-start; }
+.quadro-menu-par .seletor-com-icones.laranja button, .quadro-menu-par .seletor-com-icones.laranja button[aria-checked='true'] { padding: 0 10px; gap: 6px; font-size: 13px; }
 .quadro-menu-rotulo { font: 600 11px var(--sans); letter-spacing: 0.04em; text-transform: uppercase; color: var(--tinta3); overflow-wrap: anywhere; }
 .quadro-menu-rotulo:last-child { margin-top: 8px; }
 .quadro-ordenar-sobe { display: inline-flex; transform: rotate(180deg); }
@@ -63,7 +67,7 @@
 /* o corpo da coluna na Dobra: a altura dobra; a sombra do card cabe inteira (o recuo de baixo, devolvido na margem) */
 .quadro-coluna-corpo > div { margin: 0 calc(-1 * var(--pad-da-coluna)) -12px; padding: 14px var(--pad-da-coluna) 12px; transition: padding var(--dobra) var(--suave); }
 .quadro-coluna[data-recolhida] > .quadro-coluna-corpo > div { padding-block: 0; }
-.quadro-coluna-dentro { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.quadro-coluna-dentro { --vaga-gap: 10px; display: flex; flex-direction: column; gap: var(--vaga-gap); min-width: 0; }
 .quadro-coluna-dentro:empty { display: none; }
 .quadro-nada { margin: 4px 6px; }
 .quadro-subgrupo { display: flex; flex-direction: column; min-width: 0; }
@@ -71,8 +75,9 @@
 .quadro-subgrupo > .artes-dobra > div { padding-bottom: 8px; margin-bottom: -8px; }
 
 /* os cards da coluna */
-.quadro-cards { --vaga-gap: 12px; display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; min-width: 0; }
-.quadro-cards > .vaga-y + .vaga-y { margin-top: 12px; }
+/* o vão entre os cards é o gap (o `--vaga-gap`): a vaga que abre ou fecha leva o vão junto, e os vizinhos deslizam sem
+   o salto do fim */
+.quadro-cards { --vaga-gap: 12px; display: flex; flex-direction: column; gap: var(--vaga-gap); margin: 0; padding: 0; list-style: none; min-width: 0; }
 .quadro-lugar { display: flex; flex-direction: column; min-width: 0; }
 .quadro-lugar-dentro { display: flex; flex-direction: column; min-width: 0; }
 .quadro-lugar-dentro[hidden] { display: none; }
@@ -80,6 +85,7 @@
 .quadro-marca-do-lugar { display: block; height: 10px; border-radius: 999px; border: 1.5px dashed color-mix(in srgb, var(--tinta) 24%, transparent); background: color-mix(in srgb, var(--tinta) 4%, transparent); }
 .quadro-lugar[data-chegada] { position: relative; }
 .quadro-lugar[data-chegada] > .quadro-lugar-dentro { visibility: hidden; }
+.quadro-lugar[data-voltando] > .quadro-lugar-dentro { visibility: hidden; }
 .quadro-lugar[data-chegada]::after { content: ''; position: absolute; inset: 0; box-sizing: border-box; border-radius: 12px; border: 1.5px dashed color-mix(in srgb, var(--ultra) 45%, transparent); background: color-mix(in srgb, var(--ultra) 7%, transparent); }
 
 /* a ligação dos associados: o fio curto na régua e "mesma claquete", baixos */
@@ -91,6 +97,8 @@
    no tom do perigo (recusa) */
 :root.quadro-arrastando, :root.quadro-arrastando * { cursor: grabbing !important; user-select: none; }
 :root.quadro-arrastando-toque { user-select: none; }
+/* com o card no ar, nenhuma dica aberta pelo hover fica por cima do quadro */
+:root:is(.quadro-arrastando, .quadro-arrastando-toque) .dica-lugar { visibility: hidden !important; }
 .quadro-coluna[data-sobre='aceita'] { --fundo-da-coluna: color-mix(in srgb, var(--ultra) 9%, var(--mesa)); background: var(--fundo-da-coluna); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ultra) 40%, transparent); }
 .quadro-coluna[data-sobre='recusa'] { --fundo-da-coluna: color-mix(in srgb, var(--perigo) 7%, var(--mesa)); background: var(--fundo-da-coluna); box-shadow: 0 0 0 2px color-mix(in srgb, var(--perigo) 35%, transparent); }
 .quadro-fantasma { position: fixed; z-index: 60; pointer-events: none; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; transform: rotate(2deg); }
@@ -108,7 +116,7 @@
 
 /* no tablet e no celular deitado: as colunas mais justas (o quadro rola de lado); no celular em pé, tudo empilha */
 @media (max-width: 1000px) {
-  .quadro-grade { --vao: 12px; --vao-do-conjunto: 20px; --larg: 272px; }
+  .quadro-grade { --vao: 12px; --vao-do-conjunto: 20px; --larg-max: 272px; --larg-min: 264px; }
   .quadro-coluna { --pad-da-coluna: 10px; --pad-de-cima: 12px; padding: 12px 10px 14px; }
 }
 @media (max-width: 600px) and (orientation: portrait) {
@@ -132,7 +140,7 @@
 .quadro-caixa[data-linhas] .quadro-grade > .vaga-y + .vaga-y, .quadro-caixa[data-linhas] .quadro-conjunto > .vaga-y + .vaga-y { margin-top: 14px; }
 .quadro-caixa[data-linhas] .quadro-conjunto { flex-direction: column; align-items: stretch; }
 .quadro-caixa[data-linhas] .quadro-coluna { width: auto; }
-.quadro-caixa[data-linhas] .quadro-cards > .vaga-y + .vaga-y { margin-top: 6px; }
+.quadro-caixa[data-linhas] .quadro-cards { --vaga-gap: 6px; }
 .quadro-caixa[data-linhas] .prod-card.leve[data-densidade='card'] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(150px, 240px) minmax(120px, 180px); grid-template-areas: 'pilulas pilulas pilulas' 'cabeca pe artes' 'lista lista lista'; align-items: center; column-gap: 18px; row-gap: 2px; padding: 10px 16px; }
 .quadro-caixa[data-linhas] .prod-card.leve > .prod-leve-pilulas { grid-area: pilulas; }
 .quadro-caixa[data-linhas] .prod-card.leve > :is(.prod-leve-cabeca, .prod-identidade) { grid-area: cabeca; }

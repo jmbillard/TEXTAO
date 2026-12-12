@@ -41,8 +41,8 @@ export function Riscado({ children, traco = 0, className = '' }: { children: Rea
 const TRACO_RETO = 'M2 7 H98';
 
 /**
- * O rabisco sob o que está escolhido (#171): a aba (`AbaComRabisco`), o caminho do topo, o critério e a forma das
- * agendas. Uma peça só, com a forma por estilo dentro dela (#292, `riscoDoEstilo`): à mão no
+ * O rabisco sob o caminho aberto do topo (#171), e só nele: as abas de dentro da página (a `AbaDaLista`, as
+ * `AbasDeTexto`) não levam rabisco. Uma peça só, com a forma por estilo dentro dela (#292, `riscoDoEstilo`): à mão no
  * Clássico (o `RABISCO`), nenhum no Gradientes (o escolhido fica na cor e no peso) e a linha reta no Careta, no Retrô
  * 8-bit e no Cyberpunk (a cor e o brilho de cada um no CSS do estilo). A forma vai em `data-risco`. Quem usa dá a classe
  * (a medida e o lugar ficam no CSS de quem usa).
@@ -1251,21 +1251,20 @@ export function EscolhaDeNome({ rotulo, valor, opcoes, mudar, semente, palpite, 
 }
 
 /** Uma aba das listas com abas (os Cadastros, os Roteiros, #189). */
-export type AbaDaLista = { ativa: boolean; total: number; abrir: () => void };
+export type EstadoDaAba = { ativa: boolean; total: number; abrir: () => void };
 /**
- * A aba com o rabisco (#171): fechada, o ícone e o número pequeno (o nome no title e no aria-label, #226); ativa, o
- * nome com o número em laranja e o rabisco que se escreve embaixo (`abas-cad`). A mesma nos Cadastros e nos Roteiros
- * (#189).
+ * A aba de dentro da página (#189): fechada, o ícone e o número pequeno em `--tinta2` (o nome no title e no
+ * aria-label, #226); ativa, o ícone, o nome e o número na cor do texto, no peso (`abas-cad`). Sóbria: sem rabisco e
+ * sem laranja, que ficam só nos caminhos do topo.
  * @param mostrarNome o nome também com a aba fechada (as abas com texto, sem ícone que as diga)
  */
-export function AbaComRabisco({ nome, icone, aba, classe, mostrarNome = false }: { nome: string; icone?: React.ReactNode; aba: AbaDaLista; classe?: string; mostrarNome?: boolean }) {
+export function AbaDaLista({ nome, icone, aba, classe, mostrarNome = false }: { nome: string; icone?: React.ReactNode; aba: EstadoDaAba; classe?: string; mostrarNome?: boolean }) {
   return (
     <button role="tab" className={classe} aria-selected={aba.ativa} title={aba.ativa || mostrarNome ? undefined : nome} aria-label={aba.ativa || mostrarNome ? undefined : `${nome} ${aba.total}`} onClick={aba.abrir}>
       {icone && <IconeDoSeletor escolhido={aba.ativa}>{icone}</IconeDoSeletor>}
       {aba.ativa ? (
         <span className="rot">
           {nome} <b>{aba.total}</b>
-          <Rabisco />
         </span>
       ) : mostrarNome ? (
         <span className="rot-fechada">

@@ -4,7 +4,7 @@ import type { AbaDaManutencao } from './manutencaoDosCadastros';
 import { SUAVE } from './cena';
 import { Icone } from './icones';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
-import { AbaComRabisco, Marca } from './pecas';
+import { AbaDaLista, Marca } from './pecas';
 import { semMovimento } from './util';
 import { useTelaDeCelular } from './faixa';
 import { ListaDeDuplicadas, PainelDasDuplicadas, useDuplicadas } from './Duplicadas';
@@ -63,8 +63,8 @@ export function Cadastros({ aba: pedida, mudarAba, topo }: Props) {
           <section ref={listaEl} className="lista-cad" aria-label={aba === 'duplicadas' ? 'Duplicadas' : 'Padeiros'}>
             <div className="lista-topo">
               <div className="abas-cad" role="tablist" aria-label="Duplicadas e Padeiros">
-                {manutencao && <AbaComRabisco nome="Duplicadas" icone={<Icone nome="duplicar" tam={18} />} aba={{ ativa: aba === 'duplicadas', total: duplicadas.lista?.pendentes ?? 0, abrir: () => trocar('duplicadas') }} classe="aba-dup" />}
-                {cuida && <AbaComRabisco nome="Padeiros" icone={<Icone nome="chave" tam={18} />} aba={{ ativa: aba === 'padeiros', total: padeiros.pendentes, abrir: () => trocar('padeiros') }} classe="aba-pad" />}
+                {manutencao && <AbaDaLista nome="Duplicadas" icone={<Icone nome="duplicar" tam={18} />} aba={{ ativa: aba === 'duplicadas', total: duplicadas.lista?.pendentes ?? 0, abrir: () => trocar('duplicadas') }} classe="aba-dup" />}
+                {cuida && <AbaDaLista nome="Padeiros" icone={<Icone nome="chave" tam={18} />} aba={{ ativa: aba === 'padeiros', total: padeiros.pendentes, abrir: () => trocar('padeiros') }} classe="aba-pad" />}
               </div>
               <BuscaDaTela valor={busca} mudar={setBusca} ativa rotulo="Buscar nas Duplicadas e nos Padeiros" dica={aba === 'padeiros' ? 'Buscar usuário, sigla ou designer' : 'Buscar claquete'} />
             </div>
