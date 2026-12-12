@@ -3,6 +3,7 @@ import { createServer } from 'node:http';
 import { afterEach, describe, expect, it } from 'vitest';
 // @ts-expect-error módulo JS sem tipos
 import { abrirBanco, criarApp } from '../servidor/app.mjs';
+import { SEM_LIGACAO, SEM_LIGACAO_DO_ADMIN } from '../servidor/etapa-da-producao.mjs';
 // @ts-expect-error módulo JS sem tipos
 import { TEABLE_FALSO, teableFalso } from './fixtures/teable-falso.mjs';
 // @ts-expect-error módulo JS sem tipos
@@ -704,6 +705,17 @@ describe('a tela de produções: pegar, voltar para a Entrada e entregar', () =>
     expect(r.status).toBe(403);
     expect((await r.json()).erro).toBe(voce.porQue);
     expect(trello.pedidos).toEqual([]);
+  });
+
+  it('quem administra e não está ligado a um designer lê que a ligação é dele, na Configuração · Pessoas', async () => {
+    const { tela, chefe, bia } = await preparado();
+    const doAdmin = (await tela(chefe)).voce;
+    expect(doAdmin.designer).toBeNull();
+    expect(doAdmin.porQue).toBe(SEM_LIGACAO_DO_ADMIN);
+    expect(doAdmin.porQue).not.toMatch(/Peça a um administrador/);
+    const dosOutros = (await tela(bia)).voce.porQue;
+    expect(dosOutros).toBe(SEM_LIGACAO);
+    expect(dosOutros).not.toMatch(/seu e-mail precisa estar no seu/);
   });
 
   it('o pedido mal feito: a Produção que não existe, a etapa desconhecida e o método', async () => {

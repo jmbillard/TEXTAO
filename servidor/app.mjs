@@ -138,7 +138,7 @@ import { DIAS_DOS_AVISOS, alteracoesParaAvisar, avisosDoHoje } from '../src/mode
 import { CHAVE_DOS_DIAS_DA_AGENDA, recusaDosDiasDaAgenda } from '../src/modelo/agendaNaSanfona.ts';
 import { CHAVE_DA_ORDEM_DOS_CARDS, CHAVE_DO_QUADRO, recusaDaOrdemDosCards, recusaDoQuadro } from '../src/modelo/quadroDasProducoes.ts';
 import { CHAVE_DA_ORDEM, CHAVE_DAS_COMPACTAS, CHAVE_DOS_TAMANHOS, CHAVE_DOS_TAMANHOS_POR_PRACA, CHAVE_DOS_DIAS, CHAVE_DOS_RECOLHIDOS, DIAS_DO_ENTREGUE, blocosDasProducoes, diaDoPrazo, recusaDaOrdem, recusaDasCompactas, recusaDosTamanhos, recusaDosTamanhosPorPraca, recusaDosDias, recusaDosRecolhidos } from '../src/modelo/producoesPorPraca.ts';
-import { SEM_LIGACAO, criarEtapaDaProducao } from './etapa-da-producao.mjs';
+import { SEM_LIGACAO, SEM_LIGACAO_DO_ADMIN, criarEtapaDaProducao } from './etapa-da-producao.mjs';
 import { NOME_DA_ARTE, criarCardDaProducao } from './card-da-producao.mjs';
 import { chaveDoRascunho, criarPedidoAvulso } from './pedido-avulso.mjs';
 import { SEM_PERMISSAO_DA_PRIORIDADE, criarPrioridade } from './prioridade.mjs';
@@ -6950,7 +6950,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const cards = await comOsCaminhosDaBusca(comAsVersoesDeTodos(producoes.naTela(desde, (claquete) => atracaoPelaClaquete(claquete, programas, pracas))), await atracoesDoCadastro());
       // quem está logado e o designer dele (#110): sem a ligação, vê a tela, mas não pega, e a tela diz a quem pedir
       const designer = pessoas.designerDoEmail(eu.email);
-      const voce = designer ? { designer: designer.nome } : { designer: null, porQue: SEM_LIGACAO };
+      const voce = designer ? { designer: designer.nome } : { designer: null, porQue: administraDeVerdade(eu) ? SEM_LIGACAO_DO_ADMIN : SEM_LIGACAO };
       // #402: a cor de cada designer nas bolinhas do card, a mesma do card aberto (o e-mail do cadastro)
       const pessoasDaTela = pessoas.designersAtivos().map((d) => ({ nome: d.nome, email: d.email ?? '' }));
       return json(res, 200, { entregueDias: DIAS_DO_ENTREGUE, blocos: blocosDasProducoes(cards, pracas), voce, pessoas: pessoasDaTela });
