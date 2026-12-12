@@ -382,7 +382,11 @@
    tracejada, sem fundo, apagada */
 .sua-semana .cfg-arte-linha.voce [data-destaque='plantao'] > span { border-color: var(--ultra); background: color-mix(in srgb, var(--ultra) 16%, var(--cartao)); }
 .sua-semana .cfg-arte-linha.voce [data-destaque='plantao'] b { color: var(--ultra-tinta, var(--ultra)); font-weight: 600; }
-.sua-semana .cfg-arte-linha.voce [data-destaque='plantao'] .cfg-arte-marca { display: block; align-self: center; padding: 0; background: none; font-size: 8.5px; letter-spacing: 0.02em; }
+.sua-semana .cfg-arte-linha.voce [data-destaque='plantao'] { container: celula-da-semana / inline-size; }
+/* a palavra só entra quando a célula cabe ela inteira (na vitrine e na tela estreita, fica só o fundo) */
+@container celula-da-semana (min-width: 48px) {
+  .sua-semana .cfg-arte-linha.voce [data-destaque='plantao'] .cfg-arte-marca { display: block; align-self: center; padding: 0; background: none; font-size: 8.5px; letter-spacing: 0.02em; }
+}
 .sua-semana .cfg-arte-linha.voce [data-destaque='folga'] > span { border-style: dashed; border-color: var(--regua-forte); }
 .sua-semana [data-destaque='folga'] b { color: var(--tinta3); font-weight: 400; }
 /* na equipe, a mesma marcação, mais discreta */
