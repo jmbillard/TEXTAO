@@ -1508,13 +1508,6 @@ Por atração; a lupa busca nas claquetes lidas. O clique abre o card aberto uni
 regra é `telaDaEdicao` (`src/modelo/producoesDaEdicao.ts`).
 _Evitar_: quadro, kanban, board (o quadro é do Trello); faixa da praça (o nome de antes do #119); "ao ar" como prazo
 
-**Subgrupo** (de uma coluna das Produções):
-O que divide os cards dentro de uma coluna da tela de produções do designer: o **dia**, o **status** ou a **etapa**;
-sem subgrupo, a coluna é uma lista só, na ordem que a pessoa deixou. Cada coluna tem o dela, escolhido no menu ⋮ da
-coluna e lembrado por pessoa (pedido de 12/12/2026; antes era um só para a tela toda, na Dock, e essa escolha antiga
-vale em toda coluna que ainda não tem a dela). A etapa só existe com o "Separar em etapas automaticamente" desligado
-(a coluna inteira, com as três etapas juntas); ligado, as etapas já são colunas e a coluna volta ao subgrupo padrão.
-
 **Campanha**:
 Um conjunto de **Produções** com um nome ("Lançamento Avenida Carona"), para ver junto as peças de um mesmo esforço
 (as chamadas de elenco, a AESP, o lançamento de uma novela nova). Não tem tipo, período nem lista de peças previstas: o

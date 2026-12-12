@@ -1,13 +1,14 @@
 /* A Dock das Produções (#521, spec #519): os controles do quadro numa barra à esquerda, no computador e no celular
    deitado, e numa faixa presa no topo do quadro, no celular em pé. As seções, nesta ordem:
    - LAYOUT: Lista ou Kanban (no `SeletorComIcones` do app);
+   - SUBGRUPO: o dia ou o status, nos botões laranja (o `SeletorComIcones` laranja); um toque no escolhido desliga;
    - FILTROS: "sem designer", "meus cards", "prioridades" e as praças (a Filmes com o ícone do filme), na
      `PilulaDeFiltro`; ligado, a pílula preta.
    Aberta: os nomes, a contagem dos filtros e as linhas entre as seções; sem título, só o recolher no fim da linha do
    LAYOUT (a dica abre em cima dele, sem cobrir a Dock). Recolhida: só os ícones, com o mesmo fio entre as seções e os
    filtros no botão quadrado (sem a contagem). Abrir e fechar anima a largura; com o movimento reduzido, troca direto.
    A faixa do celular em pé tem as mesmas seções, só com os ícones (também na escolhida) e sem números; um toque troca
-   na hora. O subgrupo saiu daqui para o menu ⋮ de cada coluna (pedido do usuário, 12/12/2026). */
+   na hora. */
 import { useEffect, useState, type ReactNode } from 'react';
 import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
 import { Icone, type NomeIcone } from './icones';
@@ -42,8 +43,10 @@ interface Escolha<T extends string> {
   escolher: (id: T) => void;
 }
 
-export interface PropsDaDock<V extends string> {
+export interface PropsDaDock<V extends string, S extends string> {
   layout: Escolha<V>;
+  /** escolhida null: sem subgrupo, a coluna numa lista só */
+  subgrupo: { opcoes: readonly OpcaoDoSeletor<S>[]; escolhida: S | null; escolher: (s: S | null) => void };
   filtros: readonly FiltroDaDock[];
   pracas: { opcoes: readonly PracaDaDock[]; alternar: (id: string) => void };
   /** como começa, fora da escolha lembrada e do aparelho (a Vitrine mostra as três formas lado a lado) */
@@ -87,7 +90,7 @@ function lembrar(aberta: boolean) {
   }
 }
 
-export function DockDasProducoes<V extends string>({ layout, filtros, pracas, comeca, children }: PropsDaDock<V>) {
+export function DockDasProducoes<V extends string, S extends string>({ layout, subgrupo, filtros, pracas, comeca, children }: PropsDaDock<V, S>) {
   const emPe = useNoCelularEmPe() || comeca === 'faixa';
   const [aberta, setAberta] = useState(() => (comeca ? comeca === 'aberta' : abertaDeInicio()));
   const mudar = (sim: boolean) => {
@@ -102,6 +105,7 @@ export function DockDasProducoes<V extends string>({ layout, filtros, pracas, co
   const forma = emPe ? 'faixa' : aberta && !deitado ? 'aberta' : 'recolhida';
   const larga = forma === 'aberta';
   const seletor = <T extends string>(rotulo: string, dado: string, e: Escolha<T>) => <SeletorComIcones rotulo={rotulo} dado={dado} className={`dock-${dado}`} opcoes={e.opcoes} escolhida={e.escolhida} escolher={e.escolher} soIcone={!larga} dePe={forma === 'recolhida'} />;
+  const doSubgrupo = <SeletorComIcones rotulo="Subgrupo" dado="subgrupo" className="dock-subgrupo" laranja opcoes={subgrupo.opcoes} escolhida={subgrupo.escolhida} escolher={subgrupo.escolher} desligar={() => subgrupo.escolher(null)} soIcone={!larga} dePe={forma === 'recolhida'} />;
   const iconeDaPraca = (o: PracaDaDock) => (o.icone ? <Icone nome={o.icone} tam={larga ? 14 : 17} traco={2} /> : null);
 
   const secoes = larga ? (
@@ -114,6 +118,10 @@ export function DockDasProducoes<V extends string>({ layout, filtros, pracas, co
           </button>
         </span>
         {seletor('Layout', 'visualizacao', layout)}
+      </div>
+      <div className="dock-secao">
+        <span className="dock-rotulo">Subgrupo</span>
+        {doSubgrupo}
       </div>
       <div className="dock-secao">
         <span className="dock-rotulo">Filtros</span>
@@ -158,6 +166,8 @@ export function DockDasProducoes<V extends string>({ layout, filtros, pracas, co
         </>
       )}
       {seletor('Layout', 'visualizacao', layout)}
+      <span className="dock-fio" />
+      {doSubgrupo}
       <span className="dock-fio" />
       <span className="dock-quadrados" role="group" aria-label="Filtrar as produções">
         {filtros.map((f) => (

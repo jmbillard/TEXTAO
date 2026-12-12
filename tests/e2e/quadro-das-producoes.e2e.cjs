@@ -19,14 +19,10 @@
 //   reserva sem imagem), e na Lista do celular o pôster pequeno ou nenhum;
 // - na Lista, arrastar de um grupo para outro muda a etapa;
 // - no teclado, ← e → no card mudam a etapa e o foco fica no card; um clique na divisória do dia recolhe o subgrupo;
-// - #521, a Dock: aberta, as duas seções (Layout e Filtros) sem título, o topo com o das colunas, o recolher sem cobrir
-//   nada; as praças desligadas até não sobrar nada dão o aviso; recolher desliza a largura, com os mesmos separadores e
-//   os filtros sem a contagem, e fica lembrada; no celular deitado, recolhida; no celular em pé, a faixa presa no topo,
-//   só com os ícones e sem números, que troca com um toque. Nenhuma das três formas tem o subgrupo;
-// - o subgrupo no menu ⋮ de cada coluna (pedido do usuário, 12/12/2026): só o ícone na opção não escolhida; trocar o de
-//   uma coluna não mexe nas outras, anima e fica guardado; a Etapa aparece com o "Separar em etapas automaticamente"
-//   desligado e some ao ligar, com a coluna de volta ao subgrupo padrão; a 390 px, sem rolar de lado; ao abrir o menu, a
-//   seta do crescente já nasce virada para cima.
+// - #521, a Dock: aberta, as três seções sem título, o topo com o das colunas, o recolher sem cobrir nada; o toque no
+//   subgrupo escolhido desliga; as praças desligadas até não sobrar nada dão o aviso; recolher desliza a largura, com os
+//   mesmos separadores e os filtros sem a contagem, e fica lembrada; no celular deitado, recolhida; no celular em pé, a
+//   faixa presa no topo, só com os ícones e sem números, que troca com um toque.
 // - o card leve de perto (a resposta da API ajustada): o trilho da barra e a etiqueta da praça aparecem sobre o fundo
 //   do card, no claro e no escuro; o selo da letra (o B) fica fora do grifo; a lista das artes é a numerada do protótipo,
 //   com todas as artes, e a bolinha do designer em cada arte que tem (só para ler); o "+" no Entregue para quem não está
@@ -37,7 +33,6 @@ const assert = require('node:assert/strict');
 const { join } = require('node:path');
 const { mkdirSync } = require('node:fs');
 const { montar, abrir, assentou } = require('./producoes/comum.cjs');
-const { semRolagemDeLado } = require('./coerencia.cjs');
 const { esquemasDaRodada } = require('./variantes.cjs');
 
 const CAPTURAS = process.env.CAPTURAS || '';
@@ -150,13 +145,11 @@ async function noComputador(m) {
     assert.equal(await coluna(p, 'promeiro:pracas/entrada').locator('.quadro-coluna-asterisco').count(), 0);
     ok('o ⋮: o filtro de atrações da coluna marca o asterisco, e "Todas as atrações" tira');
 
-    // sem subgrupo, arrastar dentro da coluna muda a ordem, guardada (o toque no Dia escolhido, no menu, desliga)
-    const entrada = coluna(p, 'promeiro:pracas/entrada');
-    await entrada.getByRole('button', { name: 'Opções de Entrada' }).click();
-    await p.locator('.quadro-menu-subgrupo').getByRole('radio', { name: 'Dia' }).click();
-    await p.keyboard.press('Escape');
+    // sem subgrupo, arrastar dentro da coluna muda a ordem, guardada
+    await p.getByRole('radio', { name: 'Dia' }).click();
     await assentou(p);
-    assert.equal(await entrada.locator('.quadro-subgrupo').count(), 0, 'sem subgrupo');
+    assert.equal(await p.locator('.quadro-subgrupo').count(), 0, 'sem subgrupo');
+    const entrada = coluna(p, 'promeiro:pracas/entrada');
     const antes = await titulos(entrada);
     const ultimo = antes[antes.length - 1];
     await arrastar(p, cardEm(entrada, ultimo.split(' ').slice(0, 2).join(' ')), acimaDe(entrada.locator('.prod-card.leve').first()));
@@ -383,16 +376,15 @@ async function asSetasEOSubgrupo(m) {
 /* ---------- #521: a Dock (computador e celular deitado) e a faixa (celular em pé) ---------- */
 const dock = (p) => p.locator('aside.dock-das-producoes');
 const rotulos = (p) => dock(p).locator('.dock-rotulo').evaluateAll((es) => es.map((e) => e.firstChild.textContent.trim()));
+const ligadosDoSubgrupo = (p) => p.locator('.dock-subgrupo [role="radio"][aria-checked="true"]').count();
 
 async function aDock(m) {
   for (const tema of esquemasDaRodada()) {
     const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...COMPUTADOR, colorScheme: tema });
     await pronto(p);
-    // aberta: o Layout e os Filtros, sem título, sem o seletor das colunas e sem o subgrupo (no menu ⋮ da coluna); o
-    // recolher no fim da linha do LAYOUT
+    // aberta: as três seções, sem título e sem o seletor das colunas; o recolher no fim da linha do LAYOUT
     assert.equal(await dock(p).getAttribute('data-forma'), 'aberta');
-    assert.deepEqual(await rotulos(p), ['Layout', 'Filtros']);
-    assert.equal(await dock(p).locator('[data-subgrupo]').count(), 0, 'sem o subgrupo');
+    assert.deepEqual(await rotulos(p), ['Layout', 'Subgrupo', 'Filtros']);
     assert.equal(await dock(p).locator(':is(h1, h2, h3)').count(), 0, 'sem título');
     assert.equal(await dock(p).locator('.dock-colunas').count(), 0, 'sem o seletor das colunas');
     // o recolher não cobre nada: fica na linha do rótulo, acima do seletor, e a dica abre em cima
@@ -416,7 +408,19 @@ async function aDock(m) {
     }
     await capturar(p, 'dock-aberta-claro');
 
-    ok('a Dock aberta: o Layout e os Filtros (sem o seletor das colunas e sem o subgrupo), sem título, o topo com o das colunas');
+    // o subgrupo: um toque no escolhido desliga (nenhum ligado, a coluna sem subgrupos); outro toque liga de novo
+    // (o subgrupo fica lembrado: a volta de antes pode tê-lo deixado desligado)
+    if (!(await ligadosDoSubgrupo(p))) await dock(p).locator('.dock-subgrupo [data-subgrupo="dia"]').click();
+    await p.locator('.quadro-subgrupo').first().waitFor();
+    assert.equal(await ligadosDoSubgrupo(p), 1);
+    await dock(p).locator('.dock-subgrupo [role="radio"][aria-checked="true"]').click();
+    await assentou(p);
+    assert.equal(await ligadosDoSubgrupo(p), 0, 'o toque no escolhido desliga');
+    assert.equal(await p.locator('.quadro-subgrupo').count(), 0, 'sem subgrupos');
+    await capturar(p, 'dock-subgrupo-desligado');
+    await dock(p).locator('.dock-subgrupo [data-subgrupo="dia"]').click();
+    await p.locator('.quadro-subgrupo').first().waitFor();
+    ok('a Dock aberta: as três seções (sem o seletor das colunas), sem título, o topo com o das colunas; o toque no subgrupo escolhido desliga');
 
     // as praças desligadas até não sobrar nada: o aviso no lugar do quadro; o desligar liga tudo de novo
     const ligada = dock(p).locator('.dock-pracas .cfg-filtro[aria-pressed="true"]');
@@ -437,8 +441,7 @@ async function aDock(m) {
     assert.ok(await dock(p).evaluate((d) => d.getAnimations().some((a) => a.transitionProperty === 'width')), 'a largura desliza');
     await p.waitForFunction(() => document.querySelector('aside.dock-das-producoes').getBoundingClientRect().width < 60);
     assert.equal(await dock(p).getAttribute('data-forma'), 'recolhida');
-    assert.equal(await dock(p).locator('.dock-fio:not(.dock-fio-curto)').count(), 2, 'o fio depois do abrir e entre as duas seções');
-    assert.equal(await dock(p).locator('[data-subgrupo]').count(), 0, 'recolhida, sem o subgrupo');
+    assert.equal(await dock(p).locator('.dock-fio:not(.dock-fio-curto)').count(), 3, 'o fio depois do abrir e entre as três seções');
     assert.equal(await dock(p).locator('.seletor-com-icones-nome').count(), 0, 'só os ícones');
     const prio = dock(p).getByRole('button', { name: 'prioridades' });
     await prio.click();
@@ -476,7 +479,6 @@ async function aDock(m) {
     const { ctx, p, erros } = await abrir(m.navegador, m.url, { viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true });
     await pronto(p);
     assert.equal(await dock(p).getAttribute('data-forma'), 'recolhida');
-    assert.equal(await dock(p).locator('[data-subgrupo]').count(), 0, 'sem o subgrupo');
     assert.equal(await p.locator('.dock-faixa').count(), 0);
     assert.equal(await dock(p).getByRole('button', { name: 'Abrir a Dock' }).count(), 0, 'sem o botão de abrir, que não faria nada');
     await capturar(p, 'celular-deitado');
@@ -511,7 +513,6 @@ async function aDock(m) {
     await pronto(p);
     const faixa = p.locator('.dock-faixa');
     assert.equal(await dock(p).count(), 0, 'sem a Dock');
-    assert.equal(await faixa.locator('[data-subgrupo]').count(), 0, 'a faixa sem o subgrupo');
     assert.equal(await faixa.locator('.seletor-com-icones-nome').count(), 0, 'só os ícones, também na escolhida');
     assert.equal(await faixa.locator('.cfg-filtro b').count(), 0, 'os filtros sem números');
     const alturas = await faixa.locator(':is([role="radio"], .cfg-filtro)').evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().height));
@@ -519,17 +520,17 @@ async function aDock(m) {
     assert.ok((await faixa.boundingBox()).y < (await p.locator('.quadro-caixa').boundingBox()).y, 'no topo do quadro');
     await capturar(p, `celular-faixa-${tema}`);
     // a forma do seletor padrão: a escolhida preenche a altura do trilho (menos o recuo), como nas outras telas, e as opções
-    // de um seletor têm a mesma largura; os filtros quadrados na mesma altura e no mesmo raio
+    // de um seletor têm a mesma largura; o laranja e os filtros quadrados na mesma altura e no mesmo raio
     const medidas = await faixa.locator('.seletor-com-icones').evaluateAll((gs) =>
       gs.map((g) => {
         const bs = [...g.querySelectorAll('[role="radio"]')].map((b) => b.getBoundingClientRect());
         const trilho = g.getBoundingClientRect();
-        return { larguras: bs.map((r) => r.width), alturas: bs.map((r) => r.height), trilho: trilho.height };
+        return { laranja: g.classList.contains('laranja'), larguras: bs.map((r) => r.width), alturas: bs.map((r) => r.height), trilho: trilho.height };
       }));
     for (const m of medidas) {
       assert.ok(Math.max(...m.alturas) - Math.min(...m.alturas) < 1, `a escolhida com a altura das outras (${m.alturas})`);
       assert.ok(Math.max(...m.larguras) - Math.min(...m.larguras) < 1, `as opções com a mesma largura (${m.larguras})`);
-      assert.ok(Math.abs(m.trilho - m.alturas[0] - 6) < 1, `a escolhida preenche o trilho (${m.trilho} / ${m.alturas[0]})`);
+      if (!m.laranja) assert.ok(Math.abs(m.trilho - m.alturas[0] - 6) < 1, `a escolhida preenche o trilho (${m.trilho} / ${m.alturas[0]})`);
     }
     const forma = await faixa.locator(':is([role="radio"], .cfg-filtro.quadrado)').evaluateAll((bs) => bs.map((b) => [b.getBoundingClientRect().height, getComputedStyle(b).borderTopLeftRadius]));
     assert.ok(forma.every(([h, r]) => Math.abs(h - forma[0][0]) < 1 && r === forma[0][1]), `os botões com a mesma altura e o mesmo raio (${JSON.stringify(forma)})`);
@@ -562,176 +563,6 @@ async function aDock(m) {
     await ctx.close();
   }
   ok('o celular em pé: a faixa no topo do quadro, presa ao rolar, só os ícones, sem números; o toque troca na hora');
-}
-
-/* ---------- o subgrupo no menu ⋮ de cada coluna (pedido do usuário, 12/12/2026) ---------- */
-const menuAberto = (p) => p.locator('.quadro-menu-da-coluna');
-const subgrupoDoMenu = (p) => menuAberto(p).locator('.quadro-menu-subgrupo');
-const opcoesDoSubgrupo = (p) =>
-  subgrupoDoMenu(p).locator('[role="radio"]').evaluateAll((bs) => bs.map((b) => ({ id: b.dataset.subgrupo, escolhida: b.getAttribute('aria-checked') === 'true', nomeAVista: (b.querySelector('.seletor-com-icones-nome')?.getBoundingClientRect().width ?? 0) > 0, nome: b.getAttribute('aria-label'), icone: !!b.querySelector('.icone-do-seletor svg') })));
-const subgrupoDe = (l) => l.getAttribute('data-subgrupo');
-const abrirOMenu = async (p, l, nome) => {
-  await l.getByRole('button', { name: `Opções de ${nome}` }).click();
-  await subgrupoDoMenu(p).waitFor();
-};
-const fecharOMenu = async (p) => {
-  await p.keyboard.press('Escape');
-  await menuAberto(p).waitFor({ state: 'detached' });
-  await assentou(p);
-};
-/** Conta, a cada quadro desde agora, os cards que deslizam ou abrem e fecham vaga (as animações que duram). */
-const contarAnimacoes = (p) =>
-  p.evaluate(() => {
-    const visto = { n: 0, ligado: true };
-    window.__animou = visto;
-    const olhar = () => {
-      if (!visto.ligado) return;
-      const quantas = [...document.querySelectorAll('.quadro-grade .quadro-lugar, .quadro-grade .vaga-y')].reduce((n, el) => n + el.getAnimations().filter((a) => Number(a.effect?.getComputedTiming().duration) > 50).length, 0);
-      visto.n = Math.max(visto.n, quantas);
-      requestAnimationFrame(olhar);
-    };
-    olhar();
-  });
-const animacoesContadas = (p) => p.evaluate(() => ((window.__animou.ligado = false), window.__animou.n));
-
-async function oSubgrupoNoMenu(m) {
-  for (const tema of esquemasDaRodada()) {
-    const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...COMPUTADOR, colorScheme: tema });
-    await pronto(p);
-    const entrada = coluna(p, 'promeiro:pracas/entrada');
-    const produzindo = coluna(p, 'promeiro:pracas/produzindo');
-    await capturar(p, `subgrupo-dock-1440-${tema}`);
-
-    // o menu: o subgrupo com o Dia e o Status (sem a Etapa: o automático ligado); só a escolhida com o nome à vista
-    await abrirOMenu(p, entrada, 'Entrada');
-    if (!(await subgrupoDoMenu(p).locator('[aria-checked="true"]').count())) await subgrupoDoMenu(p).getByRole('radio', { name: 'Dia' }).click();
-    const opcoes = await opcoesDoSubgrupo(p);
-    assert.deepEqual(opcoes.map((o) => o.id), ['dia', 'status'], 'sem a Etapa com o automático ligado');
-    assert.ok(opcoes.every((o) => o.icone && o.nome), 'todas com o ícone e o nome no aria-label');
-    assert.deepEqual(opcoes.map((o) => o.nomeAVista), opcoes.map((o) => o.escolhida), 'o nome à vista só na escolhida');
-    await capturar(p, `subgrupo-menu-1440-${tema}`);
-    if (tema === 'dark') {
-      await fecharOMenu(p);
-      // a coluna com a Etapa e com o Dia, no escuro
-      await abrirOMenu(p, entrada, 'Entrada');
-      await p.getByRole('switch', { name: /Separar em etapas automaticamente/ }).click();
-      await colunasNoConjunto(p, 'promeiro:pracas', 1);
-      await subgrupoDoMenu(p).getByRole('radio', { name: 'Etapa' }).click();
-      await fecharOMenu(p);
-      await capturar(p, `subgrupo-coluna-etapa-1440-${tema}`);
-      await abrirOMenu(p, entrada, 'Praças');
-      await p.getByRole('switch', { name: /Separar em etapas automaticamente/ }).click();
-      await fecharOMenu(p);
-      await colunasNoConjunto(p, 'promeiro:pracas', 3);
-      await capturar(p, `subgrupo-coluna-dia-1440-${tema}`);
-      assert.deepEqual(erros, []);
-      await ctx.close();
-      continue;
-    }
-
-    // a seta do crescente: escolhida a ordem crescente, o menu reabre com ela já virada para cima, sem esperar a animação
-    await menuAberto(p).locator('.quadro-ordenar [data-sentido="cresc"]').click();
-    await menuAberto(p).waitFor({ state: 'detached' });
-    await assentou(p);
-    const seta = await p.evaluate(
-      () =>
-        new Promise((pronta) => {
-          document.querySelector('.quadro-coluna[data-alvo="promeiro:pracas/entrada"] .quadro-coluna-menu').click();
-          // o primeiro quadro desenhado depois do clique
-          requestAnimationFrame(() => {
-            const svg = document.querySelector('.quadro-menu-da-coluna .quadro-ordenar [data-sentido="cresc"] svg');
-            const caixa = svg.closest('.quadro-ordenar-sobe');
-            pronta({ caixa: caixa && getComputedStyle(caixa).transform, svg: getComputedStyle(svg).transform, anima: svg.getAnimations().length, escolhida: svg.closest('[role="radio"]').getAttribute('aria-checked') });
-          });
-        }),
-    );
-    assert.equal(seta.escolhida, 'true', 'o crescente escolhido');
-    assert.match(seta.caixa ?? '', /^matrix\(-1, [-0-9.e]+, [-0-9.e]+, -1, 0, 0\)$/, `a caixa da seta virada (${seta.caixa})`);
-    assert.equal(seta.svg, 'none', `o ícone sem transform próprio no primeiro quadro (${seta.svg})`);
-    assert.equal(seta.anima, 0, 'o ícone que nasce escolhido não dá o pulinho');
-    await menuAberto(p).locator('.quadro-ordenar [data-sentido="decresc"]').click();
-    await menuAberto(p).waitFor({ state: 'detached' });
-    await assentou(p);
-    ok('ao abrir o menu, a seta do crescente já nasce virada, sem o pulinho');
-
-    // trocar o subgrupo da Entrada para o Status: a Produzindo fica no Dia; os cards deslizam para o lugar novo
-    await abrirOMenu(p, entrada, 'Entrada');
-    if ((await subgrupoDe(produzindo)) !== 'dia') throw new Error(`a Produzindo começa no Dia: ${await subgrupoDe(produzindo)}`);
-    await contarAnimacoes(p);
-    await subgrupoDoMenu(p).getByRole('radio', { name: 'Status' }).click();
-    await p.waitForFunction(() => document.querySelector('.quadro-coluna[data-alvo="promeiro:pracas/entrada"]')?.dataset.subgrupo === 'status');
-    await assentou(p);
-    assert.ok((await animacoesContadas(p)) > 0, 'a troca anima (as vagas e o deslize)');
-    assert.deepEqual((await opcoesDoSubgrupo(p)).filter((o) => o.escolhida).map((o) => o.id), ['status']);
-    await fecharOMenu(p);
-    assert.equal(await subgrupoDe(produzindo), 'dia', 'a outra coluna fica como estava');
-    assert.ok((await entrada.locator('.quadro-subgrupo').evaluateAll((ss) => ss.map((s) => s.dataset.sub))).every((id) => id.startsWith('status:')), 'a Entrada pelo status');
-    await p.reload();
-    await pronto(p);
-    assert.equal(await subgrupoDe(coluna(p, 'promeiro:pracas/entrada')), 'status', 'guardado por coluna');
-    assert.equal(await subgrupoDe(coluna(p, 'promeiro:pracas/produzindo')), 'dia');
-    ok('o subgrupo no menu ⋮: só o ícone na não escolhida; a troca vale só para a coluna, anima e fica guardada');
-
-    // a Etapa: aparece com o automático desligado, agrupa os cards pela etapa e some ao ligar, de volta ao padrão (o Dia)
-    await abrirOMenu(p, coluna(p, 'promeiro:pracas/entrada'), 'Entrada');
-    await p.getByRole('switch', { name: /Separar em etapas automaticamente/ }).click();
-    await colunasNoConjunto(p, 'promeiro:pracas', 1);
-    await p.waitForFunction(() => document.querySelectorAll('.quadro-menu-subgrupo [role="radio"]').length === 3);
-    assert.deepEqual((await opcoesDoSubgrupo(p)).map((o) => o.id), ['dia', 'status', 'etapa'], 'a Etapa com o automático desligado');
-    await subgrupoDoMenu(p).getByRole('radio', { name: 'Etapa' }).click();
-    const pracas = coluna(p, 'promeiro:pracas/entrada');
-    await p.waitForFunction(() => document.querySelector('.quadro-coluna[data-alvo="promeiro:pracas/entrada"]')?.dataset.subgrupo === 'etapa');
-    await fecharOMenu(p);
-    const etapas = await pracas.locator('.quadro-subgrupo').evaluateAll((ss) => ss.filter((s) => !s.closest('.saindo')).map((s) => s.dataset.sub));
-    assert.ok(etapas.length > 1 && etapas.every((id) => id.startsWith('etapa:')), `os subgrupos da etapa: ${etapas}`);
-    assert.deepEqual(etapas, ['etapa:entrada', 'etapa:produzindo', 'etapa:entregue'].filter((id) => etapas.includes(id)), 'na ordem das etapas');
-    await capturar(p, `subgrupo-coluna-etapa-1440-${tema}`);
-    await abrirOMenu(p, pracas, 'Praças');
-    await p.getByRole('switch', { name: /Separar em etapas automaticamente/ }).click();
-    await p.waitForFunction(() => document.querySelectorAll('.quadro-menu-subgrupo [role="radio"]').length === 2);
-    assert.deepEqual((await opcoesDoSubgrupo(p)).map((o) => o.id), ['dia', 'status'], 'ligado, a Etapa some');
-    await fecharOMenu(p);
-    await colunasNoConjunto(p, 'promeiro:pracas', 3);
-    assert.equal(await subgrupoDe(coluna(p, 'promeiro:pracas/entrada')), 'dia', 'a coluna da Etapa volta ao subgrupo padrão');
-    await capturar(p, `subgrupo-coluna-dia-1440-${tema}`);
-    ok('a Etapa: só com o automático desligado, agrupa pela etapa; ligado, some e a coluna volta ao Dia');
-    assert.deepEqual(erros, []);
-    await ctx.close();
-  }
-
-  // a 390 px: a faixa sem o subgrupo, o menu com ele, sem rolar de lado
-  for (const tema of esquemasDaRodada()) {
-    const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...CELULAR, colorScheme: tema });
-    await pronto(p);
-    const entrada = coluna(p, 'promeiro:pracas/entrada');
-    assert.equal(await p.locator('.dock-faixa [data-subgrupo]').count(), 0, 'a faixa sem o subgrupo');
-    await semRolagemDeLado(p, 'o quadro a 390 px');
-    await capturar(p, `subgrupo-dock-390-${tema}`);
-    await entrada.getByRole('button', { name: 'Opções de Entrada' }).tap();
-    await subgrupoDoMenu(p).waitFor();
-    assert.deepEqual((await opcoesDoSubgrupo(p)).map((o) => o.id), ['dia', 'status']);
-    const caixa = await menuAberto(p).boundingBox();
-    assert.ok(caixa.x >= 0 && caixa.x + caixa.width <= 390 + 1, `o menu cabe na tela (${caixa.x}, ${caixa.width})`);
-    await semRolagemDeLado(p, 'o menu aberto a 390 px');
-    await capturar(p, `subgrupo-menu-390-${tema}`);
-    await p.getByRole('switch', { name: /Separar em etapas automaticamente/ }).tap();
-    await colunasNoConjunto(p, 'promeiro:pracas', 1);
-    await subgrupoDoMenu(p).getByRole('radio', { name: 'Etapa' }).tap();
-    await p.waitForFunction(() => document.querySelector('.quadro-coluna[data-alvo="promeiro:pracas/entrada"]')?.dataset.subgrupo === 'etapa');
-    await fecharOMenu(p);
-    await semRolagemDeLado(p, 'a coluna pela etapa a 390 px');
-    await capturar(p, `subgrupo-coluna-etapa-390-${tema}`);
-    await entrada.getByRole('button', { name: 'Opções de Praças' }).tap();
-    await p.getByRole('switch', { name: /Separar em etapas automaticamente/ }).tap();
-    await fecharOMenu(p);
-    await colunasNoConjunto(p, 'promeiro:pracas', 3);
-    assert.equal(await subgrupoDe(entrada), 'dia');
-    await semRolagemDeLado(p, 'a coluna pelo dia a 390 px');
-    await capturar(p, `subgrupo-coluna-dia-390-${tema}`);
-    assert.deepEqual(erros, []);
-    await ctx.close();
-  }
-  ok('a 390 px: a faixa sem o subgrupo; o menu com ele, a Etapa e a volta ao Dia, sem rolar de lado');
 }
 
 /** #522: o card do filme: "Título (ano)", o pôster ao lado e, sem imagem, a capa reserva. Os filmes e o cadastro são fictícios. */
@@ -951,7 +782,6 @@ async function oCardLeveDePerto(m) {
     await oCardLeveDePerto(m);
     await noComputador(m);
     await aDock(m);
-    await oSubgrupoNoMenu(m);
     await noCelular(m);
     await noDedo(m);
     await naListaEntreGrupos(m);
