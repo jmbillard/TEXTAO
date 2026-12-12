@@ -49,8 +49,8 @@ afterEach(async () => {
   fechar = [];
 });
 
-async function subir({ db = abrirBanco(':memory:'), trello = undefined as unknown } = {}) {
-  const app = criarApp({ db, env: ENV, buscarNoTeable: semDescoberta, ...(trello ? { trello } : {}) });
+async function subir({ db = abrirBanco(':memory:'), trello = undefined as unknown, env = {} as Record<string, string> } = {}) {
+  const app = criarApp({ db, env: { ...ENV, ...env }, buscarNoTeable: semDescoberta, ...(trello ? { trello } : {}) });
   const servidor = createServer(app);
   await new Promise<void>((ok) => servidor.listen(0, ok));
   fechar.push(async () => {
@@ -118,6 +118,23 @@ describe('o apelido da Claquete, pelo id (#492)', () => {
     await darApelido(ana, 'rot-apelido-1', 'Show Fictício, a estreia');
     const [a] = await (await ana('/api/apelidos')).json();
     expect(a.producoes).toEqual(['prod-sp']);
+  });
+
+  it('no acesso privado, quem não lê o roteiro dá o apelido da Produção e o vê: o card muda, sem mostrar o roteiro', async () => {
+    const db = abrirBanco(':memory:');
+    const { ana, beto } = await subir({ db, env: { ACESSO: 'privado' } });
+    await guardar(ana, 'rot-apelido-1', 'Show Fictício 25/11 (A)');
+    const agora = new Date().toISOString();
+    db.prepare("INSERT INTO producoes (id, claquete, praca, etapa, roteiro_id, criada_em, atualizada_em) VALUES ('prod-sp', 'Show Fictício 25/11 (A)', 'SP', 'entrada', 'rot-apelido-1', ?, ?)").run(agora, agora);
+    const resposta = await beto('/api/apelidos', { method: 'PUT', body: JSON.stringify({ producao: 'prod-sp', apelido: 'Show Fictício, a estreia' }) });
+    expect(resposta.status).toBe(200);
+    const esperado = [{ original: 'Show Fictício 25/11 (A)', apelido: 'Show Fictício, a estreia', roteiros: [], producoes: ['prod-sp'] }];
+    expect(await resposta.json()).toMatchObject(esperado);
+    expect(await (await beto('/api/apelidos')).json()).toMatchObject(esperado);
+    // sem Produção, o apelido do roteiro que ele não lê continua fora da lista
+    await guardar(ana, 'rot-apelido-2', 'Outro Show 26/11 (A)');
+    await darApelido(ana, 'rot-apelido-2', 'Outro');
+    expect((await (await beto('/api/apelidos')).json()).map((a: { apelido: string }) => a.apelido)).toEqual(['Show Fictício, a estreia']);
   });
 
   it('o pedido mal feito: o roteiro que não existe, o apelido longo demais e o método', async () => {
