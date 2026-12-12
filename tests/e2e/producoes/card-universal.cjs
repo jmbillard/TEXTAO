@@ -439,6 +439,7 @@ async function oCardUniversal(navegador, url, db, api, trelloFalso, chamadasAoTr
           await p.keyboard.press('Escape');
           await painel.waitFor({ state: 'detached' });
           await tocar(novela);
+          await tocar(secaoDosCaminhos.getByRole('button', { name: 'digitar à mão' }));
           await secaoDosCaminhos.locator('.cda-saida[data-vazio]').waitFor();
           // #300: os "+ …" (o BotaoDeIncluir) sem sublinhado; ele aparece no hover e no foco do teclado, com o foco à vista
           const sublinhado = (l) => l.evaluate((e) => getComputedStyle(e).textDecorationLine);
