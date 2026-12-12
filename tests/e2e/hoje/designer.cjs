@@ -206,9 +206,9 @@ async function coerente(p, onde) {
 
 /** Os títulos dos grupos das colunas (hoje-colunas), na ordem do DOM: o título e a `Conta` ao lado ("Chegou 2"). */
 const titulos = (p) => p.locator('.hoje-grupo').evaluateAll((gs) => gs.filter((g) => !g.closest('.saindo')).map((g) => `${g.querySelector(':scope > .hoje-bloco-cabeca h2').textContent.trim()} ${g.querySelector(':scope > .hoje-bloco-cabeca > .prod-conta')?.textContent ?? '(sem a Conta)'}`));
-/** Abre o card das Demandas pela atração (o card leve abre no clique fora dos botões). */
+/** Abre o card das Demandas pela claquete (o card leve abre no clique fora dos botões). */
 async function abrirDasDemandas(p, inicio = 'Cozinha de Vó') {
-  await p.locator(`${await doCard(p, 'meus', inicio)} .prod-leve-atracao`).click();
+  await p.locator(`${await doCard(p, 'meus', inicio)} :is(.prod-leve-atracao, .prod-claquete-texto)`).first().click();
   await p.locator('[role="dialog"] .cu-cabeca').waitFor();
   return p.locator('[role="dialog"]');
 }

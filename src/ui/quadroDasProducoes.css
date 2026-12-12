@@ -51,6 +51,7 @@
 .quadro-coluna-menu[data-filtrada] { color: var(--ultra-tinta); }
 .quadro-menu-topo { display: flex; flex-direction: column; gap: 7px; padding: 2px 8px 2px; }
 .quadro-menu-separar { font-size: 13px; padding: 2px 0 8px; border-bottom: 1px solid var(--regua); }
+/* o seletor do subgrupo só na largura das opções; todas no mesmo recuo (a escolhida só soma o nome) */
 .quadro-menu-rotulo { font: 600 11px var(--sans); letter-spacing: 0.04em; text-transform: uppercase; color: var(--tinta3); overflow-wrap: anywhere; }
 .quadro-menu-rotulo:last-child { margin-top: 8px; }
 .quadro-ordenar-sobe { display: inline-flex; transform: rotate(180deg); }
@@ -148,7 +149,7 @@
 .prod-card.leve.seu { background: var(--fundo-do-card); }
 .prod-leve-pilulas { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; }
 /* a pílula mostra o nome do status na Dica (o hover e o dedo que segura): no toque, a área de pegar passa da pílula */
-@media (pointer: coarse) { .prod-leve-pilulas > .so-cor { position: relative; } .prod-leve-pilulas > .so-cor::after { content: ''; position: absolute; inset: -12px -3px; } }
+@media (pointer: coarse) { .prod-leve-pilulas > .so-cor { position: relative; } .prod-leve-pilulas > .so-cor::after { content: ''; position: absolute; inset: -10px 0 -4px; } }
 .prod-leve-cabeca { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .prod-leve-titulo { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .prod-leve-titulo > .prod-claquete { flex: 1 1 auto; min-width: 0; font-size: 13.5px; line-height: 1.35; overflow-wrap: anywhere; }
@@ -199,7 +200,7 @@
 .barra-das-artes-botao { width: 100%; padding: 4px 0; margin-top: 6px; margin-bottom: -4px; border: 0; border-radius: 6px; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .barra-das-artes-botao:hover .barra-das-artes-conta, .barra-das-artes-botao[aria-expanded='true'] .barra-das-artes-conta { color: var(--tinta); }
 .barra-das-artes-botao:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
-@media (pointer: coarse) { .barra-das-artes-botao { display: flex; align-items: center; min-height: 44px; padding: 0; margin-block: -6px -14px; } }
+@media (pointer: coarse) { .barra-das-artes-botao { display: flex; align-items: center; min-height: 44px; padding: 0; margin-block: 0 -8px; } }
 
 /* a densidade "linha" (a Lista no celular em pé): uma linha baixa */
 .prod-card.leve[data-densidade='linha'] { flex-direction: row; align-items: center; gap: 10px; padding: 7px 12px; border-radius: 10px; }

@@ -172,9 +172,9 @@ async function noComputador(navegador, url, tema, chamadasAoTrello) {
   assert.equal(await cardDe(p, 'Jogo Antigo').isVisible(), false, 'o mais antigo, no dia recolhido');
   assert.equal(await cardDe(p, 'RIO Show').count(), 0);
 
-  // as sem card ficam na praça delas, marcadas; o filme sem designer, no conjunto dos filmes (#217)
-  assert.equal(await cardDe(p, 'Cozinha de Vó').locator('.prod-sem-card').count(), 1);
-  assert.equal(await festa.locator('.prod-sem-card').count(), 0);
+  // as sem card ficam na praça delas, marcadas (o ícone com a dica); o filme sem designer, no conjunto dos filmes (#217)
+  assert.equal(await cardDe(p, 'Cozinha de Vó').locator('.prod-leve-sem-card[aria-label="sem card no Trello"]').count(), 1);
+  assert.equal(await festa.locator('.prod-leve-sem-card').count(), 0);
   assert.deepEqual(await claquetes(p, 'FILMES', 'entrada'), ['Filme da Tarde'], 'o filme sem designer no conjunto dos filmes (#522: o título do filme, sem a data)');
   assert.equal(await p.locator('.quadro-conjunto:not([data-conjunto="promeiro:filmes"])').locator('.prod-card', { hasText: 'Filme da Tarde' }).count(), 0, 'o filme não se repete na praça');
 
