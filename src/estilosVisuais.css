@@ -779,6 +779,9 @@
 :root[data-estilo='careta'] .bolinha-estado:is(.entregue, .ok, .falta) { border-radius: 1px; background: var(--tinta3); }
 /* as etiquetas: o cinza neutro, de canto curto */
 :root[data-estilo='careta'] .etiqueta-do-card[data-tom] { background: var(--neutro); color: var(--tinta2); }
+/* a pílula só de cor do card leve e a barra das artes cheia: na tinta, a 3:1 ou mais do card (auditoria do card, S1 e F9) */
+:root[data-estilo='careta'] .etiqueta-do-card.so-cor[data-tom] { background: var(--tinta3); }
+:root[data-estilo='careta'] .barra-das-artes-feito[data-cheia] { background: var(--tinta); }
 :root[data-estilo='careta'] :is(.etiqueta-do-card, .prod-marcador, .prod-sem-card, .cu-selo, .prod-conta) { border-radius: 4px; }
 /* as caixas de canto curto */
 :root[data-estilo='careta'] .prod-bloco { border-radius: 8px; }
@@ -850,6 +853,8 @@
 :root[data-estilo='retro'] .prod-card { border: 0; box-shadow: var(--px-contorno); }
 /* nas colunas das Produções, a sombra colada junto do contorno (#309) */
 :root[data-estilo='retro'] .prod-coluna .prod-card { box-shadow: var(--px-contorno), var(--sombra-colada); }
+/* o card leve no hover (auditoria do card, F8): o contorno fica e a sombra dura aparece */
+@media (hover: hover) { :root[data-estilo='retro'] .prod-card.leve:hover { box-shadow: var(--px-contorno), 3px 3px 0 0 var(--px-sombra); } }
 :root[data-estilo='retro'] :is(.botao, .cfg-filtro, .segmento, .cadeado-do-texto, .ficha, .cda-caminho, .perfil-painel, .menu-de-contexto) { border-color: transparent; box-shadow: var(--px-contorno); }
 :root[data-estilo='retro'] .segmento button[aria-checked='true'] { box-shadow: var(--px-contorno); }
 :root[data-estilo='retro'] .card-aberto { box-shadow: var(--px-contorno-3), 10px 10px 0 0 var(--px-sombra); }
@@ -891,6 +896,8 @@
 :root[data-estilo='cyber'] .prod-bloco { --c: 12px; border-color: var(--n-borda); box-shadow: inset 0 0 22px -8px var(--n-brilho); }
 :root[data-estilo='cyber'] .prod-card { --c: 9px; border-color: var(--regua-forte); }
 :root[data-estilo='cyber'] .prod-card:hover { border-color: var(--n1); }
+/* o card leve (sem borda) acende o fio no hover, por dentro do recorte (auditoria do card, F8) */
+@media (hover: hover) { :root[data-estilo='cyber'] .prod-card.leve:hover { box-shadow: inset 0 0 0 1px var(--n1); } }
 /* a sombra colada (#309): o recorte do card corta o box-shadow, então ela vai no item da lista, por drop-shadow, seguindo
    a quina */
 :root[data-estilo='cyber'] .prod-coluna .prod-card { box-shadow: none; }

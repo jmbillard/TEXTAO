@@ -781,12 +781,26 @@ button.cu-titulo:hover { background: var(--neutro); }
   .card-aberto .cdc-acao { min-width: 44px; min-height: 44px; margin: -9px -6px; }
   .card-aberto .cu-rotulo h3 button { min-height: 44px; margin-block: -9px; }
   .card-aberto .botao-de-incluir { min-width: 44px; min-height: 44px; margin-block: -10px; }
-  .card-aberto .pa-nova-arte { margin-top: -4px; }
-  .card-aberto .pa-arte button.b { position: relative; }
+  /* z-index: o riscado da feita, por cima do texto, não come a borda da área */
+  .card-aberto .pa-arte button.b { position: relative; z-index: 1; }
   .card-aberto .pa-arte button.b::after { content: ''; position: absolute; inset: -11px; }
   /* a linha da arte corta o que passa dela (o "…" do texto): ela abre 11 px à esquerda da bolinha, por dentro de uma
      margem negativa, e a área de toque não é cortada; a posição da bolinha e do texto não muda */
   .card-aberto .pa-arte .arte-linha { margin-left: -7px; padding-left: 11px; }
+  /* auditoria do card (F1): os alvos que ainda ficavam abaixo de 44 px, medidos no toque com a área de cada um. O menu da
+     etapa e o "digitar à mão" ganham a área em volta, sem mudar o lugar; o "+ descrição" e o "+ arte" deixam 44 px
+     entre o centro deles e o do vizinho que também se toca, e ficam por cima do rótulo que não se toca */
+  .card-aberto .cu-status, .card-aberto .cu-caminhos-vazio .botao-texto { position: relative; }
+  .card-aberto .cu-status::after { content: ''; position: absolute; inset: -6px 0 -16px; }
+  .card-aberto .cu-caminhos-vazio .botao-texto::after { content: ''; position: absolute; inset: -11px -4px; }
+  .card-aberto .botao-de-incluir { position: relative; z-index: 1; }
+  .card-aberto .cu-mais-descricao { margin-bottom: 4px; }
+  .card-aberto .pa-nova-arte { margin-top: -2px; }
+  /* na linha da arte, a pessoa, a complexidade e a IA em colunas de 44 px (o texto da arte cede o lugar); o fundo da
+     pessoa fica no círculo de sempre, dentro da área */
+  .card-aberto .pa-artes .pa-bolinhas-da-arte { justify-content: center; min-width: 44px; min-height: 44px; margin-block: -8px; padding: 8px; border-radius: 22px; background-clip: content-box; }
+  .card-aberto .pa-artes .cx.com-nivel { min-width: 44px; }
+  .card-aberto .pa-artes .pa-ia { min-width: 44px; height: 44px; }
 }
 @media (pointer: coarse) and (max-width: 600px) {
   .card-aberto .pa-arte .arte-linha { margin-left: -11px; }

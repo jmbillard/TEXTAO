@@ -1400,6 +1400,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     }
     return saida;
   }
+  /** #402: os designers do cadastro com o e-mail, a cor das bolinhas do card (a mesma do card aberto), nas Produções e no
+      Hoje: a mesma pessoa na mesma cor nas duas telas */
+  const designersComEmail = () => pessoas.designersAtivos().map((d) => ({ nome: d.nome, email: d.email ?? '' }));
   /** Quem cria, liga e tira Produções das campanhas (#178): o administrador, a coordenação, o designer e o redator. O
       nome de quem fez é o do cadastro de designer ou de redator ou, sem eles, o do login. */
   async function papelNasCampanhas(eu) {
@@ -6951,9 +6954,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // quem está logado e o designer dele (#110): sem a ligação, vê a tela, mas não pega, e a tela diz a quem pedir
       const designer = pessoas.designerDoEmail(eu.email);
       const voce = designer ? { designer: designer.nome } : { designer: null, porQue: administraDeVerdade(eu) ? SEM_LIGACAO_DO_ADMIN : SEM_LIGACAO };
-      // #402: a cor de cada designer nas bolinhas do card, a mesma do card aberto (o e-mail do cadastro)
-      const pessoasDaTela = pessoas.designersAtivos().map((d) => ({ nome: d.nome, email: d.email ?? '' }));
-      return json(res, 200, { entregueDias: DIAS_DO_ENTREGUE, blocos: blocosDasProducoes(cards, pracas), voce, pessoas: pessoasDaTela });
+      return json(res, 200, { entregueDias: DIAS_DO_ENTREGUE, blocos: blocosDasProducoes(cards, pracas), voce, pessoas: designersComEmail() });
     }
     if (caminho === '/api/inicio/aberto') {
       // a marca "mudou" do Hoje (#271): o card aberto universal (de qualquer tela) manda { producao } ao abrir e ao fechar;
@@ -7023,7 +7024,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const noAr = blocos.includes('noar') ? { noAr: comAsVersoesDeTodos(noArHoje(producoes.naTela(new Date(Date.now() - 86_400_000).toISOString(), atracaoDaClaquete), diaEmSaoPaulo(Date.now()))) } : {};
       // as Ausências (#380): também de quem tem só a Escala da edição, sem Hoje na edição nem Amanhã
       const veAusencias = blocos.includes('ausencias');
-      if (!designer && !editor && !escreve && !montaAPauta && !veAusencias) return json(res, 200, await comOsCaminhosNoHoje({ voce: { designer: null, editor: null }, meus: [], chegou: [], extras: {}, raizes, mudou: [], ...escalaNoHoje, ...precisa, ...noAr }, cadastro));
+      if (!designer && !editor && !escreve && !montaAPauta && !veAusencias) return json(res, 200, await comOsCaminhosNoHoje({ voce: { designer: null, editor: null }, meus: [], chegou: [], extras: {}, raizes, mudou: [], pessoas: designersComEmail(), ...escalaNoHoje, ...precisa, ...noAr }, cadastro));
       /** O que o caminho da saída da arte pede (o copiar dos itens do Designer e do Editor): as pastas, a categoria e o ajuste. */
       const caminhosDe = async (c) => {
         const daAtracao = c.atracao ? cadastro.find((a) => nomeComparavel(a.nome) === nomeComparavel(c.atracao)) : null;
@@ -7059,7 +7060,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const mudou = cardsQueMudaram(mudancas, { abertos, eu: { email: eu.email, nomes: [designer ?? '', editor ?? '', eu.nome ?? ''] } });
       // o Para aprovar (#425): os roteiros em aprovação, para quem aprova
       const aprovar = pode(eu, 'aprovar-roteiro') ? { paraAprovar: paraAprovarNoHoje(eu) } : {};
-      return json(res, 200, await comOsCaminhosNoHoje({ voce: { designer, editor }, meus, chegou, extras, raizes, mudou, ...aprovar, ...(daPauta ? { pauta: daPauta } : {}), ...(roteiros ? { roteiros } : {}), ...(coordena ?? {}), ...(daEdicao ?? {}), ...escalaNoHoje, ...precisa }, cadastro));
+      return json(res, 200, await comOsCaminhosNoHoje({ voce: { designer, editor }, meus, chegou, extras, raizes, mudou, pessoas: designersComEmail(), ...aprovar, ...(daPauta ? { pauta: daPauta } : {}), ...(roteiros ? { roteiros } : {}), ...(coordena ?? {}), ...(daEdicao ?? {}), ...escalaNoHoje, ...precisa }, cadastro));
     }
     if (caminho === '/api/producoes/busca') {
       // a busca da tela de produções (#161): para qualquer pessoa logada, ?q=<termo>&pagina=<n, de 0>, no histórico

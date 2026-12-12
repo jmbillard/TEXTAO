@@ -25,7 +25,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { semCheckVerde, semUnha, letraAMao, riscosRetos, rolagemNosCantos, textoCortadoNosBotoes, textosInclinados } = require('./coerencia.cjs');
+const { areaDeToque, contrasteNoFundo, semCheckVerde, semUnha, letraAMao, riscosRetos, rolagemNosCantos, textoCortadoNosBotoes, textosInclinados } = require('./coerencia.cjs');
 const { visual } = require('./variantes.cjs');
 const { PARTES: PARTES_DO_HOJE } = require('./hoje/partes.cjs');
 const RAIZ = join(__dirname, '..', '..');
@@ -507,7 +507,114 @@ async function umaCombinacao(b, s, estilo, modo) {
     assert.deepEqual(erros, [], `${nome}: perfil sem erro na página`);
     await ctx.close();
   }
+  if (!ANTES) await auditoriaDoCard(b, s, estilo, modo);
   console.log(`  ✓ ${nome}: Produções, card (designer e editor, computador e celular), Fila, Pauta, Roteiros, folha, Campanhas e perfil`);
+}
+
+/**
+ * A auditoria do card (12/12/2026), em cada estilo e modo, no computador: a etiqueta só de cor (S1) e o feito da barra
+ * das artes, parcial e cheio (F9), passam de 3:1; no card aberto, o número e a gota da complexidade (F6) e o número da
+ * bolinha de marcar (F7) leem bem; o card leve muda a sombra no hover, nas Produções e no Hoje (F8); a mesma pessoa tem
+ * a mesma cor nas Produções e no Hoje (F2); no Hoje, o foco do card fica inteiro dentro do grupo (F3) e a campanha tem
+ * área de clique na altura da linha (F4; no toque, 44 px).
+ */
+async function auditoriaDoCard(b, s, estilo, modo) {
+  const nome = `${estilo}-${modo}`;
+  const falhas = [];
+  const conferir = (ok, o) => ok || falhas.push(o);
+  // a Lia é a designer da Cozinha de Vó: a bolinha dela no card, nas duas telas
+  const corDaLia = (p) => p.locator('.prod-card', { hasText: 'Cozinha de Vó' }).locator('.cu-bolinha:not(.neutra)').first().evaluate((e) => getComputedStyle(e).backgroundColor);
+  let corNasProducoes;
+  {
+    const { ctx, p, erros } = await abrir(b, s, LIA, '#/designer/producoes', { modo });
+    await p.locator('.prod-card.leve').first().waitFor({ timeout: 10000 });
+    await quieta(p);
+    const pilulas = await p.locator('.prod-card.leve .etiqueta-do-card.so-cor').all();
+    conferir(pilulas.length > 0, 'nenhuma etiqueta só de cor');
+    for (const e of pilulas) {
+      const c = await contrasteNoFundo(e, { prop: 'backgroundColor', contra: '.prod-card' });
+      conferir(c >= 3, `S1: a etiqueta ${await e.getAttribute('aria-label')} com ${c}:1 no card`);
+    }
+    // o feito parcial e, no mesmo card, cheio (o data-cheia de mentira), contra o trilho e contra o card
+    const feitos = await p.locator('.prod-card.leve .barra-das-artes-feito').all();
+    conferir(feitos.length > 0, 'nenhuma barra das artes');
+    for (const cheia of [false, true])
+      for (const f of feitos) {
+        if (cheia) await f.evaluate((e) => e.setAttribute('data-cheia', ''));
+        const trilho = await contrasteNoFundo(f, { prop: 'backgroundColor' });
+        const noCard = await contrasteNoFundo(f, { prop: 'backgroundColor', contra: '.prod-card' });
+        conferir(trilho >= 3 && noCard >= 3, `F9: o feito${cheia ? ' cheio' : ''} com ${trilho}:1 no trilho e ${noCard}:1 no card`);
+      }
+    await p.reload();
+    await p.locator('.prod-card.leve').first().waitFor({ timeout: 10000 });
+    await quieta(p);
+    corNasProducoes = await corDaLia(p);
+    const cartao = p.locator('.prod-card.leve', { hasText: 'Festa na Praça' }).first();
+    const parado = await cartao.evaluate((e) => getComputedStyle(e).boxShadow);
+    await cartao.locator('.prod-claquete').hover();
+    await quieta(p);
+    conferir((await cartao.evaluate((e) => getComputedStyle(e).boxShadow)) !== parado, 'F8: o card leve das Produções muda a sombra no hover');
+    await p.mouse.move(2, 880);
+    const painel = await abrirCard(p, 'Festa na Praça');
+    for (const n of await painel.locator('.pa-arte .cx .numero-do-nivel').all()) {
+      const c = await contrasteNoFundo(n);
+      conferir(c >= 4.5, `F6: o número da complexidade com ${c}:1`);
+    }
+    for (const g of await painel.locator('.pa-arte .cx .fogo').all()) {
+      const c = await contrasteNoFundo(g, { contra: '.pa-arte' });
+      conferir(c >= 3, `F6: a gota da complexidade com ${c}:1`);
+    }
+    for (const n of await painel.locator('.pa-arte .b .num').all()) {
+      if (!(await n.isVisible())) continue;
+      const c = await contrasteNoFundo(n, { contra: '.b' });
+      conferir(c >= 4.5, `F7: o número da bolinha de marcar com ${c}:1`);
+    }
+    conferir(erros.length === 0, `Produções: ${erros.join(' | ')}`);
+    await ctx.close();
+  }
+  {
+    const { ctx, p, erros } = await abrir(b, s, LIA, '#/', { modo });
+    await p.locator('[data-bloco] .prod-card.item').first().waitFor({ timeout: 10000 });
+    await quieta(p);
+    const corNoHoje = await corDaLia(p);
+    conferir(corNoHoje === corNasProducoes, `F2: a Lia em ${corNasProducoes} nas Produções e em ${corNoHoje} no Hoje`);
+    // o card leve das Demandas (os seus) sobe no hover; o item dos outros blocos fica com o foco inteiro
+    const leve = p.locator('[data-bloco] .prod-card.leve').first();
+    const parado = await leve.evaluate((e) => getComputedStyle(e).boxShadow);
+    await leve.locator('.prod-claquete').hover();
+    await quieta(p);
+    conferir((await leve.evaluate((e) => getComputedStyle(e).boxShadow)) !== parado, 'F8: o card leve do Hoje muda a sombra no hover');
+    await p.mouse.move(2, 880);
+    const cartao = p.locator('[data-bloco] .prod-card.item').first();
+    await p.keyboard.press('Shift');
+    await cartao.focus();
+    const foco = await cartao.evaluate((e) => {
+      const cs = getComputedStyle(e);
+      const fora = parseFloat(cs.outlineOffset) + parseFloat(cs.outlineWidth);
+      const r = e.getBoundingClientRect();
+      const g = (e.closest('.cartao-do-grupo') ?? e.parentElement).getBoundingClientRect();
+      return { visivel: e.matches(':focus-visible') && cs.outlineStyle !== 'none', esq: r.left - fora - g.left, dir: g.right - r.right - fora };
+    });
+    conferir(foco.visivel && foco.esq >= 0 && foco.dir >= 0, `F3: o foco do card inteiro dentro do grupo (${JSON.stringify(foco)})`);
+    const campanha = p.locator('.prod-card .campanhas.compacta .campanha-abrir').first();
+    if (await campanha.count()) {
+      const a = await areaDeToque(campanha);
+      conferir(a.h >= 24, `F4: a campanha do card com ${a.w}x${a.h} de área`);
+    } else conferir(false, 'F4: nenhuma campanha num card do Hoje');
+    conferir(erros.length === 0, `Hoje: ${erros.join(' | ')}`);
+    await ctx.close();
+  }
+  // no toque, a campanha do card ganha a altura do dedo (o desenho fica o mesmo)
+  if (estilo === 'classico') {
+    const { ctx, p } = await abrir(b, s, LIA, '#/', { modo, celular: true });
+    const campanha = p.locator('.prod-card .campanhas.compacta .campanha-abrir').first();
+    await campanha.waitFor({ timeout: 10000 });
+    await quieta(p);
+    const a = await areaDeToque(campanha);
+    conferir(a.h >= 44, `F4: no toque, a campanha do card com ${a.w}x${a.h} de área`);
+    await ctx.close();
+  }
+  assert.deepEqual(falhas, [], `${nome}: a auditoria do card`);
 }
 
 /** O estado do menu do topo numa largura (#305): quem mostra o nome, se algum está cortado, se o menu rola ou passa por

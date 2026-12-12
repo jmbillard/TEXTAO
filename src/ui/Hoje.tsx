@@ -17,7 +17,7 @@ import { ROTULO_DA_ETAPA_NA_PAUTA } from '../modelo/pauta';
 import { categoriaDaAtracao } from '../modelo/vocabularios';
 import type { CardDaProducao } from '../modelo/producoesPorPraca';
 import { criarMudancasNaHora } from '../modelo/mudancasNaHora';
-import { BotoesDaEtapa, CardDaTela, VoceNasProducoes, lidaParaAbrir, useEtapaDoCard } from './Producoes';
+import { BotoesDaEtapa, CardDaTela, PessoasNasProducoes, SEM_PESSOAS, VoceNasProducoes, lidaParaAbrir, useEtapaDoCard } from './Producoes';
 import { PrazoNaTela, useDefinirPrazo } from './PrazoDaProducao';
 import { ProducaoAberta } from './ProducaoAberta';
 import { ArteDaProducao } from './ArteDaProducao';
@@ -35,6 +35,7 @@ import { CargaNaBarra } from './GruposDasProducoes';
 import { CabecaQueRecolhe, Dobra } from './ArtesQueRecolhem';
 import { EtiquetaMudou } from './ConversaDoCard';
 import { NomeDaClaquete } from './Apelido';
+import { useTomDasEtiquetas } from './Etiquetas';
 import { apelidoDaProducao, apelidoDoRoteiro, useApelidos } from '../dados/apelidos';
 import { BotaoNovoRoteiro } from './MeusRoteiros';
 import { ItemQueAbre, NumeroQueConta } from './topoDaAgenda';
@@ -748,6 +749,8 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
   );
   const etapa = useEtapaDoCard({ designer, aplicar, reler: () => reler.current() });
   const prazo = useDefinirPrazo(aplicar);
+  // o tom de cada etiqueta na pílula só de cor do card leve, o mesmo das Produções
+  const tomDe = useTomDasEtiquetas();
   // no Hoje, o card seu só se entrega (a volta para a Entrada fica nas Produções e no card aberto)
   const acoes = (c: CardDaProducao, noCardAberto = false) => (designer ? etapa.acoes(c, { para: noCardAberto ? undefined : (e) => e.filter((x) => x !== 'entrada') }) : null);
   /** As ações do card das Demandas (#561), as do card leve das Produções: sem os botões da etapa (entrega-se no card
@@ -1320,7 +1323,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
   };
 
   /* as colunas (hoje-colunas): Demandas | Chegou | Avisos */
-  const demanda = (c: CardDaProducao) => <CardDaTela como="div" c={c} hoje={hoje} acoes={acoesDaDemanda(c)} abrir={(el) => abrir(c, el)} forma={{ forma: 'leve', sigla: true, mudou: mudou.has(c.id) && aberta?.card.id !== c.id }} />;
+  const demanda = (c: CardDaProducao) => <CardDaTela como="div" c={c} hoje={hoje} acoes={acoesDaDemanda(c)} abrir={(el) => abrir(c, el)} forma={{ forma: 'leve', sigla: true, tomDe, mudou: mudou.has(c.id) && aberta?.card.id !== c.id }} />;
   const emColunas = colunas && (
     <ArranjoDoHoje
       demandas={
@@ -1353,6 +1356,8 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
 
   return (
     <VoceNasProducoes.Provider value={designer ? { nome: designer, papel: 'designer' } : null}>
+      {/* #402: a cor das bolinhas, a mesma das Produções (os designers com o e-mail, do servidor) */}
+      <PessoasNasProducoes.Provider value={lido?.pessoas ?? SEM_PESSOAS}>
       <PrazoNaTela.Provider value={prazo.definir}>
         <div className="pagina hoje">
           {topo}
@@ -1494,6 +1499,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
           {enfeite && lido && <Enfeites tema={enfeite} />}
         </div>
       </PrazoNaTela.Provider>
+      </PessoasNasProducoes.Provider>
     </VoceNasProducoes.Provider>
   );
 }

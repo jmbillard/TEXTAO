@@ -54,6 +54,8 @@
 .prod-card.item:hover { background: color-mix(in srgb, var(--neutro) 55%, transparent); }
 .prod-card.item.seu { background: color-mix(in srgb, var(--ultra-suave) 40%, transparent); }
 .prod-card.item.seu:hover { background: color-mix(in srgb, var(--ultra-suave) 65%, transparent); }
+/* o foco do teclado por dentro do item, com o raio: o grupo corta o que passa da borda dele (auditoria do card, F3) */
+.prod-card.item:focus-visible { outline-offset: -3px; border-radius: 12px; }
 .prod-card.item > .bolinha-estado { grid-area: bol; align-self: start; margin-top: 5px; }
 .prod-card.item > .prod-identidade { grid-area: id; }
 .prod-card.item .prod-identidade-texto { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }

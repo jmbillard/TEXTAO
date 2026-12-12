@@ -1,10 +1,9 @@
 import { artesNaClaquete } from '../modelo/pauta';
 import { createContext, Fragment, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as PointerDoReact, type ReactNode } from 'react';
 import { apelidoDaProducao, useApelidos } from '../dados/apelidos';
-import { lembrarAOrdemDosCards, lembrarOQuadro, lerEscolhasDaArte, ordemDosCardsLembrada, quadroLembrado } from '../dados/armazenamento';
+import { lembrarAOrdemDosCards, lembrarOQuadro, ordemDosCardsLembrada, quadroLembrado } from '../dados/armazenamento';
 import { podarAOrdemDosCards, type EscolhaDoQuadro, type OrdemDosCards } from '../modelo/quadroDasProducoes';
 import { QuadroDasProducoes } from './QuadroDasProducoes';
-import { etiquetaComparavel } from '../modelo/etiquetas';
 import { blocosRecolhidos, filtrosDasProducoes, lembrarFiltrosDasProducoes, lembrarVisaoDasProducoes, visaoDasProducoes, lerProducaoAberta, type ProducaoAberta as ProducaoLida, desfazerEtapaDaProducao, lembrarOrdemDasPracas, lembrarRecolhidos, diasLembrados, lembrarOsDias, tamanhosDasPracas, lembrarOsTamanhos, lerProducoesPorPraca, mudarEtapaDaProducao, mudarDesignerDaProducao, ordemDasPracas, armazenamento, lerPautaDaEdicao, minhasPracasNoPapel, mudarEdicaoDaClaquete, pode, desfazerOPedido, lerORascunhoDoPedido, guardarORascunhoDoPedido, type RascunhoDoPedidoLido } from '../dados/armazenamento';
 import { podeMexerNaArte } from '../modelo/papeis';
 import { EDICAO_DA_COLUNA, contaDasMinhas, semanasDaEdicao, soAsMinhas, telaDaEdicao } from '../modelo/producoesDaEdicao';
@@ -48,7 +47,7 @@ import { Riscado } from './Riscado';
 import { artesAVista, bolinhasDosDesigners, destinoPelaSeta, maisDoCard, secaoDaColuna } from '../modelo/cardDasProducoes';
 import { EM_APROVACAO } from '../modelo/etiquetas';
 import { EVENTO_DA_CONVERSA, conversaPedida } from '../dados/conversaDoCard';
-import { EtiquetaDoCard, EtiquetasDoCard } from './Etiquetas';
+import { EtiquetaDoCard, EtiquetasDoCard, useTomDasEtiquetas } from './Etiquetas';
 import { BarraDasArtes } from './BarraDasArtes';
 import { Dobra } from './ArtesQueRecolhem';
 import { emCampo } from './BuscaNaLupa';
@@ -342,7 +341,7 @@ const cliqueDeAbrir = (e: { target: EventTarget }) => !(e.target as Element).clo
 export const VoceNasProducoes = createContext<{ nome: string; papel: 'designer' | 'editor' } | null>(null);
 /** #402: os designers com o e-mail, para a cor das bolinhas do card (a mesma do card aberto); sem eles, pelo nome. */
 export const PessoasNasProducoes = createContext<readonly { nome: string; email: string }[]>([]);
-const SEM_PESSOAS: readonly { nome: string; email: string }[] = [];
+export const SEM_PESSOAS: readonly { nome: string; email: string }[] = [];
 /** #402: a visão da edição (as Produções da edição, #236): no card, a bolinha é do editor da claquete, e o designer fica
     pequeno, só de referência. */
 export const EdicaoNasProducoes = createContext(false);
@@ -840,10 +839,13 @@ function CardLeve({ c, hoje, acoes, abrir, como: Tag = 'li', forma: { densidade 
               ))}
             </span>
           )}
-          {total > 0 && (
+          {/* sem a conta (o entregue), o lugar dela fica vazio: a bolinha na mesma coluna das outras linhas */}
+          {total > 0 ? (
             <span className="barra-das-artes-conta prod-leve-conta" title={`${feitas} de ${total} ${total === 1 ? 'arte feita' : 'artes feitas'}`}>
               {feitas}/{total}
             </span>
+          ) : (
+            <span className="prod-leve-conta" aria-hidden="true" />
           )}
         </>
       ) : (
@@ -1472,19 +1474,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   const [quadroEscolhido, setQuadro] = useState<EscolhaDoQuadro>(quadroLembrado);
   const [ordemDosCards, setOrdemDosCards] = useState<OrdemDosCards>(ordemDosCardsLembrada);
   const [pracasDesligadas, setPracasDesligadas] = useState<ReadonlySet<string>>(new Set());
-  const [tons, setTons] = useState<readonly { nome: string; tom: number | null }[]>([]);
-  useEffect(() => {
-    if (edicao || armazenamento.tipo !== 'servidor') return;
-    let vivo = true;
-    lerEscolhasDaArte().then(
-      (l) => vivo && setTons(l),
-      () => {},
-    );
-    return () => {
-      vivo = false;
-    };
-  }, [edicao]);
-  const tomDe = useCallback((nome: string) => tons.find((e) => etiquetaComparavel(e.nome) === etiquetaComparavel(nome))?.tom ?? null, [tons]);
+  const tomDe = useTomDasEtiquetas(!edicao);
   const mudarOQuadro = (e: EscolhaDoQuadro, guardar = true) => {
     setQuadro(e);
     if (guardar) void lembrarOQuadro(e);

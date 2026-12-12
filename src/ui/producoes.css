@@ -474,7 +474,8 @@ button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true
 .artes.so-lista.pa-artes span.b[data-marca='produzir']:hover svg { display: none; }
 .pa-artes li.marcada .b svg { animation: pa-certo 0.3s var(--suave); }
 @keyframes pa-certo { from { transform: scale(0.4); opacity: 0; } }
-.pa-artes li.marcada .cx .fogo { opacity: 0.45; }
+/* a feita: o fogo e o número na tinta de apoio, sem esmaecer (o nível continua legível, auditoria do card, F6) */
+.pa-artes li.marcada .cx .fogo, .pa-artes li.marcada .cx .numero-do-nivel { color: var(--tinta3); }
 .pa-artes .cx:disabled { cursor: default; }
 .pa-artes .tirar-arte { opacity: 0; transition: opacity var(--rapido) var(--suave), color var(--rapido) var(--suave); }
 .pa-artes li:hover .tirar-arte, .pa-artes .tirar-arte:focus-visible { opacity: 1; }
@@ -490,7 +491,6 @@ button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true
 .pa-artes .cx.com-nivel .cx-pe { display: grid; justify-items: center; align-items: center; width: 24px; height: 24px; }
 .pa-artes .cx.com-nivel .numero-do-nivel, .pa-artes .pa-ia .numero-do-nivel { align-self: center; margin: 0; }
 .pa-artes .cx.com-nivel:hover .numero-do-nivel.do-fogo.nivel-1 { color: var(--tinta2); }
-.pa-artes li.marcada .cx .numero-do-nivel { opacity: 0.45; }
 .pa-artes .pa-ia { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 2px; min-width: 28px; height: 28px; padding: 0 2px; border: 0; border-radius: 8px; background: none; color: var(--tinta3); cursor: pointer; }
 .pa-artes .pa-ia:disabled { cursor: default; }
 .pa-artes .pa-ia:not(:disabled):hover .ia.n0 { opacity: 0.8; }

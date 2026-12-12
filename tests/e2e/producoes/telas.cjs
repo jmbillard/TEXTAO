@@ -180,13 +180,15 @@ async function noComputador(navegador, url, tema, chamadasAoTrello) {
 
   await semRolagemDeLado(p, `computador ${nome}`);
   await capturar(p, `01-producoes-${largura}-${nome}`);
-  // #167: o hover do card é o da agenda: só a borda, sem subir nem sombra a mais (#309: a sombra colada de sempre)
+  // #167: o card não sobe no hover; a auditoria do card (12/12/2026, F8): a sombra leve passa à colada, para o card avisar
+  // que responde ao mouse
   const sombraParada = await festa.evaluate((c) => getComputedStyle(c).boxShadow);
-  assert.match(sombraParada, /rgba\(.*px/, 'o card com a sombra colada');
+  assert.match(sombraParada, /rgba\(.*px/, 'o card com a sombra leve');
   await festa.hover();
   await assentou(p);
   const hover = await festa.evaluate((c) => ({ transform: getComputedStyle(c).transform, sombra: getComputedStyle(c).boxShadow }));
-  assert.deepEqual(hover, { transform: 'none', sombra: sombraParada }, 'o hover não levanta o card');
+  assert.equal(hover.transform, 'none', 'o hover não levanta o card');
+  assert.notEqual(hover.sombra, sombraParada, 'o hover muda a sombra do card');
   await p.mouse.move(2, 2);
 
   // a releitura a cada minuto, como a agenda

@@ -121,6 +121,22 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 - [ ] O card sem atração mostra uma linha, "Ligue uma atração para ver os caminhos", com o botão de ligar e o "digitar à mão", no lugar das três caixas vazias; os campos só aparecem quando pedidos (S6).
 - [ ] A "Saída da arte" não leva fundo tingido: o destaque é só o peso e o tom de ação do rótulo, porque o rosado lia como erro (S9).
 
+## Card (auditoria de 12/12/2026)
+
+Os achados da auditoria do card (o leve, nas Produções e nas Demandas do Hoje, e o aberto). O `e2e:temas` confere o contraste, o hover, a cor e o foco em todos os estilos, no claro e no escuro; o `e2e:producoes` e o `e2e:quadro-das-producoes` medem os alvos de toque num iPhone 13, pela área de verdade (o `elementFromPoint`, que conta o `::after` e desconta o vizinho por cima).
+
+- [ ] A pílula do topo é só a cor da etiqueta, sem o nome, e passa de 3:1 contra o card em todos os estilos: o tom puxado para a tinta (`color-mix` com 15% de `--tinta`), no Careta a `--tinta3`. O nome fica no hover e no toque longo (S1).
+- [ ] A mesma pessoa tem a mesma bolinha nas Produções e no Hoje: a cor vem do e-mail do cadastro dos designers, que o servidor manda nas duas telas (`PessoasNasProducoes`), sem uma segunda conta (F2).
+- [ ] No Hoje, o anel de foco do card fica inteiro dentro do grupo, sem corte nas laterais (F3).
+- [ ] A campanha do card tem área de clique na altura da linha; no toque, 44 px de altura, sem mudar o desenho (F4).
+- [ ] No toque, a sua bolinha (o "sair do card") tem 44 px de área de verdade, acima da bolinha vizinha; a barra das artes já tinha 44 (F5).
+- [ ] No card aberto, o número e a gota da complexidade não ficam apagados: o número passa de 4,5:1 e a gota de 3:1, também na arte feita, que vai para a `--tinta3` em vez da opacidade (F6).
+- [ ] O número da bolinha de marcar passa de 4,5:1 no claro: o fundo é o destaque puxado 8% para a tinta (F7).
+- [ ] No computador, o card leve sobe para a sombra colada no hover; no Retrô e no Cyberpunk, com o contorno de cada estilo (F8).
+- [ ] O feito da barra das artes passa de 3:1 contra o trilho e contra o card, parcial (o destaque puxado para a tinta) e cheio (o `--ok` puxado para a tinta; no Careta, a tinta) (F9).
+- [ ] No toque, cada alvo do card aberto tem 44 px de área de verdade: o menu da etapa, o "+ descrição", o "+ arte", as bolinhas de marcar, a pessoa da arte (o desenho segue no círculo de 28 px), a complexidade, a IA e o "digitar à mão" (F1).
+- [ ] Na linha da Lista do celular, o card sem a conta (o entregue) guarda o lugar dela: as bolinhas ficam na mesma coluna em todas as linhas (S4).
+
 ## Cards associados e juntados
 
 - [ ] Para quem vê os associados lado a lado, os cards da mesma claquete ficam um embaixo do outro, com a ligação à vista, e se movem como um bloco: no arrasto, na marca do lugar de origem e nas vagas.

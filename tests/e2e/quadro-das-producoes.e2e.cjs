@@ -39,13 +39,15 @@
 //   a bolinha da etapa só na coluna misturada; sem a linha "sem atração"; o esmaecer na borda que rola; o nome do status
 //   na Dica da pílula; o "sem card" em ícone; a busca sem nada com o NadaNaBusca no lugar do quadro; o topo dos achados
 //   abrindo a vaga; no toque, os alvos de 44 px no topo da coluna e na barra das artes.
+// - a auditoria do card de 12/12/2026 (`aAuditoriaDoCard`): no toque, a sua bolinha e a barra das artes com 44 px de
+//   área de verdade; na Lista do celular, as bolinhas de todas as linhas na mesma coluna, também a do entregue.
 // Com SO=nome (o nome de uma das funções abaixo, ou vários separados por vírgula), só elas.
 // Com CAPTURAS=pasta, as capturas (claro e escuro, computador e celular em pé). Nenhum pedido ao Trello de verdade.
 const assert = require('node:assert/strict');
 const { join } = require('node:path');
 const { mkdirSync } = require('node:fs');
 const { montar, abrir, assentou, CHEFE } = require('./producoes/comum.cjs');
-const { semRolagemDeLado } = require('./coerencia.cjs');
+const { areaDeToque, semRolagemDeLado } = require('./coerencia.cjs');
 const { esquemasDaRodada } = require('./variantes.cjs');
 
 const CAPTURAS = process.env.CAPTURAS || '';
@@ -1252,11 +1254,54 @@ async function aAuditoria(m) {
   }
 }
 
+/** A auditoria do card (12/12/2026), no celular em pé: F5, no toque, a sua bolinha (a que tira você do card) e a barra
+    das artes com 44 px de área de verdade (o `elementFromPoint`, com o `::after`), sem a bolinha crescer; S4, na Lista,
+    as bolinhas de todas as linhas na mesma coluna, também a do entregue, que não tem a conta das artes. A Lia entra na
+    Novela pela resposta da API ajustada (dados fictícios). */
+async function aAuditoriaDoCard(m) {
+  const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...CELULAR, colorScheme: 'light' });
+  await ctx.route((u) => u.pathname === '/api/producoes/por-praca', async (r) => {
+    const res = await r.fetch();
+    const j = await res.json();
+    for (const b of j.blocos ?? []) for (const c of b.colunas?.produzindo ?? []) if (c.claquete.startsWith('Novela Sinfonia')) c.designers = ['Lia Moraes', ...c.designers];
+    await r.fulfill({ response: res, json: j });
+  });
+  await p.reload();
+  await pronto(p);
+  const novela = p.locator('.prod-card.leve', { hasText: 'Novela Sinfonia' }).first();
+  const sair = novela.locator('.prod-sair');
+  await sair.waitFor();
+  for (const [o, l] of [['a sua bolinha', sair], ['a barra das artes', novela.locator('.barra-das-artes-botao')]]) {
+    const a = await areaDeToque(l);
+    assert.ok(a.w >= 44 && a.h >= 44, `F5: ${o} com 44 px de área no toque (${JSON.stringify(a)})`);
+  }
+  assert.ok((await sair.locator('.cu-bolinha').boundingBox()).width <= 26.5, 'F5: o desenho da bolinha não cresce');
+  ok('F5: no toque, a sua bolinha e a barra das artes do card leve com 44 px de área');
+  // S4: na Lista, a bolinha de cada linha na mesma coluna (com a Entregue aberta)
+  await p.getByRole('radio', { name: 'Lista' }).tap();
+  await assentou(p);
+  const entregue = coluna(p, 'promeiro:pracas/entregue');
+  if ((await entregue.getAttribute('data-recolhida')) !== null) {
+    await entregue.locator('.quadro-coluna-nome').tap();
+    await assentou(p);
+  }
+  await entregue.locator('.prod-card.leve[data-densidade="linha"] .prod-leve-gente').first().waitFor();
+  const direitas = await p.locator('.prod-card.leve[data-densidade="linha"]').evaluateAll((cs) =>
+    cs.filter((c) => !c.closest('.saindo') && c.querySelector('.prod-leve-gente')).map((c) => ({ etapa: c.dataset.etapa, conta: !!c.querySelector('.barra-das-artes-conta'), x: Math.round(c.querySelector('.prod-leve-gente').getBoundingClientRect().right - c.getBoundingClientRect().right) })),
+  );
+  assert.ok(direitas.some((d) => !d.conta) && direitas.some((d) => d.conta), `S4: linhas com e sem a conta (${JSON.stringify(direitas)})`);
+  assert.equal(new Set(direitas.map((d) => d.x)).size, 1, `S4: as bolinhas na mesma coluna (${JSON.stringify(direitas)})`);
+  await p.getByRole('radio', { name: 'Kanban' }).tap();
+  assert.deepEqual(erros, []);
+  await ctx.close();
+  ok('S4: na Lista do celular, as bolinhas na mesma coluna, também a do entregue sem a conta');
+}
+
 (async () => {
   const m = await montar();
   try {
     const so = process.env.SO ? process.env.SO.split(',') : null;
-    for (const f of [aAuditoria, oCardDoFilme, oCardLeveDePerto, noComputador, aDock, oIconeNoFiltro, oSubgrupoNoMenu, noCelular, noDedo, naListaEntreGrupos, asSetasEOSubgrupo]) if (!so || so.includes(f.name)) await f(m);
+    for (const f of [aAuditoria, aAuditoriaDoCard, oCardDoFilme, oCardLeveDePerto, noComputador, aDock, oIconeNoFiltro, oSubgrupoNoMenu, noCelular, noDedo, naListaEntreGrupos, asSetasEOSubgrupo]) if (!so || so.includes(f.name)) await f(m);
   } finally {
     await m.descer();
   }

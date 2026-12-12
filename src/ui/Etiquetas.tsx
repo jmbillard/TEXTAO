@@ -1,4 +1,6 @@
-import type { EtiquetaNoCard } from '../modelo/etiquetas';
+import { useCallback, useEffect, useState } from 'react';
+import { armazenamento, lerEscolhasDaArte } from '../dados/armazenamento';
+import { etiquetaComparavel, type EtiquetaNoCard } from '../modelo/etiquetas';
 import { Icone } from './icones';
 import { Vagas } from './vagas';
 import './etiquetaDaCampanha.css';
@@ -23,6 +25,24 @@ export function EtiquetaDoCard({ e, soCor = false }: { e: EtiquetaComTom; soCor?
       {e.nome}
     </span>
   );
+}
+
+/** O tom de cada etiqueta da arte (a escolha da Configuração), para a pílula só de cor do card leve: o mesmo nas
+    Produções e no Hoje. Desligado (a visão da edição), nenhum tom. */
+export function useTomDasEtiquetas(ligado = true) {
+  const [tons, setTons] = useState<readonly { nome: string; tom: number | null }[]>([]);
+  useEffect(() => {
+    if (!ligado || armazenamento.tipo !== 'servidor') return;
+    let vivo = true;
+    lerEscolhasDaArte().then(
+      (l) => vivo && setTons(l),
+      () => {},
+    );
+    return () => {
+      vivo = false;
+    };
+  }, [ligado]);
+  return useCallback((nome: string) => tons.find((e) => etiquetaComparavel(e.nome) === etiquetaComparavel(nome))?.tom ?? null, [tons]);
 }
 
 /** As etiquetas de um card, entrando e saindo nas vagas (de lado). */

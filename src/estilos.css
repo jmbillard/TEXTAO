@@ -1067,7 +1067,8 @@ a.card-existente:is(:hover, :focus-visible) b { text-decoration-line: underline;
 /* só a linha do tipo, filha direta: o riscado à mão (spans dentro do <b>) fica no corpo do nome */
 .artes .txt > span { font-size: 12px; color: var(--tinta2); }
 .artes .txt > span.pede { color: var(--tinta3); }
-.artes .b { flex: none; display: inline-grid; place-items: center; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 999px; background: var(--ultra); color: var(--no-ultra); font: 600 10.5px var(--sans); }
+/* o fundo puxado meio tom para a tinta: o número passa de 4,5:1 no claro e no escuro (auditoria do card, F7) */
+.artes .b { flex: none; display: inline-grid; place-items: center; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 999px; background: color-mix(in srgb, var(--ultra) 92%, var(--tinta)); color: var(--no-ultra); font: 600 10.5px var(--sans); }
 .artes li.ativa .arte-linha { background: var(--neutro); }
 
 /* miniatura: onde a arte entra no quadro */
@@ -2452,11 +2453,9 @@ html.sem-ponteiros .ponteiros, html.sem-ponteiros .ponteiro { display: none !imp
 @keyframes nivel-entra { from { opacity: 0; transform: translateY(3px); } }
 /* a coluna da complexidade, entre o texto e o ×: largura fixa (a do incêndio), cada fogo centrado nela e no chão */
 .artes.so-lista .cx { flex: none; align-self: center; width: 26px; height: 24px; margin: 0 -2px 0 0; padding: 0; border: 0; background: none; cursor: pointer; display: grid; justify-items: center; align-items: end; }
-.artes.so-lista .cx .fogo.n1 { opacity: 0.6; }
 /* a arte marcada (✓ ou ✕) guarda o lugar do fogo e do ×, vazio e com a mesma largura: o texto riscado quebra igual */
 .artes.so-lista .cx-vaga { flex: none; align-self: center; width: 26px; height: 24px; margin: 0 -2px 0 0; }
 .tirar-vaga { flex: none; display: block; width: 28px; height: 28px; }
-.artes.so-lista .cx:hover .fogo.n1 { opacity: 1; }
 .artes.so-lista .cx:hover .fogo.n2, .artes.so-lista .cx:hover .fogo.n3 { color: var(--ultra-tinta); }
 /* a troca de nível (na lista e no rodapé): os dois desenhos na mesma célula, numa troca cruzada a partir do chão.
    O velho vai até o tamanho do novo e some; o novo nasce do tamanho do velho. O brilho laranja é a única exceção ao
@@ -3349,7 +3348,6 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
   .artes .txt b { font-size: 14px; }
   .artes.so-lista .cx { width: 44px; height: 44px; margin: 0; align-items: center; }
   .artes.so-lista .cx > span { align-self: end; margin-bottom: 10px; }
-  .artes.so-lista .cx .fogo.n1 { opacity: 0.75; }
   .artes.so-lista .cx-vaga { width: 44px; height: 44px; margin: 0; }
   .tirar-vaga { width: 44px; height: 44px; }
   .acoes-arte { margin-right: -10px; }

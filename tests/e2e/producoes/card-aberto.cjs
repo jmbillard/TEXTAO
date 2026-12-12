@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
-const { letraAMao, textosInclinados, riscosRetos, rolagemNosCantos, sobreposicoes, semCheckVerde } = require('../coerencia.cjs');
+const { areaDeToque, contrasteNoFundo, letraAMao, textosInclinados, riscosRetos, rolagemNosCantos, sobreposicoes, semCheckVerde } = require('../coerencia.cjs');
 const { montar, CAPTURAS, COMPUTADOR, DEDO, DIA, EDU, LIA, PDF_DE_MENTIRA, VIDEO, VOCAB, abrir, abrirOTempo, agora, assentou, calmo, capturar, capturarOCardEm, card, cardDe, devices, dm, frasesDoTempo, ladoALado, nomeDoDia, semRolagemDeLado, textos } = require('./comum.cjs');
 const { esquemasDaRodada, temasDaRodada } = require('../variantes.cjs');
 
@@ -80,8 +80,11 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
     // as artes: a bolinha laranja numerada e o fogo (o Roteiro ligado)
     assert.deepEqual(await textos(painel.locator('.pa-arte .num')), ['1']);
     const bolinha = await painel.locator('.pa-arte .b').first().evaluate((e) => getComputedStyle(e).backgroundColor);
-    const laranja = await p.evaluate(() => { const d = document.createElement('i'); d.style.color = 'var(--ultra)'; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return c; });
+    // o destaque puxado 8% para a tinta (auditoria do card, 12/12/2026, F7): o número branco passa de 4,5:1 no claro
+    const laranja = await p.evaluate(() => { const d = document.createElement('i'); d.style.backgroundColor = 'color-mix(in srgb, var(--ultra) 92%, var(--tinta))'; document.body.append(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; });
     assert.equal(bolinha, laranja, 'a bolinha é laranja');
+    const numero = await contrasteNoFundo(painel.locator('.pa-arte .b .num').first(), { contra: '.b' });
+    assert.ok(numero >= 4.5, `o número da bolinha com ${numero}:1`);
     await painel.locator('.pa-arte .cx').first().waitFor();
     // a linha do tempo começa fechada
     assert.equal(await painel.getByRole('button', { name: 'Linha do tempo', exact: true }).getAttribute('aria-expanded'), 'false', 'a linha do tempo começa fechada');
@@ -263,6 +266,23 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
     });
     assert.ok(bolinha.lado <= 24, `celular ${nome}: o desenho da bolinha da arte não cresce (${bolinha.lado})`);
     assert.deepEqual(bolinha.cantos, [true, true, true, true], `celular ${nome}: a bolinha da arte toca num quadrado de 44px`);
+    // a auditoria do card (12/12/2026, F1): a área de toque de verdade (o elementFromPoint, com o ::after e sem o vizinho
+    // que fica por cima) do menu da etapa, dos "+ …", da bolinha de marcar e, em cada arte, da pessoa, da complexidade e
+    // da IA. O desenho fica o mesmo: a pessoa continua no círculo de 28 px
+    const alvosDoToque = [['.cu-status', 'o menu da etapa'], ['.botao-de-incluir', 'os "+ …"'], ['.pa-arte button.b', 'a bolinha de marcar'], ['button.pa-bolinhas-da-arte', 'a pessoa da arte'], ['.pa-arte .cx', 'a complexidade'], ['.pa-arte .pa-ia', 'a IA'], ['.cu-caminhos-vazio .botao-texto', 'o "digitar à mão"']];
+    const curtos = [];
+    for (const [seletor, o] of alvosDoToque) {
+      const ls = (await painel.locator(seletor).all()).filter(Boolean);
+      if (!ls.length && seletor !== '.cu-caminhos-vazio .botao-texto') curtos.push(`${o}: nenhum`);
+      for (const l of ls) {
+        if (!(await l.isVisible())) continue;
+        const a = await areaDeToque(l);
+        if (a.w < DEDO || a.h < DEDO) curtos.push(`${o}: ${a.w}x${a.h}`);
+      }
+    }
+    assert.deepEqual(curtos, [], `celular ${nome}: os alvos do card aberto com 44 px de área de verdade`);
+    const pessoaDaArte = await painel.locator('button.pa-bolinhas-da-arte').first().evaluate((e) => { const cs = getComputedStyle(e); return { clip: cs.backgroundClip, dentro: e.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) }; });
+    assert.deepEqual(pessoaDaArte, { clip: 'content-box', dentro: 28 }, `celular ${nome}: o fundo da pessoa da arte no círculo de 28 px`);
     assert.ok(Math.abs((await painel.locator('.card-aberto-rolar').evaluate((e) => e.scrollHeight).catch(() => 0)) - alturaAntes) <= 1, `celular ${nome}: a altura do card não muda com os alvos`);
     const fechar = await painel.getByRole('button', { name: 'Fechar a Produção' }).boundingBox();
     assert.ok(fechar.width >= DEDO && fechar.height >= DEDO, 'o X no tamanho do dedo');

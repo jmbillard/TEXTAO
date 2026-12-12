@@ -2331,6 +2331,8 @@ export interface LeituraDoHoje {
   meus: CardDaProducao[];
   chegou: CardDaProducao[];
   extras: Record<string, ExtrasDoCardNoHoje>;
+  /** #402: os designers com o e-mail (a cor das bolinhas, a mesma das Produções) */
+  pessoas?: { nome: string; email: string }[];
   raizes: PastasDaAtracao;
   /** a marca "mudou" (#271): os cards dos blocos que outra pessoa mudou depois da última vez que você os abriu */
   mudou?: string[];
