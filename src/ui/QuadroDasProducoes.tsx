@@ -214,6 +214,7 @@ export function OrdenarPelaData({ sentido, ordenar, rotulo }: { sentido?: Sentid
   return (
     <SeletorComIcones
       className="quadro-ordenar"
+      laranja
       rotulo={rotulo}
       dado="sentido"
       opcoes={[
@@ -276,7 +277,7 @@ export function MenuDaColuna({ nome, separar, subgrupo, sentido, ordenar, atraco
           fechar={() => setAncora(null)}
           varios
           busca={atracoes.length > 8}
-          largura={272}
+          largura={320}
           className="quadro-menu-da-coluna"
           vazio="nenhuma atração com esse nome"
           antes={
@@ -286,29 +287,34 @@ export function MenuDaColuna({ nome, separar, subgrupo, sentido, ordenar, atraco
                   Separar em etapas automaticamente
                 </Interruptor>
               )}
-              {subgrupo && (
-                <>
-                  <span className="quadro-menu-rotulo">Subgrupo</span>
-                  <SeletorComIcones
-                    className="quadro-menu-subgrupo"
-                    rotulo={`Subgrupo de ${nome}`}
-                    dado="subgrupo"
-                    opcoes={OPCOES_DO_SUBGRUPO.filter((o) => subgrupo.opcoes.includes(o.id))}
-                    escolhida={subgrupo.escolhida}
-                    escolher={subgrupo.escolher}
-                    desligar={() => subgrupo.escolher(null)}
+              <div className="quadro-menu-pares">
+                {subgrupo && (
+                  <div className="quadro-menu-par">
+                    <span className="quadro-menu-rotulo">Subgrupo</span>
+                    <SeletorComIcones
+                      className="quadro-menu-subgrupo"
+                      laranja
+                      rotulo={`Subgrupo de ${nome}`}
+                      dado="subgrupo"
+                      opcoes={OPCOES_DO_SUBGRUPO.filter((o) => subgrupo.opcoes.includes(o.id))}
+                      escolhida={subgrupo.escolhida}
+                      escolher={subgrupo.escolher}
+                      desligar={() => subgrupo.escolher(null)}
+                    />
+                  </div>
+                )}
+                <div className="quadro-menu-par">
+                  <span className="quadro-menu-rotulo">Ordenar pela data</span>
+                  <OrdenarPelaData
+                    rotulo={`Ordenar ${nome} pela data`}
+                    sentido={sentido}
+                    ordenar={(s) => {
+                      setAncora(null);
+                      ordenar(s);
+                    }}
                   />
-                </>
-              )}
-              <span className="quadro-menu-rotulo">Ordenar pela data</span>
-              <OrdenarPelaData
-                rotulo={`Ordenar ${nome} pela data`}
-                sentido={sentido}
-                ordenar={(s) => {
-                  setAncora(null);
-                  ordenar(s);
-                }}
-              />
+                </div>
+              </div>
               <span className="quadro-menu-rotulo">Atrações</span>
             </div>
           }
