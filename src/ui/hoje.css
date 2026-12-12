@@ -34,7 +34,7 @@
 
 /* o bloco e o cartão de grupo (o Chegou e os Avisos do designer): o cartão das Produções (a mesma borda, o raio, o
    fundo e a sombra), sem rolar por dentro */
-.hoje-bloco, .cartao-do-grupo { min-width: 0; overflow: clip; border: 1px solid var(--regua); border-radius: 14px; background: var(--cartao); box-shadow: var(--sombra-folha); }
+.hoje-bloco, .cartao-do-grupo { min-width: 0; overflow: clip; border: 1px solid var(--regua); border-radius: 14px; background: var(--cartao); box-shadow: var(--sombra-leve); }
 /* o vazio solto no corpo (o vazio sem lista), com o mesmo recuo dos vazios das listas; com a dobra (#333), o corpo embrulha
    o conteúdo num div (#335) */
 .hoje-bloco-corpo > .vazio-a-mao, .hoje-bloco-corpo > div > .vazio-a-mao { margin: 0; padding: 14px 18px; }
