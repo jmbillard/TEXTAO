@@ -653,6 +653,32 @@ const contarAnimacoes = (p) =>
   });
 const animacoesContadas = (p) => p.evaluate(() => ((window.__animou.ligado = false), window.__animou.n));
 
+/** O subgrupo e a ordem pela data: cada seletor só na largura das opções (sem vão esticado), as opções na mesma altura e
+    no mesmo recuo; `lado` confere se estão na mesma linha (computador) ou se quebraram em duas, sem vazar do menu. */
+const osDoisSeletores = (p) =>
+  menuAberto(p).evaluate(async (menu) => {
+    await Promise.all(menu.getAnimations({ subtree: true }).map((a) => a.finished));
+    const medir = (el) => {
+      const bs = [...el.querySelectorAll('button')];
+      const r = el.getBoundingClientRect();
+      const st = getComputedStyle(el);
+      const ocupado = bs.reduce((t, b) => t + b.getBoundingClientRect().width, 0) + (bs.length - 1) * parseFloat(st.columnGap || '0');
+      const formas = [...new Set(bs.map((b) => { const c = getComputedStyle(b); return `${b.getBoundingClientRect().height} ${c.paddingLeft} ${c.paddingRight}`; }))];
+      return { sobra: Math.round(r.width - ocupado), formas: formas.length, r };
+    };
+    const a = medir(menu.querySelector('.quadro-menu-subgrupo'));
+    const b = medir(menu.querySelector('.quadro-ordenar'));
+    const m = menu.getBoundingClientRect();
+    const pares = [...menu.querySelectorAll('.quadro-menu-par')].map((e) => e.getBoundingClientRect());
+    return {
+      sobraSubgrupo: a.sobra, sobraOrdem: b.sobra, formasSubgrupo: a.formas, formasOrdem: b.formas,
+      menu: Math.round(m.width), janela: innerWidth, pares: pares.map((r) => Math.round(r.width)),
+      mesmaLinha: Math.abs(a.r.top - b.r.top) < 2,
+      vaza: pares.some((r) => r.left < m.left - 1 || r.right > m.right + 1) || menu.scrollWidth > menu.clientWidth + 1,
+      corCerta: getComputedStyle(menu.querySelector('.quadro-ordenar [aria-checked="true"]')).backgroundColor !== 'rgba(0, 0, 0, 0)',
+    };
+  });
+
 async function oSubgrupoNoMenu(m) {
   for (const tema of esquemasDaRodada()) {
     const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...COMPUTADOR, colorScheme: tema });
@@ -693,6 +719,13 @@ async function oSubgrupoNoMenu(m) {
     await subgrupoDoMenu(p).locator('[aria-checked="false"]').first().click();
     await p.waitForTimeout(400);
     await capturar(p, `subgrupo-menu-1440-${tema}`);
+    const dois = await osDoisSeletores(p);
+    assert.ok(dois.mesmaLinha, 'o subgrupo e a ordem pela data na mesma linha a 1440');
+    assert.ok(dois.sobraSubgrupo <= 1 && dois.sobraOrdem <= 1, `cada seletor só na largura das opções (${dois.sobraSubgrupo}px, ${dois.sobraOrdem}px)`);
+    assert.equal(dois.formasSubgrupo, 1, 'as opções do subgrupo do mesmo tamanho');
+    assert.equal(dois.formasOrdem, 1, 'as opções da ordem do mesmo tamanho');
+    assert.ok(!dois.vaza && dois.corCerta, 'nada vaza e a escolhida leva o fundo tingido');
+    ok('o subgrupo e a ordem pela data lado a lado, no desenho laranja, só na largura das opções');
     if (tema === 'dark') {
       await fecharOMenu(p);
       // a coluna com a Etapa e com o Dia, no escuro
@@ -796,7 +829,18 @@ async function oSubgrupoNoMenu(m) {
     const caixa = await menuAberto(p).boundingBox();
     assert.ok(caixa.x >= 0 && caixa.x + caixa.width <= 390 + 1, `o menu cabe na tela (${caixa.x}, ${caixa.width})`);
     await semRolagemDeLado(p, 'o menu aberto a 390 px');
+    const dois = await osDoisSeletores(p);
+    assert.ok(!dois.vaza, 'a 390 px nada vaza do menu');
+    assert.ok(dois.sobraSubgrupo <= 1 && dois.sobraOrdem <= 1, 'a 390 px também só na largura das opções');
     await capturar(p, `subgrupo-menu-390-${tema}`);
+    // com o menu mais estreito que os dois lado a lado (o aparelho de 320 px), quebram em duas linhas, sem vazar nem cortar
+    await menuAberto(p).evaluate((e) => { e.style.width = '250px'; });
+    await assentou(p);
+    const estreito = await osDoisSeletores(p);
+    assert.ok(!estreito.mesmaLinha && !estreito.vaza, `no menu estreito os dois quebram em duas linhas, sem vazar (${JSON.stringify(estreito)})`);
+    assert.ok(estreito.sobraSubgrupo <= 1 && estreito.sobraOrdem <= 1, 'no menu estreito cada um só na largura das opções');
+    await capturar(p, `subgrupo-menu-estreito-${tema}`);
+    await menuAberto(p).evaluate((e) => { e.style.width = ''; });
     await p.getByRole('switch', { name: /Separar em etapas automaticamente/ }).tap();
     await colunasNoConjunto(p, 'promeiro:pracas', 1);
     await subgrupoDoMenu(p).getByRole('radio', { name: 'Etapa' }).tap();
