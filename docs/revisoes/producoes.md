@@ -12,7 +12,7 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 - [ ] As barras de rolagem (do quadro, das colunas e da Dock) têm a mesma aparência das do resto do app e somem sempre que não há interação.
 - [ ] Decisões do usuário sobre as peças do protótipo (10/12/2026):
   - **Mudam a peça do app:** o Kanban das Produções passa a ser o quadro dos conjuntos; o `CardDaTela` das Produções passa a ser o card leve; o `NomeDaClaquete` leva a regra sem A e sem V1; o `ArtesDoCard` abre pela barra das artes, em qualquer etapa; o `GenteDoCard` põe a sua bolinha primeiro e o clique nela tira você do card; a `DivisoriaRecolhivel` perde o fio em todo o app; os `GruposDasProducoes` saem e a Lista passa a ser o quadro em linhas.
-  - **Variações de peças que existem:** coluna dos Filmes, coluna com etapas e coluna da etapa (da coluna do Kanban); topo da coluna, com o asterisco do filtro e o ícone da coluna de origem (da `CabecaQueRecolhe`); alça da ordem (da alça do `useArrastar`, uma alça só no app); marca do lugar e vaga de chegada (das `Vagas`); aviso do arrasto (da `BalaoDaDica`, aberto pelo código); pílula do status (da `EtiquetaDoCard`, só cor); pôster com a capa reserva (do `PosterDoFilme`); botões laranja do SUBGRUPO e escolha só com ícone na faixa do celular (do `SeletorComIcones`); botão quadrado da Dock (da `PilulaDeFiltro`); botão de recolher (do `botao-icone`); linha do card na Lista do celular (densidade do card leve).
+  - **Variações de peças que existem:** coluna dos Filmes, coluna com etapas e coluna da etapa (da coluna do Kanban); topo da coluna, com o asterisco do filtro e o ícone da coluna de origem (da `CabecaQueRecolhe`); alça da ordem (da alça do `useArrastar`, uma alça só no app); marca do lugar e vaga de chegada (das `Vagas`); aviso do arrasto (da `BalaoDaDica`, aberto pelo código); pílula do status (da `EtiquetaDoCard`, só cor); pôster com a capa reserva (do `PosterDoFilme`); escolha só com ícone na faixa do celular (do `SeletorComIcones`; os botões laranja do SUBGRUPO saíram com ele da Dock, 12/12/2026); botão quadrado da Dock (da `PilulaDeFiltro`); botão de recolher (do `botao-icone`); linha do card na Lista do celular (densidade do card leve).
   - **Peças novas, entram no catálogo:** Dock (aberta, recolhida e faixa do celular); menu ⋮ da coluna, que substitui o `BotaoDoTamanho` (o botão do tamanho sai); ordenar pela data (ação, dentro do ⋮); barra das artes; ligação dos associados; marca do alvo; ícone das opções de colunas (a marca do PROMeiro em tamanho de ícone pode ir para a `Marca` como opção).
   - **Não entra:** o card aberto simplificado do protótipo; o card abre no `ProducaoAberta`.
   - **Exceção aprovada:** na faixa do celular, os seletores mostram só o ícone, também na opção escolhida.
@@ -45,9 +45,15 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 - [ ] Tem o filtro de atrações da coluna.
 - [ ] Com o subgrupo de dia, tem a ordem por data, crescente ou decrescente.
 - [ ] Na opção PROMeiro, as praças ficam juntas numa coluna só, com a etiqueta da praça no card; a Filmes fica na coluna dela. O menu ⋮ das duas tem a opção "Separar em etapas automaticamente", ligada de início. Ligada, a coluna fica inteira enquanto todos os cards dela estão na Entrada e se separa sozinha em Entrada, Produzindo e Entregue (as praças misturadas) quando algum card está em Produzindo ou Entregue; volta a uma coluna quando isso deixa de valer. Desligada, fica numa coluna só. A troca anima.
+- [ ] Tem o subgrupo da coluna (pedido do usuário, 12/12/2026: "na tela de produções também precisamos migrar os subgrupos para dentro do menu ... das colunas e acrescentar a opção de etapa quando separar em etapas automaticamente não estiver ligado."), no `SeletorComIcones` do app: a opção não escolhida mostra só o ícone, a escolhida o ícone e o nome. Um toque no escolhido desliga: a coluna fica sem subgrupos, numa lista só.
+- [ ] Ao abrir o menu, a seta do "Crescente" já aparece virada para cima, sem virar depois (bug relatado em 12/12/2026). O pulinho do ícone escolhido só acontece quando a escolha muda, nunca ao abrir.
 - [ ] Funciona igual no computador e no celular.
 
 ## Subgrupos
+
+- [ ] Cada coluna tem o seu subgrupo, guardado por pessoa (12/12/2026). Quem já tinha escolhido um subgrupo na Dock continua com ele em todas as colunas, até mudar o de uma delas.
+- [ ] As opções são o Dia, o Status e a Etapa. A Etapa só aparece com o "Separar em etapas automaticamente" desligado e agrupa os cards da coluna pela etapa (Entrada, Produzindo e Entregue, nessa ordem, só as que têm card). Ligado o automático, a opção some e a coluna que estava na Etapa volta ao subgrupo padrão (o que valia para a tela toda; de fábrica, o Dia).
+- [ ] Trocar o subgrupo anima: os cards fecham a vaga de onde saem e abrem a vaga aonde chegam, e os vizinhos deslizam.
 
 - [ ] Sem subgrupo, o card se arrasta para qualquer lugar da coluna, e essa ordem fica guardada por pessoa (vale também na Lista). No ⋮, "ordem pela data" (crescente ou decrescente) reordena a coluna por data uma vez e a ordem continua livre: dá para mover os cards de novo em seguida.
 - [ ] O subgrupo de dia tem o texto discreto, sem linha, e fica igual em todas as colunas.
@@ -101,10 +107,8 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 ## Dock (computador e celular deitado)
 
 - [ ] Fica à esquerda, só com ícones.
-- [ ] Tem as seções LAYOUT (Lista ou Kanban), SUBGRUPO e FILTROS.
+- [ ] Tem as seções LAYOUT (Lista ou Kanban) e FILTROS. O SUBGRUPO saiu da Dock (da aberta, da recolhida e da faixa do celular) e foi para o menu ⋮ de cada coluna (12/12/2026).
 - [ ] Não tem seletor de colunas: o quadro é sempre o do PROMeiro (a coluna Filmes e a Praças, com as etapas automáticas), na Dock aberta, na recolhida e na faixa do celular em pé. O layout Trello (uma praça em cada coluna, nas três etapas) saiu a pedido do usuário (11/12/2026); quem o tinha guardado vê o PROMeiro, sem erro.
-- [ ] A seção SUBGRUPO usa botões no estilo laranja.
-- [ ] Um toque no subgrupo escolhido desliga a separação: a coluna fica sem subgrupos, numa lista só.
 - [ ] Os filtros das praças acompanham o quadro: ficam ligadas as praças que estão nele; com todas no quadro, todas ligadas.
 - [ ] Os seletores não mostram contagem; só os filtros mostram o número de cards.
 - [ ] No celular deitado, a Dock fica sempre recolhida.
@@ -125,7 +129,7 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 - [ ] A Lista rola até o fim, como o quadro.
 - [ ] Os grupos da Lista seguem a ordem das colunas do Kanban, e o topo de cada grupo tem a mesma alça para mudar a ordem; a ordem mudada na Lista vale também no Kanban (as três etapas de uma coluna separada se movem juntas). Os vizinhos deslizam.
 - [ ] Na Lista, a linha de um card se arrasta de um grupo para outro, com o mesmo efeito de levar o card de uma coluna para outra no Kanban e os mesmos avisos. A linha abre a vaga no grupo de destino, fecha a vaga de onde saiu, e os vizinhos deslizam.
-- [ ] A Lista tem os mesmos subgrupos do Kanban (o escolhido na Dock, que recolhem igual) e tudo o que a coluna tem: o menu ⋮ do grupo com as mesmas opções (etapas automáticas, ordem, filtros), o "+ pedido", os cards associados e juntados, os filtros da Dock e a etiqueta da praça.
+- [ ] A Lista tem os mesmos subgrupos do Kanban (o escolhido no ⋮ de cada grupo, que recolhem igual) e tudo o que a coluna tem: o menu ⋮ do grupo com as mesmas opções (etapas automáticas, ordem, filtros), o "+ pedido", os cards associados e juntados, os filtros da Dock e a etiqueta da praça.
 - [ ] No celular, a linha da Lista é mais compacta que o card do Kanban: menos altura, o pôster pequeno ou nenhum, e só o que ajuda a decidir naquela hora. As possibilidades continuam as mesmas (abrir, arrastar, os associados).
 - [ ] O título dos grupos usa a fonte do título das colunas.
 - [ ] As linhas não repetem a propriedade do agrupamento.
@@ -142,3 +146,4 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 
 - [ ] Nenhum controle novo: só o que já existe.
 - [ ] O filtro de Campanha sai das Produções (decisão de 10/12/2026).
+- [ ] O título de cada seção do card aberto (o ícone, o texto e a setinha de Design, Caminhos, Anexos e as outras) na cor de destaque (pedido do usuário em 12/12/2026); a contagem ao lado fica como está. Vale para o card do designer, o do editor, o resumido da Agenda e o Pedido avulso, porque é a mesma `Secao`.

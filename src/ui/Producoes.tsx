@@ -2,7 +2,7 @@ import { artesNaClaquete } from '../modelo/pauta';
 import { createContext, Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as PointerDoReact, type ReactNode } from 'react';
 import { apelidoDaProducao, useApelidos } from '../dados/apelidos';
 import { lembrarAOrdemDosCards, lembrarOQuadro, lerEscolhasDaArte, ordemDosCardsLembrada, quadroLembrado } from '../dados/armazenamento';
-import { podarAOrdemDosCards, type EscolhaDoQuadro, type OrdemDosCards, type Subgrupo } from '../modelo/quadroDasProducoes';
+import { podarAOrdemDosCards, type EscolhaDoQuadro, type OrdemDosCards } from '../modelo/quadroDasProducoes';
 import { QuadroDasProducoes } from './QuadroDasProducoes';
 import { etiquetaComparavel } from '../modelo/etiquetas';
 import { blocosRecolhidos, filtrosDasProducoes, lembrarFiltrosDasProducoes, lembrarVisaoDasProducoes, visaoDasProducoes, lerProducaoAberta, type ProducaoAberta as ProducaoLida, desfazerEtapaDaProducao, lembrarOrdemDasPracas, lembrarRecolhidos, diasLembrados, lembrarOsDias, tamanhosDasPracas, lembrarOsTamanhos, lerProducoesPorPraca, mudarEtapaDaProducao, mudarDesignerDaProducao, ordemDasPracas, armazenamento, lerPautaDaEdicao, minhasPracasNoPapel, mudarEdicaoDaClaquete, pode, desfazerOPedido, lerORascunhoDoPedido, guardarORascunhoDoPedido, type RascunhoDoPedidoLido } from '../dados/armazenamento';
@@ -133,11 +133,6 @@ import { CASCATA_MS } from './cena';
 const OPCOES_DA_VISUALIZACAO: readonly OpcaoDoSeletor<Visualizacao>[] = [
   { id: 'lista', nome: 'Lista', icone: <Icone nome="lista" tam={14} traco={2} />, dica: 'Lista: as linhas, em grupos' },
   { id: 'kanban', nome: 'Kanban', icone: <Icone nome="quadro" tam={14} traco={2} />, dica: 'Kanban: as colunas Entrada, Produzindo e Entregue' },
-];
-/** #520, #521: as opções do subgrupo, na Dock. */
-const OPCOES_DO_SUBGRUPO: readonly OpcaoDoSeletor<NonNullable<Subgrupo>>[] = [
-  { id: 'dia', nome: 'Dia', icone: <Icone nome="calendario" tam={14} traco={2} />, dica: 'Subgrupo do dia (um toque no escolhido desliga)' },
-  { id: 'status', nome: 'Status', icone: <Icone nome="etiqueta" tam={14} traco={2} />, dica: 'Subgrupo do status (um toque no escolhido desliga)' },
 ];
 const OPCOES_DO_AGRUPAMENTO: readonly OpcaoDoSeletor<Agrupamento>[] = [
   { id: 'praca', nome: 'Praça', icone: <Icone nome="pino" tam={14} traco={2} />, dica: 'Por praça' },
@@ -2016,7 +2011,6 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
             {!edicao && vista && vistaNasPracas && contas && (
               <DockDasProducoes
                 layout={{ opcoes: OPCOES_DA_VISUALIZACAO, escolhida: escolha.visualizacao, escolher: (visualizacao) => escolher({ visualizacao }) }}
-                subgrupo={{ opcoes: OPCOES_DO_SUBGRUPO, escolhida: quadroEscolhido.subgrupo, escolher: (subgrupo) => mudarOQuadro({ ...quadroEscolhido, subgrupo }) }}
                 filtros={[
                   { id: 'semDesigner', nome: 'sem designer', icone: 'pessoas', n: contas.semDesigner, ligado: filtros.semDesigner, alternar: () => alternarFiltro('semDesigner') },
                   ...(designer ? [{ id: 'meus', nome: 'meus cards', icone: 'estrela' as const, n: contas.meus, ligado: filtros.meus, alternar: () => alternarFiltro('meus') }] : []),

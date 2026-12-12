@@ -50,7 +50,7 @@ import { CardDaTela } from '../Producoes';
 import { BarraDasArtes } from '../BarraDasArtes';
 import { MenuDaColuna, OrdenarPelaData, QuadroDasProducoes } from '../QuadroDasProducoes';
 import { DockDasProducoes } from '../DockDasProducoes';
-import { QUADRO_DE_FABRICA, type EscolhaDoQuadro, type OrdemDosCards, type Sentido } from '../../modelo/quadroDasProducoes';
+import { QUADRO_DE_FABRICA, escolherOSubgrupo, mudarOSeparar, subgrupoDaColuna, subgruposDoMenu, type EscolhaDoQuadro, type OrdemDosCards, type Sentido } from '../../modelo/quadroDasProducoes';
 import type { BlocoDaPraca, CardDaProducao } from '../../modelo/producoesPorPraca';
 import { Riscado } from '../Riscado';
 import { NomeDaClaquete, SeloDaVersao } from '../Apelido';
@@ -171,15 +171,24 @@ function OrdenarNaVitrine() {
   const [s, setS] = useState<Sentido>('decresc');
   return <OrdenarPelaData rotulo="Ordenar a Entrada pela data" sentido={s} ordenar={setS} />;
 }
-function MenuNaVitrine() {
-  const [ligado, setLigado] = useState(true);
+function MenuNaVitrine({ separado = true }: { separado?: boolean }) {
+  const [escolha, setEscolha] = useState(() => mudarOSeparar(QUADRO_DE_FABRICA, 'promeiro:pracas', separado));
   const [marcadas, setMarcadas] = useState<string[] | undefined>(undefined);
-  return <MenuDaColuna nome="Entrada" separar={{ ligado, mudar: setLigado }} ordenar={nada} atracoes={[{ id: 'Festa na Praça', n: 1 }, { id: 'Show da Noite', n: 2 }]} marcadas={marcadas} filtrar={(ids) => setMarcadas(ids ?? undefined)} />;
+  return (
+    <MenuDaColuna
+      nome="Entrada"
+      separar={{ ligado: !escolha.semSeparar.length, mudar: (ligado) => setEscolha((e) => mudarOSeparar(e, 'promeiro:pracas', ligado)) }}
+      subgrupo={{ opcoes: subgruposDoMenu(escolha, 'promeiro:pracas'), escolhida: subgrupoDaColuna(escolha, 'promeiro:pracas', 'entrada'), escolher: (sub) => setEscolha((e) => escolherOSubgrupo(e, 'promeiro:pracas', 'entrada', sub)) }}
+      ordenar={nada}
+      atracoes={[{ id: 'Festa na Praça', n: 1 }, { id: 'Show da Noite', n: 2 }]}
+      marcadas={marcadas}
+      filtrar={(ids) => setMarcadas(ids ?? undefined)}
+    />
+  );
 }
 /** A Dock das Produções (#521) com dados fictícios: as escolhas e os filtros mudam só na vitrine. */
 function DockNaVitrine({ comeca }: { comeca: 'aberta' | 'recolhida' | 'faixa' }) {
   const [layout, setLayout] = useState<'lista' | 'kanban'>('kanban');
-  const [subgrupo, setSubgrupo] = useState<'dia' | 'status' | null>('dia');
   const [ligados, setLigados] = useState<ReadonlySet<string>>(new Set(['prioridades']));
   const [desligadas, setDesligadas] = useState<ReadonlySet<string>>(new Set());
   const alternar = (set: (f: (s: ReadonlySet<string>) => ReadonlySet<string>) => void, id: string) =>
@@ -192,7 +201,6 @@ function DockNaVitrine({ comeca }: { comeca: 'aberta' | 'recolhida' | 'faixa' })
     <DockDasProducoes
       comeca={comeca}
       layout={{ opcoes: [{ id: 'lista', nome: 'Lista', icone: <Icone nome="lista" tam={14} traco={2} /> }, { id: 'kanban', nome: 'Kanban', icone: <Icone nome="quadro" tam={14} traco={2} /> }], escolhida: layout, escolher: setLayout }}
-      subgrupo={{ opcoes: [{ id: 'dia', nome: 'Dia', icone: <Icone nome="calendario" tam={14} traco={2} /> }, { id: 'status', nome: 'Status', icone: <Icone nome="etiqueta" tam={14} traco={2} /> }], escolhida: subgrupo, escolher: setSubgrupo }}
       filtros={(
         [
           ['semDesigner', 'sem designer', 'pessoas', 4],
@@ -242,17 +250,17 @@ function HojeEmColunas() {
   return (
     <ArranjoDoHoje
       demandas={
-        <GrupoDoHoje id="meus" icone="colunas" titulo="Demandas · 1" corpo="solto">
+        <GrupoDoHoje id="meus" icone="colunas" titulo="Demandas" n={1} rotulo="1 card seu" corpo="solto">
           <GradeDeCards rotulo="Demandas"><CardDaTela c={card({ id: 'v-d' })} hoje={HOJE} acoes={null} abrir={nada} forma={{ forma: 'leve', sigla: true }} /></GradeDeCards>
         </GrupoDoHoje>
       }
       chegou={
-        <GrupoDoHoje id="chegou" icone="baixar" titulo="Chegou · 1" corpo="caixa" recolhe={{ recolhido, alternar: () => setRecolhido((r) => !r) }}>
+        <GrupoDoHoje id="chegou" icone="baixar" titulo="Chegou" n={1} rotulo="1 card sem designer" corpo="caixa" recolhe={{ recolhido, alternar: () => setRecolhido((r) => !r) }}>
           <ul className="hoje-lista"><CardDaTela c={card({ id: 'v-c', etapa: 'entrada', designers: [] })} hoje={HOJE} acoes={null} abrir={nada} forma={{ forma: 'item' }} /></ul>
         </GrupoDoHoje>
       }
       lado={
-        <GrupoDoHoje id="avisos" icone="sirene" titulo="Avisos · 1" corpo="recuado">
+        <GrupoDoHoje id="avisos" icone="comentario" titulo="Avisos" n={1} rotulo="1 aviso" corpo="recuado">
           <p className="suave">Beto citou você em Show da Noite.</p>
         </GrupoDoHoje>
       }
@@ -895,6 +903,7 @@ export const VITRINE: Record<string, NaVitrine> = {
     variacoes: [
       v('Padrão', () => <QuadroNaVitrine />, { largo: true }),
       v('Sem subgrupo', () => <QuadroNaVitrine inicial={{ ...QUADRO_DE_FABRICA, subgrupo: null }} />, { largo: true }),
+      v('Praças por etapa', () => <QuadroNaVitrine inicial={{ ...QUADRO_DE_FABRICA, semSeparar: ['promeiro:pracas'], subgrupos: { 'promeiro:pracas/entrada': 'etapa' } }} />, { largo: true }),
       v('a Lista', () => <QuadroNaVitrine linhas />, { largo: true }),
     ],
   },
@@ -903,7 +912,7 @@ export const VITRINE: Record<string, NaVitrine> = {
     nota: 'Os controles do quadro das Produções: as escolhas e os filtros mudam só na vitrine.',
     variacoes: [v('aberta', () => <DockNaVitrine comeca="aberta" />), v('recolhida', () => <DockNaVitrine comeca="recolhida" />), v('a faixa do celular em pé', () => <DockNaVitrine comeca="faixa" />)],
   },
-  MenuDaColuna: { grupo: 'card', variacoes: [v('o ⋮ da Entrada', () => <MenuNaVitrine />)] },
+  MenuDaColuna: { grupo: 'card', variacoes: [v('o ⋮ da Entrada', () => <MenuNaVitrine />), v('sem as etapas automáticas', () => <MenuNaVitrine separado={false} />)] },
   OrdenarPelaData: { grupo: 'card', variacoes: [v('a ordem pela data', () => <OrdenarNaVitrine />)] },
   MarcaDoLugar: { grupo: 'card', dentro: 'QuadroDasProducoes' },
   SecaoEmAprovacao: { grupo: 'card', sem: PRIVADA('das colunas das Produções') },
@@ -1082,7 +1091,7 @@ export const VITRINE: Record<string, NaVitrine> = {
     grupo: 'listas',
     variacoes: [
       v('as colunas', () => <HojeEmColunas />, { largo: true }),
-      v('recolhido', () => <ComValor inicial={true}>{(r, m) => <GrupoDoHoje id="chegou" icone="baixar" titulo="Chegou · 5" corpo="caixa" recolhe={{ recolhido: r, alternar: () => m(!r) }}><p className="suave">Cinco cards sem designer.</p></GrupoDoHoje>}</ComValor>, { largo: true }),
+      v('recolhido', () => <ComValor inicial={true}>{(r, m) => <GrupoDoHoje id="chegou" icone="baixar" titulo="Chegou" n={5} rotulo="5 cards sem designer" corpo="caixa" recolhe={{ recolhido: r, alternar: () => m(!r) }}><p className="suave">Cinco cards sem designer.</p></GrupoDoHoje>}</ComValor>, { largo: true }),
     ],
   },
   GradeDeCards: {

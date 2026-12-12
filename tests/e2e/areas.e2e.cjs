@@ -733,7 +733,14 @@ async function caminhosDoTopo(navegador, url) {
       const estado = { pendente: true };
       const { ctx, p, erros } = await comFilmes(navegador, url, { ...opcoes, colorScheme: tema }, estado);
       const nav = p.locator('.barra-topo nav.caminhos-do-topo');
-      const nomes = await nav.locator('a').evaluateAll((as) => as.map((a) => a.querySelector('.caminho-nome').textContent));
+      // o nome sem o número da Fila (hoje-colunas: a Conta logo depois de "Fila")
+      const nomes = await nav.locator('a').evaluateAll((as) =>
+        as.map((a) => {
+          const nome = a.querySelector('.caminho-nome').cloneNode(true);
+          nome.querySelectorAll('.caminho-conta').forEach((c) => c.remove());
+          return nome.textContent;
+        }),
+      );
       // os Roteiros (#238), com as telas de todo mundo, logo antes da Pauta
       // #266: o rótulo curto ("Pauta"); o nome inteiro segue no aria-label
       assert.deepEqual(nomes.slice(0, 7), ['Hoje', 'Fila', 'Produções', 'Filmes', 'Campanhas', 'Roteiros', 'Pauta'], `${onde}: Hoje · Fila · Produções · Filmes · Campanhas · Roteiros · Pauta (#238, #266, #269)`);
@@ -807,7 +814,9 @@ async function caminhosDoTopo(navegador, url) {
         await p.waitForTimeout(650);
         assert.equal((await dica('.topo-pauta')).mostra, false, 'no hover, sem a dica: o nome à vista (#305)');
         assert.equal(await nav.locator('.topo-pauta').getAttribute('aria-label'), 'Pauta da edição');
-        assert.equal((await dica('.topo-agenda')).mostra, false, 'no aberto, sem a dica');
+        // no aberto, sem a dica; com o número da Fila (hoje-colunas), a dica é a frase da fila
+        if (await nav.locator('.topo-agenda .caminho-conta').count()) assert.match((await dica('.topo-agenda')).texto, /para revisar/, 'a Fila com o número: a frase na dica');
+        else assert.equal((await dica('.topo-agenda')).mostra, false, 'no aberto, sem a dica');
         await p.mouse.move(0, 400);
       }
       await capturar(p, `22-caminhos-${onde}-${tema === 'light' ? 'claro' : 'escuro'}-neutra`);

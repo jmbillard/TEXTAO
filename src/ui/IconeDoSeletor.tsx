@@ -1,13 +1,20 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
 /**
  * O ícone de um seletor (#232): o caminho do topo, a página da coluna da Configuração e a aba com o rabisco. Quando a
- * opção passa a ser a escolhida, o ícone dá o mesmo pulinho (sobe, gira de leve e volta) em todas; com o movimento
- * reduzido, fica parado. Uma peça só, para todo seletor com ícone.
+ * opção passa a ser a escolhida, o ícone dá o mesmo pulinho (sobe, gira de leve e volta) em todas; a que já nasce
+ * escolhida (o menu que abre, a tela que chega) fica parada, e com o movimento reduzido também. Uma peça só, para todo
+ * seletor com ícone.
  */
 export function IconeDoSeletor({ escolhido, children }: { escolhido: boolean; children: ReactNode }) {
+  const [antes, setAntes] = useState(escolhido);
+  const [pula, setPula] = useState(false);
+  if (antes !== escolhido) {
+    setAntes(escolhido);
+    setPula(escolhido);
+  }
   return (
-    <span className="icone-do-seletor" data-escolhido={escolhido || undefined} aria-hidden="true">
+    <span className="icone-do-seletor" data-escolhido={escolhido || undefined} data-pula={pula || undefined} aria-hidden="true">
       {children}
     </span>
   );
@@ -26,13 +33,13 @@ export interface OpcaoDoSeletor<T extends string> {
  * O seletor com ícones (a regra do CLAUDE.md): o segmento em que a opção que não está escolhida mostra só o ícone, com o
  * nome no title e no aria-label, e a escolhida mostra o ícone e o nome, que entra esmaecendo. O ícone é o
  * `IconeDoSeletor`. Uma peça só: o Texto · Colunas · Folha da escrita (#231) e a visão e o layout das Produções (#223).
- * As variações (#521, a Dock das Produções): `laranja`, os botões soltos no tom da --ultra, sem o trilho; `desligar`, o
- * toque na escolhida desliga a escolha (nenhuma marcada, `escolhida` null); `soIcone`, a escolhida também só com o ícone
+ * As variações (#521, a Dock das Produções): `desligar`, o toque na escolhida desliga a escolha (nenhuma marcada,
+ * `escolhida` null; o subgrupo no menu ⋮ da coluna do quadro); `soIcone`, a escolhida também só com o ícone
  * (a faixa do celular em pé, a exceção aprovada, e a Dock recolhida); `dePe`, uma opção embaixo da outra.
  * @param dado o nome do atributo data- que leva o id de cada opção (padrão: data-opcao)
  */
-export function SeletorComIcones<T extends string>({ opcoes, escolhida, escolher, rotulo, className = '', dado = 'opcao', laranja = false, desligar, soIcone = false, dePe = false }: { opcoes: readonly OpcaoDoSeletor<T>[]; escolhida: T | null; escolher: (id: T) => void; rotulo: string; className?: string; dado?: string; laranja?: boolean; desligar?: () => void; soIcone?: boolean; dePe?: boolean }) {
-  const classes = [laranja ? 'laranja' : 'segmento', 'seletor-com-icones', soIcone && 'so-icone', dePe && 'de-pe', className].filter(Boolean).join(' ');
+export function SeletorComIcones<T extends string>({ opcoes, escolhida, escolher, rotulo, className = '', dado = 'opcao', desligar, soIcone = false, dePe = false }: { opcoes: readonly OpcaoDoSeletor<T>[]; escolhida: T | null; escolher: (id: T) => void; rotulo: string; className?: string; dado?: string; desligar?: () => void; soIcone?: boolean; dePe?: boolean }) {
+  const classes = ['segmento', 'seletor-com-icones', soIcone && 'so-icone', dePe && 'de-pe', className].filter(Boolean).join(' ');
   return (
     <div className={classes} role="radiogroup" aria-label={rotulo}>
       {opcoes.map((o) => (
