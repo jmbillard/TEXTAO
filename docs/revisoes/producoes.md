@@ -43,6 +43,7 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 
 ## Colunas que aparecem
 
+- [ ] A 1440 px, com a Dock aberta, todas as colunas aparecem inteiras, sem rolar de lado: a coluna aperta de 300 até 264 px para caber. Quando nem assim cabem, o quadro rola de lado dentro dele (a página não rola), e a borda do lado que ainda tem coluna esmaece, para avisar que há mais (auditoria do card, 12/12/2026).
 - [ ] Coluna sem card não aparece, com ou sem filtro. A exceção são as colunas de etapa (Entrada, Produzindo e Entregue) do conjunto separado em etapas, que aparecem sempre, mesmo vazias, para receber o card arrastado.
 
 ## Menu ⋮ da coluna
@@ -108,8 +109,10 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 - [ ] A troca feita pelo arrastar mostra o desfazer.
 - [ ] O realce da coluna aparece inteiro, sem corte no contorno.
 - [ ] A sombra do card aparece inteira, sem corte, também depois de ele mudar de coluna e voltar.
-- [ ] Durante o arrasto, o lugar de onde o card saiu fica indicado por uma marca discreta, menor que o card, até ele ser largado; aí a vaga fecha.
-- [ ] Com o card arrastado sobre uma coluna, abre-se nela uma vaga do tamanho do card, no lugar onde ele vai cair, e os vizinhos deslizam para dar espaço; a vaga acompanha o card enquanto ele se move. Ao largar, o card ocupa essa vaga.
+- [ ] Durante o arrasto, o lugar de onde o card saiu fica indicado por uma marca discreta, menor que o card, até ele ser largado; aí a vaga fecha. Com o card sobre outra coluna que o aceita, a vaga de onde saiu fecha, e a marca volta quando ele sai dessa coluna. No toque, o card continua no dedo depois que a vaga de origem fecha (auditoria do card, 12/12/2026).
+- [ ] Com o card arrastado sobre uma coluna, abre-se nela uma vaga do tamanho do card, no lugar onde ele vai cair, e os vizinhos deslizam para dar espaço; a vaga acompanha o card enquanto ele se move e fecha quando ele sai da coluna. Na coluna com subgrupo, a vaga abre no subgrupo do card (o do dia dele, por exemplo), que abre se estiver recolhido. Ao largar, o card desce de onde estava no ar até essa vaga, sem passar pelo lugar de onde saiu. Com o movimento reduzido, a vaga aparece direto (auditoria do card, 12/12/2026).
+- [ ] O Esc durante o arrasto cancela: o card volta pelo ar ao lugar de onde saiu, e nada muda nem vai ao servidor (nem a etapa, nem a ordem). Soltar depois do Esc não larga o card (auditoria do card, 12/12/2026).
+- [ ] Com o card no ar, a dica aberta pelo hover não fica por cima do quadro.
 - [ ] Com o card arrastado em cima de uma coluna recolhida, ela abre.
 - [ ] Largar na Entregue um card vindo direto da Entrada risca as artes pendentes e, se o card não tinha designer, põe a bolinha de quem arrastou. Se as artes já estavam todas feitas, só muda de coluna.
 

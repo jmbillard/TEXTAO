@@ -39,6 +39,10 @@
 //   a bolinha da etapa só na coluna misturada; sem a linha "sem atração"; o esmaecer na borda que rola; o nome do status
 //   na Dica da pílula; o "sem card" em ícone; a busca sem nada com o NadaNaBusca no lugar do quadro; o topo dos achados
 //   abrindo a vaga; no toque, os alvos de 44 px no topo da coluna e na barra das artes.
+// - a auditoria do card de 12/12/2026 (`oArrastoDaAuditoria`): a 1440 px com a Dock aberta, todas as colunas inteiras; a
+//   vaga abre na coluna de destino, a de origem fecha, e as duas trocam ao sair; largado, o card desce do ar até a vaga;
+//   o Esc cancela o arrasto sem mudar nada; com o movimento reduzido, a vaga aparece direto; no dedo, o card continua
+//   no dedo depois que a vaga de origem fecha.
 // Com SO=nome (o nome de uma das funções abaixo, ou vários separados por vírgula), só elas.
 // Com CAPTURAS=pasta, as capturas (claro e escuro, computador e celular em pé). Nenhum pedido ao Trello de verdade.
 const assert = require('node:assert/strict');
@@ -1104,14 +1108,19 @@ async function aAuditoria(m) {
   assert.equal(await p.locator('.quadro-grade .prod-leve-etapa').count(), 0);
   ok('S1: a bolinha da etapa ao lado da claquete só na coluna misturada');
 
-  // S3: o quadro mais largo que a tela esmaece a borda que ainda tem coluna
+  // S3: o quadro mais largo que a tela esmaece a borda que ainda tem coluna (a 1100 px com a Dock aberta, nem com a
+  // coluna na largura mínima as quatro cabem)
   const grade = p.locator('.quadro-grade');
-  assert.ok(await grade.evaluate((g) => g.scrollWidth > g.clientWidth), 'a 1440 com a Dock aberta, o quadro rola de lado');
+  await p.setViewportSize({ width: 1100, height: 900 });
+  await p.waitForFunction(() => document.querySelector('.quadro-grade').hasAttribute('data-mais-a-direita'));
+  assert.ok(await grade.evaluate((g) => g.scrollWidth > g.clientWidth), 'a 1100 com a Dock aberta, o quadro rola de lado');
   assert.equal(await grade.getAttribute('data-mais-a-direita'), '');
   assert.notEqual(await grade.evaluate((g) => getComputedStyle(g).maskImage), 'none');
   await grade.evaluate((g) => (g.scrollLeft = g.scrollWidth));
   await p.waitForFunction(() => document.querySelector('.quadro-grade').hasAttribute('data-mais-a-esquerda') && !document.querySelector('.quadro-grade').hasAttribute('data-mais-a-direita'));
   await grade.evaluate((g) => (g.scrollLeft = 0));
+  await p.setViewportSize(COMPUTADOR.viewport);
+  await assentou(p);
   ok('S3: a borda do quadro que ainda tem coluna esmaece');
 
   // F13: o anel de foco do "Recolher a Dock" inteiro
@@ -1252,11 +1261,157 @@ async function aAuditoria(m) {
   }
 }
 
+/** Os três do quadro na auditoria do card (12/12/2026): a última coluna inteira a 1440 px; o Esc cancela o arrasto; a
+    vaga abre na coluna de destino, fecha ao sair, e a de origem fecha enquanto o card está sobre a outra. */
+async function oArrastoDaAuditoria(m) {
+  const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...COMPUTADOR, colorScheme: 'light' });
+  await pronto(p);
+  const pedidosDeEtapa = [];
+  p.on('request', (r) => r.method() !== 'GET' && pedidosDeEtapa.push(`${r.method()} ${r.url()}`));
+
+  // a 1440, com a Dock aberta, todas as colunas inteiras, sem rolar de lado (nem o quadro, nem a página)
+  const medidas = await p.evaluate(() => {
+    const g = document.querySelector('.quadro-grade').getBoundingClientRect();
+    return {
+      pagina: document.documentElement.scrollWidth - innerWidth,
+      sobra: (({ scrollWidth, clientWidth }) => scrollWidth - clientWidth)(document.querySelector('.quadro-grade')),
+      cortadas: [...document.querySelectorAll('.quadro-coluna')].filter((c) => !c.closest('.saindo')).map((c) => [c.dataset.alvo, c.getBoundingClientRect()]).filter(([, r]) => r.left < g.left - 0.5 || r.right > g.right + 0.5).map(([a]) => a),
+    };
+  });
+  assert.deepEqual(medidas.cortadas, [], `a 1440, nenhuma coluna cortada (${JSON.stringify(medidas)})`);
+  assert.ok(medidas.pagina <= 0 && medidas.sobra <= 1, `a 1440, sem rolar de lado (${JSON.stringify(medidas)})`);
+  assert.equal(await p.locator('.quadro-grade').getAttribute('data-mais-a-direita'), null, 'sem o esmaecer, que é o aviso de coluna fora');
+  ok('a 1440 com a Dock aberta, a Entregue inteira, sem rolar de lado');
+
+  const entrada = coluna(p, 'promeiro:pracas/entrada');
+  const produzindo = coluna(p, 'promeiro:pracas/produzindo');
+  // (a Cozinha, sem card no Trello: o Trello falso recusa o Show da Noite)
+  const show = cardEm(entrada, 'Cozinha de Vó');
+  const id = await show.getAttribute('data-producao');
+  const lugarEm = (col) => col.locator(`.vaga-y:not(.saindo) > .vaga-dentro > .quadro-lugar[data-de="${id}"]`);
+  const chegadaEm = (col) => col.locator('.vaga-y:not(.saindo) > .vaga-dentro > .quadro-lugar[data-chegada]');
+  const pegar = async () => {
+    await show.locator('.prod-leve-titulo').scrollIntoViewIfNeeded();
+    const b = await show.locator('.prod-leve-titulo').boundingBox();
+    await p.mouse.move(b.x + 10, b.y + b.height / 2);
+    await p.mouse.down();
+    await p.mouse.move(b.x + 24, b.y + b.height / 2 + 6, { steps: 3 });
+    await p.locator('.quadro-fantasma').waitFor();
+  };
+  const sobreProduzindo = async () => {
+    const b = await produzindo.boundingBox();
+    await p.mouse.move(b.x + b.width / 2, b.y + 60, { steps: 8 });
+    await p.waitForFunction(() => document.querySelector('.quadro-coluna[data-alvo="promeiro:pracas/produzindo"]')?.getAttribute('data-sobre') === 'aceita');
+  };
+
+  // a vaga abre na coluna de destino (animando), e a de origem fecha; fora das colunas, a de destino fecha e a de origem
+  // volta a ter a marca; de volta e largado, o card ocupa a vaga
+  await pegar();
+  await sobreProduzindo();
+  await chegadaEm(produzindo).waitFor();
+  assert.ok(await p.locator('.quadro-coluna[data-alvo="promeiro:pracas/produzindo"] .vaga-y.entrando .quadro-lugar[data-chegada]').count(), 'a vaga de chegada abre (a vaga dela, ou a do subgrupo novo, entrando)');
+  await lugarEm(entrada).waitFor({ state: 'detached' });
+  ok('sobre a Produzindo: a vaga de chegada abre nela, e a da Entrada fecha');
+  await p.mouse.move(8, 880, { steps: 6 });
+  await p.waitForFunction(() => !document.querySelector('[data-sobre]'));
+  await chegadaEm(produzindo).waitFor({ state: 'detached' });
+  await lugarEm(entrada).waitFor();
+  assert.equal(await lugarEm(entrada).getAttribute('data-marca'), 'true', 'na Entrada, a marca de onde saiu');
+  ok('fora das colunas: a vaga da Produzindo fecha, e a marca volta à Entrada');
+  await sobreProduzindo();
+  await chegadaEm(produzindo).waitFor();
+  await assentou(p);
+  const vaga = await chegadaEm(produzindo).boundingBox();
+  const noAr = await p.locator('.quadro-fantasma').boundingBox();
+  await p.mouse.up();
+  // desce de onde estava no ar (não do lugar de onde saiu)
+  const noComeco = await p.evaluate((id) => document.querySelector(`.quadro-coluna[data-alvo="promeiro:pracas/produzindo"] .quadro-lugar[data-de="${id}"]:not(.saindo *)`)?.getBoundingClientRect().top, id);
+  assert.ok(Math.abs(noComeco - noAr.y) < 40, `o card desce de onde estava no ar (${noComeco}, ${noAr.y})`);
+  await lugarEm(produzindo).waitFor();
+  await assentou(p);
+  const caiu = await lugarEm(produzindo).boundingBox();
+  assert.ok(Math.abs(caiu.y - vaga.y) <= 2 && Math.abs(caiu.x - vaga.x) <= 2, `o card cai na vaga (${JSON.stringify({ vaga, caiu })})`);
+  ok('largado: o card ocupa a vaga que abriu');
+  // desfaz pela caixinha, para o Esc partir da Entrada
+  await p.locator('.desfazer-botao').click();
+  await lugarEm(entrada).waitFor();
+  await assentou(p);
+
+  // o Esc cancela: o card volta pelo ar ao lugar dele, nada muda nem vai ao servidor, e soltar depois não larga
+  const antes = pedidosDeEtapa.length;
+  const ordem = await titulos(entrada);
+  await pegar();
+  await sobreProduzindo();
+  await p.keyboard.press('Escape');
+  await p.locator('.quadro-fantasma-volta').waitFor();
+  assert.equal(await p.locator('.quadro-fantasma:not(.quadro-fantasma-volta)').count(), 0, 'o card no ar desce');
+  assert.equal(await p.evaluate(() => document.documentElement.classList.contains('quadro-arrastando')), false);
+  await p.mouse.up();
+  await p.locator('.quadro-fantasma-volta').waitFor({ state: 'detached' });
+  await assentou(p);
+  assert.equal(await lugarEm(entrada).count(), 1, 'o card continua na Entrada');
+  assert.equal(await lugarEm(entrada).getAttribute('data-marca'), null);
+  assert.equal(await lugarEm(entrada).getAttribute('data-voltando'), null);
+  assert.equal(await chegadaEm(produzindo).count(), 0, 'sem a vaga na Produzindo');
+  assert.deepEqual(await titulos(entrada), ordem, 'a ordem da Entrada não muda');
+  await p.waitForTimeout(300);
+  assert.equal(pedidosDeEtapa.length, antes, `nada vai ao servidor (${pedidosDeEtapa.slice(antes)})`);
+  ok('o Esc cancela o arrasto: o card volta à Entrada, sem mudar nada');
+  assert.deepEqual(erros, []);
+  await ctx.close();
+
+  // com o movimento reduzido, a vaga aparece direto
+  {
+    const r = await abrir(m.navegador, m.url, { ...COMPUTADOR, colorScheme: 'light', reducedMotion: 'reduce' });
+    await pronto(r.p);
+    const sh = cardEm(coluna(r.p, 'promeiro:pracas/entrada'), 'Cozinha de Vó');
+    const b = await sh.locator('.prod-leve-titulo').boundingBox();
+    await r.p.mouse.move(b.x + 10, b.y + b.height / 2);
+    await r.p.mouse.down();
+    await r.p.mouse.move(b.x + 24, b.y + b.height / 2 + 6, { steps: 3 });
+    const alvo = await coluna(r.p, 'promeiro:pracas/produzindo').boundingBox();
+    await r.p.mouse.move(alvo.x + alvo.width / 2, alvo.y + 60, { steps: 8 });
+    const ch = coluna(r.p, 'promeiro:pracas/produzindo').locator('.quadro-lugar[data-chegada]');
+    await ch.waitFor();
+    assert.equal(await ch.evaluate((el) => el.closest('.vaga-y').getAnimations().filter((a) => a.playState === 'running').length), 0, 'a vaga sem animação');
+    await r.p.keyboard.press('Escape');
+    await r.p.mouse.up();
+    await r.ctx.close();
+    ok('com o movimento reduzido, a vaga aparece direto');
+  }
+
+  // no dedo (celular em pé): a vaga da Entrada fecha com o card sobre a Produzindo, e o dedo continua levando o card
+  // (o toque mira o elemento que saiu da tela: sem a trava nele, o navegador rolava a página e cancelava o arrasto)
+  {
+    cozinhaNaEntrada(m);
+    const r = await abrir(m.navegador, m.url, { ...CELULAR, colorScheme: 'light' });
+    await pronto(r.p);
+    const { produzindo, nome, card } = await umaEntradaComCard(r.p);
+    await card.scrollIntoViewIfNeeded();
+    await assentou(r.p);
+    const cx = await card.boundingBox();
+    const alvo = await produzindo.boundingBox();
+    await dedo(r.p, { x: cx.x + cx.width - 24, y: cx.y + cx.height - 8 }, {
+      segurar: 550,
+      ate: { x: alvo.x + alvo.width / 2, y: Math.min(alvo.y + 220, 800) },
+      antes: async () => {
+        await r.p.waitForFunction(() => document.querySelector('.quadro-coluna[data-sobre]')?.dataset.alvo?.endsWith('/produzindo'));
+        await produzindo.locator('.quadro-lugar[data-chegada]').waitFor();
+      },
+    });
+    await naColuna(produzindo, nome).waitFor();
+    assert.deepEqual(r.erros, []);
+    await r.p.locator('.desfazer-botao').tap();
+    await r.ctx.close();
+    ok('no dedo: com a vaga de origem fechada, o card continua no dedo e cai na Produzindo');
+  }
+}
+
 (async () => {
   const m = await montar();
   try {
     const so = process.env.SO ? process.env.SO.split(',') : null;
-    for (const f of [aAuditoria, oCardDoFilme, oCardLeveDePerto, noComputador, aDock, oIconeNoFiltro, oSubgrupoNoMenu, noCelular, noDedo, naListaEntreGrupos, asSetasEOSubgrupo]) if (!so || so.includes(f.name)) await f(m);
+    for (const f of [aAuditoria, oArrastoDaAuditoria, oCardDoFilme, oCardLeveDePerto, noComputador, aDock, oIconeNoFiltro, oSubgrupoNoMenu, noCelular, noDedo, naListaEntreGrupos, asSetasEOSubgrupo]) if (!so || so.includes(f.name)) await f(m);
   } finally {
     await m.descer();
   }

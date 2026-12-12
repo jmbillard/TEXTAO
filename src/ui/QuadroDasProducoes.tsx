@@ -111,9 +111,10 @@ function useChavesDaLista(ids: readonly string[]) {
 }
 
 /** A marca do lugar (#520, das Vagas): com o card no ar, o lugar de onde ele saiu fica baixo, só com o traço tracejado;
-    a vaga de chegada é o espaço do card onde ele vai cair (a cópia dele, invisível, dá a altura). A troca anima a
+    a vaga de chegada é o espaço do card onde ele vai cair (a cópia dele, invisível, dá a altura); enquanto o card que
+    não ficou (o Esc, a recusa) volta pelo ar, o lugar já tem a altura dele e fica vazio até ele pousar. A troca anima a
     altura; com o movimento reduzido, direto. */
-export function MarcaDoLugar({ estado, de, children }: { estado: '' | 'marca' | 'chegada'; /** o id do card do lugar */ de: string; children: ReactNode }) {
+export function MarcaDoLugar({ estado, de, children }: { estado: '' | 'marca' | 'chegada' | 'voltando'; /** o id do card do lugar */ de: string; children: ReactNode }) {
   const caixa = useRef<HTMLDivElement>(null);
   const antes = useRef(estado);
   const altura = antes.current !== estado ? caixa.current?.offsetHeight : undefined;
@@ -126,7 +127,7 @@ export function MarcaDoLugar({ estado, de, children }: { estado: '' | 'marca' | 
     a.onfinish = a.oncancel = () => (el.style.overflow = '');
   }, [estado]);
   return (
-    <div ref={caixa} className="quadro-lugar" data-de={estado === 'chegada' ? undefined : de} data-marca={estado === 'marca' || undefined} data-chegada={estado === 'chegada' || undefined}>
+    <div ref={caixa} className="quadro-lugar" data-de={estado === 'chegada' ? undefined : de} data-marca={estado === 'marca' || undefined} data-chegada={estado === 'chegada' || undefined} data-voltando={estado === 'voltando' || undefined}>
       {estado === 'marca' && <span className="quadro-marca-do-lugar" aria-hidden="true" />}
       <div className="quadro-lugar-dentro" hidden={estado === 'marca' || undefined} aria-hidden={estado === 'chegada' || undefined} inert={estado === 'chegada' || undefined}>
         {children}
@@ -326,7 +327,7 @@ export function MenuDaColuna({ nome, separar, subgrupo, sentido, ordenar, atraco
 
 /** Os cards de uma lista, cada um no lugar dele: com o card no ar, a marca de onde ele saiu; a vaga de chegada; lado a
     lado, os associados embaixo do primeiro. */
-function ListaDeCards({ k, lista, sigla, etapa, densidade, card, marca }: { k: string; lista: CardComAssociados[]; sigla: boolean; /** a coluna mistura as etapas: a bolinha da etapa no card */ etapa: boolean; densidade: 'card' | 'linha'; card: PropsDoQuadro['card']; marca: (k: string, id: string) => boolean }) {
+function ListaDeCards({ k, lista, sigla, etapa, densidade, card, marca }: { k: string; lista: CardComAssociados[]; sigla: boolean; /** a coluna mistura as etapas: a bolinha da etapa no card */ etapa: boolean; densidade: 'card' | 'linha'; card: PropsDoQuadro['card']; marca: (k: string, id: string) => '' | 'marca' | 'voltando' }) {
   const chaves = useChavesDaLista(lista.map((c) => c.id));
   return (
     <ul className="quadro-cards">
@@ -334,7 +335,7 @@ function ListaDeCards({ k, lista, sigla, etapa, densidade, card, marca }: { k: s
         {(x) => {
           const chegada = ehChegada(x.c.id);
           return (
-            <MarcaDoLugar estado={chegada ? 'chegada' : marca(k, x.c.id) ? 'marca' : ''} de={x.c.id}>
+            <MarcaDoLugar estado={chegada ? 'chegada' : marca(k, x.c.id)} de={x.c.id}>
               {[x.c, ...(x.c.associados ?? [])].map((c, i) => {
                 const este = card(chegada ? { ...c, id: c.id.slice(0, -CHEGADA.length) } : c, { sigla, densidade, etapa });
                 return i === 0 ? <div key={c.id}>{este}</div> : <LigacaoDosAssociados key={c.id}>{este}</LigacaoDosAssociados>;
@@ -366,6 +367,25 @@ export function useNoCelularEmPe() {
   return sim;
 }
 
+/** A largura da coluna no Kanban (o `--larg`): entre a mínima e a máxima do CSS, a que põe todas as colunas inteiras na
+    largura do quadro. Quando nem na mínima cabem, o quadro rola de lado, com a borda esmaecida. Com o card no ar, fica
+    a de antes (a coluna que aparece para receber o card não aperta as outras no meio do arrasto). */
+function ajustarALargura(q: HTMLElement) {
+  if (q.hasAttribute('data-arrasto')) return;
+  const css = getComputedStyle(q);
+  if (css.flexDirection !== 'row') {
+    q.style.removeProperty('--larg');
+    return;
+  }
+  const px = (nome: string) => parseFloat(css.getPropertyValue(nome)) || 0;
+  const conjuntos = q.querySelectorAll(':scope > .vaga-x:not(.saindo)').length;
+  const colunas = [...q.querySelectorAll('.quadro-coluna')].filter((c) => !c.closest('.saindo')).length;
+  if (!colunas) return;
+  const vaos = (conjuntos - 1) * px('--vao-do-conjunto') + (colunas - conjuntos) * px('--vao');
+  const cabe = Math.floor((q.clientWidth - px('padding-left') - px('padding-right') - vaos) / colunas);
+  q.style.setProperty('--larg', `${Math.max(px('--larg-min'), Math.min(px('--larg-max'), cabe))}px`);
+}
+
 /** O Kanban cabe na altura da janela e rola de pé por dentro, para o topo das colunas ficar preso (o `--altura-do-quadro`);
     a grade marca se está rolada de pé (a fenda embaixo do topo) e se há colunas fora, de cada lado (o esmaecer da borda). */
 function useRolagemDoQuadro(quadro: React.RefObject<HTMLDivElement | null>) {
@@ -376,6 +396,7 @@ function useRolagemDoQuadro(quadro: React.RefObject<HTMLDivElement | null>) {
     const medir = () => {
       const topo = q.getBoundingClientRect().top + scrollY;
       q.style.setProperty('--altura-do-quadro', `${Math.max(240, Math.floor(innerHeight - topo - 12))}px`);
+      ajustarALargura(q);
       ler();
     };
     const ler = () => {
@@ -432,9 +453,13 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
   // o arrasto
   const [noAr, setNoAr] = useState<NoAr | null>(null);
   const [aviso, setAviso] = useState<{ texto: string; de: string } | null>(null);
-  const [volta, setVolta] = useState<{ c: CardDaProducao; de: { x: number; y: number }; para: { x: number; y: number }; largura: number } | null>(null);
-  const [marcaQueFecha, setMarcaQueFecha] = useState<string | null>(null);
+  /** o card que não ficou (o Esc, a recusa) voltando pelo ar até o lugar dele, na coluna `k` */
+  const [volta, setVolta] = useState<{ c: CardDaProducao; k: string; de: { x: number; y: number }; para: { x: number; y: number }; largura: number } | null>(null);
+  /** "coluna|card": o card largado em outra coluna, que já saiu desta (a vaga dele não volta a abrir enquanto a etapa nova chega) */
+  const [saiuDe, setSaiuDe] = useState<string | null>(null);
   const arrastou = useRef(false);
+  /** o card largado onde o quadro aceita: de onde o card no ar estava (ele desce dali até a vaga que abriu) */
+  const pouso = useRef<{ id: string; x: number; y: number } | null>(null);
   const lugares = useRef(new Map<string, Lugar>());
   const listas = useRef(new Map<string, string[]>());
   lugares.current = new Map();
@@ -476,6 +501,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
     const de = colEl?.dataset.alvo;
     const c = lugar && de ? achar(de, lugar.dataset.de!) : undefined;
     if (!lugar || !de || !c) return;
+    const colunaDe = de;
     const toque = e.pointerType === 'touch';
     // no dedo, segurar o título é o menu da prioridade (o grifo), e segurar a pílula mostra o nome do status (a Dica): o
     // card levanta segurando o resto dele
@@ -499,6 +525,14 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
       ? setTimeout(() => {
           subir();
           addEventListener('touchmove', travaToque, { passive: false });
+          // o card sai da coluna (a vaga fecha) quando passa sobre outra: o toque continua mirando o elemento que saiu da
+          // tela, e o que vem dele não chega mais à janela. A trava fica nele também, e o ponteiro passa para o quadro
+          alvo.addEventListener('touchmove', travaToque, { passive: false });
+          try {
+            quadro.current?.setPointerCapture(e.pointerId);
+          } catch {
+            // o dedo já saiu: o pointerup chega à janela
+          }
           navigator.vibrate?.(8);
           atualizar();
         }, TOQUE_LONGO)
@@ -528,9 +562,11 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
       clearTimeout(segurou);
       clearInterval(rolar);
       removeEventListener('touchmove', travaToque);
+      alvo.removeEventListener('touchmove', travaToque);
       removeEventListener('pointermove', mover);
       removeEventListener('pointerup', soltar);
       removeEventListener('pointercancel', soltar);
+      removeEventListener('keydown', tecla, true);
       document.documentElement.classList.remove('quadro-arrastando', 'quadro-arrastando-toque');
       setNoAr(null);
     };
@@ -546,37 +582,58 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
       ultimo = { x: ev.clientX, y: ev.clientY };
       atualizar();
     };
+    /** O card volta pelo ar até o lugar de onde saiu (o lugar dele na coluna, ou onde estava, se a vaga fechou). */
+    const voltar = (de: { x: number; y: number }) => {
+      const onde = quadro.current?.querySelector<HTMLElement>(`[data-alvo="${CSS.escape(colunaDe)}"] .quadro-lugar[data-de="${CSS.escape(c.id)}"]`)?.getBoundingClientRect() ?? r;
+      setVolta({ c, k: colunaDe, de, para: { x: onde.left, y: onde.top }, largura: r.width });
+      setTimeout(() => setVolta((v) => (v?.c.id === c.id ? null : v)), DURACAO_VAGA + 40);
+    };
+    const depoisDoArrasto = () => {
+      arrastou.current = true;
+      setTimeout(() => (arrastou.current = false), toque ? 400 : 0);
+    };
+    // o Esc cancela: o card volta ao lugar, e nada muda (nem a etapa, nem a ordem)
+    const tecla = (ev: KeyboardEvent) => {
+      if (ev.key !== 'Escape') return;
+      if (!subiu) return largar();
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      largar();
+      depoisDoArrasto();
+      voltar({ x: ultimo.x - (x0 - r.left), y: ultimo.y - (y0 - r.top) });
+    };
     const soltar = (ev: PointerEvent) => {
       if (ev.pointerId !== e.pointerId) return;
       const em = subiu ? embaixo(ev.clientX, ev.clientY, c) : null;
-      const onde = subiu ? (quadro.current?.querySelector<HTMLElement>(`.quadro-lugar[data-de="${CSS.escape(c.id)}"]`)?.getBoundingClientRect() ?? r) : r;
       largar();
       if (!subiu) return;
-      arrastou.current = true;
-      setTimeout(() => (arrastou.current = false), toque ? 400 : 0);
+      depoisDoArrasto();
       const resultado: ResultadoDoArrasto = em ? resultadoDe(c, de, em) : { nada: true };
       const semSubgrupo = !subgrupoEm(em?.k ?? de);
+      const pousar = () => (pouso.current = { id: c.id, x: ev.clientX - (x0 - r.left), y: ev.clientY - (y0 - r.top) });
       if (em && 'nada' in resultado && em.k === de && semSubgrupo) {
         // a ordem livre da coluna: o card cai na vaga de chegada
+        pousar();
         mudarOrdemDe(de, { ...ordemDe(de), livre: comOCardAntes(listas.current.get(de) ?? [], c.id, em.antes) });
         return;
       }
       if (em && 'etapa' in resultado) {
+        pousar();
         for (const x of [c, ...(c.associados ?? [])]) agora.current.mudar(x, resultado.etapa);
         if (semSubgrupo) mudarOrdemDe(em.k, { ...ordemDe(em.k), livre: comOCardAntes(listas.current.get(em.k) ?? [], c.id, em.antes) });
-        setMarcaQueFecha(`${de}|${c.id}`);
-        setTimeout(() => setMarcaQueFecha((m) => (m === `${de}|${c.id}` ? null : m)), DURACAO_VAGA + 60);
+        setSaiuDe(`${de}|${c.id}`);
+        setTimeout(() => setSaiuDe((m) => (m === `${de}|${c.id}` ? null : m)), DURACAO_VAGA + 60);
         setAviso(null);
         return;
       }
       // recusado (ou sem mudança): o card volta ao lugar; a recusa diz por quê
-      setVolta({ c, de: { x: ev.clientX - (x0 - r.left), y: ev.clientY - (y0 - r.top) }, para: { x: onde.left, y: onde.top }, largura: r.width });
-      setTimeout(() => setVolta(null), DURACAO_VAGA + 40);
+      voltar({ x: ev.clientX - (x0 - r.left), y: ev.clientY - (y0 - r.top) });
       if ('recusa' in resultado) setAviso({ texto: resultado.recusa, de: c.id });
     };
     addEventListener('pointermove', mover);
     addEventListener('pointerup', soltar);
     addEventListener('pointercancel', soltar);
+    addEventListener('keydown', tecla, true);
   };
   // o subgrupo da coluna pela chave "conjunto/coluna"
   const subgrupoEm = (k: string): Subgrupo => subgrupoDaColuna(agora.current.escolha, k.slice(0, k.lastIndexOf('/')), k.slice(k.lastIndexOf('/') + 1) as ColunaDoBloco);
@@ -649,19 +706,34 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
     linhasAntes.current = linhas;
   });
   useDeslize(quadro, '.quadro-coluna:not([data-no-ar] .quadro-coluna)', 'data-alvo', `${linhas}|${vistos.map((x) => `${x.j.id}:${x.colunas.map((c) => c.id).join('+')}`).join(',')}`, { chegada: false, esmaecer: false, maximo: Infinity, crescer: trocouOLayout });
-  useDeslize(quadro, '.quadro-cards > .vaga-y:not(.saindo) > .vaga-dentro > .quadro-lugar[data-de]', 'data-de', JSON.stringify([linhas, vistos.map((x) => x.colunas.map((c) => c.cards.map((y) => `${y.id}:${y.etapa}`))), p.ordem, escolha.subgrupo, escolha.subgrupos, escolha.semSeparar, filtros]), { chegada: false, esmaecer: false, ...(trocouOLayout ? { maximo: Infinity, crescer: true, dentro: { seletor: '.quadro-coluna', atributo: 'data-alvo' } } : {}) });
+  useDeslize(quadro, '.quadro-cards > .vaga-y:not(.saindo) > .vaga-dentro > .quadro-lugar[data-de]:not(.saindo *)', 'data-de', JSON.stringify([linhas, vistos.map((x) => x.colunas.map((c) => c.cards.map((y) => `${y.id}:${y.etapa}`))), p.ordem, escolha.subgrupo, escolha.subgrupos, escolha.semSeparar, filtros]), { chegada: false, esmaecer: false, ...(trocouOLayout ? { maximo: Infinity, crescer: true, dentro: { seletor: '.quadro-coluna', atributo: 'data-alvo' } } : {}) });
 
+  // largado, o card desce de onde estava no ar até a vaga que abriu (o lugar dele agora), sem passar pelo lugar de onde saiu
+  useLayoutEffect(() => {
+    const de = pouso.current;
+    if (!de) return;
+    pouso.current = null;
+    const el = quadro.current?.querySelector<HTMLElement>(`.quadro-lugar[data-de="${CSS.escape(de.id)}"]:not(.saindo *)`);
+    if (!el || semMovimento()) return;
+    const r = el.getBoundingClientRect();
+    // o deslize do lugar antigo, se houver, dá a vez à descida
+    for (const a of el.getAnimations()) if (a.effect instanceof KeyframeEffect && a.effect.getKeyframes().some((k) => 'transform' in k)) a.cancel();
+    el.animate([{ transform: `translate(${de.x - r.left}px, ${de.y - r.top}px) rotate(2deg)` }, { transform: 'none' }], { duration: DURACAO_VAGA, easing: SUAVE });
+  });
   const sobre = noAr?.sobre ?? null;
   const aceita = sobre && ('etapa' in sobre.resultado || ('nada' in sobre.resultado && sobre.k === noAr!.de && !subgrupoEm(sobre.k)));
 
-  const marcaEm = (k: string, id: string) => (noAr?.de === k && noAr.c.id === id) || marcaQueFecha === `${k}|${id}`;
+  const marcaEm = (k: string, id: string) => (volta?.k === k && volta.c.id === id ? 'voltando' : noAr?.de === k && noAr.c.id === id ? 'marca' : '');
+  // o card no ar sobre outra coluna que o aceita já saiu desta: a vaga dele fecha (e abre de novo se ele voltar)
+  const foiParaOutra = noAr && sobre && aceita && sobre.k !== noAr.de ? noAr : null;
+  const saiuDaColuna = (k: string, c: CardDaProducao) => (foiParaOutra?.de === k && [foiParaOutra.c, ...(foiParaOutra.c.associados ?? [])].some((x) => x.id === c.id)) || saiuDe === `${k}|${c.id}`;
   const cards = (k: string, lista: CardComAssociados[], sigla: boolean, etapa: boolean) => <ListaDeCards k={k} lista={lista} sigla={sigla} etapa={etapa} densidade={densidade} card={p.card} marca={marcaEm} />;
 
   const coluna = (j: ConjuntoDoQuadro, col: ColunaDoQuadro, nColunas: number) => {
     const k = `${j.id}/${col.id}`;
     lugares.current.set(k, { j, col });
     const marcadas = filtros[k];
-    const doFiltro = marcadas ? col.cards.filter((c) => marcadas.includes(c.atracao || SEM_ATRACAO)) : col.cards;
+    const doFiltro = (marcadas ? col.cards.filter((c) => marcadas.includes(c.atracao || SEM_ATRACAO)) : col.cards).filter((c) => !saiuDaColuna(k, c));
     const ordem = ordemDe(k);
     // a vaga de chegada: a cópia do card no ar, já na etapa nova, onde ele vai cair
     const chegaAqui = noAr && sobre && aceita && sobre.k === k ? { ...noAr.c, id: `${noAr.c.id}${CHEGADA}`, etapa: 'etapa' in sobre.resultado ? sobre.resultado.etapa : noAr.c.etapa } : null;
@@ -688,7 +760,8 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
         <Vagas itens={subs} chave={(s) => s.id}>
           {(s) => {
             const ks = `${k}|${s.id}`;
-            const fechado = subEscolhidos[ks] ?? (!p.buscando && col.etapa === 'entregue' && diaRecolhidoDeInicio('entregue', s.dia, hoje));
+            // o subgrupo recolhido abre enquanto a vaga de chegada estiver nele
+            const fechado = (subEscolhidos[ks] ?? (!p.buscando && col.etapa === 'entregue' && diaRecolhidoDeInicio('entregue', s.dia, hoje))) && !s.cards.some((c) => ehChegada(c.id));
             const reais = s.cards.filter((c) => !ehChegada(c.id)).length;
             return (
               <div className="quadro-subgrupo" data-sub={s.id}>
