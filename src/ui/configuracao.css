@@ -186,9 +186,8 @@ h3.cfg-modal-rotulo { margin: 22px 0 6px; }
 .cfg-praca.nova .cfg-alca { cursor: default; opacity: 0.5; }
 .cfg-sigla-nova { height: 28px; width: 100%; border-radius: 8px; border: 1.5px solid var(--ultra); background: var(--papel); color: var(--tinta); font: 600 13px var(--mono); text-align: center; text-transform: uppercase; padding: 0 4px; }
 .cfg-sigla-nova::placeholder { font: 400 12px var(--sans); text-transform: none; color: var(--tinta3); }
-.cfg-sigla-nova:focus, .cfg-palavras-nova:focus { outline: 0; box-shadow: 0 0 0 3px color-mix(in srgb, var(--ultra) 22%, transparent); }
-.cfg-palavras-nova { height: 28px; width: 150px; border-radius: 7px; border: 1px dashed var(--regua-forte); background: var(--papel); color: var(--tinta); font: 600 12px var(--mono); padding: 0 8px; text-transform: uppercase; }
-.cfg-palavras-nova::placeholder { font: 400 12px var(--sans); text-transform: none; }
+.cfg-sigla-nova:focus, .cfg-palavras-nova:focus-within { outline: 0; box-shadow: 0 0 0 3px color-mix(in srgb, var(--ultra) 22%, transparent); }
+.entrada-cad.chips.cfg-palavras-nova { min-height: 28px; width: 180px; border-style: dashed; }
 .cfg-regra .cfg-editor-onde button { padding: 3px 9px; }
 .cfg-mais { margin-top: -2px; }
 .cfg-mais .botao-texto { font-weight: 600; }
@@ -212,6 +211,17 @@ button.cfg-nome-da-praca:focus-visible { outline: 2px solid var(--ultra); outlin
 .cfg-identidade { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; padding-bottom: 6px; }
 .cfg-letras { position: relative; }
 .cfg-editor-campo.cfg-letras input { width: 64px; text-align: center; }
+/* #560: as palavras da regra e o "também lida como" em chips ("VT", "RIO VT"), na altura dos campos do editor */
+.entrada-cad.chips.cfg-chips { min-height: 32px; width: auto; min-width: 200px; max-width: min(380px, 100%); padding: 3px 5px; gap: 4px; border-radius: 8px; background: var(--papel); }
+.cfg-chips .key { padding: 2px 6px; font-size: 11.5px; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.cfg-chips .key button { flex: none; }
+.cfg-editor-campo .cfg-chips input { height: 24px; width: 0; min-width: 32px; border: 0; border-radius: 0; background: none; padding: 0 2px; font: 600 12px var(--mono); }
+.cfg-editor-campo .cfg-chips input:focus { border: 0; }
+/* #560: a escolha da regra (o balão) e a das praças no filtro das Produções */
+.cfg-escolha-da-regra .escolha-no-balao, .cfg-escolha-da-regra.escolha-no-balao { height: 32px; }
+.cfg-no-filtro { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 4px 2px; font: 500 12.5px var(--sans); color: var(--tinta2); }
+.cfg-no-filtro b { font-weight: 600; color: var(--tinta); }
+.cfg-icone-letras { font: 700 10px/1 var(--sans); letter-spacing: 0.02em; }
 .cfg-editor-campo.cfg-letras input[aria-invalid='true'] { border-color: var(--falta); }
 .cfg-letras-aviso { position: absolute; top: 100%; left: 0; margin-top: 2px; white-space: nowrap; font: 500 11px var(--sans); color: var(--falta); }
 .cfg-no-card { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; font: 600 13px var(--sans); color: var(--tinta); overflow-wrap: anywhere; }

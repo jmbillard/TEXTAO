@@ -203,7 +203,7 @@ export function DialogoDeConferir({
                   {r.muda.map((m, k) => (
                     <tr key={k}>
                       <th scope="row">{m.oque}</th>
-                      <td className="antes">{m.icone ? <IconeQueMuda id={m.antes} /> : <Riscado className="apagado">{m.antes}</Riscado>}</td>
+                      <td className="antes">{m.icone ? <IconeQueMuda id={m.antes} /> : <ValorDeAntes valor={m.antes} />}</td>
                       <td className="seta" aria-hidden>
                         <Icone nome="seta" tam={14} />
                       </td>
@@ -276,6 +276,13 @@ export function SecaoCurta({ id, titulo, ajuda, cor, resumo, acao, children }: {
       <div className="cfg-secao-corpo">{children}</div>
     </section>
   );
+}
+
+/** O valor de antes de uma mudança, riscado; sem valor (vazio ou "—", o que não existia), só o "—" apagado, sem o risco
+    solto no meio da linha. O mesmo no "o que muda" e no Histórico. */
+export function ValorDeAntes({ valor }: { valor: string }) {
+  const t = valor.trim();
+  return t && t !== '—' ? <Riscado className="apagado">{t}</Riscado> : <span className="apagado sem-antes">—</span>;
 }
 
 /** #560: o ícone da praça no "o que muda": o desenho, com o nome na dica e no leitor de tela. */

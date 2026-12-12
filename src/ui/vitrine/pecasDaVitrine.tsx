@@ -30,6 +30,7 @@ import { EtiquetaDoCard, EtiquetasDoCard } from '../Etiquetas';
 import { Presentes } from '../Filmes';
 import { Fogo, FogoComTroca, IconeDaIa } from '../fogo';
 import { proximoUsoDeIa, type UsoDeIa } from '../../modelo/usoDeIa';
+import { palavraDaPraca } from '../../modelo/pracas';
 import { GrifoDaPrioridade } from '../GrifoDaPrioridade';
 import { BlocoDoHoje } from '../Hoje';
 import { ArranjoDoHoje, GradeDeCards, GrupoDoHoje } from '../GrupoDoHoje';
@@ -41,7 +42,7 @@ import { ListaDeAchados } from '../ListaDeAchados';
 import { MenuDeContexto } from '../MenuDeContexto';
 import { BotaoNovoRoteiro } from '../MeusRoteiros';
 import { RetratoDaPauta } from '../pecasDaPauta';
-import { CartaoDeExcecao } from '../pecasDaConfiguracao';
+import { CartaoDeExcecao, ValorDeAntes } from '../pecasDaConfiguracao';
 import { Bolinha, MaisArte, PessoaNoCard, PosterDoFilme, ComPosterDoFilme } from '../pecasDoCard';
 import { Chips, SeletorDeAtracao } from '../pecasDosCadastros';
 import { IconeDaCampanha } from '../PosterDaCampanha';
@@ -187,7 +188,7 @@ function MenuNaVitrine({ separado = true }: { separado?: boolean }) {
   );
 }
 /** A Dock das Produções (#521) com dados fictícios: as escolhas e os filtros mudam só na vitrine. */
-function DockNaVitrine({ comeca }: { comeca: 'aberta' | 'recolhida' | 'faixa' }) {
+function DockNaVitrine({ comeca, comIcone = false }: { comeca: 'aberta' | 'recolhida' | 'faixa'; comIcone?: boolean }) {
   const [layout, setLayout] = useState<'lista' | 'kanban'>('kanban');
   const [ligados, setLigados] = useState<ReadonlySet<string>>(new Set(['prioridades']));
   const [desligadas, setDesligadas] = useState<ReadonlySet<string>>(new Set());
@@ -209,11 +210,15 @@ function DockNaVitrine({ comeca }: { comeca: 'aberta' | 'recolhida' | 'faixa' })
         ] as const
       ).map(([id, nome, icone, n]) => ({ id, nome, icone, n, ligado: ligados.has(id), alternar: () => alternar(setLigados, id) }))}
       pracas={{
-        opcoes: [
-          { id: 'FILMES', sigla: 'Filmes', nome: 'Filmes', n: 1, icone: 'filme' as const, ligada: !desligadas.has('FILMES') },
-          { id: 'SP', sigla: 'SP', nome: 'São Paulo', n: 3, ligada: !desligadas.has('SP') },
-          { id: 'RJ', sigla: 'RJ', nome: 'Rio de Janeiro', n: 2, ligada: !desligadas.has('RJ') },
-        ],
+        // #560: as letras do selo ou, com a escolha da Configuração, o ícone
+        opcoes: (
+          [
+            ['FILMES', 'FI', 'Filmes', 1, 'filme'],
+            ['VTS', 'VT', 'VTs', 2, 'camera'],
+            ['SP', 'SP', 'São Paulo', 3, 'pino'],
+            ['RJ', 'RJ', 'Rio de Janeiro', 2, 'pino'],
+          ] as const
+        ).map(([id, letras, nome, n, icone]) => ({ id, letras, nome, n, ligada: !desligadas.has(id), ...(comIcone ? { icone } : {}) })),
         alternar: (id) => alternar(setDesligadas, id),
       }}
     >
@@ -655,6 +660,7 @@ export const VITRINE: Record<string, NaVitrine> = {
       v('apagado', () => <Riscado className="apagado">VINHETA</Riscado>),
     ],
   },
+  ValorDeAntes: { grupo: 'mao', variacoes: [v('com o antes', () => <ValorDeAntes valor="as letras" />), v('sem o antes', () => <ValorDeAntes valor="" />)] },
   'troca-riscada': { grupo: 'mao', variacoes: [v('no texto', () => <p>A arte <span className="troca-riscada">LETTERING</span> virou CARTÃO.</p>)] },
   criarPalco: { grupo: 'mao', variacoes: [v('a FraseAMao', () => <FraseAMao texto="Nada por aqui hoje." className="espera-frase" />)] },
   TituloQueSeEscreve: { grupo: 'mao', variacoes: [v('as frases', () => <TituloQueSeEscreve frases={['Solte os roteiros aqui', 'Ou escolha os arquivos']} />, { largo: true })] },
@@ -840,7 +846,14 @@ export const VITRINE: Record<string, NaVitrine> = {
       ), { largo: true }),
     ],
   },
-  ChipKey: { grupo: 'configuracao', variacoes: [v('os Chips', () => <ComValor inicial={['SHOW', 'NOITE']}>{(k, m) => <Chips itens={k} mudar={m} rotulo="Keys" placeholder="nova key" />}</ComValor>, { largo: true })] },
+  ChipKey: {
+    grupo: 'configuracao',
+    variacoes: [
+      v('os Chips', () => <ComValor inicial={['SHOW', 'NOITE']}>{(k, m) => <Chips itens={k} mudar={m} rotulo="Keys" placeholder="nova key" />}</ComValor>, { largo: true }),
+      // #560: as palavras da regra da praça, uma por chip, mesmo com espaço
+      v('as palavras da praça', () => <ComValor inicial={['VT', 'RIO VT']}>{(k, m) => <Chips itens={k} mudar={m} rotulo="Palavras da regra" placeholder="palavras" comoItem={palavraDaPraca} />}</ComValor>, { largo: true }),
+    ],
+  },
 
   // ---------------------------------------------------------------- busca
   BuscaNaLupa: {
@@ -922,7 +935,7 @@ export const VITRINE: Record<string, NaVitrine> = {
   DockDasProducoes: {
     grupo: 'card',
     nota: 'Os controles do quadro das Produções: as escolhas e os filtros mudam só na vitrine.',
-    variacoes: [v('aberta', () => <DockNaVitrine comeca="aberta" />), v('recolhida', () => <DockNaVitrine comeca="recolhida" />), v('a faixa do celular em pé', () => <DockNaVitrine comeca="faixa" />)],
+    variacoes: [v('aberta', () => <DockNaVitrine comeca="aberta" />), v('recolhida', () => <DockNaVitrine comeca="recolhida" />), v('a faixa do celular em pé', () => <DockNaVitrine comeca="faixa" />), v('as praças com o ícone', () => <DockNaVitrine comeca="aberta" comIcone />), v('a faixa com o ícone', () => <DockNaVitrine comeca="faixa" comIcone />)],
   },
   MenuDaColuna: { grupo: 'card', variacoes: [v('o ⋮ da Entrada', () => <MenuNaVitrine />), v('sem as etapas automáticas', () => <MenuNaVitrine separado={false} />)] },
   OrdenarPelaData: { grupo: 'card', variacoes: [v('a ordem pela data', () => <OrdenarNaVitrine />)] },

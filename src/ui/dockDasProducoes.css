@@ -38,7 +38,6 @@
 .dock-pilulas .cfg-filtro > svg { flex: none; color: var(--tinta3); }
 .dock-pilulas .cfg-filtro[aria-pressed='true'] > svg { color: inherit; }
 .dock-praca { display: inline-flex; }
-.dock-so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* recolhida e faixa: só os ícones; o fio entre as seções, no lugar das linhas da aberta */
 .dock-fio { flex: none; width: 22px; height: 1px; margin: 4px 0; background: var(--regua); }
