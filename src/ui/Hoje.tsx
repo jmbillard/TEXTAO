@@ -1324,7 +1324,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
   const emColunas = colunas && (
     <ArranjoDoHoje
       demandas={
-        <GrupoDoHoje id="meus" icone="colunas" titulo="Demandas" n={meus.length} rotulo={plural(meus.length, 'card seu', 'cards seus')} recolhe={recolheDoBloco('meus')} corpo="solto">
+        <GrupoDoHoje id="meus" icone="colunas" titulo="Demandas" n={meus.length} rotulo={plural(meus.length, 'card seu', 'cards seus')} recolhe={recolheDoBloco('meus')} corpo="cards">
           <GradeDeCards rotulo="Demandas">
             <Vagas itens={meus} chave={(c) => c.id} como="li" vazio={!lido ? null : buscando ? <NadaNaBusca termo={busca} /> : <Vazio pequeno>nenhum card seu</Vazio>}>
               {demanda}
@@ -1333,14 +1333,14 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
         </GrupoDoHoje>
       }
       chegou={
-        <GrupoDoHoje id="chegou" icone="baixar" titulo="Chegou" n={chegou.length} rotulo={plural(chegou.length, 'card sem designer', 'cards sem designer')} recolhe={recolheDoBloco('chegou')} corpo="cartao">
+        <GrupoDoHoje id="chegou" icone="baixar" titulo="Chegou" n={chegou.length} rotulo={plural(chegou.length, 'card sem designer', 'cards sem designer')} recolhe={recolheDoBloco('chegou')} corpo="linhas">
           {listaDoChegou}
         </GrupoDoHoje>
       }
       lado={
         <Vagas itens={todosOsAvisos.length ? ['avisos'] : []} chave={(k) => k}>
           {() => (
-            <GrupoDoHoje id="avisos" icone="comentario" titulo="Avisos" n={todosOsAvisos.length} rotulo={plural(todosOsAvisos.length, 'aviso', 'avisos')} corpo="cartao">
+            <GrupoDoHoje id="avisos" icone="comentario" titulo="Avisos" n={todosOsAvisos.length} rotulo={plural(todosOsAvisos.length, 'aviso', 'avisos')} recolhe={recolheDoBloco('avisos')} corpo="linhas">
               <ul className="hoje-lista">{osAvisos(true)}</ul>
             </GrupoDoHoje>
           )}

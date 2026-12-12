@@ -329,6 +329,12 @@
 .cartao-do-grupo { --recuo-do-cartao: calc(var(--recuo) - 1px); }
 .hoje-grupo.cartao-do-grupo > .hoje-bloco-cabeca { padding-inline: var(--recuo-do-cartao); }
 .hoje-grupo-corpo.em-linhas .vazio-a-mao { padding-inline: var(--recuo-do-cartao); }
+/* o título do modelo (24 px, 22 no celular) nos três grupos; o da Agenda (`h2.titulo-da-agenda`, 30/26 px) fica como é */
+.cartao-do-grupo > .hoje-bloco-cabeca h2.titulo-da-agenda { font-size: 24px; }
+@media (max-width: 600px) { .cartao-do-grupo > .hoje-bloco-cabeca h2.titulo-da-agenda { font-size: 22px; } }
+/* as Demandas: os cards como são, dentro do corpo do cartão, o primeiro na mesma linha vertical do título */
+.hoje-grupo-corpo.em-cards { padding-inline: var(--recuo-do-cartao); padding-bottom: 14px; }
+.hoje-grupo-corpo.em-cards .grade-de-cards .vazio-a-mao, .hoje-grupo-corpo.em-cards .grade-de-cards .nada-na-busca { padding-inline: 0; }
 .hoje-grupo-corpo.em-linhas .prod-card.item, .hoje-grupo-corpo.em-linhas .aviso-curto { padding-inline: var(--recuo-do-cartao); }
 .hoje-grupo-corpo.em-linhas .aviso-curto { padding-block: 10px; }
 /* a dobra do grupo: sem o recuo da dobra das artes, para a caixa e a grade irem de ponta a ponta */

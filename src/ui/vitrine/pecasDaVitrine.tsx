@@ -255,19 +255,19 @@ function HojeEmColunas() {
   return (
     <ArranjoDoHoje
       demandas={
-        <GrupoDoHoje id="meus" icone="colunas" titulo="Demandas" n={1} rotulo="1 card seu" corpo="solto">
+        <GrupoDoHoje id="meus" icone="colunas" titulo="Demandas" n={1} rotulo="1 card seu" corpo="cards">
           <GradeDeCards rotulo="Demandas"><CardDaTela c={card({ id: 'v-d' })} hoje={HOJE} acoes={null} abrir={nada} forma={{ forma: 'leve', sigla: true }} /></GradeDeCards>
         </GrupoDoHoje>
       }
       chegou={
-        <GrupoDoHoje id="chegou" icone="baixar" titulo="Chegou" n={1} rotulo="1 card sem designer" corpo="cartao" recolhe={{ recolhido, alternar: () => setRecolhido((r) => !r) }}>
+        <GrupoDoHoje id="chegou" icone="baixar" titulo="Chegou" n={1} rotulo="1 card sem designer" corpo="linhas" recolhe={{ recolhido, alternar: () => setRecolhido((r) => !r) }}>
           <ul className="hoje-lista"><CardDaTela c={card({ id: 'v-c', etapa: 'entrada', designers: [] })} hoje={HOJE} acoes={null} abrir={nada} forma={{ forma: 'item' }} /></ul>
         </GrupoDoHoje>
       }
       lado={
         <Vagas itens={['avisos']} chave={(k) => k}>
           {() => (
-            <GrupoDoHoje id="avisos" icone="comentario" titulo="Avisos" n={1} rotulo="1 aviso" corpo="cartao">
+            <GrupoDoHoje id="avisos" icone="comentario" titulo="Avisos" n={1} rotulo="1 aviso" corpo="linhas">
               <ul className="hoje-lista">
                 <li className="aviso-curto">
                   <Bolinha p={BETO} />
@@ -1119,7 +1119,7 @@ export const VITRINE: Record<string, NaVitrine> = {
     grupo: 'listas',
     variacoes: [
       v('as colunas', () => <HojeEmColunas />, { largo: true }),
-      v('recolhido', () => <ComValor inicial={true}>{(r, m) => <GrupoDoHoje id="chegou" icone="baixar" titulo="Chegou" n={5} rotulo="5 cards sem designer" corpo="cartao" recolhe={{ recolhido: r, alternar: () => m(!r) }}><p className="suave">Cinco cards sem designer.</p></GrupoDoHoje>}</ComValor>, { largo: true }),
+      v('recolhido', () => <ComValor inicial={true}>{(r, m) => <GrupoDoHoje id="chegou" icone="baixar" titulo="Chegou" n={5} rotulo="5 cards sem designer" corpo="linhas" recolhe={{ recolhido: r, alternar: () => m(!r) }}><p className="suave">Cinco cards sem designer.</p></GrupoDoHoje>}</ComValor>, { largo: true }),
     ],
   },
   GradeDeCards: {

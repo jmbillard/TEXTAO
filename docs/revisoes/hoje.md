@@ -24,6 +24,8 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 - [ ] Decisões sobre o cartão de grupo (pedido do usuário em 12/12/2026, o modelo aprovado na Configuração nova, rodada 3):
   - O Chegou e os Avisos são o `GrupoDoHoje` com `corpo="cartao"`: a classe `.cartao-do-grupo`, a mesma regra do `BlocoDoHoje` (`.hoje-bloco`), sem CSS copiado.
   - A seta na ponta é a opção `seta="na-ponta"` da `CabecaQueRecolhe`; o padrão continua `antes`.
+  - O título do cartão de grupo é de 24 px (22 px no celular), nos três; o `TituloDaAgenda` da Agenda segue em 30/26 px (pedido do usuário em 12/12/2026).
+  - As Demandas entram no mesmo padrão (o `GrupoDoHoje` com `corpo="cards"`, que trocou o `solto`; o `linhas` trocou o `cartao`): os cards como são, dentro do corpo do cartão, o primeiro na mesma linha vertical do título. Os Avisos ganham a seta e recolhem como o Chegou (`recolheDoBloco('avisos')`).
 
 ## Cabeça
 
@@ -59,15 +61,15 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 - [ ] No tablet (768 a 1279 px), duas colunas: as Demandas e, na outra, os Avisos em cima e o Chegou embaixo.
 - [ ] No celular (abaixo de 768 px), uma coluna: Demandas, Chegou, Avisos. Nada rola para o lado a 390 px.
 - [ ] Nenhuma coluna estica: cada uma cresce só até o conteúdo dela.
-- [ ] As Demandas são os cards leves das Produções, com a praça, empilhados direto no fundo, com o título e a setinha de recolher.
-- [ ] O Chegou e os Avisos são cartões de grupo: a superfície do bloco do Hoje (o fio, o raio de 14 px, o fundo do cartão e a sombra), com a cabeça dentro.
-- [ ] A cabeça do cartão: o ícone, o título na serifa, na mesma letra do título das Demandas, e a `Conta`; no Chegou, a setinha de recolher na ponta direita da linha, não antes do título.
-- [ ] O título e o primeiro item começam na mesma linha vertical (a borda esquerda do ícone do título é a da bolinha do item).
+- [ ] As Demandas são os cards leves das Produções, com a praça, empilhados, como são, dentro do corpo de um cartão de grupo, com o título e a setinha de recolher na cabeça dele.
+- [ ] As Demandas, o Chegou e os Avisos são cartões de grupo: a superfície do bloco do Hoje (o fio, o raio de 14 px, o fundo do cartão e a sombra), com a cabeça dentro.
+- [ ] A cabeça do cartão: o ícone, o título na serifa, na mesma letra nos três (24 px no computador e no tablet, 22 px no celular), e a `Conta`; nos três, a setinha de recolher na ponta direita da linha, não antes do título. Os Avisos recolhem como o Chegou: animado e lembrado por pessoa.
+- [ ] O título e o primeiro item começam na mesma linha vertical nos três (a borda esquerda do ícone do título é a da bolinha do item e a do card das Demandas).
 - [ ] Dentro do cartão, os itens são linhas separadas pelo fio, sem caixa dentro de caixa. O Chegou leva o Produzir em cada linha.
 - [ ] O card das Demandas não tem o Entregar; marcar as artes, copiar a saída e entregar ficam no card aberto.
 - [ ] O Produzir leva o card do Chegou para as Demandas: a vaga dele fecha no Chegou e abre nas Demandas, acima, e os vizinhos deslizam.
 - [ ] Os Avisos: cada um numa linha, cortado no fim, com o ×. Sem avisos, o cartão fecha a vaga, e no tablet o Chegou sobe sem pular.
-- [ ] Os títulos no esquema da Agenda: o ícone à esquerda e a serifa do "Agenda", com a `Conta` ao lado (a mesma das cabeças das Produções) e a setinha onde recolhe (nas Demandas, antes do título; no Chegou, na ponta); na mesma altura no computador, no tablet e no celular, com o mesmo intervalo entre os grupos e as colunas e o mesmo recuo por dentro.
+- [ ] Os títulos no esquema da Agenda: o ícone à esquerda e a serifa do "Agenda", com a `Conta` ao lado (a mesma das cabeças das Produções) e a setinha na ponta; na mesma altura no computador, no tablet e no celular, com o mesmo intervalo entre os grupos e as colunas e o mesmo recuo por dentro.
 
 ## Decisões
 
@@ -75,4 +77,4 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 - Hoje do designer em colunas (pedido do usuário em 12/12/2026, protótipo `hoje-colunas`, rodada 2): 3, 2 ou 1 coluna (no tablet, a variante 2, com os Avisos em cima do Chegou); a Fila sai do corpo e vira o número na aba do topo; a Sua semana com as bolinhas da equipe, o plantão e a folga em destaque e o resumo; e, de volta, os próximos plantões, as próximas folgas e as férias.
 - Sua semana em tabela (pedidos do usuário em 12/12/2026): os 21 dias numa tabela, a pessoa com a bolinha na primeira coluna, a sua linha separada e a equipe recolhida de início; com paginação. O cabeçalho dos dias e o topo são os da Agenda, com o filtro "só folgas e plantões". Hoje é sempre a segunda coluna. Os títulos de Demandas, Chegou e Avisos seguem o esquema da Agenda (o ícone e a serifa).
 - A tabela da escala igual à Agenda (retorno do usuário em 12/12/2026, com os prints da Agenda): a mesma barra, a pastilha do dia numa linha, a coluna de cada dia no fundo arredondado e hoje tingido. Com a pastilha deitada, a 1440 px cabem 14 dias (os 21 em páginas de 7 em 7) e no tablet 7.
-- O Chegou e os Avisos no cartão de grupo (pedido do usuário em 12/12/2026: "pode atualizar o hoje do designer com esse modelo também no chegou e avisos", o modelo da Configuração nova, rodada 3): a cabeça dentro do cartão, a seta na ponta e os itens em linhas com o fio. As Demandas ficam como estavam.
+- O Chegou e os Avisos no cartão de grupo (pedido do usuário em 12/12/2026: "pode atualizar o hoje do designer com esse modelo também no chegou e avisos", o modelo da Configuração nova, rodada 3): a cabeça dentro do cartão, a seta na ponta e os itens em linhas com o fio. As Demandas ficam como estavam. (Depois, no mesmo dia, as Demandas entraram no cartão de grupo e os Avisos passaram a recolher; veja as decisões acima.)
