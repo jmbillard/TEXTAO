@@ -274,13 +274,13 @@ async function rodar({ soOsEstilos = false } = {}) {
       // Designer
       await verComo(p, 'Designer');
       await p.locator('.hoje-grupo[data-bloco="chegou"]').waitFor();
-      assert.deepEqual(await arranjo(p), [['chegou', 'meus'], ['fila']]);
+      assert.deepEqual(await arranjo(p), [['meus', 'chegou'], ['fila']]);
       assert.equal(await p.locator('.hoje-mesa').count(), 0, 'a linha de cabeças no lugar da mesa');
       assert.ok(['', '#/'].includes(new URL(p.url()).hash), 'o endereço continua o do Hoje');
       assert.equal((await p.locator('.seletor-area-nome').innerText()).trim(), 'designer');
       assert.deepEqual((await claquetes(p, 'chegou')).sort(), [SHOW, RIO].sort());
       assert.ok(cabecalhos.some(([c, v]) => c === '/api/inicio' && v === 'designer'), 'a leitura do Hoje leva o papel visto');
-      ok('ver como Designer: Chegou e Demandas, a Fila ao lado, sem o Precisa de você; o pedido leva o papel');
+      ok('ver como Designer: Demandas e Chegou, a Fila ao lado, sem o Precisa de você; o pedido leva o papel');
       await coerente(p, 'ver como Designer');
       await capturar(p, 'ver-como-designer-computador-claro');
 

@@ -234,18 +234,18 @@ function ComAlternar({ children }: { children: (aberto: boolean, alternar: () =>
   const [aberto, setAberto] = useState(false);
   return <>{children(aberto, () => setAberto((v) => !v))}</>;
 }
-/** A linha de cabeças do Hoje (#561) com dados fictícios: o Chegou na caixa, as Demandas soltas, e ao lado a Fila. */
+/** A linha de cabeças do Hoje (#561) com dados fictícios: as Demandas soltas, o Chegou na caixa embaixo, e ao lado a Fila. */
 function LinhaDeCabecas() {
   const [recolhido, setRecolhido] = useState(false);
   return (
     <ArranjoDoHoje
       principal={
         <>
-          <GrupoDoHoje id="chegou" titulo="Chegou · 1" corpo="caixa" recolhe={{ recolhido, alternar: () => setRecolhido((r) => !r) }}>
-            <ul className="hoje-lista"><CardDaTela c={card({ id: 'v-c', etapa: 'entrada', designers: [] })} hoje={HOJE} acoes={null} abrir={nada} forma={{ forma: 'item' }} /></ul>
-          </GrupoDoHoje>
           <GrupoDoHoje id="meus" titulo="Demandas · 1" corpo="solto">
             <GradeDeCards rotulo="Demandas"><CardDaTela c={card({ id: 'v-d' })} hoje={HOJE} acoes={null} abrir={nada} forma={{ forma: 'leve', sigla: true }} /></GradeDeCards>
+          </GrupoDoHoje>
+          <GrupoDoHoje id="chegou" titulo="Chegou · 1" corpo="caixa" recolhe={{ recolhido, alternar: () => setRecolhido((r) => !r) }}>
+            <ul className="hoje-lista"><CardDaTela c={card({ id: 'v-c', etapa: 'entrada', designers: [] })} hoje={HOJE} acoes={null} abrir={nada} forma={{ forma: 'item' }} /></ul>
           </GrupoDoHoje>
         </>
       }

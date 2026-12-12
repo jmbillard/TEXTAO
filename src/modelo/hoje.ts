@@ -72,7 +72,7 @@ export function blocosDoHoje(permissoes: readonly Permissao[]): BlocosDoHoje {
 
 /**
  * O arranjo da tela (#561). A vista do designer, a de quem só tem os Meus cards e o Chegou como blocos de trabalho, é a
- * linha de cabeças: o Chegou e as Demandas à esquerda, os Avisos e a Fila à direita, e a Sua semana na data do título.
+ * linha de cabeças: as Demandas e o Chegou à esquerda, os Avisos e a Fila à direita, e a Sua semana na data do título.
  * As outras vistas continuam na mesa de blocos.
  */
 export function arranjoDoHoje(blocos: BlocosDoHoje): 'cabecas' | 'mesa' {

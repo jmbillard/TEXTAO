@@ -59,8 +59,8 @@ import './hoje.css';
    celular, os Avisos primeiro, as colunas e a Fila no fim. Os blocos do Designer: Meus cards (as artes, o prazo, marcar
    a arte, copiar a saída e o Entregue) e Chegou (o Produzir), com as mesmas peças das Produções: o `CardDaTela` na forma
    `item`, o `useEtapaDoCard` (a mudança na hora e a caixinha do desfazer), o card aberto universal e as Vagas. Na vista
-   do designer (#561, `arranjoDoHoje`), a mesa vira a linha de cabeças (`GrupoDoHoje`): o Chegou na caixa, as Demandas
-   (os Meus cards como o card leve das Produções, numa grade direto no fundo), e ao lado os Avisos curtos e a Fila numa
+   do designer (#561, `arranjoDoHoje`), a mesa vira a linha de cabeças (`GrupoDoHoje`): as Demandas
+   (os Meus cards como o card leve das Produções, numa grade direto no fundo), o Chegou na caixa embaixo, e ao lado os Avisos curtos e a Fila numa
    linha; a data do título abre a `SuaSemana` no lugar da Minha escala. Os do
    Editor (#272): o Recado do dia (o `RecadoDoDia` da Pauta), a Minha pauta (o hoje dele: a pauta do dia junto com as
    Produções com o nome dele no card, com o turno e a ilha) e os Próximos dias, os itens no mesmo `CardDaTela`, com a
@@ -1384,21 +1384,21 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
     );
   };
 
-  /* a linha de cabeças (#561): o Chegou e as Demandas à esquerda, os Avisos e a Fila à direita */
+  /* a linha de cabeças (#561): as Demandas e o Chegou à esquerda, os Avisos e a Fila à direita */
   const demanda = (c: CardDaProducao) => <CardDaTela como="div" c={c} hoje={hoje} acoes={acoesDaDemanda(c)} abrir={(el) => abrir(c, el)} forma={{ forma: 'leve', sigla: true, mudou: mudou.has(c.id) && aberta?.card.id !== c.id }} />;
   const linhaDeCabecas = cabecas && (
     <ArranjoDoHoje
       principal={
         <>
-          <GrupoDoHoje id="chegou" titulo={`Chegou · ${chegou.length}`} recolhe={recolheDoBloco('chegou')} corpo="caixa">
-            {listaDoChegou}
-          </GrupoDoHoje>
           <GrupoDoHoje id="meus" titulo={`Demandas · ${meus.length}`} recolhe={recolheDoBloco('meus')} corpo="solto">
             <GradeDeCards rotulo="Demandas">
               <Vagas itens={meus} chave={(c) => c.id} como="li" vazio={!lido ? null : buscando ? <NadaNaBusca termo={busca} /> : <Vazio pequeno>nenhum card seu</Vazio>}>
                 {demanda}
               </Vagas>
             </GradeDeCards>
+          </GrupoDoHoje>
+          <GrupoDoHoje id="chegou" titulo={`Chegou · ${chegou.length}`} recolhe={recolheDoBloco('chegou')} corpo="caixa">
+            {listaDoChegou}
           </GrupoDoHoje>
         </>
       }

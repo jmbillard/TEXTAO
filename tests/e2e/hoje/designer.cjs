@@ -5,7 +5,7 @@
 // Confere, no navegador:
 // 1. a Lia abre o PROMeiro e cai no Hoje: o "Hoje" é o primeiro caminho do topo, marcado; os links antigos (a Fila em
 //    #/designer, as Produções) continuam, e o logo leva de volta ao Hoje;
-//    a linha de cabeças da designer (#561): o Chegou e as Demandas à esquerda, a Fila à direita, os títulos com a
+//    a linha de cabeças da designer (#561): as Demandas e o Chegou à esquerda, a Fila à direita, os títulos com a
 //    contagem no texto, sem o resumo da cabeça; sem escala, a data sem o turno e sem abrir;
 // 2. Demandas e Chegou: o Produzir leva o card do Chegou às Demandas (a vaga fecha num e abre no outro), com a caixinha
 //    do desfazer; o desfazer devolve;
@@ -18,7 +18,7 @@
 // 7. as checagens do coerencia.cjs (nada de check verde, nem risco reto, nem letra à mão, nem barra sobre canto
 //    arredondado) e nada vaza da página, no Clássico claro (os 5 estilos, no claro e no escuro, rodam na volta do
 //    `e2e:temas` no modo visual, pelo `estilos.cjs`);
-// 8. o celular: o topo só com os caminhos da designer, sem rolar de lado; uma coluna só, na ordem Chegou, Demandas,
+// 8. o celular: o topo só com os caminhos da designer, sem rolar de lado; uma coluna só, na ordem Demandas, Chegou,
 //    Avisos e Fila, e nada rola para o lado a 390 px;
 // 9. os Avisos (#270): a alteração pedida e a menção chegam (a menção ao vivo, abrindo a vaga), com quem, quando e o
 //    card; o aviso fica mesmo com o card na tela e depois de a conversa ser vista; o clique leva ao card (a menção, com a
@@ -303,15 +303,15 @@ async function rodar({ soOsEstilos = false } = {}) {
       assert.equal(await p.locator('[data-bloco="avisos"]').count(), 0, 'sem avisos, nada dos Avisos (#270)');
       assert.equal(await p.locator('.prod-mudou').count(), 0, 'o card que a Lia nunca abriu não tem a marca "mudou" (#271)');
       ok('Demandas com o card da Lia, Chegou com os dois sem designer e a Fila, sem o resumo da cabeça');
-      // #561: a linha de cabeças: o Chegou e as Demandas à esquerda, a Fila à direita; as Demandas no card leve, com a praça
-      assert.deepEqual(await titulos(p), ['Chegou · 2', 'Demandas · 1', 'Fila']);
+      // #561: a linha de cabeças: as Demandas e o Chegou à esquerda, a Fila à direita; as Demandas no card leve, com a praça
+      assert.deepEqual(await titulos(p), ['Demandas · 1', 'Chegou · 2', 'Fila']);
       const lados = await p.evaluate(() => Object.fromEntries(['chegou', 'meus', 'fila'].map((id) => [id, document.querySelector(`[data-bloco="${id}"]`).closest('.hoje-pilha').classList.contains('hoje-pilha-lado') ? 'lado' : 'principal'])));
       assert.deepEqual(lados, { chegou: 'principal', meus: 'principal', fila: 'lado' });
       assert.equal(await p.locator('[data-bloco="meus"] .grade-de-cards .prod-card.leve .prod-leve-sigla').innerText(), 'SP', 'o card leve com a praça');
       assert.equal(await p.locator('[data-bloco="meus"] .prod-mudar').count(), 0, 'nas Demandas, sem os botões da etapa');
       assert.equal(await p.locator('[data-bloco="chegou"] .hoje-grupo-corpo.caixa .prod-card.item').count(), 2, 'o Chegou na caixa');
       assert.equal(await p.locator('[data-bloco="fila"] .linha-para-saber .botao-texto').innerText(), 'Revisar');
-      ok('a linha de cabeças (#561): o Chegou na caixa e as Demandas no card leve à esquerda, a Fila numa linha à direita, a contagem no título');
+      ok('a linha de cabeças (#561): as Demandas no card leve e o Chegou na caixa à esquerda, a Fila numa linha à direita, a contagem no título');
       // sem escala, a data sem o turno e sem abrir
       assert.equal(await p.locator('.data-da-sua-semana').count(), 0);
       assert.equal(await p.locator('#hoje-sua-semana').count(), 0);
@@ -347,15 +347,15 @@ async function rodar({ soOsEstilos = false } = {}) {
       assert.equal(textos.length, 2);
       assert.match(textos[0], /^DL Dora citou você · \d{1,2}h\d{0,2} em Cozinha de Vó \S+ SP “@Lia o bloco 2 entra antes do intervalo\?”$/);
       assert.match(textos[1], /^DL Dora pediu uma alteração · \d{1,2}h\d{0,2} em Cozinha de Vó \S+ SP “TROCAR 21H POR 22H NA ARTE HOJE”$/);
-      assert.deepEqual(await titulos(p), ['Chegou · 2', 'Demandas · 1', 'Avisos · 2', 'Fila']);
+      assert.deepEqual(await titulos(p), ['Demandas · 1', 'Chegou · 2', 'Avisos · 2', 'Fila']);
       ok('a alteração pedida e a menção (ao vivo, abrindo a vaga) chegam como aviso, com quem, quando e o card');
       // #561: a frase numa linha só, cortada no fim
       const frase = await p.locator(`${avisos} .aviso-curto[data-tipo="mencao"] .aviso-curto-frase`).evaluate((e) => ({ linhas: Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)), corta: getComputedStyle(e).textOverflow, quebra: getComputedStyle(e).whiteSpace }));
       assert.deepEqual(frase, { linhas: 1, corta: 'ellipsis', quebra: 'nowrap' });
       ok('o aviso curto: a frase numa linha só, cortada');
-      // #561: os quatro títulos na mesma letra e na mesma altura; o Chegou e os Avisos na mesma linha; o mesmo recuo
+      // #561: os quatro títulos na mesma letra e na mesma altura; as Demandas e os Avisos na mesma linha; o mesmo recuo
       const cabecas = await p.evaluate(() =>
-        ['chegou', 'meus', 'avisos', 'fila'].map((id) => {
+        ['meus', 'chegou', 'avisos', 'fila'].map((id) => {
           const g = document.querySelector(`[data-bloco="${id}"]`);
           const cab = g.querySelector(':scope > .hoje-bloco-cabeca, :scope > .hoje-grupo-titulo');
           const h2 = g.querySelector(':scope > .hoje-bloco-cabeca h2, :scope > .hoje-grupo-titulo');
@@ -367,17 +367,17 @@ async function rodar({ soOsEstilos = false } = {}) {
           return { id, topo: Math.round(r.top), altura: Math.round(r.height), recuo: Math.round(x - g.getBoundingClientRect().left), letra: `${f.fontWeight} ${f.fontSize} ${f.fontFamily}` };
         }),
       );
-      const [chegouCab, , avisosCab] = cabecas;
+      const [meusCab, , avisosCab] = cabecas;
       assert.ok(cabecas.every((c) => Math.abs(c.altura - cabecas[0].altura) <= 1), `as cabeças na mesma altura: ${JSON.stringify(cabecas)}`);
-      assert.ok(Math.abs(chegouCab.topo - avisosCab.topo) <= 1, `o Chegou e os Avisos na mesma linha: ${JSON.stringify(cabecas)}`);
+      assert.ok(Math.abs(meusCab.topo - avisosCab.topo) <= 1, `as Demandas e os Avisos na mesma linha: ${JSON.stringify(cabecas)}`);
       assert.equal(new Set(cabecas.map((c) => c.letra)).size, 1, `a mesma letra: ${JSON.stringify(cabecas)}`);
       assert.ok(cabecas.every((c) => Math.abs(c.recuo - cabecas[0].recuo) <= 1), `o mesmo recuo: ${JSON.stringify(cabecas)}`);
       const intervalos = await p.evaluate(() => {
         const r = (id) => document.querySelector(`[data-bloco="${id}"]`).getBoundingClientRect();
-        return { esquerda: Math.round(r('meus').top - r('chegou').bottom), direita: Math.round(r('fila').top - r('avisos').bottom), colunas: Math.round(r('avisos').left - r('chegou').right) };
+        return { esquerda: Math.round(r('chegou').top - r('meus').bottom), direita: Math.round(r('fila').top - r('avisos').bottom), colunas: Math.round(r('avisos').left - r('meus').right) };
       });
       assert.ok(Math.abs(intervalos.esquerda - intervalos.direita) <= 1 && Math.abs(intervalos.esquerda - intervalos.colunas) <= 1, `o mesmo intervalo entre os grupos e as colunas: ${JSON.stringify(intervalos)}`);
-      ok('os quatro títulos na mesma letra e na mesma altura, o Chegou e os Avisos na mesma linha, o mesmo recuo e o mesmo intervalo');
+      ok('os quatro títulos na mesma letra e na mesma altura, as Demandas e os Avisos na mesma linha, o mesmo recuo e o mesmo intervalo');
       await coerente(p, 'o Hoje com avisos');
       await capturar(p, 'hoje-designer-computador-claro');
       // o clique na menção leva ao card, com a conversa aberta; o aviso fica (o card está na tela e a conversa foi vista)
@@ -415,7 +415,7 @@ async function rodar({ soOsEstilos = false } = {}) {
       assert.deepEqual(vagaSemSalto(medida), [], 'a vaga do Chegou fecha aos poucos');
       await p.locator(naDemanda).waitFor();
       assert.match(await p.locator('.desfazer').innerText(), /Produzindo Show da Noite/);
-      assert.deepEqual(await titulos(p), ['Chegou · 1', 'Demandas · 2', 'Avisos · 2', 'Fila']);
+      assert.deepEqual(await titulos(p), ['Demandas · 2', 'Chegou · 1', 'Avisos · 2', 'Fila']);
       ok('o Produzir leva o card do Chegou às Demandas (a vaga fecha num e abre no outro), com a caixinha do desfazer');
       await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
       await p.waitForFunction(() => [...document.querySelectorAll('[data-bloco="chegou"] .vaga-y:not(.saindo) .prod-claquete')].some((e) => e.textContent.includes('Show da Noite')));
@@ -574,7 +574,7 @@ async function rodar({ soOsEstilos = false } = {}) {
       });
       assert.deepEqual(topo, { rola: false, perfil: true }, 'o topo cabe sem rolar de lado');
       const ordem = await p.locator('.hoje-grupo').evaluateAll((bs) => bs.map((b) => [b.dataset.bloco, Math.round(b.getBoundingClientRect().top)]));
-      assert.deepEqual(ordem.map(([b]) => b), ['chegou', 'meus', 'avisos', 'fila']);
+      assert.deepEqual(ordem.map(([b]) => b), ['meus', 'chegou', 'avisos', 'fila']);
       assert.ok(ordem.every(([, y], i) => i === 0 || y > ordem[i - 1][1]), 'um embaixo do outro');
       // #561: nada rola para o lado a 390 px
       assert.deepEqual(await p.evaluate(() => [innerWidth, document.documentElement.scrollWidth]), [390, 390], 'nada rola para o lado a 390 px');
@@ -620,8 +620,8 @@ async function rodar({ soOsEstilos = false } = {}) {
       await noBloco(p, 'meus').first().waitFor();
       await p.waitForTimeout(600);
       const ordem = await p.locator('.hoje-grupo').evaluateAll((bs) => bs.map((b) => b.dataset.bloco));
-      assert.deepEqual(ordem, ['chegou', 'meus', 'fila']);
-      ok('no celular, sem avisos, o grupo some e a Fila vem logo depois das Demandas');
+      assert.deepEqual(ordem, ['meus', 'chegou', 'fila']);
+      ok('no celular, sem avisos, o grupo some e a Fila vem logo depois do Chegou');
       assert.deepEqual(erros, []);
       await ctx.close();
     }
@@ -698,9 +698,9 @@ async function rodar({ soOsEstilos = false } = {}) {
       await noBloco(p, 'meus').first().waitFor();
       await p.locator('[data-bloco="avisos"]').waitFor();
       const ids = await p.locator('.hoje-grupo').evaluateAll((bs) => bs.map((b) => b.dataset.bloco));
-      assert.deepEqual(ids, ['chegou', 'meus', 'avisos', 'fila'], 'os grupos da Lia');
+      assert.deepEqual(ids, ['meus', 'chegou', 'avisos', 'fila'], 'os grupos da Lia');
       const setas = await p.locator('.hoje-grupo').evaluateAll((bs) => bs.map((b) => [b.dataset.bloco, b.querySelector(':scope > .hoje-bloco-cabeca > .prod-grupo-chev')?.getAttribute('aria-expanded') ?? null]));
-      assert.deepEqual(setas, [['chegou', 'true'], ['meus', 'true'], ['avisos', null], ['fila', null]], 'o Chegou e as Demandas com a seta, abertos de início; os Avisos e a Fila sem ela');
+      assert.deepEqual(setas, [['meus', 'true'], ['chegou', 'true'], ['avisos', null], ['fila', null]], 'o Chegou e as Demandas com a seta, abertos de início; os Avisos e a Fila sem ela');
       const recolhido = (id) => p.locator(`[data-bloco="${id}"]`).evaluate((b) => b.hasAttribute('data-recolhido'));
       const seta = (id) => p.locator(`[data-bloco="${id}"] .prod-grupo-chev`);
       // o mouse: o clique na cabeça

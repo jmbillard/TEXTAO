@@ -26,10 +26,14 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 
 ## Linha de cabeças
 
-- [ ] O Chegou fica em cima: a lista dentro da caixa (com o Produzir), o título fora dela, com a setinha de recolher.
-- [ ] As Demandas ficam embaixo: os seus cards como o card leve das Produções, com a praça, numa grade direto no fundo, com o título e a setinha de recolher.
+- [ ] As Demandas ficam em cima: os seus cards como o card leve das Produções, com a praça, numa grade direto no fundo, com o título e a setinha de recolher.
+- [ ] O Chegou fica embaixo das Demandas: a lista dentro da caixa (com o Produzir), o título fora dela, com a setinha de recolher.
 - [ ] O card das Demandas não tem o Entregar; marcar as artes, copiar a saída e entregar ficam no card aberto.
-- [ ] O Produzir leva o card do Chegou para as Demandas: a vaga dele fecha no Chegou e abre nas Demandas, e os vizinhos deslizam.
+- [ ] O Produzir leva o card do Chegou para as Demandas: a vaga dele fecha no Chegou e abre nas Demandas, acima, e os vizinhos deslizam.
 - [ ] À direita, sem caixa: os Avisos (cada um numa linha, cortado no fim, com o ×) e a Fila (uma linha, com o Revisar, só para quem revisa).
 - [ ] Os quatro títulos na mesma letra, com a contagem no texto ("Chegou · 2"), na mesma altura, com o mesmo intervalo entre os grupos e o mesmo recuo por dentro.
-- [ ] Abaixo de 900 px, uma coluna só: Chegou, Demandas, Avisos, Fila. Nada rola para o lado a 390 px.
+- [ ] Abaixo de 900 px, uma coluna só: Demandas, Chegou, Avisos, Fila. Nada rola para o lado a 390 px.
+
+## Decisões
+
+- Demandas em cima, Chegou embaixo (pedido do usuário em 11/12/2026). A coluna da direita não muda.
