@@ -146,3 +146,4 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 
 - [ ] Nenhum controle novo: só o que já existe.
 - [ ] O filtro de Campanha sai das Produções (decisão de 10/12/2026).
+- [ ] O título de cada seção do card aberto (o ícone, o texto e a setinha de Design, Caminhos, Anexos e as outras) na cor de destaque (pedido do usuário em 12/12/2026); a contagem ao lado fica como está. Vale para o card do designer, o do editor, o resumido da Agenda e o Pedido avulso, porque é a mesma `Secao`.

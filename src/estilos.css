@@ -21,6 +21,7 @@
   --ultra: #d44b25;
   --ultra-suave: #fde5da;
   --ultra-tinta: #a83a18;
+  --titulo-de-secao: var(--ultra-tinta); /* o título que abre e fecha uma seção do card: 6,3:1 no claro, 7,1:1 no escuro (o --ultra do claro dá 4,3) */
   --realce: #fde5da;
   --claquete-borda: 0 0 0 0 transparent;
   --contorno-cursor: #ffffff;
@@ -107,6 +108,7 @@
     --ultra: #ff8a5c;
     --ultra-suave: #45221a;
     --ultra-tinta: #ffc4ab;
+    --titulo-de-secao: var(--ultra);
     --no-ultra: #2a120a;
     --realce: #2b201b;
     --edicao: #86c9a0;
@@ -154,6 +156,7 @@
   --ultra: #ff8a5c;
   --ultra-suave: #45221a;
   --ultra-tinta: #ffc4ab;
+  --titulo-de-secao: var(--ultra);
   --no-ultra: #2a120a;
   --realce: #2b201b;
   --edicao: #86c9a0;
