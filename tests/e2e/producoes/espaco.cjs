@@ -56,7 +56,7 @@ async function filmarOAcabamento(navegador, url, api) {
     await p.locator('.prod-card').first().waitFor();
     await p.waitForTimeout(1000);
     for (const c of ['Festa na Praça', 'Show da Noite', 'Novela Sinfonia']) {
-      await cardDe(p, c).locator('.prod-atracao, .prod-leve-atracao').first().hover();
+      await cardDe(p, c).locator('.prod-atracao, .prod-claquete-texto').first().hover();
       await p.waitForTimeout(500);
     }
     await p.mouse.move(700, 300);

@@ -54,7 +54,7 @@ async function oPrazo(navegador, url, chamadasAoTrello, db) {
     assert.equal(await festa.locator('.prod-prazo, .prazo-exibe').count(), 0, 'sem prazo, nada no card');
     // sem prazo, define-se no card aberto, onde a exibição fica à parte
     const abrirOCard = async () => {
-      await festa.locator('.prod-atracao, .prod-leve-atracao').first().click();
+      await festa.locator('.prod-atracao, .prod-claquete-texto').first().click();
       await p.locator('.card-aberto').waitFor();
       await calmo(p);
     };

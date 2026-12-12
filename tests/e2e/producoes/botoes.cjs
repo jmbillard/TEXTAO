@@ -369,7 +369,7 @@ async function recolherEAbrir(navegador, url, chamadasAoTrello) {
   console.log('ok: recolher a coluna (#520): o clique no nome recolhe e mostra, a contagem fica, o card arrastado por cima abre, recarregada volta como começa; no celular, o toque');
 
   // abrir a Produção (#160: o card aberto no centro): a linha do tempo (fechada, num link), as artes e o link do card
-  await novela.locator('.prod-atracao, .prod-leve-atracao').first().click();
+  await novela.locator('.prod-atracao, .prod-claquete-texto').first().click();
   const painel = p.getByRole('dialog');
   await painel.locator('.pa-arte').first().waitFor();
   assert.equal((await painel.locator('h2').textContent()).trim(), `Novela Sinfonia ${dm(2)} (AH)`);

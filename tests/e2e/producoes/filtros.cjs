@@ -25,7 +25,7 @@ async function espacoEBusca(navegador, url, db, api, chamadasAoTrello) {
 
   // com o foco no campo da busca, o espaço é do campo: nada muda
   await lupa.focus();
-  await novela.locator('.prod-atracao, .prod-leve-atracao').first().hover();
+  await novela.locator('.prod-atracao, .prod-claquete-texto').first().hover();
   await p.keyboard.press(' ');
   await assentou(p);
   assert.equal(await p.locator('[role="dialog"]').count(), 0, 'no campo de texto, o espaço não abre o card');
@@ -35,7 +35,7 @@ async function espacoEBusca(navegador, url, db, api, chamadasAoTrello) {
   await lupa.press('Escape');
 
   // #520: o espaço com o mouse sobre o card abre a Produção, sem mudar a etapa nem ir ao Trello; o Esc fecha
-  await novela.locator('.prod-atracao, .prod-leve-atracao').first().hover();
+  await novela.locator('.prod-atracao, .prod-claquete-texto').first().hover();
   await p.keyboard.press(' ');
   const aberta = p.locator('[role="dialog"]');
   await aberta.waitFor();

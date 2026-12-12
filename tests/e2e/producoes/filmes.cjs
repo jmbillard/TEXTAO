@@ -40,7 +40,7 @@ async function filmar(navegador, url, db, api) {
     await p.waitForTimeout(1100);
     // o hover dos cards
     for (const c of ['Festa na Praça', 'Show da Noite', 'Cozinha de Vó']) {
-      await cardDe(p, c).locator('.prod-atracao, .prod-leve-atracao').first().hover();
+      await cardDe(p, c).locator('.prod-atracao, .prod-claquete-texto').first().hover();
       await p.waitForTimeout(450);
     }
     // o Produzir: a Produzindo se abre, o card desliza, a contagem pula, a caixinha sobe

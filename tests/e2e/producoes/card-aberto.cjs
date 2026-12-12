@@ -57,7 +57,7 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
         return animar.call(this, quadros, op);
       };
     });
-    await festa.locator('.prod-atracao, .prod-leve-atracao').first().click();
+    await festa.locator('.prod-atracao, .prod-claquete-texto').first().click();
     const painel = p.getByRole('dialog');
     await painel.waitFor();
     // (no modo estrito do React o efeito roda duas vezes: vale a última animação, a que fica)
@@ -174,13 +174,13 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
     // a Novela: marcar, apagar, desfazer e "+ arte", com o checklist do card espelhando
     chamadasAoTrello.splice(0);
     const novela = cardDe(p, 'Novela Sinfonia');
-    await novela.locator('.prod-atracao, .prod-leve-atracao').first().click();
+    await novela.locator('.prod-atracao, .prod-claquete-texto').first().click();
     await painel.locator('.pa-arte').first().waitFor();
     assert.deepEqual(await textos(painel.locator('.pa-arte .txt')), tema === 'light' ? ['HOJE', 'AMANHÃ'] : ['HOJE', 'AMANHÃ', 'VINHETA 5"']);
     // #174: a Novela não tem Roteiro, e toda arte tem o fogo do mesmo jeito (começa na vela)
     const fogos = () => painel.locator('.pa-arte').evaluateAll((l) => l.map((e) => e.querySelector('.cx .fogo')?.getAttribute('class') ?? 'sem fogo'));
     assert.deepEqual(await fogos(), tema === 'light' ? ['fogo n1', 'fogo n1'] : ['fogo n1', 'fogo n2', 'fogo n1'], `${nome}: o fogo em todas as artes da Novela, sem Roteiro`);
-    await asColunasDasArtes(painel, nome, chamadasAoTrello, db, () => novela.locator('.prod-atracao, .prod-leve-atracao').first().click());
+    await asColunasDasArtes(painel, nome, chamadasAoTrello, db, () => novela.locator('.prod-atracao, .prod-claquete-texto').first().click());
     if (tema === 'light') {
       await painel.locator('.pa-arte', { hasText: 'HOJE' }).locator('button.b').click();
       await painel.locator('.pa-arte.marcada .riscado-mao').waitFor();
@@ -285,7 +285,7 @@ async function filmarOCardAberto(navegador, url, db) {
   await p.waitForTimeout(1200);
   const painel = p.getByRole('dialog');
   // abrir a Festa (cresce do card), o fogo, a linha do tempo, fechar (volta para o card)
-  await cardDe(p, 'Festa na Praça').locator('.prod-atracao, .prod-leve-atracao').first().click();
+  await cardDe(p, 'Festa na Praça').locator('.prod-atracao, .prod-claquete-texto').first().click();
   await p.waitForTimeout(900);
   await painel.locator('.pa-arte .cx').first().click();
   await p.waitForTimeout(900);
@@ -296,7 +296,7 @@ async function filmarOCardAberto(navegador, url, db) {
   await p.keyboard.press('Escape');
   await p.waitForTimeout(900);
   // a Novela: riscar, apagar, desfazer, voltar a fazer
-  await cardDe(p, 'Novela Sinfonia').locator('.prod-atracao, .prod-leve-atracao').first().click();
+  await cardDe(p, 'Novela Sinfonia').locator('.prod-atracao, .prod-claquete-texto').first().click();
   await p.waitForTimeout(900);
   await painel.locator('.pa-arte', { hasText: 'AMANHÃ' }).locator('button.b').click();
   await p.waitForTimeout(1200);
@@ -913,7 +913,7 @@ async function oTituloDoCardAberto(navegador, url, db) {
   const gravacoes = [];
   p.on('request', (r) => r.method() !== 'GET' && /apelido/i.test(r.url()) && gravacoes.push(r.postData()));
   const abrirOCard = async () => {
-    await festa.locator('.prod-atracao, .prod-leve-atracao').first().click();
+    await festa.locator('.prod-atracao, .prod-claquete-texto').first().click();
     const painel = p.getByRole('dialog');
     await painel.waitFor();
     return painel;
@@ -942,7 +942,7 @@ async function oTituloDoCardAberto(navegador, url, db) {
   await cardDe(p, 'A FESTA RENOMEADA').waitFor({ timeout: 15000 });
   // clicar fora guarda
   painel = await (async () => {
-    await cardDe(p, 'A FESTA RENOMEADA').locator('.prod-atracao, .prod-leve-atracao').first().click();
+    await cardDe(p, 'A FESTA RENOMEADA').locator('.prod-atracao, .prod-claquete-texto').first().click();
     const d = p.getByRole('dialog');
     await d.waitFor();
     return d;
