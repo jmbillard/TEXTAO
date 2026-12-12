@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type 
 import { duracaoDoPeriodo, NOME_DO_CRITERIO, valorNaContagem, type CriterioDaAgenda, type DiaDaSemana, type EixoDoPeriodo, type PartesDoPeriodo } from './fila';
 import { SEM_ESTALO, SUAVE } from './cena';
 import { Icone, type NomeIcone } from './icones';
-import { Rabisco } from './pecas';
 import { semMovimento } from './util';
 
 /* O topo da Agenda, no celular (#41) e no computador: o período do seletor, o resumo dos dias à vista, o
@@ -214,8 +213,8 @@ export function ResumoQueConta({ total, entregues, aEntregar = 0, criterio = 'ex
 }
 
 /** As abas de texto de uma tela (#510: a peça única do "exibição · entrada · entrega" da Agenda (com o "banco" na da
-    Fila) e do "por data · por sessão · banco" dos Filmes): o nome de cada opção em texto, com o rabisco à mão sob a
-    escolhida (como as abas dos Cadastros). As setas do teclado trocam de aba (a da esquerda volta), o Home vai à
+    Fila) e do "por data · por sessão · banco" dos Filmes): o nome de cada opção em texto, a escolhida na cor do texto e
+    no peso, sem rabisco e sem laranja (como a `AbaDaLista`). As setas do teclado trocam de aba (a da esquerda volta), o Home vai à
     primeira e o End à última. Cada botão leva o `data-<dado>` com a opção. */
 export function AbasDeTexto<T extends string>({ opcoes, nomes, atual, mudar, rotulo, dado }: { opcoes: readonly T[]; nomes: Record<T, string>; atual: T; mudar: (o: T) => void; rotulo: string; dado: string }) {
   const abas = useRef<HTMLSpanElement>(null);
@@ -232,10 +231,7 @@ export function AbasDeTexto<T extends string>({ opcoes, nomes, atual, mudar, rot
     <span ref={abas} className="abas-criterio" role="tablist" aria-label={rotulo} onKeyDown={tecla}>
       {opcoes.map((k) => (
         <button key={k} type="button" role="tab" {...{ [`data-${dado}`]: k }} aria-selected={k === atual} tabIndex={k === atual ? 0 : -1} onClick={() => mudar(k)}>
-          <span className="rot">
-            {nomes[k]}
-            {k === atual && <Rabisco />}
-          </span>
+          {nomes[k]}
         </button>
       ))}
     </span>

@@ -8,7 +8,7 @@ import { agruparPorDia, LER_ANDAMENTO_MS, type GrupoDia } from './fila';
 import { Icone, type NomeIcone } from './icones';
 import { atalho, ehMac, plural, trocarComTransicao } from './util';
 import './areas.css';
-import { AbaComRabisco, BolinhaDeAviso, NadaNaBusca, Vazio } from './pecas';
+import { AbaDaLista, BolinhaDeAviso, NadaNaBusca, Vazio } from './pecas';
 import { ouvirComentarios } from '../dados/comentarios';
 import { ouvirMudancas } from '../dados/eventos';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
@@ -520,7 +520,7 @@ export function MeusRoteiros({ area, topo, aberto, roteiro, abrir, admin = false
   const abasDaEscrita = escrita && abasVistas.length > 1 && (
     <div className="abas-cad abas-roteiros" role="tablist" aria-label="Roteiros">
       {abasVistas.map((a) => (
-        <AbaComRabisco key={a.id} nome={a.nome} icone={<Icone nome={ICONE_DA_ABA[a.id]} tam={15} traco={2} />} classe={`aba-${a.id}`} aba={{ ativa: aba === a.id, total: totalDaAba(a.id), abrir: () => setAba(a.id) }} />
+        <AbaDaLista key={a.id} nome={a.nome} icone={<Icone nome={ICONE_DA_ABA[a.id]} tam={15} traco={2} />} classe={`aba-${a.id}`} aba={{ ativa: aba === a.id, total: totalDaAba(a.id), abrir: () => setAba(a.id) }} />
       ))}
     </div>
   );

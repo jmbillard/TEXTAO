@@ -1,13 +1,13 @@
 // O raio e o risco por estilo (#292), uma conferência a mais na volta do `e2e:temas` (#554): `raioERisco(b, s, estilo,
 // modo)` roda no mesmo app que o `temas.cjs` montou (o banco temporário, o Teable e o Trello de mentira, pessoas
 // fictícias), em cada uma das 10 combinações de estilo e tema, nas Produções (as colunas e os cards), no card aberto
-// (o painel e os botões), na Pauta e na Configuração › Pessoas e papéis (a `AbaComRabisco`). Confere:
+// (o painel e os botões), na Pauta e na Configuração › Pessoas e papéis (a `AbaDaLista`). Confere:
 // (a) no Retrô 8-bit, nada com canto arredondado: nenhum elemento à vista, nem o ::before e o ::after dele, com
 //     `border-radius` acima de 0 ou recorte redondo, e nenhum retângulo de SVG à vista com `rx` (as colunas, os cards,
 //     o painel e os botões são contados, para a conferência não passar vazia); no Clássico, a coluna continua redonda;
 //     com os enfeites de Natal (o relógio parado em dezembro), as bolas do logo também (#411);
-// (b) o risco da tela e da aba escolhidas: à mão no Clássico, nenhum no Gradientes e a linha reta (sem inclinar) no
-//     Careta, no Retrô e no Cyberpunk, no menu do topo e na aba da Configuração.
+// (b) o risco da tela escolhida no menu do topo: à mão no Clássico, nenhum no Gradientes e a linha reta (sem inclinar)
+//     no Careta, no Retrô e no Cyberpunk; a aba da Configuração, sóbria, sem risco em estilo nenhum.
 //
 // Só esta conferência: NODE_PATH=$(npm root -g) PARTE=raio npm run e2e:temas
 const assert = require('node:assert/strict');
@@ -113,21 +113,21 @@ async function raioERisco(b, s, estilo, modo) {
     assert.deepEqual(erros, [], `${nome}: a Pauta sem erro na página`);
     await ctx.close();
   }
-  // a Configuração › Pessoas e papéis: a AbaComRabisco, nas duas abas
+  // a Configuração › Pessoas e papéis: a AbaDaLista, nas duas abas, sem risco em estilo nenhum
   {
     const { ctx, p, erros } = await abrir(b, s, CHEFE, '#/configuracao/pessoas', { modo });
     const aba = p.locator('[role=tab][aria-selected=true]').first();
     await aba.waitFor({ timeout: 15000 });
     await quieta(p);
-    conferirRisco(await riscoDe(p, '[role=tab][aria-selected=true] .rot'), estilo, `${nome}: a aba Pessoas`);
+    assert.deepEqual(await riscoDe(p, '[role=tab][aria-selected=true]'), { forma: 'nenhum', soOIcone: true }, `${nome}: a aba Pessoas sem risco`);
     await p.locator('[role=tab][aria-selected=false]').first().click();
     await quieta(p);
-    conferirRisco(await riscoDe(p, '[role=tab][aria-selected=true] .rot'), estilo, `${nome}: a aba Papéis`);
+    assert.deepEqual(await riscoDe(p, '[role=tab][aria-selected=true]'), { forma: 'nenhum', soOIcone: true }, `${nome}: a aba Papéis sem risco`);
     if (estilo === 'retro') assert.deepEqual(await arredondados(p), [], `${nome}: na Configuração, nada arredondado`);
     assert.deepEqual(erros, [], `${nome}: a Configuração sem erro na página`);
     await ctx.close();
   }
-  console.log(`  ✓ ${nome}: o risco ${RISCO[estilo]} no topo e nas abas${estilo === 'retro' ? '; nada arredondado nas Produções, no card aberto, na Pauta e na Configuração' : ''}`);
+  console.log(`  ✓ ${nome}: o risco ${RISCO[estilo]} no topo, nenhum nas abas${estilo === 'retro' ? '; nada arredondado nas Produções, no card aberto, na Pauta e na Configuração' : ''}`);
 }
 
 module.exports = { raioERisco };

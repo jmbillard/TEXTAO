@@ -553,7 +553,7 @@ button.cfg-ilha:hover { background: color-mix(in srgb, var(--ultra) 14%, var(--n
 }
 
 /* ---------- Pessoas e papéis em tabela (#219) ---------- */
-/* as abas da página: a AbaComRabisco, com o ícone (a fechada, só o ícone) */
+/* as abas da página: a AbaDaLista, com o ícone (a fechada, só o ícone) */
 .cfg-abas-da-pagina { margin: -8px 0 18px -10px; }
 .cfg-pessoas-aba { padding: 0; border: 0; background: none; display: flex; flex-direction: column; gap: 12px; }
 

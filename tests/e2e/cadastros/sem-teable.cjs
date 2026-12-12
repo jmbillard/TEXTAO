@@ -2,7 +2,7 @@
 // `NODE_PATH=$(npm root -g) PARTE=sem-teable node tests/e2e/cadastros.e2e.cjs`.
 //
 // Sobe o servidor e o Vite sem nenhuma variável do Teable e sem o Trello (banco temporário, nada sai para a rede). Na
-// Configuração · Pessoas e papéis, a aba Cadastros (a AbaComRabisco, como as outras): o administrador cadastra um
+// Configuração · Pessoas e papéis, a aba Cadastros (a AbaDaLista, como as outras): o administrador cadastra um
 // designer com o e-mail do login, um editor e um redator, com a key; a lupa do topo busca na lista aberta. Depois, o
 // designer abre as Produções e pega o card da Entrada (o "Pegar"), sem o Teable. Claro e escuro, no computador; e o
 // celular, só consulta. Nomes, e-mails e claquetes fictícios. Com CAPTURAS=pasta, grava as capturas (densidade 2).

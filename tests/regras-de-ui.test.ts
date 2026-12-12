@@ -1,12 +1,12 @@
 /* A checagem das regras de UI (#447): as regras do `CLAUDE.md` viram teste. Falha com cor solta fora dos tokens, "unha",
-   check verde e componente novo em `src/ui` sem linha no catálogo. O que já existia e quebra a regra está nas listas de
+   check verde, o `Rabisco` fora da barra do topo e componente novo em `src/ui` sem linha no catálogo. O que já existia e quebra a regra está nas listas de
    `tests/ui-excecoes.ts` (cada uma com o motivo): só coisa nova falha. A prova de que a checagem pega fica no fim: um CSS
    e um TSX de exemplo, montados aqui, em memória. */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { acharChecksVerdes, acharCoresSoltas, acharImagensEmPorcentagem, acharUnhas, caixasComProporcao, componentesExportados, nomesDoCatalogo, semComentarios, type Achado } from '../src/modelo/checagemDeUi';
-import { CHECKS_VERDES_CONHECIDOS, CORES_SOLTAS_CONHECIDAS, SEM_LINHA_NO_CATALOGO, UNHAS_CONHECIDAS, type ExcecaoDeArquivo } from './ui-excecoes';
+import { acharChecksVerdes, acharCoresSoltas, acharImagensEmPorcentagem, acharRabiscosForaDoTopo, acharUnhas, caixasComProporcao, componentesExportados, nomesDoCatalogo, semComentarios, type Achado } from '../src/modelo/checagemDeUi';
+import { CHECKS_VERDES_CONHECIDOS, CORES_SOLTAS_CONHECIDAS, RABISCOS_FORA_DO_TOPO_CONHECIDOS, SEM_LINHA_NO_CATALOGO, UNHAS_CONHECIDAS, type ExcecaoDeArquivo } from './ui-excecoes';
 
 const RAIZ = join(__dirname, '..');
 const listar = (dir: string): string[] => readdirSync(dir).flatMap((n) => (statSync(join(dir, n)).isDirectory() ? listar(join(dir, n)) : [join(dir, n)]));
@@ -40,6 +40,11 @@ describe('as regras de UI (#447)', () => {
     expect(novos(achados, CHECKS_VERDES_CONHECIDOS), 'o estado vai na BolinhaDeEstado').toEqual([]);
   });
 
+  it('o rabisco só na barra do topo: as abas de dentro da página são sóbrias (a AbaDaLista, as AbasDeTexto)', () => {
+    const achados = arquivos.flatMap((f) => acharRabiscosForaDoTopo(f.nome, f.conteudo));
+    expect(novos(achados, RABISCOS_FORA_DO_TOPO_CONHECIDOS), 'fora do topo, a aba vai sem rabisco e sem laranja: use a AbaDaLista ou as AbasDeTexto').toEqual([]);
+  });
+
   it('nenhuma imagem com width/height em % dentro de caixa com aspect-ratio, fora do position: absolute (#537)', () => {
     const caixas = new Set(arquivos.filter((f) => f.nome.endsWith('.css')).flatMap((f) => caixasComProporcao(f.conteudo)));
     const achados = arquivos.filter((f) => f.nome.endsWith('.css')).flatMap((f) => acharImagensEmPorcentagem(f.nome, f.conteudo, caixas));
@@ -64,7 +69,7 @@ describe('as regras de UI (#447)', () => {
     const existentes = new Set(arquivos.map((a) => a.nome));
     const velhas = Object.entries(SEM_LINHA_NO_CATALOGO).flatMap(([arq, e]) => e.nomes.filter((n) => catalogo.has(n)).map((n) => `${arq}: ${n}`));
     expect(velhas, 'já está no catálogo: tire da lista').toEqual([]);
-    for (const lista of [CORES_SOLTAS_CONHECIDAS, UNHAS_CONHECIDAS, CHECKS_VERDES_CONHECIDOS, SEM_LINHA_NO_CATALOGO]) {
+    for (const lista of [CORES_SOLTAS_CONHECIDAS, UNHAS_CONHECIDAS, CHECKS_VERDES_CONHECIDOS, RABISCOS_FORA_DO_TOPO_CONHECIDOS, SEM_LINHA_NO_CATALOGO]) {
       for (const [arq, e] of Object.entries(lista)) {
         expect(existentes.has(arq), `${arq} sumiu: tire a exceção`).toBe(true);
         expect(e.motivo.length, `${arq}: falta o motivo`).toBeGreaterThan(15);
@@ -116,6 +121,17 @@ export function Exemplo() {
     expect(acharChecksVerdes('src/ui/Exemplo.tsx', tsx).map((a) => a.linha)).toEqual([5]);
     const cssCheck = '.lista .certo { color: var(--ok); }\n.lista .bolinha { color: var(--ok); }\n.menu-item::after { content: "✓"; color: var(--ultra); }';
     expect(acharChecksVerdes('src/ui/exemplo.css', cssCheck).map((a) => a.trecho)).toEqual(['.lista .certo']);
+  });
+
+  it('acusa o Rabisco fora da barra do topo, e deixa passar o do topo e o do comentário', () => {
+    const tsx = `
+export function Abas() {
+  return <span className="rot">Pessoas <Rabisco /></span>; {/* o <Rabisco /> do comentário não conta */}
+}
+`;
+    expect(acharRabiscosForaDoTopo('src/ui/Exemplo.tsx', tsx).map((a) => a.linha)).toEqual([3]);
+    expect(acharRabiscosForaDoTopo('src/ui/SeletorDeArea.tsx', tsx)).toEqual([]);
+    expect(acharRabiscosForaDoTopo('src/ui/Exemplo.tsx', '<RabiscoGrande />')).toEqual([]);
   });
 
   it('acusa o componente exportado que o catálogo não cita', () => {

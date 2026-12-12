@@ -2,11 +2,12 @@
    - cor solta (hex, rgb, hsl... literal) fora da definição dos tokens;
    - "unha" (borda colorida grossa na esquerda do item);
    - check verde (o ícone check com a cor de sucesso);
-   - imagem com width/height em % dentro de caixa com aspect-ratio (#537: no WebKit, trava a rolagem).
+   - imagem com width/height em % dentro de caixa com aspect-ratio (#537: no WebKit, trava a rolagem);
+   - o `Rabisco` fora da barra do topo (as abas de dentro da página são sóbrias).
    A lista de exceções conhecidas mora em `tests/ui-excecoes.ts`: o que já existe e quebra a regra fica lá, com o
    motivo, e a checagem só falha com coisa nova. Aqui só a leitura, sem arquivo. */
 
-export type TipoDeAchado = 'cor-solta' | 'unha' | 'check-verde' | 'imagem-em-porcentagem';
+export type TipoDeAchado = 'cor-solta' | 'unha' | 'check-verde' | 'imagem-em-porcentagem' | 'rabisco-fora-do-topo';
 
 export interface Achado {
   tipo: TipoDeAchado;
@@ -111,6 +112,16 @@ export function acharUnhas(arquivo: string, conteudo: string): Achado[] {
     for (const m of l.matchAll(/(?:box-shadow|boxShadow)\s*[:=]\s*['"`]?\s*inset\s+(-?\d*\.?\d+)px\s+0(?:px)?\s+0(?:px)?\b/g)) if (Number(m[1]) >= 2) push(m[0]);
   });
   return achados;
+}
+
+/** Os arquivos da barra do topo, o único lugar do `Rabisco` (o caminho aberto, nos `CaminhosDoTopo`). */
+export const ARQUIVOS_DO_TOPO = ['src/ui/SeletorDeArea.tsx'];
+
+/** O `<Rabisco />` fora da barra do topo: as abas de dentro da página (a `AbaDaLista`, as `AbasDeTexto`) são sóbrias. */
+export function acharRabiscosForaDoTopo(arquivo: string, conteudo: string): Achado[] {
+  if (!arquivo.endsWith('.tsx') || ARQUIVOS_DO_TOPO.includes(arquivo)) return [];
+  const texto = semComentarios(conteudo, false);
+  return [...texto.matchAll(/<Rabisco\b[^>]*>/g)].map((m): Achado => ({ tipo: 'rabisco-fora-do-topo', arquivo, linha: texto.slice(0, m.index ?? 0).split('\n').length, trecho: m[0].slice(0, 60) }));
 }
 
 /** "Check verde": o ícone `certo` (ou o glifo ✓) na cor de sucesso. No CSS, a regra que fala do certo/✓ e põe `--ok`
