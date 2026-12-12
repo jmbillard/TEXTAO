@@ -1,5 +1,5 @@
 import { artesNaClaquete } from '../modelo/pauta';
-import { createContext, Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as PointerDoReact, type ReactNode } from 'react';
+import { createContext, Fragment, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as PointerDoReact, type ReactNode } from 'react';
 import { apelidoDaProducao, useApelidos } from '../dados/apelidos';
 import { lembrarAOrdemDosCards, lembrarOQuadro, lerEscolhasDaArte, ordemDosCardsLembrada, quadroLembrado } from '../dados/armazenamento';
 import { podarAOrdemDosCards, type EscolhaDoQuadro, type OrdemDosCards } from '../modelo/quadroDasProducoes';
@@ -361,6 +361,8 @@ export interface FormaDoCard {
   /** a marca "mudou" (#271): outra pessoa mudou o card depois da última vez que você o abriu; a etiqueta dos novos, no
       lugar do "novo", que entra e sai pela vaga (sem a opção, a tela não tem a marca) */
   mudou?: boolean;
+  /** no `leve`: a coluna mistura as etapas (sem "Separar em etapas"), e a bolinha da etapa vai ao lado da claquete */
+  etapa?: boolean;
   /** #440: o tamanho do card no Kanban, o da coluna: o compacto (o de uma linha, #412: as bolinhas, o título cortado no
       fim e a atração embaixo), o médio (sem a lista das artes: a conta e o prazo) e o completo (com a lista das artes).
       Sem a opção, o de início da etapa (a Entrada no médio, a Produzindo no completo e a Entregue no compacto). */
@@ -701,7 +703,7 @@ function CardDeAntes({ c, hoje, acoes, abrir, extra, como: Tag = 'li', forma: { 
     artes, que mostra a lista ali mesmo; no pé, as pessoas (a sua primeiro; o clique nela tira você) com o "+", e o
     prazo, só quando existe. O prioritário tem o fundo diferente. Na densidade `linha` (a Lista no celular em pé), uma
     linha baixa: a claquete, a praça, a atração cortada, as bolinhas pequenas e a conta das artes. */
-function CardLeve({ c, hoje, acoes, abrir, como: Tag = 'li', forma: { densidade = 'card', sigla = false, tomDe, mudou } }: { c: CardDaProducao; hoje: string; acoes: Acoes | null; abrir: (el: HTMLElement) => void; como?: 'li' | 'div'; forma: FormaDoCard }) {
+function CardLeve({ c, hoje, acoes, abrir, como: Tag = 'li', forma: { densidade = 'card', sigla = false, tomDe, mudou, etapa: comEtapa = false } }: { c: CardDaProducao; hoje: string; acoes: Acoes | null; abrir: (el: HTMLElement) => void; como?: 'li' | 'div'; forma: FormaDoCard }) {
   useApelidos();
   const apelido = apelidoDaProducao(c.producao ?? c.id);
   const versoes = versoesDoCard(c);
@@ -735,12 +737,22 @@ function CardLeve({ c, hoje, acoes, abrir, como: Tag = 'li', forma: { densidade 
       </GrifoDaPrioridade>
     </span>
   );
+  const daEtapa = comEtapa && (
+    <span className="prod-leve-etapa" title={ROTULO_DA_COLUNA[c.etapa]}>
+      <BolinhaDeEstado estado={c.etapa} />
+    </span>
+  );
+  // o nome do card para o leitor de tela: "claquete · etapa · prazo"; a dica do teclado na descrição
+  const nomeLido = [tituloDoFilme || (nome ? nomeESeloNaTela(nome, c.letraEVersao).nome : 'Sem claquete'), ROTULO_DA_COLUNA[c.etapa], c.etapa !== 'entregue' && c.prazo ? `prazo ${prazoEscrito(c.prazo, hoje)}` : ''].filter(Boolean).join(' · ');
+  const idDaDica = useId();
+  const temPe = c.designers.length > 0 || !!acoes?.mais || !!c.semCard || temPrazoAVista(c, false);
   const daPraca = sigla && c.praca && <SeloDaPraca praca={c.praca} className="prod-leve-sigla" tam={linha ? 10 : 11} />;
   const voceDesigner = voce?.papel === 'designer' ? voce.nome : null;
   const designerPeloNome = (n: string) => ({ nome: n, email: pessoas.find((p) => nomeComparavel(p.nome) === nomeComparavel(n))?.email ?? '', papel: 'Designer' });
   const cabeca = (
     <span className="prod-leve-cabeca">
       <span className="prod-leve-titulo">
+        {daEtapa}
         {claquete}
         {daPraca}
       </span>
@@ -765,6 +777,9 @@ function CardLeve({ c, hoje, acoes, abrir, como: Tag = 'li', forma: { densidade 
       data-densidade={densidade}
       aria-busy={acoes?.indo || undefined}
       tabIndex={0}
+      role="button"
+      aria-label={nomeLido}
+      aria-describedby={idDaDica}
       aria-haspopup="dialog"
       onClick={(e) => cliqueDeAbrir(e) && abrir(e.currentTarget)}
       {...adiantar}
@@ -790,15 +805,19 @@ function CardLeve({ c, hoje, acoes, abrir, como: Tag = 'li', forma: { densidade 
         setTimeout(focar, 0);
       }}
     >
+      <span id={idDaDica} hidden>
+        {acoes ? 'Enter ou espaço abre o card; as setas ← e → mudam a etapa.' : 'Enter ou espaço abre o card.'}
+      </span>
       {linha ? (
         <>
           {c.poster && <PosterDoFilme key={c.poster} src={c.poster} />}
           <span className="prod-leve-texto">
             <span className="prod-leve-titulo">
+              {daEtapa}
               {claquete}
               {daPraca}
             </span>
-            <span className="prod-leve-atracao">{c.atracao || 'sem atração'}</span>
+            {c.atracao && <span className="prod-leve-atracao">{c.atracao}</span>}
           </span>
           {c.designers.length > 0 && (
             <span className="prod-bolinhas prod-leve-gente">
@@ -848,16 +867,22 @@ function CardLeve({ c, hoje, acoes, abrir, como: Tag = 'li', forma: { densidade 
               </ListaDasArtes>
             </Dobra>
           )}
-          <span className="prod-pe prod-leve-pe">
-            <GenteDoCard c={c} designers={c.designers} voce={voceDesigner} acoes={acoes} />
-            {c.semCard && <span className="prod-sem-card">sem card</span>}
-            {c.etapa !== 'entregue' && temPrazoAVista(c, false) && (
-              <span className="prod-leve-prazo">
-                <Icone nome="calendario" tam={13} traco={1.9} />
-                <PrazoDoCardNaTela c={c} hoje={hoje} sugerir={false} />
-              </span>
-            )}
-          </span>
+          {temPe && (
+            <span className="prod-pe prod-leve-pe">
+              <GenteDoCard c={c} designers={c.designers} voce={voceDesigner} acoes={acoes} />
+              {c.semCard && (
+                <span className="prod-leve-sem-card" title="sem card no Trello" role="img" aria-label="sem card no Trello">
+                  <Icone nome="semCard" tam={14} traco={1.9} />
+                </span>
+              )}
+              {c.etapa !== 'entregue' && temPrazoAVista(c, false) && (
+                <span className="prod-leve-prazo">
+                  <Icone nome="calendario" tam={13} traco={1.9} />
+                  <PrazoDoCardNaTela c={c} hoje={hoje} sugerir={false} />
+                </span>
+              )}
+            </span>
+          )}
         </>
       )}
     </Tag>
@@ -1615,9 +1640,9 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
     return a.indo ? 'O card ainda está mudando: espere um instante.' : null;
   };
   /** O card do quadro (#520): o card leve, com as ações (sem as setas e sem o arrasto de antes: o quadro arrasta). */
-  const cardDoQuadro = (c: CardDaProducao, o: { sigla: boolean; densidade: 'card' | 'linha' }) => {
+  const cardDoQuadro = (c: CardDaProducao, o: { sigla: boolean; densidade: 'card' | 'linha'; etapa?: boolean }) => {
     const a = acoes(c);
-    return <CardDaTela como="div" c={c} hoje={hoje} acoes={a && { ...a, arrastar: null, botoes: false }} abrir={(el) => abrirAProducao(c, el)} forma={{ forma: 'leve', sigla: o.sigla, densidade: o.densidade, tomDe }} />;
+    return <CardDaTela como="div" c={c} hoje={hoje} acoes={a && { ...a, arrastar: null, botoes: false }} abrir={(el) => abrirAProducao(c, el)} forma={{ forma: 'leve', sigla: o.sigla, densidade: o.densidade, etapa: o.etapa, tomDe }} />;
   };
   /** A ordem livre dos cards (#520): vale na hora; o servidor guarda só os cards que ainda estão no quadro. */
   const mudarAOrdemDosCards = (o: OrdemDosCards) => {

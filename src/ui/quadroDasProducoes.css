@@ -127,10 +127,17 @@
 .prod-card.leve.alta { --fundo-do-card: var(--falta-fundo); background: var(--fundo-do-card); }
 .prod-card.leve.seu { background: var(--fundo-do-card); }
 .prod-leve-pilulas { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; }
+/* a pílula mostra o nome do status na Dica (o hover e o dedo que segura): no toque, a área de pegar passa da pílula */
+@media (pointer: coarse) { .prod-leve-pilulas > .so-cor { position: relative; } .prod-leve-pilulas > .so-cor::after { content: ''; position: absolute; inset: -12px -3px; } }
 .prod-leve-cabeca { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .prod-leve-titulo { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .prod-leve-titulo > .prod-claquete { flex: 1 1 auto; min-width: 0; font-size: 13.5px; line-height: 1.35; overflow-wrap: anywhere; }
 /* a etiqueta da praça é o `SeloDaPraca` (seloDaPraca.css) */
+/* na coluna que mistura as etapas, a bolinha da etapa antes da claquete, no meio da primeira linha */
+.prod-leve-etapa { flex: none; align-self: flex-start; display: inline-flex; align-items: center; height: calc(13.5px * 1.35); }
+.prod-card.leve[data-densidade='linha'] .prod-leve-etapa { height: 18px; }
+/* o "sem card" em ícone, com a dica */
+.prod-leve-sem-card { display: inline-flex; flex: none; color: var(--tinta3); }
 .prod-leve-atracao { display: flex; align-items: flex-start; gap: 6px; min-width: 0; color: var(--tinta3); font: 400 13px/1.35 var(--sans); overflow-wrap: anywhere; }
 .prod-leve-atracao > svg { flex: none; margin-top: 2px; }
 .prod-leve-artes { --dobra: 280ms; }
@@ -172,7 +179,7 @@
 .barra-das-artes-botao { width: 100%; padding: 4px 0; margin-top: 6px; margin-bottom: -4px; border: 0; border-radius: 6px; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .barra-das-artes-botao:hover .barra-das-artes-conta, .barra-das-artes-botao[aria-expanded='true'] .barra-das-artes-conta { color: var(--tinta); }
 .barra-das-artes-botao:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
-@media (pointer: coarse) { .barra-das-artes-botao { padding: 10px 0; margin-block: 0 -10px; } }
+@media (pointer: coarse) { .barra-das-artes-botao { display: flex; align-items: center; min-height: 44px; padding: 0; margin-block: -6px -14px; } }
 
 /* a densidade "linha" (a Lista no celular em pé): uma linha baixa */
 .prod-card.leve[data-densidade='linha'] { flex-direction: row; align-items: center; gap: 10px; padding: 7px 12px; border-radius: 10px; }

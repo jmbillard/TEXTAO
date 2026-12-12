@@ -42,6 +42,8 @@ export function passaPelaTela(de: Caixa | undefined, para: Caixa, tela: { largur
  * @param esmaecer com prefers-reduced-motion, o que mudou esmaece (padrão); sem ele, nada anima (a troca de visão, #223)
  * @param dentro o que desliza dentro de outro que também desliza (a claquete na posição do Montar, #261): o elemento
  *   desconta o deslize do de fora (pelo seletor e pelo atributo dele), para não andar em dobro
+ * @param crescer o que ficou maior (a coluna e o card na troca entre Kanban e Lista) cresce do tamanho de antes até o novo,
+ *   pelo recorte, junto com o deslize
  * @param semCorte o ancestral que corta o que passa da borda dele (a coluna das Produções): enquanto um item desliza
  *   dentro dele, ganha a classe `sem-corte` e o item aparece no caminho todo. #535: era um `:has(.deslizando)` no CSS, e
  *   cada card que começava ou acabava de deslizar recalculava o estilo da tela inteira
@@ -53,7 +55,7 @@ export function useDeslize(
   seletor: string,
   atributo: string,
   disposicao: string,
-  { chegada = true, maximo = MAX_DESLIZANDO, atraso, esmaecer = true, dentro, semCorte }: { chegada?: boolean; maximo?: number; atraso?: (e: HTMLElement) => number; esmaecer?: boolean; dentro?: { seletor: string; atributo: string }; semCorte?: string } = {},
+  { chegada = true, maximo = MAX_DESLIZANDO, atraso, esmaecer = true, dentro, semCorte, crescer = false }: { chegada?: boolean; maximo?: number; atraso?: (e: HTMLElement) => number; esmaecer?: boolean; dentro?: { seletor: string; atributo: string }; semCorte?: string; crescer?: boolean } = {},
 ) {
   const ultima = useRef('');
   const fotografar = () => {
@@ -106,6 +108,12 @@ export function useDeslize(
       const fora = deslizeDeFora(e);
       const dx = de.left - para.left - fora.x;
       const dy = de.top - para.top - fora.y;
+      const dw = crescer ? Math.max(0, para.width - de.width) : 0;
+      const dh = crescer ? Math.max(0, para.height - de.height) : 0;
+      if (dw > 0.5 || dh > 0.5) {
+        const raio = getComputedStyle(e).borderTopLeftRadius;
+        return [{ e, quadros: [{ transform: `translate(${dx}px, ${dy}px)`, clipPath: `inset(0 ${dw}px ${dh}px 0 round ${raio})` }, { transform: 'none', clipPath: `inset(0 0 0 0 round ${raio})` }], de, para }];
+      }
       return Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5 ? [{ e, quadros: [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], de, para }] : [];
     });
     if (mudancas.length > maximo) return;

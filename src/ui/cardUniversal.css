@@ -51,6 +51,8 @@
 .prod-poster.reserva .capa-sem-poster { padding: 4px; }
 .prod-poster.reserva .capa-sem-poster svg { left: 50%; top: 50%; transform: translate(-50%, -50%); }
 .prod-poster.reserva .capa-sem-poster-titulo, .prod-poster.reserva .capa-sem-poster-ano { display: none; }
+/* a imagem que ainda carrega fica escondida atrás da capa reserva (nunca o ícone da imagem quebrada) */
+.prod-poster-carregando { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .cu-com-poster { grid-column: 1 / -1; display: flex; align-items: flex-start; gap: 12px; min-width: 0; --topo-do-texto: 8px; }
 .cu-com-poster-texto { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px 12px; min-width: 0; }
 .cu-titulo-linha { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-height: 34px; }

@@ -92,13 +92,32 @@ export function BalaoDaPessoa({ p, ancora, tirar, trocar, fechar }: { p: PessoaD
     claquete e alinhado pelo topo do texto dela. Só no card com um filme só; sem a imagem (o pedido falha), some, e a
     claquete fica com a largura inteira. Com `reserva` (#522, o card do filme no quadro), em vez de sumir mostra a capa
     reserva do app, o ícone do filme sobre o papel tingido: nunca o quadrado vazio nem a imagem quebrada. */
+/** As imagens de pôster que já carregaram nesta visita: de novo na tela (a troca para a Lista), entram direto. */
+const postersCarregados = new Set<string>();
+
 export function PosterDoFilme({ src, reserva = false }: { src?: string | null; reserva?: boolean }) {
   const [falhou, setFalhou] = useState(false);
-  if (src && !falhou) return <img className="prod-poster" src={src} alt="" loading="lazy" onError={() => setFalhou(true)} />;
-  if (!reserva) return null;
+  const [carregou, setCarregou] = useState(() => !!src && postersCarregados.has(src));
+  if (src && !falhou && carregou) return <img className="prod-poster" src={src} alt="" onError={() => setFalhou(true)} />;
+  // enquanto a imagem carrega (auditoria, 12/12/2026), a capa reserva no lugar dela, nunca a imagem quebrada
+  const carregando = !!src && !falhou;
+  if (!reserva && !carregando) return null;
   return (
     <span className="prod-poster reserva" aria-hidden="true">
       <CapaReserva icone="filme" nome="" />
+      {carregando && (
+        <img
+          className="prod-poster-carregando"
+          src={src}
+          alt=""
+          loading="lazy"
+          onLoad={() => {
+            postersCarregados.add(src);
+            setCarregou(true);
+          }}
+          onError={() => setFalhou(true)}
+        />
+      )}
     </span>
   );
 }

@@ -50,7 +50,7 @@ export interface PropsDoQuadro {
   /** quem vê os associados lado a lado: o associado embaixo do primeiro, um bloco só */
   ladoALado?: boolean;
   /** o card (o `CardDaTela` leve), com a praça à vista ou não e a densidade */
-  card: (c: CardDaProducao, o: { sigla: boolean; densidade: 'card' | 'linha' }) => ReactNode;
+  card: (c: CardDaProducao, o: { sigla: boolean; densidade: 'card' | 'linha'; etapa?: boolean }) => ReactNode;
   /** por que a pessoa não muda a etapa deste card (null: muda) */
   recusaDeMudar: (c: CardDaProducao) => string | null;
   /** muda a etapa (o arrasto aceito), com a caixinha do desfazer de quem usa */
@@ -307,7 +307,7 @@ export function MenuDaColuna({ nome, separar, subgrupo, sentido, ordenar, atraco
 
 /** Os cards de uma lista, cada um no lugar dele: com o card no ar, a marca de onde ele saiu; a vaga de chegada; lado a
     lado, os associados embaixo do primeiro. */
-function ListaDeCards({ k, lista, sigla, densidade, card, marca }: { k: string; lista: CardComAssociados[]; sigla: boolean; densidade: 'card' | 'linha'; card: PropsDoQuadro['card']; marca: (k: string, id: string) => boolean }) {
+function ListaDeCards({ k, lista, sigla, etapa, densidade, card, marca }: { k: string; lista: CardComAssociados[]; sigla: boolean; /** a coluna mistura as etapas: a bolinha da etapa no card */ etapa: boolean; densidade: 'card' | 'linha'; card: PropsDoQuadro['card']; marca: (k: string, id: string) => boolean }) {
   const chaves = useChavesDaLista(lista.map((c) => c.id));
   return (
     <ul className="quadro-cards">
@@ -317,7 +317,7 @@ function ListaDeCards({ k, lista, sigla, densidade, card, marca }: { k: string; 
           return (
             <MarcaDoLugar estado={chegada ? 'chegada' : marca(k, x.c.id) ? 'marca' : ''} de={x.c.id}>
               {[x.c, ...(x.c.associados ?? [])].map((c, i) => {
-                const este = card(chegada ? { ...c, id: c.id.slice(0, -CHEGADA.length) } : c, { sigla, densidade });
+                const este = card(chegada ? { ...c, id: c.id.slice(0, -CHEGADA.length) } : c, { sigla, densidade, etapa });
                 return i === 0 ? <div key={c.id}>{este}</div> : <LigacaoDosAssociados key={c.id}>{este}</LigacaoDosAssociados>;
               })}
             </MarcaDoLugar>
@@ -416,15 +416,16 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
   const comecar = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || noAr) return;
     const alvo = e.target as HTMLElement;
-    if (alvo.closest('button, a, input, [role="button"]') && !alvo.closest('.barra-das-artes-botao')) return;
+    if (alvo.closest('button, a, input, [role="button"]:not(.prod-card)') && !alvo.closest('.barra-das-artes-botao')) return;
     const lugar = alvo.closest<HTMLElement>('.quadro-lugar[data-de]');
     const colEl = lugar?.closest<HTMLElement>('[data-alvo]');
     const de = colEl?.dataset.alvo;
     const c = lugar && de ? achar(de, lugar.dataset.de!) : undefined;
     if (!lugar || !de || !c) return;
     const toque = e.pointerType === 'touch';
-    // no dedo, segurar o título é o menu da prioridade (o grifo): o card levanta segurando o resto dele
-    if (toque && alvo.closest('.grifo-prioridade')) return;
+    // no dedo, segurar o título é o menu da prioridade (o grifo), e segurar a pílula mostra o nome do status (a Dica): o
+    // card levanta segurando o resto dele
+    if (toque && alvo.closest('.grifo-prioridade, .prod-leve-pilulas')) return;
     const r = lugar.getBoundingClientRect();
     const x0 = e.clientX;
     const y0 = e.clientY;
@@ -580,14 +581,21 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
     }, 400);
   });
   // o deslize: as colunas que mudam de lugar (a alça, as que aparecem) e os cards que mudam de lugar na lista
-  useDeslize(quadro, '.quadro-coluna:not([data-no-ar] .quadro-coluna)', 'data-alvo', vistos.map((x) => `${x.j.id}:${x.colunas.map((c) => c.id).join('+')}`).join(','), { chegada: false, esmaecer: false, maximo: Infinity });
-  useDeslize(quadro, '.quadro-cards > .vaga-y:not(.saindo) > .vaga-dentro > .quadro-lugar[data-de]', 'data-de', JSON.stringify([vistos.map((x) => x.colunas.map((c) => c.cards.map((y) => `${y.id}:${y.etapa}`))), p.ordem, escolha.subgrupo, escolha.subgrupos, escolha.semSeparar, filtros]), { chegada: false, esmaecer: false });
+  // F5 (auditoria, 12/12/2026): na troca entre Kanban e Lista, as colunas e os cards deslizam até o lugar novo e crescem
+  // até a largura nova; com o movimento reduzido, troca direto
+  const linhasAntes = useRef(linhas);
+  const trocouOLayout = linhasAntes.current !== linhas;
+  useLayoutEffect(() => {
+    linhasAntes.current = linhas;
+  });
+  useDeslize(quadro, '.quadro-coluna:not([data-no-ar] .quadro-coluna)', 'data-alvo', `${linhas}|${vistos.map((x) => `${x.j.id}:${x.colunas.map((c) => c.id).join('+')}`).join(',')}`, { chegada: false, esmaecer: false, maximo: Infinity, crescer: trocouOLayout });
+  useDeslize(quadro, '.quadro-cards > .vaga-y:not(.saindo) > .vaga-dentro > .quadro-lugar[data-de]', 'data-de', JSON.stringify([linhas, vistos.map((x) => x.colunas.map((c) => c.cards.map((y) => `${y.id}:${y.etapa}`))), p.ordem, escolha.subgrupo, escolha.subgrupos, escolha.semSeparar, filtros]), { chegada: false, esmaecer: false, ...(trocouOLayout ? { maximo: Infinity, crescer: true, dentro: { seletor: '.quadro-coluna', atributo: 'data-alvo' } } : {}) });
 
   const sobre = noAr?.sobre ?? null;
   const aceita = sobre && ('etapa' in sobre.resultado || ('nada' in sobre.resultado && sobre.k === noAr!.de && !subgrupoEm(sobre.k)));
 
   const marcaEm = (k: string, id: string) => (noAr?.de === k && noAr.c.id === id) || marcaQueFecha === `${k}|${id}`;
-  const cards = (k: string, lista: CardComAssociados[], sigla: boolean) => <ListaDeCards k={k} lista={lista} sigla={sigla} densidade={densidade} card={p.card} marca={marcaEm} />;
+  const cards = (k: string, lista: CardComAssociados[], sigla: boolean, etapa: boolean) => <ListaDeCards k={k} lista={lista} sigla={sigla} etapa={etapa} densidade={densidade} card={p.card} marca={marcaEm} />;
 
   const coluna = (j: ConjuntoDoQuadro, col: ColunaDoQuadro, nColunas: number) => {
     const k = `${j.id}/${col.id}`;
@@ -605,11 +613,13 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
     const sigla = j.blocos.length > 1;
     const blocos = (cards: CardDaProducao[]) => emBlocosDosAssociados(cards, ladoALado);
     const subgrupo = subgrupoDaColuna(escolha, j.id, col.id);
+    // a coluna que mistura as etapas (sem "Separar em etapas"): a bolinha da etapa em cada card, menos no subgrupo da etapa
+    const misturada = col.inteira && subgrupo !== 'etapa' && new Set(col.cards.map((c) => c.etapa)).size > 1;
     let corpo: ReactNode;
     if (!subgrupo) {
       const ids = livre.map((c) => c.id);
       const naTela = chegaAqui ? comOCardAntes(ids, chegaAqui.id, sobre!.antes).map((id) => (id === chegaAqui.id ? chegaAqui : livre.find((c) => c.id === id)!)) : livre;
-      corpo = naTela.length ? cards(k, blocos(naTela), sigla) : null;
+      corpo = naTela.length ? cards(k, blocos(naTela), sigla, misturada) : null;
     } else {
       const comChegada = chegaAqui ? [...doFiltro, chegaAqui] : doFiltro;
       const porSubgrupo = { dia: porDia, status: porStatus, etapa: porEtapa }[subgrupo];
@@ -631,7 +641,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
                   alternar={() => setSubEscolhidos((r) => ({ ...r, [ks]: !fechado }))}
                 />
                 <Dobra dobrada={fechado}>
-                  {cards(k, blocos(s.cards), sigla)}
+                  {cards(k, blocos(s.cards), sigla, misturada)}
                 </Dobra>
               </div>
             );
