@@ -263,6 +263,12 @@ export function pracasDeFabrica(env: Ambiente = {}): Praca[] {
 
 const textos = (v: unknown) => (Array.isArray(v) ? v.map((x) => comparavel(String(x ?? ''))).filter(Boolean) : []);
 
+/** A praça que só pode vir do campo Praça do card (#560): a IN (INTER), que tem opção no Trello. A regra "termina em" e a
+    "começa com" não valem para ela. */
+export function soPeloCampo(p: { sigla: string; semOpcao?: boolean }): boolean {
+  return !p.semOpcao && (p.sigla === 'IN' || p.sigla === SIGLA_ANTIGA.IN);
+}
+
 /** Uma praça salva, com o que faltar preenchido; null se não tem sigla. */
 export function pracaSalva(v: unknown): Praca | null {
   if (!v || typeof v !== 'object') return null;
@@ -276,7 +282,7 @@ export function pracaSalva(v: unknown): Praca | null {
   const lida = r?.onde === 'fim' || r?.onde === 'comeco' || (r?.onde === 'etiqueta' && semOpcao) || (r?.onde === 'campo' && !semOpcao) ? r.onde : null;
   // #560: a Internacional salva antes, com a regra pela claquete, passa a vir do campo do card; as palavras dela seguem
   // no "também lida como", que lê a opção do Trello
-  const internacionalAntiga = !semOpcao && (sigla === 'IN' || sigla === SIGLA_ANTIGA.IN) && (lida === 'fim' || lida === 'comeco');
+  const internacionalAntiga = soPeloCampo({ sigla, semOpcao }) && (lida === 'fim' || lida === 'comeco');
   const onde = internacionalAntiga ? 'campo' : lida;
   const tambem = textos(o.tambem);
   // #560: o JSON salvo antes das letras e do ícone fica com os de fábrica da sigla

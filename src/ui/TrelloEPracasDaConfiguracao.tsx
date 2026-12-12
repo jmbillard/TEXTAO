@@ -3,7 +3,7 @@ import { temConector, type SecaoCard, type SecaoPracas } from '../dados/armazena
 import { CHAVE_DO_CAMPO, ONDE_DA_REGRA, PONTAS, CAMPO_PRACA, chaveDa, desfazerAMao, estadoDasPracas, pontasDa, type Ligacao, type LigacoesDasPracas, type Ponta, type QuadroLido } from '../modelo/ligarPeloNome';
 import { ITENS_DO_CARD, NOME_DO_TIPO, type EstadoDoCard, type ItemDoCard, type LigacoesDoCard } from '../modelo/ligarOCard';
 import { nomeDaPagina } from '../modelo/paginasDaConfiguracao';
-import { ICONE_DA_PRACA, letrasDoTexto, pracaSemOpcaoDoCard, problemaDasLetras, reconhecerPraca, type Praca, type RegraDaPraca } from '../modelo/pracas';
+import { ICONE_DA_PRACA, letrasDoTexto, pracaSemOpcaoDoCard, problemaDasLetras, reconhecerPraca, soPeloCampo, type Praca, type RegraDaPraca } from '../modelo/pracas';
 import { Dobra } from './ArtesQueRecolhem';
 import { EscolhaNoBalao } from './BalaoDeEscolha';
 import { OPCOES_DO_ICONE, SeloDaPraca } from './SeloDaPraca';
@@ -507,6 +507,10 @@ function EditorDaRegra({ praca, todas, mudar, tornarPadrao, fechar }: { praca: P
   return (
     <div className="cfg-editor" role="group" aria-label={`Editar ${praca.nome}`}>
       <IdentidadeDaPraca praca={praca} todas={todas} mudar={mudar} />
+      {soPeloCampo(praca) ? (
+        // #560: a IN só vem do campo do card; com uma opção só, a regra é texto fixo, sem seletor
+        <p className="cfg-regra-fixa">{ONDE_DA_REGRA.campo}</p>
+      ) : (
       <div className="cfg-editor-onde" role="radiogroup" aria-label="De onde vem a praça">
         {(
           [
@@ -535,6 +539,7 @@ function EditorDaRegra({ praca, todas, mudar, tornarPadrao, fechar }: { praca: P
           </button>
         ))}
       </div>
+      )}
       {onde === 'campo' && <p className="cfg-explica">A claquete não diz a praça. Vale a opção do campo Praça do card{temConector('trello') ? ' no Trello' : ''}; o card sem ela fica na padrão.</p>}
       {onde !== 'nenhuma' && onde !== 'campo' && (
         <label className="cfg-editor-campo">

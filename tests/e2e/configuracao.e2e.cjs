@@ -995,10 +995,15 @@ async function seloDaPraca(navegador, url, app, tema) {
   assert.equal((await regra(p, 'SP').locator('.cfg-sigla').textContent()).trim(), 'SA');
   await semRolagemDeLado(p, `selo ${nome}, editor aberto`);
   await capturar(p, `61-editor-aberto-${nome}`);
+  assert.deepEqual(await textos(editor.locator('[role="radio"]')), ['termina em', 'começa com', 'pelo campo do card', 'sem regra']);
   // a IN: no editor, a regra "pelo campo do card"
   await editor.locator('.botao', { hasText: 'Pronto' }).click();
   await regra(p, 'IN').locator('.cfg-ed.regra').click();
-  assert.equal(await regra(p, 'IN').locator('.cfg-editor [role="radio"][aria-checked="true"]').textContent(), 'pelo campo do card');
+  // com uma regra só, texto fixo: sem seletor, sem "termina em" nem "começa com"
+  assert.equal(await regra(p, 'IN').locator('.cfg-editor [role="radiogroup"]').count(), 0);
+  assert.equal((await regra(p, 'IN').locator('.cfg-editor .cfg-regra-fixa').textContent()).trim(), 'pelo campo do card');
+  const editorDaIn = (await regra(p, 'IN').locator('.cfg-editor').textContent()) ?? '';
+  assert.ok(!/termina em|começa com/.test(editorDaIn), 'o editor da IN não oferece termina em nem começa com');
   assert.match(await regra(p, 'IN').locator('.cfg-explica').textContent(), /A claquete não diz a praça/);
   // a praça "pelo campo do card" não vira padrão: sem o "tornar padrão"
   assert.equal(await regra(p, 'IN').locator('.cfg-editor .botao-texto', { hasText: 'tornar padrão' }).count(), 0);

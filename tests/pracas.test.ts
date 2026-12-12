@@ -19,6 +19,7 @@ import {
   letrasDoTexto,
   problemaDasLetras,
   seloDaPraca,
+  soPeloCampo,
   type Praca,
 } from '../src/modelo/pracas';
 
@@ -112,6 +113,10 @@ describe('a praça "pelo campo do card" (#560)', () => {
     ]);
     expect(reconhecerPraca('FESTA 12/12 IN', lidas)).toBe('G5');
     expect(normalizarPraca('Internacional', lidas)).toBe('IN');
+  });
+  it('só a IN (ou a INTER) do Trello é lida só pelo campo do card; a sem opção e as outras, não', () => {
+    expect(['IN', 'INTER', 'SP', 'G5'].map((sigla) => soPeloCampo({ sigla }))).toEqual([true, true, false, false]);
+    expect(soPeloCampo({ sigla: 'IN', semOpcao: true })).toBe(false);
   });
   it('a praça "pelo campo do card" não é a padrão: a padrão salva nela volta à de fábrica (G5)', () => {
     const lidas = pracasDaConfiguracao({ PRACAS: JSON.stringify([

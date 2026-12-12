@@ -50,3 +50,4 @@ Esta é a checklist de UI das praças editáveis na Configuração (issue #560),
   e o quadrado da praça na Configuração.
 - [x] Os títulos dos blocos das Produções e a Dock mostram as letras no lugar da sigla (a Dock com o pino de sempre).
 - [x] O `SeletorDePraca` ficou como estava (mostra a sigla).
+- [x] O editor da praça IN (INTER) não oferece "termina em", "começa com" nem "sem regra": a regra é o texto fixo "pelo campo do card" (a mesma regra do `pracaSalva`, `soPeloCampo`). Pedido do usuário em 11/12/2026.
