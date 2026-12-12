@@ -95,6 +95,8 @@ async function aC3(navegador, url, db, api, chamadasAoTrello) {
   // (as artes que os passos de antes incluíram, apagaram ou renomearam saem: a lista é só a do palco)
   db.prepare("UPDATE producoes SET etapa = 'produzindo', designers = ?, artes = ?, artes_marcadas = ?, etiquetas_trello = ?, artes_novas = '[]', artes_apagadas = '[]', artes_renomeadas = '{}' WHERE claquete LIKE 'Novela Sinfonia%'").run(JSON.stringify(['Dora Lima', 'Enzo Prado']), JSON.stringify(OITO), JSON.stringify(['HOJE', 'AMANHÃ']), JSON.stringify(['AGUARDANDO MATERIAL']));
   db.prepare("UPDATE producoes SET etapa = 'entregue', entrega_em = ? WHERE claquete LIKE 'Jogo Final%'").run(ha(1));
+  // a ALTA com o chip do prazo no rodapé (o chip sobre o fundo da prioridade)
+  db.prepare("UPDATE producoes SET prazo_em = ? WHERE claquete LIKE 'Festa na Praça%'").run(new Date(Date.now() + 3 * 86400000).toISOString());
   const inserir = db.prepare('INSERT OR REPLACE INTO producoes (id, claquete, praca, etapa, designers, artes, artes_marcadas, card_id, entrada_em, entrega_em, prazo_em, criada_em, atualizada_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
   inserir.run('c3-seu', `Rádio Aberta ${dm(2)}`, 'G5', 'produzindo', JSON.stringify(['Lia Moraes']), JSON.stringify(['AO VIVO', 'DOMINGO 16H', 'SÓ AQUI']), JSON.stringify(['AO VIVO']), null, ha(1), null, null, agoraIso, agoraIso);
   // "Em aprovação" (#402): o card com todas as artes feitas leva a etiqueta automática
@@ -197,6 +199,20 @@ async function aC3(navegador, url, db, api, chamadasAoTrello) {
       await abrirAEntregue(p, 'G5');
       await quieta(p);
       assert.deepEqual(await contrasteDoQuadro(p), [], `computador ${tema}: todo texto a 4,5:1 ou mais`);
+      // o chip do prazo no card de prioridade: o fundo da prioridade não engole o chip (o texto dele já está no 4,5:1 acima)
+      const chip = await cardDe(p, 'Festa na Praça').evaluate((card) => {
+        const rgb = (cor) => {
+          const n = cor.match(/[\d.]+/g).map(Number);
+          return cor.startsWith('color(') ? n.slice(0, 3).map((v) => v * 255) : n.slice(0, 3);
+        };
+        const luz = (c) => c.map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+        const el = card.querySelector('.prod-leve-prazo');
+        if (!el) return null;
+        const [x, y] = [luz(rgb(getComputedStyle(el).backgroundColor)), luz(rgb(getComputedStyle(card).backgroundColor))].sort((a, b) => b - a);
+        return { alta: card.classList.contains('alta'), contraste: (x + 0.05) / (y + 0.05) };
+      });
+      assert.ok(chip?.alta, `computador ${tema}: o card de prioridade com o chip do prazo`);
+      assert.ok(chip.contraste >= 1.1, `computador ${tema}: o chip do prazo à vista no fundo da prioridade (${chip.contraste.toFixed(2)}:1)`);
       const novela = cardDe(p, 'Novela Sinfonia');
       assert.ok(await novela.evaluate((c) => !!(c.querySelector('.prod-leve-pilulas').compareDocumentPosition(c.querySelector('.prod-claquete')) & Node.DOCUMENT_POSITION_FOLLOWING)), 'as pílulas do status antes da claquete');
       // as artes: a barra "2/8" abre a lista, sem abrir o card: a lista numerada do protótipo (#519), com todas as artes e
