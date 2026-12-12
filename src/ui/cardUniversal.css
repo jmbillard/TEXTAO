@@ -106,6 +106,10 @@ button.cu-titulo:hover { background: var(--neutro); }
 .cu-rotulo h3 { display: flex; align-items: center; gap: 6px; margin: 0; font: 600 13px/1.4 var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta3); }
 .cu-rotulo h3 button { display: inline-flex; align-items: center; gap: 4px; margin: 0 -4px; padding: 4px; border: 0; border-radius: 6px; background: none; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; white-space: nowrap; transition: background-color var(--rapido) var(--suave), color var(--rapido) var(--suave); }
 .cu-rotulo h3 button:hover { color: var(--tinta); background: var(--neutro); }
+/* o título que abre e fecha a seção (ícone, texto e setinha) na cor de destaque; o sublinhado só no hover e no foco do teclado */
+.cu-rotulo h3 button[aria-expanded] { color: var(--titulo-de-secao); }
+.cu-rotulo h3 button[aria-expanded]:is(:hover, :focus-visible) { color: var(--titulo-de-secao); text-decoration: underline; text-underline-offset: 3px; }
+.cu-rotulo h3 button[aria-expanded]:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
 .cu-rotulo h3 svg { flex: none; }
 .cu-rotulo h3 svg:last-child { transition: transform var(--medio) var(--suave); }
 .cu-rotulo h3 button[aria-expanded='false'] svg:last-child { transform: rotate(-90deg); }

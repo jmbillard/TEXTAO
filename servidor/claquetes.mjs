@@ -242,7 +242,7 @@ export function criarClaquetes(db, lerPracas = pracasRegistradas, planilhaDe = (
      * versões à mão ('' sem elas), as que valem (#334), os roteiros, as Produções e os cards dela (os das Produções e
      * os do envio dos roteiros). O apelido só com as versões tem o nome ''.
      * @param podeLer (id) => a pessoa lê o roteiro: o roteiro que ela não vê fica fora da lista, e a Claquete que só tem
-     *   roteiros que ela não vê também
+     *   roteiros que ela não vê também (a que tem Produção fica, sem esses roteiros)
      */
     todos(podeLer = () => true) {
       acertar();
@@ -262,7 +262,8 @@ export function criarClaquetes(db, lerPracas = pracasRegistradas, planilhaDe = (
       return linhas.flatMap((l) => {
         const todosOsRoteiros = roteiros.get(l.id) ?? [];
         const vistos = todosOsRoteiros.filter((r) => podeLer(r.id));
-        if (todosOsRoteiros.length && !vistos.length) return [];
+        // a Produção é de todo mundo: o card dela mostra o apelido mesmo sem o roteiro à vista (que fica de fora)
+        if (todosOsRoteiros.length && !vistos.length && !producoes.has(l.id)) return [];
         // o nome e as versões que valem, pelo roteiro mais novo que a pessoa vê
         const r = vistos.at(-1);
         const meta = r ? metaDe(r.meta) : null;

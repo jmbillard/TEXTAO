@@ -20,7 +20,7 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
   - A `SemanaComAEquipe` deu lugar à tabela dos 21 dias: a `SuaSemana` monta a `GradeDaEscala` (a grade da `SemanaDaEscala`, separada dela, com a opção `equipe` para o divisor e a `DivisoriaRecolhivel`, e a `pastilhas` para o cabeçalho). Os próximos plantões são os `ProximosPlantoes`, a mesma lista do `BlocoDaMinhaEscala`.
   - A tabela copia a Agenda (pedido do usuário em 12/12/2026, com os prints dela): o cabeçalho dos dias é a `CabecaDoDia` deitada (no celular, a célula do seletor, `empilhada`), sem a `Conta`, e cada dia tem o fundo arredondado da coluna da Agenda (a `GradeDaEscala` com `pastilhas`).
   - O topo da tabela é o `TopoDaAgenda` (com a opção `icone`, sem as abas), com as `SetasDoPeriodo` (as setas da Agenda, tiradas da `Biblioteca`) e a `PilulaDeFiltro` "só folgas e plantões".
-  - Os títulos dos grupos são o `TituloDaAgenda` (o ícone e a serifa do "Agenda"), tirado do `TopoDaAgenda`, também na `CabecaQueRecolhe` (a opção `icone`). Os ícones: Demandas `colunas` (o das Produções), Chegou `baixar` e Avisos `sirene`.
+  - Os títulos dos grupos são o `TituloDaAgenda` (o ícone e a serifa do "Agenda"), tirado do `TopoDaAgenda`, também na `CabecaQueRecolhe` (a opção `icone`). Os ícones: Demandas `colunas` (o das Produções), Chegou `baixar` e Avisos `comentario` (o da conversa do card).
 
 ## Cabeça
 
@@ -61,7 +61,7 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 - [ ] O card das Demandas não tem o Entregar; marcar as artes, copiar a saída e entregar ficam no card aberto.
 - [ ] O Produzir leva o card do Chegou para as Demandas: a vaga dele fecha no Chegou e abre nas Demandas, acima, e os vizinhos deslizam.
 - [ ] Os Avisos, sem caixa: cada um numa linha, cortado no fim, com o ×. Sem avisos, o grupo fecha a vaga, e no tablet o Chegou sobe sem pular.
-- [ ] Os títulos no esquema da Agenda: o ícone à esquerda e a serifa do "Agenda", com a contagem no texto ("Chegou · 2") e a setinha onde recolhe; na mesma altura no computador, no tablet e no celular, com o mesmo intervalo entre os grupos e as colunas e o mesmo recuo por dentro.
+- [ ] Os títulos no esquema da Agenda: o ícone à esquerda e a serifa do "Agenda", com a `Conta` ao lado (a mesma das cabeças das Produções) e a setinha onde recolhe; na mesma altura no computador, no tablet e no celular, com o mesmo intervalo entre os grupos e as colunas e o mesmo recuo por dentro.
 
 ## Decisões
 
