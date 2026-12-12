@@ -771,3 +771,24 @@ button.cu-titulo:hover { background: var(--neutro); }
 .pa-lendo-reserva { position: relative; }
 .pa-lendo-reserva > .pa-lendo { position: absolute; top: 0; left: 0; }
 .pa-lendo-linhas { visibility: hidden; }
+
+/* F8: no toque, os alvos do card aberto têm 44 px sem mudar o desenho nem a altura da linha: o copiar, o lápis e o "+" dos
+   caminhos, o título de cada seção e o "+ descrição", o "+ arte" e o "+ alteração" crescem por dentro de uma margem
+   negativa; a bolinha da arte ganha a área de toque numa camada por cima dela (o círculo continua de 22 px) */
+@media (pointer: coarse) {
+  .card-aberto .cdc-acao { min-width: 44px; min-height: 44px; margin: -9px -6px; }
+  .card-aberto .cu-rotulo h3 button { min-height: 44px; margin-block: -9px; }
+  .card-aberto .botao-de-incluir { min-width: 44px; min-height: 44px; margin-block: -10px; }
+  .card-aberto .pa-nova-arte { margin-top: -4px; }
+  .card-aberto .pa-arte button.b { position: relative; }
+  .card-aberto .pa-arte button.b::after { content: ''; position: absolute; inset: -11px; }
+  /* a linha da arte corta o que passa dela (o "…" do texto): ela abre 11 px à esquerda da bolinha, por dentro de uma
+     margem negativa, e a área de toque não é cortada; a posição da bolinha e do texto não muda */
+  .card-aberto .pa-arte .arte-linha { margin-left: -7px; padding-left: 11px; }
+}
+@media (pointer: coarse) and (max-width: 600px) {
+  .card-aberto .pa-arte .arte-linha { margin-left: -11px; }
+}
+
+/* S6: o card sem atração tem uma linha no lugar das três caixas vazias dos caminhos; os campos abrem pelo "digitar à mão" */
+.cu-caminhos-vazio { margin: 0; font: 400 13px/1.45 var(--sans); color: var(--tinta2); animation: pa-surgir var(--medio) var(--suave); }

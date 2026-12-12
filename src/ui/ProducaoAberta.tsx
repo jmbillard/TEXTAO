@@ -304,6 +304,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   // #530: os arquivos da conversa indo agora para os anexos do card
   const [pondo, setPondo] = useState<ReadonlySet<string>>(new Set());
   const [caminhosNovos, setCaminhosNovos] = useState(false);
+  /* S6: sem atração, os campos dos caminhos só aparecem quando a pessoa pede */
+  const [camposPedidos, setCamposPedidos] = useState(false);
   // as etiquetas (#237): as escolhas da arte (as do quadro, lidas uma vez) e as da edição mudadas aqui ("dia|claquete")
   const [escolhasDaArte, setEscolhasDaArte] = useState<{ nome: string; tom: number | null }[] | null>(null);
   const [etiquetasMudadas, setEtiquetasMudadas] = useState<ReadonlyMap<string, string[]>>(new Map());
@@ -1065,6 +1067,11 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
     },
     caminhos: () => (
       <Secao id="caminhos" titulo="Caminhos" icone="pasta" resumo={semCaminhos ? 'sem caminhos' : semAtracao ? 'falta ligar a atração' : daArte ? 'bases, saída da arte e projeto' : 'bases e saída da arte'} aberta={caminhosAbertos} alternar={() => alternar('caminhos')}>
+        {semCaminhos && semAtracao && !camposPedidos ? (
+          <p className="cu-caminhos-vazio">Ligue uma atração para ver os caminhos{podeNoCard && (
+            <> · <button type="button" className="botao-texto" onClick={() => setCamposPedidos(true)}>digitar à mão</button></>
+          )}</p>
+        ) : (
         <CaminhosDoCard
           praca={card.praca}
           atracao={card.atracao ?? ''}
@@ -1078,6 +1085,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
           mudar={podeNoCard ? mudarCaminho : undefined}
           referencias={[lida?.pastas?.saida, lida?.pastas?.projeto, lida?.raizes?.saida, lida?.raizes?.projeto, REGRA_DAS_BASES, ...(lida?.caminhosConhecidos ?? [])].filter((x): x is string => !!x)}
         />
+        )}
         {/* #300: sem a frase de explicação, só os botões; quem só lê não tem o convite */}
         {semAtracao && podeNoCard && (
           <div className="cu-convite">

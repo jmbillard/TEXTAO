@@ -2392,12 +2392,12 @@ h2.titulo-da-agenda svg { flex: none; align-self: center; color: var(--tinta3); 
 
 /* a arte marcada como já existe (à mão ou pelo acervo) fica com o número apagado. A que só está no acervo, sem a
    marca, vai ser produzida de novo: fica igual às outras a produzir, sem sinal na linha */
-.artes li.existe .b { background: var(--neutro); color: var(--tinta3); }
+.artes li.existe .b { background: var(--neutro); color: var(--tinta2); }
 .pacote-cad { font-size: 12px; color: var(--tinta3); }
 /* realce dos itens de ponta a ponta do cartão, sem o recorte arredondado */
 .artes.so-lista li { margin-inline: -16px; padding-inline: 16px; border-radius: 0; }
 /* o número da arte que já existe: só o contorno, para não sumir no realce */
-.artes li.existe .b { background: transparent; color: var(--tinta3); box-shadow: inset 0 0 0 1.5px var(--regua-forte); }
+.artes li.existe .b { background: transparent; color: var(--tinta2); box-shadow: inset 0 0 0 1.5px var(--regua-forte); }
 /* "Ver os ponteiros dos colegas" desligado: eles somem desta tela (o meu continua indo para os outros) */
 html.sem-ponteiros .ponteiros, html.sem-ponteiros .ponteiro { display: none !important; }
 .no-mouse + .no-mouse { margin-top: 6px; }
@@ -2776,10 +2776,10 @@ html.com-cursor-meu { min-height: 100%; }
 /* ---- atalhos: "?" no canto e o cartão ---- */
 .botao-atalhos {
   position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 40;
-  width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--regua-forte); background: var(--cartao); color: var(--tinta3);
-  font: 600 14px var(--sans); cursor: pointer; opacity: 0.7; transition: opacity var(--rapido) var(--suave), color var(--rapido) var(--suave);
+  width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--regua-forte); background: var(--cartao); color: var(--tinta2);
+  font: 600 14px var(--sans); cursor: pointer; transition: color var(--rapido) var(--suave), border-color var(--rapido) var(--suave);
 }
-.botao-atalhos:hover { opacity: 1; color: var(--tinta); }
+.botao-atalhos:hover { color: var(--tinta); border-color: var(--tinta3); }
 .atalhos-fundo { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: color-mix(in srgb, var(--tinta) 18%, transparent); animation: aparecer-fundo var(--rapido) both; padding: 16px; }
 @keyframes aparecer-fundo { from { opacity: 0; } }
 .atalhos-cartao { width: min(440px, 100%); background: var(--cartao); border-radius: 14px; box-shadow: var(--sombra-menu); padding: 18px 20px 14px; animation: abrir-escolha 0.18s var(--suave); }
