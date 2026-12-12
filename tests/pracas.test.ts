@@ -19,6 +19,11 @@ import {
   letrasDoTexto,
   problemaDasLetras,
   seloDaPraca,
+  palavraDaPraca,
+  pracaNoFiltro,
+  pracaSalva,
+  pracasNoFiltroDe,
+  pracasNoFiltroRegistrado,
   soPeloCampo,
   type Praca,
 } from '../src/modelo/pracas';
@@ -163,6 +168,51 @@ describe('as letras e o ícone do selo (#560)', () => {
   it('o selo de uma sigla: o nome, as letras e o ícone; a sigla sem praça, ela mesma com o pino', () => {
     expect(seloDaPraca('FILMES', PRACAS_DE_FABRICA)).toEqual({ nome: 'Filmes', letras: 'FI', icone: 'filme' });
     expect(seloDaPraca('XYZ', PRACAS_DE_FABRICA)).toEqual({ nome: 'XYZ', letras: 'XYZ', icone: 'pino' });
+  });
+});
+
+describe('#560: a praça no filtro das Produções', () => {
+  it('mostra as letras do selo, as mesmas do card: VT, não o nome VTs; a Filmes também em letras', () => {
+    expect(pracaNoFiltro('VTS', 'letras', PRACAS_DE_FABRICA)).toEqual({ nome: 'VTs', letras: 'VT' });
+    expect(pracaNoFiltro('FILMES', 'letras', PRACAS_DE_FABRICA)).toEqual({ nome: 'Filmes', letras: 'FI' });
+    expect(pracaNoFiltro('SP', 'letras', PRACAS_DE_FABRICA).letras).toBe(seloDaPraca('SP', PRACAS_DE_FABRICA).letras);
+    // sem praça: o traço
+    expect(pracaNoFiltro('', 'letras', PRACAS_DE_FABRICA).letras).toBe('—');
+  });
+
+  it('com o ícone, o ícone do selo, e o nome e as letras para o title', () => {
+    expect(pracaNoFiltro('VTS', 'icone', PRACAS_DE_FABRICA)).toEqual({ nome: 'VTs', letras: 'VT', icone: 'camera' });
+    expect(pracaNoFiltro('G5', 'icone', PRACAS_DE_FABRICA).icone).toBe('tela');
+  });
+
+  it('a escolha salva: só "icone" é o ícone; nada salvo (a configuração de antes) ou ilegível são as letras', () => {
+    expect([undefined, '', 'letras', 'ICONE', 'x', null].map(pracasNoFiltroDe)).toEqual(['letras', 'letras', 'letras', 'letras', 'letras', 'letras']);
+    expect(pracasNoFiltroDe('icone')).toBe('icone');
+  });
+
+  it('vem registrada com as praças; sem ela, as letras', () => {
+    try {
+      registrarPracas(PRACAS_DE_FABRICA, 'icone');
+      expect(pracasNoFiltroRegistrado()).toBe('icone');
+      expect(pracaNoFiltro('VTS').icone).toBe('camera');
+      registrarPracas(PRACAS_DE_FABRICA);
+      expect(pracasNoFiltroRegistrado()).toBe('letras');
+      expect(pracaNoFiltro('VTS').icone).toBeUndefined();
+    } finally {
+      registrarPracas(null);
+    }
+  });
+});
+
+describe('#560: as palavras da regra em chips', () => {
+  it('cada palavra salva é um chip: a lista guardada já separa "VT" de "RIO VT"', () => {
+    const vts = pracaSalva({ sigla: 'VTS', nome: 'VTs', semOpcao: true, regra: { onde: 'comeco', palavras: ['VT', 'RIO VT'] }, tambem: ['RIO  vt'] });
+    expect(vts?.regra?.palavras).toEqual(['VT', 'RIO VT']);
+    expect(vts?.tambem).toEqual(['RIO VT']);
+  });
+
+  it('o texto do chip vira a palavra como se guarda: sem caixa nem acento, com um espaço só', () => {
+    expect(['  rio   vt ', 'São Paulo', 'vt'].map(palavraDaPraca)).toEqual(['RIO VT', 'SAO PAULO', 'VT']);
   });
 });
 

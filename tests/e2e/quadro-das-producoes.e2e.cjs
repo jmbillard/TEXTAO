@@ -381,6 +381,54 @@ async function asSetasEOSubgrupo(m) {
 }
 
 /* ---------- #521: a Dock (computador e celular deitado) e a faixa (celular em pé) ---------- */
+
+/** #560: as letras à vista nas pílulas das praças da Dock (ou da faixa), na ordem. */
+const letrasDasPracas = (p) => p.locator('.dock-pracas .cfg-filtro').evaluateAll((bs) => bs.map((b) => b.querySelector('.dock-sigla')?.textContent.trim() ?? ''));
+/** #560: a Configuração escolheu o ícone no filtro das Produções (o /api/eu traz a escolha, como o servidor manda). */
+async function comOIconeNoFiltro(ctx, p) {
+  await ctx.route(
+    (u) => u.pathname === '/api/eu',
+    async (r) => {
+      const res = await r.fetch();
+      await r.fulfill({ response: res, json: { ...(await res.json()), pracasNoFiltro: 'icone' } });
+    },
+  );
+  await p.reload();
+  await pronto(p);
+}
+
+/** #560, claro e escuro, a 1440 e a 390 px: com o ícone escolhido na Configuração, cada praça do filtro mostra o ícone do
+    selo, sem as letras à vista, com o nome e as letras no title e no aria-label; nada rola de lado. */
+async function oIconeNoFiltro(m) {
+  for (const tema of esquemasDaRodada()) {
+    for (const [onde, contexto] of [['computador', COMPUTADOR], ['celular', CELULAR]]) {
+      const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...contexto, colorScheme: tema });
+      await pronto(p);
+      if (onde === 'computador') await capturar(p, `filtro-com-letras-${onde}-${tema}`);
+      else {
+        assert.deepEqual(await letrasDasPracas(p), ['G5', 'FI', 'VT', 'RJ', 'SP', 'IN'], 'a faixa com as letras');
+        // a faixa rola de lado dentro dela: as praças ficam no fim
+        await p.locator('.dock-faixa').evaluate((f) => (f.scrollLeft = f.scrollWidth));
+        await capturar(p, `filtro-com-letras-${onde}-${tema}`);
+      }
+      await comOIconeNoFiltro(ctx, p);
+      const pilulas = p.locator('.dock-pracas .cfg-filtro');
+      assert.deepEqual(await letrasDasPracas(p), ['', '', '', '', '', ''], 'sem as letras à vista');
+      assert.equal(await pilulas.locator('svg').count(), 6, 'um ícone por praça');
+      const vts = await pilulas.evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label') ?? '').find((r) => r.startsWith('Praça VTs')));
+      assert.match(vts, /^Praça VTs \(VT\)/, 'o nome e as letras no aria-label');
+      const dica = await p.locator('.dock-pracas').evaluate((g) => [...g.querySelectorAll('[data-dica]')].map((e) => e.dataset.dica).find((d) => d.startsWith('Praça VTs')));
+      assert.match(dica, /^Praça VTs \(VT\)/, 'e no title');
+      const largura = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      assert.ok(largura <= 0, `${onde}: nada rola de lado (${largura})`);
+      if (onde === 'celular') await p.locator('.dock-faixa').evaluate((f) => (f.scrollLeft = f.scrollWidth));
+      await capturar(p, `filtro-com-icone-${onde}-${tema}`);
+      assert.deepEqual(erros, []);
+      await ctx.close();
+    }
+  }
+  ok('#560: o filtro das praças com as letras do selo (VT) ou, com a escolha da Configuração, o ícone, com o nome e as letras no title e no aria-label');
+}
 const dock = (p) => p.locator('aside.dock-das-producoes');
 const rotulos = (p) => dock(p).locator('.dock-rotulo').evaluateAll((es) => es.map((e) => e.firstChild.textContent.trim()));
 
@@ -403,11 +451,11 @@ async function aDock(m) {
     // o topo da Dock na altura do topo das colunas
     const [topoDaDock, topoDaColuna] = await Promise.all([dock(p).boundingBox(), p.locator('.quadro-coluna').first().boundingBox()]);
     assert.ok(Math.abs(topoDaDock.y - topoDaColuna.y) <= 1, `o topo da Dock (${topoDaDock.y}) com o das colunas (${topoDaColuna.y})`);
-    // a contagem dos filtros fica na aberta; a Filmes com o ícone do filme, sem as letras
+    // a contagem dos filtros fica na aberta; #560: cada praça com as letras do selo (VT, não o nome VTs; a Filmes, FI)
     assert.equal(await dock(p).locator('[aria-label="Filtrar as produções"] .cfg-filtro b').count(), 3, 'a contagem dos filtros na aberta');
-    const filmes = dock(p).locator('.dock-pracas .cfg-filtro').filter({ has: p.locator('.dock-so-leitor') });
-    assert.equal(await filmes.count(), 1, 'a Filmes com o ícone');
-    assert.equal(await filmes.evaluate((b) => [...b.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim()), '', 'sem as letras à vista');
+    assert.deepEqual(await letrasDasPracas(p), ['G5', 'FI', 'VT', 'RJ', 'SP', 'IN']);
+    assert.equal(await dock(p).locator('.dock-pracas .cfg-filtro svg').count(), 0, 'com as letras, nenhum ícone');
+    assert.equal(await dock(p).locator('.dock-praca', { has: p.locator('.dock-sigla', { hasText: /^VT$/ }) }).getAttribute('data-dica'), 'Praça VTs (VT)');
     if (tema === 'dark') {
       await capturar(p, 'dock-aberta-escuro');
       assert.deepEqual(erros, []);
@@ -951,6 +999,7 @@ async function oCardLeveDePerto(m) {
     await oCardLeveDePerto(m);
     await noComputador(m);
     await aDock(m);
+    await oIconeNoFiltro(m);
     await oSubgrupoNoMenu(m);
     await noCelular(m);
     await noDedo(m);

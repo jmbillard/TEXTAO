@@ -3,7 +3,7 @@
    liga ("achado pelo nome"); não achou, ou achou mais de um: vira exceção, e alguém escolhe à mão.
    O mesmo módulo serve ao servidor (o estado, a conferência) e ao navegador (a tela refaz o estado a cada mudança):
    só sintaxe que o Node apaga. */
-import { MARCA_TODAS, problemaDasLetras, reconhecerPraca, type Praca, type RegraDaPraca } from './pracas.ts';
+import { MARCA_TODAS, pracasNoFiltroDe, problemaDasLetras, reconhecerPraca, type Praca, type PracasNoFiltro, type RegraDaPraca } from './pracas.ts';
 
 export interface ListaDoTrello {
   id: string;
@@ -107,6 +107,8 @@ export interface LigacoesDasPracas {
   pracas: Praca[];
   campoPraca: string;
   aMao: string[];
+  /** #560: como o filtro das Produções mostra as praças (PRACAS_NO_FILTRO); ausente, fica o que está salvo */
+  noFiltro?: PracasNoFiltro;
 }
 export type Ponta = 'entrada' | 'saida' | 'opcao';
 export const PONTAS: readonly Ponta[] = ['entrada', 'saida', 'opcao'];
@@ -170,7 +172,7 @@ export function ligarPeloNome(c: LigacoesDasPracas, quadro: QuadroLido, { primei
     return nova;
   });
   const chaves = [CHAVE_DO_CAMPO, ...c.pracas.flatMap((p) => PONTAS.map((ponta) => chaveDa(p.sigla, ponta)))];
-  return { pracas, campoPraca, aMao: chaves.filter((k) => aMao.has(k)) };
+  return { ...c, pracas, campoPraca, aMao: chaves.filter((k) => aMao.has(k)) };
 }
 
 /** Desfaz o ligado à mão destas chaves: volta o que o nome acha (um só) ou fica vazio (vira exceção). */
@@ -183,7 +185,7 @@ export function desfazerAMao(c: LigacoesDasPracas, quadro: QuadroLido, chaves: r
     for (const ponta of pontasDa(p)) if (chaves.includes(chaveDa(p.sigla, ponta))) nova[ponta] = doNome(achadoDa(ponta, p, quadro, campo));
     return nova;
   });
-  return { pracas, campoPraca, aMao: c.aMao.filter((k) => !chaves.includes(k)) };
+  return { ...c, pracas, campoPraca, aMao: c.aMao.filter((k) => !chaves.includes(k)) };
 }
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
@@ -324,6 +326,8 @@ export const ONDE_DA_REGRA: Record<RegraDaPraca['onde'], string> = { fim: 'termi
 /** "termina em SP ou PAULISTA", "começa com RIO", "tem a etiqueta FILMES", "pelo campo do card", "sem regra". */
 export const descreverRegra = (r: Praca['regra']) => (r?.onde === 'campo' ? ONDE_DA_REGRA.campo : r?.palavras.length ? `${ONDE_DA_REGRA[r.onde]} ${r.palavras.join(' ou ')}` : 'sem regra');
 const NOME_DA_PONTA: Record<Ponta, string> = { entrada: 'entrada', saida: 'saída', opcao: 'opção no campo Praça' };
+/** #560: a escolha do filtro das Produções, como o "o que muda" e o histórico dizem. */
+export const NOME_DO_FILTRO: Record<PracasNoFiltro, string> = { letras: 'as letras', icone: 'o ícone' };
 const SEM_NADA: Record<Ponta, string> = {
   entrada: 'nada ligado: o card vai para a lista reserva.',
   saida: 'nada ligado: o card fica na entrada.',
@@ -433,6 +437,7 @@ export function oQueMuda(novo: LigacoesDasPracas, antes: LigacoesDasPracas, quad
   if (siglas(novo) !== siglas(antes)) muda.push({ oque: 'Ordem', antes: siglas(antes), depois: siglas(novo) });
   const padrao = (c: LigacoesDasPracas) => c.pracas.find((p) => p.padrao)?.sigla ?? c.pracas[0]?.sigla ?? '';
   if (padrao(novo) !== padrao(antes)) muda.push({ oque: 'Praça padrão', antes: padrao(antes), depois: padrao(novo) });
+  if (novo.noFiltro && novo.noFiltro !== pracasNoFiltroDe(antes.noFiltro)) muda.push({ oque: 'Filtro das Produções', antes: NOME_DO_FILTRO[pracasNoFiltroDe(antes.noFiltro)], depois: NOME_DO_FILTRO[novo.noFiltro] });
   const campoNome = (id: string) => (id ? (quadro.campos.find((c) => c.id === id)?.nome ?? '(sumiu)') : '—');
   const campoNovo = quadro.campos.find((c) => c.id === novo.campoPraca);
   const nomeDe = (ponta: Ponta, id: string, c: LigacoesDasPracas) => {

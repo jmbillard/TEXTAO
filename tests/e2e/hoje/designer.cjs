@@ -36,8 +36,9 @@
 //    busca abre todos e mostra o que achou; as checagens de coerência com os blocos recolhidos, no computador e no
 //    celular, no claro e no escuro.
 // 12. as colunas (hoje-colunas): três a 1440 px (Demandas | Chegou | Avisos), duas a 1024 px (Demandas | Avisos em
-//    cima do Chegou) e uma a 390 px, cada uma com a altura do que tem (nenhuma estica), as Demandas empilhadas; e o
-//    número da Fila na aba some com a fila vazia.
+//    cima do Chegou) e uma a 390 px, cada uma com a altura do que tem (nenhuma estica), as Demandas empilhadas; o
+//    Chegou e os Avisos no cartão de grupo (a cabeça dentro, a seta do Chegou na ponta direita, os itens em linhas com o fio e a borda esquerda do título igual à do primeiro item); e o número da
+//    Fila na aba some com a fila vazia.
 //
 // Nomes e e-mails fictícios. Precisa do Playwright com o Chromium, instalado globalmente:
 // NODE_PATH=$(npm root -g) PARTE=designer npm run e2e:hoje
@@ -196,7 +197,7 @@ async function coerente(p, onde) {
     { onde: 'o arranjo', filhos: '.hoje-arranjo' },
     { onde: 'a pilha', filhos: '.hoje-pilha' },
     // o grupo recolhido (#333) guarda os itens dobrados dentro dele: só os grupos abertos
-    { onde: 'a caixa', itens: '.prod-card', bloco: '.hoje-grupo:not([data-recolhido]) .hoje-grupo-corpo.caixa' },
+    { onde: 'o cartão', itens: '.prod-card', bloco: '.hoje-grupo:not([data-recolhido]) .hoje-grupo-corpo.em-linhas' },
     { onde: 'a grade', itens: '.prod-card.leve', bloco: '.hoje-grupo:not([data-recolhido]) .grade-de-cards' },
     { onde: 'o item', filhos: '.prod-card.item', exceto: 'bolinha-estado' },
     { onde: 'o aviso', filhos: '.aviso-curto' },
@@ -313,8 +314,8 @@ async function rodar({ soOsEstilos = false } = {}) {
       assert.deepEqual(colunas, { meus: 'hoje-pilha-demandas', chegou: 'hoje-pilha-chegou' });
       assert.equal(await p.locator('[data-bloco="meus"] .grade-de-cards .prod-card.leve .prod-leve-sigla').innerText(), 'SP', 'o card leve com a praça');
       assert.equal(await p.locator('[data-bloco="meus"] .prod-mudar').count(), 0, 'nas Demandas, sem os botões da etapa');
-      assert.equal(await p.locator('[data-bloco="chegou"] .hoje-grupo-corpo.caixa .prod-card.item').count(), 2, 'o Chegou na caixa');
-      ok('as colunas: as Demandas no card leve e o Chegou na caixa, a contagem no título');
+      assert.equal(await p.locator('[data-bloco="chegou"].cartao-do-grupo .hoje-grupo-corpo.em-linhas .prod-card.item').count(), 2, 'o Chegou no cartão de grupo');
+      ok('as colunas: as Demandas no card leve e o Chegou no cartão de grupo, a contagem no título');
       // a Fila no topo: o número logo depois de "Fila" (os nomes à vista a 1440 px), a frase na dica e no aria-label
       const aba = p.locator('.caminhos-do-topo > a.topo-agenda');
       await aba.locator('.caminho-conta.no-nome').waitFor();
@@ -393,8 +394,8 @@ async function rodar({ soOsEstilos = false } = {}) {
           const cab = g.querySelector(':scope > .hoje-bloco-cabeca');
           const h2 = g.querySelector(':scope > .hoje-bloco-cabeca h2');
           const r = cab.getBoundingClientRect();
-          // o recuo: a setinha da cabeça que recolhe, ou o texto do título sem setinha
-          const primeiro = g.querySelector(':scope > .hoje-bloco-cabeca .prod-grupo-chev svg') ?? h2;
+          // o recuo: a setinha antes do título, ou o título (sem setinha ou com ela na ponta)
+          const primeiro = g.querySelector(':scope > .hoje-bloco-cabeca[data-seta="antes"] .prod-grupo-chev svg') ?? h2;
           const x = primeiro.getBoundingClientRect().left + (primeiro === h2 ? parseFloat(getComputedStyle(h2).paddingLeft) : 0);
           const f = getComputedStyle(h2);
           return { id, topo: Math.round(r.top), altura: Math.round(r.height), recuo: Math.round(x - g.getBoundingClientRect().left), letra: `${f.fontWeight} ${f.fontSize} ${f.fontFamily}` };
@@ -776,6 +777,8 @@ async function rodar({ soOsEstilos = false } = {}) {
         await o.p.evaluate(() => localStorage.setItem('promeiro.hoje.recolhidos:lia.moraes@exemplo.com', JSON.stringify({ meus: true })));
         await o.p.reload();
         await o.p.locator('[data-bloco="meus"][data-recolhido]').waitFor();
+        // o recolhido vem do navegador, antes dos cards: a conferência espera o Chegou chegar
+        await noBloco(o.p, 'chegou').first().waitFor();
         await coerente(o.p, `o Hoje com grupos recolhidos no ${lugar} ${modo}`);
         await capturar(o.p, `recolhidos-${lugar}-${modo}`);
         assert.deepEqual(o.erros, []);
@@ -809,8 +812,34 @@ async function rodar({ soOsEstilos = false } = {}) {
               const t = c.matches('h2') ? c : c.querySelector('h2');
               return [Math.round(c.getBoundingClientRect().height), t.classList.contains('titulo-da-agenda'), !!t.querySelector('svg')];
             }),
+            // o cartão de grupo do Chegou e dos Avisos: a cabeça dentro, a seta na ponta, os itens em linhas com o fio
+            // e a borda esquerda do título (o ícone) igual à do primeiro item (a bolinha)
+            cartoes: Object.fromEntries(
+              ['chegou', 'avisos'].map((id) => {
+                const g = document.querySelector(`[data-bloco="${id}"]`);
+                const cg = g.getBoundingClientRect();
+                const cabeca = g.querySelector(':scope > .hoje-bloco-cabeca');
+                const titulo = cabeca.querySelector('h2');
+                const seta = cabeca.querySelector('.prod-grupo-chev');
+                const itens = [...g.querySelectorAll('.hoje-grupo-corpo.em-linhas > .hoje-lista > .vaga-y:not(.saindo) :is(.prod-card.item, .aviso-curto)')];
+                const bolinha = itens[0].querySelector(':scope > :is(.bolinha-estado, .cu-bolinha)');
+                const corpo = getComputedStyle(g.querySelector('.hoje-grupo-corpo'));
+                return [
+                  id,
+                  {
+                    cartao: g.classList.contains('cartao-do-grupo') && getComputedStyle(g).borderTopLeftRadius === '14px' && getComputedStyle(g).borderTopStyle === 'solid',
+                    semCaixaDentro: corpo.borderTopStyle === 'none' && corpo.backgroundColor === 'rgba(0, 0, 0, 0)',
+                    titulo: Math.round(titulo.getBoundingClientRect().left * 10) / 10,
+                    item: Math.round(bolinha.getBoundingClientRect().left * 10) / 10,
+                    fio: itens.slice(1).every((i) => getComputedStyle(i.closest('li')).boxShadow.includes('-1px')),
+                    seta: seta && { depoisDoTitulo: seta.getBoundingClientRect().left > titulo.getBoundingClientRect().right, ultima: cabeca.lastElementChild === seta, ateABorda: Math.round(cg.right - seta.getBoundingClientRect().right) },
+                  },
+                ];
+              }),
+            ),
           };
         });
+      const alinhamentos = [];
       for (const [largura, celular] of [[1440, false], [1024, false], [390, true]]) {
         for (const modo of ['claro', 'escuro']) {
           const { ctx, p, erros } = await abrir(b, s, { largura, celular, modo });
@@ -828,6 +857,15 @@ async function rodar({ soOsEstilos = false } = {}) {
           assert.deepEqual(m.esticada, [], `${largura} px: nenhuma coluna estica`);
           assert.ok(m.cabecas.every(([a, titulo, icone]) => a === m.cabecas[0][0] && titulo && icone), `${largura} px: os três títulos da Agenda, com o ícone, na mesma altura: ${JSON.stringify(m.cabecas)}`);
           assert.ok(m.empilhados, `${largura} px: as Demandas empilhadas`);
+          for (const [id, c] of Object.entries(m.cartoes)) {
+            assert.ok(c.cartao && c.semCaixaDentro, `${largura} px: ${id} no cartão de grupo, sem caixa dentro: ${JSON.stringify(c)}`);
+            assert.ok(Math.abs(c.titulo - c.item) <= 0.5, `${largura} px: o título de ${id} e o primeiro item na mesma linha vertical: ${JSON.stringify(c)}`);
+            assert.ok(c.fio, `${largura} px: os itens de ${id} em linhas com o fio`);
+          }
+          const seta = m.cartoes.chegou.seta;
+          assert.ok(seta.depoisDoTitulo && seta.ultima && seta.ateABorda <= 18, `${largura} px: a seta do Chegou na ponta direita: ${JSON.stringify(seta)}`);
+          assert.equal(m.cartoes.avisos.seta, null, `${largura} px: os Avisos sem a seta`);
+          alinhamentos.push(`${largura} px ${modo}: Chegou ${m.cartoes.chegou.titulo}/${m.cartoes.chegou.item}, Avisos ${m.cartoes.avisos.titulo}/${m.cartoes.avisos.item}`);
           assert.equal(m.largura[1], m.largura[0], `${largura} px: nada rola para o lado`);
           await coerente(p, `as colunas a ${largura} px no ${modo}`);
           await capturar(p, `colunas-${largura}-${modo}`);
@@ -836,6 +874,7 @@ async function rodar({ soOsEstilos = false } = {}) {
         }
       }
       ok('três colunas a 1440 px, duas a 1024 px (os Avisos em cima do Chegou) e uma a 390 px; nenhuma estica, as Demandas empilhadas, nada rola de lado');
+      ok(`o Chegou e os Avisos no cartão de grupo, a seta do Chegou na ponta, o título e o primeiro item na mesma linha vertical (título/item, em px): ${alinhamentos.join('; ')}`);
       // só os ícones (a 1024 px os nomes não cabem): o número no canto do ícone da Fila
       {
         const { ctx, p } = await abrir(b, s, { largura: 1024 });

@@ -1030,8 +1030,8 @@ a.card-existente:is(:hover, :focus-visible) b { text-decoration-line: underline;
 .artes-que-recolhem[data-recolhida]:not(.com-antes, .bloco-que-recolhe):hover { background: color-mix(in srgb, var(--papel) 60%, var(--neutro)); }
 .artes-que-recolhem[data-recolhida]:not(.com-antes, .bloco-que-recolhe):hover .chev { background: none; }
 /* a cabeça dos blocos do Hoje (#269, #333) e do cartão da lateral do roteiro (#343, o `CartaoQueRecolhe` com `bloco`), a
-   `CabecaQueRecolhe`: o título na serifa, o que ele é e a `Conta`; a que recolhe tem a seta à esquerda e a cabeça toda é o
-   botão, como os grupos das Produções; recolhida, sem o fio */
+   `CabecaQueRecolhe`: o título na serifa, o que ele é e a `Conta`; a que recolhe tem a seta (antes do título ou na
+   ponta) e a cabeça toda é o botão, como os grupos das Produções; recolhida, sem o fio */
 .hoje-bloco-cabeca { display: flex; align-items: baseline; gap: 10px; min-width: 0; padding: 12px 18px 10px; border-bottom: 1px solid var(--regua); }
 .hoje-bloco-cabeca h2 { margin: 0; font: 400 24px/1.15 var(--serifa); color: var(--tinta); overflow-wrap: anywhere; }
 .hoje-bloco-sub { font: 500 13px var(--sans); color: var(--tinta3); }
@@ -1043,6 +1043,9 @@ a.card-existente:is(:hover, :focus-visible) b { text-decoration-line: underline;
 .hoje-bloco-cabeca .cabeca-extra { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px 10px; transition: opacity var(--medio) var(--suave); }
 .hoje-bloco-cabeca[data-recolhido] .cabeca-extra { opacity: 0; }
 @media (max-width: 700px) { .hoje-bloco-cabeca { padding: 12px 16px 10px; } }
+/* a seta na ponta da linha (`seta="na-ponta"`, o cartão de grupo): o título começa no recuo, na linha dos itens */
+.hoje-bloco-cabeca[data-seta='na-ponta'] > .prod-grupo-chev { margin: 0 -6px 0 auto; }
+@media (max-width: 600px) { .hoje-bloco-cabeca[data-seta='na-ponta'] > .prod-grupo-chev { margin: -10px -12px -10px auto; } }
 /* o cartão da lateral com a cabeça do Hoje: na largura da coluna, aberto e recolhido; o corpo com o recuo do cartão */
 .artes-que-recolhem.bloco-que-recolhe { padding: 0; overflow: clip; }
 .bloco-que-recolhe > .hoje-bloco-cabeca { padding-inline: 16px; }

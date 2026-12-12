@@ -513,15 +513,20 @@ export function LinhaSemCadastro({ k, abrir, ligar, ignorar }: { k: KeySemCadast
   );
 }
 
-export function Chips({ itens, mudar, rotulo, placeholder }: { itens: string[]; mudar: (k: string[]) => void; rotulo: string; placeholder: string }) {
+/**
+ * A entrada de chips: cada item é um chip com o tirar. O Enter, a vírgula e sair do campo criam o chip; o Backspace no
+ * campo vazio tira o último; colar um texto com vírgulas (ou uma por linha) cria vários. Repetido não entra.
+ * @param comoItem como o texto vira item (padrão: a key, `comoKey`); o que fica vazio não entra
+ */
+export function Chips({ itens, mudar, rotulo, placeholder, comoItem = comoKey, className = '' }: { itens: string[]; mudar: (k: string[]) => void; rotulo: string; placeholder: string; comoItem?: (t: string) => string; className?: string }) {
   const [texto, setTexto] = useState('');
-  const confirmar = () => {
-    const k = comoKey(texto);
-    if (k && !itens.includes(k)) mudar([...itens, k]);
+  const incluir = (partes: string[]) => {
+    const novos = [...new Set(partes.map(comoItem).filter(Boolean))].filter((k) => !itens.includes(k));
+    if (novos.length) mudar([...itens, ...novos]);
     setTexto('');
   };
   return (
-    <div className="entrada-cad chips" onClick={(e) => (e.currentTarget.querySelector('input') as HTMLInputElement | null)?.focus()}>
+    <div className={`entrada-cad chips ${className}`.trim()} onClick={(e) => (e.currentTarget.querySelector('input') as HTMLInputElement | null)?.focus()}>
       {itens.map((k) => (
         <span key={k} className="key">
           {k}
@@ -535,13 +540,19 @@ export function Chips({ itens, mudar, rotulo, placeholder }: { itens: string[]; 
         value={texto}
         placeholder={itens.length ? '' : placeholder}
         onChange={(e) => setTexto(e.target.value)}
+        onPaste={(e) => {
+          const colado = e.clipboardData.getData('text');
+          if (!/[,;\n]/.test(colado)) return;
+          e.preventDefault();
+          incluir(`${texto},${colado}`.split(/[,;\n]+/));
+        }}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ',') {
             e.preventDefault();
-            confirmar();
+            incluir([texto]);
           } else if (e.key === 'Backspace' && !texto && itens.length) mudar(itens.slice(0, -1));
         }}
-        onBlur={confirmar}
+        onBlur={() => incluir([texto])}
       />
     </div>
   );
