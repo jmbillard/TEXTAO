@@ -22,10 +22,15 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 - [ ] Toda mudança de estado anima, curta e sem enfeite: a coluna inteira e o subgrupo recolhendo e expandindo, a Dock abrindo e fechando, o card mudando de coluna, a coluna que aparece e a que some.
 - [ ] Na coluna e na lista, o card que entra abre a vaga, o que sai fecha a vaga, e o que muda de lugar (outra coluna, outra ordem) fecha a vaga de onde saiu e abre a vaga aonde chega. Os vizinhos deslizam, sem salto.
 - [ ] Com o movimento reduzido, tudo troca direto.
+- [ ] A troca entre Kanban e Lista anima: as colunas e os cards deslizam de onde estavam até o lugar novo, e a coluna cresce até a largura nova; com o movimento reduzido, troca direto (pedido do usuário, 12/12/2026, da auditoria da tela).
+- [ ] Ao começar a busca, o topo dos achados abre a vaga dele e o quadro desce junto, sem pular (pedido do usuário, 12/12/2026, da auditoria da tela).
 
 ## Topo da coluna
 
 - [ ] A tela não mostra o título "Produções".
+- [ ] Entre a barra do topo e o quadro não sobra faixa vazia: o quadro e a Dock começam logo abaixo do topo, no computador e no celular (pedido do usuário, 12/12/2026, da auditoria da tela).
+- [ ] Ao rolar a coluna longa, o topo dela (o nome, a contagem, o "+ pedido" e o ⋮) fica preso no alto da tela (pedido do usuário, 12/12/2026, da auditoria da tela).
+- [ ] No toque, o "+ pedido", a alça e o ⋮ têm alvo de 44 px, sem mudar o desenho (pedido do usuário, 12/12/2026, da auditoria da tela).
 - [ ] A contagem fica ao lado do nome, em cinza e sem parênteses: "Entrada 2".
 - [ ] Um clique no nome recolhe os cards da coluna, e outro clique mostra de novo.
 - [ ] A Entregue começa recolhida.
@@ -48,6 +53,7 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 - [ ] Tem o subgrupo da coluna (pedido do usuário, 12/12/2026: "na tela de produções também precisamos migrar os subgrupos para dentro do menu ... das colunas e acrescentar a opção de etapa quando separar em etapas automaticamente não estiver ligado."), no `SeletorComIcones` do app: a opção não escolhida mostra só o ícone, a escolhida o ícone e o nome. Um toque no escolhido desliga: a coluna fica sem subgrupos, numa lista só.
 - [ ] Ao abrir o menu, a seta do "Crescente" já aparece virada para cima, sem virar depois (bug relatado em 12/12/2026). O pulinho do ícone escolhido só acontece quando a escolha muda, nunca ao abrir.
 - [ ] Funciona igual no computador e no celular.
+- [ ] Pelo teclado, o Enter no ⋮ leva o foco para dentro do menu, o Tab circula só dentro dele e o Esc fecha e devolve o foco ao ⋮; o ⋮ diz que abre um menu (`aria-haspopup`). Vale para todo `BalaoDeEscolha` (pedido do usuário, 12/12/2026, da auditoria da tela).
 
 ## Subgrupos
 
@@ -62,6 +68,7 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 ## Card
 
 - [ ] No topo, uma pílula alongada só com a cor do status.
+- [ ] O nome do status aparece no hover da pílula e no toque longo nela (pedido do usuário, 12/12/2026, da auditoria da tela).
 - [ ] A etiqueta da praça aparece no card sempre que a coluna não é só daquela praça; na coluna de uma praça só, ou nas etapas de uma praça só, ela não aparece.
 - [ ] A claquete leva o grifo da prioridade.
 - [ ] O card prioritário tem o fundo diferente.
@@ -69,17 +76,25 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 - [ ] Um clique (ou toque) na barra de progresso mostra a lista das artes dentro do card, sem abrir o card; outro clique esconde. A lista abre e fecha com animação e não fica guardada: ao recarregar, o card volta fechado.
 - [ ] O prazo aparece só quando existe.
 - [ ] O ícone separa o prazo da atração, sem pontinho.
+- [ ] Sem atração, o card não mostra a linha "sem atração"; o card aberto continua com o "ligar uma atração" (pedido do usuário, 12/12/2026, da auditoria da tela).
+- [ ] Na coluna que mistura as etapas (sem "Separar em etapas"), a `BolinhaDeEstado` da etapa fica ao lado da claquete; na coluna de uma etapa só, não aparece (pedido do usuário, 12/12/2026, da auditoria da tela).
+- [ ] O "sem card" é um ícone pequeno com a dica, e o pé do card cabe numa linha (pedido do usuário, 12/12/2026, da auditoria da tela).
+- [ ] O card sem nada no pé (sem pessoas, sem "+" e sem prazo) não guarda o vão do pé (pedido do usuário, 12/12/2026, da auditoria da tela).
+- [ ] No toque, a barra das artes tem alvo de 44 px de altura (pedido do usuário, 12/12/2026, da auditoria da tela).
+- [ ] Para o leitor de tela, o card é um botão com o nome "claquete · etapa · prazo", e a dica do Enter, do espaço e das setas vem na descrição (pedido do usuário, 12/12/2026, da auditoria da tela).
 - [ ] As pessoas ficam no canto inferior esquerdo, com o "+" para adicionar designer.
 - [ ] A sua bolinha é a primeira da fila.
 - [ ] Um clique na sua bolinha tira você do card.
 - [ ] O "+" do card põe só você e some quando você já está no card. Aparece também no Entregue: ali ele põe você como designer e o card continua no Entregue, sem mudar de etapa nem de arte (decisão de 11/12/2026).
 - [ ] O card e a coluna têm uma largura máxima: na tela larga, não esticam.
+- [ ] Quando o quadro passa da largura e rola de lado, a borda do lado que ainda tem coluna esmaece, para avisar que há mais (a 1440, com a Dock aberta, a Entregue recolhida) (pedido do usuário, 12/12/2026, da auditoria da tela).
 
 ## Card do filme
 
 - [ ] O título usa a fonte dos outros cards, com o ano entre parênteses: "Título (ano)".
 - [ ] Mostra as artes, o "+" e as pessoas, como qualquer card.
 - [ ] O pôster aparece pequeno, ao lado do título.
+- [ ] Enquanto a imagem do pôster carrega, aparece a capa reserva, nunca a imagem quebrada, também na troca para a Lista (pedido do usuário, 12/12/2026, da auditoria da tela).
 
 ## Arrastar e abrir
 
@@ -88,6 +103,7 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 - [ ] No toque, segurar por cerca de 400 ms levanta o card, e aí ele arrasta.
 - [ ] No toque, um toque rápido abre o card, e deslizar sem segurar rola o quadro.
 - [ ] Quando a troca não é permitida, o card volta ao lugar com um aviso.
+- [ ] O aviso da troca recusada fica abaixo do card que voltou (acima, se não couber), sem cobrir o card (pedido do usuário, 12/12/2026, da auditoria da tela).
 - [ ] A troca feita pelo arrastar mostra o desfazer.
 - [ ] O realce da coluna aparece inteiro, sem corte no contorno.
 - [ ] A sombra do card aparece inteira, sem corte, também depois de ele mudar de coluna e voltar.
@@ -118,11 +134,16 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 - [ ] Aberta, não tem título em cima; só o botão de recolher, que não cobre nada da Dock, nem no hover nem com a dica à vista.
 - [ ] Recolhida, tem os mesmos separadores entre as seções que a aberta.
 - [ ] O topo fica alinhado com o topo das colunas.
+- [ ] O anel de foco do "Recolher a Dock" aparece inteiro (pedido do usuário, 12/12/2026, da auditoria da tela).
 
 ## Seletores
 
 - [ ] A opção escolhida mostra o ícone e o nome, e as outras só o ícone.
 - [ ] Os seletores são retângulos com cantos arredondados.
+
+## Busca
+
+- [ ] A busca sem resultado mostra o `NadaNaBusca` no lugar do quadro, com a Dock ao lado (pedido do usuário, 12/12/2026, da auditoria da tela).
 
 ## Lista
 
