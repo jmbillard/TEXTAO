@@ -8,7 +8,7 @@ import { etiquetaComparavel } from '../modelo/etiquetas';
 import { blocosRecolhidos, filtrosDasProducoes, lembrarFiltrosDasProducoes, lembrarVisaoDasProducoes, visaoDasProducoes, lerProducaoAberta, type ProducaoAberta as ProducaoLida, desfazerEtapaDaProducao, lembrarOrdemDasPracas, lembrarRecolhidos, diasLembrados, lembrarOsDias, tamanhosDasPracas, lembrarOsTamanhos, lerProducoesPorPraca, mudarEtapaDaProducao, mudarDesignerDaProducao, ordemDasPracas, armazenamento, lerPautaDaEdicao, minhasPracasNoPapel, mudarEdicaoDaClaquete, pode, desfazerOPedido, lerORascunhoDoPedido, guardarORascunhoDoPedido, type RascunhoDoPedidoLido } from '../dados/armazenamento';
 import { podeMexerNaArte } from '../modelo/papeis';
 import { EDICAO_DA_COLUNA, contaDasMinhas, semanasDaEdicao, soAsMinhas, telaDaEdicao } from '../modelo/producoesDaEdicao';
-import { pracasRegistradas } from '../modelo/pracas';
+import { pracaNoFiltro, pracasRegistradas } from '../modelo/pracas';
 import type { LinhaDaPauta } from '../modelo/pauta';
 import type { EscalaNaPauta } from '../modelo/escalaNaPauta';
 import { ClaqueteAberta, versoesDaClaqueteNaPauta, type ClaqueteNaTela } from './pecasDaPauta';
@@ -23,7 +23,7 @@ import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
 import { Vagas } from './vagas';
 import { LER_ANDAMENTO_MS } from './fila';
 import { Icone } from './icones';
-import { SeloDaPraca } from './SeloDaPraca';
+import { SeloDaPraca, iconeDoSelo } from './SeloDaPraca';
 import { useFiltroDasPrioridades } from './topoDaAgenda';
 import { BolinhaDeEstado, BotaoDeIncluir, BotaoQueSeExpande, Conta, DivisoriaRecolhivel, NadaNoFiltro, PilulaDeFiltro, tracoDe, Vazio } from './pecas';
 // a contagem que pula (#159) mora nas peças (#223); a página da campanha a pega daqui, como antes
@@ -2023,7 +2023,11 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
                   { id: 'prioridades', nome: 'prioridades', icone: 'sirene', n: nPrioridades, ligado: prioridades.ligado, alternar: prioridades.alternar },
                 ]}
                 pracas={{
-                  opcoes: naOrdem(vista.blocos, ordem).map((b) => ({ id: b.praca, sigla: siglaDoBloco(b), nome: b.nome, n: COLUNAS_DO_BLOCO.reduce((n, k) => n + b.colunas[k].length, 0), ligada: !pracasDesligadas.has(b.praca), ...(b.praca === filmes ? { icone: 'filme' as const } : {}) })),
+                  opcoes: naOrdem(vista.blocos, ordem).map((b) => {
+                    // #560: as letras do selo (as do card) ou, com a escolha da Configuração, o ícone dele
+                    const { letras, icone } = pracaNoFiltro(b.praca);
+                    return { id: b.praca, letras, nome: b.nome, n: COLUNAS_DO_BLOCO.reduce((n, k) => n + b.colunas[k].length, 0), ligada: !pracasDesligadas.has(b.praca), ...(icone ? { icone: iconeDoSelo(icone) } : {}) };
+                  }),
                   alternar: (praca) =>
                     setPracasDesligadas((d) => {
                       const n = new Set(d);

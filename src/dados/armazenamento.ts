@@ -1551,12 +1551,12 @@ export async function conectar(perfil: Pessoa | null): Promise<Conexao> {
     const r = await fetch('/api/eu', { credentials: 'same-origin', headers: cabecalhos, signal: controle.signal });
     clearTimeout(prazo);
     if (!r.ok || !(r.headers.get('content-type') ?? '').includes('json')) throw new Error('sem servidor');
-    const d = (await r.json()) as { email: string | null; nome?: string; origem?: Origem; perfilLocal?: boolean; entrar?: boolean; trello?: boolean; filmes?: boolean; tour?: { revisao: string | null }; toursDasTelas?: unknown[]; pracas?: unknown[]; codigosDeVersao?: unknown[]; admin?: boolean; coordenacao?: boolean; novidades?: number; areas?: unknown[]; area?: unknown; preferencias?: Record<string, unknown>; papel?: { id: string; nome: string }; permissoes?: unknown[]; minhasPracas?: unknown[] | null; papeisParaVer?: PapelParaVer[] };
+    const d = (await r.json()) as { email: string | null; nome?: string; origem?: Origem; perfilLocal?: boolean; entrar?: boolean; trello?: boolean; filmes?: boolean; tour?: { revisao: string | null }; toursDasTelas?: unknown[]; pracas?: unknown[]; pracasNoFiltro?: unknown; codigosDeVersao?: unknown[]; admin?: boolean; coordenacao?: boolean; novidades?: number; areas?: unknown[]; area?: unknown; preferencias?: Record<string, unknown>; papel?: { id: string; nome: string }; permissoes?: unknown[]; minhasPracas?: unknown[] | null; papeisParaVer?: PapelParaVer[] };
     const demo = registrarDemonstracao((d as { demo?: unknown }).demo);
     if (d.email) {
       armazenamento = doServidor;
       // as praças da Configuração, antes de qualquer roteiro ser lido (até aqui, e sem servidor, valem as de fábrica)
-      registrarPracas(d.pracas);
+      registrarPracas(d.pracas, d.pracasNoFiltro);
       // o universo dos códigos de versão (#442), antes de qualquer versão ser lida
       registrarCodigosDeVersao(d.codigosDeVersao);
       trelloLigado = !!d.trello;
@@ -1956,7 +1956,7 @@ export const lerBasesDoTeable = () => pedir<{ bases: { id: string; nome: string 
 /** Troca o quadro ou a base: o nome digitado confirma. Devolve as seções ligadas de novo pelo nome. */
 export async function trocarConexao(m: { quadro: string; confirmacao: string } | { base: string; confirmacao: string }): Promise<SecoesDaConfiguracao> {
   const s = await pedir<SecoesDaConfiguracao>('/api/configuracao/trocar', { method: 'POST', body: JSON.stringify(m) });
-  registrarPracas(s.pracas.salvo.pracas);
+  registrarPracas(s.pracas.salvo.pracas, s.pracas.salvo.noFiltro);
   return s;
 }
 /** Uma novidade do quadro (#77): quem entrou e não é designer, ou o designer ativo que saiu. */
@@ -2123,9 +2123,9 @@ export interface EntradaDoHistorico {
 export const lerHistoricoDaConfiguracao = () => pedir<{ entradas: EntradaDoHistorico[] }>('/api/configuracao/historico').then((r) => r.entradas);
 /** Volta a uma linha do histórico (vale na hora); devolve o histórico de novo. */
 export async function voltarNoHistorico(id: number): Promise<EntradaDoHistorico[]> {
-  const r = await pedir<{ entradas: EntradaDoHistorico[]; pracas?: unknown[]; codigosDeVersao?: unknown[] }>('/api/configuracao/voltar', { method: 'POST', body: JSON.stringify({ id }) });
+  const r = await pedir<{ entradas: EntradaDoHistorico[]; pracas?: unknown[]; pracasNoFiltro?: unknown; codigosDeVersao?: unknown[] }>('/api/configuracao/voltar', { method: 'POST', body: JSON.stringify({ id }) });
   // as praças e os códigos de versão de antes valem na hora também neste navegador
-  if (r.pracas) registrarPracas(r.pracas);
+  if (r.pracas) registrarPracas(r.pracas, r.pracasNoFiltro);
   if (r.codigosDeVersao) registrarCodigosDeVersao(r.codigosDeVersao);
   return r.entradas;
 }
@@ -2641,7 +2641,7 @@ export async function salvarConfiguracao(m: MudancasDaConfiguracao): Promise<{ s
   if (r.ok && corpo?.parcial && corpo.turnos && corpo.turnosDaArte && corpo.turnosDePlantao && corpo.teams && corpo.versoes) return { secoes: { turnos: corpo.turnos, turnosDaArte: corpo.turnosDaArte, turnosDePlantao: corpo.turnosDePlantao, teams: corpo.teams, versoes: corpo.versoes, parcial: true } };
   if (r.ok && corpo?.pracas && corpo.card && corpo.filmes && corpo.conexoes && corpo.turnos && corpo.turnosDaArte && corpo.turnosDePlantao && corpo.teams && corpo.versoes) {
     // as regras novas valem na hora também neste navegador
-    registrarPracas(corpo.pracas.salvo.pracas);
+    registrarPracas(corpo.pracas.salvo.pracas, corpo.pracas.salvo.noFiltro);
     registrarCodigosDeVersao(corpo.versoes.salvo);
     return { secoes: { pracas: corpo.pracas, card: corpo.card, filmes: corpo.filmes, conexoes: corpo.conexoes, turnos: corpo.turnos, turnosDaArte: corpo.turnosDaArte, turnosDePlantao: corpo.turnosDePlantao, teams: corpo.teams, versoes: corpo.versoes, virada: corpo.virada, banco: corpo.banco, plantao: corpo.plantao } };
   }

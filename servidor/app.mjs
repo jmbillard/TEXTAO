@@ -64,7 +64,7 @@ import { ehSessaoDaTarde } from './exibicao.mjs';
 // a chave da claquete é a do navegador (a mesma da "versão nova" na fila): o módulo é lido pelo Node sem os tipos
 import { chaveDaClaquete, registrarVocabulario } from '../src/modelo/vocabularios.ts';
 import { atracaoPelaEstrutura } from '../src/modelo/estruturaDaClaquete.ts';
-import { MARCA_TODAS, pracaDaSigla, pracaPadrao, pracasDaConfiguracao, pracasDoTrello, pracasParaONavegador, pracasRegistradas, semPracaNoComeco, semPracaNoFim, siglasDasPracas } from '../src/modelo/pracas.ts';
+import { MARCA_TODAS, pracaDaSigla, pracaPadrao, pracasDaConfiguracao, pracasNoFiltroDe, pracasDoTrello, pracasParaONavegador, pracasRegistradas, semPracaNoComeco, semPracaNoFim, siglasDasPracas } from '../src/modelo/pracas.ts';
 import { acertarNArtesUmaVez, artesComOEstado, artesParaOCardDoTexto, contarArtes, espalhadasDoTexto, foraDoCardDoTexto, fogoNoNivel, itensDoTexto, semAsIguais, textoDaVersao, textoDoRoteiro, versoesLidas } from './artes.mjs';
 import { nivelDeUsoDeIa, usoDeIaNoNivel } from '../src/modelo/usoDeIa.ts';
 import { completarAsPracasSemOpcao, conferirSecaoPracas, criarOpcoesDasNovas, lerOQuadro, lerQuadro, lerSecaoPracas, mudancasDaSecao, pracasSalvas, secaoDoPedido } from './configuracao-pracas.mjs';
@@ -5446,7 +5446,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     mudarConfiguracao(mudancas, { por: eu.email, voltouDe: entrada.id, quadro: lido?.quadro ?? null });
     console.log(`[configuração] ${eu.email} voltou à linha ${entrada.id} do histórico (${entrada.linhas.map((l) => l.oque).join(', ')})`);
     // as praças de agora vão junto: o navegador reconhece a praça da claquete com elas
-    return json(res, 200, { entradas: await historicoDaTela(eu), pracas: pracasParaONavegador(pracas), codigosDeVersao: codigosDaConfiguracao(env) });
+    return json(res, 200, { entradas: await historicoDaTela(eu), pracas: pracasParaONavegador(pracas), pracasNoFiltro: pracasNoFiltroDe(env.PRACAS_NO_FILTRO), codigosDeVersao: codigosDaConfiguracao(env) });
   }
 
   /**
@@ -6198,7 +6198,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         // os papéis do "ver como" (#276), só para o Administrador: cada um com tudo o que pode, para o seletor
         const verComo = eu.papel?.id === ADMIN ? { papeisParaVer: papeisParaVer(papeis.papeis()) } : {};
         // minhasPracas: as praças da pessoa (#203, null é todas); `pracas` são as da Configuração
-        return json(res, 200, { ...eu, minhasPracas: eu.pracas ?? null, trello: trello.ligado, conectores: conectoresDe(env), filmes: filmes.ligado, tour, toursDasTelas, pracas: pode(eu, 'ver') ? pracasParaONavegador(pracas) : [], codigosDeVersao: codigosDaConfiguracao(env), admin, coordenacao: pode(eu, 'pauta'), ...(admin ? { novidades } : {}), ...verComo, ...dela, ...(acessoDaDemo ? { demo: await acessoDaDemo.estado(req) } : {}) });
+        return json(res, 200, { ...eu, minhasPracas: eu.pracas ?? null, trello: trello.ligado, conectores: conectoresDe(env), filmes: filmes.ligado, tour, toursDasTelas, pracas: pode(eu, 'ver') ? pracasParaONavegador(pracas) : [], pracasNoFiltro: pracasNoFiltroDe(env.PRACAS_NO_FILTRO), codigosDeVersao: codigosDaConfiguracao(env), admin, coordenacao: pode(eu, 'pauta'), ...(admin ? { novidades } : {}), ...verComo, ...dela, ...(acessoDaDemo ? { demo: await acessoDaDemo.estado(req) } : {}) });
       }
       // sem login: o navegador pode se apresentar com o perfil local, se o modo de teste permitir; senão, a tela de
       // entrar da rede local (#213). Quem trouxe um JWT do Access que não conferiu fica com o aviso de sempre

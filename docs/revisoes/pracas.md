@@ -51,3 +51,22 @@ Esta é a checklist de UI das praças editáveis na Configuração (issue #560),
 - [x] Os títulos dos blocos das Produções e a Dock mostram as letras no lugar da sigla (a Dock com o pino de sempre).
 - [x] O `SeletorDePraca` ficou como estava (mostra a sigla).
 - [x] O editor da praça IN (INTER) não oferece "termina em", "começa com" nem "sem regra": a regra é o texto fixo "pelo campo do card" (a mesma regra do `pracaSalva`, `soPeloCampo`). Pedido do usuário em 11/12/2026.
+
+## Pedido do usuário em 12/12/2026
+
+- [x] O filtro das praças das Produções mostra as letras do selo (VT), não o nome (VTs). A fonte é a mesma do selo do
+  card (`pracaNoFiltro`, que usa o `seloDaPraca`).
+- [x] Na tela das praças, o seletor "No filtro das Produções" (o `SeletorComIcones`: Letras · Ícone) escolhe se o
+  filtro mostra as letras ou o ícone de cada praça. Com o ícone, "Praça VTs (VT)" vai no `title` e no `aria-label`.
+  A escolha vale para todos, como as praças (a `PRACAS_NO_FILTRO`, salva com a seção Praças, com a linha no "o que
+  muda" e no Histórico); sem nada salvo, são as letras. No celular, só a escolha à vista.
+- [x] Antes, a Filmes era a única com ícone (o filme vinha escrito no código das Produções). Agora, com as letras, ela
+  mostra FI; com o ícone, todas mostram o ícone (a SP e o RJ, os dois com o pino de fábrica, só se distinguem pela dica).
+- [x] As palavras da regra e o "também lida como" viram chips (os `Chips`): "VT" e "RIO VT" são dois. O Enter, a
+  vírgula e sair do campo criam o chip; o × e o Backspace no campo vazio tiram; colar com vírgulas cria vários. O
+  salvo já era uma lista (o JSON `PRACAS`), e cada item vira um chip: nada a migrar. O campo de texto de antes juntava a
+  lista com espaços e, ao mexer, separava "RIO VT" em duas palavras; isso acabou.
+- [x] A regra (termina em, começa com, tem a etiqueta ou pelo campo do card, sem regra) é um balão de escolha
+  (`EscolhaNoBalao`), também na praça nova. Na padrão, "pelo campo do card" fica desligado, com a nota "não na padrão".
+  A IN continua com o texto fixo "pelo campo do card".
+- [x] No "o que muda" e no Histórico, o antes vazio mostra só o "—" apagado, sem o risco solto no meio da linha.

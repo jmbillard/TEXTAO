@@ -19,6 +19,8 @@ export const SALVAVEIS = new Set([
   // as praças como dado (#71): a coleção inteira, em JSON (sigla, nome, regra, também lida como, entrada, saída, opção,
   // padrão), na ordem em que as regras são conferidas; sem ela, valem as de fábrica com as variáveis acima
   'PRACAS',
+  // #560: como o filtro das Produções mostra as praças ('icone'; sem valor, as letras), para todos
+  'PRACAS_NO_FILTRO',
   // o que a tela ligou à mão (#72), em JSON: as chaves ("campo", "G5.entrada"); o resto foi achado pelo nome
   'LIGADO_A_MAO',
   // os administradores salvos na tela (#77), em JSON (os e-mails); a chave-mestra CADASTRO_ADMINS fica no Portainer
