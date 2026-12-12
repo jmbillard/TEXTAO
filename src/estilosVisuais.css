@@ -907,7 +907,7 @@
 :root[data-estilo='cyber'] :is(.rotulo, .cu-rotulo h3, .cu-ficha dt, .pa-titulo, .prod-coluna-nome, .campo-c small, .prod-conta, .cfg-filtro, .botao, .prod-mudar) { font-family: var(--tecnica); }
 :root[data-estilo='cyber'] :is(.cu-rotulo h3, .cu-ficha dt) { color: var(--n1); letter-spacing: 0.16em; }
 :root[data-estilo='cyber'] .logo-app { color: var(--n1); }
-:root[data-estilo='cyber'] .prod-conta { background: transparent; box-shadow: inset 0 0 0 1px var(--n-borda); color: var(--n1); }
+:root[data-estilo='cyber'] .prod-conta { background: transparent; box-shadow: inset 0 0 0 1px var(--n-borda); color: var(--tinta2); }
 /* a barra do topo: o fio neon embaixo, de ponta a ponta */
 :root[data-estilo='cyber'] body { --faixa-do-topo: linear-gradient(transparent calc(100% - 1px), var(--n-borda) 0); }
 :root[data-estilo='cyber'] .caminhos-do-topo > a.aberto { color: var(--n1); }
