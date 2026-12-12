@@ -1030,8 +1030,8 @@ a.card-existente:is(:hover, :focus-visible) b { text-decoration-line: underline;
 .artes-que-recolhem[data-recolhida]:not(.com-antes, .bloco-que-recolhe):hover { background: color-mix(in srgb, var(--papel) 60%, var(--neutro)); }
 .artes-que-recolhem[data-recolhida]:not(.com-antes, .bloco-que-recolhe):hover .chev { background: none; }
 /* a cabeça dos blocos do Hoje (#269, #333) e do cartão da lateral do roteiro (#343, o `CartaoQueRecolhe` com `bloco`), a
-   `CabecaQueRecolhe`: o título na serifa, o que ele é e a `Conta`; a que recolhe tem a seta à esquerda e a cabeça toda é o
-   botão, como os grupos das Produções; recolhida, sem o fio */
+   `CabecaQueRecolhe`: o título na serifa, o que ele é e a `Conta`; a que recolhe tem a seta (antes do título ou na
+   ponta) e a cabeça toda é o botão, como os grupos das Produções; recolhida, sem o fio */
 .hoje-bloco-cabeca { display: flex; align-items: baseline; gap: 10px; min-width: 0; padding: 12px 18px 10px; border-bottom: 1px solid var(--regua); }
 .hoje-bloco-cabeca h2 { margin: 0; font: 400 24px/1.15 var(--serifa); color: var(--tinta); overflow-wrap: anywhere; }
 .hoje-bloco-sub { font: 500 13px var(--sans); color: var(--tinta3); }
@@ -1043,6 +1043,9 @@ a.card-existente:is(:hover, :focus-visible) b { text-decoration-line: underline;
 .hoje-bloco-cabeca .cabeca-extra { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px 10px; transition: opacity var(--medio) var(--suave); }
 .hoje-bloco-cabeca[data-recolhido] .cabeca-extra { opacity: 0; }
 @media (max-width: 700px) { .hoje-bloco-cabeca { padding: 12px 16px 10px; } }
+/* a seta na ponta da linha (`seta="na-ponta"`, o cartão de grupo): o título começa no recuo, na linha dos itens */
+.hoje-bloco-cabeca[data-seta='na-ponta'] > .prod-grupo-chev { margin: 0 -6px 0 auto; }
+@media (max-width: 600px) { .hoje-bloco-cabeca[data-seta='na-ponta'] > .prod-grupo-chev { margin: -10px -12px -10px auto; } }
 /* o cartão da lateral com a cabeça do Hoje: na largura da coluna, aberto e recolhido; o corpo com o recuo do cartão */
 .artes-que-recolhem.bloco-que-recolhe { padding: 0; overflow: clip; }
 .bloco-que-recolhe > .hoje-bloco-cabeca { padding-inline: 16px; }
@@ -2389,12 +2392,12 @@ h2.titulo-da-agenda svg { flex: none; align-self: center; color: var(--tinta3); 
 
 /* a arte marcada como já existe (à mão ou pelo acervo) fica com o número apagado. A que só está no acervo, sem a
    marca, vai ser produzida de novo: fica igual às outras a produzir, sem sinal na linha */
-.artes li.existe .b { background: var(--neutro); color: var(--tinta3); }
+.artes li.existe .b { background: var(--neutro); color: var(--tinta2); }
 .pacote-cad { font-size: 12px; color: var(--tinta3); }
 /* realce dos itens de ponta a ponta do cartão, sem o recorte arredondado */
 .artes.so-lista li { margin-inline: -16px; padding-inline: 16px; border-radius: 0; }
 /* o número da arte que já existe: só o contorno, para não sumir no realce */
-.artes li.existe .b { background: transparent; color: var(--tinta3); box-shadow: inset 0 0 0 1.5px var(--regua-forte); }
+.artes li.existe .b { background: transparent; color: var(--tinta2); box-shadow: inset 0 0 0 1.5px var(--regua-forte); }
 /* "Ver os ponteiros dos colegas" desligado: eles somem desta tela (o meu continua indo para os outros) */
 html.sem-ponteiros .ponteiros, html.sem-ponteiros .ponteiro { display: none !important; }
 .no-mouse + .no-mouse { margin-top: 6px; }
@@ -2773,10 +2776,10 @@ html.com-cursor-meu { min-height: 100%; }
 /* ---- atalhos: "?" no canto e o cartão ---- */
 .botao-atalhos {
   position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 40;
-  width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--regua-forte); background: var(--cartao); color: var(--tinta3);
-  font: 600 14px var(--sans); cursor: pointer; opacity: 0.7; transition: opacity var(--rapido) var(--suave), color var(--rapido) var(--suave);
+  width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--regua-forte); background: var(--cartao); color: var(--tinta2);
+  font: 600 14px var(--sans); cursor: pointer; transition: color var(--rapido) var(--suave), border-color var(--rapido) var(--suave);
 }
-.botao-atalhos:hover { opacity: 1; color: var(--tinta); }
+.botao-atalhos:hover { color: var(--tinta); border-color: var(--tinta3); }
 .atalhos-fundo { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: color-mix(in srgb, var(--tinta) 18%, transparent); animation: aparecer-fundo var(--rapido) both; padding: 16px; }
 @keyframes aparecer-fundo { from { opacity: 0; } }
 .atalhos-cartao { width: min(440px, 100%); background: var(--cartao); border-radius: 14px; box-shadow: var(--sombra-menu); padding: 18px 20px 14px; animation: abrir-escolha 0.18s var(--suave); }

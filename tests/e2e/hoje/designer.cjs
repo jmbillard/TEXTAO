@@ -30,14 +30,15 @@
 // 10. a marca "mudou" (#271): o card que outra pessoa mudou depois da última vez que a Lia o abriu ganha a etiqueta
 //    (a mesma do "novo"), que continua ao recarregar; abrir o card (pela claquete ou pelo aviso) a tira, e ela não volta
 //    ao recarregar; as checagens de coerência com a marca, nos 5 estilos, no claro e no escuro, e no celular.
-// 11. o Chegou e as Demandas recolhem (#333; #561: os Avisos, só para saber, ficam sem a setinha): a cabeça
+// 11. as Demandas, o Chegou e os Avisos recolhem (#333): a cabeça
 //    (o mouse) e a seta (Enter e espaço, com o aria-expanded) recolhem e abrem;
 //    recolhido, fica a cabeça com a contagem; a escolha fica lembrada ao recarregar, por pessoa neste navegador; a
 //    busca abre todos e mostra o que achou; as checagens de coerência com os blocos recolhidos, no computador e no
 //    celular, no claro e no escuro.
 // 12. as colunas (hoje-colunas): três a 1440 px (Demandas | Chegou | Avisos), duas a 1024 px (Demandas | Avisos em
-//    cima do Chegou) e uma a 390 px, cada uma com a altura do que tem (nenhuma estica), as Demandas empilhadas; e o
-//    número da Fila na aba some com a fila vazia.
+//    cima do Chegou) e uma a 390 px, cada uma com a altura do que tem (nenhuma estica), as Demandas empilhadas; o
+//    Chegou e os Avisos no cartão de grupo (a cabeça dentro, a seta do Chegou na ponta direita, os itens em linhas com o fio e a borda esquerda do título igual à do primeiro item); e o número da
+//    Fila na aba some com a fila vazia.
 //
 // Nomes e e-mails fictícios. Precisa do Playwright com o Chromium, instalado globalmente:
 // NODE_PATH=$(npm root -g) PARTE=designer npm run e2e:hoje
@@ -196,7 +197,7 @@ async function coerente(p, onde) {
     { onde: 'o arranjo', filhos: '.hoje-arranjo' },
     { onde: 'a pilha', filhos: '.hoje-pilha' },
     // o grupo recolhido (#333) guarda os itens dobrados dentro dele: só os grupos abertos
-    { onde: 'a caixa', itens: '.prod-card', bloco: '.hoje-grupo:not([data-recolhido]) .hoje-grupo-corpo.caixa' },
+    { onde: 'o cartão', itens: '.prod-card', bloco: '.hoje-grupo:not([data-recolhido]) .hoje-grupo-corpo.em-linhas' },
     { onde: 'a grade', itens: '.prod-card.leve', bloco: '.hoje-grupo:not([data-recolhido]) .grade-de-cards' },
     { onde: 'o item', filhos: '.prod-card.item', exceto: 'bolinha-estado' },
     { onde: 'o aviso', filhos: '.aviso-curto' },
@@ -313,8 +314,8 @@ async function rodar({ soOsEstilos = false } = {}) {
       assert.deepEqual(colunas, { meus: 'hoje-pilha-demandas', chegou: 'hoje-pilha-chegou' });
       assert.equal(await p.locator('[data-bloco="meus"] .grade-de-cards .prod-card.leve .prod-leve-sigla').innerText(), 'SP', 'o card leve com a praça');
       assert.equal(await p.locator('[data-bloco="meus"] .prod-mudar').count(), 0, 'nas Demandas, sem os botões da etapa');
-      assert.equal(await p.locator('[data-bloco="chegou"] .hoje-grupo-corpo.caixa .prod-card.item').count(), 2, 'o Chegou na caixa');
-      ok('as colunas: as Demandas no card leve e o Chegou na caixa, a contagem no título');
+      assert.equal(await p.locator('[data-bloco="chegou"].cartao-do-grupo .hoje-grupo-corpo.em-linhas .prod-card.item').count(), 2, 'o Chegou no cartão de grupo');
+      ok('as colunas: as Demandas no card leve e o Chegou no cartão de grupo, a contagem no título');
       // a Fila no topo: o número logo depois de "Fila" (os nomes à vista a 1440 px), a frase na dica e no aria-label
       const aba = p.locator('.caminhos-do-topo > a.topo-agenda');
       await aba.locator('.caminho-conta.no-nome').waitFor();
@@ -393,8 +394,8 @@ async function rodar({ soOsEstilos = false } = {}) {
           const cab = g.querySelector(':scope > .hoje-bloco-cabeca');
           const h2 = g.querySelector(':scope > .hoje-bloco-cabeca h2');
           const r = cab.getBoundingClientRect();
-          // o recuo: a setinha da cabeça que recolhe, ou o texto do título sem setinha
-          const primeiro = g.querySelector(':scope > .hoje-bloco-cabeca .prod-grupo-chev svg') ?? h2;
+          // o recuo: a setinha antes do título, ou o título (sem setinha ou com ela na ponta)
+          const primeiro = g.querySelector(':scope > .hoje-bloco-cabeca[data-seta="antes"] .prod-grupo-chev svg') ?? h2;
           const x = primeiro.getBoundingClientRect().left + (primeiro === h2 ? parseFloat(getComputedStyle(h2).paddingLeft) : 0);
           const f = getComputedStyle(h2);
           return { id, topo: Math.round(r.top), altura: Math.round(r.height), recuo: Math.round(x - g.getBoundingClientRect().left), letra: `${f.fontWeight} ${f.fontSize} ${f.fontFamily}` };
@@ -403,13 +404,14 @@ async function rodar({ soOsEstilos = false } = {}) {
       assert.ok(cabecas.every((c) => Math.abs(c.altura - cabecas[0].altura) <= 1), `as cabeças na mesma altura: ${JSON.stringify(cabecas)}`);
       assert.ok(cabecas.every((c) => Math.abs(c.topo - cabecas[0].topo) <= 1), `os três na mesma linha: ${JSON.stringify(cabecas)}`);
       assert.equal(new Set(cabecas.map((c) => c.letra)).size, 1, `a mesma letra: ${JSON.stringify(cabecas)}`);
+      assert.ok(cabecas.every((c) => c.letra.includes(' 24px ')), `os três títulos em 24 px no computador: ${JSON.stringify(cabecas)}`);
       assert.ok(cabecas.every((c) => Math.abs(c.recuo - cabecas[0].recuo) <= 1), `o mesmo recuo: ${JSON.stringify(cabecas)}`);
       const intervalos = await p.evaluate(() => {
         const r = (id) => document.querySelector(`[data-bloco="${id}"]`).getBoundingClientRect();
         return { primeiro: Math.round(r('chegou').left - r('meus').right), segundo: Math.round(r('avisos').left - r('chegou').right) };
       });
       assert.ok(Math.abs(intervalos.primeiro - intervalos.segundo) <= 1, `o mesmo intervalo entre as colunas: ${JSON.stringify(intervalos)}`);
-      ok('os três títulos na mesma letra, na mesma altura e na mesma linha, o mesmo recuo e o mesmo intervalo');
+      ok('os três títulos na mesma letra (24 px), na mesma altura e na mesma linha, o mesmo recuo e o mesmo intervalo');
       await coerente(p, 'o Hoje com avisos');
       await capturar(p, 'hoje-designer-computador-claro');
       // o clique na menção leva ao card, com a conversa aberta; o aviso fica (o card está na tela e a conversa foi vista)
@@ -724,7 +726,7 @@ async function rodar({ soOsEstilos = false } = {}) {
       }
       ok('a marca no Clássico claro e no celular: as checagens de coerência e nada vaza');
     }
-    /* ---------- 11. o Chegou e as Demandas recolhem (#333); os Avisos, só para saber, sem a setinha (#561) ---------- */
+    /* ---------- 11. as Demandas, o Chegou e os Avisos recolhem (#333) ---------- */
     {
       const { ctx, p, erros } = await abrir(b, s);
       await noBloco(p, 'meus').first().waitFor();
@@ -732,7 +734,7 @@ async function rodar({ soOsEstilos = false } = {}) {
       const ids = await p.locator('.hoje-grupo').evaluateAll((bs) => bs.map((b) => b.dataset.bloco));
       assert.deepEqual(ids, ['meus', 'chegou', 'avisos'], 'os grupos da Lia');
       const setas = await p.locator('.hoje-grupo').evaluateAll((bs) => bs.map((b) => [b.dataset.bloco, b.querySelector(':scope > .hoje-bloco-cabeca > .prod-grupo-chev')?.getAttribute('aria-expanded') ?? null]));
-      assert.deepEqual(setas, [['meus', 'true'], ['chegou', 'true'], ['avisos', null]], 'o Chegou e as Demandas com a seta, abertos de início; os Avisos sem ela');
+      assert.deepEqual(setas, [['meus', 'true'], ['chegou', 'true'], ['avisos', 'true']], 'os três grupos com a seta, abertos de início');
       const recolhido = (id) => p.locator(`[data-bloco="${id}"]`).evaluate((b) => b.hasAttribute('data-recolhido'));
       const seta = (id) => p.locator(`[data-bloco="${id}"] .prod-grupo-chev`);
       // o mouse: o clique na cabeça
@@ -750,14 +752,19 @@ async function rodar({ soOsEstilos = false } = {}) {
       await p.keyboard.press('Enter');
       await p.waitForFunction(() => document.querySelector('[data-bloco="chegou"]')?.hasAttribute('data-recolhido'));
       assert.equal(await seta('chegou').getAttribute('aria-expanded'), 'false');
-      ok('pelo teclado, a seta recolhe e abre (Enter e espaço), com o aria-expanded');
+      await seta('avisos').focus();
+      await p.keyboard.press('Enter');
+      await p.waitForFunction(() => document.querySelector('[data-bloco="avisos"]')?.hasAttribute('data-recolhido'));
+      assert.equal(await seta('avisos').getAttribute('aria-expanded'), 'false');
+      assert.equal((await titulos(p))[2], 'Avisos 1', 'recolhidos, os Avisos ficam com a contagem');
+      ok('pelo teclado, a seta recolhe e abre (Enter e espaço), com o aria-expanded, também nos Avisos');
       await coerente(p, 'o Hoje com os grupos recolhidos');
       // lembrado ao recarregar, por pessoa
       await p.reload();
       await p.locator('[data-bloco="avisos"]').waitFor();
       await p.waitForTimeout(400);
-      for (const id of ['meus', 'chegou']) assert.equal(await recolhido(id), true, `${id} lembrado recolhido`);
-      assert.deepEqual(JSON.parse(await p.evaluate(() => localStorage.getItem('promeiro.hoje.recolhidos:lia.moraes@exemplo.com'))), { meus: true, chegou: true });
+      for (const id of ['meus', 'chegou', 'avisos']) assert.equal(await recolhido(id), true, `${id} lembrado recolhido`);
+      assert.deepEqual(JSON.parse(await p.evaluate(() => localStorage.getItem('promeiro.hoje.recolhidos:lia.moraes@exemplo.com'))), { meus: true, chegou: true, avisos: true });
       ok('a escolha fica lembrada ao recarregar, por pessoa neste navegador');
       // a busca abre todos e mostra o que achou
       await p.keyboard.press('/');
@@ -773,9 +780,11 @@ async function rodar({ soOsEstilos = false } = {}) {
         const lugar = celular ? 'celular' : 'computador';
         const o = await abrir(b, s, { celular, modo });
         await noBloco(o.p, 'chegou').first().waitFor({ state: 'attached' });
-        await o.p.evaluate(() => localStorage.setItem('promeiro.hoje.recolhidos:lia.moraes@exemplo.com', JSON.stringify({ meus: true })));
+        await o.p.evaluate(() => localStorage.setItem('promeiro.hoje.recolhidos:lia.moraes@exemplo.com', JSON.stringify({ meus: true, avisos: true })));
         await o.p.reload();
         await o.p.locator('[data-bloco="meus"][data-recolhido]').waitFor();
+        // o recolhido vem do navegador, antes dos cards: a conferência espera o Chegou chegar
+        await noBloco(o.p, 'chegou').first().waitFor();
         await coerente(o.p, `o Hoje com grupos recolhidos no ${lugar} ${modo}`);
         await capturar(o.p, `recolhidos-${lugar}-${modo}`);
         assert.deepEqual(o.erros, []);
@@ -809,8 +818,37 @@ async function rodar({ soOsEstilos = false } = {}) {
               const t = c.matches('h2') ? c : c.querySelector('h2');
               return [Math.round(c.getBoundingClientRect().height), t.classList.contains('titulo-da-agenda'), !!t.querySelector('svg')];
             }),
+            // o cartão de grupo do Chegou e dos Avisos: a cabeça dentro, a seta na ponta, os itens em linhas com o fio
+            // e a borda esquerda do título (o ícone) igual à do primeiro item (a bolinha)
+            cartoes: Object.fromEntries(
+              ['meus', 'chegou', 'avisos'].map((id) => {
+                const g = document.querySelector(`[data-bloco="${id}"]`);
+                const cg = g.getBoundingClientRect();
+                const cabeca = g.querySelector(':scope > .hoje-bloco-cabeca');
+                const titulo = cabeca.querySelector('h2');
+                const seta = cabeca.querySelector('.prod-grupo-chev');
+                const itens = [...g.querySelectorAll('.hoje-grupo-corpo.em-linhas > .hoje-lista > .vaga-y:not(.saindo) :is(.prod-card.item, .aviso-curto)')];
+                // as Demandas: os cards inteiros, o primeiro começa na mesma linha vertical do título
+                const primeiro = id === 'meus' ? g.querySelector('.hoje-grupo-corpo.em-cards .prod-card.leve') : itens[0].querySelector(':scope > :is(.bolinha-estado, .cu-bolinha)');
+                const letra = getComputedStyle(titulo).fontSize;
+                const corpo = getComputedStyle(g.querySelector('.hoje-grupo-corpo'));
+                return [
+                  id,
+                  {
+                    cartao: g.classList.contains('cartao-do-grupo') && getComputedStyle(g).borderTopLeftRadius === '14px' && getComputedStyle(g).borderTopStyle === 'solid',
+                    semCaixaDentro: corpo.borderTopStyle === 'none' && corpo.backgroundColor === 'rgba(0, 0, 0, 0)',
+                    titulo: Math.round(titulo.getBoundingClientRect().left * 10) / 10,
+                    item: Math.round(primeiro.getBoundingClientRect().left * 10) / 10,
+                    letra,
+                    fio: id === 'meus' || itens.slice(1).every((i) => getComputedStyle(i.closest('li')).boxShadow.includes('-1px')),
+                    seta: seta && { depoisDoTitulo: seta.getBoundingClientRect().left > titulo.getBoundingClientRect().right, ultima: cabeca.lastElementChild === seta, ateABorda: Math.round(cg.right - seta.getBoundingClientRect().right) },
+                  },
+                ];
+              }),
+            ),
           };
         });
+      const alinhamentos = [];
       for (const [largura, celular] of [[1440, false], [1024, false], [390, true]]) {
         for (const modo of ['claro', 'escuro']) {
           const { ctx, p, erros } = await abrir(b, s, { largura, celular, modo });
@@ -828,6 +866,17 @@ async function rodar({ soOsEstilos = false } = {}) {
           assert.deepEqual(m.esticada, [], `${largura} px: nenhuma coluna estica`);
           assert.ok(m.cabecas.every(([a, titulo, icone]) => a === m.cabecas[0][0] && titulo && icone), `${largura} px: os três títulos da Agenda, com o ícone, na mesma altura: ${JSON.stringify(m.cabecas)}`);
           assert.ok(m.empilhados, `${largura} px: as Demandas empilhadas`);
+          for (const [id, c] of Object.entries(m.cartoes)) {
+            assert.ok(c.cartao && c.semCaixaDentro, `${largura} px: ${id} no cartão de grupo, sem caixa dentro: ${JSON.stringify(c)}`);
+            assert.ok(Math.abs(c.titulo - c.item) <= 0.5, `${largura} px: o título de ${id} e o primeiro item na mesma linha vertical: ${JSON.stringify(c)}`);
+            assert.ok(c.fio, `${largura} px: os itens de ${id} em linhas com o fio`);
+          }
+          for (const [id, c] of Object.entries(m.cartoes)) {
+            assert.ok(c.seta && c.seta.depoisDoTitulo && c.seta.ultima && c.seta.ateABorda <= 18, `${largura} px: a seta de ${id} na ponta direita: ${JSON.stringify(c.seta)}`);
+            // o título do modelo: 24 px no computador e no tablet, 22 px no celular, igual nos três
+            assert.equal(c.letra, celular ? '22px' : '24px', `${largura} px: o título de ${id} no tamanho do modelo`);
+          }
+          alinhamentos.push(`${largura} px ${modo}: Demandas ${m.cartoes.meus.titulo}/${m.cartoes.meus.item}, Chegou ${m.cartoes.chegou.titulo}/${m.cartoes.chegou.item}, Avisos ${m.cartoes.avisos.titulo}/${m.cartoes.avisos.item}`);
           assert.equal(m.largura[1], m.largura[0], `${largura} px: nada rola para o lado`);
           await coerente(p, `as colunas a ${largura} px no ${modo}`);
           await capturar(p, `colunas-${largura}-${modo}`);
@@ -836,6 +885,7 @@ async function rodar({ soOsEstilos = false } = {}) {
         }
       }
       ok('três colunas a 1440 px, duas a 1024 px (os Avisos em cima do Chegou) e uma a 390 px; nenhuma estica, as Demandas empilhadas, nada rola de lado');
+      ok(`os três grupos no cartão de grupo, a seta de cada um na ponta, o título de 24/22 px, o título e o primeiro item na mesma linha vertical (título/item, em px): ${alinhamentos.join('; ')}`);
       // só os ícones (a 1024 px os nomes não cabem): o número no canto do ícone da Fila
       {
         const { ctx, p } = await abrir(b, s, { largura: 1024 });

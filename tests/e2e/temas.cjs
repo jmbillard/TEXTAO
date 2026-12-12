@@ -253,7 +253,21 @@ const PECAS_DO_TOPO_E_CONTRASTE = [
  * e o fundo de cada peça é a cor do meio (a mediana) da caixa dela. Devolve o que fica abaixo do mínimo; vazio é o certo.
  */
 async function contrasteDoTopo(p, mostrar = false) {
-  const pecas = await p.evaluate((lista) => {
+  return contrasteDas(p, PECAS_DO_TOPO_E_CONTRASTE, '.barra-topo', mostrar);
+}
+
+/** As peças de texto pequeno das Produções e o mínimo de cada uma (F11): a conta do subgrupo e da coluna, o número da
+    bolinha da arte que já existe no card aberto e o "?" dos atalhos, todos 4,5:1. */
+const PECAS_DAS_PRODUCOES_E_CONTRASTE = [
+  ['.prod-conta', 'a conta do subgrupo e da coluna', 4.5],
+  ['.pa-artes .b .num', 'o número da arte no card aberto', 4.5],
+  ['.botao-atalhos', 'o "?" dos atalhos', 4.5],
+];
+
+/** O contraste de `lista` ([seletor, nome, mínimo]) contra o fundo de verdade atrás de cada peça. `raiz` é o que a foto
+    esconde por inteiro (letras e ícones), e a peça está à vista quando, no meio dela, aparece ela ou algo dela. */
+async function contrasteDas(p, lista, raiz, mostrar = false) {
+  const pecas = await p.evaluate(([lista, raiz]) => {
     const fora = [];
     for (const [seletor, nome, minimo] of lista)
       for (const e of document.querySelectorAll(seletor)) {
@@ -265,13 +279,13 @@ async function contrasteDoTopo(p, mostrar = false) {
         if (opacidade < 0.05) continue;
         // a peça à vista de verdade: no meio dela, o que aparece é ela (no celular, os caminhos rolam por baixo do perfil)
         const cima = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
-        const pedaco = (x) => x?.closest('.barra-topo > *');
-        if (!cima || pedaco(cima) !== pedaco(e)) continue;
+        const pedaco = (x) => (raiz === '.barra-topo' ? x?.closest('.barra-topo > *') : x);
+        if (!cima || (raiz === '.barra-topo' ? pedaco(cima) !== pedaco(e) : !e.contains(cima) && !cima.contains(e))) continue;
         fora.push({ nome, minimo, cor: cs.color, opacidade, caixa: { x: r.x, y: r.y, w: r.width, h: r.height } });
       }
     return fora;
-  }, PECAS_DO_TOPO_E_CONTRASTE);
-  const sem = await p.addStyleTag({ content: '.barra-topo, .barra-topo * { color: transparent !important; -webkit-text-fill-color: transparent !important; caret-color: transparent !important; } .barra-topo svg { opacity: 0 !important; } .barra-topo *, .barra-topo *::before, .barra-topo *::after { transition: none !important; animation: none !important; }' });
+  }, [lista, raiz]);
+  const sem = await p.addStyleTag({ content: `${raiz}, ${raiz} * { color: transparent !important; -webkit-text-fill-color: transparent !important; caret-color: transparent !important; } ${raiz} svg { opacity: 0 !important; } ${raiz}, ${raiz} *, ${raiz} *::before, ${raiz} *::after { transition: none !important; animation: none !important; }` });
   await p.waitForTimeout(60);
   const foto = (await p.screenshot()).toString('base64');
   await sem.evaluate((e) => e.remove());
@@ -388,6 +402,8 @@ async function coerente(p, onde, estilo) {
   // a barra do topo legível: o logo, o caminho da área (a barra, o nome e a setinha), os caminhos, a lupa e o perfil
   // (com o card aberto, o véu cobre a barra: ela é conferida na tela de trás)
   if ((await p.locator('.barra-topo').count()) && !(await p.locator('.card-aberto-camada').count())) assert.deepEqual(await contrasteDoTopo(p), [], `${onde}: o contraste da barra do topo`);
+  // o texto pequeno das Produções e do card aberto (F11): a conta, o número da arte e o "?" dos atalhos passam de 4,5:1
+  assert.deepEqual(await contrasteDas(p, PECAS_DAS_PRODUCOES_E_CONTRASTE, PECAS_DAS_PRODUCOES_E_CONTRASTE.map(([sel]) => sel).join(', ')), [], `${onde}: o contraste da conta, do número da arte e do "?"`);
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${onde}: a página não rola para o lado`);
   if (estilo === 'careta') assert.deepEqual(await ilustracoes(p), [], `${onde}: no Careta, nenhuma ilustração`);
   if (estilo === 'cyber') assert.deepEqual(await rolagemNasQuinas(p), [], `${onde}: nenhuma barra de rolagem na quina cortada`);
@@ -420,6 +436,15 @@ async function umaCombinacao(b, s, estilo, modo) {
         await coerente(p, `${onde}: Produções`, estilo);
         if (!ANTES) assert.deepEqual(await colunasTingidas(p, estilo), [], `${onde}: o mesmo fundo nas colunas, a bolinha com a cor da etapa e os cards com a sombra leve`);
         await capturar(p, `producoes-${nome}-${aparelho}`);
+        // o subgrupo recolhido mostra a conta ao lado do dia (F11): ela também passa de 4,5:1
+        if (!ANTES && (await p.locator('.prod-dia-botao:not([aria-expanded="false"])').count())) {
+          await p.locator('.prod-dia-botao').first().click();
+          await quieta(p);
+          assert.ok(await p.locator('.prod-dia[data-recolhido] .prod-conta').count(), `${onde}: o subgrupo recolhido mostra a conta`);
+          assert.deepEqual(await contrasteDas(p, PECAS_DAS_PRODUCOES_E_CONTRASTE, PECAS_DAS_PRODUCOES_E_CONTRASTE.map(([sel]) => sel).join(', ')), [], `${onde}: o contraste da conta do subgrupo recolhido`);
+          await p.locator('.prod-dia-botao').first().click();
+          await quieta(p);
+        }
       }
       if (visao === 'admin') {
         await coerente(p, `${onde}: Produções`, estilo);

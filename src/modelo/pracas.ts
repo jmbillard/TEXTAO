@@ -90,8 +90,25 @@ export function seloDaPraca(sigla: string, pracas: readonly Praca[] = pracasRegi
   return p ? { nome: p.nome, letras: p.letras, icone: p.icone } : { nome: sigla, letras: sigla, icone: ICONE_DA_PRACA };
 }
 
+/** #560: como o filtro das Produções mostra as praças, para todos (a escolha é da Configuração, junto das praças, na
+    PRACAS_NO_FILTRO): as duas letras do selo ("VT") ou o ícone dele. */
+export type PracasNoFiltro = 'letras' | 'icone';
+/** A escolha salva; nada salvo (a configuração de antes da escolha) ou ilegível são as letras. */
+export const pracasNoFiltroDe = (v: unknown): PracasNoFiltro => (v === 'icone' ? 'icone' : 'letras');
+
+/** A praça na pílula do filtro das Produções: as letras do selo (as mesmas do card) ou, com a escolha do ícone, o ícone
+    dele, com o nome e as letras para o `title` e o `aria-label`. */
+export function pracaNoFiltro(sigla: string, noFiltro: PracasNoFiltro = pracasNoFiltroRegistrado(), pracas: readonly Praca[] = pracasRegistradas()): Pick<Praca, 'nome' | 'letras'> & { icone?: string } {
+  const s = seloDaPraca(sigla, pracas);
+  return { nome: s.nome, letras: s.letras || '—', ...(noFiltro === 'icone' ? { icone: s.icone } : {}) };
+}
+
 /** As praças que dizem a praça da claquete e têm opção no campo Praça do Trello: todas, menos as sem opção (#282). */
 export const pracasDoTrello = (pracas: readonly Praca[]): Praca[] => pracas.filter((p) => !p.semOpcao);
+
+/** #560: uma palavra da regra ou do "também lida como" como se guarda: sem caixa nem acento, com os espaços em um só
+    ("rio  vt" → "RIO VT"). Uma palavra pode ter espaço: cada uma é um chip. */
+export const palavraDaPraca = (t: string) => comparavel(t).replace(/\s+/g, ' ');
 
 const escapar = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const comparavel = (s: string) =>
@@ -261,7 +278,7 @@ export function pracasDeFabrica(env: Ambiente = {}): Praca[] {
   }));
 }
 
-const textos = (v: unknown) => (Array.isArray(v) ? v.map((x) => comparavel(String(x ?? ''))).filter(Boolean) : []);
+const textos = (v: unknown) => (Array.isArray(v) ? v.map((x) => palavraDaPraca(String(x ?? ''))).filter(Boolean) : []);
 
 /** A praça que só pode vir do campo Praça do card (#560): a IN (INTER), que tem opção no Trello. A regra "termina em" e a
     "começa com" não valem para ela. */
@@ -368,12 +385,18 @@ export const pracasParaONavegador = (pracas: readonly Praca[]): Praca[] => praca
    elas chegarem ou sem servidor, valem as de fábrica. O servidor não registra nada: passa as praças da configuração
    de agora a cada chamada. */
 let registradas: readonly Praca[] = PRACAS_DE_FABRICA;
+let noFiltroRegistrado: PracasNoFiltro = 'letras';
 
-/** Registra as praças (as do servidor); null ou vazio volta às de fábrica. */
-export function registrarPracas(pracas: readonly unknown[] | null | undefined) {
+/** Registra as praças (as do servidor); null ou vazio volta às de fábrica. `noFiltro`: a escolha do filtro das
+    Produções (#560), que vem junto; sem ela, as letras. */
+export function registrarPracas(pracas: readonly unknown[] | null | undefined, noFiltro?: unknown) {
   const lidas = pracasDaConfiguracao({ PRACAS: JSON.stringify(pracas ?? []) });
   registradas = pracas?.length && lidas.length ? lidas : PRACAS_DE_FABRICA;
+  noFiltroRegistrado = pracasNoFiltroDe(noFiltro);
 }
+
+/** Como o filtro das Produções mostra as praças, registrado com elas (#560). */
+export const pracasNoFiltroRegistrado = (): PracasNoFiltro => noFiltroRegistrado;
 
 /** As praças registradas no navegador (as de fábrica, até o servidor mandar as dele). */
 export const pracasRegistradas = (): readonly Praca[] => registradas;

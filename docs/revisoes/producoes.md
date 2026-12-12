@@ -113,6 +113,14 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 - [ ] Com o card arrastado em cima de uma coluna recolhida, ela abre.
 - [ ] Largar na Entregue um card vindo direto da Entrada risca as artes pendentes e, se o card não tinha designer, põe a bolinha de quem arrastou. Se as artes já estavam todas feitas, só muda de coluna.
 
+## Card aberto (auditoria de 12/12/2026)
+
+- [ ] No toque (`pointer: coarse`), o copiar, o lápis e o "+" dos caminhos, o título de cada seção, a bolinha da arte, o "+ descrição", o "+ arte" e o "+ alteração" têm alvo de 44 px, sem mudar o desenho nem a altura das linhas (F8).
+- [ ] O aviso de quem ainda não está ligado a um designer diz, para quem administra, "Ligue o seu e-mail a um designer em Configuração · Pessoas", com o link; para os outros, pede a um administrador, sem o "seu" repetido (F9).
+- [ ] O número da conta do subgrupo recolhido, o número da arte e o "?" dos atalhos passam de 4,5:1 em todos os estilos, no claro e no escuro; o `e2e:temas` confere (F11).
+- [ ] O card sem atração mostra uma linha, "Ligue uma atração para ver os caminhos", com o botão de ligar e o "digitar à mão", no lugar das três caixas vazias; os campos só aparecem quando pedidos (S6).
+- [ ] A "Saída da arte" não leva fundo tingido: o destaque é só o peso e o tom de ação do rótulo, porque o rosado lia como erro (S9).
+
 ## Cards associados e juntados
 
 - [ ] Para quem vê os associados lado a lado, os cards da mesma claquete ficam um embaixo do outro, com a ligação à vista, e se movem como um bloco: no arrasto, na marca do lugar de origem e nas vagas.

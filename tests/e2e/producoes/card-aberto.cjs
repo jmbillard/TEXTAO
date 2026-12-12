@@ -249,6 +249,21 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
     const caixa = await painel.boundingBox();
     assert.ok(caixa.x <= 1 && Math.abs(caixa.width - 390) <= 1, `celular ${nome}: a tela toda (${JSON.stringify(caixa)})`);
     await semRolagemDeLado(cel.p, `celular ${nome} com o card aberto`);
+    // F8: no toque, os alvos do card aberto têm 44 px (a margem negativa guarda a altura das linhas)
+    const alturaAntes = await painel.locator('.card-aberto-rolar').evaluate((e) => e.scrollHeight).catch(() => 0);
+    for (const [seletor, o] of [['.cdc-acao', 'o copiar, o lápis e o "+" dos caminhos'], ['.cu-rotulo h3 button', 'o título da seção'], ['.botao-de-incluir', 'o "+ descrição", o "+ arte" e o "+ alteração"']]) {
+      const caixas = await painel.locator(seletor).evaluateAll((es) => es.filter((e) => e.getClientRects().length).map((e) => { const r = e.getBoundingClientRect(); return [r.width, r.height]; }));
+      assert.ok(caixas.length > 0 && caixas.every(([w, h]) => w >= DEDO && h >= DEDO), `celular ${nome}: ${o} com 44px (${JSON.stringify(caixas)})`);
+    }
+    // a bolinha da arte continua de 22 px, e a área de toque em volta dela chega a 44 px
+    const bolinha = await painel.locator('.pa-arte button.b').first().evaluate((e) => {
+      const r = e.getBoundingClientRect();
+      const acerta = (dx, dy) => document.elementFromPoint(r.x + r.width / 2 + dx, r.y + r.height / 2 + dy) === e;
+      return { lado: r.width, cantos: [acerta(-20, -20), acerta(20, -20), acerta(-20, 20), acerta(20, 20)] };
+    });
+    assert.ok(bolinha.lado <= 24, `celular ${nome}: o desenho da bolinha da arte não cresce (${bolinha.lado})`);
+    assert.deepEqual(bolinha.cantos, [true, true, true, true], `celular ${nome}: a bolinha da arte toca num quadrado de 44px`);
+    assert.ok(Math.abs((await painel.locator('.card-aberto-rolar').evaluate((e) => e.scrollHeight).catch(() => 0)) - alturaAntes) <= 1, `celular ${nome}: a altura do card não muda com os alvos`);
     const fechar = await painel.getByRole('button', { name: 'Fechar a Produção' }).boundingBox();
     assert.ok(fechar.width >= DEDO && fechar.height >= DEDO, 'o X no tamanho do dedo');
     await abrirOTempo(painel, true);

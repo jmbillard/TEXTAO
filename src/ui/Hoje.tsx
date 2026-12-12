@@ -60,8 +60,8 @@ import './hoje.css';
    Os blocos do Designer: Meus cards (as artes, o prazo, marcar a arte, copiar a saída e o Entregue) e Chegou (o
    Produzir), com as mesmas peças das Produções: o `CardDaTela` na forma `item`, o `useEtapaDoCard` (a mudança na hora e a caixinha do desfazer), o card aberto universal e as Vagas. Na vista
    do designer (#561, `arranjoDoHoje`), a mesa vira o arranjo em colunas (`ArranjoDoHoje`, hoje-colunas):
-   as Demandas (os Meus cards no card leve das Produções, empilhados direto no fundo), o Chegou na caixa e os Avisos
-   curtos; a data do título abre a `SuaSemana`, com a equipe, no lugar da Minha escala. Os do
+   as Demandas (os Meus cards no card leve das Produções, empilhados direto no fundo), o Chegou e os Avisos curtos
+   no cartão de grupo; a data do título abre a `SuaSemana`, com a equipe, no lugar da Minha escala. Os do
    Editor (#272): o Recado do dia (o `RecadoDoDia` da Pauta), a Minha pauta (o hoje dele: a pauta do dia junto com as
    Produções com o nome dele no card, com o turno e a ilha) e os Próximos dias, os itens no mesmo `CardDaTela`, com a
    etapa da arte escrita como na Pauta e, na arte pronta, o copiar da saída da arte. Os do Redator (#273): Escrevendo (o
@@ -1030,7 +1030,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
   // os Avisos (#270): o grupo abre a vaga dele quando chega o primeiro e fecha quando sai o último
   const todosOsAvisos = avisos.avisos ?? [];
   const osAvisos = (curto: boolean) => (
-    <Vagas itens={todosOsAvisos.filter((a) => casaOAviso(a, busca))} chave={(a) => a.id} como={curto ? undefined : 'li'} vazio={buscando ? <NadaNaBusca termo={busca} /> : null}>
+    <Vagas itens={todosOsAvisos.filter((a) => casaOAviso(a, busca))} chave={(a) => a.id} como="li" vazio={buscando ? <NadaNaBusca termo={busca} /> : null}>
       {(a) => <AvisoNoHoje a={a} hoje={hoje} curto={curto} abrir={(origem) => abrirDoAviso(a, origem)} tirar={() => tirarOAviso(a)} />}
     </Vagas>
   );
@@ -1324,7 +1324,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
   const emColunas = colunas && (
     <ArranjoDoHoje
       demandas={
-        <GrupoDoHoje id="meus" icone="colunas" titulo="Demandas" n={meus.length} rotulo={plural(meus.length, 'card seu', 'cards seus')} recolhe={recolheDoBloco('meus')} corpo="solto">
+        <GrupoDoHoje id="meus" icone="colunas" titulo="Demandas" n={meus.length} rotulo={plural(meus.length, 'card seu', 'cards seus')} recolhe={recolheDoBloco('meus')} corpo="cards">
           <GradeDeCards rotulo="Demandas">
             <Vagas itens={meus} chave={(c) => c.id} como="li" vazio={!lido ? null : buscando ? <NadaNaBusca termo={busca} /> : <Vazio pequeno>nenhum card seu</Vazio>}>
               {demanda}
@@ -1333,15 +1333,15 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
         </GrupoDoHoje>
       }
       chegou={
-        <GrupoDoHoje id="chegou" icone="baixar" titulo="Chegou" n={chegou.length} rotulo={plural(chegou.length, 'card sem designer', 'cards sem designer')} recolhe={recolheDoBloco('chegou')} corpo="caixa">
+        <GrupoDoHoje id="chegou" icone="baixar" titulo="Chegou" n={chegou.length} rotulo={plural(chegou.length, 'card sem designer', 'cards sem designer')} recolhe={recolheDoBloco('chegou')} corpo="linhas">
           {listaDoChegou}
         </GrupoDoHoje>
       }
       lado={
         <Vagas itens={todosOsAvisos.length ? ['avisos'] : []} chave={(k) => k}>
           {() => (
-            <GrupoDoHoje id="avisos" icone="comentario" titulo="Avisos" n={todosOsAvisos.length} rotulo={plural(todosOsAvisos.length, 'aviso', 'avisos')} corpo="recuado">
-              {osAvisos(true)}
+            <GrupoDoHoje id="avisos" icone="comentario" titulo="Avisos" n={todosOsAvisos.length} rotulo={plural(todosOsAvisos.length, 'aviso', 'avisos')} recolhe={recolheDoBloco('avisos')} corpo="linhas">
+              <ul className="hoje-lista">{osAvisos(true)}</ul>
             </GrupoDoHoje>
           )}
         </Vagas>

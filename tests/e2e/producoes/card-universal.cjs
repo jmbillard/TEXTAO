@@ -397,6 +397,11 @@ async function oCardUniversal(navegador, url, db, api, trelloFalso, chamadasAoTr
           // #294: sem atração e sem caminho digitado, os campos dos caminhos aparecem vazios: nada montado pela metade,
           // sem as lacunas, sem caminho de exemplo e sem frase; o copiar travado
           const secaoDosCaminhos = painel.locator('.cu-secao[data-secao="caminhos"]');
+          // S6: antes de pedir, uma linha que ensina no lugar das três caixas vazias; os campos abrem pelo "digitar à mão"
+          await secaoDosCaminhos.locator('.cu-caminhos-vazio').waitFor();
+          assert.equal((await secaoDosCaminhos.locator('.cu-caminhos-vazio').textContent()).replace(/\s+/g, ' ').trim(), 'Ligue uma atração para ver os caminhos · digitar à mão', `${nome}: a linha dos caminhos sem atração`);
+          assert.equal(await secaoDosCaminhos.locator('.cdc-caminho').count(), 0, `${nome}: sem as três caixas vazias`);
+          await tocar(secaoDosCaminhos.getByRole('button', { name: 'digitar à mão' }));
           await secaoDosCaminhos.locator('.cdc-caminho[data-vazio]').first().waitFor();
           assert.deepEqual(await secaoDosCaminhos.locator('.cdc-caminho').evaluateAll((l) => l.map((e) => [e.dataset.caminho, e.hasAttribute('data-vazio')])), [['base', true], ['saida', true], ['projeto', true]], `${nome}: os três campos, vazios`);
           assert.equal(await secaoDosCaminhos.locator('.cdc-falta, .cdc-linha, .vazio-a-mao').count(), 0, `${nome}: sem lacuna e sem caminho pela metade`);
@@ -434,6 +439,7 @@ async function oCardUniversal(navegador, url, db, api, trelloFalso, chamadasAoTr
           await p.keyboard.press('Escape');
           await painel.waitFor({ state: 'detached' });
           await tocar(novela);
+          await tocar(secaoDosCaminhos.getByRole('button', { name: 'digitar à mão' }));
           await secaoDosCaminhos.locator('.cda-saida[data-vazio]').waitFor();
           // #300: os "+ …" (o BotaoDeIncluir) sem sublinhado; ele aparece no hover e no foco do teclado, com o foco à vista
           const sublinhado = (l) => l.evaluate((e) => getComputedStyle(e).textDecorationLine);

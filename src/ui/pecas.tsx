@@ -107,9 +107,10 @@ export function BolinhaDeAviso({ rotulo, className = '' }: { rotulo?: string; cl
  * sigla, sem o número e sem o ×, com o nome no title e no aria-label; ligado, preto como a pílula.
  * @param n o número (quantos o filtro mostra); null sem número
  */
-export function PilulaDeFiltro({ ligado, n = null, alternar, quadrado, children }: { ligado: boolean; n?: number | null; alternar: () => void; quadrado?: string; children: React.ReactNode }) {
+export function PilulaDeFiltro({ ligado, n = null, alternar, quadrado, rotulo, children }: { ligado: boolean; n?: number | null; alternar: () => void; quadrado?: string; /** o nome para o leitor de tela, quando a pílula mostra só um ícone (a praça, #560) */ rotulo?: string; children: React.ReactNode }) {
+  const nome = quadrado ?? rotulo;
   return (
-    <button type="button" className={quadrado ? 'cfg-filtro quadrado' : 'cfg-filtro'} aria-pressed={ligado} onClick={alternar} {...(quadrado ? { 'aria-label': quadrado, title: quadrado } : {})}>
+    <button type="button" className={quadrado ? 'cfg-filtro quadrado' : 'cfg-filtro'} aria-pressed={ligado} onClick={alternar} {...(nome ? { 'aria-label': nome, title: nome } : {})}>
       {children}
       {n !== null && !quadrado && <b>{n}</b>}
     </button>

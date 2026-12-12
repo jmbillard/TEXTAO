@@ -102,29 +102,34 @@ export function CartaoQueRecolhe({ n, palavras, extra, antes, className = '', ro
 
 /**
  * A cabeça que recolhe (#333, #343): a dos blocos do Hoje (o `BlocoDoHoje` com `recolhe`) e a do cartão da lateral do
- * roteiro (o `CartaoQueRecolhe` com `bloco`), a mesma peça: a seta à esquerda (o teclado, com o `aria-expanded`), o título
+ * roteiro (o `CartaoQueRecolhe` com `bloco`), a mesma peça: a seta (o teclado, com o `aria-expanded`), o título
  * na serifa, o que ele é (`sub`), a `Conta` e, na ponta, o `extra`; a cabeça toda (o mouse) recolhe e abre.
  * @param id o do título (o `aria-labelledby` do bloco)
  * @param corpo o id do corpo que dobra (o `aria-controls` da seta)
+ * @param seta onde fica a seta: `antes` do título (o padrão) ou `na-ponta` da linha (o cartão do grupo: o título começa
+ * na mesma linha vertical dos itens)
  */
-export function CabecaQueRecolhe({ id, corpo, titulo, icone, sub, n, rotuloDaConta, extra, recolhido, alternar, atalho }: { id: string; corpo: string; titulo: string; icone?: NomeIcone; sub?: string; n?: number; rotuloDaConta?: string; extra?: ReactNode; recolhido: boolean; alternar: () => void; atalho?: { teclas: string; nome: string; oque: string } }) {
+export function CabecaQueRecolhe({ id, corpo, titulo, icone, sub, n, rotuloDaConta, extra, seta = 'antes', recolhido, alternar, atalho }: { id: string; corpo: string; titulo: string; icone?: NomeIcone; sub?: string; n?: number; rotuloDaConta?: string; extra?: ReactNode; seta?: 'antes' | 'na-ponta'; recolhido: boolean; alternar: () => void; atalho?: { teclas: string; nome: string; oque: string } }) {
   const acao = `${recolhido ? 'Mostrar' : 'Recolher'} ${atalho ? `${atalho.oque} (${atalho.nome})` : titulo}`;
+  const botao = (
+    <button
+      type="button"
+      className="prod-grupo-chev"
+      aria-expanded={!recolhido}
+      aria-controls={corpo}
+      aria-label={acao}
+      aria-keyshortcuts={atalho?.teclas}
+      onClick={(e) => {
+        e.stopPropagation();
+        alternar();
+      }}
+    >
+      <Icone nome="baixo" tam={16} traco={2.2} />
+    </button>
+  );
   return (
-    <header className="hoje-bloco-cabeca recolhe" data-recolhido={recolhido || undefined} onClick={alternar}>
-      <button
-        type="button"
-        className="prod-grupo-chev"
-        aria-expanded={!recolhido}
-        aria-controls={corpo}
-        aria-label={acao}
-        aria-keyshortcuts={atalho?.teclas}
-        onClick={(e) => {
-          e.stopPropagation();
-          alternar();
-        }}
-      >
-        <Icone nome="baixo" tam={16} traco={2.2} />
-      </button>
+    <header className="hoje-bloco-cabeca recolhe" data-recolhido={recolhido || undefined} data-seta={seta} onClick={alternar}>
+      {seta === 'antes' && botao}
       {icone ? (
         <TituloDaAgenda id={id} icone={icone}>
           {titulo}
@@ -135,6 +140,7 @@ export function CabecaQueRecolhe({ id, corpo, titulo, icone, sub, n, rotuloDaCon
       {sub && <span className="hoje-bloco-sub">{sub}</span>}
       {n !== undefined && <Conta n={n} rotulo={rotuloDaConta ?? `${n}`} />}
       {extra && <span className="cabeca-extra">{extra}</span>}
+      {seta === 'na-ponta' && botao}
     </header>
   );
 }

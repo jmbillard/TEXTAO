@@ -32,8 +32,9 @@
 /* o espaço embaixo dos Avisos vai dentro da vaga deles (fecha junto com o bloco) */
 .hoje-avisos .hoje-bloco { margin-bottom: 22px; }
 
-/* o bloco: o cartão das Produções (a mesma borda, o raio, o fundo e a sombra), sem rolar por dentro */
-.hoje-bloco { min-width: 0; overflow: clip; border: 1px solid var(--regua); border-radius: 14px; background: var(--cartao); box-shadow: var(--sombra-folha); }
+/* o bloco e o cartão de grupo (o Chegou e os Avisos do designer): o cartão das Produções (a mesma borda, o raio, o
+   fundo e a sombra), sem rolar por dentro */
+.hoje-bloco, .cartao-do-grupo { min-width: 0; overflow: clip; border: 1px solid var(--regua); border-radius: 14px; background: var(--cartao); box-shadow: var(--sombra-leve); }
 /* o vazio solto no corpo (o vazio sem lista), com o mesmo recuo dos vazios das listas; com a dobra (#333), o corpo embrulha
    o conteúdo num div (#335) */
 .hoje-bloco-corpo > .vazio-a-mao, .hoje-bloco-corpo > div > .vazio-a-mao { margin: 0; padding: 14px 18px; }
@@ -290,8 +291,8 @@
 .hoje-precisa-nomes { font: 400 12px/1.35 var(--sans); color: var(--tinta2); overflow-wrap: anywhere; min-width: 0; }
 .hoje-resumo-precisa .ct-num { color: var(--falta); }
 
-/* O Hoje do designer em colunas (hoje-colunas, depois da linha de cabeças do #561): os grupos sem cartão, um intervalo só
-   entre eles e entre as colunas; as cabeças na mesma altura, com o mesmo fio embaixo, e o mesmo recuo por dentro. As
+/* O Hoje do designer em colunas (hoje-colunas, depois da linha de cabeças do #561): um intervalo só entre os grupos e
+   entre as colunas; as cabeças na mesma altura, com o mesmo fio embaixo, e o mesmo recuo por dentro. As
    colunas começam juntas e cada uma tem a altura do que tem dentro: nenhuma estica. No computador (a partir de 1280 px),
    Demandas | Chegou | Avisos; no tablet, Demandas | (Avisos em cima, Chegou embaixo); no celular, uma coluna só, na
    ordem do DOM: Demandas, Chegou, Avisos. */
@@ -323,10 +324,19 @@
 /* o título da Agenda (o ícone e a serifa, `TituloDaAgenda`) com a `Conta` nos três grupos; a cabeça que recolhe e a
    sem setinha na mesma altura */
 .hoje-grupo > .hoje-bloco-cabeca { box-sizing: border-box; min-height: 60px; align-items: center; padding-block: 10px; padding-inline: var(--recuo); }
-/* o corpo: a caixa (o cartão dos blocos do Hoje), solto no fundo ou no recuo da cabeça */
-.hoje-grupo-corpo.caixa { margin: 12px 0 2px; min-width: 0; overflow: clip; border: 1px solid var(--regua); border-radius: 14px; background: var(--cartao); box-shadow: var(--sombra-folha); }
-.hoje-grupo-corpo.recuado { margin: 6px var(--recuo) 0; min-width: 0; }
-.hoje-grupo-corpo.recuado > .vazio-a-mao, .hoje-grupo-corpo.recuado > .vaga-y .vazio-a-mao { margin: 0; padding: 8px 0; }
+/* o cartão de grupo: a cabeça dentro dele, com a setinha na ponta, e os itens em linhas com o fio, todos no mesmo recuo
+   (o título e o primeiro item na mesma linha vertical); o recuo conta da borda de fora, como o dos grupos sem cartão */
+.cartao-do-grupo { --recuo-do-cartao: calc(var(--recuo) - 1px); }
+.hoje-grupo.cartao-do-grupo > .hoje-bloco-cabeca { padding-inline: var(--recuo-do-cartao); }
+.hoje-grupo-corpo.em-linhas .vazio-a-mao { padding-inline: var(--recuo-do-cartao); }
+/* o título do modelo (24 px, 22 no celular) nos três grupos; o da Agenda (`h2.titulo-da-agenda`, 30/26 px) fica como é */
+.cartao-do-grupo > .hoje-bloco-cabeca h2.titulo-da-agenda { font-size: 24px; }
+@media (max-width: 600px) { .cartao-do-grupo > .hoje-bloco-cabeca h2.titulo-da-agenda { font-size: 22px; } }
+/* as Demandas: os cards como são, dentro do corpo do cartão, o primeiro na mesma linha vertical do título */
+.hoje-grupo-corpo.em-cards { padding-inline: var(--recuo-do-cartao); padding-bottom: 14px; }
+.hoje-grupo-corpo.em-cards .grade-de-cards .vazio-a-mao, .hoje-grupo-corpo.em-cards .grade-de-cards .nada-na-busca { padding-inline: 0; }
+.hoje-grupo-corpo.em-linhas .prod-card.item, .hoje-grupo-corpo.em-linhas .aviso-curto { padding-inline: var(--recuo-do-cartao); }
+.hoje-grupo-corpo.em-linhas .aviso-curto { padding-block: 10px; }
 /* a dobra do grupo: sem o recuo da dobra das artes, para a caixa e a grade irem de ponta a ponta */
 .hoje-grupo > .artes-dobra > div { margin-inline: 0; padding-inline: 0; }
 

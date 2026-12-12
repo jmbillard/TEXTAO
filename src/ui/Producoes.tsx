@@ -8,7 +8,7 @@ import { etiquetaComparavel } from '../modelo/etiquetas';
 import { blocosRecolhidos, filtrosDasProducoes, lembrarFiltrosDasProducoes, lembrarVisaoDasProducoes, visaoDasProducoes, lerProducaoAberta, type ProducaoAberta as ProducaoLida, desfazerEtapaDaProducao, lembrarOrdemDasPracas, lembrarRecolhidos, diasLembrados, lembrarOsDias, tamanhosDasPracas, lembrarOsTamanhos, lerProducoesPorPraca, mudarEtapaDaProducao, mudarDesignerDaProducao, ordemDasPracas, armazenamento, lerPautaDaEdicao, minhasPracasNoPapel, mudarEdicaoDaClaquete, pode, desfazerOPedido, lerORascunhoDoPedido, guardarORascunhoDoPedido, type RascunhoDoPedidoLido } from '../dados/armazenamento';
 import { podeMexerNaArte } from '../modelo/papeis';
 import { EDICAO_DA_COLUNA, contaDasMinhas, semanasDaEdicao, soAsMinhas, telaDaEdicao } from '../modelo/producoesDaEdicao';
-import { pracasRegistradas } from '../modelo/pracas';
+import { pracaNoFiltro, pracasRegistradas } from '../modelo/pracas';
 import type { LinhaDaPauta } from '../modelo/pauta';
 import type { EscalaNaPauta } from '../modelo/escalaNaPauta';
 import { ClaqueteAberta, versoesDaClaqueteNaPauta, type ClaqueteNaTela } from './pecasDaPauta';
@@ -23,7 +23,7 @@ import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
 import { Vagas } from './vagas';
 import { LER_ANDAMENTO_MS } from './fila';
 import { Icone } from './icones';
-import { SeloDaPraca } from './SeloDaPraca';
+import { SeloDaPraca, iconeDoSelo } from './SeloDaPraca';
 import { useFiltroDasPrioridades } from './topoDaAgenda';
 import { BolinhaDeEstado, BotaoDeIncluir, BotaoQueSeExpande, Conta, DivisoriaRecolhivel, NadaNaBusca, NadaNoFiltro, PilulaDeFiltro, tracoDe, Vazio } from './pecas';
 // a contagem que pula (#159) mora nas peças (#223); a página da campanha a pega daqui, como antes
@@ -178,6 +178,18 @@ async function lerAsDaEdicao(): Promise<{ tela: TelaDeProducoes; pauta: PautaDaE
 
 // o dia e o prazo como a tela escreve: no modelo do prazo (#222), o mesmo no card, na busca e no card aberto
 export { diaEscrito, hojeEmSaoPaulo, prazoEscrito };
+/** F9: "Configuração · Pessoas" na frase do aviso vira o link para a página das Pessoas. */
+function comLinkDaConfiguracao(frase: string) {
+  const [antes, depois] = frase.split('Configuração · Pessoas');
+  if (depois === undefined) return frase;
+  return (
+    <>
+      {antes}
+      <a href="#/configuracao/pessoas">Configuração · Pessoas</a>
+      {depois}
+    </>
+  );
+}
 const vizinho = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
 /** "3 artes"; com arte marcada no checklist, "1/3 artes" (#284); sem a lista, nada (a mesma da claquete da Pauta). */
@@ -1988,7 +2000,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
             {/* #266: o aviso de como pegar um card só para quem pega card (as Produções); a Produtora da edição não */}
             {!edicao && !designer && lido.voce.porQue && pode('producoes') && (
               <p className="prod-sem-ligacao" role="note">
-                {lido.voce.porQue}
+                {comLinkDaConfiguracao(lido.voce.porQue)}
               </p>
             )}
             {(recusa || prazo.recusa) && (
@@ -2051,7 +2063,11 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
                   { id: 'prioridades', nome: 'prioridades', icone: 'sirene', n: nPrioridades, ligado: prioridades.ligado, alternar: prioridades.alternar },
                 ]}
                 pracas={{
-                  opcoes: naOrdem(vista.blocos, ordem).map((b) => ({ id: b.praca, sigla: siglaDoBloco(b), nome: b.nome, n: COLUNAS_DO_BLOCO.reduce((n, k) => n + b.colunas[k].length, 0), ligada: !pracasDesligadas.has(b.praca), ...(b.praca === filmes ? { icone: 'filme' as const } : {}) })),
+                  opcoes: naOrdem(vista.blocos, ordem).map((b) => {
+                    // #560: as letras do selo (as do card) ou, com a escolha da Configuração, o ícone dele
+                    const { letras, icone } = pracaNoFiltro(b.praca);
+                    return { id: b.praca, letras, nome: b.nome, n: COLUNAS_DO_BLOCO.reduce((n, k) => n + b.colunas[k].length, 0), ligada: !pracasDesligadas.has(b.praca), ...(icone ? { icone: iconeDoSelo(icone) } : {}) };
+                  }),
                   alternar: (praca) =>
                     setPracasDesligadas((d) => {
                       const n = new Set(d);

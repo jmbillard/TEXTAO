@@ -48,7 +48,9 @@ const DE_ONDE = { produzindo: ['entrada'], entrada: ['produzindo', 'entregue'], 
 const ROTULO = { entrada: 'na Entrada', produzindo: 'em Produzindo', entregue: 'em Entregue', arquivada: 'arquivada' };
 
 /** O que a tela diz a quem não está ligado a um designer. */
-export const SEM_LIGACAO = 'Para pegar um card, o seu e-mail precisa estar no seu cadastro de designer. Peça a um administrador do PROMeiro para ligar (Configuração · Pessoas).';
+export const SEM_LIGACAO = 'Para pegar um card, o seu e-mail precisa estar no cadastro de designer. Peça a um administrador do PROMeiro para ligar (Configuração · Pessoas).';
+/** A mesma recusa para quem administra: não há a quem pedir, a ligação se faz na Configuração. */
+export const SEM_LIGACAO_DO_ADMIN = 'Ligue o seu e-mail a um designer em Configuração · Pessoas.';
 export const SEM_MEMBRO = 'O seu cadastro de designer não tem o id do seu membro no Trello, e esta Produção tem card. Peça a um administrador do PROMeiro para completar o cadastro (Configuração · Pessoas).';
 
 const motivo = (e) => (e instanceof Error ? e.message : String(e));
