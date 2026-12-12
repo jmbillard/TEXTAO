@@ -204,8 +204,8 @@ async function coerente(p, onde) {
   assert.deepEqual(await sobreposicoes(p, regras), [], `${onde}: nada se sobrepõe nem sai do bloco`);
 }
 
-/** Os títulos dos grupos das colunas (hoje-colunas), na ordem do DOM. */
-const titulos = (p) => p.locator('.hoje-grupo').evaluateAll((gs) => gs.filter((g) => !g.closest('.saindo')).map((g) => g.querySelector(':scope > .hoje-bloco-cabeca h2, :scope > .hoje-grupo-titulo').textContent.trim()));
+/** Os títulos dos grupos das colunas (hoje-colunas), na ordem do DOM: o título e a `Conta` ao lado ("Chegou 2"). */
+const titulos = (p) => p.locator('.hoje-grupo').evaluateAll((gs) => gs.filter((g) => !g.closest('.saindo')).map((g) => `${g.querySelector(':scope > .hoje-bloco-cabeca h2').textContent.trim()} ${g.querySelector(':scope > .hoje-bloco-cabeca > .prod-conta')?.textContent ?? '(sem a Conta)'}`));
 /** Abre o card das Demandas pela atração (o card leve abre no clique fora dos botões). */
 async function abrirDasDemandas(p, inicio = 'Cozinha de Vó') {
   await p.locator(`${await doCard(p, 'meus', inicio)} .prod-leve-atracao`).click();
@@ -307,7 +307,7 @@ async function rodar({ soOsEstilos = false } = {}) {
       assert.equal(await p.locator('.prod-mudou').count(), 0, 'o card que a Lia nunca abriu não tem a marca "mudou" (#271)');
       ok('Demandas com o card da Lia e Chegou com os dois sem designer, sem o resumo da cabeça');
       // hoje-colunas: as Demandas e o Chegou, cada um na sua coluna; a Fila fora do corpo; as Demandas no card leve, com a praça
-      assert.deepEqual(await titulos(p), ['Demandas · 1', 'Chegou · 2']);
+      assert.deepEqual(await titulos(p), ['Demandas 1', 'Chegou 2']);
       assert.equal(await p.locator('[data-bloco="fila"]').count(), 0, 'a Fila não mora no corpo do Hoje');
       const colunas = await p.evaluate(() => Object.fromEntries(['meus', 'chegou'].map((id) => [id, [...document.querySelector(`[data-bloco="${id}"]`).closest('.hoje-pilha').classList].find((c) => c !== 'hoje-pilha')])));
       assert.deepEqual(colunas, { meus: 'hoje-pilha-demandas', chegou: 'hoje-pilha-chegou' });
@@ -378,7 +378,9 @@ async function rodar({ soOsEstilos = false } = {}) {
       assert.equal(textos.length, 2);
       assert.match(textos[0], /^DL Dora citou você · \d{1,2}h\d{0,2} em Cozinha de Vó \S+ SP “@Lia o bloco 2 entra antes do intervalo\?”$/);
       assert.match(textos[1], /^DL Dora pediu uma alteração · \d{1,2}h\d{0,2} em Cozinha de Vó \S+ SP “TROCAR 21H POR 22H NA ARTE HOJE”$/);
-      assert.deepEqual(await titulos(p), ['Demandas · 1', 'Chegou · 2', 'Avisos · 2']);
+      assert.deepEqual(await titulos(p), ['Demandas 1', 'Chegou 2', 'Avisos 2']);
+      // o ícone dos Avisos é o balão da conversa do card (o da mensagem nova), não a sirene da prioridade
+      assert.match(await p.locator(`${avisos} > .hoje-bloco-cabeca h2 svg path`).getAttribute('d'), /^M20\.5 11\.25a8 8 0 0 1-11\.6 7\.1/, 'os Avisos com o ícone da conversa');
       ok('a alteração pedida e a menção (ao vivo, abrindo a vaga) chegam como aviso, com quem, quando e o card');
       // #561: a frase numa linha só, cortada no fim
       const frase = await p.locator(`${avisos} .aviso-curto[data-tipo="mencao"] .aviso-curto-frase`).evaluate((e) => ({ linhas: Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)), corta: getComputedStyle(e).textOverflow, quebra: getComputedStyle(e).whiteSpace }));
@@ -388,8 +390,8 @@ async function rodar({ soOsEstilos = false } = {}) {
       const cabecas = await p.evaluate(() =>
         ['meus', 'chegou', 'avisos'].map((id) => {
           const g = document.querySelector(`[data-bloco="${id}"]`);
-          const cab = g.querySelector(':scope > .hoje-bloco-cabeca, :scope > .hoje-grupo-titulo');
-          const h2 = g.querySelector(':scope > .hoje-bloco-cabeca h2, :scope > .hoje-grupo-titulo');
+          const cab = g.querySelector(':scope > .hoje-bloco-cabeca');
+          const h2 = g.querySelector(':scope > .hoje-bloco-cabeca h2');
           const r = cab.getBoundingClientRect();
           // o recuo: a setinha da cabeça que recolhe, ou o texto do título sem setinha
           const primeiro = g.querySelector(':scope > .hoje-bloco-cabeca .prod-grupo-chev svg') ?? h2;
@@ -445,7 +447,7 @@ async function rodar({ soOsEstilos = false } = {}) {
       assert.deepEqual(vagaSemSalto(medida), [], 'a vaga do Chegou fecha aos poucos');
       await p.locator(naDemanda).waitFor();
       assert.match(await p.locator('.desfazer').innerText(), /Produzindo Show da Noite/);
-      assert.deepEqual(await titulos(p), ['Demandas · 2', 'Chegou · 1', 'Avisos · 2']);
+      assert.deepEqual(await titulos(p), ['Demandas 2', 'Chegou 1', 'Avisos 2']);
       ok('o Produzir leva o card do Chegou às Demandas (a vaga fecha num e abre no outro), com a caixinha do desfazer');
       await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
       await p.waitForFunction(() => [...document.querySelectorAll('[data-bloco="chegou"] .vaga-y:not(.saindo) .prod-claquete')].some((e) => e.textContent.includes('Show da Noite')));
@@ -737,7 +739,7 @@ async function rodar({ soOsEstilos = false } = {}) {
       await p.locator('[data-bloco="meus"] .hoje-bloco-cabeca h2').click();
       await p.waitForFunction(() => document.querySelector('[data-bloco="meus"]')?.hasAttribute('data-recolhido'));
       assert.equal(await seta('meus').getAttribute('aria-expanded'), 'false');
-      assert.equal(await p.locator('[data-bloco="meus"] .hoje-bloco-cabeca').innerText(), 'Demandas · 1', 'recolhido, a cabeça com a contagem');
+      assert.equal((await titulos(p))[0], 'Demandas 1', 'recolhido, a cabeça com a Conta');
       ok('o clique na cabeça recolhe as Demandas, que ficam com a contagem');
       // o teclado: a seta com Enter e espaço
       await seta('chegou').focus();
@@ -803,7 +805,7 @@ async function rodar({ soOsEstilos = false } = {}) {
             largura: [innerWidth, document.documentElement.scrollWidth],
             // os títulos da Agenda (o ícone e a serifa), as cabeças na mesma altura
             cabecas: ['meus', 'chegou', 'avisos'].map((id) => {
-              const c = document.querySelector(`[data-bloco="${id}"] > .hoje-bloco-cabeca, [data-bloco="${id}"] > .hoje-grupo-titulo`);
+              const c = document.querySelector(`[data-bloco="${id}"] > .hoje-bloco-cabeca`);
               const t = c.matches('h2') ? c : c.querySelector('h2');
               return [Math.round(c.getBoundingClientRect().height), t.classList.contains('titulo-da-agenda'), !!t.querySelector('svg')];
             }),

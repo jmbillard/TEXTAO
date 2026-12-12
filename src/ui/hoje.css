@@ -320,11 +320,9 @@
 }
 
 .hoje-grupo { display: flex; flex-direction: column; min-width: 0; }
-/* o título da Agenda (o ícone e a serifa, `TituloDaAgenda`) nos três grupos; a cabeça que recolhe e o título sem
-   setinha na mesma altura */
-.hoje-grupo > .hoje-bloco-cabeca, .hoje-grupo-titulo { box-sizing: border-box; min-height: 60px; }
-.hoje-grupo > .hoje-bloco-cabeca { align-items: center; padding-block: 10px; padding-inline: var(--recuo); }
-.hoje-grupo-titulo.titulo-da-agenda { display: flex; align-items: center; margin: 0; padding: 10px var(--recuo); border-bottom: 1px solid var(--regua); overflow-wrap: anywhere; }
+/* o título da Agenda (o ícone e a serifa, `TituloDaAgenda`) com a `Conta` nos três grupos; a cabeça que recolhe e a
+   sem setinha na mesma altura */
+.hoje-grupo > .hoje-bloco-cabeca { box-sizing: border-box; min-height: 60px; align-items: center; padding-block: 10px; padding-inline: var(--recuo); }
 /* o corpo: a caixa (o cartão dos blocos do Hoje), solto no fundo ou no recuo da cabeça */
 .hoje-grupo-corpo.caixa { margin: 12px 0 2px; min-width: 0; overflow: clip; border: 1px solid var(--regua); border-radius: 14px; background: var(--cartao); box-shadow: var(--sombra-folha); }
 .hoje-grupo-corpo.recuado { margin: 6px var(--recuo) 0; min-width: 0; }
@@ -415,7 +413,7 @@
 }
 
 @media (max-width: 700px) {
-  .hoje-grupo > .hoje-bloco-cabeca, .hoje-grupo-titulo { min-height: 54px; }
+  .hoje-grupo > .hoje-bloco-cabeca { min-height: 54px; }
   .hoje-arranjo { --intervalo: 24px; --recuo: 16px; margin-top: calc(var(--intervalo) - 16px); }
   .sua-semana-listas { flex-direction: column; }
   .hoje-pagina > .sua-semana-dobra { margin-top: -16px; }
