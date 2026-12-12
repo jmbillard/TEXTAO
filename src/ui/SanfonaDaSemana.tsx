@@ -66,11 +66,11 @@ function ContaDoDia({ n, rotulo }: { n: number; rotulo: string }) {
 
 /** O cabeçalho de um dia, a pastilha (#455: o da Agenda em colunas): o dia da semana, o número e a `Conta` (com
     `conta`; invisível em zero); hoje com o dia na cor de destaque, e a `marcada` no fundo tingido com o fio fino. Com
-    `empilhada`, o número embaixo do dia da semana (a coluna estreita, como a grade da Sua semana). */
+    `empilhada`, a célula do seletor do celular (o número embaixo do dia da semana), para a coluna estreita. */
 export function CabecaDoDia({ dia, hoje, marcada = false, conta, empilhada = false }: { dia: string; hoje: string; marcada?: boolean; conta?: { n: number; rotulo: string }; empilhada?: boolean }) {
   const [sem, num] = rotuloDoDiaNaSanfona(dia, hoje, false).split(' ');
   return (
-    <div className={`sanfona-celula cabeca${empilhada ? ' empilhada' : ''}${dia === hoje ? ' hoje' : ''}${marcada ? ' marcada' : ''}`} data-dia={dia} data-seletor-dia={dia} title={conta ? `${rotuloDoDiaNaSanfona(dia, hoje, true)}, ${conta.rotulo}` : undefined}>
+    <div className={`sanfona-celula${empilhada ? '' : ' cabeca'}${dia === hoje ? ' hoje' : ''}${marcada ? ' marcada' : ''}`} data-dia={dia} data-seletor-dia={dia} title={conta ? `${rotuloDoDiaNaSanfona(dia, hoje, true)}, ${conta.rotulo}` : undefined}>
       <span className="sanfona-sem">{sem}</span>
       <span className="sanfona-num">{num.split('/')[0]}</span>
       {conta && <ContaDoDia {...conta} />}

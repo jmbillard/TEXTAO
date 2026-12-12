@@ -3049,7 +3049,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 /* com roteiros para revisar, a semana encolhe (a prioridade é a revisão): as colunas perdem a altura mínima e o card
    fechado mostra só a claquete numa linha, com o pontinho da etapa à direita. O card aberto continua completo. */
 .card-semana-sinal { display: none; }
-.secao-trello.encolhida .secao-trello-topo h2 { font-size: 24px; }
+.secao-trello.encolhida .secao-trello-topo h2, .sua-semana > .secao-trello-topo h2 { font-size: 24px; }
 .secao-trello.encolhida .nada { font-size: 16px; padding: 4px 6px; }
 .secao-trello.encolhida .card-semana { border-radius: 8px; }
 .secao-trello.encolhida .card-semana .card-semana-abrir { position: relative; padding: 6px 10px; }
@@ -3189,7 +3189,7 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
   .abas-criterio button { min-height: 40px; padding: 4px 10px; font-size: 14.5px; }
   .secao-trello-topo h2 { grid-area: titulo; }
   h2.titulo-da-agenda { font-size: 26px; }
-  .secao-trello.encolhida .secao-trello-topo h2 { font-size: 22px; }
+  .secao-trello.encolhida .secao-trello-topo h2, .sua-semana > .secao-trello-topo h2 { font-size: 22px; }
   .semana-nav { grid-area: nav; justify-self: end; margin: 0 -10px 0 0; gap: 0; }
   .semana-nav .botao-icone { width: 44px; height: 44px; border-radius: 12px; }
   .semana-nav .botao-icone:disabled { opacity: 0.35; cursor: default; }

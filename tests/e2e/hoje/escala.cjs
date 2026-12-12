@@ -9,11 +9,11 @@
 // supervisionando o fim de semana dele, e a manhã da edição hoje.
 // Confere, no navegador:
 // 1. a Nina (a vista do designer, #561) vê a Sua semana pela data do título: a data com o turno de hoje; ao clicar, a
-//    tabela dos 21 dias (hoje-colunas), de ontem (hoje na segunda coluna), com o topo e a pastilha dos dias da Agenda;
-//    só a linha dela, com a folga (a borda tracejada), o plantão (a borda de destaque) e as férias; o divisor abre a
-//    equipe (a bolinha e o nome), com a mesma marcação; o filtro "só folgas e plantões" esvazia os outros turnos e
-//    volta; embaixo, os próximos plantões, as próximas folgas e as férias; no celular 7 dias por tela e no tablet 14, as
-//    setas passam de 7 em 7, sem rolar de lado; clicar de novo fecha. Na mesa, a Lia vê a Minha escala na coluna da direita: os 21
+//    tabela dos 21 dias (hoje-colunas), de ontem (hoje na segunda coluna), montada como a Agenda (o topo, a pastilha
+//    do dia numa linha, as medidas, o fundo de cada coluna); só a linha dela, com a folga (a borda tracejada), o plantão
+//    (a borda de destaque) e as férias; o divisor abre a equipe (a bolinha e o nome), com a mesma marcação; o filtro "só
+//    folgas e plantões" esvazia os outros turnos e volta; embaixo, os próximos plantões, as próximas folgas e as férias;
+//    14 dias por tela a 1440 px e 7 no tablet e no celular, as setas passam de 7 em 7, sem rolar de lado; clicar de novo fecha. Na mesa, a Lia vê a Minha escala na coluna da direita: os 21
 //    dias, até o domingo da última semana (#328), agrupados por semana (de segunda a domingo, a divisória recolhível das
 //    Produções; abertas as semanas dos 7 dias a partir de hoje, as outras recolhidas com a conta dos plantões; abrir e
 //    recolher, a última inteira), hoje em destaque, a folga de amanhã, o plantão do sábado nos dias e nos próximos
@@ -288,11 +288,32 @@ async function rodar({ soOsEstilos = false } = {}) {
       await quieta(p);
       assert.equal(await data.getAttribute('aria-expanded'), 'true');
       const grade = p.locator('#hoje-sua-semana .cfg-arte-grade');
-      const vinte = Array.from({ length: 21 }, (_, i) => mais(hoje, i - 1));
-      assert.deepEqual(await grade.locator('.cfg-arte-linha.cabeca [role="columnheader"][data-dia]').evaluateAll((cs) => cs.map((c) => c.dataset.dia)), vinte, 'os 21 dias a partir de ontem: hoje na segunda coluna');
+      // a 1440 px cabem 14 dias com a pastilha deitada; os 21, em três páginas de 7 em 7
+      const quatorze = Array.from({ length: 14 }, (_, i) => mais(hoje, i - 1));
+      const diasAVista = () => grade.locator('.cfg-arte-linha.cabeca [role="columnheader"][data-dia]').evaluateAll((cs) => cs.map((c) => c.dataset.dia));
+      assert.deepEqual(await diasAVista(), quatorze, '14 dias a partir de ontem: hoje na segunda coluna');
       assert.equal(await grade.locator('.cfg-arte-dia.pastilha .sanfona-celula.cabeca.marcada').getAttribute('data-dia'), hoje, 'hoje na pastilha marcada, a da Agenda');
       assert.equal(await p.locator('#hoje-sua-semana .secao-trello-topo h2.titulo-da-agenda').innerText(), 'Escala', 'o topo da Agenda, com o ícone e o título');
-      assert.equal(await p.locator('#hoje-sua-semana .semana-setas .botao-icone').count(), 0, 'no computador, os 21 dias numa tela só: sem as setas');
+      // as medidas da Agenda (a encolhida): o título de 24 px, a pastilha numa linha com 32 px, 8 px entre as colunas, o
+      // fundo arredondado de cada dia (hoje tingido, com o fio)
+      const medidas = await p.evaluate(() => {
+        const r = document.querySelector('#hoje-sua-semana');
+        const [a, b] = r.querySelectorAll('.cfg-arte-dia.pastilha .sanfona-celula');
+        const fundos = [...r.querySelectorAll('.cfg-arte-fundo')];
+        return {
+          titulo: getComputedStyle(r.querySelector('h2.titulo-da-agenda')).fontSize,
+          linha: getComputedStyle(a).flexDirection,
+          altura: Math.round(a.getBoundingClientRect().height),
+          vao: Math.round(b.getBoundingClientRect().left - a.getBoundingClientRect().right),
+          fundos: fundos.length,
+          raio: getComputedStyle(fundos[0]).borderRadius,
+          hoje: r.querySelector('.cfg-arte-fundo.hoje') === fundos[1],
+        };
+      });
+      assert.deepEqual(medidas, { titulo: '24px', linha: 'row', altura: 32, vao: 8, fundos: 14, raio: '12px', hoje: true }, 'as medidas da Agenda');
+      const anteriores = p.getByRole('button', { name: 'Dias anteriores' });
+      const proximos = p.getByRole('button', { name: 'Próximos dias' });
+      assert.ok(await anteriores.isDisabled(), 'na primeira página, sem dias anteriores');
       // fechada a equipe, só a sua linha, separada pelo divisor
       const linhasAVista = () => grade.locator('.cfg-arte-linha[role="row"]:not(.cabeca):not(.cfg-arte-divisor)').evaluateAll((ls) => ls.filter((l) => !l.closest('.saindo')).map((l) => l.dataset.pessoa ?? 'você'));
       assert.deepEqual(await linhasAVista(), ['você'], 'só a sua linha');
@@ -301,9 +322,18 @@ async function rodar({ soOsEstilos = false } = {}) {
       assert.match(await minha(hoje).innerText(), fimDeSemana(hoje) ? /folga/ : /7–16/);
       assert.equal(await minha(mais(hoje, 1)).getAttribute('data-destaque'), 'folga', 'a folga de amanhã');
       assert.equal(await minha(sabado).getAttribute('data-destaque'), 'plantao', 'o plantão do sábado');
+      // a página seguinte (de 7 em 7) chega ao fim dos 21 dias, com as férias; o "voltar para hoje" volta
+      await proximos.click();
+      await p.waitForFunction((d) => document.querySelector('#hoje-sua-semana .cfg-arte-linha.cabeca [data-dia]')?.dataset.dia === d, mais(hoje, 6));
+      await quieta(p);
+      assert.deepEqual(await diasAVista(), Array.from({ length: 14 }, (_, i) => mais(hoje, i + 6)), 'a página seguinte, até o fim dos 21 dias');
+      assert.ok(await proximos.isDisabled(), 'a 1440 px, duas páginas');
       assert.equal(await minha(mais(hoje, 15)).getAttribute('data-estado'), 'ausente', 'as férias');
+      await p.locator('#hoje-sua-semana').getByRole('button', { name: /voltar para hoje/i }).click();
+      await p.waitForFunction((d) => document.querySelector('#hoje-sua-semana .cfg-arte-linha.cabeca [data-dia]')?.dataset.dia === d, mais(hoje, -1));
+      await quieta(p);
       await coerente(p, 'o Hoje da Nina, com a tabela aberta');
-      ok('a data abre a tabela dos 21 dias: de ontem, hoje na segunda coluna e na pastilha da Agenda; só a sua linha, a folga, o plantão e as férias');
+      ok('a data abre a tabela dos 21 dias como a Agenda: de ontem, hoje na segunda coluna e na pastilha; 14 por tela a 1440 px, com as setas; só a sua linha, a folga, o plantão e as férias');
       // a folga com a borda tracejada e sem fundo; o plantão com a borda na cor de destaque sobre o fundo tingido
       const destaque = await p.evaluate(() => {
         const e = document.createElement('i');
@@ -336,9 +366,14 @@ async function rodar({ soOsEstilos = false } = {}) {
       const folgaDeAmanha = minha(mais(hoje, 1)).locator('.cfg-arte-conteudo');
       const opacidade = (l) => l.evaluate((e) => getComputedStyle(e).opacity);
       assert.equal(await opacidade(comum), '1');
+      // a transição da opacidade começa no clique (ouvida antes, para não depender de quanto o clique demora)
+      await comum.evaluate((e) => {
+        window.__animou = false;
+        e.addEventListener('transitionrun', (ev) => ev.propertyName === 'opacity' && (window.__animou = true), { once: true });
+      });
       await pilula.click();
       assert.equal(await pilula.getAttribute('aria-pressed'), 'true');
-      assert.ok(await comum.evaluate((e) => e.getAnimations().length > 0 || getComputedStyle(e).opacity !== '0'), 'a troca anima');
+      assert.ok(await p.evaluate(() => window.__animou), 'a troca anima');
       await quieta(p);
       assert.deepEqual([await opacidade(comum), await opacidade(folgaDeAmanha)], ['0', '1'], 'ligado: só as folgas e os plantões à vista');
       await capturar(p, 'sua-semana-filtro-computador-claro');
@@ -404,9 +439,10 @@ async function rodar({ soOsEstilos = false } = {}) {
       await ctx.close();
     }
     if (!SO_ANTES)
-      for (const [largura, n] of [[390, 7], [1024, 14]])
+      for (const [largura, n] of [[390, 7], [1024, 7]])
         for (const modo of ['claro', 'escuro']) {
-          // no celular, 7 dias por tela; no tablet, 14: as setas da Agenda passam de 7 em 7, e nada rola de lado
+          // no celular e no tablet, 7 dias por tela (a pastilha deitada não cabe 14 a 1024 px): as setas da Agenda passam
+          // de 7 em 7, e nada rola de lado
           const { ctx, p, erros } = await abrir(b, s, NINA, { celular: largura === 390, modo, largura });
           await p.locator('.data-da-sua-semana').click();
           await p.waitForFunction(() => !document.querySelector('#hoje-sua-semana')?.hasAttribute('data-dobrada'));
@@ -420,7 +456,6 @@ async function rodar({ soOsEstilos = false } = {}) {
           await p.waitForFunction((d) => document.querySelector('#hoje-sua-semana .cfg-arte-linha.cabeca [data-dia]')?.dataset.dia === d, mais(hoje, 6));
           await quieta(p);
           assert.deepEqual(await dias(), Array.from({ length: n }, (_, i) => mais(hoje, i + 6)), `${largura} px: a página seguinte`);
-          if (n === 14) assert.ok(await proximos.isDisabled(), 'no tablet, duas páginas');
           await coerente(p, `a Sua semana na segunda página a ${largura} px no ${modo}`);
           assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), largura, `nada rola para o lado a ${largura} px`);
           await capturar(p, `sua-semana-${largura}-${modo}-pagina-2`);

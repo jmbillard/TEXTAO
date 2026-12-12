@@ -355,23 +355,37 @@
 .data-da-sua-semana > svg { align-self: center; transition: transform var(--medio) var(--suave); }
 .data-da-sua-semana[aria-expanded='true'] > svg { transform: rotate(180deg); }
 
-/* a Sua semana (hoje-colunas): a tabela dos 21 dias (a GradeDaEscala), com o cabeçalho na pastilha da Agenda. Fechada,
-   não ocupa o intervalo da página: começa colada no título */
+/* a Sua semana (hoje-colunas): a tabela dos 21 dias (a GradeDaEscala) montada como a Agenda: o topo dela inteiro (o fio
+   de cima, o título de 24 px, a pílula, o período e as setas), a pastilha do dia numa linha (no celular, a célula do
+   seletor) e, embaixo de cada dia, a coluna no fundo arredondado (hoje tingido, com o fio), 8 px entre as colunas. A
+   coluna das pessoas e as células de turno seguem esse ritmo. Fechada, não ocupa o intervalo da página */
 .hoje-pagina > .sua-semana-dobra { margin-top: -22px; }
-.sua-semana { display: grid; gap: 10px; min-width: 0; padding: 12px 0 4px; }
-/* o topo, o da Agenda (`TopoDaAgenda`), sem o fio de cima: a dobra já separa do título */
-.sua-semana > .secao-trello-topo { padding-top: 0; margin-bottom: 0; border-top: 0; }
-.sua-semana .cfg-arte-grade { overflow: hidden; }
-.sua-semana .cfg-arte-linha { grid-template-columns: minmax(120px, 1.3fr) repeat(var(--dias), minmax(0, 1fr)); min-width: 0; }
+.sua-semana { display: grid; min-width: 0; padding: 0 0 4px; }
+.sua-semana { --sua-semana-pessoas: 140px; --sua-semana-vao: 8px; }
+.sua-semana .cfg-arte-grade.em-colunas { overflow: visible; border: 0; border-radius: 0; background: none; }
+.sua-semana .em-colunas .cfg-arte-linha { grid-template-columns: var(--sua-semana-pessoas) repeat(var(--dias), minmax(0, 1fr)); column-gap: var(--sua-semana-vao); min-width: 0; border: 0; background: none; }
+.sua-semana .em-colunas .cfg-arte-quem, .sua-semana .em-colunas .cfg-arte-celula { border-right: 0; }
+/* o cabeçalho: a pastilha da Agenda ocupando a coluna; 6 px até o fundo da coluna */
+.sua-semana .em-colunas .cfg-arte-linha.cabeca { margin-bottom: 6px; }
+.sua-semana .em-colunas .cfg-arte-linha.cabeca .cfg-arte-quem { padding: 0 10px; }
+.sua-semana .cfg-arte-dia.pastilha { display: flex; padding: 0; background: none; }
+.sua-semana .cfg-arte-dia.pastilha > .desliza { display: flex; flex: 1; min-width: 0; }
+.sua-semana .cfg-arte-dia.pastilha .sanfona-celula { flex: 1; min-width: 0; }
+/* a altura da pastilha da Agenda, que leva a Conta do dia (aqui, sem Conta) */
+.sua-semana .cfg-arte-dia.pastilha .sanfona-celula.cabeca { min-height: 32px; }
+/* o corpo: os fundos das colunas atrás das linhas, com o recuo de 6 px da coluna da Agenda em cima e embaixo */
+.cfg-arte-corpo { position: relative; padding: 6px 0; }
+.cfg-arte-fundos { position: absolute; inset: 0; display: grid; grid-template-columns: var(--sua-semana-pessoas) repeat(var(--dias), minmax(0, 1fr)); column-gap: var(--sua-semana-vao); pointer-events: none; }
+.cfg-arte-fundo { border-radius: 12px; background: var(--sanfona-pilha); }
+.cfg-arte-fundo.hoje { background: var(--sanfona-hoje); box-shadow: var(--sanfona-hoje-fio); }
+.cfg-arte-corpo > .cfg-arte-linha, .cfg-arte-corpo > .vaga-y { position: relative; }
+.sua-semana .cfg-arte-divisor > [role='cell'] { padding: 2px 10px; }
 .sua-semana .cfg-arte-quem { gap: 8px; padding: 6px 10px; font-size: 12.5px; }
 .sua-semana .cfg-arte-quem-dentro { gap: 8px; }
 .sua-semana .cfg-arte-quem .cu-bolinha { width: 22px; height: 22px; font-size: 9px; }
-.sua-semana .cfg-arte-dia.pastilha { display: flex; padding: 4px 2px; }
-.sua-semana .cfg-arte-dia.pastilha, .sua-semana .cfg-arte-celula.hoje { background: none; }
-.sua-semana .cfg-arte-dia.pastilha > .desliza { display: flex; flex: 1; min-width: 0; }
-.sua-semana .cfg-arte-dia.pastilha .sanfona-celula { flex: 1; min-width: 0; }
-.sua-semana .cfg-arte-celula.excecao { background: none; }
-.sua-semana .cfg-arte-celula > span { justify-content: center; margin: 3px 2px; padding: 4px 1px; border: 1px solid transparent; border-radius: 8px; text-align: center; transition: background-color var(--rapido) var(--suave); }
+.sua-semana .cfg-arte-celula, .sua-semana .cfg-arte-celula.hoje, .sua-semana .cfg-arte-celula.excecao, .sua-semana .cfg-arte-celula.ausente { background: none; }
+.sua-semana .cfg-arte-celula > span { justify-content: center; align-items: center; margin: 3px 4px; padding: 4px 1px; border: 1px solid transparent; border-radius: 8px; text-align: center; transition: background-color var(--rapido) var(--suave); }
+.sua-semana .cfg-arte-celula.ausente > span { background: color-mix(in srgb, var(--falta) 9%, transparent); }
 .sua-semana .cfg-arte-conteudo { align-items: center; font-size: 11px; }
 .sua-semana .cfg-arte-conteudo b { font: 500 11px/1.25 var(--sans); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .sua-semana .cfg-arte-marca { display: none; }
@@ -393,22 +407,23 @@
 .sua-semana .cfg-arte-linha:not(.voce) [data-destaque='plantao'] > span { border-color: color-mix(in srgb, var(--ultra) 40%, transparent); background: color-mix(in srgb, var(--ultra) 7%, transparent); }
 .sua-semana .cfg-arte-linha:not(.voce) [data-destaque='folga'] > span { border-style: dashed; border-color: var(--regua); }
 /* embaixo: as listas dos 21 dias lado a lado */
-.sua-semana-listas { display: flex; flex-wrap: wrap; gap: 0 32px; }
+.sua-semana-listas { display: flex; flex-wrap: wrap; gap: 0 32px; margin-top: 14px; }
 .sua-semana-lista { min-width: 0; }
 .sua-semana-lista .hoje-escala-rotulo { padding-inline: 0; }
 .sua-semana-lista .hoje-escala-plantao, .sua-semana-lista .hoje-escala-plantoes .vazio-a-mao { padding-inline: 0; }
-.sua-semana > .botao-texto { justify-self: start; }
-@media (max-width: 1279px) {
-  .sua-semana .cfg-arte-linha.voce [data-destaque='plantao'] .cfg-arte-marca { display: none; }
-}
+.sua-semana > .botao-texto { justify-self: start; margin-top: 8px; }
+/* no celular: a célula do seletor da Agenda (empilhada) e 4 px entre as colunas, como o seletor dela */
 @media (max-width: 767px) {
-  .sua-semana .cfg-arte-linha { grid-template-columns: minmax(62px, 0.9fr) repeat(var(--dias), minmax(0, 1fr)); }
+  .sua-semana { --sua-semana-pessoas: 56px; --sua-semana-vao: 4px; }
   .sua-semana .cfg-arte-quem { padding: 5px 4px; font-size: 11px; }
+  .sua-semana .em-colunas .cfg-arte-linha.cabeca .cfg-arte-quem { padding: 0 4px; font-size: 9px; letter-spacing: 0.04em; }
   .sua-semana .cfg-arte-quem-dentro { flex-direction: column; align-items: flex-start; gap: 2px; }
   .sua-semana .cfg-arte-quem .cu-bolinha { width: 18px; height: 18px; font-size: 7.5px; }
   .sua-semana .cfg-arte-quem .voce-a-mao { display: none; }
   .sua-semana .cfg-arte-divisor > [role='cell'] { padding-inline: 4px; }
-  .sua-semana .cfg-arte-conteudo b { font-size: 10px; }
+  /* a coluna estreita: o turno inteiro numa linha ("trabalha", "plantão"), sem quebrar a palavra */
+  .sua-semana .cfg-arte-celula > span { margin: 3px 0; padding: 4px 0; }
+  .sua-semana .cfg-arte-conteudo b { font-size: 9.5px; letter-spacing: -0.01em; }
 }
 @media (prefers-reduced-motion: reduce) {
   .sua-semana .cfg-arte-celula > span, .sua-semana .cfg-arte-conteudo, .data-da-sua-semana > svg { transition: none; }

@@ -18,7 +18,7 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
   - O `ArranjoEmColunas` do protótipo é o `ArranjoDoHoje`, trocado: as colunas no lugar da pilha principal e da do lado.
   - A `FilaNaAba` e a `ContaNaAba` são o `CaminhosDoTopo` com o número da Fila: a `Conta` real, sem peça nova. A `FilaNoTitulo` não entra. A `LinhaParaSaber` sai (era só da Fila).
   - A `SemanaComAEquipe` deu lugar à tabela dos 21 dias: a `SuaSemana` monta a `GradeDaEscala` (a grade da `SemanaDaEscala`, separada dela, com a opção `equipe` para o divisor e a `DivisoriaRecolhivel`, e a `pastilhas` para o cabeçalho). Os próximos plantões são os `ProximosPlantoes`, a mesma lista do `BlocoDaMinhaEscala`.
-  - O cabeçalho dos dias é a pastilha da Agenda: a `CabecaDoDia`, tirada da `SanfonaDaSemana`, com a opção `empilhada` e sem a `Conta`.
+  - A tabela copia a Agenda (pedido do usuário em 12/12/2026, com os prints dela): o cabeçalho dos dias é a `CabecaDoDia` deitada (no celular, a célula do seletor, `empilhada`), sem a `Conta`, e cada dia tem o fundo arredondado da coluna da Agenda (a `GradeDaEscala` com `pastilhas`).
   - O topo da tabela é o `TopoDaAgenda` (com a opção `icone`, sem as abas), com as `SetasDoPeriodo` (as setas da Agenda, tiradas da `Biblioteca`) e a `PilulaDeFiltro` "só folgas e plantões".
   - Os títulos dos grupos são o `TituloDaAgenda` (o ícone e a serifa do "Agenda"), tirado do `TopoDaAgenda`, também na `CabecaQueRecolhe` (a opção `icone`). Os ícones: Demandas `colunas` (o das Produções), Chegou `baixar` e Avisos `sirene`.
 
@@ -38,14 +38,15 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 
 - [ ] A data abre e fecha a tabela dos 21 dias, na `Dobra`: uma linha por pessoa, uma coluna por dia.
 - [ ] Os 21 dias começam ontem: hoje é sempre a segunda coluna, em qualquer dia da semana.
-- [ ] O cabeçalho dos dias é a pastilha da Agenda (o dia da semana em versalete e o número); hoje na pastilha tingida, com a borda de destaque.
-- [ ] O topo é o da Agenda: o ícone do calendário, o título "Escala" em serifa, a pílula "só folgas e plantões" com a conta e, à direita, o período ("11 – 31 de dezembro").
+- [ ] O cabeçalho dos dias é a pastilha da Agenda, numa linha só ("SEX 11"), de 32 px, larga, ocupando a coluna; no celular, a célula do seletor da Agenda (o dia da semana em cima do número). Hoje na pastilha tingida, com o fio de destaque.
+- [ ] Embaixo de cada pastilha, a coluna do dia no fundo arredondado da Agenda (raio de 12 px, 6 px abaixo da pastilha, 8 px entre as colunas; 4 px no celular); a coluna de hoje tingida, com o fio. As células de turno ficam dentro das colunas, sem fio entre as linhas.
+- [ ] O topo é o da Agenda, inteiro: o fio em cima, o ícone do calendário, o título "Escala" em serifa de 24 px (22 no celular), a pílula "só folgas e plantões" com a conta e, à direita, as setas com o período no meio ("11 – 24 de dezembro"), sempre à vista; sem página para passar, a seta fica apagada.
 - [ ] A primeira coluna é a pessoa: a `Bolinha` e o nome.
 - [ ] A primeira linha é você. Ao abrir, só ela aparece; o divisor (fio forte e "Equipe" com a conta) abre as linhas do resto da equipe, que abrem a vaga delas. Com o movimento reduzido, troca direto.
 - [ ] O seu plantão: a borda e as horas na cor de destaque, sobre o fundo tingido, e a palavra "plantão" no computador.
 - [ ] A sua folga: a borda tracejada, sem fundo e com o texto apagado. Nas linhas da equipe, a mesma marcação, mais discreta.
 - [ ] O filtro "só folgas e plantões": ligado, os outros turnos esvaziam (as férias e as ausências ficam), e a troca anima.
-- [ ] No tablet (768 a 1279 px), 14 dias por tela; no celular, 7. As setas da Agenda passam de 7 em 7, com o "voltar para hoje"; a coluna das pessoas fica. Nada rola para o lado a 390 px.
+- [ ] Quantos dias por tela sai da largura (a pastilha deitada pede 60 px por coluna): 14 a 1440 px, 7 no tablet e no celular. As setas passam de 7 em 7, com o "voltar para hoje"; a coluna das pessoas fica. Nada rola para o lado a 390 px.
 - [ ] Embaixo da tabela, os próximos plantões (com a marca da supervisão), as próximas folgas e, quando há, as férias.
 - [ ] O "Escala da equipe" fica no fim e abre a escala da equipe por cima do Hoje.
 
@@ -66,4 +67,5 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 
 - Demandas em cima, Chegou embaixo (pedido do usuário em 11/12/2026). Trocada pelas colunas em 12/12/2026.
 - Hoje do designer em colunas (pedido do usuário em 12/12/2026, protótipo `hoje-colunas`, rodada 2): 3, 2 ou 1 coluna (no tablet, a variante 2, com os Avisos em cima do Chegou); a Fila sai do corpo e vira o número na aba do topo; a Sua semana com as bolinhas da equipe, o plantão e a folga em destaque e o resumo; e, de volta, os próximos plantões, as próximas folgas e as férias.
-- Sua semana em tabela (pedidos do usuário em 12/12/2026): os 21 dias numa tabela, a pessoa com a bolinha na primeira coluna, a sua linha separada e a equipe recolhida de início; 14 dias no tablet e 7 no celular, com paginação. O cabeçalho dos dias e o topo são os da Agenda, com o filtro "só folgas e plantões". Hoje é sempre a segunda coluna. Os títulos de Demandas, Chegou e Avisos seguem o esquema da Agenda (o ícone e a serifa).
+- Sua semana em tabela (pedidos do usuário em 12/12/2026): os 21 dias numa tabela, a pessoa com a bolinha na primeira coluna, a sua linha separada e a equipe recolhida de início; com paginação. O cabeçalho dos dias e o topo são os da Agenda, com o filtro "só folgas e plantões". Hoje é sempre a segunda coluna. Os títulos de Demandas, Chegou e Avisos seguem o esquema da Agenda (o ícone e a serifa).
+- A tabela da escala igual à Agenda (retorno do usuário em 12/12/2026, com os prints da Agenda): a mesma barra, a pastilha do dia numa linha, a coluna de cada dia no fundo arredondado e hoje tingido. Com a pastilha deitada, a 1440 px cabem 14 dias (os 21 em páginas de 7 em 7) e no tablet 7.

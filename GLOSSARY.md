@@ -538,7 +538,8 @@ por outra pessoa nos últimos 7 dias, que ainda valem, com o motivo, o período,
 A escala de 21 dias da pessoa numa tabela (#561, hoje-colunas), que abre pela data do título do Hoje do designer
 ("sexta, 4 de dezembro · 14h–23h"): de ontem em diante (hoje é sempre o segundo dia), uma linha por pessoa, a sua
 primeiro e a da equipe embaixo, recolhida de início. O plantão e a folga em destaque; o filtro "só folgas e plantões"
-deixa só eles. No tablet cabem 14 dias e no celular 7, com as setas. Ontem vem da escala da equipe (a Minha escala
+deixa só eles. Montada como a Agenda (a pastilha do dia e a coluna de cada dia); quantos dias cabem por tela sai da
+largura (14 no computador, 7 no tablet e no celular), com as setas. Ontem vem da escala da equipe (a Minha escala
 começa hoje). Embaixo, os **próximos plantões** (com a supervisão), as **próximas folgas** e as **férias** nos dias da
 Minha escala, e o **Escala da equipe**. No lugar da Minha escala na vista do designer. Sem escala, a data aparece sem o turno e não abre.
 

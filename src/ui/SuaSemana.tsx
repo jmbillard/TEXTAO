@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { DIAS_CURTOS } from '../modelo/escalaDaArte';
 import { somarDias } from '../modelo/agendaDeFilmes';
 import { DIAS_DA_SUA_SEMANA, diasDaSuaSemana, folgasEFerias, type DiaNaEscala, type LinhaDaEscalaDaEquipe, type MinhaEscala, type PeriodoNaEscala } from '../modelo/minhaEscala';
@@ -73,25 +73,31 @@ function ListaDePeriodos({ rotulo, periodos, vazio }: { rotulo: string; periodos
   );
 }
 
-/** Quantos dias cabem por tela: os 21 no computador, 14 no tablet e 7 no celular. */
-function useDiasPorTela(): number {
-  const ler = () => {
-    if (typeof matchMedia !== 'function') return DIAS_DA_SUA_SEMANA;
-    if (matchMedia(NO_CELULAR).matches) return 7;
-    return matchMedia(NO_TABLET).matches ? 14 : DIAS_DA_SUA_SEMANA;
-  };
-  const [n, setN] = useState(ler);
-  useEffect(() => {
-    if (typeof matchMedia !== 'function') return;
-    const ms = [NO_CELULAR, NO_TABLET].map((q) => matchMedia(q));
-    const mudar = () => setN(ler());
-    ms.forEach((m) => m.addEventListener('change', mudar));
-    return () => ms.forEach((m) => m.removeEventListener('change', mudar));
-  }, []);
-  return n;
+/** Quantos dias cabem por tela (21, 14 ou 7), pela largura da tabela: a pastilha da Agenda, deitada, pede uma coluna de
+    `COLUNA_MINIMA` px. No celular, sempre 7, com a célula do seletor (empilhada). */
+function useDiasPorTela(raiz: RefObject<HTMLElement | null>): { n: number; celular: boolean } {
+  const [medida, setMedida] = useState({ n: 7, celular: false });
+  useLayoutEffect(() => {
+    const e = raiz.current;
+    if (!e || typeof ResizeObserver === 'undefined') return;
+    const ler = () => {
+      const celular = typeof matchMedia === 'function' && matchMedia(NO_CELULAR).matches;
+      const cabem = (n: number) => (e.clientWidth - COLUNA_DAS_PESSOAS - VAO * n) / n >= COLUNA_MINIMA;
+      const n = celular ? 7 : ([DIAS_DA_SUA_SEMANA, 14].find(cabem) ?? 7);
+      setMedida((m) => (m.n === n && m.celular === celular ? m : { n, celular }));
+    };
+    ler();
+    const ro = new ResizeObserver(ler);
+    ro.observe(e);
+    return () => ro.disconnect();
+  }, [raiz]);
+  return medida;
 }
 const NO_CELULAR = '(max-width: 767px)';
-const NO_TABLET = '(max-width: 1279px)';
+/* as medidas da tabela (hoje.css): a coluna das pessoas, o vão entre os dias e a coluna que cabe a pastilha deitada */
+const COLUNA_DAS_PESSOAS = 140;
+const VAO = 8;
+const COLUNA_MINIMA = 60;
 
 /** A célula curta da grade: as horas (ou o turno, a folga, o motivo), sem a ilha. */
 function celulaCurta(nome: string, dia: string, d: DiaNaEscala | undefined): CelulaDaSemana {
@@ -114,21 +120,21 @@ function Quem({ nome, voce = false }: { nome: string; voce?: boolean }) {
 }
 
 /**
- * A Sua semana: a tabela dos 21 dias da escala, de ontem em diante (a `GradeDaEscala`, com o cabeçalho na pastilha da
- * Agenda), que desdobra da data na `Dobra`. O topo é o `TopoDaAgenda`, com o filtro "só folgas e plantões" (ligado, os
+ * A Sua semana: a tabela dos 21 dias da escala, de ontem em diante (a `GradeDaEscala` montada como a Agenda: a pastilha
+ * do dia e a coluna de cada dia no fundo arredondado), que desdobra da data na `Dobra`. O topo é o `TopoDaAgenda`, com o filtro "só folgas e plantões" (ligado, os
  * outros turnos esvaziam; as férias ficam) e as `SetasDoPeriodo`. A primeira linha
  * é você, com o seu plantão (a borda e as horas na cor de destaque, sobre o fundo tingido) e a sua folga (a borda
  * tracejada, o texto apagado); depois do divisor, a `DivisoriaRecolhivel` abre as linhas do resto da equipe (`equipe`,
- * com a mesma marcação, mais discreta), que abrem a vaga delas. No tablet cabem 14 dias e no celular 7: as setas passam
- * a página de 7 em 7, com a troca da Pauta. Embaixo, as listas dos 21 dias (os próximos plantões, as próximas folgas e
+ * com a mesma marcação, mais discreta), que abrem a vaga delas. Quantos dias cabem sai da largura (14 a 1440 px, 7 no
+ * tablet e no celular): as setas passam a página de 7 em 7, com a troca da Pauta. Embaixo, as listas dos 21 dias (os próximos plantões, as próximas folgas e
  * as férias, quando há) e o Escala da equipe.
  */
 export function SuaSemana({ escala, hoje, aberta, equipe = [], abrirAEscala }: { escala: Pick<MinhaEscala, 'dias' | 'plantoes'> & { supervisiona?: string[] }; hoje: string; aberta: boolean; equipe?: readonly LinhaDaEscalaDaEquipe[]; abrirAEscala: (origem: HTMLElement) => void }) {
   const todos = diasDaSuaSemana(escala, hoje);
-  const n = useDiasPorTela();
+  const raiz = useRef<HTMLDivElement>(null);
+  const { n, celular } = useDiasPorTela(raiz);
   const [inicio, setInicio] = useState(0);
   const [equipeAberta, setEquipeAberta] = useState(false);
-  const raiz = useRef<HTMLDivElement>(null);
   const ultimo = Math.max(0, todos.length - n);
   const pedido = Math.min(inicio, ultimo);
   const mostrado = todos.indexOf(diaDoNumero(useTrocaDaPauta(raiz, numeroDoDia(todos[pedido] ?? hoje))));
@@ -153,7 +159,6 @@ export function SuaSemana({ escala, hoje, aberta, equipe = [], abrirAEscala }: {
     (n, diaDe) => n + todos.filter((dia) => celulaCurta('', dia, diaDe(dia)).destaque).length,
     0,
   );
-  const celular = n === 7;
   const periodo = <Periodo {...periodoNaContagem(eixo, contagem.de, contagem.para, contagem.p)} largura="suave" />;
   const voltar = <VoltarParaHoje ver={pedido !== 0} sentido={sentido} voltar={() => setInicio(0)} abreVaga={!celular} />;
   return (
@@ -174,9 +179,11 @@ export function SuaSemana({ escala, hoje, aberta, equipe = [], abrirAEscala }: {
           nav={
             <>
               {!celular && todos.length > n && voltar}
+              {/* as setas sempre à vista, como na Agenda; sem página para passar, apagadas */}
               <SetasDoPeriodo
                 periodo={periodo}
-                {...(todos.length > n ? { anterior: pedido > 0 ? () => setInicio(Math.max(0, pedido - 7)) : null, proxima: pedido < ultimo ? () => setInicio(Math.min(ultimo, pedido + 7)) : null } : {})}
+                anterior={pedido > 0 ? () => setInicio(Math.max(0, pedido - 7)) : null}
+                proxima={pedido < ultimo ? () => setInicio(Math.min(ultimo, pedido + 7)) : null}
                 nomes={['Dias anteriores', 'Próximos dias']}
               />
             </>
@@ -189,7 +196,7 @@ export function SuaSemana({ escala, hoje, aberta, equipe = [], abrirAEscala }: {
           rotulo="Sua semana"
           quem="Pessoa"
           vazio={null}
-          pastilhas
+          pastilhas={celular ? 'empilhadas' : 'deitadas'}
           equipe={{ nome: 'Equipe', aberta: equipeAberta, alternar: () => setEquipeAberta((a) => !a) }}
         />
         <div className="sua-semana-listas">
