@@ -215,6 +215,8 @@ const dentroDoModal = (p) => p.evaluate(() => !!document.activeElement?.closest(
       // 6: sem a atração, a Saída vazia (#294: nada montado pela metade), e o copiar travado, sem nada para copiar
       // (antes do #294, ele copiava o pedaço conhecido; #335: o e2e acompanha a regra nova); a atração sugerida se liga
       // com um clique e o caminho fica completo
+      // S6: os campos vazios só aparecem pelo "digitar à mão"
+      await modal.getByRole('button', { name: 'digitar à mão' }).click();
       const copiar = modal.locator('.cda-saida .cdc-acao[aria-label^="Copiar"]');
       assert.equal(await copiar.isDisabled(), true, 'sem a atração, o copiar da Saída vazia fica travado');
       ok('6. sem a atração, a Saída vazia, com o copiar travado (#294)');
