@@ -1,6 +1,7 @@
 import { useEffect, useId, useSyncExternalStore, type ReactNode } from 'react';
 import { artesRecolhidas, assinarPreferencias, lembrarArtesRecolhidas } from '../dados/armazenamento';
-import { Icone } from './icones';
+import { Icone, type NomeIcone } from './icones';
+import { TituloDaAgenda } from './topoDaAgenda';
 import { Conta } from './pecas';
 import { ATALHO_DAS_ARTES } from './util';
 
@@ -106,7 +107,7 @@ export function CartaoQueRecolhe({ n, palavras, extra, antes, className = '', ro
  * @param id o do título (o `aria-labelledby` do bloco)
  * @param corpo o id do corpo que dobra (o `aria-controls` da seta)
  */
-export function CabecaQueRecolhe({ id, corpo, titulo, sub, n, rotuloDaConta, extra, recolhido, alternar, atalho }: { id: string; corpo: string; titulo: string; sub?: string; n?: number; rotuloDaConta?: string; extra?: ReactNode; recolhido: boolean; alternar: () => void; atalho?: { teclas: string; nome: string; oque: string } }) {
+export function CabecaQueRecolhe({ id, corpo, titulo, icone, sub, n, rotuloDaConta, extra, recolhido, alternar, atalho }: { id: string; corpo: string; titulo: string; icone?: NomeIcone; sub?: string; n?: number; rotuloDaConta?: string; extra?: ReactNode; recolhido: boolean; alternar: () => void; atalho?: { teclas: string; nome: string; oque: string } }) {
   const acao = `${recolhido ? 'Mostrar' : 'Recolher'} ${atalho ? `${atalho.oque} (${atalho.nome})` : titulo}`;
   return (
     <header className="hoje-bloco-cabeca recolhe" data-recolhido={recolhido || undefined} onClick={alternar}>
@@ -124,7 +125,13 @@ export function CabecaQueRecolhe({ id, corpo, titulo, sub, n, rotuloDaConta, ext
       >
         <Icone nome="baixo" tam={16} traco={2.2} />
       </button>
-      <h2 id={id}>{titulo}</h2>
+      {icone ? (
+        <TituloDaAgenda id={id} icone={icone}>
+          {titulo}
+        </TituloDaAgenda>
+      ) : (
+        <h2 id={id}>{titulo}</h2>
+      )}
       {sub && <span className="hoje-bloco-sub">{sub}</span>}
       {n !== undefined && <Conta n={n} rotulo={rotuloDaConta ?? `${n}`} />}
       {extra && <span className="cabeca-extra">{extra}</span>}

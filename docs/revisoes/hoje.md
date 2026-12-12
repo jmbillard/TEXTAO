@@ -1,6 +1,8 @@
 # Revisões do protótipo: tela Hoje
 
-Esta é a checklist de UI da tela Hoje, tirada da revisão do protótipo `hoje-repaginado` (arranjo 1, "Linha de cabeças", #561). Ela confere só o que se vê e o que se faz na tela. As regras de funcionamento ficam no `GLOSSARY.md` (Hoje, Demandas, Chegou, Sua semana) e nas specs.
+Esta é a checklist de UI da tela Hoje, tirada da revisão dos protótipos `hoje-repaginado` (#561) e `hoje-colunas`
+(rodada 2). Ela confere só o que se vê e o que se faz na tela. As regras de funcionamento ficam no `GLOSSARY.md` (Hoje,
+Demandas, Chegou, Sua semana, Fila) e nas specs.
 
 A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada item antes de subir, e o gestor confere cada um pelas capturas. Por enquanto ela vale para a vista do designer; as outras vistas (editor, redator, produtor do design, produtor da edição, administrador) continuam na mesa de blocos.
 
@@ -9,31 +11,59 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 - [ ] A tela usa os componentes da vitrine (`docs/componentes.md`) sempre que o propósito é o mesmo.
 - [ ] Toda peça que não bate com a vitrine foi aprovada pelo usuário antes de subir.
 - [ ] Decisões sobre as peças do protótipo (#561):
-  - **Peças novas, no catálogo:** o `GrupoDoHoje` (junta o título com a letra, o grupo só para saber e a caixa do protótipo), o `ArranjoDoHoje`, a `GradeDeCards`, a `LinhaParaSaber` e a `DataDaSuaSemana` com a `SuaSemana`.
+  - **Peças novas, no catálogo:** o `GrupoDoHoje` (junta o título com a letra, o grupo só para saber e a caixa do protótipo), o `ArranjoDoHoje`, a `GradeDeCards` e a `DataDaSuaSemana` com a `SuaSemana`.
   - **Variações de peças que existem:** o aviso numa linha é o `AvisoNoHoje` com `curto`; o card das Demandas é o `CardDaTela` na forma `leve`, com a praça e a marca "mudou".
-  - **Saem da vista do designer:** o `BlocoDoHoje` dos Meus cards, do Chegou, dos Avisos e da Fila, e o `BlocoDaMinhaEscala` (continuam nas outras vistas).
+  - **Saem da vista do designer:** o `BlocoDoHoje` dos Meus cards, do Chegou, dos Avisos e da Fila, e o `BlocoDaMinhaEscala` (continuam nas outras vistas, menos a Fila).
+- [ ] Decisões sobre as peças do `hoje-colunas` (pedido do usuário em 12/12/2026):
+  - O `ArranjoEmColunas` do protótipo é o `ArranjoDoHoje`, trocado: as colunas no lugar da pilha principal e da do lado.
+  - A `FilaNaAba` e a `ContaNaAba` são o `CaminhosDoTopo` com o número da Fila: a `Conta` real, sem peça nova. A `FilaNoTitulo` não entra. A `LinhaParaSaber` sai (era só da Fila).
+  - A `SemanaComAEquipe` deu lugar à tabela dos 21 dias: a `SuaSemana` monta a `GradeDaEscala` (a grade da `SemanaDaEscala`, separada dela, com a opção `equipe` para o divisor e a `DivisoriaRecolhivel`, e a `pastilhas` para o cabeçalho). Os próximos plantões são os `ProximosPlantoes`, a mesma lista do `BlocoDaMinhaEscala`.
+  - O cabeçalho dos dias é a pastilha da Agenda: a `CabecaDoDia`, tirada da `SanfonaDaSemana`, com a opção `empilhada` e sem a `Conta`.
+  - O topo da tabela é o `TopoDaAgenda` (com a opção `icone`, sem as abas), com as `SetasDoPeriodo` (as setas da Agenda, tiradas da `Biblioteca`) e a `PilulaDeFiltro` "só folgas e plantões".
+  - Os títulos dos grupos são o `TituloDaAgenda` (o ícone e a serifa do "Agenda"), tirado do `TopoDaAgenda`, também na `CabecaQueRecolhe` (a opção `icone`). Os ícones: Demandas `colunas` (o das Produções), Chegou `baixar` e Avisos `sirene`.
 
 ## Cabeça
 
 - [ ] A data do título é um texto-botão: "sexta, 4 de dezembro · 14h–23h" e a setinha. Sem escala, a data aparece sem o turno e sem a setinha, e não abre.
 - [ ] A cabeça não mostra o resumo ("3 cards seus · 1 com prazo hoje").
 
+## Fila no topo
+
+- [ ] A Fila sai do corpo do Hoje (em todas as vistas): é um número na aba "Fila" do topo, em todas as telas, só para quem revisa.
+- [ ] O número é a `Conta`, na cor de destaque. Com os nomes à vista, ele vai logo depois de "Fila"; só com os ícones (e no celular), no canto do ícone.
+- [ ] A frase "N roteiros para revisar · o mais antigo chegou há X" vai na dica da aba, também com os nomes à vista.
+- [ ] Com a fila vazia, o número some.
+
 ## Sua semana
 
-- [ ] A data abre e fecha os 7 dias a partir de hoje, hoje em destaque, com a folga e o plantão escritos, e o "Escala da equipe" no fim, que abre a escala da equipe por cima do Hoje.
-- [ ] Abrindo, os dias deslizam do lugar de hoje até a sua coluna, nos tokens, sem quique; fechando, voltam. Com o movimento reduzido, troca direto.
-- [ ] No celular (390 px), os 7 dias cabem sem rolar de lado, com o plantão no fundo tingido.
+- [ ] A data abre e fecha a tabela dos 21 dias, na `Dobra`: uma linha por pessoa, uma coluna por dia.
+- [ ] Os 21 dias começam ontem: hoje é sempre a segunda coluna, em qualquer dia da semana.
+- [ ] O cabeçalho dos dias é a pastilha da Agenda (o dia da semana em versalete e o número); hoje na pastilha tingida, com a borda de destaque.
+- [ ] O topo é o da Agenda: o ícone do calendário, o título "Escala" em serifa, a pílula "só folgas e plantões" com a conta e, à direita, o período ("11 – 31 de dezembro").
+- [ ] A primeira coluna é a pessoa: a `Bolinha` e o nome.
+- [ ] A primeira linha é você. Ao abrir, só ela aparece; o divisor (fio forte e "Equipe" com a conta) abre as linhas do resto da equipe, que abrem a vaga delas. Com o movimento reduzido, troca direto.
+- [ ] O seu plantão: a borda e as horas na cor de destaque, sobre o fundo tingido, e a palavra "plantão" no computador.
+- [ ] A sua folga: a borda tracejada, sem fundo e com o texto apagado. Nas linhas da equipe, a mesma marcação, mais discreta.
+- [ ] O filtro "só folgas e plantões": ligado, os outros turnos esvaziam (as férias e as ausências ficam), e a troca anima.
+- [ ] No tablet (768 a 1279 px), 14 dias por tela; no celular, 7. As setas da Agenda passam de 7 em 7, com o "voltar para hoje"; a coluna das pessoas fica. Nada rola para o lado a 390 px.
+- [ ] Embaixo da tabela, os próximos plantões (com a marca da supervisão), as próximas folgas e, quando há, as férias.
+- [ ] O "Escala da equipe" fica no fim e abre a escala da equipe por cima do Hoje.
 
-## Linha de cabeças
+## Colunas
 
-- [ ] As Demandas ficam em cima: os seus cards como o card leve das Produções, com a praça, numa grade direto no fundo, com o título e a setinha de recolher.
-- [ ] O Chegou fica embaixo das Demandas: a lista dentro da caixa (com o Produzir), o título fora dela, com a setinha de recolher.
+- [ ] No computador (a partir de 1280 px), três colunas: Demandas | Chegou | Avisos.
+- [ ] No tablet (768 a 1279 px), duas colunas: as Demandas e, na outra, os Avisos em cima e o Chegou embaixo.
+- [ ] No celular (abaixo de 768 px), uma coluna: Demandas, Chegou, Avisos. Nada rola para o lado a 390 px.
+- [ ] Nenhuma coluna estica: cada uma cresce só até o conteúdo dela. Sem caixa atrás dos grupos.
+- [ ] As Demandas são os cards leves das Produções, com a praça, empilhados direto no fundo, com o título e a setinha de recolher.
+- [ ] O Chegou: a lista dentro da caixa (com o Produzir), o título fora dela, com a setinha de recolher.
 - [ ] O card das Demandas não tem o Entregar; marcar as artes, copiar a saída e entregar ficam no card aberto.
 - [ ] O Produzir leva o card do Chegou para as Demandas: a vaga dele fecha no Chegou e abre nas Demandas, acima, e os vizinhos deslizam.
-- [ ] À direita, sem caixa: os Avisos (cada um numa linha, cortado no fim, com o ×) e a Fila (uma linha, com o Revisar, só para quem revisa).
-- [ ] Os quatro títulos na mesma letra, com a contagem no texto ("Chegou · 2"), na mesma altura, com o mesmo intervalo entre os grupos e o mesmo recuo por dentro.
-- [ ] Abaixo de 900 px, uma coluna só: Demandas, Chegou, Avisos, Fila. Nada rola para o lado a 390 px.
+- [ ] Os Avisos, sem caixa: cada um numa linha, cortado no fim, com o ×. Sem avisos, o grupo fecha a vaga, e no tablet o Chegou sobe sem pular.
+- [ ] Os títulos no esquema da Agenda: o ícone à esquerda e a serifa do "Agenda", com a contagem no texto ("Chegou · 2") e a setinha onde recolhe; na mesma altura no computador, no tablet e no celular, com o mesmo intervalo entre os grupos e as colunas e o mesmo recuo por dentro.
 
 ## Decisões
 
-- Demandas em cima, Chegou embaixo (pedido do usuário em 11/12/2026). A coluna da direita não muda.
+- Demandas em cima, Chegou embaixo (pedido do usuário em 11/12/2026). Trocada pelas colunas em 12/12/2026.
+- Hoje do designer em colunas (pedido do usuário em 12/12/2026, protótipo `hoje-colunas`, rodada 2): 3, 2 ou 1 coluna (no tablet, a variante 2, com os Avisos em cima do Chegou); a Fila sai do corpo e vira o número na aba do topo; a Sua semana com as bolinhas da equipe, o plantão e a folga em destaque e o resumo; e, de volta, os próximos plantões, as próximas folgas e as férias.
+- Sua semana em tabela (pedidos do usuário em 12/12/2026): os 21 dias numa tabela, a pessoa com a bolinha na primeira coluna, a sua linha separada e a equipe recolhida de início; 14 dias no tablet e 7 no celular, com paginação. O cabeçalho dos dias e o topo são os da Agenda, com o filtro "só folgas e plantões". Hoje é sempre a segunda coluna. Os títulos de Demandas, Chegou e Avisos seguem o esquema da Agenda (o ícone e a serifa).

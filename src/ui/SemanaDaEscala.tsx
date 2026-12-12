@@ -1,10 +1,12 @@
-import { useRef, type ReactNode } from 'react';
+import { useRef, type CSSProperties, type ReactNode } from 'react';
 import { DIAS_CURTOS } from '../modelo/escalaDaArte';
 import { diasDaSemana, segundaDaSemana, semanaVizinha } from '../modelo/pauta';
+import { CabecaDoDia } from './SanfonaDaSemana';
 import { periodoPorExtenso } from './fila';
 import { useGestoDaSemana } from './gestoDaSemana';
 import { Icone } from './icones';
-import { BolinhaDeEstado } from './pecas';
+import { BolinhaDeEstado, DivisoriaRecolhivel } from './pecas';
+import { Vagas } from './vagas';
 import { Periodo, VoltarParaHoje, useContagemDoPeriodo, useSentidoDaTroca } from './topoDaAgenda';
 import { EIXO_DA_SEMANA, diaDoNumero, numeroDoDia, periodoDaPautaNaContagem, useTrocaDaPauta } from './trocaDaPauta';
 import './semanaDaEscala.css';
@@ -29,6 +31,8 @@ export interface CelulaDaSemana {
   sub: string;
   marca: string;
   rotulo: string;
+  /** O plantão e a folga, marcados na grade da Sua semana (hoje-colunas). */
+  destaque?: 'plantao' | 'folga';
   abrir?: (ancora: DOMRect) => void;
 }
 
@@ -88,50 +92,92 @@ export function SemanaDaEscala({ segunda, hoje, irPara, linhasDe, rotulo, titulo
         </button>
         <VoltarParaHoje ver={segunda !== desta} sentido={sentido} voltar={() => irPara(desta)} abreVaga />
       </div>
-      <div className="cfg-arte-grade" role="table" aria-label={rotulo}>
-        <div className="cfg-arte-linha cabeca" role="row">
-          <span role="columnheader" className="cfg-arte-quem">
-            {quem}
+      <GradeDaEscala dias={diasDaSemana(mostrada)} hoje={hoje} linhas={linhas} rotulo={rotulo} quem={quem} vazio={vazio} />
+    </div>
+  );
+}
+
+/** Uma linha da grade: a pessoa e uma célula por dia. */
+function LinhaDaGrade({ l, hoje }: { l: LinhaDaSemana; hoje: string }) {
+  return (
+    <div className={`cfg-arte-linha${l.voce ? ' voce' : ''}`} role="row" {...l.atributos}>
+      <span role="rowheader" className="cfg-arte-quem">
+        <span className="desliza cfg-arte-quem-dentro">{l.quem}</span>
+      </span>
+      {l.celulas.map((cel) => {
+        const conteudo = (
+          <span className="desliza cfg-arte-conteudo">
+            {cel.marca && <span className="cfg-arte-marca">{cel.marca}</span>}
+            {cel.titulo ? <b>{cel.titulo}</b> : <span className="cfg-arte-nada">—</span>}
+            {cel.sub && <small>{cel.sub}</small>}
+            {cel.estado === 'ausente' && <BolinhaDeEstado estado="falta" className="cfg-arte-bolinha" />}
           </span>
-          {diasDaSemana(mostrada).map((d) => (
-            <TopoDoDia key={d} dia={d} hoje={d === hoje} />
-          ))}
-        </div>
-        {!linhas ? (
-          <p className="cfg-lendo">Lendo…</p>
-        ) : !linhas.length ? (
-          vazio
-        ) : (
-          linhas.map((l) => (
-            <div key={l.chave} className={`cfg-arte-linha${l.voce ? ' voce' : ''}`} role="row" {...l.atributos}>
-              <span role="rowheader" className="cfg-arte-quem">
-                <span className="desliza cfg-arte-quem-dentro">{l.quem}</span>
+        );
+        return (
+          <span key={cel.dia} role="cell" className={`cfg-arte-celula ${cel.estado}${cel.dia === hoje ? ' hoje' : ''}`} data-dia={cel.dia} data-estado={cel.estado} data-destaque={cel.destaque}>
+            {cel.abrir ? (
+              <button type="button" aria-haspopup="dialog" aria-label={`${cel.rotulo}. Mudar`} onClick={(e) => cel.abrir!(e.currentTarget.getBoundingClientRect())}>
+                {conteudo}
+              </button>
+            ) : (
+              <span aria-label={cel.rotulo}>{conteudo}</span>
+            )}
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * A grade da escala, pessoa × dia, sem a navegação: a da `SemanaDaEscala` (os 7 dias da semana) e a da Sua semana do
+ * Hoje (hoje-colunas: os dias da página, de 7 a 21).
+ * @param linhas as linhas; null enquanto lê
+ * @param equipe a primeira linha (você) fica sempre à vista e, depois do divisor, as outras abrem e fecham a vaga
+ *   delas pela `DivisoriaRecolhivel`
+ * @param pastilhas o cabeçalho dos dias na pastilha da Agenda (a `CabecaDoDia`, empilhada), hoje marcado
+ */
+export function GradeDaEscala({ dias, hoje, linhas, rotulo, quem, vazio, equipe, pastilhas = false }: { dias: readonly string[]; hoje: string; linhas: LinhaDaSemana[] | null; rotulo: string; quem: string; vazio: ReactNode; equipe?: { nome: string; aberta: boolean; alternar: () => void }; pastilhas?: boolean }) {
+  const [primeira, ...resto] = linhas ?? [];
+  return (
+    <div className="cfg-arte-grade" role="table" aria-label={rotulo} style={{ '--dias': dias.length } as CSSProperties}>
+      <div className="cfg-arte-linha cabeca" role="row">
+        <span role="columnheader" className="cfg-arte-quem">
+          {quem}
+        </span>
+        {dias.map((d) =>
+          pastilhas ? (
+            <span key={d} role="columnheader" className="cfg-arte-dia pastilha" data-dia={d}>
+              <span className="desliza">
+                <CabecaDoDia dia={d} hoje={hoje} marcada={d === hoje} empilhada />
               </span>
-              {l.celulas.map((cel) => {
-                const conteudo = (
-                  <span className="desliza cfg-arte-conteudo">
-                    {cel.marca && <span className="cfg-arte-marca">{cel.marca}</span>}
-                    {cel.titulo ? <b>{cel.titulo}</b> : <span className="cfg-arte-nada">—</span>}
-                    {cel.sub && <small>{cel.sub}</small>}
-                    {cel.estado === 'ausente' && <BolinhaDeEstado estado="falta" className="cfg-arte-bolinha" />}
-                  </span>
-                );
-                return (
-                  <span key={cel.dia} role="cell" className={`cfg-arte-celula ${cel.estado}${cel.dia === hoje ? ' hoje' : ''}`} data-dia={cel.dia} data-estado={cel.estado}>
-                    {cel.abrir ? (
-                      <button type="button" aria-haspopup="dialog" aria-label={`${cel.rotulo}. Mudar`} onClick={(e) => cel.abrir!(e.currentTarget.getBoundingClientRect())}>
-                        {conteudo}
-                      </button>
-                    ) : (
-                      <span aria-label={cel.rotulo}>{conteudo}</span>
-                    )}
-                  </span>
-                );
-              })}
-            </div>
-          ))
+            </span>
+          ) : (
+            <TopoDoDia key={d} dia={d} hoje={d === hoje} />
+          ),
         )}
       </div>
+      {!linhas ? (
+        <p className="cfg-lendo">Lendo…</p>
+      ) : !linhas.length ? (
+        vazio
+      ) : equipe ? (
+        <>
+          <LinhaDaGrade l={primeira} hoje={hoje} />
+          {resto.length > 0 && (
+            <div className="cfg-arte-linha cfg-arte-divisor" role="row">
+              <span role="cell">
+                <DivisoriaRecolhivel nome={equipe.nome} n={resto.length} conta={`${resto.length} ${resto.length === 1 ? 'pessoa' : 'pessoas'}`} recolhida={!equipe.aberta} alternar={equipe.alternar} />
+              </span>
+            </div>
+          )}
+          <Vagas itens={equipe.aberta ? resto : []} chave={(l) => l.chave}>
+            {(l) => <LinhaDaGrade l={l} hoje={hoje} />}
+          </Vagas>
+        </>
+      ) : (
+        linhas.map((l) => <LinhaDaGrade key={l.chave} l={l} hoje={hoje} />)
+      )}
     </div>
   );
 }

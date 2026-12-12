@@ -429,11 +429,12 @@ A forma da arte (cartão, rodapé, lettering, foto…), guardada no acervo pela 
 A tela inicial de todos (#269, a spec #268), na raiz (`#/`), no lugar da Fila como entrada; quem não tem o OK continua
 na tela de espera. "Hoje" é o primeiro caminho do topo, com o calendário, e o logo leva a ele. A tela é uma mesa de
 **blocos do Hoje**, escolhidos pelas permissões da pessoa (nunca pelo nome do papel): duas colunas de trabalho e, à
-direita, os **Avisos** (#270) e a **Fila** (quantos roteiros esperam a revisão, com o Revisar). No celular, uma coluna
-só: os Avisos primeiro, os blocos e a Fila no fim, e o topo mostra só os caminhos que o papel usa (os outros ficam no
-computador). Os do Designer (de quem atribui arte): **Meus cards** e **Chegou**. A lupa do topo busca nos blocos.
-Na vista do designer (#561), a mesa vira a **linha de cabeças**: o Chegou em cima, as **Demandas** embaixo, e à direita
-os Avisos e a Fila em uma linha cada, sem caixa; a data do título abre a **Sua semana**.
+direita, os **Avisos** (#270) e a Minha escala. No celular, uma coluna só: os Avisos primeiro e os blocos depois, e o
+topo mostra só os caminhos que o papel usa (os outros ficam no computador). Os do Designer (de quem atribui arte):
+**Meus cards** e **Chegou**. A lupa do topo busca nos blocos. A **Fila** não mora no corpo do Hoje: é o número na aba
+"Fila" do topo (ver **Fila**). Na vista do designer, a mesa vira o **Hoje em colunas** (hoje-colunas, depois da linha
+de cabeças do #561): Demandas | Chegou | Avisos no computador, as Demandas e, ao lado, os Avisos em cima do Chegou no
+tablet, e uma coluna só no celular, sem caixa atrás dos grupos; a data do título abre a **Sua semana**.
 _Evitar_: início, dashboard, painel, tela inicial (como nome da tela)
 
 **Precisa de você** (no Hoje):
@@ -487,7 +488,7 @@ do bloco. Não confundir com o filtro **meus cards** das Produções (a mesma id
 
 **Demandas** (no Hoje):
 Os seus cards no Hoje do designer (#561), no lugar dos Meus cards: as Produções em que a pessoa é designer, ainda por
-entregar, como o card leve das Produções, numa grade direto no fundo da tela. Sem o Entregar no card: marcar as artes,
+entregar, como o card leve das Produções, empilhados direto no fundo da tela, na primeira coluna. Sem o Entregar no card: marcar as artes,
 copiar a saída e entregar ficam no card aberto. O Produzir do Chegou traz o card para as Demandas.
 _Evitar_: tarefas, pendências
 
@@ -534,9 +535,12 @@ por outra pessoa nos últimos 7 dias, que ainda valem, com o motivo, o período,
 `edicaoDoDia`, `pautaDeAmanha` e `ausenciasQueChegaram` (`src/modelo/hoje.ts`).
 
 **Sua semana** (no Hoje):
-Os 7 dias da escala da pessoa a partir de hoje (#561), que abrem pela data do título do Hoje do designer ("sexta, 4 de
-dezembro · 14h–23h"): o turno, a folga e o plantão de cada dia, hoje em destaque, e o **Escala da equipe**. No lugar
-da Minha escala na vista do designer. Sem escala, a data aparece sem o turno e não abre.
+A escala de 21 dias da pessoa numa tabela (#561, hoje-colunas), que abre pela data do título do Hoje do designer
+("sexta, 4 de dezembro · 14h–23h"): de ontem em diante (hoje é sempre o segundo dia), uma linha por pessoa, a sua
+primeiro e a da equipe embaixo, recolhida de início. O plantão e a folga em destaque; o filtro "só folgas e plantões"
+deixa só eles. No tablet cabem 14 dias e no celular 7, com as setas. Ontem vem da escala da equipe (a Minha escala
+começa hoje). Embaixo, os **próximos plantões** (com a supervisão), as **próximas folgas** e as **férias** nos dias da
+Minha escala, e o **Escala da equipe**. No lugar da Minha escala na vista do designer. Sem escala, a data aparece sem o turno e não abre.
 
 **Minha escala** (no Hoje):
 O bloco de quem é da arte ou da edição (#320): os **21 dias** da pessoa a partir de hoje (#323), agrupados por semana de
@@ -593,6 +597,8 @@ _Evitar_: atualizado, alterado (a **alteração** é o pedido de mudança na art
 **Fila**:
 A lista de roteiros por dia de exibição para revisar e mandar ao Trello. Só roteiros: os filmes da grade não entram.
 É também o nome do caminho do topo que abre a tela (antes "No Trello"); na mesma tela, embaixo, fica a **Agenda**.
+Para quem revisa, a aba "Fila" do topo leva o número de roteiros para revisar, em todas as telas (hoje-colunas), com a
+frase na dica ("3 roteiros para revisar · o mais antigo chegou há 2 h"); com a fila vazia, o número some.
 
 **Agenda**:
 A seção de baixo da tela da Fila: os cards da semana, dia a dia, pelo **critério da agenda** (antes "No Trello").

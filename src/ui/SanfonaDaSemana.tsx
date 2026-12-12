@@ -64,12 +64,27 @@ function ContaDoDia({ n, rotulo }: { n: number; rotulo: string }) {
   return n ? <Conta n={n} rotulo={rotulo} /> : <span className="prod-conta sanfona-zero" aria-hidden="true">0</span>;
 }
 
+/** O cabeçalho de um dia, a pastilha (#455: o da Agenda em colunas): o dia da semana, o número e a `Conta` (com
+    `conta`; invisível em zero); hoje com o dia na cor de destaque, e a `marcada` no fundo tingido com o fio fino. Com
+    `empilhada`, o número embaixo do dia da semana (a coluna estreita, como a grade da Sua semana). */
+export function CabecaDoDia({ dia, hoje, marcada = false, conta, empilhada = false }: { dia: string; hoje: string; marcada?: boolean; conta?: { n: number; rotulo: string }; empilhada?: boolean }) {
+  const [sem, num] = rotuloDoDiaNaSanfona(dia, hoje, false).split(' ');
+  return (
+    <div className={`sanfona-celula cabeca${empilhada ? ' empilhada' : ''}${dia === hoje ? ' hoje' : ''}${marcada ? ' marcada' : ''}`} data-dia={dia} data-seletor-dia={dia} title={conta ? `${rotuloDoDiaNaSanfona(dia, hoje, true)}, ${conta.rotulo}` : undefined}>
+      <span className="sanfona-sem">{sem}</span>
+      <span className="sanfona-num">{num.split('/')[0]}</span>
+      {conta && <ContaDoDia {...conta} />}
+    </div>
+  );
+}
+
 /** Uma célula do seletor (o tablet e o celular): o dia da semana, o número e a `Conta`. Marcada: o dia escolhido (ou,
-    nas colunas, hoje). Com `cabeca` (#455, as colunas), a célula é o cabeçalho da coluna embaixo dela: não escolhe
-    nada (todos os dias estão à vista). */
+    nas colunas, hoje). Com `cabeca` (#455, as colunas), a célula é o cabeçalho da coluna embaixo dela, a `CabecaDoDia`:
+    não escolhe nada (todos os dias estão à vista). */
 function CelulaDoSeletor({ dia, i, p, estilo, marcado = p.aberto, cabeca = false }: { dia: string; i: number; p: PropsDaSanfona; estilo?: CSSProperties; marcado?: string | null; cabeca?: boolean }) {
   const escolhido = dia === p.aberto;
   const c = p.conta(dia);
+  if (cabeca) return <CabecaDoDia dia={dia} hoje={p.hoje} marcada={dia === marcado} conta={c} />;
   const [sem, num] = rotuloDoDiaNaSanfona(dia, p.hoje, false).split(' ');
   const classe = `sanfona-celula${dia === p.hoje ? ' hoje' : ''}${dia === marcado ? ' marcada' : ''}`;
   const miolo = (
@@ -79,12 +94,6 @@ function CelulaDoSeletor({ dia, i, p, estilo, marcado = p.aberto, cabeca = false
       <ContaDoDia {...c} />
     </>
   );
-  if (cabeca)
-    return (
-      <div className={`${classe} cabeca`} data-dia={dia} data-seletor-dia={dia} title={`${rotuloDoDiaNaSanfona(dia, p.hoje, true)}, ${c.rotulo}`}>
-        {miolo}
-      </div>
-    );
   return (
     <button
       type="button"

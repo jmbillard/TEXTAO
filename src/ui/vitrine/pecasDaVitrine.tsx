@@ -32,7 +32,7 @@ import { Fogo, FogoComTroca, IconeDaIa } from '../fogo';
 import { proximoUsoDeIa, type UsoDeIa } from '../../modelo/usoDeIa';
 import { GrifoDaPrioridade } from '../GrifoDaPrioridade';
 import { BlocoDoHoje } from '../Hoje';
-import { ArranjoDoHoje, GradeDeCards, GrupoDoHoje, LinhaParaSaber } from '../GrupoDoHoje';
+import { ArranjoDoHoje, GradeDeCards, GrupoDoHoje } from '../GrupoDoHoje';
 import { DataDaSuaSemana, SuaSemana } from '../SuaSemana';
 import { IconeDoSeletor, SeletorComIcones } from '../IconeDoSeletor';
 import { Icone, LogoDoTrello, NOMES_DOS_ICONES } from '../icones';
@@ -132,6 +132,7 @@ export interface Variacao {
 export type NaVitrine = { grupo: IdDoGrupo; nota?: string } & ({ variacoes: Variacao[] } | { dentro: string } | { sem: string });
 
 // ------------------------------------------------------------------ os dados fictícios
+import type { DiaNaEscala } from '../../modelo/minhaEscala';
 import { nada, HOJE, ANA, BETO, CLARA, POSTER, card } from './dadosFicticios';
 
 /** O quadro das Produções (#520) com dados fictícios: a escolha, a ordem e as etapas mudam só na vitrine. */
@@ -234,34 +235,46 @@ function ComAlternar({ children }: { children: (aberto: boolean, alternar: () =>
   const [aberto, setAberto] = useState(false);
   return <>{children(aberto, () => setAberto((v) => !v))}</>;
 }
-/** A linha de cabeças do Hoje (#561) com dados fictícios: as Demandas soltas, o Chegou na caixa embaixo, e ao lado a Fila. */
-function LinhaDeCabecas() {
+/** O Hoje do designer em colunas (hoje-colunas) com dados fictícios: Demandas | Chegou | Avisos (três no computador,
+    duas no tablet, uma no celular). */
+function HojeEmColunas() {
   const [recolhido, setRecolhido] = useState(false);
   return (
     <ArranjoDoHoje
-      principal={
-        <>
-          <GrupoDoHoje id="meus" titulo="Demandas · 1" corpo="solto">
-            <GradeDeCards rotulo="Demandas"><CardDaTela c={card({ id: 'v-d' })} hoje={HOJE} acoes={null} abrir={nada} forma={{ forma: 'leve', sigla: true }} /></GradeDeCards>
-          </GrupoDoHoje>
-          <GrupoDoHoje id="chegou" titulo="Chegou · 1" corpo="caixa" recolhe={{ recolhido, alternar: () => setRecolhido((r) => !r) }}>
-            <ul className="hoje-lista"><CardDaTela c={card({ id: 'v-c', etapa: 'entrada', designers: [] })} hoje={HOJE} acoes={null} abrir={nada} forma={{ forma: 'item' }} /></ul>
-          </GrupoDoHoje>
-        </>
+      demandas={
+        <GrupoDoHoje id="meus" icone="colunas" titulo="Demandas · 1" corpo="solto">
+          <GradeDeCards rotulo="Demandas"><CardDaTela c={card({ id: 'v-d' })} hoje={HOJE} acoes={null} abrir={nada} forma={{ forma: 'leve', sigla: true }} /></GradeDeCards>
+        </GrupoDoHoje>
+      }
+      chegou={
+        <GrupoDoHoje id="chegou" icone="baixar" titulo="Chegou · 1" corpo="caixa" recolhe={{ recolhido, alternar: () => setRecolhido((r) => !r) }}>
+          <ul className="hoje-lista"><CardDaTela c={card({ id: 'v-c', etapa: 'entrada', designers: [] })} hoje={HOJE} acoes={null} abrir={nada} forma={{ forma: 'item' }} /></ul>
+        </GrupoDoHoje>
       }
       lado={
-        <GrupoDoHoje id="fila" titulo="Fila" corpo="recuado">
-          <LinhaParaSaber icone="fila" acao={{ rotulo: 'Revisar', fazer: nada }}>3 artes para revisar</LinhaParaSaber>
+        <GrupoDoHoje id="avisos" icone="sirene" titulo="Avisos · 1" corpo="recuado">
+          <p className="suave">Beto citou você em Show da Noite.</p>
         </GrupoDoHoje>
       }
     />
   );
 }
 
-/** Os 7 dias fictícios da Sua semana, a partir de hoje: o plantão no sábado e a folga no domingo. */
-const DIAS_DA_SEMANA_FICTICIA = ['2026-12-04', '2026-12-05', '2026-12-06', '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10'].map((dia, i) =>
-  i === 2 ? { dia, estado: 'folga' as const, motivo: '' } : { dia, estado: 'trabalha' as const, turno: 'Tarde', inicio: i === 1 ? '10:00' : '14:00', fim: i === 1 ? '19:00' : '23:00', ilha: '', marca: '', plantao: i === 1 },
-);
+/** Os 21 dias fictícios da Sua semana, de ontem (3/12) em diante. */
+const DIAS_DA_TABELA = Array.from({ length: 21 }, (_, i) => new Date(Date.UTC(2026, 11, 3 + i)).toISOString().slice(0, 10));
+const trabalha = (dia: string, turno: string, inicio: string, fim: string, plantao = false): DiaNaEscala => ({ dia, estado: 'trabalha', turno, inicio, fim, ilha: '', marca: '', plantao });
+const folga = (dia: string): DiaNaEscala => ({ dia, estado: 'folga', motivo: '' });
+/** Os seus dias: o plantão no sábado (5/12), a folga no domingo e as do fim de semana seguinte. */
+const MEUS_DIAS_FICTICIOS = DIAS_DA_TABELA.map((dia, i) => (i === 2 ? trabalha(dia, 'Plantão', '10:00', '19:00', true) : [3, 9, 10].includes(i) ? folga(dia) : trabalha(dia, 'Tarde', '14:00', '23:00')));
+/** A sua escala começa hoje (ontem vem da equipe). */
+const DIAS_DA_SEMANA_FICTICIA = MEUS_DIAS_FICTICIOS.slice(1);
+
+/** A equipe fictícia nos mesmos dias: você (a Ana), o Beto de manhã nos dias de semana e a Clara no plantão do domingo. */
+const EQUIPE_DA_SEMANA_FICTICIA = [
+  { nome: ANA.nome, voce: true, dias: MEUS_DIAS_FICTICIOS },
+  { nome: BETO.nome, voce: false, dias: DIAS_DA_TABELA.map((dia, i) => ([2, 3, 9, 10].includes(i) ? folga(dia) : trabalha(dia, 'Manhã', '07:00', '16:00'))) },
+  { nome: CLARA.nome, voce: false, dias: DIAS_DA_TABELA.map((dia, i) => (i === 3 ? trabalha(dia, 'Plantão', '10:00', '19:00', true) : trabalha(dia, 'Tarde', '14:00', '23:00'))) },
+];
 
 /** A data do título que abre a Sua semana, com dados fictícios. */
 function DataQueAbre({ inicial }: { inicial: boolean }) {
@@ -269,7 +282,7 @@ function DataQueAbre({ inicial }: { inicial: boolean }) {
   return (
     <div className="vitrine-sua-semana">
       <DataDaSuaSemana data="sexta, 4 de dezembro" dia={DIAS_DA_SEMANA_FICTICIA[0]} aberta={aberta} alternar={() => setAberta((a) => !a)} />
-      <SuaSemana dias={DIAS_DA_SEMANA_FICTICIA} hoje={HOJE} aberta={aberta} abrirAEscala={nada} />
+      <SuaSemana escala={{ dias: DIAS_DA_SEMANA_FICTICIA, plantoes: DIAS_DA_SEMANA_FICTICIA.filter((d) => d.estado === 'trabalha' && d.plantao), supervisiona: [DIAS_DA_SEMANA_FICTICIA[1].dia] }} hoje={HOJE} aberta={aberta} equipe={EQUIPE_DA_SEMANA_FICTICIA} abrirAEscala={nada} />
     </div>
   );
 }
@@ -1068,8 +1081,8 @@ export const VITRINE: Record<string, NaVitrine> = {
   GrupoDoHoje: {
     grupo: 'listas',
     variacoes: [
-      v('a linha de cabeças', () => <LinhaDeCabecas />, { largo: true }),
-      v('recolhido', () => <ComValor inicial={true}>{(r, m) => <GrupoDoHoje id="chegou" titulo="Chegou · 5" corpo="caixa" recolhe={{ recolhido: r, alternar: () => m(!r) }}><p className="suave">Cinco cards sem designer.</p></GrupoDoHoje>}</ComValor>, { largo: true }),
+      v('as colunas', () => <HojeEmColunas />, { largo: true }),
+      v('recolhido', () => <ComValor inicial={true}>{(r, m) => <GrupoDoHoje id="chegou" icone="baixar" titulo="Chegou · 5" corpo="caixa" recolhe={{ recolhido: r, alternar: () => m(!r) }}><p className="suave">Cinco cards sem designer.</p></GrupoDoHoje>}</ComValor>, { largo: true }),
     ],
   },
   GradeDeCards: {
@@ -1083,10 +1096,6 @@ export const VITRINE: Record<string, NaVitrine> = {
         </GradeDeCards>
       ), { largo: true }),
     ],
-  },
-  LinhaParaSaber: {
-    grupo: 'listas',
-    variacoes: [v('a Fila', () => <LinhaParaSaber icone="fila" acao={{ rotulo: 'Revisar', fazer: nada }}>3 artes para revisar</LinhaParaSaber>, { largo: true }), v('sem ação', () => <LinhaParaSaber icone="fila">nada na fila</LinhaParaSaber>, { largo: true })],
   },
   DataDaSuaSemana: {
     grupo: 'listas',

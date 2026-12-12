@@ -28,7 +28,7 @@ import { SanfonaDaSemana } from './SanfonaDaSemana';
 import { diaEscolhidoNaSanfona } from '../modelo/sanfona';
 import { contaDoDiaDaAgenda } from '../modelo/agendaNaSanfona';
 import { DesignerNoMinicard, DiaAbertoDaAgenda, type CardDaAgenda } from './AgendaNaSanfona';
-import { AbasDoCriterio, ItemQueAbre, Periodo, ResumoQueConta, TopoDaAgenda, useContagemDoPeriodo, useFiltroDasPrioridades, VoltarParaHoje } from './topoDaAgenda';
+import { AbasDoCriterio, ItemQueAbre, Periodo, ResumoQueConta, SetasDoPeriodo, TopoDaAgenda, useContagemDoPeriodo, useFiltroDasPrioridades, VoltarParaHoje } from './topoDaAgenda';
 import { useAbaDaAgenda } from './useAbaDaAgenda';
 import { useTrocaDeCriterio, useTrocaDeSemana } from './trocaDeSemana';
 import { Ponteiros, useMeuPonteiro, type PonteiroDeAlguem, type PosicaoPonteiro } from './ponteiros';
@@ -993,17 +993,7 @@ function NoTrello({ lista, andamento, abrir, tirar, corrigir, busca = '', eu = '
   );
   const resumo = <ResumoQueConta total={s.total} entregues={s.entregues} aEntregar={s.aEntregar} criterio={criterio} />;
   // as setas e o período andam juntos: na agenda estreita, a linha quebra entre os links, nunca entre eles
-  const setas = (
-    <span className="semana-setas nav-do-tempo">
-      <button type="button" className="botao-icone" aria-label="Semana anterior" title="Semana anterior" onClick={() => setDeslocamento((n) => n - 1)}>
-        <Icone nome="voltar" tam={16} traco={2.2} />
-      </button>
-      <Periodo {...periodoNaContagem(eixo, contagem.de, contagem.para, contagem.p)} largura="suave" />
-      <button type="button" className="botao-icone" aria-label="Próxima semana" title="Próxima semana" onClick={() => setDeslocamento((n) => n + 1)}>
-        <Icone nome="direita" tam={16} traco={2.2} />
-      </button>
-    </span>
-  );
+  const setas = <SetasDoPeriodo periodo={<Periodo {...periodoNaContagem(eixo, contagem.de, contagem.para, contagem.p)} largura="suave" />} anterior={() => setDeslocamento((n) => n - 1)} proxima={() => setDeslocamento((n) => n + 1)} />;
   // no celular: o título e as setas na primeira linha; as abas; o resumo, a pílula e o "voltar para hoje" (com o lugar
   // guardado); os "dias anteriores" no pé. No computador: o "voltar para hoje" abre a vaga entre os links
   const topo = (

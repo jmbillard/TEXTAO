@@ -136,7 +136,7 @@ async function capturar(p, nome, inteira = true) {
 }
 /** Os blocos da mesa, coluna a coluna (as duas de trabalho e a da direita), sem os que estão saindo. */
 const mesa = (p) => p.locator('.hoje-mesa').evaluate((m) => [...m.children].map((c) => [...c.querySelectorAll('.hoje-bloco')].map((e) => e.dataset.bloco)));
-/** Na linha de cabeças do designer (#561): os grupos de cada pilha, a do trabalho e a do lado. */
+/** Nas colunas do designer (hoje-colunas): os grupos de cada coluna (Demandas, Chegou e o lado). */
 const arranjo = (p) => p.locator('.hoje-arranjo').evaluate((m) => [...m.children].map((c) => [...c.querySelectorAll('.hoje-grupo')].map((e) => e.dataset.bloco)));
 const claquetes = (p, bloco) => p.locator(`[data-bloco="${bloco}"] .prod-card`).evaluateAll((cs) => cs.filter((c) => !c.closest('.saindo')).map((c) => c.querySelector('.prod-claquete')?.textContent?.trim() ?? ''));
 const precisa = (p) => p.locator('.hoje-bloco[data-bloco="precisa"] .vaga-y:not(.saindo) .hoje-resumo-item').evaluateAll((ls) => ls.map((l) => l.innerText.replace(/\s+/g, ' ').trim()));
@@ -162,7 +162,7 @@ async function coerente(p, onde) {
   await semUnha(p, onde, '.hoje-pagina *, .areas-menu *');
   const regras = [
     { onde: 'a mesa', filhos: '.hoje-mesa' },
-    { onde: 'a linha de cabeças', filhos: '.hoje-arranjo' },
+    { onde: 'as colunas', filhos: '.hoje-arranjo' },
     { onde: 'o bloco', itens: '.prod-card, .hoje-curta, .hoje-pessoa, .hoje-numero', bloco: '.hoje-bloco:not([data-recolhido])' },
     { onde: 'o item', filhos: '.prod-card.item', exceto: 'bolinha-estado' },
   ];
@@ -274,13 +274,13 @@ async function rodar({ soOsEstilos = false } = {}) {
       // Designer
       await verComo(p, 'Designer');
       await p.locator('.hoje-grupo[data-bloco="chegou"]').waitFor();
-      assert.deepEqual(await arranjo(p), [['meus', 'chegou'], ['fila']]);
-      assert.equal(await p.locator('.hoje-mesa').count(), 0, 'a linha de cabeças no lugar da mesa');
+      assert.deepEqual(await arranjo(p), [['meus'], ['chegou'], []]);
+      assert.equal(await p.locator('.hoje-mesa').count(), 0, 'as colunas no lugar da mesa');
       assert.ok(['', '#/'].includes(new URL(p.url()).hash), 'o endereço continua o do Hoje');
       assert.equal((await p.locator('.seletor-area-nome').innerText()).trim(), 'designer');
       assert.deepEqual((await claquetes(p, 'chegou')).sort(), [SHOW, RIO].sort());
       assert.ok(cabecalhos.some(([c, v]) => c === '/api/inicio' && v === 'designer'), 'a leitura do Hoje leva o papel visto');
-      ok('ver como Designer: Demandas e Chegou, a Fila ao lado, sem o Precisa de você; o pedido leva o papel');
+      ok('ver como Designer: Demandas e Chegou em colunas, sem a Fila no corpo nem o Precisa de você; o pedido leva o papel');
       await coerente(p, 'ver como Designer');
       await capturar(p, 'ver-como-designer-computador-claro');
 

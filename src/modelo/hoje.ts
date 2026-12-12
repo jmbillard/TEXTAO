@@ -22,10 +22,10 @@ import type { CardDaProducao } from './producoesPorPraca.ts';
     a Minha pauta e os Próximos dias. Os do Redator (#273): Escrevendo, Voltou para você e O resto do ciclo. Os do
     Produtor do design (#274): o Panorama, A equipe hoje e o Sem designer. Os do Produtor da edição (#275): Hoje na
     edição, Amanhã e as Ausências. O do Administrador (#276): o Precisa de você; o do Convidado liberado: o No ar hoje. */
-export type IdDoBloco = 'precisa' | 'noar' | 'meus' | 'chegou' | 'panorama' | 'equipe' | 'semdesigner' | 'recado' | 'pauta' | 'edicao' | 'amanha' | 'ausencias' | 'proximos' | 'escrevendo' | 'voltou' | 'ciclo' | 'aprovar' | 'avisos' | 'escala' | 'fila';
+export type IdDoBloco = 'precisa' | 'noar' | 'meus' | 'chegou' | 'panorama' | 'equipe' | 'semdesigner' | 'recado' | 'pauta' | 'edicao' | 'amanha' | 'ausencias' | 'proximos' | 'escrevendo' | 'voltou' | 'ciclo' | 'aprovar' | 'avisos' | 'escala';
 
 /** A mesa do Hoje: as duas colunas dos blocos de trabalho e a coluna da direita (no celular, os Avisos vêm primeiro,
-    depois as colunas e a Fila no fim). */
+    depois as colunas). A Fila não mora no corpo: é o número na aba "Fila" do topo (hoje-colunas). */
 export interface BlocosDoHoje {
   colunas: [IdDoBloco[], IdDoBloco[]];
   lateral: IdDoBloco[];
@@ -42,8 +42,7 @@ export interface BlocosDoHoje {
  * Designer, Editor, Redator. O Para aprovar (#425) é de quem aprova roteiros (`aprovar-roteiro`), logo depois do
  * Precisa de você. O Precisa de você (#276) é de quem cuida da Configuração (`configuracao`: as pessoas
  * esperando o OK, as duplicadas e o sistema) e vem antes de todos; o No ar hoje (#276), de quem vê o PROMeiro e não
- * tem bloco de trabalho nenhum (o Convidado com o OK), só para ler. A Fila é de quem revisa a arte
- * (`revisar` com `producoes`, a mesma regra do convite do tour, #266); os Avisos, de todos; a Minha escala (#320), de
+ * tem bloco de trabalho nenhum (o Convidado com o OK), só para ler. Os Avisos, de todos; a Minha escala (#320), de
  * quem atribui arte ou edita (o servidor não manda nada sem a escala da pessoa, e o bloco não aparece).
  */
 export function blocosDoHoje(permissoes: readonly Permissao[]): BlocosDoHoje {
@@ -66,22 +65,22 @@ export function blocosDoHoje(permissoes: readonly Permissao[]): BlocosDoHoje {
       [...(coordena ? (['panorama', 'equipe', 'semdesigner'] as const) : arte ? (['chegou'] as const) : []), ...(montaAPauta ? (['edicao', 'amanha'] as const) : []), ...(cuidaDasAusencias ? (['ausencias'] as const) : []), ...(edita ? (['proximos'] as const) : []), ...(escreve ? (['ciclo'] as const) : [])],
     ],
     // a Minha escala (#320): de quem é de uma equipe com escala (a arte ou a edição), depois dos Avisos
-    lateral: ['avisos', ...(arte || edita ? (['escala'] as const) : []), ...(arte && tem('revisar') ? (['fila'] as const) : [])],
+    lateral: ['avisos', ...(arte || edita ? (['escala'] as const) : [])],
   };
 }
 
 /**
- * O arranjo da tela (#561). A vista do designer, a de quem só tem os Meus cards e o Chegou como blocos de trabalho, é a
- * linha de cabeças: as Demandas e o Chegou à esquerda, os Avisos e a Fila à direita, e a Sua semana na data do título.
+ * O arranjo da tela (#561). A vista do designer, a de quem só tem os Meus cards e o Chegou como blocos de trabalho, é
+ * em colunas (hoje-colunas): Demandas | Chegou | Avisos, e a Sua semana na data do título.
  * As outras vistas continuam na mesa de blocos.
  */
-export function arranjoDoHoje(blocos: BlocosDoHoje): 'cabecas' | 'mesa' {
+export function arranjoDoHoje(blocos: BlocosDoHoje): 'colunas' | 'mesa' {
   const doTrabalho = [...blocos.colunas[0], ...blocos.colunas[1]];
-  return doTrabalho.length === 2 && doTrabalho.includes('meus') && doTrabalho.includes('chegou') ? 'cabecas' : 'mesa';
+  return doTrabalho.length === 2 && doTrabalho.includes('meus') && doTrabalho.includes('chegou') ? 'colunas' : 'mesa';
 }
 
 /** Todos os blocos do Hoje, para conferir o que veio guardado. */
-const TODOS_OS_BLOCOS: readonly IdDoBloco[] = ['precisa', 'noar', 'meus', 'chegou', 'panorama', 'equipe', 'semdesigner', 'recado', 'pauta', 'edicao', 'amanha', 'ausencias', 'proximos', 'escrevendo', 'voltou', 'ciclo', 'aprovar', 'avisos', 'escala', 'fila'];
+const TODOS_OS_BLOCOS: readonly IdDoBloco[] = ['precisa', 'noar', 'meus', 'chegou', 'panorama', 'equipe', 'semdesigner', 'recado', 'pauta', 'edicao', 'amanha', 'ausencias', 'proximos', 'escrevendo', 'voltou', 'ciclo', 'aprovar', 'avisos', 'escala'];
 
 /** Os blocos que a pessoa recolheu ou abriu (#333): só os que ela mexeu; o resto segue o começo de cada um. */
 export type BlocosRecolhidos = Partial<Record<IdDoBloco, boolean>>;

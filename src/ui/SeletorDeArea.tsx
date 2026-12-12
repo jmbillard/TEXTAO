@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { listarPrevias, permissoesDeQuemUsa } from '../dados/armazenamento';
+import { armazenamento, listarPrevias, permissoesDeQuemUsa } from '../dados/armazenamento';
 import { caminhosDoPapel, type IdDoCaminho } from '../modelo/hoje';
 import { TODAS, type Permissao } from '../modelo/papeis';
 import type { PapelParaVer } from '../modelo/verComo';
@@ -8,7 +8,9 @@ import { ouvirMudancas } from '../dados/eventos';
 import { EVENTO_DOS_AVISOS, pedirConversa } from '../dados/conversaDoCard';
 import { haFilmeParaRevisar } from '../filmes/andamento';
 import { nomesDoTopo, type NomesDoTopo } from '../modelo/nomesDoTopo';
-import { Rabisco } from './pecas';
+import { Conta, Rabisco } from './pecas';
+import { LER_ANDAMENTO_MS, pendentes } from './fila';
+import { haQuantoTempo } from './util';
 import { Icone, type NomeIcone } from './icones';
 import { IconeDoSeletor } from './IconeDoSeletor';
 import { adiantarTela, telaDoCaminho } from './telasSobDemanda';
@@ -114,6 +116,37 @@ function useFilmesParaRevisar(ligado: boolean) {
     };
   }, [ligado]);
   return ligado && revisar;
+}
+
+/** A Fila no topo (hoje-colunas): quantos roteiros esperam a revisão e a frase da dica ("3 roteiros para revisar · o
+    mais antigo chegou há 2 h"), lidos ao abrir e a cada minuto com a aba à vista. Desligada, ou com a fila vazia, null.
+    A tela nova começa com a da anterior (cada tela monta o próprio topo), para o número não piscar nem empurrar os
+    caminhos na troca. */
+let filaAntes: { n: number; frase: string } | null = null;
+function useFilaParaRevisar(ligado: boolean) {
+  const [fila, setFila] = useState(filaAntes);
+  useEffect(() => {
+    if (!ligado) return;
+    let vivo = true;
+    const ler = () =>
+      void armazenamento.listar().then(
+        (l) => {
+          if (!vivo) return;
+          const p = pendentes(l);
+          const maisAntigo = p.map((r) => r.criadoEm ?? r.atualizadoEm).sort()[0];
+          const frase = `${p.length} ${p.length === 1 ? 'roteiro para revisar' : 'roteiros para revisar'}${maisAntigo ? ` · o mais antigo chegou ${haQuantoTempo(maisAntigo)}` : ''}`;
+          setFila((filaAntes = p.length ? { n: p.length, frase } : null));
+        },
+        () => {},
+      );
+    ler();
+    const t = setInterval(() => document.visibilityState === 'visible' && ler(), LER_ANDAMENTO_MS);
+    return () => {
+      vivo = false;
+      clearInterval(t);
+    };
+  }, [ligado]);
+  return ligado ? fila : null;
 }
 
 /** Os avisos do topo: o comentário novo (#192), a menção na conversa do card (#246) e a aprovação (#425: quantos
@@ -325,6 +358,8 @@ export function CaminhosDoTopo({ hoje, agenda, producoes, producoesEm = '#/desig
   const daAprovacao = roteiros ? (avisos.aprovar > 0 ? 'aprovar' : avisos.corrigir > 0 ? 'corrigir' : null) : null;
   // a menção na conversa de um card (#246): a bolinha nas Produções, e o clique leva ao card com a conversa aberta
   const chamado = producoes ? avisos.card : null;
+  // a Fila (hoje-colunas): o número na aba, só para quem revisa; com a fila vazia, some
+  const fila = useFilaParaRevisar(!!agenda && permissoesDeQuemUsa().includes('revisar'));
   const [aberto, setAberto] = useState(() => abertoAntes ?? atual);
   const [nomes, medirNomes] = useNomesDoTopo();
   // no celular, com muitos caminhos, eles rolam de lado na barra (#209): pontas esmaecidas e o da tela à vista (#313)
@@ -360,7 +395,7 @@ export function CaminhosDoTopo({ hoje, agenda, producoes, producoesEm = '#/desig
   // a mesma bolinha: o filme para revisar (#156), o comentário novo para a pessoa (#192) e a menção na conversa (#246)
   const temAviso = (c: Caminho) => (c.id === 'filmes' && revisar) || (c.id === 'roteiros' && (comentado || !!daAprovacao)) || (c.id === 'producoes' && !!chamado);
   // no celular, o caminho fica à vista quando é do papel, quando é o da tela ou quando tem aviso (o aviso não se esconde)
-  const noCelular = (c: Caminho) => c.id === atual || doPapel.includes(c.id) || temAviso(c);
+  const noCelular = (c: Caminho) => c.id === atual || doPapel.includes(c.id) || temAviso(c) || (c.id === 'agenda' && !!fila);
   return (
     <nav className="caminhos-do-topo" aria-label="Caminhos" data-nomes={nomes} ref={pegarONav}>
       {caminhos.map((c) => {
@@ -376,6 +411,7 @@ export function CaminhosDoTopo({ hoje, agenda, producoes, producoesEm = '#/desig
                   : ['Roteiros, com roteiro para você corrigir', 'Roteiros: um roteiro seu voltou para corrigir']
                 : ['Roteiros, com comentário novo para você', 'Roteiros: há comentário novo para você'];
         const agora = c.id === atual;
+        const daFila = c.id === 'agenda' ? fila : null;
         const classe = `topo-${c.id}`;
         return (
           <a
@@ -383,8 +419,9 @@ export function CaminhosDoTopo({ hoje, agenda, producoes, producoesEm = '#/desig
             className={`${classe}${c.id === aberto ? ' aberto' : ''}${noCelular(c) ? '' : ' fora-do-celular'}`}
             href={c.href}
             aria-label={aviso ? textoDoAviso[0] : c.nome}
+            aria-description={daFila?.frase}
             aria-current={agora ? (dentro ? 'location' : 'page') : undefined}
-            data-nome-do-caminho={aviso ? textoDoAviso[1] : c.nome}
+            data-nome-do-caminho={aviso ? textoDoAviso[1] : daFila ? daFila.frase : c.nome}
             // #477: a tela sob demanda começa a descer quando o mouse, o foco ou o dedo chegam ao caminho
             onPointerEnter={() => adiantarTela(telaDoCaminho(c.id))}
             onFocus={() => adiantarTela(telaDoCaminho(c.id))}
@@ -401,11 +438,22 @@ export function CaminhosDoTopo({ hoje, agenda, producoes, producoesEm = '#/desig
                 <Icone nome={c.icone} tam={17} traco={1.7} />
               </IconeDoSeletor>
               {aviso && <i className="caminho-aviso" aria-hidden="true" />}
+              {/* só com os ícones, o número da Fila no canto do ícone; com o nome à vista, logo depois do nome */}
+              {daFila && (
+                <span className="caminho-conta no-icone" aria-hidden="true">
+                  <Conta n={daFila.n} rotulo={daFila.frase} />
+                </span>
+              )}
             </span>
             <span className="caminho-nome" aria-hidden="true">
               <span>
                 <span className="caminho-texto">
                   {c.curto ?? c.nome}
+                  {daFila && (
+                    <span className="caminho-conta no-nome">
+                      <Conta n={daFila.n} rotulo={daFila.frase} />
+                    </span>
+                  )}
                   {c.id === aberto && (
                     <Rabisco />
                   )}

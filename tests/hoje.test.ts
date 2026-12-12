@@ -11,21 +11,21 @@ const doPapel = (id: string) => permissoesDoPapel(id, PAPEIS_INICIAIS);
 
 describe('os blocos do Hoje, pelas permissões', () => {
   it('o Designer vê Meus cards e Chegou, e a coluna da direita com os Avisos e a Fila', () => {
-    expect(blocosDoHoje(doPapel('designer'))).toEqual({ colunas: [['meus'], ['chegou']], lateral: ['avisos', 'escala', 'fila'] });
+    expect(blocosDoHoje(doPapel('designer'))).toEqual({ colunas: [['meus'], ['chegou']], lateral: ['avisos', 'escala'] });
   });
 
   it('o Produtor do design (#274) tem os Meus cards do Designer e, na outra coluna, o Panorama, A equipe hoje e o Sem designer (no lugar do Chegou, sem repetir o card)', () => {
-    expect(blocosDoHoje(doPapel('produtor'))).toEqual({ colunas: [['meus'], ['panorama', 'equipe', 'semdesigner']], lateral: ['avisos', 'escala', 'fila'] });
+    expect(blocosDoHoje(doPapel('produtor'))).toEqual({ colunas: [['meus'], ['panorama', 'equipe', 'semdesigner']], lateral: ['avisos', 'escala'] });
     // pela permissão da escala da arte, não pelo nome do papel: um papel novo com ela ganha os blocos sozinho
     expect(blocosDoHoje(['ver', 'producoes', 'escala-arte']).colunas).toEqual([['meus'], ['panorama', 'equipe', 'semdesigner']]);
     // a escala da arte sem atribuir arte não dá os blocos da coordenação do design (sem bloco de trabalho, o No ar hoje)
     expect(blocosDoHoje(['ver', 'escala-arte']).colunas).toEqual([['noar'], []]);
   });
 
-  it('a vista do designer é a linha de cabeças (#561); as outras continuam na mesa', () => {
-    expect(arranjoDoHoje(blocosDoHoje(doPapel('designer')))).toBe('cabecas');
+  it('a vista do designer é em colunas (#561, hoje-colunas); as outras continuam na mesa', () => {
+    expect(arranjoDoHoje(blocosDoHoje(doPapel('designer')))).toBe('colunas');
     // sem a Fila (quem não revisa), também
-    expect(arranjoDoHoje(blocosDoHoje(['ver', 'producoes']))).toBe('cabecas');
+    expect(arranjoDoHoje(blocosDoHoje(['ver', 'producoes']))).toBe('colunas');
     for (const papel of ['produtor', 'editor', 'redator']) expect(arranjoDoHoje(blocosDoHoje(doPapel(papel))), papel).toBe('mesa');
     // quem desenha e edita junta os blocos dos dois: a mesa
     expect(arranjoDoHoje(blocosDoHoje(['ver', 'producoes', 'editar']))).toBe('mesa');
@@ -61,7 +61,7 @@ describe('os blocos do Hoje, pelas permissões', () => {
   });
 
   it('quem atribui arte e edita (o Administrador) junta os blocos dos dois papéis, com o Precisa de você (#276) antes de todos', () => {
-    expect(blocosDoHoje(doPapel('admin'))).toEqual({ colunas: [['precisa', 'aprovar', 'meus', 'recado', 'pauta', 'escrevendo', 'voltou'], ['panorama', 'equipe', 'semdesigner', 'edicao', 'amanha', 'ausencias', 'proximos', 'ciclo']], lateral: ['avisos', 'escala', 'fila'] });
+    expect(blocosDoHoje(doPapel('admin'))).toEqual({ colunas: [['precisa', 'aprovar', 'meus', 'recado', 'pauta', 'escrevendo', 'voltou'], ['panorama', 'equipe', 'semdesigner', 'edicao', 'amanha', 'ausencias', 'proximos', 'ciclo']], lateral: ['avisos', 'escala'] });
   });
 
   it('um papel novo com a permissão das Produções ganha os blocos sozinho, sem o nome de papel nenhum', () => {

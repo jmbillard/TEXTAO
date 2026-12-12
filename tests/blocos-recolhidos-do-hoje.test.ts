@@ -16,7 +16,6 @@ describe("os blocos recolhidos do Hoje", () => {
       "chegou",
       "avisos",
       "precisa",
-      "fila",
       "escala",
       "panorama",
     ] as const)

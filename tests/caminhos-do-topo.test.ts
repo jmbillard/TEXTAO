@@ -12,7 +12,9 @@ import { join } from 'node:path';
 const previas = vi.hoisted(() => ({ lista: [] as { paginas: number; diasParaApagar: number | null }[] }));
 // as permissões de quem usa (#269: os caminhos que o papel usa no celular); de início, as da Designer
 const quem = vi.hoisted(() => ({ permissoes: ['ver', 'revisar', 'filmes', 'comentar', 'cadastrar', 'ver-arquivo', 'producoes', 'pedir-arte', 'campanhas'] as string[] }));
-vi.mock('../src/dados/armazenamento', () => ({ listarPrevias: () => Promise.resolve(previas.lista), permissoesDeQuemUsa: () => quem.permissoes }));
+// a Fila (hoje-colunas): os roteiros que esperam a revisão
+const fila = vi.hoisted(() => ({ lista: [] as unknown[] }));
+vi.mock('../src/dados/armazenamento', () => ({ listarPrevias: () => Promise.resolve(previas.lista), permissoesDeQuemUsa: () => quem.permissoes, armazenamento: { listar: () => Promise.resolve(fila.lista) } }));
 // os avisos de comentário (#192): os roteiros com aviso não visto da pessoa
 // e os da conversa do card (#246): os cards em que chamaram a pessoa
 const avisos = vi.hoisted(() => ({ roteiros: {} as Record<string, { n: number; mencao: boolean }>, cards: {} as Record<string, { n: number; claquete: string }> }));
@@ -29,6 +31,7 @@ let caixa: HTMLDivElement;
 let raiz: Root;
 beforeEach(() => {
   previas.lista = [];
+  fila.lista = [];
   avisos.roteiros = {};
   caixa = document.createElement('div');
   document.body.append(caixa);
@@ -107,6 +110,42 @@ describe('os caminhos do topo', () => {
     const as = [...caixa.querySelectorAll('nav a')];
     expect(as.map((a) => a.getAttribute('aria-label'))).toEqual(['Fila', 'Produções', 'Filmes', 'Pauta da edição']);
     expect(as.map((a) => a.getAttribute('data-nome-do-caminho'))).toEqual(['Fila', 'Produções', 'Filmes', 'Pauta da edição']);
+  });
+
+  it('a Fila (hoje-colunas): o número na aba, depois do nome e no canto do ícone, com a frase na dica; só para quem revisa, e some com a fila vazia', async () => {
+    const umaHoraAtras = new Date(Date.now() - 3_600_000).toISOString();
+    fila.lista = [
+      { id: 'r1', meta: {}, criadoEm: umaHoraAtras, atualizadoEm: umaHoraAtras },
+      { id: 'r2', meta: {}, criadoEm: new Date().toISOString(), atualizadoEm: new Date().toISOString() },
+      { id: 'r3', meta: {}, trello: { estado: 'enviado' }, atualizadoEm: umaHoraAtras },
+    ];
+    await montar({ ...todos, hoje: nada, atual: 'hoje' });
+    await quadros(() => !!caixa.querySelector('nav a.topo-agenda .caminho-conta'));
+    const aba = caixa.querySelector('nav a.topo-agenda')!;
+    expect([...aba.querySelectorAll('.caminho-conta')].map((c) => [c.className, c.textContent])).toEqual([
+      ['caminho-conta no-icone', '2'],
+      ['caminho-conta no-nome', '2'],
+    ]);
+    expect(aba.getAttribute('data-nome-do-caminho')).toBe('2 roteiros para revisar · o mais antigo chegou há 1 h');
+    expect([aba.getAttribute('aria-label'), aba.getAttribute('aria-description')]).toEqual(['Fila', '2 roteiros para revisar · o mais antigo chegou há 1 h']);
+    // sem roteiro para revisar, o número some (a tela nova lê a fila de novo)
+    const deNovo = () => {
+      act(() => raiz.unmount());
+      raiz = createRoot(caixa);
+    };
+    fila.lista = [];
+    deNovo();
+    await montar({ ...todos, hoje: nada, atual: 'hoje' });
+    expect(caixa.querySelector('.caminho-conta')).toBeNull();
+    expect(caixa.querySelector('nav a.topo-agenda')!.hasAttribute('aria-description')).toBe(false);
+    // quem não revisa não vê o número
+    fila.lista = [{ id: 'r1', meta: {}, criadoEm: umaHoraAtras, atualizadoEm: umaHoraAtras }];
+    const antes = quem.permissoes;
+    quem.permissoes = antes.filter((p) => p !== 'revisar');
+    deNovo();
+    await montar({ ...todos, hoje: nada, atual: 'hoje' });
+    expect(caixa.querySelector('.caminho-conta')).toBeNull();
+    quem.permissoes = antes;
   });
 
   it('o caminho que estava aberto na tela de antes se fecha, e o da tela nova se abre', async () => {
@@ -197,10 +236,11 @@ describe('os caminhos do topo', () => {
     // o nome abre (a coluna vai a 1fr) no aberto e, quando cabem (a medida da barra), em todos; nenhum ponto de quebra
     const abrem = [...css.matchAll(/([^{}]*)\{[^{}]*grid-template-columns: 1fr;[^{}]*opacity: 1;/g)].map((m) => m[1].trim()).filter((sel) => sel.includes('.caminho-nome'));
     expect(abrem).toEqual(['.caminhos-do-topo > a.aberto .caminho-nome', ".caminhos-do-topo[data-nomes='todos'] > a .caminho-nome"]);
-    // a dica com o nome: só para quem está só com o ícone (o aberto e, com todos à vista, todos ficam sem ela, fora o aviso)
+    // a dica com o nome: só para quem está só com o ícone (o aberto e, com todos à vista, todos ficam sem ela, fora o aviso
+    // e a Fila com o número, cuja dica diz o que espera)
     const semDica = [...css.matchAll(/([^{}]*::after)\s*\{[^{}]*display: none;/g)].map((m) => m[1].trim()).filter((sel) => sel.startsWith('.caminhos-do-topo'));
-    expect(semDica).toContain('.caminhos-do-topo > a.aberto:not(:has(.caminho-aviso))::after');
-    expect(semDica).toContain(".caminhos-do-topo[data-nomes='todos'] > a:not(:has(.caminho-aviso))::after");
+    expect(semDica).toContain('.caminhos-do-topo > a.aberto:not(:has(.caminho-aviso, .caminho-conta))::after');
+    expect(semDica).toContain(".caminhos-do-topo[data-nomes='todos'] > a:not(:has(.caminho-aviso, .caminho-conta))::after");
     expect(semDica).not.toContain('.caminhos-do-topo > a:not(:has(.caminho-aviso))::after');
   });
 

@@ -313,7 +313,7 @@ async function rodar({ soOsEstilos = false } = {}) {
       const { ctx, p, erros } = await abrir(b, s, { email: NINA });
       await p.locator('.hoje-grupo[data-bloco="chegou"]').waitFor();
       assert.equal(await p.locator('.hoje-bloco[data-bloco="panorama"], .hoje-bloco[data-bloco="equipe"], .hoje-bloco[data-bloco="semdesigner"]').count(), 0);
-      ok('a designer (sem a escala da arte) continua com Chegou e Demandas, na linha de cabeças');
+      ok('a designer (sem a escala da arte) continua com Chegou e Demandas, nas colunas');
       assert.deepEqual(erros, []);
       await ctx.close();
     }

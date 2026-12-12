@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useApagadas, useRelerQuandoMudar } from './apagarDoCard';
-import { armazenamento, temConector, lerAvisosDoHoje, lerHoje, lerProducaoAberta, marcarCardAberto, meuEmail, mudarDesignerDaProducao, permissoesDeQuemUsa, tirarAvisoDoHoje, type ArteDoCard, type ExtrasDoCardNoHoje, type LeituraDoHoje, type PautaDoEditorNoHoje, type ProducaoAberta as ProducaoLida } from '../dados/armazenamento';
+import { temConector, lerAvisosDoHoje, lerHoje, lerProducaoAberta, marcarCardAberto, meuEmail, mudarDesignerDaProducao, permissoesDeQuemUsa, tirarAvisoDoHoje, type ArteDoCard, type ExtrasDoCardNoHoje, type LeituraDoHoje, type PautaDoEditorNoHoje, type ProducaoAberta as ProducaoLida } from '../dados/armazenamento';
 import { ouvirComentarios } from '../dados/comentarios';
 import { pedirConversa } from '../dados/conversaDoCard';
 import { alternarBlocoRecolhido, arranjoDoHoje, blocoRecolhido, blocosDoHoje, chaveDosBlocosRecolhidos, comOCardNoHoje, lerBlocosRecolhidos, type BlocosRecolhidos, type DestinoDoPrecisa, type ItemQuePrecisa, comPrazoHoje, foraHoje, quandoChegou, quandoDoRoteiro, type AtrasadaNaEdicao, type AtrasadaNoPanorama, type AusenciaMarcada, type OndeMora, type PautaDeAmanha, type CardsDoHoje, type DiaDaPessoa, type IdDoBloco, type PessoaDaEquipe, type RoteiroNoHoje } from '../modelo/hoje';
@@ -41,27 +41,27 @@ import { ItemQueAbre, NumeroQueConta } from './topoDaAgenda';
 import { Vagas } from './vagas';
 import { useDesdeDaMarca } from './riscos';
 import { rolarQuandoCouber, useFichaParaAVolta, type Volta } from './volta';
-import { LER_ANDAMENTO_MS, pendentes } from './fila';
+import { LER_ANDAMENTO_MS } from './fila';
 import { dataPorExtenso, haQuantoTempo, semMovimento } from './util';
 import { Enfeites, useEnfeite } from './Enfeites';
 import { RecadoDoDia } from './MesaDaPauta';
 import { turnoEscrito } from './pecasDaPauta';
-import { BlocoDaMinhaEscala, EscalaDaEquipeAberta } from './EscalaNoHoje';
-import { ArranjoDoHoje, GradeDeCards, GrupoDoHoje, LinhaParaSaber } from './GrupoDoHoje';
+import { BlocoDaMinhaEscala, EscalaDaEquipeAberta, useEquipeNosDias } from './EscalaNoHoje';
+import { ArranjoDoHoje, GradeDeCards, GrupoDoHoje } from './GrupoDoHoje';
 import { DataDaSuaSemana, SuaSemana } from './SuaSemana';
 import { maisDoCard } from '../modelo/cardDasProducoes';
-import type { EquipeDaEscala } from '../modelo/minhaEscala';
+import { diasDaSuaSemana, type EquipeDaEscala } from '../modelo/minhaEscala';
 import './areas.css';
 import './hoje.css';
 
 /* O Hoje (#269, a spec #268): a tela inicial de todos, no lugar da Fila como entrada. Uma mesa de blocos por assunto,
-   escolhidos pelas permissões (src/modelo/hoje.ts): duas colunas de trabalho e, à direita, os Avisos (#270) e a Fila; no
-   celular, os Avisos primeiro, as colunas e a Fila no fim. Os blocos do Designer: Meus cards (as artes, o prazo, marcar
-   a arte, copiar a saída e o Entregue) e Chegou (o Produzir), com as mesmas peças das Produções: o `CardDaTela` na forma
-   `item`, o `useEtapaDoCard` (a mudança na hora e a caixinha do desfazer), o card aberto universal e as Vagas. Na vista
-   do designer (#561, `arranjoDoHoje`), a mesa vira a linha de cabeças (`GrupoDoHoje`): as Demandas
-   (os Meus cards como o card leve das Produções, numa grade direto no fundo), o Chegou na caixa embaixo, e ao lado os Avisos curtos e a Fila numa
-   linha; a data do título abre a `SuaSemana` no lugar da Minha escala. Os do
+   escolhidos pelas permissões (src/modelo/hoje.ts): duas colunas de trabalho e, à direita, os Avisos (#270); no
+   celular, os Avisos primeiro e as colunas depois. A Fila não mora no corpo: é o número na aba do topo (hoje-colunas).
+   Os blocos do Designer: Meus cards (as artes, o prazo, marcar a arte, copiar a saída e o Entregue) e Chegou (o
+   Produzir), com as mesmas peças das Produções: o `CardDaTela` na forma `item`, o `useEtapaDoCard` (a mudança na hora e a caixinha do desfazer), o card aberto universal e as Vagas. Na vista
+   do designer (#561, `arranjoDoHoje`), a mesa vira o arranjo em colunas (`ArranjoDoHoje`, hoje-colunas):
+   as Demandas (os Meus cards no card leve das Produções, empilhados direto no fundo), o Chegou na caixa e os Avisos
+   curtos; a data do título abre a `SuaSemana`, com a equipe, no lugar da Minha escala. Os do
    Editor (#272): o Recado do dia (o `RecadoDoDia` da Pauta), a Minha pauta (o hoje dele: a pauta do dia junto com as
    Produções com o nome dele no card, com o turno e a ilha) e os Próximos dias, os itens no mesmo `CardDaTela`, com a
    etapa da arte escrita como na Pauta e, na arte pronta, o copiar da saída da arte. Os do Redator (#273): Escrevendo (o
@@ -298,70 +298,6 @@ function CopiarASaida({ c, extras, raizes }: { c: CardDaProducao; extras?: Extra
 function comOCardNaPauta(p: PautaDoEditorNoHoje | null, c: CardDaProducao): PautaDoEditorNoHoje | null {
   if (!p || ![...p.hoje, ...p.proximos].some((i) => i.card.id === c.id)) return p;
   return { ...p, hoje: p.hoje.map((i) => (i.card.id === c.id ? { ...i, card: c } : i)), proximos: p.proximos.map((i) => (i.card.id === c.id ? { ...i, card: c } : i)) };
-}
-
-/** Quantos roteiros esperam a revisão e quando chegou o mais antigo, lidos ao abrir e a cada minuto com a aba à vista. */
-function useFila() {
-  const [fila, setFila] = useState<{ n: number; maisAntigo: string | null } | null>(null);
-  useEffect(() => {
-    let vivo = true;
-    const ler = () =>
-      void armazenamento.listar().then(
-        (l) => {
-          if (!vivo) return;
-          const p = pendentes(l);
-          const maisAntigo = p.map((r) => r.criadoEm ?? r.atualizadoEm).sort()[0] ?? null;
-          setFila({ n: p.length, maisAntigo });
-        },
-        () => vivo && setFila({ n: 0, maisAntigo: null }),
-      );
-    ler();
-    const t = setInterval(() => document.visibilityState === 'visible' && ler(), LER_ANDAMENTO_MS);
-    return () => {
-      vivo = false;
-      clearInterval(t);
-    };
-  }, []);
-  return fila;
-}
-
-/** A Fila no Hoje: quantos roteiros esperam a revisão e há quanto o mais antigo chegou, com o Revisar. */
-function FilaNoHoje({ irParaAFila }: { irParaAFila: () => void }) {
-  const fila = useFila();
-  return (
-    <BlocoDoHoje id="fila" titulo="Fila" n={fila?.n} rotulo={fila ? `${fila.n} na fila` : undefined}>
-      {!fila ? null : fila.n ? (
-        <div className="hoje-fila">
-          <p>
-            <NumeroQueConta valor={fila.n} um="roteiro para revisar" varios="roteiros para revisar" />
-            {fila.maisAntigo && <> · o mais antigo chegou {haQuantoTempo(fila.maisAntigo)}</>}
-          </p>
-          <button type="button" className="botao" onClick={irParaAFila}>
-            Revisar
-          </button>
-        </div>
-      ) : (
-        <Vazio pequeno>nada na fila</Vazio>
-      )}
-    </BlocoDoHoje>
-  );
-}
-
-/** A Fila na linha de cabeças (#561): uma linha só, com o Revisar. */
-function FilaParaSaber({ irParaAFila }: { irParaAFila: () => void }) {
-  const fila = useFila();
-  return (
-    <GrupoDoHoje id="fila" titulo="Fila" corpo="recuado">
-      {!fila ? null : fila.n ? (
-        <LinhaParaSaber icone="fila" acao={{ rotulo: 'Revisar', fazer: irParaAFila }}>
-          <NumeroQueConta valor={fila.n} um="roteiro para revisar" varios="roteiros para revisar" />
-          {fila.maisAntigo && <> · o mais antigo chegou {haQuantoTempo(fila.maisAntigo)}</>}
-        </LinhaParaSaber>
-      ) : (
-        <Vazio pequeno>nada na fila</Vazio>
-      )}
-    </GrupoDoHoje>
-  );
 }
 
 /* ---------- os blocos do Produtor do design (#274) ---------- */
@@ -695,11 +631,11 @@ export interface RoteirosNoHoje {
   abrirRoteiro: (id: string) => void;
 }
 
-export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRoteiros, montar, irAoQuePrecisa }: { topo: ReactNode; /** a volta da tela do roteiro aberta pelo card (#228, #252): a rolagem e o card aberto de novo */ volta?: Volta | null; irParaAFila: () => void; roteiros?: RoteirosNoHoje; /** o Montar a pauta no dia (#275, #286): só para quem monta a pauta; sem ele, nenhum atalho */ montar?: (dia: string) => void; /** as páginas do Precisa de você (#276): as Pessoas, as Duplicadas, o Sistema */ irAoQuePrecisa?: (destino: DestinoDoPrecisa) => void }) {
+export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar, irAoQuePrecisa }: { topo: ReactNode; /** a volta da tela do roteiro aberta pelo card (#228, #252): a rolagem e o card aberto de novo */ volta?: Volta | null; roteiros?: RoteirosNoHoje; /** o Montar a pauta no dia (#275, #286): só para quem monta a pauta; sem ele, nenhum atalho */ montar?: (dia: string) => void; /** as páginas do Precisa de você (#276): as Pessoas, as Duplicadas, o Sistema */ irAoQuePrecisa?: (destino: DestinoDoPrecisa) => void }) {
   const permissoes = permissoesDeQuemUsa();
   const blocos = blocosDoHoje(permissoes);
-  // #561: a vista do designer é a linha de cabeças; as outras, a mesa de blocos
-  const cabecas = arranjoDoHoje(blocos) === 'cabecas';
+  // hoje-colunas: a vista do designer é o arranjo em colunas; as outras, a mesa de blocos
+  const colunas = arranjoDoHoje(blocos) === 'colunas';
   const doTrabalho = [...blocos.colunas[0], ...blocos.colunas[1]];
   const temOsDoDesigner = doTrabalho.some((b) => b === 'meus' || b === 'chegou' || b === 'semdesigner');
   // os do Produtor do design (#274): o Panorama, A equipe hoje e o Sem designer
@@ -1368,7 +1304,6 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
           </ul>
         </BlocoDoHoje>
       );
-    if (id === 'fila') return <FilaNoHoje key={id} irParaAFila={irParaAFila} />;
     // a Minha escala (#320): só com a escala da pessoa (o servidor não manda nada sem ela)
     if (id === 'escala') return lido?.escala ? <BlocoDaMinhaEscala key={id} escala={lido.escala} abrir={(origem, equipe) => setEscalaAberta({ origem, equipe })} /> : null;
     // os Avisos (#270): o bloco abre a vaga dele quando chega o primeiro e fecha quando sai o último (no celular, vêm
@@ -1384,39 +1319,37 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
     );
   };
 
-  /* a linha de cabeças (#561): as Demandas e o Chegou à esquerda, os Avisos e a Fila à direita */
+  /* as colunas (hoje-colunas): Demandas | Chegou | Avisos */
   const demanda = (c: CardDaProducao) => <CardDaTela como="div" c={c} hoje={hoje} acoes={acoesDaDemanda(c)} abrir={(el) => abrir(c, el)} forma={{ forma: 'leve', sigla: true, mudou: mudou.has(c.id) && aberta?.card.id !== c.id }} />;
-  const linhaDeCabecas = cabecas && (
+  const emColunas = colunas && (
     <ArranjoDoHoje
-      principal={
-        <>
-          <GrupoDoHoje id="meus" titulo={`Demandas · ${meus.length}`} recolhe={recolheDoBloco('meus')} corpo="solto">
-            <GradeDeCards rotulo="Demandas">
-              <Vagas itens={meus} chave={(c) => c.id} como="li" vazio={!lido ? null : buscando ? <NadaNaBusca termo={busca} /> : <Vazio pequeno>nenhum card seu</Vazio>}>
-                {demanda}
-              </Vagas>
-            </GradeDeCards>
-          </GrupoDoHoje>
-          <GrupoDoHoje id="chegou" titulo={`Chegou · ${chegou.length}`} recolhe={recolheDoBloco('chegou')} corpo="caixa">
-            {listaDoChegou}
-          </GrupoDoHoje>
-        </>
+      demandas={
+        <GrupoDoHoje id="meus" icone="colunas" titulo={`Demandas · ${meus.length}`} recolhe={recolheDoBloco('meus')} corpo="solto">
+          <GradeDeCards rotulo="Demandas">
+            <Vagas itens={meus} chave={(c) => c.id} como="li" vazio={!lido ? null : buscando ? <NadaNaBusca termo={busca} /> : <Vazio pequeno>nenhum card seu</Vazio>}>
+              {demanda}
+            </Vagas>
+          </GradeDeCards>
+        </GrupoDoHoje>
+      }
+      chegou={
+        <GrupoDoHoje id="chegou" icone="baixar" titulo={`Chegou · ${chegou.length}`} recolhe={recolheDoBloco('chegou')} corpo="caixa">
+          {listaDoChegou}
+        </GrupoDoHoje>
       }
       lado={
-        <>
-          <Vagas itens={todosOsAvisos.length ? ['avisos'] : []} chave={(k) => k}>
-            {() => (
-              <GrupoDoHoje id="avisos" titulo={`Avisos · ${todosOsAvisos.length}`} corpo="recuado">
-                {osAvisos(true)}
-              </GrupoDoHoje>
-            )}
-          </Vagas>
-          {blocos.lateral.includes('fila') && <FilaParaSaber irParaAFila={irParaAFila} />}
-        </>
+        <Vagas itens={todosOsAvisos.length ? ['avisos'] : []} chave={(k) => k}>
+          {() => (
+            <GrupoDoHoje id="avisos" icone="sirene" titulo={`Avisos · ${todosOsAvisos.length}`} corpo="recuado">
+              {osAvisos(true)}
+            </GrupoDoHoje>
+          )}
+        </Vagas>
       }
     />
   );
-  const minhaSemana = cabecas ? (lido?.escala?.minhas[0] ?? null) : null;
+  const minhaSemana = colunas ? (lido?.escala?.minhas[0] ?? null) : null;
+  const equipeDaSemana = useEquipeNosDias(minhaSemana?.equipe ?? null, minhaSemana ? diasDaSuaSemana(minhaSemana, hoje) : []);
 
   return (
     <VoceNasProducoes.Provider value={designer ? { nome: designer, papel: 'designer' } : null}>
@@ -1428,8 +1361,8 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
               <h1>
                 Hoje {minhaSemana ? <DataDaSuaSemana data={dataPorExtenso(hoje)} dia={minhaSemana.dias.find((d) => d.dia === hoje) ?? null} aberta={semanaAberta} alternar={() => setSemanaAberta((a) => !a)} /> : <small>{dataPorExtenso(hoje)}</small>}
               </h1>
-              {/* #561: na linha de cabeças, sem o resumo */}
-              {temBlocos && lido && !cabecas && (
+              {/* #561: nas colunas do designer, sem o resumo */}
+              {temBlocos && lido && !colunas && (
                 <p className="hoje-resumo">
                   {temOsDoDesigner && (
                     <>
@@ -1502,7 +1435,7 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
               )}
               <BuscaDaTela valor={busca} mudar={setBusca} ativa={!aberta && !escalaAberta} dica="Buscar claquete, atração ou pessoa" rotulo="Buscar no Hoje" />
             </div>
-            {minhaSemana && <SuaSemana dias={minhaSemana.dias} hoje={hoje} aberta={semanaAberta} abrirAEscala={(origem) => setEscalaAberta({ origem, equipe: minhaSemana.equipe })} />}
+            {minhaSemana && <SuaSemana escala={minhaSemana} hoje={hoje} aberta={semanaAberta} equipe={equipeDaSemana} abrirAEscala={(origem) => setEscalaAberta({ origem, equipe: minhaSemana.equipe })} />}
             {erro && (
               <p className="hoje-falha" role="alert">
                 {erro}
@@ -1526,7 +1459,7 @@ export function Hoje({ topo, volta = null, irParaAFila, roteiros: caminhosDosRot
                 </button>
               </p>
             )}
-            {linhaDeCabecas || (
+            {emColunas || (
               // todo bloco da mesa recolhe (#333)
               <RecolheDoHoje.Provider value={recolheDoBloco}>
                 <div className="hoje-mesa">

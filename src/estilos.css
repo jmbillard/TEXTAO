@@ -1946,8 +1946,8 @@ a.ficha-marca.trello { text-decoration: none; }
 .biblioteca:has(+ .secao-trello) { padding-bottom: 28px; }
 .secao-trello { position: relative; max-width: var(--largura-quadro); margin: 0 auto; padding: 0 32px 96px; }
 .secao-trello-topo { display: flex; align-items: baseline; gap: 16px; padding-top: 26px; margin-bottom: 16px; border-top: 1px solid var(--regua); }
-.secao-trello-topo h2 { margin: 0; font: 400 30px/1.1 var(--serifa); letter-spacing: -0.01em; display: inline-flex; align-items: baseline; gap: 10px; }
-.secao-trello-topo h2 svg { align-self: center; color: var(--tinta3); }
+h2.titulo-da-agenda { margin: 0; font: 400 30px/1.1 var(--serifa); letter-spacing: -0.01em; color: var(--tinta); display: inline-flex; align-items: baseline; gap: 10px; }
+h2.titulo-da-agenda svg { flex: none; align-self: center; color: var(--tinta3); }
 .secao-trello-conta { color: var(--tinta3); font-size: 13.5px; }
 .semana-nav { margin-left: auto; display: flex; align-items: center; gap: 4px; color: var(--tinta2); font-size: 13.5px; }
 .semana-nav b { font-weight: 500; color: var(--tinta); padding: 0 6px; font-variant-numeric: tabular-nums; }
@@ -3187,7 +3187,8 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
   .linha-criterio { grid-area: crit; margin: 2px 0 -6px; }
   .abas-criterio { margin-left: -8px; }
   .abas-criterio button { min-height: 40px; padding: 4px 10px; font-size: 14.5px; }
-  .secao-trello-topo h2 { grid-area: titulo; font-size: 26px; }
+  .secao-trello-topo h2 { grid-area: titulo; }
+  h2.titulo-da-agenda { font-size: 26px; }
   .secao-trello.encolhida .secao-trello-topo h2 { font-size: 22px; }
   .semana-nav { grid-area: nav; justify-self: end; margin: 0 -10px 0 0; gap: 0; }
   .semana-nav .botao-icone { width: 44px; height: 44px; border-radius: 12px; }

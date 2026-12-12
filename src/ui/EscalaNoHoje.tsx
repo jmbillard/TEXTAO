@@ -4,7 +4,7 @@ import { DIAS_CURTOS } from '../modelo/escalaDaArte';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { segundaDaSemana } from '../modelo/pauta';
 import { ehPlantao as ehFimDeSemana, horaCurta } from '../modelo/prazo';
-import { proximosPlantoes, semanasDaMinhaEscala, type DiaNaEscala, type EquipeDaEscala, type EscalaDaEquipe, type MinhaEscala } from '../modelo/minhaEscala';
+import { proximosPlantoes, semanasDaMinhaEscala, type DiaNaEscala, type EquipeDaEscala, type EscalaDaEquipe, type LinhaDaEscalaDaEquipe, type MinhaEscala } from '../modelo/minhaEscala';
 import { BlocoDoHoje } from './Hoje';
 import { CardAberto, FecharOCardAberto } from './CardAberto';
 import { BuscaNaLupa } from './BuscaNaLupa';
@@ -100,6 +100,25 @@ function SemanasDaMinhaEscala({ m, de, abrir }: { m: MinhaEscala; de: string; ab
   );
 }
 
+/** Os próximos plantões de uma escala minha (#384: com a marca da supervisão), nas 3 semanas que ela olha: no bloco
+    Minha escala e na Sua semana. */
+export function ProximosPlantoes({ m }: { m: Pick<MinhaEscala, 'dias' | 'plantoes'> & { supervisiona?: string[] } }) {
+  return (
+    <ul className="hoje-escala-plantoes">
+      <Vagas itens={proximosPlantoes(m, m.supervisiona)} chave={(p) => p.dia} como="li" vazio={<Vazio pequeno>nenhum plantão nas 3 semanas</Vazio>}>
+        {({ dia, d, supervisiona }) => (
+          <span className="hoje-escala-plantao" data-dia={dia} data-supervisiona={supervisiona || undefined}>
+            <b>{diaComOMes(dia)}</b>
+            {d && <span>{[escritoDoDia(d).titulo, d.estado === 'trabalha' && d.turno ? horas(d) : ''].filter(Boolean).join(' · ')}</span>}
+            {/* #384: o plantão em que a pessoa supervisiona */}
+            {supervisiona && <span className="cfg-arte-marca">supervisão</span>}
+          </span>
+        )}
+      </Vagas>
+    </ul>
+  );
+}
+
 /** O bloco Minha escala: de cada escala da pessoa, as semanas dos 21 dias (até o domingo) e os próximos plantões; o pé
     abre a escala da equipe. */
 export function BlocoDaMinhaEscala({ escala, abrir }: { escala: MinhaEscalaNoHoje; abrir: (origem: HTMLElement, equipe: EquipeDaEscala) => void }) {
@@ -111,18 +130,7 @@ export function BlocoDaMinhaEscala({ escala, abrir }: { escala: MinhaEscalaNoHoj
           {duas && <h3 className="hoje-escala-rotulo">{NOME_DA_EQUIPE[m.equipe].de}</h3>}
           <SemanasDaMinhaEscala m={m} de={NOME_DA_EQUIPE[m.equipe].de} abrir={(origem) => abrir(origem, m.equipe)} />
           <h3 className="hoje-escala-rotulo">Próximos plantões</h3>
-          <ul className="hoje-escala-plantoes">
-            <Vagas itens={proximosPlantoes(m, m.supervisiona)} chave={(p) => p.dia} como="li" vazio={<Vazio pequeno>nenhum plantão nas 3 semanas</Vazio>}>
-              {({ dia, d, supervisiona }) => (
-                <span className="hoje-escala-plantao" data-dia={dia} data-supervisiona={supervisiona || undefined}>
-                  <b>{diaComOMes(dia)}</b>
-                  {d && <span>{[escritoDoDia(d).titulo, d.estado === 'trabalha' && d.turno ? horas(d) : ''].filter(Boolean).join(' · ')}</span>}
-                  {/* #384: o plantão em que a pessoa supervisiona */}
-                  {supervisiona && <span className="cfg-arte-marca">supervisão</span>}
-                </span>
-              )}
-            </Vagas>
-          </ul>
+          <ProximosPlantoes m={m} />
         </div>
       ))}
       <div className="hoje-bloco-pe">
@@ -154,12 +162,41 @@ function useSemanasDaEquipe(equipe: EquipeDaEscala, segunda: string) {
   return { lidas, falha };
 }
 
-/** A célula da semana da equipe: o estado (a exceção, quem está ausente), o que escreve e o rótulo para o leitor de tela. */
-function celulaDoDia(nome: string, d: DiaNaEscala): CelulaDaSemana {
+/** A equipe nos dias da Sua semana (hoje-colunas): as semanas da escala da equipe que eles cruzam, lidas uma vez,
+    juntas por pessoa. Sem equipe, ou até chegar, ninguém. */
+export function useEquipeNosDias(equipe: EquipeDaEscala | null, dias: readonly string[]): LinhaDaEscalaDaEquipe[] {
+  const [linhas, setLinhas] = useState<LinhaDaEscalaDaEquipe[]>([]);
+  const segundas = [...new Set(dias.map((d) => segundaDaSemana(d, d)))].join(',');
+  useEffect(() => {
+    if (!equipe || !segundas) return;
+    let vivo = true;
+    Promise.all(segundas.split(',').map((segunda) => lerEscalaDaEquipe(equipe, segunda))).then(
+      (semanas) => {
+        if (!vivo) return;
+        const porNome = new Map<string, LinhaDaEscalaDaEquipe>();
+        for (const l of semanas.flatMap((e) => e.linhas)) {
+          const antes = porNome.get(l.nome);
+          porNome.set(l.nome, antes ? { ...antes, dias: [...antes.dias, ...l.dias] } : l);
+        }
+        setLinhas([...porNome.values()]);
+      },
+      () => {},
+    );
+    return () => {
+      vivo = false;
+    };
+  }, [equipe, segundas]);
+  return equipe ? linhas : [];
+}
+
+/** A célula da semana da equipe: o estado (a exceção, quem está ausente), o que escreve, o rótulo para o leitor de tela
+    e o destaque do plantão e da folga (a Sua semana). */
+export function celulaDoDia(nome: string, d: DiaNaEscala): CelulaDaSemana {
   const { titulo, sub } = escritoDoDia(d);
   const marca = marcaDoDia(d);
   const estado = d.estado === 'trabalha' ? (marca ? 'excecao' : 'trabalha') : d.estado === 'ausente' ? 'ausente' : 'livre';
-  return { dia: d.dia, estado, titulo, sub, marca, rotulo: `${nome}, ${diaCurto(d.dia)}: ${[titulo || 'sem escala', sub, marca].filter(Boolean).join(', ')}` };
+  const destaque = d.estado === 'trabalha' && d.plantao ? 'plantao' : d.estado === 'folga' ? 'folga' : undefined;
+  return { dia: d.dia, estado, titulo, sub, marca, destaque, rotulo: `${nome}, ${diaCurto(d.dia)}: ${[titulo || 'sem escala', sub, marca].filter(Boolean).join(', ')}` };
 }
 
 /**

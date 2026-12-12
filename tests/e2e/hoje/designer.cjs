@@ -5,8 +5,9 @@
 // Confere, no navegador:
 // 1. a Lia abre o PROMeiro e cai no Hoje: o "Hoje" é o primeiro caminho do topo, marcado; os links antigos (a Fila em
 //    #/designer, as Produções) continuam, e o logo leva de volta ao Hoje;
-//    a linha de cabeças da designer (#561): as Demandas e o Chegou à esquerda, a Fila à direita, os títulos com a
-//    contagem no texto, sem o resumo da cabeça; sem escala, a data sem o turno e sem abrir;
+//    as colunas da designer (hoje-colunas): Demandas | Chegou | Avisos, os títulos com a contagem no texto, sem o
+//    resumo da cabeça e sem a Fila no corpo; a Fila é o número na aba do topo, com a frase na dica, e o clique leva a
+//    ela; sem escala, a data sem o turno e sem abrir;
 // 2. Demandas e Chegou: o Produzir leva o card do Chegou às Demandas (a vaga fecha num e abre no outro), com a caixinha
 //    do desfazer; o desfazer devolve;
 // 3. marcar a arte pelo card aberto do Hoje (fica marcada ao recarregar, e a conta do card das Demandas acompanha) e
@@ -18,21 +19,25 @@
 // 7. as checagens do coerencia.cjs (nada de check verde, nem risco reto, nem letra à mão, nem barra sobre canto
 //    arredondado) e nada vaza da página, no Clássico claro (os 5 estilos, no claro e no escuro, rodam na volta do
 //    `e2e:temas` no modo visual, pelo `estilos.cjs`);
-// 8. o celular: o topo só com os caminhos da designer, sem rolar de lado; uma coluna só, na ordem Demandas, Chegou,
-//    Avisos e Fila, e nada rola para o lado a 390 px;
+// 8. o celular: o topo só com os caminhos da designer, sem rolar de lado; uma coluna só, na ordem Demandas, Chegou e
+//    Avisos, e nada rola para o lado a 390 px;
 // 9. os Avisos (#270): a alteração pedida e a menção chegam (a menção ao vivo, abrindo a vaga), com quem, quando e o
 //    card; o aviso fica mesmo com o card na tela e depois de a conversa ser vista; o clique leva ao card (a menção, com a
 //    conversa aberta); o × tira com a caixinha do desfazer, o desfazer devolve, e o tirado continua fora ao recarregar;
-//    sem avisos, o grupo fecha a vaga e, no celular, some. Na linha de cabeças (#561), o aviso curto: o primeiro nome, o
-//    que fez, quando e em qual card, e a frase numa linha só, cortada; os quatro títulos na mesma altura no computador.
+//    sem avisos, o grupo fecha a vaga (no tablet, o Chegou sobe sem pular) e, no celular, some. O aviso curto: o
+//    primeiro nome, o que fez, quando e em qual card, e a frase numa linha só, cortada; os três títulos na mesma linha
+//    no computador.
 // 10. a marca "mudou" (#271): o card que outra pessoa mudou depois da última vez que a Lia o abriu ganha a etiqueta
 //    (a mesma do "novo"), que continua ao recarregar; abrir o card (pela claquete ou pelo aviso) a tira, e ela não volta
 //    ao recarregar; as checagens de coerência com a marca, nos 5 estilos, no claro e no escuro, e no celular.
-// 11. o Chegou e as Demandas recolhem (#333; #561: os Avisos e a Fila, só para saber, ficam sem a setinha): a cabeça
+// 11. o Chegou e as Demandas recolhem (#333; #561: os Avisos, só para saber, ficam sem a setinha): a cabeça
 //    (o mouse) e a seta (Enter e espaço, com o aria-expanded) recolhem e abrem;
 //    recolhido, fica a cabeça com a contagem; a escolha fica lembrada ao recarregar, por pessoa neste navegador; a
 //    busca abre todos e mostra o que achou; as checagens de coerência com os blocos recolhidos, no computador e no
 //    celular, no claro e no escuro.
+// 12. as colunas (hoje-colunas): três a 1440 px (Demandas | Chegou | Avisos), duas a 1024 px (Demandas | Avisos em
+//    cima do Chegou) e uma a 390 px, cada uma com a altura do que tem (nenhuma estica), as Demandas empilhadas; e o
+//    número da Fila na aba some com a fila vazia.
 //
 // Nomes e e-mails fictícios. Precisa do Playwright com o Chromium, instalado globalmente:
 // NODE_PATH=$(npm root -g) PARTE=designer npm run e2e:hoje
@@ -150,8 +155,8 @@ async function montar() {
   return s;
 }
 
-async function abrir(b, s, { hash = '#/', celular = false, modo = 'claro' } = {}) {
-  const ctx = await b.newContext({ viewport: celular ? { width: 390, height: 844 } : { width: 1440, height: 900 }, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', colorScheme: modo === 'escuro' ? 'dark' : 'light', extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA }, ...(celular ? { isMobile: true, hasTouch: true } : {}), ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}) });
+async function abrir(b, s, { hash = '#/', celular = false, modo = 'claro', largura = 1440 } = {}) {
+  const ctx = await b.newContext({ viewport: celular ? { width: 390, height: 844 } : { width: largura, height: 900 }, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', colorScheme: modo === 'escuro' ? 'dark' : 'light', extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA }, ...(celular ? { isMobile: true, hasTouch: true } : {}), ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}) });
   await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(LIA), url: s.url }]);
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(s.url).origin }).catch(() => {});
   const p = await ctx.newPage();
@@ -195,12 +200,11 @@ async function coerente(p, onde) {
     { onde: 'a grade', itens: '.prod-card.leve', bloco: '.hoje-grupo:not([data-recolhido]) .grade-de-cards' },
     { onde: 'o item', filhos: '.prod-card.item', exceto: 'bolinha-estado' },
     { onde: 'o aviso', filhos: '.aviso-curto' },
-    { onde: 'a Fila', filhos: '.linha-para-saber' },
   ];
   assert.deepEqual(await sobreposicoes(p, regras), [], `${onde}: nada se sobrepõe nem sai do bloco`);
 }
 
-/** Os títulos dos grupos da linha de cabeças (#561), na ordem da tela. */
+/** Os títulos dos grupos das colunas (hoje-colunas), na ordem do DOM. */
 const titulos = (p) => p.locator('.hoje-grupo').evaluateAll((gs) => gs.filter((g) => !g.closest('.saindo')).map((g) => g.querySelector(':scope > .hoje-bloco-cabeca h2, :scope > .hoje-grupo-titulo').textContent.trim()));
 /** Abre o card das Demandas pela atração (o card leve abre no clique fora dos botões). */
 async function abrirDasDemandas(p, inicio = 'Cozinha de Vó') {
@@ -299,19 +303,46 @@ async function rodar({ soOsEstilos = false } = {}) {
       assert.deepEqual(await claquetes(p, 'meus'), [`Cozinha de Vó ${dm(0)} SP`]);
       assert.deepEqual((await claquetes(p, 'chegou')).sort(), [`Rio Verão ${dm(3)} SP`, `Show da Noite ${dm(1)} SP`].sort());
       assert.equal(await p.locator('.hoje-resumo').count(), 0, 'sem o resumo da cabeça (#561)');
-      assert.match(await p.locator('[data-bloco="fila"]').innerText(), /2 roteiros para revisar · o mais antigo chegou /);
       assert.equal(await p.locator('[data-bloco="avisos"]').count(), 0, 'sem avisos, nada dos Avisos (#270)');
       assert.equal(await p.locator('.prod-mudou').count(), 0, 'o card que a Lia nunca abriu não tem a marca "mudou" (#271)');
-      ok('Demandas com o card da Lia, Chegou com os dois sem designer e a Fila, sem o resumo da cabeça');
-      // #561: a linha de cabeças: as Demandas e o Chegou à esquerda, a Fila à direita; as Demandas no card leve, com a praça
-      assert.deepEqual(await titulos(p), ['Demandas · 1', 'Chegou · 2', 'Fila']);
-      const lados = await p.evaluate(() => Object.fromEntries(['chegou', 'meus', 'fila'].map((id) => [id, document.querySelector(`[data-bloco="${id}"]`).closest('.hoje-pilha').classList.contains('hoje-pilha-lado') ? 'lado' : 'principal'])));
-      assert.deepEqual(lados, { chegou: 'principal', meus: 'principal', fila: 'lado' });
+      ok('Demandas com o card da Lia e Chegou com os dois sem designer, sem o resumo da cabeça');
+      // hoje-colunas: as Demandas e o Chegou, cada um na sua coluna; a Fila fora do corpo; as Demandas no card leve, com a praça
+      assert.deepEqual(await titulos(p), ['Demandas · 1', 'Chegou · 2']);
+      assert.equal(await p.locator('[data-bloco="fila"]').count(), 0, 'a Fila não mora no corpo do Hoje');
+      const colunas = await p.evaluate(() => Object.fromEntries(['meus', 'chegou'].map((id) => [id, [...document.querySelector(`[data-bloco="${id}"]`).closest('.hoje-pilha').classList].find((c) => c !== 'hoje-pilha')])));
+      assert.deepEqual(colunas, { meus: 'hoje-pilha-demandas', chegou: 'hoje-pilha-chegou' });
       assert.equal(await p.locator('[data-bloco="meus"] .grade-de-cards .prod-card.leve .prod-leve-sigla').innerText(), 'SP', 'o card leve com a praça');
       assert.equal(await p.locator('[data-bloco="meus"] .prod-mudar').count(), 0, 'nas Demandas, sem os botões da etapa');
       assert.equal(await p.locator('[data-bloco="chegou"] .hoje-grupo-corpo.caixa .prod-card.item').count(), 2, 'o Chegou na caixa');
-      assert.equal(await p.locator('[data-bloco="fila"] .linha-para-saber .botao-texto').innerText(), 'Revisar');
-      ok('a linha de cabeças (#561): as Demandas no card leve e o Chegou na caixa à esquerda, a Fila numa linha à direita, a contagem no título');
+      ok('as colunas: as Demandas no card leve e o Chegou na caixa, a contagem no título');
+      // a Fila no topo: o número logo depois de "Fila" (os nomes à vista a 1440 px), a frase na dica e no aria-label
+      const aba = p.locator('.caminhos-do-topo > a.topo-agenda');
+      await aba.locator('.caminho-conta.no-nome').waitFor();
+      const fila = await aba.evaluate((a) => {
+        const nome = a.querySelector('.caminho-conta.no-nome');
+        const icone = a.querySelector('.caminho-conta.no-icone');
+        const texto = a.querySelector('.caminho-texto').getBoundingClientRect();
+        return {
+          nomes: a.closest('nav').dataset.nomes,
+          numero: nome.textContent,
+          depoisDoNome: nome.getBoundingClientRect().left >= texto.left && nome.getBoundingClientRect().right <= texto.right + 1,
+          noIcone: getComputedStyle(icone).opacity,
+          rotulo: [a.getAttribute('aria-label'), a.getAttribute('aria-description')],
+          dica: a.dataset.nomeDoCaminho,
+          dicaNaTela: getComputedStyle(a, '::after').display,
+        };
+      });
+      assert.equal(fila.nomes, 'todos', 'a 1440 px, os nomes à vista');
+      assert.equal(fila.numero, '2');
+      assert.ok(fila.depoisDoNome, 'o número logo depois de "Fila"');
+      assert.equal(fila.noIcone, '0', 'com o nome à vista, o número do canto do ícone fica escondido');
+      assert.equal(fila.rotulo[0], 'Fila');
+      assert.match(fila.rotulo[1], /^2 roteiros para revisar · o mais antigo chegou /, 'a frase no aria-description');
+      assert.match(fila.dica, /^2 roteiros para revisar · o mais antigo chegou /);
+      assert.notEqual(fila.dicaNaTela, 'none', 'a frase aparece na dica do caminho, mesmo com os nomes à vista');
+      await aba.hover();
+      await p.waitForFunction(() => getComputedStyle(document.querySelector('.caminhos-do-topo > a.topo-agenda'), '::after').opacity === '1');
+      ok('a Fila no topo: o número logo depois de "Fila", com a frase na dica e no aria-description');
       // sem escala, a data sem o turno e sem abrir
       assert.equal(await p.locator('.data-da-sua-semana').count(), 0);
       assert.equal(await p.locator('#hoje-sua-semana').count(), 0);
@@ -319,9 +350,9 @@ async function rodar({ soOsEstilos = false } = {}) {
       ok('sem escala, a data aparece sem o turno e sem abrir a semana');
       await coerente(p, 'o Hoje');
       ok('as checagens do coerencia.cjs no Hoje');
-      await p.locator('[data-bloco="fila"]').getByRole('button', { name: 'Revisar' }).click();
-      await p.locator('.caminhos-do-topo > a[aria-current="page"][aria-label="Fila"]').waitFor();
-      ok('o Revisar da Fila leva à Fila');
+      await aba.click();
+      await p.locator('.caminhos-do-topo > a[aria-current="page"].topo-agenda').waitFor();
+      ok('o clique na aba leva à Fila');
       assert.deepEqual(erros, []);
       await ctx.close();
     }
@@ -347,15 +378,15 @@ async function rodar({ soOsEstilos = false } = {}) {
       assert.equal(textos.length, 2);
       assert.match(textos[0], /^DL Dora citou você · \d{1,2}h\d{0,2} em Cozinha de Vó \S+ SP “@Lia o bloco 2 entra antes do intervalo\?”$/);
       assert.match(textos[1], /^DL Dora pediu uma alteração · \d{1,2}h\d{0,2} em Cozinha de Vó \S+ SP “TROCAR 21H POR 22H NA ARTE HOJE”$/);
-      assert.deepEqual(await titulos(p), ['Demandas · 1', 'Chegou · 2', 'Avisos · 2', 'Fila']);
+      assert.deepEqual(await titulos(p), ['Demandas · 1', 'Chegou · 2', 'Avisos · 2']);
       ok('a alteração pedida e a menção (ao vivo, abrindo a vaga) chegam como aviso, com quem, quando e o card');
       // #561: a frase numa linha só, cortada no fim
       const frase = await p.locator(`${avisos} .aviso-curto[data-tipo="mencao"] .aviso-curto-frase`).evaluate((e) => ({ linhas: Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)), corta: getComputedStyle(e).textOverflow, quebra: getComputedStyle(e).whiteSpace }));
       assert.deepEqual(frase, { linhas: 1, corta: 'ellipsis', quebra: 'nowrap' });
       ok('o aviso curto: a frase numa linha só, cortada');
-      // #561: os quatro títulos na mesma letra e na mesma altura; as Demandas e os Avisos na mesma linha; o mesmo recuo
+      // os três títulos na mesma letra, na mesma altura e na mesma linha; o mesmo recuo
       const cabecas = await p.evaluate(() =>
-        ['meus', 'chegou', 'avisos', 'fila'].map((id) => {
+        ['meus', 'chegou', 'avisos'].map((id) => {
           const g = document.querySelector(`[data-bloco="${id}"]`);
           const cab = g.querySelector(':scope > .hoje-bloco-cabeca, :scope > .hoje-grupo-titulo');
           const h2 = g.querySelector(':scope > .hoje-bloco-cabeca h2, :scope > .hoje-grupo-titulo');
@@ -367,17 +398,16 @@ async function rodar({ soOsEstilos = false } = {}) {
           return { id, topo: Math.round(r.top), altura: Math.round(r.height), recuo: Math.round(x - g.getBoundingClientRect().left), letra: `${f.fontWeight} ${f.fontSize} ${f.fontFamily}` };
         }),
       );
-      const [meusCab, , avisosCab] = cabecas;
       assert.ok(cabecas.every((c) => Math.abs(c.altura - cabecas[0].altura) <= 1), `as cabeças na mesma altura: ${JSON.stringify(cabecas)}`);
-      assert.ok(Math.abs(meusCab.topo - avisosCab.topo) <= 1, `as Demandas e os Avisos na mesma linha: ${JSON.stringify(cabecas)}`);
+      assert.ok(cabecas.every((c) => Math.abs(c.topo - cabecas[0].topo) <= 1), `os três na mesma linha: ${JSON.stringify(cabecas)}`);
       assert.equal(new Set(cabecas.map((c) => c.letra)).size, 1, `a mesma letra: ${JSON.stringify(cabecas)}`);
       assert.ok(cabecas.every((c) => Math.abs(c.recuo - cabecas[0].recuo) <= 1), `o mesmo recuo: ${JSON.stringify(cabecas)}`);
       const intervalos = await p.evaluate(() => {
         const r = (id) => document.querySelector(`[data-bloco="${id}"]`).getBoundingClientRect();
-        return { esquerda: Math.round(r('chegou').top - r('meus').bottom), direita: Math.round(r('fila').top - r('avisos').bottom), colunas: Math.round(r('avisos').left - r('meus').right) };
+        return { primeiro: Math.round(r('chegou').left - r('meus').right), segundo: Math.round(r('avisos').left - r('chegou').right) };
       });
-      assert.ok(Math.abs(intervalos.esquerda - intervalos.direita) <= 1 && Math.abs(intervalos.esquerda - intervalos.colunas) <= 1, `o mesmo intervalo entre os grupos e as colunas: ${JSON.stringify(intervalos)}`);
-      ok('os quatro títulos na mesma letra e na mesma altura, as Demandas e os Avisos na mesma linha, o mesmo recuo e o mesmo intervalo');
+      assert.ok(Math.abs(intervalos.primeiro - intervalos.segundo) <= 1, `o mesmo intervalo entre as colunas: ${JSON.stringify(intervalos)}`);
+      ok('os três títulos na mesma letra, na mesma altura e na mesma linha, o mesmo recuo e o mesmo intervalo');
       await coerente(p, 'o Hoje com avisos');
       await capturar(p, 'hoje-designer-computador-claro');
       // o clique na menção leva ao card, com a conversa aberta; o aviso fica (o card está na tela e a conversa foi vista)
@@ -415,7 +445,7 @@ async function rodar({ soOsEstilos = false } = {}) {
       assert.deepEqual(vagaSemSalto(medida), [], 'a vaga do Chegou fecha aos poucos');
       await p.locator(naDemanda).waitFor();
       assert.match(await p.locator('.desfazer').innerText(), /Produzindo Show da Noite/);
-      assert.deepEqual(await titulos(p), ['Demandas · 2', 'Chegou · 1', 'Avisos · 2', 'Fila']);
+      assert.deepEqual(await titulos(p), ['Demandas · 2', 'Chegou · 1', 'Avisos · 2']);
       ok('o Produzir leva o card do Chegou às Demandas (a vaga fecha num e abre no outro), com a caixinha do desfazer');
       await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
       await p.waitForFunction(() => [...document.querySelectorAll('[data-bloco="chegou"] .vaga-y:not(.saindo) .prod-claquete')].some((e) => e.textContent.includes('Show da Noite')));
@@ -574,18 +604,18 @@ async function rodar({ soOsEstilos = false } = {}) {
       });
       assert.deepEqual(topo, { rola: false, perfil: true }, 'o topo cabe sem rolar de lado');
       const ordem = await p.locator('.hoje-grupo').evaluateAll((bs) => bs.map((b) => [b.dataset.bloco, Math.round(b.getBoundingClientRect().top)]));
-      assert.deepEqual(ordem.map(([b]) => b), ['meus', 'chegou', 'avisos', 'fila']);
+      assert.deepEqual(ordem.map(([b]) => b), ['meus', 'chegou', 'avisos']);
       assert.ok(ordem.every(([, y], i) => i === 0 || y > ordem[i - 1][1]), 'um embaixo do outro');
       // #561: nada rola para o lado a 390 px
       assert.deepEqual(await p.evaluate(() => [innerWidth, document.documentElement.scrollWidth]), [390, 390], 'nada rola para o lado a 390 px');
       await coerente(p, `o Hoje no celular ${modo}`);
-      ok(`no celular (${modo}), o topo enxuto sem rolar de lado e uma coluna só: Chegou, Demandas, Avisos e Fila, nada rola para o lado a 390 px`);
+      ok(`no celular (${modo}), o topo enxuto sem rolar de lado e uma coluna só: Demandas, Chegou e Avisos, nada rola para o lado a 390 px`);
       assert.deepEqual(erros, []);
       await ctx.close();
     }
-    /* ---------- 9b. o × dos Avisos, com o desfazer, lembrado ao recarregar ---------- */
+    /* ---------- 9b. o × dos Avisos, com o desfazer, lembrado ao recarregar (no tablet, com o Chegou embaixo) ---------- */
     {
-      const { ctx, p, erros } = await abrir(b, s);
+      const { ctx, p, erros } = await abrir(b, s, { largura: 1024 });
       const avisos = '[data-bloco="avisos"]';
       const alteracao = `${avisos} .aviso-curto[data-tipo="alteracao"]`;
       await p.locator(alteracao).waitFor();
@@ -604,12 +634,12 @@ async function rodar({ soOsEstilos = false } = {}) {
       await p.locator(`${avisos} .aviso-curto[data-tipo="mencao"]`).waitFor();
       assert.equal(await p.locator(alteracao).count(), 0, 'o aviso tirado continua fora ao recarregar');
       ok('a escolha fica lembrada: o aviso tirado não volta ao recarregar');
-      // o último aviso: o bloco inteiro fecha a vaga, e a Fila sobe sem pular
+      // o último aviso: o bloco inteiro fecha a vaga, e o Chegou sobe sem pular
       await quieta(p);
-      const ultimo = await movimentoDaVaga(p, { item: avisos, vizinho: '[data-bloco="fila"]', acao: () => p.locator(`${avisos} .hoje-aviso-tirar`).click(), ms: 900 });
-      assert.deepEqual(vagaSemSalto(ultimo), [], 'o grupo dos Avisos fecha a vaga e a Fila sobe aos poucos');
+      const ultimo = await movimentoDaVaga(p, { item: avisos, vizinho: '[data-bloco="chegou"]', acao: () => p.locator(`${avisos} .hoje-aviso-tirar`).click(), ms: 900 });
+      assert.deepEqual(vagaSemSalto(ultimo), [], 'o grupo dos Avisos fecha a vaga e o Chegou sobe aos poucos');
       await p.locator(avisos).waitFor({ state: 'detached' });
-      ok('sem avisos, o grupo fecha a vaga e a Fila sobe');
+      ok('no tablet, sem avisos, o grupo fecha a vaga e o Chegou sobe');
       await p.locator('.desfazer .desfazer-fechar').click();
       await p.waitForTimeout(400);
       assert.deepEqual(erros, []);
@@ -620,8 +650,8 @@ async function rodar({ soOsEstilos = false } = {}) {
       await noBloco(p, 'meus').first().waitFor();
       await p.waitForTimeout(600);
       const ordem = await p.locator('.hoje-grupo').evaluateAll((bs) => bs.map((b) => b.dataset.bloco));
-      assert.deepEqual(ordem, ['meus', 'chegou', 'fila']);
-      ok('no celular, sem avisos, o grupo some e a Fila vem logo depois do Chegou');
+      assert.deepEqual(ordem, ['meus', 'chegou']);
+      ok('no celular, sem avisos, o grupo some');
       assert.deepEqual(erros, []);
       await ctx.close();
     }
@@ -692,15 +722,15 @@ async function rodar({ soOsEstilos = false } = {}) {
       }
       ok('a marca no Clássico claro e no celular: as checagens de coerência e nada vaza');
     }
-    /* ---------- 11. o Chegou e as Demandas recolhem (#333); os Avisos e a Fila, só para saber, sem a setinha (#561) ---------- */
+    /* ---------- 11. o Chegou e as Demandas recolhem (#333); os Avisos, só para saber, sem a setinha (#561) ---------- */
     {
       const { ctx, p, erros } = await abrir(b, s);
       await noBloco(p, 'meus').first().waitFor();
       await p.locator('[data-bloco="avisos"]').waitFor();
       const ids = await p.locator('.hoje-grupo').evaluateAll((bs) => bs.map((b) => b.dataset.bloco));
-      assert.deepEqual(ids, ['meus', 'chegou', 'avisos', 'fila'], 'os grupos da Lia');
+      assert.deepEqual(ids, ['meus', 'chegou', 'avisos'], 'os grupos da Lia');
       const setas = await p.locator('.hoje-grupo').evaluateAll((bs) => bs.map((b) => [b.dataset.bloco, b.querySelector(':scope > .hoje-bloco-cabeca > .prod-grupo-chev')?.getAttribute('aria-expanded') ?? null]));
-      assert.deepEqual(setas, [['meus', 'true'], ['chegou', 'true'], ['avisos', null], ['fila', null]], 'o Chegou e as Demandas com a seta, abertos de início; os Avisos e a Fila sem ela');
+      assert.deepEqual(setas, [['meus', 'true'], ['chegou', 'true'], ['avisos', null]], 'o Chegou e as Demandas com a seta, abertos de início; os Avisos sem ela');
       const recolhido = (id) => p.locator(`[data-bloco="${id}"]`).evaluate((b) => b.hasAttribute('data-recolhido'));
       const seta = (id) => p.locator(`[data-bloco="${id}"] .prod-grupo-chev`);
       // o mouse: o clique na cabeça
@@ -750,6 +780,95 @@ async function rodar({ soOsEstilos = false } = {}) {
         await o.ctx.close();
       }
       ok('as checagens de coerência com os grupos recolhidos, no computador e no celular, no claro e no escuro');
+    }
+    /* ---------- 12. as colunas: 3 a 1440 px, 2 a 1024 px, 1 a 390 px; e o número da Fila some com a fila vazia ---------- */
+    {
+      // o Show da Noite nas Demandas também, para as Demandas empilharem dois cards
+      const show = s.db.prepare('SELECT id FROM producoes WHERE claquete LIKE ?').get('Show da Noite%').id;
+      assert.equal((await fetch(`${s.api}/producoes/etapa`, { method: 'POST', headers: h(LIA), body: JSON.stringify({ producao: show, etapa: 'produzindo' }) })).status, 200, 'a Lia pega o Show da Noite');
+      const medir = (p) =>
+        p.evaluate(() => {
+          const r = (id) => document.querySelector(`[data-bloco="${id}"]`).getBoundingClientRect();
+          const pilha = (id) => document.querySelector(`[data-bloco="${id}"]`).closest('.hoje-pilha').getBoundingClientRect();
+          const cards = [...document.querySelectorAll('[data-bloco="meus"] .vaga-y:not(.saindo) .prod-card')].map((c) => c.getBoundingClientRect());
+          return {
+            pos: Object.fromEntries(['meus', 'chegou', 'avisos'].map((id) => [id, { x: Math.round(r(id).left), y: Math.round(r(id).top), fim: Math.round(r(id).bottom) }])),
+            // nenhuma coluna estica: a pilha termina onde termina o que tem dentro (no tablet, os Avisos levam o
+            // intervalo até o Chegou na margem de baixo)
+            esticada: ['meus', 'chegou', 'avisos'].filter((id) => {
+              const margem = parseFloat(getComputedStyle(document.querySelector(`[data-bloco="${id}"]`)).marginBottom) || 0;
+              return Math.abs(pilha(id).bottom - r(id).bottom - margem) > 1;
+            }),
+            empilhados: cards.every((c, i) => i === 0 || (Math.abs(c.left - cards[0].left) <= 1 && c.top > cards[i - 1].top)),
+            largura: [innerWidth, document.documentElement.scrollWidth],
+            // os títulos da Agenda (o ícone e a serifa), as cabeças na mesma altura
+            cabecas: ['meus', 'chegou', 'avisos'].map((id) => {
+              const c = document.querySelector(`[data-bloco="${id}"] > .hoje-bloco-cabeca, [data-bloco="${id}"] > .hoje-grupo-titulo`);
+              const t = c.matches('h2') ? c : c.querySelector('h2');
+              return [Math.round(c.getBoundingClientRect().height), t.classList.contains('titulo-da-agenda'), !!t.querySelector('svg')];
+            }),
+          };
+        });
+      for (const [largura, celular] of [[1440, false], [1024, false], [390, true]]) {
+        for (const modo of ['claro', 'escuro']) {
+          const { ctx, p, erros } = await abrir(b, s, { largura, celular, modo });
+          await p.locator('[data-bloco="avisos"]').waitFor();
+          await quieta(p);
+          const m = await medir(p);
+          const { meus, chegou, avisos } = m.pos;
+          if (largura === 1440) {
+            assert.ok(meus.y === chegou.y && chegou.y === avisos.y && meus.x < chegou.x && chegou.x < avisos.x, `três colunas a 1440 px: ${JSON.stringify(m.pos)}`);
+          } else if (largura === 1024) {
+            assert.ok(meus.y === avisos.y && meus.x < avisos.x && chegou.x === avisos.x && chegou.y > avisos.fim, `duas colunas a 1024 px, os Avisos em cima do Chegou: ${JSON.stringify(m.pos)}`);
+          } else {
+            assert.ok(meus.x === chegou.x && chegou.x === avisos.x && meus.fim < chegou.y && chegou.fim < avisos.y, `uma coluna a 390 px: ${JSON.stringify(m.pos)}`);
+          }
+          assert.deepEqual(m.esticada, [], `${largura} px: nenhuma coluna estica`);
+          assert.ok(m.cabecas.every(([a, titulo, icone]) => a === m.cabecas[0][0] && titulo && icone), `${largura} px: os três títulos da Agenda, com o ícone, na mesma altura: ${JSON.stringify(m.cabecas)}`);
+          assert.ok(m.empilhados, `${largura} px: as Demandas empilhadas`);
+          assert.equal(m.largura[1], m.largura[0], `${largura} px: nada rola para o lado`);
+          await coerente(p, `as colunas a ${largura} px no ${modo}`);
+          await capturar(p, `colunas-${largura}-${modo}`);
+          assert.deepEqual(erros, []);
+          await ctx.close();
+        }
+      }
+      ok('três colunas a 1440 px, duas a 1024 px (os Avisos em cima do Chegou) e uma a 390 px; nenhuma estica, as Demandas empilhadas, nada rola de lado');
+      // só os ícones (a 1024 px os nomes não cabem): o número no canto do ícone da Fila
+      {
+        const { ctx, p } = await abrir(b, s, { largura: 1024 });
+        await p.locator('.caminhos-do-topo > a.topo-agenda .caminho-conta').first().waitFor();
+        await quieta(p);
+        const canto = await p.evaluate(() => {
+          const a = document.querySelector('.caminhos-do-topo > a.topo-agenda');
+          const icone = a.querySelector('.caminho-icone').getBoundingClientRect();
+          const conta = a.querySelector('.caminho-conta.no-icone');
+          const r = conta.getBoundingClientRect();
+          return { nomes: a.closest('nav').dataset.nomes, visivel: getComputedStyle(conta).opacity, noCanto: r.left > icone.left + icone.width / 2 && r.top < icone.top + icone.height / 2 };
+        });
+        if (canto.nomes !== 'todos') {
+          assert.deepEqual([canto.visivel, canto.noCanto], ['1', true], `só os ícones: o número no canto do ícone: ${JSON.stringify(canto)}`);
+          ok('só com os ícones, o número da Fila no canto do ícone');
+        }
+        await ctx.close();
+        const cel = await abrir(b, s, { celular: true });
+        await cel.p.locator('.caminhos-do-topo > a.topo-agenda .caminho-conta.no-icone').waitFor();
+        assert.equal(await cel.p.locator('.caminhos-do-topo > a.topo-agenda .caminho-conta.no-icone').evaluate((c) => getComputedStyle(c).opacity), '1', 'no celular, o número no canto do ícone');
+        await capturar(cel.p, 'topo-celular-fila', false);
+        await cel.ctx.close();
+        ok('no celular, o número da Fila no canto do ícone');
+      }
+      // a fila vazia: o número some
+      s.db.prepare('DELETE FROM roteiros').run();
+      const { ctx, p, erros } = await abrir(b, s);
+      await noBloco(p, 'meus').first().waitFor();
+      await p.waitForTimeout(800);
+      assert.equal(await p.locator('.caminhos-do-topo .caminho-conta').count(), 0, 'com a fila vazia, o número some');
+      assert.equal(await p.locator('.caminhos-do-topo > a[aria-description]').count(), 0, 'sem a frase da Fila');
+      await capturar(p, 'fila-vazia-computador-claro', false);
+      assert.deepEqual(erros, []);
+      await ctx.close();
+      ok('com a fila vazia, o número some da aba');
     }
     console.log('\nTudo certo no Hoje.');
   } finally {
