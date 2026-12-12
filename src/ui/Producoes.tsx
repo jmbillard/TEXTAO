@@ -25,7 +25,7 @@ import { LER_ANDAMENTO_MS } from './fila';
 import { Icone } from './icones';
 import { SeloDaPraca } from './SeloDaPraca';
 import { useFiltroDasPrioridades } from './topoDaAgenda';
-import { BolinhaDeEstado, BotaoDeIncluir, BotaoQueSeExpande, Conta, DivisoriaRecolhivel, NadaNoFiltro, PilulaDeFiltro, tracoDe, Vazio } from './pecas';
+import { BolinhaDeEstado, BotaoDeIncluir, BotaoQueSeExpande, Conta, DivisoriaRecolhivel, NadaNaBusca, NadaNoFiltro, PilulaDeFiltro, tracoDe, Vazio } from './pecas';
 // a contagem que pula (#159) mora nas peças (#223); a página da campanha a pega daqui, como antes
 export { Conta };
 import { CaixinhaDoDesfazer } from './desfazer';
@@ -763,10 +763,12 @@ function CardLeve({ c, hoje, acoes, abrir, como: Tag = 'li', forma: { densidade 
           {() => <EtiquetaMudou className="prod-pedido-novo" titulo="Mudou desde a última vez que você abriu o card" />}
         </Vagas>
       )}
-      <span className="prod-leve-atracao">
-        <Icone nome="atracao" tam={13} traco={1.9} />
-        <span>{c.atracao || 'sem atração'}</span>
-      </span>
+      {c.atracao && (
+        <span className="prod-leve-atracao">
+          <Icone nome="atracao" tam={13} traco={1.9} />
+          <span>{c.atracao}</span>
+        </span>
+      )}
     </span>
   );
   return (
@@ -1739,6 +1741,9 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   /** A divisória do dia recolhida (#284); na busca (#350), todas abertas: o achado antigo fica à vista. */
   const recolhidoNoDia = (bloco: string, k: ColunaDoBloco, dia: string | null) => !buscando && diaRecolhido(bloco, k, dia, hoje, diasEscolhidos);
   const nNaBusca = buscando && vista ? todosOsCards(vista).length : 0;
+  // S7 (auditoria, 12/12/2026): na arte, a busca que não achou nada fica no lugar do quadro, com o NadaNaBusca
+  const nadaNaBusca = !edicao && buscando && !nNaBusca && !naBusca.erro;
+  const topoDaBusca = buscaAtiva && !(nadaNaBusca && !naBusca.buscando);
   /** Recolher ou mostrar o bloco da praça (#113): muda na hora, e o servidor guarda para a pessoa. No celular, abrir a
       quarta fecha a aberta há mais tempo (#159; #412: no computador, não há limite); as fechadas são as recolhidas. #284: a que abre vai para a primeira posição das
       abertas (a ordem fica guardada); a vazia não abre. */
@@ -2004,35 +2009,39 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
             {/* a largura de cada bloco: o aberto cresce para ocupar a sobra; o recolhido, uma coluna estreita (#113). As
                 duas formas têm o mesmo jeito (o mínimo e a fração), para a largura deslizar ao abrir e fechar (#159) */}
             {/* #350: a busca filtra a visualização escolhida; em cima, o que achou (o topo dos achados), sem trocar a tela */}
-            {buscaAtiva && (
-              <div className={`prod-na-busca${naBusca.buscando ? ' buscando' : ''}`} aria-busy={naBusca.buscando}>
-                <TopoDosAchados
-                  titulo={
-                    naBusca.erro ? (
-                      <span className="prod-busca-falha">{naBusca.erro}</span>
-                    ) : !buscando ? (
-                      'Buscando…'
-                    ) : nNaBusca ? (
-                      <>
-                        {plural(nNaBusca, 'produção', 'produções')} com <q>{naBusca.termo}</q>
-                      </>
-                    ) : (
-                      <>
-                        Nada com <q>{naBusca.termo}</q>
-                      </>
-                    )
-                  }
-                  dica={edicao ? 'nas claquetes da pauta destes dias · Esc limpa' : 'também as entregues há mais tempo · Esc limpa'}
-                  depois={
-                    naBusca.mais && (
-                      <button type="button" className="botao-texto prod-busca-mais" disabled={naBusca.buscando} onClick={naBusca.maisUma}>
-                        {naBusca.buscando ? 'Buscando…' : `mais ${naBusca.total - naBusca.achadas.length} antigas`}
-                      </button>
-                    )
-                  }
-                />
-              </div>
-            )}
+            {/* S10: o topo dos achados abre a vaga dele, e o quadro desce junto. S7: na arte, a busca sem nada mostra o
+                NadaNaBusca no lugar do quadro, sem o topo (que volta enquanto a próxima busca corre) */}
+            <Vagas itens={topoDaBusca ? ['busca'] : []} chave={(k) => k}>
+              {() => (
+                <div className={`prod-na-busca${naBusca.buscando ? ' buscando' : ''}`} aria-busy={naBusca.buscando}>
+                  <TopoDosAchados
+                    titulo={
+                      naBusca.erro ? (
+                        <span className="prod-busca-falha">{naBusca.erro}</span>
+                      ) : !buscando || (nadaNaBusca && naBusca.buscando) ? (
+                        'Buscando…'
+                      ) : nNaBusca ? (
+                        <>
+                          {plural(nNaBusca, 'produção', 'produções')} com <q>{naBusca.termo}</q>
+                        </>
+                      ) : (
+                        <>
+                          Nada com <q>{naBusca.termo}</q>
+                        </>
+                      )
+                    }
+                    dica={edicao ? 'nas claquetes da pauta destes dias · Esc limpa' : 'também as entregues há mais tempo · Esc limpa'}
+                    depois={
+                      naBusca.mais && (
+                        <button type="button" className="botao-texto prod-busca-mais" disabled={naBusca.buscando} onClick={naBusca.maisUma}>
+                          {naBusca.buscando ? 'Buscando…' : `mais ${naBusca.total - naBusca.achadas.length} antigas`}
+                        </button>
+                      )
+                    }
+                  />
+                </div>
+              )}
+            </Vagas>
             {!edicao && vista && vistaNasPracas && contas && (
               <DockDasProducoes
                 layout={{ opcoes: OPCOES_DA_VISUALIZACAO, escolhida: escolha.visualizacao, escolher: (visualizacao) => escolher({ visualizacao }) }}
@@ -2066,7 +2075,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
                   mudar={(c, para) => etapa.mudar(c, para, { arrasto: true })}
                   abrir={abrirAProducao}
                   pedir={pedir}
-                  aviso={avisoDosFiltros || undefined}
+                  aviso={(nadaNaBusca && <NadaNaBusca termo={naBusca.termo} onde="nem nas entregues há mais tempo" className="prod-nada-na-busca" />) || avisoDosFiltros || undefined}
                   buscando={buscando}
                   revelar={revelar}
                   aoRevelar={() => setRevelar(undefined)}
