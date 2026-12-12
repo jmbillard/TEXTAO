@@ -620,6 +620,30 @@ async function oSubgrupoNoMenu(m) {
     assert.deepEqual(opcoes.map((o) => o.id), ['dia', 'status'], 'sem a Etapa com o automático ligado');
     assert.ok(opcoes.every((o) => o.icone && o.nome), 'todas com o ícone e o nome no aria-label');
     assert.deepEqual(opcoes.map((o) => o.nomeAVista), opcoes.map((o) => o.escolhida), 'o nome à vista só na escolhida');
+    // o seletor só na largura das opções, sem sobra; as opções na mesma altura, no mesmo recuo e com o mesmo ícone
+    const medidas = () => subgrupoDoMenu(p).evaluate(async (s) => {
+      await Promise.all(s.getAnimations({ subtree: true }).map((a) => a.finished));
+      const bs = [...s.querySelectorAll('button')];
+      const r = s.getBoundingClientRect();
+      const st = getComputedStyle(s);
+      const ocupado = bs.reduce((t, b) => t + b.getBoundingClientRect().width, 0) + (bs.length - 1) * parseFloat(st.columnGap || '0') + parseFloat(st.paddingLeft) + parseFloat(st.paddingRight);
+      return {
+        sobra: Math.round(r.width - ocupado),
+        formas: [...new Set(bs.map((b) => { const c = getComputedStyle(b); const i = b.querySelector('svg').getBoundingClientRect(); return `${b.getBoundingClientRect().height} ${c.paddingLeft} ${c.paddingRight} ${i.width}x${i.height}`; }))],
+        icones: bs.map((b) => Math.round(b.querySelector('svg').getBoundingClientRect().top - b.getBoundingClientRect().top)),
+      };
+    });
+    const antesDaTroca = await medidas();
+    assert.ok(antesDaTroca.sobra <= 1, `o seletor do subgrupo sem sobra (${antesDaTroca.sobra}px)`);
+    assert.equal(antesDaTroca.formas.length, 1, `as opções do mesmo tamanho (${antesDaTroca.formas.join(' | ')})`);
+    await subgrupoDoMenu(p).locator('[aria-checked="false"]').first().click();
+    await p.waitForTimeout(400);
+    const depoisDaTroca = await medidas();
+    assert.deepEqual(depoisDaTroca.formas, antesDaTroca.formas, 'trocar a escolha não muda o tamanho das opções');
+    assert.deepEqual(depoisDaTroca.icones, antesDaTroca.icones, 'trocar a escolha não mexe os ícones na altura');
+    assert.ok(depoisDaTroca.sobra <= 1, 'depois da troca, sem sobra');
+    await subgrupoDoMenu(p).locator('[aria-checked="false"]').first().click();
+    await p.waitForTimeout(400);
     await capturar(p, `subgrupo-menu-1440-${tema}`);
     if (tema === 'dark') {
       await fecharOMenu(p);
