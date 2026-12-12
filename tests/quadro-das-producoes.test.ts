@@ -7,17 +7,22 @@ import {
   colunasDoConjunto,
   conjuntosDoQuadro,
   emBlocosDosAssociados,
+  escolherOSubgrupo,
   mudarAOrdemDosConjuntos,
+  mudarOSeparar,
   naOrdemDosConjuntos,
   naOrdemLivre,
   ordemDosCardsDe,
   ordenarPelaData,
   podarAOrdemDosCards,
   porDia,
+  porEtapa,
   porStatus,
   quadroDe,
   recusaDaOrdemDosCards,
   recusaDoQuadro,
+  subgrupoDaColuna,
+  subgruposDoMenu,
   type ConjuntoDoQuadro,
 } from '../src/modelo/quadroDasProducoes.ts';
 import type { BlocoDaPraca, CardDaProducao } from '../src/modelo/producoesPorPraca.ts';
@@ -131,6 +136,50 @@ describe('os subgrupos', () => {
       ['Sem status', ['b']],
     ]);
   });
+
+  it('a etapa: Entrada, Produzindo e Entregue, nessa ordem, só as que têm card', () => {
+    const a = card('a', { etapa: 'entregue' });
+    const b = card('b', { etapa: 'entrada' });
+    const c = card('c', { etapa: 'entregue' });
+    expect(porEtapa([a, b, c], { livre: ['c', 'a', 'b'] }, HOJE).map((g) => [g.nome, g.cards.map((x) => x.id)])).toEqual([
+      ['Entrada', ['b']],
+      ['Entregue', ['c', 'a']],
+    ]);
+  });
+});
+
+describe('o subgrupo de cada coluna (no menu ⋮)', () => {
+  const PRACAS = 'promeiro:pracas';
+  const FILMES = 'promeiro:filmes';
+
+  it('a escolha de antes, do quadro todo, vale em toda coluna até ela ter a dela', () => {
+    const antes = quadroDe({ [CHAVE_DO_QUADRO]: { subgrupo: 'status', ordem: {}, semSeparar: [] } });
+    expect(subgrupoDaColuna(antes, PRACAS, 'entrada')).toBe('status');
+    expect(subgrupoDaColuna(antes, FILMES, 'produzindo')).toBe('status');
+    const depois = escolherOSubgrupo(antes, PRACAS, 'produzindo', null);
+    expect(subgrupoDaColuna(depois, PRACAS, 'produzindo')).toBeNull();
+    expect(subgrupoDaColuna(depois, PRACAS, 'entrada')).toBe('status');
+    expect(subgrupoDaColuna(depois, FILMES, 'produzindo')).toBe('status');
+  });
+
+  it('a Etapa só aparece no menu com o "Separar em etapas automaticamente" desligado', () => {
+    expect(subgruposDoMenu(QUADRO_DE_FABRICA, PRACAS)).toEqual(['dia', 'status']);
+    const desligado = mudarOSeparar(QUADRO_DE_FABRICA, PRACAS, false);
+    expect(subgruposDoMenu(desligado, PRACAS)).toEqual(['dia', 'status', 'etapa']);
+    expect(subgruposDoMenu(desligado, FILMES)).toEqual(['dia', 'status']);
+  });
+
+  it('ligar o automático devolve a coluna da Etapa ao subgrupo padrão; as outras escolhas ficam', () => {
+    const desligado = mudarOSeparar({ ...QUADRO_DE_FABRICA, subgrupo: 'status' }, PRACAS, false);
+    const comEtapa = escolherOSubgrupo(escolherOSubgrupo(desligado, PRACAS, 'entrada', 'etapa'), FILMES, 'entrada', 'dia');
+    expect(subgrupoDaColuna(comEtapa, PRACAS, 'entrada')).toBe('etapa');
+    const ligado = mudarOSeparar(comEtapa, PRACAS, true);
+    expect(ligado.semSeparar).toEqual([]);
+    expect(subgrupoDaColuna(ligado, PRACAS, 'entrada')).toBe('status');
+    expect(subgrupoDaColuna(ligado, FILMES, 'entrada')).toBe('dia');
+    // a Etapa guardada com o automático ligado (outro aparelho) também vale como o padrão
+    expect(subgrupoDaColuna({ ...comEtapa, semSeparar: [] }, PRACAS, 'entrada')).toBe('status');
+  });
 });
 
 describe('o arrasto', () => {
@@ -195,14 +244,17 @@ describe('os associados lado a lado', () => {
 describe('as preferências do quadro, guardadas por pessoa', () => {
   it('sem nada guardado, o subgrupo do dia', () => {
     expect(quadroDe(undefined)).toEqual(QUADRO_DE_FABRICA);
-    expect(QUADRO_DE_FABRICA).toEqual({ subgrupo: 'dia', ordem: {}, semSeparar: [] });
+    expect(QUADRO_DE_FABRICA).toEqual({ subgrupo: 'dia', subgrupos: {}, ordem: {}, semSeparar: [] });
   });
 
   it('o guardado vale; o que não é do formato, não', () => {
-    const q = { subgrupo: null, ordem: { promeiro: ['promeiro:pracas', 'promeiro:filmes'] }, semSeparar: ['promeiro:pracas'] };
+    const q = { subgrupo: null, subgrupos: { 'promeiro:pracas/entrada': 'etapa', 'promeiro:filmes/entrada': null }, ordem: { promeiro: ['promeiro:pracas', 'promeiro:filmes'] }, semSeparar: ['promeiro:pracas'] };
     expect(recusaDoQuadro(q)).toBe('');
     expect(quadroDe({ [CHAVE_DO_QUADRO]: q })).toEqual(q);
     expect(recusaDoQuadro({ ...q, subgrupo: 'atracao' })).not.toBe('');
+    expect(recusaDoQuadro({ ...q, subgrupo: 'etapa' })).not.toBe('');
+    expect(recusaDoQuadro({ ...q, subgrupos: { x: 'atracao' } })).not.toBe('');
+    expect(recusaDoQuadro({ ...q, subgrupos: ['dia'] })).not.toBe('');
     expect(recusaDoQuadro({ ...q, ordem: { promeiro: [1] } })).not.toBe('');
     expect(quadroDe({ [CHAVE_DO_QUADRO]: { subgrupo: 'x' } })).toEqual(QUADRO_DE_FABRICA);
   });
@@ -210,8 +262,8 @@ describe('as preferências do quadro, guardadas por pessoa', () => {
   it('quem tinha o layout "trello" guardado vê o quadro de sempre, sem erro: a escolha antiga e a ordem dela são ignoradas', () => {
     const antigo = { colunas: 'trello', subgrupo: 'status', ordem: { trello: ['trello:SP', 'trello:G5'], promeiro: ['promeiro:pracas'] }, semSeparar: ['promeiro:pracas'] };
     expect(recusaDoQuadro(antigo)).toBe('');
-    expect(quadroDe({ [CHAVE_DO_QUADRO]: antigo })).toEqual({ subgrupo: 'status', ordem: { promeiro: ['promeiro:pracas'] }, semSeparar: ['promeiro:pracas'] });
-    expect(quadroDe({ [CHAVE_DO_QUADRO]: { ...antigo, ordem: { trello: ['trello:SP'] } } })).toEqual({ subgrupo: 'status', ordem: {}, semSeparar: ['promeiro:pracas'] });
+    expect(quadroDe({ [CHAVE_DO_QUADRO]: antigo })).toEqual({ subgrupo: 'status', subgrupos: {}, ordem: { promeiro: ['promeiro:pracas'] }, semSeparar: ['promeiro:pracas'] });
+    expect(quadroDe({ [CHAVE_DO_QUADRO]: { ...antigo, ordem: { trello: ['trello:SP'] } } })).toEqual({ subgrupo: 'status', subgrupos: {}, ordem: {}, semSeparar: ['promeiro:pracas'] });
   });
 
   it('a ordem dos cards de cada coluna: a lista dos ids e o sentido', () => {

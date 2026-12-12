@@ -41,6 +41,7 @@
 .quadro-menu-separar { font-size: 13px; padding: 2px 0 8px; border-bottom: 1px solid var(--regua); }
 .quadro-menu-rotulo { font: 600 11px var(--sans); letter-spacing: 0.04em; text-transform: uppercase; color: var(--tinta3); overflow-wrap: anywhere; }
 .quadro-menu-rotulo:last-child { margin-top: 8px; }
+.quadro-ordenar-sobe { display: inline-flex; transform: rotate(180deg); }
 .quadro-menu-pe { padding: 8px 8px 6px; border-top: 1px solid var(--regua); }
 .quadro-menu-pe > button { text-align: left; overflow-wrap: anywhere; }
 
@@ -120,9 +121,7 @@
 }
 
 /* ---------- o card leve ---------- */
-/* --fundo-do-chip: o chip do prazo tingido a partir do fundo do card, para aparecer também no fundo da prioridade (o
-   --neutro some no --falta-fundo) */
-.prod-card.leve { --fundo-do-card: var(--cartao); --fundo-do-chip: color-mix(in srgb, var(--tinta) 7%, var(--fundo-do-card)); gap: 4px; padding: 14px 16px; border: 0; border-radius: 12px; background: var(--cartao); box-shadow: var(--sombra-leve); transition: box-shadow var(--rapido) var(--suave); }
+.prod-card.leve { --fundo-do-card: var(--cartao); gap: 4px; padding: 14px 16px; border: 0; border-radius: 12px; background: var(--cartao); box-shadow: var(--sombra-leve); transition: box-shadow var(--rapido) var(--suave); }
 .prod-card.leve.alta { --fundo-do-card: var(--falta-fundo); background: var(--fundo-do-card); }
 .prod-card.leve.seu { background: var(--fundo-do-card); }
 .prod-leve-pilulas { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; }
@@ -144,10 +143,8 @@
 /* nada se toca na lista do card leve: sem a área de toque da bolinha */
 .prod-leve-artes .artes.so-lista .b::after { content: none; }
 .prod-card.leve > .prod-leve-pe { display: flex; align-items: center; justify-content: flex-start; gap: 10px; min-width: 0; margin-top: 10px; min-height: 26px; }
-.prod-leve-prazo { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; min-width: 0; padding: 3px 8px 3px 6px; border-radius: 7px; background: var(--fundo-do-chip); color: var(--tinta2); font-size: 12px; overflow-wrap: anywhere; }
+.prod-leve-prazo { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; min-width: 0; padding: 3px 8px 3px 6px; border-radius: 7px; background: var(--neutro); color: var(--tinta2); font-size: 12px; overflow-wrap: anywhere; }
 .prod-leve-prazo > svg { flex: none; color: var(--tinta3); }
-/* no chip tingido, a --tinta3 fica abaixo de 4,5:1: o texto todo na --tinta2 */
-.prod-leve-prazo .prod-prazo, .prod-leve-prazo button.prod-prazo.definir:not(:hover, [aria-expanded='true']) { color: var(--tinta2); }
 .prod-card.leve .prod-bolinhas .cu-bolinha, .prod-sair .cu-bolinha { width: 26px; height: 26px; font-size: 10px; }
 .prod-card.leve .prod-pegar { width: 26px; height: 26px; }
 /* a sua bolinha: o clique tira você do card (no hover, o anel de sair) */

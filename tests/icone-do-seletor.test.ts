@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AbaComRabisco } from '../src/ui/pecas';
 import { ColunaDaConfiguracao } from '../src/ui/ColunaDaConfiguracao';
 import { PAGINAS_DA_CONFIGURACAO } from '../src/modelo/paginasDaConfiguracao';
+import { IconeDoSeletor } from '../src/ui/IconeDoSeletor';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -38,5 +39,17 @@ describe('o ícone do seletor', () => {
     act(() => raiz.render(createElement(ColunaDaConfiguracao, { paginas: [...PAGINAS_DA_CONFIGURACAO], aberta: 'atracoes', resumos, irPara: () => {}, celular: false })));
     expect(escolhidos().map((e) => e.closest('a')!.dataset.pagina)).toEqual(['atracoes']);
     expect(caixa.querySelector('[data-pagina="pessoas"] .cfg-pag-nome')?.textContent).toBe('Pessoas e papéis');
+  });
+
+  it('o pulinho só quando a escolha muda: o que já nasce escolhido (o menu que abre) fica parado', () => {
+    const icone = (escolhido: boolean) => createElement(IconeDoSeletor, { escolhido, children: createElement('svg') });
+    const pula = () => caixa.querySelector('.icone-do-seletor')!.hasAttribute('data-pula');
+    act(() => raiz.render(icone(true)));
+    expect(escolhidos()).toHaveLength(1);
+    expect(pula()).toBe(false);
+    act(() => raiz.render(icone(false)));
+    expect(pula()).toBe(false);
+    act(() => raiz.render(icone(true)));
+    expect(pula()).toBe(true);
   });
 });
