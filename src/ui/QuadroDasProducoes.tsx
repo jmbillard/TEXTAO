@@ -242,7 +242,7 @@ export function MenuDaColuna({ nome, separar, subgrupo, sentido, ordenar, atraco
   const dica = `Opções de ${nome}`;
   return (
     <>
-      <button type="button" className="quadro-coluna-menu" data-filtrada={marcadas ? '' : undefined} aria-expanded={!!ancora} title={dica} aria-label={dica} onClick={(e) => setAncora(ancora ? null : e.currentTarget.getBoundingClientRect())}>
+      <button type="button" className="quadro-coluna-menu" data-filtrada={marcadas ? '' : undefined} aria-haspopup="dialog" aria-expanded={!!ancora} title={dica} aria-label={dica} onClick={(e) => setAncora(ancora ? null : e.currentTarget.getBoundingClientRect())}>
         <Icone nome="reticencias" tam={17} traco={2.6} />
       </button>
       {ancora && (

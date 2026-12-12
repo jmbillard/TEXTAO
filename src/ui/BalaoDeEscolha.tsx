@@ -53,6 +53,11 @@ export function useFecharFora(caixa: RefObject<HTMLElement | null>, aberto: bool
   }, [caixa, aberto, fechar, ancora]);
 }
 
+const FOCAVEL = 'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])';
+
+/** O que recebe o foco dentro do balão, na ordem do Tab (o escondido fica de fora). */
+const focaveis = (caixa: HTMLElement) => [...caixa.querySelectorAll<HTMLElement>(FOCAVEL)].filter((el) => el.tabIndex >= 0 && el.getClientRects().length > 0);
+
 export interface OpcaoDoBalao {
   id: string;
   nome: string;
@@ -135,7 +140,37 @@ export function BalaoDeEscolha({
     const ops = [...(caixa.current?.querySelectorAll<HTMLButtonElement>('ul button:not(:disabled)') ?? [])];
     (ops.find((b) => b.getAttribute('aria-current') === 'true') ?? ops[0])?.focus();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // o foco (auditoria, 12/12/2026): aberto pelo teclado, o foco entra no balão; o Tab no botão que abriu também entra, e
+  // dentro dele o Tab dá a volta, como num diálogo (o Esc fecha e o foco volta ao botão)
+  useEffect(() => {
+    const c = caixa.current;
+    const botao = abriuEm.current;
+    if (!c || c.contains(document.activeElement) || !(botao instanceof HTMLElement) || !botao.matches(':focus-visible')) return;
+    focaveis(c)[0]?.focus();
+  }, []);
+  useEffect(() => {
+    const entrar = (e: KeyboardEvent) => {
+      const c = caixa.current;
+      if (e.key !== 'Tab' || e.shiftKey || !c || document.activeElement !== abriuEm.current) return;
+      const primeiro = focaveis(c)[0];
+      if (!primeiro) return;
+      e.preventDefault();
+      primeiro.focus();
+    };
+    window.addEventListener('keydown', entrar);
+    return () => window.removeEventListener('keydown', entrar);
+  }, []);
+  const prender = (e: React.KeyboardEvent) => {
+    const lista = caixa.current ? focaveis(caixa.current) : [];
+    if (!lista.length) return;
+    const i = lista.indexOf(document.activeElement as HTMLElement);
+    const proximo = e.shiftKey ? (i <= 0 ? lista.at(-1) : null) : i === lista.length - 1 ? lista[0] : null;
+    if (!proximo) return;
+    e.preventDefault();
+    proximo.focus();
+  };
   const andar = (e: React.KeyboardEvent) => {
+    if (e.key === 'Tab') return prender(e);
     if (!teclado || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
     const ops = [...(caixa.current?.querySelectorAll<HTMLButtonElement>('ul button:not(:disabled)') ?? [])];
     if (!ops.length) return;
