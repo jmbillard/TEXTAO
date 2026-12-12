@@ -11,7 +11,8 @@
 .dock-conteudo { flex: 0 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; animation: dock-surge var(--medio) var(--suave) both; }
 .dock-conteudo::-webkit-scrollbar { display: none; }
 @keyframes dock-surge { from { opacity: 0; } }
-.dock-das-producoes[data-forma='aberta'] .dock-conteudo { display: flex; flex-direction: column; gap: 14px; width: 224px; scrollbar-width: thin; scrollbar-color: transparent transparent; }
+/* a folga de 4 px em volta: o anel de foco do recolher (e de quem está na borda) aparece inteiro, sem o corte da rolagem */
+.dock-das-producoes[data-forma='aberta'] .dock-conteudo { display: flex; flex-direction: column; gap: 14px; width: 224px; padding: 4px; margin: -4px; scrollbar-width: thin; scrollbar-color: transparent transparent; }
 .dock-das-producoes[data-forma='aberta'] .dock-conteudo::-webkit-scrollbar { display: initial; }
 /* a barra de rolagem do resto do app: fina, na régua, e só à vista com o mouse em cima ou o foco dentro */
 @media (hover: hover) { .dock-das-producoes[data-forma='aberta'] .dock-conteudo:is(:hover, :focus-within) { scrollbar-color: var(--regua-forte) transparent; } }
@@ -26,7 +27,7 @@
 .dock-secao + .dock-secao { padding-top: 14px; border-top: 1px solid var(--regua); }
 .dock-rotulo { display: flex; align-items: center; justify-content: space-between; min-height: 26px; font: 600 11px var(--sans); letter-spacing: 0.04em; text-transform: uppercase; color: var(--tinta3); }
 .dock-secao:not(:first-child) .dock-rotulo { min-height: 0; }
-.dock-recolher { margin-right: -4px; color: var(--tinta3); }
+.dock-recolher { color: var(--tinta3); }
 .dock-subrotulo { margin-top: 4px; font: 600 10.5px var(--sans); letter-spacing: 0.04em; text-transform: uppercase; color: var(--tinta3); }
 /* os seletores na largura da seção: a escolhida (o ícone e o nome) cresce no que sobra; as outras, no tamanho do ícone */
 .dock-das-producoes[data-forma='aberta'] .segmento { width: 100%; box-sizing: border-box; min-width: 0; }

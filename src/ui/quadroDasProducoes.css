@@ -6,12 +6,24 @@
    larga, não estica. O realce da coluna (o anel de 2 px) cabe inteiro: o quadro, que rola de lado, ganha 4 px de folga */
 .quadro-grade { --vao: 14px; --vao-do-conjunto: 26px; --larg: 300px; --dobra: 280ms; display: flex; align-items: flex-start; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; padding: 4px 4px 10px; margin: -4px -4px 0; scrollbar-width: thin; scrollbar-color: transparent transparent; }
 @media (hover: hover) { .quadro-grade:hover, .quadro-grade:focus-within { scrollbar-color: var(--regua-forte) transparent; } }
+/* o quadro mais largo que a tela: a borda do lado que ainda tem coluna esmaece, para avisar que há mais (auditoria, S3) */
+.quadro-grade[data-mais-a-direita] { -webkit-mask-image: linear-gradient(to right, black calc(100% - 56px), transparent); mask-image: linear-gradient(to right, black calc(100% - 56px), transparent); }
+.quadro-grade[data-mais-a-esquerda] { -webkit-mask-image: linear-gradient(to left, black calc(100% - 56px), transparent); mask-image: linear-gradient(to left, black calc(100% - 56px), transparent); }
+.quadro-grade[data-mais-a-direita][data-mais-a-esquerda] { -webkit-mask-image: linear-gradient(to right, transparent, black 56px, black calc(100% - 56px), transparent); mask-image: linear-gradient(to right, transparent, black 56px, black calc(100% - 56px), transparent); }
 .quadro-grade > .vaga-x { flex: none; }
 .quadro-grade > .vaga-x + .vaga-x { margin-left: var(--vao-do-conjunto); }
 .quadro-conjunto { display: flex; align-items: flex-start; min-width: 0; }
 .quadro-conjunto > .vaga-x + .vaga-x { margin-left: var(--vao); }
-.quadro-coluna { --pad-da-coluna: 14px; display: flex; flex-direction: column; box-sizing: border-box; width: var(--larg); min-width: 0; padding: 14px var(--pad-da-coluna) 18px; border-radius: 16px; background: color-mix(in srgb, var(--tinta) 4%, var(--mesa)); transition: background-color var(--rapido) var(--suave), box-shadow var(--rapido) var(--suave); }
+.quadro-coluna { --pad-da-coluna: 14px; --pad-de-cima: 14px; display: flex; flex-direction: column; box-sizing: border-box; width: var(--larg); min-width: 0; padding: 14px var(--pad-da-coluna) 18px; border-radius: 16px; --fundo-da-coluna: color-mix(in srgb, var(--tinta) 4%, var(--mesa)); background: var(--fundo-da-coluna); transition: background-color var(--rapido) var(--suave), box-shadow var(--rapido) var(--suave); }
 .quadro-coluna-topo { display: flex; align-items: center; gap: 6px; min-height: 28px; margin: 0; padding: 0 2px; font: 600 15px var(--sans); color: var(--tinta); }
+/* no Kanban (fora do celular em pé), o quadro rola de pé dentro da altura da janela, e o topo da coluna fica preso em
+   cima, no fundo da coluna, com a fenda embaixo quando há card passando (regressão do #450, auditoria de 12/12/2026) */
+@media not ((max-width: 600px) and (orientation: portrait)) {
+  .quadro-caixa:not([data-linhas]) .quadro-grade { max-height: var(--altura-do-quadro, none); overflow-y: auto; overscroll-behavior-y: contain; }
+  .quadro-caixa:not([data-linhas]) .quadro-coluna-topo { position: sticky; top: -4px; z-index: 3; margin: calc(-1 * var(--pad-de-cima)) calc(-1 * var(--pad-da-coluna)) 0; padding: var(--pad-de-cima) calc(var(--pad-da-coluna) + 2px) 0; border-radius: 16px 16px 0 0; background: var(--fundo-da-coluna); transition: background-color var(--rapido) var(--suave); }
+  .quadro-caixa:not([data-linhas]) .quadro-coluna-topo::after { content: ''; position: absolute; left: var(--pad-da-coluna); right: var(--pad-da-coluna); top: 100%; height: 10px; background: var(--sombra-fenda); opacity: 0; pointer-events: none; transition: opacity var(--rapido) var(--suave); }
+  .quadro-caixa:not([data-linhas]) .quadro-grade[data-rolado] .quadro-coluna-topo::after { opacity: 1; }
+}
 .quadro-coluna-topo > .alca-da-ordem { opacity: 0; transition: opacity var(--rapido) var(--suave); }
 .quadro-coluna:hover .alca-da-ordem, .alca-da-ordem:focus-visible { opacity: 1; }
 @media (hover: none) { .quadro-coluna-topo > .alca-da-ordem { opacity: 1; } }
@@ -76,8 +88,8 @@
    no tom do perigo (recusa) */
 :root.quadro-arrastando, :root.quadro-arrastando * { cursor: grabbing !important; user-select: none; }
 :root.quadro-arrastando-toque { user-select: none; }
-.quadro-coluna[data-sobre='aceita'] { background: color-mix(in srgb, var(--ultra) 9%, var(--mesa)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ultra) 40%, transparent); }
-.quadro-coluna[data-sobre='recusa'] { background: color-mix(in srgb, var(--perigo) 7%, var(--mesa)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--perigo) 35%, transparent); }
+.quadro-coluna[data-sobre='aceita'] { --fundo-da-coluna: color-mix(in srgb, var(--ultra) 9%, var(--mesa)); background: var(--fundo-da-coluna); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ultra) 40%, transparent); }
+.quadro-coluna[data-sobre='recusa'] { --fundo-da-coluna: color-mix(in srgb, var(--perigo) 7%, var(--mesa)); background: var(--fundo-da-coluna); box-shadow: 0 0 0 2px color-mix(in srgb, var(--perigo) 35%, transparent); }
 .quadro-fantasma { position: fixed; z-index: 60; pointer-events: none; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; transform: rotate(2deg); }
 .quadro-fantasma > .prod-card { align-self: stretch; box-shadow: var(--sombra-colada), 0 14px 32px color-mix(in srgb, var(--tinta) 22%, transparent); }
 .quadro-fantasma-nao { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; background: var(--tinta); color: var(--papel); font: 500 12px var(--sans); }
@@ -94,7 +106,7 @@
 /* no tablet e no celular deitado: as colunas mais justas (o quadro rola de lado); no celular em pé, tudo empilha */
 @media (max-width: 1000px) {
   .quadro-grade { --vao: 12px; --vao-do-conjunto: 20px; --larg: 272px; }
-  .quadro-coluna { --pad-da-coluna: 10px; padding: 12px 10px 14px; }
+  .quadro-coluna { --pad-da-coluna: 10px; --pad-de-cima: 12px; padding: 12px 10px 14px; }
 }
 @media (max-width: 600px) and (orientation: portrait) {
   .quadro-grade { flex-direction: column; align-items: stretch; overflow-x: visible; }
@@ -103,6 +115,14 @@
   .quadro-coluna { width: auto; }
 }
 @media (max-width: 600px) { .quadro-coluna-menu { width: 40px; height: 40px; } }
+/* no toque, o "+ pedido", a alça e o ⋮ no tamanho do dedo, sem crescer o topo (a sobra sai na margem negativa) */
+@media (pointer: coarse) {
+  .quadro-coluna-canto { align-self: stretch; }
+  .quadro-pedir, .quadro-coluna-menu { min-height: 44px; margin-block: -8px; }
+  .quadro-pedir { padding-inline: 6px; }
+  .quadro-coluna-menu { min-width: 44px; }
+  .quadro-coluna-topo > .alca-da-ordem { min-width: 44px; min-height: 44px; margin: -8px -12px -8px -14px; }
+}
 
 /* a Lista: o mesmo quadro em linhas, as colunas uma embaixo da outra, na largura toda */
 .quadro-caixa[data-linhas] .quadro-grade { flex-direction: column; align-items: stretch; overflow-x: visible; }

@@ -40,6 +40,9 @@
 .prod-pagina > * { flex: none; }
 .prod-cabeca h1 { font: 400 42px/1.05 var(--serifa); letter-spacing: -0.01em; margin: 0; color: var(--tinta); }
 .prod-cabeca { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; }
+/* nas Produções da arte, a cabeça só guarda o título para o leitor de tela (a lupa mora no topo): nenhuma faixa vazia
+   entre o topo e o quadro (auditoria, 12/12/2026) */
+.prod-cabeca.so-leitor { position: absolute; width: 1px; height: 1px; min-height: 0; overflow: hidden; clip-path: inset(50%); }
 /* o título e as ferramentas da linha de cima */
 .prod-titulo { display: flex; align-items: center; gap: 14px; min-width: 0; }
 .prod-ferramentas { flex: none; display: flex; align-items: center; gap: 6px; }

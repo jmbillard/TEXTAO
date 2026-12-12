@@ -166,15 +166,34 @@ export function MarcaDoAlvo({ k, estado, abrir }: { k: string; estado: 'aceita' 
   return null;
 }
 
-/** O aviso do arrasto recusado (#520, a `BalaoDaDica` aberta pelo código): perto do lugar do card, some sozinho. */
-function AvisoDoArrasto({ texto, x, y, fechar }: { texto: string; x: number; y: number; fechar: () => void }) {
+/** O aviso do arrasto recusado (#520, a `BalaoDaDica` aberta pelo código): abaixo do card que voltou (acima, se não
+    couber), sem cobrir o card; acompanha o card até a vaga dele assentar. Some sozinho. */
+function AvisoDoArrasto({ texto, de, fechar }: { texto: string; /** o id do card que voltou */ de: string; fechar: () => void }) {
+  const caixa = useRef<HTMLDivElement>(null);
+  const [onde, setOnde] = useState<{ x: number; y: number; lado: 'baixo' | 'cima' } | null>(null);
   useEffect(() => {
     const t = setTimeout(fechar, 5000);
     return () => clearTimeout(t);
   }, [texto, fechar]);
+  useLayoutEffect(() => {
+    const medir = () => {
+      const lugar = document.querySelector<HTMLElement>(`.quadro-lugar[data-de="${CSS.escape(de)}"]`);
+      if (!lugar) return;
+      const r = lugar.getBoundingClientRect();
+      // no meio da vaga que abre, a altura que o card vai ter (a do conteúdo)
+      const embaixo = r.top + Math.max(r.height, lugar.scrollHeight);
+      const h = caixa.current?.offsetHeight ?? 0;
+      const x = Math.max(12, Math.min(r.left, innerWidth - 292));
+      setOnde(embaixo + 8 + h <= innerHeight - 8 || r.top - 8 - h < 8 ? { x, y: embaixo + 8, lado: 'baixo' } : { x, y: r.top - 8 - h, lado: 'cima' });
+    };
+    medir();
+    // a marca do lugar volta ao tamanho do card enquanto a vaga abre: mede de novo quando ela assenta
+    const t = setTimeout(medir, DURACAO_VAGA + 40);
+    return () => clearTimeout(t);
+  }, [de, texto]);
   return (
-    <div className="quadro-aviso" role="alert" style={{ left: Math.max(12, Math.min(x, innerWidth - 292)), top: y }}>
-      <BalaoDaDica texto={texto} lado="baixo" />
+    <div ref={caixa} className="quadro-aviso" role="alert" style={{ left: onde?.x ?? 0, top: onde?.y ?? 0, visibility: onde ? undefined : 'hidden' }}>
+      <BalaoDaDica texto={texto} lado={onde?.lado ?? 'baixo'} />
       <span className="quadro-aviso-leitor">{texto}</span>
     </div>
   );
@@ -347,10 +366,45 @@ export function useNoCelularEmPe() {
   return sim;
 }
 
+/** O Kanban cabe na altura da janela e rola de pé por dentro, para o topo das colunas ficar preso (o `--altura-do-quadro`);
+    a grade marca se está rolada de pé (a fenda embaixo do topo) e se há colunas fora, de cada lado (o esmaecer da borda). */
+function useRolagemDoQuadro(quadro: React.RefObject<HTMLDivElement | null>) {
+  useLayoutEffect(() => {
+    const q = quadro.current;
+    if (!q) return;
+    const marcar = (nome: string, sim: boolean) => (sim ? q.setAttribute(nome, '') : q.removeAttribute(nome));
+    const medir = () => {
+      const topo = q.getBoundingClientRect().top + scrollY;
+      q.style.setProperty('--altura-do-quadro', `${Math.max(240, Math.floor(innerHeight - topo - 12))}px`);
+      ler();
+    };
+    const ler = () => {
+      marcar('data-rolado', q.scrollTop > 1);
+      marcar('data-mais-a-esquerda', q.scrollLeft > 1);
+      marcar('data-mais-a-direita', q.scrollWidth - q.clientWidth - q.scrollLeft > 1);
+    };
+    medir();
+    // o que está em cima do quadro pode estar abrindo a vaga (o topo dos achados): mede de novo quando ela assenta
+    const depois = setTimeout(medir, DURACAO_VAGA + 40);
+    const vigia = typeof ResizeObserver === 'function' ? new ResizeObserver(medir) : null;
+    vigia?.observe(q);
+    if (q.parentElement) vigia?.observe(q.parentElement);
+    q.addEventListener('scroll', ler, { passive: true });
+    addEventListener('resize', medir);
+    return () => {
+      clearTimeout(depois);
+      vigia?.disconnect();
+      q.removeEventListener('scroll', ler);
+      removeEventListener('resize', medir);
+    };
+  });
+}
+
 export function QuadroDasProducoes(p: PropsDoQuadro) {
   const { escolha, hoje, linhas = false, ladoALado = true } = p;
   const quadro = useRef<HTMLDivElement>(null);
   const emPe = useNoCelularEmPe();
+  useRolagemDoQuadro(quadro);
   const densidade = linhas && emPe ? 'linha' : 'card';
   const eixo = linhas || emPe ? 'y' : 'x';
   const todos = conjuntosDoQuadro(p.blocos, p.filmes);
@@ -377,7 +431,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
 
   // o arrasto
   const [noAr, setNoAr] = useState<NoAr | null>(null);
-  const [aviso, setAviso] = useState<{ texto: string; x: number; y: number } | null>(null);
+  const [aviso, setAviso] = useState<{ texto: string; de: string } | null>(null);
   const [volta, setVolta] = useState<{ c: CardDaProducao; de: { x: number; y: number }; para: { x: number; y: number }; largura: number } | null>(null);
   const [marcaQueFecha, setMarcaQueFecha] = useState<string | null>(null);
   const arrastou = useRef(false);
@@ -456,13 +510,19 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
       const caixa = q?.getBoundingClientRect();
       const antesX = q?.scrollLeft;
       const antesY = scrollY;
+      const antesTopo = q?.scrollTop;
       if (q && caixa) {
         if (ultimo.x > caixa.right - 48) q.scrollLeft += 18;
         else if (ultimo.x < caixa.left + 48) q.scrollLeft -= 18;
+        // o Kanban rola de pé por dentro (o topo das colunas preso)
+        if (q.scrollHeight > q.clientHeight) {
+          if (ultimo.y > caixa.bottom - 40) q.scrollTop += 18;
+          else if (ultimo.y < caixa.top + 40) q.scrollTop -= 18;
+        }
       }
       if (ultimo.y > innerHeight - 40) scrollBy(0, 18);
       else if (ultimo.y < 40) scrollBy(0, -18);
-      if (q?.scrollLeft !== antesX || scrollY !== antesY) atualizar();
+      if (q?.scrollLeft !== antesX || q?.scrollTop !== antesTopo || scrollY !== antesY) atualizar();
     }, 30);
     const largar = () => {
       clearTimeout(segurou);
@@ -512,7 +572,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
       // recusado (ou sem mudança): o card volta ao lugar; a recusa diz por quê
       setVolta({ c, de: { x: ev.clientX - (x0 - r.left), y: ev.clientY - (y0 - r.top) }, para: { x: onde.left, y: onde.top }, largura: r.width });
       setTimeout(() => setVolta(null), DURACAO_VAGA + 40);
-      if ('recusa' in resultado) setAviso({ texto: resultado.recusa, x: onde.left, y: onde.bottom + 8 });
+      if ('recusa' in resultado) setAviso({ texto: resultado.recusa, de: c.id });
     };
     addEventListener('pointermove', mover);
     addEventListener('pointerup', soltar);
@@ -763,7 +823,7 @@ export function QuadroDasProducoes(p: PropsDoQuadro) {
           {p.card(volta.c, { sigla: true, densidade })}
         </div>
       )}
-      {aviso && <AvisoDoArrasto texto={aviso.texto} x={aviso.x} y={aviso.y} fechar={() => setAviso(null)} />}
+      {aviso && <AvisoDoArrasto texto={aviso.texto} de={aviso.de} fechar={() => setAviso(null)} />}
     </section>
   );
 }

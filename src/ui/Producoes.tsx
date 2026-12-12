@@ -1931,7 +1931,7 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
     <div className="pagina producoes">
       {topo}
       <main ref={pagina} className="prod-pagina">
-        <div className="prod-cabeca">
+        <div className={edicao ? 'prod-cabeca' : 'prod-cabeca so-leitor'}>
           <div className="prod-titulo">
             {/* #520: nas Produções da arte, o título fica só para o leitor de tela */}
             <h1 className={edicao ? undefined : 'prod-titulo-leitor'}>Produções</h1>
