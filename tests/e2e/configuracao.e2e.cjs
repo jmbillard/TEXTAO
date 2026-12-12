@@ -2988,6 +2988,65 @@ async function atracoes(navegador, url, tema) {
 }
 const EDITORA = 'eva.editora@exemplo.com';
 
+/* ---------- a rolagem sem pulo (a barra do topo que volta, #232): rolando com a roda, a barra e a coluna das páginas só
+   se mexem com a rolagem, ou deslizando para um lado só na troca do estado da barra; nunca pulam nem tremem ---------- */
+async function rolagemSemPulo(navegador, url, tema) {
+  for (const largura of [1440, 1100]) {
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: largura, height: 560 }, colorScheme: tema }, { hash: '#/configuracao/sistema' });
+    await p.locator('.cfg-secao[data-secao="conexoes"]').waitFor();
+    await p.waitForTimeout(400);
+    // a cada quadro: a rolagem, o topo da barra (escondida inteira conta como -altura) e o da coluna, e se cada uma anima
+    await p.evaluate(() => {
+      const barra = document.querySelector('.configuracao > .barra-topo');
+      const coluna = document.querySelector('.cfg-coluna');
+      const quadros = [];
+      window.__rolagem = { quadros, ligado: true, trecho: 0 };
+      const olhar = () => {
+        const b = barra.getBoundingClientRect();
+        quadros.push({ y: scrollY, barra: Math.max(b.top, -b.height), coluna: coluna.getBoundingClientRect().top, animaBarra: barra.getAnimations().length > 0, animaColuna: coluna.getAnimations().length > 0, trecho: window.__rolagem.trecho });
+        if (window.__rolagem.ligado) requestAnimationFrame(olhar);
+      };
+      requestAnimationFrame(olhar);
+    });
+    await p.mouse.move(largura / 2 + 120, 300);
+    // os trechos: descer até o fim, subir até o alto e, no meio, o vai e volta curto (descer 300, subir 200);
+    // cada trecho numa direção só, com uma pausa no fim para o que anima terminar
+    const trechos = [[40, 20], [45, -20], [15, 20], [10, -20], [15, 20], [10, -20], [15, 20], [30, -20]];
+    for (const [i, [n, dy]] of trechos.entries()) {
+      await p.evaluate((t) => (window.__rolagem.trecho = t), i);
+      for (let k = 0; k < n; k++) {
+        await p.mouse.wheel(0, dy);
+        await p.waitForTimeout(20);
+      }
+      await p.waitForTimeout(350);
+    }
+    const quadros = await p.evaluate(() => ((window.__rolagem.ligado = false), window.__rolagem.quadros));
+    assert.ok(Math.max(...quadros.map((q) => q.y)) > 140, 'a página rola o bastante');
+    assert.ok(quadros.some((q, i) => i && q.y < quadros[i - 1].y && q.animaBarra), 'subindo, a barra volta deslizando');
+    // o que sobra do movimento depois do que a rolagem pede: parado (presa) ou junto com a página (no fluxo), ou entre
+    // os dois (a coluna que prende no meio do quadro)
+    const sobra = (d, dy) => d - Math.min(Math.max(d, Math.min(0, -dy)), Math.max(0, -dy));
+    for (const peca of ['barra', 'coluna']) {
+      const anima = peca === 'barra' ? 'animaBarra' : 'animaColuna';
+      const sinais = new Map();
+      for (let i = 1; i < quadros.length; i++) {
+        const [a, b] = [quadros[i - 1], quadros[i]];
+        const r = sobra(b[peca] - a[peca], b.y - a.y);
+        if (Math.abs(r) <= 0.5) continue;
+        const onde = `${peca} ${largura}: ${a[peca].toFixed(1)} → ${b[peca].toFixed(1)} com a rolagem ${a.y} → ${b.y}`;
+        assert.ok(a[anima] || b[anima], `${onde}: pulou sem animar`);
+        // animando, desliza para um lado só no trecho
+        const s = Math.sign(r);
+        assert.ok(!sinais.has(b.trecho) || sinais.get(b.trecho) === s, `${onde}: tremeu (voltou para o outro lado no mesmo trecho)`);
+        sinais.set(b.trecho, s);
+      }
+    }
+    assert.deepEqual(erros, [], `rolagem sem pulo ${largura}: erros na página`);
+    await ctx.close();
+  }
+  console.log(`ok: rolagem sem pulo ${tema === 'dark' ? 'escuro' : 'claro'}: rolando com a roda, a barra do topo e a coluna das páginas não pulam nem tremem`);
+}
+
 /* ---------- as transições (#232): a troca de página, a barra do topo que volta e o ícone do seletor ---------- */
 async function transicoes(navegador, url, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
@@ -3905,6 +3964,7 @@ async function principal() {
         if (tema === 'dark') for (const t of ['cadastro_registros', 'cadastro_cargas', 'cadastro_fila', 'cadastro_varreduras', 'keys_ignoradas']) s.db.exec(`DELETE FROM ${t}`);
         await atracoes(navegador, s.url, tema);
       }
+    if (rodar('rolagemSemPulo')) for (const tema of esquemasDaRodada()) await rolagemSemPulo(navegador, s.url, tema);
     if (rodar('transicoes')) for (const tema of esquemasDaRodada()) await transicoes(navegador, s.url, tema);
     if (rodar('paginasPorAssunto')) for (const tema of esquemasDaRodada()) await paginasPorAssunto(navegador, s.url, tema);
     if (rodar('escalaDaArte')) for (const tema of esquemasDaRodada()) await escalaDaArte(navegador, s.url, tema);

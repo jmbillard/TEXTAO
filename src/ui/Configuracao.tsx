@@ -104,10 +104,7 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
   } satisfies Record<IdDaPagina, ResumoDaPagina>;
 
   // a barra do topo que volta (#232): rolando para cima, ela reaparece presa no alto, deslizando
-  const estadoDoTopo = useTopoQueVolta();
-  const topoAntes = useRef(estadoDoTopo);
-  const animaOTopo = estadoDoTopo === 'voltou' || topoAntes.current === 'voltou';
-  topoAntes.current = estadoDoTopo;
+  const topoDaPagina = useTopoQueVolta();
   // a troca de página (#232): a página nova chega subindo de leve, como as listas que chegam; com o movimento reduzido,
   // troca sem animar
   const principal = useRef<HTMLElement>(null);
@@ -123,7 +120,7 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
   }, [vista]);
 
   return (
-    <div className={`pagina configuracao ${celular ? 'no-celular' : ''}`} data-topo={estadoDoTopo} data-topo-anima={animaOTopo || undefined}>
+    <div className={`pagina configuracao ${celular ? 'no-celular' : ''}`} data-topo={topoDaPagina.estado} data-topo-anima={topoDaPagina.anima || undefined}>
       {topo}
       <div className="cfg-casca">
         <ColunaDaConfiguracao paginas={paginas} aberta={aberta} resumos={resumos} irPara={irPara} celular={celular} />
