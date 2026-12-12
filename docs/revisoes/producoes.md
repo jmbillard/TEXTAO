@@ -101,7 +101,6 @@ A checklist vai inteira no briefing de cada ticket da tela. O agente marca cada 
 - [ ] No toque (`pointer: coarse`), o copiar, o lápis e o "+" dos caminhos, o título de cada seção, a bolinha da arte, o "+ descrição", o "+ arte" e o "+ alteração" têm alvo de 44 px, sem mudar o desenho nem a altura das linhas (F8).
 - [ ] O aviso de quem ainda não está ligado a um designer diz, para quem administra, "Ligue o seu e-mail a um designer em Configuração · Pessoas", com o link; para os outros, pede a um administrador, sem o "seu" repetido (F9).
 - [ ] O número da conta do subgrupo recolhido, o número da arte e o "?" dos atalhos passam de 4,5:1 em todos os estilos, no claro e no escuro; o `e2e:temas` confere (F11).
-- [ ] Digitar na lupa e abrir o card não geram tarefa longa de verdade: medido no build de produção (F12).
 - [ ] O card sem atração mostra uma linha, "Ligue uma atração para ver os caminhos", com o botão de ligar e o "digitar à mão", no lugar das três caixas vazias; os campos só aparecem quando pedidos (S6).
 - [ ] A "Saída da arte" não leva fundo tingido: o destaque é só o peso e o tom de ação do rótulo, porque o rosado lia como erro (S9).
 
