@@ -3,4 +3,4 @@
 .selo-da-praca svg { flex: none; }
 /* a do card leve: a tinta sobre o fundo do card, que aparece em qualquer tema e esquema (também no fundo do card
    prioritário) */
-.selo-da-praca[data-forma='etiqueta'] { flex: none; gap: 2px; padding: 0 5px 0 3px; border-radius: var(--raio-etiqueta); background: color-mix(in srgb, var(--tinta) 14%, transparent); color: var(--tinta2); font: 600 10.5px/17px var(--sans); letter-spacing: 0.02em; }
+.selo-da-praca[data-forma='etiqueta'] { flex: none; gap: 2px; padding: 0 5px 0 3px; border-radius: var(--raio-etiqueta); background: color-mix(in srgb, var(--tinta) 14%, transparent); color: var(--tinta); font: 600 10.5px/17px var(--sans); letter-spacing: 0.02em; }

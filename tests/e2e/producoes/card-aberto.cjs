@@ -85,6 +85,29 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
     await painel.locator('.pa-arte .cx').first().waitFor();
     // a linha do tempo começa fechada
     assert.equal(await painel.getByRole('button', { name: 'Linha do tempo', exact: true }).getAttribute('aria-expanded'), 'false', 'a linha do tempo começa fechada');
+    // 12/12: os títulos que abrem e fecham as seções (ícone, texto e setinha) na cor de destaque, 4,5:1 sobre o fundo do card
+    const contrasteDosTitulos = await painel.locator('.cu-rotulo h3 button[aria-expanded]').evaluateAll((botoes) => {
+      const ler = (c) => c.match(/[\d.]+/g).slice(0, 3).map(Number);
+      const lum = (rgb) => rgb.map((v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0);
+      const fundo = ler(getComputedStyle(document.querySelector('.card-aberto')).backgroundColor);
+      const ultra = getComputedStyle(document.documentElement).getPropertyValue('--ultra').trim();
+      return botoes.map((b) => {
+        const cor = getComputedStyle(b).color;
+        const [x, y] = [lum(ler(cor)), lum(fundo)].sort((m, n) => n - m);
+        return { nome: b.textContent.trim(), cor, ratio: (x + 0.05) / (y + 0.05), ultra };
+      });
+    });
+    assert.ok(contrasteDosTitulos.length >= 3, `${nome}: os títulos das seções estão na tela`);
+    for (const t of contrasteDosTitulos) assert.ok(t.ratio >= 4.5, `${nome}: o título "${t.nome}" na cor de destaque com 4,5:1 (deu ${t.ratio.toFixed(2)}, ${t.cor})`);
+    assert.equal(new Set(contrasteDosTitulos.map((t) => t.cor)).size, 1, `${nome}: todos os títulos na mesma cor`);
+    const tituloCaminhos = painel.getByRole('button', { name: 'Caminhos', exact: true });
+    await tituloCaminhos.focus();
+    await p.keyboard.press('Shift+Tab');
+    await p.keyboard.press('Tab');
+    assert.equal(await tituloCaminhos.evaluate((b) => getComputedStyle(b).textDecorationLine), 'underline', `${nome}: o título sublinha no foco do teclado`);
+    await p.mouse.move(0, 0);
+    await p.evaluate(() => document.activeElement?.blur());
+    assert.equal(await tituloCaminhos.evaluate((b) => getComputedStyle(b).textDecorationLine), 'none', `${nome}: sem sublinhado parado`);
     if (tema === 'light') {
       // a atração: a busca do cadastro
       await painel.getByRole('button', { name: 'Atração' }).click();
