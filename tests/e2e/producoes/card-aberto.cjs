@@ -94,7 +94,7 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
       await festa.locator('.prod-atracao, .prod-leve-atracao', { hasText: 'Domingo Show' }).waitFor();
       // o prazo (#222): o balão do prazo (o mesmo do card), o quinto dia, às 18h; #293: com o histórico, o balão abre
       // pelo calendário ao lado da sugestão, que fica no topo da lista (os dias são os botões com o dia no valor)
-      await painel.getByRole('button', { name: /^(sem prazo|definir o prazo|Escolher o prazo)$/ }).click();
+      await painel.getByRole('button', { name: /^(sem prazo|definir o prazo|outro dia)$/ }).click();
       const balao = p.getByRole('dialog', { name: /^Prazo de Festa na Praça/ });
       const dia = balao.locator('li button[data-valor^="20"]').nth(4);
       const rotulo = `${await nomeDoDia(dia)} · 18h`;

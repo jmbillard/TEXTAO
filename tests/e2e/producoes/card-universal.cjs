@@ -1,7 +1,7 @@
 // O card aberto universal: anexos, descrição, roteiro, atração e prazo (#233).
 const assert = require('node:assert/strict');
 const { itensDoMenuDoCard, letraAMao, textosInclinados, rolagemNosCantos, semCheckVerde } = require('../coerencia.cjs');
-const { CHEFE, COMPUTADOR, EDU, LIA, PDF_DE_MENTIRA, abrir, abrirOTempo, capturarOCard, cardDe, devices, semAsLeituras, semRolagemDeLado, textos } = require('./comum.cjs');
+const { CHEFE, COMPUTADOR, EDU, LIA, PDF_DE_MENTIRA, abrir, abrirOTempo, capturarOCard, cardDe, devices, semAsLeituras, semRolagemDeLado, textos, umCalendarioSoNaLinhaDoPrazo } = require('./comum.cjs');
 const { esquemasDaRodada } = require('../variantes.cjs');
 
 /** A mudança a caminho: o botão desligado ou, sem os botões (#402), o card ocupado. */
@@ -279,105 +279,6 @@ async function oRoteiroUmaVez({ p, painel, secao, nome, capturar }) {
 }
 
 /**
- * #366: a Lia sem a escala da arte (o padrão sem turno): a diária da Festa é "sem escala", com o nome dela no title, só
- * para a arte; o editor não vê as diárias. Nas duas visões, no computador e no celular, no claro e no escuro, com as
- * capturas. A escala volta no fim. Os designers da peça são os de agora e os que já entraram e saíram (#225): na
- * sequência toda, o card aberto (#160) atribui o Caio à Festa e tira de novo; #394: como ele ficou menos de 1 hora (pegou
- * e saiu), não entra no title.
- */
-async function semEscalaNoCard(navegador, url, api, db, festaId) {
-  // (#225: o Caio conta se já entrou na Festa, mesmo tendo saído; #394: mas não quando ficou menos de 1 hora, pegou e
-  // saiu, como o card aberto faz na sequência toda)
-  const idas = db.prepare("SELECT tipo, quando FROM eventos WHERE producao_id = ? AND ((tipo = 'designer-entrou' AND depois = 'Caio Prates') OR (tipo = 'designer-saiu' AND antes = 'Caio Prates')) ORDER BY quando").all(festaId);
-  let caioFicou = 0;
-  for (let i = 0; i < idas.length; i++) if (idas[i].tipo === 'designer-entrou') caioFicou += Date.parse(idas[i + 1]?.tipo === 'designer-saiu' ? idas[i + 1].quando : new Date().toISOString()) - Date.parse(idas[i].quando);
-  const caioConta = idas.length > 0 && caioFicou >= 3_600_000;
-  const titulo = `Sem escala: ${caioConta ? 'Lia Moraes e Caio Prates' : 'Lia Moraes'}`;
-  const padrao = (corpo) => fetch(`${api}/escala-da-arte/padrao`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': CHEFE, 'content-type': 'application/json' }, body: JSON.stringify({ email: LIA, ...corpo }) });
-  assert.equal((await padrao({ turno: null, dias: [] })).status, 200, 'a Lia sem escala');
-  for (const funcao of ['designer', 'editor'])
-    for (const [tela, opcoes] of [['computador', { viewport: { width: 1440, height: 900 } }], ['celular', devices['iPhone 13']]])
-      for (const tema of esquemasDaRodada()) {
-        const nome = `${funcao}-${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
-        const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/designer/producoes', { email: funcao === 'designer' ? LIA : EDU });
-        await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
-        const sp = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
-        if (await sp.count()) {
-          await (tela === 'celular' ? sp.tap() : sp.click());
-          await p.locator('.prod-bloco:not(.recolhido)[data-praca="SP"]').waitFor();
-        }
-        const festa = cardDe(p, 'Festa na Praça').locator('.prod-claquete');
-        await festa.scrollIntoViewIfNeeded();
-        await (tela === 'celular' ? festa.tap() : festa.click());
-        const painel = p.getByRole('dialog');
-        await painel.locator(':is(.cu-colunas, .cu-corpo-do-card)').waitFor();
-        await painel.locator('.cu-linha .cu-praca').waitFor();
-        if (funcao === 'designer') {
-          const diaria = painel.locator('.cu-linha .cu-diarias');
-          await diaria.waitFor();
-          assert.equal(await diaria.textContent(), 'sem escala', `${nome}: "sem escala", e não 0`);
-          assert.equal(await diaria.getAttribute('data-dica'), titulo, `${nome}: quem está sem escala no title`);
-        } else assert.equal(await painel.locator('.cu-diarias').count(), 0, `${nome}: o editor não vê as diárias`);
-        await semRolagemDeLado(p, `${nome}: o card sem escala`);
-        await capturarOCard(p, `366-sem-escala-${nome}`);
-        assert.deepEqual(erros, []);
-        await ctx.close();
-      }
-  assert.equal((await padrao({ turno: 'manha', dias: [0, 1, 2, 3, 4, 5, 6] })).status, 200, 'a escala da Lia de volta');
-  console.log('ok (#366): sem a escala da arte, a diária é "sem escala", com quem está sem escala no title; o editor não vê');
-}
-
-/**
- * #383: o papel da Lia (o Produtor do design) sem ponto: a escala dela só com os dias (todos), e a Festa, que ela pegou
- * há dois dias, conta 1 diária inteira por dia trabalhado, sem fração de hora; #394: a ponta (anteontem, ou hoje) só
- * conta com meio dia ou mais: ontem e uma das pontas, "2 diárias até agora" (às 12h em ponto, as duas). O editor não vê as diárias. Nas duas visões, no computador e no celular, no claro e no escuro, com as capturas.
- * A marca e a escala voltam no fim.
- */
-async function semPontoNoCard(navegador, url, api) {
-  const comoChefe = (caminho, corpo, method = 'POST') => fetch(`${api}${caminho}`, { method, headers: { 'cf-access-authenticated-user-email': CHEFE, 'content-type': 'application/json' }, body: JSON.stringify(corpo) });
-  const ponto = (liga) => comoChefe('/configuracao/papeis', { acao: 'ponto', papel: 'produtor', liga });
-  const desligou = await ponto(false);
-  assert.equal(desligou.status, 200, await desligou.clone().text());
-  assert.equal((await desligou.json()).papel.batePonto, false, 'o Produtor do design sem ponto');
-  const padrao = await comoChefe('/escala-da-arte/padrao', { email: LIA, turno: 'manha', dias: [0, 1, 2, 3, 4, 5, 6] }, 'PUT');
-  assert.equal((await padrao.json()).padrao.turno, null, 'sem ponto, o padrão guarda só os dias');
-  // #394: o pegou foi há 48 horas: a ponta de anteontem tem 24h menos a hora de agora; a de hoje, a hora de agora
-  const [hh, mm] = new Date().toLocaleTimeString('en-GB', { timeZone: 'America/Sao_Paulo', hour12: false }).split(':').map(Number);
-  const agoraEmHoras = hh + mm / 60;
-  const esperadas = 1 + (24 - agoraEmHoras >= 12 ? 1 : 0) + (agoraEmHoras >= 12 ? 1 : 0);
-  for (const funcao of ['designer', 'editor'])
-    for (const [tela, opcoes] of [['computador', { viewport: { width: 1440, height: 900 } }], ['celular', devices['iPhone 13']]])
-      for (const tema of esquemasDaRodada()) {
-        const nome = `${funcao}-${tela}-${tema === 'dark' ? 'escuro' : 'claro'}`;
-        const { ctx, p, erros } = await abrir(navegador, url, { ...opcoes, colorScheme: tema }, '#/designer/producoes', { email: funcao === 'designer' ? LIA : EDU });
-        await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
-        const sp = p.locator('.prod-bloco.recolhido[data-praca="SP"]');
-        if (await sp.count()) {
-          await (tela === 'celular' ? sp.tap() : sp.click());
-          await p.locator('.prod-bloco:not(.recolhido)[data-praca="SP"]').waitFor();
-        }
-        const festa = cardDe(p, 'Festa na Praça').locator('.prod-claquete');
-        await festa.scrollIntoViewIfNeeded();
-        await (tela === 'celular' ? festa.tap() : festa.click());
-        const painel = p.getByRole('dialog');
-        await painel.locator(':is(.cu-colunas, .cu-corpo-do-card)').waitFor();
-        await painel.locator('.cu-linha .cu-praca').waitFor();
-        if (funcao === 'designer') {
-          const diaria = painel.locator('.cu-linha .cu-diarias');
-          await diaria.waitFor();
-          assert.equal(await diaria.textContent(), `${esperadas} diárias até agora`, `${nome}: um dia inteiro por dia trabalhado; a ponta, com meio dia ou mais`);
-        } else assert.equal(await painel.locator('.cu-diarias').count(), 0, `${nome}: o editor não vê as diárias`);
-        await semRolagemDeLado(p, `${nome}: o card sem ponto`);
-        await capturarOCard(p, `383-sem-ponto-${nome}`);
-        assert.deepEqual(erros, []);
-        await ctx.close();
-      }
-  assert.equal((await ponto(true)).status, 200, 'o ponto do Produtor do design de volta');
-  assert.equal((await comoChefe('/escala-da-arte/padrao', { email: LIA, turno: 'manha', dias: [0, 1, 2, 3, 4, 5, 6] }, 'PUT')).status, 200, 'a escala da Lia de volta');
-  console.log(`ok (#383, #394): o papel sem ponto conta 1 diária inteira por dia trabalhado no card, a ponta com meio dia ou mais ("${esperadas} diárias até agora"); o editor não vê`);
-}
-
-/**
  * #233, o card aberto universal nas Produções, nos dois papéis. A designer (a Lia, Produtora do design) vê as Artes, as
  * Alterações e os Anexos na coluna larga, a ficha e o resto ao lado; o fogo; os três caminhos (as bases, a saída da arte
  * em destaque e o projeto), sem a troca Windows / Mac, pela atração do cadastro, e sem atração o pedaço que falta
@@ -474,9 +375,9 @@ async function oCardUniversal(navegador, url, db, api, trelloFalso, chamadasAoTr
           assert.deepEqual(st, cv, `${nome}: o Status no mesmo peso e tamanho do balão da conversa`);
           assert.ok(await botaoDoStatus.boundingBox().then((b) => b.y >= area.y + 2), `${nome}: o Status inteiro`);
         }
-        // as diárias da peça (#225), discretas, só para a arte (e a coordenação); a peça em andamento, "até agora"
-        if (funcao === 'designer') assert.match(await painel.locator('.cu-linha .cu-diarias').textContent(), /^\d+(,\d+)? diárias? até agora$/);
-        else assert.equal(await painel.locator('.cu-diarias').count(), 0, `${nome}: o editor não vê as diárias`);
+        // as diárias não aparecem no card (a conta fica na API e no Panorama), e a linha das datas tem um calendário só
+        assert.equal(await painel.getByText(/diárias?/i).count(), 0, `${nome}: sem as diárias no card`);
+        await umCalendarioSoNaLinhaDoPrazo(painel, nome);
         // o tempo e o selo do roteiro, à vista (o editor fecha a chamada no tempo). #441: na linha da versão do texto (no
         // celular, recolhido, ao lado de "Texto do roteiro")
         // (#459: o Roteiro do editor também começa recolhido, entre as seções)
@@ -729,8 +630,6 @@ async function oCardUniversal(navegador, url, db, api, trelloFalso, chamadasAoTr
   assert.equal(await painel.locator('.cu-dobra').first().evaluate((e) => getComputedStyle(e).transitionDuration), '0s', 'a dobra não anima');
   assert.deepEqual(erros, []);
   await ctx.close();
-  await semEscalaNoCard(navegador, url, api, db, festaId);
-  await semPontoNoCard(navegador, url, api);
   console.log('ok: o card aberto universal nas Produções (#233): a ordem pelo papel, as duas colunas, os três caminhos pela atração, o redator e o balão, o "abrir a revisão" no pé do texto, as seções guardadas, e o editor só lendo, sem projeto, sem fogo e sem Trello');
 }
 
@@ -739,4 +638,4 @@ const passos = [
   ['oCardUniversal', (c) => oCardUniversal(c.navegador, c.url, c.db, c.api, c.trelloFalso, c.chamadasAoTrello)],
 ];
 
-module.exports = { passos, funcoes: { osAnexos, aDescricao, aDescricaoNaColuna, oRoteiroUmaVez, semEscalaNoCard, semPontoNoCard, oCardUniversal } };
+module.exports = { passos, funcoes: { osAnexos, aDescricao, aDescricaoNaColuna, oRoteiroUmaVez, oCardUniversal } };

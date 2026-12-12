@@ -23,6 +23,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('../tour.e2e.cjs');
 const { esquemasDaRodada } = require('../variantes.cjs');
+const { umCalendarioSoNaLinhaDoPrazo } = require('./comum.cjs');
 const RAIZ = join(__dirname, '..', '..', '..');
 
 let chromium, devices;
@@ -177,6 +178,9 @@ async function osCaminhosDoFilme(navegador, s) {
           await tocar(alvo);
           const painel = p.getByRole('dialog');
           await painel.locator('.cu-corpo-do-card').waitFor();
+          // sem as diárias, e a linha das datas com um calendário só
+          confere((await painel.getByText(/diárias?/i).count()) === 0, `${nome}: sem as diárias no card`);
+          if (!ANTES) await umCalendarioSoNaLinhaDoPrazo(painel, nome);
           const secao = painel.locator('.cu-secao[data-secao="caminhos"]');
           await secao.waitFor();
           const botao = secao.locator('.cu-rotulo button');

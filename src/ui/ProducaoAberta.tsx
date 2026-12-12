@@ -94,7 +94,6 @@ import { nomeESeloNaTela, type VersoesDaChamada } from '../modelo/versoesDoRotei
 import { useCodigoDasVersoes } from './CodigoDasVersoes';
 import { diaComASemana, diaEscrito as diaRelativo } from '../modelo/prazo';
 import { tempoDoRoteiro } from '../modelo/trecho';
-import { diariasEscritas, tituloDoSemEscala } from '../modelo/diarias';
 import { pessoaPeloNome } from '../modelo/cardResumido';
 import { seloCurto } from '../modelo/vocabularios';
 import { hashDaPauta } from './pecasDaPauta';
@@ -1605,8 +1604,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
                     <dd className="cu-pessoas">{pessoa(editorDaFicha, 'Editor', undefined, ehVoce(editorDaFicha, voceEditor))}</dd>
                   </div>
                 )}
-            {/* #441: PRAZO: o calendário e a data ("sem prazo" quando falta), a praça e as diárias (#225, para a arte e a
-                coordenação; #366: "sem escala", com os nomes no title) */}
+            {/* #441: PRAZO: o calendário e a data ("sem prazo" quando falta) e a praça */}
             <div className="cu-par">
               <RotuloDaFicha icone="calendario">Prazo</RotuloDaFicha>
               <dd>
@@ -1622,11 +1620,6 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
                     </span>
                   ) : (
                     card.praca ? <SeloDaPraca praca={card.praca} forma="solta" className="cu-praca" tam={12} /> : <span className="cu-praca">sem praça</span>
-                  )}
-                  {(daArte || pode('pauta')) && lida?.diarias && diariasEscritas(lida.diarias) && (
-                    <span className="cu-diarias" title={tituloDoSemEscala(lida.diarias.semEscala)}>
-                      {diariasEscritas(lida.diarias)}
-                    </span>
                   )}
                 </p>
               </dd>

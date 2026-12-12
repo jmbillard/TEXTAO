@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
-const { visualizacao, CAPTURAS, COMPUTADOR, DIA, EDU, LIA, abrir, assentou, calmo, capturarOCardEm, card, cardDe, coluna, devices, dm, ladoALado, nomeDoDia, semRolagemDeLado, textos, pedirNaPraca } = require('./comum.cjs');
+const { visualizacao, CAPTURAS, COMPUTADOR, DIA, EDU, LIA, abrir, assentou, calmo, capturarOCardEm, umCalendarioSoNaLinhaDoPrazo, card, cardDe, coluna, devices, dm, ladoALado, nomeDoDia, semRolagemDeLado, textos, pedirNaPraca } = require('./comum.cjs');
 const { esquemasDaRodada, temasDaRodada } = require('../variantes.cjs');
 
 /**
@@ -217,10 +217,14 @@ async function oPrazoSugerido(navegador, url, chamadasAoTrello, db) {
         assert.match((await sugerido.textContent()).replace(/\s+/g, ' ').trim(), /^prazo (hoje|amanhã|[a-zá]{3} \d{1,2}\/\d{1,2}) · 18h$/, `${nome}: a sugestão no lugar do "definir o prazo"`);
         assert.equal(await painel.getByRole('button', { name: 'definir o prazo' }).count(), 0, `${nome}: sem o "definir o prazo"`);
         assert.equal(await sugerido.evaluate((b) => getComputedStyle(b).borderTopStyle), 'dashed', `${nome}: a sugestão tracejada`);
+        // o calendário só no começo da linha; o botão do balão diz o que faz, em texto (nunca um segundo calendário solto)
+        await umCalendarioSoNaLinhaDoPrazo(painel, `${nome}: a sugestão`);
+        assert.equal(await painel.getByRole('button', { name: 'outro dia' }).count(), 1, `${nome}: o botão "outro dia" ao lado da sugestão`);
+        assert.equal(await painel.getByText(/diárias?/i).count(), 0, `${nome}: sem as diárias no card`);
         await semRolagemDeLado(p, `${nome}: a sugestão`);
         if (PASTA) await capturarOCardEm(p, join(PASTA, `${nome}-sugestao.png`));
         // o balão, pelo calendário ao lado: a sugestão no topo
-        await tocar(painel.getByRole('button', { name: 'Escolher o prazo' }));
+        await tocar(painel.getByRole('button', { name: 'outro dia' }));
         const balao = p.getByRole('dialog', { name: /^Prazo de Festa na Praça/ });
         await balao.waitFor();
         const itens = balao.locator('li button');
