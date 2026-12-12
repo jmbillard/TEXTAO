@@ -255,14 +255,26 @@ function HojeEmColunas() {
         </GrupoDoHoje>
       }
       chegou={
-        <GrupoDoHoje id="chegou" icone="baixar" titulo="Chegou" n={1} rotulo="1 card sem designer" corpo="caixa" recolhe={{ recolhido, alternar: () => setRecolhido((r) => !r) }}>
+        <GrupoDoHoje id="chegou" icone="baixar" titulo="Chegou" n={1} rotulo="1 card sem designer" corpo="cartao" recolhe={{ recolhido, alternar: () => setRecolhido((r) => !r) }}>
           <ul className="hoje-lista"><CardDaTela c={card({ id: 'v-c', etapa: 'entrada', designers: [] })} hoje={HOJE} acoes={null} abrir={nada} forma={{ forma: 'item' }} /></ul>
         </GrupoDoHoje>
       }
       lado={
-        <GrupoDoHoje id="avisos" icone="comentario" titulo="Avisos" n={1} rotulo="1 aviso" corpo="recuado">
-          <p className="suave">Beto citou você em Show da Noite.</p>
-        </GrupoDoHoje>
+        <Vagas itens={['avisos']} chave={(k) => k}>
+          {() => (
+            <GrupoDoHoje id="avisos" icone="comentario" titulo="Avisos" n={1} rotulo="1 aviso" corpo="cartao">
+              <ul className="hoje-lista">
+                <li className="aviso-curto">
+                  <Bolinha p={BETO} />
+                  <span className="aviso-curto-abre">
+                    <span className="aviso-curto-quem"><b>Beto</b> citou você · 9h58</span>
+                    <span className="aviso-curto-frase">“Confere a arte do Show da Noite?”</span>
+                  </span>
+                </li>
+              </ul>
+            </GrupoDoHoje>
+          )}
+        </Vagas>
       }
     />
   );
@@ -981,7 +993,10 @@ export const VITRINE: Record<string, NaVitrine> = {
   },
   CabecaQueRecolhe: {
     grupo: 'card',
-    variacoes: [v('a cabeça', () => <ComAlternar>{(r, alt) => <CabecaQueRecolhe id="vitrine-cabeca" corpo="vitrine-corpo" titulo="Meus cards" sub="o que está com você" n={4} recolhido={r} alternar={alt} />}</ComAlternar>, { largo: true })],
+    variacoes: [
+      v('a cabeça', () => <ComAlternar>{(r, alt) => <CabecaQueRecolhe id="vitrine-cabeca" corpo="vitrine-corpo" titulo="Meus cards" sub="o que está com você" n={4} recolhido={r} alternar={alt} />}</ComAlternar>, { largo: true }),
+      v('a seta na ponta', () => <ComAlternar>{(r, alt) => <CabecaQueRecolhe id="vitrine-cabeca-ponta" corpo="vitrine-corpo-ponta" titulo="Chegou" icone="baixar" n={2} seta="na-ponta" recolhido={r} alternar={alt} />}</ComAlternar>, { largo: true }),
+    ],
   },
   Dobra: {
     grupo: 'card',
@@ -1091,7 +1106,7 @@ export const VITRINE: Record<string, NaVitrine> = {
     grupo: 'listas',
     variacoes: [
       v('as colunas', () => <HojeEmColunas />, { largo: true }),
-      v('recolhido', () => <ComValor inicial={true}>{(r, m) => <GrupoDoHoje id="chegou" icone="baixar" titulo="Chegou" n={5} rotulo="5 cards sem designer" corpo="caixa" recolhe={{ recolhido: r, alternar: () => m(!r) }}><p className="suave">Cinco cards sem designer.</p></GrupoDoHoje>}</ComValor>, { largo: true }),
+      v('recolhido', () => <ComValor inicial={true}>{(r, m) => <GrupoDoHoje id="chegou" icone="baixar" titulo="Chegou" n={5} rotulo="5 cards sem designer" corpo="cartao" recolhe={{ recolhido: r, alternar: () => m(!r) }}><p className="suave">Cinco cards sem designer.</p></GrupoDoHoje>}</ComValor>, { largo: true }),
     ],
   },
   GradeDeCards: {
