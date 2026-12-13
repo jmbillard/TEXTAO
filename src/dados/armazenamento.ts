@@ -79,6 +79,9 @@ export interface Resumo {
   avisos?: { n: number; mencao: boolean };
   /** A aprovação do escrito (#425): o estado; ausente sendo escrito e nunca mandado. */
   aprovacao?: EstadoDaAprovacao;
+  /** #571: a etapa da Produção que o roteiro herdou (o envio "herdado", #426 e #347) e que espera a revisão; ausente
+      nos outros. Entregue, o roteiro sai da conta da Fila e da tecla R, mas continua na lista dela. */
+  etapaDaProducao?: 'entrada' | 'produzindo' | 'entregue';
 }
 export interface EnvioTrello {
   /** "duplicado": a claquete já tinha entrado hoje na produção da arte (pelo upload antigo). "herdado" (#347): o
@@ -1076,7 +1079,7 @@ export async function mandarParaTrello(roteiro: Roteiro, deNovo = false) {
   // vai no PDF (sublinhada, como no roteiro), fora do checklist; o servidor guarda no acervo da atração as confirmadas
   // (da próxima vez, ela já vem riscada). A que não vai ser produzida nem vai para o card (o PDF é o original, ela
   // continua lá). Cada arte leva a sua complexidade; o servidor calcula a maior das que vão ser produzidas para o card
-  return pedir<{ estado: EnvioTrello['estado']; url?: string; avisos?: string[]; erro?: string }>(`/api/roteiros/${encodeURIComponent(roteiro.id)}/trello`, {
+  return pedir<{ estado: EnvioTrello['estado']; url?: string; avisos?: string[]; erro?: string; nasceu?: boolean }>(`/api/roteiros/${encodeURIComponent(roteiro.id)}/trello`, {
     method: 'POST',
     body: JSON.stringify({ artes: artesParaOCard(saida, roteiro.meta), texto: saida.texto.completo, deNovo }),
   });
@@ -1597,7 +1600,7 @@ export async function conectar(perfil: Pessoa | null): Promise<Conexao> {
 import type { SecaoDaDuplicada } from '../modelo/duplicadas';
 import type { Etapa, PainelDaMeta } from '../modelo/andamento';
 import { type ClaqueteParaEscolher, type DeForaDaPauta, type DiaDaPauta, type FiltroDaPauta, type LeituraDaPauta, type LinhaDaPauta, type SemanaDaPauta, type Turno } from '../modelo/pauta';
-import type { AusenciaMarcada, EdicaoDoDia, ItemQuePrecisa, PanoramaDoDia, PautaDeAmanha, PessoaDaEquipe, ProximoDoEditor, RoteirosDoRedator } from '../modelo/hoje';
+import type { AusenciaMarcada, EdicaoDoDia, ItemQuePrecisa, PanoramaDoDia, PautaDeAmanha, PessoaDaEquipe, ProximoDoEditor, RoteirosDoRedator, TrabalhoNaEquipe } from '../modelo/hoje';
 import type { EquipeDaEscala, EscalaDaEquipe, MinhaEscala } from '../modelo/minhaEscala';
 import type { DiaDaEscala, PosicaoDaEscala, TurnoDaEscala } from '../modelo/escala';
 import type { EscalaDaArte, ExcecaoDaArte, PadraoDaArte } from '../modelo/escalaDaArte';
@@ -2340,6 +2343,8 @@ export interface LeituraDoHoje {
       A equipe hoje (pela escala da arte) e os designers ativos, para o Atribuir */
   panorama?: PanoramaDoDia;
   equipe?: PessoaDaEquipe[];
+  /** #573: o total d'A equipe hoje, cada card uma vez (o de dois designers também) */
+  totalDaEquipe?: TrabalhoNaEquipe;
   designers?: string[];
   /** a Minha escala (#320): as equipes da pessoa (as abas da escala da equipe) e, de cada escala que ela tem (a da arte,
       a da edição), a semana e os próximos plantões; sem escala, não vem */

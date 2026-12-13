@@ -450,7 +450,9 @@ export function andamentoDaProducao(l) {
 }
 
 /** O que o card da tela de produções (#109) lê da Produção, com a atração do Roteiro ligado. */
-export const DA_TELA = `SELECT p.id, p.claquete, p.praca, p.etapa, p.complexidade, p.marcador, p.designers, p.artes, p.artes_marcadas, p.artes_novas, p.artes_apagadas, p.artes_renomeadas, p.artes_quantidade, p.designers_das_artes, p.prioridade, p.prioridade_a_mao, p.entrada_em, p.criada_em, p.entrega_em, p.exibicao_em, p.prazo_em, p.atracao, p.card_id, p.fora_do_trello, p.filme_id, p.filme_titulo, p.card_de_filme, p.etiquetas_trello, r.meta AS roteiro_meta,
+export const DA_TELA = `SELECT p.id, p.claquete, p.praca, p.etapa, p.complexidade, p.marcador, p.designers, p.artes, p.artes_marcadas, p.artes_novas, p.artes_apagadas, p.artes_renomeadas, p.artes_quantidade, p.designers_das_artes, p.prioridade, p.prioridade_a_mao, p.entrada_em, p.criada_em, p.entrega_em, p.exibicao_em, p.prazo_em, p.atracao, p.card_id, p.fora_do_trello, p.filme_id, p.filme_titulo, p.card_de_filme, p.etiquetas_trello, r.meta AS roteiro_meta, p.roteiro_id,
+  -- #571: o envio do Roteiro ligado: "herdado" é a revisão que ainda falta (o "falta revisar" do card)
+  (SELECT e.estado FROM envios e WHERE e.roteiro_id = p.roteiro_id) AS envio_do_roteiro,
   -- o primeiro envio do card ou do Roteiro: as duas buscas separadas, cada uma no índice dela (com o OR, o SQLite lia os
   -- envios todos para cada Produção, e a tela de produções levava meio segundo só nisso)
   COALESCE((SELECT x.por_email FROM (SELECT e.por_email, e.em FROM envios e WHERE e.card_id = p.card_id UNION ALL SELECT e.por_email, e.em FROM envios e WHERE e.roteiro_id = p.roteiro_id) x ORDER BY x.em LIMIT 1),
@@ -590,8 +592,9 @@ const daLinha = (l) => ({
  *   fez a ação do Trello aparece com o nome do cadastro)
  * @param membroDoToken () => o id do membro do Trello dono do token (#399: a ação dele e a da automação aparecem como
  *   "automação do Trello", ou com quem fez de verdade); null enquanto não se sabe
+ * @param comTrello () => o Trello está configurado (#582)? Sem ele, nenhuma Produção é "sem card": o card não existe
  */
-export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello = () => [] } = {}) {
+export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello = () => [], comTrello = () => true } = {}) {
   criarTabelaDasProducoes(db);
   const q = {
     total: db.prepare('SELECT COUNT(*) AS n FROM producoes'),
@@ -821,8 +824,8 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
        VALUES (?, ?, ?, 'entrada', ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
     ),
     apagarDoPedido: db.prepare('DELETE FROM producoes WHERE id = ?'),
-    // #426: a Produção que nasce na aprovação do roteiro escrito no PROMeiro, ligada à cópia da fila
-    criarDaAprovacao: db.prepare(
+    // #426, #584: a Produção que nasce sem card (a aprovação do escrito, o Enviar do roteiro de fora sem o Trello)
+    criarSemCard: db.prepare(
       `INSERT INTO producoes (id, claquete, praca, etapa, artes, artes_quantidade, entrada_em, exibicao_em, card_id, roteiro_id, atracao, texto_visto, arquivada, criada_em, atualizada_em)
        VALUES (?, ?, ?, 'entrada', ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
     ),
@@ -2179,7 +2182,7 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
         exibe,
         // quem criou a Produção (quem mandou o card pelo PROMeiro): também define o prazo dela (#222)
         ...(l.criada_por ? { criadaPor: String(l.criada_por).trim().toLowerCase() } : {}),
-        semCard: !l.card_id,
+        semCard: !l.card_id && comTrello(),
         // o card que não está mais no Trello (#297): a etiqueta "fora do Trello" no lugar do botão
         ...(l.card_id && lerForaDoTrello(l.fora_do_trello) ? { foraDoTrello: true } : {}),
         // a Produção ligada a um filme (#217): o vínculo do pôster; o bloco vem das praças sem opção no Trello (#282)
@@ -2199,6 +2202,8 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
         ...comALetraEVersao(l),
         // o redator e o editor do Roteiro ligado (#210), só quando ele diz
         ...pessoasDoRoteiro(l),
+        // #571: o Roteiro ligado ainda espera a revisão (o envio herdado): o card diz "falta revisar" e leva a ela
+        ...(l.roteiro_id && l.envio_do_roteiro === ENVIO_HERDADO ? { faltaRevisar: String(l.roteiro_id) } : {}),
       };
     };
   }
@@ -2430,19 +2435,20 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
       return id;
     },
     /**
-     * A Produção que nasce na aprovação do roteiro escrito no PROMeiro (#426, ADR 0013), na Entrada da praça, ligada à
-     * cópia da fila (`roteiro`), com as artes do texto aprovado (o visto do texto, para a revisão levar o que mudar). Com
-     * o Trello, ela nasce pelo card (o envio); sem ele, nasce aqui, sem card. Os eventos: "criada" e o "aprovou".
+     * A Produção que nasce no PROMeiro, sem card (ADR 0013), na Entrada da praça, ligada ao roteiro da fila (`roteiro`),
+     * com as artes do texto (o visto do texto, para a revisão levar o que mudar). Nasce assim na aprovação do roteiro
+     * escrito no PROMeiro (#426, `aprovou`) e, sem o Trello, no Enviar da revisão do roteiro de fora (#584). Os eventos:
+     * "criada" e, na aprovação, o "aprovou".
      * @returns o id
      */
-    criarDaAprovacao({ claquete, praca, artes, atracao = null, exibicao = null, roteiro, cardId = null, quem }) {
+    criarSemCard({ claquete, praca, artes, atracao = null, exibicao = null, roteiro, cardId = null, quem, aprovou = false }) {
       const id = randomUUID();
       const em = new Date().toISOString();
       db.exec('BEGIN');
       try {
-        q.criarDaAprovacao.run(id, claquete, praca, JSON.stringify(artes), artes.length, em, exibicao, cardId, roteiro, atracao, JSON.stringify(artes), em, em);
+        q.criarSemCard.run(id, claquete, praca, JSON.stringify(artes), artes.length, em, exibicao, cardId, roteiro, atracao, JSON.stringify(artes), em, em);
         q.anotarDoPROMeiro.run(randomUUID(), id, 'criada', null, null, 'entrada', quem.email, quem.nome, em, ORIGEM_PROMEIRO, null, em);
-        q.anotarDoPROMeiro.run(randomUUID(), id, 'aprovacao', 'aprovou', null, null, quem.email, quem.nome, em, ORIGEM_PROMEIRO, null, em);
+        if (aprovou) q.anotarDoPROMeiro.run(randomUUID(), id, 'aprovacao', 'aprovou', null, null, quem.email, quem.nome, em, ORIGEM_PROMEIRO, null, em);
         db.exec('COMMIT');
       } catch (e) {
         db.exec('ROLLBACK');

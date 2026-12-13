@@ -5,10 +5,12 @@ import {
   type GrupoDasProducoes,
 } from "../modelo/visoesDasProducoes";
 import type { CardDaProducao } from "../modelo/producoesPorPraca";
+import type { TrabalhoNaEquipe } from "../modelo/hoje";
 import { nomeComparavel } from "../modelo/ligarPeloNome";
 import { iniciais } from "../dados/cores";
 import { Dobra, MaisQueAbre } from "./ArtesQueRecolhem";
 import { Icone } from "./icones";
+import { resumoDasArtes } from "./ProducaoAberta";
 import { BolinhaDeEstado, Conta, Vazio, VoceAMao } from "./pecas";
 import { Vagas } from "./vagas";
 import { plural } from "./util";
@@ -88,24 +90,42 @@ function Cabeca({
   );
 }
 
-/** A carga (#223; A equipe hoje do Hoje, #274): "N em andamento", as atrasadas em vermelho e a barrinha (as atrasadas,
-    as de Produzindo e as da Entrada, nessa ordem). A mesma peça na cabeça do grupo das Produções e na linha da pessoa. */
-export function CargaNaBarra({ carga }: { carga: CargaDosCards }) {
-  const parte = (n: number) => `${(100 * n) / Math.max(1, carga.andamento)}%`;
+/** A carga (#223): "N em andamento", as atrasadas em vermelho e a barrinha (as atrasadas, as de Produzindo e as da
+    Entrada, nessa ordem), na cabeça do grupo das Produções. Com o `trabalho` (A equipe hoje do Hoje, #573), no lugar do
+    "N em andamento", a Entrada à parte de Produzindo e a conta das artes ("2 de 5 artes", a escrita do card); sem a
+    `carga`, sem a barrinha (o total da equipe). */
+export function CargaNaBarra({ carga, trabalho }: { carga?: CargaDosCards; trabalho?: TrabalhoNaEquipe }) {
+  const atrasadas = trabalho?.atrasadas ?? carga?.atrasadas ?? 0;
+  const parte = (n: number) => `${(100 * n) / Math.max(1, carga?.andamento ?? 0)}%`;
   return (
     <span className="prod-carga">
-      <span>
-        <b>{carga.andamento}</b> em andamento
-      </span>
-      {carga.atrasadas > 0 && (
+      {trabalho ? (
+        <>
+          <span data-parte="entrada">
+            <b>{trabalho.entrada}</b> na Entrada
+          </span>
+          <span data-parte="produzindo">
+            <b>{trabalho.produzindo}</b> produzindo
+          </span>
+        </>
+      ) : (
+        <span>
+          <b>{carga?.andamento ?? 0}</b> em andamento
+        </span>
+      )}
+      {atrasadas > 0 && (
         <span className="tarde">
           <BolinhaDeEstado estado="falta" />
-          <b>{carga.atrasadas}</b>{" "}
-          {carga.atrasadas === 1 ? "atrasada" : "atrasadas"}
+          <b>{atrasadas}</b> {atrasadas === 1 ? "atrasada" : "atrasadas"}
+        </span>
+      )}
+      {trabalho && trabalho.artes.total > 0 && (
+        <span data-parte="artes" title={plural(trabalho.artes.total - trabalho.artes.feitas, "arte por fazer", "artes por fazer")}>
+          {resumoDasArtes(trabalho.artes.total, trabalho.artes.feitas, true)}
         </span>
       )}
       {/* a barrinha da carga: as atrasadas, as de Produzindo e as da Entrada, nessa ordem */}
-      {carga.andamento > 0 && (
+      {carga && carga.andamento > 0 && (
         <span
           className="prod-barra"
           role="img"

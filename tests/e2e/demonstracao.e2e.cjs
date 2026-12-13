@@ -306,6 +306,10 @@ async function escreverEMandar(navegador, url) {
   await capturar(p, '05-escrevendo-escuro');
   await p.click('.escrita-mandar');
   await p.waitForSelector('.escrita-aprovacao[data-aprovacao="em-aprovacao"]', { timeout: 10000 });
+  // #588: na folha, o clique em Roteiros, no topo, leva à lista e muda o endereço
+  await p.click('.barra-topo a.topo-roteiros');
+  await p.waitForSelector('.roteiros-escritos .ficha', { timeout: 15000 });
+  assert.ok(!p.url().includes(`/roteiros/${ID}`), `o topo leva da folha à lista de roteiros (${p.url()})`);
   assert.deepEqual(erros, []);
   await ctx.close();
 }
@@ -674,6 +678,7 @@ const TELAS_DA_VARREDURA = [
   ['as Campanhas', NARA, '#/campanhas'],
   ['a Pauta', PAULA, `#/pauta/dia/${hoje}`],
   ['o Montar a pauta', PAULA, '#/pauta/montar'],
+  ['a conferência do publicar', PAULA, '#/pauta/montar', async (p) => (await p.getByRole('button', { name: /Conferir e publicar/ }).click(), p.waitForSelector('.conferir', { timeout: 20000 }))],
   ['o endereço dos Filmes', TEO, '#/filmes'],
   ...['pessoas', 'atracoes', 'edicao', 'arte', 'filmes', 'trello', 'teams', 'sistema', 'historico', 'portainer', 'andamento'].map((pagina) => [`a Configuração › ${pagina}`, BENTO, `#/configuracao/${pagina}`]),
   ['o menu do perfil', TEO, '', async (p) => (await p.click('.perfil-botao'), p.waitForSelector('.perfil-painel'))],
@@ -695,6 +700,8 @@ async function nadaDeConectorNemDeNomeReal(navegador, url) {
   for (const [modo, opcoes] of [['computador', {}], ['celular', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }]]) {
     for (const [nome, quem, hash, antes] of TELAS_DA_VARREDURA) {
       if (modo === 'celular' && !NO_CELULAR.includes(nome)) continue;
+      // TELAS=<regex do nome>: só as telas que casam (para conferir depressa, com a máquina cheia)
+      if (process.env.TELAS && !new RegExp(process.env.TELAS).test(nome)) continue;
       const { ctx, p, erros } = await abrir(navegador, url, hash, quem, opcoes);
       // dentro da demonstração (a etiqueta existe; na folha, a barra do topo pode estar fora da janela)
       await p.waitForSelector('.etiqueta-da-demo', { state: 'attached', timeout: 20000 });
@@ -704,6 +711,9 @@ async function nadaDeConectorNemDeNomeReal(navegador, url) {
       await p.waitForTimeout(500);
       for (const a of await citacoes(p, proibido)) achados.push(`${nome} (${modo}) · ${a}`);
       assert.equal(await p.getByText('Esta tela não abriu').count(), 0, `${nome} (${modo}): a tela abriu`);
+      // #582: o logo do Trello é imagem (não tem texto): sem o Trello, nenhuma tela o desenha, e nenhum card diz "sem card"
+      assert.equal(await p.locator('.logo-do-trello').count(), 0, `${nome} (${modo}): sem o logo do Trello`);
+      assert.equal(await p.locator('.prod-sem-card, .prod-leve-sem-card').count(), 0, `${nome} (${modo}): sem "sem card"`);
       assert.deepEqual(erros, [], `${nome} (${modo})`);
       telas += 1;
       await ctx.close();
@@ -824,6 +834,67 @@ async function osFilmesNaoAparecem(navegador, url) {
   await ctx.close();
 }
 
+/**
+ * #583: as telas sem dado nem função (Duplicadas e Padeiros, Correção de grafia, Roteiros do editor) não aparecem no menu
+ * nem no topo, e o endereço delas leva ao Hoje; e nenhum caminho do topo ou do menu de quem usa leva a uma tela vazia.
+ */
+async function semTelaSemFuncao(navegador, url) {
+  // a tela inteira sem o que mostrar (um dia sem nada na Pauta ou uma busca sem resultado não contam)
+  const vazia = '.fila-vazia, .meus-vazio, .camp-nada, .cad-vazio';
+  const noHoje = (p) => p.waitForFunction(() => location.hash === '#/' || location.hash === '');
+  // o endereço das três telas leva ao Hoje, com o aviso
+  for (const [quem, hash] of [[BENTO, '#/cadastros/duplicadas'], [BENTO, '#/cadastros/padeiros'], [BENTO, '#/configuracao/grafia'], [RUI, '#/editor']]) {
+    const { ctx, p, erros } = await abrir(navegador, url, hash, quem);
+    await noHoje(p);
+    await p.waitForSelector('.hoje-bloco, .hoje-grupo', { timeout: 20000 });
+    assert.deepEqual(erros, [], hash);
+    await ctx.close();
+  }
+  // a Configuração › Edição não oferece a Correção de grafia
+  {
+    const { ctx, p } = await abrir(navegador, url, '#/configuracao/edicao', BENTO);
+    await p.locator('.cfg-grade').waitFor({ timeout: 20000 });
+    assert.equal(await p.locator('.cfg-secao[data-secao="grafia"]').count(), 0, 'a Edição sem a Correção de grafia');
+    await ctx.close();
+  }
+  // cada pessoa: os caminhos do topo e os links do menu do perfil
+  let caminhos = 0;
+  for (const quem of [BENTO, NARA, TEO, RUI, MARINA, HELENA, PAULA]) {
+    const { ctx, p, erros } = await abrir(navegador, url, '', quem);
+    await p.waitForSelector('.barra-topo .caminhos-do-topo a', { timeout: 20000 });
+    const hrefs = await p.locator('.barra-topo .caminhos-do-topo a').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
+    assert.ok(!hrefs.includes('#/editor'), `${quem}: sem os Roteiros do editor no topo`);
+    for (const href of hrefs) {
+      await p.goto(`${url}${href}`);
+      await p.waitForLoadState('networkidle').catch(() => {});
+      await p.waitForTimeout(600);
+      assert.equal(await p.locator('.etiqueta-da-demo').count() > 0, true, `${quem} ${href}: dentro da demonstração`);
+      assert.equal(await p.locator(vazia).count(), 0, `${quem} ${href}: o caminho do topo leva a uma tela vazia`);
+      assert.equal(await p.getByText('Esta tela não abriu').count(), 0, `${quem} ${href}: a tela abriu`);
+      caminhos += 1;
+    }
+    await p.goto(`${url}#/`);
+    await p.click('.perfil-botao');
+    await p.waitForSelector('.perfil-painel');
+    const itens = await p.locator('.perfil-painel .perfil-link').allInnerTexts();
+    for (const t of itens) assert.doesNotMatch(t, /Duplicadas e Padeiros|Correção de grafia/, `${quem}: o menu do perfil`);
+    const seguem = itens.filter((t) => !/Tour desta tela/.test(t));
+    for (let i = 0; i < seguem.length; i++) {
+      await p.locator('.perfil-painel .perfil-link:not([data-tour="desta-tela"])').nth(i).click();
+      await p.waitForLoadState('networkidle').catch(() => {});
+      await p.waitForTimeout(600);
+      assert.equal(await p.locator(vazia).count(), 0, `${quem}: o link "${seguem[i].split('\n')[0]}" do menu leva a uma tela vazia`);
+      caminhos += 1;
+      await p.goto(`${url}#/`);
+      await p.click('.perfil-botao');
+      await p.waitForSelector('.perfil-painel');
+    }
+    assert.deepEqual(erros, [], quem);
+    await ctx.close();
+  }
+  return caminhos;
+}
+
 /** A demonstração recém-recomeçada, no escuro: o Hoje, os Roteiros, as Produções e a Pauta. */
 async function capturasDaPartida(navegador, url) {
   if (!CAPTURAS) return;
@@ -862,10 +933,11 @@ async function principal() {
     assert.equal(semSessao.status, 401, 'o cabeçalho do Access e o perfil local não entram');
     console.log('ok: subiu como na produção, com DEMO=1: banco à parte, conectores ignorados, nada do modo de teste');
 
-    // SO=varredura: só a varredura das telas (#436, #437), para conferir depressa
+    // SO=varredura: só a varredura das telas (#436, #437) e a conferência das telas sem função (#583), para conferir depressa
     if (process.env.SO === 'varredura') {
       const telas = await nadaDeConectorNemDeNomeReal(navegador, vite.url);
       console.log(`ok: a varredura de ${telas} telas (computador e celular)`);
+      console.log(`ok: ${await semTelaSemFuncao(navegador, vite.url)} caminhos do topo e do menu (#583), nenhum leva a tela vazia`);
       return;
     }
     // SO=tours-producoes: só os tours das Produções e do card, para conferir depressa
@@ -928,6 +1000,7 @@ async function principal() {
     console.log('ok: o "Tour desta tela" é um botão só no "?" (na Fila, o tour da revisão) e está no menu do perfil, também no celular');
     await osFilmesNaoAparecem(navegador, vite.url);
     console.log('ok: os Filmes não aparecem na demonstração, e o endereço deles leva ao Hoje');
+    console.log(`ok: ${await semTelaSemFuncao(navegador, vite.url)} caminhos do topo e do menu (#583): sem as telas sem função, nenhum leva a tela vazia, e o endereço delas leva ao Hoje`);
     assert.doesNotMatch(servidor.log(), /ECONNREFUSED|ENOTFOUND|\.invalid/, 'nada tentou sair para os conectores');
     console.log('ok: nenhum pedido saiu para os conectores');
   } catch (e) {

@@ -5,10 +5,10 @@ import { Riscado } from './Riscado';
 import { useAoMudar } from './aoVivo';
 import type { Falha } from '../App';
 import { apagarAoSair, armazenamento, escolherMinhaCor, lembrarCodigoDasVersoes, mandarParaTrello, minhasAreasDeTrabalho, minhasPaginasDaConfiguracao, novidadesNoQuadro, papelDeQuemUsa, pode, roteiroDa, souAdministrador, temCadastros, temFilmes, temTrello, type Andamento, type Resumo, type TipoCadastro, versaoNova } from '../dados/armazenamento';
-import { manutencaoDosCadastros } from './manutencaoDosCadastros';
+import { haCorrecaoDeGrafia, manutencaoDosCadastros } from './manutencaoDosCadastros';
 import { corDe, iniciais, nomesCurtos as nomes, PALETA, primeiroNome as primeiro, registrarCores } from '../dados/cores';
 import { ouvirFila, type Fila } from '../dados/eventos';
-import { exportar, pendencias, TEXTO_SEM_REDATOR, travamTrello } from '../modelo/exportar';
+import { exportar, pendencias, pendenciasComOEditor, TEXTO_SEM_REDATOR, travamTrello } from '../modelo/exportar';
 import { estadoDoRedator, recusarPalpite, sugeridosDoMenu } from '../modelo/redator';
 import type { Meta, Roteiro } from '../modelo/tipos';
 import { useDeslize, Vagas } from './vagas';
@@ -52,7 +52,7 @@ import { CaminhosDoTopo } from './SeletorDeArea';
 import { CenaDaFilaZerada, TituloEmDia, useFilaZerada } from './FilaZerada';
 import { AteDoPeriodo, BolinhaDeEstado, BotaoColarDoWord, CONVITES_FILA_VAZIA, PilulaDeFiltro, ConviteCompacto, ConviteDeArrastar, Duvida, EscolhaDeNome, MarcaDoTopo, NadaNaBusca, NadaNoFiltro, NumeroCirculado, TextoDaClaquete, tracoDe, useSaida, Vazio } from './pecas';
 import { fraseDoFiltroQueEsconde } from '../modelo/filmesEVts';
-import { redatoresConhecidos, semAcento } from '../modelo/vocabularios';
+import { editorDoRoteiro, redatoresConhecidos, semAcento } from '../modelo/vocabularios';
 import { dataCurtaComDia, ehCelular, plural, textoDaExibicao } from './util';
 import { CaixinhaDoDesfazer } from './desfazer';
 import { useCadastroDeAtracao } from './cadastroDeAtracao';
@@ -508,7 +508,9 @@ function Ficha({ r, nova, ordem, prioridade, abrir, acoes, agora, eu, versao, pr
   // as versões que a claquete sabe (#152): à mão no apelido, as da planilha ou as do roteiro (#334)
   const versoes = versoesDoResumo(r);
   // o que já está no Trello não vira ficha: vai para a seção No Trello
-  const revisarAgora = r.meta.revisar ?? [];
+  // #564: o editor lido de onde a revisão e o card leem (o roteiro ou a Pauta)
+  const editor = editorDoRoteiro(r.meta);
+  const revisarAgora = pendenciasComOEditor(r.meta.revisar, editor);
   // aceito o palpite do redator, a etiqueta "Sem redator" recolhe no lugar antes de sair
   const semRedator = revisarAgora.includes(TEXTO_SEM_REDATOR);
   const lugarDoRedator = useRef(0);
@@ -521,7 +523,7 @@ function Ficha({ r, nova, ordem, prioridade, abrir, acoes, agora, eu, versao, pr
   const alerta = revisar.length > 0 || !!np || !!versao;
   // o que o Revisar (e a claquete) abre: a comparação com a versão anterior ou com a produção, ou a revisão
   const entrar = () => (versao && !ehCelular() ? versao.comparar() : np && producao ? producao.comparar() : abrir());
-  const semEditor = !r.meta.editor;
+  const semEditor = !editor;
   // alguém com o roteiro aberto: a orelha dobra, a claquete é selecionada e o nome é anotado à mão.
   // Depois que a pessoa sai, ficam a orelha pequena, um grifo e a rubrica.
   const ocupada = agora.length > 0;
@@ -603,7 +605,7 @@ function Ficha({ r, nova, ordem, prioridade, abrir, acoes, agora, eu, versao, pr
           <span className="falta">redator: <Duvida semente={r.id + 'r'} rotulo="sem redator" /></span>
         )}
         <small className={semEditor ? 'falta' : ''}>
-          editor: {!semEditor ? r.meta.editor : <Duvida semente={r.id + 'e'} rotulo="o editor não está na pauta" />}
+          editor: {!semEditor ? editor : <Duvida semente={r.id + 'e'} rotulo="o editor não está na pauta" />}
         </small>
       </span>
       <span className="ficha-artes some">
@@ -1461,7 +1463,7 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
         )}
         {/* a lupa (#209): na barra do topo, à esquerda do perfil, a mesma de todas as telas */}
         <LupaDoTopo />
-        <Perfil identidade={identidade} definirPerfil={definirPerfil} cadastros={temCadastros() && manutencaoDosCadastros() ? () => cadastros() : undefined} configuracao={minhasPaginasDaConfiguracao().length > 0 && configuracao ? configuracao : undefined} correcoes={pode('manutencao') && correcoes ? correcoes : undefined} aoMudarCor={() => setCores((n) => n + 1)} />
+        <Perfil identidade={identidade} definirPerfil={definirPerfil} cadastros={temCadastros() && manutencaoDosCadastros() ? () => cadastros() : undefined} configuracao={minhasPaginasDaConfiguracao().length > 0 && configuracao ? configuracao : undefined} correcoes={haCorrecaoDeGrafia() && correcoes ? correcoes : undefined} aoMudarCor={() => setCores((n) => n + 1)} />
       </header>
       <main className="biblioteca fila" data-ancora="pagina">
         {EXEMPLOS.length > 0 && (
