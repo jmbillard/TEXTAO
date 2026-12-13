@@ -4,6 +4,7 @@ import { entrarNaDemo, type EstadoDaDemo, type PessoaDaDemo } from '../dados/dem
 import { SAIR_DO_ACESSO } from '../dados/identidade';
 import { FraseAMao } from './cena';
 import { BolinhaDeEstado, EtiquetaDaDemo, Marca } from './pecas';
+import { PessoasDaDemo } from './PessoasDaDemo';
 import { tocarMusiquinha, type Vitrola } from './musicaDeEspera';
 import { semMovimento } from './util';
 import './telaDeEspera.css';
@@ -170,7 +171,7 @@ export function TelaDeEspera({ nome = '', email = '', entrar: daRede = false, de
         <h1 className="bib-marca">
           <Marca />
         </h1>
-        <EtiquetaDaDemo />
+        <EtiquetaDaDemo comTroca={false} />
       </header>
       <main className="espera-palco">
         <section className="espera-elevador" aria-labelledby="espera-oi">
@@ -196,20 +197,8 @@ export function TelaDeEspera({ nome = '', email = '', entrar: daRede = false, de
                 </p>
               ) : demo && pessoas ? (
                 <>
-                  <p className="espera-texto">Escolha uma pessoa fictícia para ver o PROMeiro com os olhos dela. Dá para trocar depois, no menu do perfil.</p>
-                  <ul className="espera-pessoas" aria-label="As pessoas da demonstração">
-                    {pessoas.map((p) => (
-                      <li key={p.email}>
-                        <button type="button" className="espera-pessoa" disabled={enviando} onClick={() => void escolher(p)}>
-                          <strong>{p.nome}</strong>
-                          <span>
-                            {p.papel}
-                            {p.faz ? ` · ${p.faz}` : ''}
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
+                  <p className="espera-texto">Escolha uma pessoa fictícia para ver o PROMeiro com os olhos dela. Dá para trocar depois, na etiqueta "demonstração" do topo.</p>
+                  <PessoasDaDemo pessoas={pessoas} desligada={enviando} escolher={(p) => void escolher(p)} />
                   {erro && (
                     <p className="espera-erro" role="alert">
                       {erro}

@@ -326,11 +326,26 @@ a.card-existente:is(:hover, :focus-visible) b { text-decoration-line: underline;
    barra pintada dos temas), sempre à vista; no celular, a forma curta */
 .etiqueta-da-demo { flex: none; align-self: center; padding: 3px 9px; border: 1.5px solid currentColor; border-radius: 999px; font: 600 11px/1.2 var(--sans); letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; color: var(--ultra); }
 .etiqueta-da-demo-curta { display: none; }
+/* com alguém dentro, a etiqueta é o botão de trocar de pessoa (#577): o mesmo desenho, o fundo tingido ao passar e
+   aberta; a lista das pessoas desce presa a ela, rolando por dentro do raio */
+.troca-da-demo { position: relative; flex: none; align-self: center; display: inline-flex; }
+button.etiqueta-da-demo { background: none; cursor: pointer; transition: background var(--rapido) var(--suave); }
+button.etiqueta-da-demo:hover, button.etiqueta-da-demo[aria-expanded='true'] { background: var(--ultra-suave); }
+button.etiqueta-da-demo:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
+.troca-da-demo-lista {
+  position: absolute; left: 0; top: calc(100% + 8px); z-index: 40; width: 460px; max-width: calc(100vw - 32px); padding: 12px; border-radius: 14px;
+  background: var(--cartao); box-shadow: var(--sombra-menu); display: grid; gap: 4px; animation: abrir var(--rapido) var(--suave); transform-origin: top left;
+}
+.troca-da-demo-lista .espera-pessoas { margin: 0; max-height: min(60vh, 520px); }
 @media (max-width: 760px) {
   .etiqueta-da-demo { padding: 2px 6px; font-size: 9.5px; margin-inline: 4px 2px; }
   .etiqueta-da-demo-longa { display: none; }
   .etiqueta-da-demo-curta { display: inline; }
+  /* no celular, a lista desce inteira na largura da tela, abaixo do topo, como a do "ver como" */
+  .troca-da-demo-lista { position: fixed; top: 64px; left: 16px; right: 16px; width: auto; max-width: none; }
+  .troca-da-demo-lista .espera-pessoas { max-height: calc(100dvh - 120px); }
 }
+@media (prefers-reduced-motion: reduce) { .troca-da-demo-lista { animation: none; } button.etiqueta-da-demo { transition: none; } }
 .barra-topo .na-fila { margin-right: 6px; }
 /* a entrada da Pauta da edição (#94), ao lado do logo; no celular, só o ícone */
 .biblioteca.fila { padding-top: 44px; }

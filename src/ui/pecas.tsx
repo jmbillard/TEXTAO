@@ -1,5 +1,7 @@
-import { ehDemonstracao } from '../dados/demonstracao';
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ButtonHTMLAttributes } from 'react';
+import { demonstracao, ehDemonstracao, trocarParaPessoaDaDemo } from '../dados/demonstracao';
+import { meuEmail } from '../dados/armazenamento';
+import { PessoasDaDemo } from './PessoasDaDemo';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ButtonHTMLAttributes } from 'react';
 import type { Meta, SugestaoRedator } from '../modelo/tipos';
 import type { EstadoDoRedator } from '../modelo/redator';
 import { IconeDoSeletor } from './IconeDoSeletor';
@@ -10,7 +12,7 @@ import { Icone, LogoDoTrello } from './icones';
 import { RABISCO } from './cena';
 import { useEstiloVisual } from './EstiloVisual';
 import { BolasDoLogo } from './Enfeites';
-import { EscolhaNoBalao } from './BalaoDeEscolha';
+import { EscolhaNoBalao, useFecharFora } from './BalaoDeEscolha';
 import { riscoDoEstilo } from '../modelo/estiloVisual';
 
 /** Os traços do círculo à caneta (viewBox 0 0 64 44, pathLength 1): a contagem de artes da fila e o pôster da prévia. */
@@ -629,13 +631,55 @@ export function MarcaDoTopo({ hoje }: { hoje?: () => void }) {
 }
 
 /** A etiqueta "demonstração" (#428), ao lado do logo em toda barra do topo: só na instância de demonstração (DEMO=1),
-    para ninguém confundir com o PROMeiro de verdade. */
-export function EtiquetaDaDemo() {
+    para ninguém confundir com o PROMeiro de verdade. Com alguém dentro, é também o botão de trocar de pessoa (#577): o
+    clique abre a lista das pessoas (a `PessoasDaDemo`, a mesma da entrada) e a escolhida entra, no Hoje dela. Na tela de
+    entrar (`comTroca={false}`), só diz que é uma demonstração.
+    @param atual o e-mail da pessoa de agora (o do /api/eu, por padrão)  @param trocar a troca (a do servidor, por
+    padrão) */
+export function EtiquetaDaDemo({ comTroca = true, atual = meuEmail(), trocar = trocarParaPessoaDaDemo }: { comTroca?: boolean; atual?: string; trocar?: (pessoa: string, tela: string) => Promise<void> }) {
+  const [aberta, setAberta] = useState(false);
+  const [trocando, setTrocando] = useState(false);
+  const caixa = useRef<HTMLSpanElement>(null);
+  const botao = useRef<HTMLButtonElement>(null);
+  // o foco que estava na lista volta à etiqueta, para o teclado não se perder
+  const fechar = useCallback(() => {
+    if (caixa.current?.contains(document.activeElement)) botao.current?.focus();
+    setAberta(false);
+  }, []);
+  useFecharFora(caixa, aberta, fechar);
+  const pessoas = demonstracao()?.pessoas ?? [];
   if (!ehDemonstracao()) return null;
-  return (
-    <span className="etiqueta-da-demo" title="Esta é a instância de demonstração: os dados são fictícios" aria-label="demonstração">
+  const texto = (
+    <>
       <span className="etiqueta-da-demo-longa">demonstração</span>
       <span className="etiqueta-da-demo-curta">demo</span>
+    </>
+  );
+  if (!comTroca || !pessoas.length)
+    return (
+      <span className="etiqueta-da-demo" title="Esta é a instância de demonstração: os dados são fictícios" aria-label="demonstração">
+        {texto}
+      </span>
+    );
+  return (
+    <span className="troca-da-demo" ref={caixa}>
+      <button ref={botao} type="button" className="etiqueta-da-demo" aria-haspopup="dialog" aria-expanded={aberta} aria-label="demonstração: trocar de pessoa" title="Demonstração, com dados fictícios: trocar de pessoa" onClick={() => setAberta((v) => !v)}>
+        {texto}
+      </button>
+      {aberta && (
+        <div className="troca-da-demo-lista" role="dialog" aria-label="Trocar de pessoa">
+          <span className="rotulo">Trocar de pessoa</span>
+          <PessoasDaDemo
+            pessoas={pessoas}
+            atual={atual}
+            desligada={trocando}
+            escolher={(p) => {
+              setTrocando(true);
+              trocar(p.email, '#/').catch(() => setTrocando(false));
+            }}
+          />
+        </div>
+      )}
     </span>
   );
 }

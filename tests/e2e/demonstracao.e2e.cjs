@@ -6,7 +6,8 @@
 // conector vão preenchidas de propósito, com endereços que não existem: a demonstração tem de ignorá-las. O Vite serve
 // as telas e repassa /api ao servidor. Nada é falso: nem Trello, nem Teable, nem vocabulário.
 // - a entrada: a senha errada não passa; a certa abre as pessoas fictícias; a Marina entra, com a etiqueta
-//   "demonstração" no topo;
+//   "demonstração" no topo; a etiqueta troca de pessoa, no computador e no celular (#577), e o Sair fica no fim do
+//   menu do perfil;
 // - o fluxo inteiro: a Marina escreve e manda para aprovar; a Helena aprova pelo Hoje; a Produção nasce na Entrada e o
 //   Téo pega; a Paula arrasta do "para escalar" para a Elis, na Pauta de hoje;
 // - o recomeçar: quem não é administrador não tem a seção; o Bento recomeça na Configuração › Sistema, e os dados
@@ -254,24 +255,53 @@ async function aEntrada(navegador, url) {
   await etiquetaNoTopo(p, 'o Hoje da Marina');
   await p.waitForSelector('.hoje-bloco, .hoje-grupo');
   assert.match(await p.locator('.perfil-botao').innerText(), /Marina|ML/);
-  // o perfil: a pessoa fictícia e o trocar de pessoa
+  // o perfil: a pessoa fictícia, sem o "Trocar de pessoa" (#577), e o Sair no fim do menu
   await p.click('.perfil-botao');
-  await p.waitForSelector('.perfil-painel .perfil-trocar-de-pessoa');
+  await p.waitForSelector('.perfil-painel');
   assert.match(await p.locator('.perfil-painel').innerText(), /pessoa fictícia da demonstração/);
+  assert.doesNotMatch(await p.locator('.perfil-painel').innerText(), /Trocar de pessoa/, 'o trocar saiu do menu do perfil');
+  assert.equal(await p.locator('.perfil-painel-rolar > :last-child').innerText(), 'Sair', 'o Sair no fim do menu do perfil');
   await capturar(p, '03-hoje-da-redatora-escuro');
-  await p.click('.perfil-trocar-de-pessoa');
-  await p.waitForSelector('.tela-espera[data-espera="demo"] .espera-pessoa', { timeout: 20000 });
+  await p.keyboard.press('Escape');
+  // #577: a etiqueta "demonstração" troca de pessoa, sem a senha, e leva ao Hoje da escolhida
+  await trocarPelaEtiqueta(p, 'Marina Lobo', 'o computador');
+  await capturar(p, '03b-troca-pela-etiqueta-escuro');
+  await p.locator('.troca-da-demo-lista .espera-pessoa', { hasText: 'Helena Sarmento' }).click();
+  await p.waitForSelector('.hoje-bloco[data-bloco="aprovar"]', { timeout: 20000 });
+  assert.match(await p.locator('.perfil-botao').innerText(), /Helena|HS/);
   assert.equal(await p.locator('#entrar-senha-da-demo').count(), 0, 'trocar de pessoa não pede a senha de novo');
+  assert.equal(new URL(p.url()).hash, '#/', 'a troca leva ao Hoje');
   assert.deepEqual(erros, []);
   await ctx.close();
-  // no celular, a etiqueta continua no topo
+  // no celular, a etiqueta continua no topo e também troca de pessoa
   const cel = await abrir(navegador, url, '', MARINA, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   await etiquetaNoTopo(cel.p, 'o celular');
   await cel.p.waitForSelector('.hoje-bloco, .hoje-grupo');
   assert.ok(await cel.p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'o celular não rola para o lado');
   await capturar(cel.p, '04-hoje-celular-escuro');
+  await trocarPelaEtiqueta(cel.p, 'Marina Lobo', 'o celular');
+  await capturar(cel.p, '04b-troca-pela-etiqueta-celular-escuro');
+  await cel.p.locator('.troca-da-demo-lista .espera-pessoa', { hasText: 'Téo Arantes' }).tap();
+  await cel.p.waitForFunction(() => /Téo|TA/.test(document.querySelector('.perfil-botao')?.textContent ?? ''), null, { timeout: 20000 });
   assert.deepEqual(cel.erros, []);
   await cel.ctx.close();
+}
+
+/** #577: a etiqueta "demonstração" do topo é o botão de trocar de pessoa: abre a lista das treze, com a pessoa de agora
+    marcada, dentro da tela, sem rolar para o lado. Deixa a lista aberta. */
+async function trocarPelaEtiqueta(p, agora, onde) {
+  const e = p.locator('.barra-topo button.etiqueta-da-demo');
+  assert.match(await e.getAttribute('aria-label'), /demonstração: trocar de pessoa/, `${onde}: o nome acessível`);
+  await e.click();
+  const lista = p.locator('.troca-da-demo-lista');
+  await lista.waitFor();
+  assert.equal(await e.getAttribute('aria-expanded'), 'true');
+  assert.equal(await lista.locator('.espera-pessoa').count(), 13, `${onde}: as treze pessoas`);
+  assert.equal(await lista.locator('.espera-pessoa[aria-current="true"]').innerText().then((t) => t.split('\n')[0]), agora, `${onde}: a pessoa de agora marcada`);
+  const caixa = await lista.boundingBox();
+  const largura = await p.evaluate(() => innerWidth);
+  assert.ok(caixa && caixa.x >= 0 && caixa.x + caixa.width <= largura + 1, `${onde}: a lista dentro da tela`);
+  await regrasDeUI(p, `${onde}: a troca pela etiqueta`, '.troca-da-demo-lista, .troca-da-demo-lista *');
 }
 
 async function escreverEMandar(navegador, url) {
@@ -820,7 +850,7 @@ async function principal() {
     assert.ok(partida.total >= 7 && partida.porEtapa.entrada >= 2 && partida.porEtapa.produzindo >= 2 && partida.porEtapa.entregue >= 2, 'as Produções de partida em todas as etapas');
 
     await aEntrada(navegador, vite.url);
-    console.log('ok: a entrada: a senha, as pessoas fictícias, a etiqueta "demonstração" no topo (computador e celular), trocar de pessoa');
+    console.log('ok: a entrada: a senha, as pessoas fictícias, a etiqueta "demonstração" no topo (computador e celular), trocar de pessoa pela etiqueta');
     await escreverEMandar(navegador, vite.url);
     console.log('ok: a Marina escreveu e mandou para aprovar');
     const claquete = await aprovar(navegador, vite.url);
