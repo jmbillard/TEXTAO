@@ -199,7 +199,7 @@ async function noComputador(m) {
     });
     const entregue = cardEm(coluna(p, 'promeiro:pracas/entregue'), 'Festa na Praça');
     await entregue.waitFor();
-    await p.waitForFunction(() => [...document.querySelectorAll('.quadro-coluna[data-alvo="promeiro:pracas/entregue"] .prod-card.leve')].some((c) => c.textContent.includes('Festa') && /1\/1/.test(c.textContent)));
+    await p.waitForFunction(() => [...document.querySelectorAll('.quadro-coluna[data-alvo="promeiro:pracas/entregue"] .prod-card.leve')].some((c) => c.textContent.includes('Festa') && !!c.querySelector('.barra-das-artes-feito[data-cheia]')));
     assert.equal(await entregue.locator('.prod-sair').count(), 1, 'a bolinha da Lia, a primeira');
     assert.ok(m.chamadasAoTrello.some((u) => /checkItem/.test(String(u))), 'o checklist no Trello falso');
     await capturar(p, 'computador-entregue-pelo-arrasto');

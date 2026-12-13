@@ -473,13 +473,13 @@ async function rodar({ soOsEstilos = false } = {}) {
       const { ctx, p, erros } = await abrir(b, s);
       await noBloco(p, 'meus').first().waitFor();
       const conta = () => p.locator(`[data-bloco="meus"] .prod-card .barra-das-artes-conta`).first().innerText();
-      assert.match(await conta(), /^0\/4$/, 'as artes e a alteração pedida pela Dora (#270), nenhuma feita');
+      assert.match(await conta(), /^0 de 4$/, 'as artes e a alteração pedida pela Dora (#270), nenhuma feita');
       const dialogo = await abrirDasDemandas(p);
       assert.deepEqual(await dialogo.locator('li.pa-arte').evaluateAll((as) => as.map((a) => a.dataset.arte)), ['HOJE', 'AMANHÃ', 'DOMINGO', 'ALTERAÇÃO: TROCAR 21H POR 22H NA ARTE HOJE'], 'as artes e a alteração pedida pela Dora (#270)');
       await dialogo.locator('li.pa-arte[data-arte="HOJE"] [aria-pressed]').first().click();
       await dialogo.locator('li.pa-arte.marcada[data-arte="HOJE"]').waitFor();
       // a conta do card das Demandas, atrás do card aberto, acompanha
-      await p.waitForFunction(() => /^1\//.test(document.querySelector('[data-bloco="meus"] .prod-card .barra-das-artes-conta')?.textContent ?? ''));
+      await p.waitForFunction(() => /^1 de /.test(document.querySelector('[data-bloco="meus"] .prod-card .barra-das-artes-conta')?.textContent ?? ''));
       ok('marcar a arte no card aberto do Hoje: a conta do card das Demandas acompanha');
       await dialogo.getByRole('button', { name: /^Copiar o caminho da saída da arte/ }).first().click();
       assert.equal(await p.evaluate(() => navigator.clipboard.readText()), SAIDA);
@@ -489,7 +489,7 @@ async function rodar({ soOsEstilos = false } = {}) {
       await p.waitForTimeout(600);
       await p.reload();
       await noBloco(p, 'meus').first().waitFor();
-      await p.waitForFunction(() => /^1\//.test(document.querySelector('[data-bloco="meus"] .prod-card .barra-das-artes-conta')?.textContent ?? ''));
+      await p.waitForFunction(() => /^1 de /.test(document.querySelector('[data-bloco="meus"] .prod-card .barra-das-artes-conta')?.textContent ?? ''));
       const deNovo = await abrirDasDemandas(p);
       await deNovo.locator('li.pa-arte.marcada[data-arte="HOJE"]').waitFor();
       ok('a arte continua marcada ao recarregar');
