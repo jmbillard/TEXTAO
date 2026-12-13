@@ -89,8 +89,10 @@ async function osBotoes(navegador, url, chamadasAoTrello) {
   await p.waitForFunction((s) => !document.querySelector(s), INDO);
   assert.equal(await p.locator('[aria-label="Arte faltando no checklist"]').count(), 0, 'nenhum aviso de arte faltando');
   // #520 (a lista de revisões: a barra das artes em qualquer etapa): o card leve entregue mostra a barra, cheia (o
-  // Entregue vale como pronto)
-  assert.equal(await artesDoCard(cardDe(p, 'Festa na Praça')), '1 de 1 arte');
+  // Entregue vale como pronto); #569 e #382: sem o número da conta
+  const festaEntregue = cardDe(p, 'Festa na Praça');
+  assert.equal(await festaEntregue.locator('.barra-das-artes-feito[data-cheia]').count(), 1, 'a barra cheia');
+  assert.equal(await festaEntregue.locator('.barra-das-artes-conta').count(), 0, 'sem a conta no card entregue');
   // #348: o card vai em 2º na saída do SP (entre o 1º, na pos 16384, e o 2º, na 32768), com as posições lidas uma vez
   assert.deepEqual(leiturasDaLista(chamadasAoTrello), ['/lists/saidaSP/cards'], 'o Entregar lê a saída uma vez');
   assert.deepEqual(semAsLeituras(chamadasAoTrello.splice(0)), [`PUT /cards/${card(2)} ?idList=saidaSP&pos=24576`]);

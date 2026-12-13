@@ -517,11 +517,11 @@ async function aRevisaoInformativa(navegador, url, db, api, chamadasAoTrello, it
   await p.keyboard.press('Enter');
   await p.waitForFunction(() => !document.querySelector('.topo .trilha')?.textContent?.includes('A FESTA DA PRAÇA'), null, { timeout: 5000 });
 
-  // #248: as Artes num bloco só, "Do pedido" e "Alterações", a pronta riscada e o contador de todas ("N de M prontas")
+  // #248: as Artes num bloco só, "Do pedido" e "Alterações", a pronta riscada e o contador de todas ("N de M", #569)
   const blocoDasArtes = p.locator('aside.lado .artes-da-revisao');
   await blocoDasArtes.waitFor({ timeout: 5000 });
   assert.deepEqual((await blocoDasArtes.locator('.ar-cab > b').allTextContents()).map((t) => t.trim()), ['Do pedido', 'Alterações'], 'Do pedido e Alterações');
-  assert.match(await blocoDasArtes.locator('.ar-conta').innerText(), /^\d+ de \d+ prontas?$/, 'o contador de todas');
+  assert.match(await blocoDasArtes.locator('.ar-conta').innerText(), /^\d+ de \d+$/, 'o contador de todas');
   assert.equal(await p.locator('.info-da-revisao .ir-alteracoes').count(), 0, 'sai o bloco Alterações separado');
   // a alteração na revisão: a lista própria e o checklist do Trello com "ALTERAÇÃO: "
   const antes = chamadasAoTrello.length;
@@ -615,7 +615,7 @@ async function oChecklistEOTexto({ p, db, api, chamadasAoTrello, itensDe, ID, pr
   // lista toda riscada, sem a contagem
   const antesDaEntrega = itensDe(card(2)).map((i) => `${i.name}=${i.state}`);
   const contaAntes = (await blocoDasArtes.locator('.ar-conta').innerText()).trim();
-  assert.match(contaAntes, /^\d+ de \d+ prontas?$/);
+  assert.match(contaAntes, /^\d+ de \d+$/);
   antes = chamadasAoTrello.length;
   const r = await fetch(`${api}/producoes/etapa`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify({ producao, etapa: 'entregue' }) });
   assert.equal(r.status, 200, `entregar: ${await r.text()}`);
@@ -630,7 +630,7 @@ async function oChecklistEOTexto({ p, db, api, chamadasAoTrello, itensDe, ID, pr
   const volta = await fetch(`${api}/producoes/etapa`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify({ producao, etapa: 'entrada' }) });
   assert.equal(volta.status, 200, `voltar: ${await volta.text()}`);
   await recarregar();
-  await p.waitForFunction(() => /^(\d+) de (\d+) prontas?$/.test(document.querySelector('.artes-da-revisao .ar-conta')?.textContent?.trim() ?? ''), null, { timeout: 10000 });
+  await p.waitForFunction(() => /^(\d+) de (\d+)$/.test(document.querySelector('.artes-da-revisao .ar-conta')?.textContent?.trim() ?? ''), null, { timeout: 10000 });
   assert.equal((await blocoDasArtes.locator('.ar-conta').innerText()).trim(), contaAntes, 'a mesma contagem de antes da entrega');
   await capturar(p, 'revisao-382-de-volta-com-a-contagem');
 }
