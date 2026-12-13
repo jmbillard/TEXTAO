@@ -7,6 +7,7 @@ import { ArteDaProducao, AvisoNaArte, ListaDasArtes } from '../ArteDaProducao';
 import { BolinhasDaArte } from '../BolinhasDaArte';
 import { CapaDoBanco, CapaReserva, GradeDoBanco, ItemDoBanco } from '../GradeDoBanco';
 import { ImagemDaAtracao } from '../ImagemDaAtracao';
+import { PessoasDaDemo } from '../PessoasDaDemo';
 import { ArtesQueRecolhem, CabecaQueRecolhe, CartaoQueRecolhe, Dobra, MaisQueAbre } from '../ArtesQueRecolhem';
 import { BalaoAoPassar } from '../BalaoAoPassar';
 import { BalaoDaDica } from '../Dica';
@@ -403,6 +404,13 @@ function BolinhasNaVitrine({ inicial, so = false }: { inicial: Record<string, st
     </ListaDasArtes>
   );
 }
+/** As pessoas da demonstração na vitrine: inventadas, no formato do /api/eu. */
+const PESSOAS_DA_DEMO = [
+  { email: 'clara.exemplo@exemplo.com', nome: 'Clara Exemplo', papel: 'Coordenador de promo', faz: 'aprova os roteiros', comeco: 'Tem um roteiro esperando a aprovação dela.' },
+  { email: 'ana.exemplo@exemplo.com', nome: 'Ana Exemplo', papel: 'Redator', faz: 'escreve os roteiros', equipe: 'Redação' },
+  { email: 'beto.exemplo@exemplo.com', nome: 'Beto Exemplo', papel: 'Designer', faz: 'faz as artes', equipe: 'Arte' },
+  { email: 'davi.exemplo@exemplo.com', nome: 'Davi Exemplo', papel: 'Editor', faz: 'edita as chamadas', equipe: 'Edição' },
+];
 const ESTADOS = ['entrada', 'produzindo', 'aprovacao', 'entregue', 'arquivada', 'ok', 'falta', 'escrevendo', 'salvando'];
 
 const GANCHO = 'É um gancho (comportamento), sem peça própria para ver: vale nas telas que o usam.';
@@ -633,6 +641,13 @@ export const VITRINE: Record<string, NaVitrine> = {
     ],
   },
   EtiquetaDaDemo: { grupo: 'estado', sem: 'Só aparece na instância de demonstração (DEMO=1): fora dela, a peça não desenha nada.' },
+  PessoasDaDemo: {
+    grupo: 'estado',
+    variacoes: [
+      v('a escolha', () => <PessoasDaDemo pessoas={PESSOAS_DA_DEMO} escolher={nada} />, { largo: true }),
+      v('com a pessoa de agora', () => <PessoasDaDemo pessoas={PESSOAS_DA_DEMO} atual={PESSOAS_DA_DEMO[2].email} escolher={nada} />, { largo: true }),
+    ],
+  },
   AvisoNaArte: { grupo: 'estado', variacoes: [v('o aviso', () => <AvisoNaArte texto="pontuação sobrando" />)] },
 
   // ---------------------------------------------------------------- à mão

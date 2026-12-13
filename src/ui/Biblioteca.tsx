@@ -1,4 +1,3 @@
-import { trocarDePessoaNaDemo } from '../dados/demonstracao';
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { TourDestaTela } from '../tour/useTourDasTelas';
 import { Riscado } from './Riscado';
@@ -297,6 +296,12 @@ export function Perfil({ identidade, definirPerfil, cadastros, filmes, configura
     };
   }, [aberto]);
 
+  const sairDoPerfil = identidade && (
+    <button type="button" className="botao-texto perfil-sair" onClick={() => void sair(identidade.origem)}>
+      Sair
+    </button>
+  );
+
   return (
     <div className="perfil" ref={caixa}>
       <button
@@ -326,14 +331,8 @@ export function Perfil({ identidade, definirPerfil, cadastros, filmes, configura
               <span className="suave">{identidade.email}</span>
               <AreasDoPerfil />
               <p className="suave pequeno">{identidade.origem === 'demo' ? 'Uma pessoa fictícia da demonstração.' : identidade.origem === 'senha' ? 'Você entrou pela rede local, com a sua senha de administrador.' : 'Você entrou com a conta da empresa.'} Seus roteiros saem assinados com este nome.</p>
-              {identidade.origem === 'demo' && (
-                <button type="button" className="botao-texto perfil-trocar-de-pessoa" onClick={() => void trocarDePessoaNaDemo().then(() => location.assign('#/')).then(() => location.reload())}>
-                  Trocar de pessoa
-                </button>
-              )}
-              <button type="button" className="botao-texto" onClick={() => void sair(identidade.origem)}>
-                Sair
-              </button>
+              {/* na demonstração (#577), o Sair desce para o fim do menu: trocar de pessoa é pela etiqueta do topo */}
+              {identidade.origem !== 'demo' && sairDoPerfil}
             </>
           ) : (
             <form
@@ -416,6 +415,7 @@ export function Perfil({ identidade, definirPerfil, cadastros, filmes, configura
             />
           )}
           <EscolhaDeCursor email={meuEmail} cor={minhaCor} />
+          {identidade?.origem === 'demo' && sairDoPerfil}
           </div>
         </div>
       )}

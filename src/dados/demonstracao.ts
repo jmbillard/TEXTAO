@@ -65,8 +65,16 @@ async function pedir<T>(caminho: string, corpo: object = {}): Promise<T> {
 
 /** Entra na demonstração: com a `senha` (o primeiro passo), com a `pessoa` (o segundo, ou a troca), ou com as duas. */
 export const entrarNaDemo = (o: { senha?: string; pessoa?: string }) => pedir<{ ok: true; pessoas: PessoaDaDemo[] }>('/api/demo/entrar', o);
-/** Volta ao seletor de pessoas, sem a senha de novo. */
-export const trocarDePessoaNaDemo = () => entrarNaDemo({ pessoa: '' });
+/**
+ * Troca para outra pessoa da demonstração, sem a senha de novo, e abre a `tela` dela (#577; o roteiro da demonstração
+ * usa a mesma troca). O app recarrega, porque a pessoa, o papel e as permissões vêm do /api/eu na abertura.
+ * @param pessoa o e-mail da pessoa  @param tela o endereço da tela, com o "#" (o Hoje, por padrão)
+ */
+export async function trocarParaPessoaDaDemo(pessoa: string, tela = '#/'): Promise<void> {
+  await entrarNaDemo({ pessoa });
+  location.assign(tela);
+  location.reload();
+}
 export const sairDaDemo = () => pedir<{ ok: true }>('/api/demo/sair').catch(() => ({ ok: true }));
 
 /* Os tours de tela vistos (#579): na demonstração, o "visto" é do visitante, guardado no navegador dele, e não da pessoa

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { entrarPelaRede, jaPodeVer } from '../dados/armazenamento';
-import { arrumarPessoasDaDemo, entrarNaDemo, type EstadoDaDemo, type PessoaDaDemo } from '../dados/demonstracao';
+import { entrarNaDemo, type EstadoDaDemo, type PessoaDaDemo } from '../dados/demonstracao';
 import { SAIR_DO_ACESSO } from '../dados/identidade';
 import { FraseAMao } from './cena';
 import { BolinhaDeEstado, EtiquetaDaDemo, Marca } from './pecas';
+import { PessoasDaDemo } from './PessoasDaDemo';
 import { tocarMusiquinha, type Vitrola } from './musicaDeEspera';
 import { semMovimento } from './util';
 import './telaDeEspera.css';
@@ -170,7 +171,7 @@ export function TelaDeEspera({ nome = '', email = '', entrar: daRede = false, de
         <h1 className="bib-marca">
           <Marca />
         </h1>
-        <EtiquetaDaDemo />
+        <EtiquetaDaDemo comTroca={false} />
       </header>
       <main className="espera-palco">
         <section className="espera-elevador" aria-labelledby="espera-oi">
@@ -196,8 +197,8 @@ export function TelaDeEspera({ nome = '', email = '', entrar: daRede = false, de
                 </p>
               ) : demo && pessoas ? (
                 <>
-                  <p className="espera-texto">Escolha uma pessoa fictícia para ver o PROMeiro com os olhos dela. Dá para trocar depois, no menu do perfil.</p>
-                  <EscolhaDaPessoa pessoas={pessoas} enviando={enviando} aoEscolher={(p) => void escolher(p)} />
+                  <p className="espera-texto">Escolha uma pessoa fictícia para ver o PROMeiro com os olhos dela. Dá para trocar depois, na etiqueta "demonstração" do topo.</p>
+                  <PessoasDaDemo pessoas={pessoas} desligada={enviando} escolher={(p) => void escolher(p)} />
                   {erro && (
                     <p className="espera-erro" role="alert">
                       {erro}
@@ -286,52 +287,6 @@ export function TelaDeEspera({ nome = '', email = '', entrar: daRede = false, de
           </p>
         )}
       </main>
-    </div>
-  );
-}
-
-/** Um cartão do seletor da demonstração: o nome, o papel e o que a pessoa faz; no começo sugerido, a frase dela. */
-function CartaoDaPessoa({ pessoa, enviando, aoEscolher }: { pessoa: PessoaDaDemo; enviando: boolean; aoEscolher: (p: PessoaDaDemo) => void }) {
-  return (
-    <button type="button" className={`espera-pessoa${pessoa.comeco ? ' comeco' : ''}`} disabled={enviando} onClick={() => aoEscolher(pessoa)}>
-      <strong>{pessoa.nome}</strong>
-      <span>
-        {pessoa.papel}
-        {pessoa.faz ? ` · ${pessoa.faz}` : ''}
-      </span>
-      {pessoa.comeco && <span className="espera-pessoa-frase">{pessoa.comeco}</span>}
-    </button>
-  );
-}
-
-/** "Quem você vai ser?" (#576): o começo sugerido sozinho no alto e as outras pessoas embaixo, por equipe, todas à
-    vista, sem rolar dentro da caixa. */
-function EscolhaDaPessoa({ pessoas, enviando, aoEscolher }: { pessoas: PessoaDaDemo[]; enviando: boolean; aoEscolher: (p: PessoaDaDemo) => void }) {
-  const { comeco, equipes } = arrumarPessoasDaDemo(pessoas);
-  return (
-    <div className="espera-escolha">
-      {comeco && (
-        <section className="espera-comeco" aria-labelledby="espera-comeco-titulo">
-          <h3 id="espera-comeco-titulo" className="espera-grupo-titulo">
-            Para começar
-          </h3>
-          <CartaoDaPessoa pessoa={comeco} enviando={enviando} aoEscolher={aoEscolher} />
-        </section>
-      )}
-      <div className="espera-equipes">
-        {equipes.map((e) => (
-          <section key={e.nome} className="espera-equipe">
-            {e.nome && <h3 className="espera-grupo-titulo">{e.nome}</h3>}
-            <ul className="espera-pessoas" aria-label={e.nome || 'As pessoas da demonstração'}>
-              {e.pessoas.map((p) => (
-                <li key={p.email}>
-                  <CartaoDaPessoa pessoa={p} enviando={enviando} aoEscolher={aoEscolher} />
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
-      </div>
     </div>
   );
 }
