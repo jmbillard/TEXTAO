@@ -467,7 +467,7 @@ async function aRevisaoInformativa(navegador, url, db, api, chamadasAoTrello, it
       await semRolagemDeLado(p, `${onde} (${tema})`);
       // #548: o uso de IA da arte (o do Roteiro) na revisão, com o número, só para ler
       const iaNaRevisao = p.locator('.pa-arte', { hasText: 'HOJE' }).first().locator('.pa-ia');
-      assert.equal(await iaNaRevisao.getAttribute('aria-label'), 'uso de IA: 3 de 4', `${onde} (${tema}): o uso de IA na revisão`);
+      assert.equal(await iaNaRevisao.getAttribute('aria-label'), 'uso de IA: nível 3 de 4', `${onde} (${tema}): o uso de IA na revisão`);
       assert.ok(await iaNaRevisao.isDisabled(), `${onde} (${tema}): na revisão, a IA só para ler`);
       assert.equal(await iaNaRevisao.locator('svg.ia.n3').count(), 1, `${onde} (${tema}): a estrela do nível 3`);
       assert.equal(await iaNaRevisao.evaluate((b) => getComputedStyle(b.querySelector('svg')).opacity), '1', `${onde} (${tema}): sem clique, o nível na cor`);
@@ -753,7 +753,7 @@ async function asColunasDasArtes(painel, nome, chamadasAoTrello, db, abrirDeNovo
   for (const ia of await ias.all()) {
     assert.ok(!(await ia.isDisabled()), `${nome}: a designer muda a IA`);
     assert.equal(await ia.getAttribute('data-dica'), 'Uso de IA: sem IA');
-    assert.equal(await ia.getAttribute('aria-label'), 'uso de IA: 0 de 4');
+    assert.equal(await ia.getAttribute('aria-label'), 'uso de IA: sem IA');
     assert.equal(await ia.locator('svg.ia.n0').count(), 1, `${nome}: sem IA, o brilho apagado`);
     assert.equal((await ia.locator('.numero-do-nivel').innerText()).trim(), '0', `${nome}: o número do nível da IA`);
   }
@@ -816,10 +816,10 @@ async function asColunasDasArtes(painel, nome, chamadasAoTrello, db, abrirDeNovo
   const chave = (await secao.locator('.pa-arte').first().getAttribute('data-arte')).toUpperCase();
   await primeira().click();
   await primeira().locator('.entra svg.ia.n1').waitFor();
-  assert.equal(await primeira().getAttribute('aria-label'), 'uso de IA: 1 de 4');
+  assert.equal(await primeira().getAttribute('aria-label'), 'uso de IA: nível 1 de 4');
   assert.equal((await primeira().locator('.numero-do-nivel').innerText()).trim(), '1', `${nome}: o número muda com o clique`);
   await primeira().click();
-  await painel.page().waitForFunction(() => document.querySelector('[role="dialog"] .pa-arte .pa-ia')?.getAttribute('aria-label') === 'uso de IA: 2 de 4');
+  await painel.page().waitForFunction(() => document.querySelector('[role="dialog"] .pa-arte .pa-ia')?.getAttribute('aria-label') === 'uso de IA: nível 2 de 4');
   await painel.page().waitForTimeout(300);
   assert.deepEqual(iaDaNovela(), { [chave]: 2 }, `${nome}: o uso de IA da Novela fica na Produção`);
   assert.equal(chamadasAoTrello.length, chamadas, `${nome}: o clique na IA não chama o Trello`);
@@ -830,12 +830,12 @@ async function asColunasDasArtes(painel, nome, chamadasAoTrello, db, abrirDeNovo
   await abrirDeNovo();
   await primeira().waitFor();
   chamadasAoTrello.splice(antesDeRecarregar);
-  assert.equal(await primeira().getAttribute('aria-label'), 'uso de IA: 2 de 4', `${nome}: o uso de IA depois de recarregar`);
+  assert.equal(await primeira().getAttribute('aria-label'), 'uso de IA: nível 2 de 4', `${nome}: o uso de IA depois de recarregar`);
   assert.equal(await primeira().locator('svg.ia.n2').count(), 1);
   // até o 4 e, depois dele, de volta a sem IA (nada fica guardado)
   for (const n of [3, 4, 0]) {
     await primeira().click();
-    await p.waitForFunction((r) => document.querySelector('[role="dialog"] .pa-arte .pa-ia')?.getAttribute('aria-label') === r, `uso de IA: ${n} de 4`);
+    await p.waitForFunction((r) => document.querySelector('[role="dialog"] .pa-arte .pa-ia')?.getAttribute('aria-label') === r, n ? `uso de IA: nível ${n} de 4` : 'uso de IA: sem IA');
   }
   await p.waitForTimeout(300);
   assert.deepEqual(iaDaNovela(), {}, `${nome}: depois do 4, sem IA`);
