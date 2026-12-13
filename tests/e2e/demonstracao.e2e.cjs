@@ -6,7 +6,7 @@
 // conector vão preenchidas de propósito, com endereços que não existem: a demonstração tem de ignorá-las. O Vite serve
 // as telas e repassa /api ao servidor. Nada é falso: nem Trello, nem Teable, nem vocabulário.
 // - a entrada: a senha errada não passa; a certa abre as pessoas fictícias; a Marina entra, com a etiqueta
-//   "demonstração" no topo;
+//   "demonstração" no topo; a escolha (#576), a 1440, a 1366 e a 390, com a Helena no alto e as outras por equipe;
 // - o fluxo inteiro: a Marina escreve e manda para aprovar; a Helena aprova pelo Hoje; a Produção nasce na Entrada e o
 //   Téo pega; a Paula arrasta do "para escalar" para a Elis, na Pauta de hoje, publica hoje pelo aviso do rascunho e
 //   a Elis vê a chamada chegar no Hoje, sem recarregar (#589); no Hoje da Paula, no celular, o "para escalar", o
@@ -34,7 +34,7 @@ const { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, existsSync }
 const net = require('node:net');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
-const { rolagemNosCantos, escolherNoBalao, semCheckVerde, semRolagemDeLado } = require('./coerencia.cjs');
+const { rolagemNosCantos, escolherNoBalao, semCheckVerde, semRolagemDeLado, textoCortadoNosBotoes } = require('./coerencia.cjs');
 const { abrirTela } = require('./chegar.cjs');
 const { andarPeloTour, catalogo, passoNaTela, reabrirPeloInterrogacao, semTour } = require('./tours-das-telas.cjs');
 
@@ -245,6 +245,12 @@ async function aEntrada(navegador, url) {
   await p.waitForSelector('.tela-espera[data-espera="demo"]', { timeout: 20000 });
   assert.equal(await p.locator('.espera-pessoa').count(), 0, 'antes da senha, nenhuma pessoa aparece');
   assert.match(await p.locator('.espera-topo .etiqueta-da-demo').innerText(), /demonstração/i);
+  // #580: o que o PROMeiro faz, que tudo é inventado e que nada sai dali, sem citar conector
+  const entrada = await p.locator('.espera-conteudo').innerText();
+  assert.match(entrada, /PROMeiro organiza o trabalho da equipe de arte/);
+  assert.match(entrada, /inventados/);
+  assert.match(entrada, /nada do que você fizer sai da demonstração/);
+  assert.doesNotMatch(entrada, /trello|teable/i);
   await p.fill('#entrar-senha-da-demo', 'uma-senha-errada-qualquer');
   await p.click('.espera-entrar .botao.primario');
   await p.waitForSelector('.espera-erro');
@@ -254,10 +260,10 @@ async function aEntrada(navegador, url) {
   await p.click('.espera-entrar .botao.primario');
   await p.waitForSelector('.espera-pessoa');
   assert.equal(await p.locator('.espera-pessoa').count(), 13, 'as treze pessoas fictícias');
-  const texto = await p.locator('.espera-pessoas').innerText();
+  const texto = await p.locator('.espera-escolha').innerText();
   for (const papel of ['Redator', 'Coordenador de promo', 'Produtor do design', 'Designer', 'Produtor da edição', 'Editor', 'Administrador']) assert.ok(texto.includes(papel), `a lista tem ${papel}`);
   assert.doesNotMatch(texto, /globo/i);
-  await regrasDeUI(p, 'a escolha da pessoa', '.espera-pessoas, .espera-pessoas *');
+  await regrasDeUI(p, 'a escolha da pessoa', '.espera-escolha, .espera-escolha *');
   await capturar(p, '02-entrada-pessoas-escuro');
   await p.locator('.espera-pessoa', { hasText: 'Marina Lobo' }).click();
   await etiquetaNoTopo(p, 'o Hoje da Marina');
@@ -281,6 +287,49 @@ async function aEntrada(navegador, url) {
   await capturar(cel.p, '04-hoje-celular-escuro');
   assert.deepEqual(cel.erros, []);
   await cel.ctx.close();
+}
+
+/** "Quem você vai ser?" (#576) a 1440 por 900, a 1366 por 768 e a 390: a Helena sozinha no alto, com a frase dela; as
+    outras doze por equipe; todas à vista sem rolar dentro da caixa (no computador, sem rolar a página), e o texto
+    quebra dentro do cartão. */
+async function aEscolhaNosTresTamanhos(navegador, url) {
+  for (const [nome, width, height, celular] of [['1440', 1440, 900, false], ['1366', 1366, 768, false], ['390', 390, 844, true]]) {
+    const onde = `a escolha da pessoa a ${nome}`;
+    const { ctx, p, erros } = await abrir(navegador, url, '', null, { viewport: { width, height }, ...(celular ? { isMobile: true, hasTouch: true } : {}) });
+    await p.waitForSelector('#entrar-senha-da-demo', { timeout: 20000 });
+    await p.fill('#entrar-senha-da-demo', SENHA);
+    await p.click('.espera-entrar .botao.primario');
+    await p.waitForSelector('.espera-escolha .espera-pessoa');
+    // mede com a escolha já no lugar: a entrada dela e o alargar da caixa terminados, e as fontes carregadas
+    await p.evaluate(async () => {
+      await document.fonts.ready;
+      const animacoes = document.querySelector('.espera-elevador').getAnimations({ subtree: true });
+      await Promise.all(animacoes.filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {})));
+    });
+    assert.equal(await p.locator('.espera-pessoa').count(), 13, `${onde}: as treze`);
+    const comeco = p.locator('.espera-comeco .espera-pessoa');
+    assert.equal(await comeco.count(), 1, `${onde}: uma pessoa só no alto`);
+    assert.match(await comeco.innerText(), /Helena Sarmento[\s\S]*Coordenador de promo · aprova os roteiros[\s\S]*aprovação/);
+    const equipes = await p.locator('.espera-equipe').evaluateAll((es) => es.map((e) => [e.querySelector('.espera-grupo-titulo')?.textContent, e.querySelectorAll('.espera-pessoa').length]));
+    assert.deepEqual(equipes, [['Redação', 3], ['Arte', 4], ['Edição', 4], ['Administração', 1]], `${onde}: as equipes`);
+    const medida = await p.evaluate(() => {
+      const cartoes = [...document.querySelectorAll('.espera-pessoa')];
+      const rolam = [...document.querySelectorAll('.espera-elevador, .espera-elevador *')].filter((e) => e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY));
+      const vazam = cartoes.filter((c) => {
+        const r = c.getBoundingClientRect();
+        return c.scrollWidth > c.clientWidth + 1 || [...c.children].some((f) => { const q = f.getBoundingClientRect(); return q.left < r.left - 0.5 || q.right > r.right + 0.5 || q.bottom > r.bottom + 0.5; });
+      });
+      return { rolam: rolam.length, vazam: vazam.map((c) => c.textContent), abaixo: cartoes.filter((c) => c.getBoundingClientRect().bottom > innerHeight).length };
+    });
+    assert.equal(medida.rolam, 0, `${onde}: nada rola dentro da caixa`);
+    assert.deepEqual(medida.vazam, [], `${onde}: o texto quebra dentro do cartão`);
+    if (!celular) assert.equal(medida.abaixo, 0, `${onde}: as treze à vista, sem rolar a página`);
+    assert.deepEqual(await textoCortadoNosBotoes(p, '.espera-escolha'), [], `${onde}: nenhum texto cortado`);
+    await regrasDeUI(p, onde, '.espera-escolha, .espera-escolha *');
+    await capturar(p, `02-entrada-pessoas-${nome}-escuro`);
+    assert.deepEqual(erros, []);
+    await ctx.close();
+  }
 }
 
 async function escreverEMandar(navegador, url) {
@@ -1030,6 +1079,13 @@ async function principal() {
       console.log('ok: o Para escalar no Hoje da Paula, no celular: o Pôr em…, o rascunho, o Publicar e o vazio');
       return;
     }
+    // SO=entrada: só a entrada e a escolha da pessoa, para conferir depressa
+    if (process.env.SO === 'entrada') {
+      await aEntrada(navegador, vite.url);
+      await aEscolhaNosTresTamanhos(navegador, vite.url);
+      console.log('ok: a entrada e a escolha da pessoa nos três tamanhos');
+      return;
+    }
     // SO=tours-producoes: só os tours das Produções e do card, para conferir depressa
     if (process.env.SO === 'tours-producoes') {
       await osPassosDeCadaTela(navegador, vite.url, ['producoes', 'card']);
@@ -1060,6 +1116,8 @@ async function principal() {
 
     await aEntrada(navegador, vite.url);
     console.log('ok: a entrada: a senha, as pessoas fictícias, a etiqueta "demonstração" no topo (computador e celular), trocar de pessoa');
+    await aEscolhaNosTresTamanhos(navegador, vite.url);
+    console.log('ok: quem você vai ser, a 1440, a 1366 e a 390: a Helena no alto, as outras por equipe, todas à vista sem rolar dentro da caixa');
     await escreverEMandar(navegador, vite.url);
     console.log('ok: a Marina escreveu e mandou para aprovar');
     const claquete = await aprovar(navegador, vite.url);
