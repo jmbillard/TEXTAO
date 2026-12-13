@@ -655,8 +655,8 @@ const lerOTopo = (nav) =>
  * chefe, com todos os caminhos). Cabendo, todos os nomes; não cabendo, só o do aberto (os outros com o nome no
  * aria-label). Só o aberto quando falta espaço de verdade (com a folga da histerese), nada cortado, nada rolando de lado
  * nem passando por baixo da lupa, e uma troca só em cada sentido: na volta, de 1 em 1 px perto do limite, o menu não
- * oscila. A troca de papel (a área do Redator, menos caminhos) mede de novo. Com TOPO=pasta, as capturas do topo em
- * 1800, 1600, 1366, 1100 e 900 px (no Clássico, claro e escuro; nos outros estilos, 1800 px).
+ * oscila. A troca de papel (a administradora vendo como Redator, menos caminhos) mede de novo. Com TOPO=pasta, as
+ * capturas do topo em 1800, 1600, 1366, 1100 e 900 px (no Clássico, claro e escuro; nos outros estilos, 1800 px).
  */
 const MARGEM = 24;
 async function topoNasLarguras(b, s, estilo, modo) {
@@ -713,11 +713,21 @@ async function topoNasLarguras(b, s, estilo, modo) {
       assert.deepEqual(trocas(estados).map((e) => e[1]), ['todos'], `${nome}, ${quem}: alargando devagar, volta a todos uma vez só (${JSON.stringify(trocas(estados))})`);
       assert.ok(trocas(estados)[0][0] > limite + 10, `${nome}, ${quem}: volta a todos só depois da folga (${trocas(estados)[0][0]} contra ${limite})`);
     }
-    // a troca de papel muda quantos caminhos aparecem e mede de novo: a 1100 px, a administradora na área do Redator
+    // a troca de papel muda quantos caminhos aparecem e mede de novo: a 1100 px, a administradora vendo como Redator
+    // (a barra é a do papel em todas as telas, #587: a área do Redator não encolhe a barra da administradora)
     if (quem === 'admin' && estilo === 'classico') {
       await p.setViewportSize({ width: 1100, height: 700 });
       await quieta(p);
       assert.equal(await nav.getAttribute('data-nomes'), 'ativo', `${nome}: a 1100 px, a Designer só com o nome do aberto`);
+      const verComo = async (papel) => {
+        // o convite do tour fica com o primeiro clique fora dele
+        const convite = p.getByRole('button', { name: 'Agora não' });
+        if (await convite.count()) await convite.click();
+        await p.locator('.barra-topo .seletor-area').click();
+        await p.locator('.areas-menu .area-item', { hasText: papel }).first().click();
+        await p.locator('.areas-menu').waitFor({ state: 'detached' });
+      };
+      await verComo('Redator');
       await p.goto(`${s.url}#/redator`);
       await p.locator('.barra-topo nav.caminhos-do-topo a.aberto').waitFor();
       await quieta(p);
@@ -725,6 +735,7 @@ async function topoNasLarguras(b, s, estilo, modo) {
       assert.equal(r.nomes, 'todos', `${nome}: no Redator, com menos caminhos, todos os nomes (${JSON.stringify(r.caminhos.map((c) => c.id))})`);
       assert.deepEqual(r.caminhos.filter((c) => c.cortado || !c.visivel).map((c) => c.id), [], `${nome}: no Redator, todos à vista e inteiros`);
       if (TOPO && modo === 'claro') await p.screenshot({ path: join(TOPO, `topo-1100-admin-redator-${nome}.png`), clip: { x: 0, y: 0, width: 1100, height: 76 } });
+      await verComo('Administrador');
       await p.goto(`${s.url}#/designer`);
       await nav.locator('a.aberto').waitFor();
     }
