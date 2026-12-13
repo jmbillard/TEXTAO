@@ -192,7 +192,8 @@ describe('os dados de partida da demonstração (#428)', () => {
     const rui = como(inst, 'rui.bastos@exemplo.com');
     const caio = como(inst, 'caio.tavares@exemplo.com');
     const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
-    const claquete = 'PRIMEIRA PAGINA 16/12';
+    // a data da claquete anda com o dia da semeadura
+    const claquete = ((await paula('/api/pauta/para-escalar')).corpo.claquetes as { claquete: string }[]).map((c) => c.claquete).find((c) => c.startsWith('PRIMEIRA PAGINA'))!;
     const naPautaDoRui = async () => ((await rui('/api/inicio')).corpo.pauta.hoje as { card: { claquete: string } }[]).map((i) => i.card.claquete);
     const doCaio = async () => ((await caio('/api/meus-roteiros?area=redator')).corpo.roteiros as { meta: { claquete: string; editor: string }; editoresNaPauta?: string[] }[]).find((r) => r.meta.claquete === claquete);
     expect((await doCaio())?.editoresNaPauta).toBeUndefined();

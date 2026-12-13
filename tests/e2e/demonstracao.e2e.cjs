@@ -998,8 +998,9 @@ async function principal() {
       return;
     }
     // SO=pauta: só o escalar, o publicar e o editor vendo chegar (#589), com uma claquete de partida do "para escalar"
+    // (o começo do nome: a data dela anda com o dia da semeadura)
     if (process.env.SO === 'pauta') {
-      await montarNaPauta(navegador, vite.url, 'PRIMEIRA PAGINA 16/12');
+      await montarNaPauta(navegador, vite.url, 'PRIMEIRA PAGINA');
       console.log('ok: o escalar, o publicar pelo aviso do rascunho e a Elis vendo chegar');
       await oParaEscalarNoHojeDaPaula(navegador, vite.url);
       console.log('ok: o Para escalar no Hoje da Paula, no celular: o Pôr em…, o rascunho, o Publicar e o vazio');
