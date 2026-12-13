@@ -6147,8 +6147,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     return json(res, 404, { erro: 'Não encontrado.' });
   }
 
-  /** Os tours de tela que a pessoa já viu (#434), na ordem em que viu. */
+  /** Os tours de tela que a pessoa já viu (#434), na ordem em que viu. Na demonstração, nenhum: o "visto" é do
+      visitante, no navegador dele, e não da pessoa fictícia (#579). */
   const toursDasTelasDe = (email) => {
+    if (demo) return [];
     try {
       const lista = JSON.parse(q.toursDasTelasDe.get(email)?.tours_das_telas || '[]');
       return Array.isArray(lista) ? lista.filter((t) => typeof t === 'string') : [];
@@ -6550,6 +6552,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (corpo.tela !== undefined || corpo.telas !== undefined) {
         const novas = corpo.telas !== undefined ? corpo.telas : [corpo.tela];
         if (!Array.isArray(novas) || !novas.length || novas.length > 40 || !novas.every((t) => typeof t === 'string' && TELA_DO_TOUR.test(t))) return json(res, 400, { erro: 'Tela do tour inválida.' });
+        if (demo) return json(res, 200, { ok: true, toursDasTelas: [] });
         const vistas = [...new Set([...toursDasTelasDe(eu.email), ...novas])];
         q.viuToursDasTelas.run(JSON.stringify(vistas), eu.email);
         return json(res, 200, { ok: true, toursDasTelas: vistas });

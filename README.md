@@ -739,9 +739,11 @@ acesso pela rede local (o cookie `HttpOnly`, 12 horas, na memória, com o limite
 existe sem `DEMO=1`: as rotas `/api/demo/*` respondem 404.
 
 **O tour de cada tela (#434).** Para quem assiste se virar sozinho, cada tela tem um tour curto (de 3 a 6 passos, com
-o que a pessoa escolhida vê e pode fazer), que começa sozinho na primeira visita de cada pessoa a cada tela. Dá para
-pular (Esc), ele não volta sozinho, e o "?" do canto o reabre ("Tour desta tela"). O que cada pessoa já viu fica no
-banco da demonstração: o recomeçar zera. No PROMeiro de verdade, o tour não começa sozinho: fica só no "?".
+o que a pessoa escolhida vê e pode fazer), que o "?" do canto abre ("Tour desta tela"). Só o do Hoje começa sozinho, na
+primeira visita do visitante, e não volta depois de visto ou pulado (Esc). O visto é do visitante, guardado no navegador
+dele, e não da pessoa fictícia (#579): dois visitantes que escolhem a mesma pessoa veem o tour, e o visitante que troca
+de pessoa não o vê de novo. O recomeçar zera o do navegador de quem recomeçou. No PROMeiro de verdade, o tour não começa
+sozinho (fica só no "?"), e o visto fica no servidor, por pessoa.
 
 **Recomeçar.** Em Configuração › Sistema › Demonstração, só para o administrador (o Bento Aguiar): apaga o que foi
 feito e põe os dados de partida de novo, com as datas contadas a partir de hoje. Leva alguns segundos, e quem está

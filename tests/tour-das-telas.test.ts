@@ -143,9 +143,12 @@ describe('qual é o tour da tela em que a pessoa está', () => {
 });
 
 describe('quando o tour da tela começa sozinho', () => {
-  it('na demonstração, na primeira visita da pessoa à tela', () => {
+  it('na demonstração, só o do Hoje, na primeira visita do visitante (#579)', () => {
     expect(comecaSozinho('hoje', { demo: true, vistos: [] })).toBe(true);
-    expect(comecaSozinho('pauta', { demo: true, vistos: ['hoje'] })).toBe(true);
+  });
+  it('na demonstração, nas outras telas, só pelo "?" (#579)', () => {
+    for (const tela of TELAS_DO_TOUR.filter((t) => t !== 'hoje')) expect(comecaSozinho(tela, { demo: true, vistos: [] }), tela).toBe(false);
+    expect(comecaSozinho('pauta', { demo: true, vistos: ['hoje'] })).toBe(false);
   });
   it('visto (ou pulado), não volta sozinho', () => {
     expect(comecaSozinho('hoje', { demo: true, vistos: ['hoje'] })).toBe(false);
@@ -155,7 +158,7 @@ describe('quando o tour da tela começa sozinho', () => {
   });
   it('sem tela, ou com o tour da revisão na frente, não começa', () => {
     expect(comecaSozinho(null, { demo: true, vistos: [] })).toBe(false);
-    expect(comecaSozinho('fila', { demo: true, vistos: [], ocupado: true })).toBe(false);
+    expect(comecaSozinho('hoje', { demo: true, vistos: [], ocupado: true })).toBe(false);
   });
 });
 

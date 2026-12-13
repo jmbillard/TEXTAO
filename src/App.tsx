@@ -486,7 +486,7 @@ export function App() {
   useEffect(() => {
     if (noEditorDoExemplo && (!tour || tour.fase === 'fora')) ir({ t: 'biblioteca' });
   }, [noEditorDoExemplo, tour, ir]);
-  // o tour de cada tela (#434): começa sozinho só na demonstração, e o "?" o reabre; nunca por cima do tour da revisão
+  // o tour de cada tela (#434): só o do Hoje começa sozinho, e só na demonstração (#579); o "?" o reabre; nunca por cima do tour da revisão
   const tourDaRevisaoAberto = !!ondeEsta && !!tour && tour.fase !== 'fora';
   const sairDoTourDaRevisao = useCallback(() => {
     const t = tourAgora.current;

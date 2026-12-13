@@ -1506,7 +1506,7 @@ export async function marcarTourVisto() {
   await pedir('/api/eu/tour', { method: 'POST', body: JSON.stringify({ tour: 'revisao' }) });
 }
 
-/** A pessoa viu o tour de uma tela (#434): o servidor guarda, e na demonstração ele não começa sozinho de novo. */
+/** A pessoa viu o tour de uma tela (#434): o servidor guarda, por pessoa. Na demonstração, o visto fica no navegador (#579). */
 export async function marcarTourDaTelaVisto(tela: string) {
   if (armazenamento.tipo !== 'servidor') return;
   await pedir('/api/eu/tour', { method: 'POST', body: JSON.stringify({ tela }) });
