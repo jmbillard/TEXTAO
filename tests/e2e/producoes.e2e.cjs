@@ -40,7 +40,7 @@
 // foco volta para o card. O clique num botão do card e o arrasto não abrem. Nada é lido do Trello.
 //
 // #146, a contagem das artes feitas: a arte marcada pela janela do After (aqui, já guardada na Produção) aparece no
-// card como "1/3 artes" (#284), pela mesma regra da janela, sem faixa colorida na borda esquerda.
+// card como "1 de 3 artes" (#284, #569), pela mesma regra da janela, sem faixa colorida na borda esquerda.
 //
 // #159, o topo, as praças e o movimento: o logo, o seletor de área e o perfil ficam no mesmo lugar (no máximo 1 px) na
 // fila, nas Produções, nos Filmes e na Pauta, também no meio da troca de tela; sem o texto de explicação. No máximo 3

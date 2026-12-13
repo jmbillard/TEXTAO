@@ -342,7 +342,7 @@ async function pegarNaEntrada(navegador, url, claquete) {
   const daColuna = (coluna) => p.locator(`.quadro-coluna[data-coluna="${coluna}"] .prod-card`, { has: p.locator('.prod-claquete', { hasText: claquete }) });
   const card = daColuna('entrada');
   await card.waitFor({ timeout: 20000 });
-  assert.match(await card.locator('.barra-das-artes-conta').first().innerText(), /\/2$/, 'as duas artes marcadas');
+  assert.match(await card.locator('.barra-das-artes-conta').first().innerText(), / de 2$/, 'as duas artes marcadas');
   await etiquetaNoTopo(p, 'as Produções');
   await card.scrollIntoViewIfNeeded();
   await card.hover();

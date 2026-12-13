@@ -10,7 +10,7 @@ import { nomeComparavel } from "../modelo/ligarPeloNome";
 import { iniciais } from "../dados/cores";
 import { Dobra, MaisQueAbre } from "./ArtesQueRecolhem";
 import { Icone } from "./icones";
-import { resumoDasArtes } from "./ProducaoAberta";
+import { contaDasArtes } from "../modelo/alteracoes";
 import { BolinhaDeEstado, Conta, Vazio, VoceAMao } from "./pecas";
 import { Vagas } from "./vagas";
 import { plural } from "./util";
@@ -121,7 +121,7 @@ export function CargaNaBarra({ carga, trabalho }: { carga?: CargaDosCards; traba
       )}
       {trabalho && trabalho.artes.total > 0 && (
         <span data-parte="artes" title={plural(trabalho.artes.total - trabalho.artes.feitas, "arte por fazer", "artes por fazer")}>
-          {resumoDasArtes(trabalho.artes.total, trabalho.artes.feitas, true)}
+          {contaDasArtes(trabalho.artes.feitas, trabalho.artes.total, null, { palavra: true }).texto}
         </span>
       )}
       {/* a barrinha da carga: as atrasadas, as de Produzindo e as da Entrada, nessa ordem */}

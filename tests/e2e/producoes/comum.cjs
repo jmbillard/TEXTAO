@@ -313,10 +313,13 @@ const designersDe = async (c) => {
   return (await c.locator('.prod-bolinhas .cu-bolinha').evaluateAll((bs) => bs.flatMap((b) => (b.classList.contains('prod-bolinha-resto') ? b.dataset.dica.split(', ') : [(b.getAttribute('aria-label') ?? b.closest('.prod-sair')?.dataset.dica ?? '').replace(/ \(você\).*$/, '')])))).join(', ');
 };
 
-/** A contagem das artes do card: a linha ("3 artes") ou, em Produzindo (#402), o rótulo da lista das artes. */
-/** A contagem das artes do card: no card leve (#520), a conta da barra ("1/2") como "1/2 artes". */
+/** A conta das artes do card (#569, "1 de 2 artes"): no card leve (#520), a da barra ("1 de 2") com a palavra; senão,
+    a linha ou, em Produzindo (#402), o rótulo da lista das artes. */
 const artesDoCard = async (c) => {
-  if (await c.locator('.barra-das-artes-conta').count()) return `${(await c.locator('.barra-das-artes-conta').first().textContent()).trim()} artes`;
+  if (await c.locator('.barra-das-artes-conta').count()) {
+    const conta = (await c.locator('.barra-das-artes-conta').first().textContent()).trim();
+    return `${conta} ${/ de 1$/.test(conta) ? 'arte' : 'artes'}`;
+  }
   return (await c.locator('.prod-lista-artes ul').count()) ? c.locator('.prod-lista-artes ul').getAttribute('aria-label') : (await c.locator('.prod-artes').textContent()).trim();
 };
 

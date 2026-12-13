@@ -391,11 +391,21 @@ mão na lista da revisão, no card aberto, no Hoje e na marca do texto do roteir
 **Entregue vale como pronto** (#382): o card entregue conta todas as artes como prontas, marcadas ou não, porque a
 equipe muitas vezes arrasta o card para Entregue sem marcar nada. A regra é só da leitura do PROMeiro: entregar não
 marca nada, nem aqui nem no checklist do card no Trello, e o card que sai de Entregue conta de novo o que foi de fato
-marcado. A exceção é o arrasto direto da **Entrada para a Entregue**, nas Produções (decisão do usuário, 09/12/2026): ele marca como feitas todas as artes pendentes, como marcar à mão (no PROMeiro e no checklist do card no Trello), e põe quem arrastou como designer se o card não tem nenhum. Se todas as artes já estavam feitas, o card só muda de coluna: não marca nada e não põe designer. A contagem "N de M prontas" (e o "1/3 artes" curto) aparece só enquanto o card não foi entregue, um contador
+marcado. A exceção é o arrasto direto da **Entrada para a Entregue**, nas Produções (decisão do usuário, 09/12/2026): ele marca como feitas todas as artes pendentes, como marcar à mão (no PROMeiro e no checklist do card no Trello), e põe quem arrastou como designer se o card não tem nenhum. Se todas as artes já estavam feitas, o card só muda de coluna: não marca nada e não põe designer. A **conta das artes** ("N de M") aparece só enquanto o card não foi entregue, um contador
 só para o app todo (`contaAsProntas`): no card, na revisão, no Hoje, nas Produções e na Pauta ("Arte OK"). A
 **Arquivada** também vale como pronto, como a Entregue (#395). No card entregue, sem o contador, o "N no texto · M a
 produzir" fica no title do rótulo "Artes" (#395).
 _Evitar_: GC, letreiro (no código), item
+
+**Conta das artes** (#248, #569):
+Quantas artes do card estão prontas, um número só em toda tela, com as artes do pedido e as alterações juntas, escrito
+sempre "N de M": "3 de 5". Onde o texto traz a palavra, ela concorda com o total ("0 de 1 arte", "3 de 5 artes"). É a
+mesma no quadro, no card leve, no card aberto, na revisão, na Fila, no Chegou, na Pauta e na linha do tempo, e uma função
+só a escreve (`contaDasArtes`, `src/modelo/alteracoes.ts`). No card aberto e na revisão, a conta de todas fica na cabeça
+das artes, e cada lista (as artes do pedido e as Alterações) mostra a parte dela no rótulo, embaixo. No card entregue e
+no arquivado não há conta (#382: Entregue vale como pronto): a barra do card leve fica cheia e sem o número, e onde vai a
+palavra fica só o total ("5 artes").
+_Evitar_: "3/5", "N de M prontas", "#4 artes" (as escritas de antes)
 
 **Palpite de arte** (#464):
 O trecho da escrita que parece arte e não foi sublinhado. Só sugere: o sublinhado continua sendo a regra, e o palpite
@@ -1862,8 +1872,8 @@ claquete que não começa com ele. Os dois ficam no Trello com a praça que a cl
 _Evitar_: pedido na Entrada, demanda, correção
 
 **Alteração** (no card aberto universal, #234):
-O pedido de mudança numa Produção, numa lista própria ("Alterações"), separada das artes do pedido, com o contador
-("0 de 2"), a marca de pronta (com o desfazer) e uma **nota** opcional, escrita no mesmo balão de comentário da escrita.
+O pedido de mudança numa Produção, numa lista própria ("Alterações"), separada das artes do pedido, com a parte dela
+na **conta das artes** ("0 de 2"), a marca de pronta (com o desfazer) e uma **nota** opcional, escrita no mesmo balão de comentário da escrita.
 Não tem ligação com a arte alterada. Inclui quem atribui arte e quem edita as chamadas (o editor só inclui alteração).
 No Trello, é um item do checklist das artes com "ALTERAÇÃO: " na frente, e é por esse prefixo que a leitura de volta a
 mantém na lista; o PROMeiro é o dono, e o Trello que falha só traz o aviso. Na API das Produções, vem à parte das artes.
@@ -2325,7 +2335,7 @@ O roteiro aberto de qualquer lugar (o card aberto, o card resumido, a Fila, a Pa
 roteiros", com endereço próprio, `#/redator/r/<id>`): desde o #248, é a mesma tela da **revisão**, só com o que cada um
 pode fazer: quem revisa edita; quem é da edição e quem não pode editar só lê ("só leitura"). A lateral fica à direita,
 com a claquete preta, a Produção e as pessoas, as **Artes** num bloco só ("Do pedido" e "Alterações", a pronta
-riscada, "3 de 4 prontas"), os caminhos e os blocos de decupagem. O título mostra a claquete inteira, com o código das
+riscada, a **conta das artes** "3 de 5"), os caminhos e os blocos de decupagem. O título mostra a claquete inteira, com o código das
 versões. O voltar leva para de onde a pessoa veio.
 _Evitar_: tela do roteiro, detalhe, leitura (a tela é uma só)
 
