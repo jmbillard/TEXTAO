@@ -41,8 +41,8 @@ export type DesfazerDasArtes = { vez: number } & (
   | { tipo: 'apagou'; arte: ArteDoCard; lugar: number }
   | { tipo: 'renomeou'; antes: string; depois: string }
   | { tipo: 'apontou'; duvida: ArteEmDuvida; arte: string }
-  /** a alteração marcada pronta (ou desmarcada): `feita` é como ela ficou */
-  | { tipo: 'alteracao'; nome: string; feita: boolean }
+  /** a arte ou a alteração marcada pronta (ou desmarcada): `feita` é como ela ficou */
+  | { tipo: 'marcou'; nome: string; feita: boolean }
 );
 
 export interface EstadoDasArtes {
@@ -83,8 +83,8 @@ export interface ArtesDoCard {
   leitura(): () => boolean;
 
   marcar(nome: string): Promise<Resultado>;
-  /** a alteração marcada pronta (ou desmarcada), com o desfazer */
-  marcarAlteracao(nome: string): Promise<Resultado>;
+  /** a arte ou a alteração marcada pronta (ou desmarcada), com o desfazer: o card aberto e a revisão (#234, #480, #565) */
+  marcarComDesfazer(nome: string): Promise<Resultado>;
   apagar(nome: string): Promise<Resultado>;
   /** o nome da arte na cópia do card; nada volta ao roteiro (ADR 0014) */
   renomear(antes: string, depois: string): Promise<Resultado>;
@@ -259,9 +259,9 @@ export function criarArtesDoCard(adaptador: AdaptadorDasArtes, { agora = Date.no
     },
 
     marcar: (nome) => marcarComo(nome, !feitaAgora(nome)),
-    marcarAlteracao(nome) {
+    marcarComDesfazer(nome) {
       const feita = !feitaAgora(nome);
-      const d: DesfazerDasArtes = { tipo: 'alteracao', nome, feita, vez: agora() };
+      const d: DesfazerDasArtes = { tipo: 'marcou', nome, feita, vez: agora() };
       guardar(d);
       return marcarComo(nome, feita);
     },
@@ -311,7 +311,7 @@ export function criarArtesDoCard(adaptador: AdaptadorDasArtes, { agora = Date.no
           return renomear(d.depois, d.antes, true);
         case 'apontou':
           return apontar(d.duvida, d.arte, true);
-        case 'alteracao':
+        case 'marcou':
           guardar(null);
           return marcarComo(d.nome, !d.feita);
       }

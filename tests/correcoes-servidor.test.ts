@@ -172,7 +172,10 @@ describe('sem o Postgres do Teable', () => {
     const { chefe } = await comServidor({ env: { CADASTRO_ADMINS: 'chefe@empresa.com', ...TEABLE_FALSO, TEABLE_PG_ESQUEMA: 'bseFalso' } });
     const r = await chefe('/api/correcoes/pauta');
     expect(r.status).toBe(503);
-    expect(((await r.json()) as { erro: string }).erro).toMatch(/Postgres do Teable/);
+    const { erro } = (await r.json()) as { erro: string };
+    expect(erro).toMatch(/Postgres do Teable/);
+    // #582: nunca o nome da variável do servidor
+    expect(erro).not.toMatch(/TEABLE_PG_URL/);
   });
 
   it('com ele fora do ar, diz que não respondeu', async () => {

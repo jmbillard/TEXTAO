@@ -360,7 +360,8 @@ export function MeusRoteiros({ area, topo, aberto, roteiro, abrir, admin = false
   const outro = OUTRO[area];
   // na lista de todos, cada roteiro diz também quem é o redator (ou o editor); na de uma pessoa, só o outro campo
   const deTodos = lido?.de === 'todos';
-  const quem = (r: MeuRoteiro) => `${deTodos ? `${ROTULO_DA_AREA[area]}: ${r.meta[area] || '—'} · ` : ''}${outro.rotulo}: ${r.meta[outro.campo] || '—'}`;
+  // sem o editor gravado, o da Pauta (#589): quem a pauta publicada escalou para a Produção do roteiro
+  const quem = (r: MeuRoteiro) => `${deTodos ? `${ROTULO_DA_AREA[area]}: ${r.meta[area] || '—'} · ` : ''}${outro.rotulo}: ${r.meta[outro.campo] || r.editoresNaPauta?.join(', ') || '—'}`;
   // agruparPorDia devolve os resumos; o ciclo vem do roteiro lido
   const porId = new Map(lidos.map((r) => [r.id, r]));
   const ficha = (resumo: Resumo) => {

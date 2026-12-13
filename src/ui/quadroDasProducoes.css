@@ -229,7 +229,8 @@
 .prod-leve-gente { flex: none; }
 .prod-card.leve[data-densidade='linha'] .prod-leve-gente .cu-bolinha { width: 20px; height: 20px; font-size: 8.5px; }
 .prod-card.leve[data-densidade='linha'] .prod-leve-gente > * + * { margin-left: -5px; }
-.prod-leve-conta { min-width: 26px; text-align: right; }
+/* #569: o lugar da conta "N de M" ("3 de 5"), também vazio no entregue: a bolinha na mesma coluna */
+.prod-leve-conta { min-width: 6ch; font: 500 11.5px var(--sans); font-variant-numeric: tabular-nums; text-align: right; }
 
 /* #520: o título "Produções" só para o leitor de tela (a tela não o mostra) */
 .prod-titulo-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
