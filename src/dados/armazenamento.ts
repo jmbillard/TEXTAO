@@ -79,6 +79,9 @@ export interface Resumo {
   avisos?: { n: number; mencao: boolean };
   /** A aprovação do escrito (#425): o estado; ausente sendo escrito e nunca mandado. */
   aprovacao?: EstadoDaAprovacao;
+  /** #571: a etapa da Produção que o roteiro herdou (o envio "herdado", #426 e #347) e que espera a revisão; ausente
+      nos outros. Entregue, o roteiro sai da conta da Fila e da tecla R, mas continua na lista dela. */
+  etapaDaProducao?: 'entrada' | 'produzindo' | 'entregue';
 }
 export interface EnvioTrello {
   /** "duplicado": a claquete já tinha entrado hoje na produção da arte (pelo upload antigo). "herdado" (#347): o
@@ -1076,7 +1079,7 @@ export async function mandarParaTrello(roteiro: Roteiro, deNovo = false) {
   // vai no PDF (sublinhada, como no roteiro), fora do checklist; o servidor guarda no acervo da atração as confirmadas
   // (da próxima vez, ela já vem riscada). A que não vai ser produzida nem vai para o card (o PDF é o original, ela
   // continua lá). Cada arte leva a sua complexidade; o servidor calcula a maior das que vão ser produzidas para o card
-  return pedir<{ estado: EnvioTrello['estado']; url?: string; avisos?: string[]; erro?: string }>(`/api/roteiros/${encodeURIComponent(roteiro.id)}/trello`, {
+  return pedir<{ estado: EnvioTrello['estado']; url?: string; avisos?: string[]; erro?: string; nasceu?: boolean }>(`/api/roteiros/${encodeURIComponent(roteiro.id)}/trello`, {
     method: 'POST',
     body: JSON.stringify({ artes: artesParaOCard(saida, roteiro.meta), texto: saida.texto.completo, deNovo }),
   });
@@ -1247,7 +1250,7 @@ export const lerCampanhas = async (q = ''): Promise<(CampanhaDoCard & { producoe
 export const funcaoDeQuemUsa = (): FuncaoNoCard => funcaoNoCard({ permissoes: armazenamento.tipo === 'servidor' ? permissoesQueValem() : [], area: areaDeEntrada(areaLembrada, minhasAreasDeTrabalho()) });
 
 /** As seções do card aberto universal (#233) abertas para a função: as de início, com as que a pessoa abriu ou fechou. */
-export const secoesDoCardAbertas = (funcao: FuncaoNoCard): Set<SecaoDoCard> => secoesAbertas(preferencias(), funcao);
+export const secoesDoCardAbertas = (funcao: FuncaoNoCard, { celular = false }: { celular?: boolean } = {}): Set<SecaoDoCard> => secoesAbertas(preferencias(), funcao, { celular });
 
 /** A pessoa abriu ou fechou uma seção do card: vale na hora e o servidor guarda, por pessoa, para qualquer aparelho. */
 export const lembrarSecaoDoCard = (funcao: FuncaoNoCard, secao: SecaoDoCard, aberta: boolean): Promise<boolean> => guardarPreferencia(CHAVE_DAS_SECOES, comASecao(preferencias()[CHAVE_DAS_SECOES], funcao, secao, aberta));
@@ -1430,6 +1433,8 @@ export interface MeuRoteiro extends Resumo {
   artes: ArtesDoRoteiro;
   /** a Produção ligada ao roteiro (pelo card do envio ou pelo Roteiro); null sem nenhuma */
   producao?: string | null;
+  /** no Redator, sem o editor gravado (#589): quem a Pauta escalou para a Produção do roteiro */
+  editoresNaPauta?: string[];
 }
 /** Os Roteiros escritos no PROMeiro que a pessoa lê (#189), para a lista de "Roteiros", e se ela pode começar um. */
 export interface RoteirosEscritos {
@@ -1506,7 +1511,7 @@ export async function marcarTourVisto() {
   await pedir('/api/eu/tour', { method: 'POST', body: JSON.stringify({ tour: 'revisao' }) });
 }
 
-/** A pessoa viu o tour de uma tela (#434): o servidor guarda, e na demonstração ele não começa sozinho de novo. */
+/** A pessoa viu o tour de uma tela (#434): o servidor guarda, por pessoa. Na demonstração, o visto fica no navegador (#579). */
 export async function marcarTourDaTelaVisto(tela: string) {
   if (armazenamento.tipo !== 'servidor') return;
   await pedir('/api/eu/tour', { method: 'POST', body: JSON.stringify({ tela }) });
@@ -1597,7 +1602,7 @@ export async function conectar(perfil: Pessoa | null): Promise<Conexao> {
 import type { SecaoDaDuplicada } from '../modelo/duplicadas';
 import type { Etapa, PainelDaMeta } from '../modelo/andamento';
 import { type ClaqueteParaEscolher, type DeForaDaPauta, type DiaDaPauta, type FiltroDaPauta, type LeituraDaPauta, type LinhaDaPauta, type SemanaDaPauta, type Turno } from '../modelo/pauta';
-import type { AusenciaMarcada, EdicaoDoDia, ItemQuePrecisa, PanoramaDoDia, PautaDeAmanha, PessoaDaEquipe, ProximoDoEditor, RoteirosDoRedator } from '../modelo/hoje';
+import type { AusenciaMarcada, EdicaoDoDia, ItemQuePrecisa, PanoramaDoDia, PautaDeAmanha, PessoaDaEquipe, ProximoDoEditor, RoteirosDoRedator, TrabalhoNaEquipe } from '../modelo/hoje';
 import type { EquipeDaEscala, EscalaDaEquipe, MinhaEscala } from '../modelo/minhaEscala';
 import type { DiaDaEscala, PosicaoDaEscala, TurnoDaEscala } from '../modelo/escala';
 import type { EscalaDaArte, ExcecaoDaArte, PadraoDaArte } from '../modelo/escalaDaArte';
@@ -2161,7 +2166,7 @@ export const lerProducoesPorPraca = () => pedir<TelaDeProducoes>('/api/producoes
     pelas pessoas, uma página por vez (de 0), das mais recentes para as mais antigas. */
 export const buscarProducoes = (termo: string, pagina = 0, sinal?: AbortSignal) =>
   pedir<{ cards: CardDaProducao[]; total: number; pagina: number; mais: boolean }>(`/api/producoes/busca?q=${encodeURIComponent(termo)}&pagina=${pagina}`, sinal ? { signal: sinal } : undefined);
-/** Pegar, voltar para a Entrada (#110) ou entregar (#111, sem conferir as artes: Entregue vale como pronto, #382): o que
+/** Pegar, voltar para a Entrada (#110: o Sair do card e o Reabrir, #567) ou entregar (#111, sem conferir as artes: Entregue vale como pronto, #382): o que
     foi feito e a Produção como a tela mostra agora. O erro traz o motivo. */
 export const mudarEtapaDaProducao = (producao: string, etapa: 'produzindo' | 'entrada' | 'entregue', { arrasto = false }: { arrasto?: boolean } = {}) =>
   pedir<{ feito?: { antes: string; depois: string; semCard: boolean }; producao: CardDaProducao | null; aviso?: string }>('/api/producoes/etapa', {
@@ -2340,6 +2345,8 @@ export interface LeituraDoHoje {
       A equipe hoje (pela escala da arte) e os designers ativos, para o Atribuir */
   panorama?: PanoramaDoDia;
   equipe?: PessoaDaEquipe[];
+  /** #573: o total d'A equipe hoje, cada card uma vez (o de dois designers também) */
+  totalDaEquipe?: TrabalhoNaEquipe;
   designers?: string[];
   /** a Minha escala (#320): as equipes da pessoa (as abas da escala da equipe) e, de cada escala que ela tem (a da arte,
       a da edição), a semana e os próximos plantões; sem escala, não vem */

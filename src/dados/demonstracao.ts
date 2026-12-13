@@ -11,6 +11,28 @@ export interface PessoaDaDemo {
   papel: string;
   /** o que a pessoa faz na demonstração, em poucas palavras */
   faz: string;
+  /** a equipe, o grupo dela no seletor (#576) */
+  equipe?: string;
+  /** só no começo sugerido (#576): o que ela tem para fazer, e ela aparece sozinha no alto */
+  comeco?: string;
+}
+export interface EquipeDaDemo {
+  nome: string;
+  pessoas: PessoaDaDemo[];
+}
+
+/** O seletor de pessoas (#576): o começo sugerido sozinho e as outras pessoas nas equipes, na ordem em que chegam. */
+export function arrumarPessoasDaDemo(pessoas: PessoaDaDemo[]): { comeco: PessoaDaDemo | null; equipes: EquipeDaDemo[] } {
+  const comeco = pessoas.find((p) => p.comeco) ?? null;
+  const equipes: EquipeDaDemo[] = [];
+  for (const p of pessoas) {
+    if (p === comeco) continue;
+    const nome = p.equipe ?? '';
+    const equipe = equipes.find((e) => e.nome === nome);
+    if (equipe) equipe.pessoas.push(p);
+    else equipes.push({ nome, pessoas: [p] });
+  }
+  return { comeco, equipes };
 }
 export interface EstadoDaDemo {
   /** já passou pela senha da demonstração (ou pelo Cloudflare Access): falta só escolher a pessoa */
@@ -43,16 +65,55 @@ async function pedir<T>(caminho: string, corpo: object = {}): Promise<T> {
 
 /** Entra na demonstração: com a `senha` (o primeiro passo), com a `pessoa` (o segundo, ou a troca), ou com as duas. */
 export const entrarNaDemo = (o: { senha?: string; pessoa?: string }) => pedir<{ ok: true; pessoas: PessoaDaDemo[] }>('/api/demo/entrar', o);
-/** Volta ao seletor de pessoas, sem a senha de novo. */
-export const trocarDePessoaNaDemo = () => entrarNaDemo({ pessoa: '' });
+/**
+ * Troca para outra pessoa da demonstração, sem a senha de novo, e abre a `tela` dela (#577; o roteiro da demonstração
+ * usa a mesma troca). O app recarrega, porque a pessoa, o papel e as permissões vêm do /api/eu na abertura.
+ * @param pessoa o e-mail da pessoa  @param tela o endereço da tela, com o "#" (o Hoje, por padrão)
+ */
+export async function trocarParaPessoaDaDemo(pessoa: string, tela = '#/'): Promise<void> {
+  await entrarNaDemo({ pessoa });
+  location.assign(tela);
+  location.reload();
+}
 export const sairDaDemo = () => pedir<{ ok: true }>('/api/demo/sair').catch(() => ({ ok: true }));
 
+/* Os tours de tela vistos (#579): na demonstração, o "visto" é do visitante, guardado no navegador dele, e não da pessoa
+   fictícia (que muitos visitantes escolhem). Vale para todas as pessoas que ele escolher. */
+const CHAVE_DOS_TOURS_VISTOS = 'promeiro:demonstracao:tours-vistos';
+
+export function toursVistosNoNavegador(): string[] {
+  try {
+    const lista: unknown = JSON.parse(localStorage.getItem(CHAVE_DOS_TOURS_VISTOS) ?? '[]');
+    return Array.isArray(lista) ? lista.filter((t): t is string => typeof t === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+export function marcarTourVistoNoNavegador(tela: string) {
+  const vistos = toursVistosNoNavegador();
+  if (vistos.includes(tela)) return;
+  try {
+    localStorage.setItem(CHAVE_DOS_TOURS_VISTOS, JSON.stringify([...vistos, tela]));
+  } catch {
+    // sem o armazenamento do navegador, o "visto" dura até recarregar
+  }
+}
+export function esquecerToursVistosNoNavegador() {
+  try {
+    localStorage.removeItem(CHAVE_DOS_TOURS_VISTOS);
+  } catch {
+    // sem o armazenamento do navegador, não há o que esquecer
+  }
+}
+
 /**
- * Recomeça a demonstração (só o administrador) e espera o servidor voltar com os dados de partida.
+ * Recomeça a demonstração (só o administrador) e espera o servidor voltar com os dados de partida. O "visto" dos tours
+ * neste navegador também recomeça.
  * @param espera quanto esperar entre as perguntas (ms)
  */
 export async function recomecarADemo(espera = 700): Promise<void> {
   await pedir('/api/demo/recomecar');
+  esquecerToursVistosNoNavegador();
   for (let i = 0; i < 120; i++) {
     await new Promise((ok) => setTimeout(ok, espera));
     const r = await fetch('/api/eu', { credentials: 'same-origin' }).catch(() => null);

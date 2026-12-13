@@ -4,6 +4,7 @@ import { entrarNaDemo, type EstadoDaDemo, type PessoaDaDemo } from '../dados/dem
 import { SAIR_DO_ACESSO } from '../dados/identidade';
 import { FraseAMao } from './cena';
 import { BolinhaDeEstado, EtiquetaDaDemo, Marca } from './pecas';
+import { PessoasDaDemo } from './PessoasDaDemo';
 import { tocarMusiquinha, type Vitrola } from './musicaDeEspera';
 import { semMovimento } from './util';
 import './telaDeEspera.css';
@@ -165,12 +166,12 @@ export function TelaDeEspera({ nome = '', email = '', entrar: daRede = false, de
   }, [entrar]);
 
   return (
-    <div className={`tela-espera${abrindo ? ' abrindo' : ''}${tocando ? ' tocando' : ''}${entrar ? ' entrar' : ''}${demo ? ' da-demo' : ''}`} data-espera={demo ? 'demo' : entrar ? 'entrar' : ''}>
+    <div className={`tela-espera${abrindo ? ' abrindo' : ''}${tocando ? ' tocando' : ''}${entrar ? ' entrar' : ''}${demo ? ' da-demo' : ''}${demo && pessoas && !abrindo ? ' com-pessoas' : ''}`} data-espera={demo ? 'demo' : entrar ? 'entrar' : ''}>
       <header className="espera-topo">
         <h1 className="bib-marca">
           <Marca />
         </h1>
-        <EtiquetaDaDemo />
+        <EtiquetaDaDemo comTroca={false} />
       </header>
       <main className="espera-palco">
         <section className="espera-elevador" aria-labelledby="espera-oi">
@@ -196,20 +197,8 @@ export function TelaDeEspera({ nome = '', email = '', entrar: daRede = false, de
                 </p>
               ) : demo && pessoas ? (
                 <>
-                  <p className="espera-texto">Escolha uma pessoa fictícia para ver o PROMeiro com os olhos dela. Dá para trocar depois, no menu do perfil.</p>
-                  <ul className="espera-pessoas" aria-label="As pessoas da demonstração">
-                    {pessoas.map((p) => (
-                      <li key={p.email}>
-                        <button type="button" className="espera-pessoa" disabled={enviando} onClick={() => void escolher(p)}>
-                          <strong>{p.nome}</strong>
-                          <span>
-                            {p.papel}
-                            {p.faz ? ` · ${p.faz}` : ''}
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
+                  <p className="espera-texto">Escolha uma pessoa fictícia para ver o PROMeiro com os olhos dela. Dá para trocar depois, na etiqueta "demonstração" do topo.</p>
+                  <PessoasDaDemo pessoas={pessoas} desligada={enviando} escolher={(p) => void escolher(p)} />
                   {erro && (
                     <p className="espera-erro" role="alert">
                       {erro}
@@ -218,7 +207,8 @@ export function TelaDeEspera({ nome = '', email = '', entrar: daRede = false, de
                 </>
               ) : demo ? (
                 <>
-                  <p className="espera-texto">Esta é a instância de demonstração do PROMeiro: os programas, as pessoas e os roteiros são inventados, e nada daqui vai para o Trello nem para o Teable.</p>
+                  <p className="espera-texto">O PROMeiro organiza o trabalho da equipe de arte, do roteiro escrito à arte entregue para a edição.</p>
+                  <p className="espera-texto">Aqui, os programas, as pessoas e os roteiros são inventados, e nada do que você fizer sai da demonstração.</p>
                   {demo.semSenha ? (
                     <p className="espera-erro" role="alert">
                       A demonstração está sem a senha (DEMO_SENHA no stack): ninguém entra por aqui.

@@ -1,14 +1,13 @@
-import { trocarDePessoaNaDemo } from '../dados/demonstracao';
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { TourDestaTela } from '../tour/useTourDasTelas';
 import { Riscado } from './Riscado';
 import { useAoMudar } from './aoVivo';
 import type { Falha } from '../App';
 import { apagarAoSair, armazenamento, escolherMinhaCor, lembrarCodigoDasVersoes, mandarParaTrello, minhasAreasDeTrabalho, minhasPaginasDaConfiguracao, novidadesNoQuadro, papelDeQuemUsa, pode, roteiroDa, souAdministrador, temCadastros, temFilmes, temTrello, type Andamento, type Resumo, type TipoCadastro, versaoNova } from '../dados/armazenamento';
-import { manutencaoDosCadastros } from './manutencaoDosCadastros';
+import { haCorrecaoDeGrafia, manutencaoDosCadastros } from './manutencaoDosCadastros';
 import { corDe, iniciais, nomesCurtos as nomes, PALETA, primeiroNome as primeiro, registrarCores } from '../dados/cores';
 import { ouvirFila, type Fila } from '../dados/eventos';
-import { exportar, pendencias, TEXTO_SEM_REDATOR, travamTrello } from '../modelo/exportar';
+import { exportar, pendencias, pendenciasComOEditor, TEXTO_SEM_REDATOR, travamTrello } from '../modelo/exportar';
 import { estadoDoRedator, recusarPalpite, sugeridosDoMenu } from '../modelo/redator';
 import type { Meta, Roteiro } from '../modelo/tipos';
 import { useDeslize, Vagas } from './vagas';
@@ -19,7 +18,8 @@ import { SeloDaVersao, SufixoDaClaquete, versoesDoResumo } from './Apelido';
 import { useCodigoDasVersoes } from './CodigoDasVersoes';
 import { nomeESeloNaTela } from '../modelo/versoesDoRoteiro';
 import { apelidoDaProducao, apelidoDoRoteiro, relerApelidos, useApelidos } from '../dados/apelidos';
-import { agruparPorDia, artesParaMostrar, LER_ANDAMENTO_MS, claqueteParaMostrar, eixoDaSemana, filaVisivel, inicioDaSemana, isoLocal, montarSemana, mudancasDaSemana, noTrello, nomeDaEtiqueta, pedeRevisao, peDoCard, pendentes, periodoNaContagem, proximoParaRevisar as proximoDaFila, soAsPrioridades, type CardDaSemana, type CriterioDaAgenda, type EtapaDoCard, type GrupoDia, type PeDoCard } from './fila';
+import { agruparPorDia, contaNaFila, LER_ANDAMENTO_MS, claqueteParaMostrar, eixoDaSemana, filaVisivel, inicioDaSemana, isoLocal, montarSemana, mudancasDaSemana, noTrello, nomeDaEtiqueta, pedeRevisao, peDoCard, pendentes, periodoNaContagem, proximoParaRevisar as proximoDaFila, soAsPrioridades, type CardDaSemana, type CriterioDaAgenda, type EtapaDoCard, type GrupoDia, type PeDoCard } from './fila';
+import type { ContaDasArtes } from '../modelo/alteracoes';
 import { diaDeBrasilia, hojeEmSaoPaulo } from '../modelo/prazo';
 import { ProducaoAberta } from './ProducaoAberta';
 import { CardDaTela } from './Producoes';
@@ -52,7 +52,7 @@ import { CaminhosDoTopo } from './SeletorDeArea';
 import { CenaDaFilaZerada, TituloEmDia, useFilaZerada } from './FilaZerada';
 import { AteDoPeriodo, BolinhaDeEstado, BotaoColarDoWord, CONVITES_FILA_VAZIA, PilulaDeFiltro, ConviteCompacto, ConviteDeArrastar, Duvida, EscolhaDeNome, MarcaDoTopo, NadaNaBusca, NadaNoFiltro, NumeroCirculado, TextoDaClaquete, tracoDe, useSaida, Vazio } from './pecas';
 import { fraseDoFiltroQueEsconde } from '../modelo/filmesEVts';
-import { redatoresConhecidos, semAcento } from '../modelo/vocabularios';
+import { editorDoRoteiro, redatoresConhecidos, semAcento } from '../modelo/vocabularios';
 import { dataCurtaComDia, ehCelular, plural, textoDaExibicao } from './util';
 import { CaixinhaDoDesfazer } from './desfazer';
 import { useCadastroDeAtracao } from './cadastroDeAtracao';
@@ -296,6 +296,12 @@ export function Perfil({ identidade, definirPerfil, cadastros, filmes, configura
     };
   }, [aberto]);
 
+  const sairDoPerfil = identidade && (
+    <button type="button" className="botao-texto perfil-sair" onClick={() => void sair(identidade.origem)}>
+      Sair
+    </button>
+  );
+
   return (
     <div className="perfil" ref={caixa}>
       <button
@@ -325,14 +331,8 @@ export function Perfil({ identidade, definirPerfil, cadastros, filmes, configura
               <span className="suave">{identidade.email}</span>
               <AreasDoPerfil />
               <p className="suave pequeno">{identidade.origem === 'demo' ? 'Uma pessoa fictícia da demonstração.' : identidade.origem === 'senha' ? 'Você entrou pela rede local, com a sua senha de administrador.' : 'Você entrou com a conta da empresa.'} Seus roteiros saem assinados com este nome.</p>
-              {identidade.origem === 'demo' && (
-                <button type="button" className="botao-texto perfil-trocar-de-pessoa" onClick={() => void trocarDePessoaNaDemo().then(() => location.assign('#/')).then(() => location.reload())}>
-                  Trocar de pessoa
-                </button>
-              )}
-              <button type="button" className="botao-texto" onClick={() => void sair(identidade.origem)}>
-                Sair
-              </button>
+              {/* na demonstração (#577), o Sair desce para o fim do menu: trocar de pessoa é pela etiqueta do topo */}
+              {identidade.origem !== 'demo' && sairDoPerfil}
             </>
           ) : (
             <form
@@ -415,6 +415,7 @@ export function Perfil({ identidade, definirPerfil, cadastros, filmes, configura
             />
           )}
           <EscolhaDeCursor email={meuEmail} cor={minhaCor} />
+          {identidade?.origem === 'demo' && sairDoPerfil}
           </div>
         </div>
       )}
@@ -425,12 +426,14 @@ export function Perfil({ identidade, definirPerfil, cadastros, filmes, configura
 /* ---------- ficha da fila ---------- */
 
 
-/** "#7 artes" no número do app (#264: sem a serifa itálica). O círculo à caneta é o um por tela (o `NumeroCirculado`):
-    só a primeira ficha da fila, quando pede revisão; na ficha nova, ele é desenhado por último. */
-function Contagem({ n, traco, desenhar, circular }: { n: number; traco: number; desenhar: boolean; circular: boolean }) {
+/** A conta das artes da ficha, "1 de 7 artes" (#569, a de toda tela, `contaNaFila`), no número do app (#264: sem a
+    serifa itálica). O círculo à caneta é o um por tela (o `NumeroCirculado`): só a primeira ficha da fila, quando pede
+    revisão; na ficha nova, ele é desenhado por último. */
+function Contagem({ conta, traco, desenhar, circular }: { conta: ContaDasArtes; traco: number; desenhar: boolean; circular: boolean }) {
+  if (!conta.numero) return null;
   return (
     <span className={`contagem ${desenhar ? 'desenhar' : ''}`}>
-      #{circular ? <NumeroCirculado traco={traco}>{n}</NumeroCirculado> : <b>{n}</b>} <em>{n === 1 ? 'arte' : 'artes'}</em>
+      {circular ? <NumeroCirculado traco={traco}>{conta.numero}</NumeroCirculado> : <b>{conta.numero}</b>} <em>{conta.palavra}</em>
     </span>
   );
 }
@@ -493,7 +496,7 @@ interface RedatorNaFicha {
   mudar: (parte: Partial<Meta>) => void;
 }
 
-function Ficha({ r, nova, ordem, prioridade, abrir, acoes, agora, eu, versao, producao, mandar, cadastrarAtracao, avisar, ligou, redator }: { r: Resumo; nova: boolean; ordem: number; prioridade?: boolean; abrir: () => void; acoes: React.ReactNode; agora: { nome: string; email: string }[]; eu?: string; versao?: VersaoNova; producao?: JaNaProducao; mandar?: () => Promise<void>; cadastrarAtracao?: (nova?: AtracaoNova) => void; avisar?: (t: string) => void; ligou?: () => void; redator?: RedatorNaFicha }) {
+function Ficha({ r, andamento, nova, ordem, prioridade, abrir, acoes, agora, eu, versao, producao, mandar, cadastrarAtracao, avisar, ligou, redator }: { r: Resumo; /** o andamento do roteiro: a conta das artes da Produção dele (#569) */ andamento?: Andamento; nova: boolean; ordem: number; prioridade?: boolean; abrir: () => void; acoes: React.ReactNode; agora: { nome: string; email: string }[]; eu?: string; versao?: VersaoNova; producao?: JaNaProducao; mandar?: () => Promise<void>; cadastrarAtracao?: (nova?: AtracaoNova) => void; avisar?: (t: string) => void; ligou?: () => void; redator?: RedatorNaFicha }) {
   const [ligando, setLigando] = useState(false);
   // #281: o "Cadastrar «nome»" do ligar (o mesmo seletor do card), com a caixinha do desfazer
   const cadastroDaAtracao = useCadastroDeAtracao(avisar ?? (() => {}));
@@ -508,7 +511,9 @@ function Ficha({ r, nova, ordem, prioridade, abrir, acoes, agora, eu, versao, pr
   // as versões que a claquete sabe (#152): à mão no apelido, as da planilha ou as do roteiro (#334)
   const versoes = versoesDoResumo(r);
   // o que já está no Trello não vira ficha: vai para a seção No Trello
-  const revisarAgora = r.meta.revisar ?? [];
+  // #564: o editor lido de onde a revisão e o card leem (o roteiro ou a Pauta)
+  const editor = editorDoRoteiro(r.meta);
+  const revisarAgora = pendenciasComOEditor(r.meta.revisar, editor);
   // aceito o palpite do redator, a etiqueta "Sem redator" recolhe no lugar antes de sair
   const semRedator = revisarAgora.includes(TEXTO_SEM_REDATOR);
   const lugarDoRedator = useRef(0);
@@ -521,7 +526,7 @@ function Ficha({ r, nova, ordem, prioridade, abrir, acoes, agora, eu, versao, pr
   const alerta = revisar.length > 0 || !!np || !!versao;
   // o que o Revisar (e a claquete) abre: a comparação com a versão anterior ou com a produção, ou a revisão
   const entrar = () => (versao && !ehCelular() ? versao.comparar() : np && producao ? producao.comparar() : abrir());
-  const semEditor = !r.meta.editor;
+  const semEditor = !editor;
   // alguém com o roteiro aberto: a orelha dobra, a claquete é selecionada e o nome é anotado à mão.
   // Depois que a pessoa sai, ficam a orelha pequena, um grifo e a rubrica.
   const ocupada = agora.length > 0;
@@ -603,11 +608,11 @@ function Ficha({ r, nova, ordem, prioridade, abrir, acoes, agora, eu, versao, pr
           <span className="falta">redator: <Duvida semente={r.id + 'r'} rotulo="sem redator" /></span>
         )}
         <small className={semEditor ? 'falta' : ''}>
-          editor: {!semEditor ? r.meta.editor : <Duvida semente={r.id + 'e'} rotulo="o editor não está na pauta" />}
+          editor: {!semEditor ? editor : <Duvida semente={r.id + 'e'} rotulo="o editor não está na pauta" />}
         </small>
       </span>
       <span className="ficha-artes some">
-        <Contagem n={r.nArtes} traco={ordem} desenhar={nova && terminou} circular={ordem === 0 && revisar.length > 0} />
+        <Contagem conta={contaNaFila(r, andamento)} traco={ordem} desenhar={nova && terminou} circular={ordem === 0 && revisar.length > 0} />
       </span>
       <span className="ficha-acoes some">
         {acoes}
@@ -835,7 +840,7 @@ function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corr
         <span className="card-semana-linha">
           <span className="card-quem">
             {r.meta.praca && <><span>{r.meta.praca}</span><span className="sep" aria-hidden="true">·</span></>}
-            <span className="card-semana-artes">{plural(artesParaMostrar(r, andamento), 'arte', 'artes')}</span>
+            <span className="card-semana-artes">{contaNaFila(r, andamento).texto}</span>
           </span>
           {etapa && (
             <span key={etapa} className={`card-semana-etapa ${etapa}`}>
@@ -1379,6 +1384,7 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
       <Ficha
         key={r.id}
         r={r}
+        andamento={andamento[r.id]}
         nova={(novos.includes(r.id) || deOutros.includes(r.id)) && !devolvidos.includes(r.id)}
         agora={noRoteiro[r.id] ?? []}
         eu={eu}
@@ -1461,7 +1467,7 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
         )}
         {/* a lupa (#209): na barra do topo, à esquerda do perfil, a mesma de todas as telas */}
         <LupaDoTopo />
-        <Perfil identidade={identidade} definirPerfil={definirPerfil} cadastros={temCadastros() && manutencaoDosCadastros() ? () => cadastros() : undefined} configuracao={minhasPaginasDaConfiguracao().length > 0 && configuracao ? configuracao : undefined} correcoes={pode('manutencao') && correcoes ? correcoes : undefined} aoMudarCor={() => setCores((n) => n + 1)} />
+        <Perfil identidade={identidade} definirPerfil={definirPerfil} cadastros={temCadastros() && manutencaoDosCadastros() ? () => cadastros() : undefined} configuracao={minhasPaginasDaConfiguracao().length > 0 && configuracao ? configuracao : undefined} correcoes={haCorrecaoDeGrafia() && correcoes ? correcoes : undefined} aoMudarCor={() => setCores((n) => n + 1)} />
       </header>
       <main className="biblioteca fila" data-ancora="pagina">
         {EXEMPLOS.length > 0 && (

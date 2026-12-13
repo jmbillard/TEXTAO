@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { anterior, proximo, pular, type Tour } from './passos';
-import { MAXIMO_DE_PASSOS, passosNaTela, type PassoDaTela } from './telas';
+import { MAXIMO_DE_PASSOS, passosNaTela, tirado, type PassoDaTela } from './telas';
 import { QuadroDoTour, medir, mesmo, type Geometria } from './QuadroDoTour';
 
 /* O tour de uma tela (#434), na tela: o `QuadroDoTour` (o mesmo desenho do tour da revisão) apontando, um por vez, os
@@ -17,6 +17,8 @@ interface Props {
   aoMostrar: () => void;
   /** O tour saiu: pulado, terminado, ou sem nenhum passo que coubesse na tela (`nada`, que não conta como visto). */
   sair: (como: 'pulou' | 'terminou' | 'nada') => void;
+  /** O seletor de onde o cursor volta ao terminar ou pular (o `focoAoSair` do catálogo). */
+  focoAoSair?: string;
 }
 
 /** Quanto a tela tem para terminar de chegar (os dados, as vagas abrindo) antes de o tour desistir. */
@@ -46,7 +48,7 @@ function trazerParaAVista(el: HTMLElement) {
 
 const digitando = (el: EventTarget | null) => el instanceof Element && !!el.closest('input, textarea, select, [contenteditable="true"]');
 
-export function TourDaTela({ nome, passos, aoMostrar, sair }: Props) {
+export function TourDaTela({ nome, passos, aoMostrar, sair, focoAoSair }: Props) {
   // os passos que cabem, decididos uma vez, quando a tela para de se montar
   const [lista, setLista] = useState<PassoDaTela[] | null>(null);
   const [tour, setTour] = useState<Tour>({ fase: 'passo', i: 0 });
@@ -91,7 +93,7 @@ export function TourDaTela({ nome, passos, aoMostrar, sair }: Props) {
         if (!l || l.length >= MAXIMO_DE_PASSOS) return l;
         const ordem = (p: PassoDaTela) => passos.findIndex((x) => x.id === p.id);
         const daVez = passos.findIndex((x) => x.id === atual.current);
-        const novos = passos.filter((p, n) => n > daVez && !l.some((x) => x.id === p.id) && !!alvoDe(p));
+        const novos = passos.filter((p, n) => n > daVez && !l.some((x) => x.id === p.id) && !tirado(p, l) && !!alvoDe(p));
         if (!novos.length) return l;
         return [...l, ...novos].sort((a, b) => ordem(a) - ordem(b)).slice(0, MAXIMO_DE_PASSOS);
       });
@@ -101,7 +103,17 @@ export function TourDaTela({ nome, passos, aoMostrar, sair }: Props) {
 
   const mudar = useRef((_t: Tour) => {});
   mudar.current = (t: Tour) => {
-    if (t.fase === 'fora') return sairRef.current(t.como);
+    if (t.fase === 'fora') {
+      sairRef.current(t.como);
+      // o botão do balão, que tinha o foco, sai com ele: o cursor volta para onde a tela o quer (#590); quem pulou com
+      // o Esc num campo fica nele
+      if (focoAoSair)
+        requestAnimationFrame(() => {
+          if (document.activeElement && document.activeElement !== document.body) return;
+          document.querySelector<HTMLElement>(focoAoSair)?.focus();
+        });
+      return;
+    }
     setTour(t);
   };
   const i = tour.fase === 'passo' ? tour.i : 0;

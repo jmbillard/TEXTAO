@@ -26,8 +26,9 @@ const ouvir = (f: () => void) => (ouvintes.add(f), () => void ouvintes.delete(f)
 export const useApagadas = (): ReadonlySet<string> => useSyncExternalStore(ouvir, () => fotografia, () => fotografia);
 
 /** Relê as telas das Produções (as Produções, o Hoje, a Pauta) quando o apagar volta atrás (a recusa, o desfazer) e
-    quando qualquer Produção ou Roteiro muda no servidor (#344: o evento único "mudou", também o do aviso do Trello). */
-export const useRelerQuandoMudar = (reler: () => void) => useAoMudar({ producoes: true, roteiros: true }, reler);
+    quando qualquer Produção, Roteiro ou dia da pauta publicada muda no servidor (#344: o evento único "mudou", também o
+    do aviso do Trello; #589: a pauta publicada). */
+export const useRelerQuandoMudar = (reler: () => void) => useAoMudar({ producoes: true, roteiros: true, pautas: true }, reler);
 
 interface Caixinha {
   id: number;

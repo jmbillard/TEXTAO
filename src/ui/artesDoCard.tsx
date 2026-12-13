@@ -43,7 +43,7 @@ export function textoDoDesfazer(d: DesfazerDasArtes): ReactNode {
           <b>{d.arte}</b> virou <b>{d.duvida.texto}</b>
         </>
       );
-    case 'alteracao':
+    case 'marcou':
       return (
         <>
           {d.feita ? 'Pronta' : 'Voltou a fazer'}: <b>{semOPrefixo(d.nome)}</b>
@@ -81,7 +81,7 @@ export function useArtesDoCard(producao: string, { lida, card, voce, avisar, aoR
       desfazivel: estado.desfazer,
       pode,
       marcar: comAviso(nucleo.marcar),
-      marcarAlteracao: comAviso(nucleo.marcarAlteracao),
+      marcarComDesfazer: comAviso(nucleo.marcarComDesfazer),
       apagar: comAviso(nucleo.apagar),
       renomear: comAviso(nucleo.renomear),
       usarADoRoteiro: comAviso(nucleo.usarADoRoteiro),

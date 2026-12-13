@@ -45,6 +45,9 @@
   animation: entrar-suave 0.4s 0.08s var(--suave) both;
 }
 .folha-escrita-titulo::placeholder { color: var(--tinta3); opacity: 0.55; }
+/* #590: o título que falta para mandar fica no fundo levemente tingido (como a praça), até ser escrito */
+.folha-escrita .folha-escrita-titulo[data-atencao] { background: var(--falta-fundo); box-shadow: 0 0 0 8px var(--falta-fundo); border-radius: 4px; }
+.folha-escrita-titulo[data-atencao]::placeholder { color: var(--falta); opacity: 1; }
 .folha-escrita-quem { margin: 8px 0 0; font-size: 13px; color: var(--tinta3); min-height: 1em; }
 
 /* a margem dos tipos (#190) à esquerda do texto: o espaço já fica guardado, para o texto não pular quando ela chegar */
@@ -60,7 +63,8 @@
 .folha-escrita.so-leitura.vazia .texto-escrita > p:first-child::before { content: 'Ainda não há texto.'; }
 
 /* a folha esperando o texto chegar da sala: apagada e sem o convite, que só aparece se ela estiver mesmo vazia */
-.folha-escrita .folha-escrita-corpo, .folha-escrita .folha-escrita-titulo { transition: opacity var(--medio) var(--suave); }
+.folha-escrita .folha-escrita-corpo { transition: opacity var(--medio) var(--suave); }
+.folha-escrita .folha-escrita-titulo { transition: opacity var(--medio) var(--suave), background-color var(--medio) var(--suave), box-shadow var(--medio) var(--suave); }
 .folha-escrita.chegando .folha-escrita-corpo, .folha-escrita.chegando .folha-escrita-titulo { opacity: 0.35; }
 .folha-escrita.chegando.vazia .texto-escrita > p:first-child::before { content: 'Abrindo o roteiro…'; }
 
@@ -427,7 +431,7 @@ body:has(.pagina-escrita.modo-folha) :is(.botao-atalhos, .rodape-da-escrita) { d
 .polegar-barra code { font: 600 19px/1 var(--mono); color: var(--ultra); }
 .polegar-arte { color: var(--ultra); }
 .polegar-arte[aria-pressed='true'] { background: var(--ultra-suave); }
-.polegar-enviar { display: inline-grid; place-items: center; min-width: 48px; height: 44px; padding: 0 12px; border-radius: 10px; }
+.polegar-enviar { display: inline-flex; align-items: center; gap: 6px; min-width: 48px; height: 44px; padding: 0 14px 0 12px; border-radius: 10px; font-size: 14px; white-space: nowrap; }
 
 /* com um trecho selecionado, o Comentar no lugar dos tipos; quem só lê tem só ele */
 .polegar-comentar { flex: 1; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; border-radius: 10px; font-size: 14px; animation: entrar-suave 0.25s var(--suave) both; }

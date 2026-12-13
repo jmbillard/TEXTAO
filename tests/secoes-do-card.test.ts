@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CHAVE_DAS_SECOES, comASecao, funcaoDaArea, funcaoNoCard, ORDEM, recusaDasSecoesDoCard, secoesAbertas } from '../src/modelo/secoesDoCard';
+import { CHAVE_DAS_SECOES, comASecao, funcaoDaArea, funcaoNoCard, lembraASecao, ORDEM, recusaDasSecoesDoCard, secoesAbertas } from '../src/modelo/secoesDoCard';
 
 /* O card aberto universal (#233): a função de quem olha (o papel) decide a ordem e o que abre; o card guarda, por pessoa,
    as seções que ela abriu ou fechou. */
@@ -53,6 +53,29 @@ describe('as seções abertas', () => {
   it('o valor estragado vale como nenhum', () => {
     expect([...secoesAbertas({ [CHAVE_DAS_SECOES]: 'x' }, 'editor')].sort()).toEqual(['artes', 'caminhos', 'descricao', 'roteiro', 'texto-ao-lado']);
     expect([...secoesAbertas({ [CHAVE_DAS_SECOES]: { editor: { edicao: 'sim' } } }, 'editor')].sort()).toEqual(['artes', 'caminhos', 'descricao', 'roteiro', 'texto-ao-lado']);
+  });
+});
+
+describe('o Roteiro no celular (#575)', () => {
+  const abriuORoteiro = { [CHAVE_DAS_SECOES]: { designer: { texto: true }, editor: { texto: true } } };
+  it('no celular, o Roteiro abre sempre recolhido, mesmo para quem o abriu da outra vez', () => {
+    expect(secoesAbertas(abriuORoteiro, 'designer', { celular: true }).has('texto')).toBe(false);
+    expect(secoesAbertas(abriuORoteiro, 'editor', { celular: true }).has('texto')).toBe(false);
+  });
+  it('fora do celular, o Roteiro abre como ficou', () => {
+    expect(secoesAbertas(abriuORoteiro, 'editor').has('texto')).toBe(true);
+    expect(secoesAbertas(abriuORoteiro, 'editor', { celular: false }).has('texto')).toBe(true);
+  });
+  it('as outras seções do celular seguem o que a pessoa escolheu', () => {
+    const pref = { [CHAVE_DAS_SECOES]: { designer: { artes: false, texto: true } } };
+    expect(secoesAbertas(pref, 'designer', { celular: true }).has('artes')).toBe(false);
+    expect(secoesAbertas(pref, 'designer', { celular: true }).has('anexos')).toBe(true);
+  });
+  it('abrir o Roteiro no celular não fica guardado (nem a linha do tempo, em tela nenhuma)', () => {
+    expect(lembraASecao('texto', { celular: true })).toBe(false);
+    expect(lembraASecao('texto', { celular: false })).toBe(true);
+    expect(lembraASecao('artes', { celular: true })).toBe(true);
+    expect(lembraASecao('tempo', { celular: false })).toBe(false);
   });
 });
 

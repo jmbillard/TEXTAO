@@ -67,12 +67,15 @@ export function recusaDasSecoesDoCard(valor: unknown): string {
 
 const escolhas = (valor: unknown): Escolhas => (recusaDasSecoesDoCard(valor) ? {} : (valor as Escolhas));
 
+/** Se abrir ou fechar a seção fica guardado. #349: a linha do tempo vem sempre recolhida. #575: no celular, o Roteiro
+    também, para o Design aparecer sem rolar; fora dele, o Roteiro do editor abre como ficou. */
+export const lembraASecao = (secao: SecaoDoCard, { celular = false }: { celular?: boolean } = {}): boolean => secao !== 'tempo' && !(celular && secao === 'texto');
+
 /** As seções abertas para a função: as de início, com o que a pessoa abriu ou fechou por cima. */
-export function secoesAbertas(preferencias: Record<string, unknown> | undefined, funcao: FuncaoNoCard): Set<SecaoDoCard> {
+export function secoesAbertas(preferencias: Record<string, unknown> | undefined, funcao: FuncaoNoCard, { celular = false }: { celular?: boolean } = {}): Set<SecaoDoCard> {
   const abertas = new Set(DE_INICIO[funcao]);
   for (const [secao, aberta] of Object.entries(escolhas(preferencias?.[CHAVE_DAS_SECOES])[funcao] ?? {})) {
-    // #349: a linha do tempo vem sempre recolhida (a escolha de antes não vale para ela)
-    if (secao === 'tempo') continue;
+    if (!lembraASecao(secao as SecaoDoCard, { celular })) continue;
     if (aberta) abertas.add(secao as SecaoDoCard);
     else abertas.delete(secao as SecaoDoCard);
   }
