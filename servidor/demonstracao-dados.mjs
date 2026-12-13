@@ -206,6 +206,9 @@ export async function semearADemonstracao({ pedir, irPara, hoje = new Date() }) 
   await p(RUI, 'POST', '/api/producoes/pedido', { acao: 'juntar', producao: arena.id, artes: ['HORÁRIO NOVO: 16H30'], classificacao: 'alteracao' });
   await conversa(RUI, arena.id, 'O jogo mudou de horário: pedi a alteração da assinatura para 16h30.');
   em(-1, '17:30');
+  // #591: o Téo e o Davi leram o pedido do Rui. Sem a visita, o aviso fica no caminho Produções, e o primeiro clique
+  // do visitante nele abre o card Arena Total sozinho (o aviso leva ao card com a conversa, #246)
+  for (const quem of [TEO, DAVI]) await p(quem, 'POST', `/api/producoes/${arena.id}/conversa/visto`);
   await producao(TEO, 'fogo', { producao: arena.id, arte: 'TABELA DO CAMPEONATO COM OS DOIS FINALISTAS', nivel: 3 });
 
   // 4) Cozinha Aberta: produzindo, e o texto mudou depois de aprovado (a V2 espera a aprovação; o card continua)
