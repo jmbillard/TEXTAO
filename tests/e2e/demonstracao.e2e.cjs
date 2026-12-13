@@ -422,8 +422,12 @@ const vistosDe = async (pedir) => (await pedir('/eu')).corpo.toursDasTelas;
 /** O "Tour desta tela": pelo "?" no computador, pelo menu do perfil no celular (onde o "?" não aparece). */
 async function abrirOTourDaTela(p, { celular = false } = {}) {
   if (!celular) return reabrirPeloInterrogacao(p);
+  await p.waitForLoadState('networkidle').catch(() => {});
   await p.click('.perfil-botao');
-  await p.locator('.perfil-painel [data-tour="desta-tela"]').click();
+  const botao = p.locator('.perfil-painel [data-tour="desta-tela"]');
+  await botao.waitFor();
+  await botao.scrollIntoViewIfNeeded();
+  await botao.click();
   return passoNaTela(p);
 }
 
@@ -510,6 +514,9 @@ async function doisVisitantesNaMesmaPessoa(navegador, url) {
     Fila e a revisão vão no celular: no computador, o "Tour desta tela" delas abre o tour da revisão de sempre (#436). */
 const CELULAR = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
 const NO_CELULAR_O_TOUR = ['fila', 'revisao'];
+/** Os passos da revisão que só existem no computador, onde nada abre o tour desta tela na demonstração (#579): ele não
+    começa sozinho, e o "Tour desta tela" abre o tour da revisão de sempre (#436). */
+const PASSOS_SO_NO_COMPUTADOR_DA_REVISAO = ['revisao/claquete', 'revisao/artes', 'revisao/salvo'];
 const TOURS = [
   ['hoje', HELENA, '', ['dia', 'aprovar', 'escrevendo', 'voltou', 'caminhos']],
   ['hoje', TEO, '', ['dia', 'meus', 'chegou', 'caminhos']],
@@ -520,7 +527,8 @@ const TOURS = [
   ['escrita', HELENA, '#/roteiros/demo-cozinha-aberta', ['folha', 'texto', 'tipo', 'artes', 'aprovar', 'comentar']],
   ['escrita', TEO, '#/roteiros/demo-cozinha-aberta', ['folha', 'artes', 'comentar']],
   ['fila', TEO, '#/designer', ['chegar', 'conta', 'dia', 'ficha']],
-  ['revisao', TEO, '#/designer', ['claquete', 'artes', 'proximo', 'salvo'], (p) => p.locator('.ficha-acoes .botao').first().click()],
+  // no celular, a revisão só tem a âncora do Próximo (#579: no computador, o "Tour desta tela" abre o tour da revisão)
+  ['revisao', TEO, '#/designer', ['proximo'], (p) => p.locator('.ficha-acoes .botao').first().click()],
   ['producoes', LIA, '#/designer/producoes', ['visoes', 'bloco', 'pegar', 'abrir', 'filtros']],
   ['producoes', RUI, '#/editor/producoes', ['visoes', 'bloco', 'abrir', 'filtros']],
   ['card', LIA, '#/designer/producoes', ['cabeca', 'texto', 'artes', 'conversa', 'etapa'], (p) => p.locator('.quadro-coluna[data-coluna="entrada"] .prod-card', { hasText: 'PRIMEIRA PAGINA' }).locator('.prod-claquete').first().click()],
@@ -546,17 +554,25 @@ async function osPassosDeCadaTela(navegador, url, soDe = null) {
     if (antes) await antes(p);
     cat ??= await catalogo(p);
     if (tela !== 'hoje') {
+      // o card e a revisão chegam depois do clique do `antes`: o menu aberto antes disso fecharia na troca
       if (tela === 'card') await p.waitForSelector('.card-aberto', { timeout: 20000 });
-      await abrirOTourDaTela(p, { celular });
+      if (tela === 'revisao') await p.waitForSelector('.info-da-revisao', { timeout: 20000 });
+      // com o card aberto por cima, o botão "?" fica atrás dele: a tecla "?" abre o mesmo cartão (fora do campo da
+      // conversa, que o card do editor abre com o foco)
+      if (tela === 'card') {
+        await p.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
+        await p.keyboard.press('?');
+        await p.locator('.atalhos-cartao [data-tour="desta-tela"]').click();
+      } else await abrirOTourDaTela(p, { celular });
     }
-    const ids = await andarPeloTour(p, cat[tela], onde, { capturar: CAPTURAS ? (id) => capturar(p, `tour-${tela}-${quem.split('.')[0]}-${id}-escuro`) : null });
+    const ids = await andarPeloTour(p, cat[tela], onde, { minimo: celular ? 1 : 3, capturar: CAPTURAS ? (id) => capturar(p, `tour-${tela}-${quem.split('.')[0]}-${id}-escuro`) : null });
     assert.deepEqual(ids, esperados, `${onde}: os passos, na ordem`);
     for (const id of ids) visto.set(`${tela}/${id}`, true);
     assert.deepEqual(erros, [], onde);
     await ctx.close();
   }
   if (soDe) return;
-  const todos = Object.entries(cat).filter(([tela]) => !TELAS_FORA_DA_DEMO.includes(tela)).flatMap(([tela, passos]) => passos.map((x) => `${tela}/${x.id}`));
+  const todos = Object.entries(cat).filter(([tela]) => !TELAS_FORA_DA_DEMO.includes(tela)).flatMap(([tela, passos]) => passos.map((x) => `${tela}/${x.id}`)).filter((x) => !PASSOS_SO_NO_COMPUTADOR_DA_REVISAO.includes(x));
   assert.deepEqual(todos.filter((x) => !visto.has(x)), [], 'todo passo do catálogo apareceu na tela para alguém (a âncora existe)');
   assert.deepEqual(Object.keys(cat).sort(), [...TELAS_COM_TOUR].sort(), 'as telas com tour');
 }
