@@ -816,7 +816,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const producoes = criarProducoes(db, { membroDoToken: () => membroDoToken.id, pessoasDoTrello: () => pessoas.guardada()?.designers ?? [] });
   // #355: a pergunta de V2, o "já entrou hoje" e as Duplicadas leem primeiro as Produções (o Teable de reserva)
   const producoesLocais = criarProducoesLocais(db);
-  // pegar e voltar para a Entrada pela tela de produções (#110): o Trello só escrito, a Produção na hora
+  // pegar, entregar e voltar para a Entrada (o Sair do card e o Reabrir, #567) pela tela de produções (#110): o Trello só escrito, a Produção na hora
   const etapaDaProducao = criarEtapaDaProducao({ producoes });
   // o card aberto da tela de produções (#160): o prazo, a atração, os designers e as artes
   const cardDaProducao = criarCardDaProducao({ producoes });

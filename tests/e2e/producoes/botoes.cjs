@@ -41,7 +41,8 @@ async function osBotoes(navegador, url, chamadasAoTrello) {
   await recusa.locator('button').click();
   assert.equal(await recusa.count(), 0);
 
-  // voltar para a Entrada: de Produzindo (a Lia não estava: os outros ficam) e de Entregue (o card sai da saída)
+  // a Entrada pela seta ←: de Produzindo (a Lia não estava: os outros ficam) e de Entregue, o Reabrir (#567: o card sai
+  // da saída e os designers ficam)
   await mudarNoCard(p, cardDe(p, 'Novela Sinfonia'), 'entrada');
   await coluna(p, 'G5', 'entrada').locator('.prod-card', { hasText: 'Novela Sinfonia' }).waitFor();
   assert.equal(await designersDe(cardDe(p, 'Novela Sinfonia')), 'Dora Lima, Enzo Prado');
@@ -50,9 +51,10 @@ async function osBotoes(navegador, url, chamadasAoTrello) {
   await coluna(p, 'G5', 'entrada').locator('.prod-card', { hasText: 'Jogo Final' }).waitFor();
   assert.deepEqual(await contas(p, 'G5'), [2, 0, 1]);
   await p.waitForFunction((s) => !document.querySelector(s), INDO);
+  assert.equal(await designersDe(cardDe(p, 'Jogo Final')), 'Dora Lima', 'o Reabrir deixa os designers');
   // #362: a ida à entrada põe o card em 2º (entre o 1º, na pos 4096, e o 2º, na 8192), com as posições lidas uma vez
-  assert.deepEqual(leiturasDaLista(chamadasAoTrello), ['/lists/entradaG5/cards'], 'o Voltar de Entregue lê a entrada uma vez');
-  assert.deepEqual(semAsLeituras(chamadasAoTrello.splice(0)), [`DELETE /cards/${card(4)}/idMembers/membroLia`, `PUT /cards/${card(5)} ?idList=entradaG5&pos=6144`, `DELETE /cards/${card(5)}/idMembers/membroLia`]);
+  assert.deepEqual(leiturasDaLista(chamadasAoTrello), ['/lists/entradaG5/cards'], 'o Reabrir lê a entrada uma vez');
+  assert.deepEqual(semAsLeituras(chamadasAoTrello.splice(0)), [`DELETE /cards/${card(4)}/idMembers/membroLia`, `PUT /cards/${card(5)} ?idList=entradaG5&pos=6144`]);
   // #362: desfazer a volta de Entregue devolve o card à saída também em 2º (a saída do G5 está vazia: vai para o fim)
   const caixinhaDaVolta = p.locator('.desfazer', { hasText: 'Jogo Final' });
   await caixinhaDaVolta.waitFor();
@@ -64,7 +66,7 @@ async function osBotoes(navegador, url, chamadasAoTrello) {
   await mudarNoCard(p, cardDe(p, 'Jogo Final'), 'entrada');
   await coluna(p, 'G5', 'entrada').locator('.prod-card', { hasText: 'Jogo Final' }).waitFor();
   await p.waitForFunction((s) => !document.querySelector(s), INDO);
-  assert.deepEqual(semAsLeituras(chamadasAoTrello.splice(0)), [`PUT /cards/${card(5)} ?idList=entradaG5&pos=6144`, `DELETE /cards/${card(5)}/idMembers/membroLia`]);
+  assert.deepEqual(semAsLeituras(chamadasAoTrello.splice(0)), [`PUT /cards/${card(5)} ?idList=entradaG5&pos=6144`]);
 
   // a Produção sem card: só no PROMeiro
   await mudarNoCard(p, cardDe(p, 'Cozinha de Vó'), 'produzindo');
@@ -77,7 +79,7 @@ async function osBotoes(navegador, url, chamadasAoTrello) {
   await p.locator('.quadro-coluna, .prod-bloco').first().waitFor();
   assert.deepEqual(await claquetes(p, 'SP', 'produzindo'), [`Cozinha de Vó ${dm(1)} SP`, `Festa na Praça ${dm(3)} SP`]);
   assert.deepEqual(await contas(p, 'G5'), [2, 0, 1]);
-  console.log('ok: os botões: Produzir, Voltar para a Entrada (de Produzindo e de Entregue), a recusa do Trello desfeita na tela, a sem card só no PROMeiro');
+  console.log('ok: os botões: Produzir, a Entrada de Produzindo, o Reabrir do Entregue, a recusa do Trello desfeita na tela, a sem card só no PROMeiro');
 
   // #382: "Entregar" com arte faltando entrega sem aviso (Entregue vale como pronto): o card vai para Entregue e, no
   // Trello, só para a saída da praça; o checklist do card não é marcado

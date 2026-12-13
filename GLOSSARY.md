@@ -589,6 +589,22 @@ Entregue vale como pronto); na edição, marca a claquete como editada (depois, 
 Hoje é a seta "Entregar →"; no card aberto, o botão escrito.
 _Evitar_: Entreguei, Editei
 
+**Sair do card** (o botão):
+Tira só quem clicou do card em produção (no card do Trello também), no pé do card aberto, ao lado do Entregar (#567).
+Os outros designers ficam, e o card fica em Produzindo com eles; sem mais ninguém, o card volta para a Entrada (a regra
+da etapa). É o mesmo do clique na sua bolinha do card (#520). Não aparece no card entregue. No pé, é o botão de texto,
+para não parecer o "cancelar" do Entregar ao lado. A caixinha diz "Você saiu de <claquete>"; o desfazer põe você de
+volta. No card leve, a seta para trás.
+_Evitar_: Voltar para a Entrada, na arte (o nome antigo, que fazia o Sair do card e o Reabrir juntos, #110; nas
+Produções da edição, a volta do estado continua com esse nome)
+
+**Reabrir** (o botão):
+Volta o card entregue ao trabalho (#567): a Produção vai para a Entrada (no Trello, o card volta para a entrada da
+praça) com todos os designers no lugar, e o card reaparece nas Demandas deles. É o único botão do pé do card entregue.
+A caixinha diz "Você reabriu <claquete>"; o desfazer devolve o card à Entregue, com a entrega de antes. Não confundir
+com o Reabrir de um caso das Duplicadas.
+_Evitar_: Voltar para a Entrada, na arte
+
 **Mudou** (a marca, no Hoje):
 A etiqueta "mudou" no card dos blocos do Hoje (#271) que outra pessoa mudou (ou o aviso do Trello) depois
 da última vez que a pessoa abriu o card: o PROMeiro guarda, por pessoa, quando ela abriu cada card (o card aberto
@@ -1489,14 +1505,14 @@ grade. A tela abre com **o que couber** expandido (no máximo 3): primeiro as qu
 sobrando, as recolhidas também (nunca abre toda fechada). O card mostra o **redator** e o **editor** do Roteiro ligado
 (a meta dele; sem o Roteiro, nada). O **prazo** do card é só o definido (#222), com dia e hora; sem ele, "sem
 prazo", discreto, e quem define clica ali mesmo. A **exibição nunca é prazo**: vem à parte e menor ("exibe qua 2/12"),
-e o "atrasou" vem só do prazo. Os cards seguem o prazo e, sem prazo, a exibição (só para a ordem). O "Entregar" e o "Voltar
-para a Entrada" são setas para os lados, na mesma linha; o "Produzir" continua escrito.
+e o "atrasou" vem só do prazo. Os cards seguem o prazo e, sem prazo, a exibição (só para a ordem). O "Entregar" e a volta
+(o **Sair do card** ou o **Reabrir**, #567) são setas para os lados, na mesma linha; o "Produzir" continua escrito.
 #217, #282: os blocos dos **Filmes** e dos **VTs** vêm das praças sem opção no Trello, na ordem das praças, com as
 mesmas colunas, a mesma grade e a mesma rolagem (só abrem com lugar sobrando depois das outras). Cada card fica num
 bloco só, com ou sem designer: o card da prévia nos Filmes, o VT nos VTs, o resto na praça (o Produzir não muda o bloco). Os
 filtros **sem designer** e **meus cards** (as pílulas ao lado do da campanha) valem na tela inteira e ficam lembrados por
 pessoa; ligados juntos, mostram os de um ou de outro. "Meus cards" acha a Produção para todos os designers dela. No
-card, a volta e a entrega são "← Entrada" e "Entregar →"; o prazo só aparece quando existe, e a exibição fica só no card
+card, a volta e a entrega são "← Sair do card" (ou "← Reabrir", no entregue) e "Entregar →"; o prazo só aparece quando existe, e a exibição fica só no card
 aberto. Os designers vêm com o ícone de pessoa.
 #350: os Filmes e os VTs são **praças**: só no agrupamento por praça têm o bloco (e o grupo) deles; por designer, o
 card de filme ou de VT vai para o designer que pegou (sem designer, para o Sem designer), e por atração, para a

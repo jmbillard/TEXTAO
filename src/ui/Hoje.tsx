@@ -766,14 +766,14 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
   const prazo = useDefinirPrazo(aplicar);
   // o tom de cada etiqueta na pílula só de cor do card leve, o mesmo das Produções
   const tomDe = useTomDasEtiquetas();
-  // no Hoje, o card seu só se entrega (a volta para a Entrada fica nas Produções e no card aberto)
-  const acoes = (c: CardDaProducao, noCardAberto = false) => (designer ? etapa.acoes(c, { para: noCardAberto ? undefined : (e) => e.filter((x) => x !== 'entrada') }) : null);
+  // no Hoje, o card seu só se entrega (o Sair do card e o Reabrir, #567, ficam nas Produções e no card aberto)
+  const acoes = (c: CardDaProducao, noCardAberto = false) => (designer ? etapa.acoes(c, { voltas: noCardAberto }) : null);
   /** As ações do card das Demandas (#561), as do card leve das Produções: sem os botões da etapa (entrega-se no card
       aberto), com o "+" e o clique na sua bolinha que tira você. */
   const acoesDaDemanda = (c: CardDaProducao) => {
     if (!designer) return null;
     const mais = maisDoCard({ etapa: c.etapa, designers: c.designers, voce: designer, mexe: true });
-    return { ...etapa.acoes(c), arrastar: null, botoes: false, mais, juntar: () => etapa.juntar(c), sair: () => etapa.sair(c) };
+    return { ...etapa.acoes(c), arrastar: null, botoes: false, mais, juntar: () => etapa.juntar(c), sair: () => etapa.sairDoCard(c) };
   };
 
   /** A resposta do último pedido das artes de um card (#481): as artes ficam nos extras (o item que volta à tela) e o

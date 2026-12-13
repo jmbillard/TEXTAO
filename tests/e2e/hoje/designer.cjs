@@ -14,7 +14,9 @@
 //    copiar a saída da arte no card aberto;
 // 4. o Entregue, no card aberto (o card das Demandas não tem os botões da etapa): com arte faltando, entrega sem aviso
 //    (#382: Entregue vale como pronto) e tira o card das Demandas; o desfazer devolve;
-// 4b. a cabeça do card aberto acompanha o Entregar, o Voltar para a Entrada e os desfazer, sem reabrir (#562);
+// 4b. a cabeça do card aberto acompanha o Entregar, o Sair do card, o Reabrir e os desfazer, sem reabrir o card aberto
+//    (#562); o pé tem o Entregar e o Sair do card no card em produção, e só o Reabrir no entregue; sozinha, a Lia que
+//    sai leva o card à Entrada; o card reaberto volta às Demandas com ela (#567);
 // 5. o clique no card abre o card aberto universal das Produções;
 // 6. a busca na lupa do topo, no lugar de todas;
 // 7. as checagens do coerencia.cjs (nada de check verde, nem risco reto, nem letra à mão, nem barra sobre canto
@@ -565,7 +567,7 @@ async function rodar({ soOsEstilos = false } = {}) {
       await ctx.close();
     }
 
-    /* ---------- 4b. a cabeça do card aberto acompanha o Entregar e o Voltar para a Entrada (#562) ---------- */
+    /* ---------- 4b. a cabeça do card aberto acompanha o Entregar, o Sair do card e o Reabrir (#562, #567) ---------- */
     {
       const { ctx, p, erros } = await abrir(b, s);
       await noBloco(p, 'meus').first().waitFor();
@@ -574,6 +576,10 @@ async function rodar({ soOsEstilos = false } = {}) {
       const naCabeca = () => dialogo.locator('.cu-cabeca .cu-sobre').innerText();
       const esperarNaCabeca = (etapa) => p.waitForFunction((e) => document.querySelector('[role="dialog"] .cu-cabeca .cu-sobre')?.getAttribute('data-etapa') === e, etapa);
       assert.equal(await etapaNaCabeca(), 'produzindo');
+      // #567: no card em produção, o Entregar e o Sair do card (o botão de texto), sem o Reabrir
+      assert.deepEqual(await dialogo.locator('.pa-acoes button').evaluateAll((bs) => bs.map((b) => b.textContent.trim())), ['Sair do card', 'Entregar']);
+      assert.equal(await dialogo.locator('.pa-sair-do-card.botao-texto').count(), 1, 'o Sair do card é o botão de texto');
+      ok('o card em produção mostra o Sair do card e o Entregar (#567)');
       await dialogo.locator('.prod-mudar.entregar').click();
       await p.locator('.desfazer').waitFor();
       // o card entregue sai das Demandas: a cabeça mostra o card que o servidor devolveu, sem reabrir
@@ -581,19 +587,41 @@ async function rodar({ soOsEstilos = false } = {}) {
       assert.equal(await etapaNaCabeca(), 'entregue');
       assert.doesNotMatch(await naCabeca(), /Produzindo|Em aprovação/);
       assert.equal(await dialogo.locator('.prod-mudar.entregar').count(), 0, 'sem o botão Entregar');
+      // #567: no entregue, só o Reabrir
+      assert.deepEqual(await dialogo.locator('.pa-acoes button').evaluateAll((bs) => bs.map((b) => b.textContent.trim())), ['Reabrir']);
       await capturar(p, 'hoje-562-entregue-no-card-aberto');
       ok('depois do Entregar no Hoje, a cabeça do card aberto mostra o card entregue, sem Produzindo, Em aprovação nem o Entregar');
       await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
       await esperarNaCabeca('produzindo');
       await dialogo.locator('.prod-mudar.entregar').waitFor();
       ok('o Desfazer do Entregar devolve a cabeça do card aberto a Produzindo, sem reabrir');
-      await dialogo.locator('.prod-mudar.voltar').click();
+      // a Lia é a única designer: o Sair do card a tira e leva o card à Entrada (a regra da etapa)
+      await dialogo.locator('.pa-sair-do-card').click();
       await esperarNaCabeca('entrada');
-      await p.locator('.desfazer').waitFor();
+      await p.locator('.desfazer', { hasText: 'Você saiu de Cozinha de Vó' }).waitFor();
       assert.equal(await etapaNaCabeca(), 'entrada');
       assert.doesNotMatch(await naCabeca(), /Produzindo/);
-      ok('depois do Voltar para a Entrada no Hoje, a cabeça do card aberto mostra o card na Entrada');
+      ok('depois do Sair do card no Hoje, a cabeça do card aberto mostra o card na Entrada (#567)');
       await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
+      await esperarNaCabeca('produzindo');
+      await dialogo.locator('.pa-sair-do-card').waitFor();
+      ok('o Desfazer do Sair do card põe a Lia de volta, em Produzindo');
+      // o Reabrir: o card entregue volta à Entrada com a Lia, e reaparece nas Demandas dela
+      await dialogo.locator('.prod-mudar.entregar').click();
+      await esperarNaCabeca('entregue');
+      await p.waitForFunction(() => ![...document.querySelectorAll('[data-bloco="meus"] .vaga-y:not(.saindo) .prod-claquete')].some((e) => e.textContent.includes('Cozinha de Vó')));
+      await dialogo.locator('.prod-mudar.reabrir').click();
+      await esperarNaCabeca('entrada');
+      await p.locator('.desfazer', { hasText: 'Você reabriu Cozinha de Vó' }).waitFor();
+      await p.waitForFunction(() => [...document.querySelectorAll('[data-bloco="meus"] .vaga-y:not(.saindo) .prod-claquete')].some((e) => e.textContent.includes('Cozinha de Vó')));
+      ok('o Reabrir volta o card à Entrada com a Lia, e ele reaparece nas Demandas dela (#567)');
+      await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
+      await esperarNaCabeca('entregue');
+      await dialogo.locator('.prod-mudar.reabrir').click();
+      await esperarNaCabeca('entrada');
+      ok('o Desfazer do Reabrir devolve o card à Entregue');
+      // na Entrada, com a Lia: o Produzir o leva de volta a Produzindo, como as próximas partes esperam
+      await dialogo.locator('.prod-mudar.produzir').click();
       await esperarNaCabeca('produzindo');
       await p.keyboard.press('Escape');
       await dialogo.waitFor({ state: 'detached' });

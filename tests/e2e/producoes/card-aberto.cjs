@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { areaDeToque, contrasteNoFundo, letraAMao, textosInclinados, riscosRetos, rolagemNosCantos, sobreposicoes, semCheckVerde } = require('../coerencia.cjs');
-const { montar, CAPTURAS, COMPUTADOR, DEDO, DIA, EDU, LIA, PDF_DE_MENTIRA, VIDEO, VOCAB, abrir, abrirOTempo, agora, assentou, calmo, capturar, capturarOCardEm, card, cardDe, devices, dm, frasesDoTempo, ladoALado, nomeDoDia, semRolagemDeLado, textos } = require('./comum.cjs');
+const { montar, CAPTURAS, COMPUTADOR, DEDO, DIA, EDU, LIA, PDF_DE_MENTIRA, VIDEO, VOCAB, abrir, abrirOTempo, agora, assentou, calmo, capturar, designersDe, INDO, capturarOCardEm, card, cardDe, devices, dm, frasesDoTempo, ladoALado, nomeDoDia, semRolagemDeLado, textos } = require('./comum.cjs');
 const { esquemasDaRodada, temasDaRodada } = require('../variantes.cjs');
 
 /**
@@ -991,10 +991,12 @@ async function oTituloDoCardAberto(navegador, url, db) {
 }
 
 /** Os passos desta parte, na ordem da bateria (o nome é o do DESDE=). */
-/** #562: a cabeça do card aberto nas Produções acompanha o Entregar e o Voltar para a Entrada feitos nele, e os desfazer,
-    sem reabrir. */
+/** #562: a cabeça do card aberto nas Produções acompanha o Entregar, o Sair do card e o Reabrir feitos nele, e os
+    desfazer, sem reabrir o card aberto. #567: o pé do card em produção tem o Sair do card e o Entregar; o Sair do card
+    tira só a Lia (a Dora fica, e o card continua em Produzindo); o do entregue, só o Reabrir, que volta o card à Entrada
+    com os dois designers. */
 async function aCabecaAcompanhaAEtapa(navegador, url, db) {
-  db.prepare("UPDATE producoes SET etapa = 'produzindo', designers = '[]', artes_marcadas = '[]', artes_apagadas = '[]', artes_novas = '[]' WHERE claquete LIKE 'Festa na Praça%'").run();
+  db.prepare("UPDATE producoes SET etapa = 'produzindo', designers = '[\"Lia Moraes\",\"Dora Lima\"]', artes_marcadas = '[]', artes_apagadas = '[]', artes_novas = '[]' WHERE claquete LIKE 'Festa na Praça%'").run();
   const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 } });
   const festa = cardDe(p, 'Festa na Praça');
   await festa.waitFor();
@@ -1004,26 +1006,71 @@ async function aCabecaAcompanhaAEtapa(navegador, url, db) {
   await painel.locator('.pa-arte').first().waitFor();
   const esperarNaCabeca = (etapa) => p.waitForFunction((e) => document.querySelector('[role="dialog"] .cu-cabeca .cu-sobre')?.getAttribute('data-etapa') === e, etapa);
   const sobre = painel.locator('.cu-cabeca .cu-sobre');
+  const noPe = () => painel.locator('.pa-acoes button').evaluateAll((bs) => bs.map((b) => b.textContent.trim()));
+  const caixinha = (texto) => p.locator('.desfazer', { hasText: texto });
   await esperarNaCabeca('produzindo');
+  assert.deepEqual(await noPe(), ['Sair do card', 'Entregar'], 'no card em produção, o Sair do card e o Entregar');
+  // o Sair do card tira só a Lia: a Dora fica, e o card continua em Produzindo
+  await painel.locator('.pa-sair-do-card').click();
+  await caixinha('Você saiu de Festa na Praça').waitFor();
+  await p.waitForFunction((s) => !document.querySelector(s), INDO);
+  assert.equal(await designersDe(cardDe(p, 'Festa na Praça')), 'Dora Lima');
+  assert.equal(await sobre.getAttribute('data-etapa'), 'produzindo');
+  assert.deepEqual(await noPe(), ['Entregar'], 'sem a Lia no card, sem o Sair do card');
+  await caixinha('Você saiu de Festa na Praça').getByRole('button', { name: 'Desfazer' }).click();
+  await painel.locator('.pa-sair-do-card').waitFor();
+  await p.waitForFunction((s) => !document.querySelector(s), INDO);
+  assert.equal(await designersDe(cardDe(p, 'Festa na Praça')), 'Lia Moraes, Dora Lima');
+  // o Entregar: no entregue, só o Reabrir
   await painel.locator('.prod-mudar.entregar').click();
   await p.locator('.desfazer').waitFor();
   await esperarNaCabeca('entregue');
   assert.equal(await sobre.getAttribute('data-etapa'), 'entregue');
   assert.doesNotMatch(await sobre.innerText(), /Produzindo|Em aprovação/);
-  assert.equal(await painel.locator('.prod-mudar.entregar').count(), 0, 'sem o botão Entregar');
+  assert.deepEqual(await noPe(), ['Reabrir'], 'no entregue, só o Reabrir');
   await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
   await esperarNaCabeca('produzindo');
   await painel.locator('.prod-mudar.entregar').waitFor();
-  await painel.locator('.prod-mudar.voltar').click();
+  // o Reabrir: o card vai para a Entrada com os dois designers; o desfazer o devolve à Entregue
+  await painel.locator('.prod-mudar.entregar').click();
+  await esperarNaCabeca('entregue');
+  await painel.locator('.prod-mudar.reabrir').click();
   await esperarNaCabeca('entrada');
-  await p.locator('.desfazer').waitFor();
-  assert.equal(await sobre.getAttribute('data-etapa'), 'entrada');
+  await caixinha('Você reabriu Festa na Praça').waitFor();
+  await p.waitForFunction((s) => !document.querySelector(s), INDO);
   assert.doesNotMatch(await sobre.innerText(), /Produzindo/);
+  assert.equal(await designersDe(cardDe(p, 'Festa na Praça')), 'Lia Moraes, Dora Lima', 'o Reabrir deixa os designers');
   await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
-  await esperarNaCabeca('produzindo');
+  await esperarNaCabeca('entregue');
   assert.deepEqual(erros, []);
   await ctx.close();
-  console.log('ok: nas Produções, a cabeça do card aberto acompanha o Entregar, o Voltar para a Entrada e os desfazer, sem reabrir (#562)');
+  // no celular, o Sair do card fica na outra ponta do pé, como texto, longe do Entregar (não parece o "cancelar" dele)
+  db.prepare("UPDATE producoes SET etapa = 'produzindo' WHERE claquete LIKE 'Festa na Praça%'").run();
+  for (const tema of CAPTURAS ? ['light', 'dark'] : ['light']) {
+    const cel = await abrir(navegador, url, { ...devices['iPhone 13'], colorScheme: tema });
+    await cardDe(cel.p, 'Festa na Praça').locator('.prod-claquete').tap();
+    const pe = cel.p.getByRole('dialog').locator('.pa-acoes');
+    await pe.locator('.pa-sair-do-card').waitFor();
+    await cel.p.getByRole('dialog').evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished)));
+    const [sair, entregar] = await Promise.all(['.pa-sair-do-card', '.prod-mudar.entregar'].map((x) => pe.locator(x).boundingBox()));
+    assert.ok(sair.height >= DEDO && sair.x < 40 && entregar.x - (sair.x + sair.width) >= 24, `celular: o Sair do card na ponta esquerda do pé, longe do Entregar (${JSON.stringify({ sair, entregar })})`);
+    if (CAPTURAS) {
+      mkdirSync(CAPTURAS, { recursive: true });
+      await cel.p.screenshot({ path: join(CAPTURAS, `567-pe-celular-${tema === 'dark' ? 'escuro' : 'claro'}.png`) });
+    }
+    assert.deepEqual(cel.erros, []);
+    await cel.ctx.close();
+  }
+  if (CAPTURAS)
+    for (const tema of ['light', 'dark']) {
+      const pc = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 }, colorScheme: tema });
+      await cardDe(pc.p, 'Festa na Praça').locator('.prod-atracao, .prod-claquete-texto').first().click();
+      await pc.p.getByRole('dialog').locator('.pa-sair-do-card').waitFor();
+      await pc.p.getByRole('dialog').evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished)));
+      await pc.p.screenshot({ path: join(CAPTURAS, `567-pe-computador-${tema === 'dark' ? 'escuro' : 'claro'}.png`) });
+      await pc.ctx.close();
+    }
+  console.log('ok: nas Produções, o pé do card aberto tem o Sair do card e o Entregar, ou só o Reabrir; a cabeça acompanha cada um e os desfazer, sem reabrir o card aberto (#562, #567)');
 }
 
 const passos = [
