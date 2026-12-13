@@ -51,6 +51,7 @@ import { bateNoCardDaTela, bateNoRoteiroDaTela } from './buscaDoCardNaTela';
 import { AREAS } from '../modelo/areas';
 import { CaminhosDoTopo } from './SeletorDeArea';
 import { CenaDaFilaZerada, TituloEmDia, useFilaZerada } from './FilaZerada';
+import { RoteiroDaDemonstracao } from './RoteiroDaDemonstracao';
 import { AteDoPeriodo, BolinhaDeEstado, BotaoColarDoWord, CONVITES_FILA_VAZIA, PilulaDeFiltro, ConviteCompacto, ConviteDeArrastar, Duvida, EscolhaDeNome, MarcaDoTopo, NadaNaBusca, NadaNoFiltro, NumeroCirculado, TextoDaClaquete, tracoDe, useSaida, Vazio } from './pecas';
 import { fraseDoFiltroQueEsconde } from '../modelo/filmesEVts';
 import { editorDoRoteiro, redatoresConhecidos, semAcento } from '../modelo/vocabularios';
@@ -1472,6 +1473,7 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
         <LupaDoTopo />
         <Perfil identidade={identidade} definirPerfil={definirPerfil} cadastros={temCadastros() && manutencaoDosCadastros() ? () => cadastros() : undefined} configuracao={minhasPaginasDaConfiguracao().length > 0 && configuracao ? configuracao : undefined} correcoes={haCorrecaoDeGrafia() && correcoes ? correcoes : undefined} aoMudarCor={() => setCores((n) => n + 1)} />
       </header>
+      <RoteiroDaDemonstracao />
       <main className="biblioteca fila" data-ancora="pagina">
         {EXEMPLOS.length > 0 && (
           <section className="exemplos">

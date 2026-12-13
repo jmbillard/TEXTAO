@@ -1,0 +1,22 @@
+/* O roteiro da demonstração (#578): a faixa embaixo da barra do topo, na largura da barra, com os passos do fluxo em
+   cartões de pessoa (os da troca, `.espera-pessoa`). Fechado, ele fecha a vaga (a `Dobra`); o botão ao lado da etiqueta
+   reabre. */
+.roteiro-da-demonstracao { flex: none; width: 100%; max-width: var(--largura-quadro); margin: 0 auto; padding: 0 32px; box-sizing: border-box; }
+.roteiro-da-demonstracao > .artes-dobra > div { margin: 0; padding: 0; }
+.roteiro-da-demonstracao-dentro { display: grid; gap: 8px; padding: 14px 0 14px; }
+.roteiro-da-demonstracao-cabeca { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.roteiro-da-demonstracao-passos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.roteiro-da-demonstracao-passos > li { display: grid; min-width: 0; }
+.roteiro-da-demonstracao .espera-pessoa { align-content: start; padding: 7px 10px; }
+.roteiro-da-demonstracao .espera-pessoa strong { display: flex; align-items: baseline; gap: 6px; font-size: 13.5px; }
+.abrir-o-roteiro { flex: none; align-self: center; display: inline-flex; align-items: center; gap: 5px; margin-left: 2px; color: var(--ultra); cursor: pointer; }
+@media (max-width: 1180px) {
+  .roteiro-da-demonstracao-passos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .roteiro-da-demonstracao { padding: 0 16px; }
+  .roteiro-da-demonstracao-passos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .roteiro-da-demonstracao .espera-pessoa { padding: 6px 8px; }
+  .abrir-o-roteiro { margin-left: 0; padding: 4px; }
+  .abrir-o-roteiro-nome { display: none; }
+}

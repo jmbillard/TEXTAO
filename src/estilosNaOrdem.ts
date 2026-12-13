@@ -62,6 +62,7 @@ import './ui/pedidoAvulso.css';
 import './ui/ganttDaCampanha.css';
 import './ui/campanhas.css';
 import './ui/pessoasDaDemo.css';
+import './ui/roteiroDaDemonstracao.css';
 import './ui/telaDeEspera.css';
 import './ui/hoje.css';
 import './ui/agendaNaSanfona.css';

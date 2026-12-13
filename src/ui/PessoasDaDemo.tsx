@@ -2,16 +2,20 @@ import { useId } from 'react';
 import { arrumarPessoasDaDemo, type PessoaDaDemo } from '../dados/demonstracao';
 import './pessoasDaDemo.css';
 
-/** Uma pessoa fictícia, num botão: o nome, o papel e o que ela faz; a do começo sugerido (#576) leva a frase dela. */
-function CartaoDaPessoa({ pessoa, escolher, atual, desligada }: { pessoa: PessoaDaDemo; escolher: (pessoa: PessoaDaDemo) => void; atual?: string; desligada: boolean }) {
+/** Uma pessoa fictícia, num botão: o nome, o papel e o que ela faz; a do começo sugerido (#576) leva a frase dela. No
+    roteiro da demonstração (#578), o botão leva o `numero` do passo e o que a pessoa faz nele (`faz`), no lugar do
+    papel; a pessoa de agora é o passo atual. */
+export function CartaoDaPessoa({ pessoa, escolher, atual, desligada, numero, faz, rotulo }: { pessoa: PessoaDaDemo; escolher: (pessoa: PessoaDaDemo) => void; atual?: string; desligada: boolean; numero?: number; faz?: string; rotulo?: string }) {
+  // na lista, a pessoa de agora; no roteiro, o passo atual
+  const agora = pessoa.email === atual ? (numero === undefined ? true : 'step') : undefined;
   return (
-    <button type="button" className={`espera-pessoa${pessoa.comeco ? ' comeco' : ''}`} disabled={desligada} aria-current={pessoa.email === atual || undefined} onClick={() => escolher(pessoa)}>
-      <strong>{pessoa.nome}</strong>
-      <span>
-        {pessoa.papel}
-        {pessoa.faz ? ` · ${pessoa.faz}` : ''}
-      </span>
-      {pessoa.comeco && <span className="espera-pessoa-frase">{pessoa.comeco}</span>}
+    <button type="button" className={`espera-pessoa${pessoa.comeco && faz === undefined ? ' comeco' : ''}`} disabled={desligada} aria-current={agora} aria-label={rotulo} title={rotulo} onClick={() => escolher(pessoa)}>
+      <strong>
+        {numero !== undefined && <span className="espera-pessoa-numero">{numero}</span>}
+        {pessoa.nome}
+      </strong>
+      <span>{faz ?? `${pessoa.papel}${pessoa.faz ? ` · ${pessoa.faz}` : ''}`}</span>
+      {pessoa.comeco && faz === undefined && <span className="espera-pessoa-frase">{pessoa.comeco}</span>}
     </button>
   );
 }

@@ -1,6 +1,7 @@
 import { demonstracao, ehDemonstracao, trocarParaPessoaDaDemo } from '../dados/demonstracao';
 import { meuEmail } from '../dados/armazenamento';
 import { PessoasDaDemo } from './PessoasDaDemo';
+import { AbrirORoteiroDaDemonstracao } from './RoteiroDaDemonstracao';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ButtonHTMLAttributes } from 'react';
 import type { Meta, SugestaoRedator } from '../modelo/tipos';
 import type { EstadoDoRedator } from '../modelo/redator';
@@ -626,6 +627,7 @@ export function MarcaDoTopo({ hoje }: { hoje?: () => void }) {
       )}
     </h1>
     <EtiquetaDaDemo />
+    <AbrirORoteiroDaDemonstracao />
     </>
   );
 }
