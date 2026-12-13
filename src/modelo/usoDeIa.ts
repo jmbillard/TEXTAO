@@ -15,6 +15,9 @@ export const MAIOR_USO_DE_IA = 4;
 /** O nome de cada nível, como as opções do campo do Trello (a ordem delas no quadro é a inversa). */
 export const NOME_DO_USO_DE_IA: Record<UsoDeIa, string> = { 0: 'sem IA', 1: '05% - 20%', 2: '25% - 45%', 3: '50% - 75%', 4: '80% - 100%' };
 
+/** O nível como a tela diz, na linha do tempo e no controle: o número da escala de 0 a 4 (as faixas ficam no Trello e no Teable). */
+export const textoDoUsoDeIa = (n: UsoDeIa): string => (n ? `nível ${n} de ${MAIOR_USO_DE_IA}` : 'sem IA');
+
 const marcado = (v: unknown): v is UsoDeIaMarcado => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= MAIOR_USO_DE_IA;
 
 /** O nível que chegou de fora (o envio, a rota, o Teable): o que não é um nível vale sem IA. */

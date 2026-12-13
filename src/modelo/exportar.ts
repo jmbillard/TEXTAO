@@ -611,6 +611,10 @@ export const TEXTO_CONFIRMAR_DATA = 'Confirme a data';
 const NAO_SEGURAM = new Set([TEXTO_SEM_REDATOR, 'Sem editor', SEM_EDITOR_ANTIGO, 'Sem data', 'Sem data de exibição', TEXTO_CONFIRMAR_DATA]);
 export const travamTrello = (revisar: string[] | undefined) => (revisar ?? []).filter((t) => !NAO_SEGURAM.has(t));
 
+/** #564: o "Sem editor" guardado na importação some quando o editor já está lá (no roteiro ou na Pauta). */
+export const pendenciasComOEditor = (revisar: string[] | undefined, editor: string): string[] =>
+  (revisar ?? []).filter((t) => !editor || (t !== TEXTO_SEM_EDITOR && t !== SEM_EDITOR_ANTIGO));
+
 export type IdPendencia = 'sem-arte' | 'muitas-artes' | 'arte-longa' | 'sem-redator' | 'sem-editor' | 'sem-data' | 'ocr' | 'v2' | 'repetida' | 'ja-existem';
 export interface Pendencia {
   id: IdPendencia;
