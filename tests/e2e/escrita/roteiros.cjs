@@ -243,13 +243,15 @@ async function aDaBia(navegador, url, id) {
   await ctx.close();
 }
 
-/** #588: na folha, o clique em Roteiros, no topo, leva à lista e muda o endereço; na lista, clicar nele de novo não recarrega. */
-async function oTopoDaFolha(navegador, url, id, email, onde) {
+/** #588: na folha, o clique em Roteiros, no topo, leva à lista e muda o endereço; na lista, clicar nele de novo não recarrega.
+    A lista é a do papel (#587, a barra do papel): o redator vai ao Redator, a coordenação da edição ao Editor. */
+async function oTopoDaFolha(navegador, url, id, email, onde, lista) {
   const { ctx, p, erros } = await entrar(navegador, url, `#/roteiros/${id}`, email, { viewport: { width: 1280, height: 800 }, colorScheme: 'light' });
   await p.waitForSelector('.folha-escrita .texto-escrita p');
   const caminho = p.locator('.barra-topo a.topo-roteiros');
   await caminho.click();
-  await p.waitForSelector('.roteiros-escritos .ficha');
+  await p.waitForFunction((h) => location.hash === h, lista);
+  await p.waitForSelector('.meus-roteiros');
   assert.ok(!p.url().includes(`/roteiros/${id}`), `${onde}: o endereço saiu da folha (${p.url()})`);
   assert.equal(await p.locator('.folha-escrita').count(), 0, `${onde}: a folha fechou`);
   const antes = await p.evaluate(() => (window.__marca = 1));
@@ -321,8 +323,8 @@ async function principal() {
     console.log('✔ as duas abas: Meus só com os da pessoa, Todos com os de todo mundo e o "de quem"');
     await aDaBia(navegador, s.url, id);
     console.log('✔ a coordenação escreve no roteiro visível');
-    await oTopoDaFolha(navegador, s.url, id, MARINA, 'o redator');
-    await oTopoDaFolha(navegador, s.url, id, BIA, 'a coordenação');
+    await oTopoDaFolha(navegador, s.url, id, MARINA, 'o redator', '#/redator');
+    await oTopoDaFolha(navegador, s.url, id, BIA, 'a coordenação', '#/editor');
     console.log('✔ na folha, o clique em Roteiros, no topo, leva à lista');
     await noCelular(navegador, s.url, id);
     console.log('✔ no celular, claro e escuro, sem rolar para o lado');
