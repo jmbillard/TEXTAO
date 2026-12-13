@@ -184,7 +184,7 @@ describe('sem o Trello (ADR 0013: o PROMeiro primeiro, conectores opcionais)', (
       dica: 'Leva as artes desta versão ao card que já existe · complexidade Média (Ctrl+Enter)',
       travado: false,
       acao: 'mandar',
-      icone: 'trello',
+      icone: null,
     });
   });
 
@@ -206,7 +206,7 @@ describe('o exemplo do tour', () => {
       dica: 'Cria o card com as artes, os campos e o PDF · complexidade Média (Ctrl+Enter)',
       travado: false,
       acao: 'tour',
-      icone: 'trello',
+      icone: null,
     });
   });
 

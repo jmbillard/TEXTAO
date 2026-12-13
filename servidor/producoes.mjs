@@ -590,8 +590,9 @@ const daLinha = (l) => ({
  *   fez a ação do Trello aparece com o nome do cadastro)
  * @param membroDoToken () => o id do membro do Trello dono do token (#399: a ação dele e a da automação aparecem como
  *   "automação do Trello", ou com quem fez de verdade); null enquanto não se sabe
+ * @param comTrello () => o Trello está configurado (#582)? Sem ele, nenhuma Produção é "sem card": o card não existe
  */
-export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello = () => [] } = {}) {
+export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello = () => [], comTrello = () => true } = {}) {
   criarTabelaDasProducoes(db);
   const q = {
     total: db.prepare('SELECT COUNT(*) AS n FROM producoes'),
@@ -2179,7 +2180,7 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
         exibe,
         // quem criou a Produção (quem mandou o card pelo PROMeiro): também define o prazo dela (#222)
         ...(l.criada_por ? { criadaPor: String(l.criada_por).trim().toLowerCase() } : {}),
-        semCard: !l.card_id,
+        semCard: !l.card_id && comTrello(),
         // o card que não está mais no Trello (#297): a etiqueta "fora do Trello" no lugar do botão
         ...(l.card_id && lerForaDoTrello(l.fora_do_trello) ? { foraDoTrello: true } : {}),
         // a Produção ligada a um filme (#217): o vínculo do pôster; o bloco vem das praças sem opção no Trello (#282)
