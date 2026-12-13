@@ -179,12 +179,16 @@ async function abrirCard(nav, s, { largura, tema = 'claro', email = LIA }) {
   await chegar.abrirCard(tela, { claquete: 'MARATONA' });
   const painel = p.getByRole('dialog');
   await painel.locator('.cu').waitFor();
-  if (celular) {
-    const secao = painel.locator('.cu-secao[data-secao="texto"]');
-    await secao.waitFor();
-    if (await secao.evaluate((e) => e.classList.contains('fechada'))) await secao.locator('.cu-rotulo h3 button').tap();
+  // O Roteiro recolhido abre por um toque: no celular, sempre (#575: começa recolhido e abrir ali não fica guardado);
+  // no computador, o do editor (a seção, numa coluna só, começa recolhida); o da designer fica ao lado, à vista.
+  const secao = painel.locator('.cu-secao[data-secao="texto"]');
+  if (celular) await secao.waitFor();
+  if ((await secao.count()) && (await secao.evaluate((e) => e.classList.contains('fechada')))) {
+    const botao = secao.locator('.cu-rotulo h3 button');
+    await (celular ? botao.tap() : botao.click());
     await secao.locator('.cu-dobra:not(.fechada) .texto .celula').first().waitFor();
-  } else await painel.locator('.cu-texto-caixa .texto .celula').first().waitFor();
+  }
+  await painel.locator('.cu-texto-caixa .texto .celula').first().waitFor();
   await painel.locator('.cu-texto-caixa img.imagem-roteiro').evaluate((i) => i.decode().catch(() => {}));
   await p.locator('.card-aberto').evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))));
   await p.waitForTimeout(200);
