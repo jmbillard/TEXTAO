@@ -520,7 +520,7 @@ async function rodar({ soOsEstilos = false } = {}) {
       // o que se marca no card aberto aparece no card das Demandas, atrás dele, na hora
       await arte('AMANHÃ').locator('[aria-pressed]').first().click();
       await dialogo.locator('li.pa-arte.marcada[data-arte="AMANHÃ"]').waitFor();
-      await p.waitForFunction(() => /^2\//.test(document.querySelector('[data-bloco="meus"] .prod-card .barra-das-artes-conta')?.textContent ?? ''));
+      await p.waitForFunction(() => /^2 de /.test(document.querySelector('[data-bloco="meus"] .prod-card .barra-das-artes-conta')?.textContent ?? ''));
       await capturar(p, 'hoje-481-card-aberto-designer-computador-claro', false);
       if (CAPTURAS) {
         const cel = await abrir(b, s, { celular: true });
@@ -533,7 +533,7 @@ async function rodar({ soOsEstilos = false } = {}) {
       ok('o card aberto do Hoje divide as artes com o card das Demandas: o marcado aparece na conta dele');
       // volta como estava, para as partes de baixo
       await arte('AMANHÃ').locator('[aria-pressed]').first().click();
-      await p.waitForFunction(() => /^1\//.test(document.querySelector('[data-bloco="meus"] .prod-card .barra-das-artes-conta')?.textContent ?? ''));
+      await p.waitForFunction(() => /^1 de /.test(document.querySelector('[data-bloco="meus"] .prod-card .barra-das-artes-conta')?.textContent ?? ''));
       await p.keyboard.press('Escape');
       await dialogo.waitFor({ state: 'detached' });
       await p.waitForTimeout(600);
