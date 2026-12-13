@@ -11,7 +11,8 @@ import './producoes.css';
    escreve na hora, `desde`), o fogo da complexidade e, para quem muda, apagar. A mesma peça no card aberto de Produções
    e na ficha da claquete da Pauta (o mock-up: as artes da claquete), lá só para ler: sem `marcar`, `subirFogo` e
    `apagar`, nada é clicável. Sem `fogo` (o card aberto universal para quem não é da arte, #233), sem o fogo. A alteração
-   (#234): `alteracao` (a bolinha da falta), o `rotulo` sem o prefixo e o balão da nota no `extra`. Vai dentro
+   (#234): `alteracao` (a bolinha da falta), o `rotulo` sem o prefixo e o balão da nota no `extra`, na linha do texto,
+   antes do fogo (#565: a alteração numa linha só, como a arte). Vai dentro
    da `ol.artes.so-lista.pa-artes`. Com `chip` (#269), a pílula dos blocos do Hoje: a bolinha numerada e o nome, lado a lado
    com as outras (sem o fogo nem o apagar, que ficam no card aberto). A IA (#301, #548) anda com o fogo: a estrelinha de cada
    arte sobe com `subirIa`, e cada ícone tem o número do nível ao lado. #487 (ADR 0014): a arte
@@ -117,9 +118,9 @@ export function ArteDaProducao({ arte: a, n, desde, fogo = true, rotulo, extra, 
             <span className="txt">{texto}</span>
           )}
           {pessoas}
+          {extra}
         </div>
       )}
-      {extra}
       {fogo && !chip && (
       <button type="button" className="cx com-nivel" disabled={!subirFogo} aria-label={`complexidade: ${a.fogo} de 3`} title={`Complexidade: ${NIVEL[a.fogo]}`} onClick={subirFogo}>
         <span className="cx-pe">

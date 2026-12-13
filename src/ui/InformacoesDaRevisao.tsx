@@ -298,7 +298,7 @@ function ArtesDoCardNaRevisao({ producao, recolhida, alternar, doTexto, avisos, 
   // #372: o "+ arte" do card (a arte fora do texto: um QR Code, a proposta da arte), pelo mesmo caminho no servidor
   const incluirArte = (nome: string) => void artesDoCard.incluir(nome);
   // na revisão, marcar pronta (a arte do pedido e a alteração) leva o desfazer, como a alteração no card aberto
-  const marcar = (a: ArteDoCard) => void artesDoCard.marcarAlteracao(a.nome);
+  const marcar = (a: ArteDoCard) => void artesDoCard.marcarComDesfazer(a.nome);
   /* #339: a arte renomeada na lista muda a cópia do card, com o desfazer. #487 (ADR 0014): nada volta ao roteiro; o texto
      mostra só a dica "no card: X" */
   const renomear = (antes: string, depois: string) => void artesDoCard.renomear(antes, depois);

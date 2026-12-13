@@ -483,6 +483,8 @@ button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true
 /* #501: no toque, o item fechado numa linha só (o nome inteiro no campo do lápis); tocar no item marca */
 .pa-artes li.toque:not(.editando) .txt { min-width: 0; overflow: hidden; }
 .pa-artes li.toque:not(.editando) .txt b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* #565: a alteração não abre o campo (não tem o lápis): no toque, o texto longo quebra dentro da caixa, sem reticências */
+.pa-artes li.toque.alteracao .txt b { white-space: normal; overflow-wrap: anywhere; }
 .pa-artes li.toque button.txt { cursor: pointer; }
 /* a apagada sai para o lado enquanto a vaga fecha; a que volta (o desfazer) e a incluída chegam com o fundo tingido */
 /* #548: o fogo e a IA de cada arte com o número do nível ao lado. Quem não muda vê o nível na cor, sem clique.

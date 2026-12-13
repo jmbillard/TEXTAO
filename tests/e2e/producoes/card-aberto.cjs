@@ -187,6 +187,8 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
     if (tema === 'light') {
       await painel.locator('.pa-arte', { hasText: 'HOJE' }).locator('button.b').click();
       await painel.locator('.pa-arte.marcada .riscado-mao').waitFor();
+      // #565: marcar a arte tem a caixinha do desfazer, como a alteração
+      await p.locator('.desfazer', { hasText: 'Pronta: HOJE' }).waitFor();
       assert.equal((await painel.locator('.cu-secao[data-secao="artes"] .cu-conta').textContent()).trim(), '1 de 2');
       await esperarAsArtes(novela, '1/2 artes');
       // apagar: a linha recolhe; o "Desfazer" traz de volta
@@ -284,6 +286,16 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
     const pessoaDaArte = await painel.locator('button.pa-bolinhas-da-arte').first().evaluate((e) => { const cs = getComputedStyle(e); return { clip: cs.backgroundClip, dentro: e.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) }; });
     assert.deepEqual(pessoaDaArte, { clip: 'content-box', dentro: 28 }, `celular ${nome}: o fundo da pessoa da arte no círculo de 28 px`);
     assert.ok(Math.abs((await painel.locator('.card-aberto-rolar').evaluate((e) => e.scrollHeight).catch(() => 0)) - alturaAntes) <= 1, `celular ${nome}: a altura do card não muda com os alvos`);
+    // #565: tocar na bolinha marca com a caixinha do desfazer, e a complexidade, a IA e o lápis ficam onde estavam
+    const linhaDaArte = painel.locator('.cu-artes:not(.cu-alteracoes) li.pa-arte').first();
+    const colunas = () => linhaDaArte.evaluate((l) => ['.cx', '.pa-ia', '.tirar-arte'].map((s) => Math.round(l.querySelector(s)?.getBoundingClientRect().left ?? -1)));
+    const [antesDeMarcar, marcadaAntes] = [await colunas(), await linhaDaArte.evaluate((l) => l.classList.contains('marcada'))];
+    await linhaDaArte.locator('button.b').tap();
+    await cel.p.locator('.desfazer', { hasText: marcadaAntes ? 'Voltou a fazer:' : 'Pronta:' }).waitFor();
+    await assentou(cel.p);
+    assert.deepEqual(await colunas(), antesDeMarcar, `celular ${nome}: ao marcar, a complexidade, a IA e o lápis não mudam de lugar`);
+    await cel.p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).tap();
+    await cel.p.waitForFunction(([s, m]) => document.querySelector(s)?.classList.contains('marcada') === m, ['[role="dialog"] .cu-artes:not(.cu-alteracoes) li.pa-arte', marcadaAntes]);
     const fechar = await painel.getByRole('button', { name: 'Fechar a Produção' }).boundingBox();
     assert.ok(fechar.width >= DEDO && fechar.height >= DEDO, 'o X no tamanho do dedo');
     await abrirOTempo(painel, true);
@@ -872,6 +884,21 @@ async function conferirOCard({ p, painel, nome, funcao, estado, celular }) {
   // nenhum texto explicativo: a zona de soltar só com o ícone; nada de "nenhuma", "ninguém" e "fora da Pauta"
   for (const t of await painel.locator('.cu-soltar').allInnerTexts()) assert.equal(t.trim(), '', `${nome}: a zona de soltar só com o ícone`);
   assert.doesNotMatch(await painel.innerText(), /\bnenhuma\b|\bningu[eé]m\b|fora da Pauta|Cole uma imagem|Escolher um arquivo/, `${nome}: sem texto explicativo`);
+  // #565: a alteração numa linha só, como a arte: a bolinha, o texto, o balão da nota, o fogo e a IA centrados na mesma
+  // linha, e a alteração curta na altura da arte
+  const alteracoes = await painel.locator('.cu-alteracoes li.pa-arte.alteracao').evaluateAll((ls) =>
+    ls.map((l) => {
+      const r = l.getBoundingClientRect();
+      const fora = ['.b', '.txt', '.cu-nota', '.cx', '.pa-ia'].filter((s) => { const e = l.querySelector(s); if (!e) return false; const c = e.getBoundingClientRect(); return Math.abs(c.top + c.height / 2 - (r.top + r.height / 2)) > 2; });
+      const linhas = Math.round(l.querySelector('.txt b').getBoundingClientRect().height / parseFloat(getComputedStyle(l.querySelector('.txt b')).lineHeight));
+      return { arte: l.dataset.arte, altura: Math.round(r.height), fora, linhas };
+    }),
+  );
+  const alturaDaArte = await painel.locator('.cu-artes:not(.cu-alteracoes) li.pa-arte').evaluateAll((ls) => (ls.length ? Math.round(ls[0].getBoundingClientRect().height) : null));
+  for (const a of alteracoes) {
+    assert.deepEqual(a.fora, [], `${nome}: a alteração ${a.arte} numa linha só`);
+    if (a.linhas === 1 && alturaDaArte) assert.ok(Math.abs(a.altura - alturaDaArte) <= 1, `${nome}: a alteração ${a.arte} na altura da arte (${a.altura}, ${alturaDaArte})`);
+  }
   // o risco da arte feita cobre o texto inteiro
   for (const b of await painel.locator('li.pa-arte.marcada .riscado-mao').all()) {
     const [texto, risco] = await b.evaluate((e) => [e.firstElementChild.getBoundingClientRect(), e.querySelector('path')?.getBBox()].map((r) => (r ? { x: r.x, width: r.width } : null)));

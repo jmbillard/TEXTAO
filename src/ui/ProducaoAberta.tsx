@@ -565,18 +565,18 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
       </div>
     );
 
-  /* as artes (#160, #339, #347, #234): as Artes do card mudam na hora, mandam o pedido e guardam o desfazer */
-  const marcar = (a: ArteDoCard) => void artesDoCard.marcar(a.nome);
+  /* as artes (#160, #339, #347, #234): as Artes do card mudam na hora, mandam o pedido e guardam o desfazer; marcar a
+     arte ou a alteração leva a caixinha do desfazer (#565) */
+  const marcar = (a: ArteDoCard) => void artesDoCard.marcarComDesfazer(a.nome);
   const apagar = (a: ArteDoCard) => void artesDoCard.apagar(a.nome);
   const apontar = (duvida: ArteEmDuvida, arte: string) => void artesDoCard.apontar(duvida, arte);
   const renomear = (antes: string, depois: string) => void artesDoCard.renomear(antes, depois);
   const subirFogo = (a: ArteDoCard) => void artesDoCard.subirFogo(a.nome);
   const subirIa = (a: ArteDoCard) => void artesDoCard.subirIa(a.nome);
   const incluir = (nome: string) => void artesDoCard.incluir(nome);
-  /* as alterações (#234): incluir (quem atribui arte e quem edita), marcar pronta com o desfazer, e a nota no balão de
-     comentário da escrita */
+  /* as alterações (#234): incluir (quem atribui arte e quem edita), marcar pronta (o `marcar` da arte), e a nota no
+     balão de comentário da escrita */
   const incluirAAlteracao = (texto: string) => void artesDoCard.incluirAlteracao(texto);
-  const marcarAAlteracao = (a: ArteDoCard) => void artesDoCard.marcarAlteracao(a.nome);
   const escreverANota = (a: ArteDoCard) => async (texto: string) => {
     const r = await escreverNotaDaAlteracao(card.id, a.nome, texto);
     if (r.aberta) tomar(r.aberta);
@@ -1035,7 +1035,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
             desde={desde}
             fogo={daArte}
             notas={lida?.notas ?? {}}
-            marcar={podeMexer ? (a) => marcarAAlteracao(a) : undefined}
+            marcar={podeMexer ? marcar : undefined}
             subirFogo={podeNoCard && daArte && card.etapa !== 'entregue' ? subirFogo : undefined}
             subirIa={podeNoCard && daArte && card.etapa !== 'entregue' ? subirIa : undefined}
             apagar={podeNoCard && daArte ? apagar : undefined}
