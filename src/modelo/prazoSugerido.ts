@@ -2,7 +2,7 @@
    A regra: o dia de exibição menos a folga típica, a mediana do tempo (em dias de São Paulo) entre a entrega e a
    exibição nos cards já entregues parecidos. É só uma proposta: nunca vira prazo sozinha, não conta nas listas, no
    Hoje nem no Trello até alguém aceitar. O mesmo módulo serve ao servidor e ao navegador: só sintaxe que o Node apaga. */
-import { HORA_PADRAO, diaEHoraDoPrazo, ehDia, ehPlantao, prazoDe } from './prazo.ts';
+import { HORAS_DO_PRAZO, HORA_PADRAO, diaEHoraDoPrazo, ehDia, ehPlantao, prazoDe } from './prazo.ts';
 import { nomeComparavel } from './ligarPeloNome.ts';
 
 /** Um card já entregue do histórico, como a regra precisa dele. */
@@ -116,16 +116,33 @@ export function folgaTipica(card: CardParaSugerir, historico: readonly EntregaDo
 
 /**
  * O prazo sugerido do card (o instante ISO, às 18h de São Paulo), ou null: sem a exibição (ou com ela já passada), com
- * prazo, entregue ou sem nenhuma entrega no histórico. O dia que cai no fim de semana (o plantão) volta para a sexta, e
- * nunca fica antes de hoje.
+ * prazo, entregue ou sem nenhuma entrega no histórico. O dia que cai no fim de semana (o plantão) volta para a sexta.
+ * A sugestão nunca nasce vencida (#563): o que já passou de hoje vai para o próximo horário que ainda vale (as 20h de
+ * hoje e, depois delas, as 18h do próximo dia útil), e nunca para o fim de semana.
  * @param hoje o dia de hoje em São Paulo (AAAA-MM-DD)
+ * @param agora o instante de agora (ms), para o horário que já passou
  */
-export function prazoSugerido(card: CardParaSugerir, historico: readonly EntregaDoHistorico[], hoje: string): string | null {
+export function prazoSugerido(card: CardParaSugerir, historico: readonly EntregaDoHistorico[], hoje: string, agora: number = Date.now()): string | null {
   if (card.prazo || card.etapa === 'entregue' || !card.exibe || !ehDia(card.exibe) || card.exibe < hoje) return null;
   const folga = folgaTipica(card, historico);
   if (!folga) return null;
   let dia = somar(card.exibe, -folga.dias);
   while (ehPlantao(dia)) dia = somar(dia, -1);
   if (dia < hoje) dia = hoje;
-  return prazoDe(dia, HORA_PADRAO);
+  return primeiroQueVale(dia, agora);
+}
+
+/** O prazo do dia às 18h se ainda não venceu; senão a próxima das horas do seletor que vale hoje; senão as 18h do próximo
+    dia útil. O dia que cai no fim de semana também segue para o próximo dia útil. */
+function primeiroQueVale(dia: string, agora: number): string | null {
+  const vale = (p: string | null): p is string => !!p && Date.parse(p) > agora;
+  if (!ehPlantao(dia)) {
+    const padrao = prazoDe(dia, HORA_PADRAO);
+    if (vale(padrao)) return padrao;
+    const depois = HORAS_DO_PRAZO.map((h) => prazoDe(dia, h)).find((p) => p !== padrao && vale(p));
+    if (depois) return depois;
+  }
+  let proximo = somar(dia, 1);
+  while (ehPlantao(proximo)) proximo = somar(proximo, 1);
+  return primeiroQueVale(proximo, agora);
 }
