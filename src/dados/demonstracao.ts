@@ -3,6 +3,7 @@
    a escolha de uma das pessoas fictícias; o recomeçar (só do administrador) volta aos dados de partida. */
 
 import { usarNomesNeutros } from '../modelo/tipos';
+import ROTEIRO from './roteiroDaDemonstracao.json';
 
 export interface PessoaDaDemo {
   email: string;
@@ -77,6 +78,55 @@ export async function trocarParaPessoaDaDemo(pessoa: string, tela = '#/'): Promi
   location.assign(tela);
   location.reload();
 }
+/* O roteiro da demonstração (#578): a ordem do fluxo, do roteiro escrito ao recomeçar, uma pessoa por passo. O texto
+   mora em `roteiroDaDemonstracao.json`, que o e2e da demonstração também lê: o visitante e o teste seguem a mesma
+   ordem. */
+export interface PassoDoRoteiroDaDemonstracao {
+  /** o e-mail da pessoa fictícia */
+  pessoa: string;
+  /** o que ela faz neste passo, em poucas palavras */
+  faz: string;
+  /** a tela em que o passo começa, com o "#" */
+  tela: string;
+}
+export const TITULO_DO_ROTEIRO_DA_DEMONSTRACAO: string = ROTEIRO.titulo;
+export const PASSOS_DO_ROTEIRO_DA_DEMONSTRACAO: readonly PassoDoRoteiroDaDemonstracao[] = ROTEIRO.passos;
+
+/** Os passos do roteiro com a pessoa de cada um (as que o servidor mandou); o passo sem a pessoa fica de fora. */
+export const passosDoRoteiroDaDemonstracao = (pessoas: PessoaDaDemo[]) =>
+  PASSOS_DO_ROTEIRO_DA_DEMONSTRACAO.flatMap((passo) => {
+    const pessoa = pessoas.find((p) => p.email === passo.pessoa);
+    return pessoa ? [{ ...passo, pessoa }] : [];
+  });
+
+/* O roteiro fechado (#578) é do visitante, no navegador dele, como o "visto" dos tours: fechado numa tela, fica fechado
+   nas outras e nas outras pessoas, até ele reabrir. */
+const CHAVE_DO_ROTEIRO_FECHADO = 'promeiro:demonstracao:roteiro-fechado';
+const quemOuveORoteiro = new Set<() => void>();
+let fechadoNaMemoria = false;
+
+export function roteiroDaDemonstracaoFechado(): boolean {
+  try {
+    return localStorage.getItem(CHAVE_DO_ROTEIRO_FECHADO) === '1';
+  } catch {
+    return fechadoNaMemoria;
+  }
+}
+export function fecharRoteiroDaDemonstracao(fechado: boolean) {
+  fechadoNaMemoria = fechado;
+  try {
+    if (fechado) localStorage.setItem(CHAVE_DO_ROTEIRO_FECHADO, '1');
+    else localStorage.removeItem(CHAVE_DO_ROTEIRO_FECHADO);
+  } catch {
+    // sem o armazenamento do navegador, o fechado dura até recarregar
+  }
+  for (const avisar of quemOuveORoteiro) avisar();
+}
+export function ouvirORoteiroDaDemonstracao(avisar: () => void) {
+  quemOuveORoteiro.add(avisar);
+  return () => void quemOuveORoteiro.delete(avisar);
+}
+
 export const sairDaDemo = () => pedir<{ ok: true }>('/api/demo/sair').catch(() => ({ ok: true }));
 
 /** A rodada dos dados de partida que esta página leu ao abrir (#586): outra, na conexão ao vivo, é a demonstração que

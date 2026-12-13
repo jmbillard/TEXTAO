@@ -32,6 +32,8 @@ export interface PassoDaTela {
   tira?: readonly string[];
   /** O passo só existe na instância de demonstração (o recomeçar). */
   soNaDemo?: boolean;
+  /** O passo só existe fora da demonstração: nela, quem diz o caminho é o roteiro da demonstração (#578). */
+  foraDaDemo?: boolean;
 }
 
 export interface TourDaTela {
@@ -59,7 +61,8 @@ export const TOURS_DAS_TELAS: Record<TelaDoTour, TourDaTela> = {
       { id: 'chegou', etapa: 'chegou', texto: 'O que chegou na Entrada e ainda não tem designer. Clique em Produzir para pegar.', ancora: ':is(.hoje-bloco, .hoje-grupo)[data-bloco="chegou"]', pode: 'producoes' },
       { id: 'panorama', etapa: 'a equipe', texto: 'O panorama da arte: o que atrasou, o que está sem designer e o que anda.', ancora: '.hoje-bloco[data-bloco="panorama"]' },
       { id: 'pauta', etapa: 'a sua pauta', texto: 'A sua pauta de hoje: o que você edita, com o estado da arte de cada chamada.', ancora: '.hoje-bloco[data-bloco="pauta"]', pode: 'editar', semPoder: 'pauta' },
-      { id: 'caminhos', etapa: 'os caminhos', texto: 'Os caminhos do topo levam às outras telas. Cada uma tem o seu tour.', ancora: '.barra-topo .caminhos-do-topo' },
+      { id: 'caminhos', etapa: 'os caminhos', texto: 'Os caminhos do topo levam às outras telas. Cada uma tem o seu tour.', ancora: '.barra-topo .caminhos-do-topo', foraDaDemo: true },
+      { id: 'roteiro-da-demonstracao', etapa: 'quem vem depois', texto: 'O roteiro da demonstração diz a ordem: cada passo troca para a pessoa e abre a tela dela.', ancora: '.roteiro-da-demonstracao:not([data-fechado]) .roteiro-da-demonstracao-passos, .barra-topo .abrir-o-roteiro', soNaDemo: true },
     ],
   },
   roteiros: {
@@ -164,9 +167,9 @@ export const TOURS_DAS_TELAS: Record<TelaDoTour, TourDaTela> = {
   },
 };
 
-/** Os passos do tour da tela que a pessoa recebe: os do papel dela (e, fora da demonstração, sem os só de lá). */
+/** Os passos do tour da tela que a pessoa recebe: os do papel dela, e os da demonstração só nela (os de fora, só fora). */
 export const passosDaTela = (tela: TelaDoTour, { pode, demo }: { pode: (p: Permissao) => boolean; demo: boolean }): PassoDaTela[] =>
-  TOURS_DAS_TELAS[tela].passos.filter((p) => (!p.pode || pode(p.pode)) && (!p.semPoder || !pode(p.semPoder)) && (!p.soNaDemo || demo));
+  TOURS_DAS_TELAS[tela].passos.filter((p) => (!p.pode || pode(p.pode)) && (!p.semPoder || !pode(p.semPoder)) && (!p.soNaDemo || demo) && (!p.foraDaDemo || !demo));
 
 /** O passo que outro, na mesma lista, tira? */
 export const tirado = (passo: PassoDaTela, lista: readonly PassoDaTela[]) => lista.some((p) => p.tira?.includes(passo.id));

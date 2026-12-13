@@ -984,7 +984,9 @@ todas as etapas e a Pauta), todos inventados e postos pelo próprio PROMeiro, nu
 escala da arte contam a partir do dia em que ela começa (#581): em qualquer dia da semana há gente da arte trabalhando,
 uma pessoa de folga e uma de plantão. Entra-se com
 a **senha da demonstração** e a escolha de uma das **pessoas fictícias**; a etiqueta "demonstração" fica no topo de
-toda tela. **Recomeçar** (Configuração › Sistema e o menu do perfil, só o administrador, também no celular) volta aos
+toda tela, e embaixo da barra do topo fica o **roteiro da demonstração** (#578): a ordem do fluxo, do roteiro escrito
+ao recomeçar, uma pessoa por passo, com o botão que troca para ela e abre a tela do passo (não é um roteiro do
+PROMeiro; o visitante fecha e reabre). **Recomeçar** (Configuração › Sistema e o menu do perfil, só o administrador, também no celular) volta aos
 dados de partida; quem está dentro em outra janela lê o aviso de que ela recomeçou antes de a tela mudar (#586). Nenhum nome real
 aparece nela (#436): o tipo de arte do logo se chama "Logo da emissora" só ali (o vocabulário do PROMeiro de verdade
 não muda), e os **Filmes** não aparecem (a agenda e o banco de filmes vêm do Teable; a prévia, do n8n).
