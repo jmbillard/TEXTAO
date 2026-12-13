@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAIOR_USO_DE_IA, NOME_DO_USO_DE_IA, nivelDeUsoDeIa, subirUsoDeIa, usoDeIaDaArte, usoDeIaDoCard, usoDeIaNoNivel } from '../src/modelo/usoDeIa';
+import { MAIOR_USO_DE_IA, NOME_DO_USO_DE_IA, textoDoUsoDeIa, nivelDeUsoDeIa, subirUsoDeIa, usoDeIaDaArte, usoDeIaDoCard, usoDeIaNoNivel } from '../src/modelo/usoDeIa';
 import { artesDoEnvio, artesParaOCard, exportar } from '../src/modelo/exportar';
 import { metaVazia, type Meta, type NoJSON, type Roteiro } from '../src/modelo/tipos';
 
@@ -15,6 +15,10 @@ describe('os níveis do uso de IA', () => {
   it('são quatro, nos nomes do campo do Trello, e o 0 é sem IA', () => {
     expect(MAIOR_USO_DE_IA).toBe(4);
     expect(NOME_DO_USO_DE_IA).toEqual({ 0: 'sem IA', 1: '05% - 20%', 2: '25% - 45%', 3: '50% - 75%', 4: '80% - 100%' });
+  });
+
+  it('a tela diz uma escala só (#564): o nível de 4, o mesmo texto na linha do tempo e no controle', () => {
+    expect([0, 1, 4].map((n) => textoDoUsoDeIa(n as 0 | 1 | 4))).toEqual(['sem IA', 'nível 1 de 4', 'nível 4 de 4']);
   });
 
   it('o que não é nível vale sem IA', () => {

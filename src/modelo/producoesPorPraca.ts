@@ -90,6 +90,9 @@ export interface CardDaProducao {
   /** #520: o card ao qual este foi associado (ADR 0015), o id do primeiro; ausente no card sem associado. Lado a lado,
       o quadro mostra o associado embaixo do primeiro, ligados */
   associadoA?: string;
+  /** #571: o Roteiro ligado ainda espera a revisão (o envio herdado, #426): o id dele, a revisão que o "falta revisar"
+      do card abre; ausente no card revisado ou sem roteiro */
+  faltaRevisar?: string;
 }
 
 export interface BlocoDaPraca {

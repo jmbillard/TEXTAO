@@ -512,13 +512,17 @@ ao ar neles, pelo dia ("na pauta amanhã", "vai ao ar qua 2/12"), sem o que já 
 Os blocos do Produtor do design (#274), de quem atribui arte e cuida da escala da arte (as permissões `producoes` e
 `escala-arte`), ao lado dos Meus cards. **Panorama**: os números da **equipe inteira** (as atrasadas, as sem designer,
 as em Produzindo e as **entregues hoje**) e, embaixo, as atrasadas, a mais atrasada primeiro; o card que já está
-inteiro noutro bloco da pessoa vira a **linha curta** ("seu", que leva aos Meus cards; "sem designer", ao Sem designer),
-e o card de quem está ausente hoje diz isso. **A equipe hoje**: as pessoas da arte pela **escala da arte** de hoje (o
-turno com as horas, a troca e o plantão valendo; a folga, as férias), com a **carga** de cada uma (as em andamento, as
-atrasadas e a barrinha das Produções); quem está ausente hoje com card atrasado vem primeiro. **Sem designer**: a Entrada
+inteiro noutro bloco da pessoa vira a **linha curta** ("seu", "sem designer"), e o toque nela abre o card (#573), como
+no item inteiro; o card de quem está ausente hoje diz isso. O número "sem designer" leva às Produções com o filtro "sem
+designer" ligado (#573). **A equipe hoje**: as pessoas da arte pela **escala da arte** de hoje (o turno com as horas, a
+troca e o plantão valendo; a folga, as férias), com o **trabalho** de cada uma (#573, no lugar do "em andamento" do
+#274: os cards **na Entrada** à parte dos **produzindo**, as atrasadas, a conta das artes, "2 de 5 artes", e a barrinha
+das Produções); o card com dois designers conta para cada um, e a linha diz com quem ("1 card com Duda"). Em cima, o
+**total da equipe**, com cada card uma vez (o dividido também), que fecha com o "produzindo" do Panorama. Quem está
+ausente hoje com card atrasado vem primeiro. **Sem designer**: a Entrada
 sem designer (o Chegou do Designer, no lugar dele), com o **Atribuir** (o balão do "+" dos designers do card aberto,
-com o dia e a carga de cada um) e o **Produzir** lado a lado, os dois com o desfazer. As regras são `panoramaDoDia` e
-`equipeDoDia` (`src/modelo/hoje.ts`).
+com o dia e a carga de cada um) e o **Produzir** lado a lado, os dois com o desfazer. As regras são `panoramaDoDia`,
+`equipeDoDia` e `trabalhoDaEquipe` (`src/modelo/hoje.ts`).
 
 **Hoje na edição**, **Amanhã** e **Ausências** (no Hoje):
 Os blocos do Produtor da edição (#275), de quem monta a pauta (a permissão `pauta`), ao lado da Minha pauta (que ele
@@ -600,6 +604,9 @@ A lista de roteiros por dia de exibição para revisar e mandar ao Trello. Só r
 É também o nome do caminho do topo que abre a tela (antes "No Trello"); na mesma tela, embaixo, fica a **Agenda**.
 Para quem revisa, a aba "Fila" do topo leva o número de roteiros para revisar, em todas as telas (hoje-colunas), com a
 frase na dica ("3 roteiros para revisar · o mais antigo chegou há 2 h"); com a fila vazia, o número some.
+Desde o #571, a conta (e a tecla R) deixa de fora o roteiro que herdou a Produção (#426) quando ela já foi entregue: ele
+continua na lista da Fila, e o card diz **falta revisar** (no Chegou do Hoje e no card aberto), com o caminho para a
+revisão. O Produzir continua livre antes da revisão.
 
 **Agenda**:
 A seção de baixo da tela da Fila: os cards da semana, dia a dia, pelo **critério da agenda** (antes "No Trello").
@@ -644,7 +651,7 @@ Quanto da arte foi feito com IA, de 0 a 4: 0 é sem IA (a não marcada); de 1 a 
 marca, no card aberto ou na janela do After, e o clique sobe um nível (depois do 4, volta a sem IA); com Roteiro ligado,
 fica nele; sem roteiro, fica na Produção e passa para o Roteiro quando ele for ligado. O card leva o maior nível das
 artes ao Trello e à produção da arte só no envio e na versão nova, e a arte entra no acervo com o dela. Na tela, a
-**estrelinha** com o número do nível ao lado.
+**estrelinha** com o número do nível ao lado; a linha do tempo e o controle dizem a mesma escala, "nível 3 de 4" (as faixas ficam no Trello e no Teable).
 _Evitar_: porcentagem de IA, nível de IA
 
 **Não produzir (✕)**:

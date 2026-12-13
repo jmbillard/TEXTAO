@@ -450,7 +450,9 @@ export function andamentoDaProducao(l) {
 }
 
 /** O que o card da tela de produções (#109) lê da Produção, com a atração do Roteiro ligado. */
-export const DA_TELA = `SELECT p.id, p.claquete, p.praca, p.etapa, p.complexidade, p.marcador, p.designers, p.artes, p.artes_marcadas, p.artes_novas, p.artes_apagadas, p.artes_renomeadas, p.artes_quantidade, p.designers_das_artes, p.prioridade, p.prioridade_a_mao, p.entrada_em, p.criada_em, p.entrega_em, p.exibicao_em, p.prazo_em, p.atracao, p.card_id, p.fora_do_trello, p.filme_id, p.filme_titulo, p.card_de_filme, p.etiquetas_trello, r.meta AS roteiro_meta,
+export const DA_TELA = `SELECT p.id, p.claquete, p.praca, p.etapa, p.complexidade, p.marcador, p.designers, p.artes, p.artes_marcadas, p.artes_novas, p.artes_apagadas, p.artes_renomeadas, p.artes_quantidade, p.designers_das_artes, p.prioridade, p.prioridade_a_mao, p.entrada_em, p.criada_em, p.entrega_em, p.exibicao_em, p.prazo_em, p.atracao, p.card_id, p.fora_do_trello, p.filme_id, p.filme_titulo, p.card_de_filme, p.etiquetas_trello, r.meta AS roteiro_meta, p.roteiro_id,
+  -- #571: o envio do Roteiro ligado: "herdado" é a revisão que ainda falta (o "falta revisar" do card)
+  (SELECT e.estado FROM envios e WHERE e.roteiro_id = p.roteiro_id) AS envio_do_roteiro,
   -- o primeiro envio do card ou do Roteiro: as duas buscas separadas, cada uma no índice dela (com o OR, o SQLite lia os
   -- envios todos para cada Produção, e a tela de produções levava meio segundo só nisso)
   COALESCE((SELECT x.por_email FROM (SELECT e.por_email, e.em FROM envios e WHERE e.card_id = p.card_id UNION ALL SELECT e.por_email, e.em FROM envios e WHERE e.roteiro_id = p.roteiro_id) x ORDER BY x.em LIMIT 1),
@@ -2199,6 +2201,8 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
         ...comALetraEVersao(l),
         // o redator e o editor do Roteiro ligado (#210), só quando ele diz
         ...pessoasDoRoteiro(l),
+        // #571: o Roteiro ligado ainda espera a revisão (o envio herdado): o card diz "falta revisar" e leva a ela
+        ...(l.roteiro_id && l.envio_do_roteiro === ENVIO_HERDADO ? { faltaRevisar: String(l.roteiro_id) } : {}),
       };
     };
   }

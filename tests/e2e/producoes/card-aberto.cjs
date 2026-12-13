@@ -991,8 +991,44 @@ async function oTituloDoCardAberto(navegador, url, db) {
 }
 
 /** Os passos desta parte, na ordem da bateria (o nome é o do DESDE=). */
+/** #562: a cabeça do card aberto nas Produções acompanha o Entregar e o Voltar para a Entrada feitos nele, e os desfazer,
+    sem reabrir. */
+async function aCabecaAcompanhaAEtapa(navegador, url, db) {
+  db.prepare("UPDATE producoes SET etapa = 'produzindo', designers = '[]', artes_marcadas = '[]', artes_apagadas = '[]', artes_novas = '[]' WHERE claquete LIKE 'Festa na Praça%'").run();
+  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 } });
+  const festa = cardDe(p, 'Festa na Praça');
+  await festa.waitFor();
+  await calmo(p);
+  await festa.locator('.prod-atracao, .prod-claquete-texto').first().click();
+  const painel = p.getByRole('dialog');
+  await painel.locator('.pa-arte').first().waitFor();
+  const esperarNaCabeca = (etapa) => p.waitForFunction((e) => document.querySelector('[role="dialog"] .cu-cabeca .cu-sobre')?.getAttribute('data-etapa') === e, etapa);
+  const sobre = painel.locator('.cu-cabeca .cu-sobre');
+  await esperarNaCabeca('produzindo');
+  await painel.locator('.prod-mudar.entregar').click();
+  await p.locator('.desfazer').waitFor();
+  await esperarNaCabeca('entregue');
+  assert.equal(await sobre.getAttribute('data-etapa'), 'entregue');
+  assert.doesNotMatch(await sobre.innerText(), /Produzindo|Em aprovação/);
+  assert.equal(await painel.locator('.prod-mudar.entregar').count(), 0, 'sem o botão Entregar');
+  await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
+  await esperarNaCabeca('produzindo');
+  await painel.locator('.prod-mudar.entregar').waitFor();
+  await painel.locator('.prod-mudar.voltar').click();
+  await esperarNaCabeca('entrada');
+  await p.locator('.desfazer').waitFor();
+  assert.equal(await sobre.getAttribute('data-etapa'), 'entrada');
+  assert.doesNotMatch(await sobre.innerText(), /Produzindo/);
+  await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
+  await esperarNaCabeca('produzindo');
+  assert.deepEqual(erros, []);
+  await ctx.close();
+  console.log('ok: nas Produções, a cabeça do card aberto acompanha o Entregar, o Voltar para a Entrada e os desfazer, sem reabrir (#562)');
+}
+
 const passos = [
   ['oCardAberto', (c) => oCardAberto(c.navegador, c.url, c.chamadasAoTrello, c.db)],
+  ['aCabecaAcompanhaAEtapa', (c) => aCabecaAcompanhaAEtapa(c.navegador, c.url, c.db)],
   [
     'oTituloDoCardAberto',
     async () => {
@@ -1010,4 +1046,4 @@ const passos = [
   ['aRevisaoInformativa', (c) => aRevisaoInformativa(c.navegador, c.url, c.db, c.api, c.chamadasAoTrello, c.itensDe)],
 ];
 
-module.exports = { passos, funcoes: { passaPelaVaga, oCardAberto, oTituloDoCardAberto, filmarOCardAberto, aRevisaoInformativa, oChecklistEOTexto, oJogoDeFotos, asColunasDasArtes, conferirOCard } };
+module.exports = { passos, funcoes: { passaPelaVaga, oCardAberto, aCabecaAcompanhaAEtapa, oTituloDoCardAberto, filmarOCardAberto, aRevisaoInformativa, oChecklistEOTexto, oJogoDeFotos, asColunasDasArtes, conferirOCard } };
