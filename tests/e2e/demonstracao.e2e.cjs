@@ -331,6 +331,22 @@ async function aEscolhaNosTresTamanhos(navegador, url) {
     await p.fill('#entrar-senha-da-demo', SENHA);
     await p.click('.espera-entrar .botao.primario');
     await p.waitForSelector('.espera-escolha .espera-pessoa');
+    // durante o alargar da caixa e depois dele: nada rola de lado nem sai da cabine
+    const foraDaCabine = () =>
+      p.evaluate(() => {
+        const cabine = document.querySelector('.espera-cabine');
+        const c = cabine.getBoundingClientRect();
+        const rolados = [cabine, ...cabine.querySelectorAll('*')].filter((e) => e.scrollLeft !== 0 || e.scrollTop !== 0).map((e) => `${e.className} rolado ${e.scrollLeft}/${e.scrollTop}`);
+        const fora = [...cabine.querySelectorAll('.espera-pessoa, .espera-grupo-titulo')].filter((e) => {
+          const r = e.getBoundingClientRect();
+          return r.left < c.left - 0.5 || r.right > c.right + 0.5;
+        });
+        return [...rolados, ...fora.map((e) => `fora da cabine: ${e.textContent.slice(0, 30)}`)];
+      });
+    for (let i = 0; i < 6; i++) {
+      assert.deepEqual(await foraDaCabine(), [], `${onde}: durante a transição (${i})`);
+      await p.waitForTimeout(40);
+    }
     // mede com a escolha já no lugar: a entrada dela e o alargar da caixa terminados, e as fontes carregadas
     await p.evaluate(async () => {
       await document.fonts.ready;
@@ -353,6 +369,15 @@ async function aEscolhaNosTresTamanhos(navegador, url) {
       return { rolam: rolam.length, vazam: vazam.map((c) => c.textContent), abaixo: cartoes.filter((c) => c.getBoundingClientRect().bottom > innerHeight).length };
     });
     assert.equal(medida.rolam, 0, `${onde}: nada rola dentro da caixa`);
+    assert.deepEqual(await foraDaCabine(), [], `${onde}: nada rolado de lado nem fora da cabine`);
+    // a cabine não é rolável: o foco ou o caret do campo da senha não a empurram de lado (as portas abertas, fora da
+    // caixa, davam a ela uma largura de rolagem, e a escolha aparecia cortada à esquerda com a porta à direita)
+    await p.evaluate(() => {
+      const cabine = document.querySelector('.espera-cabine');
+      cabine.scrollLeft = 200;
+      cabine.scrollTop = 200;
+    });
+    assert.deepEqual(await foraDaCabine(), [], `${onde}: a cabine não rola nem empurrada`);
     assert.deepEqual(medida.vazam, [], `${onde}: o texto quebra dentro do cartão`);
     if (!celular) assert.equal(medida.abaixo, 0, `${onde}: as treze à vista, sem rolar a página`);
     assert.deepEqual(await textoCortadoNosBotoes(p, '.espera-escolha'), [], `${onde}: nenhum texto cortado`);
@@ -663,9 +688,14 @@ const TOURS = [
   ['hoje', TEO, '', ['dia', 'meus', 'chegou', 'caminhos']],
   ['hoje', NARA, '', ['dia', 'meus', 'panorama', 'caminhos']],
   ['hoje', RUI, '', ['dia', 'pauta', 'caminhos']],
+  // #591: o primeiro passo de cada papel. A Paula monta a pauta: o Montar e a edição de hoje, sem a Minha pauta vazia
+  ['hoje', PAULA, '', ['dia', 'montar', 'edicao', 'caminhos']],
+  ['hoje', CAIO, '', ['dia', 'escrevendo', 'voltou', 'caminhos']],
+  ['hoje', BENTO, '', ['dia', 'aprovar', 'montar', 'edicao', 'escrevendo', 'caminhos']],
   ['roteiros', MARINA, '#/redator', ['lista', 'novo', 'exibir', 'roteiro']],
   ['escrita', CAIO, '#/roteiros/demo-flor-de-sal', ['folha', 'texto', 'tipo', 'artes', 'mandar', 'comentar']],
-  ['escrita', HELENA, '#/roteiros/demo-cozinha-aberta', ['folha', 'texto', 'tipo', 'artes', 'aprovar', 'comentar']],
+  // #591: a Helena veio aprovar: começa pelo Aprovar, sem o escrever
+  ['escrita', HELENA, '#/roteiros/demo-cozinha-aberta', ['aprovar', 'folha', 'artes', 'comentar']],
   ['escrita', TEO, '#/roteiros/demo-cozinha-aberta', ['folha', 'artes', 'comentar']],
   ['fila', TEO, '#/designer', ['chegar', 'conta', 'dia', 'ficha']],
   // no celular, a revisão só tem a âncora do Próximo (#579: no computador, o "Tour desta tela" abre o tour da revisão)
@@ -676,7 +706,9 @@ const TOURS = [
   // #459: no card do editor, o Roteiro começa recolhido: o passo do texto não aparece
   ['card', RUI, '#/editor/producoes', ['cabeca', 'artes', 'conversa'], (p) => p.locator('.prod-card .prod-claquete').first().click()],
   ['pauta', PAULA, `#/pauta/dia/${hoje}`, ['semana', 'minha', 'escalar', 'dia', 'montar']],
-  ['pauta', RUI, `#/pauta/dia/${hoje}`, ['semana', 'minha', 'dia']],
+  ['pauta', RUI, `#/pauta/dia/${hoje}`, ['semana', 'ver', 'minha', 'dia']],
+  // #591: o designer lê a pauta e não escala
+  ['pauta', TEO, `#/pauta/dia/${hoje}`, ['semana', 'ver', 'dia']],
   ['montar', PAULA, '#/pauta/montar', ['dias', 'claquetes', 'posicao', 'recado', 'publicar']],
   ['configuracao', BENTO, '#/configuracao', ['paginas', 'pessoas', 'atracoes', 'pagina', 'recomecar']],
   ['configuracao', NARA, '#/configuracao', ['paginas', 'atracoes', 'pagina']],
@@ -720,22 +752,39 @@ async function osPassosDeCadaTela(navegador, url, soDe = null) {
 
 /** O tour segue o papel: na mesma folha, a Helena (Coordenador de promo) recebe o aprovar e o Téo (Designer) não. */
 async function oTourSegueOPapel(navegador, url) {
-  const passosDe = async (quem) => {
-    // os dois já viram o tour da folha: o "?" da folha reabre (também na demonstração)
+  const passosDe = async (quem, primeiro) => {
+    // os dois já viram o tour da folha: o "?" da folha reabre (também na demonstração), no primeiro passo do papel
     const { ctx, p } = await abrir(navegador, url, '#/roteiros/demo-cozinha-aberta', quem);
     await p.waitForSelector('.folha-escrita:not(.chegando)', { timeout: 20000 });
     const cat = await catalogo(p);
-    assert.equal(await reabrirPeloInterrogacao(p), 'folha', `o "?" da folha reabre o tour (${quem})`);
+    assert.equal(await reabrirPeloInterrogacao(p), primeiro, `o "?" da folha reabre o tour (${quem})`);
     const ids = await andarPeloTour(p, cat.escrita, `a folha · ${quem}`);
     const temOBotao = await p.locator('.escrita-aprovar').count();
     await ctx.close();
     return { ids, temOBotao };
   };
-  const helena = await passosDe(HELENA);
-  const teo = await passosDe(TEO);
+  const helena = await passosDe(HELENA, 'aprovar');
+  const teo = await passosDe(TEO, 'folha');
   assert.ok(helena.temOBotao > 0 && helena.ids.includes('aprovar'), 'a Helena aprova e recebe o passo de aprovar');
   assert.ok(teo.temOBotao === 0 && !teo.ids.includes('aprovar'), 'o Téo não aprova e não recebe o passo de aprovar');
   assert.ok(!teo.ids.includes('mandar') && !teo.ids.includes('texto'), 'o Téo só lê: sem o escrever e sem o mandar');
+  assert.ok(helena.ids[0] === 'aprovar' && !helena.ids.includes('texto'), '#591: a Helena veio aprovar: o tour começa pelo Aprovar e não manda escrever');
+}
+
+/** #591: o caminho Produções não abre card nenhum. Nos dados de partida, o pedido do Rui no Arena Total deixava o aviso
+    da conversa (#246) no Téo e no Davi, e o primeiro clique deles em Produções abria o card. */
+async function oCaminhoDasProducoesNaoAbreCard(navegador, url) {
+  for (const quem of [TEO, DAVI]) {
+    const { ctx, p, erros } = await abrir(navegador, url, '', quem);
+    const caminho = p.locator('.barra-topo .caminhos-do-topo a.topo-producoes');
+    await caminho.waitFor({ timeout: 20000 });
+    await caminho.click();
+    await p.waitForSelector('.prod-card', { timeout: 20000 });
+    await p.waitForTimeout(1500);
+    assert.equal(await p.locator('.card-aberto').count(), 0, `${quem}: as Produções abrem sem card aberto`);
+    assert.deepEqual(erros, [], quem);
+    await ctx.close();
+  }
 }
 
 /** No celular e no claro: o tour começa, cabe na tela e nada vaza (as mesmas conferências, com os passos que cabem). */
@@ -1096,7 +1145,8 @@ async function principal() {
     // SO=tours-producoes: só os tours das Produções e do card, para conferir depressa
     if (process.env.SO === 'tours-producoes') {
       await osPassosDeCadaTela(navegador, vite.url, ['producoes', 'card']);
-      console.log('ok: os tours das Produções e do card');
+      await oCaminhoDasProducoesNaoAbreCard(navegador, vite.url);
+      console.log('ok: os tours das Produções e do card; o caminho Produções não abre card');
       return;
     }
     // SO=visitante: só o "visto" do visitante (#579): o tour do Hoje, os dois visitantes, o celular e o claro
@@ -1110,6 +1160,7 @@ async function principal() {
     // SO=tours:revisao,escrita: só os tours das telas que a lista diz
     if (process.env.SO?.startsWith('tours:')) {
       await osPassosDeCadaTela(navegador, vite.url, process.env.SO.slice('tours:'.length).split(','));
+      if (process.env.SO.includes('escrita')) await oTourSegueOPapel(navegador, vite.url);
       console.log(`ok: os tours de ${process.env.SO.slice('tours:'.length)}`);
       return;
     }
@@ -1142,7 +1193,9 @@ async function principal() {
     await osPassosDeCadaTela(navegador, vite.url);
     console.log(`ok: os ${TOURS.length} tours, tela a tela e papel a papel: toda âncora está na tela, o balão cabe e nada vaza`);
     await oTourSegueOPapel(navegador, vite.url);
-    console.log('ok: o tour segue o papel: a Helena recebe o aprovar, o Téo não');
+    console.log('ok: o tour segue o papel: a Helena começa pelo aprovar e não escreve, o Téo não aprova');
+    await oCaminhoDasProducoesNaoAbreCard(navegador, vite.url);
+    console.log('ok: o caminho Produções do Téo e do Davi não abre o card Arena Total (#591)');
     await oTourNoCelularENoClaro(navegador, vite.url);
     console.log('ok: o tour no celular e no claro');
     // as capturas da partida vêm depois dos tours: elas entram com os tours já vistos, e o tour não começaria sozinho

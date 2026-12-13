@@ -17,8 +17,9 @@
 @keyframes espera-subir { 0%, 100% { transform: translateY(1px); opacity: 0.55; } 50% { transform: translateY(-2px); opacity: 1; } }
 @keyframes espera-andar { from { transform: translateY(70%); opacity: 0; } }
 
-/* a cabine: o conteúdo atrás das portas, que se abrem quando o acesso chega */
-.espera-cabine { position: relative; overflow: hidden; border-radius: 14px; background: var(--folha); box-shadow: inset 0 0 0 1px var(--regua); }
+/* a cabine: o conteúdo atrás das portas, que se abrem quando o acesso chega. O clip, e não o hidden: as portas abertas
+   ficam fora da caixa, e com o hidden a cabine ganhava largura de rolagem e o foco a empurrava de lado (#576) */
+.espera-cabine { position: relative; overflow: clip; border-radius: 14px; background: var(--folha); box-shadow: inset 0 0 0 1px var(--regua); }
 .espera-conteudo { position: relative; z-index: 0; padding: 30px 26px 24px; text-align: center; }
 .espera-portas { position: absolute; inset: 0; z-index: 1; display: flex; pointer-events: none; }
 .espera-porta { flex: 1; background: linear-gradient(90deg, color-mix(in srgb, var(--neutro) 90%, var(--tinta) 4%), var(--neutro)); transform: translateX(-101%); transition: transform 0.7s var(--suave); }
