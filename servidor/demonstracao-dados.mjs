@@ -51,6 +51,11 @@ const doc = (...linhas) => ({ type: 'doc', content: linhas });
 
 const DIA = 86_400_000;
 
+/** A escala da arte (#581), em dias contados a partir de hoje (0 é hoje), numa semana de sete: a manhã trabalha de
+    anteontem a depois de amanhã e folga nos dois dias seguintes, que a noite cobre; a noite folga hoje e amanhã (hoje o
+    Davi está de plantão). Assim todo dia tem alguém da arte, em qualquer dia da semana em que a demonstração começa. */
+const ESCALA_DA_PARTIDA = Object.freeze({ manha: [-2, -1, 0, 1, 2], noite: [2, 3, 4, 5, 6] });
+
 /**
  * Semeia pelo app. @param o.pedir (email, metodo, caminho, corpo?) => { status, corpo }  @param o.irPara (instante)
  * põe o relógio  @param o.hoje o dia de partida  @returns as contagens do que entrou
@@ -59,6 +64,8 @@ export async function semearADemonstracao({ pedir, irPara, hoje = new Date() }) 
   const agora = new Date(hoje);
   const diaIso = (n) => new Date(agora.getTime() + n * DIA).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
   const hojeIso = diaIso(0);
+  /** Os dias da semana (0 domingo … 6 sábado) dos dias contados a partir de hoje. */
+  const diasDaSemana = (relativos) => [...new Set(relativos.map((n) => new Date(`${diaIso(n)}T12:00:00Z`).getUTCDay()))].sort((a, b) => a - b);
   /** O instante do dia `n` (0 é hoje) às `hora` de São Paulo; nunca depois de agora. */
   const instante = (n, hora) => new Date(Math.min(Date.parse(`${diaIso(n)}T${hora}:00-03:00`), agora.getTime()));
   const em = (n, hora) => irPara(instante(n, hora));
@@ -91,13 +98,17 @@ export async function semearADemonstracao({ pedir, irPara, hoje = new Date() }) 
     await p(pessoa.email, 'POST', '/api/eu/tour');
     feito.pessoas += 1;
   }
-  // a escala da arte: o padrão de cada designer (o turno e os dias) e, nesta semana, uma folga e um plantão
-  await p(NARA, 'PUT', '/api/escala-da-arte/padrao', { email: TEO, turno: 'manha', dias: [1, 2, 3, 4, 5] });
-  await p(NARA, 'PUT', '/api/escala-da-arte/padrao', { email: LIA, turno: 'manha', dias: [1, 2, 3, 4, 5] });
-  await p(NARA, 'PUT', '/api/escala-da-arte/padrao', { email: DAVI, turno: 'noite', dias: [2, 3, 4, 5, 6] });
-  await p(NARA, 'PUT', '/api/escala-da-arte/padrao', { email: NARA, turno: 'manha', dias: [1, 2, 3, 4, 5] });
-  em(-3, '10:20');
-  await p(NARA, 'POST', '/api/escala-da-arte/excecoes', { email: LIA, tipo: 'folga', de: diaIso(2), obs: 'Compensação do plantão' });
+  // a escala da arte (#581): o padrão de cada designer (o turno e os dias) gira com o dia em que a demonstração começa,
+  // para que todo dia tenha alguém da arte e hoje tenha gente trabalhando, a Lia de folga e o Davi de plantão
+  await p(NARA, 'PUT', '/api/escala-da-arte/padrao', { email: TEO, turno: 'manha', dias: diasDaSemana(ESCALA_DA_PARTIDA.manha) });
+  await p(NARA, 'PUT', '/api/escala-da-arte/padrao', { email: LIA, turno: 'manha', dias: diasDaSemana(ESCALA_DA_PARTIDA.manha) });
+  await p(NARA, 'PUT', '/api/escala-da-arte/padrao', { email: DAVI, turno: 'noite', dias: diasDaSemana(ESCALA_DA_PARTIDA.noite) });
+  await p(NARA, 'PUT', '/api/escala-da-arte/padrao', { email: NARA, turno: 'manha', dias: diasDaSemana(ESCALA_DA_PARTIDA.manha) });
+  em(-6, '10:20');
+  await p(NARA, 'POST', '/api/escala-da-arte/excecoes', { email: LIA, tipo: 'plantao', de: diaIso(-4), turno: 'plantao-10h', observacao: 'Cobre o fechamento do Domingo de Festa' });
+  em(-2, '10:20');
+  await p(NARA, 'POST', '/api/escala-da-arte/excecoes', { email: LIA, tipo: 'folga', de: diaIso(0), observacao: 'Compensação do plantão' });
+  await p(NARA, 'POST', '/api/escala-da-arte/excecoes', { email: DAVI, tipo: 'plantao', de: diaIso(0), turno: 'plantao-12h', observacao: 'Fecha a tabela do Arena Total' });
 
   /* ---------- os roteiros: cada história anda no relógio ---------- */
 
@@ -245,7 +256,7 @@ export async function semearADemonstracao({ pedir, irPara, hoje = new Date() }) 
   em(0, '08:15');
   const pipoca = await aprovar('demo-sessao-pipoca');
   em(0, '08:25');
-  await producao(NARA, 'prazo', { producao: pipoca.id, prazo: new Date(Date.parse(`${diaIso(3)}T15:00:00-03:00`)).toISOString() });
+  await producao(NARA, 'prazo', { producao: pipoca.id, prazo: new Date(Date.parse(`${diaIso(2)}T15:00:00-03:00`)).toISOString() });
 
   // 7) Café com Prosa: mandado hoje cedo, esperando a Helena (a primeira ida)
   em(-1, '17:00');
