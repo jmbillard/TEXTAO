@@ -8,7 +8,8 @@
 // - a entrada: a senha errada não passa; a certa abre as pessoas fictícias; a Marina entra, com a etiqueta
 //   "demonstração" no topo;
 // - o fluxo inteiro: a Marina escreve e manda para aprovar; a Helena aprova pelo Hoje; a Produção nasce na Entrada e o
-//   Téo pega; a Paula arrasta do "para escalar" para a Elis, na Pauta de hoje;
+//   Téo pega; a Paula arrasta do "para escalar" para a Elis, na Pauta de hoje, publica hoje pelo aviso do rascunho e
+//   a Elis vê a chamada chegar no Hoje, sem recarregar (#589);
 // - o recomeçar: quem não é administrador não tem a seção; o Bento recomeça na Configuração › Sistema, e os dados
 //   voltam aos de partida (o roteiro e a Produção feitos na demonstração somem);
 // - as capturas da demonstração recém-recomeçada, no escuro: o Hoje, os Roteiros, as Produções e a Pauta;
@@ -57,6 +58,7 @@ const RUI = 'rui.bastos@exemplo.com';
 const LIA = 'lia.moreno@exemplo.com';
 const DAVI = 'davi.rocha@exemplo.com';
 const IGOR = 'igor.salles@exemplo.com';
+const ELIS = 'elis.fontes@exemplo.com';
 /** As telas com tour (#434): quem entra pelos fluxos de antes entra com todos vistos. */
 const TELAS_COM_TOUR = ['hoje', 'roteiros', 'escrita', 'fila', 'revisao', 'producoes', 'card', 'pauta', 'montar', 'filmes', 'configuracao'];
 /** #436: os Filmes não existem na demonstração (sem a prévia e sem o Teable): o tour deles fica só no catálogo. */
@@ -345,6 +347,9 @@ async function pegarNaEntrada(navegador, url, claquete) {
 }
 
 async function montarNaPauta(navegador, url, claquete) {
+  // #589: a Elis fica com o Hoje aberto, para ver a chamada chegar depois de publicada
+  const elis = await abrir(navegador, url, '', ELIS);
+  await elis.p.locator('.hoje-bloco[data-bloco="pauta"]').waitFor({ timeout: 20000 });
   const { ctx, p, erros } = await abrir(navegador, url, `#/pauta/dia/${hoje}`, PAULA);
   await p.locator('.pauta-sanfona').waitFor({ timeout: 20000 });
   const lista = p.locator('.pauta-para-escalar');
@@ -365,6 +370,24 @@ async function montarNaPauta(navegador, url, claquete) {
   const base = claquete.replace(/\s*\([A-Z]+\)$/, '');
   await p.waitForFunction((c) => [...document.querySelectorAll('.pauta-turno-editor[data-editor="Elis Fontes"] .pauta-texto')].some((e) => e.textContent.includes(c)), base, { timeout: 15000 });
   await p.waitForFunction((c) => ![...document.querySelectorAll('.pauta-para-escalar .coluna-claquete')].some((e) => e.textContent.includes(c)), claquete);
+  // no rascunho, a Elis não vê
+  const naPautaDaElis = elis.p.locator('.hoje-bloco[data-bloco="pauta"]', { hasText: base });
+  assert.equal(await naPautaDaElis.count(), 0, 'no rascunho, a Elis não vê');
+  // #589: o aviso do rascunho leva ao Montar no dia em que a Paula mexeu (hoje), não em amanhã
+  await p.locator('.desfazer a', { hasText: 'Montar a pauta' }).click();
+  await p.waitForFunction((d) => location.hash === `#/pauta/montar/${d}`, hoje);
+  await p.getByRole('button', { name: /Conferir e publicar/ }).click();
+  await p.getByRole('button', { name: 'Publicar de novo a pauta de hoje' }).click();
+  await p.locator('.pub-carimbo').waitFor({ timeout: 15000 });
+  const publicadas = Number(await p.locator('.pub-cartoes > div').first().locator('b').innerText());
+  assert.ok(publicadas > 0, `publicou ${publicadas} demandas, com a do rascunho`);
+  // a chamada publicada chega ao Hoje da Elis sem recarregar
+  await naPautaDaElis.waitFor({ timeout: 15000 });
+  assert.deepEqual(elis.erros, []);
+  await elis.ctx.close();
+  // de volta à Pauta, a chamada está com a Elis, publicada
+  await p.goto(`${url}#/pauta/dia/${hoje}`);
+  await p.waitForFunction((c) => [...document.querySelectorAll('.pauta-turno-editor[data-editor="Elis Fontes"] .pauta-texto')].some((e) => e.textContent.includes(c)), base, { timeout: 15000 });
   await regrasDeUI(p, 'a Pauta montada', '.pauta-turno-editor, .pauta-turno-editor *, .pauta-para-escalar *');
   await capturar(p, '09-montada-na-pauta-escuro');
   assert.deepEqual(erros, []);
@@ -801,6 +824,12 @@ async function principal() {
       console.log(`ok: a varredura de ${telas} telas (computador e celular)`);
       return;
     }
+    // SO=pauta: só o escalar, o publicar e o editor vendo chegar (#589), com uma claquete de partida do "para escalar"
+    if (process.env.SO === 'pauta') {
+      await montarNaPauta(navegador, vite.url, 'PRIMEIRA PAGINA 16/12');
+      console.log('ok: o escalar, o publicar pelo aviso do rascunho e a Elis vendo chegar');
+      return;
+    }
     // SO=tours-producoes: só os tours das Produções e do card, para conferir depressa
     if (process.env.SO === 'tours-producoes') {
       await osPassosDeCadaTela(navegador, vite.url, ['producoes', 'card']);
@@ -828,7 +857,7 @@ async function principal() {
     await pegarNaEntrada(navegador, vite.url, claquete);
     console.log('ok: o Téo pegou a Produção na Entrada');
     await montarNaPauta(navegador, vite.url, claquete);
-    console.log('ok: a Paula levou do "para escalar" para a Elis: a Pauta montada');
+    console.log('ok: a Paula levou do "para escalar" para a Elis, publicou hoje pelo aviso do rascunho, e a Elis viu chegar (#589)');
     await recomecar(navegador, vite.url, partida);
     console.log('ok: o recomeçar, só do administrador, voltou aos dados de partida');
     await oTourComecaPulaENaoVolta(navegador, vite.url);

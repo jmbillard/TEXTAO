@@ -1430,6 +1430,8 @@ export interface MeuRoteiro extends Resumo {
   artes: ArtesDoRoteiro;
   /** a Produção ligada ao roteiro (pelo card do envio ou pelo Roteiro); null sem nenhuma */
   producao?: string | null;
+  /** no Redator, sem o editor gravado (#589): quem a Pauta escalou para a Produção do roteiro */
+  editoresNaPauta?: string[];
 }
 /** Os Roteiros escritos no PROMeiro que a pessoa lê (#189), para a lista de "Roteiros", e se ela pode começar um. */
 export interface RoteirosEscritos {
