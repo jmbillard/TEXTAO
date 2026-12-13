@@ -4,7 +4,7 @@ import { chaveDaSupervisao, ehFimDeSemana, plantaoQueComecaEm, supervisaoNoDia, 
 import { horarioEntendido, lerHorario } from '../modelo/escala';
 import { horaCurta } from '../modelo/prazo';
 import { DIAS_CURTOS, DIA_SEM_HORARIO, ORDEM_DOS_DIAS, ausenciaDoSupervisor, diasEscritos, naoBatePonto, naoFazPlantao, nomeDaExcecao, nomeDoMotivo, semanaDaArte, type CelulaDaArte, type ExcecaoDaArte } from '../modelo/escalaDaArte';
-import { diaEmSaoPaulo, diasDaSemana, segundaDaSemana } from '../modelo/pauta';
+import { diaEmSaoPaulo, diasDaEscalaDesde, diasDaSemana, segundaDaSemana, segundasDosDias } from '../modelo/pauta';
 import { BalaoDeEscolha, type OpcaoDoBalao } from './BalaoDeEscolha';
 import { CaixinhaDoDesfazer, type Desfazivel } from './desfazer';
 import { Icone } from './icones';
@@ -45,7 +45,7 @@ function textoDaCelula(c: CelulaDaArte, horario: (id: string) => string) {
 }
 
 /** A escala lida: a semana pedida e o que vale para todas (as pessoas, os turnos e o padrão), da última leitura. */
-function useEscalaDaArte(segunda: string, avisar: (t: string) => void) {
+function useEscalaDaArte(inicio: string, avisar: (t: string) => void) {
   const [semanas, setSemanas] = useState<Record<string, SemanaDaEscalaDaArte>>({});
   const [ultima, setUltima] = useState<SemanaDaEscalaDaArte | null>(null);
   const [falha, setFalha] = useState('');
@@ -59,14 +59,17 @@ function useEscalaDaArte(segunda: string, avisar: (t: string) => void) {
       (e: Error) => setFalha(e.message || 'Não consegui ler a escala da arte.'),
     );
   }, []);
+  // os sete dias a partir de `inicio` tocam uma ou duas semanas de segunda a domingo
+  const segundas = segundasDosDias(diasDaEscalaDesde(inicio)).join(',');
   useEffect(() => {
-    if (!semanas[segunda]) ler(segunda);
-  }, [segunda]); // eslint-disable-line react-hooks/exhaustive-deps
-  /** Depois de mudar: esquece as outras semanas (as férias atravessam) e relê a de agora. */
+    for (const s of segundas.split(',')) if (!semanas[s]) ler(s);
+  }, [segundas]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** Depois de mudar: esquece as outras semanas (as férias atravessam) e relê as de agora. */
   const reler = useCallback(() => {
-    setSemanas((m) => (m[segunda] ? { [segunda]: m[segunda] } : {}));
-    ler(segunda);
-  }, [segunda, ler]);
+    const de = segundas.split(',');
+    setSemanas((m) => Object.fromEntries(de.filter((s) => m[s]).map((s) => [s, m[s]])));
+    for (const s of de) ler(s);
+  }, [segundas, ler]);
   const fazer = useCallback(
     async (acao: () => Promise<unknown>) => {
       try {
@@ -87,8 +90,8 @@ function useEscalaDaArte(segunda: string, avisar: (t: string) => void) {
 /** A seção Escala da arte da página Arte (#368). */
 export function SecaoDaEscalaDaArte({ busca, celular, avisar, aoAchar }: { busca: string; celular: boolean; avisar: (t: string) => void; aoAchar?: (achou: boolean) => void }) {
   const hoje = diaEmSaoPaulo();
-  const [segunda, setSegunda] = useState(() => segundaDaSemana(hoje, hoje));
-  const { semanas, ultima, falha, fazer } = useEscalaDaArte(segunda, avisar);
+  const [inicio, setInicio] = useState(hoje);
+  const { semanas, ultima, falha, fazer } = useEscalaDaArte(inicio, avisar);
   const [caixinha, setCaixinha] = useState<Desfazivel | null>(null);
   const comDesfazer = (texto: ReactNode, desfazer: () => Promise<unknown>) => {
     const id = Date.now();
@@ -99,7 +102,7 @@ export function SecaoDaEscalaDaArte({ busca, celular, avisar, aoAchar }: { busca
   const pessoas = casaComABusca(busca, 'escala da arte', 'folga', 'férias', 'plantão') ? todas : todas.filter((p) => casaComABusca(busca, p.nome, p.email));
   const turnos = ultima?.turnos ?? [];
   const nomeDoTurno = (id: string | null) => turnos.find((t) => t.id === id)?.nome ?? id ?? '';
-  const nDaSemana = semanas[segunda]?.excecoes.length ?? 0;
+  const nDaSemana = new Set(segundasDosDias(diasDaEscalaDesde(inicio)).flatMap((s) => semanas[s]?.excecoes.map((x) => x.id) ?? [])).size;
   // com a busca, a seção só fica quando acha alguém (ou o nome dela); a página diz "nada" quando nenhuma acha
   const achou = !busca.trim() || !ultima || pessoas.length > 0 || casaComABusca(busca, 'escala da arte', 'folga', 'férias', 'plantão');
   useEffect(() => aoAchar?.(achou), [achou, aoAchar]);
@@ -144,9 +147,9 @@ export function SecaoDaEscalaDaArte({ busca, celular, avisar, aoAchar }: { busca
         )}
         {ultima && (
           <SemanaDaArte
-            segunda={segunda}
+            inicio={inicio}
             hoje={hoje}
-            irPara={setSegunda}
+            irPara={setInicio}
             semanas={semanas}
             pessoas={pessoas}
             todas={todas}
@@ -273,7 +276,7 @@ function TabelaDoPadrao({ pessoas, dados, podeMudar, busca, mudar }: { pessoas: 
 /** O calendário curto da semana (a `SemanaDaEscala`, a mesma da escala da equipe do Hoje, #320): uma linha por pessoa,
     uma célula por dia; quem pode mudar abre o balão da célula (folga, troca, plantão, férias ou tirar a exceção). */
 function SemanaDaArte({
-  segunda,
+  inicio,
   hoje,
   irPara,
   semanas,
@@ -286,7 +289,7 @@ function SemanaDaArte({
   voltarAoRodizio,
   confirmarPlantao,
 }: {
-  segunda: string;
+  inicio: string;
   hoje: string;
   irPara: (s: string) => void;
   semanas: Record<string, SemanaDaEscalaDaArte>;
@@ -305,7 +308,7 @@ function SemanaDaArte({
   const [daSupervisao, setDaSupervisao] = useState<{ dia: string; ancora: DOMRect } | null>(null);
   const nomeDe = (email: string) => todas.find((p) => p.email === email)?.nome ?? email;
   // o balão é da semana da célula que o abriu
-  const daCelula = balao ? segundaDaSemana(balao.dia, hoje) : segunda;
+  const daCelula = balao ? segundaDaSemana(balao.dia, hoje) : segundaDaSemana(inicio, hoje);
   const dados = semanas[daCelula];
   const semana = dados ? semanaDaArte(pessoas, daCelula, dados, dados.turnos) : null;
   const linhasDe = (m: string): LinhaDaSemana[] | null => {
@@ -345,7 +348,7 @@ function SemanaDaArte({
   const sup = daSupervisao && semanas[segundaDaSemana(daSupervisao.dia, hoje)]?.supervisao;
   return (
     <>
-      <SemanaDaEscala segunda={segunda} hoje={hoje} irPara={irPara} linhasDe={linhasDe} titulo="Semana" rotulo="A escala da arte na semana" vazio={<Vazio pequeno>ninguém</Vazio>} />
+      <SemanaDaEscala inicio={inicio} hoje={hoje} irPara={irPara} linhasDe={linhasDe} titulo="Semana" rotulo="A escala da arte na semana" vazio={<Vazio pequeno>ninguém</Vazio>} />
       {balao && semana && dados && (
         <BalaoDaCelula
           {...balao}

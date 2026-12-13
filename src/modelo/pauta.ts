@@ -160,6 +160,12 @@ export function segundaDaSemana(dia: string, hoje = diaEmSaoPaulo()): string {
 export const diasDaSemana = (segunda: string) => Array.from({ length: 7 }, (_, i) => somarDias(segunda, i));
 export const semanaVizinha = (segunda: string, n: number) => somarDias(segunda, 7 * n);
 
+/** Os sete dias das escalas a partir de `inicio` (hoje ao abrir, como a Sua semana do designer): cruzam duas semanas
+    de segunda a domingo, salvo quando `inicio` é uma segunda. */
+export const diasDaEscalaDesde = (inicio: string) => diasDaSemana(inicio);
+/** As segundas-feiras das semanas que os dias tocam, em ordem: o que ler para mostrá-los. */
+export const segundasDosDias = (dias: readonly string[]) => [...new Set(dias.map((d) => segundaDaSemana(d, d)))];
+
 /** O período de alguns dias para a consulta: [00:00 do primeiro, 00:00 do dia depois do último), em São Paulo, como ISO. */
 export const periodoDosDias = (primeiro: string, n: number): [string, string] => [new Date(`${primeiro}T00:00:00${DESLOCAMENTO}`).toISOString(), new Date(`${somarDias(primeiro, n)}T00:00:00${DESLOCAMENTO}`).toISOString()];
 /** O período da semana para a consulta: [00:00 de segunda, 00:00 da segunda seguinte), em São Paulo, como ISO. */
