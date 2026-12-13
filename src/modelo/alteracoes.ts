@@ -46,3 +46,16 @@ export function contaDasProntas(artes: readonly { feita: boolean }[], etapa?: st
   const prontas = artes.filter((a) => a.feita).length;
   return { prontas, total, texto: total ? `${prontas} de ${total} ${total === 1 ? 'pronta' : 'prontas'}` : 'nenhuma arte' };
 }
+
+/** #566: o que ficou sem marcar na hora da entrega, as artes do pedido e as alterações à parte (a feita é a marca de
+    pronta de cada uma, a mesma do contador). */
+export function oQueFaltava(artes: readonly { nome: string; feita: boolean }[]): { artes: number; alteracoes: number } {
+  const s = separarAsAlteracoes(artes.filter((a) => !a.feita));
+  return { artes: s.artes.length, alteracoes: s.alteracoes.length };
+}
+
+/** #566: o aviso da caixinha do Entregar: "2 artes e 1 alteração sem marcar"; com tudo marcado, nada. */
+export function textoDoQueFaltava({ artes, alteracoes }: { artes: number; alteracoes: number }): string {
+  const partes = [artes ? `${artes} ${artes === 1 ? 'arte' : 'artes'}` : '', alteracoes ? `${alteracoes} ${alteracoes === 1 ? 'alteração' : 'alterações'}` : ''].filter(Boolean);
+  return partes.length ? `${partes.join(' e ')} sem marcar` : '';
+}

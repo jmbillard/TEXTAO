@@ -547,12 +547,15 @@ async function rodar({ soOsEstilos = false } = {}) {
       assert.equal(await p.locator(cozinha).locator('.prod-mudar').count(), 0, 'no card das Demandas, sem os botões da etapa: entrega-se no card aberto');
       const dialogo = await abrirDasDemandas(p);
       // #382: com arte faltando, entrega sem aviso: Entregue vale como pronto
-      assert.ok((await dialogo.locator('li.pa-arte:not(.marcada)').count()) > 0, 'com arte faltando');
+      const faltando = await dialogo.locator('li.pa-arte:not(.marcada):not(.alteracao)').count();
+      const alteracoes = await dialogo.locator('li.pa-arte.alteracao:not(.marcada)').count();
+      assert.ok(faltando > 0, 'com arte faltando');
       const medida = await movimentoDaVaga(p, { item: cozinha, acao: () => dialogo.locator('.prod-mudar.entregar').click(), ms: 1200 });
       assert.deepEqual(vagaSemSalto(medida), [], 'a vaga das Demandas fecha aos poucos');
       assert.equal(await p.locator('[aria-label="Arte faltando no checklist"]').count(), 0, 'nenhum aviso de arte faltando');
       await p.locator('.desfazer').waitFor();
-      assert.match(await p.locator('.desfazer').innerText(), /foi entregue/);
+      // #566: sem perguntar, a caixinha diz quantas ficaram sem marcar
+      assert.match(await p.locator('.desfazer').innerText(), new RegExp(`foi entregue com ${faltando} ${faltando === 1 ? 'arte' : 'artes'}${alteracoes ? ` e ${alteracoes} ${alteracoes === 1 ? 'alteração' : 'alterações'}` : ''} sem marcar`));
       assert.deepEqual(await claquetes(p, 'meus'), []);
       await p.keyboard.press('Escape');
       await dialogo.waitFor({ state: 'detached' });
