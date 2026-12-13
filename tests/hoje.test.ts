@@ -3,7 +3,7 @@
    o que Chegou (a Entrada sem designer, nas praças em que ele pega). Claquetes e nomes inventados. */
 import { describe, expect, it } from 'vitest';
 import { tipoDaLinha } from '../src/modelo/pauta';
-import { alteracoesParaORedator, ausenciasQueChegaram, noArHoje, precisaDeVoce, edicaoDoDia, pautaDeAmanha, areaDoHoje, equipeDoDia, panoramaDoDia, blocosDoHoje, arranjoDoHoje, roteirosDoRedator, type RoteiroNoHoje, caminhosDoPapel, cardsDoHoje, cardsQueMudaram, comOCardNoHoje, comPrazoHoje, pautaDoEditor, quandoChegou, type MudancaDoCard } from '../src/modelo/hoje';
+import { alteracoesParaORedator, ausenciasQueChegaram, noArHoje, precisaDeVoce, edicaoDoDia, pautaDeAmanha, areaDoHoje, caminhoNaBarra, caminhosDaBarra, equipeDoDia, panoramaDoDia, trabalhoDaEquipe, blocosDoHoje, arranjoDoHoje, roteirosDoRedator, type RoteiroNoHoje, caminhosDoPapel, cardsDoHoje, cardsQueMudaram, comOCardNoHoje, comPrazoHoje, pautaDoEditor, quandoChegou, type MudancaDoCard } from '../src/modelo/hoje';
 import { PAPEIS_INICIAIS, permissoesDoPapel, type Permissao } from '../src/modelo/papeis';
 import type { CardDaProducao } from '../src/modelo/producoesPorPraca';
 
@@ -46,22 +46,22 @@ describe('os blocos do Hoje, pelas permissões', () => {
     expect(blocosDoHoje(doPapel('editor'))).toEqual({ colunas: [['recado', 'pauta'], ['proximos']], lateral: ['avisos', 'escala'] });
   });
 
-  it('o Produtor da edição (#275) herda os do Editor e, na outra coluna, ganha Hoje na edição, Amanhã e as Ausências, antes dos Próximos dias', () => {
-    expect(blocosDoHoje(doPapel('produtor-edicao'))).toEqual({ colunas: [['recado', 'pauta'], ['edicao', 'amanha', 'ausencias', 'proximos']], lateral: ['avisos', 'escala'] });
+  it('o Produtor da edição (#275) herda os do Editor e, na outra coluna, ganha o Para escalar (#585), Hoje na edição, Amanhã e as Ausências, antes dos Próximos dias', () => {
+    expect(blocosDoHoje(doPapel('produtor-edicao'))).toEqual({ colunas: [['recado', 'pauta'], ['escalar', 'edicao', 'amanha', 'ausencias', 'proximos']], lateral: ['avisos', 'escala'] });
     // pela permissão de montar a pauta, não pelo nome do papel
-    expect(blocosDoHoje(['ver', 'editar', 'pauta']).colunas).toEqual([['recado', 'pauta'], ['edicao', 'amanha', 'ausencias', 'proximos']]);
-    expect(blocosDoHoje(['ver', 'pauta']).colunas).toEqual([[], ['edicao', 'amanha', 'ausencias']]);
+    expect(blocosDoHoje(['ver', 'editar', 'pauta']).colunas).toEqual([['recado', 'pauta'], ['escalar', 'edicao', 'amanha', 'ausencias', 'proximos']]);
+    expect(blocosDoHoje(['ver', 'pauta']).colunas).toEqual([[], ['escalar', 'edicao', 'amanha', 'ausencias']]);
   });
 
   it('quem tem só a Escala da edição (#380) vê as Ausências, sem Hoje na edição nem Amanhã (e sem o No ar hoje)', () => {
     expect(blocosDoHoje(['ver', 'escala-edicao']).colunas).toEqual([[], ['ausencias']]);
     expect(blocosDoHoje(['ver', 'editar', 'escala-edicao']).colunas).toEqual([['recado', 'pauta'], ['ausencias', 'proximos']]);
     // com as duas, as Ausências uma vez só
-    expect(blocosDoHoje(['ver', 'pauta', 'escala-edicao']).colunas).toEqual([[], ['edicao', 'amanha', 'ausencias']]);
+    expect(blocosDoHoje(['ver', 'pauta', 'escala-edicao']).colunas).toEqual([[], ['escalar', 'edicao', 'amanha', 'ausencias']]);
   });
 
   it('quem atribui arte e edita (o Administrador) junta os blocos dos dois papéis, com o Precisa de você (#276) antes de todos', () => {
-    expect(blocosDoHoje(doPapel('admin'))).toEqual({ colunas: [['precisa', 'aprovar', 'meus', 'recado', 'pauta', 'escrevendo', 'voltou'], ['panorama', 'equipe', 'semdesigner', 'edicao', 'amanha', 'ausencias', 'proximos', 'ciclo']], lateral: ['avisos', 'escala'] });
+    expect(blocosDoHoje(doPapel('admin'))).toEqual({ colunas: [['precisa', 'aprovar', 'meus', 'recado', 'pauta', 'escrevendo', 'voltou'], ['panorama', 'equipe', 'semdesigner', 'escalar', 'edicao', 'amanha', 'ausencias', 'proximos', 'ciclo']], lateral: ['avisos', 'escala'] });
   });
 
   it('um papel novo com a permissão das Produções ganha os blocos sozinho, sem o nome de papel nenhum', () => {
@@ -150,6 +150,34 @@ describe('a barra do topo do Hoje', () => {
     expect(areaDoHoje(doPapel('produtor-edicao'))).toBe('editor');
     expect(areaDoHoje(doPapel('redator'))).toBe('redator');
     expect(areaDoHoje(['ver'])).toBe('designer');
+  });
+});
+
+describe('a barra do topo do papel (#587): uma só por pessoa, em todas as telas', () => {
+  it('os caminhos de cada barra: a da Designer, a do Editor e a do Redator', () => {
+    expect(caminhosDaBarra('designer')).toEqual(['hoje', 'agenda', 'producoes', 'filmes', 'campanhas', 'roteiros', 'pauta']);
+    expect(caminhosDaBarra('editor')).toEqual(['hoje', 'producoes', 'roteiros', 'pauta']);
+    expect(caminhosDaBarra('redator')).toEqual(['hoje', 'roteiros', 'pauta']);
+  });
+
+  it('a Pauta fica aberta na barra de todos os papéis, sem trocar a barra', () => {
+    for (const papel of ['designer', 'editor', 'redator'] as const) expect(caminhoNaBarra(papel, 'pauta')).toEqual({ atual: 'pauta', dentro: false });
+  });
+
+  it('a tela que não é caminho da barra do papel não abre nenhum (a Fila e as Campanhas para o redator)', () => {
+    expect(caminhoNaBarra('redator', 'agenda')).toEqual({ atual: undefined, dentro: false });
+    expect(caminhoNaBarra('editor', 'campanhas')).toEqual({ atual: undefined, dentro: false });
+    expect(caminhoNaBarra('redator', 'producoes', 'designer')).toEqual({ atual: undefined, dentro: false });
+    expect(caminhoNaBarra('designer')).toEqual({ atual: undefined, dentro: false });
+  });
+
+  it('a lista de outra área abre o caminho com o mesmo nome, e o clique leva à do papel', () => {
+    // a lista dos Roteiros da Designer (#/roteiros), aberta pelo redator: o Roteiros dele, que leva a #/redator
+    expect(caminhoNaBarra('redator', 'roteiros', 'designer')).toEqual({ atual: 'roteiros', dentro: true });
+    expect(caminhoNaBarra('redator', 'roteiros', 'redator')).toEqual({ atual: 'roteiros', dentro: false });
+    // as Produções da edição, abertas pela designer
+    expect(caminhoNaBarra('designer', 'producoes', 'editor')).toEqual({ atual: 'producoes', dentro: true });
+    expect(caminhoNaBarra('editor', 'producoes', 'editor')).toEqual({ atual: 'producoes', dentro: false });
   });
 });
 
@@ -389,6 +417,35 @@ describe('A equipe hoje (#274), pela escala da arte', () => {
   it('sem ninguém de folga com atraso, a ordem dos nomes fica', () => {
     const e = equipeDoDia(pessoas, cards.filter((c) => c.id !== 'd1'), { dia: HOJE, escala, turnos, agora, eu: 'nino@exemplo.com' });
     expect(e.map((p) => p.nome)).toEqual(['Nino Prado', 'Duda Farias', 'Sol Ramos', 'Vera Antunes']);
+  });
+
+  // #573: a Entrada separada de Produzindo, as artes e o card com dois designers (o v1, da Vera e do Nino)
+  it('o trabalho de cada um: a Entrada à parte de Produzindo, as artes e o card com outra pessoa, que conta para cada uma', () => {
+    const comArtes = cards.map((c) => (c.id === 'v1' ? { ...c, artes: { aProduzir: 3, entregues: 1 } } : c));
+    const e = equipeDoDia(pessoas, comArtes, { dia: HOJE, escala, turnos, agora, eu: 'vera@exemplo.com' });
+    const de = (nome: string) => e.find((p) => p.nome === nome)!.trabalho;
+    expect(de('Nino Prado')).toEqual({ entrada: 1, produzindo: 2, atrasadas: 0, artes: { feitas: 1, total: 5 }, divididos: 1, com: ['Vera Antunes'] });
+    expect(de('Vera Antunes')).toEqual({ entrada: 0, produzindo: 1, atrasadas: 0, artes: { feitas: 1, total: 3 }, divididos: 1, com: ['Nino Prado'] });
+    // a atrasada de Produzindo segue em Produzindo; o atraso é a parte de cima
+    expect(de('Duda Farias')).toEqual({ entrada: 0, produzindo: 1, atrasadas: 1, artes: { feitas: 0, total: 1 }, divididos: 0, com: [] });
+    expect(de('Sol Ramos')).toEqual({ entrada: 0, produzindo: 0, atrasadas: 0, artes: { feitas: 0, total: 0 }, divididos: 0, com: [] });
+  });
+
+  it('o total da equipe conta cada card uma vez, o de dois designers também; sem designer e entregue ficam fora', () => {
+    const comArtes = cards.map((c) => (c.id === 'v1' ? { ...c, artes: { aProduzir: 3, entregues: 1 } } : c));
+    const t = trabalhoDaEquipe([...comArtes, card('sem', { etapa: 'entrada' })], agora);
+    expect(t).toEqual({ entrada: 1, produzindo: 3, atrasadas: 1, artes: { feitas: 1, total: 6 }, divididos: 1 });
+  });
+
+  it('o card na Entrada com designer conta "na Entrada" e as artes dele já entram na conta', () => {
+    const t = trabalhoDaEquipe([card('e', { etapa: 'entrada', designers: ['Nino Prado'], artes: { aProduzir: 2, entregues: 0 } })], agora);
+    expect(t).toMatchObject({ entrada: 1, produzindo: 0, artes: { feitas: 0, total: 2 } });
+  });
+
+  it('o produzindo do total fecha com o do Panorama', () => {
+    const t = trabalhoDaEquipe(cards, agora);
+    const p = panoramaDoDia(cards, { designer: null, hoje: HOJE, agora, semDesigner: new Set() });
+    expect(t.produzindo).toBe(p.numeros.produzindo);
   });
 });
 

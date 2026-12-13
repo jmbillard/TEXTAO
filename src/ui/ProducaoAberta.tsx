@@ -71,11 +71,11 @@ import { Vagas } from './vagas';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { BolinhaDeEstado, BotaoDeIncluir, Interruptor, RelativoAMao, tracoDe, Vazio } from './pecas';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
-import { Bolinha, ArtesEmDuvida, ArtesForaDoCard, ComPosterDoFilme, ListaDeAlteracoes, MaisArte, PessoaNoCard, TituloDoCard, type PessoaDoCard } from './pecasDoCard';
+import { Bolinha, ArtesEmDuvida, ArtesForaDoCard, ComPosterDoFilme, FaltaRevisar, ListaDeAlteracoes, MaisArte, PessoaNoCard, TituloDoCard, type PessoaDoCard } from './pecasDoCard';
 import { GrifoDaPrioridade } from './GrifoDaPrioridade';
 import { EtiquetasDoCard, type EtiquetaComTom } from './Etiquetas';
 import { automaticasDaArte, automaticasDaEdicao, etiquetaComparavel } from '../modelo/etiquetas';
-import { contaAsProntas, separarAsAlteracoes } from '../modelo/alteracoes';
+import { contaAsProntas, contaDasProntas, oQueFaltava, separarAsAlteracoes, textoDoQueFaltava } from '../modelo/alteracoes';
 import { nomeDaColada, recusaDoAnexo } from '../modelo/anexosDoCard';
 import type { ArquivoDaConversa } from '../modelo/arquivosDaConversa';
 import { REGRA_DAS_BASES } from '../modelo/basesDaEdicao';
@@ -565,18 +565,18 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
       </div>
     );
 
-  /* as artes (#160, #339, #347, #234): as Artes do card mudam na hora, mandam o pedido e guardam o desfazer */
-  const marcar = (a: ArteDoCard) => void artesDoCard.marcar(a.nome);
+  /* as artes (#160, #339, #347, #234): as Artes do card mudam na hora, mandam o pedido e guardam o desfazer; marcar a
+     arte ou a alteração leva a caixinha do desfazer (#565) */
+  const marcar = (a: ArteDoCard) => void artesDoCard.marcarComDesfazer(a.nome);
   const apagar = (a: ArteDoCard) => void artesDoCard.apagar(a.nome);
   const apontar = (duvida: ArteEmDuvida, arte: string) => void artesDoCard.apontar(duvida, arte);
   const renomear = (antes: string, depois: string) => void artesDoCard.renomear(antes, depois);
   const subirFogo = (a: ArteDoCard) => void artesDoCard.subirFogo(a.nome);
   const subirIa = (a: ArteDoCard) => void artesDoCard.subirIa(a.nome);
   const incluir = (nome: string) => void artesDoCard.incluir(nome);
-  /* as alterações (#234): incluir (quem atribui arte e quem edita), marcar pronta com o desfazer, e a nota no balão de
-     comentário da escrita */
+  /* as alterações (#234): incluir (quem atribui arte e quem edita), marcar pronta (o `marcar` da arte), e a nota no
+     balão de comentário da escrita */
   const incluirAAlteracao = (texto: string) => void artesDoCard.incluirAlteracao(texto);
-  const marcarAAlteracao = (a: ArteDoCard) => void artesDoCard.marcarAlteracao(a.nome);
   const escreverANota = (a: ArteDoCard) => async (texto: string) => {
     const r = await escreverNotaDaAlteracao(card.id, a.nome, texto);
     if (r.aberta) tomar(r.aberta);
@@ -839,7 +839,6 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   const alvo: AlvoDoApelido = alvoDoApelido ?? { producao: card.id };
   const apelido = apelidoDaProducao(card.id);
   const versoes = versoesDaPauta ?? versoesDoCard(card);
-  const feitas = artes.filter((a) => a.feita).length;
   // a alteração é também de quem edita (#234): o servidor confere
   const podeAlteracao = armazenamento.tipo === 'servidor' && (podeNoCard || pode('editar'));
   // #408: com o designer que nenhum evento pôs (o da carga do Teable)
@@ -871,15 +870,20 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
     fecharMenu();
   };
 
-  // #382: a contagem só em produção (no card entregue, nada: Entregue vale como pronto)
-  const contador = (n: number, de: number) => contaAsProntas(card.etapa) && (
-    <span className="cu-conta">
-      <BolinhaDeEstado estado={de && n === de ? 'ok' : 'produzindo'} />
-      <span>
-        <b>{n}</b> de {de}
-      </span>
-    </span>
-  );
+  /* #569: a conta das artes de toda tela (`contaDasProntas`, "3 de 5"); #382: só em produção (no card entregue, nada:
+     Entregue vale como pronto) */
+  const contador = (lista: readonly { feita: boolean }[]) => {
+    const conta = contaDasProntas(lista, card.etapa);
+    return (
+      lista.length > 0 &&
+      conta.texto && (
+        <span className="cu-conta">
+          <BolinhaDeEstado estado={conta.prontas === conta.total ? 'ok' : 'produzindo'} />
+          <span>{conta.texto}</span>
+        </span>
+      )
+    );
+  };
 
   // #266: a atração que a claquete sugere, quando falta ligar uma
   const sugerida = semAtracao ? atracaoSugerida(card.claquete, lida?.atracoes ?? []) : '';
@@ -956,18 +960,19 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
     </>
   );
   const editorDaResumo = edicaoMaisProxima(entradasDaEdicao(linhasDaPauta), hoje)?.entrada.editor ?? '';
-  const contaDasArtes =
-    artes.length && contaAsProntas(card.etapa) ? (
-      // #391: o "N no texto · M a produzir" (#255) só no title do contador
+  /* #569: a conta do Design, as artes e as alterações juntas (cada lista diz a parte dela no rótulo de dentro); #391: o
+     "N no texto · M a produzir" (#255) só no title */
+  const contaDoDesign =
+    todasAsArtes.length && contaAsProntas(card.etapa) ? (
       <span className="cu-contas" title={tituloDasArtes.contador}>
-        {contador(feitas, artes.length)}
+        {contador(todasAsArtes)}
       </span>
     ) : undefined;
   /* #459: as Alterações (#234) ficam dentro do Design ('alteracoes' só na preferência guardada) */
   const secoes: Record<Exclude<SecaoDoCard, 'alteracoes' | 'tempo' | 'texto' | 'texto-ao-lado'>, () => ReactNode> = {
     /* #459 e #501: o DESIGN, as artes e as alterações juntas (cada parte com o rótulo de dentro). No card do editor, os
-       designers no topo (recolhido, no fim da linha) e a conta das artes no rótulo delas; no da designer, a conta à
-       direita do rótulo do Design, aberto ou recolhido */
+       designers no topo (recolhido, no fim da linha). #569: nos dois, a conta de todas à direita do rótulo do Design, e a
+       parte de cada lista no rótulo dela */
     artes: () => (
       <Secao
         id="artes"
@@ -975,10 +980,10 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
         icone="arte"
         // #395: no card entregue, sem contador, o "N no texto · M a produzir" vai no title do rótulo
         dica={tituloDasArtes.rotulo}
-        // #459 e #501: recolhida, a mesma linha nos dois cards ("N de M artes" e os designers no fim): a conta à direita
-        // do rótulo, na designer, só com a seção aberta (recolhida, ela já está no resumo)
-        extra={daArte && abertas.has('artes') ? contaDasArtes : undefined}
-        resumo={resumoDasArtes(artes.length, feitas, contaAsProntas(card.etapa))}
+        // #459 e #501: recolhida, a mesma linha nos dois cards ("N de M artes" e os designers no fim); #569: aberta, a
+        // conta à direita do rótulo nos dois (recolhida, ela já está no resumo)
+        extra={abertas.has('artes') ? contaDoDesign : undefined}
+        resumo={todasAsArtes.length ? contaDasProntas(todasAsArtes, card.etapa, { palavra: true }).texto : 'sem a lista de artes'}
         pe={card.designers.length > 0 ? <span className="cu-pessoas">{card.designers.map((d) => <Fragment key={d}>{pessoa(d, 'Designer', undefined, ehVoce(d, voce), 'design')}</Fragment>)}</span> : undefined}
         aberta={abertas.has('artes')}
         alternar={() => alternar('artes')}
@@ -989,11 +994,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
             <div className="cu-pessoas cu-sub-pessoas">{designersDoCard}</div>
           </div>
         )}
-        {!daArte && (
-          <h4 className="cu-sub-rotulo">
-            Artes {contaDasArtes}
-          </h4>
-        )}
+        {/* #569: cada lista com a parte dela, embaixo da conta do Design */}
+        <h4 className="cu-sub-rotulo">Artes {contador(artes) || null}</h4>
         {/* #459 e #501: as colunas CPX e IA nos dois cards (no do editor, só para ler: o fogo não sobe) */}
         {!comAsArtes ? (
           <ArtesLendo lista={card.artes.lista} fogo apagar={podeNoCard && daArte} />
@@ -1026,7 +1028,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
         {podeNoCard && daArte && <MaisArte incluir={incluir} />}
         <div className="cu-sub cu-sub-alteracoes">
           <h4 className="cu-sub-rotulo">
-            Alterações {(alteracoes.length && contador(alteracoes.filter((a) => a.feita).length, alteracoes.length)) || null}
+            Alterações {contador(alteracoes) || null}
           </h4>
           <ListaDeAlteracoes
             alteracoes={alteracoes}
@@ -1034,7 +1036,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
             desde={desde}
             fogo={daArte}
             notas={lida?.notas ?? {}}
-            marcar={podeMexer ? (a) => marcarAAlteracao(a) : undefined}
+            marcar={podeMexer ? marcar : undefined}
             subirFogo={podeNoCard && daArte && card.etapa !== 'entregue' ? subirFogo : undefined}
             subirIa={podeNoCard && daArte && card.etapa !== 'entregue' ? subirIa : undefined}
             apagar={podeNoCard && daArte ? apagar : undefined}
@@ -1224,12 +1226,14 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   const mudarAEtapa = (etapa: ColunaDoBloco) => {
     if (etapa === card.etapa) return;
     const antes = card;
+    // #566: entregue, a caixinha diz o que ficou sem marcar (as artes lidas agora; sem elas, as do card da tela)
+    const faltava = etapa === 'entregue' ? textoDoQueFaltava(oQueFaltava(comAsArtes ? todasAsArtes : (card.artes.lista ?? []))) : '';
     mudou({ ...card, etapa });
     setRecusa('');
     mudarEtapaDaProducao(card.id, etapa).then(
       (r) => {
         if (r.producao) mudou(r.producao);
-        setDesfazivel({ texto: <>Mudou para <b>{ROTULO_DA_COLUNA[etapa]}</b></>, etapa: true, vez: Date.now() });
+        setDesfazivel({ texto: <>Mudou para <b>{ROTULO_DA_COLUNA[etapa]}</b>{faltava && ` com ${faltava}`}</>, etapa: true, vez: Date.now() });
       },
       (e) => {
         mudou(antes);
@@ -1515,6 +1519,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
                   />
                 )}
                 {/* #391: o marcador (o status lido do Trello) saiu daqui: repetia o Status, que já está nas etiquetas */}
+                {/* #571: o roteiro ainda espera a revisão: o aviso junto do Status, com o caminho para ela */}
+                {card.faltaRevisar && <FaltaRevisar roteiro={card.faltaRevisar} />}
               </span>
             </div>
           </div>
@@ -1763,15 +1769,6 @@ function RotuloDaFicha({ id, icone, children }: { id?: string; icone: NomeIcone;
       <span className="cu-dt-nome">{children}</span>
     </dt>
   );
-}
-
-/** O resumo das Artes recolhidas: os nomes (#487: a arte renomeada no card ou no Trello não leva marca). */
-/** #459 e #501: o resumo do Design recolhido, só a conta ("3 de 5 artes"; no card entregue, "5 artes"), nunca os nomes
-    das artes (com muitas, viravam um paredão ao lado do rótulo). */
-export function resumoDasArtes(n: number, feitas: number, conta: boolean): string {
-  if (!n) return 'sem a lista de artes';
-  const artes = n === 1 ? 'arte' : 'artes';
-  return conta ? `${feitas} de ${n} ${artes}` : `${n} ${artes}`;
 }
 
 export function Secao({ id, titulo, icone, dica, extra, resumo = '', pe, acao, aberta = true, alternar, fixa = false, children }: { id: SecaoDoCard | string; titulo: string; /** #459: o ícone da seção pai, antes do título (as de dentro não têm) */ icone?: NomeIcone; /** #395: o title do rótulo (o "N no texto · M a produzir" do card entregue) */ dica?: string; extra?: ReactNode; /** o que a recolhida mostra (a linha do tempo, #295: o último evento, a mesma peça da lista) */ resumo?: ReactNode; /** #459: recolhida, a pessoa no fim da linha (a bolinha e o nome), como no Roteiro */ pe?: ReactNode; acao?: ReactNode; aberta?: boolean; alternar?: () => void; /** sem recolher (o card resumido da Agenda, #241): o rótulo é só o título, e o corpo fica à vista */ fixa?: boolean; children: ReactNode }) {

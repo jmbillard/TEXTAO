@@ -605,6 +605,8 @@ export function naPauta(claquete: string): { editor: string; claquete: string } 
   return { editor: pauta.get(semPracaNoFim(chave, pracasRegistradas(), [MARCA_TODAS]))?.editor ?? '', claquete: '' };
 }
 export const editorDaPauta = (claquete: string): string => naPauta(claquete).editor;
+/** O editor do roteiro (#564): o que o roteiro guarda ou, sem ele, o da Pauta, o mesmo que a revisão e o card leem. */
+export const editorDoRoteiro = (meta: { editor?: unknown; claquete?: string }): string => texto(meta.editor) || editorDaPauta(meta.claquete ?? '');
 
 /**
  * Onde terminam, no texto, os números do nome da atração que abre a claquete ("FORMULA 1 5-12-2" → logo depois do 1);

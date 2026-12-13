@@ -243,6 +243,22 @@ async function aDaBia(navegador, url, id) {
   await ctx.close();
 }
 
+/** #588: na folha, o clique em Roteiros, no topo, leva à lista e muda o endereço; na lista, clicar nele de novo não recarrega. */
+async function oTopoDaFolha(navegador, url, id, email, onde) {
+  const { ctx, p, erros } = await entrar(navegador, url, `#/roteiros/${id}`, email, { viewport: { width: 1280, height: 800 }, colorScheme: 'light' });
+  await p.waitForSelector('.folha-escrita .texto-escrita p');
+  const caminho = p.locator('.barra-topo a.topo-roteiros');
+  await caminho.click();
+  await p.waitForSelector('.roteiros-escritos .ficha');
+  assert.ok(!p.url().includes(`/roteiros/${id}`), `${onde}: o endereço saiu da folha (${p.url()})`);
+  assert.equal(await p.locator('.folha-escrita').count(), 0, `${onde}: a folha fechou`);
+  const antes = await p.evaluate(() => (window.__marca = 1));
+  await caminho.click();
+  assert.equal(await p.evaluate(() => window.__marca), antes, `${onde}: clicar no caminho da tela atual não recarrega`);
+  assert.deepEqual(erros, []);
+  await ctx.close();
+}
+
 async function noCelular(navegador, url, id) {
   for (const [tema, sufixo] of paresDaRodada()) {
     const video = CAPTURAS && tema === 'dark' ? { recordVideo: { dir: join(CAPTURAS, 'video'), size: { width: 390, height: 844 } } } : {};
@@ -305,6 +321,9 @@ async function principal() {
     console.log('✔ as duas abas: Meus só com os da pessoa, Todos com os de todo mundo e o "de quem"');
     await aDaBia(navegador, s.url, id);
     console.log('✔ a coordenação escreve no roteiro visível');
+    await oTopoDaFolha(navegador, s.url, id, MARINA, 'o redator');
+    await oTopoDaFolha(navegador, s.url, id, BIA, 'a coordenação');
+    console.log('✔ na folha, o clique em Roteiros, no topo, leva à lista');
     await noCelular(navegador, s.url, id);
     console.log('✔ no celular, claro e escuro, sem rolar para o lado');
     await noComputadorEscuro(navegador, s.url, id);

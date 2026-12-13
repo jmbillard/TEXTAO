@@ -10,18 +10,19 @@ const p = (artes: number | null, prontas?: number): ProducaoNaPauta => ({ id: `p
 
 describe('as artes prontas da claquete', () => {
   it('escreve quantas estão prontas como o card de Produções: nenhuma, algumas ou todas', () => {
-    expect(artesNaClaquete(3, 0)).toBe('3 artes');
-    expect(artesNaClaquete(1, 0)).toBe('1 arte');
-    expect(artesNaClaquete(3, 2)).toBe('2/3 artes');
-    expect(artesNaClaquete(3, 3)).toBe('3/3 artes');
-    expect(artesNaClaquete(1, 1)).toBe('1/1 arte');
+    // #569: a escrita de toda tela, "N de M", com a palavra
+    expect(artesNaClaquete(3, 0)).toBe('0 de 3 artes');
+    expect(artesNaClaquete(1, 0)).toBe('0 de 1 arte');
+    expect(artesNaClaquete(3, 2)).toBe('2 de 3 artes');
+    expect(artesNaClaquete(3, 3)).toBe('3 de 3 artes');
+    expect(artesNaClaquete(1, 1)).toBe('1 de 1 arte');
     expect(artesNaClaquete(null, 0)).toBe('');
   });
   it('#382: no card entregue, só as artes, sem a conta (Entregue vale como pronto)', () => {
     expect(artesNaClaquete(3, 0, 'entregue')).toBe('3 artes');
     expect(artesNaClaquete(3, 3, 'entregue')).toBe('3 artes');
     expect(artesNaClaquete(1, 1, 'entregue')).toBe('1 arte');
-    expect(artesNaClaquete(3, 1, 'produzindo')).toBe('1/3 artes');
+    expect(artesNaClaquete(3, 1, 'produzindo')).toBe('1 de 3 artes');
   });
   it('#382: na Pauta, a claquete "Arte OK" (que o servidor conta toda pronta) mostra só as artes', () => {
     const entregue: ProducaoNaPauta = { ...p(3, 3), etapa: 'entregue', designers: ['Lia Moraes'], praca: 'SP' };

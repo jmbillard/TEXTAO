@@ -1,10 +1,12 @@
 import type { Andamento, PresencaNosRoteiros, Resumo } from '../dados/armazenamento';
 import type { Meta } from '../modelo/tipos';
-import { claquetePadrao } from '../modelo/vocabularios';
+import { claquetePadrao, editorDoRoteiro } from '../modelo/vocabularios';
+import { pendenciasComOEditor } from '../modelo/exportar';
 import { apelidoDoRoteiro } from '../dados/apelidos';
 import { dataPorExtenso } from './util';
 import { diaDeBrasilia, diaEHoraDoPrazo } from '../modelo/prazo';
 import { filaDaRevisao } from '../modelo/botaoDaRevisao';
+import { contaDasArtes, type ContaDasArtes } from '../modelo/alteracoes';
 
 /**
  * A claquete que a tela mostra (agenda, ficha da fila, topo do editor): o apelido da claquete do roteiro (#120, #154), quando há; senão, o nome
@@ -17,6 +19,15 @@ export const claqueteParaMostrar = (meta: Pick<Meta, 'claquete'>, andamento?: Pa
 
 /** As artes que o card da agenda mostra: a contagem da produção da arte (Teable), quando o andamento traz; senão a do PROMeiro. */
 export const artesParaMostrar = (r: Pick<Resumo, 'nArtes'>, andamento?: Andamento | null): number => andamento?.artes ?? r.nArtes;
+
+/** A conta das artes na ficha da Fila e no card da agenda (#569): a de toda tela (`contaDasArtes`, "1 de 4 artes"). Com
+    a Produção, a do card dela (as artes e as alterações, as marcadas e a etapa), o mesmo número do quadro e do card
+    aberto; sem ela, nenhuma pronta das que o roteiro pede. */
+export function contaNaFila(r: Pick<Resumo, 'nArtes'>, andamento?: Andamento | null): ContaDasArtes {
+  const card = andamento?.card;
+  if (card) return contaDasArtes(card.artes.entregues, card.artes.aProduzir ?? artesParaMostrar(r, andamento), card.etapa, { palavra: true });
+  return contaDasArtes(0, artesParaMostrar(r, andamento), andamento?.entregue ? 'entregue' : null, { palavra: true });
+}
 
 /* A fila organizada pela data de exibição: o que vai ao ar primeiro vem primeiro, e o que já foi ao ar
    desce para um grupo recolhido. Dentro de cada dia, o que pede revisão vem antes. */
@@ -40,7 +51,7 @@ const maiuscula = (s: string) => s[0].toUpperCase() + s.slice(1);
 export const noTrello = (r: Resumo) => r.trello?.estado === 'enviado' || r.trello?.estado === 'duplicado';
 
 /** Pede alguém olhar: tem pendência, ou falta responder se é uma v2 do que já está na produção. */
-export const pedeRevisao = (r: Resumo) => !!r.meta.revisar?.length || !!r.meta.naProducao;
+export const pedeRevisao = (r: Resumo) => !!pendenciasComOEditor(r.meta.revisar, editorDoRoteiro(r.meta)).length || !!r.meta.naProducao;
 
 // dentro do dia: o que pede revisão, depois os prontos, e por último o que já está no Trello
 const ordemNoDia = (a: Resumo, b: Resumo) =>
@@ -61,10 +72,11 @@ export function filaVisivel(roteiros: Resumo[] | null, saindo: string | undefine
   return (roteiros ?? []).filter((r) => r.id !== saindo && !apagados.has(r.id));
 }
 
-/** O que ainda pede trabalho: nem foi ao ar, nem já está no Trello. É isso que a fila conta. */
+/** O que ainda pede trabalho: nem foi ao ar, nem já está no Trello, nem herdou a Produção que já foi entregue (#571: a
+    revisão que falta fica no card, o "falta revisar"). É isso que a fila conta e a tecla R percorre. */
 export function pendentes(lista: Resumo[], agora = diaDeBrasilia()): Resumo[] {
   const hoje = isoLocal(agora);
-  return lista.filter((r) => !noTrello(r) && !(ehData(r.meta.dataExibicao) && r.meta.dataExibicao < hoje));
+  return lista.filter((r) => !noTrello(r) && r.etapaDaProducao !== 'entregue' && !(ehData(r.meta.dataExibicao) && r.meta.dataExibicao < hoje));
 }
 
 /** A fila de revisão em ordem: os roteiros que pedem revisão (fora o que já está no Trello e o que já foi ao ar), mais o

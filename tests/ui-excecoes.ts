@@ -97,7 +97,7 @@ export const SEM_LINHA_NO_CATALOGO: Record<string, { motivo: string; nomes: stri
   'src/ui/PortainerDaConfiguracao.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['PaginaDoPortainer'] },
   'src/ui/PosteresDaPrevia.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['PosteresDaPrevia'] },
   'src/ui/PrazoDaProducao.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['PrazoDoCardNaTela'] },
-  'src/ui/Producoes.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['BotoesDaEtapa', 'Producoes'] },
+  'src/ui/Producoes.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['Producoes'] },
   'src/ui/SenhaDaRede.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['SenhaDaRede'] },
   'src/ui/SequenciaDeFilmes.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['SequenciaDeFilmes'] },
   'src/ui/SistemaDaConfiguracao.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['AvisoDoTopo', 'SecaoDasConexoes', 'DialogoDeTrocar', 'AvisoDoTrelloCurto', 'PaginaDoSistema'] },

@@ -217,7 +217,7 @@ async function aC3(navegador, url, db, api, chamadasAoTrello) {
       assert.ok(await novela.evaluate((c) => !!(c.querySelector('.prod-leve-pilulas').compareDocumentPosition(c.querySelector('.prod-claquete')) & Node.DOCUMENT_POSITION_FOLLOWING)), 'as pílulas do status antes da claquete');
       // as artes: a barra "2/8" abre a lista, sem abrir o card: a lista numerada do protótipo (#519), com todas as artes e
       // as feitas riscadas
-      assert.equal((await novela.locator('.barra-das-artes-conta').textContent()).trim(), '2/8', 'a barra das artes');
+      assert.equal((await novela.locator('.barra-das-artes-conta').textContent()).trim(), '2 de 8', 'a barra das artes');
       await novela.locator('.barra-das-artes-botao').click();
       await assentou(p);
       assert.equal(await novela.locator('.prod-leve-artes li.pa-arte').count(), 8, 'todas as artes à vista');

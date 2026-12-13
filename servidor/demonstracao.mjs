@@ -45,8 +45,23 @@ const NOME_DO_PAPEL = { admin: 'Administrador', redator: 'Redator', 'coordenador
 /** O que a pessoa faz na demonstração, em poucas palavras, para quem escolhe. */
 const O_QUE_FAZ = { admin: 'configura e recomeça', redator: 'escreve os roteiros', 'coordenador-de-promo': 'aprova os roteiros', produtor: 'coordena a arte', designer: 'faz as artes', 'produtor-edicao': 'monta a pauta', editor: 'edita as chamadas' };
 
-/** As pessoas como o seletor mostra: o nome, o e-mail, o papel pelo nome e o que faz. */
-export const pessoasParaEscolher = () => PESSOAS_DA_DEMO.map((p) => ({ email: p.email, nome: p.nome, papel: NOME_DO_PAPEL[p.papel] ?? p.papel, faz: O_QUE_FAZ[p.papel] ?? '' }));
+/** A equipe de cada papel, os grupos do seletor (#576). */
+const EQUIPE_DO_PAPEL = { redator: 'Redação', 'coordenador-de-promo': 'Redação', produtor: 'Arte', designer: 'Arte', 'produtor-edicao': 'Edição', editor: 'Edição', admin: 'Administração' };
+/** O começo sugerido (#576): a pessoa que aparece sozinha no alto do seletor, com o que ela tem para fazer. Pela
+    Helena, quem tem poucos minutos aprova um roteiro e vê a arte receber o pedido. */
+const COMECO = { email: 'helena.sarmento@exemplo.com', frase: 'Tem roteiros esperando a aprovação dela. Aprovado, o roteiro segue sozinho para a arte.' };
+
+/** As pessoas como o seletor mostra: o nome, o e-mail, o papel pelo nome, o que faz, a equipe e, na do começo
+    sugerido, a frase dela. */
+export const pessoasParaEscolher = () =>
+  PESSOAS_DA_DEMO.map((p) => ({
+    email: p.email,
+    nome: p.nome,
+    papel: NOME_DO_PAPEL[p.papel] ?? p.papel,
+    faz: O_QUE_FAZ[p.papel] ?? '',
+    equipe: EQUIPE_DO_PAPEL[p.papel] ?? '',
+    ...(p.email === COMECO.email ? { comeco: COMECO.frase } : {}),
+  }));
 
 /** As únicas variáveis que passam do Portainer para o app da demonstração. Nenhuma é de conector. */
 const PASSAM = ['DEMO', 'DEMO_SENHA', 'NODE_ENV', 'PORT', 'DADOS', 'ESTATICOS', 'NODE_NO_WARNINGS', 'ACCESS_TEAM_DOMAIN', 'ACCESS_AUD', 'ACESSO', 'PROMEIRO_URL'];

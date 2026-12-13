@@ -229,20 +229,36 @@ describe('Artes do card', () => {
       const servidor = adaptadorEmMemoria({ artes: [arte('ALTERAÇÃO: COR')] });
       const artes = criarArtesDoCard(servidor);
       artes.receber(aberta([arte('ALTERAÇÃO: COR')]));
-      await artes.marcarAlteracao('ALTERAÇÃO: COR');
-      expect(artes.ler().desfazer).toMatchObject({ tipo: 'alteracao', nome: 'ALTERAÇÃO: COR', feita: true });
+      await artes.marcarComDesfazer('ALTERAÇÃO: COR');
+      expect(artes.ler().desfazer).toMatchObject({ tipo: 'marcou', nome: 'ALTERAÇÃO: COR', feita: true });
       await artes.desfazer();
       expect(nomes(artes.ler().artes)).toEqual(['ALTERAÇÃO: COR']);
       expect(servidor.pedidos.at(-1)).toEqual({ tipo: 'arte', arte: 'ALTERAÇÃO: COR', acao: 'desmarcar' });
+    });
+
+    it('no card aberto, a arte marcada feita guarda o desfazer, que a desmarca (#565)', async () => {
+      const servidor = adaptadorEmMemoria({ artes: [arte('VINHETA'), arte('GC')] });
+      const artes = criarArtesDoCard(servidor);
+      artes.receber(aberta([arte('VINHETA'), arte('GC')]));
+      await artes.marcarComDesfazer('VINHETA');
+      expect(nomes(artes.ler().artes)).toEqual(['VINHETA ✓', 'GC']);
+      expect(artes.ler().desfazer).toMatchObject({ tipo: 'marcou', nome: 'VINHETA', feita: true });
+      await artes.desfazer();
+      expect(nomes(artes.ler().artes)).toEqual(['VINHETA', 'GC']);
+      expect(artes.ler().desfazer).toBeNull();
+      expect(servidor.pedidos).toEqual([
+        { tipo: 'arte', arte: 'VINHETA', acao: 'marcar' },
+        { tipo: 'arte', arte: 'VINHETA', acao: 'desmarcar' },
+      ]);
     });
 
     it('na lateral da revisão, a arte do pedido marcada pronta também guarda o desfazer, que a desmarca (#480)', async () => {
       const servidor = adaptadorEmMemoria({ artes: [arte('VINHETA', true)] });
       const artes = criarArtesDoCard(servidor);
       artes.receber(aberta([arte('VINHETA', true)]));
-      await artes.marcarAlteracao('VINHETA');
+      await artes.marcarComDesfazer('VINHETA');
       expect(nomes(artes.ler().artes)).toEqual(['VINHETA']);
-      expect(artes.ler().desfazer).toMatchObject({ tipo: 'alteracao', nome: 'VINHETA', feita: false });
+      expect(artes.ler().desfazer).toMatchObject({ tipo: 'marcou', nome: 'VINHETA', feita: false });
       await artes.desfazer();
       expect(nomes(artes.ler().artes)).toEqual(['VINHETA ✓']);
       expect(servidor.pedidos).toEqual([

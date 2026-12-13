@@ -10,7 +10,8 @@ import { abrirBanco, criarApp } from '../servidor/app.mjs';
 // @ts-expect-error módulo JS sem tipos
 import { criarSessoes } from '../servidor/acesso-local.mjs';
 // @ts-expect-error módulo JS sem tipos
-import { ADMIN_DA_DEMO, ehDemonstracao, envDaDemonstracao, opcoesDaDemo, PESSOAS_DA_DEMO } from '../servidor/demonstracao.mjs';
+import { ADMIN_DA_DEMO, ehDemonstracao, envDaDemonstracao, opcoesDaDemo, PESSOAS_DA_DEMO, pessoasParaEscolher } from '../servidor/demonstracao.mjs';
+import { arrumarPessoasDaDemo, type PessoaDaDemo } from '../src/dados/demonstracao';
 
 const SENHA = 'senha-inventada-da-demo';
 const HELENA = 'helena.sarmento@exemplo.com';
@@ -97,6 +98,31 @@ describe('as variáveis da demonstração (#428)', () => {
       expect(`${p.nome} ${p.email}`).not.toMatch(/globo/i);
     }
     expect(PESSOAS_DA_DEMO.filter((p: { papel: string }) => p.papel === 'redator').length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe('quem você vai ser: a Helena no alto e as outras por equipe (#576)', () => {
+  const pessoas = pessoasParaEscolher() as PessoaDaDemo[];
+
+  it('o servidor manda a equipe de cada pessoa, e só a Helena traz a frase do começo sugerido', () => {
+    expect(pessoas.filter((p) => p.comeco).map((p) => p.email)).toEqual([HELENA]);
+    expect(pessoas.find((p) => p.email === HELENA)?.comeco).toMatch(/aprova/);
+    for (const p of pessoas) expect(p.equipe, p.nome).toBeTruthy();
+  });
+
+  it('a lista sai com a Helena sozinha no alto e as outras doze nas equipes, na ordem do cadastro', () => {
+    const { comeco, equipes } = arrumarPessoasDaDemo(pessoas);
+    expect(comeco?.email).toBe(HELENA);
+    expect(equipes.map((e) => e.nome)).toEqual(['Redação', 'Arte', 'Edição', 'Administração']);
+    expect(equipes.map((e) => e.pessoas.map((p) => p.nome.split(' ')[0]))).toEqual([['Caio', 'Marina', 'Joana'], ['Nara', 'Téo', 'Lia', 'Davi'], ['Paula', 'Rui', 'Elis', 'Igor'], ['Bento']]);
+  });
+
+  it('sem a frase do começo (um servidor antigo), todas ficam nas equipes; sem equipe, num grupo só', () => {
+    const semComeco = pessoas.map(({ comeco: _, ...p }) => p);
+    expect(arrumarPessoasDaDemo(semComeco).comeco).toBeNull();
+    expect(arrumarPessoasDaDemo(semComeco).equipes.flatMap((e) => e.pessoas)).toHaveLength(13);
+    const semEquipe = semComeco.map(({ equipe: _, ...p }) => p);
+    expect(arrumarPessoasDaDemo(semEquipe).equipes).toEqual([{ nome: '', pessoas: semEquipe }]);
   });
 });
 
