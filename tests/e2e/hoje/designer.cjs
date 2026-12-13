@@ -14,6 +14,7 @@
 //    copiar a saída da arte no card aberto;
 // 4. o Entregue, no card aberto (o card das Demandas não tem os botões da etapa): com arte faltando, entrega sem aviso
 //    (#382: Entregue vale como pronto) e tira o card das Demandas; o desfazer devolve;
+// 4b. a cabeça do card aberto acompanha o Entregar, o Voltar para a Entrada e os desfazer, sem reabrir (#562);
 // 5. o clique no card abre o card aberto universal das Produções;
 // 6. a busca na lupa do topo, no lugar de todas;
 // 7. as checagens do coerencia.cjs (nada de check verde, nem risco reto, nem letra à mão, nem barra sobre canto
@@ -546,12 +547,15 @@ async function rodar({ soOsEstilos = false } = {}) {
       assert.equal(await p.locator(cozinha).locator('.prod-mudar').count(), 0, 'no card das Demandas, sem os botões da etapa: entrega-se no card aberto');
       const dialogo = await abrirDasDemandas(p);
       // #382: com arte faltando, entrega sem aviso: Entregue vale como pronto
-      assert.ok((await dialogo.locator('li.pa-arte:not(.marcada)').count()) > 0, 'com arte faltando');
+      const faltando = await dialogo.locator('li.pa-arte:not(.marcada):not(.alteracao)').count();
+      const alteracoes = await dialogo.locator('li.pa-arte.alteracao:not(.marcada)').count();
+      assert.ok(faltando > 0, 'com arte faltando');
       const medida = await movimentoDaVaga(p, { item: cozinha, acao: () => dialogo.locator('.prod-mudar.entregar').click(), ms: 1200 });
       assert.deepEqual(vagaSemSalto(medida), [], 'a vaga das Demandas fecha aos poucos');
       assert.equal(await p.locator('[aria-label="Arte faltando no checklist"]').count(), 0, 'nenhum aviso de arte faltando');
       await p.locator('.desfazer').waitFor();
-      assert.match(await p.locator('.desfazer').innerText(), /foi entregue/);
+      // #566: sem perguntar, a caixinha diz quantas ficaram sem marcar
+      assert.match(await p.locator('.desfazer').innerText(), new RegExp(`foi entregue com ${faltando} ${faltando === 1 ? 'arte' : 'artes'}${alteracoes ? ` e ${alteracoes} ${alteracoes === 1 ? 'alteração' : 'alterações'}` : ''} sem marcar`));
       assert.deepEqual(await claquetes(p, 'meus'), []);
       await p.keyboard.press('Escape');
       await dialogo.waitFor({ state: 'detached' });
@@ -560,6 +564,43 @@ async function rodar({ soOsEstilos = false } = {}) {
       await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
       await p.waitForFunction(() => [...document.querySelectorAll('[data-bloco="meus"] .vaga-y:not(.saindo) .prod-claquete')].some((e) => e.textContent.includes('Cozinha de Vó')));
       ok('o desfazer devolve o card às Demandas');
+      assert.deepEqual(erros, []);
+      await ctx.close();
+    }
+
+    /* ---------- 4b. a cabeça do card aberto acompanha o Entregar e o Voltar para a Entrada (#562) ---------- */
+    {
+      const { ctx, p, erros } = await abrir(b, s);
+      await noBloco(p, 'meus').first().waitFor();
+      const dialogo = await abrirDasDemandas(p);
+      const etapaNaCabeca = () => dialogo.locator('.cu-cabeca .cu-sobre').getAttribute('data-etapa');
+      const naCabeca = () => dialogo.locator('.cu-cabeca .cu-sobre').innerText();
+      const esperarNaCabeca = (etapa) => p.waitForFunction((e) => document.querySelector('[role="dialog"] .cu-cabeca .cu-sobre')?.getAttribute('data-etapa') === e, etapa);
+      assert.equal(await etapaNaCabeca(), 'produzindo');
+      await dialogo.locator('.prod-mudar.entregar').click();
+      await p.locator('.desfazer').waitFor();
+      // o card entregue sai das Demandas: a cabeça mostra o card que o servidor devolveu, sem reabrir
+      await esperarNaCabeca('entregue');
+      assert.equal(await etapaNaCabeca(), 'entregue');
+      assert.doesNotMatch(await naCabeca(), /Produzindo|Em aprovação/);
+      assert.equal(await dialogo.locator('.prod-mudar.entregar').count(), 0, 'sem o botão Entregar');
+      await capturar(p, 'hoje-562-entregue-no-card-aberto');
+      ok('depois do Entregar no Hoje, a cabeça do card aberto mostra o card entregue, sem Produzindo, Em aprovação nem o Entregar');
+      await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
+      await esperarNaCabeca('produzindo');
+      await dialogo.locator('.prod-mudar.entregar').waitFor();
+      ok('o Desfazer do Entregar devolve a cabeça do card aberto a Produzindo, sem reabrir');
+      await dialogo.locator('.prod-mudar.voltar').click();
+      await esperarNaCabeca('entrada');
+      await p.locator('.desfazer').waitFor();
+      assert.equal(await etapaNaCabeca(), 'entrada');
+      assert.doesNotMatch(await naCabeca(), /Produzindo/);
+      ok('depois do Voltar para a Entrada no Hoje, a cabeça do card aberto mostra o card na Entrada');
+      await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
+      await esperarNaCabeca('produzindo');
+      await p.keyboard.press('Escape');
+      await dialogo.waitFor({ state: 'detached' });
+      await p.waitForFunction(() => [...document.querySelectorAll('[data-bloco="meus"] .vaga-y:not(.saindo) .prod-claquete')].some((e) => e.textContent.includes('Cozinha de Vó')));
       assert.deepEqual(erros, []);
       await ctx.close();
     }

@@ -13,6 +13,7 @@ import type { LinhaDaPauta } from '../modelo/pauta';
 import type { EscalaNaPauta } from '../modelo/escalaNaPauta';
 import { ClaqueteAberta, versoesDaClaqueteNaPauta, type ClaqueteNaTela } from './pecasDaPauta';
 import { ARRASTA_PARA, BOTOES_DO_CARD, COLUNAS_DO_BLOCO, NOME_DO_TAMANHO, PRACAS_ABERTAS_NO_CELULAR, ROTULO_DA_COLUNA, TAMANHOS_DE_INICIO, larguraDasColunas, larguraDaPraca, girarNaPraca, tamanhosDaPraca, proximoTamanho, abertasComOsMeus, abertasNoComeco, quantasCabem, abrirAPraca, blocoDoCard, blocoVazio, comOCard, semOsApagados, siglaDoBloco, diasDaColuna, diaRecolhido, lembrarODia, SECAO_EM_APROVACAO, naFrente, naOrdem, naOrdemDaPilha, ordemComAsAbertas, type CardDaProducao, type BlocoDaPraca, type ColunaDoBloco, type TamanhoDoCard, type TamanhosDasColunas, type TamanhosDasPracas, type TelaDeProducoes } from '../modelo/producoesPorPraca';
+import { oQueFaltava, textoDoQueFaltava } from '../modelo/alteracoes';
 import { criarMudancasNaHora } from '../modelo/mudancasNaHora';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { contaDasPrioridades, contasDosFiltros, filtrosQueEscondemTudo, fraseDoFiltroQueEsconde, soAsPrioridadesDaTela, soComOsFiltros, type FiltrosDasProducoes } from '../modelo/filmesEVts';
@@ -148,6 +149,8 @@ interface Props {
   edicao?: boolean;
   /** a volta da tela do roteiro aberta pelo card (#252): a rolagem de antes e o card aberto de novo */
   volta?: Volta | null;
+  /** #573: os filtros que chegam ligados (o número do Panorama do Hoje), no lugar dos lembrados, e lembrados daí */
+  filtros?: FiltrosDasProducoes;
 }
 
 /** A pauta lida para as Produções da edição: as linhas (o card aberto acha nelas a claquete), quem é a pessoa e a escala. */
@@ -296,7 +299,11 @@ const mesmaTela = (a: TelaDeProducoes | null, b: TelaDeProducoes) => !!a && JSON
 function fraseDaMudanca(c: CardDaProducao, etapa: ColunaDoBloco) {
   const nome = c.claquete || 'A Produção';
   if (etapa === 'produzindo') return `Produzindo ${nome}.`;
-  if (etapa === 'entregue') return `${nome} foi entregue.`;
+  if (etapa === 'entregue') {
+    // #566: sem perguntar nem bloquear, a caixinha diz o que ficou sem marcar (sem a lista, a conta do card é de artes)
+    const faltava = textoDoQueFaltava(c.artes.lista ? oQueFaltava(c.artes.lista) : { artes: Math.max(0, (c.artes.aProduzir ?? 0) - c.artes.entregues), alteracoes: 0 });
+    return faltava ? `${nome} foi entregue com ${faltava}.` : `${nome} foi entregue.`;
+  }
   return `${nome} voltou para a Entrada.`;
 }
 
@@ -1202,7 +1209,7 @@ export function useEtapaDoCard({ designer, aplicar, reler }: { designer: string 
           (r) => {
             const depois = r.producao ?? naHora;
             aplicarAgora.current(depois, false);
-            setDesfazivel({ antes: c, depois, texto: fraseDaMudanca(c, etapa), vez: Date.now() });
+            setDesfazivel({ antes: c, depois, texto: fraseDaMudanca(naHora, etapa), vez: Date.now() });
             if (r.aviso) setRecusa(r.aviso);
           },
           (e) => {
@@ -1306,7 +1313,7 @@ export function useEtapaDoCard({ designer, aplicar, reler }: { designer: string 
   return { recusa, setRecusa, indo, comIndo, desfazivel, setDesfazivel, mudar, juntar, sair, desfazer, acoes, caixinha };
 }
 
-export function Producoes({ topo, edicao = false, volta = null }: Props) {
+export function Producoes({ topo, edicao = false, volta = null, filtros: filtrosDaChegada }: Props) {
   // #507: a tela que já estava lida nesta aba (a tela começa com ela); na volta da revisão, também como estava (as praças
   // abertas, a medida delas e a rolagem, sem a cascada da chegada)
   const [lembrada] = useState(() => telasLembradas.get(edicao) ?? null);
@@ -1408,7 +1415,10 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   // o instante em que um filtro vale, com o deslize de todos os cards (#217, como na Fila)
   const [refiltrou, setRefiltrou] = useState(false);
   // os filtros "sem designer" e "meus cards" (#217), lembrados por pessoa; valem na tela inteira
-  const [filtros, setFiltros] = useState<FiltrosDasProducoes>(filtrosDasProducoes);
+  const [filtros, setFiltros] = useState<FiltrosDasProducoes>(() => filtrosDaChegada ?? filtrosDasProducoes());
+  useEffect(() => {
+    if (filtrosDaChegada) void lembrarFiltrosDasProducoes(filtrosDaChegada);
+  }, [filtrosDaChegada]);
   // as praças abertas de antes do "meus cards" (#266), para voltar a elas ao desligar
   const antesDosMeus = useRef<readonly string[] | null>(null);
   const mudarOsFiltros = (novos: FiltrosDasProducoes) => {

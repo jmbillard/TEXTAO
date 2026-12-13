@@ -172,8 +172,8 @@ export function InformacoesDaRevisao({ producao, chegou, doTexto = [] }: { produ
       <div className="ir-status">
         <BolinhaDeEstado estado={etapa ?? 'card'} tam="ficha" />
         <b>{etapa ? ROTULO_DA_COLUNA[etapa] : 'Na revisão'}</b>
-        {/* #436: sem o Trello nesta instância, a etapa não diz onde está o card */}
-        {(!etapa || temConector('trello')) && <span className="ir-onde">{etapa ? 'no Trello' : 'ainda sem card'}</span>}
+        {/* #436, #584: sem o Trello nesta instância, nada fala do card: o Enviar cria a Produção no PROMeiro */}
+        {temConector('trello') && <span className="ir-onde">{etapa ? 'no Trello' : 'ainda sem card'}</span>}
       </div>
       <div className="cu-tempo ir-tempo-recolhe">
         <Secao id={ID_DO_TEMPO} titulo="Linha do tempo" aberta={aberta} alternar={alternar} extra={itens.length ? <span className="lt-extra"><span className="lt-conta">{itens.length}</span></span> : undefined}>

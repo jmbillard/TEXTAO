@@ -3,7 +3,8 @@
    com o relógio andando: a história começa duas semanas antes de hoje e chega até agora.
    - os cadastros: as atrações (com a categoria e as pastas), os redatores, os designers e os editores;
    - a escala da arte e a pauta da edição dos últimos dias (publicada) e de amanhã (rascunho);
-   - os roteiros escritos no PROMeiro em todos os estados do ciclo;
+   - os roteiros escritos no PROMeiro em todos os estados do ciclo e um roteiro de fora, na Fila;
+   - uma campanha com algumas Produções;
    - as Produções em todas as etapas, com a linha do tempo. */
 import { ADMIN_DA_DEMO, PESSOAS_DA_DEMO } from './demonstracao.mjs';
 
@@ -303,6 +304,28 @@ export async function semearADemonstracao({ pedir, irPara, hoje = new Date() }) 
   const avulso = await pedir(PAULA, 'POST', '/api/producoes/pedido', { acao: 'criar', claquete: `Vento Norte ${diaMes(3)} selo`, praca: 'G5', artes: ['SELO ÚLTIMA SEMANA'], classificacao: 'nova', atracao: 'Vento Norte' });
   if (avulso.status >= 300) throw new Error(`[demonstração] o pedido avulso: ${avulso.status} ${JSON.stringify(avulso.corpo)}`);
   feito.Produções += 1;
+
+  // um roteiro de fora (o Word que chegou pela Fila, não escrito aqui): na revisão da Fila, com a atração, a data, o redator,
+  // o editor e as artes; ele existe para a Fila mostrar de onde vêm os roteiros de fora (#583)
+  em(0, '09:40');
+  const dataDeFora = diaIso(2);
+  await p(TEO, 'PUT', '/api/roteiros/demo-de-fora-primeira-pagina', {
+    roteiro: {
+      origem: 'primeira-pagina-especial.docx',
+      publico: true,
+      meta: {
+        claquete: `PRIMEIRA PAGINA ${diaMes(2)}`, titulo: `Jornal Primeira Página ${diaMes(2)}`, programa: 'Jornal Primeira Página', tipoPrograma: 'outro', dataExibicao: dataDeFora, capitulo: null, edicao: '', praca: 'G5',
+        redator: nomeDe(MARINA), editor: nomeDe(RUI), locutor: '', selo: '', duracaoAlvoSeg: 20, duracaoModo: 'fechar', layout: 'coluna_unica', status: 'revisao', revisar: [],
+      },
+      doc: doc(tec('Redação ao fundo, a apresentadora de pé ao lado da bancada.'), loc('A SEMANA TEVE MUITA COISA ACONTECENDO NAS CIDADES DO INTERIOR.'), arte('RESUMO DA SEMANA', 'pe1'), loc('NO SÁBADO, UM JORNAL ESPECIAL PARA REVER OS MELHORES MOMENTOS.'), arte('SÁBADO, 20H', 'pe2', 'assinatura')),
+    },
+    nArtes: 2,
+  });
+
+  // uma campanha, com as Produções que andam juntas (#583)
+  em(0, '09:55');
+  const { campanha } = await p(NARA, 'POST', '/api/campanhas', { nome: 'Fim de ano no ar' });
+  await p(NARA, 'POST', `/api/campanhas/${campanha.id}/producoes`, { producoes: [arena.id, domingo.id, cozinha.id, pipoca.id], liga: true });
 
   /* ---------- a pauta da edição: os dias publicados e o rascunho de amanhã ---------- */
   const base = (claquete) => claquete.replace(/\s*\([A-Z]+\)$/, '');

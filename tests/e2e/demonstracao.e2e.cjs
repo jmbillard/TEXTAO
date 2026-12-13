@@ -12,10 +12,12 @@
 // - o recomeçar: quem não é administrador não tem a seção; o Bento recomeça na Configuração › Sistema, e os dados
 //   voltam aos de partida (o roteiro e a Produção feitos na demonstração somem);
 // - as capturas da demonstração recém-recomeçada, no escuro: o Hoje, os Roteiros, as Produções e a Pauta;
-// - o tour de cada tela (#434): começa sozinho na primeira visita de cada pessoa a cada tela, pula, não volta, o "?"
-//   reabre e o recomeçar zera; cada passo de cada tela tem a âncora na tela (se uma some, falha), o tour segue o papel
-//   (a Helena recebe o aprovar, o Téo não) e cabe no celular, no claro e no escuro. Nos fluxos de antes, as pessoas
-//   entram com os tours já vistos (o `abrir` marca), para o tour não ficar na frente.
+// - o tour de cada tela (#434): o "visto" é do visitante, no navegador dele (#579): só o tour do Hoje começa sozinho,
+//   uma vez por visitante (dois visitantes na mesma pessoa veem, e a pessoa seguinte do mesmo visitante não); pula, não
+//   volta, o "?" reabre (as outras telas só por ele) e o recomeçar zera; cada passo de cada tela tem a âncora na tela
+//   (se uma some, falha), o tour segue o papel (a Helena recebe o aprovar, o Téo não) e cabe no celular, no claro e no
+//   escuro. Nos fluxos de antes, o navegador entra com o tour do Hoje já visto (o `abrir` marca), para ele não ficar na
+//   frente.
 // - o acabamento (#436): a varredura das telas, no computador e no celular, falha se o texto da página (ou um title, um
 //   aria-label ou um placeholder) citar o Trello, o Teable, o n8n, o Portainer, o GitHub, o Teams (#437), "Globo" ou
 //   outro nome real do vocabulário embutido; a
@@ -57,7 +59,7 @@ const RUI = 'rui.bastos@exemplo.com';
 const LIA = 'lia.moreno@exemplo.com';
 const DAVI = 'davi.rocha@exemplo.com';
 const IGOR = 'igor.salles@exemplo.com';
-/** As telas com tour (#434): quem entra pelos fluxos de antes entra com todos vistos. */
+/** As telas com tour (#434). */
 const TELAS_COM_TOUR = ['hoje', 'roteiros', 'escrita', 'fila', 'revisao', 'producoes', 'card', 'pauta', 'montar', 'filmes', 'configuracao'];
 /** #436: os Filmes não existem na demonstração (sem a prévia e sem o Teable): o tour deles fica só no catálogo. */
 const TELAS_FORA_DA_DEMO = ['filmes'];
@@ -187,20 +189,25 @@ async function etiquetaNoTopo(p, onde) {
   assert.ok(caixa && caixa.width > 20 && caixa.y >= 0 && caixa.y < 90, `${onde}: a etiqueta está no topo, à vista`);
 }
 
-/** Um navegador novo; com `quem`, já dentro da demonstração como a pessoa (pela rota, com a senha). Com `comTour`, a
-    pessoa entra como está (o tour da tela começa na primeira visita); sem ele, com os tours das telas já vistos. */
+/** O "visto" dos tours no navegador do visitante (#579), como o `src/dados/demonstracao.ts` guarda. */
+const CHAVE_DOS_TOURS_VISTOS = 'promeiro:demonstracao:tours-vistos';
+const vistosNoNavegador = (p) => p.evaluate((chave) => JSON.parse(localStorage.getItem(chave) ?? '[]'), CHAVE_DOS_TOURS_VISTOS);
+
+/** Um navegador novo (um visitante novo); com `quem`, já dentro da demonstração como a pessoa (pela rota, com a senha).
+    Com `comTour`, o visitante chega sem ter visto tour nenhum (o do Hoje começa sozinho); sem ele, o navegador já viu
+    todos (#579). */
 async function abrir(navegador, url, hash, quem, { comTour = false, ...opcoes } = {}) {
+  const vistos = comTour ? {} : { storageState: { cookies: [], origins: [{ origin: new URL(url).origin, localStorage: [{ name: CHAVE_DOS_TOURS_VISTOS, value: JSON.stringify(TELAS_COM_TOUR) }] }] } };
   const tela = await abrirTela(navegador, { url }, hash || '#', {
     // sem o cabeçalho do Access nem o tour já visto do helper: a pessoa entra pela rota, com a senha
     pessoa: null,
     tour: false,
     tema: 'escuro',
-    contexto: { viewport: { width: 1440, height: 1000 }, timezoneId: FUSO, locale: 'pt-BR', ...opcoes },
+    contexto: { viewport: { width: 1440, height: 1000 }, timezoneId: FUSO, locale: 'pt-BR', ...vistos, ...opcoes },
     async antes({ ctx }) {
       if (!quem) return;
       const r = await ctx.request.post(`${url}api/demo/entrar`, { data: { senha: SENHA, pessoa: quem } });
       assert.equal(r.status(), 200, `entrar como ${quem}`);
-      if (!comTour) assert.equal((await ctx.request.post(`${url}api/eu/tour`, { data: { telas: TELAS_COM_TOUR } })).status(), 200, `os tours vistos de ${quem}`);
     },
   });
   const { ctx, p, erros } = tela;
@@ -230,8 +237,7 @@ async function retrato(pedir) {
 }
 
 async function aEntrada(navegador, url) {
-  // a Marina entra pela tela, com os tours já vistos (o tour da tela tem o teste dele, #434)
-  await (await abrir(navegador, url, '', MARINA)).ctx.close();
+  // o visitante entra pela tela, com os tours já vistos (o tour da tela tem o teste dele, #434)
   const { ctx, p, erros } = await abrir(navegador, url, '', null);
   await p.waitForSelector('.tela-espera[data-espera="demo"]', { timeout: 20000 });
   assert.equal(await p.locator('.espera-pessoa').count(), 0, 'antes da senha, nenhuma pessoa aparece');
@@ -300,6 +306,10 @@ async function escreverEMandar(navegador, url) {
   await capturar(p, '05-escrevendo-escuro');
   await p.click('.escrita-mandar');
   await p.waitForSelector('.escrita-aprovacao[data-aprovacao="em-aprovacao"]', { timeout: 10000 });
+  // #588: na folha, o clique em Roteiros, no topo, leva à lista e muda o endereço
+  await p.click('.barra-topo a.topo-roteiros');
+  await p.waitForSelector('.roteiros-escritos .ficha', { timeout: 15000 });
+  assert.ok(!p.url().includes(`/roteiros/${ID}`), `o topo leva da folha à lista de roteiros (${p.url()})`);
   assert.deepEqual(erros, []);
   await ctx.close();
 }
@@ -395,8 +405,9 @@ async function recomecar(navegador, url, partida) {
   await p.waitForSelector('.hoje, .hoje-bloco, .hoje-grupo, .pagina .barra-topo .etiqueta-da-demo', { timeout: 60000 });
   await p.waitForFunction(() => location.hash === '#/' || location.hash === '', null, { timeout: 60000 });
   await etiquetaNoTopo(p, 'depois de recomeçar');
-  // #434: o recomeçar zerou os tours vistos (o Bento tinha todos): o do Hoje começa sozinho de novo
+  // #434, #579: o recomeçar zerou os tours vistos deste navegador (tinha todos): o do Hoje começa sozinho de novo
   assert.equal(await passoNaTela(p, 30000), 'dia', 'depois de recomeçar, o tour do Hoje começa sozinho');
+  assert.deepEqual(await vistosNoNavegador(p), ['hoje'], 'depois de recomeçar, o navegador só viu o do Hoje');
   await p.keyboard.press('Escape');
   await semTour(p);
   const depois = await retrato(pedir);
@@ -409,16 +420,30 @@ async function recomecar(navegador, url, partida) {
 
 /* ---------- o tour de cada tela (#434) ---------- */
 
-/** Os tours que a pessoa já viu, como o servidor guarda. */
+/** Os tours que a pessoa fictícia viu, no servidor: na demonstração, sempre nenhum (#579). */
 const vistosDe = async (pedir) => (await pedir('/eu')).corpo.toursDasTelas;
 
-/** A primeira visita começa o tour; pular (o Esc e o "pular tour") não volta; o "?" reabre; as setas e o Terminar. */
+/** O "Tour desta tela": pelo "?" no computador, pelo menu do perfil no celular (onde o "?" não aparece). */
+async function abrirOTourDaTela(p, { celular = false } = {}) {
+  if (!celular) return reabrirPeloInterrogacao(p);
+  await p.waitForLoadState('networkidle').catch(() => {});
+  await p.click('.perfil-botao');
+  const botao = p.locator('.perfil-painel [data-tour="desta-tela"]');
+  await botao.waitFor();
+  await botao.scrollIntoViewIfNeeded();
+  await botao.click();
+  return passoNaTela(p);
+}
+
+/** Só o tour do Hoje começa sozinho, na primeira visita do visitante; pular (o Esc e o "pular tour") não volta; as
+    outras telas só abrem pelo "?"; as setas e o Terminar. */
 async function oTourComecaPulaENaoVolta(navegador, url) {
   const { ctx, p, erros, pedir } = await abrir(navegador, url, '', JOANA, { comTour: true });
-  assert.deepEqual(await vistosDe(pedir), [], 'a Joana ainda não viu nenhum tour');
+  assert.deepEqual(await vistosNoNavegador(p), [], 'o visitante ainda não viu nenhum tour');
   assert.equal(await passoNaTela(p), 'dia', 'na primeira visita ao Hoje, o tour começa sozinho, no primeiro passo');
   assert.equal(await p.locator('.tour-balao').getAttribute('aria-label'), 'Tour: Hoje');
-  assert.deepEqual(await vistosDe(pedir), ['hoje'], 'mostrado, o tour do Hoje fica guardado como visto');
+  assert.deepEqual(await vistosNoNavegador(p), ['hoje'], 'mostrado, o tour do Hoje fica guardado como visto no navegador');
+  assert.deepEqual(await vistosDe(pedir), [], 'e não na pessoa fictícia');
   // o tour não segura a tela: o clique passa (o perfil abre e fecha por baixo do tour)
   await p.click('.perfil-botao');
   await p.waitForSelector('.perfil-painel');
@@ -429,15 +454,21 @@ async function oTourComecaPulaENaoVolta(navegador, url) {
   await p.waitForSelector('.hoje-bloco, .hoje-grupo');
   await p.waitForTimeout(2500);
   assert.equal(await p.locator('.tour-balao').count(), 0, 'pulado, o tour do Hoje não volta sozinho');
-  // outra tela, outra primeira visita: o tour dos Roteiros começa; o "pular tour" pula
+  // as outras telas não começam sozinhas: o "?" abre, e o "pular tour" pula
   await p.click('.caminhos-do-topo .topo-roteiros');
-  assert.equal(await passoNaTela(p), 'lista', 'na primeira visita aos Roteiros, o tour deles começa');
+  await p.waitForSelector('.botao-atalhos');
+  await p.waitForTimeout(2500);
+  assert.equal(await p.locator('.tour-balao').count(), 0, 'nos Roteiros, o tour não começa sozinho');
+  assert.equal(await reabrirPeloInterrogacao(p), 'lista', 'o "?" dos Roteiros abre o tour deles');
   await p.locator('.tour-pe .botao-texto', { hasText: 'pular tour' }).click();
   await semTour(p);
-  assert.deepEqual(await vistosDe(pedir), ['hoje', 'roteiros']);
-  // sair do meio do tour para outra tela: o tour da tela de antes sai, e o da nova (a primeira visita) começa
+  assert.deepEqual(await vistosNoNavegador(p), ['hoje', 'roteiros']);
+  // sair do meio do tour para outra tela: o tour da tela de antes sai, e o da nova não começa
+  assert.equal(await reabrirPeloInterrogacao(p), 'lista');
   await p.click('.caminhos-do-topo .topo-pauta');
-  assert.equal(await passoNaTela(p), 'semana', 'a Pauta, na primeira visita');
+  await semTour(p);
+  await p.waitForTimeout(2500);
+  assert.equal(await p.locator('.tour-balao').count(), 0, 'na Pauta, o tour não começa sozinho');
   await p.click('.caminhos-do-topo .topo-hoje');
   await p.waitForSelector('.hoje-bloco, .hoje-grupo');
   await p.waitForTimeout(2000);
@@ -458,13 +489,38 @@ async function oTourComecaPulaENaoVolta(navegador, url) {
   await ctx.close();
 }
 
-/** Cada tela, com quem a vê na demonstração e os passos que essa pessoa recebe, na ordem. `antes` leva até a tela. */
-const fecharOTourDeAntes = async (p) => {
-  // o tour da tela de passagem (se a pessoa ainda não o viu) sai da frente
-  if (!(await passoNaTela(p, 4000).catch(() => null))) return;
-  await p.keyboard.press('Escape');
-  await semTour(p);
-};
+/** #579: o "visto" é do visitante. Dois visitantes na mesma pessoa veem o tour do Hoje; o mesmo visitante, ao trocar de
+    pessoa, não vê de novo. */
+async function doisVisitantesNaMesmaPessoa(navegador, url) {
+  const primeiro = await abrir(navegador, url, '', CAIO, { comTour: true });
+  assert.equal(await passoNaTela(primeiro.p), 'dia', 'o primeiro visitante do Caio vê o tour do Hoje');
+  await primeiro.p.keyboard.press('Escape');
+  await semTour(primeiro.p);
+  const segundo = await abrir(navegador, url, '', CAIO, { comTour: true });
+  assert.equal(await passoNaTela(segundo.p), 'dia', 'o segundo visitante do Caio também vê');
+  assert.deepEqual(await vistosDe(segundo.pedir), [], 'o Caio, no servidor, não viu nenhum');
+  await segundo.p.keyboard.press('Escape');
+  await semTour(segundo.p);
+  assert.deepEqual([...primeiro.erros, ...segundo.erros], []);
+  await segundo.ctx.close();
+  // o primeiro visitante troca para a Helena: o Hoje dela não começa o tour (o visitante já viu o do Hoje)
+  assert.equal((await primeiro.pedir('/demo/entrar', { pessoa: HELENA })).status, 200, 'trocar para a Helena');
+  await primeiro.p.reload();
+  await primeiro.p.waitForSelector('.hoje-bloco, .hoje-grupo');
+  assert.match(await primeiro.p.locator('.perfil-botao').innerText(), /Helena|HS/);
+  await primeiro.p.waitForTimeout(2500);
+  assert.equal(await primeiro.p.locator('.tour-balao').count(), 0, 'a pessoa seguinte do mesmo visitante: o tour do Hoje não começa');
+  assert.equal(await reabrirPeloInterrogacao(primeiro.p), 'dia', 'e o "?" continua à disposição');
+  await primeiro.ctx.close();
+}
+
+/** Cada tela, com quem a vê na demonstração e os passos que essa pessoa recebe, na ordem. `antes` leva até a tela. A
+    Fila e a revisão vão no celular: no computador, o "Tour desta tela" delas abre o tour da revisão de sempre (#436). */
+const CELULAR = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
+const NO_CELULAR_O_TOUR = ['fila', 'revisao'];
+/** Os passos da revisão que só existem no computador, onde nada abre o tour desta tela na demonstração (#579): ele não
+    começa sozinho, e o "Tour desta tela" abre o tour da revisão de sempre (#436). */
+const PASSOS_SO_NO_COMPUTADOR_DA_REVISAO = ['revisao/claquete', 'revisao/artes', 'revisao/salvo'];
 const TOURS = [
   ['hoje', HELENA, '', ['dia', 'aprovar', 'escrevendo', 'voltou', 'caminhos']],
   ['hoje', TEO, '', ['dia', 'meus', 'chegou', 'caminhos']],
@@ -475,12 +531,13 @@ const TOURS = [
   ['escrita', HELENA, '#/roteiros/demo-cozinha-aberta', ['folha', 'texto', 'tipo', 'artes', 'aprovar', 'comentar']],
   ['escrita', TEO, '#/roteiros/demo-cozinha-aberta', ['folha', 'artes', 'comentar']],
   ['fila', TEO, '#/designer', ['chegar', 'conta', 'dia', 'ficha']],
-  ['revisao', TEO, '#/designer', ['claquete', 'artes', 'proximo', 'salvo'], async (p) => (await fecharOTourDeAntes(p), p.locator('.ficha-acoes .botao').first().click())],
+  // no celular, a revisão só tem a âncora do Próximo (#579: no computador, o "Tour desta tela" abre o tour da revisão)
+  ['revisao', TEO, '#/designer', ['proximo'], (p) => p.locator('.ficha-acoes .botao').first().click()],
   ['producoes', LIA, '#/designer/producoes', ['visoes', 'bloco', 'pegar', 'abrir', 'filtros']],
   ['producoes', RUI, '#/editor/producoes', ['visoes', 'bloco', 'abrir', 'filtros']],
-  ['card', LIA, '#/designer/producoes', ['cabeca', 'texto', 'artes', 'conversa', 'etapa'], async (p) => (await fecharOTourDeAntes(p), p.locator('.quadro-coluna[data-coluna="entrada"] .prod-card', { hasText: 'PRIMEIRA PAGINA' }).locator('.prod-claquete').first().click())],
+  ['card', LIA, '#/designer/producoes', ['cabeca', 'texto', 'artes', 'conversa', 'etapa'], (p) => p.locator('.quadro-coluna[data-coluna="entrada"] .prod-card', { hasText: 'PRIMEIRA PAGINA' }).locator('.prod-claquete').first().click()],
   // #459: no card do editor, o Roteiro começa recolhido: o passo do texto não aparece
-  ['card', RUI, '#/editor/producoes', ['cabeca', 'artes', 'conversa'], async (p) => (await fecharOTourDeAntes(p), p.locator('.prod-card .prod-claquete').first().click())],
+  ['card', RUI, '#/editor/producoes', ['cabeca', 'artes', 'conversa'], (p) => p.locator('.prod-card .prod-claquete').first().click()],
   ['pauta', PAULA, `#/pauta/dia/${hoje}`, ['semana', 'minha', 'escalar', 'dia', 'montar']],
   ['pauta', RUI, `#/pauta/dia/${hoje}`, ['semana', 'minha', 'dia']],
   ['montar', PAULA, '#/pauta/montar', ['dias', 'claquetes', 'posicao', 'recado', 'publicar']],
@@ -495,17 +552,31 @@ async function osPassosDeCadaTela(navegador, url, soDe = null) {
   for (const [tela, quem, hash, esperados, antes] of TOURS) {
     if (soDe && !soDe.includes(tela)) continue;
     const onde = `${tela} · ${quem.split('@')[0]}`;
-    const { ctx, p, erros } = await abrir(navegador, url, hash, quem, { comTour: true });
+    // só o do Hoje começa sozinho (#579); os outros abrem pelo "Tour desta tela"
+    const celular = NO_CELULAR_O_TOUR.includes(tela);
+    const { ctx, p, erros } = await abrir(navegador, url, hash, quem, { comTour: tela === 'hoje', ...(celular ? CELULAR : {}) });
     if (antes) await antes(p);
     cat ??= await catalogo(p);
-    const ids = await andarPeloTour(p, cat[tela], onde, { capturar: CAPTURAS ? (id) => capturar(p, `tour-${tela}-${quem.split('.')[0]}-${id}-escuro`) : null });
+    if (tela !== 'hoje') {
+      // o card e a revisão chegam depois do clique do `antes`: o menu aberto antes disso fecharia na troca
+      if (tela === 'card') await p.waitForSelector('.card-aberto', { timeout: 20000 });
+      if (tela === 'revisao') await p.waitForSelector('.info-da-revisao', { timeout: 20000 });
+      // com o card aberto por cima, o botão "?" fica atrás dele: a tecla "?" abre o mesmo cartão (fora do campo da
+      // conversa, que o card do editor abre com o foco)
+      if (tela === 'card') {
+        await p.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
+        await p.keyboard.press('?');
+        await p.locator('.atalhos-cartao [data-tour="desta-tela"]').click();
+      } else await abrirOTourDaTela(p, { celular });
+    }
+    const ids = await andarPeloTour(p, cat[tela], onde, { minimo: celular ? 1 : 3, capturar: CAPTURAS ? (id) => capturar(p, `tour-${tela}-${quem.split('.')[0]}-${id}-escuro`) : null });
     assert.deepEqual(ids, esperados, `${onde}: os passos, na ordem`);
     for (const id of ids) visto.set(`${tela}/${id}`, true);
     assert.deepEqual(erros, [], onde);
     await ctx.close();
   }
   if (soDe) return;
-  const todos = Object.entries(cat).filter(([tela]) => !TELAS_FORA_DA_DEMO.includes(tela)).flatMap(([tela, passos]) => passos.map((x) => `${tela}/${x.id}`));
+  const todos = Object.entries(cat).filter(([tela]) => !TELAS_FORA_DA_DEMO.includes(tela)).flatMap(([tela, passos]) => passos.map((x) => `${tela}/${x.id}`)).filter((x) => !PASSOS_SO_NO_COMPUTADOR_DA_REVISAO.includes(x));
   assert.deepEqual(todos.filter((x) => !visto.has(x)), [], 'todo passo do catálogo apareceu na tela para alguém (a âncora existe)');
   assert.deepEqual(Object.keys(cat).sort(), [...TELAS_COM_TOUR].sort(), 'as telas com tour');
 }
@@ -532,19 +603,19 @@ async function oTourSegueOPapel(navegador, url) {
 
 /** No celular e no claro: o tour começa, cabe na tela e nada vaza (as mesmas conferências, com os passos que cabem). */
 async function oTourNoCelularENoClaro(navegador, url) {
-  const celular = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
-  // quem ainda não viu o tour destas telas nos testes de antes: aqui ele também começa sozinho
+  // o do Hoje começa sozinho para o visitante novo; os outros abrem pelo "Tour desta tela" (#579)
   const casos = [
-    ['hoje', DAVI, '', { ...celular }, 'celular-escuro'],
-    ['producoes', DAVI, '#/designer/producoes', { ...celular, colorScheme: 'light' }, 'celular-claro'],
-    ['pauta', BENTO, `#/pauta/dia/${hoje}`, { ...celular }, 'celular-escuro'],
-    ['escrita', JOANA, '#/roteiros/demo-cozinha-aberta', { ...celular, colorScheme: 'light' }, 'celular-claro'],
+    ['hoje', DAVI, '', { ...CELULAR }, 'celular-escuro'],
+    ['producoes', DAVI, '#/designer/producoes', { ...CELULAR, colorScheme: 'light' }, 'celular-claro'],
+    ['pauta', BENTO, `#/pauta/dia/${hoje}`, { ...CELULAR }, 'celular-escuro'],
+    ['escrita', JOANA, '#/roteiros/demo-cozinha-aberta', { ...CELULAR, colorScheme: 'light' }, 'celular-claro'],
     ['hoje', IGOR, '', { colorScheme: 'light' }, 'claro'],
     ['montar', BENTO, '#/pauta/montar', { colorScheme: 'light' }, 'claro'],
   ];
   for (const [tela, quem, hash, opcoes, nome] of casos) {
-    const { ctx, p, erros } = await abrir(navegador, url, hash, quem, { comTour: true, ...opcoes });
+    const { ctx, p, erros } = await abrir(navegador, url, hash, quem, { comTour: tela === 'hoje', ...opcoes });
     const cat = await catalogo(p);
+    if (tela !== 'hoje') await abrirOTourDaTela(p, { celular: !!opcoes.isMobile });
     const ids = await andarPeloTour(p, cat[tela], `${tela} · ${nome}`, { minimo: 2, capturar: CAPTURAS ? (id) => capturar(p, `tour-${tela}-${id}-${nome}`) : null });
     assert.ok(ids.length >= 2, `${tela} · ${nome}: ${ids.join(', ')}`);
     assert.deepEqual(erros, [], `${tela} · ${nome}`);
@@ -607,6 +678,7 @@ const TELAS_DA_VARREDURA = [
   ['as Campanhas', NARA, '#/campanhas'],
   ['a Pauta', PAULA, `#/pauta/dia/${hoje}`],
   ['o Montar a pauta', PAULA, '#/pauta/montar'],
+  ['a conferência do publicar', PAULA, '#/pauta/montar', async (p) => (await p.getByRole('button', { name: /Conferir e publicar/ }).click(), p.waitForSelector('.conferir', { timeout: 20000 }))],
   ['o endereço dos Filmes', TEO, '#/filmes'],
   ...['pessoas', 'atracoes', 'edicao', 'arte', 'filmes', 'trello', 'teams', 'sistema', 'historico', 'portainer', 'andamento'].map((pagina) => [`a Configuração › ${pagina}`, BENTO, `#/configuracao/${pagina}`]),
   ['o menu do perfil', TEO, '', async (p) => (await p.click('.perfil-botao'), p.waitForSelector('.perfil-painel'))],
@@ -628,6 +700,8 @@ async function nadaDeConectorNemDeNomeReal(navegador, url) {
   for (const [modo, opcoes] of [['computador', {}], ['celular', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }]]) {
     for (const [nome, quem, hash, antes] of TELAS_DA_VARREDURA) {
       if (modo === 'celular' && !NO_CELULAR.includes(nome)) continue;
+      // TELAS=<regex do nome>: só as telas que casam (para conferir depressa, com a máquina cheia)
+      if (process.env.TELAS && !new RegExp(process.env.TELAS).test(nome)) continue;
       const { ctx, p, erros } = await abrir(navegador, url, hash, quem, opcoes);
       // dentro da demonstração (a etiqueta existe; na folha, a barra do topo pode estar fora da janela)
       await p.waitForSelector('.etiqueta-da-demo', { state: 'attached', timeout: 20000 });
@@ -637,6 +711,9 @@ async function nadaDeConectorNemDeNomeReal(navegador, url) {
       await p.waitForTimeout(500);
       for (const a of await citacoes(p, proibido)) achados.push(`${nome} (${modo}) · ${a}`);
       assert.equal(await p.getByText('Esta tela não abriu').count(), 0, `${nome} (${modo}): a tela abriu`);
+      // #582: o logo do Trello é imagem (não tem texto): sem o Trello, nenhuma tela o desenha, e nenhum card diz "sem card"
+      assert.equal(await p.locator('.logo-do-trello').count(), 0, `${nome} (${modo}): sem o logo do Trello`);
+      assert.equal(await p.locator('.prod-sem-card, .prod-leve-sem-card').count(), 0, `${nome} (${modo}): sem "sem card"`);
       assert.deepEqual(erros, [], `${nome} (${modo})`);
       telas += 1;
       await ctx.close();
@@ -757,6 +834,67 @@ async function osFilmesNaoAparecem(navegador, url) {
   await ctx.close();
 }
 
+/**
+ * #583: as telas sem dado nem função (Duplicadas e Padeiros, Correção de grafia, Roteiros do editor) não aparecem no menu
+ * nem no topo, e o endereço delas leva ao Hoje; e nenhum caminho do topo ou do menu de quem usa leva a uma tela vazia.
+ */
+async function semTelaSemFuncao(navegador, url) {
+  // a tela inteira sem o que mostrar (um dia sem nada na Pauta ou uma busca sem resultado não contam)
+  const vazia = '.fila-vazia, .meus-vazio, .camp-nada, .cad-vazio';
+  const noHoje = (p) => p.waitForFunction(() => location.hash === '#/' || location.hash === '');
+  // o endereço das três telas leva ao Hoje, com o aviso
+  for (const [quem, hash] of [[BENTO, '#/cadastros/duplicadas'], [BENTO, '#/cadastros/padeiros'], [BENTO, '#/configuracao/grafia'], [RUI, '#/editor']]) {
+    const { ctx, p, erros } = await abrir(navegador, url, hash, quem);
+    await noHoje(p);
+    await p.waitForSelector('.hoje-bloco, .hoje-grupo', { timeout: 20000 });
+    assert.deepEqual(erros, [], hash);
+    await ctx.close();
+  }
+  // a Configuração › Edição não oferece a Correção de grafia
+  {
+    const { ctx, p } = await abrir(navegador, url, '#/configuracao/edicao', BENTO);
+    await p.locator('.cfg-grade').waitFor({ timeout: 20000 });
+    assert.equal(await p.locator('.cfg-secao[data-secao="grafia"]').count(), 0, 'a Edição sem a Correção de grafia');
+    await ctx.close();
+  }
+  // cada pessoa: os caminhos do topo e os links do menu do perfil
+  let caminhos = 0;
+  for (const quem of [BENTO, NARA, TEO, RUI, MARINA, HELENA, PAULA]) {
+    const { ctx, p, erros } = await abrir(navegador, url, '', quem);
+    await p.waitForSelector('.barra-topo .caminhos-do-topo a', { timeout: 20000 });
+    const hrefs = await p.locator('.barra-topo .caminhos-do-topo a').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
+    assert.ok(!hrefs.includes('#/editor'), `${quem}: sem os Roteiros do editor no topo`);
+    for (const href of hrefs) {
+      await p.goto(`${url}${href}`);
+      await p.waitForLoadState('networkidle').catch(() => {});
+      await p.waitForTimeout(600);
+      assert.equal(await p.locator('.etiqueta-da-demo').count() > 0, true, `${quem} ${href}: dentro da demonstração`);
+      assert.equal(await p.locator(vazia).count(), 0, `${quem} ${href}: o caminho do topo leva a uma tela vazia`);
+      assert.equal(await p.getByText('Esta tela não abriu').count(), 0, `${quem} ${href}: a tela abriu`);
+      caminhos += 1;
+    }
+    await p.goto(`${url}#/`);
+    await p.click('.perfil-botao');
+    await p.waitForSelector('.perfil-painel');
+    const itens = await p.locator('.perfil-painel .perfil-link').allInnerTexts();
+    for (const t of itens) assert.doesNotMatch(t, /Duplicadas e Padeiros|Correção de grafia/, `${quem}: o menu do perfil`);
+    const seguem = itens.filter((t) => !/Tour desta tela/.test(t));
+    for (let i = 0; i < seguem.length; i++) {
+      await p.locator('.perfil-painel .perfil-link:not([data-tour="desta-tela"])').nth(i).click();
+      await p.waitForLoadState('networkidle').catch(() => {});
+      await p.waitForTimeout(600);
+      assert.equal(await p.locator(vazia).count(), 0, `${quem}: o link "${seguem[i].split('\n')[0]}" do menu leva a uma tela vazia`);
+      caminhos += 1;
+      await p.goto(`${url}#/`);
+      await p.click('.perfil-botao');
+      await p.waitForSelector('.perfil-painel');
+    }
+    assert.deepEqual(erros, [], quem);
+    await ctx.close();
+  }
+  return caminhos;
+}
+
 /** A demonstração recém-recomeçada, no escuro: o Hoje, os Roteiros, as Produções e a Pauta. */
 async function capturasDaPartida(navegador, url) {
   if (!CAPTURAS) return;
@@ -795,16 +933,25 @@ async function principal() {
     assert.equal(semSessao.status, 401, 'o cabeçalho do Access e o perfil local não entram');
     console.log('ok: subiu como na produção, com DEMO=1: banco à parte, conectores ignorados, nada do modo de teste');
 
-    // SO=varredura: só a varredura das telas (#436, #437), para conferir depressa
+    // SO=varredura: só a varredura das telas (#436, #437) e a conferência das telas sem função (#583), para conferir depressa
     if (process.env.SO === 'varredura') {
       const telas = await nadaDeConectorNemDeNomeReal(navegador, vite.url);
       console.log(`ok: a varredura de ${telas} telas (computador e celular)`);
+      console.log(`ok: ${await semTelaSemFuncao(navegador, vite.url)} caminhos do topo e do menu (#583), nenhum leva a tela vazia`);
       return;
     }
     // SO=tours-producoes: só os tours das Produções e do card, para conferir depressa
     if (process.env.SO === 'tours-producoes') {
       await osPassosDeCadaTela(navegador, vite.url, ['producoes', 'card']);
       console.log('ok: os tours das Produções e do card');
+      return;
+    }
+    // SO=visitante: só o "visto" do visitante (#579): o tour do Hoje, os dois visitantes, o celular e o claro
+    if (process.env.SO === 'visitante') {
+      await oTourComecaPulaENaoVolta(navegador, vite.url);
+      await doisVisitantesNaMesmaPessoa(navegador, vite.url);
+      await oTourNoCelularENoClaro(navegador, vite.url);
+      console.log('ok: o "visto" do visitante, o tour do Hoje, o celular e o claro');
       return;
     }
     // SO=tours:revisao,escrita: só os tours das telas que a lista diz
@@ -832,7 +979,9 @@ async function principal() {
     await recomecar(navegador, vite.url, partida);
     console.log('ok: o recomeçar, só do administrador, voltou aos dados de partida');
     await oTourComecaPulaENaoVolta(navegador, vite.url);
-    console.log('ok: o tour da tela começa na primeira visita, pula (Esc e "pular tour"), não volta, e o "?" reabre; as setas andam');
+    console.log('ok: só o tour do Hoje começa sozinho, na primeira visita do visitante; pula (Esc e "pular tour"), não volta; o "?" abre os outros; as setas andam');
+    await doisVisitantesNaMesmaPessoa(navegador, vite.url);
+    console.log('ok: o "visto" é do visitante: dois visitantes no Caio veem o tour do Hoje, e a pessoa seguinte do mesmo visitante não');
     await osPassosDeCadaTela(navegador, vite.url);
     console.log(`ok: os ${TOURS.length} tours, tela a tela e papel a papel: toda âncora está na tela, o balão cabe e nada vaza`);
     await oTourSegueOPapel(navegador, vite.url);
@@ -851,6 +1000,7 @@ async function principal() {
     console.log('ok: o "Tour desta tela" é um botão só no "?" (na Fila, o tour da revisão) e está no menu do perfil, também no celular');
     await osFilmesNaoAparecem(navegador, vite.url);
     console.log('ok: os Filmes não aparecem na demonstração, e o endereço deles leva ao Hoje');
+    console.log(`ok: ${await semTelaSemFuncao(navegador, vite.url)} caminhos do topo e do menu (#583): sem as telas sem função, nenhum leva a tela vazia, e o endereço delas leva ao Hoje`);
     assert.doesNotMatch(servidor.log(), /ECONNREFUSED|ENOTFOUND|\.invalid/, 'nada tentou sair para os conectores');
     console.log('ok: nenhum pedido saiu para os conectores');
   } catch (e) {

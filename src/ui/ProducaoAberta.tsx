@@ -71,11 +71,11 @@ import { Vagas } from './vagas';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { BolinhaDeEstado, BotaoDeIncluir, Interruptor, RelativoAMao, tracoDe, Vazio } from './pecas';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
-import { Bolinha, ArtesEmDuvida, ArtesForaDoCard, ComPosterDoFilme, ListaDeAlteracoes, MaisArte, PessoaNoCard, TituloDoCard, type PessoaDoCard } from './pecasDoCard';
+import { Bolinha, ArtesEmDuvida, ArtesForaDoCard, ComPosterDoFilme, FaltaRevisar, ListaDeAlteracoes, MaisArte, PessoaNoCard, TituloDoCard, type PessoaDoCard } from './pecasDoCard';
 import { GrifoDaPrioridade } from './GrifoDaPrioridade';
 import { EtiquetasDoCard, type EtiquetaComTom } from './Etiquetas';
 import { automaticasDaArte, automaticasDaEdicao, etiquetaComparavel } from '../modelo/etiquetas';
-import { contaAsProntas, contaDasProntas, separarAsAlteracoes } from '../modelo/alteracoes';
+import { contaAsProntas, contaDasProntas, oQueFaltava, separarAsAlteracoes, textoDoQueFaltava } from '../modelo/alteracoes';
 import { nomeDaColada, recusaDoAnexo } from '../modelo/anexosDoCard';
 import type { ArquivoDaConversa } from '../modelo/arquivosDaConversa';
 import { REGRA_DAS_BASES } from '../modelo/basesDaEdicao';
@@ -1227,12 +1227,14 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   const mudarAEtapa = (etapa: ColunaDoBloco) => {
     if (etapa === card.etapa) return;
     const antes = card;
+    // #566: entregue, a caixinha diz o que ficou sem marcar (as artes lidas agora; sem elas, as do card da tela)
+    const faltava = etapa === 'entregue' ? textoDoQueFaltava(oQueFaltava(comAsArtes ? todasAsArtes : (card.artes.lista ?? []))) : '';
     mudou({ ...card, etapa });
     setRecusa('');
     mudarEtapaDaProducao(card.id, etapa).then(
       (r) => {
         if (r.producao) mudou(r.producao);
-        setDesfazivel({ texto: <>Mudou para <b>{ROTULO_DA_COLUNA[etapa]}</b></>, etapa: true, vez: Date.now() });
+        setDesfazivel({ texto: <>Mudou para <b>{ROTULO_DA_COLUNA[etapa]}</b>{faltava && ` com ${faltava}`}</>, etapa: true, vez: Date.now() });
       },
       (e) => {
         mudou(antes);
@@ -1518,6 +1520,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
                   />
                 )}
                 {/* #391: o marcador (o status lido do Trello) saiu daqui: repetia o Status, que já está nas etiquetas */}
+                {/* #571: o roteiro ainda espera a revisão: o aviso junto do Status, com o caminho para ela */}
+                {card.faltaRevisar && <FaltaRevisar roteiro={card.faltaRevisar} />}
               </span>
             </div>
           </div>

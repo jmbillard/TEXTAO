@@ -8,6 +8,7 @@ const PARTES = [
   { nome: 'produtor-da-edicao', arquivo: 'produtor-da-edicao.cjs', papel: 'Produtor da edição' },
   { nome: 'administrador', arquivo: 'administrador.cjs', papel: 'Administrador' },
   { nome: 'escala', arquivo: 'escala.cjs', papel: 'a Minha escala' },
+  { nome: 'folga', arquivo: 'folga.cjs', papel: 'o Designer de folga' },
 ];
 
 module.exports = { PARTES };

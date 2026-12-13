@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { mudarApelido } from '../dados/apelidos';
-import type { AlvoDoApelido, ArteDoCard, ArteEmDuvida } from '../dados/armazenamento';
+import { pode, type AlvoDoApelido, type ArteDoCard, type ArteEmDuvida } from '../dados/armazenamento';
 import type { Comentario } from '../modelo/comentarios';
 import { corDe, iniciais, primeiroNome } from '../dados/cores';
 import { semOPrefixo } from '../modelo/alteracoes';
@@ -94,6 +94,17 @@ export function BalaoDaPessoa({ p, ancora, tirar, trocar, fechar }: { p: PessoaD
     reserva do app, o ícone do filme sobre o papel tingido: nunca o quadrado vazio nem a imagem quebrada. */
 /** As imagens de pôster que já carregaram nesta visita: de novo na tela (a troca para a Lista), entram direto. */
 const postersCarregados = new Set<string>();
+
+/** #571: o card cujo roteiro ainda espera a revisão (o envio herdado): "falta revisar". Para quem revisa, o texto leva
+    à revisão do roteiro na fila; para os outros, é só o aviso. O mesmo no Chegou do Hoje e no card aberto. */
+export function FaltaRevisar({ roteiro }: { roteiro: string }) {
+  if (!pode('revisar')) return <span className="falta-revisar">falta revisar</span>;
+  return (
+    <a className="falta-revisar botao-texto" href={`#/r/${encodeURIComponent(roteiro)}`} title="Abrir a revisão do roteiro">
+      falta revisar
+    </a>
+  );
+}
 
 export function PosterDoFilme({ src, reserva = false }: { src?: string | null; reserva?: boolean }) {
   const [falhou, setFalhou] = useState(false);
