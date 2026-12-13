@@ -10,6 +10,7 @@ const revisao = (mais: Partial<EstadoDaRevisao> = {}): EstadoDaRevisao => ({
   envio: undefined,
   envioAoTrello: true,
   trelloConectado: true,
+  servidor: true,
   tour: false,
   leitura: false,
   liberado: true,
@@ -148,7 +149,7 @@ describe('a pergunta da produção', () => {
   });
 
   it('sem o envio ligado, não há o que perguntar', () => {
-    expect(decidirOBotao(revisao({ naProducao: true, envioAoTrello: false, trelloConectado: false, ordem: FILA }))).toMatchObject({
+    expect(decidirOBotao(revisao({ naProducao: true, envioAoTrello: false, ordem: FILA }))).toMatchObject({
       rotulo: 'Próximo',
       travado: false,
       acao: 'proximo',
@@ -160,28 +161,41 @@ describe('a pergunta da produção', () => {
 describe('sem o Trello (ADR 0013: o PROMeiro primeiro, conectores opcionais)', () => {
   const semTrello = (mais: Partial<EstadoDaRevisao> = {}) => revisao({ envioAoTrello: false, trelloConectado: false, ...mais });
 
-  it('o roteiro novo, com o próximo: o botão é o Próximo', () => {
+  it('o roteiro novo: Enviar, que cria a Produção no PROMeiro, sem falar do card nem do Trello (#584)', () => {
     expect(decidirOBotao(semTrello({ ordem: FILA }))).toMatchObject({
       visivel: true,
-      rotulo: 'Próximo',
-      dica: 'ANTES (Ctrl+Enter)',
+      rotulo: 'Enviar',
+      dica: 'Cria a Produção com as artes do roteiro · complexidade Média e abre ANTES (Ctrl+Enter)',
       travado: false,
-      acao: 'proximo',
-      icone: 'seta',
-      vaiMandar: false,
+      acao: 'mandar',
+      icone: null,
+      vaiMandar: true,
       noTrello: false,
     });
+    expect(decidirOBotao(semTrello())).toMatchObject({ visivel: true, rotulo: 'Enviar', acao: 'mandar' });
   });
 
-  it('o roteiro novo, sem o próximo: nada para mandar nem para abrir, e o botão some', () => {
-    expect(decidirOBotao(semTrello())).toMatchObject({ visivel: false, rotulo: 'Próximo', travado: false, acao: 'nada', icone: 'seta' });
+  it('já enviado (a Produção nasceu): Próximo, sem o botão do Trello ao lado (#584)', () => {
+    expect(decidirOBotao(semTrello({ envio: { estado: 'enviado' }, ordem: FILA }))).toMatchObject({ rotulo: 'Próximo', acao: 'proximo', icone: 'seta', vaiMandar: false, noTrello: false });
   });
 
-  it('a versão que herdou a Produção: Atualizar, mesmo sem o Trello (#426)', () => {
+  it('o envio sem o Trello deu erro: "Tentar de novo"', () => {
+    expect(decidirOBotao(semTrello({ envio: { estado: 'erro', erro: 'o servidor não respondeu' } }))).toMatchObject({ rotulo: 'Tentar de novo', acao: 'mandar', erro: true, icone: null });
+  });
+
+  it('sem o servidor (o roteiro só no navegador), não há para onde mandar: o botão é o Próximo', () => {
+    expect(decidirOBotao(semTrello({ servidor: false, ordem: FILA }))).toMatchObject({ rotulo: 'Próximo', acao: 'proximo', vaiMandar: false });
+  });
+
+  it('o Trello configurado sem a lista do envio continua no Próximo: a tela diz o que falta', () => {
+    expect(decidirOBotao(revisao({ envioAoTrello: false, ordem: FILA }))).toMatchObject({ rotulo: 'Próximo', acao: 'proximo', vaiMandar: false });
+  });
+
+  it('a versão que herdou a Produção: Atualizar, mesmo sem o Trello (#426), e a dica fala da Produção', () => {
     expect(decidirOBotao(semTrello({ envio: { estado: 'herdado' } }))).toMatchObject({
       visivel: true,
       rotulo: 'Atualizar',
-      dica: 'Leva as artes desta versão ao card que já existe · complexidade Média (Ctrl+Enter)',
+      dica: 'Leva as artes desta versão à Produção que já existe · complexidade Média (Ctrl+Enter)',
       travado: false,
       acao: 'mandar',
       icone: null,
@@ -269,6 +283,8 @@ describe('o aviso depois do envio (avisoDoEnvio)', () => {
   it('foi para o Trello, ou só para a Produção sem o card (#426)', () => {
     expect(avisoDoEnvio({ estado: 'enviado', url: 'https://trello.com/c/x' }, true)).toBe('Foi para o Trello.');
     expect(avisoDoEnvio({ estado: 'enviado' }, false)).toBe('As artes foram para a Produção.');
+    // #584: o roteiro de fora sem o Trello: a Produção nasce no Enviar
+    expect(avisoDoEnvio({ estado: 'enviado', nasceu: true }, false)).toBe('A Produção nasceu na Entrada da arte.');
   });
 
   it('a claquete que já tinha entrado pelo upload antigo', () => {

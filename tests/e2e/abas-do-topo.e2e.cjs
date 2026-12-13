@@ -9,6 +9,9 @@
 // o nome passa de uma aba para a outra, nenhum nome à vista (opacidade acima de 0,5) fica cortado em nenhum quadro.
 // Antes, o nome ficava inteiro na cor enquanto a coluna dele ainda abria: "Fil", "Produçõ", "Campanh".
 //
+// A barra é uma só por pessoa (#587), a do papel, em todas as telas: a de cada um tem os mesmos caminhos no Hoje, na
+// Pauta e nos Roteiros (e nas outras telas da lista), e quem não é designer não ganha Fila, Produções nem Campanhas na Pauta.
+//
 // Pessoas fictícias. Com CAPTURAS=pasta, as capturas do topo (densidade 2). Precisa do Playwright com o Chromium:
 // NODE_PATH=$(npm root -g) npm run e2e:abas-do-topo
 const assert = require('node:assert/strict');
@@ -32,9 +35,26 @@ const CELULAR = 390;
 const TELAS = [
   [CHEFE, 'admin', [['hoje', '#/'], ['fila', '#/designer'], ['producoes', '#/designer/producoes'], ['campanhas', '#/campanhas'], ['roteiros', '#/roteiros'], ['pauta', '#/pauta'], ['filmes', '#/filmes'], ['configuracao', '#/configuracao'], ['cadastros', '#/cadastros']]],
   [LIA, 'designer', [['hoje', '#/'], ['fila', '#/designer'], ['producoes', '#/designer/producoes'], ['campanhas', '#/campanhas'], ['roteiros', '#/roteiros'], ['pauta', '#/pauta']]],
-  [BRUNO, 'editor', [['hoje', '#/'], ['producoes', '#/editor/producoes'], ['roteiros', '#/editor'], ['pauta', '#/pauta']]],
-  [RITA, 'redator', [['hoje', '#/'], ['roteiros', '#/redator'], ['pauta', '#/pauta']]],
+  [BRUNO, 'editor', [['hoje', '#/'], ['producoes', '#/editor/producoes'], ['roteiros', '#/editor'], ['pauta', '#/pauta'], ['configuracao', '#/configuracao']]],
+  [RITA, 'redator', [['hoje', '#/'], ['roteiros', '#/redator'], ['roteiros-da-designer', '#/roteiros'], ['pauta', '#/pauta']]],
 ];
+
+/** A barra de cada papel (#587), a mesma em todas as telas: os caminhos, na ordem do topo. */
+// sem os Filmes ligados, a da Designer fica sem o caminho dos Filmes
+const DA_DESIGNER = ['topo-hoje', 'topo-agenda', 'topo-producoes', 'topo-campanhas', 'topo-roteiros', 'topo-pauta'];
+const BARRA = {
+  admin: DA_DESIGNER,
+  designer: DA_DESIGNER,
+  editor: ['topo-hoje', 'topo-producoes', 'topo-roteiros', 'topo-pauta'],
+  redator: ['topo-hoje', 'topo-roteiros', 'topo-pauta'],
+};
+
+/** O caminho aberto em cada tela; a Configuração e os Cadastros não são caminho. */
+const ABERTO = { hoje: 'topo-hoje', fila: 'topo-agenda', producoes: 'topo-producoes', campanhas: 'topo-campanhas', roteiros: 'topo-roteiros', 'roteiros-da-designer': 'topo-roteiros', pauta: 'topo-pauta' };
+
+/** Os caminhos da barra à vista e o aberto. */
+const caminhosDaBarra = (p) =>
+  p.locator('.barra-topo nav.caminhos-do-topo > a').evaluateAll((as) => ({ caminhos: as.map((a) => a.classList[0]), aberto: as.find((a) => a.classList.contains('aberto'))?.classList[0] ?? null }));
 
 /** Os textos à vista da barra do topo que estão cortados: pela própria caixa, por um pai que corta ou pela janela. */
 const cortesNoTopo = (p) =>
@@ -178,6 +198,12 @@ async function capturarATroca(b, s) {
               const onde = `${quem}, ${tela}, ${largura} px, ${modo}`;
               assert.deepEqual(await cortesNoTopo(p), [], `${onde}: nenhum texto do topo cortado`);
               conferidas++;
+              if (largura === 1440) {
+                const barra = await caminhosDaBarra(p);
+                assert.deepEqual(barra.caminhos, BARRA[quem], `${onde}: a barra do papel, a mesma em todas as telas (#587)`);
+                // sem os Filmes ligados, o #/filmes leva ao Hoje
+                if (tela !== 'filmes') assert.equal(barra.aberto, ABERTO[tela] ?? null, `${onde}: o caminho da tela aberto`);
+              }
               if (modo === 'claro' && (tela === 'hoje' || quem === 'admin') && [1280, 1440, 820].includes(largura)) await capturar(p, `topo-${quem}-${tela}-${largura}-${modo}`, largura);
             }
           }

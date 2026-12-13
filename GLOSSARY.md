@@ -160,7 +160,8 @@ O passo em que o Roteiro escrito no PROMeiro é aprovado ou reprovado pelo **apr
 de novo) → **aprovado**. Ao reprovar, o aprovador pode deixar **comentários** presos aos trechos, um motivo geral ou
 nada. A aprovação faz a **Produção** nascer, ligada ao roteiro: na Entrada da arte e na Pauta, **para escalar**; com o
 Trello conectado, o card nasce lá também. O texto mudado depois de aprovado vira uma versão nova, que pede aprovação
-de novo, e a Produção continua onde está. O roteiro que chega de fora não passa por ela (ADR 0013).
+de novo, e a Produção continua onde está. O roteiro que chega de fora não passa por ela (ADR 0013): a Produção dele
+nasce no Enviar da revisão, com o card no Trello quando há o Trello, e só no PROMeiro quando não há (#584).
 No servidor (#426), aprovar põe a cópia na fila (o roteiro que a arte revisa, "herdado": a Produção já existe, e a
 revisão leva as artes a ela, ao card quando há) e faz a Produção nascer na Entrada da praça do roteiro, com as artes do
 texto aprovado. Com o Trello, o card nasce na lista de entrada da praça (o envio de sempre) e a ligação fica guardada;

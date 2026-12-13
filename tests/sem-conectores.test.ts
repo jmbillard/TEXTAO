@@ -178,7 +178,7 @@ describe('o ícone da página das praças (#582)', () => {
 
 describe('o botão da revisão (#582)', () => {
   const revisao = (trelloConectado: boolean, mais: Partial<EstadoDaRevisao> = {}): EstadoDaRevisao => ({
-    envio: undefined, envioAoTrello: true, trelloConectado, tour: false, leitura: false, liberado: true, v2: true, naProducao: false, ordem: [],
+    envio: undefined, envioAoTrello: true, trelloConectado, servidor: true, tour: false, leitura: false, liberado: true, v2: true, naProducao: false, ordem: [],
     eu: { email: 'bia@exemplo.com', roteiro: 'atual' }, presenca: {}, complexidade: 'Média', atalho: 'Ctrl+Enter', ...mais,
   });
 

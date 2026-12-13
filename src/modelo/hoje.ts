@@ -155,6 +155,26 @@ export function caminhosDoPapel(permissoes: readonly Permissao[]): IdDoCaminho[]
   return (Object.keys(usa) as IdDoCaminho[]).filter((id) => usa[id]);
 }
 
+/** Os caminhos da barra do topo de cada área, na ordem do topo (#238). A barra é a da área do papel (`areaDoHoje`). */
+const CAMINHOS_DA_BARRA: Record<Area, readonly IdDoCaminho[]> = {
+  designer: ['hoje', 'agenda', 'producoes', 'filmes', 'campanhas', 'roteiros', 'pauta'],
+  editor: ['hoje', 'producoes', 'roteiros', 'pauta'],
+  redator: ['hoje', 'roteiros', 'pauta'],
+};
+
+export const caminhosDaBarra = (area: Area): readonly IdDoCaminho[] => CAMINHOS_DA_BARRA[area];
+
+/**
+ * O caminho que a tela abre na barra do papel (#587): cada pessoa tem uma barra só, a da área do papel, em todas as
+ * telas, e a tela só abre o caminho dela quando ele está nessa barra. `daArea` é a área da lista que a tela mostra (os
+ * Roteiros e as Produções têm uma por área): numa lista de outra área, o caminho fica aberto com o clique que leva à do
+ * papel (`dentro`).
+ */
+export function caminhoNaBarra(papel: Area, tela?: IdDoCaminho, daArea?: Area): { atual?: IdDoCaminho; dentro: boolean } {
+  if (!tela || !CAMINHOS_DA_BARRA[papel].includes(tela)) return { atual: undefined, dentro: false };
+  return { atual: tela, dentro: !!daArea && daArea !== papel };
+}
+
 /** Os cards do Designer no Hoje: os dele por entregar e o que chegou sem designer. */
 export interface CardsDoHoje {
   meus: CardDaProducao[];

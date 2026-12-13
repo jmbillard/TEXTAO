@@ -3336,9 +3336,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const herdado = q.envio.get(id);
     // #426: a cópia do aprovado sem o Trello: a Produção nasceu sem card, e a revisão leva as artes a ela
     if (herdado?.estado === ENVIO_HERDADO && (herdado.card_id || producoes.idsDoRoteiro(id).length)) return enviarAoCardHerdado(res, eu, id, herdado, atual, corpo);
-    if (!trello.ligado) return json(res, 503, { erro: 'O envio para o Trello não está configurado neste servidor.' });
     const antes = herdado;
-    if (antes?.estado === 'enviado' && !corpo.deNovo) return json(res, 409, { erro: 'Este roteiro já está no Trello.', url: antes.url });
+    if (antes?.estado === 'enviado' && !corpo.deNovo) return json(res, 409, { erro: trello.ligado ? 'Este roteiro já está no Trello.' : 'Este roteiro já está na Produção.', url: antes.url });
+    // #584 (ADR 0013): sem o Trello, o Enviar do roteiro de fora faz a Produção nascer no PROMeiro, como a aprovação
+    if (!trello.ligado) return enviarSemOTrello(res, eu, id, antes, atual, corpo);
     if (enviando.has(id)) return json(res, 409, { erro: 'Este roteiro já está sendo enviado.' });
     enviando.add(id);
     const agora = new Date().toISOString();
@@ -3402,6 +3403,37 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       console.error(`[trello] ${id}: ${erro}`);
       q.marcarEnvio.run(id, 'erro', null, null, erro.slice(0, 500), null, new Date().toISOString(), eu.email, eu.nome);
       return json(res, 422, { estado: 'erro', erro });
+    } finally {
+      enviando.delete(id);
+      avisarFila('alterado', id, eu);
+    }
+  }
+
+  /** A Produção sem card de um roteiro (#426, #584): a praça dele (sem ela, a padrão), a claquete, a atração e a data. */
+  const daProducaoSemCard = (meta) => ({
+    claquete: String(meta.claquete),
+    praca: (pracaDaSigla(pracas, String(meta.praca ?? '')) ?? pracaPadrao(pracas))?.sigla ?? '',
+    atracao: String(meta.programa ?? '') || null,
+    exibicao: /^\d{4}-\d{2}-\d{2}$/.test(String(meta.dataExibicao ?? '')) ? meta.dataExibicao : null,
+  });
+
+  /**
+   * O Enviar da revisão sem o Trello (#584, ADR 0013): o roteiro de fora vira Produção no PROMeiro, sem card, na Entrada
+   * da praça, com as artes do texto revisado, como o aprovado na escrita (#426). Nada falha nem avisa por falta do
+   * Trello. O que já tem a Produção (o enviar de novo) leva as artes a ela, como o reenvio herdado.
+   */
+  async function enviarSemOTrello(res, eu, id, antes, atual, corpo) {
+    if (producoes.idsDoRoteiro(id).length) return enviarAoCardHerdado(res, eu, id, { card_id: null, url: null, avisos: '[]', ...antes }, atual, corpo);
+    if (enviando.has(id)) return json(res, 409, { erro: 'Este roteiro já está sendo enviado.' });
+    enviando.add(id);
+    try {
+      const meta = JSON.parse(atual.meta);
+      const quem = { email: eu.email, nome: eu.nome || eu.email };
+      const pid = producoes.criarSemCard({ ...daProducaoSemCard(meta), artes: itensDoTexto(meta, JSON.parse(atual.doc)), roteiro: id, quem });
+      q.marcarEnvio.run(id, 'enviado', null, null, null, '[]', new Date().toISOString(), eu.email, eu.nome);
+      avisarAsTelas();
+      console.log(`[roteiros] ${eu.email} enviou ${id}: a Produção ${pid} nasceu sem card`);
+      return json(res, 200, { estado: 'enviado', avisos: [], nasceu: true });
     } finally {
       enviando.delete(id);
       avisarFila('alterado', id, eu);
@@ -3615,8 +3647,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         producoes.mudancaDeArte(pid, { deOnde: 'roteiro', quando: new Date().toISOString() }, { textoVisto: itens });
         producoes.anotarAAprovacao(pid, 'aprovou', quem);
       } else {
-        const praca = (pracaDaSigla(pracas, String(meta.praca ?? '')) ?? pracaPadrao(pracas))?.sigla ?? '';
-        pid = producoes.criarDaAprovacao({ claquete: String(meta.claquete), praca, artes: itens, atracao: String(meta.programa ?? '') || null, exibicao: /^\d{4}-\d{2}-\d{2}$/.test(String(meta.dataExibicao ?? '')) ? meta.dataExibicao : null, roteiro: copia, quem });
+        pid = producoes.criarSemCard({ ...daProducaoSemCard(meta), artes: itens, roteiro: copia, quem, aprovou: true });
         if (!q.envio.get(copia)) q.marcarEnvio.run(copia, ENVIO_HERDADO, null, null, null, '[]', new Date().toISOString(), eu.email, eu.nome);
       }
       avisarAsTelas();
