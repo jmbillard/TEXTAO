@@ -788,11 +788,11 @@ export function App() {
 
   /** A linha do logo do Redator e do Editor: o caminho "Roteiros" (#189) é a própria área; no Editor (#236), antes dela,
       as Produções da edição. */
-  const topoDaArea = (area: AreaDosRoteiros, atual: 'hoje' | 'roteiros' | 'producoes' | 'pauta' = 'roteiros') => (
+  const topoDaArea = (area: AreaDosRoteiros, atual: 'hoje' | 'roteiros' | 'producoes' | 'pauta' = 'roteiros', dentro = false) => (
     <header className="barra-topo">
       <MarcaDoTopo hoje={irParaOHoje} />
       {seletorDeArea}
-      <CaminhosDoTopo atual={atual} hoje={irParaOHoje} producoes={area === 'editor' ? () => ir({ t: 'producoes', edicao: true }) : undefined} producoesEm="#/editor/producoes" roteiros={() => ir({ t: 'area', area })} roteirosEm={`#/${area}`} pauta={() => ir({ t: 'pauta', ...entradaDaPauta() })} />
+      <CaminhosDoTopo atual={atual} dentro={dentro} hoje={irParaOHoje} producoes={area === 'editor' ? () => ir({ t: 'producoes', edicao: true }) : undefined} producoesEm="#/editor/producoes" roteiros={() => ir({ t: 'area', area })} roteirosEm={`#/${area}`} pauta={() => ir({ t: 'pauta', ...entradaDaPauta() })} />
       <span className="espaco" />
       <LupaDoTopo />
       <Perfil identidade={identidade} definirPerfil={definirPerfil} cadastros={manutencaoDosCadastros() ? () => ir({ t: 'cadastros', aba: abaDaManutencao() }) : undefined} filmes={temFilmes() ? () => ir({ t: 'filmes' }) : undefined} configuracao={minhasPaginasDaConfiguracao().length ? () => ir({ t: 'configuracao' }) : undefined} correcoes={pode('manutencao') ? () => ir({ t: 'configuracao', pagina: 'grafia' }) : undefined} />
@@ -810,7 +810,7 @@ export function App() {
   const topoDaRevisao = () => {
     const daVolta = origemNaTela ? caminhoDaVolta(origemNaTela.hash) : null;
     if (!ehAreaDosRoteiros(areaAgora)) return topoDaDesigner(daVolta ?? 'agenda', true);
-    return topoDaArea(areaAgora, daVolta === 'hoje' || daVolta === 'producoes' || daVolta === 'pauta' ? daVolta : 'roteiros');
+    return topoDaArea(areaAgora, daVolta === 'hoje' || daVolta === 'producoes' || daVolta === 'pauta' ? daVolta : 'roteiros', true);
   };
   const topoDaTela = () =>
     tela.t === 'hoje' ? topoDoHoje()
@@ -859,7 +859,7 @@ export function App() {
         <TelaDeEscrita key={`${tela.id}-envio`} id={tela.id} envio voltar={() => voltarDaLeitura(listaDaFolha === 'redator' ? { t: 'area', area: 'redator' } : { t: 'roteiros' })} rotuloDoVoltar={rotuloDaLeitura} abrirOEscrito={abrirEscrito} abrirNaRevisao={abrirNaRevisao} avisar={avisar} pessoa={pessoa} topo={topoDaDesigner('pauta')} />
       )}
       {tela.t === 'roteiros' && tela.id && !tela.envio && (
-        <TelaDeEscrita key={tela.id} id={tela.id} voltar={voltarAosRoteiros} rotuloDoVoltar={folhaDoHoje.current ? 'Hoje' : undefined} descartar={{ pedir: descarte.descartar, apaga: pode('apagar') }} enviar={enviarDaEscrita} abrirNaRevisao={abrirNaRevisao} avisar={avisar} pessoa={pessoa} topo={listaDaFolha === 'redator' ? topoDaArea('redator') : topoDaDesigner('roteiros')} />
+        <TelaDeEscrita key={tela.id} id={tela.id} voltar={voltarAosRoteiros} rotuloDoVoltar={folhaDoHoje.current ? 'Hoje' : undefined} descartar={{ pedir: descarte.descartar, apaga: pode('apagar') }} enviar={enviarDaEscrita} abrirNaRevisao={abrirNaRevisao} avisar={avisar} pessoa={pessoa} topo={listaDaFolha === 'redator' ? topoDaArea('redator', 'roteiros', true) : topoDaDesigner('roteiros', true)} />
       )}
       {tela.t === 'producoes' && (
         <Producoes key={tela.edicao ? 'edicao' : 'arte'} edicao={!!tela.edicao} volta={volta} filtros={tela.filtros} topo={tela.edicao ? topoDaArea('editor', 'producoes') : topoDaDesigner('producoes')} />

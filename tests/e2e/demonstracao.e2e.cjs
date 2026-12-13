@@ -300,6 +300,10 @@ async function escreverEMandar(navegador, url) {
   await capturar(p, '05-escrevendo-escuro');
   await p.click('.escrita-mandar');
   await p.waitForSelector('.escrita-aprovacao[data-aprovacao="em-aprovacao"]', { timeout: 10000 });
+  // #588: na folha, o clique em Roteiros, no topo, leva à lista e muda o endereço
+  await p.click('.barra-topo a.topo-roteiros');
+  await p.waitForSelector('.roteiros-escritos .ficha', { timeout: 15000 });
+  assert.ok(!p.url().includes(`/roteiros/${ID}`), `o topo leva da folha à lista de roteiros (${p.url()})`);
   assert.deepEqual(erros, []);
   await ctx.close();
 }
