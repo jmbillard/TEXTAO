@@ -110,3 +110,21 @@ export function partesDaProducaoNaPauta(producoes: readonly ProducaoNaPauta[] | 
   if (r.etapa === 'entrada') return { etapa: r.etapa, partes: r.designers.length ? [r.designers.join(', ')] : [] };
   return { etapa: r.etapa, partes: [artesNaClaquete(r.artes, r.prontas, r.etapa), r.designers.join(', '), r.pracas.join(' · ')].filter(Boolean) };
 }
+
+/** As claquetes que esperam publicar (#589): as do rascunho de um dia publicado, por dia, de hoje em diante, na ordem
+    dos dias, cada uma uma vez. */
+export function noRascunhoPorDia(linhas: readonly LinhaDaPauta[], hoje: string): { dia: string; claquetes: string[] }[] {
+  const porDia = new Map<string, Set<string>>();
+  for (const l of linhas) if (l.noRascunho && l.dia >= hoje) porDia.set(l.dia, (porDia.get(l.dia) ?? new Set()).add(l.texto));
+  return [...porDia].sort(([a], [b]) => a.localeCompare(b)).map(([dia, cs]) => ({ dia, claquetes: [...cs] }));
+}
+
+/**
+ * O dia em que o Montar a pauta abre pela Pauta (#589): o dia aberto, quando tem claquete no rascunho; senão o primeiro
+ * dia, de hoje em diante, com claquete no rascunho; senão '' (o Montar abre em amanhã, como sempre). Sem isso, quem
+ * escalava hoje pelo "para escalar" caía no rascunho de amanhã e publicava o dia errado.
+ */
+export function diaDoMontar(linhas: readonly LinhaDaPauta[], aberto: string, hoje: string): string {
+  if (linhas.some((l) => l.noRascunho && l.dia === aberto)) return aberto;
+  return noRascunhoPorDia(linhas, hoje)[0]?.dia ?? '';
+}
