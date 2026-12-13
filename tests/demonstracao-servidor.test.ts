@@ -155,6 +155,23 @@ describe('os dados de partida da demonstração (#428)', () => {
     expect(inst.db().prepare('SELECT COUNT(*) AS n FROM comentarios').get().n).toBeGreaterThanOrEqual(2);
   });
 
+  it('a Fila tem um roteiro de fora, com atração, data, redator, editor e artes, e há uma campanha com Produções (#583)', async () => {
+    const fila = (await como(inst, TEO)('/api/roteiros')).corpo as { id: string; escritoDe?: string; nArtes: number; meta: { programa: string; dataExibicao: string; redator: string; editor: string } }[];
+    const deFora = fila.filter((r) => !r.escritoDe);
+    expect(deFora.length).toBeGreaterThanOrEqual(1);
+    for (const r of deFora) {
+      expect(r.meta.programa, r.id).toBeTruthy();
+      expect(r.meta.dataExibicao, r.id).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(r.meta.redator, r.id).toBeTruthy();
+      // o editor vem escrito: a Fila não mostra "editor: ???"
+      expect(r.meta.editor, r.id).toBeTruthy();
+      expect(r.nArtes, r.id).toBeGreaterThan(0);
+    }
+    const { campanhas } = (await como(inst, NARA)('/api/campanhas')).corpo as { campanhas: { nome: string; producoes: number }[] };
+    expect(campanhas.length).toBeGreaterThanOrEqual(1);
+    expect(campanhas[0].producoes).toBeGreaterThanOrEqual(2);
+  });
+
   it('a Pauta: dias publicados (com hoje), o rascunho de amanhã e o "para escalar"', async () => {
     const paula = como(inst, PAULA);
     const dia = (n: number) => new Date(Date.now() + n * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });

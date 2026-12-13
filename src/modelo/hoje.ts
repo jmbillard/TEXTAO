@@ -9,6 +9,7 @@ import { atrasou, diaEHoraDoPrazo, diaEscrito, ehPrazo, horaCurta } from './praz
 import { DIA_SEM_HORARIO, turnoDaArteNoDia, type EscalaDaArte, type NoDiaDaArte } from './escalaDaArte.ts';
 import { cargaDosCards, type CargaDosCards } from './visoesDasProducoes.ts';
 import type { TurnoDaEscala } from './escala.ts';
+import type { DiaNaEscala } from './minhaEscala.ts';
 import type { Area } from './areas.ts';
 import type { EstadoDoCiclo } from './cicloDoRoteiro.ts';
 import { ondeProduz } from './conectores.ts';
@@ -109,8 +110,24 @@ export function lerBlocosRecolhidos(texto: string | null): BlocosRecolhidos {
   return certo;
 }
 
-/** O bloco está recolhido? A escolha da pessoa; sem ela, o começo do bloco. */
-export const blocoRecolhido = (guardados: BlocosRecolhidos, id: IdDoBloco) => guardados[id] ?? COMECAM_RECOLHIDOS.includes(id);
+/** Os blocos que, no dia de folga (#570), começam recolhidos, seja qual for a escolha guardada: o Chegou. */
+const RECOLHIDOS_NA_FOLGA: readonly IdDoBloco[] = ['chegou'];
+export const recolheNaFolga = (id: IdDoBloco) => RECOLHIDOS_NA_FOLGA.includes(id);
+
+/** O dia da pessoa no Hoje (#570): de folga, e o que ela abriu ou recolheu só neste dia. */
+export type DiaDosBlocos = { deFolga: boolean; doDia: BlocosRecolhidos };
+
+/** O bloco está recolhido? A escolha da pessoa; sem ela, o começo do bloco. No dia de folga, o Chegou começa recolhido
+    e o abrir vale só no dia (#570). */
+export function blocoRecolhido(guardados: BlocosRecolhidos, id: IdDoBloco, dia?: DiaDosBlocos): boolean {
+  if (dia?.deFolga && recolheNaFolga(id)) return dia.doDia[id] ?? true;
+  return guardados[id] ?? COMECAM_RECOLHIDOS.includes(id);
+}
+
+/** A pessoa está de folga hoje (#570): o dia dela na escala da arte é folga. O plantão é dia trabalhado; as férias e a
+    ausência não entram. */
+export const deFolgaHoje = (minhas: readonly { equipe: string; dias: readonly DiaNaEscala[] }[] | undefined, hoje: string) =>
+  !!minhas?.some((m) => m.equipe === 'arte' && m.dias.some((d) => d.dia === hoje && d.estado === 'folga'));
 
 /** A pessoa recolheu ou abriu o bloco. */
 export const alternarBlocoRecolhido = (guardados: BlocosRecolhidos, id: IdDoBloco): BlocosRecolhidos => ({ ...guardados, [id]: !blocoRecolhido(guardados, id) });
@@ -136,6 +153,26 @@ export function caminhosDoPapel(permissoes: readonly Permissao[]): IdDoCaminho[]
     pauta: tem('editar') || tem('pauta') || tem('escrever'),
   };
   return (Object.keys(usa) as IdDoCaminho[]).filter((id) => usa[id]);
+}
+
+/** Os caminhos da barra do topo de cada área, na ordem do topo (#238). A barra é a da área do papel (`areaDoHoje`). */
+const CAMINHOS_DA_BARRA: Record<Area, readonly IdDoCaminho[]> = {
+  designer: ['hoje', 'agenda', 'producoes', 'filmes', 'campanhas', 'roteiros', 'pauta'],
+  editor: ['hoje', 'producoes', 'roteiros', 'pauta'],
+  redator: ['hoje', 'roteiros', 'pauta'],
+};
+
+export const caminhosDaBarra = (area: Area): readonly IdDoCaminho[] => CAMINHOS_DA_BARRA[area];
+
+/**
+ * O caminho que a tela abre na barra do papel (#587): cada pessoa tem uma barra só, a da área do papel, em todas as
+ * telas, e a tela só abre o caminho dela quando ele está nessa barra. `daArea` é a área da lista que a tela mostra (os
+ * Roteiros e as Produções têm uma por área): numa lista de outra área, o caminho fica aberto com o clique que leva à do
+ * papel (`dentro`).
+ */
+export function caminhoNaBarra(papel: Area, tela?: IdDoCaminho, daArea?: Area): { atual?: IdDoCaminho; dentro: boolean } {
+  if (!tela || !CAMINHOS_DA_BARRA[papel].includes(tela)) return { atual: undefined, dentro: false };
+  return { atual: tela, dentro: !!daArea && daArea !== papel };
 }
 
 /** Os cards do Designer no Hoje: os dele por entregar e o que chegou sem designer. */

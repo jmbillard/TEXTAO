@@ -43,6 +43,11 @@ export class ForaDaPauta extends Error {
 /** O Teable está conectado para a pauta? (a API ou o Postgres configurados) Sem ele, o PROMeiro é a única fonte (#424). */
 export const teableNaPauta = (env) => !!(String(env?.TEABLE_URL ?? '').trim() || String(env?.TEABLE_PG_URL ?? '').trim());
 
+/** Por que a pauta da edição não pode ser lida do Postgres (#582): sem o Teable, a Pauta não está ligada; com ele, o
+    Postgres dele é que falta. Nunca o nome da variável: quem lê é a tela. */
+export const motivoSemOPostgres = (env) =>
+  teableNaPauta(env) ? 'A pauta da edição é lida do Postgres do Teable, que não está ligado.' : 'A Pauta da edição não está ligada nesta instância.';
+
 /** @param carga a carga inicial da pauta do Teable no PROMeiro (criarCargaDaPauta), ou null */
 export function criarPauta(env, vocabulario, abrir = abrirPg, cache = null, copia = null, carga = null) {
   const { esquema, tabela } = nomesDoPg(env, tabelaNoPg(env, 'EDICAO_producao'));
@@ -182,7 +187,7 @@ export function criarPauta(env, vocabulario, abrir = abrirPg, cache = null, copi
   async function lerDias(dias) {
     // sem o Teable (#424): o que a carga inicial trouxe; os dias publicados entram na rota, por cima
     if (doPROMeiro) return { linhas: carga?.linhas(dias) ?? [], alteradoEm: null, origem: 'promeiro', copiaEm: null };
-    if (!comBanco) throw new ForaDaPauta('A pauta da edição é lida do Postgres do Teable, que não está ligado (TEABLE_PG_URL e a tabela EDICAO_producao na base).');
+    if (!comBanco) throw new ForaDaPauta(motivoSemOPostgres(env));
     let rows;
     let copiaEm = null;
     try {
