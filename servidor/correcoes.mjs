@@ -9,7 +9,7 @@
    "mudou desde então" e grava o valor antigo de volta. */
 
 import { tabelaNoPg } from './tabelas-do-teable.mjs';
-import { ForaDaPauta, nomesDoPg } from './pauta.mjs';
+import { ForaDaPauta, motivoSemOPostgres, nomesDoPg } from './pauta.mjs';
 import { linhaDaPauta } from '../src/modelo/pauta.ts';
 import { casaComOTermo, propostaDaClaquete } from '../src/modelo/correcaoDeGrafia.ts';
 import { chaveDaClaquete, chaveDaClaqueteNoPadrao } from '../src/modelo/vocabularios.ts';
@@ -213,7 +213,7 @@ export function criarCorrecoes(env, abrir, { buscar = fetch } = {}) {
    * @param grupo 'corrigir' ou 'nao-reconhecido'; pagina a partir de 1; termo o de termoDaBusca ('' é sem busca)
    */
   async function propostas({ grupo, pagina, termo = '' }) {
-    if (!comBanco) throw new ForaDaPauta('A pauta da edição é lida do Postgres do Teable, que não está ligado (TEABLE_PG_URL e a tabela EDICAO_producao na base).');
+    if (!comBanco) throw new ForaDaPauta(motivoSemOPostgres(env));
     let contagem;
     let rows;
     try {

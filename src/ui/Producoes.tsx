@@ -12,6 +12,7 @@ import type { LinhaDaPauta } from '../modelo/pauta';
 import type { EscalaNaPauta } from '../modelo/escalaNaPauta';
 import { ClaqueteAberta, versoesDaClaqueteNaPauta, type ClaqueteNaTela } from './pecasDaPauta';
 import { ARRASTA_PARA, BOTOES_DO_CARD, COLUNAS_DO_BLOCO, NOME_DO_TAMANHO, PRACAS_ABERTAS_NO_CELULAR, ROTULO_DA_COLUNA, TAMANHOS_DE_INICIO, larguraDasColunas, larguraDaPraca, girarNaPraca, tamanhosDaPraca, proximoTamanho, abertasComOsMeus, abertasNoComeco, quantasCabem, abrirAPraca, blocoDoCard, blocoVazio, comOCard, semOsApagados, siglaDoBloco, diasDaColuna, diaRecolhido, lembrarODia, SECAO_EM_APROVACAO, naFrente, naOrdem, naOrdemDaPilha, ordemComAsAbertas, type CardDaProducao, type BlocoDaPraca, type ColunaDoBloco, type TamanhoDoCard, type TamanhosDasColunas, type TamanhosDasPracas, type TelaDeProducoes } from '../modelo/producoesPorPraca';
+import { oQueFaltava, textoDoQueFaltava } from '../modelo/alteracoes';
 import { criarMudancasNaHora } from '../modelo/mudancasNaHora';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { contaDasPrioridades, contasDosFiltros, filtrosQueEscondemTudo, fraseDoFiltroQueEsconde, soAsPrioridadesDaTela, soComOsFiltros, type FiltrosDasProducoes } from '../modelo/filmesEVts';
@@ -311,11 +312,16 @@ const telasLembradas = new Map<boolean, TelaLembrada>();
 /** A mesma tela (a leitura nova sem nada mudado não redesenha as Produções). */
 const mesmaTela = (a: TelaDeProducoes | null, b: TelaDeProducoes) => !!a && JSON.stringify(a) === JSON.stringify(b);
 
-/** A frase da caixinha: o que a mudança fez. */
-function fraseDaMudanca(c: CardDaProducao, etapa: ColunaDoBloco) {
+/** A frase da caixinha: o que a mudança fez. `c` é o card de antes; `artes`, as do card já mudado (no arrasto para a
+    Entregue, as artes já saem riscadas). */
+function fraseDaMudanca(c: CardDaProducao, etapa: ColunaDoBloco, artes = c.artes) {
   const nome = c.claquete || 'A Produção';
   if (etapa === 'produzindo') return `Produzindo ${nome}.`;
-  if (etapa === 'entregue') return `${nome} foi entregue.`;
+  if (etapa === 'entregue') {
+    // #566: sem perguntar nem bloquear, a caixinha diz o que ficou sem marcar (sem a lista, a conta do card é de artes)
+    const faltava = textoDoQueFaltava(artes.lista ? oQueFaltava(artes.lista) : { artes: Math.max(0, (artes.aProduzir ?? 0) - artes.entregues), alteracoes: 0 });
+    return faltava ? `${nome} foi entregue com ${faltava}.` : `${nome} foi entregue.`;
+  }
   if (c.etapa === 'entregue') return `Você reabriu ${c.claquete || 'a Produção'}.`;
   return `${nome} voltou para a Entrada.`;
 }
@@ -1236,7 +1242,7 @@ export function useEtapaDoCard({ designer, aplicar, reler }: { designer: string 
           (r) => {
             const depois = r.producao ?? naHora;
             aplicarAgora.current(depois, false);
-            setDesfazivel({ antes: c, depois, texto: frase ?? fraseDaMudanca(c, etapa), vez: Date.now() });
+            setDesfazivel({ antes: c, depois, texto: frase ?? fraseDaMudanca(c, etapa, naHora.artes), vez: Date.now() });
             if (r.aviso) setRecusa(r.aviso);
           },
           (e) => {

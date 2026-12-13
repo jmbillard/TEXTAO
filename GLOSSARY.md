@@ -160,7 +160,8 @@ O passo em que o Roteiro escrito no PROMeiro é aprovado ou reprovado pelo **apr
 de novo) → **aprovado**. Ao reprovar, o aprovador pode deixar **comentários** presos aos trechos, um motivo geral ou
 nada. A aprovação faz a **Produção** nascer, ligada ao roteiro: na Entrada da arte e na Pauta, **para escalar**; com o
 Trello conectado, o card nasce lá também. O texto mudado depois de aprovado vira uma versão nova, que pede aprovação
-de novo, e a Produção continua onde está. O roteiro que chega de fora não passa por ela (ADR 0013).
+de novo, e a Produção continua onde está. O roteiro que chega de fora não passa por ela (ADR 0013): a Produção dele
+nasce no Enviar da revisão, com o card no Trello quando há o Trello, e só no PROMeiro quando não há (#584).
 No servidor (#426), aprovar põe a cópia na fila (o roteiro que a arte revisa, "herdado": a Produção já existe, e a
 revisão leva as artes a ela, ao card quando há) e faz a Produção nascer na Entrada da praça do roteiro, com as artes do
 texto aprovado. Com o Trello, o card nasce na lista de entrada da praça (o envio de sempre) e a ligação fica guardada;
@@ -685,9 +686,10 @@ frase, e pode pedir uma ação, mas não segura a tela (diferente do **tour da r
 roteiro de exemplo). Tem o seu cada uma destas: Hoje, Roteiros, a folha de escrita, a Fila, a revisão, as Produções,
 o card aberto, a Pauta, o Montar a pauta, os Filmes e a Configuração. Segue o papel: a pessoa só recebe os passos do
 que vê e pode fazer. O **"Tour desta tela"** reabre: um botão só (#436), no "?" da tela e no menu do perfil (que vale
-também no celular, onde o "?" não aparece); na Fila e na revisão do computador, ele abre o **tour da revisão**. Só na
-**demonstração** ele começa sozinho, na primeira visita de cada
-pessoa a cada tela; visto ou pulado, fica guardado no servidor, por pessoa e por tela, e o recomeçar zera.
+também no celular, onde o "?" não aparece); na Fila e na revisão do computador, ele abre o **tour da revisão**. Fora da
+**demonstração**, nenhum começa sozinho, e o visto fica guardado no servidor, por pessoa e por tela. Na demonstração
+(#579), só o do Hoje começa sozinho, uma vez por visitante: o visto é do visitante, guardado no navegador dele, e vale
+para todas as pessoas fictícias que ele escolher; o recomeçar zera o do navegador de quem recomeçou.
 _Evitar_: tutorial, onboarding, ajuda
 
 **Roteiro de exemplo**:
@@ -1005,7 +1007,7 @@ _Evitar_: tabela designers (como fonte), cadastro do Teable
 **Demonstração**:
 A instância do PROMeiro sem nenhum conector, com dados fictícios, um **recomeçar** na Configuração e a marca
 "demonstração" na tela. Nunca usa conectores falsos (ADR 0013). Não é o **roteiro de exemplo** do tour.
-Nela, o **tour da tela** começa sozinho na primeira visita de cada pessoa a cada tela (#434).
+Nela, só o **tour da tela** do Hoje começa sozinho, uma vez por visitante (#434, #579); os outros, pelo "?".
 _Evitar_: demo, ambiente de teste, sandbox, conector falso
 
 **Administrador**:

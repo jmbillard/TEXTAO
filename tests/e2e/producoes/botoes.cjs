@@ -90,6 +90,8 @@ async function osBotoes(navegador, url, chamadasAoTrello) {
   await coluna(p, 'SP', 'entregue').locator('.prod-card', { hasText: 'Festa na Praça' }).waitFor({ state: 'attached' });
   await p.waitForFunction((s) => !document.querySelector(s), INDO);
   assert.equal(await p.locator('[aria-label="Arte faltando no checklist"]').count(), 0, 'nenhum aviso de arte faltando');
+  // #566: sem perguntar, a caixinha do desfazer diz o que ficou sem marcar
+  assert.match(await p.locator('.desfazer-texto').textContent(), /Festa na Praça .* foi entregue com 1 arte sem marcar\.$/);
   // #520 (a lista de revisões: a barra das artes em qualquer etapa): o card leve entregue mostra a barra, cheia (o
   // Entregue vale como pronto)
   assert.equal(await artesDoCard(cardDe(p, 'Festa na Praça')), '1/1 artes');
@@ -242,7 +244,8 @@ async function arrastarEDesfazer(navegador, url, chamadasAoTrello, trelloFalso) 
   assert.equal(await p.locator('[aria-label="Arte faltando no checklist"]').count(), 0, 'nenhum aviso de arte faltando');
   // #348: a saída do G5 está vazia: o card vai para o fim
   assert.deepEqual(semAsLeituras(chamadasAoTrello.splice(0)).sort(), [`PUT /cards/${card(4)} ?idList=saidaG5&pos=bottom`, `PUT /cards/${card(4)}/checkItem/item2 ?state=complete`, `PUT /cards/${card(4)}/checkItem/item3 ?state=complete`].sort());
-  assert.match(await caixinha.locator('.desfazer-texto').textContent(), /Novela Sinfonia .* foi entregue/);
+  // #566: as artes riscadas pelo arrasto não faltavam: a caixinha de sempre
+  assert.match(await caixinha.locator('.desfazer-texto').textContent(), /Novela Sinfonia .* foi entregue\.$/);
   // desfazer a entrega: o card volta para a entrada da praça (#362: em 2º), e as artes riscadas pelo arrasto voltam a
   // pendentes
   await caixinha.getByRole('button', { name: 'Desfazer' }).click();

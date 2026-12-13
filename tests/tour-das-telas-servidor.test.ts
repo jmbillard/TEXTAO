@@ -1,12 +1,12 @@
 // @vitest-environment node
 /* O tour de cada tela (#434) no servidor: o que cada pessoa já viu fica guardado por pessoa e por tela, ao lado do tour
-   da revisão (que continua como está); na demonstração, ninguém viu nenhum na partida e o recomeçar zera. */
+   da revisão (que continua como está); na demonstração, o "visto" não fica na pessoa fictícia: é do visitante, no navegador (#579). */
 import { createServer, type Server } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 // @ts-expect-error módulo JS sem tipos
 import { abrirBanco, criarApp } from '../servidor/app.mjs';
 // @ts-expect-error módulo JS sem tipos
-import { ADMIN_DA_DEMO, MARCA_DA_DEMO } from '../servidor/demonstracao.mjs';
+import { MARCA_DA_DEMO } from '../servidor/demonstracao.mjs';
 // @ts-expect-error módulo JS sem tipos
 import { criarInstanciaDaDemo, pedirAoApp } from '../servidor/demonstracao-instancia.mjs';
 import { TIPOS_DO_TRECHO } from '../src/modelo/trecho';
@@ -80,15 +80,14 @@ describe('o tour das telas na demonstração (#434)', () => {
     expect(eu.toursDasTelas).toEqual([]);
   });
 
-  it('o recomeçar zera os tours vistos', async () => {
+  it('o "visto" do tour da tela não fica na pessoa fictícia: é do visitante, no navegador dele (#579)', async () => {
     const helena = pessoa(HELENA);
-    await helena('/api/eu/tour', 'POST', { telas: ['hoje', 'escrita'] });
-    expect((await helena('/api/eu')).corpo.toursDasTelas).toEqual(['hoje', 'escrita']);
-    expect((await pessoa(ADMIN_DA_DEMO)('/api/demo/recomecar', 'POST', {})).status).toBe(202);
-    await new Promise((ok) => setTimeout(ok, 30));
-    await inst.pronta();
+    const r = await helena('/api/eu/tour', 'POST', { telas: ['hoje', 'escrita'] });
+    expect(r.status).toBe(200);
+    expect(r.corpo.toursDasTelas).toEqual([]);
+    expect((await helena('/api/eu')).corpo.toursDasTelas).toEqual([]);
     expect((await pessoa(HELENA)('/api/eu')).corpo.toursDasTelas).toEqual([]);
-  }, 60_000);
+  });
 
   it('os roteiros de partida só têm trechos de tipos que a folha de escrita conhece (a folha abre)', async () => {
     const tipos = new Set<string>();

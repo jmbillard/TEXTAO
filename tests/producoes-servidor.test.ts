@@ -296,9 +296,10 @@ describe('a tela de produções: as Produções abertas por praça e etapa', () 
   type Card = { id: string; claquete: string; atracao: string; semCard: boolean; filme?: boolean; poster?: string; artes: { aProduzir: number | null; entregues: number }; designers: string[]; alta: boolean; prazo: string | null; exibe?: string | null; marcador: string };
   type Bloco = { praca: string; nome: string; colunas: Record<'entrada' | 'produzindo' | 'entregue', Card[]> };
   type Tela = { entregueDias: number; blocos: Bloco[] };
+  const COM_TRELLO = { ...ENV, TRELLO_KEY: 'chave-falsa', TRELLO_TOKEN: 'token-falso-do-trello' };
 
-  async function tela(db = abrirBanco(':memory:')) {
-    const s = await comServidor({ db, registros: { ARTE_producao: linhas(), exibicoes: [] } });
+  async function tela(db = abrirBanco(':memory:'), env: Record<string, string> = COM_TRELLO) {
+    const s = await comServidor({ db, env, registros: { ARTE_producao: linhas(), exibicoes: [] } });
     await s.app.releituraPronta;
     const r = await s.ana('/api/producoes/por-praca');
     return { ...s, r, corpo: (await r.json()) as Tela };
@@ -416,6 +417,13 @@ describe('a tela de produções: as Produções abertas por praça e etapa', () 
     const [cozinha] = daPraca(corpo, 'SP').colunas.entrada;
     expect(cozinha).toMatchObject({ claquete: `Cozinha de Vó ${dm(1)} SP`, semCard: true });
     expect(cozinha).not.toHaveProperty('filme');
+  });
+
+  it('sem o Trello configurado, nenhuma Produção é "sem card" (#582): o card não existe', async () => {
+    const { corpo } = await tela(abrirBanco(':memory:'), ENV as Record<string, string>);
+    const todas = corpo.blocos.flatMap((b) => Object.values(b.colunas).flat());
+    expect(todas.length).toBeGreaterThan(0);
+    expect(todas.filter((c) => c.semCard)).toEqual([]);
   });
 
   it('#282: o filme (a etiqueta FILME) fica no bloco dos Filmes, e o VT no dos VTs, nunca repetidos na praça', async () => {

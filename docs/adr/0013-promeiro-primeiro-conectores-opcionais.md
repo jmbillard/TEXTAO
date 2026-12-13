@@ -15,6 +15,9 @@ ser a única fonte e passa a ser a fonte só quando o Trello está conectado.
   na Entrada da arte e na Pauta, "para escalar". Com o Trello conectado, a aprovação cria o card lá também, guardado
   como referência. É o mesmo padrão do pedido avulso: tenta o Trello e, sem ele, a Produção fica no PROMeiro, sem
   aviso.
+- **O roteiro que chega de fora vira Produção no Enviar da revisão** (#584). Com o Trello conectado, o Enviar cria o
+  card lá e guarda a referência, como sempre. Sem o Trello, o Enviar cria a Produção no PROMeiro, ligada ao roteiro,
+  na Entrada da praça, com as artes do texto revisado: o mesmo nascimento da aprovação, sem card e sem aviso.
 - **As pessoas vivem no PROMeiro.** Os designers e os editores ficam sempre no cadastro do PROMeiro; o Teable, quando
   conectado, recebe uma cópia.
 - **A demonstração é o PROMeiro sem conectores**, com dados fictícios e um "recomeçar" na Configuração, nunca com
@@ -61,9 +64,23 @@ variáveis do stack), a demonstração não mostra o "Pode apagar do Portainer" 
 exemplo do tour e na versão que herdou a Produção (#426), mesmo sem o Trello; sem o Trello configurado, nem a barra do
 polegar nem o aviso do envio falam dele.
 
+**O Enviar sem o Trello (#584).** Deixa de valer a regra de cima de que o Enviar só existe com o envio ao Trello ligado
+ou com a Produção herdada. Agora o Enviar existe também em toda instância sem o Trello configurado, e cria a Produção
+no PROMeiro (o servidor responde "enviado", sem card). Por isso, sem o Trello, a revisão do roteiro de fora não fica
+mais em "Na revisão, ainda sem card" com o Próximo no lugar do Enviar: o estado diz só "Na revisão", o botão não leva o
+logo do Trello e a dica fala da Produção. O Trello configurado sem a lista do envio continua no Próximo, com o aviso do
+que falta. Vale para o app inteiro; a demonstração, sem conectores, ganha o mesmo Enviar.
+
 **A Fila e o card que já existe (#571).** O roteiro aprovado continua virando card e entrando na Fila ao mesmo tempo
 (#426). O que muda: ele deixa de contar na Fila (e de ser o próximo da tecla R) quando a Produção dele é entregue. A
 revisão que falta não some: o roteiro fica na lista da Fila, e o card mostra "falta revisar" no Chegou e no card
 aberto, com o caminho para a revisão, enquanto o envio do roteiro estiver "herdado". O Produzir continua livre antes da
 revisão. As opções recusadas pelo usuário: o Produzir só depois da revisão (prende a arte ao revisor) e deixar como
 estava (o número da Fila parado, lido como ruído nos testes).
+
+**A demonstração só mostra telas com dado e função (#583).** Sem o Teable, as Duplicadas e os Padeiros e a Correção de
+grafia não têm o que manter; os Roteiros do editor ficam vazios para todos. Na demonstração, essas telas saem do menu
+do perfil, do topo e da página Edição da Configuração, e o endereço delas leva ao Hoje com um aviso curto. Os dados de
+partida ganham o que faltava: uma campanha com Produções e um roteiro de fora na Fila, com atração, data, redator,
+editor e artes. Fora da demonstração, nada muda. As opções recusadas: dar dado a todas as telas (custa mais e muda de
+onde vem o editor do roteiro).

@@ -69,3 +69,20 @@ describe('o contador das artes (#248): o mesmo na revisão, no roteiro e no card
     expect(contaDasProntas([{ feita: false }, { feita: true }], 'arquivada')).toEqual({ prontas: 2, total: 2, texto: '' });
   });
 });
+
+describe('#566: a caixinha do Entregar diz o que faltava', () => {
+  const arte = (nome: string, feita: boolean) => ({ nome, feita });
+  it('conta as artes e as alterações sem marcar, cada uma na lista dela', async () => {
+    const { oQueFaltava } = await import('../src/modelo/alteracoes');
+    expect(oQueFaltava([arte('HOJE', false), arte('AMANHÃ', false), arte('SÁBADO', true), arte('ALTERAÇÃO: SORTEIO', false), arte('ALTERAÇÃO: LOGO', true)])).toEqual({ artes: 2, alteracoes: 1 });
+    expect(oQueFaltava([arte('HOJE', true), arte('ALTERAÇÃO: LOGO', true)])).toEqual({ artes: 0, alteracoes: 0 });
+    expect(oQueFaltava([])).toEqual({ artes: 0, alteracoes: 0 });
+  });
+  it('o texto concorda no singular e no plural; com tudo marcado, nada', async () => {
+    const { textoDoQueFaltava } = await import('../src/modelo/alteracoes');
+    expect(textoDoQueFaltava({ artes: 2, alteracoes: 1 })).toBe('2 artes e 1 alteração sem marcar');
+    expect(textoDoQueFaltava({ artes: 1, alteracoes: 0 })).toBe('1 arte sem marcar');
+    expect(textoDoQueFaltava({ artes: 0, alteracoes: 3 })).toBe('3 alterações sem marcar');
+    expect(textoDoQueFaltava({ artes: 0, alteracoes: 0 })).toBe('');
+  });
+});

@@ -75,7 +75,7 @@ import { Bolinha, ArtesEmDuvida, ArtesForaDoCard, ComPosterDoFilme, FaltaRevisar
 import { GrifoDaPrioridade } from './GrifoDaPrioridade';
 import { EtiquetasDoCard, type EtiquetaComTom } from './Etiquetas';
 import { automaticasDaArte, automaticasDaEdicao, etiquetaComparavel } from '../modelo/etiquetas';
-import { contaAsProntas, separarAsAlteracoes } from '../modelo/alteracoes';
+import { contaAsProntas, oQueFaltava, separarAsAlteracoes, textoDoQueFaltava } from '../modelo/alteracoes';
 import { nomeDaColada, recusaDoAnexo } from '../modelo/anexosDoCard';
 import type { ArquivoDaConversa } from '../modelo/arquivosDaConversa';
 import { REGRA_DAS_BASES } from '../modelo/basesDaEdicao';
@@ -1225,12 +1225,14 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   const mudarAEtapa = (etapa: ColunaDoBloco) => {
     if (etapa === card.etapa) return;
     const antes = card;
+    // #566: entregue, a caixinha diz o que ficou sem marcar (as artes lidas agora; sem elas, as do card da tela)
+    const faltava = etapa === 'entregue' ? textoDoQueFaltava(oQueFaltava(comAsArtes ? todasAsArtes : (card.artes.lista ?? []))) : '';
     mudou({ ...card, etapa });
     setRecusa('');
     mudarEtapaDaProducao(card.id, etapa).then(
       (r) => {
         if (r.producao) mudou(r.producao);
-        setDesfazivel({ texto: <>Mudou para <b>{ROTULO_DA_COLUNA[etapa]}</b></>, etapa: true, vez: Date.now() });
+        setDesfazivel({ texto: <>Mudou para <b>{ROTULO_DA_COLUNA[etapa]}</b>{faltava && ` com ${faltava}`}</>, etapa: true, vez: Date.now() });
       },
       (e) => {
         mudou(antes);
