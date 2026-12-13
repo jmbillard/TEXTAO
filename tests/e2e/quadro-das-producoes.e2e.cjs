@@ -124,7 +124,7 @@ async function noComputador(m) {
     const festa = cardEm(coluna(p, 'promeiro:pracas/entrada'), 'Festa na Praça');
     assert.ok(await cardEm(coluna(p, 'promeiro:pracas/produzindo'), 'Novela Sinfonia').locator('.prod-leve-pilulas .etiqueta-do-card.so-cor').count(), 'a pílula do status');
     assert.match(await cardEm(coluna(p, 'promeiro:pracas/produzindo'), 'Novela Sinfonia').locator('.prod-leve-titulo').textContent(), /\(AH\)/);
-    assert.match(await festa.locator('.barra-das-artes-conta, .prod-leve-conta').first().textContent(), /0\/1/);
+    assert.match(await festa.locator('.barra-das-artes-conta, .prod-leve-conta').first().textContent(), /^0 de 1$/);
     assert.ok(await festa.locator('.prod-leve-sigla').count(), 'a etiqueta da praça');
     await festa.locator('.barra-das-artes-botao').click();
     await festa.locator('.prod-leve-artes .arte-do-card, .prod-leve-artes li').first().waitFor();
@@ -199,7 +199,7 @@ async function noComputador(m) {
     });
     const entregue = cardEm(coluna(p, 'promeiro:pracas/entregue'), 'Festa na Praça');
     await entregue.waitFor();
-    await p.waitForFunction(() => [...document.querySelectorAll('.quadro-coluna[data-alvo="promeiro:pracas/entregue"] .prod-card.leve')].some((c) => c.textContent.includes('Festa') && /1\/1/.test(c.textContent)));
+    await p.waitForFunction(() => [...document.querySelectorAll('.quadro-coluna[data-alvo="promeiro:pracas/entregue"] .prod-card.leve')].some((c) => c.textContent.includes('Festa') && !!c.querySelector('.barra-das-artes-feito[data-cheia]')));
     assert.equal(await entregue.locator('.prod-sair').count(), 1, 'a bolinha da Lia, a primeira');
     assert.ok(m.chamadasAoTrello.some((u) => /checkItem/.test(String(u))), 'o checklist no Trello falso');
     await capturar(p, 'computador-entregue-pelo-arrasto');

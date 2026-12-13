@@ -3,12 +3,15 @@
    o rótulo, a dica, o travado e a ação saem juntos, e não se desencontram. O próximo para revisar é escolhido aqui, uma
    vez só (`filaDaRevisao`), para o botão, a seta da fila, a contagem e a tecla R da Fila.
 
-   ADR 0013 (o PROMeiro primeiro, conectores opcionais) mora aqui: o Enviar existe com o envio ao Trello ligado, no
-   exemplo do tour (quem decide o que ele faz é o tour) e na versão que herdou a Produção (#426: a revisão leva as artes
-   a ela, mesmo sem o Trello). Sem o Trello configurado, nada fala dele: nem a barra do polegar, nem o aviso do envio. */
+   ADR 0013 (o PROMeiro primeiro, conectores opcionais) mora aqui: o Enviar existe com o envio ao Trello ligado, sem o
+   Trello (#584: o Enviar cria a Produção no PROMeiro, como a aprovação na escrita), no exemplo do tour (quem decide o
+   que ele faz é o tour) e na versão que herdou a Produção (#426: a revisão leva as artes a ela). Sem o Trello
+   configurado, nada fala dele nem do card: nem o botão, nem a barra do polegar, nem o aviso do envio. */
 
 /** O estado do envio de um roteiro (o `EnvioTrello`): "herdado" (#347) é o reenvio que ficou com a Produção do envio
  *  anterior e espera a revisão levar as artes a ela; "duplicado", a claquete que já tinha entrado pelo upload antigo. */
+import { ondeProduz } from './conectores';
+
 export type EstadoDoEnvio = 'enviando' | 'enviado' | 'duplicado' | 'erro' | 'herdado';
 
 /** Um roteiro da fila de revisão: o que o próximo para revisar precisa saber dele. */
@@ -61,8 +64,10 @@ export interface EstadoDaRevisao<T extends NaFila = NaFila> {
   envio?: { estado: EstadoDoEnvio; erro?: string };
   /** o envio ao Trello ligado nesta instância (a chave, o token e a lista) */
   envioAoTrello: boolean;
-  /** o Trello configurado nesta instância (ADR 0013): sem ele, nenhum texto fala dele */
+  /** o Trello configurado nesta instância (ADR 0013): sem ele, nenhum texto fala dele, e o Enviar cria a Produção */
   trelloConectado: boolean;
+  /** o roteiro está no servidor (sem ele, fica só no navegador e não há para onde mandar) */
+  servidor: boolean;
   /** o exemplo do tour: o Enviar é do tour */
   tour: boolean;
   /** só leitura (o roteiro de outro, o histórico) */
@@ -95,8 +100,8 @@ export interface BotaoPrincipal<T extends NaFila = NaFila> {
   dica: string | undefined;
   travado: boolean;
   acao: AcaoPrincipal;
-  /** o logo do Trello, quando manda; a seta, quando vai ao próximo */
-  icone: 'trello' | 'seta';
+  /** o logo do Trello, quando manda e o Trello está conectado (#582); a seta, quando vai ao próximo; sem o Trello, nenhum */
+  icone: 'trello' | 'seta' | null;
   /** o envio deu erro: o botão fica no tom do erro */
   erro: boolean;
   /** o botão manda este roteiro (a seta da fila, então, pula sem mandar) */
@@ -114,19 +119,31 @@ export interface BotaoPrincipal<T extends NaFila = NaFila> {
 export function decidirOBotao<T extends NaFila>(e: EstadoDaRevisao<T>): BotaoPrincipal<T> {
   const fila = filaDaRevisao(e.ordem, e.eu, e.presenca);
   const estado = e.envio?.estado;
-  const podeMandar = (e.envioAoTrello || e.tour || estado === 'herdado') && !e.leitura && e.liberado;
-  const noTrello = estado === 'enviado' || estado === 'duplicado';
-  const vaiMandar = podeMandar && !noTrello;
+  // o exemplo do tour fala do Trello mesmo sem ele: quem decide o que ele faz é o tour
+  const doTrello = e.trelloConectado || e.tour;
+  const semOTrello = e.servidor && !e.trelloConectado;
+  const podeMandar = (e.envioAoTrello || semOTrello || e.tour || estado === 'herdado') && !e.leitura && e.liberado;
+  const jaFoi = estado === 'enviado' || estado === 'duplicado';
+  const noTrello = doTrello && jaFoi;
+  const vaiMandar = podeMandar && !jaFoi;
   const perguntaProducao = vaiMandar && e.naProducao;
   const proximo = fila.proximo;
   const atalho = `(${e.atalho})`;
   const rotulo =
     estado === 'enviando' ? 'Mandando…' : !vaiMandar ? 'Próximo' : estado === 'erro' ? 'Tentar de novo' : e.v2 || estado === 'herdado' ? 'Atualizar' : 'Enviar';
-  const oQueFaz = estado === 'herdado' ? 'Leva as artes desta versão ao card que já existe' : e.v2 ? 'Põe as artes novas no card que já existe' : 'Cria o card com as artes, os campos e o PDF';
+  const oQueFaz = !doTrello
+    ? estado === 'herdado' || e.v2
+      ? 'Leva as artes desta versão à Produção que já existe'
+      : 'Cria a Produção com as artes do roteiro'
+    : estado === 'herdado'
+      ? 'Leva as artes desta versão ao card que já existe'
+      : e.v2
+        ? 'Põe as artes novas no card que já existe'
+        : 'Cria o card com as artes, os campos e o PDF';
   const dica = !vaiMandar
     ? `${proximo?.meta.claquete || 'Próximo roteiro'} ${atalho}`
     : perguntaProducao
-      ? 'Antes, compare com o que já está no Trello e decida'
+      ? `Antes, compare com o que já está ${ondeProduz(e.trelloConectado)} e decida`
       : estado === 'erro'
         ? e.envio?.erro
         : `${oQueFaz} · complexidade ${e.complexidade}${proximo ? ` e abre ${proximo.meta.claquete || 'o próximo'}` : ''} ${atalho}`;
@@ -138,7 +155,7 @@ export function decidirOBotao<T extends NaFila>(e: EstadoDaRevisao<T>): BotaoPri
     dica,
     travado: !e.liberado || estado === 'enviando' || perguntaProducao,
     acao,
-    icone: vaiMandar ? 'trello' : 'seta',
+    icone: !vaiMandar ? 'seta' : e.trelloConectado ? 'trello' : null,
     erro: estado === 'erro',
     vaiMandar,
     noTrello,
@@ -148,11 +165,13 @@ export function decidirOBotao<T extends NaFila>(e: EstadoDaRevisao<T>): BotaoPri
   };
 }
 
-/** A volta do envio: o estado, o card (sem ele, a Produção sem o Trello, #426) e os avisos do servidor. */
+/** A volta do envio: o estado, o card (sem ele, a Produção sem o Trello, #426), os avisos do servidor e se a Produção
+ *  nasceu agora (#584: o roteiro de fora, sem o Trello). */
 export interface VoltaDoEnvio {
   estado: string;
   url?: string;
   avisos?: string[];
+  nasceu?: boolean;
 }
 
 /** O aviso depois do envio. Sem o Trello configurado (ADR 0013, #436), o que não foi são as artes para a Produção. */
@@ -160,5 +179,6 @@ export function avisoDoEnvio(volta: VoltaDoEnvio | { erro: string }, trelloConec
   if ('erro' in volta) return `${trelloConectado ? 'Não foi para o Trello' : 'As artes não foram para a Produção'}: ${volta.erro}`;
   if (volta.estado === 'duplicado') return 'Essa claquete já tinha entrado hoje pelo upload antigo. Não criei outro card.';
   if (volta.avisos?.length) return `Foi para o Trello, mas: ${volta.avisos[0]}${volta.avisos.length > 1 ? ` (e mais ${volta.avisos.length - 1})` : ''}.`;
-  return volta.url ? 'Foi para o Trello.' : 'As artes foram para a Produção.';
+  if (volta.url) return 'Foi para o Trello.';
+  return volta.nasceu ? 'A Produção nasceu na Entrada da arte.' : 'As artes foram para a Produção.';
 }

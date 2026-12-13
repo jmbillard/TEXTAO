@@ -43,7 +43,7 @@ import { MenuDeContexto } from '../MenuDeContexto';
 import { BotaoNovoRoteiro } from '../MeusRoteiros';
 import { RetratoDaPauta } from '../pecasDaPauta';
 import { CartaoDeExcecao, ValorDeAntes } from '../pecasDaConfiguracao';
-import { Bolinha, MaisArte, PessoaNoCard, PosterDoFilme, ComPosterDoFilme } from '../pecasDoCard';
+import { Bolinha, FaltaRevisar, ListaDeAlteracoes, MaisArte, PessoaNoCard, PosterDoFilme, ComPosterDoFilme } from '../pecasDoCard';
 import { Chips, SeletorDeAtracao } from '../pecasDosCadastros';
 import { IconeDaCampanha } from '../PosterDaCampanha';
 import { PrazoDoCard, Exibe } from '../PrazoDaProducao';
@@ -949,6 +949,7 @@ export const VITRINE: Record<string, NaVitrine> = {
       v('as bolinhas', () => <span className="vitrine-fila"><Bolinha p={ANA} /><Bolinha p={BETO} grande /><Bolinha p={CLARA} neutra /></span>),
     ],
   },
+  FaltaRevisar: { grupo: 'card', variacoes: [v('o roteiro que espera a revisão', () => <FaltaRevisar roteiro="exemplo" />)] },
   PosterDoFilme: {
     grupo: 'card',
     variacoes: [
@@ -1260,7 +1261,30 @@ export const VITRINE: Record<string, NaVitrine> = {
     ],
   },
   PedidoAvulso: { grupo: 'card', sem: 'Cria a Produção de verdade ao enviar: fica para a vitrine com o servidor de mentira.' },
-  ListaDeAlteracoes: { grupo: 'card', sem: SERVIDOR('as alterações e as notas do card') },
+  ListaDeAlteracoes: {
+    grupo: 'card',
+    variacoes: [
+      // #565: cada alteração numa linha só (o texto, o balão da nota, o fogo e a IA), o texto longo quebrando na caixa
+      v('as alterações', () => (
+        <ListaDeAlteracoes
+          alteracoes={[
+            { nome: 'ALTERAÇÃO: SORTEIO DIA 13', itens: [], feita: false, fogo: 1 },
+            { nome: 'ALTERAÇÃO: TROCAR O SELO PARA A12 E O HORÁRIO DA CHAMADA NO FIM DA ARTE DE DOMINGO', itens: [], feita: false, fogo: 2, ia: 1 },
+            { nome: 'ALTERAÇÃO: TROCAR O SELO', itens: [], feita: true, fogo: 1 },
+          ]}
+          antes={2}
+          desde={new Map()}
+          fogo
+          notas={{}}
+          marcar={nada}
+          subirFogo={nada}
+          subirIa={nada}
+          incluir={nada}
+          avisar={nada}
+        />
+      )),
+    ],
+  },
   InformacoesDaRevisao: { grupo: 'card', sem: SERVIDOR('a Produção do roteiro em revisão') },
   BalaoDaNota: { grupo: 'baloes', sem: 'Precisa das notas do roteiro aberto no editor de texto.' },
   useConversa: { grupo: 'card', sem: SERVIDOR('a conversa do card (e ouve ao vivo)') },

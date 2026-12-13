@@ -124,8 +124,9 @@ async function ronda(navegador, url, idCampanha, opcoes, sufixo) {
       const naOrdem = ORDEM_DOS_CAMINHOS.filter((c) => caminhos.includes(c));
       assert.deepEqual(caminhos, naOrdem, `${sufixo}, ${t.nome}: os caminhos na ordem (${caminhos.join(' ')})`);
       assert.ok(!caminhos.includes('•'), `${sufixo}, ${t.nome}: nada entre os caminhos (${caminhos.join(' ')})`);
-      if (t.nome === 'redator') assert.deepEqual(caminhos.slice(0, 3), ['topo-hoje', 'topo-roteiros', 'topo-pauta'], `${sufixo}: o Redator vê "Hoje, Roteiros, Pauta" (${caminhos.join(' ')})`);
-      if (t.nome === 'fila') assert.ok(['topo-agenda', 'topo-producoes', 'topo-roteiros', 'topo-campanhas', 'topo-pauta'].every((c) => caminhos.includes(c)), `${sufixo}: os caminhos da Designer (${caminhos.join(' ')})`);
+      // a barra é a do papel em todas as telas (#587): a administradora fica com a da Designer também nas áreas do
+      // Redator e do Editor e na Pauta
+      if (['fila', 'redator', 'editor', 'editor-producoes', 'pauta'].includes(t.nome)) assert.ok(['topo-agenda', 'topo-producoes', 'topo-roteiros', 'topo-campanhas', 'topo-pauta'].every((c) => caminhos.includes(c)), `${sufixo}, ${t.nome}: os caminhos da Designer (${caminhos.join(' ')})`);
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1 && document.querySelector('.lupa-do-topo').getBoundingClientRect().right <= innerWidth), `${sufixo}, ${t.nome}: a lupa dentro da tela, sem rolar para o lado`);
       await capturar(p, `${t.nome}-${sufixo}`);
       // o "/" abre a lupa do topo; o texto chega à tela (o campo da tela é o do topo) e o Esc limpa

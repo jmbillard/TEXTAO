@@ -37,12 +37,46 @@ export function itensDaLinhaDoTempo(nomes: readonly string[]): string {
     Arquivada também vale como pronto. */
 export const contaAsProntas = (etapa: string | null | undefined): boolean => etapa !== 'entregue' && etapa !== 'arquivada';
 
-/** O contador das artes (#248), o mesmo em todo lugar: as prontas (a feita, riscada) de todas, as do pedido e as
-    alterações juntas: "3 de 4 prontas", "0 de 1 pronta"; sem nenhuma, "nenhuma arte". No card entregue (#382), todas
-    prontas e nenhum texto. */
-export function contaDasProntas(artes: readonly { feita: boolean }[], etapa?: string | null): { prontas: number; total: number; texto: string } {
-  const total = artes.length;
-  if (!contaAsProntas(etapa)) return { prontas: total, total, texto: '' };
-  const prontas = artes.filter((a) => a.feita).length;
-  return { prontas, total, texto: total ? `${prontas} de ${total} ${total === 1 ? 'pronta' : 'prontas'}` : 'nenhuma arte' };
+/** A conta das artes (#248, #569). */
+export interface ContaDasArtes {
+  prontas: number;
+  total: number;
+  /** o número: "3 de 5"; no card entregue, só o total ("5"); '' sem nenhuma */
+  numero: string;
+  /** a palavra que concorda com o total: "arte" ou "artes" */
+  palavra: string;
+  /** o texto inteiro: "3 de 5" ou, com a opção `palavra`, "3 de 5 artes"; no entregue, '' (ou "5 artes"); sem nenhuma,
+      "nenhuma arte" */
+  texto: string;
+}
+
+/** A conta das artes (#248, #569): um número só em toda tela, com as artes do pedido e as alterações juntas, escrito
+    sempre "N de M" (as prontas de todas). Com `palavra`, a palavra vem junto e concorda com o total: "3 de 5 artes",
+    "0 de 1 arte". Sem nenhuma, "nenhuma arte". No card entregue (#382, Entregue vale como pronto), todas prontas e sem a
+    conta: o texto vazio, ou, com `palavra`, só o total ("5 artes"). A única que escreve a conta; as telas usam esta (a
+    que desenha o número e a palavra em separado usa `numero` e `palavra`). */
+export function contaDasArtes(prontas: number, total: number, etapa?: string | null, { palavra: comPalavra = false }: { palavra?: boolean } = {}): ContaDasArtes {
+  const palavra = total === 1 ? 'arte' : 'artes';
+  if (!total) return { prontas: 0, total: 0, numero: '', palavra, texto: contaAsProntas(etapa) || comPalavra ? 'nenhuma arte' : '' };
+  if (!contaAsProntas(etapa)) return { prontas: total, total, numero: String(total), palavra, texto: comPalavra ? `${total} ${palavra}` : '' };
+  const feitas = Math.min(Math.max(prontas, 0), total);
+  const numero = `${feitas} de ${total}`;
+  return { prontas: feitas, total, numero, palavra, texto: comPalavra ? `${numero} ${palavra}` : numero };
+}
+
+/** A conta de uma lista de artes (a feita, riscada, é a pronta): a `contaDasArtes` da lista. */
+export const contaDasProntas = (artes: readonly { feita: boolean }[], etapa?: string | null, opcoes?: { palavra?: boolean }) =>
+  contaDasArtes(artes.filter((a) => a.feita).length, artes.length, etapa, opcoes);
+
+/** #566: o que ficou sem marcar na hora da entrega, as artes do pedido e as alterações à parte (a feita é a marca de
+    pronta de cada uma, a mesma do contador). */
+export function oQueFaltava(artes: readonly { nome: string; feita: boolean }[]): { artes: number; alteracoes: number } {
+  const s = separarAsAlteracoes(artes.filter((a) => !a.feita));
+  return { artes: s.artes.length, alteracoes: s.alteracoes.length };
+}
+
+/** #566: o aviso da caixinha do Entregar: "2 artes e 1 alteração sem marcar"; com tudo marcado, nada. */
+export function textoDoQueFaltava({ artes, alteracoes }: { artes: number; alteracoes: number }): string {
+  const partes = [artes ? `${artes} ${artes === 1 ? 'arte' : 'artes'}` : '', alteracoes ? `${alteracoes} ${alteracoes === 1 ? 'alteração' : 'alterações'}` : ''].filter(Boolean);
+  return partes.length ? `${partes.join(' e ')} sem marcar` : '';
 }

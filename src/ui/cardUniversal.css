@@ -253,6 +253,9 @@ button.cu-titulo:hover { background: var(--neutro); }
 .nota-da-alteracao .balao-comentario { width: auto; max-width: 520px; }
 .nota-vazia { margin: 0; color: var(--tinta3); font-size: 13px; }
 @media (max-width: 600px) { .cu-nota { width: 44px; height: 44px; } .nota-da-alteracao { margin-left: 0; } }
+/* #565: o balão vai na linha do texto, antes do fogo; a margem negativa deixa a linha da alteração na altura da arte */
+.pa-artes .arte-linha > .cu-nota { margin-block: -6px; }
+@media (max-width: 600px) { .pa-artes .arte-linha > .cu-nota { margin-block: -10px; } }
 
 /* ---------- os caminhos, o roteiro e a edição ---------- */
 .cu-convite { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 10px; font-size: 13px; color: var(--tinta2); }
@@ -808,3 +811,8 @@ button.cu-titulo:hover { background: var(--neutro); }
 
 /* S6: o card sem atração tem uma linha no lugar das três caixas vazias dos caminhos; os campos abrem pelo "digitar à mão" */
 .cu-caminhos-vazio { margin: 0; font: 400 13px/1.45 var(--sans); color: var(--tinta2); animation: pa-surgir var(--medio) var(--suave); }
+
+/* #571: o "falta revisar" do card cujo roteiro espera a revisão, no texto (sem selo): no Chegou e no card aberto */
+.falta-revisar { font: 500 12px/1.35 var(--sans); color: var(--falta); white-space: nowrap; }
+.falta-revisar.botao-texto { padding: 0; font-size: 12px; color: var(--falta); }
+.falta-revisar.botao-texto:hover { color: var(--falta); }

@@ -181,7 +181,7 @@ describe('a linha da produção da claquete', () => {
     expect(partesDaProducaoNaPauta([producao('entrada', ['Dora Lima'], { praca: 'SP' })])).toEqual({ etapa: 'entrada', partes: ['Dora Lima'] });
   });
   it('nas outras etapas, as artes (com as prontas), os designers e as praças', () => {
-    expect(partesDaProducaoNaPauta([producao('produzindo', ['Lia Moraes'], { praca: 'SP', prontas: 1 })])).toEqual({ etapa: 'produzindo', partes: ['1/2 artes', 'Lia Moraes', 'SP'] });
+    expect(partesDaProducaoNaPauta([producao('produzindo', ['Lia Moraes'], { praca: 'SP', prontas: 1 })])).toEqual({ etapa: 'produzindo', partes: ['1 de 2 artes', 'Lia Moraes', 'SP'] });
   });
   it('sem Produção, nada', () => {
     expect(partesDaProducaoNaPauta([])).toBeNull();
