@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { anterior, proximo, pular, type Tour } from './passos';
-import { MAXIMO_DE_PASSOS, passosNaTela, type PassoDaTela } from './telas';
+import { MAXIMO_DE_PASSOS, passosNaTela, tirado, type PassoDaTela } from './telas';
 import { QuadroDoTour, medir, mesmo, type Geometria } from './QuadroDoTour';
 
 /* O tour de uma tela (#434), na tela: o `QuadroDoTour` (o mesmo desenho do tour da revisão) apontando, um por vez, os
@@ -91,7 +91,7 @@ export function TourDaTela({ nome, passos, aoMostrar, sair }: Props) {
         if (!l || l.length >= MAXIMO_DE_PASSOS) return l;
         const ordem = (p: PassoDaTela) => passos.findIndex((x) => x.id === p.id);
         const daVez = passos.findIndex((x) => x.id === atual.current);
-        const novos = passos.filter((p, n) => n > daVez && !l.some((x) => x.id === p.id) && !!alvoDe(p));
+        const novos = passos.filter((p, n) => n > daVez && !l.some((x) => x.id === p.id) && !tirado(p, l) && !!alvoDe(p));
         if (!novos.length) return l;
         return [...l, ...novos].sort((a, b) => ordem(a) - ordem(b)).slice(0, MAXIMO_DE_PASSOS);
       });

@@ -2,10 +2,12 @@
    um elemento de verdade (a `ancora`, um seletor) com uma frase curta, na voz do PROMeiro. O desenho é o do tour da
    revisão (o `QuadroDoTour`), e quem anda pelos passos é o mesmo `Tour` (passos.ts).
 
-   O tour segue o papel de dois jeitos:
-   - `pode`: o passo é de uma ação que pede a permissão (aprovar, pegar o card, montar a pauta);
+   O tour segue o que a pessoa pode fazer na tela (#591):
+   - `pode`: o passo é de uma ação que pede a permissão (aprovar, pegar o card, montar a pauta); `semPoder`, o passo é
+     de quem não a tem (o designer lê na Pauta que não escala);
    - a âncora: o bloco que o papel não tem na tela (ou que não cabe no celular) não está lá, e o passo sai
-     (`passosNaTela`).
+     (`passosNaTela`);
+   - `tira`: o passo na tela tira outros (quem veio aprovar não recebe o escrever). Quem aprova vê o Aprovar primeiro.
    No PROMeiro de verdade, o tour só abre pelo "?"; na demonstração, o do Hoje começa sozinho uma vez por visitante
    (`comecaSozinho`, #579), e os outros abrem pelo "?". */
 import type { Permissao } from '../modelo/papeis';
@@ -24,6 +26,10 @@ export interface PassoDaTela {
   ancora: string;
   /** A permissão que a ação do passo pede: sem ela, a pessoa não recebe o passo. */
   pode?: Permissao;
+  /** O passo é de quem não tem esta permissão. */
+  semPoder?: Permissao;
+  /** Os passos que saem quando este está na tela. */
+  tira?: readonly string[];
   /** O passo só existe na instância de demonstração (o recomeçar). */
   soNaDemo?: boolean;
 }
@@ -43,12 +49,14 @@ export const TOURS_DAS_TELAS: Record<TelaDoTour, TourDaTela> = {
     passos: [
       { id: 'dia', etapa: 'o seu dia', texto: 'Este é o seu Hoje: o que espera por você, do jeito do seu papel.', ancora: '.hoje-cabeca h1' },
       { id: 'aprovar', etapa: 'para aprovar', texto: 'Estes roteiros esperam a sua aprovação. Clique em um para ler e decidir.', ancora: '.hoje-bloco[data-bloco="aprovar"]', pode: 'aprovar-roteiro' },
+      { id: 'montar', etapa: 'amanhã', texto: 'A pauta de amanhã, que você monta. O Montar abre o dia para distribuir as claquetes aos editores.', ancora: '.hoje-bloco[data-bloco="amanha"]', pode: 'pauta' },
+      { id: 'edicao', etapa: 'a edição hoje', texto: 'A edição de hoje: as artes atrasadas e o que sobrou sem editor, para distribuir.', ancora: '.hoje-bloco[data-bloco="edicao"]', pode: 'pauta' },
       { id: 'escrevendo', etapa: 'escrevendo', texto: 'O que você está escrevendo fica aqui. O Novo roteiro abre uma folha em branco.', ancora: '.hoje-bloco[data-bloco="escrevendo"]' },
       { id: 'voltou', etapa: 'voltou', texto: 'O que voltou para você, com o recado de quem leu. Clique para abrir.', ancora: '.hoje-bloco[data-bloco="voltou"]' },
       { id: 'meus', etapa: 'os seus cards', texto: 'Os cards que estão com você, com as artes de cada um.', ancora: ':is(.hoje-bloco, .hoje-grupo)[data-bloco="meus"]', pode: 'producoes' },
       { id: 'chegou', etapa: 'chegou', texto: 'O que chegou na Entrada e ainda não tem designer. Clique em Produzir para pegar.', ancora: ':is(.hoje-bloco, .hoje-grupo)[data-bloco="chegou"]', pode: 'producoes' },
       { id: 'panorama', etapa: 'a equipe', texto: 'O panorama da arte: o que atrasou, o que está sem designer e o que anda.', ancora: '.hoje-bloco[data-bloco="panorama"]' },
-      { id: 'pauta', etapa: 'a sua pauta', texto: 'A sua pauta de hoje: o que você edita, com o estado da arte de cada chamada.', ancora: '.hoje-bloco[data-bloco="pauta"]', pode: 'editar' },
+      { id: 'pauta', etapa: 'a sua pauta', texto: 'A sua pauta de hoje: o que você edita, com o estado da arte de cada chamada.', ancora: '.hoje-bloco[data-bloco="pauta"]', pode: 'editar', semPoder: 'pauta' },
       { id: 'caminhos', etapa: 'os caminhos', texto: 'Os caminhos do topo levam às outras telas. Cada uma tem o seu tour.', ancora: '.barra-topo .caminhos-do-topo' },
     ],
   },
@@ -64,12 +72,12 @@ export const TOURS_DAS_TELAS: Record<TelaDoTour, TourDaTela> = {
   escrita: {
     nome: 'Folha de escrita',
     passos: [
+      { id: 'aprovar', etapa: 'aprovar', texto: 'Este roteiro espera a sua aprovação. Leia e aprove ou reprove aqui: aprovado, ele vai para a arte.', ancora: '.escrita-aprovacao-acoes', pode: 'aprovar-roteiro', tira: ['texto', 'tipo', 'mandar'] },
       { id: 'folha', etapa: 'a folha', texto: 'A folha do roteiro: em cima, o título e a praça; o texto vem logo abaixo.', ancora: '.folha-escrita-cabeca' },
       { id: 'texto', etapa: 'escrever', texto: 'Escreva uma linha aqui. O Enter abre um trecho novo.', ancora: '.texto-escrita[contenteditable="true"]' },
       { id: 'tipo', etapa: 'o tipo', texto: 'Cada trecho tem um tipo, na margem. Clique no rótulo para trocar.', ancora: '.margem-dos-tipos .tipo-na-margem:not([disabled])' },
       { id: 'artes', etapa: 'as artes', texto: 'As artes saem do texto: o trecho de arte e o que você marcar entram nesta lista.', ancora: '.artes-da-escrita' },
       { id: 'mandar', etapa: 'mandar', texto: 'Terminou? Mande para aprovar por aqui.', ancora: '.escrita-barra .escrita-mandar' },
-      { id: 'aprovar', etapa: 'aprovar', texto: 'Leu? Aprove ou reprove aqui. Aprovado, o roteiro entra na Entrada da arte.', ancora: '.escrita-aprovacao-acoes', pode: 'aprovar-roteiro' },
       { id: 'comentar', etapa: 'comentar', texto: 'Selecione um trecho e clique em Comentar para deixar um recado.', ancora: '.escrita-barra .escrita-comentar', pode: 'comentar' },
     ],
   },
@@ -115,6 +123,7 @@ export const TOURS_DAS_TELAS: Record<TelaDoTour, TourDaTela> = {
     nome: 'Pauta da edição',
     passos: [
       { id: 'semana', etapa: 'a semana', texto: 'A Pauta da edição, semana a semana. As setas mudam a semana.', ancora: '.pauta-cabeca .pauta-nav' },
+      { id: 'ver', etapa: 'para ler', texto: 'Aqui você lê a pauta: quem edita o quê, dia a dia. Quem escala as chamadas é o Produtor da edição.', ancora: '.pauta-cabeca h1', semPoder: 'pauta' },
       { id: 'minha', etapa: 'a sua', texto: 'A sua pauta do dia fica em cima, para quem edita.', ancora: '.pauta-minha' },
       { id: 'escalar', etapa: 'para escalar', texto: 'Estas chamadas ainda não têm editor. Arraste uma para um editor do dia.', ancora: '.pauta-para-escalar .coluna-itens', pode: 'pauta' },
       { id: 'dia', etapa: 'o dia', texto: 'O dia aberto mostra cada editor com as chamadas dele. Clique em outro dia para abrir.', ancora: '.pauta-sanfona .sanfona-dia.aberto .sanfona-cab' },
@@ -153,11 +162,15 @@ export const TOURS_DAS_TELAS: Record<TelaDoTour, TourDaTela> = {
 
 /** Os passos do tour da tela que a pessoa recebe: os do papel dela (e, fora da demonstração, sem os só de lá). */
 export const passosDaTela = (tela: TelaDoTour, { pode, demo }: { pode: (p: Permissao) => boolean; demo: boolean }): PassoDaTela[] =>
-  TOURS_DAS_TELAS[tela].passos.filter((p) => (!p.pode || pode(p.pode)) && (!p.soNaDemo || demo));
+  TOURS_DAS_TELAS[tela].passos.filter((p) => (!p.pode || pode(p.pode)) && (!p.semPoder || !pode(p.semPoder)) && (!p.soNaDemo || demo));
 
-/** Os passos que cabem: os que têm a âncora na tela (`existe`), no máximo `MAXIMO_DE_PASSOS` (os primeiros e o último). */
+/** O passo que outro, na mesma lista, tira? */
+export const tirado = (passo: PassoDaTela, lista: readonly PassoDaTela[]) => lista.some((p) => p.tira?.includes(passo.id));
+
+/** Os passos que cabem: os que têm a âncora na tela (`existe`) e que nenhum outro tira, no máximo `MAXIMO_DE_PASSOS` (os primeiros e o último). */
 export function passosNaTela(passos: readonly PassoDaTela[], existe: (p: PassoDaTela) => boolean): PassoDaTela[] {
-  const naTela = passos.filter(existe);
+  const presentes = passos.filter(existe);
+  const naTela = presentes.filter((p) => !tirado(p, presentes));
   return naTela.length > MAXIMO_DE_PASSOS ? [...naTela.slice(0, MAXIMO_DE_PASSOS - 1), naTela[naTela.length - 1]] : naTela;
 }
 
