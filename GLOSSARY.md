@@ -945,9 +945,12 @@ _Evitar_: integração, fonte (sozinha), dependência
 **Demonstração** (instância de demonstração):
 O PROMeiro sem conectores (#428, ADR 0013), para mostrar a quem não é da equipe: sobe com `DEMO=1`, num container e
 num banco à parte, com os **dados de partida** (atrações, pessoas, escala, roteiros em todos os estados, Produções em
-todas as etapas e a Pauta), todos inventados e postos pelo próprio PROMeiro, nunca por conectores falsos. Entra-se com
+todas as etapas e a Pauta), todos inventados e postos pelo próprio PROMeiro, nunca por conectores falsos. As datas e a
+escala da arte contam a partir do dia em que ela começa (#581): em qualquer dia da semana há gente da arte trabalhando,
+uma pessoa de folga e uma de plantão. Entra-se com
 a **senha da demonstração** e a escolha de uma das **pessoas fictícias**; a etiqueta "demonstração" fica no topo de
-toda tela. **Recomeçar** (Configuração › Sistema, só o administrador) volta aos dados de partida. Nenhum nome real
+toda tela. **Recomeçar** (Configuração › Sistema e o menu do perfil, só o administrador, também no celular) volta aos
+dados de partida; quem está dentro em outra janela lê o aviso de que ela recomeçou antes de a tela mudar (#586). Nenhum nome real
 aparece nela (#436): o tipo de arte do logo se chama "Logo da emissora" só ali (o vocabulário do PROMeiro de verdade
 não muda), e os **Filmes** não aparecem (a agenda e o banco de filmes vêm do Teable; a prévia, do n8n).
 _Evitar_: sandbox, staging, homologação, ambiente de teste

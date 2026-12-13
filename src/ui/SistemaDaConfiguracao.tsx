@@ -1,4 +1,5 @@
-import { ehDemonstracao, recomecarADemo } from '../dados/demonstracao';
+import { ehDemonstracao } from '../dados/demonstracao';
+import { RecomecarADemo } from './RecomecarADemo';
 import { useCallback, useEffect, useState } from 'react';
 import { lerBasesDoTeable, lerQuadrosDoTrello, trocarConexao, type ConexoesDaConfiguracao, type SecoesDaConfiguracao } from '../dados/armazenamento';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
@@ -457,54 +458,12 @@ function HistoricoCurto({ abrir, busca }: { abrir: () => void; busca: string }) 
   );
 }
 
-/** A demonstração (#428), só na instância de demonstração: o recomeçar volta aos dados de partida. Pede a confirmação
-    na própria seção, porque não tem desfazer: o que foi feito na demonstração some. */
-function DemonstracaoCurta({ podeMudar }: { podeMudar: boolean }) {
-  const [fase, setFase] = useState<'parada' | 'confirmando' | 'recomecando'>('parada');
-  const [falha, setFalha] = useState('');
-  const recomecar = async () => {
-    setFase('recomecando');
-    setFalha('');
-    try {
-      await recomecarADemo();
-      // de volta ao começo: o Hoje, com tudo lido de novo
-      location.assign('#/');
-      location.reload();
-    } catch (e) {
-      setFalha(e instanceof Error ? e.message : String(e));
-      setFase('parada');
-    }
-  };
+/** A demonstração (#428), só na instância de demonstração: o recomeçar volta aos dados de partida (#586: também no
+    celular, e também no menu do perfil). */
+function DemonstracaoCurta() {
   return (
     <SecaoCurta id="demonstracao" titulo="Demonstração" ajuda="Esta é a instância de demonstração: o PROMeiro sozinho, sem conectores, com programas, pessoas e roteiros inventados. Recomeçar apaga o que foi feito nela e põe os dados de partida de novo, contados a partir de hoje." cor="tem" resumo="dados fictícios · sem conectores">
-      {fase === 'recomecando' ? (
-        <p className="cfg-teams-estado" role="status" data-demo="recomecando">
-          Recomeçando: pondo os dados de partida de novo…
-        </p>
-      ) : fase === 'confirmando' ? (
-        <div className="cfg-demo-confirmar" role="group" aria-label="Recomeçar a demonstração">
-          <p className="cfg-teams-estado">Tudo o que foi feito nesta demonstração some, para todo mundo que está nela. Não tem desfazer.</p>
-          <div className="cfg-demo-botoes">
-            <button type="button" className="botao primario" data-demo="confirmar" onClick={() => void recomecar()}>
-              Recomeçar agora
-            </button>
-            <button type="button" className="botao" onClick={() => setFase('parada')}>
-              Cancelar
-            </button>
-          </div>
-        </div>
-      ) : (
-        <div className="cfg-demo-botoes">
-          <button type="button" className="botao" data-demo="recomecar" disabled={!podeMudar} title={podeMudar ? undefined : 'No computador'} onClick={() => setFase('confirmando')}>
-            Recomeçar a demonstração
-          </button>
-        </div>
-      )}
-      {falha && (
-        <p className="cfg-falha" role="alert">
-          {falha}
-        </p>
-      )}
+      <RecomecarADemo />
     </SecaoCurta>
   );
 }
@@ -544,7 +503,7 @@ export function PaginaDoSistema({ e, resumo, celular, historico, portainer, anda
         <p className="cfg-lendo">Lendo…</p>
       ) : (
         <div className="cfg-grade">
-          {vistas.demo && <DemonstracaoCurta podeMudar={!celular} />}
+          {vistas.demo && <DemonstracaoCurta />}
           {vistas.conexoes && <SecaoDasConexoes conexoes={secoes.conexoes} aberta={conexoesAbertas} alternar={() => setConexoesAbertas((v) => !v)} podeMudar={!celular} trocar={e.setTrocando} />}
           {vistas.banco && secoes.banco && (
             <section className="cfg-secao" aria-labelledby="cfg-banco" data-secao="banco">

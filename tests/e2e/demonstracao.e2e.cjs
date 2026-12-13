@@ -10,7 +10,8 @@
 // - o fluxo inteiro: a Marina escreve e manda para aprovar; a Helena aprova pelo Hoje; a Produção nasce na Entrada e o
 //   Téo pega; a Paula arrasta do "para escalar" para a Elis, na Pauta de hoje;
 // - o recomeçar: quem não é administrador não tem a seção; o Bento recomeça na Configuração › Sistema, e os dados
-//   voltam aos de partida (o roteiro e a Produção feitos na demonstração somem);
+//   voltam aos de partida (o roteiro e a Produção feitos na demonstração somem); a Marina, em outra janela, lê o aviso
+//   de que a demonstração recomeçou antes de a tela dela mudar (#586);
 // - as capturas da demonstração recém-recomeçada, no escuro: o Hoje, os Roteiros, as Produções e a Pauta;
 // - o tour de cada tela (#434): começa sozinho na primeira visita de cada pessoa a cada tela, pula, não volta, o "?"
 //   reabre e o recomeçar zera; cada passo de cada tela tem a âncora na tela (se uma some, falha), o tour segue o papel
@@ -377,6 +378,9 @@ async function recomecar(navegador, url, partida) {
   assert.equal((await helena.pedir('/demo/recomecar', {})).status, 403, 'a Helena não recomeça');
   await helena.ctx.close();
 
+  // #586: a Marina está dentro, em outra janela, e lê o aviso antes de a tela dela mudar
+  const marina = await abrir(navegador, url, '', MARINA);
+  await marina.p.locator('.hoje, .hoje-bloco, .hoje-grupo').first().waitFor({ timeout: 30000 });
   const { ctx, p, erros, pedir } = await abrir(navegador, url, '#/configuracao/sistema', BENTO);
   const mexido = await retrato(pedir);
   assert.equal(mexido.total, partida.total + 1, 'a Produção feita na demonstração');
@@ -391,6 +395,15 @@ async function recomecar(navegador, url, partida) {
   await regrasDeUI(p, 'a seção da demonstração', '.cfg-secao[data-secao="demonstracao"], .cfg-secao[data-secao="demonstracao"] *');
   await capturar(p, '10-recomecar-confirmar-escuro');
   await secao.locator('[data-demo="confirmar"]').click();
+  const aviso = marina.p.locator('.demo-recomecou');
+  await aviso.waitFor({ timeout: 30000 });
+  assert.match(await aviso.innerText(), /Bento Aguiar recomeçou a demonstração/);
+  await regrasDeUI(marina.p, 'o aviso de que a demonstração recomeçou', '.demo-recomecou, .demo-recomecou *');
+  await capturar(marina.p, '10b-recomecou-aviso-escuro');
+  await marina.p.locator('[data-demo="ver-do-comeco"]').click();
+  await marina.p.waitForFunction(() => !document.querySelector('.demo-recomecou') && (location.hash === '#/' || location.hash === ''), null, { timeout: 60000 });
+  assert.deepEqual(marina.erros.filter((e) => !/Failed to fetch|NetworkError|503/.test(e)), []);
+  await marina.ctx.close();
   // volta sozinho ao Hoje, já com os dados de partida, e o Bento continua dentro
   await p.waitForSelector('.hoje, .hoje-bloco, .hoje-grupo, .pagina .barra-topo .etiqueta-da-demo', { timeout: 60000 });
   await p.waitForFunction(() => location.hash === '#/' || location.hash === '', null, { timeout: 60000 });

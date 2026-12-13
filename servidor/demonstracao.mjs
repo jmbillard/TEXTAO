@@ -73,13 +73,15 @@ const resumo = (t) => createHash('sha256').update(String(t)).digest();
 const confere = (dada, certa) => timingSafeEqual(resumo(dada), resumo(certa));
 
 /**
- * O que o criarApp recebe em `demo`: as pessoas, a senha e o recomeçar.
+ * O que o criarApp recebe em `demo`: as pessoas, a senha, o recomeçar e a rodada.
  * @param env as variáveis da demonstração (envDaDemonstracao)
  * @param o.recomecar volta aos dados de partida (servidor/demonstracao-instancia.mjs); sem ele, a rota responde 503
+ * @param o.rodada o id desta rodada dos dados de partida (#586): muda a cada recomeço, e a página que ficou aberta
+ * sabe por ele que a demonstração recomeçou
  */
-export function opcoesDaDemo(env, { recomecar = null } = {}) {
+export function opcoesDaDemo(env, { recomecar = null, rodada = null } = {}) {
   const senha = senhaDaDemoVale(env) ? String(env.DEMO_SENHA) : '';
-  return { pessoas: PESSOAS_DA_DEMO, admin: ADMIN_DA_DEMO, temSenha: !!senha, confere: (dada) => !!senha && typeof dada === 'string' && dada.length > 0 && confere(dada, senha), recomecar };
+  return { pessoas: PESSOAS_DA_DEMO, admin: ADMIN_DA_DEMO, temSenha: !!senha, confere: (dada) => !!senha && typeof dada === 'string' && dada.length > 0 && confere(dada, senha), recomecar, rodada };
 }
 
 const ERRO_DA_SENHA = 'A senha da demonstração não confere.';
@@ -107,10 +109,10 @@ export function criarAcessoDaDemo({ demo, sessoes, limite, passouPeloAccess = as
       const p = s?.email ? daDemo(s.email) : null;
       return p ? { email: p.email, nome: p.nome, origem: 'demo', sessao: s.id } : null;
     },
-    /** O que o /api/eu diz da demonstração: se já passou pela senha, e as pessoas (só depois dela). */
+    /** O que o /api/eu diz da demonstração: se já passou pela senha, as pessoas (só depois dela) e a rodada (#586). */
     async estado(req) {
       const passou = !!sessaoDe(req) || (await passouPeloAccess(req));
-      return { passou, pessoas: passou ? pessoasParaEscolher() : [], ...(demo.temSenha ? {} : { semSenha: true }) };
+      return { passou, pessoas: passou ? pessoasParaEscolher() : [], ...(demo.temSenha ? {} : { semSenha: true }), ...(demo.rodada ? { rodada: demo.rodada } : {}) };
     },
     /** POST /api/demo/entrar { senha?, pessoa? } e POST /api/demo/sair. */
     async rota(req, res, caminho) {

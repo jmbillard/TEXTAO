@@ -2866,6 +2866,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     }
   };
   cache.assinar(FILA, paraTodos);
+  /** #586: o aviso de que a demonstração recomeça, a todas as conexões; espera ele sair (até 1 s), porque o recomeço
+      derruba as conexões e o que ainda estiver no caminho se perde. */
+  const avisarQueRecomeca = (eu) => {
+    const msg = JSON.stringify({ tipo: 'demo-recomecou', por: eu.nome });
+    const saidas = [...naFila.keys()].filter((ws) => ws.readyState === 1).map((ws) => new Promise((ok) => ws.send(msg, () => ok())));
+    return Promise.race([Promise.all(saidas), new Promise((ok) => setTimeout(ok, 1000))]);
+  };
   /* ---------- o que mudou no banco (#344): o evento único "mudou", com os ids, para as telas abertas ---------- */
   // as mudanças de qualquer origem (o aviso do Trello, outra pessoa, o Padeiro, a releitura) anotadas pelos gatilhos do
   // SQLite; de tempo em tempo, quem está com uma tela aberta recebe o que mudou e relê só o que depende disso
@@ -2927,6 +2934,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
 
   function entrarNaFila(ws, eu, so = false) {
     naFila.set(ws, { eu, vivo: true, so });
+    // #586: a rodada da demonstração; a página que ficou aberta durante um recomeço vê que ela mudou
+    if (demo?.rodada) ws.send(JSON.stringify({ tipo: 'demo-rodada', rodada: demo.rodada }));
     if (so) {
       // só escuta os avisos dos comentários: nada de presença nem de ponteiro
       ws.on('error', () => {});
@@ -6170,8 +6179,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (req.headers[CABECALHO_DO_VER_COMO] || !administraDeVerdade(eu)) return json(res, 403, { erro: 'Recomeçar a demonstração é só do administrador.' });
       if (!demo.recomecar) return json(res, 503, { erro: 'Esta demonstração não sabe recomeçar.' });
       console.log(`[demonstração] ${eu.email} pediu para recomeçar`);
-      // a resposta sai antes: recomeçar fecha este app
-      res.on('finish', () => setImmediate(() => void demo.recomecar().catch((e) => console.error('[demonstração] o recomeçar falhou:', e))));
+      // a resposta sai antes: recomeçar fecha este app. #586: antes de fechar, o aviso a quem está dentro
+      res.on('finish', () => void avisarQueRecomeca(eu).then(() => demo.recomecar()).catch((e) => console.error('[demonstração] o recomeçar falhou:', e)));
       return json(res, 202, { ok: true });
     }
     if (caminho === '/api/entrar' || caminho === '/api/sair') return rotaDoAcessoLocal(req, res, caminho, eu);

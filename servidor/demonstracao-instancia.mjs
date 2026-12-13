@@ -8,6 +8,7 @@
      semeadura: nenhum pedido de fora é atendido nesse meio-tempo (a resposta é 503, "recomeçando").
    - Recomeçar fecha o app, apaga o banco da demonstração, abre outro e semeia de novo. As sessões ficam (quem pediu
      continua dentro). */
+import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
@@ -141,7 +142,7 @@ export async function criarInstanciaDaDemo({ pasta, env, abrirBanco, criarApp, e
       cache: criarCache({}),
       teste: false,
       sessoes,
-      demo: opcoesDaDemo(portainer, { recomecar }),
+      demo: opcoesDaDemo(portainer, { recomecar, rodada: randomUUID() }),
       // nada sai para a rede: sem conectores, ninguém chama; se chamar, falha aqui
       buscarNoTeable: semRede,
       buscarNoGitHub: semRede,

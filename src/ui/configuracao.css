@@ -937,6 +937,3 @@ button.cfg-atr-imagem-capa:focus-visible, button.cfg-atr-imagem-capa.aberto { ou
   .cfg-tabela-cadastro .c-email { display: none; }
 }
 
-/* a demonstração (#428): o recomeçar, com a confirmação na própria seção */
-.cfg-demo-botoes { display: flex; flex-wrap: wrap; gap: 8px; }
-.cfg-demo-confirmar { display: grid; gap: 10px; }

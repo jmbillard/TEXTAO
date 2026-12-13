@@ -1,4 +1,5 @@
 import { trocarDePessoaNaDemo } from '../dados/demonstracao';
+import { RecomecarADemo } from './RecomecarADemo';
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { TourDestaTela } from '../tour/useTourDasTelas';
 import { Riscado } from './Riscado';
@@ -330,6 +331,8 @@ export function Perfil({ identidade, definirPerfil, cadastros, filmes, configura
                   Trocar de pessoa
                 </button>
               )}
+              {/* #586: o Recomeçar também aqui, só do administrador (no "ver como", não) */}
+              {identidade.origem === 'demo' && souAdministrador() && <RecomecarADemo noMenu />}
               <button type="button" className="botao-texto" onClick={() => void sair(identidade.origem)}>
                 Sair
               </button>

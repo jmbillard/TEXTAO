@@ -18,6 +18,8 @@ export interface EstadoDaDemo {
   pessoas: PessoaDaDemo[];
   /** o servidor está sem a DEMO_SENHA: ninguém entra pela senha */
   semSenha?: boolean;
+  /** a rodada dos dados de partida (#586): muda a cada recomeço */
+  rodada?: string;
 }
 
 let estado: EstadoDaDemo | null = null;
@@ -26,7 +28,7 @@ let estado: EstadoDaDemo | null = null;
     nomes neutros (#436: nenhum nome real nela). */
 export function registrarDemonstracao(d: unknown): EstadoDaDemo | null {
   const x = d && typeof d === 'object' ? (d as Partial<EstadoDaDemo>) : null;
-  estado = x ? { passou: !!x.passou, pessoas: Array.isArray(x.pessoas) ? x.pessoas.filter((p) => typeof p?.email === 'string' && typeof p.nome === 'string') : [], ...(x.semSenha ? { semSenha: true } : {}) } : null;
+  estado = x ? { passou: !!x.passou, pessoas: Array.isArray(x.pessoas) ? x.pessoas.filter((p) => typeof p?.email === 'string' && typeof p.nome === 'string') : [], ...(x.semSenha ? { semSenha: true } : {}), ...(typeof x.rodada === 'string' ? { rodada: x.rodada } : {}) } : null;
   usarNomesNeutros(estado !== null);
   return estado;
 }
@@ -47,16 +49,39 @@ export const entrarNaDemo = (o: { senha?: string; pessoa?: string }) => pedir<{ 
 export const trocarDePessoaNaDemo = () => entrarNaDemo({ pessoa: '' });
 export const sairDaDemo = () => pedir<{ ok: true }>('/api/demo/sair').catch(() => ({ ok: true }));
 
+/** A rodada dos dados de partida que esta página leu ao abrir (#586): outra, na conexão ao vivo, é a demonstração que
+    recomeçou com a página aberta. */
+export const rodadaDaDemo = () => estado?.rodada ?? null;
+
+let recomecandoAqui = false;
+/** Foi esta página que pediu o recomeço: ela mesma volta ao começo, sem o aviso de quem estava dentro. */
+export const recomecaDaqui = () => recomecandoAqui;
+
 /**
  * Recomeça a demonstração (só o administrador) e espera o servidor voltar com os dados de partida.
  * @param espera quanto esperar entre as perguntas (ms)
  */
 export async function recomecarADemo(espera = 700): Promise<void> {
-  await pedir('/api/demo/recomecar');
+  recomecandoAqui = true;
+  try {
+    await pedir('/api/demo/recomecar');
+  } catch (e) {
+    recomecandoAqui = false;
+    throw e;
+  }
+  await esperarADemo(espera);
+}
+
+/** Espera o servidor voltar de um recomeço com a rodada nova: antes de recomeçar ele ainda responde por um instante
+    com a de antes, e enquanto põe os dados de partida responde 503. */
+export async function esperarADemo(espera = 700): Promise<void> {
+  const antes = rodadaDaDemo();
   for (let i = 0; i < 120; i++) {
     await new Promise((ok) => setTimeout(ok, espera));
     const r = await fetch('/api/eu', { credentials: 'same-origin' }).catch(() => null);
-    if (r?.ok && (r.headers.get('content-type') ?? '').includes('json')) return;
+    if (!r?.ok || !(r.headers.get('content-type') ?? '').includes('json')) continue;
+    const d = (await r.json().catch(() => null)) as { demo?: { rodada?: string } } | null;
+    if (!antes || d?.demo?.rodada !== antes) return;
   }
   throw new Error('A demonstração demorou para voltar. Recarregue a página.');
 }
