@@ -1,8 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { desfazerEscalarNaPauta, escalarNaPauta, lerParaEscalar } from '../dados/armazenamento';
+import { desfazerEscalarNaPauta, escalarNaPauta, lerParaEscalar, lerSemanaDaPauta } from '../dados/armazenamento';
+import { useAoMudar } from './aoVivo';
 import { CaixinhaDoDesfazer, type Desfazivel } from './desfazer';
-import { colunasDoDia, type ClaqueteParaEscolher, type LinhaDaPauta } from '../modelo/pauta';
-import { comOsEscalados } from '../modelo/pautaNaSanfona';
+import { colunasDoDia, segundaDaSemana, semanaVizinha, type ClaqueteParaEscolher, type LinhaDaPauta } from '../modelo/pauta';
+import { comOsEscalados, noRascunhoPorDia } from '../modelo/pautaNaSanfona';
 import type { EscalaNaPauta } from '../modelo/escalaNaPauta';
 import { semAcento } from '../modelo/vocabularios';
 import { lerLugar, soltaNoEditor, useArrastar, type ItemArrastado, type LugarDeSoltar } from './arrastar';
@@ -49,13 +50,20 @@ interface Props {
   children: ReactNode;
 }
 
-export function ParaEscalarNaPauta({ dia, linhas, escala, escalados, busca, reler, children }: Props) {
+/**
+ * O "para escalar" lido e o levar (#424; #585: a Pauta e o Hoje de quem monta a pauta usam o mesmo): a lista, sem as
+ * que acabaram de ser levadas; o levar ao dia e ao editor, só no rascunho, e a caixinha do desfazer, "No rascunho ·
+ * publique no Montar a pauta" (o link abre o Montar no dia levado, #589), com o Desfazer que devolve a claquete.
+ * `reler` relê a tela depois de levar e de desfazer. Relê a lista quando as Produções ou a pauta publicada mudam.
+ */
+export function useParaEscalar(reler: () => void, ligado = true) {
   const [claquetes, setClaquetes] = useState<ClaqueteParaEscolher[] | null>(null);
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
   // as que acabaram de ser levadas saem da lista na hora, antes da releitura
   const levadas = useRef(new Set<string>());
   const ler = useCallback(() => {
+    if (!ligado) return;
     void lerParaEscalar().then(
       (cs) => {
         levadas.current.clear();
@@ -64,16 +72,10 @@ export function ParaEscalarNaPauta({ dia, linhas, escala, escalados, busca, rele
       },
       (e: unknown) => setErro(e instanceof Error ? e.message : String(e)),
     );
-  }, []);
+  }, [ligado]);
   useEffect(() => ler(), [ler]);
   useReleitura(ler);
-  const editores = useMemo(() => {
-    const colunas = colunasDoDia(linhas.filter((l) => l.dia === dia));
-    return (escalados ? comOsEscalados(colunas, escala, dia) : colunas).map((c) => c.editor).filter(Boolean);
-  }, [linhas, escala, escalados, dia]);
-  const destinos: Destino[] = editores.map((e) => ({ valor: soltaNoEditor(dia, e), grupo: diaEscrito(dia), rotulo: e }));
-  // a caixinha do desfazer (a de todas as telas): "No rascunho · publique no Montar a pauta", com o Desfazer que devolve
-  // a claquete ao "para escalar"
+  useAoMudar(ligado ? { producoes: true, pautas: true } : null, ler);
   const [caixinha, setCaixinha] = useState<Desfazivel | null>(null);
   const levar = async (c: ClaqueteParaEscolher, diaAlvo: string, editor: string) => {
     levadas.current.add(c.chave);
@@ -107,6 +109,54 @@ export function ParaEscalarNaPauta({ dia, linhas, escala, escalados, busca, rele
       ler();
     }
   };
+  // o "Pôr em…" escolhe o mesmo lugar do arrastar (soltaNoEditor)
+  const porEm = (c: ClaqueteParaEscolher, valor: string) => {
+    const lugar = lerLugar(valor);
+    if (lugar?.tipo === 'editor' && lugar.dia) void levar(c, lugar.dia, lugar.id);
+  };
+  const vistas = claquetes?.filter((c) => !levadas.current.has(c.chave)) ?? null;
+  return { claquetes, vistas, erro, aviso, levar, porEm, caixinha };
+}
+
+/** Os editores do dia que recebem a claquete do "para escalar", como destinos do "Pôr em…": os do dia na pauta e, sem
+    o Teable (`escalados`), também os escalados sem nada. */
+export function destinosDoDia(dia: string, linhas: readonly LinhaDaPauta[], escala: readonly EscalaNaPauta[] | undefined, escalados: boolean): Destino[] {
+  const colunas = colunasDoDia(linhas.filter((l) => l.dia === dia));
+  const editores = (escalados ? comOsEscalados(colunas, escala, dia) : colunas).map((c) => c.editor).filter(Boolean);
+  return editores.map((e) => ({ valor: soltaNoEditor(dia, e), grupo: diaEscrito(dia), rotulo: e }));
+}
+
+/** A pauta que o "para escalar" do Hoje olha (#585): a desta semana e a da próxima, juntas. */
+type PautaDoHoje = { linhas: LinhaDaPauta[]; escala: EscalaNaPauta[]; escalados: boolean };
+
+/**
+ * O "para escalar" no Hoje de quem monta a pauta (#585): a lista e o levar de `useParaEscalar`, o "Pôr em…" com os
+ * editores de hoje, e as claquetes que esperam publicar, por dia (as levadas ficam no rascunho até alguém publicar no
+ * Montar). Lê a pauta desta semana e da próxima; relê com a lista. Desligado, não lê nada.
+ */
+export function useParaEscalarNoHoje(hoje: string, ligado: boolean) {
+  const [pauta, setPauta] = useState<PautaDoHoje | null>(null);
+  const lerPauta = useCallback(() => {
+    if (!ligado) return;
+    const segunda = segundaDaSemana(hoje, hoje);
+    void Promise.all([segunda, semanaVizinha(segunda, 1)].map((s) => lerSemanaDaPauta(s))).then(
+      (lidas) => setPauta({ linhas: [...new Map(lidas.flatMap((l) => l.linhas).map((l) => [l.id, l])).values()], escala: lidas.flatMap((l) => l.escala ?? []), escalados: lidas[0]?.origem === 'promeiro' }),
+      // sem a pauta, a lista fica sem os editores e sem o rascunho; a próxima releitura tenta de novo
+      () => {},
+    );
+  }, [hoje, ligado]);
+  useEffect(() => lerPauta(), [lerPauta]);
+  useReleitura(lerPauta);
+  useAoMudar(ligado ? { producoes: true, pautas: true } : null, lerPauta);
+  const escalar = useParaEscalar(lerPauta, ligado);
+  const destinos = useMemo(() => (pauta ? destinosDoDia(hoje, pauta.linhas, pauta.escala, pauta.escalados) : []), [pauta, hoje]);
+  const noRascunho = useMemo(() => (pauta ? noRascunhoPorDia(pauta.linhas, hoje) : []), [pauta, hoje]);
+  return { ...escalar, destinos, noRascunho };
+}
+
+export function ParaEscalarNaPauta({ dia, linhas, escala, escalados, busca, reler, children }: Props) {
+  const { vistas, erro, aviso, levar, porEm, caixinha, claquetes } = useParaEscalar(reler);
+  const destinos = useMemo(() => destinosDoDia(dia, linhas, escala, escalados), [dia, linhas, escala, escalados]);
   const { iniciar, arrastado, sobre } = useArrastar(
     (item: ItemArrastado, lugar: LugarDeSoltar) => item.tipo === 'producao' && lugar.tipo === 'editor',
     (item: ItemArrastado, lugar: LugarDeSoltar) => {
@@ -114,12 +164,6 @@ export function ParaEscalarNaPauta({ dia, linhas, escala, escalados, busca, rele
       if (c && lugar.dia) void levar(c, lugar.dia, lugar.id);
     },
   );
-  // o "Pôr em…" escolhe o mesmo lugar do arrastar (soltaNoEditor)
-  const porEm = (c: ClaqueteParaEscolher, valor: string) => {
-    const lugar = lerLugar(valor);
-    if (lugar?.tipo === 'editor' && lugar.dia) void levar(c, lugar.dia, lugar.id);
-  };
-  const vistas = claquetes?.filter((c) => !levadas.current.has(c.chave)) ?? null;
   const arraste = useMemo(() => ({ sobre, indo: arrastado?.tipo === 'producao', escalados }), [sobre, arrastado, escalados]);
   return (
     <>

@@ -187,6 +187,29 @@ describe('os dados de partida da demonstração (#428)', () => {
     expect(escalar.some((c: string) => /SESSAO PIPOCA/.test(c))).toBe(true);
   });
 
+  it('escalar hoje, publicar e ver: o Hoje do editor recebe a chamada e o roteiro do redator diz quem edita (#589)', async () => {
+    const paula = como(inst, PAULA);
+    const rui = como(inst, 'rui.bastos@exemplo.com');
+    const caio = como(inst, 'caio.tavares@exemplo.com');
+    const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+    // a data da claquete anda com o dia da semeadura
+    const claquete = ((await paula('/api/pauta/para-escalar')).corpo.claquetes as { claquete: string }[]).map((c) => c.claquete).find((c) => c.startsWith('PRIMEIRA PAGINA'))!;
+    const naPautaDoRui = async () => ((await rui('/api/inicio')).corpo.pauta.hoje as { card: { claquete: string } }[]).map((i) => i.card.claquete);
+    const doCaio = async () => ((await caio('/api/meus-roteiros?area=redator')).corpo.roteiros as { meta: { claquete: string; editor: string }; editoresNaPauta?: string[] }[]).find((r) => r.meta.claquete === claquete);
+    expect((await doCaio())?.editoresNaPauta).toBeUndefined();
+    const escalou = await paula('/api/pauta/escalar', 'POST', { claquete, dia: hoje, editor: 'Rui Bastos' });
+    expect(escalou.status).toBe(200);
+    // no rascunho: o Rui ainda não vê
+    expect(await naPautaDoRui()).not.toContain(claquete);
+    const publicou = await paula(`/api/montar-pauta/publicar?dia=${hoje}`, 'POST');
+    expect(publicou.status).toBe(200);
+    // a conta do publicar tem a chamada do rascunho: nunca "0 demandas"
+    expect(publicou.corpo.posicoes.flatMap((p: { demandas: { texto: string }[] }) => p.demandas.map((d) => d.texto))).toContain(claquete);
+    expect(await naPautaDoRui()).toContain(claquete);
+    // o editor escalado aparece no roteiro do redator, sem o editor gravado no roteiro
+    expect(await doCaio()).toMatchObject({ meta: { editor: '' }, editoresNaPauta: ['Rui Bastos'] });
+  });
+
   it('nenhum dado real: nada de "Globo", só e-mails de exemplo, nenhum id do Trello nem do Teable', () => {
     const db = inst.db();
     const tabelas = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((t: { name: string }) => t.name);
