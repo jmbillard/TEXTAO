@@ -228,13 +228,52 @@ describe('a Produção nasce na aprovação, sem o Trello (#426)', () => {
     expect(s.producoesDoBanco().some((p) => p.claquete === CLAQUETE_SEM_NADA)).toBe(false);
   });
 
-  it('o roteiro de fora continua pela fila: sem o Trello, o Enviar da fila não cria Produção', async () => {
+  it('#584: sem o Trello, o Enviar da revisão do roteiro de fora cria a Produção na Entrada, com o texto e as artes', async () => {
     const id = 'de-fora-1';
-    const roteiro = { id, meta: { claquete: 'SHOW DA VILA 5/12', titulo: 'Show da Vila', status: 'revisao' }, doc: docCom('A FESTA'), revisao: 1, criadoEm: new Date().toISOString(), atualizadoEm: new Date().toISOString() };
-    expect((await s.chefe(`/api/roteiros/${id}`, { method: 'PUT', body: JSON.stringify({ roteiro, nArtes: 1 }) })).status).toBe(200);
+    // o roteiro de fora traz as artes marcadas no texto (a revisão marca)
+    const deFora: NoJSON = { type: 'doc', content: [par([txt('NESTE SÁBADO, '), arte('A FESTA', 'a1'), txt(' E '), arte('NA VILA', 'a2'), txt('.')])] };
+    const antes = s.producoesDoBanco().length;
+    const agora = new Date().toISOString();
+    const roteiro = { id, meta: { claquete: 'SHOW DA VILA 5/12', titulo: 'Show da Vila', status: 'revisao', praca: 'RJ', programa: 'Show da Vila', dataExibicao: daqui(5) }, doc: deFora, revisao: 1, criadoEm: agora, atualizadoEm: agora };
+    expect((await s.chefe(`/api/roteiros/${id}`, { method: 'PUT', body: JSON.stringify({ roteiro, nArtes: 2 }) })).status).toBe(200);
+    // o roteiro de fora não passa pela aprovação
     expect((await s.agir(s.chefe, id, 'mandar')).status).toBe(409);
-    expect((await s.chefe(`/api/roteiros/${id}/trello`, { method: 'POST', body: '{}' })).status).toBe(503);
-    expect(s.producoesDoBanco()).toHaveLength(4);
+    const enviou = await s.chefe(`/api/roteiros/${id}/trello`, { method: 'POST', body: '{}' });
+    expect(enviou.status).toBe(200);
+    // sem card e sem aviso de falta de conector
+    const volta = await enviou.json();
+    expect(volta).toEqual({ estado: 'enviado', avisos: [], nasceu: true });
+    expect(s.producoesDoBanco()).toHaveLength(antes + 1);
+    const p = s.producoesDoBanco().find((x) => x.roteiro_id === id)!;
+    expect(p).toMatchObject({ claquete: 'SHOW DA VILA 5/12', card_id: null, etapa: 'entrada', praca: 'RJ' });
+    expect(JSON.parse(p.artes)).toEqual(['A FESTA', 'NA VILA']);
+    expect((await s.entrada()).find((c) => c.id === p.id)).toMatchObject({ claquete: 'SHOW DA VILA 5/12', etapa: 'entrada', bloco: 'RJ' });
+    // o card aberto lê o texto do roteiro de fora; a linha do tempo diz que entrou, sem uma aprovação que não houve
+    const a = await s.aberta(p.id);
+    expect(a.producao.artes).toEqual(['A FESTA', 'NA VILA']);
+    expect(a.ler).toEqual({ roteiro: id });
+    expect(a.roteiro).toMatchObject({ artesNoTexto: 2 });
+    expect(JSON.stringify((await s.ler(s.chefe, a.ler.roteiro)).doc)).toContain('NESTE SÁBADO');
+    const eventos = a.eventos.map((e: { tipo: string; campo?: string }) => `${e.tipo}${e.campo ? `:${e.campo}` : ''}`);
+    expect(eventos).toContain('criada');
+    expect(eventos).not.toContain('aprovacao:aprovou');
+    // a fila sabe que já foi (o botão vira o Próximo)
+    expect((await s.fila()).find((x) => x.id === id)).toMatchObject({ trello: { estado: 'enviado' } });
+  });
+
+  it('#584: o Enviar de novo do roteiro de fora sem o Trello leva as artes à mesma Produção, sem outra', async () => {
+    const id = 'de-fora-1';
+    const r = await s.ler(s.chefe, id);
+    const doc = JSON.parse(JSON.stringify(r.doc).replace('NA VILA', 'NA PRAÇA'));
+    expect((await s.chefe(`/api/roteiros/${id}`, { method: 'PUT', body: JSON.stringify({ roteiro: { ...r, doc }, nArtes: 2 }) })).status).toBe(200);
+    const antes = s.producoesDoBanco().length;
+    // sem o deNovo, o que já foi não vai duas vezes
+    expect((await s.chefe(`/api/roteiros/${id}/trello`, { method: 'POST', body: '{}' })).status).toBe(409);
+    const enviou = await s.chefe(`/api/roteiros/${id}/trello`, { method: 'POST', body: JSON.stringify({ deNovo: true }) });
+    expect(enviou.status).toBe(200);
+    expect(s.producoesDoBanco()).toHaveLength(antes);
+    const p = s.producoesDoBanco().find((x) => x.roteiro_id === id)!;
+    expect((await s.aberta(p.id)).producao.artes).toEqual(['A FESTA', 'NA PRAÇA']);
   });
 });
 
@@ -335,6 +374,23 @@ describe('a Produção nasce na aprovação, com o Trello (o falso) (#426)', () 
     expect(s.producoesDoBanco()).toHaveLength(antes);
     expect(s.producoesDoBanco().find((p) => p.id === 'prod-com-roteiro')).toMatchObject({ card_id: 'cardAntigo02', roteiro_id: 'de-fora-dup' });
     expect((await s.fila()).find((x) => x.id === feito.fila)).toMatchObject({ trello: { estado: 'herdado', url: 'https://trello.com/c/cardAntigo02' } });
+  });
+
+  it('#584: com o Trello, o Enviar da revisão do roteiro de fora continua criando o card lá e guardando a referência', async () => {
+    const id = 'de-fora-trello';
+    const agora = new Date().toISOString();
+    const claquete = `RODA DA VILA ${diaMes(daqui(6))}`;
+    const roteiro = { id, meta: { claquete, titulo: 'Roda da Vila', status: 'revisao', praca: 'RJ' }, doc: docCom('A RODA'), revisao: 1, criadoEm: agora, atualizadoEm: agora };
+    expect((await s.chefe(`/api/roteiros/${id}`, { method: 'PUT', body: JSON.stringify({ roteiro, nArtes: 1 }) })).status).toBe(200);
+    const enviados = recebidos.length;
+    const enviou = await s.chefe(`/api/roteiros/${id}/trello`, { method: 'POST', body: JSON.stringify({ artes: [{ texto: 'A RODA', tipo: '' }], texto: 'A RODA' }) });
+    expect(enviou.status).toBe(200);
+    const volta = await enviou.json();
+    expect(recebidos).toHaveLength(enviados + 1);
+    expect(recebidos.at(-1)).toMatchObject({ roteiro: id, meta: { claquete } });
+    expect(volta).toMatchObject({ estado: 'enviado', url: `https://trello.com/c/FALSO0${enviados + 1}` });
+    expect((await s.fila()).find((x) => x.id === id)).toMatchObject({ trello: { estado: 'enviado', url: volta.url } });
+    expect(s.producoesDoBanco().find((p) => p.roteiro_id === id)).toMatchObject({ card_id: `cardFalso0${enviados + 1}` });
   });
 
   it('#433: o "duplicado" sem a Produção do card no PROMeiro: nasce só no PROMeiro, com o aviso', async () => {

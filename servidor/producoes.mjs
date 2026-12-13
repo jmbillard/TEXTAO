@@ -821,8 +821,8 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
        VALUES (?, ?, ?, 'entrada', ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
     ),
     apagarDoPedido: db.prepare('DELETE FROM producoes WHERE id = ?'),
-    // #426: a Produção que nasce na aprovação do roteiro escrito no PROMeiro, ligada à cópia da fila
-    criarDaAprovacao: db.prepare(
+    // #426, #584: a Produção que nasce sem card (a aprovação do escrito, o Enviar do roteiro de fora sem o Trello)
+    criarSemCard: db.prepare(
       `INSERT INTO producoes (id, claquete, praca, etapa, artes, artes_quantidade, entrada_em, exibicao_em, card_id, roteiro_id, atracao, texto_visto, arquivada, criada_em, atualizada_em)
        VALUES (?, ?, ?, 'entrada', ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
     ),
@@ -2430,19 +2430,20 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
       return id;
     },
     /**
-     * A Produção que nasce na aprovação do roteiro escrito no PROMeiro (#426, ADR 0013), na Entrada da praça, ligada à
-     * cópia da fila (`roteiro`), com as artes do texto aprovado (o visto do texto, para a revisão levar o que mudar). Com
-     * o Trello, ela nasce pelo card (o envio); sem ele, nasce aqui, sem card. Os eventos: "criada" e o "aprovou".
+     * A Produção que nasce no PROMeiro, sem card (ADR 0013), na Entrada da praça, ligada ao roteiro da fila (`roteiro`),
+     * com as artes do texto (o visto do texto, para a revisão levar o que mudar). Nasce assim na aprovação do roteiro
+     * escrito no PROMeiro (#426, `aprovou`) e, sem o Trello, no Enviar da revisão do roteiro de fora (#584). Os eventos:
+     * "criada" e, na aprovação, o "aprovou".
      * @returns o id
      */
-    criarDaAprovacao({ claquete, praca, artes, atracao = null, exibicao = null, roteiro, cardId = null, quem }) {
+    criarSemCard({ claquete, praca, artes, atracao = null, exibicao = null, roteiro, cardId = null, quem, aprovou = false }) {
       const id = randomUUID();
       const em = new Date().toISOString();
       db.exec('BEGIN');
       try {
-        q.criarDaAprovacao.run(id, claquete, praca, JSON.stringify(artes), artes.length, em, exibicao, cardId, roteiro, atracao, JSON.stringify(artes), em, em);
+        q.criarSemCard.run(id, claquete, praca, JSON.stringify(artes), artes.length, em, exibicao, cardId, roteiro, atracao, JSON.stringify(artes), em, em);
         q.anotarDoPROMeiro.run(randomUUID(), id, 'criada', null, null, 'entrada', quem.email, quem.nome, em, ORIGEM_PROMEIRO, null, em);
-        q.anotarDoPROMeiro.run(randomUUID(), id, 'aprovacao', 'aprovou', null, null, quem.email, quem.nome, em, ORIGEM_PROMEIRO, null, em);
+        if (aprovou) q.anotarDoPROMeiro.run(randomUUID(), id, 'aprovacao', 'aprovou', null, null, quem.email, quem.nome, em, ORIGEM_PROMEIRO, null, em);
         db.exec('COMMIT');
       } catch (e) {
         db.exec('ROLLBACK');
