@@ -132,7 +132,7 @@ import { CHAVE_DA_LISTA_DE_ARTES, recusaDaListaDeArtes } from '../src/modelo/lis
 import { CHAVE_DA_COLUNA, podeSalvarSecoes, recusaDaColuna, veSecoesDaPauta } from '../src/modelo/paginasDaConfiguracao.ts';
 import { oQuePodeNoMontar, recusaDaAcaoNoMontar, recusaDoDiaNoMontar, veOMotivoDaAusencia } from '../src/modelo/permissoesDoMontar.ts';
 import { cardDeFilmeEntra, cardDeFilmePelaPraca, exibicaoDoCard, producaoDoCardDeFilme } from '../src/modelo/cardsDeFilme.ts';
-import { DIAS_DOS_PROXIMOS, alteracoesParaORedator, ausenciasQueChegaram, blocosDoHoje, noArHoje, precisaDeVoce, cardsDoHoje, cardsQueMudaram, edicaoDoDia, equipeDoDia, panoramaDoDia, pautaDeAmanha, pautaDoEditor, roteirosDoRedator } from '../src/modelo/hoje.ts';
+import { DIAS_DOS_PROXIMOS, alteracoesParaORedator, ausenciasQueChegaram, blocosDoHoje, noArHoje, precisaDeVoce, cardsDoHoje, cardsQueMudaram, edicaoDoDia, equipeDoDia, panoramaDoDia, pautaDeAmanha, pautaDoEditor, roteirosDoRedator, trabalhoDaEquipe } from '../src/modelo/hoje.ts';
 import { producaoDaLinha as producaoDaClaqueteDaPauta } from '../src/modelo/producoesDaEdicao.ts';
 import { DIAS_DOS_AVISOS, alteracoesParaAvisar, avisosDoHoje } from '../src/modelo/avisosDoHoje.ts';
 import { CHAVE_DOS_DIAS_DA_AGENDA, recusaDosDiasDaAgenda } from '../src/modelo/agendaNaSanfona.ts';
@@ -4364,7 +4364,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * Os blocos do Produtor do design no Hoje (#274, src/modelo/hoje.ts): o Panorama (`panoramaDoDia`: as Produções da
    * tela, da equipe inteira, e as entregues desde a meia-noite de São Paulo; o card seu e o do Sem designer, `semDesigner`,
    * marcados para a linha curta), A equipe hoje (`equipeDoDia`: as pessoas da arte pelo nome de designer, a escala da
-   * arte de hoje e a carga) e os designers ativos do cadastro, para o Atribuir. Só o que o PROMeiro guarda.
+   * arte de hoje, a carga e o trabalho; o total, `trabalhoDaEquipe`, conta cada card uma vez, #573) e os designers
+   * ativos do cadastro, para o Atribuir. Só o que o PROMeiro guarda.
    */
   function coordenacaoDoDesign(designer, eu, semDesigner, atracaoDaClaquete) {
     const hoje = diaEmSaoPaulo(Date.now());
@@ -4375,7 +4376,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       .designersAtivos()
       .map((d) => d.nome)
       .sort((a, b) => a.localeCompare(b, 'pt-BR'));
-    return { panorama: panoramaDoDia(todos, { designer, hoje, semDesigner }), equipe, designers };
+    return { panorama: panoramaDoDia(todos, { designer, hoje, semDesigner }), equipe, totalDaEquipe: trabalhoDaEquipe(todos), designers };
   }
 
   /**
