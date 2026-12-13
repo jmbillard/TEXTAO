@@ -731,6 +731,8 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
   porNaTela.current = (c: CardDaProducao) => {
     if (designer) setCards((h) => comOCardNoHoje(h, c, designer));
     setPauta((p) => comOCardNaPauta(p, c));
+    // #562: o card aberto que saiu dos blocos (o entregue, o devolvido à Entrada) mostra o card novo, não o de quando abriu
+    setAberta((a) => (a?.card.id === c.id ? { ...a, card: c } : a));
     // no Panorama, o card inteiro muda no lugar (o prazo, a etapa) até a releitura
     setLido((l) => (l?.panorama ? { ...l, panorama: { ...l.panorama, atrasadas: l.panorama.atrasadas.map((a) => (a.card.id === c.id ? { ...a, card: c } : a)) } } : l));
     // em Hoje na edição (#275), também
