@@ -222,6 +222,50 @@ describe('o card aberto da tela de produções (#160)', () => {
     ]);
   });
 
+  it('#568: a alteração nova no card entregue o volta para a Entrada pelo Reabrir: os designers ficam, o card volta à entrada da praça e a alteração fica aberta', async () => {
+    const { db, pedir, novela, aberta, daClaquete, escritas, trello, doPROMeiro, ana, bia } = await preparado();
+    darPapel(db, 'ana@empresa.com', 'designer');
+    expect((await pedir('etapa', { producao: novela, etapa: 'entregue' })).status).toBe(200);
+    trello.pedidos.length = 0;
+    // pelo editor também (quem só inclui alteração, sem ser do card)
+    darPapel(db, 'bia@empresa.com', 'editor');
+    const r = await pedir('arte', { producao: novela, arte: 'troca o dia', acao: 'incluir', alteracao: true }, bia);
+    expect(r.status, await r.clone().text()).toBe(200);
+    const c = (await daClaquete('Novela Sinfonia')) as unknown as { etapa: string; designers: string[] };
+    expect([c.etapa, c.designers]).toEqual(['entrada', ['Ana Souza']]);
+    expect(escritas().map((x) => [x.metodo, x.caminho, x.consulta.idList ?? x.consulta.name ?? ''])).toEqual([
+      ['POST', `/checklists/listaArtes/checkItems`, 'ALTERAÇÃO: TROCA O DIA'],
+      ['PUT', `/cards/${card(31)}`, 'entradaSP'],
+    ]);
+    expect((await aberta(novela)).artesDoCard.find((a) => a.nome === 'ALTERAÇÃO: TROCA O DIA')?.feita).toBe(false);
+    // o aviso da alteração chega à designer do card
+    const avisos = ((await (await ana('/api/inicio/avisos')).json()) as { avisos: { tipo: string; texto: string }[] }).avisos;
+    expect(avisos.map((a) => [a.tipo, a.texto])).toEqual([['alteracao', 'TROCA O DIA']]);
+    // fora da Entregue, a automática "Alteração" (#237, #391) volta
+    expect((await doPROMeiro(novela)).slice(-3).map((e) => e.slice(0, 4))).toEqual([
+      ['arte-incluida', '', null, 'ALTERAÇÃO: TROCA O DIA'],
+      ['etapa', '', 'entregue', 'entrada'],
+      ['etiqueta', 'Alteração', null, 'automatica'],
+    ]);
+    // fora da Entregue, como antes: a etapa não muda
+    trello.pedidos.length = 0;
+    expect((await pedir('arte', { producao: novela, arte: 'outra coisa', acao: 'incluir', alteracao: true })).status).toBe(200);
+    expect(((await daClaquete('Novela Sinfonia')) as unknown as { etapa: string }).etapa).toBe('entrada');
+    expect(escritas().map((x) => x.metodo)).toEqual(['POST']);
+  });
+
+  it('#568: o Trello que recusa não impede: a alteração e a volta para a Entrada ficam no PROMeiro, com o aviso', async () => {
+    const { db, pedir, novela, daClaquete, trello } = await preparado();
+    darPapel(db, 'ana@empresa.com', 'designer');
+    expect((await pedir('etapa', { producao: novela, etapa: 'entregue' })).status).toBe(200);
+    trello.estado.recusar = (x) => x.metodo === 'PUT';
+    const r = (await (await pedir('arte', { producao: novela, arte: 'troca o dia', acao: 'incluir', alteracao: true })).json()) as { aviso?: string };
+    expect(r.aviso).toMatch(/^A alteração ficou só no PROMeiro/);
+    expect(((await daClaquete('Novela Sinfonia')) as unknown as { etapa: string }).etapa).toBe('entrada');
+    // o item posto antes do card recusado sai de novo do checklist
+    expect(trello.estado.itens.map((i) => i.name)).not.toContain('ALTERAÇÃO: TROCA O DIA');
+  });
+
   it('o editor (#234) inclui alteração e escreve a nota; as artes do pedido continuam fora do alcance dele', async () => {
     const { db, pedir, novela, aberta, ana } = await preparado();
     darPapel(db, 'ana@empresa.com', 'editor');
