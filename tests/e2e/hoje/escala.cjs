@@ -413,6 +413,7 @@ async function rodar({ soOsEstilos = false } = {}) {
       // as setas: a semana seguinte e o "voltar para hoje"
       const primeiroDia = () => p.locator('.hoje-escala-aberta .cfg-arte-dia').first().getAttribute('data-dia');
       const antes = await primeiroDia();
+      assert.equal(antes, hoje, 'a escala da equipe abre de hoje em diante (#574)');
       if (ferias < mais(antes, 7)) assert.match(await celula(p, 'Vera Antunes', ferias).innerText(), /férias/);
       await p.getByRole('button', { name: 'Próxima semana' }).click();
       await p.waitForFunction((a) => document.querySelector('.hoje-escala-aberta .cfg-arte-dia')?.dataset.dia !== a, antes);

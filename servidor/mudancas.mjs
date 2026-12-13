@@ -1,8 +1,8 @@
 /*
  * O que mudou no banco (#344): o canal único das telas ao vivo. Gatilhos do SQLite anotam, numa tabela pequena, cada
- * Produção, Roteiro e campanha que muda, venha a mudança de onde vier (o aviso do Trello, outra pessoa no PROMeiro, o
- * Padeiro, a releitura do Teable, a leitura do card). O servidor olha a marca de tempo em tempo e avisa as telas
- * abertas com um evento só, "mudou", com os ids; cada dado do navegador que depende deles se relê
+ * Produção, Roteiro, campanha e dia da pauta publicada que muda, venha a mudança de onde vier (o aviso do Trello, outra
+ * pessoa no PROMeiro, o Padeiro, a releitura do Teable, a leitura do card). O servidor olha a marca de tempo em tempo
+ * e avisa as telas abertas com um evento só, "mudou", com os ids; cada dado do navegador que depende deles se relê
  * (src/dados/eventos.ts, `ouvirMudancas`).
  *
  * Os gatilhos só anotam a mudança de verdade: a coluna que só guarda quando foi conferida (o checklist visto, o texto
@@ -73,6 +73,11 @@ export function criarMudancas(db) {
     anotar(`${tabela}_mudado`, 'UPDATE', tabela, 'producao', `NEW.${col}`);
     anotar(`${tabela}_saiu`, 'DELETE', tabela, 'producao', `OLD.${col}`);
   }
+  // a pauta publicada (#589): publicar e desfazer mudam o que a Pauta, o Hoje e as Produções da edição mostram
+  if (existe(db, 'escala_publicacoes')) {
+    anotar('pauta_publicada', 'INSERT', 'escala_publicacoes', 'pauta', 'NEW.dia');
+    anotar('pauta_desfeita', 'UPDATE', 'escala_publicacoes', 'pauta', 'NEW.dia', 'OLD.desfeita_em IS NOT NEW.desfeita_em');
+  }
   if (existe(db, 'campanhas')) {
     anotar('campanha_nova', 'INSERT', 'campanhas', 'campanha', 'NEW.id');
     anotar('campanha_mudada', 'UPDATE', 'campanhas', 'campanha', 'NEW.id', 'OLD.nome IS NOT NEW.nome');
@@ -93,7 +98,7 @@ export function criarMudancas(db) {
   /**
    * O que mudou desde a última olhada, ou null se nada. Ids agrupados por tipo (sem repetir); acima de IDS_POR_AVISO,
    * `todas: true` no tipo. As marcas lidas saem da tabela.
-   * @returns { versao, producoes?, roteiros?, campanhas? } | null
+   * @returns { versao, producoes?, roteiros?, campanhas?, pautas? } | null
    */
   function novas() {
     const agora = versao();
@@ -105,6 +110,7 @@ export function criarMudancas(db) {
       producao: new Set(),
       roteiro: new Set(),
       campanha: new Set(),
+      pauta: new Set(),
     };
     for (const l of linhas) if (l.ref) por[l.o]?.add(String(l.ref));
     const aviso = { versao: agora };
@@ -112,12 +118,13 @@ export function criarMudancas(db) {
       ['producao', 'producoes'],
       ['roteiro', 'roteiros'],
       ['campanha', 'campanhas'],
+      ['pauta', 'pautas'],
     ]) {
       const ids = [...por[o]];
       if (!ids.length) continue;
       aviso[nome] = ids.length > IDS_POR_AVISO ? 'todas' : ids;
     }
-    return aviso.producoes || aviso.roteiros || aviso.campanhas ? aviso : null;
+    return aviso.producoes || aviso.roteiros || aviso.campanhas || aviso.pautas ? aviso : null;
   }
   return { versao, novas };
 }

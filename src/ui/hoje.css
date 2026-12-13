@@ -169,6 +169,10 @@
 .hoje-numero + .hoje-numero { box-shadow: -1px 0 0 var(--regua); }
 .hoje-numero .ct-num { font: 600 26px/1.1 var(--sans); font-variant-numeric: tabular-nums; color: var(--tinta); }
 .hoje-numero.tarde .ct-num { color: var(--falta); }
+/* #573: o número que leva às Produções filtradas é um botão, com o fundo do toque como a linha curta */
+.hoje-numero-leva { border: 0; border-radius: 0; background: transparent; text-align: left; cursor: pointer; transition: background-color var(--rapido) var(--suave); }
+.hoje-numero-leva:hover { background: color-mix(in srgb, var(--neutro) 55%, transparent); }
+.hoje-numero-leva:focus-visible { outline: 2px solid var(--ultra); outline-offset: -2px; }
 /* a linha curta: a bolinha, a claquete, a marca ("seu") e "atrasada", e a seta que leva ao bloco do card */
 .hoje-curta {
   display: grid; grid-template-columns: 8px minmax(0, auto) auto auto 1fr; align-items: center; gap: 4px 10px; width: 100%; min-width: 0;
@@ -182,14 +186,21 @@
 .hoje-curta-tarde { font: 500 12px/1.3 var(--sans); color: var(--falta); white-space: nowrap; }
 .hoje-curta > svg { justify-self: end; color: var(--tinta3); }
 .hoje-fora { font: 500 12px/1.35 var(--sans); color: var(--falta); }
-/* A equipe hoje: a bolinha, o nome e o dia, e a carga (a peça dos grupos das Produções) à direita */
-.hoje-pessoa { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; padding: 10px 18px; }
+/* A equipe hoje: a bolinha, o nome e o dia, e embaixo a carga (a peça dos grupos das Produções, #573: a Entrada à parte
+   de Produzindo e as artes). Em cima, o total da equipe, cada card uma vez */
+.hoje-equipe-total { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0; padding: 10px 18px 12px; border-bottom: 1px solid var(--regua); }
+.hoje-equipe-total-rotulo { font: 500 12px/1.35 var(--sans); color: var(--tinta2); }
+.hoje-equipe-total .prod-carga { margin-left: 0; flex-wrap: wrap; white-space: normal; }
+.hoje-equipe-total-nota { flex-basis: 100%; font: 400 12px/1.35 var(--sans); color: var(--tinta3); }
+.hoje-pessoa { display: grid; grid-template-columns: 30px minmax(0, 1fr); align-items: center; gap: 4px 12px; padding: 10px 18px; }
 .hoje-pessoa .cu-bolinha { width: 30px; height: 30px; font-size: 11px; }
 .hoje-pessoa-quem { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .hoje-pessoa-nome { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 6px; font: 500 14px/1.35 var(--sans); color: var(--tinta); overflow-wrap: anywhere; }
-.hoje-pessoa-dia { font: 400 12px/1.35 var(--sans); color: var(--tinta3); }
+.hoje-pessoa-dia { display: flex; flex-wrap: wrap; gap: 0 6px; font: 400 12px/1.35 var(--sans); color: var(--tinta3); }
+.hoje-pessoa-dia > span { min-width: 0; overflow-wrap: anywhere; }
 .hoje-pessoa[data-ausente] .hoje-pessoa-dia { color: var(--falta); }
-.hoje-pessoa .prod-carga { margin-left: 0; }
+.hoje-pessoa[data-ausente] .hoje-pessoa-com { color: var(--tinta3); }
+.hoje-pessoa .prod-carga { grid-column: 2; margin-left: 0; flex-wrap: wrap; white-space: normal; }
 .prod-card.item > .prod-acoes .hoje-atribuir { height: 32px; min-height: 32px; padding: 0 12px; font-size: 13px; }
 @media (max-width: 700px) {
   .hoje-numeros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -197,8 +208,8 @@
   .hoje-numero:nth-child(3) { box-shadow: 0 -1px 0 var(--regua); }
   .hoje-numero:nth-child(4) { box-shadow: -1px 0 0 var(--regua), 0 -1px 0 var(--regua); }
   .hoje-curta { padding: 12px 16px; min-height: 44px; }
-  .hoje-pessoa { grid-template-columns: 30px minmax(0, 1fr); padding: 10px 16px; }
-  .hoje-pessoa .prod-carga { grid-column: 2; flex-wrap: wrap; white-space: normal; }
+  .hoje-pessoa { padding: 10px 16px; }
+  .hoje-equipe-total { padding: 10px 16px 12px; }
   .prod-card.item > .prod-acoes .hoje-atribuir { flex: none; height: 44px; min-height: 44px; padding: 0 16px; }
 }
 
@@ -280,12 +291,17 @@
 .hoje-noar { padding: 0 7px; border-radius: 9px; background: color-mix(in srgb, var(--neutro) 70%, transparent); font: 500 11px/1.5 var(--sans); color: var(--tinta2); white-space: nowrap; }
 .hoje-resumo-sem-editor .ct-num { color: var(--falta); }
 .prod-card.item > .prod-acoes .hoje-ir-montar { height: 32px; min-height: 32px; padding: 0 12px; font-size: 13px; white-space: nowrap; }
+/* o Para escalar (#585): o "Pôr em…" (⇄) da Pauta mora nas ações do item, à vista; o aviso do levar que não deu vai
+   embaixo da lista */
+.prod-card.item > .prod-acoes .coluna-destino.mover-menu { position: static; transform: none; opacity: 1; }
+.hoje-escalar-aviso { margin: 0; padding: 8px 18px 12px; font: 400 12.5px/1.4 var(--sans); color: var(--tinta2); overflow-wrap: anywhere; }
 /* as Ausências que chegaram: o desenho do aviso (a bolinha de quem, quem e o quê, a observação), sem o clique nem o × */
 .hoje-ausencia { display: grid; grid-template-columns: 30px minmax(0, 1fr); align-items: start; gap: 12px; min-width: 0; padding: 12px 18px; }
 .hoje-ausencia .cu-bolinha { width: 30px; height: 30px; font-size: 11px; }
 @media (max-width: 700px) {
   .hoje-ausencia { padding: 12px 16px; }
   .prod-card.item > .prod-acoes .hoje-ir-montar { flex: none; height: 44px; min-height: 44px; padding: 0 16px; margin-left: auto; }
+  .prod-card.item > .prod-acoes .coluna-destino.mover-menu { margin-left: auto; }
 }
 
 /* o Precisa de você do Administrador (#276): o resumo de cada assunto, com os nomes das pessoas embaixo (quebram dentro

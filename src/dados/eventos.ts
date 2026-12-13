@@ -40,6 +40,8 @@ export interface Mudou {
   producoes?: readonly string[] | 'todas';
   roteiros?: readonly string[] | 'todas';
   campanhas?: readonly string[] | 'todas';
+  /** os dias da pauta publicada (#589): publicar e desfazer */
+  pautas?: readonly string[] | 'todas';
 }
 
 /** O batimento da escuta em silêncio (#344): sem nada do servidor por este tempo, a conexão é dada como caída. */
@@ -181,6 +183,8 @@ export interface Interesse {
   producoes?: boolean | string | readonly string[];
   roteiros?: boolean | string | readonly string[];
   campanhas?: boolean | string | readonly string[];
+  /** os dias da pauta publicada (#589) */
+  pautas?: boolean | string | readonly string[];
 }
 
 /** A mudança toca o que o dado mostra? */
@@ -191,7 +195,7 @@ export function tocaEm(interesse: Interesse, m: Mudou): boolean {
     const ids = typeof quer === 'string' ? [quer] : (quer as readonly string[]);
     return ids.some((id) => mudou.includes(id));
   };
-  return toca(interesse.producoes, m.producoes) || toca(interesse.roteiros, m.roteiros) || toca(interesse.campanhas, m.campanhas);
+  return toca(interesse.producoes, m.producoes) || toca(interesse.roteiros, m.roteiros) || toca(interesse.campanhas, m.campanhas) || toca(interesse.pautas, m.pautas);
 }
 
 /**

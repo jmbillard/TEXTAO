@@ -1,6 +1,6 @@
 import { useRef, type CSSProperties, type ReactNode } from 'react';
 import { DIAS_CURTOS } from '../modelo/escalaDaArte';
-import { diasDaSemana, segundaDaSemana, semanaVizinha } from '../modelo/pauta';
+import { diasDaEscalaDesde, segundasDosDias, semanaVizinha } from '../modelo/pauta';
 import { CabecaDoDia } from './SanfonaDaSemana';
 import { periodoPorExtenso } from './fila';
 import { useGestoDaSemana } from './gestoDaSemana';
@@ -36,6 +36,22 @@ export interface CelulaDaSemana {
   abrir?: (ancora: DOMRect) => void;
 }
 
+/** Junta as semanas lidas (uma por segunda) nos `dias` da tela: cada pessoa com as células desses dias, na ordem; quem
+    falta numa das semanas fica com o dia livre. Null enquanto alguma semana não chegou. */
+function linhasDosDias(dias: readonly string[], linhasDe: (segunda: string) => LinhaDaSemana[] | null): LinhaDaSemana[] | null {
+  const semanas = segundasDosDias(dias).map(linhasDe);
+  if (semanas.some((l) => !l)) return null;
+  const todas = semanas as LinhaDaSemana[][];
+  if (todas.length === 1) return todas[0].map((l) => ({ ...l, celulas: dias.map((d) => l.celulas.find((c) => c.dia === d)!) }));
+  const chaves = [...new Set(todas.flatMap((l) => l.map((x) => x.chave)))];
+  return chaves.map((chave) => {
+    const lidas = todas.flatMap((l) => l.filter((x) => x.chave === chave));
+    const primeira = lidas[0];
+    const celulas = dias.map((d) => lidas.flatMap((x) => x.celulas).find((c) => c.dia === d) ?? { dia: d, estado: 'livre' as const, titulo: '', sub: '', marca: '', rotulo: 'sem escala' });
+    return { ...primeira, celulas };
+  });
+}
+
 /** Uma linha: a pessoa (o que vai na coluna de quem), se é você (em destaque) e as células. */
 export interface LinhaDaSemana {
   chave: string;
@@ -61,38 +77,38 @@ function TopoDoDia({ dia, hoje }: { dia: string; hoje: boolean }) {
 
 /**
  * A semana da escala.
- * @param segunda a segunda-feira pedida; `irPara` anda para outra
- * @param linhasDe as linhas da semana mostrada (a que está entrando ou saindo); null enquanto lê
+ * @param inicio o primeiro dos sete dias mostrados (hoje ao abrir, como a Sua semana); `irPara` anda para outro
+ * @param linhasDe as linhas da semana de segunda a domingo pedida (a tela junta as duas que os sete dias tocam); null enquanto lê
  * @param titulo o rótulo pequeno antes das setas ("Semana"); sem ele, nada
  * @param vazio o que vai no lugar das linhas quando não há ninguém
  */
-export function SemanaDaEscala({ segunda, hoje, irPara, linhasDe, rotulo, titulo, quem = 'Pessoa', vazio, className = '' }: { segunda: string; hoje: string; irPara: (segunda: string) => void; linhasDe: (mostrada: string) => LinhaDaSemana[] | null; rotulo: string; titulo?: string; quem?: string; vazio: ReactNode; className?: string }) {
+export function SemanaDaEscala({ inicio, hoje, irPara, linhasDe, rotulo, titulo, quem = 'Pessoa', vazio, className = '' }: { inicio: string; hoje: string; irPara: (inicio: string) => void; linhasDe: (segunda: string) => LinhaDaSemana[] | null; rotulo: string; titulo?: string; quem?: string; vazio: ReactNode; className?: string }) {
   const raiz = useRef<HTMLDivElement>(null);
-  const mostrada = diaDoNumero(useTrocaDaPauta(raiz, numeroDoDia(segunda)));
-  const sentido = useSentidoDaTroca(segunda);
+  const mostrada = diaDoNumero(useTrocaDaPauta(raiz, numeroDoDia(inicio)));
+  const sentido = useSentidoDaTroca(inicio);
   const c = useContagemDoPeriodo(EIXO_DA_SEMANA, numeroDoDia(mostrada));
-  useGestoDaSemana(raiz, (n) => irPara(semanaVizinha(segunda, n)), { sinal: '.desliza' });
-  const linhas = linhasDe(mostrada);
-  const desta = segundaDaSemana(hoje, hoje);
+  useGestoDaSemana(raiz, (n) => irPara(semanaVizinha(inicio, n)), { sinal: '.desliza' });
+  const dias = diasDaEscalaDesde(mostrada);
+  const linhas = linhasDosDias(dias, linhasDe);
   return (
     <div className={`cfg-arte-semana${className ? ` ${className}` : ''}`} ref={raiz}>
       <div className="cfg-arte-nav">
         {titulo && <h3>{titulo}</h3>}
-        <button type="button" className="botao-icone" aria-label="Semana anterior" title="Semana anterior" onClick={() => irPara(semanaVizinha(segunda, -1))}>
+        <button type="button" className="botao-icone" aria-label="Semana anterior" title="Semana anterior" onClick={() => irPara(semanaVizinha(inicio, -1))}>
           <Icone nome="voltar" tam={15} traco={2.2} />
         </button>
         <span className="cfg-arte-periodo" aria-hidden="true">
           <Periodo {...periodoDaPautaNaContagem('semana', c.de, c.para, c.p)} largura="suave" />
         </span>
         <span className="cfg-leitor" aria-live="polite">
-          {periodoPorExtenso(segunda, diasDaSemana(segunda)[6])}
+          {periodoPorExtenso(inicio, diasDaEscalaDesde(inicio)[6])}
         </span>
-        <button type="button" className="botao-icone" aria-label="Próxima semana" title="Próxima semana" onClick={() => irPara(semanaVizinha(segunda, 1))}>
+        <button type="button" className="botao-icone" aria-label="Próxima semana" title="Próxima semana" onClick={() => irPara(semanaVizinha(inicio, 1))}>
           <Icone nome="direita" tam={15} traco={2.2} />
         </button>
-        <VoltarParaHoje ver={segunda !== desta} sentido={sentido} voltar={() => irPara(desta)} abreVaga />
+        <VoltarParaHoje ver={inicio !== hoje} sentido={sentido} voltar={() => irPara(hoje)} abreVaga />
       </div>
-      <GradeDaEscala dias={diasDaSemana(mostrada)} hoje={hoje} linhas={linhas} rotulo={rotulo} quem={quem} vazio={vazio} />
+      <GradeDaEscala dias={dias} hoje={hoje} linhas={linhas} rotulo={rotulo} quem={quem} vazio={vazio} />
     </div>
   );
 }

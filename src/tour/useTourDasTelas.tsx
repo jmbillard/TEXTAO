@@ -1,11 +1,11 @@
 import { createContext, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { marcarTourDaTelaVisto, pode } from '../dados/armazenamento';
-import { ehDemonstracao } from '../dados/demonstracao';
+import { ehDemonstracao, marcarTourVistoNoNavegador, toursVistosNoNavegador } from '../dados/demonstracao';
 import { TourDaTela } from './TourDaTela';
 import { TOURS_DAS_TELAS, comecaSozinho, passosDaTela, telaDoTourDe, tourQueReabre, type TelaDoTour } from './telas';
 
 /* O tour de cada tela (#434) no app: qual é o da tela em que a pessoa está, quando ele começa sozinho (só na
-   demonstração, na primeira visita de cada pessoa a cada tela) e o "Tour desta tela" que o reabre: um botão só (#436),
+   demonstração, só o do Hoje, uma vez por visitante: #579) e o "Tour desta tela" que o reabre: um botão só (#436),
    no "?" (o `Atalhos`) e no menu do perfil (o `Perfil`, que também vale no celular, onde o "?" não aparece). Os dois
    leem o contexto. */
 
@@ -32,7 +32,7 @@ interface Opcoes {
   tela: { t: string; id?: string; envio?: boolean; area?: string; roteiro?: string };
   /** A sessão já chegou (quem é a pessoa e o que ela já viu). */
   pronto: boolean;
-  /** As telas cujo tour a pessoa já viu, como o servidor disse na entrada. */
+  /** As telas cujo tour a pessoa já viu, como o servidor disse na entrada. Na demonstração, vale o navegador (#579). */
   vistosNaEntrada: readonly string[] | undefined;
   /** O tour da revisão está na frente: o da tela não começa por cima dele. */
   ocupado: boolean;
@@ -53,9 +53,11 @@ interface Opcoes {
 export function useTourDasTelas({ tela, pronto, vistosNaEntrada, ocupado, desocupar, papel, celular, daRevisao }: Opcoes): { tourDaTela: ReactNode; abrir: (() => void) | null } {
   const cardAberto = useCardAberto(tela.t === 'producoes');
   const qual = pronto ? telaDoTourDe(tela, { cardAberto }) : null;
-  // o que a pessoa já viu: o que o servidor disse na entrada e o que ela viu desde então
+  // o que a pessoa já viu: o que o servidor disse na entrada e o que ela viu desde então. Na demonstração (#579), o
+  // "visto" é do visitante, no navegador dele, para todas as pessoas que ele escolher
+  const demo = pronto && ehDemonstracao();
   const [vistosAqui, setVistosAqui] = useState<string[]>([]);
-  const vistos = useMemo(() => [...(vistosNaEntrada ?? []), ...vistosAqui], [vistosNaEntrada, vistosAqui]);
+  const vistos = useMemo(() => [...(demo ? toursVistosNoNavegador() : (vistosNaEntrada ?? [])), ...vistosAqui], [demo, vistosNaEntrada, vistosAqui]);
   // o tour aberto: a tela dele e a vez (abrir de novo recomeça do primeiro passo)
   const [aberto, setAberto] = useState<{ tela: TelaDoTour; vez: number } | null>(null);
   const vez = useRef(0);
@@ -63,16 +65,20 @@ export function useTourDasTelas({ tela, pronto, vistosNaEntrada, ocupado, desocu
 
   // a pessoa mudou de tela: o tour da tela de antes sai
   useEffect(() => setAberto((a) => (a && a.tela !== qual ? null : a)), [qual]);
-  // na demonstração, a primeira visita da pessoa à tela começa o tour
-  const sabeOQueViu = vistosNaEntrada !== undefined;
+  // na demonstração, a primeira visita do visitante ao Hoje começa o tour
+  const sabeOQueViu = demo || vistosNaEntrada !== undefined;
   useEffect(() => {
-    if (sabeOQueViu && comecaSozinho(qual, { demo: ehDemonstracao(), vistos, ocupado })) abrirO(qual!);
-  }, [qual, vistos, ocupado, sabeOQueViu, abrirO]);
+    if (sabeOQueViu && comecaSozinho(qual, { demo, vistos, ocupado })) abrirO(qual!);
+  }, [qual, vistos, ocupado, sabeOQueViu, demo, abrirO]);
 
-  const viu = useCallback((t: TelaDoTour) => {
-    setVistosAqui((v) => (v.includes(t) ? v : [...v, t]));
-    void marcarTourDaTelaVisto(t).catch(() => {});
-  }, []);
+  const viu = useCallback(
+    (t: TelaDoTour) => {
+      setVistosAqui((v) => (v.includes(t) ? v : [...v, t]));
+      if (demo) marcarTourVistoNoNavegador(t);
+      else void marcarTourDaTelaVisto(t).catch(() => {});
+    },
+    [demo],
+  );
   const reabre = tourQueReabre(qual, { celular });
   const abrir = useMemo(
     () =>
@@ -90,7 +96,7 @@ export function useTourDasTelas({ tela, pronto, vistosNaEntrada, ocupado, desocu
   const passos = useMemo(() => (aberto ? passosDaTela(aberto.tela, { pode, demo: ehDemonstracao() }) : []), [aberto, papel]); // eslint-disable-line react-hooks/exhaustive-deps
   const tourDaTela =
     aberto && aberto.tela === qual && !ocupado ? (
-      <TourDaTela key={`${aberto.tela}-${aberto.vez}`} nome={TOURS_DAS_TELAS[aberto.tela].nome} passos={passos} aoMostrar={() => viu(aberto.tela)} sair={() => setAberto(null)} />
+      <TourDaTela key={`${aberto.tela}-${aberto.vez}`} nome={TOURS_DAS_TELAS[aberto.tela].nome} focoAoSair={TOURS_DAS_TELAS[aberto.tela].focoAoSair} passos={passos} aoMostrar={() => viu(aberto.tela)} sair={() => setAberto(null)} />
     ) : null;
   return { tourDaTela, abrir };
 }

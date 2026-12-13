@@ -3119,6 +3119,8 @@ const segundaDesta = () => {
   const h = hojeEmSP();
   return maisDias(h, -((new Date(`${h}T12:00:00Z`).getUTCDay() + 6) % 7));
 };
+/** #574: a escala abre de hoje em diante; o dia da semana (0 segunda a 6 domingo) que cai nos 7 dias a partir de hoje. */
+const diaDaJanela = (k) => [0, 1, 2, 3, 4, 5, 6].map((i) => maisDias(hojeEmSP(), i)).find((d) => (new Date(`${d}T12:00:00Z`).getUTCDay() + 6) % 7 === k);
 async function escalaDaArte(navegador, url, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   const api = (email, caminho, init = {}) => fetch(new URL(caminho, url), { ...init, headers: { 'cf-access-authenticated-user-email': email, 'content-type': 'application/json' } });
@@ -3176,8 +3178,8 @@ async function escalaDaArte(navegador, url, tema) {
   // a semana: a Ana na Noite de segunda a sexta; a folga na terça, pelo balão da célula
   const linha = secao.locator(`.cfg-arte-linha[data-email="${ARTE_ANA}"]`);
   const celula = (dia) => linha.locator(`.cfg-arte-celula[data-dia="${dia}"]`);
-  await celula(segunda).locator('b', { hasText: 'Noite' }).waitFor();
-  const terca = maisDias(segunda, 1);
+  await celula(diaDaJanela(0)).locator('b', { hasText: 'Noite' }).waitFor();
+  const terca = diaDaJanela(1);
   await celula(terca).locator('button').click();
   await p.locator('.cfg-escolher').waitFor();
   await capturar(p, `99b-escala-da-arte-balao-${nome}`, false);
@@ -3186,7 +3188,7 @@ async function escalaDaArte(navegador, url, tema) {
   assert.equal(await celula(terca).getAttribute('data-estado'), 'ausente');
   assert.deepEqual(await noDia(terca).then((r) => [r.trabalhou, r.motivo]), [false, 'folga']);
   // o plantão no sábado, fora do padrão, num dos turnos de plantão (#384: os da Configuração › Arte, não os da arte)
-  const sabado = maisDias(segunda, 5);
+  const sabado = diaDaJanela(5);
   await celula(sabado).locator('button').click();
   assert.equal(await balao(p).locator('button', { hasText: 'Plantão na Manhã' }).count(), 0, 'o plantão não vai nos turnos da arte');
   await capturar(p, `384a-plantao-balao-${nome}`, false);
@@ -3195,7 +3197,7 @@ async function escalaDaArte(navegador, url, tema) {
   await celula(sabado).locator('small', { hasText: '8h–17h' }).waitFor();
   assert.deepEqual(await noDia(sabado).then((r) => [r.trabalhou, r.motivo, r.turno.id, r.inicio]), [true, 'plantao', 'plantao-8h', `${sabado}T08:00`]);
   // no domingo, o horário à mão (enquanto o padrão não fecha): o que não é horário não marca
-  const domingo = maisDias(segunda, 6);
+  const domingo = diaDaJanela(6);
   await celula(domingo).locator('button').click();
   const aMao = balao(p).getByLabel('O horário do plantão, à mão');
   await aMao.fill('cedo');
@@ -3207,27 +3209,28 @@ async function escalaDaArte(navegador, url, tema) {
   await celula(domingo).locator('small', { hasText: '11h–20h' }).waitFor();
   assert.deepEqual(await noDia(domingo).then((r) => [r.motivo, r.turno.nome, r.inicio, r.fim]), ['plantao', 'Plantão', `${domingo}T11:00`, `${domingo}T20:00`]);
 
-  // #384: a supervisão do plantão: a marca em duas pessoas (a ordem é a da marca), o início no sábado desta semana
+  // #384: a supervisão do plantão: a marca em duas pessoas (a ordem é a da marca), o início no sábado do fim de semana do
+  // domingo dos sete dias (#574: num domingo, a janela abre nele, e o sábado do mesmo fim de semana fica antes dela)
+  const inicioDoRodizio = maisDias(domingo, -1);
   const sup = secao.locator('.cfg-supervisao');
   assert.equal(await secao.locator('.cfg-arte-linha[data-supervisao]').count(), 0, 'sem ninguém marcado, sem a linha da supervisão');
   await sup.locator(`[data-email="${PRODUTORA_DO_DESIGN}"] .cfg-supervisao-marca`).click();
   await sup.locator(`[data-email="${PRODUTORA_DO_DESIGN}"] .cfg-supervisao-marca[aria-pressed="true"]`).waitFor();
   await sup.locator(`[data-email="${ARTE_ANA}"] .cfg-supervisao-marca`).click();
   await sup.locator(`[data-email="${ARTE_ANA}"] .cfg-supervisao-marca[aria-pressed="true"]`).waitFor();
-  await sup.getByLabel('O início do rodízio da supervisão').fill(sabado);
+  await sup.getByLabel('O início do rodízio da supervisão').fill(inicioDoRodizio);
   await caixinha(p).filter({ hasText: 'rodízio a partir de' }).waitFor();
   const supervisao = secao.locator('.cfg-arte-linha[data-supervisao]');
   const naSupervisao = (dia) => supervisao.locator(`.cfg-arte-celula[data-dia="${dia}"]`);
-  await naSupervisao(sabado).locator('b', { hasText: 'Dora' }).waitFor();
   await naSupervisao(domingo).locator('b', { hasText: 'Dora' }).waitFor();
   // o rodízio: no fim de semana seguinte, a Ana
   const rodizio = (await (await api(LIA, `/api/escala-da-arte?semana=${segunda}`)).json()).supervisao.rodizio;
-  assert.deepEqual(rodizio, { ordem: [PRODUTORA_DO_DESIGN, ARTE_ANA], inicio: sabado });
+  assert.deepEqual(rodizio, { ordem: [PRODUTORA_DO_DESIGN, ARTE_ANA], inicio: inicioDoRodizio });
   // a ordem muda pelas setas, com o desfazer
   await sup.getByRole('button', { name: /^Subir .* no rodízio$/ }).last().click();
-  await naSupervisao(sabado).locator('b', { hasText: 'Ana' }).waitFor();
+  await naSupervisao(domingo).locator('b', { hasText: 'Ana' }).waitFor();
   await caixinha(p).getByRole('button', { name: 'Desfazer' }).click();
-  await naSupervisao(sabado).locator('b', { hasText: 'Dora' }).waitFor();
+  await naSupervisao(domingo).locator('b', { hasText: 'Dora' }).waitFor();
   await semRolagemDeLado(p, `supervisão ${nome}`);
   await secao.scrollIntoViewIfNeeded();
   await capturar(p, `384b-supervisao-semana-${nome}`, false);
@@ -3237,13 +3240,13 @@ async function escalaDaArte(navegador, url, tema) {
   await balao(p).waitFor();
   await capturar(p, `384c-supervisao-balao-${nome}`, false);
   await balao(p).locator('button', { hasText: 'Ana' }).click();
-  await naSupervisao(sabado).locator('b', { hasText: 'Ana' }).waitFor();
-  assert.equal(await naSupervisao(sabado).getAttribute('data-estado'), 'excecao');
+  await naSupervisao(domingo).locator('b', { hasText: 'Ana' }).waitFor();
+  assert.equal(await naSupervisao(domingo).getAttribute('data-estado'), 'excecao');
   await caixinha(p).getByRole('button', { name: 'Desfazer' }).click();
-  await naSupervisao(sabado).locator('b', { hasText: 'Dora' }).waitFor();
-  assert.equal(await naSupervisao(sabado).getAttribute('data-estado'), 'trabalha');
+  await naSupervisao(domingo).locator('b', { hasText: 'Dora' }).waitFor();
+  assert.equal(await naSupervisao(domingo).getAttribute('data-estado'), 'trabalha');
   // o feriado (a quarta): o supervisor à mão, com o desfazer
-  const quarta = maisDias(segunda, 2);
+  const quarta = diaDaJanela(2);
   await naSupervisao(quarta).locator('button').click();
   await balao(p).getByText('feriado', { exact: false }).first().waitFor();
   await balao(p).locator('button', { hasText: 'Ana' }).click();
@@ -3264,8 +3267,8 @@ async function escalaDaArte(navegador, url, tema) {
   await balao(p).locator('button', { hasText: 'Confirmar plantão' }).click();
   await caixinha(p).getByText('confirmado', { exact: false }).waitFor();
   const confirmada = async () => (await (await api(LIA, `/api/escala-da-arte?semana=${segunda}`)).json()).supervisao.confirmacoes.map((c) => c.chave);
-  assert.deepEqual(await confirmada(), [sabado]);
-  await naSupervisao(sabado).locator('button').click();
+  assert.deepEqual(await confirmada(), [inicioDoRodizio]);
+  await naSupervisao(domingo).locator('button').click();
   await balao(p).locator('.cfg-arte-confirmado', { hasText: 'Plantão confirmado por' }).waitFor();
   assert.equal(await balao(p).locator('button', { hasText: 'Confirmar plantão' }).count(), 0, 'confirmado, sem o botão');
   await capturar(p, `389-plantao-confirmado-balao-${nome}`, false);
@@ -3292,9 +3295,9 @@ async function escalaDaArte(navegador, url, tema) {
 
   // a próxima semana e o "voltar para hoje"
   await secao.getByRole('button', { name: 'Próxima semana' }).click();
-  await linha.locator(`.cfg-arte-celula[data-dia="${maisDias(segunda, 7)}"]`).waitFor();
+  await linha.locator(`.cfg-arte-celula[data-dia="${maisDias(diaDaJanela(0), 7)}"]`).waitFor();
   await secao.locator('.voltar-hoje:not(.fora)').click();
-  await celula(segunda).waitFor();
+  await celula(diaDaJanela(0)).waitFor();
 
   // a lupa do topo acha a pessoa da arte
   await lupa(p).fill('traço');
@@ -3387,16 +3390,16 @@ async function semPonto(navegador, url, tema) {
   assert.deepEqual(await noDia(segunda), { trabalhou: true, motivo: 'padrao', turno: null, inicio: null, fim: null, minutos: 0, excecao: null });
   const linha = secao.locator(`.cfg-arte-linha[data-email="${ESTAGIO}"]`);
   const celula = (dia) => linha.locator(`.cfg-arte-celula[data-dia="${dia}"]`);
-  await celula(segunda).locator('b', { hasText: 'trabalha' }).waitFor();
-  assert.equal(await celula(segunda).getAttribute('data-estado'), 'trabalha');
+  await celula(diaDaJanela(0)).locator('b', { hasText: 'trabalha' }).waitFor();
+  assert.equal(await celula(diaDaJanela(0)).getAttribute('data-estado'), 'trabalha');
   // no dia trabalhado: a folga, sem a troca de turno
-  await celula(maisDias(segunda, 1)).locator('button').click();
+  await celula(diaDaJanela(1)).locator('button').click();
   await balao(p).waitFor();
   assert.deepEqual(await balao(p).locator('button[data-valor]').evaluateAll((l) => l.map((b) => b.dataset.valor)), ['folga']);
   await p.keyboard.press('Escape');
   await balao(p).waitFor({ state: 'detached' });
   // no sábado, fora do padrão: o plantão, sem turno
-  const sabado = maisDias(segunda, 5);
+  const sabado = diaDaJanela(5);
   await celula(sabado).locator('button').click();
   await balao(p).waitFor();
   assert.deepEqual(await balao(p).locator('button[data-valor]').evaluateAll((l) => l.map((b) => b.dataset.valor)), ['plantao']);
@@ -3405,7 +3408,7 @@ async function semPonto(navegador, url, tema) {
   await celula(sabado).locator('.cfg-arte-marca', { hasText: 'plantão' }).waitFor();
   assert.deepEqual(await noDia(sabado).then((r) => [r.trabalhou, r.motivo, r.turno]), [true, 'plantao', null]);
   // a folga na quarta continua valendo
-  const quarta = maisDias(segunda, 2);
+  const quarta = diaDaJanela(2);
   await celula(quarta).locator('button').click();
   await balao(p).locator('button[data-valor="folga"]').click();
   await celula(quarta).locator('b', { hasText: 'folga' }).waitFor();
@@ -3432,7 +3435,7 @@ async function fazPlantao(navegador, url, tema) {
   for (const email of [PRODUTORA_DO_DESIGN, ARTE_ANA, ARTE_LEO, ESTAGIO]) await api(email, '/api/eu/tour', { method: 'POST' });
   for (const [email, papel] of [[PRODUTORA_DO_DESIGN, 'produtor'], [ARTE_ANA, 'designer'], [ARTE_LEO, 'designer'], [ESTAGIO, 'estagiario']]) await api(LIA, '/api/configuracao/pessoas', { method: 'POST', body: JSON.stringify({ acao: 'papel', email, papel }) }).then(async (r) => assert.equal(r.status, 200, await r.text()));
   const segunda = segundaDesta();
-  const [sabado, domingo] = [maisDias(segunda, 5), maisDias(segunda, 6)];
+  const [sabado, domingo] = [diaDaJanela(5), diaDaJanela(6)];
   const limpar = async () => {
     for (const s of [segunda, maisDias(segunda, 7)]) for (const x of (await (await api(LIA, `/api/escala-da-arte?semana=${s}`)).json()).excecoes) await api(LIA, `/api/escala-da-arte/excecoes/${x.id}`, { method: 'DELETE' });
     await api(LIA, '/api/escala-da-arte/supervisao', { method: 'PUT', body: JSON.stringify({ ordem: [], inicio: null }) });
@@ -3471,7 +3474,8 @@ async function fazPlantao(navegador, url, tema) {
   for (const [email, horario] of [[ARTE_ANA, '8h às 17h'], [ARTE_LEO, '12h às 21h']]) assert.equal((await marcar({ email, tipo: 'plantao', de: sabado, horario })).status, 201);
   assert.equal((await marcar({ email: PRODUTORA_DO_DESIGN, tipo: 'plantao', de: sabado })).status, 201);
   assert.equal((await marcar({ email: PRODUTORA_DO_DESIGN, tipo: 'folga', de: domingo })).status, 201);
-  assert.equal((await api(LIA, '/api/escala-da-arte/supervisao', { method: 'PUT', body: JSON.stringify({ ordem: [PRODUTORA_DO_DESIGN, ARTE_ANA], inicio: sabado }) })).status, 200);
+  // o rodízio começa no sábado do fim de semana do domingo (#574: num domingo, esse sábado fica antes dos sete dias)
+  assert.equal((await api(LIA, '/api/escala-da-arte/supervisao', { method: 'PUT', body: JSON.stringify({ ordem: [PRODUTORA_DO_DESIGN, ARTE_ANA], inicio: maisDias(domingo, -1) }) })).status, 200);
   const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { email: PRODUTORA_DO_DESIGN, hash: '#/configuracao/arte' });
   const secao = p.locator('.cfg-secao[data-secao="escala-arte"]');
   const celula = (email, dia) => secao.locator(`.cfg-arte-linha[data-email="${email}"] .cfg-arte-celula[data-dia="${dia}"]`);

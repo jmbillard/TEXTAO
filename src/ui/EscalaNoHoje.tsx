@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { lerEscalaDaEquipe, type MinhaEscalaNoHoje } from '../dados/armazenamento';
 import { DIAS_CURTOS } from '../modelo/escalaDaArte';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
-import { segundaDaSemana } from '../modelo/pauta';
+import { diasDaEscalaDesde, segundasDosDias } from '../modelo/pauta';
 import { ehPlantao as ehFimDeSemana, horaCurta } from '../modelo/prazo';
 import { proximosPlantoes, semanasDaMinhaEscala, type DiaNaEscala, type EquipeDaEscala, type EscalaDaEquipe, type LinhaDaEscalaDaEquipe, type MinhaEscala } from '../modelo/minhaEscala';
 import { BlocoDoHoje } from './Hoje';
@@ -143,22 +143,25 @@ export function BlocoDaMinhaEscala({ escala, abrir }: { escala: MinhaEscalaNoHoj
   );
 }
 
-/** As semanas da equipe já lidas, por equipe e segunda-feira. */
-function useSemanasDaEquipe(equipe: EquipeDaEscala, segunda: string) {
+/** As semanas da equipe já lidas, por equipe e segunda-feira; lê as que os sete dias a partir de `inicio` tocam. */
+function useSemanasDaEquipe(equipe: EquipeDaEscala, inicio: string) {
   const [lidas, setLidas] = useState<Record<string, EscalaDaEquipe>>({});
   const [falha, setFalha] = useState('');
-  const chave = `${equipe}|${segunda}`;
+  const segundas = segundasDosDias(diasDaEscalaDesde(inicio)).join(',');
   useEffect(() => {
-    if (lidas[chave]) return;
     let vivo = true;
-    lerEscalaDaEquipe(equipe, segunda).then(
-      (e) => vivo && (setLidas((m) => ({ ...m, [chave]: e })), setFalha('')),
-      (e) => vivo && setFalha(e instanceof Error ? e.message : 'Não deu para ler a escala.'),
-    );
+    for (const segunda of segundas.split(',')) {
+      const chave = `${equipe}|${segunda}`;
+      if (lidas[chave]) continue;
+      lerEscalaDaEquipe(equipe, segunda).then(
+        (e) => vivo && (setLidas((m) => ({ ...m, [chave]: e })), setFalha('')),
+        (e) => vivo && setFalha(e instanceof Error ? e.message : 'Não deu para ler a escala.'),
+      );
+    }
     return () => {
       vivo = false;
     };
-  }, [chave, equipe, segunda, lidas]);
+  }, [equipe, segundas, lidas]);
   return { lidas, falha };
 }
 
@@ -166,7 +169,7 @@ function useSemanasDaEquipe(equipe: EquipeDaEscala, segunda: string) {
     juntas por pessoa. Sem equipe, ou até chegar, ninguém. */
 export function useEquipeNosDias(equipe: EquipeDaEscala | null, dias: readonly string[]): LinhaDaEscalaDaEquipe[] {
   const [linhas, setLinhas] = useState<LinhaDaEscalaDaEquipe[]>([]);
-  const segundas = [...new Set(dias.map((d) => segundaDaSemana(d, d)))].join(',');
+  const segundas = segundasDosDias(dias).join(',');
   useEffect(() => {
     if (!equipe || !segundas) return;
     let vivo = true;
@@ -205,8 +208,8 @@ export function celulaDoDia(nome: string, d: DiaNaEscala): CelulaDaSemana {
  */
 export function EscalaDaEquipeAberta({ origem, equipes, inicial, hoje, busca, mudarBusca, fechar }: { origem: HTMLElement | null; equipes: readonly EquipeDaEscala[]; inicial: EquipeDaEscala; hoje: string; busca: string; mudarBusca: (v: string) => void; fechar: () => void }) {
   const [equipe, setEquipe] = useState(inicial);
-  const [segunda, setSegunda] = useState(() => segundaDaSemana(hoje, hoje));
-  const { lidas, falha } = useSemanasDaEquipe(equipe, segunda);
+  const [inicio, setInicio] = useState(hoje);
+  const { lidas, falha } = useSemanasDaEquipe(equipe, inicio);
   const termo = nomeComparavel(busca);
   const linhasDe = (mostrada: string): LinhaDaSemana[] | null => {
     const e = lidas[`${equipe}|${mostrada}`];
@@ -249,9 +252,9 @@ export function EscalaDaEquipeAberta({ origem, equipes, inicial, hoje, busca, mu
         {falha && <p className="hoje-falha">{falha}</p>}
         <SemanaDaEscala
           key={equipe}
-          segunda={segunda}
+          inicio={inicio}
           hoje={hoje}
-          irPara={setSegunda}
+          irPara={setInicio}
           linhasDe={linhasDe}
           rotulo={`A escala ${NOME_DA_EQUIPE[equipe].de} na semana`}
           quem={NOME_DA_EQUIPE[equipe].nome}
