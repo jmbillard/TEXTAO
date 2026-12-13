@@ -83,7 +83,7 @@ import { ajusteCom, caminhosVazios, type QualCaminho, type SubpastaDaSaida } fro
 import { ondeVaiOTituloDoTexto } from '../modelo/exportar';
 import { AnexosDoCard } from './AnexosDoCard';
 import { adiantarTela, DescricaoDoCard } from './telasSobDemanda';
-import { ORDEM, type FuncaoNoCard, type SecaoDoCard } from '../modelo/secoesDoCard';
+import { lembraASecao, ORDEM, type FuncaoNoCard, type SecaoDoCard } from '../modelo/secoesDoCard';
 import { arranjoDoCard, colunasDoCorpo } from '../modelo/arranjoDoCard';
 import { useCabecaDoCard } from './cabecaDoCard';
 import { useTrocaDoRoteiro } from './trocaDoRoteiro';
@@ -354,7 +354,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
   const celular = useTelaDeCelular();
   const deitada = useTelaDeitada();
   const funcao: FuncaoNoCard = funcaoDeQuemUsa();
-  const [abertas, setAbertas] = useState(() => secoesDoCardAbertas(funcao));
+  const [abertas, setAbertas] = useState(() => secoesDoCardAbertas(funcao, { celular }));
   /* #441: a cabeça que encolhe ao rolar, a troca animada do arranjo (o roteiro ao lado ou encolhido) e o menu "…" */
   const area = useRef<HTMLDivElement>(null);
   const corpo = useRef<HTMLDivElement>(null);
@@ -792,8 +792,7 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
       else n.delete(s);
       return n;
     });
-    // #349: a linha do tempo vem sempre recolhida: abrir ou fechar não fica guardado
-    if (s !== 'tempo') void lembrarSecaoDoCard(funcao, s, aberta);
+    if (lembraASecao(s, { celular })) void lembrarSecaoDoCard(funcao, s, aberta);
   };
 
   const pessoas = lida?.pessoas ?? [];

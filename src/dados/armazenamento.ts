@@ -1247,7 +1247,7 @@ export const lerCampanhas = async (q = ''): Promise<(CampanhaDoCard & { producoe
 export const funcaoDeQuemUsa = (): FuncaoNoCard => funcaoNoCard({ permissoes: armazenamento.tipo === 'servidor' ? permissoesQueValem() : [], area: areaDeEntrada(areaLembrada, minhasAreasDeTrabalho()) });
 
 /** As seções do card aberto universal (#233) abertas para a função: as de início, com as que a pessoa abriu ou fechou. */
-export const secoesDoCardAbertas = (funcao: FuncaoNoCard): Set<SecaoDoCard> => secoesAbertas(preferencias(), funcao);
+export const secoesDoCardAbertas = (funcao: FuncaoNoCard, { celular = false }: { celular?: boolean } = {}): Set<SecaoDoCard> => secoesAbertas(preferencias(), funcao, { celular });
 
 /** A pessoa abriu ou fechou uma seção do card: vale na hora e o servidor guarda, por pessoa, para qualquer aparelho. */
 export const lembrarSecaoDoCard = (funcao: FuncaoNoCard, secao: SecaoDoCard, aberta: boolean): Promise<boolean> => guardarPreferencia(CHAVE_DAS_SECOES, comASecao(preferencias()[CHAVE_DAS_SECOES], funcao, secao, aberta));

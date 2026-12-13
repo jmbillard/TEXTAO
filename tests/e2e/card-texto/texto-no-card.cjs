@@ -229,6 +229,16 @@ async function recolhida(secao, painel, nome) {
   assert.equal(titulo, tinta, `${nome}: o título na tinta cheia, não no cinza discreto`);
 }
 
+/** O Design começa acima do rodapé fixo (o pé com a linha do tempo e os botões, com a faixa de papel em cima dele): o
+    rótulo e a primeira arte à vista. */
+const designAVista = (painel) =>
+  painel.evaluate((raiz) => {
+    const primeira = raiz.querySelector('.cu-secao[data-secao="artes"] .pa-arte').getBoundingClientRect();
+    const pe = raiz.querySelector('.cu-pe');
+    const faixa = parseFloat(getComputedStyle(pe, '::before').height) || 0;
+    return primeira.bottom <= pe.getBoundingClientRect().top - faixa + 1;
+  });
+
 async function noCelular(nav, s, tema, visao, email) {
   const nome = `${visao}-celular-${tema}`;
   const { ctx, p, painel, erros } = await abrir(nav, s, { largura: 390, tema, email });
@@ -239,11 +249,12 @@ async function noCelular(nav, s, tema, visao, email) {
   const [doTexto, descricao] = await Promise.all([secao.boundingBox(), painel.locator('.cu-descricao-destaque').boundingBox()]);
   if (visao === 'editor') assert.ok(descricao.y + descricao.height <= doTexto.y + 1, `${nome}: a Descrição logo acima do Roteiro`);
   else assert.ok(doTexto.y + doTexto.height <= descricao.y + 1, `${nome}: o Roteiro logo acima da Descrição`);
-  if (await secao.evaluate((e) => e.classList.contains('fechada'))) {
-    await recolhida(secao, painel, nome);
-    await capturar(p, `texto-recolhido-${nome}`);
-    await secao.locator('.cu-rotulo h3 button').tap();
-  }
+  // #575: no celular, o Roteiro abre recolhido, e o Design começa à vista, acima do rodapé fixo, sem rolar
+  assert.ok(await secao.evaluate((e) => e.classList.contains('fechada')), `${nome}: o Roteiro recolhido de início`);
+  await recolhida(secao, painel, nome);
+  if (visao === 'designer') assert.ok(await designAVista(painel), `${nome}: o Design à vista sem rolar`);
+  await capturar(p, `texto-recolhido-${nome}`);
+  await secao.locator('.cu-rotulo h3 button').tap();
   await secao.locator('.cu-dobra:not(.fechada) .texto u.arte').first().waitFor();
   // a linha do tempo fica no fim do card
   // (no pé, fora da área que rola: o texto aberto passa da vista e rola por baixo dela)
@@ -258,8 +269,10 @@ async function noCelular(nav, s, tema, visao, email) {
   const semLado = await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.card-aberto-rolar')].every((e) => e.scrollWidth <= e.clientWidth + 1));
   assert.ok(semLado, `${nome}: nada rola de lado`);
   assert.deepEqual(await unhas(painel), [], `${nome}: nada de unha`);
-  // de novo recolhida, para a próxima rodada começar igual
-  await secao.locator('.cu-rotulo h3 button').tap();
+  // #575: aberto, fechar e reabrir o card traz o Roteiro recolhido de novo (no celular, abrir não fica guardado)
+  await p.keyboard.press('Escape');
+  await painel.waitFor({ state: 'detached' });
+  await abrirCard(p, { claquete: 'SUPERCHEF' });
   await secao.locator('.cu-dobra.fechada').waitFor({ state: 'attached' });
   await p.waitForTimeout(300);
   await recolhida(secao, painel, nome);
