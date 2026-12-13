@@ -503,12 +503,15 @@ async function escolherDeQuem(p, nome) {
 async function administradora(navegador, url) {
   // a administradora sem cadastro: as três áreas, e no Redator os roteiros de todos
   const { ctx, p, erros, aoTrello } = await entrar(navegador, url, '#/redator', LIA, { viewport: { width: 1440, height: 900 }, colorScheme: 'light' });
-  // em "Roteiros" (#231), Meus é só dela (nenhum) e sem o "de quem"; os de todos ficam na aba Todos
-  await p.locator('.abas-roteiros .aba-meus[aria-selected="true"]').waitFor();
+  // em "Roteiros" (#231), Meus é só dela (nenhum) e sem o "de quem"; os de todos ficam na aba Todos. Sem roteiro seu,
+  // ela entra direto na Todos (#583)
+  await p.locator('.abas-roteiros .aba-todos[aria-selected="true"]').waitFor();
+  await p.locator('.meus-roteiros .ficha').first().waitFor();
   // #226: a aba fechada mostra só o ícone e o número, com o nome no title e no aria-label
-  const abaTodos = p.locator('.abas-roteiros .aba-todos');
-  assert.equal(await abaTodos.getAttribute('data-dica'), 'Todos');
-  assert.match(await abaTodos.getAttribute('aria-label'), /^Todos \d+$/);
+  const abaMeus = p.locator('.abas-roteiros .aba-meus');
+  assert.equal(await abaMeus.getAttribute('data-dica'), 'Meus');
+  assert.match(await abaMeus.getAttribute('aria-label'), /^Meus 0$/);
+  await abaMeus.click();
   await p.locator('.meus-roteiros[aria-busy="false"]').waitFor();
   assert.equal(await p.locator('.de-quem').count(), 0, 'Meus sem o "de quem"');
   assert.equal(await p.locator('.meus-roteiros .ficha').count(), 0, 'Meus: nenhum roteiro dela');
