@@ -304,7 +304,7 @@ function comOCardNaPauta(p: PautaDoEditorNoHoje | null, c: CardDaProducao): Paut
 /* ---------- os blocos do Produtor do design (#274) ---------- */
 
 /** Por que a pessoa não está hoje, como A equipe hoje e o balão do Atribuir escrevem. */
-const FORA_ESCRITO = { folga: 'de folga', ferias: 'de férias', 'fora-do-padrao': 'ausente hoje', 'sem-padrao': 'sem escala' } as const;
+const FORA_ESCRITO = { folga: 'de folga', ferias: 'de férias', 'fora-do-padrao': 'de folga', 'sem-padrao': 'sem escala' } as const;
 /** As horas do turno de hoje ("7h–16h"; sem horário, o nome do turno) ou o motivo de não estar. */
 const horasOuMotivo = (d: DiaDaPessoa) => (d.trabalha ? (d.inicio && d.fim ? `${d.inicio}–${d.fim}` : d.turno) : FORA_ESCRITO[d.motivo]);
 
@@ -353,7 +353,7 @@ function LinhaCurta({ c, onde, ir }: { c: CardDaProducao; onde: OndeMora; ir: ()
 }
 
 /** Uma pessoa d'A equipe hoje: a bolinha das iniciais, o nome (o "você" à mão, como no grupo seu das Produções), o dia
-    (ausente hoje, na cor do atraso) e a carga, a mesma peça da cabeça dos grupos das Produções. */
+    (de folga, na cor do atraso) e a carga, a mesma peça da cabeça dos grupos das Produções. */
 function PessoaNaEquipe({ p }: { p: PessoaDaEquipe }) {
   const fora = foraHoje(p.hoje);
   return (
@@ -926,7 +926,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
   const equipe = lido?.equipe ?? [];
   const atrasadas = doPanorama.filter((a) => casa(a.card, busca));
   const daEquipe = equipe.filter((p) => !buscando || nomeComparavel(p.nome).includes(nomeComparavel(busca)));
-  /** O item inteiro do Panorama: o card da equipe, sem os botões (é de outra pessoa), com quem está ausente hoje. */
+  /** O item inteiro do Panorama: o card da equipe, sem os botões (é de outra pessoa), com quem está de folga. */
   const itemDoPanorama = (c: CardDaProducao) => {
     const fora = c.designers.filter((d) => equipe.some((p) => nomeComparavel(p.nome) === nomeComparavel(d) && foraHoje(p.hoje)));
     return (

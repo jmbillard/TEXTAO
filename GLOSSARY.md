@@ -644,7 +644,7 @@ Quanto da arte foi feito com IA, de 0 a 4: 0 é sem IA (a não marcada); de 1 a 
 marca, no card aberto ou na janela do After, e o clique sobe um nível (depois do 4, volta a sem IA); com Roteiro ligado,
 fica nele; sem roteiro, fica na Produção e passa para o Roteiro quando ele for ligado. O card leva o maior nível das
 artes ao Trello e à produção da arte só no envio e na versão nova, e a arte entra no acervo com o dela. Na tela, a
-**estrelinha** com o número do nível ao lado.
+**estrelinha** com o número do nível ao lado; a linha do tempo e o controle dizem a mesma escala, "nível 3 de 4" (as faixas ficam no Trello e no Teable).
 _Evitar_: porcentagem de IA, nível de IA
 
 **Não produzir (✕)**:

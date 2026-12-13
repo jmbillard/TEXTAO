@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { agruparPorDia, artesParaMostrar, claqueteParaMostrar, filaVisivel, pendentes, proximoParaRevisar } from '../src/ui/fila';
+import { agruparPorDia, artesParaMostrar, claqueteParaMostrar, filaVisivel, pedeRevisao, pendentes, proximoParaRevisar } from '../src/ui/fila';
 import { herdarTipos, manterAsDuas, substituirVersao } from '../src/modelo/versoes';
 import { corrigirLiberacao, letraEVersaoDoRoteiro, marcaDaLetraEVersao, proximaLetraEVersao, versaoDoRoteiro } from '../src/modelo/letraEVersao';
 import { dataDaClaquete } from '../src/modelo/vocabularios';
@@ -1034,5 +1034,24 @@ describe('as artes mostradas no card da agenda', () => {
     expect(artesParaMostrar(r, { status: [], designers: [], entregue: false, entrega: null, artes: 3 })).toBe(3);
     expect(artesParaMostrar(r, { status: [], designers: [], entregue: false, entrega: null })).toBe(5);
     expect(artesParaMostrar(r)).toBe(5);
+  });
+});
+
+describe('o editor da Fila (#564): lido de onde a revisão e o card leem', () => {
+  it('o do roteiro vale; sem ele, o da Pauta; o "Sem editor" guardado some quando há editor', async () => {
+    const { chaveDaClaquete, editorDoRoteiro, registrarVocabulario } = await import('../src/modelo/vocabularios');
+    const { pendenciasComOEditor, TEXTO_SEM_EDITOR } = await import('../src/modelo/exportar');
+    registrarVocabulario({ programas: [], redatores: [], pauta: [{ chave: chaveDaClaquete('Arena Total 20/12'), editor: 'Carla Noite', claquete: 'Arena Total 20/12' }] } as never);
+    expect(editorDoRoteiro({ editor: 'Beto Tarde', claquete: 'Arena Total 20/12' })).toBe('Beto Tarde');
+    expect(editorDoRoteiro({ editor: [{ id: 'x', title: 'Beto Tarde' }], claquete: '' })).toBe('Beto Tarde');
+    expect(editorDoRoteiro({ editor: '', claquete: 'Arena Total 20/12' })).toBe('Carla Noite');
+    expect(editorDoRoteiro({ editor: '', claquete: 'Outra 1/1' })).toBe('');
+    expect(pendenciasComOEditor([TEXTO_SEM_EDITOR, 'Sem data'], 'Carla Noite')).toEqual(['Sem data']);
+    expect(pendenciasComOEditor([TEXTO_SEM_EDITOR, 'Sem editor: a claquete não está na pauta'], 'Carla Noite')).toEqual([]);
+    expect(pendenciasComOEditor([TEXTO_SEM_EDITOR], '')).toEqual([TEXTO_SEM_EDITOR]);
+    const r = { ...resumo('a', '2026-11-20', [TEXTO_SEM_EDITOR]), meta: { ...metaVazia(), claquete: 'Arena Total 20/12', revisar: [TEXTO_SEM_EDITOR] } };
+    expect(pedeRevisao(r)).toBe(false);
+    registrarVocabulario(null);
+    expect(pedeRevisao(r)).toBe(true);
   });
 });
