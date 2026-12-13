@@ -7,6 +7,7 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import WebSocket from 'ws';
 // @ts-expect-error módulo JS sem tipos
 import { abrirBanco, criarApp } from '../servidor/app.mjs';
 // @ts-expect-error módulo JS sem tipos
@@ -234,6 +235,7 @@ describe('recomeçar a demonstração (#428)', () => {
     pasta = mkdtempSync(join(tmpdir(), 'promeiro-demo-'));
     inst = await criarInstanciaDaDemo({ pasta, env: ENV, abrirBanco, criarApp, log: () => {} });
     servidor = createServer(inst.pedido);
+    servidor.on('upgrade', inst.upgrade);
     await new Promise<void>((ok) => servidor.listen(0, ok));
     base = `http://localhost:${(servidor.address() as { port: number }).port}`;
   }, 60_000);
@@ -284,6 +286,40 @@ describe('recomeçar a demonstração (#428)', () => {
     expect(inst.db().prepare("SELECT COUNT(*) AS n FROM roteiros WHERE id = 'feito-na-demo'").get().n).toBe(0);
     // a sessão de quem pediu continua valendo
     expect(await (await admin('/api/eu')).json()).toMatchObject({ email: ADMIN_DA_DEMO });
+  }, 60_000);
+
+  it('quem está dentro em outra janela lê o aviso antes de a tela mudar, e quem volta depois sabe pela rodada (#586)', async () => {
+    const entrar = async (pessoa: string) => {
+      const r = await fetch(`${base}/api/demo/entrar`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ senha: SENHA, pessoa }) });
+      return r.headers.get('set-cookie')!.split(';')[0];
+    };
+    const marina = await entrar(MARINA);
+    const bento = await entrar(ADMIN_DA_DEMO);
+    const rodadaDe = async (cookie: string) => (await (await fetch(`${base}/api/eu`, { headers: { cookie } })).json()).demo.rodada as string;
+    const antes = await rodadaDe(marina);
+    expect(antes).toMatch(/^[\w-]{8,}$/);
+    /** Abre a escuta (a em silêncio, como a das telas) e guarda tudo o que chega. */
+    const escutar = async (cookie: string) => {
+      const chegou: any[] = [];
+      const ws = new WebSocket(`${base.replace('http', 'ws')}/api/eventos?so=comentarios`, { headers: { cookie, origin: base } });
+      ws.on('message', (m) => chegou.push(JSON.parse(String(m))));
+      await new Promise((ok, falha) => (ws.on('open', ok), ws.on('error', falha)));
+      return { ws, chegou };
+    };
+    const daMarina = await escutar(marina);
+    // quem conecta recebe a rodada da demonstração: a página compara com a que leu no /api/eu
+    await expect.poll(() => daMarina.chegou.find((e) => e.tipo === 'demo-rodada')?.rodada).toBe(antes);
+    expect((await fetch(`${base}/api/demo/recomecar`, { method: 'POST', headers: { cookie: bento } })).status).toBe(202);
+    // o aviso chega antes de a conexão cair
+    await expect.poll(() => daMarina.chegou.find((e) => e.tipo === 'demo-recomecou')).toMatchObject({ por: 'Bento Aguiar' });
+    await new Promise((ok) => (daMarina.ws.readyState === WebSocket.CLOSED ? ok(null) : daMarina.ws.on('close', ok)));
+    await inst.pronta();
+    const depois = await rodadaDe(marina);
+    expect(depois).not.toBe(antes);
+    // quem reconecta (o celular que dormiu e perdeu o aviso) recebe a rodada nova
+    const deNovo = await escutar(marina);
+    await expect.poll(() => deNovo.chegou.find((e) => e.tipo === 'demo-rodada')?.rodada).toBe(depois);
+    deNovo.ws.close();
   }, 60_000);
 
   it('reiniciar não recomeça: o banco que já existe segue de onde parou', async () => {

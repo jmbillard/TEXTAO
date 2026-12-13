@@ -26,6 +26,7 @@ import { ImagemEmTelaCheia } from '../ImagemEmTelaCheia';
 import { BotaoDoGravador, GravadorDeVoz, PlayerDeVoz } from '../MensagemDeVoz';
 import { CaixinhaDoDesfazer } from '../desfazer';
 import { EscolhaDoEstilo } from '../EstiloVisual';
+import { RecomecarADemo } from '../RecomecarADemo';
 import { EtiquetaDaCampanha } from '../EtiquetaDaCampanha';
 import { EtiquetaDoCard, EtiquetasDoCard } from '../Etiquetas';
 import { Presentes } from '../Filmes';
@@ -648,6 +649,12 @@ export const VITRINE: Record<string, NaVitrine> = {
       v('com a pessoa de agora', () => <PessoasDaDemo pessoas={PESSOAS_DA_DEMO} atual={PESSOAS_DA_DEMO[2].email} escolher={nada} />, { largo: true }),
     ],
   },
+  RecomecarADemo: {
+    grupo: 'botoes',
+    nota: 'Só na demonstração e só do administrador. Aqui, o "Recomeçar agora" pediria ao servidor, que fora dela responde que não existe.',
+    variacoes: [v('na seção do Sistema', () => <RecomecarADemo />, { largo: true }), v('no menu do perfil', () => <RecomecarADemo noMenu />, { largo: true })],
+  },
+  AvisoDeQueRecomecou: { grupo: 'avisos', sem: 'Cobre a tela inteira por cima de tudo, até a pessoa sair dele: não cabe numa vitrine.' },
   AvisoNaArte: { grupo: 'estado', variacoes: [v('o aviso', () => <AvisoNaArte texto="pontuação sobrando" />)] },
 
   // ---------------------------------------------------------------- à mão

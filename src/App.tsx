@@ -14,7 +14,9 @@ import { ehAreaDosRoteiros, type Area, type AreaDosRoteiros } from './modelo/are
 import { armazenamento, marcarTourVisto, atracaoNoServidor, relatarSemAtracao, atualizarVocabulario, temCadastros, consultarAcervo, consultarPauta, palpitesDoRedator, consultarProducao, enviarOEscrito, type EnvioFeito, resumoDaProducao, guardarOriginal, mandarParaTrello, pode, souAdministrador, minhasPaginasDaConfiguracao, papeisParaVerComo, escolherVerComo, vendoComo, minhasAreasDeTrabalho, noMontar, temTrello, temFilmes, haTelaDeFilmes, permissoesDeQuemUsa, type TextoOriginal } from './dados/armazenamento';
 import { iniciarSessao, salvarPerfilLocal, type Identidade } from './dados/identidade';
 import { TelaDeEspera } from './ui/TelaDeEspera';
-import { ehDemonstracao, type EstadoDaDemo } from './dados/demonstracao';
+import { ehDemonstracao, recomecaDaqui, type EstadoDaDemo } from './dados/demonstracao';
+import { ouvirEmSilencio } from './dados/eventos';
+import { AvisoDeQueRecomecou } from './ui/RecomecarADemo';
 import type { Importacao } from './importar';
 import { exportar, pendencias, roteiroDoJson, travamTrello } from './modelo/exportar';
 import { roteiroDoEnvio, type ClaqueteConferida } from './modelo/enviar';
@@ -258,6 +260,14 @@ export function App() {
       setToursVistos(s.toursDasTelas);
     });
   }, [noCelular]);
+  // #586: quem está dentro da demonstração lê que ela recomeçou (quem recomeçou, ou '' sem saber quem) antes de a tela mudar
+  const [recomecou, setRecomecou] = useState<string | null>(null);
+  useEffect(() => {
+    if (!pronto || demo || !ehDemonstracao()) return;
+    return ouvirEmSilencio((a) => {
+      if (a.tipo === 'demo-recomecou' && !recomecaDaqui()) setRecomecou(a.por ?? '');
+    });
+  }, [pronto, demo]);
   const mudarTour = useCallback((t: Tour) => {
     setTour(t);
     if (t.fase !== 'fim' && t.fase !== 'fora') return;
@@ -910,6 +920,7 @@ export function App() {
       </TourDestaTela.Provider>
 
       <DesenhosDeCursor />
+      {recomecou !== null && <AvisoDeQueRecomecou por={recomecou} />}
       {soltando && <AvisoDeSoltar texto="Quantos roteiros quiser: .docx, .rtf ou .pdf" />}
       <div className="avisos" role="status" aria-live="polite">
         <CaixinhaDoDesfazer caixinha={descarte.caixinha} />

@@ -1,3 +1,4 @@
+import { RecomecarADemo } from './RecomecarADemo';
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { TourDestaTela } from '../tour/useTourDasTelas';
 import { Riscado } from './Riscado';
@@ -415,6 +416,8 @@ export function Perfil({ identidade, definirPerfil, cadastros, filmes, configura
             />
           )}
           <EscolhaDeCursor email={meuEmail} cor={minhaCor} />
+          {/* #586: o Recomeçar também aqui, só do administrador (no "ver como", não) */}
+          {identidade?.origem === 'demo' && souAdministrador() && <RecomecarADemo noMenu />}
           {identidade?.origem === 'demo' && sairDoPerfil}
           </div>
         </div>
