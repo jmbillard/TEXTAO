@@ -236,6 +236,12 @@ async function aEntrada(navegador, url) {
   await p.waitForSelector('.tela-espera[data-espera="demo"]', { timeout: 20000 });
   assert.equal(await p.locator('.espera-pessoa').count(), 0, 'antes da senha, nenhuma pessoa aparece');
   assert.match(await p.locator('.espera-topo .etiqueta-da-demo').innerText(), /demonstração/i);
+  // #580: o que o PROMeiro faz, que tudo é inventado e que nada sai dali, sem citar conector
+  const entrada = await p.locator('.espera-conteudo').innerText();
+  assert.match(entrada, /PROMeiro organiza o trabalho da equipe de arte/);
+  assert.match(entrada, /inventados/);
+  assert.match(entrada, /nada do que você fizer sai da demonstração/);
+  assert.doesNotMatch(entrada, /trello|teable/i);
   await p.fill('#entrar-senha-da-demo', 'uma-senha-errada-qualquer');
   await p.click('.espera-entrar .botao.primario');
   await p.waitForSelector('.espera-erro');
