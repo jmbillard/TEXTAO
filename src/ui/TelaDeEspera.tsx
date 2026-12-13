@@ -166,7 +166,7 @@ export function TelaDeEspera({ nome = '', email = '', entrar: daRede = false, de
   }, [entrar]);
 
   return (
-    <div className={`tela-espera${abrindo ? ' abrindo' : ''}${tocando ? ' tocando' : ''}${entrar ? ' entrar' : ''}${demo ? ' da-demo' : ''}`} data-espera={demo ? 'demo' : entrar ? 'entrar' : ''}>
+    <div className={`tela-espera${abrindo ? ' abrindo' : ''}${tocando ? ' tocando' : ''}${entrar ? ' entrar' : ''}${demo ? ' da-demo' : ''}${demo && pessoas && !abrindo ? ' com-pessoas' : ''}`} data-espera={demo ? 'demo' : entrar ? 'entrar' : ''}>
       <header className="espera-topo">
         <h1 className="bib-marca">
           <Marca />
@@ -207,7 +207,8 @@ export function TelaDeEspera({ nome = '', email = '', entrar: daRede = false, de
                 </>
               ) : demo ? (
                 <>
-                  <p className="espera-texto">Esta é a instância de demonstração do PROMeiro: os programas, as pessoas e os roteiros são inventados, e nada daqui vai para o Trello nem para o Teable.</p>
+                  <p className="espera-texto">O PROMeiro organiza o trabalho da equipe de arte, do roteiro escrito à arte entregue para a edição.</p>
+                  <p className="espera-texto">Aqui, os programas, as pessoas e os roteiros são inventados, e nada do que você fizer sai da demonstração.</p>
                   {demo.semSenha ? (
                     <p className="espera-erro" role="alert">
                       A demonstração está sem a senha (DEMO_SENHA no stack): ninguém entra por aqui.

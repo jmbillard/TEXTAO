@@ -11,6 +11,28 @@ export interface PessoaDaDemo {
   papel: string;
   /** o que a pessoa faz na demonstração, em poucas palavras */
   faz: string;
+  /** a equipe, o grupo dela no seletor (#576) */
+  equipe?: string;
+  /** só no começo sugerido (#576): o que ela tem para fazer, e ela aparece sozinha no alto */
+  comeco?: string;
+}
+export interface EquipeDaDemo {
+  nome: string;
+  pessoas: PessoaDaDemo[];
+}
+
+/** O seletor de pessoas (#576): o começo sugerido sozinho e as outras pessoas nas equipes, na ordem em que chegam. */
+export function arrumarPessoasDaDemo(pessoas: PessoaDaDemo[]): { comeco: PessoaDaDemo | null; equipes: EquipeDaDemo[] } {
+  const comeco = pessoas.find((p) => p.comeco) ?? null;
+  const equipes: EquipeDaDemo[] = [];
+  for (const p of pessoas) {
+    if (p === comeco) continue;
+    const nome = p.equipe ?? '';
+    const equipe = equipes.find((e) => e.nome === nome);
+    if (equipe) equipe.pessoas.push(p);
+    else equipes.push({ nome, pessoas: [p] });
+  }
+  return { comeco, equipes };
 }
 export interface EstadoDaDemo {
   /** já passou pela senha da demonstração (ou pelo Cloudflare Access): falta só escolher a pessoa */

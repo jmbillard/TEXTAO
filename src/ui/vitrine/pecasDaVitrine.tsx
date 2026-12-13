@@ -406,10 +406,10 @@ function BolinhasNaVitrine({ inicial, so = false }: { inicial: Record<string, st
 }
 /** As pessoas da demonstração na vitrine: inventadas, no formato do /api/eu. */
 const PESSOAS_DA_DEMO = [
-  { email: 'ana.exemplo@exemplo.com', nome: 'Ana Exemplo', papel: 'Redator', faz: 'escreve os roteiros' },
-  { email: 'beto.exemplo@exemplo.com', nome: 'Beto Exemplo', papel: 'Designer', faz: 'faz as artes' },
-  { email: 'clara.exemplo@exemplo.com', nome: 'Clara Exemplo', papel: 'Coordenador de promo', faz: 'aprova os roteiros' },
-  { email: 'davi.exemplo@exemplo.com', nome: 'Davi Exemplo', papel: 'Editor', faz: 'edita as chamadas' },
+  { email: 'clara.exemplo@exemplo.com', nome: 'Clara Exemplo', papel: 'Coordenador de promo', faz: 'aprova os roteiros', comeco: 'Tem um roteiro esperando a aprovação dela.' },
+  { email: 'ana.exemplo@exemplo.com', nome: 'Ana Exemplo', papel: 'Redator', faz: 'escreve os roteiros', equipe: 'Redação' },
+  { email: 'beto.exemplo@exemplo.com', nome: 'Beto Exemplo', papel: 'Designer', faz: 'faz as artes', equipe: 'Arte' },
+  { email: 'davi.exemplo@exemplo.com', nome: 'Davi Exemplo', papel: 'Editor', faz: 'edita as chamadas', equipe: 'Edição' },
 ];
 const ESTADOS = ['entrada', 'produzindo', 'aprovacao', 'entregue', 'arquivada', 'ok', 'falta', 'escrevendo', 'salvando'];
 
@@ -645,7 +645,7 @@ export const VITRINE: Record<string, NaVitrine> = {
     grupo: 'estado',
     variacoes: [
       v('a escolha', () => <PessoasDaDemo pessoas={PESSOAS_DA_DEMO} escolher={nada} />, { largo: true }),
-      v('com a pessoa de agora', () => <PessoasDaDemo pessoas={PESSOAS_DA_DEMO} atual={PESSOAS_DA_DEMO[1].email} escolher={nada} />, { largo: true }),
+      v('com a pessoa de agora', () => <PessoasDaDemo pessoas={PESSOAS_DA_DEMO} atual={PESSOAS_DA_DEMO[2].email} escolher={nada} />, { largo: true }),
     ],
   },
   AvisoNaArte: { grupo: 'estado', variacoes: [v('o aviso', () => <AvisoNaArte texto="pontuação sobrando" />)] },
