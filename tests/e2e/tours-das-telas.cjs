@@ -15,7 +15,7 @@ const semTour = (p) => p.waitForFunction(() => !document.querySelector('.tour-ba
 const catalogo = (p) =>
   p.evaluate(async () => {
     const m = await import('/src/tour/telas.ts');
-    return Object.fromEntries(m.TELAS_DO_TOUR.map((t) => [t, m.TOURS_DAS_TELAS[t].passos.map((x) => ({ id: x.id, ancora: x.ancora, texto: x.texto }))]));
+    return Object.fromEntries(m.TELAS_DO_TOUR.map((t) => [t, m.TOURS_DAS_TELAS[t].passos.map((x) => ({ id: x.id, ancora: x.ancora, texto: x.texto, foraDaDemo: !!x.foraDaDemo }))]));
   });
 
 /** As medidas do passo que está na tela: o alvo, o balão e o laço, e o que vazaria. */

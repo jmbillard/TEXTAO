@@ -1100,9 +1100,52 @@ async function aCabecaAcompanhaAEtapa(navegador, url, db) {
   console.log('ok: nas Produções, o pé do card aberto tem o Sair do card e o Entregar, ou só o Reabrir; a cabeça acompanha cada um e os desfazer, sem reabrir o card aberto (#562, #567)');
 }
 
+/** #568: a alteração nova no card entregue o volta para a Entrada pela regra do Reabrir: os dois designers ficam, a
+    alteração fica aberta (sem riscar) e a conta das artes volta ao card (#382: só o entregue fica sem ela). */
+async function aAlteracaoReabre(navegador, url, db) {
+  for (const tema of CAPTURAS ? ['light', 'dark'] : ['light']) {
+    db.prepare("UPDATE producoes SET etapa = 'produzindo', designers = '[\"Lia Moraes\",\"Dora Lima\"]', artes_marcadas = '[]', artes_apagadas = '[]', artes_novas = '[]' WHERE claquete LIKE 'Festa na Praça%'").run();
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 }, colorScheme: tema });
+    const festa = cardDe(p, 'Festa na Praça');
+    await festa.waitFor();
+    await calmo(p);
+    await festa.locator('.prod-atracao, .prod-claquete-texto').first().click();
+    const painel = p.getByRole('dialog');
+    await painel.locator('.pa-arte').first().waitFor();
+    const naColuna = (k) => p.locator(`.quadro-coluna[data-alvo$="/${k}"] .prod-card`, { hasText: 'Festa na Praça' });
+    const naCabeca = (etapa) => p.waitForFunction((e) => document.querySelector('[role="dialog"] .cu-cabeca .cu-sobre')?.getAttribute('data-etapa') === e, etapa, { timeout: 5000 });
+    await painel.locator('.prod-mudar.entregar').click();
+    await naCabeca('entregue');
+    await naColuna('entregue').waitFor({ state: 'attached', timeout: 5000 });
+    assert.equal(await naColuna('entregue').locator('.barra-das-artes-conta').count(), 0, 'entregue, o card fica sem a conta (#382)');
+    const alteracoes = painel.locator('.cu-sub-alteracoes');
+    const texto = tema === 'dark' ? 'troca a data' : 'troca o horario';
+    await alteracoes.getByRole('button', { name: '+ alteração' }).click();
+    await p.getByRole('textbox', { name: 'O texto da alteração nova' }).fill(texto);
+    await p.keyboard.press('Enter');
+    await naCabeca('entrada');
+    const nova = alteracoes.locator('.cu-alteracoes li', { hasText: texto.toUpperCase() });
+    await nova.waitFor();
+    assert.equal(await nova.locator('.riscado-mao').count(), 0, 'a alteração nova fica aberta, sem riscar');
+    await p.waitForFunction((s) => !document.querySelector(s), INDO);
+    await naColuna('entrada').waitFor({ state: 'attached', timeout: 5000 });
+    assert.equal(await designersDe(naColuna('entrada')), 'Lia Moraes, Dora Lima', 'os designers ficam no card');
+    assert.match(await naColuna('entrada').locator('.barra-das-artes-conta').innerText(), /^\d+ de \d+$/, 'fora da Entregue, a conta volta ao card');
+    if (CAPTURAS) {
+      await p.evaluate(() => Promise.allSettled(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished)));
+      mkdirSync(CAPTURAS, { recursive: true });
+      await p.screenshot({ path: join(CAPTURAS, `568-alteracao-reabre-computador-${tema === 'dark' ? 'escuro' : 'claro'}.png`) });
+    }
+    assert.deepEqual(erros, []);
+    await ctx.close();
+  }
+  console.log('ok: a alteração nova no card entregue o volta para a Entrada com os designers, aberta, e a conta volta ao card (#568)');
+}
+
 const passos = [
   ['oCardAberto', (c) => oCardAberto(c.navegador, c.url, c.chamadasAoTrello, c.db)],
   ['aCabecaAcompanhaAEtapa', (c) => aCabecaAcompanhaAEtapa(c.navegador, c.url, c.db)],
+  ['aAlteracaoReabre', (c) => aAlteracaoReabre(c.navegador, c.url, c.db)],
   [
     'oTituloDoCardAberto',
     async () => {
@@ -1120,4 +1163,4 @@ const passos = [
   ['aRevisaoInformativa', (c) => aRevisaoInformativa(c.navegador, c.url, c.db, c.api, c.chamadasAoTrello, c.itensDe)],
 ];
 
-module.exports = { passos, funcoes: { passaPelaVaga, oCardAberto, aCabecaAcompanhaAEtapa, oTituloDoCardAberto, filmarOCardAberto, aRevisaoInformativa, oChecklistEOTexto, oJogoDeFotos, asColunasDasArtes, conferirOCard } };
+module.exports = { passos, funcoes: { passaPelaVaga, oCardAberto, aCabecaAcompanhaAEtapa, aAlteracaoReabre, oTituloDoCardAberto, filmarOCardAberto, aRevisaoInformativa, oChecklistEOTexto, oJogoDeFotos, asColunasDasArtes, conferirOCard } };

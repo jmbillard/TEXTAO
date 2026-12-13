@@ -7508,7 +7508,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // assina com o nome da pessoa
       const marca = doCardAberto[1] === 'arte' && ['marcar', 'desmarcar'].includes(corpo.acao) && pode(eu, 'producoes');
       const comoQuemAtribui = marca ? { nome: eu.nome || eu.email, membro: '' } : null;
-      const ctx = { trello, email: eu.email, designer: comoEditor ?? pessoas.designerDoEmail(eu.email) ?? comoQuemAtribui, aTela, soAlteracao };
+      const ctx = { trello, pracas, email: eu.email, designer: comoEditor ?? pessoas.designerDoEmail(eu.email) ?? comoQuemAtribui, aTela, soAlteracao };
       const o = doCardAberto[1];
       let r;
       if (o === 'atracao') r = await ligarAtracaoNaProducao(corpo, eu, ctx);

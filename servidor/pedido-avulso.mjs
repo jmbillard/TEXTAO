@@ -4,8 +4,9 @@
  *
  * - juntar: as artes entram numa Produção que já existe, da mesma praça, pela classificação: a Nova nas artes do
  *   pedido, a Alteração na lista Alterações (o item do checklist com "ALTERAÇÃO: ", #234). A Produção entregue volta
- *   para a Entrada. Nenhum card novo. No Trello, o espelho de sempre: os itens no checklist das artes e, na reaberta, o
- *   card de volta à entrada da praça. O PROMeiro é o dono: o Trello que falha (ou não está configurado) não impede, só
+ *   para a Entrada pela regra do Reabrir (#567, `reabrir`), a mesma do "+ alteração" do card (#568). Nenhum card
+ *   novo. No Trello, o espelho de sempre: os itens no checklist das artes e, na reaberta, o card de volta à entrada da
+ *   praça. O PROMeiro é o dono: o Trello que falha (ou não está configurado) não impede, só
  *   traz o aviso. Quem já está na Produção (os designers) recebe o aviso no topo, como numa menção (#246);
  * - criar: a Produção nasce na Entrada da praça, no PROMeiro e no Trello, pelo caminho do envio de roteiros (a exceção
  *   combinada, servidor/trello.mjs `criarCardDoPedido`). A claquete igual à de uma Produção aberta na mesma praça é
@@ -27,7 +28,7 @@ import { semOPrefixo } from '../src/modelo/alteracoes.ts';
 import { chaveDeArte } from '../src/modelo/diferencas.ts';
 import { nomeComparavel } from '../src/modelo/ligarPeloNome.ts';
 import { ehPrazo } from '../src/modelo/prazo.ts';
-import { executar, passoDoCardMovido } from './etapa-da-producao.mjs';
+import { executar, passoDoCardMovido, reabrir, semONadaMudou } from './etapa-da-producao.mjs';
 import { claqueteDaPraca, pracaDasListas, pracaDaSigla, reconhecerPraca } from '../src/modelo/pracas.ts';
 import { blocoDoCard } from '../src/modelo/producoesPorPraca.ts';
 
@@ -144,8 +145,10 @@ export function criarPedidoAvulso({ db, producoes }) {
     if (corpo.praca && nomeComparavel(String(corpo.praca)) !== nomeComparavel(p.praca) && nomeComparavel(String(corpo.praca)) !== nomeComparavel(blocoDoCard(p, ctx.pracas))) return { status: 400, corpo: { erro: `O pedido é do ${corpo.praca}: só se junta a uma Produção da mesma praça.` } };
     const novos = c.itens.filter((item) => producoes.mudancasDaArte(p.id, item, 'incluir'));
     if (!novos.length) return { status: 409, corpo: { erro: 'Essas artes já estão na Produção.', producao: ctx.aTela(p.id) } };
-    const reabriu = p.etapa === 'entregue';
-    const mudancas = [...novos.map((item) => ({ tipo: 'arte-incluida', antes: null, depois: item })), ...(reabriu ? [{ tipo: 'etapa', antes: 'entregue', depois: 'entrada' }] : []), { tipo: 'pedido', campo: 'juntado', antes: null, depois: c.classificacao }];
+    // a entregue volta para a Entrada pela regra do Reabrir (#567, #568)
+    const volta = p.etapa === 'entregue' ? reabrir(p, ctx) : null;
+    const reabriu = !!volta;
+    const mudancas = [...novos.map((item) => ({ tipo: 'arte-incluida', antes: null, depois: item })), ...(volta ? [volta.mudanca] : []), { tipo: 'pedido', campo: 'juntado', antes: null, depois: c.classificacao }];
     const feito = { eventos: mudancas.map((m) => m.tipo), trello: [] };
     let aviso = '';
     const itensTrello = [];
@@ -168,16 +171,11 @@ export function criarPedidoAvulso({ db, producoes }) {
               desfazer: () => (posto?.id ? ctx.trello.apagarItemDoCard(posto.lista, posto.id) : Promise.resolve()),
             };
           });
-        if (reabriu) {
-          const praca = pracaDasListas(p, ctx.pracas);
-          const entrada = praca?.entrada || ctx.trello.config.listas?.padrao || '';
-          if (!entrada) passos.push({ erro: `A praça ${p.praca || '(sem praça)'} não tem a lista de entrada na Configuração.` });
-          else passos.push(passoDoCardMovido(p, entrada, praca?.saida, ctx.trello));
-        }
+        if (volta) passos.push(volta.passo);
         const r = await executar(p, passos);
         if (r.erro) {
           itensTrello.length = 0;
-          throw new Error(r.erro.replace(/ Nada mudou no PROMeiro\./, ''));
+          throw new Error(semONadaMudou(r.erro));
         }
         feito.trello = r.feito;
       } catch (e) {

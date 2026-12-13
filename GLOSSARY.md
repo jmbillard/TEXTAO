@@ -390,8 +390,8 @@ avisa na arte e na marca, para quem revisa acertar; nada se limpa sozinho.
 mão na lista da revisão, no card aberto, no Hoje e na marca do texto do roteiro, que acompanha na hora quem marca.
 **Entregue vale como pronto** (#382): o card entregue conta todas as artes como prontas, marcadas ou não, porque a
 equipe muitas vezes arrasta o card para Entregue sem marcar nada. A regra é só da leitura do PROMeiro: entregar não
-marca nada, nem aqui nem no checklist do card no Trello, e o card que sai de Entregue conta de novo o que foi de fato
-marcado. A exceção é o arrasto direto da **Entrada para a Entregue**, nas Produções (decisão do usuário, 09/12/2026): ele marca como feitas todas as artes pendentes, como marcar à mão (no PROMeiro e no checklist do card no Trello), e põe quem arrastou como designer se o card não tem nenhum. Se todas as artes já estavam feitas, o card só muda de coluna: não marca nada e não põe designer. A **conta das artes** ("N de M") aparece só enquanto o card não foi entregue, um contador
+marca nada, nem aqui nem no checklist do card no Trello, e o card que sai de Entregue (o **Reabrir**, também o da
+alteração nova, #568) conta de novo o que foi de fato marcado. A exceção é o arrasto direto da **Entrada para a Entregue**, nas Produções (decisão do usuário, 09/12/2026): ele marca como feitas todas as artes pendentes, como marcar à mão (no PROMeiro e no checklist do card no Trello), e põe quem arrastou como designer se o card não tem nenhum. Se todas as artes já estavam feitas, o card só muda de coluna: não marca nada e não põe designer. A **conta das artes** ("N de M") aparece só enquanto o card não foi entregue, um contador
 só para o app todo (`contaAsProntas`): no card, na revisão, no Hoje, nas Produções e na Pauta ("Arte OK"). A
 **Arquivada** também vale como pronto, como a Entregue (#395). No card entregue, sem o contador, o "N no texto · M a
 produzir" fica no title do rótulo "Artes" (#395).
@@ -612,8 +612,8 @@ Produções da edição, a volta do estado continua com esse nome)
 **Reabrir** (o botão):
 Volta o card entregue ao trabalho (#567): a Produção vai para a Entrada (no Trello, o card volta para a entrada da
 praça) com todos os designers no lugar, e o card reaparece nas Demandas deles. É o único botão do pé do card entregue.
-A caixinha diz "Você reabriu <claquete>"; o desfazer devolve o card à Entregue, com a entrega de antes. Não confundir
-com o Reabrir de um caso das Duplicadas.
+A caixinha diz "Você reabriu <claquete>"; o desfazer devolve o card à Entregue, com a entrega de antes. A mesma regra
+reabre o card entregue que recebe uma **Alteração** nova (#568). Não confundir com o Reabrir de um caso das Duplicadas.
 _Evitar_: Voltar para a Entrada, na arte
 
 **Mudou** (a marca, no Hoje):
@@ -984,7 +984,9 @@ todas as etapas e a Pauta), todos inventados e postos pelo próprio PROMeiro, nu
 escala da arte contam a partir do dia em que ela começa (#581): em qualquer dia da semana há gente da arte trabalhando,
 uma pessoa de folga e uma de plantão. Entra-se com
 a **senha da demonstração** e a escolha de uma das **pessoas fictícias**; a etiqueta "demonstração" fica no topo de
-toda tela. **Recomeçar** (Configuração › Sistema e o menu do perfil, só o administrador, também no celular) volta aos
+toda tela, e embaixo da barra do topo fica o **roteiro da demonstração** (#578): a ordem do fluxo, do roteiro escrito
+ao recomeçar, uma pessoa por passo, com o botão que troca para ela e abre a tela do passo (não é um roteiro do
+PROMeiro; o visitante fecha e reabre). **Recomeçar** (Configuração › Sistema e o menu do perfil, só o administrador, também no celular) volta aos
 dados de partida; quem está dentro em outra janela lê o aviso de que ela recomeçou antes de a tela mudar (#586). Nenhum nome real
 aparece nela (#436): o tipo de arte do logo se chama "Logo da emissora" só ali (o vocabulário do PROMeiro de verdade
 não muda), e os **Filmes** não aparecem (a agenda e o banco de filmes vêm do Teable; a prévia, do n8n).
@@ -1865,8 +1867,8 @@ aparece com card nela. É só leitura: o status muda pelo card, e soltar um card
 O pedido de arte feito direto nas Produções, sem roteiro, por quem é da arte, da edição ou Produtor (ex.: os chromas
 de uma atração, um ajuste pedido pela edição). Começa como rascunho, com a claquete, a praça e ao menos uma arte, e é
 **Arte nova** ou **Alteração**. Ao salvar, ou é **juntado a uma Produção** que já existe, da mesma atração e da mesma praça
-(a Arte nova vai para as artes do pedido, a Alteração para a lista de Alterações; a entregue volta para a Entrada), ou vira
-uma Produção nova, com o card no Trello. A claquete igual à de uma Produção aberta na mesma praça só pode ser juntada.
+(a Arte nova vai para as artes do pedido, a Alteração para a lista de Alterações; a entregue é reaberta, pela regra do
+**Reabrir**), ou vira uma Produção nova, com o card no Trello. A claquete igual à de uma Produção aberta na mesma praça só pode ser juntada.
 O rascunho não se perde (#289): é guardado por pessoa (com os anexos já enviados) e volta igual depois de sair das
 Produções; some quando o card é criado ou juntado, ou quando a pessoa o **descarta** (com o desfazer).
 A praça do pedido pode ser também uma sem opção no Trello (#282: **Filmes** e **VTs**, depois das praças no seletor),
@@ -1880,6 +1882,10 @@ na **conta das artes** ("0 de 2"), a marca de pronta (com o desfazer) e uma **no
 Não tem ligação com a arte alterada. Inclui quem atribui arte e quem edita as chamadas (o editor só inclui alteração).
 No Trello, é um item do checklist das artes com "ALTERAÇÃO: " na frente, e é por esse prefixo que a leitura de volta a
 mantém na lista; o PROMeiro é o dono, e o Trello que falha só traz o aviso. Na API das Produções, vem à parte das artes.
+Toda alteração nova num card entregue o volta para a Entrada pela regra do **Reabrir** (#568), por qualquer caminho: o
+"+ alteração" do card, o da Pauta e o **Pedido avulso** juntado. Os designers ficam, o card reaparece nas Demandas
+deles com o aviso da alteração, e a alteração nova fica aberta, sem riscar. No card que não está entregue, a etapa não
+muda.
 _Evitar_: refação, correção (a **Correção de grafia** é outra coisa), arte nova (a arte do pedido é outra coisa)
 
 **Mudança de arte** (#337, #338, #339, #347, #487, ADR 0014):

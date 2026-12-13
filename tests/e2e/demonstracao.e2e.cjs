@@ -8,10 +8,15 @@
 // - a entrada: a senha errada não passa; a certa abre as pessoas fictícias; a Marina entra, com a etiqueta
 //   "demonstração" no topo; a etiqueta troca de pessoa, no computador e no celular (#577), e o Sair fica no fim do
 //   menu do perfil; a escolha (#576), a 1440, a 1366 e a 390, com a Helena no alto e as outras por equipe;
-// - o fluxo inteiro: a Marina escreve e manda para aprovar; a Helena aprova pelo Hoje; a Produção nasce na Entrada e o
-//   Téo pega; a Paula arrasta do "para escalar" para a Elis, na Pauta de hoje, publica hoje pelo aviso do rascunho e
-//   a Elis vê a chamada chegar no Hoje, sem recarregar (#589); no Hoje da Paula, no celular, o "para escalar", o
-//   "Pôr em…", o rascunho de hoje com o Publicar e o vazio quando nada espera (#585);
+// - o roteiro da demonstração (#578): embaixo da barra do topo, em toda tela, com os passos na ordem de
+//   `src/dados/roteiroDaDemonstracao.json`; fecha, continua fechado em outra tela e reabre ao lado da etiqueta; o botão
+//   de um passo troca para a pessoa e abre a tela dele; no celular, cabe sem rolar de lado;
+// - o fluxo inteiro, na ordem do roteiro da demonstração (o mesmo JSON: o texto que o visitante lê é a ordem que este
+//   teste segue): o redator escreve e manda para aprovar; a coordenadora aprova pelo Hoje; a Produção nasce na Entrada
+//   e o designer pega; a produtora da edição arrasta do "para escalar" para o editor, na Pauta de hoje, publica hoje
+//   pelo aviso do rascunho e o editor vê a chamada chegar no Hoje, sem recarregar (#589); no Hoje da Paula, no celular,
+//   o "para escalar", o "Pôr em…", o rascunho de hoje com o Publicar e o vazio quando nada espera (#585); o
+//   administrador recomeça;
 // - o recomeçar: quem não é administrador não tem a seção; o Bento recomeça na Configuração › Sistema, e os dados
 //   voltam aos de partida (o roteiro e a Produção feitos na demonstração somem); a Marina, em outra janela, lê o aviso
 //   de que a demonstração recomeçou antes de a tela dela mudar (#586);
@@ -66,7 +71,9 @@ const RUI = 'rui.bastos@exemplo.com';
 const LIA = 'lia.moreno@exemplo.com';
 const DAVI = 'davi.rocha@exemplo.com';
 const IGOR = 'igor.salles@exemplo.com';
-const ELIS = 'elis.fontes@exemplo.com';
+/** O roteiro da demonstração (#578), o mesmo que o visitante vê: a ordem do fluxo que este teste segue. */
+const ROTEIRO = require('../../src/dados/roteiroDaDemonstracao.json');
+const [ESCREVE, APROVA, PEGA, ESCALA, VE_CHEGAR, RECOMECA] = ROTEIRO.passos.map((p) => p.pessoa);
 /** As telas com tour (#434). */
 const TELAS_COM_TOUR = ['hoje', 'roteiros', 'escrita', 'fila', 'revisao', 'producoes', 'card', 'pauta', 'montar', 'filmes', 'configuracao'];
 /** #436: os Filmes não existem na demonstração (sem a prévia e sem o Teable): o tour deles fica só no catálogo. */
@@ -200,6 +207,8 @@ async function etiquetaNoTopo(p, onde) {
 /** O "visto" dos tours no navegador do visitante (#579), como o `src/dados/demonstracao.ts` guarda. */
 const CHAVE_DOS_TOURS_VISTOS = 'promeiro:demonstracao:tours-vistos';
 const vistosNoNavegador = (p) => p.evaluate((chave) => JSON.parse(localStorage.getItem(chave) ?? '[]'), CHAVE_DOS_TOURS_VISTOS);
+/** O nome de uma pessoa fictícia, como o servidor manda (o roteiro da demonstração só guarda o e-mail). */
+const nomeNaDemo = async (pedir, email) => (await pedir('/eu')).corpo.demo.pessoas.find((x) => x.email === email).nome;
 
 /** Um navegador novo (um visitante novo); com `quem`, já dentro da demonstração como a pessoa (pela rota, com a senha).
     Com `comTour`, o visitante chega sem ter visto tour nenhum (o do Hoje começa sozinho); sem ele, o navegador já viu
@@ -324,6 +333,73 @@ async function trocarPelaEtiqueta(p, agora, onde) {
   await regrasDeUI(p, `${onde}: a troca pela etiqueta`, '.troca-da-demo-lista, .troca-da-demo-lista *');
 }
 
+/* ---------- o roteiro da demonstração (#578) ---------- */
+
+/** O roteiro na tela: à vista, embaixo da barra do topo, com os passos na ordem do JSON. Devolve os cartões. */
+async function roteiroAVista(p, onde) {
+  const roteiro = p.locator('.roteiro-da-demonstracao:not([data-fechado])');
+  await roteiro.waitFor({ timeout: 20000 });
+  const passos = roteiro.locator('.roteiro-da-demonstracao-passos .espera-pessoa');
+  await passos.first().waitFor();
+  const textos = await passos.allInnerTexts();
+  assert.equal(textos.length, ROTEIRO.passos.length, `${onde}: os passos do roteiro`);
+  ROTEIRO.passos.forEach((x, i) => assert.ok(textos[i].includes(x.faz), `${onde}: o passo ${i + 1} diz "${x.faz}" (${textos[i]})`));
+  const topo = await p.locator('.barra-topo').first().boundingBox();
+  const caixa = await roteiro.boundingBox();
+  assert.ok(caixa && topo && caixa.y >= topo.y + topo.height - 1 && caixa.y < topo.y + topo.height + 40, `${onde}: o roteiro logo embaixo da barra do topo`);
+  return passos;
+}
+
+/** #578: o roteiro em toda tela, o fechar que vale nas outras telas e o reabrir ao lado da etiqueta, a troca pelo botão
+    do passo (a da etiqueta, #577) e o celular sem rolar de lado. */
+async function oRoteiroDaDemonstracao(navegador, url) {
+  const { ctx, p, erros } = await abrir(navegador, url, '', MARINA);
+  await roteiroAVista(p, 'o Hoje da Marina');
+  await regrasDeUI(p, 'o roteiro da demonstração', '.roteiro-da-demonstracao, .roteiro-da-demonstracao *');
+  await capturar(p, '02b-roteiro-da-demonstracao-escuro');
+  for (const tela of ['#/roteiros', `#/pauta/dia/${hoje}`]) {
+    await p.goto(`${url}${tela}`);
+    await roteiroAVista(p, tela);
+  }
+  // fechado, ele fecha a vaga; continua fechado em outra tela e depois de recarregar; o botão ao lado da etiqueta reabre
+  await p.locator('.roteiro-da-demonstracao-fechar').click();
+  await p.locator('.roteiro-da-demonstracao[data-fechado]').waitFor();
+  await p.waitForFunction(() => document.querySelector('.roteiro-da-demonstracao').getBoundingClientRect().height < 2, null, { timeout: 5000 });
+  await p.goto(`${url}#/`);
+  await p.reload();
+  const reabrir = p.locator('.barra-topo .abrir-o-roteiro');
+  await reabrir.waitFor({ timeout: 20000 });
+  assert.equal(await p.locator('.roteiro-da-demonstracao[data-fechado]').count(), 1, 'fechado, continua fechado em outra tela');
+  const etiqueta = await p.locator('.barra-topo .etiqueta-da-demo').boundingBox();
+  const botao = await reabrir.boundingBox();
+  assert.ok(botao.x > etiqueta.x && botao.x - (etiqueta.x + etiqueta.width) < 24, 'o reabrir fica ao lado da etiqueta');
+  await reabrir.click();
+  const passos = await roteiroAVista(p, 'reaberto');
+  // o botão de um passo troca para a pessoa e abre a tela do passo
+  const alvo = 2;
+  assert.match(await passos.nth(alvo).getAttribute('aria-label'), /^Trocar para /);
+  await passos.nth(alvo).click();
+  await p.waitForFunction((tela) => location.hash === tela, ROTEIRO.passos[alvo].tela, { timeout: 60000 });
+  await roteiroAVista(p, 'depois da troca');
+  await p.waitForFunction((i) => document.querySelectorAll('.roteiro-da-demonstracao-passos .espera-pessoa')[i]?.getAttribute('aria-current') === 'step', alvo, { timeout: 30000 });
+  assert.equal((await (await ctx.request.get(`${url}api/eu`)).json()).email, ROTEIRO.passos[alvo].pessoa, 'entrou como a pessoa do passo');
+  assert.deepEqual(erros, []);
+  await ctx.close();
+
+  // no celular, o roteiro cabe sem rolar de lado, com os cartões dentro da tela
+  const cel = await abrir(navegador, url, '', ESCREVE, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const doCelular = await roteiroAVista(cel.p, 'o celular');
+  await semRolagemDeLado(cel.p, 'o roteiro no celular');
+  for (const c of await doCelular.all()) {
+    const b = await c.boundingBox();
+    assert.ok(b.x >= 0 && b.x + b.width <= 391, `o cartão dentro da tela do celular (${b.x}, ${b.width})`);
+  }
+  await regrasDeUI(cel.p, 'o roteiro no celular', '.roteiro-da-demonstracao, .roteiro-da-demonstracao *');
+  await capturar(cel.p, '02c-roteiro-da-demonstracao-celular-escuro');
+  assert.deepEqual(cel.erros, []);
+  await cel.ctx.close();
+}
+
 /** "Quem você vai ser?" (#576) a 1440 por 900, a 1366 por 768 e a 390: a Helena sozinha no alto, com a frase dela; as
     outras doze por equipe; todas à vista sem rolar dentro da caixa (no computador, sem rolar a página), e o texto
     quebra dentro do cartão. */
@@ -393,7 +469,7 @@ async function aEscolhaNosTresTamanhos(navegador, url) {
 }
 
 async function escreverEMandar(navegador, url) {
-  const { ctx, p, erros, pedir } = await abrir(navegador, url, '', MARINA);
+  const { ctx, p, erros, pedir } = await abrir(navegador, url, '', ESCREVE);
   assert.equal((await pedir('/roteiros-escritos', { id: ID, titulo: `Cozinha Aberta ${diaMes(mais(hoje, 9))}` })).status, 201, 'o roteiro novo');
   await p.goto(`${url}#/roteiros/${ID}`);
   await p.reload();
@@ -527,7 +603,7 @@ async function oPrimeiroRoteiro(navegador, url) {
 }
 
 async function aprovar(navegador, url) {
-  const { ctx, p, erros, pedir } = await abrir(navegador, url, '', HELENA);
+  const { ctx, p, erros, pedir } = await abrir(navegador, url, '', APROVA);
   const item = p.locator(`.hoje-bloco[data-bloco="aprovar"] .hoje-roteiro[data-roteiro="${ID}"]`);
   await item.waitFor({ timeout: 20000 });
   // os de partida também esperam por ela
@@ -550,7 +626,7 @@ async function aprovar(navegador, url) {
 }
 
 async function pegarNaEntrada(navegador, url, claquete) {
-  const { ctx, p, erros } = await abrir(navegador, url, '#/designer/producoes', TEO);
+  const { ctx, p, erros } = await abrir(navegador, url, '#/designer/producoes', PEGA);
   const daColuna = (coluna) => p.locator(`.quadro-coluna[data-coluna="${coluna}"] .prod-card`, { has: p.locator('.prod-claquete', { hasText: claquete }) });
   const card = daColuna('entrada');
   await card.waitFor({ timeout: 20000 });
@@ -567,17 +643,18 @@ async function pegarNaEntrada(navegador, url, claquete) {
 }
 
 async function montarNaPauta(navegador, url, claquete) {
-  // #589: a Elis fica com o Hoje aberto, para ver a chamada chegar depois de publicada
-  const elis = await abrir(navegador, url, '', ELIS);
-  await elis.p.locator('.hoje-bloco[data-bloco="pauta"]').waitFor({ timeout: 20000 });
-  const { ctx, p, erros } = await abrir(navegador, url, `#/pauta/dia/${hoje}`, PAULA);
+  // #589: o editor fica com o Hoje aberto, para ver a chamada chegar depois de publicada
+  const editor = await abrir(navegador, url, '', VE_CHEGAR);
+  await editor.p.locator('.hoje-bloco[data-bloco="pauta"]').waitFor({ timeout: 20000 });
+  const nome = await nomeNaDemo(editor.pedir, VE_CHEGAR);
+  const { ctx, p, erros } = await abrir(navegador, url, `#/pauta/dia/${hoje}`, ESCALA);
   await p.locator('.pauta-sanfona').waitFor({ timeout: 20000 });
   const lista = p.locator('.pauta-para-escalar');
   await lista.waitFor();
   const cartao = lista.locator('.coluna-claquete', { hasText: claquete });
   await cartao.waitFor();
   assert.equal(await p.locator('.pauta-falha').count(), 0, 'sem a falha do Teable');
-  const alvo = p.locator('.pauta-dia-aberto .pauta-turno-editor[data-editor="Elis Fontes"]');
+  const alvo = p.locator(`.pauta-dia-aberto .pauta-turno-editor[data-editor="${nome}"]`);
   await p.waitForTimeout(900);
   await alvo.scrollIntoViewIfNeeded();
   const de = await cartao.boundingBox();
@@ -588,11 +665,11 @@ async function montarNaPauta(navegador, url, claquete) {
   await p.waitForFunction(() => document.querySelector('.pauta-turno-editor.sobre'));
   await p.mouse.up();
   const base = claquete.replace(/\s*\([A-Z]+\)$/, '');
-  await p.waitForFunction((c) => [...document.querySelectorAll('.pauta-turno-editor[data-editor="Elis Fontes"] .pauta-texto')].some((e) => e.textContent.includes(c)), base, { timeout: 15000 });
+  await p.waitForFunction(([c, n]) => [...document.querySelectorAll(`.pauta-turno-editor[data-editor="${n}"] .pauta-texto`)].some((e) => e.textContent.includes(c)), [base, nome], { timeout: 15000 });
   await p.waitForFunction((c) => ![...document.querySelectorAll('.pauta-para-escalar .coluna-claquete')].some((e) => e.textContent.includes(c)), claquete);
-  // no rascunho, a Elis não vê
-  const naPautaDaElis = elis.p.locator('.hoje-bloco[data-bloco="pauta"]', { hasText: base });
-  assert.equal(await naPautaDaElis.count(), 0, 'no rascunho, a Elis não vê');
+  // no rascunho, o editor não vê
+  const naPautaDoEditor = editor.p.locator('.hoje-bloco[data-bloco="pauta"]', { hasText: base });
+  assert.equal(await naPautaDoEditor.count(), 0, 'no rascunho, o editor não vê');
   // #589: o aviso do rascunho leva ao Montar no dia em que a Paula mexeu (hoje), não em amanhã
   await p.locator('.desfazer a', { hasText: 'Montar a pauta' }).click();
   await p.waitForFunction((d) => location.hash === `#/pauta/montar/${d}`, hoje);
@@ -601,13 +678,13 @@ async function montarNaPauta(navegador, url, claquete) {
   await p.locator('.pub-carimbo').waitFor({ timeout: 15000 });
   const publicadas = Number(await p.locator('.pub-cartoes > div').first().locator('b').innerText());
   assert.ok(publicadas > 0, `publicou ${publicadas} demandas, com a do rascunho`);
-  // a chamada publicada chega ao Hoje da Elis sem recarregar
-  await naPautaDaElis.waitFor({ timeout: 15000 });
-  assert.deepEqual(elis.erros, []);
-  await elis.ctx.close();
-  // de volta à Pauta, a chamada está com a Elis, publicada
+  // a chamada publicada chega ao Hoje do editor sem recarregar
+  await naPautaDoEditor.waitFor({ timeout: 15000 });
+  assert.deepEqual(editor.erros, []);
+  await editor.ctx.close();
+  // de volta à Pauta, a chamada está com o editor, publicada
   await p.goto(`${url}#/pauta/dia/${hoje}`);
-  await p.waitForFunction((c) => [...document.querySelectorAll('.pauta-turno-editor[data-editor="Elis Fontes"] .pauta-texto')].some((e) => e.textContent.includes(c)), base, { timeout: 15000 });
+  await p.waitForFunction(([c, n]) => [...document.querySelectorAll(`.pauta-turno-editor[data-editor="${n}"] .pauta-texto`)].some((e) => e.textContent.includes(c)), [base, nome], { timeout: 15000 });
   await regrasDeUI(p, 'a Pauta montada', '.pauta-turno-editor, .pauta-turno-editor *, .pauta-para-escalar *');
   await capturar(p, '09-montada-na-pauta-escuro');
   assert.deepEqual(erros, []);
@@ -656,7 +733,7 @@ async function recomecar(navegador, url, partida) {
   // #586: a Marina está dentro, em outra janela, e lê o aviso antes de a tela dela mudar
   const marina = await abrir(navegador, url, '', MARINA);
   await marina.p.locator('.hoje, .hoje-bloco, .hoje-grupo').first().waitFor({ timeout: 30000 });
-  const { ctx, p, erros, pedir } = await abrir(navegador, url, '#/configuracao/sistema', BENTO);
+  const { ctx, p, erros, pedir } = await abrir(navegador, url, '#/configuracao/sistema', RECOMECA);
   const mexido = await retrato(pedir);
   assert.equal(mexido.total, partida.total + 1, 'a Produção feita na demonstração');
   assert.ok(mexido.escritos.includes(ID), 'o roteiro feito na demonstração');
@@ -762,7 +839,7 @@ async function oTourComecaPulaENaoVolta(navegador, url) {
   assert.notEqual(segundo, 'dia');
   const cat = await catalogo(p);
   const ids = await andarPeloTour(p, cat.hoje, 'o Hoje da Joana, pelas setas', { andar: 'tecla' });
-  assert.deepEqual(ids, ['dia', 'escrevendo', 'voltou', 'caminhos'], 'o Hoje da redatora');
+  assert.deepEqual(ids, ['dia', 'escrevendo', 'voltou', 'roteiro-da-demonstracao'], 'o Hoje da redatora');
   assert.deepEqual(erros, []);
   await ctx.close();
 }
@@ -800,14 +877,14 @@ const NO_CELULAR_O_TOUR = ['fila', 'revisao'];
     começa sozinho, e o "Tour desta tela" abre o tour da revisão de sempre (#436). */
 const PASSOS_SO_NO_COMPUTADOR_DA_REVISAO = ['revisao/claquete', 'revisao/artes', 'revisao/salvo'];
 const TOURS = [
-  ['hoje', HELENA, '', ['dia', 'aprovar', 'escrevendo', 'voltou', 'caminhos']],
-  ['hoje', TEO, '', ['dia', 'meus', 'chegou', 'caminhos']],
-  ['hoje', NARA, '', ['dia', 'meus', 'panorama', 'caminhos']],
-  ['hoje', RUI, '', ['dia', 'pauta', 'caminhos']],
+  ['hoje', HELENA, '', ['dia', 'aprovar', 'escrevendo', 'voltou', 'roteiro-da-demonstracao']],
+  ['hoje', TEO, '', ['dia', 'meus', 'chegou', 'roteiro-da-demonstracao']],
+  ['hoje', NARA, '', ['dia', 'meus', 'panorama', 'roteiro-da-demonstracao']],
+  ['hoje', RUI, '', ['dia', 'pauta', 'roteiro-da-demonstracao']],
   // #591: o primeiro passo de cada papel. A Paula monta a pauta: o Montar e a edição de hoje, sem a Minha pauta vazia
-  ['hoje', PAULA, '', ['dia', 'montar', 'edicao', 'caminhos']],
-  ['hoje', CAIO, '', ['dia', 'escrevendo', 'voltou', 'caminhos']],
-  ['hoje', BENTO, '', ['dia', 'aprovar', 'montar', 'edicao', 'escrevendo', 'caminhos']],
+  ['hoje', PAULA, '', ['dia', 'montar', 'edicao', 'roteiro-da-demonstracao']],
+  ['hoje', CAIO, '', ['dia', 'escrevendo', 'voltou', 'roteiro-da-demonstracao']],
+  ['hoje', BENTO, '', ['dia', 'aprovar', 'montar', 'edicao', 'escrevendo', 'roteiro-da-demonstracao']],
   ['roteiros', MARINA, '#/redator', ['lista', 'novo', 'exibir', 'roteiro']],
   ['escrita', CAIO, '#/roteiros/demo-flor-de-sal', ['folha', 'texto', 'tipo', 'artes', 'mandar', 'comentar']],
   // #591: a Helena veio aprovar: começa pelo Aprovar, sem o escrever
@@ -861,7 +938,7 @@ async function osPassosDeCadaTela(navegador, url, soDe = null) {
     await ctx.close();
   }
   if (soDe) return;
-  const todos = Object.entries(cat).filter(([tela]) => !TELAS_FORA_DA_DEMO.includes(tela)).flatMap(([tela, passos]) => passos.map((x) => `${tela}/${x.id}`)).filter((x) => !PASSOS_SO_NO_COMPUTADOR_DA_REVISAO.includes(x));
+  const todos = Object.entries(cat).filter(([tela]) => !TELAS_FORA_DA_DEMO.includes(tela)).flatMap(([tela, passos]) => passos.filter((x) => !x.foraDaDemo).map((x) => `${tela}/${x.id}`)).filter((x) => !PASSOS_SO_NO_COMPUTADOR_DA_REVISAO.includes(x));
   assert.deepEqual(todos.filter((x) => !visto.has(x)), [], 'todo passo do catálogo apareceu na tela para alguém (a âncora existe)');
   assert.deepEqual(Object.keys(cat).sort(), [...TELAS_COM_TOUR].sort(), 'as telas com tour');
 }
@@ -1246,9 +1323,15 @@ async function principal() {
     // (o começo do nome: a data dela anda com o dia da semeadura)
     if (process.env.SO === 'pauta') {
       await montarNaPauta(navegador, vite.url, 'PRIMEIRA PAGINA');
-      console.log('ok: o escalar, o publicar pelo aviso do rascunho e a Elis vendo chegar');
+      console.log('ok: o escalar, o publicar pelo aviso do rascunho e o editor vendo chegar');
       await oParaEscalarNoHojeDaPaula(navegador, vite.url);
       console.log('ok: o Para escalar no Hoje da Paula, no celular: o Pôr em…, o rascunho, o Publicar e o vazio');
+      return;
+    }
+    // SO=roteiro: só o roteiro da demonstração (#578), para conferir depressa
+    if (process.env.SO === 'roteiro') {
+      await oRoteiroDaDemonstracao(navegador, vite.url);
+      console.log('ok: o roteiro da demonstração (#578)');
       return;
     }
     // SO=entrada: só a entrada e a escolha da pessoa, para conferir depressa
@@ -1296,18 +1379,21 @@ async function principal() {
     console.log('ok: a entrada: a senha, as pessoas fictícias, a etiqueta "demonstração" no topo (computador e celular), trocar de pessoa pela etiqueta');
     await aEscolhaNosTresTamanhos(navegador, vite.url);
     console.log('ok: quem você vai ser, a 1440, a 1366 e a 390: a Helena no alto, as outras por equipe, todas à vista sem rolar dentro da caixa');
+    await oRoteiroDaDemonstracao(navegador, vite.url);
+    console.log('ok: o roteiro da demonstração em toda tela: os seis passos na ordem, o fechar e o reabrir, a troca pelo passo e o celular sem rolar de lado (#578)');
+    const passo = (i) => `o passo ${i + 1} do roteiro, quem ${ROTEIRO.passos[i].faz}`;
     await escreverEMandar(navegador, vite.url);
-    console.log('ok: a Marina escreveu e mandou para aprovar');
+    console.log(`ok: ${passo(0)}`);
     const claquete = await aprovar(navegador, vite.url);
-    console.log(`ok: a Helena aprovou pelo Hoje: ${claquete} nasceu, sem o Trello`);
+    console.log(`ok: ${passo(1)}: ${claquete} nasceu, sem o Trello`);
     await pegarNaEntrada(navegador, vite.url, claquete);
-    console.log('ok: o Téo pegou a Produção na Entrada');
+    console.log(`ok: ${passo(2)}`);
     await montarNaPauta(navegador, vite.url, claquete);
-    console.log('ok: a Paula levou do "para escalar" para a Elis, publicou hoje pelo aviso do rascunho, e a Elis viu chegar (#589)');
+    console.log(`ok: ${passo(3)}; ${passo(4)}, sem recarregar (#589)`);
     await oParaEscalarNoHojeDaPaula(navegador, vite.url);
     console.log('ok: o Para escalar no Hoje da Paula, no celular: o Pôr em…, o rascunho, o Publicar e o vazio (#585)');
     await recomecar(navegador, vite.url, partida);
-    console.log('ok: o recomeçar, só do administrador, voltou aos dados de partida');
+    console.log(`ok: ${passo(5)}: só o administrador, e os dados voltaram aos de partida`);
     await oPrimeiroRoteiro(navegador, vite.url);
     console.log('ok: o primeiro roteiro (computador e celular): o cursor volta ao texto depois do tour, o que falta fica marcado, o mandar do celular tem nome');
     await oTourComecaPulaENaoVolta(navegador, vite.url);

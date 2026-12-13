@@ -649,6 +649,7 @@ export const VITRINE: Record<string, NaVitrine> = {
       v('com a pessoa de agora', () => <PessoasDaDemo pessoas={PESSOAS_DA_DEMO} atual={PESSOAS_DA_DEMO[2].email} escolher={nada} />, { largo: true }),
     ],
   },
+  RoteiroDaDemonstracao: { grupo: 'estado', sem: 'Só aparece na instância de demonstração (DEMO=1): fora dela, a peça não desenha nada.' },
   RecomecarADemo: {
     grupo: 'botoes',
     nota: 'Só na demonstração e só do administrador. Aqui, o "Recomeçar agora" pediria ao servidor, que fora dela responde que não existe.',

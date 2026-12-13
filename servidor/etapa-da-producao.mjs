@@ -100,6 +100,28 @@ export function passoDoCardMovido(p, destino, volta, trello) {
   return { nome: 'card-movido', fazer: () => trello.moverCardEmSegundo(p.cardId, destino), desfazer: volta ? () => trello.moverCardEmSegundo(p.cardId, volta) : null };
 }
 
+/** O passo que move o card para a lista `para` da praça (entrada ou saída) e, ao desfazer, de volta para `de`. Sem a
+    lista, o passo é o erro. */
+function passoDeMover(p, para, de, praca, trello) {
+  const lista = (k) => (k === 'entrada' ? praca?.entrada || trello?.config?.listas?.padrao || '' : praca?.saida || '');
+  const destino = lista(para);
+  if (!destino) return { erro: `A praça ${p.praca || '(sem praça)'} não tem a lista de ${para === 'entrada' ? 'entrada' : 'saída'} na Configuração: nada mudou.` };
+  return passoDoCardMovido(p, destino, lista(de), trello);
+}
+
+/** O erro do Trello no aviso de quem ficou só no PROMeiro (a alteração, o Pedido avulso): sem o "nada mudou". */
+export const semONadaMudou = (erro) => erro.replace(/: nada mudou\./, '.').replace(/ Nada mudou no PROMeiro\./, '');
+
+/**
+ * O Reabrir (#567): a Produção entregue volta para a Entrada com os designers no lugar; no Trello, só o card volta à
+ * entrada da praça (os membros ficam). É a regra do botão e de toda alteração nova num card entregue (#568: o "+
+ * alteração" do card e da Pauta e o Pedido avulso juntado).
+ * @returns { mudanca: o evento da etapa, passo: o passo no Trello (ou o erro da lista que falta) }
+ */
+export function reabrir(p, { trello, pracas }) {
+  return { mudanca: { tipo: 'etapa', antes: 'entregue', depois: 'entrada' }, passo: passoDeMover(p, 'entrada', 'saida', pracaDasListas(p, pracas), trello) };
+}
+
 /**
  * Os passos no Trello, em ordem; o que falha depois de outro ter ido desfaz o que foi. Um passo que já é o erro (a
  * lista que falta) não deixa nenhum ir.
@@ -348,22 +370,12 @@ export function criarEtapaDaProducao({ producoes }) {
     return r;
   }
 
-  /** O passo que move o card para a lista `para` da praça (entrada ou saída) e, ao desfazer, de volta para `de`. Sem a
-      lista, o passo é o erro. */
-  function passoDeMover(p, para, de, praca, trello) {
-    const lista = (k) => (k === 'entrada' ? praca?.entrada || trello.config.listas?.padrao || '' : praca?.saida || '');
-    const destino = lista(para);
-    if (!destino) return { erro: `A praça ${p.praca || '(sem praça)'} não tem a lista de ${para === 'entrada' ? 'entrada' : 'saída'} na Configuração: nada mudou.` };
-    return passoDoCardMovido(p, destino, lista(de), trello);
-  }
-
   /** Os passos no Trello para levar a Produção à etapa, em ordem. */
   function passosDaMudanca(p, etapa, { trello, pracas, membro }) {
     const praca = pracaDasListas(p, pracas);
     if (etapa === 'entregue') return [passoDeMover(p, 'saida', 'entrada', praca, trello)];
     if (etapa === 'produzindo') return [passoDoMembro(p, true, membro, trello)];
-    // o Reabrir (#567): só o card volta à entrada; os membros ficam
-    if (p.etapa === 'entregue') return [passoDeMover(p, 'entrada', 'saida', praca, trello)];
+    if (p.etapa === 'entregue') return [reabrir(p, { trello, pracas }).passo];
     return [passoDoMembro(p, false, membro, trello)];
   }
 

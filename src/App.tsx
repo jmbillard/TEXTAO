@@ -17,6 +17,7 @@ import { TelaDeEspera } from './ui/TelaDeEspera';
 import { ehDemonstracao, recomecaDaqui, type EstadoDaDemo } from './dados/demonstracao';
 import { ouvirEmSilencio } from './dados/eventos';
 import { AvisoDeQueRecomecou } from './ui/RecomecarADemo';
+import { RoteiroDaDemonstracao } from './ui/RoteiroDaDemonstracao';
 import type { Importacao } from './importar';
 import { exportar, pendencias, roteiroDoJson, travamTrello } from './modelo/exportar';
 import { roteiroDoEnvio, type ClaqueteConferida } from './modelo/enviar';
@@ -782,6 +783,7 @@ export function App() {
   /** A linha do logo da Designer (#159): o logo, o seletor de área, os caminhos e o perfil, nos mesmos lugares, para nada
       pular ao trocar de tela; os caminhos todos e sempre no mesmo lugar, com o da tela em que a pessoa está aberto (#168). */
   const topoDaDesigner = (atual?: IdDoCaminho, dentro = false) => (
+    <>
     <header className="barra-topo">
       <MarcaDoTopo hoje={irParaOHoje} />
       {seletorDeArea}
@@ -800,11 +802,14 @@ export function App() {
       <LupaDoTopo />
       <Perfil identidade={identidade} definirPerfil={definirPerfil} cadastros={manutencaoDosCadastros() ? () => ir({ t: 'cadastros', aba: abaDaManutencao() }) : undefined} configuracao={minhasPaginasDaConfiguracao().length ? () => ir({ t: 'configuracao' }) : undefined} correcoes={haCorrecaoDeGrafia() ? () => ir({ t: 'configuracao', pagina: 'grafia' }) : undefined} />
     </header>
+    <RoteiroDaDemonstracao />
+    </>
   );
 
   /** A linha do logo do Redator e do Editor: o caminho "Roteiros" (#189) é a própria área; no Editor (#236), antes dela,
       as Produções da edição. */
   const topoDaArea = (area: AreaDosRoteiros, atual?: IdDoCaminho, dentro = false) => (
+    <>
     <header className="barra-topo">
       <MarcaDoTopo hoje={irParaOHoje} />
       {seletorDeArea}
@@ -813,6 +818,8 @@ export function App() {
       <LupaDoTopo />
       <Perfil identidade={identidade} definirPerfil={definirPerfil} cadastros={manutencaoDosCadastros() ? () => ir({ t: 'cadastros', aba: abaDaManutencao() }) : undefined} filmes={temFilmes() ? () => ir({ t: 'filmes' }) : undefined} configuracao={minhasPaginasDaConfiguracao().length ? () => ir({ t: 'configuracao' }) : undefined} correcoes={haCorrecaoDeGrafia() ? () => ir({ t: 'configuracao', pagina: 'grafia' }) : undefined} />
     </header>
+    <RoteiroDaDemonstracao />
+    </>
   );
 
   /** A barra do topo da pessoa (#587): a da área do papel, em todas as telas, com o caminho da tela aberto quando ele

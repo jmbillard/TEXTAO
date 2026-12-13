@@ -114,13 +114,20 @@ describe('o tour segue o papel', () => {
     expect(idsDe('configuracao', 'admin', true)).toContain('recomecar');
     expect(idsDe('configuracao', 'admin', false)).not.toContain('recomecar');
   });
+
+  it('#578: na demonstração, o Hoje termina no roteiro da demonstração, e não nos caminhos do topo; fora dela, nos caminhos', () => {
+    expect(idsDe('hoje', 'redator', true).at(-1)).toBe('roteiro-da-demonstracao');
+    expect(idsDe('hoje', 'redator', true)).not.toContain('caminhos');
+    expect(idsDe('hoje', 'redator', false).at(-1)).toBe('caminhos');
+    expect(idsDe('hoje', 'redator', false)).not.toContain('roteiro-da-demonstracao');
+  });
 });
 
 describe('os passos que cabem na tela', () => {
   const passos = passosDaTela('hoje', { pode: () => true, demo: true });
   it('o passo sem a âncora na tela sai, e a ordem fica', () => {
-    const so = new Set(['dia', 'escrevendo', 'caminhos']);
-    expect(passosNaTela(passos, (p) => so.has(p.id)).map((p) => p.id)).toEqual(['dia', 'escrevendo', 'caminhos']);
+    const so = new Set(['dia', 'escrevendo', 'roteiro-da-demonstracao']);
+    expect(passosNaTela(passos, (p) => so.has(p.id)).map((p) => p.id)).toEqual(['dia', 'escrevendo', 'roteiro-da-demonstracao']);
   });
   it('são no máximo 6: os primeiros e o último', () => {
     expect(passos.length).toBeGreaterThan(MAXIMO_DE_PASSOS);
