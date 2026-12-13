@@ -13,7 +13,7 @@ import type { LinhaDaPauta } from '../modelo/pauta';
 import type { EscalaNaPauta } from '../modelo/escalaNaPauta';
 import { ClaqueteAberta, versoesDaClaqueteNaPauta, type ClaqueteNaTela } from './pecasDaPauta';
 import { ARRASTA_PARA, BOTOES_DO_CARD, COLUNAS_DO_BLOCO, NOME_DO_TAMANHO, PRACAS_ABERTAS_NO_CELULAR, ROTULO_DA_COLUNA, TAMANHOS_DE_INICIO, larguraDasColunas, larguraDaPraca, girarNaPraca, tamanhosDaPraca, proximoTamanho, abertasComOsMeus, abertasNoComeco, quantasCabem, abrirAPraca, blocoDoCard, blocoVazio, comOCard, semOsApagados, siglaDoBloco, diasDaColuna, diaRecolhido, lembrarODia, SECAO_EM_APROVACAO, naFrente, naOrdem, naOrdemDaPilha, ordemComAsAbertas, type CardDaProducao, type BlocoDaPraca, type ColunaDoBloco, type TamanhoDoCard, type TamanhosDasColunas, type TamanhosDasPracas, type TelaDeProducoes } from '../modelo/producoesPorPraca';
-import { oQueFaltava, textoDoQueFaltava } from '../modelo/alteracoes';
+import { contaAsProntas, oQueFaltava, textoDoQueFaltava } from '../modelo/alteracoes';
 import { criarMudancasNaHora } from '../modelo/mudancasNaHora';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { contaDasPrioridades, contasDosFiltros, filtrosQueEscondemTudo, fraseDoFiltroQueEsconde, soAsPrioridadesDaTela, soComOsFiltros, type FiltrosDasProducoes } from '../modelo/filmesEVts';
@@ -760,6 +760,9 @@ function CardLeve({ c, hoje, acoes, abrir, como: Tag = 'li', forma: { densidade 
   // #569: a conta de toda tela ("2 de 3"); no card entregue, nenhuma (#382)
   const conta = contaDasArtes(feitas, total, c.etapa);
   const lista = c.artes.lista ?? [];
+  // #572: a alteração aberta (a pedida e ainda sem marcar); no card entregue, nenhuma
+  const abertas = contaAsProntas(c.etapa) ? oQueFaltava(lista).alteracoes : 0;
+  const textoDasAbertas = abertas === 1 ? 'alteração' : `${abertas} alterações`;
   const linha = densidade === 'linha';
   const nome = apelido || c.claquete;
   // o card do filme (#522): o título do filme com o ano, "Título (ano)", no lugar da claquete; o ano vem do cadastro
@@ -801,12 +804,21 @@ function CardLeve({ c, hoje, acoes, abrir, como: Tag = 'li', forma: { densidade 
         {daPraca}
       </span>
       {c.pedidoNovo && c.etapa === 'entrada' && <EtiquetaDeNovo className="prod-pedido-novo" texto="novo" titulo="Pedido avulso que acabou de chegar" />}
-      {/* a marca "mudou" (#271), nas Demandas do Hoje (#561): a do card de antes, no lugar do "novo" */}
-      {mudou !== undefined && (
-        <Vagas eixo="x" itens={mudou ? ['mudou'] : []} chave={(k) => k}>
-          {() => <EtiquetaMudou className="prod-pedido-novo" titulo="Mudou desde a última vez que você abriu o card" />}
+      {/* a marca "mudou" (#271), nas Demandas do Hoje (#561), no lugar do "novo"; #572: a alteração aberta ao lado. As
+          duas só apontam: o que mudou e o que foi pedido ficam nos Avisos */}
+      <span className="prod-leve-marcas">
+        <Vagas eixo="x" itens={[...(mudou ? ['mudou'] : []), ...(abertas ? ['alteracao'] : [])]} chave={(k) => k}>
+          {(k) =>
+            k === 'mudou' ? (
+              <EtiquetaMudou className="prod-pedido-novo" titulo="Mudou desde que você entrou no card ou o abriu; o que foi pedido fica nos Avisos" />
+            ) : (
+              <span className="prod-leve-alteracao" title={`${textoDasAbertas} por fazer`}>
+                {textoDasAbertas}
+              </span>
+            )
+          }
         </Vagas>
-      )}
+      </span>
       {c.atracao && (
         <span className="prod-leve-atracao">
           <Icone nome="atracao" tam={13} traco={1.9} />

@@ -687,6 +687,10 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     incluidasDesde: db.prepare(
       "SELECT e.id, e.producao_id, e.depois, e.quem_id, e.quem_nome, e.quando FROM eventos e JOIN producoes p ON p.id = e.producao_id WHERE e.tipo = 'arte-incluida' AND e.quando >= ? AND e.desfaz IS NULL AND p.arquivada = 0 AND p.apagada IS NULL ORDER BY e.quando, e.anotado_em",
     ),
+    // as versões novas do roteiro desde um instante, nas Produções não arquivadas (#572: a V2 aprovada vira aviso)
+    versoesDesde: db.prepare(
+      "SELECT e.id, e.producao_id, e.campo, e.depois, e.quem_id, e.quem_nome, e.quando FROM eventos e JOIN producoes p ON p.id = e.producao_id WHERE e.tipo = 'versao-do-roteiro' AND e.quando >= ? AND e.desfaz IS NULL AND p.arquivada = 0 AND p.apagada IS NULL ORDER BY e.quando, e.anotado_em",
+    ),
     // as mudanças do card depois de um instante (#271, a marca "mudou" do Hoje), pelo instante em que o PROMeiro soube
     mudancasDepoisDe: db.prepare('SELECT * FROM eventos WHERE producao_id = ? AND anotado_em > ? ORDER BY anotado_em'),
     temAcao: db.prepare('SELECT 1 FROM eventos WHERE trello_acao = ?'),
@@ -2393,18 +2397,23 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
     ultimaMudanca,
     ultimaDaJanela,
     /** As mudanças do card depois de `desde` (#271), pelo instante em que o PROMeiro soube (o evento do Trello que chega
-        atrasado conta quando chegou): [{ producao, tipo, quem: { email, nome } | null, quando }]. */
+        atrasado conta quando chegou): [{ producao, tipo, quem: { email, nome } | null, quando, antes, depois }]. Sem
+        `desde`, a linha do tempo inteira (#572: a entrada do designer no card que ele nunca abriu). */
     mudancasDepoisDe: (id, desde) =>
       // #399: quem mudou pela autoria do Trello, com a marca da automação
       ((linhas) => {
         const autoria = comAutoria(linhas.map(doEvento));
-        return linhas.map((e, i) => ({ producao: e.producao_id, tipo: e.tipo, quem: e.quem_id || e.quem_nome ? { nome: autoria[i].quem?.nome ?? e.quem_nome ?? '', email: String(e.quem_id ?? '').includes('@') ? e.quem_id : '' } : null, quando: e.anotado_em, ...(autoria[i].automacao ? { automacao: true } : {}) }));
-      })(q.mudancasDepoisDe.all(id, desde)),
+        return linhas.map((e, i) => ({ producao: e.producao_id, tipo: e.tipo, quem: e.quem_id || e.quem_nome ? { nome: autoria[i].quem?.nome ?? e.quem_nome ?? '', email: String(e.quem_id ?? '').includes('@') ? e.quem_id : '' } : null, quando: e.anotado_em, antes: e.antes, depois: e.depois, ...(autoria[i].automacao ? { automacao: true } : {}) }));
+      })(q.mudancasDepoisDe.all(id, desde ?? '')),
     /** A Produção pelo id (como a API mostra), ou null. */
     /** As artes incluídas desde `desde` (#270), com quem incluiu (o e-mail, quando veio do PROMeiro): [{ id, producao,
         nome, quem: { nome, email }, quando }]. */
     incluidasDesde: (desde) =>
       q.incluidasDesde.all(desde).map((e) => ({ id: e.id, producao: e.producao_id, nome: e.depois ?? '', quem: { nome: e.quem_nome ?? '', email: String(e.quem_id ?? '').includes('@') ? e.quem_id : '' }, quando: e.quando })),
+    /** As versões do roteiro que mudaram no card desde `desde` (#572), com quem: [{ id, producao, campo, depois, quem:
+        { nome, email }, quando }]. */
+    versoesDesde: (desde) =>
+      q.versoesDesde.all(desde).map((e) => ({ id: e.id, producao: e.producao_id, campo: e.campo ?? '', depois: e.depois ?? '', quem: { nome: e.quem_nome ?? '', email: String(e.quem_id ?? '').includes('@') ? e.quem_id : '' }, quando: e.quando })),
     uma: (id) => {
       const l = q.doId.get(id);
       return l ? daLinha(l) : null;

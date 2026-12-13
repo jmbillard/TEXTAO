@@ -320,30 +320,50 @@ export function areaDoHoje(permissoes: readonly Permissao[]): Area {
 }
 
 /** Uma mudança na linha do tempo do card, como o servidor lê: quem (null na releitura da produção da arte), quando o
-    PROMeiro ficou sabendo e o tipo do evento. */
+    PROMeiro ficou sabendo e o tipo do evento; na entrada e na saída do designer, o nome (`depois` e `antes`). */
 export interface MudancaDoCard {
   producao: string;
   quem: { email: string; nome: string } | null;
   quando: string;
   tipo: string;
+  antes?: string | null;
+  depois?: string | null;
 }
 
 /** O que não muda o card: abrir o projeto no After (#147) é só a pessoa trabalhando nele. */
 const NAO_MUDA_O_CARD = new Set(['abriu-o-projeto']);
 
 /**
- * A marca "mudou" (#271): os cards que outra pessoa (ou a releitura da produção da arte) mudou depois da última vez que
- * a pessoa os abriu (`abertos`, o instante por card). O card que ela nunca abriu não tem marca; o que ela mesma mudou
- * (pelo e-mail ou por um dos nomes dela, como o Trello grava) não conta. Cada card uma vez, na ordem das mudanças.
+ * Quando a pessoa entrou no card (#572): a última entrada dela como designer (pelo Produzir, pelo Atribuir ou pelo "+"),
+ * se ela não saiu depois. null quando ela não está no card pela linha do tempo.
+ */
+function quandoEntrou(mudancas: readonly MudancaDoCard[], ehEla: (nome: string | null | undefined) => boolean): string | null {
+  let desde: string | null = null;
+  for (const m of mudancas) {
+    if (m.tipo === 'designer-entrou' && ehEla(m.depois)) desde = m.quando;
+    else if (m.tipo === 'designer-saiu' && ehEla(m.antes)) desde = null;
+  }
+  return desde;
+}
+
+/**
+ * A marca "mudou" (#271, #572): os cards que outra pessoa (ou a releitura da produção da arte) mudou depois da última vez
+ * que a pessoa os abriu (`abertos`, o instante por card) ou, no card que ela nunca abriu, depois que ela entrou nele (a
+ * entrada vem nas próprias `mudancas`, que então são a linha do tempo inteira). O card em que ela nunca entrou nem abriu
+ * não tem marca; o que ela mesma mudou (pelo e-mail ou por um dos nomes dela, como o Trello grava) não conta. Cada card
+ * uma vez, na ordem das mudanças.
  */
 export function cardsQueMudaram(mudancas: readonly MudancaDoCard[], { abertos, eu }: { abertos: Readonly<Record<string, string>>; eu: { email: string; nomes: readonly string[] } }): string[] {
   const email = eu.email.trim().toLowerCase();
   const nomes = new Set(eu.nomes.filter(Boolean).map(nomeComparavel));
-  const minha = (q: MudancaDoCard['quem']) => !!q && ((!!q.email && q.email.trim().toLowerCase() === email) || (!!q.nome && nomes.has(nomeComparavel(q.nome))));
+  const ehEla = (nome: string | null | undefined) => !!nome && nomes.has(nomeComparavel(nome));
+  const minha = (q: MudancaDoCard['quem']) => !!q && ((!!q.email && q.email.trim().toLowerCase() === email) || ehEla(q.nome));
+  const desde = new Map<string, string | null>();
+  for (const p of new Set(mudancas.map((m) => m.producao))) desde.set(p, abertos[p] ?? quandoEntrou(mudancas.filter((m) => m.producao === p), ehEla));
   const mudou = new Set<string>();
   for (const m of mudancas) {
-    const aberto = abertos[m.producao];
-    if (!aberto || NAO_MUDA_O_CARD.has(m.tipo) || minha(m.quem) || Date.parse(m.quando) <= Date.parse(aberto)) continue;
+    const visto = desde.get(m.producao);
+    if (!visto || NAO_MUDA_O_CARD.has(m.tipo) || minha(m.quem) || Date.parse(m.quando) <= Date.parse(visto)) continue;
     mudou.add(m.producao);
   }
   return [...mudou];

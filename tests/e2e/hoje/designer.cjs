@@ -42,6 +42,10 @@
 //    cima do Chegou) e uma a 390 px, cada uma com a altura do que tem (nenhuma estica), as Demandas empilhadas; o
 //    Chegou e os Avisos no cartão de grupo (a cabeça dentro, a seta do Chegou na ponta direita, os itens em linhas com o fio e a borda esquerda do título igual à do primeiro item); e o número da
 //    Fila na aba some com a fila vazia.
+// 13. os Avisos como lugar único (#572): a V2 do roteiro que fica com o card da Lia chega aos Avisos ("passou o
+//    roteiro para a V2", sem "V1"), entrando pela vaga; o card leve com alteração aberta tem a etiqueta, e o sem
+//    alteração, nenhuma; o card em que a Lia entrou e nunca abriu ganha a marca "mudou", e abrir pelo aviso a tira.
+//    Capturas `572-…`: o Hoje com os Avisos e o card leve com alteração aberta, claro e escuro, computador e celular.
 //
 // Nomes e e-mails fictícios. Precisa do Playwright com o Chromium, instalado globalmente:
 // NODE_PATH=$(npm root -g) PARTE=designer npm run e2e:hoje
@@ -990,6 +994,75 @@ async function rodar({ soOsEstilos = false } = {}) {
       assert.deepEqual(erros, []);
       await ctx.close();
       ok('com a fila vazia, o número some da aba');
+    }
+    /* ---------- 13. os Avisos como lugar único, a marca "mudou" desde a entrada e a alteração aberta (#572) ---------- */
+    {
+      // o Show da Noite: a Lia entrou nele no passo 12 (pelo Produzir) e nunca o abriu
+      const show = s.db.prepare('SELECT id FROM producoes WHERE claquete LIKE ?').get('Show da Noite%').id;
+      const { ctx, p, erros } = await abrir(b, s);
+      await p.locator(`[data-bloco="meus"] .prod-card[data-producao="${show}"]`).waitFor();
+      await p.waitForTimeout(400);
+      const marcasDe = (p, inicio) => p.locator('[data-bloco="meus"] .prod-card').evaluateAll((cs, inicio) => {
+        const c = cs.find((x) => x.querySelector('.prod-claquete')?.textContent?.trim().startsWith(inicio));
+        return [...(c?.querySelectorAll('.prod-leve-marcas .vaga-x:not(.saindo) .vaga-dentro > *') ?? [])].map((m) => m.textContent.trim());
+      }, inicio);
+      assert.deepEqual(await marcasDe(p, 'Show da Noite'), [], 'o card sem alteração aberta e sem mudança: nenhuma etiqueta');
+      assert.ok((await marcasDe(p, 'Cozinha de Vó')).some((m) => /^(\d+ alterações|alteração)$/.test(m)), 'o card com alteração aberta tem a etiqueta');
+      ok('o card leve com alteração aberta tem a etiqueta, e o sem alteração, nenhuma');
+      // a Dora marca uma arte do Show da Noite: a marca "mudou" aparece sem a Lia ter aberto o card
+      await new Promise((ok) => setTimeout(ok, 20));
+      assert.equal((await fetch(`${s.api}/producoes/arte`, { method: 'POST', headers: h(DORA), body: JSON.stringify({ producao: show, arte: 'HOJE', acao: 'marcar' }) })).status, 200);
+      // a V2 do roteiro do Show da Noite fica com o card (o roteiro ligado e a versão nova gravada)
+      const doc = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'LOC: HOJE' }] }] };
+      const meta = { claquete: `Show da Noite ${dm(1)} SP`, titulo: 'Show da Noite', programa: 'Show da Noite', praca: 'SP', revisar: ['redator'] };
+      const gravar = (m, revisao) => fetch(`${s.api}/roteiros/roteiro-show`, { method: 'PUT', headers: h(CHEFE), body: JSON.stringify({ roteiro: { id: 'roteiro-show', meta: m, doc, revisao, criadoEm: new Date().toISOString(), atualizadoEm: new Date().toISOString(), publico: true }, nArtes: 1 }) });
+      assert.ok((await gravar(meta, 1)).ok, 'o roteiro do Show da Noite');
+      s.db.prepare('UPDATE producoes SET roteiro_id = ? WHERE id = ?').run('roteiro-show', show);
+      const antes = await p.locator('[data-bloco="avisos"] .aviso-curto').count();
+      assert.ok((await gravar({ ...meta, versao: 2 }, 2)).ok, 'a V2 do roteiro');
+      // a vaga do aviso novo abre aos poucos (os Avisos releem quando a aba volta a ficar à vista)
+      const versao = '[data-bloco="avisos"] .vaga-y:not(.saindo) .aviso-curto[data-tipo="versao"]';
+      const medida = await movimentoDaVaga(p, { item: versao, acao: () => p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))), ms: 1500 });
+      assert.deepEqual(vagaSemSalto(medida), [], 'o aviso da V2 entra pela vaga');
+      assert.equal(await p.locator('[data-bloco="avisos"] .vaga-y:not(.saindo) .aviso-curto').count(), antes + 1);
+      const texto = (await p.locator(versao).innerText()).replace(/\s+/g, ' ');
+      assert.match(texto, /passou o roteiro para a V2/);
+      assert.match(texto, /em Show da Noite/);
+      assert.doesNotMatch(texto, /V1|\bA\b/, 'nem "V1" nem "A"');
+      ok('a V2 do roteiro chega aos Avisos ("passou o roteiro para a V2"), entrando pela vaga, sem "V1"');
+      await p.reload();
+      await p.locator(`[data-bloco="meus"] .prod-card[data-producao="${show}"] .prod-mudou`).waitFor();
+      ok('o card em que a Lia entrou e nunca abriu ganha a marca "mudou"');
+      await coerente(p, 'o Hoje com a V2 nos Avisos');
+      await capturar(p, '572-hoje-designer-computador-claro');
+      // abrir pelo aviso da V2 leva ao card e tira a marca
+      await p.locator(`${versao} .aviso-curto-abre`).click();
+      await p.locator('[role="dialog"] .cu-cabeca').waitFor();
+      await p.keyboard.press('Escape');
+      await p.locator('[role="dialog"]').waitFor({ state: 'detached' });
+      await p.waitForFunction((id) => !document.querySelector(`[data-bloco="meus"] .prod-card[data-producao="${id}"] .vaga-x:not(.saindo) .prod-mudou`), show);
+      await p.reload();
+      await p.locator(versao).waitFor();
+      await p.waitForTimeout(600);
+      assert.equal(await p.locator(`[data-bloco="meus"] .prod-card[data-producao="${show}"] .prod-mudou`).count(), 0, 'e ela não volta ao recarregar');
+      ok('abrir pelo aviso da V2 leva ao card e tira a marca; o aviso fica até o ×');
+      assert.deepEqual(erros, []);
+      await ctx.close();
+      // a marca de novo, para as capturas com o "mudou" e a alteração aberta juntas
+      await new Promise((ok) => setTimeout(ok, 20));
+      assert.equal((await fetch(`${s.api}/producoes/arte`, { method: 'POST', headers: h(DORA), body: JSON.stringify({ producao: show, arte: 'trocar a cor do selo', acao: 'incluir', alteracao: true }) })).status, 200);
+      for (const { tema: modo, aparelho } of variantes({ temas: ['claro', 'escuro'], aparelhos: ['computador', 'celular'] })) {
+        const o = await abrir(b, s, { modo, celular: aparelho === 'celular' });
+        await o.p.locator(`[data-bloco="meus"] .prod-card[data-producao="${show}"] .prod-leve-alteracao`).waitFor();
+        await o.p.locator(`[data-bloco="meus"] .prod-card[data-producao="${show}"] .prod-mudou`).waitFor();
+        await coerente(o.p, `o Hoje com a V2 e a alteração aberta no ${aparelho} ${modo}`);
+        await capturar(o.p, `572-hoje-designer-${aparelho}-${modo}`);
+        // o card leve de perto, com o "mudou" e a alteração aberta
+        if (CAPTURAS && aparelho === 'computador') await o.p.locator(`[data-bloco="meus"] .prod-card[data-producao="${show}"]`).screenshot({ path: join(CAPTURAS, `572-card-leve-${modo}.png`) });
+        assert.deepEqual(o.erros, []);
+        await o.ctx.close();
+      }
+      ok('o "mudou" e a alteração aberta juntos no card leve, no claro e no escuro, no computador e no celular: as checagens de coerência');
     }
     console.log('\nTudo certo no Hoje.');
   } finally {

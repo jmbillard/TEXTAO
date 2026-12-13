@@ -201,10 +201,29 @@ describe('a marca "mudou" (#271)', () => {
     expect(cardsQueMudaram([m('a', depois, null, 'campo')], { abertos, eu })).toEqual(['a']);
   });
 
-  it('o card que a pessoa nunca abriu não tem marca; abrir o projeto no After não é mudança do card', () => {
+  it('o card em que a pessoa nunca entrou nem abriu não tem marca; abrir o projeto no After não é mudança do card', () => {
     const depois = '2026-11-30T13:00:00.000Z';
     expect(cardsQueMudaram([m('nunca', depois)], { abertos: {}, eu })).toEqual([]);
     expect(cardsQueMudaram([m('a', depois, dora, 'abriu-o-projeto')], { abertos: { a: '2026-11-30T12:00:00.000Z' }, eu })).toEqual([]);
+  });
+
+  it('#572: o card que ela nunca abriu marca o que mudou depois que ela entrou nele; antes da entrada, não', () => {
+    const entrou = (quando: string, quem: MudancaDoCard['quem'] = dora): MudancaDoCard => ({ producao: 'novo', quando, quem, tipo: 'designer-entrou', antes: null, depois: 'Lia Moraes' });
+    const antes = m('novo', '2026-11-30T11:00:00.000Z');
+    // a Dora atribuiu o card à Lia às 12h: o que mudou antes não conta, o que mudou depois, sim
+    expect(cardsQueMudaram([antes, entrou('2026-11-30T12:00:00.000Z')], { abertos: {}, eu })).toEqual([]);
+    expect(cardsQueMudaram([antes, entrou('2026-11-30T12:00:00.000Z'), m('novo', '2026-11-30T12:05:00.000Z')], { abertos: {}, eu })).toEqual(['novo']);
+    // a entrada pelo Produzir dela mesma também vale
+    expect(cardsQueMudaram([entrou('2026-11-30T12:00:00.000Z', { email: 'lia@empresa.com', nome: 'Lia Moraes' }), m('novo', '2026-11-30T12:05:00.000Z')], { abertos: {}, eu })).toEqual(['novo']);
+    // abrir depois de entrar vale mais: o que ela já viu não marca
+    expect(cardsQueMudaram([entrou('2026-11-30T12:00:00.000Z'), m('novo', '2026-11-30T12:05:00.000Z')], { abertos: { novo: '2026-11-30T12:10:00.000Z' }, eu })).toEqual([]);
+  });
+
+  it('#572: quem saiu do card (ou entrou outra pessoa) não tem marca nele sem tê-lo aberto', () => {
+    const saiu: MudancaDoCard = { producao: 'x', quando: '2026-11-30T12:01:00.000Z', quem: dora, tipo: 'designer-saiu', antes: 'Lia Moraes', depois: null };
+    const entrou: MudancaDoCard = { producao: 'x', quando: '2026-11-30T12:00:00.000Z', quem: dora, tipo: 'designer-entrou', antes: null, depois: 'Lia Moraes' };
+    expect(cardsQueMudaram([entrou, saiu, m('x', '2026-11-30T12:05:00.000Z')], { abertos: {}, eu })).toEqual([]);
+    expect(cardsQueMudaram([{ ...entrou, depois: 'Dora Lima' }, m('x', '2026-11-30T12:05:00.000Z')], { abertos: {}, eu })).toEqual([]);
   });
 
   it('cada card aparece uma vez só, na ordem em que chegou', () => {

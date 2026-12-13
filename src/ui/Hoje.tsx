@@ -167,7 +167,7 @@ const casaORoteiro = (r: RoteiroNoHoje, termo: string) => {
 function VoltaNoItem({ v, como, hoje }: { v: NonNullable<RoteiroNoHoje['comentario']>; como: 'comentario' | 'alteracao' | 'reprovacao'; hoje: string }) {
   const quando = quandoDoAviso(v.quando, hoje);
   // #425: a reprovação diz quem pediu a correção e o motivo, quando há
-  const fez = como === 'reprovacao' ? 'pediu para corrigir' : como === 'alteracao' ? oQueFez({ tipo: 'alteracao', n: v.n }) : v.n === 1 ? 'comentou' : `fez ${v.n} comentários`;
+  const fez = como === 'reprovacao' ? 'pediu para corrigir' : como === 'alteracao' ? oQueFez({ tipo: 'alteracao', n: v.n, texto: '' }) : v.n === 1 ? 'comentou' : `fez ${v.n} comentários`;
   return (
     <span className="hoje-volta" data-volta={como}>
       <span className="hoje-aviso-quem">
@@ -603,6 +603,8 @@ function useAvisosDoHoje() {
     disse numa linha só, cortado. */
 function AvisoNoHoje({ a, hoje, abrir, tirar, curto = false }: { a: AvisoDoHoje; hoje: string; abrir: (origem: HTMLElement) => void; tirar: () => void; curto?: boolean }) {
   const quando = quandoDoAviso(a.quando, hoje);
+  // a versão nova do roteiro (#572) já está no que a pessoa fez ("passou o roteiro para a V2"): sem a frase entre aspas
+  const frase = a.tipo !== 'versao' && (!!a.texto || !!a.arquivos);
   const oTirar = (
     <button type="button" className="botao-icone pequeno hoje-aviso-tirar" aria-label={`Tirar o aviso de ${a.quem.nome}`} title="Tirar o aviso" onClick={tirar}>
       <Icone nome="fechar" tam={curto ? 13 : 14} traco={2} />
@@ -612,16 +614,18 @@ function AvisoNoHoje({ a, hoje, abrir, tirar, curto = false }: { a: AvisoDoHoje;
     return (
       <div className="aviso-curto" data-aviso={a.id} data-tipo={a.tipo}>
         <Bolinha p={{ nome: a.quem.nome, email: a.quem.email, papel: '' }} />
-        <button type="button" className="aviso-curto-abre" title={a.texto || undefined} onClick={(e) => abrir(e.currentTarget.closest<HTMLElement>('.aviso-curto') ?? e.currentTarget)}>
+        <button type="button" className="aviso-curto-abre" title={(frase && a.texto) || undefined} onClick={(e) => abrir(e.currentTarget.closest<HTMLElement>('.aviso-curto') ?? e.currentTarget)}>
           <span className="aviso-curto-quem">
             <b>{a.quem.nome.split(' ')[0]}</b> {oQueFez(a)}
             {quando && ` · ${quando}`}
             {a.claquete && ` em ${a.claquete}`}
           </span>
-          <span className="aviso-curto-frase">
-            {a.texto && `“${a.texto}”`}
-            {a.arquivos && (a.texto ? ` · ${a.arquivos}` : a.arquivos)}
-          </span>
+          {frase && (
+            <span className="aviso-curto-frase">
+              {a.texto && `“${a.texto}”`}
+              {a.arquivos && (a.texto ? ` · ${a.arquivos}` : a.arquivos)}
+            </span>
+          )}
         </button>
         {oTirar}
       </div>
@@ -635,10 +639,12 @@ function AvisoNoHoje({ a, hoje, abrir, tirar, curto = false }: { a: AvisoDoHoje;
             <b>{a.quem.nome}</b> {oQueFez(a)}
             {quando && <span className="hoje-aviso-quando"> · {quando}</span>}
           </span>
-          <span className="hoje-aviso-frase">
-            {a.texto && `“${a.texto}”`}
-            {a.arquivos && <span className="hoje-aviso-arquivos">{a.texto ? ` · ${a.arquivos}` : a.arquivos}</span>}
-          </span>
+          {frase && (
+            <span className="hoje-aviso-frase">
+              {a.texto && `“${a.texto}”`}
+              {a.arquivos && <span className="hoje-aviso-arquivos">{a.texto ? ` · ${a.arquivos}` : a.arquivos}</span>}
+            </span>
+          )}
           <span className="prod-claquete">{a.claquete}</span>
         </span>
       </button>

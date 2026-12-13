@@ -134,7 +134,7 @@ import { oQuePodeNoMontar, recusaDaAcaoNoMontar, recusaDoDiaNoMontar, veOMotivoD
 import { cardDeFilmeEntra, cardDeFilmePelaPraca, exibicaoDoCard, producaoDoCardDeFilme } from '../src/modelo/cardsDeFilme.ts';
 import { DIAS_DOS_PROXIMOS, alteracoesParaORedator, ausenciasQueChegaram, blocosDoHoje, noArHoje, precisaDeVoce, cardsDoHoje, cardsQueMudaram, edicaoDoDia, equipeDoDia, panoramaDoDia, pautaDeAmanha, pautaDoEditor, roteirosDoRedator, trabalhoDaEquipe } from '../src/modelo/hoje.ts';
 import { producaoDaLinha as producaoDaClaqueteDaPauta } from '../src/modelo/producoesDaEdicao.ts';
-import { DIAS_DOS_AVISOS, alteracoesParaAvisar, avisosDoHoje } from '../src/modelo/avisosDoHoje.ts';
+import { DIAS_DOS_AVISOS, alteracoesParaAvisar, avisosDoHoje, versoesParaAvisar } from '../src/modelo/avisosDoHoje.ts';
 import { CHAVE_DOS_DIAS_DA_AGENDA, recusaDosDiasDaAgenda } from '../src/modelo/agendaNaSanfona.ts';
 import { CHAVE_DA_ORDEM_DOS_CARDS, CHAVE_DO_QUADRO, recusaDaOrdemDosCards, recusaDoQuadro } from '../src/modelo/quadroDasProducoes.ts';
 import { CHAVE_DA_ORDEM, CHAVE_DAS_COMPACTAS, CHAVE_DOS_TAMANHOS, CHAVE_DOS_TAMANHOS_POR_PRACA, CHAVE_DOS_DIAS, CHAVE_DOS_RECOLHIDOS, DIAS_DO_ENTREGUE, blocosDasProducoes, diaDoPrazo, recusaDaOrdem, recusaDasCompactas, recusaDosTamanhos, recusaDosTamanhosPorPraca, recusaDosDias, recusaDosRecolhidos } from '../src/modelo/producoesPorPraca.ts';
@@ -7039,13 +7039,14 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     }
     if (caminho === '/api/inicio/escala') return rotaDaEscalaDaEquipe(req, res, eu);
     if (caminho === '/api/inicio/avisos') {
-      // os Avisos do Hoje (#270, src/modelo/avisosDoHoje.ts), para todos: as menções na conversa do card e as alterações
-      // pedidas nos cards em que a pessoa é designer, dos últimos dias, sem os tirados no ×. O POST { id } tira (o ×) e
-      // { id, voltar: true } devolve (o desfazer). Só o que o PROMeiro guarda: nada do Trello
+      // os Avisos do Hoje (#270, src/modelo/avisosDoHoje.ts), para todos: as menções na conversa do card, as alterações
+      // pedidas e a versão nova do roteiro (#572) nos cards em que a pessoa é designer, dos últimos dias, sem os tirados
+      // no ×. O POST { id } tira (o ×) e { id, voltar: true } devolve (o desfazer). Só o que o PROMeiro guarda: nada do
+      // Trello
       if (req.method === 'POST') {
         const corpo = (await lerCorpo(req, 1024, 'Pedido')) ?? {};
         const id = typeof corpo.id === 'string' ? corpo.id.trim() : '';
-        if (!/^(mencao|alteracao):[\w-]{1,80}$/.test(id)) return json(res, 400, { erro: 'Falta o aviso.' });
+        if (!/^(mencao|alteracao|versao):[\w-]{1,80}$/.test(id)) return json(res, 400, { erro: 'Falta o aviso.' });
         if (corpo.voltar === true) avisosTirados.voltar(eu.email, id);
         else avisosTirados.dispensar(eu.email, id);
         return json(res, 200, { ok: true });
@@ -7063,7 +7064,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         .filter((m) => m.claquete !== null);
       const designer = pessoas.designerDoEmail(eu.email)?.nome ?? null;
       const alteracoes = alteracoesParaAvisar(producoes.incluidasDesde(desde), { email: eu.email, designer, producao: (id) => producoes.uma(id) });
-      return json(res, 200, { avisos: avisosDoHoje({ mencoes, alteracoes, dispensados: avisosTirados.dispensados(eu.email) }) });
+      const versoes = versoesParaAvisar(producoes.versoesDesde(desde), { email: eu.email, designer, producao: (id) => producoes.uma(id) });
+      return json(res, 200, { avisos: avisosDoHoje({ mencoes, alteracoes, versoes, dispensados: avisosTirados.dispensados(eu.email) }) });
     }
     if (caminho === '/api/inicio') {
       // o Hoje (#269, src/modelo/hoje.ts): os blocos do Designer, para quem atribui arte. Os Meus cards (os dele, ainda
@@ -7124,9 +7126,11 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // os do Redator (#273): o que ele escreve, o que voltou para ele e o resto do ciclo (a marca "mudou" pela Produção)
       const roteiros = escreve ? await roteirosDoRedatorNoHoje(eu, [designer ?? '', editor ?? '', eu.nome ?? '']) : null;
       const dosRoteiros = roteiros ? [...roteiros.voltou, ...roteiros.ciclo].map((r) => r.producao).filter(Boolean) : [];
-      // a marca "mudou" (#271): os cards dos blocos que outra pessoa mudou depois da última vez que esta pessoa os abriu
+      // a marca "mudou" (#271): os cards dos blocos que outra pessoa mudou depois da última vez que esta pessoa os abriu;
+      // #572: no card dela que ela nunca abriu, depois que ela entrou nele (a linha do tempo inteira, onde está a entrada)
       const abertos = cardsAbertos.abertos(eu.email, [...naTela.map((c) => c.id), ...dosRoteiros]);
-      const mudancas = Object.entries(abertos).flatMap(([id, em]) => producoes.mudancasDepoisDe(id, em));
+      const dela = designer ? naTela.filter((c) => !abertos[c.id] && c.designers.some((d) => nomeComparavel(d) === nomeComparavel(designer))).map((c) => c.id) : [];
+      const mudancas = [...Object.entries(abertos).flatMap(([id, em]) => producoes.mudancasDepoisDe(id, em)), ...[...new Set(dela)].flatMap((id) => producoes.mudancasDepoisDe(id))];
       const mudou = cardsQueMudaram(mudancas, { abertos, eu: { email: eu.email, nomes: [designer ?? '', editor ?? '', eu.nome ?? ''] } });
       // o Para aprovar (#425): os roteiros em aprovação, para quem aprova
       const aprovar = pode(eu, 'aprovar-roteiro') ? { paraAprovar: paraAprovarNoHoje(eu) } : {};

@@ -484,9 +484,11 @@ os botões à direita). Clicar no item abre o card aberto universal.
 _Evitar_: widget, seção
 
 **Avisos do Hoje**:
-A coluna dos avisos da pessoa no Hoje (#270): as **menções** na conversa do card (vistas ou não) e as **alterações
-pedidas** por outra pessoa nos cards em que ela é designer (as pedidas de uma vez, um aviso só), dos últimos 14 dias,
-o mais novo primeiro. Cada aviso diz quem, quando e o card; o clique leva ao card (a menção, com a conversa aberta). O
+A coluna dos avisos da pessoa no Hoje (#270), o lugar único da lista do que muda nos cards dela (#572): as
+**menções** na conversa do card (vistas ou não), as **alterações pedidas** por outra pessoa nos cards em que ela é
+designer (as pedidas de uma vez, um aviso só) e a **versão nova do roteiro** que ficou com um desses cards (a V2
+aprovada, a letra B: "Helena passou o roteiro para a V2"; a primeira nunca é aviso), dos últimos 14 dias, o mais novo
+primeiro. A marca no card (o "mudou", a alteração aberta) só aponta para cá. Cada aviso diz quem, quando e o card; o clique leva ao card (a menção, com a conversa aberta). O
 aviso continua ali mesmo com o card na tela e depois de a conversa ser vista: sai só no ×, com o desfazer, e a escolha
 fica lembrada por pessoa. O aviso ao designer do pedido avulso não repete a alteração que ele trouxe. Sem nenhum, o
 bloco fecha a vaga e a coluna some (no celular, os Avisos vêm antes dos blocos).
@@ -618,10 +620,11 @@ _Evitar_: Voltar para a Entrada, na arte
 
 **Mudou** (a marca, no Hoje):
 A etiqueta "mudou" no card dos blocos do Hoje (#271) que outra pessoa mudou (ou o aviso do Trello) depois
-da última vez que a pessoa abriu o card: o PROMeiro guarda, por pessoa, quando ela abriu cada card (o card aberto
-universal, de qualquer tela, ao abrir e ao fechar), e conta as mudanças da linha do tempo pelo instante em que soube
-delas. O que a própria pessoa mudou não conta, abrir o projeto no After também não, e o card que ela nunca abriu não tem
-marca. Abrir o card (pela claquete ou pelo aviso) tira a marca. É a mesma etiqueta do "novo" (a `EtiquetaDeNovo`), no
+da última vez que a pessoa abriu o card ou, no card dela que ela nunca abriu, depois que ela entrou nele como designer
+(#572: pelo Produzir, pelo Atribuir ou pelo "+"): o PROMeiro guarda, por pessoa, quando ela abriu cada card (o card
+aberto universal, de qualquer tela, ao abrir e ao fechar), e conta as mudanças da linha do tempo pelo instante em que
+soube delas. O que a própria pessoa mudou não conta, abrir o projeto no After também não, e o card em que ela nunca
+entrou nem abriu não tem marca. Abrir o card (pela claquete ou pelo aviso) tira a marca. É a mesma etiqueta do "novo" (a `EtiquetaDeNovo`), no
 mesmo lugar. Fica só no Hoje. (A arte que mudou no Trello ou no card já usou a mesma marca na revisão, #364; saiu no
 #487: a **Mudança de arte** não marca mais "mudou", e o legado não aparece.)
 _Evitar_: atualizado, alterado (a **alteração** é o pedido de mudança na arte)
@@ -1885,7 +1888,8 @@ mantém na lista; o PROMeiro é o dono, e o Trello que falha só traz o aviso. N
 Toda alteração nova num card entregue o volta para a Entrada pela regra do **Reabrir** (#568), por qualquer caminho: o
 "+ alteração" do card, o da Pauta e o **Pedido avulso** juntado. Os designers ficam, o card reaparece nas Demandas
 deles com o aviso da alteração, e a alteração nova fica aberta, sem riscar. No card que não está entregue, a etapa não
-muda.
+muda. A alteração **aberta** (pedida e ainda sem marcar) aparece no card leve como a etiqueta "alteração" ("2
+alterações"), só no card que tem (#572); o pedido em si fica nos **Avisos do Hoje**.
 _Evitar_: refação, correção (a **Correção de grafia** é outra coisa), arte nova (a arte do pedido é outra coisa)
 
 **Mudança de arte** (#337, #338, #339, #347, #487, ADR 0014):

@@ -181,6 +181,8 @@ describe('a Produção nasce na aprovação, sem o Trello (#426)', () => {
     // a mesma Produção, agora com a cópia nova; o texto novo só chega ao card quando a revisão envia
     expect(s.producoesDoBanco()).toEqual([expect.objectContaining({ id: p.id, roteiro_id: feito.fila })]);
     expect((await s.aberta(p.id)).eventos.some((e: { tipo: string; campo?: string; depois?: string }) => e.tipo === 'aprovacao' && e.campo === 'reaprovou' && e.depois === 'V2')).toBe(true);
+    // #572: a versão nova que ficou com o card, de onde sai o aviso da V2 aprovada ao designer
+    expect((await s.aberta(p.id)).eventos.some((e: { tipo: string; campo?: string; depois?: string }) => e.tipo === 'versao-do-roteiro' && e.campo === 'nova' && e.depois === 'V2')).toBe(true);
     expect((await s.chefe(`/api/roteiros/${feito.fila}/trello`, { method: 'POST', body: '{}' })).status).toBe(200);
     expect((await s.aberta(p.id)).producao.artes).toContain('SÓ NA TV');
   });
