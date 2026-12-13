@@ -71,7 +71,7 @@ import { Vagas } from './vagas';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
 import { BolinhaDeEstado, BotaoDeIncluir, Interruptor, RelativoAMao, tracoDe, Vazio } from './pecas';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
-import { Bolinha, ArtesEmDuvida, ArtesForaDoCard, ComPosterDoFilme, ListaDeAlteracoes, MaisArte, PessoaNoCard, TituloDoCard, type PessoaDoCard } from './pecasDoCard';
+import { Bolinha, ArtesEmDuvida, ArtesForaDoCard, ComPosterDoFilme, FaltaRevisar, ListaDeAlteracoes, MaisArte, PessoaNoCard, TituloDoCard, type PessoaDoCard } from './pecasDoCard';
 import { GrifoDaPrioridade } from './GrifoDaPrioridade';
 import { EtiquetasDoCard, type EtiquetaComTom } from './Etiquetas';
 import { automaticasDaArte, automaticasDaEdicao, etiquetaComparavel } from '../modelo/etiquetas';
@@ -1516,6 +1516,8 @@ export function ConteudoDaProducao({ producao, card: daTela, inicial = null, hoj
                   />
                 )}
                 {/* #391: o marcador (o status lido do Trello) saiu daqui: repetia o Status, que já está nas etiquetas */}
+                {/* #571: o roteiro ainda espera a revisão: o aviso junto do Status, com o caminho para ela */}
+                {card.faltaRevisar && <FaltaRevisar roteiro={card.faltaRevisar} />}
               </span>
             </div>
           </div>

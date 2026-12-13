@@ -3,7 +3,7 @@
    o que Chegou (a Entrada sem designer, nas praças em que ele pega). Claquetes e nomes inventados. */
 import { describe, expect, it } from 'vitest';
 import { tipoDaLinha } from '../src/modelo/pauta';
-import { alteracoesParaORedator, ausenciasQueChegaram, noArHoje, precisaDeVoce, edicaoDoDia, pautaDeAmanha, areaDoHoje, equipeDoDia, panoramaDoDia, blocosDoHoje, arranjoDoHoje, roteirosDoRedator, type RoteiroNoHoje, caminhosDoPapel, cardsDoHoje, cardsQueMudaram, comOCardNoHoje, comPrazoHoje, pautaDoEditor, quandoChegou, type MudancaDoCard } from '../src/modelo/hoje';
+import { alteracoesParaORedator, ausenciasQueChegaram, noArHoje, precisaDeVoce, edicaoDoDia, pautaDeAmanha, areaDoHoje, equipeDoDia, panoramaDoDia, trabalhoDaEquipe, blocosDoHoje, arranjoDoHoje, roteirosDoRedator, type RoteiroNoHoje, caminhosDoPapel, cardsDoHoje, cardsQueMudaram, comOCardNoHoje, comPrazoHoje, pautaDoEditor, quandoChegou, type MudancaDoCard } from '../src/modelo/hoje';
 import { PAPEIS_INICIAIS, permissoesDoPapel, type Permissao } from '../src/modelo/papeis';
 import type { CardDaProducao } from '../src/modelo/producoesPorPraca';
 
@@ -389,6 +389,35 @@ describe('A equipe hoje (#274), pela escala da arte', () => {
   it('sem ninguém de folga com atraso, a ordem dos nomes fica', () => {
     const e = equipeDoDia(pessoas, cards.filter((c) => c.id !== 'd1'), { dia: HOJE, escala, turnos, agora, eu: 'nino@exemplo.com' });
     expect(e.map((p) => p.nome)).toEqual(['Nino Prado', 'Duda Farias', 'Sol Ramos', 'Vera Antunes']);
+  });
+
+  // #573: a Entrada separada de Produzindo, as artes e o card com dois designers (o v1, da Vera e do Nino)
+  it('o trabalho de cada um: a Entrada à parte de Produzindo, as artes e o card com outra pessoa, que conta para cada uma', () => {
+    const comArtes = cards.map((c) => (c.id === 'v1' ? { ...c, artes: { aProduzir: 3, entregues: 1 } } : c));
+    const e = equipeDoDia(pessoas, comArtes, { dia: HOJE, escala, turnos, agora, eu: 'vera@exemplo.com' });
+    const de = (nome: string) => e.find((p) => p.nome === nome)!.trabalho;
+    expect(de('Nino Prado')).toEqual({ entrada: 1, produzindo: 2, atrasadas: 0, artes: { feitas: 1, total: 5 }, divididos: 1, com: ['Vera Antunes'] });
+    expect(de('Vera Antunes')).toEqual({ entrada: 0, produzindo: 1, atrasadas: 0, artes: { feitas: 1, total: 3 }, divididos: 1, com: ['Nino Prado'] });
+    // a atrasada de Produzindo segue em Produzindo; o atraso é a parte de cima
+    expect(de('Duda Farias')).toEqual({ entrada: 0, produzindo: 1, atrasadas: 1, artes: { feitas: 0, total: 1 }, divididos: 0, com: [] });
+    expect(de('Sol Ramos')).toEqual({ entrada: 0, produzindo: 0, atrasadas: 0, artes: { feitas: 0, total: 0 }, divididos: 0, com: [] });
+  });
+
+  it('o total da equipe conta cada card uma vez, o de dois designers também; sem designer e entregue ficam fora', () => {
+    const comArtes = cards.map((c) => (c.id === 'v1' ? { ...c, artes: { aProduzir: 3, entregues: 1 } } : c));
+    const t = trabalhoDaEquipe([...comArtes, card('sem', { etapa: 'entrada' })], agora);
+    expect(t).toEqual({ entrada: 1, produzindo: 3, atrasadas: 1, artes: { feitas: 1, total: 6 }, divididos: 1 });
+  });
+
+  it('o card na Entrada com designer conta "na Entrada" e as artes dele já entram na conta', () => {
+    const t = trabalhoDaEquipe([card('e', { etapa: 'entrada', designers: ['Nino Prado'], artes: { aProduzir: 2, entregues: 0 } })], agora);
+    expect(t).toMatchObject({ entrada: 1, produzindo: 0, artes: { feitas: 0, total: 2 } });
+  });
+
+  it('o produzindo do total fecha com o do Panorama', () => {
+    const t = trabalhoDaEquipe(cards, agora);
+    const p = panoramaDoDia(cards, { designer: null, hoje: HOJE, agora, semDesigner: new Set() });
+    expect(t.produzindo).toBe(p.numeros.produzindo);
   });
 });
 

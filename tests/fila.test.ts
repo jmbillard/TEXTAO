@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { agruparPorDia, artesParaMostrar, claqueteParaMostrar, filaVisivel, pendentes, proximoParaRevisar } from '../src/ui/fila';
+import { agruparPorDia, artesParaMostrar, claqueteParaMostrar, filaVisivel, pedeRevisao, pendentes, proximoParaRevisar } from '../src/ui/fila';
 import { herdarTipos, manterAsDuas, substituirVersao } from '../src/modelo/versoes';
 import { corrigirLiberacao, letraEVersaoDoRoteiro, marcaDaLetraEVersao, proximaLetraEVersao, versaoDoRoteiro } from '../src/modelo/letraEVersao';
 import { dataDaClaquete } from '../src/modelo/vocabularios';
@@ -392,6 +392,18 @@ describe('o que a fila conta', () => {
       resumo('sem-data', ''),
     ] as Resumo[];
     expect(pendentes(lista, agora).map((r) => r.id)).toEqual(['amanha', 'hoje', 'falhou', 'sem-data']);
+  });
+
+  it('#571: o roteiro que herdou a Produção conta até ela ser entregue, e fica na lista da fila depois', () => {
+    const agora = new Date(2026, 10, 19, 15);
+    const herdado = (id: string, etapaDaProducao?: 'entrada' | 'produzindo' | 'entregue') =>
+      ({ ...resumo(id, '2026-11-21'), trello: { estado: 'herdado', em: '2026-11-19T12:00:00Z' }, ...(etapaDaProducao ? { etapaDaProducao } : {}) }) as Resumo;
+    const lista = [herdado('na-entrada', 'entrada'), herdado('produzindo', 'produzindo'), herdado('entregue', 'entregue'), herdado('sem-producao')];
+    expect(pendentes(lista, agora).map((r) => r.id)).toEqual(['na-entrada', 'produzindo', 'sem-producao']);
+    // o entregue sai da conta e da tecla R, mas continua na fila (os dias mostram o que não está no Trello)
+    expect(agruparPorDia(lista, agora).proximos.flatMap((g) => g.itens.map((r) => r.id))).toContain('entregue');
+    expect(proximoParaRevisar(lista.map((r) => ({ ...r, meta: { ...r.meta, revisar: ['Sem editor'] } })), {}, {}, agora)?.id).toBe('na-entrada');
+    expect(proximoParaRevisar([{ ...lista[2], meta: { ...lista[2].meta, revisar: ['Sem editor'] } }], {}, {}, agora)).toBeUndefined();
   });
 });
 
@@ -1034,5 +1046,24 @@ describe('as artes mostradas no card da agenda', () => {
     expect(artesParaMostrar(r, { status: [], designers: [], entregue: false, entrega: null, artes: 3 })).toBe(3);
     expect(artesParaMostrar(r, { status: [], designers: [], entregue: false, entrega: null })).toBe(5);
     expect(artesParaMostrar(r)).toBe(5);
+  });
+});
+
+describe('o editor da Fila (#564): lido de onde a revisão e o card leem', () => {
+  it('o do roteiro vale; sem ele, o da Pauta; o "Sem editor" guardado some quando há editor', async () => {
+    const { chaveDaClaquete, editorDoRoteiro, registrarVocabulario } = await import('../src/modelo/vocabularios');
+    const { pendenciasComOEditor, TEXTO_SEM_EDITOR } = await import('../src/modelo/exportar');
+    registrarVocabulario({ programas: [], redatores: [], pauta: [{ chave: chaveDaClaquete('Arena Total 20/12'), editor: 'Carla Noite', claquete: 'Arena Total 20/12' }] } as never);
+    expect(editorDoRoteiro({ editor: 'Beto Tarde', claquete: 'Arena Total 20/12' })).toBe('Beto Tarde');
+    expect(editorDoRoteiro({ editor: [{ id: 'x', title: 'Beto Tarde' }], claquete: '' })).toBe('Beto Tarde');
+    expect(editorDoRoteiro({ editor: '', claquete: 'Arena Total 20/12' })).toBe('Carla Noite');
+    expect(editorDoRoteiro({ editor: '', claquete: 'Outra 1/1' })).toBe('');
+    expect(pendenciasComOEditor([TEXTO_SEM_EDITOR, 'Sem data'], 'Carla Noite')).toEqual(['Sem data']);
+    expect(pendenciasComOEditor([TEXTO_SEM_EDITOR, 'Sem editor: a claquete não está na pauta'], 'Carla Noite')).toEqual([]);
+    expect(pendenciasComOEditor([TEXTO_SEM_EDITOR], '')).toEqual([TEXTO_SEM_EDITOR]);
+    const r = { ...resumo('a', '2026-11-20', [TEXTO_SEM_EDITOR]), meta: { ...metaVazia(), claquete: 'Arena Total 20/12', revisar: [TEXTO_SEM_EDITOR] } };
+    expect(pedeRevisao(r)).toBe(false);
+    registrarVocabulario(null);
+    expect(pedeRevisao(r)).toBe(true);
   });
 });

@@ -27,11 +27,12 @@ import type { ArtesDoCard } from '../dados/artesDoCard';
 import { BotaoDeCopiar, SISTEMA_DE_QUEM_VE } from './CaminhosDaArte';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { CaixinhaDoDesfazer, type Desfazivel } from './desfazer';
-import { Bolinha } from './pecasDoCard';
+import { Bolinha, FaltaRevisar } from './pecasDoCard';
 import { Icone } from './icones';
 import { BolinhaDeEstado, Conta, NadaNaBusca, Vazio, VoceAMao } from './pecas';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
 import { CargaNaBarra } from './GruposDasProducoes';
+import type { FiltrosDasProducoes } from '../modelo/filmesEVts';
 import { CabecaQueRecolhe, Dobra } from './ArtesQueRecolhem';
 import { EtiquetaMudou } from './ConversaDoCard';
 import { NomeDaClaquete } from './Apelido';
@@ -304,7 +305,7 @@ function comOCardNaPauta(p: PautaDoEditorNoHoje | null, c: CardDaProducao): Paut
 /* ---------- os blocos do Produtor do design (#274) ---------- */
 
 /** Por que a pessoa não está hoje, como A equipe hoje e o balão do Atribuir escrevem. */
-const FORA_ESCRITO = { folga: 'de folga', ferias: 'de férias', 'fora-do-padrao': 'ausente hoje', 'sem-padrao': 'sem escala' } as const;
+const FORA_ESCRITO = { folga: 'de folga', ferias: 'de férias', 'fora-do-padrao': 'de folga', 'sem-padrao': 'sem escala' } as const;
 /** As horas do turno de hoje ("7h–16h"; sem horário, o nome do turno) ou o motivo de não estar. */
 const horasOuMotivo = (d: DiaDaPessoa) => (d.trabalha ? (d.inicio && d.fim ? `${d.inicio}–${d.fim}` : d.turno) : FORA_ESCRITO[d.motivo]);
 
@@ -335,27 +336,36 @@ const MARCA_DA_CURTA: Record<OndeMora, { marca: string; bloco: string }> = {
  * "sua pauta", "no Panorama") e "atrasada"; o toque leva até ele no bloco dele (a rolagem e o foco), sem repetir o card
  * inteiro.
  */
-function LinhaCurta({ c, onde, ir }: { c: CardDaProducao; onde: OndeMora; ir: () => void }) {
+function LinhaCurta({ c, onde, ir, abre = false }: { c: CardDaProducao; onde: OndeMora; ir: (origem: HTMLElement) => void; /** #573: o toque abre o card (o do Panorama), em vez de levar até ele */ abre?: boolean }) {
   useApelidos();
   const nome = apelidoDaProducao(c.id) || c.claquete || 'Sem claquete';
   const { marca, bloco } = MARCA_DA_CURTA[onde];
   return (
-    <button type="button" className="hoje-curta" data-producao={c.id} data-onde={onde} onClick={ir} title={`Ir ao card em ${bloco}`}>
+    <button type="button" className="hoje-curta" data-producao={c.id} data-onde={onde} onClick={(e) => ir(e.currentTarget)} title={abre ? 'Abrir o card' : `Ir ao card em ${bloco}`}>
       <BolinhaDeEstado estado={c.etapa} />
       <span className="prod-claquete">
         <NomeDaClaquete nome={nome} />
       </span>
       <span className="hoje-curta-marca">{marca}</span>
       <span className="hoje-curta-tarde">atrasada</span>
-      <Icone nome="subir" tam={14} traco={2} />
+      <Icone nome={abre ? 'direita' : 'subir'} tam={14} traco={2} />
     </button>
   );
 }
 
+/** Com quem a pessoa divide cards (#573): "1 card com Duda", "2 cards com Duda e Nino". */
+function comQuem(t: PessoaDaEquipe['trabalho']): string {
+  if (!t.divididos) return '';
+  const nomes = t.com.map((d) => d.split(' ')[0]);
+  return `${plural(t.divididos, 'card', 'cards')} com ${nomes.length > 1 ? `${nomes.slice(0, -1).join(', ')} e ${nomes.at(-1)}` : nomes[0]}`;
+}
+
 /** Uma pessoa d'A equipe hoje: a bolinha das iniciais, o nome (o "você" à mão, como no grupo seu das Produções), o dia
-    (ausente hoje, na cor do atraso) e a carga, a mesma peça da cabeça dos grupos das Produções. */
+    (de folga, na cor do atraso) com quem ela divide cards, e a carga, a mesma peça da cabeça dos grupos das
+    Produções, com a Entrada à parte de Produzindo e a conta das artes (#573). */
 function PessoaNaEquipe({ p }: { p: PessoaDaEquipe }) {
   const fora = foraHoje(p.hoje);
+  const com = comQuem(p.trabalho);
   return (
     <div className="hoje-pessoa" data-pessoa={p.email} data-ausente={fora || undefined}>
       <Bolinha p={{ nome: p.nome, email: p.email, papel: 'Designer' }} />
@@ -364,9 +374,12 @@ function PessoaNaEquipe({ p }: { p: PessoaDaEquipe }) {
           {p.nome}
           {p.voce && <VoceAMao />}
         </span>
-        <small className="hoje-pessoa-dia">{diaEscritoDaPessoa(p.hoje)}</small>
+        <small className="hoje-pessoa-dia">
+          <span>{diaEscritoDaPessoa(p.hoje)}</span>
+          {com && <span className="hoje-pessoa-com">· {com}</span>}
+        </small>
       </span>
-      <CargaNaBarra carga={p.carga} />
+      <CargaNaBarra carga={p.carga} trabalho={p.trabalho} />
     </div>
   );
 }
@@ -632,7 +645,7 @@ export interface RoteirosNoHoje {
   abrirRoteiro: (id: string) => void;
 }
 
-export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar, irAoQuePrecisa }: { topo: ReactNode; /** a volta da tela do roteiro aberta pelo card (#228, #252): a rolagem e o card aberto de novo */ volta?: Volta | null; roteiros?: RoteirosNoHoje; /** o Montar a pauta no dia (#275, #286): só para quem monta a pauta; sem ele, nenhum atalho */ montar?: (dia: string) => void; /** as páginas do Precisa de você (#276): as Pessoas, as Duplicadas, o Sistema */ irAoQuePrecisa?: (destino: DestinoDoPrecisa) => void }) {
+export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar, irAoQuePrecisa, producoes }: { topo: ReactNode; /** a volta da tela do roteiro aberta pelo card (#228, #252): a rolagem e o card aberto de novo */ volta?: Volta | null; roteiros?: RoteirosNoHoje; /** o Montar a pauta no dia (#275, #286): só para quem monta a pauta; sem ele, nenhum atalho */ montar?: (dia: string) => void; /** as páginas do Precisa de você (#276): as Pessoas, as Duplicadas, o Sistema */ irAoQuePrecisa?: (destino: DestinoDoPrecisa) => void; /** #573: as Produções com os filtros ligados (o número do Panorama) */ producoes?: (filtros: FiltrosDasProducoes) => void }) {
   const permissoes = permissoesDeQuemUsa();
   const blocos = blocosDoHoje(permissoes);
   // hoje-colunas: a vista do designer é o arranjo em colunas; as outras, a mesa de blocos
@@ -928,7 +941,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
   const equipe = lido?.equipe ?? [];
   const atrasadas = doPanorama.filter((a) => casa(a.card, busca));
   const daEquipe = equipe.filter((p) => !buscando || nomeComparavel(p.nome).includes(nomeComparavel(busca)));
-  /** O item inteiro do Panorama: o card da equipe, sem os botões (é de outra pessoa), com quem está ausente hoje. */
+  /** O item inteiro do Panorama: o card da equipe, sem os botões (é de outra pessoa), com quem está de folga. */
   const itemDoPanorama = (c: CardDaProducao) => {
     const fora = c.designers.filter((d) => equipe.some((p) => nomeComparavel(p.nome) === nomeComparavel(d) && foraHoje(p.hoje)));
     return (
@@ -942,7 +955,8 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
       />
     );
   };
-  const atrasadaNoPanorama = (a: AtrasadaNoPanorama) => (a.curta ? <LinhaCurta c={a.card} onde={a.curta} ir={() => irAoCard(a.card.id, a.curta!)} /> : itemDoPanorama(a.card));
+  // #573: a linha curta do Panorama abre o card, como o item inteiro
+  const atrasadaNoPanorama = (a: AtrasadaNoPanorama) => (a.curta ? <LinhaCurta c={a.card} onde={a.curta} abre ir={(el) => abrir(a.card, el)} /> : itemDoPanorama(a.card));
 
   // os do Produtor da edição (#275)
   const atrasadasNaEdicao = daEdicao.filter((a) => casa(a.card, busca));
@@ -978,6 +992,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
   );
   const atrasadaNaEdicao = (a: AtrasadaNaEdicao) => (a.curta ? <LinhaCurta c={a.card} onde={a.curta} ir={() => irAoCard(a.card.id, a.curta!)} /> : itemDaEdicao(a));
 
+  const chegouEm = (c: CardDaProducao) => quandoChegou(extras[c.id]?.entradaEm, hoje);
   const item = (c: CardDaProducao, seu: boolean) => (
     <CardDaTela
       como="div"
@@ -991,7 +1006,13 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
           : {
               forma: 'item',
               mudou: mudou.has(c.id) && aberta?.card.id !== c.id,
-              depoisDoPrazo: quandoChegou(extras[c.id]?.entradaEm, hoje) && <span className="hoje-chegou">{quandoChegou(extras[c.id]?.entradaEm, hoje)}</span>,
+              // #571: o card cujo roteiro espera a revisão diz "falta revisar", com o caminho para ela
+              depoisDoPrazo: (chegouEm(c) || c.faltaRevisar) && (
+                <>
+                  {chegouEm(c) && <span className="hoje-chegou">{chegouEm(c)}</span>}
+                  {c.faltaRevisar && <FaltaRevisar roteiro={c.faltaRevisar} />}
+                </>
+              ),
               // no Sem designer (#274), o Atribuir ao lado do Produzir
               antesDosBotoes: coordena && lido?.designers && <AtribuirNoItem c={c} designers={lido.designers} equipe={equipe} atribuir={(nome) => atribuir(c, nome)} />,
             }
@@ -1280,9 +1301,16 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
               <span className={`hoje-numero${n.atrasadas ? ' tarde' : ''}`} data-numero="atrasadas">
                 <NumeroQueConta valor={n.atrasadas} um="atrasada" varios="atrasadas" />
               </span>
-              <span className="hoje-numero" data-numero="sem-designer">
-                <NumeroQueConta valor={n.semDesigner} um="sem designer" varios="sem designer" />
-              </span>
+              {/* #573: o número que tem filtro nas Produções leva a elas, com o filtro ligado */}
+              {producoes ? (
+                <button type="button" className="hoje-numero hoje-numero-leva" data-numero="sem-designer" title="Ver nas Produções, só as sem designer" onClick={() => producoes({ semDesigner: true, meus: false })}>
+                  <NumeroQueConta valor={n.semDesigner} um="sem designer" varios="sem designer" />
+                </button>
+              ) : (
+                <span className="hoje-numero" data-numero="sem-designer">
+                  <NumeroQueConta valor={n.semDesigner} um="sem designer" varios="sem designer" />
+                </span>
+              )}
               <span className="hoje-numero" data-numero="produzindo">
                 <NumeroQueConta valor={n.produzindo} um="produzindo" varios="produzindo" />
               </span>
@@ -1302,6 +1330,14 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
     if (id === 'equipe')
       return (
         <BlocoDoHoje key={id} id={id} titulo="A equipe hoje" sub="pela escala da arte" n={equipe.length} rotulo={`${equipe.length} ${equipe.length === 1 ? 'pessoa da arte' : 'pessoas da arte'}`}>
+          {/* #573: o total, com cada card uma vez (o dividido entre duas pessoas conta para cada uma, embaixo) */}
+          {lido?.totalDaEquipe && (
+            <p className="hoje-equipe-total" aria-label="O total da equipe">
+              <span className="hoje-equipe-total-rotulo">Na equipe</span>
+              <CargaNaBarra trabalho={lido.totalDaEquipe} />
+              {lido.totalDaEquipe.divididos > 0 && <small className="hoje-equipe-total-nota">{lido.totalDaEquipe.divididos === 1 ? 'o card dividido conta uma vez' : `os ${lido.totalDaEquipe.divididos} cards divididos contam uma vez`}</small>}
+            </p>
+          )}
           <ul className="hoje-lista">
             <Vagas itens={daEquipe} chave={(p) => p.email} como="li" vazio={!lido ? null : buscando ? <NadaNaBusca termo={busca} /> : <Vazio pequeno>ninguém na escala da arte</Vazio>}>
               {(p) => <PessoaNaEquipe p={p} />}
