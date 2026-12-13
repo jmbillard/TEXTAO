@@ -1,19 +1,20 @@
-/* A barra das artes (#520): no card das Produções, o fio fino com o feito e a conta "2/3" pequena ao lado (o que é cada
-   arte no title). Com `alternar`, a barra é o botão que mostra e esconde a lista das artes ali mesmo, sem abrir o card
-   (o `ArtesDoCard` na `Dobra`); a escolha não fica guardada. */
+/* A barra das artes (#520): no card das Produções, o fio fino com o feito e a conta "2 de 3" pequena ao lado (#569, a
+   `contaDasArtes` de toda tela; o que é cada arte no title). No card entregue, a barra cheia e sem a conta (#382). Com
+   `alternar`, a barra é o botão que mostra e esconde a lista das artes ali mesmo, sem abrir o card (o `ArtesDoCard` na
+   `Dobra`); a escolha não fica guardada. */
+import { contaDasArtes } from '../modelo/alteracoes';
 import './quadroDasProducoes.css';
 
-export function BarraDasArtes({ feitas, total, nomes, alternar, aberta = false }: { feitas: number; total: number; /** os nomes das artes, no title */ nomes?: readonly string[]; alternar?: () => void; aberta?: boolean }) {
-  const parte = total ? Math.round((Math.min(feitas, total) / total) * 100) : 0;
-  const conta = `${feitas} de ${total} ${total === 1 ? 'arte feita' : 'artes feitas'}${nomes?.length ? `: ${nomes.join(', ')}` : ''}`;
+export function BarraDasArtes({ feitas, total, etapa, nomes, alternar, aberta = false }: { feitas: number; total: number; /** a etapa do card: na entregue, sem a conta (#382) */ etapa?: string; /** os nomes das artes, no title */ nomes?: readonly string[]; alternar?: () => void; aberta?: boolean }) {
+  const curta = contaDasArtes(feitas, total, etapa);
+  const parte = total ? Math.round((curta.prontas / total) * 100) : 0;
+  const conta = `${contaDasArtes(feitas, total, etapa, { palavra: true }).texto}${nomes?.length ? `: ${nomes.join(', ')}` : ''}`;
   const dentro = (
     <>
       <span className="barra-das-artes-trilho" aria-hidden="true">
-        <span className="barra-das-artes-feito" data-cheia={feitas >= total || undefined} style={{ width: `${parte}%` }} />
+        <span className="barra-das-artes-feito" data-cheia={curta.prontas >= total || undefined} style={{ width: `${parte}%` }} />
       </span>
-      <span className="barra-das-artes-conta">
-        {feitas}/{total}
-      </span>
+      {curta.texto && <span className="barra-das-artes-conta">{curta.texto}</span>}
     </>
   );
   if (!alternar)

@@ -751,8 +751,8 @@ export function App() {
 
   // a entrada "Montar a pauta" (#123), na cabeça da Pauta (#286), só para a coordenação
   const descarteDaLista = { fora: descarte.fora, descartar: descarte.descartar, apaga: pode('apagar') };
-  const montarAPauta = noMontar().entra ? () => ir({ t: 'montar', dia: '' }) : undefined;
-  // o mesmo atalho no Hoje do Produtor da edição (#275), no dia certo (o Escalar de hoje, o Montar de amanhã)
+  // o Montar a pauta no dia certo: na cabeça da Pauta (#286, o dia do rascunho, #589) e no Hoje do Produtor da edição
+  // (#275: o Escalar de hoje, o Montar de amanhã); o dia '' é amanhã
   const montarNoDia = noMontar().entra ? (dia: string) => ir({ t: 'montar', dia }) : undefined;
   // o seletor ao lado do logo, só para o Administrador (#276): escolher um papel leva ao Hoje com a visão dele
   const seletorDeArea = (
@@ -903,7 +903,7 @@ export function App() {
       {tela.t === 'filmes' && !filmesFechados && <Filmes key={tela.id ?? 'lista'} aberta={tela.id} abrir={(id) => ir({ t: 'filmes', id })} voltar={() => ir({ t: 'biblioteca' })} avisar={avisar} topo={topoDoPapel('filmes')} />}
       {naConfiguracao && minhasPaginasDaConfiguracao().length > 0 && <Configuracao topo={topoComum()} key={tela.atracaoNova ? JSON.stringify(tela.atracaoNova) : 'cfg'} atracaoNova={tela.atracaoNova} pagina={tela.pagina as IdDaPagina | 'historico' | 'portainer' | 'andamento' | 'grafia' | undefined} irPara={(pagina) => ir({ t: 'configuracao', pagina })} historico={() => ir({ t: 'configuracao', pagina: 'historico' })} portainer={() => ir({ t: 'configuracao', pagina: 'portainer' })} andamento={() => ir({ t: 'configuracao', pagina: 'andamento' })} grafia={() => ir({ t: 'configuracao', pagina: 'grafia' })} avisar={avisar} />}
       {tela.t === 'montar' && noMontar().entra && <MontarPauta topo={topoDoPapel('pauta', { dentro: true })} dia={tela.dia} pessoa={pessoa} irPara={(dia) => ir({ t: 'montar', dia })} voltar={() => ir({ t: 'pauta', ...entradaDaPauta() })} />}
-      {tela.t === 'pauta' && <Pauta semana={tela.semana} dia={tela.dia} volta={volta ?? undefined} irPara={(e) => ir({ t: 'pauta', ...e })} voltar={() => ir({ t: 'biblioteca' })} montar={montarAPauta} topo={topoDoPapel('pauta')} />}
+      {tela.t === 'pauta' && <Pauta semana={tela.semana} dia={tela.dia} volta={volta ?? undefined} irPara={(e) => ir({ t: 'pauta', ...e })} voltar={() => ir({ t: 'biblioteca' })} montar={montarNoDia} topo={topoDoPapel('pauta')} />}
       {tela.t === 'vitrine' && pronto && vitrineAberta && <Vitrine topo={topoComum()} peca={tela.peca} />}
       {tela.t === 'cadastros' && <Cadastros topo={topoComum()} aba={tela.aba} mudarAba={(aba) => ir({ t: 'cadastros', aba })} avisar={avisar} />}
       </ProtecaoDaTela>

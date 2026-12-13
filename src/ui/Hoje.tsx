@@ -47,6 +47,9 @@ import { LER_ANDAMENTO_MS } from './fila';
 import { dataPorExtenso, haQuantoTempo, plural, semMovimento } from './util';
 import { Enfeites, useEnfeite } from './Enfeites';
 import { RecadoDoDia } from './MesaDaPauta';
+import { ehDemonstracao } from '../dados/demonstracao';
+import { useParaEscalarNoHoje } from './ParaEscalarNaPauta';
+import { EscolherDestino } from './ColunaDaPauta';
 import { turnoEscrito } from './pecasDaPauta';
 import { BlocoDaMinhaEscala, EscalaDaEquipeAberta, useEquipeNosDias } from './EscalaNoHoje';
 import { ArranjoDoHoje, GradeDeCards, GrupoDoHoje } from './GrupoDoHoje';
@@ -73,8 +76,9 @@ import './hoje.css';
    atrasadas; o card que já mora noutro bloco é a `LinhaCurta`, "seu" leva aos Meus cards), A equipe hoje (pela escala da
    arte: o turno, a folga e a `CargaNaBarra` dos grupos das Produções) e o Sem designer (o Atribuir, o `BalaoDeEscolha`
    do "+" dos designers do card aberto com o turno e a carga, ao lado do Produzir, com a caixinha do desfazer). Os do
-   Produtor da edição (#275): Hoje na edição (a arte atrasada do que a edição faz hoje, no `CardDaTela` ou na
-   `LinhaCurta` quando o card já mora noutro bloco, e o que sobrou sem editor, com o Escalar), Amanhã (a pauta de
+   Produtor da edição (#275): o Para escalar (#585, só na demonstração: as chamadas sem dia, o "Pôr em…" os editores
+   de hoje e o que ficou no rascunho, com o Publicar no Montar daquele dia; sem nada esperando, o bloco fecha a vaga),
+   Hoje na edição (a arte atrasada do que a edição faz hoje, no `CardDaTela` ou na `LinhaCurta` quando o card já mora noutro bloco, e o que sobrou sem editor, com o Escalar), Amanhã (a pauta de
    amanhã no Montar, com o atalho do Montar, e as claquetes sem Produção), num `ResumoNoHoje`, e as Ausências que
    chegaram, no desenho dos Avisos. */
 
@@ -473,7 +477,7 @@ function ItemQuePrecisaNoHoje({ i, hoje, ir }: { i: ItemQuePrecisa; hoje: string
  * o mesmo desenho do item do `CardDaTela` (a bolinha à esquerda, o título com a etiqueta numa linha, os números
  * embaixo e o botão à direita), para o que não é um card.
  */
-function ResumoNoHoje({ id, titulo, estado, etiqueta, children, botao }: { id: string; titulo: string; estado: string; etiqueta?: ReactNode; children?: ReactNode; botao?: ReactNode }) {
+function ResumoNoHoje({ id, titulo, estado, etiqueta, children, botao }: { id: string; titulo: ReactNode; estado: string; etiqueta?: ReactNode; children?: ReactNode; botao?: ReactNode }) {
   return (
     <div className="prod-card item hoje-resumo-item" data-resumo={id}>
       <BolinhaDeEstado estado={estado} />
@@ -672,6 +676,10 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
   const temBlocos = temOsDoDesigner || temOsDoEditor || temOsDoRedator || temOsDaEdicao || temAsAusencias || temOPrecisa || temONoAr || temOAprovar;
   const [recusaDoRoteiro, setRecusaDoRoteiro] = useState('');
   const [hoje, setHoje] = useState(hojeEmSaoPaulo);
+  // o Para escalar (#585), de quem monta a pauta, só na demonstração: o "para escalar" da Pauta, o "Pôr em…" e o que
+  // espera publicar
+  const comOEscalar = doTrabalho.includes('escalar') && ehDemonstracao();
+  const paraEscalar = useParaEscalarNoHoje(hoje, comOEscalar);
   const [lido, setLido] = useState<LeituraDoHoje | null>(null);
   const [cardsDoServidor, setCards] = useState<CardsDoHoje>({ meus: [], chegou: [] });
   // #297: o card apagado no card aberto sai na hora (e das contagens), antes da releitura
@@ -771,14 +779,14 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
   const prazo = useDefinirPrazo(aplicar);
   // o tom de cada etiqueta na pílula só de cor do card leve, o mesmo das Produções
   const tomDe = useTomDasEtiquetas();
-  // no Hoje, o card seu só se entrega (a volta para a Entrada fica nas Produções e no card aberto)
-  const acoes = (c: CardDaProducao, noCardAberto = false) => (designer ? etapa.acoes(c, { para: noCardAberto ? undefined : (e) => e.filter((x) => x !== 'entrada') }) : null);
+  // no Hoje, o card seu só se entrega (o Sair do card e o Reabrir, #567, ficam nas Produções e no card aberto)
+  const acoes = (c: CardDaProducao, noCardAberto = false) => (designer ? etapa.acoes(c, { voltas: noCardAberto }) : null);
   /** As ações do card das Demandas (#561), as do card leve das Produções: sem os botões da etapa (entrega-se no card
       aberto), com o "+" e o clique na sua bolinha que tira você. */
   const acoesDaDemanda = (c: CardDaProducao) => {
     if (!designer) return null;
     const mais = maisDoCard({ etapa: c.etapa, designers: c.designers, voce: designer, mexe: true });
-    return { ...etapa.acoes(c), arrastar: null, botoes: false, mais, juntar: () => etapa.juntar(c), sair: () => etapa.sair(c) };
+    return { ...etapa.acoes(c), arrastar: null, botoes: false, mais, juntar: () => etapa.juntar(c), sair: () => etapa.sairDoCard(c) };
   };
 
   /** A resposta do último pedido das artes de um card (#481): as artes ficam nos extras (o item que volta à tela) e o
@@ -1154,6 +1162,63 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
           </ul>
         </BlocoDoHoje>
       );
+    if (id === 'escalar') {
+      if (!comOEscalar) return null;
+      // #585: as chamadas sem dia, com o que cada uma espera e o "Pôr em…" os editores de hoje; e, por dia, as que
+      // ficaram no rascunho, com o Publicar no Montar a pauta daquele dia. Sem nada esperando, o bloco fecha a vaga
+      const { vistas, destinos, noRascunho, porEm, erro, aviso } = paraEscalar;
+      const casa = (texto: string) => !buscando || nomeComparavel(texto).includes(nomeComparavel(busca));
+      const linhas: ({ k: 'claquete'; c: NonNullable<typeof vistas>[number] } | { k: 'rascunho'; dia: string; claquetes: string[] })[] = [
+        ...(vistas ?? []).filter((c) => casa(c.claquete)).map((c) => ({ k: 'claquete' as const, c })),
+        ...noRascunho.map((r) => ({ k: 'rascunho' as const, dia: r.dia, claquetes: r.claquetes.filter(casa) })).filter((r) => r.claquetes.length),
+      ];
+      const n = vistas?.length ?? 0;
+      const tem = n > 0 || noRascunho.length > 0 || !!erro || !!aviso;
+      return (
+        <Vagas key={id} itens={tem ? [id] : []} chave={(k) => k}>
+          {() => (
+            <BlocoDoHoje id={id} titulo="Para escalar" n={n} rotulo={`${n} ${n === 1 ? 'chamada sem dia' : 'chamadas sem dia'}`}>
+              <ul className="hoje-lista">
+                <Vagas itens={linhas} chave={(l) => (l.k === 'claquete' ? l.c.chave : `rascunho-${l.dia}`)} como="li" vazio={buscando ? <NadaNaBusca termo={busca} /> : null}>
+                  {(l) =>
+                    l.k === 'claquete' ? (
+                      <ResumoNoHoje
+                        id={`escalar-${l.c.chave}`}
+                        titulo={<span className="prod-claquete"><NomeDaClaquete nome={l.c.claquete} /></span>}
+                        estado={l.c.etapa}
+                        botao={destinos.length > 0 && <EscolherDestino className="mover-menu" rotulo="⇄" titulo={`Pôr ${l.c.claquete} em…`} destinos={destinos} escolher={(v) => porEm(l.c, v)} />}
+                      >
+                        <span className="hoje-resumo-n">
+                          {ROTULO_DA_ETAPA_NA_PAUTA[l.c.etapa]}
+                          {l.c.pracas.length > 0 && <> · {l.c.pracas.join(', ')}</>}
+                        </span>
+                      </ResumoNoHoje>
+                    ) : (
+                      <ResumoNoHoje
+                        id={`rascunho-${l.dia}`}
+                        titulo={`No rascunho de ${diaEscrito(l.dia, hoje)}`}
+                        estado="escrevendo"
+                        botao={montar && <IrAoAtalho rotulo="Publicar" descricao={`Publicar a pauta de ${diaEscrito(l.dia, hoje)} no Montar a pauta`} ir={() => montar(l.dia)} />}
+                      >
+                        <span className="hoje-resumo-n">
+                          <NumeroQueConta valor={l.claquetes.length} um="esperando publicar" varios="esperando publicar" />
+                        </span>
+                        <ClaquetesDoResumo nomes={l.claquetes} />
+                      </ResumoNoHoje>
+                    )
+                  }
+                </Vagas>
+              </ul>
+              {(erro || aviso) && (
+                <p className="hoje-escalar-aviso" role="status">
+                  {erro || aviso}
+                </p>
+              )}
+            </BlocoDoHoje>
+          )}
+        </Vagas>
+      );
+    }
     if (id === 'edicao') {
       const nomesQueSobraram = sobrou.map((x) => apelidoDaProducao(x.producao) || x.claquete);
       const sobrouNaBusca = buscando ? sobrou.filter((x) => nomeComparavel(x.claquete).includes(nomeComparavel(busca))) : sobrou;
@@ -1540,7 +1605,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
             {escalaAberta && lido?.escala && (
               <EscalaDaEquipeAberta origem={escalaAberta.origem} equipes={lido.escala.equipes} inicial={escalaAberta.equipe} hoje={hoje} busca={busca} mudarBusca={setBusca} fechar={() => setEscalaAberta(null)} />
             )}
-            <CaixinhaDoDesfazer caixinha={caixinhaDoAviso ?? outraCaixinha} />
+            <CaixinhaDoDesfazer caixinha={caixinhaDoAviso ?? paraEscalar.caixinha ?? outraCaixinha} />
           </main>
           {/* os enfeites de fim de ano (#310, #319): só na cabeça do Hoje (as bolas do logo vêm com a MarcaDoTopo); #335: só
               depois da leitura, com o resumo no lugar, para o varal não nascer antes da cabeça e pular */}

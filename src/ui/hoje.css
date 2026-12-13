@@ -291,12 +291,17 @@
 .hoje-noar { padding: 0 7px; border-radius: 9px; background: color-mix(in srgb, var(--neutro) 70%, transparent); font: 500 11px/1.5 var(--sans); color: var(--tinta2); white-space: nowrap; }
 .hoje-resumo-sem-editor .ct-num { color: var(--falta); }
 .prod-card.item > .prod-acoes .hoje-ir-montar { height: 32px; min-height: 32px; padding: 0 12px; font-size: 13px; white-space: nowrap; }
+/* o Para escalar (#585): o "Pôr em…" (⇄) da Pauta mora nas ações do item, à vista; o aviso do levar que não deu vai
+   embaixo da lista */
+.prod-card.item > .prod-acoes .coluna-destino.mover-menu { position: static; transform: none; opacity: 1; }
+.hoje-escalar-aviso { margin: 0; padding: 8px 18px 12px; font: 400 12.5px/1.4 var(--sans); color: var(--tinta2); overflow-wrap: anywhere; }
 /* as Ausências que chegaram: o desenho do aviso (a bolinha de quem, quem e o quê, a observação), sem o clique nem o × */
 .hoje-ausencia { display: grid; grid-template-columns: 30px minmax(0, 1fr); align-items: start; gap: 12px; min-width: 0; padding: 12px 18px; }
 .hoje-ausencia .cu-bolinha { width: 30px; height: 30px; font-size: 11px; }
 @media (max-width: 700px) {
   .hoje-ausencia { padding: 12px 16px; }
   .prod-card.item > .prod-acoes .hoje-ir-montar { flex: none; height: 44px; min-height: 44px; padding: 0 16px; margin-left: auto; }
+  .prod-card.item > .prod-acoes .coluna-destino.mover-menu { margin-left: auto; }
 }
 
 /* o Precisa de você do Administrador (#276): o resumo de cada assunto, com os nomes das pessoas embaixo (quebram dentro

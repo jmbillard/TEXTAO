@@ -816,7 +816,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   const producoes = criarProducoes(db, { membroDoToken: () => membroDoToken.id, pessoasDoTrello: () => pessoas.guardada()?.designers ?? [], comTrello: () => conectoresDe(env).trello });
   // #355: a pergunta de V2, o "já entrou hoje" e as Duplicadas leem primeiro as Produções (o Teable de reserva)
   const producoesLocais = criarProducoesLocais(db);
-  // pegar e voltar para a Entrada pela tela de produções (#110): o Trello só escrito, a Produção na hora
+  // pegar, entregar e voltar para a Entrada (o Sair do card e o Reabrir, #567) pela tela de produções (#110): o Trello só escrito, a Produção na hora
   const etapaDaProducao = criarEtapaDaProducao({ producoes });
   // o card aberto da tela de produções (#160): o prazo, a atração, os designers e as artes
   const cardDaProducao = criarCardDaProducao({ producoes });
@@ -4343,7 +4343,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const escritos = area === 'redator' ? resumosPara(eu, { escritos: true }).filter((r) => r.escrito === 'sendo-escrito') : [];
     if (de !== null) {
       const todos = deTodos([...resumosPara(eu), ...escritos], area, de || 'todos', (await areas.nomesDosCadastros(cadastros))[area]);
-      return { area, nome, de: de || 'todos', pessoas: todos.pessoas, roteiros: todos.roteiros.map(comOCiclo) };
+      return { area, nome, de: de || 'todos', pessoas: todos.pessoas, roteiros: await comOEditorDaPauta(todos.roteiros.map(comOCiclo), area) };
     }
     // #425: também os de que a pessoa é redatora sem ser a autora: a convidada que escreve e quem já mandou para aprovação
     const mandou = area === 'redator' ? aprovacao.mandadosPor(eu.email) : new Set();
@@ -4355,7 +4355,27 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     // da revisão (#196) que chegaram depois do Enviar
     const avisosDosEscritos = area === 'redator' && daFila.some((r) => r.escritoDe) ? comentarios.naoVistos(eu.email) : {};
     const comAviso = (r) => (r.escritoDe && avisosDosEscritos[r.escritoDe] ? { ...r, avisos: avisosDosEscritos[r.escritoDe] } : r);
-    return { area, nome, roteiros: [...meusEscritos, ...daFila.map(comAviso)].map(comOCiclo) };
+    return { area, nome, roteiros: await comOEditorDaPauta([...meusEscritos, ...daFila.map(comAviso)].map(comOCiclo), area) };
+  }
+
+  /**
+   * Quem a Pauta escalou para a Produção do roteiro (#589): no Redator, o roteiro sem o editor gravado ganha os editores
+   * das claquetes da Produção dele na Pauta (a do Teable e a publicada no PROMeiro, `pautaDasProducoes`), em
+   * `editoresNaPauta`. Sem a Pauta, fica como está.
+   */
+  async function comOEditorDaPauta(roteiros, area) {
+    const sem = area === 'redator' ? roteiros.filter((r) => r.producao && !r.meta?.editor) : [];
+    if (!sem.length) return roteiros;
+    try {
+      const exibe = (r) => (/^\d{4}-\d{2}-\d{2}$/.test(r.meta?.dataExibicao ?? '') ? r.meta.dataExibicao : null);
+      const { linhas } = await pautaDasProducoes(sem.map((r) => ({ id: r.producao, prazo: null, exibe: exibe(r) })));
+      const porProducao = new Map();
+      for (const l of linhas) if (l.editor) porProducao.set(l.producao, [...new Set([...(porProducao.get(l.producao) ?? []), l.editor])]);
+      return roteiros.map((r) => (sem.includes(r) && porProducao.has(r.producao) ? { ...r, editoresNaPauta: porProducao.get(r.producao) } : r));
+    } catch (e) {
+      console.error('[meus-roteiros] o editor da Pauta:', e instanceof Error ? e.message : e);
+      return roteiros;
+    }
   }
 
   /**

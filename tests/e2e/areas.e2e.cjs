@@ -456,10 +456,10 @@ async function roteiroAberto(navegador, url, db) {
   const pedido = bloco.locator('[data-parte="pedido"] .pa-arte');
   assert.deepEqual((await pedido.allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim().replace(/^\d+ /, '')), ['NESTA QUARTA', '12 COZINHEIROS', 'SELO AO VIVO']);
   assert.deepEqual(await pedido.evaluateAll((l) => l.map((e) => e.classList.contains('marcada'))), [true, false, false], 'a pronta riscada');
-  assert.equal((await bloco.locator('.ar-conta').innerText()).trim(), '1 de 3 prontas', 'o contador de todas');
+  assert.equal((await bloco.locator('.ar-conta').innerText()).trim(), '1 de 3', 'o contador de todas');
   await semRolagemDeLado(p, 'roteiro aberto no computador');
   await capturar(p, '14-roteiro-aberto-editor-claro');
-  console.log('ok: no Editor, as Artes do pedido com a pronta riscada e "1 de 3 prontas"');
+  console.log('ok: no Editor, as Artes do pedido com a pronta riscada e "1 de 3"');
   assert.deepEqual(erros, [], 'roteiro aberto: erros na página');
   assert.deepEqual(aoTrello, [], 'o roteiro aberto não lê o Trello');
   await ctx.close();

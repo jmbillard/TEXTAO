@@ -391,11 +391,21 @@ mão na lista da revisão, no card aberto, no Hoje e na marca do texto do roteir
 **Entregue vale como pronto** (#382): o card entregue conta todas as artes como prontas, marcadas ou não, porque a
 equipe muitas vezes arrasta o card para Entregue sem marcar nada. A regra é só da leitura do PROMeiro: entregar não
 marca nada, nem aqui nem no checklist do card no Trello, e o card que sai de Entregue conta de novo o que foi de fato
-marcado. A exceção é o arrasto direto da **Entrada para a Entregue**, nas Produções (decisão do usuário, 09/12/2026): ele marca como feitas todas as artes pendentes, como marcar à mão (no PROMeiro e no checklist do card no Trello), e põe quem arrastou como designer se o card não tem nenhum. Se todas as artes já estavam feitas, o card só muda de coluna: não marca nada e não põe designer. A contagem "N de M prontas" (e o "1/3 artes" curto) aparece só enquanto o card não foi entregue, um contador
+marcado. A exceção é o arrasto direto da **Entrada para a Entregue**, nas Produções (decisão do usuário, 09/12/2026): ele marca como feitas todas as artes pendentes, como marcar à mão (no PROMeiro e no checklist do card no Trello), e põe quem arrastou como designer se o card não tem nenhum. Se todas as artes já estavam feitas, o card só muda de coluna: não marca nada e não põe designer. A **conta das artes** ("N de M") aparece só enquanto o card não foi entregue, um contador
 só para o app todo (`contaAsProntas`): no card, na revisão, no Hoje, nas Produções e na Pauta ("Arte OK"). A
 **Arquivada** também vale como pronto, como a Entregue (#395). No card entregue, sem o contador, o "N no texto · M a
 produzir" fica no title do rótulo "Artes" (#395).
 _Evitar_: GC, letreiro (no código), item
+
+**Conta das artes** (#248, #569):
+Quantas artes do card estão prontas, um número só em toda tela, com as artes do pedido e as alterações juntas, escrito
+sempre "N de M": "3 de 5". Onde o texto traz a palavra, ela concorda com o total ("0 de 1 arte", "3 de 5 artes"). É a
+mesma no quadro, no card leve, no card aberto, na revisão, na Fila, no Chegou, na Pauta e na linha do tempo, e uma função
+só a escreve (`contaDasArtes`, `src/modelo/alteracoes.ts`). No card aberto e na revisão, a conta de todas fica na cabeça
+das artes, e cada lista (as artes do pedido e as Alterações) mostra a parte dela no rótulo, embaixo. No card entregue e
+no arquivado não há conta (#382: Entregue vale como pronto): a barra do card leve fica cheia e sem o número, e onde vai a
+palavra fica só o total ("5 artes").
+_Evitar_: "3/5", "N de M prontas", "#4 artes" (as escritas de antes)
 
 **Palpite de arte** (#464):
 O trecho da escrita que parece arte e não foi sublinhado. Só sugere: o sublinhado continua sendo a regra, e o palpite
@@ -589,6 +599,22 @@ O botão que leva o card para Entregue: na arte, o card vai para a saída da pra
 Entregue vale como pronto); na edição, marca a claquete como editada (depois, "Desmarcar editada"). No card resumido e no
 Hoje é a seta "Entregar →"; no card aberto, o botão escrito.
 _Evitar_: Entreguei, Editei
+
+**Sair do card** (o botão):
+Tira só quem clicou do card em produção (no card do Trello também), no pé do card aberto, ao lado do Entregar (#567).
+Os outros designers ficam, e o card fica em Produzindo com eles; sem mais ninguém, o card volta para a Entrada (a regra
+da etapa). É o mesmo do clique na sua bolinha do card (#520). Não aparece no card entregue. No pé, é o botão de texto,
+para não parecer o "cancelar" do Entregar ao lado. A caixinha diz "Você saiu de <claquete>"; o desfazer põe você de
+volta. No card leve, a seta para trás.
+_Evitar_: Voltar para a Entrada, na arte (o nome antigo, que fazia o Sair do card e o Reabrir juntos, #110; nas
+Produções da edição, a volta do estado continua com esse nome)
+
+**Reabrir** (o botão):
+Volta o card entregue ao trabalho (#567): a Produção vai para a Entrada (no Trello, o card volta para a entrada da
+praça) com todos os designers no lugar, e o card reaparece nas Demandas deles. É o único botão do pé do card entregue.
+A caixinha diz "Você reabriu <claquete>"; o desfazer devolve o card à Entregue, com a entrega de antes. Não confundir
+com o Reabrir de um caso das Duplicadas.
+_Evitar_: Voltar para a Entrada, na arte
 
 **Mudou** (a marca, no Hoje):
 A etiqueta "mudou" no card dos blocos do Hoje (#271) que outra pessoa mudou (ou o aviso do Trello) depois
@@ -1491,14 +1517,14 @@ grade. A tela abre com **o que couber** expandido (no máximo 3): primeiro as qu
 sobrando, as recolhidas também (nunca abre toda fechada). O card mostra o **redator** e o **editor** do Roteiro ligado
 (a meta dele; sem o Roteiro, nada). O **prazo** do card é só o definido (#222), com dia e hora; sem ele, "sem
 prazo", discreto, e quem define clica ali mesmo. A **exibição nunca é prazo**: vem à parte e menor ("exibe qua 2/12"),
-e o "atrasou" vem só do prazo. Os cards seguem o prazo e, sem prazo, a exibição (só para a ordem). O "Entregar" e o "Voltar
-para a Entrada" são setas para os lados, na mesma linha; o "Produzir" continua escrito.
+e o "atrasou" vem só do prazo. Os cards seguem o prazo e, sem prazo, a exibição (só para a ordem). O "Entregar" e a volta
+(o **Sair do card** ou o **Reabrir**, #567) são setas para os lados, na mesma linha; o "Produzir" continua escrito.
 #217, #282: os blocos dos **Filmes** e dos **VTs** vêm das praças sem opção no Trello, na ordem das praças, com as
 mesmas colunas, a mesma grade e a mesma rolagem (só abrem com lugar sobrando depois das outras). Cada card fica num
 bloco só, com ou sem designer: o card da prévia nos Filmes, o VT nos VTs, o resto na praça (o Produzir não muda o bloco). Os
 filtros **sem designer** e **meus cards** (as pílulas ao lado do da campanha) valem na tela inteira e ficam lembrados por
 pessoa; ligados juntos, mostram os de um ou de outro. "Meus cards" acha a Produção para todos os designers dela. No
-card, a volta e a entrega são "← Entrada" e "Entregar →"; o prazo só aparece quando existe, e a exibição fica só no card
+card, a volta e a entrega são "← Sair do card" (ou "← Reabrir", no entregue) e "Entregar →"; o prazo só aparece quando existe, e a exibição fica só no card
 aberto. Os designers vêm com o ícone de pessoa.
 #350: os Filmes e os VTs são **praças**: só no agrupamento por praça têm o bloco (e o grupo) deles; por designer, o
 card de filme ou de VT vai para o designer que pegou (sem designer, para o Sem designer), e por atração, para a
@@ -1846,8 +1872,8 @@ claquete que não começa com ele. Os dois ficam no Trello com a praça que a cl
 _Evitar_: pedido na Entrada, demanda, correção
 
 **Alteração** (no card aberto universal, #234):
-O pedido de mudança numa Produção, numa lista própria ("Alterações"), separada das artes do pedido, com o contador
-("0 de 2"), a marca de pronta (com o desfazer) e uma **nota** opcional, escrita no mesmo balão de comentário da escrita.
+O pedido de mudança numa Produção, numa lista própria ("Alterações"), separada das artes do pedido, com a parte dela
+na **conta das artes** ("0 de 2"), a marca de pronta (com o desfazer) e uma **nota** opcional, escrita no mesmo balão de comentário da escrita.
 Não tem ligação com a arte alterada. Inclui quem atribui arte e quem edita as chamadas (o editor só inclui alteração).
 No Trello, é um item do checklist das artes com "ALTERAÇÃO: " na frente, e é por esse prefixo que a leitura de volta a
 mantém na lista; o PROMeiro é o dono, e o Trello que falha só traz o aviso. Na API das Produções, vem à parte das artes.
@@ -2309,7 +2335,7 @@ O roteiro aberto de qualquer lugar (o card aberto, o card resumido, a Fila, a Pa
 roteiros", com endereço próprio, `#/redator/r/<id>`): desde o #248, é a mesma tela da **revisão**, só com o que cada um
 pode fazer: quem revisa edita; quem é da edição e quem não pode editar só lê ("só leitura"). A lateral fica à direita,
 com a claquete preta, a Produção e as pessoas, as **Artes** num bloco só ("Do pedido" e "Alterações", a pronta
-riscada, "3 de 4 prontas"), os caminhos e os blocos de decupagem. O título mostra a claquete inteira, com o código das
+riscada, a **conta das artes** "3 de 5"), os caminhos e os blocos de decupagem. O título mostra a claquete inteira, com o código das
 versões. O voltar leva para de onde a pessoa veio.
 _Evitar_: tela do roteiro, detalhe, leitura (a tela é uma só)
 

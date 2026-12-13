@@ -1433,6 +1433,8 @@ export interface MeuRoteiro extends Resumo {
   artes: ArtesDoRoteiro;
   /** a Produção ligada ao roteiro (pelo card do envio ou pelo Roteiro); null sem nenhuma */
   producao?: string | null;
+  /** no Redator, sem o editor gravado (#589): quem a Pauta escalou para a Produção do roteiro */
+  editoresNaPauta?: string[];
 }
 /** Os Roteiros escritos no PROMeiro que a pessoa lê (#189), para a lista de "Roteiros", e se ela pode começar um. */
 export interface RoteirosEscritos {
@@ -2164,7 +2166,7 @@ export const lerProducoesPorPraca = () => pedir<TelaDeProducoes>('/api/producoes
     pelas pessoas, uma página por vez (de 0), das mais recentes para as mais antigas. */
 export const buscarProducoes = (termo: string, pagina = 0, sinal?: AbortSignal) =>
   pedir<{ cards: CardDaProducao[]; total: number; pagina: number; mais: boolean }>(`/api/producoes/busca?q=${encodeURIComponent(termo)}&pagina=${pagina}`, sinal ? { signal: sinal } : undefined);
-/** Pegar, voltar para a Entrada (#110) ou entregar (#111, sem conferir as artes: Entregue vale como pronto, #382): o que
+/** Pegar, voltar para a Entrada (#110: o Sair do card e o Reabrir, #567) ou entregar (#111, sem conferir as artes: Entregue vale como pronto, #382): o que
     foi feito e a Produção como a tela mostra agora. O erro traz o motivo. */
 export const mudarEtapaDaProducao = (producao: string, etapa: 'produzindo' | 'entrada' | 'entregue', { arrasto = false }: { arrasto?: boolean } = {}) =>
   pedir<{ feito?: { antes: string; depois: string; semCard: boolean }; producao: CardDaProducao | null; aviso?: string }>('/api/producoes/etapa', {

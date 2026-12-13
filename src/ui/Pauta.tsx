@@ -4,7 +4,7 @@ import { lembrarCodigoDasVersoes, lerSemanaDaPauta, souCoordenacao } from '../da
 import { apelidoDaProducao, useApelidos, versoesAMaoDaProducao } from '../dados/apelidos';
 import { apelidoDaLinhaDaPauta } from '../modelo/transformacoes';
 import { buscarNaPauta, reaparicoesNaPauta, diaDaPautaAgora, diaOuHoje, diasDaSemana, segundaDaSemana, semanaVizinha, veOQueSobrou, type LeituraDaPauta, type LinhaDaPauta, type SemanaDaPauta } from '../modelo/pauta';
-import { claquetesDoDia } from '../modelo/pautaNaSanfona';
+import { claquetesDoDia, diaDoMontar } from '../modelo/pautaNaSanfona';
 import { diaEscolhidoNaSanfona } from '../modelo/sanfona';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { useCodigoDasVersoes } from './CodigoDasVersoes';
@@ -44,8 +44,9 @@ interface Props extends EnderecoDaPauta {
   topo?: ReactNode;
   /** a volta de um roteiro aberto daqui (#228): a rolagem de antes e a ficha que estava aberta */
   volta?: Volta;
-  /** o Montar a pauta (#286), na cabeça da Pauta, como no protótipo: só para quem monta a pauta (sem ela, nada) */
-  montar?: () => void;
+  /** o Montar a pauta (#286), na cabeça da Pauta, como no protótipo: só para quem monta a pauta (sem ela, nada); o dia
+      '' é amanhã */
+  montar?: (dia: string) => void;
 }
 
 type Semana = SemanaDaPauta & LeituraDaPauta;
@@ -356,9 +357,10 @@ export function Pauta({ semana, dia, irPara, voltar, topo, volta, montar }: Prop
             <div className="pauta-cabeca">
               <h1>Pauta da edição</h1>
               <div className="pauta-controles">
-                {/* o Montar a pauta (#286): saiu do topo e mora aqui, como no protótipo; só quem monta a pauta vê */}
+                {/* o Montar a pauta (#286): saiu do topo e mora aqui, como no protótipo; só quem monta a pauta vê. Abre no
+                    dia do rascunho que espera publicar (#589), senão em amanhã */}
                 {montar && (
-                  <button type="button" className="botao primario pauta-ir-montar" onClick={montar}>
+                  <button type="button" className="botao primario pauta-ir-montar" onClick={() => montar(diaDoMontar(lidas, aberto, hoje))}>
                     Montar a pauta <span aria-hidden="true">→</span>
                   </button>
                 )}

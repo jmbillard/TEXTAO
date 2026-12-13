@@ -16,7 +16,7 @@
  *   Roteiro, a do filme e a da claquete. O card do Trello não tem o campo da atração: ela vai ao link `atracao` da
  *   linha do card na produção da arte do Teable (#173), não ao Trello;
  * - o designer: atribuir ou tirar qualquer designer ativo do cadastro. No Trello, o membro dele entra no card ou sai.
- *   A etapa não muda (o Produzir e o "Voltar para a Entrada" continuam sendo os botões da etapa). Tirar a pessoa do card
+ *   A etapa não muda (o Produzir, o Entregar e o Reabrir continuam sendo os botões da etapa, #567). Tirar a pessoa do card
  *   tira dela as artes (#541); o desfazer do tirar devolve a pessoa com as artes que ela tinha (`artes`);
  * - o designer da arte (#541): pôr ou tirar uma pessoa de uma arte. Quem entra numa arte e não estava no card entra no
  *   card também (o designer-entrou e o membro no Trello); tirar a última arte não tira do card. Só no PROMeiro: o membro
