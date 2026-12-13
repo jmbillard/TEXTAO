@@ -2537,6 +2537,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     // #266: o Novo roteiro em branco (sem título e sem texto) não entra nas listas até a pessoa escrever; quem o
     // começou o tem aberto na folha, e ele some sozinho quando ela sai
     const emBrancoAinda = (l) => l.escrito === 'sendo-escrito' && !tituloLimpo(JSON.parse(l.meta)?.titulo) && emBranco(JSON.parse(l.meta), JSON.parse(q.um.get(l.id)?.doc ?? 'null'));
+    const etapaDaProducaoHerdada = (l) => {
+      const etapa = producoes.doRoteiro({ roteiro: l.id, card: l.envio_card })?.etapa;
+      return ['entrada', 'produzindo', 'entregue'].includes(etapa) ? { etapaDaProducao: etapa } : {};
+    };
     return linhasPara(eu, { escritos }).filter((l) => !escritos || !emBrancoAinda(l)).map((l) => {
       const meta = JSON.parse(l.meta);
       const lidas = l.versoes_lidas ? JSON.parse(l.versoes_lidas) : [];
@@ -2559,6 +2563,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         ...(l.escrito_de ? { escritoDe: l.escrito_de } : {}),
         revisadoPor: l.revisado_email ? { nome: l.revisado_nome, email: l.revisado_email } : null,
         ...(l.envio_estado ? { trello: { estado: l.envio_estado, card: l.envio_card || undefined, url: l.envio_url ?? undefined, erro: l.envio_erro ?? undefined, em: l.envio_em, por: l.envio_por ?? undefined } } : {}),
+        // #571: a etapa da Produção que a cópia herdou e que espera a revisão: entregue, a Fila não a conta mais
+        ...(l.envio_estado === ENVIO_HERDADO ? etapaDaProducaoHerdada(l) : {}),
         temOriginal: !!l.tem_original,
         ...(aberto && !l.escrito ? { aberto: true } : {}),
       };

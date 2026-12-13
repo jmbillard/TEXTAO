@@ -600,6 +600,9 @@ A lista de roteiros por dia de exibição para revisar e mandar ao Trello. Só r
 É também o nome do caminho do topo que abre a tela (antes "No Trello"); na mesma tela, embaixo, fica a **Agenda**.
 Para quem revisa, a aba "Fila" do topo leva o número de roteiros para revisar, em todas as telas (hoje-colunas), com a
 frase na dica ("3 roteiros para revisar · o mais antigo chegou há 2 h"); com a fila vazia, o número some.
+Desde o #571, a conta (e a tecla R) deixa de fora o roteiro que herdou a Produção (#426) quando ela já foi entregue: ele
+continua na lista da Fila, e o card diz **falta revisar** (no Chegou do Hoje e no card aberto), com o caminho para a
+revisão. O Produzir continua livre antes da revisão.
 
 **Agenda**:
 A seção de baixo da tela da Fila: os cards da semana, dia a dia, pelo **critério da agenda** (antes "No Trello").

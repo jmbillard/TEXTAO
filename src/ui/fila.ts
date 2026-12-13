@@ -61,10 +61,11 @@ export function filaVisivel(roteiros: Resumo[] | null, saindo: string | undefine
   return (roteiros ?? []).filter((r) => r.id !== saindo && !apagados.has(r.id));
 }
 
-/** O que ainda pede trabalho: nem foi ao ar, nem já está no Trello. É isso que a fila conta. */
+/** O que ainda pede trabalho: nem foi ao ar, nem já está no Trello, nem herdou a Produção que já foi entregue (#571: a
+    revisão que falta fica no card, o "falta revisar"). É isso que a fila conta e a tecla R percorre. */
 export function pendentes(lista: Resumo[], agora = diaDeBrasilia()): Resumo[] {
   const hoje = isoLocal(agora);
-  return lista.filter((r) => !noTrello(r) && !(ehData(r.meta.dataExibicao) && r.meta.dataExibicao < hoje));
+  return lista.filter((r) => !noTrello(r) && r.etapaDaProducao !== 'entregue' && !(ehData(r.meta.dataExibicao) && r.meta.dataExibicao < hoje));
 }
 
 /** A fila de revisão em ordem: os roteiros que pedem revisão (fora o que já está no Trello e o que já foi ao ar), mais o

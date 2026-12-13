@@ -393,6 +393,18 @@ describe('o que a fila conta', () => {
     ] as Resumo[];
     expect(pendentes(lista, agora).map((r) => r.id)).toEqual(['amanha', 'hoje', 'falhou', 'sem-data']);
   });
+
+  it('#571: o roteiro que herdou a Produção conta até ela ser entregue, e fica na lista da fila depois', () => {
+    const agora = new Date(2026, 10, 19, 15);
+    const herdado = (id: string, etapaDaProducao?: 'entrada' | 'produzindo' | 'entregue') =>
+      ({ ...resumo(id, '2026-11-21'), trello: { estado: 'herdado', em: '2026-11-19T12:00:00Z' }, ...(etapaDaProducao ? { etapaDaProducao } : {}) }) as Resumo;
+    const lista = [herdado('na-entrada', 'entrada'), herdado('produzindo', 'produzindo'), herdado('entregue', 'entregue'), herdado('sem-producao')];
+    expect(pendentes(lista, agora).map((r) => r.id)).toEqual(['na-entrada', 'produzindo', 'sem-producao']);
+    // o entregue sai da conta e da tecla R, mas continua na fila (os dias mostram o que não está no Trello)
+    expect(agruparPorDia(lista, agora).proximos.flatMap((g) => g.itens.map((r) => r.id))).toContain('entregue');
+    expect(proximoParaRevisar(lista.map((r) => ({ ...r, meta: { ...r.meta, revisar: ['Sem editor'] } })), {}, {}, agora)?.id).toBe('na-entrada');
+    expect(proximoParaRevisar([{ ...lista[2], meta: { ...lista[2].meta, revisar: ['Sem editor'] } }], {}, {}, agora)).toBeUndefined();
+  });
 });
 
 describe('claquete repetida fica marcada', () => {

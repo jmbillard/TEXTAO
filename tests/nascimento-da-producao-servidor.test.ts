@@ -347,3 +347,38 @@ describe('a Produção nasce na aprovação, com o Trello (o falso) (#426)', () 
     expect(s.producoesDoBanco().find((p) => p.id === feito.producao.id)).toMatchObject({ card_id: null, roteiro_id: feito.fila });
   });
 });
+
+describe('#571: a Fila e o card que já existe', () => {
+  let s: Awaited<ReturnType<typeof subir>>;
+  beforeAll(async () => {
+    s = await subir();
+  });
+  afterAll(() => s.parar());
+
+  type NaFila = { id: string; escritoDe?: string; etapaDaProducao?: string };
+  type NaEntrada = Card & { faltaRevisar?: string };
+  const daFila = async (escrito: string) => ((await s.fila()) as NaFila[]).find((x) => x.escritoDe === escrito)!;
+  const cardDa = async (producao: string) => ((await (await s.chefe('/api/producoes/por-praca')).json()).blocos as Bloco[]).flatMap((b) => Object.values(b.colunas).flat() as NaEntrada[]).find((c) => c.id === producao);
+
+  it('a cópia que herdou a Produção leva a etapa dela (na Entrada, em produção e entregue), e o card leva o "falta revisar"', async () => {
+    await s.escrever('falta-1', docCom('OITO CHURRASQUEIROS'));
+    const feito = await s.aprovar('falta-1');
+    const etapa = (e: string) => s.db.prepare('UPDATE producoes SET etapa = ?, entrega_em = ? WHERE id = ?').run(e, e === 'entregue' ? new Date().toISOString() : null, feito.producao.id);
+    expect(await daFila('falta-1')).toMatchObject({ id: feito.fila, etapaDaProducao: 'entrada' });
+    expect(await cardDa(feito.producao.id)).toMatchObject({ etapa: 'entrada', faltaRevisar: feito.fila });
+    etapa('produzindo');
+    expect(await daFila('falta-1')).toMatchObject({ etapaDaProducao: 'produzindo' });
+    expect(await cardDa(feito.producao.id)).toMatchObject({ etapa: 'produzindo', faltaRevisar: feito.fila });
+    etapa('entregue');
+    expect(await daFila('falta-1')).toMatchObject({ etapaDaProducao: 'entregue' });
+    expect(await cardDa(feito.producao.id)).toMatchObject({ etapa: 'entregue', faltaRevisar: feito.fila });
+  });
+
+  it('a revisão que envia tira o "falta revisar" do card e a etapa da cópia', async () => {
+    const copia = await daFila('falta-1');
+    const [p] = s.producoesDoBanco();
+    expect((await s.chefe(`/api/roteiros/${copia.id}/trello`, { method: 'POST', body: '{}' })).status).toBe(200);
+    expect((await daFila('falta-1')).etapaDaProducao).toBeUndefined();
+    expect((await cardDa(p.id))?.faltaRevisar).toBeUndefined();
+  });
+});

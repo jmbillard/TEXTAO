@@ -27,7 +27,7 @@ import type { ArtesDoCard } from '../dados/artesDoCard';
 import { BotaoDeCopiar, SISTEMA_DE_QUEM_VE } from './CaminhosDaArte';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { CaixinhaDoDesfazer, type Desfazivel } from './desfazer';
-import { Bolinha } from './pecasDoCard';
+import { Bolinha, FaltaRevisar } from './pecasDoCard';
 import { Icone } from './icones';
 import { BolinhaDeEstado, Conta, NadaNaBusca, Vazio, VoceAMao } from './pecas';
 import { BalaoDeEscolha } from './BalaoDeEscolha';
@@ -976,6 +976,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
   );
   const atrasadaNaEdicao = (a: AtrasadaNaEdicao) => (a.curta ? <LinhaCurta c={a.card} onde={a.curta} ir={() => irAoCard(a.card.id, a.curta!)} /> : itemDaEdicao(a));
 
+  const chegouEm = (c: CardDaProducao) => quandoChegou(extras[c.id]?.entradaEm, hoje);
   const item = (c: CardDaProducao, seu: boolean) => (
     <CardDaTela
       como="div"
@@ -989,7 +990,13 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
           : {
               forma: 'item',
               mudou: mudou.has(c.id) && aberta?.card.id !== c.id,
-              depoisDoPrazo: quandoChegou(extras[c.id]?.entradaEm, hoje) && <span className="hoje-chegou">{quandoChegou(extras[c.id]?.entradaEm, hoje)}</span>,
+              // #571: o card cujo roteiro espera a revisão diz "falta revisar", com o caminho para ela
+              depoisDoPrazo: (chegouEm(c) || c.faltaRevisar) && (
+                <>
+                  {chegouEm(c) && <span className="hoje-chegou">{chegouEm(c)}</span>}
+                  {c.faltaRevisar && <FaltaRevisar roteiro={c.faltaRevisar} />}
+                </>
+              ),
               // no Sem designer (#274), o Atribuir ao lado do Produzir
               antesDosBotoes: coordena && lido?.designers && <AtribuirNoItem c={c} designers={lido.designers} equipe={equipe} atribuir={(nome) => atribuir(c, nome)} />,
             }

@@ -79,6 +79,9 @@ export interface Resumo {
   avisos?: { n: number; mencao: boolean };
   /** A aprovação do escrito (#425): o estado; ausente sendo escrito e nunca mandado. */
   aprovacao?: EstadoDaAprovacao;
+  /** #571: a etapa da Produção que o roteiro herdou (o envio "herdado", #426 e #347) e que espera a revisão; ausente
+      nos outros. Entregue, o roteiro sai da conta da Fila e da tecla R, mas continua na lista dela. */
+  etapaDaProducao?: 'entrada' | 'produzindo' | 'entregue';
 }
 export interface EnvioTrello {
   /** "duplicado": a claquete já tinha entrado hoje na produção da arte (pelo upload antigo). "herdado" (#347): o
