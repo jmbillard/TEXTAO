@@ -267,8 +267,9 @@ async function aEntrada(navegador, url) {
   await trocarPelaEtiqueta(p, 'Marina Lobo', 'o computador');
   await capturar(p, '03b-troca-pela-etiqueta-escuro');
   await p.locator('.troca-da-demo-lista .espera-pessoa', { hasText: 'Helena Sarmento' }).click();
-  await p.waitForSelector('.hoje-bloco[data-bloco="aprovar"]', { timeout: 20000 });
-  assert.match(await p.locator('.perfil-botao').innerText(), /Helena|HS/);
+  // a troca recarrega o app (a pessoa vem do /api/eu): na máquina cheia, o Vite demora a servir de novo
+  await p.waitForFunction(() => /Helena|HS/.test(document.querySelector('.perfil-botao')?.textContent ?? ''), null, { timeout: 60000 });
+  await p.waitForSelector('.hoje-bloco[data-bloco="aprovar"]', { timeout: 30000 });
   assert.equal(await p.locator('#entrar-senha-da-demo').count(), 0, 'trocar de pessoa não pede a senha de novo');
   assert.equal(new URL(p.url()).hash, '#/', 'a troca leva ao Hoje');
   assert.deepEqual(erros, []);
@@ -282,7 +283,7 @@ async function aEntrada(navegador, url) {
   await trocarPelaEtiqueta(cel.p, 'Marina Lobo', 'o celular');
   await capturar(cel.p, '04b-troca-pela-etiqueta-celular-escuro');
   await cel.p.locator('.troca-da-demo-lista .espera-pessoa', { hasText: 'Téo Arantes' }).tap();
-  await cel.p.waitForFunction(() => /Téo|TA/.test(document.querySelector('.perfil-botao')?.textContent ?? ''), null, { timeout: 20000 });
+  await cel.p.waitForFunction(() => /Téo|TA/.test(document.querySelector('.perfil-botao')?.textContent ?? ''), null, { timeout: 60000 });
   assert.deepEqual(cel.erros, []);
   await cel.ctx.close();
 }
