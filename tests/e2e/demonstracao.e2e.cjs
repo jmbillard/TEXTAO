@@ -300,6 +300,22 @@ async function aEscolhaNosTresTamanhos(navegador, url) {
     await p.fill('#entrar-senha-da-demo', SENHA);
     await p.click('.espera-entrar .botao.primario');
     await p.waitForSelector('.espera-escolha .espera-pessoa');
+    // durante o alargar da caixa e depois dele: nada rola de lado nem sai da cabine
+    const foraDaCabine = () =>
+      p.evaluate(() => {
+        const cabine = document.querySelector('.espera-cabine');
+        const c = cabine.getBoundingClientRect();
+        const rolados = [cabine, ...cabine.querySelectorAll('*')].filter((e) => e.scrollLeft !== 0 || e.scrollTop !== 0).map((e) => `${e.className} rolado ${e.scrollLeft}/${e.scrollTop}`);
+        const fora = [...cabine.querySelectorAll('.espera-pessoa, .espera-grupo-titulo')].filter((e) => {
+          const r = e.getBoundingClientRect();
+          return r.left < c.left - 0.5 || r.right > c.right + 0.5;
+        });
+        return [...rolados, ...fora.map((e) => `fora da cabine: ${e.textContent.slice(0, 30)}`)];
+      });
+    for (let i = 0; i < 6; i++) {
+      assert.deepEqual(await foraDaCabine(), [], `${onde}: durante a transição (${i})`);
+      await p.waitForTimeout(40);
+    }
     // mede com a escolha já no lugar: a entrada dela e o alargar da caixa terminados, e as fontes carregadas
     await p.evaluate(async () => {
       await document.fonts.ready;
@@ -322,6 +338,15 @@ async function aEscolhaNosTresTamanhos(navegador, url) {
       return { rolam: rolam.length, vazam: vazam.map((c) => c.textContent), abaixo: cartoes.filter((c) => c.getBoundingClientRect().bottom > innerHeight).length };
     });
     assert.equal(medida.rolam, 0, `${onde}: nada rola dentro da caixa`);
+    assert.deepEqual(await foraDaCabine(), [], `${onde}: nada rolado de lado nem fora da cabine`);
+    // a cabine não é rolável: o foco ou o caret do campo da senha não a empurram de lado (as portas abertas, fora da
+    // caixa, davam a ela uma largura de rolagem, e a escolha aparecia cortada à esquerda com a porta à direita)
+    await p.evaluate(() => {
+      const cabine = document.querySelector('.espera-cabine');
+      cabine.scrollLeft = 200;
+      cabine.scrollTop = 200;
+    });
+    assert.deepEqual(await foraDaCabine(), [], `${onde}: a cabine não rola nem empurrada`);
     assert.deepEqual(medida.vazam, [], `${onde}: o texto quebra dentro do cartão`);
     if (!celular) assert.equal(medida.abaixo, 0, `${onde}: as treze à vista, sem rolar a página`);
     assert.deepEqual(await textoCortadoNosBotoes(p, '.espera-escolha'), [], `${onde}: nenhum texto cortado`);
