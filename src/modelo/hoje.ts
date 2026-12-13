@@ -9,6 +9,7 @@ import { atrasou, diaEHoraDoPrazo, diaEscrito, ehPrazo, horaCurta } from './praz
 import { DIA_SEM_HORARIO, turnoDaArteNoDia, type EscalaDaArte, type NoDiaDaArte } from './escalaDaArte.ts';
 import { cargaDosCards, type CargaDosCards } from './visoesDasProducoes.ts';
 import type { TurnoDaEscala } from './escala.ts';
+import type { DiaNaEscala } from './minhaEscala.ts';
 import type { Area } from './areas.ts';
 import type { EstadoDoCiclo } from './cicloDoRoteiro.ts';
 import { ondeProduz } from './conectores.ts';
@@ -109,8 +110,24 @@ export function lerBlocosRecolhidos(texto: string | null): BlocosRecolhidos {
   return certo;
 }
 
-/** O bloco está recolhido? A escolha da pessoa; sem ela, o começo do bloco. */
-export const blocoRecolhido = (guardados: BlocosRecolhidos, id: IdDoBloco) => guardados[id] ?? COMECAM_RECOLHIDOS.includes(id);
+/** Os blocos que, no dia de folga (#570), começam recolhidos, seja qual for a escolha guardada: o Chegou. */
+const RECOLHIDOS_NA_FOLGA: readonly IdDoBloco[] = ['chegou'];
+export const recolheNaFolga = (id: IdDoBloco) => RECOLHIDOS_NA_FOLGA.includes(id);
+
+/** O dia da pessoa no Hoje (#570): de folga, e o que ela abriu ou recolheu só neste dia. */
+export type DiaDosBlocos = { deFolga: boolean; doDia: BlocosRecolhidos };
+
+/** O bloco está recolhido? A escolha da pessoa; sem ela, o começo do bloco. No dia de folga, o Chegou começa recolhido
+    e o abrir vale só no dia (#570). */
+export function blocoRecolhido(guardados: BlocosRecolhidos, id: IdDoBloco, dia?: DiaDosBlocos): boolean {
+  if (dia?.deFolga && recolheNaFolga(id)) return dia.doDia[id] ?? true;
+  return guardados[id] ?? COMECAM_RECOLHIDOS.includes(id);
+}
+
+/** A pessoa está de folga hoje (#570): o dia dela na escala da arte é folga. O plantão é dia trabalhado; as férias e a
+    ausência não entram. */
+export const deFolgaHoje = (minhas: readonly { equipe: string; dias: readonly DiaNaEscala[] }[] | undefined, hoje: string) =>
+  !!minhas?.some((m) => m.equipe === 'arte' && m.dias.some((d) => d.dia === hoje && d.estado === 'folga'));
 
 /** A pessoa recolheu ou abriu o bloco. */
 export const alternarBlocoRecolhido = (guardados: BlocosRecolhidos, id: IdDoBloco): BlocosRecolhidos => ({ ...guardados, [id]: !blocoRecolhido(guardados, id) });

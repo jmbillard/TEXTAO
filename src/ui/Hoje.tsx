@@ -3,7 +3,7 @@ import { useApagadas, useRelerQuandoMudar } from './apagarDoCard';
 import { temConector, lerAvisosDoHoje, lerHoje, lerProducaoAberta, marcarCardAberto, meuEmail, mudarDesignerDaProducao, permissoesDeQuemUsa, tirarAvisoDoHoje, type ArteDoCard, type ExtrasDoCardNoHoje, type LeituraDoHoje, type PautaDoEditorNoHoje, type ProducaoAberta as ProducaoLida } from '../dados/armazenamento';
 import { ouvirComentarios } from '../dados/comentarios';
 import { pedirConversa } from '../dados/conversaDoCard';
-import { alternarBlocoRecolhido, arranjoDoHoje, blocoRecolhido, blocosDoHoje, chaveDosBlocosRecolhidos, comOCardNoHoje, lerBlocosRecolhidos, type BlocosRecolhidos, type DestinoDoPrecisa, type ItemQuePrecisa, comPrazoHoje, foraHoje, quandoChegou, quandoDoRoteiro, type AtrasadaNaEdicao, type AtrasadaNoPanorama, type AusenciaMarcada, type OndeMora, type PautaDeAmanha, type CardsDoHoje, type DiaDaPessoa, type IdDoBloco, type PessoaDaEquipe, type RoteiroNoHoje } from '../modelo/hoje';
+import { alternarBlocoRecolhido, arranjoDoHoje, blocoRecolhido, deFolgaHoje, recolheNaFolga, blocosDoHoje, chaveDosBlocosRecolhidos, comOCardNoHoje, lerBlocosRecolhidos, type BlocosRecolhidos, type DestinoDoPrecisa, type ItemQuePrecisa, comPrazoHoje, foraHoje, quandoChegou, quandoDoRoteiro, type AtrasadaNaEdicao, type AtrasadaNoPanorama, type AusenciaMarcada, type OndeMora, type PautaDeAmanha, type CardsDoHoje, type DiaDaPessoa, type IdDoBloco, type PessoaDaEquipe, type RoteiroNoHoje } from '../modelo/hoje';
 import { CICLO, type EstadoDoCiclo } from '../modelo/cicloDoRoteiro';
 import { fraseDaIda, type ParaAprovar } from '../modelo/aprovacao';
 import { oQueFez, quandoDoAviso, type AvisoDoHoje } from '../modelo/avisosDoHoje';
@@ -84,8 +84,8 @@ type Recolhe = { recolhido: boolean; alternar: () => void };
 const RecolheDoHoje = createContext<((id: IdDoBloco) => Recolhe) | null>(null);
 
 /** Os blocos recolhidos da pessoa (#333), lidos e guardados no navegador, por pessoa (sem o navegador guardar, valem
-    só nesta visita). */
-function useBlocosRecolhidos(buscando: boolean): (id: IdDoBloco) => Recolhe {
+    só nesta visita). No dia de folga (#570), o Chegou começa recolhido, e abrir ou recolher vale só nesta visita. */
+function useBlocosRecolhidos(buscando: boolean, deFolga: boolean): (id: IdDoBloco) => Recolhe {
   const chave = chaveDosBlocosRecolhidos(meuEmail());
   const [guardados, setGuardados] = useState<BlocosRecolhidos>(() => {
     try {
@@ -94,22 +94,27 @@ function useBlocosRecolhidos(buscando: boolean): (id: IdDoBloco) => Recolhe {
       return {};
     }
   });
+  const [doDia, setDoDia] = useState<BlocosRecolhidos>({});
   return useCallback(
     (id: IdDoBloco) => ({
-      recolhido: blocoRecolhido(guardados, id) && !buscando,
-      alternar: () =>
-        setGuardados((antes) => {
-          // com a busca, o bloco está aberto: o clique recolhe de verdade
-          const novos = buscando ? { ...antes, [id]: true } : alternarBlocoRecolhido(antes, id);
-          try {
-            localStorage.setItem(chave, JSON.stringify(novos));
-          } catch {
-            /* sem o navegador guardar, vale só nesta visita */
-          }
-          return novos;
-        }),
+      recolhido: blocoRecolhido(guardados, id, { deFolga, doDia }) && !buscando,
+      alternar: () => {
+        // de folga, o Chegou abre e recolhe só nesta visita (com a busca, está aberto: o clique recolhe)
+        if (deFolga && recolheNaFolga(id)) setDoDia((antes) => ({ ...antes, [id]: buscando || !blocoRecolhido(guardados, id, { deFolga, doDia: antes }) }));
+        else
+          setGuardados((antes) => {
+            // com a busca, o bloco está aberto: o clique recolhe de verdade
+            const novos = buscando ? { ...antes, [id]: true } : alternarBlocoRecolhido(antes, id);
+            try {
+              localStorage.setItem(chave, JSON.stringify(novos));
+            } catch {
+              /* sem o navegador guardar, vale só nesta visita */
+            }
+            return novos;
+          });
+      },
     }),
-    [guardados, buscando, chave],
+    [guardados, doDia, buscando, deFolga, chave],
   );
 }
 
@@ -871,8 +876,13 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
     const id = `aviso:${a.id}:${Date.now()}`;
     setCaixinhaDoAviso({ id, texto: <>Você tirou o aviso de {a.quem.nome}.</>, desfazer: () => (setCaixinhaDoAviso(null), avisos.voltar(a)), fechar: () => setCaixinhaDoAviso((c) => (c?.id === id ? null : c)) });
   };
+  // #570: de folga hoje (pela escala da arte), o Chegou começa recolhido e o Produzir diz a folga ao lado do Desfazer,
+  // sem perguntar antes
+  const deFolga = deFolgaHoje(lido?.escala?.minhas, hoje);
+  const produziu = etapa.desfazivel?.antes.etapa === 'entrada' && etapa.desfazivel.depois.etapa === 'produzindo';
   // a caixinha é uma só: a ação nova (a etapa, o prazo) toma o lugar da do aviso
-  const outraCaixinha = prazo.desfazivel ?? etapa.caixinha;
+  const caixinhaDaEtapa = deFolga && produziu && etapa.caixinha ? { ...etapa.caixinha, texto: <>{etapa.caixinha.texto} Você está de folga hoje.</> } : etapa.caixinha;
+  const outraCaixinha = prazo.desfazivel ?? caixinhaDaEtapa;
   useEffect(() => {
     if (outraCaixinha) setCaixinhaDoAviso(null);
   }, [outraCaixinha?.id]);
@@ -885,7 +895,7 @@ export function Hoje({ topo, volta = null, roteiros: caminhosDosRoteiros, montar
   const chegou = cards.chegou.filter((c) => casa(c, busca));
   const buscando = !!busca.trim();
   // todo bloco recolhe (#333), lembrado por pessoa; O resto do ciclo (#273) começa recolhido; a busca abre todos
-  const recolheDoBloco = useBlocosRecolhidos(buscando);
+  const recolheDoBloco = useBlocosRecolhidos(buscando, deFolga);
   const nComPrazoHoje = comPrazoHoje(cards.meus, hoje).length;
   const minhaPauta = (pauta?.hoje ?? []).filter((i) => casa(i.card, busca));
   const proximos = (pauta?.proximos ?? []).filter((i) => casa(i.card, busca));
