@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { conectoresDe } from '../servidor/conectores.mjs';
 import { conectoresLidos, haTelaDeFilmes, SEM_CONECTORES, TODOS_OS_CONECTORES } from '../src/modelo/conectores';
 import { cicloDoRoteiro, frasesDoCiclo } from '../src/modelo/cicloDoRoteiro';
+import { decidirOBotao, type EstadoDaRevisao } from '../src/modelo/botaoDaRevisao';
 import { quandoDoRoteiro } from '../src/modelo/hoje';
 import { paginasQueVe } from '../src/modelo/paginasDaConfiguracao';
 import { PAPEIS_INICIAIS, permissoesDoPapel } from '../src/modelo/papeis';
@@ -162,6 +163,33 @@ describe('as páginas da Configuração sem conectores', () => {
     expect(nomes({ trello: false, filmes: false, teams: true })).toEqual(['Pessoas e papéis', 'Atrações', 'Edição', 'Arte', 'Praças', 'Teams', 'Sistema']);
     // com o Trello, a página continua (para onde vai o card do filme), como sempre
     expect(nomes({ trello: true, filmes: false, teams: true })).toEqual(nomes());
+  });
+});
+
+describe('o ícone da página das praças (#582)', () => {
+  const admin = permissoesDoPapel('admin', PAPEIS_INICIAIS);
+  const pagina = (trello: boolean) => paginasQueVe(admin, { trello, filmes: true, teams: true }).find((p) => p.id === 'trello')!;
+
+  it('com o Trello, o logo dele; sem ele, o ícone do lugar', () => {
+    expect(pagina(true).icone).toBe('trello');
+    expect(pagina(false).icone).not.toBe('trello');
+  });
+});
+
+describe('o botão da revisão (#582)', () => {
+  const revisao = (trelloConectado: boolean, mais: Partial<EstadoDaRevisao> = {}): EstadoDaRevisao => ({
+    envio: undefined, envioAoTrello: true, trelloConectado, tour: false, leitura: false, liberado: true, v2: true, naProducao: false, ordem: [],
+    eu: { email: 'bia@exemplo.com', roteiro: 'atual' }, presenca: {}, complexidade: 'Média', atalho: 'Ctrl+Enter', ...mais,
+  });
+
+  it('com o Trello, o logo dele; sem ele, nenhum', () => {
+    expect(decidirOBotao(revisao(true))).toMatchObject({ rotulo: 'Atualizar', icone: 'trello' });
+    expect(decidirOBotao(revisao(false))).toMatchObject({ rotulo: 'Atualizar', icone: null });
+  });
+
+  it('a pergunta da produção não cita o Trello sem ele', () => {
+    expect(decidirOBotao(revisao(true, { naProducao: true })).dica).toMatch(/Trello/);
+    expect(decidirOBotao(revisao(false, { naProducao: true })).dica).not.toMatch(CITA);
   });
 });
 

@@ -60,3 +60,10 @@ variáveis do stack), a demonstração não mostra o "Pode apagar do Portainer" 
 `src/modelo/botaoDaRevisao.ts`, que guarda esta decisão no botão: o Enviar existe com o envio ao Trello ligado, no
 exemplo do tour e na versão que herdou a Produção (#426), mesmo sem o Trello; sem o Trello configurado, nem a barra do
 polegar nem o aviso do envio falam dele.
+
+**A Fila e o card que já existe (#571).** O roteiro aprovado continua virando card e entrando na Fila ao mesmo tempo
+(#426). O que muda: ele deixa de contar na Fila (e de ser o próximo da tecla R) quando a Produção dele é entregue. A
+revisão que falta não some: o roteiro fica na lista da Fila, e o card mostra "falta revisar" no Chegou e no card
+aberto, com o caminho para a revisão, enquanto o envio do roteiro estiver "herdado". O Produzir continua livre antes da
+revisão. As opções recusadas pelo usuário: o Produzir só depois da revisão (prende a arte ao revisor) e deixar como
+estava (o número da Fila parado, lido como ruído nos testes).

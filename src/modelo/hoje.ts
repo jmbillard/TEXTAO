@@ -9,6 +9,7 @@ import { atrasou, diaEHoraDoPrazo, diaEscrito, ehPrazo, horaCurta } from './praz
 import { DIA_SEM_HORARIO, turnoDaArteNoDia, type EscalaDaArte, type NoDiaDaArte } from './escalaDaArte.ts';
 import { cargaDosCards, type CargaDosCards } from './visoesDasProducoes.ts';
 import type { TurnoDaEscala } from './escala.ts';
+import type { DiaNaEscala } from './minhaEscala.ts';
 import type { Area } from './areas.ts';
 import type { EstadoDoCiclo } from './cicloDoRoteiro.ts';
 import { ondeProduz } from './conectores.ts';
@@ -109,8 +110,24 @@ export function lerBlocosRecolhidos(texto: string | null): BlocosRecolhidos {
   return certo;
 }
 
-/** O bloco está recolhido? A escolha da pessoa; sem ela, o começo do bloco. */
-export const blocoRecolhido = (guardados: BlocosRecolhidos, id: IdDoBloco) => guardados[id] ?? COMECAM_RECOLHIDOS.includes(id);
+/** Os blocos que, no dia de folga (#570), começam recolhidos, seja qual for a escolha guardada: o Chegou. */
+const RECOLHIDOS_NA_FOLGA: readonly IdDoBloco[] = ['chegou'];
+export const recolheNaFolga = (id: IdDoBloco) => RECOLHIDOS_NA_FOLGA.includes(id);
+
+/** O dia da pessoa no Hoje (#570): de folga, e o que ela abriu ou recolheu só neste dia. */
+export type DiaDosBlocos = { deFolga: boolean; doDia: BlocosRecolhidos };
+
+/** O bloco está recolhido? A escolha da pessoa; sem ela, o começo do bloco. No dia de folga, o Chegou começa recolhido
+    e o abrir vale só no dia (#570). */
+export function blocoRecolhido(guardados: BlocosRecolhidos, id: IdDoBloco, dia?: DiaDosBlocos): boolean {
+  if (dia?.deFolga && recolheNaFolga(id)) return dia.doDia[id] ?? true;
+  return guardados[id] ?? COMECAM_RECOLHIDOS.includes(id);
+}
+
+/** A pessoa está de folga hoje (#570): o dia dela na escala da arte é folga. O plantão é dia trabalhado; as férias e a
+    ausência não entram. */
+export const deFolgaHoje = (minhas: readonly { equipe: string; dias: readonly DiaNaEscala[] }[] | undefined, hoje: string) =>
+  !!minhas?.some((m) => m.equipe === 'arte' && m.dias.some((d) => d.dia === hoje && d.estado === 'folga'));
 
 /** A pessoa recolheu ou abriu o bloco. */
 export const alternarBlocoRecolhido = (guardados: BlocosRecolhidos, id: IdDoBloco): BlocosRecolhidos => ({ ...guardados, [id]: !blocoRecolhido(guardados, id) });
@@ -482,14 +499,47 @@ export function panoramaDoDia(cards: readonly CardDaProducao[], { designer, hoje
     não estar (a folga, as férias, fora do padrão, sem escala). */
 export type DiaDaPessoa = { trabalha: true; turno: string; inicio: string | null; fim: string | null } | { trabalha: false; motivo: Extract<NoDiaDaArte, { trabalhou: false }>['motivo'] };
 
-/** Uma linha d'A equipe hoje: a pessoa (o nome de designer, como nos cards), se é você, o dia e a carga. */
+/**
+ * O trabalho por entregar em A equipe hoje (#573, no lugar do "N em andamento" do #274): os cards na Entrada e os em
+ * Produzindo, cada um pela etapa (o atrasado segue na etapa dele; `atrasadas` é a parte deles que passou do prazo), as
+ * artes dos cards (as feitas e todas, as alterações juntas, como a conta das artes do card) e quantos cards têm mais de
+ * um designer.
+ */
+export interface TrabalhoNaEquipe {
+  entrada: number;
+  produzindo: number;
+  atrasadas: number;
+  artes: { feitas: number; total: number };
+  divididos: number;
+}
+
+/** Uma linha d'A equipe hoje: a pessoa (o nome de designer, como nos cards), se é você, o dia, a carga (a barrinha) e o
+    trabalho, com os outros designers dos cards dela (`com`). */
 export interface PessoaDaEquipe {
   nome: string;
   email: string;
   voce: boolean;
   hoje: DiaDaPessoa;
   carga: CargaDosCards;
+  trabalho: TrabalhoNaEquipe & { com: string[] };
 }
+
+/** O trabalho de uma lista de cards: só os por entregar, cada card uma vez. O card entregue não conta artes (#382). */
+function trabalhoDosCards(cards: readonly CardDaProducao[], agora: number): TrabalhoNaEquipe {
+  const andando = cards.filter((c) => c.etapa === 'entrada' || c.etapa === 'produzindo');
+  const total = (c: CardDaProducao) => c.artes.aProduzir ?? 0;
+  return {
+    entrada: andando.filter((c) => c.etapa === 'entrada').length,
+    produzindo: andando.filter((c) => c.etapa === 'produzindo').length,
+    atrasadas: andando.filter((c) => atrasou(c, agora)).length,
+    artes: { feitas: andando.reduce((n, c) => n + Math.min(c.artes.entregues, total(c)), 0), total: andando.reduce((n, c) => n + total(c), 0) },
+    divididos: andando.filter((c) => c.designers.length > 1).length,
+  };
+}
+
+/** O total d'A equipe hoje (#573): os cards com designer por entregar, cada um uma vez, o de dois designers também.
+    Produzindo fecha com o "produzindo" do Panorama. */
+export const trabalhoDaEquipe = (cards: readonly CardDaProducao[], agora: number = Date.now()): TrabalhoNaEquipe => trabalhoDosCards(cards.filter((c) => c.designers.length > 0), agora);
 
 /** Está fora hoje (a folga, as férias, o dia fora do padrão), com o padrão marcado; sem escala nenhuma, não se sabe. */
 export const foraHoje = (d: DiaDaPessoa) => !d.trabalha && d.motivo !== 'sem-padrao';
@@ -498,8 +548,9 @@ const horaDoTurno = (instante: string | null) => (instante ? horaCurta(instante.
 
 /**
  * A equipe hoje (#274, histórias 19 e 20), pela escala da arte: de cada pessoa da arte (`pessoas`, na ordem de quem
- * chama), o turno de hoje (a troca e o plantão valem sobre o padrão, `turnoDaArteNoDia`), a folga e a carga (os cards
- * dela em andamento, `cargaDosCards`). Quem está fora hoje com card atrasado vem primeiro, à vista; os outros, na ordem.
+ * chama), o turno de hoje (a troca e o plantão valem sobre o padrão, `turnoDaArteNoDia`), a folga, a carga (a barrinha,
+ * `cargaDosCards`) e o trabalho (#573: a Entrada à parte de Produzindo e as artes; o card de dois designers conta para
+ * cada um). Quem está fora hoje com card atrasado vem primeiro, à vista; os outros, na ordem.
  */
 export function equipeDoDia(
   pessoas: readonly { nome: string; email: string }[],
@@ -510,7 +561,10 @@ export function equipeDoDia(
   const linhas = pessoas.map((p): PessoaDaEquipe => {
     const n = turnoDaArteNoDia(p.email, dia, escala, turnos);
     const hoje: DiaDaPessoa = n.trabalhou ? { trabalha: true, turno: n.turno?.nome ?? DIA_SEM_HORARIO, inicio: horaDoTurno(n.inicio), fim: horaDoTurno(n.fim) } : { trabalha: false, motivo: n.motivo };
-    return { nome: p.nome, email: p.email, voce: p.email.trim().toLowerCase() === minha, hoje, carga: cargaDosCards(cards.filter((c) => ehDele(c, p.nome)), agora) };
+    const dela = cards.filter((c) => ehDele(c, p.nome));
+    const trabalho = trabalhoDosCards(dela, agora);
+    const com = [...new Set(dela.filter((c) => c.etapa === 'entrada' || c.etapa === 'produzindo').flatMap((c) => c.designers.filter((d) => nomeComparavel(d) !== nomeComparavel(p.nome))))];
+    return { nome: p.nome, email: p.email, voce: p.email.trim().toLowerCase() === minha, hoje, carga: cargaDosCards(dela, agora), trabalho: { ...trabalho, com } };
   });
   const avista = (p: PessoaDaEquipe) => foraHoje(p.hoje) && p.carga.atrasadas > 0;
   return [...linhas.filter(avista), ...linhas.filter((p) => !avista(p))];

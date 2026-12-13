@@ -147,6 +147,8 @@ interface Props {
   edicao?: boolean;
   /** a volta da tela do roteiro aberta pelo card (#252): a rolagem de antes e o card aberto de novo */
   volta?: Volta | null;
+  /** #573: os filtros que chegam ligados (o número do Panorama do Hoje), no lugar dos lembrados, e lembrados daí */
+  filtros?: FiltrosDasProducoes;
 }
 
 /** A pauta lida para as Produções da edição: as linhas (o card aberto acha nelas a claquete), quem é a pessoa e a escala. */
@@ -1303,7 +1305,7 @@ export function useEtapaDoCard({ designer, aplicar, reler }: { designer: string 
   return { recusa, setRecusa, indo, comIndo, desfazivel, setDesfazivel, mudar, juntar, sair, desfazer, acoes, caixinha };
 }
 
-export function Producoes({ topo, edicao = false, volta = null }: Props) {
+export function Producoes({ topo, edicao = false, volta = null, filtros: filtrosDaChegada }: Props) {
   // #507: a tela que já estava lida nesta aba (a tela começa com ela); na volta da revisão, também como estava (as praças
   // abertas, a medida delas e a rolagem, sem a cascada da chegada)
   const [lembrada] = useState(() => telasLembradas.get(edicao) ?? null);
@@ -1405,7 +1407,10 @@ export function Producoes({ topo, edicao = false, volta = null }: Props) {
   // o instante em que um filtro vale, com o deslize de todos os cards (#217, como na Fila)
   const [refiltrou, setRefiltrou] = useState(false);
   // os filtros "sem designer" e "meus cards" (#217), lembrados por pessoa; valem na tela inteira
-  const [filtros, setFiltros] = useState<FiltrosDasProducoes>(filtrosDasProducoes);
+  const [filtros, setFiltros] = useState<FiltrosDasProducoes>(() => filtrosDaChegada ?? filtrosDasProducoes());
+  useEffect(() => {
+    if (filtrosDaChegada) void lembrarFiltrosDasProducoes(filtrosDaChegada);
+  }, [filtrosDaChegada]);
   // as praças abertas de antes do "meus cards" (#266), para voltar a elas ao desligar
   const antesDosMeus = useRef<readonly string[] | null>(null);
   const mudarOsFiltros = (novos: FiltrosDasProducoes) => {

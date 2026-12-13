@@ -46,14 +46,15 @@ export interface InstanciaDasPaginas {
 }
 const COM_TUDO: InstanciaDasPaginas = { trello: true, filmes: true, teams: true };
 
-/** O nome da página nesta instância: sem o Trello, a "Trello e praças" é só "Praças" (as praças são do PROMeiro). */
+/** O nome da página nesta instância: sem o Trello, a "Trello e praças" é só "Praças" (as praças são do PROMeiro), e o
+    ícone (`paginasQueVe`) deixa de ser o logo do Trello (#582). */
 export const nomeDaPagina = (p: Pick<PaginaDaConfiguracao, 'id' | 'nome'>, { trello }: Pick<InstanciaDasPaginas, 'trello'> = COM_TUDO): string => (p.id === 'trello' && !trello ? 'Praças' : p.nome);
 
 /** As páginas que a pessoa vê, na ordem da coluna, com o nome desta instância. Nenhuma: a Configuração não aparece para
     ela. Sem o Trello e sem a tela dos Filmes (#436), a página dos Filmes não tem o que configurar e sai; sem o Teams
     (#437), a dele. */
 export const paginasQueVe = (permissoes: readonly string[], instancia: InstanciaDasPaginas = COM_TUDO): PaginaDaConfiguracao[] =>
-  PAGINAS_DA_CONFIGURACAO.filter((p) => p.permissoes.some((x) => permissoes.includes(x)) && (p.id !== 'filmes' || instancia.trello || instancia.filmes) && (p.id !== 'teams' || instancia.teams)).map((p) => (nomeDaPagina(p, instancia) === p.nome ? p : { ...p, nome: nomeDaPagina(p, instancia) }));
+  PAGINAS_DA_CONFIGURACAO.filter((p) => p.permissoes.some((x) => permissoes.includes(x)) && (p.id !== 'filmes' || instancia.trello || instancia.filmes) && (p.id !== 'teams' || instancia.teams)).map((p) => (nomeDaPagina(p, instancia) === p.nome ? p : { ...p, nome: nomeDaPagina(p, instancia), icone: p.id === 'trello' ? 'pino' : p.icone }));
 
 /** A página que abre: a pedida, se a pessoa a vê; senão, a primeira dela; null quando não vê nenhuma. */
 export function paginaQueAbre(pedida: string | undefined, permissoes: readonly string[], instancia: InstanciaDasPaginas = COM_TUDO): IdDaPagina | null {

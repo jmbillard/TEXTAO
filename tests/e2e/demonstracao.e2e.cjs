@@ -300,6 +300,10 @@ async function escreverEMandar(navegador, url) {
   await capturar(p, '05-escrevendo-escuro');
   await p.click('.escrita-mandar');
   await p.waitForSelector('.escrita-aprovacao[data-aprovacao="em-aprovacao"]', { timeout: 10000 });
+  // #588: na folha, o clique em Roteiros, no topo, leva à lista e muda o endereço
+  await p.click('.barra-topo a.topo-roteiros');
+  await p.waitForSelector('.roteiros-escritos .ficha', { timeout: 15000 });
+  assert.ok(!p.url().includes(`/roteiros/${ID}`), `o topo leva da folha à lista de roteiros (${p.url()})`);
   assert.deepEqual(erros, []);
   await ctx.close();
 }
@@ -607,13 +611,17 @@ const TELAS_DA_VARREDURA = [
   ['as Campanhas', NARA, '#/campanhas'],
   ['a Pauta', PAULA, `#/pauta/dia/${hoje}`],
   ['o Montar a pauta', PAULA, '#/pauta/montar'],
+  ['a conferência do publicar', PAULA, '#/pauta/montar', async (p) => (await p.getByRole('button', { name: /Conferir e publicar/ }).click(), p.waitForSelector('.conferir', { timeout: 20000 }))],
+  ['as Duplicadas', BENTO, '#/cadastros/duplicadas'],
+  ['os Padeiros', BENTO, '#/cadastros/padeiros'],
+  ['a Correção de grafia', BENTO, '#/configuracao/grafia'],
   ['o endereço dos Filmes', TEO, '#/filmes'],
   ...['pessoas', 'atracoes', 'edicao', 'arte', 'filmes', 'trello', 'teams', 'sistema', 'historico', 'portainer', 'andamento'].map((pagina) => [`a Configuração › ${pagina}`, BENTO, `#/configuracao/${pagina}`]),
   ['o menu do perfil', TEO, '', async (p) => (await p.click('.perfil-botao'), p.waitForSelector('.perfil-painel'))],
   ['o cartão dos atalhos', TEO, '#/designer', async (p) => (await p.locator('.botao-atalhos').click(), p.waitForSelector('.atalhos-cartao'))],
 ];
 /** As que também são varridas no celular. */
-const NO_CELULAR = ['o Hoje do designer', 'os Roteiros', 'a folha', 'a Fila', 'a revisão', 'as Produções da arte', 'o card aberto', 'a Pauta', 'a Configuração › trello', 'a Configuração › sistema', 'o menu do perfil'];
+const NO_CELULAR = ['o Hoje do designer', 'os Roteiros', 'a folha', 'a Fila', 'a revisão', 'as Produções da arte', 'o card aberto', 'a Pauta', 'a Configuração › trello', 'a Correção de grafia', 'os Padeiros', 'a Configuração › sistema', 'o menu do perfil'];
 
 /**
  * A varredura (#436): nenhuma tela da demonstração cita o Trello ou o Teable (sem conector, nada fala dele), nem "Globo"
@@ -628,6 +636,8 @@ async function nadaDeConectorNemDeNomeReal(navegador, url) {
   for (const [modo, opcoes] of [['computador', {}], ['celular', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }]]) {
     for (const [nome, quem, hash, antes] of TELAS_DA_VARREDURA) {
       if (modo === 'celular' && !NO_CELULAR.includes(nome)) continue;
+      // TELAS=<regex do nome>: só as telas que casam (para conferir depressa, com a máquina cheia)
+      if (process.env.TELAS && !new RegExp(process.env.TELAS).test(nome)) continue;
       const { ctx, p, erros } = await abrir(navegador, url, hash, quem, opcoes);
       // dentro da demonstração (a etiqueta existe; na folha, a barra do topo pode estar fora da janela)
       await p.waitForSelector('.etiqueta-da-demo', { state: 'attached', timeout: 20000 });
@@ -637,6 +647,9 @@ async function nadaDeConectorNemDeNomeReal(navegador, url) {
       await p.waitForTimeout(500);
       for (const a of await citacoes(p, proibido)) achados.push(`${nome} (${modo}) · ${a}`);
       assert.equal(await p.getByText('Esta tela não abriu').count(), 0, `${nome} (${modo}): a tela abriu`);
+      // #582: o logo do Trello é imagem (não tem texto): sem o Trello, nenhuma tela o desenha, e nenhum card diz "sem card"
+      assert.equal(await p.locator('.logo-do-trello').count(), 0, `${nome} (${modo}): sem o logo do Trello`);
+      assert.equal(await p.locator('.prod-sem-card, .prod-leve-sem-card').count(), 0, `${nome} (${modo}): sem "sem card"`);
       assert.deepEqual(erros, [], `${nome} (${modo})`);
       telas += 1;
       await ctx.close();
