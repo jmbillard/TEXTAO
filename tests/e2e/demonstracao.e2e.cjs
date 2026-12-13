@@ -938,7 +938,7 @@ async function osPassosDeCadaTela(navegador, url, soDe = null) {
     await ctx.close();
   }
   if (soDe) return;
-  const todos = Object.entries(cat).filter(([tela]) => !TELAS_FORA_DA_DEMO.includes(tela)).flatMap(([tela, passos]) => passos.map((x) => `${tela}/${x.id}`)).filter((x) => !PASSOS_SO_NO_COMPUTADOR_DA_REVISAO.includes(x));
+  const todos = Object.entries(cat).filter(([tela]) => !TELAS_FORA_DA_DEMO.includes(tela)).flatMap(([tela, passos]) => passos.filter((x) => !x.foraDaDemo).map((x) => `${tela}/${x.id}`)).filter((x) => !PASSOS_SO_NO_COMPUTADOR_DA_REVISAO.includes(x));
   assert.deepEqual(todos.filter((x) => !visto.has(x)), [], 'todo passo do catálogo apareceu na tela para alguém (a âncora existe)');
   assert.deepEqual(Object.keys(cat).sort(), [...TELAS_COM_TOUR].sort(), 'as telas com tour');
 }
