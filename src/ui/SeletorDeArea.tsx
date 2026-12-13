@@ -428,9 +428,11 @@ export function CaminhosDoTopo({ hoje, agenda, producoes, producoesEm = '#/desig
             onTouchStart={() => adiantarTela(telaDoCaminho(c.id))}
             onClick={(e) => {
               e.preventDefault();
-              // o aviso da conversa (#246) leva ao card com o painel aberto
-              if (c.id === 'producoes' && chamado) pedirConversa(chamado.id);
-              if (!agora || dentro) c.ir();
+              // o aviso da conversa (#246) leva ao card com o painel aberto; nas Produções de outra área (#587: o caminho
+              // aberto com o clique que leva às do papel), o card abre ali mesmo, sem trocar de lista
+              const conversa = c.id === 'producoes' && !!chamado;
+              if (conversa) pedirConversa(chamado.id);
+              if (!agora || (dentro && !conversa)) c.ir();
             }}
           >
             <span className="caminho-icone">

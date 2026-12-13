@@ -324,15 +324,16 @@ async function noCard(navegador, s, { tema, celular }) {
         } else {
           // o administrador sem a ligação: a linha do tempo diz quem mudou na lista
           await p.waitForFunction(() => /mudou a arte na lista: ARTE FEITA NO TRELLO → ARTE ACERTADA NA LISTA/.test(document.querySelector('[role="dialog"]')?.textContent ?? ''), null, { timeout: 8000 });
-          // e a bolinha marca
+          // e a bolinha marca, com o Desfazer da marca (#565): a caixinha passa a ser a da marca, e o Desfazer desmarca
           await secao.locator(`li.pa-arte[data-arte="${novo}"] button.b`).click();
           await secao.locator(`li.pa-arte.marcada[data-arte="${novo}"]`).waitFor({ timeout: 5000 });
-          await secao.locator(`li.pa-arte[data-arte="${novo}"] button.b`).click();
+          await p.locator('.desfazer', { hasText: 'Pronta' }).getByRole('button', { name: 'Desfazer' }).click();
           await secao.locator(`li.pa-arte.marcada[data-arte="${novo}"]`).waitFor({ state: 'detached', timeout: 5000 });
         }
         await capturar(p, `0${visao === 'designer' ? 7 : 8}-card-${visao}-renomeada-${nome}`);
-        // de volta, para a próxima rodada (a caixinha que já fechou: o mesmo pedido do desfazer)
-        await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click().catch(() => {});
+        // de volta, para a próxima rodada (a caixinha que já fechou, ou a do administrador, que ficou com a marca: o mesmo
+        // pedido do desfazer)
+        if (visao !== 'admin') await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click().catch(() => {});
         await secao.locator(`li.pa-arte[data-arte="${primeira}"]`).waitFor({ timeout: 5000 }).catch(async () => {
           await como(s, email)('/producoes/renomear-arte', { method: 'POST', body: JSON.stringify({ producao: s.db.prepare('SELECT id FROM producoes WHERE claquete = ?').get(visao === 'admin' ? A_MAO : CLAQUETE).id, arte: novo, nome: primeira, desfazer: true }) });
         });

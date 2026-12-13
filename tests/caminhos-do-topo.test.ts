@@ -278,4 +278,16 @@ describe('os caminhos do topo', () => {
     expect(ir).toHaveBeenCalled();
     avisos.cards = {};
   });
+
+  it('#587: nas Produções de outra área, o aviso da conversa abre o card ali mesmo, sem levar às Produções do papel', async () => {
+    avisos.cards = { 'prod-2': { n: 1, claquete: 'Festa na Praça 16/12' } };
+    pedidos.conversa = [];
+    const ir = vi.fn();
+    await montar({ ...todos, producoes: ir, atual: 'producoes', dentro: true });
+    await quadros(() => caixa.querySelector('.topo-producoes .caminho-aviso') !== null);
+    act(() => caixa.querySelector<HTMLAnchorElement>('a.topo-producoes')!.click());
+    expect(pedidos.conversa).toEqual(['prod-2']);
+    expect(ir).not.toHaveBeenCalled();
+    avisos.cards = {};
+  });
 });
