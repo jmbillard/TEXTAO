@@ -1600,7 +1600,7 @@ export async function conectar(perfil: Pessoa | null): Promise<Conexao> {
 import type { SecaoDaDuplicada } from '../modelo/duplicadas';
 import type { Etapa, PainelDaMeta } from '../modelo/andamento';
 import { type ClaqueteParaEscolher, type DeForaDaPauta, type DiaDaPauta, type FiltroDaPauta, type LeituraDaPauta, type LinhaDaPauta, type SemanaDaPauta, type Turno } from '../modelo/pauta';
-import type { AusenciaMarcada, EdicaoDoDia, ItemQuePrecisa, PanoramaDoDia, PautaDeAmanha, PessoaDaEquipe, ProximoDoEditor, RoteirosDoRedator } from '../modelo/hoje';
+import type { AusenciaMarcada, EdicaoDoDia, ItemQuePrecisa, PanoramaDoDia, PautaDeAmanha, PessoaDaEquipe, ProximoDoEditor, RoteirosDoRedator, TrabalhoNaEquipe } from '../modelo/hoje';
 import type { EquipeDaEscala, EscalaDaEquipe, MinhaEscala } from '../modelo/minhaEscala';
 import type { DiaDaEscala, PosicaoDaEscala, TurnoDaEscala } from '../modelo/escala';
 import type { EscalaDaArte, ExcecaoDaArte, PadraoDaArte } from '../modelo/escalaDaArte';
@@ -2343,6 +2343,8 @@ export interface LeituraDoHoje {
       A equipe hoje (pela escala da arte) e os designers ativos, para o Atribuir */
   panorama?: PanoramaDoDia;
   equipe?: PessoaDaEquipe[];
+  /** #573: o total d'A equipe hoje, cada card uma vez (o de dois designers também) */
+  totalDaEquipe?: TrabalhoNaEquipe;
   designers?: string[];
   /** a Minha escala (#320): as equipes da pessoa (as abas da escala da equipe) e, de cada escala que ela tem (a da arte,
       a da edição), a semana e os próximos plantões; sem escala, não vem */
