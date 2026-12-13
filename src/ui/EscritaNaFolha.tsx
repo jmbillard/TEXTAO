@@ -641,6 +641,8 @@ export interface EnviarDaBarra {
   enviado: boolean;
   /** o que o botão diz no lugar do Enviar (#425: "Mandar para aprovar") */
   rotulo?: string;
+  /** o nome curto à vista no botão (#590: "Mandar"); sem ele, "Enviar" */
+  nome?: string;
 }
 
 /**
@@ -752,6 +754,7 @@ export function BarraDoPolegar({ editor, escreve, pronto, programa, comentar, en
             {enviar && (
               <button type="button" className="botao primario polegar-enviar" aria-label={enviar.rotulo ?? (enviar.enviado ? 'Enviar a versão nova' : 'Enviar para a fila')} title={enviar.rotulo ?? (enviar.enviado ? 'Enviar a versão nova' : 'Enviar para a fila')} disabled={!enviar.pode} onClick={(e) => enviar.abrir(e.currentTarget)}>
                 <Icone nome="subir" tam={17} traco={2} />
+                <span>{enviar.nome ?? 'Enviar'}</span>
               </button>
             )}
           </span>

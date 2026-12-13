@@ -32,6 +32,8 @@ export interface TourDaTela {
   /** O nome da tela, para o leitor de tela ("Tour: Produções"). */
   nome: string;
   passos: readonly PassoDaTela[];
+  /** O seletor de onde o cursor volta quando o tour sai (terminado ou pulado): o tour leva o foco para os botões dele. */
+  focoAoSair?: string;
 }
 
 /** Um tour tem no máximo este tanto de passos na tela (os primeiros que cabem e o último). */
@@ -63,6 +65,8 @@ export const TOURS_DAS_TELAS: Record<TelaDoTour, TourDaTela> = {
   },
   escrita: {
     nome: 'Folha de escrita',
+    // #590: a folha abre com o cursor no texto; depois do tour, ele volta para lá
+    focoAoSair: '.texto-escrita[contenteditable="true"]',
     passos: [
       { id: 'folha', etapa: 'a folha', texto: 'A folha do roteiro: em cima, o título e a praça; o texto vem logo abaixo.', ancora: '.folha-escrita-cabeca' },
       { id: 'texto', etapa: 'escrever', texto: 'Escreva uma linha aqui. O Enter abre um trecho novo.', ancora: '.texto-escrita[contenteditable="true"]' },

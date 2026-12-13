@@ -16,6 +16,9 @@
 //   reabre e o recomeçar zera; cada passo de cada tela tem a âncora na tela (se uma some, falha), o tour segue o papel
 //   (a Helena recebe o aprovar, o Téo não) e cabe no celular, no claro e no escuro. Nos fluxos de antes, as pessoas
 //   entram com os tours já vistos (o `abrir` marca), para o tour não ficar na frente.
+// - o primeiro roteiro (#590), no computador e no celular: depois do tour da folha, o cursor volta ao texto e o que se
+//   digita entra; o Mandar sem título e sem praça deixa os dois marcados na folha depois de o aviso sumir; no celular, o
+//   mandar tem o nome à vista e o "···" só tem o descartar.
 // - o acabamento (#436): a varredura das telas, no computador e no celular, falha se o texto da página (ou um title, um
 //   aria-label ou um placeholder) citar o Trello, o Teable, o n8n, o Portainer, o GitHub, o Teams (#437), "Globo" ou
 //   outro nome real do vocabulário embutido; a
@@ -302,6 +305,104 @@ async function escreverEMandar(navegador, url) {
   await p.waitForSelector('.escrita-aprovacao[data-aprovacao="em-aprovacao"]', { timeout: 10000 });
   assert.deepEqual(erros, []);
   await ctx.close();
+}
+
+/* ---------- o primeiro roteiro (#590) ---------- */
+
+/** O Novo roteiro do Hoje abre a folha em branco, pronta (o tour do Hoje, se aparecer, sai antes). */
+async function novoRoteiroPeloHoje(p) {
+  await fecharOTourDeAntes(p);
+  await p.locator('.novo-roteiro').first().click();
+  await p.waitForSelector('.folha-escrita:not(.chegando)', { timeout: 60000 });
+}
+
+/** Anda pelo tour aberto com o Próximo até o Terminar (a geometria de cada passo é conferida no `osPassosDeCadaTela`). */
+async function terminarOTour(p) {
+  for (let n = 0; n < 8; n++) {
+    await passoNaTela(p);
+    const botao = p.locator('.tour-pe .botao.primario');
+    const ultimo = (await botao.innerText()) === 'Terminar';
+    await botao.click();
+    if (ultimo) break;
+  }
+  await semTour(p);
+}
+
+/** O tour terminou: o cursor está no texto, e o que se digita entra. */
+async function digitarDepoisDoTour(p, onde, frase) {
+  const noTexto = await p.waitForFunction(() => document.activeElement?.closest('.texto-escrita') !== null, null, { timeout: 5000 }).then(() => true, () => false);
+  assert.ok(noTexto, `${onde}: depois do tour, o cursor volta ao texto (o foco ficou em ${await p.evaluate(() => document.activeElement?.tagName)})`);
+  await p.keyboard.type(frase, { delay: 6 });
+  assert.ok((await p.locator('.texto-escrita').innerText()).includes(frase), `${onde}: o que se digita depois do tour entra no texto`);
+}
+
+/** Mandar sem título e sem praça: o aviso diz o que falta, some, e os dois continuam marcados na folha. */
+async function mandarSemTituloNemPraca(p, onde, mandar) {
+  await p.waitForSelector('.escrita-salvo[data-salvamento="salvo"]', { timeout: 10000 });
+  await p.locator(`${mandar}:not([disabled])`).click();
+  const aviso = p.locator('.avisos .aviso', { hasText: 'Faltam o título e a praça' });
+  await aviso.waitFor({ timeout: 5000 });
+  await aviso.waitFor({ state: 'detached', timeout: 15000 });
+  assert.ok(await p.evaluate(() => document.activeElement?.matches('.folha-escrita-titulo')), `${onde}: o foco vai para o título`);
+  assert.equal(await p.locator('.folha-escrita-titulo[data-atencao][aria-invalid="true"]').count(), 1, `${onde}: o título que falta fica marcado depois do aviso`);
+  assert.equal(await p.locator('.folha-escrita-praca[data-atencao]').count(), 1, `${onde}: a praça que falta fica marcada depois do aviso`);
+  const fundo = await p.locator('.folha-escrita-titulo').evaluate((el) => getComputedStyle(el).backgroundColor);
+  assert.notEqual(fundo, 'rgba(0, 0, 0, 0)', `${onde}: o título marcado tem o fundo tingido`);
+}
+
+async function descartarPeloMenu(p) {
+  await p.locator('.escrita-menu .mais-acoes').click();
+  await p.locator('.escrita-descartar').click();
+  await p.waitForFunction(() => !document.querySelector('.folha-escrita'), null, { timeout: 10000 });
+}
+
+async function oPrimeiroRoteiro(navegador, url) {
+  // no computador: a Marina (que ainda não viu a folha depois do recomeçar) começa um roteiro, e o tour começa sozinho
+  {
+    const onde = 'o primeiro roteiro no computador';
+    const { ctx, p, erros } = await abrir(navegador, url, '', MARINA, { comTour: true });
+    await novoRoteiroPeloHoje(p);
+    // na máquina cheia, a folha pode levar mais que a espera do tour para assentar, e ele não começa: o "?" o reabre
+    if (!(await passoNaTela(p, 20000).catch(() => null))) await reabrirPeloInterrogacao(p);
+    await terminarOTour(p);
+    await digitarDepoisDoTour(p, onde, 'A COZINHA ABRE NO SÁBADO.');
+    await mandarSemTituloNemPraca(p, onde, '.escrita-barra .escrita-mandar');
+    await capturar(p, '06-mandar-sem-titulo-nem-praca-escuro');
+    // escrito o título, a marca dele sai; a da praça fica até ela ser escolhida
+    await p.keyboard.type('Primeiro roteiro', { delay: 6 });
+    await p.waitForFunction(() => !document.querySelector('.folha-escrita-titulo[data-atencao]'), null, { timeout: 5000 });
+    assert.equal(await p.locator('.folha-escrita-praca[data-atencao]').count(), 1, `${onde}: a praça continua marcada`);
+    await escolherNoBalao(p.locator('.folha-escrita-praca'), 'RJ');
+    await p.waitForFunction(() => !document.querySelector('.folha-escrita-praca[data-atencao]'), null, { timeout: 5000 });
+    await descartarPeloMenu(p);
+    assert.deepEqual(erros, [], onde);
+    await ctx.close();
+  }
+  // no celular: o tour reaberto pelo menu do perfil, e o mandar da barra do polegar
+  {
+    const onde = 'o primeiro roteiro no celular';
+    const { ctx, p, erros } = await abrir(navegador, url, '', MARINA, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    await novoRoteiroPeloHoje(p);
+    await p.click('.perfil-botao');
+    await p.locator('.perfil-painel [data-tour="desta-tela"]').click();
+    await terminarOTour(p);
+    await digitarDepoisDoTour(p, onde, 'ESCRITO NO ÔNIBUS.');
+    const mandar = p.locator('.barra-do-polegar .polegar-enviar');
+    assert.equal((await mandar.innerText()).trim(), 'Mandar', `${onde}: o mandar tem o nome à vista`);
+    assert.equal(await mandar.getAttribute('aria-label'), 'Mandar para aprovar', `${onde}: e o nome inteiro para o leitor de tela`);
+    // o "···" é o menu do roteiro, não o mandar
+    const mais = p.locator('.escrita-menu .mais-acoes');
+    assert.doesNotMatch((await mais.getAttribute('aria-label')) ?? '', /mandar|aprovar/i, `${onde}: o "···" não se chama mandar`);
+    await mais.click();
+    assert.deepEqual(await p.locator('.escrita-menu [role="menuitem"]').allInnerTexts().then((t) => t.map((x) => x.split('\n')[0].trim())), ['Descartar o roteiro'], `${onde}: o "···" só tem o descartar`);
+    await mais.click();
+    await capturar(p, '07-mandar-no-celular-escuro');
+    await mandarSemTituloNemPraca(p, onde, '.barra-do-polegar .polegar-enviar');
+    await capturar(p, '08-mandar-sem-titulo-nem-praca-celular-escuro');
+    await descartarPeloMenu(p);
+    assert.deepEqual(erros, [], onde);
+    await ctx.close();
+  }
 }
 
 async function aprovar(navegador, url) {
@@ -801,6 +902,12 @@ async function principal() {
       console.log(`ok: a varredura de ${telas} telas (computador e celular)`);
       return;
     }
+    // SO=primeiro-roteiro: só o primeiro roteiro (#590), para conferir depressa
+    if (process.env.SO === 'primeiro-roteiro') {
+      await oPrimeiroRoteiro(navegador, vite.url);
+      console.log('ok: o primeiro roteiro (computador e celular)');
+      return;
+    }
     // SO=tours-producoes: só os tours das Produções e do card, para conferir depressa
     if (process.env.SO === 'tours-producoes') {
       await osPassosDeCadaTela(navegador, vite.url, ['producoes', 'card']);
@@ -831,6 +938,8 @@ async function principal() {
     console.log('ok: a Paula levou do "para escalar" para a Elis: a Pauta montada');
     await recomecar(navegador, vite.url, partida);
     console.log('ok: o recomeçar, só do administrador, voltou aos dados de partida');
+    await oPrimeiroRoteiro(navegador, vite.url);
+    console.log('ok: o primeiro roteiro (computador e celular): o cursor volta ao texto depois do tour, o que falta fica marcado, o mandar do celular tem nome');
     await oTourComecaPulaENaoVolta(navegador, vite.url);
     console.log('ok: o tour da tela começa na primeira visita, pula (Esc e "pular tour"), não volta, e o "?" reabre; as setas andam');
     await osPassosDeCadaTela(navegador, vite.url);

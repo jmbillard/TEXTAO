@@ -54,6 +54,11 @@ describe('o catálogo dos tours das telas', () => {
       }
     expect(faltam).toEqual([]);
   });
+
+  it('#590: o tour da folha devolve o cursor ao texto quando sai; as outras telas não mexem no foco', () => {
+    expect(TOURS_DAS_TELAS.escrita.focoAoSair).toBe('.texto-escrita[contenteditable="true"]');
+    expect(TELAS_DO_TOUR.filter((t) => TOURS_DAS_TELAS[t].focoAoSair)).toEqual(['escrita']);
+  });
 });
 
 describe('o tour segue o papel', () => {

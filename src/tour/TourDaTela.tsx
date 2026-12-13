@@ -17,6 +17,8 @@ interface Props {
   aoMostrar: () => void;
   /** O tour saiu: pulado, terminado, ou sem nenhum passo que coubesse na tela (`nada`, que não conta como visto). */
   sair: (como: 'pulou' | 'terminou' | 'nada') => void;
+  /** O seletor de onde o cursor volta ao terminar ou pular (o `focoAoSair` do catálogo). */
+  focoAoSair?: string;
 }
 
 /** Quanto a tela tem para terminar de chegar (os dados, as vagas abrindo) antes de o tour desistir. */
@@ -46,7 +48,7 @@ function trazerParaAVista(el: HTMLElement) {
 
 const digitando = (el: EventTarget | null) => el instanceof Element && !!el.closest('input, textarea, select, [contenteditable="true"]');
 
-export function TourDaTela({ nome, passos, aoMostrar, sair }: Props) {
+export function TourDaTela({ nome, passos, aoMostrar, sair, focoAoSair }: Props) {
   // os passos que cabem, decididos uma vez, quando a tela para de se montar
   const [lista, setLista] = useState<PassoDaTela[] | null>(null);
   const [tour, setTour] = useState<Tour>({ fase: 'passo', i: 0 });
@@ -101,7 +103,17 @@ export function TourDaTela({ nome, passos, aoMostrar, sair }: Props) {
 
   const mudar = useRef((_t: Tour) => {});
   mudar.current = (t: Tour) => {
-    if (t.fase === 'fora') return sairRef.current(t.como);
+    if (t.fase === 'fora') {
+      sairRef.current(t.como);
+      // o botão do balão, que tinha o foco, sai com ele: o cursor volta para onde a tela o quer (#590); quem pulou com
+      // o Esc num campo fica nele
+      if (focoAoSair)
+        requestAnimationFrame(() => {
+          if (document.activeElement && document.activeElement !== document.body) return;
+          document.querySelector<HTMLElement>(focoAoSair)?.focus();
+        });
+      return;
+    }
     setTour(t);
   };
   const i = tour.fase === 'passo' ? tour.i : 0;
