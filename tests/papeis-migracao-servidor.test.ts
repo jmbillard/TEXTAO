@@ -56,7 +56,8 @@ const ROTAS: Rota[] = [
 const DEPOIS: Record<string, string[]> = {
   'começar um Roteiro': [ADM, RED],
   'montar a pauta': [ADM, COORD],
-  'ver os roteiros de todos': [ADM, COORD],
+  // a equipe de arte lê os roteiros de todos (a aba Todos dos Roteiros)
+  'ver os roteiros de todos': [ADM, COORD, DES, DUPLO],
 };
 const depois = (r: Rota) => (DEPOIS[r.nome] ?? r.antes).filter((e) => e !== NADA);
 

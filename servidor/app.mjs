@@ -171,7 +171,7 @@ import { demandasQueEntram } from '../src/modelo/colarDaPlanilha.ts';
 import { conferirHorarios, horariosArrumados, horariosDaConfiguracao } from '../src/modelo/horariosDoCartao.ts';
 import { criarAndamento } from './andamento.mjs';
 import { administradoresSalvos } from '../src/modelo/pessoas.ts';
-import { ADMIN, CONVIDADO, PERMISSOES, PRODUTOR_DA_EDICAO, pode, podeMexerNaArte, recusaDaClaquete, recusaDaPraca, semPlantaoDe, semPontoDe } from '../src/modelo/papeis.ts';
+import { ADMIN, CONVIDADO, PERMISSOES, PRODUTOR_DA_EDICAO, leOsRoteirosDeTodos, pode, podeMexerNaArte, recusaDaClaquete, recusaDaPraca, semPlantaoDe, semPontoDe } from '../src/modelo/papeis.ts';
 import { CABECALHO_DO_VER_COMO, PARAMETRO_DO_VER_COMO, papeisParaVer, papelVisto, permissoesVistas } from '../src/modelo/verComo.ts';
 import { criarPapeis } from './papeis.mjs';
 import { areasDaPessoa, areaDeEntrada } from '../src/modelo/areas.ts';
@@ -6604,9 +6604,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // ou o editor, pelo nome do cadastro ligado ao e-mail dela. Nada é lido do Trello
       const area = new URL(req.url, 'http://x').searchParams.get('area');
       if (!ehAreaDosRoteiros(area)) return json(res, 400, { erro: 'Escolha a área: redator ou editor.' });
-      // o administrador vê os roteiros de todos (#105): "de=todos" ou "de=<nome>"; para os outros, o pedido é recusado
+      // quem lê os roteiros de todos (#105, e a equipe de arte) pede "de=todos" ou "de=<nome>"; para os outros, recusado
       const de = new URL(req.url, 'http://x').searchParams.get('de');
-      if (de !== null && !pode(eu, 'roteiros-de-todos')) return json(res, 403, { erro: 'Só quem vê os roteiros de todos pede "de todos".' });
+      if (de !== null && !leOsRoteirosDeTodos(eu)) return json(res, 403, { erro: 'Só quem vê os roteiros de todos pede "de todos".' });
       return json(res, 200, await meusRoteirosDaArea(eu, area, de));
     }
     if (caminho === '/api/eu/tour') {

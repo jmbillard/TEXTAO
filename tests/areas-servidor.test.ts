@@ -221,13 +221,14 @@ describe('áreas de trabalho (#101)', () => {
     expect((await deQuem(chefe, 'editor', 'Ninguém')).roteiros).toEqual([]);
   });
 
-  it('"de todos" e "de quem" são só do administrador: para os outros, o pedido é recusado', async () => {
+  it('"de todos" e "de quem" são de quem lê os roteiros de todos: para o redator, o pedido é recusado', async () => {
     for (const de of ['todos', 'Júlio Pires', 'Marina Teles']) {
       const r = await marina(`/api/meus-roteiros?area=redator&de=${encodeURIComponent(de)}`);
       expect(r.status).toBe(403);
       expect((await r.json()).erro).toBe('Só quem vê os roteiros de todos pede "de todos".');
     }
-    expect((await davi('/api/meus-roteiros?area=editor&de=todos')).status).toBe(403);
+    // o Davi, designer, lê os roteiros de todos (a aba Todos dos Roteiros)
+    expect((await davi('/api/meus-roteiros?area=editor&de=todos')).status).toBe(200);
     // sem "de", a Marina continua vendo os dela
     expect((await (await marina('/api/meus-roteiros?area=redator')).json()).roteiros).toHaveLength(2);
     // o "de" vazio também é um pedido "de quem"

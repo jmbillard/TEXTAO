@@ -1298,7 +1298,7 @@ async function capturasDaPartida(navegador, url) {
     await ctx.close();
   }
   // a lista de Roteiros de quem vê a aba Todos e não tem roteiro seu: entra na Todos
-  for (const [quem, hash] of [[BENTO, '#/roteiros'], [HELENA, '#/redator']]) {
+  for (const [quem, hash] of [[BENTO, '#/roteiros'], [HELENA, '#/redator'], [TEO, '#/roteiros']]) {
     for (const [modo, opcoes] of [['computador', { viewport: { width: 1440, height: 1100 } }], ['celular', CELULAR]]) {
       for (const [tema, cor] of [['escuro', {}], ['claro', { colorScheme: 'light' }]]) {
         const nome = `15-roteiros-${quem.split('.')[0]}-${modo}-${tema}`;

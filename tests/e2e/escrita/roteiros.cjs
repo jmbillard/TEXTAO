@@ -174,12 +174,14 @@ async function oDoDavi(navegador, url, id) {
   await p.waitForTimeout(600);
   assert.ok(!(await p.locator('main').innerText()).includes('Desafio da Brasa'), 'o sendo escrito fora da fila');
   await p.click('.caminhos-do-topo a.topo-roteiros');
-  await p.waitForSelector('.meus-vazio');
+  // o designer lê os roteiros de todos: sem roteiro seu, entra direto na aba Todos, depois de a lista carregar (#583)
+  await p.waitForSelector('.abas-roteiros .aba-todos[aria-selected="true"]');
+  await p.waitForSelector('.meus-roteiros[aria-busy="false"]');
   assert.match(p.url(), /#\/roteiros$/);
-  // sem os de todos (#231): Meus, só os dele (nenhum), sem as abas que saíram
-  assert.equal(await p.locator('.abas-roteiros').count(), 0, 'o designer não tem a aba Todos');
+  assert.equal(await p.locator('.meus-vazio').count(), 0, 'o designer não cai na Meus vazia');
+  assert.match(await p.locator('.abas-roteiros .aba-meus').getAttribute('aria-label'), /^Meus 0$/);
+  // e só lê: não começa roteiro
   assert.equal(await p.locator('.novo-roteiro').count(), 0, 'o designer não começa roteiro');
-  assert.ok(!(await p.locator('main').innerText()).includes('Desafio da Brasa'), 'o da Marina não está nos meus do designer');
   await capturar(p, '05-roteiros-designer-escuro');
   await p.goto(`${url}#/roteiros/${id}`);
   await p.waitForSelector('.escrita-so-lendo');

@@ -212,6 +212,23 @@ describe('a aprovação do roteiro (#425)', () => {
     expect((await (await davi('/api/avisos')).json()).aprovacao).toEqual({ aprovar: 0, corrigir: 0 });
   });
 
+  it('o designer lê os roteiros de todos (a aba Todos), e só lê: não escreve no dos outros, não manda nem aprova', async () => {
+    const teo = como('teo.arantes@empresa.com');
+    await teo('/api/eu');
+    expect((await chefe('/api/configuracao/pessoas', { method: 'POST', body: JSON.stringify({ acao: 'papel', email: 'teo.arantes@empresa.com', papel: 'designer' }) })).status).toBe(200);
+    await comecar('aprov-designer');
+    const todos = await teo('/api/meus-roteiros?area=redator&de=todos');
+    expect(todos.status).toBe(200);
+    expect((await todos.json()).roteiros.map((r: { id: string }) => r.id)).toContain('aprov-designer');
+    expect((await salvar(teo, 'aprov-designer', (r) => ({ ...r, doc: doc(par('O DESIGNER MUDOU.')) }))).status).toBe(403);
+    expect((await agir(teo, 'aprov-designer', 'mandar')).status).toBe(403);
+    await agir(marina, 'aprov-designer', 'mandar');
+    expect((await agir(teo, 'aprov-designer', 'aprovar')).status).toBe(403);
+    expect((await agir(teo, 'aprov-designer', 'reprovar', 'não')).status).toBe(403);
+    expect((await teo('/api/roteiros-escritos', { method: 'POST', body: JSON.stringify({ id: 'do-designer', titulo: 'Novo' }) })).status).toBe(403);
+    expect((await estado(marina, 'aprov-designer')).estado).toBe('em-aprovacao');
+  });
+
   it('o Coordenador e o Diretor de promo (#431) recebem o Para aprovar e aprovam', async () => {
     const coord = como('clara.nunes@empresa.com');
     const diretor = como('dario.reis@empresa.com');

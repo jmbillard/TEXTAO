@@ -12,7 +12,7 @@ import type { ConflitoDeKey, PastaDaArea } from '../modelo/atracoesDaConfiguraca
 import { chaveDaClaquete, naPauta, redatoresDoCadastro, registrarVocabulario, type VocabularioExterno } from '../modelo/vocabularios';
 import { registrarPracas } from '../modelo/pracas';
 import { registrarCodigosDeVersao, type CodigoDeVersao } from '../modelo/codigosDeVersao';
-import { TODAS, ehPermissao, pode as podeNoPapel, recusaDaClaquete, recusaDaPraca, type Permissao } from '../modelo/papeis';
+import { TODAS, ehPermissao, leOsRoteirosDeTodos, pode as podeNoPapel, recusaDaClaquete, recusaDaPraca, type Permissao } from '../modelo/papeis';
 import { CABECALHO_DO_VER_COMO, PARAMETRO_DO_VER_COMO, permissoesVistas, type PapelParaVer } from '../modelo/verComo';
 import { areaDeEntrada, areasDaPessoa, chaveDaExibicao, ehArea, exibicaoDaArea, type Area, type AreaDosRoteiros, type Exibicao } from '../modelo/areas';
 import type { CicloDoRoteiro } from '../modelo/cicloDoRoteiro';
@@ -418,6 +418,8 @@ export function escolherVerComo(id: string | null) {
 /** A pessoa pode? Com a praça, as permissões que mudam as coisas valem só nas praças dela (#203). Sem servidor (os
     roteiros só neste navegador), tudo é dela. No "ver como" (#276), só o que o papel visto também pode. */
 export const pode = (permissao: Permissao, praca?: string | null) => armazenamento.tipo !== 'servidor' || podeNoPapel({ permissoes: permissoesQueValem(), pracas: minhasPracas }, permissao, praca);
+/** A pessoa lê os roteiros de todos (a aba Todos dos Roteiros): a mesma regra do servidor. */
+export const leRoteirosDeTodos = () => armazenamento.tipo !== 'servidor' || leOsRoteirosDeTodos({ permissoes: permissoesQueValem(), pracas: minhasPracas });
 /** Por que a pessoa não pode mexer nesta praça ("só para quem é do SP"), ou null: o motivo da ação desabilitada. */
 export const motivoDaPraca = (permissao: Permissao, praca?: string | null) => (armazenamento.tipo === 'servidor' ? recusaDaPraca({ permissoes: permissoesQueValem(), pracas: minhasPracas }, permissao, praca) : null);
 /** Por que a pessoa não pode mexer nesta claquete do Montar a pauta (#212: "é do RJ: só para quem é do SP"), pelas

@@ -340,6 +340,11 @@ export interface PapelDaPessoa {
 export const pode = (quem: { permissoes?: readonly string[]; pracas?: readonly string[] | null } | null | undefined, permissao: Permissao, praca?: string | null): boolean =>
   !!quem?.permissoes?.includes(permissao) && !recusaDaPraca(quem, permissao, praca);
 
+/** Quem lê os roteiros de todos (a aba Todos dos Roteiros, o "de todos" e o "de quem"): quem tem os roteiros de
+    todos e quem atribui arte, a equipe de arte, que trabalha nos roteiros de todo mundo. Só ler: escrever, aprovar e
+    as áreas Redator e Editor seguem as permissões delas. */
+export const leOsRoteirosDeTodos = (quem: Parameters<typeof pode>[0]): boolean => pode(quem, 'roteiros-de-todos') || pode(quem, 'producoes');
+
 /**
  * Quem mexe nas artes da lista (#339: renomear e marcar, na revisão e no card aberto): quem atribui arte na praça do
  * card (o administrador também: ele pode tudo) ou o designer do card, mesmo sem a ligação de designer de quem atribui.

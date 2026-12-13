@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { PAPEIS_INICIAIS, PERMISSOES, TODAS, basesDe, funcoesMisturadas, recusaDaMistura, idDoPapel, permissoesDoPapel, permissoesHerdadas, recusaDaHeranca, nomeDoPapel, papelDaSemeadura, permissoesLimpas, pode, pracasLimpas, recusaDaClaquete, recusaDaPraca, recusaDaTroca, travada, batePonto, semPontoDe, fazPlantao, semPlantaoDe } from '../src/modelo/papeis';
+import { PAPEIS_INICIAIS, PERMISSOES, TODAS, basesDe, leOsRoteirosDeTodos, funcoesMisturadas, recusaDaMistura, idDoPapel, permissoesDoPapel, permissoesHerdadas, recusaDaHeranca, nomeDoPapel, papelDaSemeadura, permissoesLimpas, pode, pracasLimpas, recusaDaClaquete, recusaDaPraca, recusaDaTroca, travada, batePonto, semPontoDe, fazPlantao, semPlantaoDe } from '../src/modelo/papeis';
 // @ts-expect-error módulo JS sem tipos
 import { abrirBanco } from '../servidor/app.mjs';
 // @ts-expect-error módulo JS sem tipos
@@ -56,6 +56,19 @@ describe('a lista de permissões (o levantamento de toda checagem de papel)', ()
     expect(pode({ permissoes: ['ver', 'pauta'] }, 'pauta')).toBe(true);
     expect(pode({ permissoes: ['ver'] }, 'pauta')).toBe(false);
     expect(pode(null, 'ver')).toBe(false);
+  });
+});
+
+describe('quem lê os roteiros de todos (a aba Todos dos Roteiros)', () => {
+  const quem = (id: string) => ({ permissoes: de(id) });
+  it('o designer lê, como o administrador, os Produtores e os aprovadores; o redator e o editor, não', () => {
+    for (const id of ['admin', 'designer', 'produtor', 'coordenador-de-design', 'produtor-edicao', 'coordenador-de-promo', 'diretor-de-promo']) expect(leOsRoteirosDeTodos(quem(id)), id).toBe(true);
+    for (const id of ['redator', 'editor', 'convidado']) expect(leOsRoteirosDeTodos(quem(id)), id).toBe(false);
+    expect(leOsRoteirosDeTodos(null)).toBe(false);
+  });
+
+  it('o designer só lê: não escreve, não escreve no roteiro dos outros, não aprova, não edita nem ganha as áreas', () => {
+    for (const p of ['escrever', 'escrever-da-equipe', 'aprovar-roteiro', 'editar', 'roteiros-de-todos'] as const) expect(pode(quem('designer'), p), p).toBe(false);
   });
 });
 

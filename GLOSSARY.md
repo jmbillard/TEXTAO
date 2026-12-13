@@ -2321,7 +2321,9 @@ endereço (o **seletor de área** da linha do logo virou o **ver como** do Admin
 **por estado** (uma lista agrupada, boa no celular), lembrada por pessoa e por área, sem aviso. O administrador vê no
 Editor os roteiros **de todos**, com o filtro **"de quem"** (uma pessoa, pelo nome do cadastro). Em **"Roteiros"** (o
 Redator), as abas são duas: **Meus** (só os roteiros da pessoa: os que ela escreve e aqueles em que é a redatora, sem o
-"de quem") e **Todos** (o ciclo de todo mundo, com o "de quem"; só para quem vê os roteiros de todos). O que antes eram
+"de quem") e **Todos** (o ciclo de todo mundo, com o "de quem"; só para quem lê os roteiros de todos: quem tem a
+permissão "roteiros de todos" e a equipe de arte, que atribui arte e só lê). Quem vê a Todos e não tem roteiro seu
+entra direto nela, depois de a lista carregar; quem tem, na Meus. O que antes eram
 as abas "da equipe", "sendo escritos" e "enviados" vem dos estados do ciclo (que filtram ao toque) e do filtro
 **escritos no PROMeiro**. Na linha do logo, os
 **caminhos do topo**, na mesma ordem em todas as áreas (#231): **Fila · Produções · Filmes · Roteiros · Campanhas**,
