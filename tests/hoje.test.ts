@@ -3,7 +3,7 @@
    o que Chegou (a Entrada sem designer, nas praças em que ele pega). Claquetes e nomes inventados. */
 import { describe, expect, it } from 'vitest';
 import { tipoDaLinha } from '../src/modelo/pauta';
-import { alteracoesParaORedator, ausenciasQueChegaram, noArHoje, precisaDeVoce, edicaoDoDia, pautaDeAmanha, areaDoHoje, equipeDoDia, panoramaDoDia, blocosDoHoje, arranjoDoHoje, roteirosDoRedator, type RoteiroNoHoje, caminhosDoPapel, cardsDoHoje, cardsQueMudaram, comOCardNoHoje, comPrazoHoje, pautaDoEditor, quandoChegou, type MudancaDoCard } from '../src/modelo/hoje';
+import { alteracoesParaORedator, ausenciasQueChegaram, noArHoje, precisaDeVoce, edicaoDoDia, pautaDeAmanha, areaDoHoje, caminhoNaBarra, caminhosDaBarra, equipeDoDia, panoramaDoDia, blocosDoHoje, arranjoDoHoje, roteirosDoRedator, type RoteiroNoHoje, caminhosDoPapel, cardsDoHoje, cardsQueMudaram, comOCardNoHoje, comPrazoHoje, pautaDoEditor, quandoChegou, type MudancaDoCard } from '../src/modelo/hoje';
 import { PAPEIS_INICIAIS, permissoesDoPapel, type Permissao } from '../src/modelo/papeis';
 import type { CardDaProducao } from '../src/modelo/producoesPorPraca';
 
@@ -150,6 +150,34 @@ describe('a barra do topo do Hoje', () => {
     expect(areaDoHoje(doPapel('produtor-edicao'))).toBe('editor');
     expect(areaDoHoje(doPapel('redator'))).toBe('redator');
     expect(areaDoHoje(['ver'])).toBe('designer');
+  });
+});
+
+describe('a barra do topo do papel (#587): uma só por pessoa, em todas as telas', () => {
+  it('os caminhos de cada barra: a da Designer, a do Editor e a do Redator', () => {
+    expect(caminhosDaBarra('designer')).toEqual(['hoje', 'agenda', 'producoes', 'filmes', 'campanhas', 'roteiros', 'pauta']);
+    expect(caminhosDaBarra('editor')).toEqual(['hoje', 'producoes', 'roteiros', 'pauta']);
+    expect(caminhosDaBarra('redator')).toEqual(['hoje', 'roteiros', 'pauta']);
+  });
+
+  it('a Pauta fica aberta na barra de todos os papéis, sem trocar a barra', () => {
+    for (const papel of ['designer', 'editor', 'redator'] as const) expect(caminhoNaBarra(papel, 'pauta')).toEqual({ atual: 'pauta', dentro: false });
+  });
+
+  it('a tela que não é caminho da barra do papel não abre nenhum (a Fila e as Campanhas para o redator)', () => {
+    expect(caminhoNaBarra('redator', 'agenda')).toEqual({ atual: undefined, dentro: false });
+    expect(caminhoNaBarra('editor', 'campanhas')).toEqual({ atual: undefined, dentro: false });
+    expect(caminhoNaBarra('redator', 'producoes', 'designer')).toEqual({ atual: undefined, dentro: false });
+    expect(caminhoNaBarra('designer')).toEqual({ atual: undefined, dentro: false });
+  });
+
+  it('a lista de outra área abre o caminho com o mesmo nome, e o clique leva à do papel', () => {
+    // a lista dos Roteiros da Designer (#/roteiros), aberta pelo redator: o Roteiros dele, que leva a #/redator
+    expect(caminhoNaBarra('redator', 'roteiros', 'designer')).toEqual({ atual: 'roteiros', dentro: true });
+    expect(caminhoNaBarra('redator', 'roteiros', 'redator')).toEqual({ atual: 'roteiros', dentro: false });
+    // as Produções da edição, abertas pela designer
+    expect(caminhoNaBarra('designer', 'producoes', 'editor')).toEqual({ atual: 'producoes', dentro: true });
+    expect(caminhoNaBarra('editor', 'producoes', 'editor')).toEqual({ atual: 'producoes', dentro: false });
   });
 });
 

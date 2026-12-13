@@ -21,7 +21,7 @@ import { textoDoTrecho } from './modelo/trecho';
 import { docVazio, metaVazia, novoId, type ArteDoAcervo, type Pessoa, type Roteiro } from './modelo/tipos';
 import { AvisoDeSoltar, MarcaDoTopo } from './ui/pecas';
 import { Hoje } from './ui/Hoje';
-import { areaDoHoje, type DestinoDoPrecisa } from './modelo/hoje';
+import { areaDoHoje, caminhoNaBarra, type DestinoDoPrecisa, type IdDoCaminho } from './modelo/hoje';
 import { chaveDeArte } from './modelo/diferencas';
 import { Biblioteca, Perfil } from './ui/Biblioteca';
 import { useDescarteDosRoteiros } from './ui/descartarRoteiro';
@@ -132,9 +132,6 @@ adiantarTela(sobDemandaDaTela(telaDoHash()));
 const hashDaTela = (nova: Tela) => nova.t === 'vitrine' ? hashDaVitrine(nova.peca) : nova.t === 'editor' ? `#/r/${encodeURIComponent(nova.id)}` : nova.t === 'comparar' ? `#/comparar/${encodeURIComponent(nova.id)}` : nova.t === 'cadastros' ? `#/cadastros/${nova.aba}` : nova.t === 'filmes' ? `#/filmes${nova.id ? `/${encodeURIComponent(nova.id)}` : ''}` : nova.t === 'configuracao' ? `#/configuracao${nova.pagina ? `/${nova.pagina}` : ''}` : nova.t === 'pauta' ? hashDaPauta(nova) : nova.t === 'montar' ? `#/pauta/montar${nova.dia ? `/${nova.dia}` : ''}` : nova.t === 'area' ? `#/${nova.area}${nova.roteiro ? `/r/${encodeURIComponent(nova.roteiro)}` : ''}` : nova.t === 'producoes' ? (nova.edicao ? '#/editor/producoes' : '#/designer/producoes') : nova.t === 'campanhas' ? (nova.id ? hashDaCampanha(nova.id) : HASH_DAS_CAMPANHAS) : nova.t === 'roteiros' ? `#/roteiros${nova.id ? `/${encodeURIComponent(nova.id)}${nova.envio ? '/envio' : ''}` : ''}` : nova.t === 'hoje' ? '#/' : '#/designer';
 /** O endereço aponta para uma tela que o app não conhece (e caiu no Hoje, #269). */
 const hashDesconhecido = () => telaDoHash().t === 'hoje' && !/^#?\/?$/.test(location.hash);
-/** A área da tela: a fila é a Designer; o Hoje (#269), a do trabalho da pessoa; as telas de fora das áreas (Cadastros,
-    Pauta…) não contam. */
-const areaDaTela = (t: Tela): Area | null => (t.t === 'hoje' ? areaDoHoje(permissoesDeQuemUsa()) : t.t === 'producoes' && t.edicao ? 'editor' : t.t === 'biblioteca' || t.t === 'producoes' ? 'designer' : t.t === 'area' ? t.area : null);
 const AVISO_DO_HASH = 'Esse endereço não existe mais. Você está no Hoje.';
 
 /** O texto do arquivo como chegou, parágrafo a parágrafo, com o sublinhado do redator (para o PDF do card). */
@@ -426,15 +423,9 @@ export function App() {
   const folhaDoHoje = useRef(false);
   if (tela.t !== 'roteiros' || !tela.id || tela.envio) folhaDoHoje.current = tela.t === 'hoje';
   const listaDaFolha = listaDosRoteiros.current ?? (areasAgora.includes('redator') ? 'redator' : 'roteiros');
-  // a área em que a pessoa está (o seletor e a barra das telas de fora das áreas); os Roteiros (#189) são da área de onde
-  // vieram
-  // #343: o roteiro aberto para ler (#/editor/r/…, #/redator/r/…, o "Ver o roteiro" do card) não troca a área de quem
-  // abre: o topo e os caminhos continuam os da área em que a pessoa estava (sem ela, a do Hoje dela)
-  const leituraNaArea = tela.t === 'area' && !!tela.roteiro;
-  const areaDaPessoa = useRef<Area | null>(null);
-  const areaDaTelaAgora = tela.t === 'roteiros' && tela.envio ? null : tela.t === 'roteiros' ? (tela.id ? listaDaFolha : 'roteiros') === 'redator' ? 'redator' : 'designer' : areaDaTela(tela);
-  if (!leituraNaArea && areaDaTelaAgora) areaDaPessoa.current = areaDaTelaAgora;
-  const areaAgora = leituraNaArea ? (areaDaPessoa.current ?? areaDoHoje(permissoesDeQuemUsa())) : areaDaTelaAgora;
+  // a barra do topo é a da área do papel (#587), em todas as telas: a Pauta, os Roteiros e as telas de fora dos caminhos
+  // não trocam a barra (antes, a Pauta usava a da Designer, #159, #168)
+  const areaDoPapel = areaDoHoje(permissoesDeQuemUsa());
   const voltarAosRoteiros = useCallback(() => ir(folhaDoHoje.current ? { t: 'hoje' } : listaDaFolha === 'redator' ? { t: 'area', area: 'redator' } : { t: 'roteiros' }), [ir, listaDaFolha]);
   // o voltar do roteiro aberto para ler (#228): para de onde a pessoa veio (a Pauta refaz a rolagem e a ficha; as
   // outras telas, a rolagem), com o rótulo do destino; sem origem conhecida, `padrao` (a lista de Roteiros)
@@ -758,13 +749,12 @@ export function App() {
       }}
     />
   );
-  /** A linha do logo das telas da Designer fora da fila (#159): Produções, Filmes e a Pauta da edição. É a mesma da fila
-      (o logo, o seletor de área, os caminhos e o perfil, nos mesmos lugares), para nada pular ao trocar de tela; os
-      caminhos são os da Designer, todos e sempre no mesmo lugar, com o da tela em que a pessoa está aberto (#168). */
   const irParaOHoje = () => ir({ t: 'hoje' });
   /** As linhas do Precisa de você (#276): as Pessoas, as Duplicadas, o Sistema e o Trello da Configuração. */
   const irAoQuePrecisa = (destino: DestinoDoPrecisa) => (destino === 'duplicadas' ? ir({ t: 'cadastros', aba: 'duplicadas' }) : ir({ t: 'configuracao', pagina: destino }));
-  const topoDaDesigner = (atual?: 'hoje' | 'agenda' | 'producoes' | 'campanhas' | 'filmes' | 'roteiros' | 'pauta', dentro = false) => (
+  /** A linha do logo da Designer (#159): o logo, o seletor de área, os caminhos e o perfil, nos mesmos lugares, para nada
+      pular ao trocar de tela; os caminhos todos e sempre no mesmo lugar, com o da tela em que a pessoa está aberto (#168). */
+  const topoDaDesigner = (atual?: IdDoCaminho, dentro = false) => (
     <header className="barra-topo">
       <MarcaDoTopo hoje={irParaOHoje} />
       {seletorDeArea}
@@ -787,37 +777,46 @@ export function App() {
 
   /** A linha do logo do Redator e do Editor: o caminho "Roteiros" (#189) é a própria área; no Editor (#236), antes dela,
       as Produções da edição. */
-  const topoDaArea = (area: AreaDosRoteiros, atual: 'hoje' | 'roteiros' | 'producoes' | 'pauta' = 'roteiros') => (
+  const topoDaArea = (area: AreaDosRoteiros, atual?: IdDoCaminho, dentro = false) => (
     <header className="barra-topo">
       <MarcaDoTopo hoje={irParaOHoje} />
       {seletorDeArea}
-      <CaminhosDoTopo atual={atual} hoje={irParaOHoje} producoes={area === 'editor' ? () => ir({ t: 'producoes', edicao: true }) : undefined} producoesEm="#/editor/producoes" roteiros={() => ir({ t: 'area', area })} roteirosEm={`#/${area}`} pauta={() => ir({ t: 'pauta', ...entradaDaPauta() })} />
+      <CaminhosDoTopo atual={atual} dentro={dentro} hoje={irParaOHoje} producoes={area === 'editor' ? () => ir({ t: 'producoes', edicao: true }) : undefined} producoesEm="#/editor/producoes" roteiros={() => ir({ t: 'area', area })} roteirosEm={`#/${area}`} pauta={() => ir({ t: 'pauta', ...entradaDaPauta() })} />
       <span className="espaco" />
       <LupaDoTopo />
       <Perfil identidade={identidade} definirPerfil={definirPerfil} cadastros={manutencaoDosCadastros() ? () => ir({ t: 'cadastros', aba: abaDaManutencao() }) : undefined} filmes={temFilmes() ? () => ir({ t: 'filmes' }) : undefined} configuracao={minhasPaginasDaConfiguracao().length ? () => ir({ t: 'configuracao' }) : undefined} correcoes={pode('manutencao') ? () => ir({ t: 'configuracao', pagina: 'grafia' }) : undefined} />
     </header>
   );
 
-  /** A barra do topo das telas fora dos caminhos (os Cadastros e a Configuração, #209): a da área em que a pessoa está,
-      com a lupa no lugar de todas. */
-  const topoComum = () => (ehAreaDosRoteiros(areaAgora) ? topoDaArea(areaAgora) : topoDaDesigner());
+  /** A barra do topo da pessoa (#587): a da área do papel, em todas as telas, com o caminho da tela aberto quando ele
+      está nela (`caminhoNaBarra`). `daArea`: a área da lista que a tela mostra (os Roteiros e as Produções). */
+  const topoDoPapel = (tela?: IdDoCaminho, { dentro = false, daArea }: { dentro?: boolean; daArea?: Area } = {}) => {
+    const c = caminhoNaBarra(areaDoPapel, tela, daArea);
+    return ehAreaDosRoteiros(areaDoPapel) ? topoDaArea(areaDoPapel, c.atual, dentro || c.dentro) : topoDaDesigner(c.atual, dentro || c.dentro);
+  };
+  /** A barra do topo das telas fora dos caminhos (os Cadastros e a Configuração, #209), com a lupa no lugar de todas. */
+  const topoComum = () => topoDoPapel();
   /** A barra do topo da tela em que a pessoa está, com o caminho dela marcado: a que fica quando a tela cai (#266). */
-  const topoDoHoje = () => (ehAreaDosRoteiros(areaAgora) ? topoDaArea(areaAgora, 'hoje') : topoDaDesigner('hoje'));
+  const topoDoHoje = () => topoDoPapel('hoje');
   /** A barra do topo da revisão do roteiro (#331): a de todas as telas, com o caminho da tela de onde a pessoa abriu o
       roteiro aberto (#345: Produções, Roteiros, Hoje…, a mesma do voltar), com o clique que volta a ela; sem origem, na
       Designer, a Fila (a revisão mora nela, como o Montar na Pauta), e nas outras áreas, Roteiros. */
   const topoDaRevisao = () => {
     const daVolta = origemNaTela ? caminhoDaVolta(origemNaTela.hash) : null;
-    if (!ehAreaDosRoteiros(areaAgora)) return topoDaDesigner(daVolta ?? 'agenda', true);
-    return topoDaArea(areaAgora, daVolta === 'hoje' || daVolta === 'producoes' || daVolta === 'pauta' ? daVolta : 'roteiros');
+    if (!ehAreaDosRoteiros(areaDoPapel)) return topoDoPapel(daVolta ?? 'agenda', { dentro: true });
+    return topoDoPapel(daVolta === 'hoje' || daVolta === 'producoes' || daVolta === 'pauta' ? daVolta : 'roteiros');
   };
+  const topoDasProducoes = (edicao: boolean) => topoDoPapel('producoes', { daArea: edicao ? 'editor' : 'designer' });
+  /** Os Roteiros (#189): a lista da Designer (#/roteiros), a folha de escrita e o envio dela (a Pauta aberta). */
+  const topoDosRoteiros = (t: { id?: string; envio?: boolean }) => (t.envio ? topoDoPapel('pauta') : t.id ? topoDoPapel('roteiros') : topoDoPapel('roteiros', { daArea: 'designer' }));
   const topoDaTela = () =>
     tela.t === 'hoje' ? topoDoHoje()
-    : tela.t === 'producoes' ? (tela.edicao ? topoDaArea('editor', 'producoes') : topoDaDesigner('producoes'))
-    : tela.t === 'area' ? (tela.roteiro ? topoDaRevisao() : topoDaArea(tela.area))
-    : tela.t === 'campanhas' || tela.t === 'filmes' || tela.t === 'roteiros' || tela.t === 'pauta' ? topoDaDesigner(tela.t)
+    : tela.t === 'producoes' ? topoDasProducoes(!!tela.edicao)
+    : tela.t === 'area' ? (tela.roteiro ? topoDaRevisao() : topoDoPapel('roteiros', { daArea: tela.area }))
+    : tela.t === 'roteiros' ? topoDosRoteiros(tela)
+    : tela.t === 'campanhas' || tela.t === 'filmes' || tela.t === 'pauta' ? topoDoPapel(tela.t)
     // o Montar mora na Pauta (#286): a Pauta aberta, com o clique que volta a ela
-    : tela.t === 'montar' ? topoDaDesigner('pauta', true)
+    : tela.t === 'montar' ? topoDoPapel('pauta', { dentro: true })
     : tela.t === 'editor' ? topoDaRevisao()
     : topoComum();
 
@@ -840,7 +839,7 @@ export function App() {
           // o Redator é "Roteiros" (#189): a busca, o Novo roteiro e as abas
           escrita={tela.area === 'redator' ? { abrir: abrirEscrito } : undefined}
           descarte={descarteDaLista}
-          topo={topoDaArea(tela.area)}
+          topo={topoDoPapel('roteiros', { daArea: tela.area })}
         />
       )}
       {tela.t === 'roteiros' && !tela.id && (
@@ -851,20 +850,20 @@ export function App() {
           admin={pode('roteiros-de-todos')}
           escrita={{ abrir: abrirEscrito, aba: areasAgora.includes('redator') || pode('escrever') ? 'meus' : 'todos' }}
           descarte={descarteDaLista}
-          topo={topoDaDesigner('roteiros')}
+          topo={topoDosRoteiros(tela)}
         />
       )}
       {tela.t === 'roteiros' && tela.id && tela.envio && (
-        <TelaDeEscrita key={`${tela.id}-envio`} id={tela.id} envio voltar={() => voltarDaLeitura(listaDaFolha === 'redator' ? { t: 'area', area: 'redator' } : { t: 'roteiros' })} rotuloDoVoltar={rotuloDaLeitura} abrirOEscrito={abrirEscrito} abrirNaRevisao={abrirNaRevisao} avisar={avisar} pessoa={pessoa} topo={topoDaDesigner('pauta')} />
+        <TelaDeEscrita key={`${tela.id}-envio`} id={tela.id} envio voltar={() => voltarDaLeitura(listaDaFolha === 'redator' ? { t: 'area', area: 'redator' } : { t: 'roteiros' })} rotuloDoVoltar={rotuloDaLeitura} abrirOEscrito={abrirEscrito} abrirNaRevisao={abrirNaRevisao} avisar={avisar} pessoa={pessoa} topo={topoDosRoteiros(tela)} />
       )}
       {tela.t === 'roteiros' && tela.id && !tela.envio && (
-        <TelaDeEscrita key={tela.id} id={tela.id} voltar={voltarAosRoteiros} rotuloDoVoltar={folhaDoHoje.current ? 'Hoje' : undefined} descartar={{ pedir: descarte.descartar, apaga: pode('apagar') }} enviar={enviarDaEscrita} abrirNaRevisao={abrirNaRevisao} avisar={avisar} pessoa={pessoa} topo={listaDaFolha === 'redator' ? topoDaArea('redator') : topoDaDesigner('roteiros')} />
+        <TelaDeEscrita key={tela.id} id={tela.id} voltar={voltarAosRoteiros} rotuloDoVoltar={folhaDoHoje.current ? 'Hoje' : undefined} descartar={{ pedir: descarte.descartar, apaga: pode('apagar') }} enviar={enviarDaEscrita} abrirNaRevisao={abrirNaRevisao} avisar={avisar} pessoa={pessoa} topo={topoDosRoteiros(tela)} />
       )}
       {tela.t === 'producoes' && (
-        <Producoes key={tela.edicao ? 'edicao' : 'arte'} edicao={!!tela.edicao} volta={volta} topo={tela.edicao ? topoDaArea('editor', 'producoes') : topoDaDesigner('producoes')} />
+        <Producoes key={tela.edicao ? 'edicao' : 'arte'} edicao={!!tela.edicao} volta={volta} topo={topoDasProducoes(!!tela.edicao)} />
       )}
-      {tela.t === 'campanhas' && !tela.id && <ListaDasCampanhas topo={topoDaDesigner('campanhas')} abrir={(id) => ir({ t: 'campanhas', id })} />}
-      {tela.t === 'campanhas' && tela.id && <PaginaDaCampanha key={tela.id} id={tela.id} topo={topoDaDesigner('campanhas')} voltar={() => ir({ t: 'campanhas' })} />}
+      {tela.t === 'campanhas' && !tela.id && <ListaDasCampanhas topo={topoDoPapel('campanhas')} abrir={(id) => ir({ t: 'campanhas', id })} />}
+      {tela.t === 'campanhas' && tela.id && <PaginaDaCampanha key={tela.id} id={tela.id} topo={topoDoPapel('campanhas')} voltar={() => ir({ t: 'campanhas' })} />}
       {semLogin && (
         <div className="faixa-sem-login" role="alert">
           O servidor não reconheceu o seu login: os roteiros estão ficando só neste navegador. Veja <a href="/api/diagnostico" target="_blank" rel="noreferrer">o diagnóstico</a>.
@@ -884,10 +883,10 @@ export function App() {
       {/* #266: as Produções têm o painel de atalhos delas */}
       {tela.t === 'producoes' && <Atalhos tela="producoes" />}
       {tela.t !== 'hoje' && tela.t !== 'vitrine' && tela.t !== 'area' && tela.t !== 'producoes' && tela.t !== 'campanhas' && tela.t !== 'roteiros' && <Atalhos tela={tela.t === 'biblioteca' ? 'fila' : tela.t === 'editor' ? 'revisao' : tela.t} />}
-      {tela.t === 'filmes' && !filmesFechados && <Filmes key={tela.id ?? 'lista'} aberta={tela.id} abrir={(id) => ir({ t: 'filmes', id })} voltar={() => ir({ t: 'biblioteca' })} avisar={avisar} topo={topoDaDesigner('filmes')} />}
+      {tela.t === 'filmes' && !filmesFechados && <Filmes key={tela.id ?? 'lista'} aberta={tela.id} abrir={(id) => ir({ t: 'filmes', id })} voltar={() => ir({ t: 'biblioteca' })} avisar={avisar} topo={topoDoPapel('filmes')} />}
       {naConfiguracao && minhasPaginasDaConfiguracao().length > 0 && <Configuracao topo={topoComum()} key={tela.atracaoNova ? JSON.stringify(tela.atracaoNova) : 'cfg'} atracaoNova={tela.atracaoNova} pagina={tela.pagina as IdDaPagina | 'historico' | 'portainer' | 'andamento' | 'grafia' | undefined} irPara={(pagina) => ir({ t: 'configuracao', pagina })} historico={() => ir({ t: 'configuracao', pagina: 'historico' })} portainer={() => ir({ t: 'configuracao', pagina: 'portainer' })} andamento={() => ir({ t: 'configuracao', pagina: 'andamento' })} grafia={() => ir({ t: 'configuracao', pagina: 'grafia' })} avisar={avisar} />}
-      {tela.t === 'montar' && noMontar().entra && <MontarPauta topo={topoDaDesigner('pauta', true)} dia={tela.dia} pessoa={pessoa} irPara={(dia) => ir({ t: 'montar', dia })} voltar={() => ir({ t: 'pauta', ...entradaDaPauta() })} />}
-      {tela.t === 'pauta' && <Pauta semana={tela.semana} dia={tela.dia} volta={volta ?? undefined} irPara={(e) => ir({ t: 'pauta', ...e })} voltar={() => ir({ t: 'biblioteca' })} montar={montarAPauta} topo={topoDaDesigner('pauta')} />}
+      {tela.t === 'montar' && noMontar().entra && <MontarPauta topo={topoDoPapel('pauta', { dentro: true })} dia={tela.dia} pessoa={pessoa} irPara={(dia) => ir({ t: 'montar', dia })} voltar={() => ir({ t: 'pauta', ...entradaDaPauta() })} />}
+      {tela.t === 'pauta' && <Pauta semana={tela.semana} dia={tela.dia} volta={volta ?? undefined} irPara={(e) => ir({ t: 'pauta', ...e })} voltar={() => ir({ t: 'biblioteca' })} montar={montarAPauta} topo={topoDoPapel('pauta')} />}
       {tela.t === 'vitrine' && pronto && vitrineAberta && <Vitrine topo={topoComum()} peca={tela.peca} />}
       {tela.t === 'cadastros' && <Cadastros topo={topoComum()} aba={tela.aba} mudarAba={(aba) => ir({ t: 'cadastros', aba })} avisar={avisar} />}
       </ProtecaoDaTela>
