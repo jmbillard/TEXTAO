@@ -3209,27 +3209,28 @@ async function escalaDaArte(navegador, url, tema) {
   await celula(domingo).locator('small', { hasText: '11h–20h' }).waitFor();
   assert.deepEqual(await noDia(domingo).then((r) => [r.motivo, r.turno.nome, r.inicio, r.fim]), ['plantao', 'Plantão', `${domingo}T11:00`, `${domingo}T20:00`]);
 
-  // #384: a supervisão do plantão: a marca em duas pessoas (a ordem é a da marca), o início no sábado desta semana
+  // #384: a supervisão do plantão: a marca em duas pessoas (a ordem é a da marca), o início no sábado do fim de semana do
+  // domingo dos sete dias (#574: num domingo, a janela abre nele, e o sábado do mesmo fim de semana fica antes dela)
+  const inicioDoRodizio = maisDias(domingo, -1);
   const sup = secao.locator('.cfg-supervisao');
   assert.equal(await secao.locator('.cfg-arte-linha[data-supervisao]').count(), 0, 'sem ninguém marcado, sem a linha da supervisão');
   await sup.locator(`[data-email="${PRODUTORA_DO_DESIGN}"] .cfg-supervisao-marca`).click();
   await sup.locator(`[data-email="${PRODUTORA_DO_DESIGN}"] .cfg-supervisao-marca[aria-pressed="true"]`).waitFor();
   await sup.locator(`[data-email="${ARTE_ANA}"] .cfg-supervisao-marca`).click();
   await sup.locator(`[data-email="${ARTE_ANA}"] .cfg-supervisao-marca[aria-pressed="true"]`).waitFor();
-  await sup.getByLabel('O início do rodízio da supervisão').fill(sabado);
+  await sup.getByLabel('O início do rodízio da supervisão').fill(inicioDoRodizio);
   await caixinha(p).filter({ hasText: 'rodízio a partir de' }).waitFor();
   const supervisao = secao.locator('.cfg-arte-linha[data-supervisao]');
   const naSupervisao = (dia) => supervisao.locator(`.cfg-arte-celula[data-dia="${dia}"]`);
-  await naSupervisao(sabado).locator('b', { hasText: 'Dora' }).waitFor();
   await naSupervisao(domingo).locator('b', { hasText: 'Dora' }).waitFor();
   // o rodízio: no fim de semana seguinte, a Ana
   const rodizio = (await (await api(LIA, `/api/escala-da-arte?semana=${segunda}`)).json()).supervisao.rodizio;
-  assert.deepEqual(rodizio, { ordem: [PRODUTORA_DO_DESIGN, ARTE_ANA], inicio: sabado });
+  assert.deepEqual(rodizio, { ordem: [PRODUTORA_DO_DESIGN, ARTE_ANA], inicio: inicioDoRodizio });
   // a ordem muda pelas setas, com o desfazer
   await sup.getByRole('button', { name: /^Subir .* no rodízio$/ }).last().click();
-  await naSupervisao(sabado).locator('b', { hasText: 'Ana' }).waitFor();
+  await naSupervisao(domingo).locator('b', { hasText: 'Ana' }).waitFor();
   await caixinha(p).getByRole('button', { name: 'Desfazer' }).click();
-  await naSupervisao(sabado).locator('b', { hasText: 'Dora' }).waitFor();
+  await naSupervisao(domingo).locator('b', { hasText: 'Dora' }).waitFor();
   await semRolagemDeLado(p, `supervisão ${nome}`);
   await secao.scrollIntoViewIfNeeded();
   await capturar(p, `384b-supervisao-semana-${nome}`, false);
@@ -3239,11 +3240,11 @@ async function escalaDaArte(navegador, url, tema) {
   await balao(p).waitFor();
   await capturar(p, `384c-supervisao-balao-${nome}`, false);
   await balao(p).locator('button', { hasText: 'Ana' }).click();
-  await naSupervisao(sabado).locator('b', { hasText: 'Ana' }).waitFor();
-  assert.equal(await naSupervisao(sabado).getAttribute('data-estado'), 'excecao');
+  await naSupervisao(domingo).locator('b', { hasText: 'Ana' }).waitFor();
+  assert.equal(await naSupervisao(domingo).getAttribute('data-estado'), 'excecao');
   await caixinha(p).getByRole('button', { name: 'Desfazer' }).click();
-  await naSupervisao(sabado).locator('b', { hasText: 'Dora' }).waitFor();
-  assert.equal(await naSupervisao(sabado).getAttribute('data-estado'), 'trabalha');
+  await naSupervisao(domingo).locator('b', { hasText: 'Dora' }).waitFor();
+  assert.equal(await naSupervisao(domingo).getAttribute('data-estado'), 'trabalha');
   // o feriado (a quarta): o supervisor à mão, com o desfazer
   const quarta = diaDaJanela(2);
   await naSupervisao(quarta).locator('button').click();
@@ -3266,8 +3267,8 @@ async function escalaDaArte(navegador, url, tema) {
   await balao(p).locator('button', { hasText: 'Confirmar plantão' }).click();
   await caixinha(p).getByText('confirmado', { exact: false }).waitFor();
   const confirmada = async () => (await (await api(LIA, `/api/escala-da-arte?semana=${segunda}`)).json()).supervisao.confirmacoes.map((c) => c.chave);
-  assert.deepEqual(await confirmada(), [sabado]);
-  await naSupervisao(sabado).locator('button').click();
+  assert.deepEqual(await confirmada(), [inicioDoRodizio]);
+  await naSupervisao(domingo).locator('button').click();
   await balao(p).locator('.cfg-arte-confirmado', { hasText: 'Plantão confirmado por' }).waitFor();
   assert.equal(await balao(p).locator('button', { hasText: 'Confirmar plantão' }).count(), 0, 'confirmado, sem o botão');
   await capturar(p, `389-plantao-confirmado-balao-${nome}`, false);
@@ -3473,7 +3474,8 @@ async function fazPlantao(navegador, url, tema) {
   for (const [email, horario] of [[ARTE_ANA, '8h às 17h'], [ARTE_LEO, '12h às 21h']]) assert.equal((await marcar({ email, tipo: 'plantao', de: sabado, horario })).status, 201);
   assert.equal((await marcar({ email: PRODUTORA_DO_DESIGN, tipo: 'plantao', de: sabado })).status, 201);
   assert.equal((await marcar({ email: PRODUTORA_DO_DESIGN, tipo: 'folga', de: domingo })).status, 201);
-  assert.equal((await api(LIA, '/api/escala-da-arte/supervisao', { method: 'PUT', body: JSON.stringify({ ordem: [PRODUTORA_DO_DESIGN, ARTE_ANA], inicio: sabado }) })).status, 200);
+  // o rodízio começa no sábado do fim de semana do domingo (#574: num domingo, esse sábado fica antes dos sete dias)
+  assert.equal((await api(LIA, '/api/escala-da-arte/supervisao', { method: 'PUT', body: JSON.stringify({ ordem: [PRODUTORA_DO_DESIGN, ARTE_ANA], inicio: maisDias(domingo, -1) }) })).status, 200);
   const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { email: PRODUTORA_DO_DESIGN, hash: '#/configuracao/arte' });
   const secao = p.locator('.cfg-secao[data-secao="escala-arte"]');
   const celula = (email, dia) => secao.locator(`.cfg-arte-linha[data-email="${email}"] .cfg-arte-celula[data-dia="${dia}"]`);
