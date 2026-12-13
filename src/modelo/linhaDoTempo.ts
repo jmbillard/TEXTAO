@@ -2,7 +2,7 @@
    aconteceram ("entrou 26/11 9h40 · Rafael pegou 10h02 · 3 de 5 artes · entregue 15h20"). Puro: recebe a Produção
    (o estado de agora) e os eventos como a rota da linha do tempo devolve, e as horas saem no relógio local, como a
    agenda mostra. O dia só aparece na primeira frase com hora e quando muda de uma frase para a outra. */
-import { itensDaLinhaDoTempo } from './alteracoes.ts';
+import { contaDasArtes, itensDaLinhaDoTempo } from './alteracoes.ts';
 import type { CampoDoEvento, TipoDoEvento } from './avisoDoTrello.ts';
 import type { Etapa } from './producao.ts';
 import { diaEHoraDoPrazo, horaCurta } from './prazo.ts';
@@ -150,7 +150,7 @@ export function frasesDaLinhaDoTempo(p: ProducaoDaLinha, eventos: readonly Event
       if (e.tipo === 'arte-marcada') marcadas.add(nome);
       else marcadas.delete(nome);
       const n = marcadas.size;
-      const texto = total ? `${n} de ${total} artes` : `${n} ${n === 1 ? 'arte marcada' : 'artes marcadas'}`;
+      const texto = total ? contaDasArtes(n, total, null, { palavra: true }).texto : `${n} ${n === 1 ? 'arte marcada' : 'artes marcadas'}`;
       if (emGrupo) pedacos[pedacos.length - 1].texto = texto;
       else pedacos.push({ texto, quando: null });
       emGrupo = true;

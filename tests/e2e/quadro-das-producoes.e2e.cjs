@@ -124,7 +124,7 @@ async function noComputador(m) {
     const festa = cardEm(coluna(p, 'promeiro:pracas/entrada'), 'Festa na Praça');
     assert.ok(await cardEm(coluna(p, 'promeiro:pracas/produzindo'), 'Novela Sinfonia').locator('.prod-leve-pilulas .etiqueta-do-card.so-cor').count(), 'a pílula do status');
     assert.match(await cardEm(coluna(p, 'promeiro:pracas/produzindo'), 'Novela Sinfonia').locator('.prod-leve-titulo').textContent(), /\(AH\)/);
-    assert.match(await festa.locator('.barra-das-artes-conta, .prod-leve-conta').first().textContent(), /0\/1/);
+    assert.match(await festa.locator('.barra-das-artes-conta, .prod-leve-conta').first().textContent(), /^0 de 1$/);
     assert.ok(await festa.locator('.prod-leve-sigla').count(), 'a etiqueta da praça');
     await festa.locator('.barra-das-artes-botao').click();
     await festa.locator('.prod-leve-artes .arte-do-card, .prod-leve-artes li').first().waitFor();

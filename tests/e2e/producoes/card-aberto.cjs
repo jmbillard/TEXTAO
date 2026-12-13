@@ -31,7 +31,7 @@ const esperarAsArtes = (c, texto) =>
   c
     .locator(`.prod-lista-artes ul[aria-label="${texto}"]`)
     .or(c.locator('.prod-artes', { hasText: texto }))
-    // #520: no card leve, a conta da barra ("1/2")
+    // #520: no card leve, a conta da barra ("1 de 2", #569)
     .or(c.locator('.barra-das-artes-conta', { hasText: new RegExp(`^${texto.replace(/ artes?$/, '')}$`) }))
     .waitFor();
 
@@ -187,8 +187,8 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
     if (tema === 'light') {
       await painel.locator('.pa-arte', { hasText: 'HOJE' }).locator('button.b').click();
       await painel.locator('.pa-arte.marcada .riscado-mao').waitFor();
-      assert.equal((await painel.locator('.cu-secao[data-secao="artes"] .cu-conta').textContent()).trim(), '1 de 2');
-      await esperarAsArtes(novela, '1/2 artes');
+      assert.equal((await painel.locator('.cu-secao[data-secao="artes"] .cu-rotulo .cu-conta').textContent()).trim(), '1 de 2');
+      await esperarAsArtes(novela, '1 de 2 artes');
       // apagar: a linha recolhe; o "Desfazer" traz de volta
       await painel.locator('.pa-arte', { hasText: 'AMANHÃ' }).hover();
       await passaPelaVaga(p, 'saindo', '.pa-arte', 'AMANHÃ', () => painel.getByRole('button', { name: 'Apagar AMANHÃ' }).click());
@@ -199,13 +199,13 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
       assert.ok(!lugar.dentro && lugar.meio < 2 && lugar.baixo >= 14 && lugar.baixo <= 26, `a caixinha do apagar no lugar das outras (${JSON.stringify(lugar)})`);
       await capturar(p, `22-card-aberto-${nome}-apagou`);
       await passaPelaVaga(p, 'entrando', '.pa-arte', 'AMANHÃ', () => p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click());
-      await esperarAsArtes(novela, '1/2 artes');
+      await esperarAsArtes(novela, '1 de 2 artes');
       // "+ arte"
       await painel.getByRole('button', { name: '+ arte' }).click();
       await painel.getByRole('textbox', { name: 'O nome da arte nova' }).fill('vinheta 5"');
       await p.keyboard.press('Enter');
       await painel.locator('.pa-arte', { hasText: 'VINHETA 5"' }).waitFor();
-      await esperarAsArtes(novela, '1/3 artes');
+      await esperarAsArtes(novela, '1 de 3 artes');
       // #174: a arte nova também tem fogo; o clique no da AMANHÃ sobe um nível, guardado na Produção
       await painel.locator('.pa-arte', { hasText: 'VINHETA 5"' }).locator('.cx .fogo.n1').waitFor();
       await painel.locator('.pa-arte', { hasText: 'AMANHÃ' }).locator('.cx').click();

@@ -83,14 +83,14 @@ async function osBotoes(navegador, url, chamadasAoTrello) {
   // Trello, só para a saída da praça; o checklist do card não é marcado
   const festaNoSP = cardDe(p, 'Festa na Praça');
   // #402: em Produzindo, a contagem das artes (#520: a conta da barra das artes)
-  assert.equal(await artesDoCard(festaNoSP), '0/1 artes');
+  assert.equal(await artesDoCard(festaNoSP), '0 de 1 arte');
   await mudarNoCard(p, festaNoSP, 'entregue');
   await coluna(p, 'SP', 'entregue').locator('.prod-card', { hasText: 'Festa na Praça' }).waitFor({ state: 'attached' });
   await p.waitForFunction((s) => !document.querySelector(s), INDO);
   assert.equal(await p.locator('[aria-label="Arte faltando no checklist"]').count(), 0, 'nenhum aviso de arte faltando');
   // #520 (a lista de revisões: a barra das artes em qualquer etapa): o card leve entregue mostra a barra, cheia (o
   // Entregue vale como pronto)
-  assert.equal(await artesDoCard(cardDe(p, 'Festa na Praça')), '1/1 artes');
+  assert.equal(await artesDoCard(cardDe(p, 'Festa na Praça')), '1 de 1 arte');
   // #348: o card vai em 2º na saída do SP (entre o 1º, na pos 16384, e o 2º, na 32768), com as posições lidas uma vez
   assert.deepEqual(leiturasDaLista(chamadasAoTrello), ['/lists/saidaSP/cards'], 'o Entregar lê a saída uma vez');
   assert.deepEqual(semAsLeituras(chamadasAoTrello.splice(0)), [`PUT /cards/${card(2)} ?idList=saidaSP&pos=24576`]);
@@ -445,19 +445,19 @@ async function recolherEAbrir(navegador, url, chamadasAoTrello) {
   console.log('ok: abrir a Produção: a linha do tempo, as artes e o link do Trello (a sem card sem ele); fecha no ×, no Esc e fora; o botão e o arrasto não abrem; no celular, a tela toda');
 }
 
-/** #146: a arte feita (marcada pela janela do After) conta no card da tela: "1/3 artes" (#284), sem unha. */
+/** #146: a arte feita (marcada pela janela do After) conta no card da tela: "1 de 3 artes" (#284, #569), sem unha. */
 async function artesFeitas(navegador, url, db) {
   db.prepare("UPDATE producoes SET artes_marcadas = ? WHERE claquete LIKE 'Show da Noite%'").run(JSON.stringify(['AMANHÃ']));
   const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 }, colorScheme: 'light' });
   const show = cardDe(p, 'Show da Noite');
   await show.waitFor();
-  assert.equal(await artesDoCard(show), '1/3 artes');
+  assert.equal(await artesDoCard(show), '1 de 3 artes');
   const borda = await show.evaluate((el) => [el, el.querySelector('.prod-artes, .prod-lista-artes, .prod-leve-artes .pa-artes')].map((x) => getComputedStyle(x).borderLeftWidth));
   assert.ok(borda.every((w) => parseFloat(w) <= 1), `sem faixa na borda esquerda (${borda.join(', ')})`);
   await capturar(p, '17-producoes-artes-feitas');
   assert.deepEqual(erros, []);
   await ctx.close();
-  console.log('ok: a arte feita pela janela do After conta no card ("1/3 artes"), sem unha');
+  console.log('ok: a arte feita pela janela do After conta no card ("1 de 3 artes"), sem unha');
 }
 
 /** Os passos desta parte, na ordem da bateria (o nome é o do DESDE=). */

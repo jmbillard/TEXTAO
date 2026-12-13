@@ -3,7 +3,7 @@ import { useAoMudar } from './aoVivo';
 import { temConector, armazenamento, assinarPreferencias, escreverNotaDaAlteracao, funcaoDeQuemUsa, lembrarTempoDaRevisao, lerCardSemProducao, lerCaminhosDoRoteiro, lerProducaoAberta, lerProducoesDoRoteiro, pode, type ArteDoCard, type ArteEmDuvida, type CardSemProducao, type ProducaoAberta as Lida, tempoDaRevisaoAberto } from '../dados/armazenamento';
 import type { EstadoDasArtes } from '../dados/artesDoCard';
 import { artesDosCards } from '../dados/artesDoCardNoServidor';
-import { contaAsProntas, contaDasProntas, separarAsAlteracoes } from '../modelo/alteracoes';
+import { contaDasProntas, separarAsAlteracoes } from '../modelo/alteracoes';
 import { linhaDoTempoDaRevisao } from '../modelo/linhaDoTempo';
 import { comUsarADoRoteiro, textoDoDesfazer, useArtesDoCard } from './artesDoCard';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
@@ -310,21 +310,23 @@ function ArtesDoCardNaRevisao({ producao, recolhida, alternar, doTexto, avisos, 
     if (r.aberta) setLida(r.aberta);
   };
   const desfazivel = artesDoCard.desfazivel;
-  // #382: a contagem só em produção (no card entregue, nada: Entregue vale como pronto)
+  /* #569: a conta de toda tela (`contaDasProntas`, "3 de 5"), a de todas na cabeça e a parte de cada lista no rótulo
+     dela; #382: só em produção (no card entregue, nada: Entregue vale como pronto) */
   const conta = contaDasProntas(todas, card.etapa);
-  const parte = (titulo: string, lista: readonly ArteDoCard[]) => (
-    <div className="ar-cab">
-      <b>{titulo}</b>
-      {lista.length > 0 && contaAsProntas(card.etapa) && (
-        <span className="cu-conta">
-          <BolinhaDeEstado estado={lista.every((a) => a.feita) ? 'ok' : 'produzindo'} />
-          <span>
-            <b>{lista.filter((a) => a.feita).length}</b> de {lista.length}
+  const parte = (titulo: string, lista: readonly ArteDoCard[]) => {
+    const daParte = contaDasProntas(lista, card.etapa);
+    return (
+      <div className="ar-cab">
+        <b>{titulo}</b>
+        {lista.length > 0 && daParte.texto && (
+          <span className="cu-conta">
+            <BolinhaDeEstado estado={daParte.prontas === daParte.total ? 'ok' : 'produzindo'} />
+            <span>{daParte.texto}</span>
           </span>
-        </span>
-      )}
-    </div>
-  );
+        )}
+      </div>
+    );
+  };
 
   return (
     <CartaoQueRecolhe

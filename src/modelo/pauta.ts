@@ -11,7 +11,7 @@ import type { TurnoDaEscala } from './escala.ts';
 import { campanhasDasProducoes, type CampanhaDoCard } from './campanhas.ts';
 import { PARADAS, continua } from './frasePartida.ts';
 import { nomeComparavel } from './ligarPeloNome.ts';
-import { contaAsProntas } from './alteracoes.ts';
+import { contaDasArtes } from './alteracoes.ts';
 import type { Etapa } from './producao.ts';
 import { chaveDaClaquete, chaveDaClaqueteNoPadrao, lerDataDaClaquete } from './vocabularios.ts';
 import { lerOCodigoNoFim } from './estruturaDaClaquete.ts';
@@ -836,14 +836,10 @@ export function resumoDaProducao(producoes: readonly ProducaoNaPauta[] | undefin
   };
 }
 
-/** As artes com as prontas, como o card de Produções escreve (a mesma conta, o mesmo texto, #171): "3 artes"; com arte
-    marcada no checklist, "1/3 artes" (#284); '' sem a lista. No card entregue, só as artes (#382, `contaAsProntas`). O
-    card de Produções e a claquete da Pauta usam esta. */
+/** As artes com as prontas, como o card de Produções e a claquete da Pauta escrevem: a conta de toda tela (#569,
+    `contaDasArtes`), com a palavra: "1 de 3 artes"; '' sem a lista. No card entregue, só as artes (#382). */
 export function artesNaClaquete(artes: number | null, prontas: number, etapa?: string | null): string {
-  if (artes === null) return '';
-  const total = `${artes} ${artes === 1 ? 'arte' : 'artes'}`;
-  // #284: curta, "5/5 artes"
-  return prontas && contaAsProntas(etapa) ? `${Math.min(prontas, artes)}/${total}` : total;
+  return artes === null ? '' : contaDasArtes(prontas, artes, etapa, { palavra: true }).texto;
 }
 
 /** A etapa por extenso, fora da Pauta (a Agenda de filmes). */

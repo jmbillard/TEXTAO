@@ -45,20 +45,38 @@ describe('a alteração na linha do tempo', () => {
   });
 });
 
-describe('o contador das artes (#248): o mesmo na revisão, no roteiro e no card', () => {
-  it('"N de M prontas", com as do pedido e as alterações juntas', async () => {
-    const { contaDasProntas } = await import('../src/modelo/alteracoes');
-    expect(contaDasProntas([{ feita: true }, { feita: true }, { feita: false }, { feita: true }])).toEqual({ prontas: 3, total: 4, texto: '3 de 4 prontas' });
-    expect(contaDasProntas([{ feita: false }])).toEqual({ prontas: 0, total: 1, texto: '0 de 1 pronta' });
-    expect(contaDasProntas([{ feita: true }])).toEqual({ prontas: 1, total: 1, texto: '1 de 1 pronta' });
-    expect(contaDasProntas([])).toEqual({ prontas: 0, total: 0, texto: 'nenhuma arte' });
+describe('a conta das artes (#248, #569): um número só, a mesma escrita em toda tela', () => {
+  it('"N de M", com as do pedido e as alterações juntas', async () => {
+    const { contaDasProntas, contaDasArtes } = await import('../src/modelo/alteracoes');
+    expect(contaDasProntas([{ feita: true }, { feita: true }, { feita: false }, { feita: true }])).toMatchObject({ prontas: 3, total: 4, texto: '3 de 4' });
+    expect(contaDasProntas([{ feita: false }])).toMatchObject({ prontas: 0, total: 1, texto: '0 de 1' });
+    expect(contaDasProntas([])).toMatchObject({ prontas: 0, total: 0, texto: 'nenhuma arte' });
+    expect(contaDasArtes(3, 5)).toMatchObject({ prontas: 3, total: 5, texto: '3 de 5' });
+    // a marcada a mais no checklist não passa do total
+    expect(contaDasArtes(7, 5).texto).toBe('5 de 5');
+  });
+  it('com a palavra, o singular e o plural concordam com o total', async () => {
+    const { contaDasArtes } = await import('../src/modelo/alteracoes');
+    expect(contaDasArtes(0, 1, 'produzindo', { palavra: true }).texto).toBe('0 de 1 arte');
+    expect(contaDasArtes(1, 1, null, { palavra: true }).texto).toBe('1 de 1 arte');
+    expect(contaDasArtes(2, 5, 'entrada', { palavra: true }).texto).toBe('2 de 5 artes');
+    expect(contaDasArtes(0, 0, 'entrada', { palavra: true }).texto).toBe('nenhuma arte');
+  });
+  it('o número e a palavra em separado, para a tela que os desenha diferente (a Fila)', async () => {
+    const { contaDasArtes } = await import('../src/modelo/alteracoes');
+    expect(contaDasArtes(1, 4, 'produzindo')).toMatchObject({ numero: '1 de 4', palavra: 'artes' });
+    expect(contaDasArtes(0, 1)).toMatchObject({ numero: '0 de 1', palavra: 'arte' });
+    expect(contaDasArtes(0, 4, 'entregue')).toMatchObject({ numero: '4', palavra: 'artes', texto: '' });
   });
   it('#382: só em produção; o card entregue não conta (Entregue vale como pronto), e o que volta conta de novo', async () => {
-    const { contaDasProntas, contaAsProntas } = await import('../src/modelo/alteracoes');
+    const { contaDasProntas, contaDasArtes, contaAsProntas } = await import('../src/modelo/alteracoes');
     const nenhuma = [{ feita: false }, { feita: false }, { feita: false }];
-    expect(contaDasProntas(nenhuma, 'entregue')).toEqual({ prontas: 3, total: 3, texto: '' });
-    expect(contaDasProntas(nenhuma, 'produzindo')).toEqual({ prontas: 0, total: 3, texto: '0 de 3 prontas' });
-    expect(contaDasProntas(nenhuma, 'entrada').texto).toBe('0 de 3 prontas');
+    expect(contaDasProntas(nenhuma, 'entregue')).toMatchObject({ prontas: 3, total: 3, texto: '' });
+    expect(contaDasProntas(nenhuma, 'produzindo')).toMatchObject({ prontas: 0, total: 3, texto: '0 de 3' });
+    expect(contaDasProntas(nenhuma, 'entrada').texto).toBe('0 de 3');
+    // com a palavra, o entregue diz só quantas são
+    expect(contaDasArtes(0, 3, 'entregue', { palavra: true }).texto).toBe('3 artes');
+    expect(contaDasArtes(1, 1, 'entregue', { palavra: true }).texto).toBe('1 arte');
     expect(contaAsProntas('entregue')).toBe(false);
     expect(contaAsProntas('produzindo')).toBe(true);
     expect(contaAsProntas(null)).toBe(true);
@@ -66,6 +84,6 @@ describe('o contador das artes (#248): o mesmo na revisão, no roteiro e no card
   it('#395: Arquivada vale como pronto, como a Entregue', async () => {
     const { contaDasProntas, contaAsProntas } = await import('../src/modelo/alteracoes');
     expect(contaAsProntas('arquivada')).toBe(false);
-    expect(contaDasProntas([{ feita: false }, { feita: true }], 'arquivada')).toEqual({ prontas: 2, total: 2, texto: '' });
+    expect(contaDasProntas([{ feita: false }, { feita: true }], 'arquivada')).toMatchObject({ prontas: 2, total: 2, texto: '' });
   });
 });

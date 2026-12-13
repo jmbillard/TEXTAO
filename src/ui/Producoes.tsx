@@ -1,4 +1,5 @@
 import { artesNaClaquete } from '../modelo/pauta';
+import { contaDasArtes } from '../modelo/alteracoes';
 import { createContext, Fragment, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as PointerDoReact, type ReactNode } from 'react';
 import { apelidoDaProducao, useApelidos } from '../dados/apelidos';
 import { lembrarAOrdemDosCards, lembrarOQuadro, ordemDosCardsLembrada, quadroLembrado } from '../dados/armazenamento';
@@ -725,7 +726,9 @@ function CardLeve({ c, hoje, acoes, abrir, como: Tag = 'li', forma: { densidade 
   // a lista das artes à vista no card: só nesta visita (ao recarregar, fechada)
   const [verArtes, setVerArtes] = useState(false);
   const total = c.artes.aProduzir ?? 0;
-  const feitas = c.etapa === 'entregue' ? total : c.artes.entregues;
+  const feitas = c.artes.entregues;
+  // #569: a conta de toda tela ("2 de 3"); no card entregue, nenhuma (#382)
+  const conta = contaDasArtes(feitas, total, c.etapa);
   const lista = c.artes.lista ?? [];
   const linha = densidade === 'linha';
   const nome = apelido || c.claquete;
@@ -840,9 +843,9 @@ function CardLeve({ c, hoje, acoes, abrir, como: Tag = 'li', forma: { densidade 
             </span>
           )}
           {/* sem a conta (o entregue), o lugar dela fica vazio: a bolinha na mesma coluna das outras linhas */}
-          {total > 0 ? (
-            <span className="barra-das-artes-conta prod-leve-conta" title={`${feitas} de ${total} ${total === 1 ? 'arte feita' : 'artes feitas'}`}>
-              {feitas}/{total}
+          {total > 0 && conta.texto ? (
+            <span className="barra-das-artes-conta prod-leve-conta" title={contaDasArtes(feitas, total, c.etapa, { palavra: true }).texto}>
+              {conta.texto}
             </span>
           ) : (
             <span className="prod-leve-conta" aria-hidden="true" />
@@ -865,7 +868,7 @@ function CardLeve({ c, hoje, acoes, abrir, como: Tag = 'li', forma: { densidade 
           ) : (
             cabeca
           )}
-          {total > 0 && <BarraDasArtes feitas={feitas} total={total} nomes={lista.map((a) => a.nome)} alternar={lista.length ? () => setVerArtes((v) => !v) : undefined} aberta={verArtes} />}
+          {total > 0 && <BarraDasArtes feitas={feitas} total={total} etapa={c.etapa} nomes={lista.map((a) => a.nome)} alternar={lista.length ? () => setVerArtes((v) => !v) : undefined} aberta={verArtes} />}
           {lista.length > 0 && (
             <Dobra dobrada={!verArtes} className="prod-leve-artes">
               {/* a lista do protótipo aprovado (#519): a do card aberto, numerada, só para ler e sem o fogo; #541: as bolinhas

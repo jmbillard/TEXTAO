@@ -5,6 +5,7 @@ import { apelidoDoRoteiro } from '../dados/apelidos';
 import { dataPorExtenso } from './util';
 import { diaDeBrasilia, diaEHoraDoPrazo } from '../modelo/prazo';
 import { filaDaRevisao } from '../modelo/botaoDaRevisao';
+import { contaDasArtes, type ContaDasArtes } from '../modelo/alteracoes';
 
 /**
  * A claquete que a tela mostra (agenda, ficha da fila, topo do editor): o apelido da claquete do roteiro (#120, #154), quando há; senão, o nome
@@ -17,6 +18,15 @@ export const claqueteParaMostrar = (meta: Pick<Meta, 'claquete'>, andamento?: Pa
 
 /** As artes que o card da agenda mostra: a contagem da produção da arte (Teable), quando o andamento traz; senão a do PROMeiro. */
 export const artesParaMostrar = (r: Pick<Resumo, 'nArtes'>, andamento?: Andamento | null): number => andamento?.artes ?? r.nArtes;
+
+/** A conta das artes na ficha da Fila e no card da agenda (#569): a de toda tela (`contaDasArtes`, "1 de 4 artes"). Com
+    a Produção, a do card dela (as artes e as alterações, as marcadas e a etapa), o mesmo número do quadro e do card
+    aberto; sem ela, nenhuma pronta das que o roteiro pede. */
+export function contaNaFila(r: Pick<Resumo, 'nArtes'>, andamento?: Andamento | null): ContaDasArtes {
+  const card = andamento?.card;
+  if (card) return contaDasArtes(card.artes.entregues, card.artes.aProduzir ?? artesParaMostrar(r, andamento), card.etapa, { palavra: true });
+  return contaDasArtes(0, artesParaMostrar(r, andamento), andamento?.entregue ? 'entregue' : null, { palavra: true });
+}
 
 /* A fila organizada pela data de exibição: o que vai ao ar primeiro vem primeiro, e o que já foi ao ar
    desce para um grupo recolhido. Dentro de cada dia, o que pede revisão vem antes. */

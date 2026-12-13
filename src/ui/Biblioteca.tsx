@@ -19,7 +19,8 @@ import { SeloDaVersao, SufixoDaClaquete, versoesDoResumo } from './Apelido';
 import { useCodigoDasVersoes } from './CodigoDasVersoes';
 import { nomeESeloNaTela } from '../modelo/versoesDoRoteiro';
 import { apelidoDaProducao, apelidoDoRoteiro, relerApelidos, useApelidos } from '../dados/apelidos';
-import { agruparPorDia, artesParaMostrar, LER_ANDAMENTO_MS, claqueteParaMostrar, eixoDaSemana, filaVisivel, inicioDaSemana, isoLocal, montarSemana, mudancasDaSemana, noTrello, nomeDaEtiqueta, pedeRevisao, peDoCard, pendentes, periodoNaContagem, proximoParaRevisar as proximoDaFila, soAsPrioridades, type CardDaSemana, type CriterioDaAgenda, type EtapaDoCard, type GrupoDia, type PeDoCard } from './fila';
+import { agruparPorDia, contaNaFila, LER_ANDAMENTO_MS, claqueteParaMostrar, eixoDaSemana, filaVisivel, inicioDaSemana, isoLocal, montarSemana, mudancasDaSemana, noTrello, nomeDaEtiqueta, pedeRevisao, peDoCard, pendentes, periodoNaContagem, proximoParaRevisar as proximoDaFila, soAsPrioridades, type CardDaSemana, type CriterioDaAgenda, type EtapaDoCard, type GrupoDia, type PeDoCard } from './fila';
+import type { ContaDasArtes } from '../modelo/alteracoes';
 import { diaDeBrasilia, hojeEmSaoPaulo } from '../modelo/prazo';
 import { ProducaoAberta } from './ProducaoAberta';
 import { CardDaTela } from './Producoes';
@@ -425,12 +426,14 @@ export function Perfil({ identidade, definirPerfil, cadastros, filmes, configura
 /* ---------- ficha da fila ---------- */
 
 
-/** "#7 artes" no número do app (#264: sem a serifa itálica). O círculo à caneta é o um por tela (o `NumeroCirculado`):
-    só a primeira ficha da fila, quando pede revisão; na ficha nova, ele é desenhado por último. */
-function Contagem({ n, traco, desenhar, circular }: { n: number; traco: number; desenhar: boolean; circular: boolean }) {
+/** A conta das artes da ficha, "1 de 7 artes" (#569, a de toda tela, `contaNaFila`), no número do app (#264: sem a
+    serifa itálica). O círculo à caneta é o um por tela (o `NumeroCirculado`): só a primeira ficha da fila, quando pede
+    revisão; na ficha nova, ele é desenhado por último. */
+function Contagem({ conta, traco, desenhar, circular }: { conta: ContaDasArtes; traco: number; desenhar: boolean; circular: boolean }) {
+  if (!conta.numero) return null;
   return (
     <span className={`contagem ${desenhar ? 'desenhar' : ''}`}>
-      #{circular ? <NumeroCirculado traco={traco}>{n}</NumeroCirculado> : <b>{n}</b>} <em>{n === 1 ? 'arte' : 'artes'}</em>
+      {circular ? <NumeroCirculado traco={traco}>{conta.numero}</NumeroCirculado> : <b>{conta.numero}</b>} <em>{conta.palavra}</em>
     </span>
   );
 }
@@ -493,7 +496,7 @@ interface RedatorNaFicha {
   mudar: (parte: Partial<Meta>) => void;
 }
 
-function Ficha({ r, nova, ordem, prioridade, abrir, acoes, agora, eu, versao, producao, mandar, cadastrarAtracao, avisar, ligou, redator }: { r: Resumo; nova: boolean; ordem: number; prioridade?: boolean; abrir: () => void; acoes: React.ReactNode; agora: { nome: string; email: string }[]; eu?: string; versao?: VersaoNova; producao?: JaNaProducao; mandar?: () => Promise<void>; cadastrarAtracao?: (nova?: AtracaoNova) => void; avisar?: (t: string) => void; ligou?: () => void; redator?: RedatorNaFicha }) {
+function Ficha({ r, andamento, nova, ordem, prioridade, abrir, acoes, agora, eu, versao, producao, mandar, cadastrarAtracao, avisar, ligou, redator }: { r: Resumo; /** o andamento do roteiro: a conta das artes da Produção dele (#569) */ andamento?: Andamento; nova: boolean; ordem: number; prioridade?: boolean; abrir: () => void; acoes: React.ReactNode; agora: { nome: string; email: string }[]; eu?: string; versao?: VersaoNova; producao?: JaNaProducao; mandar?: () => Promise<void>; cadastrarAtracao?: (nova?: AtracaoNova) => void; avisar?: (t: string) => void; ligou?: () => void; redator?: RedatorNaFicha }) {
   const [ligando, setLigando] = useState(false);
   // #281: o "Cadastrar «nome»" do ligar (o mesmo seletor do card), com a caixinha do desfazer
   const cadastroDaAtracao = useCadastroDeAtracao(avisar ?? (() => {}));
@@ -607,7 +610,7 @@ function Ficha({ r, nova, ordem, prioridade, abrir, acoes, agora, eu, versao, pr
         </small>
       </span>
       <span className="ficha-artes some">
-        <Contagem n={r.nArtes} traco={ordem} desenhar={nova && terminou} circular={ordem === 0 && revisar.length > 0} />
+        <Contagem conta={contaNaFila(r, andamento)} traco={ordem} desenhar={nova && terminou} circular={ordem === 0 && revisar.length > 0} />
       </span>
       <span className="ficha-acoes some">
         {acoes}
@@ -835,7 +838,7 @@ function CardNoTrello({ c, pe, aberto, abrirCard, fecharCard, abrir, tirar, corr
         <span className="card-semana-linha">
           <span className="card-quem">
             {r.meta.praca && <><span>{r.meta.praca}</span><span className="sep" aria-hidden="true">·</span></>}
-            <span className="card-semana-artes">{plural(artesParaMostrar(r, andamento), 'arte', 'artes')}</span>
+            <span className="card-semana-artes">{contaNaFila(r, andamento).texto}</span>
           </span>
           {etapa && (
             <span key={etapa} className={`card-semana-etapa ${etapa}`}>
@@ -1379,6 +1382,7 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
       <Ficha
         key={r.id}
         r={r}
+        andamento={andamento[r.id]}
         nova={(novos.includes(r.id) || deOutros.includes(r.id)) && !devolvidos.includes(r.id)}
         agora={noRoteiro[r.id] ?? []}
         eu={eu}
