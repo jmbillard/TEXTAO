@@ -132,7 +132,7 @@ import { CHAVE_DA_LISTA_DE_ARTES, recusaDaListaDeArtes } from '../src/modelo/lis
 import { CHAVE_DA_COLUNA, podeSalvarSecoes, recusaDaColuna, veSecoesDaPauta } from '../src/modelo/paginasDaConfiguracao.ts';
 import { oQuePodeNoMontar, recusaDaAcaoNoMontar, recusaDoDiaNoMontar, veOMotivoDaAusencia } from '../src/modelo/permissoesDoMontar.ts';
 import { cardDeFilmeEntra, cardDeFilmePelaPraca, exibicaoDoCard, producaoDoCardDeFilme } from '../src/modelo/cardsDeFilme.ts';
-import { DIAS_DOS_PROXIMOS, alteracoesParaORedator, ausenciasQueChegaram, blocosDoHoje, noArHoje, precisaDeVoce, cardsDoHoje, cardsQueMudaram, edicaoDoDia, equipeDoDia, panoramaDoDia, pautaDeAmanha, pautaDoEditor, roteirosDoRedator } from '../src/modelo/hoje.ts';
+import { DIAS_DOS_PROXIMOS, alteracoesParaORedator, ausenciasQueChegaram, blocosDoHoje, noArHoje, precisaDeVoce, cardsDoHoje, cardsQueMudaram, edicaoDoDia, equipeDoDia, panoramaDoDia, pautaDeAmanha, pautaDoEditor, roteirosDoRedator, trabalhoDaEquipe } from '../src/modelo/hoje.ts';
 import { producaoDaLinha as producaoDaClaqueteDaPauta } from '../src/modelo/producoesDaEdicao.ts';
 import { DIAS_DOS_AVISOS, alteracoesParaAvisar, avisosDoHoje } from '../src/modelo/avisosDoHoje.ts';
 import { CHAVE_DOS_DIAS_DA_AGENDA, recusaDosDiasDaAgenda } from '../src/modelo/agendaNaSanfona.ts';
@@ -813,7 +813,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   let membroDoToken = { token: '', id: membroDoTokenDaConfiguracao(configuracao.valores()) || null };
   // as Produções (#86): o trabalho da arte com id próprio do PROMeiro, no SQLite
   // #408: quem fez a ação do Trello, pelo id do membro, com o nome do cadastro (a tabela designers da última verificação)
-  const producoes = criarProducoes(db, { membroDoToken: () => membroDoToken.id, pessoasDoTrello: () => pessoas.guardada()?.designers ?? [] });
+  const producoes = criarProducoes(db, { membroDoToken: () => membroDoToken.id, pessoasDoTrello: () => pessoas.guardada()?.designers ?? [], comTrello: () => conectoresDe(env).trello });
   // #355: a pergunta de V2, o "já entrou hoje" e as Duplicadas leem primeiro as Produções (o Teable de reserva)
   const producoesLocais = criarProducoesLocais(db);
   // pegar e voltar para a Entrada pela tela de produções (#110): o Trello só escrito, a Produção na hora
@@ -2537,6 +2537,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     // #266: o Novo roteiro em branco (sem título e sem texto) não entra nas listas até a pessoa escrever; quem o
     // começou o tem aberto na folha, e ele some sozinho quando ela sai
     const emBrancoAinda = (l) => l.escrito === 'sendo-escrito' && !tituloLimpo(JSON.parse(l.meta)?.titulo) && emBranco(JSON.parse(l.meta), JSON.parse(q.um.get(l.id)?.doc ?? 'null'));
+    const etapaDaProducaoHerdada = (l) => {
+      const etapa = producoes.doRoteiro({ roteiro: l.id, card: l.envio_card })?.etapa;
+      return ['entrada', 'produzindo', 'entregue'].includes(etapa) ? { etapaDaProducao: etapa } : {};
+    };
     return linhasPara(eu, { escritos }).filter((l) => !escritos || !emBrancoAinda(l)).map((l) => {
       const meta = JSON.parse(l.meta);
       const lidas = l.versoes_lidas ? JSON.parse(l.versoes_lidas) : [];
@@ -2559,6 +2563,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         ...(l.escrito_de ? { escritoDe: l.escrito_de } : {}),
         revisadoPor: l.revisado_email ? { nome: l.revisado_nome, email: l.revisado_email } : null,
         ...(l.envio_estado ? { trello: { estado: l.envio_estado, card: l.envio_card || undefined, url: l.envio_url ?? undefined, erro: l.envio_erro ?? undefined, em: l.envio_em, por: l.envio_por ?? undefined } } : {}),
+        // #571: a etapa da Produção que a cópia herdou e que espera a revisão: entregue, a Fila não a conta mais
+        ...(l.envio_estado === ENVIO_HERDADO ? etapaDaProducaoHerdada(l) : {}),
         temOriginal: !!l.tem_original,
         ...(aberto && !l.escrito ? { aberto: true } : {}),
       };
@@ -4395,7 +4401,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * Os blocos do Produtor do design no Hoje (#274, src/modelo/hoje.ts): o Panorama (`panoramaDoDia`: as Produções da
    * tela, da equipe inteira, e as entregues desde a meia-noite de São Paulo; o card seu e o do Sem designer, `semDesigner`,
    * marcados para a linha curta), A equipe hoje (`equipeDoDia`: as pessoas da arte pelo nome de designer, a escala da
-   * arte de hoje e a carga) e os designers ativos do cadastro, para o Atribuir. Só o que o PROMeiro guarda.
+   * arte de hoje, a carga e o trabalho; o total, `trabalhoDaEquipe`, conta cada card uma vez, #573) e os designers
+   * ativos do cadastro, para o Atribuir. Só o que o PROMeiro guarda.
    */
   function coordenacaoDoDesign(designer, eu, semDesigner, atracaoDaClaquete) {
     const hoje = diaEmSaoPaulo(Date.now());
@@ -4406,7 +4413,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       .designersAtivos()
       .map((d) => d.nome)
       .sort((a, b) => a.localeCompare(b, 'pt-BR'));
-    return { panorama: panoramaDoDia(todos, { designer, hoje, semDesigner }), equipe, designers };
+    return { panorama: panoramaDoDia(todos, { designer, hoje, semDesigner }), equipe, totalDaEquipe: trabalhoDaEquipe(todos), designers };
   }
 
   /**

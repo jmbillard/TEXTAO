@@ -10,6 +10,8 @@
 
 /** O estado do envio de um roteiro (o `EnvioTrello`): "herdado" (#347) é o reenvio que ficou com a Produção do envio
  *  anterior e espera a revisão levar as artes a ela; "duplicado", a claquete que já tinha entrado pelo upload antigo. */
+import { ondeProduz } from './conectores';
+
 export type EstadoDoEnvio = 'enviando' | 'enviado' | 'duplicado' | 'erro' | 'herdado';
 
 /** Um roteiro da fila de revisão: o que o próximo para revisar precisa saber dele. */
@@ -98,8 +100,8 @@ export interface BotaoPrincipal<T extends NaFila = NaFila> {
   dica: string | undefined;
   travado: boolean;
   acao: AcaoPrincipal;
-  /** o logo do Trello, quando manda ao Trello; a seta, quando vai ao próximo; nenhum, quando manda sem o Trello */
-  icone: 'trello' | 'seta' | 'nenhum';
+  /** o logo do Trello, quando manda e o Trello está conectado (#582); a seta, quando vai ao próximo; sem o Trello, nenhum */
+  icone: 'trello' | 'seta' | null;
   /** o envio deu erro: o botão fica no tom do erro */
   erro: boolean;
   /** o botão manda este roteiro (a seta da fila, então, pula sem mandar) */
@@ -141,7 +143,7 @@ export function decidirOBotao<T extends NaFila>(e: EstadoDaRevisao<T>): BotaoPri
   const dica = !vaiMandar
     ? `${proximo?.meta.claquete || 'Próximo roteiro'} ${atalho}`
     : perguntaProducao
-      ? 'Antes, compare com o que já está no Trello e decida'
+      ? `Antes, compare com o que já está ${ondeProduz(e.trelloConectado)} e decida`
       : estado === 'erro'
         ? e.envio?.erro
         : `${oQueFaz} · complexidade ${e.complexidade}${proximo ? ` e abre ${proximo.meta.claquete || 'o próximo'}` : ''} ${atalho}`;
@@ -153,7 +155,7 @@ export function decidirOBotao<T extends NaFila>(e: EstadoDaRevisao<T>): BotaoPri
     dica,
     travado: !e.liberado || estado === 'enviando' || perguntaProducao,
     acao,
-    icone: !vaiMandar ? 'seta' : doTrello ? 'trello' : 'nenhum',
+    icone: !vaiMandar ? 'seta' : e.trelloConectado ? 'trello' : null,
     erro: estado === 'erro',
     vaiMandar,
     noTrello,

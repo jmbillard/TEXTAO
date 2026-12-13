@@ -450,7 +450,9 @@ export function andamentoDaProducao(l) {
 }
 
 /** O que o card da tela de produções (#109) lê da Produção, com a atração do Roteiro ligado. */
-export const DA_TELA = `SELECT p.id, p.claquete, p.praca, p.etapa, p.complexidade, p.marcador, p.designers, p.artes, p.artes_marcadas, p.artes_novas, p.artes_apagadas, p.artes_renomeadas, p.artes_quantidade, p.designers_das_artes, p.prioridade, p.prioridade_a_mao, p.entrada_em, p.criada_em, p.entrega_em, p.exibicao_em, p.prazo_em, p.atracao, p.card_id, p.fora_do_trello, p.filme_id, p.filme_titulo, p.card_de_filme, p.etiquetas_trello, r.meta AS roteiro_meta,
+export const DA_TELA = `SELECT p.id, p.claquete, p.praca, p.etapa, p.complexidade, p.marcador, p.designers, p.artes, p.artes_marcadas, p.artes_novas, p.artes_apagadas, p.artes_renomeadas, p.artes_quantidade, p.designers_das_artes, p.prioridade, p.prioridade_a_mao, p.entrada_em, p.criada_em, p.entrega_em, p.exibicao_em, p.prazo_em, p.atracao, p.card_id, p.fora_do_trello, p.filme_id, p.filme_titulo, p.card_de_filme, p.etiquetas_trello, r.meta AS roteiro_meta, p.roteiro_id,
+  -- #571: o envio do Roteiro ligado: "herdado" é a revisão que ainda falta (o "falta revisar" do card)
+  (SELECT e.estado FROM envios e WHERE e.roteiro_id = p.roteiro_id) AS envio_do_roteiro,
   -- o primeiro envio do card ou do Roteiro: as duas buscas separadas, cada uma no índice dela (com o OR, o SQLite lia os
   -- envios todos para cada Produção, e a tela de produções levava meio segundo só nisso)
   COALESCE((SELECT x.por_email FROM (SELECT e.por_email, e.em FROM envios e WHERE e.card_id = p.card_id UNION ALL SELECT e.por_email, e.em FROM envios e WHERE e.roteiro_id = p.roteiro_id) x ORDER BY x.em LIMIT 1),
@@ -590,8 +592,9 @@ const daLinha = (l) => ({
  *   fez a ação do Trello aparece com o nome do cadastro)
  * @param membroDoToken () => o id do membro do Trello dono do token (#399: a ação dele e a da automação aparecem como
  *   "automação do Trello", ou com quem fez de verdade); null enquanto não se sabe
+ * @param comTrello () => o Trello está configurado (#582)? Sem ele, nenhuma Produção é "sem card": o card não existe
  */
-export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello = () => [] } = {}) {
+export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello = () => [], comTrello = () => true } = {}) {
   criarTabelaDasProducoes(db);
   const q = {
     total: db.prepare('SELECT COUNT(*) AS n FROM producoes'),
@@ -2179,7 +2182,7 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
         exibe,
         // quem criou a Produção (quem mandou o card pelo PROMeiro): também define o prazo dela (#222)
         ...(l.criada_por ? { criadaPor: String(l.criada_por).trim().toLowerCase() } : {}),
-        semCard: !l.card_id,
+        semCard: !l.card_id && comTrello(),
         // o card que não está mais no Trello (#297): a etiqueta "fora do Trello" no lugar do botão
         ...(l.card_id && lerForaDoTrello(l.fora_do_trello) ? { foraDoTrello: true } : {}),
         // a Produção ligada a um filme (#217): o vínculo do pôster; o bloco vem das praças sem opção no Trello (#282)
@@ -2199,6 +2202,8 @@ export function criarProducoes(db, { membroDoToken = () => null, pessoasDoTrello
         ...comALetraEVersao(l),
         // o redator e o editor do Roteiro ligado (#210), só quando ele diz
         ...pessoasDoRoteiro(l),
+        // #571: o Roteiro ligado ainda espera a revisão (o envio herdado): o card diz "falta revisar" e leva a ela
+        ...(l.roteiro_id && l.envio_do_roteiro === ENVIO_HERDADO ? { faltaRevisar: String(l.roteiro_id) } : {}),
       };
     };
   }

@@ -4,15 +4,18 @@
 // Sobe o servidor e o Vite como os outros e2e (banco temporário, nada sai para a rede), com o Teable e o Trello de
 // mentira e pessoas fictícias. A Vera é a Produtora do design; a Nina e a Duda, designers. Pela escala da arte, a Vera
 // e a Nina trabalham hoje na Manhã e a Duda está de folga. A Vera tem dois cards (um atrasado); a Duda, um atrasado; a
-// Nina, um em Produzindo e um entregue hoje; dois chegaram sem designer (um atrasado).
+// Nina, um em Produzindo, um na Entrada e um entregue hoje; a Nina e a Duda dividem um em Produzindo (#573); dois
+// chegaram sem designer (um atrasado).
 // Confere, no navegador:
 // 1. a Vera cai no Hoje com os Meus cards numa coluna e o Panorama, A equipe hoje e o Sem designer na outra; os números
-//    do Panorama contam a equipe inteira (3 atrasadas, 2 sem designer, 4 produzindo, 1 entregue hoje); o card atrasado
+//    do Panorama contam a equipe inteira (3 atrasadas, 2 sem designer, 5 produzindo, 1 entregue hoje); o card atrasado
 //    dela é a linha curta "seu" e o do Sem designer, a linha curta "sem designer"; o da Duda vem inteiro, com "Duda ausente
 //    hoje"; nenhum card aparece inteiro duas vezes;
-// 2. a linha curta "seu" leva ao card nos Meus cards (a rolagem e o foco);
+// 2. a linha curta abre o card (#573); o número "sem designer" leva às Produções com o filtro "sem designer" ligado;
 // 3. A equipe hoje: a Duda (de folga, com o card atrasado) primeiro, à vista; o turno da Nina e da Vera; a carga de cada
-//    um (a peça da cabeça dos grupos das Produções); o "você" na linha da Vera;
+//    um (a peça da cabeça dos grupos das Produções), com a Entrada à parte de Produzindo e as artes (#573); o card
+//    dividido conta para a Nina e para a Duda e uma vez no total da equipe, que fecha com o Panorama; o "você" na
+//    linha da Vera;
 // 4. o Atribuir: o balão de sempre (o do "+" dos designers do card aberto), com o dia e a carga na nota; escolher a Nina
 //    tira o card do Sem designer (a vaga fecha), com a caixinha do desfazer, e a carga da Nina sobe; o desfazer devolve;
 // 5. o Produzir, ao lado do Atribuir, leva o card aos Meus cards; o desfazer devolve;
@@ -64,6 +67,8 @@ const VIAGEM = `Viagem Sonora ${dm(3)} SP`;
 const MARATONA = `Maratona de Verão ${dm(2)} SP`;
 const NOITE = `Noite de Prêmios ${dm(5)} SP`;
 const SESSAO = `Sessão Retrô ${dm(0)} SP`;
+const DUETO = `Dueto Final ${dm(4)} SP`;
+const ESTREIA = `Estreia Sul ${dm(6)} SP`;
 
 const ARTE = [
   linha('recP1', { card_ID: card(1), claquete: BOLA, artes: 'HOJE | AO VIVO', status: '["PRODUZINDO"]', designers: '["Vera Antunes"]', data_entrada: ha(2) }),
@@ -73,6 +78,9 @@ const ARTE = [
   linha('recP5', { card_ID: card(5), claquete: SESSAO, artes: 'HOJE', status: '["PRODUZINDO"]', designers: '["Nina Prado"]', data_entrada: ha(3) }),
   linha('recP6', { card_ID: card(6), claquete: MARATONA, artes: 'HOJE | AMANHÃ', data_entrada: ha(1) }),
   linha('recP7', { card_ID: card(7), claquete: VIAGEM, artes: 'VINHETA', data_entrada: ha(0.2) }),
+  // #573: o card de dois designers (a Nina e a Duda) e o da Nina ainda na Entrada
+  linha('recP8', { card_ID: card(8), claquete: DUETO, artes: 'HOJE | VINHETA', status: '["PRODUZINDO"]', designers: '["Nina Prado","Duda Farias"]', data_entrada: ha(1) }),
+  linha('recP9', { card_ID: card(9), claquete: ESTREIA, artes: 'HOJE', designers: '["Nina Prado"]', data_entrada: ha(0.5) }),
 ];
 const DESIGNERS = [
   { id: 'recDesVera', fields: { designer: 'Vera Antunes', email: VERA, designer_ID: 'membroVera', status: 'ativo' } },
@@ -132,6 +140,8 @@ async function montar() {
   prazo(BOLA2, new Date(agora + DIA).toISOString());
   // a Sessão Retrô da Nina, entregue hoje
   s.db.prepare("UPDATE producoes SET etapa = 'entregue', entrega_em = ? WHERE id = ?").run(new Date(agora - 60_000).toISOString(), id(SESSAO));
+  // #573: a Estreia da Nina ainda na Entrada (a carga põe em Produzindo o card com designer)
+  s.db.prepare("UPDATE producoes SET etapa = 'entrada' WHERE id = ?").run(id(ESTREIA));
   // a escala da arte: a Vera e a Nina na Manhã todos os dias; a Duda também, mas de folga hoje
   for (const email of [VERA, NINA, DUDA]) assert.equal((await como(CHEFE)('/escala-da-arte/padrao', { method: 'PUT', body: JSON.stringify({ email, turno: 'manha', dias: [0, 1, 2, 3, 4, 5, 6] }) })).status, 200);
   assert.equal((await como(CHEFE)('/escala-da-arte/excecoes', { method: 'POST', body: JSON.stringify({ email: DUDA, tipo: 'folga', de: hoje }) })).status, 201);
@@ -227,7 +237,7 @@ async function rodar({ soOsEstilos = false } = {}) {
       assert.deepEqual(await p.locator('.hoje-coluna').evaluateAll((cs) => cs.map((c) => [...c.querySelectorAll('.hoje-bloco')].map((e) => e.dataset.bloco))), [['meus'], ['panorama', 'equipe', 'semdesigner']]);
       assert.equal(await p.locator('.hoje-bloco[data-bloco="chegou"]').count(), 0, 'o Sem designer no lugar do Chegou');
       const numeros = await p.locator('.hoje-numero').evaluateAll((ns) => ns.map((n) => n.innerText.replace(/\s+/g, ' ').trim()));
-      assert.deepEqual(numeros, ['3 atrasadas', '2 sem designer', '4 produzindo', '1 entregue hoje']);
+      assert.deepEqual(numeros, ['3 atrasadas', '2 sem designer', '5 produzindo', '1 entregue hoje']);
       assert.deepEqual(await curtas(p), [[MARATONA, 'sem designer'], [BOLA, 'seu']]);
       assert.deepEqual(await claquetes(p, 'panorama'), [FEIRA]);
       assert.match(await item(p, 'panorama', 'Feira').innerText(), /Duda ausente hoje/);
@@ -243,22 +253,28 @@ async function rodar({ soOsEstilos = false } = {}) {
       await coerente(p, 'o Hoje da Produtora do design');
       await capturar(p, 'hoje-produtora-do-design-computador-claro-inteira');
 
-      /* ---------- 2. a linha curta leva ao card ---------- */
-      await p.locator('.hoje-curta', { hasText: 'seu' }).click();
-      await p.waitForFunction(() => document.activeElement?.closest('.hoje-bloco')?.dataset.bloco === 'meus');
-      assert.match(await p.evaluate(() => document.activeElement.querySelector('.prod-claquete').textContent), /Bola Rolando/);
-      await p.locator('.hoje-curta', { hasText: 'sem designer' }).click();
-      await p.waitForFunction(() => document.activeElement?.closest('.hoje-bloco')?.dataset.bloco === 'semdesigner');
-      ok('a linha curta leva ao card no bloco dele (os Meus cards, o Sem designer)');
+      /* ---------- 2. a linha curta abre o card (#573) ---------- */
+      for (const [marca, inicio] of [['seu', 'Bola Rolando'], ['sem designer', 'Maratona']]) {
+        await p.locator('.hoje-bloco[data-bloco="panorama"] .hoje-curta', { hasText: marca }).click();
+        const aberto = p.locator('[role="dialog"]', { has: p.locator('.cu-cabeca') });
+        await aberto.waitFor();
+        assert.match(await aberto.locator('.cu-cabeca').innerText(), new RegExp(inicio, 'i'));
+        await p.keyboard.press('Escape');
+        await aberto.waitFor({ state: 'detached' });
+      }
+      ok('a linha curta do Panorama abre o card (o seu, o do Sem designer)');
 
-      /* ---------- 3. A equipe hoje ---------- */
+      /* ---------- 3. A equipe hoje (#573: a Entrada à parte, as artes, o card dividido) ---------- */
       const equipe = await pessoas(p);
       assert.equal(equipe.length, 3);
-      assert.match(equipe[0], /^DF Duda Farias de folga 1 em andamento 1 atrasada$/);
-      assert.match(equipe[1], /^NP Nina Prado Manhã, 7h–16h 1 em andamento$/);
+      assert.equal(equipe[0], 'DF Duda Farias de folga · 1 card com Nina 0 na Entrada 2 produzindo 1 atrasada 0 de 3 artes');
+      assert.equal(equipe[1], 'NP Nina Prado Manhã, 7h–16h · 1 card com Duda 1 na Entrada 2 produzindo 0 de 5 artes');
       // #394: a Vera é Produtora do design, que não bate ponto: trabalha o dia, sem turno
-      assert.match(equipe[2], /^VA Vera Antunes você trabalha 2 em andamento 1 atrasada$/);
-      ok('A equipe hoje pela escala: a Duda de folga com o card atrasado primeiro, o turno, a carga e o "você"');
+      assert.equal(equipe[2], 'VA Vera Antunes você trabalha 0 na Entrada 2 produzindo 1 atrasada 0 de 3 artes');
+      const total = (await p.locator('.hoje-equipe-total').innerText()).replace(/\s+/g, ' ').trim();
+      assert.equal(total, 'Na equipe 1 na Entrada 5 produzindo 2 atrasadas 0 de 9 artes o card dividido conta uma vez');
+      ok('A equipe hoje pela escala: a Duda de folga com o card atrasado primeiro, o turno e o "você"; a Entrada à parte de Produzindo e as artes');
+      ok('o card da Nina e da Duda conta para cada uma e uma vez no total, que fecha com o "5 produzindo" do Panorama');
 
       /* ---------- 4. o Atribuir, com o desfazer ---------- */
       const viagem = item(p, 'semdesigner', 'Viagem');
@@ -268,19 +284,19 @@ async function rodar({ soOsEstilos = false } = {}) {
       const balao = p.getByRole('dialog', { name: 'Atribuir um designer' });
       await balao.waitFor();
       const opcoes = await balao.locator('li button').evaluateAll((bs) => bs.map((b) => b.innerText.replace(/\s+/g, ' ').trim()));
-      assert.deepEqual(opcoes, ['Duda Farias de folga · 1 card', 'Nina Prado 7h–16h · 1 card', 'Vera Antunes você · trabalha · 2 cards']); // #394: a produtora não bate ponto
+      assert.deepEqual(opcoes, ['Duda Farias de folga · 2 cards', 'Nina Prado 7h–16h · 3 cards', 'Vera Antunes você · trabalha · 2 cards']); // #394: a produtora não bate ponto
       await capturar(p, 'hoje-produtora-do-design-atribuir-computador-claro', false);
       const seletor = await p.locator('.hoje-bloco[data-bloco="semdesigner"] .prod-card').evaluateAll((cs) => cs.find((c) => c.querySelector('.prod-claquete').textContent.includes('Viagem')).dataset.producao);
       const medida = await movimentoDaVaga(p, { item: `.hoje-bloco[data-bloco="semdesigner"] .prod-card[data-producao="${seletor}"]`, vizinho: '.hoje-bloco[data-bloco="semdesigner"] .vaga-y:first-child', acao: () => balao.locator('li button', { hasText: 'Nina Prado' }).click() });
       assert.deepEqual(vagaSemSalto(medida), [], 'a vaga do Sem designer fecha aos poucos');
       await p.locator('.desfazer', { hasText: 'Você atribuiu Nina Prado' }).waitFor();
       assert.deepEqual(await claquetes(p, 'semdesigner'), [MARATONA]);
-      await p.waitForFunction(() => /Nina Prado .* 2 em andamento$/.test(document.querySelector(`.hoje-pessoa[data-pessoa="nina.prado@exemplo.com"]`).innerText.replace(/\s+/g, ' ').trim()));
+      await p.waitForFunction(() => / 2 na Entrada /.test(document.querySelector(`.hoje-pessoa[data-pessoa="nina.prado@exemplo.com"]`).innerText.replace(/\s+/g, ' ')));
       ok('o Atribuir: o balão de sempre com o dia e a carga; o card sai do Sem designer e a carga da Nina sobe');
       await coerente(p, 'depois do Atribuir');
       await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
       await p.waitForFunction(() => [...document.querySelectorAll('.hoje-bloco[data-bloco="semdesigner"] .vaga-y:not(.saindo) .prod-claquete')].some((e) => e.textContent.includes('Viagem')));
-      await p.waitForFunction(() => /Nina Prado .* 1 em andamento$/.test(document.querySelector(`.hoje-pessoa[data-pessoa="nina.prado@exemplo.com"]`).innerText.replace(/\s+/g, ' ').trim()));
+      await p.waitForFunction(() => / 1 na Entrada /.test(document.querySelector(`.hoje-pessoa[data-pessoa="nina.prado@exemplo.com"]`).innerText.replace(/\s+/g, ' ')));
       const dela = await (await como(CHEFE)(`/producoes/aberta?producao=${seletor}`)).json();
       assert.deepEqual(dela.card?.designers ?? dela.designers ?? [], [], 'o desfazer tirou a Nina no servidor');
       ok('o desfazer do Atribuir devolve o card ao Sem designer');
@@ -304,6 +320,16 @@ async function rodar({ soOsEstilos = false } = {}) {
       await p.keyboard.press('Escape');
       await p.waitForFunction(() => document.querySelectorAll('.hoje-bloco[data-bloco="equipe"] .vaga-y:not(.saindo) .hoje-pessoa').length === 3);
       ok('a busca na lupa do topo filtra o Panorama e a equipe');
+
+      /* ---------- 6b. o número "sem designer" leva às Produções filtradas (#573) ---------- */
+      await p.locator('.hoje-numero[data-numero="sem-designer"]').click();
+      await p.waitForFunction(() => location.hash === '#/designer/producoes');
+      const pilula = p.locator('[aria-label="Filtrar as produções"] button[aria-pressed="true"]');
+      await pilula.first().waitFor({ timeout: 15000 });
+      const ligados = await pilula.evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label') || b.textContent.replace(/\s+/g, ' ').trim()));
+      assert.ok(ligados.length > 0 && ligados.every((t) => /^sem designer/.test(t)), `só o "sem designer" ligado: ${ligados}`);
+      await capturar(p, 'producoes-pelo-panorama-sem-designer-computador-claro', false);
+      ok('o número "sem designer" do Panorama leva às Produções com o filtro ligado, à vista');
       assert.deepEqual(erros, []);
       await ctx.close();
     }

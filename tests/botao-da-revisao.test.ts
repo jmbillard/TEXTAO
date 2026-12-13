@@ -168,7 +168,7 @@ describe('sem o Trello (ADR 0013: o PROMeiro primeiro, conectores opcionais)', (
       dica: 'Cria a Produção com as artes do roteiro · complexidade Média e abre ANTES (Ctrl+Enter)',
       travado: false,
       acao: 'mandar',
-      icone: 'nenhum',
+      icone: null,
       vaiMandar: true,
       noTrello: false,
     });
@@ -180,7 +180,7 @@ describe('sem o Trello (ADR 0013: o PROMeiro primeiro, conectores opcionais)', (
   });
 
   it('o envio sem o Trello deu erro: "Tentar de novo"', () => {
-    expect(decidirOBotao(semTrello({ envio: { estado: 'erro', erro: 'o servidor não respondeu' } }))).toMatchObject({ rotulo: 'Tentar de novo', acao: 'mandar', erro: true, icone: 'nenhum' });
+    expect(decidirOBotao(semTrello({ envio: { estado: 'erro', erro: 'o servidor não respondeu' } }))).toMatchObject({ rotulo: 'Tentar de novo', acao: 'mandar', erro: true, icone: null });
   });
 
   it('sem o servidor (o roteiro só no navegador), não há para onde mandar: o botão é o Próximo', () => {
@@ -198,7 +198,7 @@ describe('sem o Trello (ADR 0013: o PROMeiro primeiro, conectores opcionais)', (
       dica: 'Leva as artes desta versão à Produção que já existe · complexidade Média (Ctrl+Enter)',
       travado: false,
       acao: 'mandar',
-      icone: 'nenhum',
+      icone: null,
     });
   });
 
@@ -220,7 +220,7 @@ describe('o exemplo do tour', () => {
       dica: 'Cria o card com as artes, os campos e o PDF · complexidade Média (Ctrl+Enter)',
       travado: false,
       acao: 'tour',
-      icone: 'trello',
+      icone: null,
     });
   });
 
