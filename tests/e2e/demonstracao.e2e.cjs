@@ -1219,7 +1219,8 @@ async function osFilmesNaoAparecem(navegador, url) {
  */
 async function semTelaSemFuncao(navegador, url) {
   // a tela inteira sem o que mostrar (um dia sem nada na Pauta ou uma busca sem resultado não contam)
-  const vazia = '.fila-vazia, .meus-vazio, .camp-nada, .cad-vazio';
+  // (a Vitrine mostra essas peças como amostra do catálogo: não conta)
+  const vazia = ['.fila-vazia', '.meus-vazio', '.camp-nada', '.cad-vazio'].map((c) => `${c}:not(.vitrine ${c})`).join(', ');
   const noHoje = (p) => p.waitForFunction(() => location.hash === '#/' || location.hash === '');
   // o endereço das três telas leva ao Hoje, com o aviso
   for (const [quem, hash] of [[BENTO, '#/cadastros/duplicadas'], [BENTO, '#/cadastros/padeiros'], [BENTO, '#/configuracao/grafia'], [RUI, '#/editor']]) {
@@ -1247,6 +1248,11 @@ async function semTelaSemFuncao(navegador, url) {
       await p.goto(`${url}${href}`);
       await p.waitForLoadState('networkidle').catch(() => {});
       await p.waitForTimeout(600);
+      // a lista de roteiros: espera carregar (sem esperar, a tela vazia às vezes passa) e confere que há roteiro à vista
+      if (/^#\/(roteiros|redator)$/.test(href) || (await p.locator('.meus-roteiros').count())) {
+        await p.waitForSelector('.meus-roteiros[aria-busy="false"]', { timeout: 20000 });
+        assert.ok(await p.locator('.meus-roteiros .exibicao-dos-meus li').count() > 0, `${quem} ${href}: a lista de roteiros abre com roteiro à vista`);
+      }
       assert.equal(await p.locator('.etiqueta-da-demo').count() > 0, true, `${quem} ${href}: dentro da demonstração`);
       assert.equal(await p.locator(vazia).count(), 0, `${quem} ${href}: o caminho do topo leva a uma tela vazia`);
       assert.equal(await p.getByText('Esta tela não abriu').count(), 0, `${quem} ${href}: a tela abriu`);
@@ -1290,6 +1296,18 @@ async function capturasDaPartida(navegador, url) {
     await p.waitForTimeout(1500);
     await capturar(p, nome);
     await ctx.close();
+  }
+  // a lista de Roteiros de quem vê a aba Todos e não tem roteiro seu: entra na Todos
+  for (const [quem, hash] of [[BENTO, '#/roteiros'], [HELENA, '#/redator']]) {
+    for (const [modo, opcoes] of [['computador', { viewport: { width: 1440, height: 1100 } }], ['celular', CELULAR]]) {
+      for (const [tema, cor] of [['escuro', {}], ['claro', { colorScheme: 'light' }]]) {
+        const nome = `15-roteiros-${quem.split('.')[0]}-${modo}-${tema}`;
+        const { ctx, p } = await abrir(navegador, url, hash, quem, { ...opcoes, ...cor });
+        await p.waitForSelector('.meus-roteiros[aria-busy="false"] .exibicao-dos-meus li', { timeout: 20000 });
+        await capturar(p, nome);
+        await ctx.close();
+      }
+    }
   }
 }
 

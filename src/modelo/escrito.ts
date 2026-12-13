@@ -131,6 +131,15 @@ export function abaDosRoteiros(pedida: unknown, podeTodos: boolean): AbaDosRotei
   return 'meus';
 }
 
+/** A aba em que a lista abre: quem vê a Todos e não tem roteiro seu entra direto na Todos; quem tem, na Meus. A escolha
+    espera a lista dos seus carregar (`meus` nulo: ainda nenhuma aba), para não abrir na Meus e pular para a Todos. */
+export function abaDeEntrada(pedida: unknown, podeTodos: boolean, meus: number | null): AbaDosRoteiros | null {
+  const aba = abaDosRoteiros(pedida, podeTodos);
+  if (aba === 'todos' || !podeTodos) return aba;
+  if (meus === null) return null;
+  return meus > 0 ? 'meus' : 'todos';
+}
+
 /** O roteiro escrito no PROMeiro (o filtro discreto da lista, #231): o sendo escrito e o envio de um escrito. */
 export const ehEscritoNoPromeiro = (r: { escrito?: unknown; escritoDe?: unknown }) => !!r.escrito || !!r.escritoDe;
 

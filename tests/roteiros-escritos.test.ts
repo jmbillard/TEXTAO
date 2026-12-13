@@ -1,7 +1,7 @@
 /* As regras puras do Roteiro escrito no PROMeiro (#189): quem lê e quem escreve, as abas da lista de "Roteiros" e a
    busca. Nomes inventados. */
 import { describe, expect, it } from 'vitest';
-import { ABAS_DOS_ROTEIROS, abaDosRoteiros, bateComABusca, descarteDoEscrito, emBranco, ehEscritoNoPromeiro, metaDoNovo, podeComecar, regraDoEscrito, tituloLimpo, tituloParaMostrar } from '../src/modelo/escrito';
+import { ABAS_DOS_ROTEIROS, abaDeEntrada, abaDosRoteiros, bateComABusca, descarteDoEscrito, emBranco, ehEscritoNoPromeiro, metaDoNovo, podeComecar, regraDoEscrito, tituloLimpo, tituloParaMostrar } from '../src/modelo/escrito';
 
 const quem = (q: Partial<Parameters<typeof regraDoEscrito>[0]> = {}) => ({ autor: false, convite: null, visivel: true, coordenaOuAdministra: false, ...q });
 
@@ -51,6 +51,21 @@ describe('a lista de "Roteiros"', () => {
     }
     expect(abaDosRoteiros(undefined, true)).toBe('meus');
     expect(abaDosRoteiros('qualquer', true)).toBe('meus');
+  });
+
+  it('quem vê a aba Todos e não tem roteiro seu entra na Todos, só depois de a lista carregar', () => {
+    // a lista dos seus ainda não carregou: nenhuma aba, para não abrir na Meus e pular para a Todos
+    expect(abaDeEntrada('meus', true, null)).toBeNull();
+    expect(abaDeEntrada(undefined, true, null)).toBeNull();
+    // carregou: sem roteiro seu, a Todos; com algum, a Meus
+    expect(abaDeEntrada('meus', true, 0)).toBe('todos');
+    expect(abaDeEntrada('meus', true, 3)).toBe('meus');
+    // quem não vê a Todos fica na Meus, sem esperar
+    expect(abaDeEntrada('meus', false, null)).toBe('meus');
+    expect(abaDeEntrada('meus', false, 0)).toBe('meus');
+    // o pedido da Todos (o link, a entrada de quem não escreve) vale sem esperar
+    expect(abaDeEntrada('todos', true, null)).toBe('todos');
+    expect(abaDeEntrada('todos', true, 5)).toBe('todos');
   });
 
   it('o filtro discreto dos escritos no PROMeiro: o sendo escrito e o envio de um escrito; o de fora, não', () => {
