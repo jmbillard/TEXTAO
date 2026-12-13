@@ -9,7 +9,8 @@
 //   "demonstração" no topo;
 // - o fluxo inteiro: a Marina escreve e manda para aprovar; a Helena aprova pelo Hoje; a Produção nasce na Entrada e o
 //   Téo pega; a Paula arrasta do "para escalar" para a Elis, na Pauta de hoje, publica hoje pelo aviso do rascunho e
-//   a Elis vê a chamada chegar no Hoje, sem recarregar (#589);
+//   a Elis vê a chamada chegar no Hoje, sem recarregar (#589); no Hoje da Paula, no celular, o "para escalar", o
+//   "Pôr em…", o rascunho de hoje com o Publicar e o vazio quando nada espera (#585);
 // - o recomeçar: quem não é administrador não tem a seção; o Bento recomeça na Configuração › Sistema, e os dados
 //   voltam aos de partida (o roteiro e a Produção feitos na demonstração somem);
 // - as capturas da demonstração recém-recomeçada, no escuro: o Hoje, os Roteiros, as Produções e a Pauta;
@@ -390,6 +391,39 @@ async function montarNaPauta(navegador, url, claquete) {
   await p.waitForFunction((c) => [...document.querySelectorAll('.pauta-turno-editor[data-editor="Elis Fontes"] .pauta-texto')].some((e) => e.textContent.includes(c)), base, { timeout: 15000 });
   await regrasDeUI(p, 'a Pauta montada', '.pauta-turno-editor, .pauta-turno-editor *, .pauta-para-escalar *');
   await capturar(p, '09-montada-na-pauta-escuro');
+  assert.deepEqual(erros, []);
+  await ctx.close();
+}
+
+/** #585: o Hoje da Paula, no celular, mostra o "para escalar" com o que cada chamada espera; o "Pôr em…" (⇄) leva uma ao
+    Rui, o Hoje diz que ela ficou no rascunho de hoje e o Publicar abre o Montar de hoje; sem nada esperando, o bloco
+    some e o Hoje volta ao vazio de sempre. */
+async function oParaEscalarNoHojeDaPaula(navegador, url) {
+  const { ctx, p, erros, pedir } = await abrir(navegador, url, '', PAULA, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const bloco = p.locator('.hoje-bloco[data-bloco="escalar"]');
+  const itens = bloco.locator('.hoje-resumo-item[data-resumo^="escalar-"]');
+  await itens.first().waitFor({ timeout: 20000 });
+  for (const t of await itens.allInnerTexts()) assert.match(t, /Entrada|Produzindo|Arte OK/, `cada chamada diz o que espera: ${t}`);
+  await semRolagemDeLado(p, 'o Hoje da Paula no celular');
+  const primeira = itens.first();
+  const claquete = (await primeira.locator('.prod-claquete').innerText()).trim();
+  await primeira.locator('.mover-menu button').first().tap();
+  await p.locator('[role="dialog"] button', { hasText: 'Rui Bastos' }).first().tap();
+  assert.match(await p.locator('.desfazer').innerText(), /No rascunho/);
+  const rascunho = bloco.locator(`.hoje-resumo-item[data-resumo="rascunho-${hoje}"]`);
+  await rascunho.waitFor({ timeout: 15000 });
+  assert.ok((await rascunho.innerText()).includes(claquete), 'a levada está no rascunho de hoje');
+  await regrasDeUI(p, 'o Para escalar no Hoje', '.hoje-bloco[data-bloco="escalar"] *');
+  await capturar(p, '09b-para-escalar-no-hoje-escuro');
+  await rascunho.locator('button', { hasText: 'Publicar' }).tap();
+  await p.waitForFunction((d) => location.hash === `#/pauta/montar/${d}`, hoje);
+  // sem nada esperando (as outras levadas e o dia publicado, pela rota), o bloco fecha a vaga
+  for (const c of (await pedir('/pauta/para-escalar')).corpo.claquetes) assert.equal((await pedir('/pauta/escalar', { claquete: c.claquete, dia: hoje, editor: 'Rui Bastos' })).status, 200);
+  assert.equal((await pedir(`/montar-pauta/publicar?dia=${hoje}`, {})).status, 200);
+  await p.goto(`${url}#/`);
+  await p.locator('.hoje-bloco[data-bloco="edicao"]').waitFor({ timeout: 20000 });
+  await p.waitForTimeout(1500);
+  assert.equal(await bloco.count(), 0, 'sem nada esperando, o Hoje sem o Para escalar');
   assert.deepEqual(erros, []);
   await ctx.close();
 }
@@ -828,6 +862,8 @@ async function principal() {
     if (process.env.SO === 'pauta') {
       await montarNaPauta(navegador, vite.url, 'PRIMEIRA PAGINA 16/12');
       console.log('ok: o escalar, o publicar pelo aviso do rascunho e a Elis vendo chegar');
+      await oParaEscalarNoHojeDaPaula(navegador, vite.url);
+      console.log('ok: o Para escalar no Hoje da Paula, no celular: o Pôr em…, o rascunho, o Publicar e o vazio');
       return;
     }
     // SO=tours-producoes: só os tours das Produções e do card, para conferir depressa
@@ -858,6 +894,8 @@ async function principal() {
     console.log('ok: o Téo pegou a Produção na Entrada');
     await montarNaPauta(navegador, vite.url, claquete);
     console.log('ok: a Paula levou do "para escalar" para a Elis, publicou hoje pelo aviso do rascunho, e a Elis viu chegar (#589)');
+    await oParaEscalarNoHojeDaPaula(navegador, vite.url);
+    console.log('ok: o Para escalar no Hoje da Paula, no celular: o Pôr em…, o rascunho, o Publicar e o vazio (#585)');
     await recomecar(navegador, vite.url, partida);
     console.log('ok: o recomeçar, só do administrador, voltou aos dados de partida');
     await oTourComecaPulaENaoVolta(navegador, vite.url);

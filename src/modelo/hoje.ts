@@ -22,7 +22,7 @@ import type { CardDaProducao } from './producoesPorPraca.ts';
     a Minha pauta e os Próximos dias. Os do Redator (#273): Escrevendo, Voltou para você e O resto do ciclo. Os do
     Produtor do design (#274): o Panorama, A equipe hoje e o Sem designer. Os do Produtor da edição (#275): Hoje na
     edição, Amanhã e as Ausências. O do Administrador (#276): o Precisa de você; o do Convidado liberado: o No ar hoje. */
-export type IdDoBloco = 'precisa' | 'noar' | 'meus' | 'chegou' | 'panorama' | 'equipe' | 'semdesigner' | 'recado' | 'pauta' | 'edicao' | 'amanha' | 'ausencias' | 'proximos' | 'escrevendo' | 'voltou' | 'ciclo' | 'aprovar' | 'avisos' | 'escala';
+export type IdDoBloco = 'precisa' | 'noar' | 'meus' | 'chegou' | 'panorama' | 'equipe' | 'semdesigner' | 'recado' | 'pauta' | 'escalar' | 'edicao' | 'amanha' | 'ausencias' | 'proximos' | 'escrevendo' | 'voltou' | 'ciclo' | 'aprovar' | 'avisos' | 'escala';
 
 /** A mesa do Hoje: as duas colunas dos blocos de trabalho e a coluna da direita (no celular, os Avisos vêm primeiro,
     depois as colunas). A Fila não mora no corpo: é o número na aba "Fila" do topo (hoje-colunas). */
@@ -36,10 +36,10 @@ export interface BlocosDoHoje {
  * os do Editor (#272: o Recado do dia e a Minha pauta numa coluna, os Próximos dias na outra), de quem edita (`editar`);
  * os do Redator (#273: Escrevendo e Voltou para você numa coluna, O resto do ciclo na outra), de quem escreve roteiros
  * (`escrever`); os do Produtor do design (#274: o Panorama, A equipe hoje e o Sem designer, no lugar do Chegou), de quem
- * atribui arte e cuida da escala da arte (`escala-arte`); os do Produtor da edição (#275: Hoje na edição, Amanhã e as
- * Ausências, antes dos Próximos dias), de quem monta a pauta (`pauta`), e as Ausências também de quem tem a Escala da
- * edição (`escala-edicao`, #380); quem tem mais de um junta todos, na ordem
- * Designer, Editor, Redator. O Para aprovar (#425) é de quem aprova roteiros (`aprovar-roteiro`), logo depois do
+ * atribui arte e cuida da escala da arte (`escala-arte`); os do Produtor da edição (#275: o Para escalar, #585, que a tela
+ * mostra só na demonstração, Hoje na edição, Amanhã e as Ausências, antes dos Próximos dias), de quem monta a pauta
+ * (`pauta`), e as Ausências também de quem tem a Escala da edição (`escala-edicao`, #380); quem tem mais de um junta
+ * todos, na ordem Designer, Editor, Redator. O Para aprovar (#425) é de quem aprova roteiros (`aprovar-roteiro`), logo depois do
  * Precisa de você. O Precisa de você (#276) é de quem cuida da Configuração (`configuracao`: as pessoas
  * esperando o OK, as duplicadas e o sistema) e vem antes de todos; o No ar hoje (#276), de quem vê o PROMeiro e não
  * tem bloco de trabalho nenhum (o Convidado com o OK), só para ler. Os Avisos, de todos; a Minha escala (#320), de
@@ -52,7 +52,8 @@ export function blocosDoHoje(permissoes: readonly Permissao[]): BlocosDoHoje {
   // Atribuir ao lado do Produzir) toma o lugar do Chegou, que mostraria os mesmos cards
   const coordena = arte && tem('escala-arte');
   const edita = tem('editar');
-  // a coordenação da edição (#275): quem monta a pauta vê a edição de hoje, a pauta de amanhã e as ausências
+  // a coordenação da edição (#275): quem monta a pauta vê o que espera escalar (#585, na demonstração), a edição de hoje, a pauta de
+  // amanhã e as ausências
   const montaAPauta = tem('pauta');
   // as Ausências (#380): também de quem tem a Escala da edição, que cuida delas (a mesma regra do motivo da ausência)
   const cuidaDasAusencias = veOMotivoDaAusencia(permissoes);
@@ -62,7 +63,7 @@ export function blocosDoHoje(permissoes: readonly Permissao[]): BlocosDoHoje {
   return {
     colunas: [
       [...(tem('configuracao') ? (['precisa'] as const) : []), ...(tem('aprovar-roteiro') ? (['aprovar'] as const) : []), ...(soVe ? (['noar'] as const) : []), ...(arte ? (['meus'] as const) : []), ...(edita ? (['recado', 'pauta'] as const) : []), ...(escreve ? (['escrevendo', 'voltou'] as const) : [])],
-      [...(coordena ? (['panorama', 'equipe', 'semdesigner'] as const) : arte ? (['chegou'] as const) : []), ...(montaAPauta ? (['edicao', 'amanha'] as const) : []), ...(cuidaDasAusencias ? (['ausencias'] as const) : []), ...(edita ? (['proximos'] as const) : []), ...(escreve ? (['ciclo'] as const) : [])],
+      [...(coordena ? (['panorama', 'equipe', 'semdesigner'] as const) : arte ? (['chegou'] as const) : []), ...(montaAPauta ? (['escalar', 'edicao', 'amanha'] as const) : []), ...(cuidaDasAusencias ? (['ausencias'] as const) : []), ...(edita ? (['proximos'] as const) : []), ...(escreve ? (['ciclo'] as const) : [])],
     ],
     // a Minha escala (#320): de quem é de uma equipe com escala (a arte ou a edição), depois dos Avisos
     lateral: ['avisos', ...(arte || edita ? (['escala'] as const) : [])],
@@ -80,7 +81,7 @@ export function arranjoDoHoje(blocos: BlocosDoHoje): 'colunas' | 'mesa' {
 }
 
 /** Todos os blocos do Hoje, para conferir o que veio guardado. */
-const TODOS_OS_BLOCOS: readonly IdDoBloco[] = ['precisa', 'noar', 'meus', 'chegou', 'panorama', 'equipe', 'semdesigner', 'recado', 'pauta', 'edicao', 'amanha', 'ausencias', 'proximos', 'escrevendo', 'voltou', 'ciclo', 'aprovar', 'avisos', 'escala'];
+const TODOS_OS_BLOCOS: readonly IdDoBloco[] = ['precisa', 'noar', 'meus', 'chegou', 'panorama', 'equipe', 'semdesigner', 'recado', 'pauta', 'escalar', 'edicao', 'amanha', 'ausencias', 'proximos', 'escrevendo', 'voltou', 'ciclo', 'aprovar', 'avisos', 'escala'];
 
 /** Os blocos que a pessoa recolheu ou abriu (#333): só os que ela mexeu; o resto segue o começo de cada um. */
 export type BlocosRecolhidos = Partial<Record<IdDoBloco, boolean>>;

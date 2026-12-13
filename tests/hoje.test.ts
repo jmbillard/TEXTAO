@@ -46,22 +46,22 @@ describe('os blocos do Hoje, pelas permissões', () => {
     expect(blocosDoHoje(doPapel('editor'))).toEqual({ colunas: [['recado', 'pauta'], ['proximos']], lateral: ['avisos', 'escala'] });
   });
 
-  it('o Produtor da edição (#275) herda os do Editor e, na outra coluna, ganha Hoje na edição, Amanhã e as Ausências, antes dos Próximos dias', () => {
-    expect(blocosDoHoje(doPapel('produtor-edicao'))).toEqual({ colunas: [['recado', 'pauta'], ['edicao', 'amanha', 'ausencias', 'proximos']], lateral: ['avisos', 'escala'] });
+  it('o Produtor da edição (#275) herda os do Editor e, na outra coluna, ganha o Para escalar (#585), Hoje na edição, Amanhã e as Ausências, antes dos Próximos dias', () => {
+    expect(blocosDoHoje(doPapel('produtor-edicao'))).toEqual({ colunas: [['recado', 'pauta'], ['escalar', 'edicao', 'amanha', 'ausencias', 'proximos']], lateral: ['avisos', 'escala'] });
     // pela permissão de montar a pauta, não pelo nome do papel
-    expect(blocosDoHoje(['ver', 'editar', 'pauta']).colunas).toEqual([['recado', 'pauta'], ['edicao', 'amanha', 'ausencias', 'proximos']]);
-    expect(blocosDoHoje(['ver', 'pauta']).colunas).toEqual([[], ['edicao', 'amanha', 'ausencias']]);
+    expect(blocosDoHoje(['ver', 'editar', 'pauta']).colunas).toEqual([['recado', 'pauta'], ['escalar', 'edicao', 'amanha', 'ausencias', 'proximos']]);
+    expect(blocosDoHoje(['ver', 'pauta']).colunas).toEqual([[], ['escalar', 'edicao', 'amanha', 'ausencias']]);
   });
 
   it('quem tem só a Escala da edição (#380) vê as Ausências, sem Hoje na edição nem Amanhã (e sem o No ar hoje)', () => {
     expect(blocosDoHoje(['ver', 'escala-edicao']).colunas).toEqual([[], ['ausencias']]);
     expect(blocosDoHoje(['ver', 'editar', 'escala-edicao']).colunas).toEqual([['recado', 'pauta'], ['ausencias', 'proximos']]);
     // com as duas, as Ausências uma vez só
-    expect(blocosDoHoje(['ver', 'pauta', 'escala-edicao']).colunas).toEqual([[], ['edicao', 'amanha', 'ausencias']]);
+    expect(blocosDoHoje(['ver', 'pauta', 'escala-edicao']).colunas).toEqual([[], ['escalar', 'edicao', 'amanha', 'ausencias']]);
   });
 
   it('quem atribui arte e edita (o Administrador) junta os blocos dos dois papéis, com o Precisa de você (#276) antes de todos', () => {
-    expect(blocosDoHoje(doPapel('admin'))).toEqual({ colunas: [['precisa', 'aprovar', 'meus', 'recado', 'pauta', 'escrevendo', 'voltou'], ['panorama', 'equipe', 'semdesigner', 'edicao', 'amanha', 'ausencias', 'proximos', 'ciclo']], lateral: ['avisos', 'escala'] });
+    expect(blocosDoHoje(doPapel('admin'))).toEqual({ colunas: [['precisa', 'aprovar', 'meus', 'recado', 'pauta', 'escrevendo', 'voltou'], ['panorama', 'equipe', 'semdesigner', 'escalar', 'edicao', 'amanha', 'ausencias', 'proximos', 'ciclo']], lateral: ['avisos', 'escala'] });
   });
 
   it('um papel novo com a permissão das Produções ganha os blocos sozinho, sem o nome de papel nenhum', () => {
