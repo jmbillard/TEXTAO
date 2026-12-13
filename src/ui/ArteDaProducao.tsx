@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import type { ArteDoCard } from '../dados/armazenamento';
 import { Riscado } from './Riscado';
-import { NOME_DO_USO_DE_IA } from '../modelo/usoDeIa';
+import { textoDoUsoDeIa } from '../modelo/usoDeIa';
 import { Fogo, FogoComTroca, IaComTroca, IconeDaIa, NumeroDoNivel } from './fogo';
 import { Icone } from './icones';
 import { BolinhaDeEstado } from './pecas';
@@ -131,7 +131,7 @@ export function ArteDaProducao({ arte: a, n, desde, fogo = true, rotulo, extra, 
       )}
       {/* #548: o uso de IA, de 0 (sem IA) a 4, com o número; quem não muda vê o nível, sem clique */}
       {fogo && !chip && (
-        <button type="button" className="pa-ia" disabled={!subirIa} aria-label={`uso de IA: ${ia} de 4`} title={`Uso de IA: ${NOME_DO_USO_DE_IA[ia]}`} onClick={subirIa}>
+        <button type="button" className="pa-ia" disabled={!subirIa} aria-label={`uso de IA: ${textoDoUsoDeIa(ia)}`} title={`Uso de IA: ${textoDoUsoDeIa(ia)}`} onClick={subirIa}>
           <span className="pa-ia-pe">
             <IaComTroca n={ia} />
           </span>

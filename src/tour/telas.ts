@@ -6,8 +6,8 @@
    - `pode`: o passo é de uma ação que pede a permissão (aprovar, pegar o card, montar a pauta);
    - a âncora: o bloco que o papel não tem na tela (ou que não cabe no celular) não está lá, e o passo sai
      (`passosNaTela`).
-   No PROMeiro de verdade, o tour só abre pelo "?"; na demonstração, começa sozinho na primeira visita de cada pessoa a
-   cada tela (`comecaSozinho`). */
+   No PROMeiro de verdade, o tour só abre pelo "?"; na demonstração, o do Hoje começa sozinho uma vez por visitante
+   (`comecaSozinho`, #579), e os outros abrem pelo "?". */
 import type { Permissao } from '../modelo/papeis';
 import { ehDoTour } from './exemplo';
 
@@ -199,11 +199,12 @@ export function telaDoTourDe(tela: TelaDoApp, { cardAberto = false }: { cardAber
 }
 
 /**
- * O tour da tela começa sozinho? Só na demonstração, na primeira visita da pessoa à tela (`vistos`: as telas que ela já
- * viu, guardadas no servidor, que o recomeçar zera), e nunca por cima do tour da revisão (`ocupado`).
+ * O tour da tela começa sozinho? Só na demonstração, só o do Hoje (#579) e só na primeira visita do visitante
+ * (`vistos`: as telas que ele já viu, guardadas no navegador dele, que o recomeçar zera); nunca por cima do tour da
+ * revisão (`ocupado`). As outras telas abrem o tour pelo "?".
  */
 export const comecaSozinho = (tela: TelaDoTour | null, { demo, vistos, ocupado = false }: { demo: boolean; vistos: readonly string[]; ocupado?: boolean }): boolean =>
-  !!tela && demo && !ocupado && !vistos.includes(tela);
+  tela === 'hoje' && demo && !ocupado && !vistos.includes(tela);
 
 /**
  * O que o "Tour desta tela" abre (#436: um botão só, no "?" e no menu do perfil). Na Fila e na revisão, o tour da

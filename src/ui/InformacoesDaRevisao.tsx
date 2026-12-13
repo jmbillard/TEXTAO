@@ -3,7 +3,7 @@ import { useAoMudar } from './aoVivo';
 import { temConector, armazenamento, assinarPreferencias, escreverNotaDaAlteracao, funcaoDeQuemUsa, lembrarTempoDaRevisao, lerCardSemProducao, lerCaminhosDoRoteiro, lerProducaoAberta, lerProducoesDoRoteiro, pode, type ArteDoCard, type ArteEmDuvida, type CardSemProducao, type ProducaoAberta as Lida, tempoDaRevisaoAberto } from '../dados/armazenamento';
 import type { EstadoDasArtes } from '../dados/artesDoCard';
 import { artesDosCards } from '../dados/artesDoCardNoServidor';
-import { contaAsProntas, contaDasProntas, separarAsAlteracoes } from '../modelo/alteracoes';
+import { contaDasProntas, separarAsAlteracoes } from '../modelo/alteracoes';
 import { linhaDoTempoDaRevisao } from '../modelo/linhaDoTempo';
 import { comUsarADoRoteiro, textoDoDesfazer, useArtesDoCard } from './artesDoCard';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
@@ -172,8 +172,8 @@ export function InformacoesDaRevisao({ producao, chegou, doTexto = [] }: { produ
       <div className="ir-status">
         <BolinhaDeEstado estado={etapa ?? 'card'} tam="ficha" />
         <b>{etapa ? ROTULO_DA_COLUNA[etapa] : 'Na revisão'}</b>
-        {/* #436: sem o Trello nesta instância, a etapa não diz onde está o card */}
-        {(!etapa || temConector('trello')) && <span className="ir-onde">{etapa ? 'no Trello' : 'ainda sem card'}</span>}
+        {/* #436, #584: sem o Trello nesta instância, nada fala do card: o Enviar cria a Produção no PROMeiro */}
+        {temConector('trello') && <span className="ir-onde">{etapa ? 'no Trello' : 'ainda sem card'}</span>}
       </div>
       <div className="cu-tempo ir-tempo-recolhe">
         <Secao id={ID_DO_TEMPO} titulo="Linha do tempo" aberta={aberta} alternar={alternar} extra={itens.length ? <span className="lt-extra"><span className="lt-conta">{itens.length}</span></span> : undefined}>
@@ -310,21 +310,23 @@ function ArtesDoCardNaRevisao({ producao, recolhida, alternar, doTexto, avisos, 
     if (r.aberta) setLida(r.aberta);
   };
   const desfazivel = artesDoCard.desfazivel;
-  // #382: a contagem só em produção (no card entregue, nada: Entregue vale como pronto)
+  /* #569: a conta de toda tela (`contaDasProntas`, "3 de 5"), a de todas na cabeça e a parte de cada lista no rótulo
+     dela; #382: só em produção (no card entregue, nada: Entregue vale como pronto) */
   const conta = contaDasProntas(todas, card.etapa);
-  const parte = (titulo: string, lista: readonly ArteDoCard[]) => (
-    <div className="ar-cab">
-      <b>{titulo}</b>
-      {lista.length > 0 && contaAsProntas(card.etapa) && (
-        <span className="cu-conta">
-          <BolinhaDeEstado estado={lista.every((a) => a.feita) ? 'ok' : 'produzindo'} />
-          <span>
-            <b>{lista.filter((a) => a.feita).length}</b> de {lista.length}
+  const parte = (titulo: string, lista: readonly ArteDoCard[]) => {
+    const daParte = contaDasProntas(lista, card.etapa);
+    return (
+      <div className="ar-cab">
+        <b>{titulo}</b>
+        {lista.length > 0 && daParte.texto && (
+          <span className="cu-conta">
+            <BolinhaDeEstado estado={daParte.prontas === daParte.total ? 'ok' : 'produzindo'} />
+            <span>{daParte.texto}</span>
           </span>
-        </span>
-      )}
-    </div>
-  );
+        )}
+      </div>
+    );
+  };
 
   return (
     <CartaoQueRecolhe

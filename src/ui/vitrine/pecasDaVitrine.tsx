@@ -43,7 +43,7 @@ import { MenuDeContexto } from '../MenuDeContexto';
 import { BotaoNovoRoteiro } from '../MeusRoteiros';
 import { RetratoDaPauta } from '../pecasDaPauta';
 import { CartaoDeExcecao, ValorDeAntes } from '../pecasDaConfiguracao';
-import { Bolinha, ListaDeAlteracoes, MaisArte, PessoaNoCard, PosterDoFilme, ComPosterDoFilme } from '../pecasDoCard';
+import { Bolinha, FaltaRevisar, ListaDeAlteracoes, MaisArte, PessoaNoCard, PosterDoFilme, ComPosterDoFilme } from '../pecasDoCard';
 import { Chips, SeletorDeAtracao } from '../pecasDosCadastros';
 import { IconeDaCampanha } from '../PosterDaCampanha';
 import { PrazoDoCard, Exibe } from '../PrazoDaProducao';
@@ -949,6 +949,7 @@ export const VITRINE: Record<string, NaVitrine> = {
       v('as bolinhas', () => <span className="vitrine-fila"><Bolinha p={ANA} /><Bolinha p={BETO} grande /><Bolinha p={CLARA} neutra /></span>),
     ],
   },
+  FaltaRevisar: { grupo: 'card', variacoes: [v('o roteiro que espera a revisão', () => <FaltaRevisar roteiro="exemplo" />)] },
   PosterDoFilme: {
     grupo: 'card',
     variacoes: [

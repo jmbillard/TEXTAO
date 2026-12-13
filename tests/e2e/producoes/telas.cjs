@@ -150,20 +150,20 @@ async function noComputador(navegador, url, tema, chamadasAoTrello) {
   assert.equal(await cardDe(p, 'Show da Noite').locator('.marca-texto').count(), 0);
   // o card: a atração (do Roteiro enviado), as artes, o prazo
   assert.equal((await festa.locator('.prod-atracao, .prod-leve-atracao').first().textContent()).trim(), 'Festa na Praça');
-  assert.equal(await artesDoCard(festa), '0/1 artes');
+  assert.equal(await artesDoCard(festa), '0 de 1 arte');
   // #222: o prazo é só o definido; #217: sem ele, o card não mostra prazo nem a exibição (ficam no card aberto)
   assert.equal(await festa.locator('.prod-prazo, .prazo-exibe').count(), 0, 'sem prazo, nada de prazo nem de exibição no card');
   assert.equal(await p.locator('.quadro-grade').getByText('sem prazo').count(), 0, 'nada de "sem prazo"');
   // #520: o card leve leva só os designers (o redator e o editor ficam no card aberto). E nunca "ao ar"
   assert.equal(await p.locator('.quadro-grade .prod-quem').count(), 0, 'o card leve sem o redator e o editor');
   assert.equal(await p.locator('.prod-card', { hasText: /ao ar/ }).count(), 0, 'nada de "ao ar"');
-  assert.equal(await artesDoCard(cardDe(p, 'Show da Noite')), '0/3 artes');
+  assert.equal(await artesDoCard(cardDe(p, 'Show da Noite')), '0 de 3 artes');
   // os designers e o marcador de Produzindo
   const novela = cardDe(p, 'Novela Sinfonia');
   assert.equal(await designersDe(novela), 'Dora Lima, Enzo Prado');
   // #402: o marcador nas etiquetas do topo (#520: a pílula só de cor, com o nome na dica); em Produzindo, a conta das artes
   assert.equal(await novela.locator('.prod-leve-pilulas .etiqueta-do-card').getAttribute('aria-label'), 'Aguardando material');
-  assert.equal(await artesDoCard(novela), '0/2 artes');
+  assert.equal(await artesDoCard(novela), '0 de 2 artes');
   await versoesNosCards(p, `computador ${largura}px`);
 
   // o Entregue: só os dos últimos 7 dias (#284), o mais antigo recolhido; a arquivada não aparece
