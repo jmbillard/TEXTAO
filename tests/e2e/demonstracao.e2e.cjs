@@ -396,9 +396,12 @@ async function escreverEMandar(navegador, url) {
 
 /* ---------- o primeiro roteiro (#590) ---------- */
 
-/** O Novo roteiro do Hoje abre a folha em branco, pronta (o tour do Hoje, se aparecer, sai antes). */
+/** O Novo roteiro do Hoje abre a folha em branco, pronta (o tour do Hoje, se aparecer, sai antes com o Esc). */
 async function novoRoteiroPeloHoje(p) {
-  await fecharOTourDeAntes(p);
+  if (await passoNaTela(p, 4000).catch(() => null)) {
+    await p.keyboard.press('Escape');
+    await semTour(p);
+  }
   await p.locator('.novo-roteiro').first().click();
   await p.waitForSelector('.folha-escrita:not(.chegando)', { timeout: 60000 });
 }
@@ -444,13 +447,12 @@ async function descartarPeloMenu(p) {
 }
 
 async function oPrimeiroRoteiro(navegador, url) {
-  // no computador: a Marina (que ainda não viu a folha depois do recomeçar) começa um roteiro, e o tour começa sozinho
+  // no computador: a Marina começa um roteiro; desde o #579 só o tour do Hoje começa sozinho, e o da folha abre pelo "?"
   {
     const onde = 'o primeiro roteiro no computador';
     const { ctx, p, erros } = await abrir(navegador, url, '', MARINA, { comTour: true });
     await novoRoteiroPeloHoje(p);
-    // na máquina cheia, a folha pode levar mais que a espera do tour para assentar, e ele não começa: o "?" o reabre
-    if (!(await passoNaTela(p, 20000).catch(() => null))) await reabrirPeloInterrogacao(p);
+    await reabrirPeloInterrogacao(p);
     await terminarOTour(p);
     await digitarDepoisDoTour(p, onde, 'A COZINHA ABRE NO SÁBADO.');
     await mandarSemTituloNemPraca(p, onde, '.escrita-barra .escrita-mandar');
