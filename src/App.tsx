@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Atalhos } from './ui/Atalhos';
-import { abaDaManutencao, manutencaoDosCadastros, type AbaDaManutencao } from './ui/manutencaoDosCadastros';
+import { abaDaManutencao, haCorrecaoDeGrafia, manutencaoDosCadastros, type AbaDaManutencao } from './ui/manutencaoDosCadastros';
 import type { FiltrosDasProducoes } from './modelo/filmesEVts';
 import type { AtracaoNova } from './ui/pecasDosCadastros';
 import { avisoDaConfiguracaoFechada, paginaDoEndereco, type IdDaPagina } from './modelo/paginasDaConfiguracao';
@@ -14,7 +14,7 @@ import { ehAreaDosRoteiros, type Area, type AreaDosRoteiros } from './modelo/are
 import { armazenamento, marcarTourVisto, atracaoNoServidor, relatarSemAtracao, atualizarVocabulario, temCadastros, consultarAcervo, consultarPauta, palpitesDoRedator, consultarProducao, enviarOEscrito, type EnvioFeito, resumoDaProducao, guardarOriginal, mandarParaTrello, pode, souAdministrador, minhasPaginasDaConfiguracao, papeisParaVerComo, escolherVerComo, vendoComo, minhasAreasDeTrabalho, noMontar, temTrello, temFilmes, haTelaDeFilmes, permissoesDeQuemUsa, type TextoOriginal } from './dados/armazenamento';
 import { iniciarSessao, salvarPerfilLocal, type Identidade } from './dados/identidade';
 import { TelaDeEspera } from './ui/TelaDeEspera';
-import type { EstadoDaDemo } from './dados/demonstracao';
+import { ehDemonstracao, type EstadoDaDemo } from './dados/demonstracao';
 import type { Importacao } from './importar';
 import { exportar, pendencias, roteiroDoJson, travamTrello } from './modelo/exportar';
 import { roteiroDoEnvio, type ClaqueteConferida } from './modelo/enviar';
@@ -136,6 +136,8 @@ const hashDesconhecido = () => telaDoHash().t === 'hoje' && !/^#?\/?$/.test(loca
 /** A área da tela: a fila é a Designer; o Hoje (#269), a do trabalho da pessoa; as telas de fora das áreas (Cadastros,
     Pauta…) não contam. */
 const areaDaTela = (t: Tela): Area | null => (t.t === 'hoje' ? areaDoHoje(permissoesDeQuemUsa()) : t.t === 'producoes' && t.edicao ? 'editor' : t.t === 'biblioteca' || t.t === 'producoes' ? 'designer' : t.t === 'area' ? t.area : null);
+/** O aviso de quem chega pelo endereço a uma tela que a demonstração não tem (#583). */
+const AVISO_DA_TELA_FORA_DA_DEMO = 'Essa tela não está na demonstração. Você está no Hoje.';
 const AVISO_DO_HASH = 'Esse endereço não existe mais. Você está no Hoje.';
 
 /** O texto do arquivo como chegou, parágrafo a parágrafo, com o sublinhado do redator (para o PDF do card). */
@@ -315,7 +317,7 @@ export function App() {
   // servidor também recusa)
   // a Configuração por assunto (#218): quem vê ao menos uma página dela entra (cada página, só para quem tem a permissão)
   const naConfiguracao = tela.t === 'configuracao';
-  const configuracaoFechada = pronto && ((tela.t === 'configuracao' && tela.pagina === 'grafia' && !pode('manutencao')) || (naConfiguracao && !minhasPaginasDaConfiguracao().length) || (tela.t === 'configuracao' && ehPaginaDoAdmin(tela.pagina) && !souAdministrador())) ? (tela.t === 'configuracao' && tela.pagina === 'grafia' ? 'Quem não tem a manutenção não vê a correção de grafia.' : avisoDaConfiguracaoFechada(tela.t === 'configuracao' ? tela.pagina : undefined)) : '';
+  const configuracaoFechada = pronto && ((tela.t === 'configuracao' && tela.pagina === 'grafia' && !haCorrecaoDeGrafia()) || (naConfiguracao && !minhasPaginasDaConfiguracao().length) || (tela.t === 'configuracao' && ehPaginaDoAdmin(tela.pagina) && !souAdministrador())) ? (tela.t === 'configuracao' && tela.pagina === 'grafia' ? (ehDemonstracao() ? AVISO_DA_TELA_FORA_DA_DEMO : 'Quem não tem a manutenção não vê a correção de grafia.') : avisoDaConfiguracaoFechada(tela.t === 'configuracao' ? tela.pagina : undefined)) : '';
   // os Filmes (#436, ADR 0013): sem a prévia e sem o Teable (a demonstração), a tela não existe: quem chega pelo endereço
   // vai para o Hoje
   const filmesFechados = pronto && tela.t === 'filmes' && !haTelaDeFilmes();
@@ -329,6 +331,19 @@ export function App() {
     }
     setTela({ t: 'hoje' });
   }, [filmesFechados, avisar]);
+  // as telas sem dado nem função na demonstração (#583: as Duplicadas e os Padeiros, e os Roteiros do editor): quem chega
+  // pelo endereço vai para o Hoje, como nos Filmes (a Correção de grafia, que mora na Configuração, fecha pelo aviso dela)
+  const semTelaNaDemo = pronto && ehDemonstracao() && (tela.t === 'cadastros' || (tela.t === 'area' && tela.area === 'editor' && !tela.roteiro));
+  useEffect(() => {
+    if (!semTelaNaDemo) return;
+    avisar(AVISO_DA_TELA_FORA_DA_DEMO);
+    try {
+      history.replaceState(null, '', '#/');
+    } catch {
+      /* páginas embutidas podem não permitir mudar o endereço */
+    }
+    setTela({ t: 'hoje' });
+  }, [semTelaNaDemo, avisar]);
   // montar a pauta (#123) é só da coordenação: quem não é vai para a Pauta (o servidor também recusa)
   const montarFechado = pronto && tela.t === 'montar' && !noMontar().entra;
   useEffect(() => {
@@ -406,6 +421,7 @@ export function App() {
   /** O seletor de área: a Designer tem o endereço próprio (#/designer), que é a fila. */
   const irParaArea = useCallback(
     (area: Area) => {
+      if (area === 'editor' && ehDemonstracao()) return ir({ t: 'producoes', edicao: true });
       if (area !== 'designer') return ir({ t: 'area', area });
       try {
         history.pushState(null, '', '#/designer');
@@ -782,7 +798,7 @@ export function App() {
       />
       <span className="espaco" />
       <LupaDoTopo />
-      <Perfil identidade={identidade} definirPerfil={definirPerfil} cadastros={manutencaoDosCadastros() ? () => ir({ t: 'cadastros', aba: abaDaManutencao() }) : undefined} configuracao={minhasPaginasDaConfiguracao().length ? () => ir({ t: 'configuracao' }) : undefined} correcoes={pode('manutencao') ? () => ir({ t: 'configuracao', pagina: 'grafia' }) : undefined} />
+      <Perfil identidade={identidade} definirPerfil={definirPerfil} cadastros={manutencaoDosCadastros() ? () => ir({ t: 'cadastros', aba: abaDaManutencao() }) : undefined} configuracao={minhasPaginasDaConfiguracao().length ? () => ir({ t: 'configuracao' }) : undefined} correcoes={haCorrecaoDeGrafia() ? () => ir({ t: 'configuracao', pagina: 'grafia' }) : undefined} />
     </header>
   );
 
@@ -792,10 +808,10 @@ export function App() {
     <header className="barra-topo">
       <MarcaDoTopo hoje={irParaOHoje} />
       {seletorDeArea}
-      <CaminhosDoTopo atual={atual} dentro={dentro} hoje={irParaOHoje} producoes={area === 'editor' ? () => ir({ t: 'producoes', edicao: true }) : undefined} producoesEm="#/editor/producoes" roteiros={() => ir({ t: 'area', area })} roteirosEm={`#/${area}`} pauta={() => ir({ t: 'pauta', ...entradaDaPauta() })} />
+      <CaminhosDoTopo atual={atual} dentro={dentro} hoje={irParaOHoje} producoes={area === 'editor' ? () => ir({ t: 'producoes', edicao: true }) : undefined} producoesEm="#/editor/producoes" roteiros={area === 'editor' && ehDemonstracao() ? undefined : () => ir({ t: 'area', area })} roteirosEm={`#/${area}`} pauta={() => ir({ t: 'pauta', ...entradaDaPauta() })} />
       <span className="espaco" />
       <LupaDoTopo />
-      <Perfil identidade={identidade} definirPerfil={definirPerfil} cadastros={manutencaoDosCadastros() ? () => ir({ t: 'cadastros', aba: abaDaManutencao() }) : undefined} filmes={temFilmes() ? () => ir({ t: 'filmes' }) : undefined} configuracao={minhasPaginasDaConfiguracao().length ? () => ir({ t: 'configuracao' }) : undefined} correcoes={pode('manutencao') ? () => ir({ t: 'configuracao', pagina: 'grafia' }) : undefined} />
+      <Perfil identidade={identidade} definirPerfil={definirPerfil} cadastros={manutencaoDosCadastros() ? () => ir({ t: 'cadastros', aba: abaDaManutencao() }) : undefined} filmes={temFilmes() ? () => ir({ t: 'filmes' }) : undefined} configuracao={minhasPaginasDaConfiguracao().length ? () => ir({ t: 'configuracao' }) : undefined} correcoes={haCorrecaoDeGrafia() ? () => ir({ t: 'configuracao', pagina: 'grafia' }) : undefined} />
     </header>
   );
 

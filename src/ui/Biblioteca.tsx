@@ -5,7 +5,7 @@ import { Riscado } from './Riscado';
 import { useAoMudar } from './aoVivo';
 import type { Falha } from '../App';
 import { apagarAoSair, armazenamento, escolherMinhaCor, lembrarCodigoDasVersoes, mandarParaTrello, minhasAreasDeTrabalho, minhasPaginasDaConfiguracao, novidadesNoQuadro, papelDeQuemUsa, pode, roteiroDa, souAdministrador, temCadastros, temFilmes, temTrello, type Andamento, type Resumo, type TipoCadastro, versaoNova } from '../dados/armazenamento';
-import { manutencaoDosCadastros } from './manutencaoDosCadastros';
+import { haCorrecaoDeGrafia, manutencaoDosCadastros } from './manutencaoDosCadastros';
 import { corDe, iniciais, nomesCurtos as nomes, PALETA, primeiroNome as primeiro, registrarCores } from '../dados/cores';
 import { ouvirFila, type Fila } from '../dados/eventos';
 import { exportar, pendencias, pendenciasComOEditor, TEXTO_SEM_REDATOR, travamTrello } from '../modelo/exportar';
@@ -1463,7 +1463,7 @@ export function Biblioteca({ abrir, aoFundo = false, comparar, abrirArquivo, rec
         )}
         {/* a lupa (#209): na barra do topo, à esquerda do perfil, a mesma de todas as telas */}
         <LupaDoTopo />
-        <Perfil identidade={identidade} definirPerfil={definirPerfil} cadastros={temCadastros() && manutencaoDosCadastros() ? () => cadastros() : undefined} configuracao={minhasPaginasDaConfiguracao().length > 0 && configuracao ? configuracao : undefined} correcoes={pode('manutencao') && correcoes ? correcoes : undefined} aoMudarCor={() => setCores((n) => n + 1)} />
+        <Perfil identidade={identidade} definirPerfil={definirPerfil} cadastros={temCadastros() && manutencaoDosCadastros() ? () => cadastros() : undefined} configuracao={minhasPaginasDaConfiguracao().length > 0 && configuracao ? configuracao : undefined} correcoes={haCorrecaoDeGrafia() && correcoes ? correcoes : undefined} aoMudarCor={() => setCores((n) => n + 1)} />
       </header>
       <main className="biblioteca fila" data-ancora="pagina">
         {EXEMPLOS.length > 0 && (

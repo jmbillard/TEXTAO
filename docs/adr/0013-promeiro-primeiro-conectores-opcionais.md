@@ -67,3 +67,10 @@ revisão que falta não some: o roteiro fica na lista da Fila, e o card mostra "
 aberto, com o caminho para a revisão, enquanto o envio do roteiro estiver "herdado". O Produzir continua livre antes da
 revisão. As opções recusadas pelo usuário: o Produzir só depois da revisão (prende a arte ao revisor) e deixar como
 estava (o número da Fila parado, lido como ruído nos testes).
+
+**A demonstração só mostra telas com dado e função (#583).** Sem o Teable, as Duplicadas e os Padeiros e a Correção de
+grafia não têm o que manter; os Roteiros do editor ficam vazios para todos. Na demonstração, essas telas saem do menu
+do perfil, do topo e da página Edição da Configuração, e o endereço delas leva ao Hoje com um aviso curto. Os dados de
+partida ganham o que faltava: uma campanha com Produções e um roteiro de fora na Fila, com atração, data, redator,
+editor e artes. Fora da demonstração, nada muda. As opções recusadas: dar dado a todas as telas (custa mais e muda de
+onde vem o editor do roteiro).

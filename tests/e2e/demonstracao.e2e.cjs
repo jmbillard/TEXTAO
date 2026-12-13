@@ -612,16 +612,13 @@ const TELAS_DA_VARREDURA = [
   ['a Pauta', PAULA, `#/pauta/dia/${hoje}`],
   ['o Montar a pauta', PAULA, '#/pauta/montar'],
   ['a conferência do publicar', PAULA, '#/pauta/montar', async (p) => (await p.getByRole('button', { name: /Conferir e publicar/ }).click(), p.waitForSelector('.conferir', { timeout: 20000 }))],
-  ['as Duplicadas', BENTO, '#/cadastros/duplicadas'],
-  ['os Padeiros', BENTO, '#/cadastros/padeiros'],
-  ['a Correção de grafia', BENTO, '#/configuracao/grafia'],
   ['o endereço dos Filmes', TEO, '#/filmes'],
   ...['pessoas', 'atracoes', 'edicao', 'arte', 'filmes', 'trello', 'teams', 'sistema', 'historico', 'portainer', 'andamento'].map((pagina) => [`a Configuração › ${pagina}`, BENTO, `#/configuracao/${pagina}`]),
   ['o menu do perfil', TEO, '', async (p) => (await p.click('.perfil-botao'), p.waitForSelector('.perfil-painel'))],
   ['o cartão dos atalhos', TEO, '#/designer', async (p) => (await p.locator('.botao-atalhos').click(), p.waitForSelector('.atalhos-cartao'))],
 ];
 /** As que também são varridas no celular. */
-const NO_CELULAR = ['o Hoje do designer', 'os Roteiros', 'a folha', 'a Fila', 'a revisão', 'as Produções da arte', 'o card aberto', 'a Pauta', 'a Configuração › trello', 'a Correção de grafia', 'os Padeiros', 'a Configuração › sistema', 'o menu do perfil'];
+const NO_CELULAR = ['o Hoje do designer', 'os Roteiros', 'a folha', 'a Fila', 'a revisão', 'as Produções da arte', 'o card aberto', 'a Pauta', 'a Configuração › trello', 'a Configuração › sistema', 'o menu do perfil'];
 
 /**
  * A varredura (#436): nenhuma tela da demonstração cita o Trello ou o Teable (sem conector, nada fala dele), nem "Globo"
@@ -770,6 +767,67 @@ async function osFilmesNaoAparecem(navegador, url) {
   await ctx.close();
 }
 
+/**
+ * #583: as telas sem dado nem função (Duplicadas e Padeiros, Correção de grafia, Roteiros do editor) não aparecem no menu
+ * nem no topo, e o endereço delas leva ao Hoje; e nenhum caminho do topo ou do menu de quem usa leva a uma tela vazia.
+ */
+async function semTelaSemFuncao(navegador, url) {
+  // a tela inteira sem o que mostrar (um dia sem nada na Pauta ou uma busca sem resultado não contam)
+  const vazia = '.fila-vazia, .meus-vazio, .camp-nada, .cad-vazio';
+  const noHoje = (p) => p.waitForFunction(() => location.hash === '#/' || location.hash === '');
+  // o endereço das três telas leva ao Hoje, com o aviso
+  for (const [quem, hash] of [[BENTO, '#/cadastros/duplicadas'], [BENTO, '#/cadastros/padeiros'], [BENTO, '#/configuracao/grafia'], [RUI, '#/editor']]) {
+    const { ctx, p, erros } = await abrir(navegador, url, hash, quem);
+    await noHoje(p);
+    await p.waitForSelector('.hoje-bloco, .hoje-grupo', { timeout: 20000 });
+    assert.deepEqual(erros, [], hash);
+    await ctx.close();
+  }
+  // a Configuração › Edição não oferece a Correção de grafia
+  {
+    const { ctx, p } = await abrir(navegador, url, '#/configuracao/edicao', BENTO);
+    await p.locator('.cfg-grade').waitFor({ timeout: 20000 });
+    assert.equal(await p.locator('.cfg-secao[data-secao="grafia"]').count(), 0, 'a Edição sem a Correção de grafia');
+    await ctx.close();
+  }
+  // cada pessoa: os caminhos do topo e os links do menu do perfil
+  let caminhos = 0;
+  for (const quem of [BENTO, NARA, TEO, RUI, MARINA, HELENA, PAULA]) {
+    const { ctx, p, erros } = await abrir(navegador, url, '', quem);
+    await p.waitForSelector('.barra-topo .caminhos-do-topo a', { timeout: 20000 });
+    const hrefs = await p.locator('.barra-topo .caminhos-do-topo a').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
+    assert.ok(!hrefs.includes('#/editor'), `${quem}: sem os Roteiros do editor no topo`);
+    for (const href of hrefs) {
+      await p.goto(`${url}${href}`);
+      await p.waitForLoadState('networkidle').catch(() => {});
+      await p.waitForTimeout(600);
+      assert.equal(await p.locator('.etiqueta-da-demo').count() > 0, true, `${quem} ${href}: dentro da demonstração`);
+      assert.equal(await p.locator(vazia).count(), 0, `${quem} ${href}: o caminho do topo leva a uma tela vazia`);
+      assert.equal(await p.getByText('Esta tela não abriu').count(), 0, `${quem} ${href}: a tela abriu`);
+      caminhos += 1;
+    }
+    await p.goto(`${url}#/`);
+    await p.click('.perfil-botao');
+    await p.waitForSelector('.perfil-painel');
+    const itens = await p.locator('.perfil-painel .perfil-link').allInnerTexts();
+    for (const t of itens) assert.doesNotMatch(t, /Duplicadas e Padeiros|Correção de grafia/, `${quem}: o menu do perfil`);
+    const seguem = itens.filter((t) => !/Tour desta tela/.test(t));
+    for (let i = 0; i < seguem.length; i++) {
+      await p.locator('.perfil-painel .perfil-link:not([data-tour="desta-tela"])').nth(i).click();
+      await p.waitForLoadState('networkidle').catch(() => {});
+      await p.waitForTimeout(600);
+      assert.equal(await p.locator(vazia).count(), 0, `${quem}: o link "${seguem[i].split('\n')[0]}" do menu leva a uma tela vazia`);
+      caminhos += 1;
+      await p.goto(`${url}#/`);
+      await p.click('.perfil-botao');
+      await p.waitForSelector('.perfil-painel');
+    }
+    assert.deepEqual(erros, [], quem);
+    await ctx.close();
+  }
+  return caminhos;
+}
+
 /** A demonstração recém-recomeçada, no escuro: o Hoje, os Roteiros, as Produções e a Pauta. */
 async function capturasDaPartida(navegador, url) {
   if (!CAPTURAS) return;
@@ -808,10 +866,11 @@ async function principal() {
     assert.equal(semSessao.status, 401, 'o cabeçalho do Access e o perfil local não entram');
     console.log('ok: subiu como na produção, com DEMO=1: banco à parte, conectores ignorados, nada do modo de teste');
 
-    // SO=varredura: só a varredura das telas (#436, #437), para conferir depressa
+    // SO=varredura: só a varredura das telas (#436, #437) e a conferência das telas sem função (#583), para conferir depressa
     if (process.env.SO === 'varredura') {
       const telas = await nadaDeConectorNemDeNomeReal(navegador, vite.url);
       console.log(`ok: a varredura de ${telas} telas (computador e celular)`);
+      console.log(`ok: ${await semTelaSemFuncao(navegador, vite.url)} caminhos do topo e do menu (#583), nenhum leva a tela vazia`);
       return;
     }
     // SO=tours-producoes: só os tours das Produções e do card, para conferir depressa
@@ -864,6 +923,7 @@ async function principal() {
     console.log('ok: o "Tour desta tela" é um botão só no "?" (na Fila, o tour da revisão) e está no menu do perfil, também no celular');
     await osFilmesNaoAparecem(navegador, vite.url);
     console.log('ok: os Filmes não aparecem na demonstração, e o endereço deles leva ao Hoje');
+    console.log(`ok: ${await semTelaSemFuncao(navegador, vite.url)} caminhos do topo e do menu (#583): sem as telas sem função, nenhum leva a tela vazia, e o endereço delas leva ao Hoje`);
     assert.doesNotMatch(servidor.log(), /ECONNREFUSED|ENOTFOUND|\.invalid/, 'nada tentou sair para os conectores');
     console.log('ok: nenhum pedido saiu para os conectores');
   } catch (e) {
