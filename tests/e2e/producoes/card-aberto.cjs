@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { areaDeToque, contrasteNoFundo, letraAMao, textosInclinados, riscosRetos, rolagemNosCantos, sobreposicoes, semCheckVerde } = require('../coerencia.cjs');
-const { montar, CAPTURAS, COMPUTADOR, DEDO, DIA, EDU, LIA, PDF_DE_MENTIRA, VIDEO, VOCAB, abrir, abrirOTempo, agora, assentou, calmo, capturar, capturarOCardEm, card, cardDe, devices, dm, frasesDoTempo, ladoALado, nomeDoDia, semRolagemDeLado, textos } = require('./comum.cjs');
+const { montar, CAPTURAS, COMPUTADOR, DEDO, DIA, EDU, LIA, PDF_DE_MENTIRA, VIDEO, VOCAB, abrir, abrirOTempo, agora, assentou, calmo, capturar, designersDe, INDO, capturarOCardEm, card, cardDe, devices, dm, frasesDoTempo, ladoALado, nomeDoDia, semRolagemDeLado, textos } = require('./comum.cjs');
 const { esquemasDaRodada, temasDaRodada } = require('../variantes.cjs');
 
 /**
@@ -31,7 +31,7 @@ const esperarAsArtes = (c, texto) =>
   c
     .locator(`.prod-lista-artes ul[aria-label="${texto}"]`)
     .or(c.locator('.prod-artes', { hasText: texto }))
-    // #520: no card leve, a conta da barra ("1/2")
+    // #520: no card leve, a conta da barra ("1 de 2", #569)
     .or(c.locator('.barra-das-artes-conta', { hasText: new RegExp(`^${texto.replace(/ artes?$/, '')}$`) }))
     .waitFor();
 
@@ -187,8 +187,8 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
     if (tema === 'light') {
       await painel.locator('.pa-arte', { hasText: 'HOJE' }).locator('button.b').click();
       await painel.locator('.pa-arte.marcada .riscado-mao').waitFor();
-      assert.equal((await painel.locator('.cu-secao[data-secao="artes"] .cu-conta').textContent()).trim(), '1 de 2');
-      await esperarAsArtes(novela, '1/2 artes');
+      assert.equal((await painel.locator('.cu-secao[data-secao="artes"] .cu-rotulo .cu-conta').textContent()).trim(), '1 de 2');
+      await esperarAsArtes(novela, '1 de 2 artes');
       // apagar: a linha recolhe; o "Desfazer" traz de volta
       await painel.locator('.pa-arte', { hasText: 'AMANHÃ' }).hover();
       await passaPelaVaga(p, 'saindo', '.pa-arte', 'AMANHÃ', () => painel.getByRole('button', { name: 'Apagar AMANHÃ' }).click());
@@ -199,13 +199,13 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
       assert.ok(!lugar.dentro && lugar.meio < 2 && lugar.baixo >= 14 && lugar.baixo <= 26, `a caixinha do apagar no lugar das outras (${JSON.stringify(lugar)})`);
       await capturar(p, `22-card-aberto-${nome}-apagou`);
       await passaPelaVaga(p, 'entrando', '.pa-arte', 'AMANHÃ', () => p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click());
-      await esperarAsArtes(novela, '1/2 artes');
+      await esperarAsArtes(novela, '1 de 2 artes');
       // "+ arte"
       await painel.getByRole('button', { name: '+ arte' }).click();
       await painel.getByRole('textbox', { name: 'O nome da arte nova' }).fill('vinheta 5"');
       await p.keyboard.press('Enter');
       await painel.locator('.pa-arte', { hasText: 'VINHETA 5"' }).waitFor();
-      await esperarAsArtes(novela, '1/3 artes');
+      await esperarAsArtes(novela, '1 de 3 artes');
       // #174: a arte nova também tem fogo; o clique no da AMANHÃ sobe um nível, guardado na Produção
       await painel.locator('.pa-arte', { hasText: 'VINHETA 5"' }).locator('.cx .fogo.n1').waitFor();
       await painel.locator('.pa-arte', { hasText: 'AMANHÃ' }).locator('.cx').click();
@@ -467,7 +467,7 @@ async function aRevisaoInformativa(navegador, url, db, api, chamadasAoTrello, it
       await semRolagemDeLado(p, `${onde} (${tema})`);
       // #548: o uso de IA da arte (o do Roteiro) na revisão, com o número, só para ler
       const iaNaRevisao = p.locator('.pa-arte', { hasText: 'HOJE' }).first().locator('.pa-ia');
-      assert.equal(await iaNaRevisao.getAttribute('aria-label'), 'uso de IA: 3 de 4', `${onde} (${tema}): o uso de IA na revisão`);
+      assert.equal(await iaNaRevisao.getAttribute('aria-label'), 'uso de IA: nível 3 de 4', `${onde} (${tema}): o uso de IA na revisão`);
       assert.ok(await iaNaRevisao.isDisabled(), `${onde} (${tema}): na revisão, a IA só para ler`);
       assert.equal(await iaNaRevisao.locator('svg.ia.n3').count(), 1, `${onde} (${tema}): a estrela do nível 3`);
       assert.equal(await iaNaRevisao.evaluate((b) => getComputedStyle(b.querySelector('svg')).opacity), '1', `${onde} (${tema}): sem clique, o nível na cor`);
@@ -517,11 +517,11 @@ async function aRevisaoInformativa(navegador, url, db, api, chamadasAoTrello, it
   await p.keyboard.press('Enter');
   await p.waitForFunction(() => !document.querySelector('.topo .trilha')?.textContent?.includes('A FESTA DA PRAÇA'), null, { timeout: 5000 });
 
-  // #248: as Artes num bloco só, "Do pedido" e "Alterações", a pronta riscada e o contador de todas ("N de M prontas")
+  // #248: as Artes num bloco só, "Do pedido" e "Alterações", a pronta riscada e o contador de todas ("N de M", #569)
   const blocoDasArtes = p.locator('aside.lado .artes-da-revisao');
   await blocoDasArtes.waitFor({ timeout: 5000 });
   assert.deepEqual((await blocoDasArtes.locator('.ar-cab > b').allTextContents()).map((t) => t.trim()), ['Do pedido', 'Alterações'], 'Do pedido e Alterações');
-  assert.match(await blocoDasArtes.locator('.ar-conta').innerText(), /^\d+ de \d+ prontas?$/, 'o contador de todas');
+  assert.match(await blocoDasArtes.locator('.ar-conta').innerText(), /^\d+ de \d+$/, 'o contador de todas');
   assert.equal(await p.locator('.info-da-revisao .ir-alteracoes').count(), 0, 'sai o bloco Alterações separado');
   // a alteração na revisão: a lista própria e o checklist do Trello com "ALTERAÇÃO: "
   const antes = chamadasAoTrello.length;
@@ -615,7 +615,7 @@ async function oChecklistEOTexto({ p, db, api, chamadasAoTrello, itensDe, ID, pr
   // lista toda riscada, sem a contagem
   const antesDaEntrega = itensDe(card(2)).map((i) => `${i.name}=${i.state}`);
   const contaAntes = (await blocoDasArtes.locator('.ar-conta').innerText()).trim();
-  assert.match(contaAntes, /^\d+ de \d+ prontas?$/);
+  assert.match(contaAntes, /^\d+ de \d+$/);
   antes = chamadasAoTrello.length;
   const r = await fetch(`${api}/producoes/etapa`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify({ producao, etapa: 'entregue' }) });
   assert.equal(r.status, 200, `entregar: ${await r.text()}`);
@@ -630,7 +630,7 @@ async function oChecklistEOTexto({ p, db, api, chamadasAoTrello, itensDe, ID, pr
   const volta = await fetch(`${api}/producoes/etapa`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify({ producao, etapa: 'entrada' }) });
   assert.equal(volta.status, 200, `voltar: ${await volta.text()}`);
   await recarregar();
-  await p.waitForFunction(() => /^(\d+) de (\d+) prontas?$/.test(document.querySelector('.artes-da-revisao .ar-conta')?.textContent?.trim() ?? ''), null, { timeout: 10000 });
+  await p.waitForFunction(() => /^(\d+) de (\d+)$/.test(document.querySelector('.artes-da-revisao .ar-conta')?.textContent?.trim() ?? ''), null, { timeout: 10000 });
   assert.equal((await blocoDasArtes.locator('.ar-conta').innerText()).trim(), contaAntes, 'a mesma contagem de antes da entrega');
   await capturar(p, 'revisao-382-de-volta-com-a-contagem');
 }
@@ -753,7 +753,7 @@ async function asColunasDasArtes(painel, nome, chamadasAoTrello, db, abrirDeNovo
   for (const ia of await ias.all()) {
     assert.ok(!(await ia.isDisabled()), `${nome}: a designer muda a IA`);
     assert.equal(await ia.getAttribute('data-dica'), 'Uso de IA: sem IA');
-    assert.equal(await ia.getAttribute('aria-label'), 'uso de IA: 0 de 4');
+    assert.equal(await ia.getAttribute('aria-label'), 'uso de IA: sem IA');
     assert.equal(await ia.locator('svg.ia.n0').count(), 1, `${nome}: sem IA, o brilho apagado`);
     assert.equal((await ia.locator('.numero-do-nivel').innerText()).trim(), '0', `${nome}: o número do nível da IA`);
   }
@@ -816,10 +816,10 @@ async function asColunasDasArtes(painel, nome, chamadasAoTrello, db, abrirDeNovo
   const chave = (await secao.locator('.pa-arte').first().getAttribute('data-arte')).toUpperCase();
   await primeira().click();
   await primeira().locator('.entra svg.ia.n1').waitFor();
-  assert.equal(await primeira().getAttribute('aria-label'), 'uso de IA: 1 de 4');
+  assert.equal(await primeira().getAttribute('aria-label'), 'uso de IA: nível 1 de 4');
   assert.equal((await primeira().locator('.numero-do-nivel').innerText()).trim(), '1', `${nome}: o número muda com o clique`);
   await primeira().click();
-  await painel.page().waitForFunction(() => document.querySelector('[role="dialog"] .pa-arte .pa-ia')?.getAttribute('aria-label') === 'uso de IA: 2 de 4');
+  await painel.page().waitForFunction(() => document.querySelector('[role="dialog"] .pa-arte .pa-ia')?.getAttribute('aria-label') === 'uso de IA: nível 2 de 4');
   await painel.page().waitForTimeout(300);
   assert.deepEqual(iaDaNovela(), { [chave]: 2 }, `${nome}: o uso de IA da Novela fica na Produção`);
   assert.equal(chamadasAoTrello.length, chamadas, `${nome}: o clique na IA não chama o Trello`);
@@ -830,12 +830,12 @@ async function asColunasDasArtes(painel, nome, chamadasAoTrello, db, abrirDeNovo
   await abrirDeNovo();
   await primeira().waitFor();
   chamadasAoTrello.splice(antesDeRecarregar);
-  assert.equal(await primeira().getAttribute('aria-label'), 'uso de IA: 2 de 4', `${nome}: o uso de IA depois de recarregar`);
+  assert.equal(await primeira().getAttribute('aria-label'), 'uso de IA: nível 2 de 4', `${nome}: o uso de IA depois de recarregar`);
   assert.equal(await primeira().locator('svg.ia.n2').count(), 1);
   // até o 4 e, depois dele, de volta a sem IA (nada fica guardado)
   for (const n of [3, 4, 0]) {
     await primeira().click();
-    await p.waitForFunction((r) => document.querySelector('[role="dialog"] .pa-arte .pa-ia')?.getAttribute('aria-label') === r, `uso de IA: ${n} de 4`);
+    await p.waitForFunction((r) => document.querySelector('[role="dialog"] .pa-arte .pa-ia')?.getAttribute('aria-label') === r, n ? `uso de IA: nível ${n} de 4` : 'uso de IA: sem IA');
   }
   await p.waitForTimeout(300);
   assert.deepEqual(iaDaNovela(), {}, `${nome}: depois do 4, sem IA`);
@@ -991,8 +991,91 @@ async function oTituloDoCardAberto(navegador, url, db) {
 }
 
 /** Os passos desta parte, na ordem da bateria (o nome é o do DESDE=). */
+/** #562: a cabeça do card aberto nas Produções acompanha o Entregar, o Sair do card e o Reabrir feitos nele, e os
+    desfazer, sem reabrir o card aberto. #567: o pé do card em produção tem o Sair do card e o Entregar; o Sair do card
+    tira só a Lia (a Dora fica, e o card continua em Produzindo); o do entregue, só o Reabrir, que volta o card à Entrada
+    com os dois designers. */
+async function aCabecaAcompanhaAEtapa(navegador, url, db) {
+  db.prepare("UPDATE producoes SET etapa = 'produzindo', designers = '[\"Lia Moraes\",\"Dora Lima\"]', artes_marcadas = '[]', artes_apagadas = '[]', artes_novas = '[]' WHERE claquete LIKE 'Festa na Praça%'").run();
+  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 } });
+  const festa = cardDe(p, 'Festa na Praça');
+  await festa.waitFor();
+  await calmo(p);
+  await festa.locator('.prod-atracao, .prod-claquete-texto').first().click();
+  const painel = p.getByRole('dialog');
+  await painel.locator('.pa-arte').first().waitFor();
+  const esperarNaCabeca = (etapa) => p.waitForFunction((e) => document.querySelector('[role="dialog"] .cu-cabeca .cu-sobre')?.getAttribute('data-etapa') === e, etapa);
+  const sobre = painel.locator('.cu-cabeca .cu-sobre');
+  const noPe = () => painel.locator('.pa-acoes button').evaluateAll((bs) => bs.map((b) => b.textContent.trim()));
+  const caixinha = (texto) => p.locator('.desfazer', { hasText: texto });
+  await esperarNaCabeca('produzindo');
+  assert.deepEqual(await noPe(), ['Sair do card', 'Entregar'], 'no card em produção, o Sair do card e o Entregar');
+  // o Sair do card tira só a Lia: a Dora fica, e o card continua em Produzindo
+  await painel.locator('.pa-sair-do-card').click();
+  await caixinha('Você saiu de Festa na Praça').waitFor();
+  await p.waitForFunction((s) => !document.querySelector(s), INDO);
+  assert.equal(await designersDe(cardDe(p, 'Festa na Praça')), 'Dora Lima');
+  assert.equal(await sobre.getAttribute('data-etapa'), 'produzindo');
+  assert.deepEqual(await noPe(), ['Entregar'], 'sem a Lia no card, sem o Sair do card');
+  await caixinha('Você saiu de Festa na Praça').getByRole('button', { name: 'Desfazer' }).click();
+  await painel.locator('.pa-sair-do-card').waitFor();
+  await p.waitForFunction((s) => !document.querySelector(s), INDO);
+  assert.equal(await designersDe(cardDe(p, 'Festa na Praça')), 'Lia Moraes, Dora Lima');
+  // o Entregar: no entregue, só o Reabrir
+  await painel.locator('.prod-mudar.entregar').click();
+  await p.locator('.desfazer').waitFor();
+  await esperarNaCabeca('entregue');
+  assert.equal(await sobre.getAttribute('data-etapa'), 'entregue');
+  assert.doesNotMatch(await sobre.innerText(), /Produzindo|Em aprovação/);
+  assert.deepEqual(await noPe(), ['Reabrir'], 'no entregue, só o Reabrir');
+  await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
+  await esperarNaCabeca('produzindo');
+  await painel.locator('.prod-mudar.entregar').waitFor();
+  // o Reabrir: o card vai para a Entrada com os dois designers; o desfazer o devolve à Entregue
+  await painel.locator('.prod-mudar.entregar').click();
+  await esperarNaCabeca('entregue');
+  await painel.locator('.prod-mudar.reabrir').click();
+  await esperarNaCabeca('entrada');
+  await caixinha('Você reabriu Festa na Praça').waitFor();
+  await p.waitForFunction((s) => !document.querySelector(s), INDO);
+  assert.doesNotMatch(await sobre.innerText(), /Produzindo/);
+  assert.equal(await designersDe(cardDe(p, 'Festa na Praça')), 'Lia Moraes, Dora Lima', 'o Reabrir deixa os designers');
+  await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
+  await esperarNaCabeca('entregue');
+  assert.deepEqual(erros, []);
+  await ctx.close();
+  // no celular, o Sair do card fica na outra ponta do pé, como texto, longe do Entregar (não parece o "cancelar" dele)
+  db.prepare("UPDATE producoes SET etapa = 'produzindo' WHERE claquete LIKE 'Festa na Praça%'").run();
+  for (const tema of CAPTURAS ? ['light', 'dark'] : ['light']) {
+    const cel = await abrir(navegador, url, { ...devices['iPhone 13'], colorScheme: tema });
+    await cardDe(cel.p, 'Festa na Praça').locator('.prod-claquete').tap();
+    const pe = cel.p.getByRole('dialog').locator('.pa-acoes');
+    await pe.locator('.pa-sair-do-card').waitFor();
+    await cel.p.getByRole('dialog').evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished)));
+    const [sair, entregar] = await Promise.all(['.pa-sair-do-card', '.prod-mudar.entregar'].map((x) => pe.locator(x).boundingBox()));
+    assert.ok(sair.height >= DEDO && sair.x < 40 && entregar.x - (sair.x + sair.width) >= 24, `celular: o Sair do card na ponta esquerda do pé, longe do Entregar (${JSON.stringify({ sair, entregar })})`);
+    if (CAPTURAS) {
+      mkdirSync(CAPTURAS, { recursive: true });
+      await cel.p.screenshot({ path: join(CAPTURAS, `567-pe-celular-${tema === 'dark' ? 'escuro' : 'claro'}.png`) });
+    }
+    assert.deepEqual(cel.erros, []);
+    await cel.ctx.close();
+  }
+  if (CAPTURAS)
+    for (const tema of ['light', 'dark']) {
+      const pc = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 }, colorScheme: tema });
+      await cardDe(pc.p, 'Festa na Praça').locator('.prod-atracao, .prod-claquete-texto').first().click();
+      await pc.p.getByRole('dialog').locator('.pa-sair-do-card').waitFor();
+      await pc.p.getByRole('dialog').evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished)));
+      await pc.p.screenshot({ path: join(CAPTURAS, `567-pe-computador-${tema === 'dark' ? 'escuro' : 'claro'}.png`) });
+      await pc.ctx.close();
+    }
+  console.log('ok: nas Produções, o pé do card aberto tem o Sair do card e o Entregar, ou só o Reabrir; a cabeça acompanha cada um e os desfazer, sem reabrir o card aberto (#562, #567)');
+}
+
 const passos = [
   ['oCardAberto', (c) => oCardAberto(c.navegador, c.url, c.chamadasAoTrello, c.db)],
+  ['aCabecaAcompanhaAEtapa', (c) => aCabecaAcompanhaAEtapa(c.navegador, c.url, c.db)],
   [
     'oTituloDoCardAberto',
     async () => {
@@ -1010,4 +1093,4 @@ const passos = [
   ['aRevisaoInformativa', (c) => aRevisaoInformativa(c.navegador, c.url, c.db, c.api, c.chamadasAoTrello, c.itensDe)],
 ];
 
-module.exports = { passos, funcoes: { passaPelaVaga, oCardAberto, oTituloDoCardAberto, filmarOCardAberto, aRevisaoInformativa, oChecklistEOTexto, oJogoDeFotos, asColunasDasArtes, conferirOCard } };
+module.exports = { passos, funcoes: { passaPelaVaga, oCardAberto, aCabecaAcompanhaAEtapa, oTituloDoCardAberto, filmarOCardAberto, aRevisaoInformativa, oChecklistEOTexto, oJogoDeFotos, asColunasDasArtes, conferirOCard } };
