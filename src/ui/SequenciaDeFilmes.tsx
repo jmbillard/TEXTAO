@@ -24,7 +24,7 @@ import {
   transformar,
   type FilmeNaSequencia,
 } from '../filmes/sequencia';
-import { anotacao, AvisoDoPreparo, Circulo, notaDoRepetido, Presentes, taoVendo, Titulo, usePreviaAberta } from './Filmes';
+import { anotacao, AvisoDoPreparo, Circulo, notaDoRepetido, Presentes, taoVendo, Titulo, tituloTravado, usePreviaAberta } from './Filmes';
 import { Icone, LogoDoTrello } from './icones';
 import { LinkQuebrado } from './LinkQuebrado';
 import { BolinhaDeEstado, BotaoDoTrello } from './pecas';
@@ -544,7 +544,7 @@ function CardDoFilme({
       )}
       <div className="cc-corpo">
         {!s.tarde && <span className="cc-sessao">{sessaoDoCartao(f) || 'sem sessão'}</span>}
-        <h2 className="cc-titulo">{s.saiu ? <Riscado className="apagado">{f.titulo || 'sem título'}</Riscado> : <Titulo filme={f} gravar={(titulo) => responda({ titulo })} />}</h2>
+        <h2 className="cc-titulo">{s.saiu ? <Riscado className="apagado">{f.titulo || 'sem título'}</Riscado> : <Titulo filme={f} gravar={(titulo) => responda({ titulo })} travado={tituloTravado(f)} />}</h2>
         {s.saiu ? (
           <span className="cc-nota">saiu da prévia</span>
         ) : ali.length ? (

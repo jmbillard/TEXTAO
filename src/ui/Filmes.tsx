@@ -732,6 +732,7 @@ function Pagina({
       <Titulo
         filme={filme}
         gravar={(titulo) => mudar(it.i, { titulo })}
+        travado={tituloTravado(filme)}
         aoEditar={(sim) => setEditando((e) => (sim ? it.i : e === it.i ? null : e))}
       />
     );
@@ -917,14 +918,21 @@ function Pagina({
   );
 }
 
-/** O título do card: o único campo editável. Clique para editar; Enter (ou sair do campo) grava, Esc desiste. */
+/** O motivo de o título não se corrigir: o filme que já foi (ou está indo) para o Trello, cujo card já nasceu. */
+export const tituloTravado = (f: FilmeLido) =>
+  f.envio?.estado === "enviado" || f.envio?.estado === "enviando" ? "Este filme já foi para o Trello: o card nasceu com este título" : undefined;
+
+/** O título do card: o único campo editável. Clique para editar; Enter (ou sair do campo) grava, Esc desiste. Com
+    `travado` (o motivo), não abre o campo. */
 export function Titulo({
   filme,
   gravar,
   aoEditar,
+  travado,
 }: {
   filme: FilmeLido;
   gravar: (titulo: string) => Promise<void>;
+  travado?: string;
   /** avisa o card enquanto o campo está aberto (o card de baixo não arrasta, para o mouse selecionar o texto) */
   aoEditar?: (sim: boolean) => void;
 }) {
@@ -950,6 +958,12 @@ export function Titulo({
     setTexto(null);
     if (salvar && novo && novo !== filme.titulo) void gravar(novo);
   };
+  if (travado)
+    return (
+      <span className="cf-titulo" title={travado}>
+        <span className="cf-grifo">{filme.titulo || <Duvida semente={filme.data + filme.sessao} rotulo="Sem título" />}</span>
+      </span>
+    );
   if (texto === null)
     return (
       <span

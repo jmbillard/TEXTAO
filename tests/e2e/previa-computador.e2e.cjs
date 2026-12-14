@@ -177,13 +177,20 @@ async function principal() {
     // o Enviar: um card por filme pronto; o "---" e o repetido não vão
     await p.locator('.enviar-previa').click();
     await p.waitForFunction(() => !document.querySelector('.enviar-previa')?.textContent?.includes('Mandando'), null, { timeout: 30000 });
-    await p.waitForFunction(() => document.querySelectorAll('.fileira.cima .ficha-marca.lendo').length === 0, null, { timeout: 30000 });
+    // os 6 prontos de cima mostram o Trello (enviados)
+    await p.waitForFunction(() => document.querySelectorAll('.fileira.cima .ficha-marca.trello').length === 6, null, { timeout: 30000 });
     const nomes = trello.cards.map((c) => c.nome).filter((n) => !/^SESSÃO DA TARDE/.test(n));
     assert.deepEqual(
       nomes.map((n) => n.replace(/^.*? \d\d\/\d\d - /, '')),
       ['PANTERA NEGRA 2: WAKANDA PARA SEMPRE (2022) INÉDITO', 'RYE LANE: UM AMOR INESPERADO (2023) INÉDITO', 'MISSAO IMPOSSIVEL: ACERTO DE CONTAS (2023) INÉDITO', 'GUARDIOES DA GALAXIA VOL. 3 (2023)', 'CAMPEOES (2023) INÉDITO', 'KONG - A ILHA DA CAVEIRA (2017)'],
     );
     assert.ok(nomes.every((n) => !n.startsWith('---')), 'nenhum card com "---"');
+    // V19: o título do enviado não abre o campo (o card já nasceu)
+    const enviado = p.locator('.fileira.cima .cartao-filme', { hasText: 'CAMPEOES' });
+    await enviado.locator('.cf-titulo').click();
+    await p.waitForTimeout(200);
+    assert.equal(await enviado.locator('input.cf-titulo').count(), 0, 'o título do enviado não abre o campo');
+    assert.match(await enviado.locator('.cf-titulo').getAttribute('data-dica'), /já foi para o Trello/);
     await capturar(p, 'previa-enviada');
     assert.deepEqual(erros, [], 'erros na página');
     await ctx.close();
