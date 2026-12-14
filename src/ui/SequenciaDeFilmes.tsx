@@ -11,7 +11,7 @@ import {
 } from '../dados/armazenamento';
 import { corDe } from '../dados/cores';
 import { podeSubir } from '../filmes/fileiras';
-import { explicaONaoAchado, opcoesDaPergunta, sessaoDoCartao } from '../filmes/perguntas';
+import { EXPLICA_SEM_DATA, explicaONaoAchado, opcoesDaPergunta, sessaoDoCartao } from '../filmes/perguntas';
 import {
   atualizarSequencia,
   avancaDepoisDaResposta,
@@ -566,6 +566,7 @@ function CardDoFilme({
         <p className="cc-explica">{explicaONaoAchado(f)}</p>
       )}
       {!s.saiu && pergunta === 'sem-titulo' && <p className="cc-explica">Toque no título para escrever.</p>}
+      {!s.saiu && pergunta === 'sem-data' && <p className="cc-explica">{EXPLICA_SEM_DATA}</p>}
       {!s.saiu && !pergunta && f.envio?.estado === 'erro' && (
         <p className="cc-explica">Não foi para o Trello: {f.envio.erro || 'erro sem motivo'}. Vai no próximo Enviar.</p>
       )}

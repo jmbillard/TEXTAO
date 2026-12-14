@@ -404,6 +404,13 @@ describe('aba Filmes: a conferência com o banco', () => {
     expect(comAno.conferencia.candidatos.map((c: { id: string }) => c.id)).toEqual(['recCorvo24', 'recCorvoSA']);
   });
 
+  it('o filme sem data pede atenção antes do Enviar: "sem data", e não vai (V15)', async () => {
+    const { abrir } = await conferir([{ titulo: 'BONS COMPANHEIROS', ano_de_producao: 1990, sessao: 'SESSÃO DA TARDE', data: '' }, { titulo: 'RIVAIS', ano_de_producao: 2024, data: 'sem data' }]);
+    const [semData, ilegivel] = await abrir();
+    expect(semData.conferencia).toMatchObject({ marca: 'atencao', pergunta: 'sem-data' });
+    expect(ilegivel.conferencia).toMatchObject({ marca: 'atencao', pergunta: 'sem-data' });
+  });
+
   it('candidato único com o ano a um de distância: "ano diferente", com os dois anos', async () => {
     const { abrir } = await conferir([{ titulo: 'RIVAIS', ano_de_producao: 2023 }], { filmes: [filmeDoBanco('recRivais1', 'Rivais', 2024)] });
     const [f] = await abrir();

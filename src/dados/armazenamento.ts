@@ -528,7 +528,8 @@ export interface Conferencia {
   marca: 'ok' | 'atencao' | 'trello' | 'repetido';
   /** repetido: a página útil onde está o outro */
   repetido?: { pagina: number };
-  pergunta?: 'qual-filme' | 'ano-diferente' | 'sem-titulo' | 'sessao' | 'nao-achado';
+  /** sem-data (V15): a prévia não traz a data do filme; sem ela não há exibição nem card, e ele não vai no Enviar */
+  pergunta?: 'qual-filme' | 'ano-diferente' | 'sem-titulo' | 'sessao' | 'nao-achado' | 'sem-data';
   /** o filme do banco; null é filme novo (ou ainda sem resposta para "qual filme?") */
   filme: FilmeDoBanco | null;
   novo: boolean;

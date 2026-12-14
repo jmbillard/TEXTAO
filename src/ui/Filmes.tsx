@@ -21,7 +21,7 @@ import {
 import { corDe, iniciais, nomesCurtos, primeiroNome as primeiro } from "../dados/cores";
 import { andamentoNaLista, estadoDaPagina } from "../filmes/andamento";
 import { montarFileiras, podeSubir, type ItemDaFileira } from "../filmes/fileiras";
-import { explicaONaoAchado, opcoesDaPergunta, sessaoDoCartao } from "../filmes/perguntas";
+import { EXPLICA_SEM_DATA, explicaONaoAchado, opcoesDaPergunta, sessaoDoCartao } from "../filmes/perguntas";
 import { useTelaDeCelular } from "./faixa";
 import { EntradaDoCelular } from "./FilmesCelular";
 import { SequenciaDeFilmes } from "./SequenciaDeFilmes";
@@ -105,6 +105,7 @@ export const anotacao = (f: FilmeLido) => {
   if (c.pergunta === "ano-diferente") return c.anos ? `${c.anos[0]} ou ${c.anos[1]}?` : "qual ano?";
   if (c.pergunta === "sessao") return "sessão: ???";
   if (c.pergunta === "sem-titulo") return "sem título";
+  if (c.pergunta === "sem-data") return "sem data";
   return null;
 };
 
@@ -825,6 +826,12 @@ function Pagina({
           <div className="cf-corpo">
             {titulo}
             {rubrica}
+            {/* a data de cada filme da Sessão da Tarde fica à vista (V15); o sem data diz na anotação */}
+            {filme.data && (
+              <span className="cf-linha">
+                <span>{filme.data.slice(0, 5)}</span>
+              </span>
+            )}
           </div>
         ) : (
           <div className="cf-corpo">
@@ -1104,7 +1111,9 @@ function MarcaDoFilme({
             ? "Qual filme?"
             : c.pergunta === "sem-titulo"
               ? "Sem título"
-              : c.pergunta === "sessao"
+              : c.pergunta === "sem-data"
+                ? "Sem data"
+                : c.pergunta === "sessao"
                 ? "Qual sessão?"
                 : c.pergunta === "nao-achado"
                   ? "A leitura nova não achou"
@@ -1142,7 +1151,9 @@ function Balao({
       ? { titulo: "não foi", texto: filme.envio.erro ?? "" }
       : c.pergunta === "sem-titulo"
         ? { titulo: "sem título", texto: "clique no título para escrever" }
-        : null;
+        : c.pergunta === "sem-data"
+          ? { titulo: "sem data", texto: EXPLICA_SEM_DATA }
+          : null;
   // as mesmas opções do card do celular; o pôster é o do filme do banco ("" no "outro filme (novo)")
   const opcoes = opcoesDaPergunta(filme).map((o) => ({
     ...o,

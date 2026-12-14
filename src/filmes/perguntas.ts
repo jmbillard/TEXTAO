@@ -44,3 +44,6 @@ export const explicaONaoAchado = (f: FilmeLido): string =>
   f.envio?.estado === 'enviado'
     ? 'A leitura nova não achou este filme na página, e ele já foi para o Trello. Ele fica ou sai? Sair tira o filme só da prévia: o card no Trello e a exibição no Teable continuam, e quem quiser apaga à mão.'
     : 'A leitura nova não achou este filme na página. Ele fica ou sai?';
+
+/** O texto do "sem data" (V15): sem a data o filme não vai no Enviar, e a correção é ler a página de novo. */
+export const EXPLICA_SEM_DATA = 'A prévia não traz a data deste filme, e sem ela não há exibição nem card: ele não vai no Enviar. Confira a página e leia de novo.';

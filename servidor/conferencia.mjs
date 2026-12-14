@@ -97,6 +97,8 @@ export function conferirFilme(lido, { filmes = [], exibicoes = [], acervo = new 
   }
 
   if (!sessaoConhecida(lido.sessao, sessoes)) pergunta = 'sessao';
+  // sem a data não há exibição nem card: o filme pede atenção antes do Enviar, e não vai (V15)
+  if (!pergunta && !dia) pergunta = 'sem-data';
 
   const card = cardDe(filme);
   const titulo = filme?.titulo ?? lido.titulo;
@@ -115,7 +117,7 @@ export function conferirFilme(lido, { filmes = [], exibicoes = [], acervo = new 
   else if (pergunta === 'qual-filme') {
     r.pergunta = pergunta;
     r.candidatos = candidatos.map((f) => ({ id: f.id, titulo: f.titulo, ano: f.ano }));
-  } else if (pergunta === 'sem-titulo' || pergunta === 'sessao') r.pergunta = pergunta;
+  } else if (pergunta === 'sem-titulo' || pergunta === 'sessao' || pergunta === 'sem-data') r.pergunta = pergunta;
   else if (pergunta === 'ano-diferente') {
     r.pergunta = pergunta;
     r.anos = [ano, filme.ano];

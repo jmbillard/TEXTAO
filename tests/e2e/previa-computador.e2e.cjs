@@ -46,6 +46,7 @@ const DE_CIMA = [
 const DA_TARDE = [
   { titulo: 'TARDE FICTICIA UM', ano_de_producao: 2018, sessao: 'SESSÃO DA TARDE', data: '2027-01-04' },
   { titulo: 'TARDE FICTICIA DOIS', ano_de_producao: 2017, sessao: 'SESSÃO DA TARDE', data: '2027-01-05' },
+  { titulo: 'TARDE SEM DATA', ano_de_producao: 1990, sessao: 'SESSÃO DA TARDE', data: '' },
 ];
 /** A segunda página útil: um filme só. */
 const DA_SEGUNDA = [{ titulo: 'FILME DA SEGUNDA PAGINA', ano_de_producao: 2020, sessao: 'SUPERCINE', data: '2027-01-15' }];
@@ -175,6 +176,14 @@ async function principal() {
     const kongs = p.locator('.fileira.cima .cartao-filme', { hasText: 'KONG' });
     assert.deepEqual(await kongs.locator('.ficha-marca').evaluateAll((m) => m.map((x) => x.getAttribute('aria-label'))), ['Pronto', 'Repetido']);
     assert.equal(await kongs.nth(1).locator('.cf-nota').textContent(), 'repetido');
+
+    // V15: a Sessão da Tarde mostra a data; o filme sem data pede atenção antes do Enviar
+    const deBaixo = p.locator('.fileira.baixo .cartao-filme');
+    assert.deepEqual(await deBaixo.evaluateAll((c) => c.map((x) => x.querySelector('.cf-linha')?.textContent ?? x.querySelector('.cf-nota')?.textContent)), ['04/01', '05/01', 'sem data']);
+    assert.equal(await deBaixo.nth(2).locator('.ficha-marca[aria-label="Sem data"]').count(), 1, 'o sem data pede atenção');
+    await deBaixo.nth(2).locator('.ficha-marca').click();
+    await p.locator('.balao-filme', { hasText: 'não vai no Enviar' }).waitFor();
+    await p.keyboard.press('Escape');
 
     // V9: a bolinha de cada página diz o estado dela (a primeira pede atenção pelo TITANIC; a segunda, só lida)
     const estadosDasPaginas = () => p.locator('.previa-paginas .bolinha').evaluateAll((b) => b.map((x) => `${x.dataset.estado}:${x.querySelector('.bolinha-estado')?.dataset.estado}`));
