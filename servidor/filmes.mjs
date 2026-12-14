@@ -409,7 +409,7 @@ export function criarFilmes(env, { db, pasta, buscar = fetch, consultar, trello,
     porHash: db.prepare('SELECT p.id, p.nome, (SELECT COUNT(*) FROM previa_paginas g WHERE g.previa_id = p.id) AS paginas FROM previas p WHERE p.hash = ?'),
     criar: db.prepare('INSERT INTO previas (id, hash, nome, por_email, por_nome, criada_em, origem, corrige) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'),
     nomes: db.prepare('SELECT id, nome FROM previas ORDER BY criada_em DESC'),
-    criarPagina: db.prepare('INSERT INTO previa_paginas (previa_id, numero, util) VALUES (?, ?, ?)'),
+    criarPagina: db.prepare('INSERT OR IGNORE INTO previa_paginas (previa_id, numero, util) VALUES (?, ?, ?)'),
     lista: db.prepare(
       `SELECT p.id, p.nome, p.por_nome, p.criada_em, p.origem, p.corrige, COUNT(g.numero) AS paginas, SUM(g.estado = 'esperando') AS esperando
        FROM previas p LEFT JOIN previa_paginas g ON g.previa_id = p.id GROUP BY p.id ORDER BY p.criada_em DESC`,
@@ -453,12 +453,13 @@ export function criarFilmes(env, { db, pasta, buscar = fetch, consultar, trello,
 
   /**
    * A subida à mão (e a preparação da que chegou por e-mail): a mesma impressão acha a prévia que já existe. A que chegou
-   * por e-mail nasce sem páginas: as páginas úteis entram aqui, na primeira preparação.
+   * por e-mail nasce sem páginas: as páginas úteis entram aqui, na primeira preparação; a página que falta é criada.
    */
   function criar({ nome, hash, paginas }, eu) {
     const ja = q.porHash.get(hash);
     if (ja) {
-      if (!ja.paginas) paginas.forEach((numero, i) => q.criarPagina.run(ja.id, numero, i + 1));
+      // a que chegou por e-mail nasce sem páginas; a que subiu cortada em 12 páginas (antes do V7) ganha as que faltam
+      paginas.forEach((numero, i) => q.criarPagina.run(ja.id, numero, i + 1));
       return { id: ja.id, existente: true };
     }
     const id = randomUUID();

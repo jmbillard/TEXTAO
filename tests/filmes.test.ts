@@ -101,6 +101,32 @@ describe('aba Filmes: subir a prévia', () => {
   });
 });
 
+describe('aba Filmes: a prévia com muitas páginas (V7)', () => {
+  it('as 13 ou mais páginas úteis sobem todas; acima do limite, a subida é recusada antes de começar', async () => {
+    const { api } = await subir();
+    const paginas = Array.from({ length: 15 }, (_, i) => i + 2);
+    const { id } = await criar(api, { nome: 'PREVIA_GRANDE.pdf', hash: 'grande01', paginas });
+    const previa = await (await api(`/api/filmes/previas/${id}`)).json();
+    expect(previa.paginas.map((p: { numero: number }) => p.numero)).toEqual(paginas);
+    const ultima = await api(`/api/filmes/previas/${id}/paginas/16`, { method: 'PUT', body: JSON.stringify(pagina(['RIVAIS'])) });
+    expect(ultima.status).toBe(200);
+
+    const demais = await api('/api/filmes/previas', { method: 'POST', body: JSON.stringify({ nome: 'ENORME.pdf', hash: 'enorme01', paginas: Array.from({ length: 61 }, (_, i) => i + 2) }) });
+    expect(demais.status).toBe(400);
+    expect((await demais.json()).erro).toMatch(/60 páginas/);
+    expect(await (await api('/api/filmes/previas')).json()).toHaveLength(1);
+  });
+
+  it('a prévia que subiu cortada em 12 páginas ganha as que faltam quando o mesmo PDF sobe de novo', async () => {
+    const { api } = await subir();
+    const { id } = await criar(api, { nome: 'PREVIA_GRANDE.pdf', hash: 'cortada1', paginas: Array.from({ length: 12 }, (_, i) => i + 2) });
+    const paginas = Array.from({ length: 15 }, (_, i) => i + 2);
+    expect(await criar(api, { nome: 'PREVIA_GRANDE.pdf', hash: 'cortada1', paginas })).toEqual({ id, existente: true });
+    const previa = await (await api(`/api/filmes/previas/${id}`)).json();
+    expect(previa.paginas.map((p: { numero: number; util: number }) => [p.numero, p.util])).toEqual(paginas.map((n, i) => [n, i + 1]));
+  });
+});
+
 describe('aba Filmes: a leitura das páginas', () => {
   it('a página que chega entra na fila e vai para a IA com os mesmos campos do FilmeBOT; os filmes voltam ligados aos pôsteres', async () => {
     const n8n = n8nFalso({

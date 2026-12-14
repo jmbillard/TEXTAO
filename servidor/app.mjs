@@ -197,6 +197,8 @@ const TIPOS = {
   '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.png': 'image/png', '.ico': 'image/x-icon',
 };
 const INTERVALO_VERSAO_MS = 5 * 60 * 1000;
+/** As páginas úteis de uma prévia de filmes, no máximo (a mensal tem umas 10; acima disto, não é a prévia). */
+const PAGINAS_DA_PREVIA = 60;
 const LIMITE_CORPO = 2 * 1024 * 1024;
 /** Arquivo original do roteiro (docx, rtf, pdf): guardado para o PDF do card do Trello. */
 const LIMITE_ORIGINAL = 30 * 1024 * 1024;
@@ -6164,7 +6166,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const { nome, hash, paginas } = (await lerCorpo(req)) ?? {};
       if (typeof nome !== 'string' || typeof hash !== 'string' || !/^[\w-]{6,128}$/.test(hash) || !Array.isArray(paginas) || !paginas.length || !paginas.every((n) => Number.isInteger(n) && n > 0))
         return json(res, 400, { erro: 'Faltam o nome, a impressão do PDF ou as páginas.' });
-      return json(res, 200, filmes.criar({ nome: nome.slice(0, 200), hash, paginas: paginas.slice(0, 12) }, eu));
+      // o limite é dito antes de subir: cortar as páginas fazia a subida parar no meio (V7)
+      if (paginas.length > PAGINAS_DA_PREVIA)
+        return json(res, 400, { erro: `A prévia tem ${paginas.length} páginas úteis, e o limite é de ${PAGINAS_DA_PREVIA} páginas. Confira se é o PDF certo.` });
+      return json(res, 200, filmes.criar({ nome: nome.slice(0, 200), hash, paginas }, eu));
     }
     const umFilme = /^\/api\/filmes\/previas\/([\w-]{6,80})\/paginas\/(\d{1,3})\/filmes\/(\d{1,2})$/.exec(caminho);
     if (umFilme && req.method === 'PATCH') {
