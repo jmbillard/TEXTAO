@@ -11,7 +11,7 @@ import {
 } from '../dados/armazenamento';
 import { corDe } from '../dados/cores';
 import { podeSubir } from '../filmes/fileiras';
-import { opcoesDaPergunta, sessaoDoCartao } from '../filmes/perguntas';
+import { explicaONaoAchado, opcoesDaPergunta, sessaoDoCartao } from '../filmes/perguntas';
 import {
   atualizarSequencia,
   avancaDepoisDaResposta,
@@ -563,9 +563,7 @@ function CardDoFilme({
       </div>
       <MarcaDoCard s={s} />
       {!s.saiu && pergunta === 'nao-achado' && (
-        <p className="cc-explica">
-          A leitura nova não achou este filme na página{f.envio?.estado === 'enviado' ? ' (ele já foi para o Trello)' : ''}. Ele fica ou sai?
-        </p>
+        <p className="cc-explica">{explicaONaoAchado(f)}</p>
       )}
       {!s.saiu && pergunta === 'sem-titulo' && <p className="cc-explica">Toque no título para escrever.</p>}
       {!s.saiu && !pergunta && f.envio?.estado === 'erro' && (

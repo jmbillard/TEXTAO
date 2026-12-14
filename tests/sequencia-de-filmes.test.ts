@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { atualizarSequencia, avancaDepoisDaResposta, montarSequencia, paginaInteira, quadroNaRolagem, telaFinal } from '../src/filmes/sequencia';
-import { opcoesDaPergunta } from '../src/filmes/perguntas';
+import { explicaONaoAchado, opcoesDaPergunta } from '../src/filmes/perguntas';
 import type { Conferencia, FilmeLido, PaginaDaPrevia } from '../src/dados/armazenamento';
 
 /* A sequência de filmes do celular (#81): a regra pura que recebe a prévia aberta e devolve os filmes em ordem, um
@@ -250,6 +250,13 @@ describe('responder no card', () => {
       { rotulo: 'fica', m: { fica: true } },
       { rotulo: 'sai', m: { sai: true } },
     ]);
+  });
+
+  it('o "não achado" do filme enviado diz que o card no Trello e a exibição no Teable continuam (V13)', () => {
+    expect(explicaONaoAchado(perguntando('nao-achado', {}, { naoAchado: true }))).toBe('A leitura nova não achou este filme na página. Ele fica ou sai?');
+    expect(explicaONaoAchado(perguntando('nao-achado', {}, { naoAchado: true, envio: { estado: 'enviado' } }))).toBe(
+      'A leitura nova não achou este filme na página, e ele já foi para o Trello. Ele fica ou sai? Sair tira o filme só da prévia: o card no Trello e a exibição no Teable continuam, e quem quiser apaga à mão.',
+    );
   });
 
   it('sem pergunta, ou "sem título" (responde-se no título), não há opções', () => {

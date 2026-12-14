@@ -38,3 +38,9 @@ export function opcoesDaPergunta(f: FilmeLido): OpcaoDaPergunta[] {
 
 /** A sessão que o cartão mostra: a do filme que pede "qual sessão?" ainda não vale (a leitura não a reconheceu). */
 export const sessaoDoCartao = (f: FilmeLido): string => (f.conferencia?.pergunta === 'sessao' ? '' : f.sessao);
+
+/** O texto do "não achado" (V13): o filme enviado que sai da prévia deixa o card no Trello e a exibição no Teable. */
+export const explicaONaoAchado = (f: FilmeLido): string =>
+  f.envio?.estado === 'enviado'
+    ? 'A leitura nova não achou este filme na página, e ele já foi para o Trello. Ele fica ou sai? Sair tira o filme só da prévia: o card no Trello e a exibição no Teable continuam, e quem quiser apaga à mão.'
+    : 'A leitura nova não achou este filme na página. Ele fica ou sai?';

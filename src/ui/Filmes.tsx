@@ -21,7 +21,7 @@ import {
 import { corDe, iniciais, nomesCurtos, primeiroNome as primeiro } from "../dados/cores";
 import { andamentoNaLista, estadoDaPagina } from "../filmes/andamento";
 import { montarFileiras, podeSubir, type ItemDaFileira } from "../filmes/fileiras";
-import { opcoesDaPergunta, sessaoDoCartao } from "../filmes/perguntas";
+import { explicaONaoAchado, opcoesDaPergunta, sessaoDoCartao } from "../filmes/perguntas";
 import { useTelaDeCelular } from "./faixa";
 import { EntradaDoCelular } from "./FilmesCelular";
 import { SequenciaDeFilmes } from "./SequenciaDeFilmes";
@@ -1188,10 +1188,7 @@ function Balao({
               : "ano diferente"}
       </b>
       {c.pergunta === "nao-achado" && (
-        <p>
-          A leitura nova não achou este filme na página
-          {filme.envio?.estado === "enviado" ? " (ele já foi para o Trello)" : ""}. Ele fica ou sai?
-        </p>
+        <p>{explicaONaoAchado(filme)}</p>
       )}
       <div className="balao-opcoes">
         {opcoes.map((o, k) => (
