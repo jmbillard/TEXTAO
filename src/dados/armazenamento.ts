@@ -619,7 +619,7 @@ export async function baixarPdfDaPrevia(id: string, nome: string) {
   return new File([await r.blob()], nome, { type: 'application/pdf' });
 }
 export const criarPrevia = (nome: string, hash: string, paginas: number[]) =>
-  pedir<{ id: string; existente: boolean }>('/api/filmes/previas', { method: 'POST', body: JSON.stringify({ nome, hash, paginas }) });
+  pedir<{ id: string; existente: boolean; correcao?: boolean }>('/api/filmes/previas', { method: 'POST', body: JSON.stringify({ nome, hash, paginas }) });
 export const abrirPrevia = (id: string) => pedir<Previa>(`/api/filmes/previas/${encodeURIComponent(id)}`);
 export const mandarPagina = (id: string, numero: number, pagina: PaginaPreparada) =>
   pedir<{ ok: true }>(`/api/filmes/previas/${encodeURIComponent(id)}/paginas/${numero}`, { method: 'PUT', body: JSON.stringify(pagina) });

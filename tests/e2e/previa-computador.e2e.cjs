@@ -57,7 +57,7 @@ const leitura = async (endereco, init) => {
 };
 
 /** A prévia fictícia: a capa, uma página útil com as 8 colunas em cima e a Sessão da Tarde embaixo, e a contracapa. */
-async function pdfDaPrevia() {
+async function pdfDaPrevia(capaDoFim = 'FIM') {
   const { PDFDocument, StandardFonts, rgb } = require('pdf-lib');
   const doc = await PDFDocument.create();
   const fonte = await doc.embedFont(StandardFonts.Helvetica);
@@ -79,7 +79,7 @@ async function pdfDaPrevia() {
   const segunda = doc.addPage([842, 595]);
   segunda.drawImage(await doc.embedPng(png(8, 12, cores[0])), { x: 60, y: 250, width: 100, height: 150 });
   segunda.drawText(DA_SEGUNDA[0].titulo, { x: 60, y: 235, size: 7, font: fonte });
-  capa('FIM');
+  capa(capaDoFim);
   return Buffer.from(await doc.save());
 }
 
@@ -155,9 +155,10 @@ async function principal() {
     const p = await ctx.newPage();
     const erros = [];
     p.on('pageerror', (e) => erros.push(e.message));
+    const pdf = await pdfDaPrevia();
     await p.goto(`${s.url}#/filmes`);
     await p.getByRole('button', { name: 'Escolher arquivo' }).waitFor({ timeout: 30000 });
-    await p.locator('input[type=file]').first().setInputFiles({ name: 'PREVIA_FICTICIA_COMPUTADOR.pdf', mimeType: 'application/pdf', buffer: await pdfDaPrevia() });
+    await p.locator('input[type=file]').first().setInputFiles({ name: 'PREVIA_FICTICIA_COMPUTADOR.pdf', mimeType: 'application/pdf', buffer: pdf });
     await p.waitForFunction(() => /^#\/filmes\/.+/.test(location.hash), null, { timeout: 30000 });
     await p.locator('.fileira.cima .cartao-filme').first().waitFor({ timeout: 30000 });
     await p.waitForFunction(() => document.querySelectorAll('.fileira.cima .cartao-filme .ficha-marca').length === 8, null, { timeout: 30000 });
@@ -265,6 +266,29 @@ async function principal() {
     await capturar(b, 'previa-so-ver');
     assert.deepEqual(erros, [], 'erros na página');
     await so.close();
+
+    // V11: o mesmo PDF de novo avisa e abre a que já existe; outro PDF com o mesmo nome é a correção
+    const de_novo = await navegador.newContext({ viewport: { width: 1440, height: 900 }, extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA } });
+    const d = await de_novo.newPage();
+    d.on('pageerror', (e) => erros.push(e.message));
+    const subirNaLista = async (buffer) => {
+      await d.goto(`${s.url}#/filmes`);
+      await d.getByRole('button', { name: 'Escolher arquivo' }).waitFor({ timeout: 30000 });
+      await d.locator('input[type=file]').first().setInputFiles({ name: 'PREVIA_FICTICIA_COMPUTADOR.pdf', mimeType: 'application/pdf', buffer });
+      await d.waitForFunction(() => /^#\/filmes\/.+/.test(location.hash), null, { timeout: 30000 });
+      return d.evaluate(() => decodeURIComponent(location.hash.replace('#/filmes/', '')));
+    };
+    assert.equal(await subirNaLista(pdf), idDaPrevia, 'o mesmo PDF abre a prévia que já existe');
+    await d.getByText('Esta prévia já estava aqui: abri a que já existe.').waitFor({ timeout: 10000 });
+    const corrigida = await subirNaLista(await pdfDaPrevia('FIM DA CORRECAO'));
+    assert.notEqual(corrigida, idDaPrevia);
+    await d.goto(`${s.url}#/filmes`);
+    const fichas = d.locator('.ficha-previa');
+    await d.waitForFunction(() => document.querySelectorAll('.ficha-previa').length === 2, null, { timeout: 30000 });
+    assert.deepEqual(await fichas.evaluateAll((f) => f.map((x) => !!x.querySelector('.etiqueta-email')?.textContent?.includes('correção'))), [true, false]);
+    await capturar(d, 'lista-com-correcao');
+    assert.deepEqual(erros, [], 'erros na página');
+    await de_novo.close();
     console.log('ok: a prévia no computador: a data, a sessão desconhecida, o repetido, o cartão que não vaza e o Enviar');
   } finally {
     await navegador.close();

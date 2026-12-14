@@ -9,7 +9,7 @@ import {
   type EstadoNaSubida,
   type PassoNoNavegador,
 } from '../filmes/andamento';
-import { LISTA_MS, Presentes, quandoSome, taoVendo } from './Filmes';
+import { LISTA_MS, PREVIA_QUE_JA_ESTAVA, Presentes, quandoSome, taoVendo } from './Filmes';
 import { Icone } from './icones';
 
 /* A entrada da aba Filmes no celular (até 600px, #80): as prévias empilhadas, cada uma com o andamento, e o
@@ -93,6 +93,7 @@ export function EntradaDoCelular({ abrir, avisar }: { abrir: (id: string) => voi
       await subirPrevia(arquivo, undefined, (passo) => {
         if (passo.tipo === 'criada') {
           id = passo.id;
+          if (passo.existente) avisar(PREVIA_QUE_JA_ESTAVA);
           setSubida((s) => s && { ...s, id: passo.id });
           void recarregar(passo.id);
           void listar().catch(() => {});
@@ -219,6 +220,7 @@ function FichaDaPrevia({
     <button className="previa-celular" onClick={abrir}>
       <b>{semPdf(p.nome)}</b>
       <span className="linha">
+        {p.corrige && <><span className="etiqueta-email">correção</span> · </>}
         {p.paginas} {p.paginas === 1 ? 'página' : 'páginas'} · {p.origem === 'email' ? 'chegou por e-mail ' : `subida ${p.por ? `por ${p.por} ` : ''}`}em {diaEMes(p.criada)}
       </span>
       {a && (

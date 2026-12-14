@@ -492,12 +492,19 @@ export function criarFilmes(env, { db, pasta, buscar = fetch, consultar, trello,
     if (ja) {
       // a que chegou por e-mail nasce sem páginas; a que subiu cortada em 12 páginas (antes do V7) ganha as que faltam
       paginas.forEach((numero, i) => q.criarPagina.run(ja.id, numero, i + 1));
-      return { id: ja.id, existente: true };
+      return { id: ja.id, existente: true, correcao: false };
     }
+    const corrige = previaCorrigida(nome);
     const id = randomUUID();
-    q.criar.run(id, hash, nome, eu?.email ?? '', eu?.nome ?? '', agoraISO(), 'navegador', null);
+    q.criar.run(id, hash, nome, eu?.email ?? '', eu?.nome ?? '', agoraISO(), 'navegador', corrige);
     paginas.forEach((numero, i) => q.criarPagina.run(id, numero, i + 1));
-    return { id, existente: false };
+    return { id, existente: false, correcao: !!corrige };
+  }
+
+  /** A prévia que um PDF novo corrige: a mais nova com o mesmo nome (#157; a subida à mão também, V11). */
+  function previaCorrigida(nome) {
+    const chave = chaveDoNome(nome);
+    return (chave && q.nomes.all().find((p) => chaveDoNome(p.nome) === chave)?.id) || null;
   }
 
   /**
@@ -511,8 +518,7 @@ export function criarFilmes(env, { db, pasta, buscar = fetch, consultar, trello,
     const hash = createHash('sha256').update(pdf).digest('hex');
     const ja = q.porHash.get(hash);
     if (ja) return { id: ja.id, existente: true, correcao: false, nome: ja.nome };
-    const chave = chaveDoNome(nome);
-    const corrige = (chave && q.nomes.all().find((p) => chaveDoNome(p.nome) === chave)?.id) || null;
+    const corrige = previaCorrigida(nome);
     const id = randomUUID();
     mkdirSync(dir(id), { recursive: true });
     writeFileSync(pdfInteiro(id), pdf);

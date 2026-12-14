@@ -73,7 +73,7 @@ describe('a prévia que chega por e-mail (#157)', () => {
     const { api, mandar } = await subir();
     const { id } = await (await mandar()).json();
     const criada = await (await api('/api/filmes/previas', { method: 'POST', body: JSON.stringify({ nome: 'PRÉVIA DEZEMBRO 2026.pdf', hash: impressao(PDF), paginas: [2, 3] }) })).json();
-    expect(criada).toEqual({ id, existente: true });
+    expect(criada).toEqual({ id, existente: true, correcao: false });
     const aberta = await (await api(`/api/filmes/previas/${id}`)).json();
     expect(aberta.paginas.map((p: { numero: number; estado: string }) => [p.numero, p.estado])).toEqual([[2, 'esperando'], [3, 'esperando']]);
     // com páginas esperando, ela ainda está por preparar (a preparação caiu no meio, ou ainda está indo)

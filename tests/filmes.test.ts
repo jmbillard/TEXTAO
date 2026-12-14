@@ -92,7 +92,7 @@ describe('aba Filmes: subir a prévia', () => {
     const nova = await criar(api, { nome: 'PREVIA_DEZEMBRO_2026.pdf', hash: 'abc123', paginas: [2, 3, 4] });
     expect(nova.existente).toBe(false);
     const de_novo = await criar(api, { nome: 'outro-nome.pdf', hash: 'abc123', paginas: [2, 3, 4] });
-    expect(de_novo).toEqual({ id: nova.id, existente: true });
+    expect(de_novo).toEqual({ id: nova.id, existente: true, correcao: false });
 
     const lista = await (await api('/api/filmes/previas')).json();
     expect(lista).toHaveLength(1);
@@ -103,6 +103,18 @@ describe('aba Filmes: subir a prévia', () => {
       [3, 2, 'esperando'],
       [4, 3, 'esperando'],
     ]);
+  });
+
+  it('o PDF diferente com o mesmo nome de uma prévia, subido à mão, é a correção dela (V11)', async () => {
+    const { api } = await subir();
+    const primeira = await criar(api, { nome: 'PREVIA JANEIRO- 2027.pdf', hash: 'jan001', paginas: [2] });
+    const correcao = await criar(api, { nome: 'PREVIA JANEIRO- 2027.pdf', hash: 'jan002', paginas: [2, 3] });
+    expect(correcao).toMatchObject({ existente: false, correcao: true });
+    const outra = await criar(api, { nome: 'PREVIA FEVEREIRO 2027.pdf', hash: 'fev001', paginas: [2] });
+    expect(outra).toMatchObject({ existente: false, correcao: false });
+    const lista = await (await api('/api/filmes/previas')).json();
+    const corrige = Object.fromEntries(lista.map((p: { id: string; corrige: string | null }) => [p.id, p.corrige]));
+    expect(corrige).toEqual({ [primeira.id]: null, [correcao.id]: primeira.id, [outra.id]: null });
   });
 });
 
@@ -126,7 +138,7 @@ describe('aba Filmes: a prévia com muitas páginas (V7)', () => {
     const { api } = await subir();
     const { id } = await criar(api, { nome: 'PREVIA_GRANDE.pdf', hash: 'cortada1', paginas: Array.from({ length: 12 }, (_, i) => i + 2) });
     const paginas = Array.from({ length: 15 }, (_, i) => i + 2);
-    expect(await criar(api, { nome: 'PREVIA_GRANDE.pdf', hash: 'cortada1', paginas })).toEqual({ id, existente: true });
+    expect(await criar(api, { nome: 'PREVIA_GRANDE.pdf', hash: 'cortada1', paginas })).toEqual({ id, existente: true, correcao: false });
     const previa = await (await api(`/api/filmes/previas/${id}`)).json();
     expect(previa.paginas.map((p: { numero: number; util: number }) => [p.numero, p.util])).toEqual(paginas.map((n, i) => [n, i + 1]));
   });

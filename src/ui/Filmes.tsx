@@ -237,8 +237,13 @@ function ListaDePrevias({
     setSubindo({ nome: arquivo.name, feito: 0, total: 0 });
     try {
       const { subirPrevia } = await import("../filmes/preparar");
-      const id = await subirPrevia(arquivo, (feito, total) =>
-        setSubindo({ nome: arquivo.name, feito, total }),
+      const id = await subirPrevia(
+        arquivo,
+        (feito, total) => setSubindo({ nome: arquivo.name, feito, total }),
+        (passo) => {
+          // o mesmo PDF de novo abre a prévia que já existe, sem criar outra (V11)
+          if (passo.tipo === "criada" && passo.existente) avisar(PREVIA_QUE_JA_ESTAVA);
+        },
       );
       abrir(id);
     } catch (e) {
@@ -328,6 +333,7 @@ function ListaDePrevias({
               </>
             ) : (
               <>
+                {p.corrige && <><span className="etiqueta-email">correção</span>{" "}· </>}
                 {p.paginas} {p.paginas === 1 ? "página" : "páginas"} ·{" "}
                 {p.origem === "email" ? "chegou por e-mail" : `subida por ${p.por || "—"}`} em{" "}
                 {new Date(p.criada).toLocaleDateString("pt-BR")}
@@ -953,6 +959,9 @@ function Pagina({
     </>
   );
 }
+
+/** O aviso do mesmo PDF subido de novo (V11): a prévia abre a que já existe. */
+export const PREVIA_QUE_JA_ESTAVA = "Esta prévia já estava aqui: abri a que já existe.";
 
 /** Quem não tem a permissão "Revisar e enviar filmes" vê a prévia, mas não corrige nem envia (V23): o motivo, ou
     undefined para quem pode. */
