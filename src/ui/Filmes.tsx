@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode, type SetStateAction } from "react";
 import {
   abrirPrevia,
   avisarNaPrevia,
@@ -27,7 +27,8 @@ import { Icone, LogoDoTrello } from "./icones";
 import { LinkQuebrado } from "./LinkQuebrado";
 import { AvisoDeSoltar, BolinhaDeEstado, ConviteCompacto, Duvida, Marca, RABISCOS, Riscado } from "./pecas";
 import { AgendaDeFilmes } from "./AgendaDeFilmes";
-import { Vagas } from "./vagas";
+import { useDeslize, Vagas } from "./vagas";
+import { trocarComTransicao } from "./util";
 
 /* A aba Filmes: as prévias de filmes. Solta-se o PDF, o navegador prepara as páginas e o servidor lê cada uma
    com a IA (dá para fechar a aba). Em cada página, os cards em cima, alinhados com os pôsteres (identidade
@@ -534,7 +535,9 @@ function PreviaAberta({
   voltar: () => void;
 }) {
   const { previa, falha, pessoas, carregar, mudar, mexer: setMeuCard, enviar, mandando, preparo, preparar } = usePreviaAberta(id, avisar);
-  const [pag, setPag] = useState(0);
+  const [pag, setPagAgora] = useState(0);
+  // a troca de página desliza (a página que sai esmaece, a que entra chega); com o movimento reduzido, direto
+  const setPag = useCallback((n: SetStateAction<number>) => trocarComTransicao(() => setPagAgora(n)), []);
   const [destaque, setDestaque] = useState<number | null>(null);
   const algumEnviando = !!previa?.paginas.some((g) =>
     g.filmes.some((f) => f.envio?.estado === "enviando"),
@@ -680,6 +683,11 @@ function Pagina({
   mudar: (i: number, m: MudancaNoFilme) => Promise<void>;
 }) {
   const f = montarFileiras(p);
+  // o cartão que sai fecha a vaga e os que ficam deslizam até o lugar novo (o do mesmo pôster é o mesmo cartão)
+  const idDoCartao = (filme: FilmeLido, i: number) => (filme.poster !== null ? `p${filme.poster}` : `i${i}-${filme.titulo}`);
+  const fileiras = useRef<HTMLDivElement>(null);
+  const disposicao = [...f.cima, ...f.baixo].map((it) => (it.tipo === "filme" ? `${idDoCartao(it.filme!, it.i)}@${it.x.toFixed(4)}` : `${it.tipo}${it.i}`)).join(" ");
+  useDeslize(fileiras, ".cartao-filme[data-card]", disposicao, true);
   // o card com o balão do ! aberto (o índice do filme na página)
   const [aberto, setAberto] = useState<number | null>(null);
   // o filme da Sessão da Tarde sendo arrastado para a vaga dele em cima, e o título sendo editado (não arrasta)
@@ -758,7 +766,8 @@ function Pagina({
         : "";
     return (
       <div
-        key={`f${it.i}`}
+        key={idDoCartao(filme, it.i)}
+        data-card={idDoCartao(filme, it.i)}
         className={`cartao-filme ${baixo ? "baixo" : ""} ${nota ? "atencao" : ""} ${filme.envio?.estado === "enviado" && !nota ? "enviado" : ""} ${repetido ? "filme-repetido" : ""} ${sobe ? "sobe" : ""} ${arrastando === it.i ? "arrastando" : ""} ${destaque === filme.poster && filme.poster !== null ? "destaque" : ""} ${aberto === it.i ? "aberto" : ""} ${ali.length ? "ocupado" : ""}`}
         style={
           ali.length
@@ -829,7 +838,7 @@ function Pagina({
   return (
     <>
       {pronta ? (
-        <div className="fileiras">
+        <div className="fileiras" ref={fileiras}>
           <div
             className="fileira cima"
             onDragOver={(e) => {

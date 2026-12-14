@@ -2,10 +2,10 @@
 //
 // Sobe o servidor e o Vite como o e2e do tour (banco temporário, dados fictícios), com a leitura por IA, o Postgres do
 // Teable, o Teable e o Trello falsos: nada sai para a rede. Gera uma prévia fictícia em PDF com 8 colunas em cima
-// (títulos longos) e a Sessão da Tarde embaixo, sobe pelo seletor de arquivos e confere a página lida: a data que a
+// (títulos longos) e a Sessão da Tarde embaixo, mais uma segunda página, sobe pelo seletor de arquivos e confere a página lida: a data que a
 // leitura devolve como AAAA-MM-DD aparece como DD/MM (V1), a sessão "---" fica sem sessão e pede "qual sessão?" (V2), o
 // filme lido duas vezes fica marcado como repetido (V5), e em 1440, 1280 e 1024 nada vaza do cartão, a página não rola
-// de lado e o título não quebra no meio da palavra (V6). Depois o Enviar: um card por filme pronto, nenhum com "---" e
+// de lado e o título não quebra no meio da palavra (V6). A troca de página passa pela transição (V21). Depois o Enviar: um card por filme pronto, nenhum com "---" e
 // o repetido uma vez só. Com CAPTURAS=<pasta>, guarda as telas nos temas claro e escuro.
 //
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:previa
@@ -45,9 +45,12 @@ const DA_TARDE = [
   { titulo: 'TARDE FICTICIA UM', ano_de_producao: 2018, sessao: 'SESSÃO DA TARDE', data: '2027-01-04' },
   { titulo: 'TARDE FICTICIA DOIS', ano_de_producao: 2017, sessao: 'SESSÃO DA TARDE', data: '2027-01-05' },
 ];
-const leitura = async (endereco) => {
+/** A segunda página útil: um filme só. */
+const DA_SEGUNDA = [{ titulo: 'FILME DA SEGUNDA PAGINA', ano_de_producao: 2020, sessao: 'SUPERCINE', data: '2027-01-15' }];
+const leitura = async (endereco, init) => {
   if (endereco !== ENV_TRELLO.N8N_FILMES_LER) throw new Error(`o teste não sai para a rede: ${endereco}`);
-  const movies = [...DE_CIMA, ...DA_TARDE].map((f) => ({ inedito: false, ...f }));
+  const n = Number(init.body.get('original_page_number'));
+  const movies = (n === 2 ? [...DE_CIMA, ...DA_TARDE] : DA_SEGUNDA).map((f) => ({ inedito: false, ...f }));
   return { ok: true, status: 200, text: async () => JSON.stringify({ movies }) };
 };
 
@@ -71,6 +74,9 @@ async function pdfDaPrevia() {
       pg.drawImage(await doc.embedPng(png(8, 12, cores[(i + k) % cores.length])), { x, y, width: largura, height: largura * 1.5 });
       pg.drawText(titulo, { x, y: y - 12, size: 5, font: fonte, color: rgb(1, 1, 1) });
     }
+  const segunda = doc.addPage([842, 595]);
+  segunda.drawImage(await doc.embedPng(png(8, 12, cores[0])), { x: 60, y: 250, width: 100, height: 150 });
+  segunda.drawText(DA_SEGUNDA[0].titulo, { x: 60, y: 235, size: 7, font: fonte });
   capa('FIM');
   return Buffer.from(await doc.save());
 }
@@ -167,6 +173,21 @@ async function principal() {
     assert.deepEqual(await kongs.locator('.ficha-marca').evaluateAll((m) => m.map((x) => x.getAttribute('aria-label'))), ['Pronto', 'Repetido']);
     assert.equal(await kongs.nth(1).locator('.cf-nota').textContent(), 'repetido');
 
+    // V21: trocar de página (pelas bolinhas, pelas setas ou pelo teclado) passa pela transição da página
+    await p.evaluate(() => {
+      window.__trocas = 0;
+      const original = document.startViewTransition?.bind(document);
+      document.startViewTransition = (f) => {
+        window.__trocas++;
+        return original ? original(f) : f();
+      };
+    });
+    await p.getByRole('button', { name: 'Próxima página' }).click();
+    await p.locator('.fileira.cima .cartao-filme', { hasText: 'FILME DA SEGUNDA PAGINA' }).waitFor({ timeout: 30000 });
+    await p.keyboard.press('ArrowLeft');
+    await p.locator('.fileira.cima .cartao-filme', { hasText: 'TITANIC' }).waitFor();
+    assert.equal(await p.evaluate(() => window.__trocas), 2, 'a troca de página anima');
+
     // V6: nada vaza, sem rolagem de lado, sem palavra partida
     for (const largura of [1440, 1280, 1024]) {
       await conferirOCartao(p, largura);
@@ -182,7 +203,7 @@ async function principal() {
     const nomes = trello.cards.map((c) => c.nome).filter((n) => !/^SESSÃO DA TARDE/.test(n));
     assert.deepEqual(
       nomes.map((n) => n.replace(/^.*? \d\d\/\d\d - /, '')),
-      ['PANTERA NEGRA 2: WAKANDA PARA SEMPRE (2022) INÉDITO', 'RYE LANE: UM AMOR INESPERADO (2023) INÉDITO', 'MISSAO IMPOSSIVEL: ACERTO DE CONTAS (2023) INÉDITO', 'GUARDIOES DA GALAXIA VOL. 3 (2023)', 'CAMPEOES (2023) INÉDITO', 'KONG - A ILHA DA CAVEIRA (2017)'],
+      ['PANTERA NEGRA 2: WAKANDA PARA SEMPRE (2022) INÉDITO', 'RYE LANE: UM AMOR INESPERADO (2023) INÉDITO', 'MISSAO IMPOSSIVEL: ACERTO DE CONTAS (2023) INÉDITO', 'GUARDIOES DA GALAXIA VOL. 3 (2023)', 'CAMPEOES (2023) INÉDITO', 'KONG - A ILHA DA CAVEIRA (2017)', 'FILME DA SEGUNDA PAGINA (2020)'],
     );
     assert.ok(nomes.every((n) => !n.startsWith('---')), 'nenhum card com "---"');
     // V19: o título do enviado não abre o campo (o card já nasceu)
