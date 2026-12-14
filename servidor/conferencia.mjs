@@ -114,7 +114,8 @@ export function conferirFilme(lido, { filmes = [], exibicoes = [], acervo = new 
     ano: pergunta === 'qual-filme' || pergunta === 'ano-diferente' ? ano : anoFinal,
     artes,
   };
-  if (card) r.link = card.link;
+  if (card?.semCard) r.semCard = true;
+  else if (card) r.link = card.link;
   else if (pergunta === 'qual-filme') {
     r.pergunta = pergunta;
     r.candidatos = candidatos.map((f) => ({ id: f.id, titulo: f.titulo, ano: f.ano }));

@@ -540,6 +540,8 @@ export interface Conferencia {
   /** "ano diferente": [o da prévia, o do banco] */
   anos?: [number, number];
   link?: string;
+  /** a semana da Sessão da Tarde sem título a produzir: a exibição foi gravada, mas não precisou de card (V18) */
+  semCard?: boolean;
   /** as artes do card: as novas e as que o filme já tem no acervo */
   artes: { novas: string[]; existentes: string[] };
 }

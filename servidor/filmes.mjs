@@ -349,6 +349,8 @@ function criarConferencia(env, consultar) {
               sessao: vinculo(e.sessao)?.title ?? '',
               dia: diaEmBrasilia(e.data_de_exibicao),
               link: String(e.link || (e.card_ID ? `https://trello.com/c/${e.card_ID}` : '')),
+              // a semana da Sessão da Tarde sem título a produzir grava a exibição sem card (V18)
+              semCard: !e.card_ID && !e.link,
             }))
         : [];
     // as artes no acervo dos filmes que podem ser estes (os da mesma chave e os escolhidos)
@@ -616,7 +618,11 @@ export function criarFilmes(env, { db, pasta, buscar = fetch, consultar, trello,
     f.conferencia?.pergunta === 'sessao' ? { ...f, conferencia: { ...f.conferencia, sessoes: sessoesParaPerguntar(pagina, i, cadastro) } } : f;
 
   /** O filme enviado mostra o Trello, com o link do card que ele criou. */
-  const comEnvio = (f) => (f.envio?.estado === 'enviado' && f.conferencia ? { ...f, conferencia: { ...f.conferencia, marca: 'trello', link: f.envio.link } } : f);
+  // o enviado sem link é a semana da Sessão da Tarde que não precisou de card (V18)
+  const comEnvio = (f) =>
+    f.envio?.estado === 'enviado' && f.conferencia
+      ? { ...f, conferencia: { ...f.conferencia, marca: 'trello', link: f.envio.link, ...(f.envio.link ? {} : { semCard: true }) } }
+      : f;
 
   /** O filme que a leitura nova não achou mostra o !, até a pessoa decidir se ele fica ou sai (mesmo o enviado). */
   const comNaoAchado = (f) =>

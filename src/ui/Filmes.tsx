@@ -115,6 +115,21 @@ export const notaDoRepetido = (f: FilmeLido) =>
     ? { nota: "repetido", motivo: `O mesmo filme, no mesmo dia e na mesma sessão, já está na página ${f.conferencia.repetido?.pagina ?? ""}: vai uma vez só` }
     : null;
 
+/** A semana da Sessão da Tarde que não precisou de card (V18): a anotação (a curta no cartão do computador, a longa no
+    card do celular) e o motivo. Nada a fazer. */
+export const notaDoSemCard = (f: FilmeLido) =>
+  f.conferencia?.marca === "trello" && f.conferencia.semCard
+    ? { nota: "sem card", longa: "sem card · nada a produzir", motivo: "Nada a produzir: os títulos da semana já estão no acervo. A exibição foi gravada, e não precisou de card" }
+    : null;
+
+/** A marca do filme da semana que não precisou de card (V18): a bolinha do pronto, no lugar do logo do Trello. A
+    mesma no cartão do computador e no card do celular, dentro da marca de cada um. */
+export const marcaSemCard = () => (
+  <span className="ficha-marca ok" role="img" aria-label="Sem card: nada a produzir">
+    <BolinhaDeEstado estado="ok" tam="ficha" />
+  </span>
+);
+
 /** O círculo à caneta em volta do pôster da página (os traços da contagem de artes da fila). */
 export const Circulo = ({ traco, className }: { traco: number; className: string }) => (
   <svg className={className} viewBox="0 0 64 44" preserveAspectRatio="none" aria-hidden="true">
@@ -775,6 +790,8 @@ function Pagina({
     // embaixo do título, uma anotação só: quem está mexendo no card ou, sem ninguém, o que ele pede
     const nota = anotacao(filme);
     const repetido = notaDoRepetido(filme);
+    // a nota que não pede nada: o repetido e a semana que não precisou de card
+    const aParte = repetido ?? notaDoSemCard(filme);
     const rubrica =
       ali.length > 0 ? (
         <span className="rubrica agora" title={`${ali.map((o) => o.nome).join(", ")} mexendo neste filme agora`}>
@@ -782,9 +799,9 @@ function Pagina({
         </span>
       ) : (
         (nota && <span className="cf-nota">{nota}</span>) ||
-        (repetido && (
-          <span className="cf-nota" title={repetido.motivo}>
-            {repetido.nota}
+        (aParte && (
+          <span className="cf-nota neutra" title={aParte.motivo}>
+            {aParte.nota}
           </span>
         ))
       );
@@ -1077,6 +1094,7 @@ function MarcaDoFilme({
         <Icone nome="atencao" tam={12} traco={3} />
       </button>
     );
+  if (c.marca === "trello" && c.semCard) return marcaSemCard();
   if (c.marca === "trello")
     return c.link ? (
       <a

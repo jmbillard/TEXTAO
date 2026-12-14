@@ -24,7 +24,7 @@ import {
   transformar,
   type FilmeNaSequencia,
 } from '../filmes/sequencia';
-import { anotacao, AvisoDoPreparo, Circulo, notaDoRepetido, Presentes, soVeAPrevia, taoVendo, Titulo, tituloTravado, usePreviaAberta } from './Filmes';
+import { anotacao, AvisoDoPreparo, Circulo, marcaSemCard, notaDoRepetido, notaDoSemCard, Presentes, soVeAPrevia, taoVendo, Titulo, tituloTravado, usePreviaAberta } from './Filmes';
 import { Icone, LogoDoTrello } from './icones';
 import { LinkQuebrado } from './LinkQuebrado';
 import { BolinhaDeEstado, BotaoDoTrello } from './pecas';
@@ -478,6 +478,7 @@ function MarcaDoCard({ s }: { s: FilmeNaSequencia }) {
         <BolinhaDeEstado estado="entrada" tam="ficha" />
       </span>
     );
+  if (c.marca === 'trello' && c.semCard) return marcaSemCard();
   if (c.marca === 'trello')
     return (
       <span className="ficha-marca trello" aria-label="Já tem card">
@@ -513,7 +514,7 @@ function CardDoFilme({
   responder: (m: MudancaNoFilme) => Promise<void>;
 }) {
   const f = s.filme;
-  const nota = anotacao(f) ?? notaDoRepetido(f)?.nota;
+  const nota = anotacao(f) ?? notaDoRepetido(f)?.nota ?? notaDoSemCard(f)?.longa;
   const artes = f.conferencia?.artes;
   // uma resposta por vez: a opção tocada espera o servidor
   const [respondendo, setRespondendo] = useState(false);
@@ -552,7 +553,7 @@ function CardDoFilme({
             {taoVendo(ali)}
           </span>
         ) : (
-          nota && <span className="cc-nota">{nota}</span>
+          nota && <span className={`cc-nota${anotacao(f) ? '' : ' neutra'}`}>{nota}</span>
         )}
         {!s.tarde && (
           <span className="cc-linha">

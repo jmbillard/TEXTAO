@@ -29,8 +29,13 @@ const RAIZ = join(__dirname, '..', '..');
 const LIA = 'lia.moraes@exemplo.com';
 const BRUNO = 'bruno.teixeira@exemplo.com';
 const CAPTURAS = process.env.CAPTURAS || '';
-const BANCO = [{ __id: 'recKong01', titulo: 'Kong - A Ilha da Caveira', ano_de_producao: 2017 }];
-const consultar = async (sql) => (sql.includes('"filmes_teste"') ? BANCO : []);
+const BANCO = [
+  { __id: 'recKong01', titulo: 'Kong - A Ilha da Caveira', ano_de_producao: 2017 },
+  { __id: 'recTardeUm', titulo: 'Tarde Ficticia Um', ano_de_producao: 2018 },
+];
+/** A exibição da semana da Sessão da Tarde gravada sem card (V18): os títulos já estavam no acervo. */
+const SEM_CARD = [{ filme: { id: 'recTardeUm', title: '' }, sessao: { id: 'recSessaoTarde', title: 'Sessão da Tarde' }, data_de_exibicao: '2027-01-04T03:00:00.000Z', card_ID: null, link: null, labels: null }];
+const consultar = async (sql) => (sql.includes('"filmes_teste"') ? BANCO : sql.includes('"exibicoes_teste"') ? SEM_CARD : []);
 
 /** Os filmes da página como a leitura de verdade devolve: a data em AAAA-MM-DD e a sessão que ela não reconhece em "---". */
 const DE_CIMA = [
@@ -184,6 +189,13 @@ async function principal() {
     await deBaixo.nth(2).locator('.ficha-marca').click();
     await p.locator('.balao-filme', { hasText: 'não vai no Enviar' }).waitFor();
     await p.keyboard.press('Escape');
+
+    // V18: a semana que não precisou de card não diz "já tem card": a bolinha do pronto e a nota, sem o logo do Trello
+    const semCard = deBaixo.nth(0);
+    assert.equal(await semCard.locator('.ficha-marca[aria-label="Sem card: nada a produzir"] .bolinha-estado.ok').count(), 1);
+    assert.equal(await semCard.locator('.cf-nota.neutra').textContent(), 'sem card');
+    assert.match(await semCard.locator('.cf-nota.neutra').getAttribute('data-dica'), /Nada a produzir/);
+    assert.equal(await semCard.locator('.ficha-marca.trello').count(), 0);
 
     // V9: a bolinha de cada página diz o estado dela (a primeira pede atenção pelo TITANIC; a segunda, só lida)
     const estadosDasPaginas = () => p.locator('.previa-paginas .bolinha').evaluateAll((b) => b.map((x) => `${x.dataset.estado}:${x.querySelector('.bolinha-estado')?.dataset.estado}`));

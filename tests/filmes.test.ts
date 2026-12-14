@@ -1063,6 +1063,16 @@ describe('aba Filmes: a Sessão da Tarde', () => {
     expect(e).not.toHaveProperty('card_ID');
     expect(becky.envio).toMatchObject({ estado: 'enviado' });
     expect(becky.envio!.card).toBeUndefined();
+    // a semana sem card não passa por "já tem card": a tela diz que não precisou de card (V18)
+    expect((becky as { conferencia?: object }).conferencia).toMatchObject({ marca: 'trello', semCard: true });
+  });
+
+  it('na conferência seguinte, a exibição gravada sem card não conta como card (V18)', async () => {
+    const semCard: ExibicaoDoBanco = { filme: { id: 'recBecky01', title: '' }, sessao: { id: 'recSessaoTarde', title: 'Sessão da Tarde' }, data_de_exibicao: '2026-12-01T03:00:00.000Z', card_ID: '', link: '', labels: null };
+    const { abrir } = await conferir([SEMANA[1]], { filmes: DA_TARDE, acervo: BECKY_NO_ACERVO, atracoes: SESSOES, exibicoes: [semCard] });
+    const [becky] = await abrir();
+    expect(becky.conferencia).toMatchObject({ marca: 'trello', semCard: true });
+    expect(becky.conferencia.link).toBeUndefined();
   });
 });
 
