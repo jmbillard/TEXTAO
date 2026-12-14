@@ -35,3 +35,6 @@ export function opcoesDaPergunta(f: FilmeLido): OpcaoDaPergunta[] {
     ];
   return [];
 }
+
+/** A sessão que o cartão mostra: a do filme que pede "qual sessão?" ainda não vale (a leitura não a reconheceu). */
+export const sessaoDoCartao = (f: FilmeLido): string => (f.conferencia?.pergunta === 'sessao' ? '' : f.sessao);

@@ -8,7 +8,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { vinculos } from './acervo.mjs';
-import { conferirFilme, dataDaLeitura, diaDaPrevia } from './conferencia.mjs';
+import { conferirFilme, dataDaLeitura, diaDaPrevia, sessaoConhecida } from './conferencia.mjs';
 import { criarEnvioDeFilmes, ehSessaoDaTarde, segundaDaSemana } from './exibicao.mjs';
 import { criarAnexos } from './anexos.mjs';
 import { comAgenteDoN8n } from './cliente-n8n.mjs';
@@ -97,24 +97,29 @@ function dataDaColuna(linhas, dataLida) {
 }
 
 /**
- * As sessões para perguntar ao filme que subiu: primeiro a da coluna da vaga dele (com a data do alto da coluna), depois
- * as outras da página. A da coluna é o nome escrito acima do pôster; sem ele (o nome é logotipo), as sessões da página que
- * nenhum outro filme usa, na ordem da leitura, casadas com as colunas de cima sem sessão, da esquerda para a direita.
+ * As sessões para perguntar ao filme sem sessão (o que subiu ou o que a leitura não reconheceu): primeiro a da coluna
+ * da vaga dele (com a data do alto da coluna), depois as outras da página. A da coluna é o nome escrito acima do pôster;
+ * sem ele (o nome é logotipo), as sessões da página que nenhum outro filme usa, na ordem da leitura, casadas com as
+ * colunas de cima sem sessão, da esquerda para a direita. Só entram as sessões do cadastro; sem nenhuma na página, as
+ * do cadastro.
  * @param pagina { posteres, textos, sessoes (as da leitura), filmes }
+ * @param cadastro [{ id, nome }]: as sessões de filme do cadastro (vazio: sem o cadastro)
  * @returns [{ sessao, data?, coluna? }]
  */
-function sessoesParaPerguntar(pagina, i) {
+function sessoesParaPerguntar(pagina, i, cadastro = []) {
   const { posteres = [], textos = [], sessoes = [], filmes = [] } = pagina;
+  const conhecida = (s) => sessaoConhecida(s, cadastro) && !ehSessaoDaTarde(s);
   const todas = [];
   for (const s of [...sessoes, ...filmes.map((f) => f.sessao)].map((s) => String(s ?? '').trim()))
-    if (s && !ehSessaoDaTarde(s) && !todas.some((t) => compacto(t) === compacto(s))) todas.push(s);
+    if (conhecida(s) && !todas.some((t) => compacto(t) === compacto(s))) todas.push(s);
+  if (!todas.length) todas.push(...cadastro.map((s) => s.nome).filter(conhecida));
   const f = filmes[i];
   const caixa = f && f.poster !== null && f.poster !== undefined ? posteres[f.poster]?.caixa : null;
   if (!caixa) return todas.map((sessao) => ({ sessao }));
   const linhas = textoAcima(caixa, textos);
   let daColuna = linhas.map((l) => todas.find((s) => compacto(s) === compacto(l.str))).find(Boolean);
   if (!daColuna) {
-    const temSessao = (j) => j !== i && filmes[j].sessao && !ehSessaoDaTarde(filmes[j].sessao);
+    const temSessao = (j) => j !== i && conhecida(filmes[j].sessao);
     const usadas = new Set(filmes.filter((_, j) => temSessao(j)).map((g) => compacto(g.sessao)));
     const livres = todas.filter((s) => !usadas.has(compacto(s)));
     const colunas = fileiraDeCima(posteres)
@@ -143,7 +148,8 @@ function respostaDaLeitura(texto) {
     filmes: r.movies.map((m) => ({
       titulo: typeof m?.titulo === 'string' ? m.titulo.trim() : '',
       ano: ano(m?.ano_de_producao),
-      sessao: typeof m?.sessao === 'string' ? m.sessao.trim() : '',
+      // a sessão que a leitura não reconheceu vem como "---": o filme fica sem sessão
+      sessao: typeof m?.sessao === 'string' && sessaoConhecida(m.sessao) ? m.sessao.trim() : '',
       data: typeof m?.data === 'string' ? dataDaLeitura(m.data) : '',
       inedito: m?.inedito === true,
     })),
@@ -159,7 +165,7 @@ const umaCaixa = (c) => ({ x: numero(c?.x), y: numero(c?.y), width: numero(c?.wi
 const jaFoi = (f) => f.envio?.estado === 'enviando' || f.envio?.estado === 'enviado';
 const semNaoAchado = ({ naoAchado: _, ...f }) => f;
 /** O filme em que alguém mexeu à mão: o título corrigido, uma escolha no !, subiu da Sessão da Tarde ou foi enviado. */
-const temCorrecao = (f) => (f.tituloLido !== undefined && f.tituloLido !== f.titulo) || !!f.escolha || !!f.subiu || !!f.envio;
+const temCorrecao = (f) => (f.tituloLido !== undefined && f.tituloLido !== f.titulo) || !!f.escolha || !!f.subiu || f.sessaoLida !== undefined || !!f.envio;
 const titulosParecidos = (a, b) => mesmoTitulo(a, b) || (!!chaveDoTitulo(a) && chaveDoTitulo(a) === chaveDoTitulo(b));
 
 /**
@@ -194,6 +200,12 @@ function preservarCorrecoes(antigos, novos) {
       f.tituloLido = n.titulo;
     }
     if (o.escolha) f.escolha = o.escolha;
+    // a sessão escolhida para o filme cuja sessão a leitura não reconheceu
+    if (o.sessaoLida !== undefined && !o.subiu) {
+      f.sessaoLida = n.sessao;
+      f.sessao = o.sessao;
+      f.data = o.data;
+    }
     // o que subiu da Sessão da Tarde fica em cima, com a sessão escolhida (e a data da coluna); sem a sessão escolhida
     // ainda, vale a da leitura nova se ela já não pôs o filme na Sessão da Tarde
     if (o.subiu) {
@@ -231,7 +243,12 @@ function criarConferencia(env, consultar) {
     const nome = nomesDoPg(env, v).tabela;
     return esquema && NOME_SQL.test(esquema) && nome && NOME_SQL.test(nome) ? `"${esquema}"."${nome}"` : null;
   };
-  const t = { filmes: tabela(tabelaNoPg(env, 'filmes')), exibicoes: tabela(tabelaNoPg(env, 'exibicoes')), acervo: tabela(tabelaNoPg(env, 'ARTES_acervo')) };
+  const t = {
+    filmes: tabela(tabelaNoPg(env, 'filmes')),
+    exibicoes: tabela(tabelaNoPg(env, 'exibicoes')),
+    acervo: tabela(tabelaNoPg(env, 'ARTES_acervo')),
+    atracoes: tabela(tabelaNoPg(env, 'atracoes')),
+  };
   if (!consultar || !t.filmes) return null;
 
   // o banco de filmes inteiro (alguns milhares), guardado por 1 min
@@ -246,11 +263,21 @@ function criarConferencia(env, consultar) {
     memo = { em: Date.now(), filmes };
     return filmes;
   }
+  // as sessões de filme do cadastro de atrações (as mesmas do envio), guardadas por 1 min
+  let memoDasSessoes = { em: 0, sessoes: null };
+  async function sessoes() {
+    if (!t.atracoes) return [];
+    if (memoDasSessoes.sessoes && Date.now() - memoDasSessoes.em < 60_000) return memoDasSessoes.sessoes;
+    const linhas = await consultar(`SELECT "__id", "atracao" FROM ${t.atracoes} WHERE "acervo" = 'do filme' OR "atracao" ILIKE 'sess_o da tarde'`);
+    memoDasSessoes = { em: Date.now(), sessoes: linhas.map((l) => ({ id: String(l.__id), nome: String(l.atracao ?? '') })) };
+    return memoDasSessoes.sessoes;
+  }
 
   /** A conferência de cada filme lido (na mesma ordem). */
   async function conferir(lidos) {
     if (!lidos.length) return [];
     const filmes = await filmesDoBanco();
+    const doCadastro = await sessoes();
     const dias = [...new Set(lidos.map((l) => diaDaPrevia(l.data)).filter(Boolean))];
     const exibicoes =
       t.exibicoes && dias.length
@@ -278,11 +305,11 @@ function criarConferencia(env, consultar) {
         const id = vinculo(l.filme)?.id;
         if (id) acervo.set(id, [...(acervo.get(id) ?? []), String(l.arte ?? '')]);
       }
-    return lidos.map((l) => conferirFilme(l, { filmes, exibicoes, acervo }));
+    return lidos.map((l) => conferirFilme(l, { filmes, exibicoes, acervo, sessoes: doCadastro }));
   }
   // um filme novo entrou no cadastro: a próxima conferência relê o banco
   const esquecer = () => void (memo = { em: 0, filmes: null });
-  return { conferir, esquecer };
+  return { conferir, esquecer, sessoes };
 }
 
 /** O nome da prévia sem o que muda entre o PDF e o corrigido: a extensão, a caixa, os acentos, a pontuação e o "(1)" que
@@ -504,20 +531,23 @@ export function criarFilmes(env, { db, pasta, buscar = fetch, consultar, trello,
   /** Põe a conferência com o banco em cada filme (sem o banco configurado, os filmes ficam sem ela). */
   async function conferidos(filmes) {
     const { conferencia } = lado;
-    if (!conferencia || !filmes.length) return { filmes };
+    if (!conferencia || !filmes.length) return { filmes, sessoes: [] };
     try {
       const r = await conferencia.conferir(filmes);
-      return { filmes: filmes.map((f, i) => ({ ...f, conferencia: r[i] })) };
+      return { filmes: filmes.map((f, i) => ({ ...f, conferencia: r[i] })), sessoes: await conferencia.sessoes() };
     } catch (e) {
       const erro = e instanceof Error ? e.message : String(e);
       console.warn(`[filmes] a conferência com o banco falhou: ${erro}`);
-      return { filmes, erro };
+      return { filmes, sessoes: [], erro };
     }
   }
 
-  /** O filme que subiu sem sessão leva, na pergunta, as sessões para escolher (a da coluna dele primeiro). */
-  const comPergunta = (f, pagina, i) =>
-    f.conferencia?.pergunta === 'sessao' ? { ...f, conferencia: { ...f.conferencia, sessoes: sessoesParaPerguntar(pagina, i) } } : f;
+  /** As sessões de filme do cadastro ([] sem o cadastro ou quando a consulta falha). */
+  const sessoesDoCadastro = () => lado.conferencia?.sessoes().catch(() => []) ?? Promise.resolve([]);
+
+  /** O filme sem sessão leva, na pergunta, as sessões para escolher (a da coluna dele primeiro). */
+  const comPergunta = (f, pagina, i, cadastro) =>
+    f.conferencia?.pergunta === 'sessao' ? { ...f, conferencia: { ...f.conferencia, sessoes: sessoesParaPerguntar(pagina, i, cadastro) } } : f;
 
   /** O filme enviado mostra o Trello, com o link do card que ele criou. */
   const comEnvio = (f) => (f.envio?.estado === 'enviado' && f.conferencia ? { ...f, conferencia: { ...f.conferencia, marca: 'trello', link: f.envio.link } } : f);
@@ -528,7 +558,7 @@ export function criarFilmes(env, { db, pasta, buscar = fetch, consultar, trello,
       ? { ...f, conferencia: { ...(f.conferencia ?? { filme: null, novo: false, ano: f.ano, artes: { novas: [], existentes: [] } }), marca: 'atencao', pergunta: 'nao-achado' } }
       : f;
   /** O filme como a tela mostra: com a conferência, o envio, o ! do não achado e a pergunta da sessão. */
-  const naTela = (f, pagina, i) => comPergunta(comNaoAchado(comEnvio(f)), pagina, i);
+  const naTela = (f, pagina, i, cadastro) => comPergunta(comNaoAchado(comEnvio(f)), pagina, i, cadastro);
 
   async function abrir(id) {
     const p = q.previa.get(id);
@@ -558,7 +588,7 @@ export function criarFilmes(env, { db, pasta, buscar = fetch, consultar, trello,
     let k = 0;
     paginas.forEach((g, n) => {
       const pagina = { ...g, textos: textos[n] };
-      g.filmes = g.filmes.map((_, i) => naTela(r.filmes[k++], pagina, i));
+      g.filmes = g.filmes.map((_, i) => naTela(r.filmes[k++], pagina, i, r.sessoes));
     });
     return {
       id: p.id,
@@ -608,9 +638,12 @@ export function criarFilmes(env, { db, pasta, buscar = fetch, consultar, trello,
       f.sessao = '';
       f.subiu = true;
     } else if (corpo?.sessao !== undefined) {
-      if (!f.subiu) return { erro: 'A sessão só muda no filme que subiu da Sessão da Tarde.', status: 409 };
-      const opcao = sessoesParaPerguntar(pagina, i).find((o) => typeof corpo.sessao === 'string' && compacto(o.sessao) === compacto(corpo.sessao));
+      const cadastro = await sessoesDoCadastro();
+      if (!f.subiu && f.sessaoLida === undefined && sessaoConhecida(f.sessao, cadastro))
+        return { erro: 'A sessão só muda no filme que subiu da Sessão da Tarde ou no que a leitura não reconheceu.', status: 409 };
+      const opcao = sessoesParaPerguntar(pagina, i, cadastro).find((o) => typeof corpo.sessao === 'string' && compacto(o.sessao) === compacto(corpo.sessao));
       if (!opcao) return { erro: 'Sessão inválida.' };
+      if (!f.subiu) f.sessaoLida ??= f.sessao;
       f.sessao = opcao.sessao;
       if (opcao.data) f.data = opcao.data;
     } else if (corpo?.titulo !== undefined) {
@@ -631,7 +664,7 @@ export function criarFilmes(env, { db, pasta, buscar = fetch, consultar, trello,
     } else return { erro: 'Nada para mudar.' };
     q.gravarFilmes.run(JSON.stringify(filmes), id, n);
     const r = await conferidos([f]);
-    return { filme: naTela(r.filmes[0], pagina, i), ...(r.erro ? { erroDaConferencia: r.erro } : {}) };
+    return { filme: naTela(r.filmes[0], pagina, i, r.sessoes), ...(r.erro ? { erroDaConferencia: r.erro } : {}) };
   }
 
   /** A página que o navegador preparou: o PDF dela, a imagem, os pôsteres recortados (com as caixas) e as linhas de texto. */

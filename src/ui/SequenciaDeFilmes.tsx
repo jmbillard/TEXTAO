@@ -11,7 +11,7 @@ import {
 } from '../dados/armazenamento';
 import { corDe } from '../dados/cores';
 import { podeSubir } from '../filmes/fileiras';
-import { opcoesDaPergunta } from '../filmes/perguntas';
+import { opcoesDaPergunta, sessaoDoCartao } from '../filmes/perguntas';
 import {
   atualizarSequencia,
   avancaDepoisDaResposta,
@@ -537,7 +537,7 @@ function CardDoFilme({
         <span className="cc-poster sem" />
       )}
       <div className="cc-corpo">
-        {!s.tarde && <span className="cc-sessao">{f.sessao || 'sem sessão'}</span>}
+        {!s.tarde && <span className="cc-sessao">{sessaoDoCartao(f) || 'sem sessão'}</span>}
         <h2 className="cc-titulo">{s.saiu ? <Riscado className="apagado">{f.titulo || 'sem título'}</Riscado> : <Titulo filme={f} gravar={(titulo) => responda({ titulo })} />}</h2>
         {s.saiu ? (
           <span className="cc-nota">saiu da prévia</span>

@@ -8,12 +8,14 @@
    5. Candidato único com o ano a um de distância: "ano diferente" (!), para escolher entre os dois anos.
    6. Já existe card do mesmo filme, na mesma sessão e no mesmo dia: a marca é o Trello, e o filme não vai.
    7. Sem título (a leitura não achou): "sem título" (!), até a pessoa corrigir o título.
-   8. Filme que subiu da Sessão da Tarde e ainda não tem sessão: "sessão: ???" (!), antes de qualquer outra pergunta.
+   8. Filme sem sessão conhecida: o que subiu da Sessão da Tarde e ainda não tem sessão, ou a sessão que a leitura não
+      reconheceu ("---", vazia ou fora do cadastro de sessões): "sessão: ???" (!), antes de qualquer outra pergunta.
 
    A escolha da pessoa (um candidato, filme novo ou um dos anos) resolve a pergunta. As artes do card que o filme já
    tem no acervo ficam em "existentes" e não contam como novas. */
 import { chaveDeArte } from './acervo.mjs';
 import { chaveDoTitulo } from './titulo.mjs';
+import { atracaoParecida } from '../src/modelo/correcaoDeGrafia.ts';
 
 const DIAS = ['DOMINGO', 'SEGUNDA', 'TERÇA', 'QUARTA', 'QUINTA', 'SEXTA', 'SÁBADO'];
 /** A data da leitura em "DD/MM/AAAA": o fluxo de leitura devolve "AAAA-MM-DD"; o que não é data volta como veio. */
@@ -28,6 +30,23 @@ export function dataDaLeitura(data) {
 export function diaDaPrevia(data) {
   const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(dataDaLeitura(data));
   return m ? `${m[3]}-${m[2]}-${m[1]}` : '';
+}
+const chaveDaSessao = (s) =>
+  String(s ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '');
+/**
+ * A sessão lida é uma sessão de verdade? A que não tem letra nem número ("---", a que a leitura não reconheceu) não é;
+ * com o cadastro de sessões, só a dele (pela chave ou pela grafia parecida, #118).
+ * @param cadastro [{ id, nome }]: as sessões de filme do cadastro (vazio: sem o cadastro, vale qualquer nome)
+ */
+export function sessaoConhecida(sessao, cadastro = []) {
+  const nome = String(sessao ?? '').trim();
+  if (!chaveDaSessao(nome)) return false;
+  if (!cadastro.length) return true;
+  return cadastro.some((s) => chaveDaSessao(s.nome) === chaveDaSessao(nome)) || !!atracaoParecida(nome, cadastro);
 }
 const mesmaSessao = (a, b) => chaveDeArte(a).replaceAll(' ', '') === chaveDeArte(b).replaceAll(' ', '');
 
@@ -46,11 +65,11 @@ function artesDoCard(titulo, sessao, dia) {
 /**
  * @param lido { titulo, ano, sessao, data ("DD/MM/AAAA"), subiu?: true (saiu da Sessão da Tarde), escolha?: { filme?: 'rec…' | 'novo', ano?: number } }
  * @param banco.filmes [{ id, titulo, ano }]; banco.exibicoes [{ filme (id), sessao, dia ("AAAA-MM-DD"), link }],
- *   já sem as canceladas; banco.acervo Map(id do filme → [arte])
+ *   já sem as canceladas; banco.acervo Map(id do filme → [arte]); banco.sessoes [{ id, nome }], o cadastro de sessões
  * @returns { marca: 'ok' | 'atencao' | 'trello', pergunta?: 'qual-filme' | 'ano-diferente' | 'sem-titulo' | 'sessao', filme: { id, titulo, ano }
  *   ou null (filme novo), novo, ano, candidatos?, anos?, link?, artes: { novas, existentes } }
  */
-export function conferirFilme(lido, { filmes = [], exibicoes = [], acervo = new Map() } = {}) {
+export function conferirFilme(lido, { filmes = [], exibicoes = [], acervo = new Map(), sessoes = [] } = {}) {
   const chave = chaveDoTitulo(lido.titulo);
   const ano = Number.isInteger(lido.ano) ? lido.ano : null;
   const escolha = lido.escolha ?? {};
@@ -77,7 +96,7 @@ export function conferirFilme(lido, { filmes = [], exibicoes = [], acervo = new 
     else pergunta = 'ano-diferente';
   }
 
-  if (lido.subiu && !String(lido.sessao ?? '').trim()) pergunta = 'sessao';
+  if (!sessaoConhecida(lido.sessao, sessoes)) pergunta = 'sessao';
 
   const card = cardDe(filme);
   const titulo = filme?.titulo ?? lido.titulo;

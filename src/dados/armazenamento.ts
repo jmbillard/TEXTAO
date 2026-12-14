@@ -496,6 +496,8 @@ export interface FilmeLido {
   subiu?: boolean;
   /** o título que a leitura trouxe, quando a pessoa o corrigiu (a correção sobrevive a ler a página de novo) */
   tituloLido?: string;
+  /** a sessão que a leitura trouxe, quando ela não era sessão do cadastro e a pessoa escolheu outra */
+  sessaoLida?: string;
   /** a leitura nova da página não achou este filme, que tinha correção ou já foi enviado: ele espera a pessoa
       decidir se fica ou sai */
   naoAchado?: boolean;

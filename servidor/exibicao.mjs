@@ -20,7 +20,7 @@
 import { tabelaNoPg } from './tabelas-do-teable.mjs';
 import { chaveDeArte, vinculos } from './acervo.mjs';
 import { nomesDoPg } from './pauta.mjs';
-import { diaDaPrevia } from './conferencia.mjs';
+import { diaDaPrevia, sessaoConhecida } from './conferencia.mjs';
 import { chaveDoTitulo } from './titulo.mjs';
 import { atracaoParecida } from '../src/modelo/correcaoDeGrafia.ts';
 import { ignorarExibicao } from '../src/modelo/ignorarCard.ts';
@@ -194,7 +194,7 @@ export function criarEnvioDeFilmes(env, { trello, consultar, anexos } = {}) {
    */
   async function enviarUm({ lido, conferencia, poster }, lote) {
     const dia = diaDaPrevia(lido.data);
-    if (!String(lido.sessao ?? '').trim()) throw new Error('falta a sessão');
+    if (!sessaoConhecida(lido.sessao)) throw new Error('falta a sessão');
     if (!dia) throw new Error('falta a data');
     if (!String(lido.titulo ?? '').trim()) throw new Error('falta o título');
     const agora = new Date().toISOString();

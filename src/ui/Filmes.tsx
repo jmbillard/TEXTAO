@@ -19,7 +19,7 @@ import {
 } from "../dados/armazenamento";
 import { corDe, iniciais, nomesCurtos, primeiroNome as primeiro } from "../dados/cores";
 import { montarFileiras, podeSubir, type ItemDaFileira } from "../filmes/fileiras";
-import { opcoesDaPergunta } from "../filmes/perguntas";
+import { opcoesDaPergunta, sessaoDoCartao } from "../filmes/perguntas";
 import { useTelaDeCelular } from "./faixa";
 import { EntradaDoCelular } from "./FilmesCelular";
 import { SequenciaDeFilmes } from "./SequenciaDeFilmes";
@@ -779,8 +779,8 @@ function Pagina({
           </div>
         ) : (
           <div className="cf-corpo">
-            {filme.sessao ? (
-              <span className="cf-sessao">{filme.sessao}</span>
+            {sessaoDoCartao(filme) ? (
+              <span className="cf-sessao">{sessaoDoCartao(filme)}</span>
             ) : (
               <span className="cf-sessao">
                 <Duvida semente={`${p.numero}-${it.i}`} rotulo="Sem sessão" />
@@ -1040,7 +1040,8 @@ function MarcaDoFilme({
 }
 
 /** O balão do !: "qual filme?" (os candidatos lado a lado e "outro filme (novo)"), "ano diferente" (os dois anos),
-    "qual sessão?" (o filme que subiu da Sessão da Tarde: a sessão da coluna dele primeiro, depois as outras da página)
+    "qual sessão?" (o filme que subiu da Sessão da Tarde ou cuja sessão a leitura não reconheceu: a sessão da coluna
+    dele primeiro, depois as outras da página)
     ou "não achado" (a leitura nova não achou o filme corrigido ou enviado: ele fica ou sai).
     As teclas 1, 2, 3… escolhem; Esc fecha. A escolha grava na hora. */
 function Balao({

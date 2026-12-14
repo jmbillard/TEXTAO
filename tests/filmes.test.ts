@@ -708,22 +708,23 @@ describe('aba Filmes: o envio', () => {
     expect(falsos.pedidos).toEqual([]);
   });
 
-  it('as sessões de filme do cadastro: só a de acervo do filme vira o vínculo da exibição', async () => {
+  it('as sessões de filme do cadastro: só a de acervo do filme é sessão; a outra pede a sessão e não vai (V2)', async () => {
     const atracoes: SessaoDoBanco[] = [
       { __id: 'recSessaoSuper', atracao: 'Supercine', acervo: 'do filme' },
       { __id: 'recDomMaior', atracao: 'Domingo Maior', acervo: null },
     ];
-    const { enviar, terminar, falsos } = await paraEnviar(
+    const { enviar, terminar, falsos, filmes } = await paraEnviar(
       [
         { titulo: 'DESPEDIDA EM GRANDE ESTILO', ano_de_producao: 2017, sessao: 'SUPERCINE', data: '05/12/2026' },
         { titulo: 'DESPEDIDA EM GRANDE ESTILO', ano_de_producao: 2017, sessao: 'DOMINGO MAIOR', data: '06/12/2026' },
       ],
       { filmes: [DESPEDIDA], atracoes },
     );
+    expect((await filmes())[1].conferencia).toMatchObject({ marca: 'atencao', pergunta: 'sessao' });
     await enviar();
     await terminar();
     const exibicoes = falsos.teable('tblExibicoes').map((p) => (p.corpo!.records as { fields: Record<string, unknown> }[])[0].fields);
-    expect(exibicoes.map((e) => e.sessao)).toEqual([{ id: 'recSessaoSuper' }, undefined]);
+    expect(exibicoes.map((e) => e.sessao)).toEqual([{ id: 'recSessaoSuper' }]);
   });
 
   it('a sessão lida com outra grafia grava o nome e o vínculo da atração do cadastro (#118)', async () => {
@@ -741,8 +742,7 @@ describe('aba Filmes: o envio', () => {
     expect(exibicoes.map((e) => [String(e.exibicao).split(' - ')[0], e.sessao])).toEqual([
       ['TELA QUENTE 07/12', { id: 'recSessaoTQ' }],
       ['SUPERCINE 05/12', { id: 'recSessaoSuper' }],
-      // a que não parece nenhuma vai como foi lida, sem vínculo
-      ['CINE INVENTADO 06/12', undefined],
+      // a que não parece nenhuma não é sessão (V2): pede a sessão e não vai
     ]);
   });
 
@@ -1043,6 +1043,49 @@ describe('aba Filmes: o filme de identidade própria lido na Sessão da Tarde', 
 });
 
 /* ---------- várias pessoas na mesma prévia ---------- */
+describe('aba Filmes: a sessão que a leitura não reconheceu', () => {
+  it('"---" e a sessão vazia não viram sessão: o filme fica sem sessão e pede para escolher, com as sessões da página', async () => {
+    const { abrir, mudar, reler } = await conferir([
+      { titulo: 'RIVAIS', ano_de_producao: 2024, sessao: 'TELA QUENTE' },
+      { titulo: 'TITANIC', ano_de_producao: 1997, sessao: '---' },
+      { titulo: 'TREZE VIDAS', ano_de_producao: 2022, sessao: '' },
+    ]);
+    const [rivais, titanic, treze] = await abrir();
+    expect(rivais.conferencia).toMatchObject({ marca: 'ok' });
+    expect(titanic).toMatchObject({ sessao: '', conferencia: { marca: 'atencao', pergunta: 'sessao' } });
+    expect(treze).toMatchObject({ sessao: '', conferencia: { marca: 'atencao', pergunta: 'sessao' } });
+    expect(titanic.conferencia.sessoes.map((s: { sessao: string }) => s.sessao)).toEqual(['TELA QUENTE']);
+    // escolhida a sessão, fica pronto (e a escolha sobrevive a ler de novo)
+    const r = await mudar(1, { sessao: 'TELA QUENTE' });
+    expect(r.status).toBe(200);
+    expect((await r.json()).filme).toMatchObject({ sessao: 'TELA QUENTE', conferencia: { marca: 'ok' } });
+    await reler([
+      { titulo: 'RIVAIS', ano_de_producao: 2024, sessao: 'TELA QUENTE' },
+      { titulo: 'TITANIC', ano_de_producao: 1997, sessao: '---' },
+      { titulo: 'TREZE VIDAS', ano_de_producao: 2022, sessao: '' },
+    ]);
+    expect((await abrir())[1]).toMatchObject({ sessao: 'TELA QUENTE', conferencia: { marca: 'ok' } });
+  });
+
+  it('a sessão fora do cadastro (o logotipo lido errado) pede a sessão; a do cadastro, mesmo com outra grafia, vale', async () => {
+    const { enviar, terminar, filmes, falsos } = await paraEnviar(
+      [
+        { titulo: 'DESPEDIDA EM GRANDE ESTILO', ano_de_producao: 2017, sessao: 'MAXIMA' },
+        { titulo: 'PERSEGUIÇÃO NAS ALTURAS', ano_de_producao: 2022, sessao: 'SUPER CINE', inedito: true },
+        { titulo: 'TITANIC', ano_de_producao: 1997, sessao: '---' },
+      ],
+      { filmes: [DESPEDIDA], atracoes: SESSOES },
+    );
+    const [maxima, super_, titanic] = await filmes();
+    expect(maxima.conferencia).toMatchObject({ marca: 'atencao', pergunta: 'sessao' });
+    expect(super_.conferencia).toMatchObject({ marca: 'ok' });
+    expect(titanic.conferencia).toMatchObject({ marca: 'atencao', pergunta: 'sessao' });
+    expect(await (await enviar()).json()).toEqual({ enviando: 1 });
+    await terminar();
+    expect(falsos.cards().map((c) => c.card.name)).toEqual(['SUPERCINE 05/12 - PERSEGUIÇÃO NAS ALTURAS (2022) INÉDITO']);
+  });
+});
+
 describe('aba Filmes: várias pessoas na mesma prévia', () => {
   const comoBruno = { 'cf-access-authenticated-user-email': 'bruno.reis@empresa.com' };
   const presenca = (api: Awaited<ReturnType<typeof subir>>['api'], id: string, corpo: object = {}, headers: Record<string, string> = {}) =>
