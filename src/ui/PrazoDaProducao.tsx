@@ -290,7 +290,8 @@ function useTrocou(valor: string) {
  * @param convidar sem prazo, quem define vê a sugestão ou "definir o prazo" (o cabeçalho do card aberto universal, #233)
  * @param sugerir sem prazo, quem define vê só a sugestão, sem o "definir o prazo" (o item dos Meus cards do Hoje, #293)
  * @param naFicha a linha PRAZO da ficha do card aberto (#441): o calendário no lugar da palavra "prazo", sempre à vista
- *   (também na Entregue), e "sem prazo" quando falta (para quem define, o botão que abre o balão)
+ *   (também na Entregue), e "sem prazo" quando falta (para quem define, o botão que abre o balão); com a sugestão, o botão
+ *   do balão é o texto "outro dia", nunca um segundo calendário
  */
 export function PrazoDoCard({ c, hoje, definir, convidar = false, sugerir = false, livre = false, naFicha = false }: { c: CardDaProducao; hoje: string; definir?: DefinirPrazo | null; convidar?: boolean; sugerir?: boolean; /** o prazo de quem usa, sem a permissão (o rascunho do Pedido avulso, #211: quem pede é quem cria) */ livre?: boolean; naFicha?: boolean }) {
   const [ancora, setAncora] = useState<DOMRect | null>(null);
@@ -322,9 +323,16 @@ export function PrazoDoCard({ c, hoje, definir, convidar = false, sugerir = fals
           >
             prazo <b>{escrito}</b>
           </button>
-          <button type="button" className="botao-icone prazo-outro" title="Escolher o prazo" aria-label="Escolher o prazo" aria-expanded={!!ancora} aria-haspopup="dialog" onClick={abrir}>
-            <Icone nome="calendario" tam={13} />
-          </button>
+          {/* na ficha, o calendário já está no começo da linha (o rótulo): o botão diz o que faz, em texto */}
+          {naFicha ? (
+            <button type="button" className="botao-texto prazo-outro-texto" title="Escolher o prazo" aria-expanded={!!ancora} aria-haspopup="dialog" onClick={abrir}>
+              outro dia
+            </button>
+          ) : (
+            <button type="button" className="botao-icone prazo-outro" title="Escolher o prazo" aria-label="Escolher o prazo" aria-expanded={!!ancora} aria-haspopup="dialog" onClick={abrir}>
+              <Icone nome="calendario" tam={13} />
+            </button>
+          )}
         </span>
         {balao}
       </>

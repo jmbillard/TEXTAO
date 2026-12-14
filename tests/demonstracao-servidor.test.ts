@@ -7,6 +7,7 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import WebSocket from 'ws';
 // @ts-expect-error módulo JS sem tipos
 import { abrirBanco, criarApp } from '../servidor/app.mjs';
 // @ts-expect-error módulo JS sem tipos
@@ -155,6 +156,23 @@ describe('os dados de partida da demonstração (#428)', () => {
     expect(inst.db().prepare('SELECT COUNT(*) AS n FROM comentarios').get().n).toBeGreaterThanOrEqual(2);
   });
 
+  it('a Fila tem um roteiro de fora, com atração, data, redator, editor e artes, e há uma campanha com Produções (#583)', async () => {
+    const fila = (await como(inst, TEO)('/api/roteiros')).corpo as { id: string; escritoDe?: string; nArtes: number; meta: { programa: string; dataExibicao: string; redator: string; editor: string } }[];
+    const deFora = fila.filter((r) => !r.escritoDe);
+    expect(deFora.length).toBeGreaterThanOrEqual(1);
+    for (const r of deFora) {
+      expect(r.meta.programa, r.id).toBeTruthy();
+      expect(r.meta.dataExibicao, r.id).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(r.meta.redator, r.id).toBeTruthy();
+      // o editor vem escrito: a Fila não mostra "editor: ???"
+      expect(r.meta.editor, r.id).toBeTruthy();
+      expect(r.nArtes, r.id).toBeGreaterThan(0);
+    }
+    const { campanhas } = (await como(inst, NARA)('/api/campanhas')).corpo as { campanhas: { nome: string; producoes: number }[] };
+    expect(campanhas.length).toBeGreaterThanOrEqual(1);
+    expect(campanhas[0].producoes).toBeGreaterThanOrEqual(2);
+  });
+
   it('a Pauta: dias publicados (com hoje), o rascunho de amanhã e o "para escalar"', async () => {
     const paula = como(inst, PAULA);
     const dia = (n: number) => new Date(Date.now() + n * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
@@ -168,6 +186,29 @@ describe('os dados de partida da demonstração (#428)', () => {
     const escalar = (await paula('/api/pauta/para-escalar')).corpo.claquetes.map((c: { claquete: string }) => c.claquete);
     expect(escalar.length).toBeGreaterThanOrEqual(3);
     expect(escalar.some((c: string) => /SESSAO PIPOCA/.test(c))).toBe(true);
+  });
+
+  it('escalar hoje, publicar e ver: o Hoje do editor recebe a chamada e o roteiro do redator diz quem edita (#589)', async () => {
+    const paula = como(inst, PAULA);
+    const rui = como(inst, 'rui.bastos@exemplo.com');
+    const caio = como(inst, 'caio.tavares@exemplo.com');
+    const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+    // a data da claquete anda com o dia da semeadura
+    const claquete = ((await paula('/api/pauta/para-escalar')).corpo.claquetes as { claquete: string }[]).map((c) => c.claquete).find((c) => c.startsWith('PRIMEIRA PAGINA'))!;
+    const naPautaDoRui = async () => ((await rui('/api/inicio')).corpo.pauta.hoje as { card: { claquete: string } }[]).map((i) => i.card.claquete);
+    const doCaio = async () => ((await caio('/api/meus-roteiros?area=redator')).corpo.roteiros as { meta: { claquete: string; editor: string }; editoresNaPauta?: string[] }[]).find((r) => r.meta.claquete === claquete);
+    expect((await doCaio())?.editoresNaPauta).toBeUndefined();
+    const escalou = await paula('/api/pauta/escalar', 'POST', { claquete, dia: hoje, editor: 'Rui Bastos' });
+    expect(escalou.status).toBe(200);
+    // no rascunho: o Rui ainda não vê
+    expect(await naPautaDoRui()).not.toContain(claquete);
+    const publicou = await paula(`/api/montar-pauta/publicar?dia=${hoje}`, 'POST');
+    expect(publicou.status).toBe(200);
+    // a conta do publicar tem a chamada do rascunho: nunca "0 demandas"
+    expect(publicou.corpo.posicoes.flatMap((p: { demandas: { texto: string }[] }) => p.demandas.map((d) => d.texto))).toContain(claquete);
+    expect(await naPautaDoRui()).toContain(claquete);
+    // o editor escalado aparece no roteiro do redator, sem o editor gravado no roteiro
+    expect(await doCaio()).toMatchObject({ meta: { editor: '' }, editoresNaPauta: ['Rui Bastos'] });
   });
 
   it('nenhum dado real: nada de "Globo", só e-mails de exemplo, nenhum id do Trello nem do Teable', () => {
@@ -194,6 +235,7 @@ describe('recomeçar a demonstração (#428)', () => {
     pasta = mkdtempSync(join(tmpdir(), 'promeiro-demo-'));
     inst = await criarInstanciaDaDemo({ pasta, env: ENV, abrirBanco, criarApp, log: () => {} });
     servidor = createServer(inst.pedido);
+    servidor.on('upgrade', inst.upgrade);
     await new Promise<void>((ok) => servidor.listen(0, ok));
     base = `http://localhost:${(servidor.address() as { port: number }).port}`;
   }, 60_000);
@@ -244,6 +286,40 @@ describe('recomeçar a demonstração (#428)', () => {
     expect(inst.db().prepare("SELECT COUNT(*) AS n FROM roteiros WHERE id = 'feito-na-demo'").get().n).toBe(0);
     // a sessão de quem pediu continua valendo
     expect(await (await admin('/api/eu')).json()).toMatchObject({ email: ADMIN_DA_DEMO });
+  }, 60_000);
+
+  it('quem está dentro em outra janela lê o aviso antes de a tela mudar, e quem volta depois sabe pela rodada (#586)', async () => {
+    const entrar = async (pessoa: string) => {
+      const r = await fetch(`${base}/api/demo/entrar`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ senha: SENHA, pessoa }) });
+      return r.headers.get('set-cookie')!.split(';')[0];
+    };
+    const marina = await entrar(MARINA);
+    const bento = await entrar(ADMIN_DA_DEMO);
+    const rodadaDe = async (cookie: string) => (await (await fetch(`${base}/api/eu`, { headers: { cookie } })).json()).demo.rodada as string;
+    const antes = await rodadaDe(marina);
+    expect(antes).toMatch(/^[\w-]{8,}$/);
+    /** Abre a escuta (a em silêncio, como a das telas) e guarda tudo o que chega. */
+    const escutar = async (cookie: string) => {
+      const chegou: any[] = [];
+      const ws = new WebSocket(`${base.replace('http', 'ws')}/api/eventos?so=comentarios`, { headers: { cookie, origin: base } });
+      ws.on('message', (m) => chegou.push(JSON.parse(String(m))));
+      await new Promise((ok, falha) => (ws.on('open', ok), ws.on('error', falha)));
+      return { ws, chegou };
+    };
+    const daMarina = await escutar(marina);
+    // quem conecta recebe a rodada da demonstração: a página compara com a que leu no /api/eu
+    await expect.poll(() => daMarina.chegou.find((e) => e.tipo === 'demo-rodada')?.rodada).toBe(antes);
+    expect((await fetch(`${base}/api/demo/recomecar`, { method: 'POST', headers: { cookie: bento } })).status).toBe(202);
+    // o aviso chega antes de a conexão cair
+    await expect.poll(() => daMarina.chegou.find((e) => e.tipo === 'demo-recomecou')).toMatchObject({ por: 'Bento Aguiar' });
+    await new Promise((ok) => (daMarina.ws.readyState === WebSocket.CLOSED ? ok(null) : daMarina.ws.on('close', ok)));
+    await inst.pronta();
+    const depois = await rodadaDe(marina);
+    expect(depois).not.toBe(antes);
+    // quem reconecta (o celular que dormiu e perdeu o aviso) recebe a rodada nova
+    const deNovo = await escutar(marina);
+    await expect.poll(() => deNovo.chegou.find((e) => e.tipo === 'demo-rodada')?.rodada).toBe(depois);
+    deNovo.ws.close();
   }, 60_000);
 
   it('reiniciar não recomeça: o banco que já existe segue de onde parou', async () => {

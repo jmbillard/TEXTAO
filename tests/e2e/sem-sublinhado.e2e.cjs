@@ -70,7 +70,7 @@ try {
     }
     // as telas principais
     const telas = [
-      ['Hoje', LIA, '#/', '.hoje-mesa'],
+      ['Hoje', LIA, '#/', '.hoje-mesa, .hoje-arranjo'],
       ['Produções', LIA, '#/designer/producoes', '.prod-card'],
       ['Fila', LIA, '#/designer', '.barra-topo .perfil'],
       ['Pauta', BRUNO, '#/pauta', '.pauta-cabeca'],

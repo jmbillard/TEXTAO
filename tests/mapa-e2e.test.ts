@@ -3,7 +3,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const { TELAS, TRANSVERSAIS, COMUNS, AJUDAS, ORFAOS, RAIZ, arquivosDaUi, bateriasDoPackage, escolher } = createRequire(import.meta.url)('./e2e/mapa.cjs');
+const { TELAS, TRANSVERSAIS, COMUNS, AJUDAS, MODULOS_DE_BATERIA, ORFAOS, RAIZ, arquivosDaUi, bateriasDoPackage, escolher } = createRequire(import.meta.url)('./e2e/mapa.cjs');
 
 type Tela = { fontes: string[]; baterias: string[] };
 const telas = Object.entries(TELAS) as [string, Tela][];
@@ -36,14 +36,20 @@ describe('o mapa de tela para baterias (#557)', () => {
     const ferramentas = ['mapa', 'orquestrador', 'tudo', 'mexidas', 'itens'].map((n) => `${n}.cjs`);
     const dasBaterias = new Set<string>(Object.values(doPackage).map((c) => c.replace('tests/e2e/', '')));
     const orfaos = (ORFAOS as string[]).map((n) => `${n}.e2e.cjs`);
-    const soltos = readdirSync(join(RAIZ, 'tests/e2e')).filter((a) => a.endsWith('.cjs') && ![...dasBaterias, ...AJUDAS, ...ferramentas, ...orfaos].includes(a));
+    const soltos = readdirSync(join(RAIZ, 'tests/e2e')).filter((a) => a.endsWith('.cjs') && ![...dasBaterias, ...AJUDAS, ...ferramentas, ...orfaos, ...Object.keys(MODULOS_DE_BATERIA)].includes(a));
     expect(soltos, 'arquivo em tests/e2e sem bateria no package.json: declare em AJUDAS ou ORFAOS de tests/e2e/mapa.cjs').toEqual([]);
+  });
+
+  it('a escolha: o módulo de uma bateria (o raio-e-risco) roda a bateria dele, o temas', () => {
+    const r = escolher(['tests/e2e/raio-e-risco.cjs']);
+    expect(r.completa).toBe(false);
+    expect(r.baterias).toEqual(['temas']);
   });
 
   it('a escolha: um arquivo de tela traz as baterias dela', () => {
     const r = escolher(['src/ui/Hoje.tsx']);
     expect(r.completa).toBe(false);
-    expect(r.baterias).toEqual(expect.arrayContaining(['inicio', 'hoje-do-editor']));
+    expect(r.baterias).toEqual(expect.arrayContaining(['hoje']));
     expect(r.baterias).not.toContain('producoes');
     expect(r.visual).toBe(true);
   });

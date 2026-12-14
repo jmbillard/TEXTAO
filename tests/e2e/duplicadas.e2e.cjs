@@ -22,6 +22,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { esquemasDaRodada } = require('./variantes.cjs');
+const { semRolagemDeLado } = require('./coerencia.cjs');
 
 let chromium, devices;
 try {
@@ -241,7 +242,6 @@ async function abrir(navegador, url, opcoes, { admin = true } = {}) {
   await p.waitForSelector('.abas-cad');
   return { ctx, p, erros };
 }
-const semRolagemDeLado = async (p, onde) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${onde}: a página não rola para o lado`);
 const fundoEscuro = (p) =>
   p.evaluate(() => {
     const [r, g, b] = getComputedStyle(document.body).backgroundColor.match(/\d+/g).map(Number);

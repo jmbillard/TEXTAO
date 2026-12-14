@@ -7,11 +7,13 @@ import { ArteDaProducao, AvisoNaArte, ListaDasArtes } from '../ArteDaProducao';
 import { BolinhasDaArte } from '../BolinhasDaArte';
 import { CapaDoBanco, CapaReserva, GradeDoBanco, ItemDoBanco } from '../GradeDoBanco';
 import { ImagemDaAtracao } from '../ImagemDaAtracao';
+import { PessoasDaDemo } from '../PessoasDaDemo';
 import { ArtesQueRecolhem, CabecaQueRecolhe, CartaoQueRecolhe, Dobra, MaisQueAbre } from '../ArtesQueRecolhem';
 import { BalaoAoPassar } from '../BalaoAoPassar';
 import { BalaoDaDica } from '../Dica';
 import { BalaoDeInfo } from '../BalaoDeInfo';
 import { EscolhaNoBalao } from '../BalaoDeEscolha';
+import { OPCOES_DO_ICONE, SeloDaPraca } from '../SeloDaPraca';
 import { BuscaNaLupa } from '../BuscaNaLupa';
 import { CaixaQueSobe } from '../CaixaQueSobe';
 import { BotaoDeCopiar, CaminhosDoFilme } from '../CaminhosDaArte';
@@ -24,13 +26,17 @@ import { ImagemEmTelaCheia } from '../ImagemEmTelaCheia';
 import { BotaoDoGravador, GravadorDeVoz, PlayerDeVoz } from '../MensagemDeVoz';
 import { CaixinhaDoDesfazer } from '../desfazer';
 import { EscolhaDoEstilo } from '../EstiloVisual';
+import { RecomecarADemo } from '../RecomecarADemo';
 import { EtiquetaDaCampanha } from '../EtiquetaDaCampanha';
 import { EtiquetaDoCard, EtiquetasDoCard } from '../Etiquetas';
 import { Presentes } from '../Filmes';
 import { Fogo, FogoComTroca, IconeDaIa } from '../fogo';
 import { proximoUsoDeIa, type UsoDeIa } from '../../modelo/usoDeIa';
+import { palavraDaPraca } from '../../modelo/pracas';
 import { GrifoDaPrioridade } from '../GrifoDaPrioridade';
 import { BlocoDoHoje } from '../Hoje';
+import { ArranjoDoHoje, GradeDeCards, GrupoDoHoje } from '../GrupoDoHoje';
+import { DataDaSuaSemana, SuaSemana } from '../SuaSemana';
 import { IconeDoSeletor, SeletorComIcones } from '../IconeDoSeletor';
 import { Icone, LogoDoTrello, NOMES_DOS_ICONES } from '../icones';
 import { LinhaDoTempoDoCard } from '../LinhaDoTempoDoCard';
@@ -38,8 +44,8 @@ import { ListaDeAchados } from '../ListaDeAchados';
 import { MenuDeContexto } from '../MenuDeContexto';
 import { BotaoNovoRoteiro } from '../MeusRoteiros';
 import { RetratoDaPauta } from '../pecasDaPauta';
-import { CartaoDeExcecao } from '../pecasDaConfiguracao';
-import { Bolinha, MaisArte, PessoaNoCard, PosterDoFilme, ComPosterDoFilme } from '../pecasDoCard';
+import { CartaoDeExcecao, ValorDeAntes } from '../pecasDaConfiguracao';
+import { Bolinha, FaltaRevisar, ListaDeAlteracoes, MaisArte, PessoaNoCard, PosterDoFilme, ComPosterDoFilme } from '../pecasDoCard';
 import { Chips, SeletorDeAtracao } from '../pecasDosCadastros';
 import { IconeDaCampanha } from '../PosterDaCampanha';
 import { PrazoDoCard, Exibe } from '../PrazoDaProducao';
@@ -47,7 +53,7 @@ import { CardDaTela } from '../Producoes';
 import { BarraDasArtes } from '../BarraDasArtes';
 import { MenuDaColuna, OrdenarPelaData, QuadroDasProducoes } from '../QuadroDasProducoes';
 import { DockDasProducoes } from '../DockDasProducoes';
-import { QUADRO_DE_FABRICA, type EscolhaDoQuadro, type OrdemDosCards, type Sentido } from '../../modelo/quadroDasProducoes';
+import { QUADRO_DE_FABRICA, escolherOSubgrupo, mudarOSeparar, subgrupoDaColuna, subgruposDoMenu, type EscolhaDoQuadro, type OrdemDosCards, type Sentido } from '../../modelo/quadroDasProducoes';
 import type { BlocoDaPraca, CardDaProducao } from '../../modelo/producoesPorPraca';
 import { Riscado } from '../Riscado';
 import { NomeDaClaquete, SeloDaVersao } from '../Apelido';
@@ -57,7 +63,7 @@ import { AbasDeTexto, AbasDoCriterio, ItemQueAbre, NumeroQueConta, Periodo, Resu
 import { Vagas } from '../vagas';
 import { FraseAMao } from '../cena';
 import {
-  AbaComRabisco,
+  AbaDaLista,
   AteDoPeriodo,
   BolinhaDeAviso,
   BolinhaDeEstado,
@@ -129,6 +135,7 @@ export interface Variacao {
 export type NaVitrine = { grupo: IdDoGrupo; nota?: string } & ({ variacoes: Variacao[] } | { dentro: string } | { sem: string });
 
 // ------------------------------------------------------------------ os dados fictícios
+import type { DiaNaEscala } from '../../modelo/minhaEscala';
 import { nada, HOJE, ANA, BETO, CLARA, POSTER, card } from './dadosFicticios';
 
 /** O quadro das Produções (#520) com dados fictícios: a escolha, a ordem e as etapas mudam só na vitrine. */
@@ -167,16 +174,24 @@ function OrdenarNaVitrine() {
   const [s, setS] = useState<Sentido>('decresc');
   return <OrdenarPelaData rotulo="Ordenar a Entrada pela data" sentido={s} ordenar={setS} />;
 }
-function MenuNaVitrine() {
-  const [ligado, setLigado] = useState(true);
+function MenuNaVitrine({ separado = true }: { separado?: boolean }) {
+  const [escolha, setEscolha] = useState(() => mudarOSeparar(QUADRO_DE_FABRICA, 'promeiro:pracas', separado));
   const [marcadas, setMarcadas] = useState<string[] | undefined>(undefined);
-  return <MenuDaColuna nome="Entrada" separar={{ ligado, mudar: setLigado }} ordenar={nada} atracoes={[{ id: 'Festa na Praça', n: 1 }, { id: 'Show da Noite', n: 2 }]} marcadas={marcadas} filtrar={(ids) => setMarcadas(ids ?? undefined)} />;
+  return (
+    <MenuDaColuna
+      nome="Entrada"
+      separar={{ ligado: !escolha.semSeparar.length, mudar: (ligado) => setEscolha((e) => mudarOSeparar(e, 'promeiro:pracas', ligado)) }}
+      subgrupo={{ opcoes: subgruposDoMenu(escolha, 'promeiro:pracas'), escolhida: subgrupoDaColuna(escolha, 'promeiro:pracas', 'entrada'), escolher: (sub) => setEscolha((e) => escolherOSubgrupo(e, 'promeiro:pracas', 'entrada', sub)) }}
+      ordenar={nada}
+      atracoes={[{ id: 'Festa na Praça', n: 1 }, { id: 'Show da Noite', n: 2 }]}
+      marcadas={marcadas}
+      filtrar={(ids) => setMarcadas(ids ?? undefined)}
+    />
+  );
 }
 /** A Dock das Produções (#521) com dados fictícios: as escolhas e os filtros mudam só na vitrine. */
-function DockNaVitrine({ comeca }: { comeca: 'aberta' | 'recolhida' | 'faixa' }) {
+function DockNaVitrine({ comeca, comIcone = false }: { comeca: 'aberta' | 'recolhida' | 'faixa'; comIcone?: boolean }) {
   const [layout, setLayout] = useState<'lista' | 'kanban'>('kanban');
-  const [colunas, setColunas] = useState<'trello' | 'promeiro'>('promeiro');
-  const [subgrupo, setSubgrupo] = useState<'dia' | 'status' | null>('dia');
   const [ligados, setLigados] = useState<ReadonlySet<string>>(new Set(['prioridades']));
   const [desligadas, setDesligadas] = useState<ReadonlySet<string>>(new Set());
   const alternar = (set: (f: (s: ReadonlySet<string>) => ReadonlySet<string>) => void, id: string) =>
@@ -189,8 +204,6 @@ function DockNaVitrine({ comeca }: { comeca: 'aberta' | 'recolhida' | 'faixa' })
     <DockDasProducoes
       comeca={comeca}
       layout={{ opcoes: [{ id: 'lista', nome: 'Lista', icone: <Icone nome="lista" tam={14} traco={2} /> }, { id: 'kanban', nome: 'Kanban', icone: <Icone nome="quadro" tam={14} traco={2} /> }], escolhida: layout, escolher: setLayout }}
-      colunas={{ opcoes: [{ id: 'trello', nome: 'Trello', icone: <Icone nome="trello" tam={14} /> }, { id: 'promeiro', nome: 'PROMeiro', icone: <Marca icone /> }], escolhida: colunas, escolher: setColunas }}
-      subgrupo={{ opcoes: [{ id: 'dia', nome: 'Dia', icone: <Icone nome="calendario" tam={14} traco={2} /> }, { id: 'status', nome: 'Status', icone: <Icone nome="etiqueta" tam={14} traco={2} /> }], escolhida: subgrupo, escolher: setSubgrupo }}
       filtros={(
         [
           ['semDesigner', 'sem designer', 'pessoas', 4],
@@ -199,11 +212,15 @@ function DockNaVitrine({ comeca }: { comeca: 'aberta' | 'recolhida' | 'faixa' })
         ] as const
       ).map(([id, nome, icone, n]) => ({ id, nome, icone, n, ligado: ligados.has(id), alternar: () => alternar(setLigados, id) }))}
       pracas={{
-        opcoes: [
-          { id: 'FILMES', sigla: 'Filmes', nome: 'Filmes', n: 1, icone: 'filme' as const, ligada: !desligadas.has('FILMES') },
-          { id: 'SP', sigla: 'SP', nome: 'São Paulo', n: 3, ligada: !desligadas.has('SP') },
-          { id: 'RJ', sigla: 'RJ', nome: 'Rio de Janeiro', n: 2, ligada: !desligadas.has('RJ') },
-        ],
+        // #560: as letras do selo ou, com a escolha da Configuração, o ícone
+        opcoes: (
+          [
+            ['FILMES', 'FI', 'Filmes', 1, 'filme'],
+            ['VTS', 'VT', 'VTs', 2, 'camera'],
+            ['SP', 'SP', 'São Paulo', 3, 'pino'],
+            ['RJ', 'RJ', 'Rio de Janeiro', 2, 'pino'],
+          ] as const
+        ).map(([id, letras, nome, n, icone]) => ({ id, letras, nome, n, ligada: !desligadas.has(id), ...(comIcone ? { icone } : {}) })),
         alternar: (id) => alternar(setDesligadas, id),
       }}
     >
@@ -233,6 +250,70 @@ function ComAlternar({ children }: { children: (aberto: boolean, alternar: () =>
   const [aberto, setAberto] = useState(false);
   return <>{children(aberto, () => setAberto((v) => !v))}</>;
 }
+/** O Hoje do designer em colunas (hoje-colunas) com dados fictícios: Demandas | Chegou | Avisos (três no computador,
+    duas no tablet, uma no celular). */
+function HojeEmColunas() {
+  const [recolhido, setRecolhido] = useState(false);
+  return (
+    <ArranjoDoHoje
+      demandas={
+        <GrupoDoHoje id="meus" icone="colunas" titulo="Demandas" n={1} rotulo="1 card seu" corpo="cards">
+          <GradeDeCards rotulo="Demandas"><CardDaTela c={card({ id: 'v-d' })} hoje={HOJE} acoes={null} abrir={nada} forma={{ forma: 'leve', sigla: true }} /></GradeDeCards>
+        </GrupoDoHoje>
+      }
+      chegou={
+        <GrupoDoHoje id="chegou" icone="baixar" titulo="Chegou" n={1} rotulo="1 card sem designer" corpo="linhas" recolhe={{ recolhido, alternar: () => setRecolhido((r) => !r) }}>
+          <ul className="hoje-lista"><CardDaTela c={card({ id: 'v-c', etapa: 'entrada', designers: [] })} hoje={HOJE} acoes={null} abrir={nada} forma={{ forma: 'item' }} /></ul>
+        </GrupoDoHoje>
+      }
+      lado={
+        <Vagas itens={['avisos']} chave={(k) => k}>
+          {() => (
+            <GrupoDoHoje id="avisos" icone="comentario" titulo="Avisos" n={1} rotulo="1 aviso" corpo="linhas">
+              <ul className="hoje-lista">
+                <li className="aviso-curto">
+                  <Bolinha p={BETO} />
+                  <span className="aviso-curto-abre">
+                    <span className="aviso-curto-quem"><b>Beto</b> citou você · 9h58</span>
+                    <span className="aviso-curto-frase">“Confere a arte do Show da Noite?”</span>
+                  </span>
+                </li>
+              </ul>
+            </GrupoDoHoje>
+          )}
+        </Vagas>
+      }
+    />
+  );
+}
+
+/** Os 21 dias fictícios da Sua semana, de ontem (3/12) em diante. */
+const DIAS_DA_TABELA = Array.from({ length: 21 }, (_, i) => new Date(Date.UTC(2026, 11, 3 + i)).toISOString().slice(0, 10));
+const trabalha = (dia: string, turno: string, inicio: string, fim: string, plantao = false): DiaNaEscala => ({ dia, estado: 'trabalha', turno, inicio, fim, ilha: '', marca: '', plantao });
+const folga = (dia: string): DiaNaEscala => ({ dia, estado: 'folga', motivo: '' });
+/** Os seus dias: o plantão no sábado (5/12), a folga no domingo e as do fim de semana seguinte. */
+const MEUS_DIAS_FICTICIOS = DIAS_DA_TABELA.map((dia, i) => (i === 2 ? trabalha(dia, 'Plantão', '10:00', '19:00', true) : [3, 9, 10].includes(i) ? folga(dia) : trabalha(dia, 'Tarde', '14:00', '23:00')));
+/** A sua escala começa hoje (ontem vem da equipe). */
+const DIAS_DA_SEMANA_FICTICIA = MEUS_DIAS_FICTICIOS.slice(1);
+
+/** A equipe fictícia nos mesmos dias: você (a Ana), o Beto de manhã nos dias de semana e a Clara no plantão do domingo. */
+const EQUIPE_DA_SEMANA_FICTICIA = [
+  { nome: ANA.nome, voce: true, dias: MEUS_DIAS_FICTICIOS },
+  { nome: BETO.nome, voce: false, dias: DIAS_DA_TABELA.map((dia, i) => ([2, 3, 9, 10].includes(i) ? folga(dia) : trabalha(dia, 'Manhã', '07:00', '16:00'))) },
+  { nome: CLARA.nome, voce: false, dias: DIAS_DA_TABELA.map((dia, i) => (i === 3 ? trabalha(dia, 'Plantão', '10:00', '19:00', true) : trabalha(dia, 'Tarde', '14:00', '23:00'))) },
+];
+
+/** A data do título que abre a Sua semana, com dados fictícios. */
+function DataQueAbre({ inicial }: { inicial: boolean }) {
+  const [aberta, setAberta] = useState(inicial);
+  return (
+    <div className="vitrine-sua-semana">
+      <DataDaSuaSemana data="sexta, 4 de dezembro" dia={DIAS_DA_SEMANA_FICTICIA[0]} aberta={aberta} alternar={() => setAberta((a) => !a)} />
+      <SuaSemana escala={{ dias: DIAS_DA_SEMANA_FICTICIA, plantoes: DIAS_DA_SEMANA_FICTICIA.filter((d) => d.estado === 'trabalha' && d.plantao), supervisiona: [DIAS_DA_SEMANA_FICTICIA[1].dia] }} hoje={HOJE} aberta={aberta} equipe={EQUIPE_DA_SEMANA_FICTICIA} abrirAEscala={nada} />
+    </div>
+  );
+}
+
 function ComValor<T>({ inicial, children }: { inicial: T; children: (v: T, mudar: (v: T) => void) => ReactNode }) {
   const [v, setV] = useState(inicial);
   return <>{children(v, setV)}</>;
@@ -324,6 +405,13 @@ function BolinhasNaVitrine({ inicial, so = false }: { inicial: Record<string, st
     </ListaDasArtes>
   );
 }
+/** As pessoas da demonstração na vitrine: inventadas, no formato do /api/eu. */
+const PESSOAS_DA_DEMO = [
+  { email: 'clara.exemplo@exemplo.com', nome: 'Clara Exemplo', papel: 'Coordenador de promo', faz: 'aprova os roteiros', comeco: 'Tem um roteiro esperando a aprovação dela.' },
+  { email: 'ana.exemplo@exemplo.com', nome: 'Ana Exemplo', papel: 'Redator', faz: 'escreve os roteiros', equipe: 'Redação' },
+  { email: 'beto.exemplo@exemplo.com', nome: 'Beto Exemplo', papel: 'Designer', faz: 'faz as artes', equipe: 'Arte' },
+  { email: 'davi.exemplo@exemplo.com', nome: 'Davi Exemplo', papel: 'Editor', faz: 'edita as chamadas', equipe: 'Edição' },
+];
 const ESTADOS = ['entrada', 'produzindo', 'aprovacao', 'entregue', 'arquivada', 'ok', 'falta', 'escrevendo', 'salvando'];
 
 const GANCHO = 'É um gancho (comportamento), sem peça própria para ver: vale nas telas que o usam.';
@@ -537,6 +625,14 @@ export const VITRINE: Record<string, NaVitrine> = {
   NumeroCirculado: { grupo: 'estado', variacoes: [v('um número', () => <NumeroCirculado>3</NumeroCirculado>), v('outro traço', () => <NumeroCirculado traco={2}>12</NumeroCirculado>)] },
   Conta: { grupo: 'estado', variacoes: [v('a conta', () => <Conta n={4} rotulo="4 cards" />)] },
   EtiquetaDeNovo: { grupo: 'estado', variacoes: [v('novo', () => <EtiquetaDeNovo texto="novo" />)] },
+  SeloDaPraca: {
+    grupo: 'estado',
+    nota: 'O ícone e as duas letras da praça (#560), escolhidos na Configuração. A sigla fica só como chave.',
+    variacoes: [
+      v('no card leve', () => <SeloDaPraca praca={{ nome: 'Filmes', letras: 'FI', icone: 'filme' }} />),
+      v('solta (a linha do card)', () => <SeloDaPraca praca={{ nome: 'Internacional', letras: 'IN', icone: 'megafone' }} forma="solta" className="cu-praca" tam={12} />),
+    ],
+  },
   EtiquetaMudou: { grupo: 'estado', variacoes: [v('mudou', () => <EtiquetaMudou />)] },
   EtiquetaDoCard: {
     grupo: 'estado',
@@ -546,13 +642,27 @@ export const VITRINE: Record<string, NaVitrine> = {
     ],
   },
   EtiquetaDaDemo: { grupo: 'estado', sem: 'Só aparece na instância de demonstração (DEMO=1): fora dela, a peça não desenha nada.' },
+  PessoasDaDemo: {
+    grupo: 'estado',
+    variacoes: [
+      v('a escolha', () => <PessoasDaDemo pessoas={PESSOAS_DA_DEMO} escolher={nada} />, { largo: true }),
+      v('com a pessoa de agora', () => <PessoasDaDemo pessoas={PESSOAS_DA_DEMO} atual={PESSOAS_DA_DEMO[2].email} escolher={nada} />, { largo: true }),
+    ],
+  },
+  RoteiroDaDemonstracao: { grupo: 'estado', sem: 'Só aparece na instância de demonstração (DEMO=1): fora dela, a peça não desenha nada.' },
+  RecomecarADemo: {
+    grupo: 'botoes',
+    nota: 'Só na demonstração e só do administrador. Aqui, o "Recomeçar agora" pediria ao servidor, que fora dela responde que não existe.',
+    variacoes: [v('na seção do Sistema', () => <RecomecarADemo />, { largo: true }), v('no menu do perfil', () => <RecomecarADemo noMenu />, { largo: true })],
+  },
+  AvisoDeQueRecomecou: { grupo: 'avisos', sem: 'Cobre a tela inteira por cima de tudo, até a pessoa sair dele: não cabe numa vitrine.' },
   AvisoNaArte: { grupo: 'estado', variacoes: [v('o aviso', () => <AvisoNaArte texto="pontuação sobrando" />)] },
 
   // ---------------------------------------------------------------- à mão
   Rabisco: {
     grupo: 'mao',
-    nota: 'O rabisco não se desenha sozinho: quem usa dá o lugar (a classe). Aqui, no lugar de verdade: as abas do critério da agenda.',
-    variacoes: [v('nas abas do critério', () => <ComValor<AbaDaAgenda> inicial="exibicao">{(c, m) => <AbasDoCriterio atual={c} opcoes={CRITERIOS} mudar={m} />}</ComValor>, { largo: true })],
+    nota: 'O rabisco não se desenha sozinho: quem usa dá o lugar (a classe). Aqui, no único lugar dele: o caminho aberto do topo.',
+    variacoes: [v('no caminho aberto do topo', () => <ComValor<'hoje' | 'producoes'> inicial="producoes">{(a, m) => <CaminhosDoTopo atual={a} hoje={() => m('hoje')} producoes={() => m('producoes')} pauta={nada} />}</ComValor>, { largo: true })],
   },
   VoceAMao: { grupo: 'mao', variacoes: [v('o "você"', () => <span>Ana Exemplo <VoceAMao /></span>)] },
   RelativoAMao: { grupo: 'mao', variacoes: [v('hoje', () => <span>qui 4 <RelativoAMao rel="hoje" /></span>), v('amanhã', () => <span>sex 5 <RelativoAMao rel="amanhã" /></span>)] },
@@ -573,6 +683,7 @@ export const VITRINE: Record<string, NaVitrine> = {
       v('apagado', () => <Riscado className="apagado">VINHETA</Riscado>),
     ],
   },
+  ValorDeAntes: { grupo: 'mao', variacoes: [v('com o antes', () => <ValorDeAntes valor="as letras" />), v('sem o antes', () => <ValorDeAntes valor="" />)] },
   'troca-riscada': { grupo: 'mao', variacoes: [v('no texto', () => <p>A arte <span className="troca-riscada">LETTERING</span> virou CARTÃO.</p>)] },
   criarPalco: { grupo: 'mao', variacoes: [v('a FraseAMao', () => <FraseAMao texto="Nada por aqui hoje." className="espera-frase" />)] },
   TituloQueSeEscreve: { grupo: 'mao', variacoes: [v('as frases', () => <TituloQueSeEscreve frases={['Solte os roteiros aqui', 'Ou escolha os arquivos']} />, { largo: true })] },
@@ -614,15 +725,15 @@ export const VITRINE: Record<string, NaVitrine> = {
       v('a forma de ver a Fila', () => <ComValor<'fila' | 'banco'> inicial="banco">{(f, m) => <AbasDeTexto opcoes={['fila', 'banco']} nomes={{ fila: 'fila', banco: 'banco' }} atual={f} mudar={m} rotulo="Ver a Fila" dado="forma" />}</ComValor>, { largo: true }),
     ],
   },
-  AbaComRabisco: {
+  AbaDaLista: {
     grupo: 'seletores',
     variacoes: [
       v('as abas', () => (
         <ComValor inicial="meus">
           {(a, m) => (
             <div className="abas-cad vitrine-abas" role="tablist">
-              <AbaComRabisco nome="Meus" icone={<Icone nome="pessoa" tam={16} />} aba={{ ativa: a === 'meus', total: 3, abrir: () => m('meus') }} />
-              <AbaComRabisco nome="Todos" icone={<Icone nome="pessoas" tam={16} />} aba={{ ativa: a === 'todos', total: 12, abrir: () => m('todos') }} />
+              <AbaDaLista nome="Meus" icone={<Icone nome="pessoa" tam={16} />} aba={{ ativa: a === 'meus', total: 3, abrir: () => m('meus') }} />
+              <AbaDaLista nome="Todos" icone={<Icone nome="pessoas" tam={16} />} aba={{ ativa: a === 'todos', total: 12, abrir: () => m('todos') }} />
             </div>
           )}
         </ComValor>
@@ -682,6 +793,7 @@ export const VITRINE: Record<string, NaVitrine> = {
       )),
       v('vazio', () => <EscolhaNoBalao rotulo="Categoria" valor="" escolher={nada} opcoes={[{ id: 'a', nome: 'Variedades' }]} />),
       v('desligado', () => <EscolhaNoBalao rotulo="Praça" valor="sp" escolher={nada} opcoes={[{ id: 'sp', nome: 'SP' }]} disabled />),
+      v('grade de ícones', () => <ComValor inicial="megafone">{(e, m) => <EscolhaNoBalao grade rotulo="Ícone de Internacional" titulo="Ícone" subtitulo="Internacional" valor={e} escolher={m} opcoes={OPCOES_DO_ICONE} largura={260} />}</ComValor>),
     ],
   },
   BalaoAoPassar: { grupo: 'baloes', variacoes: [v('ao passar o mouse', () => <BalaoAoPassar botao={<Icone nome="olho" tam={16} />} rotulo="Quem viu" balao={<p>Ana Exemplo e Beto Fictício viram.</p>} />)] },
@@ -757,7 +869,14 @@ export const VITRINE: Record<string, NaVitrine> = {
       ), { largo: true }),
     ],
   },
-  ChipKey: { grupo: 'configuracao', variacoes: [v('os Chips', () => <ComValor inicial={['SHOW', 'NOITE']}>{(k, m) => <Chips itens={k} mudar={m} rotulo="Keys" placeholder="nova key" />}</ComValor>, { largo: true })] },
+  ChipKey: {
+    grupo: 'configuracao',
+    variacoes: [
+      v('os Chips', () => <ComValor inicial={['SHOW', 'NOITE']}>{(k, m) => <Chips itens={k} mudar={m} rotulo="Keys" placeholder="nova key" />}</ComValor>, { largo: true }),
+      // #560: as palavras da regra da praça, uma por chip, mesmo com espaço
+      v('as palavras da praça', () => <ComValor inicial={['VT', 'RIO VT']}>{(k, m) => <Chips itens={k} mudar={m} rotulo="Palavras da regra" placeholder="palavras" comoItem={palavraDaPraca} />}</ComValor>, { largo: true }),
+    ],
+  },
 
   // ---------------------------------------------------------------- busca
   BuscaNaLupa: {
@@ -830,17 +949,18 @@ export const VITRINE: Record<string, NaVitrine> = {
     grupo: 'card',
     nota: 'O quadro das Produções com dados fictícios: arrastar muda a etapa só na vitrine.',
     variacoes: [
-      v('PROMeiro', () => <QuadroNaVitrine />, { largo: true }),
-      v('Trello, sem subgrupo', () => <QuadroNaVitrine inicial={{ ...QUADRO_DE_FABRICA, colunas: 'trello', subgrupo: null }} />, { largo: true }),
+      v('Padrão', () => <QuadroNaVitrine />, { largo: true }),
+      v('Sem subgrupo', () => <QuadroNaVitrine inicial={{ ...QUADRO_DE_FABRICA, subgrupo: null }} />, { largo: true }),
+      v('Praças por etapa', () => <QuadroNaVitrine inicial={{ ...QUADRO_DE_FABRICA, semSeparar: ['promeiro:pracas'], subgrupos: { 'promeiro:pracas/entrada': 'etapa' } }} />, { largo: true }),
       v('a Lista', () => <QuadroNaVitrine linhas />, { largo: true }),
     ],
   },
   DockDasProducoes: {
     grupo: 'card',
     nota: 'Os controles do quadro das Produções: as escolhas e os filtros mudam só na vitrine.',
-    variacoes: [v('aberta', () => <DockNaVitrine comeca="aberta" />), v('recolhida', () => <DockNaVitrine comeca="recolhida" />), v('a faixa do celular em pé', () => <DockNaVitrine comeca="faixa" />)],
+    variacoes: [v('aberta', () => <DockNaVitrine comeca="aberta" />), v('recolhida', () => <DockNaVitrine comeca="recolhida" />), v('a faixa do celular em pé', () => <DockNaVitrine comeca="faixa" />), v('as praças com o ícone', () => <DockNaVitrine comeca="aberta" comIcone />), v('a faixa com o ícone', () => <DockNaVitrine comeca="faixa" comIcone />)],
   },
-  MenuDaColuna: { grupo: 'card', variacoes: [v('o ⋮ da Entrada', () => <MenuNaVitrine />)] },
+  MenuDaColuna: { grupo: 'card', variacoes: [v('o ⋮ da Entrada', () => <MenuNaVitrine />), v('sem as etapas automáticas', () => <MenuNaVitrine separado={false} />)] },
   OrdenarPelaData: { grupo: 'card', variacoes: [v('a ordem pela data', () => <OrdenarNaVitrine />)] },
   MarcaDoLugar: { grupo: 'card', dentro: 'QuadroDasProducoes' },
   SecaoEmAprovacao: { grupo: 'card', sem: PRIVADA('das colunas das Produções') },
@@ -852,6 +972,7 @@ export const VITRINE: Record<string, NaVitrine> = {
       v('as bolinhas', () => <span className="vitrine-fila"><Bolinha p={ANA} /><Bolinha p={BETO} grande /><Bolinha p={CLARA} neutra /></span>),
     ],
   },
+  FaltaRevisar: { grupo: 'card', variacoes: [v('o roteiro que espera a revisão', () => <FaltaRevisar roteiro="exemplo" />)] },
   PosterDoFilme: {
     grupo: 'card',
     variacoes: [
@@ -909,7 +1030,10 @@ export const VITRINE: Record<string, NaVitrine> = {
   },
   CabecaQueRecolhe: {
     grupo: 'card',
-    variacoes: [v('a cabeça', () => <ComAlternar>{(r, alt) => <CabecaQueRecolhe id="vitrine-cabeca" corpo="vitrine-corpo" titulo="Meus cards" sub="o que está com você" n={4} recolhido={r} alternar={alt} />}</ComAlternar>, { largo: true })],
+    variacoes: [
+      v('a cabeça', () => <ComAlternar>{(r, alt) => <CabecaQueRecolhe id="vitrine-cabeca" corpo="vitrine-corpo" titulo="Meus cards" sub="o que está com você" n={4} recolhido={r} alternar={alt} />}</ComAlternar>, { largo: true }),
+      v('a seta na ponta', () => <ComAlternar>{(r, alt) => <CabecaQueRecolhe id="vitrine-cabeca-ponta" corpo="vitrine-corpo-ponta" titulo="Chegou" icone="baixar" n={2} seta="na-ponta" recolhido={r} alternar={alt} />}</ComAlternar>, { largo: true }),
+    ],
   },
   Dobra: {
     grupo: 'card',
@@ -1013,6 +1137,33 @@ export const VITRINE: Record<string, NaVitrine> = {
     variacoes: [
       v('o bloco', () => <BlocoDoHoje id="meus" titulo="Meus cards" sub="o que está com você" n={2}><p className="suave">Show da Noite · Festa na Praça</p></BlocoDoHoje>, { largo: true }),
       v('recolhido', () => <ComValor inicial={true}>{(r, m) => <BlocoDoHoje id="chegou" titulo="Chegou" n={5} recolhe={{ recolhido: r, alternar: () => m(!r) }}><p className="suave">Cinco cards sem designer.</p></BlocoDoHoje>}</ComValor>, { largo: true }),
+    ],
+  },
+  GrupoDoHoje: {
+    grupo: 'listas',
+    variacoes: [
+      v('as colunas', () => <HojeEmColunas />, { largo: true }),
+      v('recolhido', () => <ComValor inicial={true}>{(r, m) => <GrupoDoHoje id="chegou" icone="baixar" titulo="Chegou" n={5} rotulo="5 cards sem designer" corpo="linhas" recolhe={{ recolhido: r, alternar: () => m(!r) }}><p className="suave">Cinco cards sem designer.</p></GrupoDoHoje>}</ComValor>, { largo: true }),
+    ],
+  },
+  GradeDeCards: {
+    grupo: 'listas',
+    variacoes: [
+      v('os cards leves', () => (
+        <GradeDeCards rotulo="Demandas">
+          {[card({ id: 'v-1' }), card({ id: 'v-2', claquete: 'Festa na Praça 06/12 RJ', atracao: 'Festa na Praça', praca: 'RJ' })].map((c) => (
+            <CardDaTela key={c.id} c={c} hoje={HOJE} acoes={null} abrir={nada} forma={{ forma: 'leve', sigla: true }} />
+          ))}
+        </GradeDeCards>
+      ), { largo: true }),
+    ],
+  },
+  DataDaSuaSemana: {
+    grupo: 'listas',
+    variacoes: [
+      v('a data que abre a semana', () => <DataQueAbre inicial={false} />, { largo: true }),
+      v('a semana aberta', () => <DataQueAbre inicial={true} />, { largo: true }),
+      v('hoje fora da escala', () => <DataDaSuaSemana data="sexta, 4 de dezembro" dia={null} aberta={false} alternar={nada} />),
     ],
   },
   RetratoDaPauta: { grupo: 'listas', variacoes: [v('o retrato', () => <RetratoDaPauta nome="Show da Noite" />), v('no ar', () => <RetratoDaPauta nome="Festa na Praça" noAr />)] },
@@ -1133,7 +1284,30 @@ export const VITRINE: Record<string, NaVitrine> = {
     ],
   },
   PedidoAvulso: { grupo: 'card', sem: 'Cria a Produção de verdade ao enviar: fica para a vitrine com o servidor de mentira.' },
-  ListaDeAlteracoes: { grupo: 'card', sem: SERVIDOR('as alterações e as notas do card') },
+  ListaDeAlteracoes: {
+    grupo: 'card',
+    variacoes: [
+      // #565: cada alteração numa linha só (o texto, o balão da nota, o fogo e a IA), o texto longo quebrando na caixa
+      v('as alterações', () => (
+        <ListaDeAlteracoes
+          alteracoes={[
+            { nome: 'ALTERAÇÃO: SORTEIO DIA 13', itens: [], feita: false, fogo: 1 },
+            { nome: 'ALTERAÇÃO: TROCAR O SELO PARA A12 E O HORÁRIO DA CHAMADA NO FIM DA ARTE DE DOMINGO', itens: [], feita: false, fogo: 2, ia: 1 },
+            { nome: 'ALTERAÇÃO: TROCAR O SELO', itens: [], feita: true, fogo: 1 },
+          ]}
+          antes={2}
+          desde={new Map()}
+          fogo
+          notas={{}}
+          marcar={nada}
+          subirFogo={nada}
+          subirIa={nada}
+          incluir={nada}
+          avisar={nada}
+        />
+      )),
+    ],
+  },
   InformacoesDaRevisao: { grupo: 'card', sem: SERVIDOR('a Produção do roteiro em revisão') },
   BalaoDaNota: { grupo: 'baloes', sem: 'Precisa das notas do roteiro aberto no editor de texto.' },
   useConversa: { grupo: 'card', sem: SERVIDOR('a conversa do card (e ouve ao vivo)') },

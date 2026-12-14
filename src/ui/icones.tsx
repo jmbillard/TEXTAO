@@ -108,6 +108,8 @@ const D = {
   camera: 'M4 8h3l2-3h6l2 3h3v11H4z M12 9.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7',
   // o clipe da conversa do card (#526): mandar uma imagem junto do comentário
   // pôr no card um arquivo da conversa (#530): o card e o mais
+  // o card sem card no Trello (auditoria, 12/12/2026): o card riscado
+  semCard: 'M5 6.5h14a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 16V8A1.5 1.5 0 0 1 5 6.5z M4 4l16 16',
   noCard: 'M3.5 9.25h11a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1z M18.5 3.75v6 M15.5 6.75h6',
   clipe: 'M20.5 11.5l-8.2 8.2a5.3 5.3 0 0 1-7.5-7.5l8.2-8.2a3.5 3.5 0 0 1 5 5l-8.2 8.2a1.8 1.8 0 0 1-2.5-2.5l7.5-7.5',
   // a mensagem de voz (#529): gravar, parar a gravação, tocar e pausar

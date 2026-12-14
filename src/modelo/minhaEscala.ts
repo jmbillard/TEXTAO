@@ -129,6 +129,44 @@ export function proximosPlantoes(m: Pick<MinhaEscala, 'dias' | 'plantoes'>, supe
   return dias.map((dia) => ({ dia, d: m.plantoes.find((x) => x.dia === dia) ?? null, supervisiona: supervisiona.includes(dia) }));
 }
 
+/** Quantos dias a Sua semana mostra (hoje-colunas). */
+export const DIAS_DA_SUA_SEMANA = 21;
+
+/** Os dias da Sua semana: ontem e os 20 a partir de hoje (hoje é sempre a segunda coluna). A minha escala começa
+    hoje: ontem vem da escala da equipe. */
+export function diasDaSuaSemana(m: Pick<MinhaEscala, 'dias'>, hoje: string): string[] {
+  return [somarDias(hoje, -1), ...m.dias.filter((d) => d.dia >= hoje).slice(0, DIAS_DA_SUA_SEMANA - 1).map((d) => d.dia)];
+}
+
+/** Um período de dias seguidos da minha escala (o primeiro e o último, AAAA-MM-DD). */
+export interface PeriodoNaEscala {
+  de: string;
+  ate: string;
+}
+
+/** Junta os dias (em ordem) em períodos de dias seguidos. */
+function emPeriodos(dias: readonly string[]): PeriodoNaEscala[] {
+  const periodos: PeriodoNaEscala[] = [];
+  for (const dia of dias) {
+    const ultimo = periodos.at(-1);
+    if (ultimo && somarDias(ultimo.ate, 1) === dia) ultimo.ate = dia;
+    else periodos.push({ de: dia, ate: dia });
+  }
+  return periodos;
+}
+
+/** As férias pelo motivo escrito do dia ausente ("férias", "férias até 18/12"), nas duas escalas. */
+const ehFerias = (d: DiaNaEscala) => d.estado === 'ausente' && /^f[ée]rias/i.test(d.motivo);
+
+/**
+ * As próximas folgas e as férias da minha escala (hoje-colunas), nos dias que ela olha (os 21 até o domingo): cada uma
+ * em períodos de dias seguidos. Hoje conta. Além desses dias, o cliente não sabe de nada.
+ */
+export function folgasEFerias(m: Pick<MinhaEscala, 'dias' | 'hoje'>): { folgas: PeriodoNaEscala[]; ferias: PeriodoNaEscala[] } {
+  const daqui = m.dias.filter((d) => d.dia >= m.hoje);
+  return { folgas: emPeriodos(daqui.filter((d) => d.estado === 'folga').map((d) => d.dia)), ferias: emPeriodos(daqui.filter(ehFerias).map((d) => d.dia)) };
+}
+
 /** Uma semana da minha escala (de segunda a domingo; a primeira começa hoje, a última vai até o domingo, #328): a segunda, o período escrito ("1 a 6/12",
     "28/12 a 3/1"), os dias, quantos plantões, se é a de hoje e se começa recolhida. */
 export interface SemanaDaMinhaEscala {

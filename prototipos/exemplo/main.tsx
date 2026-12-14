@@ -5,7 +5,7 @@
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ir, useMoldura } from '../base/moldura';
-import { AbaComRabisco, BotaoDeVoltar, CartaoDeAviso, MarcaDoTopo, Vazio } from '../../src/ui/pecas';
+import { AbaDaLista, BotaoDeVoltar, CartaoDeAviso, MarcaDoTopo, Vazio } from '../../src/ui/pecas';
 import { Icone } from '../../src/ui/icones';
 import { CardDaTela } from '../../src/ui/Producoes';
 import { ANA, CLARA, HOJE, card } from '../../src/ui/vitrine/dadosFicticios';
@@ -40,8 +40,8 @@ function AsProducoes({ comResumo }: { comResumo: boolean }) {
       <div className="prod-cabeca">
         <h1>Produções</h1>
         <div className="abas-cad" role="tablist" aria-label="Meus e todos">
-          <AbaComRabisco nome="Meus" icone={<Icone nome="pessoa" tam={16} />} aba={{ ativa: aba === 'meus', total: 2, abrir: () => setAba('meus') }} />
-          <AbaComRabisco nome="Todos" icone={<Icone nome="pessoas" tam={16} />} aba={{ ativa: aba === 'todos', total: CARDS.length, abrir: () => setAba('todos') }} />
+          <AbaDaLista nome="Meus" icone={<Icone nome="pessoa" tam={16} />} aba={{ ativa: aba === 'meus', total: 2, abrir: () => setAba('meus') }} />
+          <AbaDaLista nome="Todos" icone={<Icone nome="pessoas" tam={16} />} aba={{ ativa: aba === 'todos', total: CARDS.length, abrir: () => setAba('todos') }} />
         </div>
       </div>
       {comResumo && <ResumoDaSemana contas={CONTAS} />}

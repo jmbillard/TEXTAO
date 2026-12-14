@@ -8,7 +8,7 @@
 //   await fecharCard(tela);
 //   await tela.fechar();
 const assert = require('node:assert/strict');
-const { ehPedidoAoTrello } = require('./coerencia.cjs');
+const { ehPedidoAoTrello, semRolagemDeLado } = require('./coerencia.cjs');
 
 let devices;
 try {
@@ -38,10 +38,10 @@ const TEMAS = { claro: 'light', escuro: 'dark' };
    clicar para abrir. */
 const CARD_DO_QUADRO = '.prod-card:not(.saindo .prod-card)';
 const TELAS = {
-  producoes: { rotulo: 'Produções', endereco: () => '#/designer/producoes', casa: /^#\/designer\/producoes\b/, pronta: '.quadro-coluna', card: CARD_DO_QUADRO, claquete: '.prod-claquete', alvo: '.prod-atracao, .prod-leve-atracao' },
+  producoes: { rotulo: 'Produções', endereco: () => '#/designer/producoes', casa: /^#\/designer\/producoes\b/, pronta: '.quadro-coluna', card: CARD_DO_QUADRO, claquete: '.prod-claquete', alvo: '.prod-atracao, .prod-claquete-texto' },
   // a tela da edição ainda tem os blocos das praças
-  'producoes-da-edicao': { rotulo: 'Produções da edição', endereco: () => '#/editor/producoes', casa: /^#\/editor\/producoes\b/, pronta: '.prod-bloco', card: CARD_DO_QUADRO, claquete: '.prod-claquete', alvo: '.prod-atracao, .prod-leve-atracao' },
-  hoje: { rotulo: 'Hoje', endereco: () => '#/', casa: /^#?\/?$/, pronta: '.hoje-bloco', card: '.hoje-lista .prod-card', claquete: '.prod-claquete', alvo: '.prod-atracao' },
+  'producoes-da-edicao': { rotulo: 'Produções da edição', endereco: () => '#/editor/producoes', casa: /^#\/editor\/producoes\b/, pronta: '.prod-bloco', card: CARD_DO_QUADRO, claquete: '.prod-claquete', alvo: '.prod-atracao, .prod-claquete-texto' },
+  hoje: { rotulo: 'Hoje', endereco: () => '#/', casa: /^#?\/?$/, pronta: '.hoje-bloco, .hoje-grupo', card: '.hoje-lista .prod-card, .grade-de-cards .prod-card', claquete: '.prod-claquete', alvo: '.prod-atracao, .prod-claquete-texto' },
   // a Agenda da Fila: o card compacto (a Produção nas Produções) ou o minicard (a Produção arquivada)
   agenda: { rotulo: 'Agenda da Fila', endereco: () => '#/designer', casa: /^#\/designer\/?$/, pronta: '.secao-trello .sanfona', card: '.secao-trello .sanfona [data-card]', claquete: null, alvo: '.prod-card, .card-semana-abrir' },
   campanha: { rotulo: 'página da campanha', endereco: (id) => `#/campanhas/${id}`, casa: /^#\/campanhas\/[^/]+/, pronta: '.camp-numeros', card: '.gantt-peca', claquete: '.gantt-claq', alvo: '.gantt-barra' },
@@ -95,8 +95,9 @@ const assentou = (p) =>
  * vocabulário servido no lugar do do servidor; `antes({ ctx, p })` roda antes de ir ao endereço (um relógio, uma rota).
  * `pessoa: null` abre sem o cabeçalho do Access nem o cookie (a demonstração entra pela rota, com a senha); `tour: false`
  * não grava o tour visto nem finge a rota dele (quem confere o tour). `tela` também pode ser um nome de PAGINAS.
- * Devolve `{ nome, p, ctx, erros, pedidosAoTrello, fechar }`; o `fechar()` confere que a página não teve erro nem pediu
- * nada ao Trello (`fechar({ conferir: false })` só fecha).
+ * Devolve `{ nome, p, ctx, erros, pedidosAoTrello, semRolagemDeLado, fechar }`; o `fechar()` confere que a página não teve
+ * erro nem pediu nada ao Trello (`fechar({ conferir: false })` só fecha), e o `semRolagemDeLado()` que nada vaza para o
+ * lado (#558).
  */
 async function abrirTela(navegador, servidor, tela, { pessoa = LIA, tour = true, tema = 'claro', aparelho = 'computador', estilo, id, preferencias, vocab, contexto = {}, antes } = {}) {
   const daTabela = TELAS[tela] ?? PAGINAS[tela];
@@ -134,6 +135,7 @@ async function abrirTela(navegador, servidor, tela, { pessoa = LIA, tour = true,
     ctx,
     erros,
     pedidosAoTrello,
+    semRolagemDeLado: (onde = (TELAS[nome] ?? PAGINAS[nome])?.rotulo ?? tela) => semRolagemDeLado(p, onde),
     async fechar({ conferir = true } = {}) {
       await ctx.close();
       if (!conferir) return;

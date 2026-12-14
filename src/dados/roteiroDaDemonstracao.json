@@ -1,0 +1,11 @@
+{
+  "titulo": "Roteiro da demonstração",
+  "passos": [
+    { "pessoa": "caio.tavares@exemplo.com", "faz": "escreve um roteiro e manda para aprovar", "tela": "#/roteiros" },
+    { "pessoa": "helena.sarmento@exemplo.com", "faz": "aprova o roteiro, que segue para a arte", "tela": "#/" },
+    { "pessoa": "teo.arantes@exemplo.com", "faz": "pega o card na Entrada e faz a arte", "tela": "#/designer/producoes" },
+    { "pessoa": "paula.viana@exemplo.com", "faz": "escala a chamada para o Rui e publica a pauta", "tela": "#/pauta" },
+    { "pessoa": "rui.bastos@exemplo.com", "faz": "vê a chamada chegar no Hoje dele", "tela": "#/" },
+    { "pessoa": "bento.aguiar@exemplo.com", "faz": "recomeça a demonstração para o próximo visitante", "tela": "#/configuracao/sistema" }
+  ]
+}

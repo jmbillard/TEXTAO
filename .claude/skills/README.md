@@ -55,6 +55,7 @@ quebras e segurança, com os riscos do PROMeiro. Só rodam quando alguém pede; 
 (`docs/revisoes/<tela>.md`), do registro de cada nota do usuário até a conferência da implementação item por item.
 
 `ajuste-de-ui` (adaptada da `impeccable`, licença Apache 2.0, `pbakaus/impeccable`; modificada por nós): avalia e refina a UI da
-ferramenta de trabalho com as regras de UI do PROMeiro. `auditar` e `criticar` só relatam (os achados vão ao gestor, que leva ao
-usuário antes de qualquer ticket); `acabamento`, `robustez`, `telas`, `textos`, `layout`, `simplificar` e `acalmar` só quando o
+ferramenta de trabalho com as regras de UI do PROMeiro. `auditar` e `criticar` só relatam, sempre num `relatorio.html` interativo (neutro, como a moldura de protótipo; o usuário escolhe
+ignorar, seguir ou outra opção em cada achado) gerado pelo `relatorio/montar.mjs` e publicado pelo gestor, que leva as escolhas ao
+usuário antes de qualquer ticket; `acabamento`, `robustez`, `telas`, `textos`, `layout`, `simplificar` e `acalmar` só quando o
 usuário pedir, no escopo pedido, preservando o visual, os textos e o comportamento. Só roda quando alguém pede.

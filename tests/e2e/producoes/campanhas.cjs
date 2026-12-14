@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
-const { checksVerdes } = require('../coerencia.cjs');
+const { semCheckVerde } = require('../coerencia.cjs');
 const { COMPUTADOR, LIA, RUI, abrir, abrirAsPracas, abrirOTempo, assentou, calmo, capturar, cardDe, devices, frasesDoTempo, ladoALado, semAsLeituras, semRolagemDeLado, textos } = require('./comum.cjs');
 const { esquemasDaRodada } = require('../variantes.cjs');
 
@@ -21,7 +21,7 @@ async function asCampanhas(navegador, url, chamadasAoTrello, db) {
     chamadasAoTrello.splice(0);
     const painel = p.getByRole('dialog');
     if (tema === 'light') {
-      await festa.locator('.prod-atracao, .prod-leve-atracao').first().click();
+      await festa.locator('.prod-atracao, .prod-claquete-texto').first().click();
       await painel.locator('.pa-arte').first().waitFor();
       // criar pela busca: "+ Nova campanha" com o nome buscado
       for (const [i, n] of ['Lançamento Domingo', 'AESP Verão', 'Chamadas de elenco'].entries()) {
@@ -55,7 +55,7 @@ async function asCampanhas(navegador, url, chamadasAoTrello, db) {
       await painel.getByRole('button', { name: 'Fechar a Produção' }).click();
       await painel.waitFor({ state: 'detached' });
       const novela = cardDe(p, 'Novela Sinfonia');
-      await novela.locator('.prod-atracao, .prod-leve-atracao').first().click();
+      await novela.locator('.prod-atracao, .prod-claquete-texto').first().click();
       await painel.locator('.pa-arte').first().waitFor();
       await painel.getByRole('button', { name: 'Ligar a uma campanha' }).click();
       await painel.getByRole('textbox', { name: 'Buscar campanha' }).fill('aesp verao');
@@ -65,7 +65,7 @@ async function asCampanhas(navegador, url, chamadasAoTrello, db) {
       // a linha do tempo diz quem ligou e quem tirou
       await painel.getByRole('button', { name: 'Fechar a Produção' }).click();
       await painel.waitFor({ state: 'detached' });
-      await festa.locator('.prod-atracao, .prod-leve-atracao').first().click();
+      await festa.locator('.prod-atracao, .prod-claquete-texto').first().click();
       await painel.locator('.pa-arte').first().waitFor();
       await abrirOTempo(painel);
       const frases = await frasesDoTempo(painel);
@@ -78,7 +78,7 @@ async function asCampanhas(navegador, url, chamadasAoTrello, db) {
       assert.equal(db.prepare("SELECT COUNT(*) n FROM campanhas_producoes l JOIN campanhas c ON c.id = l.campanha_id WHERE c.nome = 'AESP Verão'").get().n, 2, 'depois de recarregar, a Festa e a Novela na AESP Verão');
     } else {
       await festa.waitFor();
-      await festa.locator('.prod-atracao, .prod-leve-atracao').first().click();
+      await festa.locator('.prod-atracao, .prod-claquete-texto').first().click();
       await painel.locator('.campanhas-do-card .campanha').first().waitFor();
       await assentou(p);
       await capturar(p, `41-campanha-${nome}-card-aberto`);
@@ -104,7 +104,7 @@ async function asCampanhas(navegador, url, chamadasAoTrello, db) {
     await semRolagemDeLado(p, `campanhas no celular ${nome}`);
     await festa.scrollIntoViewIfNeeded();
     await capturar(p, `44-campanha-celular-${nome}`);
-    await festa.locator('.prod-atracao, .prod-leve-atracao').first().tap();
+    await festa.locator('.prod-atracao, .prod-claquete-texto').first().tap();
     const painel = p.getByRole('dialog');
     await painel.locator('.campanhas-do-card .campanha').first().waitFor();
     await assentou(p);
@@ -123,7 +123,7 @@ async function asCampanhas(navegador, url, chamadasAoTrello, db) {
   await p.reload();
   const festa = cardDe(p, 'Festa na Praça');
   await festa.waitFor();
-  await festa.locator('.prod-atracao, .prod-leve-atracao').first().click();
+  await festa.locator('.prod-atracao, .prod-claquete-texto').first().click();
   const painel = p.getByRole('dialog');
   await painel.locator('.campanhas-do-card .campanha').first().waitFor();
   await painel.locator('.pa-arte').first().waitFor();
@@ -251,7 +251,7 @@ async function oBalaoDaCampanha(navegador, url, db, api) {
         assert.deepEqual(ligadas(), [campanha], `${nome}: a buscada vira a nova, ligada`);
         await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
         await painel.locator('.campanhas-do-card .campanha', { hasText: campanha }).waitFor({ state: 'detached' });
-        assert.deepEqual(await checksVerdes(p), [], `${nome}: nenhum check verde`);
+        await semCheckVerde(p, `${nome}`);
         assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${nome}: nada rola para o lado`);
         assert.deepEqual(erros, [], `${nome}: sem erro na página`);
         await ctx.close();

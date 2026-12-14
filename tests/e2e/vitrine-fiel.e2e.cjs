@@ -1,10 +1,10 @@
 // Ponta a ponta da fidelidade da Vitrine (#445), rodado à parte do vitest: `npm run e2e:vitrine-fiel`.
 //
 // A Vitrine (`#/vitrine`, só do administrador) tem de mostrar cada peça como o app mostra: o mesmo CSS, as mesmas
-// cores. O rabisco e a etiqueta dos novos moram em CSS que depende do lugar onde a peça fica (`.abas-cad`,
+// cores. A cor da aba e a etiqueta dos novos moram em CSS que depende do lugar onde a peça fica (`.abas-cad`,
 // `.espera-frase`); se a vitrine esquece o lugar, o traço sai preto e grosso. Confere, no claro e no escuro, no
 // computador e no celular:
-// (a) a aba escolhida (`AbaComRabisco`) tem a cor `--ultra` e o rabisco dela, o traço fino de 2,2 px na mesma cor;
+// (a) a aba escolhida (`AbaDaLista`) é sóbria: na cor `--tinta`, sem rabisco e sem laranja no número;
 // (b) o rabisco da `FraseAMao` é fino e na cor `--ultra`;
 // (c) a etiqueta dos novos e a "mudou" têm o fundo `--tinta` e a letra `--papel`, como na regra do app;
 // (d) nenhum elemento de nenhuma peça passa da caixa do cartão (nada vaza; numa área que rola de lado, conta a parte à
@@ -40,8 +40,7 @@ const medir = (p) =>
       return c;
     };
     const cor = (e, k) => (e ? getComputedStyle(e)[k] : null);
-    const aba = document.querySelector('#peca-AbaComRabisco .abas-cad button[aria-selected="true"]');
-    const tracoAba = aba?.querySelector('.sub path');
+    const aba = document.querySelector('#peca-AbaDaLista .abas-cad button[aria-selected="true"]');
     const frase = document.querySelector('#peca-criarPalco .frase .risco path');
     const novo = document.querySelector('#peca-EtiquetaDeNovo .cu-conversa-novos');
     const mudou = document.querySelector('#peca-EtiquetaMudou .cu-conversa-novos');
@@ -122,8 +121,8 @@ const medir = (p) =>
       tinta: tok('--tinta'),
       papel: tok('--papel'),
       abaCor: cor(aba, 'color'),
-      abaTraco: cor(tracoAba, 'stroke'),
-      abaLargura: cor(tracoAba, 'strokeWidth'),
+      abaConta: cor(aba?.querySelector('.rot b'), 'color'),
+      abaRisco: !!aba?.querySelector('svg.sub'),
       fraseTraco: cor(frase, 'stroke'),
       fraseLargura: cor(frase, 'strokeWidth'),
       novoFundo: cor(novo, 'backgroundColor'),
@@ -152,9 +151,9 @@ const medir = (p) =>
         const m = await medir(p);
         const onde = `${modo}, ${celular ? 'celular' : 'computador'}`;
         assert.ok(m.abaCor, `a aba escolhida existe (${onde})`);
-        assert.equal(m.abaCor, m.ultra, `a aba escolhida na cor --ultra (${onde})`);
-        assert.equal(m.abaTraco, m.ultra, `o rabisco da aba na cor --ultra (${onde})`);
-        assert.equal(parseFloat(m.abaLargura), 2.2, `o rabisco da aba fino (${onde})`);
+        assert.equal(m.abaCor, m.tinta, `a aba escolhida na cor --tinta (${onde})`);
+        assert.equal(m.abaConta, m.tinta, `a conta da aba escolhida sem laranja (${onde})`);
+        assert.equal(m.abaRisco, false, `a aba escolhida sem rabisco (${onde})`);
         assert.equal(m.fraseTraco, m.ultra, `o risco da FraseAMao na cor --ultra (${onde})`);
         assert.equal(parseFloat(m.fraseLargura), 2.2, `o risco da FraseAMao fino (${onde})`);
         assert.equal(m.novoFundo, m.tinta, `a etiqueta dos novos em tinta cheia (${onde})`);

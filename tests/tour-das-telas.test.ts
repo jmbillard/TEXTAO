@@ -54,6 +54,11 @@ describe('o catálogo dos tours das telas', () => {
       }
     expect(faltam).toEqual([]);
   });
+
+  it('#590: o tour da folha devolve o cursor ao texto quando sai; as outras telas não mexem no foco', () => {
+    expect(TOURS_DAS_TELAS.escrita.focoAoSair).toBe('.texto-escrita[contenteditable="true"]');
+    expect(TELAS_DO_TOUR.filter((t) => TOURS_DAS_TELAS[t].focoAoSair)).toEqual(['escrita']);
+  });
 });
 
 describe('o tour segue o papel', () => {
@@ -80,17 +85,49 @@ describe('o tour segue o papel', () => {
     expect(idsDe('producoes', 'editor')).not.toContain('pegar');
   });
 
+  // #591: os passos seguem o que a pessoa pode fazer na tela
+  it('na folha, quem veio aprovar começa pelo Aprovar e não recebe o escrever', () => {
+    const passos = passosDaTela('escrita', { pode: podeNoPapel('coordenador-de-promo'), demo: true });
+    expect(passos[0].id).toBe('aprovar');
+    // com o roteiro esperando a aprovação dela (o Aprovar na tela), o escrever, o tipo e o mandar saem
+    expect(passosNaTela(passos, () => true).map((p) => p.id)).toEqual(['aprovar', 'folha', 'artes', 'comentar']);
+    // no roteiro dela, sem nada para aprovar, a folha é de escrever
+    expect(passosNaTela(passos, (p) => p.id !== 'aprovar').map((p) => p.id)).toEqual(['folha', 'texto', 'tipo', 'artes', 'mandar', 'comentar']);
+  });
+
+  it('no Hoje, quem monta a pauta recebe o Montar e a edição de hoje, e não a Minha pauta', () => {
+    const paula = idsDe('hoje', 'produtor-edicao');
+    expect(paula.slice(0, 3)).toEqual(['dia', 'montar', 'edicao']);
+    expect(paula).not.toContain('pauta');
+    expect(idsDe('hoje', 'editor')).toContain('pauta');
+    expect(idsDe('hoje', 'editor')).not.toContain('montar');
+  });
+
+  it('na Pauta, quem não monta lê que a pauta é para ver e que quem escala é o Produtor da edição', () => {
+    expect(idsDe('pauta', 'designer').slice(0, 2)).toEqual(['semana', 'ver']);
+    expect(TOURS_DAS_TELAS.pauta.passos.find((p) => p.id === 'ver')!.texto).toMatch(/escala/);
+    expect(idsDe('pauta', 'editor')).toContain('ver');
+    expect(idsDe('pauta', 'produtor-edicao')).not.toContain('ver');
+  });
+
   it('o passo do recomeçar só existe na demonstração', () => {
     expect(idsDe('configuracao', 'admin', true)).toContain('recomecar');
     expect(idsDe('configuracao', 'admin', false)).not.toContain('recomecar');
+  });
+
+  it('#578: na demonstração, o Hoje termina no roteiro da demonstração, e não nos caminhos do topo; fora dela, nos caminhos', () => {
+    expect(idsDe('hoje', 'redator', true).at(-1)).toBe('roteiro-da-demonstracao');
+    expect(idsDe('hoje', 'redator', true)).not.toContain('caminhos');
+    expect(idsDe('hoje', 'redator', false).at(-1)).toBe('caminhos');
+    expect(idsDe('hoje', 'redator', false)).not.toContain('roteiro-da-demonstracao');
   });
 });
 
 describe('os passos que cabem na tela', () => {
   const passos = passosDaTela('hoje', { pode: () => true, demo: true });
   it('o passo sem a âncora na tela sai, e a ordem fica', () => {
-    const so = new Set(['dia', 'escrevendo', 'caminhos']);
-    expect(passosNaTela(passos, (p) => so.has(p.id)).map((p) => p.id)).toEqual(['dia', 'escrevendo', 'caminhos']);
+    const so = new Set(['dia', 'escrevendo', 'roteiro-da-demonstracao']);
+    expect(passosNaTela(passos, (p) => so.has(p.id)).map((p) => p.id)).toEqual(['dia', 'escrevendo', 'roteiro-da-demonstracao']);
   });
   it('são no máximo 6: os primeiros e o último', () => {
     expect(passos.length).toBeGreaterThan(MAXIMO_DE_PASSOS);
@@ -143,9 +180,12 @@ describe('qual é o tour da tela em que a pessoa está', () => {
 });
 
 describe('quando o tour da tela começa sozinho', () => {
-  it('na demonstração, na primeira visita da pessoa à tela', () => {
+  it('na demonstração, só o do Hoje, na primeira visita do visitante (#579)', () => {
     expect(comecaSozinho('hoje', { demo: true, vistos: [] })).toBe(true);
-    expect(comecaSozinho('pauta', { demo: true, vistos: ['hoje'] })).toBe(true);
+  });
+  it('na demonstração, nas outras telas, só pelo "?" (#579)', () => {
+    for (const tela of TELAS_DO_TOUR.filter((t) => t !== 'hoje')) expect(comecaSozinho(tela, { demo: true, vistos: [] }), tela).toBe(false);
+    expect(comecaSozinho('pauta', { demo: true, vistos: ['hoje'] })).toBe(false);
   });
   it('visto (ou pulado), não volta sozinho', () => {
     expect(comecaSozinho('hoje', { demo: true, vistos: ['hoje'] })).toBe(false);
@@ -155,7 +195,7 @@ describe('quando o tour da tela começa sozinho', () => {
   });
   it('sem tela, ou com o tour da revisão na frente, não começa', () => {
     expect(comecaSozinho(null, { demo: true, vistos: [] })).toBe(false);
-    expect(comecaSozinho('fila', { demo: true, vistos: [], ocupado: true })).toBe(false);
+    expect(comecaSozinho('hoje', { demo: true, vistos: [], ocupado: true })).toBe(false);
   });
 });
 

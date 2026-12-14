@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ehCardDeFilme, tituloDoFilmeNoCard } from '../src/modelo/filmeNoCard.ts';
+import { ehCardDeFilme, naColunaDosFilmes, tituloDoFilmeNoCard } from '../src/modelo/filmeNoCard.ts';
+import { PRACAS_DE_FABRICA } from '../src/modelo/pracas.ts';
 
 /* #522: o card do filme na coluna Filmes escreve "Título (ano)". */
 
@@ -31,5 +32,16 @@ describe('ehCardDeFilme', () => {
   it('o ligado a filme já entregue e o sem filme não são', () => {
     expect(ehCardDeFilme({ filme: true, etapa: 'entregue' })).toBe(false);
     expect(ehCardDeFilme({ etapa: 'entrada' })).toBe(false);
+  });
+});
+
+describe('naColunaDosFilmes', () => {
+  it('o card com a etiqueta dos filmes e o da prévia ficam na coluna dos Filmes', () => {
+    expect(naColunaDosFilmes({ claquete: 'Filme Inventado 20/12', etiquetasDoTrello: ['FILME'] }, PRACAS_DE_FABRICA)).toBe(true);
+    expect(naColunaDosFilmes({ claquete: 'Filme Inventado 20/12', daPrevia: true }, PRACAS_DE_FABRICA)).toBe(true);
+  });
+  it('o card da sessão de filme, ligado ao filme pelo anexo, fica na praça dele', () => {
+    expect(naColunaDosFilmes({ claquete: 'Sessão Fictícia 14/12 (P)', etiquetasDoTrello: ['PRODUZINDO'] }, PRACAS_DE_FABRICA)).toBe(false);
+    expect(naColunaDosFilmes({ claquete: 'Sessão Fictícia 14/12 (P)' }, PRACAS_DE_FABRICA)).toBe(false);
   });
 });

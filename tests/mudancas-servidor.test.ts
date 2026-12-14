@@ -60,6 +60,18 @@ describe('as mudanças do banco (#344)', () => {
     expect(m.novas()).toBeNull();
   });
 
+  it('a pauta publicada (#589): publicar e desfazer o dia avisam o dia, para o Hoje do editor reler na hora', () => {
+    const db = banco();
+    db.exec('CREATE TABLE escala_publicacoes (id TEXT PRIMARY KEY, dia TEXT, em TEXT, desfeita_em TEXT)');
+    const m = criarMudancas(db);
+    db.prepare("INSERT INTO escala_publicacoes (id, dia, em) VALUES ('pub1', '2026-12-12', 'agora')").run();
+    expect(m.novas()).toMatchObject({ pautas: ['2026-12-12'] });
+    db.prepare("UPDATE escala_publicacoes SET desfeita_em = 'depois' WHERE id = 'pub1'").run();
+    expect(m.novas()).toMatchObject({ pautas: ['2026-12-12'] });
+    db.prepare("UPDATE escala_publicacoes SET em = 'outra' WHERE id = 'pub1'").run();
+    expect(m.novas()).toBeNull();
+  });
+
   it('muitas de uma vez viram "todas"; a versão só cresce, também depois de uma nova subida', () => {
     const db = banco();
     const m = criarMudancas(db);

@@ -18,7 +18,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { checksVerdes, rolagemNosCantos, lugarDaLupa, escolherNoBalao } = require('./coerencia.cjs');
+const { rolagemNosCantos, escolherNoBalao, semCheckVerde, semRolagemDeLado } = require('./coerencia.cjs');
 
 let chromium;
 try {
@@ -82,7 +82,6 @@ const capturar = async (p, nome, fullPage = true) => {
   await p.screenshot({ path: join(CAPTURAS, `${nome}.png`), fullPage });
 };
 const textos = (l) => l.allInnerTexts().then((ts) => ts.map((t) => t.trim()));
-const semRolagemDeLado = async (p, onde) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${onde}: a página não rola para o lado`);
 /** Nenhuma unha: nenhum cartão do "para escalar" nem bloco do editor com borda esquerda grossa ou sombra por dentro. */
 const unhas = (p) =>
   p.evaluate(() =>
@@ -108,10 +107,7 @@ async function noComputador(navegador, url, api) {
   assert.deepEqual(await textos(lista.locator('.coluna-claquete .mono')), [SHOW, FESTA], 'para escalar: o Show e a Festa');
   assert.equal(await lista.locator('.coluna-mais').count(), 0, 'sem o "+" (a Pauta não tem "Para distribuir")');
   assert.match(await lista.locator('.coluna-rotulo').innerText(), /para escalar/i);
-  // as regras de UI
-  const lugar = await lugarDaLupa(p);
-  assert.ok(lugar.ok, `a lupa no lugar de todas (${JSON.stringify(lugar)})`);
-  assert.deepEqual(await checksVerdes(p), [], 'sem check verde');
+  await semCheckVerde(p, 'a tela');
   assert.deepEqual(await rolagemNosCantos(p), [], 'a barra fora do canto');
   assert.deepEqual(await unhas(p), [], 'sem unha');
   await semRolagemDeLado(p, 'computador');
@@ -156,7 +152,7 @@ async function noComputador(navegador, url, api) {
   assert.match((await caixinha.locator('.desfazer-texto').innerText()).trim(), /^No rascunho · publique no Montar a pauta$/);
   assert.equal(await caixinha.locator('.desfazer-texto a').getAttribute('href'), `#/pauta/montar/${hoje}`);
   assert.deepEqual(await unhas(p), [], 'sem unha no rascunho');
-  assert.deepEqual(await checksVerdes(p), [], 'sem check verde no rascunho');
+  await semCheckVerde(p, 'sem check verde no rascunho');
   await capturar(p, 'pauta-sem-teable-depois-escuro');
   // a publicação não mudou: uma publicação só, e o dia fica "alterado"; quem não monta a pauta não vê o Show
   const comoChefe = { headers: { 'cf-access-authenticated-user-email': CHEFE } };

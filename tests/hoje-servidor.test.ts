@@ -71,7 +71,7 @@ async function preparado() {
   const base = `http://localhost:${(servidor.address() as { port: number }).port}`;
   const como = (email: string) => (caminho: string, init: RequestInit = {}) => fetch(base + caminho, { ...init, headers: { 'cf-access-authenticated-user-email': email, 'content-type': 'application/json', ...init.headers } });
   const ana = como('ana@empresa.com');
-  return { db, ana, dora: como('dora@empresa.com'), pedidosAoTrello };
+  return { db, ana, dora: como('dora@empresa.com'), chefe: como('chefe@empresa.com'), pedidosAoTrello };
 }
 
 describe('a leitura do Hoje (#269)', () => {
@@ -220,6 +220,24 @@ describe('os Avisos do Hoje (#270)', () => {
     expect((await avisos(ana)).map((a) => a.id)).toEqual([mencao.id, alteracao.id]);
   });
 
+  it('#572: a versão nova do roteiro que fica com o card da Ana vira aviso ("V2"), e sai no ×; a primeira, não', async () => {
+    const { db, ana, dora, chefe, id } = await comAvisos();
+    const doc = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'LOC: HOJE' }] }] };
+    const meta = { claquete: 'Novela Sinfonia 20/12 SP', titulo: 'Novela Sinfonia', programa: 'Novela Sinfonia', praca: 'SP', revisar: ['redator'] };
+    const gravar = (m: Record<string, unknown>, revisao: number) => chefe('/api/roteiros/rot-sinfonia', { method: 'PUT', body: JSON.stringify({ roteiro: { id: 'rot-sinfonia', meta: m, doc, revisao, criadoEm: new Date().toISOString(), atualizadoEm: new Date().toISOString(), publico: true }, nArtes: 1 }) });
+    expect((await gravar(meta, 1)).ok).toBe(true);
+    db.prepare('UPDATE producoes SET roteiro_id = ? WHERE id = ?').run('rot-sinfonia', id);
+    expect((await gravar({ ...meta, versao: 2 }, 2)).ok).toBe(true);
+    const lista = await avisos(ana);
+    const versao = lista.find((a) => a.tipo === 'versao');
+    expect(versao).toMatchObject({ texto: 'V2', producao: id, claquete: 'Novela Sinfonia 20/12 SP' });
+    expect(JSON.stringify(lista)).not.toMatch(/V1|"A"/);
+    // a Dora não é designer do card: não recebe
+    expect((await avisos(dora)).some((a) => a.tipo === 'versao')).toBe(false);
+    expect((await ana('/api/inicio/avisos', { method: 'POST', body: JSON.stringify({ id: versao!.id }) })).status).toBe(200);
+    expect((await avisos(ana)).some((a) => a.tipo === 'versao')).toBe(false);
+  });
+
   it('quem não tem aviso recebe a lista vazia; o pedido sem id é recusado; quem não vê, é recusado', async () => {
     const { db, dora } = await comAvisos();
     expect(await avisos(dora)).toEqual([]);
@@ -268,6 +286,23 @@ describe('a marca "mudou" do Hoje (#271)', () => {
     expect((await ana('/api/producoes/arte', { method: 'POST', body: JSON.stringify({ producao: meu, arte: 'HOJE', acao: 'marcar' }) })).status).toBe(200);
     // a Dora mexe no card que chegou, que a Ana nunca abriu
     expect((await dora('/api/producoes/arte', { method: 'POST', body: JSON.stringify({ producao: chegou, arte: 'VINHETA', acao: 'marcar' }) })).status).toBe(200);
+    expect(await mudou(ana)).toEqual([]);
+  });
+
+  it('#572: o card em que ela entrou e nunca abriu ganha a marca do que outra pessoa mudou depois; abrir a tira', async () => {
+    const { db, ana, dora } = await preparado();
+    darPapel(db, 'ana@empresa.com', 'designer');
+    darPapel(db, 'dora@empresa.com', 'designer');
+    const h = (await (await ana('/api/inicio')).json()) as Inicio;
+    const chegou = h.chegou[0].id;
+    // a Ana pega o card do Chegou pelo Produzir, sem abri-lo
+    expect((await ana('/api/producoes/etapa', { method: 'POST', body: JSON.stringify({ producao: chegou, etapa: 'produzindo' }) })).status).toBe(200);
+    expect(await mudou(ana)).toEqual([]);
+    await depoisDeUmInstante();
+    expect((await dora('/api/producoes/arte', { method: 'POST', body: JSON.stringify({ producao: chegou, arte: 'VINHETA', acao: 'marcar' }) })).status).toBe(200);
+    expect(await mudou(ana)).toEqual([chegou]);
+    await depoisDeUmInstante();
+    expect((await abriu(ana, chegou)).status).toBe(200);
     expect(await mudou(ana)).toEqual([]);
   });
 

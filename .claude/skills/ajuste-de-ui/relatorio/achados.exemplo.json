@@ -1,0 +1,70 @@
+{
+  "tela": "Agenda de exemplo",
+  "modo": "auditar",
+  "data": "2026-01-15",
+  "base": "app de desenvolvimento, dados fictícios, 1440 e 390 px, claro e escuro",
+  "itens": [
+    {
+      "id": "F1",
+      "tipo": "bug",
+      "gravidade": "alta",
+      "titulo": "O menu da coluna não se alcança pelo teclado",
+      "onde": "Menu da coluna, em todas as larguras",
+      "oque": "O Enter abre o menu, mas o foco fica no botão e o Tab vai para trás dele. Os itens ficam fora do alcance do teclado.",
+      "regra": "Teclado (WCAG 2.1.1 e 2.4.3)",
+      "sugestao": "Ao abrir, levar o foco ao primeiro item do menu e prender o Tab nele; o `Esc` devolve o foco ao botão.",
+      "capturas": ["exemplo-1.svg"]
+    },
+    {
+      "id": "F2",
+      "tipo": "bug",
+      "gravidade": "media",
+      "titulo": "Texto longo vaza do cartão: <b>teste</b> & \"aspas\"",
+      "onde": "Cartão da lista, a 390 px",
+      "oque": "O título sem espaços (<script>alert(1)</script>) passa da caixa e gera rolagem lateral.",
+      "regra": "Nada vaza: texto longo quebra dentro da caixa",
+      "sugestao": "Quebrar no meio da palavra com `overflow-wrap: anywhere`.",
+      "capturas": ["exemplo-2.svg", "exemplo-3.svg"]
+    },
+    {
+      "id": "F3",
+      "tipo": "bug",
+      "gravidade": "baixa",
+      "titulo": "Foco do botão de recolher sai cortado",
+      "onde": "Barra lateral",
+      "oque": "O anel de foco perde o lado direito.",
+      "regra": "O foco fica sempre à vista",
+      "sugestao": "Dar folga de 4 px ao conteúdo da barra.",
+      "capturas": []
+    },
+    {
+      "id": "S1",
+      "tipo": "sugestao",
+      "gravidade": "media",
+      "titulo": "A linha \"sem responsável\" aparece em quase todo cartão",
+      "onde": "Cartão leve",
+      "oque": "A linha diz o que falta em 15 de 19 cartões e vira ruído.",
+      "regra": "Nem todo conceito ganha etiqueta",
+      "sugestao": "Sem responsável, sem a linha; o cartão aberto continua com o botão de ligar.",
+      "capturas": ["exemplo-1.svg"]
+    },
+    {
+      "id": "S2",
+      "tipo": "sugestao",
+      "gravidade": "baixa",
+      "titulo": "A busca sem resultado deixa o quadro em branco",
+      "onde": "Busca da tela",
+      "oque": "A mensagem fica no topo e o quadro some.",
+      "regra": "",
+      "sugestao": "Usar a peça de busca vazia no lugar do quadro.",
+      "capturas": []
+    }
+  ],
+  "aParte": [
+    "Subgrupo e praças: já estão com outro agente.",
+    "Contraste do `?` dos atalhos: coberto pelo ticket de tokens."
+  ],
+  "naoRodou": [
+    "e2e:temas nos dez temas: o servidor de demonstração não subiu nesta máquina."
+  ]
+}

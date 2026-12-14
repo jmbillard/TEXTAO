@@ -21,7 +21,7 @@ if (!nomes.length) {
 }
 
 // A mais pesada primeiro, para a cauda da rodada não esperar por ela.
-const PRIMEIRAS = ['producoes', 'menus-sem-sombra', 'configuracao', 'lista-reescreve', 'pauta'];
+const PRIMEIRAS = ['producoes', 'escrita', 'card-texto', 'menus-sem-sombra', 'configuracao', 'lista-reescreve', 'pauta'];
 nomes.sort((a, b) => (PRIMEIRAS.includes(b) ? 1 : 0) - (PRIMEIRAS.includes(a) ? 1 : 0) || PRIMEIRAS.indexOf(a) - PRIMEIRAS.indexOf(b));
 
 const limite = Math.max(1, Number(process.env.E2E_JUNTAS) || 3);

@@ -12,7 +12,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { checksVerdes } = require('./coerencia.cjs');
+const { semCheckVerde } = require('./coerencia.cjs');
 const { temasDaRodada } = require('./variantes.cjs');
 
 let chromium, devices;
@@ -39,7 +39,7 @@ async function semUnha(p, onde) {
       .filter(Boolean),
   );
   assert.deepEqual(unhas, [], `${onde}: sem "unha"`);
-  assert.deepEqual(await checksVerdes(p), [], `${onde}: sem check verde`);
+  await semCheckVerde(p, `${onde}`);
 }
 const capturar = async (p, nome) => CAPTURAS && p.screenshot({ path: join(CAPTURAS, `${nome}.png`) });
 

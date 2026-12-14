@@ -160,7 +160,8 @@ O passo em que o Roteiro escrito no PROMeiro é aprovado ou reprovado pelo **apr
 de novo) → **aprovado**. Ao reprovar, o aprovador pode deixar **comentários** presos aos trechos, um motivo geral ou
 nada. A aprovação faz a **Produção** nascer, ligada ao roteiro: na Entrada da arte e na Pauta, **para escalar**; com o
 Trello conectado, o card nasce lá também. O texto mudado depois de aprovado vira uma versão nova, que pede aprovação
-de novo, e a Produção continua onde está. O roteiro que chega de fora não passa por ela (ADR 0013).
+de novo, e a Produção continua onde está. O roteiro que chega de fora não passa por ela (ADR 0013): a Produção dele
+nasce no Enviar da revisão, com o card no Trello quando há o Trello, e só no PROMeiro quando não há (#584).
 No servidor (#426), aprovar põe a cópia na fila (o roteiro que a arte revisa, "herdado": a Produção já existe, e a
 revisão leva as artes a ela, ao card quando há) e faz a Produção nascer na Entrada da praça do roteiro, com as artes do
 texto aprovado. Com o Trello, o card nasce na lista de entrada da praça (o envio de sempre) e a ligação fica guardada;
@@ -389,12 +390,22 @@ avisa na arte e na marca, para quem revisa acertar; nada se limpa sozinho.
 mão na lista da revisão, no card aberto, no Hoje e na marca do texto do roteiro, que acompanha na hora quem marca.
 **Entregue vale como pronto** (#382): o card entregue conta todas as artes como prontas, marcadas ou não, porque a
 equipe muitas vezes arrasta o card para Entregue sem marcar nada. A regra é só da leitura do PROMeiro: entregar não
-marca nada, nem aqui nem no checklist do card no Trello, e o card que sai de Entregue conta de novo o que foi de fato
-marcado. A exceção é o arrasto direto da **Entrada para a Entregue**, nas Produções (decisão do usuário, 09/12/2026): ele marca como feitas todas as artes pendentes, como marcar à mão (no PROMeiro e no checklist do card no Trello), e põe quem arrastou como designer se o card não tem nenhum. Se todas as artes já estavam feitas, o card só muda de coluna: não marca nada e não põe designer. A contagem "N de M prontas" (e o "1/3 artes" curto) aparece só enquanto o card não foi entregue, um contador
+marca nada, nem aqui nem no checklist do card no Trello, e o card que sai de Entregue (o **Reabrir**, também o da
+alteração nova, #568) conta de novo o que foi de fato marcado. A exceção é o arrasto direto da **Entrada para a Entregue**, nas Produções (decisão do usuário, 09/12/2026): ele marca como feitas todas as artes pendentes, como marcar à mão (no PROMeiro e no checklist do card no Trello), e põe quem arrastou como designer se o card não tem nenhum. Se todas as artes já estavam feitas, o card só muda de coluna: não marca nada e não põe designer. A **conta das artes** ("N de M") aparece só enquanto o card não foi entregue, um contador
 só para o app todo (`contaAsProntas`): no card, na revisão, no Hoje, nas Produções e na Pauta ("Arte OK"). A
 **Arquivada** também vale como pronto, como a Entregue (#395). No card entregue, sem o contador, o "N no texto · M a
 produzir" fica no title do rótulo "Artes" (#395).
 _Evitar_: GC, letreiro (no código), item
+
+**Conta das artes** (#248, #569):
+Quantas artes do card estão prontas, um número só em toda tela, com as artes do pedido e as alterações juntas, escrito
+sempre "N de M": "3 de 5". Onde o texto traz a palavra, ela concorda com o total ("0 de 1 arte", "3 de 5 artes"). É a
+mesma no quadro, no card leve, no card aberto, na revisão, na Fila, no Chegou, na Pauta e na linha do tempo, e uma função
+só a escreve (`contaDasArtes`, `src/modelo/alteracoes.ts`). No card aberto e na revisão, a conta de todas fica na cabeça
+das artes, e cada lista (as artes do pedido e as Alterações) mostra a parte dela no rótulo, embaixo. No card entregue e
+no arquivado não há conta (#382: Entregue vale como pronto): a barra do card leve fica cheia e sem o número, e onde vai a
+palavra fica só o total ("5 artes").
+_Evitar_: "3/5", "N de M prontas", "#4 artes" (as escritas de antes)
 
 **Palpite de arte** (#464):
 O trecho da escrita que parece arte e não foi sublinhado. Só sugere: o sublinhado continua sendo a regra, e o palpite
@@ -429,9 +440,12 @@ A forma da arte (cartão, rodapé, lettering, foto…), guardada no acervo pela 
 A tela inicial de todos (#269, a spec #268), na raiz (`#/`), no lugar da Fila como entrada; quem não tem o OK continua
 na tela de espera. "Hoje" é o primeiro caminho do topo, com o calendário, e o logo leva a ele. A tela é uma mesa de
 **blocos do Hoje**, escolhidos pelas permissões da pessoa (nunca pelo nome do papel): duas colunas de trabalho e, à
-direita, os **Avisos** (#270) e a **Fila** (quantos roteiros esperam a revisão, com o Revisar). No celular, uma coluna
-só: os Avisos primeiro, os blocos e a Fila no fim, e o topo mostra só os caminhos que o papel usa (os outros ficam no
-computador). Os do Designer (de quem atribui arte): **Meus cards** e **Chegou**. A lupa do topo busca nos blocos.
+direita, os **Avisos** (#270) e a Minha escala. No celular, uma coluna só: os Avisos primeiro e os blocos depois, e o
+topo mostra só os caminhos que o papel usa (os outros ficam no computador). Os do Designer (de quem atribui arte):
+**Meus cards** e **Chegou**. A lupa do topo busca nos blocos. A **Fila** não mora no corpo do Hoje: é o número na aba
+"Fila" do topo (ver **Fila**). Na vista do designer, a mesa vira o **Hoje em colunas** (hoje-colunas, depois da linha
+de cabeças do #561): Demandas | Chegou | Avisos no computador, as Demandas e, ao lado, os Avisos em cima do Chegou no
+tablet, e uma coluna só no celular, sem caixa atrás dos grupos; a data do título abre a **Sua semana**.
 _Evitar_: início, dashboard, painel, tela inicial (como nome da tela)
 
 **Precisa de você** (no Hoje):
@@ -470,9 +484,11 @@ os botões à direita). Clicar no item abre o card aberto universal.
 _Evitar_: widget, seção
 
 **Avisos do Hoje**:
-A coluna dos avisos da pessoa no Hoje (#270): as **menções** na conversa do card (vistas ou não) e as **alterações
-pedidas** por outra pessoa nos cards em que ela é designer (as pedidas de uma vez, um aviso só), dos últimos 14 dias,
-o mais novo primeiro. Cada aviso diz quem, quando e o card; o clique leva ao card (a menção, com a conversa aberta). O
+A coluna dos avisos da pessoa no Hoje (#270), o lugar único da lista do que muda nos cards dela (#572): as
+**menções** na conversa do card (vistas ou não), as **alterações pedidas** por outra pessoa nos cards em que ela é
+designer (as pedidas de uma vez, um aviso só) e a **versão nova do roteiro** que ficou com um desses cards (a V2
+aprovada, a letra B: "Helena passou o roteiro para a V2"; a primeira nunca é aviso), dos últimos 14 dias, o mais novo
+primeiro. A marca no card (o "mudou", a alteração aberta) só aponta para cá. Cada aviso diz quem, quando e o card; o clique leva ao card (a menção, com a conversa aberta). O
 aviso continua ali mesmo com o card na tela e depois de a conversa ser vista: sai só no ×, com o desfazer, e a escolha
 fica lembrada por pessoa. O aviso ao designer do pedido avulso não repete a alteração que ele trouxe. Sem nenhum, o
 bloco fecha a vaga e a coluna some (no celular, os Avisos vêm antes dos blocos).
@@ -483,9 +499,15 @@ O bloco das Produções em que a pessoa é designer, ainda por entregar, pelo pr
 toque), o prazo, o copiar da saída da arte e o **Entregar**, com a caixinha do desfazer de sempre. Entregue, o card sai
 do bloco. Não confundir com o filtro **meus cards** das Produções (a mesma ideia, numa tela de todos os cards).
 
+**Demandas** (no Hoje):
+Os seus cards no Hoje do designer (#561), no lugar dos Meus cards: as Produções em que a pessoa é designer, ainda por
+entregar, como o card leve das Produções, empilhados direto no fundo da tela, na primeira coluna. Sem o Entregar no card: marcar as artes,
+copiar a saída e entregar ficam no card aberto. O Produzir do Chegou traz o card para as Demandas.
+_Evitar_: tarefas, pendências
+
 **Chegou** (no Hoje):
 O bloco da Entrada sem designer, nas praças em que a pessoa pega, pelo prazo, com quando cada card chegou e o
-**Produzir**: o card vai para os Meus cards, com o desfazer.
+**Produzir**: o card vai para os Meus cards, com o desfazer. Na vista do designer, para as **Demandas**.
 
 **Minha pauta** (no Hoje):
 O bloco do Editor (#272) com o **hoje do editor**: a **união** das claquetes dele na pauta do dia (na ordem da pauta)
@@ -503,13 +525,17 @@ ao ar neles, pelo dia ("na pauta amanhã", "vai ao ar qua 2/12"), sem o que já 
 Os blocos do Produtor do design (#274), de quem atribui arte e cuida da escala da arte (as permissões `producoes` e
 `escala-arte`), ao lado dos Meus cards. **Panorama**: os números da **equipe inteira** (as atrasadas, as sem designer,
 as em Produzindo e as **entregues hoje**) e, embaixo, as atrasadas, a mais atrasada primeiro; o card que já está
-inteiro noutro bloco da pessoa vira a **linha curta** ("seu", que leva aos Meus cards; "sem designer", ao Sem designer),
-e o card de quem está ausente hoje diz isso. **A equipe hoje**: as pessoas da arte pela **escala da arte** de hoje (o
-turno com as horas, a troca e o plantão valendo; a folga, as férias), com a **carga** de cada uma (as em andamento, as
-atrasadas e a barrinha das Produções); quem está ausente hoje com card atrasado vem primeiro. **Sem designer**: a Entrada
+inteiro noutro bloco da pessoa vira a **linha curta** ("seu", "sem designer"), e o toque nela abre o card (#573), como
+no item inteiro; o card de quem está ausente hoje diz isso. O número "sem designer" leva às Produções com o filtro "sem
+designer" ligado (#573). **A equipe hoje**: as pessoas da arte pela **escala da arte** de hoje (o turno com as horas, a
+troca e o plantão valendo; a folga, as férias), com o **trabalho** de cada uma (#573, no lugar do "em andamento" do
+#274: os cards **na Entrada** à parte dos **produzindo**, as atrasadas, a conta das artes, "2 de 5 artes", e a barrinha
+das Produções); o card com dois designers conta para cada um, e a linha diz com quem ("1 card com Duda"). Em cima, o
+**total da equipe**, com cada card uma vez (o dividido também), que fecha com o "produzindo" do Panorama. Quem está
+ausente hoje com card atrasado vem primeiro. **Sem designer**: a Entrada
 sem designer (o Chegou do Designer, no lugar dele), com o **Atribuir** (o balão do "+" dos designers do card aberto,
-com o dia e a carga de cada um) e o **Produzir** lado a lado, os dois com o desfazer. As regras são `panoramaDoDia` e
-`equipeDoDia` (`src/modelo/hoje.ts`).
+com o dia e a carga de cada um) e o **Produzir** lado a lado, os dois com o desfazer. As regras são `panoramaDoDia`,
+`equipeDoDia` e `trabalhoDaEquipe` (`src/modelo/hoje.ts`).
 
 **Hoje na edição**, **Amanhã** e **Ausências** (no Hoje):
 Os blocos do Produtor da edição (#275), de quem monta a pauta (a permissão `pauta`), ao lado da Minha pauta (que ele
@@ -524,6 +550,15 @@ com o **Montar**, e as **claquetes sem Produção** (as de fora no Teable e as d
 Os atalhos do Montar só aparecem para quem monta a pauta (#286). **Ausências** (que chegaram): as ausências marcadas
 por outra pessoa nos últimos 7 dias, que ainda valem, com o motivo, o período, a observação e quem marcou. As regras são
 `edicaoDoDia`, `pautaDeAmanha` e `ausenciasQueChegaram` (`src/modelo/hoje.ts`).
+
+**Sua semana** (no Hoje):
+A escala de 21 dias da pessoa numa tabela (#561, hoje-colunas), que abre pela data do título do Hoje do designer
+("sexta, 4 de dezembro · 14h–23h"): de ontem em diante (hoje é sempre o segundo dia), uma linha por pessoa, a sua
+primeiro e a da equipe embaixo, recolhida de início. O plantão e a folga em destaque; o filtro "só folgas e plantões"
+deixa só eles. Montada como a Agenda (a pastilha do dia e a coluna de cada dia); quantos dias cabem por tela sai da
+largura (14 no computador, 7 no tablet e no celular), com as setas. Ontem vem da escala da equipe (a Minha escala
+começa hoje). Embaixo, os **próximos plantões** (com a supervisão), as **próximas folgas** e as **férias** nos dias da
+Minha escala, e o **Escala da equipe**. No lugar da Minha escala na vista do designer. Sem escala, a data aparece sem o turno e não abre.
 
 **Minha escala** (no Hoje):
 O bloco de quem é da arte ou da edição (#320): os **21 dias** da pessoa a partir de hoje (#323), agrupados por semana de
@@ -567,12 +602,29 @@ Entregue vale como pronto); na edição, marca a claquete como editada (depois, 
 Hoje é a seta "Entregar →"; no card aberto, o botão escrito.
 _Evitar_: Entreguei, Editei
 
+**Sair do card** (o botão):
+Tira só quem clicou do card em produção (no card do Trello também), no pé do card aberto, ao lado do Entregar (#567).
+Os outros designers ficam, e o card fica em Produzindo com eles; sem mais ninguém, o card volta para a Entrada (a regra
+da etapa). É o mesmo do clique na sua bolinha do card (#520). Não aparece no card entregue. No pé, é o botão de texto,
+para não parecer o "cancelar" do Entregar ao lado. A caixinha diz "Você saiu de <claquete>"; o desfazer põe você de
+volta. No card leve, a seta para trás.
+_Evitar_: Voltar para a Entrada, na arte (o nome antigo, que fazia o Sair do card e o Reabrir juntos, #110; nas
+Produções da edição, a volta do estado continua com esse nome)
+
+**Reabrir** (o botão):
+Volta o card entregue ao trabalho (#567): a Produção vai para a Entrada (no Trello, o card volta para a entrada da
+praça) com todos os designers no lugar, e o card reaparece nas Demandas deles. É o único botão do pé do card entregue.
+A caixinha diz "Você reabriu <claquete>"; o desfazer devolve o card à Entregue, com a entrega de antes. A mesma regra
+reabre o card entregue que recebe uma **Alteração** nova (#568). Não confundir com o Reabrir de um caso das Duplicadas.
+_Evitar_: Voltar para a Entrada, na arte
+
 **Mudou** (a marca, no Hoje):
 A etiqueta "mudou" no card dos blocos do Hoje (#271) que outra pessoa mudou (ou o aviso do Trello) depois
-da última vez que a pessoa abriu o card: o PROMeiro guarda, por pessoa, quando ela abriu cada card (o card aberto
-universal, de qualquer tela, ao abrir e ao fechar), e conta as mudanças da linha do tempo pelo instante em que soube
-delas. O que a própria pessoa mudou não conta, abrir o projeto no After também não, e o card que ela nunca abriu não tem
-marca. Abrir o card (pela claquete ou pelo aviso) tira a marca. É a mesma etiqueta do "novo" (a `EtiquetaDeNovo`), no
+da última vez que a pessoa abriu o card ou, no card dela que ela nunca abriu, depois que ela entrou nele como designer
+(#572: pelo Produzir, pelo Atribuir ou pelo "+"): o PROMeiro guarda, por pessoa, quando ela abriu cada card (o card
+aberto universal, de qualquer tela, ao abrir e ao fechar), e conta as mudanças da linha do tempo pelo instante em que
+soube delas. O que a própria pessoa mudou não conta, abrir o projeto no After também não, e o card em que ela nunca
+entrou nem abriu não tem marca. Abrir o card (pela claquete ou pelo aviso) tira a marca. É a mesma etiqueta do "novo" (a `EtiquetaDeNovo`), no
 mesmo lugar. Fica só no Hoje. (A arte que mudou no Trello ou no card já usou a mesma marca na revisão, #364; saiu no
 #487: a **Mudança de arte** não marca mais "mudou", e o legado não aparece.)
 _Evitar_: atualizado, alterado (a **alteração** é o pedido de mudança na arte)
@@ -580,6 +632,11 @@ _Evitar_: atualizado, alterado (a **alteração** é o pedido de mudança na art
 **Fila**:
 A lista de roteiros por dia de exibição para revisar e mandar ao Trello. Só roteiros: os filmes da grade não entram.
 É também o nome do caminho do topo que abre a tela (antes "No Trello"); na mesma tela, embaixo, fica a **Agenda**.
+Para quem revisa, a aba "Fila" do topo leva o número de roteiros para revisar, em todas as telas (hoje-colunas), com a
+frase na dica ("3 roteiros para revisar · o mais antigo chegou há 2 h"); com a fila vazia, o número some.
+Desde o #571, a conta (e a tecla R) deixa de fora o roteiro que herdou a Produção (#426) quando ela já foi entregue: ele
+continua na lista da Fila, e o card diz **falta revisar** (no Chegou do Hoje e no card aberto), com o caminho para a
+revisão. O Produzir continua livre antes da revisão.
 
 **Agenda**:
 A seção de baixo da tela da Fila: os cards da semana, dia a dia, pelo **critério da agenda** (antes "No Trello").
@@ -624,7 +681,7 @@ Quanto da arte foi feito com IA, de 0 a 4: 0 é sem IA (a não marcada); de 1 a 
 marca, no card aberto ou na janela do After, e o clique sobe um nível (depois do 4, volta a sem IA); com Roteiro ligado,
 fica nele; sem roteiro, fica na Produção e passa para o Roteiro quando ele for ligado. O card leva o maior nível das
 artes ao Trello e à produção da arte só no envio e na versão nova, e a arte entra no acervo com o dela. Na tela, a
-**estrelinha** com o número do nível ao lado.
+**estrelinha** com o número do nível ao lado; a linha do tempo e o controle dizem a mesma escala, "nível 3 de 4" (as faixas ficam no Trello e no Teable).
 _Evitar_: porcentagem de IA, nível de IA
 
 **Não produzir (✕)**:
@@ -642,9 +699,10 @@ frase, e pode pedir uma ação, mas não segura a tela (diferente do **tour da r
 roteiro de exemplo). Tem o seu cada uma destas: Hoje, Roteiros, a folha de escrita, a Fila, a revisão, as Produções,
 o card aberto, a Pauta, o Montar a pauta, os Filmes e a Configuração. Segue o papel: a pessoa só recebe os passos do
 que vê e pode fazer. O **"Tour desta tela"** reabre: um botão só (#436), no "?" da tela e no menu do perfil (que vale
-também no celular, onde o "?" não aparece); na Fila e na revisão do computador, ele abre o **tour da revisão**. Só na
-**demonstração** ele começa sozinho, na primeira visita de cada
-pessoa a cada tela; visto ou pulado, fica guardado no servidor, por pessoa e por tela, e o recomeçar zera.
+também no celular, onde o "?" não aparece); na Fila e na revisão do computador, ele abre o **tour da revisão**. Fora da
+**demonstração**, nenhum começa sozinho, e o visto fica guardado no servidor, por pessoa e por tela. Na demonstração
+(#579), só o do Hoje começa sozinho, uma vez por visitante: o visto é do visitante, guardado no navegador dele, e vale
+para todas as pessoas fictícias que ele escolher; o recomeçar zera o do navegador de quem recomeçou.
 _Evitar_: tutorial, onboarding, ajuda
 
 **Roteiro de exemplo**:
@@ -673,9 +731,10 @@ _Evitar_: padrão, apelido
 O gênero da atração (Novela, Esporte, Filme, Variedades…), a coluna `categoria` da tabela de atrações do Teable, lida e
 mudada na ficha da atração (Configuração › Atrações), com o filtro por categoria e o grupo "sem categoria". Entra no
 caminho da **base da edição**: sem ela, o caminho aparece com "CATEGORIA?" marcado e não se copia. Não é o **acervo da
-atração** (dentro de uma categoria há os três acervos). A atração nova do projeto do Padeiro leva a categoria que já
-existe e bate com o tipo do envio (sem caixa, acentos, espaços nem símbolos: "  séries " liga a SERIES); sem categoria
-igual, fica sem categoria e nenhuma opção nova nasce. A atração que já existe não muda de categoria.
+atração** (dentro de uma categoria há os três acervos). A atração nova do projeto do Padeiro leva uma categoria que já
+existe (sem caixa, acentos, espaços nem símbolos: "  séries " liga a SERIES): a do tipo de projeto, que o Padeiro manda
+no envio (FIM DE ANO → INSTITUCIONAL), e, sem ela entre as opções, a que bate com o tipo; sem nenhuma, fica sem
+categoria e nenhuma opção nova nasce. A atração que já existe não muda de categoria.
 _Evitar_: tipo da atração, gênero (no código)
 
 **Base da edição**:
@@ -837,6 +896,15 @@ A **praça Filmes** fica **marcada** como a dos filmes (#365), uma só: o card q
 filme, e o card da prévia fica nela; outra praça com regra de etiqueta não vira filme. A coleção salva antes da marca a
 ganha na praça FILMES sem opção no Trello com a regra "tem a etiqueta".
 Na tela, a criação mostra "sem opção no Trello"; no Pedido avulso, elas vêm no seletor depois das praças.
+As **letras** da praça (#560) são as duas letras do selo, com o ícone que o admin escolhe: aparecem no card, na
+Configuração e nos títulos das Produções. São outra coisa que a **sigla**, a chave da praça no Trello, no banco, nas
+pessoas e no n8n, que não muda: a FILMES tem as letras FI. Duas praças não têm as mesmas letras. O nome, o ícone e as
+letras se editam na Configuração; quem não escolheu fica com os de fábrica. O filtro das Produções mostra as letras
+de cada praça (VT, não o nome VTs) ou, se a Configuração escolher, o ícone; a escolha vale para todos e, sem ela, são as
+letras. Cada palavra da regra e do "também lida como" é uma só, mesmo com espaço ("RIO VT").
+A regra **pelo campo do card** (#560, a praça internacional): a claquete não diz a praça, que vem só da opção do campo
+Praça do card no Trello. O card sem a opção fica na praça padrão. Só a praça do Trello tem essa regra, e essa praça
+não pode ser a padrão. A IN salva antes com a regra pela claquete é lida assim.
 _Evitar_: região, emissora; bloco a mais (os Filmes e os VTs são praças)
 
 **Configuração**:
@@ -916,9 +984,14 @@ _Evitar_: integração, fonte (sozinha), dependência
 **Demonstração** (instância de demonstração):
 O PROMeiro sem conectores (#428, ADR 0013), para mostrar a quem não é da equipe: sobe com `DEMO=1`, num container e
 num banco à parte, com os **dados de partida** (atrações, pessoas, escala, roteiros em todos os estados, Produções em
-todas as etapas e a Pauta), todos inventados e postos pelo próprio PROMeiro, nunca por conectores falsos. Entra-se com
+todas as etapas e a Pauta), todos inventados e postos pelo próprio PROMeiro, nunca por conectores falsos. As datas e a
+escala da arte contam a partir do dia em que ela começa (#581): em qualquer dia da semana há gente da arte trabalhando,
+uma pessoa de folga e uma de plantão. Entra-se com
 a **senha da demonstração** e a escolha de uma das **pessoas fictícias**; a etiqueta "demonstração" fica no topo de
-toda tela. **Recomeçar** (Configuração › Sistema, só o administrador) volta aos dados de partida. Nenhum nome real
+toda tela, e embaixo da barra do topo fica o **roteiro da demonstração** (#578): a ordem do fluxo, do roteiro escrito
+ao recomeçar, uma pessoa por passo, com o botão que troca para ela e abre a tela do passo (não é um roteiro do
+PROMeiro; o visitante fecha e reabre). **Recomeçar** (Configuração › Sistema e o menu do perfil, só o administrador, também no celular) volta aos
+dados de partida; quem está dentro em outra janela lê o aviso de que ela recomeçou antes de a tela mudar (#586). Nenhum nome real
 aparece nela (#436): o tipo de arte do logo se chama "Logo da emissora" só ali (o vocabulário do PROMeiro de verdade
 não muda), e os **Filmes** não aparecem (a agenda e o banco de filmes vêm do Teable; a prévia, do n8n).
 _Evitar_: sandbox, staging, homologação, ambiente de teste
@@ -953,7 +1026,7 @@ _Evitar_: tabela designers (como fonte), cadastro do Teable
 **Demonstração**:
 A instância do PROMeiro sem nenhum conector, com dados fictícios, um **recomeçar** na Configuração e a marca
 "demonstração" na tela. Nunca usa conectores falsos (ADR 0013). Não é o **roteiro de exemplo** do tour.
-Nela, o **tour da tela** começa sozinho na primeira visita de cada pessoa a cada tela (#434).
+Nela, só o **tour da tela** do Hoje começa sozinho, uma vez por visitante (#434, #579); os outros, pelo "?".
 _Evitar_: demo, ambiente de teste, sandbox, conector falso
 
 **Administrador**:
@@ -1453,14 +1526,14 @@ grade. A tela abre com **o que couber** expandido (no máximo 3): primeiro as qu
 sobrando, as recolhidas também (nunca abre toda fechada). O card mostra o **redator** e o **editor** do Roteiro ligado
 (a meta dele; sem o Roteiro, nada). O **prazo** do card é só o definido (#222), com dia e hora; sem ele, "sem
 prazo", discreto, e quem define clica ali mesmo. A **exibição nunca é prazo**: vem à parte e menor ("exibe qua 2/12"),
-e o "atrasou" vem só do prazo. Os cards seguem o prazo e, sem prazo, a exibição (só para a ordem). O "Entregar" e o "Voltar
-para a Entrada" são setas para os lados, na mesma linha; o "Produzir" continua escrito.
+e o "atrasou" vem só do prazo. Os cards seguem o prazo e, sem prazo, a exibição (só para a ordem). O "Entregar" e a volta
+(o **Sair do card** ou o **Reabrir**, #567) são setas para os lados, na mesma linha; o "Produzir" continua escrito.
 #217, #282: os blocos dos **Filmes** e dos **VTs** vêm das praças sem opção no Trello, na ordem das praças, com as
 mesmas colunas, a mesma grade e a mesma rolagem (só abrem com lugar sobrando depois das outras). Cada card fica num
 bloco só, com ou sem designer: o card da prévia nos Filmes, o VT nos VTs, o resto na praça (o Produzir não muda o bloco). Os
 filtros **sem designer** e **meus cards** (as pílulas ao lado do da campanha) valem na tela inteira e ficam lembrados por
 pessoa; ligados juntos, mostram os de um ou de outro. "Meus cards" acha a Produção para todos os designers dela. No
-card, a volta e a entrega são "← Entrada" e "Entregar →"; o prazo só aparece quando existe, e a exibição fica só no card
+card, a volta e a entrega são "← Sair do card" (ou "← Reabrir", no entregue) e "Entregar →"; o prazo só aparece quando existe, e a exibição fica só no card
 aberto. Os designers vêm com o ícone de pessoa.
 #350: os Filmes e os VTs são **praças**: só no agrupamento por praça têm o bloco (e o grupo) deles; por designer, o
 card de filme ou de VT vai para o designer que pegou (sem designer, para o Sem designer), e por atração, para a
@@ -1481,6 +1554,13 @@ editando é Produzindo, editada é Entregue (os últimos 3 dias). "Produzir", "�
 Por atração; a lupa busca nas claquetes lidas. O clique abre o card aberto universal, no ponto de vista do editor. A
 regra é `telaDaEdicao` (`src/modelo/producoesDaEdicao.ts`).
 _Evitar_: quadro, kanban, board (o quadro é do Trello); faixa da praça (o nome de antes do #119); "ao ar" como prazo
+
+**Subgrupo** (de uma coluna das Produções):
+O que divide os cards dentro de uma coluna da tela de produções do designer: o **dia**, o **status** ou a **etapa**;
+sem subgrupo, a coluna é uma lista só, na ordem que a pessoa deixou. Cada coluna tem o dela, escolhido no menu ⋮ da
+coluna e lembrado por pessoa (pedido de 12/12/2026; antes era um só para a tela toda, na Dock, e essa escolha antiga
+vale em toda coluna que ainda não tem a dela). A etapa só existe com o "Separar em etapas automaticamente" desligado
+(a coluna inteira, com as três etapas juntas); ligado, as etapas já são colunas e a coluna volta ao subgrupo padrão.
 
 **Campanha**:
 Um conjunto de **Produções** com um nome ("Lançamento Avenida Carona"), para ver junto as peças de um mesmo esforço
@@ -1791,8 +1871,8 @@ aparece com card nela. É só leitura: o status muda pelo card, e soltar um card
 O pedido de arte feito direto nas Produções, sem roteiro, por quem é da arte, da edição ou Produtor (ex.: os chromas
 de uma atração, um ajuste pedido pela edição). Começa como rascunho, com a claquete, a praça e ao menos uma arte, e é
 **Arte nova** ou **Alteração**. Ao salvar, ou é **juntado a uma Produção** que já existe, da mesma atração e da mesma praça
-(a Arte nova vai para as artes do pedido, a Alteração para a lista de Alterações; a entregue volta para a Entrada), ou vira
-uma Produção nova, com o card no Trello. A claquete igual à de uma Produção aberta na mesma praça só pode ser juntada.
+(a Arte nova vai para as artes do pedido, a Alteração para a lista de Alterações; a entregue é reaberta, pela regra do
+**Reabrir**), ou vira uma Produção nova, com o card no Trello. A claquete igual à de uma Produção aberta na mesma praça só pode ser juntada.
 O rascunho não se perde (#289): é guardado por pessoa (com os anexos já enviados) e volta igual depois de sair das
 Produções; some quando o card é criado ou juntado, ou quando a pessoa o **descarta** (com o desfazer).
 A praça do pedido pode ser também uma sem opção no Trello (#282: **Filmes** e **VTs**, depois das praças no seletor),
@@ -1801,11 +1881,16 @@ claquete que não começa com ele. Os dois ficam no Trello com a praça que a cl
 _Evitar_: pedido na Entrada, demanda, correção
 
 **Alteração** (no card aberto universal, #234):
-O pedido de mudança numa Produção, numa lista própria ("Alterações"), separada das artes do pedido, com o contador
-("0 de 2"), a marca de pronta (com o desfazer) e uma **nota** opcional, escrita no mesmo balão de comentário da escrita.
+O pedido de mudança numa Produção, numa lista própria ("Alterações"), separada das artes do pedido, com a parte dela
+na **conta das artes** ("0 de 2"), a marca de pronta (com o desfazer) e uma **nota** opcional, escrita no mesmo balão de comentário da escrita.
 Não tem ligação com a arte alterada. Inclui quem atribui arte e quem edita as chamadas (o editor só inclui alteração).
 No Trello, é um item do checklist das artes com "ALTERAÇÃO: " na frente, e é por esse prefixo que a leitura de volta a
 mantém na lista; o PROMeiro é o dono, e o Trello que falha só traz o aviso. Na API das Produções, vem à parte das artes.
+Toda alteração nova num card entregue o volta para a Entrada pela regra do **Reabrir** (#568), por qualquer caminho: o
+"+ alteração" do card, o da Pauta e o **Pedido avulso** juntado. Os designers ficam, o card reaparece nas Demandas
+deles com o aviso da alteração, e a alteração nova fica aberta, sem riscar. No card que não está entregue, a etapa não
+muda. A alteração **aberta** (pedida e ainda sem marcar) aparece no card leve como a etiqueta "alteração" ("2
+alterações"), só no card que tem (#572); o pedido em si fica nos **Avisos do Hoje**.
 _Evitar_: refação, correção (a **Correção de grafia** é outra coisa), arte nova (a arte do pedido é outra coisa)
 
 **Mudança de arte** (#337, #338, #339, #347, #487, ADR 0014):
@@ -2237,7 +2322,9 @@ endereço (o **seletor de área** da linha do logo virou o **ver como** do Admin
 **por estado** (uma lista agrupada, boa no celular), lembrada por pessoa e por área, sem aviso. O administrador vê no
 Editor os roteiros **de todos**, com o filtro **"de quem"** (uma pessoa, pelo nome do cadastro). Em **"Roteiros"** (o
 Redator), as abas são duas: **Meus** (só os roteiros da pessoa: os que ela escreve e aqueles em que é a redatora, sem o
-"de quem") e **Todos** (o ciclo de todo mundo, com o "de quem"; só para quem vê os roteiros de todos). O que antes eram
+"de quem") e **Todos** (o ciclo de todo mundo, com o "de quem"; só para quem lê os roteiros de todos: quem tem a
+permissão "roteiros de todos" e a equipe de arte, que atribui arte e só lê). Quem vê a Todos e não tem roteiro seu
+entra direto nela, depois de a lista carregar; quem tem, na Meus. O que antes eram
 as abas "da equipe", "sendo escritos" e "enviados" vem dos estados do ciclo (que filtram ao toque) e do filtro
 **escritos no PROMeiro**. Na linha do logo, os
 **caminhos do topo**, na mesma ordem em todas as áreas (#231): **Fila · Produções · Filmes · Roteiros · Campanhas**,
@@ -2264,7 +2351,7 @@ O roteiro aberto de qualquer lugar (o card aberto, o card resumido, a Fila, a Pa
 roteiros", com endereço próprio, `#/redator/r/<id>`): desde o #248, é a mesma tela da **revisão**, só com o que cada um
 pode fazer: quem revisa edita; quem é da edição e quem não pode editar só lê ("só leitura"). A lateral fica à direita,
 com a claquete preta, a Produção e as pessoas, as **Artes** num bloco só ("Do pedido" e "Alterações", a pronta
-riscada, "3 de 4 prontas"), os caminhos e os blocos de decupagem. O título mostra a claquete inteira, com o código das
+riscada, a **conta das artes** "3 de 5"), os caminhos e os blocos de decupagem. O título mostra a claquete inteira, com o código das
 versões. O voltar leva para de onde a pessoa veio.
 _Evitar_: tela do roteiro, detalhe, leitura (a tela é uma só)
 

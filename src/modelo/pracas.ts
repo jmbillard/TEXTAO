@@ -8,15 +8,21 @@
    sem importar nada. */
 
 /** Como a praça aparece no nome da claquete: termina em uma das palavras (" SP") ou começa por uma delas ("RIO "); ou,
-    só na praça sem opção no Trello (#282), o card tem uma das etiquetas ("FILMES"). */
+    só na praça sem opção no Trello (#282), o card tem uma das etiquetas ("FILMES"); ou, só na praça do Trello (#560),
+    "pelo campo do card": a claquete não diz a praça, que vem só da opção do campo Praça do card (sem palavras). */
 export interface RegraDaPraca {
-  onde: 'fim' | 'comeco' | 'etiqueta';
+  onde: 'fim' | 'comeco' | 'etiqueta' | 'campo';
   palavras: string[];
 }
 
 export interface Praca {
+  /** A chave da praça em todo lugar (as listas do Trello, o banco, as pessoas, o n8n): não muda. */
   sigla: string;
   nome: string;
+  /** #560: as duas letras do selo da praça (no card, na Configuração), à parte da sigla ("FI" é a FILMES). */
+  letras: string;
+  /** #560: o nome do ícone do selo (um do `Icone`). */
+  icone: string;
   /** A que vale quando nenhuma regra bate (uma só). */
   padrao: boolean;
   /** Sem regra, a praça só é reconhecida pela sigla e pelo "também lida como" (a padrão, em geral). */
@@ -46,16 +52,63 @@ const sem = { entrada: '', saida: '', opcao: '' };
     do Rio; os VTs antes do Rio: "RIO VT …" é VT). Os Filmes e os VTs (#282) são praças sem opção no Trello: só os
     blocos das Produções; os Filmes antes das regras da claquete, para o card da prévia nunca ir para uma praça. Valem enquanto nenhuma coleção de praças foi salva na Configuração. */
 export const PRACAS_DE_FABRICA: readonly Praca[] = Object.freeze([
-  { sigla: 'G5', nome: 'G5', padrao: true, regra: null, tambem: ['REDE', 'MG', 'DF', 'PE'], ...sem },
-  { sigla: 'FILMES', nome: 'Filmes', padrao: false, regra: { onde: 'etiqueta', palavras: ['FILMES', 'FILME'] }, tambem: [], ...sem, semOpcao: true, filmes: true },
-  { sigla: 'VTS', nome: 'VTs', padrao: false, regra: { onde: 'comeco', palavras: ['VT', 'RIO VT'] }, tambem: [], ...sem, semOpcao: true },
-  { sigla: 'RJ', nome: 'Rio', padrao: false, regra: { onde: 'comeco', palavras: ['RIO'] }, tambem: [], ...sem },
-  { sigla: 'SP', nome: 'São Paulo', padrao: false, regra: { onde: 'fim', palavras: ['SP'] }, tambem: [], ...sem },
-  { sigla: 'IN', nome: 'Internacional', padrao: false, regra: { onde: 'fim', palavras: ['IN', 'INTER', 'INTERNACIONAL'] }, tambem: ['INTER', 'INTERNACIONAL'], ...sem },
+  { sigla: 'G5', nome: 'G5', letras: 'G5', icone: 'tela', padrao: true, regra: null, tambem: ['REDE', 'MG', 'DF', 'PE'], ...sem },
+  { sigla: 'FILMES', nome: 'Filmes', letras: 'FI', icone: 'filme', padrao: false, regra: { onde: 'etiqueta', palavras: ['FILMES', 'FILME'] }, tambem: [], ...sem, semOpcao: true, filmes: true },
+  { sigla: 'VTS', nome: 'VTs', letras: 'VT', icone: 'camera', padrao: false, regra: { onde: 'comeco', palavras: ['VT', 'RIO VT'] }, tambem: [], ...sem, semOpcao: true },
+  { sigla: 'RJ', nome: 'Rio', letras: 'RJ', icone: 'pino', padrao: false, regra: { onde: 'comeco', palavras: ['RIO'] }, tambem: [], ...sem },
+  { sigla: 'SP', nome: 'São Paulo', letras: 'SP', icone: 'pino', padrao: false, regra: { onde: 'fim', palavras: ['SP'] }, tambem: [], ...sem },
+  // #560: a Internacional vem só do campo Praça do card no Trello (a opção "Internacional" é lida pelo "também lida como")
+  { sigla: 'IN', nome: 'Internacional', letras: 'IN', icone: 'megafone', padrao: false, regra: { onde: 'campo', palavras: [] }, tambem: ['INTER', 'INTERNACIONAL'], ...sem },
 ] satisfies Praca[]);
+
+/** O ícone de quem não escolheu (o de antes do #560). */
+export const ICONE_DA_PRACA = 'pino';
+
+/** As letras de fábrica da sigla: as da praça de fábrica ou, sem ela, as duas primeiras da sigla. */
+export const letrasDeFabrica = (sigla: string) => PRACAS_DE_FABRICA.find((p) => p.sigla === sigla)?.letras ?? sigla.slice(0, 2);
+/** O ícone de fábrica da sigla: o da praça de fábrica ou o pino. */
+export const iconeDeFabrica = (sigla: string) => PRACAS_DE_FABRICA.find((p) => p.sigla === sigla)?.icone ?? ICONE_DA_PRACA;
+
+/** As letras escritas como o selo aceita: maiúsculas, letras e números, até duas. */
+export const letrasDoTexto = (t: string) =>
+  String(t ?? '')
+    .toUpperCase()
+    .normalize('NFD')
+    .replace(/[^A-Z0-9]/g, '')
+    .slice(0, 2);
+
+/** O que há de errado com as letras da praça (#560): "são duas letras", "Rio já usa RJ"; '' quando estão certas. */
+export function problemaDasLetras(praca: Pick<Praca, 'sigla' | 'letras'>, todas: readonly Pick<Praca, 'sigla' | 'nome' | 'letras'>[]): string {
+  if (!/^[A-Z0-9]{2}$/.test(praca.letras)) return 'são duas letras';
+  const dona = todas.find((o) => o.sigla !== praca.sigla && o.letras === praca.letras);
+  return dona ? `${dona.nome} já usa ${praca.letras}` : '';
+}
+
+/** Como a praça aparece no selo (#560): o nome, as letras e o ícone; a sigla que nenhuma praça tem, ela mesma com o pino. */
+export function seloDaPraca(sigla: string, pracas: readonly Praca[] = pracasRegistradas()): Pick<Praca, 'nome' | 'letras' | 'icone'> {
+  const p = pracaDaSigla(pracas, sigla);
+  return p ? { nome: p.nome, letras: p.letras, icone: p.icone } : { nome: sigla, letras: sigla, icone: ICONE_DA_PRACA };
+}
+
+/** #560: como o filtro das Produções mostra as praças, para todos (a escolha é da Configuração, junto das praças, na
+    PRACAS_NO_FILTRO): as duas letras do selo ("VT") ou o ícone dele. */
+export type PracasNoFiltro = 'letras' | 'icone';
+/** A escolha salva; nada salvo (a configuração de antes da escolha) ou ilegível são as letras. */
+export const pracasNoFiltroDe = (v: unknown): PracasNoFiltro => (v === 'icone' ? 'icone' : 'letras');
+
+/** A praça na pílula do filtro das Produções: as letras do selo (as mesmas do card) ou, com a escolha do ícone, o ícone
+    dele, com o nome e as letras para o `title` e o `aria-label`. */
+export function pracaNoFiltro(sigla: string, noFiltro: PracasNoFiltro = pracasNoFiltroRegistrado(), pracas: readonly Praca[] = pracasRegistradas()): Pick<Praca, 'nome' | 'letras'> & { icone?: string } {
+  const s = seloDaPraca(sigla, pracas);
+  return { nome: s.nome, letras: s.letras || '—', ...(noFiltro === 'icone' ? { icone: s.icone } : {}) };
+}
 
 /** As praças que dizem a praça da claquete e têm opção no campo Praça do Trello: todas, menos as sem opção (#282). */
 export const pracasDoTrello = (pracas: readonly Praca[]): Praca[] => pracas.filter((p) => !p.semOpcao);
+
+/** #560: uma palavra da regra ou do "também lida como" como se guarda: sem caixa nem acento, com os espaços em um só
+    ("rio  vt" → "RIO VT"). Uma palavra pode ter espaço: cada uma é um chip. */
+export const palavraDaPraca = (t: string) => comparavel(t).replace(/\s+/g, ' ');
 
 const escapar = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const comparavel = (s: string) =>
@@ -106,10 +159,10 @@ function bate(regra: RegraDaPraca, claquete: string): boolean {
 
 /** A praça da claquete (a sigla): a primeira, na ordem, cuja regra bate; sem regra que bata, a primeira cujo "também
     lida como" termina a claquete (" BH"); nenhuma, a padrão. (Com as de fábrica, só a padrão tem "também lida como":
-    "RIO SHOW REDE" continua do Rio.) */
+    "RIO SHOW REDE" continua do Rio.) A praça "pelo campo do card" (#560, a IN) não sai da claquete. */
 export function reconhecerPraca(claquete: string, pracas: readonly Praca[] = pracasRegistradas()): string {
   const c = String(claquete ?? '').trim();
-  const doTrello = pracasDoTrello(pracas);
+  const doTrello = pracasDoTrello(pracas).filter((p) => p.regra?.onde !== 'campo');
   const pelaRegra = doTrello.find((p) => p.regra && bate(p.regra, c));
   const peloTambem = pelaRegra ? null : doTrello.find((p) => bate({ onde: 'fim', palavras: p.tambem }, c));
   return (pelaRegra ?? peloTambem ?? pracaPadrao(pracas)).sigla;
@@ -225,7 +278,13 @@ export function pracasDeFabrica(env: Ambiente = {}): Praca[] {
   }));
 }
 
-const textos = (v: unknown) => (Array.isArray(v) ? v.map((x) => comparavel(String(x ?? ''))).filter(Boolean) : []);
+const textos = (v: unknown) => (Array.isArray(v) ? v.map((x) => palavraDaPraca(String(x ?? ''))).filter(Boolean) : []);
+
+/** A praça que só pode vir do campo Praça do card (#560): a IN (INTER), que tem opção no Trello. A regra "termina em" e a
+    "começa com" não valem para ela. */
+export function soPeloCampo(p: { sigla: string; semOpcao?: boolean }): boolean {
+  return !p.semOpcao && (p.sigla === 'IN' || p.sigla === SIGLA_ANTIGA.IN);
+}
 
 /** Uma praça salva, com o que faltar preenchido; null se não tem sigla. */
 export function pracaSalva(v: unknown): Praca | null {
@@ -236,14 +295,25 @@ export function pracaSalva(v: unknown): Praca | null {
   const r = o.regra as Record<string, unknown> | null | undefined;
   const palavras = textos(r?.palavras);
   const semOpcao = o.semOpcao === true;
-  // "tem a etiqueta" é só da praça sem opção no Trello (#282)
-  const onde = r?.onde === 'fim' || r?.onde === 'comeco' || (r?.onde === 'etiqueta' && semOpcao) ? r.onde : null;
+  // "tem a etiqueta" é só da praça sem opção no Trello (#282); "pelo campo do card", só da praça do Trello (#560)
+  const lida = r?.onde === 'fim' || r?.onde === 'comeco' || (r?.onde === 'etiqueta' && semOpcao) || (r?.onde === 'campo' && !semOpcao) ? r.onde : null;
+  // #560: a Internacional salva antes, com a regra pela claquete, passa a vir do campo do card; as palavras dela seguem
+  // no "também lida como", que lê a opção do Trello
+  const internacionalAntiga = soPeloCampo({ sigla, semOpcao }) && (lida === 'fim' || lida === 'comeco');
+  const onde = internacionalAntiga ? 'campo' : lida;
+  const tambem = textos(o.tambem);
+  // #560: o JSON salvo antes das letras e do ícone fica com os de fábrica da sigla
+  const letras = letrasDoTexto(String(o.letras ?? ''));
+  const icone = String(o.icone ?? '').trim();
   return {
     sigla,
     nome: String(o.nome ?? '').trim() || sigla,
-    padrao: o.padrao === true && !semOpcao,
-    regra: onde && palavras.length ? { onde, palavras } : null,
-    tambem: textos(o.tambem),
+    letras: letras.length === 2 ? letras : letrasDeFabrica(sigla),
+    icone: /^[a-z][a-z0-9-]{0,40}$/.test(icone) ? icone : iconeDeFabrica(sigla),
+    // a praça que vem do campo do card não é a padrão: o card sem o campo cairia nela mesma
+    padrao: o.padrao === true && !semOpcao && onde !== 'campo',
+    regra: onde === 'campo' ? { onde, palavras: [] } : onde && palavras.length ? { onde, palavras } : null,
+    tambem: internacionalAntiga ? [...tambem, ...palavras.filter((w) => !tambem.includes(w))] : tambem,
     entrada: String(o.entrada ?? '').trim(),
     saida: String(o.saida ?? '').trim(),
     opcao: semOpcao ? '' : String(o.opcao ?? '').trim(),
@@ -267,7 +337,15 @@ export function pracasDaConfiguracao(env: Ambiente = {}): Praca[] {
   const lidas = (Array.isArray(salvas) ? salvas : []).map(pracaSalva).filter((p): p is Praca => !!p);
   const unicas = lidas.filter((p, i) => lidas.findIndex((o) => o.sigla === p.sigla) === i);
   if (!unicas.some((p) => !p.semOpcao)) return pracasDeFabrica(env);
-  const padrao = unicas.find((p) => p.padrao) ?? unicas.find((p) => !p.semOpcao)!;
+  // #560: a padrão salva que deixou de valer (a praça "pelo campo do card") volta à de fábrica
+  const perdeuAPadrao = !unicas.some((p) => p.padrao) && (salvas as { padrao?: unknown }[]).some((s) => s?.padrao === true);
+  const daFabrica = PRACAS_DE_FABRICA.find((p) => p.padrao)!.sigla;
+  const podeSerPadrao = (p: Praca) => !p.semOpcao && p.regra?.onde !== 'campo';
+  const padrao =
+    unicas.find((p) => p.padrao) ??
+    (perdeuAPadrao ? unicas.find((p) => p.sigla === daFabrica && podeSerPadrao(p)) : undefined) ??
+    unicas.find(podeSerPadrao) ??
+    unicas.find((p) => !p.semOpcao)!;
   const filmes = pracaDosFilmesSalva(unicas);
   return unicas.map((p) => {
     const { filmes: _marca, ...semAMarca } = p;
@@ -307,12 +385,18 @@ export const pracasParaONavegador = (pracas: readonly Praca[]): Praca[] => praca
    elas chegarem ou sem servidor, valem as de fábrica. O servidor não registra nada: passa as praças da configuração
    de agora a cada chamada. */
 let registradas: readonly Praca[] = PRACAS_DE_FABRICA;
+let noFiltroRegistrado: PracasNoFiltro = 'letras';
 
-/** Registra as praças (as do servidor); null ou vazio volta às de fábrica. */
-export function registrarPracas(pracas: readonly unknown[] | null | undefined) {
+/** Registra as praças (as do servidor); null ou vazio volta às de fábrica. `noFiltro`: a escolha do filtro das
+    Produções (#560), que vem junto; sem ela, as letras. */
+export function registrarPracas(pracas: readonly unknown[] | null | undefined, noFiltro?: unknown) {
   const lidas = pracasDaConfiguracao({ PRACAS: JSON.stringify(pracas ?? []) });
   registradas = pracas?.length && lidas.length ? lidas : PRACAS_DE_FABRICA;
+  noFiltroRegistrado = pracasNoFiltroDe(noFiltro);
 }
+
+/** Como o filtro das Produções mostra as praças, registrado com elas (#560). */
+export const pracasNoFiltroRegistrado = (): PracasNoFiltro => noFiltroRegistrado;
 
 /** As praças registradas no navegador (as de fábrica, até o servidor mandar as dele). */
 export const pracasRegistradas = (): readonly Praca[] => registradas;

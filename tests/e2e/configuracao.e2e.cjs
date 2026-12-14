@@ -72,7 +72,7 @@
 //
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:configuracao
 // Com CAPTURAS=pasta, grava as capturas de cada tela (densidade 2).
-const { movimentoDaVaga, rolagemNosCantos, vagaSemSalto } = require('./coerencia.cjs');
+const { movimentoDaVaga, rolagemNosCantos, vagaSemSalto, semRolagemDeLado, escolherNoBalao, valorDoBalao, opcoesDoBalao } = require('./coerencia.cjs');
 const assert = require('node:assert/strict');
 const { mkdirSync, mkdtempSync } = require('node:fs');
 const { tmpdir } = require('node:os');
@@ -255,8 +255,8 @@ async function recomecar(app, { excecoes }) {
   CAMPOS[0].options = [...OPCOES];
   await app.mudarConfiguracao(
     excecoes
-      ? { PRACAS: null, LIGADO_A_MAO: null, TRELLO_CAMPO_PRACA: null, TRELLO_LISTA_G5: 'lRJ', TRELLO_SAIDA_G5: 'lRJs', TRELLO_SAIDA_IN: '' }
-      : { PRACAS: null, LIGADO_A_MAO: null, TRELLO_CAMPO_PRACA: null, TRELLO_LISTA_G5: null, TRELLO_SAIDA_G5: null, TRELLO_SAIDA_IN: null },
+      ? { PRACAS: null, PRACAS_NO_FILTRO: null, LIGADO_A_MAO: null, TRELLO_CAMPO_PRACA: null, TRELLO_LISTA_G5: 'lRJ', TRELLO_SAIDA_G5: 'lRJs', TRELLO_SAIDA_IN: '' }
+      : { PRACAS: null, PRACAS_NO_FILTRO: null, LIGADO_A_MAO: null, TRELLO_CAMPO_PRACA: null, TRELLO_LISTA_G5: null, TRELLO_SAIDA_G5: null, TRELLO_SAIDA_IN: null },
   ).antigaFechada;
 }
 
@@ -273,7 +273,6 @@ async function abrir(navegador, url, opcoes, { email = LIA, hash = '#/configurac
   await p.goto(`${url}${hash}`);
   return { ctx, p, erros };
 }
-const semRolagemDeLado = async (p, onde) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${onde}: a página não rola para o lado`);
 const fundoEscuro = (p) =>
   p.evaluate(() => {
     const [r, g, b] = getComputedStyle(document.body).backgroundColor.match(/\d+/g).map(Number);
@@ -298,6 +297,24 @@ const resumo = async (p, secao = PRACAS) => (await p.locator(`${secao} .cfg-esta
 const excecoes = (p, secao = PRACAS) => textos(p.locator(`${secao} .cfg-exc:not(.saindo .cfg-exc) .cfg-exc-texto strong`));
 const barra = async (p) => ((await p.locator('.cfg-barra').count()) ? (await p.locator('.cfg-barra-n').textContent()).trim() : '');
 const regra = (p, sigla) => p.locator(`.cfg-praca[data-sigla="${sigla}"]`);
+/** #560: a caixa de chips do campo (o campo é a entrada dela, pelo rótulo), os chips à vista e trocar todos: o Backspace
+    no campo vazio tira o último, e o Enter cria cada um. */
+const caixaDeChips = (entrada) => entrada.locator('xpath=ancestor::div[contains(@class, "chips")][1]');
+const chipsDe = (entrada) => caixaDeChips(entrada).locator('.key').evaluateAll((ks) => ks.map((k) => k.textContent.trim()));
+async function trocarChips(entrada, palavras) {
+  while (await caixaDeChips(entrada).locator('.key').count()) await entrada.press('Backspace');
+  for (const w of palavras) {
+    await entrada.fill(w);
+    await entrada.press('Enter');
+  }
+}
+/** Cola o texto no campo (o evento de colar do navegador, com a área de transferência dele). */
+const colar = (entrada, texto) =>
+  entrada.evaluate((el, t) => {
+    const dt = new DataTransfer();
+    dt.setData('text/plain', t);
+    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+  }, texto);
 const ordem = (p) => p.locator('.cfg-praca').evaluateAll((ls) => ls.map((l) => l.dataset.sigla));
 
 async function noComputador(navegador, url, app, tema) {
@@ -325,10 +342,12 @@ async function noComputador(navegador, url, app, tema) {
   assert.equal(await resumo(p), '6 praças · tudo ligado');
   assert.equal(await p.locator(`${PRACAS} .cfg-exc:not(.saindo .cfg-exc)`).count(), 0);
   assert.deepEqual(await ordem(p), ['G5', 'FILMES', 'VTS', 'RJ', 'SP', 'IN']);
-  assert.deepEqual(await textos(regra(p, 'G5').locator('.cfg-regra > *')), ['quando a claquete não diz', 'também REDE MG DF PE', 'FESTA 3/11 → G5']);
-  // #282: os Filmes e os VTs, praças sem opção no Trello, com a regra delas e a marca; os VTs antes do RJ
-  assert.deepEqual(await textos(regra(p, 'FILMES').locator('.cfg-regra > *')), ['tem a etiqueta FILMES ou FILME', 'FESTA 3/11 + FILMES → FILMES']);
-  assert.deepEqual(await textos(regra(p, 'VTS').locator('.cfg-regra > *')), ['começa com VT ou RIO VT', 'VT FESTA 3/11 → VTS']);
+  assert.deepEqual(await textos(regra(p, 'G5').locator('.cfg-regra > *')), ['G5', 'quando a claquete não diz', 'também REDE, MG, DF, PE', 'FESTA 3/11 → G5']);
+  // #282: os Filmes e os VTs, praças sem opção no Trello, com a regra delas e a marca; os VTs antes do RJ. #560: o nome
+  // antes da regra, e o selo e o exemplo com as letras
+  assert.deepEqual(await textos(regra(p, 'FILMES').locator('.cfg-regra > *')), ['Filmes', 'tem a etiqueta FILMES ou FILME', 'FESTA 3/11 + FILMES → FI']);
+  assert.deepEqual(await textos(regra(p, 'VTS').locator('.cfg-regra > *')), ['VTs', 'começa com VT ou RIO VT', 'VT FESTA 3/11 → VT']);
+  assert.deepEqual(await textos(p.locator(`${PRACAS} .cfg-praca .cfg-sigla`)), ['G5', 'FI', 'VT', 'RJ', 'SP', 'IN']);
   assert.deepEqual(await textos(p.locator('.cfg-praca .cfg-marca.sem-opcao')), ['sem opção no Trello', 'sem opção no Trello']);
   // nada sobreposto na ponta da linha: o "padrão" e o "regra" da G5 lado a lado (ou um embaixo do outro), em toda largura
   for (const largura of [1440, 1100, 900]) {
@@ -340,8 +359,9 @@ async function noComputador(navegador, url, app, tema) {
     assert.ok(caixas.every((c) => c.r <= linha + 0.5), `a ${largura} px, nada passa da linha`);
   }
   await p.setViewportSize({ width: 1440, height: 1000 });
-  assert.deepEqual(await textos(regra(p, 'RJ').locator('.cfg-regra > *')), ['começa com RIO', 'RIO FESTA 3/11 → RJ']);
-  assert.deepEqual(await textos(regra(p, 'IN').locator('.cfg-regra > *')), ['termina em IN ou INTER ou INTERNACIONAL', 'também INTER INTERNACIONAL', 'FESTA 3/11 IN → IN']);
+  assert.deepEqual(await textos(regra(p, 'RJ').locator('.cfg-regra > *')), ['Rio', 'começa com RIO', 'RIO FESTA 3/11 → RJ']);
+  // #560: a IN vem do campo Praça do card no Trello, sem o "também" nem o exemplo da claquete
+  assert.deepEqual(await textos(regra(p, 'IN').locator('.cfg-regra > *')), ['Internacional', 'a praça do campo Praça do card no Trello']);
   assert.equal(await regra(p, 'G5').locator('.cfg-marca.padrao').count(), 1);
   assert.equal(await barra(p), '');
   await semRolagemDeLado(p, `computador ${nome}, tudo ligado`);
@@ -391,7 +411,7 @@ async function noComputador(navegador, url, app, tema) {
   await regra(p, 'SP').locator('.cfg-ed.regra').click();
   const editor = regra(p, 'SP').locator('.cfg-editor');
   await editor.waitFor();
-  await editor.getByLabel('Palavras da regra').fill('SP PAULISTA');
+  await trocarChips(editor.getByLabel('Palavras da regra'), ['SP', 'PAULISTA']);
   assert.deepEqual(await textos(regra(p, 'SP').locator('.cfg-ed.regra')), ['termina em SP ou PAULISTA']);
   await regra(p, 'RJ').locator('.cfg-alca').dragTo(regra(p, 'SP'));
   // o arrastar do HTML (o Chromium do Playwright arrasta); as setas na alça são o mesmo caminho pelo teclado
@@ -404,21 +424,24 @@ async function noComputador(navegador, url, app, tema) {
   await semRolagemDeLado(p, `computador ${nome}, regras editadas`);
   await capturar(p, `05-regras-editadas-${nome}`);
 
-  // conferir com erro: IN também termina em SP, que já é de SP. Nada é salvo
+  // conferir com erro: RJ passa a terminar em SP, que já é de SP. Nada é salvo (#560: a IN não serve, a regra pela
+  // claquete dela é lida "pelo campo do card")
   await regra(p, 'SP').locator('.cfg-editor .botao', { hasText: 'Pronto' }).click();
-  await regra(p, 'IN').locator('.cfg-ed.regra').click();
-  await regra(p, 'IN').locator('.cfg-editor').getByLabel('Palavras da regra').fill('IN SP');
+  await regra(p, 'RJ').locator('.cfg-ed.regra').click();
+  await escolherNoBalao(regra(p, 'RJ').getByRole('button', { name: 'De onde vem a praça' }), 'fim');
+  await trocarChips(regra(p, 'RJ').locator('.cfg-editor').getByLabel('Palavras da regra'), ['RIO', 'SP']);
   await p.locator('.cfg-barra-salvar').click();
   const dialogo = p.locator('.cfg-modal');
   await dialogo.locator('h2', { hasText: 'Não dá para salvar' }).waitFor();
-  assert.deepEqual(await textos(dialogo.locator('.cfg-checks li.erro')), ['IN: termina em IN ou SP"SP" já é a regra de SP. Use outra palavra.']);
+  assert.deepEqual(await textos(dialogo.locator('.cfg-checks li.erro')), ['RJ: termina em RIO ou SP"SP" já é a regra de SP. Use outra palavra.']);
   assert.equal(await dialogo.locator('.botao.primario').isDisabled(), true);
   await capturar(p, `06-conferir-erro-${nome}`);
   await dialogo.locator('.botao', { hasText: 'Voltar' }).click();
   const eu0 = await p.evaluate(() => fetch('/api/eu').then((r) => r.json()));
   assert.deepEqual(eu0.pracas.map((x) => x.sigla), ['G5', 'FILMES', 'VTS', 'RJ', 'SP', 'IN'], 'nada foi salvo');
-  await regra(p, 'IN').locator('.cfg-editor').getByLabel('Palavras da regra').fill('IN INTER INTERNACIONAL');
-  await regra(p, 'IN').locator('.cfg-editor .botao', { hasText: 'Pronto' }).click();
+  await escolherNoBalao(regra(p, 'RJ').getByRole('button', { name: 'De onde vem a praça' }), 'comeco');
+  await trocarChips(regra(p, 'RJ').locator('.cfg-editor').getByLabel('Palavras da regra'), ['RIO']);
+  await regra(p, 'RJ').locator('.cfg-editor .botao', { hasText: 'Pronto' }).click();
   assert.equal(await barra(p), '3 mudanças');
 
   // conferir certo: o que muda; salvar vale na hora
@@ -463,8 +486,8 @@ async function novaPraca(navegador, url, app, tema) {
   assert.equal(await p.locator('.cfg-mais').count(), 0, 'uma praça nova por vez');
   await linha.getByLabel('Sigla da praça nova').fill('sp');
   assert.equal(await linha.getByLabel('Sigla da praça nova').inputValue(), 'SP');
-  assert.equal(await linha.getByLabel('Palavras da regra').inputValue(), 'SP');
-  await linha.getByLabel('Palavras da regra').fill('PAULISTA');
+  assert.deepEqual(await chipsDe(linha.getByLabel('Palavras da regra')), ['SP']);
+  await trocarChips(linha.getByLabel('Palavras da regra'), ['PAULISTA']);
   assert.equal(await barra(p), '1 mudança');
   // a sigla repetida: a conferência recusa e nada é salvo
   await p.locator('.cfg-barra-salvar').click();
@@ -475,7 +498,7 @@ async function novaPraca(navegador, url, app, tema) {
   await dialogo.locator('.botao', { hasText: 'Voltar' }).click();
 
   await linha.getByLabel('Sigla da praça nova').fill('MG');
-  await linha.getByLabel('Palavras da regra').fill('MG');
+  await trocarChips(linha.getByLabel('Palavras da regra'), ['MG']);
   await linha.getByLabel('Nome da praça nova').fill('Minas');
   assert.deepEqual(await textos(linha.locator('.cfg-exemplo')), ['FESTA 3/11 MG → MG']);
   // a G5 também lia MG: o exemplo dela continua dela
@@ -519,7 +542,7 @@ async function novaPraca(navegador, url, app, tema) {
   assert.deepEqual(CAMPOS[0].options.map((o) => o.value.text), ['G5', 'SP', 'RJ', 'IN', 'MG']);
   assert.equal(await p.locator('.cfg-praca.nova').count(), 0);
   assert.deepEqual(await ordem(p), ['G5', 'FILMES', 'VTS', 'RJ', 'SP', 'IN', 'MG']);
-  assert.deepEqual(await textos(regra(p, 'MG').locator('.cfg-regra > *')), ['termina em MG', 'FESTA 3/11 MG → MG']);
+  assert.deepEqual(await textos(regra(p, 'MG').locator('.cfg-regra > *')), ['Minas', 'termina em MG', 'FESTA 3/11 MG → MG']);
   assert.equal(await resumo(p), '7 praças · tudo ligado');
   // o aviso do n8n continua na tela depois de salvar
   assert.deepEqual(await textos(p.locator('.cfg-n8n strong')), ['O n8n ainda não conhece MG']);
@@ -949,6 +972,232 @@ async function filmesNoCelular(navegador, url, tema) {
   console.log(`ok: filmes no celular ${nome}: a linha de estado, a praça, as sessões agrupadas e a leitura, só consulta`);
 }
 
+/** #560, claro e escuro: o nome, o ícone e as duas letras de SP, editados no editor da praça (as letras repetidas
+    avisam, o "no card" mostra o selo), conferidos e salvos; o selo do card leve das Produções muda junto. A IN mostra
+    que vem do campo Praça do card. No celular (390 px), a lista e o card, só consulta. */
+async function seloDaPraca(navegador, url, app, tema) {
+  const nome = tema === 'dark' ? 'escuro' : 'claro';
+  await recomecar(app, { excecoes: false });
+  const agora = new Date().toISOString();
+  bancoDoE2e.prepare("DELETE FROM producoes WHERE id = 'e2eSelo'").run();
+  bancoDoE2e.prepare("INSERT INTO producoes (id, claquete, praca, etapa, designers, entrada_em, criada_em, atualizada_em) VALUES ('e2eSelo', 'SELO INVENTADO 3/12 SP', 'SP', 'entrada', '[]', ?, ?, ?)").run(agora, agora, agora);
+  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '#/configuracao/trello' });
+  await p.locator('.cfg-praca').first().waitFor();
+  await capturar(p, `60-pracas-${nome}`);
+  // o nome abre o editor: a identidade numa linha em cima da regra
+  await regra(p, 'SP').locator('.cfg-nome-da-praca').click();
+  const editor = regra(p, 'SP').locator('.cfg-editor');
+  await editor.waitFor();
+  await editor.getByLabel('Nome da praça SP').fill('Sampa');
+  // o ícone: a pílula abre a grade; a escolhida no fundo tingido, sem check
+  await editor.locator('.cfg-identidade .escolha-no-balao').click();
+  const grade = p.locator('.escolha-no-balao-grade');
+  await grade.waitFor();
+  assert.equal(await grade.locator('[aria-checked="true"]').getAttribute('aria-label'), 'Pino');
+  await grade.getByRole('radio', { name: 'Sol' }).click();
+  assert.equal(await grade.count(), 0);
+  assert.equal((await editor.locator('.cfg-identidade .escolha-no-balao-valor').textContent()).trim(), 'Sol');
+  // as letras: duas, sem repetir
+  const letras = editor.getByLabel('As duas letras de Sampa');
+  await letras.fill('rj');
+  assert.equal((await editor.locator('.cfg-letras-aviso').textContent()).trim(), 'Rio já usa RJ');
+  await letras.fill('s');
+  assert.equal((await editor.locator('.cfg-letras-aviso').textContent()).trim(), 'são duas letras');
+  await letras.fill('sa');
+  assert.equal(await editor.locator('.cfg-letras-aviso').count(), 0);
+  assert.equal(await letras.inputValue(), 'SA');
+  // o "no card" e o quadrado da linha mostram o selo novo
+  const noCard = editor.locator('.cfg-no-card .selo-da-praca');
+  assert.equal((await noCard.textContent()).trim(), 'SA');
+  assert.equal(await noCard.getAttribute('data-dica'), 'Praça Sampa');
+  assert.equal((await regra(p, 'SP').locator('.cfg-sigla').textContent()).trim(), 'SA');
+  await semRolagemDeLado(p, `selo ${nome}, editor aberto`);
+  await capturar(p, `61-editor-aberto-${nome}`);
+  // #560: a regra no balão (o dropdown), no lugar dos botões
+  const daRegra = editor.getByRole('button', { name: 'De onde vem a praça' });
+  assert.equal(await valorDoBalao(daRegra), 'termina em');
+  assert.deepEqual(await opcoesDoBalao(daRegra), ['termina em', 'começa com', 'pelo campo do card', 'sem regra']);
+  // a IN: no editor, a regra "pelo campo do card"
+  await editor.locator('.botao', { hasText: 'Pronto' }).click();
+  await regra(p, 'IN').locator('.cfg-ed.regra').click();
+  // com uma regra só, texto fixo: sem seletor, sem "termina em" nem "começa com"
+  assert.equal(await regra(p, 'IN').locator('.cfg-editor [role="radiogroup"]').count(), 0);
+  assert.equal((await regra(p, 'IN').locator('.cfg-editor .cfg-regra-fixa').textContent()).trim(), 'pelo campo do card');
+  const editorDaIn = (await regra(p, 'IN').locator('.cfg-editor').textContent()) ?? '';
+  assert.ok(!/termina em|começa com/.test(editorDaIn), 'o editor da IN não oferece termina em nem começa com');
+  assert.match(await regra(p, 'IN').locator('.cfg-explica').textContent(), /A claquete não diz a praça/);
+  // a praça "pelo campo do card" não vira padrão: sem o "tornar padrão"
+  assert.equal(await regra(p, 'IN').locator('.cfg-editor .botao-texto', { hasText: 'tornar padrão' }).count(), 0);
+  await capturar(p, `62-linha-da-in-${nome}`);
+  await regra(p, 'IN').locator('.cfg-editor .botao', { hasText: 'Pronto' }).click();
+  // e a padrão (G5) não pode vir do campo do card
+  await regra(p, 'G5').locator('.cfg-nome-da-praca').click();
+  // o editor ainda abre na dobra: o balão pode pedir um segundo clique
+  const daRegraDaG5 = regra(p, 'G5').getByRole('button', { name: 'De onde vem a praça' });
+  for (let vez = 0; !(await p.locator('.escolha-no-balao-lista').count()); vez++) {
+    assert.ok(vez < 5, 'o balão da regra abre');
+    await daRegraDaG5.click();
+    await p.locator('.escolha-no-balao-lista').waitFor({ timeout: 2000 }).catch(() => {});
+  }
+  const doCampo = p.locator('.escolha-no-balao-lista button[data-valor="campo"]');
+  assert.equal(await doCampo.isDisabled(), true);
+  assert.equal((await doCampo.locator('.nota').textContent()).trim(), 'não na padrão');
+  await capturar(p, `66-padrao-sem-o-campo-${nome}`);
+  await p.keyboard.press('Escape');
+  await p.locator('.escolha-no-balao-lista').waitFor({ state: 'detached' });
+  await regra(p, 'G5').locator('.cfg-editor .botao', { hasText: 'Pronto' }).click();
+  // conferir e salvar
+  await p.locator('.cfg-barra-salvar').click();
+  const dialogo = p.locator('.cfg-modal');
+  await dialogo.locator('h2', { hasText: 'Tudo confere' }).waitFor();
+  assert.deepEqual(await linhasDoQueMuda(dialogo), ['SP: nome | São Paulo | Sampa', 'SP: letras | SP | SA', 'SP: ícone']);
+  // o ícone vai pelo desenho, com o nome na dica e no leitor de tela
+  const icones = dialogo.locator('.cfg-muda tr', { hasText: 'SP: ícone' }).locator('.cfg-muda-icone');
+  assert.deepEqual(await icones.evaluateAll((is) => is.map((i) => [i.getAttribute('aria-label'), i.dataset.dica, i.querySelectorAll('svg').length])), [['Pino', 'Pino', 1], ['Sol', 'Sol', 1]]);
+  await capturar(p, `67-o-que-muda-com-o-icone-${nome}`);
+  await dialogo.locator('.botao.primario', { hasText: 'Salvar' }).click();
+  await p.locator('.aviso', { hasText: 'Salvo. Já vale.' }).waitFor();
+  const eu = await p.evaluate(() => fetch('/api/eu').then((r) => r.json()));
+  assert.deepEqual(eu.pracas.find((x) => x.sigla === 'SP'), { ...eu.pracas.find((x) => x.sigla === 'SP'), sigla: 'SP', nome: 'Sampa', letras: 'SA', icone: 'sol' });
+  // o selo do card leve das Produções: o sol e SA, com o nome no title
+  await p.goto(`${url}#/designer/producoes`);
+  const selo = p.locator('.prod-card.leve', { hasText: 'SELO INVENTADO' }).locator('.prod-leve-sigla');
+  await selo.waitFor();
+  assert.equal((await selo.textContent()).trim(), 'SA');
+  assert.equal(await selo.getAttribute('data-dica'), 'Praça Sampa');
+  await capturar(p, `63-card-com-o-selo-${nome}`, false);
+  // no celular (390 px): a lista só de consulta e o card
+  await p.setViewportSize({ width: 390, height: 844 });
+  await selo.waitFor();
+  await capturar(p, `64-card-com-o-selo-390-${nome}`, false);
+  await p.goto(`${url}#/configuracao/trello`);
+  await p.reload();
+  await p.locator('.cfg-praca').first().waitFor();
+  assert.equal(await p.locator('.cfg-praca .cfg-editor:visible').count(), 0);
+  assert.deepEqual(await textos(regra(p, 'IN').locator('.cfg-regra > *')), ['Internacional', 'a praça do campo Praça do card no Trello']);
+  await semRolagemDeLado(p, `selo ${nome}, 390 px`);
+  await capturar(p, `65-pracas-390-${nome}`);
+  // a IN salva antes com a regra pela claquete, e como padrão: lida "pelo campo do card", e a padrão volta à G5
+  const salvas = JSON.parse(app.modulos().env.PRACAS).map((x) => ({ ...x, padrao: x.sigla === 'IN', ...(x.sigla === 'IN' ? { regra: { onde: 'fim', palavras: ['IN'] } } : {}) }));
+  await app.mudarConfiguracao({ PRACAS: JSON.stringify(salvas) }).antigaFechada;
+  await p.setViewportSize({ width: 1440, height: 1000 });
+  await p.reload();
+  await p.locator('.cfg-praca').first().waitFor();
+  assert.deepEqual(await textos(regra(p, 'IN').locator('.cfg-regra > *')), ['Internacional', 'a praça do campo Praça do card no Trello']);
+  assert.equal(await regra(p, 'IN').locator('.cfg-marca.padrao').count(), 0);
+  assert.equal(await regra(p, 'G5').locator('.cfg-marca.padrao').count(), 1);
+  await capturar(p, `68-in-salva-antes-${nome}`);
+  assert.deepEqual(erros, [], `selo ${nome}: erros na página`);
+  await ctx.close();
+  bancoDoE2e.prepare("DELETE FROM producoes WHERE id = 'e2eSelo'").run();
+  await recomecar(app, { excecoes: false });
+  console.log(`ok: selo da praça ${nome}: o nome, o ícone e as letras de SP (as repetidas avisam), salvos, e o selo do card leve muda; a IN pelo campo do card, sem virar padrão (a salva antes pela claquete é lida assim); o ícone no que muda pelo desenho; no celular, só consulta`);
+}
+
+/** #560 (pedido de 12/12/2026), claro e escuro: as palavras dos VTs em chips ("VT", "RIO VT"), criar (vírgula), tirar
+    (o ×, o Backspace no vazio) e colar vários; a regra no balão; o filtro das Produções com as letras ou o ícone,
+    conferido (o antes vazio sem o risco) e salvo para todos; a Dock das Produções com o ícone; a 390 px, só consulta e
+    sem rolar de lado. */
+async function pracasEmChips(navegador, url, app, tema) {
+  const nome = tema === 'dark' ? 'escuro' : 'claro';
+  await recomecar(app, { excecoes: false });
+  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { hash: '#/configuracao/trello' });
+  await p.locator('.cfg-praca').first().waitFor();
+  // o filtro das Produções: de começo (nada salvo), as letras; o seletor com ícones, só a escolhida com o nome
+  const noFiltro = p.getByRole('radiogroup', { name: 'As praças no filtro das Produções' });
+  assert.deepEqual(await textos(noFiltro.locator('[aria-checked="true"] .seletor-com-icones-nome')), ['Letras']);
+  assert.equal(await noFiltro.locator('[aria-checked="false"] .seletor-com-icones-nome:visible').count(), 0, 'a outra, só o ícone');
+  assert.equal(await noFiltro.locator('[aria-checked="false"]').getAttribute('aria-label'), 'Ícone');
+
+  // os VTs: as palavras salvas, uma por chip
+  await regra(p, 'VTS').locator('.cfg-nome-da-praca').click();
+  const editor = regra(p, 'VTS').locator('.cfg-editor');
+  await editor.waitFor();
+  const palavras = editor.getByLabel('Palavras da regra');
+  assert.deepEqual(await chipsDe(palavras), ['VT', 'RIO VT']);
+  assert.equal(await valorDoBalao(editor.getByRole('button', { name: 'De onde vem a praça' })), 'começa com');
+  assert.deepEqual(await opcoesDoBalao(editor.getByRole('button', { name: 'De onde vem a praça' })), ['termina em', 'começa com', 'tem a etiqueta', 'sem regra']);
+  await semRolagemDeLado(p, `chips ${nome}, editor dos VTs`);
+  await capturar(p, `70-editor-dos-vts-${nome}`);
+  // a vírgula cria o chip; o × tira
+  await palavras.fill('vt2');
+  await palavras.press(',');
+  assert.deepEqual(await chipsDe(palavras), ['VT', 'RIO VT', 'VT2']);
+  assert.equal(await palavras.inputValue(), '');
+  await caixaDeChips(palavras).getByRole('button', { name: 'Tirar VT2' }).click();
+  assert.deepEqual(await chipsDe(palavras), ['VT', 'RIO VT']);
+  // colar com vírgulas cria vários (o repetido não entra); o Backspace no vazio tira o último
+  await colar(palavras, 'Festa VT, outro vt, VT');
+  assert.deepEqual(await chipsDe(palavras), ['VT', 'RIO VT', 'FESTA VT', 'OUTRO VT']);
+  await palavras.press('Backspace');
+  assert.deepEqual(await chipsDe(palavras), ['VT', 'RIO VT', 'FESTA VT']);
+  assert.deepEqual(await textos(regra(p, 'VTS').locator('.cfg-ed.regra')), ['começa com VT ou RIO VT ou FESTA VT']);
+  // o "também lida como" é a mesma peça
+  const tambem = editor.getByLabel('Também lida como');
+  await tambem.fill('video');
+  await tambem.press('Enter');
+  assert.deepEqual(await chipsDe(tambem), ['VIDEO']);
+  // a regra no balão: trocar e voltar guarda as palavras
+  await escolherNoBalao(editor.getByRole('button', { name: 'De onde vem a praça' }), 'fim');
+  assert.deepEqual(await textos(regra(p, 'VTS').locator('.cfg-ed.regra')), ['termina em VT ou RIO VT ou FESTA VT']);
+  await escolherNoBalao(editor.getByRole('button', { name: 'De onde vem a praça' }), 'comeco');
+  await capturar(p, `71-chips-dos-vts-${nome}`);
+  await editor.locator('.botao', { hasText: 'Pronto' }).click();
+
+  // o filtro com o ícone
+  await noFiltro.getByRole('radio', { name: 'Ícone' }).click();
+  assert.deepEqual(await textos(noFiltro.locator('[aria-checked="true"] .seletor-com-icones-nome')), ['Ícone']);
+  await capturar(p, `72-filtro-com-icone-${nome}`);
+  await p.locator('.cfg-barra-salvar').click();
+  const dialogo = p.locator('.cfg-modal');
+  await dialogo.locator('h2', { hasText: 'Tudo confere' }).waitFor();
+  assert.deepEqual(await linhasDoQueMuda(dialogo), [
+    'Filtro das Produções | as letras | o ícone',
+    'VTS: regra | começa com VT ou RIO VT | começa com VT ou RIO VT ou FESTA VT',
+    'VTS: também lida como | — | VIDEO',
+  ]);
+  // o antes vazio não ganha o risco solto: só o "—" apagado; o antes de verdade, riscado
+  const riscos = await dialogo.locator('.cfg-muda tr').evaluateAll((trs) => trs.map((tr) => [tr.querySelector('.antes').textContent.trim(), tr.querySelectorAll('.antes .riscado-mao').length]));
+  assert.deepEqual(riscos, [['as letras', 1], ['começa com VT ou RIO VT', 1], ['—', 0]]);
+  await capturar(p, `73-conferir-${nome}`);
+  await dialogo.locator('.botao.primario', { hasText: 'Salvar' }).click();
+  await p.locator('.aviso', { hasText: 'Salvo. Já vale.' }).waitFor();
+  const eu = await p.evaluate(() => fetch('/api/eu').then((r) => r.json()));
+  assert.equal(eu.pracasNoFiltro, 'icone');
+  assert.deepEqual(eu.pracas.find((x) => x.sigla === 'VTS').regra, { onde: 'comeco', palavras: ['VT', 'RIO VT', 'FESTA VT'] });
+  // o Histórico: o antes vazio também sem o risco
+  await p.goto(`${url}#/configuracao/historico`);
+  const doFiltro = p.locator('.cfg-hist-l', { hasText: 'também lida como' }).first();
+  await doFiltro.waitFor();
+  assert.equal(await doFiltro.locator('.velho .riscado-mao').count(), 0);
+  assert.equal((await doFiltro.locator('.velho').textContent()).trim(), '—');
+
+  // as Produções: o filtro com o ícone de cada praça, o nome e as letras no title e no aria-label
+  for (const [largura, altura] of [[1440, 1000], [390, 844]]) {
+    await p.setViewportSize({ width: largura, height: altura });
+    await p.goto(`${url}#/designer/producoes`);
+    const vts = p.locator('.dock-pracas .cfg-filtro[aria-label^="Praça VTs (VT)"]');
+    await vts.waitFor();
+    assert.equal(await vts.locator('svg').count(), 1);
+    assert.equal(await p.locator('.dock-pracas .dock-sigla').count(), 0, 'sem as letras à vista');
+    await semRolagemDeLado(p, `filtro com o ícone ${nome}, ${largura} px`);
+    if (largura < 600) await p.locator('.dock-faixa').evaluate((f) => (f.scrollLeft = f.scrollWidth));
+    await capturar(p, `74-producoes-filtro-com-icone-${largura}-${nome}`, false);
+  }
+  // a 390 px, as praças só de consulta: a escolha à vista, sem seletor
+  await p.goto(`${url}#/configuracao/trello`);
+  await p.reload();
+  await p.locator('.cfg-praca').first().waitFor();
+  assert.equal(await p.getByRole('radiogroup', { name: 'As praças no filtro das Produções' }).count(), 0);
+  assert.equal((await p.locator('.cfg-no-filtro b').textContent()).trim(), 'o ícone');
+  await semRolagemDeLado(p, `praças ${nome}, 390 px`);
+  await capturar(p, `75-pracas-390-${nome}`);
+  assert.deepEqual(erros, [], `chips ${nome}: erros na página`);
+  await ctx.close();
+  await recomecar(app, { excecoes: false });
+  console.log(`ok: praças em chips ${nome}: VT e RIO VT, criar, tirar e colar; a regra no balão; o filtro das Produções com o ícone, conferido (o antes vazio sem risco) e salvo; a Dock com o ícone; 390 px só consulta`);
+}
+
 async function semSerAdministrador(navegador, url) {
   // quem não é administrador (aqui, uma designer) só tem as Atrações (#220: de todos que cadastram) e o Teams (#396: o
   // endereço do cartão dos filmes é de quem tem a permissão "filmes", que vem na base); o resto da Configuração e a API
@@ -981,14 +1230,15 @@ async function novaSemOpcao(navegador, url, app, tema) {
   // de começo, com opção no Trello e sem "tem a etiqueta"
   const opcaoNoTrello = linha.getByRole('radiogroup', { name: 'A opção da praça no Trello' });
   assert.deepEqual(await textos(opcaoNoTrello.locator('[aria-checked="true"]')), ['com opção no Trello']);
-  assert.deepEqual(await textos(linha.getByRole('radiogroup', { name: 'Onde a praça aparece' }).locator('button')), ['termina em', 'começa com']);
+  const ondeAparece = linha.getByRole('button', { name: 'Onde a praça aparece' });
+  assert.deepEqual(await opcoesDoBalao(ondeAparece), ['termina em', 'começa com']);
   await opcaoNoTrello.getByRole('radio', { name: 'sem opção no Trello' }).click();
-  assert.deepEqual(await textos(linha.getByRole('radiogroup', { name: 'Onde a praça aparece' }).locator('button')), ['termina em', 'começa com', 'tem a etiqueta']);
+  assert.deepEqual(await opcoesDoBalao(ondeAparece), ['termina em', 'começa com', 'tem a etiqueta']);
   await linha.getByLabel('Sigla da praça nova').fill('EVENTOS');
-  await linha.getByRole('radio', { name: 'tem a etiqueta' }).click();
-  await linha.getByLabel('Etiquetas da regra').fill('EVENTO');
+  await escolherNoBalao(ondeAparece, 'etiqueta');
+  await trocarChips(linha.getByLabel('Etiquetas da regra'), ['EVENTO']);
   await linha.getByLabel('Nome da praça nova').fill('Eventos');
-  assert.deepEqual(await textos(linha.locator('.cfg-exemplo')), ['FESTA 3/11 + EVENTO → EVENTOS']);
+  assert.deepEqual(await textos(linha.locator('.cfg-exemplo')), ['FESTA 3/11 + EVENTO → EV']);
   assert.equal(await p.locator('.cfg-n8n').count(), 0, 'o n8n não muda: nada de aviso');
   await semRolagemDeLado(p, `computador ${nome}, praça sem opção`);
   await capturar(p, `15-nova-sem-opcao-${nome}`);
@@ -1004,7 +1254,7 @@ async function novaSemOpcao(navegador, url, app, tema) {
   assert.deepEqual(pedidosAoTrello.filter((x) => !x.startsWith('GET')), [], 'nada vai ao Trello: nenhuma opção, nenhuma lista');
   assert.deepEqual(await textos(regra(p, 'EVENTOS').locator('.cfg-marca.sem-opcao')), ['sem opção no Trello']);
   const eu = await p.evaluate(() => fetch('/api/eu').then((r) => r.json()));
-  assert.deepEqual(eu.pracas.find((x) => x.sigla === 'EVENTOS'), { sigla: 'EVENTOS', nome: 'Eventos', padrao: false, regra: { onde: 'etiqueta', palavras: ['EVENTO'] }, tambem: [], entrada: '', saida: '', opcao: '', semOpcao: true });
+  assert.deepEqual(eu.pracas.find((x) => x.sigla === 'EVENTOS'), { sigla: 'EVENTOS', nome: 'Eventos', letras: 'EV', icone: 'pino', padrao: false, regra: { onde: 'etiqueta', palavras: ['EVENTO'] }, tambem: [], entrada: '', saida: '', opcao: '', semOpcao: true });
   assert.deepEqual(erros, [], `praça sem opção ${nome}: erros na página`);
   await ctx.close();
   await app.mudarConfiguracao({ PRACAS: antes }).antigaFechada;
@@ -1192,7 +1442,7 @@ async function pessoas(navegador, url, app, tema) {
   await capturar(p, `50-pessoas-pontinho-${nome}`);
   await item.click();
 
-  // as abas da página (#219): a AbaComRabisco com o ícone; a fechada mostra só o ícone, com o nome no title
+  // as abas da página (#219): a AbaDaLista com o ícone; a fechada mostra só o ícone, com o nome no title
   const abas = p.locator('.cfg-abas-da-pagina [role="tab"]');
   await abas.first().waitFor();
   assert.deepEqual(await abas.evaluateAll((as) => as.map((a) => [a.getAttribute('aria-selected'), a.querySelector('.rot') ? 'nome' : a.getAttribute('data-dica')])), [['true', 'nome'], ['false', 'Papéis'], ['false', 'Cadastros']]);
@@ -1698,7 +1948,7 @@ async function pessoasNoCelular(navegador, url, app, tema) {
   assert.equal(await linhaNaTabela(p, OTAVIO).locator('.c-email-junto').isVisible(), true);
   await semRolagemDeLado(p, `pessoas no celular ${nome}`);
   await capturar(p, `72-pessoas-celular-${nome}`);
-  // os papéis, um por vez: as abas com o rabisco escolhem qual
+  // os papéis, um por vez: as abas escolhem qual
   await p.locator('.cfg-abas-da-pagina [role="tab"][data-dica="Papéis"]').tap();
   await p.locator(`${PAPEIS} .cfg-papel`).waitFor();
   await p.locator(`${PAPEIS} [role="tab"]`, { hasText: 'Produtor da edição' }).tap();
@@ -2738,6 +2988,65 @@ async function atracoes(navegador, url, tema) {
 }
 const EDITORA = 'eva.editora@exemplo.com';
 
+/* ---------- a rolagem sem pulo (a barra do topo que volta, #232): rolando com a roda, a barra e a coluna das páginas só
+   se mexem com a rolagem, ou deslizando para um lado só na troca do estado da barra; nunca pulam nem tremem ---------- */
+async function rolagemSemPulo(navegador, url, tema) {
+  for (const largura of [1440, 1100]) {
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: largura, height: 560 }, colorScheme: tema }, { hash: '#/configuracao/sistema' });
+    await p.locator('.cfg-secao[data-secao="conexoes"]').waitFor();
+    await p.waitForTimeout(400);
+    // a cada quadro: a rolagem, o topo da barra (escondida inteira conta como -altura) e o da coluna, e se cada uma anima
+    await p.evaluate(() => {
+      const barra = document.querySelector('.configuracao > .barra-topo');
+      const coluna = document.querySelector('.cfg-coluna');
+      const quadros = [];
+      window.__rolagem = { quadros, ligado: true, trecho: 0 };
+      const olhar = () => {
+        const b = barra.getBoundingClientRect();
+        quadros.push({ y: scrollY, barra: Math.max(b.top, -b.height), coluna: coluna.getBoundingClientRect().top, animaBarra: barra.getAnimations().length > 0, animaColuna: coluna.getAnimations().length > 0, trecho: window.__rolagem.trecho });
+        if (window.__rolagem.ligado) requestAnimationFrame(olhar);
+      };
+      requestAnimationFrame(olhar);
+    });
+    await p.mouse.move(largura / 2 + 120, 300);
+    // os trechos: descer até o fim, subir até o alto e, no meio, o vai e volta curto (descer 300, subir 200);
+    // cada trecho numa direção só, com uma pausa no fim para o que anima terminar
+    const trechos = [[40, 20], [45, -20], [15, 20], [10, -20], [15, 20], [10, -20], [15, 20], [30, -20]];
+    for (const [i, [n, dy]] of trechos.entries()) {
+      await p.evaluate((t) => (window.__rolagem.trecho = t), i);
+      for (let k = 0; k < n; k++) {
+        await p.mouse.wheel(0, dy);
+        await p.waitForTimeout(20);
+      }
+      await p.waitForTimeout(350);
+    }
+    const quadros = await p.evaluate(() => ((window.__rolagem.ligado = false), window.__rolagem.quadros));
+    assert.ok(Math.max(...quadros.map((q) => q.y)) > 140, 'a página rola o bastante');
+    assert.ok(quadros.some((q, i) => i && q.y < quadros[i - 1].y && q.animaBarra), 'subindo, a barra volta deslizando');
+    // o que sobra do movimento depois do que a rolagem pede: parado (presa) ou junto com a página (no fluxo), ou entre
+    // os dois (a coluna que prende no meio do quadro)
+    const sobra = (d, dy) => d - Math.min(Math.max(d, Math.min(0, -dy)), Math.max(0, -dy));
+    for (const peca of ['barra', 'coluna']) {
+      const anima = peca === 'barra' ? 'animaBarra' : 'animaColuna';
+      const sinais = new Map();
+      for (let i = 1; i < quadros.length; i++) {
+        const [a, b] = [quadros[i - 1], quadros[i]];
+        const r = sobra(b[peca] - a[peca], b.y - a.y);
+        if (Math.abs(r) <= 0.5) continue;
+        const onde = `${peca} ${largura}: ${a[peca].toFixed(1)} → ${b[peca].toFixed(1)} com a rolagem ${a.y} → ${b.y}`;
+        assert.ok(a[anima] || b[anima], `${onde}: pulou sem animar`);
+        // animando, desliza para um lado só no trecho
+        const s = Math.sign(r);
+        assert.ok(!sinais.has(b.trecho) || sinais.get(b.trecho) === s, `${onde}: tremeu (voltou para o outro lado no mesmo trecho)`);
+        sinais.set(b.trecho, s);
+      }
+    }
+    assert.deepEqual(erros, [], `rolagem sem pulo ${largura}: erros na página`);
+    await ctx.close();
+  }
+  console.log(`ok: rolagem sem pulo ${tema === 'dark' ? 'escuro' : 'claro'}: rolando com a roda, a barra do topo e a coluna das páginas não pulam nem tremem`);
+}
+
 /* ---------- as transições (#232): a troca de página, a barra do topo que volta e o ícone do seletor ---------- */
 async function transicoes(navegador, url, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
@@ -2810,6 +3119,8 @@ const segundaDesta = () => {
   const h = hojeEmSP();
   return maisDias(h, -((new Date(`${h}T12:00:00Z`).getUTCDay() + 6) % 7));
 };
+/** #574: a escala abre de hoje em diante; o dia da semana (0 segunda a 6 domingo) que cai nos 7 dias a partir de hoje. */
+const diaDaJanela = (k) => [0, 1, 2, 3, 4, 5, 6].map((i) => maisDias(hojeEmSP(), i)).find((d) => (new Date(`${d}T12:00:00Z`).getUTCDay() + 6) % 7 === k);
 async function escalaDaArte(navegador, url, tema) {
   const nome = tema === 'dark' ? 'escuro' : 'claro';
   const api = (email, caminho, init = {}) => fetch(new URL(caminho, url), { ...init, headers: { 'cf-access-authenticated-user-email': email, 'content-type': 'application/json' } });
@@ -2867,8 +3178,8 @@ async function escalaDaArte(navegador, url, tema) {
   // a semana: a Ana na Noite de segunda a sexta; a folga na terça, pelo balão da célula
   const linha = secao.locator(`.cfg-arte-linha[data-email="${ARTE_ANA}"]`);
   const celula = (dia) => linha.locator(`.cfg-arte-celula[data-dia="${dia}"]`);
-  await celula(segunda).locator('b', { hasText: 'Noite' }).waitFor();
-  const terca = maisDias(segunda, 1);
+  await celula(diaDaJanela(0)).locator('b', { hasText: 'Noite' }).waitFor();
+  const terca = diaDaJanela(1);
   await celula(terca).locator('button').click();
   await p.locator('.cfg-escolher').waitFor();
   await capturar(p, `99b-escala-da-arte-balao-${nome}`, false);
@@ -2877,7 +3188,7 @@ async function escalaDaArte(navegador, url, tema) {
   assert.equal(await celula(terca).getAttribute('data-estado'), 'ausente');
   assert.deepEqual(await noDia(terca).then((r) => [r.trabalhou, r.motivo]), [false, 'folga']);
   // o plantão no sábado, fora do padrão, num dos turnos de plantão (#384: os da Configuração › Arte, não os da arte)
-  const sabado = maisDias(segunda, 5);
+  const sabado = diaDaJanela(5);
   await celula(sabado).locator('button').click();
   assert.equal(await balao(p).locator('button', { hasText: 'Plantão na Manhã' }).count(), 0, 'o plantão não vai nos turnos da arte');
   await capturar(p, `384a-plantao-balao-${nome}`, false);
@@ -2886,7 +3197,7 @@ async function escalaDaArte(navegador, url, tema) {
   await celula(sabado).locator('small', { hasText: '8h–17h' }).waitFor();
   assert.deepEqual(await noDia(sabado).then((r) => [r.trabalhou, r.motivo, r.turno.id, r.inicio]), [true, 'plantao', 'plantao-8h', `${sabado}T08:00`]);
   // no domingo, o horário à mão (enquanto o padrão não fecha): o que não é horário não marca
-  const domingo = maisDias(segunda, 6);
+  const domingo = diaDaJanela(6);
   await celula(domingo).locator('button').click();
   const aMao = balao(p).getByLabel('O horário do plantão, à mão');
   await aMao.fill('cedo');
@@ -2898,27 +3209,28 @@ async function escalaDaArte(navegador, url, tema) {
   await celula(domingo).locator('small', { hasText: '11h–20h' }).waitFor();
   assert.deepEqual(await noDia(domingo).then((r) => [r.motivo, r.turno.nome, r.inicio, r.fim]), ['plantao', 'Plantão', `${domingo}T11:00`, `${domingo}T20:00`]);
 
-  // #384: a supervisão do plantão: a marca em duas pessoas (a ordem é a da marca), o início no sábado desta semana
+  // #384: a supervisão do plantão: a marca em duas pessoas (a ordem é a da marca), o início no sábado do fim de semana do
+  // domingo dos sete dias (#574: num domingo, a janela abre nele, e o sábado do mesmo fim de semana fica antes dela)
+  const inicioDoRodizio = maisDias(domingo, -1);
   const sup = secao.locator('.cfg-supervisao');
   assert.equal(await secao.locator('.cfg-arte-linha[data-supervisao]').count(), 0, 'sem ninguém marcado, sem a linha da supervisão');
   await sup.locator(`[data-email="${PRODUTORA_DO_DESIGN}"] .cfg-supervisao-marca`).click();
   await sup.locator(`[data-email="${PRODUTORA_DO_DESIGN}"] .cfg-supervisao-marca[aria-pressed="true"]`).waitFor();
   await sup.locator(`[data-email="${ARTE_ANA}"] .cfg-supervisao-marca`).click();
   await sup.locator(`[data-email="${ARTE_ANA}"] .cfg-supervisao-marca[aria-pressed="true"]`).waitFor();
-  await sup.getByLabel('O início do rodízio da supervisão').fill(sabado);
+  await sup.getByLabel('O início do rodízio da supervisão').fill(inicioDoRodizio);
   await caixinha(p).filter({ hasText: 'rodízio a partir de' }).waitFor();
   const supervisao = secao.locator('.cfg-arte-linha[data-supervisao]');
   const naSupervisao = (dia) => supervisao.locator(`.cfg-arte-celula[data-dia="${dia}"]`);
-  await naSupervisao(sabado).locator('b', { hasText: 'Dora' }).waitFor();
   await naSupervisao(domingo).locator('b', { hasText: 'Dora' }).waitFor();
   // o rodízio: no fim de semana seguinte, a Ana
   const rodizio = (await (await api(LIA, `/api/escala-da-arte?semana=${segunda}`)).json()).supervisao.rodizio;
-  assert.deepEqual(rodizio, { ordem: [PRODUTORA_DO_DESIGN, ARTE_ANA], inicio: sabado });
+  assert.deepEqual(rodizio, { ordem: [PRODUTORA_DO_DESIGN, ARTE_ANA], inicio: inicioDoRodizio });
   // a ordem muda pelas setas, com o desfazer
   await sup.getByRole('button', { name: /^Subir .* no rodízio$/ }).last().click();
-  await naSupervisao(sabado).locator('b', { hasText: 'Ana' }).waitFor();
+  await naSupervisao(domingo).locator('b', { hasText: 'Ana' }).waitFor();
   await caixinha(p).getByRole('button', { name: 'Desfazer' }).click();
-  await naSupervisao(sabado).locator('b', { hasText: 'Dora' }).waitFor();
+  await naSupervisao(domingo).locator('b', { hasText: 'Dora' }).waitFor();
   await semRolagemDeLado(p, `supervisão ${nome}`);
   await secao.scrollIntoViewIfNeeded();
   await capturar(p, `384b-supervisao-semana-${nome}`, false);
@@ -2928,13 +3240,13 @@ async function escalaDaArte(navegador, url, tema) {
   await balao(p).waitFor();
   await capturar(p, `384c-supervisao-balao-${nome}`, false);
   await balao(p).locator('button', { hasText: 'Ana' }).click();
-  await naSupervisao(sabado).locator('b', { hasText: 'Ana' }).waitFor();
-  assert.equal(await naSupervisao(sabado).getAttribute('data-estado'), 'excecao');
+  await naSupervisao(domingo).locator('b', { hasText: 'Ana' }).waitFor();
+  assert.equal(await naSupervisao(domingo).getAttribute('data-estado'), 'excecao');
   await caixinha(p).getByRole('button', { name: 'Desfazer' }).click();
-  await naSupervisao(sabado).locator('b', { hasText: 'Dora' }).waitFor();
-  assert.equal(await naSupervisao(sabado).getAttribute('data-estado'), 'trabalha');
+  await naSupervisao(domingo).locator('b', { hasText: 'Dora' }).waitFor();
+  assert.equal(await naSupervisao(domingo).getAttribute('data-estado'), 'trabalha');
   // o feriado (a quarta): o supervisor à mão, com o desfazer
-  const quarta = maisDias(segunda, 2);
+  const quarta = diaDaJanela(2);
   await naSupervisao(quarta).locator('button').click();
   await balao(p).getByText('feriado', { exact: false }).first().waitFor();
   await balao(p).locator('button', { hasText: 'Ana' }).click();
@@ -2955,8 +3267,8 @@ async function escalaDaArte(navegador, url, tema) {
   await balao(p).locator('button', { hasText: 'Confirmar plantão' }).click();
   await caixinha(p).getByText('confirmado', { exact: false }).waitFor();
   const confirmada = async () => (await (await api(LIA, `/api/escala-da-arte?semana=${segunda}`)).json()).supervisao.confirmacoes.map((c) => c.chave);
-  assert.deepEqual(await confirmada(), [sabado]);
-  await naSupervisao(sabado).locator('button').click();
+  assert.deepEqual(await confirmada(), [inicioDoRodizio]);
+  await naSupervisao(domingo).locator('button').click();
   await balao(p).locator('.cfg-arte-confirmado', { hasText: 'Plantão confirmado por' }).waitFor();
   assert.equal(await balao(p).locator('button', { hasText: 'Confirmar plantão' }).count(), 0, 'confirmado, sem o botão');
   await capturar(p, `389-plantao-confirmado-balao-${nome}`, false);
@@ -2983,9 +3295,9 @@ async function escalaDaArte(navegador, url, tema) {
 
   // a próxima semana e o "voltar para hoje"
   await secao.getByRole('button', { name: 'Próxima semana' }).click();
-  await linha.locator(`.cfg-arte-celula[data-dia="${maisDias(segunda, 7)}"]`).waitFor();
+  await linha.locator(`.cfg-arte-celula[data-dia="${maisDias(diaDaJanela(0), 7)}"]`).waitFor();
   await secao.locator('.voltar-hoje:not(.fora)').click();
-  await celula(segunda).waitFor();
+  await celula(diaDaJanela(0)).waitFor();
 
   // a lupa do topo acha a pessoa da arte
   await lupa(p).fill('traço');
@@ -3078,16 +3390,16 @@ async function semPonto(navegador, url, tema) {
   assert.deepEqual(await noDia(segunda), { trabalhou: true, motivo: 'padrao', turno: null, inicio: null, fim: null, minutos: 0, excecao: null });
   const linha = secao.locator(`.cfg-arte-linha[data-email="${ESTAGIO}"]`);
   const celula = (dia) => linha.locator(`.cfg-arte-celula[data-dia="${dia}"]`);
-  await celula(segunda).locator('b', { hasText: 'trabalha' }).waitFor();
-  assert.equal(await celula(segunda).getAttribute('data-estado'), 'trabalha');
+  await celula(diaDaJanela(0)).locator('b', { hasText: 'trabalha' }).waitFor();
+  assert.equal(await celula(diaDaJanela(0)).getAttribute('data-estado'), 'trabalha');
   // no dia trabalhado: a folga, sem a troca de turno
-  await celula(maisDias(segunda, 1)).locator('button').click();
+  await celula(diaDaJanela(1)).locator('button').click();
   await balao(p).waitFor();
   assert.deepEqual(await balao(p).locator('button[data-valor]').evaluateAll((l) => l.map((b) => b.dataset.valor)), ['folga']);
   await p.keyboard.press('Escape');
   await balao(p).waitFor({ state: 'detached' });
   // no sábado, fora do padrão: o plantão, sem turno
-  const sabado = maisDias(segunda, 5);
+  const sabado = diaDaJanela(5);
   await celula(sabado).locator('button').click();
   await balao(p).waitFor();
   assert.deepEqual(await balao(p).locator('button[data-valor]').evaluateAll((l) => l.map((b) => b.dataset.valor)), ['plantao']);
@@ -3096,7 +3408,7 @@ async function semPonto(navegador, url, tema) {
   await celula(sabado).locator('.cfg-arte-marca', { hasText: 'plantão' }).waitFor();
   assert.deepEqual(await noDia(sabado).then((r) => [r.trabalhou, r.motivo, r.turno]), [true, 'plantao', null]);
   // a folga na quarta continua valendo
-  const quarta = maisDias(segunda, 2);
+  const quarta = diaDaJanela(2);
   await celula(quarta).locator('button').click();
   await balao(p).locator('button[data-valor="folga"]').click();
   await celula(quarta).locator('b', { hasText: 'folga' }).waitFor();
@@ -3123,7 +3435,7 @@ async function fazPlantao(navegador, url, tema) {
   for (const email of [PRODUTORA_DO_DESIGN, ARTE_ANA, ARTE_LEO, ESTAGIO]) await api(email, '/api/eu/tour', { method: 'POST' });
   for (const [email, papel] of [[PRODUTORA_DO_DESIGN, 'produtor'], [ARTE_ANA, 'designer'], [ARTE_LEO, 'designer'], [ESTAGIO, 'estagiario']]) await api(LIA, '/api/configuracao/pessoas', { method: 'POST', body: JSON.stringify({ acao: 'papel', email, papel }) }).then(async (r) => assert.equal(r.status, 200, await r.text()));
   const segunda = segundaDesta();
-  const [sabado, domingo] = [maisDias(segunda, 5), maisDias(segunda, 6)];
+  const [sabado, domingo] = [diaDaJanela(5), diaDaJanela(6)];
   const limpar = async () => {
     for (const s of [segunda, maisDias(segunda, 7)]) for (const x of (await (await api(LIA, `/api/escala-da-arte?semana=${s}`)).json()).excecoes) await api(LIA, `/api/escala-da-arte/excecoes/${x.id}`, { method: 'DELETE' });
     await api(LIA, '/api/escala-da-arte/supervisao', { method: 'PUT', body: JSON.stringify({ ordem: [], inicio: null }) });
@@ -3162,7 +3474,8 @@ async function fazPlantao(navegador, url, tema) {
   for (const [email, horario] of [[ARTE_ANA, '8h às 17h'], [ARTE_LEO, '12h às 21h']]) assert.equal((await marcar({ email, tipo: 'plantao', de: sabado, horario })).status, 201);
   assert.equal((await marcar({ email: PRODUTORA_DO_DESIGN, tipo: 'plantao', de: sabado })).status, 201);
   assert.equal((await marcar({ email: PRODUTORA_DO_DESIGN, tipo: 'folga', de: domingo })).status, 201);
-  assert.equal((await api(LIA, '/api/escala-da-arte/supervisao', { method: 'PUT', body: JSON.stringify({ ordem: [PRODUTORA_DO_DESIGN, ARTE_ANA], inicio: sabado }) })).status, 200);
+  // o rodízio começa no sábado do fim de semana do domingo (#574: num domingo, esse sábado fica antes dos sete dias)
+  assert.equal((await api(LIA, '/api/escala-da-arte/supervisao', { method: 'PUT', body: JSON.stringify({ ordem: [PRODUTORA_DO_DESIGN, ARTE_ANA], inicio: maisDias(domingo, -1) }) })).status, 200);
   const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: 1440, height: 1000 }, colorScheme: tema }, { email: PRODUTORA_DO_DESIGN, hash: '#/configuracao/arte' });
   const secao = p.locator('.cfg-secao[data-secao="escala-arte"]');
   const celula = (email, dia) => secao.locator(`.cfg-arte-linha[data-email="${email}"] .cfg-arte-celula[data-dia="${dia}"]`);
@@ -3533,7 +3846,7 @@ const PRACAS_DO_COMPUTADOR = [
   { sigla: 'VTS', nome: 'VTs', padrao: false, regra: { onde: 'comeco', palavras: ['VT', 'RIO VT'] }, tambem: [], entrada: '', saida: '', opcao: '', semOpcao: true },
   { sigla: 'SP', nome: 'São Paulo', padrao: false, regra: { onde: 'fim', palavras: ['SP', 'PAULISTA'] }, tambem: [], entrada: 'lSP', saida: 'lSPs', opcao: 'oSP' },
   { sigla: 'RJ', nome: 'Rio', padrao: false, regra: { onde: 'comeco', palavras: ['RIO'] }, tambem: [], entrada: 'lRJ', saida: 'lRJs', opcao: 'oRJ' },
-  { sigla: 'IN', nome: 'Internacional', padrao: false, regra: { onde: 'fim', palavras: ['IN', 'INTERNACIONAL'] }, tambem: ['INTERNACIONAL'], entrada: 'lIN', saida: 'lINs', opcao: 'oIN' },
+  { sigla: 'IN', nome: 'Internacional', padrao: false, regra: { onde: 'campo', palavras: [] }, tambem: ['INTER', 'INTERNACIONAL'], entrada: 'lIN', saida: 'lINs', opcao: 'oIN' },
 ];
 const PALCOS = {
   /** o fim do noComputador: a G5 nas listas do RJ e a saída de IN, à mão; a regra de SP e a ordem mudadas */
@@ -3607,6 +3920,9 @@ async function principal() {
     if (rodar('semSerAdministrador')) await semSerAdministrador(navegador, s.url);
     if (rodar('noCelular')) await comPalco('noCelular', 'noComputador', s.app);
     if (rodar('noCelular')) for (const tema of esquemasDaRodada()) await noCelular(navegador, s.url, tema);
+    // #560: depois do celular, que segue de onde o computador parou (o selo recomeça as praças)
+    if (rodar('seloDaPraca')) for (const tema of esquemasDaRodada()) await seloDaPraca(navegador, s.url, s.app, tema);
+    if (rodar('pracasEmChips')) for (const tema of esquemasDaRodada()) await pracasEmChips(navegador, s.url, s.app, tema);
     if (pedidosAoTrello.length) assert.deepEqual([...new Set(pedidosAoTrello.map((x) => x.split(' ')[0]))], ['GET'], 'só leitura no Trello');
     // a praça nova: roteiros na fila, um deles de Minas (hoje lido como G5)
     for (const [id, claquete] of [
@@ -3652,6 +3968,7 @@ async function principal() {
         if (tema === 'dark') for (const t of ['cadastro_registros', 'cadastro_cargas', 'cadastro_fila', 'cadastro_varreduras', 'keys_ignoradas']) s.db.exec(`DELETE FROM ${t}`);
         await atracoes(navegador, s.url, tema);
       }
+    if (rodar('rolagemSemPulo')) for (const tema of esquemasDaRodada()) await rolagemSemPulo(navegador, s.url, tema);
     if (rodar('transicoes')) for (const tema of esquemasDaRodada()) await transicoes(navegador, s.url, tema);
     if (rodar('paginasPorAssunto')) for (const tema of esquemasDaRodada()) await paginasPorAssunto(navegador, s.url, tema);
     if (rodar('escalaDaArte')) for (const tema of esquemasDaRodada()) await escalaDaArte(navegador, s.url, tema);

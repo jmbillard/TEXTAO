@@ -16,7 +16,7 @@
  *   Roteiro, a do filme e a da claquete. O card do Trello não tem o campo da atração: ela vai ao link `atracao` da
  *   linha do card na produção da arte do Teable (#173), não ao Trello;
  * - o designer: atribuir ou tirar qualquer designer ativo do cadastro. No Trello, o membro dele entra no card ou sai.
- *   A etapa não muda (o Produzir e o "Voltar para a Entrada" continuam sendo os botões da etapa). Tirar a pessoa do card
+ *   A etapa não muda (o Produzir, o Entregar e o Reabrir continuam sendo os botões da etapa, #567). Tirar a pessoa do card
  *   tira dela as artes (#541); o desfazer do tirar devolve a pessoa com as artes que ela tinha (`artes`);
  * - o designer da arte (#541): pôr ou tirar uma pessoa de uma arte. Quem entra numa arte e não estava no card entra no
  *   card também (o designer-entrou e o membro no Trello); tirar a última arte não tira do card. Só no PROMeiro: o membro
@@ -24,7 +24,7 @@
  * - as artes: marcar e desmarcar (como a janela do After), apagar (todos os itens da arte saem do checklist) e o
  *   desfazer do apagar (os itens voltam, com as marcas de antes), e incluir uma arte nova. No Trello, o checklist do card
  *   espelha: o item marcado ou desmarcado, apagado ou posto de novo. O item que o checklist não tem fica de fora, sem
- *   erro (o card pode ter sido mexido à mão).
+ *   erro (o card pode ter sido mexido à mão). A alteração nova num card entregue o reabre (#568, a regra do Reabrir).
  *
  * Como no Produzir: o Trello primeiro, só escrevendo (a única leitura é a dos itens do checklist do card que vai mudar, a
  * que o ADR 0006 deixa); o passo que falha depois de outro ter ido desfaz o que foi, e com o Trello recusando a
@@ -36,7 +36,7 @@ import { chaveDeArte } from '../src/modelo/diferencas.ts';
 import { ehPrazo } from '../src/modelo/prazo.ts';
 import { CAMINHOS_DO_AJUSTE, ajusteCom, lerSubpastas } from '../src/modelo/caminhosDoCard.ts';
 import { comOPrefixo, ehAlteracao } from '../src/modelo/alteracoes.ts';
-import { SEM_LIGACAO, SEM_MEMBRO, executar, passoDoMembro } from './etapa-da-producao.mjs';
+import { SEM_LIGACAO, SEM_MEMBRO, executar, passoDoMembro, reabrir, semONadaMudou } from './etapa-da-producao.mjs';
 
 /** O tamanho máximo da Descrição (#253), em letras do markdown. */
 export const DESCRICAO_MAXIMA = 20_000;
@@ -75,7 +75,7 @@ export function criarCardDaProducao({ producoes }) {
       if (!donoPROMeiro && (!trello?.config?.chave || !trello?.config?.token)) return SEM_TRELLO;
       const r = await executar(p, passos);
       if (r.erro && !donoPROMeiro) return { status: 502, corpo: { erro: r.erro } };
-      if (r.erro) aviso = `A alteração ficou só no PROMeiro: ${r.erro.replace(/ Nada mudou no PROMeiro\./, '')}`;
+      if (r.erro) aviso = `A alteração ficou só no PROMeiro: ${semONadaMudou(r.erro)}`;
       else feito.trello = r.feito;
     }
     producoes.doPROMeiro(p.id, mudancas, { email, nome: designer.nome }, { desfaz });
@@ -302,9 +302,13 @@ export function criarCardDaProducao({ producoes }) {
       }
       if (itens) passos = passosDoChecklist(p, m.mudancas, itens, ctx.trello);
     }
+    // #568: a alteração nova num card entregue o reabre (a regra do Reabrir, #567): a etapa volta para a Entrada com os
+    // designers, e o card, para a entrada da praça. O Trello que falha não impede, como na alteração
+    const volta = dono && acao === 'incluir' && p.etapa === 'entregue' ? reabrir(p, ctx) : null;
+    if (volta && p.cardId && !passos.some((x) => x.nome === 'checklist')) passos.push(volta.passo);
     // a volta marca o apagar que ela desfaz
     const desfaz = acao === 'voltar' ? producoes.ultimaApagada(p.id, m.mudancas[0]?.depois) : null;
-    return gravar(p, m.mudancas, passos, ctx, { desfaz, donoPROMeiro: dono });
+    return gravar(p, volta ? [...m.mudancas, volta.mudanca] : m.mudancas, passos, ctx, { desfaz, donoPROMeiro: dono });
   }
 
   /** Os passos no checklist do card para os eventos das artes; o item que o checklist não tem fica de fora. */

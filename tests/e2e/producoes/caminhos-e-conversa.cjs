@@ -1,7 +1,7 @@
 // Os caminhos editáveis do card e a conversa dele.
 const assert = require('node:assert/strict');
 const { join } = require('node:path');
-const { letraAMao, textosInclinados, checksVerdes, movimentoDaVaga, rolagemNosCantos, vagaSemSalto } = require('../coerencia.cjs');
+const { letraAMao, textosInclinados, movimentoDaVaga, rolagemNosCantos, vagaSemSalto, semCheckVerde } = require('../coerencia.cjs');
 const { filtrosDaTela, CAPTURAS, EDU, GRAVACOES, LIA, abrir, abrirOTempo, assentou, capturar, capturarOCard, cardDe, devices, ehLeituraDoChecklist, frasesDoTempo, semRolagemDeLado, textos } = require('./comum.cjs');
 const { esquemasDaRodada } = require('../variantes.cjs');
 
@@ -270,7 +270,7 @@ async function osCaminhosEditaveis(navegador, url, db) {
     assert.equal(db.prepare('SELECT COUNT(*) AS n FROM subpastas_da_saida').get().n, 0, 'a atração não muda');
     assert.deepEqual(JSON.parse(db.prepare('SELECT caminhos_a_mao FROM producoes WHERE id = ?').get(festaId).caminhos_a_mao).subpastas.map((x) => x.rotulo), ['SERVIÇO', 'CRÉDITOS FINAIS']);
     assert.deepEqual(await unhas(painel), [], 'nada de unha');
-    assert.deepEqual(await checksVerdes(p), [], 'nada de check verde');
+    await semCheckVerde(p, 'a tela');
     assert.deepEqual([...(await letraAMao(p)), ...(await textosInclinados(p))], [], 'nada de check verde · sem letra à mão nem texto torto (#262)');
     assert.deepEqual(await rolagemNosCantos(p), [], 'nenhuma barra por cima de um canto arredondado');
     assert.deepEqual(aoTrello, [], 'nada vai ao Trello pelo navegador');
@@ -409,7 +409,7 @@ async function aConversa(navegador, url, db, api, chamadasAoTrello) {
   await edu.p.keyboard.press('Escape');
   await edu.p.locator('.cu-balao-pessoa').waitFor({ state: 'detached' });
   assert.deepEqual(await unhas(painelDoEdu), [], 'nada de unha no painel');
-  assert.deepEqual(await checksVerdes(edu.p), [], 'nada de check verde');
+  await semCheckVerde(edu.p, 'a tela');
   await capturar(edu.p, '246-conversa-editor-computador-escuro');
 
   // a Lia, com o painel fechado: a resposta chega, o balão sacode e mostra "1 novo" (não a bolinha da etapa)

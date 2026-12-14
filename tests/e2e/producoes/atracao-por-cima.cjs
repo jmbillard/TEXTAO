@@ -2,8 +2,8 @@
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
-const { checksVerdes, rolagemNosCantos } = require('../coerencia.cjs');
-const { visualizacao, CAPTURAS, CHEFE, COMPUTADOR, LIA, abrir, abrirAsPracas, assentou, cardDe, coluna, devices, ladoALado } = require('./comum.cjs');
+const { rolagemNosCantos, semCheckVerde } = require('../coerencia.cjs');
+const { visualizacao, CAPTURAS, CHEFE, COMPUTADOR, LIA, abrir, abrirAsPracas, assentou, cardDe, coluna, devices, ladoALado, pedirNaPraca } = require('./comum.cjs');
 const { esquemasDaRodada, variantes, esquemaDe, ESTILOS } = require('../variantes.cjs');
 
 /**
@@ -103,7 +103,7 @@ async function aAtracaoPorCima(navegador, url, db, api) {
             await dentro(p, `${nome} (cadastrar)`);
             // (as colunas das Produções atrás do card, com os cards que os outros testes deixaram, não são do card)
             assert.deepEqual((await rolagemNosCantos(p)).filter((x) => !x.startsWith('div.prod-colunas')), [], `${nome}: nenhuma barra de rolagem sobre canto arredondado`);
-            assert.deepEqual(await checksVerdes(p), [], `${nome}: nenhum check verde`);
+            await semCheckVerde(p, `${nome}`);
             assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${nome}: nada rola para o lado`);
           } catch (e) {
             falhas.push(e.message);
@@ -179,9 +179,7 @@ async function aAtracaoPorCima(navegador, url, db, api) {
     const kanban = visualizacao(p, 'kanban');
     if ((await kanban.getAttribute('aria-checked')) !== 'true') await kanban.click();
     await p.waitForLoadState('networkidle');
-    await coluna(p, 'SP', 'entrada').getByRole('button', { name: '+ pedido' }).click();
-    const painel = p.getByRole('dialog');
-    await painel.locator('.pedido-avulso .cu-pracas').waitFor();
+    const painel = await pedirNaPraca(p, 'SP');
     await parar(p);
     await p.waitForLoadState('networkidle');
     const antes = await lugares(painel);

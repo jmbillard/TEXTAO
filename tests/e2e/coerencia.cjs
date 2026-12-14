@@ -11,6 +11,9 @@
 //   intermediários, sem o vizinho pular; com o movimento reduzido, nada anima.
 // - o PROMeiro sóbrio (#262): nenhum texto na letra à mão (a Caveat, ou qualquer cursiva) e nenhum texto inclinado.
 // - o texto inteiro nos botões (#348): nenhuma letra com a descida (g, j, p, q, y) ou o topo cortados pela caixa visível.
+// - o lugar único (#558): a unha, o check verde e o "nada vaza para o lado" na tela (`semUnha`, `semCheckVerde`,
+//   `semRolagemDeLado`) moram aqui, uma cópia só, e as baterias as chamam; rodam em todo modo.
+const assert = require('node:assert/strict');
 
 /** Os ✓ à vista pintados em --ok (o ícone "certo" ou o caractere), com a classe de onde estão. Vazio é o certo. */
 async function checksVerdes(p) {
@@ -31,6 +34,38 @@ async function checksVerdes(p) {
     for (let n = andar.nextNode(); n; n = andar.nextNode()) if (/[✓✔]/.test(n.nodeValue) && n.parentElement) texto.push(n.parentElement);
     return [...icones, ...texto].filter((e) => aVista(e) && getComputedStyle(e).color === ok).map((e) => `${e.parentElement?.className || e.tagName}`);
   });
+}
+
+/** Nenhum check verde na tela (#558): o `checksVerdes` com o aviso, para a bateria chamar numa linha. */
+async function semCheckVerde(p, onde) {
+  assert.deepEqual(await checksVerdes(p), [], `${onde}: nada de check verde`);
+}
+
+/**
+ * Nenhuma unha (#558): nenhum elemento de `seletor` (o corpo todo, por padrão) leva faixa colorida na borda esquerda (`border-left` de 3 px ou mais com cor
+ * diferente da do topo) nem `box-shadow: inset Npx 0`. A unha de um estilo montado no JavaScript, que o vitest não lê,
+ * só esta conferência pega.
+ */
+async function semUnha(p, onde, seletor = 'body *') {
+  const unhas = await p.evaluate(
+    (seletor) =>
+      [...document.querySelectorAll(seletor)]
+        .filter((e) => {
+          if (e.closest('.collaboration-cursor__caret')) return false;
+          const c = getComputedStyle(e);
+          const borda = parseFloat(c.borderLeftWidth) >= 3 && c.borderLeftStyle !== 'none' && c.borderLeftColor !== c.borderTopColor;
+          const sombra = /inset\s+([3-9]|\d{2,})px\s+0/.test(c.boxShadow);
+          return borda || sombra;
+        })
+        .map((e) => e.className),
+    seletor,
+  );
+  assert.deepEqual(unhas, [], `${onde}: nada de unha`);
+}
+
+/** Nada vaza para o lado (#558): a página não rola na horizontal. */
+async function semRolagemDeLado(p, onde) {
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${onde}: a página não rola para o lado`);
 }
 
 /**
@@ -551,7 +586,7 @@ async function sublinhadosParados(p) {
   }, EXCECOES_DO_SUBLINHADO);
 }
 
-module.exports = { sublinhadosParados, EXCECOES_DO_SUBLINHADO, textoCortadoNosBotoes, bolasCortadas, botoesDescentrados, escolherNoBalao, valorDoBalao, opcoesDoBalao, letraAMao, textosInclinados, movimentoDaVaga, vagaSemSalto, rolagemNosCantos, checksVerdes, lugarDaLupa, foraDoLugar, sobreposicoes, riscosRetos, ehPedidoAoTrello, pedidosAoTrello, gestoDeLado, gestoVertical, centroDe, dedoDeLado };
+module.exports = { semCheckVerde, semUnha, semRolagemDeLado, sublinhadosParados, EXCECOES_DO_SUBLINHADO, textoCortadoNosBotoes, bolasCortadas, botoesDescentrados, escolherNoBalao, valorDoBalao, opcoesDoBalao, letraAMao, textosInclinados, movimentoDaVaga, vagaSemSalto, rolagemNosCantos, checksVerdes, lugarDaLupa, foraDoLugar, sobreposicoes, riscosRetos, ehPedidoAoTrello, pedidosAoTrello, gestoDeLado, gestoVertical, centroDe, dedoDeLado };
 
 /**
  * #441: os itens do menu "…" do card aberto (Abrir no Trello, Apagar): abre, lê e fecha no Esc (o card fica aberto).
@@ -577,3 +612,74 @@ async function noMenuDoCard(painel, nome) {
 }
 module.exports.itensDoMenuDoCard = itensDoMenuDoCard;
 module.exports.noMenuDoCard = noMenuDoCard;
+
+/**
+ * O contraste (WCAG) da cor `prop` do elemento contra o fundo de verdade atrás dele (auditoria do card, 12/12/2026): a
+ * cor com a transparência e a opacidade dele e dos pais, o fundo com as camadas tingidas até a primeira opaca. `contra`
+ * é o seletor do ancestral de quem o fundo conta (o card, o trilho da barra); sem ele, o pai.
+ * @returns {Promise<number>}
+ */
+function contrasteNoFundo(l, { prop = 'color', contra = '' } = {}) {
+  return l.evaluate(
+    (el, [prop, contra]) => {
+      const tela = document.createElement('canvas');
+      tela.width = tela.height = 1;
+      const cx = tela.getContext('2d', { willReadFrequently: true });
+      const rgba = (c) => {
+        if (!c || c === 'transparent') return [0, 0, 0, 0];
+        cx.clearRect(0, 0, 1, 1);
+        cx.fillStyle = '#000';
+        cx.fillStyle = c;
+        cx.fillRect(0, 0, 1, 1);
+        const d = cx.getImageData(0, 0, 1, 1).data;
+        return [d[0], d[1], d[2], d[3] / 255];
+      };
+      const sobre = (t, b) => {
+        const a = t[3] + b[3] * (1 - t[3]);
+        return a ? [0, 1, 2].map((i) => (t[i] * t[3] + b[i] * b[3] * (1 - t[3])) / a).concat(a) : [0, 0, 0, 0];
+      };
+      const lum = ([r, g, b]) => [r, g, b].map((v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0);
+      const base = contra ? el.closest(contra) : el.parentElement;
+      const camadas = [];
+      for (let n = base; n && n.nodeType === 1; n = n.parentElement) {
+        const c = rgba(getComputedStyle(n).backgroundColor);
+        if (c[3] > 0) camadas.push(c);
+        if (c[3] >= 1) break;
+      }
+      let fundo = sobre(rgba(getComputedStyle(document.body).backgroundColor), [255, 255, 255, 1]);
+      for (const c of camadas.reverse()) fundo = sobre(c, fundo);
+      const cor = rgba(getComputedStyle(el)[prop]);
+      for (let n = el; n && n.nodeType === 1; n = n.parentElement) cor[3] *= parseFloat(getComputedStyle(n).opacity);
+      const [a, b] = [lum(sobre(cor, fundo)), lum(fundo)].sort((x, y) => y - x);
+      return +((a + 0.05) / (b + 0.05)).toFixed(2);
+    },
+    [prop, contra],
+  );
+}
+
+/**
+ * A área de toque de verdade (auditoria do card, 12/12/2026): do centro do elemento até onde o `elementFromPoint` ainda
+ * cai nele ou num filho, em cada eixo. Conta o `::after` que aumenta a área e desconta o vizinho que fica por cima.
+ * Rola o elemento para o meio da tela antes.
+ * @returns {Promise<{ w: number, h: number }>}
+ */
+async function areaDeToque(l) {
+  await l.evaluate((e) => e.scrollIntoView({ block: 'center', inline: 'nearest' }));
+  return l.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
+    const dentro = (px, py) => {
+      const e = document.elementFromPoint(px, py);
+      return !!e && (e === el || el.contains(e));
+    };
+    const ate = (dx, dy) => {
+      let k = 0;
+      while (k < 40 && dentro(x + dx * (k + 0.5), y + dy * (k + 0.5))) k++;
+      return k;
+    };
+    return dentro(x, y) ? { w: ate(1, 0) + ate(-1, 0), h: ate(0, 1) + ate(0, -1) } : { w: 0, h: 0 };
+  });
+}
+
+module.exports.contrasteNoFundo = contrasteNoFundo;
+module.exports.areaDeToque = areaDeToque;

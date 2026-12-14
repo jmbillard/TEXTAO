@@ -5,24 +5,29 @@ import {
   QUADRO_DE_FABRICA,
   avaliarArrasto,
   colunasDoConjunto,
-  conjuntosDaOpcao,
+  conjuntosDoQuadro,
   emBlocosDosAssociados,
+  escolherOSubgrupo,
   mudarAOrdemDosConjuntos,
+  mudarOSeparar,
   naOrdemDosConjuntos,
   naOrdemLivre,
   ordemDosCardsDe,
   ordenarPelaData,
   podarAOrdemDosCards,
   porDia,
+  porEtapa,
   porStatus,
   quadroDe,
   recusaDaOrdemDosCards,
   recusaDoQuadro,
+  subgrupoDaColuna,
+  subgruposDoMenu,
   type ConjuntoDoQuadro,
 } from '../src/modelo/quadroDasProducoes.ts';
 import type { BlocoDaPraca, CardDaProducao } from '../src/modelo/producoesPorPraca.ts';
 
-/* #520: o quadro das Produções feito de conjuntos (as opções Trello e PROMeiro), com as etapas automáticas, a ordem livre
+/* #520: o quadro das Produções feito de conjuntos (a Filmes e as Praças), com as etapas automáticas, a ordem livre
    dos cards e das colunas (guardadas por pessoa), os subgrupos e as regras do arrasto. Tudo puro; a tela só desenha. */
 
 const card = (id: string, over: Partial<CardDaProducao> = {}): CardDaProducao => ({
@@ -33,55 +38,38 @@ const bloco = (praca: string, over: Partial<BlocoDaPraca> = {}): BlocoDaPraca =>
 const BLOCOS = [bloco('FILMES', { nome: 'Filmes', semOpcao: true }), bloco('G5'), bloco('SP', { nome: 'São Paulo' }), bloco('VTS', { nome: 'VTs', semOpcao: true })];
 const HOJE = '2026-12-08';
 
-describe('os conjuntos de cada opção das colunas', () => {
-  it('Trello: um conjunto por praça, nas três etapas; os Filmes numa coluna só', () => {
-    const c = conjuntosDaOpcao('trello', BLOCOS, 'FILMES');
-    expect(c.map((j) => [j.id, j.nome, j.blocos, j.etapas])).toEqual([
-      ['trello:FILMES', 'Filmes', ['FILMES'], 'juntas'],
-      ['trello:G5', 'G5', ['G5'], 'separadas'],
-      ['trello:SP', 'São Paulo', ['SP'], 'separadas'],
-      ['trello:VTS', 'VTs', ['VTS'], 'separadas'],
-    ]);
-    expect(c[0].filmes).toBe(true);
-  });
-
-  it('PROMeiro: a Filmes e as Praças (todas as outras juntas), as duas com as etapas automáticas', () => {
-    const c = conjuntosDaOpcao('promeiro', BLOCOS, 'FILMES');
-    expect(c.map((j) => [j.id, j.nome, j.blocos, j.etapas, j.filmes])).toEqual([
-      ['promeiro:filmes', 'Filmes', ['FILMES'], 'automatica', true],
-      ['promeiro:pracas', 'Praças', ['G5', 'SP', 'VTS'], 'automatica', false],
+describe('os conjuntos do quadro', () => {
+  it('a Filmes e as Praças (todas as outras juntas), as duas com as etapas automáticas', () => {
+    const c = conjuntosDoQuadro(BLOCOS, 'FILMES');
+    expect(c.map((j) => [j.id, j.nome, j.blocos, j.filmes])).toEqual([
+      ['promeiro:filmes', 'Filmes', ['FILMES'], true],
+      ['promeiro:pracas', 'Praças', ['G5', 'SP', 'VTS'], false],
     ]);
   });
 
-  it('sem a praça dos filmes, o PROMeiro tem só as Praças', () => {
-    expect(conjuntosDaOpcao('promeiro', BLOCOS.slice(1), null).map((j) => j.id)).toEqual(['promeiro:pracas']);
+  it('sem a praça dos filmes, só as Praças', () => {
+    expect(conjuntosDoQuadro(BLOCOS.slice(1), null).map((j) => j.id)).toEqual(['promeiro:pracas']);
   });
 });
 
 describe('as colunas de um conjunto (as que aparecem e as que somem)', () => {
-  const [filmes, pracas] = conjuntosDaOpcao('promeiro', BLOCOS, 'FILMES');
-  const trelloSP = conjuntosDaOpcao('trello', BLOCOS, 'FILMES')[2];
-  const ids = (j: ConjuntoDoQuadro, cards: CardDaProducao[], o = {}) => colunasDoConjunto(j, cards, o).map((x) => `${x.id}${x.inteira ? '*' : ''}:${x.cards.map((c) => c.id).join(',')}`);
+  const ids = (cards: CardDaProducao[], o = {}) => colunasDoConjunto(cards, o).map((x) => `${x.id}${x.inteira ? '*' : ''}:${x.cards.map((c) => c.id).join(',')}`);
 
-  it('automática: inteira enquanto todos estão na Entrada; separada nas três com algum adiante', () => {
-    expect(ids(pracas, [card('a'), card('b')])).toEqual(['entrada*:a,b']);
-    expect(ids(pracas, [card('a'), card('b', { etapa: 'produzindo' })])).toEqual(['entrada:a', 'produzindo:b', 'entregue:']);
+  it('inteira enquanto todos estão na Entrada; separada nas três com algum adiante', () => {
+    expect(ids([card('a'), card('b')])).toEqual(['entrada*:a,b']);
+    expect(ids([card('a'), card('b', { etapa: 'produzindo' })])).toEqual(['entrada:a', 'produzindo:b', 'entregue:']);
   });
 
-  it('automática desligada: uma coluna só, com todas as etapas', () => {
-    expect(ids(pracas, [card('a'), card('b', { etapa: 'entregue' })], { semSeparar: true })).toEqual(['entrada*:a,b']);
+  it('com o "Separar em etapas" desligado: uma coluna só, com todas as etapas', () => {
+    expect(ids([card('a'), card('b', { etapa: 'entregue' })], { semSeparar: true })).toEqual(['entrada*:a,b']);
   });
 
-  it('automática com o card dela no ar: as três etapas, para receber o card', () => {
-    expect(ids(filmes, [card('f')], { noAr: true })).toEqual(['entrada:f', 'produzindo:', 'entregue:']);
+  it('com o card dela no ar: as três etapas, para receber o card', () => {
+    expect(ids([card('f')], { noAr: true })).toEqual(['entrada:f', 'produzindo:', 'entregue:']);
   });
 
-  it('a coluna sem card não aparece; as etapas da praça separada aparecem sempre, vazias também', () => {
-    expect(ids(pracas, [])).toEqual([]);
-    expect(ids(trelloSP, [])).toEqual(['entrada:', 'produzindo:', 'entregue:']);
-    const filmesNoTrello = conjuntosDaOpcao('trello', BLOCOS, 'FILMES')[0];
-    expect(ids(filmesNoTrello, [])).toEqual([]);
-    expect(ids(filmesNoTrello, [card('f', { etapa: 'produzindo' })])).toEqual(['filmes:f']);
+  it('a coluna sem card não aparece', () => {
+    expect(ids([])).toEqual([]);
   });
 });
 
@@ -148,12 +136,54 @@ describe('os subgrupos', () => {
       ['Sem status', ['b']],
     ]);
   });
+
+  it('a etapa: Entrada, Produzindo e Entregue, nessa ordem, só as que têm card', () => {
+    const a = card('a', { etapa: 'entregue' });
+    const b = card('b', { etapa: 'entrada' });
+    const c = card('c', { etapa: 'entregue' });
+    expect(porEtapa([a, b, c], { livre: ['c', 'a', 'b'] }, HOJE).map((g) => [g.nome, g.cards.map((x) => x.id)])).toEqual([
+      ['Entrada', ['b']],
+      ['Entregue', ['c', 'a']],
+    ]);
+  });
+});
+
+describe('o subgrupo de cada coluna (no menu ⋮)', () => {
+  const PRACAS = 'promeiro:pracas';
+  const FILMES = 'promeiro:filmes';
+
+  it('a escolha de antes, do quadro todo, vale em toda coluna até ela ter a dela', () => {
+    const antes = quadroDe({ [CHAVE_DO_QUADRO]: { subgrupo: 'status', ordem: {}, semSeparar: [] } });
+    expect(subgrupoDaColuna(antes, PRACAS, 'entrada')).toBe('status');
+    expect(subgrupoDaColuna(antes, FILMES, 'produzindo')).toBe('status');
+    const depois = escolherOSubgrupo(antes, PRACAS, 'produzindo', null);
+    expect(subgrupoDaColuna(depois, PRACAS, 'produzindo')).toBeNull();
+    expect(subgrupoDaColuna(depois, PRACAS, 'entrada')).toBe('status');
+    expect(subgrupoDaColuna(depois, FILMES, 'produzindo')).toBe('status');
+  });
+
+  it('a Etapa só aparece no menu com o "Separar em etapas automaticamente" desligado', () => {
+    expect(subgruposDoMenu(QUADRO_DE_FABRICA, PRACAS)).toEqual(['dia', 'status']);
+    const desligado = mudarOSeparar(QUADRO_DE_FABRICA, PRACAS, false);
+    expect(subgruposDoMenu(desligado, PRACAS)).toEqual(['dia', 'status', 'etapa']);
+    expect(subgruposDoMenu(desligado, FILMES)).toEqual(['dia', 'status']);
+  });
+
+  it('ligar o automático devolve a coluna da Etapa ao subgrupo padrão; as outras escolhas ficam', () => {
+    const desligado = mudarOSeparar({ ...QUADRO_DE_FABRICA, subgrupo: 'status' }, PRACAS, false);
+    const comEtapa = escolherOSubgrupo(escolherOSubgrupo(desligado, PRACAS, 'entrada', 'etapa'), FILMES, 'entrada', 'dia');
+    expect(subgrupoDaColuna(comEtapa, PRACAS, 'entrada')).toBe('etapa');
+    const ligado = mudarOSeparar(comEtapa, PRACAS, true);
+    expect(ligado.semSeparar).toEqual([]);
+    expect(subgrupoDaColuna(ligado, PRACAS, 'entrada')).toBe('status');
+    expect(subgrupoDaColuna(ligado, FILMES, 'entrada')).toBe('dia');
+    // a Etapa guardada com o automático ligado (outro aparelho) também vale como o padrão
+    expect(subgrupoDaColuna({ ...comEtapa, semSeparar: [] }, PRACAS, 'entrada')).toBe('status');
+  });
 });
 
 describe('o arrasto', () => {
-  const [, pracas] = conjuntosDaOpcao('promeiro', BLOCOS, 'FILMES');
-  const [filmesP] = conjuntosDaOpcao('promeiro', BLOCOS, 'FILMES');
-  const trello = conjuntosDaOpcao('trello', BLOCOS, 'FILMES');
+  const [filmesP, pracas] = conjuntosDoQuadro(BLOCOS, 'FILMES');
   const em = (conjunto: ConjuntoDoQuadro, coluna: string) => ({ conjunto, coluna });
 
   it('para outra etapa, pelo ARRASTA_PARA das Produções', () => {
@@ -169,11 +199,11 @@ describe('o arrasto', () => {
 
   it('na mesma coluna, nada muda (a ordem é do arrasto dentro da coluna)', () => {
     expect(avaliarArrasto(card('a'), em(pracas, 'entrada'), em(pracas, 'entrada'))).toEqual({ nada: true });
-    expect(avaliarArrasto(card('a', { etapa: 'produzindo' }), em(trello[0], 'filmes'), em(trello[0], 'filmes'))).toEqual({ nada: true });
+    expect(avaliarArrasto(card('f', { etapa: 'produzindo', praca: 'FILMES' }), em(filmesP, 'produzindo'), em(filmesP, 'produzindo'))).toEqual({ nada: true });
   });
 
   it('para outro conjunto: o card fica na praça dele', () => {
-    expect(avaliarArrasto(card('a', { praca: 'SP' }), em(trello[2], 'entrada'), em(trello[1], 'entrada'))).toEqual({ recusa: 'O card é da praça SP: só muda de etapa dentro dela. A praça muda no card aberto.' });
+    expect(avaliarArrasto(card('a', { praca: 'SP' }), em(pracas, 'entrada'), em(filmesP, 'entrada'))).toEqual({ recusa: 'O card é da praça SP: só muda de etapa dentro dela. A praça muda no card aberto.' });
     expect(avaliarArrasto(card('f', { praca: 'FILMES' }), em(filmesP, 'entrada'), em(pracas, 'produzindo'))).toEqual({ recusa: 'O card de filme fica na coluna Filmes: só muda de etapa dentro dela.' });
   });
 
@@ -182,7 +212,7 @@ describe('o arrasto', () => {
   });
 });
 
-describe('a ordem dos conjuntos (a alça no topo das colunas), por opção', () => {
+describe('a ordem dos conjuntos (a alça no topo das colunas)', () => {
   it('na ordem guardada; os que ela não tem, depois, na ordem de sempre', () => {
     expect(naOrdemDosConjuntos(['a', 'b', 'c'], ['c', 'a'])).toEqual(['c', 'a', 'b']);
     expect(naOrdemDosConjuntos(['a', 'b', 'c'], [])).toEqual(['a', 'b', 'c']);
@@ -212,19 +242,28 @@ describe('os associados lado a lado', () => {
 });
 
 describe('as preferências do quadro, guardadas por pessoa', () => {
-  it('sem nada guardado, o PROMeiro com o subgrupo do dia', () => {
+  it('sem nada guardado, o subgrupo do dia', () => {
     expect(quadroDe(undefined)).toEqual(QUADRO_DE_FABRICA);
-    expect(QUADRO_DE_FABRICA).toEqual({ colunas: 'promeiro', subgrupo: 'dia', ordem: {}, semSeparar: [] });
+    expect(QUADRO_DE_FABRICA).toEqual({ subgrupo: 'dia', subgrupos: {}, ordem: {}, semSeparar: [] });
   });
 
   it('o guardado vale; o que não é do formato, não', () => {
-    const q = { colunas: 'trello', subgrupo: null, ordem: { trello: ['trello:SP', 'trello:G5'] }, semSeparar: ['promeiro:pracas'] };
+    const q = { subgrupo: null, subgrupos: { 'promeiro:pracas/entrada': 'etapa', 'promeiro:filmes/entrada': null }, ordem: { promeiro: ['promeiro:pracas', 'promeiro:filmes'] }, semSeparar: ['promeiro:pracas'] };
     expect(recusaDoQuadro(q)).toBe('');
     expect(quadroDe({ [CHAVE_DO_QUADRO]: q })).toEqual(q);
-    expect(recusaDoQuadro({ ...q, colunas: 'designer' })).not.toBe('');
     expect(recusaDoQuadro({ ...q, subgrupo: 'atracao' })).not.toBe('');
-    expect(recusaDoQuadro({ ...q, ordem: { trello: [1] } })).not.toBe('');
-    expect(quadroDe({ [CHAVE_DO_QUADRO]: { colunas: 'x' } })).toEqual(QUADRO_DE_FABRICA);
+    expect(recusaDoQuadro({ ...q, subgrupo: 'etapa' })).not.toBe('');
+    expect(recusaDoQuadro({ ...q, subgrupos: { x: 'atracao' } })).not.toBe('');
+    expect(recusaDoQuadro({ ...q, subgrupos: ['dia'] })).not.toBe('');
+    expect(recusaDoQuadro({ ...q, ordem: { promeiro: [1] } })).not.toBe('');
+    expect(quadroDe({ [CHAVE_DO_QUADRO]: { subgrupo: 'x' } })).toEqual(QUADRO_DE_FABRICA);
+  });
+
+  it('quem tinha o layout "trello" guardado vê o quadro de sempre, sem erro: a escolha antiga e a ordem dela são ignoradas', () => {
+    const antigo = { colunas: 'trello', subgrupo: 'status', ordem: { trello: ['trello:SP', 'trello:G5'], promeiro: ['promeiro:pracas'] }, semSeparar: ['promeiro:pracas'] };
+    expect(recusaDoQuadro(antigo)).toBe('');
+    expect(quadroDe({ [CHAVE_DO_QUADRO]: antigo })).toEqual({ subgrupo: 'status', subgrupos: {}, ordem: { promeiro: ['promeiro:pracas'] }, semSeparar: ['promeiro:pracas'] });
+    expect(quadroDe({ [CHAVE_DO_QUADRO]: { ...antigo, ordem: { trello: ['trello:SP'] } } })).toEqual({ subgrupo: 'status', subgrupos: {}, ordem: {}, semSeparar: ['promeiro:pracas'] });
   });
 
   it('a ordem dos cards de cada coluna: a lista dos ids e o sentido', () => {

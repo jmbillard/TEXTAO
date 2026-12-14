@@ -64,10 +64,14 @@ describe('o "+" do card (#402)', () => {
   it('no card que já é da pessoa (sem caixa nem acento), nada', () => {
     expect(maisDoCard({ ...base, etapa: 'produzindo', designers: ['bia nogueira'] })).toBeNull();
     expect(maisDoCard({ ...base, etapa: 'entrada', designers: ['Bia Nogueira'] })).toBeNull();
+    expect(maisDoCard({ ...base, etapa: 'entregue', designers: ['Bia Nogueira'] })).toBeNull();
   });
 
-  it('no Entregue, nada', () => {
-    expect(maisDoCard({ ...base, etapa: 'entregue', designers: ['Caio Ferraz'] })).toBeNull();
+  it('no Entregue, junta: a pessoa entra como designer e o card fica no Entregue', () => {
+    expect(maisDoCard({ ...base, etapa: 'entregue', designers: ['Caio Ferraz'] })).toBe('juntar');
+    expect(maisDoCard({ ...base, etapa: 'entregue', designers: [] })).toBe('juntar');
+    expect(maisDoCard({ ...base, voce: null, etapa: 'entregue', designers: [] })).toBeNull();
+    expect(maisDoCard({ ...base, mexe: false, etapa: 'entregue', designers: [] })).toBeNull();
   });
 
   it('sem designer ligado ou sem poder mexer no card, nada', () => {

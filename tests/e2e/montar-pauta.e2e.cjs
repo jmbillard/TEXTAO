@@ -92,7 +92,7 @@ const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 /** O dia aberto da Pauta da edição (#378: a sanfona da semana; no computador, a coluna larga; no celular, o único dia). */
 const DIA_ABERTO = '.pauta-sanfona :is(.sanfona-dia.aberto, .sanfona-so-o-dia)';
-const { escolherNoBalao, letraAMao, textosInclinados, checksVerdes, lugarDaLupa, gestoDeLado, gestoVertical, centroDe, rolagemNosCantos, sobreposicoes: sobreposicoesEm } = require('./coerencia.cjs');
+const { escolherNoBalao, letraAMao, textosInclinados, gestoDeLado, gestoVertical, centroDe, rolagemNosCantos, sobreposicoes: sobreposicoesEm, semCheckVerde, semRolagemDeLado } = require('./coerencia.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium;
@@ -169,7 +169,6 @@ const focado = (p) => p.evaluate(() => {
 /** O texto de cada demanda (a claquete escolhida, que não é campo, e o valor da info), para o evaluateAll. */
 const valores = (els) => els.map((e) => ('value' in e ? e.value : e.textContent.trim()));
 const turno = (p, nome) => p.locator('.montar-turno', { has: p.locator('h2', { hasText: new RegExp(`^${nome}$`) }) });
-const semRolagemDeLado = async (p, onde) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${onde}: a página não rola para o lado`);
 
 /**
  * A Bia vira Produtor da edição (a coordenação de antes, #215). A marca "produtor" nos Editores dos Cadastros saiu no
@@ -394,9 +393,7 @@ async function montarPeloTeclado(navegador, url) {
   // #171: a busca, a lupa das outras telas: a claquete que bate fica, as outras esmaecem; sem nenhuma, à mão
   // a coerência entre as telas (#171): a lupa no lugar de todas e nenhum check verde de estado
   {
-    const lugar = await lugarDaLupa(p);
-    assert.ok(lugar.ok, `o Montar a pauta: a lupa na barra do topo, à esquerda do perfil (${JSON.stringify(lugar)})`);
-    assert.deepEqual(await checksVerdes(p), [], 'o Montar a pauta: nenhum check verde de estado');
+    await semCheckVerde(p, 'o Montar a pauta');
     assert.deepEqual([...(await letraAMao(p)), ...(await textosInclinados(p))], [], 'o Montar a pauta: nenhum check verde de estado · sem letra à mão nem texto torto (#262)');
   }
   const lupa = p.getByRole('searchbox', { name: 'Buscar no dia' });

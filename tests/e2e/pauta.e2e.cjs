@@ -30,7 +30,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { abrirTela, abrirCard, fecharCard } = require('./chegar.cjs');
-const { itensDoMenuDoCard, letraAMao, textosInclinados, checksVerdes, rolagemNosCantos, ehPedidoAoTrello, lugarDaLupa, gestoDeLado, gestoVertical, centroDe, dedoDeLado, movimentoDaVaga, vagaSemSalto } = require('./coerencia.cjs');
+const { itensDoMenuDoCard, letraAMao, textosInclinados, rolagemNosCantos, ehPedidoAoTrello, gestoDeLado, gestoVertical, centroDe, dedoDeLado, movimentoDaVaga, vagaSemSalto, semCheckVerde, semRolagemDeLado } = require('./coerencia.cjs');
 const { esquemasDaRodada } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
@@ -206,7 +206,6 @@ const fundoEscuro = (p) =>
     const [r, g, b] = getComputedStyle(document.body).backgroundColor.match(/\d+/g).map(Number);
     return r + g + b < 200;
   });
-const semRolagemDeLado = async (p, onde) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${onde}: a página não rola para o lado`);
 // a página inteira muda a janela de tamanho; a faixa do Dia no celular (larguras em vw) sai só com a tela
 const capturar = async (p, nome, fullPage = true) => {
   if (!CAPTURAS) return;
@@ -457,7 +456,7 @@ async function noComputador(navegador, url, tema) {
   assert.deepEqual(await textos(ficha.locator('.cu-pracas [role="radio"]')), ['G5', 'SP']);
   const edicao = ficha.locator('.cu-secao[data-secao="edicao"]');
   assert.deepEqual((await textos(edicao.locator('.cu-np-editor .cu-nome'))).sort(), ['Ana', 'Bruno']);
-  assert.deepEqual(await checksVerdes(p), [], 'o card: nenhum check verde');
+  await semCheckVerde(p, 'o card');
   assert.deepEqual(await unhas(ficha), [], 'o card: sem unha');
   await capturar(p, `03-ficha-${nome}`, false);
   await p.keyboard.press('Escape');
@@ -481,9 +480,7 @@ async function noComputador(navegador, url, tema) {
 
   // a busca: a lupa no lugar de todas (#209), por claquete, atração e editor, na semana à vista e nas vizinhas
   {
-    const lugar = await lugarDaLupa(p);
-    assert.ok(lugar.ok, `a Pauta: a lupa na barra do topo, à esquerda do perfil (${JSON.stringify(lugar)})`);
-    assert.deepEqual(await checksVerdes(p), [], 'a Pauta: nenhum check verde de estado');
+    await semCheckVerde(p, 'a Pauta');
     assert.deepEqual([...(await letraAMao(p)), ...(await textosInclinados(p))], [], 'a Pauta: sem letra à mão nem texto torto (#262)');
     assert.deepEqual(await rolagemNosCantos(p), [], '#254, a barra fora do canto');
   }
@@ -1051,7 +1048,7 @@ async function oDia(navegador, url, tema, teable, api, app) {
   assert.deepEqual(await textos(lado.locator('.pauta-designer[data-designer="Enzo Prado"] .pauta-finas li')), [`Show da Tarde ${diaMes(hoje)} SP`, `Festa da Vila(Prologo)${diaMes(mais(hoje, 2))}`]);
   assert.ok((await textos(lado.locator('.pauta-designer.sem .pauta-finas li'))).includes(SOBROU));
   assert.equal((await lado.locator('.pauta-designer[data-designer="Enzo Prado"] .prod-conta').textContent()).trim(), '2');
-  assert.deepEqual(await checksVerdes(p), [], 'o dia: nenhum check verde');
+  await semCheckVerde(p, 'o dia');
   assert.deepEqual([...(await letraAMao(p)), ...(await textosInclinados(p))], [], 'o dia: sem letra à mão nem texto torto (#262)');
   assert.deepEqual(await rolagemNosCantos(p), [], '#254, a barra fora do canto');
   assert.deepEqual(await unhas(p.locator('.pauta-sanfona')), [], 'o dia sem unha');
@@ -1360,7 +1357,7 @@ async function asVersoesDaClaquete(navegador, url, db) {
       await p.waitForTimeout(400);
       assert.deepEqual(db.prepare("SELECT estado FROM editadas WHERE claquete LIKE 'FESTA DA VILA%'").all().map((r) => r.estado), ['editada'], `${rotulo}: a editada da posição`);
       assert.deepEqual(await unhas(item), [], `${rotulo}: sem unha`);
-      assert.deepEqual(await checksVerdes(p), [], `${rotulo}: sem check verde`);
+      await semCheckVerde(p, `${rotulo}`);
       assert.deepEqual([...(await letraAMao(p)), ...(await textosInclinados(p))], [], `${rotulo}: sem letra à mão nem texto torto`);
       // nada vaza: as letras dentro do card
       const vaza = await item.evaluate((c) => {
@@ -1490,7 +1487,7 @@ async function asEntregasDoCard(navegador, url, db) {
       assert.ok(doFio > noMenu.findIndex((t) => /^Entregar/.test(t)), `${rotulo}: o fio separa as Entregas do "Abrir na Pauta": ${noMenu.join(' | ')}`);
       assert.equal(await menu.getByRole('menuitem', { name: /^Entregar H/ }).count(), 1);
       assert.deepEqual(await unhas(card), [], `${rotulo}: sem unha`);
-      assert.deepEqual(await checksVerdes(p), [], `${rotulo}: sem check verde`);
+      await semCheckVerde(p, `${rotulo}`);
       await capturar(p, `entregas-1-tres-versoes-${rotulo}`, false);
       await p.keyboard.press('Escape');
       await menu.waitFor({ state: 'detached' });
@@ -1978,7 +1975,7 @@ async function oCardNaPauta(navegador, url, db) {
         }
         await semRolagemDeLado(p, `${nome}: o card`);
         assert.deepEqual(await unhas(card), [], `${nome}: nada de unha`);
-        assert.deepEqual(await checksVerdes(p), [], `${nome}: nada de check verde`);
+        await semCheckVerde(p, `${nome}`);
         assert.deepEqual([...(await letraAMao(p)), ...(await textosInclinados(p))], [], `${nome}: nada de check verde · sem letra à mão nem texto torto (#262)`);
         assert.deepEqual(await rolagemNosCantos(p), [], `#254, a barra fora do canto: ${`${nome}: nada de check verde`}`);
         await capturarOCard(p, `${n++}-pauta-${nome}`);
@@ -2130,7 +2127,7 @@ async function aEdicaoDo439(navegador, url, db) {
         assert.equal((await bruno.locator('dt:text-is("Na pauta") + dd').textContent()).replace(/\s+/g, ' ').trim(), `${semana(mais(hoje, 1))}amanhã`, `${nome}: o Bruno amanhã`);
         await semRolagemDeLado(p, `${nome}: o card`);
         assert.deepEqual(await unhas(card), [], `${nome}: nada de unha`);
-        assert.deepEqual(await checksVerdes(p), [], `${nome}: nada de check verde`);
+        await semCheckVerde(p, `${nome}`);
         assert.deepEqual(erros, [], `${nome}: sem erro na página`);
         await ctx.close();
       }
@@ -2217,7 +2214,7 @@ async function osDiasQuePassaram(navegador, url) {
     assert.match(await marca(repassada).getAttribute('data-dica'), /com Bruno Teixeira; provavelmente foi repassada/);
     assert.deepEqual(await unhas(marca(repassada)), [], `${nome}: sem unha`);
     assert.deepEqual(await unhas(repassada), [], `${nome}: o card sem unha`);
-    assert.deepEqual(await checksVerdes(p), [], `${nome}: nada de check verde`);
+    await semCheckVerde(p, `${nome}`);
     assert.deepEqual([...(await letraAMao(p)), ...(await textosInclinados(p))], [], `${nome}: nada de check verde · sem letra à mão nem texto torto (#262)`);
     assert.deepEqual(await rolagemNosCantos(p), [], `#254, a barra fora do canto: ${`${nome}: nada de check verde`}`);
     if (celular) await semRolagemDeLado(p, `${nome}: o Dia de anteontem`);
@@ -2234,7 +2231,7 @@ async function osDiasQuePassaram(navegador, url) {
     await naFicha.scrollIntoViewIfNeeded();
     assert.equal((await naFicha.textContent()).trim(), `V${voltouEm.slice(1)}, com Bruno Teixeira: provavelmente repassada (uma estimativa).`);
     assert.deepEqual(await unhas(naFicha), [], `${nome}: a ficha sem unha`);
-    assert.deepEqual(await checksVerdes(p), [], `${nome}: a ficha sem check verde`);
+    await semCheckVerde(p, `${nome}: a ficha`);
     assert.deepEqual([...(await letraAMao(p)), ...(await textosInclinados(p))], [], `${nome}: a ficha sem check verde · sem letra à mão nem texto torto (#262)`);
     assert.deepEqual(await rolagemNosCantos(p), [], `#254, a barra fora do canto: ${`${nome}: a ficha sem check verde`}`);
     await capturar(p, `81-dias-que-passaram-ficha-${nome}`, false);

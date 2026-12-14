@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Riscado } from './Riscado';
 import { lerHistoricoDaConfiguracao, voltarNoHistorico, type EntradaDoHistorico } from '../dados/armazenamento';
 import { Icone } from './icones';
 import { NadaNaBusca } from './pecas';
 import { useDeslize } from './movimentoDasProducoes';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
-import { CabecaDaPagina, casaComABusca, plural, quandoFoi } from './pecasDaConfiguracao';
+import { CabecaDaPagina, ValorDeAntes, casaComABusca, plural, quandoFoi } from './pecasDaConfiguracao';
 import type { ResumoDaPagina } from './ColunaDaConfiguracao';
 
 /* O Histórico da Configuração (#78), uma página do Sistema (#330: dentro da Configuração, com o topo do app e a coluna
@@ -90,7 +89,7 @@ export function PaginaDoHistorico({ celular, avisar }: Props) {
                         <div className="cfg-hist-l" key={i}>
                           <b>{l.oque}</b>{' '}
                           <small>
-                            <span className="velho"><Riscado className="apagado">{l.antes}</Riscado></span>{' '}
+                            <span className="velho"><ValorDeAntes valor={l.antes} /></span>{' '}
                             <span className="seta" aria-label="para">
                               →
                             </span>{' '}

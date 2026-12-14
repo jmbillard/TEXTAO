@@ -1,0 +1,159 @@
+// Ponta a ponta dos complementos do cadastro do PROMeiro (#432), rodado à parte do vitest:
+// `NODE_PATH=$(npm root -g) PARTE=complementos node tests/e2e/cadastros.e2e.cjs`.
+//
+// Sobe o servidor e o Vite sem nenhuma variável do Teable e sem o Trello (banco temporário, nada sai para a rede).
+// - A linha do designer, na aba Cadastros de Pessoas e papéis: sem o Trello, sem a coluna do membro; com o Trello
+//   (a lista dos membros do quadro respondida pelo teste: o Trello de verdade não é tocado), a coluna "Membro do
+//   Trello" com a EscolhaNoBalao, e escolher grava no cadastro.
+// - A ficha da atração sem o Teable: as pastas digitadas e as bolinhas do Projeto e do Output acesas (calculadas).
+// - O Sistema: a cópia dos cadastros presa (o estado da fila respondido pelo teste) acende a página.
+// Claro e escuro, no computador e no celular. Nomes, e-mails e servidores fictícios. Com CAPTURAS=pasta, grava as
+// capturas (densidade 2).
+const assert = require('node:assert/strict');
+const { mkdirSync } = require('node:fs');
+const { join } = require('node:path');
+const { subir } = require('../tour.e2e.cjs');
+const { esquemasDaRodada } = require('../variantes.cjs');
+const { escolherNoBalao, valorDoBalao, opcoesDoBalao, semCheckVerde, } = require('../coerencia.cjs');
+
+let chromium;
+try {
+  ({ chromium } = require('playwright'));
+} catch {
+  console.error('Playwright não encontrado. Com ele instalado globalmente: NODE_PATH=$(npm root -g) PARTE=complementos node tests/e2e/cadastros.e2e.cjs');
+  process.exit(1);
+}
+
+const LIA = 'lia.moraes@exemplo.com';
+const CAPTURAS = process.env.CAPTURAS || '';
+if (CAPTURAS) mkdirSync(CAPTURAS, { recursive: true });
+const capturar = (p, nome, opcoes = {}) => (CAPTURAS ? p.screenshot({ path: join(CAPTURAS, `${nome}.png`), ...opcoes }) : null);
+// como o servidor responde: em ordem alfabética
+const MEMBROS = [
+  { id: 'membroNina', nome: 'Nina Paz', usuario: 'ninapaz' },
+  { id: 'membroTeo', nome: 'Téo Reis', usuario: 'teoreis' },
+];
+
+async function abrir(navegador, url, hash, { tema = 'light', viewport = { width: 1440, height: 900 }, trello = false, presa = false } = {}) {
+  const ctx = await navegador.newContext({ extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA }, colorScheme: tema, viewport, ...(CAPTURAS ? { deviceScaleFactor: 2 } : {}) });
+  await ctx.addCookies([{ name: 'e2e-email', value: encodeURIComponent(LIA), url }]);
+  await ctx.route((u) => u.pathname === '/api/eu/tour', (r) => r.fulfill({ json: { ok: true } }));
+  // o Trello conectado: só a lista dos membros do quadro (nada sai para a rede)
+  await ctx.route((u) => u.pathname === '/api/cadastros/membros-do-trello', (r) => r.fulfill({ json: trello ? { ligado: true, membros: MEMBROS } : { ligado: false, membros: [] } }));
+  // a cópia presa: o estado da fila que o servidor mandaria com o Teable fora há um tempo
+  if (presa)
+    await ctx.route(
+      (u) => u.pathname === '/api/configuracao',
+      async (r) => {
+        if (r.request().method() !== 'GET') return r.continue();
+        const resposta = await r.fetch();
+        const corpo = await resposta.json();
+        r.fulfill({ response: resposta, json: { ...corpo, copiaDosCadastros: { pendentes: 3, presa: true, desde: new Date(Date.now() - 40 * 60_000).toISOString(), erro: 'O Teable respondeu 503' } } });
+      },
+    );
+  const p = await ctx.newPage();
+  const erros = [];
+  p.on('pageerror', (e) => erros.push(String(e)));
+  await p.goto(`${url}${hash}`);
+  return { ctx, p, erros };
+}
+
+const ABA = '.cfg-cadastros-aba';
+const semRolagemDeLado = (p) => p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+
+async function abrirCadastros(p) {
+  await p.locator('.cfg-abas-da-pagina [role="tab"][data-dica="Cadastros"]').click();
+  await p.locator(`${ABA} .cfg-tp-linha b`, { hasText: 'Téo Reis' }).waitFor();
+}
+
+async function designers(navegador, s, tema, celular) {
+  const nome = `${tema === 'dark' ? 'escuro' : 'claro'}${celular ? '-celular' : ''}`;
+  const viewport = celular ? { width: 390, height: 844 } : { width: 1440, height: 900 };
+  // antes: sem o Trello, a linha do designer não tem o membro
+  {
+    const { ctx, p, erros } = await abrir(navegador, s.url, '#/configuracao/pessoas', { tema, viewport });
+    await abrirCadastros(p);
+    assert.equal(await p.locator(`${ABA} .c-membro`).count(), 0, 'sem o Trello, a coluna do membro não aparece');
+    await p.waitForTimeout(600);
+    await capturar(p, `01-designers-sem-trello-${nome}`);
+    assert.deepEqual(erros, []);
+    await ctx.close();
+  }
+  const { ctx, p, erros } = await abrir(navegador, s.url, '#/configuracao/pessoas', { tema, viewport, trello: true });
+  await abrirCadastros(p);
+  const linha = p.locator(`${ABA} .cfg-tp-linha`, { hasText: 'Téo Reis' });
+  await linha.locator('.c-membro .escolha-no-balao').waitFor();
+  if (!celular && tema === 'light') {
+    assert.deepEqual(await opcoesDoBalao(linha.locator('.c-membro')), ['sem membro', 'Nina Paz', 'Téo Reis']);
+    await escolherNoBalao(linha.locator('.c-membro'), 'membroTeo');
+    await p.waitForFunction(async () => (await (await fetch('/api/cadastros')).json()).designers.some((d) => d.idNoTrello === 'membroTeo'));
+  }
+  assert.equal(await valorDoBalao(linha.locator('.c-membro')), 'Téo Reis');
+  assert.equal(await semRolagemDeLado(p), true, 'rolagem de lado');
+  await semCheckVerde(p, 'a tela');
+  await p.waitForTimeout(800);
+  await capturar(p, `02-designers-com-trello-${nome}`);
+  assert.deepEqual(erros, [], `designers ${nome}: erros na página`);
+  await ctx.close();
+  console.log(`ok: designers ${nome}: sem o Trello, sem a coluna; com ele, o membro do quadro na linha`);
+}
+
+async function atracao(navegador, s, tema, celular) {
+  const nome = `${tema === 'dark' ? 'escuro' : 'claro'}${celular ? '-celular' : ''}`;
+  const viewport = celular ? { width: 390, height: 844 } : { width: 1440, height: 900 };
+  const { ctx, p, erros } = await abrir(navegador, s.url, '#/configuracao/atracoes', { tema, viewport });
+  const linha = p.locator('.cfg-ta-linha[data-atracao="Show Inventado"]');
+  await linha.waitFor();
+  // as bolinhas do projeto e do output acesas: as pastas foram calculadas pelo PROMeiro
+  assert.equal(await linha.locator('.cfg-atr-pasta.falta').count(), celular ? await linha.locator('.cfg-atr-pasta.falta').count() : 0);
+  await p.waitForTimeout(600);
+  await capturar(p, `03-atracoes-${nome}`);
+  await linha.click();
+  await p.locator('.cartao-aberto, [role="dialog"]').first().waitFor();
+  await p.waitForTimeout(900);
+  assert.equal(await semRolagemDeLado(p), true, 'rolagem de lado');
+  await capturar(p, `04-ficha-pastas-${nome}`);
+  assert.deepEqual(erros, [], `atração ${nome}: erros na página`);
+  await ctx.close();
+  console.log(`ok: atração ${nome}: as pastas calculadas sem o Teable`);
+}
+
+async function sistema(navegador, s, tema, celular) {
+  const nome = `${tema === 'dark' ? 'escuro' : 'claro'}${celular ? '-celular' : ''}`;
+  const viewport = celular ? { width: 390, height: 844 } : { width: 1440, height: 900 };
+  const { ctx, p, erros } = await abrir(navegador, s.url, '#/configuracao/sistema', { tema, viewport, presa: true });
+  const secao = p.locator('.cfg-secao[data-secao="copia-dos-cadastros"]');
+  await secao.waitFor();
+  assert.match(await secao.locator('.cfg-estado').textContent(), /presa · 3 mudanças sem ir ao Teable/);
+  await secao.locator('[data-copia-presa]').waitFor();
+  await secao.scrollIntoViewIfNeeded();
+  await p.waitForTimeout(700);
+  assert.equal(await semRolagemDeLado(p), true, 'rolagem de lado');
+  await capturar(p, `05-sistema-copia-presa-${nome}`);
+  assert.deepEqual(erros, [], `sistema ${nome}: erros na página`);
+  await ctx.close();
+  console.log(`ok: sistema ${nome}: a cópia presa acende o Sistema`);
+}
+
+async function principal() {
+  // os servidores das pastas (#432), inventados: os de verdade ficam só no Portainer
+  const s = await subir({ env: { CADASTRO_ADMINS: LIA, PASTAS_SERVIDOR_VFX: 'srv-vfx-ficticio', PASTAS_SERVIDOR_PROMO_BER: 'srv-promo-ficticio' } });
+  const navegador = await chromium.launch();
+  try {
+    // os dados: um designer e uma atração com as pastas digitadas (pela API, como a tela grava)
+    const pedir = (caminho, corpo, method = 'POST') => fetch(`${s.api}${caminho.replace(/^\/api/, '')}`, { method, headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify(corpo) });
+    assert.equal((await pedir('/api/cadastros/designers', { nome: 'Téo Reis', email: 'teo.reis@exemplo.com' })).status, 200);
+    const r = await pedir('/api/cadastros/atracoes', { nome: 'Show Inventado', keys: ['SHOW INVENTADO'], categoria: 'SHOWS', campos: { projeto: '/Volumes/VFX/SHOWS/SHOW INVENTADO/{ano}', output: '/Volumes/EDIT_IN_PLACE/SHOWS/SHOW INVENTADO' } });
+    assert.equal(r.status, 200, await r.text());
+    const lido = await (await fetch(`${s.api}/cadastros`, { headers: { 'cf-access-authenticated-user-email': LIA } })).json();
+    assert.deepEqual(lido.atracoes[0].caminhos, { projeto_win: '\\\\srv-vfx-ficticio\\VFX\\SHOWS\\SHOW INVENTADO\\{ano}', output_win: '\\\\srv-vfx-ficticio\\EDIT_IN_PLACE\\SHOWS\\SHOW INVENTADO' });
+    for (const celular of [false, true]) for (const tema of esquemasDaRodada()) await designers(navegador, s, tema, celular);
+    for (const celular of [false, true]) for (const tema of esquemasDaRodada()) await atracao(navegador, s, tema, celular);
+    for (const celular of [false, true]) for (const tema of esquemasDaRodada()) await sistema(navegador, s, tema, celular);
+  } finally {
+    await navegador.close();
+    await s.descer();
+  }
+}
+
+module.exports = { rodar: principal };

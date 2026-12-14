@@ -2,6 +2,7 @@
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
+const { cardsDeFilme } = require('./cards-de-filme.cjs');
 const { ANEXOS_NO_TRELLO, CHEFE, COMPUTADOR, EDU, LIA, SHORT_LINKS, VIDEO, VOCAB, abrir, agora, capturarOCardEm, card, cardDe, coluna, devices, dm, ladoALado, mudarNoCard, quieta } = require('./comum.cjs');
 const { esquemasDaRodada } = require('../variantes.cjs');
 
@@ -39,7 +40,7 @@ async function filmar(navegador, url, db, api) {
     await p.waitForTimeout(1100);
     // o hover dos cards
     for (const c of ['Festa na Praça', 'Show da Noite', 'Cozinha de Vó']) {
-      await cardDe(p, c).locator('.prod-atracao, .prod-leve-atracao').first().hover();
+      await cardDe(p, c).locator('.prod-atracao, .prod-claquete-texto').first().hover();
       await p.waitForTimeout(450);
     }
     // o Produzir: a Produzindo se abre, o card desliza, a contagem pula, a caixinha sobe
@@ -342,7 +343,7 @@ async function asFotosDo283(navegador, url, db, api, chamadasAoTrello, app) {
           const filmes = p.locator('.prod-bloco.recolhido[data-praca="FILMES"]');
           if (await filmes.count()) {
             await filmes.click();
-            await p.locator('.quadro-conjunto[data-conjunto="trello:FILMES"]').waitFor();
+            await p.locator('.quadro-conjunto[data-conjunto="promeiro:filmes"]').waitFor();
           }
           await quieta(p);
           await p.waitForFunction(() => [...document.querySelectorAll('img.prod-poster')].every((i) => i.complete));
@@ -455,6 +456,7 @@ async function asFotosDo294(navegador, url, db) {
           await secao.screenshot({ path: join(PASTA, `secao-${nome}.png`) });
           // o autocompletar aberto no campo vazio da saída (#294)
           if (PREFIXO === 'depois' && estado === 'sem-atracao' && funcao === 'designer') {
+            await secao.getByRole('button', { name: 'digitar à mão' }).click();
             const campo = secao.getByRole('combobox', { name: 'O caminho: Saída da arte' });
             await campo.click();
             await campo.pressSequentially('ar');
@@ -473,6 +475,8 @@ async function asFotosDo294(navegador, url, db) {
 const passos = [
   ['filmar', (c) => filmar(c.navegador, c.url, c.db, c.api)],
   ['asFotosDo283', (c) => asFotosDo283(c.navegador, c.url, c.db, c.api, c.chamadasAoTrello, c.app)],
+  // #239: os cards de filme lidos do Trello falso dos filmes (a lista, o legado sem designer, o "Produzir" espelhado); sobe o servidor dele
+  ['cards-de-filme', () => cardsDeFilme(), { servidorProprio: true }],
 ];
 
 module.exports = { passos, funcoes: { filmar, asFotosDo282, fusoEmOutroDia, asFotosDo283, asFotosDo294 } };

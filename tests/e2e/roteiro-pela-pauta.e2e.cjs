@@ -26,7 +26,7 @@ const { mkdirSync, readFileSync, renameSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { aprovadoNoBanco } = require('./aprovado.cjs');
-const { checksVerdes, rolagemNosCantos } = require('./coerencia.cjs');
+const { rolagemNosCantos, semCheckVerde, semUnha, semRolagemDeLado } = require('./coerencia.cjs');
 const { esquemasDaRodada } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
@@ -122,23 +122,11 @@ const capturar = async (p, nome) => {
   await p.waitForTimeout(450);
   await p.screenshot({ path: join(CAPTURAS, `${nome}.png`) });
 };
-const semRolagemDeLado = async (p, onde) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${onde}: a página não rola para o lado`);
-const semCheckVerde = async (p, onde) => {
-  assert.deepEqual(await checksVerdes(p), [], `${onde}: nada de ✓ verde`);
+const coerente = async (p, onde) => {
+  await semCheckVerde(p, onde);
   // #254: e nenhuma barra de rolagem por cima de um canto arredondado
   assert.deepEqual(await rolagemNosCantos(p), [], `${onde}: a barra fora do canto`);
 };
-async function semUnha(p, onde) {
-  const unhas = await p.evaluate(() =>
-    [...document.querySelectorAll('.folha-escrita *, .escrita-barra *, .escrita-so-lendo, .card-aberto *, .roteiro-aberto *')].filter((e) => {
-      const c = getComputedStyle(e);
-      const borda = parseFloat(c.borderLeftWidth) >= 3 && c.borderLeftStyle !== 'none' && c.borderLeftColor !== c.borderTopColor;
-      const sombra = /inset\s+([3-9]|\d{2,})px\s+0/.test(c.boxShadow);
-      return borda || sombra;
-    }).map((e) => e.className),
-  );
-  assert.deepEqual(unhas, [], `${onde}: nada de unha`);
-}
 const fundoEscuro = (p) =>
   p.evaluate(() => {
     const [r, g, b] = getComputedStyle(document.body).backgroundColor.match(/\d+/g).map(Number);
@@ -202,8 +190,8 @@ async function aEdicaoPelaPauta(navegador, url, api, tema) {
   await link.waitFor();
   assert.equal(await ficha.locator('.cu-secao[data-secao="roteiro"]').count(), 0, 'sem o "Roteiro · Ver"');
   assert.equal(await link.getAttribute('href'), `#/roteiros/${ID}/envio`);
-  await semUnha(p, `a ficha no ${nome}`);
-  await semCheckVerde(p, `a ficha no ${nome}`);
+  await semUnha(p, `a ficha no ${nome}`, '.folha-escrita *, .escrita-barra *, .escrita-so-lendo, .card-aberto *, .roteiro-aberto *');
+  await coerente(p, `a ficha no ${nome}`);
   await capturar(p, `01-ficha-com-roteiro-${nome}`);
   await link.click();
 
@@ -238,8 +226,8 @@ async function aEdicaoPelaPauta(navegador, url, api, tema) {
   assert.match(cartao, /Ctrl\+Alt\+M/);
   assert.doesNotMatch(cartao, /Comandos: \/locucao|Tab|Ctrl\+U/, 'o "?" em leitura, sem os atalhos de escrever');
   await p.keyboard.press('Escape');
-  await semUnha(p, `o envio no ${nome}`);
-  await semCheckVerde(p, `o envio no ${nome}`);
+  await semUnha(p, `o envio no ${nome}`, '.folha-escrita *, .escrita-barra *, .escrita-so-lendo, .card-aberto *, .roteiro-aberto *');
+  await coerente(p, `o envio no ${nome}`);
   await semRolagemDeLado(p, `o envio no ${nome}`);
   await capturar(p, `02-envio-em-colunas-${nome}`);
 
@@ -313,7 +301,7 @@ async function noCelular(navegador, url, tema) {
   await noEnvio(p);
   assert.equal(await p.locator('.texto-escrita').getAttribute('data-visao'), 'colunas');
   await semRolagemDeLado(p, `o envio no celular ${nome}`);
-  await semUnha(p, `o envio no celular ${nome}`);
+  await semUnha(p, `o envio no celular ${nome}`, '.folha-escrita *, .escrita-barra *, .escrita-so-lendo, .card-aberto *, .roteiro-aberto *');
   await capturar(p, `06-envio-celular-${nome}`);
   assert.deepEqual(eva.erros, []);
   await fechar(eva);
@@ -390,8 +378,8 @@ async function oAnexadoPelaPauta(navegador, url, tema) {
   const debaixo = await p.evaluate(({ x, y }) => document.elementsFromPoint(x, y).find((e) => e.closest('.texto') && e.textContent.includes('BL'))?.textContent ?? '', { x: naTela.x + 20, y: naTela.y + naTela.height / 2 });
   assert.match(debaixo, /BL 03/, 'o realce na linha do bloco');
   assert.ok(naTela.y >= 0 && naTela.y + naTela.height <= 700, 'a linha do bloco à vista');
-  await semUnha(p, `o roteiro aberto no ${nome}`);
-  await semCheckVerde(p, `o roteiro aberto no ${nome}`);
+  await semUnha(p, `o roteiro aberto no ${nome}`, '.folha-escrita *, .escrita-barra *, .escrita-so-lendo, .card-aberto *, .roteiro-aberto *');
+  await coerente(p, `o roteiro aberto no ${nome}`);
   await semRolagemDeLado(p, `o roteiro aberto no ${nome}`);
   await capturar(p, `07b-bloco-levou-a-linha-${nome}`);
 
@@ -462,7 +450,7 @@ async function oAnexadoNoCelular(navegador, url, tema) {
   const [folha, lado] = await Promise.all([p.locator('article.folha').boundingBox(), depois.boundingBox()]);
   assert.ok(folha.y + folha.height <= lado.y + 1, 'no celular, as Artes, os caminhos e a decupagem depois do texto');
   await semRolagemDeLado(p, `o celular ${nome}`);
-  await semUnha(p, `o celular ${nome}`);
+  await semUnha(p, `o celular ${nome}`, '.folha-escrita *, .escrita-barra *, .escrita-so-lendo, .card-aberto *, .roteiro-aberto *');
   await capturar(p, `11-roteiro-anexado-celular-${nome}`);
   await depois.locator('.blocos-da-decupagem').scrollIntoViewIfNeeded();
   await p.waitForTimeout(300);

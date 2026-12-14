@@ -10,14 +10,14 @@ import { CaixinhaDoDesfazer, useDesfazerAdiado, type Desfazivel } from './desfaz
 import { Icone } from './icones';
 import { TabelaDosPapeis } from './PapeisDaConfiguracao';
 import { AbaDosCadastros } from './CadastrosDaEquipe';
-import { AbaComRabisco, BolinhaDeAviso, BotaoDeIncluir, Interruptor, NadaNaBusca, PilulaDeFiltro, useSaida, Vazio } from './pecas';
+import { AbaDaLista, BolinhaDeAviso, BotaoDeIncluir, Interruptor, NadaNaBusca, PilulaDeFiltro, useSaida, Vazio } from './pecas';
 import { CabecaDaPagina, LinhaForaDoAr, plural } from './pecasDaConfiguracao';
 import { Vagas, useDeslize } from './vagas';
 import type { ResumoDaPagina } from './ColunaDaConfiguracao';
 import type { EstadoDaConfiguracao } from './estadoDaConfiguracao';
 import './configuracao.css';
 
-/* A página Pessoas e papéis da Configuração (#218, #219), só do administrador, em duas abas (a AbaComRabisco, com o
+/* A página Pessoas e papéis da Configuração (#218, #219), só do administrador, em duas abas (a AbaDaLista, com o
    ícone): as Pessoas e os Papéis. A lupa do topo busca na aba aberta.
 
    As Pessoas (#77, #203, #219): no topo, só o "Precisa de você": quem espera o seu OK, quem tem o OK sem função, quem
@@ -62,10 +62,10 @@ export function PaginaDasPessoas({ e, resumo, celular, avisar }: { e: EstadoDaCo
     <>
       <CabecaDaPagina titulo="Pessoas e papéis" quem="só o admin" resumo={resumo} celular={celular} />
       <div className="abas-cad cfg-abas-da-pagina" role="tablist" aria-label="Pessoas e papéis">
-        <AbaComRabisco nome="Pessoas" icone={<Icone nome="pessoas" tam={16} />} aba={{ ativa: aba === 'pessoas', total: nPessoas, abrir: () => setAba('pessoas') }} />
-        <AbaComRabisco nome="Papéis" icone={<Icone nome="cadeado" tam={16} />} aba={{ ativa: aba === 'papeis', total: nPapeis, abrir: () => setAba('papeis') }} />
+        <AbaDaLista nome="Pessoas" icone={<Icone nome="pessoas" tam={16} />} aba={{ ativa: aba === 'pessoas', total: nPessoas, abrir: () => setAba('pessoas') }} />
+        <AbaDaLista nome="Papéis" icone={<Icone nome="cadeado" tam={16} />} aba={{ ativa: aba === 'papeis', total: nPapeis, abrir: () => setAba('papeis') }} />
         {/* #423: os designers, os editores e os redatores no cadastro do PROMeiro */}
-        <AbaComRabisco nome="Cadastros" icone={<Icone nome="lista" tam={16} />} aba={{ ativa: aba === 'cadastros', total: nCadastros, abrir: () => setAba('cadastros') }} />
+        <AbaDaLista nome="Cadastros" icone={<Icone nome="lista" tam={16} />} aba={{ ativa: aba === 'cadastros', total: nCadastros, abrir: () => setAba('cadastros') }} />
       </div>
       {pessoas && <BuscaDaTela valor={busca} mudar={setBusca} ativa dica={aba === 'pessoas' ? 'Buscar pessoa, e-mail ou papel' : aba === 'cadastros' ? 'Buscar nome, e-mail ou key' : 'Buscar permissão'} rotulo={aba === 'pessoas' ? 'Buscar pessoas' : aba === 'cadastros' ? 'Buscar nos cadastros' : 'Buscar nos papéis'} />}
       {e.falhaDasPessoas && <p className="cfg-falha">{e.falhaDasPessoas}</p>}

@@ -4,7 +4,6 @@ import type { QualCaminhoDoFilme, RegraDosCaminhosDosFilmes } from '../modelo/ca
 import type { CampoDoEspelho, LigacaoDoEspelho } from '../modelo/espelhoDosFilmes';
 import type { Comentario } from '../modelo/comentarios';
 import type { UsoDeIa } from '../modelo/usoDeIa';
-import type { Diarias } from '../modelo/diarias';
 import type { EtiquetaDaEdicao } from '../modelo/etiquetas';
 import type { AjusteDosCaminhos, PastasDaAtracao, QualCaminho, SubpastaDaSaida } from '../modelo/caminhosDoCard';
 import { CHAVE_DAS_SECOES, comASecao, funcaoNoCard, secoesAbertas, type FuncaoNoCard, type SecaoDoCard } from '../modelo/secoesDoCard';
@@ -13,7 +12,7 @@ import type { ConflitoDeKey, PastaDaArea } from '../modelo/atracoesDaConfiguraca
 import { chaveDaClaquete, naPauta, redatoresDoCadastro, registrarVocabulario, type VocabularioExterno } from '../modelo/vocabularios';
 import { registrarPracas } from '../modelo/pracas';
 import { registrarCodigosDeVersao, type CodigoDeVersao } from '../modelo/codigosDeVersao';
-import { TODAS, ehPermissao, pode as podeNoPapel, recusaDaClaquete, recusaDaPraca, type Permissao } from '../modelo/papeis';
+import { TODAS, ehPermissao, leOsRoteirosDeTodos, pode as podeNoPapel, recusaDaClaquete, recusaDaPraca, type Permissao } from '../modelo/papeis';
 import { CABECALHO_DO_VER_COMO, PARAMETRO_DO_VER_COMO, permissoesVistas, type PapelParaVer } from '../modelo/verComo';
 import { areaDeEntrada, areasDaPessoa, chaveDaExibicao, ehArea, exibicaoDaArea, type Area, type AreaDosRoteiros, type Exibicao } from '../modelo/areas';
 import type { CicloDoRoteiro } from '../modelo/cicloDoRoteiro';
@@ -80,6 +79,9 @@ export interface Resumo {
   avisos?: { n: number; mencao: boolean };
   /** A aprovação do escrito (#425): o estado; ausente sendo escrito e nunca mandado. */
   aprovacao?: EstadoDaAprovacao;
+  /** #571: a etapa da Produção que o roteiro herdou (o envio "herdado", #426 e #347) e que espera a revisão; ausente
+      nos outros. Entregue, o roteiro sai da conta da Fila e da tecla R, mas continua na lista dela. */
+  etapaDaProducao?: 'entrada' | 'produzindo' | 'entregue';
 }
 export interface EnvioTrello {
   /** "duplicado": a claquete já tinha entrado hoje na produção da arte (pelo upload antigo). "herdado" (#347): o
@@ -416,6 +418,8 @@ export function escolherVerComo(id: string | null) {
 /** A pessoa pode? Com a praça, as permissões que mudam as coisas valem só nas praças dela (#203). Sem servidor (os
     roteiros só neste navegador), tudo é dela. No "ver como" (#276), só o que o papel visto também pode. */
 export const pode = (permissao: Permissao, praca?: string | null) => armazenamento.tipo !== 'servidor' || podeNoPapel({ permissoes: permissoesQueValem(), pracas: minhasPracas }, permissao, praca);
+/** A pessoa lê os roteiros de todos (a aba Todos dos Roteiros): a mesma regra do servidor. */
+export const leRoteirosDeTodos = () => armazenamento.tipo !== 'servidor' || leOsRoteirosDeTodos({ permissoes: permissoesQueValem(), pracas: minhasPracas });
 /** Por que a pessoa não pode mexer nesta praça ("só para quem é do SP"), ou null: o motivo da ação desabilitada. */
 export const motivoDaPraca = (permissao: Permissao, praca?: string | null) => (armazenamento.tipo === 'servidor' ? recusaDaPraca({ permissoes: permissoesQueValem(), pracas: minhasPracas }, permissao, praca) : null);
 /** Por que a pessoa não pode mexer nesta claquete do Montar a pauta (#212: "é do RJ: só para quem é do SP"), pelas
@@ -1077,7 +1081,7 @@ export async function mandarParaTrello(roteiro: Roteiro, deNovo = false) {
   // vai no PDF (sublinhada, como no roteiro), fora do checklist; o servidor guarda no acervo da atração as confirmadas
   // (da próxima vez, ela já vem riscada). A que não vai ser produzida nem vai para o card (o PDF é o original, ela
   // continua lá). Cada arte leva a sua complexidade; o servidor calcula a maior das que vão ser produzidas para o card
-  return pedir<{ estado: EnvioTrello['estado']; url?: string; avisos?: string[]; erro?: string }>(`/api/roteiros/${encodeURIComponent(roteiro.id)}/trello`, {
+  return pedir<{ estado: EnvioTrello['estado']; url?: string; avisos?: string[]; erro?: string; nasceu?: boolean }>(`/api/roteiros/${encodeURIComponent(roteiro.id)}/trello`, {
     method: 'POST',
     body: JSON.stringify({ artes: artesParaOCard(saida, roteiro.meta), texto: saida.texto.completo, deNovo }),
   });
@@ -1248,7 +1252,7 @@ export const lerCampanhas = async (q = ''): Promise<(CampanhaDoCard & { producoe
 export const funcaoDeQuemUsa = (): FuncaoNoCard => funcaoNoCard({ permissoes: armazenamento.tipo === 'servidor' ? permissoesQueValem() : [], area: areaDeEntrada(areaLembrada, minhasAreasDeTrabalho()) });
 
 /** As seções do card aberto universal (#233) abertas para a função: as de início, com as que a pessoa abriu ou fechou. */
-export const secoesDoCardAbertas = (funcao: FuncaoNoCard): Set<SecaoDoCard> => secoesAbertas(preferencias(), funcao);
+export const secoesDoCardAbertas = (funcao: FuncaoNoCard, { celular = false }: { celular?: boolean } = {}): Set<SecaoDoCard> => secoesAbertas(preferencias(), funcao, { celular });
 
 /** A pessoa abriu ou fechou uma seção do card: vale na hora e o servidor guarda, por pessoa, para qualquer aparelho. */
 export const lembrarSecaoDoCard = (funcao: FuncaoNoCard, secao: SecaoDoCard, aberta: boolean): Promise<boolean> => guardarPreferencia(CHAVE_DAS_SECOES, comASecao(preferencias()[CHAVE_DAS_SECOES], funcao, secao, aberta));
@@ -1431,6 +1435,8 @@ export interface MeuRoteiro extends Resumo {
   artes: ArtesDoRoteiro;
   /** a Produção ligada ao roteiro (pelo card do envio ou pelo Roteiro); null sem nenhuma */
   producao?: string | null;
+  /** no Redator, sem o editor gravado (#589): quem a Pauta escalou para a Produção do roteiro */
+  editoresNaPauta?: string[];
 }
 /** Os Roteiros escritos no PROMeiro que a pessoa lê (#189), para a lista de "Roteiros", e se ela pode começar um. */
 export interface RoteirosEscritos {
@@ -1507,7 +1513,7 @@ export async function marcarTourVisto() {
   await pedir('/api/eu/tour', { method: 'POST', body: JSON.stringify({ tour: 'revisao' }) });
 }
 
-/** A pessoa viu o tour de uma tela (#434): o servidor guarda, e na demonstração ele não começa sozinho de novo. */
+/** A pessoa viu o tour de uma tela (#434): o servidor guarda, por pessoa. Na demonstração, o visto fica no navegador (#579). */
 export async function marcarTourDaTelaVisto(tela: string) {
   if (armazenamento.tipo !== 'servidor') return;
   await pedir('/api/eu/tour', { method: 'POST', body: JSON.stringify({ tela }) });
@@ -1552,12 +1558,12 @@ export async function conectar(perfil: Pessoa | null): Promise<Conexao> {
     const r = await fetch('/api/eu', { credentials: 'same-origin', headers: cabecalhos, signal: controle.signal });
     clearTimeout(prazo);
     if (!r.ok || !(r.headers.get('content-type') ?? '').includes('json')) throw new Error('sem servidor');
-    const d = (await r.json()) as { email: string | null; nome?: string; origem?: Origem; perfilLocal?: boolean; entrar?: boolean; trello?: boolean; filmes?: boolean; tour?: { revisao: string | null }; toursDasTelas?: unknown[]; pracas?: unknown[]; codigosDeVersao?: unknown[]; admin?: boolean; coordenacao?: boolean; novidades?: number; areas?: unknown[]; area?: unknown; preferencias?: Record<string, unknown>; papel?: { id: string; nome: string }; permissoes?: unknown[]; minhasPracas?: unknown[] | null; papeisParaVer?: PapelParaVer[] };
+    const d = (await r.json()) as { email: string | null; nome?: string; origem?: Origem; perfilLocal?: boolean; entrar?: boolean; trello?: boolean; filmes?: boolean; tour?: { revisao: string | null }; toursDasTelas?: unknown[]; pracas?: unknown[]; pracasNoFiltro?: unknown; codigosDeVersao?: unknown[]; admin?: boolean; coordenacao?: boolean; novidades?: number; areas?: unknown[]; area?: unknown; preferencias?: Record<string, unknown>; papel?: { id: string; nome: string }; permissoes?: unknown[]; minhasPracas?: unknown[] | null; papeisParaVer?: PapelParaVer[] };
     const demo = registrarDemonstracao((d as { demo?: unknown }).demo);
     if (d.email) {
       armazenamento = doServidor;
       // as praças da Configuração, antes de qualquer roteiro ser lido (até aqui, e sem servidor, valem as de fábrica)
-      registrarPracas(d.pracas);
+      registrarPracas(d.pracas, d.pracasNoFiltro);
       // o universo dos códigos de versão (#442), antes de qualquer versão ser lida
       registrarCodigosDeVersao(d.codigosDeVersao);
       trelloLigado = !!d.trello;
@@ -1598,7 +1604,7 @@ export async function conectar(perfil: Pessoa | null): Promise<Conexao> {
 import type { SecaoDaDuplicada } from '../modelo/duplicadas';
 import type { Etapa, PainelDaMeta } from '../modelo/andamento';
 import { type ClaqueteParaEscolher, type DeForaDaPauta, type DiaDaPauta, type FiltroDaPauta, type LeituraDaPauta, type LinhaDaPauta, type SemanaDaPauta, type Turno } from '../modelo/pauta';
-import type { AusenciaMarcada, EdicaoDoDia, ItemQuePrecisa, PanoramaDoDia, PautaDeAmanha, PessoaDaEquipe, ProximoDoEditor, RoteirosDoRedator } from '../modelo/hoje';
+import type { AusenciaMarcada, EdicaoDoDia, ItemQuePrecisa, PanoramaDoDia, PautaDeAmanha, PessoaDaEquipe, ProximoDoEditor, RoteirosDoRedator, TrabalhoNaEquipe } from '../modelo/hoje';
 import type { EquipeDaEscala, EscalaDaEquipe, MinhaEscala } from '../modelo/minhaEscala';
 import type { DiaDaEscala, PosicaoDaEscala, TurnoDaEscala } from '../modelo/escala';
 import type { EscalaDaArte, ExcecaoDaArte, PadraoDaArte } from '../modelo/escalaDaArte';
@@ -1957,7 +1963,7 @@ export const lerBasesDoTeable = () => pedir<{ bases: { id: string; nome: string 
 /** Troca o quadro ou a base: o nome digitado confirma. Devolve as seções ligadas de novo pelo nome. */
 export async function trocarConexao(m: { quadro: string; confirmacao: string } | { base: string; confirmacao: string }): Promise<SecoesDaConfiguracao> {
   const s = await pedir<SecoesDaConfiguracao>('/api/configuracao/trocar', { method: 'POST', body: JSON.stringify(m) });
-  registrarPracas(s.pracas.salvo.pracas);
+  registrarPracas(s.pracas.salvo.pracas, s.pracas.salvo.noFiltro);
   return s;
 }
 /** Uma novidade do quadro (#77): quem entrou e não é designer, ou o designer ativo que saiu. */
@@ -2124,9 +2130,9 @@ export interface EntradaDoHistorico {
 export const lerHistoricoDaConfiguracao = () => pedir<{ entradas: EntradaDoHistorico[] }>('/api/configuracao/historico').then((r) => r.entradas);
 /** Volta a uma linha do histórico (vale na hora); devolve o histórico de novo. */
 export async function voltarNoHistorico(id: number): Promise<EntradaDoHistorico[]> {
-  const r = await pedir<{ entradas: EntradaDoHistorico[]; pracas?: unknown[]; codigosDeVersao?: unknown[] }>('/api/configuracao/voltar', { method: 'POST', body: JSON.stringify({ id }) });
+  const r = await pedir<{ entradas: EntradaDoHistorico[]; pracas?: unknown[]; pracasNoFiltro?: unknown; codigosDeVersao?: unknown[] }>('/api/configuracao/voltar', { method: 'POST', body: JSON.stringify({ id }) });
   // as praças e os códigos de versão de antes valem na hora também neste navegador
-  if (r.pracas) registrarPracas(r.pracas);
+  if (r.pracas) registrarPracas(r.pracas, r.pracasNoFiltro);
   if (r.codigosDeVersao) registrarCodigosDeVersao(r.codigosDeVersao);
   return r.entradas;
 }
@@ -2162,7 +2168,7 @@ export const lerProducoesPorPraca = () => pedir<TelaDeProducoes>('/api/producoes
     pelas pessoas, uma página por vez (de 0), das mais recentes para as mais antigas. */
 export const buscarProducoes = (termo: string, pagina = 0, sinal?: AbortSignal) =>
   pedir<{ cards: CardDaProducao[]; total: number; pagina: number; mais: boolean }>(`/api/producoes/busca?q=${encodeURIComponent(termo)}&pagina=${pagina}`, sinal ? { signal: sinal } : undefined);
-/** Pegar, voltar para a Entrada (#110) ou entregar (#111, sem conferir as artes: Entregue vale como pronto, #382): o que
+/** Pegar, voltar para a Entrada (#110: o Sair do card e o Reabrir, #567) ou entregar (#111, sem conferir as artes: Entregue vale como pronto, #382): o que
     foi feito e a Produção como a tela mostra agora. O erro traz o motivo. */
 export const mudarEtapaDaProducao = (producao: string, etapa: 'produzindo' | 'entrada' | 'entregue', { arrasto = false }: { arrasto?: boolean } = {}) =>
   pedir<{ feito?: { antes: string; depois: string; semCard: boolean }; producao: CardDaProducao | null; aviso?: string }>('/api/producoes/etapa', {
@@ -2220,9 +2226,6 @@ export interface ProducaoAberta extends LinhaDoTempo {
   naPauta?: { dia: string; editor: string; claquete: string; turno: { inicio: string; fim?: string } | null; edicao?: 'editando' | 'editada'; etiquetas?: string[] }[];
   /** #233: as pessoas que o card mostra, com o e-mail (a cor da bolinha) e o papel (o balão da pessoa) */
   pessoas?: { nome: string; email: string; papel: string }[];
-  /** #233: as diárias da peça (#225, a conta da API das Produções), com "até agora" na em andamento; null sem conta.
-      #366: "sem escala" quando nenhum designer da peça tem a escala da arte no período, com os nomes deles */
-  diarias?: { valor: Diarias; ateAgora: boolean; semEscala?: string[] } | null;
   /** #234: as notas das alterações, pela chave da alteração, no formato dos comentários da escrita */
   notas?: Record<string, Comentario[]>;
   /** #237: a lista das etiquetas da edição */
@@ -2335,6 +2338,8 @@ export interface LeituraDoHoje {
   meus: CardDaProducao[];
   chegou: CardDaProducao[];
   extras: Record<string, ExtrasDoCardNoHoje>;
+  /** #402: os designers com o e-mail (a cor das bolinhas, a mesma das Produções) */
+  pessoas?: { nome: string; email: string }[];
   raizes: PastasDaAtracao;
   /** a marca "mudou" (#271): os cards dos blocos que outra pessoa mudou depois da última vez que você os abriu */
   mudou?: string[];
@@ -2342,6 +2347,8 @@ export interface LeituraDoHoje {
       A equipe hoje (pela escala da arte) e os designers ativos, para o Atribuir */
   panorama?: PanoramaDoDia;
   equipe?: PessoaDaEquipe[];
+  /** #573: o total d'A equipe hoje, cada card uma vez (o de dois designers também) */
+  totalDaEquipe?: TrabalhoNaEquipe;
   designers?: string[];
   /** a Minha escala (#320): as equipes da pessoa (as abas da escala da equipe) e, de cada escala que ela tem (a da arte,
       a da edição), a semana e os próximos plantões; sem escala, não vem */
@@ -2645,7 +2652,7 @@ export async function salvarConfiguracao(m: MudancasDaConfiguracao): Promise<{ s
   if (r.ok && corpo?.parcial && corpo.turnos && corpo.turnosDaArte && corpo.turnosDePlantao && corpo.teams && corpo.versoes) return { secoes: { turnos: corpo.turnos, turnosDaArte: corpo.turnosDaArte, turnosDePlantao: corpo.turnosDePlantao, teams: corpo.teams, versoes: corpo.versoes, parcial: true } };
   if (r.ok && corpo?.pracas && corpo.card && corpo.filmes && corpo.conexoes && corpo.turnos && corpo.turnosDaArte && corpo.turnosDePlantao && corpo.teams && corpo.versoes) {
     // as regras novas valem na hora também neste navegador
-    registrarPracas(corpo.pracas.salvo.pracas);
+    registrarPracas(corpo.pracas.salvo.pracas, corpo.pracas.salvo.noFiltro);
     registrarCodigosDeVersao(corpo.versoes.salvo);
     return { secoes: { pracas: corpo.pracas, card: corpo.card, filmes: corpo.filmes, conexoes: corpo.conexoes, turnos: corpo.turnos, turnosDaArte: corpo.turnosDaArte, turnosDePlantao: corpo.turnosDePlantao, teams: corpo.teams, versoes: corpo.versoes, virada: corpo.virada, banco: corpo.banco, plantao: corpo.plantao } };
   }

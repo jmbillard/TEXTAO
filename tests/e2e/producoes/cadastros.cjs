@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
-const { checksVerdes, rolagemNosCantos } = require('../coerencia.cjs');
+const { rolagemNosCantos, semCheckVerde } = require('../coerencia.cjs');
 const { CAPTURAS, CHEFE, COMPUTADOR, LIA, PARAGRAFO, VOCAB, abrir, abrirAsPracas, assentou, capturar, cardDe, devices, dm, ha, ladoALado, versoesNosCards } = require('./comum.cjs');
 const { esquemasDaRodada } = require('../variantes.cjs');
 
@@ -42,7 +42,7 @@ async function asVersoesAMaoSemRoteiro(navegador, url) {
   await show.waitFor();
   const nome = async () => (await show.locator('.prod-claquete').textContent()).replace(/\s+/g, ' ').trim();
   assert.equal(await nome(), `Show da Noite ${dm(3)} SP`, 'antes: sem código no nome');
-  await show.locator('.prod-atracao, .prod-leve-atracao').first().click();
+  await show.locator('.prod-atracao, .prod-claquete-texto').first().click();
   const aberta = p.locator('.pa');
   await aberta.waitFor();
   const apelido = aberta.locator('.apelido-claquete');
@@ -61,7 +61,7 @@ async function asVersoesAMaoSemRoteiro(navegador, url) {
   await show.locator('.sufixo-versoes').waitFor();
   assert.equal(await nome(), `Show da Noite ${dm(3)} SP (PN)`, 'o card: o código no fim do nome');
   assert.match(await show.locator('.sufixo-versoes').getAttribute('data-dica'), /feitas à mão/, 'o card: a dica diz à mão');
-  await show.locator('.prod-atracao, .prod-leve-atracao').first().click();
+  await show.locator('.prod-atracao, .prod-claquete-texto').first().click();
   await aberta.waitFor();
   await aberta.locator('#prod-aberta-titulo .sufixo-versoes').waitFor();
   assert.equal((await aberta.locator('#prod-aberta-titulo').textContent()).replace(/\s+/g, ' ').trim(), `Show da Noite ${dm(3)} SP (PN)`, 'a Produção aberta: o código no fim do nome');
@@ -282,7 +282,7 @@ async function oLigarDaAtracao(navegador, url, db, api) {
         try {
           const lista = await opcoes(p);
           assert.ok(lista.includes('Cine BBB') && lista[0] === 'Big Brother Brasil', `${nome}: "bbb" acha pela key e pelo nome (${lista})`);
-          assert.deepEqual(await checksVerdes(p), [], `${nome}: nenhum check verde`);
+          await semCheckVerde(p, `${nome}`);
           assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${nome}: nada rola para o lado`);
         } catch (e) {
           falhas.push(e.message);

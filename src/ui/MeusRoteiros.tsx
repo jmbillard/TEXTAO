@@ -8,11 +8,11 @@ import { agruparPorDia, LER_ANDAMENTO_MS, type GrupoDia } from './fila';
 import { Icone, type NomeIcone } from './icones';
 import { atalho, ehMac, plural, trocarComTransicao } from './util';
 import './areas.css';
-import { AbaComRabisco, BolinhaDeAviso, NadaNaBusca, Vazio } from './pecas';
+import { AbaDaLista, BolinhaDeAviso, NadaNaBusca, Vazio } from './pecas';
 import { ouvirComentarios } from '../dados/comentarios';
 import { ouvirMudancas } from '../dados/eventos';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
-import { abaDosRoteiros, ABAS_DOS_ROTEIROS, bateComABusca, descarteDoEscrito, ehEscritoNoPromeiro, tituloParaMostrar, type AbaDosRoteiros } from '../modelo/escrito';
+import { abaDeEntrada, ABAS_DOS_ROTEIROS, bateComABusca, descarteDoEscrito, ehEscritoNoPromeiro, tituloParaMostrar, type AbaDosRoteiros } from '../modelo/escrito';
 import type { ParaDescartar } from './descartarRoteiro';
 import { Vagas } from './vagas';
 import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
@@ -248,7 +248,8 @@ export function MeusRoteiros({ area, topo, aberto, roteiro, abrir, admin = false
   // "Roteiros" (#189, #231): a aba Meus (só os da pessoa) e a aba Todos (o ciclo de todo mundo, com o "de quem"), só
   // para quem vê os roteiros de todos
   const comEscrita = !!escrita;
-  const [aba, setAbaAgora] = useState<AbaDosRoteiros>(() => abaDosRoteiros(escrita?.aba ?? 'meus', admin));
+  // sem aba enquanto a lista dos seus não carrega: quem vê a Todos e não tem roteiro seu entra nela
+  const [aba, setAbaAgora] = useState<AbaDosRoteiros | null>(() => (comEscrita ? abaDeEntrada(escrita?.aba, admin, null) : 'meus'));
   const [meusLidos, setMeusLidos] = useState<Lidos | null>(null);
   const [todosLidos, setTodosLidos] = useState<Lidos | null>(null);
   // o administrador vê os de todos (#105); o filtro vale nesta visita (e no roteiro aberto, que usa a mesma lista)
@@ -258,13 +259,18 @@ export function MeusRoteiros({ area, topo, aberto, roteiro, abrir, admin = false
   const deDosTodos = comEscrita && admin ? deQuem : undefined;
   // o que está à vista: a lista da aba
   const vendoTodos = comEscrita ? aba === 'todos' : admin;
-  const lido = comEscrita && aba === 'todos' ? todosLidos : meusLidos;
+  const lido = !comEscrita || aba === 'meus' ? meusLidos : aba === 'todos' ? todosLidos : null;
   const [soEscritos, setSoEscritos] = useState(false);
   const setAba = (a: AbaDosRoteiros) => {
     setAbaAgora(a);
     setSoEstado(null);
   };
   const [erro, setErro] = useState('');
+  useEffect(() => {
+    if (aba !== null || (!meusLidos && !erro)) return;
+    // sem a lista dos seus (o erro), a aba pedida
+    setAbaAgora(abaDeEntrada(escrita?.aba, admin, meusLidos ? meusLidos.roteiros.length : 1));
+  }, [aba, meusLidos, erro, escrita?.aba, admin]);
   // a exibição lembrada da área (o App remonta a tela a cada área); o estado escolhido na faixa vale só nesta visita
   const [exibicao, setExibicao] = useState<Exibicao>(() => exibicaoLembrada(area));
   const [soEstado, setSoEstado] = useState<Estado | null>(null);
@@ -360,7 +366,8 @@ export function MeusRoteiros({ area, topo, aberto, roteiro, abrir, admin = false
   const outro = OUTRO[area];
   // na lista de todos, cada roteiro diz também quem é o redator (ou o editor); na de uma pessoa, só o outro campo
   const deTodos = lido?.de === 'todos';
-  const quem = (r: MeuRoteiro) => `${deTodos ? `${ROTULO_DA_AREA[area]}: ${r.meta[area] || '—'} · ` : ''}${outro.rotulo}: ${r.meta[outro.campo] || '—'}`;
+  // sem o editor gravado, o da Pauta (#589): quem a pauta publicada escalou para a Produção do roteiro
+  const quem = (r: MeuRoteiro) => `${deTodos ? `${ROTULO_DA_AREA[area]}: ${r.meta[area] || '—'} · ` : ''}${outro.rotulo}: ${r.meta[outro.campo] || r.editoresNaPauta?.join(', ') || '—'}`;
   // agruparPorDia devolve os resumos; o ciclo vem do roteiro lido
   const porId = new Map(lidos.map((r) => [r.id, r]));
   const ficha = (resumo: Resumo) => {
@@ -517,10 +524,10 @@ export function MeusRoteiros({ area, topo, aberto, roteiro, abrir, admin = false
   const ICONE_DA_ABA: Record<AbaDosRoteiros, NomeIcone> = { meus: 'pessoa', todos: 'pessoas' };
   // a aba Todos só para quem vê os roteiros de todos; com uma aba só, nenhuma
   const abasVistas = ABAS_DOS_ROTEIROS.filter((a) => a.id === 'meus' || admin);
-  const abasDaEscrita = escrita && abasVistas.length > 1 && (
+  const abasDaEscrita = escrita && aba && abasVistas.length > 1 && (
     <div className="abas-cad abas-roteiros" role="tablist" aria-label="Roteiros">
       {abasVistas.map((a) => (
-        <AbaComRabisco key={a.id} nome={a.nome} icone={<Icone nome={ICONE_DA_ABA[a.id]} tam={15} traco={2} />} classe={`aba-${a.id}`} aba={{ ativa: aba === a.id, total: totalDaAba(a.id), abrir: () => setAba(a.id) }} />
+        <AbaDaLista key={a.id} nome={a.nome} icone={<Icone nome={ICONE_DA_ABA[a.id]} tam={15} traco={2} />} classe={`aba-${a.id}`} aba={{ ativa: aba === a.id, total: totalDaAba(a.id), abrir: () => setAba(a.id) }} />
       ))}
     </div>
   );
@@ -528,7 +535,7 @@ export function MeusRoteiros({ area, topo, aberto, roteiro, abrir, admin = false
   return (
     <div className="pagina">
       {topo}
-      <main className={`biblioteca meus-roteiros exibe-${exibicao}${escrita ? ` roteiros-escritos aba-${aba}` : ''}`} aria-busy={!erro && (!lido || (vendoTodos && lido.de !== deQuem))}>
+      <main className={`biblioteca meus-roteiros exibe-${exibicao}${escrita ? ` roteiros-escritos${aba ? ` aba-${aba}` : ''}` : ''}`} aria-busy={!erro && (!lido || (vendoTodos && lido.de !== deQuem))}>
         <div className="fila-topo">
           <div className="fila-titulo">
             <h2 className="titulo-serifa">{escrita || admin ? 'Roteiros' : 'Meus roteiros'}</h2>

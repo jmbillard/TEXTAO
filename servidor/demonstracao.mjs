@@ -45,8 +45,23 @@ const NOME_DO_PAPEL = { admin: 'Administrador', redator: 'Redator', 'coordenador
 /** O que a pessoa faz na demonstração, em poucas palavras, para quem escolhe. */
 const O_QUE_FAZ = { admin: 'configura e recomeça', redator: 'escreve os roteiros', 'coordenador-de-promo': 'aprova os roteiros', produtor: 'coordena a arte', designer: 'faz as artes', 'produtor-edicao': 'monta a pauta', editor: 'edita as chamadas' };
 
-/** As pessoas como o seletor mostra: o nome, o e-mail, o papel pelo nome e o que faz. */
-export const pessoasParaEscolher = () => PESSOAS_DA_DEMO.map((p) => ({ email: p.email, nome: p.nome, papel: NOME_DO_PAPEL[p.papel] ?? p.papel, faz: O_QUE_FAZ[p.papel] ?? '' }));
+/** A equipe de cada papel, os grupos do seletor (#576). */
+const EQUIPE_DO_PAPEL = { redator: 'Redação', 'coordenador-de-promo': 'Redação', produtor: 'Arte', designer: 'Arte', 'produtor-edicao': 'Edição', editor: 'Edição', admin: 'Administração' };
+/** O começo sugerido (#576): a pessoa que aparece sozinha no alto do seletor, com o que ela tem para fazer. Pela
+    Helena, quem tem poucos minutos aprova um roteiro e vê a arte receber o pedido. */
+const COMECO = { email: 'helena.sarmento@exemplo.com', frase: 'Tem roteiros esperando a aprovação dela. Aprovado, o roteiro segue sozinho para a arte.' };
+
+/** As pessoas como o seletor mostra: o nome, o e-mail, o papel pelo nome, o que faz, a equipe e, na do começo
+    sugerido, a frase dela. */
+export const pessoasParaEscolher = () =>
+  PESSOAS_DA_DEMO.map((p) => ({
+    email: p.email,
+    nome: p.nome,
+    papel: NOME_DO_PAPEL[p.papel] ?? p.papel,
+    faz: O_QUE_FAZ[p.papel] ?? '',
+    equipe: EQUIPE_DO_PAPEL[p.papel] ?? '',
+    ...(p.email === COMECO.email ? { comeco: COMECO.frase } : {}),
+  }));
 
 /** As únicas variáveis que passam do Portainer para o app da demonstração. Nenhuma é de conector. */
 const PASSAM = ['DEMO', 'DEMO_SENHA', 'NODE_ENV', 'PORT', 'DADOS', 'ESTATICOS', 'NODE_NO_WARNINGS', 'ACCESS_TEAM_DOMAIN', 'ACCESS_AUD', 'ACESSO', 'PROMEIRO_URL'];
@@ -73,13 +88,15 @@ const resumo = (t) => createHash('sha256').update(String(t)).digest();
 const confere = (dada, certa) => timingSafeEqual(resumo(dada), resumo(certa));
 
 /**
- * O que o criarApp recebe em `demo`: as pessoas, a senha e o recomeçar.
+ * O que o criarApp recebe em `demo`: as pessoas, a senha, o recomeçar e a rodada.
  * @param env as variáveis da demonstração (envDaDemonstracao)
  * @param o.recomecar volta aos dados de partida (servidor/demonstracao-instancia.mjs); sem ele, a rota responde 503
+ * @param o.rodada o id desta rodada dos dados de partida (#586): muda a cada recomeço, e a página que ficou aberta
+ * sabe por ele que a demonstração recomeçou
  */
-export function opcoesDaDemo(env, { recomecar = null } = {}) {
+export function opcoesDaDemo(env, { recomecar = null, rodada = null } = {}) {
   const senha = senhaDaDemoVale(env) ? String(env.DEMO_SENHA) : '';
-  return { pessoas: PESSOAS_DA_DEMO, admin: ADMIN_DA_DEMO, temSenha: !!senha, confere: (dada) => !!senha && typeof dada === 'string' && dada.length > 0 && confere(dada, senha), recomecar };
+  return { pessoas: PESSOAS_DA_DEMO, admin: ADMIN_DA_DEMO, temSenha: !!senha, confere: (dada) => !!senha && typeof dada === 'string' && dada.length > 0 && confere(dada, senha), recomecar, rodada };
 }
 
 const ERRO_DA_SENHA = 'A senha da demonstração não confere.';
@@ -107,10 +124,10 @@ export function criarAcessoDaDemo({ demo, sessoes, limite, passouPeloAccess = as
       const p = s?.email ? daDemo(s.email) : null;
       return p ? { email: p.email, nome: p.nome, origem: 'demo', sessao: s.id } : null;
     },
-    /** O que o /api/eu diz da demonstração: se já passou pela senha, e as pessoas (só depois dela). */
+    /** O que o /api/eu diz da demonstração: se já passou pela senha, as pessoas (só depois dela) e a rodada (#586). */
     async estado(req) {
       const passou = !!sessaoDe(req) || (await passouPeloAccess(req));
-      return { passou, pessoas: passou ? pessoasParaEscolher() : [], ...(demo.temSenha ? {} : { semSenha: true }) };
+      return { passou, pessoas: passou ? pessoasParaEscolher() : [], ...(demo.temSenha ? {} : { semSenha: true }), ...(demo.rodada ? { rodada: demo.rodada } : {}) };
     },
     /** POST /api/demo/entrar { senha?, pessoa? } e POST /api/demo/sair. */
     async rota(req, res, caminho) {

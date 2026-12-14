@@ -1,8 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { duracaoDoPeriodo, NOME_DO_CRITERIO, valorNaContagem, type CriterioDaAgenda, type DiaDaSemana, type EixoDoPeriodo, type PartesDoPeriodo } from './fila';
 import { SEM_ESTALO, SUAVE } from './cena';
-import { Icone } from './icones';
-import { Rabisco } from './pecas';
+import { Icone, type NomeIcone } from './icones';
 import { semMovimento } from './util';
 
 /* O topo da Agenda, no celular (#41) e no computador: o período do seletor, o resumo dos dias à vista, o
@@ -214,8 +213,8 @@ export function ResumoQueConta({ total, entregues, aEntregar = 0, criterio = 'ex
 }
 
 /** As abas de texto de uma tela (#510: a peça única do "exibição · entrada · entrega" da Agenda (com o "banco" na da
-    Fila) e do "por data · por sessão · banco" dos Filmes): o nome de cada opção em texto, com o rabisco à mão sob a
-    escolhida (como as abas dos Cadastros). As setas do teclado trocam de aba (a da esquerda volta), o Home vai à
+    Fila) e do "por data · por sessão · banco" dos Filmes): o nome de cada opção em texto, a escolhida na cor do texto e
+    no peso, sem rabisco e sem laranja (como a `AbaDaLista`). As setas do teclado trocam de aba (a da esquerda volta), o Home vai à
     primeira e o End à última. Cada botão leva o `data-<dado>` com a opção. */
 export function AbasDeTexto<T extends string>({ opcoes, nomes, atual, mudar, rotulo, dado }: { opcoes: readonly T[]; nomes: Record<T, string>; atual: T; mudar: (o: T) => void; rotulo: string; dado: string }) {
   const abas = useRef<HTMLSpanElement>(null);
@@ -232,10 +231,7 @@ export function AbasDeTexto<T extends string>({ opcoes, nomes, atual, mudar, rot
     <span ref={abas} className="abas-criterio" role="tablist" aria-label={rotulo} onKeyDown={tecla}>
       {opcoes.map((k) => (
         <button key={k} type="button" role="tab" {...{ [`data-${dado}`]: k }} aria-selected={k === atual} tabIndex={k === atual ? 0 : -1} onClick={() => mudar(k)}>
-          <span className="rot">
-            {nomes[k]}
-            {k === atual && <Rabisco />}
-          </span>
+          {nomes[k]}
         </button>
       ))}
     </span>
@@ -252,23 +248,30 @@ export function AbasDoCriterio({ atual, opcoes, mudar }: { atual: AbaDaAgenda; o
   return <AbasDeTexto opcoes={opcoes} nomes={NOME_DA_ABA} atual={atual} mudar={mudar} rotulo="Organizar a agenda por" dado="criterio" />;
 }
 
-/** O topo da seção da Agenda da Fila (`secao-trello-topo`): o título com o ícone da Fila (#538), as abas e a conta; com o
-    `nav` (a semana: as setas, o "voltar para hoje"), no alto no celular e na ponta no computador. A Agenda e o banco de
-    atrações (#510) usam o mesmo, e cada um dá a sua conta. */
-export function TopoDaAgenda({ titulo, abas, conta, nav, celular }: { titulo: string; abas: ReactNode; conta: ReactNode; nav?: ReactNode; celular: boolean }) {
-  const cabeca = (
-    <h2>
-      <Icone nome="fila" tam={22} traco={1.7} />
-      {titulo}
+/** O título da Agenda: o ícone e o nome em serifa ("Agenda"). O do `TopoDaAgenda` e o dos grupos do Hoje (hoje-colunas:
+    Demandas, Chegou e Avisos, também na `CabecaQueRecolhe`). */
+export function TituloDaAgenda({ icone = 'fila', id, className = '', children }: { icone?: NomeIcone; id?: string; className?: string; children: ReactNode }) {
+  return (
+    <h2 id={id} className={`titulo-da-agenda${className ? ` ${className}` : ''}`}>
+      <Icone nome={icone} tam={22} traco={1.7} />
+      {children}
     </h2>
   );
+}
+
+/** O topo da seção da Agenda da Fila (`secao-trello-topo`): o título com o ícone da Fila (#538), as abas e a conta; com o
+    `nav` (a semana: as setas, o "voltar para hoje"), no alto no celular e na ponta no computador. A Agenda e o banco de
+    atrações (#510) usam o mesmo, e cada um dá a sua conta. A Sua semana do Hoje (hoje-colunas) também, com o ícone do
+    calendário, sem as abas, com o filtro na conta e as `SetasDoPeriodo` no nav. */
+export function TopoDaAgenda({ titulo, icone = 'fila', abas, conta, nav, celular }: { titulo: string; icone?: NomeIcone; abas?: ReactNode; conta: ReactNode; nav?: ReactNode; celular: boolean }) {
+  const cabeca = <TituloDaAgenda icone={icone}>{titulo}</TituloDaAgenda>;
   const naConta = conta && <span className="secao-trello-conta">{conta}</span>;
   if (celular)
     return (
       <div className="secao-trello-topo">
         {cabeca}
         {nav && <span className="semana-nav">{nav}</span>}
-        <span className="linha-criterio">{abas}</span>
+        {abas && <span className="linha-criterio">{abas}</span>}
         {naConta}
       </div>
     );
@@ -281,6 +284,27 @@ export function TopoDaAgenda({ titulo, abas, conta, nav, celular }: { titulo: st
       </span>
       {nav && <span className="semana-nav">{nav}</span>}
     </div>
+  );
+}
+
+/** As setas e o período da Agenda ("‹ 6 – 12 de dezembro ›"), andando juntos: na agenda estreita, a linha quebra
+    entre os links, nunca entre eles. `anterior` ou `proxima` null apaga a seta; sem as duas, só o período. */
+export function SetasDoPeriodo({ periodo, anterior, proxima, nomes = ['Semana anterior', 'Próxima semana'] }: { periodo: ReactNode; anterior?: (() => void) | null; proxima?: (() => void) | null; nomes?: [string, string] }) {
+  const setas = anterior !== undefined || proxima !== undefined;
+  return (
+    <span className="semana-setas nav-do-tempo">
+      {setas && (
+        <button type="button" className="botao-icone" aria-label={nomes[0]} title={nomes[0]} disabled={!anterior} onClick={() => anterior?.()}>
+          <Icone nome="voltar" tam={16} traco={2.2} />
+        </button>
+      )}
+      {periodo}
+      {setas && (
+        <button type="button" className="botao-icone" aria-label={nomes[1]} title={nomes[1]} disabled={!proxima} onClick={() => proxima?.()}>
+          <Icone nome="direita" tam={16} traco={2.2} />
+        </button>
+      )}
+    </span>
   );
 }
 

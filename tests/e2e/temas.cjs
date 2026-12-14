@@ -17,11 +17,17 @@
 // Com CAPTURAS=pasta, grava as capturas (densidade 2) das Produções e do card aberto (designer e editor), no computador
 // e no celular, em cada combinação. Com ANTES=1, só o Clássico e sem mexer no tema (as capturas de antes do #265, para
 // comparar com as de depois). Com SO=retro,cyber, só esses temas.
+//
+// #554: além das telas, a volta tem o raio e o risco de cada estilo (o `raio-e-risco.cjs`, no mesmo contexto da
+// combinação) e, no modo visual (`E2E_MODO=visual npm run e2e:temas`, ou com CAPTURAS), o Hoje de cada papel nas 10
+// combinações (`hoje/estilos.cjs`). Com PARTE=topo,telas,raio,hoje (ou hoje-editor…), só essas partes.
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { checksVerdes, letraAMao, riscosRetos, rolagemNosCantos, textoCortadoNosBotoes, textosInclinados } = require('./coerencia.cjs');
+const { areaDeToque, contrasteNoFundo, semCheckVerde, semUnha, letraAMao, riscosRetos, rolagemNosCantos, textoCortadoNosBotoes, textosInclinados } = require('./coerencia.cjs');
+const { visual } = require('./variantes.cjs');
+const { PARTES: PARTES_DO_HOJE } = require('./hoje/partes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium;
@@ -247,7 +253,21 @@ const PECAS_DO_TOPO_E_CONTRASTE = [
  * e o fundo de cada peça é a cor do meio (a mediana) da caixa dela. Devolve o que fica abaixo do mínimo; vazio é o certo.
  */
 async function contrasteDoTopo(p, mostrar = false) {
-  const pecas = await p.evaluate((lista) => {
+  return contrasteDas(p, PECAS_DO_TOPO_E_CONTRASTE, '.barra-topo', mostrar);
+}
+
+/** As peças de texto pequeno das Produções e o mínimo de cada uma (F11): a conta do subgrupo e da coluna, o número da
+    bolinha da arte que já existe no card aberto e o "?" dos atalhos, todos 4,5:1. */
+const PECAS_DAS_PRODUCOES_E_CONTRASTE = [
+  ['.prod-conta', 'a conta do subgrupo e da coluna', 4.5],
+  ['.pa-artes .b .num', 'o número da arte no card aberto', 4.5],
+  ['.botao-atalhos', 'o "?" dos atalhos', 4.5],
+];
+
+/** O contraste de `lista` ([seletor, nome, mínimo]) contra o fundo de verdade atrás de cada peça. `raiz` é o que a foto
+    esconde por inteiro (letras e ícones), e a peça está à vista quando, no meio dela, aparece ela ou algo dela. */
+async function contrasteDas(p, lista, raiz, mostrar = false) {
+  const pecas = await p.evaluate(([lista, raiz]) => {
     const fora = [];
     for (const [seletor, nome, minimo] of lista)
       for (const e of document.querySelectorAll(seletor)) {
@@ -259,13 +279,13 @@ async function contrasteDoTopo(p, mostrar = false) {
         if (opacidade < 0.05) continue;
         // a peça à vista de verdade: no meio dela, o que aparece é ela (no celular, os caminhos rolam por baixo do perfil)
         const cima = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
-        const pedaco = (x) => x?.closest('.barra-topo > *');
-        if (!cima || pedaco(cima) !== pedaco(e)) continue;
+        const pedaco = (x) => (raiz === '.barra-topo' ? x?.closest('.barra-topo > *') : x);
+        if (!cima || (raiz === '.barra-topo' ? pedaco(cima) !== pedaco(e) : !e.contains(cima) && !cima.contains(e))) continue;
         fora.push({ nome, minimo, cor: cs.color, opacidade, caixa: { x: r.x, y: r.y, w: r.width, h: r.height } });
       }
     return fora;
-  }, PECAS_DO_TOPO_E_CONTRASTE);
-  const sem = await p.addStyleTag({ content: '.barra-topo, .barra-topo * { color: transparent !important; -webkit-text-fill-color: transparent !important; caret-color: transparent !important; } .barra-topo svg { opacity: 0 !important; } .barra-topo *, .barra-topo *::before, .barra-topo *::after { transition: none !important; animation: none !important; }' });
+  }, [lista, raiz]);
+  const sem = await p.addStyleTag({ content: `${raiz}, ${raiz} * { color: transparent !important; -webkit-text-fill-color: transparent !important; caret-color: transparent !important; } ${raiz} svg { opacity: 0 !important; } ${raiz}, ${raiz} *, ${raiz} *::before, ${raiz} *::after { transition: none !important; animation: none !important; }` });
   await p.waitForTimeout(60);
   const foto = (await p.screenshot()).toString('base64');
   await sem.evaluate((e) => e.remove());
@@ -372,7 +392,8 @@ async function coerente(p, onde, estilo) {
   // as capturas de antes do #265 só fotografam
   if (ANTES) return;
   assert.equal(await estiloNaRaiz(p), estilo === 'classico' ? null : estilo, `${onde}: o tema na raiz`);
-  assert.deepEqual(await checksVerdes(p), [], `${onde}: nada de check verde`);
+  await semCheckVerde(p, onde);
+  await semUnha(p, onde);
   assert.deepEqual(await riscosRetos(p), [], `${onde}: nenhum risco reto`);
   assert.deepEqual(await letraAMao(p), [], `${onde}: nada de letra à mão`);
   assert.deepEqual(await textosInclinados(p), [], `${onde}: nenhum texto inclinado`);
@@ -381,6 +402,8 @@ async function coerente(p, onde, estilo) {
   // a barra do topo legível: o logo, o caminho da área (a barra, o nome e a setinha), os caminhos, a lupa e o perfil
   // (com o card aberto, o véu cobre a barra: ela é conferida na tela de trás)
   if ((await p.locator('.barra-topo').count()) && !(await p.locator('.card-aberto-camada').count())) assert.deepEqual(await contrasteDoTopo(p), [], `${onde}: o contraste da barra do topo`);
+  // o texto pequeno das Produções e do card aberto (F11): a conta, o número da arte e o "?" dos atalhos passam de 4,5:1
+  assert.deepEqual(await contrasteDas(p, PECAS_DAS_PRODUCOES_E_CONTRASTE, PECAS_DAS_PRODUCOES_E_CONTRASTE.map(([sel]) => sel).join(', ')), [], `${onde}: o contraste da conta, do número da arte e do "?"`);
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${onde}: a página não rola para o lado`);
   if (estilo === 'careta') assert.deepEqual(await ilustracoes(p), [], `${onde}: no Careta, nenhuma ilustração`);
   if (estilo === 'cyber') assert.deepEqual(await rolagemNasQuinas(p), [], `${onde}: nenhuma barra de rolagem na quina cortada`);
@@ -413,6 +436,15 @@ async function umaCombinacao(b, s, estilo, modo) {
         await coerente(p, `${onde}: Produções`, estilo);
         if (!ANTES) assert.deepEqual(await colunasTingidas(p, estilo), [], `${onde}: o mesmo fundo nas colunas, a bolinha com a cor da etapa e os cards com a sombra leve`);
         await capturar(p, `producoes-${nome}-${aparelho}`);
+        // o subgrupo recolhido mostra a conta ao lado do dia (F11): ela também passa de 4,5:1
+        if (!ANTES && (await p.locator('.prod-dia-botao:not([aria-expanded="false"])').count())) {
+          await p.locator('.prod-dia-botao').first().click();
+          await quieta(p);
+          assert.ok(await p.locator('.prod-dia[data-recolhido] .prod-conta').count(), `${onde}: o subgrupo recolhido mostra a conta`);
+          assert.deepEqual(await contrasteDas(p, PECAS_DAS_PRODUCOES_E_CONTRASTE, PECAS_DAS_PRODUCOES_E_CONTRASTE.map(([sel]) => sel).join(', ')), [], `${onde}: o contraste da conta do subgrupo recolhido`);
+          await p.locator('.prod-dia-botao').first().click();
+          await quieta(p);
+        }
       }
       if (visao === 'admin') {
         await coerente(p, `${onde}: Produções`, estilo);
@@ -432,7 +464,7 @@ async function umaCombinacao(b, s, estilo, modo) {
 
   // as outras telas principais, no computador
   const telas = [
-    ['Hoje', LIA, '#/', '.hoje-mesa'],
+    ['Hoje', LIA, '#/', '.hoje-mesa, .hoje-arranjo'],
     ['Fila', LIA, '#/designer', '.barra-topo .perfil'],
     ['Pauta', BRUNO, '#/pauta', '.pauta-cabeca'],
     ['Roteiros', RITA, '#/roteiros', '.meus-roteiros'],
@@ -475,7 +507,114 @@ async function umaCombinacao(b, s, estilo, modo) {
     assert.deepEqual(erros, [], `${nome}: perfil sem erro na página`);
     await ctx.close();
   }
+  if (!ANTES) await auditoriaDoCard(b, s, estilo, modo);
   console.log(`  ✓ ${nome}: Produções, card (designer e editor, computador e celular), Fila, Pauta, Roteiros, folha, Campanhas e perfil`);
+}
+
+/**
+ * A auditoria do card (12/12/2026), em cada estilo e modo, no computador: a etiqueta só de cor (S1) e o feito da barra
+ * das artes, parcial e cheio (F9), passam de 3:1; no card aberto, o número e a gota da complexidade (F6) e o número da
+ * bolinha de marcar (F7) leem bem; o card leve muda a sombra no hover, nas Produções e no Hoje (F8); a mesma pessoa tem
+ * a mesma cor nas Produções e no Hoje (F2); no Hoje, o foco do card fica inteiro dentro do grupo (F3) e a campanha tem
+ * área de clique na altura da linha (F4; no toque, 44 px).
+ */
+async function auditoriaDoCard(b, s, estilo, modo) {
+  const nome = `${estilo}-${modo}`;
+  const falhas = [];
+  const conferir = (ok, o) => ok || falhas.push(o);
+  // a Lia é a designer da Cozinha de Vó: a bolinha dela no card, nas duas telas
+  const corDaLia = (p) => p.locator('.prod-card', { hasText: 'Cozinha de Vó' }).locator('.cu-bolinha:not(.neutra)').first().evaluate((e) => getComputedStyle(e).backgroundColor);
+  let corNasProducoes;
+  {
+    const { ctx, p, erros } = await abrir(b, s, LIA, '#/designer/producoes', { modo });
+    await p.locator('.prod-card.leve').first().waitFor({ timeout: 10000 });
+    await quieta(p);
+    const pilulas = await p.locator('.prod-card.leve .etiqueta-do-card.so-cor').all();
+    conferir(pilulas.length > 0, 'nenhuma etiqueta só de cor');
+    for (const e of pilulas) {
+      const c = await contrasteNoFundo(e, { prop: 'backgroundColor', contra: '.prod-card' });
+      conferir(c >= 3, `S1: a etiqueta ${await e.getAttribute('aria-label')} com ${c}:1 no card`);
+    }
+    // o feito parcial e, no mesmo card, cheio (o data-cheia de mentira), contra o trilho e contra o card
+    const feitos = await p.locator('.prod-card.leve .barra-das-artes-feito').all();
+    conferir(feitos.length > 0, 'nenhuma barra das artes');
+    for (const cheia of [false, true])
+      for (const f of feitos) {
+        if (cheia) await f.evaluate((e) => e.setAttribute('data-cheia', ''));
+        const trilho = await contrasteNoFundo(f, { prop: 'backgroundColor' });
+        const noCard = await contrasteNoFundo(f, { prop: 'backgroundColor', contra: '.prod-card' });
+        conferir(trilho >= 3 && noCard >= 3, `F9: o feito${cheia ? ' cheio' : ''} com ${trilho}:1 no trilho e ${noCard}:1 no card`);
+      }
+    await p.reload();
+    await p.locator('.prod-card.leve').first().waitFor({ timeout: 10000 });
+    await quieta(p);
+    corNasProducoes = await corDaLia(p);
+    const cartao = p.locator('.prod-card.leve', { hasText: 'Festa na Praça' }).first();
+    const parado = await cartao.evaluate((e) => getComputedStyle(e).boxShadow);
+    await cartao.locator('.prod-claquete').hover();
+    await quieta(p);
+    conferir((await cartao.evaluate((e) => getComputedStyle(e).boxShadow)) !== parado, 'F8: o card leve das Produções muda a sombra no hover');
+    await p.mouse.move(2, 880);
+    const painel = await abrirCard(p, 'Festa na Praça');
+    for (const n of await painel.locator('.pa-arte .cx .numero-do-nivel').all()) {
+      const c = await contrasteNoFundo(n);
+      conferir(c >= 4.5, `F6: o número da complexidade com ${c}:1`);
+    }
+    for (const g of await painel.locator('.pa-arte .cx .fogo').all()) {
+      const c = await contrasteNoFundo(g, { contra: '.pa-arte' });
+      conferir(c >= 3, `F6: a gota da complexidade com ${c}:1`);
+    }
+    for (const n of await painel.locator('.pa-arte .b .num').all()) {
+      if (!(await n.isVisible())) continue;
+      const c = await contrasteNoFundo(n, { contra: '.b' });
+      conferir(c >= 4.5, `F7: o número da bolinha de marcar com ${c}:1`);
+    }
+    conferir(erros.length === 0, `Produções: ${erros.join(' | ')}`);
+    await ctx.close();
+  }
+  {
+    const { ctx, p, erros } = await abrir(b, s, LIA, '#/', { modo });
+    await p.locator('[data-bloco] .prod-card.item').first().waitFor({ timeout: 10000 });
+    await quieta(p);
+    const corNoHoje = await corDaLia(p);
+    conferir(corNoHoje === corNasProducoes, `F2: a Lia em ${corNasProducoes} nas Produções e em ${corNoHoje} no Hoje`);
+    // o card leve das Demandas (os seus) sobe no hover; o item dos outros blocos fica com o foco inteiro
+    const leve = p.locator('[data-bloco] .prod-card.leve').first();
+    const parado = await leve.evaluate((e) => getComputedStyle(e).boxShadow);
+    await leve.locator('.prod-claquete').hover();
+    await quieta(p);
+    conferir((await leve.evaluate((e) => getComputedStyle(e).boxShadow)) !== parado, 'F8: o card leve do Hoje muda a sombra no hover');
+    await p.mouse.move(2, 880);
+    const cartao = p.locator('[data-bloco] .prod-card.item').first();
+    await p.keyboard.press('Shift');
+    await cartao.focus();
+    const foco = await cartao.evaluate((e) => {
+      const cs = getComputedStyle(e);
+      const fora = parseFloat(cs.outlineOffset) + parseFloat(cs.outlineWidth);
+      const r = e.getBoundingClientRect();
+      const g = (e.closest('.cartao-do-grupo') ?? e.parentElement).getBoundingClientRect();
+      return { visivel: e.matches(':focus-visible') && cs.outlineStyle !== 'none', esq: r.left - fora - g.left, dir: g.right - r.right - fora };
+    });
+    conferir(foco.visivel && foco.esq >= 0 && foco.dir >= 0, `F3: o foco do card inteiro dentro do grupo (${JSON.stringify(foco)})`);
+    const campanha = p.locator('.prod-card .campanhas.compacta .campanha-abrir').first();
+    if (await campanha.count()) {
+      const a = await areaDeToque(campanha);
+      conferir(a.h >= 24, `F4: a campanha do card com ${a.w}x${a.h} de área`);
+    } else conferir(false, 'F4: nenhuma campanha num card do Hoje');
+    conferir(erros.length === 0, `Hoje: ${erros.join(' | ')}`);
+    await ctx.close();
+  }
+  // no toque, a campanha do card ganha a altura do dedo (o desenho fica o mesmo)
+  if (estilo === 'classico') {
+    const { ctx, p } = await abrir(b, s, LIA, '#/', { modo, celular: true });
+    const campanha = p.locator('.prod-card .campanhas.compacta .campanha-abrir').first();
+    await campanha.waitFor({ timeout: 10000 });
+    await quieta(p);
+    const a = await areaDeToque(campanha);
+    conferir(a.h >= 44, `F4: no toque, a campanha do card com ${a.w}x${a.h} de área`);
+    await ctx.close();
+  }
+  assert.deepEqual(falhas, [], `${nome}: a auditoria do card`);
 }
 
 /** O estado do menu do topo numa largura (#305): quem mostra o nome, se algum está cortado, se o menu rola ou passa por
@@ -516,8 +655,8 @@ const lerOTopo = (nav) =>
  * chefe, com todos os caminhos). Cabendo, todos os nomes; não cabendo, só o do aberto (os outros com o nome no
  * aria-label). Só o aberto quando falta espaço de verdade (com a folga da histerese), nada cortado, nada rolando de lado
  * nem passando por baixo da lupa, e uma troca só em cada sentido: na volta, de 1 em 1 px perto do limite, o menu não
- * oscila. A troca de papel (a área do Redator, menos caminhos) mede de novo. Com TOPO=pasta, as capturas do topo em
- * 1800, 1600, 1366, 1100 e 900 px (no Clássico, claro e escuro; nos outros estilos, 1800 px).
+ * oscila. A troca de papel (a administradora vendo como Redator, menos caminhos) mede de novo. Com TOPO=pasta, as
+ * capturas do topo em 1800, 1600, 1366, 1100 e 900 px (no Clássico, claro e escuro; nos outros estilos, 1800 px).
  */
 const MARGEM = 24;
 async function topoNasLarguras(b, s, estilo, modo) {
@@ -574,11 +713,21 @@ async function topoNasLarguras(b, s, estilo, modo) {
       assert.deepEqual(trocas(estados).map((e) => e[1]), ['todos'], `${nome}, ${quem}: alargando devagar, volta a todos uma vez só (${JSON.stringify(trocas(estados))})`);
       assert.ok(trocas(estados)[0][0] > limite + 10, `${nome}, ${quem}: volta a todos só depois da folga (${trocas(estados)[0][0]} contra ${limite})`);
     }
-    // a troca de papel muda quantos caminhos aparecem e mede de novo: a 1100 px, a administradora na área do Redator
+    // a troca de papel muda quantos caminhos aparecem e mede de novo: a 1100 px, a administradora vendo como Redator
+    // (a barra é a do papel em todas as telas, #587: a área do Redator não encolhe a barra da administradora)
     if (quem === 'admin' && estilo === 'classico') {
       await p.setViewportSize({ width: 1100, height: 700 });
       await quieta(p);
       assert.equal(await nav.getAttribute('data-nomes'), 'ativo', `${nome}: a 1100 px, a Designer só com o nome do aberto`);
+      const verComo = async (papel) => {
+        // o convite do tour fica com o primeiro clique fora dele
+        const convite = p.getByRole('button', { name: 'Agora não' });
+        if (await convite.count()) await convite.click();
+        await p.locator('.barra-topo .seletor-area').click();
+        await p.locator('.areas-menu .area-item', { hasText: papel }).first().click();
+        await p.locator('.areas-menu').waitFor({ state: 'detached' });
+      };
+      await verComo('Redator');
       await p.goto(`${s.url}#/redator`);
       await p.locator('.barra-topo nav.caminhos-do-topo a.aberto').waitFor();
       await quieta(p);
@@ -586,6 +735,7 @@ async function topoNasLarguras(b, s, estilo, modo) {
       assert.equal(r.nomes, 'todos', `${nome}: no Redator, com menos caminhos, todos os nomes (${JSON.stringify(r.caminhos.map((c) => c.id))})`);
       assert.deepEqual(r.caminhos.filter((c) => c.cortado || !c.visivel).map((c) => c.id), [], `${nome}: no Redator, todos à vista e inteiros`);
       if (TOPO && modo === 'claro') await p.screenshot({ path: join(TOPO, `topo-1100-admin-redator-${nome}.png`), clip: { x: 0, y: 0, width: 1100, height: 76 } });
+      await verComo('Administrador');
       await p.goto(`${s.url}#/designer`);
       await nav.locator('a.aberto').waitFor();
     }
@@ -845,25 +995,61 @@ async function escolhaLembrada(b, s) {
 
 module.exports = { montar, lembrar, abrir, quieta, LIA, BRUNO, RITA, CHEFE, ROTEIRO };
 
+/**
+ * As partes da rodada (#554), com `PARTE=raio,hoje`: `topo` (o menu do topo nas larguras e no celular), `telas` (as telas
+ * principais, o perfil e a escolha lembrada), `raio` (o raio e o risco de cada estilo, o `raio-e-risco.cjs`) e `hoje`
+ * (o Hoje de cada papel nas 10 combinações, o `hoje/estilos.cjs`; `hoje-editor`, `hoje-escala`… só um papel). Sem
+ * `PARTE`, rodam as três primeiras e, no modo visual (`E2E_MODO=visual` ou `CAPTURAS`), também o `hoje`. O antigo
+ * `SO_TOPO=1` é `PARTE=topo`.
+ */
+function partesPedidas() {
+  const pedidas = (process.env.PARTE ?? (SO_TOPO ? 'topo' : '')).split(',').map((x) => x.trim()).filter(Boolean);
+  const nomesDoHoje = PARTES_DO_HOJE.map((x) => `hoje-${x.nome}`);
+  const conhecidas = ['topo', 'telas', 'raio', 'hoje', ...nomesDoHoje];
+  const erradas = pedidas.filter((x) => !conhecidas.includes(x));
+  if (erradas.length) {
+    console.error(`PARTE=${erradas.join(',')}: não conheço. As partes: ${conhecidas.join(', ')}.`);
+    process.exit(2);
+  }
+  const todas = pedidas.length ? pedidas : ['topo', 'telas', 'raio', ...(visual() ? ['hoje'] : [])];
+  return {
+    volta: (nome) => todas.includes(nome),
+    hoje: PARTES_DO_HOJE.filter((x) => todas.includes('hoje') || todas.includes(`hoje-${x.nome}`)),
+  };
+}
+
 if (require.main === module) (async () => {
-  const s = await montar();
-  const b = await chromium.launch();
+  const partes = partesPedidas();
+  const { raioERisco } = require('./raio-e-risco.cjs');
+  const volta = ['topo', 'telas', 'raio'].some(partes.volta);
+  const s = volta ? await montar() : null;
+  const b = volta ? await chromium.launch() : null;
   let falhou = false;
   try {
-    for (const estilo of ESTILOS) for (const modo of MODOS) {
-      if (!ANTES) for (const e of [LIA, BRUNO, RITA, CHEFE]) await lembrar(s, e, estilo);
-      await topoNasLarguras(b, s, estilo, modo);
-      await topoNoCelular(b, s, estilo, modo);
-      if (!SO_TOPO) await umaCombinacao(b, s, estilo, modo);
+    if (volta)
+      for (const estilo of ESTILOS) for (const modo of MODOS) {
+        if (!ANTES) for (const e of [LIA, BRUNO, RITA, CHEFE]) await lembrar(s, e, estilo);
+        if (partes.volta('topo')) {
+          await topoNasLarguras(b, s, estilo, modo);
+          await topoNoCelular(b, s, estilo, modo);
+        }
+        if (partes.volta('telas')) await umaCombinacao(b, s, estilo, modo);
+        if (partes.volta('raio') && !ANTES) await raioERisco(b, s, estilo, modo);
+      }
+    if (partes.volta('telas') && !ANTES) await escolhaLembrada(b, s);
+    // o Hoje de cada papel: cada parte monta o palco dela e passa pelas 10 combinações (`estilos.cjs`)
+    for (const parte of partes.hoje) {
+      const ini = Date.now();
+      await require(`./hoje/${parte.arquivo}`).rodar({ soOsEstilos: true });
+      console.log(`  ✓ o Hoje (${parte.papel}) nas 10 combinações de estilo e tema (${((Date.now() - ini) / 1000).toFixed(1).replace('.', ',')} s)`);
     }
-    if (!ANTES && !SO_TOPO) await escolhaLembrada(b, s);
     console.log('e2e temas: ok');
   } catch (e) {
     falhou = true;
     console.error(e);
   } finally {
-    await b.close();
-    await s.descer();
+    await b?.close();
+    await s?.descer();
   }
   process.exit(falhou ? 1 : 0);
 })();

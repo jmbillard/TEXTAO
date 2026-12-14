@@ -35,6 +35,7 @@ A checklist vai inteira no briefing de cada ticket que mexe no designer por arte
 
 - [ ] Pôr numa arte alguém que não estava no card põe a pessoa também entre os designers do card, no topo, na hora. (Por enquanto entra no topo quando o servidor responde, não na hora.)
 - [x] Tirar a última arte de uma pessoa não a tira dos designers do card.
+- [ ] Na lista das artes do card do quadro das Produções, cada arte mostra a bolinha do designer dela, a mesma peça do card aberto, só para ler (sem balão); a arte sem designer próprio fica sem bolinha, como no card aberto para quem só vê (decisão de 11/12/2026).
 - [x] O "Tirar da Produção" do balão da pessoa, no topo, tira a pessoa do card e das bolinhas de todas as artes dela.
 - [x] Depois de tirar do card, a caixinha diz "Tirou **Nome** do card e de 2 artes" ("de 1 arte" com uma; sem arte, só "do card"), com o Desfazer, que devolve a pessoa ao card e às artes que ela tinha.
 

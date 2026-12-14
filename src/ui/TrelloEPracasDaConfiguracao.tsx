@@ -1,13 +1,18 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { temConector, type SecaoCard, type SecaoPracas } from '../dados/armazenamento';
-import { CHAVE_DO_CAMPO, ONDE_DA_REGRA, PONTAS, CAMPO_PRACA, chaveDa, desfazerAMao, estadoDasPracas, pontasDa, type Ligacao, type LigacoesDasPracas, type Ponta, type QuadroLido } from '../modelo/ligarPeloNome';
+import { CHAVE_DO_CAMPO, NOME_DO_FILTRO, ONDE_DA_REGRA, PONTAS, CAMPO_PRACA, chaveDa, desfazerAMao, estadoDasPracas, pontasDa, type Ligacao, type LigacoesDasPracas, type Ponta, type QuadroLido } from '../modelo/ligarPeloNome';
 import { ITENS_DO_CARD, NOME_DO_TIPO, type EstadoDoCard, type ItemDoCard, type LigacoesDoCard } from '../modelo/ligarOCard';
 import { nomeDaPagina } from '../modelo/paginasDaConfiguracao';
-import { pracaSemOpcaoDoCard, reconhecerPraca, type Praca, type RegraDaPraca } from '../modelo/pracas';
+import { ICONE_DA_PRACA, letrasDoTexto, palavraDaPraca, pracasNoFiltroDe, pracaSemOpcaoDoCard, problemaDasLetras, reconhecerPraca, soPeloCampo, type Praca, type PracasNoFiltro, type RegraDaPraca } from '../modelo/pracas';
+import { Dobra } from './ArtesQueRecolhem';
+import { EscolhaNoBalao, type OpcaoDaEscolha } from './BalaoDeEscolha';
+import { OPCOES_DO_ICONE, SeloDaPraca } from './SeloDaPraca';
 import { BalaoDeEscolha, type OpcaoDoBalao } from './BalaoDeEscolha';
 import { Icone } from './icones';
+import { SeletorComIcones, type OpcaoDoSeletor } from './IconeDoSeletor';
 import { BuscaDaTela, useBuscaDaTela } from './BuscaDaTela';
 import { BotaoDeIncluir, NadaNaBusca } from './pecas';
+import { Chips } from './pecasDosCadastros';
 import { AvisoDoN8n, CabecaDaPagina, CartaoDeExcecao, ListaDeExcecoes, COMO_FOI, COR_DA_OPCAO, LinhaForaDoAr, TopoDaSecao, casaComABusca, comForaDoAr, plural } from './pecasDaConfiguracao';
 import type { ResumoDaPagina } from './ColunaDaConfiguracao';
 import type { EstadoDaConfiguracao } from './estadoDaConfiguracao';
@@ -29,22 +34,23 @@ function exemploDa(p: Praca): { claquete: string; etiqueta?: string } {
 /** O exemplo como a linha mostra ("FESTA 3/11 + FILMES") e para onde o card dele vai: a praça sem opção no Trello que
     bate nele (#282) ou a praça da claquete. */
 const textoDoExemplo = (ex: { claquete: string; etiqueta?: string }) => (ex.etiqueta ? `${ex.claquete} + ${ex.etiqueta}` : ex.claquete);
-const destinoDoExemplo = (ex: { claquete: string; etiqueta?: string }, todas: readonly Praca[]) =>
-  pracaSemOpcaoDoCard({ claquete: ex.claquete, etiquetasDoTrello: ex.etiqueta ? [ex.etiqueta] : [] }, todas)?.sigla ?? reconhecerPraca(ex.claquete, todas);
-/** "SP RIO" ou "SP, RIO" → ['SP', 'RIO'] */
-const palavrasDoTexto = (t: string) =>
-  t
-    .split(/[\s,]+/)
-    .map((x) => x.trim().toUpperCase())
-    .filter(Boolean);
+const destinoDoExemplo = (ex: { claquete: string; etiqueta?: string }, todas: readonly Praca[]) => {
+  const sigla = pracaSemOpcaoDoCard({ claquete: ex.claquete, etiquetasDoTrello: ex.etiqueta ? [ex.etiqueta] : [] }, todas)?.sigla ?? reconhecerPraca(ex.claquete, todas);
+  // #560: o exemplo diz as letras da praça, as do selo
+  return todas.find((p) => p.sigla === sigla)?.letras ?? sigla;
+};
 
-/** A praça nova, como está sendo escrita: a regra vem do texto das palavras (que segue a sigla até ser mexido). */
+/** A praça nova, como está sendo escrita: a regra vem das palavras (que seguem a sigla até serem mexidas). */
 export interface Nova {
   sigla: string;
   nome: string;
+  /** #560: as duas letras do selo, que acompanham a sigla enquanto ninguém mexeu nelas */
+  letras: string;
+  letrasSeguem: boolean;
   onde: RegraDaPraca['onde'];
-  palavras: string;
-  tambem: string;
+  /** #560: cada palavra (ou expressão, "RIO VT") é um chip */
+  palavras: string[];
+  tambem: string[];
   /** as palavras acompanham a sigla enquanto ninguém mexeu nelas */
   palavrasSeguem: boolean;
   /** a praça sem opção no Trello (#282: só o bloco das Produções, com as listas que já existem) */
@@ -54,18 +60,20 @@ export interface Nova {
   saida: string;
   opcao: string;
 }
-export const NOVA_VAZIA: Nova = { sigla: '', nome: '', onde: 'fim', palavras: '', tambem: '', palavrasSeguem: true, semOpcao: false, entrada: '', saida: '', opcao: '' };
+export const NOVA_VAZIA: Nova = { sigla: '', nome: '', letras: '', letrasSeguem: true, onde: 'fim', palavras: [], tambem: [], palavrasSeguem: true, semOpcao: false, entrada: '', saida: '', opcao: '' };
 const siglaDoTexto = (t: string) => t.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
 const pracaDaNova = (n: Nova): Praca => {
-  const palavras = palavrasDoTexto(n.palavras);
+  const palavras = n.palavras;
   // "tem a etiqueta" é só da praça sem opção no Trello
   const onde = n.onde === 'etiqueta' && !n.semOpcao ? 'fim' : n.onde;
   return {
     sigla: n.sigla,
     nome: n.nome.trim() || n.sigla,
+    letras: n.letras,
+    icone: ICONE_DA_PRACA,
     padrao: false,
     regra: palavras.length ? { onde, palavras } : null,
-    tambem: palavrasDoTexto(n.tambem),
+    tambem: n.tambem,
     entrada: n.entrada,
     saida: n.saida,
     opcao: n.semOpcao ? '' : n.opcao,
@@ -112,6 +120,7 @@ export interface PropsDaSecao {
   editar: (sigla: string | null) => void;
   mudarPraca: (sigla: string, m: Partial<Praca>) => void;
   tornarPadrao: (sigla: string) => void;
+  mudarNoFiltro: (v: PracasNoFiltro) => void;
   mover: (de: number, para: number) => void;
   escolher: (e: Escolha) => void;
   desfazer: (chaves: string[]) => void;
@@ -144,6 +153,7 @@ export function SecaoDasPracas(props: PropsDaSecao) {
         {erro && <p className="cfg-falha">{erro}</p>}
         {estado && estado.excecoes.length > 0 && <Excecoes {...props} estado={estado} />}
         <ListaDasPracas {...props} podeMudar={podeMudar} />
+        <NoFiltroDasProducoes valor={pracasNoFiltroDe(rascunho.noFiltro)} mudar={podeMudar ? props.mudarNoFiltro : undefined} />
         {props.n8n.length > 0 && <AvisoDoN8n siglas={props.n8n} />}
         {podeMudar && !props.nova && (
           <div className="cfg-mais">
@@ -158,7 +168,21 @@ export function SecaoDasPracas(props: PropsDaSecao) {
   );
 }
 
-/** Fecha o balão no clique fora dele e no Esc. */
+const OPCOES_DO_FILTRO: readonly OpcaoDoSeletor<PracasNoFiltro>[] = [
+  { id: 'letras', nome: 'Letras', icone: <span className="cfg-icone-letras">AB</span> },
+  { id: 'icone', nome: 'Ícone', icone: <Icone nome="pino" tam={14} traco={2} /> },
+];
+/** #560: como o filtro das Produções mostra as praças (para todos): as letras do selo ou o ícone. Sem `mudar` (o celular,
+    o Trello fora do ar), só diz a escolha. */
+function NoFiltroDasProducoes({ valor, mudar }: { valor: PracasNoFiltro; mudar?: (v: PracasNoFiltro) => void }) {
+  return (
+    <div className="cfg-no-filtro">
+      <span>No filtro das Produções</span>
+      {mudar ? <SeletorComIcones rotulo="As praças no filtro das Produções" dado="no-filtro" opcoes={OPCOES_DO_FILTRO} escolhida={valor} escolher={mudar} /> : <b>{NOME_DO_FILTRO[valor]}</b>}
+    </div>
+  );
+}
+
 /* ---------- as exceções ---------- */
 
 const nomeDaLigacao = (l: Ligacao) => (l.nome ? `"${l.nome}"` : '');
@@ -180,12 +204,14 @@ function tituloDaExcecao(sigla: string, ponta: Ponta | 'campo', l: Ligacao): { t
 
 function Excecoes({ estado, rascunho, podeMudar, escolher, desfazer, quadro }: PropsDaSecao & { estado: NonNullable<PropsDaSecao['estado']> }) {
   const cartoes: ReactNode[] = [];
+  // #560: o cartão diz a praça pelas letras do selo ("G5 usa as listas do RJ")
+  const letras = (sigla = '') => rascunho.pracas.find((p) => p.sigla === sigla)?.letras ?? sigla;
   const nomesDoDobro = (l: Ligacao, ponta: Ponta | 'campo') => {
     const nomes = l.candidatos.map((id) => (ponta === 'opcao' ? quadro?.campos.find((c) => c.id === rascunho.campoPraca)?.opcoes.find((o) => o.id === id)?.nome : ponta === 'campo' ? quadro?.campos.find((c) => c.id === id)?.nome : quadro?.listas.find((x) => x.id === id)?.nome) ?? id);
     return nomes.map((n) => `"${n}"`).join(' e ') + '. Qual vale?';
   };
   const cartao = (chave: string, sigla: string, ponta: Ponta | 'campo', l: Ligacao, mao: string[] | null, texto?: { titulo: string; detalhe: string }) => {
-    const t = texto ?? tituloDaExcecao(sigla, ponta, l);
+    const t = texto ?? tituloDaExcecao(letras(sigla), ponta, { ...l, divididaCom: l.divididaCom && letras(l.divididaCom) });
     const detalhe = l.problema === 'dobro' ? nomesDoDobro(l, ponta) : t.detalhe;
     cartoes.push(
       <CartaoDeExcecao
@@ -206,7 +232,7 @@ function Excecoes({ estado, rascunho, podeMudar, escolher, desfazer, quadro }: P
     // a praça que usa as duas listas de outra, à mão: um cartão só ("G5 usa as listas do RJ")
     const { entrada: e, saida: s } = p;
     const juntas = exc.has(e.chave) && exc.has(s.chave) && !e.problema && !s.problema && e.como === 'mao' && s.como === 'mao' && e.divididaCom && e.divididaCom === s.divididaCom;
-    if (juntas) cartao(`${p.sigla}.listas`, p.sigla, 'entrada', e, [e.chave, s.chave], { titulo: `${p.sigla} usa as listas do ${e.divididaCom}`, detalhe: `ligada à mão · dividida com ${e.divididaCom}` });
+    if (juntas) cartao(`${p.sigla}.listas`, p.sigla, 'entrada', e, [e.chave, s.chave], { titulo: `${letras(p.sigla)} usa as listas do ${letras(e.divididaCom)}`, detalhe: `ligada à mão · dividida com ${letras(e.divididaCom)}` });
     for (const ponta of PONTAS) {
       const l = p[ponta];
       if (!exc.has(l.chave) || (juntas && ponta !== 'opcao')) continue;
@@ -283,35 +309,33 @@ function ListaDasPracas({ rascunho, salvas, nova, mudarNova, desistirDaNova, est
                     <Icone nome="alca" tam={14} traco={3} />
                   </button>
                 )}
-                <span className="cfg-sigla">{p.sigla}</span>
+                <SeloDaPraca praca={p} forma="solta" className="cfg-sigla" tam={13} />
                 <span className="cfg-regra">
+                  {podeMudar ? (
+                    <button type="button" className="cfg-nome-da-praca" onClick={() => editar(aberta ? null : p.sigla)} title="Editar a praça">
+                      {p.nome}
+                    </button>
+                  ) : (
+                    <span className="cfg-nome-da-praca">{p.nome}</span>
+                  )}
                   {p.padrao && !p.regra ? (
                     <span className="cfg-regra-padrao">quando a claquete não diz</span>
                   ) : (
-                    <Editavel podeMudar={podeMudar} abrir={() => editar(aberta ? null : p.sigla)} classe="regra">
-                      {p.regra ? (
-                        <>
-                          {ONDE_DA_REGRA[p.regra.onde]}{' '}
-                          {p.regra.palavras.map((w, k) => (
-                            <span key={w}>
-                              {k > 0 && ' ou '}
-                              <code>{w}</code>
-                            </span>
-                          ))}
-                        </>
-                      ) : (
-                        'sem regra'
-                      )}
+                    <Editavel podeMudar={podeMudar} abrir={() => editar(aberta ? null : p.sigla)} classe={p.regra?.onde === 'campo' ? 'regra do-campo' : 'regra'}>
+                      <TextoDaRegra regra={p.regra} />
                     </Editavel>
                   )}
-                  {p.tambem.length > 0 && (
+                  {/* #560: a praça do campo do card não sai da claquete: sem o "também" nem o exemplo */}
+                  {p.tambem.length > 0 && p.regra?.onde !== 'campo' && (
                     <Editavel podeMudar={podeMudar} abrir={() => editar(aberta ? null : p.sigla)} classe="tambem">
-                      também <code>{p.tambem.join(' ')}</code>
+                      também <code>{p.tambem.join(', ')}</code>
                     </Editavel>
                   )}
-                  <span className="cfg-exemplo">
-                    {textoDoExemplo(ex)} → <b>{destinoDoExemplo(ex, todas)}</b>
-                  </span>
+                  {p.regra?.onde !== 'campo' && (
+                    <span className="cfg-exemplo">
+                      {textoDoExemplo(ex)} → <b>{destinoDoExemplo(ex, todas)}</b>
+                    </span>
+                  )}
                 </span>
                 <span className="cfg-marcas">
                   {p.semOpcao && temConector('trello') && <span className="cfg-marca sem-opcao">sem opção no Trello</span>}
@@ -328,7 +352,12 @@ function ListaDasPracas({ rascunho, salvas, nova, mudarNova, desistirDaNova, est
                   )}
                 </span>
               </div>
-              {aberta && <EditorDaRegra praca={p} mudar={(m) => mudarPraca(p.sigla, m)} tornarPadrao={() => tornarPadrao(p.sigla)} fechar={() => editar(null)} />}
+              {/* o editor abre e fecha na dobra; remontado a cada troca, começa com o que a praça tem agora */}
+              {podeMudar && (
+                <Dobra dobrada={!aberta} className="cfg-dobra-da-praca">
+                  <EditorDaRegra key={aberta ? 'aberto' : 'fechado'} praca={p} todas={todas} mudar={(m) => mudarPraca(p.sigla, m)} tornarPadrao={() => tornarPadrao(p.sigla)} fechar={() => editar(null)} />
+                </Dobra>
+              )}
             </li>
           );
         })}
@@ -344,6 +373,7 @@ function ListaDasPracas({ rascunho, salvas, nova, mudarNova, desistirDaNova, est
 function LinhaDaNova({ nova, todas, mudar, desistir }: { nova: Nova; todas: Praca[]; mudar: (m: Partial<Nova>) => void; desistir: () => void }) {
   const p = pracaDaNova(nova);
   const ex = p.regra ? exemploDa(p) : { claquete: 'FESTA 3/11 …' };
+  const avisoDasLetras = nova.sigla ? problemaDasLetras(p, todas) : '';
   return (
     <li className="cfg-praca nova aberta" data-sigla="nova">
       <div className="cfg-praca-linha">
@@ -352,14 +382,16 @@ function LinhaDaNova({ nova, todas, mudar, desistir }: { nova: Nova; todas: Prac
         </span>
         <input className="cfg-sigla-nova" autoFocus value={nova.sigla} placeholder="sigla" maxLength={8} aria-label="Sigla da praça nova" onChange={(e) => mudar({ sigla: siglaDoTexto(e.target.value) })} />
         <span className="cfg-regra">
-          <span className="cfg-editor-onde" role="radiogroup" aria-label="Onde a praça aparece">
-            {(nova.semOpcao ? (['fim', 'comeco', 'etiqueta'] as const) : (['fim', 'comeco'] as const)).map((v) => (
-              <button key={v} type="button" role="radio" aria-checked={(nova.onde === 'etiqueta' && !nova.semOpcao ? 'fim' : nova.onde) === v} onClick={() => mudar({ onde: v })}>
-                {ONDE_DA_REGRA[v]}
-              </button>
-            ))}
-          </span>
-          <input className="cfg-palavras-nova" value={nova.palavras} placeholder={nova.onde === 'etiqueta' && nova.semOpcao ? 'etiquetas' : 'palavras'} aria-label={nova.onde === 'etiqueta' && nova.semOpcao ? 'Etiquetas da regra' : 'Palavras da regra'} onChange={(e) => mudar({ palavras: e.target.value })} />
+          <EscolhaNoBalao
+            className="cfg-escolha-da-regra"
+            rotulo="Onde a praça aparece"
+            titulo="Regra"
+            valor={nova.onde === 'etiqueta' && !nova.semOpcao ? 'fim' : nova.onde}
+            opcoes={(nova.semOpcao ? (['fim', 'comeco', 'etiqueta'] as const) : (['fim', 'comeco'] as const)).map((v) => ({ id: v, nome: ONDE_DA_REGRA[v] }))}
+            escolher={(v) => mudar({ onde: v as RegraDaPraca['onde'] })}
+            largura={200}
+          />
+          <ChipsDaPraca className="cfg-palavras-nova" itens={nova.palavras} mudar={(palavras) => mudar({ palavras })} placeholder={nova.onde === 'etiqueta' && nova.semOpcao ? 'etiquetas' : 'palavras'} rotulo={nova.onde === 'etiqueta' && nova.semOpcao ? 'Etiquetas da regra' : 'Palavras da regra'} />
           <span className="cfg-exemplo">
             {textoDoExemplo(ex)} → <b>{nova.sigla && p.regra ? destinoDoExemplo(ex, todas) : '?'}</b>
           </span>
@@ -391,10 +423,19 @@ function LinhaDaNova({ nova, todas, mudar, desistir }: { nova: Nova; todas: Prac
           <span>nome</span>
           <input className="cfg-nome-nova" value={nova.nome} placeholder={nova.sigla || 'Minas Gerais'} onChange={(e) => mudar({ nome: e.target.value })} aria-label="Nome da praça nova" />
         </label>
-        <label className="cfg-editor-campo">
-          <span>também lida como</span>
-          <input value={nova.tambem} placeholder="nenhuma" onChange={(e) => mudar({ tambem: e.target.value })} aria-label="Também lida como (praça nova)" />
+        <label className="cfg-editor-campo cfg-letras">
+          <span>letras no card</span>
+          <input value={nova.letras} maxLength={2} placeholder="2 letras" aria-label="As duas letras da praça nova" aria-invalid={!!avisoDasLetras} onChange={(e) => mudar({ letras: letrasDoTexto(e.target.value) })} />
+          {avisoDasLetras && (
+            <span className="cfg-letras-aviso" role="status">
+              {avisoDasLetras}
+            </span>
+          )}
         </label>
+        <div className="cfg-editor-campo">
+          <span>também lida como</span>
+          <ChipsDaPraca itens={nova.tambem} mudar={(tambem) => mudar({ tambem })} placeholder="nenhuma" rotulo="Também lida como (praça nova)" />
+        </div>
       </div>
     </li>
   );
@@ -410,70 +451,126 @@ function Editavel({ podeMudar, abrir, classe, children }: { podeMudar: boolean; 
   );
 }
 
-/** A regra da praça, editável: termina em / começa com / sem regra, as palavras, o "também lida como" e a padrão. */
-function EditorDaRegra({ praca, mudar, tornarPadrao, fechar }: { praca: Praca; mudar: (m: Partial<Praca>) => void; tornarPadrao: () => void; fechar: () => void }) {
-  const [palavras, setPalavras] = useState(praca.regra?.palavras.join(' ') ?? '');
-  const [tambem, setTambem] = useState(praca.tambem.join(' '));
-  const [onde, setOnde] = useState<RegraDaPraca['onde'] | 'nenhuma'>(praca.regra?.onde ?? 'nenhuma');
-  const aplicar = (o: typeof onde, w: string) => {
-    const lista = palavrasDoTexto(w);
+/** A regra como a linha mostra: as palavras na claquete ou, na regra pelo campo do card (#560), de onde a praça vem. */
+function TextoDaRegra({ regra }: { regra: RegraDaPraca | null }) {
+  // sem o Trello nesta instância (a demonstração, #436), o texto não cita o conector
+  if (regra?.onde === 'campo')
+    return temConector('trello') ? (
+      <span className="cfg-do-campo">
+        <Icone nome="trello" tam={13} /> a praça do campo Praça do card no Trello
+      </span>
+    ) : (
+      <span className="cfg-do-campo">a praça do campo Praça do card</span>
+    );
+  if (!regra) return <>sem regra</>;
+  return (
+    <>
+      {ONDE_DA_REGRA[regra.onde]}{' '}
+      {regra.palavras.map((w, k) => (
+        <span key={w}>
+          {k > 0 && ' ou '}
+          <code>{w}</code>
+        </span>
+      ))}
+    </>
+  );
+}
+
+/** O nome, o ícone e as duas letras da praça (#560), numa linha em cima da regra, com o selo como fica no card. */
+function IdentidadeDaPraca({ praca, todas, mudar }: { praca: Praca; todas: readonly Praca[]; mudar: (m: Partial<Praca>) => void }) {
+  const aviso = problemaDasLetras(praca, todas);
+  return (
+    <div className="cfg-identidade">
+      <label className="cfg-editor-campo">
+        <span>nome</span>
+        <input className="cfg-nome-nova" value={praca.nome} onChange={(e) => mudar({ nome: e.target.value })} aria-label={`Nome da praça ${praca.sigla}`} />
+      </label>
+      <span className="cfg-editor-campo">
+        <span>ícone</span>
+        <EscolhaNoBalao grade rotulo={`Ícone de ${praca.nome}`} titulo="Ícone" subtitulo={praca.nome} valor={praca.icone} opcoes={OPCOES_DO_ICONE} escolher={(icone) => mudar({ icone })} largura={260} />
+      </span>
+      <label className="cfg-editor-campo cfg-letras">
+        <span>letras no card</span>
+        <input value={praca.letras} maxLength={2} placeholder="2 letras" aria-label={`As duas letras de ${praca.nome}`} aria-invalid={!!aviso} onChange={(e) => mudar({ letras: letrasDoTexto(e.target.value) })} />
+        {aviso && (
+          <span className="cfg-letras-aviso" role="status">
+            {aviso}
+          </span>
+        )}
+      </label>
+      <span className="cfg-editor-campo">
+        <span>no card</span>
+        <span className="cfg-no-card">
+          Festa no Parque 3/11 <SeloDaPraca praca={praca} />
+        </span>
+      </span>
+    </div>
+  );
+}
+
+type OndeNoEditor = RegraDaPraca['onde'] | 'nenhuma';
+
+/** As palavras da regra e o "também lida como" (#560): cada palavra ou expressão é um chip ("VT", "RIO VT"). */
+function ChipsDaPraca(props: { itens: string[]; mudar: (itens: string[]) => void; rotulo: string; placeholder: string; className?: string }) {
+  return <Chips {...props} className={`cfg-chips ${props.className ?? ''}`.trim()} comoItem={palavraDaPraca} />;
+}
+
+/** A praça, editável: o nome, o ícone e as letras (#560); a regra (termina em / começa com / pelo campo do card / sem
+    regra), as palavras, o "também lida como" e a padrão. */
+function EditorDaRegra({ praca, todas, mudar, tornarPadrao, fechar }: { praca: Praca; todas: readonly Praca[]; mudar: (m: Partial<Praca>) => void; tornarPadrao: () => void; fechar: () => void }) {
+  const [palavras, setPalavras] = useState<string[]>(praca.regra?.palavras ?? []);
+  const [onde, setOnde] = useState<OndeNoEditor>(praca.regra?.onde ?? 'nenhuma');
+  const aplicar = (o: OndeNoEditor, lista: string[]) => {
+    if (o === 'campo') return mudar({ regra: { onde: 'campo', palavras: [] } });
     mudar({ regra: o === 'nenhuma' || !lista.length ? null : { onde: o, palavras: lista } });
   };
+  const opcoes: OpcaoDaEscolha[] = [
+    { id: 'fim', nome: ONDE_DA_REGRA.fim },
+    { id: 'comeco', nome: ONDE_DA_REGRA.comeco },
+    // "tem a etiqueta" só na praça sem opção no Trello (#282); "pelo campo do card", só na do Trello (#560), e nunca na
+    // padrão (o card sem o campo cairia nela mesma)
+    praca.semOpcao ? { id: 'etiqueta', nome: ONDE_DA_REGRA.etiqueta } : { id: 'campo', nome: ONDE_DA_REGRA.campo, ...(praca.padrao ? { desligada: true, nota: 'não na padrão' } : {}) },
+    { id: 'nenhuma', nome: 'sem regra' },
+  ];
+  const escolher = (v: OndeNoEditor) => {
+    const lista = palavras.length ? palavras : [praca.sigla];
+    setOnde(v);
+    aplicar(v, lista);
+    if (v !== 'nenhuma' && v !== 'campo') setPalavras(lista);
+  };
   return (
-    <div className="cfg-editor" role="group" aria-label={`Regra de ${praca.sigla}`}>
-      <div className="cfg-editor-onde" role="radiogroup" aria-label="Onde a praça aparece">
-        {(
-          [
-            ['fim', ONDE_DA_REGRA.fim],
-            ['comeco', ONDE_DA_REGRA.comeco],
-            // "tem a etiqueta" só na praça sem opção no Trello (#282)
-            ...(praca.semOpcao ? ([['etiqueta', ONDE_DA_REGRA.etiqueta]] as const) : []),
-            ['nenhuma', 'sem regra'],
-          ] as const
-        ).map(([v, rotulo]) => (
-          <button
-            key={v}
-            type="button"
-            role="radio"
-            aria-checked={onde === v}
-            onClick={() => {
-              setOnde(v);
-              aplicar(v, palavras || praca.sigla);
-              if (v !== 'nenhuma' && !palavras) setPalavras(praca.sigla);
-            }}
-          >
-            {rotulo}
-          </button>
-        ))}
+    <div className="cfg-editor" role="group" aria-label={`Editar ${praca.nome}`}>
+      <IdentidadeDaPraca praca={praca} todas={todas} mudar={mudar} />
+      {soPeloCampo(praca) ? (
+        // #560: a IN só vem do campo do card; com uma opção só, a regra é texto fixo, sem seletor
+        <p className="cfg-regra-fixa">{ONDE_DA_REGRA.campo}</p>
+      ) : (
+      <div className="cfg-editor-campo">
+        <span>regra</span>
+        <EscolhaNoBalao className="cfg-escolha-da-regra" rotulo="De onde vem a praça" titulo="Regra" subtitulo={praca.nome} valor={onde} opcoes={opcoes} escolher={(v) => escolher(v as OndeNoEditor)} largura={220} />
       </div>
-      {onde !== 'nenhuma' && (
-        <label className="cfg-editor-campo">
-          <span>{onde === 'etiqueta' ? 'etiquetas' : 'palavras'}</span>
-          <input
-            value={palavras}
-            placeholder={praca.sigla}
-            onChange={(e) => {
-              setPalavras(e.target.value);
-              aplicar(onde, e.target.value);
-            }}
-            aria-label="Palavras da regra"
-          />
-        </label>
       )}
-      <label className="cfg-editor-campo">
+      {onde === 'campo' && <p className="cfg-explica">A claquete não diz a praça. Vale a opção do campo Praça do card{temConector('trello') ? ' no Trello' : ''}; o card sem ela fica na padrão.</p>}
+      {onde !== 'nenhuma' && onde !== 'campo' && (
+        <div className="cfg-editor-campo">
+          <span>{onde === 'etiqueta' ? 'etiquetas' : 'palavras'}</span>
+          <ChipsDaPraca
+            itens={palavras}
+            placeholder={praca.sigla}
+            mudar={(lista) => {
+              setPalavras(lista);
+              aplicar(onde, lista);
+            }}
+            rotulo="Palavras da regra"
+          />
+        </div>
+      )}
+      <div className="cfg-editor-campo">
         <span>também lida como</span>
-        <input
-          value={tambem}
-          placeholder="nenhuma"
-          onChange={(e) => {
-            setTambem(e.target.value);
-            mudar({ tambem: palavrasDoTexto(e.target.value) });
-          }}
-          aria-label="Também lida como"
-        />
-      </label>
+        <ChipsDaPraca itens={praca.tambem} placeholder="nenhuma" mudar={(tambem) => mudar({ tambem })} rotulo="Também lida como" />
+      </div>
       <span className="espaco" />
-      {!praca.padrao && !praca.semOpcao && (
+      {!praca.padrao && !praca.semOpcao && praca.regra?.onde !== 'campo' && (
         <button type="button" className="botao-texto" onClick={tornarPadrao}>
           tornar padrão
         </button>
@@ -774,7 +871,7 @@ export function PaginaDoTrello({ e, resumo, celular }: { e: EstadoDaConfiguracao
   const [busca, setBusca] = useBuscaDaTela();
   const { secao, secoes, rascunho, completo, rascunhoCard } = e;
   const pronto = secao && secoes && rascunho && completo && rascunhoCard;
-  const vePracas = !!completo && completo.pracas.some((p) => casaComABusca(busca, p.sigla, p.nome, ...(p.regra?.palavras ?? []), ...p.tambem));
+  const vePracas = !!completo && completo.pracas.some((p) => casaComABusca(busca, p.sigla, p.nome, p.letras, ...(p.regra?.palavras ?? []), ...p.tambem));
   // #436: sem o Trello nesta instância, a página é só "Praças": o Card (os campos do card no Trello) não existe
   const comTrello = temConector('trello');
   const veCard = comTrello && !!e.estadoCard && casaComABusca(busca, 'card', ...e.estadoCard.itens.map((l) => l.nome), ...ITENS_DO_CARD.map((i) => i.rotulo));
@@ -806,6 +903,7 @@ export function PaginaDoTrello({ e, resumo, celular }: { e: EstadoDaConfiguracao
               editar={e.setEditando}
               mudarPraca={e.mudarPraca}
               tornarPadrao={e.tornarPadrao}
+              mudarNoFiltro={e.mudarNoFiltro}
               mover={e.mover}
               escolher={e.setEscolha}
               desfazer={e.desfazer}

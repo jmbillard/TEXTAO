@@ -1,12 +1,13 @@
 /*
- * Mudar a etapa pela tela de produções (#110): "Produzir" (Entrada → Produzindo), "Voltar para a Entrada" e, no #111,
+ * Mudar a etapa pela tela de produções (#110): "Produzir" (Entrada → Produzindo), a volta à Entrada e, no #111,
  * "Entregar" (→ Entregue). Quem clica
  * precisa estar ligado a um designer (o e-mail no cadastro de designers do PROMeiro, #423: servidor/configuracao-pessoas.mjs, sem depender do Teable); qualquer
  * designer move qualquer card.
  *
  * O Trello primeiro, só com escrita (nada é lido dele, ADR 0006): pegar põe quem clicou como membro do card (o card
- * fica na lista em que está); voltar tira quem clicou do card e, se a Produção estava Entregue (o card na saída),
- * devolve o card à entrada da praça (a da Configuração). Se um passo falha depois de outro ter ido, o que já foi é
+ * fica na lista em que está); a volta de Produzindo tira quem clicou do card (o "Sair do card" do último designer, #567);
+ * a volta de Entregue é o "Reabrir" (#567): devolve o card à entrada da praça (a da Configuração), com os designers no
+ * lugar. Se um passo falha depois de outro ter ido, o que já foi é
  * desfeito, como nas Duplicadas (#67). Com o Trello recusando, a Produção não muda.
  *
  * Entregar (#111) move o card para a saída da praça (a da Configuração), sem conferir as artes: Entregue vale como
@@ -34,7 +35,8 @@
  * conflito (o que chega atrasado na família fica só no histórico, e nada vai ao Trello por ele):
  * - entregar: como o Entregar da tela (de Entrada ou Produzindo; o card vai para a saída da praça);
  * - voltar: o designer da chave sai da Produção e do card; sem ninguém, a Produção volta para a Entrada. A Entregue volta
- *   para a Entrada (o card para a entrada da praça), como na tela;
+ *   para a Entrada (o card para a entrada da praça) e o designer da chave sai dela (na tela, desde o #567, o Reabrir
+ *   deixa os designers);
  * - desfazer: a ação contrária da última ação da chave na Produção (pegar pelo aviso, entregar ou voltar), gravada como
  *   eventos novos (marcados com o que desfazem). Só se ninguém mudou a etapa ou os designers depois.
  */
@@ -48,7 +50,9 @@ const DE_ONDE = { produzindo: ['entrada'], entrada: ['produzindo', 'entregue'], 
 const ROTULO = { entrada: 'na Entrada', produzindo: 'em Produzindo', entregue: 'em Entregue', arquivada: 'arquivada' };
 
 /** O que a tela diz a quem não está ligado a um designer. */
-export const SEM_LIGACAO = 'Para pegar um card, o seu e-mail precisa estar no seu cadastro de designer. Peça a um administrador do PROMeiro para ligar (Configuração · Pessoas).';
+export const SEM_LIGACAO = 'Para pegar um card, o seu e-mail precisa estar no cadastro de designer. Peça a um administrador do PROMeiro para ligar (Configuração · Pessoas).';
+/** A mesma recusa para quem administra: não há a quem pedir, a ligação se faz na Configuração. */
+export const SEM_LIGACAO_DO_ADMIN = 'Ligue o seu e-mail a um designer em Configuração · Pessoas.';
 export const SEM_MEMBRO = 'O seu cadastro de designer não tem o id do seu membro no Trello, e esta Produção tem card. Peça a um administrador do PROMeiro para completar o cadastro (Configuração · Pessoas).';
 
 const motivo = (e) => (e instanceof Error ? e.message : String(e));
@@ -94,6 +98,28 @@ export function passoDoMembro(p, entra, membro, trello) {
  */
 export function passoDoCardMovido(p, destino, volta, trello) {
   return { nome: 'card-movido', fazer: () => trello.moverCardEmSegundo(p.cardId, destino), desfazer: volta ? () => trello.moverCardEmSegundo(p.cardId, volta) : null };
+}
+
+/** O passo que move o card para a lista `para` da praça (entrada ou saída) e, ao desfazer, de volta para `de`. Sem a
+    lista, o passo é o erro. */
+function passoDeMover(p, para, de, praca, trello) {
+  const lista = (k) => (k === 'entrada' ? praca?.entrada || trello?.config?.listas?.padrao || '' : praca?.saida || '');
+  const destino = lista(para);
+  if (!destino) return { erro: `A praça ${p.praca || '(sem praça)'} não tem a lista de ${para === 'entrada' ? 'entrada' : 'saída'} na Configuração: nada mudou.` };
+  return passoDoCardMovido(p, destino, lista(de), trello);
+}
+
+/** O erro do Trello no aviso de quem ficou só no PROMeiro (a alteração, o Pedido avulso): sem o "nada mudou". */
+export const semONadaMudou = (erro) => erro.replace(/: nada mudou\./, '.').replace(/ Nada mudou no PROMeiro\./, '');
+
+/**
+ * O Reabrir (#567): a Produção entregue volta para a Entrada com os designers no lugar; no Trello, só o card volta à
+ * entrada da praça (os membros ficam). É a regra do botão e de toda alteração nova num card entregue (#568: o "+
+ * alteração" do card e da Pauta e o Pedido avulso juntado).
+ * @returns { mudanca: o evento da etapa, passo: o passo no Trello (ou o erro da lista que falta) }
+ */
+export function reabrir(p, { trello, pracas }) {
+  return { mudanca: { tipo: 'etapa', antes: 'entregue', depois: 'entrada' }, passo: passoDeMover(p, 'entrada', 'saida', pracaDasListas(p, pracas), trello) };
 }
 
 /**
@@ -148,10 +174,13 @@ export function criarEtapaDaProducao({ producoes }) {
     // para a Entregue (#520) risca as pendentes e, sem designer, põe quem arrastou
     const riscar = arrasto === true && p.etapa === 'entrada' && etapa === 'entregue' ? itensPendentes(p) : [];
     const entra = (etapa === 'produzindo' && !ehDesigner) || (riscar.length > 0 && !p.designers.length);
+    // a volta de Produzindo tira quem clicou; a de Entregue (o Reabrir, #567) não tira ninguém
+    const sai = etapa === 'entrada' && p.etapa === 'produzindo' && ehDesigner;
     const feito = { antes: p.etapa, depois: etapa, semCard: !p.cardId, trello: [] };
     if (p.cardId) {
-      // entregar só move o card: não precisa do membro de quem clicou, a não ser que ele entre no card
-      if (!designer.membro && (etapa !== 'entregue' || entra)) return { status: 403, corpo: { erro: SEM_MEMBRO } };
+      // entregar e reabrir só movem o card: não precisam do membro de quem clicou, a não ser que ele entre no card
+      const soMove = etapa === 'entregue' || p.etapa === 'entregue';
+      if (!designer.membro && (!soMove || entra)) return { status: 403, corpo: { erro: SEM_MEMBRO } };
       if (!trello?.config?.chave || !trello?.config?.token) return { status: 503, corpo: { erro: 'O Trello não está configurado: nada mudou.' } };
       const passos = passosDaMudanca(p, etapa, { trello, pracas, membro: designer.membro });
       if (etapa === 'entregue' && entra) passos.push(passoDoMembro(p, true, designer.membro, trello));
@@ -161,7 +190,7 @@ export function criarEtapaDaProducao({ producoes }) {
     }
     const mudancas = [{ tipo: 'etapa', antes: p.etapa, depois: etapa }];
     if (entra) mudancas.push({ tipo: 'designer-entrou', antes: null, depois: designer.nome });
-    if (etapa === 'entrada' && ehDesigner) mudancas.push({ tipo: 'designer-saiu', antes: p.designers.find((d) => nomeComparavel(d) === nomeComparavel(designer.nome)), depois: null });
+    if (sai) mudancas.push({ tipo: 'designer-saiu', antes: p.designers.find((d) => nomeComparavel(d) === nomeComparavel(designer.nome)), depois: null });
     const aviso = riscar.length ? await checklistDaEntrega(p, trello, riscar, true) : '';
     producoes.doPROMeiro(p.id, [...mudancas, ...riscar.map((x) => ({ tipo: 'arte-marcada', antes: null, depois: x }))], { email, nome: designer.nome });
     const designerMudou = mudancas[1];
@@ -194,7 +223,7 @@ export function criarEtapaDaProducao({ producoes }) {
     if (entrou && ehDesigner(entrou.depois)) mudancas.push({ tipo: 'designer-saiu', antes: entrou.depois, depois: null });
     if (saiu && !ehDesigner(saiu.antes)) mudancas.push({ tipo: 'designer-entrou', antes: null, depois: saiu.antes });
     // #255: o desfazer da entrega devolve as marcas que ela pôs (as entregas de antes do #382 e o arrasto da Entrada
-    // direto para a Entregue, #520, marcam; o "Voltar para a Entrada" não desmarca nada)
+    // direto para a Entregue, #520, marcam; a volta à Entrada não desmarca nada)
     const marcadasNaEntrega = u.depois === 'entregue' ? u.junto.filter((m) => m.tipo === 'arte-marcada').map((m) => m.depois) : [];
 
     const feito = { antes: p.etapa, depois: u.antes, semCard: !p.cardId, trello: [] };
@@ -296,7 +325,7 @@ export function criarEtapaDaProducao({ producoes }) {
 
   /**
    * Voltar para a Entrada pela janela do After (#147): o designer da chave sai; sem ninguém, a Produção volta para a
-   * Entrada. A Entregue volta para a Entrada (e o designer sai, se está nela), como na tela.
+   * Entrada. A Entregue volta para a Entrada (e o designer sai, se está nela).
    */
   async function voltarPeloPadeiro(p, ctx) {
     if (fechada(p)) return NAO_ABERTA;
@@ -341,21 +370,13 @@ export function criarEtapaDaProducao({ producoes }) {
     return r;
   }
 
-  /** O passo que move o card para a lista `para` da praça (entrada ou saída) e, ao desfazer, de volta para `de`. Sem a
-      lista, o passo é o erro. */
-  function passoDeMover(p, para, de, praca, trello) {
-    const lista = (k) => (k === 'entrada' ? praca?.entrada || trello.config.listas?.padrao || '' : praca?.saida || '');
-    const destino = lista(para);
-    if (!destino) return { erro: `A praça ${p.praca || '(sem praça)'} não tem a lista de ${para === 'entrada' ? 'entrada' : 'saída'} na Configuração: nada mudou.` };
-    return passoDoCardMovido(p, destino, lista(de), trello);
-  }
-
   /** Os passos no Trello para levar a Produção à etapa, em ordem. */
   function passosDaMudanca(p, etapa, { trello, pracas, membro }) {
     const praca = pracaDasListas(p, pracas);
     if (etapa === 'entregue') return [passoDeMover(p, 'saida', 'entrada', praca, trello)];
     if (etapa === 'produzindo') return [passoDoMembro(p, true, membro, trello)];
-    return [...(p.etapa === 'entregue' ? [passoDeMover(p, 'entrada', 'saida', praca, trello)] : []), passoDoMembro(p, false, membro, trello)];
+    if (p.etapa === 'entregue') return [reabrir(p, { trello, pracas }).passo];
+    return [passoDoMembro(p, false, membro, trello)];
   }
 
   return { mudar, desfazer, peloPadeiro, entregarPeloPadeiro, voltarPeloPadeiro, desfazerPeloPadeiro };

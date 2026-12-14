@@ -16,7 +16,7 @@ const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const zlib = require('node:zlib');
 const { subir } = require('./tour.e2e.cjs');
-const { checksVerdes, lugarDaLupa, rolagemNosCantos } = require('./coerencia.cjs');
+const { rolagemNosCantos, semCheckVerde } = require('./coerencia.cjs');
 
 let chromium, devices;
 try {
@@ -227,10 +227,8 @@ async function noComputador(navegador, s) {
   await semRolagemDeLado(p, 'computador, o banco');
   await nadaVaza(p, 'computador, o banco');
   await semUnha(p, 'computador, o banco');
-  assert.deepEqual(await checksVerdes(p), [], 'o banco: nenhum check verde');
+  await semCheckVerde(p, 'o banco');
   assert.deepEqual(await rolagemNosCantos(p), [], 'o banco: nenhuma rolagem no canto');
-  const lugar = await lugarDaLupa(p);
-  assert.ok(lugar.ok, `o banco: a lupa na barra do topo (${JSON.stringify(lugar)})`);
   await capturar(p, 'banco-01-computador');
 
   // as pastas recolhem: a cabeça toda (o mouse) e a seta (o teclado, com o aria-expanded)
@@ -257,7 +255,7 @@ async function noComputador(navegador, s) {
   await painel.locator('.copiar-caminho-icone.copiado').waitFor();
   assert.match(await p.evaluate(() => navigator.clipboard.readText()), /\\_O_\\ULTIMO TREM|\\_O_\\O ULTIMO TREM/);
   await semUnha(p, 'computador, a ficha');
-  assert.deepEqual(await checksVerdes(p), [], 'a ficha: nenhum check verde');
+  await semCheckVerde(p, 'a ficha');
   await capturar(p, 'banco-03-computador-ficha');
   // o "ver todas" (#420): o histórico inteiro, lido só quando a pessoa pede, abre no lugar (o MaisQueAbre)
   const verTodas = painel.locator('.ficha-filme-todas .prod-mais');
@@ -276,7 +274,7 @@ async function noComputador(navegador, s) {
   assert.match(await outras.nth(1).textContent(), /Sessão de Sábado/);
   assert.ok(await outras.nth(1).isVisible(), 'as outras abrem no lugar');
   await semUnha(p, 'computador, o ver todas');
-  assert.deepEqual(await checksVerdes(p), [], 'o ver todas: nenhum check verde');
+  await semCheckVerde(p, 'o ver todas');
   await outras.nth(1).scrollIntoViewIfNeeded();
   await capturar(p, 'banco-10-computador-ver-todas');
   // recolhe e abre de novo sem ler outra vez

@@ -3,7 +3,7 @@
    da arte e a da edição. O dia é o de São Paulo. Nomes inventados. */
 import { describe, expect, it } from 'vitest';
 import { blocosDoHoje } from '../src/modelo/hoje';
-import { diaDaArte, diaDaEdicao, diasDaMinhaEscala, proximosPlantoes, semanasDaMinhaEscala, ehDiaDePlantao, ehTurnoDePlantao, equipesDaEscala, minhaEscala, ordemDaEquipe, type DiaNaEscala } from '../src/modelo/minhaEscala';
+import { diaDaArte, diaDaEdicao, diasDaMinhaEscala, diasDaSuaSemana, folgasEFerias, proximosPlantoes, semanasDaMinhaEscala, ehDiaDePlantao, ehTurnoDePlantao, equipesDaEscala, minhaEscala, ordemDaEquipe, type DiaNaEscala } from '../src/modelo/minhaEscala';
 import { PAPEIS_INICIAIS, permissoesDoPapel } from '../src/modelo/papeis';
 import { turnoDaArteNoDia, type EscalaDaArte } from '../src/modelo/escalaDaArte';
 import { TURNOS_DA_ARTE_DE_FABRICA } from '../src/modelo/turnos';
@@ -117,6 +117,22 @@ describe('os dias e os próximos plantões', () => {
   });
 });
 
+describe('as próximas folgas e as férias (hoje-colunas)', () => {
+  const t = (dia: string): DiaNaEscala => ({ dia, estado: 'trabalha', turno: 'Manhã', inicio: '07:00', fim: '16:00', ilha: '', marca: '', plantao: false });
+  const f = (dia: string): DiaNaEscala => ({ dia, estado: 'folga', motivo: '' });
+  const a = (dia: string, motivo: string): DiaNaEscala => ({ dia, estado: 'ausente', motivo });
+  it('em períodos de dias seguidos, a partir de hoje; as férias pelo motivo escrito, nas duas escalas', () => {
+    const dias = [f('2026-12-10'), t('2026-12-11'), f('2026-12-12'), f('2026-12-13'), t('2026-12-14'), a('2026-12-15', 'férias até 17/12'), a('2026-12-16', 'férias até 17/12'), a('2026-12-17', 'férias'), a('2026-12-18', 'DM'), f('2026-12-20')];
+    expect(folgasEFerias({ hoje: '2026-12-11', dias })).toEqual({
+      folgas: [{ de: '2026-12-12', ate: '2026-12-13' }, { de: '2026-12-20', ate: '2026-12-20' }],
+      ferias: [{ de: '2026-12-15', ate: '2026-12-17' }],
+    });
+  });
+  it('sem folga nem férias, as duas listas vazias', () => {
+    expect(folgasEFerias({ hoje: '2026-12-11', dias: [t('2026-12-11')] })).toEqual({ folgas: [], ferias: [] });
+  });
+});
+
 describe('as semanas da minha escala', () => {
   const dosDias = (hoje: string) => diasDaMinhaEscala(hoje).map((dia) => trabalha(dia));
 
@@ -214,8 +230,8 @@ describe('as equipes e o bloco', () => {
     expect(equipesDaEscala(doPapel('redator'))).toEqual([]);
   });
 
-  it('o bloco Minha escala fica na coluna da direita, depois dos Avisos e antes da Fila, de quem é de uma equipe', () => {
-    expect(blocosDoHoje(doPapel('designer')).lateral).toEqual(['avisos', 'escala', 'fila']);
+  it('o bloco Minha escala fica na coluna da direita, depois dos Avisos, de quem é de uma equipe (a Fila não mora no corpo)', () => {
+    expect(blocosDoHoje(doPapel('designer')).lateral).toEqual(['avisos', 'escala']);
     expect(blocosDoHoje(doPapel('editor')).lateral).toEqual(['avisos', 'escala']);
     expect(blocosDoHoje(doPapel('redator')).lateral).toEqual(['avisos']);
   });
@@ -242,5 +258,19 @@ describe('os próximos plantões com a supervisão do plantão (#384)', () => {
   it('sem supervisão, só os plantões; o dia fora da minha escala não entra', () => {
     expect(proximosPlantoes(m)).toEqual([{ dia: '2026-12-05', d: sab, supervisiona: false }]);
     expect(proximosPlantoes(m, ['2027-01-02'])).toEqual([{ dia: '2026-12-05', d: sab, supervisiona: false }]);
+  });
+});
+
+describe('diasDaSuaSemana (hoje-colunas: a tabela dos 21 dias)', () => {
+  const escala = (hoje: string) => ({ dias: diasDaMinhaEscala(hoje).map((dia) => ({ dia, estado: 'sem' as const, motivo: '' })) });
+  it.each([
+    ['numa quarta', '2026-12-09', '2026-12-08'],
+    ['num domingo', '2026-12-13', '2026-12-12'],
+    ['numa segunda', '2026-12-14', '2026-12-13'],
+  ])('%s, começa ontem e hoje é a segunda coluna', (_, hoje, ontem) => {
+    const dias = diasDaSuaSemana(escala(hoje), hoje);
+    expect(dias).toHaveLength(21);
+    expect(dias.slice(0, 2)).toEqual([ontem, hoje]);
+    expect(new Set(dias).size).toBe(21);
   });
 });

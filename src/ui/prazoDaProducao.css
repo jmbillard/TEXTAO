@@ -15,6 +15,7 @@ button.prod-prazo.sugerido b { font-weight: 500; color: var(--tinta3); }
 button.prod-prazo.sugerido:hover { border-color: var(--tinta3); color: var(--tinta2); }
 button.prod-prazo.sugerido:hover b { color: var(--tinta); }
 .prazo-sugerido-lugar .prazo-outro { width: 24px; height: 24px; color: var(--tinta3); }
+.prazo-sugerido-lugar .prazo-outro-texto { margin-left: 6px; font-size: 12px; color: var(--tinta3); }
 .prazo-exibe { font-size: 11px; color: var(--tinta3); white-space: nowrap; }
 .prazo-exibe b { font-weight: 500; color: var(--tinta2); }
 
@@ -53,6 +54,7 @@ button.prod-prazo.sugerido:hover b { color: var(--tinta); }
   .prazo-calendario-dia { height: 44px; }
   .prazo-calendario-topo .botao-icone, .prazo-sugerido-lugar .prazo-outro { width: 44px; height: 44px; }
   button.prod-prazo.sugerido { min-height: 32px; }
+  .prazo-sugerido-lugar .prazo-outro-texto { min-height: 32px; padding: 0 6px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .prod-prazo.trocou b { animation: none; }

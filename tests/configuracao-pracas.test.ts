@@ -267,6 +267,21 @@ describe('a seção Praças: conferir e salvar', () => {
     expect(eu.pracas.every((p: Praca) => !p.entrada && !p.opcao)).toBe(true);
   });
 
+  it('#560: as praças no filtro das Produções começam nas letras; o ícone salvo vale para todos, com a linha do que muda', async () => {
+    const { chefe, app } = await comServidor();
+    expect((await (await chefe('/api/eu')).json()).pracasNoFiltro).toBe('letras');
+    const s = await lerSecao(chefe);
+    expect(s.salvo.noFiltro).toBe('letras');
+    const conferencia = await (await chefe('/api/configuracao/conferir', { pracas: { ...s.proposta, noFiltro: 'icone' } })).json();
+    expect(conferencia.muda).toContainEqual({ oque: 'Filtro das Produções', antes: 'as letras', depois: 'o ícone' });
+    expect((await chefe('/api/configuracao/salvar', { pracas: { ...s.proposta, noFiltro: 'icone' } })).status).toBe(200);
+    expect(app.modulos().env.PRACAS_NO_FILTRO).toBe('icone');
+    expect((await (await chefe('/api/eu')).json()).pracasNoFiltro).toBe('icone');
+    // de volta às letras: o salvo sai (sem nada salvo, as letras)
+    expect((await chefe('/api/configuracao/salvar', { pracas: { ...(await lerSecao(chefe)).proposta, noFiltro: 'letras' } })).status).toBe(200);
+    expect(app.modulos().env.PRACAS_NO_FILTRO).toBeUndefined();
+  });
+
   it('uma praça com corpo inválido é recusada', async () => {
     const { chefe } = await comServidor();
     expect((await chefe('/api/configuracao/salvar', { pracas: { pracas: [{ nome: 'sem sigla' }], campoPraca: '', aMao: [] } })).status).toBe(400);
@@ -276,7 +291,7 @@ describe('a seção Praças: conferir e salvar', () => {
 /* ---------- a praça nova (#73) ---------- */
 
 /** MG: termina em MG; as listas MG ENTRADA e MG PRONTO, ligadas pelo nome; a opção, o PROMeiro cria ao salvar. */
-const MG: Praca = { sigla: 'MG', nome: 'Minas', padrao: false, regra: { onde: 'fim', palavras: ['MG'] }, tambem: [], entrada: 'lMG', saida: 'lMGs', opcao: '' };
+const MG: Praca = { sigla: 'MG', nome: 'Minas', letras: 'MG', icone: 'pino', padrao: false, regra: { onde: 'fim', palavras: ['MG'] }, tambem: [], entrada: 'lMG', saida: 'lMGs', opcao: '' };
 const comNova = (c: LigacoesDasPracas, p: Praca = MG): LigacoesDasPracas => ({ ...c, pracas: [...c.pracas, p] });
 interface Conferencia {
   ok: boolean;

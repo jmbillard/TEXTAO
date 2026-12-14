@@ -4,6 +4,7 @@ import { semMovimento } from './util';
 import { useTopoQueVolta } from './topoQueVolta';
 import { ignorarNomeNovo, instanciaDasPaginas, pode, souAdministrador, temConector, type WebhookDoTeams } from '../dados/armazenamento';
 import { ehDemonstracao } from '../dados/demonstracao';
+import { haCorrecaoDeGrafia } from './manutencaoDosCadastros';
 import { ilhasRepetidas, rotuloDaIlha } from '../modelo/ilhas';
 import { paginaQueAbre, paginasQueVe, type IdDaPagina } from '../modelo/paginasDaConfiguracao';
 import { useTelaDeCelular } from './faixa';
@@ -69,7 +70,7 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
   const noAndamento = pagina === 'andamento' && admin && (temConector('github') || !ehDemonstracao());
   const doSistema = (pagina === 'historico' || (pagina === 'portainer' && !ehDemonstracao())) && admin ? pagina : null;
   // a Correção de grafia (#267) mora ao lado da Edição: a coluna marca a Edição (ou a primeira que a pessoa vê)
-  const naGrafia = pagina === 'grafia' && pode('manutencao');
+  const naGrafia = pagina === 'grafia' && haCorrecaoDeGrafia();
   const aberta = (noAndamento || doSistema ? 'sistema' : naGrafia ? paginaQueAbre('edicao', permissoes, instancia) : paginaQueAbre(pagina, permissoes, instancia)) ?? 'edicao';
   const estado = useEstadoDaConfiguracao({ avisar, admin, permissoes, celular });
   const ilhas = useIlhas(paginas.some((p) => p.id === 'edicao'), avisar);
@@ -104,10 +105,7 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
   } satisfies Record<IdDaPagina, ResumoDaPagina>;
 
   // a barra do topo que volta (#232): rolando para cima, ela reaparece presa no alto, deslizando
-  const estadoDoTopo = useTopoQueVolta();
-  const topoAntes = useRef(estadoDoTopo);
-  const animaOTopo = estadoDoTopo === 'voltou' || topoAntes.current === 'voltou';
-  topoAntes.current = estadoDoTopo;
+  const topoDaPagina = useTopoQueVolta();
   // a troca de página (#232): a página nova chega subindo de leve, como as listas que chegam; com o movimento reduzido,
   // troca sem animar
   const principal = useRef<HTMLElement>(null);
@@ -123,7 +121,7 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
   }, [vista]);
 
   return (
-    <div className={`pagina configuracao ${celular ? 'no-celular' : ''}`} data-topo={estadoDoTopo} data-topo-anima={animaOTopo || undefined}>
+    <div className={`pagina configuracao ${celular ? 'no-celular' : ''}`} data-topo={topoDaPagina.estado} data-topo-anima={topoDaPagina.anima || undefined}>
       {topo}
       <div className="cfg-casca">
         <ColunaDaConfiguracao paginas={paginas} aberta={aberta} resumos={resumos} irPara={irPara} celular={celular} />
@@ -148,7 +146,7 @@ export function Configuracao({ pagina, irPara, historico, portainer, andamento, 
               </button>
             </p>
           ) : aberta === 'edicao' ? (
-            <PaginaDaEdicao e={e} ilhas={ilhas} resumo={resumos.edicao} celular={celular} nomesNovos={nomesNovos ?? undefined} avisar={avisar} grafia={pode('manutencao') ? grafia : undefined} />
+            <PaginaDaEdicao e={e} ilhas={ilhas} resumo={resumos.edicao} celular={celular} nomesNovos={nomesNovos ?? undefined} avisar={avisar} grafia={haCorrecaoDeGrafia() ? grafia : undefined} />
           ) : aberta === 'arte' ? (
             <PaginaDaArte e={e} resumo={resumos.arte} celular={celular} avisar={avisar} />
           ) : aberta === 'pessoas' ? (

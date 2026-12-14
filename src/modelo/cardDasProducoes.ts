@@ -25,11 +25,11 @@ export function bolinhasDosDesigners(designers: readonly string[]): { visiveis: 
 }
 
 /** O que o "+" do card faz: na Entrada, `pegar` (a pessoa entra como designer e o card vai para Produzindo, o mesmo do
-    "Produzir"); em Produzindo, `juntar` (a pessoa entra como designer junto de quem já está, o mesmo do Atribuir do card
-    aberto). Nada no Entregue, no card que já é da pessoa, sem designer ligado ou sem poder mexer no card (`mexe`: as
-    ações do card, a mesma regra dos botões da etapa). */
+    "Produzir"); em Produzindo e no Entregue, `juntar` (a pessoa entra como designer junto de quem já está, o mesmo do
+    Atribuir do card aberto; o card fica na etapa em que está e nenhuma arte muda). Nada no card que já é da pessoa,
+    sem designer ligado ou sem poder mexer no card (`mexe`: as ações do card, a mesma regra dos botões da etapa). */
 export function maisDoCard({ etapa, designers, voce, mexe }: { etapa: ColunaDoBloco; designers: readonly string[]; voce: string | null; mexe: boolean }): 'pegar' | 'juntar' | null {
-  if (!voce || !mexe || etapa === 'entregue') return null;
+  if (!voce || !mexe) return null;
   if (designers.some((d) => nomeComparavel(d) === nomeComparavel(voce))) return null;
   return etapa === 'entrada' ? 'pegar' : 'juntar';
 }

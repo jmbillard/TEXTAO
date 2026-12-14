@@ -51,6 +51,7 @@
 .cfg-praca.deslizando { position: relative; z-index: 1; background: var(--cartao); }
 .cfg-praca.arrastando { opacity: 0.5; }
 .cfg-praca.alvo { box-shadow: inset 0 2px 0 var(--ultra); }
+.cfg-praca { transition: background-color var(--medio) var(--suave); }
 .cfg-praca.aberta { background: color-mix(in srgb, var(--neutro) 45%, var(--cartao)); }
 .cfg-praca-linha { display: grid; grid-template-columns: 18px 58px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 9px 12px; }
 /* sem a alça (o Trello fora do ar, #79): a sigla na primeira coluna */
@@ -58,7 +59,7 @@
 .no-celular .cfg-praca-linha { grid-template-columns: 50px minmax(0, 1fr); }
 .cfg-alca { border: 0; background: none; color: var(--tinta3); cursor: grab; display: grid; place-items: center; padding: 0; height: 28px; border-radius: 6px; }
 .cfg-alca:focus-visible { outline: 2px solid var(--ultra); }
-.cfg-sigla { font: 600 13px var(--mono); height: 28px; border-radius: 8px; background: var(--tinta); color: var(--papel); display: grid; place-items: center; }
+.cfg-sigla { font: 600 13px var(--mono); height: 28px; border-radius: 8px; background: var(--tinta); color: var(--papel); display: flex; align-items: center; justify-content: center; gap: 4px; }
 /* a sigla longa (FILMES, #282) cabe no quadro estreito do celular, com folga, sem encostar na borda */
 .cfg-sigla { padding-inline: 3px; overflow-wrap: anywhere; text-align: center; }
 .no-celular .cfg-sigla { font-size: 11.5px; }
@@ -87,6 +88,8 @@ button.cfg-ed:hover { border-color: var(--ultra); border-style: solid; }
 .cfg-editor-onde { display: inline-flex; background: var(--neutro); border-radius: 9px; padding: 3px; }
 .cfg-editor-onde button { border: 0; background: none; font: 500 12.5px var(--sans); color: var(--tinta2); padding: 5px 10px; border-radius: 7px; cursor: pointer; }
 .cfg-editor-onde button[aria-checked='true'] { background: var(--segmento-ativo); color: var(--tinta); box-shadow: var(--sombra-leve); }
+.cfg-regra-fixa { margin: 0; display: inline-flex; align-items: center; min-height: 32px; font: 500 12.5px var(--sans); color: var(--tinta); overflow-wrap: anywhere; }
+.cfg-editor-onde button:disabled { cursor: default; opacity: 0.5; }
 .cfg-editor-campo { display: flex; flex-direction: column; gap: 3px; font: 500 11.5px var(--sans); color: var(--tinta3); }
 .cfg-editor-campo input { height: 32px; border-radius: 8px; border: 1px solid var(--regua-forte); background: var(--papel); color: var(--tinta); font: 600 12.5px var(--mono); padding: 0 9px; width: 180px; text-transform: uppercase; }
 .cfg-editor-campo input::placeholder { text-transform: none; font-family: var(--sans); font-weight: 400; }
@@ -161,6 +164,7 @@ h3.cfg-modal-rotulo { margin: 22px 0 6px; }
 .cfg-muda .antes { color: var(--tinta3); }
 .cfg-muda .seta { color: var(--ultra); width: 22px; }
 .cfg-muda .depois { color: var(--tinta); font-weight: 500; }
+.cfg-muda-icone { display: inline-flex; vertical-align: -3px; }
 .cfg-modal footer { position: sticky; bottom: 0; display: flex; align-items: center; gap: 10px; padding: 14px 26px; border-top: 1px solid var(--regua); background: var(--papel); }
 .cfg-modal footer .espaco { flex: 1; }
 
@@ -182,9 +186,8 @@ h3.cfg-modal-rotulo { margin: 22px 0 6px; }
 .cfg-praca.nova .cfg-alca { cursor: default; opacity: 0.5; }
 .cfg-sigla-nova { height: 28px; width: 100%; border-radius: 8px; border: 1.5px solid var(--ultra); background: var(--papel); color: var(--tinta); font: 600 13px var(--mono); text-align: center; text-transform: uppercase; padding: 0 4px; }
 .cfg-sigla-nova::placeholder { font: 400 12px var(--sans); text-transform: none; color: var(--tinta3); }
-.cfg-sigla-nova:focus, .cfg-palavras-nova:focus { outline: 0; box-shadow: 0 0 0 3px color-mix(in srgb, var(--ultra) 22%, transparent); }
-.cfg-palavras-nova { height: 28px; width: 150px; border-radius: 7px; border: 1px dashed var(--regua-forte); background: var(--papel); color: var(--tinta); font: 600 12px var(--mono); padding: 0 8px; text-transform: uppercase; }
-.cfg-palavras-nova::placeholder { font: 400 12px var(--sans); text-transform: none; }
+.cfg-sigla-nova:focus, .cfg-palavras-nova:focus-within { outline: 0; box-shadow: 0 0 0 3px color-mix(in srgb, var(--ultra) 22%, transparent); }
+.entrada-cad.chips.cfg-palavras-nova { min-height: 28px; width: 180px; border-style: dashed; }
 .cfg-regra .cfg-editor-onde button { padding: 3px 9px; }
 .cfg-mais { margin-top: -2px; }
 .cfg-mais .botao-texto { font-weight: 600; }
@@ -197,6 +200,32 @@ h3.cfg-modal-rotulo { margin: 22px 0 6px; }
 .cfg-claquetes b { color: var(--ultra-tinta); }
 .cfg-claquetes .mais { color: var(--tinta3); }
 .cfg-editor-campo input.cfg-nome-nova { text-transform: none; font: 500 13.5px var(--sans); }
+/* #560: o nome da praça antes da regra (o texto que abre o editor), a regra pelo campo do card e o editor */
+.cfg-nome-da-praca { border: 0; background: none; padding: 0; font: 600 13.5px var(--sans); color: var(--tinta); overflow-wrap: anywhere; min-width: 0; text-align: left; }
+button.cfg-nome-da-praca { cursor: pointer; }
+button.cfg-nome-da-praca:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; border-radius: 4px; }
+.cfg-ed.regra.do-campo { white-space: normal; text-align: left; min-width: 0; }
+.cfg-do-campo { display: inline-flex; align-items: center; gap: 6px; overflow-wrap: anywhere; min-width: 0; }
+.cfg-do-campo svg { flex: none; }
+.cfg-dobra-da-praca > div { margin-inline: 0; padding-inline: 0; }
+.cfg-identidade { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; padding-bottom: 6px; }
+.cfg-letras { position: relative; }
+.cfg-editor-campo.cfg-letras input { width: 64px; text-align: center; }
+/* #560: as palavras da regra e o "também lida como" em chips ("VT", "RIO VT"), na altura dos campos do editor */
+.entrada-cad.chips.cfg-chips { min-height: 32px; width: auto; min-width: 200px; max-width: min(380px, 100%); padding: 3px 5px; gap: 4px; border-radius: 8px; background: var(--papel); }
+.cfg-chips .key { padding: 2px 6px; font-size: 11.5px; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.cfg-chips .key button { flex: none; }
+.cfg-editor-campo .cfg-chips input { height: 24px; width: 0; min-width: 32px; border: 0; border-radius: 0; background: none; padding: 0 2px; font: 600 12px var(--mono); }
+.cfg-editor-campo .cfg-chips input:focus { border: 0; }
+/* #560: a escolha da regra (o balão) e a das praças no filtro das Produções */
+.cfg-escolha-da-regra .escolha-no-balao, .cfg-escolha-da-regra.escolha-no-balao { height: 32px; }
+.cfg-no-filtro { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 4px 2px; font: 500 12.5px var(--sans); color: var(--tinta2); }
+.cfg-no-filtro b { font-weight: 600; color: var(--tinta); }
+.cfg-icone-letras { font: 700 10px/1 var(--sans); letter-spacing: 0.02em; }
+.cfg-editor-campo.cfg-letras input[aria-invalid='true'] { border-color: var(--falta); }
+.cfg-letras-aviso { position: absolute; top: 100%; left: 0; margin-top: 2px; white-space: nowrap; font: 500 11px var(--sans); color: var(--falta); }
+.cfg-no-card { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; font: 600 13px var(--sans); color: var(--tinta); overflow-wrap: anywhere; }
+.cfg-explica { margin: 0; flex: 1 1 260px; min-width: 0; font: 400 12.5px/1.45 var(--sans); color: var(--tinta2); overflow-wrap: anywhere; }
 /* o item de aviso da conferência não é o aviso flutuante (.aviso, de estilos.css) */
 .cfg-checks li.aviso { background: none; color: inherit; border-radius: 0; box-shadow: none; animation: none; font-weight: inherit; }
 
@@ -377,6 +406,13 @@ h3.cfg-modal-rotulo { margin: 22px 0 6px; }
 .escolha-no-balao:disabled { cursor: default; opacity: 0.55; }
 .escolha-no-balao:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
 .escolha-no-balao-lista li button .nota { margin-left: auto; }
+/* a grade de ícones (#560, o ícone da praça): a escolhida no fundo levemente tingido, sem check */
+.escolha-no-balao-grade { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; padding: 6px 10px 10px; }
+.escolha-no-balao-grade button { height: 40px; border: 0; border-radius: 9px; background: none; color: var(--tinta2); display: grid; place-items: center; cursor: pointer; transition: background-color var(--rapido) var(--suave), color var(--rapido) var(--suave); }
+.escolha-no-balao-grade button:hover { background: var(--neutro); color: var(--tinta); }
+.escolha-no-balao-grade button[aria-checked='true'] { background: var(--ultra-suave); color: var(--ultra-tinta); }
+.escolha-no-balao-grade button:focus-visible { outline: 2px solid var(--ultra); outline-offset: 1px; }
+@media (prefers-reduced-motion: reduce) { .escolha-no-balao-grade button { transition: none; } }
 .cfg-ignoradas { margin-top: 6px; font: 400 13px var(--sans); color: var(--tinta2); }
 .cfg-ignoradas summary { cursor: pointer; color: var(--tinta3); }
 
@@ -385,6 +421,7 @@ h3.cfg-modal-rotulo { margin: 22px 0 6px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .cfg-papel, .cfg-permissoes li { animation: none; }
+  .cfg-praca { transition: none; }
 }
 
 /* a senha da rede local do próprio administrador (#213) */
@@ -516,7 +553,7 @@ button.cfg-ilha:hover { background: color-mix(in srgb, var(--ultra) 14%, var(--n
 }
 
 /* ---------- Pessoas e papéis em tabela (#219) ---------- */
-/* as abas da página: a AbaComRabisco, com o ícone (a fechada, só o ícone) */
+/* as abas da página: a AbaDaLista, com o ícone (a fechada, só o ícone) */
 .cfg-abas-da-pagina { margin: -8px 0 18px -10px; }
 .cfg-pessoas-aba { padding: 0; border: 0; background: none; display: flex; flex-direction: column; gap: 12px; }
 
@@ -809,14 +846,14 @@ button.cfg-atr-imagem-capa:focus-visible, button.cfg-atr-imagem-capa.aberto { ou
 .cfg-card-key .menu-ligar { position: static; width: auto; box-shadow: none; border: 1px solid var(--regua); }
 
 /* a barra do topo que volta (#232): no alto, rola com a página; rolando para cima, volta presa no alto, deslizando (a
-   coluna das páginas desce junto); rolando para baixo, sai. O fundo da barra vai de lado a lado da janela. Com o
-   movimento reduzido, troca sem deslizar. */
+   coluna das páginas desce junto, até logo abaixo dela, onde fica no alto da página); rolando para baixo, sai. O fundo
+   da barra vai de lado a lado da janela. Com o movimento reduzido, troca sem deslizar. */
 .configuracao[data-topo='escondido'] > .barra-topo, .configuracao[data-topo='voltou'] > .barra-topo { position: sticky; top: 0; z-index: 30; background: var(--mesa); box-shadow: 0 0 0 100vmax var(--mesa); clip-path: inset(0 -100vmax); }
 .configuracao[data-topo='escondido'] > .barra-topo { transform: translateY(-100%); }
 .configuracao[data-topo='voltou'] > .barra-topo { transform: none; }
 .configuracao[data-topo-anima] > .barra-topo { transition: transform var(--medio) var(--suave); }
 .cfg-coluna { transition: top var(--medio) var(--suave); }
-.configuracao[data-topo='voltou'] .cfg-coluna { top: 88px; }
+.configuracao[data-topo='voltou'] .cfg-coluna { top: 76px; }
 @media (prefers-reduced-motion: reduce) {
   .configuracao[data-topo-anima] > .barra-topo, .cfg-coluna { transition: none; }
 }
@@ -900,6 +937,3 @@ button.cfg-atr-imagem-capa:focus-visible, button.cfg-atr-imagem-capa.aberto { ou
   .cfg-tabela-cadastro .c-email { display: none; }
 }
 
-/* a demonstração (#428): o recomeçar, com a confirmação na própria seção */
-.cfg-demo-botoes { display: flex; flex-wrap: wrap; gap: 8px; }
-.cfg-demo-confirmar { display: grid; gap: 10px; }

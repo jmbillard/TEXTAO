@@ -4,7 +4,7 @@ import { PERMISSOES, PERMISSOES_COM_PRACA, TEMAS_DAS_PERMISSOES, funcoesMisturad
 import { BalaoDeEscolha } from './BalaoDeEscolha';
 import { CaixinhaDoDesfazer, useDesfazerAdiado } from './desfazer';
 import { Icone } from './icones';
-import { AbaComRabisco, BolinhaDeAviso, BotaoDeIncluir, Interruptor, NadaNaBusca } from './pecas';
+import { AbaDaLista, BolinhaDeAviso, BotaoDeIncluir, Interruptor, NadaNaBusca } from './pecas';
 import { casaComABusca, plural } from './pecasDaConfiguracao';
 import { Vagas } from './vagas';
 
@@ -17,7 +17,7 @@ import { Vagas } from './vagas';
    o mesmo do papel das Pessoas) e o apagar (com a caixinha do desfazer); "+ Novo papel" fica em cima, à direita.
    A cabeça é de três linhas da tabela (#303), para ficarem no mesmo nível em todas as colunas: o nome (que quebra,
    alinhado pelo pé), quantas pessoas e a base (ou a nota, que quebra dentro da coluna), com o apagar. A tabela rola
-   para o lado num filho de dentro da caixa (o rolo), recuado do raio de baixo, com a coluna das permissões parada. No celular, só consulta, e um papel por vez: as abas com o rabisco escolhem qual. A lupa do topo filtra as
+   para o lado num filho de dentro da caixa (o rolo), recuado do raio de baixo, com a coluna das permissões parada. No celular, só consulta, e um papel por vez: as abas (a `AbaDaLista`) escolhem qual. A lupa do topo filtra as
    permissões. Embaixo das permissões, as marcas "Bate ponto" (#383) e "Faz plantão" (#394), no mesmo interruptor: são
    do próprio papel (não vêm da base) e mudam a escala da arte de quem o tem (sem ponto, só os dias; sem plantão, a
    escala não oferece o plantão). */
@@ -197,7 +197,7 @@ export function TabelaDosPapeis({ papeis, podeMudar, celular, busca, mudou, avis
       </BotaoDeIncluir>
     ));
 
-  // no celular: um papel por vez, escolhido nas abas com o rabisco
+  // no celular: um papel por vez, escolhido nas abas
   const papelDoCelular = visiveis.find((p) => p.id === noCelular) ?? visiveis[0];
   return (
     <section className="cfg-secao cfg-papeis" aria-label="Papéis" data-secao="papeis">
@@ -205,7 +205,7 @@ export function TabelaDosPapeis({ papeis, podeMudar, celular, busca, mudou, avis
         <>
           <div className="abas-cad cfg-abas-papeis" role="tablist" aria-label="Papéis">
             <Vagas eixo="x" itens={visiveis} chave={(p) => p.id}>
-              {(p) => <AbaComRabisco nome={p.nome} mostrarNome aba={{ ativa: p.id === papelDoCelular?.id, total: p.pessoas, abrir: () => setNoCelular(p.id) }} />}
+              {(p) => <AbaDaLista nome={p.nome} mostrarNome aba={{ ativa: p.id === papelDoCelular?.id, total: p.pessoas, abrir: () => setNoCelular(p.id) }} />}
             </Vagas>
           </div>
           {papelDoCelular && (

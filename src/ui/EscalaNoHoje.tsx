@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import { lerEscalaDaEquipe, type MinhaEscalaNoHoje } from '../dados/armazenamento';
 import { DIAS_CURTOS } from '../modelo/escalaDaArte';
 import { nomeComparavel } from '../modelo/ligarPeloNome';
-import { segundaDaSemana } from '../modelo/pauta';
+import { diasDaEscalaDesde, segundasDosDias } from '../modelo/pauta';
 import { ehPlantao as ehFimDeSemana, horaCurta } from '../modelo/prazo';
-import { proximosPlantoes, semanasDaMinhaEscala, type DiaNaEscala, type EquipeDaEscala, type EscalaDaEquipe, type MinhaEscala } from '../modelo/minhaEscala';
+import { proximosPlantoes, semanasDaMinhaEscala, type DiaNaEscala, type EquipeDaEscala, type EscalaDaEquipe, type LinhaDaEscalaDaEquipe, type MinhaEscala } from '../modelo/minhaEscala';
 import { BlocoDoHoje } from './Hoje';
 import { CardAberto, FecharOCardAberto } from './CardAberto';
 import { BuscaNaLupa } from './BuscaNaLupa';
@@ -100,6 +100,25 @@ function SemanasDaMinhaEscala({ m, de, abrir }: { m: MinhaEscala; de: string; ab
   );
 }
 
+/** Os próximos plantões de uma escala minha (#384: com a marca da supervisão), nas 3 semanas que ela olha: no bloco
+    Minha escala e na Sua semana. */
+export function ProximosPlantoes({ m }: { m: Pick<MinhaEscala, 'dias' | 'plantoes'> & { supervisiona?: string[] } }) {
+  return (
+    <ul className="hoje-escala-plantoes">
+      <Vagas itens={proximosPlantoes(m, m.supervisiona)} chave={(p) => p.dia} como="li" vazio={<Vazio pequeno>nenhum plantão nas 3 semanas</Vazio>}>
+        {({ dia, d, supervisiona }) => (
+          <span className="hoje-escala-plantao" data-dia={dia} data-supervisiona={supervisiona || undefined}>
+            <b>{diaComOMes(dia)}</b>
+            {d && <span>{[escritoDoDia(d).titulo, d.estado === 'trabalha' && d.turno ? horas(d) : ''].filter(Boolean).join(' · ')}</span>}
+            {/* #384: o plantão em que a pessoa supervisiona */}
+            {supervisiona && <span className="cfg-arte-marca">supervisão</span>}
+          </span>
+        )}
+      </Vagas>
+    </ul>
+  );
+}
+
 /** O bloco Minha escala: de cada escala da pessoa, as semanas dos 21 dias (até o domingo) e os próximos plantões; o pé
     abre a escala da equipe. */
 export function BlocoDaMinhaEscala({ escala, abrir }: { escala: MinhaEscalaNoHoje; abrir: (origem: HTMLElement, equipe: EquipeDaEscala) => void }) {
@@ -111,18 +130,7 @@ export function BlocoDaMinhaEscala({ escala, abrir }: { escala: MinhaEscalaNoHoj
           {duas && <h3 className="hoje-escala-rotulo">{NOME_DA_EQUIPE[m.equipe].de}</h3>}
           <SemanasDaMinhaEscala m={m} de={NOME_DA_EQUIPE[m.equipe].de} abrir={(origem) => abrir(origem, m.equipe)} />
           <h3 className="hoje-escala-rotulo">Próximos plantões</h3>
-          <ul className="hoje-escala-plantoes">
-            <Vagas itens={proximosPlantoes(m, m.supervisiona)} chave={(p) => p.dia} como="li" vazio={<Vazio pequeno>nenhum plantão nas 3 semanas</Vazio>}>
-              {({ dia, d, supervisiona }) => (
-                <span className="hoje-escala-plantao" data-dia={dia} data-supervisiona={supervisiona || undefined}>
-                  <b>{diaComOMes(dia)}</b>
-                  {d && <span>{[escritoDoDia(d).titulo, d.estado === 'trabalha' && d.turno ? horas(d) : ''].filter(Boolean).join(' · ')}</span>}
-                  {/* #384: o plantão em que a pessoa supervisiona */}
-                  {supervisiona && <span className="cfg-arte-marca">supervisão</span>}
-                </span>
-              )}
-            </Vagas>
-          </ul>
+          <ProximosPlantoes m={m} />
         </div>
       ))}
       <div className="hoje-bloco-pe">
@@ -135,31 +143,63 @@ export function BlocoDaMinhaEscala({ escala, abrir }: { escala: MinhaEscalaNoHoj
   );
 }
 
-/** As semanas da equipe já lidas, por equipe e segunda-feira. */
-function useSemanasDaEquipe(equipe: EquipeDaEscala, segunda: string) {
+/** As semanas da equipe já lidas, por equipe e segunda-feira; lê as que os sete dias a partir de `inicio` tocam. */
+function useSemanasDaEquipe(equipe: EquipeDaEscala, inicio: string) {
   const [lidas, setLidas] = useState<Record<string, EscalaDaEquipe>>({});
   const [falha, setFalha] = useState('');
-  const chave = `${equipe}|${segunda}`;
+  const segundas = segundasDosDias(diasDaEscalaDesde(inicio)).join(',');
   useEffect(() => {
-    if (lidas[chave]) return;
     let vivo = true;
-    lerEscalaDaEquipe(equipe, segunda).then(
-      (e) => vivo && (setLidas((m) => ({ ...m, [chave]: e })), setFalha('')),
-      (e) => vivo && setFalha(e instanceof Error ? e.message : 'Não deu para ler a escala.'),
+    for (const segunda of segundas.split(',')) {
+      const chave = `${equipe}|${segunda}`;
+      if (lidas[chave]) continue;
+      lerEscalaDaEquipe(equipe, segunda).then(
+        (e) => vivo && (setLidas((m) => ({ ...m, [chave]: e })), setFalha('')),
+        (e) => vivo && setFalha(e instanceof Error ? e.message : 'Não deu para ler a escala.'),
+      );
+    }
+    return () => {
+      vivo = false;
+    };
+  }, [equipe, segundas, lidas]);
+  return { lidas, falha };
+}
+
+/** A equipe nos dias da Sua semana (hoje-colunas): as semanas da escala da equipe que eles cruzam, lidas uma vez,
+    juntas por pessoa. Sem equipe, ou até chegar, ninguém. */
+export function useEquipeNosDias(equipe: EquipeDaEscala | null, dias: readonly string[]): LinhaDaEscalaDaEquipe[] {
+  const [linhas, setLinhas] = useState<LinhaDaEscalaDaEquipe[]>([]);
+  const segundas = segundasDosDias(dias).join(',');
+  useEffect(() => {
+    if (!equipe || !segundas) return;
+    let vivo = true;
+    Promise.all(segundas.split(',').map((segunda) => lerEscalaDaEquipe(equipe, segunda))).then(
+      (semanas) => {
+        if (!vivo) return;
+        const porNome = new Map<string, LinhaDaEscalaDaEquipe>();
+        for (const l of semanas.flatMap((e) => e.linhas)) {
+          const antes = porNome.get(l.nome);
+          porNome.set(l.nome, antes ? { ...antes, dias: [...antes.dias, ...l.dias] } : l);
+        }
+        setLinhas([...porNome.values()]);
+      },
+      () => {},
     );
     return () => {
       vivo = false;
     };
-  }, [chave, equipe, segunda, lidas]);
-  return { lidas, falha };
+  }, [equipe, segundas]);
+  return equipe ? linhas : [];
 }
 
-/** A célula da semana da equipe: o estado (a exceção, quem está ausente), o que escreve e o rótulo para o leitor de tela. */
-function celulaDoDia(nome: string, d: DiaNaEscala): CelulaDaSemana {
+/** A célula da semana da equipe: o estado (a exceção, quem está ausente), o que escreve, o rótulo para o leitor de tela
+    e o destaque do plantão e da folga (a Sua semana). */
+export function celulaDoDia(nome: string, d: DiaNaEscala): CelulaDaSemana {
   const { titulo, sub } = escritoDoDia(d);
   const marca = marcaDoDia(d);
   const estado = d.estado === 'trabalha' ? (marca ? 'excecao' : 'trabalha') : d.estado === 'ausente' ? 'ausente' : 'livre';
-  return { dia: d.dia, estado, titulo, sub, marca, rotulo: `${nome}, ${diaCurto(d.dia)}: ${[titulo || 'sem escala', sub, marca].filter(Boolean).join(', ')}` };
+  const destaque = d.estado === 'trabalha' && d.plantao ? 'plantao' : d.estado === 'folga' ? 'folga' : undefined;
+  return { dia: d.dia, estado, titulo, sub, marca, destaque, rotulo: `${nome}, ${diaCurto(d.dia)}: ${[titulo || 'sem escala', sub, marca].filter(Boolean).join(', ')}` };
 }
 
 /**
@@ -168,8 +208,8 @@ function celulaDoDia(nome: string, d: DiaNaEscala): CelulaDaSemana {
  */
 export function EscalaDaEquipeAberta({ origem, equipes, inicial, hoje, busca, mudarBusca, fechar }: { origem: HTMLElement | null; equipes: readonly EquipeDaEscala[]; inicial: EquipeDaEscala; hoje: string; busca: string; mudarBusca: (v: string) => void; fechar: () => void }) {
   const [equipe, setEquipe] = useState(inicial);
-  const [segunda, setSegunda] = useState(() => segundaDaSemana(hoje, hoje));
-  const { lidas, falha } = useSemanasDaEquipe(equipe, segunda);
+  const [inicio, setInicio] = useState(hoje);
+  const { lidas, falha } = useSemanasDaEquipe(equipe, inicio);
   const termo = nomeComparavel(busca);
   const linhasDe = (mostrada: string): LinhaDaSemana[] | null => {
     const e = lidas[`${equipe}|${mostrada}`];
@@ -212,9 +252,9 @@ export function EscalaDaEquipeAberta({ origem, equipes, inicial, hoje, busca, mu
         {falha && <p className="hoje-falha">{falha}</p>}
         <SemanaDaEscala
           key={equipe}
-          segunda={segunda}
+          inicio={inicio}
           hoje={hoje}
-          irPara={setSegunda}
+          irPara={setInicio}
           linhasDe={linhasDe}
           rotulo={`A escala ${NOME_DA_EQUIPE[equipe].de} na semana`}
           quem={NOME_DA_EQUIPE[equipe].nome}

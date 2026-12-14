@@ -9,8 +9,12 @@
 .cfg-arte-periodo .p-mes.apagado { opacity: 0; }
 .cfg-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .cfg-arte-grade { overflow-x: auto; overflow-y: hidden; background: var(--papel); border: 1px solid var(--regua); border-radius: 14px; }
-.cfg-arte-linha { display: grid; grid-template-columns: minmax(130px, 1.2fr) repeat(7, minmax(78px, 1fr)); min-width: 680px; }
-.cfg-arte-linha + .cfg-arte-linha { border-top: 1px solid var(--regua); }
+.cfg-arte-linha { display: grid; grid-template-columns: minmax(130px, 1.2fr) repeat(var(--dias, 7), minmax(78px, 1fr)); min-width: 680px; }
+.cfg-arte-linha + .cfg-arte-linha, .cfg-arte-grade .vaga-y .cfg-arte-linha { border-top: 1px solid var(--regua); }
+/* o divisor entre você e o resto da equipe (a Sua semana do Hoje): o fio forte e a divisória que recolhe */
+.cfg-arte-linha.cfg-arte-divisor { display: block; border-top: 1px solid var(--regua-forte); }
+.cfg-arte-divisor > [role='cell'] { display: block; padding: 2px 14px; }
+.cfg-arte-divisor .prod-dia { margin: 0; }
 .cfg-arte-linha.cabeca { border-bottom: 1px solid var(--regua-forte); }
 .cfg-arte-quem { display: flex; align-items: center; padding: 8px 14px; font: 600 13.5px var(--sans); overflow-wrap: anywhere; }
 .cfg-arte-linha.cabeca .cfg-arte-quem { font: 600 11px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta3); }

@@ -50,7 +50,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { ehPedidoAoTrello, sobreposicoes } = require('./coerencia.cjs');
+const { ehPedidoAoTrello, sobreposicoes, semRolagemDeLado } = require('./coerencia.cjs');
 const { esquemasDaRodada } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
@@ -118,7 +118,6 @@ async function buscarNoTeable(url, init = {}) {
 }
 
 /* ---------- o navegador ---------- */
-const semRolagemDeLado = async (p, onde) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${onde}: a página não rola para o lado`);
 const capturar = async (p, nome) => {
   if (!CAPTURAS) return;
   mkdirSync(CAPTURAS, { recursive: true });
@@ -208,7 +207,7 @@ async function trocarDeArea(navegador, url) {
   // recarregar na raiz (#269): o PROMeiro abre no Hoje, a tela inicial de todos (o "abrir na última área" saiu)
   await p.goto(url);
   await p.locator('.pagina.hoje .hoje-cabeca h1').waitFor();
-  assert.equal(await p.locator('.hoje-mesa').count(), 1, 'a mesa do Hoje');
+  assert.equal(await p.locator('.hoje-mesa, .hoje-arranjo').count(), 1, 'a mesa do Hoje (ou a linha de cabeças do designer, #561)');
   assert.equal(hashDe(p), '');
   assert.equal(await p.locator('.caminhos-do-topo a[aria-current="page"]').getAttribute('aria-label'), 'Hoje');
   console.log('ok: a raiz abre no Hoje, também depois de usar outra área');
@@ -457,10 +456,10 @@ async function roteiroAberto(navegador, url, db) {
   const pedido = bloco.locator('[data-parte="pedido"] .pa-arte');
   assert.deepEqual((await pedido.allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim().replace(/^\d+ /, '')), ['NESTA QUARTA', '12 COZINHEIROS', 'SELO AO VIVO']);
   assert.deepEqual(await pedido.evaluateAll((l) => l.map((e) => e.classList.contains('marcada'))), [true, false, false], 'a pronta riscada');
-  assert.equal((await bloco.locator('.ar-conta').innerText()).trim(), '1 de 3 prontas', 'o contador de todas');
+  assert.equal((await bloco.locator('.ar-conta').innerText()).trim(), '1 de 3', 'o contador de todas');
   await semRolagemDeLado(p, 'roteiro aberto no computador');
   await capturar(p, '14-roteiro-aberto-editor-claro');
-  console.log('ok: no Editor, as Artes do pedido com a pronta riscada e "1 de 3 prontas"');
+  console.log('ok: no Editor, as Artes do pedido com a pronta riscada e "1 de 3"');
   assert.deepEqual(erros, [], 'roteiro aberto: erros na página');
   assert.deepEqual(aoTrello, [], 'o roteiro aberto não lê o Trello');
   await ctx.close();
@@ -504,12 +503,15 @@ async function escolherDeQuem(p, nome) {
 async function administradora(navegador, url) {
   // a administradora sem cadastro: as três áreas, e no Redator os roteiros de todos
   const { ctx, p, erros, aoTrello } = await entrar(navegador, url, '#/redator', LIA, { viewport: { width: 1440, height: 900 }, colorScheme: 'light' });
-  // em "Roteiros" (#231), Meus é só dela (nenhum) e sem o "de quem"; os de todos ficam na aba Todos
-  await p.locator('.abas-roteiros .aba-meus[aria-selected="true"]').waitFor();
+  // em "Roteiros" (#231), Meus é só dela (nenhum) e sem o "de quem"; os de todos ficam na aba Todos. Sem roteiro seu,
+  // ela entra direto na Todos (#583)
+  await p.locator('.abas-roteiros .aba-todos[aria-selected="true"]').waitFor();
+  await p.locator('.meus-roteiros .ficha').first().waitFor();
   // #226: a aba fechada mostra só o ícone e o número, com o nome no title e no aria-label
-  const abaTodos = p.locator('.abas-roteiros .aba-todos');
-  assert.equal(await abaTodos.getAttribute('data-dica'), 'Todos');
-  assert.match(await abaTodos.getAttribute('aria-label'), /^Todos \d+$/);
+  const abaMeus = p.locator('.abas-roteiros .aba-meus');
+  assert.equal(await abaMeus.getAttribute('data-dica'), 'Meus');
+  assert.match(await abaMeus.getAttribute('aria-label'), /^Meus 0$/);
+  await abaMeus.click();
   await p.locator('.meus-roteiros[aria-busy="false"]').waitFor();
   assert.equal(await p.locator('.de-quem').count(), 0, 'Meus sem o "de quem"');
   assert.equal(await p.locator('.meus-roteiros .ficha').count(), 0, 'Meus: nenhum roteiro dela');
@@ -734,7 +736,14 @@ async function caminhosDoTopo(navegador, url) {
       const estado = { pendente: true };
       const { ctx, p, erros } = await comFilmes(navegador, url, { ...opcoes, colorScheme: tema }, estado);
       const nav = p.locator('.barra-topo nav.caminhos-do-topo');
-      const nomes = await nav.locator('a').evaluateAll((as) => as.map((a) => a.querySelector('.caminho-nome').textContent));
+      // o nome sem o número da Fila (hoje-colunas: a Conta logo depois de "Fila")
+      const nomes = await nav.locator('a').evaluateAll((as) =>
+        as.map((a) => {
+          const nome = a.querySelector('.caminho-nome').cloneNode(true);
+          nome.querySelectorAll('.caminho-conta').forEach((c) => c.remove());
+          return nome.textContent;
+        }),
+      );
       // os Roteiros (#238), com as telas de todo mundo, logo antes da Pauta
       // #266: o rótulo curto ("Pauta"); o nome inteiro segue no aria-label
       assert.deepEqual(nomes.slice(0, 7), ['Hoje', 'Fila', 'Produções', 'Filmes', 'Campanhas', 'Roteiros', 'Pauta'], `${onde}: Hoje · Fila · Produções · Filmes · Campanhas · Roteiros · Pauta (#238, #266, #269)`);
@@ -808,7 +817,9 @@ async function caminhosDoTopo(navegador, url) {
         await p.waitForTimeout(650);
         assert.equal((await dica('.topo-pauta')).mostra, false, 'no hover, sem a dica: o nome à vista (#305)');
         assert.equal(await nav.locator('.topo-pauta').getAttribute('aria-label'), 'Pauta da edição');
-        assert.equal((await dica('.topo-agenda')).mostra, false, 'no aberto, sem a dica');
+        // no aberto, sem a dica; com o número da Fila (hoje-colunas), a dica é a frase da fila
+        if (await nav.locator('.topo-agenda .caminho-conta').count()) assert.match((await dica('.topo-agenda')).texto, /para revisar/, 'a Fila com o número: a frase na dica');
+        else assert.equal((await dica('.topo-agenda')).mostra, false, 'no aberto, sem a dica');
         await p.mouse.move(0, 400);
       }
       await capturar(p, `22-caminhos-${onde}-${tema === 'light' ? 'claro' : 'escuro'}-neutra`);

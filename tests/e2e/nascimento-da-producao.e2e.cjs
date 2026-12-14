@@ -18,7 +18,7 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { abrirTela } = require('./chegar.cjs');
-const { checksVerdes, rolagemNosCantos, escolherNoBalao } = require('./coerencia.cjs');
+const { rolagemNosCantos, escolherNoBalao, semCheckVerde, semRolagemDeLado } = require('./coerencia.cjs');
 
 let chromium;
 try {
@@ -75,7 +75,6 @@ const capturar = async (p, nome, fullPage = false) => {
   await p.waitForTimeout(400);
   await p.screenshot({ path: join(CAPTURAS, `${nome}.png`), fullPage });
 };
-const semRolagemDeLado = async (p, onde) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${onde}: a página não rola para o lado`);
 const unhas = (p, seletor) =>
   p.evaluate((s) =>
     [...document.querySelectorAll(s)]
@@ -86,7 +85,7 @@ const unhas = (p, seletor) =>
       .map((e) => e.className),
   seletor);
 async function regrasDeUI(p, onde, seletor) {
-  assert.deepEqual(await checksVerdes(p), [], `${onde}: sem check verde`);
+  await semCheckVerde(p, `${onde}`);
   assert.deepEqual(await rolagemNosCantos(p), [], `${onde}: a barra fora do canto`);
   assert.deepEqual(await unhas(p, seletor), [], `${onde}: sem unha`);
   await semRolagemDeLado(p, onde);
@@ -136,7 +135,7 @@ async function naEntrada(navegador, servidor, claquete) {
   const { ctx, p, erros } = await abrir(navegador, servidor, 'producoes');
   const card = p.locator('.quadro-coluna[data-coluna="entrada"] .prod-card', { has: p.locator('.prod-claquete', { hasText: claquete }) });
   await card.waitFor({ timeout: 15000 });
-  assert.match(await card.locator('.barra-das-artes-conta').first().innerText(), /\/2$/, 'as duas artes marcadas');
+  assert.match(await card.locator('.barra-das-artes-conta').first().innerText(), / de 2$/, 'as duas artes marcadas');
   await regrasDeUI(p, 'a Entrada', '.prod-card, .prod-card *');
   await card.scrollIntoViewIfNeeded();
   await capturar(p, '03-na-entrada-escuro');

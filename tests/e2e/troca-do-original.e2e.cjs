@@ -1,7 +1,8 @@
 // Ponta a ponta da troca Marcações ⇄ Original na revisão (#306), rodado à parte do vitest: `npm run e2e:troca-do-original`.
 //
 // Sobe o servidor e o Vite como os outros e2e (banco temporário, dados fictícios, nada sai para a rede), guarda como
-// original de um roteiro um .docx dos fixtures e abre a revisão. Nos 5 estilos, no claro e no escuro:
+// original de um roteiro um .docx dos fixtures e abre a revisão. Nos 5 estilos, no claro e no escuro (na conferência, só o Clássico no claro; o resto roda no modo
+// visual, #554):
 //   - no Original, sai a folha de trás (o papel, a borda e a sombra da folha): fica só a página do Word, na largura da
 //     coluna (com a proporção da página), sem nada vazar da tela e sem barra de rolagem sobre canto arredondado;
 //   - o seletor do canto fica no lugar, sobre a página do Word, sem cobrir nenhuma linha do texto dela.
@@ -15,7 +16,7 @@ const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { movimentoDaVaga, vagaSemSalto, rolagemNosCantos } = require('./coerencia.cjs');
-const { temasDaRodada } = require('./variantes.cjs');
+const { variantes, ESTILOS } = require('./variantes.cjs');
 
 let chromium;
 try {
@@ -29,7 +30,6 @@ const RAIZ = join(__dirname, '..', '..');
 const LIA = 'lia.moraes@exemplo.com';
 const ID = 'trocaoriginal1';
 const ARQUIVO = 'Encontro_27_10.docx';
-const ESTILOS = ['classico', 'gradientes', 'careta', 'retro', 'cyber'];
 const QUADROS = process.env.QUADROS || '';
 const h = { 'content-type': 'application/json', 'cf-access-authenticated-user-email': LIA };
 const isoLocal = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -92,55 +92,53 @@ async function principal() {
   };
   try {
     await semear(amb.api);
-    for (const estilo of ESTILOS) {
+    for (const { estilo, tema: modo } of variantes({ temas: ['claro', 'escuro'], estilos: ESTILOS })) {
       await fetch(`${amb.api}/eu/preferencias`, { method: 'PUT', headers: h, body: JSON.stringify({ 'tema.estilo': estilo }) });
-      for (const modo of temasDaRodada()) {
-        const nome = `${estilo} ${modo}`;
-        const ctx = await navegador.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: modo === 'escuro' ? 'dark' : 'light', locale: 'pt-BR', extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA } });
-        await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: { programas: [], redatores: [], editores: [], pauta: [] } }));
-        const p = await ctx.newPage();
-        const erros = [];
-        p.on('pageerror', (e) => erros.push(String(e)));
-        await p.goto(`${amb.url}#/r/${ID}`);
-        await botao(p, 'original').waitFor({ timeout: 60000 });
-        await botao(p, 'original').click();
-        await p.waitForSelector('.visor-docx .docx-page', { timeout: 60000 });
-        await p.waitForTimeout(900);
-        const m = await p.evaluate(medirOriginal);
-        conferir(m.fundo && m.sombra === 'none', `${nome}: no Original, sem a folha de trás (o fundo ${m.fundo ? 'some' : 'continua'}, a sombra ${m.sombra})`);
-        conferir(!m.textoVisivel, `${nome}: as Marcações saíram da tela`);
-        conferir(!!m.pagina && m.pagina.left >= m.folha.left - 0.5 && m.pagina.right <= m.folha.right + 0.5 && m.pagina.width >= m.folha.largura - 12, `${nome}: a página do Word na largura da coluna (${Math.round(m.pagina?.width)} de ${m.folha.largura} px)`);
-        conferir(!!m.pagina && Math.abs(m.pagina.height / m.pagina.width - 297 / 210) < 0.12, `${nome}: a página com a proporção dela (${m.pagina && (m.pagina.height / m.pagina.width).toFixed(3)})`);
-        conferir(m.seletorNaPagina && m.linhasCobertas === 0, `${nome}: o seletor no canto, sobre a página, sem cobrir o texto (${m.linhasCobertas} linhas cobertas)`);
-        conferir(!m.vaza, `${nome}: nada vaza da tela`);
-        const cantos = await rolagemNosCantos(p);
-        conferir(cantos.length === 0, `${nome}: nenhuma barra de rolagem sobre canto arredondado${cantos.length ? `: ${cantos.join(' | ')}` : ''}`);
+      const nome = `${estilo} ${modo}`;
+      const ctx = await navegador.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: modo === 'escuro' ? 'dark' : 'light', locale: 'pt-BR', extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA } });
+      await ctx.route('**/api/vocabulario', (r) => r.fulfill({ json: { programas: [], redatores: [], editores: [], pauta: [] } }));
+      const p = await ctx.newPage();
+      const erros = [];
+      p.on('pageerror', (e) => erros.push(String(e)));
+      await p.goto(`${amb.url}#/r/${ID}`);
+      await botao(p, 'original').waitFor({ timeout: 60000 });
+      await botao(p, 'original').click();
+      await p.waitForSelector('.visor-docx .docx-page', { timeout: 60000 });
+      await p.waitForTimeout(900);
+      const m = await p.evaluate(medirOriginal);
+      conferir(m.fundo && m.sombra === 'none', `${nome}: no Original, sem a folha de trás (o fundo ${m.fundo ? 'some' : 'continua'}, a sombra ${m.sombra})`);
+      conferir(!m.textoVisivel, `${nome}: as Marcações saíram da tela`);
+      conferir(!!m.pagina && m.pagina.left >= m.folha.left - 0.5 && m.pagina.right <= m.folha.right + 0.5 && m.pagina.width >= m.folha.largura - 12, `${nome}: a página do Word na largura da coluna (${Math.round(m.pagina?.width)} de ${m.folha.largura} px)`);
+      conferir(!!m.pagina && Math.abs(m.pagina.height / m.pagina.width - 297 / 210) < 0.12, `${nome}: a página com a proporção dela (${m.pagina && (m.pagina.height / m.pagina.width).toFixed(3)})`);
+      conferir(m.seletorNaPagina && m.linhasCobertas === 0, `${nome}: o seletor no canto, sobre a página, sem cobrir o texto (${m.linhasCobertas} linhas cobertas)`);
+      conferir(!m.vaza, `${nome}: nada vaza da tela`);
+      const cantos = await rolagemNosCantos(p);
+      conferir(cantos.length === 0, `${nome}: nenhuma barra de rolagem sobre canto arredondado${cantos.length ? `: ${cantos.join(' | ')}` : ''}`);
 
-        if (estilo === 'classico' && modo === 'claro') {
-          // pelo clique: o Original fecha a vaga dele e as Marcações abrem a delas
-          const volta = await movimentoDaVaga(p, { item: '.vista-do-original', acao: () => botao(p, 'texto').click() });
-          const ruinsVolta = vagaSemSalto(volta);
-          conferir(ruinsVolta.length === 0, `troca para as Marcações pelo clique: a vaga do Original fecha animada${ruinsVolta.length ? `: ${ruinsVolta.join('; ')}` : ''}`);
-          conferir(await p.evaluate(() => !!document.querySelector('.vista-do-texto:not([hidden])') && !!document.querySelector('.vista-do-original[hidden]') && !document.querySelector('.folha.no-original')), 'nas Marcações, o texto à vista, o original escondido e a folha de volta');
-          // pelo teclado: o foco no Original e o Enter; a vaga abre animada e leva mais do que zero
-          await botao(p, 'original').focus();
-          const ida = await movimentoDaVaga(p, { item: '.vista-do-original', acao: () => p.keyboard.press('Enter'), filmar: QUADROS });
-          const ruinsIda = vagaSemSalto(ida);
-          const duracao = (() => {
-            const quadros = ida.animando.map((a, i) => (a ? ida.tempos[i] : null)).filter((t) => t !== null);
-            return quadros.length ? quadros[quadros.length - 1] - quadros[0] : 0;
-          })();
-          conferir(ruinsIda.length === 0 && duracao > 0, `troca para o Original pelo teclado: a vaga abre animada (${duracao} ms)${ruinsIda.length ? `: ${ruinsIda.join('; ')}` : ''}`);
-          conferir(await p.evaluate(() => !!document.querySelector('.vista-do-original:not([hidden])') && !!document.querySelector('.vista-do-texto[hidden]') && !!document.querySelector('.folha.no-original')), 'no Original, a página do Word à vista e o texto escondido');
-          // com o movimento reduzido, direto
-          await p.emulateMedia({ reducedMotion: 'reduce' });
-          const direta = await movimentoDaVaga(p, { item: '.vista-do-original', acao: () => botao(p, 'texto').click(), ms: 400 });
-          const ruinsDireta = vagaSemSalto(direta, { reduzido: true });
-          conferir(ruinsDireta.length === 0 && !direta.animando.some(Boolean), `com o movimento reduzido, a troca é direta${ruinsDireta.length ? `: ${ruinsDireta.join('; ')}` : ''}`);
-        }
-        conferir(erros.length === 0, `${nome}: nenhum erro na página${erros.length ? `: ${erros.join(' | ')}` : ''}`);
-        await ctx.close();
+      if (estilo === 'classico' && modo === 'claro') {
+        // pelo clique: o Original fecha a vaga dele e as Marcações abrem a delas
+        const volta = await movimentoDaVaga(p, { item: '.vista-do-original', acao: () => botao(p, 'texto').click() });
+        const ruinsVolta = vagaSemSalto(volta);
+        conferir(ruinsVolta.length === 0, `troca para as Marcações pelo clique: a vaga do Original fecha animada${ruinsVolta.length ? `: ${ruinsVolta.join('; ')}` : ''}`);
+        conferir(await p.evaluate(() => !!document.querySelector('.vista-do-texto:not([hidden])') && !!document.querySelector('.vista-do-original[hidden]') && !document.querySelector('.folha.no-original')), 'nas Marcações, o texto à vista, o original escondido e a folha de volta');
+        // pelo teclado: o foco no Original e o Enter; a vaga abre animada e leva mais do que zero
+        await botao(p, 'original').focus();
+        const ida = await movimentoDaVaga(p, { item: '.vista-do-original', acao: () => p.keyboard.press('Enter'), filmar: QUADROS });
+        const ruinsIda = vagaSemSalto(ida);
+        const duracao = (() => {
+          const quadros = ida.animando.map((a, i) => (a ? ida.tempos[i] : null)).filter((t) => t !== null);
+          return quadros.length ? quadros[quadros.length - 1] - quadros[0] : 0;
+        })();
+        conferir(ruinsIda.length === 0 && duracao > 0, `troca para o Original pelo teclado: a vaga abre animada (${duracao} ms)${ruinsIda.length ? `: ${ruinsIda.join('; ')}` : ''}`);
+        conferir(await p.evaluate(() => !!document.querySelector('.vista-do-original:not([hidden])') && !!document.querySelector('.vista-do-texto[hidden]') && !!document.querySelector('.folha.no-original')), 'no Original, a página do Word à vista e o texto escondido');
+        // com o movimento reduzido, direto
+        await p.emulateMedia({ reducedMotion: 'reduce' });
+        const direta = await movimentoDaVaga(p, { item: '.vista-do-original', acao: () => botao(p, 'texto').click(), ms: 400 });
+        const ruinsDireta = vagaSemSalto(direta, { reduzido: true });
+        conferir(ruinsDireta.length === 0 && !direta.animando.some(Boolean), `com o movimento reduzido, a troca é direta${ruinsDireta.length ? `: ${ruinsDireta.join('; ')}` : ''}`);
       }
+      conferir(erros.length === 0, `${nome}: nenhum erro na página${erros.length ? `: ${erros.join(' | ')}` : ''}`);
+      await ctx.close();
     }
   } catch (e) {
     conferir(false, e instanceof Error ? e.message : String(e));

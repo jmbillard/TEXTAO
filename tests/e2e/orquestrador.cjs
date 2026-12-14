@@ -1,6 +1,7 @@
 // O orquestrador comum dos e2e (#555): roda uma lista de itens, cada um num processo, no máximo `limite` ao mesmo
-// tempo, e imprime no fim a tabela com o tempo, os "ok" e a falha de cada um. Quem usa: `producoes.e2e.cjs` (as partes)
-// e `tudo.cjs` (as baterias do package.json).
+// tempo, e imprime no fim a tabela com o tempo, os "ok" e a falha de cada um. Quem usa: `producoes.e2e.cjs` e
+// `hoje.e2e.cjs` (as partes) e `tudo.cjs` (as baterias do package.json). Conta como "ok" a linha que começa com `ok` e a
+// de cada passo conferido (`✓`).
 const { spawn } = require('node:child_process');
 
 const segundos = (ms) => `${(ms / 1000).toFixed(1).replace('.', ',')} s`;
@@ -39,7 +40,7 @@ async function orquestrar(itens, { limite, eco = true, rotulo = 'item', sufixo =
           const partes = (resto + d).split('\n');
           resto = partes.pop();
           for (const l of partes) {
-            if (/^(\[[^\]]+\] )?ok\b/.test(l)) oks++;
+            if (/^(\[[^\]]+\] )?(ok\b|\s*[✓✔])/.test(l)) oks++;
             if (eco) escrever(`[${item.nome}] ${l}`);
           }
         });

@@ -10,7 +10,7 @@
 // - arrastar entre colunas: a Cozinha (sem card) vai para Produzindo sem ir ao Trello; a Festa, da Entrada direto para a
 //   Entregue, risca a arte pendente, ganha a bolinha da Lia e o Trello falso recebe o checklist; o desfazer aparece;
 // - a troca recusada: o filme largado na Praças volta, com o aviso;
-// - a opção Trello: uma coluna por praça, sem a etiqueta da praça no card;
+// - sem o layout Trello: a Dock sem o seletor das colunas e o quadro sempre com as colunas do PROMeiro;
 // - a Lista: as colunas uma embaixo da outra;
 // - o celular em pé: as colunas empilhadas, sem rolar para o lado; na Lista, a linha compacta do card;
 // - no dedo: o toque rápido abre o card, o dedo que desliza rola a página sem levantar o card, e segurar 400 ms levanta o
@@ -19,15 +19,39 @@
 //   reserva sem imagem), e na Lista do celular o pôster pequeno ou nenhum;
 // - na Lista, arrastar de um grupo para outro muda a etapa;
 // - no teclado, ← e → no card mudam a etapa e o foco fica no card; um clique na divisória do dia recolhe o subgrupo;
-// - #521, a Dock: aberta, as quatro seções sem título, o topo com o das colunas, o recolher sem cobrir nada; o toque no
-//   subgrupo escolhido desliga; as praças desligadas até não sobrar nada dão o aviso; recolher desliza a largura, com os
-//   mesmos separadores e os filtros sem a contagem, e fica lembrada; no celular deitado, recolhida; no celular em pé, a
-//   faixa presa no topo, só com os ícones e sem números, que troca com um toque.
+// - #521, a Dock: aberta, as duas seções (Layout e Filtros) sem título, o topo com o das colunas, o recolher sem cobrir
+//   nada; as praças desligadas até não sobrar nada dão o aviso; recolher desliza a largura, com os mesmos separadores e
+//   os filtros sem a contagem, e fica lembrada; no celular deitado, recolhida; no celular em pé, a faixa presa no topo,
+//   só com os ícones e sem números, que troca com um toque. Nenhuma das três formas tem o subgrupo;
+// - o subgrupo no menu ⋮ de cada coluna (pedido do usuário, 12/12/2026): só o ícone na opção não escolhida; trocar o de
+//   uma coluna não mexe nas outras, anima e fica guardado; a Etapa aparece com o "Separar em etapas automaticamente"
+//   desligado e some ao ligar, com a coluna de volta ao subgrupo padrão; a 390 px, sem rolar de lado; ao abrir o menu, a
+//   seta do crescente já nasce virada para cima.
+// - o card leve de perto (a resposta da API ajustada): o trilho da barra e a etiqueta da praça aparecem sobre o fundo
+//   do card, no claro e no escuro; o selo da letra (o B) fica fora do grifo; a lista das artes é a numerada do protótipo,
+//   com todas as artes, e a bolinha do designer em cada arte que tem (só para ler); o "+" no Entregue para quem não está
+//   no card põe a pessoa, o card fica no Entregue e o "+" some; o card da sessão de filme fica com o título dele, e o
+//   card de filme com o do filme.
+// - a auditoria de 12/12/2026 (`aAuditoria`): o ⋮ pelo teclado (o foco entra, o Tab fica preso, o Esc devolve ao ⋮); o
+//   card leve como botão com o nome "claquete · etapa · prazo"; o topo da coluna preso ao rolar; sem a faixa vazia
+//   acima do quadro; a troca Kanban ↔ Lista animada (e direta com o movimento reduzido); a capa reserva enquanto o pôster
+//   carrega; o card sem nada no pé sem o vão; o foco do "Recolher a Dock" inteiro; o aviso da recusa sem cobrir o card;
+//   a bolinha da etapa só na coluna misturada; sem a linha "sem atração"; o esmaecer na borda que rola; o nome do status
+//   na Dica da pílula; o "sem card" em ícone; a busca sem nada com o NadaNaBusca no lugar do quadro; o topo dos achados
+//   abrindo a vaga; no toque, os alvos de 44 px no topo da coluna e na barra das artes.
+// - a auditoria do card de 12/12/2026 (`aAuditoriaDoCard`): no toque, a sua bolinha e a barra das artes com 44 px de
+//   área de verdade; na Lista do celular, as bolinhas de todas as linhas na mesma coluna, também a do entregue.
+// - a auditoria do card de 12/12/2026 (`oArrastoDaAuditoria`): a 1440 px com a Dock aberta, todas as colunas inteiras; a
+//   vaga abre na coluna de destino, a de origem fecha, e as duas trocam ao sair; largado, o card desce do ar até a vaga;
+//   o Esc cancela o arrasto sem mudar nada; com o movimento reduzido, a vaga aparece direto; no dedo, o card continua
+//   no dedo depois que a vaga de origem fecha.
+// Com SO=nome (o nome de uma das funções abaixo, ou vários separados por vírgula), só elas.
 // Com CAPTURAS=pasta, as capturas (claro e escuro, computador e celular em pé). Nenhum pedido ao Trello de verdade.
 const assert = require('node:assert/strict');
 const { join } = require('node:path');
 const { mkdirSync } = require('node:fs');
-const { montar, abrir, assentou } = require('./producoes/comum.cjs');
+const { montar, abrir, assentou, CHEFE } = require('./producoes/comum.cjs');
+const { areaDeToque, semRolagemDeLado } = require('./coerencia.cjs');
 const { esquemasDaRodada } = require('./variantes.cjs');
 
 const CAPTURAS = process.env.CAPTURAS || '';
@@ -83,7 +107,7 @@ const acimaDe = (l) => async () => {
 
 async function noComputador(m) {
   for (const tema of esquemasDaRodada()) {
-    const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...COMPUTADOR, colorScheme: tema }, undefined, { colunas: null });
+    const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...COMPUTADOR, colorScheme: tema });
     await pronto(p);
     if (tema === 'dark') {
       await capturar(p, `computador-${tema}`);
@@ -92,7 +116,6 @@ async function noComputador(m) {
       continue;
     }
     // PROMeiro: a Filmes e a Praças separada nas três etapas, a Entregue recolhida
-    assert.equal(await p.getByRole('radio', { name: 'PROMeiro' }).getAttribute('aria-checked'), 'true');
     assert.deepEqual(await alvos(p), ['promeiro:filmes/entrada', 'promeiro:pracas/entrada', 'promeiro:pracas/produzindo', 'promeiro:pracas/entregue']);
     assert.equal(await coluna(p, 'promeiro:pracas/entregue').getAttribute('data-recolhida'), 'true');
     assert.equal(await coluna(p, 'promeiro:pracas/entrada').locator('.quadro-coluna-origem').count(), 1, 'o ícone da coluna de origem');
@@ -101,7 +124,7 @@ async function noComputador(m) {
     const festa = cardEm(coluna(p, 'promeiro:pracas/entrada'), 'Festa na Praça');
     assert.ok(await cardEm(coluna(p, 'promeiro:pracas/produzindo'), 'Novela Sinfonia').locator('.prod-leve-pilulas .etiqueta-do-card.so-cor').count(), 'a pílula do status');
     assert.match(await cardEm(coluna(p, 'promeiro:pracas/produzindo'), 'Novela Sinfonia').locator('.prod-leve-titulo').textContent(), /\(AH\)/);
-    assert.match(await festa.locator('.barra-das-artes-conta, .prod-leve-conta').first().textContent(), /0\/1/);
+    assert.match(await festa.locator('.barra-das-artes-conta, .prod-leve-conta').first().textContent(), /^0 de 1$/);
     assert.ok(await festa.locator('.prod-leve-sigla').count(), 'a etiqueta da praça');
     await festa.locator('.barra-das-artes-botao').click();
     await festa.locator('.prod-leve-artes .arte-do-card, .prod-leve-artes li').first().waitFor();
@@ -141,11 +164,13 @@ async function noComputador(m) {
     assert.equal(await coluna(p, 'promeiro:pracas/entrada').locator('.quadro-coluna-asterisco').count(), 0);
     ok('o ⋮: o filtro de atrações da coluna marca o asterisco, e "Todas as atrações" tira');
 
-    // sem subgrupo, arrastar dentro da coluna muda a ordem, guardada
-    await p.getByRole('radio', { name: 'Dia' }).click();
-    await assentou(p);
-    assert.equal(await p.locator('.quadro-subgrupo').count(), 0, 'sem subgrupo');
+    // sem subgrupo, arrastar dentro da coluna muda a ordem, guardada (o toque no Dia escolhido, no menu, desliga)
     const entrada = coluna(p, 'promeiro:pracas/entrada');
+    await entrada.getByRole('button', { name: 'Opções de Entrada' }).click();
+    await p.locator('.quadro-menu-subgrupo').getByRole('radio', { name: 'Dia' }).click();
+    await p.keyboard.press('Escape');
+    await assentou(p);
+    assert.equal(await entrada.locator('.quadro-subgrupo').count(), 0, 'sem subgrupo');
     const antes = await titulos(entrada);
     const ultimo = antes[antes.length - 1];
     await arrastar(p, cardEm(entrada, ultimo.split(' ').slice(0, 2).join(' ')), acimaDe(entrada.locator('.prod-card.leve').first()));
@@ -174,7 +199,7 @@ async function noComputador(m) {
     });
     const entregue = cardEm(coluna(p, 'promeiro:pracas/entregue'), 'Festa na Praça');
     await entregue.waitFor();
-    await p.waitForFunction(() => [...document.querySelectorAll('.quadro-coluna[data-alvo="promeiro:pracas/entregue"] .prod-card.leve')].some((c) => c.textContent.includes('Festa') && /1\/1/.test(c.textContent)));
+    await p.waitForFunction(() => [...document.querySelectorAll('.quadro-coluna[data-alvo="promeiro:pracas/entregue"] .prod-card.leve')].some((c) => c.textContent.includes('Festa') && !!c.querySelector('.barra-das-artes-feito[data-cheia]')));
     assert.equal(await entregue.locator('.prod-sair').count(), 1, 'a bolinha da Lia, a primeira');
     assert.ok(m.chamadasAoTrello.some((u) => /checkItem/.test(String(u))), 'o checklist no Trello falso');
     await capturar(p, 'computador-entregue-pelo-arrasto');
@@ -191,15 +216,12 @@ async function noComputador(m) {
     await capturar(p, 'computador-aviso-do-arrasto');
     ok('a troca recusada: o card volta ao lugar com o aviso');
 
-    // a opção Trello: uma coluna por praça, sem a etiqueta da praça no card
-    await p.getByRole('radio', { name: 'Trello' }).click();
-    await assentou(p);
-    const doTrello = await alvos(p);
-    assert.ok(doTrello.every((a) => a.startsWith('trello:')) && new Set(doTrello.map((a) => a.split('/')[0])).size > 1, `uma praça por conjunto: ${doTrello}`);
-    assert.equal(await p.locator('.quadro-conjunto[data-etapas="separadas"] .prod-leve-sigla').count(), 0, 'sem a etiqueta da praça na coluna da praça');
-    await capturar(p, 'computador-trello');
-    await p.getByRole('radio', { name: 'PROMeiro' }).click();
-    ok('a opção Trello: uma praça por conjunto, sem a etiqueta da praça');
+    // sem o layout Trello: a Dock não tem o seletor das colunas, e o quadro é sempre o do PROMeiro (a Filmes e as Praças)
+    assert.equal(await p.getByRole('radio', { name: 'Trello' }).count(), 0, 'sem a opção Trello');
+    assert.equal(await p.locator('.dock-colunas').count(), 0, 'sem o seletor das colunas');
+    assert.ok((await alvos(p)).every((a) => a.startsWith('promeiro:')), `só as colunas do PROMeiro: ${await alvos(p)}`);
+    assert.equal(await p.locator('.quadro-conjunto[data-conjunto^="trello:"]').count(), 0, 'nenhuma praça por conjunto');
+    ok('sem o layout Trello: o quadro só com as colunas do PROMeiro e sem o seletor das colunas');
 
     // a Lista: as colunas uma embaixo da outra
     await p.getByRole('radio', { name: 'Lista' }).click();
@@ -217,7 +239,7 @@ async function noComputador(m) {
 
 async function noCelular(m) {
   for (const tema of esquemasDaRodada()) {
-    const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...CELULAR, colorScheme: tema }, undefined, { colunas: null });
+    const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...CELULAR, colorScheme: tema });
     await pronto(p);
     const caixas = await p.locator('.quadro-coluna').evaluateAll((cs) => cs.map((c) => c.getBoundingClientRect()));
     for (let i = 1; i < caixas.length; i++) assert.ok(caixas[i].top >= caixas[i - 1].bottom - 1, 'as colunas empilhadas');
@@ -256,13 +278,13 @@ const meioDoTexto = async (l) => {
 };
 /** A Cozinha de Vó (sem card no Trello: a troca não vai ao Trello) de volta na Entrada de SP, antes de abrir a tela. */
 const cozinhaNaEntrada = (m) => m.db.prepare("UPDATE producoes SET etapa = 'entrada' WHERE claquete LIKE 'Cozinha de Vó%'").run();
-/** A Entrada e a Produzindo de SP (na opção Trello) e o card da Cozinha de Vó na Entrada. */
+/** A Entrada e a Produzindo das Praças e o card da Cozinha de Vó (de SP) na Entrada. */
 async function umaEntradaComCard(p) {
-  const entrada = coluna(p, 'trello:SP/entrada');
+  const entrada = coluna(p, 'promeiro:pracas/entrada');
   const nome = 'Cozinha de Vó';
   const card = naColuna(entrada, nome);
   await card.waitFor();
-  return { entrada, produzindo: coluna(p, 'trello:SP/produzindo'), nome, card };
+  return { entrada, produzindo: coluna(p, 'promeiro:pracas/produzindo'), nome, card };
 }
 const naColuna = (col, nome) => col.locator('.prod-card.leve').filter({ has: col.page().locator('.prod-leve-titulo', { hasText: nome }) });
 
@@ -274,7 +296,7 @@ async function noDedo(m) {
   await card.scrollIntoViewIfNeeded();
   await assentou(p);
   // o toque rápido abre o card
-  await dedo(p, await meioDoTexto(card.locator('.prod-leve-atracao')));
+  await dedo(p, await meioDoTexto(card.locator('.prod-claquete-texto')));
   await p.getByRole('dialog').waitFor();
   assert.equal(await p.evaluate(() => document.documentElement.classList.contains('quadro-arrastando-toque')), false, 'o toque rápido não levanta o card');
   await p.keyboard.press('Escape');
@@ -285,16 +307,18 @@ async function noDedo(m) {
   await card.scrollIntoViewIfNeeded();
   await assentou(p);
   const antes = await p.evaluate(() => scrollY);
-  const de = await meioDoTexto(card.locator('.prod-leve-atracao'));
+  const de = await meioDoTexto(card.locator('.prod-claquete-texto'));
   await dedo(p, de, { ate: { x: de.x, y: de.y - 200 }, antes: async () => assert.equal(await p.evaluate(() => document.documentElement.classList.contains('quadro-arrastando-toque')), false, 'deslizar não levanta') });
   await p.waitForFunction((a) => scrollY > a + 50, antes);
   assert.equal(await p.getByRole('dialog').count(), 0, 'deslizar não abre o card');
   assert.equal(await naColuna(entrada, nome).count(), 1, 'o card fica na Entrada');
   ok('no dedo: deslizar rola a página, sem levantar nem abrir o card');
-  // segurar 400 ms levanta o card, que vai para Produzindo (pela atração: segurar o título é o menu da prioridade)
+  // segurar 400 ms levanta o card, que vai para Produzindo (pela folga do card, embaixo do título: segurar o título é o
+  // menu da prioridade, e o card sem atração não tem a linha dela)
   await card.scrollIntoViewIfNeeded();
   await assentou(p);
-  const ponto = await meioDoTexto(naColuna(entrada, nome).locator('.prod-leve-atracao'));
+  const caixaDoCard = await naColuna(entrada, nome).boundingBox();
+  const ponto = { x: caixaDoCard.x + caixaDoCard.width - 24, y: caixaDoCard.y + caixaDoCard.height - 8 };
   const alvo = await produzindo.boundingBox();
   assert.ok(alvo.y + 40 < 844 - 40, 'a Produzindo à vista');
   await dedo(p, ponto, {
@@ -325,6 +349,7 @@ async function naListaEntreGrupos(m) {
   await naColuna(entrada, nome).scrollIntoViewIfNeeded();
   await arrastar(p, naColuna(entrada, nome), meioDe(produzindo));
   await naColuna(produzindo, nome).waitFor();
+  await naColuna(entrada, nome).waitFor({ state: 'detached' });
   assert.equal(await naColuna(entrada, nome).count(), 0, 'saiu do grupo da Entrada');
   await capturar(p, 'computador-lista-entre-grupos');
   await p.getByRole('radio', { name: 'Kanban' }).click();
@@ -372,21 +397,68 @@ async function asSetasEOSubgrupo(m) {
 }
 
 /* ---------- #521: a Dock (computador e celular deitado) e a faixa (celular em pé) ---------- */
+
+/** #560: as letras à vista nas pílulas das praças da Dock (ou da faixa), na ordem. */
+const letrasDasPracas = (p) => p.locator('.dock-pracas .cfg-filtro').evaluateAll((bs) => bs.map((b) => b.querySelector('.dock-sigla')?.textContent.trim() ?? ''));
+/** #560: a Configuração escolheu o ícone no filtro das Produções (o /api/eu traz a escolha, como o servidor manda). */
+async function comOIconeNoFiltro(ctx, p) {
+  await ctx.route(
+    (u) => u.pathname === '/api/eu',
+    async (r) => {
+      const res = await r.fetch();
+      await r.fulfill({ response: res, json: { ...(await res.json()), pracasNoFiltro: 'icone' } });
+    },
+  );
+  await p.reload();
+  await pronto(p);
+}
+
+/** #560, claro e escuro, a 1440 e a 390 px: com o ícone escolhido na Configuração, cada praça do filtro mostra o ícone do
+    selo, sem as letras à vista, com o nome e as letras no title e no aria-label; nada rola de lado. */
+async function oIconeNoFiltro(m) {
+  for (const tema of esquemasDaRodada()) {
+    for (const [onde, contexto] of [['computador', COMPUTADOR], ['celular', CELULAR]]) {
+      const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...contexto, colorScheme: tema });
+      await pronto(p);
+      if (onde === 'computador') await capturar(p, `filtro-com-letras-${onde}-${tema}`);
+      else {
+        assert.deepEqual(await letrasDasPracas(p), ['G5', 'FI', 'VT', 'RJ', 'SP', 'IN'], 'a faixa com as letras');
+        // a faixa rola de lado dentro dela: as praças ficam no fim
+        await p.locator('.dock-faixa').evaluate((f) => (f.scrollLeft = f.scrollWidth));
+        await capturar(p, `filtro-com-letras-${onde}-${tema}`);
+      }
+      await comOIconeNoFiltro(ctx, p);
+      const pilulas = p.locator('.dock-pracas .cfg-filtro');
+      assert.deepEqual(await letrasDasPracas(p), ['', '', '', '', '', ''], 'sem as letras à vista');
+      assert.equal(await pilulas.locator('svg').count(), 6, 'um ícone por praça');
+      const vts = await pilulas.evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label') ?? '').find((r) => r.startsWith('Praça VTs')));
+      assert.match(vts, /^Praça VTs \(VT\)/, 'o nome e as letras no aria-label');
+      const dica = await p.locator('.dock-pracas').evaluate((g) => [...g.querySelectorAll('[data-dica]')].map((e) => e.dataset.dica).find((d) => d.startsWith('Praça VTs')));
+      assert.match(dica, /^Praça VTs \(VT\)/, 'e no title');
+      const largura = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      assert.ok(largura <= 0, `${onde}: nada rola de lado (${largura})`);
+      if (onde === 'celular') await p.locator('.dock-faixa').evaluate((f) => (f.scrollLeft = f.scrollWidth));
+      await capturar(p, `filtro-com-icone-${onde}-${tema}`);
+      assert.deepEqual(erros, []);
+      await ctx.close();
+    }
+  }
+  ok('#560: o filtro das praças com as letras do selo (VT) ou, com a escolha da Configuração, o ícone, com o nome e as letras no title e no aria-label');
+}
 const dock = (p) => p.locator('aside.dock-das-producoes');
 const rotulos = (p) => dock(p).locator('.dock-rotulo').evaluateAll((es) => es.map((e) => e.firstChild.textContent.trim()));
-const ligadosDoSubgrupo = (p) => p.locator('.dock-subgrupo [role="radio"][aria-checked="true"]').count();
 
 async function aDock(m) {
   for (const tema of esquemasDaRodada()) {
-    const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...COMPUTADOR, colorScheme: tema }, undefined, { colunas: null });
+    const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...COMPUTADOR, colorScheme: tema });
     await pronto(p);
-    // aberta: as quatro seções, sem título; o recolher no fim da linha do LAYOUT; as COLUNAS só Trello e PROMeiro
+    // aberta: o Layout e os Filtros, sem título, sem o seletor das colunas e sem o subgrupo (no menu ⋮ da coluna); o
+    // recolher no fim da linha do LAYOUT
     assert.equal(await dock(p).getAttribute('data-forma'), 'aberta');
-    assert.deepEqual(await rotulos(p), ['Layout', 'Colunas', 'Subgrupo', 'Filtros']);
+    assert.deepEqual(await rotulos(p), ['Layout', 'Filtros']);
+    assert.equal(await dock(p).locator('[data-subgrupo]').count(), 0, 'sem o subgrupo');
     assert.equal(await dock(p).locator(':is(h1, h2, h3)').count(), 0, 'sem título');
-    assert.deepEqual(await dock(p).locator('.dock-colunas [role="radio"]').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label'))), ['Trello', 'PROMeiro']);
-    // o ícone do PROMeiro com as cores dele também no escuro (o fundo da marca, não o da tinta do tema)
-    assert.equal(await dock(p).locator('.dock-colunas .marca-icone-fundo').evaluate((r) => getComputedStyle(r).fill), 'rgb(23, 22, 20)');
+    assert.equal(await dock(p).locator('.dock-colunas').count(), 0, 'sem o seletor das colunas');
     // o recolher não cobre nada: fica na linha do rótulo, acima do seletor, e a dica abre em cima
     const recolher = dock(p).getByRole('button', { name: 'Recolher a Dock' });
     const [caixaDoRecolher, layout] = await Promise.all([recolher.boundingBox(), dock(p).locator('.dock-visualizacao').boundingBox()]);
@@ -395,11 +467,11 @@ async function aDock(m) {
     // o topo da Dock na altura do topo das colunas
     const [topoDaDock, topoDaColuna] = await Promise.all([dock(p).boundingBox(), p.locator('.quadro-coluna').first().boundingBox()]);
     assert.ok(Math.abs(topoDaDock.y - topoDaColuna.y) <= 1, `o topo da Dock (${topoDaDock.y}) com o das colunas (${topoDaColuna.y})`);
-    // a contagem dos filtros fica na aberta; a Filmes com o ícone do filme, sem as letras
+    // a contagem dos filtros fica na aberta; #560: cada praça com as letras do selo (VT, não o nome VTs; a Filmes, FI)
     assert.equal(await dock(p).locator('[aria-label="Filtrar as produções"] .cfg-filtro b').count(), 3, 'a contagem dos filtros na aberta');
-    const filmes = dock(p).locator('.dock-pracas .cfg-filtro').filter({ has: p.locator('.dock-so-leitor') });
-    assert.equal(await filmes.count(), 1, 'a Filmes com o ícone');
-    assert.equal(await filmes.evaluate((b) => [...b.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim()), '', 'sem as letras à vista');
+    assert.deepEqual(await letrasDasPracas(p), ['G5', 'FI', 'VT', 'RJ', 'SP', 'IN']);
+    assert.equal(await dock(p).locator('.dock-pracas .cfg-filtro svg').count(), 0, 'com as letras, nenhum ícone');
+    assert.equal(await dock(p).locator('.dock-praca', { has: p.locator('.dock-sigla', { hasText: /^VT$/ }) }).getAttribute('data-dica'), 'Praça VTs (VT)');
     if (tema === 'dark') {
       await capturar(p, 'dock-aberta-escuro');
       assert.deepEqual(erros, []);
@@ -408,19 +480,7 @@ async function aDock(m) {
     }
     await capturar(p, 'dock-aberta-claro');
 
-    // o subgrupo: um toque no escolhido desliga (nenhum ligado, a coluna sem subgrupos); outro toque liga de novo
-    // (o subgrupo fica lembrado: a volta de antes pode tê-lo deixado desligado)
-    if (!(await ligadosDoSubgrupo(p))) await dock(p).locator('.dock-subgrupo [data-subgrupo="dia"]').click();
-    await p.locator('.quadro-subgrupo').first().waitFor();
-    assert.equal(await ligadosDoSubgrupo(p), 1);
-    await dock(p).locator('.dock-subgrupo [role="radio"][aria-checked="true"]').click();
-    await assentou(p);
-    assert.equal(await ligadosDoSubgrupo(p), 0, 'o toque no escolhido desliga');
-    assert.equal(await p.locator('.quadro-subgrupo').count(), 0, 'sem subgrupos');
-    await capturar(p, 'dock-subgrupo-desligado');
-    await dock(p).locator('.dock-subgrupo [data-subgrupo="dia"]').click();
-    await p.locator('.quadro-subgrupo').first().waitFor();
-    ok('a Dock aberta: as quatro seções, sem título, o topo com o das colunas; o toque no subgrupo escolhido desliga');
+    ok('a Dock aberta: o Layout e os Filtros (sem o seletor das colunas e sem o subgrupo), sem título, o topo com o das colunas');
 
     // as praças desligadas até não sobrar nada: o aviso no lugar do quadro; o desligar liga tudo de novo
     const ligada = dock(p).locator('.dock-pracas .cfg-filtro[aria-pressed="true"]');
@@ -441,7 +501,8 @@ async function aDock(m) {
     assert.ok(await dock(p).evaluate((d) => d.getAnimations().some((a) => a.transitionProperty === 'width')), 'a largura desliza');
     await p.waitForFunction(() => document.querySelector('aside.dock-das-producoes').getBoundingClientRect().width < 60);
     assert.equal(await dock(p).getAttribute('data-forma'), 'recolhida');
-    assert.equal(await dock(p).locator('.dock-fio:not(.dock-fio-curto)').count(), 4, 'o fio depois do abrir e entre as quatro seções');
+    assert.equal(await dock(p).locator('.dock-fio:not(.dock-fio-curto)').count(), 2, 'o fio depois do abrir e entre as duas seções');
+    assert.equal(await dock(p).locator('[data-subgrupo]').count(), 0, 'recolhida, sem o subgrupo');
     assert.equal(await dock(p).locator('.seletor-com-icones-nome').count(), 0, 'só os ícones');
     const prio = dock(p).getByRole('button', { name: 'prioridades' });
     await prio.click();
@@ -465,7 +526,7 @@ async function aDock(m) {
 
   // com o movimento reduzido, a Dock troca direto
   {
-    const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...COMPUTADOR, reducedMotion: 'reduce' }, undefined, { colunas: null });
+    const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...COMPUTADOR, reducedMotion: 'reduce' });
     await pronto(p);
     await dock(p).getByRole('button', { name: 'Recolher a Dock' }).click();
     assert.equal(await dock(p).evaluate((d) => d.getAnimations({ subtree: true }).filter((a) => Number(a.effect?.getTiming().duration) > 1).length), 0, 'nada anima');
@@ -476,9 +537,10 @@ async function aDock(m) {
 
   // o celular deitado: a Dock, começando recolhida
   {
-    const { ctx, p, erros } = await abrir(m.navegador, m.url, { viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true }, undefined, { colunas: null });
+    const { ctx, p, erros } = await abrir(m.navegador, m.url, { viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true });
     await pronto(p);
     assert.equal(await dock(p).getAttribute('data-forma'), 'recolhida');
+    assert.equal(await dock(p).locator('[data-subgrupo]').count(), 0, 'sem o subgrupo');
     assert.equal(await p.locator('.dock-faixa').count(), 0);
     assert.equal(await dock(p).getByRole('button', { name: 'Abrir a Dock' }).count(), 0, 'sem o botão de abrir, que não faria nada');
     await capturar(p, 'celular-deitado');
@@ -497,7 +559,7 @@ async function aDock(m) {
   }
   // o tablet continua como estava: começa recolhido e abre pelo botão
   {
-    const { ctx, p, erros } = await abrir(m.navegador, m.url, { viewport: { width: 1024, height: 768 }, isMobile: true, hasTouch: true }, undefined, { colunas: null });
+    const { ctx, p, erros } = await abrir(m.navegador, m.url, { viewport: { width: 1024, height: 768 }, isMobile: true, hasTouch: true });
     await pronto(p);
     assert.equal(await dock(p).getAttribute('data-forma'), 'recolhida');
     await dock(p).getByRole('button', { name: 'Abrir a Dock' }).tap();
@@ -509,10 +571,11 @@ async function aDock(m) {
 
   // o celular em pé: a faixa no topo do quadro, presa ao rolar, só com os ícones e sem números; um toque troca na hora
   for (const tema of esquemasDaRodada()) {
-    const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...CELULAR, colorScheme: tema }, undefined, { colunas: null });
+    const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...CELULAR, colorScheme: tema });
     await pronto(p);
     const faixa = p.locator('.dock-faixa');
     assert.equal(await dock(p).count(), 0, 'sem a Dock');
+    assert.equal(await faixa.locator('[data-subgrupo]').count(), 0, 'a faixa sem o subgrupo');
     assert.equal(await faixa.locator('.seletor-com-icones-nome').count(), 0, 'só os ícones, também na escolhida');
     assert.equal(await faixa.locator('.cfg-filtro b').count(), 0, 'os filtros sem números');
     const alturas = await faixa.locator(':is([role="radio"], .cfg-filtro)').evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().height));
@@ -520,17 +583,17 @@ async function aDock(m) {
     assert.ok((await faixa.boundingBox()).y < (await p.locator('.quadro-caixa').boundingBox()).y, 'no topo do quadro');
     await capturar(p, `celular-faixa-${tema}`);
     // a forma do seletor padrão: a escolhida preenche a altura do trilho (menos o recuo), como nas outras telas, e as opções
-    // de um seletor têm a mesma largura; o laranja e os filtros quadrados na mesma altura e no mesmo raio
+    // de um seletor têm a mesma largura; os filtros quadrados na mesma altura e no mesmo raio
     const medidas = await faixa.locator('.seletor-com-icones').evaluateAll((gs) =>
       gs.map((g) => {
         const bs = [...g.querySelectorAll('[role="radio"]')].map((b) => b.getBoundingClientRect());
         const trilho = g.getBoundingClientRect();
-        return { laranja: g.classList.contains('laranja'), larguras: bs.map((r) => r.width), alturas: bs.map((r) => r.height), trilho: trilho.height };
+        return { larguras: bs.map((r) => r.width), alturas: bs.map((r) => r.height), trilho: trilho.height };
       }));
     for (const m of medidas) {
       assert.ok(Math.max(...m.alturas) - Math.min(...m.alturas) < 1, `a escolhida com a altura das outras (${m.alturas})`);
       assert.ok(Math.max(...m.larguras) - Math.min(...m.larguras) < 1, `as opções com a mesma largura (${m.larguras})`);
-      if (!m.laranja) assert.ok(Math.abs(m.trilho - m.alturas[0] - 6) < 1, `a escolhida preenche o trilho (${m.trilho} / ${m.alturas[0]})`);
+      assert.ok(Math.abs(m.trilho - m.alturas[0] - 6) < 1, `a escolhida preenche o trilho (${m.trilho} / ${m.alturas[0]})`);
     }
     const forma = await faixa.locator(':is([role="radio"], .cfg-filtro.quadrado)').evaluateAll((bs) => bs.map((b) => [b.getBoundingClientRect().height, getComputedStyle(b).borderTopLeftRadius]));
     assert.ok(forma.every(([h, r]) => Math.abs(h - forma[0][0]) < 1 && r === forma[0][1]), `os botões com a mesma altura e o mesmo raio (${JSON.stringify(forma)})`);
@@ -540,7 +603,8 @@ async function aDock(m) {
     const entre = await p.evaluate(() => {
       const topo = document.querySelector('.dock-faixa-caixa').getBoundingClientRect().top;
       const cards = [...document.querySelectorAll('.prod-card')].map((c) => c.getBoundingClientRect());
-      return { topo, aparecem: cards.filter((r) => r.bottom > 0 && r.top < topo && r.height > 0).length };
+      // (o card que passa por baixo da faixa, cortado pela borda da tela, não aparece: conta só o pedaço à vista acima dela)
+      return { topo, aparecem: cards.filter((r) => r.height > 0 && Math.min(r.bottom, topo) - Math.max(r.top, 0) > 1).length };
     });
     assert.ok(entre.topo <= 1, `a faixa encosta no topo (${entre.topo})`);
     assert.equal(entre.aparecem, 0, 'nenhum card entre o topo e a faixa');
@@ -565,6 +629,244 @@ async function aDock(m) {
   ok('o celular em pé: a faixa no topo do quadro, presa ao rolar, só os ícones, sem números; o toque troca na hora');
 }
 
+/* ---------- o subgrupo no menu ⋮ de cada coluna (pedido do usuário, 12/12/2026) ---------- */
+const menuAberto = (p) => p.locator('.quadro-menu-da-coluna');
+const subgrupoDoMenu = (p) => menuAberto(p).locator('.quadro-menu-subgrupo');
+const opcoesDoSubgrupo = (p) =>
+  subgrupoDoMenu(p).locator('[role="radio"]').evaluateAll((bs) => bs.map((b) => ({ id: b.dataset.subgrupo, escolhida: b.getAttribute('aria-checked') === 'true', nomeAVista: (b.querySelector('.seletor-com-icones-nome')?.getBoundingClientRect().width ?? 0) > 0, nome: b.getAttribute('aria-label'), icone: !!b.querySelector('.icone-do-seletor svg') })));
+const subgrupoDe = (l) => l.getAttribute('data-subgrupo');
+const abrirOMenu = async (p, l, nome) => {
+  await l.getByRole('button', { name: `Opções de ${nome}` }).click();
+  await subgrupoDoMenu(p).waitFor();
+};
+const fecharOMenu = async (p) => {
+  await p.keyboard.press('Escape');
+  await menuAberto(p).waitFor({ state: 'detached' });
+  await assentou(p);
+};
+/** Conta, a cada quadro desde agora, os cards que deslizam ou abrem e fecham vaga (as animações que duram). */
+const contarAnimacoes = (p) =>
+  p.evaluate(() => {
+    const visto = { n: 0, ligado: true };
+    window.__animou = visto;
+    const olhar = () => {
+      if (!visto.ligado) return;
+      const quantas = [...document.querySelectorAll('.quadro-grade .quadro-lugar, .quadro-grade .vaga-y')].reduce((n, el) => n + el.getAnimations().filter((a) => Number(a.effect?.getComputedTiming().duration) > 50).length, 0);
+      visto.n = Math.max(visto.n, quantas);
+      requestAnimationFrame(olhar);
+    };
+    olhar();
+  });
+const animacoesContadas = (p) => p.evaluate(() => ((window.__animou.ligado = false), window.__animou.n));
+
+/** O subgrupo e a ordem pela data: cada seletor só na largura das opções (sem vão esticado), as opções na mesma altura e
+    no mesmo recuo; `lado` confere se estão na mesma linha (computador) ou se quebraram em duas, sem vazar do menu. */
+const osDoisSeletores = (p) =>
+  menuAberto(p).evaluate(async (menu) => {
+    await Promise.all(menu.getAnimations({ subtree: true }).map((a) => a.finished));
+    const medir = (el) => {
+      const bs = [...el.querySelectorAll('button')];
+      const r = el.getBoundingClientRect();
+      const st = getComputedStyle(el);
+      const ocupado = bs.reduce((t, b) => t + b.getBoundingClientRect().width, 0) + (bs.length - 1) * parseFloat(st.columnGap || '0');
+      const formas = [...new Set(bs.map((b) => { const c = getComputedStyle(b); return `${b.getBoundingClientRect().height} ${c.paddingLeft} ${c.paddingRight}`; }))];
+      return { sobra: Math.round(r.width - ocupado), formas: formas.length, r };
+    };
+    const a = medir(menu.querySelector('.quadro-menu-subgrupo'));
+    const b = medir(menu.querySelector('.quadro-ordenar'));
+    const m = menu.getBoundingClientRect();
+    const pares = [...menu.querySelectorAll('.quadro-menu-par')].map((e) => e.getBoundingClientRect());
+    return {
+      sobraSubgrupo: a.sobra, sobraOrdem: b.sobra, formasSubgrupo: a.formas, formasOrdem: b.formas,
+      menu: Math.round(m.width), janela: innerWidth, pares: pares.map((r) => Math.round(r.width)),
+      mesmaLinha: Math.abs(a.r.top - b.r.top) < 2,
+      vaza: pares.some((r) => r.left < m.left - 1 || r.right > m.right + 1) || menu.scrollWidth > menu.clientWidth + 1,
+      corCerta: getComputedStyle(menu.querySelector('.quadro-ordenar [aria-checked="true"]')).backgroundColor !== 'rgba(0, 0, 0, 0)',
+    };
+  });
+
+async function oSubgrupoNoMenu(m) {
+  for (const tema of esquemasDaRodada()) {
+    const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...COMPUTADOR, colorScheme: tema });
+    await pronto(p);
+    const entrada = coluna(p, 'promeiro:pracas/entrada');
+    const produzindo = coluna(p, 'promeiro:pracas/produzindo');
+    await capturar(p, `subgrupo-dock-1440-${tema}`);
+
+    // o menu: o subgrupo com o Dia e o Status (sem a Etapa: o automático ligado); só a escolhida com o nome à vista
+    await abrirOMenu(p, entrada, 'Entrada');
+    if (!(await subgrupoDoMenu(p).locator('[aria-checked="true"]').count())) await subgrupoDoMenu(p).getByRole('radio', { name: 'Dia' }).click();
+    const opcoes = await opcoesDoSubgrupo(p);
+    assert.deepEqual(opcoes.map((o) => o.id), ['dia', 'status'], 'sem a Etapa com o automático ligado');
+    assert.ok(opcoes.every((o) => o.icone && o.nome), 'todas com o ícone e o nome no aria-label');
+    assert.deepEqual(opcoes.map((o) => o.nomeAVista), opcoes.map((o) => o.escolhida), 'o nome à vista só na escolhida');
+    // o seletor só na largura das opções, sem sobra; as opções na mesma altura, no mesmo recuo e com o mesmo ícone
+    const medidas = () => subgrupoDoMenu(p).evaluate(async (s) => {
+      await Promise.all(s.getAnimations({ subtree: true }).map((a) => a.finished));
+      const bs = [...s.querySelectorAll('button')];
+      const r = s.getBoundingClientRect();
+      const st = getComputedStyle(s);
+      const ocupado = bs.reduce((t, b) => t + b.getBoundingClientRect().width, 0) + (bs.length - 1) * parseFloat(st.columnGap || '0') + parseFloat(st.paddingLeft) + parseFloat(st.paddingRight);
+      return {
+        sobra: Math.round(r.width - ocupado),
+        formas: [...new Set(bs.map((b) => { const c = getComputedStyle(b); const i = b.querySelector('svg').getBoundingClientRect(); return `${b.getBoundingClientRect().height} ${c.paddingLeft} ${c.paddingRight} ${i.width}x${i.height}`; }))],
+        icones: bs.map((b) => Math.round(b.querySelector('svg').getBoundingClientRect().top - b.getBoundingClientRect().top)),
+      };
+    });
+    const antesDaTroca = await medidas();
+    assert.ok(antesDaTroca.sobra <= 1, `o seletor do subgrupo sem sobra (${antesDaTroca.sobra}px)`);
+    assert.equal(antesDaTroca.formas.length, 1, `as opções do mesmo tamanho (${antesDaTroca.formas.join(' | ')})`);
+    await subgrupoDoMenu(p).locator('[aria-checked="false"]').first().click();
+    await p.waitForTimeout(400);
+    const depoisDaTroca = await medidas();
+    assert.deepEqual(depoisDaTroca.formas, antesDaTroca.formas, 'trocar a escolha não muda o tamanho das opções');
+    assert.deepEqual(depoisDaTroca.icones, antesDaTroca.icones, 'trocar a escolha não mexe os ícones na altura');
+    assert.ok(depoisDaTroca.sobra <= 1, 'depois da troca, sem sobra');
+    await subgrupoDoMenu(p).locator('[aria-checked="false"]').first().click();
+    await p.waitForTimeout(400);
+    await capturar(p, `subgrupo-menu-1440-${tema}`);
+    const dois = await osDoisSeletores(p);
+    assert.ok(dois.mesmaLinha, 'o subgrupo e a ordem pela data na mesma linha a 1440');
+    assert.ok(dois.sobraSubgrupo <= 1 && dois.sobraOrdem <= 1, `cada seletor só na largura das opções (${dois.sobraSubgrupo}px, ${dois.sobraOrdem}px)`);
+    assert.equal(dois.formasSubgrupo, 1, 'as opções do subgrupo do mesmo tamanho');
+    assert.equal(dois.formasOrdem, 1, 'as opções da ordem do mesmo tamanho');
+    assert.ok(!dois.vaza && dois.corCerta, 'nada vaza e a escolhida leva o fundo tingido');
+    ok('o subgrupo e a ordem pela data lado a lado, no desenho laranja, só na largura das opções');
+    if (tema === 'dark') {
+      await fecharOMenu(p);
+      // a coluna com a Etapa e com o Dia, no escuro
+      await abrirOMenu(p, entrada, 'Entrada');
+      await p.getByRole('switch', { name: /Separar em etapas automaticamente/ }).click();
+      await colunasNoConjunto(p, 'promeiro:pracas', 1);
+      await subgrupoDoMenu(p).getByRole('radio', { name: 'Etapa' }).click();
+      await fecharOMenu(p);
+      await capturar(p, `subgrupo-coluna-etapa-1440-${tema}`);
+      await abrirOMenu(p, entrada, 'Praças');
+      await p.getByRole('switch', { name: /Separar em etapas automaticamente/ }).click();
+      await fecharOMenu(p);
+      await colunasNoConjunto(p, 'promeiro:pracas', 3);
+      await capturar(p, `subgrupo-coluna-dia-1440-${tema}`);
+      assert.deepEqual(erros, []);
+      await ctx.close();
+      continue;
+    }
+
+    // a seta do crescente: escolhida a ordem crescente, o menu reabre com ela já virada para cima, sem esperar a animação
+    await menuAberto(p).locator('.quadro-ordenar [data-sentido="cresc"]').click();
+    await menuAberto(p).waitFor({ state: 'detached' });
+    await assentou(p);
+    const seta = await p.evaluate(
+      () =>
+        new Promise((pronta) => {
+          document.querySelector('.quadro-coluna[data-alvo="promeiro:pracas/entrada"] .quadro-coluna-menu').click();
+          // o primeiro quadro desenhado depois do clique
+          requestAnimationFrame(() => {
+            const svg = document.querySelector('.quadro-menu-da-coluna .quadro-ordenar [data-sentido="cresc"] svg');
+            const caixa = svg.closest('.quadro-ordenar-sobe');
+            pronta({ caixa: caixa && getComputedStyle(caixa).transform, svg: getComputedStyle(svg).transform, anima: svg.getAnimations().length, escolhida: svg.closest('[role="radio"]').getAttribute('aria-checked') });
+          });
+        }),
+    );
+    assert.equal(seta.escolhida, 'true', 'o crescente escolhido');
+    assert.match(seta.caixa ?? '', /^matrix\(-1, [-0-9.e]+, [-0-9.e]+, -1, 0, 0\)$/, `a caixa da seta virada (${seta.caixa})`);
+    assert.equal(seta.svg, 'none', `o ícone sem transform próprio no primeiro quadro (${seta.svg})`);
+    assert.equal(seta.anima, 0, 'o ícone que nasce escolhido não dá o pulinho');
+    await menuAberto(p).locator('.quadro-ordenar [data-sentido="decresc"]').click();
+    await menuAberto(p).waitFor({ state: 'detached' });
+    await assentou(p);
+    ok('ao abrir o menu, a seta do crescente já nasce virada, sem o pulinho');
+
+    // trocar o subgrupo da Entrada para o Status: a Produzindo fica no Dia; os cards deslizam para o lugar novo
+    await abrirOMenu(p, entrada, 'Entrada');
+    if ((await subgrupoDe(produzindo)) !== 'dia') throw new Error(`a Produzindo começa no Dia: ${await subgrupoDe(produzindo)}`);
+    await contarAnimacoes(p);
+    await subgrupoDoMenu(p).getByRole('radio', { name: 'Status' }).click();
+    await p.waitForFunction(() => document.querySelector('.quadro-coluna[data-alvo="promeiro:pracas/entrada"]')?.dataset.subgrupo === 'status');
+    await assentou(p);
+    assert.ok((await animacoesContadas(p)) > 0, 'a troca anima (as vagas e o deslize)');
+    assert.deepEqual((await opcoesDoSubgrupo(p)).filter((o) => o.escolhida).map((o) => o.id), ['status']);
+    await fecharOMenu(p);
+    assert.equal(await subgrupoDe(produzindo), 'dia', 'a outra coluna fica como estava');
+    assert.ok((await entrada.locator('.quadro-subgrupo').evaluateAll((ss) => ss.map((s) => s.dataset.sub))).every((id) => id.startsWith('status:')), 'a Entrada pelo status');
+    await p.reload();
+    await pronto(p);
+    assert.equal(await subgrupoDe(coluna(p, 'promeiro:pracas/entrada')), 'status', 'guardado por coluna');
+    assert.equal(await subgrupoDe(coluna(p, 'promeiro:pracas/produzindo')), 'dia');
+    ok('o subgrupo no menu ⋮: só o ícone na não escolhida; a troca vale só para a coluna, anima e fica guardada');
+
+    // a Etapa: aparece com o automático desligado, agrupa os cards pela etapa e some ao ligar, de volta ao padrão (o Dia)
+    await abrirOMenu(p, coluna(p, 'promeiro:pracas/entrada'), 'Entrada');
+    await p.getByRole('switch', { name: /Separar em etapas automaticamente/ }).click();
+    await colunasNoConjunto(p, 'promeiro:pracas', 1);
+    await p.waitForFunction(() => document.querySelectorAll('.quadro-menu-subgrupo [role="radio"]').length === 3);
+    assert.deepEqual((await opcoesDoSubgrupo(p)).map((o) => o.id), ['dia', 'status', 'etapa'], 'a Etapa com o automático desligado');
+    await subgrupoDoMenu(p).getByRole('radio', { name: 'Etapa' }).click();
+    const pracas = coluna(p, 'promeiro:pracas/entrada');
+    await p.waitForFunction(() => document.querySelector('.quadro-coluna[data-alvo="promeiro:pracas/entrada"]')?.dataset.subgrupo === 'etapa');
+    await fecharOMenu(p);
+    const etapas = await pracas.locator('.quadro-subgrupo').evaluateAll((ss) => ss.filter((s) => !s.closest('.saindo')).map((s) => s.dataset.sub));
+    assert.ok(etapas.length > 1 && etapas.every((id) => id.startsWith('etapa:')), `os subgrupos da etapa: ${etapas}`);
+    assert.deepEqual(etapas, ['etapa:entrada', 'etapa:produzindo', 'etapa:entregue'].filter((id) => etapas.includes(id)), 'na ordem das etapas');
+    await capturar(p, `subgrupo-coluna-etapa-1440-${tema}`);
+    await abrirOMenu(p, pracas, 'Praças');
+    await p.getByRole('switch', { name: /Separar em etapas automaticamente/ }).click();
+    await p.waitForFunction(() => document.querySelectorAll('.quadro-menu-subgrupo [role="radio"]').length === 2);
+    assert.deepEqual((await opcoesDoSubgrupo(p)).map((o) => o.id), ['dia', 'status'], 'ligado, a Etapa some');
+    await fecharOMenu(p);
+    await colunasNoConjunto(p, 'promeiro:pracas', 3);
+    assert.equal(await subgrupoDe(coluna(p, 'promeiro:pracas/entrada')), 'dia', 'a coluna da Etapa volta ao subgrupo padrão');
+    await capturar(p, `subgrupo-coluna-dia-1440-${tema}`);
+    ok('a Etapa: só com o automático desligado, agrupa pela etapa; ligado, some e a coluna volta ao Dia');
+    assert.deepEqual(erros, []);
+    await ctx.close();
+  }
+
+  // a 390 px: a faixa sem o subgrupo, o menu com ele, sem rolar de lado
+  for (const tema of esquemasDaRodada()) {
+    const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...CELULAR, colorScheme: tema });
+    await pronto(p);
+    const entrada = coluna(p, 'promeiro:pracas/entrada');
+    assert.equal(await p.locator('.dock-faixa [data-subgrupo]').count(), 0, 'a faixa sem o subgrupo');
+    await semRolagemDeLado(p, 'o quadro a 390 px');
+    await capturar(p, `subgrupo-dock-390-${tema}`);
+    await entrada.getByRole('button', { name: 'Opções de Entrada' }).tap();
+    await subgrupoDoMenu(p).waitFor();
+    assert.deepEqual((await opcoesDoSubgrupo(p)).map((o) => o.id), ['dia', 'status']);
+    const caixa = await menuAberto(p).boundingBox();
+    assert.ok(caixa.x >= 0 && caixa.x + caixa.width <= 390 + 1, `o menu cabe na tela (${caixa.x}, ${caixa.width})`);
+    await semRolagemDeLado(p, 'o menu aberto a 390 px');
+    const dois = await osDoisSeletores(p);
+    assert.ok(!dois.vaza, 'a 390 px nada vaza do menu');
+    assert.ok(dois.sobraSubgrupo <= 1 && dois.sobraOrdem <= 1, 'a 390 px também só na largura das opções');
+    await capturar(p, `subgrupo-menu-390-${tema}`);
+    // com o menu mais estreito que os dois lado a lado (o aparelho de 320 px), quebram em duas linhas, sem vazar nem cortar
+    await menuAberto(p).evaluate((e) => { e.style.width = '250px'; });
+    await assentou(p);
+    const estreito = await osDoisSeletores(p);
+    assert.ok(!estreito.mesmaLinha && !estreito.vaza, `no menu estreito os dois quebram em duas linhas, sem vazar (${JSON.stringify(estreito)})`);
+    assert.ok(estreito.sobraSubgrupo <= 1 && estreito.sobraOrdem <= 1, 'no menu estreito cada um só na largura das opções');
+    await capturar(p, `subgrupo-menu-estreito-${tema}`);
+    await menuAberto(p).evaluate((e) => { e.style.width = ''; });
+    await p.getByRole('switch', { name: /Separar em etapas automaticamente/ }).tap();
+    await colunasNoConjunto(p, 'promeiro:pracas', 1);
+    await subgrupoDoMenu(p).getByRole('radio', { name: 'Etapa' }).tap();
+    await p.waitForFunction(() => document.querySelector('.quadro-coluna[data-alvo="promeiro:pracas/entrada"]')?.dataset.subgrupo === 'etapa');
+    await fecharOMenu(p);
+    await semRolagemDeLado(p, 'a coluna pela etapa a 390 px');
+    await capturar(p, `subgrupo-coluna-etapa-390-${tema}`);
+    await entrada.getByRole('button', { name: 'Opções de Praças' }).tap();
+    await p.getByRole('switch', { name: /Separar em etapas automaticamente/ }).tap();
+    await fecharOMenu(p);
+    await colunasNoConjunto(p, 'promeiro:pracas', 3);
+    assert.equal(await subgrupoDe(entrada), 'dia');
+    await semRolagemDeLado(p, 'a coluna pelo dia a 390 px');
+    await capturar(p, `subgrupo-coluna-dia-390-${tema}`);
+    assert.deepEqual(erros, []);
+    await ctx.close();
+  }
+  ok('a 390 px: a faixa sem o subgrupo; o menu com ele, a Etapa e a volta ao Dia, sem rolar de lado');
+}
+
 /** #522: o card do filme: "Título (ano)", o pôster ao lado e, sem imagem, a capa reserva. Os filmes e o cadastro são fictícios. */
 async function oCardDoFilme(m) {
   const agoraIso = new Date().toISOString();
@@ -581,7 +883,7 @@ async function oCardDoFilme(m) {
   const cadastro = [{ id: 'recFilmeE2e', titulo: 'Filme da Tarde', ano: 2001 }, { id: 'recFilmeSemCapa', titulo: 'Filme Sem Capa', ano: null }];
   try {
     for (const tema of esquemasDaRodada()) {
-      const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...COMPUTADOR, colorScheme: tema }, undefined, { colunas: null });
+      const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...COMPUTADOR, colorScheme: tema });
       await ctx.route((u) => u.pathname === '/api/filmes/cadastro', (r) => r.fulfill({ json: cadastro }));
       await p.reload();
       await pronto(p);
@@ -617,7 +919,7 @@ async function oCardDoFilme(m) {
       await ctx.close();
     }
     // a Lista no celular em pé: a linha leva o pôster pequeno, ou nenhum
-    const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...CELULAR, colorScheme: 'light' }, undefined, { colunas: null });
+    const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...CELULAR, colorScheme: 'light' });
     await ctx.route((u) => u.pathname === '/api/filmes/cadastro', (r) => r.fulfill({ json: cadastro }));
     await p.reload();
     await pronto(p);
@@ -638,16 +940,567 @@ async function oCardDoFilme(m) {
   ok('o card do filme: "Título (ano)", o pôster ao lado, a capa reserva sem imagem; na Lista do celular, pequeno ou nenhum');
 }
 
+/** O contraste entre a cor (que pode ter transparência) sobre o fundo do card e o próprio fundo. */
+const contrasteNoCard = (el) => {
+  const card = el.closest('.prod-card');
+  const ler = (cor) => {
+    const n = cor.match(/[\d.]+/g).map(Number);
+    if (cor.startsWith('color(')) return { r: n[0] * 255, g: n[1] * 255, b: n[2] * 255, a: n[3] ?? 1 };
+    return { r: n[0], g: n[1], b: n[2], a: n[3] ?? 1 };
+  };
+  const fundo = ler(getComputedStyle(card).backgroundColor);
+  const cor = ler(getComputedStyle(el).backgroundColor);
+  const junto = ['r', 'g', 'b'].map((k) => cor[k] * cor.a + fundo[k] * (1 - cor.a));
+  const lum = (rgb) => rgb.map((v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const [a, b] = [lum(junto), lum([fundo.r, fundo.g, fundo.b])].sort((x, y) => y - x);
+  return (a + 0.05) / (b + 0.05);
+};
+
+/** O card leve de perto, com a resposta da API ajustada (dados fictícios): a Festa ganha a letra B e oito artes; a
+    Cozinha de Vó vira o card de uma sessão de filme, ligado ao filme pelo anexo (sem a etiqueta dos filmes). */
+async function oCardLeveDePerto(m) {
+  const ARTES = ['Chamada da estreia', 'Vinheta de abertura', 'Cartela do patrocínio', 'Assinatura curta', 'Selo da temporada', 'Cartão do intervalo', 'Abertura longa', 'Encerramento'];
+  // #541: os designers de algumas artes (a resposta da API traz na lista); as outras ficam sem
+  const DA_ARTE = { 0: ['Lia Moraes'], 2: ['Dora Lima', 'Lia Moraes'] };
+  const ajustar = (j) => {
+    for (const b of j.blocos ?? j)
+      for (const k of ['entrada', 'produzindo', 'entregue'])
+        for (const c of b.colunas?.[k] ?? []) {
+          if (c.claquete.startsWith('Festa na Praça')) Object.assign(c, { letraEVersao: 'B', artes: { aProduzir: ARTES.length, entregues: 2, lista: ARTES.map((nome, i) => ({ nome, feita: i < 2, ...(DA_ARTE[i] ? { designers: DA_ARTE[i] } : {}) })) } });
+          if (c.claquete.startsWith('Cozinha de Vó')) Object.assign(c, { claquete: 'Sessão Fictícia 14/12', atracao: 'Sessão Fictícia', filme: true, filmeId: 'recFilmeE2e', filmeTitulo: 'Filme da Tarde' });
+        }
+    return j;
+  };
+  const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...COMPUTADOR, colorScheme: 'light' });
+  await ctx.route((u) => u.pathname === '/api/producoes/por-praca', async (r) => {
+    const res = await r.fetch();
+    await r.fulfill({ response: res, json: ajustar(await res.json()) });
+  });
+  await p.reload();
+  await pronto(p);
+  const entrada = coluna(p, 'promeiro:pracas/entrada');
+  const festa = cardEm(entrada, 'Festa na Praça');
+  const show = cardEm(entrada, 'Show da Noite');
+  // o trilho da barra e a etiqueta da praça aparecem sobre o fundo do card (o comum e o prioritário), no claro e no escuro
+  for (const tema of ['light', 'dark']) {
+    await p.emulateMedia({ colorScheme: tema });
+    for (const [nome, card] of [['comum', show], ['prioritário', festa]]) {
+      const trilho = await card.locator('.barra-das-artes-trilho').evaluate(contrasteNoCard);
+      const sigla = await card.locator('.prod-leve-sigla').evaluate(contrasteNoCard);
+      assert.ok(trilho >= 1.4, `${tema}, card ${nome}: o trilho da barra aparece (contraste ${trilho.toFixed(2)})`);
+      assert.ok(sigla >= 1.3, `${tema}, card ${nome}: a etiqueta da praça aparece (contraste ${sigla.toFixed(2)})`);
+    }
+  }
+  await p.emulateMedia({ colorScheme: 'light' });
+  ok('o trilho da barra e a etiqueta da praça aparecem sobre o card, no claro e no escuro');
+  // o selo da letra fica fora do grifo da prioridade
+  await festa.locator('.selo-da-versao', { hasText: 'B' }).waitFor();
+  assert.equal(await festa.locator('.marca-texto').count(), 1, 'a Festa tem o grifo');
+  assert.equal(await festa.locator('.marca-texto .selo-da-versao').count(), 0, 'o B fora do grifo');
+  ok('o selo da letra fica fora do grifo');
+  // a lista das artes: a numerada do protótipo, com todas as artes, sem o "+N"
+  await festa.locator('.barra-das-artes-botao').click();
+  const itens = festa.locator('.prod-leve-artes ol.pa-artes > li.pa-arte');
+  await itens.first().waitFor();
+  assert.equal(await itens.count(), ARTES.length, 'todas as artes na lista');
+  assert.deepEqual(await itens.locator('.b .num').allTextContents(), ARTES.map((_, i) => String(i + 1)), 'cada arte com o número na bolinha');
+  assert.equal(await itens.locator('.cx, .pa-ia').count(), 0, 'sem o fogo nem a IA');
+  assert.equal(await festa.locator('.prod-leve-artes .riscado-mao').count(), 2, 'as feitas riscadas');
+  assert.equal(await festa.locator('.prod-mais-artes').count(), 0, 'sem o "+N artes"');
+  ok('a lista das artes do card é a numerada do protótipo, com todas as artes');
+  // #541: a bolinha do designer em cada arte que tem, só para ler (sem o botão do balão); a arte sem ninguém fica sem
+  const comDesigner = itens.filter({ has: p.locator('.pa-bolinhas-da-arte') });
+  assert.deepEqual(await comDesigner.evaluateAll((ls) => ls.map((l) => l.dataset.arte)), [ARTES[0], ARTES[2]], 'a bolinha só nas artes com designer');
+  assert.deepEqual(await comDesigner.locator('.cu-bolinha').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label'))), ['Lia Moraes (você)', 'Dora Lima', 'Lia Moraes (você)'], 'as bolinhas de cada arte, com o nome na dica');
+  assert.equal(await festa.locator('.prod-leve-artes button.pa-bolinhas-da-arte').count(), 0, 'sem o balão: só para ler');
+  ok('cada arte com designer mostra a bolinha dele, só para ler');
+  for (const tema of ['light', 'dark']) {
+    await p.emulateMedia({ colorScheme: tema });
+    await capturar(p, `card-leve-lista-computador-${tema === 'light' ? 'claro' : 'escuro'}`);
+  }
+  await p.emulateMedia({ colorScheme: 'light' });
+  // o "+" no Entregue: para quem não está no card, põe você e o card fica no Entregue; para quem está, some
+  const entregue = coluna(p, 'promeiro:pracas/entregue');
+  await entregue.locator('.quadro-coluna-nome').click();
+  const jogo = cardEm(entregue, 'Jogo Final');
+  await jogo.waitFor();
+  await jogo.scrollIntoViewIfNeeded();
+  await assentou(p);
+  const mais = jogo.getByRole('button', { name: /^Entrar junto em Jogo Final/ });
+  assert.equal(await mais.count(), 1, 'o "+" no Entregue para quem não está no card');
+  for (const tema of ['light', 'dark']) {
+    await p.emulateMedia({ colorScheme: tema });
+    await capturar(p, `card-leve-entregue-computador-${tema === 'light' ? 'claro' : 'escuro'}`);
+  }
+  await p.emulateMedia({ colorScheme: 'light' });
+  await mais.click();
+  await jogo.locator('.prod-sair').waitFor();
+  await p.waitForFunction(() => !document.querySelector('.prod-pegar:disabled, .prod-card[aria-busy="true"]'));
+  assert.equal(await jogo.getByRole('button', { name: /^Entrar junto em Jogo Final/ }).count(), 0, 'o "+" some para quem já está');
+  assert.equal(await jogo.getAttribute('data-etapa'), 'entregue', 'o card fica no Entregue');
+  await p.reload();
+  await pronto(p);
+  await p.locator('.quadro-coluna[data-alvo="promeiro:pracas/entregue"] .quadro-coluna-nome').click();
+  const relido = cardEm(coluna(p, 'promeiro:pracas/entregue'), 'Jogo Final');
+  await relido.locator('.prod-sair').waitFor();
+  assert.equal(await relido.locator('.prod-pegar').count(), 0, 'depois de reler, sem o "+"');
+  // a Lia sai pela bolinha (as outras partes contam com o Jogo Final só da Dora), e o "+" volta
+  await relido.locator('.prod-sair').click();
+  await relido.getByRole('button', { name: /^Entrar junto em Jogo Final/ }).waitFor();
+  ok('o "+" no Entregue põe você no card, que fica no Entregue; com você no card, some');
+  // a sessão de filme fica com o título dela; o card de filme, com o do filme
+  const sessao = cardEm(entrada, 'Sessão Fictícia');
+  await sessao.waitFor();
+  assert.match(await sessao.locator('.prod-leve-titulo').innerText(), /^Sessão Fictícia 14\/12/);
+  assert.match(await cardEm(coluna(p, 'promeiro:filmes/entrada'), 'Filme da Tarde').locator('.prod-leve-titulo').innerText(), /^Filme da Tarde/);
+  ok('a sessão de filme fica com o título dela, e o card de filme com o do filme');
+  assert.deepEqual(erros, []);
+  await ctx.close();
+  if (!CAPTURAS) return;
+  // as capturas no celular em pé (390): a lista aberta e o card no Entregue
+  const cel = await abrir(m.navegador, m.url, { ...CELULAR, colorScheme: 'light' }, undefined, { colunas: null });
+  await cel.ctx.route((u) => u.pathname === '/api/producoes/por-praca', async (r) => {
+    const res = await r.fetch();
+    await r.fulfill({ response: res, json: ajustar(await res.json()) });
+  });
+  await cel.p.reload();
+  await pronto(cel.p);
+  const festaNoCelular = cardEm(coluna(cel.p, 'promeiro:pracas/entrada'), 'Festa na Praça');
+  await festaNoCelular.locator('.barra-das-artes-botao').tap();
+  await festaNoCelular.locator('.prod-leve-artes .pa-bolinhas-da-arte').first().waitFor();
+  await coluna(cel.p, 'promeiro:pracas/entregue').locator('.quadro-coluna-nome').tap();
+  await cardEm(coluna(cel.p, 'promeiro:pracas/entregue'), 'Jogo Final').waitFor();
+  for (const tema of ['light', 'dark']) {
+    await cel.p.emulateMedia({ colorScheme: tema });
+    await capturar(cel.p, `card-leve-celular-${tema === 'light' ? 'claro' : 'escuro'}`);
+  }
+  await cel.ctx.close();
+}
+
+/** A auditoria da tela (12/12/2026): o quadro, a Dock, o card leve e a busca. */
+async function aAuditoria(m) {
+  const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...COMPUTADOR, colorScheme: 'light' });
+  await pronto(p);
+  const entrada = coluna(p, 'promeiro:pracas/entrada');
+
+  // F4: o quadro logo abaixo do topo, sem a faixa vazia
+  const vao = await p.evaluate(() => document.querySelector('.quadro-grade').getBoundingClientRect().top - document.querySelector('.barra-topo').getBoundingClientRect().bottom);
+  assert.ok(vao < 40, `sem a faixa vazia entre o topo e o quadro (${vao})`);
+  ok('F4: o quadro começa logo abaixo do topo');
+
+  // F1: o ⋮ pelo teclado
+  const menu = entrada.getByRole('button', { name: 'Opções de Entrada' });
+  assert.equal(await menu.getAttribute('aria-haspopup'), 'dialog');
+  await menu.focus();
+  await p.keyboard.press('Enter');
+  await p.locator('.quadro-menu-da-coluna').waitFor();
+  const dentro = () => p.evaluate(() => !!document.activeElement?.closest('.quadro-menu-da-coluna'));
+  assert.ok(await dentro(), 'o Enter leva o foco para dentro do menu');
+  for (let i = 0; i < 12; i++) {
+    await p.keyboard.press(i % 3 === 2 ? 'Shift+Tab' : 'Tab');
+    assert.ok(await dentro(), `o Tab fica no menu (${i + 1})`);
+  }
+  await p.keyboard.press('Escape');
+  await p.locator('.quadro-menu-da-coluna').waitFor({ state: 'detached' });
+  assert.equal(await p.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Opções de Entrada', 'o Esc devolve o foco ao ⋮');
+  // aberto com o mouse, o Tab no ⋮ entra no menu
+  await menu.click();
+  await p.keyboard.press('Tab');
+  assert.ok(await dentro(), 'aberto com o mouse, o Tab entra no menu');
+  await p.keyboard.press('Escape');
+  ok('F1: o ⋮ pelo teclado: o foco entra, o Tab fica preso, o Esc devolve ao ⋮');
+
+  // F2: o card leve é um botão com nome e a dica do teclado
+  const festa = cardEm(entrada, 'Festa na Praça');
+  assert.equal(await festa.getAttribute('role'), 'button');
+  assert.match(await festa.getAttribute('aria-label'), /^Festa na Praça \d+\/\d+.* · Entrada( · prazo .+)?$/);
+  const dica = await festa.evaluate((c) => document.getElementById(c.getAttribute('aria-describedby'))?.textContent ?? '');
+  assert.match(dica, /espaço.*setas/);
+  ok('F2: o card leve: o papel de botão, o nome e a dica do teclado');
+
+  // S2 e S5: sem a linha "sem atração"; o "sem card" em ícone, o pé numa linha
+  assert.equal(await cardEm(entrada, 'Show da Noite').locator('.prod-leve-atracao').count(), 0, 'sem atração, sem a linha');
+  assert.equal(await festa.locator('.prod-leve-atracao').count(), 1, 'com atração, a linha');
+  assert.doesNotMatch(await p.locator('.quadro-grade').innerText(), /sem atração/);
+  const cozinha = p.locator('.quadro-grade .prod-card.leve:has(.prod-leve-sem-card)').first();
+  assert.equal(await cozinha.locator('.prod-leve-sem-card[aria-label="sem card no Trello"] svg').count(), 1, 'o "sem card" em ícone');
+  assert.doesNotMatch(await p.locator('.quadro-grade').innerText(), /sem card/);
+  assert.ok((await cozinha.locator('.prod-leve-pe').boundingBox()).height <= 46, 'o pé numa linha');
+  ok('S2 e S5: sem a linha "sem atração"; o "sem card" em ícone com a dica');
+
+  // S4: a pílula mostra o nome do status na Dica
+  const pilula = cardEm(coluna(p, 'promeiro:pracas/produzindo'), 'Novela Sinfonia').locator('.prod-leve-pilulas .so-cor').first();
+  const status = await pilula.getAttribute('aria-label');
+  await pilula.hover();
+  await p.locator('.dica-lugar', { hasText: status }).waitFor();
+  await p.mouse.move(5, 5);
+  ok('S4: o nome do status na Dica da pílula');
+
+  // S1: a bolinha da etapa só na coluna que mistura as etapas
+  assert.equal(await p.locator('.quadro-grade .prod-leve-etapa').count(), 0, 'nas colunas de uma etapa, sem a bolinha');
+  await menu.click();
+  await p.getByRole('switch', { name: /Separar em etapas automaticamente/ }).click();
+  await p.keyboard.press('Escape');
+  await colunasNoConjunto(p, 'promeiro:pracas', 1);
+  await assentou(p);
+  const misturada = coluna(p, 'promeiro:pracas/entrada');
+  await misturada.locator('.prod-leve-etapa .bolinha-estado.produzindo').first().waitFor();
+  assert.ok(await misturada.locator('.prod-card.leve').evaluateAll((cs) => cs.every((c) => c.querySelector(`.prod-leve-etapa .bolinha-estado.${c.dataset.etapa}`))), 'cada card com a bolinha da etapa dele');
+  await p.getByRole('button', { name: 'Opções de Praças' }).click();
+  await p.getByRole('switch', { name: /Separar em etapas automaticamente/ }).click();
+  await p.keyboard.press('Escape');
+  await colunasNoConjunto(p, 'promeiro:pracas', 3);
+  await assentou(p);
+  assert.equal(await p.locator('.quadro-grade .prod-leve-etapa').count(), 0);
+  ok('S1: a bolinha da etapa ao lado da claquete só na coluna misturada');
+
+  // S3: o quadro mais largo que a tela esmaece a borda que ainda tem coluna (a 1100 px com a Dock aberta, nem com a
+  // coluna na largura mínima as quatro cabem)
+  const grade = p.locator('.quadro-grade');
+  await p.setViewportSize({ width: 1100, height: 900 });
+  await p.waitForFunction(() => document.querySelector('.quadro-grade').hasAttribute('data-mais-a-direita'));
+  assert.ok(await grade.evaluate((g) => g.scrollWidth > g.clientWidth), 'a 1100 com a Dock aberta, o quadro rola de lado');
+  assert.equal(await grade.getAttribute('data-mais-a-direita'), '');
+  assert.notEqual(await grade.evaluate((g) => getComputedStyle(g).maskImage), 'none');
+  await grade.evaluate((g) => (g.scrollLeft = g.scrollWidth));
+  await p.waitForFunction(() => document.querySelector('.quadro-grade').hasAttribute('data-mais-a-esquerda') && !document.querySelector('.quadro-grade').hasAttribute('data-mais-a-direita'));
+  await grade.evaluate((g) => (g.scrollLeft = 0));
+  await p.setViewportSize(COMPUTADOR.viewport);
+  await assentou(p);
+  ok('S3: a borda do quadro que ainda tem coluna esmaece');
+
+  // F13: o anel de foco do "Recolher a Dock" inteiro
+  const recolher = p.getByRole('button', { name: 'Recolher a Dock' });
+  await recolher.focus();
+  const anel = await recolher.evaluate((b) => {
+    const r = b.getBoundingClientRect();
+    const c = b.closest('.dock-conteudo').getBoundingClientRect();
+    return { direita: c.right - r.right, cima: r.top - c.top };
+  });
+  assert.ok(anel.direita >= 4 - 0.5 && anel.cima >= 4 - 0.5, `o anel cabe na Dock (${JSON.stringify(anel)})`);
+  ok('F13: o foco do "Recolher a Dock" aparece inteiro');
+
+  // F15: o aviso da recusa abaixo do card que voltou, sem cobri-lo
+  const avisou = p.locator('.quadro-aviso[role="alert"]').waitFor({ timeout: 60000 });
+  avisou.catch(() => {});
+  const filme = cardEm(coluna(p, 'promeiro:filmes/entrada'), 'Filme da Tarde');
+  await arrastar(p, filme, meioDe(entrada));
+  await avisou;
+  await p.waitForTimeout(400);
+  const cobre = await p.evaluate(() => {
+    const a = document.querySelector('.quadro-aviso .dica-balao').getBoundingClientRect();
+    const c = [...document.querySelectorAll('.quadro-coluna[data-alvo="promeiro:filmes/entrada"] .prod-card.leve')].find((e) => e.textContent.includes('Filme da Tarde')).getBoundingClientRect();
+    return a.top < c.bottom && a.bottom > c.top && a.left < c.right && a.right > c.left;
+  });
+  assert.equal(cobre, false, 'o aviso não cobre o card');
+  ok('F15: o aviso da troca recusada não cobre o card');
+
+  // F3: o topo da coluna preso ao rolar (no alto da grade, cobrindo também a folga de 4 px do anel)
+  await p.setViewportSize({ width: 1440, height: 560 });
+  await assentou(p);
+  assert.ok(await grade.evaluate((g) => g.scrollHeight > g.clientHeight + 40), 'numa janela baixa, o quadro rola de pé por dentro');
+  await grade.evaluate((g) => (g.scrollTop = 220));
+  await p.waitForFunction(() => document.querySelector('.quadro-grade').hasAttribute('data-rolado'));
+  const topo = await entrada.locator('.quadro-coluna-topo').evaluate((t) => {
+    const g = document.querySelector('.quadro-grade').getBoundingClientRect();
+    const r = t.getBoundingClientRect();
+    return { topo: r.top - g.top, alto: r.bottom > 0 && r.top < innerHeight, fenda: getComputedStyle(t, '::after').opacity };
+  });
+  assert.ok(Math.abs(topo.topo) <= 1 && topo.alto, `o topo da Entrada preso no alto do quadro (${JSON.stringify(topo)})`);
+  await grade.evaluate((g) => (g.scrollTop = 0));
+  await p.setViewportSize(COMPUTADOR.viewport);
+  ok('F3: o topo da coluna fica preso ao rolar');
+
+  // F5: a troca entre Kanban e Lista anima
+  await p.getByRole('radio', { name: /^Lista/ }).click();
+  const animou = await p.evaluate(() => [...document.querySelectorAll('.quadro-coluna')].some((c) => c.getAnimations().length > 0));
+  assert.ok(animou, 'a troca para a Lista anima as colunas');
+  await assentou(p);
+  await p.getByRole('radio', { name: /^Kanban/ }).click();
+  await assentou(p);
+  ok('F5: a troca entre Kanban e Lista anima');
+
+  // S10: o topo dos achados abre a vaga; S7: a busca sem nada mostra o NadaNaBusca no lugar do quadro
+  await p.locator('.lupa-do-topo .busca.lupa').click();
+  await p.locator('.lupa-do-topo .busca input').fill('festa');
+  await p.locator('.vaga-y.entrando > .vaga-dentro > .prod-na-busca').waitFor();
+  await assentou(p);
+  await p.locator('.lupa-do-topo .busca input').fill('zzzz');
+  await p.locator('.dock-ao-lado .nada-na-busca', { hasText: 'zzzz' }).waitFor();
+  await p.waitForFunction(() => !document.querySelector('.quadro-grade .quadro-coluna') && !document.querySelector('.prod-na-busca'));
+  await p.locator('.lupa-do-topo .busca input').fill('');
+  await pronto(p);
+  ok('S10 e S7: o topo dos achados abre a vaga; a busca sem nada mostra o NadaNaBusca no lugar do quadro');
+  assert.deepEqual(erros, []);
+  await ctx.close();
+
+  // F5 com o movimento reduzido: troca direto
+  {
+    const r = await abrir(m.navegador, m.url, { ...COMPUTADOR, colorScheme: 'light', reducedMotion: 'reduce' });
+    await pronto(r.p);
+    await r.p.getByRole('radio', { name: /^Lista/ }).click();
+    assert.equal(await r.p.evaluate(() => [...document.querySelectorAll('.quadro-coluna')].some((c) => c.getAnimations().length > 0)), false, 'com o movimento reduzido, a troca é direta');
+    await r.p.getByRole('radio', { name: /^Kanban/ }).click();
+    await r.ctx.close();
+    ok('F5: com o movimento reduzido, a troca é direta');
+  }
+
+  // F10: para quem não pega card (a Chefe), o card sem nada no pé não guarda o vão
+  {
+    const r = await abrir(m.navegador, m.url, { ...COMPUTADOR, colorScheme: 'light' }, undefined, { email: CHEFE });
+    await pronto(r.p);
+    const show = cardEm(coluna(r.p, 'promeiro:pracas/entrada'), 'Show da Noite');
+    await show.waitFor();
+    assert.equal(await show.locator('.prod-leve-pe').count(), 0, 'sem o pé vazio');
+    const folga = await show.evaluate((c) => c.getBoundingClientRect().bottom - Math.max(...[...c.querySelectorAll('.barra-das-artes, .prod-leve-cabeca')].map((e) => e.getBoundingClientRect().bottom)));
+    assert.ok(folga <= 20, `sem o vão embaixo da barra (${folga})`);
+    await r.ctx.close();
+    ok('F10: o card sem ações perde o vão do pé');
+  }
+
+  // F6: enquanto o pôster carrega, a capa reserva (nunca a imagem quebrada), também na troca para a Lista
+  const agoraIso = new Date().toISOString();
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  m.db.prepare("INSERT OR REPLACE INTO anexos (id, tipo, chave, nome, mime, dados, origem, em, conferido_em) VALUES ('poster-auditoria', 'poster', 'recFilmeE2e', 'recFilmeE2e.png', 'image/png', ?, 'previa', ?, ?)").run(png, agoraIso, agoraIso);
+  try {
+    const r = await abrir(m.navegador, m.url, { ...COMPUTADOR, colorScheme: 'light' });
+    let segurar = true;
+    await r.ctx.route('**/*', async (rota) => {
+      if (rota.request().resourceType() !== 'image') return rota.continue();
+      while (segurar) await new Promise((ok) => setTimeout(ok, 50));
+      await rota.continue();
+    });
+    await r.p.reload({ waitUntil: 'domcontentloaded' });
+    await pronto(r.p);
+    const doFilme = cardEm(coluna(r.p, 'promeiro:filmes/entrada'), 'Filme da Tarde');
+    await doFilme.locator('.prod-poster.reserva').waitFor();
+    assert.equal(await doFilme.locator('img.prod-poster').count(), 0, 'carregando, sem a imagem à vista');
+    segurar = false;
+    await doFilme.locator('img.prod-poster').waitFor();
+    // de novo na tela (a troca para a Lista), a imagem que já carregou entra direto
+    await r.p.getByRole('radio', { name: /^Lista/ }).click();
+    assert.equal(await cardEm(r.p.locator('.quadro-grade'), 'Filme da Tarde').locator('.prod-poster.reserva').count(), 0, 'na troca, sem piscar a reserva');
+    await r.p.getByRole('radio', { name: /^Kanban/ }).click();
+    await r.ctx.close();
+  } finally {
+    m.db.prepare("DELETE FROM anexos WHERE id = 'poster-auditoria'").run();
+  }
+  ok('F6: a capa reserva enquanto o pôster carrega');
+
+  // F8: no toque, o "+ pedido", a alça, o ⋮ e a barra das artes com 44 px, sem crescer o topo
+  {
+    const r = await abrir(m.navegador, m.url, { ...CELULAR, colorScheme: 'light' });
+    await pronto(r.p);
+    const col = coluna(r.p, 'promeiro:pracas/entrada');
+    const alvosDoToque = await col.evaluate((c) => {
+      const h = (s) => [...c.querySelectorAll(s)].map((e) => e.getBoundingClientRect()).map((b) => Math.min(b.width, b.height));
+      return { pedir: r1(c, '.quadro-pedir'), menu: h('.quadro-coluna-menu'), alca: h('.quadro-coluna-topo > .alca-da-ordem'), barra: [...c.querySelectorAll('.barra-das-artes-botao')].map((e) => e.getBoundingClientRect().height), topo: c.querySelector('.quadro-coluna-topo').getBoundingClientRect().height };
+      function r1(c, s) {
+        return [...c.querySelectorAll(s)].map((e) => e.getBoundingClientRect().height);
+      }
+    });
+    for (const [k, v] of Object.entries(alvosDoToque)) if (k !== 'topo') assert.ok(v.length && v.every((x) => x >= 44 - 0.5), `${k} com 44 px (${v})`);
+    assert.ok(alvosDoToque.topo <= 48, `o topo não cresce (${alvosDoToque.topo})`);
+    assert.deepEqual(r.erros, []);
+    await r.ctx.close();
+    ok('F8: no toque, os alvos de 44 px no topo da coluna e na barra das artes');
+  }
+}
+
+/** A auditoria do card (12/12/2026), no celular em pé: F5, no toque, a sua bolinha (a que tira você do card) e a barra
+    das artes com 44 px de área de verdade (o `elementFromPoint`, com o `::after`), sem a bolinha crescer; S4, na Lista,
+    as bolinhas de todas as linhas na mesma coluna, também a do entregue, que não tem a conta das artes. A Lia entra na
+    Novela pela resposta da API ajustada (dados fictícios). */
+async function aAuditoriaDoCard(m) {
+  const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...CELULAR, colorScheme: 'light' });
+  await ctx.route((u) => u.pathname === '/api/producoes/por-praca', async (r) => {
+    const res = await r.fetch();
+    const j = await res.json();
+    for (const b of j.blocos ?? []) for (const c of b.colunas?.produzindo ?? []) if (c.claquete.startsWith('Novela Sinfonia')) c.designers = ['Lia Moraes', ...c.designers];
+    await r.fulfill({ response: res, json: j });
+  });
+  await p.reload();
+  await pronto(p);
+  const novela = p.locator('.prod-card.leve', { hasText: 'Novela Sinfonia' }).first();
+  const sair = novela.locator('.prod-sair');
+  await sair.waitFor();
+  for (const [o, l] of [['a sua bolinha', sair], ['a barra das artes', novela.locator('.barra-das-artes-botao')]]) {
+    const a = await areaDeToque(l);
+    assert.ok(a.w >= 44 && a.h >= 44, `F5: ${o} com 44 px de área no toque (${JSON.stringify(a)})`);
+  }
+  assert.ok((await sair.locator('.cu-bolinha').boundingBox()).width <= 26.5, 'F5: o desenho da bolinha não cresce');
+  ok('F5: no toque, a sua bolinha e a barra das artes do card leve com 44 px de área');
+  // S4: na Lista, a bolinha de cada linha na mesma coluna (com a Entregue aberta)
+  await p.getByRole('radio', { name: 'Lista' }).tap();
+  await assentou(p);
+  const entregue = coluna(p, 'promeiro:pracas/entregue');
+  if ((await entregue.getAttribute('data-recolhida')) !== null) {
+    await entregue.locator('.quadro-coluna-nome').tap();
+    await assentou(p);
+  }
+  await entregue.locator('.prod-card.leve[data-densidade="linha"] .prod-leve-gente').first().waitFor();
+  const direitas = await p.locator('.prod-card.leve[data-densidade="linha"]').evaluateAll((cs) =>
+    cs.filter((c) => !c.closest('.saindo') && c.querySelector('.prod-leve-gente')).map((c) => ({ etapa: c.dataset.etapa, conta: !!c.querySelector('.barra-das-artes-conta'), x: Math.round(c.querySelector('.prod-leve-gente').getBoundingClientRect().right - c.getBoundingClientRect().right) })),
+  );
+  assert.ok(direitas.some((d) => !d.conta) && direitas.some((d) => d.conta), `S4: linhas com e sem a conta (${JSON.stringify(direitas)})`);
+  assert.equal(new Set(direitas.map((d) => d.x)).size, 1, `S4: as bolinhas na mesma coluna (${JSON.stringify(direitas)})`);
+  await p.getByRole('radio', { name: 'Kanban' }).tap();
+  assert.deepEqual(erros, []);
+  await ctx.close();
+  ok('S4: na Lista do celular, as bolinhas na mesma coluna, também a do entregue sem a conta');
+}
+
+/** Os três do quadro na auditoria do card (12/12/2026): a última coluna inteira a 1440 px; o Esc cancela o arrasto; a
+    vaga abre na coluna de destino, fecha ao sair, e a de origem fecha enquanto o card está sobre a outra. */
+async function oArrastoDaAuditoria(m) {
+  const { ctx, p, erros } = await abrir(m.navegador, m.url, { ...COMPUTADOR, colorScheme: 'light' });
+  await pronto(p);
+  const pedidosDeEtapa = [];
+  p.on('request', (r) => r.method() !== 'GET' && pedidosDeEtapa.push(`${r.method()} ${r.url()}`));
+
+  // a 1440, com a Dock aberta, todas as colunas inteiras, sem rolar de lado (nem o quadro, nem a página)
+  const medidas = await p.evaluate(() => {
+    const g = document.querySelector('.quadro-grade').getBoundingClientRect();
+    return {
+      pagina: document.documentElement.scrollWidth - innerWidth,
+      sobra: (({ scrollWidth, clientWidth }) => scrollWidth - clientWidth)(document.querySelector('.quadro-grade')),
+      cortadas: [...document.querySelectorAll('.quadro-coluna')].filter((c) => !c.closest('.saindo')).map((c) => [c.dataset.alvo, c.getBoundingClientRect()]).filter(([, r]) => r.left < g.left - 0.5 || r.right > g.right + 0.5).map(([a]) => a),
+    };
+  });
+  assert.deepEqual(medidas.cortadas, [], `a 1440, nenhuma coluna cortada (${JSON.stringify(medidas)})`);
+  assert.ok(medidas.pagina <= 0 && medidas.sobra <= 1, `a 1440, sem rolar de lado (${JSON.stringify(medidas)})`);
+  assert.equal(await p.locator('.quadro-grade').getAttribute('data-mais-a-direita'), null, 'sem o esmaecer, que é o aviso de coluna fora');
+  ok('a 1440 com a Dock aberta, a Entregue inteira, sem rolar de lado');
+
+  const entrada = coluna(p, 'promeiro:pracas/entrada');
+  const produzindo = coluna(p, 'promeiro:pracas/produzindo');
+  // (a Cozinha, sem card no Trello: o Trello falso recusa o Show da Noite)
+  const show = cardEm(entrada, 'Cozinha de Vó');
+  const id = await show.getAttribute('data-producao');
+  const lugarEm = (col) => col.locator(`.vaga-y:not(.saindo) > .vaga-dentro > .quadro-lugar[data-de="${id}"]`);
+  const chegadaEm = (col) => col.locator('.vaga-y:not(.saindo) > .vaga-dentro > .quadro-lugar[data-chegada]');
+  const pegar = async () => {
+    await show.locator('.prod-leve-titulo').scrollIntoViewIfNeeded();
+    const b = await show.locator('.prod-leve-titulo').boundingBox();
+    await p.mouse.move(b.x + 10, b.y + b.height / 2);
+    await p.mouse.down();
+    await p.mouse.move(b.x + 24, b.y + b.height / 2 + 6, { steps: 3 });
+    await p.locator('.quadro-fantasma').waitFor();
+  };
+  const sobreProduzindo = async () => {
+    const b = await produzindo.boundingBox();
+    await p.mouse.move(b.x + b.width / 2, b.y + 60, { steps: 8 });
+    await p.waitForFunction(() => document.querySelector('.quadro-coluna[data-alvo="promeiro:pracas/produzindo"]')?.getAttribute('data-sobre') === 'aceita');
+  };
+
+  // a vaga abre na coluna de destino (animando), e a de origem fecha; fora das colunas, a de destino fecha e a de origem
+  // volta a ter a marca; de volta e largado, o card ocupa a vaga
+  await pegar();
+  await sobreProduzindo();
+  await chegadaEm(produzindo).waitFor();
+  assert.ok(await p.locator('.quadro-coluna[data-alvo="promeiro:pracas/produzindo"] .vaga-y.entrando .quadro-lugar[data-chegada]').count(), 'a vaga de chegada abre (a vaga dela, ou a do subgrupo novo, entrando)');
+  await lugarEm(entrada).waitFor({ state: 'detached' });
+  ok('sobre a Produzindo: a vaga de chegada abre nela, e a da Entrada fecha');
+  await p.mouse.move(8, 880, { steps: 6 });
+  await p.waitForFunction(() => !document.querySelector('[data-sobre]'));
+  await chegadaEm(produzindo).waitFor({ state: 'detached' });
+  await lugarEm(entrada).waitFor();
+  assert.equal(await lugarEm(entrada).getAttribute('data-marca'), 'true', 'na Entrada, a marca de onde saiu');
+  ok('fora das colunas: a vaga da Produzindo fecha, e a marca volta à Entrada');
+  await sobreProduzindo();
+  await chegadaEm(produzindo).waitFor();
+  await assentou(p);
+  const vaga = await chegadaEm(produzindo).boundingBox();
+  const noAr = await p.locator('.quadro-fantasma').boundingBox();
+  await p.mouse.up();
+  // desce de onde estava no ar (não do lugar de onde saiu)
+  const noComeco = await p.evaluate((id) => document.querySelector(`.quadro-coluna[data-alvo="promeiro:pracas/produzindo"] .quadro-lugar[data-de="${id}"]:not(.saindo *)`)?.getBoundingClientRect().top, id);
+  assert.ok(Math.abs(noComeco - noAr.y) < 40, `o card desce de onde estava no ar (${noComeco}, ${noAr.y})`);
+  await lugarEm(produzindo).waitFor();
+  await assentou(p);
+  const caiu = await lugarEm(produzindo).boundingBox();
+  assert.ok(Math.abs(caiu.y - vaga.y) <= 2 && Math.abs(caiu.x - vaga.x) <= 2, `o card cai na vaga (${JSON.stringify({ vaga, caiu })})`);
+  ok('largado: o card ocupa a vaga que abriu');
+  // desfaz pela caixinha, para o Esc partir da Entrada
+  await p.locator('.desfazer-botao').click();
+  await lugarEm(entrada).waitFor();
+  await assentou(p);
+
+  // o Esc cancela: o card volta pelo ar ao lugar dele, nada muda nem vai ao servidor, e soltar depois não larga
+  const antes = pedidosDeEtapa.length;
+  const ordem = await titulos(entrada);
+  await pegar();
+  await sobreProduzindo();
+  await p.keyboard.press('Escape');
+  await p.locator('.quadro-fantasma-volta').waitFor();
+  assert.equal(await p.locator('.quadro-fantasma:not(.quadro-fantasma-volta)').count(), 0, 'o card no ar desce');
+  assert.equal(await p.evaluate(() => document.documentElement.classList.contains('quadro-arrastando')), false);
+  await p.mouse.up();
+  await p.locator('.quadro-fantasma-volta').waitFor({ state: 'detached' });
+  await assentou(p);
+  assert.equal(await lugarEm(entrada).count(), 1, 'o card continua na Entrada');
+  assert.equal(await lugarEm(entrada).getAttribute('data-marca'), null);
+  assert.equal(await lugarEm(entrada).getAttribute('data-voltando'), null);
+  assert.equal(await chegadaEm(produzindo).count(), 0, 'sem a vaga na Produzindo');
+  assert.deepEqual(await titulos(entrada), ordem, 'a ordem da Entrada não muda');
+  await p.waitForTimeout(300);
+  assert.equal(pedidosDeEtapa.length, antes, `nada vai ao servidor (${pedidosDeEtapa.slice(antes)})`);
+  ok('o Esc cancela o arrasto: o card volta à Entrada, sem mudar nada');
+  assert.deepEqual(erros, []);
+  await ctx.close();
+
+  // com o movimento reduzido, a vaga aparece direto
+  {
+    const r = await abrir(m.navegador, m.url, { ...COMPUTADOR, colorScheme: 'light', reducedMotion: 'reduce' });
+    await pronto(r.p);
+    const sh = cardEm(coluna(r.p, 'promeiro:pracas/entrada'), 'Cozinha de Vó');
+    const b = await sh.locator('.prod-leve-titulo').boundingBox();
+    await r.p.mouse.move(b.x + 10, b.y + b.height / 2);
+    await r.p.mouse.down();
+    await r.p.mouse.move(b.x + 24, b.y + b.height / 2 + 6, { steps: 3 });
+    const alvo = await coluna(r.p, 'promeiro:pracas/produzindo').boundingBox();
+    await r.p.mouse.move(alvo.x + alvo.width / 2, alvo.y + 60, { steps: 8 });
+    const ch = coluna(r.p, 'promeiro:pracas/produzindo').locator('.quadro-lugar[data-chegada]');
+    await ch.waitFor();
+    assert.equal(await ch.evaluate((el) => el.closest('.vaga-y').getAnimations().filter((a) => a.playState === 'running').length), 0, 'a vaga sem animação');
+    await r.p.keyboard.press('Escape');
+    await r.p.mouse.up();
+    await r.ctx.close();
+    ok('com o movimento reduzido, a vaga aparece direto');
+  }
+
+  // no dedo (celular em pé): a vaga da Entrada fecha com o card sobre a Produzindo, e o dedo continua levando o card
+  // (o toque mira o elemento que saiu da tela: sem a trava nele, o navegador rolava a página e cancelava o arrasto)
+  {
+    cozinhaNaEntrada(m);
+    const r = await abrir(m.navegador, m.url, { ...CELULAR, colorScheme: 'light' });
+    await pronto(r.p);
+    const { produzindo, nome, card } = await umaEntradaComCard(r.p);
+    await card.scrollIntoViewIfNeeded();
+    await assentou(r.p);
+    const cx = await card.boundingBox();
+    const alvo = await produzindo.boundingBox();
+    await dedo(r.p, { x: cx.x + cx.width - 24, y: cx.y + cx.height - 8 }, {
+      segurar: 550,
+      ate: { x: alvo.x + alvo.width / 2, y: Math.min(alvo.y + 220, 800) },
+      antes: async () => {
+        await r.p.waitForFunction(() => document.querySelector('.quadro-coluna[data-sobre]')?.dataset.alvo?.endsWith('/produzindo'));
+        await produzindo.locator('.quadro-lugar[data-chegada]').waitFor();
+      },
+    });
+    await naColuna(produzindo, nome).waitFor();
+    assert.deepEqual(r.erros, []);
+    await r.p.locator('.desfazer-botao').tap();
+    await r.ctx.close();
+    ok('no dedo: com a vaga de origem fechada, o card continua no dedo e cai na Produzindo');
+  }
+}
+
 (async () => {
   const m = await montar();
   try {
-    await oCardDoFilme(m);
-    await noComputador(m);
-    await aDock(m);
-    await noCelular(m);
-    await noDedo(m);
-    await naListaEntreGrupos(m);
-    await asSetasEOSubgrupo(m);
+    const so = process.env.SO ? process.env.SO.split(',') : null;
+    for (const f of [aAuditoria, oArrastoDaAuditoria, aAuditoriaDoCard, oCardDoFilme, oCardLeveDePerto, noComputador, aDock, oIconeNoFiltro, oSubgrupoNoMenu, noCelular, noDedo, naListaEntreGrupos, asSetasEOSubgrupo]) if (!so || so.includes(f.name)) await f(m);
   } finally {
     await m.descer();
   }

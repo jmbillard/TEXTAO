@@ -1,5 +1,8 @@
-import { ehDemonstracao } from '../dados/demonstracao';
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ButtonHTMLAttributes } from 'react';
+import { demonstracao, ehDemonstracao, trocarParaPessoaDaDemo } from '../dados/demonstracao';
+import { meuEmail } from '../dados/armazenamento';
+import { PessoasDaDemo } from './PessoasDaDemo';
+import { AbrirORoteiroDaDemonstracao } from './RoteiroDaDemonstracao';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ButtonHTMLAttributes } from 'react';
 import type { Meta, SugestaoRedator } from '../modelo/tipos';
 import type { EstadoDoRedator } from '../modelo/redator';
 import { IconeDoSeletor } from './IconeDoSeletor';
@@ -10,7 +13,7 @@ import { Icone, LogoDoTrello } from './icones';
 import { RABISCO } from './cena';
 import { useEstiloVisual } from './EstiloVisual';
 import { BolasDoLogo } from './Enfeites';
-import { EscolhaNoBalao } from './BalaoDeEscolha';
+import { EscolhaNoBalao, useFecharFora } from './BalaoDeEscolha';
 import { riscoDoEstilo } from '../modelo/estiloVisual';
 
 /** Os traços do círculo à caneta (viewBox 0 0 64 44, pathLength 1): a contagem de artes da fila e o pôster da prévia. */
@@ -41,8 +44,8 @@ export function Riscado({ children, traco = 0, className = '' }: { children: Rea
 const TRACO_RETO = 'M2 7 H98';
 
 /**
- * O rabisco sob o que está escolhido (#171): a aba (`AbaComRabisco`), o caminho do topo, o critério e a forma das
- * agendas. Uma peça só, com a forma por estilo dentro dela (#292, `riscoDoEstilo`): à mão no
+ * O rabisco sob o caminho aberto do topo (#171), e só nele: as abas de dentro da página (a `AbaDaLista`, as
+ * `AbasDeTexto`) não levam rabisco. Uma peça só, com a forma por estilo dentro dela (#292, `riscoDoEstilo`): à mão no
  * Clássico (o `RABISCO`), nenhum no Gradientes (o escolhido fica na cor e no peso) e a linha reta no Careta, no Retrô
  * 8-bit e no Cyberpunk (a cor e o brilho de cada um no CSS do estilo). A forma vai em `data-risco`. Quem usa dá a classe
  * (a medida e o lugar ficam no CSS de quem usa).
@@ -107,9 +110,10 @@ export function BolinhaDeAviso({ rotulo, className = '' }: { rotulo?: string; cl
  * sigla, sem o número e sem o ×, com o nome no title e no aria-label; ligado, preto como a pílula.
  * @param n o número (quantos o filtro mostra); null sem número
  */
-export function PilulaDeFiltro({ ligado, n = null, alternar, quadrado, children }: { ligado: boolean; n?: number | null; alternar: () => void; quadrado?: string; children: React.ReactNode }) {
+export function PilulaDeFiltro({ ligado, n = null, alternar, quadrado, rotulo, children }: { ligado: boolean; n?: number | null; alternar: () => void; quadrado?: string; /** o nome para o leitor de tela, quando a pílula mostra só um ícone (a praça, #560) */ rotulo?: string; children: React.ReactNode }) {
+  const nome = quadrado ?? rotulo;
   return (
-    <button type="button" className={quadrado ? 'cfg-filtro quadrado' : 'cfg-filtro'} aria-pressed={ligado} onClick={alternar} {...(quadrado ? { 'aria-label': quadrado, title: quadrado } : {})}>
+    <button type="button" className={quadrado ? 'cfg-filtro quadrado' : 'cfg-filtro'} aria-pressed={ligado} onClick={alternar} {...(nome ? { 'aria-label': nome, title: nome } : {})}>
       {children}
       {n !== null && !quadrado && <b>{n}</b>}
     </button>
@@ -623,18 +627,61 @@ export function MarcaDoTopo({ hoje }: { hoje?: () => void }) {
       )}
     </h1>
     <EtiquetaDaDemo />
+    <AbrirORoteiroDaDemonstracao />
     </>
   );
 }
 
 /** A etiqueta "demonstração" (#428), ao lado do logo em toda barra do topo: só na instância de demonstração (DEMO=1),
-    para ninguém confundir com o PROMeiro de verdade. */
-export function EtiquetaDaDemo() {
+    para ninguém confundir com o PROMeiro de verdade. Com alguém dentro, é também o botão de trocar de pessoa (#577): o
+    clique abre a lista das pessoas (a `PessoasDaDemo`, a mesma da entrada) e a escolhida entra, no Hoje dela. Na tela de
+    entrar (`comTroca={false}`), só diz que é uma demonstração.
+    @param atual o e-mail da pessoa de agora (o do /api/eu, por padrão)  @param trocar a troca (a do servidor, por
+    padrão) */
+export function EtiquetaDaDemo({ comTroca = true, atual = meuEmail(), trocar = trocarParaPessoaDaDemo }: { comTroca?: boolean; atual?: string; trocar?: (pessoa: string, tela: string) => Promise<void> }) {
+  const [aberta, setAberta] = useState(false);
+  const [trocando, setTrocando] = useState(false);
+  const caixa = useRef<HTMLSpanElement>(null);
+  const botao = useRef<HTMLButtonElement>(null);
+  // o foco que estava na lista volta à etiqueta, para o teclado não se perder
+  const fechar = useCallback(() => {
+    if (caixa.current?.contains(document.activeElement)) botao.current?.focus();
+    setAberta(false);
+  }, []);
+  useFecharFora(caixa, aberta, fechar);
+  const pessoas = demonstracao()?.pessoas ?? [];
   if (!ehDemonstracao()) return null;
-  return (
-    <span className="etiqueta-da-demo" title="Esta é a instância de demonstração: os dados são fictícios" aria-label="demonstração">
+  const texto = (
+    <>
       <span className="etiqueta-da-demo-longa">demonstração</span>
       <span className="etiqueta-da-demo-curta">demo</span>
+    </>
+  );
+  if (!comTroca || !pessoas.length)
+    return (
+      <span className="etiqueta-da-demo" title="Esta é a instância de demonstração: os dados são fictícios" aria-label="demonstração">
+        {texto}
+      </span>
+    );
+  return (
+    <span className="troca-da-demo" ref={caixa}>
+      <button ref={botao} type="button" className="etiqueta-da-demo" aria-haspopup="dialog" aria-expanded={aberta} aria-label="demonstração: trocar de pessoa" title="Demonstração, com dados fictícios: trocar de pessoa" onClick={() => setAberta((v) => !v)}>
+        {texto}
+      </button>
+      {aberta && (
+        <div className="troca-da-demo-lista" role="dialog" aria-label="Trocar de pessoa">
+          <span className="rotulo">Trocar de pessoa</span>
+          <PessoasDaDemo
+            pessoas={pessoas}
+            atual={atual}
+            desligada={trocando}
+            escolher={(p) => {
+              setTrocando(true);
+              trocar(p.email, '#/').catch(() => setTrocando(false));
+            }}
+          />
+        </div>
+      )}
     </span>
   );
 }
@@ -1250,21 +1297,20 @@ export function EscolhaDeNome({ rotulo, valor, opcoes, mudar, semente, palpite, 
 }
 
 /** Uma aba das listas com abas (os Cadastros, os Roteiros, #189). */
-export type AbaDaLista = { ativa: boolean; total: number; abrir: () => void };
+export type EstadoDaAba = { ativa: boolean; total: number; abrir: () => void };
 /**
- * A aba com o rabisco (#171): fechada, o ícone e o número pequeno (o nome no title e no aria-label, #226); ativa, o
- * nome com o número em laranja e o rabisco que se escreve embaixo (`abas-cad`). A mesma nos Cadastros e nos Roteiros
- * (#189).
+ * A aba de dentro da página (#189): fechada, o ícone e o número pequeno em `--tinta2` (o nome no title e no
+ * aria-label, #226); ativa, o ícone, o nome e o número na cor do texto, no peso (`abas-cad`). Sóbria: sem rabisco e
+ * sem laranja, que ficam só nos caminhos do topo.
  * @param mostrarNome o nome também com a aba fechada (as abas com texto, sem ícone que as diga)
  */
-export function AbaComRabisco({ nome, icone, aba, classe, mostrarNome = false }: { nome: string; icone?: React.ReactNode; aba: AbaDaLista; classe?: string; mostrarNome?: boolean }) {
+export function AbaDaLista({ nome, icone, aba, classe, mostrarNome = false }: { nome: string; icone?: React.ReactNode; aba: EstadoDaAba; classe?: string; mostrarNome?: boolean }) {
   return (
     <button role="tab" className={classe} aria-selected={aba.ativa} title={aba.ativa || mostrarNome ? undefined : nome} aria-label={aba.ativa || mostrarNome ? undefined : `${nome} ${aba.total}`} onClick={aba.abrir}>
       {icone && <IconeDoSeletor escolhido={aba.ativa}>{icone}</IconeDoSeletor>}
       {aba.ativa ? (
         <span className="rot">
           {nome} <b>{aba.total}</b>
-          <Rabisco />
         </span>
       ) : mostrarNome ? (
         <span className="rot-fechada">

@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
-const { checksVerdes } = require('../coerencia.cjs');
+const { semCheckVerde, semUnha } = require('../coerencia.cjs');
 const { COMPUTADOR, DEDO, LIA, filtroDaTela, filtrosDaTela, visualizacao, abrir, assentou, capturar, cardDe, coluna, devices, dm, gravarMovimento, ha, movimento, passamDaBorda, quieta, semRolagemDeLado } = require('./comum.cjs');
 const { esquemasDaRodada, variantes, esquemaDe, ESTILOS } = require('../variantes.cjs');
 
@@ -45,10 +45,7 @@ async function asVisoes(navegador, url, db, api) {
       { id: 'lista', marcada: false, nome: 'Lista', title: true, nomeAVista: false, icone: true },
       { id: 'kanban', marcada: true, nome: 'Kanban', title: true, nomeAVista: true, icone: true },
     ]);
-    assert.deepEqual(await seletor(p, 'dock-colunas', 'colunas'), [
-      { id: 'trello', marcada: true, nome: 'Trello', title: true, nomeAVista: true, icone: true },
-      { id: 'promeiro', marcada: false, nome: 'PROMeiro', title: true, nomeAVista: false, icone: true },
-    ]);
+    assert.equal(await p.locator('.dock-colunas').count(), 0, 'sem o seletor das colunas');
     assert.equal(await p.locator('.prod-agrupamento').count(), 0, '#520: sem o agrupamento na tela da arte');
     assert.ok(await semUnha(p));
     await capturar(p, `70-kanban-${nome}`);
@@ -61,7 +58,7 @@ async function asVisoes(navegador, url, db, api) {
     await lista(p).waitFor();
     await quieta(p);
     if (tema === 'light') assert.ok((await movimento(p)).some((x) => x.startsWith('deslize')), 'trocar a visualização leva os cards para o lugar novo');
-    assert.equal(await opcao(p, 'lista').locator('.icone-do-seletor[data-escolhido]').count(), 1, 'o ícone escolhido dá o pulinho');
+    assert.equal(await opcao(p, 'lista').locator('.icone-do-seletor[data-pula]').count(), 1, 'o ícone escolhido dá o pulinho');
     assert.ok(await semUnha(p));
     assert.deepEqual(await passamDaBorda(p), [], 'na Lista, nada passa da borda do card');
     await capturar(p, `76-lista-${nome}`);
@@ -237,7 +234,7 @@ async function oAvisoDosFiltros(navegador, url, db, api) {
           });
           assert.ok(forma.noQuadro && forma.dentro, `${nome}: o aviso no lugar do quadro (${JSON.stringify(forma)})`);
           await semRolagemDeLado(p, `${nome}, com o aviso`);
-          assert.deepEqual(await checksVerdes(p), [], `${nome}: nada de check verde`);
+          await semCheckVerde(p, `${nome}`);
           // o desligar: tudo de novo, na hora, e o filtro desligado
           await aviso(p).getByRole('button', { name: 'desligar o filtro' }).click();
           await aviso(p).waitFor({ state: 'detached' });

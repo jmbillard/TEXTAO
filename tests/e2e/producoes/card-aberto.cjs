@@ -2,8 +2,8 @@
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
-const { letraAMao, textosInclinados, checksVerdes, riscosRetos, rolagemNosCantos, sobreposicoes } = require('../coerencia.cjs');
-const { CAPTURAS, COMPUTADOR, DEDO, DIA, EDU, LIA, PDF_DE_MENTIRA, VIDEO, VOCAB, abrir, abrirOTempo, agora, assentou, calmo, capturar, capturarOCardEm, card, cardDe, devices, dm, frasesDoTempo, ladoALado, nomeDoDia, semRolagemDeLado, textos } = require('./comum.cjs');
+const { areaDeToque, contrasteNoFundo, letraAMao, textosInclinados, riscosRetos, rolagemNosCantos, sobreposicoes, semCheckVerde } = require('../coerencia.cjs');
+const { montar, CAPTURAS, COMPUTADOR, DEDO, DIA, EDU, LIA, PDF_DE_MENTIRA, VIDEO, VOCAB, abrir, abrirOTempo, agora, assentou, calmo, capturar, designersDe, INDO, capturarOCardEm, card, cardDe, devices, dm, frasesDoTempo, ladoALado, nomeDoDia, semRolagemDeLado, textos } = require('./comum.cjs');
 const { esquemasDaRodada, temasDaRodada } = require('../variantes.cjs');
 
 /**
@@ -31,7 +31,7 @@ const esperarAsArtes = (c, texto) =>
   c
     .locator(`.prod-lista-artes ul[aria-label="${texto}"]`)
     .or(c.locator('.prod-artes', { hasText: texto }))
-    // #520: no card leve, a conta da barra ("1/2")
+    // #520: no card leve, a conta da barra ("1 de 2", #569)
     .or(c.locator('.barra-das-artes-conta', { hasText: new RegExp(`^${texto.replace(/ artes?$/, '')}$`) }))
     .waitFor();
 
@@ -57,7 +57,7 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
         return animar.call(this, quadros, op);
       };
     });
-    await festa.locator('.prod-atracao, .prod-leve-atracao').first().click();
+    await festa.locator('.prod-atracao, .prod-claquete-texto').first().click();
     const painel = p.getByRole('dialog');
     await painel.waitFor();
     // (no modo estrito do React o efeito roda duas vezes: vale a última animação, a que fica)
@@ -80,11 +80,37 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
     // as artes: a bolinha laranja numerada e o fogo (o Roteiro ligado)
     assert.deepEqual(await textos(painel.locator('.pa-arte .num')), ['1']);
     const bolinha = await painel.locator('.pa-arte .b').first().evaluate((e) => getComputedStyle(e).backgroundColor);
-    const laranja = await p.evaluate(() => { const d = document.createElement('i'); d.style.color = 'var(--ultra)'; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return c; });
+    // o destaque puxado 8% para a tinta (auditoria do card, 12/12/2026, F7): o número branco passa de 4,5:1 no claro
+    const laranja = await p.evaluate(() => { const d = document.createElement('i'); d.style.backgroundColor = 'color-mix(in srgb, var(--ultra) 92%, var(--tinta))'; document.body.append(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; });
     assert.equal(bolinha, laranja, 'a bolinha é laranja');
+    const numero = await contrasteNoFundo(painel.locator('.pa-arte .b .num').first(), { contra: '.b' });
+    assert.ok(numero >= 4.5, `o número da bolinha com ${numero}:1`);
     await painel.locator('.pa-arte .cx').first().waitFor();
     // a linha do tempo começa fechada
     assert.equal(await painel.getByRole('button', { name: 'Linha do tempo', exact: true }).getAttribute('aria-expanded'), 'false', 'a linha do tempo começa fechada');
+    // 12/12: os títulos que abrem e fecham as seções (ícone, texto e setinha) na cor de destaque, 4,5:1 sobre o fundo do card
+    const contrasteDosTitulos = await painel.locator('.cu-rotulo h3 button[aria-expanded]').evaluateAll((botoes) => {
+      const ler = (c) => c.match(/[\d.]+/g).slice(0, 3).map(Number);
+      const lum = (rgb) => rgb.map((v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0);
+      const fundo = ler(getComputedStyle(document.querySelector('.card-aberto')).backgroundColor);
+      const ultra = getComputedStyle(document.documentElement).getPropertyValue('--ultra').trim();
+      return botoes.map((b) => {
+        const cor = getComputedStyle(b).color;
+        const [x, y] = [lum(ler(cor)), lum(fundo)].sort((m, n) => n - m);
+        return { nome: b.textContent.trim(), cor, ratio: (x + 0.05) / (y + 0.05), ultra };
+      });
+    });
+    assert.ok(contrasteDosTitulos.length >= 3, `${nome}: os títulos das seções estão na tela`);
+    for (const t of contrasteDosTitulos) assert.ok(t.ratio >= 4.5, `${nome}: o título "${t.nome}" na cor de destaque com 4,5:1 (deu ${t.ratio.toFixed(2)}, ${t.cor})`);
+    assert.equal(new Set(contrasteDosTitulos.map((t) => t.cor)).size, 1, `${nome}: todos os títulos na mesma cor`);
+    const tituloCaminhos = painel.getByRole('button', { name: 'Caminhos', exact: true });
+    await tituloCaminhos.focus();
+    await p.keyboard.press('Shift+Tab');
+    await p.keyboard.press('Tab');
+    assert.equal(await tituloCaminhos.evaluate((b) => getComputedStyle(b).textDecorationLine), 'underline', `${nome}: o título sublinha no foco do teclado`);
+    await p.mouse.move(0, 0);
+    await p.evaluate(() => document.activeElement?.blur());
+    assert.equal(await tituloCaminhos.evaluate((b) => getComputedStyle(b).textDecorationLine), 'none', `${nome}: sem sublinhado parado`);
     if (tema === 'light') {
       // a atração: a busca do cadastro
       await painel.getByRole('button', { name: 'Atração' }).click();
@@ -94,7 +120,7 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
       await festa.locator('.prod-atracao, .prod-leve-atracao', { hasText: 'Domingo Show' }).waitFor();
       // o prazo (#222): o balão do prazo (o mesmo do card), o quinto dia, às 18h; #293: com o histórico, o balão abre
       // pelo calendário ao lado da sugestão, que fica no topo da lista (os dias são os botões com o dia no valor)
-      await painel.getByRole('button', { name: /^(sem prazo|definir o prazo|Escolher o prazo)$/ }).click();
+      await painel.getByRole('button', { name: /^(sem prazo|definir o prazo|outro dia)$/ }).click();
       const balao = p.getByRole('dialog', { name: /^Prazo de Festa na Praça/ });
       const dia = balao.locator('li button[data-valor^="20"]').nth(4);
       const rotulo = `${await nomeDoDia(dia)} · 18h`;
@@ -151,18 +177,20 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
     // a Novela: marcar, apagar, desfazer e "+ arte", com o checklist do card espelhando
     chamadasAoTrello.splice(0);
     const novela = cardDe(p, 'Novela Sinfonia');
-    await novela.locator('.prod-atracao, .prod-leve-atracao').first().click();
+    await novela.locator('.prod-atracao, .prod-claquete-texto').first().click();
     await painel.locator('.pa-arte').first().waitFor();
     assert.deepEqual(await textos(painel.locator('.pa-arte .txt')), tema === 'light' ? ['HOJE', 'AMANHÃ'] : ['HOJE', 'AMANHÃ', 'VINHETA 5"']);
     // #174: a Novela não tem Roteiro, e toda arte tem o fogo do mesmo jeito (começa na vela)
     const fogos = () => painel.locator('.pa-arte').evaluateAll((l) => l.map((e) => e.querySelector('.cx .fogo')?.getAttribute('class') ?? 'sem fogo'));
     assert.deepEqual(await fogos(), tema === 'light' ? ['fogo n1', 'fogo n1'] : ['fogo n1', 'fogo n2', 'fogo n1'], `${nome}: o fogo em todas as artes da Novela, sem Roteiro`);
-    await asColunasDasArtes(painel, nome, chamadasAoTrello, db, () => novela.locator('.prod-atracao, .prod-leve-atracao').first().click());
+    await asColunasDasArtes(painel, nome, chamadasAoTrello, db, () => novela.locator('.prod-atracao, .prod-claquete-texto').first().click());
     if (tema === 'light') {
       await painel.locator('.pa-arte', { hasText: 'HOJE' }).locator('button.b').click();
       await painel.locator('.pa-arte.marcada .riscado-mao').waitFor();
-      assert.equal((await painel.locator('.cu-secao[data-secao="artes"] .cu-conta').textContent()).trim(), '1 de 2');
-      await esperarAsArtes(novela, '1/2 artes');
+      // #565: marcar a arte tem a caixinha do desfazer, como a alteração
+      await p.locator('.desfazer', { hasText: 'Pronta: HOJE' }).waitFor();
+      assert.equal((await painel.locator('.cu-secao[data-secao="artes"] .cu-rotulo .cu-conta').textContent()).trim(), '1 de 2');
+      await esperarAsArtes(novela, '1 de 2 artes');
       // apagar: a linha recolhe; o "Desfazer" traz de volta
       await painel.locator('.pa-arte', { hasText: 'AMANHÃ' }).hover();
       await passaPelaVaga(p, 'saindo', '.pa-arte', 'AMANHÃ', () => painel.getByRole('button', { name: 'Apagar AMANHÃ' }).click());
@@ -173,13 +201,13 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
       assert.ok(!lugar.dentro && lugar.meio < 2 && lugar.baixo >= 14 && lugar.baixo <= 26, `a caixinha do apagar no lugar das outras (${JSON.stringify(lugar)})`);
       await capturar(p, `22-card-aberto-${nome}-apagou`);
       await passaPelaVaga(p, 'entrando', '.pa-arte', 'AMANHÃ', () => p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click());
-      await esperarAsArtes(novela, '1/2 artes');
+      await esperarAsArtes(novela, '1 de 2 artes');
       // "+ arte"
       await painel.getByRole('button', { name: '+ arte' }).click();
       await painel.getByRole('textbox', { name: 'O nome da arte nova' }).fill('vinheta 5"');
       await p.keyboard.press('Enter');
       await painel.locator('.pa-arte', { hasText: 'VINHETA 5"' }).waitFor();
-      await esperarAsArtes(novela, '1/3 artes');
+      await esperarAsArtes(novela, '1 de 3 artes');
       // #174: a arte nova também tem fogo; o clique no da AMANHÃ sobe um nível, guardado na Produção
       await painel.locator('.pa-arte', { hasText: 'VINHETA 5"' }).locator('.cx .fogo.n1').waitFor();
       await painel.locator('.pa-arte', { hasText: 'AMANHÃ' }).locator('.cx').click();
@@ -226,6 +254,48 @@ async function oCardAberto(navegador, url, chamadasAoTrello, db) {
     const caixa = await painel.boundingBox();
     assert.ok(caixa.x <= 1 && Math.abs(caixa.width - 390) <= 1, `celular ${nome}: a tela toda (${JSON.stringify(caixa)})`);
     await semRolagemDeLado(cel.p, `celular ${nome} com o card aberto`);
+    // F8: no toque, os alvos do card aberto têm 44 px (a margem negativa guarda a altura das linhas)
+    const alturaAntes = await painel.locator('.card-aberto-rolar').evaluate((e) => e.scrollHeight).catch(() => 0);
+    for (const [seletor, o] of [['.cdc-acao', 'o copiar, o lápis e o "+" dos caminhos'], ['.cu-rotulo h3 button', 'o título da seção'], ['.botao-de-incluir', 'o "+ descrição", o "+ arte" e o "+ alteração"']]) {
+      const caixas = await painel.locator(seletor).evaluateAll((es) => es.filter((e) => e.getClientRects().length).map((e) => { const r = e.getBoundingClientRect(); return [r.width, r.height]; }));
+      assert.ok(caixas.length > 0 && caixas.every(([w, h]) => w >= DEDO && h >= DEDO), `celular ${nome}: ${o} com 44px (${JSON.stringify(caixas)})`);
+    }
+    // a bolinha da arte continua de 22 px, e a área de toque em volta dela chega a 44 px
+    const bolinha = await painel.locator('.pa-arte button.b').first().evaluate((e) => {
+      const r = e.getBoundingClientRect();
+      const acerta = (dx, dy) => document.elementFromPoint(r.x + r.width / 2 + dx, r.y + r.height / 2 + dy) === e;
+      return { lado: r.width, cantos: [acerta(-20, -20), acerta(20, -20), acerta(-20, 20), acerta(20, 20)] };
+    });
+    assert.ok(bolinha.lado <= 24, `celular ${nome}: o desenho da bolinha da arte não cresce (${bolinha.lado})`);
+    assert.deepEqual(bolinha.cantos, [true, true, true, true], `celular ${nome}: a bolinha da arte toca num quadrado de 44px`);
+    // a auditoria do card (12/12/2026, F1): a área de toque de verdade (o elementFromPoint, com o ::after e sem o vizinho
+    // que fica por cima) do menu da etapa, dos "+ …", da bolinha de marcar e, em cada arte, da pessoa, da complexidade e
+    // da IA. O desenho fica o mesmo: a pessoa continua no círculo de 28 px
+    const alvosDoToque = [['.cu-status', 'o menu da etapa'], ['.botao-de-incluir', 'os "+ …"'], ['.pa-arte button.b', 'a bolinha de marcar'], ['button.pa-bolinhas-da-arte', 'a pessoa da arte'], ['.pa-arte .cx', 'a complexidade'], ['.pa-arte .pa-ia', 'a IA'], ['.cu-caminhos-vazio .botao-texto', 'o "digitar à mão"']];
+    const curtos = [];
+    for (const [seletor, o] of alvosDoToque) {
+      const ls = (await painel.locator(seletor).all()).filter(Boolean);
+      if (!ls.length && seletor !== '.cu-caminhos-vazio .botao-texto') curtos.push(`${o}: nenhum`);
+      for (const l of ls) {
+        if (!(await l.isVisible())) continue;
+        const a = await areaDeToque(l);
+        if (a.w < DEDO || a.h < DEDO) curtos.push(`${o}: ${a.w}x${a.h}`);
+      }
+    }
+    assert.deepEqual(curtos, [], `celular ${nome}: os alvos do card aberto com 44 px de área de verdade`);
+    const pessoaDaArte = await painel.locator('button.pa-bolinhas-da-arte').first().evaluate((e) => { const cs = getComputedStyle(e); return { clip: cs.backgroundClip, dentro: e.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) }; });
+    assert.deepEqual(pessoaDaArte, { clip: 'content-box', dentro: 28 }, `celular ${nome}: o fundo da pessoa da arte no círculo de 28 px`);
+    assert.ok(Math.abs((await painel.locator('.card-aberto-rolar').evaluate((e) => e.scrollHeight).catch(() => 0)) - alturaAntes) <= 1, `celular ${nome}: a altura do card não muda com os alvos`);
+    // #565: tocar na bolinha marca com a caixinha do desfazer, e a complexidade, a IA e o lápis ficam onde estavam
+    const linhaDaArte = painel.locator('.cu-artes:not(.cu-alteracoes) li.pa-arte').first();
+    const colunas = () => linhaDaArte.evaluate((l) => ['.cx', '.pa-ia', '.tirar-arte'].map((s) => Math.round(l.querySelector(s)?.getBoundingClientRect().left ?? -1)));
+    const [antesDeMarcar, marcadaAntes] = [await colunas(), await linhaDaArte.evaluate((l) => l.classList.contains('marcada'))];
+    await linhaDaArte.locator('button.b').tap();
+    await cel.p.locator('.desfazer', { hasText: marcadaAntes ? 'Voltou a fazer:' : 'Pronta:' }).waitFor();
+    await assentou(cel.p);
+    assert.deepEqual(await colunas(), antesDeMarcar, `celular ${nome}: ao marcar, a complexidade, a IA e o lápis não mudam de lugar`);
+    await cel.p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).tap();
+    await cel.p.waitForFunction(([s, m]) => document.querySelector(s)?.classList.contains('marcada') === m, ['[role="dialog"] .cu-artes:not(.cu-alteracoes) li.pa-arte', marcadaAntes]);
     const fechar = await painel.getByRole('button', { name: 'Fechar a Produção' }).boundingBox();
     assert.ok(fechar.width >= DEDO && fechar.height >= DEDO, 'o X no tamanho do dedo');
     await abrirOTempo(painel, true);
@@ -262,7 +332,7 @@ async function filmarOCardAberto(navegador, url, db) {
   await p.waitForTimeout(1200);
   const painel = p.getByRole('dialog');
   // abrir a Festa (cresce do card), o fogo, a linha do tempo, fechar (volta para o card)
-  await cardDe(p, 'Festa na Praça').locator('.prod-atracao, .prod-leve-atracao').first().click();
+  await cardDe(p, 'Festa na Praça').locator('.prod-atracao, .prod-claquete-texto').first().click();
   await p.waitForTimeout(900);
   await painel.locator('.pa-arte .cx').first().click();
   await p.waitForTimeout(900);
@@ -273,7 +343,7 @@ async function filmarOCardAberto(navegador, url, db) {
   await p.keyboard.press('Escape');
   await p.waitForTimeout(900);
   // a Novela: riscar, apagar, desfazer, voltar a fazer
-  await cardDe(p, 'Novela Sinfonia').locator('.prod-atracao, .prod-leve-atracao').first().click();
+  await cardDe(p, 'Novela Sinfonia').locator('.prod-atracao, .prod-claquete-texto').first().click();
   await p.waitForTimeout(900);
   await painel.locator('.pa-arte', { hasText: 'AMANHÃ' }).locator('button.b').click();
   await p.waitForTimeout(1200);
@@ -403,13 +473,13 @@ async function aRevisaoInformativa(navegador, url, db, api, chamadasAoTrello, it
       // nada se sobrepõe, nenhum risco reto, nada de check verde, sem rolar para o lado
       assert.deepEqual(await sobreposicoes(p, regras), [], `${onde} (${tema}): nada se sobrepõe`);
       assert.deepEqual(await riscosRetos(p), [], `${onde} (${tema}): os riscos à mão`);
-      assert.deepEqual(await checksVerdes(p), [], `${onde} (${tema}): nada de check verde`);
+      await semCheckVerde(p, `${onde} (${tema})`);
       assert.deepEqual([...(await letraAMao(p)), ...(await textosInclinados(p))], [], `${onde} (${tema}): nada de check verde · sem letra à mão nem texto torto (#262)`);
       assert.deepEqual(await rolagemNosCantos(p), [], `#254, a barra fora do canto: ${`${onde} (${tema}): nada de check verde`}`);
       await semRolagemDeLado(p, `${onde} (${tema})`);
       // #548: o uso de IA da arte (o do Roteiro) na revisão, com o número, só para ler
       const iaNaRevisao = p.locator('.pa-arte', { hasText: 'HOJE' }).first().locator('.pa-ia');
-      assert.equal(await iaNaRevisao.getAttribute('aria-label'), 'uso de IA: 3 de 4', `${onde} (${tema}): o uso de IA na revisão`);
+      assert.equal(await iaNaRevisao.getAttribute('aria-label'), 'uso de IA: nível 3 de 4', `${onde} (${tema}): o uso de IA na revisão`);
       assert.ok(await iaNaRevisao.isDisabled(), `${onde} (${tema}): na revisão, a IA só para ler`);
       assert.equal(await iaNaRevisao.locator('svg.ia.n3').count(), 1, `${onde} (${tema}): a estrela do nível 3`);
       assert.equal(await iaNaRevisao.evaluate((b) => getComputedStyle(b.querySelector('svg')).opacity), '1', `${onde} (${tema}): sem clique, o nível na cor`);
@@ -459,11 +529,11 @@ async function aRevisaoInformativa(navegador, url, db, api, chamadasAoTrello, it
   await p.keyboard.press('Enter');
   await p.waitForFunction(() => !document.querySelector('.topo .trilha')?.textContent?.includes('A FESTA DA PRAÇA'), null, { timeout: 5000 });
 
-  // #248: as Artes num bloco só, "Do pedido" e "Alterações", a pronta riscada e o contador de todas ("N de M prontas")
+  // #248: as Artes num bloco só, "Do pedido" e "Alterações", a pronta riscada e o contador de todas ("N de M", #569)
   const blocoDasArtes = p.locator('aside.lado .artes-da-revisao');
   await blocoDasArtes.waitFor({ timeout: 5000 });
   assert.deepEqual((await blocoDasArtes.locator('.ar-cab > b').allTextContents()).map((t) => t.trim()), ['Do pedido', 'Alterações'], 'Do pedido e Alterações');
-  assert.match(await blocoDasArtes.locator('.ar-conta').innerText(), /^\d+ de \d+ prontas?$/, 'o contador de todas');
+  assert.match(await blocoDasArtes.locator('.ar-conta').innerText(), /^\d+ de \d+$/, 'o contador de todas');
   assert.equal(await p.locator('.info-da-revisao .ir-alteracoes').count(), 0, 'sai o bloco Alterações separado');
   // a alteração na revisão: a lista própria e o checklist do Trello com "ALTERAÇÃO: "
   const antes = chamadasAoTrello.length;
@@ -557,7 +627,7 @@ async function oChecklistEOTexto({ p, db, api, chamadasAoTrello, itensDe, ID, pr
   // lista toda riscada, sem a contagem
   const antesDaEntrega = itensDe(card(2)).map((i) => `${i.name}=${i.state}`);
   const contaAntes = (await blocoDasArtes.locator('.ar-conta').innerText()).trim();
-  assert.match(contaAntes, /^\d+ de \d+ prontas?$/);
+  assert.match(contaAntes, /^\d+ de \d+$/);
   antes = chamadasAoTrello.length;
   const r = await fetch(`${api}/producoes/etapa`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify({ producao, etapa: 'entregue' }) });
   assert.equal(r.status, 200, `entregar: ${await r.text()}`);
@@ -572,7 +642,7 @@ async function oChecklistEOTexto({ p, db, api, chamadasAoTrello, itensDe, ID, pr
   const volta = await fetch(`${api}/producoes/etapa`, { method: 'POST', headers: { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' }, body: JSON.stringify({ producao, etapa: 'entrada' }) });
   assert.equal(volta.status, 200, `voltar: ${await volta.text()}`);
   await recarregar();
-  await p.waitForFunction(() => /^(\d+) de (\d+) prontas?$/.test(document.querySelector('.artes-da-revisao .ar-conta')?.textContent?.trim() ?? ''), null, { timeout: 10000 });
+  await p.waitForFunction(() => /^(\d+) de (\d+)$/.test(document.querySelector('.artes-da-revisao .ar-conta')?.textContent?.trim() ?? ''), null, { timeout: 10000 });
   assert.equal((await blocoDasArtes.locator('.ar-conta').innerText()).trim(), contaAntes, 'a mesma contagem de antes da entrega');
   await capturar(p, 'revisao-382-de-volta-com-a-contagem');
 }
@@ -695,7 +765,7 @@ async function asColunasDasArtes(painel, nome, chamadasAoTrello, db, abrirDeNovo
   for (const ia of await ias.all()) {
     assert.ok(!(await ia.isDisabled()), `${nome}: a designer muda a IA`);
     assert.equal(await ia.getAttribute('data-dica'), 'Uso de IA: sem IA');
-    assert.equal(await ia.getAttribute('aria-label'), 'uso de IA: 0 de 4');
+    assert.equal(await ia.getAttribute('aria-label'), 'uso de IA: sem IA');
     assert.equal(await ia.locator('svg.ia.n0').count(), 1, `${nome}: sem IA, o brilho apagado`);
     assert.equal((await ia.locator('.numero-do-nivel').innerText()).trim(), '0', `${nome}: o número do nível da IA`);
   }
@@ -758,10 +828,10 @@ async function asColunasDasArtes(painel, nome, chamadasAoTrello, db, abrirDeNovo
   const chave = (await secao.locator('.pa-arte').first().getAttribute('data-arte')).toUpperCase();
   await primeira().click();
   await primeira().locator('.entra svg.ia.n1').waitFor();
-  assert.equal(await primeira().getAttribute('aria-label'), 'uso de IA: 1 de 4');
+  assert.equal(await primeira().getAttribute('aria-label'), 'uso de IA: nível 1 de 4');
   assert.equal((await primeira().locator('.numero-do-nivel').innerText()).trim(), '1', `${nome}: o número muda com o clique`);
   await primeira().click();
-  await painel.page().waitForFunction(() => document.querySelector('[role="dialog"] .pa-arte .pa-ia')?.getAttribute('aria-label') === 'uso de IA: 2 de 4');
+  await painel.page().waitForFunction(() => document.querySelector('[role="dialog"] .pa-arte .pa-ia')?.getAttribute('aria-label') === 'uso de IA: nível 2 de 4');
   await painel.page().waitForTimeout(300);
   assert.deepEqual(iaDaNovela(), { [chave]: 2 }, `${nome}: o uso de IA da Novela fica na Produção`);
   assert.equal(chamadasAoTrello.length, chamadas, `${nome}: o clique na IA não chama o Trello`);
@@ -772,12 +842,12 @@ async function asColunasDasArtes(painel, nome, chamadasAoTrello, db, abrirDeNovo
   await abrirDeNovo();
   await primeira().waitFor();
   chamadasAoTrello.splice(antesDeRecarregar);
-  assert.equal(await primeira().getAttribute('aria-label'), 'uso de IA: 2 de 4', `${nome}: o uso de IA depois de recarregar`);
+  assert.equal(await primeira().getAttribute('aria-label'), 'uso de IA: nível 2 de 4', `${nome}: o uso de IA depois de recarregar`);
   assert.equal(await primeira().locator('svg.ia.n2').count(), 1);
   // até o 4 e, depois dele, de volta a sem IA (nada fica guardado)
   for (const n of [3, 4, 0]) {
     await primeira().click();
-    await p.waitForFunction((r) => document.querySelector('[role="dialog"] .pa-arte .pa-ia')?.getAttribute('aria-label') === r, `uso de IA: ${n} de 4`);
+    await p.waitForFunction((r) => document.querySelector('[role="dialog"] .pa-arte .pa-ia')?.getAttribute('aria-label') === r, n ? `uso de IA: nível ${n} de 4` : 'uso de IA: sem IA');
   }
   await p.waitForTimeout(300);
   assert.deepEqual(iaDaNovela(), {}, `${nome}: depois do 4, sem IA`);
@@ -786,7 +856,7 @@ async function asColunasDasArtes(painel, nome, chamadasAoTrello, db, abrirDeNovo
 /** As regras do card numa captura (#260). */
 async function conferirOCard({ p, painel, nome, funcao, estado, celular }) {
   assert.deepEqual(await rolagemNosCantos(p), [], `${nome}: nenhuma barra de rolagem sobre canto arredondado`);
-  assert.deepEqual(await checksVerdes(p), [], `${nome}: nenhum check verde`);
+  await semCheckVerde(p, `${nome}`);
   assert.deepEqual([...(await letraAMao(p)), ...(await textosInclinados(p))], [], `${nome}: nenhum check verde · sem letra à mão nem texto torto (#262)`);
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${nome}: nada rola para o lado`);
   const unhas = await painel.evaluate((raiz) => [...raiz.querySelectorAll('*')].filter((e) => { const c = getComputedStyle(e); return parseFloat(c.borderLeftWidth) > 1 || /inset \d{2,}px 0/.test(c.boxShadow) || parseFloat(c.borderInlineStartWidth) > 1; }).map((e) => e.className));
@@ -814,6 +884,21 @@ async function conferirOCard({ p, painel, nome, funcao, estado, celular }) {
   // nenhum texto explicativo: a zona de soltar só com o ícone; nada de "nenhuma", "ninguém" e "fora da Pauta"
   for (const t of await painel.locator('.cu-soltar').allInnerTexts()) assert.equal(t.trim(), '', `${nome}: a zona de soltar só com o ícone`);
   assert.doesNotMatch(await painel.innerText(), /\bnenhuma\b|\bningu[eé]m\b|fora da Pauta|Cole uma imagem|Escolher um arquivo/, `${nome}: sem texto explicativo`);
+  // #565: a alteração numa linha só, como a arte: a bolinha, o texto, o balão da nota, o fogo e a IA centrados na mesma
+  // linha, e a alteração curta na altura da arte
+  const alteracoes = await painel.locator('.cu-alteracoes li.pa-arte.alteracao').evaluateAll((ls) =>
+    ls.map((l) => {
+      const r = l.getBoundingClientRect();
+      const fora = ['.b', '.txt', '.cu-nota', '.cx', '.pa-ia'].filter((s) => { const e = l.querySelector(s); if (!e) return false; const c = e.getBoundingClientRect(); return Math.abs(c.top + c.height / 2 - (r.top + r.height / 2)) > 2; });
+      const linhas = Math.round(l.querySelector('.txt b').getBoundingClientRect().height / parseFloat(getComputedStyle(l.querySelector('.txt b')).lineHeight));
+      return { arte: l.dataset.arte, altura: Math.round(r.height), fora, linhas };
+    }),
+  );
+  const alturaDaArte = await painel.locator('.cu-artes:not(.cu-alteracoes) li.pa-arte').evaluateAll((ls) => (ls.length ? Math.round(ls[0].getBoundingClientRect().height) : null));
+  for (const a of alteracoes) {
+    assert.deepEqual(a.fora, [], `${nome}: a alteração ${a.arte} numa linha só`);
+    if (a.linhas === 1 && alturaDaArte) assert.ok(Math.abs(a.altura - alturaDaArte) <= 1, `${nome}: a alteração ${a.arte} na altura da arte (${a.altura}, ${alturaDaArte})`);
+  }
   // o risco da arte feita cobre o texto inteiro
   for (const b of await painel.locator('li.pa-arte.marcada .riscado-mao').all()) {
     const [texto, risco] = await b.evaluate((e) => [e.firstElementChild.getBoundingClientRect(), e.querySelector('path')?.getBBox()].map((r) => (r ? { x: r.x, width: r.width } : null)));
@@ -875,12 +960,207 @@ async function conferirOCard({ p, painel, nome, funcao, estado, celular }) {
   }
 }
 
+/**
+ * Renomear o card aberto pelo título: o Enter guarda o apelido (a tela muda na hora, o pedido vai ao servidor, fica
+ * depois de recarregar e vale no quadro), o Esc desiste e o clicar fora guarda. Com o acesso privado, e o roteiro da
+ * Festa de outra pessoa: o servidor devolvia a lista sem o apelido de quem não lê o roteiro, e o nome nunca mudava.
+ */
+async function oTituloDoCardAberto(navegador, url, db) {
+  db.prepare("UPDATE usuarios SET papel = 'produtor' WHERE email = ?").run(LIA);
+  db.prepare("UPDATE roteiros SET dono_email = 'outra.pessoa@exemplo.com', publico = 0 WHERE id IN (SELECT roteiro_id FROM producoes WHERE claquete LIKE 'Festa na Praça%')").run();
+  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 } });
+  const festa = cardDe(p, 'Festa na Praça');
+  await festa.waitFor();
+  await calmo(p);
+  const gravacoes = [];
+  p.on('request', (r) => r.method() !== 'GET' && /apelido/i.test(r.url()) && gravacoes.push(r.postData()));
+  const abrirOCard = async () => {
+    await festa.locator('.prod-atracao, .prod-claquete-texto').first().click();
+    const painel = p.getByRole('dialog');
+    await painel.waitFor();
+    return painel;
+  };
+  const campo = (painel) => painel.getByRole('textbox', { name: 'Apelido da claquete' });
+  let painel = await abrirOCard();
+  // Esc: desiste, o nome fica
+  await painel.locator('button.cu-titulo').click();
+  await campo(painel).fill('NOME QUE DESISTE');
+  await campo(painel).press('Escape');
+  await painel.locator('#prod-aberta-titulo').waitFor();
+  assert.ok(!(await painel.locator('#prod-aberta-titulo').textContent()).includes('NOME QUE DESISTE'), 'o Esc desiste do nome');
+  assert.equal(gravacoes.length, 0, 'o Esc não manda pedido');
+  // Enter: guarda
+  await painel.locator('button.cu-titulo').click();
+  await campo(painel).fill('A FESTA RENOMEADA');
+  await campo(painel).press('Enter');
+  await painel.locator('#prod-aberta-titulo', { hasText: 'A FESTA RENOMEADA' }).waitFor({ timeout: 5000 });
+  assert.equal(gravacoes.length, 1, 'o Enter manda um pedido ao servidor');
+  assert.equal(await campo(painel).count(), 0, 'o campo se fecha');
+  await p.getByRole('button', { name: /fechar/i }).first().click().catch(() => p.keyboard.press('Escape'));
+  await painel.waitFor({ state: 'detached' });
+  await cardDe(p, 'A FESTA RENOMEADA').waitFor({ timeout: 5000 });
+  // depois de recarregar, continua
+  await p.reload();
+  await cardDe(p, 'A FESTA RENOMEADA').waitFor({ timeout: 15000 });
+  // clicar fora guarda
+  painel = await (async () => {
+    await cardDe(p, 'A FESTA RENOMEADA').locator('.prod-atracao, .prod-claquete-texto').first().click();
+    const d = p.getByRole('dialog');
+    await d.waitFor();
+    return d;
+  })();
+  await painel.locator('button.cu-titulo').click();
+  await campo(painel).fill('A FESTA DE FORA');
+  await painel.locator('.cu-sobre').click({ position: { x: 2, y: 2 } });
+  await painel.locator('#prod-aberta-titulo', { hasText: 'A FESTA DE FORA' }).waitFor({ timeout: 5000 });
+  assert.deepEqual(erros, [], 'erros na página');
+  await ctx.close();
+}
+
 /** Os passos desta parte, na ordem da bateria (o nome é o do DESDE=). */
+/** #562: a cabeça do card aberto nas Produções acompanha o Entregar, o Sair do card e o Reabrir feitos nele, e os
+    desfazer, sem reabrir o card aberto. #567: o pé do card em produção tem o Sair do card e o Entregar; o Sair do card
+    tira só a Lia (a Dora fica, e o card continua em Produzindo); o do entregue, só o Reabrir, que volta o card à Entrada
+    com os dois designers. */
+async function aCabecaAcompanhaAEtapa(navegador, url, db) {
+  db.prepare("UPDATE producoes SET etapa = 'produzindo', designers = '[\"Lia Moraes\",\"Dora Lima\"]', artes_marcadas = '[]', artes_apagadas = '[]', artes_novas = '[]' WHERE claquete LIKE 'Festa na Praça%'").run();
+  const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 } });
+  const festa = cardDe(p, 'Festa na Praça');
+  await festa.waitFor();
+  await calmo(p);
+  await festa.locator('.prod-atracao, .prod-claquete-texto').first().click();
+  const painel = p.getByRole('dialog');
+  await painel.locator('.pa-arte').first().waitFor();
+  const esperarNaCabeca = (etapa) => p.waitForFunction((e) => document.querySelector('[role="dialog"] .cu-cabeca .cu-sobre')?.getAttribute('data-etapa') === e, etapa);
+  const sobre = painel.locator('.cu-cabeca .cu-sobre');
+  const noPe = () => painel.locator('.pa-acoes button').evaluateAll((bs) => bs.map((b) => b.textContent.trim()));
+  const caixinha = (texto) => p.locator('.desfazer', { hasText: texto });
+  await esperarNaCabeca('produzindo');
+  assert.deepEqual(await noPe(), ['Sair do card', 'Entregar'], 'no card em produção, o Sair do card e o Entregar');
+  // o Sair do card tira só a Lia: a Dora fica, e o card continua em Produzindo
+  await painel.locator('.pa-sair-do-card').click();
+  await caixinha('Você saiu de Festa na Praça').waitFor();
+  await p.waitForFunction((s) => !document.querySelector(s), INDO);
+  assert.equal(await designersDe(cardDe(p, 'Festa na Praça')), 'Dora Lima');
+  assert.equal(await sobre.getAttribute('data-etapa'), 'produzindo');
+  assert.deepEqual(await noPe(), ['Entregar'], 'sem a Lia no card, sem o Sair do card');
+  await caixinha('Você saiu de Festa na Praça').getByRole('button', { name: 'Desfazer' }).click();
+  await painel.locator('.pa-sair-do-card').waitFor();
+  await p.waitForFunction((s) => !document.querySelector(s), INDO);
+  assert.equal(await designersDe(cardDe(p, 'Festa na Praça')), 'Lia Moraes, Dora Lima');
+  // o Entregar: no entregue, só o Reabrir
+  await painel.locator('.prod-mudar.entregar').click();
+  await p.locator('.desfazer').waitFor();
+  await esperarNaCabeca('entregue');
+  assert.equal(await sobre.getAttribute('data-etapa'), 'entregue');
+  assert.doesNotMatch(await sobre.innerText(), /Produzindo|Em aprovação/);
+  assert.deepEqual(await noPe(), ['Reabrir'], 'no entregue, só o Reabrir');
+  await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
+  await esperarNaCabeca('produzindo');
+  await painel.locator('.prod-mudar.entregar').waitFor();
+  // o Reabrir: o card vai para a Entrada com os dois designers; o desfazer o devolve à Entregue
+  await painel.locator('.prod-mudar.entregar').click();
+  await esperarNaCabeca('entregue');
+  await painel.locator('.prod-mudar.reabrir').click();
+  await esperarNaCabeca('entrada');
+  await caixinha('Você reabriu Festa na Praça').waitFor();
+  await p.waitForFunction((s) => !document.querySelector(s), INDO);
+  assert.doesNotMatch(await sobre.innerText(), /Produzindo/);
+  assert.equal(await designersDe(cardDe(p, 'Festa na Praça')), 'Lia Moraes, Dora Lima', 'o Reabrir deixa os designers');
+  await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
+  await esperarNaCabeca('entregue');
+  assert.deepEqual(erros, []);
+  await ctx.close();
+  // no celular, o Sair do card fica na outra ponta do pé, como texto, longe do Entregar (não parece o "cancelar" dele)
+  db.prepare("UPDATE producoes SET etapa = 'produzindo' WHERE claquete LIKE 'Festa na Praça%'").run();
+  for (const tema of CAPTURAS ? ['light', 'dark'] : ['light']) {
+    const cel = await abrir(navegador, url, { ...devices['iPhone 13'], colorScheme: tema });
+    await cardDe(cel.p, 'Festa na Praça').locator('.prod-claquete').tap();
+    const pe = cel.p.getByRole('dialog').locator('.pa-acoes');
+    await pe.locator('.pa-sair-do-card').waitFor();
+    await cel.p.getByRole('dialog').evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished)));
+    const [sair, entregar] = await Promise.all(['.pa-sair-do-card', '.prod-mudar.entregar'].map((x) => pe.locator(x).boundingBox()));
+    assert.ok(sair.height >= DEDO && sair.x < 40 && entregar.x - (sair.x + sair.width) >= 24, `celular: o Sair do card na ponta esquerda do pé, longe do Entregar (${JSON.stringify({ sair, entregar })})`);
+    if (CAPTURAS) {
+      mkdirSync(CAPTURAS, { recursive: true });
+      await cel.p.screenshot({ path: join(CAPTURAS, `567-pe-celular-${tema === 'dark' ? 'escuro' : 'claro'}.png`) });
+    }
+    assert.deepEqual(cel.erros, []);
+    await cel.ctx.close();
+  }
+  if (CAPTURAS)
+    for (const tema of ['light', 'dark']) {
+      const pc = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 }, colorScheme: tema });
+      await cardDe(pc.p, 'Festa na Praça').locator('.prod-atracao, .prod-claquete-texto').first().click();
+      await pc.p.getByRole('dialog').locator('.pa-sair-do-card').waitFor();
+      await pc.p.getByRole('dialog').evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished)));
+      await pc.p.screenshot({ path: join(CAPTURAS, `567-pe-computador-${tema === 'dark' ? 'escuro' : 'claro'}.png`) });
+      await pc.ctx.close();
+    }
+  console.log('ok: nas Produções, o pé do card aberto tem o Sair do card e o Entregar, ou só o Reabrir; a cabeça acompanha cada um e os desfazer, sem reabrir o card aberto (#562, #567)');
+}
+
+/** #568: a alteração nova no card entregue o volta para a Entrada pela regra do Reabrir: os dois designers ficam, a
+    alteração fica aberta (sem riscar) e a conta das artes volta ao card (#382: só o entregue fica sem ela). */
+async function aAlteracaoReabre(navegador, url, db) {
+  for (const tema of CAPTURAS ? ['light', 'dark'] : ['light']) {
+    db.prepare("UPDATE producoes SET etapa = 'produzindo', designers = '[\"Lia Moraes\",\"Dora Lima\"]', artes_marcadas = '[]', artes_apagadas = '[]', artes_novas = '[]' WHERE claquete LIKE 'Festa na Praça%'").run();
+    const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 }, colorScheme: tema });
+    const festa = cardDe(p, 'Festa na Praça');
+    await festa.waitFor();
+    await calmo(p);
+    await festa.locator('.prod-atracao, .prod-claquete-texto').first().click();
+    const painel = p.getByRole('dialog');
+    await painel.locator('.pa-arte').first().waitFor();
+    const naColuna = (k) => p.locator(`.quadro-coluna[data-alvo$="/${k}"] .prod-card`, { hasText: 'Festa na Praça' });
+    const naCabeca = (etapa) => p.waitForFunction((e) => document.querySelector('[role="dialog"] .cu-cabeca .cu-sobre')?.getAttribute('data-etapa') === e, etapa, { timeout: 5000 });
+    await painel.locator('.prod-mudar.entregar').click();
+    await naCabeca('entregue');
+    await naColuna('entregue').waitFor({ state: 'attached', timeout: 5000 });
+    assert.equal(await naColuna('entregue').locator('.barra-das-artes-conta').count(), 0, 'entregue, o card fica sem a conta (#382)');
+    const alteracoes = painel.locator('.cu-sub-alteracoes');
+    const texto = tema === 'dark' ? 'troca a data' : 'troca o horario';
+    await alteracoes.getByRole('button', { name: '+ alteração' }).click();
+    await p.getByRole('textbox', { name: 'O texto da alteração nova' }).fill(texto);
+    await p.keyboard.press('Enter');
+    await naCabeca('entrada');
+    const nova = alteracoes.locator('.cu-alteracoes li', { hasText: texto.toUpperCase() });
+    await nova.waitFor();
+    assert.equal(await nova.locator('.riscado-mao').count(), 0, 'a alteração nova fica aberta, sem riscar');
+    await p.waitForFunction((s) => !document.querySelector(s), INDO);
+    await naColuna('entrada').waitFor({ state: 'attached', timeout: 5000 });
+    assert.equal(await designersDe(naColuna('entrada')), 'Lia Moraes, Dora Lima', 'os designers ficam no card');
+    assert.match(await naColuna('entrada').locator('.barra-das-artes-conta').innerText(), /^\d+ de \d+$/, 'fora da Entregue, a conta volta ao card');
+    if (CAPTURAS) {
+      await p.evaluate(() => Promise.allSettled(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished)));
+      mkdirSync(CAPTURAS, { recursive: true });
+      await p.screenshot({ path: join(CAPTURAS, `568-alteracao-reabre-computador-${tema === 'dark' ? 'escuro' : 'claro'}.png`) });
+    }
+    assert.deepEqual(erros, []);
+    await ctx.close();
+  }
+  console.log('ok: a alteração nova no card entregue o volta para a Entrada com os designers, aberta, e a conta volta ao card (#568)');
+}
+
 const passos = [
   ['oCardAberto', (c) => oCardAberto(c.navegador, c.url, c.chamadasAoTrello, c.db)],
+  ['aCabecaAcompanhaAEtapa', (c) => aCabecaAcompanhaAEtapa(c.navegador, c.url, c.db)],
+  ['aAlteracaoReabre', (c) => aAlteracaoReabre(c.navegador, c.url, c.db)],
+  [
+    'oTituloDoCardAberto',
+    async () => {
+      const c = await montar({ env: { ACESSO: 'privado' } });
+      try {
+        await oTituloDoCardAberto(c.navegador, c.url, c.db);
+      } finally {
+        await c.descer();
+      }
+    },
+    { servidorProprio: true },
+  ],
   ['filmarOCardAberto', (c) => filmarOCardAberto(c.navegador, c.url, c.db)],
   // #457: com o `itensDe`, também o checklist e o texto (oChecklistEOTexto), não só no SO=revisao
   ['aRevisaoInformativa', (c) => aRevisaoInformativa(c.navegador, c.url, c.db, c.api, c.chamadasAoTrello, c.itensDe)],
 ];
 
-module.exports = { passos, funcoes: { passaPelaVaga, oCardAberto, filmarOCardAberto, aRevisaoInformativa, oChecklistEOTexto, oJogoDeFotos, asColunasDasArtes, conferirOCard } };
+module.exports = { passos, funcoes: { passaPelaVaga, oCardAberto, aCabecaAcompanhaAEtapa, aAlteracaoReabre, oTituloDoCardAberto, filmarOCardAberto, aRevisaoInformativa, oChecklistEOTexto, oJogoDeFotos, asColunasDasArtes, conferirOCard } };

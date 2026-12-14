@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
-const { visualizacao, CAPTURAS, COMPUTADOR, DIA, EDU, LIA, abrir, assentou, calmo, capturarOCardEm, card, cardDe, coluna, devices, dm, ladoALado, nomeDoDia, semRolagemDeLado, textos } = require('./comum.cjs');
+const { visualizacao, CAPTURAS, COMPUTADOR, DIA, EDU, LIA, abrir, assentou, calmo, capturarOCardEm, umCalendarioSoNaLinhaDoPrazo, card, cardDe, coluna, devices, dm, ladoALado, nomeDoDia, semRolagemDeLado, textos, pedirNaPraca } = require('./comum.cjs');
 const { esquemasDaRodada, temasDaRodada } = require('../variantes.cjs');
 
 /**
@@ -54,7 +54,7 @@ async function oPrazo(navegador, url, chamadasAoTrello, db) {
     assert.equal(await festa.locator('.prod-prazo, .prazo-exibe').count(), 0, 'sem prazo, nada no card');
     // sem prazo, define-se no card aberto, onde a exibição fica à parte
     const abrirOCard = async () => {
-      await festa.locator('.prod-atracao, .prod-leve-atracao').first().click();
+      await festa.locator('.prod-atracao, .prod-claquete-texto').first().click();
       await p.locator('.card-aberto').waitFor();
       await calmo(p);
     };
@@ -217,10 +217,14 @@ async function oPrazoSugerido(navegador, url, chamadasAoTrello, db) {
         assert.match((await sugerido.textContent()).replace(/\s+/g, ' ').trim(), /^prazo (hoje|amanhã|[a-zá]{3} \d{1,2}\/\d{1,2}) · 18h$/, `${nome}: a sugestão no lugar do "definir o prazo"`);
         assert.equal(await painel.getByRole('button', { name: 'definir o prazo' }).count(), 0, `${nome}: sem o "definir o prazo"`);
         assert.equal(await sugerido.evaluate((b) => getComputedStyle(b).borderTopStyle), 'dashed', `${nome}: a sugestão tracejada`);
+        // o calendário só no começo da linha; o botão do balão diz o que faz, em texto (nunca um segundo calendário solto)
+        await umCalendarioSoNaLinhaDoPrazo(painel, `${nome}: a sugestão`);
+        assert.equal(await painel.getByRole('button', { name: 'outro dia' }).count(), 1, `${nome}: o botão "outro dia" ao lado da sugestão`);
+        assert.equal(await painel.getByText(/diárias?/i).count(), 0, `${nome}: sem as diárias no card`);
         await semRolagemDeLado(p, `${nome}: a sugestão`);
         if (PASTA) await capturarOCardEm(p, join(PASTA, `${nome}-sugestao.png`));
         // o balão, pelo calendário ao lado: a sugestão no topo
-        await tocar(painel.getByRole('button', { name: 'Escolher o prazo' }));
+        await tocar(painel.getByRole('button', { name: 'outro dia' }));
         const balao = p.getByRole('dialog', { name: /^Prazo de Festa na Praça/ });
         await balao.waitFor();
         const itens = balao.locator('li button');
@@ -286,9 +290,7 @@ async function oPrazoSugerido(navegador, url, chamadasAoTrello, db) {
       await p.locator('.prod-bloco:not(.recolhido)[data-praca="SP"]').waitFor();
     }
     await p.waitForLoadState('networkidle');
-    await coluna(p, 'SP', 'entrada').getByRole('button', { name: '+ pedido' }).click();
-    const painel = p.getByRole('dialog');
-    await painel.locator('.pedido-avulso').waitFor();
+    const painel = await pedirNaPraca(p, 'SP');
     await painel.locator('.cu-pracas [role="radio"][aria-checked="true"]', { hasText: 'SP' }).waitFor();
     await painel.getByRole('textbox', { name: 'A claquete do pedido' }).fill(`ESTREIA DA SEMANA ${dm(6)} SP`);
     await painel.getByRole('button', { name: '+ arte' }).click();

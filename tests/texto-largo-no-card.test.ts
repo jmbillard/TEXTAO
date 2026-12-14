@@ -2,7 +2,7 @@
 /* O texto largo no card aberto (#417): no Safari do iPhone, a palavra longa do roteiro (o caminho de arquivo, a linha
    sem espaço) entrava inteira na largura mínima do texto (o `break-word` não a quebra nessa conta) e a dobra da seção
    "Texto do roteiro", com a coluna `auto`, alargava até ela: o card passava da tela. Aqui se confere, nos fontes, o que
-   não pode voltar; o `e2e:texto-largo` mede o card no navegador, com um roteiro fictício em .docx. */
+   não pode voltar; a parte `texto-largo` do `e2e:card-texto` mede o card no navegador, com um roteiro fictício em .docx. */
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

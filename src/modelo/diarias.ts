@@ -80,19 +80,3 @@ export function diariasDaPeca({ pegouEm, entregueEm, agora, designers, escala, t
   const soma = [...valores.values()].reduce((a, b) => a + b, 0);
   return comEscala ? Math.round(soma * 100) / 100 : SEM_ESCALA;
 }
-
-/** As diárias como o card aberto universal escreve (#233), discretas: "1,5 diária", "2 diárias"; a peça em andamento,
-    "até agora". Sem escala (#366), "sem escala". Sem o número (null), nada. */
-export function diariasEscritas(d: { valor: Diarias; ateAgora: boolean } | null): string {
-  if (!d) return '';
-  if (d.valor === SEM_ESCALA) return SEM_ESCALA;
-  const n = d.valor.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
-  return `${n} ${d.valor >= 2 ? 'diárias' : 'diária'}${d.ateAgora ? ' até agora' : ''}`;
-}
-
-/** O title do "sem escala" no card (#366): quem está sem escala ("Sem escala: Ana, Rui e Lia"); sem nomes, nada. */
-export function tituloDoSemEscala(nomes: readonly string[] | undefined): string | undefined {
-  const n = [...new Set((nomes ?? []).map((x) => x.trim()).filter(Boolean))];
-  if (!n.length) return undefined;
-  return `Sem escala: ${n.length > 1 ? `${n.slice(0, -1).join(', ')} e ${n.at(-1)}` : n[0]}`;
-}

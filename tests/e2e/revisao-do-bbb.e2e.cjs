@@ -30,7 +30,7 @@ const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { bolasCortadas } = require('./coerencia.cjs');
 const { abrirTela, abrirCard } = require('./chegar.cjs');
-const { temasDaRodada } = require('./variantes.cjs');
+const { temasDaRodada, variantes, ESTILOS } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
 let chromium;
@@ -527,14 +527,14 @@ async function naRevisao(navegador, s, { tema, celular }) {
   console.log(`ok (${onde}): o aviso, o endereço inteiro, a rolagem, os recolhidos, as pessoas na claquete, a linha do tempo, as bolas e a praça`);
 }
 
-/** A claquete nos 5 estilos (#343): as pessoas, o "+ cadastrar" e a praça no seletor compacto, legíveis em cada um
+/** A claquete nos 5 estilos (#343; na conferência, só o Clássico; os 5 rodam no modo visual, #554): as pessoas, o "+ cadastrar" e a praça no seletor compacto, legíveis em cada um
     (no Careta, a claquete é o cartão branco), e o seletor abre e escolhe pelo teclado. */
 async function nosEstilos(navegador, s) {
   const h = { 'cf-access-authenticated-user-email': LIA, 'content-type': 'application/json' };
   const id = `${ID}-estilos`;
   await roteiroNovo(s, id);
   try {
-    for (const estilo of ['classico', 'gradientes', 'careta', 'retro', 'cyber']) {
+    for (const { estilo } of variantes({ estilos: ESTILOS })) {
       assert.equal((await fetch(`${s.api}/eu/preferencias`, { method: 'PUT', headers: h, body: JSON.stringify({ 'tema.estilo': estilo }) })).status, 200);
       const { ctx, p, erros } = await abrir(navegador, s, { tema: 'claro', celular: false, id });
       await p.waitForFunction((e) => document.documentElement.dataset.estilo === e || e === 'classico', estilo, { timeout: 5000 }).catch(() => {});
@@ -574,7 +574,7 @@ async function nosEstilos(navegador, s) {
       assert.deepEqual(erros, [], `${estilo}: sem erros`);
       await ctx.close();
     }
-    if (!SO_CAPTURAS) console.log('ok: nos 5 estilos, as pessoas, o "+ cadastrar" e a praça legíveis na claquete, e a praça pelo teclado');
+    if (!SO_CAPTURAS) console.log('ok: nos estilos da rodada, as pessoas, o "+ cadastrar" e a praça legíveis na claquete, e a praça pelo teclado');
   } finally {
     await fetch(`${s.api}/eu/preferencias`, { method: 'PUT', headers: h, body: JSON.stringify({ 'tema.estilo': 'classico' }) });
   }
@@ -612,7 +612,7 @@ async function aVolta(navegador, s, email = LIA) {
   };
   await peloCard('producoes', '#/designer/producoes', 'Produções', () => abrirCard(p, { claquete: 'VC NO REALITY' }));
   if (email === LIA) await peloCard('hoje', '#/', 'Hoje', async () => {
-    const c = p.locator('.hoje-bloco .prod-card', { hasText: 'VC NO REALITY' }).first();
+    const c = p.locator('[data-bloco] .prod-card', { hasText: 'VC NO REALITY' }).first();
     await c.waitFor({ timeout: 20000 });
     // o toque na linha do nome (as pílulas das artes marcam a arte)
     await c.click({ position: { x: 300, y: 20 } });

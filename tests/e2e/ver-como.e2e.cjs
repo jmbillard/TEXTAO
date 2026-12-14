@@ -93,7 +93,7 @@ const ok = (t) => console.log(`  ✓ ${t}`);
 
 /** As telas comparadas: o endereço (as Produções da edição para o Editor), o que esperar e o que conta como "o mesmo" em cada uma. */
 const TELAS = [
-  { id: 'hoje', hash: '#/', espera: '.hoje-mesa', so: () => [...document.querySelector('.hoje-mesa').children].map((c) => [...c.querySelectorAll('.hoje-bloco')].map((e) => e.dataset.bloco)) },
+  { id: 'hoje', hash: '#/', espera: '.hoje-mesa, .hoje-arranjo', so: () => [...document.querySelector('.hoje-mesa, .hoje-arranjo').children].map((c) => [...c.querySelectorAll('.hoje-bloco, .hoje-grupo')].map((e) => e.dataset.bloco)) },
   { id: 'producoes', hash: (papel) => (papel === 'Editor' ? '#/editor/producoes' : '#/designer/producoes'), espera: '.prod-pagina', so: () => ({ cards: document.querySelectorAll('.prod-card').length, botoes: [...document.querySelectorAll('.prod-pagina button[aria-label]')].map((b) => b.getAttribute('aria-label')).filter((r) => !/\d/.test(r)).sort() }) },
   { id: 'roteiros', hash: '#/roteiros', espera: '.barra-topo', so: () => ({ abas: [...document.querySelectorAll('[class*="aba-"]')].map((a) => [...a.classList].find((c) => c.startsWith('aba-'))).sort(), botoes: [...document.querySelectorAll('main button')].map((b) => b.getAttribute('aria-label') || b.textContent.trim()).filter((t) => t && !/\d/.test(t)).sort() }) },
   { id: 'configuracao', hash: '#/configuracao', espera: '.barra-topo', so: () => ({ aberta: !!document.querySelector('.cfg-casca'), paginas: [...document.querySelectorAll('.cfg-pag')].map((b) => b.dataset.pagina) }) },
@@ -129,7 +129,7 @@ async function rodar() {
         if (u.pathname.startsWith('/api/') && u.pathname !== '/api/eu') cabecalhos.push([u.pathname, r.headers()['x-ver-como'] ?? null]);
       });
       await chefe.p.goto(`${s.url}#/`);
-      await chefe.p.locator('.hoje-mesa').waitFor({ timeout: 15000 });
+      await chefe.p.locator('.hoje-mesa, .hoje-arranjo').waitFor({ timeout: 15000 });
       await chefe.p.locator('.barra-topo .seletor-area').click();
       await chefe.p.locator('.areas-menu .area-item', { hasText: papel }).first().click();
       await chefe.p.locator('.areas-menu').waitFor({ state: 'detached' });
@@ -160,7 +160,7 @@ async function rodar() {
     {
       const { ctx, p, erros } = await contexto(b, s, CHEFE);
       await p.goto(`${s.url}#/`);
-      await p.locator('.hoje-mesa').waitFor({ timeout: 15000 });
+      await p.locator('.hoje-mesa, .hoje-arranjo').waitFor({ timeout: 15000 });
       await p.locator('.barra-topo .seletor-area').click();
       await p.locator('.areas-menu .area-item', { hasText: 'Designer' }).first().click();
       await p.locator('.areas-menu').waitFor({ state: 'detached' });

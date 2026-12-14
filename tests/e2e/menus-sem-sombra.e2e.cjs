@@ -3,12 +3,14 @@
 // "Nada de sombras dentro dos itens do menu de contexto": só o menu (a caixa) leva sombra (`--sombra-menu`); os itens
 // (menuitem, menuitemradio, option, `.menu-item`) ficam sem `box-shadow` (e, no foco do teclado, sem contorno: o foco é o fundo tingido) em todos os estados (parado, hover, foco do
 // teclado), em todos os estilos visuais (Clássico, Gradientes, Careta, Retrô 8-bit e Cyberpunk, no claro e no escuro) e
-// no computador e no celular. O estado do item é o fundo levemente tingido (o foco do teclado também). Abre, na Vitrine,
+// no computador e no celular. Na conferência, só o Clássico no claro, nos dois aparelhos; os 5 estilos nos dois temas
+// rodam no modo visual (`E2E_MODO=visual`, #554). O estado do item é o fundo levemente tingido (o foco do teclado também). Abre, na Vitrine,
 // cada botão que abre um menu (`aria-haspopup`) e confere os itens que aparecem. Sem exceção.
 //
 // Nomes e e-mails fictícios. Precisa do Playwright com o Chromium: NODE_PATH=$(npm root -g) npm run e2e:menus-sem-sombra
 const assert = require('node:assert/strict');
 const { montar, abrir, lembrar, CHEFE } = require('./temas.cjs');
+const { variantes, ESTILOS } = require('./variantes.cjs');
 
 let chromium;
 try {
@@ -48,28 +50,27 @@ async function comSombra(p) {
   let falhou = false;
   try {
     let total = 0;
-    for (const estilo of ['classico', 'gradientes', 'careta', 'retro', 'cyber']) {
+    for (const { estilo, tema: modo, aparelho } of variantes({ temas: ['claro', 'escuro'], aparelhos: ['computador', 'celular'], estilos: ESTILOS, sempre: { aparelhos: ['computador', 'celular'] } })) {
+      const celular = aparelho === 'celular';
       await lembrar(s, CHEFE, estilo);
-      for (const modo of ['claro', 'escuro']) for (const celular of [false, true]) {
-        const { ctx, p, erros } = await abrir(b, s, CHEFE, '#/vitrine', { modo, celular });
-        await p.locator('.vitrine-cabeca').waitFor({ timeout: 30000 });
-        const gatilhos = p.locator('#peca-MenuDeContexto .botao, [aria-haspopup]');
-        const quantos = await gatilhos.count();
-        for (let i = 0; i < quantos; i++) {
-          const g = gatilhos.nth(i);
-          if (!(await g.isVisible())) continue;
-          await g.scrollIntoViewIfNeeded();
-          await g.click({ timeout: 3000 }).catch(() => {});
-          await p.waitForTimeout(250);
-          const r = await comSombra(p);
-          total += r.n;
-          assert.deepEqual(r.achados, [], `${estilo}/${modo}/${celular ? 'celular' : 'computador'}: itens de menu com sombra`);
-          await p.keyboard.press('Escape');
-          await p.mouse.move(0, 0);
-        }
-        assert.deepEqual(erros, [], 'sem erro na página');
-        await ctx.close();
+      const { ctx, p, erros } = await abrir(b, s, CHEFE, '#/vitrine', { modo, celular });
+      await p.locator('.vitrine-cabeca').waitFor({ timeout: 30000 });
+      const gatilhos = p.locator('#peca-MenuDeContexto .botao, [aria-haspopup]');
+      const quantos = await gatilhos.count();
+      for (let i = 0; i < quantos; i++) {
+        const g = gatilhos.nth(i);
+        if (!(await g.isVisible())) continue;
+        await g.scrollIntoViewIfNeeded();
+        await g.click({ timeout: 3000 }).catch(() => {});
+        await p.waitForTimeout(250);
+        const r = await comSombra(p);
+        total += r.n;
+        assert.deepEqual(r.achados, [], `${estilo}/${modo}/${aparelho}: itens de menu com sombra`);
+        await p.keyboard.press('Escape');
+        await p.mouse.move(0, 0);
       }
+      assert.deepEqual(erros, [], 'sem erro na página');
+      await ctx.close();
     }
     assert.ok(total > 10, `a varredura achou itens de menu (${total})`);
     console.log(`e2e menus sem sombra: ok (${total} itens)`);

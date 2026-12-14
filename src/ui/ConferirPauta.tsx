@@ -1,3 +1,4 @@
+import { temConector } from '../dados/armazenamento';
 import { conferirODia, type AlvoDaPendencia, type Pendencia } from '../modelo/conferenciaDaEscala';
 import { Riscado } from './Riscado';
 import { NomeComVersoes } from './CodigoDasVersoes';
@@ -138,7 +139,7 @@ export function ConferirODia({ dados, posicoes, recado, hoje, publicando, erro, 
                 {erro}
               </p>
             )}
-            <p>{dados.noTeable?.ligada ? 'Os editores veem na Pauta da edição, e o dia vai para o Teable. Dá para mudar depois e publicar de novo.' : 'Os editores veem na Pauta da edição, junto com o que vem do Teable. Dá para mudar depois e publicar de novo.'}</p>
+            <p>{dados.noTeable?.ligada ? 'Os editores veem na Pauta da edição, e o dia vai para o Teable. Dá para mudar depois e publicar de novo.' : `Os editores veem na Pauta da edição${temConector('teable') ? ', junto com o que vem do Teable' : ''}. Dá para mudar depois e publicar de novo.`}</p>
           </div>
         </aside>
       </div>
@@ -255,7 +256,7 @@ export function FaixaDaPublicacao({ dados, desfazer }: { dados: DiaDaEscala; des
           </>
         ) : (
           <>
-            <b>Publicação desfeita</b> · a equipe vê só a pauta do Teable
+            <b>Publicação desfeita</b> · a equipe vê só a pauta{temConector('teable') ? ' do Teable' : ''}
           </>
         )}
       </span>

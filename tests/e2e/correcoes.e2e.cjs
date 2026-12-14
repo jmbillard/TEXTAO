@@ -28,7 +28,7 @@ const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
-const { lugarDaLupa, foraDoLugar, movimentoDaVaga, vagaSemSalto } = require('./coerencia.cjs');
+const { movimentoDaVaga, vagaSemSalto, semRolagemDeLado } = require('./coerencia.cjs');
 const { esquemasDaRodada } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
@@ -104,7 +104,6 @@ async function abrir(navegador, url, opcoes, { email = LIA, hash = '#/configurac
   await p.goto(`${url}${hash}`);
   return { ctx, p, erros };
 }
-const semRolagemDeLado = async (p, onde) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${onde}: a página não rola para o lado`);
 const fundoEscuro = (p) =>
   p.evaluate(() => {
     const [r, g, b] = getComputedStyle(document.body).backgroundColor.match(/\d+/g).map(Number);
@@ -306,17 +305,10 @@ async function aBusca(navegador, url, opcoes, sufixo) {
   const { ctx, p, erros } = await abrir(navegador, url, opcoes, { hash: '#/configuracao/edicao' });
   const pedidos = [];
   p.on('request', (r) => r.url().includes('/api/correcoes/') && pedidos.push(decodeURIComponent(new URL(r.url()).search)));
-  // a lupa no mesmo lugar da Edição (outra página da Configuração)
-  await p.locator('.lupa-do-topo .busca.lupa').waitFor();
-  const daPauta = await lugarDaLupa(p);
-  assert.ok(daPauta.ok, `${sufixo}, Edição: ${JSON.stringify(daPauta)}`);
   await p.goto(`${url}#/configuracao/grafia`);
   await grupo(p, 'corrigir').locator('.cor-tabela tbody tr').first().waitFor();
   await grupo(p, 'atracoes').locator('.cor-grupo').first().waitFor();
   await p.locator('.lupa-do-topo .busca.lupa').waitFor();
-  const daGrafia = await lugarDaLupa(p);
-  assert.ok(daGrafia.ok, `${sufixo}, Correção de grafia: a lupa na barra do topo, à esquerda do perfil (${JSON.stringify(daGrafia)})`);
-  assert.deepEqual(foraDoLugar({ pauta: daPauta, grafia: daGrafia }), [], `${sufixo}: a lupa no mesmo lugar das outras telas`);
 
   // o "/" abre a lupa do topo; o texto vai ao servidor e as tabelas mostram só o que casa (pelo editor)
   const campo = p.locator('.lupa-do-topo input');

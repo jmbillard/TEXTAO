@@ -54,7 +54,14 @@
 .campanha-abrir:focus-visible { outline: none; }
 .campanha:has(> .campanha-abrir:focus-visible) { box-shadow: 0 0 0 2px var(--tom); }
 .campanha.com-tirar { padding-right: 2px; }
-.campanha-tirar { flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; opacity: 0.6; cursor: pointer; transition: opacity var(--rapido) var(--suave), background-color var(--rapido) var(--suave), transform var(--medio) var(--suave); }
+/* a área de pegar da que abre passa da pílula (24 px de altura), sem mudar o desenho: a pílula deixa de cortar o que
+   passa dela (o nome corta sozinho); só o brilho da que chega corta. O × fica por cima (auditoria do card, F4) */
+.campanha:has(> .campanha-abrir) { overflow: visible; }
+.campanha.chegou { overflow: hidden; }
+.campanha-abrir::after { content: ''; position: absolute; inset: -2px 0; }
+/* no toque, na etiqueta do card (a do item do Hoje e a do card), 44 px de altura */
+@media (pointer: coarse) { .prod-card .campanhas.compacta .campanha-abrir::after { inset: -12px -4px; } }
+.campanha-tirar { position: relative; z-index: 1; flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; opacity: 0.6; cursor: pointer; transition: opacity var(--rapido) var(--suave), background-color var(--rapido) var(--suave), transform var(--medio) var(--suave); }
 .campanha-tirar:hover { opacity: 1; background: color-mix(in srgb, var(--tom) 22%, transparent); transform: rotate(90deg); }
 .campanha-tirar:focus-visible { opacity: 1; }
 

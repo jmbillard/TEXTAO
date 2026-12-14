@@ -3,7 +3,7 @@
    liga ("achado pelo nome"); não achou, ou achou mais de um: vira exceção, e alguém escolhe à mão.
    O mesmo módulo serve ao servidor (o estado, a conferência) e ao navegador (a tela refaz o estado a cada mudança):
    só sintaxe que o Node apaga. */
-import { MARCA_TODAS, reconhecerPraca, type Praca, type RegraDaPraca } from './pracas.ts';
+import { MARCA_TODAS, pracasNoFiltroDe, problemaDasLetras, reconhecerPraca, type Praca, type PracasNoFiltro, type RegraDaPraca } from './pracas.ts';
 
 export interface ListaDoTrello {
   id: string;
@@ -73,8 +73,9 @@ export function casar<T extends { id: string }>(itens: readonly T[], aceita: (it
 export const PALAVRAS_DO_LADO = { entrada: ['ENTRADA'], saida: ['SAIDA', 'ENTREGUE', 'PRONTO'] } as const;
 export type Lado = keyof typeof PALAVRAS_DO_LADO;
 
-/** As palavras que dizem a praça no nome de uma lista: a sigla e as palavras da regra. */
-const palavrasDaPraca = (p: Praca) => [p.sigla, ...(p.regra?.palavras ?? [])].map(nomeComparavel).filter(Boolean);
+/** As palavras que dizem a praça no nome de uma lista: a sigla e as palavras da regra (na regra "pelo campo do card",
+    #560, sem palavras, o "também lida como": "INTER ENTRADA" é da IN). */
+const palavrasDaPraca = (p: Praca) => [p.sigla, ...(p.regra?.onde === 'campo' ? p.tambem : (p.regra?.palavras ?? []))].map(nomeComparavel).filter(Boolean);
 
 /** A entrada ou a saída da praça entre as listas abertas: o nome tem a sigla (ou uma palavra da regra) e a palavra do
     lado (ENTRADA; SAÍDA, ENTREGUE ou PRONTO), como palavras inteiras. */
@@ -106,6 +107,8 @@ export interface LigacoesDasPracas {
   pracas: Praca[];
   campoPraca: string;
   aMao: string[];
+  /** #560: como o filtro das Produções mostra as praças (PRACAS_NO_FILTRO); ausente, fica o que está salvo */
+  noFiltro?: PracasNoFiltro;
 }
 export type Ponta = 'entrada' | 'saida' | 'opcao';
 export const PONTAS: readonly Ponta[] = ['entrada', 'saida', 'opcao'];
@@ -169,7 +172,7 @@ export function ligarPeloNome(c: LigacoesDasPracas, quadro: QuadroLido, { primei
     return nova;
   });
   const chaves = [CHAVE_DO_CAMPO, ...c.pracas.flatMap((p) => PONTAS.map((ponta) => chaveDa(p.sigla, ponta)))];
-  return { pracas, campoPraca, aMao: chaves.filter((k) => aMao.has(k)) };
+  return { ...c, pracas, campoPraca, aMao: chaves.filter((k) => aMao.has(k)) };
 }
 
 /** Desfaz o ligado à mão destas chaves: volta o que o nome acha (um só) ou fica vazio (vira exceção). */
@@ -182,7 +185,7 @@ export function desfazerAMao(c: LigacoesDasPracas, quadro: QuadroLido, chaves: r
     for (const ponta of pontasDa(p)) if (chaves.includes(chaveDa(p.sigla, ponta))) nova[ponta] = doNome(achadoDa(ponta, p, quadro, campo));
     return nova;
   });
-  return { pracas, campoPraca, aMao: c.aMao.filter((k) => !chaves.includes(k)) };
+  return { ...c, pracas, campoPraca, aMao: c.aMao.filter((k) => !chaves.includes(k)) };
 }
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
@@ -256,6 +259,8 @@ export interface Mudanca {
   oque: string;
   antes: string;
   depois: string;
+  /** #560: antes e depois são ícones (o id do `Icone`): a conferência mostra o desenho */
+  icone?: true;
 }
 /** As claquetes recentes que mudariam de praça com as regras novas. */
 export interface ClaquetesQueMudam {
@@ -315,11 +320,14 @@ function itemDasClaquetes({ dias, total, mudam }: ClaquetesQueMudam): ItemDaConf
   return { tipo: 'aviso', titulo, detalhe: `${mudam.length} das ${total} claquetes dos últimos ${dias} dias ${mudam.length === 1 ? 'muda' : 'mudam'} de praça: ${de}.` };
 }
 
-/** Como a regra se diz: "termina em", "começa com" e, na praça sem opção no Trello (#282), "tem a etiqueta". */
-export const ONDE_DA_REGRA: Record<RegraDaPraca['onde'], string> = { fim: 'termina em', comeco: 'começa com', etiqueta: 'tem a etiqueta' };
-/** "termina em SP ou PAULISTA", "começa com RIO", "tem a etiqueta FILMES", "sem regra". */
-export const descreverRegra = (r: Praca['regra']) => (r?.palavras.length ? `${ONDE_DA_REGRA[r.onde]} ${r.palavras.join(' ou ')}` : 'sem regra');
+/** Como a regra se diz: "termina em", "começa com", na praça sem opção no Trello (#282) "tem a etiqueta" e, na do
+    Trello (#560), "pelo campo do card". */
+export const ONDE_DA_REGRA: Record<RegraDaPraca['onde'], string> = { fim: 'termina em', comeco: 'começa com', etiqueta: 'tem a etiqueta', campo: 'pelo campo do card' };
+/** "termina em SP ou PAULISTA", "começa com RIO", "tem a etiqueta FILMES", "pelo campo do card", "sem regra". */
+export const descreverRegra = (r: Praca['regra']) => (r?.onde === 'campo' ? ONDE_DA_REGRA.campo : r?.palavras.length ? `${ONDE_DA_REGRA[r.onde]} ${r.palavras.join(' ou ')}` : 'sem regra');
 const NOME_DA_PONTA: Record<Ponta, string> = { entrada: 'entrada', saida: 'saída', opcao: 'opção no campo Praça' };
+/** #560: a escolha do filtro das Produções, como o "o que muda" e o histórico dizem. */
+export const NOME_DO_FILTRO: Record<PracasNoFiltro, string> = { letras: 'as letras', icone: 'o ícone' };
 const SEM_NADA: Record<Ponta, string> = {
   entrada: 'nada ligado: o card vai para a lista reserva.',
   saida: 'nada ligado: o card fica na entrada.',
@@ -355,9 +363,16 @@ export function conferirPracas(novo: LigacoesDasPracas, antes: LigacoesDasPracas
     }
   }
 
-  // a praça sem regra e sem "também lida como" só vale como padrão: sendo outra, nenhuma claquete chega a ela
+  // #560: as duas letras do selo, sem repetir entre as praças (o erro fica na que vem depois)
+  for (const [i, p] of novo.pracas.entries()) {
+    const problema = problemaDasLetras(p, novo.pracas.slice(0, i));
+    if (problema) itens.push({ tipo: 'erro', titulo: `${p.sigla}: letras ${p.letras || '—'}`, detalhe: `${problema}. Use outras.` });
+  }
+
+  // a praça sem regra e sem "também lida como" só vale como padrão: sendo outra, nenhuma claquete chega a ela (a
+  // "pelo campo do card", #560, vem do card)
   for (const p of novo.pracas)
-    if (!p.padrao && !p.regra?.palavras.length && !p.tambem.length) itens.push({ tipo: 'aviso', titulo: `${p.sigla}: sem regra`, detalhe: `nenhuma claquete vai ser de ${p.sigla}.` });
+    if (!p.padrao && p.regra?.onde !== 'campo' && !p.regra?.palavras.length && !p.tambem.length) itens.push({ tipo: 'aviso', titulo: `${p.sigla}: sem regra`, detalhe: `nenhuma claquete vai ser de ${p.sigla}.` });
   // a praça sem opção no Trello (#282) não cria opção nem lista: é só o bloco das Produções
   for (const p of novo.pracas.filter((x) => x.semOpcao && novas.includes(x.sigla)))
     itens.push({ tipo: 'ok', titulo: `${p.sigla}: sem opção no Trello`, detalhe: 'nenhuma opção nova no campo Praça e nenhuma lista nova: o card fica com a praça dele no Trello.' });
@@ -422,6 +437,7 @@ export function oQueMuda(novo: LigacoesDasPracas, antes: LigacoesDasPracas, quad
   if (siglas(novo) !== siglas(antes)) muda.push({ oque: 'Ordem', antes: siglas(antes), depois: siglas(novo) });
   const padrao = (c: LigacoesDasPracas) => c.pracas.find((p) => p.padrao)?.sigla ?? c.pracas[0]?.sigla ?? '';
   if (padrao(novo) !== padrao(antes)) muda.push({ oque: 'Praça padrão', antes: padrao(antes), depois: padrao(novo) });
+  if (novo.noFiltro && novo.noFiltro !== pracasNoFiltroDe(antes.noFiltro)) muda.push({ oque: 'Filtro das Produções', antes: NOME_DO_FILTRO[pracasNoFiltroDe(antes.noFiltro)], depois: NOME_DO_FILTRO[novo.noFiltro] });
   const campoNome = (id: string) => (id ? (quadro.campos.find((c) => c.id === id)?.nome ?? '(sumiu)') : '—');
   const campoNovo = quadro.campos.find((c) => c.id === novo.campoPraca);
   const nomeDe = (ponta: Ponta, id: string, c: LigacoesDasPracas) => {
@@ -445,6 +461,10 @@ export function oQueMuda(novo: LigacoesDasPracas, antes: LigacoesDasPracas, quad
     }
     if (descreverRegra(a.regra) !== descreverRegra(p.regra)) muda.push({ oque: `${p.sigla}: regra`, antes: descreverRegra(a.regra), depois: descreverRegra(p.regra) });
     if (lista(a.tambem) !== lista(p.tambem)) muda.push({ oque: `${p.sigla}: também lida como`, antes: lista(a.tambem), depois: lista(p.tambem) });
+    // #560: o nome, as letras e o ícone do selo
+    if (a.nome !== p.nome) muda.push({ oque: `${p.sigla}: nome`, antes: a.nome, depois: p.nome });
+    if (a.letras !== p.letras) muda.push({ oque: `${p.sigla}: letras`, antes: a.letras, depois: p.letras });
+    if (a.icone !== p.icone) muda.push({ oque: `${p.sigla}: ícone`, antes: a.icone, depois: p.icone, icone: true });
     for (const ponta of pontasDa(p))
       if (a[ponta] !== p[ponta])
         muda.push({ oque: `${p.sigla}: ${NOME_DA_PONTA[ponta]}`, antes: nomeDe(ponta, a[ponta], antes), depois: nomeDe(ponta, p[ponta], novo) + mao(novo, chaveDa(p.sigla, ponta)) });

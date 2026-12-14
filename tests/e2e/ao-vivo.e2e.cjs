@@ -336,7 +336,7 @@ async function principal() {
     tempos.hoje = await emAte(
       c.p,
       (nome) =>
-        [...document.querySelectorAll('.hoje-bloco, section, [data-bloco]')].some((b) => /Meus cards/.test(b.textContent) && b.textContent.includes(nome)),
+        [...document.querySelectorAll('.hoje-bloco, section, [data-bloco]')].some((b) => /Meus cards|Demandas/.test(b.textContent) && b.textContent.includes(nome)),
       SHOW,
     );
     // 2. a arte marcada no checklist do Trello (o Trello de mentira também a guarda: a leitura do card concorda)

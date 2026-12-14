@@ -30,7 +30,7 @@ afterEach(async () => {
 });
 
 type Arte = { nome: string; designers?: string[] };
-type Card = { id: string; claquete: string; etapa: string; designers: string[]; artes: { aProduzir: number | null; entregues: number; lista?: { nome: string; feita: boolean }[] } };
+type Card = { id: string; claquete: string; etapa: string; designers: string[]; artes: { aProduzir: number | null; entregues: number; lista?: { nome: string; feita: boolean; designers?: string[] }[] } };
 type Tela = { blocos: { praca: string; colunas: Record<string, Card[]> }[]; pessoas?: { nome: string; email: string }[] };
 
 async function preparado() {
@@ -41,6 +41,7 @@ async function preparado() {
       ARTE_producao: [
         registro('recMeu', { card_ID: card(1), claquete: 'Novela Sinfonia 20/12 SP', praca: 'SP', status: '["PRODUZINDO"]', designers: '["Dora Lima"]', artes: 'HOJE | AMANHÃ | DOMINGO', data_entrada: ha(2), __last_modified_time: ha(2) }),
         registro('recChegou', { card_ID: card(2), claquete: 'Show da Noite 21/12 SP', praca: 'SP', artes: 'VINHETA', data_entrada: ha(1), __last_modified_time: ha(1) }),
+        registro('recEntregue', { card_ID: card(3), claquete: 'Jogo Final 19/12 SP', praca: 'SP', status: '["FINALIZADO"]', designers: '["Dora Lima"]', entregue: true, artes: 'PLACAR', data_entrada: ha(3), data_entrega: ha(1), __last_modified_time: ha(1) }),
       ],
       exibicoes: [],
       designers: [registro('recDesignerAna', { designer: 'Ana Souza', email: 'ana@empresa.com', designer_ID: 'membroAna', status: 'ativo' }), registro('recDesignerDora', { designer: 'Dora Lima', email: 'dora@empresa.com', designer_ID: 'membroDora', status: 'ativo' })],
@@ -119,6 +120,32 @@ describe('o designer da arte (#541)', () => {
     expect(await daArte(novela.id, 'AMANHÃ')).toEqual(['Dora Lima']);
     expect((await ana('/api/producoes/designer-da-arte', { producao: novela.id, arte: 'AMANHÃ', designer: 'Dora Lima', entra: false })).status).toBe(403);
     expect(await daArte(novela.id, 'AMANHÃ')).toEqual(['Dora Lima']);
+  });
+
+  it('a lista das artes do card do quadro traz os designers de cada arte, os mesmos do card aberto, sem outra leitura', async () => {
+    const { db, ana, achar } = await preparado();
+    darPapel(db, 'ana@empresa.com', 'designer');
+    const novela = await achar('Novela Sinfonia 20/12 SP');
+    for (const designer of ['Ana Souza', 'Dora Lima']) expect((await ana('/api/producoes/designer-da-arte', { producao: novela.id, arte: 'HOJE', designer, entra: true })).status).toBe(200);
+    const r = await ana('/api/producoes/designer-da-arte', { producao: novela.id, arte: 'DOMINGO', designer: 'Dora Lima', entra: true });
+    expect(((await r.json()) as { producao: Card }).producao.artes.lista).toEqual([
+      { nome: 'HOJE', feita: false, designers: ['Ana Souza', 'Dora Lima'] },
+      { nome: 'AMANHÃ', feita: false },
+      { nome: 'DOMINGO', feita: false, designers: ['Dora Lima'] },
+    ]);
+    expect((await achar('Novela Sinfonia 20/12 SP')).artes.lista?.map((a) => a.designers ?? [])).toEqual([['Ana Souza', 'Dora Lima'], [], ['Dora Lima']]);
+  });
+
+  it('o "+" do card no Entregue: quem entra fica como designer e o card continua no Entregue', async () => {
+    const { db, ana, achar } = await preparado();
+    darPapel(db, 'ana@empresa.com', 'designer');
+    const jogo = await achar('Jogo Final 19/12 SP');
+    expect(jogo.etapa).toBe('entregue');
+    expect((await ana('/api/producoes/designer', { producao: jogo.id, designer: 'Ana Souza', entra: true })).status).toBe(200);
+    const depois = await achar('Jogo Final 19/12 SP');
+    expect(depois.designers).toEqual(['Dora Lima', 'Ana Souza']);
+    expect(depois.etapa).toBe('entregue');
+    expect(depois.artes.entregues).toBe(jogo.artes.entregues);
   });
 
   it('recusa a arte que não está na Produção e quem não é designer ativo', async () => {

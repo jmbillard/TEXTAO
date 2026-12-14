@@ -22,7 +22,7 @@
    bloco (.prod-colunas), com o nome de cada coluna preso em cima. A quina: o nome preso é quadrado, no fundo do bloco,
    com a parte da coluna arredondada por cima (::before), e assim os cards que passam por baixo nunca aparecem no canto. Com
    espaço, os cards de uma coluna ficam em grade (a largura de um card entre --card-min e o dobro; as vagas sobrando ficam
-   vazias, sem esticar). O "Entregar" e o "Voltar para a Entrada" são setas na mesma linha, e o nome se abre ao lado no
+   vazias, sem esticar). O "Entregar" e a volta (o Sair do card ou o Reabrir, #567) são setas na mesma linha, e o nome se abre ao lado no
    hover e no foco (no celular, sempre à vista, com 44 px).
    #284: as recolhidas empilhadas numa coluna só, à esquerda (a pilha; no celular, em cima), cada uma com o visual de sempre; as colunas bem mais largas;
    as divisórias de data em todas as colunas, cada uma um item da lista, que recolhe e abre o grupo.
@@ -40,6 +40,9 @@
 .prod-pagina > * { flex: none; }
 .prod-cabeca h1 { font: 400 42px/1.05 var(--serifa); letter-spacing: -0.01em; margin: 0; color: var(--tinta); }
 .prod-cabeca { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; }
+/* nas Produções da arte, a cabeça só guarda o título para o leitor de tela (a lupa mora no topo): nenhuma faixa vazia
+   entre o topo e o quadro (auditoria, 12/12/2026) */
+.prod-cabeca.so-leitor { position: absolute; width: 1px; height: 1px; min-height: 0; overflow: hidden; clip-path: inset(50%); }
 /* o título e as ferramentas da linha de cima */
 .prod-titulo { display: flex; align-items: center; gap: 14px; min-width: 0; }
 .prod-ferramentas { flex: none; display: flex; align-items: center; gap: 6px; }
@@ -303,7 +306,7 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 .prod-marcador { background: var(--ultra-suave); color: var(--ultra-tinta); }
 .prod-sem-card { box-shadow: inset 0 0 0 1px var(--regua-forte); color: var(--tinta3); white-space: nowrap; }
 
-/* ---------- pegar, entregar e voltar para a Entrada (#110, #111) ---------- */
+/* ---------- pegar, entregar, sair do card e reabrir (#110, #111, #567) ---------- */
 /* no card estreito, um botão embaixo do outro */
 .prod-acoes { display: flex; flex-direction: column; gap: 5px; margin-top: 5px; }
 .prod-mudar { width: 100%; justify-content: center; height: auto; min-height: 28px; padding: 4px 8px; font-size: 12px; line-height: 1.25; text-align: center; white-space: normal; }
@@ -349,6 +352,9 @@ body.prod-reordenando, body.prod-reordenando * { cursor: grabbing !important; us
 
 /* ---------- #350: a busca filtra a visualização escolhida; em cima, a linha do que achou (o topo dos achados) ---------- */
 .prod-na-busca { position: relative; margin-top: -6px; }
+/* S10: na vaga, o vão de baixo vai dentro dela, para abrir junto (o gap da página não salta) */
+.prod-pagina > .vaga-y:has(> .vaga-dentro > .prod-na-busca) { margin-bottom: -16px; }
+.prod-pagina > .vaga-y > .vaga-dentro > .prod-na-busca { margin-top: 0; padding-bottom: 10px; }
 .prod-na-busca .prod-busca-topo { position: relative; padding: 0 2px 8px; background: none; }
 .prod-na-busca .prod-busca-topo h2 { font-size: 20px; }
 .prod-na-busca .prod-busca-mais { margin: 0; align-self: baseline; font-size: 12px; animation: none; }
@@ -468,7 +474,8 @@ button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true
 .artes.so-lista.pa-artes span.b[data-marca='produzir']:hover svg { display: none; }
 .pa-artes li.marcada .b svg { animation: pa-certo 0.3s var(--suave); }
 @keyframes pa-certo { from { transform: scale(0.4); opacity: 0; } }
-.pa-artes li.marcada .cx .fogo { opacity: 0.45; }
+/* a feita: o fogo e o número na tinta de apoio, sem esmaecer (o nível continua legível, auditoria do card, F6) */
+.pa-artes li.marcada .cx .fogo, .pa-artes li.marcada .cx .numero-do-nivel { color: var(--tinta3); }
 .pa-artes .cx:disabled { cursor: default; }
 .pa-artes .tirar-arte { opacity: 0; transition: opacity var(--rapido) var(--suave), color var(--rapido) var(--suave); }
 .pa-artes li:hover .tirar-arte, .pa-artes .tirar-arte:focus-visible { opacity: 1; }
@@ -476,6 +483,8 @@ button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true
 /* #501: no toque, o item fechado numa linha só (o nome inteiro no campo do lápis); tocar no item marca */
 .pa-artes li.toque:not(.editando) .txt { min-width: 0; overflow: hidden; }
 .pa-artes li.toque:not(.editando) .txt b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* #565: a alteração não abre o campo (não tem o lápis): no toque, o texto longo quebra dentro da caixa, sem reticências */
+.pa-artes li.toque.alteracao .txt b { white-space: normal; overflow-wrap: anywhere; }
 .pa-artes li.toque button.txt { cursor: pointer; }
 /* a apagada sai para o lado enquanto a vaga fecha; a que volta (o desfazer) e a incluída chegam com o fundo tingido */
 /* #548: o fogo e a IA de cada arte com o número do nível ao lado. Quem não muda vê o nível na cor, sem clique.
@@ -484,7 +493,6 @@ button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true
 .pa-artes .cx.com-nivel .cx-pe { display: grid; justify-items: center; align-items: center; width: 24px; height: 24px; }
 .pa-artes .cx.com-nivel .numero-do-nivel, .pa-artes .pa-ia .numero-do-nivel { align-self: center; margin: 0; }
 .pa-artes .cx.com-nivel:hover .numero-do-nivel.do-fogo.nivel-1 { color: var(--tinta2); }
-.pa-artes li.marcada .cx .numero-do-nivel { opacity: 0.45; }
 .pa-artes .pa-ia { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 2px; min-width: 28px; height: 28px; padding: 0 2px; border: 0; border-radius: 8px; background: none; color: var(--tinta3); cursor: pointer; }
 .pa-artes .pa-ia:disabled { cursor: default; }
 .pa-artes .pa-ia:not(:disabled):hover .ia.n0 { opacity: 0.8; }
@@ -558,6 +566,14 @@ button.pa-bolinhas-da-arte:hover, button.pa-bolinhas-da-arte[aria-expanded='true
 .pa-pe { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 2px; }
 .pa-pe .prod-acoes { margin: 0; display: flex; flex-direction: row; flex-wrap: wrap; gap: 8px; width: auto; }
 .pa-pe .prod-mudar { width: auto; height: 36px; padding: 0 16px; }
+/* #567: o Sair do card é o botão de texto, à esquerda do Entregar; no celular, na outra ponta do pé, para não ficar com
+   cara de cancelar o Entregar */
+.pa-sair-do-card { height: 36px; padding: 0 4px; font-size: 13.5px; white-space: nowrap; }
+@media (max-width: 600px) {
+  .cu-pe-acoes > .pa-acoes:has(> .pa-sair-do-card) { flex: 1; }
+  .cu-pe-acoes > .pa-acoes:has(> .pa-sair-do-card) > .botao { flex: none; }
+  .pa-sair-do-card { height: 44px; margin-right: auto; }
+}
 .pa-espaco { flex: 1; }
 .pa-trello { display: inline-flex; align-items: center; gap: 6px; }
 /* as campanhas no card aberto (#178): as etiquetas, o "+" que abre a busca e a busca embaixo */

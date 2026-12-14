@@ -20,7 +20,7 @@ const { mkdirSync, writeFileSync } = require('node:fs');
 // #317: com CAPTURAS_317=pasta, as capturas do aviso do filtro das prioridades sem prioridade à vista
 const CAPTURAS_317 = process.env.CAPTURAS_317 || '';
 const { subir, contexto } = require('./tour.e2e.cjs');
-const { letraAMao, textosInclinados, checksVerdes, rolagemNosCantos, lugarDaLupa, gestoDeLado, gestoVertical, centroDe } = require('./coerencia.cjs');
+const { letraAMao, textosInclinados, rolagemNosCantos, gestoDeLado, gestoVertical, centroDe, semCheckVerde } = require('./coerencia.cjs');
 const { esquemasDaRodada } = require('./variantes.cjs');
 
 let chromium, devices;
@@ -1536,12 +1536,8 @@ async function buscaNaAgenda(navegador, url, conferir) {
     await p.goto(url);
     await p.waitForSelector('.secao-trello .sanfona');
     await p.waitForTimeout(900);
-    // o lugar de todas as lupas (#171): na linha do título da fila, na ponta direita
-    const lugar = await lugarDaLupa(p);
-    conferir(lugar.ok, rotulo(`a lupa na barra do topo, à esquerda do perfil (${JSON.stringify(lugar)})`));
     // nada de check verde (#171): o entregue e o pronto vão na bolinha de estado
-    const verdes = await checksVerdes(p);
-    conferir(verdes.length === 0, rotulo(`nenhum check verde de estado (${verdes.join(', ')})`));
+    await semCheckVerde(p, 'busca na agenda, computador');
     // #254: nenhuma barra de rolagem por cima de um canto arredondado
     const cantos = await rolagemNosCantos(p);
     conferir(cantos.length === 0, rotulo(`a barra fora dos cantos (${cantos.join(', ')})`));

@@ -36,6 +36,9 @@ export const UNHAS_CONHECIDAS: Record<string, ExcecaoDeArquivo> = {
 /** Check verde: nenhum hoje. */
 export const CHECKS_VERDES_CONHECIDOS: Record<string, ExcecaoDeArquivo> = {};
 
+/** O `Rabisco` fora da barra do topo: nenhum hoje (as abas de dentro da página ficaram sóbrias). */
+export const RABISCOS_FORA_DO_TOPO_CONHECIDOS: Record<string, ExcecaoDeArquivo> = {};
+
 /** Componentes exportados de `src/ui` que não têm linha no catálogo, por arquivo. Telas e seções de tela não são peças
     reaproveitadas; as peças sem linha estão marcadas e devem entrar no catálogo (e na Vitrine). */
 export const SEM_LINHA_NO_CATALOGO: Record<string, { motivo: string; nomes: string[] }> = {
@@ -94,7 +97,7 @@ export const SEM_LINHA_NO_CATALOGO: Record<string, { motivo: string; nomes: stri
   'src/ui/PortainerDaConfiguracao.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['PaginaDoPortainer'] },
   'src/ui/PosteresDaPrevia.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['PosteresDaPrevia'] },
   'src/ui/PrazoDaProducao.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['PrazoDoCardNaTela'] },
-  'src/ui/Producoes.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['BotoesDaEtapa', 'Producoes'] },
+  'src/ui/Producoes.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['Producoes'] },
   'src/ui/SenhaDaRede.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['SenhaDaRede'] },
   'src/ui/SequenciaDeFilmes.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['SequenciaDeFilmes'] },
   'src/ui/SistemaDaConfiguracao.tsx': { motivo: 'tela ou seção de tela, não é peça reaproveitada', nomes: ['AvisoDoTopo', 'SecaoDasConexoes', 'DialogoDeTrocar', 'AvisoDoTrelloCurto', 'PaginaDoSistema'] },

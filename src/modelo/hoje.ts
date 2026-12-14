@@ -9,6 +9,7 @@ import { atrasou, diaEHoraDoPrazo, diaEscrito, ehPrazo, horaCurta } from './praz
 import { DIA_SEM_HORARIO, turnoDaArteNoDia, type EscalaDaArte, type NoDiaDaArte } from './escalaDaArte.ts';
 import { cargaDosCards, type CargaDosCards } from './visoesDasProducoes.ts';
 import type { TurnoDaEscala } from './escala.ts';
+import type { DiaNaEscala } from './minhaEscala.ts';
 import type { Area } from './areas.ts';
 import type { EstadoDoCiclo } from './cicloDoRoteiro.ts';
 import { ondeProduz } from './conectores.ts';
@@ -22,10 +23,10 @@ import type { CardDaProducao } from './producoesPorPraca.ts';
     a Minha pauta e os Próximos dias. Os do Redator (#273): Escrevendo, Voltou para você e O resto do ciclo. Os do
     Produtor do design (#274): o Panorama, A equipe hoje e o Sem designer. Os do Produtor da edição (#275): Hoje na
     edição, Amanhã e as Ausências. O do Administrador (#276): o Precisa de você; o do Convidado liberado: o No ar hoje. */
-export type IdDoBloco = 'precisa' | 'noar' | 'meus' | 'chegou' | 'panorama' | 'equipe' | 'semdesigner' | 'recado' | 'pauta' | 'edicao' | 'amanha' | 'ausencias' | 'proximos' | 'escrevendo' | 'voltou' | 'ciclo' | 'aprovar' | 'avisos' | 'escala' | 'fila';
+export type IdDoBloco = 'precisa' | 'noar' | 'meus' | 'chegou' | 'panorama' | 'equipe' | 'semdesigner' | 'recado' | 'pauta' | 'escalar' | 'edicao' | 'amanha' | 'ausencias' | 'proximos' | 'escrevendo' | 'voltou' | 'ciclo' | 'aprovar' | 'avisos' | 'escala';
 
 /** A mesa do Hoje: as duas colunas dos blocos de trabalho e a coluna da direita (no celular, os Avisos vêm primeiro,
-    depois as colunas e a Fila no fim). */
+    depois as colunas). A Fila não mora no corpo: é o número na aba "Fila" do topo (hoje-colunas). */
 export interface BlocosDoHoje {
   colunas: [IdDoBloco[], IdDoBloco[]];
   lateral: IdDoBloco[];
@@ -36,14 +37,13 @@ export interface BlocosDoHoje {
  * os do Editor (#272: o Recado do dia e a Minha pauta numa coluna, os Próximos dias na outra), de quem edita (`editar`);
  * os do Redator (#273: Escrevendo e Voltou para você numa coluna, O resto do ciclo na outra), de quem escreve roteiros
  * (`escrever`); os do Produtor do design (#274: o Panorama, A equipe hoje e o Sem designer, no lugar do Chegou), de quem
- * atribui arte e cuida da escala da arte (`escala-arte`); os do Produtor da edição (#275: Hoje na edição, Amanhã e as
- * Ausências, antes dos Próximos dias), de quem monta a pauta (`pauta`), e as Ausências também de quem tem a Escala da
- * edição (`escala-edicao`, #380); quem tem mais de um junta todos, na ordem
- * Designer, Editor, Redator. O Para aprovar (#425) é de quem aprova roteiros (`aprovar-roteiro`), logo depois do
+ * atribui arte e cuida da escala da arte (`escala-arte`); os do Produtor da edição (#275: o Para escalar, #585, que a tela
+ * mostra só na demonstração, Hoje na edição, Amanhã e as Ausências, antes dos Próximos dias), de quem monta a pauta
+ * (`pauta`), e as Ausências também de quem tem a Escala da edição (`escala-edicao`, #380); quem tem mais de um junta
+ * todos, na ordem Designer, Editor, Redator. O Para aprovar (#425) é de quem aprova roteiros (`aprovar-roteiro`), logo depois do
  * Precisa de você. O Precisa de você (#276) é de quem cuida da Configuração (`configuracao`: as pessoas
  * esperando o OK, as duplicadas e o sistema) e vem antes de todos; o No ar hoje (#276), de quem vê o PROMeiro e não
- * tem bloco de trabalho nenhum (o Convidado com o OK), só para ler. A Fila é de quem revisa a arte
- * (`revisar` com `producoes`, a mesma regra do convite do tour, #266); os Avisos, de todos; a Minha escala (#320), de
+ * tem bloco de trabalho nenhum (o Convidado com o OK), só para ler. Os Avisos, de todos; a Minha escala (#320), de
  * quem atribui arte ou edita (o servidor não manda nada sem a escala da pessoa, e o bloco não aparece).
  */
 export function blocosDoHoje(permissoes: readonly Permissao[]): BlocosDoHoje {
@@ -53,7 +53,8 @@ export function blocosDoHoje(permissoes: readonly Permissao[]): BlocosDoHoje {
   // Atribuir ao lado do Produzir) toma o lugar do Chegou, que mostraria os mesmos cards
   const coordena = arte && tem('escala-arte');
   const edita = tem('editar');
-  // a coordenação da edição (#275): quem monta a pauta vê a edição de hoje, a pauta de amanhã e as ausências
+  // a coordenação da edição (#275): quem monta a pauta vê o que espera escalar (#585, na demonstração), a edição de hoje, a pauta de
+  // amanhã e as ausências
   const montaAPauta = tem('pauta');
   // as Ausências (#380): também de quem tem a Escala da edição, que cuida delas (a mesma regra do motivo da ausência)
   const cuidaDasAusencias = veOMotivoDaAusencia(permissoes);
@@ -63,15 +64,25 @@ export function blocosDoHoje(permissoes: readonly Permissao[]): BlocosDoHoje {
   return {
     colunas: [
       [...(tem('configuracao') ? (['precisa'] as const) : []), ...(tem('aprovar-roteiro') ? (['aprovar'] as const) : []), ...(soVe ? (['noar'] as const) : []), ...(arte ? (['meus'] as const) : []), ...(edita ? (['recado', 'pauta'] as const) : []), ...(escreve ? (['escrevendo', 'voltou'] as const) : [])],
-      [...(coordena ? (['panorama', 'equipe', 'semdesigner'] as const) : arte ? (['chegou'] as const) : []), ...(montaAPauta ? (['edicao', 'amanha'] as const) : []), ...(cuidaDasAusencias ? (['ausencias'] as const) : []), ...(edita ? (['proximos'] as const) : []), ...(escreve ? (['ciclo'] as const) : [])],
+      [...(coordena ? (['panorama', 'equipe', 'semdesigner'] as const) : arte ? (['chegou'] as const) : []), ...(montaAPauta ? (['escalar', 'edicao', 'amanha'] as const) : []), ...(cuidaDasAusencias ? (['ausencias'] as const) : []), ...(edita ? (['proximos'] as const) : []), ...(escreve ? (['ciclo'] as const) : [])],
     ],
     // a Minha escala (#320): de quem é de uma equipe com escala (a arte ou a edição), depois dos Avisos
-    lateral: ['avisos', ...(arte || edita ? (['escala'] as const) : []), ...(arte && tem('revisar') ? (['fila'] as const) : [])],
+    lateral: ['avisos', ...(arte || edita ? (['escala'] as const) : [])],
   };
 }
 
+/**
+ * O arranjo da tela (#561). A vista do designer, a de quem só tem os Meus cards e o Chegou como blocos de trabalho, é
+ * em colunas (hoje-colunas): Demandas | Chegou | Avisos, e a Sua semana na data do título.
+ * As outras vistas continuam na mesa de blocos.
+ */
+export function arranjoDoHoje(blocos: BlocosDoHoje): 'colunas' | 'mesa' {
+  const doTrabalho = [...blocos.colunas[0], ...blocos.colunas[1]];
+  return doTrabalho.length === 2 && doTrabalho.includes('meus') && doTrabalho.includes('chegou') ? 'colunas' : 'mesa';
+}
+
 /** Todos os blocos do Hoje, para conferir o que veio guardado. */
-const TODOS_OS_BLOCOS: readonly IdDoBloco[] = ['precisa', 'noar', 'meus', 'chegou', 'panorama', 'equipe', 'semdesigner', 'recado', 'pauta', 'edicao', 'amanha', 'ausencias', 'proximos', 'escrevendo', 'voltou', 'ciclo', 'aprovar', 'avisos', 'escala', 'fila'];
+const TODOS_OS_BLOCOS: readonly IdDoBloco[] = ['precisa', 'noar', 'meus', 'chegou', 'panorama', 'equipe', 'semdesigner', 'recado', 'pauta', 'escalar', 'edicao', 'amanha', 'ausencias', 'proximos', 'escrevendo', 'voltou', 'ciclo', 'aprovar', 'avisos', 'escala'];
 
 /** Os blocos que a pessoa recolheu ou abriu (#333): só os que ela mexeu; o resto segue o começo de cada um. */
 export type BlocosRecolhidos = Partial<Record<IdDoBloco, boolean>>;
@@ -100,8 +111,24 @@ export function lerBlocosRecolhidos(texto: string | null): BlocosRecolhidos {
   return certo;
 }
 
-/** O bloco está recolhido? A escolha da pessoa; sem ela, o começo do bloco. */
-export const blocoRecolhido = (guardados: BlocosRecolhidos, id: IdDoBloco) => guardados[id] ?? COMECAM_RECOLHIDOS.includes(id);
+/** Os blocos que, no dia de folga (#570), começam recolhidos, seja qual for a escolha guardada: o Chegou. */
+const RECOLHIDOS_NA_FOLGA: readonly IdDoBloco[] = ['chegou'];
+export const recolheNaFolga = (id: IdDoBloco) => RECOLHIDOS_NA_FOLGA.includes(id);
+
+/** O dia da pessoa no Hoje (#570): de folga, e o que ela abriu ou recolheu só neste dia. */
+export type DiaDosBlocos = { deFolga: boolean; doDia: BlocosRecolhidos };
+
+/** O bloco está recolhido? A escolha da pessoa; sem ela, o começo do bloco. No dia de folga, o Chegou começa recolhido
+    e o abrir vale só no dia (#570). */
+export function blocoRecolhido(guardados: BlocosRecolhidos, id: IdDoBloco, dia?: DiaDosBlocos): boolean {
+  if (dia?.deFolga && recolheNaFolga(id)) return dia.doDia[id] ?? true;
+  return guardados[id] ?? COMECAM_RECOLHIDOS.includes(id);
+}
+
+/** A pessoa está de folga hoje (#570): o dia dela na escala da arte é folga. O plantão é dia trabalhado; as férias e a
+    ausência não entram. */
+export const deFolgaHoje = (minhas: readonly { equipe: string; dias: readonly DiaNaEscala[] }[] | undefined, hoje: string) =>
+  !!minhas?.some((m) => m.equipe === 'arte' && m.dias.some((d) => d.dia === hoje && d.estado === 'folga'));
 
 /** A pessoa recolheu ou abriu o bloco. */
 export const alternarBlocoRecolhido = (guardados: BlocosRecolhidos, id: IdDoBloco): BlocosRecolhidos => ({ ...guardados, [id]: !blocoRecolhido(guardados, id) });
@@ -127,6 +154,26 @@ export function caminhosDoPapel(permissoes: readonly Permissao[]): IdDoCaminho[]
     pauta: tem('editar') || tem('pauta') || tem('escrever'),
   };
   return (Object.keys(usa) as IdDoCaminho[]).filter((id) => usa[id]);
+}
+
+/** Os caminhos da barra do topo de cada área, na ordem do topo (#238). A barra é a da área do papel (`areaDoHoje`). */
+const CAMINHOS_DA_BARRA: Record<Area, readonly IdDoCaminho[]> = {
+  designer: ['hoje', 'agenda', 'producoes', 'filmes', 'campanhas', 'roteiros', 'pauta'],
+  editor: ['hoje', 'producoes', 'roteiros', 'pauta'],
+  redator: ['hoje', 'roteiros', 'pauta'],
+};
+
+export const caminhosDaBarra = (area: Area): readonly IdDoCaminho[] => CAMINHOS_DA_BARRA[area];
+
+/**
+ * O caminho que a tela abre na barra do papel (#587): cada pessoa tem uma barra só, a da área do papel, em todas as
+ * telas, e a tela só abre o caminho dela quando ele está nessa barra. `daArea` é a área da lista que a tela mostra (os
+ * Roteiros e as Produções têm uma por área): numa lista de outra área, o caminho fica aberto com o clique que leva à do
+ * papel (`dentro`).
+ */
+export function caminhoNaBarra(papel: Area, tela?: IdDoCaminho, daArea?: Area): { atual?: IdDoCaminho; dentro: boolean } {
+  if (!tela || !CAMINHOS_DA_BARRA[papel].includes(tela)) return { atual: undefined, dentro: false };
+  return { atual: tela, dentro: !!daArea && daArea !== papel };
 }
 
 /** Os cards do Designer no Hoje: os dele por entregar e o que chegou sem designer. */
@@ -273,30 +320,50 @@ export function areaDoHoje(permissoes: readonly Permissao[]): Area {
 }
 
 /** Uma mudança na linha do tempo do card, como o servidor lê: quem (null na releitura da produção da arte), quando o
-    PROMeiro ficou sabendo e o tipo do evento. */
+    PROMeiro ficou sabendo e o tipo do evento; na entrada e na saída do designer, o nome (`depois` e `antes`). */
 export interface MudancaDoCard {
   producao: string;
   quem: { email: string; nome: string } | null;
   quando: string;
   tipo: string;
+  antes?: string | null;
+  depois?: string | null;
 }
 
 /** O que não muda o card: abrir o projeto no After (#147) é só a pessoa trabalhando nele. */
 const NAO_MUDA_O_CARD = new Set(['abriu-o-projeto']);
 
 /**
- * A marca "mudou" (#271): os cards que outra pessoa (ou a releitura da produção da arte) mudou depois da última vez que
- * a pessoa os abriu (`abertos`, o instante por card). O card que ela nunca abriu não tem marca; o que ela mesma mudou
- * (pelo e-mail ou por um dos nomes dela, como o Trello grava) não conta. Cada card uma vez, na ordem das mudanças.
+ * Quando a pessoa entrou no card (#572): a última entrada dela como designer (pelo Produzir, pelo Atribuir ou pelo "+"),
+ * se ela não saiu depois. null quando ela não está no card pela linha do tempo.
+ */
+function quandoEntrou(mudancas: readonly MudancaDoCard[], ehEla: (nome: string | null | undefined) => boolean): string | null {
+  let desde: string | null = null;
+  for (const m of mudancas) {
+    if (m.tipo === 'designer-entrou' && ehEla(m.depois)) desde = m.quando;
+    else if (m.tipo === 'designer-saiu' && ehEla(m.antes)) desde = null;
+  }
+  return desde;
+}
+
+/**
+ * A marca "mudou" (#271, #572): os cards que outra pessoa (ou a releitura da produção da arte) mudou depois da última vez
+ * que a pessoa os abriu (`abertos`, o instante por card) ou, no card que ela nunca abriu, depois que ela entrou nele (a
+ * entrada vem nas próprias `mudancas`, que então são a linha do tempo inteira). O card em que ela nunca entrou nem abriu
+ * não tem marca; o que ela mesma mudou (pelo e-mail ou por um dos nomes dela, como o Trello grava) não conta. Cada card
+ * uma vez, na ordem das mudanças.
  */
 export function cardsQueMudaram(mudancas: readonly MudancaDoCard[], { abertos, eu }: { abertos: Readonly<Record<string, string>>; eu: { email: string; nomes: readonly string[] } }): string[] {
   const email = eu.email.trim().toLowerCase();
   const nomes = new Set(eu.nomes.filter(Boolean).map(nomeComparavel));
-  const minha = (q: MudancaDoCard['quem']) => !!q && ((!!q.email && q.email.trim().toLowerCase() === email) || (!!q.nome && nomes.has(nomeComparavel(q.nome))));
+  const ehEla = (nome: string | null | undefined) => !!nome && nomes.has(nomeComparavel(nome));
+  const minha = (q: MudancaDoCard['quem']) => !!q && ((!!q.email && q.email.trim().toLowerCase() === email) || ehEla(q.nome));
+  const desde = new Map<string, string | null>();
+  for (const p of new Set(mudancas.map((m) => m.producao))) desde.set(p, abertos[p] ?? quandoEntrou(mudancas.filter((m) => m.producao === p), ehEla));
   const mudou = new Set<string>();
   for (const m of mudancas) {
-    const aberto = abertos[m.producao];
-    if (!aberto || NAO_MUDA_O_CARD.has(m.tipo) || minha(m.quem) || Date.parse(m.quando) <= Date.parse(aberto)) continue;
+    const visto = desde.get(m.producao);
+    if (!visto || NAO_MUDA_O_CARD.has(m.tipo) || minha(m.quem) || Date.parse(m.quando) <= Date.parse(visto)) continue;
     mudou.add(m.producao);
   }
   return [...mudou];
@@ -453,14 +520,47 @@ export function panoramaDoDia(cards: readonly CardDaProducao[], { designer, hoje
     não estar (a folga, as férias, fora do padrão, sem escala). */
 export type DiaDaPessoa = { trabalha: true; turno: string; inicio: string | null; fim: string | null } | { trabalha: false; motivo: Extract<NoDiaDaArte, { trabalhou: false }>['motivo'] };
 
-/** Uma linha d'A equipe hoje: a pessoa (o nome de designer, como nos cards), se é você, o dia e a carga. */
+/**
+ * O trabalho por entregar em A equipe hoje (#573, no lugar do "N em andamento" do #274): os cards na Entrada e os em
+ * Produzindo, cada um pela etapa (o atrasado segue na etapa dele; `atrasadas` é a parte deles que passou do prazo), as
+ * artes dos cards (as feitas e todas, as alterações juntas, como a conta das artes do card) e quantos cards têm mais de
+ * um designer.
+ */
+export interface TrabalhoNaEquipe {
+  entrada: number;
+  produzindo: number;
+  atrasadas: number;
+  artes: { feitas: number; total: number };
+  divididos: number;
+}
+
+/** Uma linha d'A equipe hoje: a pessoa (o nome de designer, como nos cards), se é você, o dia, a carga (a barrinha) e o
+    trabalho, com os outros designers dos cards dela (`com`). */
 export interface PessoaDaEquipe {
   nome: string;
   email: string;
   voce: boolean;
   hoje: DiaDaPessoa;
   carga: CargaDosCards;
+  trabalho: TrabalhoNaEquipe & { com: string[] };
 }
+
+/** O trabalho de uma lista de cards: só os por entregar, cada card uma vez. O card entregue não conta artes (#382). */
+function trabalhoDosCards(cards: readonly CardDaProducao[], agora: number): TrabalhoNaEquipe {
+  const andando = cards.filter((c) => c.etapa === 'entrada' || c.etapa === 'produzindo');
+  const total = (c: CardDaProducao) => c.artes.aProduzir ?? 0;
+  return {
+    entrada: andando.filter((c) => c.etapa === 'entrada').length,
+    produzindo: andando.filter((c) => c.etapa === 'produzindo').length,
+    atrasadas: andando.filter((c) => atrasou(c, agora)).length,
+    artes: { feitas: andando.reduce((n, c) => n + Math.min(c.artes.entregues, total(c)), 0), total: andando.reduce((n, c) => n + total(c), 0) },
+    divididos: andando.filter((c) => c.designers.length > 1).length,
+  };
+}
+
+/** O total d'A equipe hoje (#573): os cards com designer por entregar, cada um uma vez, o de dois designers também.
+    Produzindo fecha com o "produzindo" do Panorama. */
+export const trabalhoDaEquipe = (cards: readonly CardDaProducao[], agora: number = Date.now()): TrabalhoNaEquipe => trabalhoDosCards(cards.filter((c) => c.designers.length > 0), agora);
 
 /** Está fora hoje (a folga, as férias, o dia fora do padrão), com o padrão marcado; sem escala nenhuma, não se sabe. */
 export const foraHoje = (d: DiaDaPessoa) => !d.trabalha && d.motivo !== 'sem-padrao';
@@ -469,8 +569,9 @@ const horaDoTurno = (instante: string | null) => (instante ? horaCurta(instante.
 
 /**
  * A equipe hoje (#274, histórias 19 e 20), pela escala da arte: de cada pessoa da arte (`pessoas`, na ordem de quem
- * chama), o turno de hoje (a troca e o plantão valem sobre o padrão, `turnoDaArteNoDia`), a folga e a carga (os cards
- * dela em andamento, `cargaDosCards`). Quem está fora hoje com card atrasado vem primeiro, à vista; os outros, na ordem.
+ * chama), o turno de hoje (a troca e o plantão valem sobre o padrão, `turnoDaArteNoDia`), a folga, a carga (a barrinha,
+ * `cargaDosCards`) e o trabalho (#573: a Entrada à parte de Produzindo e as artes; o card de dois designers conta para
+ * cada um). Quem está fora hoje com card atrasado vem primeiro, à vista; os outros, na ordem.
  */
 export function equipeDoDia(
   pessoas: readonly { nome: string; email: string }[],
@@ -481,7 +582,10 @@ export function equipeDoDia(
   const linhas = pessoas.map((p): PessoaDaEquipe => {
     const n = turnoDaArteNoDia(p.email, dia, escala, turnos);
     const hoje: DiaDaPessoa = n.trabalhou ? { trabalha: true, turno: n.turno?.nome ?? DIA_SEM_HORARIO, inicio: horaDoTurno(n.inicio), fim: horaDoTurno(n.fim) } : { trabalha: false, motivo: n.motivo };
-    return { nome: p.nome, email: p.email, voce: p.email.trim().toLowerCase() === minha, hoje, carga: cargaDosCards(cards.filter((c) => ehDele(c, p.nome)), agora) };
+    const dela = cards.filter((c) => ehDele(c, p.nome));
+    const trabalho = trabalhoDosCards(dela, agora);
+    const com = [...new Set(dela.filter((c) => c.etapa === 'entrada' || c.etapa === 'produzindo').flatMap((c) => c.designers.filter((d) => nomeComparavel(d) !== nomeComparavel(p.nome))))];
+    return { nome: p.nome, email: p.email, voce: p.email.trim().toLowerCase() === minha, hoje, carga: cargaDosCards(dela, agora), trabalho: { ...trabalho, com } };
   });
   const avista = (p: PessoaDaEquipe) => foraHoje(p.hoje) && p.carga.atrasadas > 0;
   return [...linhas.filter(avista), ...linhas.filter((p) => !avista(p))];

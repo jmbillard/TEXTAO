@@ -2,8 +2,8 @@
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
-const { checksVerdes } = require('../coerencia.cjs');
-const { COMPUTADOR, DEDO, EDU, INDO, LIA, abrir, arrastar, assentou, card, cardDe, coluna, devices, dm, ha, passamDaBorda, quieta, semRolagemDeLado, textos } = require('./comum.cjs');
+const { semCheckVerde } = require('../coerencia.cjs');
+const { COMPUTADOR, DEDO, EDU, INDO, LIA, abrir, arrastar, assentou, card, cardDe, coluna, conjuntoDaPraca, devices, dm, ha, passamDaBorda, quieta, semRolagemDeLado, textos } = require('./comum.cjs');
 const { esquemasDaRodada, variantes, esquemaDe, ESTILOS } = require('../variantes.cjs');
 
 /**
@@ -56,7 +56,7 @@ async function asProducoesDo350(navegador, url, db, api) {
           assert.match(await festa.locator('.prod-bolinhas .cu-bolinha').first().evaluate((b) => b.dataset.dica ?? b.getAttribute('aria-label') ?? ''), new RegExp(LONGO), 'o nome inteiro na dica da bolinha');
           assert.deepEqual(await passamDaBorda(p), [], 'nada passa da borda do card');
           assert.equal(await coluna(p, 'VTS', 'produzindo').locator('.prod-card', { hasText: 'VT Upfront Enzo' }).count(), 1, 'o VT na Produzindo dos VTs');
-          assert.equal(await p.locator('.quadro-coluna[data-alvo="trello:FILMES/filmes"] .prod-card', { hasText: 'Filme da Tarde' }).count(), 1, 'o filme na coluna dos Filmes');
+          assert.equal(await p.locator('.quadro-conjunto[data-conjunto="promeiro:filmes"] .prod-card', { hasText: 'Filme da Tarde' }).count(), 1, 'o filme na coluna dos Filmes');
           await semRolagemDeLado(p, nome);
         });
         assert.deepEqual(erros, [], `${nome}: sem erro na página`);
@@ -95,6 +95,8 @@ async function aC3(navegador, url, db, api, chamadasAoTrello) {
   // (as artes que os passos de antes incluíram, apagaram ou renomearam saem: a lista é só a do palco)
   db.prepare("UPDATE producoes SET etapa = 'produzindo', designers = ?, artes = ?, artes_marcadas = ?, etiquetas_trello = ?, artes_novas = '[]', artes_apagadas = '[]', artes_renomeadas = '{}' WHERE claquete LIKE 'Novela Sinfonia%'").run(JSON.stringify(['Dora Lima', 'Enzo Prado']), JSON.stringify(OITO), JSON.stringify(['HOJE', 'AMANHÃ']), JSON.stringify(['AGUARDANDO MATERIAL']));
   db.prepare("UPDATE producoes SET etapa = 'entregue', entrega_em = ? WHERE claquete LIKE 'Jogo Final%'").run(ha(1));
+  // a ALTA com o chip do prazo no rodapé (o chip sobre o fundo da prioridade)
+  db.prepare("UPDATE producoes SET prazo_em = ? WHERE claquete LIKE 'Festa na Praça%'").run(new Date(Date.now() + 3 * 86400000).toISOString());
   const inserir = db.prepare('INSERT OR REPLACE INTO producoes (id, claquete, praca, etapa, designers, artes, artes_marcadas, card_id, entrada_em, entrega_em, prazo_em, criada_em, atualizada_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
   inserir.run('c3-seu', `Rádio Aberta ${dm(2)}`, 'G5', 'produzindo', JSON.stringify(['Lia Moraes']), JSON.stringify(['AO VIVO', 'DOMINGO 16H', 'SÓ AQUI']), JSON.stringify(['AO VIVO']), null, ha(1), null, null, agoraIso, agoraIso);
   // "Em aprovação" (#402): o card com todas as artes feitas leva a etiqueta automática
@@ -103,8 +105,8 @@ async function aC3(navegador, url, db, api, chamadasAoTrello) {
   inserir.run('c3-muitos', `Cozinha Nova ${dm(-1)}`, 'G5', 'entregue', JSON.stringify(['Dora Lima', 'Enzo Prado', 'Caio Prates', 'Lia Moraes']), JSON.stringify(['NOVO HORÁRIO']), JSON.stringify(['NOVO HORÁRIO']), null, ha(3), ha(0), null, agoraIso, agoraIso);
   const limpo = { 'producoes.filtros': { semDesigner: false, meus: false }, 'producoes.visao': { visualizacao: 'kanban', agrupamento: 'praca' }, 'tema.estilo': 'classico' };
   for (const email of [LIA, EDU]) assert.equal((await fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': email, 'content-type': 'application/json' }, body: JSON.stringify(limpo) })).status, 200, 'as preferências limpas');
-  /** O quadro na opção Trello com o subgrupo pedido (o `abrir` põe o do dia). */
-  const comSubgrupo = (email, subgrupo) => fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': email, 'content-type': 'application/json' }, body: JSON.stringify({ 'producoes.quadro': { colunas: 'trello', subgrupo, ordem: {}, semSeparar: [] } }) });
+  /** O quadro com o subgrupo pedido (o de fábrica é o do dia). */
+  const comSubgrupo = (email, subgrupo) => fetch(`${api}/eu/preferencias`, { method: 'PUT', headers: { 'cf-access-authenticated-user-email': email, 'content-type': 'application/json' }, body: JSON.stringify({ 'producoes.quadro': { subgrupo, ordem: {}, semSeparar: [] } }) });
 
   /** Todo texto do quadro contra o fundo de verdade atrás dele (a tela fotografada sem as letras; o fundo é a mediana da
       caixa): devolve o que fica abaixo de 4,5:1. */
@@ -173,7 +175,7 @@ async function aC3(navegador, url, db, api, chamadasAoTrello) {
     assert.deepEqual(await passamDaBorda(p), [], `${onde}: nada vaza do card`);
     const unhas = await p.locator('.quadro-grade').evaluate((raiz) => [...raiz.querySelectorAll('*')].filter((e) => { const c = getComputedStyle(e); return parseFloat(c.borderLeftWidth) > 1.5 || /inset \d{2,}px 0/.test(c.boxShadow) || parseFloat(c.borderInlineStartWidth) > 1.5; }).map((e) => e.className));
     assert.deepEqual(unhas, [], `${onde}: nada de unha`);
-    assert.deepEqual(await checksVerdes(p), [], `${onde}: nada de check verde`);
+    await semCheckVerde(p, `${onde}`);
     await semRolagemDeLado(p, onde);
   };
   const lia = (c) => c.designers.includes('Lia Moraes');
@@ -185,7 +187,7 @@ async function aC3(navegador, url, db, api, chamadasAoTrello) {
   const abrirAEntregue = async (p, praca) => {
     const col = coluna(p, praca, 'entregue');
     if ((await col.getAttribute('data-recolhida')) === 'true') await col.locator('.quadro-coluna-nome').click();
-    await p.waitForFunction((s) => document.querySelector(s)?.dataset.recolhida === undefined, `.quadro-coluna[data-alvo="trello:${praca}/entregue"]`);
+    await p.waitForFunction((s) => document.querySelector(s)?.dataset.recolhida === undefined, `.quadro-coluna[data-alvo="${conjuntoDaPraca(praca)}/entregue"]`);
     await assentou(p);
   };
   try {
@@ -197,19 +199,31 @@ async function aC3(navegador, url, db, api, chamadasAoTrello) {
       await abrirAEntregue(p, 'G5');
       await quieta(p);
       assert.deepEqual(await contrasteDoQuadro(p), [], `computador ${tema}: todo texto a 4,5:1 ou mais`);
+      // o chip do prazo no card de prioridade: o fundo da prioridade não engole o chip (o texto dele já está no 4,5:1 acima)
+      const chip = await cardDe(p, 'Festa na Praça').evaluate((card) => {
+        const rgb = (cor) => {
+          const n = cor.match(/[\d.]+/g).map(Number);
+          return cor.startsWith('color(') ? n.slice(0, 3).map((v) => v * 255) : n.slice(0, 3);
+        };
+        const luz = (c) => c.map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+        const el = card.querySelector('.prod-leve-prazo');
+        if (!el) return null;
+        const [x, y] = [luz(rgb(getComputedStyle(el).backgroundColor)), luz(rgb(getComputedStyle(card).backgroundColor))].sort((a, b) => b - a);
+        return { alta: card.classList.contains('alta'), contraste: (x + 0.05) / (y + 0.05) };
+      });
+      assert.ok(chip?.alta, `computador ${tema}: o card de prioridade com o chip do prazo`);
+      assert.ok(chip.contraste >= 1.1, `computador ${tema}: o chip do prazo à vista no fundo da prioridade (${chip.contraste.toFixed(2)}:1)`);
       const novela = cardDe(p, 'Novela Sinfonia');
       assert.ok(await novela.evaluate((c) => !!(c.querySelector('.prod-leve-pilulas').compareDocumentPosition(c.querySelector('.prod-claquete')) & Node.DOCUMENT_POSITION_FOLLOWING)), 'as pílulas do status antes da claquete');
-      // as artes: a barra "2/8" abre a lista, sem abrir o card: até 5, as feitas riscadas, e o "+3 artes" abre o resto
-      assert.equal((await novela.locator('.barra-das-artes-conta').textContent()).trim(), '2/8', 'a barra das artes');
+      // as artes: a barra "2/8" abre a lista, sem abrir o card: a lista numerada do protótipo (#519), com todas as artes e
+      // as feitas riscadas
+      assert.equal((await novela.locator('.barra-das-artes-conta').textContent()).trim(), '2 de 8', 'a barra das artes');
       await novela.locator('.barra-das-artes-botao').click();
       await assentou(p);
-      assert.equal(await novela.locator('.prod-leve-artes li').count(), 5, 'até 5 artes à vista');
-      assert.equal(await novela.locator('.prod-leve-artes li.feita .riscado-mao').count(), 2, 'as feitas riscadas à mão');
-      await novela.getByRole('button', { name: '+3 artes' }).click();
-      assert.equal(await novela.locator('.prod-leve-artes li').count(), 8, 'o "+3 artes" abre a lista toda');
-      assert.equal(await p.locator('[role="dialog"]').count(), 0, 'a barra e o "+N" não abrem o card');
-      await novela.getByRole('button', { name: 'menos' }).click();
-      assert.equal(await novela.locator('.prod-leve-artes li').count(), 5, 'e "menos" fecha');
+      assert.equal(await novela.locator('.prod-leve-artes li.pa-arte').count(), 8, 'todas as artes à vista');
+      assert.equal(await novela.locator('.prod-leve-artes li.marcada .riscado-mao').count(), 2, 'as feitas riscadas à mão');
+      assert.equal(await novela.locator('.prod-mais-artes').count(), 0, 'sem o "+N artes"');
+      assert.equal(await p.locator('[role="dialog"]').count(), 0, 'a barra não abre o card');
       await novela.locator('.barra-das-artes-botao').click();
       await assentou(p);
       // as bolinhas: as iniciais na cor de cada um, sobrepostas, que se afastam no hover; com 4, 2 e o "+2"
@@ -270,7 +284,7 @@ async function aC3(navegador, url, db, api, chamadasAoTrello) {
     // ---------- "Em aprovação": um subgrupo do status na Produzindo ----------
     assert.equal((await comSubgrupo(LIA, 'status')).status, 200);
     {
-      const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 } }, '#/designer/producoes', { colunas: null });
+      const { ctx, p, erros } = await abrir(navegador, url, { viewport: { width: COMPUTADOR, height: 1000 } }, '#/designer/producoes');
       await cardDe(p, 'Show Final').waitFor();
       await quieta(p);
       const subgrupos = await coluna(p, 'G5', 'produzindo').locator('.quadro-subgrupo').evaluateAll((ss) => ss.map((x) => [x.querySelector('.prod-dia-botao')?.textContent.replace(/\s+/g, ' ').trim(), [...x.querySelectorAll('.prod-claquete-texto')].map((t) => t.textContent.trim().split(' ').slice(0, 2).join(' '))]));

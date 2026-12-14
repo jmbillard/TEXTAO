@@ -64,7 +64,7 @@ import { ehSessaoDaTarde } from './exibicao.mjs';
 // a chave da claquete é a do navegador (a mesma da "versão nova" na fila): o módulo é lido pelo Node sem os tipos
 import { chaveDaClaquete, registrarVocabulario } from '../src/modelo/vocabularios.ts';
 import { atracaoPelaEstrutura } from '../src/modelo/estruturaDaClaquete.ts';
-import { MARCA_TODAS, pracaDaSigla, pracaPadrao, pracasDaConfiguracao, pracasDoTrello, pracasParaONavegador, pracasRegistradas, semPracaNoComeco, semPracaNoFim, siglasDasPracas } from '../src/modelo/pracas.ts';
+import { MARCA_TODAS, pracaDaSigla, pracaPadrao, pracasDaConfiguracao, pracasNoFiltroDe, pracasDoTrello, pracasParaONavegador, pracasRegistradas, semPracaNoComeco, semPracaNoFim, siglasDasPracas } from '../src/modelo/pracas.ts';
 import { acertarNArtesUmaVez, artesComOEstado, artesParaOCardDoTexto, contarArtes, espalhadasDoTexto, foraDoCardDoTexto, fogoNoNivel, itensDoTexto, semAsIguais, textoDaVersao, textoDoRoteiro, versoesLidas } from './artes.mjs';
 import { nivelDeUsoDeIa, usoDeIaNoNivel } from '../src/modelo/usoDeIa.ts';
 import { completarAsPracasSemOpcao, conferirSecaoPracas, criarOpcoesDasNovas, lerOQuadro, lerQuadro, lerSecaoPracas, mudancasDaSecao, pracasSalvas, secaoDoPedido } from './configuracao-pracas.mjs';
@@ -132,13 +132,13 @@ import { CHAVE_DA_LISTA_DE_ARTES, recusaDaListaDeArtes } from '../src/modelo/lis
 import { CHAVE_DA_COLUNA, podeSalvarSecoes, recusaDaColuna, veSecoesDaPauta } from '../src/modelo/paginasDaConfiguracao.ts';
 import { oQuePodeNoMontar, recusaDaAcaoNoMontar, recusaDoDiaNoMontar, veOMotivoDaAusencia } from '../src/modelo/permissoesDoMontar.ts';
 import { cardDeFilmeEntra, cardDeFilmePelaPraca, exibicaoDoCard, producaoDoCardDeFilme } from '../src/modelo/cardsDeFilme.ts';
-import { DIAS_DOS_PROXIMOS, alteracoesParaORedator, ausenciasQueChegaram, blocosDoHoje, noArHoje, precisaDeVoce, cardsDoHoje, cardsQueMudaram, edicaoDoDia, equipeDoDia, panoramaDoDia, pautaDeAmanha, pautaDoEditor, roteirosDoRedator } from '../src/modelo/hoje.ts';
+import { DIAS_DOS_PROXIMOS, alteracoesParaORedator, ausenciasQueChegaram, blocosDoHoje, noArHoje, precisaDeVoce, cardsDoHoje, cardsQueMudaram, edicaoDoDia, equipeDoDia, panoramaDoDia, pautaDeAmanha, pautaDoEditor, roteirosDoRedator, trabalhoDaEquipe } from '../src/modelo/hoje.ts';
 import { producaoDaLinha as producaoDaClaqueteDaPauta } from '../src/modelo/producoesDaEdicao.ts';
-import { DIAS_DOS_AVISOS, alteracoesParaAvisar, avisosDoHoje } from '../src/modelo/avisosDoHoje.ts';
+import { DIAS_DOS_AVISOS, alteracoesParaAvisar, avisosDoHoje, versoesParaAvisar } from '../src/modelo/avisosDoHoje.ts';
 import { CHAVE_DOS_DIAS_DA_AGENDA, recusaDosDiasDaAgenda } from '../src/modelo/agendaNaSanfona.ts';
 import { CHAVE_DA_ORDEM_DOS_CARDS, CHAVE_DO_QUADRO, recusaDaOrdemDosCards, recusaDoQuadro } from '../src/modelo/quadroDasProducoes.ts';
 import { CHAVE_DA_ORDEM, CHAVE_DAS_COMPACTAS, CHAVE_DOS_TAMANHOS, CHAVE_DOS_TAMANHOS_POR_PRACA, CHAVE_DOS_DIAS, CHAVE_DOS_RECOLHIDOS, DIAS_DO_ENTREGUE, blocosDasProducoes, diaDoPrazo, recusaDaOrdem, recusaDasCompactas, recusaDosTamanhos, recusaDosTamanhosPorPraca, recusaDosDias, recusaDosRecolhidos } from '../src/modelo/producoesPorPraca.ts';
-import { SEM_LIGACAO, criarEtapaDaProducao } from './etapa-da-producao.mjs';
+import { SEM_LIGACAO, SEM_LIGACAO_DO_ADMIN, criarEtapaDaProducao } from './etapa-da-producao.mjs';
 import { NOME_DA_ARTE, criarCardDaProducao } from './card-da-producao.mjs';
 import { chaveDoRascunho, criarPedidoAvulso } from './pedido-avulso.mjs';
 import { SEM_PERMISSAO_DA_PRIORIDADE, criarPrioridade } from './prioridade.mjs';
@@ -171,7 +171,7 @@ import { demandasQueEntram } from '../src/modelo/colarDaPlanilha.ts';
 import { conferirHorarios, horariosArrumados, horariosDaConfiguracao } from '../src/modelo/horariosDoCartao.ts';
 import { criarAndamento } from './andamento.mjs';
 import { administradoresSalvos } from '../src/modelo/pessoas.ts';
-import { ADMIN, CONVIDADO, PERMISSOES, PRODUTOR_DA_EDICAO, pode, podeMexerNaArte, recusaDaClaquete, recusaDaPraca, semPlantaoDe, semPontoDe } from '../src/modelo/papeis.ts';
+import { ADMIN, CONVIDADO, PERMISSOES, PRODUTOR_DA_EDICAO, leOsRoteirosDeTodos, pode, podeMexerNaArte, recusaDaClaquete, recusaDaPraca, semPlantaoDe, semPontoDe } from '../src/modelo/papeis.ts';
 import { CABECALHO_DO_VER_COMO, PARAMETRO_DO_VER_COMO, papeisParaVer, papelVisto, permissoesVistas } from '../src/modelo/verComo.ts';
 import { criarPapeis } from './papeis.mjs';
 import { areasDaPessoa, areaDeEntrada } from '../src/modelo/areas.ts';
@@ -813,10 +813,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
   let membroDoToken = { token: '', id: membroDoTokenDaConfiguracao(configuracao.valores()) || null };
   // as Produções (#86): o trabalho da arte com id próprio do PROMeiro, no SQLite
   // #408: quem fez a ação do Trello, pelo id do membro, com o nome do cadastro (a tabela designers da última verificação)
-  const producoes = criarProducoes(db, { membroDoToken: () => membroDoToken.id, pessoasDoTrello: () => pessoas.guardada()?.designers ?? [] });
+  const producoes = criarProducoes(db, { membroDoToken: () => membroDoToken.id, pessoasDoTrello: () => pessoas.guardada()?.designers ?? [], comTrello: () => conectoresDe(env).trello });
   // #355: a pergunta de V2, o "já entrou hoje" e as Duplicadas leem primeiro as Produções (o Teable de reserva)
   const producoesLocais = criarProducoesLocais(db);
-  // pegar e voltar para a Entrada pela tela de produções (#110): o Trello só escrito, a Produção na hora
+  // pegar, entregar e voltar para a Entrada (o Sair do card e o Reabrir, #567) pela tela de produções (#110): o Trello só escrito, a Produção na hora
   const etapaDaProducao = criarEtapaDaProducao({ producoes });
   // o card aberto da tela de produções (#160): o prazo, a atração, os designers e as artes
   const cardDaProducao = criarCardDaProducao({ producoes });
@@ -1400,6 +1400,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     }
     return saida;
   }
+  /** #402: os designers do cadastro com o e-mail, a cor das bolinhas do card (a mesma do card aberto), nas Produções e no
+      Hoje: a mesma pessoa na mesma cor nas duas telas */
+  const designersComEmail = () => pessoas.designersAtivos().map((d) => ({ nome: d.nome, email: d.email ?? '' }));
   /** Quem cria, liga e tira Produções das campanhas (#178): o administrador, a coordenação, o designer e o redator. O
       nome de quem fez é o do cadastro de designer ou de redator ou, sem eles, o do login. */
   async function papelNasCampanhas(eu) {
@@ -2534,6 +2537,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     // #266: o Novo roteiro em branco (sem título e sem texto) não entra nas listas até a pessoa escrever; quem o
     // começou o tem aberto na folha, e ele some sozinho quando ela sai
     const emBrancoAinda = (l) => l.escrito === 'sendo-escrito' && !tituloLimpo(JSON.parse(l.meta)?.titulo) && emBranco(JSON.parse(l.meta), JSON.parse(q.um.get(l.id)?.doc ?? 'null'));
+    const etapaDaProducaoHerdada = (l) => {
+      const etapa = producoes.doRoteiro({ roteiro: l.id, card: l.envio_card })?.etapa;
+      return ['entrada', 'produzindo', 'entregue'].includes(etapa) ? { etapaDaProducao: etapa } : {};
+    };
     return linhasPara(eu, { escritos }).filter((l) => !escritos || !emBrancoAinda(l)).map((l) => {
       const meta = JSON.parse(l.meta);
       const lidas = l.versoes_lidas ? JSON.parse(l.versoes_lidas) : [];
@@ -2556,6 +2563,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         ...(l.escrito_de ? { escritoDe: l.escrito_de } : {}),
         revisadoPor: l.revisado_email ? { nome: l.revisado_nome, email: l.revisado_email } : null,
         ...(l.envio_estado ? { trello: { estado: l.envio_estado, card: l.envio_card || undefined, url: l.envio_url ?? undefined, erro: l.envio_erro ?? undefined, em: l.envio_em, por: l.envio_por ?? undefined } } : {}),
+        // #571: a etapa da Produção que a cópia herdou e que espera a revisão: entregue, a Fila não a conta mais
+        ...(l.envio_estado === ENVIO_HERDADO ? etapaDaProducaoHerdada(l) : {}),
         temOriginal: !!l.tem_original,
         ...(aberto && !l.escrito ? { aberto: true } : {}),
       };
@@ -2863,6 +2872,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     }
   };
   cache.assinar(FILA, paraTodos);
+  /** #586: o aviso de que a demonstração recomeça, a todas as conexões; espera ele sair (até 1 s), porque o recomeço
+      derruba as conexões e o que ainda estiver no caminho se perde. */
+  const avisarQueRecomeca = (eu) => {
+    const msg = JSON.stringify({ tipo: 'demo-recomecou', por: eu.nome });
+    const saidas = [...naFila.keys()].filter((ws) => ws.readyState === 1).map((ws) => new Promise((ok) => ws.send(msg, () => ok())));
+    return Promise.race([Promise.all(saidas), new Promise((ok) => setTimeout(ok, 1000))]);
+  };
   /* ---------- o que mudou no banco (#344): o evento único "mudou", com os ids, para as telas abertas ---------- */
   // as mudanças de qualquer origem (o aviso do Trello, outra pessoa, o Padeiro, a releitura) anotadas pelos gatilhos do
   // SQLite; de tempo em tempo, quem está com uma tela aberta recebe o que mudou e relê só o que depende disso
@@ -2924,6 +2940,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
 
   function entrarNaFila(ws, eu, so = false) {
     naFila.set(ws, { eu, vivo: true, so });
+    // #586: a rodada da demonstração; a página que ficou aberta durante um recomeço vê que ela mudou
+    if (demo?.rodada) ws.send(JSON.stringify({ tipo: 'demo-rodada', rodada: demo.rodada }));
     if (so) {
       // só escuta os avisos dos comentários: nada de presença nem de ponteiro
       ws.on('error', () => {});
@@ -3327,9 +3345,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const herdado = q.envio.get(id);
     // #426: a cópia do aprovado sem o Trello: a Produção nasceu sem card, e a revisão leva as artes a ela
     if (herdado?.estado === ENVIO_HERDADO && (herdado.card_id || producoes.idsDoRoteiro(id).length)) return enviarAoCardHerdado(res, eu, id, herdado, atual, corpo);
-    if (!trello.ligado) return json(res, 503, { erro: 'O envio para o Trello não está configurado neste servidor.' });
     const antes = herdado;
-    if (antes?.estado === 'enviado' && !corpo.deNovo) return json(res, 409, { erro: 'Este roteiro já está no Trello.', url: antes.url });
+    if (antes?.estado === 'enviado' && !corpo.deNovo) return json(res, 409, { erro: trello.ligado ? 'Este roteiro já está no Trello.' : 'Este roteiro já está na Produção.', url: antes.url });
+    // #584 (ADR 0013): sem o Trello, o Enviar do roteiro de fora faz a Produção nascer no PROMeiro, como a aprovação
+    if (!trello.ligado) return enviarSemOTrello(res, eu, id, antes, atual, corpo);
     if (enviando.has(id)) return json(res, 409, { erro: 'Este roteiro já está sendo enviado.' });
     enviando.add(id);
     const agora = new Date().toISOString();
@@ -3393,6 +3412,37 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       console.error(`[trello] ${id}: ${erro}`);
       q.marcarEnvio.run(id, 'erro', null, null, erro.slice(0, 500), null, new Date().toISOString(), eu.email, eu.nome);
       return json(res, 422, { estado: 'erro', erro });
+    } finally {
+      enviando.delete(id);
+      avisarFila('alterado', id, eu);
+    }
+  }
+
+  /** A Produção sem card de um roteiro (#426, #584): a praça dele (sem ela, a padrão), a claquete, a atração e a data. */
+  const daProducaoSemCard = (meta) => ({
+    claquete: String(meta.claquete),
+    praca: (pracaDaSigla(pracas, String(meta.praca ?? '')) ?? pracaPadrao(pracas))?.sigla ?? '',
+    atracao: String(meta.programa ?? '') || null,
+    exibicao: /^\d{4}-\d{2}-\d{2}$/.test(String(meta.dataExibicao ?? '')) ? meta.dataExibicao : null,
+  });
+
+  /**
+   * O Enviar da revisão sem o Trello (#584, ADR 0013): o roteiro de fora vira Produção no PROMeiro, sem card, na Entrada
+   * da praça, com as artes do texto revisado, como o aprovado na escrita (#426). Nada falha nem avisa por falta do
+   * Trello. O que já tem a Produção (o enviar de novo) leva as artes a ela, como o reenvio herdado.
+   */
+  async function enviarSemOTrello(res, eu, id, antes, atual, corpo) {
+    if (producoes.idsDoRoteiro(id).length) return enviarAoCardHerdado(res, eu, id, { card_id: null, url: null, avisos: '[]', ...antes }, atual, corpo);
+    if (enviando.has(id)) return json(res, 409, { erro: 'Este roteiro já está sendo enviado.' });
+    enviando.add(id);
+    try {
+      const meta = JSON.parse(atual.meta);
+      const quem = { email: eu.email, nome: eu.nome || eu.email };
+      const pid = producoes.criarSemCard({ ...daProducaoSemCard(meta), artes: itensDoTexto(meta, JSON.parse(atual.doc)), roteiro: id, quem });
+      q.marcarEnvio.run(id, 'enviado', null, null, null, '[]', new Date().toISOString(), eu.email, eu.nome);
+      avisarAsTelas();
+      console.log(`[roteiros] ${eu.email} enviou ${id}: a Produção ${pid} nasceu sem card`);
+      return json(res, 200, { estado: 'enviado', avisos: [], nasceu: true });
     } finally {
       enviando.delete(id);
       avisarFila('alterado', id, eu);
@@ -3606,8 +3656,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         producoes.mudancaDeArte(pid, { deOnde: 'roteiro', quando: new Date().toISOString() }, { textoVisto: itens });
         producoes.anotarAAprovacao(pid, 'aprovou', quem);
       } else {
-        const praca = (pracaDaSigla(pracas, String(meta.praca ?? '')) ?? pracaPadrao(pracas))?.sigla ?? '';
-        pid = producoes.criarDaAprovacao({ claquete: String(meta.claquete), praca, artes: itens, atracao: String(meta.programa ?? '') || null, exibicao: /^\d{4}-\d{2}-\d{2}$/.test(String(meta.dataExibicao ?? '')) ? meta.dataExibicao : null, roteiro: copia, quem });
+        pid = producoes.criarSemCard({ ...daProducaoSemCard(meta), artes: itens, roteiro: copia, quem, aprovou: true });
         if (!q.envio.get(copia)) q.marcarEnvio.run(copia, ENVIO_HERDADO, null, null, null, '[]', new Date().toISOString(), eu.email, eu.nome);
       }
       avisarAsTelas();
@@ -4303,7 +4352,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     const escritos = area === 'redator' ? resumosPara(eu, { escritos: true }).filter((r) => r.escrito === 'sendo-escrito') : [];
     if (de !== null) {
       const todos = deTodos([...resumosPara(eu), ...escritos], area, de || 'todos', (await areas.nomesDosCadastros(cadastros))[area]);
-      return { area, nome, de: de || 'todos', pessoas: todos.pessoas, roteiros: todos.roteiros.map(comOCiclo) };
+      return { area, nome, de: de || 'todos', pessoas: todos.pessoas, roteiros: await comOEditorDaPauta(todos.roteiros.map(comOCiclo), area) };
     }
     // #425: também os de que a pessoa é redatora sem ser a autora: a convidada que escreve e quem já mandou para aprovação
     const mandou = area === 'redator' ? aprovacao.mandadosPor(eu.email) : new Set();
@@ -4315,7 +4364,27 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     // da revisão (#196) que chegaram depois do Enviar
     const avisosDosEscritos = area === 'redator' && daFila.some((r) => r.escritoDe) ? comentarios.naoVistos(eu.email) : {};
     const comAviso = (r) => (r.escritoDe && avisosDosEscritos[r.escritoDe] ? { ...r, avisos: avisosDosEscritos[r.escritoDe] } : r);
-    return { area, nome, roteiros: [...meusEscritos, ...daFila.map(comAviso)].map(comOCiclo) };
+    return { area, nome, roteiros: await comOEditorDaPauta([...meusEscritos, ...daFila.map(comAviso)].map(comOCiclo), area) };
+  }
+
+  /**
+   * Quem a Pauta escalou para a Produção do roteiro (#589): no Redator, o roteiro sem o editor gravado ganha os editores
+   * das claquetes da Produção dele na Pauta (a do Teable e a publicada no PROMeiro, `pautaDasProducoes`), em
+   * `editoresNaPauta`. Sem a Pauta, fica como está.
+   */
+  async function comOEditorDaPauta(roteiros, area) {
+    const sem = area === 'redator' ? roteiros.filter((r) => r.producao && !r.meta?.editor) : [];
+    if (!sem.length) return roteiros;
+    try {
+      const exibe = (r) => (/^\d{4}-\d{2}-\d{2}$/.test(r.meta?.dataExibicao ?? '') ? r.meta.dataExibicao : null);
+      const { linhas } = await pautaDasProducoes(sem.map((r) => ({ id: r.producao, prazo: null, exibe: exibe(r) })));
+      const porProducao = new Map();
+      for (const l of linhas) if (l.editor) porProducao.set(l.producao, [...new Set([...(porProducao.get(l.producao) ?? []), l.editor])]);
+      return roteiros.map((r) => (sem.includes(r) && porProducao.has(r.producao) ? { ...r, editoresNaPauta: porProducao.get(r.producao) } : r));
+    } catch (e) {
+      console.error('[meus-roteiros] o editor da Pauta:', e instanceof Error ? e.message : e);
+      return roteiros;
+    }
   }
 
   /**
@@ -4361,7 +4430,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * Os blocos do Produtor do design no Hoje (#274, src/modelo/hoje.ts): o Panorama (`panoramaDoDia`: as Produções da
    * tela, da equipe inteira, e as entregues desde a meia-noite de São Paulo; o card seu e o do Sem designer, `semDesigner`,
    * marcados para a linha curta), A equipe hoje (`equipeDoDia`: as pessoas da arte pelo nome de designer, a escala da
-   * arte de hoje e a carga) e os designers ativos do cadastro, para o Atribuir. Só o que o PROMeiro guarda.
+   * arte de hoje, a carga e o trabalho; o total, `trabalhoDaEquipe`, conta cada card uma vez, #573) e os designers
+   * ativos do cadastro, para o Atribuir. Só o que o PROMeiro guarda.
    */
   function coordenacaoDoDesign(designer, eu, semDesigner, atracaoDaClaquete) {
     const hoje = diaEmSaoPaulo(Date.now());
@@ -4372,7 +4442,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       .designersAtivos()
       .map((d) => d.nome)
       .sort((a, b) => a.localeCompare(b, 'pt-BR'));
-    return { panorama: panoramaDoDia(todos, { designer, hoje, semDesigner }), equipe, designers };
+    return { panorama: panoramaDoDia(todos, { designer, hoje, semDesigner }), equipe, totalDaEquipe: trabalhoDaEquipe(todos), designers };
   }
 
   /**
@@ -5446,7 +5516,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     mudarConfiguracao(mudancas, { por: eu.email, voltouDe: entrada.id, quadro: lido?.quadro ?? null });
     console.log(`[configuração] ${eu.email} voltou à linha ${entrada.id} do histórico (${entrada.linhas.map((l) => l.oque).join(', ')})`);
     // as praças de agora vão junto: o navegador reconhece a praça da claquete com elas
-    return json(res, 200, { entradas: await historicoDaTela(eu), pracas: pracasParaONavegador(pracas), codigosDeVersao: codigosDaConfiguracao(env) });
+    return json(res, 200, { entradas: await historicoDaTela(eu), pracas: pracasParaONavegador(pracas), pracasNoFiltro: pracasNoFiltroDe(env.PRACAS_NO_FILTRO), codigosDeVersao: codigosDaConfiguracao(env) });
   }
 
   /**
@@ -6144,8 +6214,10 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     return json(res, 404, { erro: 'Não encontrado.' });
   }
 
-  /** Os tours de tela que a pessoa já viu (#434), na ordem em que viu. */
+  /** Os tours de tela que a pessoa já viu (#434), na ordem em que viu. Na demonstração, nenhum: o "visto" é do
+      visitante, no navegador dele, e não da pessoa fictícia (#579). */
   const toursDasTelasDe = (email) => {
+    if (demo) return [];
     try {
       const lista = JSON.parse(q.toursDasTelasDe.get(email)?.tours_das_telas || '[]');
       return Array.isArray(lista) ? lista.filter((t) => typeof t === 'string') : [];
@@ -6167,8 +6239,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (req.headers[CABECALHO_DO_VER_COMO] || !administraDeVerdade(eu)) return json(res, 403, { erro: 'Recomeçar a demonstração é só do administrador.' });
       if (!demo.recomecar) return json(res, 503, { erro: 'Esta demonstração não sabe recomeçar.' });
       console.log(`[demonstração] ${eu.email} pediu para recomeçar`);
-      // a resposta sai antes: recomeçar fecha este app
-      res.on('finish', () => setImmediate(() => void demo.recomecar().catch((e) => console.error('[demonstração] o recomeçar falhou:', e))));
+      // a resposta sai antes: recomeçar fecha este app. #586: antes de fechar, o aviso a quem está dentro
+      res.on('finish', () => void avisarQueRecomeca(eu).then(() => demo.recomecar()).catch((e) => console.error('[demonstração] o recomeçar falhou:', e)));
       return json(res, 202, { ok: true });
     }
     if (caminho === '/api/entrar' || caminho === '/api/sair') return rotaDoAcessoLocal(req, res, caminho, eu);
@@ -6198,7 +6270,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         // os papéis do "ver como" (#276), só para o Administrador: cada um com tudo o que pode, para o seletor
         const verComo = eu.papel?.id === ADMIN ? { papeisParaVer: papeisParaVer(papeis.papeis()) } : {};
         // minhasPracas: as praças da pessoa (#203, null é todas); `pracas` são as da Configuração
-        return json(res, 200, { ...eu, minhasPracas: eu.pracas ?? null, trello: trello.ligado, conectores: conectoresDe(env), filmes: filmes.ligado, tour, toursDasTelas, pracas: pode(eu, 'ver') ? pracasParaONavegador(pracas) : [], codigosDeVersao: codigosDaConfiguracao(env), admin, coordenacao: pode(eu, 'pauta'), ...(admin ? { novidades } : {}), ...verComo, ...dela, ...(acessoDaDemo ? { demo: await acessoDaDemo.estado(req) } : {}) });
+        return json(res, 200, { ...eu, minhasPracas: eu.pracas ?? null, trello: trello.ligado, conectores: conectoresDe(env), filmes: filmes.ligado, tour, toursDasTelas, pracas: pode(eu, 'ver') ? pracasParaONavegador(pracas) : [], pracasNoFiltro: pracasNoFiltroDe(env.PRACAS_NO_FILTRO), codigosDeVersao: codigosDaConfiguracao(env), admin, coordenacao: pode(eu, 'pauta'), ...(admin ? { novidades } : {}), ...verComo, ...dela, ...(acessoDaDemo ? { demo: await acessoDaDemo.estado(req) } : {}) });
       }
       // sem login: o navegador pode se apresentar com o perfil local, se o modo de teste permitir; senão, a tela de
       // entrar da rede local (#213). Quem trouxe um JWT do Access que não conferiu fica com o aviso de sempre
@@ -6532,9 +6604,9 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // ou o editor, pelo nome do cadastro ligado ao e-mail dela. Nada é lido do Trello
       const area = new URL(req.url, 'http://x').searchParams.get('area');
       if (!ehAreaDosRoteiros(area)) return json(res, 400, { erro: 'Escolha a área: redator ou editor.' });
-      // o administrador vê os roteiros de todos (#105): "de=todos" ou "de=<nome>"; para os outros, o pedido é recusado
+      // quem lê os roteiros de todos (#105, e a equipe de arte) pede "de=todos" ou "de=<nome>"; para os outros, recusado
       const de = new URL(req.url, 'http://x').searchParams.get('de');
-      if (de !== null && !pode(eu, 'roteiros-de-todos')) return json(res, 403, { erro: 'Só quem vê os roteiros de todos pede "de todos".' });
+      if (de !== null && !leOsRoteirosDeTodos(eu)) return json(res, 403, { erro: 'Só quem vê os roteiros de todos pede "de todos".' });
       return json(res, 200, await meusRoteirosDaArea(eu, area, de));
     }
     if (caminho === '/api/eu/tour') {
@@ -6547,6 +6619,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       if (corpo.tela !== undefined || corpo.telas !== undefined) {
         const novas = corpo.telas !== undefined ? corpo.telas : [corpo.tela];
         if (!Array.isArray(novas) || !novas.length || novas.length > 40 || !novas.every((t) => typeof t === 'string' && TELA_DO_TOUR.test(t))) return json(res, 400, { erro: 'Tela do tour inválida.' });
+        if (demo) return json(res, 200, { ok: true, toursDasTelas: [] });
         const vistas = [...new Set([...toursDasTelasDe(eu.email), ...novas])];
         q.viuToursDasTelas.run(JSON.stringify(vistas), eu.email);
         return json(res, 200, { ok: true, toursDasTelas: vistas });
@@ -6950,10 +7023,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const cards = await comOsCaminhosDaBusca(comAsVersoesDeTodos(producoes.naTela(desde, (claquete) => atracaoPelaClaquete(claquete, programas, pracas))), await atracoesDoCadastro());
       // quem está logado e o designer dele (#110): sem a ligação, vê a tela, mas não pega, e a tela diz a quem pedir
       const designer = pessoas.designerDoEmail(eu.email);
-      const voce = designer ? { designer: designer.nome } : { designer: null, porQue: SEM_LIGACAO };
-      // #402: a cor de cada designer nas bolinhas do card, a mesma do card aberto (o e-mail do cadastro)
-      const pessoasDaTela = pessoas.designersAtivos().map((d) => ({ nome: d.nome, email: d.email ?? '' }));
-      return json(res, 200, { entregueDias: DIAS_DO_ENTREGUE, blocos: blocosDasProducoes(cards, pracas), voce, pessoas: pessoasDaTela });
+      const voce = designer ? { designer: designer.nome } : { designer: null, porQue: administraDeVerdade(eu) ? SEM_LIGACAO_DO_ADMIN : SEM_LIGACAO };
+      return json(res, 200, { entregueDias: DIAS_DO_ENTREGUE, blocos: blocosDasProducoes(cards, pracas), voce, pessoas: designersComEmail() });
     }
     if (caminho === '/api/inicio/aberto') {
       // a marca "mudou" do Hoje (#271): o card aberto universal (de qualquer tela) manda { producao } ao abrir e ao fechar;
@@ -6968,13 +7039,14 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
     }
     if (caminho === '/api/inicio/escala') return rotaDaEscalaDaEquipe(req, res, eu);
     if (caminho === '/api/inicio/avisos') {
-      // os Avisos do Hoje (#270, src/modelo/avisosDoHoje.ts), para todos: as menções na conversa do card e as alterações
-      // pedidas nos cards em que a pessoa é designer, dos últimos dias, sem os tirados no ×. O POST { id } tira (o ×) e
-      // { id, voltar: true } devolve (o desfazer). Só o que o PROMeiro guarda: nada do Trello
+      // os Avisos do Hoje (#270, src/modelo/avisosDoHoje.ts), para todos: as menções na conversa do card, as alterações
+      // pedidas e a versão nova do roteiro (#572) nos cards em que a pessoa é designer, dos últimos dias, sem os tirados
+      // no ×. O POST { id } tira (o ×) e { id, voltar: true } devolve (o desfazer). Só o que o PROMeiro guarda: nada do
+      // Trello
       if (req.method === 'POST') {
         const corpo = (await lerCorpo(req, 1024, 'Pedido')) ?? {};
         const id = typeof corpo.id === 'string' ? corpo.id.trim() : '';
-        if (!/^(mencao|alteracao):[\w-]{1,80}$/.test(id)) return json(res, 400, { erro: 'Falta o aviso.' });
+        if (!/^(mencao|alteracao|versao):[\w-]{1,80}$/.test(id)) return json(res, 400, { erro: 'Falta o aviso.' });
         if (corpo.voltar === true) avisosTirados.voltar(eu.email, id);
         else avisosTirados.dispensar(eu.email, id);
         return json(res, 200, { ok: true });
@@ -6992,7 +7064,8 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
         .filter((m) => m.claquete !== null);
       const designer = pessoas.designerDoEmail(eu.email)?.nome ?? null;
       const alteracoes = alteracoesParaAvisar(producoes.incluidasDesde(desde), { email: eu.email, designer, producao: (id) => producoes.uma(id) });
-      return json(res, 200, { avisos: avisosDoHoje({ mencoes, alteracoes, dispensados: avisosTirados.dispensados(eu.email) }) });
+      const versoes = versoesParaAvisar(producoes.versoesDesde(desde), { email: eu.email, designer, producao: (id) => producoes.uma(id) });
+      return json(res, 200, { avisos: avisosDoHoje({ mencoes, alteracoes, versoes, dispensados: avisosTirados.dispensados(eu.email) }) });
     }
     if (caminho === '/api/inicio') {
       // o Hoje (#269, src/modelo/hoje.ts): os blocos do Designer, para quem atribui arte. Os Meus cards (os dele, ainda
@@ -7023,7 +7096,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const noAr = blocos.includes('noar') ? { noAr: comAsVersoesDeTodos(noArHoje(producoes.naTela(new Date(Date.now() - 86_400_000).toISOString(), atracaoDaClaquete), diaEmSaoPaulo(Date.now()))) } : {};
       // as Ausências (#380): também de quem tem só a Escala da edição, sem Hoje na edição nem Amanhã
       const veAusencias = blocos.includes('ausencias');
-      if (!designer && !editor && !escreve && !montaAPauta && !veAusencias) return json(res, 200, await comOsCaminhosNoHoje({ voce: { designer: null, editor: null }, meus: [], chegou: [], extras: {}, raizes, mudou: [], ...escalaNoHoje, ...precisa, ...noAr }, cadastro));
+      if (!designer && !editor && !escreve && !montaAPauta && !veAusencias) return json(res, 200, await comOsCaminhosNoHoje({ voce: { designer: null, editor: null }, meus: [], chegou: [], extras: {}, raizes, mudou: [], pessoas: designersComEmail(), ...escalaNoHoje, ...precisa, ...noAr }, cadastro));
       /** O que o caminho da saída da arte pede (o copiar dos itens do Designer e do Editor): as pastas, a categoria e o ajuste. */
       const caminhosDe = async (c) => {
         const daAtracao = c.atracao ? cadastro.find((a) => nomeComparavel(a.nome) === nomeComparavel(c.atracao)) : null;
@@ -7053,13 +7126,15 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // os do Redator (#273): o que ele escreve, o que voltou para ele e o resto do ciclo (a marca "mudou" pela Produção)
       const roteiros = escreve ? await roteirosDoRedatorNoHoje(eu, [designer ?? '', editor ?? '', eu.nome ?? '']) : null;
       const dosRoteiros = roteiros ? [...roteiros.voltou, ...roteiros.ciclo].map((r) => r.producao).filter(Boolean) : [];
-      // a marca "mudou" (#271): os cards dos blocos que outra pessoa mudou depois da última vez que esta pessoa os abriu
+      // a marca "mudou" (#271): os cards dos blocos que outra pessoa mudou depois da última vez que esta pessoa os abriu;
+      // #572: no card dela que ela nunca abriu, depois que ela entrou nele (a linha do tempo inteira, onde está a entrada)
       const abertos = cardsAbertos.abertos(eu.email, [...naTela.map((c) => c.id), ...dosRoteiros]);
-      const mudancas = Object.entries(abertos).flatMap(([id, em]) => producoes.mudancasDepoisDe(id, em));
+      const dela = designer ? naTela.filter((c) => !abertos[c.id] && c.designers.some((d) => nomeComparavel(d) === nomeComparavel(designer))).map((c) => c.id) : [];
+      const mudancas = [...Object.entries(abertos).flatMap(([id, em]) => producoes.mudancasDepoisDe(id, em)), ...[...new Set(dela)].flatMap((id) => producoes.mudancasDepoisDe(id))];
       const mudou = cardsQueMudaram(mudancas, { abertos, eu: { email: eu.email, nomes: [designer ?? '', editor ?? '', eu.nome ?? ''] } });
       // o Para aprovar (#425): os roteiros em aprovação, para quem aprova
       const aprovar = pode(eu, 'aprovar-roteiro') ? { paraAprovar: paraAprovarNoHoje(eu) } : {};
-      return json(res, 200, await comOsCaminhosNoHoje({ voce: { designer, editor }, meus, chegou, extras, raizes, mudou, ...aprovar, ...(daPauta ? { pauta: daPauta } : {}), ...(roteiros ? { roteiros } : {}), ...(coordena ?? {}), ...(daEdicao ?? {}), ...escalaNoHoje, ...precisa }, cadastro));
+      return json(res, 200, await comOsCaminhosNoHoje({ voce: { designer, editor }, meus, chegou, extras, raizes, mudou, pessoas: designersComEmail(), ...aprovar, ...(daPauta ? { pauta: daPauta } : {}), ...(roteiros ? { roteiros } : {}), ...(coordena ?? {}), ...(daEdicao ?? {}), ...escalaNoHoje, ...precisa }, cadastro));
     }
     if (caminho === '/api/producoes/busca') {
       // a busca da tela de produções (#161): para qualquer pessoa logada, ?q=<termo>&pagina=<n, de 0>, no histórico
@@ -7437,7 +7512,7 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       // assina com o nome da pessoa
       const marca = doCardAberto[1] === 'arte' && ['marcar', 'desmarcar'].includes(corpo.acao) && pode(eu, 'producoes');
       const comoQuemAtribui = marca ? { nome: eu.nome || eu.email, membro: '' } : null;
-      const ctx = { trello, email: eu.email, designer: comoEditor ?? pessoas.designerDoEmail(eu.email) ?? comoQuemAtribui, aTela, soAlteracao };
+      const ctx = { trello, pracas, email: eu.email, designer: comoEditor ?? pessoas.designerDoEmail(eu.email) ?? comoQuemAtribui, aTela, soAlteracao };
       const o = doCardAberto[1];
       let r;
       if (o === 'atracao') r = await ligarAtracaoNaProducao(corpo, eu, ctx);

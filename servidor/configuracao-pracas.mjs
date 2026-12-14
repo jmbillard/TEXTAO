@@ -2,7 +2,7 @@
    quadro do Trello lido (as listas e os campos), o que o PROMeiro liga pelo nome e o estado de cada ligação. Conferir
    e salvar passam pela mesma conferência; com erro, nada é salvo. As regras de ligar e conferir são as do módulo
    compartilhado com o navegador (src/modelo/ligarPeloNome.ts). */
-import { comAsSemOpcaoDeFabrica, pracaSalva, pracasDaConfiguracao } from '../src/modelo/pracas.ts';
+import { comAsSemOpcaoDeFabrica, pracaSalva, pracasDaConfiguracao, pracasNoFiltroDe } from '../src/modelo/pracas.ts';
 import { CAMPO_PRACA, CHAVE_DO_CAMPO, PONTAS, acharOpcao, chaveDa, conferirPracas, descreverRegra, estadoDasPracas, ligarPeloNome, pracasNovas } from '../src/modelo/ligarPeloNome.ts';
 import { eDoCard } from '../src/modelo/ligarOCard.ts';
 import { eDosFilmes } from '../src/modelo/ligarOsFilmes.ts';
@@ -26,6 +26,8 @@ export function pracasSalvas(env) {
     campoPraca: limpo(env.TRELLO_CAMPO_PRACA),
     // o LIGADO_A_MAO é um só para a tela: o do card (#74) fica com a seção Card, o dos filmes (#75) com a Filmes
     aMao: Array.isArray(aMao) ? aMao.filter((k) => typeof k === 'string' && !eDoCard(k) && !eDosFilmes(k)) : [],
+    // #560: as letras ou o ícone no filtro das Produções (nada salvo: as letras)
+    noFiltro: pracasNoFiltroDe(env.PRACAS_NO_FILTRO),
   };
 }
 
@@ -112,7 +114,7 @@ export function secaoDoPedido(corpo) {
   if (!ids.every((x) => x === undefined || x === '' || ID_DO_TRELLO.test(String(x)))) return null;
   const chaves = new Set([CHAVE_DO_CAMPO, ...pracas.flatMap((p) => PONTAS.map((ponta) => chaveDa(p.sigla, ponta)))]);
   const aMao = Array.isArray(bruto.aMao) ? [...new Set(bruto.aMao.filter((k) => chaves.has(k)))] : [];
-  return { pracas, campoPraca: String(bruto.campoPraca ?? '').trim(), aMao };
+  return { pracas, campoPraca: String(bruto.campoPraca ?? '').trim(), aMao, ...(bruto.noFiltro === undefined ? {} : { noFiltro: pracasNoFiltroDe(bruto.noFiltro) }) };
 }
 
 /** Confere a seção nova contra o quadro de agora e contra o salvo; com as claquetes recentes ({ dias, claquetes }),
@@ -165,6 +167,8 @@ export const mudancasDaSecao = (nova) => ({
   PRACAS: JSON.stringify(nova.pracas),
   TRELLO_CAMPO_PRACA: nova.campoPraca,
   LIGADO_A_MAO: JSON.stringify(nova.aMao),
+  // #560: só quando a seção diz (trocar o quadro não mexe na escolha); as letras são o sem nada salvo
+  ...(nova.noFiltro ? { PRACAS_NO_FILTRO: nova.noFiltro === 'icone' ? 'icone' : null } : {}),
 });
 
 /**

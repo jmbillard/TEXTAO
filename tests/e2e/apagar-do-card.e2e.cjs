@@ -21,7 +21,7 @@ const { mkdirSync, readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { subir } = require('./tour.e2e.cjs');
 const { abrirTela, abrirCard } = require('./chegar.cjs');
-const { checksVerdes, itensDoMenuDoCard, noMenuDoCard } = require('./coerencia.cjs');
+const { itensDoMenuDoCard, noMenuDoCard, semCheckVerde, semUnha, semRolagemDeLado } = require('./coerencia.cjs');
 const { esquemasDaRodada } = require('./variantes.cjs');
 const RAIZ = join(__dirname, '..', '..');
 
@@ -81,15 +81,9 @@ async function fecharCard(p) {
   await p.locator('.card-aberto-camada').waitFor({ state: 'detached' });
 }
 async function coerente(p, onde) {
-  assert.deepEqual(await checksVerdes(p), [], `${onde}: nada de ✓ verde`);
-  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${onde}: a página não rola para o lado`);
-  const unhas = await p.evaluate(() =>
-    [...document.querySelectorAll('.prod-pagina *, .card-aberto *')].filter((e) => {
-      const c = getComputedStyle(e);
-      return (parseFloat(c.borderLeftWidth) >= 3 && c.borderLeftStyle !== 'none' && c.borderLeftColor !== c.borderTopColor) || /inset\s+([3-9]|\d{2,})px\s+0/.test(c.boxShadow);
-    }).map((e) => e.className),
-  );
-  assert.deepEqual(unhas, [], `${onde}: nada de unha`);
+  await semCheckVerde(p, `${onde}`);
+  await semRolagemDeLado(p, onde);
+  await semUnha(p, onde, '.prod-pagina *, .card-aberto *');
   // o pé do card: nada passa da borda do painel
   const vaza = await p.evaluate(() => {
     const painel = document.querySelector('.card-aberto');

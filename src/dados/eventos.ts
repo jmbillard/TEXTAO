@@ -1,4 +1,5 @@
 import { armazenamento, parametrosDoTempoReal } from './armazenamento';
+import { rodadaDaDemo } from './demonstracao';
 
 /* Fila ao vivo: o servidor avisa quando um roteiro chega, muda ou sai, e quem mais está com a fila aberta. */
 
@@ -22,7 +23,15 @@ export type EventoFila =
   /** A resposta ao batimento da aba (#344). */
   | { tipo: 'pong' }
   /** A conexão voltou depois de cair: pode ter perdido avisos, então vale recarregar. */
-  | { tipo: 'reconectou' };
+  | { tipo: 'reconectou' }
+  /** A demonstração recomeçou (#586): o aviso antes de as conexões caírem, ou a rodada nova numa conexão que voltou. */
+  | { tipo: 'demo-recomecou'; por?: string }
+  /** A rodada da demonstração (#586), a cada conexão: outra que a da página é o recomeço que ela perdeu. */
+  | { tipo: 'demo-rodada'; rodada: string };
+
+/** #586: depois do aviso de que a demonstração recomeçou, nada mais chega às telas: a tela só muda quando a pessoa sai
+    do aviso (a página recarrega). */
+let demoRecomecou = false;
 
 /** O evento único das mudanças (#344): a versão do servidor e o que mudou, por tipo. */
 export interface Mudou {
@@ -31,6 +40,8 @@ export interface Mudou {
   producoes?: readonly string[] | 'todas';
   roteiros?: readonly string[] | 'todas';
   campanhas?: readonly string[] | 'todas';
+  /** os dias da pauta publicada (#589): publicar e desfazer */
+  pautas?: readonly string[] | 'todas';
 }
 
 /** O batimento da escuta em silêncio (#344): sem nada do servidor por este tempo, a conexão é dada como caída. */
@@ -83,19 +94,34 @@ export function ouvirFila(aoReceber: (e: EventoFila) => void, { so }: { so?: 'co
     }
   }
 
+  // #586: na demonstração, a conexão que volta espera a rodada antes de reler (outra rodada é o aviso, não a releitura)
+  let esperaARodada = false;
+  const receber = (e: EventoFila) => {
+    if (demoRecomecou) return;
+    if (e.tipo === 'demo-rodada') {
+      if (e.rodada !== rodadaDaDemo()) return receber({ tipo: 'demo-recomecou' });
+      if (esperaARodada) aoReceber({ tipo: 'reconectou' });
+      esperaARodada = false;
+      return;
+    }
+    if (e.tipo === 'demo-recomecou') demoRecomecou = true;
+    aoReceber(e);
+  };
+
   const abrir = () => {
     const params = new URLSearchParams({ ...parametrosDoTempoReal(), ...(so ? { so } : {}) }).toString();
     ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/eventos${params ? `?${params}` : ''}`);
     ws.onopen = () => {
       espera = 1000;
       ultima = Date.now();
-      if (caiu) aoReceber({ tipo: 'reconectou' });
+      if (caiu && rodadaDaDemo()) esperaARodada = true;
+      else if (caiu) receber({ tipo: 'reconectou' });
       caiu = false;
     };
     ws.onmessage = (m) => {
       ultima = Date.now();
       try {
-        aoReceber(JSON.parse(String(m.data)) as EventoFila);
+        receber(JSON.parse(String(m.data)) as EventoFila);
       } catch {
         /* aviso ilegível: ignora */
       }
@@ -127,7 +153,7 @@ export function ouvirFila(aoReceber: (e: EventoFila) => void, { so }: { so?: 'co
 
 /** O que chega a quem escuta em silêncio, sem contar como presença na fila: os avisos dos comentários (#192), o que
     mudou no servidor (#344) e a volta da conexão. */
-export type AvisoEmSilencio = Extract<EventoFila, { tipo: 'comentarios' | 'avisos' | 'mudou' | 'reconectou' }>;
+export type AvisoEmSilencio = Extract<EventoFila, { tipo: 'comentarios' | 'avisos' | 'mudou' | 'reconectou' | 'demo-recomecou' }>;
 
 const emSilencio = new Set<(a: AvisoEmSilencio) => void>();
 let conexaoEmSilencio: Fila | null = null;
@@ -138,7 +164,7 @@ export function ouvirEmSilencio(aoReceber: (a: AvisoEmSilencio) => void): () => 
   emSilencio.add(aoReceber);
   conexaoEmSilencio ??= ouvirFila(
     (e) => {
-      if (e.tipo === 'comentarios' || e.tipo === 'avisos' || e.tipo === 'mudou' || e.tipo === 'reconectou') for (const o of [...emSilencio]) o(e);
+      if (e.tipo === 'comentarios' || e.tipo === 'avisos' || e.tipo === 'mudou' || e.tipo === 'reconectou' || e.tipo === 'demo-recomecou') for (const o of [...emSilencio]) o(e);
     },
     { so: 'comentarios' },
   );
@@ -157,6 +183,8 @@ export interface Interesse {
   producoes?: boolean | string | readonly string[];
   roteiros?: boolean | string | readonly string[];
   campanhas?: boolean | string | readonly string[];
+  /** os dias da pauta publicada (#589) */
+  pautas?: boolean | string | readonly string[];
 }
 
 /** A mudança toca o que o dado mostra? */
@@ -167,7 +195,7 @@ export function tocaEm(interesse: Interesse, m: Mudou): boolean {
     const ids = typeof quer === 'string' ? [quer] : (quer as readonly string[]);
     return ids.some((id) => mudou.includes(id));
   };
-  return toca(interesse.producoes, m.producoes) || toca(interesse.roteiros, m.roteiros) || toca(interesse.campanhas, m.campanhas);
+  return toca(interesse.producoes, m.producoes) || toca(interesse.roteiros, m.roteiros) || toca(interesse.campanhas, m.campanhas) || toca(interesse.pautas, m.pautas);
 }
 
 /**
