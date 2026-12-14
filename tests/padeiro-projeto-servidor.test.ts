@@ -190,6 +190,24 @@ describe('o projeto do Padeiro: o que o fluxo do n8n gravava', () => {
     expect(registros.atracoes.find((a) => a.fields.atracao === 'Festival Novo')?.fields.categoria).toBe('PROGRAMAS');
   });
 
+  it('a categoria do tipo de projeto vale antes do tipo, se for uma das opções (FIM DE ANO → INSTITUCIONAL)', async () => {
+    const { enviar, ligada, registros } = await preparado();
+    registros.atracoes.push(registro('recAtrInst', { atracao: 'Vinheta da Casa', categoria: 'INSTITUCIONAL' }));
+    const chave = await ligada();
+    await enviar(chave, envio({ atracao: { nome: 'Festival Novo', tipo: 'PROGRAMAS', categoria: ' institucional ', nova: true, pasta: `${SERVIDOR}/FESTIVAL NOVO/2026` } }));
+    expect(registros.atracoes.find((a) => a.fields.atracao === 'Festival Novo')?.fields.categoria).toBe('INSTITUCIONAL');
+  });
+
+  it('a categoria fora das opções não vale: fica a do tipo; sem a do tipo, a atração fica sem categoria', async () => {
+    const { enviar, ligada, registros } = await preparado();
+    const chave = await ligada();
+    await enviar(chave, envio({ atracao: { nome: 'Festival Novo', tipo: 'programas', categoria: 'MARKETING', nova: true, pasta: `${SERVIDOR}/FESTIVAL NOVO/2026` } }));
+    expect(registros.atracoes.find((a) => a.fields.atracao === 'Festival Novo')?.fields.categoria).toBe('PROGRAMAS');
+    await enviar(chave, envio({ atracao: { nome: 'Outro Festival', tipo: 'FIM DE ANO', categoria: 'MARKETING', nova: true, pasta: `${SERVIDOR}/OUTRO FESTIVAL/2026` } }));
+    expect(registros.atracoes.find((a) => a.fields.atracao === 'Outro Festival')!.fields).not.toHaveProperty('categoria');
+    expect(JSON.stringify(registros.atracoes)).not.toContain('MARKETING');
+  });
+
   it('#546: a atração que já existe só é ligada ao card, sem mexer na key nem na categoria', async () => {
     const { enviar, ligada, registros } = await preparado();
     const chave = await ligada();

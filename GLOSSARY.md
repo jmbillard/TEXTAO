@@ -731,9 +731,10 @@ _Evitar_: padrão, apelido
 O gênero da atração (Novela, Esporte, Filme, Variedades…), a coluna `categoria` da tabela de atrações do Teable, lida e
 mudada na ficha da atração (Configuração › Atrações), com o filtro por categoria e o grupo "sem categoria". Entra no
 caminho da **base da edição**: sem ela, o caminho aparece com "CATEGORIA?" marcado e não se copia. Não é o **acervo da
-atração** (dentro de uma categoria há os três acervos). A atração nova do projeto do Padeiro leva a categoria que já
-existe e bate com o tipo do envio (sem caixa, acentos, espaços nem símbolos: "  séries " liga a SERIES); sem categoria
-igual, fica sem categoria e nenhuma opção nova nasce. A atração que já existe não muda de categoria.
+atração** (dentro de uma categoria há os três acervos). A atração nova do projeto do Padeiro leva uma categoria que já
+existe (sem caixa, acentos, espaços nem símbolos: "  séries " liga a SERIES): a do tipo de projeto, que o Padeiro manda
+no envio (FIM DE ANO → INSTITUCIONAL), e, sem ela entre as opções, a que bate com o tipo; sem nenhuma, fica sem
+categoria e nenhuma opção nova nasce. A atração que já existe não muda de categoria.
 _Evitar_: tipo da atração, gênero (no código)
 
 **Base da edição**:

@@ -6,8 +6,9 @@
  * 0. o registro do projeto: todo envio que se entende grava uma linha na tabela `projetos` (o `.aep`, a atração, o
  *    tipo, as pastas, o ano do filme, o login e a sigla do designer, o momento, o card, a versão e a hora em que chegou);
  * 1. a atração nova (só no `criado`, com `atracao.nova`): a mesma pelo nome (sem acentos, símbolos nem caixa) ou pela
- *    pasta já cadastrada não é criada de novo (`atracaoJaExistia`); senão entra no cadastro das atrações, sem key e só com a
- *    categoria que já existe e bate com o tipo (`atracaoCadastrada`, #546);
+ *    pasta já cadastrada não é criada de novo (`atracaoJaExistia`); senão entra no cadastro das atrações, sem key e só com
+ *    uma categoria que já existe: a do tipo de projeto (`atracao.categoria`) e, sem ela, a que bate com o tipo
+ *    (`atracaoCadastrada`, #546);
  * 2. o card da atração nova: o link `atracao` da linha do card na produção da arte (ARTE_producao) fica com ela em
  *    primeiro, e as que ele já tinha depois (`cardLigado`);
  * 3. o designer no card: o da chave do Padeiro (não o login nem a sigla do envio) entra no card, só se ainda não está
@@ -41,7 +42,7 @@ const comoOCadastroGuarda = (s) => (/^\/\//.test(s) ? s.replace(/\//g, '\\') : s
 
 /**
  * O envio do Padeiro, só com os campos conhecidos e já limpos. Um envio fora do formato vem com `invalido` (o motivo).
- * @returns { invalido, momento, nova, atracao: { nome, tipo, quadro, pasta, output, aep, filme }, card, designer, versao }
+ * @returns { invalido, momento, nova, atracao: { nome, tipo, categoria, quadro, pasta, output, aep, filme }, card, designer, versao }
  */
 export function lerEnvio(corpo) {
   let b = corpo;
@@ -68,6 +69,8 @@ export function lerEnvio(corpo) {
     atracao: {
       nome,
       tipo: txt(a.tipo).slice(0, 40),
+      // a categoria do tipo de projeto no Padeiro (FIM DE ANO → INSTITUCIONAL); '' quando o tipo não tem
+      categoria: txt(a.categoria).slice(0, 40),
       quadro: txt(a.quadro).slice(0, 300),
       pasta: txt(a.pasta).slice(0, 500),
       output: txt(a.output).slice(0, 500),
@@ -210,7 +213,7 @@ export function criarProjetoDoPadeiro({ buscar = fetch, reativar = null } = {}) 
     let atracao = null;
     if (envio.nova) {
       try {
-        const r = await cadastros.atracaoDoProjeto({ nome: a.nome, tipo: a.tipo, pasta: comoOCadastroGuarda(pastaDaAtracao(a)), output: comoOCadastroGuarda(a.output) });
+        const r = await cadastros.atracaoDoProjeto({ nome: a.nome, tipo: a.tipo, categoria: a.categoria, pasta: comoOCadastroGuarda(pastaDaAtracao(a)), output: comoOCadastroGuarda(a.output) });
         atracao = r.atracao;
         if (r.existia) item('atracaoJaExistia', `${r.atracao.nome} já estava no banco das atrações`);
         else item('atracaoCadastrada', `${a.nome} cadastrada no banco das atrações`);
