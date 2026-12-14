@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { andamentoDaPrevia, haFilmeParaRevisar, paginasNaSubida, resumoDaSubida, subidaTerminada } from '../src/filmes/andamento';
+import { andamentoDaPrevia, andamentoNaLista, haFilmeParaRevisar, paginasNaSubida, resumoDaSubida, subidaTerminada } from '../src/filmes/andamento';
 import type { Conferencia, FilmeLido, PaginaDaPrevia } from '../src/dados/armazenamento';
 
 /* O andamento da prévia na entrada do celular (#80): o que a ficha conta e o estado de cada página na subida. */
@@ -126,5 +126,15 @@ describe('há filme para revisar (#156): a bolinha junto de Filmes, no topo', ()
   it('laranja com a prévia que chegou por e-mail e espera a preparação (#157), mesmo sem página', () => {
     expect(haFilmeParaRevisar([{ paginas: 0, diasParaApagar: null, porPreparar: true }])).toBe(true);
     expect(haFilmeParaRevisar([{ paginas: 4, diasParaApagar: 12 }, { paginas: 0, diasParaApagar: null, porPreparar: true }])).toBe(true);
+  });
+});
+
+describe('o andamento da leitura na ficha do computador (V22)', () => {
+  it('diz quantas páginas foram lidas e quantas deram erro; toda lida, nada a dizer', () => {
+    expect(andamentoNaLista({ paginas: 5, leitura: { lidas: 2, lendo: 3, erros: 0 } })).toBe('lendo · 2 de 5 lidas');
+    expect(andamentoNaLista({ paginas: 5, leitura: { lidas: 3, lendo: 0, erros: 2 } })).toBe('3 de 5 lidas · 2 com erro');
+    expect(andamentoNaLista({ paginas: 5, leitura: { lidas: 4, lendo: 0, erros: 1 } })).toBe('4 de 5 lidas · 1 com erro');
+    expect(andamentoNaLista({ paginas: 5, leitura: { lidas: 5, lendo: 0, erros: 0 } })).toBe('');
+    expect(andamentoNaLista({ paginas: 5 })).toBe('');
   });
 });

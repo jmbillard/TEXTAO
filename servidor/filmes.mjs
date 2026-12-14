@@ -411,7 +411,8 @@ export function criarFilmes(env, { db, pasta, buscar = fetch, consultar, trello,
     nomes: db.prepare('SELECT id, nome FROM previas ORDER BY criada_em DESC'),
     criarPagina: db.prepare('INSERT OR IGNORE INTO previa_paginas (previa_id, numero, util) VALUES (?, ?, ?)'),
     lista: db.prepare(
-      `SELECT p.id, p.nome, p.por_nome, p.criada_em, p.origem, p.corrige, COUNT(g.numero) AS paginas, SUM(g.estado = 'esperando') AS esperando
+      `SELECT p.id, p.nome, p.por_nome, p.criada_em, p.origem, p.corrige, COUNT(g.numero) AS paginas, SUM(g.estado = 'esperando') AS esperando,
+              SUM(g.estado = 'lida') AS lidas, SUM(g.estado IN ('fila', 'lendo')) AS lendo, SUM(g.estado = 'erro') AS erros
        FROM previas p LEFT JOIN previa_paginas g ON g.previa_id = p.id GROUP BY p.id ORDER BY p.criada_em DESC`,
     ),
     previa: db.prepare('SELECT id, nome, por_nome, criada_em, origem, corrige FROM previas WHERE id = ?'),
@@ -516,7 +517,7 @@ export function criarFilmes(env, { db, pasta, buscar = fetch, consultar, trello,
     for (const l of q.lista.all()) {
       const em = await todaEnviada(l.id).catch(() => null);
       const diasParaApagar = em === null ? null : Math.max(0, Math.ceil((em + PRAZO_DA_PREVIA_DIAS * DIA - agora()) / DIA));
-      lista.push({ id: l.id, nome: l.nome, por: l.por_nome, criada: l.criada_em, paginas: l.paginas, diasParaApagar, origem: l.origem, porPreparar: porPrepararDe(l.id, l.origem, l), corrige: l.corrige ?? null });
+      lista.push({ id: l.id, nome: l.nome, por: l.por_nome, criada: l.criada_em, paginas: l.paginas, diasParaApagar, origem: l.origem, porPreparar: porPrepararDe(l.id, l.origem, l), corrige: l.corrige ?? null, leitura: { lidas: l.lidas ?? 0, lendo: l.lendo ?? 0, erros: l.erros ?? 0 } });
     }
     return lista;
   }

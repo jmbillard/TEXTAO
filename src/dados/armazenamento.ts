@@ -599,6 +599,8 @@ export interface PreviaNaLista {
   origem?: OrigemDaPrevia;
   porPreparar?: boolean;
   corrige?: string | null;
+  /** a leitura das páginas: as lidas, as na fila ou lendo e as que deram erro */
+  leitura?: { lidas: number; lendo: number; erros: number };
 }
 export interface PaginaPreparada {
   pdf: string;

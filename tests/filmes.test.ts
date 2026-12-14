@@ -205,6 +205,8 @@ describe('aba Filmes: quando a leitura falha ou o servidor reinicia', () => {
 
     const p = await ate(api, id, (p) => p.paginas.every((g) => g.estado === 'lida' || g.estado === 'erro'));
     expect(p.paginas.map((g: { estado: string }) => g.estado)).toEqual(['lida', 'erro']);
+    // a lista conta a leitura de cada prévia, para a ficha do computador (V22)
+    expect((await (await api('/api/filmes/previas')).json())[0].leitura).toEqual({ lidas: 1, lendo: 0, erros: 1 });
     expect(p.paginas[1].erro).toMatch(/500.*timeout do modelo/);
     expect(n8n.leituras.map((l) => l.campos.original_page_number)).toEqual(['2', '3']);
 

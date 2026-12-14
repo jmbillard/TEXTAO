@@ -18,6 +18,7 @@ import {
   type PreviaNaLista,
 } from "../dados/armazenamento";
 import { corDe, iniciais, nomesCurtos, primeiroNome as primeiro } from "../dados/cores";
+import { andamentoNaLista } from "../filmes/andamento";
 import { montarFileiras, podeSubir, type ItemDaFileira } from "../filmes/fileiras";
 import { opcoesDaPergunta, sessaoDoCartao } from "../filmes/perguntas";
 import { useTelaDeCelular } from "./faixa";
@@ -331,6 +332,7 @@ function ListaDePrevias({
                 {new Date(p.criada).toLocaleDateString("pt-BR")}
               </>
             )}
+            {!p.porPreparar && andamentoNaLista(p) && ` · ${andamentoNaLista(p)}`}
             {typeof p.diasParaApagar === "number" &&
               ` · toda enviada, some ${quandoSome(p.diasParaApagar)}`}
           </span>

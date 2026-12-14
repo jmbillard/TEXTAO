@@ -105,6 +105,13 @@ export function resumoDaSubida(paginas: PaginaNaSubida[]): { texto: string; pode
   return { texto: `${lidas} de ${n} páginas lidas${erros ? ` · ${erros} com erro` : ''}`, podeFechar: false };
 }
 
+/** O andamento da leitura na ficha do computador (V22), sem abrir a prévia: "lendo", quantas páginas já foram lidas e
+    quantas deram erro. A prévia toda lida não diz nada (a ficha já diz quantas páginas tem). */
+export function andamentoNaLista({ paginas, leitura }: Pick<PreviaNaLista, 'paginas' | 'leitura'>): string {
+  if (!leitura || leitura.lidas >= paginas) return '';
+  return [leitura.lendo > 0 && 'lendo', `${leitura.lidas} de ${paginas} lidas`, leitura.erros > 0 && `${leitura.erros} com erro`].filter(Boolean).join(' · ');
+}
+
 /** A subida acabou: toda página foi lida ou deu erro. Até lá, a ficha mostra as páginas uma por uma. */
 export const subidaTerminada = (paginas: Pick<PaginaDaPrevia, 'estado'>[]) =>
   paginas.length > 0 && paginas.every((p) => p.estado === 'lida' || p.estado === 'erro');
