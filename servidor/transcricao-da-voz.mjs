@@ -6,6 +6,7 @@
    `mime` e `duracao_ms`. A resposta: JSON `{ "texto": "…" }`. Qualquer outra coisa (erro, lixo, texto vazio, o n8n
    fora ou lento) deixa a voz sem transcrição, sem erro para ninguém: ela funciona como antes. Sem o fluxo configurado,
    nem chama. */
+import { comAgenteDoN8n } from './cliente-n8n.mjs';
 import { ehDemonstracao } from './demonstracao.mjs';
 
 /** O fluxo tem esse tempo para devolver o texto (o áudio mais longo é de 5 minutos). */
@@ -27,6 +28,7 @@ const MAXIMO_DO_TEXTO = 20_000;
  * @param buscar o fetch do n8n; o teste troca pelo n8n falso
  */
 export function criarTranscricaoDaVoz({ env, conversa, buscar = fetch, espera = ESPERA_DO_FLUXO_MS }) {
+  const buscarNoN8n = comAgenteDoN8n(buscar);
   const endereco = () => (ehDemonstracao(env) ? '' : String(env?.N8N_VOZ_TRANSCREVER ?? '').trim());
 
   async function transcrever({ nome, mime, duracao, dados }) {
@@ -35,7 +37,7 @@ export function criarTranscricaoDaVoz({ env, conversa, buscar = fetch, espera = 
     form.append('nome', nome);
     form.append('mime', mime);
     form.append('duracao_ms', String(duracao));
-    const r = await buscar(endereco(), { method: 'POST', body: form, signal: AbortSignal.timeout(espera) });
+    const r = await buscarNoN8n(endereco(), { method: 'POST', body: form, signal: AbortSignal.timeout(espera) });
     const corpo = await r.text();
     if (!r.ok) throw new Error(`o fluxo respondeu ${r.status}`);
     let texto;

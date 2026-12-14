@@ -27,6 +27,8 @@ function n8nFalso(respostas: Record<number, unknown | ((n: number) => unknown)>)
   const leituras: Leitura[] = [];
   const buscar = async (endereco: string, init: RequestInit = {}) => {
     expect(endereco).toBe(ENV.N8N_FILMES_LER);
+    // o n8n com "Ignore Bots" recusa o User-Agent do fetch do Node
+    expect(new Headers(init.headers).get('user-agent')).toMatch(/^Mozilla\/5\.0 \(compatible; PROMeiro\//);
     const form = init.body as FormData;
     const campos: Record<string, string> = {};
     const arquivos: Record<string, string> = {};

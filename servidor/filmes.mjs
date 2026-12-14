@@ -11,6 +11,7 @@ import { vinculos } from './acervo.mjs';
 import { conferirFilme, diaDaPrevia } from './conferencia.mjs';
 import { criarEnvioDeFilmes, ehSessaoDaTarde, segundaDaSemana } from './exibicao.mjs';
 import { criarAnexos } from './anexos.mjs';
+import { comAgenteDoN8n } from './cliente-n8n.mjs';
 import { abrirPg, nomesDoPg } from './pauta.mjs';
 import { chaveDoTitulo } from './titulo.mjs';
 import { ignorarExibicao } from '../src/modelo/ignorarCard.ts';
@@ -324,6 +325,7 @@ function todaEnviadaEm(p, ultimaLeitura) {
  * @param deps.agora o relógio (ms); o teste anda os dias com ele
  */
 export function criarFilmes(env, { db, pasta, buscar = fetch, consultar, trello, agora = () => Date.now(), abrirPg: abrirOPg = abrirPg, anexos: anexosDados } = {}) {
+  const buscarNoN8n = comAgenteDoN8n(buscar);
   const enderecoDaLeitura = String(env.N8N_FILMES_LER || '').trim();
   const faltando = [!enderecoDaLeitura && 'N8N_FILMES_LER', !pasta && 'FILMES_PASTA'].filter(Boolean);
   const ligado = !faltando.length && !!db;
@@ -672,7 +674,7 @@ export function criarFilmes(env, { db, pasta, buscar = fetch, consultar, trello,
     form.append('poster_count', String(dados.posteres.length));
     form.append('poster_boxes', JSON.stringify(dados.posteres.map((p) => p.caixa)));
     dados.posteres.forEach((_, i) => form.append(`poster_${i + 1}`, jpg(i + 1), `${base}_pagina_${n}_poster_${String(i + 1).padStart(2, '0')}.jpg`));
-    const r = await buscar(enderecoDaLeitura, { method: 'POST', body: form, signal: AbortSignal.timeout(espera) });
+    const r = await buscarNoN8n(enderecoDaLeitura, { method: 'POST', body: form, signal: AbortSignal.timeout(espera) });
     const texto = await r.text();
     if (!r.ok) throw new Error(`a leitura respondeu ${r.status}: ${texto.slice(0, 160)}`);
     const { filmes, sessoes } = respostaDaLeitura(texto);
