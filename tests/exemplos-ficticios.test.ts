@@ -15,8 +15,12 @@ const escapar = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const NOMES = new RegExp(`(?<![\\p{L}\\p{N}])(${PROGRAMAS.map((p) => escapar(p.nome).replace(/ /g, '[\\s_]+')).join('|')})(?![\\p{L}\\p{N}])`, 'gu');
 
 /** A regra, e não um exemplo: a ajuda da página dos Filmes diz de onde vêm as sessões, e a Sessão da Tarde é uma delas
-    pelo nome (src/modelo/ligarOsFilmes.ts). Trocar o nome deixaria a ajuda errada. */
-const E_A_REGRA = [{ arquivo: 'src/ui/FilmesDaConfiguracao.tsx', nome: 'Sessão da Tarde' }];
+    pelo nome (src/modelo/ligarOsFilmes.ts). Trocar o nome deixaria a ajuda errada. O resumo do Enviar (V10) diz que a
+    Sessão da Tarde vai no card da semana: a regra do envio, pelo nome da sessão. */
+const E_A_REGRA = [
+  { arquivo: 'src/ui/FilmesDaConfiguracao.tsx', nome: 'Sessão da Tarde' },
+  { arquivo: 'src/ui/ResumoDoEnvio.tsx', nome: 'Sessão da Tarde' },
+];
 
 describe('os exemplos da interface são fictícios (#437)', () => {
   it('nenhum nome real de programa nos textos de src, fora das listas do reconhecimento', () => {

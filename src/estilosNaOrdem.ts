@@ -11,6 +11,7 @@ import './ui/enfeites.css';
 import './ui/configuracao.css';
 import './ui/padeiros.css';
 import './ui/sequenciaDeFilmes.css';
+import './ui/resumoDoEnvio.css';
 import './ui/prazoDaProducao.css';
 import './ui/cardAberto.css';
 import './ui/areas.css';
