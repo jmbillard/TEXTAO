@@ -1,0 +1,35 @@
+/* O resumo do Enviar (#84, V10): a peça ResumoDoEnvio, a mesma na tela final do celular (.sequencia-fim, em
+   sequenciaDeFilmes.css) e no balão do Enviar do computador (.no-balao). O corpo rola na vertical e o Enviar fica
+   embaixo. */
+.resumo-do-envio { min-width: 0; display: flex; flex-direction: column; }
+.sf-corpo { flex: 1; min-height: 0; overflow-y: auto; padding: 22px max(16px, env(safe-area-inset-right, 0px)) 12px max(16px, env(safe-area-inset-left, 0px)); }
+/* a conta não passa por baixo das bolinhas de quem mais está na prévia (no canto de cima) */
+/* o resumo final na serifa dos títulos (#264: a mono fica para claquete, caminho e código) */
+.sf-conta { margin: 0; padding-right: 40px; font: 400 26px/1.2 var(--serifa); text-wrap: balance; }
+.sf-trello { display: flex; align-items: center; gap: 8px; margin: 6px 0 0; font: 500 14px var(--sans); color: var(--tinta2); }
+.sf-sub { margin: 22px 0 8px; font: 600 11px/1.2 var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta3); }
+.sf-pendencias, .sf-envio { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.resumo-do-envio .sf-pendencias button { box-sizing: border-box; width: 100%; min-height: 56px; display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; grid-template-areas: 'poster titulo ir' 'poster nota ir'; align-items: center; column-gap: 12px; padding: 8px 12px; border: 1px solid var(--regua); border-radius: 12px; background: var(--papel); color: var(--tinta); text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.resumo-do-envio .sf-pendencias button:active { border-color: var(--ultra); }
+.sf-pendencias img, .sf-pendencias .sem { grid-area: poster; display: block; width: 36px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 5px; background: var(--neutro); }
+.sf-pendencias .sf-titulo { grid-area: titulo; font: 600 15px/1.25 var(--mono); overflow-wrap: anywhere; }
+.sf-pendencias .sf-nota { grid-area: nota; justify-self: start; font: 500 14.5px/1 var(--sans); color: var(--falta); }
+.sf-pendencias .sf-ir { grid-area: ir; font: 400 26px/1 var(--sans); color: var(--tinta3); }
+.sf-envio li { min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 12px; padding: 6px 12px; border-bottom: 1px solid var(--regua); }
+.sf-envio .sf-titulo { min-width: 0; font: 600 14px/1.3 var(--mono); overflow-wrap: anywhere; }
+.sf-envio .sf-estado { font: 600 13px/1.3 var(--sans); color: var(--tinta2); }
+.sf-envio [data-estado='enviado'] .sf-estado { color: var(--ok); }
+.sf-envio a.sf-estado { display: inline-flex; align-items: center; min-height: 44px; }
+.sf-envio [data-estado='erro'] .sf-estado { color: var(--falta); }
+.sf-enviar { flex: none; display: grid; gap: 8px; padding: 10px max(16px, env(safe-area-inset-right, 0px)) 14px max(16px, env(safe-area-inset-left, 0px)); border-top: 1px solid var(--regua); background: var(--mesa); }
+.sf-enviar .botao { min-height: 52px; font-size: 16px; }
+.sf-dica { margin: 0; text-align: center; font: 500 13px/1.4 var(--sans); color: var(--tinta2); }
+.sf-nascem { margin: 8px 0 0; font: 500 15px/1.35 var(--sans); color: var(--tinta); }
+/* no balão do computador: o resumo cabe na janela; a lista rola por dentro, longe dos cantos arredondados do balão */
+.resumo-do-envio.no-balao { max-height: min(560px, calc(100vh - 160px)); }
+.resumo-do-envio.no-balao .sf-corpo { padding: 8px 10px 10px; }
+.resumo-do-envio.no-balao .sf-conta { padding-right: 0; font-size: 22px; }
+.resumo-do-envio.no-balao .sf-pendencias button { min-height: 48px; padding: 6px 10px; }
+.resumo-do-envio.no-balao .sf-pendencias button:hover { border-color: var(--regua-forte); }
+.resumo-do-envio.no-balao .sf-enviar { padding: 10px; border-radius: 0 0 10px 10px; background: transparent; }
+.resumo-do-envio.no-balao .sf-enviar .botao { min-height: 40px; font-size: 14px; }

@@ -226,7 +226,23 @@ async function principal() {
     await p.setViewportSize({ width: 1440, height: 900 });
 
     // o Enviar: um card por filme pronto; o "---" e o repetido não vão
+    // V10: o Enviar mostra antes o resumo: o que vai para o Trello e o que fica de fora; o toque leva ao filme
+    await p.getByRole('button', { name: 'Próxima página' }).click();
+    await p.locator('.fileira.cima .cartao-filme', { hasText: 'FILME DA SEGUNDA PAGINA' }).waitFor({ timeout: 30000 });
     await p.locator('.enviar-previa').click();
+    const balao = p.locator('.balao-do-envio');
+    await balao.waitFor();
+    assert.equal(await balao.locator('.sf-conta').textContent(), '8 prontos · 2 com pergunta');
+    assert.equal(await balao.locator('.sf-nascem').textContent(), 'Vão para o Trello: 7 cards de filme e o card da semana da Sessão da Tarde');
+    assert.deepEqual(await balao.locator('.sf-pendencias .sf-titulo').allTextContents(), ['TITANIC', 'TARDE SEM DATA']);
+    assert.match(await balao.locator('.sf-dica').textContent(), /o sem data entre eles/);
+    assert.equal(trello.cards.length, 0, 'abrir o resumo não cria card');
+    await capturar(p, 'resumo-do-envio');
+    await balao.locator('.sf-pendencias button', { hasText: 'TITANIC' }).click();
+    await p.locator('.fileira.cima .cartao-filme.destaque', { hasText: 'TITANIC' }).waitFor({ timeout: 10000 });
+    assert.equal(await balao.count(), 0, 'o toque fecha o resumo');
+    await p.locator('.enviar-previa').click();
+    await balao.getByRole('button', { name: 'Enviar 8 prontos' }).click();
     await p.waitForFunction(() => !document.querySelector('.enviar-previa')?.textContent?.includes('Mandando'), null, { timeout: 30000 });
     // os 6 prontos de cima mostram o Trello (enviados)
     await p.waitForFunction(() => document.querySelectorAll('.fileira.cima .ficha-marca.trello').length === 6, null, { timeout: 30000 });

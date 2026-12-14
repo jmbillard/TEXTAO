@@ -20,7 +20,6 @@ import {
   PAGINA_INTEIRA,
   paginaInteira,
   quadroNaRolagem,
-  telaFinal,
   transformar,
   type FilmeNaSequencia,
 } from '../filmes/sequencia';
@@ -28,6 +27,7 @@ import { anotacao, AvisoDoPreparo, Circulo, marcaSemCard, notaDoRepetido, notaDo
 import { Icone, LogoDoTrello } from './icones';
 import { LinkQuebrado } from './LinkQuebrado';
 import { BolinhaDeEstado, BotaoDoTrello } from './pecas';
+import { ResumoDoEnvio } from './ResumoDoEnvio';
 import { semMovimento } from './util';
 import './sequenciaDeFilmes.css';
 
@@ -257,7 +257,8 @@ function Sequencia({
             </section>
           );
         })}
-        <TelaFinal
+        <ResumoDoEnvio
+          className="sequencia-fim"
           previaId={previaId}
           seq={seq}
           atual={noFim}
@@ -356,107 +357,6 @@ function PaginaInteira({
       </div>
       <p className="pi-dica">Toque num pôster para ir até o filme. Fora, volta.</p>
     </div>
-  );
-}
-
-const prontos = (n: number) => `${n} ${n === 1 ? 'pronto' : 'prontos'}`;
-
-/**
- * A tela final, o último item da faixa: a conta, as pendências (o toque volta ao filme, de um pulo), o resultado do
- * envio em cada filme e o Enviar embaixo. O Enviar é o do computador: os prontos de todas as páginas.
- */
-function TelaFinal({
-  previaId,
-  seq,
-  atual,
-  envio,
-  enviar,
-  mandando,
-  voltar,
-}: {
-  previaId: string;
-  seq: FilmeNaSequencia[];
-  /** a tela final está à vista */
-  atual: boolean;
-  envio: Previa['envio'];
-  enviar: () => Promise<void>;
-  mandando: boolean;
-  voltar: (k: number) => void;
-}) {
-  const fim = telaFinal(seq);
-  const ligado = envio?.ligado !== false;
-  const indo = mandando || fim.envio.some((e) => e.estado === 'enviando');
-  const titulo = (k: number) => seq[k].filme.titulo || 'sem título';
-  return (
-    <section className="sequencia-fim" aria-label="O resumo da prévia" aria-current={atual || undefined}>
-      <div className="sf-corpo">
-        <h2 className="sf-conta">
-          {prontos(fim.prontos)} · {fim.pergunta} com pergunta
-        </h2>
-        <p className="sf-trello">
-          <LogoDoTrello tam={15} />
-          {fim.trello ? `${fim.trello} já no Trello` : 'nenhum no Trello ainda'}
-        </p>
-        {fim.pendencias.length > 0 && (
-          <>
-            <h3 className="sf-sub">Com pergunta</h3>
-            <ul className="sf-pendencias">
-              {fim.pendencias.map((k) => {
-                const f = seq[k].filme;
-                return (
-                  <li key={k}>
-                    <button type="button" onClick={() => voltar(k)} aria-label={`${titulo(k)}: ${anotacao(f) ?? 'pede atenção'}`}>
-                      {f.poster !== null ? <img src={imagemDaPagina(previaId, seq[k].numero, f.poster + 1)} alt="" /> : <span className="sem" />}
-                      <span className="sf-titulo">{titulo(k)}</span>
-                      <span className="sf-nota">{anotacao(f)}</span>
-                      <span className="sf-ir" aria-hidden="true">
-                        ›
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </>
-        )}
-        {fim.envio.length > 0 && (
-          <>
-            <h3 className="sf-sub">O envio</h3>
-            <ul className="sf-envio">
-              {fim.envio.map((e) => (
-                <li key={e.k} data-estado={e.estado}>
-                  <span className="sf-titulo">{titulo(e.k)}</span>
-                  {e.estado === 'enviando' ? (
-                    <span className="sf-estado">enviando…</span>
-                  ) : e.estado === 'enviado' ? (
-                    e.link ? (
-                      <a className="sf-estado" href={e.link} target="_blank" rel="noreferrer">
-                        enviado
-                      </a>
-                    ) : (
-                      <span className="sf-estado">enviado</span>
-                    )
-                  ) : (
-                    <span className="sf-estado">não foi: {e.erro || 'erro sem motivo'}</span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-      </div>
-      <div className="sf-enviar">
-        {!ligado ? (
-          <p className="sf-dica">O envio está desligado: falta {envio?.faltando.join(', ')}</p>
-        ) : (
-          fim.pergunta > 0 && <p className="sf-dica">Os com pergunta ficam para o próximo envio.</p>
-        )}
-        <button className="botao primario" disabled={!!soVeAPrevia() || !ligado || !fim.prontos || indo} title={soVeAPrevia()} onClick={() => void enviar()}>
-          <LogoDoTrello tam={17} />
-          {indo ? 'Mandando…' : fim.prontos ? `Enviar ${prontos(fim.prontos)}` : 'Enviar'}
-        </button>
-      </div>
-    </section>
   );
 }
 

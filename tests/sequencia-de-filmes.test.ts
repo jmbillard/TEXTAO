@@ -311,6 +311,22 @@ describe('a tela final', () => {
     expect(telaFinal(seq())).toMatchObject({ prontos: 3, pergunta: 2, trello: 3 });
   });
 
+  it('quantos cards nascem no Enviar: um por filme pronto de sessão própria e o da semana da Sessão da Tarde (V10)', () => {
+    expect(telaFinal(seq())).toMatchObject({ nascem: { filmes: 2, semanas: 1 } });
+    const tarde = montarSequencia([
+      pagina(2, [
+        filme('SEGUNDA', 'SESSÃO DA TARDE', '30/11/2026'),
+        filme('DOMINGO DA MESMA', 'SESSÃO DA TARDE', '06/12/2026'),
+        filme('SEGUNDA SEGUINTE', 'SESSÃO DA TARDE', '07/12/2026'),
+        filme('SEM DATA', 'SESSÃO DA TARDE', '', { conferencia: conf('atencao', 'sem-data') }),
+      ]),
+    ]);
+    const fim = telaFinal(tarde);
+    expect(fim.nascem).toEqual({ filmes: 0, semanas: 2 });
+    // o sem data fica de fora, com as outras pendências
+    expect(fim.pendencias.map((k) => tarde[k].filme.titulo)).toEqual(['SEM DATA']);
+  });
+
   it('as pendências, na ordem da sequência, com a posição do filme (o toque volta até ele)', () => {
     const s = seq();
     const fim = telaFinal(s);

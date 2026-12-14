@@ -25,6 +25,9 @@ import { EXPLICA_SEM_DATA, explicaONaoAchado, opcoesDaPergunta, sessaoDoCartao }
 import { useTelaDeCelular } from "./faixa";
 import { EntradaDoCelular } from "./FilmesCelular";
 import { SequenciaDeFilmes } from "./SequenciaDeFilmes";
+import { ResumoDoEnvio } from "./ResumoDoEnvio";
+import { BalaoDeEscolha } from "./BalaoDeEscolha";
+import { montarSequencia } from "../filmes/sequencia";
 import { Icone, LogoDoTrello } from "./icones";
 import { LinkQuebrado } from "./LinkQuebrado";
 import { AvisoDeSoltar, BolinhaDeEstado, ConviteCompacto, Duvida, Marca, RABISCOS, Riscado } from "./pecas";
@@ -564,6 +567,9 @@ function PreviaAberta({
   // a troca de página desliza (a página que sai esmaece, a que entra chega); com o movimento reduzido, direto
   const setPag = useCallback((n: SetStateAction<number>) => trocarComTransicao(() => setPagAgora(n)), []);
   const [destaque, setDestaque] = useState<number | null>(null);
+  // o resumo do Enviar (V10): o balão preso ao botão, antes de criar os cards
+  const [resumo, setResumo] = useState<DOMRect | null>(null);
+  const fecharResumo = useCallback(() => setResumo(null), []);
   const algumEnviando = !!previa?.paginas.some((g) =>
     g.filmes.some((f) => f.envio?.estado === "enviando"),
   );
@@ -607,6 +613,7 @@ function PreviaAberta({
     (g) => g.estado === "lida" && g.filmes.some(vaiNoEnvio),
   );
   const envioLigado = previa.envio?.ligado !== false;
+  const seq = montarSequencia(previa.paginas);
   const soVe = soVeAPrevia();
   const relerEsta = () =>
     relerPagina(previa.id, p.numero).then(carregar, (e: Error) => avisar(e.message));
@@ -675,11 +682,46 @@ function PreviaAberta({
               ? `O envio está desligado: falta ${previa.envio?.faltando.join(", ")}`
               : undefined)
           }
-          onClick={() => void enviar()}
+          aria-expanded={!!resumo}
+          onClick={(e) => setResumo(resumo ? null : e.currentTarget.getBoundingClientRect())}
         >
           <LogoDoTrello tam={15} />
           {mandando || algumEnviando ? "Mandando…" : "Enviar"}
         </button>
+        {resumo && (
+          <BalaoDeEscolha
+            titulo="Enviar para o Trello"
+            ancora={resumo}
+            opcoes={[]}
+            candidatos={[]}
+            atuais={[]}
+            escolher={() => {}}
+            fechar={fecharResumo}
+            busca={false}
+            semLista
+            largura={400}
+            className="balao-do-envio"
+            antes={
+              <ResumoDoEnvio
+                className="no-balao"
+                previaId={previa.id}
+                seq={seq}
+                envio={previa.envio}
+                mandando={mandando || algumEnviando}
+                enviar={() => {
+                  setResumo(null);
+                  return enviar();
+                }}
+                voltar={(k) => {
+                  // o toque no que fica de fora leva à página dele, com o cartão em destaque
+                  setResumo(null);
+                  setPag(previa.paginas.findIndex((g) => g.numero === seq[k].numero));
+                  setDestaque(seq[k].filme.poster);
+                }}
+              />
+            }
+          />
+        )}
       </div>
       <Pagina
         key={p.numero}

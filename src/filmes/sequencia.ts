@@ -167,15 +167,31 @@ export function telaFinal(seq: FilmeNaSequencia[]) {
   const conta = { prontos: 0, pergunta: 0, trello: 0 };
   const pendencias: number[] = [];
   const envio: EnvioNaTelaFinal[] = [];
+  // os cards que o Enviar faz nascer (V10): um por filme pronto de sessão própria; a Sessão da Tarde vai no card da
+  // semana dela (de segunda a domingo), que nasce ou ganha os filmes novos
+  let filmes = 0;
+  const semanas = new Set<number>();
   seq.forEach((s, k) => {
     if (s.saiu) return;
     const onde = contaDoFilme(s.filme);
     if (onde) conta[onde]++;
+    if (onde === 'prontos') {
+      if (!s.tarde) filmes++;
+      else if (Number.isFinite(dia(s.filme.data))) semanas.add(segundaDaSemana(s.filme.data));
+    }
     if (s.pendente) pendencias.push(k);
     const e = s.filme.envio;
     if (e) envio.push({ k, estado: e.estado, ...(e.link ? { link: e.link } : {}), ...(e.erro ? { erro: e.erro } : {}) });
   });
-  return { ...conta, pendencias, envio };
+  return { ...conta, pendencias, envio, nascem: { filmes, semanas: semanas.size } };
+}
+
+/** A segunda-feira da semana do dia "DD/MM/AAAA", em dias desde 1970 (a chave da semana do card da Sessão da Tarde). */
+function segundaDaSemana(data: string) {
+  const [d, m, a] = data.trim().split('/').map(Number);
+  const dias = Math.floor(Date.UTC(a, m - 1, d) / 86400000);
+  // 01/01/1970 foi uma quinta: (dias + 3) % 7 é 0 na segunda
+  return dias - ((dias + 3) % 7);
 }
 
 /** O que a imagem de cima mostra numa posição da rolagem (em filmes: 2,5 é o meio do caminho entre o 3º e o 4º). */

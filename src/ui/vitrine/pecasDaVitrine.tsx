@@ -30,6 +30,9 @@ import { RecomecarADemo } from '../RecomecarADemo';
 import { EtiquetaDaCampanha } from '../EtiquetaDaCampanha';
 import { EtiquetaDoCard, EtiquetasDoCard } from '../Etiquetas';
 import { Presentes } from '../Filmes';
+import { ResumoDoEnvio } from '../ResumoDoEnvio';
+import { montarSequencia } from '../../filmes/sequencia';
+import type { Conferencia, FilmeLido, PaginaDaPrevia } from '../../dados/armazenamento';
 import { Fogo, FogoComTroca, IconeDaIa } from '../fogo';
 import { proximoUsoDeIa, type UsoDeIa } from '../../modelo/usoDeIa';
 import { palavraDaPraca } from '../../modelo/pracas';
@@ -364,6 +367,23 @@ function VagasQueAbrem() {
 
 const v = (nome: string, Peca: () => ReactNode, extra: Partial<Variacao> = {}): Variacao => ({ nome, Peca, ...extra });
 
+/** V10: a prévia fictícia do ResumoDoEnvio: prontos, um com pergunta, um sem data e um que já está no Trello. */
+const confDaVitrine = (marca: Conferencia['marca'], pergunta?: Conferencia['pergunta']): Conferencia => ({ marca, ...(pergunta ? { pergunta } : {}), filme: null, novo: false, ano: null, artes: { novas: [], existentes: [] } });
+const filmeDaVitrine = (titulo: string, sessao: string, data: string, conferencia = confDaVitrine('ok'), mais: Partial<FilmeLido> = {}): FilmeLido => ({ titulo, ano: 2020, sessao, data, inedito: false, poster: null, conferencia, ...mais });
+const PREVIA_DA_VITRINE: PaginaDaPrevia[] = [
+  {
+    numero: 2, util: 1, estado: 'lida', erro: '', sessoes: [], posteres: [], vagas: [], tamanho: null,
+    filmes: [
+      filmeDaVitrine('FILME FICTÍCIO UM', 'SUPERCINE', '05/12/2026'),
+      filmeDaVitrine('FILME FICTÍCIO DOIS', 'TELA QUENTE', '06/12/2026'),
+      filmeDaVitrine('QUAL FILME', 'CORUJÃO', '06/12/2026', confDaVitrine('atencao', 'qual-filme')),
+      filmeDaVitrine('JÁ NO TRELLO', 'SUPERCINE', '12/12/2026', confDaVitrine('trello'), { envio: { estado: 'enviado', link: 'https://trello.com/c/FICTICIO' } }),
+      filmeDaVitrine('TARDE FICTÍCIA', 'SESSÃO DA TARDE', '07/12/2026'),
+      filmeDaVitrine('TARDE SEM DATA', 'SESSÃO DA TARDE', '', confDaVitrine('atencao', 'sem-data')),
+    ],
+  },
+];
+
 /** #541: as artes com as bolinhas dos designers (a BolinhasDaArte), que põem e tiram de verdade só na vitrine. */
 function BolinhasNaVitrine({ inicial, so = false }: { inicial: Record<string, string[]>; so?: boolean }) {
   const [pessoas, setPessoas] = useState(inicial);
@@ -613,6 +633,17 @@ export const VITRINE: Record<string, NaVitrine> = {
       v('compacta', () => <EtiquetaDaCampanha campanhas={[{ id: 'camp-1', nome: 'Verão de Exemplo' }, { id: 'camp-2', nome: 'Fim de Ano' }]} abrir={false} />),
       v('todas', () => <EtiquetaDaCampanha modo="todas" campanhas={[{ id: 'camp-1', nome: 'Verão de Exemplo' }, { id: 'camp-3', nome: 'Festival Fictício' }]} abrir={false} />),
       v('com o tirar', () => <EtiquetaDaCampanha modo="todas" campanhas={[{ id: 'camp-2', nome: 'Fim de Ano' }]} abrir={false} tirar={nada} />),
+    ],
+  },
+  ResumoDoEnvio: {
+    grupo: 'listas',
+    nota: 'A mesma peça na tela final do celular e no balão do Enviar do computador (V10).',
+    variacoes: [
+      v('no balão do computador', () => (
+        <div className="cfg-escolher" style={{ position: 'relative', width: 400 }}>
+          <ResumoDoEnvio className="no-balao" previaId="vitrine" seq={montarSequencia(PREVIA_DA_VITRINE)} envio={{ ligado: true, faltando: [] }} enviar={async () => {}} mandando={false} voltar={nada} />
+        </div>
+      )),
     ],
   },
   Presentes: {
