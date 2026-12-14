@@ -738,7 +738,7 @@ async function responderNoCard(p, pc, id, mudancas) {
   assert.deepEqual(mudancas, [{ filme: 'recCorvo94' }, { ano: 2024 }, { titulo: 'FILME INEDITO FICTICIO DOIS' }]);
   previa = await previaNoServidor(p, id);
   assert.deepEqual(previa.paginas[1].filmes.map((f) => [f.titulo, f.conferencia.marca]), [['RIVAIS', 'ok'], ['FILME INEDITO FICTICIO DOIS', 'ok']]);
-  await pc.locator('.bolinha[aria-label="Página 2"]').click();
+  await pc.locator('.bolinha[aria-label^="Página 2 ·"]').click();
   await pc.locator('.cartao-filme', { hasText: 'FILME INEDITO FICTICIO DOIS' }).waitFor({ timeout: 10000 });
   await alvosDe44(p, 'iPhone, depois de responder');
 }
