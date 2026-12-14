@@ -8844,11 +8844,13 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
    * - senão, a atração da Produção (a do card da tela de produções; a Sessão da Tarde, de acervo próprio, mesmo ligada
    *   a um filme) no `cadastro`, com a pasta do projeto (o campo de TEABLE_CAMPOS_CAMINHO que é o do projeto:
    *   projeto_win). Sem ela, "sem pasta"; fora do cadastro, "sem atração" (o filme só com o título, "sem pasta").
-   * O Mac não tem um campo à parte na atração: o Padeiro converte o caminho do Windows (o mesmo do card).
+   * Com a pasta, ela vai junto (`pasta`, o caminho do Windows como está no cadastro): O PROJETISTA abre ou cria o
+   * projeto nela, e não na pasta do índice. O Mac não tem um campo à parte na atração: o Padeiro converte o caminho do
+   * Windows (o mesmo do card). Sem a pasta, o campo não vai.
    * @param daPrevia o card do próprio filme (o da prévia)
    */
   function prontoParaAbrir({ atracao, filme, ehFilme, daPrevia = false }, { cadastro, projetos }) {
-    const comPasta = (pasta) => (temCaminho(pasta) ? { pronto: true, estado: 'pronto para abrir' } : { pronto: false, estado: 'sem pasta' });
+    const comPasta = (pasta) => (temCaminho(pasta) ? { pronto: true, estado: 'pronto para abrir', pasta } : { pronto: false, estado: 'sem pasta' });
     const a = atracao ? cadastro.find((x) => nomeComparavel(x.nome) === nomeComparavel(atracao)) : null;
     if (pastasSaoDoFilme({ filmeId: filme, daPrevia }, a)) return comPasta(projetos[filme]);
     if (a) return comPasta(Object.entries(a.caminhos ?? {}).find(([campo]) => /^projeto/i.test(campo.trim()))?.[1]);

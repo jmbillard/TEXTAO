@@ -138,7 +138,7 @@ async function preparado({ db = abrirBanco(':memory:') } = {}) {
 
 type CardDaTela = { id: string; claquete: string; etapa: string; designers: string[]; artes: { aProduzir: number | null; entregues: number } };
 type ArteDaJanela = { nome: string; fogo: number | null; feita: boolean; marcada: { por: string; em: string } | null };
-type ProducaoDaJanela = { id: string; praca: string; etapa: string; claquete: string; versao: string; pronto: boolean; estado: string; designers: string[]; comVoce: boolean; artes: ArteDaJanela[]; contagem: { feitas: number; total: number } };
+type ProducaoDaJanela = { id: string; praca: string; etapa: string; claquete: string; versao: string; pronto: boolean; estado: string; pasta?: string; designers: string[]; comVoce: boolean; artes: ArteDaJanela[]; contagem: { feitas: number; total: number } };
 
 type Padeiro = (c: string, i?: RequestInit & { chave?: string }) => Promise<Response>;
 const lerProducao = async (padeiro: Padeiro, id: string, chave?: string) => {
@@ -209,6 +209,32 @@ describe('o "pronto para abrir": a atração ligada e a pasta do projeto definid
       ['Filme da Tarde 21/12', true, 'pronto para abrir'],
       ['Festa na Praça 20/12 SP', false, 'sem pasta'],
       ['Filme da Noite 22/12', false, 'sem pasta'],
+    ]);
+  });
+});
+
+// P12 da auditoria d'O PROJETISTA: o Padeiro abre ou cria o projeto na pasta que o PROMeiro tem, e não na do índice
+describe('a pasta do projeto vai junto do "pronto para abrir"', () => {
+  it('na Produção: a pasta do projeto como está no cadastro (a da atração ou a do filme); sem pasta ou sem atração, o campo não vai', async () => {
+    const { padeiro, ligado, idDe } = await preparado();
+    const { chave } = await ligado();
+    const ler = async (nome: string) => (await lerProducao(padeiro, idDe(nome), chave)).corpo.producao!;
+    expect((await ler('Show da Noite')).pasta).toBe('P:\\SHOW\\PROJETOS');
+    expect((await ler('Filme da Tarde')).pasta).toBe('P:\\FILMES\\FILME DA TARDE\\PROJETOS');
+    expect(await ler('Festa na Praça')).not.toHaveProperty('pasta');
+    expect(await ler('Filme da Noite')).not.toHaveProperty('pasta');
+  });
+
+  it('na lista do Padeiro, a mesma pasta em cada Produção', async () => {
+    const { padeiro, ligado } = await preparado();
+    const { chave } = await ligado();
+    const r = await padeiro('/api/padeiro/producoes', { chave });
+    const lista = ((await r.json()) as { trello: { claq: string; pasta?: string }[] }).trello;
+    expect(lista.map((c) => [c.claq, 'pasta' in c ? c.pasta : null])).toEqual([
+      ['Show da Noite 20/12 SP', 'P:\\SHOW\\PROJETOS'],
+      ['Filme da Tarde 21/12', 'P:\\FILMES\\FILME DA TARDE\\PROJETOS'],
+      ['Festa na Praça 20/12 SP', null],
+      ['Filme da Noite 22/12', null],
     ]);
   });
 });
