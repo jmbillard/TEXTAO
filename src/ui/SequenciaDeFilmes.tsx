@@ -24,7 +24,7 @@ import {
   transformar,
   type FilmeNaSequencia,
 } from '../filmes/sequencia';
-import { anotacao, AvisoDoPreparo, Circulo, notaDoRepetido, Presentes, taoVendo, Titulo, tituloTravado, usePreviaAberta } from './Filmes';
+import { anotacao, AvisoDoPreparo, Circulo, notaDoRepetido, Presentes, soVeAPrevia, taoVendo, Titulo, tituloTravado, usePreviaAberta } from './Filmes';
 import { Icone, LogoDoTrello } from './icones';
 import { LinkQuebrado } from './LinkQuebrado';
 import { BolinhaDeEstado, BotaoDoTrello } from './pecas';
@@ -451,7 +451,7 @@ function TelaFinal({
         ) : (
           fim.pergunta > 0 && <p className="sf-dica">Os com pergunta ficam para o próximo envio.</p>
         )}
-        <button className="botao primario" disabled={!ligado || !fim.prontos || indo} onClick={() => void enviar()}>
+        <button className="botao primario" disabled={!!soVeAPrevia() || !ligado || !fim.prontos || indo} title={soVeAPrevia()} onClick={() => void enviar()}>
           <LogoDoTrello tam={17} />
           {indo ? 'Mandando…' : fim.prontos ? `Enviar ${prontos(fim.prontos)}` : 'Enviar'}
         </button>
@@ -574,7 +574,7 @@ function CardDoFilme({
       {opcoes.length > 0 && (
         <div className={`cc-opcoes ${pergunta}`} role="group" aria-label={nota ?? 'A pergunta'}>
           {opcoes.map((o, k) => (
-            <button key={k} disabled={respondendo} onClick={() => void responda(o.m)}>
+            <button key={k} disabled={respondendo || !!soVeAPrevia()} title={soVeAPrevia()} onClick={() => void responda(o.m)}>
               {o.poster !== undefined &&
                 (o.poster ? (
                   <img src={posterDoFilme(o.poster)} alt="" onError={(e) => e.currentTarget.classList.add('sem')} />
@@ -600,7 +600,7 @@ function CardDoFilme({
           ))}
         </ul>
       )}
-      {sobe && (
+      {sobe && !soVeAPrevia() && (
         <button className="botao cc-subir" aria-expanded={vaga} disabled={respondendo} onClick={() => setVaga((v) => !v)}>
           Subir para a vaga
         </button>

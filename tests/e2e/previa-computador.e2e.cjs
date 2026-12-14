@@ -6,7 +6,8 @@
 // leitura devolve como AAAA-MM-DD aparece como DD/MM (V1), a sessão "---" fica sem sessão e pede "qual sessão?" (V2), o
 // filme lido duas vezes fica marcado como repetido (V5), e em 1440, 1280 e 1024 nada vaza do cartão, a página não rola
 // de lado e o título não quebra no meio da palavra (V6). A troca de página passa pela transição (V21). Depois o Enviar: um card por filme pronto, nenhum com "---" e
-// o repetido uma vez só. Com CAPTURAS=<pasta>, guarda as telas nos temas claro e escuro.
+// o repetido uma vez só. Por fim, quem não tem a permissão "Revisar e enviar filmes" vê a prévia sem corrigir nem
+// enviar (V23). Com CAPTURAS=<pasta>, guarda as telas nos temas claro e escuro.
 //
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:previa
 const assert = require('node:assert/strict');
@@ -26,6 +27,7 @@ try {
 
 const RAIZ = join(__dirname, '..', '..');
 const LIA = 'lia.moraes@exemplo.com';
+const BRUNO = 'bruno.teixeira@exemplo.com';
 const CAPTURAS = process.env.CAPTURAS || '';
 const BANCO = [{ __id: 'recKong01', titulo: 'Kong - A Ilha da Caveira', ano_de_producao: 2017 }];
 const consultar = async (sql) => (sql.includes('"filmes_teste"') ? BANCO : []);
@@ -224,7 +226,36 @@ async function principal() {
     await capturar(p, 'lista-de-previas');
 
     assert.deepEqual(erros, [], 'erros na página');
+    const idDaPrevia = await p.evaluate(async () => (await (await fetch('/api/filmes/previas')).json())[0].id);
     await ctx.close();
+
+    // V23: quem não tem "Revisar e enviar filmes" vê a prévia, mas não corrige nem envia
+    const so = await navegador.newContext({ viewport: { width: 1440, height: 900 }, extraHTTPHeaders: { 'cf-access-authenticated-user-email': BRUNO } });
+    const b = await so.newPage();
+    b.on('pageerror', (e) => erros.push(e.message));
+    await b.goto(s.url);
+    await b.waitForLoadState('networkidle');
+    s.db.prepare(`INSERT INTO papeis (id, nome, ordem, permissoes, criado_em) VALUES ('so-ver-ficticio', 'Só vê', 99, '["ver"]', ?)`).run(new Date().toISOString());
+    s.db.prepare(`UPDATE usuarios SET papel = 'so-ver-ficticio', ok_em = ? WHERE email = ?`).run(new Date().toISOString(), BRUNO);
+    await b.goto(`${s.url}#/filmes/${encodeURIComponent(idDaPrevia)}`);
+    await b.reload();
+    await b.waitForFunction(() => document.querySelectorAll('.fileira.cima .ficha-marca').length === 8, null, { timeout: 30000 });
+    const motivo = /Revisar e enviar filmes/;
+    for (const botao of [b.locator('.enviar-previa'), b.locator('.reler-pagina')]) {
+      assert.ok(await botao.isDisabled(), 'sem a permissão, desligado');
+      assert.match(await botao.getAttribute('data-dica'), motivo);
+    }
+    const titulo = b.locator('.fileira.cima .cartao-filme', { hasText: 'TITANIC' }).locator('.cf-titulo');
+    await titulo.click();
+    assert.equal(await b.locator('input.cf-titulo').count(), 0, 'sem a permissão, o título não abre o campo');
+    assert.match(await titulo.getAttribute('data-dica'), motivo);
+    await b.locator('.fileira.cima .cartao-filme', { hasText: 'TITANIC' }).locator('.ficha-marca').click();
+    const opcoes = b.locator('.balao-filme .balao-opcoes button');
+    assert.ok((await opcoes.count()) > 0, 'o balão mostra a pergunta');
+    for (const o of await opcoes.all()) assert.ok(await o.isDisabled(), 'sem a permissão, a escolha fica desligada');
+    await capturar(b, 'previa-so-ver');
+    assert.deepEqual(erros, [], 'erros na página');
+    await so.close();
     console.log('ok: a prévia no computador: a data, a sessão desconhecida, o repetido, o cartão que não vaza e o Enviar');
   } finally {
     await navegador.close();

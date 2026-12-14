@@ -3067,7 +3067,9 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .ano-diferente .balao-opcoes button { width: auto; padding: 8px 16px 8px 26px; font: 600 15px var(--mono); }
 .sessao .balao-opcoes { flex-direction: column; gap: 6px; }
 .sessao .balao-opcoes button { width: auto; display: flex; align-items: baseline; gap: 8px; padding: 8px 16px 8px 28px; text-align: left; font: 600 13.5px var(--mono); }
-.balao-opcoes button:hover, .balao-opcoes button:focus-visible { border-color: var(--ultra); }
+.balao-opcoes button:hover:not(:disabled), .balao-opcoes button:focus-visible { border-color: var(--ultra); }
+/* sem a permissão de filmes (V23): a pergunta à vista, a escolha desligada */
+.balao-opcoes button:disabled { opacity: 0.5; cursor: default; }
 .balao-opcoes i { position: absolute; top: 4px; left: 6px; font: 500 11.5px/1 var(--sans); font-style: normal; color: var(--tinta3); }
 .balao-opcoes img, .balao-opcoes .sem { width: 64px; height: 92px; object-fit: cover; border-radius: 5px; background: var(--neutro); display: block; }
 .balao-opcoes img.sem { visibility: hidden; }

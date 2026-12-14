@@ -6,6 +6,7 @@ import {
   imagemDaPagina,
   listarPrevias,
   mudarFilme,
+  pode,
   posterDoFilme,
   relerPagina,
   sairDaPrevia,
@@ -584,6 +585,7 @@ function PreviaAberta({
     (g) => g.estado === "lida" && g.filmes.some(vaiNoEnvio),
   );
   const envioLigado = previa.envio?.ligado !== false;
+  const soVe = soVeAPrevia();
   const relerEsta = () =>
     relerPagina(previa.id, p.numero).then(carregar, (e: Error) => avisar(e.message));
 
@@ -623,8 +625,8 @@ function PreviaAberta({
         {p.estado === "lida" && (
           <button
             className="botao reler-pagina"
-            disabled={p.filmes.some((f) => f.envio?.estado === "enviando")}
-            title="Lê esta página outra vez com a IA; o que foi corrigido à mão fica"
+            disabled={!!soVe || p.filmes.some((f) => f.envio?.estado === "enviando")}
+            title={soVe ?? "Lê esta página outra vez com a IA; o que foi corrigido à mão fica"}
             onClick={() => void relerEsta()}
           >
             Ler de novo
@@ -632,11 +634,12 @@ function PreviaAberta({
         )}
         <button
           className="botao primario enviar-previa"
-          disabled={!envioLigado || !algumPronto || mandando || algumEnviando}
+          disabled={!!soVe || !envioLigado || !algumPronto || mandando || algumEnviando}
           title={
-            !envioLigado
+            soVe ??
+            (!envioLigado
               ? `O envio está desligado: falta ${previa.envio?.faltando.join(", ")}`
-              : undefined
+              : undefined)
           }
           onClick={() => void enviar()}
         >
@@ -735,7 +738,7 @@ function Pagina({
         </div>
       );
     const filme = it.filme!;
-    const sobe = baixo && podeSubir(p, it.i);
+    const sobe = baixo && !soVeAPrevia() && podeSubir(p, it.i);
     // outra pessoa mexendo neste card: o título grifado na cor dela e a rubrica do nome, dentro do card
     const ali = outros.filter((o) => o.card?.numero === p.numero && o.card?.i === it.i);
     const titulo = (
@@ -875,7 +878,7 @@ function Pagina({
       ) : p.estado === "erro" ? (
         <div className="pagina-erro">
           <span>A leitura desta página deu erro: {p.erro}</span>
-          <button className="botao" onClick={reler}>
+          <button className="botao" onClick={reler} disabled={!!soVeAPrevia()} title={soVeAPrevia()}>
             Ler de novo
           </button>
         </div>
@@ -929,9 +932,14 @@ function Pagina({
   );
 }
 
-/** O motivo de o título não se corrigir: o filme que já foi (ou está indo) para o Trello, cujo card já nasceu. */
+/** Quem não tem a permissão "Revisar e enviar filmes" vê a prévia, mas não corrige nem envia (V23): o motivo, ou
+    undefined para quem pode. */
+export const soVeAPrevia = () => (pode("filmes") ? undefined : "Sem a permissão “Revisar e enviar filmes”, você só vê a prévia");
+
+/** O motivo de o título não se corrigir: sem a permissão, ou o filme que já foi (ou está indo) para o Trello, cujo card
+    já nasceu. */
 export const tituloTravado = (f: FilmeLido) =>
-  f.envio?.estado === "enviado" || f.envio?.estado === "enviando" ? "Este filme já foi para o Trello: o card nasceu com este título" : undefined;
+  soVeAPrevia() ?? (f.envio?.estado === "enviado" || f.envio?.estado === "enviando" ? "Este filme já foi para o Trello: o card nasceu com este título" : undefined);
 
 /** O título do card: o único campo editável. Clique para editar; Enter (ou sair do campo) grava, Esc desiste. Com
     `travado` (o motivo), não abre o campo. */
@@ -1110,8 +1118,9 @@ function Balao({
     poster: o.poster === undefined ? undefined : o.poster ? posterDoFilme(o.poster) : "",
   }));
   const escolher = useRef<(k: number) => void>(() => {});
+  const soVe = soVeAPrevia();
   escolher.current = (k) => {
-    const m = opcoes[k]?.m;
+    const m = soVe ? undefined : opcoes[k]?.m;
     // o que sai da página leva o balão junto (a posição dele passa a ser de outro filme)
     if (m) void mudar(m).then(() => void ("sai" in m && fechar()));
   };
@@ -1155,7 +1164,7 @@ function Balao({
       )}
       <div className="balao-opcoes">
         {opcoes.map((o, k) => (
-          <button key={k} onClick={() => escolher.current(k)}>
+          <button key={k} onClick={() => escolher.current(k)} disabled={!!soVe} title={soVe}>
             <i>{k + 1}</i>
             {o.poster !== undefined &&
               (o.poster ? (
