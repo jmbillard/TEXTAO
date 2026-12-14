@@ -192,6 +192,16 @@ async function principal() {
     assert.equal(await enviado.locator('input.cf-titulo').count(), 0, 'o título do enviado não abre o campo');
     assert.match(await enviado.locator('.cf-titulo').getAttribute('data-dica'), /já foi para o Trello/);
     await capturar(p, 'previa-enviada');
+    // V20: o nome da prévia é o mesmo na lista e na tela, na mesma letra
+    const naTela = await p.locator('.previa-cab h1').textContent();
+    await p.goto(`${s.url}#/filmes`);
+    const ficha = p.locator('.ficha-previa').first();
+    await ficha.waitFor({ timeout: 30000 });
+    assert.equal(await ficha.locator('b').textContent(), naTela);
+    const letra = async (l) => l.evaluate((e) => getComputedStyle(e).fontFamily);
+    assert.equal(await letra(ficha.locator('b')), await letra(p.locator('.titulo-serifa').first()), 'o nome na serifa dos títulos');
+    await capturar(p, 'lista-de-previas');
+
     assert.deepEqual(erros, [], 'erros na página');
     await ctx.close();
     console.log('ok: a prévia no computador: a data, a sessão desconhecida, o repetido, o cartão que não vaza e o Enviar');

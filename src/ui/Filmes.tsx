@@ -315,7 +315,7 @@ function ListaDePrevias({
       <Vagas itens={previas ?? []} chave={(p) => p.id}>
         {(p) => (
         <button className="ficha-previa" onClick={() => abrir(p.id)}>
-          <b>{p.nome.replace(/\.pdf$/i, "").replaceAll("_", " ")}</b>
+          <b>{nomeDaPrevia(p.nome)}</b>
           <span className="some">
             {p.porPreparar ? (
               <>
