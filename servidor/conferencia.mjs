@@ -110,7 +110,8 @@ export function conferirFilme(lido, { filmes = [], exibicoes = [], acervo = new 
     marca: card ? 'trello' : pergunta ? 'atencao' : 'ok',
     filme: filme ? { id: filme.id, titulo: filme.titulo, ano: filme.ano } : null,
     novo: !filme && !pergunta,
-    ano: pergunta === 'qual-filme' ? ano : anoFinal,
+    // até a pessoa escolher, vale o ano lido: no "ano diferente", o do banco não ganhou ainda (V16)
+    ano: pergunta === 'qual-filme' || pergunta === 'ano-diferente' ? ano : anoFinal,
     artes,
   };
   if (card) r.link = card.link;

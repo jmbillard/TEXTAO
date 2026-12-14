@@ -414,7 +414,8 @@ describe('aba Filmes: a conferência com o banco', () => {
   it('candidato único com o ano a um de distância: "ano diferente", com os dois anos', async () => {
     const { abrir } = await conferir([{ titulo: 'RIVAIS', ano_de_producao: 2023 }], { filmes: [filmeDoBanco('recRivais1', 'Rivais', 2024)] });
     const [f] = await abrir();
-    expect(f.conferencia).toMatchObject({ marca: 'atencao', pergunta: 'ano-diferente', filme: { id: 'recRivais1' }, anos: [2023, 2024] });
+    // até a escolha, o ano é o lido: o do banco não ganhou ainda (V16)
+    expect(f.conferencia).toMatchObject({ marca: 'atencao', pergunta: 'ano-diferente', filme: { id: 'recRivais1' }, anos: [2023, 2024], ano: 2023 });
   });
 
   it('já existe card do mesmo filme na mesma sessão e no mesmo dia: a marca é o Trello, com o link', async () => {
