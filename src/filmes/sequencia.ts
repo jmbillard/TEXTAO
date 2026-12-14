@@ -88,9 +88,10 @@ export function montarSequencia(paginas: PaginaDaPrevia[], janela = JANELA): Fil
   });
 }
 
-/** Quem o filme é na página, para achá-lo de novo depois de uma mudança: o pôster dele ou, sem pôster, o que a leitura
-    trouxe (o título lido antes de corrigido, a sessão e a data). */
-const quem = (f: FilmeLido) => (f.poster !== null ? `p${f.poster}` : `t${f.tituloLido ?? f.titulo}|${f.sessao}|${f.data}`);
+/** Quem o filme é na página, para achá-lo de novo depois de uma mudança: o pôster dele, o acrescentado à mão (V4) ou,
+    sem pôster, o que a leitura trouxe (o título, a sessão e a data de antes da correção). */
+const quem = (f: FilmeLido) =>
+  f.poster !== null ? `p${f.poster}` : f.acrescentado ? `a${f.acrescentado}` : `t${f.tituloLido ?? f.titulo}|${f.sessaoLida ?? f.sessao}|${f.dataLida ?? f.data}`;
 
 /**
  * A prévia mudou durante a revisão (a resposta de alguém, uma página lida): cada filme é atualizado no lugar, sem mudar

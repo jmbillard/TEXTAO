@@ -7,6 +7,8 @@ import {
   listarPrevias,
   mudarFilme,
   pode,
+  porNaPagina,
+  tirarFilme,
   posterDoFilme,
   relerPagina,
   sairDaPrevia,
@@ -30,10 +32,13 @@ import { BalaoDeEscolha } from "./BalaoDeEscolha";
 import { montarSequencia } from "../filmes/sequencia";
 import { Icone, LogoDoTrello } from "./icones";
 import { LinkQuebrado } from "./LinkQuebrado";
-import { AvisoDeSoltar, BolinhaDeEstado, ConviteCompacto, Duvida, Marca, RABISCOS, Riscado } from "./pecas";
+import { AvisoDeSoltar, BolinhaDeEstado, BotaoDeIncluir, ConviteCompacto, Duvida, Marca, RABISCOS, Riscado } from "./pecas";
 import { AgendaDeFilmes } from "./AgendaDeFilmes";
 import { useDeslize, Vagas } from "./vagas";
 import { trocarComTransicao } from "./util";
+import { CaixinhaDoDesfazer, type Desfazivel } from "./desfazer";
+import { FichaDoFilmeNaPrevia, type MudancaNaFicha } from "./FichaDoFilmeNaPrevia";
+import { corrigivel, sessoesDaFicha, type CamposDaFicha } from "../filmes/ficha";
 
 /* A aba Filmes: as prévias de filmes. Solta-se o PDF, o navegador prepara as páginas e o servidor lê cada uma
    com a IA (dá para fechar a aba). Em cada página, os cards em cima, alinhados com os pôsteres (identidade
@@ -440,6 +445,50 @@ export function usePreviaAberta(id: string, avisar: (t: string) => void) {
       ),
     [id, avisar, carregar],
   );
+  // depois de uma mudança na página: a reabertura que já tinha saído chega sem ela, então abre mais uma depois
+  const recarregar = useCallback(async () => {
+    if (reabrindo.current) await reabrindo.current;
+    await carregar();
+  }, [carregar]);
+  // tirar da página (V3): o filme sai na hora, com a caixinha do desfazer que o põe de volta no lugar
+  const [caixinha, setCaixinha] = useState<Desfazivel | null>(null);
+  const tirar = useCallback(
+    async (numero: number, i: number, titulo: string) => {
+      try {
+        const { desfazer } = await tirarFilme(id, numero, i);
+        await recarregar();
+        const fechar = () => setCaixinha((c) => (c?.id === desfazer ? null : c));
+        setCaixinha({
+          id: desfazer,
+          texto: `${titulo || "O filme"} saiu da página`,
+          fechar,
+          desfazer: () => {
+            setCaixinha((c) => c && { ...c, ocupado: true });
+            void porNaPagina(id, numero, { voltar: desfazer })
+              .then(recarregar, (e: Error) => avisar(e.message))
+              .finally(fechar);
+          },
+        });
+      } catch (e) {
+        avisar(e instanceof Error ? e.message : String(e));
+      }
+    },
+    [id, avisar, recarregar],
+  );
+  // acrescentar o filme que a leitura não achou (V4): no fim da página, conferido como os outros
+  const acrescentar = useCallback(
+    async (numero: number, c: CamposDaFicha) => {
+      try {
+        const { erroDaConferencia } = await porNaPagina(id, numero, { filme: c });
+        await recarregar();
+        if (erroDaConferencia) avisar(`Não consegui conferir com o banco: ${erroDaConferencia}`);
+      } catch (e) {
+        avisar(e instanceof Error ? e.message : String(e));
+        throw e;
+      }
+    },
+    [id, avisar, recarregar],
+  );
   useEffect(() => void carregar(), [carregar]);
   // a batida: a cada poucos segundos a tela avisa que está aqui (com o card em que mexe) e fica sabendo quem mais
   // está; a prévia só é reaberta (com a conferência no banco) quando a versão dela muda: a leitura de uma página,
@@ -519,7 +568,7 @@ export function usePreviaAberta(id: string, avisar: (t: string) => void) {
     tentou.current = true;
     void preparar();
   }, [porPreparar, preparar]);
-  return { previa, falha, pessoas, carregar, mudar, mexer: setMeuCard, enviar, mandando, preparo, preparar };
+  return { previa, falha, pessoas, carregar, mudar, mexer: setMeuCard, enviar, mandando, preparo, preparar, tirar, acrescentar, caixinha };
 }
 
 /** A preparação da prévia que chegou por e-mail, nesta tela: as páginas feitas, o total e se parou no meio. */
@@ -562,8 +611,11 @@ function PreviaAberta({
   verPrevias: () => void;
   voltar: () => void;
 }) {
-  const { previa, falha, pessoas, carregar, mudar, mexer: setMeuCard, enviar, mandando, preparo, preparar } = usePreviaAberta(id, avisar);
+  const { previa, falha, pessoas, carregar, mudar, mexer: setMeuCard, enviar, mandando, preparo, preparar, tirar, acrescentar, caixinha } = usePreviaAberta(id, avisar);
   const [pag, setPagAgora] = useState(0);
+  // o "Acrescentar filme" (V4): a ficha vazia no balão preso ao botão, para a página à vista
+  const [novo, setNovo] = useState<DOMRect | null>(null);
+  const fecharNovo = useCallback(() => setNovo(null), []);
   // a troca de página desliza (a página que sai esmaece, a que entra chega); com o movimento reduzido, direto
   const setPag = useCallback((n: SetStateAction<number>) => trocarComTransicao(() => setPagAgora(n)), []);
   const [destaque, setDestaque] = useState<number | null>(null);
@@ -626,6 +678,41 @@ function PreviaAberta({
     <main className="previa">
       <div className="previa-cab">
         <h1>{nomeDaPrevia(previa.nome)}</h1>
+        {p.estado === "lida" && !soVe && (
+          <BotaoDeIncluir
+            className="acrescentar-filme"
+            aria-expanded={!!novo}
+            title="Acrescentar um filme desta página que a leitura não achou"
+            onClick={(e) => setNovo(novo ? null : e.currentTarget.getBoundingClientRect())}
+          >
+            + Acrescentar filme
+          </BotaoDeIncluir>
+        )}
+        {novo && p.estado === "lida" && (
+          <BalaoDeEscolha
+            titulo="Acrescentar filme"
+            subtitulo={`a página ${p.util}`}
+            ancora={novo}
+            opcoes={[]}
+            candidatos={[]}
+            atuais={[]}
+            escolher={() => {}}
+            fechar={fecharNovo}
+            busca={false}
+            semLista
+            largura={Math.min(420, window.innerWidth - 24)}
+            className="balao-da-ficha"
+            antes={
+              <FichaDoFilmeNaPrevia
+                sessoes={sessoesDaFicha(p)}
+                por={async (c) => {
+                  await acrescentar(p.numero, c);
+                  setNovo(null);
+                }}
+              />
+            }
+          />
+        )}
         <nav className="previa-paginas" aria-label="Páginas da prévia">
           <button
             className="seta"
@@ -728,6 +815,7 @@ function PreviaAberta({
         previaId={previa.id}
         p={p}
         mudar={(i, m) => mudar(p.numero, i, m)}
+        tirar={(i, titulo) => tirar(p.numero, i, titulo)}
         destaque={destaque}
         destacar={setDestaque}
         outros={pessoas}
@@ -736,6 +824,7 @@ function PreviaAberta({
         relerTodas={comErro.length > 1 ? { n: comErro.length, ler: () => void relerTodas() } : undefined}
         preparando={!!preparo && !preparo.parou}
       />
+      <CaixinhaDoDesfazer caixinha={caixinha} />
     </main>
   );
 }
@@ -750,6 +839,7 @@ function Pagina({
   reler,
   relerTodas,
   mudar,
+  tirar,
   preparando,
 }: {
   previaId: string;
@@ -766,6 +856,8 @@ function Pagina({
   /** as várias páginas com erro, para ler todas de novo num clique (V9) */
   relerTodas?: { n: number; ler: () => void };
   mudar: (i: number, m: MudancaNoFilme) => Promise<void>;
+  /** tira o filme i da página (V3), com o desfazer */
+  tirar: (i: number, titulo: string) => void;
 }) {
   const f = montarFileiras(p);
   // o cartão que sai fecha a vaga e os que ficam deslizam até o lugar novo (o do mesmo pôster é o mesmo cartão)
@@ -778,7 +870,19 @@ function Pagina({
   // o filme da Sessão da Tarde sendo arrastado para a vaga dele em cima, e o título sendo editado (não arrasta)
   const [arrastando, setArrastando] = useState<number | null>(null);
   const [editando, setEditando] = useState<number | null>(null);
-  const mexendo = editando ?? aberto ?? arrastando;
+  // a ficha do filme (V3): o clique no cartão abre, num balão preso a ele, todos os campos que vão para o card
+  const [ficha, setFicha] = useState<{ i: number; ancora: DOMRect } | null>(null);
+  const comFicha = ficha && p.filmes[ficha.i] && corrigivel(p.filmes[ficha.i]) ? ficha : null;
+  // o clique que fechou a ficha (fora do balão) não a abre de novo no mesmo cartão
+  const fechouEm = useRef({ i: -1, em: 0 });
+  const fecharFicha = useCallback(() => setFicha((f) => (f && (fechouEm.current = { i: f.i, em: performance.now() }), null)), []);
+  const abrirFicha = (i: number, cartao: Element) => {
+    if (soVeAPrevia() || !corrigivel(p.filmes[i])) return;
+    if (fechouEm.current.i === i && performance.now() - fechouEm.current.em < 300) return;
+    setAberto(null);
+    setFicha({ i, ancora: cartao.getBoundingClientRect() });
+  };
+  const mexendo = editando ?? aberto ?? comFicha?.i ?? arrastando;
   useEffect(
     () => mexer(mexendo === null ? null : { numero: p.numero, i: mexendo }),
     [mexer, mexendo, p.numero],
@@ -819,6 +923,7 @@ function Pagina({
       );
     const filme = it.filme!;
     const sobe = baixo && !soVeAPrevia() && podeSubir(p, it.i);
+    const corrige = !soVeAPrevia() && corrigivel(filme);
     // outra pessoa mexendo neste card: o título grifado na cor dela e a rubrica do nome, dentro do card
     const ali = outros.filter((o) => o.card?.numero === p.numero && o.card?.i === it.i);
     const titulo = (
@@ -855,7 +960,7 @@ function Pagina({
       <div
         key={idDoCartao(filme, it.i)}
         data-card={idDoCartao(filme, it.i)}
-        className={`cartao-filme ${baixo ? "baixo" : ""} ${nota ? "atencao" : ""} ${filme.envio?.estado === "enviado" && !nota ? "enviado" : ""} ${repetido ? "filme-repetido" : ""} ${sobe ? "sobe" : ""} ${arrastando === it.i ? "arrastando" : ""} ${destaque === filme.poster && filme.poster !== null ? "destaque" : ""} ${aberto === it.i ? "aberto" : ""} ${ali.length ? "ocupado" : ""}`}
+        className={`cartao-filme ${baixo ? "baixo" : ""} ${nota ? "atencao" : ""} ${filme.envio?.estado === "enviado" && !nota ? "enviado" : ""} ${repetido ? "filme-repetido" : ""} ${sobe ? "sobe" : ""} ${arrastando === it.i ? "arrastando" : ""} ${destaque === filme.poster && filme.poster !== null ? "destaque" : ""} ${aberto === it.i || comFicha?.i === it.i ? "aberto" : ""} ${ali.length ? "ocupado" : ""} ${corrige ? "corrige" : ""}`}
         style={
           ali.length
             ? ({ ...pos(it.x), "--cor": corDe(ali[0].email) } as React.CSSProperties)
@@ -863,6 +968,11 @@ function Pagina({
         }
         onMouseEnter={() => destacar(filme.poster)}
         onMouseLeave={() => destacar(null)}
+        onClick={(e) => {
+          // o clique no que já faz alguma coisa (o título, a marca, o balão do !) não abre a ficha
+          if (!corrige || (e.target as Element).closest("button, a, input, [role='button'], [role='dialog']")) return;
+          abrirFicha(it.i, e.currentTarget);
+        }}
         draggable={sobe && editando === null}
         onDragStart={
           sobe
@@ -913,8 +1023,20 @@ function Pagina({
         <MarcaDoFilme
           filme={filme}
           aberto={aberto === it.i}
-          alternar={() => setAberto(aberto === it.i ? null : it.i)}
+          alternar={() => (setFicha(null), setAberto(aberto === it.i ? null : it.i))}
         />
+        {corrige && (
+          <button
+            type="button"
+            className="cf-corrigir"
+            aria-label={`Corrigir ${filme.titulo || "o filme"}`}
+            title="Corrigir o filme"
+            aria-expanded={comFicha?.i === it.i}
+            onClick={(e) => abrirFicha(it.i, e.currentTarget.closest(".cartao-filme")!)}
+          >
+            <Icone nome="lapis" tam={13} />
+          </button>
+        )}
         {aberto === it.i && temBalao(filme) && (
           <Balao
             filme={filme}
@@ -928,8 +1050,36 @@ function Pagina({
   const pronta = p.estado === "lida";
   // o filme de cada pôster da página: o que pede atenção ganha o círculo à caneta; o enviado, a bolinha na quina
   const filmeDoPoster = (k: number) => p.filmes.find((x) => x.poster === k);
+  const filmeDaFicha = comFicha ? p.filmes[comFicha.i] : null;
   return (
     <>
+      {comFicha && filmeDaFicha && (
+        <BalaoDeEscolha
+          titulo="Corrigir o filme"
+          subtitulo={filmeDaFicha.titulo || undefined}
+          ancora={comFicha.ancora}
+          opcoes={[]}
+          candidatos={[]}
+          atuais={[]}
+          escolher={() => {}}
+          fechar={fecharFicha}
+          busca={false}
+          semLista
+          largura={Math.min(420, window.innerWidth - 24)}
+          className="balao-da-ficha"
+          antes={
+            <FichaDoFilmeNaPrevia
+              filme={filmeDaFicha}
+              sessoes={sessoesDaFicha(p, filmeDaFicha)}
+              mudar={(m: MudancaNaFicha) => mudar(comFicha.i, m)}
+              tirar={() => {
+                setFicha(null);
+                tirar(comFicha.i, filmeDaFicha.titulo);
+              }}
+            />
+          }
+        />
+      )}
       {pronta ? (
         <div className="fileiras" ref={fileiras}>
           <div

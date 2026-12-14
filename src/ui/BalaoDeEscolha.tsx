@@ -22,6 +22,9 @@ export function useFecharFora(caixa: RefObject<HTMLElement | null>, aberto: bool
     if (!aberto) return;
     const fora = (e: PointerEvent) => {
       if (caixa.current?.contains(e.target as Node)) return;
+      // o balão aberto de dentro deste (a sessão na ficha do filme, V3) não o fecha: ele veio depois, no corpo da página
+      const outro = e.target instanceof Element ? e.target.closest('.cfg-escolher') : null;
+      if (outro && caixa.current && caixa.current.compareDocumentPosition(outro) & Node.DOCUMENT_POSITION_FOLLOWING) return;
       const gatilho = ancora && e.target instanceof Element ? e.target.closest('button, [role="button"], a') : null;
       if (gatilho && ancora) {
         const r = gatilho.getBoundingClientRect();

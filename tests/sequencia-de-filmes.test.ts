@@ -143,6 +143,23 @@ describe('a sequência de filmes', () => {
     ]);
   });
 
+  it('o filme sem pôster corrigido na ficha fica no lugar; o acrescentado à mão vai para o fim e é achado depois (V3/V4)', () => {
+    const seq = montarSequencia([pagina(2, [filme('SEM PÔSTER', 'CORUJÃO', '', { conferencia: conf('atencao', 'sem-data') })])]);
+    const corrigido = filme('SEM PÔSTER', 'TELA QUENTE', '10/12/2026', { sessaoLida: 'CORUJÃO', dataLida: '' });
+    const novo = filme('LUCA', 'SUPERCINE', '07/12/2026', { acrescentado: 'a1' });
+    const depois = atualizarSequencia(seq, [pagina(2, [corrigido, novo])]);
+    expect(depois.map((s) => [s.filme.titulo, s.i, !!s.saiu])).toEqual([
+      ['SEM PÔSTER', 0, false],
+      ['LUCA', 1, false],
+    ]);
+    // o título corrigido do acrescentado não o perde
+    const outra = atualizarSequencia(depois, [pagina(2, [corrigido, { ...novo, titulo: 'LUCA (2021)' }])]);
+    expect(outra.map((s) => [s.filme.titulo, !!s.saiu])).toEqual([
+      ['SEM PÔSTER', false],
+      ['LUCA (2021)', false],
+    ]);
+  });
+
   it('a imagem acompanha a rolagem: desliza entre pôsteres da mesma página, esmaece entre páginas e, sem movimento, só esmaece', () => {
     const seq = montarSequencia(
       [

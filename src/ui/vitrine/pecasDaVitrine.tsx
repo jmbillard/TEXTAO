@@ -31,6 +31,7 @@ import { EtiquetaDaCampanha } from '../EtiquetaDaCampanha';
 import { EtiquetaDoCard, EtiquetasDoCard } from '../Etiquetas';
 import { Presentes } from '../Filmes';
 import { ResumoDoEnvio } from '../ResumoDoEnvio';
+import { FichaDoFilmeNaPrevia } from '../FichaDoFilmeNaPrevia';
 import { montarSequencia } from '../../filmes/sequencia';
 import type { Conferencia, FilmeLido, PaginaDaPrevia } from '../../dados/armazenamento';
 import { Fogo, FogoComTroca, IconeDaIa } from '../fogo';
@@ -642,6 +643,22 @@ export const VITRINE: Record<string, NaVitrine> = {
       v('no balão do computador', () => (
         <div className="cfg-escolher" style={{ position: 'relative', width: 400 }}>
           <ResumoDoEnvio className="no-balao" previaId="vitrine" seq={montarSequencia(PREVIA_DA_VITRINE)} envio={{ ligado: true, faltando: [] }} enviar={async () => {}} mandando={false} voltar={nada} />
+        </div>
+      )),
+    ],
+  },
+  FichaDoFilmeNaPrevia: {
+    grupo: 'listas',
+    nota: 'No balão preso ao cartão da prévia (o filme lido) ou ao "Acrescentar filme" (o filme novo), no computador, no tablet e no celular (V3/V4).',
+    variacoes: [
+      v('o filme lido', () => (
+        <div className="cfg-escolher" style={{ position: 'relative', width: 420 }}>
+          <FichaDoFilmeNaPrevia filme={{ titulo: 'O FAROL DO NORTE', sessao: 'CINE NOITE', data: '04/01/2027', ano: 2023, inedito: true }} sessoes={['CINE NOITE', 'SESSÃO DE SÁBADO', 'SESSÃO DA TARDE']} mudar={async () => {}} tirar={nada} />
+        </div>
+      )),
+      v('o filme novo', () => (
+        <div className="cfg-escolher" style={{ position: 'relative', width: 420 }}>
+          <FichaDoFilmeNaPrevia sessoes={['CINE NOITE', 'SESSÃO DE SÁBADO']} por={async () => {}} />
         </div>
       )),
     ],

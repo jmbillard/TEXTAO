@@ -3016,11 +3016,17 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
   .cartao-filme:not(.baixo) .cf-titulo.editavel { -webkit-line-clamp: 2; }
   .cartao-filme.atencao:not(.baixo) .cf-titulo.editavel, .cartao-filme.filme-repetido:not(.baixo) .cf-titulo.editavel { -webkit-line-clamp: 1; }
 }
+/* mais estreito ainda (9 ou mais colunas, com o filme acrescentado à mão, V4): o título numa linha, para a linha do
+   ano e do inédito caber nas duas que sobram */
+@container cartao-filme (max-width: 139px) {
+  .cartao-filme:not(.baixo) .cf-titulo:not(input) { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+}
 /* o cartão de baixo estreito (a Sessão da Tarde com três ou mais filmes) também deixa o pôster para a página: o
    título, a anotação e a data cabem na largura toda (V15) */
 @container cartao-filme (max-width: 119px) {
   .cartao-filme.baixo > .cf-poster { display: none; }
   .cartao-filme.baixo > .cf-corpo { margin-left: -9px; }
+  .cartao-filme.baixo .cf-nota { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 .cartao-filme.baixo .cf-linha { line-height: 1.2; }
 .cartao-filme .cf-inedito { font-size: 10px; font-weight: 700; color: var(--ultra-tinta); letter-spacing: 0.05em; }

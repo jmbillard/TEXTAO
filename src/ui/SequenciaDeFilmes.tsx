@@ -26,7 +26,11 @@ import {
 import { anotacao, AvisoDoPreparo, Circulo, marcaSemCard, notaDoRepetido, notaDoSemCard, Presentes, soVeAPrevia, taoVendo, Titulo, tituloTravado, usePreviaAberta } from './Filmes';
 import { Icone, LogoDoTrello } from './icones';
 import { LinkQuebrado } from './LinkQuebrado';
-import { BolinhaDeEstado, BotaoDoTrello } from './pecas';
+import { BolinhaDeEstado, BotaoDeIncluir, BotaoDoTrello } from './pecas';
+import { BalaoDeEscolha } from './BalaoDeEscolha';
+import { CaixinhaDoDesfazer } from './desfazer';
+import { FichaDoFilmeNaPrevia } from './FichaDoFilmeNaPrevia';
+import { corrigivel, sessoesDaFicha, type CamposDaFicha } from '../filmes/ficha';
 import { ResumoDoEnvio } from './ResumoDoEnvio';
 import { semMovimento } from './util';
 import './sequenciaDeFilmes.css';
@@ -64,7 +68,7 @@ export function SequenciaDeFilmes({
   verPrevias: () => void;
   voltar: () => void;
 }) {
-  const { previa, falha, carregar, pessoas, mudar, mexer, enviar, mandando, preparo, preparar } = usePreviaAberta(id, avisar);
+  const { previa, falha, carregar, pessoas, mudar, mexer, enviar, mandando, preparo, preparar, tirar, acrescentar, caixinha } = usePreviaAberta(id, avisar);
   const [seq, setSeq] = useState<FilmeNaSequencia[] | null>(null);
   // a primeira abertura monta a sequência; as reaberturas (a versão mudou) atualizam cada filme no lugar
   useEffect(() => {
@@ -82,17 +86,22 @@ export function SequenciaDeFilmes({
       </main>
     );
   return (
-    <Sequencia
-      previaId={previa.id}
-      paginas={previa.paginas}
-      seq={seq}
-      pessoas={pessoas}
-      mudar={mudar}
-      mexer={mexer}
-      envio={previa.envio}
-      enviar={enviar}
-      mandando={mandando}
-    />
+    <>
+      <Sequencia
+        previaId={previa.id}
+        paginas={previa.paginas}
+        seq={seq}
+        pessoas={pessoas}
+        mudar={mudar}
+        mexer={mexer}
+        envio={previa.envio}
+        enviar={enviar}
+        mandando={mandando}
+        tirar={tirar}
+        acrescentar={acrescentar}
+      />
+      <CaixinhaDoDesfazer caixinha={caixinha} />
+    </>
   );
 }
 
@@ -106,6 +115,8 @@ function Sequencia({
   envio,
   enviar,
   mandando,
+  tirar,
+  acrescentar,
 }: {
   previaId: string;
   paginas: PaginaDaPrevia[];
@@ -119,8 +130,15 @@ function Sequencia({
   envio: Previa['envio'];
   enviar: () => Promise<void>;
   mandando: boolean;
+  /** tira o filme da página (V3), com o desfazer */
+  tirar: (numero: number, i: number, titulo: string) => Promise<void>;
+  /** acrescenta à página o filme que a leitura não achou (V4) */
+  acrescentar: (numero: number, c: CamposDaFicha) => Promise<void>;
 }) {
   const faixa = useRef<HTMLDivElement>(null);
+  // a ficha do filme (V3/V4): a do filme k ou a vazia para a página `novo`, no balão aberto no alto da tela
+  const [ficha, setFicha] = useState<{ k: number } | { novo: number } | null>(null);
+  const fecharFicha = useCallback(() => setFicha(null), []);
   const imagem = useRef<HTMLDivElement>(null);
   // o filme da barra ("12/34"): o que está mais à vista; seq.length é a tela final ("resumo")
   const [atual, setAtual] = useState(0);
@@ -253,6 +271,8 @@ function Sequencia({
                 ali={pessoas.filter((o) => !s.saiu && o.card?.numero === s.numero && o.card?.i === s.i)}
                 sobe={!s.saiu && !!pagina && podeSubir(pagina, s.i)}
                 responder={(m) => responder(k, m)}
+                corrigir={() => setFicha({ k })}
+                acrescentar={() => setFicha({ novo: s.numero })}
               />
             </section>
           );
@@ -274,12 +294,78 @@ function Sequencia({
       {inteira && seq[atual] && (
         <PaginaInteira previaId={previaId} seq={seq} k={atual} tamanho={tamanhoDe(seq[atual].numero)} fechar={fecharInteira} />
       )}
+      {ficha && <FichaNoCelular ficha={ficha} seq={seq} paginas={paginas} fechar={fecharFicha} mudar={mudar} tirar={tirar} acrescentar={acrescentar} />}
       <footer className="sequencia-barra">
         <span className="posicao" aria-live="polite">
           {noFim ? 'resumo' : `${atual + 1}/${seq.length}`}
         </span>
       </footer>
     </main>
+  );
+}
+
+/** A ficha do filme no celular (V3/V4): o mesmo balão do computador, aberto no alto da tela, na largura dela. */
+function FichaNoCelular({
+  ficha,
+  seq,
+  paginas,
+  fechar,
+  mudar,
+  tirar,
+  acrescentar,
+}: {
+  ficha: { k: number } | { novo: number };
+  seq: FilmeNaSequencia[];
+  paginas: PaginaDaPrevia[];
+  fechar: () => void;
+  mudar: (numero: number, i: number, m: MudancaNoFilme) => Promise<void>;
+  tirar: (numero: number, i: number, titulo: string) => Promise<void>;
+  acrescentar: (numero: number, c: CamposDaFicha) => Promise<void>;
+}) {
+  const s = 'k' in ficha ? seq[ficha.k] : null;
+  const pagina = paginas.find((p) => p.numero === (s ? s.numero : 'novo' in ficha ? ficha.novo : -1));
+  const aberta = !!pagina && (s ? !s.saiu && corrigivel(s.filme) : true);
+  useEffect(() => {
+    if (!aberta) fechar();
+  }, [aberta, fechar]);
+  if (!pagina || !aberta) return null;
+  const largura = Math.min(420, window.innerWidth - 24);
+  return (
+    <BalaoDeEscolha
+      titulo={s ? 'Corrigir o filme' : 'Acrescentar filme'}
+      subtitulo={s ? s.filme.titulo || undefined : `a página ${pagina.util}`}
+      ancora={new DOMRect(0, 48, window.innerWidth, 0)}
+      opcoes={[]}
+      candidatos={[]}
+      atuais={[]}
+      escolher={() => {}}
+      fechar={fechar}
+      busca={false}
+      semLista
+      largura={largura}
+      className="balao-da-ficha"
+      antes={
+        s ? (
+          <FichaDoFilmeNaPrevia
+            filme={s.filme}
+            sessoes={sessoesDaFicha(pagina, s.filme)}
+            mudar={(m) => mudar(s.numero, s.i, m)}
+            tirar={() => {
+              fechar();
+              void tirar(s.numero, s.i, s.filme.titulo);
+            }}
+          />
+        ) : (
+          <FichaDoFilmeNaPrevia
+            sessoes={sessoesDaFicha(pagina)}
+            por={async (c) => {
+              await acrescentar(pagina.numero, c);
+              fechar();
+            }}
+          />
+        )
+      }
+    />
   );
 }
 
@@ -404,6 +490,8 @@ function CardDoFilme({
   ali,
   sobe,
   responder,
+  corrigir,
+  acrescentar,
 }: {
   previaId: string;
   s: FilmeNaSequencia;
@@ -412,6 +500,10 @@ function CardDoFilme({
   /** o filme da Sessão da Tarde que pode subir para a vaga do pôster dele em cima */
   sobe: boolean;
   responder: (m: MudancaNoFilme) => Promise<void>;
+  /** abre a ficha deste filme (V3) */
+  corrigir: () => void;
+  /** abre a ficha vazia, para acrescentar um filme desta página (V4) */
+  acrescentar: () => void;
 }) {
   const f = s.filme;
   const nota = anotacao(f) ?? notaDoRepetido(f)?.nota ?? notaDoSemCard(f)?.longa;
@@ -515,6 +607,18 @@ function CardDoFilme({
       )}
       {trello && (
         <BotaoDoTrello href={trello} className="cc-trello" />
+      )}
+      {!s.saiu && !soVeAPrevia() && (
+        <div className="cc-ficha">
+          {corrigivel(f) && (
+            <button type="button" className="botao-texto cc-corrigir" onClick={corrigir}>
+              <Icone nome="lapis" tam={14} /> Corrigir
+            </button>
+          )}
+          <BotaoDeIncluir className="cc-acrescentar" onClick={acrescentar}>
+            + Acrescentar filme
+          </BotaoDeIncluir>
+        </div>
       )}
     </article>
   );

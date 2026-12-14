@@ -12,6 +12,7 @@ import './ui/configuracao.css';
 import './ui/padeiros.css';
 import './ui/sequenciaDeFilmes.css';
 import './ui/resumoDoEnvio.css';
+import './ui/fichaDoFilmeNaPrevia.css';
 import './ui/prazoDaProducao.css';
 import './ui/cardAberto.css';
 import './ui/areas.css';

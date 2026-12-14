@@ -496,8 +496,14 @@ export interface FilmeLido {
   subiu?: boolean;
   /** o título que a leitura trouxe, quando a pessoa o corrigiu (a correção sobrevive a ler a página de novo) */
   tituloLido?: string;
-  /** a sessão que a leitura trouxe, quando ela não era sessão do cadastro e a pessoa escolheu outra */
+  /** a sessão que a leitura trouxe, quando a pessoa escolheu outra (na pergunta ou na ficha) */
   sessaoLida?: string;
+  /** a data, o ano e o inédito que a leitura trouxe, quando a pessoa os corrigiu na ficha (V3) */
+  dataLida?: string;
+  anoLido?: number | null;
+  ineditoLido?: boolean;
+  /** o filme que a pessoa acrescentou à mão (V4): a leitura não o achou; a identidade dele */
+  acrescentado?: string;
   /** a leitura nova da página não achou este filme, que tinha correção ou já foi enviado: ele espera a pessoa
       decidir se fica ou sai */
   naoAchado?: boolean;
@@ -545,7 +551,7 @@ export interface Conferencia {
   /** as artes do card: as novas e as que o filme já tem no acervo */
   artes: { novas: string[]; existentes: string[] };
 }
-export type MudancaNoFilme = { titulo: string } | { filme: string } | { ano: number } | { subir: true } | { sessao: string } | { fica: true } | { sai: true };
+export type MudancaNoFilme = { titulo: string } | { filme: string } | { ano: number } | { subir: true } | { sessao: string } | { fica: true } | { sai: true } | { data: string } | { inedito: boolean };
 export interface PaginaDaPrevia {
   numero: number;
   util: number;
@@ -634,6 +640,12 @@ export const mudarFilme = (id: string, numero: number, i: number, mudanca: Mudan
     method: 'PATCH',
     body: JSON.stringify(mudanca),
   });
+/** Tira o filme da página (V3); o `desfazer` o põe de volta no lugar (`porNaPagina`). */
+export const tirarFilme = (id: string, numero: number, i: number) =>
+  pedir<{ saiu: true; desfazer: string }>(`/api/filmes/previas/${encodeURIComponent(id)}/paginas/${numero}/filmes/${i}`, { method: 'PATCH', body: JSON.stringify({ tirar: true }) });
+/** Põe um filme na página: o acrescentado à mão (V4), no fim, ou o que foi tirado, de volta (o id do desfazer). */
+export const porNaPagina = (id: string, numero: number, corpo: { filme: { titulo: string; sessao: string; data: string; ano: number | null; inedito: boolean } } | { voltar: string }) =>
+  pedir<{ filme?: FilmeLido; voltou?: true; erroDaConferencia?: string }>(`/api/filmes/previas/${encodeURIComponent(id)}/paginas/${numero}/filmes`, { method: 'POST', body: JSON.stringify(corpo) });
 /** O Enviar: os filmes prontos de toda a prévia vão para o Trello (o servidor continua sozinho). */
 export const enviarPrevia = (id: string) => pedir<{ enviando: number }>(`/api/filmes/previas/${encodeURIComponent(id)}/enviar`, { method: 'POST' });
 /** Avisa que a prévia está aberta (e o card em que mexe); volta quem mais está nela e a versão da prévia no servidor. */

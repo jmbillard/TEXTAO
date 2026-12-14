@@ -1,0 +1,23 @@
+/* A ficha do filme na prévia (V3/V4), dentro do balão: o título na largura toda; a sessão, a data e o ano numa linha
+   (em duas, no balão estreito); o inédito; no pé, o Tirar da página ou o Pôr na página. */
+.ficha-da-previa { display: grid; gap: 12px; padding: 4px 6px 6px; min-width: 0; }
+.ficha-da-previa .ficha-filme-campo { flex: none; }
+.ficha-da-previa-linha { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: start; }
+.ficha-da-previa-linha .escolha-no-balao { max-width: 100%; }
+.ficha-da-previa-pe { display: flex; justify-content: flex-end; padding-top: 8px; border-top: 1px solid var(--regua); }
+.ficha-da-previa-pe:empty { display: none; }
+.ficha-da-previa-tirar { display: inline-flex; align-items: center; gap: 6px; color: var(--perigo); }
+@media (max-width: 420px) {
+  .ficha-da-previa-linha { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .ficha-da-previa-linha > :first-child { grid-column: 1 / -1; }
+}
+
+/* o cartão da prévia que abre a ficha: o clique em qualquer lugar dele, ou o lápis na quina de baixo (no mouse, aparece
+   ao passar; no toque, fica à vista) */
+.cartao-filme.corrige { cursor: pointer; }
+.cartao-filme.corrige:hover { border-color: var(--regua-forte); }
+.cf-corrigir { position: absolute; right: 5px; bottom: 5px; width: 24px; height: 24px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--papel); color: var(--tinta3); cursor: pointer; opacity: 0; transition: opacity var(--rapido) var(--suave), background-color var(--rapido) var(--suave); }
+.cartao-filme:hover > .cf-corrigir, .cf-corrigir:focus-visible, .cf-corrigir[aria-expanded='true'] { opacity: 1; }
+.cf-corrigir:hover { background: var(--neutro); color: var(--tinta); }
+@media (hover: none) { .cf-corrigir { opacity: 1; } }
+.previa-cab .acrescentar-filme { margin-left: -16px; }
