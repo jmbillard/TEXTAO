@@ -10,6 +10,7 @@ RUN npm run build
 FROM node:22-alpine
 WORKDIR /app
 ENV NODE_ENV=production PORT=80 DADOS=/dados ESTATICOS=/app/dist NODE_NO_WARNINGS=1
+COPY package.json ./package.json
 COPY servidor ./servidor
 # a regra da data da claquete é a do navegador: a manutenção (servidor/corrigir-datas.mjs) lê o .ts direto, sem os tipos
 COPY src/modelo ./src/modelo

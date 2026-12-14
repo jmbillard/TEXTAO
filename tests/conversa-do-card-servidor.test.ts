@@ -434,6 +434,7 @@ describe('a transcrição da mensagem de voz (#531)', () => {
   function n8nFalso(responder: () => Response | Promise<Response>) {
     const pedidos: { endereco: string; metodo: string; audio: Uint8Array; campos: Record<string, string>; nomeDoAudio: string; tipoDoAudio: string }[] = [];
     const buscar = async (endereco: string, init: RequestInit = {}) => {
+      expect(new Headers(init.headers).get('user-agent')).toMatch(/^Mozilla\/5\.0 \(compatible; PROMeiro\//);
       const form = init.body as FormData;
       const audio = form.get('audio') as File;
       pedidos.push({
