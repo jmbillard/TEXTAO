@@ -137,6 +137,15 @@ Com `Accept-Encoding: gzip`, vai comprimido. O `stamp` muda só quando o conteú
 **Para voltar atrás:** ligue o fluxo de novo (o Padeiro sem a chave ligada volta a ler na hora) e, se tiver mudado,
 volte o intervalo do MENSAGENS NO TEAMS.
 
+### A janela PROMeiro do Padeiro (#146)
+
+`GET /api/padeiro/producoes` (a lista, no formato `trello`) e `GET /api/padeiro/producoes/<id>` (a Produção aberta),
+com a chave **ligada**, trazem em cada Produção o "pronto para abrir": `pronto`, `estado` (`pronto para abrir`, `sem
+pasta` ou `sem atração`) e, com a pasta do projeto, `pasta`, o caminho do Windows como está no cadastro (o
+`projeto_win` da atração ou a pasta do projeto do filme, pela regra do acervo, ADR 0011). Sem a pasta, o campo não
+vai. O Padeiro manda essa pasta no pedido a O PROJETISTA, que a converte para o caminho do computador e abre ou cria
+o projeto nela; sem ela, fica com a pasta do índice.
+
 ### O projeto criado no Padeiro (no lugar do fluxo "PROMO - PROJETO" do n8n)
 
 `POST /api/padeiro/projeto` (#144), com a chave **ligada**, recebe o mesmo envio que o Padeiro mandava ao webhook do
