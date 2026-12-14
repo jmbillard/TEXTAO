@@ -877,7 +877,8 @@ function Pagina({
         </div>
       ) : p.estado === "erro" ? (
         <div className="pagina-erro">
-          <span>A leitura desta página deu erro: {p.erro}</span>
+          {/* o motivo vem do servidor numa frase em pt-BR (V8) */}
+          <span>{p.erro || "A leitura desta página deu erro."}</span>
           <button className="botao" onClick={reler} disabled={!!soVeAPrevia()} title={soVeAPrevia()}>
             Ler de novo
           </button>

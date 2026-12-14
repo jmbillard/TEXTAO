@@ -132,17 +132,44 @@ function sessoesParaPerguntar(pagina, i, cadastro = []) {
   return [{ sessao: daColuna, ...(data ? { data } : {}), coluna: true }, ...todas.filter((s) => s !== daColuna).map((sessao) => ({ sessao }))];
 }
 
+/* ---------- o erro da leitura, em pt-BR (V8) ---------- */
+/** O erro da leitura de uma página: o motivo, em pt-BR, vai para a tela; o detalhe técnico, para o log. Transitório é o
+    que vale tentar de novo (o n8n fora, a demora, o erro do fluxo); o recusado e o endereço que sumiu, não. */
+export class ErroDaLeitura extends Error {
+  constructor(motivo, detalhe, transitorio) {
+    super(motivo);
+    this.detalhe = detalhe;
+    this.transitorio = transitorio;
+  }
+}
+const AVISE = 'Tentar de novo não resolve: avise quem cuida do n8n.';
+/** O erro da leitura pelo status da resposta do n8n. */
+function erroDoStatus(status, corpo) {
+  const detalhe = `a leitura respondeu ${status}: ${String(corpo).slice(0, 300)}`;
+  if (status === 401 || status === 403) return new ErroDaLeitura(`A leitura recusou o pedido. ${AVISE}`, detalhe, false);
+  if (status === 404) return new ErroDaLeitura(`O endereço da leitura não existe no n8n. ${AVISE}`, detalhe, false);
+  return new ErroDaLeitura('A leitura deu erro no n8n. Vale tentar de novo.', detalhe, true);
+}
+/** Qualquer erro da leitura como ErroDaLeitura: a demora (o tempo de espera acabou) e o n8n que não respondeu. */
+function comoErroDaLeitura(e) {
+  if (e instanceof ErroDaLeitura) return e;
+  const detalhe = e instanceof Error ? `${e.name}: ${e.message}${e.cause ? ` (${e.cause})` : ''}` : String(e);
+  if (e?.name === 'TimeoutError' || e?.name === 'AbortError') return new ErroDaLeitura('A leitura demorou demais e desistiu. Vale tentar de novo.', detalhe, true);
+  return new ErroDaLeitura('O n8n não respondeu. Vale tentar de novo daqui a pouco.', detalhe, true);
+}
+
 /** A resposta do fluxo de leitura: um objeto (ou uma lista com um) com "movies". */
 function respostaDaLeitura(texto) {
-  if (!texto.trim()) throw new Error('a leitura voltou vazia');
+  const semFilmes = (detalhe) => new ErroDaLeitura('A leitura voltou sem a lista de filmes. Vale tentar de novo.', `${detalhe}: ${texto.slice(0, 300)}`, true);
+  if (!texto.trim()) throw semFilmes('a leitura voltou vazia');
   let dados;
   try {
     dados = JSON.parse(texto);
   } catch {
-    throw new Error('a leitura voltou um JSON inválido');
+    throw semFilmes('a leitura voltou um JSON inválido');
   }
   const r = Array.isArray(dados) ? dados[0] : dados;
-  if (!r || typeof r !== 'object' || !Array.isArray(r.movies)) throw new Error('a leitura não trouxe a lista "movies"');
+  if (!r || typeof r !== 'object' || !Array.isArray(r.movies)) throw semFilmes('a leitura não trouxe a lista "movies"');
   const ano = (v) => (/^\d{4}$/.test(String(v ?? '').trim()) ? Number(String(v).trim()) : null);
   return {
     filmes: r.movies.map((m) => ({
@@ -740,7 +767,7 @@ export function criarFilmes(env, { db, pasta, buscar = fetch, consultar, trello,
     dados.posteres.forEach((_, i) => form.append(`poster_${i + 1}`, jpg(i + 1), `${base}_pagina_${n}_poster_${String(i + 1).padStart(2, '0')}.jpg`));
     const r = await buscarNoN8n(enderecoDaLeitura, { method: 'POST', body: form, signal: AbortSignal.timeout(espera) });
     const texto = await r.text();
-    if (!r.ok) throw new Error(`a leitura respondeu ${r.status}: ${texto.slice(0, 160)}`);
+    if (!r.ok) throw erroDoStatus(r.status, texto);
     const { filmes, sessoes } = respostaDaLeitura(texto);
     const antes = q.filmesGravados.get(id, n)?.filmes;
     const ligados = preservarCorrecoes(antes ? JSON.parse(antes) : [], ligarPosteres(filmes, dados.posteres, dados.textos));
@@ -757,7 +784,9 @@ export function criarFilmes(env, { db, pasta, buscar = fetch, consultar, trello,
         try {
           await ler(prox.previa_id, prox.numero);
         } catch (e) {
-          q.estado.run('erro', e instanceof Error ? e.message : String(e), 0, prox.previa_id, prox.numero);
+          const erro = comoErroDaLeitura(e);
+          console.warn(`[filmes] a leitura da página ${prox.numero} da prévia ${prox.previa_id} falhou: ${erro.detalhe}`);
+          q.estado.run('erro', erro.message, 0, prox.previa_id, prox.numero);
         }
         if (intervalo) await new Promise((ok) => setTimeout(ok, intervalo));
       }

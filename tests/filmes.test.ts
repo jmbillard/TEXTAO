@@ -40,6 +40,11 @@ function n8nFalso(respostas: Record<number, unknown | ((n: number) => unknown)>)
     const n = Number(campos.original_page_number);
     const r = typeof respostas[n] === 'function' ? (respostas[n] as (n: number) => unknown)(leituras.length) : respostas[n];
     if (r instanceof Error) return { ok: false, status: 500, text: async () => r.message, json: async () => ({}) };
+    // a resposta com outro status (o 403 do "Ignore Bots", o 404 do webhook que sumiu)
+    if (r && typeof r === 'object' && 'status' in r && 'corpo' in r) {
+      const { status, corpo } = r as { status: number; corpo: string };
+      return { ok: false, status, text: async () => corpo, json: async () => ({}) };
+    }
     return { ok: true, status: 200, text: async () => JSON.stringify(r), json: async () => r };
   };
   return { buscar, leituras };
@@ -207,13 +212,40 @@ describe('aba Filmes: quando a leitura falha ou o servidor reinicia', () => {
     expect(p.paginas.map((g: { estado: string }) => g.estado)).toEqual(['lida', 'erro']);
     // a lista conta a leitura de cada prévia, para a ficha do computador (V22)
     expect((await (await api('/api/filmes/previas')).json())[0].leitura).toEqual({ lidas: 1, lendo: 0, erros: 1 });
-    expect(p.paginas[1].erro).toMatch(/500.*timeout do modelo/);
+    // o erro na tela é uma frase em pt-BR; o detalhe técnico vai para o log (V8)
+    expect(p.paginas[1].erro).toBe('A leitura deu erro no n8n. Vale tentar de novo.');
     expect(n8n.leituras.map((l) => l.campos.original_page_number)).toEqual(['2', '3']);
 
     falhar = false;
     expect((await api(`/api/filmes/previas/${id}/paginas/3/reler`, { method: 'POST' })).status).toBe(200);
     const de_novo = await ate(api, id, (p) => p.paginas[1].estado === 'lida');
     expect(de_novo.paginas[1]).toMatchObject({ erro: '', filmes: [{ titulo: 'TÁ ESCRITO', ano: 2023, poster: 0 }] });
+  });
+
+  it('o erro da leitura vira uma frase em pt-BR que diz o que houve e se vale tentar de novo; o detalhe vai para o log (V8)', async () => {
+    const avisos: string[] = [];
+    const warn = console.warn;
+    console.warn = (...a: unknown[]) => void avisos.push(a.join(' '));
+    try {
+      const n8n = n8nFalso({
+        2: { status: 403, corpo: 'Authorization data is wrong! user agent matches a bot' },
+        3: { status: 404, corpo: '{"message":"webhook not registered"}' },
+        4: 'isto não é JSON',
+      });
+      const { api } = await subir({ n8n });
+      const { id } = await criar(api, { nome: 'PREVIA.pdf', hash: 'erros01', paginas: [2, 3, 4] });
+      for (const n of [2, 3, 4]) await api(`/api/filmes/previas/${id}/paginas/${n}`, { method: 'PUT', body: JSON.stringify(pagina(['RIVAIS'])) });
+      const p = await ate(api, id, (p) => p.paginas.every((g) => g.estado === 'erro'));
+      expect(p.paginas.map((g: { erro: string }) => g.erro)).toEqual([
+        'A leitura recusou o pedido. Tentar de novo não resolve: avise quem cuida do n8n.',
+        'O endereço da leitura não existe no n8n. Tentar de novo não resolve: avise quem cuida do n8n.',
+        'A leitura voltou sem a lista de filmes. Vale tentar de novo.',
+      ]);
+      expect(avisos.join('\n')).toMatch(/403.*user agent matches a bot/);
+      expect(avisos.join('\n')).toMatch(/404.*webhook not registered/);
+    } finally {
+      console.warn = warn;
+    }
   });
 
   it('a página que estava sendo lida quando o servidor caiu volta para a fila e é lida', async () => {
