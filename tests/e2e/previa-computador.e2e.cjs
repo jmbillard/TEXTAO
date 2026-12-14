@@ -7,7 +7,8 @@
 // filme lido duas vezes fica marcado como repetido (V5), e em 1440, 1280 e 1024 nada vaza do cartão, a página não rola
 // de lado e o título não quebra no meio da palavra (V6). A troca de página passa pela transição (V21). Depois o Enviar: um card por filme pronto, nenhum com "---" e
 // o repetido uma vez só. Por fim, quem não tem a permissão "Revisar e enviar filmes" vê a prévia sem corrigir nem
-// enviar (V23). Com CAPTURAS=<pasta>, guarda as telas nos temas claro e escuro.
+// enviar (V23). A ficha do filme (V3/V4): corrigir a data do sem data, tirar um filme (com o desfazer) e acrescentar o
+// que a leitura não achou; o resumo e o Enviar seguem a página corrigida. Com CAPTURAS=<pasta>, guarda as telas nos temas claro e escuro.
 //
 // Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:previa
 const assert = require('node:assert/strict');
@@ -131,6 +132,71 @@ async function conferirOCartao(p, largura) {
     return problemas;
   });
   assert.deepEqual(r, [], `em ${largura}px`);
+}
+
+/** V3/V4: a ficha do filme na prévia aberta (já enviada uma vez): corrige a data do sem data, tira o TITANIC (com o
+    desfazer) e acrescenta o filme que a leitura não achou; o resumo e o Enviar seguem a página corrigida. */
+async function fichaDoFilme(p, trello) {
+  await p.locator('.fileira.baixo .cartao-filme', { hasText: 'TARDE SEM DATA' }).waitFor({ timeout: 30000 });
+  // V3: a ficha do filme. A data do sem data se corrige no balão preso ao cartão, e ele fica pronto
+  const semData = p.locator('.fileira.baixo .cartao-filme', { hasText: 'TARDE SEM DATA' });
+  await semData.locator('.cf-poster').click();
+  const fichaAberta = p.locator('.balao-da-ficha');
+  await fichaAberta.waitFor();
+  assert.equal(await fichaAberta.getByRole('textbox', { name: 'Título' }).inputValue(), 'TARDE SEM DATA');
+  await capturar(p, 'ficha-do-filme');
+  await fichaAberta.getByRole('textbox', { name: 'Data' }).fill('06/01');
+  await fichaAberta.getByRole('textbox', { name: 'Data' }).press('Enter');
+  await semData.locator('.ficha-marca[aria-label="Pronto"]').waitFor({ timeout: 10000 });
+  assert.equal(await semData.locator('.cf-linha').textContent(), '06/01');
+  await p.keyboard.press('Escape');
+  await fichaAberta.waitFor({ state: 'detached' });
+  // V3: tirar da página, pelo lápis do cartão; o desfazer o põe de volta, e tirado de novo ele não vai no Enviar
+  const titanicDeNovo = () => p.locator('.fileira.cima .cartao-filme', { hasText: 'TITANIC' });
+  const tirarOTitanic = async () => {
+    await titanicDeNovo().hover();
+    await titanicDeNovo().getByRole('button', { name: 'Corrigir TITANIC' }).click();
+    await fichaAberta.getByRole('button', { name: 'Tirar da página' }).click();
+    await titanicDeNovo().waitFor({ state: 'detached', timeout: 10000 });
+    await p.locator('.desfazer', { hasText: 'TITANIC saiu da página' }).waitFor();
+  };
+  await tirarOTitanic();
+  await p.locator('.desfazer').getByRole('button', { name: 'Desfazer' }).click();
+  await titanicDeNovo().waitFor({ timeout: 10000 });
+  await tirarOTitanic();
+  // V4: acrescentar o filme que a leitura não achou: a ficha vazia pede o título, a sessão e a data
+  await p.getByRole('button', { name: '+ Acrescentar filme' }).click();
+  await fichaAberta.waitFor();
+  const por = fichaAberta.getByRole('button', { name: 'Pôr na página' });
+  assert.ok(await por.isDisabled(), 'sem o título, a sessão e a data, não põe');
+  await fichaAberta.getByRole('textbox', { name: 'Título' }).fill('FILME QUE FALTOU');
+  await fichaAberta.getByRole('textbox', { name: 'Título' }).press('Enter');
+  await fichaAberta.getByRole('button', { name: 'Sessão' }).click();
+  await p.locator('.cfg-escolher button', { hasText: 'SUPERCINE' }).click();
+  await fichaAberta.getByRole('textbox', { name: 'Data' }).fill('10/01');
+  await fichaAberta.getByRole('textbox', { name: 'Data' }).press('Enter');
+  await fichaAberta.getByRole('textbox', { name: 'Ano' }).fill('2021');
+  await fichaAberta.getByRole('textbox', { name: 'Ano' }).press('Enter');
+  await capturar(p, 'acrescentar-filme');
+  await por.click();
+  const faltou = p.locator('.fileira.cima .cartao-filme', { hasText: 'FILME QUE FALTOU' });
+  await faltou.locator('.ficha-marca[aria-label="Pronto"]').waitFor({ timeout: 10000 });
+  assert.equal(await faltou.locator('.cf-sessao').textContent(), 'SUPERCINE');
+  assert.equal(await fichaAberta.count(), 0, 'posto o filme, a ficha fecha');
+  for (const largura of [1440, 1024]) await conferirOCartao(p, largura);
+  await p.setViewportSize({ width: 1440, height: 900 });
+  // o corrigido e o acrescentado entram no resumo do Enviar como os outros; o tirado sai dele e não ganha card
+  await p.locator('.enviar-previa').click();
+  const balao = p.locator('.balao-do-envio');
+  await balao.waitFor();
+  assert.equal(await balao.locator('.sf-conta').textContent(), '2 prontos · 0 com pergunta');
+  assert.equal(await balao.locator('.sf-pendencias').count(), 0, 'nada fica de fora');
+  const antesDoEnvio = trello.cards.length;
+  await balao.getByRole('button', { name: 'Enviar 2 prontos' }).click();
+  await faltou.locator('.ficha-marca.trello').waitFor({ timeout: 30000 });
+  const novos = trello.cards.slice(antesDoEnvio).map((c) => c.nome);
+  assert.ok(novos.some((n) => n.endsWith('FILME QUE FALTOU (2021)')), `o acrescentado ganha card: ${novos.join(' | ')}`);
+  assert.ok(trello.cards.every((c) => !c.nome.includes('TITANIC')), 'o tirado não ganha card');
 }
 
 async function capturar(p, nome) {
@@ -262,6 +328,7 @@ async function principal() {
     assert.equal(await enviado.locator('input.cf-titulo').count(), 0, 'o título do enviado não abre o campo');
     assert.match(await enviado.locator('.cf-titulo').getAttribute('data-dica'), /já foi para o Trello/);
     await capturar(p, 'previa-enviada');
+
     // V20: o nome da prévia é o mesmo na lista e na tela, na mesma letra
     const naTela = await p.locator('.previa-cab h1').textContent();
     await p.goto(`${s.url}#/filmes`);
@@ -326,6 +393,55 @@ async function principal() {
     await capturar(d, 'lista-com-correcao');
     assert.deepEqual(erros, [], 'erros na página');
     await de_novo.close();
+
+    // V3/V4: a ficha do filme, no computador
+    const comFicha = await navegador.newContext({ viewport: { width: 1440, height: 900 }, extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA } });
+    const f = await comFicha.newPage();
+    f.on('pageerror', (e) => erros.push(e.message));
+    await f.goto(`${s.url}#/filmes/${encodeURIComponent(idDaPrevia)}`);
+    await fichaDoFilme(f, trello);
+    // no tablet, a mesma ficha, presa ao cartão
+    await f.setViewportSize({ width: 820, height: 1180 });
+    await f.getByRole('button', { name: 'Corrigir KONG: ILHA DA CAVEIRA' }).click();
+    await f.locator('.balao-da-ficha').waitFor();
+    const fora = await f.evaluate(() => {
+      const r = [...document.querySelectorAll('.balao-da-ficha, .fileiras .cartao-filme')].map((e) => e.getBoundingClientRect());
+      return r.filter((x) => x.left < 0 || x.right > window.innerWidth).length;
+    });
+    assert.equal(fora, 0, 'no tablet, a ficha e os cartões ficam na tela');
+    await capturar(f, 'ficha-no-tablet');
+    assert.deepEqual(erros, [], 'erros na página');
+    await comFicha.close();
+
+    // no celular, o card de cada filme da sequência tem o Corrigir e o Acrescentar filme, com a mesma ficha
+    const celular = await navegador.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA } });
+    const c = await celular.newPage();
+    c.on('pageerror', (e) => erros.push(e.message));
+    await c.goto(`${s.url}#/filmes/${encodeURIComponent(idDaPrevia)}`);
+    await c.locator('.sequencia-item .card-celular').first().waitFor({ timeout: 30000 });
+    // o primeiro filme que ainda se corrige (os enviados não têm o Corrigir)
+    const cardAtual = c.locator('.card-celular').filter({ has: c.getByRole('button', { name: 'Corrigir' }) }).first();
+    await cardAtual.scrollIntoViewIfNeeded();
+    await c.waitForTimeout(400);
+    await cardAtual.getByRole('button', { name: 'Corrigir' }).click();
+    const fichaNoCelular = c.locator('.balao-da-ficha');
+    await fichaNoCelular.waitFor();
+    assert.equal(await fichaNoCelular.getByRole('textbox', { name: 'Título' }).inputValue(), (await cardAtual.locator('.cc-titulo').textContent()).trim());
+    const cabe = () => c.evaluate(() => {
+      const b = document.querySelector('.balao-da-ficha').getBoundingClientRect();
+      return document.documentElement.scrollWidth <= window.innerWidth && b.left >= 0 && b.right <= window.innerWidth && b.bottom <= window.innerHeight;
+    });
+    assert.ok(await cabe(), 'no celular, a ficha cabe na tela');
+    await capturar(c, 'ficha-no-celular');
+    await c.keyboard.press('Escape');
+    await fichaNoCelular.waitFor({ state: 'detached' });
+    await cardAtual.getByRole('button', { name: '+ Acrescentar filme' }).click();
+    await fichaNoCelular.waitFor();
+    assert.ok(await fichaNoCelular.getByRole('button', { name: 'Pôr na página' }).isDisabled());
+    assert.ok(await cabe(), 'no celular, a ficha vazia cabe na tela');
+    await capturar(c, 'acrescentar-no-celular');
+    assert.deepEqual(erros, [], 'erros na página');
+    await celular.close();
     console.log('ok: a prévia no computador: a data, a sessão desconhecida, o repetido, o cartão que não vaza e o Enviar');
   } finally {
     await navegador.close();
