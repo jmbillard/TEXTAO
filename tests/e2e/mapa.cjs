@@ -87,7 +87,7 @@ const TELAS = {
   },
   filmes: {
     fontes: ui('Filmes', 'FilmesCelular', 'SequenciaDeFilmes', 'AgendaDeFilmes', 'GradeDoBanco', 'FilmesDaConfiguracao', 'useAnoDoFilme', 'musicaDeEspera').concat(['src/filmes/']),
-    baterias: ['filmes', 'filmes-agenda', 'banco-de-filmes', 'producoes', 'areas'],
+    baterias: ['filmes', 'previa', 'filmes-agenda', 'banco-de-filmes', 'producoes', 'areas'],
   },
   configuracao: {
     fontes: ui(

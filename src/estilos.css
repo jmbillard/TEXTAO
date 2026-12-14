@@ -2983,22 +2983,33 @@ body:has(.estatisticas) .botao-atalhos { bottom: calc(58px + env(safe-area-inset
 .fileiras.esperando .fileira { border-radius: 12px; background: repeating-linear-gradient(90deg, var(--neutro) 0 15.8%, transparent 15.8% 16.6%); opacity: 0.6; }
 /* cada card é uma ficha de papel, como as da fila; o que pede atenção ganha a borda quente e a anotação à mão logo
    abaixo do título. No mouse só muda a cor da borda. */
-.cartao-filme { position: absolute; top: 0; bottom: 0; min-width: 0; display: grid; grid-template-columns: 64px 1fr; gap: 10px; padding: 9px; background: var(--papel); border: 1px solid color-mix(in srgb, var(--tinta) 13%, var(--regua)); border-radius: 12px; box-shadow: var(--sombra-leve); transition: border-color var(--rapido) var(--suave); }
+.cartao-filme { container: cartao-filme / inline-size; position: absolute; top: 0; bottom: 0; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; padding: 9px; background: var(--papel); border: 1px solid color-mix(in srgb, var(--tinta) 13%, var(--regua)); border-radius: 12px; box-shadow: var(--sombra-leve); transition: border-color var(--rapido) var(--suave); }
 .cartao-filme.atencao { border-color: color-mix(in srgb, var(--falta) 40%, var(--regua)); }
-.cartao-filme.enviado, .cartao-filme.repetido { opacity: 0.7; }
+.cartao-filme.enviado, .cartao-filme.filme-repetido { opacity: 0.7; }
 .cartao-filme.destaque { border-color: var(--ultra); }
-.cartao-filme .cf-nota { align-self: flex-start; padding: 0 2px; font: 500 13px/0.95 var(--sans); color: var(--falta); white-space: nowrap; }
+.cartao-filme .cf-nota { align-self: flex-start; max-width: 100%; padding: 0 2px; font: 500 13px/0.95 var(--sans); color: var(--falta); overflow-wrap: break-word; }
 .cartao-filme.atencao .cf-titulo.editavel { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .cartao-filme.baixo.atencao .cf-titulo.editavel { -webkit-line-clamp: 1; }
 .cartao-filme.baixo .cf-nota { font-size: 16px; }
 .cartao-filme .cf-titulo.editavel:hover .cf-grifo { text-decoration: underline dotted var(--tinta3); text-underline-offset: 3px; }
 .cartao-filme .cf-poster { width: 64px; height: 92px; object-fit: cover; border-radius: 5px; display: block; background: var(--neutro); }
-.cartao-filme .cf-corpo { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+/* o corpo não deixa nada sair do card (V6): o título corta em linhas inteiras e a linha do ano quebra dentro dele */
+.cartao-filme .cf-corpo { grid-column: 2; min-width: 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 4px; }
+.cartao-filme .cf-corpo > * { flex-shrink: 0; }
+.cartao-filme:not(.baixo) .cf-titulo.editavel { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .cartao-filme .cf-sessao { font: 500 10.5px var(--mono); color: var(--tinta2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cartao-filme .cf-titulo { font-weight: 600; font-size: 13.5px; line-height: 1.25; overflow-wrap: anywhere; }
-.cartao-filme .cf-linha { margin-top: auto; display: flex; gap: 8px; align-items: center; font-size: 12.5px; color: var(--tinta2); font-variant-numeric: tabular-nums; }
+.cartao-filme .cf-titulo { font-weight: 600; font-size: 13.5px; line-height: 1.25; overflow-wrap: break-word; }
+.cartao-filme .cf-linha { margin-top: auto; display: flex; flex-wrap: wrap; gap: 0 8px; align-items: center; font-size: 12.5px; color: var(--tinta2); font-variant-numeric: tabular-nums; }
+/* o card estreito (8 colunas na fileira de cima) deixa o pôster na página, embaixo, e dá a largura toda ao texto: o
+   título não quebra no meio da palavra */
+@container cartao-filme (max-width: 199px) {
+  .cartao-filme:not(.baixo) > .cf-poster { display: none; }
+  .cartao-filme:not(.baixo) > .cf-corpo { margin-left: -10px; }
+  .cartao-filme:not(.baixo) .cf-titulo.editavel { -webkit-line-clamp: 2; }
+  .cartao-filme.atencao:not(.baixo) .cf-titulo.editavel, .cartao-filme.filme-repetido:not(.baixo) .cf-titulo.editavel { -webkit-line-clamp: 1; }
+}
 .cartao-filme .cf-inedito { font-size: 10px; font-weight: 700; color: var(--ultra-tinta); letter-spacing: 0.05em; }
-.cartao-filme.baixo { grid-template-columns: 36px 1fr; align-items: center; padding: 6px 8px; gap: 9px; }
+.cartao-filme.baixo { grid-template-columns: auto minmax(0, 1fr); align-items: center; padding: 6px 8px; gap: 9px; }
 .cartao-filme.baixo .cf-poster { width: 36px; height: 52px; }
 .cartao-filme.baixo .cf-titulo { font-size: 13px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .cartao-filme.vaga { grid-template-columns: 1fr; place-items: center; background: transparent; border-style: dashed; }

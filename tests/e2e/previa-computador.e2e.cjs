@@ -1,0 +1,204 @@
+// Ponta a ponta da prévia de filmes aberta no computador, rodado à parte do vitest: `npm run e2e:previa`.
+//
+// Sobe o servidor e o Vite como o e2e do tour (banco temporário, dados fictícios), com a leitura por IA, o Postgres do
+// Teable, o Teable e o Trello falsos: nada sai para a rede. Gera uma prévia fictícia em PDF com 8 colunas em cima
+// (títulos longos) e a Sessão da Tarde embaixo, sobe pelo seletor de arquivos e confere a página lida: a data que a
+// leitura devolve como AAAA-MM-DD aparece como DD/MM (V1), a sessão "---" fica sem sessão e pede "qual sessão?" (V2), o
+// filme lido duas vezes fica marcado como repetido (V5), e em 1440, 1280 e 1024 nada vaza do cartão, a página não rola
+// de lado e o título não quebra no meio da palavra (V6). Depois o Enviar: um card por filme pronto, nenhum com "---" e
+// o repetido uma vez só. Com CAPTURAS=<pasta>, guarda as telas nos temas claro e escuro.
+//
+// Precisa do Playwright com o Chromium. Instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:previa
+const assert = require('node:assert/strict');
+const { mkdtempSync, mkdirSync } = require('node:fs');
+const { tmpdir } = require('node:os');
+const { join } = require('node:path');
+const { subir } = require('./tour.e2e.cjs');
+const { png, trelloFalso, ENV_TRELLO, NO_POSTGRES } = require('./filmes-celular.e2e.cjs');
+
+let chromium;
+try {
+  ({ chromium } = require('playwright'));
+} catch {
+  console.error('Playwright não encontrado. Com ele instalado globalmente: NODE_PATH=$(npm root -g) npm run e2e:previa');
+  process.exit(2);
+}
+
+const RAIZ = join(__dirname, '..', '..');
+const LIA = 'lia.moraes@exemplo.com';
+const CAPTURAS = process.env.CAPTURAS || '';
+const BANCO = [{ __id: 'recKong01', titulo: 'Kong - A Ilha da Caveira', ano_de_producao: 2017 }];
+const consultar = async (sql) => (sql.includes('"filmes_teste"') ? BANCO : []);
+
+/** Os filmes da página como a leitura de verdade devolve: a data em AAAA-MM-DD e a sessão que ela não reconhece em "---". */
+const DE_CIMA = [
+  { titulo: 'PANTERA NEGRA 2: WAKANDA PARA SEMPRE', ano_de_producao: 2022, sessao: 'SUPERCINE', data: '2027-01-01', inedito: true },
+  { titulo: 'RYE LANE: UM AMOR INESPERADO', ano_de_producao: 2023, sessao: 'TELA QUENTE', data: '2027-01-02', inedito: true },
+  { titulo: 'TITANIC', ano_de_producao: 1997, sessao: '---', data: '2027-01-03' },
+  { titulo: 'MISSAO IMPOSSIVEL: ACERTO DE CONTAS', ano_de_producao: 2023, sessao: 'DOMINGO MAIOR', data: '2027-01-04', inedito: true },
+  { titulo: 'GUARDIOES DA GALAXIA VOL. 3', ano_de_producao: 2023, sessao: 'CORUJAO', data: '2027-01-05' },
+  { titulo: 'CAMPEOES', ano_de_producao: 2023, sessao: 'SUPERCINE', data: '2027-01-08', inedito: true },
+  { titulo: 'KONG: ILHA DA CAVEIRA', ano_de_producao: 2017, sessao: 'CINEMACO', data: '2027-01-09' },
+  { titulo: 'KONG: ILHA DA CAVEIRA', ano_de_producao: 2017, sessao: 'CINEMACO', data: '2027-01-09' },
+];
+const DA_TARDE = [
+  { titulo: 'TARDE FICTICIA UM', ano_de_producao: 2018, sessao: 'SESSÃO DA TARDE', data: '2027-01-04' },
+  { titulo: 'TARDE FICTICIA DOIS', ano_de_producao: 2017, sessao: 'SESSÃO DA TARDE', data: '2027-01-05' },
+];
+const leitura = async (endereco) => {
+  if (endereco !== ENV_TRELLO.N8N_FILMES_LER) throw new Error(`o teste não sai para a rede: ${endereco}`);
+  const movies = [...DE_CIMA, ...DA_TARDE].map((f) => ({ inedito: false, ...f }));
+  return { ok: true, status: 200, text: async () => JSON.stringify({ movies }) };
+};
+
+/** A prévia fictícia: a capa, uma página útil com as 8 colunas em cima e a Sessão da Tarde embaixo, e a contracapa. */
+async function pdfDaPrevia() {
+  const { PDFDocument, StandardFonts, rgb } = require('pdf-lib');
+  const doc = await PDFDocument.create();
+  const fonte = await doc.embedFont(StandardFonts.Helvetica);
+  const capa = (texto) => doc.addPage([842, 595]).drawText(texto, { x: 60, y: 300, size: 28, font: fonte });
+  capa('PREVIA FICTICIA DO COMPUTADOR');
+  const pg = doc.addPage([842, 595]);
+  pg.drawRectangle({ x: 0, y: 0, width: 842, height: 595, color: rgb(0.09, 0.13, 0.23) });
+  const cores = [[176, 52, 40], [32, 92, 150], [60, 120, 70], [120, 70, 140]];
+  const fileiras = [
+    [360, 100, DE_CIMA, 80],
+    [110, 260, DA_TARDE, 70],
+  ];
+  for (const [k, [y, passo, filmes, largura]] of fileiras.entries())
+    for (const [i, { titulo }] of filmes.entries()) {
+      const x = 22 + i * passo;
+      pg.drawImage(await doc.embedPng(png(8, 12, cores[(i + k) % cores.length])), { x, y, width: largura, height: largura * 1.5 });
+      pg.drawText(titulo, { x, y: y - 12, size: 5, font: fonte, color: rgb(1, 1, 1) });
+    }
+  capa('FIM');
+  return Buffer.from(await doc.save());
+}
+
+/** O que vaza do cartão, a rolagem de lado e o título partido no meio da palavra, na fileira de cima. */
+async function conferirOCartao(p, largura) {
+  await p.setViewportSize({ width: largura, height: 900 });
+  await p.waitForTimeout(300);
+  const r = await p.evaluate(() => {
+    const problemas = [];
+    if (document.documentElement.scrollWidth > window.innerWidth) problemas.push(`a página rola de lado (${document.documentElement.scrollWidth}px)`);
+    const alturas = [...document.querySelectorAll('.fileira.cima .cartao-filme')].map((c) => `${c.className.replace(/\s+/g, ' ')}=${Math.round(c.getBoundingClientRect().height)}:${getComputedStyle(c).top}/${getComputedStyle(c).bottom}`);
+    if (new Set(alturas.map((a) => a.split('=')[1])).size > 1) problemas.push(`os cartões de cima têm alturas diferentes: ${alturas.join(', ')}`);
+    for (const card of document.querySelectorAll('.fileira .cartao-filme:not(.vaga)')) {
+      const c = card.getBoundingClientRect();
+      const nome = card.querySelector('.cf-titulo')?.textContent ?? '';
+      for (const el of card.querySelectorAll('.cf-corpo *')) {
+        const e = el.getBoundingClientRect();
+        if (!e.width || !e.height) continue;
+        // o que o corpo corta não aparece: só conta o que fica visível
+        const corpo = el.closest('.cf-corpo').getBoundingClientRect();
+        const visivel = { left: Math.max(e.left, corpo.left), right: Math.min(e.right, corpo.right), top: Math.max(e.top, corpo.top), bottom: Math.min(e.bottom, corpo.bottom) };
+        if (visivel.right <= visivel.left || visivel.bottom <= visivel.top) continue;
+        if (visivel.left < c.left - 1 || visivel.right > c.right + 1 || visivel.top < c.top - 1 || visivel.bottom > c.bottom + 1) problemas.push(`"${el.textContent}" vaza do cartão ${nome}`);
+      }
+      if (card.closest('.fileira.cima')) {
+        // a sessão, a anotação e a linha do ano aparecem inteiras: o corpo só corta linhas do título
+        const corpo = card.querySelector('.cf-corpo').getBoundingClientRect();
+        for (const el of card.querySelectorAll('.cf-sessao, .cf-nota, .cf-linha')) {
+          const e = el.getBoundingClientRect();
+          if (e.top < corpo.top - 1 || e.bottom > corpo.bottom + 1 || e.right > corpo.right + 1) problemas.push(`"${el.textContent}" cortado em ${nome}`);
+        }
+        const texto = card.querySelector('.cf-grifo')?.firstChild;
+        if (texto?.nodeType === 3)
+          for (const m of texto.textContent.matchAll(/\S+/g)) {
+            const intervalo = document.createRange();
+            intervalo.setStart(texto, m.index);
+            intervalo.setEnd(texto, m.index + m[0].length);
+            const linhas = new Set([...intervalo.getClientRects()].map((q) => Math.round(q.top)));
+            if (linhas.size > 1) problemas.push(`"${m[0]}" quebra no meio em ${nome}`);
+          }
+      }
+    }
+    return problemas;
+  });
+  assert.deepEqual(r, [], `em ${largura}px`);
+}
+
+async function capturar(p, nome) {
+  if (!CAPTURAS) return;
+  for (const tema of ['light', 'dark']) {
+    await p.emulateMedia({ colorScheme: tema });
+    await p.waitForTimeout(250);
+    await p.screenshot({ path: join(CAPTURAS, `${nome}-${tema === 'light' ? 'claro' : 'escuro'}.png`) });
+  }
+  await p.emulateMedia({ colorScheme: 'light' });
+}
+
+async function principal() {
+  if (CAPTURAS) mkdirSync(CAPTURAS, { recursive: true });
+  const pasta = mkdtempSync(join(tmpdir(), 'promeiro-e2e-previa-pc-'));
+  const { criarFilmes } = await import(join(RAIZ, 'servidor', 'filmes.mjs'));
+  const { teableFalso } = await import(join(RAIZ, 'tests', 'fixtures', 'teable-falso.mjs'));
+  const trello = trelloFalso();
+  const s = await subir({
+    env: ENV_TRELLO,
+    trello: { env: ENV_TRELLO, buscar: trello.buscar, consultar },
+    teable: teableFalso(NO_POSTGRES, { base: 'bse_teste' }),
+    filmes: (env, deps) => criarFilmes(env, { ...deps, pasta, buscar: leitura, consultar }),
+  });
+  const navegador = await chromium.launch();
+  try {
+    const ctx = await navegador.newContext({ viewport: { width: 1440, height: 900 }, extraHTTPHeaders: { 'cf-access-authenticated-user-email': LIA } });
+    const p = await ctx.newPage();
+    const erros = [];
+    p.on('pageerror', (e) => erros.push(e.message));
+    await p.goto(`${s.url}#/filmes`);
+    await p.getByRole('button', { name: 'Escolher arquivo' }).waitFor({ timeout: 30000 });
+    await p.locator('input[type=file]').first().setInputFiles({ name: 'PREVIA_FICTICIA_COMPUTADOR.pdf', mimeType: 'application/pdf', buffer: await pdfDaPrevia() });
+    await p.waitForFunction(() => /^#\/filmes\/.+/.test(location.hash), null, { timeout: 30000 });
+    await p.locator('.fileira.cima .cartao-filme').first().waitFor({ timeout: 30000 });
+    await p.waitForFunction(() => document.querySelectorAll('.fileira.cima .cartao-filme .ficha-marca').length === 8, null, { timeout: 30000 });
+
+    // V1: a data AAAA-MM-DD da leitura aparece como DD/MM
+    const datas = await p.locator('.fileira.cima .cf-linha > span').allTextContents();
+    assert.deepEqual(datas, ['01/01', '02/01', '03/01', '04/01', '05/01', '08/01', '09/01', '09/01']);
+    // V2: o "---" não vira sessão: o cartão fica sem sessão e pede "qual sessão?"
+    const titanic = p.locator('.fileira.cima .cartao-filme', { hasText: 'TITANIC' });
+    assert.equal(await titanic.locator('.cf-sessao [aria-label="Sem sessão"]').count(), 1, 'TITANIC fica sem sessão');
+    assert.equal(await titanic.locator('.ficha-marca[aria-label="Qual sessão?"]').count(), 1, 'TITANIC pede a sessão');
+    assert.equal(await p.locator('.fileira.cima .cf-sessao', { hasText: '---' }).count(), 0);
+    // V5: o segundo Kong fica marcado como repetido
+    const kongs = p.locator('.fileira.cima .cartao-filme', { hasText: 'KONG' });
+    assert.deepEqual(await kongs.locator('.ficha-marca').evaluateAll((m) => m.map((x) => x.getAttribute('aria-label'))), ['Pronto', 'Repetido']);
+    assert.equal(await kongs.nth(1).locator('.cf-nota').textContent(), 'repetido');
+
+    // V6: nada vaza, sem rolagem de lado, sem palavra partida
+    for (const largura of [1440, 1280, 1024]) {
+      await conferirOCartao(p, largura);
+      await capturar(p, `previa-${largura}`);
+    }
+    await p.setViewportSize({ width: 1440, height: 900 });
+
+    // o Enviar: um card por filme pronto; o "---" e o repetido não vão
+    await p.locator('.enviar-previa').click();
+    await p.waitForFunction(() => !document.querySelector('.enviar-previa')?.textContent?.includes('Mandando'), null, { timeout: 30000 });
+    await p.waitForFunction(() => document.querySelectorAll('.fileira.cima .ficha-marca.lendo').length === 0, null, { timeout: 30000 });
+    const nomes = trello.cards.map((c) => c.nome).filter((n) => !/^SESSÃO DA TARDE/.test(n));
+    assert.deepEqual(
+      nomes.map((n) => n.replace(/^.*? \d\d\/\d\d - /, '')),
+      ['PANTERA NEGRA 2: WAKANDA PARA SEMPRE (2022) INÉDITO', 'RYE LANE: UM AMOR INESPERADO (2023) INÉDITO', 'MISSAO IMPOSSIVEL: ACERTO DE CONTAS (2023) INÉDITO', 'GUARDIOES DA GALAXIA VOL. 3 (2023)', 'CAMPEOES (2023) INÉDITO', 'KONG - A ILHA DA CAVEIRA (2017)'],
+    );
+    assert.ok(nomes.every((n) => !n.startsWith('---')), 'nenhum card com "---"');
+    await capturar(p, 'previa-enviada');
+    assert.deepEqual(erros, [], 'erros na página');
+    await ctx.close();
+    console.log('ok: a prévia no computador: a data, a sessão desconhecida, o repetido, o cartão que não vaza e o Enviar');
+  } finally {
+    await navegador.close();
+    await s.descer();
+  }
+}
+
+if (require.main === module)
+  principal().then(
+    () => process.exit(0),
+    (e) => {
+      console.error(e);
+      process.exit(1);
+    },
+  );

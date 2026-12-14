@@ -1067,6 +1067,9 @@ async function principal() {
   }
 }
 
+// o PNG fictício e o Trello falso servem também ao e2e da prévia no computador
+module.exports = { png, trelloFalso, ENV_TRELLO, NO_POSTGRES };
+
 if (require.main === module)
   principal().then(
     () => process.exit(0),
