@@ -24,7 +24,7 @@ import {
   transformar,
   type FilmeNaSequencia,
 } from '../filmes/sequencia';
-import { anotacao, AvisoDoPreparo, Circulo, Presentes, taoVendo, Titulo, usePreviaAberta } from './Filmes';
+import { anotacao, AvisoDoPreparo, Circulo, notaDoRepetido, Presentes, taoVendo, Titulo, usePreviaAberta } from './Filmes';
 import { Icone, LogoDoTrello } from './icones';
 import { LinkQuebrado } from './LinkQuebrado';
 import { BolinhaDeEstado, BotaoDoTrello } from './pecas';
@@ -472,6 +472,12 @@ function MarcaDoCard({ s }: { s: FilmeNaSequencia }) {
         <Icone nome="atencao" tam={12} traco={3} />
       </span>
     );
+  if (c.marca === 'repetido')
+    return (
+      <span className="ficha-marca ok" role="img" aria-label="Repetido">
+        <BolinhaDeEstado estado="entrada" tam="ficha" />
+      </span>
+    );
   if (c.marca === 'trello')
     return (
       <span className="ficha-marca trello" aria-label="Já tem card">
@@ -507,7 +513,7 @@ function CardDoFilme({
   responder: (m: MudancaNoFilme) => Promise<void>;
 }) {
   const f = s.filme;
-  const nota = anotacao(f);
+  const nota = anotacao(f) ?? notaDoRepetido(f)?.nota;
   const artes = f.conferencia?.artes;
   // uma resposta por vez: a opção tocada espera o servidor
   const [respondendo, setRespondendo] = useState(false);

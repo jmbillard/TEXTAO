@@ -8,7 +8,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { vinculos } from './acervo.mjs';
-import { conferirFilme, dataDaLeitura, diaDaPrevia, sessaoConhecida } from './conferencia.mjs';
+import { chaveDaSessao, conferirFilme, dataDaLeitura, diaDaPrevia, sessaoConhecida } from './conferencia.mjs';
 import { criarEnvioDeFilmes, ehSessaoDaTarde, segundaDaSemana } from './exibicao.mjs';
 import { criarAnexos } from './anexos.mjs';
 import { comAgenteDoN8n } from './cliente-n8n.mjs';
@@ -223,6 +223,32 @@ function preservarCorrecoes(antigos, novos) {
   return [...juntos, ...naoAchados];
 }
 
+/* ---------- o mesmo filme duas vezes na prévia ---------- */
+/** O mesmo filme é o mesmo título (o do cadastro, quando a conferência achou), no mesmo dia e na mesma sessão. */
+function chaveDoRepetido(f) {
+  const titulo = f.conferencia?.filme?.id ?? chaveDoTitulo(f.titulo);
+  const dia = diaDaPrevia(f.data);
+  const sessao = chaveDaSessao(f.sessao);
+  return titulo && dia && sessao ? `${titulo}|${dia}|${sessao}` : '';
+}
+/**
+ * Marca o filme repetido na prévia (a IA leu o mesmo filme duas vezes, na mesma página ou em duas): fica o primeiro, na
+ * ordem das páginas; o enviado fica sempre. O repetido mostra "repetido", com a página do outro, e não vai no Enviar.
+ * @param paginas as páginas abertas, com os filmes já conferidos (muda os filmes no lugar)
+ */
+function marcarRepetidos(paginas) {
+  const vistos = new Map();
+  const filmes = paginas.flatMap((g) => (g.estado === 'lida' ? g.filmes.map((f, i) => ({ g, i, f })) : []));
+  // o enviado (ou indo) é o que fica: ele vem primeiro
+  for (const x of [...filmes.filter(({ f }) => jaFoi(f)), ...filmes.filter(({ f }) => !jaFoi(f))]) {
+    const chave = x.f.conferencia && !x.f.naoAchado ? chaveDoRepetido(x.f) : '';
+    if (!chave) continue;
+    const outro = vistos.get(chave);
+    if (!outro) vistos.set(chave, x);
+    else if (!jaFoi(x.f)) x.g.filmes[x.i] = { ...x.f, conferencia: { ...x.f.conferencia, marca: 'repetido', repetido: { pagina: outro.g.util } } };
+  }
+}
+
 /* ---------- o banco de filmes e as exibições, no Postgres do Teable (só leitura) ---------- */
 const NOME_SQL = /^[A-Za-z0-9_]+$/;
 const vinculo = (v) => vinculos(v)[0] ?? null;
@@ -339,7 +365,8 @@ function todaEnviadaEm(p, ultimaLeitura) {
       // o filme que a leitura nova não achou espera a pessoa decidir
       if (f.naoAchado) return null;
       const foi = f.envio?.estado === 'enviado';
-      if (!foi && f.conferencia?.marca !== 'trello') return null;
+      // o repetido vai no card do outro
+      if (!foi && f.conferencia?.marca !== 'trello' && f.conferencia?.marca !== 'repetido') return null;
       if (foi) em = Math.max(em ?? 0, Date.parse(f.envio.em) || 0);
     }
   }
@@ -590,6 +617,7 @@ export function criarFilmes(env, { db, pasta, buscar = fetch, consultar, trello,
       const pagina = { ...g, textos: textos[n] };
       g.filmes = g.filmes.map((_, i) => naTela(r.filmes[k++], pagina, i, r.sessoes));
     });
+    marcarRepetidos(paginas);
     return {
       id: p.id,
       nome: p.nome,

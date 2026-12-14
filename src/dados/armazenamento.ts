@@ -522,9 +522,12 @@ export interface FilmeDoBanco {
   titulo: string;
   ano: number | null;
 }
-/** A conferência de um filme lido com o banco: ✓ (ok), ! (atencao, com a pergunta) ou o Trello (já tem card). */
+/** A conferência de um filme lido com o banco: ✓ (ok), ! (atencao, com a pergunta), o Trello (já tem card) ou repetido
+    (o mesmo filme, no mesmo dia e na mesma sessão, já está na prévia: vai uma vez só). */
 export interface Conferencia {
-  marca: 'ok' | 'atencao' | 'trello';
+  marca: 'ok' | 'atencao' | 'trello' | 'repetido';
+  /** repetido: a página útil onde está o outro */
+  repetido?: { pagina: number };
   pergunta?: 'qual-filme' | 'ano-diferente' | 'sem-titulo' | 'sessao' | 'nao-achado';
   /** o filme do banco; null é filme novo (ou ainda sem resposta para "qual filme?") */
   filme: FilmeDoBanco | null;

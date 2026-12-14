@@ -823,6 +823,10 @@ O PDF mensal da programação de filmes, lido na aba Filmes, que vira os cards d
 e-mail** (a origem dela); o mesmo PDF (a mesma impressão SHA-256) é sempre a mesma prévia, e um PDF diferente do mesmo
 mês (a **prévia corrigida**, reconhecida pelo mesmo nome) é outra prévia, ao lado, marcada como correção.
 
+**Filme repetido**:
+O mesmo filme lido duas vezes na prévia, na mesma página ou em duas: o mesmo título, no mesmo dia e na mesma sessão.
+Vale o primeiro (ou o que já foi enviado); o repetido fica marcado e não vai no Enviar.
+
 **Prévia por preparar**:
 A prévia que chegou por e-mail (o n8n mandou o PDF ao PROMeiro) e que nenhum navegador preparou ainda: o PROMeiro só
 guardou o arquivo. A primeira pessoa que abre prepara, pela mesma subida da mão. Ela aparece como "prévia nova · chegou

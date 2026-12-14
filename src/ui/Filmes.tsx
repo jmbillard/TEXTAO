@@ -105,6 +105,12 @@ export const anotacao = (f: FilmeLido) => {
   return null;
 };
 
+/** O filme repetido na prévia (V5): a anotação e o motivo. Não pede nada: o outro é o que vai. */
+export const notaDoRepetido = (f: FilmeLido) =>
+  f.conferencia?.marca === "repetido"
+    ? { nota: "repetido", motivo: `O mesmo filme, no mesmo dia e na mesma sessão, já está na página ${f.conferencia.repetido?.pagina ?? ""}: vai uma vez só` }
+    : null;
+
 /** O círculo à caneta em volta do pôster da página (os traços da contagem de artes da fila). */
 export const Circulo = ({ traco, className }: { traco: number; className: string }) => (
   <svg className={className} viewBox="0 0 64 44" preserveAspectRatio="none" aria-hidden="true">
@@ -731,13 +737,19 @@ function Pagina({
     );
     // embaixo do título, uma anotação só: quem está mexendo no card ou, sem ninguém, o que ele pede
     const nota = anotacao(filme);
+    const repetido = notaDoRepetido(filme);
     const rubrica =
       ali.length > 0 ? (
         <span className="rubrica agora" title={`${ali.map((o) => o.nome).join(", ")} mexendo neste filme agora`}>
           {taoVendo(ali)}
         </span>
       ) : (
-        nota && <span className="cf-nota">{nota}</span>
+        (nota && <span className="cf-nota">{nota}</span>) ||
+        (repetido && (
+          <span className="cf-nota" title={repetido.motivo}>
+            {repetido.nota}
+          </span>
+        ))
       );
     const poster =
       filme.poster !== null
@@ -746,7 +758,7 @@ function Pagina({
     return (
       <div
         key={`f${it.i}`}
-        className={`cartao-filme ${baixo ? "baixo" : ""} ${nota ? "atencao" : ""} ${filme.envio?.estado === "enviado" && !nota ? "enviado" : ""} ${sobe ? "sobe" : ""} ${arrastando === it.i ? "arrastando" : ""} ${destaque === filme.poster && filme.poster !== null ? "destaque" : ""} ${aberto === it.i ? "aberto" : ""} ${ali.length ? "ocupado" : ""}`}
+        className={`cartao-filme ${baixo ? "baixo" : ""} ${nota ? "atencao" : ""} ${filme.envio?.estado === "enviado" && !nota ? "enviado" : ""} ${repetido ? "repetido" : ""} ${sobe ? "sobe" : ""} ${arrastando === it.i ? "arrastando" : ""} ${destaque === filme.poster && filme.poster !== null ? "destaque" : ""} ${aberto === it.i ? "aberto" : ""} ${ali.length ? "ocupado" : ""}`}
         style={
           ali.length
             ? ({ ...pos(it.x), "--cor": corDe(ali[0].email) } as React.CSSProperties)
@@ -1009,6 +1021,12 @@ function MarcaDoFilme({
     ) : (
       <span className="ficha-marca trello" aria-label="Já tem card">
         <LogoDoTrello tam={12} />
+      </span>
+    );
+  if (c.marca === "repetido")
+    return (
+      <span className="ficha-marca ok" role="img" aria-label="Repetido">
+        <BolinhaDeEstado estado="entrada" tam="ficha" />
       </span>
     );
   if (c.marca === "atencao")

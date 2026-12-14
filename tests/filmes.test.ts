@@ -786,6 +786,32 @@ const tarde = (titulo: string, data: string): Lido => ({ titulo, sessao: 'SESSÃ
 const SEMANA = [tarde('FLORES DE AÇO', '30/11/2026'), tarde('OS DELÍRIOS DE CONSUMO DE BECKY BLOOM', '01/12/2026'), tarde('O COMITÊ DA VIDA', '03/12/2026'), tarde('OS SALAFRÁRIOS', '04/12/2026')];
 const BECKY_NO_ACERVO = [doAcervo('Os Delírios de Consumo de Becky Bloom', 'recBecky01', 'Os Delírios de Consumo de Becky Bloom (2009)')];
 
+describe('aba Filmes: o mesmo filme duas vezes na prévia (V5)', () => {
+  it('o mesmo título, no mesmo dia e na mesma sessão, fica marcado como repetido e vai uma vez só', async () => {
+    const { enviar, terminar, filmes, falsos } = await paraEnviar(
+      [
+        { titulo: 'DESPEDIDA EM GRANDE ESTILO', ano_de_producao: 2017, sessao: 'SUPERCINE', data: '2027-01-09' },
+        { titulo: 'Despedida em Grande Estilo', ano_de_producao: 2017, sessao: 'SUPERCINE', data: '09/01/2027' },
+        // outro dia ou outra sessão não é repetido
+        { titulo: 'DESPEDIDA EM GRANDE ESTILO', ano_de_producao: 2017, sessao: 'SUPERCINE', data: '2027-01-10' },
+        { titulo: 'DESPEDIDA EM GRANDE ESTILO', ano_de_producao: 2017, sessao: 'TELA QUENTE', data: '2027-01-09' },
+      ],
+      { filmes: [DESPEDIDA], atracoes: SESSOES },
+    );
+    const antes = await filmes();
+    expect(antes.map((f) => f.conferencia?.marca)).toEqual(['ok', 'repetido', 'ok', 'ok']);
+    expect(await (await enviar()).json()).toEqual({ enviando: 3 });
+    const depois = await terminar();
+    expect(falsos.cards().map((c) => c.card.name)).toEqual([
+      'SUPERCINE 09/01 - DESPEDIDA EM GRANDE ESTILO (2017)',
+      'SUPERCINE 10/01 - DESPEDIDA EM GRANDE ESTILO (2017)',
+      'TELA QUENTE 09/01 - DESPEDIDA EM GRANDE ESTILO (2017)',
+    ]);
+    expect(depois[1].conferencia?.marca).toBe('repetido');
+    expect(depois[1].envio).toBeUndefined();
+  });
+});
+
 describe('aba Filmes: a Sessão da Tarde', () => {
   it('os filmes da semana viram um card só, igual ao do fluxo CARDS (o de referência), e cada um ganha a sua exibição ligada a ele', async () => {
     const { enviar, terminar, falsos } = await paraEnviar(SEMANA, { filmes: DA_TARDE, acervo: BECKY_NO_ACERVO, atracoes: SESSOES });

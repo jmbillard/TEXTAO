@@ -31,7 +31,7 @@ export function diaDaPrevia(data) {
   const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(dataDaLeitura(data));
   return m ? `${m[3]}-${m[2]}-${m[1]}` : '';
 }
-const chaveDaSessao = (s) =>
+export const chaveDaSessao = (s) =>
   String(s ?? '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
