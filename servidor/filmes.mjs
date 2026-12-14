@@ -8,7 +8,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { vinculos } from './acervo.mjs';
-import { conferirFilme, diaDaPrevia } from './conferencia.mjs';
+import { conferirFilme, dataDaLeitura, diaDaPrevia } from './conferencia.mjs';
 import { criarEnvioDeFilmes, ehSessaoDaTarde, segundaDaSemana } from './exibicao.mjs';
 import { criarAnexos } from './anexos.mjs';
 import { comAgenteDoN8n } from './cliente-n8n.mjs';
@@ -88,7 +88,7 @@ function textoAcima({ x, y, width, height }, textos) {
 /** "06/12" no alto da coluna vira "06/12/2026", no ano da data lida (na virada do ano, o ano ao lado). */
 function dataDaColuna(linhas, dataLida) {
   const m = linhas.map((l) => /\b(\d{1,2})\/(\d{1,2})\b/.exec(l.str)).find(Boolean);
-  const lida = /^\d{1,2}\/(\d{1,2})\/(\d{4})$/.exec(String(dataLida ?? '').trim());
+  const lida = /^\d{2}\/(\d{2})\/(\d{4})$/.exec(dataDaLeitura(dataLida));
   if (!m || !lida) return '';
   const [dia, mes] = [Number(m[1]), Number(m[2])];
   if (dia < 1 || dia > 31 || mes < 1 || mes > 12) return '';
@@ -144,7 +144,7 @@ function respostaDaLeitura(texto) {
       titulo: typeof m?.titulo === 'string' ? m.titulo.trim() : '',
       ano: ano(m?.ano_de_producao),
       sessao: typeof m?.sessao === 'string' ? m.sessao.trim() : '',
-      data: typeof m?.data === 'string' ? m.data.trim() : '',
+      data: typeof m?.data === 'string' ? dataDaLeitura(m.data) : '',
       inedito: m?.inedito === true,
     })),
     sessoes: Array.isArray(r.sessoes) ? r.sessoes.filter((x) => typeof x === 'string') : [],
@@ -544,7 +544,8 @@ export function criarFilmes(env, { db, pasta, buscar = fetch, consultar, trello,
         util: g.util,
         estado: g.estado,
         erro: g.erro ?? '',
-        filmes: g.filmes ? JSON.parse(g.filmes) : [],
+        // a página lida antes de a data ser acertada na leitura pode guardar "AAAA-MM-DD"
+        filmes: g.filmes ? JSON.parse(g.filmes).map((f) => ({ ...f, data: dataDaLeitura(f.data) })) : [],
         sessoes: g.sessoes ? JSON.parse(g.sessoes) : [],
         posteres: d?.posteres ?? [],
         vagas: d?.vagas ?? [],

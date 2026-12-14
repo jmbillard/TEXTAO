@@ -146,6 +146,25 @@ describe('aba Filmes: a leitura das páginas', () => {
   });
 });
 
+describe('aba Filmes: a data da leitura', () => {
+  it('a data vem como AAAA-MM-DD (o fluxo de verdade) ou DD/MM/AAAA, e o filme guarda DD/MM/AAAA', async () => {
+    const n8n = n8nFalso({
+      2: {
+        movies: [
+          { titulo: 'TITANIC', ano_de_producao: 1997, sessao: 'SUPERCINE', data: '2027-01-10' },
+          { titulo: 'RIVAIS', ano_de_producao: 2024, sessao: 'TELA QUENTE', data: '9/1/2027' },
+          { titulo: 'SEM DATA FICTICIO', ano_de_producao: 2020, sessao: 'CORUJÃO', data: '' },
+        ],
+      },
+    });
+    const { api } = await subir({ n8n });
+    const { id } = await criar(api, { nome: 'PREVIA.pdf', hash: 'datas01', paginas: [2] });
+    await api(`/api/filmes/previas/${id}/paginas/2`, { method: 'PUT', body: JSON.stringify(pagina(['TITANIC', 'RIVAIS', 'SEM DATA FICTICIO'])) });
+    const p = await ate(api, id, (p) => p.paginas[0].estado === 'lida');
+    expect(p.paginas[0].filmes.map((f: { data: string }) => f.data)).toEqual(['10/01/2027', '09/01/2027', '']);
+  });
+});
+
 describe('aba Filmes: quando a leitura falha ou o servidor reinicia', () => {
   it('as páginas vão uma por vez; a que deu erro guarda o motivo e pode ser lida de novo', async () => {
     let falhar = true;
@@ -228,7 +247,8 @@ function postgresFalso(banco: { filmes?: FilmeDoBanco[]; exibicoes?: ExibicaoDoB
 const filmeDoBanco = (__id: string, titulo: string, ano_de_producao: number | null): FilmeDoBanco => ({ __id, titulo, ano_de_producao });
 type Lido = { titulo: string; ano_de_producao?: number | string | null; sessao?: string; data?: string; inedito?: boolean };
 /** Sobe uma prévia de uma página com estes filmes lidos e espera a leitura; devolve a API e a prévia aberta. */
-const comPadroes = (lidos: Lido[]) => lidos.map((l) => ({ sessao: 'SUPERCINE', data: '05/12/2026', inedito: false, ano_de_producao: null, ...l }));
+// a data como o fluxo de leitura de verdade devolve (o nó "Formatar filmes" faz yyyy-MM-dd)
+const comPadroes = (lidos: Lido[]) => lidos.map((l) => ({ sessao: 'SUPERCINE', data: '2026-12-05', inedito: false, ano_de_producao: null, ...l }));
 async function conferir(lidos: Lido[], banco: Parameters<typeof postgresFalso>[0] = {}, naPagina = lidos.map((l) => l.titulo)) {
   const pg = postgresFalso(banco);
   // a resposta do n8n falso é lida a cada leitura: trocá-la faz a próxima leitura (o reler) voltar diferente
@@ -489,7 +509,7 @@ async function paraEnviar(lidos: Lido[], banco: Parameters<typeof postgresFalso>
     });
   const pg = postgresFalso({ ...banco, get exibicoes() { return [...(banco.exibicoes ?? []), ...gravadas()]; } });
   const trello = criarTrello(env, { buscar: falsos.buscar, consultar: pg.consultar });
-  const movies = (l: Lido[]) => ({ movies: l.map((x) => ({ sessao: 'SUPERCINE', data: '05/12/2026', inedito: false, ano_de_producao: null, ...x })) });
+  const movies = (l: Lido[]) => ({ movies: l.map((x) => ({ sessao: 'SUPERCINE', data: '2026-12-05', inedito: false, ano_de_producao: null, ...x })) });
   const respostas: Record<number, unknown> = { 2: movies(lidos), ...Object.fromEntries(Object.entries(outrasPaginas).map(([n, l]) => [n, movies(l)])) };
   const n8n = n8nFalso(respostas);
   const { api, filmes: modulo } = await subir({ env: { ...ENV, ...env }, n8n, consultar: pg.consultar, trello, agora });

@@ -16,10 +16,18 @@ import { chaveDeArte } from './acervo.mjs';
 import { chaveDoTitulo } from './titulo.mjs';
 
 const DIAS = ['DOMINGO', 'SEGUNDA', 'TERÇA', 'QUARTA', 'QUINTA', 'SEXTA', 'SÁBADO'];
-/** "05/12/2026" → "2026-12-05" (ou '' se a leitura não trouxe uma data). */
+/** A data da leitura em "DD/MM/AAAA": o fluxo de leitura devolve "AAAA-MM-DD"; o que não é data volta como veio. */
+export function dataDaLeitura(data) {
+  const texto = String(data ?? '').trim();
+  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(texto);
+  const br = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(texto);
+  const [dia, mes, ano] = iso ? [iso[3], iso[2], iso[1]] : br ? [br[1], br[2], br[3]] : [];
+  return ano ? `${dia.padStart(2, '0')}/${mes.padStart(2, '0')}/${ano}` : texto;
+}
+/** "05/12/2026" ou "2026-12-05" → "2026-12-05" (ou '' se a leitura não trouxe uma data). */
 export function diaDaPrevia(data) {
-  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(data ?? '').trim());
-  return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : '';
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(dataDaLeitura(data));
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : '';
 }
 const mesmaSessao = (a, b) => chaveDeArte(a).replaceAll(' ', '') === chaveDeArte(b).replaceAll(' ', '');
 

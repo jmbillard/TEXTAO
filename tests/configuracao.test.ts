@@ -284,7 +284,7 @@ function n8nFalso() {
     const n = Number((init.body as FormData).get('original_page_number'));
     lidas.push(n);
     await presas.get(n)?.esperar();
-    const r = { status: 'ok', sessoes: ['SUPERCINE'], movies: [{ titulo: `FILME ${n}`, ano_de_producao: 2024, sessao: 'SUPERCINE', data: '05/12/2026', inedito: false }] };
+    const r = { status: 'ok', sessoes: ['SUPERCINE'], movies: [{ titulo: `FILME ${n}`, ano_de_producao: 2024, sessao: 'SUPERCINE', data: '2026-12-05', inedito: false }] };
     return { ok: true, status: 200, text: async () => JSON.stringify(r), json: async () => r };
   };
   const segurar = (n: number) => {

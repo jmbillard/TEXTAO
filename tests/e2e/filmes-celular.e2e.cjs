@@ -224,34 +224,34 @@ function leituraFalsa(filmesDaPagina) {
 const FILMES = {
   'PREVIA_FILMES_FICTICIA_A.pdf': {
     2: [
-      { titulo: 'KONG: ILHA DA CAVEIRA', ano_de_producao: 2017, sessao: 'SUPERCINE', data: '05/12/2026' },
-      { titulo: 'O CORVO', sessao: 'TELA QUENTE', data: '07/12/2026' },
+      { titulo: 'KONG: ILHA DA CAVEIRA', ano_de_producao: 2017, sessao: 'SUPERCINE', data: '2026-12-05' },
+      { titulo: 'O CORVO', sessao: 'TELA QUENTE', data: '2026-12-07' },
     ],
     3: [
-      { titulo: 'RIVAIS', ano_de_producao: 2023, sessao: 'CORUJÃO', data: '08/12/2026' },
-      { titulo: 'FILME INEDITO FICTICIO', ano_de_producao: 2026, inedito: true, sessao: 'SUPERCINE', data: '12/12/2026' },
+      { titulo: 'RIVAIS', ano_de_producao: 2023, sessao: 'CORUJÃO', data: '2026-12-08' },
+      { titulo: 'FILME INEDITO FICTICIO', ano_de_producao: 2026, inedito: true, sessao: 'SUPERCINE', data: '2026-12-12' },
     ],
   },
   'PREVIA_FILMES_FICTICIA_B.pdf': {
-    2: [{ titulo: 'KONG: ILHA DA CAVEIRA', ano_de_producao: 2017, sessao: 'SUPERCINE', data: '19/12/2026' }],
-    3: [{ titulo: 'RIVAIS', ano_de_producao: 2023, sessao: 'CORUJÃO', data: '20/12/2026' }],
+    2: [{ titulo: 'KONG: ILHA DA CAVEIRA', ano_de_producao: 2017, sessao: 'SUPERCINE', data: '2026-12-19' }],
+    3: [{ titulo: 'RIVAIS', ano_de_producao: 2023, sessao: 'CORUJÃO', data: '2026-12-20' }],
     // o filme sem pôster (#83): o título dele não está na página, e a página tem um pôster só
     4: [
-      { titulo: 'FILME INEDITO FICTICIO', ano_de_producao: 2026, inedito: true, sessao: 'SUPERCINE', data: '21/12/2026' },
-      { titulo: 'FILME SEM POSTER FICTICIO', ano_de_producao: 2015, sessao: 'TELA QUENTE', data: '22/12/2026' },
+      { titulo: 'FILME INEDITO FICTICIO', ano_de_producao: 2026, inedito: true, sessao: 'SUPERCINE', data: '2026-12-21' },
+      { titulo: 'FILME SEM POSTER FICTICIO', ano_de_producao: 2015, sessao: 'TELA QUENTE', data: '2026-12-22' },
     ],
   },
   // a que chega por e-mail (#157)
   'PREVIA_FILMES_FICTICIA_EMAIL.pdf': {
-    2: [{ titulo: 'KONG: ILHA DA CAVEIRA', ano_de_producao: 2017, sessao: 'SUPERCINE', data: '02/01/2027' }],
-    3: [{ titulo: 'RIVAIS', ano_de_producao: 2023, sessao: 'CORUJÃO', data: '03/01/2027' }],
+    2: [{ titulo: 'KONG: ILHA DA CAVEIRA', ano_de_producao: 2017, sessao: 'SUPERCINE', data: '2027-01-02' }],
+    3: [{ titulo: 'RIVAIS', ano_de_producao: 2023, sessao: 'CORUJÃO', data: '2027-01-03' }],
   },
   'PREVIA_FILMES_FICTICIA_C.pdf': {
     2: [
-      { titulo: 'FILME DE CIMA FICTICIO', ano_de_producao: 2020, sessao: 'SUPERCINE', data: '09/01/2027' },
-      { titulo: 'FILME LIDO NA TARDE', ano_de_producao: 2019, sessao: 'SESSÃO DA TARDE', data: '10/01/2027' },
-      { titulo: 'TARDE FICTICIA UM', ano_de_producao: 2018, sessao: 'SESSÃO DA TARDE', data: '11/01/2027' },
-      { titulo: 'TARDE FICTICIA DOIS', ano_de_producao: 2017, sessao: 'SESSÃO DA TARDE', data: '12/01/2027' },
+      { titulo: 'FILME DE CIMA FICTICIO', ano_de_producao: 2020, sessao: 'SUPERCINE', data: '2027-01-09' },
+      { titulo: 'FILME LIDO NA TARDE', ano_de_producao: 2019, sessao: 'SESSÃO DA TARDE', data: '2027-01-10' },
+      { titulo: 'TARDE FICTICIA UM', ano_de_producao: 2018, sessao: 'SESSÃO DA TARDE', data: '2027-01-11' },
+      { titulo: 'TARDE FICTICIA DOIS', ano_de_producao: 2017, sessao: 'SESSÃO DA TARDE', data: '2027-01-12' },
     ],
   },
 };

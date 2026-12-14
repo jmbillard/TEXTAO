@@ -83,7 +83,7 @@ function falsos() {
     if (url.host === 'n8n:5678') {
       const pagina = Number((init.body as FormData).get('original_page_number'));
       const titulo = pagina === 2 ? 'RIVAIS' : 'O RETORNO';
-      return ok({ movies: [{ titulo, sessao: 'TELA QUENTE', data: '07/12/2026', inedito: false, ano_de_producao: pagina === 2 ? 2020 : 2021 }] });
+      return ok({ movies: [{ titulo, sessao: 'TELA QUENTE', data: '2026-12-07', inedito: false, ano_de_producao: pagina === 2 ? 2020 : 2021 }] });
     }
     if (url.host === 'teable:3000') return ok({ records: [{ id: 'recQualquer' }] });
     const rota = url.pathname.replace(/^\/1/, '');
