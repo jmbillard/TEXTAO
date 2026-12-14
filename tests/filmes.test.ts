@@ -916,6 +916,79 @@ describe('aba Filmes: o mesmo filme duas vezes na prévia (V5)', () => {
   });
 });
 
+describe('aba Filmes: a ficha do filme na prévia (V3 e V4)', () => {
+  const doisFilmes = () =>
+    conferir([
+      { titulo: 'KONG', ano_de_producao: 2017, data: '', sessao: 'TELA QUENTE' },
+      { titulo: 'RIVAIS', ano_de_producao: 2024, data: '2026-12-05' },
+    ]);
+  const acrescentar = (api: Awaited<ReturnType<typeof subir>>['api'], id: string, corpo: object) =>
+    api(`/api/filmes/previas/${id}/paginas/2/filmes`, { method: 'POST', body: JSON.stringify(corpo) });
+
+  it('a data do filme sem data se corrige na ficha, com o ano da prévia; a correção fica depois de ler de novo', async () => {
+    const { abrir, mudar, reler } = await doisFilmes();
+    expect((await abrir())[0].conferencia).toMatchObject({ pergunta: 'sem-data' });
+    const r = await mudar(0, { data: '6/12' });
+    expect(r.status).toBe(200);
+    expect((await r.json()).filme).toMatchObject({ data: '06/12/2026', conferencia: { marca: 'ok' } });
+    expect((await mudar(0, { data: '32/13' })).status).toBe(400);
+    await reler([
+      { titulo: 'KONG', ano_de_producao: 2017, data: '', sessao: 'TELA QUENTE' },
+      { titulo: 'RIVAIS', ano_de_producao: 2024, data: '2026-12-05' },
+    ]);
+    expect((await abrir())[0]).toMatchObject({ data: '06/12/2026', conferencia: { marca: 'ok' } });
+  });
+
+  it('o inédito, o ano e a sessão se corrigem na ficha e ficam depois de ler de novo', async () => {
+    const { abrir, mudar, reler } = await doisFilmes();
+    expect((await (await mudar(1, { inedito: true })).json()).filme).toMatchObject({ inedito: true });
+    expect((await (await mudar(1, { ano: 2023 })).json()).filme).toMatchObject({ ano: 2023, conferencia: { ano: 2023 } });
+    expect((await mudar(1, { ano: 1800 })).status).toBe(400);
+    // a sessão que a leitura reconheceu também muda, para uma da página
+    expect((await (await mudar(1, { sessao: 'TELA QUENTE' })).json()).filme).toMatchObject({ sessao: 'TELA QUENTE' });
+    expect((await mudar(1, { inedito: 'sim' })).status).toBe(400);
+    await reler([
+      { titulo: 'KONG', ano_de_producao: 2017, data: '', sessao: 'TELA QUENTE' },
+      { titulo: 'RIVAIS', ano_de_producao: 2024, data: '2026-12-05' },
+    ]);
+    expect((await abrir())[1]).toMatchObject({ inedito: true, ano: 2023, sessao: 'TELA QUENTE' });
+  });
+
+  it('tirar da página: o filme some e não volta ao ler de novo; o desfazer o põe de volta no lugar', async () => {
+    const { api, id, abrir, mudar, reler } = await doisFilmes();
+    const r = await mudar(0, { tirar: true });
+    expect(r.status).toBe(200);
+    const { saiu, desfazer } = await r.json();
+    expect(saiu).toBe(true);
+    expect(typeof desfazer).toBe('string');
+    expect((await abrir()).map((f: { titulo: string }) => f.titulo)).toEqual(['RIVAIS']);
+    await reler([
+      { titulo: 'KONG', ano_de_producao: 2017, data: '', sessao: 'TELA QUENTE' },
+      { titulo: 'RIVAIS', ano_de_producao: 2024, data: '2026-12-05' },
+    ]);
+    expect((await abrir()).map((f: { titulo: string }) => f.titulo)).toEqual(['RIVAIS']);
+    expect((await acrescentar(api, id, { voltar: desfazer })).status).toBe(200);
+    expect((await abrir()).map((f: { titulo: string }) => f.titulo)).toEqual(['KONG', 'RIVAIS']);
+    // o desfazer vale uma vez
+    expect((await acrescentar(api, id, { voltar: desfazer })).status).toBe(404);
+  });
+
+  it('acrescentar o filme que a leitura não achou: entra no fim da página, conferido, e fica depois de ler de novo', async () => {
+    const { api, id, abrir, reler } = await doisFilmes();
+    expect((await acrescentar(api, id, { filme: { titulo: '   ' } })).status).toBe(400);
+    const r = await acrescentar(api, id, { filme: { titulo: ' Luca ', sessao: 'SUPERCINE', data: '07/12', ano: 2021, inedito: true } });
+    expect(r.status).toBe(200);
+    expect((await r.json()).filme).toMatchObject({ titulo: 'Luca', sessao: 'SUPERCINE', data: '07/12/2026', ano: 2021, inedito: true, poster: null, conferencia: { marca: 'ok', novo: true } });
+    await reler([
+      { titulo: 'KONG', ano_de_producao: 2017, data: '', sessao: 'TELA QUENTE' },
+      { titulo: 'RIVAIS', ano_de_producao: 2024, data: '2026-12-05' },
+    ]);
+    const filmes = await abrir();
+    expect(filmes.map((f: { titulo: string }) => f.titulo)).toEqual(['KONG', 'RIVAIS', 'Luca']);
+    expect(filmes[2].naoAchado).toBeUndefined();
+  });
+});
+
 describe('aba Filmes: a Sessão da Tarde', () => {
   it('os filmes da semana viram um card só, igual ao do fluxo CARDS (o de referência), e cada um ganha a sua exibição ligada a ele', async () => {
     const { enviar, terminar, falsos } = await paraEnviar(SEMANA, { filmes: DA_TARDE, acervo: BECKY_NO_ACERVO, atracoes: SESSOES });
@@ -1158,11 +1231,12 @@ describe('aba Filmes: o filme de identidade própria lido na Sessão da Tarde', 
     expect((await (await outro.mudar(1, { sessao: 'SUPERCINE' })).json()).filme).toMatchObject({ sessao: 'SUPERCINE', data: '09/12/2026', conferencia: { marca: 'ok' } });
   });
 
-  it('só sobe o filme da Sessão da Tarde com o pôster na fileira de cima; a sessão só muda no que subiu', async () => {
+  it('só sobe o filme da Sessão da Tarde com o pôster na fileira de cima; a sessão de qualquer filme muda pela ficha (V3)', async () => {
     const { mudar } = await comFilmeNaTardePorEngano();
     expect((await mudar(3, { subir: true })).status).toBe(409);
     expect((await mudar(0, { subir: true })).status).toBe(409);
-    expect((await mudar(0, { sessao: 'CINEMAÇO' })).status).toBe(409);
+    expect((await (await mudar(0, { sessao: 'CINEMAÇO' })).json()).filme).toMatchObject({ sessao: 'CINEMAÇO', data: '05/12/2026' });
+    expect((await mudar(0, { sessao: 'CORUJÃO' })).status).toBe(400);
   });
 
   it('a sessão da coluna: o nome escrito acima do pôster vale primeiro; sem ele, as colunas sem sessão casam com as sessões livres', async () => {

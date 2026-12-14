@@ -193,8 +193,10 @@ const umaCaixa = (c) => ({ x: numero(c?.x), y: numero(c?.y), width: numero(c?.wi
 /* ---------- ler a página de novo: as correções feitas à mão ficam ---------- */
 const jaFoi = (f) => f.envio?.estado === 'enviando' || f.envio?.estado === 'enviado';
 const semNaoAchado = ({ naoAchado: _, ...f }) => f;
-/** O filme em que alguém mexeu à mão: o título corrigido, uma escolha no !, subiu da Sessão da Tarde ou foi enviado. */
-const temCorrecao = (f) => (f.tituloLido !== undefined && f.tituloLido !== f.titulo) || !!f.escolha || !!f.subiu || f.sessaoLida !== undefined || !!f.envio;
+/** O filme em que alguém mexeu à mão: o título corrigido, uma escolha no !, subiu da Sessão da Tarde, um campo
+    corrigido na ficha (V3) ou foi enviado. */
+const temCorrecao = (f) =>
+  (f.tituloLido !== undefined && f.tituloLido !== f.titulo) || !!f.escolha || !!f.subiu || f.sessaoLida !== undefined || f.dataLida !== undefined || f.anoLido !== undefined || f.ineditoLido !== undefined || !!f.envio;
 const titulosParecidos = (a, b) => mesmoTitulo(a, b) || (!!chaveDoTitulo(a) && chaveDoTitulo(a) === chaveDoTitulo(b));
 
 /**
@@ -203,7 +205,10 @@ const titulosParecidos = (a, b) => mesmoTitulo(a, b) || (!!chaveDoTitulo(a) && c
  * @param antigos os filmes da página antes de ler de novo; novos os da leitura nova (já ligados aos pôsteres)
  * @returns os filmes da página
  */
-function preservarCorrecoes(antigos, novos) {
+function preservarCorrecoes(todosOsAntigos, novos) {
+  // o filme acrescentado à mão (V4) não vem da leitura: fica como está, no fim
+  const acrescentados = todosOsAntigos.filter((o) => o.acrescentado);
+  const antigos = todosOsAntigos.filter((o) => !o.acrescentado);
   const usados = new Set();
   const temPoster = (f) => f.poster !== null && f.poster !== undefined;
   const achar = (n, igual) => {
@@ -244,12 +249,37 @@ function preservarCorrecoes(antigos, novos) {
         f.data = o.data;
       } else if (ehSessaoDaTarde(n.sessao)) f.sessao = '';
     }
+    // o que a ficha corrigiu (V3): a data, o ano e o inédito
+    for (const [campo, lido] of [['data', 'dataLida'], ['ano', 'anoLido'], ['inedito', 'ineditoLido']])
+      if (o[lido] !== undefined) {
+        f[campo] = o[campo];
+        f[lido] = n[campo];
+      }
     return f;
   });
   // o filme com correção (ou já enviado) que a leitura nova não trouxe não some em silêncio: fica com um !, e a pessoa
   // decide se ele fica ou sai; o pôster dele nenhum filme da leitura nova pegou (o do mesmo pôster seria ele)
   const naoAchados = antigos.filter((o, j) => !usados.has(j) && temCorrecao(o)).map((o) => ({ ...o, naoAchado: true }));
-  return [...juntos, ...naoAchados];
+  return [...juntos, ...naoAchados, ...acrescentados];
+}
+
+/** O filme que a pessoa tirou da página (V3) e que a leitura nova trouxe de novo: o mesmo pôster ou, sem pôster, o
+    título parecido. */
+const foiTirado = (tirados, n) =>
+  tirados.some(({ filme: t }) =>
+    n.poster !== null && n.poster !== undefined && t.poster !== null && t.poster !== undefined
+      ? n.poster === t.poster
+      : [t.titulo, t.tituloLido].some((x) => x !== undefined && titulosParecidos(x, n.titulo)),
+  );
+
+/** "6/12" ou "06/12/2026" → "06/12/2026"; sem o ano, o de `ano`. @returns '' quando não é uma data */
+function dataDaFicha(texto, ano) {
+  const m = /^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?$/.exec(String(texto ?? '').trim());
+  if (!m) return '';
+  const [d, mes, a] = [Number(m[1]), Number(m[2]), Number(m[3] ?? ano)];
+  const dia = new Date(Date.UTC(a, mes - 1, d));
+  if (dia.getUTCMonth() !== mes - 1 || dia.getUTCDate() !== d) return '';
+  return `${String(d).padStart(2, '0')}/${String(mes).padStart(2, '0')}/${a}`;
 }
 
 /* ---------- o mesmo filme duas vezes na prévia ---------- */
@@ -460,6 +490,7 @@ export function criarFilmes(env, { db, pasta, buscar = fetch, consultar, trello,
     filmesGravados: db.prepare('SELECT filmes FROM previa_paginas WHERE previa_id = ? AND numero = ?'),
     paginaLida: db.prepare("SELECT dados, filmes, sessoes FROM previa_paginas WHERE previa_id = ? AND numero = ? AND estado = 'lida'"),
     gravarFilmes: db.prepare('UPDATE previa_paginas SET filmes = ? WHERE previa_id = ? AND numero = ?'),
+    gravarDados: db.prepare('UPDATE previa_paginas SET dados = ? WHERE previa_id = ? AND numero = ?'),
     assinatura: db.prepare('SELECT numero, estado, erro, filmes, sessoes, dados IS NOT NULL AS chegou FROM previa_paginas WHERE previa_id = ? ORDER BY util'),
     retomar: db.prepare("UPDATE previa_paginas SET estado = 'fila' WHERE estado = 'lendo'"),
     ultimaLeitura: db.prepare('SELECT MAX(lida_em) AS em FROM previa_paginas WHERE previa_id = ?'),
@@ -701,6 +732,16 @@ export function criarFilmes(env, { db, pasta, buscar = fetch, consultar, trello,
       delete f.naoAchado;
     } else if (jaFoi(f)) return { erro: 'Este filme já foi para o Trello.', status: 409 };
     const dados = g.dados ? JSON.parse(g.dados) : {};
+    // tirar da página (V3): o filme sai e fica guardado para o desfazer e para a leitura nova não o trazer de volta
+    if (corpo?.tirar !== undefined) {
+      if (corpo.tirar !== true) return { erro: 'Nada para mudar.' };
+      const desfazer = randomUUID();
+      filmes.splice(i, 1);
+      dados.tirados = [...(dados.tirados ?? []), { id: desfazer, em: i, filme: f }].slice(-50);
+      q.gravarFilmes.run(JSON.stringify(filmes), id, n);
+      q.gravarDados.run(JSON.stringify(dados), id, n);
+      return { saiu: true, desfazer };
+    }
     const pagina = { posteres: dados.posteres ?? [], textos: dados.textos ?? [], sessoes: g.sessoes ? JSON.parse(g.sessoes) : [], filmes };
     if (corpo?.fica !== undefined) {
       // nada mais muda: já tirou o !
@@ -712,13 +753,16 @@ export function criarFilmes(env, { db, pasta, buscar = fetch, consultar, trello,
       f.subiu = true;
     } else if (corpo?.sessao !== undefined) {
       const cadastro = await sessoesDoCadastro();
-      if (!f.subiu && f.sessaoLida === undefined && sessaoConhecida(f.sessao, cadastro))
-        return { erro: 'A sessão só muda no filme que subiu da Sessão da Tarde ou no que a leitura não reconheceu.', status: 409 };
-      const opcao = sessoesParaPerguntar(pagina, i, cadastro).find((o) => typeof corpo.sessao === 'string' && compacto(o.sessao) === compacto(corpo.sessao));
+      // a pergunta da sessão (o que subiu e o que a leitura não reconheceu) traz a data da coluna; a ficha (V3) muda a
+      // sessão de qualquer filme para uma da página ou do cadastro, e a data fica
+      const pergunta = f.subiu || !sessaoConhecida(f.sessao, cadastro);
+      const daPagina = [...pagina.sessoes, ...filmes.map((x) => x.sessao)].filter((x) => sessaoConhecida(x, cadastro)).map((sessao) => ({ sessao }));
+      const opcoes = [...sessoesParaPerguntar(pagina, i, cadastro), ...daPagina, ...cadastro.map((x) => ({ sessao: x.nome }))];
+      const opcao = opcoes.find((o) => typeof corpo.sessao === 'string' && compacto(o.sessao) === compacto(corpo.sessao));
       if (!opcao) return { erro: 'Sessão inválida.' };
       if (!f.subiu) f.sessaoLida ??= f.sessao;
       f.sessao = opcao.sessao;
-      if (opcao.data) f.data = opcao.data;
+      if (opcao.data && pergunta) f.data = opcao.data;
     } else if (corpo?.titulo !== undefined) {
       const titulo = typeof corpo.titulo === 'string' ? corpo.titulo.replace(/\s+/g, ' ').trim().slice(0, 200) : '';
       if (!titulo) return { erro: 'O título não pode ficar vazio.' };
@@ -733,11 +777,70 @@ export function criarFilmes(env, { db, pasta, buscar = fetch, consultar, trello,
       f.escolha = { filme: corpo.filme };
     } else if (corpo?.ano !== undefined) {
       if (!Number.isInteger(corpo.ano) || corpo.ano < 1900 || corpo.ano > 2100) return { erro: 'Ano inválido.' };
-      f.escolha = { ...f.escolha, ano: corpo.ano };
+      // no "ano diferente", o ano é a escolha entre os dois; fora dele, a ficha corrige o ano do filme (V3)
+      if ((await conferidos([f])).filmes[0].conferencia?.pergunta === 'ano-diferente') f.escolha = { ...f.escolha, ano: corpo.ano };
+      else if (corpo.ano !== f.ano) {
+        if (f.anoLido === undefined) f.anoLido = f.ano;
+        f.ano = corpo.ano;
+      }
+    } else if (corpo?.data !== undefined) {
+      const data = dataDaFicha(corpo.data, anoDaPagina(filmes));
+      if (!data) return { erro: 'Data inválida: escreva DD/MM.' };
+      if (data !== f.data) {
+        if (f.dataLida === undefined) f.dataLida = f.data;
+        f.data = data;
+      }
+    } else if (corpo?.inedito !== undefined) {
+      if (typeof corpo.inedito !== 'boolean') return { erro: 'Nada para mudar.' };
+      if (corpo.inedito !== f.inedito) {
+        if (f.ineditoLido === undefined) f.ineditoLido = f.inedito;
+        f.inedito = corpo.inedito;
+      }
     } else return { erro: 'Nada para mudar.' };
     q.gravarFilmes.run(JSON.stringify(filmes), id, n);
     const r = await conferidos([f]);
     return { filme: naTela(r.filmes[0], pagina, i, r.sessoes), ...(r.erro ? { erroDaConferencia: r.erro } : {}) };
+  }
+
+  /** O ano da prévia: o da data de um filme da página; sem nenhum, o deste ano. */
+  const anoDaPagina = (filmes) => Number(filmes.map((x) => /\/(\d{4})$/.exec(dataDaLeitura(x.data))?.[1]).find(Boolean) ?? new Date(agora()).getUTCFullYear());
+
+  /**
+   * Põe um filme na página (V3/V4): o acrescentado à mão ({ filme: { titulo, sessao?, data?, ano?, inedito? } }), no
+   * fim, sem pôster; ou o que foi tirado, de volta no lugar dele ({ voltar: o id do desfazer }).
+   * @returns { filme } conferido, ou { voltou: true }
+   */
+  async function porNaPagina(id, n, corpo) {
+    const g = q.paginaLida.get(id, n);
+    if (!g) return { erro: 'Página não encontrada.', status: 404 };
+    const filmes = g.filmes ? JSON.parse(g.filmes) : [];
+    const dados = g.dados ? JSON.parse(g.dados) : {};
+    if (corpo?.voltar !== undefined) {
+      const k = (dados.tirados ?? []).findIndex((t) => t.id === corpo.voltar);
+      if (k < 0) return { erro: 'Este filme já voltou ou não foi tirado desta página.', status: 404 };
+      const [t] = dados.tirados.splice(k, 1);
+      filmes.splice(Math.min(t.em, filmes.length), 0, t.filme);
+      q.gravarFilmes.run(JSON.stringify(filmes), id, n);
+      q.gravarDados.run(JSON.stringify(dados), id, n);
+      return { voltou: true };
+    }
+    const novo = corpo?.filme;
+    const titulo = typeof novo?.titulo === 'string' ? novo.titulo.replace(/\s+/g, ' ').trim().slice(0, 200) : '';
+    if (!titulo) return { erro: 'O filme precisa de um título.' };
+    if (filmes.length >= 40) return { erro: 'Esta página já tem filmes demais.' };
+    const data = novo.data ? dataDaFicha(novo.data, anoDaPagina(filmes)) : '';
+    if (novo.data && !data) return { erro: 'Data inválida: escreva DD/MM.' };
+    const ano = Number.isInteger(novo.ano) && novo.ano >= 1900 && novo.ano <= 2100 ? novo.ano : null;
+    const cadastro = await sessoesDoCadastro();
+    const sessoes = [...JSON.parse(g.sessoes ?? '[]'), ...filmes.map((x) => x.sessao), ...cadastro.map((x) => x.nome)].filter((x) => sessaoConhecida(x, cadastro));
+    const sessao = typeof novo.sessao === 'string' ? (sessoes.find((x) => compacto(x) === compacto(novo.sessao)) ?? '') : '';
+    if (novo.sessao && !sessao) return { erro: 'Sessão inválida.' };
+    const f = { titulo, ano, sessao, data, inedito: novo.inedito === true, poster: null, acrescentado: randomUUID() };
+    filmes.push(f);
+    q.gravarFilmes.run(JSON.stringify(filmes), id, n);
+    const pagina = { posteres: dados.posteres ?? [], textos: dados.textos ?? [], sessoes: JSON.parse(g.sessoes ?? '[]'), filmes };
+    const r = await conferidos([f]);
+    return { filme: naTela(r.filmes[0], pagina, filmes.length - 1, r.sessoes), ...(r.erro ? { erroDaConferencia: r.erro } : {}) };
   }
 
   /** A página que o navegador preparou: o PDF dela, a imagem, os pôsteres recortados (com as caixas) e as linhas de texto. */
@@ -786,7 +889,8 @@ export function criarFilmes(env, { db, pasta, buscar = fetch, consultar, trello,
     if (!r.ok) throw erroDoStatus(r.status, texto);
     const { filmes, sessoes } = respostaDaLeitura(texto);
     const antes = q.filmesGravados.get(id, n)?.filmes;
-    const ligados = preservarCorrecoes(antes ? JSON.parse(antes) : [], ligarPosteres(filmes, dados.posteres, dados.textos));
+    const tirados = dados.tirados ?? [];
+    const ligados = preservarCorrecoes(antes ? JSON.parse(antes) : [], ligarPosteres(filmes, dados.posteres, dados.textos)).filter((f) => f.acrescentado || !foiTirado(tirados, f));
     // na ordem dos pôsteres da página; os que ficaram sem pôster, no fim
     ligados.sort((a, b) => (a.poster ?? 1e9) - (b.poster ?? 1e9));
     q.lida.run(JSON.stringify(ligados), JSON.stringify(sessoes), agoraISO(), id, n);
@@ -995,6 +1099,7 @@ export function criarFilmes(env, { db, pasta, buscar = fetch, consultar, trello,
     versao,
     abrir,
     mudar,
+    porNaPagina,
     receberPagina,
     reler,
     enviar,

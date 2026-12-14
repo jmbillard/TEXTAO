@@ -6177,6 +6177,12 @@ export function criarApp({ db, env: portainer = process.env, estaticos = null, c
       const r = await filmes.mudar(id, Number(numero), Number(i), (await lerCorpo(req)) ?? {});
       return r.erro ? json(res, r.status ?? 400, { erro: r.erro }) : json(res, 200, r);
     }
+    // acrescentar um filme à página, ou pôr de volta o que foi tirado (V3/V4)
+    const naPagina = /^\/api\/filmes\/previas\/([\w-]{6,80})\/paginas\/(\d{1,3})\/filmes$/.exec(caminho);
+    if (naPagina && req.method === 'POST') {
+      const r = await filmes.porNaPagina(naPagina[1], Number(naPagina[2]), (await lerCorpo(req)) ?? {});
+      return r.erro ? json(res, r.status ?? 400, { erro: r.erro }) : json(res, 200, r);
+    }
     // o PDF inteiro da prévia que chegou por e-mail (#157): o navegador baixa para preparar
     const doPdf = /^\/api\/filmes\/previas\/([\w-]{6,80})\/pdf$/.exec(caminho);
     if (doPdf && req.method === 'GET') {
